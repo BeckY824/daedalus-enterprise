@@ -32,6 +32,8 @@ import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 新线索来源, 新线索要下一步, 新线索企业, type 新线索企业格 } from "@/components/ProposalCard";
 import HomeCards from "./HomeCards";
+import RecentCustomers from "./RecentCustomers";
+import type { 搜到的一条 } from "../global-search";
 import ChatHead from "./ChatHead";
 import ToLatest, { useToLatestKey } from "./ToLatest";
 import { 截标题 } from "./home-look";
@@ -56,7 +58,7 @@ export type 首页信号 = {
   逾期: number; 高意向: number; 本月签约: { 币种: string; 合计: number }[]; 高意向标签: string;
 };
 
-export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡 }: {
+export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡, 最近客户, 用户id }: {
   /** 地址上 ?c= 指的那条对话，服务端读好传进来。null = 一屏新对话 */
   会话: { id: string; title: string; messages: 历史消息[] } | null;
   userName: string;
@@ -130,6 +132,9 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
    * 10-31 起左边对话套一个外框（.cli-frame），示例从输入框底下搬到欢迎语下面，输入框在框底
    */
   指标卡?: 首页卡数;
+  /** 欢迎态「最近看过」（T-0907）：和 ⌘K 空态同一个服务端动作；用户id 用来分键读浏览器里记的 id。不给 = 不画 */
+  最近客户?: (ids: string[]) => Promise<搜到的一条[]>;
+  用户id?: string;
 }) {
   const b = useBusiness();
   const model = useModel(models);
@@ -254,6 +259,8 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
         on发出={set刚发的}
         企业版={企业版}
       />
+      {/* 切换视图时不读：记的是本人看过的，不是对方的（同 ⌘K） */}
+      {empty && 外框 && 最近客户 && 用户id && !视图中 && <RecentCustomers 取={最近客户} 用户id={用户id} />}
     </div>
   );
 

@@ -5,7 +5,7 @@
  *   2. 手机（390）欢迎态左上一颗「显示对话列表」，开已有的左抽屉，点一条接着聊、能关；电脑宽不出现
  * 真 HomeChat + 真 ConversationList，服务端动作换桩（假数据）
  */
-import { 读全局样式 } from "./css-read";
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -51,7 +51,7 @@ beforeAll(async () => {
     const 行们 = [{ id: 'c1', title: '今天该跟谁', lastAskedAt: 刚, 条数: 2 }, { id: 'c2', title: '哪些项目快回公海', lastAskedAt: 刚, 条数: 2 }];
     function 页({ 栏位, 在看 }) {
       const c = useSearchParams().get('c');
-      const 会话 = c ? { id: c, title: 行们.find((x) => x.id === c).title, messages: [{ id: c + 'q', role: 'user', content: '问：' + c, payload: null, createdAt: 刚 }, { id: c + 'a', role: 'assistant', content: '接上了：' + c, payload: null, createdAt: 刚 }] } : null;
+      const 会话 = c ? { id: c, title: 行们.find((x) => x.id === c).title, messages: [{ id: c + 'q', role: 'user', text: '问：' + c, model: null, ms: null, steps: null, refs: null, createdAt: 刚 }, { id: c + 'a', role: 'assistant', text: '接上了：' + c, model: null, ms: 10, steps: null, refs: null, createdAt: 刚 }] } : null;
       return <切换视图Provider value={在看}>
         <HomeChat 会话={会话} userName="测试" suggestions={[{label:'今天该跟谁',question:'今天该跟谁',kind:'ask'},{label:'帮我记一条',question:'帮我记一条：',kind:'fill'}]} context="" models={[]} 空库={false} 企业版
           指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }} 渠道名们={['展会']} 最近客户={取} 用户id="u1" />
@@ -77,9 +77,10 @@ async function 开(o: 开参): Promise<{ page: Page; errors: string[]; close: ()
   const 壳 = 手机
     ? `<div class='ant-layout' style='display:flex;flex-direction:column;min-height:100vh;background:var(--page-bg)'><div style='height:52px;flex:none'></div><main class='app-content' style='padding:22px 26px'>${正文}</main><div id='pane' style='display:contents'></div></div>`
     : `<div class='shell'><nav style='width:220px;flex:none'></nav><div id='pane' style='display:contents'></div><main class='main app-content' style='padding:22px 26px'>${正文}</main></div>`;
-  await page.route("http://t0907.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html${o.深 ? " data-theme='dark'" : ""}><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
+  await page.route("http://t0907.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html${o.深 ? " data-mode='dark'" : ""}><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
   await page.goto("http://t0907.test/dashboard");
   await page.addStyleTag({ content: 读全局样式() });
+  if (o.深) await page.addStyleTag({ content: 读样式文件("dark.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([ids, 慢, 在看]) => {
     const w = window as unknown as 窗;
