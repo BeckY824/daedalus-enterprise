@@ -1,6 +1,8 @@
 /* 话术库页（6.3）：一行一条，单元格一行省略号；窄屏改成两行卡片；类名都带 slib- 前缀 */
-.slib-roles { margin-bottom: 8px; }
-.slib-head, .slib-row { display: grid; grid-template-columns: minmax(160px, 2fr) 110px 70px 100px 130px; gap: 12px; align-items: center; padding: 10px 12px; }
+.slib-roles { margin-bottom: var(--wmod-gap); }
+/* 筛选条 + 列表（或待确认的录音）一个白块；行线通到块的左右边 */
+.slib-block { padding: var(--s3) 0; min-width: 0; }
+.slib-head, .slib-row { display: grid; grid-template-columns: minmax(160px, 2fr) 110px 70px 100px 130px; gap: 12px; align-items: center; padding: 10px var(--card-pad); }
 .slib-head { color: var(--muted); font-size: var(--fs-note); }
 .slib-row { border-top: 1px solid var(--line-soft); cursor: pointer; }
 .slib-row:hover { background: var(--hover); }
@@ -8,7 +10,7 @@
 .slib-body-full { white-space: pre-wrap; word-break: break-word; max-height: 50vh; overflow-y: auto; }
 .slib-scene-row { display: flex; gap: 8px; align-items: center; padding: 6px 0; }
 .slib-scene-row .slib-cell { flex: 1; }
-.slib-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+.slib-tools { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 var(--card-pad) var(--s2); align-items: center; }
 .slib-form-field { display: block; margin-bottom: 12px; }
 @media (max-width: 767px) {
   .slib-head { display: none; }
@@ -20,7 +22,8 @@
 .slib-tabs { display: flex; gap: 16px; margin-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
 .slib-tabs a { padding: 6px 2px; color: var(--muted); }
 .slib-tabs a[aria-current="page"] { color: inherit; border-bottom: 2px solid currentColor; }
-.slib-star-card { border-top: 1px solid var(--line-soft); padding: 12px; display: grid; gap: 6px; }
+.slib-star-card + .slib-star-card { border-top: 1px solid var(--line-soft); }
+.slib-star-card { padding: 12px var(--card-pad); display: grid; gap: 6px; }
 .slib-star-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .slib-star-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .slib-star-audio { max-width: 100%; }

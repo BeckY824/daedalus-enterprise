@@ -778,7 +778,6 @@ export default function ChannelsView({
   const 口径钮 = 两层 ? (
     <Segmented
       aria-label="统计口径"
-      size="small"
       value={按主看 ? "主" : "子"}
       onChange={(v) => set按主看(v === "主")}
       options={[{ value: "子", label: "按子渠道" }, { value: "主", label: "按主渠道" }]}
@@ -794,10 +793,10 @@ export default function ChannelsView({
   const 待认领合计 = rows.reduce((n, r) => n + (统计(r).待认领 ?? 0), 0);
   /* 看板 + 下面一行写明列表按哪一段算（2D）：看板可能很高，滚到列表时看不到看板上的档，这一行贴着表格说 */
   const 看板块 = 看板底数 && rows.length > 0 ? (
-    <>
       <ChannelDash 渠道们={rows.filter((r) => !r.历史专用)} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} />
-      {/* 设计语言 C-A2 · C3：统计说明并进表格卡头「渠道（N）· 统计：本月 · …」，时段换了跟着写；
-          按哪种时间算那句长话进「?」悬停（触屏点开） */}
+  ) : undefined;
+  /* 设计语言 C-A2 · C3：统计说明在表格那一块最上面「渠道（N）· 统计：本月 · …」，时段换了跟着写；按哪种时间算那句长话进「?」悬停（触屏点开） */
+  const 列表头 = 看板块 ? (
       <div className="chan-period-note chan-list-head" data-testid="chan-period-note">
         <b className="section-title">{两层 && 按主看 ? "主渠道" : "渠道"}<span className="card-count">（{(两层 && 按主看 ? 主行们.length : rows.length).toLocaleString("zh-CN")}）</span></b>
         <span className="chan-period-label">· 统计：{时段字(期, 时段)}</span>
@@ -806,7 +805,6 @@ export default function ChannelsView({
           <span className="chan-dash-q" tabIndex={0} role="button" aria-label="列表按哪段时间算">?</span>
         </Tooltip>
       </div>
-    </>
   ) : undefined;
 
   /* 渠道页一次就把行全拿下来了（没有服务端分页），所以筛在本地做；按主渠道看时筛的还是子渠道，筛完再并 */
@@ -854,7 +852,7 @@ export default function ChannelsView({
         }
       />
 
-      <div className="chan-list">
+      <div className="chan-list wmod-page">
       {两层 && 按主看 ? (
         <DataList<主渠道汇总>
           页="channels-main"
@@ -870,6 +868,7 @@ export default function ChannelsView({
           行={主行们}
           行类={(r) => (r.active ? undefined : "row-off")}
           汇总={看板块}
+          表头={列表头} 白底="分块" 手机藏列键
           加载中={等自定义}
           空态={{ title: "还没有渠道", hint: "先建主渠道和子渠道，这里按主渠道把各子渠道的数加起来。" }}
           筛选={筛选条}
@@ -890,6 +889,7 @@ export default function ChannelsView({
         亮={亮行}
         行类={(r) => (启用着(r) ? undefined : "row-off")}
         汇总={看板块}
+          表头={列表头} 白底="分块" 手机藏列键
         加载中={等自定义}
         空态={{
           title: "还没有渠道",

@@ -267,8 +267,8 @@ export default function ChannelDash({
   const 预警头数 = k.预警.length ? <span className="chan-count">（{k.预警.length}）</span> : null;
   const 时段钮 = (
     <>
-      <Segmented size="small" value={期} onChange={(v) => 换档(v as 档)} options={[...周期们, 自定义]} aria-label="统计周期" />
-      {期 === 自定义 && <CustomRangePicker size="small" 段={显段} 改={(d) => 写地址({ view: 自定义, from: d.from, to: d.to })} />}
+      <Segmented value={期} onChange={(v) => 换档(v as 档)} options={[...周期们, 自定义]} aria-label="统计周期" />
+      {期 === 自定义 && <CustomRangePicker 段={显段} 改={(d) => 写地址({ view: 自定义, from: d.from, to: d.to })} />}
     </>
   );
   const 说明 = (
@@ -280,7 +280,7 @@ export default function ChannelDash({
   return (
     <section className={`chan-dash${换着 ? " chan-dash-busy" : ""}`} aria-label="渠道总览" aria-busy={换着 || undefined}>
       {/* 小节头一行「总览 · 口径 · 时段」+ 右侧「按筛选出的 N 个渠道算」（C2，C-新1） */}
-      <div className="chan-dash-bar">
+      <div className="chan-dash-bar wmod-gapbar">
         <span className="chan-dash-when">
           <h2 className="chan-dash-title">总览</h2>
           {口径}

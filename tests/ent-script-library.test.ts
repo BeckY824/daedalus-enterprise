@@ -135,7 +135,7 @@ describe("权限各角色", () => {
     const css = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/script-library-page.css"), "utf8");
     const 页 = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/script-library/page.tsx"), "utf8");
     expect(卡).toContain('import SaveButton from "@/components/SaveButton"');
-    expect(卡).toMatch(/<Card [^>]*className="slib-roles"/);
+    expect(卡).toMatch(/<Card [^>]*className="wmod slib-roles"/);
     expect(卡).not.toContain("sl-roles");
     expect(css).toMatch(/\.slib-roles \{/);
     expect(页).toContain("能改后台设置(me, org)");

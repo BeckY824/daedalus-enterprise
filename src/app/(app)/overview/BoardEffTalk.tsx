@@ -13,6 +13,7 @@ import { palette } from "@/lib/palette";
 import { 复盘列表每页 } from "@/lib/project/review-tabs";
 import { 周数们, 数的写法, type 有效沟通数 } from "@/lib/project/eff-talk";
 import type { 钻取数 } from "@/lib/project/eff-talk-db";
+import { 沟通时刻 } from "@/lib/project/talk-days";
 import { TalkKindSwitch } from "./BoardTopics";
 
 /**
@@ -74,12 +75,12 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
 
   return (
     <>
-      <div className="rtalk-bar" role="group" aria-label="有效沟通筛选">
+      <div className="rtalk-bar wmod wmod-bar" role="group" aria-label="有效沟通筛选">
         <TalkKindSwitch 当前="eff" />
-        <Segmented size="small" aria-label="看最近几周" value={周数} onChange={(v) => 改({ ew: Number(v) === 8 ? undefined : String(v), ek: undefined, eo: undefined, es: undefined })}
+        <Segmented aria-label="看最近几周" value={周数} onChange={(v) => 改({ ew: Number(v) === 8 ? undefined : String(v), ek: undefined, eo: undefined, es: undefined })}
           options={周数们.map((n) => ({ value: n, label: `近 ${n} 周` }))} />
         {数.组选项.length > 1 && (
-          <FilterSelect<string> size="small" aria-label="看哪一组" value={数.当前组} onChange={(v) => 改({ eg: v || undefined, ek: undefined, eo: undefined, es: undefined })}
+          <FilterSelect<string> className="rtalk-m" aria-label="看哪一组" value={数.当前组} onChange={(v) => 改({ eg: v || undefined, ek: undefined, eo: undefined, es: undefined })}
             options={[{ value: "", label: "全部组" }, ...数.组选项]} popupMatchSelectWidth={false} />
         )}
       </div>
@@ -135,7 +136,7 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
           <section className={`btodo-list${换着 ? " is-pending" : ""}`} aria-label="沟通明细" data-testid="eff-drill">
             <div className="btodo-head">
               <b className="section-title">{钻名}的沟通<span className="card-count">（{钻段}，{钻状}，{钻.数.总数.toLocaleString("zh-CN")} 条）</span></b>
-              <div className="btodo-head-r"><button type="button" className="link-strong" onClick={() => 改({ eo: undefined, ek: undefined, es: undefined })}>收起</button></div>
+              <div className="btodo-head-r"><button type="button" className="link-plain link-strong" onClick={() => 改({ eo: undefined, ek: undefined, es: undefined })}>收起</button></div>
             </div>
             {钻.数.行.length === 0 ? (
               <EmptyState title="没有符合的沟通" hint="换一周或换成「有效 / 无效」看看。" demo={false} />
@@ -144,7 +145,7 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
                 {钻.数.行.map((x) => (
                   <li key={x.id} className="eff-drill-i" data-testid="eff-drill-row">
                     <div className="eff-drill-top">
-                      <time>{x.时间}</time>
+                      <time dateTime={x.时间}>{沟通时刻(x.时间)}</time>
                       <Link href={`/customers/${encodeURIComponent(x.客户id)}`}>{x.客户}<LinkPending /></Link>
                       <span>{x.方式}</span>
                       {x.无效原因 && <span className="eff-drill-bad">未计入：{x.无效原因}</span>}

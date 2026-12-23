@@ -46,15 +46,15 @@ export default function ScoreEditor({ 被评人, 名, 月, 能, 已有 }: {
   if (!能.上级 && !能.自评) return null;
   return (
     <>
-      {能.上级 && <Button size="small" onClick={() => 打开("上级")} data-testid="skill-score-rate">{已有.上级 ? "改分" : "打分"}</Button>}
-      {能.自评 && <Button size="small" onClick={() => 打开("自评")} data-testid="skill-score-self">{已有.自评 ? "改自评" : "自评"}</Button>}
+      {能.上级 && <Button onClick={() => 打开("上级")} data-testid="skill-score-rate">{已有.上级 ? "改分" : "打分"}</Button>}
+      {能.自评 && <Button onClick={() => 打开("自评")} data-testid="skill-score-self">{已有.自评 ? "改自评" : "自评"}</Button>}
       <Modal open={!!开} title={`${开 === "自评" ? "自评" : `给${名}打分`} · ${月}`} onCancel={() => 设开(null)} okText="保存" cancelText="取消"
         okButtonProps={{ disabled: !齐 || 忙 }} confirmLoading={忙} onOk={交} destroyOnHidden>
         <ul className="ss-edit-list">
           {能力们.map(({ 键, 名: 项, 说明 }) => (
             <li key={键} className="ss-edit-row">
               <span className="ss-edit-name">{项}<InfoTip text={说明} label={`${项}说明`} /></span>
-              <Segmented size="small" value={草[键] ?? 0} onChange={(v) => 设草({ ...草, [键]: Number(v) })} aria-label={`${项}打分`}
+              <Segmented value={草[键] ?? 0} onChange={(v) => 设草({ ...草, [键]: Number(v) })} aria-label={`${项}打分`}
                 options={档.map((n) => ({ value: n, label: String(n) }))} />
             </li>
           ))}
