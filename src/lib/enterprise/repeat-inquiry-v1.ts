@@ -10,7 +10,7 @@
  */
 import { createHmac } from "node:crypto";
 import { readSecretStrict } from "@/lib/secret";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -392,7 +392,7 @@ export async function 审二次新建(me: { id: string }, gateId: string, 批: b
 
 /** 钟上：待审批满 24 小时（从提交时刻算）直接转总管理一次（不逐级；没有总管理给系统管理员） */
 export async function 扫二次新建超时(现在: Date = new Date()): Promise<number> {
-  if (!能力("dedup-trace")) return 0;
+  if (!能力("dedup-trace")) { 记夜扫没跑("二次新建审批"); return 0; }
   const 们 = await prisma.entRepeatCreateGate.findMany({ where: { status: "待审批" } });
   if (!们.length) return 0;
   const org = await 读组织();

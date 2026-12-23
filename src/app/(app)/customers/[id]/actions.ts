@@ -1344,7 +1344,7 @@ export async function deleteContact(id: string) {
       isPrimary: c.isPrimary, customerId: c.customerId, createdAt: c.createdAt.toISOString(),
       跟进: 跟进.map((f) => f.id),
     };
-    return { ok: true as const, 快照 };
+    return { ok: true as const, 快照, 能撤: !企业版() || 能恢复(me, await 权限组织()) }; // 没有恢复权的不摆「撤销」（T-0987）
   } catch (e) {
     return 不在了(e);
   }
@@ -1373,7 +1373,7 @@ export async function deleteUnassignedContact(id: string) {
       wasPrimary: u.wasPrimary,
       detachedAt: u.detachedAt.toISOString(), createdAt: u.createdAt.toISOString(),
     };
-    return { ok: true as const, 快照 };
+    return { ok: true as const, 快照, 能撤: !企业版() || 能恢复(me, await 权限组织()) }; // 没有恢复权的不摆「撤销」（T-0987）
   } catch (e) {
     return 不在了(e);
   }

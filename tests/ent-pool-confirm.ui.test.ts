@@ -30,7 +30,7 @@ beforeAll(async () => {
     stub(/customers\/pool-actions$/, `export const 领取=${记("领取", 公海成, "{ok:false,error:'只有销售、销售管理、总管理能领'}")},分配公海=${记("分配公海", 公海成, "{ok:false,error:'只有总管理和销售管理能分配'}")},撤销公海=async()=>window.__撤客户??{ok:true,updated:1};`);
     stub(/\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 领取项目=async()=>({ok:true,updated:0});"));
     stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-    stub(/^\.\/actions$/, `export const 标无效客户=${记("标无效", "{ok:true,updated:1,unchanged:0}", "{ok:false,error:'只有总管理和销售管理能标无效客户'}")},恢复有效客户=${记("恢复", "{ok:true,updated:1,unchanged:0}", "{ok:false,error:'只有系统管理员或回收站副手能恢复无效客户'}")},分配公海项目=${记("分配公海项目", "{ok:true,分到:a[0],没分到:[],给谁:{id:'u1',name:'同事'}}", "{ok:false,error:'没权限'}")},撤销公海项目=async()=>window.__撤项目??{ok:true,updated:1};`);
+    stub(/^\.\/actions$/, `export const 标无效客户=${记("标无效", "{ok:true,updated:1,unchanged:0}", "{ok:false,error:'只有总管理和销售管理能标无效客户'}")},恢复有效客户=${记("恢复", "{ok:true,updated:1,unchanged:0,能撤:!window.__不能撤}", "{ok:false,error:'只有系统管理员或回收站副手能恢复无效客户'}")},分配公海项目=${记("分配公海项目", "{ok:true,分到:a[0],没分到:[],给谁:{id:'u1',name:'同事'}}", "{ok:false,error:'没权限'}")},撤销公海项目=async()=>window.__撤项目??{ok:true,updated:1};`);
     b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
   } };
   bundle = (await build({ stdin: { contents: `
@@ -260,6 +260,16 @@ it("回收站：行上直接「恢复」（P-界面-44），一步完成、给�
     await expect.poll(() => 调(page, "恢复")).toBe(1);
     await expect.poll(() => 撤销条(page).count()).toBe(1);
     expect(await 撤销条(page).innerText()).toContain("已恢复");
+  } finally { await page.close(); }
+});
+it("回收站：服务端说这个人撤不了（只有恢复权、不能标无效）的，恢复后不摆撤销条，只写已恢复（T-0991）", async () => {
+  const { page } = await open();
+  try {
+    await page.evaluate(() => { (window as unknown as { __不能撤: boolean }).__不能撤 = true; });
+    await 行(page, "c3").getByRole("button", { name: /恢\s*复/ }).click();
+    await expect.poll(() => page.locator(".pool-note").count()).toBe(1);
+    expect(await page.locator(".pool-note").innerText()).toContain("已恢复");
+    expect(await 撤销条(page).count()).toBe(0);
   } finally { await page.close(); }
 });
 

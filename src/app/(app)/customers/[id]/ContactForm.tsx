@@ -323,7 +323,7 @@ export default function ContactForm({
       <div style={{ flex: "1 1 100%", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span className="ls-ct-del">
           {只看挡话 ? <WhyOff why={只看挡话} placement="topLeft"><Button danger type="text" disabled>彻底删除</Button></WhyOff> : <InlineConfirm
-            问="彻底删掉这位联系人？"
+            问="彻底删掉这位联系人？删了不能找回"
             是="彻底删除"
             做={async () => {
               const 因 = await 跑出原因(onDelete);

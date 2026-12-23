@@ -38,7 +38,7 @@ import type { 组织 } from "./org";
 import { 能分配 } from "./lead-assign";
 import { 只读角色 } from "./permissions";
 import { 是系统管理员of } from "./org-core";
-import { 记夜扫结果 } from "@/lib/telemetry/job-error";
+import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 /** 后台执行时的操作人：「系统」（同超时回收，QA #16）。不是真账号，留痕显示「系统」 */
 export const 系统操作人: SessionUser = { id: 系统.id, name: 系统.name, email: "", role: "ADMIN", title: "" };
@@ -158,7 +158,7 @@ export async function 定时分配扫一遍(现在: Date = new Date()): Promise<
   const 明细: 定时分配明细 = { 执行: 0, 没分出去: 0, 作废: 0 };
   if (!企业版()) return 明细;
   try {
-    if (await 视图中跳过()) return 明细;
+    if (await 视图中跳过()) { 记夜扫没跑("定时分配"); return 明细; }
     await 在一轮里(() => 看全部(async () => {
       明细.作废 = await 作废失效定时();
       const 到点 = await prisma.project.findMany({

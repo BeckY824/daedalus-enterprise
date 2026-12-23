@@ -42,7 +42,7 @@ import { 恢复了回给申请人 } from "@/lib/enterprise/restore-request";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 
 /** 提示 / 有没撤成：撤销公海项目整包退回客户那一半带出来的话（撤销公海 同名字段，撤销条接着写） */
-export type 标记结果 = { ok: true; updated: number; unchanged: number; 已撤回?: number; 提示?: string; 有没撤成?: true; /** 客户移交没了结、跟着客户没撤的项目几个（提示 里已经说了，界面别再按「有人动过」说一遍） */ 随客户没撤?: number } | { ok: false; error: string };
+export type 标记结果 = { ok: true; updated: number; unchanged: number; 已撤回?: number; 提示?: string; 有没撤成?: true; /** 客户移交没了结、跟着客户没撤的项目几个（提示 里已经说了，界面别再按「有人动过」说一遍） */ 随客户没撤?: number; /** 恢复有效客户 才带：这个人点「撤销」（再标无效）过不过得去，过不去的界面不摆撤销（T-0991） */ 能撤?: boolean } | { ok: false; error: string };
 
 const 只企业版项目模式 = { ok: false as const, error: "统一公海只在企业版项目模式里有" };
 
@@ -160,7 +160,7 @@ async function 恢复有效内(me: Awaited<ReturnType<typeof requireUser>>, org:
     await 恢复了回给申请人(me, 们);
     刷新();
   }
-  return { ok: true, updated: r.count, unchanged: 们.length - r.count };
+  return { ok: true, updated: r.count, unchanged: 们.length - r.count, 能撤: 能管公海(me, org) };
 }
 
 export type { 整包撤销 };

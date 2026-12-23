@@ -9,7 +9,7 @@
  * - 日志只记状态码，不记余额和密钥
  */
 import { randomUUID } from "node:crypto";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { getLlmConfig } from "@/lib/llm-config";
 import { recordAudit } from "@/lib/audit";
@@ -113,12 +113,14 @@ export async function 查余额提醒(now: number): Promise<"没开" | "没到�
 let 在查 = false;
 /** 钟上调：不用等它，从不抛；上一次还没查完不叠 */
 export async function 钟上余额提醒(now = Date.now()): Promise<void> {
-  if (在查) return;
+  if (在查) return 记夜扫没跑("AI 余额提醒");
   在查 = true;
   try {
-    await 查余额提醒(now);
+    const 果 = await 查余额提醒(now);
+    if (果 === "不知道") 记夜扫结果("AI 余额提醒", { e: new Error("没查到余额") }, 0); // 每 30 分钟才查一次，连着 3 次查不到才告警
+    else if (果 !== "够" && 果 !== "低") 记夜扫没跑("AI 余额提醒"); // 没开 / 没到点 / 查不了
   } catch (e) {
-    console.warn("[AI 余额] 余额提醒出错，下一分钟再试：", e instanceof Error ? e.name : "未知");
+    console.warn("[AI 余额] 余额提醒出错，下一分钟再试：", e instanceof Error ? e.name : "未知"); 记夜扫结果("AI 余额提醒", { e }, 0);
   } finally {
     在查 = false;
   }

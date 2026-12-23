@@ -33,7 +33,7 @@ import { 能领公海, type 谁 } from "./permissions";
 import { 挂靠进公海状态 } from "@/lib/owner-log-db";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "./phone-mask";
-import { 记夜扫结果 } from "@/lib/telemetry/job-error";
+import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 export const 挂靠超时小时 = 24;
 /** 已批准的只读卡有效天数默认值：从批准时刻（decidedAt）算，到期不再开卡（读取时判）；实际天数读 Setting entReadonlyCardDays，非正整数回落此值（不进设置页） */
@@ -184,7 +184,7 @@ export function 挂靠下一位审批人(org: 组织, 现审批人: string | nul
 export async function 关闭未审完挂靠(): Promise<number> {
   if (!企业版()) return 0;
   try {
-    if (await 视图中跳过()) return 0;
+    if (await 视图中跳过()) { 记夜扫没跑("挂靠审批"); return 0; }
     const 行们 = await prisma.entDupeHit.findMany({ where: { ...申请, status: "待处理" }, orderBy: { actionAt: "asc" }, take: 500 });
     if (!行们.length) return 0;
     const [org, 客户] = await Promise.all([读组织(), 客户们(行们.map((r) => r.customerId))]);
