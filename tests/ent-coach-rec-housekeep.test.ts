@@ -514,3 +514,52 @@ describe("T-0871 首审必改", () => {
     expect(await 到期于()).toBe(new Date(定钟 + 天).toISOString());
   });
 });
+
+describe("录着时服务端停了：说真原因，看不到项目的不多透露", () => {
+  const 参 = (o: object) => ({ params: Promise.resolve(o) }) as never;
+  const 两句 = async (id: string) => {
+    const 片 = await 传片(new Request("http://x/", { method: "PUT", body: Buffer.alloc(100, 7) }), 参({ id, seg: "2", seq: "0" }));
+    const 完 = await 传完(new Request("http://x/", { method: "POST", body: "{}" }), 参({ id }));
+    return [片.status, (await 片.json()).error, 完.status, (await 完.json()).error];
+  };
+  const 都是 = (码: number, 话: string) => [码, 话, 码, 话];
+  const 放弃 = () => raw.$transaction((tx) => 放弃没发出的录音(tx as never, [项目]));
+  it("进公海、被删、恢复过、换了负责人、看不到项目、自己放弃", async () => {
+    await 开关(true); 当(人.教练);
+    const 改项目 = (data: object) => raw.project.update({ where: { id: 项目 }, data });
+    const x = await 一条({ status: "上传中" });
+    const 自己 = await 一条({ status: "已放弃", deletedAt: new Date() });
+    await 改项目({ pooledAt: new Date() }); await 放弃();
+    expect(await 两句(x.id)).toEqual(都是(409, "项目进了公海"));
+    expect(await 两句(自己.id)).toEqual(都是(409, "这条录音已经放弃了"));
+    await 改项目({ pooledAt: null, deletedAt: new Date() });
+    expect(await 两句(x.id)).toEqual(都是(409, "项目已删除"));
+    // 丢了教练角色、看不到这个项目：只说没有权限
+    await raw.entMember.update({ where: { userId: 人.教练 }, data: { bizRole: "sales" } }); 忘掉企业版范围();
+    expect(await 两句(x.id)).toEqual(都是(409, "你没有权限再录这个项目"));
+    await 改项目({ deletedAt: null });
+    const y = await 一条({ status: "上传中" });
+    expect(await 两句(y.id)).toEqual(都是(403, "你没有权限再录这个项目"));
+    await raw.entMember.update({ where: { userId: 人.教练 }, data: { bizRole: "coach" } }); 忘掉企业版范围();
+    expect(await 两句(x.id)).toEqual(都是(409, "项目进过公海或被删除过"));
+    await 改项目({ ownerId: 人.教练 });
+    expect(await 两句(y.id)).toEqual(都是(403, "你没有权限再录这个项目"));
+  });
+
+  it("自己要回避的公海项目（放回人是自己、或客户是自己放走的）：不告诉他进了公海 / 被删，只说没有权限", async () => {
+    await 开关(true); 当(人.甲);
+    const 改项目 = (data: object) => raw.project.update({ where: { id: 项目 }, data });
+    const x = await 一条({ status: "上传中", authorId: 人.甲 });
+    await 改项目({ ownerId: 人.老板, pooledAt: new Date() });
+    expect(await 两句(x.id)).toEqual(都是(403, "项目进了公海"));
+    await 改项目({ poolPrevOwnerId: 人.甲 });
+    expect(await 两句(x.id)).toEqual(都是(403, "你没有权限再录这个项目"));
+    await 放弃();
+    expect(await 两句(x.id)).toEqual(都是(409, "你没有权限再录这个项目"));
+    await 改项目({ poolPrevOwnerId: null });
+    await raw.customer.update({ where: { id: 客户 }, data: { poolPrevOwnerId: 人.甲 } });
+    expect(await 两句(x.id)).toEqual(都是(409, "项目进了公海"));
+    await raw.customerPool.create({ data: { customerId: 客户 } });
+    expect(await 两句(x.id)).toEqual(都是(409, "你没有权限再录这个项目"));
+  });
+});

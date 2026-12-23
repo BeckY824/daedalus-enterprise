@@ -37,7 +37,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 窗 = { __请求: string[]; __开始体: Record<string, unknown>[]; __拒: boolean; __拒开: boolean; __存: "" | "断" | "拒"; __态: string; __开坏的: () => void; __画: (x: unknown) => void };
+type 窗 = { __请求: string[]; __开始体: Record<string, unknown>[]; __拒: boolean; __拒开: boolean; __存: "" | "断" | "拒" | "没权"; __态: string; __开坏的: () => void; __画: (x: unknown) => void };
 const 假环境 = () => {
   const w = window as unknown as 窗;
   Object.assign(w, { __请求: [], __开始体: [], __拒: false, __拒开: false, __存: "", __态: "" });
@@ -59,6 +59,7 @@ const 假环境 = () => {
     if (url.endsWith("/start") && w.__拒开) { await new Promise((k) => setTimeout(k, 1200)); return 回(403, { error: "现在不能在这个项目上录" }); }
     if (url.endsWith("/finish") && w.__存 === "断") throw new TypeError("offline");
     if (url.endsWith("/finish") && w.__存 === "拒") return 回(409, { error: "这条录音已经放弃了" });
+    if (url.endsWith("/finish") && w.__存 === "没权") return 回(403, { error: "你没有权限再录这个项目" });
     if (url.endsWith("/status") && w.__态) return 回(200, { 录音: 条({ status: w.__态 }) });
     if (url.endsWith("/start")) { w.__开始体.push(JSON.parse(String(init!.body))); return 回(200, { ok: true, 录音: 条({}) }); }
     if (url.endsWith("/resume")) return 回(200, { ok: true, 录音: 条({ 段数: 1 }) });
@@ -242,4 +243,86 @@ it("面板自己出错：只收掉面板、说一声，页面照常，再打开�
     await 开面板(page);
     await 开录(page);
   } finally { await page.close(); }
+}, 60_000);
+
+it("停下时一片都没录到（麦克风没给数据）：说没录到、把空的这条收掉，录音钮马上能再点；不去保存、不锁死", async () => {
+  const page = await 开页();
+  try {
+    await 画(page, 甲);
+    await 开面板(page);
+    await page.evaluate(() => {
+      const M = window.MediaRecorder as unknown as { prototype: { start: () => void; stop: () => void } };
+      M.prototype.start = function (this: { state: string }) { this.state = "recording"; };
+      M.prototype.stop = function (this: { state: string; ondataavailable?: (e: { data: Blob }) => void; onstop?: () => void }) { this.state = "inactive"; this.ondataavailable?.({ data: new Blob([]) }); queueMicrotask(() => this.onstop?.()); };
+      const 原 = window.fetch;
+      window.fetch = (async (u: string, i?: RequestInit) => {
+        const 答 = (s: number, x: unknown) => new Response(JSON.stringify(x), { status: s, headers: { "content-type": "application/json" } });
+        if (u.endsWith("/drop") || u.endsWith("/finish")) (window as unknown as 窗).__请求.push(`POST ${u}`);
+        return u.endsWith("/drop") ? 答(200, { ok: true, 录音: null }) : u.endsWith("/finish") ? 答(409, { error: "还没传任何内容" }) : 原(u, i);
+      }) as typeof fetch;
+    });
+    await 开录(page);
+    await 牌(page, "ptt-btn").click();
+    await 牌(page, "ptt-tip").waitFor();
+    expect(await 牌(page, "ptt-tip").innerText()).toContain("没录到声音");
+    await expect.poll(() => 牌(page, "ptt-btn").isEnabled()).toBe(true);
+    const 们 = await 请求们(page);
+    expect(们.filter((x) => x.endsWith("/drop"))).toHaveLength(1);
+    expect(们.filter((x) => x.endsWith("/finish"))).toHaveLength(0);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("片都传完、保存那一步才没权限（403，录音还在上传中）：头一次保存和「重试保存」都给「另存」，不留没用的重试", async () => {
+  for (const 先断 of [false, true]) {
+    const page = await 开页();
+    try {
+      await 画(page, 甲);
+      await 开面板(page);
+      await 开录(page);
+      await 设(page, { __存: 先断 ? "断" : "没权", __态: "上传中" });
+      await 牌(page, "ptt-btn").click();
+      if (先断) {
+        await 牌(page, "ptt-retry-finish").waitFor();
+        await 设(page, { __存: "没权" });
+        await 牌(page, "ptt-retry-finish").click();
+      }
+      await 牌(page, "ptt-save-file").waitFor();
+      expect(await 牌(page, "ptt-retry-finish").count()).toBe(0);
+      expect(await 牌(page, "ptt-tip").innerText()).toBe("你没有权限再录这个项目，录音已停下。先点「另存这段录音」存成文件，再关窗口");
+      await 能另存(page);
+    } finally { await page.close(); }
+  }
+}, 60_000);
+
+it("没录到声音，又没能收掉 / 开始就被拒：说真原因，不在按钮锁着时叫人「再录一次」", async () => {
+  for (const 哪种 of ["收不掉", "开始被拒"] as const) {
+    const page = await 开页();
+    try {
+      await 画(page, 甲);
+      await 开面板(page);
+      await page.evaluate((种) => {
+        const M = window.MediaRecorder as unknown as { prototype: { start: () => void; stop: () => void } };
+        M.prototype.start = function (this: { state: string }) { this.state = "recording"; };
+        M.prototype.stop = function (this: { state: string; onstop?: () => void }) { this.state = "inactive"; queueMicrotask(() => this.onstop?.()); };
+        const 原 = window.fetch;
+        window.fetch = (async (u: string, i?: RequestInit) => {
+          const 答 = (s: number, x: unknown) => new Response(JSON.stringify(x), { status: s, headers: { "content-type": "application/json" } });
+          if (种 === "收不掉" && u.endsWith("/drop")) throw new TypeError("offline");
+          if (种 === "开始被拒" && u.endsWith("/start")) { await new Promise((k) => setTimeout(k, 4000)); return 答(409, { error: "没传完的录音太多了" }); }
+          return 原(u, i);
+        }) as typeof fetch;
+      }, 哪种);
+      await 开录(page);
+      await 牌(page, "ptt-btn").click();
+      await 牌(page, "ptt-tip").waitFor();
+      const 句 = await 牌(page, "ptt-tip").innerText();
+      if (哪种 === "收不掉") {
+        expect(句).toBe("没录到声音，也没能收掉这一段（网络或服务器没回应）：到草稿条保存或删掉；这个窗口先不能再录");
+        expect(await 牌(page, "ptt-btn").isDisabled()).toBe(true);
+      } else {
+        expect(句).toBe("没传完的录音太多了");
+        await expect.poll(() => 牌(page, "ptt-btn").isEnabled()).toBe(true);
+      }
+    } finally { await page.close(); }
+  }
 }, 60_000);
