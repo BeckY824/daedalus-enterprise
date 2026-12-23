@@ -247,6 +247,22 @@ export async function 分配后估算推送(): Promise<void> {
   await 稳("快轮到提醒", async () => 快轮到提醒(await 读组织()));
 }
 
+/** 「公海分给你」的标题、正文、链接：发的时候和撤销一部分后改写（notice-recall.ts）同一份 */
+export function 公海分给你文案(谁: string, 对象: "客户" | "项目", ids: readonly string[], 名们: string[], 跟来: number, 连客户: number) {
+  const n = ids.length;
+  const 页 = 对象 === "客户" ? "/customers" : "/projects";
+  const 跟来话 = (连客户 ? (n === 1 && 连客户 === 1 ? "客户也一起给你了。" : `${连客户} 位客户也一起给你了。`) : "")
+    + (跟来 ? `名下 ${跟来} 个公海里的项目也一起给你了。` : "");
+  return {
+    title: n === 1 ? `${谁} 把公海里的${对象}分给你：${名们[0]}` : `${谁} 把公海里 ${n} 个${对象}分给你`,
+    body: n === 1 ? 跟来话 : `${名单(名们)}${跟来话 ? `。${跟来话}` : ""}`,
+    link: n === 1 ? `${页}/${ids[0]}` : 页,
+  };
+}
+/** 去重键去掉末尾分钟的那段 */
+export const 公海分给你键头 = (对象: "客户" | "项目", ids: readonly string[], 给: string) =>
+  `pool-assign:${对象 === "客户" ? "customer" : "project"}:${[...ids].sort().join(",").slice(0, 400)}:${给}:`;
+
 /**
  * 公海里分出去了：同 分配通知 的口径（自己分给自己不发；一次分配接手人只收一条）。
  * 跟来 = 分客户时名下跟着过来的公海项目数；连客户 = 分项目时客户在客户公海里、整包一起给过来的客户数（P-公海-10）
@@ -259,17 +275,11 @@ export async function 公海分配通知(谁点的: 人, toUserId: string, 对�
       : prisma.project.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } })));
     const 名 = new Map(行们.map((x) => [x.id, x.name]));
     const 名们 = ids.map((id) => 名.get(id) ?? `（一个${对象}）`);
-    const n = ids.length;
-    const 页 = 对象 === "客户" ? "/customers" : "/projects";
-    const 跟来话 = (连客户 ? (n === 1 && 连客户 === 1 ? "客户也一起给你了。" : `${连客户} 位客户也一起给你了。`) : "")
-      + (跟来 ? `名下 ${跟来} 个公海里的项目也一起给你了。` : "");
     await 记或发([toUserId], 公海分给你种, 名们.join("、"), {
       kind: "分配",
-      title: n === 1 ? `${谁点的.name} 把公海里的${对象}分给你：${名们[0]}` : `${谁点的.name} 把公海里 ${n} 个${对象}分给你`,
-      body: n === 1 ? 跟来话 : `${名单(名们)}${跟来话 ? `。${跟来话}` : ""}`,
-      link: n === 1 ? `${页}/${ids[0]}` : 页,
-      key: `pool-assign:${对象 === "客户" ? "customer" : "project"}:${[...ids].sort().join(",").slice(0, 400)}:${toUserId}:${分钟()}`,
-    }, n);
+      ...公海分给你文案(谁点的.name, 对象, ids, 名们, 跟来, 连客户),
+      key: `${公海分给你键头(对象, ids, toUserId)}${分钟()}`,
+    }, ids.length);
   });
 }
 
@@ -802,42 +812,6 @@ export async function 收回分给你通知(接手人: string, customerIds: read
     if (近) 收回 = (await prisma.entNotice.deleteMany({ where: { id: 近.id, readAt: null } })).count;
   });
   return 收回;
-}
-
-/**
- * 撤销公海分配中途出错、只撤了一部分（T-0993）：接手人那条未读的「公海分给你」改成只剩还在他名下的几位 / 几个，键也跟着换，
- * 再点一次撤完时 收回分给你通知 认得出。已读的不动、不重推；认法同 收回分给你通知，从不抛
- */
-export async function 改小分给你通知(谁点的: 人, 接手人: string, 对象: "客户" | "项目", 原ids: readonly string[], 撤了: readonly string[], 现在: Date = new Date()): Promise<void> {
-  await 稳("撤销一部分后改小分给你通知", async () => {
-    const 去 = new Set(撤了);
-    const 原 = [...new Set(原ids)];
-    const 剩 = 原.filter((id) => !去.has(id));
-    if (!剩.length || 剩.length === 原.length) return;
-    const 种 = `pool-assign:${对象 === "客户" ? "customer" : "project"}`;
-    const 头 = (ids: readonly string[]) => `${种}:${[...ids].sort().join(",").slice(0, 400)}:${接手人}:`;
-    const 近 = await prisma.entNotice.findFirst({
-      where: { userId: 接手人, kind: "分配", createdAt: { gte: new Date(现在.getTime() - 撤销时限毫秒) }, dedupeKey: { startsWith: 头(原) } },
-      orderBy: { createdAt: "desc" }, select: { id: true, dedupeKey: true },
-    });
-    if (!近?.dedupeKey) return;
-    const 行们 = await 看全部(async () => (对象 === "客户"
-      ? prisma.customer.findMany({ where: { id: { in: 剩 } }, select: 带池 }).then((r) => r.map((x) => ({ id: x.id, name: 叫客(x) })))
-      : prisma.project.findMany({ where: { id: { in: 剩 } }, select: { id: true, name: true } })));
-    const 名 = new Map(行们.map((x) => [x.id, x.name]));
-    const 名们 = 剩.map((id) => 名.get(id) ?? `（一个${对象}）`);
-    const 单 = 剩.length === 1;
-    const 页 = 对象 === "客户" ? "/customers" : "/projects";
-    await prisma.entNotice.updateMany({
-      where: { id: 近.id, readAt: null },
-      data: {
-        title: 单 ? `${谁点的.name} 把公海里的${对象}分给你：${名们[0]}` : `${谁点的.name} 把公海里 ${剩.length} 个${对象}分给你`,
-        body: 单 ? "" : 名单(名们),
-        link: 单 ? `${页}/${剩[0]}` : 页,
-        dedupeKey: 头(剩) + 近.dedupeKey.slice(头(原).length),
-      },
-    });
-  });
 }
 
 /**

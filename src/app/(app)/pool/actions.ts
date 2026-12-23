@@ -29,7 +29,8 @@ import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
-import { 收回分给你通知, 改小分给你通知, 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
+import { 收回分给你通知, 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
+import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall";
 import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
 import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
@@ -42,7 +43,7 @@ import { 恢复了回给申请人 } from "@/lib/enterprise/restore-request";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 
 /** 提示 / 有没撤成：撤销公海项目整包退回客户那一半带出来的话（撤销公海 同名字段，撤销条接着写） */
-export type 标记结果 = { ok: true; updated: number; unchanged: number; 已撤回?: number; 提示?: string; 有没撤成?: true; /** 客户移交没了结、跟着客户没撤的项目几个（提示 里已经说了，界面别再按「有人动过」说一遍） */ 随客户没撤?: number; /** 恢复有效客户 才带：这个人点「撤销」（再标无效）过不过得去，过不去的界面不摆撤销（T-0991） */ 能撤?: boolean; /** 撤销中途出错、还能再撤的（T-0993） */ 没撤完?: 没撤完的 } | { ok: false; error: string; 没撤完?: 没撤完的 };
+export type 标记结果 = { ok: true; updated: number; unchanged: number; 已撤回?: number; 提示?: string; 有没撤成?: true; /** 客户移交没了结、跟着客户没撤的项目几个（不含已在 没撤完 里的；提示 里已经说了，界面别再按「有人动过」说一遍） */ 随客户没撤?: number; /** 恢复有效客户 才带：这个人点「撤销」（再标无效）过不过得去，过不去的界面不摆撤销（T-0991） */ 能撤?: boolean; /** 撤销中途出错、还能再撤的（T-0993） */ 没撤完?: 没撤完的 } | { ok: false; error: string; 没撤完?: 没撤完的 };
 /** 再点一次撤销只交这几个项目、整包里只交这几位客户 */
 export type 没撤完的 = { 项目: string[]; 客户: string[] };
 
@@ -322,6 +323,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
   // 只认这一次真撤成的（撤销公海 带回来）：另一个标签页先撤掉的不算自己的，留给下面 刚撤回过的项目 认
   const 随包撤了 = new Set(包果?.ok ? 包果.撤成项目 : []);
   let 随客户没撤 = 0;
+  let 跟着出错 = 0; // 随客户没撤 里因客户那一半出错的
   // 中途出错的记下、接着撤后面的，做法同 撤销公海（T-0993）；客户那一半出错没撤的，项目跟着不撤，留给再点一次
   const 客户没撤完 = new Set(包果?.没撤完);
   const 没撤完: string[] = [];
@@ -331,7 +333,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
     撤成的.push(...全部.filter((id) => 随包撤了.has(id)));
     const 这几个 = 全部.filter((id) => !随包撤了.has(id));
     if (!这几个.length) continue;
-    if (客户没撤完.has(客户)) { 没撤完.push(...这几个); 随客户没撤 += 这几个.length; continue; }
+    if (客户没撤完.has(客户)) { 没撤完.push(...这几个); 随客户没撤 += 这几个.length; 跟着出错 += 这几个.length; continue; }
     if (连错.该停()) { 没撤完.push(...这几个); 出错项目 += 这几个.length; continue; }
     let 出错了 = false;
     const 这组 = await 看全部(() => 查完再写(async (tx) => {
@@ -357,8 +359,8 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
     else 随客户没撤 += 这几个.length;
   }
   const 撤了 = 撤成的.length;
-  if (动作 === "分配" && 撤了 && 撤了 === 们.length) await 收回分给你通知(现, 撤成的, "pool-assign:project");
-  else if (动作 === "分配" && 撤了 && 没撤完.length) await 改小分给你通知(me, 现, "项目", 们, 撤成的);
+  if (动作 === "分配" && 撤了 === 们.length) await 收回分给你通知(现, 撤成的, "pool-assign:project");
+  else if (动作 === "分配") await 改小公海分给你通知(me, 现, "项目", 们, 没撤完, { 项目: 包?.公海项目, 客户: 包?.原.map((x) => x.id) });
   const 再撤 = 没撤完.length || 客户没撤完.size ? { 没撤完: { 项目: 没撤完, 客户: [...客户没撤完] } } : {};
   const 出错话 = 出错项目 ? `${们.length === 1 ? "这个项目" : `${出错项目} 个项目`}没撤成，可以再点一次撤销` : undefined;
   // 没撤成的里，我自己刚才已经撤回的（另一个标签页撤过，小修 1126-g 第 4 条，同 #478 客户那边）：算撤成、说一句，不让界面说「有人动过」
@@ -404,6 +406,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
     ...(话 ? { 提示: 话 } : {}),
     ...再撤,
     ...(包没撤成 || 随客户没撤 || 出错项目 ? { 有没撤成: true as const } : {}),
-    ...(随客户没撤 ? { 随客户没撤 } : {}),
+    // 客户出错跟着没撤的项目已在 没撤完 里，这里只回移交没了结的：两份不重叠，界面直接相加
+    ...(随客户没撤 > 跟着出错 ? { 随客户没撤: 随客户没撤 - 跟着出错 } : {}),
   };
 }
