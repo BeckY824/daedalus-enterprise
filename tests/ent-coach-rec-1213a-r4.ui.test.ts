@@ -1,11 +1,12 @@
 /**
  * F-071 录音断网续传 · 第四轮（真 Chromium + 真 IndexedDB；服务端用 page.route 记账，Web Locks 用页面里的假的）。全是行为用例，不读源码字符串：
- *   草稿条「接着传」：网关 413（HTML、没有 error）失败后那一行还在；本应用明说不行的才去掉；列表为空时点「先接着传」真的开始传
- *   录音面板补段被拒：不是本应用明说的（网关 413）不 drop、不清暂存、停在上传中；本应用明说的照旧丢段
+ *   草稿条「接着传」：网关 413（HTML、没有 error）失败后那一行还在；本应用明说不行的也还在、另给「另存这段录音」（T-0871）；列表为空时点「先接着传」真的开始传
+ *   录音面板补段被拒：不是本应用明说的（网关 413）不 drop、不清暂存、停在上传中；本应用明说的也一样（T-0871）
  *   锁的时序：停下收尾时 finish 没回来锁一直在、回来才放；开录抛错那条路 drop 没回来锁一直在、回来才放
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
+import { statSync } from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { 读全局样式 } from "./css-read";
@@ -37,7 +38,7 @@ afterAll(async () => { await browser?.close(); });
 /** 服务端怎么答：chunk = 每片的回答；finish / drop 可以挂着不回（测锁的时序），放行靠 放行() */
 type 环境 = {
   请求: string[];
-  chunk: "ok" | "网关413" | "本应用400";
+  chunk: "ok" | "网关413" | "本应用400" | "本应用403";
   /** finish / drop 挂着，直到调 放行() */
   挂: boolean;
   放行: () => void;
@@ -94,7 +95,7 @@ async function 开页(ctx: BrowserContext, 环: 环境, opt: { 抛?: boolean; �
     const json = (b: unknown, status = 200) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify(b) });
     if (/\/chunk\/\d+\/\d+$/.test(url.pathname)) {
       if (环.chunk === "网关413") return r.fulfill({ status: 413, contentType: "text/html", body: "<html>413 Request Entity Too Large</html>" });
-      if (环.chunk === "本应用400") return json({ error: "这一段录音的格式和前面的不一样" }, 400);
+      if (环.chunk === "本应用400" || 环.chunk === "本应用403") return json({ error: "这一段录音的格式和前面的不一样" }, Number(环.chunk.slice(-3)));
       return json({ ok: true });
     }
     if (url.pathname.endsWith("/status")) return json({ ok: true, 录音: 录("上传中", 环.段数) });
@@ -153,17 +154,21 @@ it("接着传：网关 413（HTML、没有 error）失败后，片还在本机�
   await ctx.close();
 }, 60_000);
 
-it("接着传：本应用明说不行（400 带 error）后片已清掉，那一行去掉（按重读本机的结果，不按状态码猜）", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+it("接着传：本应用明说不行（400 带 error）后片还在、那一行还在，多给「另存这段录音」，存下的文件一字节不少（T-0871）", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
   const 环 = 新环境({ chunk: "本应用400" });
   const page = await 开页(ctx, 环);
   await 种片(page, 2, 0);
+  await 种片(page, 2, 1);
   await 渲染草稿条(page);
   await page.getByTestId("crec-local-left").waitFor();
+  expect(await page.getByTestId("crec-local-save").count()).toBe(0); // 没被拒之前不出
   await page.getByTestId("crec-local-resume").click();
-  await page.getByRole("alert").first().waitFor();
-  await page.getByTestId("crec-local-left").waitFor({ state: "detached" });
-  expect(await 暂存键(page)).toEqual([]);
+  await page.getByTestId("crec-local-save").waitFor();
+  expect((await 暂存键(page)).length).toBe(2);
+  const [下] = await Promise.all([page.waitForEvent("download"), page.getByTestId("crec-local-save").click()]);
+  expect(statSync(await 下.path()).size).toBe(80);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await ctx.close();
 }, 60_000);
 
@@ -191,7 +196,7 @@ async function 补一段并停(page: Page) {
   await page.getByTestId("ptt-btn").click();
   await page.getByTestId("ptt-float").waitFor();
   await page.waitForTimeout(1300); // 不到 1 秒会被当太短丢掉
-  await page.getByTestId("ptt-btn").click();
+  if (await page.getByTestId("ptt-float").isVisible()) await page.getByTestId("ptt-btn").click(); // 片被拒的已经自己停了（T-0871）
 }
 
 it("补段被网关 413 拒（不是本应用说的）：不 drop、不清暂存，停在上传中，提示指向草稿条", async () => {
@@ -207,15 +212,25 @@ it("补段被网关 413 拒（不是本应用说的）：不 drop、不清暂存
   await ctx.close();
 }, 60_000);
 
-it("补段被本应用明说拒（400 带 error）：照旧丢这段（drop）、清暂存、前面的还在", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const 环 = 新环境({ chunk: "本应用400" });
-  const page = await 开页(ctx, 环);
-  await 补一段并停(page);
-  await expect.poll(() => 环.请求.filter((x) => x.endsWith("/drop")).length, { timeout: 8000 }).toBe(1);
-  await expect.poll(() => 暂存键(page), { timeout: 8000 }).toEqual([]);
-  expect(await page.getByTestId("ptt-tip").innerText()).toContain("前面录的还在");
-  await ctx.close();
+it("补段录着时片被拒（本应用 400 / 403）：不用点停就当场停下、说原因和怎么办；不 drop、片留着，能另存整段；不到 1 秒被拒也不当「太短」丢掉（T-0871）", async () => {
+  for (const [chunk, 有, 没有] of [["本应用400", "再传也不会收", "接着传"], ["本应用403", "接着传", "再传也不会收"]] as const) {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+    const 环 = 新环境({ chunk });
+    const page = await 开页(ctx, 环);
+    await page.evaluate((r) => (window as unknown as { __渲染面板: (x: unknown) => void }).__渲染面板(r), { ...录("待提交", 1), 能补: true });
+    await page.getByTestId("ptt-btn").click();
+    await page.getByTestId("ptt-tip").waitFor(); // 第一片 300 毫秒就被拒，没点停
+    expect(await page.getByTestId("ptt-float").count()).toBe(0);
+    const 话 = await page.getByTestId("ptt-tip").innerText();
+    for (const x of ["录音已停下", "格式和前面的不一样", "另存这段录音", 有]) expect(话).toContain(x);
+    expect(话).not.toContain(没有);
+    expect(环.请求.some((x) => x.endsWith("/drop") || x.endsWith("/finish"))).toBe(false);
+    expect((await 暂存键(page)).sort()).toEqual(["u1/crec1/2/0", "u1/crec1/2/1"]); // 被拒的那片 + 停的时候交出来的最后一片
+    const [下] = await Promise.all([page.waitForEvent("download"), page.getByTestId("ptt-save-file").click()]);
+    expect(statSync(await 下.path()).size).toBe(3500);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await ctx.close();
+  }
 }, 60_000);
 
 // ---------- 锁的时序 ----------

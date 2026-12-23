@@ -1,7 +1,8 @@
 /**
  * 录音点评 · 清理（11-22，录音点评 PR6，方案 PR6 一节）。转写钟（coach-rec-jobs.ts 启动转写钟）每小时调一轮；只在跑后台任务的那个进程跑。
  * 开关关着什么都不做（和转写队列一样原样放着，开回来接着清）。一轮依次：
- *   1. 没发出的草稿（上传中 / 待提交 / 待确认 / 整理失败）：放满 6 天提醒录的人一次（明天到期），满 7 天自动删
+ *   1. 没发出的草稿（上传中 / 待提交 / 待确认 / 整理失败）：放满 6 天提醒录的人一次（明天到期），满 7 天自动删；
+ *      起点往后推了（补录、丢段、回到待提交）要重新提醒，这次到期没提醒过的不删，先提醒、满一天再删（T-0871）
  *      起算见 coach-rec.ts 草稿起点（上传中看最后一次动，别的看进这个状态的时刻）；提醒记 remindedAt（裸 SQL，不顶 updatedAt）
  *   2. 没发出的（草稿 + 转写中 + 整理中）项目不在了（进了回收站、连客户删了）或在公海里：自动删
  *      （进公海时 pool-owner.ts 进公海关主题 在事务里已经先放弃了，这里兜底）
@@ -38,9 +39,9 @@ const 选 = { id: true, projectId: true, authorId: true, status: true, fileName:
 const 记错 = (事: string, id: string, e: unknown) => console.warn(`[录音清理] ${id} ${事}出错：${e instanceof Error ? e.message.slice(0, 200) : e}`);
 
 /** 系统放弃一条：还在原状态、没删的才改；回改到没有 */
-async function 自动放弃(r: { id: string; status: string }, 话: string, 现在: Date): Promise<boolean> {
+async function 自动放弃(r: { id: string; status: string }, 话: string, 现在: Date, 没动过?: Date): Promise<boolean> {
   const 改 = await 主题写(() => prisma.entCoachRecording.updateMany({
-    where: { id: r.id, status: r.status, deletedAt: null },
+    where: { id: r.id, status: r.status, deletedAt: null, ...(没动过 ? { updatedAt: 没动过 } : {}) },
     data: { status: "已放弃", deletedAt: 现在, error: `${自动删头}${话}` },
   }));
   return 改.count === 1;
@@ -52,16 +53,18 @@ export async function 清理一轮(opt: { 现在?: number } = {}): Promise<清�
   const 现在 = opt.现在 ?? Date.now();
   const 此刻 = new Date(现在);
 
-  // 1. 草稿到期：满 7 天删，满 6 天提醒一次
+  // 1. 草稿到期：满 6 天提醒一次，提醒过、满 7 天才删
   const 草稿们 = (await defaultClient.entCoachRecording.findMany({ where: { status: { in: [...草稿状态] }, deletedAt: null }, select: 选 })) as 行[];
   for (const r of 草稿们) {
     try {
       if (草稿该删(r, 现在)) {
-        if (await 自动放弃(r, 自动删话.到期, 此刻)) 果.到期 += 1;
-      } else if (草稿该提醒(r, 现在) && !r.remindedAt) {
+        if (await 自动放弃(r, 自动删话.到期, 此刻, r.updatedAt)) 果.到期 += 1;
+      } else if (草稿该提醒(r, 现在)) {
         // 裸 SQL：只记 remindedAt，不顶 updatedAt（上传中的草稿按 updatedAt 算到期）
-        await defaultClient.$executeRaw(Prisma.sql`UPDATE "EntCoachRecording" SET "remindedAt" = ${现在} WHERE "id" = ${r.id} AND "remindedAt" IS NULL`);
-        await 录音草稿快到期通知(r.authorId, r, 草稿到期(r), 草稿起点(r));
+        const 起点 = 草稿起点(r);
+        const 记 = await defaultClient.$executeRaw(Prisma.sql`UPDATE "EntCoachRecording" SET "remindedAt" = ${现在} WHERE "id" = ${r.id} AND ("remindedAt" IS NULL OR "remindedAt" <= ${起点.getTime()})`);
+        if (记 !== 1) continue;
+        await 录音草稿快到期通知(r.authorId, r, 草稿到期({ ...r, remindedAt: 此刻 }), 起点);
         果.提醒 += 1;
       }
     } catch (e) {

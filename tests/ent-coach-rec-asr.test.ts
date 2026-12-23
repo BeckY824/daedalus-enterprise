@@ -89,6 +89,7 @@ import { 签取文件地址 } from "@/lib/enterprise/coach-rec-sign";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
 import { POST as 传完 } from "@/app/api/coach-rec/[id]/finish/route";
+import { POST as 补录 } from "@/app/api/coach-rec/[id]/resume/route";
 import { POST as 放弃 } from "@/app/api/coach-rec/[id]/abandon/route";
 import { POST as 提交 } from "@/app/api/coach-rec/[id]/submit/route";
 import { POST as 重试 } from "@/app/api/coach-rec/[id]/retry/route";
@@ -277,6 +278,30 @@ describe.skipIf(!有ffmpeg)("全链路（假通道）", () => {
     expect(x.asrSubmittedAt).not.toBeNull();
     expect(x.audioPath).toMatch(/asr\.m4a$/);
     expect(fs.readdirSync(目录).sort()).toEqual(["asr.m4a"]);
+  });
+
+  it("T-0871：第一段 m4a、补录换了浏览器是 webm（头里没时长，分两片传）→ 收下、时长相加；提交整理后接成一条 m4a 交出去", async () => {
+    const webm = execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=900:sample_rate=48000:duration=2", "-ac", "1", "-c:a", "libopus", "-f", "webm", "-live", "1", "-"]);
+    当("教练");
+    const id = ((await 读(await 开始(请("/api/coach-rec/start", { method: "POST", body: JSON.stringify({ projectId: 项目, sourceKind: "网页录" }) })))).体.录音 as { id: string }).id;
+    const 传 = async (seg: string, seq: string, b: Buffer) => (await 传片(请(`/api/coach-rec/${id}/chunk/${seg}/${seq}`, { method: "PUT", body: b as unknown as BodyInit }), 参({ id, seg, seq }))).status;
+    const 完 = async () => (await 读(await 传完(请(`/api/coach-rec/${id}/finish`, { method: "POST" }), 参({ id })))).体.录音 as { 段数: number; 时长毫秒: number };
+    expect(await 传("1", "0", 音.短!)).toBe(200);
+    expect(await 完()).toMatchObject({ 段数: 1 });
+    expect((await 补录(请(`/api/coach-rec/${id}/resume`, { method: "POST" }), 参({ id }))).status).toBe(200);
+    expect(await 传("2", "0", webm.subarray(0, 3000))).toBe(200);
+    expect(await 传("2", "1", webm.subarray(3000))).toBe(200);
+    const 录 = await 完();
+    expect(录.段数).toBe(2);
+    expect(Math.abs(录.时长毫秒 - 5000)).toBeLessThan(200);
+    expect((await 交(id)).status).toBe(200);
+    const c = 记通道();
+    expect(await 转写一轮({ 通道: c.通 })).toMatchObject({ 交: 1 });
+    expect(c.交们).toHaveLength(1);
+    const x = await 行(id);
+    expect(x).toMatchObject({ status: "转写中", format: "m4a" });
+    expect(x.audioPath).toMatch(/asr\.m4a$/);
+    expect(Math.abs((x.durationMs ?? 0) - 5000)).toBeLessThan(200);
   });
 
   it("大文件：签名地址（取文件路由给规整后的文件）；设成切段 → 每段 ≤ 上限、起点按时间接；没配地址的签名地址也退到切段", async () => {

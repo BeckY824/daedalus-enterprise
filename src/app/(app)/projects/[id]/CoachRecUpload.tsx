@@ -26,7 +26,8 @@ import { CoachRecConfirm } from "./CoachRecConfirm";
 import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept, 草稿保留天 } from "@/lib/enterprise/coach-rec";
 import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
-import { 传文件慢话, 建片队列 } from "@/components/CoachRecorder/uploader";
+import { 传文件慢话, 建片队列, 再传没用 } from "@/components/CoachRecorder/uploader";
+import { 能另存的段, 另存一段 } from "@/components/CoachRecorder/panel-util";
 import { 忙原因数 } from "@/lib/swap-guard";
 import { 建浏览器片存储, 按录音分组, 清死暂存, 有存不下记号, 清存不下记号, 尾丢话, type 片存储 } from "@/components/CoachRecorder/chunk-store";
 import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
@@ -366,6 +367,8 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   const 先停 = useRef(false);
   /** 点「保存已传的」时本机还有没传的片：先问一句（段数 = 刚重新读到的） */
   const [问保存, set问保存] = useState<{ id: string; 段数: number | null } | null>(null); // 段数 null = 读不出本机有没有没传的片
+  /** 接着传被明说「不收」的录音：再点也没用，那一行多给「另存这段录音」（整段都在本机的才给） */
+  const [传不上, set传不上] = useState<string[]>([]);
   /** 点「丢掉」（本机没传的片）：和「删掉」一样先确认 */
   const [问丢, set问丢] = useState<string | null>(null);
   /** 续传 / 保存完写一句（不是错误） */
@@ -446,8 +449,8 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     const 失败 = q.状态().错;
     if (失败) {
       set忙(false);
-      // 不按状态码猜：失败后重读本机。队列只在「本应用明说不行」（且不是 403 / 404 / 409 这种只是这会儿不让传）时才清片，
-      // 网关自己的 400 / 413、断网超时、403 / 404 / 409 片都还在：还有片就留着那一行（更新段数），一片不剩才去掉；读不出来就原样不动
+      if (再传没用(q.状态())) set传不上((x) => [...x, g.录音]);
+      // 不按状态码猜：失败后重读本机（队列被拒不清片，T-0871）：还有片就留着那一行（更新段数），一片不剩才去掉；读不出来就原样不动
       let 余: Awaited<ReturnType<typeof 重读>> = null;
       let 读成 = true;
       try { 余 = await 重读(g.录音); } catch { 读成 = false; }
@@ -546,6 +549,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
               <span className="crec-acts">
                 <Button size="small" type="primary" loading={忙} onClick={() => void 接着传暂存(g)} data-testid="crec-local-resume">接着传</Button>
                 {忙 && <Button size="small" onClick={() => { 先停.current = true; }} data-testid="crec-local-stop">先停下</Button>}
+                {传不上.includes(g.录音) && 能另存的段(g.片们).map((x) => <Button key={x.段} size="small" disabled={忙} onClick={() => void 另存一段(x)} data-testid="crec-local-save">另存这段录音</Button>)}
                 <Button size="small" danger type="text" disabled={忙} onClick={() => set问丢(g.录音)} data-testid="crec-local-drop">丢掉</Button>
               </span>
             </div>

@@ -61,9 +61,13 @@ import { 读转写设置 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
 import { POST as 接着录 } from "@/app/api/coach-rec/[id]/resume/route";
+import { POST as 丢这段 } from "@/app/api/coach-rec/[id]/drop/route";
+import { businessDayjs } from "@/lib/business-clock";
 
 const 人 = { 老板: "hk_boss", 甲: "hk_a", 教练: "hk_coach" } as const;
 const 天 = 24 * 60 * 60 * 1000;
+/** T-0871 几条用的注入时刻：任意一个过去的整天，不跟真实今天走 */
+const 定钟 = 20_000 * 天;
 let 项目: string;
 let 客户: string;
 
@@ -109,7 +113,7 @@ async function 开关(开: boolean) {
 const 当 = (id: string) => { 登录.user = { id, name: id, email: `${id}@x.com`, role: id === 人.教练 ? "ADMIN" : "SALES", title: "", avatar: null }; 忘掉企业版范围(); };
 
 /** 直接建一条录音行 + 目录里放文件（文件名 → 内容） */
-async function 一条(x: { status: string; projectId?: string; authorId?: string; endedAt?: Date | null; updatedAt?: Date; createdAt?: Date; transcript?: string | null; audioPath?: string | null; topicId?: string | null; 文件?: Record<string, string> }) {
+async function 一条(x: { status: string; projectId?: string; authorId?: string; endedAt?: Date | null; updatedAt?: Date; remindedAt?: Date; createdAt?: Date; transcript?: string | null; audioPath?: string | null; topicId?: string | null; 文件?: Record<string, string> }) {
   const r = await raw.entCoachRecording.create({
     data: {
       projectId: x.projectId ?? 项目, authorId: x.authorId ?? 人.教练, status: x.status, sourceKind: "网页录", format: "m4a", segCount: 1,
@@ -124,7 +128,7 @@ async function 一条(x: { status: string; projectId?: string; authorId?: string
   }
   const audioPath = x.audioPath === undefined ? path.relative(录音根(), path.join(dir, "seg-01.m4a")) : x.audioPath && path.relative(录音根(), path.join(dir, x.audioPath));
   // updatedAt 是 @updatedAt：改它要走裸 SQL
-  await raw.entCoachRecording.update({ where: { id: r.id }, data: { audioPath } });
+  await raw.entCoachRecording.update({ where: { id: r.id }, data: { audioPath, remindedAt: x.remindedAt ?? null } });
   if (x.updatedAt) await raw.$executeRawUnsafe(`UPDATE "EntCoachRecording" SET "updatedAt" = ? WHERE "id" = ?`, x.updatedAt.getTime(), r.id);
   return { id: r.id, dir };
 }
@@ -158,9 +162,9 @@ describe("清理一轮", () => {
     await 开关(true);
     const 现在 = Date.now();
     const 提 = await 一条({ status: "待确认", endedAt: new Date(现在 - 6 * 天 - 60_000) });
-    const 删 = await 一条({ status: "待提交", endedAt: new Date(现在 - 7 * 天 - 60_000) });
+    const 删 = await 一条({ status: "待提交", endedAt: new Date(现在 - 7 * 天 - 60_000), remindedAt: new Date(现在 - 天 - 30_000) });
     const 新 = await 一条({ status: "整理失败", endedAt: new Date(现在 - 2 * 天) });
-    const 传 = await 一条({ status: "上传中", updatedAt: new Date(现在 - 8 * 天), 文件: { "seg-01/": "", "seg-01/0000.part": "片" } });
+    const 传 = await 一条({ status: "上传中", updatedAt: new Date(现在 - 8 * 天), remindedAt: new Date(现在 - 2 * 天), 文件: { "seg-01/": "", "seg-01/0000.part": "片" } });
     const 前 = (await 行(提.id)).updatedAt.getTime();
     const 果 = await 清理一轮({ 现在 });
     expect(果).toMatchObject({ 提醒: 1, 到期: 2, 删文件: 2 });
@@ -190,6 +194,52 @@ describe("清理一轮", () => {
     // 再跑一轮：不重复提醒、不重复通知
     expect(await 清理一轮({ 现在: 现在 + 60_000 })).toMatchObject({ 提醒: 0, 到期: 0, 删文件: 0 });
     expect(await 通知们(人.教练)).toHaveLength(3);
+  });
+
+  it("T-0871：没提醒过的不直接删——先提醒（通知写再留一天的时刻），满一天才删；差 1 毫秒不删", async () => {
+    await 开关(true);
+    const 现在 = 定钟;
+    const x = await 一条({ status: "待提交", endedAt: new Date(现在 - 9 * 天) }); // 服务停过几天：早过了 7 天，一次没提醒
+    expect(await 清理一轮({ 现在 })).toMatchObject({ 提醒: 1, 到期: 0 });
+    expect(fs.existsSync(x.dir)).toBe(true);
+    const 到期于 = (await 我的录音草稿({ id: 人.教练 }, 项目)).find((d) => d.id === x.id)?.到期于;
+    expect(到期于).toBe(new Date(现在 + 天).toISOString());
+    expect((await 通知们(人.教练))[0].body).toContain(businessDayjs(现在 + 天).format("M 月 D 日 HH:mm"));
+    expect(await 清理一轮({ 现在: 现在 + 天 - 1 })).toMatchObject({ 提醒: 0, 到期: 0 });
+    expect(await 清理一轮({ 现在: 现在 + 天 })).toMatchObject({ 提醒: 0, 到期: 1, 删文件: 1 });
+    expect(fs.existsSync(x.dir)).toBe(false);
+  });
+
+  it("T-0871：在途行（提醒过、之后起点推后、remindedAt 没清）——新的第 6 天再提醒一次、只一次，第 7 天才删", async () => {
+    await 开关(true);
+    const 起 = 定钟;
+    for (const [status, 时刻] of [["待提交", { endedAt: new Date(起) }], ["上传中", { updatedAt: new Date(起) }]] as const) {
+      const x = await 一条({ status, ...时刻, remindedAt: new Date(起 - 60_000) }); // 旧提醒早于新起点
+      expect(await 清理一轮({ 现在: 起 + 6 * 天 - 1 })).toMatchObject({ 提醒: 0, 到期: 0 });
+      expect(await 清理一轮({ 现在: 起 + 6 * 天 })).toMatchObject({ 提醒: 1, 到期: 0 });
+      expect(await 清理一轮({ 现在: 起 + 6 * 天 + 60_000 })).toMatchObject({ 提醒: 0, 到期: 0 });
+      expect(await 清理一轮({ 现在: 起 + 7 * 天 - 1 })).toMatchObject({ 提醒: 0, 到期: 0 });
+      expect(await 清理一轮({ 现在: 起 + 7 * 天 })).toMatchObject({ 提醒: 0, 到期: 1 });
+      expect(fs.existsSync(x.dir)).toBe(false);
+    }
+  });
+
+  it("T-0871：提醒过 → 接着录 → 丢掉这段回到待提交：旧提醒清掉，新的第 6 天再提醒", async () => {
+    await 开关(true);
+    const 起 = 定钟;
+    const x = await 一条({ status: "待提交", endedAt: new Date(起 - 6 * 天) });
+    expect(await 清理一轮({ 现在: 起 })).toMatchObject({ 提醒: 1 });
+    当(人.教练);
+    const 发 = (f: typeof 接着录) => f(new Request("http://x/", { method: "POST", body: "{}" }), { params: Promise.resolve({ id: x.id }) });
+    expect((await 发(接着录)).status).toBe(200);
+    expect(await 行(x.id)).toMatchObject({ status: "上传中", remindedAt: null });
+    expect((await 发(丢这段)).status).toBe(200);
+    const r = await 行(x.id);
+    expect(r).toMatchObject({ status: "待提交", remindedAt: null });
+    const 新起 = r.endedAt!.getTime();
+    expect(await 清理一轮({ 现在: 新起 + 6 * 天 - 1 })).toMatchObject({ 提醒: 0, 到期: 0 });
+    expect(await 清理一轮({ 现在: 新起 + 6 * 天 })).toMatchObject({ 提醒: 1, 到期: 0 });
+    expect(await 清理一轮({ 现在: 新起 + 7 * 天 })).toMatchObject({ 提醒: 0, 到期: 1 });
   });
 
   it("没发出的：项目在公海 / 进了回收站 → 自动删 + 通知；录的人停用 → 删、不通知；已发出不动", async () => {
