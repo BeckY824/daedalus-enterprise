@@ -46,7 +46,7 @@ import { 要挂项目的类型 } from "../project/follow-needs-project-text";
 import { 企业版字典, 本套名 } from "../project/stage-dict";
 import { 不是同号留痕SQL } from "../enterprise/same-number-mark";
 import { 企业版 } from "../enterprise/switch";
-import { 名下挂着移交, 撤回导入移交没了结话, 恢复导入移交没了结话 } from "../enterprise/transfer-recheck";
+import { 名下挂着移交, 撤回导入移交没了结话, 撤回导入项目随客户没撤话, 恢复导入移交没了结话 } from "../enterprise/transfer-recheck";
 import { 补底价键 } from "../project/commission-db";
 import { 捞回客户号落主联系人 } from "../enterprise/restore-number-to-contact";
 import { 并入了哪 } from "../enterprise/soft-delete";
@@ -350,6 +350,17 @@ const 叫法 = (kind: string) => (kind === "sync" ? "同步" : kind === "resolve
 
 /* ───────────────────────── 撤一行 ───────────────────────── */
 
+/** 项目所属客户在这一批里换过负责人、撤回要换回别人：没换过（或这批里没有这位客户的行）就不会因移交留下，项目照旧撤（T-0933） */
+async function 客户这批要换回负责人(tx: Tx, 批次Id: string, 项目Id: string): Promise<boolean> {
+  const p = await tx.project.findUnique({ where: { id: 项目Id }, select: { customerId: true, customer: { select: { salesOwnerId: true } } } });
+  if (!p?.customerId) return false;
+  const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: "customer", targetId: p.customerId, kind: "update" }, select: { before: true, written: true } });
+  return 行们.some((r) => {
+    const 原 = 解<值表>(r.before, {});
+    return "salesOwnerId" in 原 && "salesOwnerId" in 解<值表>(r.written, {}) && 原.salesOwnerId !== p.customer?.salesOwnerId;
+  });
+}
+
 type 一行结果 = "删掉" | "还原" | "无";
 
 /** 项目碰过：这一趟删掉 / 改回的项目挂的客户（改了客户的，改前改后两位都记），企业版客户状态跟着重算 */
@@ -412,6 +423,8 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
     if (e === "opportunity" && "amount" in 回 && (await 是项目(tx, row.targetId)) && (await 订单金额锁住(tx, row.targetId))) throw new 不动(导入撤回订单金额已锁话);
     // 撤回会让项目第二次进订单、签约日期又空着（T-0219）：不半撤，整条留下并写明
     if (e === "opportunity" && (await 进订单缺签约(tx, row.targetId, 回))) throw new 不动(导入进订单缺签约话);
+    // 项目先撤、客户后撤：客户会因移交没了结留下的，同一负责人的项目这里就先留下，不拆成两个人（T-0933；恢复那边同一个判断）
+    if (e === "opportunity" && (await 换负责人碰上移交(tx, e, row.targetId, 回, 现值)) && (await 客户这批要换回负责人(tx, 批次Id, row.targetId))) throw new 不动(撤回导入项目随客户没撤话);
     if (e === "customer" && "salesOwnerId" in 回 && 回.salesOwnerId !== 现值.salesOwnerId) {
       // 导入换上的负责人自己又发起了移交、还没了结：这一行不撤（T-0926）
       if (await 名下挂着移交(tx, [row.targetId], String(现值.salesOwnerId))) throw new 不动(撤回导入移交没了结话);

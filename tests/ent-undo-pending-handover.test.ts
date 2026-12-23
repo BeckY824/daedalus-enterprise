@@ -32,6 +32,7 @@ import { assignSalesOwner, 撤销改负责人, 条线撤回转让 } from "@/app/
 import { 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 分配公海, 撤销公海, 放进公海, 退回原因选项, 领取 } from "@/app/(app)/customers/pool-actions";
 import { 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
+import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 提异议 } from "@/lib/enterprise/objection";
 import { 裁定 } from "@/lib/enterprise/objection-judge";
 
@@ -211,6 +212,58 @@ describe("撤销公海领取 / 分配", () => {
     expect(await 以(乙, () => 撤回交接(h.id))).toMatchObject({ ok: true });
     expect(await 撤()).toMatchObject({ ok: true, updated: 1 });
     expect(await 在公海(c)).toBe(true);
+  });
+});
+
+describe("撤销线索公海分配（客户整包出公海，T-0931）", () => {
+  /** n 位客户各带两个项目，跟着客户一起进了公海；只点每位的第一个项目分给乙，客户和第二个项目整包跟着出来 */
+  const 整包分配 = async (n: number) => {
+    await setSetting("business", { projectMode: true });
+    invalidateSettingsCache();
+    await raw.user.create({ data: { email: "no-owner@placeholder.local", name: "无负责人", role: "SALES", password: "x", active: false } });
+    const 们: { c: string; p: string; p2: string }[] = [];
+    for (let i = 0; i < n; i++) {
+      const c = await 建客户(甲);
+      await raw.contact.create({ data: { customerId: c, name: `联系人${i}`, phone: `1380000000${i}`, isPrimary: true } });
+      const 建项目 = async (名: string) => (await raw.project.create({ data: { name: `${名}${i}`, customerId: c, ownerId: 甲.id, creatorId: 甲.id } })).id;
+      们.push({ c, p: await 建项目("线索甲"), p2: await 建项目("线索乙") });
+    }
+    const [原因] = await 以(甲, () => 退回原因选项());
+    expect(await 以(甲, () => 放进公海(们.map((x) => x.c), 原因))).toMatchObject({ ok: true, updated: n });
+    const r = await 以(总管, () => 分配公海项目(们.map((x) => x.p), 乙.id));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.分到).toHaveLength(n);
+    expect(r.整包?.原).toHaveLength(n);
+    return { 们, 撤: () => 以(总管, () => 撤销公海项目("分配", r.分到, 乙.id, r.整包)) };
+  };
+  /** 一位客户和它两个项目：各在不在公海 */
+  const 在公海 = async (x: { c: string; p: string; p2: string }) => [
+    !!(await raw.customerPool.findUnique({ where: { customerId: x.c } })),
+    ...(await Promise.all([x.p, x.p2].map(async (id) => !!(await raw.project.findUniqueOrThrow({ where: { id } })).pooledAt))),
+  ];
+
+  it("分到的人已发起移交：客户和两个项目都不动、写原因；移交撤回后能整包撤", async () => {
+    const { 们: [x], 撤 } = await 整包分配(1);
+    await 移交成(x.c);
+    const r = await 撤();
+    expect(await 在公海(x)).toEqual([false, false, false]);
+    expect([await 主of(x.c), await 挂着(x.c)]).toEqual([乙.id, 1]);
+    expect(r).toEqual({ ok: false, error: "这位已经发起移交，还没了结，这次没有撤销，请先让分到的人（或总管理）撤回移交，或让接手人拒收，移交撤回后，请用「退回公海」放回去" });
+    const h = await raw.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
+    expect(await 以(乙, () => 撤回交接(h.id))).toMatchObject({ ok: true });
+    expect(await 撤()).toMatchObject({ ok: true, updated: 1 });
+    expect(await 在公海(x)).toEqual([true, true, true]);
+  });
+
+  it("两位里一位有移交：那一位整位不动，另一位整位撤成，话里说清", async () => {
+    const { 们: [x, y], 撤 } = await 整包分配(2);
+    await 移交成(x.c);
+    const r = await 撤();
+    expect([await 在公海(x), await 在公海(y)]).toEqual([[false, false, false], [true, true, true]]);
+    expect(r).toEqual({
+      ok: true, updated: 1, unchanged: 1, 有没撤成: true, 随客户没撤: 1,
+      提示: "已撤销 1 个项目；另撤销 1 位客户；1 位已经发起移交，还没了结，这次没有撤销，请先让分到的人（或总管理）撤回移交，或让接手人拒收，移交撤回后，请用「退回公海」放回去；1 个项目跟着客户一起没撤",
+    });
   });
 });
 

@@ -25,6 +25,7 @@ import { 持有上限起点, 整批核上限, 整批或不做 } from "@/lib/proj
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
+import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
@@ -41,7 +42,7 @@ import { 恢复了回给申请人 } from "@/lib/enterprise/restore-request";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
 
 /** 提示 / 有没撤成：撤销公海项目整包退回客户那一半带出来的话（撤销公海 同名字段，撤销条接着写） */
-export type 标记结果 = { ok: true; updated: number; unchanged: number; 已撤回?: number; 提示?: string; 有没撤成?: true } | { ok: false; error: string };
+export type 标记结果 = { ok: true; updated: number; unchanged: number; 已撤回?: number; 提示?: string; 有没撤成?: true; /** 客户移交没了结、跟着客户没撤的项目几个（提示 里已经说了，界面别再按「有人动过」说一遍） */ 随客户没撤?: number } | { ok: false; error: string };
 
 const 只企业版项目模式 = { ok: false as const, error: "统一公海只在企业版项目模式里有" };
 
@@ -288,6 +289,7 @@ async function 刚撤回过的项目(我: string, 动作: "领取" | "分配", i
  * 客户状态（P-撤销-01 按原样回滚，复审 11-25）：一位客户一个事务，这位这一批的项目全撤成了、这次的出公海都撤完了，
  * 还回各项目 pool-claim 上记的原值（cust-status-undo.ts，只认服务端留痕）；撤了一半、老留痕没记：照旧按 撤回项目公海 里的重算。
  * 哪位客户按事务里库里项目所属的认；整包出了客户公海的客户交给下面 撤销公海「分配」统一还（客户那一半最后撤，读领取行上的原值）
+ * 整包出了客户公海的客户，分到的人已发起移交、还没了结：客户那一半不撤（撤销公海），这里的项目也跟着不撤，整位不动（T-0931）
  */
 export async function 撤销公海项目(动作: "领取" | "分配", ids: string[], 给谁?: string, 整包?: 整包撤销): Promise<标记结果> {
   const me = await requireUser();
@@ -311,8 +313,10 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
     组.set(k, [...(组.get(k) ?? []), id]);
   }
   const 整包客户 = new Set(包?.原.map((x) => x.id) ?? []);
+  let 随客户没撤 = 0;
   for (const [客户, 这几个] of 组) {
-    撤成的.push(...await 看全部(() => 查完再写(async (tx) => {
+    const 这组 = await 看全部(() => 查完再写(async (tx) => {
+      if (整包客户.has(客户) && (await 名下挂着移交(tx, [客户], 现))) return null;
       // 以库里项目所属的客户为准：事务里再读一遍，有一个不是这位的（查完到这里之间被合并、换了客户）就不写回
       const 属 = await tx.project.findMany({ where: { id: { in: 这几个 } }, select: { customerId: true } });
       const 都是 = 属.length === 这几个.length && 属.every((p) => p.customerId === 客户);
@@ -322,7 +326,9 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
       for (const id of 这几个) if (await 撤回项目公海(tx, id, 现, me.id)) 成.push(id);
       if (成.length === 这几个.length) await 写回出公海前状态(tx, 客户, 原状态);
       return 成;
-    })));
+    }));
+    if (这组) 撤成的.push(...这组);
+    else 随客户没撤 += 这几个.length;
   }
   const 撤了 = 撤成的.length;
   if (动作 === "分配" && 撤了 && 撤了 === 们.length) await 收回分给你通知(现, 撤成的, "pool-assign:project");
@@ -350,7 +356,8 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
   // 只勾了项目行、整包退回客户的：撤销条先说撤了几个项目，客户那一半接在后面（复审 S-b）；客户那句的「已撤销 N 位」改成「另撤销 N 位客户」，不叠两个「已撤销」
   if (包话 && 撤了) 包话 = 包话.replace(/^已撤销 (\d+) 位/, "另撤销 $1 位客户");
   // 撤成几个项目在前，已撤回的接着说，客户那一半接在后面
-  const 话 = 包话 || 已撤回话 ? [撤了 ? `已撤销 ${撤了} 个项目` : undefined, 已撤回话, 包话].filter(Boolean).join("；") : undefined;
+  const 随客户话 = 随客户没撤 ? `${随客户没撤} 个项目跟着客户一起没撤` : undefined;
+  const 话 = 包话 || 已撤回话 || 随客户话 ? [撤了 ? `已撤销 ${撤了} 个项目` : undefined, 已撤回话, 包话, 随客户话].filter(Boolean).join("；") : undefined;
   if (撤了) {
     忘掉企业版范围(); // 回到公海，原负责人回避名单变了
     await recordAudit({
@@ -365,6 +372,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
     ok: true, updated: 撤了, unchanged: 们.length - 撤了 - 已撤回,
     ...(已撤回 ? { 已撤回 } : {}),
     ...(话 ? { 提示: 话 } : {}),
-    ...(包没撤成 ? { 有没撤成: true as const } : {}),
+    ...(包没撤成 || 随客户没撤 ? { 有没撤成: true as const } : {}),
+    ...(随客户没撤 ? { 随客户没撤 } : {}),
   };
 }
