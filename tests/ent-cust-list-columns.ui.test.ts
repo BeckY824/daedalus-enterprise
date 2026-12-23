@@ -92,7 +92,7 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = await page.locator("thead th").allInnerTexts();
       const 名位 = 头.findIndex((t) => t.trim() === "客户");
-      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(["客户", "编号", "当前节点", "项目数"]);
+      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(w === 1024 ? ["客户", "编号", "最近跟进", "当前节点"] : ["客户", "编号", "当前节点", "项目数"]); // 1024 放不下，「最近跟进」挪到编号后面（T-0909）
       // 客户编号（11-17 客户抬头 PR-1）：默认显示（可收起）、紧跟客户名；NO. + 5 位、过了 99999 的 6 位都一行放全不截；还没编号的写短号
       const 号 = await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].map((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td);
@@ -150,7 +150,7 @@ it("三态开着：回收状态列紧跟当前节点（项目数默认收起）�
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = (await page.locator("thead th").allInnerTexts()).map((t) => t.trim());
       const 名位 = 头.indexOf("客户");
-      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(["客户", "编号", "当前节点", "回收状态", "客户状态"]);
+      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(w === 1024 ? ["客户", "编号", "最近跟进", "当前节点", "回收状态"] : ["客户", "编号", "当前节点", "回收状态", "客户状态"]); // 1024 放不下，「最近跟进」挪到编号后面（T-0909）
       // 三态开着列收窄了，编号照样一行放全（含 6 位的 NO.123456）
       expect(await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].every((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td), r = document.createRange(); r.selectNodeContents(td);
@@ -195,8 +195,8 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
         const 框 = document.querySelector(".ant-table-content") as HTMLElement;
         框.scrollLeft = 到 === "右" ? 框.scrollWidth : 0;
         const ths = [...document.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none") as HTMLElement[];
-        const 数据 = ths.filter((t) => !t.classList.contains("ant-table-selection-column") && t.innerText.trim() !== "" && !t.className.includes("fix-end") && !t.className.includes("fix-right"));
-        const 操作 = ths.find((t) => t.className.includes("fix-end") || t.className.includes("fix-right"))!;
+        const 数据 = ths.filter((t) => !t.classList.contains("ant-table-selection-column") && t.innerText.trim() !== "" && !t.classList.contains("dl-col-action"));
+        const 操作 = ths.find((t) => t.classList.contains("dl-col-action"))!; // 放不下时它不钉右（T-0909）
         const 勾 = ths.find((t) => t.classList.contains("ant-table-selection-column"))!;
         return {
           框宽: 框.clientWidth, 内宽: 框.scrollWidth,
@@ -220,7 +220,8 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
       expect(右.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(右.操作左 + 0.5);
       // 11-17 PR-1：多了默认显示的「编号」；「预计签约」三态开着默认收进「列」（腾位置给编号）；
       // PR #384：「联系电话」默认显示、紧跟编号，三态开着「项目数」默认收进「列」（用户定方案 A）
-      if (三) expect(右.头, `宽 ${w}`).toEqual(["客户", "编号", "联系电话", "当前节点", "回收状态", "客户状态", "级别", "国家", "负责人", "最近跟进"]);
+      const 放不下 = 右.内宽 > 右.框宽 + 1; // 放不下时「最近跟进」挪到编号后面（T-0909）
+      if (三) expect(右.头, `宽 ${w}`).toEqual(["客户", "编号", ...(放不下 ? ["最近跟进"] : []), "联系电话", "当前节点", "回收状态", "客户状态", "级别", "国家", "负责人", ...(放不下 ? [] : ["最近跟进"])]);
       // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表内横滚；1280 内部横滚不超过 300，1366 不超过 210，滚到最左时客户 / 编号 / 联系电话整列看得见
       if (三 && w === 1366) expect(右.内宽 - 右.框宽, `宽 ${w} 内部横滚不超过 210`).toBeLessThanOrEqual(210);
       if (三 && w === 1280) {
@@ -232,7 +233,7 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
         expect(左.首左, `宽 ${w} 第一列不被勾选列盖住`).toBeGreaterThanOrEqual(左.勾右 - 0.5);
         // 1024 宽表格本来就横滚，列宽 = 设的宽：三态关着照旧（项目数 64 → 72）；三态开着按 12-08 UI-1208e A1 的合理最小宽
         // （客户 148、当前节点 108、客户状态 96、级别 76、国家 84、负责人 140、最近跟进 148），放不下就表内横滚，不再压窄列
-        expect(左.宽们, `宽 ${w} 三态${三 ? "开" : "关"}`).toEqual(三 ? [148, 128, 150, 108, 136, 96, 76, 84, 140, 148] : [200, 128, 150, 112, 72, 110, 116, 76, 96, 140, 180]);
+        expect(左.宽们, `宽 ${w} 三态${三 ? "开" : "关"}`).toEqual(三 ? [148, 128, 148, 150, 108, 136, 96, 76, 84, 140] : [200, 128, 180, 150, 112, 72, 110, 116, 76, 96, 140]);
       }
       if (!三) {
         // 大一号的表头字（换皮肤 / 系统字体更宽时）：「项目数」三个字照样放得下（三态开着它默认收着，在三态关着的这一轮、量完列宽之后量）
@@ -325,8 +326,8 @@ it("这一页没人填国家：「国家」一列照摆、每格「—」；三�
         框.scrollLeft = 框.scrollWidth;
         const ths = [...document.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none") as HTMLElement[];
         const 列 = ths.findIndex((t) => t.innerText.trim() === "国家");
-        const 数据 = ths.filter((t) => !t.classList.contains("ant-table-selection-column") && t.innerText.trim() !== "" && !t.className.includes("fix-end") && !t.className.includes("fix-right"));
-        const 操作 = ths.find((t) => t.className.includes("fix-end") || t.className.includes("fix-right"))!;
+        const 数据 = ths.filter((t) => !t.classList.contains("ant-table-selection-column") && t.innerText.trim() !== "" && !t.classList.contains("dl-col-action"));
+        const 操作 = ths.find((t) => t.classList.contains("dl-col-action"))!; // 放不下时它不钉右（T-0909）
         const 名 = document.querySelector("tr.ant-table-row td a, tr.ant-table-row td .clamp-1") as HTMLElement | null;
         return {
           列,
@@ -341,7 +342,7 @@ it("这一页没人填国家：「国家」一列照摆、每格「—」；三�
       expect(量.列, `宽 ${w} 有国家一列`).toBeGreaterThan(0);
       expect(量.格, `宽 ${w}`).toEqual(["—", "—", "—"]);
       expect(量.高, `宽 ${w} 每格一行`).toBeLessThanOrEqual(60);
-      expect(量.末, `宽 ${w}`).toBe("最近跟进");
+      expect(量.末, `宽 ${w}`).toBe(量.内宽 > 量.框宽 + 1 ? "负责人" : "最近跟进"); // 放不下时「最近跟进」挪到编号后面（T-0909）
       expect(量.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(量.操作左 + 0.5);
       // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表格内横滚（不压窄列、不藏列）；1280 内部横滚不超过 300，页面本身不撑出
       if (三 && w === 1280) expect(量.内宽 - 量.框宽, `宽 ${w} 内部横滚不超过 300`).toBeLessThanOrEqual(300);
@@ -1385,3 +1386,34 @@ it("UI-08 1211c：联系电话 / 客户状态数据格在 1280 / 1366 / 1440 不
     } finally { await page.close(); }
   }
 });
+
+// T-0909：钉住的操作列把「最近跟进」整列盖住。收窄后还放不下时「最近跟进」挪到编号后面、操作列不钉；放得下照旧排最后、操作列钉右
+for (const w of [1024, 1280, 1440]) for (const 公海 of [false, true])
+  it(`T-0909 ${w}${公海 ? " 带领取" : ""}：不横滚就看得全「最近跟进」，没有列被固定列盖住`, async () => {
+    const errors: string[] = [], page = await 新列表页(w, errors);
+    try {
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.evaluate(() => Object.assign(window, { __多行: 60 }));
+      await 开列表(page, { 三态: true, 公海 });
+      await 等排版定(page);
+      const 量 = await page.evaluate(() => {
+        const 框 = document.querySelector(".ant-table-content") as HTMLElement, 框r = 框.getBoundingClientRect();
+        const 头 = [...框.querySelectorAll<HTMLElement>("thead th")].filter((t) => t.getClientRects().length);
+        const 右钉 = 头.filter((t) => t.classList.contains("ant-table-cell-fix-end")), 界 = Math.min(框r.right, ...右钉.map((t) => t.getBoundingClientRect().left));
+        const 跟 = 框.querySelector("th.dl-col-lastFollowAt")!.getBoundingClientRect();
+        const 操 = 框.querySelector("th.dl-col-action")!.getBoundingClientRect();
+        return { 横滚: 框.scrollWidth - 框.clientWidth, 露出差: Math.round(界 - 跟.right), 跟左: Math.round(跟.left - 框r.left), 右钉: 右钉.length, 操作露出差: Math.round(框r.right - 操.right),
+          盖住: 头.filter((t) => !右钉.includes(t) && t.getBoundingClientRect().right > 界 + 1 && 右钉.length).map((t) => t.innerText.trim()),
+          页横滚: document.documentElement.scrollWidth - innerWidth, 头: 头.map((t) => t.innerText.trim()) };
+      });
+      console.log("T-0909", w, 公海, JSON.stringify(量));
+      if (process.env.T0909_SHOT) await page.screenshot({ path: `${process.env.T0909_SHOT}/列表-${w}-${公海}.png` });
+      expect(量.露出差, "最近跟进右沿在看得见的范围里").toBeGreaterThanOrEqual(-1);
+      expect(量.跟左).toBeGreaterThanOrEqual(0);
+      expect(量.盖住).toEqual([]);
+      expect(量.页横滚).toBeLessThanOrEqual(0);
+      if (公海) expect(量.操作露出差, "领取不横滚就看得见").toBeGreaterThanOrEqual(-1);
+      if (量.横滚 <= 1) expect(量.右钉, "放得下时操作列照旧钉右").toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
