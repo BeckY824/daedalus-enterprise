@@ -169,7 +169,7 @@ describe("开关开着", () => {
 
   it("冷项目三选一、线索验证后退回、向导「公海捞取」不重复问", async () => {
     const 冷 = await 项目(乙, "冷线索"), 捞 = await 项目(乙, "捞取线索"), 验 = await 项目(乙, "验证线索", { phase: "线索", node: "线索验证" });
-    expect((await 以(乙, () => 放回公海(乙, 冷, null, { 跳过限额: true, 三选一: { 读于: (await 现(冷)).createdAt, 轮: null } }))).ok).toBe(true);
+    expect((await 以(乙, async () => 放回公海(乙, 冷, null, { 跳过限额: true, 三选一: { 读于: (await 现(冷)).createdAt, 轮: null } }))).ok).toBe(true);
     expect((await 以(乙, () => 放回公海(乙, 捞, null, { 分配放行: true }))).ok).toBe(true);
     await raw.entLeadVerify.create({ data: { projectId: 验, verdict: "有效线索", pending: "销售认领" } });
     expect((await 以(乙, () => 销售认领(乙, 验, false))).ok).toBe(true);
