@@ -253,7 +253,8 @@ export function 有卡时的要求(卡片数: number): string {
 }
 
 /** 之前几轮的问答，用来理解「他」「那个」「再约一下」这类指代 */
-export type HistoryTurn = { q: string; a: string };
+/** 断 = 这一答写到长度上限被截断，而这次是让接着写（answer-cap.ts 收上文们 标） */
+export type HistoryTurn = { q: string; a: string; 断?: true };
 
 /**
  * 把历史折进**当前这条 user 消息**，而不是插成一串独立的 user/assistant。
@@ -274,6 +275,9 @@ function 拼上下文(history: HistoryTurn[] | undefined, question: string, 页�
   const 页 = 页面上下文 ? `当前所在页面：${页面上下文}\n\n` : "";
   if (!history?.length) return `${页}问题：${question}`;
   const 之前 = history.map((h, i) => `[${i + 1}] 我问：${h.q}\n    你答：${h.a}`).join("\n");
+  const 末 = history[history.length - 1];
+  if (末.断) return `这是我们之前的对话：\n${之前}\n\n第 [${history.length}] 段你答的写到长度上限被截断了，没有写完，断在「${末.a.slice(-60).trim()}」这里。
+这次请你从断的地方接着往下写：先补完断掉的那一句或那张表，再写原来要求里还没写到的部分。已经写过的不要重写，不要说已经写完了；真的全部写完，最后才说写完。\n\n${页}问题：${question}`;
   return `这是我们之前的对话，只用来理解我这次说的「他」「那个」「再约一下」指的是谁、是什么。不要重复回答里面的内容：
 ${之前}
 

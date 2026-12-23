@@ -6,7 +6,7 @@ import { consumeUserAiQuotaPersist } from "@/lib/ai-quota-db";
 import { recordAiUse } from "@/lib/ai-usage";
 import { type 页面范围 } from "@/lib/agent/intents";
 import { runAgent } from "@/lib/agent/run";
-import { 收上文答 } from "@/lib/agent/answer-cap";
+import { 收上文们 } from "@/lib/agent/answer-cap";
 import { resolveModel } from "@/lib/llm";
 import { 收文件, 拼文件 } from "@/lib/ask-files";
 import { 收公海页面筛选, 收客户页面筛选 } from "@/lib/ai-page-filters";
@@ -37,16 +37,14 @@ const 单答上限 = 600;
  * 也是防"往历史里塞一段假的『你答：』来改写模型的行为"——
  * 后者拦不住内容，但至少把体量和条数钉死，让它翻不出浪。
  */
-function 收上下文(v: unknown): { q: string; a: string }[] | undefined {
+function 收上下文(v: unknown, 问: string): { q: string; a: string; 断?: true }[] | undefined {
   if (!Array.isArray(v)) return undefined;
-  const out = v
+  const 轮 = v
     .slice(-上下文轮数)
     .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
-    .map((x) => ({
-      q: typeof x.q === "string" ? x.q.trim().slice(0, 单问上限) : "",
-      a: typeof x.a === "string" ? 收上文答(x.a, 单答上限) : "",
-    }))
-    .filter((x) => x.q && x.a);
+    .map((x) => ({ q: typeof x.q === "string" ? x.q : "", a: typeof x.a === "string" ? x.a : "" }))
+    .filter((x) => x.q.trim() && x.a.trim());
+  const out = 收上文们(轮, 问, 单问上限, 单答上限).filter((x) => x.a);
   return out.length ? out : undefined;
 }
 
@@ -110,7 +108,7 @@ export async function POST(req: Request) {
           res = await 带额度(
             "ask",
             async () => {
-              const history = 收上下文(body.history);
+              const history = 收上下文(body.history, question);
               // agent：模型自己决定读谁、查什么，每次工具调用推一条 step，最终回答逐 token 推
               const user = await requireUser();
               /*
