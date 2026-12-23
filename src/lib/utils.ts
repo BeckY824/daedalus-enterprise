@@ -68,8 +68,6 @@ export function duration(sec: number | null | undefined): string {
 /** 手机号脱敏：138****2211 */
 export function maskPhone(p?: string | null): string {
   if (!p) return "—";
-  // WhatsApp 用户名（T-0918，存成「@xxx」）：看不到电话的人同样看不到，只留 @ 和头一个字（和公海码同一个样子；按长度留头 3 尾 4 几乎等于全露）
-  if (p.startsWith("@")) return p.length > 2 ? `${p.slice(0, 2)}****` : "****";
   if (p.length >= 11) return `${p.slice(0, 3)}****${p.slice(-4)}`;
   /*
     短号也要打（2026-10-04，回归核对 H-033）：原来不足 11 位原样返回——8 位座机、香港 8 位号、短的海外号

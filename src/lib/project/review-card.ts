@@ -36,7 +36,6 @@ import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterpris
 import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 抹金额 } from "@/lib/ai-card-money";
-import { 逐个WA用户名 } from "@/lib/enterprise/wa-username";
 
 export type 复盘卡 = { 结论: string; 关键节点: string[]; 卡点: string[]; 下次可以怎么做: string[]; 依据记录ids: string[] };
 export type 复盘结果 = { ok: true; 卡: 复盘卡 } | { ok: false; error: string };
@@ -113,8 +112,7 @@ export function 脱敏(文: string, 已知值: readonly string[] = []): string {
     s = s.replace(new RegExp(转义(v), "gi"), "【联系方式】");
   }
   s = s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "【邮箱】");
-  s = 逐个WA用户名(s, () => "【联系方式】"); // WhatsApp 用户名（T-0918）：和公海文字打码、X³ 速览同一份写法
-  s = s.replace(/(微信号?|wechat|vx|v信|加\s*v|weixin|QQ|旺旺|whatsapp(?:\s*用户名)?|skype|telegram)\s*[:：=]?\s*@?[A-Za-z0-9_\-.]{4,}/gi, "$1【联系方式】");
+  s = s.replace(/(微信号?|wechat|vx|v信|加\s*v|weixin|QQ|旺旺|whatsapp|skype|telegram)\s*[:：=]?\s*[A-Za-z0-9_\-.]{4,}/gi, "$1【联系方式】");
   s = s.replace(号码或保留正则, (m, 保留: string | undefined) => (保留 ? m : "【号码】"));
   s = s.replace(上下文号码正则, (_m, 前: string, 日期: string) => `${前}${日期}【号码】`);
   return s;
