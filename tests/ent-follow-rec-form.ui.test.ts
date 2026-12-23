@@ -2,7 +2,7 @@ import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 /* T-0519 单 3：「新建沟通」AI 录入里现场录 / 传录音 / 贴纪要 */
 let browser: Browser, bundle: string;
@@ -37,7 +37,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ProjectDetail from '@/app/(app)/projects/[id]/ProjectDetail';import {AiMeterProvider} from '@/components/AiCost';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import {FollowRecBox} from '@/components/FollowRec/FollowRecBox';window.__box=(x)=>root.render(<App><FollowRecBox 项目名='甲' 选录音={()=>{}} 内容='' 填={()=>{}} {...x}/></App>);
+    import {FollowRecBox} from '@/components/FollowRec/FollowRecBox';import {建浏览器片存储} from '@/components/CoachRecorder/chunk-store';window.__库=建浏览器片存储();window.__box=(x)=>root.render(<App><FollowRecBox 项目名='甲' 选录音={()=>{}} 内容='' 填={()=>{}} {...x}/></App>);
     const root=createRoot(document.getElementById('root'));
     const 基={id:'p1',name:'交付项目甲',remark:null,amount:100000,currency:'CNY',customer:{id:'c1',name:'客户甲',school:''},contact:null,
       来源线索:null,原因选项:{回收:[],无效:[]},ownerId:'qa',ownerName:'组长甲',creatorName:'组长甲',createdAt:'2026-01-01T00:00:00.000Z',historyOwners:[],
@@ -154,3 +154,79 @@ it("没选录音时切到手动：录音那一块收起来", async () => {
   const { page } = await open(开口());
   try { await 开弹窗(page); await 钮(page, "现场录").waitFor(); await page.locator(".follow-mode").getByText("手动录入").click(); await expect.poll(() => page.getByTestId("follow-rec").isVisible()).toBe(false); } finally { await page.close(); }
 }, 30_000);
+
+// ---------- 「保存已传的」：不结束别的标签正在录的，本机没传完的先传上去 ----------
+type 传片 = "ok" | "拒" | "断网";
+const 没传完 = (x: object = {}) => 条({ status: "上传中", 能听: false, 段数: 0, 已收片: [{ 段: 1, 片: 0 }], 令牌: "t1", ...x });
+/** https 页面：用真的 Web Locks 和 IndexedDB；同一个 ctx 里开两页 = 同一个浏览器两个标签 */
+async function 开草稿(ctx: BrowserContext, 环: { chunk: 传片; 请求: string[] }, 草稿 = 没传完()) {
+  const page = await ctx.newPage(); page.setDefaultTimeout(8000);
+  await page.route("https://proj.test/**", (r) => {
+    const u = new URL(r.request().url()), m = r.request().method();
+    if (!u.pathname.startsWith("/api/")) return r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" });
+    if (u.pathname === "/api/coach-rec/follow") return r.fulfill({ json: { 口: 开口({ 草稿们: [草稿] }) } });
+    环.请求.push(`${m} ${u.pathname.replace("/api/coach-rec/r1/", "")}`);
+    if (u.pathname.includes("/chunk/") && 环.chunk === "断网") return r.abort();
+    if (u.pathname.includes("/chunk/") && 环.chunk === "拒") return r.fulfill({ status: 403, json: { error: "这会儿不让传" } });
+    return r.fulfill({ json: { ok: true, 录音: 草稿 } });
+  });
+  await page.goto("https://proj.test/"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+  await page.evaluate(() => (window as unknown as { __box: (x: object) => void }).__box({ projectId: "p1" }));
+  await 钮(page, "保存已传的").waitFor();
+  return page;
+}
+const 种 = (page: Page, 片们: number[]) => page.evaluate(async (们) => {
+  const 库 = (window as unknown as { __库: { 存: (k: object, d: Blob) => Promise<void> } }).__库;
+  for (const 片 of 们) await 库.存({ 账号: "qa", 录音: "r1", 段: 1, 片, 项目: "p1", 存入于: 1 }, new Blob([new Uint8Array(40)]));
+}, 片们);
+const 剩 = (page: Page) => page.evaluate(async () => (await (window as unknown as { __库: { 列: (a: string) => Promise<unknown[]> } }).__库.列("qa")).length);
+
+it("保存已传的：另一个标签正在录，不结束、不动它的片", async () => {
+  const ctx = await browser.newContext(), 环 = { chunk: "ok" as 传片, 请求: [] as string[] };
+  try {
+    const 甲 = await 开草稿(ctx, 环), 乙 = await 开草稿(ctx, 环); await 种(甲, [1]);
+    await 甲.evaluate(() => new Promise<void>((ok) => { void navigator.locks.request("crec-rec:r1", () => { ok(); return new Promise<void>((放) => { (window as unknown as { __放: () => void }).__放 = 放; }); }); }));
+    await 钮(乙, "保存已传的").click(); await 乙.getByText("另一个标签正在录").waitFor();
+    expect(环.请求).toEqual([]); expect(await 剩(乙)).toBe(1);
+    await 甲.evaluate(() => (window as unknown as { __放: () => void }).__放()); // 甲录完放手，乙再点就能传完、保存
+    await 钮(乙, "保存已传的").click(); await expect.poll(() => 环.请求).toEqual(["PUT chunk/1/1", "POST finish"]);
+  } finally { await ctx.close(); }
+}, 40_000);
+it("保存已传的：本机剩 2 片，先按顺序传上去再结束", async () => {
+  const ctx = await browser.newContext(), 环 = { chunk: "ok" as 传片, 请求: [] as string[] };
+  try {
+    const page = await 开草稿(ctx, 环); await 种(page, [1, 2]); await 钮(page, "保存已传的").click();
+    await expect.poll(() => 环.请求).toEqual(["PUT chunk/1/1", "PUT chunk/1/2", "POST finish"]); await expect.poll(() => 剩(page)).toBe(0);
+  } finally { await ctx.close(); }
+}, 40_000);
+it.each(["拒", "断网"] as const)("保存已传的：续传不成（%s）不结束，写明少多少；再试能传完，也能就用已传的", async (坏) => {
+  for (const 选 of ["再试", "就用已传的"]) {
+    const ctx = await browser.newContext(), 环 = { chunk: 坏 as 传片, 请求: [] as string[] };
+    try {
+      const page = await 开草稿(ctx, 环); await 种(page, [1, 2]); await 钮(page, "保存已传的").click();
+      const 问 = page.getByTestId("follow-rec-ask"); await 问.waitFor({ timeout: 30_000 });
+      expect(await 问.innerText()).toContain("还有 2 小段没传上去（最多约 30 秒）"); expect(环.请求).not.toContain("POST finish"); expect(await 剩(page)).toBe(2);
+      环.chunk = "ok"; 环.请求.length = 0; await 钮(page, 选).click();
+      await expect.poll(() => 环.请求).toEqual(选 === "再试" ? ["PUT chunk/1/1", "PUT chunk/1/2", "POST finish"] : ["POST finish"]); await expect.poll(() => 剩(page)).toBe(0);
+    } finally { await ctx.close(); }
+  }
+}, 90_000);
+it("保存已传的：别的电脑打开（本机没片），先说清那边没传完的不会带上，确认了才结束", async () => {
+  const ctx = await browser.newContext(), 环 = { chunk: "ok" as 传片, 请求: [] as string[] };
+  try {
+    const page = await 开草稿(ctx, 环); await 钮(page, "保存已传的").click();
+    const 问 = page.getByTestId("follow-rec-ask"); await 问.waitFor(); expect(await 问.innerText()).toContain("别的设备"); expect(环.请求).toEqual([]);
+    await 钮(page, "先不保存").click(); expect(await 问.count()).toBe(0); expect(环.请求).toEqual([]);
+    await 钮(page, "保存已传的").click(); await 钮(page, "就用已传的").click(); await expect.poll(() => 环.请求).toEqual(["POST finish"]);
+  } finally { await ctx.close(); }
+}, 40_000);
+it("保存已传的：接着录的那段一片没传上去，退回前面录好的；一片都没有就不发请求", async () => {
+  for (const [段数, 请求] of [[1, ["POST drop"]], [0, []]] as const) {
+    const ctx = await browser.newContext(), 环 = { chunk: "ok" as 传片, 请求: [] as string[] };
+    try {
+      const page = await 开草稿(ctx, 环, 没传完({ 段数, 已收片: [] })); await 钮(page, "保存已传的").click();
+      if (段数) await 钮(page, "就用已传的").click(); else await page.getByText("没有可保存的").waitFor();
+      await expect.poll(() => 环.请求).toEqual(请求);
+    } finally { await ctx.close(); }
+  }
+}, 40_000);
