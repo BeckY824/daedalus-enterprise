@@ -22,7 +22,7 @@ import { MQL合格去 } from "./mql";
 import { 改节点, 有效沟通差of } from "./db";
 import { 生效组织规则 } from "./org-rules-store";
 import { 缺有效沟通还差 } from "./stage-gates";
-import { 步叫法 } from "./lead-verify-words";
+import { 步叫法 } from "./lead-verify-words"; import { 清空 } from "./lead-verify-reopen";
 import {
   读当前, 在验证, 判过了, 快照, 抢这一步, 写状态, 判死, 核无效原因, 字, 说明上限, 创建人是销售, 无效交给,
   type 谁, type 结果, type 待挂凭证,
