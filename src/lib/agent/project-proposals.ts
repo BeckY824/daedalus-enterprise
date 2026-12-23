@@ -8,6 +8,7 @@
  * 目标（项目 / 回款 / 卡点 / 联系人 / 客户）按 id 记在 targetId；工具按名字找，找到不止一个时不猜，
  * 把几个都放进 候选，人在卡上挑一个（挑了把 候选.补 合进卡里，比如那个项目算好的「到哪」）。
  */
+import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-time";
 import { 认签约日期 } from "@/lib/project/sign-date";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP } from "../constants";
@@ -451,7 +452,7 @@ export function 描述项目卡(p: 项目卡, 成了话?: string, 已落库 = fa
     case "blocker_resolve": return `卡点「${名(p)}」我已完成`;
     case "payment_add": return `给项目「${名(p)}」记一笔回款${p.amount ? ` ${p.currency} ${p.amount}` : ""}`;
     case "payment_delete": return `删除项目回款「${名(p)}」`;
-    case "lead_verify": return `线索「${名(p)}」${p.步 || "验证"}：${p.判 || "…"}`;
+    case "lead_verify": return `线索「${名(p)}」${步叫法[p.步] ?? "验证"}：${p.判 || "…"}`;
     case "contact_update": return `改联系人「${名(p)}」的${p.改.map((c) => 联系人可改[c.field]).join("、")}`;
     case "customer_delete": return `删除客户「${名(p)}」`;
     case "project_profile": return `AI 建议 · 本人确认：补项目「${名(p)}」的画像（${p.条们.filter((c) => c.勾).map((c) => c.名).join("、") || "…"}）`;
@@ -477,7 +478,7 @@ export function 卡上实情(p: 项目卡): { 还缺: string[]; 话: string } {
   const 候 = p.targetId ? [] : p.候选 ?? [];
   const 卡们 = 候.length ? 候.map((c) => ({ ...p, ...(c.补 ?? {}), targetId: c.id, targetName: c.名 }) as 项目卡) : [p];
   const 还缺 = [...(候.length ? ["选哪一个"] : []), ...new Set(卡们.flatMap(项目卡缺))];
-  const 填 = [p.kind === "lead_verify" && !p.判 ? `给线索「${名(p)}」做${p.步 || "验证"}` : 描述项目卡(p)];
+  const 填 = [p.kind === "lead_verify" && !p.判 ? `给线索「${名(p)}」做${步叫法[p.步] ?? "验证"}` : 描述项目卡(p)];
   const 不收 = new Map<string, Set<string>>();
   for (const [格名, 值, 归] of 带值的格(p)) {
     const 不摆 = 归 ? 卡们.filter((k) => !卡上摆(k).has(归)) : [];

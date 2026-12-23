@@ -25,11 +25,13 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 初判代判者, 直属上级of } from "@/lib/enterprise/org-core";
 import { 市场复核要读的 } from "@/lib/enterprise/org";
 import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, 换手时刻们, 代判缺有效沟通, type 节拍, type 验证钟步 } from "./lead-verify-creator";
-import { 在一轮里, 列项, type 汇总种 } from "@/lib/enterprise/digest-round";
+import { 在一轮里, 列项, 汇总列几项, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 重复咨询来源 } from "./system-created";
-import { 有效线索节点, 缺有效沟通还差 } from "./stage-gates";
+import { 有效线索节点 } from "./stage-gates";
+import { 本人提醒, 上级提醒, 代判提醒, type 提醒话 } from "./lead-verify-words";
+import { 生效组织规则 } from "./org-rules-store";
 import { 实际待, 无效交给, type 待哪步 } from "./lead-verify";
 import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { 跨并暂停中的项目, 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
@@ -111,9 +113,10 @@ const 键头 = 通知键头; // 和代判核通知用同一个（lead-verify-cre
 export const 扫描上限 = 500;
 
 /** E-496：被等的人这一轮几条线索验证提醒 / 自动落定 → 飞书 1 条（站内逐条照旧；几种都有分几段，含「卡住」）。客户原话「一律同一人同一轮一条」，卡住也进这一轮 */
+type 分人话 = 提醒话 & { /** 抄送给直属上级的那份 */ 上级?: 提醒话 };
 const 提醒汇总种: 汇总种 = {
   种: "提醒", 类名: "线索验证待处理", kind: 验证时限通知种类,
-  文: (条们) => ({ 标题: `${条们.length} 条线索验证待处理`, 正文: ["这几条重复咨询线索已等满时限，请尽快处理：", ...列项(条们)].join("\n"), 链接: "/projects" }),
+  文: (条们) => ({ 标题: `${条们.length} 条线索验证待处理`, 正文: ["这几条重复咨询线索已等满时限，请按每条后面写的处理：", ...列项(条们).map((行, i) => { const 短 = i < 汇总列几项 ? (条们[i]?.附 as { 短?: string } | undefined)?.短 : undefined; return 短 ? `${行}（${短}）` : 行; })].join("\n"), 链接: "/projects" }),
 };
 
 export async function 验证时限扫一遍(现在: Date = new Date(), 上限: number = 扫描上限): Promise<验证时限明细> {
@@ -179,6 +182,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
     return await 在一轮里(async (轮) => {
     const org = await 读组织();
     const 交给 = await 无效交给(org);
+    const 隐藏培育 = (await 生效组织规则()).阶段.隐藏潜客培育 === true;
     let 失败 = 0;
     let 首错: unknown;
     const 全部ids = [...行们.map((v) => v.projectId), ...初判们.map((p) => p.id)];
@@ -215,45 +219,41 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
         const 链接 = `/projects/${encodeURIComponent(c.id)}#lead-verify`;
         // E-1017：销售终验、有效沟通没填齐时，提醒销售的同时发给他的直属上级（在职才算；没有上级只发销售）
         const 加上级 = (人们: string[]) => [...new Set(人们.flatMap((id) => { const 上 = 直属上级of(org, id); return 上 && org.成员.has(上) ? [id, 上] : [id]; }))];
+        /** 同一拍、同一个键（每人一条）：被等的人和抄送的直属上级能做的事不同，正文分开写 */
+        const 发 = async (人们: string[], 话: 分人话, title: string, 键尾: string) => {
+          const 抄送 = 话.上级 ? 人们.filter((id) => !被等.includes(id)) : [];
+          let 数 = 0;
+          for (const [收们, 说] of [[人们.filter((id) => !抄送.includes(id)), 话], [抄送, 话.上级]] as const) {
+            if (说 && 收们.length) 数 += await 轮.记(收们, 提醒汇总种, c.name, { kind: 验证时限通知种类, title, body: 说.话, link: 链接, key: `${头}:${键尾}` }, 1, { 短: 说.短 });
+          }
+          return 数;
+        };
         if (!拍) {
           // 90 通知已发给创建人、创建人因缺项代判不了（终验只能等销售补齐）：再提醒销售 + 直属上级一次（键 头:补），之后不再催
           if (c.步 === "销售终验" && 已发[90] && 已发[90].getTime() >= 补发生效.getTime() && !已补 && !旧节拍 && !不执行(现在)) {
             const 差 = await 代判缺有效沟通(c.id);
             if (差.length) {
-              const n = await 轮.记(加上级(被等), 提醒汇总种, c.name, {
-                kind: 验证时限通知种类, title: `线索验证待处理：${c.name}`,
-                body: `这条重复咨询线索在等销售终验，已超过 90 分钟，有效沟通还没填齐（${缺有效沟通还差(差)}），创建人代判不了，请销售尽快补齐并终验。这是最后一次提醒。`,
-                link: 链接, key: `${头}:${补键后缀}`,
-              });
+              const n = await 发(加上级(被等), { ...本人提醒({ 步: c.步, 拍: "90", 差, 最后: true }), 上级: 上级提醒({ 拍: "90", 差, 最后: true }) }, `线索验证待处理：${c.name}`, 补键后缀);
               明细.提醒 += n;
             }
           }
           continue;
         }
         const 代判排除 = 代判排除们(org, c.步, c.p as Parameters<typeof 代判排除们>[2]);
+        // 判「有效」/「接受复核」要先填齐的（和页面灰按钮同一个函数）；复核、最终确认不看这几项
+        const 差 = c.步 === "销售初判" || c.步 === "销售终验" ? await 代判缺有效沟通(c.id) : [];
         let 收 = 被等;
-        let 话 = `这条重复咨询线索在等${c.步}，已等满 ${拍} 分钟。请尽快处理，系统不会自动落定。`;
-        if (c.步 === "销售终验" && 拍 !== "90") {
-          const 差 = await 代判缺有效沟通(c.id);
-          if (差.length) {
-            收 = 加上级(被等);
-            const 有上级 = 收.length > 被等.length; // 没有在职直属上级时不写「已同步提醒直属上级」
-            话 = `这条重复咨询线索在等销售终验，已等满 ${拍} 分钟，有效沟通还没填齐（${缺有效沟通还差(差)}）。请销售尽快补齐并终验，${有上级 ? "已同步提醒直属上级；" : ""}系统不会自动落定。`;
-          }
+        let 话: 分人话;
+        if (拍 === "90" && c.步 !== "总管理终判") {
+          const 代 = 解析代判人(org, c.p.creatorId, 代判排除);
+          收 = 代.人们;
+          话 = 代判提醒({ 步: c.步, 差, 称: 代.称 });
+        } else {
+          if (c.步 === "销售终验" && 差.length) 收 = 加上级(被等);
+          // 没有在职直属上级时不写「已同步提醒直属上级」
+          话 = { ...本人提醒({ 步: c.步, 拍, 差, 隐藏培育, 有上级: 收.length > 被等.length }), 上级: 上级提醒({ 拍, 差 }) };
         }
-        if (拍 === "90") {
-          if (c.步 === "总管理终判") 话 = "这条重复咨询线索在等总管理终判，已超过 90 分钟，仍没人判（终判不由创建人代判）。请尽快处理。";
-          else {
-            const 代 = 解析代判人(org, c.p.creatorId, 代判排除);
-            收 = 代.人们;
-            话 = `这条重复咨询线索在等${c.步}，已超过 90 分钟没判，请你（${代.称}）点进线索代判${c.步 === "销售终验" ? "（只能接受复核；有效沟通没填齐时要等销售补齐）" : "（有效 / 无效；判有效要先等销售填齐有效沟通）"}。`;
-          }
-        }
-        const n = await 轮.记(收, 提醒汇总种, c.name, {
-          kind: 验证时限通知种类,
-          title: 拍 === "90" && c.步 !== "总管理终判" ? `线索验证请你代判：${c.name}` : `线索验证待处理：${c.name}`,
-          body: 话, link: 链接, key: `${头}:${拍}`,
-        });
+        const n = await 发(收, 话, 拍 === "90" && c.步 !== "总管理终判" ? `线索验证请你代判：${c.name}` : `线索验证待处理：${c.name}`, 拍);
         明细.提醒 += n;
         if (n === 0 && !已记无人.has(头)) {
           已记无人.add(头);

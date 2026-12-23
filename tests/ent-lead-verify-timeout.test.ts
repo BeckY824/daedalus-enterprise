@@ -197,7 +197,7 @@ describe("重复咨询线索的验证时限", () => {
     expect(await 扫(京(`${周三} 23:00`))).toEqual({ 提醒: 0, 落定: 0, 没落成: 0 });
   });
 
-  it("「再提醒」正文不说顺延、只说系统不会自动落定（E-850）", async () => {
+  it("「再提醒」正文不说顺延、只说系统不会自动替他判（E-850）", async () => {
     const id = await 项目();
     await 初判无效于(id, 京(`${基准周三} 20:45`));
     expect((await 扫(京(`${基准周三} 21:45`))).提醒).toBe(1);
@@ -205,7 +205,7 @@ describe("重复咨询线索的验证时限", () => {
     expect((await 扫(京(`${距基准(1)} 09:30`))).提醒).toBe(1);
     const 正文 = await prisma.entNotice.findMany({ where: { kind: 验证时限通知种类, userId: 市场.id }, select: { body: true } });
     expect(正文.length).toBe(2);
-    for (const n of 正文) { expect(n.body).not.toContain("顺延"); expect(n.body).toContain("系统不会自动落定"); }
+    for (const n of 正文) { expect(n.body).not.toContain("顺延"); expect(n.body).toContain("系统不会自动替你判"); }
   });
 
   it("生效时刻：上线前就在等的不提醒，上线后（生效时刻之后）进入的照常提醒（30 / 60 / 90）", async () => {
@@ -441,6 +441,91 @@ describe("重复咨询线索的验证时限", () => {
       expect(ks.some((x) => x.startsWith(乙.id))).toBe(true);
       expect(ks.some((x) => x.startsWith(上.id))).toBe(false);
       expect(ks.some((x) => x.endsWith("|补"))).toBe(false);
+    });
+  });
+
+  describe("T-0886：正文说清怎么处理，和页面同一套叫法", () => {
+    const 正文 = async (userId: string) => (await prisma.entNotice.findMany({ where: { userId, kind: 验证时限通知种类 }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] })).map((n) => n.body);
+    const 建于 = 京(`${基准周三} 10:00`);
+    const 刚分来 = (补: Record<string, unknown> = {}) => 项目({ createdAt: 建于, ...补 });
+    const 等终验 = async (id: string) => {
+      await 初判无效于(id, 建于);
+      await prisma.entLeadVerify.update({ where: { projectId: id }, data: { pending: "销售终验", reviewResult: "有效", reviewedAt: 建于 } });
+    };
+    const 旧叫法 = /初判|终验|终判|市场复核|落定/;
+
+    it("等负责人判定：点哪里、选什么、判「有效」还差哪几项；90 分钟发给创建人的说代判，不叫他按负责人的按钮", async () => {
+      await 刚分来({ demandStatus: null });
+      expect((await 扫(京(`${基准周三} 10:30`))).提醒).toBe(1);
+      const [话] = await 正文(乙.id);
+      expect(话).toContain("等你判定");
+      expect(话).toContain("「打开线索验证」");
+      expect(话).toContain("选「有效」「无效」或「还需培育」");
+      expect(话).toContain("判「有效」还差 1 项：需求（需求状态）");
+      expect(话).not.toMatch(旧叫法);
+      expect((await 扫(京(`${基准周三} 11:00`))).提醒).toBe(1);
+      expect((await 扫(京(`${基准周三} 11:30`))).提醒).toBe(1);
+      expect(await 正文(乙.id)).toHaveLength(2);
+      const [代] = await 正文(市场.id);
+      expect(代).toContain("请你（创建人）代判");
+      expect(代).toContain("「代判有效」或「代判无效」");
+      expect(代).toContain("还差 1 项：需求（需求状态）");
+      expect(代).not.toContain("打开线索验证");
+      expect(代).not.toMatch(旧叫法);
+    });
+
+    it("必填齐了就不写还差；组织隐藏了潜客培育就不提「还需培育」", async () => {
+      await setSetting("orgRules", { 阶段: { 隐藏潜客培育: true } });
+      invalidateSettingsCache();
+      await 刚分来({ demandStatus: "有需求" });
+      await 扫(京(`${基准周三} 10:30`));
+      const [话] = await 正文(乙.id);
+      expect(话).toContain("选「有效」或「无效」");
+      expect(话).not.toContain("还需培育");
+      expect(话).not.toContain("还差");
+    });
+
+    it("等负责人确认、有缺项：本人那条说怎么确认，直属上级那条说请他提醒负责人、不叫他自己判；每人每拍仍各 1 条，最后一次也分开说", async () => {
+      await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 总管.id } });
+      await 等终验(await 刚分来({ demandStatus: null }));
+      expect((await 扫(京(`${基准周三} 10:30`))).提醒).toBe(2);
+      expect((await 扫(京(`${基准周三} 10:30`))).提醒).toBe(0);
+      const [本] = await 正文(乙.id), [上] = await 正文(总管.id);
+      expect(本).toContain("等你确认");
+      expect(本).toContain("「接受复核」或「提交异议」");
+      expect(本).toContain("还差 1 项：需求（需求状态）");
+      expect(本).toContain("已同步提醒直属上级");
+      expect(上).toContain("只有负责人本人能确认");
+      expect(上).toContain("请提醒他");
+      expect(上).not.toContain("等你确认");
+      expect((await 扫(京(`${基准周三} 11:00`))).提醒).toBe(2);
+      expect((await 扫(京(`${基准周三} 11:30`))).提醒).toBe(1); // 90：只给创建人
+      expect((await 扫(京(`${基准周三} 11:31`))).提醒).toBe(2); // 补发一次：本人 + 直属上级
+      expect((await 扫(京(`${基准周三} 11:32`))).提醒).toBe(0);
+      const 本们 = await 正文(乙.id), 上们 = await 正文(总管.id);
+      expect([本们.length, 上们.length]).toEqual([3, 3]);
+      expect(本们[2]).toContain("最后一次提醒");
+      expect(上们[2]).toContain("最后一次提醒");
+      expect(上们[2]).toContain("请提醒他");
+      const [代] = await 正文(市场.id);
+      expect(代).toContain("「代判接受复核」");
+      for (const 话 of [...本们, ...上们, 代]) expect(话).not.toMatch(旧叫法);
+    });
+
+    it("等管理员复核 / 最终确认：选「判有效」或「判无效」，不列缺项", async () => {
+      const id = await 刚分来({ demandStatus: null });
+      await 初判无效于(id, 建于);
+      await 扫(京(`${基准周三} 10:30`));
+      const [复] = await 正文(市场.id);
+      expect(复).toContain("等你复核");
+      expect(复).toContain("「判有效」或「判无效」");
+      await prisma.entLeadVerify.update({ where: { projectId: id }, data: { pending: "总管理终判", salesAck: "提交异议", ackedAt: 建于 } });
+      await prisma.entNotice.deleteMany({});
+      await 扫(京(`${基准周三} 10:30`));
+      const [终] = await 正文(总管.id);
+      expect(终).toContain("等你最终确认");
+      expect(终).toContain("「判有效」或「判无效」");
+      for (const 话 of [复, 终]) { expect(话).not.toContain("还差"); expect(话).not.toMatch(旧叫法); }
     });
   });
 });

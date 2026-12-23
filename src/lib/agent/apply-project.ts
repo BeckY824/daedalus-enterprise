@@ -7,6 +7,7 @@
  *
  * 落库前把卡按库里此刻的样子再核一遍：项目进程、验证走到哪步变了就不写（卡是几分钟前按旧样子出的）。
  */
+import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import type { BusinessConfig } from "@/lib/business-config";
@@ -168,7 +169,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       if (!(位.phase === "线索" && 位.node === 有效线索节点 && !项.result && !项.pooledAt)) return { ok: false, error: `这条线索现在不在「${有效线索节点}」，没法验证` };
       const 验 = await 读线索验证(me, { ...项, node: 位.node });
       const 该 = 验?.待 ?? "初判";
-      if (该 !== p.步) return { ok: false, error: `这条线索现在该「${该}」，不是「${p.步}」：刷新后重新让 AI 出卡` };
+      if (该 !== p.步) return { ok: false, error: `这条线索现在该「${步叫法[该] ?? 该}」，不是「${步叫法[p.步] ?? p.步}」：刷新后重新让 AI 出卡` };
       const 结 =
         p.步 === "初判" ? await 线索初判Action(p.targetId, p.判 as "有效" | "无效" | "还需培育", { invalidReason: p.无效原因 || null, verifyNote: p.说明 || null, 下一步时间: p.下一步时间 || null, 计划内容: p.计划内容 || null })
         : p.步 === "市场复核" ? await 市场复核Action(p.targetId, p.判 === "有效", p.说明 || null)

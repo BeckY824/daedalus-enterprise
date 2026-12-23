@@ -246,7 +246,7 @@ describe("P-线索-07 E-1006 创建人代判（库级）", () => {
       }
       const 正文 = await prisma.entNotice.findMany({ where: { userId: 老板.id, dedupeKey: { endsWith: ":90" } }, select: { body: true } });
       expect(正文).toHaveLength(1);
-      expect(正文[0].body).toContain("终判不由创建人代判");
+      expect(正文[0].body).toContain("这一步创建人不能代判");
       // 之后不管多晚都不再发
       const 之前 = await prisma.entNotice.count();
       for (const t of [后(200, 异议时), 后(24 * 60, 异议时), 后(48 * 60, 异议时)]) expect((await 扫(t)).提醒).toBe(0);

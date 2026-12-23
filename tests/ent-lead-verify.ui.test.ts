@@ -185,7 +185,7 @@ it("代判人：初判这步看得到标题和有效 / 无效；点有效直接�
   const { page, errors } = await open("市场复核", 1280, false, [], 初判代判);
   try {
     // 代判人不是被等的人：这里 我能 = 市场复核 只是给原面板占位，代判区照服务端给的出
-    expect(await page.getByTestId("lead-verify-proxy-title").innerText()).toBe("这一步已等 90 分钟，由你（创建人）代判：负责人初判");
+    expect(await page.getByTestId("lead-verify-proxy-title").innerText()).toBe("这一步已等 90 分钟，由你（创建人）代判：负责人判定");
     expect(await page.getByTestId("lead-verify-proxy-valid").isVisible()).toBe(true);
     expect(await page.getByTestId("lead-verify-proxy-invalid").isVisible()).toBe(true);
     expect(await page.getByTestId("lead-verify-proxy-accept").count()).toBe(0);
@@ -224,7 +224,7 @@ it("P-线索-07 E-1012 终验代判：缺有效沟通时「代判接受复核」
     expect(await a.page.getByTestId("lead-verify-proxy-accept").isDisabled()).toBe(true);
     const 话 = await a.page.getByTestId("lead-verify-proxy-miss").innerText();
     expect(话).toContain("还差需求状态");
-    expect(话).toContain("只能等销售补齐");
+    expect(话).toContain("只能等负责人补齐");
     expect(a.errors).toEqual([]);
   } finally { await a.page.close(); }
   const b = await open("初判", 1280, false, [], { ...终验代判, 缺项: [] });

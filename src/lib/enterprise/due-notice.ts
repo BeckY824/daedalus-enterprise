@@ -326,7 +326,8 @@ const 记号键 = (k: string) => `${到期记号键前缀}${k}`;
 
 /**
  * 把今天的记号行按人合成 1 行铃铛通知（upsert 唯一键 userId + due-merged:北京日）。每一遍都按记号行全量重算；
- * 条目的客户名 / 归属从库里按 id 读回（计划、项目被删的那条不列）
+ * 条目的客户名 / 归属从库里按 id 读回；计划、项目被删的、已经做完的不列（T-0859）：计划看 done；项目下一步没有「完成」勾，
+ * 项目有了结局、或下一步已换到别的日子 / 清掉 = 这条处理过了
  */
 async function 合并铃铛行(今天: 日范围): Promise<void> {
   const 记号们 = await prisma.entNotice.findMany({
@@ -339,30 +340,35 @@ async function 合并铃铛行(今天: 日范围): Promise<void> {
     return m ? [{ 人: r.userId, 到期: m[1] === "due", 型: m[2], id: m[3], 日: m[4], 时刻: r.createdAt, 键: r.dedupeKey }] : [];
   });
   const [计划们, 项目们] = await 看全部(async () => Promise.all([
-    分段查([...new Set(解.filter((x) => x.型 === "plan").map((x) => x.id))], (段) => prisma.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, customer: { select: 显名列 } } })),
-    分段查([...new Set(解.filter((x) => x.型 === "next").map((x) => x.id))], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, ownerId: true } })),
+    分段查([...new Set(解.filter((x) => x.型 === "plan").map((x) => x.id))], (段) => prisma.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, done: true, customer: { select: 显名列 } } })),
+    分段查([...new Set(解.filter((x) => x.型 === "next").map((x) => x.id))], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, ownerId: true, result: true, nextStepAt: true } })),
   ]));
   const 计划表 = new Map(计划们.map((p) => [p.id, p]));
   const 项目表 = new Map(项目们.map((p) => [p.id, p]));
+  /** 这条还在、还没做完才回它；否则 undefined（不列、不计数） */
+  const 源of = (x: (typeof 解)[number]) => {
+    if (x.型 === "plan") { const p = 计划表.get(x.id); return p && !p.done ? { ownerId: p.ownerId, 名: 全称或显名(p.customer) } : undefined; }
+    const p = 项目表.get(x.id);
+    return p && !p.result && p.nextStepAt && calendarDay(p.nextStepAt) === x.日 ? { ownerId: p.ownerId, 名: p.name } : undefined;
+  };
   // 下属段要写负责人名：只读不是本人的那批属主
   const 属主们 = new Set<string>();
   for (const x of 解) {
-    const 源 = x.型 === "plan" ? 计划表.get(x.id) : 项目表.get(x.id);
+    const 源 = 源of(x);
     if (源 && 源.ownerId !== x.人) 属主们.add(源.ownerId);
   }
   const 属主名表 = new Map((await 分段查([...属主们], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 按人 = new Map<string, { 条们: (汇总条 & { 本人: boolean })[]; 最新: Date }>();
   for (const x of 解) {
-    const 源 = x.型 === "plan" ? 计划表.get(x.id) : 项目表.get(x.id);
+    const 源 = 源of(x);
     if (!源) continue;
-    const 名 = x.型 === "plan" ? 全称或显名((源 as typeof 计划们[number]).customer) : (源 as typeof 项目们[number]).name;
     const g = 按人.get(x.人) ?? { 条们: [], 最新: x.时刻 };
-    g.条们.push({ rowId: x.键, 名, 日: x.日, 到期: x.到期, 属主: 源.ownerId, 本人: 源.ownerId === x.人, ...(源.ownerId !== x.人 ? { 属主名: 属主名表.get(源.ownerId) ?? "" } : {}) });
+    g.条们.push({ rowId: x.键, 名: 源.名, 日: x.日, 到期: x.到期, 属主: 源.ownerId, 本人: 源.ownerId === x.人, ...(源.ownerId !== x.人 ? { 属主名: 属主名表.get(源.ownerId) ?? "" } : {}) });
     if (x.时刻 > g.最新) g.最新 = x.时刻;
     按人.set(x.人, g);
   }
   const 键 = `${合并行键前缀}${今天.首日}`;
-  // 今天已有的合并行（每人至多 1 行，行数 ≤ 人数）：有剩余条目的重算；条目都没了（计划撤回 / 删除）的标已读，不留一行列着已经没有的计划
+  // 今天已有的合并行（每人至多 1 行，行数 ≤ 人数）：有剩余条目的重算；条目都没了（全做完、计划撤回 / 删除）的标已读，不留一行未读催着已经没有的事
   const 已有 = new Map((await prisma.entNotice.findMany({ where: { dedupeKey: 键 }, select: { id: true, userId: true, title: true, body: true, createdAt: true, readAt: true } })).map((r) => [r.userId, r]));
   const 空了的 = [...已有.values()].filter((r) => !按人.has(r.userId) && !r.readAt).map((r) => r.id);
   await 分段写(空了的, (段) => prisma.entNotice.updateMany({ where: { id: { in: 段 } }, data: { readAt: new Date() } }));

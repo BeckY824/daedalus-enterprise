@@ -204,7 +204,7 @@ export async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销�
     await 抢到后挂凭证(tx, 挂);
     const 现在 = new Date();
     const 无效原因 = 步 === "销售初判" ? (段.invalidReason as string) : v?.invalidReason;
-    const 原因 = [无效原因 ? `无效原因：${无效原因}` : "", 步 === "销售初判" ? "负责人初判无效（创建人是销售，初判即终判）" : 到期 ? `等${步}超过时限，按上一步判定无效` : `${步}判无效`, 说明].filter(Boolean).join("；").slice(0, 原因上限);
+    const 原因 = [无效原因 ? `无效原因：${无效原因}` : "", 步 === "销售初判" ? "负责人判无效（项目是销售建的，负责人判的就是最终结果）" : 到期 ? `等${步}超过时限，按上一步判定无效` : `${步}判无效`, 说明].filter(Boolean).join("；").slice(0, 原因上限);
     // 写结局 + 提成 + 留痕走收口（2C 批 2）；补位（下面）、客户状态（事务尾）留在这里，顺序同迁移前
     await 改项目节点(tx, {
       projectId: p.id, 从: { phase: p.phase, node: p.node, result: null }, 到: { phase: p.phase, node: p.node, result: "线索流失" },

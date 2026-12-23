@@ -272,3 +272,94 @@ describe("审修 1（T-0667）：下属段写负责人、没有剩余条目的�
     expect(告警()).toHaveLength(1);
   });
 });
+
+describe("T-0859：合并行重算时去掉已完成的", () => {
+  const 五分后 = (n = 1) => new Date(今早.getTime() + n * 5 * 60_000);
+  const 做完 = (id: string, done = true) => prisma.followPlan.update({ where: { id }, data: { done, doneAt: done ? 今早 : null } });
+
+  it("做完一条：标题、条数、列出的客户都只剩没做完的；不新增行、已读的不变未读、位置不动", async () => {
+    const 完客户 = await prisma.customer.create({ data: { name: "做完的那家", phone: "13800009991", salesOwnerId: 甲 } });
+    const 剩客户 = await prisma.customer.create({ data: { name: "还没做的那家", phone: "13800009992", salesOwnerId: 甲 } });
+    const 完 = await 昨天计划({ customerId: 完客户.id });
+    await 昨天计划({ customerId: 剩客户.id });
+    await 到期提醒扫一遍(今早);
+    const 前 = (await 合并行们(甲))[0];
+    expect(前.title).toBe("你有 2 条跟进已逾期、还没完成");
+    await prisma.entNotice.update({ where: { id: 前.id }, data: { readAt: 今早 } });
+    const 总数 = await prisma.entNotice.count();
+    await 做完(完.id);
+    expect(await 到期提醒扫一遍(五分后())).toBe(0);
+    const 后 = (await 合并行们(甲))[0];
+    expect(后.title).toBe("你有 1 条跟进已逾期、还没完成");
+    expect(后.body).toContain("还没做的那家");
+    expect(后.body).not.toContain("做完的那家");
+    expect([后.id, 后.readAt?.getTime(), 后.createdAt.getTime()]).toEqual([前.id, 今早.getTime(), 前.createdAt.getTime()]);
+    expect(await prisma.entNotice.count()).toBe(总数);
+  });
+
+  it("到期和逾期各一条，逾期那条做完：标题只剩到期，种类跟着变", async () => {
+    await 计划({ customerId: await 新客户() });
+    const 逾 = await 昨天计划({ customerId: await 新客户() });
+    await 到期提醒扫一遍(今早);
+    await 做完(逾.id);
+    await 到期提醒扫一遍(五分后());
+    expect((await 合并行们(甲))[0]).toMatchObject({ title: "今天有 1 条跟进到期", kind: "跟进到期", readAt: null });
+  });
+
+  it("全做完：这一行标已读、未读数归零，不新增；撤销完成后条数回来，但不重新变未读、不重发", async () => {
+    const a = await 昨天计划();
+    await 到期提醒扫一遍(今早);
+    expect(await 未读通知数(甲)).toBe(1);
+    const 总数 = await prisma.entNotice.count();
+    await 做完(a.id);
+    expect(await 到期提醒扫一遍(五分后())).toBe(0);
+    expect(await 未读通知数(甲)).toBe(0);
+    await 做完(a.id, false);
+    expect(await 到期提醒扫一遍(五分后(2))).toBe(0);
+    expect((await 合并行们(甲))[0].title).toBe("你有 1 条跟进已逾期、还没完成");
+    expect(await 未读通知数(甲)).toBe(0);
+    expect(await prisma.entNotice.count()).toBe(总数);
+  });
+
+  it("全做完标了已读之后又有新到期的：照常重标未读，只写新的那条（没少发）", async () => {
+    const a = await 昨天计划();
+    await 到期提醒扫一遍(今早);
+    await 做完(a.id);
+    await 到期提醒扫一遍(五分后());
+    await 计划({ customerId: await 新客户() });
+    expect(await 到期提醒扫一遍(五分后(2))).toBe(1);
+    expect(await 未读通知数(甲)).toBe(1);
+    expect((await 合并行们(甲))[0].title).toBe("今天有 1 条跟进到期");
+  });
+
+  it("直属上级那行：下属做完的也去掉，人数跟着变；下属全做完就标已读", async () => {
+    await 上级是(乙);
+    const a = await 昨天计划({ customerId: await 新客户() });
+    const b = await 昨天计划({ customerId: await 新客户() });
+    await 到期提醒扫一遍(今早);
+    expect((await 合并行们(乙))[0].title).toBe("你的下属有 2 条跟进已逾期");
+    await 做完(a.id);
+    await 到期提醒扫一遍(五分后());
+    expect((await 合并行们(乙))[0]).toMatchObject({ title: "你的下属有 1 条跟进已逾期", readAt: null });
+    await 做完(b.id);
+    await 到期提醒扫一遍(五分后(2));
+    expect(await 未读通知数(乙)).toBe(0);
+  });
+
+  it("项目下一步没有「完成」勾：项目有了结局、下一步换到别的日子或清掉，都算这条处理过了", async () => {
+    const 昨 = 京(`${距基准(-1)} 00:00`);
+    const 结 = await 项目({ nextStepAt: 昨, nextStepText: "报价" });
+    const 换 = await 项目({ nextStepAt: 昨, nextStepText: "报价" });
+    const 清 = await 项目({ nextStepAt: 昨, nextStepText: "报价" });
+    const 留 = await 项目({ nextStepAt: 昨, nextStepText: "报价" });
+    await 到期提醒扫一遍(今早);
+    expect((await 合并行们(甲))[0].title).toBe("你有 4 条跟进已逾期、还没完成");
+    await prisma.project.update({ where: { id: 结.id }, data: { result: "线索流失" } });
+    await prisma.project.update({ where: { id: 换.id }, data: { nextStepAt: 京(`${距基准(3)} 00:00`) } });
+    await prisma.project.update({ where: { id: 清.id }, data: { nextStepAt: null } });
+    await 到期提醒扫一遍(五分后());
+    const 行 = (await 合并行们(甲))[0];
+    expect(行.title).toBe("你有 1 条跟进已逾期、还没完成");
+    expect(行.body).toContain(留.name);
+  });
+});

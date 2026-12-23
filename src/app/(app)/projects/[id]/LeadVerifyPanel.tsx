@@ -1,5 +1,6 @@
 "use client";
 
+import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { useState } from "react";
 import { Button, Input, Modal, Popconfirm, Tag, Timeline } from "antd";
 import { WhyOff } from "@/components/SchemeC";
@@ -31,9 +32,6 @@ const 等谁: Record<string, string> = {
   销售终验: "管理员判有效，等负责人确认",
   销售认领: "管理员判有效，等负责人认领",
 };
-const 步叫法: Record<string, string> = {
-  销售初判: "负责人初判", 市场复核: "管理员复核", 销售终验: "负责人确认", 总管理终判: "管理员最终确认", 销售认领: "负责人认领", 撤回验证: "撤回验证", 进公海清验证: "进公海清掉验证",
-};
 
 /** 一条痕在时间线上的说法 */
 function 痕说法(l: 线索验证["痕"][number]): string {
@@ -45,7 +43,7 @@ function 痕说法(l: 线索验证["痕"][number]): string {
 /**
  * 企业版线索有效性验证（P12）：判定 + 下一步按钮 + 小时间线。11-01 起整块放在项目卡「线索验证」那一行点开的弹窗里。
  * 项目创建人是销售（v.初判即终判）：负责人判有效、判无效都是最终结果，不交复核。
- * 四步：销售初判 → 市场复核 → 销售终验 → 总管理终判（界面上说成 负责人初判 → 管理员复核 → 负责人确认 → 管理员最终确认）；谁能做哪步服务端已经算好放在 v.我能
+ * 四步：销售初判 → 市场复核 → 销售终验 → 总管理终判（界面上说成 负责人判定 → 管理员复核 → 负责人确认 → 管理员最终确认）；谁能做哪步服务端已经算好放在 v.我能
  */
 export default function LeadVerifyPanel({
   projectId,
@@ -346,10 +344,10 @@ export default function LeadVerifyPanel({
           {代判缺.length > 0 && (
             <div className="lead-verify-proxy-help" data-testid="lead-verify-proxy-miss">
               {缺有效沟通还差(代判缺)}。
-              {代判.步 === "销售终验" ? "只能等销售补齐后再代判接受复核。" : "可以先代判无效，或等销售补齐后再代判有效。"}
+              {代判.步 === "销售终验" ? "只能等负责人补齐后再代判接受复核。" : "可以先代判无效，或等负责人补齐后再代判有效。"}
             </div>
           )}
-          {代判.步 === "销售终验" && <div className="lead-verify-proxy-help">销售终验只能代判「接受复核」；要提异议只能销售本人提。</div>}
+          {代判.步 === "销售终验" && <div className="lead-verify-proxy-help">负责人确认这一步只能代判「接受复核」；要提异议只能负责人本人提。</div>}
         </div>
       )}
       {v.能撤回 && (

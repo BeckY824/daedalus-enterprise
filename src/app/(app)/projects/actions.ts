@@ -1241,7 +1241,7 @@ export async function 线索初判Action(
   projectId: string, 判: 初判,
   附: { invalidReason?: string | null; 凭证?: string | null; verifyNote?: string | null; 下一步时间?: string | null; 计划内容?: string | null } = {},
 ) {
-  return 验证一步(projectId, (名) => `项目「${名}」线索初判：${判}${判 === "无效" ? `，无效原因：${短(附.invalidReason)}` : ""}${附.verifyNote ? `；${短(附.verifyNote)}` : ""}`,
+  return 验证一步(projectId, (名) => `项目「${名}」线索验证：负责人判${判}${判 === "无效" ? `，无效原因：${短(附.invalidReason)}` : ""}${附.verifyNote ? `；${短(附.verifyNote)}` : ""}`,
     (me) => 销售初判(me, projectId, 判, 附 ?? {}), 判 === "无效" && (附?.invalidReason ?? "").trim() === 需附件的无效原因 ? 附?.凭证 : undefined);
 }
 
