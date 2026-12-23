@@ -31,8 +31,7 @@
  *   - 同名不同号放行（M-导入-29 续）：名字撞上时，这一行和那家（已有客户，或本批前面同名的那条）两边都有 10 位以上的号、
  *     且没一个相同 → 不算重复、照常导入，问题清单里记一条「同名不同号放行」（提醒级，报告按类可数）；任一边没号仍按名字算重复跳过
  */
-import { WA用户名叫法, 像WA用户名, 像WA用户名话 } from "../enterprise/wa-username";
-import { createHash } from "node:crypto";
+import { 收WA用户名 } from "../enterprise/wa-username"; import { createHash } from "node:crypto";
 import { CUSTOMER_SOURCES, FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY, TRADE_SOURCES } from "../constants";
 import { 国家候选, 认国家 } from "../customer-extra";
 import { 联系人号查重键 } from "../enterprise/customer-v2";
@@ -397,7 +396,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   const 问题们: 问题[] = [];
   const 出问题 = (r: 原始记录, 级别: 问题["级别"], 类别: 问题["类别"], 说明: string) =>
     问题们.push({ 级别, 类别, 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处, 说明 });
-
+  const 用户名进备注 = (r: 原始记录, v: string, 附加: string[]) => 收WA用户名(v, 附加, (话) => 出问题(r, "提醒", "格式不对", 话)); // 「@xxx」不当微信也不当号码（T-0918），是就返回 true
   /** 1215A-06：这一行的负责人此刻不接收（手动暂停 / 禁止、回收满、本人关接收）→ 记「跳过」并返回 true，调用方整条不导 */
   const 被拦负责人 = (r: 原始记录, id: string | null | undefined, 起?: number): boolean => {
     const 种 = id ? 本地.不接收负责人?.get(id) : undefined;
@@ -462,14 +461,6 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     出问题(r, "提醒", "格式不对", `电话「${v}」按 ${号} 导入，号码以外的字连同原文放进了备注`);
   };
 
-  /** WhatsApp 用户名（「@xxx」，T-0918）：导入没有这一类，不当微信也不当号码，写明是什么进备注、报告里说怎么补；是就返回 true */
-  const 用户名进备注 = (r: 原始记录, v: string, 附加: string[]): boolean => {
-    if (!像WA用户名(v)) return false;
-    附加.push(`${WA用户名叫法}：${v.trim()}`);
-    出问题(r, "提醒", "格式不对", `「${v.trim()}」${像WA用户名话.导入}`);
-    return true;
-  };
-
   /** 占位假号（M-导入-36）：是就记一笔提醒、返回 true，调用方丢掉这个号 */
   const 丢占位 = (r: 原始记录, v: string | undefined, 标签: string): boolean => {
     if (!v || !是占位号(v)) return false;
@@ -506,8 +497,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         科学计数待核对(r, x, 附加);
         continue;
       }
-      if (用户名进备注(r, x, 附加)) continue;
-      // 带字母的：英文分机写法（「… ext 12」「… x12」）还是号，其余整段当微信
+      if (用户名进备注(r, x, 附加)) continue; // 带字母的：英文分机写法（「… ext 12」「… x12」）还是号，其余整段当微信
       const 分机号 = /^\+?[\d\s\-()（）.]+(?:ext\.?|x)\s*\d{1,6}$/i.test(x);
       if (/[A-Za-z]/.test(x) && !分机号) {
         微信们.push(x);
@@ -551,8 +541,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     }
     if (全部电话) return 拆全部电话(r, t, 附加);
     if (!/[,，;；/、\n]/.test(t) && 用户名进备注(r, t, 附加)) return { phone: "", 另: [] };
-    // 科学计数法（「8.61391E+12」）：表格把长号存成了数字，后几位已经丢了，不当号，原样进备注待核对（11-17）
-    if (是科学计数(t)) {
+    if (是科学计数(t)) { // 科学计数法（「8.61391E+12」）：表格把长号存成了数字，后几位已经丢了，不当号，原样进备注待核对（11-17）
       科学计数待核对(r, t, 附加);
       return { phone: "", 另: [] };
     }

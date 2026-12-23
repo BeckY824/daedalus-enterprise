@@ -39,3 +39,11 @@ export function 验WA用户名(原: string): { ok: true; 值: string; 键: strin
 
 /** 填在号码格里、@ 开头又带字母的：像 WhatsApp 用户名（「@138…」这种只有数字的不算，那是号码写错了） */
 export const 像WA用户名 = (v: string | null | undefined): boolean => /^\s*[@＠]/.test(v ?? "") && /\p{L}/u.test(v ?? "");
+
+/** 导入：是「@xxx」就写明是什么进备注、报一句怎么补，返回 true；不是返回 false */
+export function 收WA用户名(v: string, 附加: string[], 报: (话: string) => void): boolean {
+  if (!像WA用户名(v)) return false;
+  附加.push(`${WA用户名叫法}：${v.trim()}`);
+  报(`「${v.trim()}」${像WA用户名话.导入}`);
+  return true;
+}

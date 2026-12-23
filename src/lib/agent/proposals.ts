@@ -19,8 +19,7 @@ import { 是币种, 金额 } from "../currency";
 import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
 import { 有效线索节点, 建档不能过线索验证 } from "../project/stage-gates";
 import { 是项目卡, buildProjectProposal, 项目卡缺, 描述项目卡, type 项目卡, type 项目卡Kind } from "./project-proposals";
-import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "../enterprise/customer-v2";
-import { WA用户名种类, 像WA用户名 } from "../enterprise/wa-username";
+import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "../enterprise/customer-v2"; import { WA用户名种类, 像WA用户名 } from "../enterprise/wa-username";
 import { 内置号码叫法 } from "../enterprise/dict-kinds";
 import { 认出备注里的号码 } from "../enterprise/remark-numbers";
 import { 没国家认得出 } from "../enterprise/cn-place";
@@ -168,8 +167,7 @@ export const 线索号码说明 =
 const 号码类型别名: Record<string, string> = {
   手机号: "phone", 电话: "phone", 移动电话: "phone", mobile: "phone", 固话: "landline", 固定电话: "landline", 座机号: "landline",
   微信号: "wechat", email: "email", 电子邮箱: "email", 邮件: "email", 旺旺: "wangwang", 旺旺id: "wangwang", 阿里id: "wangwang", 阿里旺旺: "wangwang", 阿里国际站: "wangwang",
-  whatsapp用户名: "wa_username", whatsapp账号: "wa_username", whatsappusername: "wa_username", wa用户名: "wa_username",
-  传真号: "fax", whatsapp: "phone", // WhatsApp 号码就是手机号（T-0221：类型里去掉了 WhatsApp）
+  whatsapp用户名: "wa_username", whatsapp账号: "wa_username", whatsappusername: "wa_username", wa用户名: "wa_username",  传真号: "fax", whatsapp: "phone", // WhatsApp 号码就是手机号（T-0221：类型里去掉了 WhatsApp）
 };
 export function 认号码种类名(v: unknown): string | null {
   const s = typeof v === "string" ? v.trim() : "";
@@ -199,8 +197,7 @@ function 收联系方式(args: Record<string, unknown>): { ok: true; 行们?: �
     const o = (x ?? {}) as Record<string, unknown>;
     const value = str(o.value ?? o.号码, 号码上限);
     const 类 = o.kind ?? o.type ?? o.类型;
-    // 只说「WhatsApp」、给的是「@xxx」：是用户名，不当手机号
-    const kind = String(类 ?? "").trim().toLowerCase() === "whatsapp" && 像WA用户名(value) ? WA用户名种类 : 认号码种类名(类);
+    const kind = String(类 ?? "").trim().toLowerCase() === "whatsapp" && 像WA用户名(value) ? WA用户名种类 : 认号码种类名(类); // 只说「WhatsApp」、给的是「@xxx」：是用户名
     if (!kind) {
       if (!value && !类) continue;
       return { ok: false, error: `号码类型「${String(类 ?? "")}」不认得，只能是：${线索号码种类.map((k) => k.名).join("/")}` };

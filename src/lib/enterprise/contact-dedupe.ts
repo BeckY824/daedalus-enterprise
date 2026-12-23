@@ -488,11 +488,6 @@ export function 验联系人号码(联系人: { phone?: string | null; email?: s
   return 们;
 }
 
-/** 联系人表单的号在事务里又撞了（两个人同时存同一个号，T-0918）：抛出来整笔回滚，调用方照查重撞了的样子回 */
-export class 联系人事务里撞了 extends Error {
-  constructor(readonly 撞了: 撞到的联系人[]) { super("联系人撞号"); }
-}
-
 /** 事务里联系人的号撞了：抛出来整笔回滚，建档向导接住说人话 */
 export class 联系人号码撞了 extends Error {
   constructor(readonly ids: string[], readonly 格: string, readonly 号值?: string) { super(`${格}撞号`); }

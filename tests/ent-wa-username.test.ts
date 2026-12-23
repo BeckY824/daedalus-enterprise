@@ -137,7 +137,7 @@ describe("全公司唯一", () => {
     await raw.customerPool.create({ data: { customerId: c } });
     expect(await 查号码(T, "demo_lin")).toMatchObject({ 状态: "公海待捞" });
     await raw.customerPool.deleteMany();
-    await raw.contact.update({ where: { id }, data: { deletedAt: new Date() } });
+    await raw.contact.update({ where: { id }, data: { deletedAt: new Date("2020-01-01T00:00:00Z") } });
     expect(await 查号码(T, "demo_lin")).toMatchObject({ 状态: "回收站里有" });
     expect(await 存(await 客户(), [{ kind: K, value: "demo_lin" }])).toMatchObject({ ok: false, 回收站: { 类型: T, 值: "@demo_lin" } });
   });
