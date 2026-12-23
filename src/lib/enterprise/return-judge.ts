@@ -7,7 +7,57 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
-import { 退回判断存, 退回判断步, type 退回判断 } from "./return-judge-core";
+import { prisma } from "@/lib/prisma";
+import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 权限组织 } from "./org";
+import { 能放回客户公海, type 谁 } from "./permissions";
+import { 规则开着 } from "./rules";
+import { 认退回判断, 要退回判断话, 隐藏培育不能选话, 审批后要判断话, 退回判断可选, 退回判断存, 退回判断步, type 退回判断 } from "./return-judge-core";
+
+export type { 退回判断 };
+/** 判断从哪来：现场退的带 值；审批 = 上级批准后照申请人放（选项在申请时核过）；没问过 = 申请时开关还没开，照旧放、不记 */
+export type 退回判断来源 = { 值?: unknown; 审批?: true; 没问过?: true };
+export type 退回判断预告 = { 线索: number; 选项: 退回判断[] };
+const 现在可选 = async () => 退回判断可选((await 生效组织规则()).阶段.隐藏潜客培育 === true);
+
+/** 退回框打开时：这几位里会有几条线索一起进公海、能选哪几项。null = 不用问。只数自己退得了的客户，别人的不透露；拦不拦以放的那一刻为准 */
+export async function 退回线索判断预告(me: 谁, ids: unknown, 最多: number): Promise<退回判断预告 | null> {
+  if (!(await 规则开着("退回前判断"))) return null;
+  const 选 = [...new Set((Array.isArray(ids) ? ids : []).filter((x): x is string => typeof x === "string" && !!x))].slice(0, 最多);
+  if (!选.length) return null;
+  const 组织 = await 权限组织();
+  const 们 = (await 分段查(选, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })))
+    .filter((c) => 能放回客户公海(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, 组织));
+  const 线索 = 们.length ? await 数一起退的线索(prisma, 们) : 0;
+  return 线索 ? { 线索, 选项: await 现在可选() } : null;
+}
+
+type 核结果 = { ok: true; /** 要记到线索上的判断；null = 不记 */ 判断: 退回判断 | null; /** 随放回台账存，挂审批的批准时照它记；没开开关不带 */ opts?: { 线索判断: 退回判断 | null } } | { ok: false; error: string };
+/**
+ * 放之前备好判断闸：设置在事务外读（事务占着库的唯一连接），返回的那一句在事务里调，以那一刻名下的线索为准——
+ * 框打开之后新建、结束的都算上；一条都没有就不看判断，带了也不记
+ */
+export async function 备退回判断(带: 退回判断来源): Promise<(tx: Pick<Prisma.TransactionClient, "project">, 们: { id: string; salesOwnerId: string }[]) => Promise<核结果>> {
+  if (带.没问过 || !(await 规则开着("退回前判断"))) return async () => ({ ok: true, 判断: null });
+  const 判断 = 认退回判断(带.值);
+  const 可选 = await 现在可选();
+  return async (tx, 们) => {
+    const 条 = await 数一起退的线索(tx, 们);
+    if (!条) return { ok: true, 判断: null, opts: { 线索判断: null } };
+    if (!判断) return { ok: false, error: 带.审批 ? 审批后要判断话 : 要退回判断话(条, 可选) };
+    if (!带.审批 && !可选.includes(判断)) return { ok: false, error: 隐藏培育不能选话 };
+    return { ok: true, 判断, opts: { 线索判断: 判断 } };
+  };
+}
+
+/** 挂审批的那行台账里存的判断；打开开关以前挂的没这一格 = 没问过 */
+export function 申请带的判断(opts: string | null): 退回判断来源 {
+  try {
+    const o = JSON.parse(opts ?? "null") as { 线索判断?: unknown } | null;
+    if (o && "线索判断" in o) return { 值: o.线索判断, 审批: true };
+  } catch { /* 读不出 = 没问过 */ }
+  return { 没问过: true };
+}
 
 /** 这几位客户退回时会一起进公海的线索有几条（事务里调就以那一刻为准） */
 export async function 数一起退的线索(db: Pick<Prisma.TransactionClient, "project">, 们: { id: string; salesOwnerId: string }[]): Promise<number> {

@@ -811,8 +811,7 @@ export default function RecordView({
    * 没成原因写在框里不关框。成了回列表（原负责人放进去后自己就看不到这位了，11-03），顶部撤销条跟着到列表、8 秒内可撤
    */
   async function 企业退回公海() {
-    let 选项: string[] = [];
-    try { 选项 = await 退回原因选项(); } catch { 选项 = []; }
+    const 选项 = await 退回原因选项().catch((): string[] => []);
     const 预 = await 退回预告(1, [customer.id]);
     let 结果: Awaited<ReturnType<typeof 放进公海>> | null = null;
     const 成了 = await 问后果({
@@ -821,12 +820,10 @@ export default function RecordView({
         { 标: "一起退", 话: "名下联系人、项目一起进公海，同事领了客户就一起归他", 级: "警" },
         { 标: "看不到", 话: "你不能再领回来，也看不到它了", 级: "危" },
         { 标: "能撤销", 话: "8 秒内可以撤销" },
-        ...预.额,
-        ...预.判,
+        ...预.后果,
       ],
       ...(选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
-      ...(预.再选 ? { 再选: 预.再选 } : {}),
-      是: "退回公海",
+      ...预.框, 是: "退回公海",
       做: async (原因, _凭证, 线索判断) => {
         const r = await (线索判断 ? 放进公海([customer.id], 原因 ?? null, 线索判断) : 放进公海([customer.id], 原因 ?? null));
         if (!r.ok) return r;
