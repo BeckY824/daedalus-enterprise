@@ -32,16 +32,22 @@ export default function DeptTree({ ctx, 选中, 选, 人数, 全部数, 未分�
       建着.current = false;
     }
   };
+  const 编着 = useRef(false);
   const 存编 = async () => {
-    if (!编 || !编.名.trim()) return;
+    if (!编 || !编.名.trim() || 编着.current) return;
     // B-09：旧名是线索分配按名兜底在用的（营销企划部 / 义乌档口），第一次点保存先说一句，再点才存
     const 提醒 = 编.改 ? 改名兜底提醒(树.find((x) => x.d.id === 编.改)?.d.name ?? "", 编.名.trim()) : null;
     if (提醒 && !已提醒) return void set已提醒(true);
     set已提醒(false);
-    const ok = 编.改
-      ? await 跑("部门", () => 改部门(编.改!, { name: 编.名, parentId: 编.上级 }), `已改部门「${编.名.trim()}」`)
-      : await 跑("部门", () => 建部门(编.名, 编.建在 ?? null), `已建部门「${编.名.trim()}」`);
-    if (ok) set编(null);
+    编着.current = true;
+    try {
+      const ok = 编.改
+        ? await 跑("部门", () => 改部门(编.改!, { name: 编.名, parentId: 编.上级 }), `已改部门「${编.名.trim()}」`)
+        : await 跑("部门", () => 建部门(编.名, 编.建在 ?? null), `已建部门「${编.名.trim()}」`);
+      if (ok) set编(null);
+    } finally {
+      编着.current = false;
+    }
   };
   const 可挪到 = (d: 组织部门) => 树.filter((x) => x.d.id !== d.id && x.层 < 部门最多层数).map(({ d: x, 层 }) => ({ value: x.id, label: `${"　".repeat(层 - 1)}${x.name}` }));
 

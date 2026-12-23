@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Card, Input, Space, Tag, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 字典项, 结果 } from "./project-shared";
@@ -32,8 +32,19 @@ export default function DictCard({
       set行忙((m) => { const n = new Set(m); n.delete(键); return n; });
     }
   };
-  const 加上 = async () => 新的.trim() && !忙("加") && (await 跑("加", () => 加(新的), "已加上")) && set新的("");
-  const 改名 = async () => 改名中 && !忙(改名中.id) && (await 跑(改名中.id, () => 改(改名中.id, { name: 改名中.name }), "已改名")) && set改名中(null);
+  /** 回车连按两下时 忙 还是旧的，用 ref 按行拦（T-1001） */
+  const 存着 = useRef(new Set<string>());
+  const 只一次 = async (键: string, f: () => 结果, 成了: string) => {
+    if (忙(键) || 存着.current.has(键)) return false;
+    存着.current.add(键);
+    try {
+      return await 跑(键, f, 成了);
+    } finally {
+      存着.current.delete(键);
+    }
+  };
+  const 加上 = async () => 新的.trim() && (await 只一次("加", () => 加(新的), "已加上")) && set新的("");
+  const 改名 = async () => 改名中 && (await 只一次(改名中.id, () => 改(改名中.id, { name: 改名中.name }), "已改名")) && set改名中(null);
 
   return (
     <Card title={title} extra={挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}>

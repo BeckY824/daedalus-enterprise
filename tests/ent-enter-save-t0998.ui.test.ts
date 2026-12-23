@@ -16,6 +16,7 @@ const plugin: Plugin = { name: "enter-save-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});");
   stub(/^\.\/actions$/, `${桩}export const saveMainChannel=等,toggleMainChannel=等,deleteMainChannel=等;`);
   stub(/^\.\/unbuilt-actions$/, `${桩}export const 补建待补建=等,不补建待补建=等;`);
+  stub(/^\.\.\/org-actions$/, `${桩}export const 建部门=等,改部门=等,删部门=等;`);
   stub(/projects\/blocker-actions$/, `${桩}export const 新增原因Action=等,改原因名Action=等,改原因状态Action=等,删原因Action=等,合并原因Action=等;`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -27,6 +28,10 @@ beforeAll(async () => {
     import BlockerReasons from '@/app/(app)/settings/seg/BlockerReasons';
     import TransferDialog from '@/app/(app)/customers/TransferDialog';
     import UnbuiltCard from '@/app/(app)/projects/attach/UnbuiltCard';
+    import DictCard from '@/app/(app)/settings/seg/DictCard';
+    import DeptTree from '@/app/(app)/settings/seg/DeptSeg';
+    const 等=x=>new Promise(r=>{(window.__存=window.__存||[]).push(x);window.__放=ok=>r(ok?{ok:true}:{ok:false,error:'已存在'})});
+    const 部门ctx={能改:true,忙:()=>false,跑:(_键,f,成了)=>跑(f,成了),树:[{d:{id:'d1',name:'甲组',parentId:null},层:1}],只看:null};
     const 记=async(x)=>{(window.__存=window.__存||[]).push(x);return null};
     const 栏={管:[{键:'k1',客户编号:'C-1',状态:'待补建'}],我交的:[]};
     function 主(){const [开,set]=useState(true);return 开?<MainChannelEdit 编辑={{name:'',allowSub:true,selfDev:false,category:null}} onClose={()=>set(false)}/>:<div id="关了"/>}
@@ -35,14 +40,16 @@ beforeAll(async () => {
     const 画={主:()=><主/>,阻:()=><BlockerReasons 们={[]} 挡={null} 忙={false} 跑={跑}/>,
       改:()=><BlockerReasons 们={[{id:'r1',name:'旧名',status:'启用'}]} 挡={null} 忙={false} 跑={跑}/>,
       转:()=><TransferDialog open onClose={()=>{}} 题='转让' 人们={[{value:'u2',label:'接手甲'}]} 原因选项={['原因甲','其他']} 做={记}/>,
-      补:()=><UnbuiltCard 栏={栏}/>};
+      补:()=><UnbuiltCard 栏={栏}/>,
+      部:()=><DeptTree ctx={部门ctx} 选中='' 选={()=>{}} 人数={new Map()} 全部数={0} 未分数={0}/>,
+      典:()=><DictCard title='角色' 叫法='角色' 用的说法='人在用' 新的提示='新角色' 说明='' 停用说明='' 项们={[{id:'z1',name:'旧项',active:true,用的人:0}]} 挡={null} 跑={跑} 加={等} 改={等}/>};
     window.__render=(谁)=>{const C=画[谁];root.render(<App><C/></App>)};
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function open(谁: "主" | "阻" | "改" | "转" | "补") {
+async function open(谁: "主" | "阻" | "改" | "转" | "补" | "部" | "典") {
   const page = await browser.newPage(); page.setDefaultTimeout(5000);
   await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://src.test"); await page.addScriptTag({ content: bundle });
@@ -147,5 +154,50 @@ it("阻碍原因改名：选字回车不存，快按两下只发一次", async (
     expect(await 次数(page)).toBe(1);
     await 放(page, true);
     await 框.waitFor({ state: "detached" });
+  } finally { await page.close(); }
+});
+
+/** 真机连按两下、第二下赶在重画之前：同一拍里连发两次完整的按下 + 松开 */
+const 连按两下 = (框: ReturnType<Page["locator"]>) => 框.evaluate((el) => {
+  for (let i = 0; i < 2; i++) for (const 型 of ["keydown", "keyup"]) el.dispatchEvent(new KeyboardEvent(型, { key: "Enter", keyCode: 13, bubbles: true, cancelable: true }));
+});
+
+it("部门改名：选字回车不存，快按两下只发一次；没存上字留着、还能再存", async () => {
+  const page = await open("部");
+  try {
+    await page.getByRole("button", { name: /^改$/ }).click();
+    const 框 = page.getByLabel("部门名字", { exact: true });
+    await 框.fill("乙组");
+    await 选字回车(框);
+    expect(await 次数(page)).toBe(0);
+    await 连按两下(框);
+    expect(await 次数(page)).toBe(1);
+    await 放(page, false);
+    expect(await 框.inputValue()).toBe("乙组");
+    await 框.press("Enter");
+    await expect.poll(() => 次数(page)).toBe(2);
+    await 放(page, true);
+    await 框.waitFor({ state: "detached" });
+  } finally { await page.close(); }
+});
+
+it("字典卡：加新的、改名快按两下都只发一次", async () => {
+  const page = await open("典");
+  try {
+    const 新 = page.getByLabel("新角色名");
+    await 新.fill("新项");
+    await 选字回车(新);
+    expect(await 次数(page)).toBe(0);
+    await 连按两下(新);
+    expect(await 次数(page)).toBe(1);
+    await 放(page, true);
+    await expect.poll(() => 新.inputValue()).toBe("");
+    await page.getByRole("button", { name: /^改\s*名$/ }).click();
+    const 改 = page.getByLabel("「旧项」的新名字");
+    await 改.fill("改后");
+    await 连按两下(改);
+    expect(await 次数(page)).toBe(2);
+    await 放(page, true);
+    await 改.waitFor({ state: "detached" });
   } finally { await page.close(); }
 });
