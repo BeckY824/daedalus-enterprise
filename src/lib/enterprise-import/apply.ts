@@ -108,7 +108,7 @@ const 只补的格 = new Set<string>([...客户新列, ...联系人新列, "chan
 const 段长 = () => Number(process.env.ENT_IMPORT_SEGMENT_MS) || 20_000;
 const 每趟条数 = 25;
 /** note 里最多留多少条「没写进去」的明细 */
-const 失败上限 = 200;
+export const 失败上限 = 200;
 
 export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string; 锁位数?: number; 锁编号们?: string[] };
 /** 锁定客户的分配方式没改（导入分配方式已锁话）合并成的那一条：位数 + 前几个编号，不占 失败上限 的名额（一批里锁定的客户可能成百上千位） */

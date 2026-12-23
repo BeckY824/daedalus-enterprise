@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { App, Alert, Button, Checkbox, Collapse, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Table, Tag, Typography } from "antd";
 import { 实体名, 实体顺序, 标准字段, 字段中文, type 实体, type 格式类, type 问题, type 值对照名 } from "@/lib/enterprise-import/types";
 import type { 试跑报告, 映射改动, 报告列 } from "@/lib/enterprise-import/report";
-import { 是导入拒绝 } from "@/lib/enterprise-import/refuse";
+import { 是导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip";
 import { 改映射重新试跑, 丢掉试跑, 正式导入一段, 下载对照表, 填回对照表, type 企业版概况 } from "./enterprise-import-actions";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
@@ -31,7 +31,7 @@ const 错话 = (e: unknown) => 出错原话(e, "没成功，请重试");
 export default function EnterpriseImportReport({
   批次Id,
   报告,
-  只读: 只看报告 = false,
+  只读: 只看报告 = false, 没写格: 没写,
   概况,
   on改了,
   on完了,
@@ -39,7 +39,7 @@ export default function EnterpriseImportReport({
   批次Id: string;
   报告: 试跑报告;
   /** 已经开始导入 / 导完的批次回头看报告：不给改、不给导 */
-  只读?: boolean;
+  只读?: boolean; /** 这一批有几处没写进去（T-0944）：重开的报告顶上说一句 */ 没写格?: 没写格;
   概况: Pick<企业版概况, "成员们" | "全部成员名" | "合法值们" | "写挡话">;
   /** 重新试跑后的新报告 */
   on改了: (r: 试跑报告) => void;
@@ -145,7 +145,7 @@ export default function EnterpriseImportReport({
         if (r.完了) {
           modal.success({
             title: "导入完成",
-            content: `新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，${r.冲突} 条和我们这边改过的冲突，等人定` : ""}${r.失败 ? `，${r.失败} 条没写进去（批次列表里展开能看原因）` : ""}。整批可以撤回。`,
+            content: `新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，${r.冲突} 条和我们这边改过的冲突，等人定` : ""}${r.失败 ? `，${r.失败} 条没写进去（批次列表里展开能看原因）` : ""}。${没写格话(r.没写格) && `${没写格话(r.没写格)}。`}整批可以撤回。`,
           });
           on完了();
           return;
@@ -234,7 +234,7 @@ export default function EnterpriseImportReport({
   const 默认当前 = 改.默认负责人Id ?? 报告.映射.默认负责人.id;
 
   return (
-    <Space orientation="vertical" size={14} style={{ display: "flex" }}>
+    <Space orientation="vertical" size={14} style={{ display: "flex" }}>{没写格话(没写) && <Alert type="warning" showIcon data-testid="ent-import-cells-skipped" title={没写格话(没写)} />}
       {报告.提醒.length > 0 && (
         <Alert
           type="warning"
