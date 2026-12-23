@@ -13,7 +13,6 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { getLlmConfig } from "@/lib/llm-config";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "./switch";
 import { 断供键, 能管设置的人 } from "./ai-balance";
 
 export const 余额提醒键 = "aiBalanceLow";
@@ -75,9 +74,8 @@ async function 比对写(旧值: string, 新: 存档): Promise<string | null> {
   return (await prisma.setting.updateMany({ where: { key: 余额提醒键, value: 旧值 }, data: { value } })).count ? value : null;
 }
 
-/** 查一遍（到点才查）。返回做了什么，给测试看 */
+/** 查一遍（到点才查；钟只在企业版起，nightly.ts 启动夜扫）。返回做了什么，给测试看 */
 export async function 查余额提醒(now: number): Promise<"没开" | "没到点" | "查不了" | "不知道" | "够" | "低"> {
-  if (!企业版()) return "没开";
   const 行 = await prisma.setting.findUnique({ where: { key: 余额提醒键 } });
   const 旧 = 认存档(行?.value);
   if (!行 || 旧.线 === null) return "没开";

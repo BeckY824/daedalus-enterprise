@@ -34,7 +34,7 @@ export default function AiBalanceLowCard() {
       <h4>余额低于多少时提醒</h4>
       <p>AI 账户余额低于这个数时，给系统管理员发一条站内通知。留空表示不提醒。</p>
       <Flex gap={8} align="center" wrap>
-        <InputNumber data-set-id="ai.balance_low" aria-label="余额低于多少积分时提醒" min={1} max={Number.MAX_SAFE_INTEGER} precision={0} value={线} onChange={(v) => set线(v)} placeholder="不提醒" style={{ width: 160 }} />
+        <InputNumber data-set-id="ai.balance_low" aria-label="余额低于多少积分时提醒" min={1} max={Number.MAX_SAFE_INTEGER} precision={0} value={线} onChange={(v) => set线(v)} placeholder="不提醒" className="ai-balance-low-num" />
         <span className="muted">积分</span>
         <WhyOff why={没改 && 没改话}><SaveButton disabled={没改} 做={存}>保存</SaveButton></WhyOff>
       </Flex>
