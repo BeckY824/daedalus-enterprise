@@ -130,6 +130,9 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 跟着表单那边的「存好 / 放弃 / 清空」收起
     set贴(false);
   }, [清, projectId, 清空稿]);
+  const 框 = useRef<HTMLDivElement>(null);
+  // 每次画完看一眼：框里有字且真的看得见（藏着的没有尺寸）才记
+  useEffect(() => { if (projectId && 原文 && 框.current?.querySelector("textarea[aria-label='会议纪要']")?.getClientRects().length) 清?.露了?.(projectId); });
   const [忙, set忙] = useState<string | null>(null);
   const [话, set话] = useState<{ 坏: boolean; 文: string } | null>(null);
   const [问, set问] = useState<保存问 | null>(null);
@@ -200,7 +203,7 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
     set话({ 坏: false, 文: "已填进沟通内容，原文会存成附件。核对无误再保存" });
   };
   return (
-    <div className="crec-form" data-testid="follow-rec">
+    <div ref={框} className="crec-form" data-testid="follow-rec">
       <div className="crec-acts">
         <Button size="small" disabled={!!录音灰} onClick={() => 开录(null)}>现场录</Button>
         <Button size="small" disabled={!!录音灰} onClick={() => set传({ 续: null })}>传录音</Button>

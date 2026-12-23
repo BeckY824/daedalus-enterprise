@@ -8,7 +8,7 @@ import { 草稿全名, 清草稿 } from "@/lib/form-draft";
 /** 贴的会议纪要原文按项目留草稿 */
 export const 纪要稿键 = (projectId: string) => `沟通纪要原文:${projectId}`;
 /** 第几次叫清、清的是哪个项目的：录音框摆着的话，框里的字跟着清 */
-export type 清纪要 = { 次: number; 项目: string | null };
+export type 清纪要 = { 次: number; 项目: string | null; 露了?: (项目: string) => void };
 
 /** 选中的录音跟着项目走：换了项目就不算选中。有框 = 这张表单摆录音框（改老记录、记任务的不摆，清不到别处贴的原文） */
 export function useFollowRec(projectId: string | null | undefined, 初?: string | null, 有框 = true) {
@@ -18,13 +18,16 @@ export function useFollowRec(projectId: string | null | undefined, 初?: string 
   const id = 选 && 选.projectId === projectId ? 选.id : undefined;
   // 弹窗开的动画走完了没有：选着录音关掉再开，录音那块会自己先填一次，不算人动手——算了草稿就不带回，人写的下一步会丢（T-0519）
   const 开完 = useRef(false);
-  /** 沟通存好、人点放弃、清空表单草稿：同项目贴的原文一起清（框没摆出来也清得到）。只是关掉不调 */
+  // 这次打开表单后，哪些项目的纪要原文在框里露给人看过（或填过）。没露过的草稿人不知道会跟着删，不动它
+  const 露过 = useRef(new Set<string>());
+  const [露了] = useState(() => (项目: string) => { 露过.current.add(项目); });
+  /** 沟通存好、人点放弃、清空表单草稿：同项目、这次露过的原文一起清。只是关掉不调 */
   const 清原文 = () => {
-    if (!有框 || !projectId) return;
+    if (!有框 || !projectId || !露过.current.has(projectId)) return;
     清草稿(草稿全名(我?.id, 纪要稿键(projectId)));
     set清((x) => ({ 次: x.次 + 1, 项目: projectId }));
   };
-  return { 清, 清原文, id, 选: (新: string | null) => set选(新 && projectId ? { projectId, id: 新 } : null), 记开完: (开了: boolean) => { 开完.current = 开了; }, 开完了: () => 开完.current };
+  return { 清: { ...清, 露了 }, 清原文, id, 选: (新: string | null) => set选(新 && projectId ? { projectId, id: 新 } : null), 记开完: (开了: boolean) => { 开完.current = 开了; if (!开了) 露过.current.clear(); }, 开完了: () => 开完.current };
 }
 
 /** 录音那一块摆出来过就只藏不卸：卸了重挂会把旧纪要再填一遍。选着录音时手动也露着，看得到会带哪条 */
