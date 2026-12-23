@@ -443,7 +443,9 @@
    样子同筛选条的白底柔影胶囊；键盘走到用浅灰底，不画蓝框（12-23 用户定） */
 .qc-row { display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; contain: inline-size; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
   /* 影子要露出来：上下左右留 4px 再用负边距收回 */
-  padding: 4px; margin: -4px -4px 8px; }
+  padding: 4px; margin: -4px; }
+/* 列表里上下间距归 .list 的 gap；看板没有 gap，自己留 */
+.pipe-top + .qc-row { margin-bottom: var(--s2); }
 .qc-row::-webkit-scrollbar { display: none; }
 .qc-chip { flex: none; display: inline-flex; align-items: center; height: var(--ctl-h-sm); border-radius: var(--r-card); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft); }
 .qc-chip.is-on { background: var(--brand-bg); color: var(--brand-deep); font-weight: 500; }
