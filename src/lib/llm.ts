@@ -345,11 +345,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
   if ([502, 503, 504].includes(res.status) && !opts.signal?.aborted && !重发过 && !opts.不重发) {
     console.warn(`[llm] 上游 ${res.status}，重发一次`);
     await res.body?.cancel().catch(() => {});
-    try {
-      res = await 发(还剩());
-    } catch (e) {
-      throw 没发成(e);
-    }
+    res = await 发(还剩()).catch((e: unknown) => { throw 没发成(e); });
   }
   // 改一下请求体就能过的 4xx，改完重发一次：不认 stream_options（记下、去掉，用量由 记模型用量 按字符兜底）；嫌 max_tokens 大（只管给了 封顶 的）
   while ([400, 422].includes(res.status) && (body.stream_options || opts.封顶) && !opts.signal?.aborted) {
@@ -359,11 +355,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
       delete body.stream_options;
     } else if (!降输出上限(body, res.status, 原文, opts.封顶)) break;
     await res.body?.cancel().catch(() => {});
-    try {
-      res = await 发(还剩());
-    } catch (e) {
-      throw 没发成(e);
-    }
+    res = await 发(还剩()).catch((e: unknown) => { throw 没发成(e); });
   }
   const 错误正文 = !res.ok ? 抹掉密钥(await res.text(), cfg.apiKey).slice(0, 300) : "";
   if (云端网关) {
