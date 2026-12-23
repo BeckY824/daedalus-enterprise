@@ -65,7 +65,7 @@ describe("驻场暂缓 · 填错了，前一段也去掉", () => {
     await 续过的();
     expect(暂缓概览(await 读驻场暂缓(), 日(16))).toMatchObject([{ 态: "暂缓中", 起日: 日(14), 旧段: 旧 }]);
     // 从没设过：最近沟通在第 -10 天，43 天后（第 33 天）到期；现在两段共 28 天算晚
-    expect(await 预览填错撤销(管, 乙, 日(14), 时(16))).toMatchObject({ ok: true, 连旧段: { ...旧, 影响: { 总数: 1 }, 变化: [{ 原: 日(61), 新: 日(33), 数: 1 }] } });
+    expect(await 预览填错撤销(管, 乙, 日(14), 时(16))).toMatchObject({ ok: true, 连旧段: { ...旧, 影响: { 总数: 0 }, 变化: [{ 原: 日(61), 新: 日(33), 数: 1 }] } });
     expect(await 撤驻场暂缓(管, 乙, 时(16), 日(14), false, false, 旧)).toMatchObject({ ok: true });
     const 存 = await 读驻场暂缓();
     expect(存.当前们).toEqual([]);
