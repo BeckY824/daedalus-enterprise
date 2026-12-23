@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Input, Select, Space, Tag } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -28,10 +28,17 @@ export default function BlockerReasonsCard({
   const 现有 = 们.filter((r) => !r.并入);
   const 待审 = 现有.filter((r) => r.status === "待审核").length;
   const 名of = new Map(们.map((r) => [r.id, r.name]));
+  /** 回车和点「添加」同一个在存标记（T-0998）：忙 是状态、连按两下时还是旧的，用 ref 拦 */
+  const 加着 = useRef(false);
   const 加 = async () => {
     const n = 新名.trim();
-    if (!n) return;
-    if (await 跑(() => 新增原因Action(n), "已添加")) set新名("");
+    if (!n || 加着.current) return;
+    加着.current = true;
+    try {
+      if (await 跑(() => 新增原因Action(n), "已添加")) set新名("");
+    } finally {
+      加着.current = false;
+    }
   };
   return (
     <>
@@ -126,7 +133,7 @@ export default function BlockerReasonsCard({
         <Space.Compact style={{ marginTop: 12, width: "100%", maxWidth: 360 }}>
           <Input data-set-id="project.reason.new"
             aria-label="新阻碍原因" placeholder="新原因，比如：交期冲突" maxLength={原因名上限}
-            value={新名} onChange={(e) => set新名(e.target.value)} onPressEnter={() => void 加()}
+            value={新名} onChange={(e) => set新名(e.target.value)} onPressEnter={(e) => { if (!e.nativeEvent.isComposing && e.keyCode !== 229) void 加(); }}
           />
           <WhyOff why={!新名.trim() && "先写新原因"}><Button data-set-id="project.act.projectsettingstab13" type="primary" disabled={忙 || !新名.trim()} onClick={() => void 加()}>添加</Button></WhyOff>
         </Space.Compact>

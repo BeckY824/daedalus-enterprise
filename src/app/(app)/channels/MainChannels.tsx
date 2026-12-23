@@ -76,7 +76,8 @@ export function MainChannelEdit({ 编辑, users = [], 属性选项 = [], 子渠�
             { pattern: /^[^|｜]*$/, message: "主渠道名里不能有「|」" },
           ]}
         >
-          <Input autoFocus maxLength={主渠道名上限} placeholder="如：阿里国际站" onPressEnter={存} />
+          {/* 回车 = 点「保存」：同一个在存标记、同样存成才关框（T-0998）；输入法选字的回车不算 */}
+          <Input autoFocus maxLength={主渠道名上限} placeholder="如：阿里国际站" onPressEnter={(e) => { if (!e.nativeEvent.isComposing && e.keyCode !== 229) e.currentTarget.closest(".ant-modal")?.querySelector<HTMLButtonElement>(".ant-modal-footer .save-btn")?.click(); }} />
         </Form.Item>
         {问归属 && (
           <>

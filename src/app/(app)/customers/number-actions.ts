@@ -14,6 +14,7 @@ import { 不在了 } from "@/lib/not-there";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 没设业务角色, 只读角色, 只读话of, 能领公海 } from "@/lib/enterprise/permissions";
 import { 公海提示按能领 } from "@/lib/enterprise/pool-say";
+import type { 退回来由 } from "@/lib/enterprise/pool-rules";
 import { 查重捞回, 回收站叫法 } from "@/lib/enterprise/soft-delete";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 读的我 } from "@/lib/team-scope";
@@ -56,7 +57,7 @@ export type 查号码结果 =
    * 在推个数 = 我是市场成员、撞上本机的客户（重复 / 公海待捞 / 我的通讯录已有）：这位客户名下在推的项目个数，含 0（repeat-inquiry.ts 撞号在推个数）。
    *   只有个数，不带项目名；不是市场成员、回收站里的、团队版服务端撞的没有这格
    */
-  | { ok: true; 状态: "首次录入" | "公海待捞" | "我的通讯录已有" | "重复" | "回收站里有"; 提示: string; 值: string; 撞: 撞到的人 | null; 归属地: string | null; 可协同?: true; 协同?: 协同情况; 原负责人是我?: true; 代退?: true | "超时"; 已标无效?: true; 可恢复?: true; 挂靠?: 撞号露出; 市场可领?: true; 销售可领?: string; 不能领?: true; 出口C?: 出口C按钮; 在推个数?: number };
+  | { ok: true; 状态: "首次录入" | "公海待捞" | "我的通讯录已有" | "重复" | "回收站里有"; 提示: string; 值: string; 撞: 撞到的人 | null; 归属地: string | null; 可协同?: true; 协同?: 协同情况; 原负责人是我?: true; 代退?: 退回来由; 已标无效?: true; 可恢复?: true; 挂靠?: 撞号露出; 市场可领?: true; 销售可领?: string; 不能领?: true; 出口C?: 出口C按钮; 在推个数?: number };
 
 export async function 查号码(类型: string, 值: string): Promise<查号码结果> {
   return 查号码内核(类型, 值, true);
