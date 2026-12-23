@@ -15,6 +15,7 @@ vi.mock("@/lib/telemetry/store", async (原) => ({ ...(await 原<object>()), 遥
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 回收站副手键 } from "@/lib/enterprise/org-core";
@@ -83,8 +84,10 @@ it("T-0988 冷项目「能不能选」：差 0 天写今晚进公海，还差几
 });
 
 describe("T-0989 夜扫提前返回标「没跑」", () => {
-  const 没到点 = new Date("2026-11-29T16:02:00Z"); // 注入的钟：北京 00:02，各项都没到点
-  const 到点 = new Date("2026-11-30T03:00:00Z"); // 注入的钟：北京周一 11:00
+  const 没到点 = 北京时刻(`${北京日期()} 00:02`); // 注入的钟：北京 00:02，各项都没到点
+  const 到点 = 北京时刻(`${北京日期()} 11:00`); // 注入的钟：北京 11:00，过了各项的点
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: 没到点 }); });
+  afterEach(() => { vi.useRealTimers(); });
   const 没跑 = async (名: string, 做: () => Promise<unknown>) => {
     await 盯夜扫任务(名, () => { throw new Error("x"); }).catch(() => null);
     mocks.行 = [];
@@ -98,6 +101,7 @@ describe("T-0989 夜扫提前返回标「没跑」", () => {
     ["待认领提醒", 钟上待认领提醒], ["特殊裁定月通知", 钟上特殊裁定月通知], ["异议待裁提醒", 钟上待裁提醒], ["异议手工退回提醒", 钟上手工退回提醒],
   ])("没到点：%s", (名, 做) => 没跑(名, () => 做(没到点)));
   it("开关关着：扫库检测、待认领提醒", async () => {
+    vi.setSystemTime(到点);
     await setSetting(扫库检测开关key, false); 重算();
     await 没跑("扫库检测", () => 钟上扫库检测(到点));
     await 没跑("待认领提醒", () => 钟上待认领提醒(到点));
