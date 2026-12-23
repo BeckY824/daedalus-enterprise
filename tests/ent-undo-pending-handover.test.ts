@@ -265,6 +265,24 @@ describe("撤销线索公海分配（客户整包出公海，T-0931）", () => {
       提示: "已撤销 1 个项目；另撤销 1 位客户；1 位已经发起移交，还没了结，这次没有撤销，请先让分到的人（或总管理）撤回移交，或让接手人拒收，移交撤回后，请用「退回公海」放回去；1 个项目跟着客户一起没撤",
     });
   });
+
+  it("撤到一半分到的人才发起移交：客户和两个项目都不动，不拆成一半（T-0935）", async () => {
+    const { 们: [x], 撤 } = await 整包分配(1);
+    mocks.中间 = () => 移交成(x.c);
+    expect(await 撤()).toMatchObject({ ok: false, error: expect.stringContaining("已经发起移交，还没了结") });
+    expect(mocks.中间).toBeNull();
+    expect(await 在公海(x)).toEqual([false, false, false]);
+    expect([await 主of(x.c), await 挂着(x.c)]).toEqual([乙.id, 1]);
+  });
+
+  it("撤到一半移交撤回了：客户和两个项目一起回公海（T-0935）", async () => {
+    const { 们: [x], 撤 } = await 整包分配(1);
+    await 移交成(x.c);
+    const h = await raw.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
+    mocks.中间 = async () => { expect(await 以(乙, () => 撤回交接(h.id))).toMatchObject({ ok: true }); };
+    expect(await 撤()).toMatchObject({ ok: true, updated: 1 });
+    expect(await 在公海(x)).toEqual([true, true, true]);
+  });
 });
 
 describe("撤销自动分配", () => {

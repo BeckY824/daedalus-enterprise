@@ -188,6 +188,73 @@ describe("客户和项目在同一张表", () => {
     expect(r.留下.length).toBeGreaterThan(0);
     expect(new Set(r.留下.map((x) => x.原因))).toEqual(new Set([不恢复话]));
   });
+
+  const 项目不恢复话 = "所属客户的现负责人已经发起移交，还没了结，客户没恢复，这个项目也跟着没恢复；要换负责人请等移交了结后直接转";
+  const 留下的 = (r: { 留下: { 外部ID: string }[] }) => r.留下.map((x) => x.外部ID).sort();
+  /** 客户张伟→李娜，项目一王强→李娜（跟着客户），项目二王强→张伟（归别人） */
+  const 换过的批 = async () => {
+    await 导("编造客户", "张伟", "编造项目", "王强", "王强");
+    return 导("编造客户", "李娜", "编造项目", "李娜", "张伟");
+  };
+  const 收回移交 = (id: string) => prisma.entHandover.update({ where: { id }, data: { status: "已撤回" } });
+
+  it("恢复已撤回的导入：客户没恢复，这批里要跟着客户换过去的项目也不恢复、写原因；归别人的项目照旧恢复（T-0935）", async () => {
+    const 批 = await 换过的批();
+    expect((await 撤回一批(批, 我)).留下).toEqual([]);
+    await 挂移交("张伟", "王强", "编造客户");
+    const r = await 恢复一批(批, 我);
+    expect(await 归("编造客户", "编造项目")).toEqual(["张伟", "王强", "张伟"]);
+    expect(留下的(r)).toEqual(["C1", "O1"]);
+    expect(r.留下.find((x) => x.外部ID === "O1")!.原因).toBe(项目不恢复话);
+  });
+
+  it("恢复已撤回的导入：客户负责人这批没换过、只换项目的照旧恢复（T-0935）", async () => {
+    await 导("编造客户", "张伟", "编造项目", "张伟", "王强");
+    const 批 = await 导("改名客户", "张伟", "编造项目", "李娜", "王强");
+    expect((await 撤回一批(批, 我)).留下).toEqual([]);
+    await 挂移交("张伟", "王强", "编造客户");
+    expect((await 恢复一批(批, 我)).留下).toEqual([]);
+    expect(await 归("改名客户", "编造项目")).toEqual(["张伟", "李娜", "王强"]);
+  });
+
+  // 段长毫秒 0：跑完一趟就停，正好停在项目、客户两笔事务中间
+  it("撤回到一半（项目撤了、客户还没撤）有人发起移交：项目改回来跟客户一起留下；了结后再恢复，这批照旧完整（T-0935）", async () => {
+    const 批 = await 换过的批();
+    expect(await 撤回一批(批, 我, { 段长毫秒: 0 })).toMatchObject({ 完了: false, 还原: 2 });
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "王强", "王强"]);
+    const h = await 挂移交("李娜", "王强", "编造客户");
+    const r = await 撤回一批(批, 我);
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "李娜", "王强"]);
+    expect(留下的(r)).toEqual(["C1", "O1"]);
+    expect(r).toMatchObject({ 完了: true, 还原: 1, 留下数: 2 });
+    await 收回移交(h.id);
+    expect((await 恢复一批(批, 我)).留下).toEqual([]);
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "李娜", "张伟"]);
+    expect((await 撤回一批(批, 我)).留下).toEqual([]);
+    expect(await 归("编造客户", "编造项目")).toEqual(["张伟", "王强", "王强"]);
+  });
+
+  it("撤回到一半（项目因移交留下、客户还没撤）移交收回了：客户跟着项目留下，不拆成两个人（T-0935）", async () => {
+    const 批 = await 换过的批();
+    const h = await 挂移交("李娜", "王强", "编造客户");
+    expect((await 撤回一批(批, 我, { 段长毫秒: 0 })).完了).toBe(false);
+    await 收回移交(h.id);
+    const r = await 撤回一批(批, 我);
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "李娜", "王强"]);
+    expect(留下的(r)).toEqual(["C1", "O1"]);
+    expect(r.留下.find((x) => x.外部ID === "C1")!.原因).toBe("撤回到一半时现负责人的移交还没了结，同一负责人的项目已经留下，客户也跟着没撤；请直接把客户和项目转回原负责人");
+  });
+
+  it("恢复到一半（客户因移交没恢复、项目还没恢复）移交收回了：项目也不恢复（T-0935）", async () => {
+    const 批 = await 换过的批();
+    await 撤回一批(批, 我);
+    const h = await 挂移交("张伟", "王强", "编造客户");
+    expect((await 恢复一批(批, 我, { 段长毫秒: 0 })).完了).toBe(false);
+    await 收回移交(h.id);
+    const r = await 恢复一批(批, 我);
+    expect(await 归("编造客户", "编造项目")).toEqual(["张伟", "王强", "张伟"]);
+    expect(留下的(r)).toEqual(["C1", "O1"]);
+  });
 });
 
 describe("导入把负责人换走", () => {
