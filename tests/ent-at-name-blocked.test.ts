@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 要手机号话, 像账号名 } from "@/lib/enterprise/at-name";
+import { 要手机号话, 像账号名, 建档不收 } from "@/lib/enterprise/at-name";
 import { 验客户电话, 验号码, 像微信号提示 } from "@/lib/enterprise/contact-format";
 import { 验一行号码 } from "@/lib/enterprise/customer-v2";
 import { 号码种类表, 页面号码种类表, 种类叫法, 验联系人号码们, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
@@ -20,7 +20,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 清洗 } from "@/lib/enterprise-import/clean";
 
 describe("各入口同一句", () => {
-  it.each(["@demo_lin", "＠demo.lin", "@张三", "WA：@demo_lin", "demo.lin"])("%s", (v) => {
+  it.each(["@demo_lin", "＠demo.lin", "@张三", "WA：@demo_lin", "WhatsApp：demo_lin", "demo.lin"])("%s", (v) => {
     expect(录入电话(v, { 必填: false })).toEqual({ ok: false, error: 要手机号话 });
     expect(验客户电话(v)).toEqual({ ok: false, error: 要手机号话 });
     expect(未归属联系人电话(v, null, true)).toMatchObject({ ok: false, error: expect.stringContaining(要手机号话) });
@@ -51,19 +51,20 @@ describe("表格 / 粘贴导入", () => {
     expect(行.值.wechat).toBeUndefined();
     expect(行.进不了).toBe(要手机号话);
   });
+  it("@ 后面是手机号、带着说明的：号不丢", () => expect(摊("@13900000101微信同号").值.phone).toBe("13900000101"));
   it("「微信：@…」照旧进微信", () => expect(摊("微信：@demo_lin01").值.wechat).toBe("@demo_lin01"));
 });
+const 洗 = (列: string, 字段: string, v: string, 另列: Record<string, string> = {}) => 清洗([{ 实体: "customer", 外部ID: "T1", 行号: 2, 出处: "演示.xlsx", 字段: { 负责人: "演示销售", 名称: "演示甲", [列]: v } }], {
+  列: { customer: { 外部: "id", 名称: "name", 负责人: "owner", [列]: 字段, ...另列 } }, 负责人: { 演示销售: "u-1" }, 值: { 阶段: {}, 线索状态: {}, 跟进类型: {}, 跟进状态: {} }, 默认负责人Id: "u-1",
+} as never);
 describe("企业批量导入", () => {
-  const 洗 = (列: string, 字段: string, v: string) => 清洗([{ 实体: "customer", 外部ID: "T1", 行号: 2, 出处: "演示.xlsx", 字段: { 负责人: "演示销售", 名称: "演示甲", [列]: v } }], {
-    列: { customer: { 外部: "id", 名称: "name", 负责人: "owner", [列]: 字段 } }, 负责人: { 演示销售: "u-1" }, 值: { 阶段: {}, 线索状态: {}, 跟进类型: {}, 跟进状态: {} }, 默认负责人Id: "u-1",
-  } as never);
   it.each(同格)("同格手机号不丢 %s", (v) => {
     const r = 洗("电话", "phone", v);
     expect(r.待写[0].值.phone).toBe("13900000101");
     expect(r.待写[0].值.wechat ?? null).toBeNull();
     expect(JSON.stringify(r.问题)).toContain(要手机号话);
   });
-  it.each([...单.map((v) => ["电话", "phone", v]), ["WA", "whatsapp", "@demo_lin01"], ["座机", "landline", "@demo_lin01"]])("只有账号名 %s %s %s", (列, 字段, v) => {
+  it.each([...单.map((v) => ["电话", "phone", v]), ["WA", "whatsapp", "@demo_lin01"], ["WA", "whatsapp", "demo_lin01"], ["电话", "phone", "WhatsApp：demo_lin01"], ["电话", "phone", "WhatsApp demo_lin01"], ["座机", "landline", "@demo_lin01"]])("只有账号名 %s %s %s", (列, 字段, v) => {
     const r = 洗(列, 字段, v);
     expect(r.待写[0].值.phone || null).toBeNull();
     expect(r.待写[0].值.wechat ?? null).toBeNull();
@@ -71,6 +72,21 @@ describe("企业批量导入", () => {
     expect(JSON.stringify(r.待写[0].值)).not.toContain("demo_lin01");
     expect(JSON.stringify(r.问题)).toContain(要手机号话);
   });
+});
+
+describe("企业批量导入：号不丢", () => {
+  it.each(["@13900000101微信同号", "@ 13900000101 演示"])("@ 后面是手机号 %s", (v) => expect(洗("电话", "phone", v).待写[0].值.phone).toBe("13900000101"));
+  it("归档「全部电话」里夹着不带 @ 的用户名：不写，手机号留着", () => {
+    const r = 洗("电话", "phone", "13900000101 / WhatsApp：demo_lin01", { 归档档位: "archiveTier" });
+    expect(r.待写[0].值.phone).toBe("13900000101");
+    expect(JSON.stringify(r.待写[0].值.whatsapp ?? "")).not.toContain("demo_lin01");
+    expect(JSON.stringify(r.问题)).toContain(要手机号话);
+  });
+  it("WhatsApp 列是真号的照写", () => expect(洗("WA", "whatsapp", "+447700900101").待写[0].值.whatsapp).toBeTruthy());
+});
+it("X³ 建档：类型写成「WhatsApp账号」但值是号码的，不说成用户名", () => {
+  expect(建档不收(null, "WhatsApp账号", "+447700900101")).toBe(false);
+  expect(建档不收(null, "WhatsApp账号", "demo_lin")).toBe(true);
 });
 
 describe("撤掉的那一类", () => {
@@ -99,5 +115,15 @@ describe("撤掉的那一类", () => {
       expect((await 客户退回前查联系方式(prisma, [c.id], 表)).get(c.id)).toMatch(/没有手机号，先向客户要到手机号再退；确实要不到的，请客户负责人本人或系统管理员删除$/);
     }
     expect(联系方式空话).toContain("系统管理员删除");
+  });
+  it.each(["同一人另一行", "另一位联系人"])("%s有手机号：只说删掉这一行，不说没有手机号、不引人删客户", async (哪) => {
+    const u = await prisma.user.create({ data: { email: "yi", name: "乙", title: "", role: "SALES", password: "x" } });
+    const c = await prisma.customer.create({ data: { name: "演示有号", phone: "", salesOwnerId: u.id } });
+    const 人 = await prisma.contact.create({ data: { name: "演示人", customerId: c.id } });
+    const 有号人 = 哪 === "另一位联系人" ? await prisma.contact.create({ data: { name: "演示二", customerId: c.id } }) : 人;
+    await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 人.id, kind: "landline", value: "@demo_lin", numberKey: "demo_lin", formatStatus: "ok" } });
+    await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 有号人.id, kind: "phone", value: "13900001234", numberKey: "13900001234", formatStatus: "ok" } });
+    const 错 = (await 客户退回前查联系方式(prisma, [c.id], await 号码种类表())).get(c.id);
+    expect(错).toMatch(/「@demo_lin」是 WhatsApp 用户名，删掉这一行再退回公海$/);
   });
 });

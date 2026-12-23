@@ -31,7 +31,7 @@
  *   - 同名不同号放行（M-导入-29 续）：名字撞上时，这一行和那家（已有客户，或本批前面同名的那条）两边都有 10 位以上的号、
  *     且没一个相同 → 不算重复、照常导入，问题清单里记一条「同名不同号放行」（提醒级，报告按类可数）；任一边没号仍按名字算重复跳过
  */
-import { createHash } from "node:crypto"; import { 拆出账号名, 要手机号话 } from "../enterprise/at-name";
+import { createHash } from "node:crypto"; import { 拆出账号名, 是用户名值, 要手机号话 } from "../enterprise/at-name";
 import { CUSTOMER_SOURCES, FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY, TRADE_SOURCES } from "../constants";
 import { 国家候选, 认国家 } from "../customer-extra";
 import { 联系人号查重键 } from "../enterprise/customer-v2";
@@ -397,6 +397,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   const 出问题 = (r: 原始记录, 级别: 问题["级别"], 类别: 问题["类别"], 说明: string) =>
     问题们.push({ 级别, 类别, 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处, 说明 });
   const 去账号名 = (r: 原始记录, v: string | undefined) => { const 拆 = v ? 拆出账号名(v) : null; if (拆) 出问题(r, "提醒", "格式不对", `「${拆.名们.join("、")}」没写进去：${要手机号话}`); return 拆 ? 拆.余 || undefined : v; }; // 同格的手机号留着（用户 12-23）
+  const 是用户名 = (r: 原始记录, v: string): boolean => 是用户名值(v) && (出问题(r, "提醒", "格式不对", `「${v.trim()}」没写进去：${要手机号话}`), true);
   /** 1215A-06：这一行的负责人此刻不接收（手动暂停 / 禁止、回收满、本人关接收）→ 记「跳过」并返回 true，调用方整条不导 */
   const 被拦负责人 = (r: 原始记录, id: string | null | undefined, 起?: number): boolean => {
     const 种 = id ? 本地.不接收负责人?.get(id) : undefined;
@@ -486,7 +487,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         continue;
       }
       if (前缀) {
-        if (!丢占位(r, 前缀[2], "WhatsApp")) {
+        if (!丢占位(r, 前缀[2], "WhatsApp") && !是用户名(r, 前缀[2])) {
           if (!whatsapp) whatsapp = 前缀[2].trim();
           else 附加.push(`另一个 WhatsApp：${前缀[2].trim()}`);
         }
@@ -535,7 +536,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     const 前缀 = /^(微信|weixin|wechat|wx|vx|whatsapp|wa)号?\s*[:：\s]\s*(\S.*)$/i.exec(t);
     if (前缀) {
       const 微信 = /^(微信|weixin|wechat|wx|vx)$/i.test(前缀[1]);
-      if (!微信 && 丢占位(r, 前缀[2], "WhatsApp")) return { phone: "", 另: [] };
+      if (!微信 && (丢占位(r, 前缀[2], "WhatsApp") || 是用户名(r, 前缀[2]))) return { phone: "", 另: [] };
       出问题(r, "提醒", "格式不对", `电话格里写的是${微信 ? "微信" : " WhatsApp "}「${t}」，放进了${微信 ? "微信" : " WhatsApp "}`);
       return 微信 ? { phone: "", wechat: 前缀[2].trim(), 另: [] } : { phone: "", whatsapp: 前缀[2].trim(), 另: [] };
     }
@@ -1007,7 +1008,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         // 占位假号（M-导入-36）：座机、WhatsApp 那格是占位号的丢掉，不写、不查重
         const 座机原 = 去账号名(r, s.值.landline?.trim()), WA原 = 去账号名(r, s.值.whatsapp);
         const 座机 = 座机原 && !丢占位(r, 座机原, "座机") ? 座机原 : undefined;
-        const 原WhatsApp = WA原 && !丢占位(r, WA原, "WhatsApp") ? WA原 : undefined;
+        const 原WhatsApp = WA原 && !丢占位(r, WA原, "WhatsApp") && !是用户名(r, WA原) ? WA原 : undefined;
         const 号 = 认电话(r, s.值.phone || 座机, 附加, 归档导入 && !!s.值.phone);
         if (座机 && s.值.phone) 附加.push(`座机：${座机}`);
         const phone = 号.phone;
