@@ -438,3 +438,27 @@
 
 /* 更多筛选弹层：收着的项多了比屏幕高，限高（高度由 CustomFilters 点开时按按钮底量出来）、里面滚（1216A-82） */
 .cf-more-scroll { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+
+/* ---------- 常用筛选胶囊（T-0860，components/QuickChips.tsx）：筛选栏下面单独一行，多了在这一行里横滑，页面不出横滚条 ----------
+   样子同筛选条的白底柔影胶囊；键盘走到用浅灰底，不画蓝框（12-23 用户定） */
+.qc-row { display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; contain: inline-size; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+  /* 影子要露出来：上下左右留 4px 再用负边距收回 */
+  padding: 4px; margin: -4px -4px 8px; }
+.qc-row::-webkit-scrollbar { display: none; }
+.qc-chip { flex: none; display: inline-flex; align-items: center; height: var(--ctl-h-sm); border-radius: var(--r-card); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft); }
+.qc-chip.is-on { background: var(--brand-bg); color: var(--brand-deep); font-weight: 500; }
+.qc-chip button { height: 100%; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--fs-note); cursor: pointer; border-radius: inherit; white-space: nowrap; }
+.qc-go { padding: 0 var(--s3); }
+.qc-go:not(:last-child) { padding-inline-end: var(--s1); }
+.qc-more { width: 24px; padding: 0; color: var(--text-muted) !important; }
+.qc-chip button:hover { background: var(--hover); }
+.qc-chip.is-on button:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
+:root:root .qc-chip button:focus-visible, :root:root .qc-save.ant-btn:focus-visible { outline: none; box-shadow: none; background: var(--hover); }
+.qc-save.ant-btn { flex: none; color: var(--text-muted); }
+.qc-err { margin-top: var(--s2); color: var(--danger-text); font-size: var(--fs-note); }
+.qc-note { margin-top: var(--s2); color: var(--text-muted); font-size: var(--fs-min); }
+@media (max-width: 767px), (pointer: coarse) {
+  .qc-chip { height: 36px; }
+  .qc-more { width: 36px; }
+  .qc-save.ant-btn { height: 36px; }
+}

@@ -20,6 +20,8 @@ import { useKanbanMoreCols, 列底再看, 看板搜索无结果, 看板搜到几
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
 import { useCustomFilters } from "@/components/CustomFilters";
+import QuickChips from "@/components/QuickChips";
+import { 认选项, 都认, type 认项 } from "@/lib/quick-chips";
 import { useBusiness } from "@/lib/business-client";
 import { useLocalPref } from "@/lib/local-pref";
 import { useUrlFilters } from "@/lib/url-filters";
@@ -853,6 +855,24 @@ export default function ProjectsView({
     </Space>
   </>);
 
+  /* 常用筛选胶囊（T-0860）：项目页、市场「我分出去的」摆；新线索页、客户页看板（用客户页那一行）不摆。停用的渠道不认；项目标签的候选套用前才取 */
+  const 胶囊认: Partial<Record<string, 认项>> = {
+    ownerId: 认选项(users.map((u) => u.id)), phase: 认选项(阶段们), node: 认选项(阶段们.flatMap((s) => 进程组(s).options.map((o) => o.value))),
+    ...(市场?.视角 === "市场管理" ? { creator: 认选项(市场.创建人们.map((u) => u.id)) } : {}),
+    ...(切换进筛选 ? { pc: 认选项(待认领筛选项of(待认领提醒开).map((o) => o.value)) } : {}),
+    channelId: 认选项(渠道筛选项.filter((x) => !x.label.endsWith("（已停用）")).map((x) => x.value)), level: 认选项([...级别选项().map((o) => o.value), 未分级]),
+    projTag: 标签项 ? 认选项([...标签项, 未填标签]) : 都认, source: 认选项([重复咨询来源, 仅记录用来源, 历史成交无合同来源]), createdFrom: 都认, createdTo: 都认,
+  };
+  const 常用行 = 企业版 && !新线索 && !客户页 && (
+    <QuickChips 页="projects" 筛={f} 认={胶囊认} 套={(x) => apply(x)}
+      先取={async (x) => {
+        if (!x.projTag || 标签项) return null;
+        const 取到 = await 项目标签筛选项();
+        set标签项(取到);
+        return { projTag: 认选项([...取到, 未填标签]) };
+      }} />
+  );
+
   const 有分出去钮 = (新线索 || 项目页分) && 线索分配开着;
   const 离职交接钮 = !新线索 && !客户页 && 待交接 != null && <Link key="handover" href="/projects/handover"><Button>{待交接 ? `离职交接 ${待交接}` : "离职交接"}</Button></Link>;
   /** 项目专用的几颗按钮：项目页在页头；客户页看板视图在筛选行右端（C17 / C4；11-12 起新增项目挪进客户页页头「新建 ▾」） */
@@ -974,6 +994,7 @@ export default function ProjectsView({
                 }
           }
           筛选={客户页 ? undefined : 筛选}
+          汇总={总数 > 0 || 在筛 ? 常用行 : undefined}
           批量={批量钮}
         />
       ) : (
@@ -985,6 +1006,7 @@ export default function ProjectsView({
               {还有列}
             </div>
           )}
+          {常用行}
           {看板词 && 搜到几个 === 0 ? (
             <看板搜索无结果 词={看板词} 客户页={客户页} 其他筛选在={其他筛选在} 只留搜索词={只留搜索词} />
           ) : (<>
