@@ -221,20 +221,22 @@ test("客户列表：默认只摆七列（企业版项目模式十一列），�
 
   // 七列 + 勾选框 + 操作列；操作列的「操作」只给读屏念（.sr-only），不算看得见的列
   // 只数摆着的那张表：生产构建下 DOM 里偶尔多一份藏着的同页（本机 E2E_PROD 实测数出 16 个表头）
-  const 表头 = await page.locator(".ant-table-thead:visible th").evaluateAll((ths) =>
-    ths.map((th) => { const c = th.cloneNode(true) as HTMLElement; c.querySelectorAll(".sr-only").forEach((e) => e.remove()); return c.textContent ?? ""; }));
+  const 读表头 = async () => (await page.locator(".ant-table-thead:visible th").evaluateAll((ths) =>
+    ths.map((th) => { const c = th.cloneNode(true) as HTMLElement; c.querySelectorAll(".sr-only").forEach((e) => e.remove()); return c.textContent ?? ""; }))).map((t) => t.trim()).filter(Boolean);
   // 企业版：不摆「院校·专业」（10-28 去遗留 B2），跟进状态换成客户状态，多一列「级别」（定稿客户字段）；
   // 项目模式客户名后紧跟「当前节点」「项目数」（11-12 客户详情合并第 3 批，定稿 UI 表格）；11-16 员工反馈 1C：「国家」固定显示在级别后；
   // 11-17 客户抬头 PR-1：客户名后默认显示「编号」（抬头可以重名，唯一性只靠编号）；
   // 11-20 #381 实操：「联系电话」默认显示、紧跟编号（客户口径「号码可以全部显示」），默认十一列（三态开着「预计签约」收进「列」，这套没开三态）
-  const 看得见 = 表头.map((t) => t.trim()).filter(Boolean);
+  // 12-23 T-0909：框放不下全部列时「最近跟进」挪到编号后面（免得被操作列盖住），放得下时还在最后；两种宽各钉一次
   if (企业版) {
-    expect(看得见).toEqual(["客户", "编号", "联系电话", "当前节点", "项目数", "客户状态", "预计签约", "级别", "国家", "负责人", "最近跟进"]);
+    await expect.poll(读表头, { message: "1280 宽放不下：最近跟进紧跟编号" }).toEqual(["客户", "编号", "最近跟进", "联系电话", "当前节点", "项目数", "客户状态", "预计签约", "级别", "国家", "负责人"]);
+    await page.setViewportSize({ width: 2200, height: 900 });
+    await expect.poll(读表头, { message: "2200 宽放得下：最近跟进在最后" }).toEqual(["客户", "编号", "联系电话", "当前节点", "项目数", "客户状态", "预计签约", "级别", "国家", "负责人", "最近跟进"]);
     // 编号格：有号写 NO.00012；种子直接插库的客户没号（存量回填前也是这样），写短号 #+ id 末 6 位，不是空的
     const 编号格 = await page.locator(".ant-table-row:visible .cust-no").allTextContents();
     expect(编号格.length).toBeGreaterThan(0);
     for (const t of 编号格) expect(t.trim()).toMatch(/^(NO\.\d{5,}|#[0-9A-Z]{6})$/);
-  } else expect(看得见.length).toBe(7);
+  } else expect((await 读表头()).length).toBe(7);
   // 1024 宽十一列：表格自己能横滑可以，页面不能被撑出横向滚动
   await page.setViewportSize({ width: 1024, height: 700 });
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), { message: "1024 宽客户列表把页面撑出了横向滚动" }).toBe(true);
