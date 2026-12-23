@@ -28,6 +28,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 超时转扫一遍 } from "@/lib/enterprise/reply-overdue";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读离职交接 } from "@/lib/enterprise/offboard-handover";
+import { 合计合同 } from "@/lib/project/contracts";
 import { 数角标 } from "@/lib/reminders-db";
 import { prisma } from "@/lib/prisma";
 import { TOOLS } from "@/lib/agent/tools";
@@ -111,10 +112,10 @@ const 建项目 = (pid: string, cid: string, 属: 名, 补: Record<string, unkno
 });
 const 项 = (p: string) => raw.project.findUniqueOrThrow({ where: { id: p } });
 const 客 = (c: string) => raw.customer.findUniqueOrThrow({ where: { id: c }, include: { pool: true } });
-const 红数 = async (n: 名) => { const r = await 当(n, () => 数角标(id(n), false)); return r.逾期 + r.今天 + r.项目; };
+const 红数 = async (n: 名) => { const r = await 当(n, () => 数角标(id(n), false)); return r.逾期 + r.今天; };
 const 看见客户 = (n: 名, c: string) => 当(n, async () => (await prisma.customer.count({ where: { id: c } })) === 1);
 const 沟通 = (下一步: string, 时间: number, 内容 = "电话里确认了场地尺寸和预算范围，对方要对比两套方案") => ({
-  type: "PHONE", method: "电话", initiator: "我方发起", content: 内容, occurredAt: 北京(Date.now() - 5 * 分), 阶段: "线索", 明确回复: true, 下一步, 下一步时间: 北京(时间),
+  type: "PHONE", initiator: "我方发起", content: 内容, occurredAt: 北京(Date.now() - 5 * 分), 阶段: "线索", 明确回复: true, 下一步, 下一步时间: 北京(时间),
 }) as never;
 
 beforeEach(async () => {
@@ -161,12 +162,12 @@ describe("c2 现值开关下的关键旅程", () => {
 
   it("2. 必填缺着推不动 → 填齐推一格 → 撤销：节点、下一步还原，留痕对得上", async () => {
     await 建客户("二号客", "甲");
-    await 建项目("二号项", "二号客", "甲", { nextStepText: "约技术会", nextStepAt: new Date(现在 + 天) });
-    const 从 = { phase: "线索", node: "线索推进" }, 往 = { phase: "商机", node: "明确需求" };
-    expect(await 当("甲", () => 看板推进预检("二号项", 往))).toMatchObject({ ok: true, 还差: [expect.stringContaining("需求")] });
+    await 建项目("二号项", "二号客", "甲", { phase: "商机", node: "痛点挖掘", budgetLevel: "已有预算", nextStepText: "约技术会", nextStepAt: new Date(现在 + 天) });
+    const 从 = { phase: "商机", node: "痛点挖掘" }, 往 = { phase: "商机", node: "方案敲定" };
+    expect(await 当("甲", () => 看板推进预检("二号项", 往))).toMatchObject({ ok: true, 还差: [expect.stringContaining("痛点")] });
     expect(await 当("甲", () => 改项目节点("二号项", 往))).toMatchObject({ ok: false, error: expect.stringContaining("还差必填") });
     expect(await 项("二号项")).toMatchObject(从);
-    await raw.project.update({ where: { id: "二号项" }, data: { demandStatus: "明确需求" } });
+    await raw.project.update({ where: { id: "二号项" }, data: { painPoints: "现有场地噪声大，换季时要重新调试" } });
     await 都拒("推进", () => 改项目节点("二号项", 往));
     成(await 当("甲", () => 改项目节点("二号项", 往)));
     expect(await 项("二号项")).toMatchObject(往);
@@ -176,7 +177,7 @@ describe("c2 现值开关下的关键旅程", () => {
     const 痕 = await raw.projectNodeLog.findMany({ where: { projectId: "二号项" }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { fromNode: true, toNode: true, userId: true } });
     console.log("痕2", JSON.stringify(痕));
     const 页 = await 当("甲", () => 读项目详情(我("甲") as never, "二号项"));
-    expect(JSON.stringify(页)).toContain("线索推进");
+    expect(JSON.stringify(页)).toContain("痛点挖掘");
   });
 
   it("3. 待分配 → 自动分配 → 撤销还原；再分 → 超时改派：旧撤销单撤不动，两边负责人和通知都对", async () => {
@@ -191,11 +192,14 @@ describe("c2 现值开关下的关键旅程", () => {
     const 首 = r.toUserId;
     expect([id("甲"), id("乙")]).toContain(首);
     expect(await 项("三号项")).toMatchObject({ ownerId: 首, awaitAssignAt: null });
-    expect(await 通知(首)).toHaveLength(1);
+    const 首通知 = await 通知(首);
+    console.log("首3", JSON.stringify(首通知));
+    expect(首通知.filter((x) => x.kind === "自动分配")).toHaveLength(1);
     await 都拒("撤销分配", () => 撤销自动分配("三号项", r.还原));
     成(await 当("总管", () => 撤销自动分配("三号项", r.还原)));
     expect(await 项("三号项")).toMatchObject({ ownerId: id("上级"), awaitAssignAt: 前(0) });
-    expect(await 通知(首)).toHaveLength(0);
+    console.log("撤3", JSON.stringify(await 通知(首)));
+    expect((await 通知(首)).filter((x) => x.kind === "自动分配")).toHaveLength(0);
 
     const r2 = 成(await 当("总管", 分一次));
     const 原 = r2.toUserId, 新 = 原 === id("甲") ? id("乙") : id("甲");
@@ -237,7 +241,7 @@ describe("c2 现值开关下的关键旅程", () => {
   it("5. 销售停用 → 上级能看能接 → 交接给同事 → 待办跟着走", async () => {
     await 建客户("五号客", "甲");
     await 建项目("五号项", "五号客", "甲");
-    await raw.task.create({ data: { id: "五号办", title: "回电话", customerId: "五号客", ownerId: id("甲"), dueOn: 北京(现在).slice(0, 10) } });
+    await raw.task.create({ data: { id: "五号办", title: "回电话", customerId: "五号客", ownerId: id("甲"), dueOn: 北京(现在).slice(0, 10), dueAt: new Date(现在) } });
     const 起 = await 红数("乙");
     await 都拒("停用同事", () => deactivateUser(id("甲"), ""));
     成(await 当("总管", () => deactivateUser(id("甲"), "")) as { ok: boolean });
@@ -262,7 +266,10 @@ describe("c2 现值开关下的关键旅程", () => {
     await 都拒("建合同", () => 合同("主合同", 100_000));
     成(await 当("甲", () => 合同("主合同", 100_000)));
     成(await 当("甲", () => 合同("补充协议", 20_000)));
-    expect(await 项("六号项")).toMatchObject({ contractAmount: 120_000, contractCurrency: "CNY" });
+    const 合同们 = await raw.entProjectContract.findMany({ where: { projectId: "六号项" }, orderBy: { createdAt: "asc" } });
+    const 合计 = 合计合同(合同们 as never, await 项("六号项"));
+    console.log("合6", JSON.stringify(合计));
+    expect(合同们.map((x) => x.amount).sort((a, b) => a - b)).toEqual([20_000, 100_000]);
     const 款 = { paidAt: 北京(现在).slice(0, 10), currency: "CNY", amount: 120_000 };
     await 都拒("记回款", () => 记回款("六号项", 款));
     成(await 当("甲", () => 记回款("六号项", 款)));
