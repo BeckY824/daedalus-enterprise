@@ -42,7 +42,7 @@ import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
-import { 读项目, 建项目, 改项目, 导入不换项目客户话, 导入跟进随项目话, 订单金额锁住, 跳过进订单, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
+import { 读项目, 建项目, 改项目, 导入不换项目客户话, 导入跟进随项目话, 订单金额锁住, 跳过位置格, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target"; import { 并判死 } from "./verdict-skip";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 无负责人占位邮箱, 是历史创建人账号 } from "../pool";
@@ -110,7 +110,7 @@ const 每趟条数 = 25;
 /** note 里最多留多少条「没写进去」的明细 */
 export const 失败上限 = 200;
 
-export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string; 锁位数?: number; 锁编号们?: string[] };
+export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string; 锁位数?: number; 锁编号们?: string[]; /** 明细记满后判死的合并条：这一批的总数 */ 判死数?: number };
 /** 锁定客户的分配方式没改（导入分配方式已锁话）合并成的那一条：位数 + 前几个编号，不占 失败上限 的名额（一批里锁定的客户可能成百上千位） */
 const 锁条编号数 = 10;
 const 是锁合并条 = (x: 失败明细) => x.锁位数 !== undefined;
@@ -609,8 +609,8 @@ export async function 记没写的格(tx: Tx, 批次Id: string, w: { 实体: 实
     await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
     return;
   }
-  if (明细满了(们)) return;
-  们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因 });
+  if (!明细满了(们)) 们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因 });
+  else if (!并判死(们, w.实体, 原因)) return;
   await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
 }
 
@@ -1249,8 +1249,8 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   }
   // 「多合同」开着、项目已有合同行：合同金额 / 币种导入不写，说明进「没写进去的」（金额第二刀 H）
   if (w.实体 === "opportunity" && (await 跳过合同格(tx, ref.targetId, { 改动, 冲, before, 上次, 新上次 }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
-  // T-0219：以前进过订单、签约日期空着的项目，导入不改进订单（阶段、结局不写），说明进「没写进去的」
-  if (w.实体 === "opportunity" && (await 跳过进订单(tx, ref.targetId, { 改动, 冲, before, 上次, 新上次 }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
+  // T-0219：以前进过订单、签约日期空着的项目，导入不改进订单；复核 / 终判判死的线索不改回（T-0962）：阶段、结局不写，说明进「没写进去的」
+  if (w.实体 === "opportunity" && (await 跳过位置格(tx, ref.targetId, { 改动, 冲, before, 上次, 新上次 }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
   // 1213A-small4 第 6 条：客户分配方式是锁定的（公海捞取 / 个人自持 / 人工锁定）：这一格不写、其余格照写，原因进「没写进去的」明细；「上次已写」留旧值（不当成原系统没改）
   if (await 去掉锁定的分配方式(tx, w.实体, ref.targetId, 改动, before, 冲, 现值, 上次, 新上次)) await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话);
   // 1215A-06c：已有的行，原系统这次给的负责人是此刻不接收（暂停 / 回收满 / 本人关了）的人、又和现在的不同 = 不改负责人（其余格照写），记进「没写进去的」；没变的照常更新
@@ -1462,8 +1462,7 @@ export async function 预演(
   源: 来源,
   m: 映射,
   计划: 待写[],
-  用户: Actor,
-  限时 = 预演限时毫秒,
+  用户: Actor, 限时 = 预演限时毫秒, 没写?: 失败明细[], // 没写：给了就把演出来的「没写进去的」明细放进去
 ): Promise<Record<实体, 预演计数> | null> {
   if (计划.length > 预演上限) return null;
   const 底 = await 开现场("", 源, m, 用户);
@@ -1487,6 +1486,7 @@ export async function 预演(
             }
             await tx.$executeRawUnsafe("RELEASE ent_pre");
           }
+          没写?.push(...解<失败明细[]>((await tx.entImportBatch.findUnique({ where: { id: 批.id }, select: { note: true } }))?.note ?? null, []));
           throw new 预演完了(数);
         }),
       { maxWait: 10_000, timeout: 限时 + 10_000 },

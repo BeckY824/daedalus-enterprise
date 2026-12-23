@@ -2,7 +2,7 @@
  * E-926 一：回收次数上限 → 暂停接收（lib/enterprise/recycle-cap.ts）。
  * 时钟全部注入：基准 = 本北京月月初 + 10 日（钉在月中，所有偏移不跨月界），期望值跟着输入时刻算，不写死日历日期。
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
@@ -154,5 +154,95 @@ describe("各入口用的闸", () => {
     await 设(1, null, false, 当时(0));
     expect(await 公海自领问题(a, 当时(2))).toContain("回收次数已满");
     expect(await 公海自领问题(b, 当时(2))).toBeNull();
+  });
+});
+
+describe("T-0880 改上限不翻旧账（E-928 须直属上级确认才恢复）", () => {
+  beforeEach(() => { vi.stubEnv("CRM_ENTERPRISE", "1"); }); // 站内通知只在企业版发
+  afterEach(() => { vi.unstubAllEnvs(); });
+  it("调低：不当场暂停；下一次被收回按新上限判，次数超过上限也停、也发通知", async () => {
+    const a = await 建人("甲");
+    await 设(5, null, true, 当时(0));
+    for (const i of [1, 2, 3]) await 记回收(a, "超时", `o${i}`, 当时(i));
+    await 设(2, null, true, 当时(4));
+    expect(await 回收暂停了(a, 当时(4))).toBe(false);
+    expect(await prisma.entNotice.count({ where: { userId: a, dedupeKey: { startsWith: "recap-full:" } } })).toBe(0);
+    await 记回收(a, "超时", "o4", 当时(5));
+    expect(await 回收暂停了(a, 当时(5))).toBe(true);
+    expect(await prisma.entNotice.count({ where: { userId: a, dedupeKey: { startsWith: "recap-full:" } } })).toBe(1);
+  });
+  it("调低超时：之后因沉睡被收回，只看沉睡那一格，不拿旧的超时次数停人", async () => {
+    const a = await 建人("甲");
+    await 设(5, 5, true, 当时(0));
+    for (const i of [1, 2, 3]) await 记回收(a, "超时", `o${i}`, 当时(i));
+    await 设(2, 5, true, 当时(4));
+    await 记回收(a, "沉睡", "s1", 当时(5));
+    expect(await 回收暂停了(a, 当时(5))).toBe(false);
+  });
+  it("调高、改成不限：已暂停的照停，解除才恢复", async () => {
+    const a = await 建人("甲");
+    await 设(1, null, true, 当时(0));
+    await 记回收(a, "超时", "o1", 当时(1));
+    await 设(9, null, true, 当时(2));
+    expect(await 回收暂停了(a, 当时(2))).toBe(true);
+    await 设(null, null, true, 当时(3));
+    expect(await 回收暂停了(a, 当时(3))).toBe(true);
+    await 解除回收暂停(a, 当时(4));
+    expect(await 回收暂停了(a, 当时(4))).toBe(false);
+  });
+  it("老数据没记历次：按存着的上限判；之后调高也不放人", async () => {
+    const a = await 建人("甲");
+    await setSetting("enterprise.recycle_cap", { 超时: 1, 沉睡: null, 能自领公海: false, 启用于: 当时(0).toISOString() });
+    await 记回收(a, "超时", "o1", 当时(1));
+    expect(await 回收暂停了(a, 当时(1))).toBe(true);
+    await 设(9, null, true, 当时(2));
+    expect(await 回收暂停了(a, 当时(2))).toBe(true);
+  });
+  const 发过 = (userId: string, 头: string) => prisma.entNotice.count({ where: { userId, dedupeKey: { startsWith: 头 } } });
+  it("收回之后才改成不限：按收回那一刻的上限判，已暂停也发「已满」", async () => {
+    const a = await 建人("甲");
+    await 设(1, null, true, 当时(0));
+    await 设(null, null, true, 当时(2));
+    await 记回收(a, "超时", "o1", 当时(1));
+    expect(await 回收暂停了(a, 当时(2))).toBe(true);
+    expect(await 发过(a, "recap-full:")).toBe(1);
+  });
+  // 两次都写进去了才各自往下判通知；先写的那次时刻反而晚，也不能漏
+  it.each([["同一刻", 1, 1, 1], ["先写的时刻晚", 2, 2, 1]])("两次收回几乎同时（%s）：「已满」恰好发一条", async (_名, 上限, 先, 后) => {
+    const a = await 建人("甲");
+    await 设(上限, null, true, 当时(0));
+    const 停表 = await import("@/lib/enterprise/stop-clock-settings");
+    let 放行 = () => {};
+    const 都写完 = new Promise<void>((r) => { 放行 = r; });
+    let 先写完 = () => {};
+    const 第一次写完 = new Promise<void>((r) => { 先写完 = r; });
+    let 几次 = 0;
+    const 桩 = vi.spyOn(停表, "同步管理员暂停").mockImplementation(async () => {
+      if (++几次 === 1) 先写完(); else 放行();
+      await 都写完;
+      return 0;
+    });
+    try {
+      const 一 = 记回收(a, "超时", "o1", 当时(先));
+      await 第一次写完;
+      await Promise.all([一, 记回收(a, "超时", "o2", 当时(后))]);
+    } finally { 桩.mockRestore(); }
+    expect(几次).toBe(2);
+    expect(await 回收暂停了(a, 当时(2))).toBe(true);
+    expect(await 发过(a, "recap-full:")).toBe(1);
+  });
+  it("两人同时存上限：历次两段都在", async () => {
+    await 设(9, null, true, 当时(0));
+    await Promise.all([设(3, null, true, 当时(1)), 设(5, null, true, 当时(1))]);
+    expect((await 读回收上限()).历次.map((x) => x.超时).sort()).toEqual([3, 5, 9]);
+  });
+  it("「差一次」提醒过后调高上限，再到差一次时重新提醒", async () => {
+    const a = await 建人("甲");
+    await 设(2, null, true, 当时(0));
+    await 记回收(a, "超时", "o1", 当时(1));
+    expect(await 发过(a, "recap-near:")).toBe(1);
+    await 设(3, null, true, 当时(2));
+    await 记回收(a, "超时", "o2", 当时(3));
+    expect(await 发过(a, "recap-near:")).toBe(2);
   });
 });

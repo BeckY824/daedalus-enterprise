@@ -16,9 +16,9 @@ import { 设置项们 } from "@/lib/enterprise/settings-registry";
 const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
 
 describe("开关文案表", () => {
-  it("50 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
-    expect(开关表).toHaveLength(50);
-    expect(new Set(开关表.map((s) => s.k)).size).toBe(50);
+  it("51 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
+    expect(开关表).toHaveLength(51);
+    expect(new Set(开关表.map((s) => s.k)).size).toBe(51);
     for (const s of 开关表) {
       if (s.parent) expect(开关of[s.parent]).toBeTruthy();
       if (s.opts) expect(s.opts.map(([v]) => v)).toContain(s.默认);
@@ -87,7 +87,7 @@ describe("后果文案", () => {
  */
 const 开关入口: Record<开关键, string> = {
   org_scope: "org.rule.switch", field_perm: "org.rule.switch", lead_assign: "org.rule.switch", lead_giveup: "org.rule.switch",
-  market_review: "org.rule.switch", reply_overdue: "org.rule.switch", block_meaningless: "org.rule.switch", quiet_hours: "org.rule.switch", weekend_clock: "org.rule.switch", share_confirm: "org.rule.switch", return_judge: "org.rule.switch",
+  market_review: "org.rule.switch", reply_overdue: "org.rule.switch", block_meaningless: "org.rule.switch", wa_need_phone: "org.rule.switch", quiet_hours: "org.rule.switch", weekend_clock: "org.rule.switch", share_confirm: "org.rule.switch", return_judge: "org.rule.switch",
   no_quota: "org.rule.no_quota",
   scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim", market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", create_roles: "org.switch.create_roles",
   node_advance: "project.advance.switch", first_two: "project.stage.talk", hide_nurture: "project.stage.hide_nurture",

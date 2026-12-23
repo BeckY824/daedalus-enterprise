@@ -17,6 +17,7 @@ import ContactForm from "../customers/[id]/ContactForm";
 import { deleteUnassignedContact, restoreContact } from "../customers/[id]/actions";
 import { showUndo } from "@/components/UndoBar";
 import FlipRows from "@/components/FlipRows";
+import { WhyOff } from "@/components/SchemeC";
 import OrphanSidePanel from "./OrphanSidePanel";
 import { avatarColor, initial, AVATAR_TEXT, 成员选项 } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
@@ -54,6 +55,7 @@ export default function ContactsView({
   有客户 = 学员们.length > 0,
   能新建客户 = true,
   只能看 = false,
+  新建挡话,
   users,
   号码种类,
   职务选项,
@@ -70,6 +72,8 @@ export default function ContactsView({
   能新建客户?: boolean;
   /** 只读管理员 / 纯销售教练（服务端写全拦，同 permissions.ts 只读角色）：不摆「添加联系人」，点了必被拒 */
   只能看?: boolean;
+  /** 设了「只看某人」：「添加联系人」、未归属那位的保存 / 彻底删除灰着写这句（T-0957）；没设 = 不给 */
+  新建挡话?: string;
   /** 负责人候选。只用来判断是不是只有一个人 */
   users: { id: string; name: string }[];
   /** 企业版：给了「添加联系人」就用企业版那套表单（同客户页）；未归属的人编辑照旧 */
@@ -213,9 +217,9 @@ export default function ContactsView({
         subtitle="档案里的联系人"
         extra={
           只能看 ? undefined : (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => set表单开着(true)} disabled={!有客户}>
+            <WhyOff why={新建挡话} placement="topRight"><Button type="primary" icon={<PlusOutlined />} onClick={() => set表单开着(true)} disabled={!有客户 || !!新建挡话}>
               添加联系人
-            </Button>
+            </Button></WhyOff>
           )
         }
       />
@@ -240,7 +244,7 @@ export default function ContactsView({
         空态={{
           title: "还没有联系人",
           hint: `联系人是${b.customer}那边真正在对话的人：${关系候选(b).slice(0, 3).join("、")}。他挂在某一位${b.customer}下面，所以要先有${b.customer}。`,
-          primary: 只能看
+          primary: 只能看 || 新建挡话
             ? undefined
             : 有客户
               ? { label: "添加第一位联系人", onClick: () => set表单开着(true) }
@@ -320,7 +324,7 @@ export default function ContactsView({
         }}
         学员们={学员们}
         record={在改}
-        未归属
+        未归属 只看挡话={新建挡话}
         onDelete={
           在改
             ? () => 彻底删(在改)

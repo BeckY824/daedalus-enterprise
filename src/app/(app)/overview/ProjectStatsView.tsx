@@ -26,6 +26,9 @@ import { 带批次 } from "@/lib/project/import-batch";
 import { 带统计起算, 带汇总标 } from "@/lib/enterprise/stats-start-pure";
 import { 已排除历史导入字 } from "@/lib/project/system-created";
 
+/** 按人金额下面那行「含待核 N 单」；没有不出 */
+const 待核行 = (n?: number) => (n ? <div className="muted" data-testid="owner-amount-pending">{待核旁注(n)}</div> : null);
+
 /**
  * 企业版只用项目时「数据」页的正文（10-26 用户：「「数据」页改成按项目统计」）。
  * 现在 = 此刻各阶段、各节点手上有多少；本月 / 本年 = 这一段新建、转商机、转订单、交付了多少。
@@ -211,9 +214,9 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
     { title: "商机", dataIndex: "商机", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.商机 - b.商机 },
     { title: "订单", dataIndex: "订单", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.订单 - b.订单 },
     { title: "待认领", dataIndex: "待认领", width: 84, sorter: (a: 人行现在, b: 人行现在) => (a.待认领 ?? 0) - (b.待认领 ?? 0), render: (v: number | undefined) => v || 0 },
-    { title: "商机金额", dataIndex: "商机金额", width: 140, align: "right" as const, sorter: (a: 人行现在, b: 人行现在) => a.商机金额 - b.商机金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
+    { title: "商机金额", dataIndex: "商机金额", width: 140, align: "right" as const, sorter: (a: 人行现在, b: 人行现在) => a.商机金额 - b.商机金额, render: (v: number, r: 人行现在) => <><span className="nowrap">{money(v)}</span>{待核行(r.商机待核)}</> },
     // 服务端原来是「商机金额 + 订单金额」隐式倒序、没有一列对得上：定成「订单金额 ↓」并标箭头（前端排序，不改接口）
-    { title: "订单金额", dataIndex: "订单金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const, sorter: (a: 人行现在, b: 人行现在) => a.订单金额 - b.订单金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
+    { title: "订单金额", dataIndex: "订单金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const, sorter: (a: 人行现在, b: 人行现在) => a.订单金额 - b.订单金额, render: (v: number, r: 人行现在) => <><span className="nowrap">{money(v)}</span>{待核行(r.订单待核)}</> },
     ...异常列们<人行现在>(异常数),
   ];
 
@@ -317,7 +320,7 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
     名字列((id) => 带批次(带汇总标(带统计起算(`/projects?ownerId=${encodeURIComponent(id)}`, 起算)), 批次)),
     数列("新建"), 数列("转商机", "转商机阶段"), 数列("转订单"), 数列("成功交付", "交付"),
     { title: "交付金额", dataIndex: "交付金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const,
-      sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number) => <span className="nowrap" style={{ fontWeight: 500 }}>{money(v)}</span> },
+      sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number, r: 人行一段) => <><span className="nowrap" style={{ fontWeight: 500 }}>{money(v)}</span>{待核行(r.交付金额待核)}</> },
     数列("没成", `${流失名} / ${丢单名}`),
     ...异常列们<人行一段>(异常数),
   ];

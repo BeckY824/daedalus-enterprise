@@ -7,7 +7,8 @@
 import { prisma } from "../prisma";
 import { 备注签订日期 } from "../report-query";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
-import { 按展示金额分组, 无合同单条件of } from "@/lib/project/order-amount";
+import { 待核旁注 } from "@/lib/project/amount-pending-words";
+import { 按展示金额分组含待核, 无合同单条件of } from "@/lib/project/order-amount";
 import type { 条件, 查询规格 } from "./query";
 
 /** run.ts 三处把工具结果交给模型前都按这个字数切 */
@@ -104,14 +105,19 @@ export function 空则异常说明(合计: Record<string, number>, 只限异常:
   return 只限异常 && Object.keys(合计).length === 0 ? 异常不汇总说明 : 否则;
 }
 
+/** 合计说明后面接「含待核 N 单」（T-0879，E-658 二：待核的不许当成已核数写进对外材料）；没有待核原样 */
+export function 带待核话(说明: string, 待核数: number): string {
+  return 待核数 > 0 ? `${说明}；${待核旁注(待核数)}（金额还没核实，说这个合计时要带上，不能当成已核数用在对外材料里）` : 说明;
+}
+
 /**
  * 订单金额合计（E-789）：服务端在全量 where（和总数同一个）上算，只算订单阶段、不含「异常状态」（不计业绩）、不含历史成交无合同的老单（金额不进合计），按币种分开。
  * 不靠提示语让模型自己在前 N 行里扣；没有订单行 = 空对象。只限异常且合计为空时换一句说明，不报 0 元。
  */
 export async function 订单金额合计(where: Record<string, unknown>, 只限异常: boolean, 开: boolean): Promise<{ 订单金额合计: Record<string, number>; 订单金额合计说明: string }> {
-  const 组 = await 按展示金额分组(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const, 开, 多合同开着());
+  const 组 = await 按展示金额分组含待核(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const, 开, 多合同开着());
   const 合计: Record<string, number> = {};
   for (const g of 组) if (g._sum.amount) 合计[g.currency] = Math.round((合计[g.currency] ?? 0) * 100 + Math.round(g._sum.amount * 100)) / 100;
-  return { 订单金额合计: 合计, 订单金额合计说明: 空则异常说明(合计, 只限异常, 合计说明全量) };
+  return { 订单金额合计: 合计, 订单金额合计说明: 带待核话(空则异常说明(合计, 只限异常, 合计说明全量), 组.reduce((n, g) => n + g.待核, 0)) };
 }
 

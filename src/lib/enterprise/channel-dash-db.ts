@@ -13,7 +13,7 @@ import { 看已删 } from "./soft-delete-core";
 import { 离职理由们, 系统操作人, 拆退回原因 } from "./unified-pool";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 是补建 } from "@/lib/project/system-created";
-import { 合计金额 } from "@/lib/project/order-amount";
+import { 合计金额, 待核算数 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 
 /**
@@ -32,7 +32,7 @@ export async function 读看板底数(渠道ids: string[], 今: Date = new Date(
     渠道ids,
     行.map((p) => ({
       channelId: 项目算哪个渠道(p.channelId, p.customer.channelId),
-      phase: p.phase, result: p.result, amount: 合计金额(p, 开).数, currency: 合计金额(p, 开).币种, createdAt: p.createdAt,
+      phase: p.phase, result: p.result, amount: 合计金额(p, 开).数, currency: 合计金额(p, 开).币种, ...(待核算数(p, 开) ? { amountPending: true } : {}), createdAt: p.createdAt,
       ...(是补建(p) ? { 补建: true } : {}),
       判定: p.entLeadVerify?.verdict ?? null,
       ...(判开 ? { 市场判: 判们.get(p.id) ?? null } : {}),

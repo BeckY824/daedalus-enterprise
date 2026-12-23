@@ -318,6 +318,7 @@
 
 /* 灰按钮说明的外壳（SchemeC WhyOff，T-0456）：灰着时按钮不接鼠标，悬停 / 点击 / 焦点都落到这层 */
 .why-off { display: inline-flex; max-width: 100%; }
+.why-off.why-off-block { display: block; }
 /* 弹框底栏：确认键外面多一层，和取消键的间距照旧（antd 只认相邻的两颗按钮） */
 .ant-modal-footer > .ant-btn + .why-off { margin-inline-start: var(--s2); }
 .why-off[data-off] { cursor: not-allowed; }

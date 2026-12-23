@@ -163,10 +163,10 @@ it("[E-599 二] 能恢复且有待处理申请：多一颗「驳回申请」，�
       expect(await 框.getByRole("radio", { name: "该客户已核实为无效，不予恢复" }).getAttribute("aria-checked")).toBe("true");
       // 服务端没成：原因写在框里
       await page.evaluate(() => { Reflect.set(window, "__驳回回", { ok: false, error: "这个客户已经恢复了，不能再驳回申请" }); });
-      await 框.getByRole("button", { name: "驳回并通知申请人" }).click();
+      await 框.getByRole("button", { name: "驳回申请" }).click();
       await 框.getByRole("alert").waitFor();
       await page.evaluate(() => { Reflect.deleteProperty(window, "__驳回回"); });
-      await 框.getByRole("button", { name: "驳回并通知申请人" }).click();
+      await 框.getByRole("button", { name: "驳回申请" }).click();
       await expect.poll(() => page.evaluate(() => JSON.stringify((window as unknown as { __驳回?: unknown }).__驳回 ?? null))).toBe(JSON.stringify([["a", "该客户已核实为无效，不予恢复"], ["a", "该客户已核实为无效，不予恢复"]]));
       await expect.poll(() => page.evaluate(() => (window as unknown as { __刷?: number }).__刷 ?? 0)).toBe(1);
       await expect.poll(() => page.locator("body").innerText()).toContain("已驳回，并通知了 1 位申请人");

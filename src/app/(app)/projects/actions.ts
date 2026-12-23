@@ -118,7 +118,7 @@ import { 财务拦下 } from "@/lib/project/finance-required-db"; import { 缺�
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
-import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue";
+import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
 import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
@@ -157,7 +157,7 @@ function 向导号们(input: Pick<建档向导输入, "客户" | "联系人">): 
   const WA = [input.客户.extra?.whatsapp, ...行们.filter((r) => r?.kind === "whatsapp").map((r) => r.value)]
     .filter((x): x is string => typeof x === "string" && !!x.trim()).map((whatsapp) => ({ whatsapp }));
   return [...[input.客户.phone, 企号, input.联系人?.phone, ...手机行].filter((x): x is string => typeof x === "string" && !!x.trim()), ...WA];
-}
+} /* 建档一起录的手机、座机，还没落库 */ const 向导新号们 = (input: Pick<建档向导输入, "客户" | "联系人">) => [...向导号字们(input).map((值) => ({ 类型: "手机号", 值 })), ...(Array.isArray(input.联系人?.号码们) ? input.联系人.号码们 : []).filter((r) => r?.kind === "landline").map((r) => ({ 类型: "座机", 值: r.value }))];
 /** 向导号们 里的字符串号码（名字放行核本次提交的全部号码用，WhatsApp 不算；服务端自己算，不信前端直交） */
 function 向导号字们(input: Pick<建档向导输入, "客户" | "联系人">): string[] {
   return 向导号们(input).filter((x): x is string => typeof x === "string");
@@ -350,7 +350,7 @@ export async function 建档向导(输入: 建档向导输入) {
       }
     }
 
-    const 自建 = 分配 && 过渡建(分配.i, 定时) ? null : await 自建不接收问题(me.id, 好.项目.ownerId); if (自建) return { ok: false as const, error: 自建 };
+    const 缺号 = await 挡缺手机号({ 沟通: 好.跟进, 记录人: me.id, 新项目: { bizLine: 好.企业?.业务线, ownerId: 好.项目.ownerId }, 新号们: 向导新号们(input) }); if (缺号) return 缺号; const 自建 = 分配 && 过渡建(分配.i, 定时) ? null : await 自建不接收问题(me.id, 好.项目.ownerId); if (自建) return { ok: false as const, error: 自建 };
     const 建了: Partial<建好的> = {};
     const 向导 = 向导接着建(me, 好, 建了, 清历史隐藏标记, 记重复标记, async (名, 原) => (await 新项目起点(名, { 原节点: 原 })).node);
     // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读，建好项目后在同一笔事务里算
@@ -573,7 +573,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     }
   }
 
-  const 自建 = 客户.项目分配 ? null : await 自建不接收问题(me.id, String(客户.salesOwnerId || me.id)); if (自建) return { ok: false as const, error: 自建 };
+  const 缺号 = await 挡缺手机号({ 沟通: 好.跟进, 记录人: me.id, 新项目: { bizLine: 认业务线(客户.企业资料?.bizLine), ownerId: String(客户.salesOwnerId || me.id) }, 新号们: 向导新号们({ 客户, 联系人: 输入.联系人! }) }); if (缺号) return 缺号; const 自建 = 客户.项目分配 ? null : await 自建不接收问题(me.id, String(客户.salesOwnerId || me.id)); if (自建) return { ok: false as const, error: 自建 };
   const 建了: Partial<建好的客户> = {};
   const 建 = 只建客户接着建(me, 好, 建了, 清历史隐藏标记, 补潜客培育, 记重复标记);
   // 只写刚建的这个客户和它名下的东西，放开范围（同建档：负责人不是我时客户一建好在我这儿可能是只读的）

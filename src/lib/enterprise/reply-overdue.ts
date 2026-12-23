@@ -159,7 +159,7 @@ import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别�
 import { 只留销售 } from "./assign-line";
 import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰, 在夜里, 在夜里时段, 每份都在夜里, 在途算, 逐份顺延 } from "./cn-workday";
 import { 攒已记, type 汇总种 } from "./digest-round";
-import { 记夜扫结果 } from "@/lib/telemetry/job-error";
+import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 客户跨线问题 } from "./owner-same-line";
 import { 读周末钟, 他休息日照常, type 周末钟 } from "./weekend-clock";
 
@@ -1050,7 +1050,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
     const 停起 = await (await import("./stop-clock-settings")).读停表接管(现在);
     // 管理员暂停兜底（T-0423 审后②）：规则「线索分配」开关、直接改库这类没有拨动动作的变化，每遍扫描开头对一遍（停起有值 = 总开关开着才调；从不抛）
     if (停起) await (await import("./stop-clock-settings")).扫管理员暂停(现在).catch((e) => console.error("[超时自动转] 扫管理员暂停失败", e));
-    if (不执行(现在, true) && !(await 规则开着("周末白天计时")) && !停起) return 明细;
+    if (不执行(现在, true) && !(await 规则开着("周末白天计时")) && !停起) { 记夜扫没跑("超时自动转"); return 明细; }
     if (!(await 超时自动转开着())) return 明细;
     if (await 视图中跳过()) return 明细;
     await 链表统计保鲜(); // E-577c：链表统计过期会让每遍从 0.2 秒涨到 20 秒；从不抛

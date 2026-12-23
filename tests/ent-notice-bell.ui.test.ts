@@ -438,15 +438,15 @@ it("[E-599 二] 「申请恢复」条目：有 驳回客户 才有「驳回」�
       // 预选默认理由，确认键可点；改成「其他」不写就点不了
       expect(await 框.getByRole("radio", { name: "该客户已核实为无效，不予恢复" }).getAttribute("aria-checked")).toBe("true");
       await 框.getByRole("radio", { name: "其他" }).click();
-      expect(await 框.getByRole("button", { name: "驳回并通知申请人" }).isDisabled()).toBe(true);
+      expect(await 框.getByRole("button", { name: "驳回申请" }).isDisabled()).toBe(true);
       await 框.getByPlaceholder("具体是什么（必填）").fill("资料对不上");
       // 服务端没成：原因写在框里、框不关
       await page.evaluate(() => { (window as unknown as { __驳回回: unknown }).__驳回回 = { ok: false, error: "这个客户已经恢复了，不能再驳回申请" }; });
-      await 框.getByRole("button", { name: "驳回并通知申请人" }).click();
+      await 框.getByRole("button", { name: "驳回申请" }).click();
       await 框.getByRole("alert").waitFor();
       expect(await 框.getByRole("alert").innerText()).toContain("已经恢复了");
       await page.evaluate(() => { Reflect.deleteProperty(window, "__驳回回"); });
-      await 框.getByRole("button", { name: "驳回并通知申请人" }).click();
+      await 框.getByRole("button", { name: "驳回申请" }).click();
       await page.getByTestId("notice-reject-done").waitFor();
       expect(await page.getByTestId("notice-reject-restore").count()).toBe(0);
       const 调 = (await 窗<string[]>(page, "__调")).filter((x) => x.startsWith("驳回"));
@@ -463,7 +463,7 @@ it("[E-599 二] 不改理由、直接交：提交的是默认理由", async () =
   try {
     await 铃(page).click();
     await page.getByTestId("notice-reject-restore").click();
-    await page.getByRole("dialog", { name: "驳回这条恢复申请" }).getByRole("button", { name: "驳回并通知申请人" }).click();
+    await page.getByRole("dialog", { name: "驳回这条恢复申请" }).getByRole("button", { name: "驳回申请" }).click();
     await page.getByTestId("notice-reject-done").waitFor();
     expect((await 窗<string[]>(page, "__调")).filter((x) => x.startsWith("驳回"))).toEqual(["驳回:c1|该客户已核实为无效，不予恢复|r1"]);
   } finally { await page.close(); }
@@ -475,7 +475,7 @@ it("[T-0856] 驳回过一次后，同一客户又来新申请：重开铃铛，�
   try {
     await 铃(page).click();
     await page.getByTestId("notice-reject-restore").first().click();
-    await page.getByRole("dialog", { name: "驳回这条恢复申请" }).getByRole("button", { name: "驳回并通知申请人" }).click();
+    await page.getByRole("dialog", { name: "驳回这条恢复申请" }).getByRole("button", { name: "驳回申请" }).click();
     // 驳回按客户办结：当时在场的两条都换成已驳回
     await expect.poll(() => page.getByTestId("notice-reject-done").count()).toBe(2);
     await page.locator(".notice-drawer .ant-drawer-close").click();

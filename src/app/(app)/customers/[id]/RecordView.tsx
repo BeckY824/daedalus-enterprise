@@ -58,7 +58,7 @@ import { statusLabel, 外贸订单, 外贸精简, 签约叫 } from "@/lib/busine
 import { 国家候选, WhatsApp网址, 官网网址, 客户等级, 客户等级说明, type 客户等级 as 客户等级值 } from "@/lib/customer-extra";
 import LocalTime from "@/components/LocalTime";
 import CompletePlanModal, { type 要完成的计划 } from "./CompletePlanModal";
-import FollowUpForm from "./FollowUpForm";
+import FollowUpForm from "./FollowUpForm"; import { useNeedPhoneOpen } from "@/components/use-need-phone-open";
 import TaskForm from "./TaskForm";
 import PlanForm from "./PlanForm";
 import { 刚加的排前 } from "@/lib/fresh-first";
@@ -726,7 +726,7 @@ export default function RecordView({
         { 标: "通知", 话: "申请人会收到一条「未恢复」通知，带上理由和你的名字；已停用的收不到", 级: "警" },
         { 标: "之后", 话: "客户仍是无效；有恢复权限的人照旧可在原入口恢复" },
       ],
-      是: "驳回并通知申请人",
+      是: "驳回申请",
       危: false,
       原因: { 叫: "驳回理由", 选项: [默认驳回理由, 其他项], 默认选: 默认驳回理由 },
       做: async (理由) => {
@@ -1023,7 +1023,7 @@ export default function RecordView({
   // D-52：新增、挂到本客户跟服务端 客户事项挡 同一口径。编辑笔、删除不收进来（删走删除挡，公海另走 公海删）
   const 能新增联系人 = !联系人只读 && 能改联系人;
   const 公海删 = !只读 && 资料改挡?.公海 ? 资料改挡.公海删 : undefined;
-  const 能编联系人 = (c: ContactRow) => !联系人只读 && (!c.挂靠 || c.挂靠.能改);
+  const 能编联系人 = (c: ContactRow) => !联系人只读 && (!c.挂靠 || c.挂靠.能改); useNeedPhoneOpen(() => { const c = contacts.find(能编联系人) ?? null; if (c || 能新增联系人) { setEditingContact(c); setContactOpen(true); } });
   /** 摆不摆「移出 / 删除」：能编的照旧两颗都给；公海里只按删除挡给「删除」一颗（移出走 客户事项挡，公海里拒） */
   const 能删联系人 = (c: ContactRow) => !c.挂靠 && !去项目跟进 && (能编联系人(c) || !!公海删?.联系人);
   const 编辑联系人钮 = (c: ContactRow) => (

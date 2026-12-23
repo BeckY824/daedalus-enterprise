@@ -49,7 +49,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 软删一条 } from "@/lib/enterprise/soft-delete";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
-import { 规则开着 } from "@/lib/enterprise/rules";
+import { 规则开着 } from "@/lib/enterprise/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
 import { 标导入未沟通放回 } from "./import-history-db";
 import { 选的原因, 认跟进方式, 已签收物流状态, 运输中物流状态, type 已签收认法结果 } from "@/lib/enterprise/dict";
@@ -1883,7 +1883,7 @@ export async function 记项目沟通(
     下次日期 = !t?.on || !t.at ? { error: 下次回访日期不对话 } : t.on < calendarDay(now) ? { error: 下次回访早于今天话 } : t;
   }
   const 规则 = await 生效组织规则();
-  const 状态开 = await 客户状态自动();
+  const [状态开, 要号] = [await 客户状态自动(), await 规则开着("WhatsApp要手机号")];
   const org = await 权限组织();
   return 查完再写(async (tx) => {
     /*
@@ -1922,7 +1922,7 @@ export async function 记项目沟通(
       if (组员?.inviteStatus !== "JOINED") return { ok: false as const, error: "只有项目负责人、项目组成员、老板或主管能记沟通" };
     }
     if (opt.无意义) return { ok: false as const, error: opt.无意义, 无意义: true as const };
-    /*
+    const 缺号 = await 挡缺手机号({ 沟通: input, 记录人: me.id, projectId: p.id }, { tx, org, 开: 要号 }); if (缺号) return 缺号; /*
       企业版组员（11-17 客户定）：上面核过「已进组、在推、有业务角色」，这条沟通该记。组员看客户是连带只读的（P-看-08，限定层把这位客户
       记在「只能看」里，在下面新建沟通会被拦），这一笔按全部写：只写这条沟通和它连带的几样（挂项目、编号、标记、项目下一步、客户最近跟进和跟着算的状态），
       客户资料、项目负责人不动
@@ -2321,7 +2321,7 @@ export async function 移出组员(me: 谁, memberId: string): Promise<结果> {
 
 /** 读必填数据 要的项目列（整行传进来就行） */
 type 必填项目行 = Pick<Project,
-  "id" | "customerId" | "node" | "contactId" | "nextStepAt" | "nextStepText" | "expectedDealAt" | "amount" | "remark" | "acceptancePassed" | "balanceSettled"
+  "id" | "createdAt" | "customerId" | "node" | "contactId" | "nextStepAt" | "nextStepText" | "expectedDealAt" | "amount" | "remark" | "acceptancePassed" | "balanceSettled"
   | "painPoints" | "contractStatus" | "demandStatus" | "productNeeds" | "name" | "channelId" | "addrCountry" | "level" | "projTag" | "dealDemand" | "contractAmount" | "depositAmount"
   | "stockStatus" | "logisticsStatus" | "trackingNo"
   | "budgetLevel" | "priceSense" | "decisionChain" | "purchaseCycle" | "productFit" | "valueFit" | "decisionReach" | "competitor" | "deployFit" | "siteStatus"> & Partial<Pick<Project, "assignMode">>;
@@ -2382,7 +2382,7 @@ export async function 读必填数据(tx: Prisma.TransactionClient, p: 必填项
     需求类型们: 读产品需求(p.productNeeds),
     分配方式: 分配?.way ?? null,
     线索验证: 验证 ?? null,
-    线索验证必填: 规则 ? 节点必填(规则, 有效线索节点) : [],
+    线索验证必填: 规则 && 节点推进管(规则, p) ? 节点必填(规则, 有效线索节点) : [], // 节点推进不管的存量项目当没配，只看需求状态（T-0881）
     已签收物流们: 签收.名们,
     // 4.1：备货状态可加项。库里存的值不在原来三项里才读字典（平时零查询），「选了任一项就算」认字典里有的值
     ...(p.stockStatus && !(备货状态们 as readonly string[]).includes(p.stockStatus) ? { 备货状态值们: (await 读状态选项("stockStatus", tx)).map((o) => o.值) } : {}),

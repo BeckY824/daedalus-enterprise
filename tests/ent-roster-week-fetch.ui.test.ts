@@ -5,6 +5,7 @@
  *   ② 回 500：写失败文案，点一下重试再请求一次，回好了以后才写「这一周没有排好的跟进」
  *   ③ 切走「本周」后旧请求晚到：不写入（状态回「未拉」）
  *   ④ 名单（data）换了一份：停在「本周」会重拉
+ * 请求和重画要等到了再断言（expect.poll）：线上机器忙时固定等 60 毫秒不够，会误红
  * 时钟：本用例不依赖日期，不写日历日。
  */
 import { beforeAll, afterAll, expect, it } from "vitest";
@@ -40,16 +41,16 @@ async function 打开() {
   await page.goto("http://roster.test/c/a");
   await page.addScriptTag({ content: bundle });
   const 画 = async (o: 画参) => { await page.evaluate((o) => (window as unknown as { __画: (o: 画参) => void }).__画(o), o); await page.waitForTimeout(60); };
-  const 回 = async (status: number, 体: unknown) => { const r = 挂起.shift()!; await r.fulfill({ status, contentType: "application/json", body: JSON.stringify(体) }); await page.waitForTimeout(60); };
+  const 回 = async (status: number, 体: unknown) => { await expect.poll(() => 挂起.length).toBeGreaterThan(0); const r = 挂起.shift()!; await r.fulfill({ status, contentType: "application/json", body: JSON.stringify(体) }); await page.waitForTimeout(60); };
   return { page, 画, 回, 拉了: () => 拉了, 状态: () => page.locator("#s").textContent(), 空态: () => page.locator("#e").textContent(), close: () => ctx.close() };
 }
 
 it("① 拉着没回、候选为空：不写「这一周没有排好的跟进」，写「正在取本周要跟…」", async () => {
   const t = await 打开();
   await t.画({ 开: true });
-  expect(t.拉了()).toBe(1);
-  expect(await t.状态()).toBe("在拉");
-  expect(await t.空态()).toBe("正在取本周要跟…");
+  await expect.poll(() => t.拉了()).toBe(1);
+  await expect.poll(() => t.状态()).toBe("在拉");
+  await expect.poll(() => t.空态()).toBe("正在取本周要跟…");
   expect(await t.page.content()).not.toContain("这一周没有排好的跟进");
   await t.close();
 });
@@ -58,15 +59,15 @@ it("② 回 500：写失败文案，点重试再请求一次；拉好了且真�
   const t = await 打开();
   await t.画({ 开: true });
   await t.回(500, { error: "x" });
-  expect(await t.状态()).toBe("失败");
-  expect(await t.空态()).toBe("本周要跟没取到，点一下重试");
+  await expect.poll(() => t.状态()).toBe("失败");
+  await expect.poll(() => t.空态()).toBe("本周要跟没取到，点一下重试");
   await t.page.locator("#e").click();
   await t.page.waitForTimeout(60);
-  expect(t.拉了()).toBe(2);
-  expect(await t.空态()).toBe("正在取本周要跟…");
+  await expect.poll(() => t.拉了()).toBe(2);
+  await expect.poll(() => t.空态()).toBe("正在取本周要跟…");
   await t.回(200, { weekRows: [], weekTotal: 0 });
-  expect(await t.状态()).toBe("好了");
-  expect(await t.空态()).toBe("这一周没有排好的跟进");
+  await expect.poll(() => t.状态()).toBe("好了");
+  await expect.poll(() => t.空态()).toBe("这一周没有排好的跟进");
   await t.close();
 });
 
@@ -83,12 +84,12 @@ it("③ 先开「本周」再切走，旧请求晚到时不写入", async () => 
 it("④ data 换了一份，停在「本周」会重新请求，旧那次的响应作废", async () => {
   const t = await 打开();
   await t.画({ 开: true });
-  expect(t.拉了()).toBe(1);
+  await expect.poll(() => t.拉了()).toBe(1);
   await t.画({ 开: true, 新data: true });
-  expect(t.拉了()).toBe(2);
+  await expect.poll(() => t.拉了()).toBe(2);
   await t.回(200, { weekRows: [{ id: "旧" }], weekTotal: 1 }); // 第一次的（已作废）
-  expect(await t.状态()).toBe("在拉");
+  await expect.poll(() => t.状态()).toBe("在拉");
   await t.回(200, { weekRows: [], weekTotal: 0 });
-  expect(await t.状态()).toBe("好了");
+  await expect.poll(() => t.状态()).toBe("好了");
   await t.close();
 });

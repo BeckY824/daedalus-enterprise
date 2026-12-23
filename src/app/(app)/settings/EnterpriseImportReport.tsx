@@ -207,14 +207,14 @@ export default function EnterpriseImportReport({
             title: "落到我们的",
             width: 200,
             render: (_, c) => (
-              <Select data-set-id="enterprise.rep.col_target"
+              <WhyOff why={写挡}><Select data-set-id="enterprise.rep.col_target"
                 size="small"
                 style={{ width: 180 }}
                 disabled={只读}
                 value={改.列?.[e]?.[c.表头] ?? c.字段}
                 options={选项}
                 onChange={(v) => 改列(e, c.表头, v)}
-              />
+              /></WhyOff>
             ),
           },
           { title: "谁认的", width: 80, render: (_, c) => (改.列?.[e]?.[c.表头] !== undefined ? <Tag color="blue">手动</Tag> : c.说明 ? <Tag color={说明色[c.说明]}>{c.说明}</Tag> : null) },
@@ -264,7 +264,7 @@ export default function EnterpriseImportReport({
               title: "是哪一类",
               width: 200,
               render: (_, f) => (
-                <Select<实体> data-set-id="enterprise.rep.file_kind"
+                <WhyOff why={写挡}><Select<实体> data-set-id="enterprise.rep.file_kind"
                   size="small"
                   style={{ width: 170 }}
                   // 从客户表里拆出来的联系人：跟着那张表走，改那张表的类别就行
@@ -275,7 +275,7 @@ export default function EnterpriseImportReport({
                   value={改.文件实体?.[f.名] ?? f.实体 ?? undefined}
                   options={实体顺序.map((e) => ({ value: e, label: 名(e) }))}
                   onChange={(v) => set改((x) => ({ ...x, 文件实体: { ...x.文件实体, [f.名]: v } }))}
-                />
+                /></WhyOff>
               ),
             },
             { title: "读的时候发现的", render: (_, f) => f.提醒.join("；") || "—" },
@@ -436,14 +436,14 @@ export default function EnterpriseImportReport({
                           title: "换成我们的",
                           width: 220,
                           render: (_, v) => (
-                            <Select data-set-id="enterprise.rep.value_to"
+                            <WhyOff why={写挡}><Select data-set-id="enterprise.rep.value_to"
                               size="small"
                               style={{ width: 200 }}
                               disabled={只读}
                               value={改.值?.[v.名]?.[v.原值] ?? v.我们的值}
                               options={(概况.合法值们[v.名] ?? []).map((x) => ({ value: x.值, label: x.说法 }))}
                               onChange={(x) => 改值(v.名, v.原值, x)}
-                            />
+                            /></WhyOff>
                           ),
                         },
                         { title: "谁认的", width: 80, render: (_, v) => (改.值?.[v.名]?.[v.原值] !== undefined ? <Tag color="blue">手动</Tag> : v.说明 ? <Tag color={说明色[v.说明]}>{v.说明}</Tag> : null) },
@@ -463,9 +463,9 @@ export default function EnterpriseImportReport({
                       <Typography.Text type="secondary">
                         只补规则认不出的格子：AI 认的还要按规则再认一遍才用，认不出的照原样进备注。不对就在这里改，或整块不采用。
                       </Typography.Text>
-                      <Checkbox data-set-id="enterprise.rep.no_ai_clean" disabled={只读} checked={!!改.不采用AI清洗} onChange={(e) => set改((x) => ({ ...x, 不采用AI清洗: e.target.checked || undefined }))}>
+                      <WhyOff why={写挡}><Checkbox data-set-id="enterprise.rep.no_ai_clean" disabled={只读} checked={!!改.不采用AI清洗} onChange={(e) => set改((x) => ({ ...x, 不采用AI清洗: e.target.checked || undefined }))}>
                         整块不采用 AI 认的（人改过的留着）
-                      </Checkbox>
+                      </Checkbox></WhyOff>
                       {清洗.格式.length > 0 && (
                         <Table data-set-id="enterprise.rep.formats"
                           rowKey={(f) => `${f.类}-${f.原值}`}
@@ -480,14 +480,14 @@ export default function EnterpriseImportReport({
                               title: "认作",
                               width: 220,
                               render: (_, f) => (
-                                <Input data-set-id="enterprise.rep.format_as"
+                                <WhyOff why={写挡}><Input data-set-id="enterprise.rep.format_as"
                                   size="small"
                                   style={{ width: 200 }}
                                   disabled={只读}
                                   placeholder="不认，进备注"
                                   value={改.格式?.[f.类]?.[f.原值] ?? f.认作}
                                   onChange={(e) => 改格式(f.类, f.原值, e.target.value)}
-                                />
+                                /></WhyOff>
                               ),
                             },
                             { title: "谁认的", width: 80, render: (_, f) => 谁认(改.格式?.[f.类]?.[f.原值] !== undefined, f.说明) },
@@ -508,7 +508,7 @@ export default function EnterpriseImportReport({
                               title: "是不是同一家",
                               width: 160,
                               render: (_, g) => (
-                                <Select data-set-id="enterprise.rep.same_firm_pick"
+                                <WhyOff why={写挡}><Select data-set-id="enterprise.rep.same_firm_pick"
                                   size="small"
                                   style={{ width: 140 }}
                                   disabled={只读}
@@ -518,7 +518,7 @@ export default function EnterpriseImportReport({
                                     { value: false, label: "不是，分开导" },
                                   ]}
                                   onChange={(v) => 改同一家(g.键, v)}
-                                />
+                                /></WhyOff>
                               ),
                             },
                             { title: "谁认的", width: 80, render: (_, g) => 谁认(改.同一家?.[g.键] !== undefined, g.说明) },
@@ -537,14 +537,14 @@ export default function EnterpriseImportReport({
               <Space orientation="vertical" size={10} style={{ display: "flex" }}>
                 <Space size={8}>
                   空着、对不上的落到
-                  <Select data-set-id="enterprise.rep.default_owner"
+                  <WhyOff why={写挡}><Select data-set-id="enterprise.rep.default_owner"
                     size="small"
                     style={{ width: 180 }}
                     disabled={只读}
                     value={默认当前}
                     options={补停用成员选项([{ value: "", label: "不指定（进公海）" }, ...成员选项], 默认当前, 概况.全部成员名)}
                     onChange={(v) => set改((x) => ({ ...x, 默认负责人Id: v }))}
-                  />
+                  /></WhyOff>
                   名下
                 </Space>
                 {报告.映射.负责人.length > 0 && (
@@ -561,14 +561,14 @@ export default function EnterpriseImportReport({
                         render: (_, p) => {
                           const 当前 = 改.负责人?.[p.写法] ?? p.成员Id;
                           return (
-                          <Select data-set-id="enterprise.rep.owner_pick"
+                          <WhyOff why={写挡}><Select data-set-id="enterprise.rep.owner_pick"
                             size="small"
                             style={{ width: 200 }}
                             disabled={只读}
                             value={当前}
                             options={补停用成员选项([{ value: "", label: "用默认负责人" }, ...成员选项], 当前, 概况.全部成员名)}
                             onChange={(v) => 改人(p.写法, v)}
-                          />
+                          /></WhyOff>
                           );
                         },
                       },

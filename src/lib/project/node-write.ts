@@ -3,7 +3,7 @@
  * 都在这一个函数里按固定顺序做，不再各入口自己抄一份。校验（权限、必填、推进关）不在这里，留在调用方（改节点、按必填推进详）。
  * 守卫：tests/project-node-write-guard.test.ts——别处直接写 node / result / phase 的，除白名单外一律红。
  *
- * 固定顺序（和原来改节点一致）：写项目 → 提成（只在换阶段）→ 撤培育计划（读旧位置）→ 作废补位 → 留痕 → 客户状态重算（可选，最后一步，读到的是写完的新状态）。
+ * 固定顺序（和原来改节点一致）：写项目 → 提成（只在换阶段）→ 撤培育计划（读旧位置）→ 作废补位 → 改回时还原线索验证 → 留痕 → 客户状态重算（可选，最后一步，读到的是写完的新状态）。
  * 只收 tx，不自己开事务。
  */
 import type { Prisma } from "@/generated/prisma";
@@ -17,6 +17,7 @@ import { 读组织于 } from "@/lib/enterprise/org";
 import { 节点序号 } from "./nodes";
 import { 企业版字典 } from "./stage-dict";
 import { 计步 } from "./step-timing";
+import { 改回还原验证 } from "./lead-verify-reopen";
 import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库 } from "./nurture-plan";
 
 type 落点 = { phase: string; node: string; result: string | null };
@@ -64,6 +65,8 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
   if (企业版() && (离开了潜客培育(从.node, 到.node) || (!!到.result && 从.result !== 到.result && 在潜客培育(到.node)))) 撤了 = await 步("撤培育计划", () => 撤培育计划(tx, 入.操作人, projectId));
   // 判无效的线索被恢复（线索流失 → 回到进行中）：判无效时记的待补没用掉的作废（invalid-makeup.ts，11-20），已用掉的不回收
   if (企业版() && 从.result === "线索流失" && 到.result !== "线索流失") await 步("作废补位", () => 作废补位(tx, projectId));
+  // 改回进行中（T-0885）：销售初判判死的，验证结果跟着回到判死之前（lead-verify-reopen.ts）
+  if (从.result && !到.result) await 步("还原线索验证", () => 改回还原验证(tx, projectId, 从.node));
   await 步("写节点变更", () => tx.projectNodeLog.create({
     data: {
       projectId, userId: 留痕.userId, ...(留痕.at ? { at: 留痕.at } : {}),

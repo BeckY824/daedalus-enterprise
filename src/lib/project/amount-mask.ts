@@ -123,7 +123,8 @@ export const 清空项目钱 = {
   settleAmount: null, settleStatus: null, settleCurrency: null, invoicedAmount: null, settleSource: null, settleById: null, settleAt: null, settleConfirmedById: null, settleConfirmedAt: null,
 } as const;
 /** 只清「订单展示金额」会用到的几格（合计、分组、按行算展示金额的地方）：预计、合同、结算三列 */
-export const 清订单展示钱 = { amount: 0, contractAmount: null, settleAmount: null, settleStatus: null, settleCurrency: null } as const;
+/* amountPending 一起清：看不到金额的人也不能从「含待核 N 单」看出这里有单（T-0879） */
+export const 清订单展示钱 = { amount: 0, contractAmount: null, settleAmount: null, settleStatus: null, settleCurrency: null, amountPending: false } as const;
 
 /** 名单里带记号时，把这批 id 里被记号遮住的（公海的、下级建别人负责的）补进名单（按行判 has 的入口用）；没记号原样返回 */
 export async function 展开金额遮(名单: ReadonlySet<string>, ids: readonly string[]): Promise<Set<string>> {

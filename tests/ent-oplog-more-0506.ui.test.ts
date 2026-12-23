@@ -20,8 +20,8 @@ const 行 = (i: number) => ({ id: `r${i}`, at: new Date(1_700_000_000_000 - i * 
 const 一批 = (从: number, 条: number) => Array.from({ length: 条 }, (_, i) => 行(从 + i));
 const 钮 = (page: Page) => page.getByRole("button", { name: /加载更早的/ });
 
-async function 开(width: number, 更早: unknown, 脚本: string) {
-  return 开页(browser, 包, { logs: 一批(0, 3), 更早 }, width, "", async (p) => { await p.addInitScript(脚本); });
+async function 开(width: number, 更早: unknown, 脚本: string, logs = 一批(0, 3)) {
+  return 开页(browser, 包, { logs, 更早 }, width, "", async (p) => { await p.addInitScript(脚本); });
 }
 // 假动作：第 1 次回 2 条 + 还有更早（带 300ms 延迟，测禁用）；第 2 次回 1 条（第 1 条重复）+ 到底
 const 假 = `window.__act=async(n,a)=>{ if(n!=='加载更早费用日志Action') return {ok:true}; window.__n=(window.__n||0)+1;
@@ -55,6 +55,18 @@ for (const 宽 of [1366, 375]) {
     } finally { await page.close(); }
   });
 }
+
+it("T-0881 设置页刷新后被挤出首屏的那条，点「加载更早的」加得回来", async () => {
+  const { page } = await 开(1366, { at: 行(11).at, id: "r11" }, 假, 一批(9, 3));
+  try {
+    const 画 = (p: unknown) => page.evaluate((x) => (window as unknown as { __render: (p: unknown) => void }).__render(x), p);
+    await 画({ logs: 一批(7, 3), 更早: { at: 行(9).at, id: "r9" } });
+    await page.getByText("费用改动7", { exact: true }).waitFor();
+    await 钮(page).click();
+    await page.getByText("费用改动11", { exact: true }).waitFor({ timeout: 5000 });
+    expect(await page.getByText("费用改动10", { exact: true }).count()).toBe(1);
+  } finally { await page.close(); }
+});
 
 it("没有更早的：不显示按钮", async () => {
   const { page } = await 开(1366, null, 假);

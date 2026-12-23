@@ -1,12 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Modal, Space, Tag } from "antd";
 import { fmtDate, smartTime } from "@/lib/utils";
 import { 原因上限 } from "@/lib/project/nodes";
+import { 步叫法 as 步名 } from "@/lib/project/lead-verify-words";
+import ProxyJudgeRow, { type 代判区 } from "./ProxyJudgeRow";
 import { 市场复核Action, 总管理终判Action } from "./actions";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -14,16 +16,21 @@ import { useFormDraft } from "@/components/FormDraft";
 import InvalidProofList, { type 凭证项 } from "@/components/InvalidProofList";
 
 export type 待复核行 = {
-  projectId: string; 项目: string; 负责人: string; 步: "市场复核" | "销售终验" | "总管理终判" | "销售认领";
+  projectId: string; 项目: string; 负责人: string; 步: "销售初判" | "市场复核" | "销售终验" | "总管理终判" | "销售认领";
   无效原因: string | null; 初判说明: string | null; 复核说明: string | null; 异议说明: string | null; 更新于: string;
   /** 点了去哪：项目页会跳去的最终地址（lib/project/customer-detail-direct.ts 项目链接们，跳转优化 PR-A）；没给 = /projects/<id>，项目页自己判 */
   项目去?: string;
   /** 这条上我看得到的客户终止凭证：复核的人多半进不了客户页、项目页，在这里点开看（T-0876） */
   无效凭证?: 凭证项[];
+  /** 这一步等满 90 分钟、由我代判（T-0899，lib/project/lead-verify-proxy-list.ts）：这一行摆代判按钮 */
+  代判?: 代判区;
+  /** 我打不开这个项目：名字不做链接 */
+  打不开?: true;
 };
 
 // 只写这一步要你做什么，不露内部步骤名（终验、终判这类，规则 F）
-const 步叫法: Record<待复核行["步"], string> = { 市场复核: "等你复核", 总管理终判: "有异议，等你判定", 销售终验: "复核判有效，等你确认", 销售认领: "已判有效，等你认领" };
+const 步叫法: Partial<Record<待复核行["步"], string>> = { 市场复核: "等你复核", 总管理终判: "有异议，等你判定", 销售终验: "复核判有效，等你确认", 销售认领: "已判有效，等你认领" };
+const 标签 = (r: 待复核行) => (r.代判 ? `等你代判：${步名[r.步]}` : 步叫法[r.步] ?? 步名[r.步]);
 
 /**
  * 企业版线索验证（P12）：项目列表 / 新线索页顶上「待复核的线索」，和项目组邀请放一块。
@@ -31,8 +38,10 @@ const 步叫法: Record<待复核行["步"], string> = { 市场复核: "等你�
  * 判有效一步完成（原型 pr.verify，P-界面-40）：这一条马上收起，顶部撤销条（全站同一条，g.undo）8 秒内能撤销、
  * 也能「补一句」复核说明，8 秒后才交给服务端（到点才做：撤销 = 不交）；判无效照旧先弹框确认（会记线索流失、补额度）
  */
-export default function VerifyInbox({ 们, 首页 = false }: {
+export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
   们: 待复核行[];
+  /** 等我代判的不止列出来的这些 */
+  还有?: boolean;
   /**
    * 摆在首页顶部待办里（dashboard/page.tsx）。设计语言 H-A（11-21，H-新7 / 新12）：首页不再是带表头的卡，
    * 每条一行，和「待回复客户」「待分配新线索」同一种行（home-cth-todo）：标签 + 项目名｜负责人 · smartTime · 附言｜判有效 / 判无效；
@@ -56,8 +65,24 @@ export default function VerifyInbox({ 们, 首页 = false }: {
   const 补一句的 = useRef(new Set<string>());
   // 复核说明打了没交的字留草稿（复盘第 1 类）：按项目 + 判有效 / 无效分；判成了、点取消就删
   const 稿 = useFormDraft({ 键: 框 ? `复核说明:${框.r.projectId}:${框.有效 ? "有效" : "无效"}` : null, 开: !!框, 值: { 说明 }, 带回: (v) => { if (v.说明 !== undefined) set说明(v.说明); } });
+  // 从提醒点进来（/projects#verify-inbox）：列表是后画上来的，浏览器自己找锚点时多半还没有这块
+  const 块 = useRef<HTMLDivElement>(null);
+  // 点旧提醒进来、一条待判的都没有：这一块写一句为什么（只看打开那一刻，自己刚判完最后一条不出）
+  const [旧提醒来, set旧提醒来] = useState(false);
+  const 一打开就空 = useRef(!们.length);
+  useEffect(() => {
+    if (window.location.hash !== "#verify-inbox") return;
+    if (一打开就空.current) set旧提醒来(true);
+    块.current?.scrollIntoView({ block: "center" });
+  }, [旧提醒来]);
   const 摆着 = 们.filter((r) => !收起的.has(r.projectId));
-  if (!摆着.length && !框) return null;
+  if (!摆着.length && !框) {
+    const 空话 = 还有 ? "可能还有等你代判的线索没列出来，过一会儿刷新再看。" : 旧提醒来 && !们.length ? "这条已经判过了，或已不归你判" : null;
+    if (!空话) return null;
+    return 首页
+      ? <div id="verify-inbox" ref={块} className="home-verify lead-verify-proxy-help" data-testid="verify-inbox-empty">{空话}</div>
+      : <Card id="verify-inbox" ref={块} title="待复核的线索" size="small" className="wmod proj-inbox" data-testid="verify-inbox-empty">{空话}</Card>;
+  }
   const 摆回 = (id: string) => set收起的((s) => { const n = new Set(s); n.delete(id); return n; });
   const 动作of = (r: 待复核行) => (r.步 === "总管理终判" ? 总管理终判Action : 市场复核Action);
   const 判有效 = (r: 待复核行) => {
@@ -115,6 +140,8 @@ export default function VerifyInbox({ 们, 首页 = false }: {
     }
   };
   const 附言of = (r: 待复核行) => [r.无效原因 ? `无效原因：${r.无效原因}` : null, r.初判说明, r.步 === "总管理终判" && r.异议说明 ? `异议：${r.异议说明}` : null, r.步 === "销售终验" && r.复核说明 ? `复核说明：${r.复核说明}` : null].filter(Boolean).join(" · ");
+  const 代判钮 = (r: 待复核行) => r.代判 && <ProxyJudgeRow projectId={r.projectId} 代判={r.代判} on判成={() => { set收起的((s) => new Set(s).add(r.projectId)); router.refresh(); }} />;
+  const 还有话 = 还有 && <div className="lead-verify-proxy-help" data-testid="verify-inbox-more">等你代判的只列前 20 条，判掉几条后刷新，后面的会接着列出来。</div>;
   const 判框 = (
     <Modal
       open={!!框}
@@ -134,22 +161,22 @@ export default function VerifyInbox({ 们, 首页 = false }: {
   );
   if (首页)
     return (
-      <div className="home-verify" role="group" aria-label={`待复核的线索（${摆着.length}）`} data-testid="verify-inbox">
+      <div id="verify-inbox" ref={块} className="home-verify" role="group" aria-label={`待复核的线索（${摆着.length}）`} data-testid="verify-inbox">
         {摆着.map((r) => {
-          const 复核 = r.步 === "市场复核" || r.步 === "总管理终判";
+          const 复核 = !r.代判 && (r.步 === "市场复核" || r.步 === "总管理终判");
           const 附 = 附言of(r);
           return (
             <div key={r.projectId} className="home-cth-todo home-verify-row" data-testid={`verify-row-${r.projectId}`}>
               <span className="home-cth-todo-t home-verify-t">
-                <Tag color={复核 ? "orange" : "blue"}>{步叫法[r.步]}</Tag>
-                <Link href={r.项目去 ?? `/projects/${r.projectId}`} className="home-verify-name">{r.项目}<LinkPending /></Link>
+                <Tag color={复核 ? "orange" : "blue"}>{标签(r)}</Tag>
+                {r.打不开 ? <span className="home-verify-name">{r.项目}</span> : <Link href={r.项目去 ?? `/projects/${r.projectId}`} className="home-verify-name">{r.项目}<LinkPending /></Link>}
               </span>
               <span className="home-cth-todo-s home-verify-s">
                 负责人 {r.负责人 || "已不在的成员"} · <span className="home-cth-todo-time">{smartTime(r.更新于)}</span>
                 {附 ? ` · ${附}` : ""}
                 {!!r.无效凭证?.length && <span className="verify-proof"><InvalidProofList 凭证们={r.无效凭证} /></span>}
               </span>
-              <span className="home-cth-todo-a home-verify-a">
+              {代判钮(r) ?? <span className="home-cth-todo-a home-verify-a">
                 {复核 ? (
                   <>
                     <Button type="link" size="small" disabled={忙} onClick={() => 判有效(r)}>判有效</Button>
@@ -158,40 +185,42 @@ export default function VerifyInbox({ 们, 首页 = false }: {
                 ) : (
                   <Link className="link-strong" href={r.项目去 ?? `/projects/${r.projectId}`}>去处理 ›<LinkPending /></Link>
                 )}
-              </span>
+              </span>}
               {错[r.projectId] && <div role="alert" className="cd-task-err home-verify-err">{错[r.projectId]}</div>}
             </div>
           );
         })}
+        {还有话}
         {判框}
       </div>
     );
   return (
-    <Card title={`待复核的线索（${摆着.length}）`} size="small" className="wmod proj-inbox" data-testid="verify-inbox">
+    <Card id="verify-inbox" ref={块} title={`待复核的线索（${摆着.length}）`} size="small" className="wmod proj-inbox" data-testid="verify-inbox">
       {摆着.map((r) => {
-        const 复核 = r.步 === "市场复核" || r.步 === "总管理终判";
+        const 复核 = !r.代判 && (r.步 === "市场复核" || r.步 === "总管理终判");
         const 附 = 附言of(r);
         return (
           <div key={r.projectId} className="proj-inbox-row" data-testid={`verify-row-${r.projectId}`}>
             <span style={{ flex: "1 1 240px", minWidth: 0, overflowWrap: "anywhere" }}>
-              <Link href={r.项目去 ?? `/projects/${r.projectId}`}><b>{r.项目}</b><LinkPending /></Link>
-              <Tag style={{ marginLeft: 8 }} color={复核 ? "orange" : "blue"}>{步叫法[r.步]}</Tag>
+              {r.打不开 ? <b>{r.项目}</b> : <Link href={r.项目去 ?? `/projects/${r.projectId}`}><b>{r.项目}</b><LinkPending /></Link>}
+              <Tag style={{ marginLeft: 8 }} color={复核 ? "orange" : "blue"}>{标签(r)}</Tag>
               <span style={{ color: "var(--text-muted)" }}>负责人 {r.负责人 || "已不在的成员"} · {fmtDate(r.更新于)}</span>
               {附 && <div style={{ color: "var(--text-muted)", fontSize: 12 }}>{附}</div>}
               {!!r.无效凭证?.length && <div className="verify-proof"><InvalidProofList 凭证们={r.无效凭证} /></div>}
             </span>
-            {复核 ? (
+            {代判钮(r) ?? (复核 ? (
               <Space>
                 <Button type="primary" disabled={忙} onClick={() => 判有效(r)}>判有效</Button>
                 <Button danger disabled={忙} onClick={() => { 记错(r.projectId, null); set说明(""); set框错(""); set框({ r, 有效: false }); }}>判无效</Button>
               </Space>
             ) : (
               <Link href={r.项目去 ?? `/projects/${r.projectId}`}><Button>去处理</Button><LinkPending /></Link>
-            )}
+            ))}
             {错[r.projectId] && <div role="alert" className="cd-task-err">{错[r.projectId]}</div>}
           </div>
         );
       })}
+      {还有话}
       {判框}
     </Card>
   );

@@ -30,7 +30,7 @@ import { 规, type 值表 } from "./values";
 import { 不动, 移交留, 移交留下, 移交没恢复, 已并入未撤话, 项目已并入未撤话, 项目有并入未撤话, 留下名of, 解, 一致, 拣, 客户这批要换负责人, 项目该随客户不恢复, 项目已因移交留下, 项目改回跟客户, 项目没跟上话 } from "./revert-parts";
 import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./types";
-import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住, 进订单缺签约, 导入进订单缺签约话 } from "./project-target";
+import { 判死改不了 } from "./verdict-skip"; import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住, 进订单缺签约, 导入进订单缺签约话 } from "./project-target";
 import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过结算 } from "../project/settle-words";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
 import { 项目变了 } from "../enterprise/assign-write";
@@ -67,7 +67,7 @@ const 明细上限 = 200;
 export type 留下明细 = { 实体: 实体; 外部ID: string; 名称: string; 原因: string };
 /** 存在批次 revertNote 里的账 */
 type 账 = { 动作: "撤回" | "恢复"; 删掉: number; 还原: number; 恢复: number; 留下数: number; 留下: 留下明细[] };
-export type 撤回结果 = { 状态: string; 完了: boolean } & Omit<账, "动作">;
+export type 撤回结果 = { 状态: string; 完了: boolean; /** 点之前就已经撤完了（旧窗口再点），这次什么都没做（T-0954） */ 早撤过?: true } & Omit<账, "动作">;
 
 /** 撤回 / 恢复让客户回公海时，这一批补过的潜客培育项目已经有人动过：项目留在原负责人名下，列进留下（P-撤销-01） */
 export const 培育留下话 = "这一批补的潜客培育项目已经有人动过，客户回了公海、项目留在原负责人名下";
@@ -462,8 +462,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
   // update：撤回时改回去的那几格没人再动过，就再改成导入后的样子
   if (!对照没动(现对照, 原对照)) throw new 不动("撤回之后原系统这条又同步过");
   const 改回 = 解<{ 还原?: 值表 }>(t.data, {}).还原 ?? {};
-  const 键 = Object.keys(改回);
-  let 恢复了 = false;
+  const 键 = Object.keys(改回); let 恢复了 = false;
   if (键.length) {
     const 现值 = await 读现值(tx, e, t.targetId);
     if (现值) {
@@ -477,6 +476,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
       }
       if (e === "opportunity" && "amount" in 写回 && (await 是项目(tx, t.targetId)) && (await 订单金额锁住(tx, t.targetId))) throw new 不动(导入撤回订单金额已锁话);
       if (e === "opportunity" && (await 进订单缺签约(tx, t.targetId, 写回))) throw new 不动(导入进订单缺签约话); // 同撤回那边（T-0219）
+      const 判死 = e === "opportunity" && !批?.撤回导入 && ("stage" in 写回 || "status" in 写回) ? await 判死改不了(tx, t.targetId, 写回.status ?? 解<值表>(存的对照?.written ?? null, {}).status) : null; if (判死) throw new 不动(判死); // T-0962：撤回之后被复核 / 终判判死的，恢复不改回；撤回途中项目改回来跟客户的是还原，不拦
       // 现负责人自己发起了移交、还没了结：恢复会把负责人换走，这一行不恢复（T-0926；和客户同一负责人的项目一起管，客户这批没换过负责人的项目照旧恢复 T-0935）
       if ((await 换负责人碰上移交(tx, e, t.targetId, 写回, 现值)) && (e === "customer" || (await 客户这批要换负责人(tx, row.batchId, t.targetId, "新")))) throw new 移交留(恢复导入移交没了结话);
       if (e === "opportunity" && "ownerId" in 写回 && (await 项目该随客户不恢复(tx, row.batchId, t.targetId, 写回.ownerId))) throw new 移交留(恢复导入项目随客户没恢复话);
@@ -578,7 +578,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
     if (await 别的在写(批.source, 批次Id)) throw new 导入业务拒绝("同一来源还有一批正在写入或撤回，等它完了再撤");
     await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "done" }, data: { status: "reverting", revertNote: J(空账("撤回")) } });
   } else if (批.status === "preview" || 批.status === "applying") throw new 导入业务拒绝("这一批还没导完，不能撤回");
-  else if (批.status !== "reverting") return 结果(批次Id);
+  else if (批.status !== "reverting") return { ...(await 结果(批次Id)), ...(批.status === "reverted" ? { 早撤过: true as const } : {}) };
   const 源 = 批.source as 来源;
   const 截止 = 开始 + (opts.段长毫秒 ?? 段长());
   // 企业版客户状态跟着项目算：开关事务外读

@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "inbox-undo", setup(b) {
   const 记 = "(n)=>async(...a)=>{(window.__calls||(window.__calls=[])).push([n,...a]);return window.__reply?window.__reply(n,...a):{ok:true}}";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\/actions$/, `const r=${记};export const 回项目邀请=r('回邀请'),批项目入组申请=r('批入组申请'),市场复核Action=r('市场复核'),总管理终判Action=r('总管理终判');export const 补填项目底价=async()=>({ok:true});`);
+  stub(/^\.\/actions$/, `const r=${记};export const 回项目邀请=r('回邀请'),批项目入组申请=r('批入组申请'),市场复核Action=r('市场复核'),总管理终判Action=r('总管理终判'),线索代判Action=r('代判');export const 补填项目底价=async()=>({ok:true});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -36,6 +36,15 @@ beforeAll(async () => {
       ]}/>
       {window.__首页 && <VerifyInbox 们={[{projectId:'v3',项目:'待复核三',负责人:'丙',步:'市场复核',无效原因:null,初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),无效凭证:[{attachmentId:'att-1',name:长+'聊天截图.png'},{attachmentId:'att-2',name:'公告.pdf'}]}]}/>}
       {window.__首页 && <VerifyInbox 首页 们={[{projectId:'h1',项目:'首页待复核'+长,负责人:'甲',步:'市场复核',无效原因:'销售自述客户终止、无沟通佐证',初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),无效凭证:[{attachmentId:'att-h',name:'首页凭证.png'}]}]}/>}
+      {window.__空 && <VerifyInbox 们={[]} 还有={window.__空==='还有'}/>}
+      {window.__代判 && <VerifyInbox 还有 首页={window.__代判==='首页'} 们={[
+        {projectId:'d1',项目:'代判缺项'+长,负责人:'甲',步:'销售初判',打不开:true,无效原因:null,初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),
+          代判:{步:'销售初判',称:'直属上级',选项:['有效','无效'],缺项:['需求状态'],原因选项:['联系方式无效','销售自述客户终止、无沟通佐证'],原因字数上限:null,能传凭证:false}},
+        {projectId:'d2',项目:'代判复核',负责人:'乙',步:'市场复核',无效原因:'联系方式无效',初判说明:'打不通',复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),
+          代判:{步:'市场复核',称:'创建人',选项:['有效','无效'],缺项:[],原因选项:['联系方式无效'],原因字数上限:null,能传凭证:true}},
+        {projectId:'d3',项目:'代判确认',负责人:'丙',步:'销售终验',打不开:true,无效原因:null,初判说明:null,复核说明:'客户在用',异议说明:null,更新于:new Date(1e12).toISOString(),
+          代判:{步:'销售终验',称:'直属上级',选项:['接受复核'],缺项:[],原因选项:[],原因字数上限:null,能传凭证:false}},
+      ]}/>}
     </VP></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -190,3 +199,69 @@ it("待复核的线索摆着凭证：390 宽点得到、触屏够高、不撑宽
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   } finally { await page.close(); }
 });
+
+for (const [摆, 锚, 话] of [["空", "#verify-inbox", "这条已经判过了，或已不归你判"], ["空", "", null], ["还有", "", "可能还有等你代判的线索没列出来"]] as const)
+  it(`一条待判的都没有（${摆}，${锚 || "不带锚"}）：${话 ?? "什么都不出"}（T-0899）`, async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } }); page.setDefaultTimeout(5000);
+    try {
+      await page.addInitScript((v) => { (window as unknown as Record<string, unknown>).__空 = v; }, 摆);
+      await page.route("http://inbox.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+      await page.goto(`http://inbox.test/${锚}`); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+      await page.getByTestId("verify-row-v1").waitFor();
+      const 块 = page.getByTestId("verify-inbox-empty");
+      if (话) expect(await 块.textContent()).toContain(话);
+      else expect(await 块.count()).toBe(0);
+    } finally { await page.close(); }
+  });
+
+for (const [宽, 摆] of [[1280, "卡"], [390, "首页"]] as const)
+  it(`等我代判的（T-0899，${宽}，${摆}）：缺项「代判有效」灰着、写差哪项；打不开的不给链接；传不了凭证写明原因；判完只收这一行`, async () => {
+    const page = await browser.newPage({ viewport: { width: 宽, height: 900 } }); page.setDefaultTimeout(5000);
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+    try {
+      await page.addInitScript((v) => { (window as unknown as Record<string, unknown>).__代判 = v; }, 摆);
+      await page.route("http://inbox.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+      await page.goto("http://inbox.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+      const 行 = (id: string) => page.getByTestId(`verify-row-${id}`);
+      await 行("d1").waitFor();
+      expect(await 行("d1").getByRole("button", { name: "代判有效" }).isDisabled()).toBe(true);
+      expect(await 行("d1").getByTestId("lead-verify-proxy-miss").textContent()).toContain("需求状态");
+      expect(await 行("d1").locator("a").count()).toBe(0);
+      expect(await 行("d2").locator("a").count()).toBe(1);
+      expect(await 行("d2").getByRole("button", { name: "代判有效" }).isDisabled()).toBe(false);
+      expect(await page.getByTestId("verify-inbox-more").textContent()).toContain("只列前 20 条");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(宽);
+      // 按钮整颗在这一行里，没有被挤出去
+      const 框 = (await 行("d1").boundingBox())!, 钮 = (await 行("d1").getByRole("button", { name: "代判无效" }).boundingBox())!;
+      expect(钮.x).toBeGreaterThanOrEqual(框.x); expect(钮.x + 钮.width).toBeLessThanOrEqual(框.x + 框.width);
+      // 无效：不选原因点不了；要凭证又传不了的写明原因、没有上传钮；服务端没让过，原因写在框里、框不关
+      await 行("d1").getByRole("button", { name: "代判无效" }).click();
+      const 弹 = page.getByRole("dialog");
+      // 按位置找：交过一次后转圈图标退场那一会儿，按钮的可读名字里还带着 loading，按名字找会找不到
+      const 确定 = 弹.locator(".ant-modal-footer .ant-btn-dangerous");
+      expect((await 确定.textContent())?.replace(/\s/g, "")).toContain("确定");
+      expect(await 确定.isDisabled()).toBe(true);
+      await 弹.getByRole("combobox").click();
+      await page.locator(".ant-select-item-option", { hasText: "销售自述客户终止" }).click();
+      expect(await 弹.getByTestId("proxy-proof-blocked").textContent()).toContain("你这里传不了");
+      expect(await 弹.getByTestId("invalid-proof").count()).toBe(0);
+      await page.evaluate(() => { (window as unknown as Record<string, unknown>).__reply = () => ({ ok: false, error: "请先补一条带附件的沟通" }); });
+      await 确定.click();
+      await 弹.getByRole("alert").filter({ hasText: "请先补一条带附件的沟通" }).waitFor();
+      await page.evaluate(() => { delete (window as unknown as Record<string, unknown>).__reply; });
+      await 弹.getByRole("combobox").click();
+      await page.locator(".ant-select-item-option", { hasText: "联系方式无效" }).click();
+      await 确定.click();
+      await 行("d1").waitFor({ state: "detached" });
+      await 弹.waitFor({ state: "hidden" }).catch(() => {});
+      // 接受复核一步交；别的行还在
+      await 行("d3").getByRole("button", { name: "代判接受复核" }).click();
+      await 行("d3").waitFor({ state: "detached" });
+      expect(await 行("d2").count()).toBe(1);
+      expect((await 调用(page)).slice(1)).toEqual([
+        ["代判", "d1", "销售初判", { 有效: false, invalidReason: "联系方式无效", 说明: "" }],
+        ["代判", "d3", "销售终验", { 接受: true }],
+      ]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });

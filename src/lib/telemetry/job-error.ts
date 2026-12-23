@@ -4,13 +4,15 @@
  *
  * 只记：任务名（我们自己写死的常量）、错误类名（错误名 白名单格式）、Prisma 式错误码（P+4 位数字）、耗时、连续失败次数。
  * 不记 message 原文：它可能拼了客户名、号码；这里 msg 只写固定句式「夜扫任务「X」出错」。
- * 成功不写，只把该任务的连败清零。写记录本身出任何错都吞掉，不影响下一项任务（也不影响原来的 console.error）。
+ * 成功把该任务的连败清零；连败后第一次真跑成、本进程第一次真跑成各写一条「夜扫任务跑成」（重启会丢连败数，告警只认这条报恢复，T-0885），平时成功不写。
+ * 写记录本身出任何错都吞掉，不影响下一项任务（也不影响原来的 console.error）。
  * 告警：同一任务连败 ≥3 次，scripts/ent-alert.mjs 的 R5 规则只发我方群。
  */
 import { 错误名, 认错误码, type 一行 } from "./fields";
 import { 写一条, 遥测开着 } from "./store";
 
 export const 夜扫出错类 = "夜扫任务出错";
+export const 夜扫跑成类 = "夜扫任务跑成"; // 同 scripts/ent-alert.mjs
 export const 夜扫路由前缀 = "夜扫/";
 
 /**
@@ -20,6 +22,7 @@ export const 夜扫路由前缀 = "夜扫/";
 const 标记 = ((globalThis as unknown as { __crmNightlyMark?: Map<string, "错" | "跳"> }).__crmNightlyMark ??= new Map());
 
 const g = globalThis as unknown as { __crmNightlyFails?: Map<string, number> };
+const 跑成过 = ((globalThis as unknown as { __crmNightlyOk?: Set<string> }).__crmNightlyOk ??= new Set());
 const 连败们 = (g.__crmNightlyFails ??= new Map());
 
 /** 记录行（纯函数，给测试）。任务名只收 40 字内的，防止误传带数据的串 */
@@ -51,7 +54,12 @@ export function 夜扫出错行(任务: string, e: unknown, 耗时: number, 连�
 export function 记夜扫结果(任务: string, 出错: { e: unknown } | null, 耗时: number): void {
   try {
     if (!出错) {
-      if (!标记.has(任务)) 连败们.delete(任务);
+      if (标记.has(任务)) return;
+      const 要写 = 连败们.delete(任务) || !跑成过.has(任务);
+      跑成过.add(任务);
+      if (!要写 || !遥测开着()) return;
+      const 名 = 任务.slice(0, 40);
+      写一条({ t: new Date().toISOString(), k: "info", src: "server", type: 夜扫跑成类, msg: `夜扫任务「${名}」跑成`, route: `${夜扫路由前缀}${名}`, kind: "nightly", role: "系统" });
       return;
     }
     标记.set(任务, "错");
@@ -98,13 +106,15 @@ export async function 盯夜扫任务<T>(任务: string, 做: () => Promise<T> |
 
 /**
  * 一遍夜扫的耗时汇总（短板 #10 前置）：钟每分钟一遍，每遍把各项 盯夜扫任务 的耗时收进来，收尾写一行 type=夜扫完成。
- * 不是每分钟都写：只在 起钟那遍 / 有项出错 / 整遍 ≥ 1 秒 时写（平时空转几毫秒的遍数不记，免得一天 1440 行）。
+ * 不是每分钟都写：只在 起钟那遍 / 有项出错 / 整遍 ≥ 1 秒 / 离上次写满 10 分钟 时写（平时空转几毫秒的遍数不记，免得一天 1440 行）。
+ * 满 10 分钟那行是给告警看的：没人用系统时也有记录证明还活着，「已恢复」才能及时发（T-0885）。
  * 只写运行记录文件，不进库、不推飞书；写失败吞掉。项名是我们写死的常量，不含客户数据。
  */
 export const 夜扫完成类 = "夜扫完成";
 export const 夜扫完成最短毫秒 = 1000;
+export const 夜扫完成最久不写毫秒 = 10 * 60_000;
 type 项耗时 = { 项: string; ms: number; 出错?: boolean };
-const 这一遍 = globalThis as unknown as { __crmNightlyRound?: { 起: number; 项们: 项耗时[] } };
+const 这一遍 = globalThis as unknown as { __crmNightlyRound?: { 起: number; 项们: 项耗时[] }; __crmNightlyWroteAt?: number };
 
 export function 夜扫完成行(起: number, 止: number, 项们: 项耗时[], 启动: boolean): 一行 {
   return {
@@ -140,7 +150,9 @@ export function 收夜扫一遍(启动: boolean, 现在 = Date.now()): void {
     这一遍.__crmNightlyRound = undefined;
     if (!r || !遥测开着()) return;
     const 总 = 现在 - r.起;
-    if (!启动 && 总 < 夜扫完成最短毫秒 && !r.项们.some((x) => x.出错)) return;
+    const 久没写 = 现在 - (这一遍.__crmNightlyWroteAt ?? 现在) >= 夜扫完成最久不写毫秒;
+    if (!启动 && 总 < 夜扫完成最短毫秒 && !久没写 && !r.项们.some((x) => x.出错)) return;
+    这一遍.__crmNightlyWroteAt = 现在;
     写一条(夜扫完成行(r.起, 现在, r.项们, 启动));
   } catch {
     /* 记录本身出错不碍事 */
@@ -158,6 +170,8 @@ function 记一项(项: string, ms: number, 出错: boolean) {
 /** 测试用 */
 export function 重置夜扫连败() {
   这一遍.__crmNightlyRound = undefined;
+  这一遍.__crmNightlyWroteAt = undefined;
   连败们.clear();
+  跑成过.clear();
   标记.clear();
 }

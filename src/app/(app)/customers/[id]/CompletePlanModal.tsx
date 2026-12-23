@@ -18,7 +18,7 @@ import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSe
 import { 对得上的方式 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
-import { hasVisibleText, 没填好话, 是没填好话 } from "@/lib/form-validation";
+import { hasVisibleText, 没填好话, 是没填好话 } from "@/lib/form-validation"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { saveFollowUp, 撤销记一笔, 沟通可选项目, 读同客户上一条 } from "./actions";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
@@ -133,6 +133,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
   const 人改了方式 = useHabitDefault(!String(plan.method ?? "").trim(), (x) => { set类型(x.type); set方式(x.method); });
   const [字, set字] = useState("");
   /** 无意义沟通（F-052）：「这次聊了什么」下面边写边说一行，判为无意义的服务端（saveFollowUp）不存 */
+  const [没存上, set没存上] = useState<string | null>(null);
   const 判定 = useFollowJudge();
   // E-843：状态条与固化逐字一致——打开问一次同客户上一条，之后本地比
   const 复制 = useSameCustomerCopy(读同客户上一条, plan.customerId, 字);
@@ -241,7 +242,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
     }
     if (要选项目 && !项目) return { ok: false, error: "请选一个关联项目" };
     if (!可存) return { ok: false, error: "先写一句这次聊了什么" };
-    set忙(true);
+    set忙(true); set没存上(null);
     try {
       const 内容 = 字.trim();
       const r = await saveFollowUp({
@@ -260,6 +261,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
           完成计划: plan.id,
         },
       }).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没保存上，请稍后重试") }));
+      if (!r.ok && 是缺手机号(r.error)) set没存上(r.error);
       if (!r.ok) return { ok: false, error: "error" in r && r.error ? r.error : "没保存上，请稍后重试" };
       // 客户三态（C12）：这条不算有效沟通时给一句轻提示（照常保存，不拦）
       // 顺带把名下项目按必填推了一格：和短沟通那句一起说（不悄悄推，11-20）
@@ -298,7 +300,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
             </Button>
           )}
           <span ref={保存键}>
-            <SaveButton 做={保存} disabled={项目们 === undefined} 已保存="已完成" 原因在别处={是没填好话} 成了={交出去}>
+            <SaveButton 做={保存} disabled={项目们 === undefined} 已保存="已完成" 原因在别处={(因) => 是没填好话(因) || 是缺手机号(因)} 成了={交出去}>
               {只完成 ? "完成计划" : "保存并完成"}
             </SaveButton>
           </span>
@@ -336,14 +338,15 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
           )}
           <div className="done-plan-row">
             <span className="done-plan-k">方式</span>
-            <FollowMethodSelect
+            <div className="done-plan-v"><FollowMethodSelect
+              没存上={{ 话: 没存上, customerId: plan.customerId, projectId: 挂的项目 }}
               aria-label="跟进方式"
               style={{ width: 180 }}
               type={类型}
               method={方式}
               类型们={跟进类型们(外贸).filter((t) => t.value !== "TASK" && t.value !== "REMIND")}
               onChange={(v) => { 人改了方式(); set类型(v.type); set方式(v.method); }}
-            />
+            /></div>
           </div>
           <div className="done-plan-row" data-fk="一句话">
             {星("一句话")}
