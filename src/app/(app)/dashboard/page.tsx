@@ -32,7 +32,7 @@ import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import NoAiHome from "./NoAiHome";
 import VerifyInbox from "../projects/VerifyInbox";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 能导入 } from "@/lib/enterprise/import-perm";
+import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 数新线索, 数待分配 } from "@/lib/project/list";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 待我复核的 } from "@/lib/project/lead-verify";
@@ -53,10 +53,11 @@ export const dynamic = "force-dynamic";
 
 /** 客户自己部署的服务器（企业版、自部署网页版）：空库那张「开始」卡不说「数据只在你的电脑上」 */
 const 自己服务器 = () => !multiTenant();
-/** 企业版能导入的人（import-perm.ts，和设置里「导入记录」同一个口径）：空库「开始」卡的主按钮是去企业版导入（企业版不给灌演示数据，见 demo-data.ts） */
+/** 企业版能导入的人（设了「只看某人」的管理员也算，导入那颗由 只看挡 灰掉，别的管理入口照旧，T-0929；import-perm.ts，和设置里「导入记录」同一个口径）：空库「开始」卡的主按钮是去企业版导入（企业版不给灌演示数据，见 demo-data.ts） */
 /** 首页摆不摆新建：角色被限、设了「只看某人」（T-0929）都不摆 */
 const 新建拦 = (user: { id: string; role: string }, org: Awaited<ReturnType<typeof 权限组织>>) => 被新建限角色拦(user, org) || !!只看的人(org, user.id);
-const 去导入 = async (user: { id: string; role: string }) => 企业版() && !multiTenant() && (await 能导入(user));
+const 只看挡 = async (user: { id: string }) => (只看的人(await 权限组织(), user.id) ? 只看某人话 : undefined);
+const 去导入 = async (user: { id: string; role: string }) => 企业版() && !multiTenant() && (await 能导入导出(user));
 /** 企业版首页输入框底下的示例：点了只填进输入框（kind "fill"），不直接发、不扣次数 */
 const 业务员示例: Suggestion[] = [
   { label: "今天该跟谁", question: "今天该跟谁", kind: "fill" },
@@ -137,7 +138,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const 学员数 = await 客户总数();
     if (学员数 === 0 && (await 数线索(只用项目)) === 0) {
       // StartCard 自带那句「欢迎使用 <产品名>」，这里不再叠一个页头
-      return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 企业版={企业版()} 能新建={!新建拦(user, await 权限组织())} 产品名={自定产品名() ?? undefined} />;
+      return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 只看挡话={await 只看挡(user)} 企业版={企业版()} 能新建={!新建拦(user, await 权限组织())} 产品名={自定产品名() ?? undefined} />;
     }
     // 老的数据看板（Board / DashboardView）10-28 删了：企业版只用项目，没配 AI 的首页一律是这一屏
     // 「去设置里配 AI」那个按钮：能改后台设置的人才摆（企业版 = 总管理，11-01 只认业务角色）
@@ -198,7 +199,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         context=""
         models={models}
         自己服务器={自己服务器()}
-        去导入={await 去导入(user)}
+        去导入={await 去导入(user)} 只看挡话={await 只看挡(user)}
         企业版
         能新建={!新建拦(user, await 权限组织())}
         产品名={自定产品名() ?? undefined}
@@ -313,7 +314,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       models={models}
       /* 一条业务数据都没有：首页换成一张「开始」卡，不摆信号也不摆指标 */
       自己服务器={自己服务器()}
-      去导入={await 去导入(user)}
+      去导入={await 去导入(user)} 只看挡话={await 只看挡(user)}
       企业版={企业版()}
       能新建={!新建拦(user, await 权限组织())}
       产品名={自定产品名() ?? undefined}

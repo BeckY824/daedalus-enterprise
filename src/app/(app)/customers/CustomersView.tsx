@@ -1551,9 +1551,9 @@ export default function CustomersView({
             导出中 / 导完那句不再塞在这排按钮中间（L-新13：导完那句约 40 字，把按钮往左推约 440），写在页头下一行
           */
           <Space wrap>
-            {能导入导出 && (
-              <Tooltip key="import" title={视图中 ? 视图外部话 : 新建挡话 ? 新建挡话 : 图标收了 ? "导入" : undefined}>
-                <Button className="cust-head-io" aria-label="导入" icon={<UploadOutlined />} disabled={视图中 || !!新建挡话} onClick={去导入}>导入</Button>
+            {能导入导出 && (新建挡话 && !视图中 ? <WhyOff key="import" why={新建挡话}><Button className="cust-head-io" aria-label="导入" icon={<UploadOutlined />} disabled>导入</Button></WhyOff> :
+              <Tooltip key="import" title={视图中 ? 视图外部话 : 图标收了 ? "导入" : undefined}>
+                <Button className="cust-head-io" aria-label="导入" icon={<UploadOutlined />} disabled={视图中} onClick={去导入}>导入</Button>
               </Tooltip>
             )}
             {能导入导出 && !空库 && (

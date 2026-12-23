@@ -129,6 +129,7 @@ beforeAll(async () => {
           只读={o.只读?'全':false} 管理员只读={!!o.管理员只读} 仅看可建项目={!!o.仅看可建} {...(o.合并?{合并口:<合并探针/>,能合并:o.合并,并入话:o.并入话??null}:{})} {...(o.不能转?{能转让客户:false}:{})} {...(o.不能放?{能放公海:false}:{})}
           三态条={o.提醒?{状态:'沉睡',文字:'满 90 天没有有效沟通，也可以用右上角「客户操作」转让或退回公海',悬停:'满 90 天没有有效沟通',旁注:null,按钮们:[{动作:'继续持有',字:'我还在跟',说明:'顺延 30 天',要理由:false,主:true}]}:null}
           项目数据={{customerId:'a',页签们:签,锁数:o.锁数??0,当前,...(o.新建沟通?{新建沟通:o.新建沟通}:{}),...(o.只看?{只看进度数:o.只看,只看进度去:'/customers?q=%E7%94%B2&hl=p9',...(o.按部门?{只看进度按部门:true}:{})}:{})}}
+          {...(o.只看某人?{待办挡话:o.只看某人,能新建项目:false}:{})}
           {...(o.疑似?{疑似重复数:o.疑似.数,疑似重复只公海:o.疑似.只公海}:{})}
           {...(o.号码?{号码种类:[{名:'手机',kind:'phone',active:true},{名:'座机',kind:'landline',active:true},{名:'WhatsApp',kind:'whatsapp',active:true}]}:{})}/></QuickNurtureProvider>
       </div></main></div></BusinessProvider></App></ConfigProvider>));
@@ -150,7 +151,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
+type 参 = { 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -2090,5 +2091,17 @@ it("[T-0838] 手机宽：「⋯」和旁边的收起箭头点击区都到 44，�
     await 画(page, { 空: true, 没在推: true, 新建沟通: { 能: true } });
     expect(Math.abs(高 - await 量(page))).toBeLessThanOrEqual(1);
     expect(await 不横滚(page)).toBe(true);
+  } finally { await page.close(); }
+});
+
+for (const 宽 of [1280, 390]) it(`设了「只看某人」、自己名下的客户（T-0929）${宽} 宽：空状态「＋ 新建项目」和「更多操作」里那项都灰着写原因`, async () => {
+  const 话 = "你设了「只看某人」，只能看，不能改，要改请找管理员";
+  const { page, errors } = await 开(宽, { 空: true, 只看某人: 话 });
+  try {
+    const 空 = page.getByTestId("project-zone-empty");
+    expect(await 空.getByRole("button", { name: /新建项目/ }).isDisabled()).toBe(true);
+    expect(await 空.locator(".why-off[data-off]").getAttribute("aria-description")).toBe(话);
+    expect(await 菜单项们(await 开菜单(page, "更多操作"))).toContain(`⊘新建项目 ${话}`);
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

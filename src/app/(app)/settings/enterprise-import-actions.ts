@@ -81,6 +81,8 @@ export type 批次行 = {
 };
 
 export type 企业版概况 = {
+  /** 会写的按钮灰着写的那句（设了「只看某人」，T-0929）；看、下载不管；能写 = null */
+  写挡话: string | null;
   批次们: 批次行[];
   /** 三个来源都列：Excel 没有自动同步（能同步 false），但也能切换、留快照 */
   /** 在同步：这一刻正在拉的那次（定时或别人点的也算），界面显示「正在同步」 */
@@ -101,7 +103,7 @@ export type 撤回一段结果 = Omit<撤回结果, "留下"> & { 留下: string
 const 列多少批 = 200;
 
 export async function 企业版导入概况(): Promise<企业版概况> {
-  await 要管理员();
+  const 写挡话 = await 导入挡话(await 要管理员());
   const 项目 = await 企业版只用项目();
   const [批们, 待定冲突, 快照们, 成员们, 同步, 下拉候选] = await Promise.all([
     prisma.entImportBatch.findMany({
@@ -119,6 +121,7 @@ export async function 企业版导入概况(): Promise<企业版概况> {
   ]);
   const 名 = new Map(成员们.map((u) => [u.id, u.name]));
   return {
+    写挡话,
     批次们: 批们.map((b) => {
       const 账 = 解<{ 动作: string; 删掉: number; 还原: number; 恢复: number; 留下数: number; 留下: 留下明细[] } | null>(b.revertNote, null);
       return {

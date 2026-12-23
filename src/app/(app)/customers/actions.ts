@@ -396,6 +396,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
 
   const 改前 = input.id ? await prisma.customer.findUnique({ where: { id: input.id } }) : null;
   if (input.id && !改前) return { ok: false, error: `这条${b.customer}已经不在了（可能已删除），无法保存` };
+  // T-0929：设了「只看某人」的不能新建，也不能指定给别人；写之前就拒，排在查重前，免得先看到撞号提示、还记一笔撞号台账（原来市场管理兼销售指定给别人写到一半才抛错回滚）
+  if (!改前 && 只看的人(await 权限组织(), me.id)) return { ok: false, error: 只看某人话 };
   const 太长 = 企业版客户太长(b.customer, { name: input.name, remark: input.remark }, 改前);
   if (太长) return { ok: false, error: 太长 };
   // 团队互看：同事的客户读得到、改不了（lib/team-scope.ts），先说人话
@@ -754,8 +756,6 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   }
 
   // 1212A-71（E-1251；1213A-70 提前到项目分配 / 方向判定之前，保证 71 先于 70 的一切判断）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建（建档向导、只建客户、首页 AI、背调存客户都经这里；关着一行不动）
-  // T-0929：设了「只看某人」的不能新建，也不能指定给别人；写之前就拒（原来市场管理兼销售指定给别人写到一半才抛错回滚）
-  if (!改前 && 只看的人(await 权限组织(), me.id)) return { ok: false, error: 只看某人话 };
   if (!改前 && 被新建限角色拦(me, await 权限组织())) return { ok: false, error: 角色不能新建话 };
   /*
     市场成员新建客户选的项目分配方式（11-18，new-cust-assign.ts）：只在新建、项目模式（客户自带潜客培育）时认，别人交了拒。

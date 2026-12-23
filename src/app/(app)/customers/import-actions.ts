@@ -30,7 +30,7 @@ import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 限定的我, 看得到 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
-import { 导入挡话 } from "@/lib/enterprise/import-perm";
+import { 导入挡话 } from "@/lib/enterprise/import-perm"; import { 只看某人话 } from "@/lib/enterprise/permissions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 在售渠道条件, 能落的主渠道入口, 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是历史渠道 } from "@/lib/enterprise/channel-main-core";
@@ -804,6 +804,8 @@ export type 批次 = {
   revertedAt: string | null;
   /** 我能不能撤这一批（企业版虚线下属导的只能看） */
   能撤: boolean;
+  /** 撤得了但本人设了「只看某人」（T-0929）：撤销灰着写这句 */
+  撤挡话?: string;
 };
 
 /**
@@ -823,7 +825,7 @@ async function 批次范围(me: { id: string; role: string }): Promise<{ 看: st
 /** 最近几批。设置页「数据」栏列它们，每批一颗撤销 */
 export async function 最近批次(take = 10): Promise<批次[]> {
   const me = await requireUser();
-  const 范围 = await 批次范围(me);
+  const 范围 = await 批次范围(me), 挡 = (await 导入挡话(me)) === 只看某人话 ? 只看某人话 : undefined;
   const rows = await prisma.importBatch.findMany({
     where: 范围 ? { userId: { in: 范围.看 } } : undefined,
     orderBy: [{ at: "desc" }, { id: "desc" }],
@@ -840,6 +842,7 @@ export async function 最近批次(take = 10): Promise<批次[]> {
     recordedRows: r._count.rows,
     revertedAt: r.revertedAt?.toISOString() ?? null,
     能撤: !范围 || 范围.撤.includes(r.userId),
+    ...(挡 ? { 撤挡话: 挡 } : {}),
   }));
 }
 
