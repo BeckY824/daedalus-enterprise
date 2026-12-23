@@ -324,7 +324,7 @@ describe("点击", () => {
     for (const 字 of [六.a.title, 六.a.body]) expect(全).not.toContain(字);
     for (const 字 of [七.a.title, 七.a.body, "其余 1 条到系统里看"]) expect(全).toContain(字);
   });
-  it("重画：下属逾期行的客户、到期日、负责人还在；下属的计划转给不归他管的人就不写", async () => {
+  it("重画：下属的只写条数，不写客户、负责人；转给不归他管的人就不算进下属", async () => {
     await prisma.entMember.update({ where: { userId: 人.sales }, data: { managerId: 人.boss } });
     const a = await 计划通知("boss", await 计划("boss")), 下 = await 计划("sales", -1);
     const 正文 = `客户「下属客户」· 电话沟通 · 到期日 ${日(-1)} · 负责人：名sales`;
@@ -333,12 +333,14 @@ describe("点击", () => {
     const c = await 通知("boss", `dueitem:overdue:next:${项.id}:${日(-1)}`);
     await 推汇总(人.boss, [a.id, b.id, c.id], { 标题: "3 条", 正文: "x", 链接: null });
     const 前 = JSON.stringify((await 点("done", a.id, [a.id], "ou_boss")).card);
-    for (const 字 of [b.title, 正文, c.title, c.body]) expect(前).toContain(字);
+    for (const 字 of [b.title, "下属客户", "名sales", c.title, c.body]) expect(前).not.toContain(字);
+    expect(前).toContain("下属有 2 条待处理");
     await prisma.followPlan.update({ where: { id: 下.id }, data: { ownerId: 人.other } });
     await prisma.project.update({ where: { id: 项.id }, data: { ownerId: 人.other } });
     const 后 = JSON.stringify((await 点("undo", a.id, [a.id], "ou_boss")).card);
     for (const 字 of [b.title, "下属客户", c.title]) expect(后).not.toContain(字);
     expect(后).toContain("其余 2 条到系统里看");
+    expect(后).not.toContain("下属");
   });
   it("重画超过卡片字节上限：少列几条，数对得上", async () => {
     const 长 = "\u0001".repeat(280), 们 = [];
@@ -409,6 +411,86 @@ describe("重画按现状写（两种下一步都看）", () => {
     const 全 = await 重画([b], async () => vi.setSystemTime(北京时刻(日(1))));
     expect(全).toContain(`项目下一步已逾期：${p.name}`);
     expect(全).not.toContain("今天到期");
+  });
+});
+
+describe("重画：发给上级的下属提醒只写条数", () => {
+  const 下属的 = async (谁 = "sales") => {
+    const p = await 计划(谁, -1), 客户名 = `下属客户${序}`;
+    return { p, 客户名, a: await 计划通知("boss", p, -1, { title: `跟进计划已逾期：${p.subject}`, body: `客户「${客户名}」· 电话沟通 · 到期日 ${日(-1)} · 负责人：名${谁}` }) };
+  };
+  const 发 = async (们: { id: string }[]) => {
+    await 推汇总(人.boss, 们.map((x) => x.id), { 标题: "汇总", 正文: "x", 链接: "/follow-ups/plans" });
+    expect(发出().at(-1)!.msg_type).toBe("interactive");
+  };
+  const 点本人 = async (act: string, a: { id: string }) => JSON.stringify((await 点(act, a.id, [a.id], "ou_boss")).card);
+  beforeEach(async () => {
+    await prisma.entMember.updateMany({ where: { userId: { in: [人.sales, 人.other] } }, data: { managerId: 人.boss } });
+  });
+
+  it("下属甲转给下属乙：不写原负责人、新负责人、客户名、主题，只写条数", async () => {
+    const a = await 计划通知("boss", await 计划("boss")), x = await 下属的(), y = await 下属的();
+    await 发([a, x.a, y.a]);
+    await prisma.followPlan.update({ where: { id: x.p.id }, data: { ownerId: 人.other } });
+    const 全 = await 点本人("done", a);
+    expect(全).toContain("下属有 2 条待处理");
+    for (const 字 of ["名sales", "名other", "负责人", x.客户名, y.客户名, x.p.subject, y.p.subject, "其余"]) expect(全).not.toContain(字);
+  });
+  it("上级本人的项目转给下属：算进下属条数，不写项目名和「负责人：上级」", async () => {
+    const a = await 计划通知("boss", await 计划("boss"));
+    const 项 = await prisma.project.create({ data: { name: "转走的项目", customerId: await 客("boss"), ownerId: 人.boss, creatorId: 人.boss, nextStepAt: new Date(T0 - 天) } });
+    const b = await 通知("boss", `dueitem:overdue:next:${项.id}:${日(-1)}`, { title: `项目下一步已逾期：${项.name}`, body: `到期日 ${日(-1)} · 负责人：名boss` });
+    await 发([a, b]);
+    const 前 = await 点本人("done", a);
+    for (const 字 of [b.title, b.body]) expect(前).toContain(字); // 还是本人的：照旧
+    expect(前).not.toContain("下属");
+    await prisma.project.update({ where: { id: 项.id }, data: { ownerId: 人.sales } });
+    const 后 = await 点本人("undo", a);
+    expect(后).toContain("下属有 1 条待处理");
+    for (const 字 of [项.name, "名boss", "负责人"]) expect(后).not.toContain(字);
+  });
+  it("下属的转给上级本人：不写原负责人和客户名，也不算下属的，进其余", async () => {
+    const a = await 计划通知("boss", await 计划("boss")), x = await 下属的();
+    await 发([a, x.a]);
+    await prisma.followPlan.update({ where: { id: x.p.id }, data: { ownerId: 人.boss } });
+    const 全 = await 点本人("done", a);
+    for (const 字 of ["名sales", x.客户名, x.p.subject, "下属"]) expect(全).not.toContain(字);
+    expect(全).toContain("其余 1 条到系统里看");
+  });
+  it("条数按重画那一刻算：完成、改到以后、删掉、项目结束都不计；改到今天的、改期后又过期的仍计；都没了写都处理完了、去掉「去处理」", async () => {
+    const a = await 计划通知("boss", await 计划("boss")), 们 = [await 下属的(), await 下属的(), await 下属的("other")];
+    const 项 = await prisma.project.create({ data: { name: "下属项目", customerId: 们[0].p.customerId, ownerId: 人.sales, creatorId: 人.sales, nextStepAt: new Date(T0 - 天) } });
+    const b = await 通知("boss", `dueitem:overdue:next:${项.id}:${日(-1)}`, { body: `到期日 ${日(-1)} · 负责人：名sales` });
+    await 发([a, ...们.map((x) => x.a), b]);
+    const 改 = (i: number, data: Record<string, unknown>) => prisma.followPlan.update({ where: { id: 们[i].p.id }, data });
+    expect(await 点本人("done", a)).toContain("下属有 4 条待处理");
+    await 改(0, { done: true });
+    expect(await 点本人("undo", a)).toContain("下属有 3 条待处理");
+    await 改(1, { plannedOn: 日(4), plannedAt: new Date(T0 + 4 * 天) });
+    await prisma.project.update({ where: { id: 项.id }, data: { result: "丢单" } });
+    expect(await 点本人("done", a)).toContain("下属有 1 条待处理");
+    await 改(1, { plannedOn: 今, plannedAt: new Date(T0) });
+    await 改(2, { plannedOn: 日(-3), plannedAt: new Date(T0 - 3 * 天) });
+    expect(await 点本人("undo", a)).toContain("下属有 2 条待处理");
+    await 改(1, { done: true });
+    await prisma.followPlan.delete({ where: { id: 们[2].p.id } });
+    const 本人没办 = await 点本人("undo", a);
+    expect(本人没办).toContain("下属的都处理完了");
+    expect(本人没办).toContain("去处理"); // 他自己的还没办
+    const r = await 点("done", a.id, [a.id], "ou_boss"), 完 = JSON.stringify(r.card);
+    expect(完).toContain("下属的都处理完了");
+    for (const 字 of ["去处理", "其余", "条待处理"]) expect(完).not.toContain(字);
+    expect(按钮们(r.card).map((x) => x.act)).toEqual(["undo"]); // 他自己那条的撤销照旧
+  });
+  it("按收卡的上级判：换了上级，原上级的卡上不再算下属的", async () => {
+    await 造人("boss2", "director");
+    const a = await 计划通知("boss", await 计划("boss")), x = await 下属的();
+    await 发([a, x.a]);
+    await prisma.entMember.update({ where: { userId: 人.sales }, data: { managerId: 人.boss2 } });
+    忘掉企业版范围();
+    const 全 = await 点本人("done", a);
+    for (const 字 of ["下属", "名sales", x.客户名]) expect(全).not.toContain(字);
+    expect(全).toContain("其余 1 条到系统里看");
   });
 });
 

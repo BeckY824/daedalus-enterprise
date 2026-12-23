@@ -10,6 +10,7 @@
  *     没动过（日子还是提醒那天、没办完）→ 原标题正文；过了那天的「今天到期」写成「已逾期」
  *     跟进计划：完成 →（已完成）；改期 →（已改到 哪天）；删了 →（这条计划已经不在了）
  *     项目下一步：有结局 →（项目已结束：结局叫法），异常状态 →（项目已标成异常）；改期 →（已改到 哪天）；清空 →（下一步已清掉）
+ * - 重画时下属的那些只写条数（下属有 N 条待处理 / 下属的都处理完了），不写人名、客户名、主题：转过手的，存下的负责人就不对了
  * - 客户给了别人、计划仍是本人的：网页也不让改期，只给「完成」
  */
 import { prisma } from "@/lib/prisma";
@@ -23,7 +24,6 @@ import { 通知显示, 通知种类显示 } from "./notice-display";
 import { 权限组织 } from "./org";
 import { 负责人和上级 } from "./org-core";
 import { 客户事项挡of } from "./follow-perm";
-import { 别线计划们 } from "./pool-line-ai";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of, 结局叫法, type 阶段字典 } from "@/lib/project/stage-dict";
@@ -140,37 +140,60 @@ async function 成卡行(谁: 我, 行们: readonly 通知行[]): Promise<卡行
   });
 }
 
+/** 逾期提醒正文末尾存着提醒那时的负责人（due-notice.ts 补上级）；和收的人不是一个名字 = 当时是下属的。没写负责人的认不出，回 false */
+const 原是下属的 = (r: 通知行, 我名: string) => {
+  const m = /^(?:dueitem:)?overdue:/.test(r.dedupeKey) && /到期日 [^·]* · 负责人：(.*)$/.exec(r.body);
+  return !!m && m[1] !== 通知文字打码(我名);
+};
+/** 列 = 本人的，每条要写的字；余 = 不能写、只算进「其余 N 条」的；下属话 = 下属那一句，没有下属的就是 null；下属清了 = 下属的都处理完了 */
+type 到期现状 = { 列: string[]; 余: number; 下属话: string | null; 下属清了: boolean };
 /**
- * 到期 / 逾期类通知里，此刻还能给他看的（重画用，在 以谁的身份 里跑，不包 看全部）：正常查询读得到、客户没删没进公海，
- * 而且是他本人的，或者他现在仍是负责人的上级（和当初发给谁同一条规则）——原是本人的、转给了同事的不算。同事挂在别线公海项目上的计划去掉主题。
- * 回每条要写的字，按现状（见文件头的表）；计划真删了的只写不在了，不带原标题正文。
+ * 同一条提醒里没带按钮的到期 / 逾期类，按此刻的库分（重画用，在 以谁的身份(收卡的人) 里跑，不包 看全部，查不到 = 他现在看不到）：
+ *   - 他本人的：按现状写字（见文件头的表）；计划真删了的只写不在了，不带原标题正文
+ *   - 他现在是负责人上级的（和当初发给谁同一条规则）：只数还没处理的——没办完、没结局、日子还没改到今天以后
+ *   - 看不到的、原是下属的现在归了他本人的（存下的字里是原负责人）：不写字，算进其余
  */
-async function 还能看的到期(谁: 我, 行们: readonly 通知行[]): Promise<string[]> {
+async function 看到期现状(谁: 我 & { name: string }, 行们: readonly 通知行[]): Promise<到期现状> {
   const 解 = 行们.flatMap((r) => { const k = 解到期键(r.dedupeKey); return k ? [{ r, k }] : []; });
-  if (!解.length) return [];
+  if (!解.length) return { 列: [], 余: 0, 下属话: null, 下属清了: false };
   const ids = (型: "plan" | "next") => [...new Set(解.filter((x) => x.k.型 === 型).map((x) => x.k.id))];
   const 计划们 = await 分段查(ids("plan"), (段) => prisma.followPlan.findMany({ where: { id: { in: 段 } }, select: 计划列 }));
   const 项目们 = await 分段查(ids("next"), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...项目不在公海, customer: { pool: null, deletedAt: null } }, select: { id: true, ownerId: true, result: true, nextStepAt: true } }));
   const org = await 权限组织();
   const 是上级 = (ownerId: string) => ownerId !== 谁.id && !!org && 负责人和上级(org, ownerId).includes(谁.id);
-  const 看得 = new Set([
-    ...计划们.filter((p) => 归他(p, 谁.id) || (是上级(p.ownerId) && !p.customer.pool && !p.customer.deletedAt)).map((p) => `plan:${p.id}`),
-    ...项目们.filter((p) => p.ownerId === 谁.id || 是上级(p.ownerId)).map((p) => `next:${p.id}`),
-  ]);
-  const 遮 = await 别线计划们(谁, 计划们.filter((p) => 看得.has(`plan:${p.id}`)));
   const 计划of = new Map(计划们.map((p) => [p.id, p])), 项目of = new Map(项目们.map((p) => [p.id, p]));
   const 没读到 = ids("plan").filter((id) => !计划of.has(id));
   const 还在 = new Set((await 读计划们(没读到)).map((p) => p.id)); // 只是现在看不到的，不算删了
   const 删了 = new Set(没读到.filter((id) => !还在.has(id)));
   // 后台能改结局叫法（同项目页），有结局的才读
   const 字典 = 项目们.some((p) => p.result) ? 字典of(true, (await 生效组织规则()).阶段.出口叫法) : undefined;
-  return 解.flatMap(({ r, k }) => {
-    if (k.型 === "plan" && 删了.has(k.id)) return [`跟进计划（${不在了话}）`];
-    if (!看得.has(`${k.型}:${k.id}`)) return [];
-    const 行 = k.型 === "plan" && 遮.has(k.id) ? { ...r, title: r.title.split("：")[0] } : r;
-    const 话 = k.型 === "plan" ? 计划现状话(计划of.get(k.id)!, k.日) : 项目现状话(项目of.get(k.id)!, k.日, 字典);
-    return [话 ? 现状文(行, 话) : 行文(行)];
-  });
+  const 今 = calendarDay(new Date());
+  const 列: string[] = [];
+  let 余 = 0, 待处理 = 0, 处理了 = 0, 下属余 = 0;
+  for (const { r, k } of 解) {
+    const 原下属 = 原是下属的(r, 谁.name);
+    if (k.型 === "plan" && 删了.has(k.id)) {
+      if (原下属) 处理了++;
+      else 列.push(`跟进计划（${不在了话}）`);
+      continue;
+    }
+    const 计 = k.型 === "plan" ? 计划of.get(k.id) : undefined, 项 = k.型 === "next" ? 项目of.get(k.id) : undefined;
+    const 主 = 计 && !计.customer.pool && !计.customer.deletedAt ? 计.ownerId : 项?.ownerId;
+    if (主 && 是上级(主)) {
+      const 办了 = 计 ? 计.done || 计划日(计) > 今 : !!项!.result || !项!.nextStepAt || calendarDay(项!.nextStepAt) > 今;
+      if (办了) 处理了++;
+      else 待处理++;
+    } else if (主 !== 谁.id || 原下属) {
+      余++;
+      if (原下属) 下属余++;
+    } else {
+      const 话 = 计 ? 计划现状话(计, k.日) : 项目现状话(项!, k.日, 字典);
+      列.push(话 ? 现状文(r, 话) : 行文(r));
+    }
+  }
+  // 有转出去、看不到的下属行时不说「都处理完了」：那几条不一定办了
+  const 下属清了 = !待处理 && !下属余 && 处理了 > 0;
+  return { 列, 余, 下属话: 待处理 ? `下属有 ${待处理} 条待处理` : 下属清了 ? "下属的都处理完了" : null, 下属清了 };
 }
 
 const 钮 = (字: string, value: { act: 按钮动作; n: string; ns: string[] }, type = "default") =>
@@ -220,22 +243,24 @@ export async function 发前拼卡(userId: string, ids: readonly string[], m: { 
   }
 }
 
-/** 重画时「同一条提醒里的其他通知」：到期 / 逾期类列 列几条 条（标题加正文），别的种类同原混类汇总，只按种类写条数。回没列出来的到期类有几条 */
-function 其他通知文(别的: readonly 通知行[], 能看: readonly string[], 列几条: number): { 头文: string[]; 余: number } {
-  const 列 = 能看.slice(0, 列几条).map((文, i) => `${i + 1}. ${文}`);
+/** 重画时「同一条提醒里的其他通知」：本人的到期 / 逾期类列 列几条 条（标题加正文），下属的另起一句只写条数，别的种类同原混类汇总，只按种类写条数。回没列出来的到期类有几条 */
+function 其他通知文(别的: readonly 通知行[], 现: 到期现状, 列几条: number): { 头文: string[]; 余: number } {
+  const 列 = 现.列.slice(0, 列几条).map((文, i) => `${i + 1}. ${文}`);
   const 按种 = new Map<string, number>();
   for (const r of 别的) if (!解到期键(r.dedupeKey)) 按种.set(r.kind, (按种.get(r.kind) ?? 0) + 1);
   const 数 = [...按种].map(([kind, n]) => `${通知种类显示(kind)} ${n} 条`);
-  const 到期数 = 别的.length - [...按种.values()].reduce((a, n) => a + n, 0);
-  return { 头文: 列.length + 数.length ? [[`同一条提醒里的其他 ${别的.length} 条：`, ...列, ...数].join("\n")] : [], 余: 到期数 - 列.length };
+  const 总 = 现.列.length + 现.余 + [...按种.values()].reduce((a, n) => a + n, 0);
+  const 头文 = 列.length + 数.length ? [[`同一条提醒里的其他 ${总} 条：`, ...列, ...数].join("\n")] : [];
+  return { 头文: 现.下属话 ? [...头文, 现.下属话] : 头文, 余: 现.列.length + 现.余 - 列.length };
 }
 
 /**
  * 点完按库里现状重画整张卡，要在 以谁的身份(谁.id) 里调（处理通知卡点击 是唯一调用处）。ns 只认本人的跟进计划通知行；
  * 这条是汇总发的，就把同一条消息里的其他通知（同一人、同一刻、同一汇总记号）列回来，此刻不能给他看的只算进「其余 N 条」。
+ * 下属的都处理完了、卡上也没有别的要办的，不留「去处理」。
  * 超过卡片字节上限就少列几条。完整链接由调用方给（feishu-push.ts 的 完整链接，这里不反向引它）。
  */
-export async function 重画通知卡(谁: 我, n: string, ns: readonly string[], 完整链接: (l: string | null) => string | null): Promise<卡片> {
+export async function 重画通知卡(谁: 我 & { name: string }, n: string, ns: readonly string[], 完整链接: (l: string | null) => string | null): Promise<卡片> {
   const userId = 谁.id;
   const 本 = await prisma.entNotice.findFirst({ where: { id: n, userId }, select: { ...通知列, link: true, feishuAt: true, feishuError: true } });
   const 合的 = !!本?.feishuAt && !!本.feishuError?.startsWith(汇总记号);
@@ -245,13 +270,14 @@ export async function 重画通知卡(谁: 我, n: string, ns: readonly string[]
   const 行们 = (await 成卡行(谁, 源.filter((r) => 序.includes(r.id)))).sort((a, b) => 序.indexOf(a.id) - 序.indexOf(b.id));
   const 在卡 = new Set(行们.map((r) => r.id));
   const 别的 = (批 ?? []).filter((r) => !在卡.has(r.id));
-  const 能看 = await 还能看的到期(谁, 别的);
+  const 现 = await 看到期现状(谁, 别的);
+  const 没事了 = 现.下属清了 && !现.余 && !现.列.length && 别的.every((r) => 解到期键(r.dedupeKey)) && 行们.every((r) => r.态.种 !== "可办");
   const 拼 = (列几条: number) => 画({
     标题: 合的 ? `跟进提醒（共 ${批!.length} 条）` : "跟进提醒",
-    ...其他通知文(别的, 能看, 列几条), 行们,
-    链接: 完整链接(合的 ? "/follow-ups/plans" : (本?.link ?? "/follow-ups/plans")),
+    ...其他通知文(别的, 现, 列几条), 行们,
+    链接: 没事了 ? null : 完整链接(合的 ? "/follow-ups/plans" : (本?.link ?? "/follow-ups/plans")),
   });
-  let 列几条 = Math.min(别的列几条, 能看.length), 卡 = 拼(列几条);
+  let 列几条 = Math.min(别的列几条, 现.列.length), 卡 = 拼(列几条);
   while (列几条 > 0 && Buffer.byteLength(JSON.stringify(卡)) > 卡片字节上限) 卡 = 拼(--列几条);
   return 卡;
 }
