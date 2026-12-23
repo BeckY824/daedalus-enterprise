@@ -88,6 +88,8 @@ async function 开(o: 开参): Promise<{ page: Page; errors: string[]; close: ()
     w.__画(document.getElementById("root")!, document.getElementById("pane")!, 在看);
   }, [o.ids ?? [], !!o.慢, !!o.在看] as const);
   await page.locator("textarea").first().waitFor().catch((e) => { throw new Error(errors.join("\n") || String(e)); });
+  // 刚挂上那一两帧整页（连右边卡）一起落位 8px，和「最近看过」无关（没有这一行时也一样）：落定了再量
+  await page.waitForTimeout(200);
   return { page, errors, close: () => ctx.close() };
 }
 const 顶 = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => e.getBoundingClientRect().top);
