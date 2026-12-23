@@ -19,7 +19,7 @@
 import { 全角转半角 } from "@/lib/fullwidth";
 import { maskPhone } from "@/lib/utils";
 import { 客户编号文字, 短号 } from "@/lib/customer-no";
-import { WA用户名叫法 } from "@/lib/enterprise/wa-username";
+import { WA用户名叫法, 逐个WA用户名 } from "@/lib/enterprise/wa-username";
 
 const 连写号码 = /^(?:(?:\+?86)?1[3-9]\d{9}|0\d{9,11}|[48]00\d{7})$/;
 // 前面挨着字母、数字、小数点、「字母-」（卡点编号 BLK-20261118-001 这类）的不认；后面挨着字母数字、小数的不认
@@ -470,16 +470,15 @@ export function 还原超长话(提交: unknown, 还原后: unknown, 上限: num
  */
 export function 逐个微信号(s: string, 换: (账号: string) => string): string {
   if (!s) return s;
+  // WhatsApp 用户名（T-0918）：「WhatsApp 用户名：@lin.demo」「WA：@…」，写法见 wa-username 的 逐个WA用户名（复盘材料、X³ 速览同一份）
+  s = 逐个WA用户名(s, 换);
   const 影 = 全角转半角(匹配用(s));
   const 前缀 = "(?<![A-Za-z])(?:微信号?|威信|薇信|v\\s*信|vx|wx(?!id_)|we\\s*chat|weixin|wechat|加\\s*v|whatsapp|line|skype|qq)";
-  // WhatsApp 用户名（T-0918）：「WhatsApp 用户名：@lin.demo」「WhatsApp: @lin.demo」「WhatsApp 账号 @…」「WA：@…」，带点、3 位起也认。
-  // 前面没写 WhatsApp / WA 的「加我 @…」不盖（免得误伤 @同事）；「wa@公司.com」是邮箱，WA 后面要隔开才算
-  const WA用户名段 = "((?<![A-Za-z])(?:whatsapp|wa(?=[\\s:=是用账帐号]))\\s*(?:用户名\\s*[:=是]?\\s*@?|(?:账号|帐号|号)?\\s*[:=是]?\\s*@)\\s*)([a-z0-9_][a-z0-9_.]{2,34})";
-  const 正则 = new RegExp(`${WA用户名段}|(${前缀}\\s*[:=是]?\\s*|(?<![a-z0-9_-])(?=wxid_))((?:wxid_)?[a-z0-9][-_a-z0-9]{4,})`, "gi");
+  const 正则 = new RegExp(`(${前缀}\\s*[:=是]?\\s*|(?<![a-z0-9_-])(?=wxid_))((?:wxid_)?[a-z0-9][-_a-z0-9]{4,})`, "gi");
   let 出 = "";
   let 到 = 0;
   for (const m of 影.matchAll(正则)) {
-    const [头, 号] = m[4] ? [m[3], m[4]] : [m[1], m[2]];
+    const [, 头, 号] = m;
     const i = (m.index ?? 0) + 头.length;
     出 += s.slice(到, i) + 换(s.slice(i, i + 号.length));
     到 = i + 号.length;

@@ -31,7 +31,7 @@
  *   - 同名不同号放行（M-导入-29 续）：名字撞上时，这一行和那家（已有客户，或本批前面同名的那条）两边都有 10 位以上的号、
  *     且没一个相同 → 不算重复、照常导入，问题清单里记一条「同名不同号放行」（提醒级，报告按类可数）；任一边没号仍按名字算重复跳过
  */
-import { 收WA用户名 } from "../enterprise/wa-username"; import { createHash } from "node:crypto";
+import { 拆出WA用户名, 收WA用户名 } from "../enterprise/wa-username"; import { createHash } from "node:crypto";
 import { CUSTOMER_SOURCES, FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY, TRADE_SOURCES } from "../constants";
 import { 国家候选, 认国家 } from "../customer-extra";
 import { 联系人号查重键 } from "../enterprise/customer-v2";
@@ -532,6 +532,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
       出问题(r, "提醒", "格式不对", `电话格里写的是邮箱「${t}」，放进了邮箱`);
       return { phone: "", email: t, 另: [] };
     }
+    const 拆名 = 拆出WA用户名(t); if (拆名 && 拆名.余.replace(/\D/g, "").length >= 6) { 拆名.名们.forEach((x) => 用户名进备注(r, x, 附加)); return 认电话(r, 拆名.余, 附加, 全部电话); } // 用户名和号同格：用户名进备注，剩下的照常认（T-0918）
     const 前缀 = /^(微信|weixin|wechat|wx|vx|whatsapp|wa)号?\s*[:：\s]\s*(\S.*)$/i.exec(t);
     if (前缀) {
       const 微信 = /^(微信|weixin|wechat|wx|vx)$/i.test(前缀[1]);
@@ -542,8 +543,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     if (全部电话) return 拆全部电话(r, t, 附加);
     if (!/[,，;；/、\n]/.test(t) && 用户名进备注(r, t, 附加)) return { phone: "", 另: [] };
     if (是科学计数(t)) { // 科学计数法（「8.61391E+12」）：表格把长号存成了数字，后几位已经丢了，不当号，原样进备注待核对（11-17）
-      科学计数待核对(r, t, 附加);
-      return { phone: "", 另: [] };
+      科学计数待核对(r, t, 附加); return { phone: "", 另: [] };
     }
     /*
       字母数字混写的一整串（「sqin13800000011」「wxid_abc175…」）：整段按微信，不截里面的数字当电话（M-导入-34，11-17 员工反馈：

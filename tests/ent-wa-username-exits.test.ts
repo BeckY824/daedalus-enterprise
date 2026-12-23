@@ -24,6 +24,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 撞的写法 } from "@/lib/enterprise/notice-mask";
 import { 公海文字打码, 藏全部号 } from "@/lib/enterprise/phone-mask";
 import { 脱敏 } from "@/lib/project/review-card";
+import { 抹联系方式 } from "@/lib/agent/prebrief";
 import { 清洗 } from "@/lib/enterprise-import/clean";
 import { 摊开 } from "@/lib/import/plan";
 import { 字段表 } from "@/lib/import/fields";
@@ -101,6 +102,73 @@ describe("公海备注、复盘材料", () => {
       expect(公海文字打码(s, true)).toBe(s);
       expect(脱敏(s)).toBe(s);
     }
+  });
+});
+
+describe("公海备注、复盘材料、X³ 速览：三处认同一套写法", () => {
+  const 三处 = (s: string) => [公海文字打码(s, true), 脱敏(s), 抹联系方式(s)];
+  it.each([
+    "WhatsApp账号是：@demo.lin", "WhatsApp 用户名是：@demo.lin", "WhatsApp（@demo.lin）", "WhatsApp 用户名（@demo.lin）", "WhatsApp ID：@demo.lin", "WhatsApp昵称 @demo.lin",
+    "WhatsApp 账号：demo.lin", "WA：@demo.lin、@demo.wang", "WA 用户名：demo.lin", "WhatsApp 用户名：@demo.lin", "WhatsApp：@demo.lin", "WA：@demo.lin", "ＷＡ：＠demo.lin 已加", "WhatsApp 用户名：lin",
+  ])("%s", (s) => {
+    for (const 出 of 三处(s)) {
+      expect(出).not.toMatch(/lin|wang/);
+      expect(出).toMatch(/^(?:WhatsApp|WA|ＷＡ)/);
+    }
+  });
+  it.each([
+    "加我 @demo.lin", "请 @demo_wang 跟一下", "在 WA 上 @demo_wang", "Iowa @demo_wang", "WhatsApp 群里 @demo_wang", "WhatsApp（请 @demo_wang 跟一下）", "已发 WhatsApp（@demo_wang 跟一下）",
+    "WhatsApp昵称：Demo Wang", "WhatsApp ID 待补", "WhatsApp 账号 confirmed later",
+  ])("不误盖：%s", (s) => {
+    const [公海, 复盘, 速览] = 三处(s);
+    expect([公海, 速览]).toEqual([s, s]);
+    expect(复盘.normalize("NFKC")).toBe(s.normalize("NFKC")); // 复盘材料先做全半角规整
+  });
+  it("第二个 @ 只认顿号、斜杠连着的，逗号后面的多半是同事", () => {
+    for (const 出 of 三处("WA：@demo.lin，@demo_wang 跟一下")) {
+      expect(出).not.toContain("demo.lin");
+      expect(出).toMatch(/[，,]@demo_wang 跟一下/);
+    }
+  });
+  it("邮箱照旧", () => {
+    for (const s of ["wa@demo.example", "WA：wang@demo.example", "WhatsApp 账号：wang@demo.example"]) {
+      expect(公海文字打码(s, true)).toBe(s);
+      expect(脱敏(s)).toContain("【邮箱】");
+      expect(抹联系方式(s)).toContain("[邮箱]");
+    }
+  });
+});
+
+describe("导入电话格：用户名和手机号同格，手机号不丢", () => {
+  const 同格 = [
+    "WA：@demo_lin01 / 13900000101", "WhatsApp 用户名：@demo_lin01 / 13900000101", "WhatsApp 用户名：demo_lin01，13900000101", "@demo_lin01 / 13900000101", "@demo_lin01 13900000101",
+    "13900000101 / WA：@demo_lin01", "13900000101 / @demo_lin01", "13900000101（WA：@demo_lin01）", "13900000101 WhatsApp 用户名：@demo_lin01",
+  ];
+  const 摊 = (v: string) => 摊开({ 表头: ["姓名", "电话"], 数据: [["演示甲", v]], 映射: ["name", "phone"], 字段表: 字段表(DEFAULT_BUSINESS) } as never)[0];
+  it.each(同格)("表格导入 %s", (v) => {
+    const 行 = 摊(v);
+    expect(行.值.phone).toBe("13900000101");
+    expect(行.值.wechat).toBeUndefined();
+    expect(行.值.remark).toContain(v);
+    expect(JSON.stringify(行.问题)).toContain("选「WhatsApp 用户名」补上");
+    expect(行.问题.some((x) => x.严重 === "拦行")).toBe(false);
+  });
+  it("表格导入：另有一段真像微信号的照旧进微信；「微信：@…」、邮箱不当用户名；只有用户名和几个字的不当号码", () => {
+    expect(摊("@demo_lin01 / 13900000101 / sqin175").值).toMatchObject({ phone: "13900000101", wechat: "sqin175" });
+    expect(摊("微信：@demo_lin01").值.wechat).toBe("@demo_lin01");
+    expect(JSON.stringify(摊("13900000101 wa@demo.example"))).not.toContain("选「WhatsApp 用户名」");
+    expect(摊("WA @demo_lin01 周末才回").值).not.toHaveProperty("phone");
+  });
+  it.each(同格.flatMap((v) => [[v, ""], [v, "B"]]))("企业导入 %s %s", (v, 档) => {
+    const r = 清洗([{ 实体: "customer", 外部ID: "T1", 行号: 2, 出处: "演示.xlsx", 字段: { 负责人: "演示销售", 名称: "演示甲", 电话: v, ...(档 ? { 档 } : {}) } }], {
+      列: { customer: { 外部: "id", 名称: "name", 负责人: "owner", 电话: "phone", ...(档 ? { 档: "archiveTier" } : {}) } }, 负责人: { 演示销售: "u-1" }, 值: { 阶段: {}, 线索状态: {}, 跟进类型: {}, 跟进状态: {} }, 默认负责人Id: "u-1",
+    });
+    const 值 = r.待写[0].值;
+    expect(值.phone).toBe("13900000101");
+    expect(值.wechat ?? null).toBeNull();
+    expect(值.whatsapp ?? null).toBeNull();
+    expect(String(值.remark)).toContain("WhatsApp 用户名：@demo_lin01");
+    expect(JSON.stringify(r.问题)).toContain("选「WhatsApp 用户名」补上");
   });
 });
 
