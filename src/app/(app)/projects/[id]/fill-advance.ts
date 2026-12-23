@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { 滚法 } from "@/lib/reduced-motion";
+import { 有弹层 } from "@/lib/swap-guard";
 
 /** 有的原因自己带着「没推进：」（取消签约日期框），去掉，免得写两遍 */
 export const 没推话 = (因: string) => `已保存，没推进：${因.replace(/^没推进：/, "")}`;
@@ -19,20 +20,26 @@ export const 没推报错 = (存过: boolean | undefined, 报: (话: string) => 
 
 /** 离开去补，超过这么久就不再自己弹框 */
 const 等补最久 = 10 * 60_000;
-/** 子组件自己开的框（删除确认、合同、发票、提成、教练抽屉…）页面这层不知道，从页面上看：关掉的 antd 框是 display:none，没有外形 */
-const 有框挡着 = () => [...document.querySelectorAll(".ant-modal-wrap, .ant-drawer-open .ant-drawer-mask, .ant-image-preview, .ant-popconfirm")].some((x) => x.getClientRects().length > 0);
+/** 从一格跳到另一格（按下时失焦、松手才开下一格）中间焦点是空的；等这么久还空着才算真离开 */
+const 一拍 = 400;
+/** 焦点在能填的格里，空着没打字也算（swap-guard 的 正在打字 只认有字的）；勾选、按钮、选文件不算 */
+const 在填 = () => {
+  const a = document.activeElement;
+  return a instanceof HTMLElement && (a.isContentEditable || a.matches("textarea, select, [role=combobox], input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=file])"));
+};
+/** 子组件自己开的框、下拉、日期、气泡（页面这层不知道，从页面上看），或人正在就地填：弹出来会把焦点抢走 */
+const 挡着 = () => 有弹层() || 在填();
 
 type 现况 = { 项目: string; 配了: readonly string[]; 在: string; 结局: string | null; 完成不了?: string; 还差: readonly string[]; 框开着: boolean; 别的框开着: boolean };
 
 /**
  * 没推：框在「存完等刷新」时没了（别人先推走、项目有了结局、自己关了框），由页面来说，不然存了没推谁也不知道。
  * 去补：框里点「去项目附件」这类离开的，那一项补上就把框再打开。隔了 等补最久、换了项目或进程、那一项已经不用填了（必填配置里去掉），都不弹；
- * 别的框开着就等它关。钟 = 现在几点，测试可注入
+ * 别的框开着、人正在别的格里填，就等关了、离开了再开。钟 = 现在几点，测试可注入
  */
 export function useFillAdvance(现: 现况, 做: { 开框: () => void; 关框: () => void; 报: (话: string) => void }, 钟: () => number = Date.now) {
   const [没推, set没推] = useState<{ 在: string; 整句?: string } | null>(null);
   const [等补, set等补] = useState<{ 项目: string; 在: string; 项: string; 起: number; 配着: boolean } | null>(null);
-  const [, 再看] = useState(0);
   /* eslint-disable react-hooks/set-state-in-effect -- 要等带着新数据的那次渲染才知道原因；都是一次性的，处理完就清 */
   useEffect(() => {
     if (!没推) return;
@@ -44,14 +51,22 @@ export function useFillAdvance(现: 现况, 做: { 开框: () => void; 关框: (
     if (!等补) return;
     if (现.框开着 || 现.结局 || 等补.项目 !== 现.项目 || 等补.在 !== 现.在 || 钟() - 等补.起 > 等补最久 || (等补.配着 && !现.配了.includes(等补.项))) return set等补(null);
     if (现.还差.includes(等补.项) || 现.别的框开着) return;
-    if (有框挡着()) {
-      const 看 = new MutationObserver(() => { if (!有框挡着()) { 看.disconnect(); 再看((n) => n + 1); } });
-      看.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class"] });
-      return () => 看.disconnect();
-    }
-    set等补(null);
-    document.querySelector(".proj-done-btn")?.scrollIntoView({ block: "center", behavior: 滚法() });
-    做.开框();
+    let 表: number | undefined;
+    const 看 = () => {
+      表 = undefined;
+      if (挡着()) return;
+      set等补(null);
+      if (钟() - 等补.起 > 等补最久) return;
+      document.querySelector(".proj-done-btn")?.scrollIntoView({ block: "center", behavior: 滚法() });
+      做.开框();
+    };
+    const 等一拍 = () => { window.clearTimeout(表); 表 = window.setTimeout(看, 一拍); };
+    // 页面一直在动时不重新计时，不然永远等不到；失焦才重新计时
+    const 盯 = new MutationObserver(() => { if (表 === undefined) 等一拍(); });
+    盯.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "class", "open", "disabled"] });
+    document.addEventListener("focusout", 等一拍);
+    等一拍();
+    return () => { window.clearTimeout(表); 盯.disconnect(); document.removeEventListener("focusout", 等一拍); };
   }, [等补, 现, 做, 钟]);
   /* eslint-enable react-hooks/set-state-in-effect */
   return { on没推: (在: string, 整句?: string) => set没推({ 在, 整句 }), 去补: (项?: string) => set等补(项 ? { 项目: 现.项目, 在: 现.在, 项, 起: 钟(), 配着: 现.配了.includes(项) } : null) };

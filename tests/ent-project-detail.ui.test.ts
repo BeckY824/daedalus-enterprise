@@ -3669,8 +3669,8 @@ describe("完成节点：补齐必填后点一次就推进", () => {
   const 补上附件 = { ...缺仨, 还差: ["需求", "需求类型"] };
   const 项目附件 = { 合同: 0, 方案: 0, 其它: 0, 只读: false };
   const 刷 = (page: import("playwright").Page) => page.evaluate(() => (window as unknown as { __刷新: () => void }).__刷新());
-  const 去附件 = async (后: object, 宽 = 1280, 点前?: (page: import("playwright").Page) => Promise<void>) => {
-    const { page, errors } = await 一次开({ ...停, 项目附件, 必填: 缺仨 }, { ...停, 项目附件, ...后 }, 宽);
+  const 去附件 = async (后: object, 宽 = 1280, 点前?: (page: import("playwright").Page) => Promise<void>, 初: object = {}) => {
+    const { page, errors } = await 一次开({ ...停, ...初, 项目附件, 必填: 缺仨 }, { ...停, 项目附件, ...后 }, 宽);
     await 点前?.(page);
     await page.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" }).click();
     const 窗 = page.getByRole("dialog").filter({ hasText: "完成节点 · " });
@@ -3700,7 +3700,7 @@ describe("完成节点：补齐必填后点一次就推进", () => {
       const 编辑框 = page.locator(".ant-modal-wrap:visible");
       await 编辑框.waitFor();
       await 刷(page);
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(800);
       expect(await 窗.count()).toBe(0);
       await 编辑框.locator(".ant-modal-close").click();
       await 窗.waitFor();
@@ -3715,9 +3715,51 @@ describe("完成节点：补齐必填后点一次就推进", () => {
       // 子组件的框页面这层不知道，只能从页面上看：放一个同样外形的
       await page.evaluate(() => { const d = document.createElement("div"); d.className = "ant-modal-wrap"; d.id = "别的框"; d.style.cssText = "position:fixed;inset:0"; document.body.append(d); });
       await 刷(page);
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(800);
       expect(await 窗.count()).toBe(0);
       await page.evaluate(() => { document.getElementById("别的框")!.style.display = "none"; });
+      await 窗.waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  const 两格 = { 成交钱: { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: 100, otherFee: 50, 关着可开票: null } };
+  const 就地填 = (page: import("playwright").Page, 名: string) => page.locator(`.proj-inline-edit[data-inline-field="${名}"] input`).first();
+  it("附件传完时人已在别的格里打字：补填框不弹、字留在原格；连着跳两格也不弹，离开后才弹", async () => {
+    const { page, errors, 窗 } = await 去附件({ ...两格, 必填: 补上附件 }, 1280, undefined, 两格);
+    try {
+      await page.getByRole("button", { name: "改其他费用", exact: true }).click();
+      await 就地填(page, "其他费用").fill("");
+      await 刷(page);
+      await page.waitForTimeout(800);
+      expect(await 窗.count()).toBe(0);
+      await page.keyboard.type("345");
+      expect(await 就地填(page, "其他费用").inputValue()).toBe("345");
+      // 跳两格：按下时上一格先失焦，松手才开下一格，中间焦点是空的（往上跳：往下跳时上一格收起会把下一行顶上去，松手点不中）
+      for (const 名 of ["居间费", "合同金额"]) {
+        await page.getByRole("button", { name: `改${名}`, exact: true }).click({ delay: 150 });
+        await 就地填(page, 名).waitFor();
+        await page.waitForTimeout(800);
+        expect(await 窗.count()).toBe(0);
+        expect(await 就地填(page, 名).evaluate((x) => x === document.activeElement)).toBe(true);
+      }
+      await 就地填(page, "合同金额").blur();
+      await 窗.waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("附件补上时开着下拉或气泡：等它收了才打开", async () => {
+    const { page, errors, 窗 } = await 去附件({ 必填: 补上附件 });
+    try {
+      await page.evaluate(() => { for (const 类 of ["ant-dropdown", "ant-popover"]) { const d = document.createElement("div"); d.className = 类; d.style.cssText = "position:fixed;top:0;left:0;width:9px;height:9px"; document.body.append(d); } });
+      await 刷(page);
+      await page.waitForTimeout(800);
+      expect(await 窗.count()).toBe(0);
+      await page.evaluate(() => document.querySelector("body > .ant-dropdown")!.classList.add("ant-dropdown-hidden"));
+      await page.waitForTimeout(800);
+      expect(await 窗.count()).toBe(0);
+      await page.evaluate(() => document.querySelector("body > .ant-popover")!.classList.add("ant-popover-hidden"));
       await 窗.waitFor();
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -3737,7 +3779,7 @@ describe("完成节点：补齐必填后点一次就推进", () => {
         await page.clock.setFixedTime(起 + 过);
         await 刷(page);
         if (弹) await 窗.waitFor();
-        else { await page.waitForTimeout(600); expect(await 窗.count()).toBe(0); }
+        else { await page.waitForTimeout(800); expect(await 窗.count()).toBe(0); }
         expect(errors).toEqual([]);
       } finally { await page.close(); }
     }, 60_000);
