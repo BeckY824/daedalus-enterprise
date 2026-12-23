@@ -59,7 +59,7 @@ import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 查并改跟进状态 } from "@/lib/enterprise/bulk-follow-status-db";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 重建带走的, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交, type 等确认的申请 } from "@/lib/enterprise/handover-void";
-import { 挂移交, 直转前复核移交, 刚进公海没转话 } from "@/lib/enterprise/transfer-recheck";
+import { 挂移交, 直转前复核移交, 撤转让前查移交, 刚进公海没转话 } from "@/lib/enterprise/transfer-recheck";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
 import { 收回撤销转让的通知 } from "@/lib/enterprise/notice-recall";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
@@ -1895,7 +1895,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
     return { ok: true, updated: 0, unchanged: ids.length, missing: 0 };
   }
   await 钉住老签约();
-  let 结果: { 退了: { id: string; salesOwnerId: string }[] } | { 错: string };
+  let 结果: { 退了: { id: string; salesOwnerId: string }[] } | { 错: string } | { 移交拦: string };
   const 作废的待裁定: EntTransferObjection[] = [];
   const 转让时刻 = new Map<string, Date>(); // 被撤那次转让的时刻（删记录前读出，收回通知只认不早于它的）
   try {
@@ -1907,6 +1907,8 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
       for (const 段 of 分片(退.map((x) => x.id))) for (const c of await tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } })) 还在.add(c.id);
       const 这批 = 退.filter((x) => 还在.has(x.id));
       if (严 && 这批.length < 退.length) return { 错: `${退.length - 这批.length} 位${b.customer}的负责人刚又被改过` };
+      const 移交拦 = 严 ? await 撤转让前查移交(tx, 这批.map((x) => x.id), 新负责人) : null;
+      if (移交拦) return { 移交拦 };
       if (严 && 带过来) {
         const 差 = await 带过来对不上(tx, 带过来, 这批.map((x) => x.id), 新负责人);
         if (差) return { 错: `一起转过去的计划、待办、商机、项目里有 ${差} 条已经被改过（换了人、做完了或删了）` };
@@ -1951,6 +1953,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
     if (e instanceof 撤销对不上) 结果 = { 错: e.message };
     else throw e;
   }
+  if ("移交拦" in 结果) return { ok: false, error: 结果.移交拦 };
   if ("错" in 结果) return 拒(结果.错);
   const { 退了 } = 结果;
   if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤销作废通知没发出：", e));
@@ -1989,10 +1992,12 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
   const 作废的待裁定: EntTransferObjection[] = [];
   let 在跟进 = false;
   let 原人停用 = false;
+  let 移交拦: string | null = null;
   const 成了 = await 看全部(() => 查完再写(async (tx) => {
     作废的待裁定.length = 0;
     在跟进 = false;
     原人停用 = false;
+    移交拦 = null;
     // 判定后、进事务前发起人自撤又重转的：最近那条换负责人记录已不是判定时那条，撤回会删掉新的转让、按旧时刻算带走窗口，所以这里核同一条
     const 现最近 = await tx.customerOwnerLog.findFirst({ where: { customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true } });
     if (现最近?.id !== 判.记录id) return false;
@@ -2000,6 +2005,9 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
     if (await 接手方已有效沟通(customerId, 判.接手方, 判.转让时刻, new Date(), tx)) { 在跟进 = true; return false; }
     // 原负责人在职也在事务里复查（判定后刚停用的，不能把客户还给停用的人）
     if (!(await tx.user.findFirst({ where: { id: 判.原负责人, active: true }, select: { id: true } }))) { 原人停用 = true; return false; }
+    // 接手方自己又发起了移交、还在等确认的不撤（T-0926）
+    移交拦 = await 撤转让前查移交(tx, [customerId], 判.接手方);
+    if (移交拦) return false;
     const 还在 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 判.接手方 }, data: { salesOwnerId: 判.原负责人 } });
     if (还在.count !== 1) return false;
     await 删被撤的换负责人记录(tx, customerId, 判.原负责人, 判.接手方, me.id);
@@ -2012,6 +2020,7 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
   }));
   if (!成了 && 在跟进) return { ok: false, error: 接手方在跟进话 };
   if (!成了 && 原人停用) return { ok: false, error: 原负责人停用话 };
+  if (!成了 && 移交拦) return { ok: false, error: 移交拦 };
   if (!成了) return { ok: false, error: "这位客户的负责人刚又被改过，没有撤回；请刷新再看" };
   if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤回作废通知没发出：", e));
   const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [me.id, 判.发起人, 判.接手方, 判.原负责人] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));

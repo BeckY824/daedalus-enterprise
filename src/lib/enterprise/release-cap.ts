@@ -186,17 +186,45 @@ export async function 抢定(ids: string[], status: "已批准" | "已驳回" | 
   return 抢到;
 }
 
-/** 决定结果通知申请人（批准 / 驳回各一条，同一批 key 按第一行） */
-export async function 通知申请人结果(
-  申请人: string, 批: boolean, n: number, 批人: string, 首行id: string, 理由?: string | null,
-): Promise<void> {
+type 申请目标 = { id: string; userId: string; kind: string; targetId: string };
+
+/** 这几条申请的线索现在归谁（`kind:targetId` → 负责人）；进了公海的、不在了的不在表里。发通知前现读，不拿申请人当负责人 */
+async function 现在归谁(行们: readonly 申请目标[]): Promise<Map<string, string | null>> {
+  const 号 = (kind: string) => 行们.filter((r) => r.kind === kind).map((r) => r.targetId);
+  return 看全部(async () => new Map<string, string | null>([
+    ...(await 分段查(号("customer"), (段) => prisma.customer.findMany({ where: { id: { in: 段 }, pool: { is: null } }, select: { id: true, salesOwnerId: true } }))).map((c) => [`customer:${c.id}`, c.salesOwnerId] as const),
+    ...(await 分段查(号("project"), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...项目不在公海 }, select: { id: true, ownerId: true } }))).map((p) => [`project:${p.id}`, p.ownerId] as const),
+  ]));
+}
+
+/** 批准放进公海了，通知申请人（同一批一条，key 按第一行） */
+export async function 通知申请人批准(申请人: string, n: number, 批人: string, 首行id: string): Promise<void> {
   await notify([申请人], {
-    kind: "放回审批",
-    title: 批 ? `你的 ${n} 条放回公海已获批准` : `你的 ${n} 条放回公海没有批准`,
-    body: 批 ? `${批人} 批准了，已放进公海。` : `${批人} 驳回了：${理由 ?? ""}。这些线索仍在你名下。`,
-    link: null,
-    key: `release-cap-done:${首行id}`,
+    kind: "放回审批", title: `你的 ${n} 条放回公海已获批准`, body: `${批人} 批准了，已放进公海。`,
+    link: null, key: `release-cap-done:${首行id}`,
   });
+}
+
+/**
+ * 驳回了，通知申请人（一位申请人一条，key 按他的第一行）。发之前重读负责人（T-0926）：在申请人名下的才写「仍在你名下」，
+ * 上级代下属退的、途中转走的、已进公海的照实写；只报条数，不写是谁
+ */
+export async function 通知驳回(批人: string, 行们: readonly 申请目标[], 理由: string): Promise<void> {
+  const 主 = await 现在归谁(行们);
+  const 按人 = new Map<string, 申请目标[]>();
+  for (const r of 行们) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r]);
+  for (const [申请人, 他的] of 按人) {
+    const 归 = 他的.map((r) => 主.get(`${r.kind}:${r.targetId}`));
+    const 本人 = 归.filter((x) => x === 申请人).length;
+    const 同事 = 归.filter((x) => x && x !== 申请人).length;
+    const 量 = (n: number) => (n === 他的.length ? "这些线索" : `其中 ${n} 条`);
+    const 余 = 他的.length - 本人 - 同事;
+    const 话 = [本人 && `${量(本人)}仍在你名下`, 同事 && `${量(同事)}没有放进公海，仍由其他同事负责`, 余 && `${量(余)}已在公海或已不在`].filter(Boolean).join("；");
+    await notify([申请人], {
+      kind: "放回审批", title: `你的 ${他的.length} 条放回公海没有批准`, body: `${批人} 驳回了：${理由}。${话}。`,
+      link: null, key: `release-cap-done:${他的[0].id}`,
+    });
+  }
 }
 
 /**
@@ -204,11 +232,7 @@ export async function 通知申请人结果(
  * 途中转走的、上级代下属退回的都不写；「不在他名下」是对批准人说的，对申请人换个说法（T-0902）
  */
 export async function 通知没放成(批人: string, 行们: readonly { id: string; userId: string; kind: string; targetId: string; 原因: string }[]): Promise<void> {
-  const 号 = (kind: string) => 行们.filter((r) => r.kind === kind).map((r) => r.targetId);
-  const 主 = await 看全部(async () => new Map<string, string>([
-    ...(await 分段查(号("customer"), (段) => prisma.customer.findMany({ where: { id: { in: 段 }, pool: { is: null } }, select: { id: true, salesOwnerId: true } }))).map((c) => [`customer:${c.id}`, c.salesOwnerId] as const),
-    ...(await 分段查(号("project"), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...项目不在公海 }, select: { id: true, ownerId: true } }))).map((p) => [`project:${p.id}`, p.ownerId] as const),
-  ]));
+  const 主 = await 现在归谁(行们);
   for (const r of 行们) {
     const 原因 = r.原因 === 客户不在名下说明 ? "这位客户已经换了负责人或已在公海，没有放回" : r.原因;
     await notify([r.userId], {
