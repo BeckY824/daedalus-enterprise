@@ -4,6 +4,20 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
+/** 量法同 ent-customer-list-queries：PrismaClient 换成带 query 事件的子类，开着时记下每一句 */
+const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));
+vi.mock("@/generated/prisma", async (原) => {
+  const m = await 原<typeof import("@/generated/prisma")>();
+  class 记数Client extends m.PrismaClient {
+    async $disconnect() { 记.们.delete(this as never); return super.$disconnect(); }
+    constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
+      super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
+      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开) 记.句.push(e.query); });
+      记.们.add(this as never);
+    }
+  }
+  return { ...m, PrismaClient: 记数Client };
+});
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/headers", async (原) => ({ ...(await 原<object>()), cookies: async () => { throw new Error("不在请求里"); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -17,6 +31,7 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 都等齐 } from "./query-log";
 import { 北京日, 北京日期 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -27,7 +42,8 @@ import { 销售初判 } from "@/lib/project/lead-verify";
 import { 创建人代判, 通知键头 } from "@/lib/project/lead-verify-creator";
 import { 单已合并, 项目单 } from "@/lib/enterprise/merge-kinds";
 import { 需附件的无效原因, 无效要附件话 } from "@/lib/enterprise/invalid-attach-texts";
-import { 我能代判的 } from "@/lib/project/lead-verify-proxy-list";
+import { 只读SQL } from "@/lib/read-pool";
+import { 我能代判的, 有在等的代判句, 代判键段 } from "@/lib/project/lead-verify-proxy-list";
 import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key, 初判计时生效key, 九十拍生效key, 补发生效key } from "@/lib/project/lead-verify-timeout";
 
 const 日加 = (日: string, n: number) => 北京日(new Date(Date.parse(`${日}T12:00:00+08:00`) + n * 86400e3));
@@ -211,5 +227,26 @@ describe("P-线索-07 / 08 我能代判的：看不到项目的代判人", () =>
     expect((await 列(别的销售)).们).toHaveLength(2);
     await prisma.entCustomerMerge.create({ data: { kind: 项目单, status: 单已合并, fromId: 并走, intoId: 留下, fromName: "并走", detail: "{}", at: 点("11:30"), byUserId: 销售 } });
     expect((await 列(别的销售)).们.map((r) => r.projectId)).toEqual([留下]);
+  });
+  it("没有代判通知：管理员、销售都不查项目；创建人已停用时管理员照旧列得出，项目结束后又不查项目；那一句走索引", async () => {
+    const id = await 线索(别的销售, { demandStatus: "有需求" }); // 没有直属上级，停用后轮到系统管理员
+    await 停用(别的销售);
+    await 扫到("11:00"); // 只发过 30 / 60 分钟的，没有 90
+    /** 列一次，数「去 Project 取在等的线索」那几句（带 awaitAssignAt 条件的只有它） */
+    const 列并数 = async (谁: string) => {
+      记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
+      try { const 出 = await 列(谁); await 都等齐(记.们, 记.句); return { ...出, 查项目: 记.句.filter((q) => /FROM `main`\.`Project` WHERE .*`awaitAssignAt` IS NULL/.test(q)).length }; } finally { 记.开 = false; }
+    };
+    for (const 谁 of [系统管, 销售]) expect(await 列并数(谁)).toEqual({ 们: [], 还有: false, 查项目: 0 });
+    await 扫到("11:30");
+    const 有 = await 列并数(系统管);
+    expect(有.们).toMatchObject([{ projectId: id, 代判: { 称: "总管理" } }]);
+    expect(有.查项目).toBeGreaterThan(0); // 对照：真查了这里认得出
+    await prisma.project.update({ where: { id }, data: { result: "lost" } });
+    expect(await 列并数(系统管)).toEqual({ 们: [], 还有: false, 查项目: 0 });
+    const 计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN ${有在等的代判句}`, ...代判键段, ":90", 验证时限通知种类, "repeat-inquiry")).map((r) => r.detail).join("\n");
+    expect(计划).toMatch(/SEARCH n USING .*INDEX EntNotice_userId_dedupeKey_key \(userId=\? AND dedupeKey>\? AND dedupeKey<\?\)/);
+    expect(计划).toMatch(/SEARCH p USING .*\(id=\?\)/);
+    expect(只读SQL(有在等的代判句)).toBe(true); // 走只读通道，不排唯一的写连接
   });
 });
