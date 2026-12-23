@@ -2628,6 +2628,10 @@ model EntCoachRecording {
   remindedAt     DateTime?
   /// 当前这次录音的幂等号（1213A 第六轮：客户端每次开录生成；start / resume 写入，片、finish、drop 带它，对不上服务端拒；空 = 老客户端）
   recToken       String?
+  /// 用途（T-0519）：点评 / 沟通；开始时定，之后不改
+  purpose        String    @default("点评")
+  /// 沟通录音保存后对应的沟通（FollowUp.id，不建外键）；空 = 没保存，或者是点评
+  followUpId     String?
   startedAt      DateTime  @default(now())
   endedAt        DateTime?
   /// 放弃 / 删除的时刻（文件当场删）
@@ -2641,6 +2645,7 @@ model EntCoachRecording {
   @@index([projectId])
   @@index([status])
   @@index([topicId])
+  @@index([followUpId])
 }
 
 /// 教练主题下的回复（迁移 144）：负责人回复、发起一方追问都是一行。发出后不能改、不能删；主题真删随主题级联

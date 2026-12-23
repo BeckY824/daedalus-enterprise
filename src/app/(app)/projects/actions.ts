@@ -10,7 +10,7 @@ import { 额度话 } from "@/lib/enterprise/release-cap"; import { 单条退回�
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
-import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
+import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 带沟通录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
 import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -1524,7 +1524,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
       const 拦 = await 发卡点预检(me, projectId, Array.isArray(原因们) ? 原因们 : []);
       if (拦) return { ok: false as const, error: `卡点：${拦}` };
     }
-    const r = await 记项目沟通(me, projectId, input, new Date(), { 要下一步文字: true, 无意义, 带附件: 规整附件摘要(附件摘要) !== undefined && !不算沟通的类型.includes(input?.type) });
+    const r = await 带沟通录音(me, projectId, input?.录音id, () => 记项目沟通(me, projectId, input, new Date(), { 要下一步文字: true, 无意义, 带附件: 规整附件摘要(附件摘要) !== undefined && !不算沟通的类型.includes(input?.type) }));
     let 卡点结果: { 卡点?: string; 卡点没发?: string } = {};
     if (r.ok && 要发 && r.followUpId) {
       const b = await 发布卡点(me, r.followUpId, 要发);

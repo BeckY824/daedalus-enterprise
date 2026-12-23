@@ -173,7 +173,10 @@ export function 读段片(seg: unknown, seq: unknown): { 段: number; 片: numbe
   return { 段, 片 };
 }
 
-export type 录音行 = { authorId: string; status: string; projectId: string; deletedAt?: Date | null; audioPurgedAt?: Date | null; error?: string | null };
+/** 录音用途（T-0519）：点评 = 录音点评；沟通 = 记沟通时录的，谁能录在 follow-rec.ts。没写的当点评 */
+export const 录音用途 = ["点评", "沟通"] as const;
+export type 录音用途 = (typeof 录音用途)[number];
+export type 录音行 = { purpose?: string; authorId: string; status: string; projectId: string; deletedAt?: Date | null; audioPurgedAt?: Date | null; error?: string | null };
 
 /** 能不能在这个项目上开始录 / 传：就是 能发主题（不新增规则） */
 export function 能开始录音(me: 谁, p: 主题项目, org: 组织 | null): boolean {
@@ -188,8 +191,9 @@ export function 不能开始话(me: 谁, p: 主题项目, org: 组织 | null): s
 }
 
 /** 传片、传完：录的人本人、还在上传中、而且现在仍能对这个项目发（开始以后被停了角色、项目进了公海的，下一片就拒） */
-export function 能传片(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): boolean {
-  return !r.deletedAt && r.authorId === me.id && r.status === "上传中" && 能开始录音(me, p, org);
+/** 能录：沟通用途由调用方按 follow-rec.ts 算好传进来；不传 = 点评那套 */
+export function 能传片(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null, 能录 = 能开始录音(me, p, org)): boolean {
+  return !r.deletedAt && r.authorId === me.id && r.status === "上传中" && 能录;
 }
 /** 录着时服务端不再收的真原因：接口的 error 就是这几句，面板（panel-util.ts 被拒话）照着认，不说「已经放弃了」「在别处已经结束」 */
 export const 停录因 = { 公海: "项目进了公海", 删除: "项目已删除", 恢复过: "项目进过公海或被删除过", 没权限: "你没有权限再录这个项目" } as const;
@@ -204,12 +208,12 @@ function 停录因of(me: 谁, p: 主题项目, org: 组织 | null): string {
   if (!org || !能看项目(me, p, org)) return 停录因.没权限;
   return p.deletedAt ? 停录因.删除 : p.pooledAt ? 停录因.公海 : 停录因.没权限;
 }
-export function 不能传片话(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): string | null {
-  if (能传片(me, r, p, org)) return null;
+export function 不能传片话(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null, 能录 = 能开始录音(me, p, org)): string | null {
+  if (能传片(me, r, p, org, 能录)) return null;
   if (r.deletedAt || r.status === "已放弃") {
     if (r.authorId !== me.id || r.error !== `${自动删头}${自动删话.项目没了}`) return "这条录音已经放弃了";
     // 服务端自动放弃的；项目又领走 / 恢复了、现在还能录的，说是进过
-    return 能开始录音(me, p, org) ? 停录因.恢复过 : 停录因of(me, p, org);
+    return 能录 ? 停录因.恢复过 : 停录因of(me, p, org);
   }
   if (r.authorId !== me.id) return "只有录的人能接着传";
   if (r.status !== "上传中") return "这条录音已经传完了";
@@ -242,6 +246,7 @@ export function 不能放弃话(me: 谁, r: 录音行): string | null {
 export function 能听原声(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): boolean {
   if (r.deletedAt || r.audioPurgedAt || !org || !能看项目(me, p, org)) return false;
   if (r.authorId === me.id) return r.status !== "已放弃";
+  if (r.purpose === "沟通") return false; // 保存后谁能听跟着沟通走（T-0519 单 1b），不套负责人这条
   return r.status === "已发出" && p.ownerId === me.id;
 }
 
