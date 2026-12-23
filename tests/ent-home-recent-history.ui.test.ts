@@ -49,24 +49,25 @@ beforeAll(async () => {
     const 取 = (ids) => { window.__问.push(ids); return new Promise((r) => { window.__回 = () => r(ids.filter((id) => 看得到[id]).map((id) => ({ id, name: 看得到[id], 附注: null, 去: '/customers/' + id })).slice(0, 5)); if (!window.__慢) window.__回(); }); };
     const 刚 = new Date().toISOString();
     const 行们 = [{ id: 'c1', title: '今天该跟谁', lastAskedAt: 刚, 条数: 2 }, { id: 'c2', title: '哪些项目快回公海', lastAskedAt: 刚, 条数: 2 }];
-    function 页({ 栏位, 在看 }) {
+    function 页({ 栏位, 在看, 待办行 }) {
       const c = useSearchParams().get('c');
       const 会话 = c ? { id: c, title: 行们.find((x) => x.id === c).title, messages: [{ id: c + 'q', role: 'user', text: '问：' + c, model: null, ms: null, steps: null, refs: null, createdAt: 刚 }, { id: c + 'a', role: 'assistant', text: '接上了：' + c, model: null, ms: 10, steps: null, refs: null, createdAt: 刚 }] } : null;
       return <切换视图Provider value={在看}>
         <HomeChat 会话={会话} userName="测试" suggestions={[{label:'今天该跟谁',question:'今天该跟谁',kind:'ask'},{label:'帮我记一条',question:'帮我记一条：',kind:'fill'}]} context="" models={[]} 空库={false} 企业版
-          指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }} 渠道名们={['展会']} 最近客户={取} 用户id="u1" />
+          指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }} 渠道名们={['展会']} 最近客户={取} 用户id="u1"
+          待复核={待办行 ? <>{Array.from({ length: 待办行 }, (_, i) => <div key={i} className="fx-todo" style={{ height: 44, flex: 'none' }}>待办 {i + 1}</div>)}</> : null} />
         {createPortal(<ConversationList rows={行们} />, 栏位)}
       </切换视图Provider>;
     }
-    window.__画 = (el, 栏位, 在看) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><页 栏位={栏位} 在看={在看} /></BusinessProvider></App></ConfigProvider>);
+    window.__画 = (el, 栏位, 在看, 待办行) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><页 栏位={栏位} 在看={在看} 待办行={待办行} /></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
   bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 开参 = { 宽: number; ids?: string[]; 慢?: boolean; 在看?: boolean; 深?: boolean };
-type 窗 = { __记: (ids: string[]) => void; __慢: boolean; __问: string[][]; __回: () => void; __画: (el: Element, 栏: Element, 在看: boolean) => void };
+type 开参 = { 宽: number; ids?: string[]; 慢?: boolean; 在看?: boolean; 深?: boolean; 待办行?: number };
+type 窗 = { __记: (ids: string[]) => void; __慢: boolean; __问: string[][]; __回: () => void; __画: (el: Element, 栏: Element, 在看: boolean, 待办行: number) => void };
 async function 开(o: 开参): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
   const 手机 = o.宽 < 768;
   const ctx = await browser.newContext({ viewport: { width: o.宽, height: 手机 ? 844 : 900 }, reducedMotion: "reduce", hasTouch: 手机, colorScheme: o.深 ? "dark" : "light" });
@@ -75,18 +76,18 @@ async function 开(o: 开参): Promise<{ page: Page; errors: string[]; close: ()
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   const 正文 = "<div class='page-fade' id='root'></div>";
   const 壳 = 手机
-    ? `<div class='ant-layout' style='display:flex;flex-direction:column;min-height:100vh;background:var(--page-bg)'><div style='height:52px;flex:none'></div><main class='app-content' style='padding:22px 26px'>${正文}</main><div id='pane' style='display:contents'></div></div>`
+    ? `<div class='ant-layout' style='display:flex;flex-direction:column;min-height:100vh;background:var(--page-bg)'><header class='m-top' style='display:flex;align-items:center;padding:0 12px;position:sticky;top:0;z-index:10;height:48px;flex:none;box-sizing:border-box;background:var(--panel)'><button id='menu' aria-label='菜单' style='width:44px;height:44px'></button></header><main class='app-content' style='padding:22px 26px'>${正文}</main><div id='pane' style='display:contents'></div></div>`
     : `<div class='shell'><nav style='width:220px;flex:none'></nav><div id='pane' style='display:contents'></div><main class='main app-content' style='padding:22px 26px'>${正文}</main></div>`;
   await page.route("http://t0907.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html${o.深 ? " data-mode='dark'" : ""}><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
   await page.goto("http://t0907.test/dashboard");
   await page.addStyleTag({ content: 读全局样式() });
   if (o.深) await page.addStyleTag({ content: 读样式文件("dark.css") });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate(([ids, 慢, 在看]) => {
+  await page.evaluate(([ids, 慢, 在看, 待办行]) => {
     const w = window as unknown as 窗;
     w.__记(ids); w.__慢 = 慢;
-    w.__画(document.getElementById("root")!, document.getElementById("pane")!, 在看);
-  }, [o.ids ?? [], !!o.慢, !!o.在看] as const);
+    w.__画(document.getElementById("root")!, document.getElementById("pane")!, 在看, 待办行);
+  }, [o.ids ?? [], !!o.慢, !!o.在看, o.待办行 ?? 0] as const);
   await page.locator("textarea").first().waitFor().catch((e) => { throw new Error(errors.join("\n") || String(e)); });
   // 刚挂上那一两帧整页（连右边卡）一起落位 8px，和「最近看过」无关（没有这一行时也一样）：落定了再量
   await page.waitForTimeout(200);
@@ -150,6 +151,45 @@ it("最近看过：有一位已看不到——不出现、不留痕；全都看�
   } finally { await close(); }
   const 空 = await 开({ 宽: 1440, ids: ["gone9"] });
   try { await expect.poll(() => 空.page.locator(".home-recent").count()).toBe(0); } finally { await 空.close(); }
+});
+
+for (const 宽 of [1440, 390]) {
+  it(`顶上待办多（${宽}）：「最近看过」出来 / 收掉，输入框和指标卡都不挪`, async () => {
+    const 量 = async (page: Page) => [await 顶(page, ".cli-composer textarea"), await 顶(page, ".home-cards")];
+    const 同 = (a: number[], b: number[]) => a.forEach((x, i) => expect(Math.abs(x - b[i]), `${i ? "指标卡" : "输入框"} ${x} → ${b[i]}`).toBeLessThanOrEqual(1));
+    // 没有这一行（服务端先画出来的那一屏就是这样）
+    const 无 = await 开({ 宽, 待办行: 9 });
+    let 底: number[];
+    try { expect(await 无.page.locator(".fx-todo").count()).toBe(9); 底 = await 量(无.page); } finally { await 无.close(); }
+    // 占着位等名字 → 一位都看不到了，整行收掉
+    const { page, errors, close } = await 开({ 宽, ids: ["gone9"], 慢: true, 待办行: 9 });
+    try {
+      const 行高 = await page.locator(".home-recent").evaluate((e) => e.getBoundingClientRect().height);
+      expect(行高, "框里没有余地，这一行是撑出来的（不然测不到）").toBeLessThanOrEqual(45);
+      const 有 = await 量(page);
+      await page.evaluate(() => (window as unknown as 窗).__回());
+      await expect.poll(() => page.locator(".home-recent").count()).toBe(0);
+      await page.waitForTimeout(100);
+      同(有, await 量(page));
+      同(底, 有);
+      expect(errors).toEqual([]);
+    } finally { await close(); }
+  });
+}
+
+it("390：往下滚，历史图标从顶栏底下过，不盖住菜单钮", async () => {
+  const { page, close } = await 开({ 宽: 390, 待办行: 9 });
+  try {
+    await 入口(page).waitFor();
+    const 中 = await page.evaluate(() => {
+      const 心 = (e: Element) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+      const 钮 = document.getElementById("menu")!, 标 = document.querySelector(".cli-empty > button[aria-label='显示对话列表']")!;
+      window.scrollTo(0, 心(标).y - 心(钮).y);
+      const c = 心(钮), b = 标.getBoundingClientRect();
+      return { 叠着: b.left <= c.x && c.x <= b.right && b.top <= c.y && c.y <= b.bottom, 钮在顶: 钮.getBoundingClientRect().top < 10, 中的: document.elementFromPoint(c.x, c.y)?.id };
+    });
+    expect(中).toEqual({ 叠着: true, 钮在顶: true, 中的: "menu" });
+  } finally { await close(); }
 });
 
 it("390：左上开历史对话、能关、点一条接着聊；聊起来后「最近看过」收起；都不横滚", async () => {
