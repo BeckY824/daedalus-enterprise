@@ -839,7 +839,7 @@ export default function ProjectsView({
   const 筛选 = (<>
     {换回切换}
     {切换进筛选 && <div className="list-view-seg">{看法钮}</div>}
-    <Space wrap size={[10, 10]}>
+    <Space wrap size={[10, 10]} style={{ columnGap: "var(--bar-gap, 10px)" }}>
       <ListSearch
         placeholder={`项目名称 / ${b.customer}`}
         value={f.keyword}

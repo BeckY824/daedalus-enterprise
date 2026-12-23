@@ -123,7 +123,7 @@
   --ant-control-item-bg-active: var(--brand-bg);
   --ant-control-item-bg-active-hover: color-mix(in srgb, var(--brand) 16%, var(--panel));
   --ant-control-item-bg-active-disabled: color-mix(in srgb, var(--ink) 14%, transparent);
-  --ant-control-outline: color-mix(in srgb, var(--brand) 14%, transparent);
+  --ant-control-outline: var(--brand-a14);
   --ant-control-tmp-outline: color-mix(in srgb, var(--ink) 2%, transparent);
 
   --ant-font-family: var(--font-ui);
@@ -192,7 +192,7 @@
 :root[data-mode="dark"] .css-var-dd:is(.ant-input, .ant-input-css-var) {
   --ant-input-active-border-color: var(--brand);
   --ant-input-hover-border-color: var(--field-line);
-  --ant-input-active-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent);
+  --ant-input-active-shadow: 0 0 0 3px var(--brand-a14);
   --ant-input-hover-bg: var(--panel);
   --ant-input-active-bg: var(--panel);
   --ant-input-addon-bg: var(--workbench);
@@ -206,7 +206,7 @@
   --ant-select-multiple-item-bg: var(--hover);
   --ant-select-hover-border-color: var(--field-line);
   --ant-select-active-border-color: var(--brand);
-  --ant-select-active-outline-color: color-mix(in srgb, var(--brand) 14%, transparent);
+  --ant-select-active-outline-color: var(--brand-a14);
 }
 /* 顶上那条提示（message）：antd 把它的底色算成组件变量写死 #fff，全局的 --ant-color-bg-elevated 管不到它——
    暗底下就成了白底浅字，一个字都看不清（所有保存/撤销提示都是它） */

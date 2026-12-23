@@ -119,7 +119,7 @@
   :root:root :is(.proj-page, .leads-page, .chan-list, .wmod-page) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 4px 13px; }
 }
 :root:root .wmod.proj-inbox { margin-bottom: var(--s4); }
-:root:root .wmod.ant-card > .ant-card-head { border-bottom: 0 !important; }
+:root:not(#_) .wmod.ant-card > .ant-card-head { border-bottom: 0; }
 :root:root .wmod.ant-card > .ant-card-head + .ant-card-body { padding-top: 0; }
 .proj-inbox-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
 /* 不是 DataList 的页（T-0919）：页面最外层 .wmod-page（只管把底换成灰）；几块上下排用 .wmod-stack（块间距 --wmod-gap 只在这里定）；
@@ -131,7 +131,7 @@
 .wmod-pad { padding: var(--card-pad); min-width: 0; }
 .wmod-bar { padding: var(--s3) var(--card-pad); min-width: 0; }
 :root:root .wmod-in { background: var(--wmod-in-bg); border: 0; border-radius: var(--r-card); box-shadow: none; }
-:root:root .wmod-gapbar .ant-segmented { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+:root:root .wmod-gapbar .ant-segmented { background: var(--ink-a8); }
 @media (max-width: 767px) { .wmod-pad, .wmod-bar { padding: var(--s3); } }
 .proj-inbox-row + .proj-inbox-row { margin-top: var(--s2); }
 

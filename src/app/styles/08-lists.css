@@ -79,11 +79,12 @@
   .list-bar > .ant-space:has(> .ant-space-item > .cf-probe:not([data-cf-ready])) { flex-wrap: nowrap !important; overflow: hidden; }
 }
 @media (min-width: 768px) and (max-width: 1199px) {
-  .list-bar > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 160px !important; }
+  /* 带「存为常用」的筛选行宽度另定（下面 .qc-save 那组），这两条不管 */
+  .list-bar:not(:has(.qc-save)) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 160px !important; }
   .list-bar > .ant-space > .ant-space-item > .ant-select { min-width: 96px; max-width: 132px; }
   /* 渠道页两层后多一个「主渠道」下拉，搜索框再收一点留余量（选了长主渠道名也不折行）；
      筛选行最左多一颗「列表 / 看板」（11-12）：搜索框同样收到 140，1024 宽（正文 752）筛选行和「列」仍一行 */
-  :is(.chan-list .list-bar, .list-bar:has(> .list-view-seg)) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 140px !important; }
+  :is(.chan-list .list-bar, .list-bar:has(> .list-view-seg)):not(:has(.qc-save)) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 140px !important; }
 }
 /* 「更多筛选」1440 以下只留图标和数字：加了这颗按钮，默认状态也不能比原来多占一行（1024 宽筛选行要一行）。
    公海多一排分段，到 1440 才放得下全尺寸；这段宽度把两个下拉和搜索也收一点 */
@@ -455,33 +456,34 @@
 .qc-chip button { height: 100%; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--fs-note); cursor: pointer; border-radius: inherit; white-space: nowrap; }
 .qc-go { padding: 0 var(--s3); }
 .qc-go:not(:last-child) { padding-inline-end: var(--s1); }
-.qc-more { width: 24px; padding: 0; color: var(--text-muted) !important; }
+.qc-more { width: 24px; padding: 0; }
+.qc-chip .qc-more { color: var(--text-muted); }
 .qc-chip button:hover { background: var(--hover); }
-.qc-chip.is-on button:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
+.qc-chip.is-on button:hover { background: var(--brand-a10); }
 :root:root .qc-chip button:focus-visible, :root:root .qc-save.ant-btn:focus-visible { outline: none; box-shadow: none; background: var(--hover); }
 /* 「存为常用」在筛选行里紧跟「重置」，占位和淡入淡出用 .list-reset；1440 以下只留图标（1024 宽筛选行刚好一行） */
-@media (max-width: 1439px) { .qc-save.ant-btn { width: var(--ctl-h); padding-inline: 0 !important; } .qc-save-t { display: none; } }
-/* 筛选行里多了这一颗的页（客户、项目），窄窗口把搜索框、格间距收一点，筛没筛都在一行、「列」不掉下去。看板的筛选行在 .pipe-top 里，同一套 */
-@media (min-width: 768px) and (max-width: 1439px) { :root:root :is(.list-bar, .pipe-top):has(.qc-save) > .ant-space { column-gap: 6px !important; } }
+@media (max-width: 1439px) { .qc-save.ant-btn { width: var(--ctl-h); } :root:not(#_) .qc-save.ant-btn { padding-inline: 0; } .qc-save-t { display: none; } }
+/* 筛选行里多了这一颗的页（客户、项目），窄窗口把搜索框、格间距收一点，筛没筛都在一行、「列」不掉下去。看板的筛选行在 .pipe-top 里，同一套。格间距在 antd Space 的行内样式里，页面那边写成 var(--bar-gap, 10px)，这里只改这个变量 */
+@media (min-width: 768px) and (max-width: 1439px) { :root:root :is(.list-bar, .pipe-top):has(.qc-save) > .ant-space { --bar-gap: 6px; } }
 @media (min-width: 1200px) and (max-width: 1439px) {
   :root:root .list-bar:has(.qc-save) .ant-input-affix-wrapper.fp-search { width: 200px; }
   :root:root .list-bar:has(.qc-save) .ant-input-affix-wrapper.fp-search:focus-within { width: 212px; }
-  :root:root .pipe-top:has(.qc-save) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 200px !important; }
+  :root:not(#_) .pipe-top:has(.qc-save) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 200px; }
 }
 @media (min-width: 768px) and (max-width: 1199px) {
-  :root:root :is(.list-bar, .pipe-top):has(.qc-save) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 124px !important; }
+  :root:not(#_) :is(.list-bar, .pipe-top):has(.qc-save) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 124px; }
   :root:root :is(.list-bar, .pipe-top):has(.qc-save) [data-cf-more] { padding-inline: 10px; }
   :root:root :is(.list-bar, .pipe-top) .qc-save.ant-btn { width: 28px; min-width: 28px; }
 }
 /* 看板的筛选行整行会折：「更多筛选」筛了以后多出「（1）」，不先留够宽，看板就上下跳。带字的宽 145、只有图标和数字的 61。宽屏也只留图标，1440 才摆得下一行 */
 @media (min-width: 768px) {
   .pipe-top:has(.qc-save) [data-cf-more] { min-width: 62px; }
-  :root:root .pipe-top .qc-save.ant-btn { padding-inline: 0 !important; }
+  :root:not(#_) .pipe-top .qc-save.ant-btn { padding-inline: 0; }
   .pipe-top .qc-save-t { display: none; }
 }
 @media (min-width: 1200px) { .cust-market .pipe-top:has(.qc-save) [data-cf-more] { min-width: 146px; } }
 @media (min-width: 1440px) {
-  :root:root .pipe-top:has(.qc-save) > .ant-space { column-gap: 6px !important; }
+  :root:root .pipe-top:has(.qc-save) > .ant-space { --bar-gap: 6px; }
   .pipe-top:has(.qc-save) [data-cf-more] { min-width: 146px; }
   :root:root .pipe-top .qc-save.ant-btn { width: var(--ctl-h); }
 }

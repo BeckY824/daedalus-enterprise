@@ -40,7 +40,7 @@
 .dock-float-ctx {
   display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 70%;
   padding: 2px 4px 2px 10px; border-radius: 999px;
-  background: color-mix(in srgb, var(--brand) 10%, transparent); color: var(--brand-deep);
+  background: var(--brand-a10); color: var(--brand-deep);
   animation: aifl-ctx-in var(--t) var(--ease);
 }
 .dock-float-ctx .dock-ctx-x { width: 20px; height: 20px; }

@@ -307,13 +307,15 @@ describe.skipIf(!有ffmpeg)("全链路（假通道）", () => {
   it("T-0871：两段里坏一段——好的照转到待确认，卡上、确认框、通知都说第几段坏了；两段都坏才整理失败，不叫人删掉", async () => {
     const webm = execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=900:sample_rate=48000:duration=2", "-ac", "1", "-c:a", "libopus", "-f", "webm", "-live", "1", "-"]);
     const 坏 = webm.subarray(0, 60);
+    // 录的那边自己停的：和页面一样每次录音带一个幂等号（不带号的是别的设备点「保存已传的」，只有文件头会被拦，见 T-0905 的用例）
     const 录两段 = async (一: Buffer, 二: Buffer) => {
       当("教练");
-      const id = ((await 读(await 开始(请("/api/coach-rec/start", { method: "POST", body: JSON.stringify({ projectId: 项目, sourceKind: "网页录" }) })))).体.录音 as { id: string }).id;
+      const 号 = (i: number) => `t0871-rec-${i + 1}`;
+      const id = ((await 读(await 开始(请("/api/coach-rec/start", { method: "POST", body: JSON.stringify({ projectId: 项目, sourceKind: "网页录", 令牌: 号(0) }) })))).体.录音 as { id: string }).id;
       for (const [i, b] of [一, 二].entries()) {
-        if (i) expect((await 补录(请(`/api/coach-rec/${id}/resume`, { method: "POST" }), 参({ id }))).status).toBe(200);
-        expect((await 传片(请(`/api/coach-rec/${id}/chunk/${i + 1}/0`, { method: "PUT", body: b as unknown as BodyInit }), 参({ id, seg: String(i + 1), seq: "0" }))).status).toBe(200);
-        expect((await 传完(请(`/api/coach-rec/${id}/finish`, { method: "POST" }), 参({ id }))).status).toBe(200);
+        if (i) expect((await 补录(请(`/api/coach-rec/${id}/resume`, { method: "POST", body: JSON.stringify({ 令牌: 号(i) }) }), 参({ id }))).status).toBe(200);
+        expect((await 传片(请(`/api/coach-rec/${id}/chunk/${i + 1}/0`, { method: "PUT", headers: { "x-rec-token": 号(i) }, body: b as unknown as BodyInit }), 参({ id, seg: String(i + 1), seq: "0" }))).status).toBe(200);
+        expect((await 传完(请(`/api/coach-rec/${id}/finish`, { method: "POST", body: JSON.stringify({ 令牌: 号(i) }) }), 参({ id }))).status).toBe(200);
       }
       expect((await 交(id)).status).toBe(200);
       return id;
