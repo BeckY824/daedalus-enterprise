@@ -33,23 +33,29 @@ async function 联系人附件聚合(联系人ids: readonly string[]): Promise<�
   return { _count: { _all: 数 }, _max: { createdAt: 最近 ? new Date(最近) : null } };
 }
 
-/** 挂靠（T-0873）：别家挂来的联系人、自己的联系人挂到别家。挂靠行没有 updatedAt、说明能原地改 → 逐行算；挂来的人改名 / 改号也露在这页。取法同页面（customer-v2-db 客户的联系人们） */
-async function 挂靠串(客户id: string): Promise<string> {
-  const 们 = await 看全部(() => prisma.contactCustomer.findMany({
-    where: { OR: [{ customerId: 客户id }, { contact: { customerId: 客户id } }] },
-    select: { id: true, note: true, contact: { select: { updatedAt: true, contactMethods: { select: { createdAt: true } } } } },
-    orderBy: { id: "asc" },
-  }));
-  return JSON.stringify(们.map((x) => [x.id, x.note, 时(x.contact.updatedAt), x.contact.contactMethods.length, Math.max(0, ...x.contact.contactMethods.map((m) => 时(m.createdAt)))]));
-}
-
-/** 卡点（T-0873）：再有人认领只写认领和流水、不碰卡点行 → 流水一并数 */
-async function 卡点串(项目: { projectId: string } | { project: { customerId: string } }): Promise<string> {
-  const [行, 流水] = await 看全部(() => Promise.all([
-    prisma.entBlocker.aggregate({ where: 项目, _count: { _all: true }, _max: { updatedAt: true } }),
-    prisma.entBlockerLog.aggregate({ where: { blocker: 项目 }, _count: { _all: true }, _max: { at: true } }),
+/**
+ * 挂靠（T-0873）：别家挂来的联系人、自己的联系人挂到别家。挂靠行没有 updatedAt、说明能原地改 → 逐行算；挂来的人改名 / 改号也露在这页。
+ * 分两条查，各走各的索引：写成一条「本客户 或 联系人的主客户是本客户」会把全表扫一遍（客户页每次回来都问版本）
+ */
+async function 挂靠串(客户id: string, 自己人: readonly string[]): Promise<string> {
+  const [挂来, 挂出] = await 看全部(() => Promise.all([
+    prisma.contactCustomer.findMany({
+      where: { customerId: 客户id, contact: { customerId: { not: 客户id } } },
+      select: { id: true, note: true, contact: { select: { updatedAt: true, contactMethods: { select: { createdAt: true } } } } },
+    }),
+    Promise.all(分片(自己人).map((段) => prisma.contactCustomer.findMany({ where: { contactId: { in: 段 }, customerId: { not: 客户id } }, select: { id: true, note: true } }))),
   ]));
-  return `${串(行)}|${串(流水)}`;
+  return JSON.stringify([
+    挂来.map((x) => [x.id, x.note, 时(x.contact.updatedAt), x.contact.contactMethods.length, Math.max(0, ...x.contact.contactMethods.map((m) => 时(m.createdAt)))]).sort(按首),
+    挂出.flat().map((x) => [x.id, x.note]).sort(按首),
+  ]);
+}
+const 按首 = (a: unknown[], b: unknown[]) => (String(a[0]) < String(b[0]) ? -1 : 1);
+
+/** 卡点（T-0873）：再有人认领只写认领和流水、不碰卡点行 → 流水一并数（从卡点带出来，单独按项目 / 客户隔层查流水会扫全表） */
+async function 卡点串(项目: { projectId: string } | { project: { customerId: string } }): Promise<string> {
+  const 们 = await 看全部(() => prisma.entBlocker.findMany({ where: 项目, select: { id: true, updatedAt: true, logs: { select: { at: true } } } }));
+  return JSON.stringify(们.map((x) => [x.id, 时(x.updatedAt), x.logs.length, Math.max(0, ...x.logs.map((l) => 时(l.at)))]).sort(按首));
 }
 
 export async function 页面版本(种类: 页面种类, id: string, _查询: URLSearchParams): Promise<string | null> {
@@ -72,7 +78,7 @@ export async function 页面版本(种类: 页面种类, id: string, _查询: UR
       prisma.entCustomerLink.aggregate({ where: { OR: [{ customerId: id }, { otherId: id }] }, _count: { _all: true }, _max: { createdAt: true } }),
       prisma.customer.aggregate({ where: { OR: [{ referrerCustomerId: id }, { attributionCustomerId: id }] }, _count: { _all: true }, _max: { updatedAt: true } }),
       prisma.projectCustomer.aggregate({ where: { customerId: id }, _count: { _all: true }, _max: { createdAt: true } }),
-      挂靠串(id),
+      挂靠串(id, 联系人们.map((x) => x.id)),
       卡点串({ project: { customerId: id } }),
     ]);
     const 池 = `${时(c.pool?.at)}/${c.pool?.userId ?? ""}|${时(c.claim?.at)}/${c.claim?.userId ?? ""}`;
