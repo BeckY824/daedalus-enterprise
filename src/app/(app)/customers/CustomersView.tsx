@@ -1,6 +1,7 @@
 "use client";
 
 import { 待审批话, 待审批另 } from "@/lib/enterprise/release-cap-words";
+import { PickedReport, 导出怎么说, 导完话 } from "./export-picked";
 import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import LandingNote from "@/components/LandingNote";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
@@ -639,6 +640,7 @@ export default function CustomersView({
   const [存的看法, set看法] = useLocalPref<"列表" | "看板">("customers-view", "列表");
   const 看法 = 能看板 ? 存的看法 : "列表";
   const [导出中, set导出中] = useState(false);
+  const [勾选的, set勾选的] = useState<string[]>([]);
   const [导出进度, set导出进度] = useState("");
   const 导出取消 = useRef<AbortController | null>(null);
   // 离开客户页不打断导出：请求接着跑，下完照样存 ZIP、弹提示（D8-3：原先一卸载就 abort，几万条时「点了导出没东西」）。
@@ -1407,7 +1409,7 @@ export default function CustomersView({
     ...(项目看板 && 能新建 ? [{ key: "project", label: "新建项目", onClick: 点新建项目 }] : []),
   ];
   const [工具位, set工具位] = useState<HTMLDivElement | null>(null);
-  /** 导出：按服务端这次查询用的条件导全部（filters），不是当前这一页，也不是输入框里还没搜的草稿 */
+  /** 导出：勾了就只导勾选的（T-0842）；没勾按服务端这次查询用的条件导全部（filters），不是当前这一页，也不是输入框里还没搜的草稿 */
   const 导出做 = async () => {
     const controller = new AbortController();
     导出取消.current = controller;
@@ -1416,8 +1418,8 @@ export default function CustomersView({
     try {
       // 导出代码（拼包、校验、worker 调度）点了才拉，不压客户列表首屏 JS（12-10）
       const { 完整导出 } = await import("./export-client");
-      const r = await 完整导出(filters, b, set导出进度, controller.signal);
-      set导出话({ 话: `已完整导出 ${r.客户} 位${b.customer}、${r.跟进} 条跟进，ZIP内附分批Excel和核对清单` });
+      const r = await 完整导出(filters, b, set导出进度, controller.signal, 勾选的.length ? 勾选的 : undefined);
+      set导出话({ 话: 导完话(r, 勾选的.length, b.customer) });
     } catch (error) {
       if (!controller.signal.aborted) set导出话({ 话: 出错原话(error, "导出失败，请重试"), 错: true });
     } finally {
@@ -1426,12 +1428,7 @@ export default function CustomersView({
       set导出进度("");
     }
   };
-  /*
-    「导出」悬停说清导什么、导多少（设计语言 L-A · L-新4）：点了直接按当前范围和筛选导全部，原来事先一个字不说。
-    不加确认框（P-界面-40「能一次做完的不加确认」）；条数 = 列表上面的总数（同一份 filters，仅项目那一小块本来不进导出）
-  */
   const 导出范围名 = 客户范围 && filters.scope ? 客户范围名[filters.scope as 客户范围] : undefined;
-  const 导出说明 = `按当前${[导出范围名 && `范围「${导出范围名}」`, 筛了 > 0 && "筛选"].filter(Boolean).join("和") || "条件"}导出 ${total.toLocaleString("zh-CN")} 位${b.customer}（含跟进记录）`;
   /** 导出中旁边那颗「取消导出」：只有它 abort（离开页面不打断导出，D8-3）；摆在页头下一行 */
   const 取消导出钮 = <Button size="small" onClick={() => 导出取消.current?.abort()}>取消导出</Button>;
   // F-056：按钮只在收成图标时才挂悬停提示（宽屏字还在，再出一遍是重复）；服务端先按宽屏不挂，水合后按真实宽度。断点同 globals.css：导入 / 离职交接 ≤1199，跟进计划 ≤1439
@@ -1462,6 +1459,9 @@ export default function CustomersView({
 
   // 批量转让（企业版）：管理、总管理；负责人只转自己的（11-02，服务端 assignSalesOwner 同样拦）。钮是电脑批量条和手机卡片批量条共用的；按钮文字写全（P-界面-43），选人、一起转走的项目、原因在同一个框里（原型 cu.transfer）
   const 摆批量转让 = !没开通批量转让 && !不问归属 && !(公海页 && 能分配公海) && (!企业 || 能分配公海 || (能转出自己的 && !公海页));
+  /** 客户页列表才有「选择全部 M 位」（公海页签、看板不开） */
+  const 能跨页选 = 摆批量转让 && !公海页 && 看板体 === undefined && 看法 !== "看板";
+  const 导出叫 = 导出怎么说(勾选的.length, 导出范围名, 筛了 > 0, total, b.customer, 能跨页选 && total > rows.length);
   const 批量转让钮 = (selected: string[], 清空: () => void, 选中行: CustomerRow[], 写出 = false) => {
     // 1213A：勾的里有自己不能转的（虚线下属名下只读、不是上级也不在条线里）：按钮灰着、说清为什么，不等点了服务端才拦（放不了ids 同 能转让客户，公海里的不算）。写出：手机没有悬停，原因直接写在条里（P-界面-79）
     const 转不了数 = 企业 ? 选中行.filter((r) => !r.pool && 放不了.has(r.id)).length : 0;
@@ -1545,7 +1545,7 @@ export default function CustomersView({
           /*
             设计语言 L-A · L-新3 / D31：主按钮「新建 ▾」固定最右，离职交接排在它左边（谁看得见不变，P-界面-18 / P-转-06）；
             导入、导出是次动作排最左，图标分开（D35：导入 = 往上传、导出 = 往下载，原来两个都是方框加箭头）。
-            手机宽导入、导出只留图标（字靠 aria-label / 悬停），四颗一排放得下，首屏多露几行（D06）。
+            手机宽导入、导出只留图标（字靠 aria-label / 悬停；勾了人的导出除外，要写出「导出勾选的 N 位」），四颗一排放得下，首屏多露几行（D06）。
             导出中 / 导完那句不再塞在这排按钮中间（L-新13：导完那句约 40 字，把按钮往左推约 440），写在页头下一行
           */
           <Space wrap>
@@ -1555,8 +1555,8 @@ export default function CustomersView({
               </Tooltip>
             )}
             {能导入导出 && !空库 && (
-              <Tooltip key="export" title={视图中 ? 视图外部话 : 导出说明}>
-                <Button className="cust-head-io" aria-label="导出" icon={<DownloadOutlined />} loading={导出中} disabled={视图中} onClick={导出做}>导出</Button>
+              <Tooltip key="export" title={视图中 ? 视图外部话 : 导出叫.说明}>
+                <Button className={勾选的.length ? "cust-head-io cust-head-io-picked" : "cust-head-io"} aria-label={导出叫.钮} icon={<DownloadOutlined />} loading={导出中} disabled={视图中} onClick={导出做}>{导出叫.钮}</Button>
               </Tooltip>
             )}
             {跟进计划钮}
@@ -1593,7 +1593,7 @@ export default function CustomersView({
         // 手机宽（≤767）一行一张轻卡片（P3-4）：客户名、当前节点胶囊、负责人、最近跟进
         // 胶囊 = 电脑表格里「当前节点」那一列（projectNode，按项目才有）；没这列（非项目模式）才退回客户状态 / 跟进状态
         手机卡={{ 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action",
-          批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick />{批量转让钮(selected, 清空, 选中行, true)}</> : undefined }}
+          批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick /><PickedReport ids={selected} 报={set勾选的} />{批量转让钮(selected, 清空, 选中行, true)}</> : undefined }}
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原
         // 企业版每格一行、放不下省略号悬停看全（11-01 会议 §11）
@@ -1679,7 +1679,7 @@ export default function CustomersView({
           </>
         }
         // 跨页全选只客户页开、且能批量转让才给（页外的只能转让，不能转就没事可做，T-0813）（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
-        跨页选={摆批量转让 && !公海页 && 看板体 === undefined && 看法 !== "看板" ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
+        跨页选={能跨页选 ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
         批量={/* 这一页一样批量操作都做不了 = 不给勾选列，条件同下面各个钮（T-0813） */ !(摆批量转让 || !企业 || 能删 || (!不问归属 && (公海页 ? 能分配公海 || (能新建和领取 && 能领) : rows.some((r) => (r.pool ? 子集 && 能新建和领取 && 能领 : !放不了.has(r.id)))))) ? undefined : (selected, 清空, 选中行) => {
           const 全领不回 = 选中行.some((r) => r.pool) && 选中行.filter((r) => r.pool).every((r) => 领不回.has(r.id));
           // 跨页全选（选择全部 M 位）后勾的含页外的客户：页上看不见他们，退回公海 / 删除 / 批量状态这些不摆，只留「转让给同事」（服务端逐条照旧判）
@@ -1689,7 +1689,7 @@ export default function CustomersView({
           const 含只读能转 = 只读能转数 > 0;
           return (
           <>
-            <PrefetchOnPick />
+            <PrefetchOnPick /><PickedReport ids={selected} 报={set勾选的} />
             {/* 公海页签的老板：「分配给…」= 从公海直接分出去（出公海、记领取时间）；批量分配只换负责人、人还在公海里，这里不摆 */}
             {!含页外 && !含只读能转 && !不问归属 && 公海页 && 能分配公海 && <Dropdown
               menu={{
