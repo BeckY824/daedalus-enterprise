@@ -78,7 +78,7 @@ it("名下 0 位、这段时间 0 位：照样只算自己的，rows 写 0、照
     return Response.json({ choices: [{ message: { content: "", ...调 }, finish_reason: "stop" }] });
   });
   const { runAgent } = await import("@/lib/agent/run");
-  const r = await 以谁的身份(我, () => runAgent({ question: "我名下有多少客户", user: { id: 我, name: `名${我}` }, b } as never, {}));
+  const r = await 以谁的身份(我, () => runAgent({ question: "我名下有多少客户", 原话: "我名下有多少客户", user: { id: 我, name: `名${我}` }, b } as never, {}));
   vi.unstubAllGlobals();
   expect(r.text).toContain("0 位");
   expect(r.text).not.toContain("未找到");
