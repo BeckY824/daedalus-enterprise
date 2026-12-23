@@ -973,7 +973,7 @@ export async function 超时转出(
   const 定的线 = 超时转的线(org, 设, 存的, 原);
   const r = await 自动分给(谁, org, { projectId }, null, "营销", 原, 附, undefined, 排除, undefined, true, 定的线, 现在, undefined, 计回收 ? true : undefined); // 豁免（计回收 = false）借这里转出，照看付费开关
   if (!r.ok) return { ok: false, error: r.error, ...(r.待分配 ? { 挑不到: true as const } : {}) };
-  // E-926：被系统超时转走，算原负责人被收回一次（撤销自动分配时按对象 key 扣回）
+  // E-926：被系统超时转走，算原负责人被收回一次（撤销自动分配只认本人刚分的，撤不了系统转的，不扣回）
   // 主动放弃（lead-giveup）也走这里，但不是系统收回，传 计回收=false 不记
   if (计回收) await 记回收(原, "超时", `overdue:${projectId}:${(现在 ?? new Date()).getTime()}`, 现在);
   return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人, ...留下字段(r.留下) };
