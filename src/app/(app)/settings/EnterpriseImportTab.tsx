@@ -253,7 +253,7 @@ export default function EnterpriseImportTab() {
               case "done":
                 return (
                   <Space size={8}>
-                    {b.类型 === "full" && <Button data-set-id="enterprise.act.enterpriseimporttab4" size="small" type="text" onClick={() => void 看报告(b)}>报告</Button>}
+                    {b.类型 !== "resolve" && <Button data-set-id="enterprise.act.enterpriseimporttab4" size="small" type="text" onClick={() => void 看报告(b)}>报告</Button>}
                     <WhyOff why={写挡}><Popconfirm disabled={!!写挡}
                       title="整批撤回？"
                       description="这批新建的删掉（进回收站），更新过的还原成导入前。导入之后又被人改过的不动，撤完会列出来。之后还能恢复。"
