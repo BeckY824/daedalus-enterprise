@@ -8,10 +8,10 @@ export type 缺号给的 = { 话: string | null | undefined; customerId?: string
 
 /** 「沟通方式」那格下的一句：外贸 WhatsApp 缺手机号。别的原因不出。能改联系人的给「去补手机号」（新标签页，这张表不动，补完回来接着存） */
 export default function NeedPhoneHint(p: 缺号给的) {
-  return 是缺手机号(p.话) ? <提示 {...p} /> : null;
+  return 是缺手机号(p.话) ? <HintLine {...p} /> : null;
 }
 
-function 提示({ customerId, projectId, 新建 }: 缺号给的) {
+function HintLine({ customerId, projectId, 新建 }: 缺号给的) {
   const [去, set去] = useState<string | null | undefined>(undefined);
   const 条 = useRef<HTMLDivElement>(null);
   useEffect(() => { 条.current?.scrollIntoView?.({ block: "nearest" }); }, []);
