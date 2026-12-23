@@ -13,6 +13,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京日 } from "./helpers/beijing-date";
+import { 挡分配方式 } from "@/lib/enterprise/dict";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -38,7 +40,7 @@ async function 造人(key: string, bizRole: string, line?: string, role = "SALES
 }
 const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name }; 忘掉企业版范围(); };
 const 设 = async (k: string, v: unknown) => { await setSetting(k, v); invalidateSettingsCache(); 忘掉企业版范围(); };
-const 跟进 = { type: "PHONE", content: "电话里聊了需求", occurredAt: "2023-11-15 09:00", 节点: "潜客培育" };
+const 跟进 = { type: "PHONE", content: "电话里聊了需求", occurredAt: `${北京日(现在)} 09:00`, 节点: "潜客培育" };
 const 客户 = (给: 人) => ({
   name: `编的客户${++序}`, phone: `1390000${String(序).padStart(4, "0")}`, school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中",
   expectedSignAt: null, remark: null, salesOwnerId: 给.id, channelId: 渠道, referrerCustomerId: null, touchpoint: "公司资源", 企业资料: { bizLine: "内贸" },
@@ -55,7 +57,8 @@ const 入口: Record<string, (给: 人) => Promise<回>> = {
   "新建客户 / 首页 X³ 建客户": (给) => saveCustomer(客户(给) as never) as Promise<回>,
   "客户页新建项目": async (给) => 给客户建项目({ customerId: (await 市场客户()).id, 项目: { name: "编的项目", amount: 0, ownerId: 给.id, 分配方式: 0, 业务线: "内贸" }, 跟进 } as never) as Promise<回>,
 };
-const 数 = async () => [await prisma.project.count(), await prisma.entLeadAssign.count(), await prisma.followUp.count()];
+/** 「编的老客户」是入口自己先备的现成客户，不算写出来的 */
+const 数 = async () => [await prisma.customer.count({ where: { name: { not: { startsWith: "编的老客户" } } } }), await prisma.project.count(), await prisma.entLeadAssign.count(), await prisma.followUp.count()];
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: 现在 });
@@ -124,20 +127,28 @@ describe("同一处判定", () => {
   });
 });
 
-describe("批量导入指定", () => {
-  const 导 = async () => {
-    const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 总管.id, 建议器: null, 表: [{ 名: "客户.xlsx", 实体: "customer", 表头: ["记录ID", "客户名称", "手机号码", "客户负责人"], 行: [["C1", "编造甲", "13800000001", "man"], ["C2", "编造乙", "13800000002", "kong"]], 行号: [2, 3], 提醒: [] }] });
+describe("批量导入：不算指定分配、不占本月已分（多是搬历史客户），不拦", () => {
+  it("限额开着、人已分满：导给他照常写进，试跑数 = 写完数", async () => {
+    const { 批次Id, 报告 } = await 试跑({ 来源: "excel", 用户Id: 总管.id, 建议器: null, 表: [{ 名: "客户.xlsx", 实体: "customer", 表头: ["记录ID", "客户名称", "手机号码", "客户负责人"], 行: [["C1", "编造甲", "13800000001", "man"], ["C2", "编造乙", "13800000002", "kong"]], 行号: [2, 3], 提醒: [] }] });
+    expect(await 指定满额问题(满.id)).toBe(满话);
+    expect(报告.按类.customer.新建).toBe(2);
     await 定这批业务线(批次Id, "内贸");
-    return { r: await 写一批(批次Id, 总管), 批: await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } }) };
-  };
-  it("分满了的那行不写、记进失败明细，别人的行照写", async () => {
-    const { r, 批 } = await 导();
-    expect(r).toMatchObject({ 新建: 1, 失败: 1 });
-    expect(批.note).toContain(满话);
-    expect(await prisma.customer.count({ where: { salesOwnerId: 满.id } })).toBe(0);
+    const 写 = await 写一批(批次Id, 总管);
+    expect(写).toMatchObject({ 新建: 报告.按类.customer.新建, 失败: 0 });
+    expect(await prisma.customer.count({ where: { salesOwnerId: 满.id } })).toBe(1);
   });
-  it("「不设配额」开着：两行都写", async () => {
-    await 设(不设配额key, true);
-    expect((await 导()).r).toMatchObject({ 新建: 2, 失败: 0 });
+});
+
+describe("规则没开的话", () => {
+  it("限额开着：带「配额」的原话；限额关着：不提配额", async () => {
+    await 设(规则.线索分配.key, false);
+    const 话们 = async () => [
+      ((await 分配线索({ projectId: "x", toUserId: 满.id, line: null, kind: "营销" } as never)) as { error?: string }).error,
+      await 挡分配方式({ id: 市场.id, role: "SALES" }, 1),
+    ];
+    for (const 话 of await 话们()) expect(话).toContain("规则「线索分配和配额」没开");
+    await 写能力开关("lead-quota", false);
+    invalidateSettingsCache();
+    for (const 话 of await 话们()) expect(话).toContain("规则「线索分配」没开");
   });
 });

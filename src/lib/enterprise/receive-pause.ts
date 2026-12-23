@@ -6,7 +6,7 @@
  * 只读设置现算，不存状态：管理员刚暂停、本人正提交，以服务端提交那一刻读到的为准。不写任何日期，「现在」注入。
  */
 import { 回收暂停们 } from "./recycle-cap";
-import { 手拨参与状态表, 指定满额问题 } from "./assign-eta";
+import { 手拨参与状态表 } from "./assign-eta";
 import { 规则开着 } from "./rules";
 import { 本人不接收原因 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
@@ -56,16 +56,6 @@ export async function 不接收的负责人们(候选: readonly (string | null |
   for (const id of new Set(候选.filter((x): x is string => !!x))) {
     const 种 = (await 管理员暂停种of(id, 现在)) ?? ((await 本人不接收原因(id, 现在, "管理员交接")) === "关了" ? ("关了" as const) : null);
     if (种) 出.set(id, 种);
-  }
-  return 出;
-}
-
-/** T-0835：导入新增的行直接指定给别人，他本月分满了 = 写不进（id → 那句话）；给导入的人自己不算指定。导入不记本月已分，写之前读一次就够 */
-export async function 导入分满的人们(候选: readonly (string | null | undefined)[], 操作人: string): Promise<Map<string, string>> {
-  const 出 = new Map<string, string>();
-  for (const id of new Set(候选.filter((x): x is string => !!x && x !== 操作人))) {
-    const 话 = await 指定满额问题(id);
-    if (话) 出.set(id, 话);
   }
   return 出;
 }
