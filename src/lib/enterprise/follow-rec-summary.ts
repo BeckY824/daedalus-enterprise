@@ -57,12 +57,15 @@ export function 认沟通纪要(j: unknown): string | null {
   return 行们.join("\n");
 }
 
+/** 数正文：行首的时间、「说话人 N：」都不算（贴的文字常没带时间，共用的 正文字数 只认带时间的） */
+export const 纪要正文字数 = (原文: string): number => 正文字数(原文.replace(/^\s*(\(\d{1,2}(?::\d{2}){1,2}\)\s*)?说话人\s*\d+[：:]/gm, ""));
+
 export class 太长错 extends Error {}
 /** 整理一次，点数记在 谁.用户 名下（入口 ai-follow-rec）：不到 50 字、模型说听不出 → 纪要 null；太长抛 太长错；模型出错抛（话给人看） */
 export async function AI沟通纪要(原文: string, 来源: 资料来源, 谁: { 用户: string; 请求号?: string }): Promise<{ 纪要: string | null; 调了: boolean }> {
   const 文 = 来源 === "录音转写" ? 去时间(原文) : 原文;
   if (文.length > 纪要字数上限) throw new 太长错(太长话(来源 === "录音转写" ? "录音转出来的文字" : "会议纪要"));
-  if (正文字数(文) < 最少可总结字数) return { 纪要: null, 调了: false };
+  if (纪要正文字数(原文) < 最少可总结字数) return { 纪要: null, 调了: false };
   return 计量调用({ 入口: "ai-follow-rec", 用户: 谁.用户, 预估点数: () => 取预估点数("ai-follow-rec"), 请求号: 谁.请求号 }, () => 调模型(文, 来源));
 }
 

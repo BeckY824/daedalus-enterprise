@@ -112,11 +112,12 @@ export async function 清理一轮(opt: { 现在?: number } = {}): Promise<清�
 
   // 5. 音频到期：删音频，文字留着。没保存的沟通录音走第 1 步的草稿规则，不在这里
   const 几天前 = (天: number) => new Date(现在 - 天 * 24 * 60 * 60 * 1000);
+  const 沟通天 = await 读沟通音频保留天(); // null = 设置值坏了或读不出：沟通的一条不删
   const 老的 = (await defaultClient.entCoachRecording.findMany({ where: {
     deletedAt: null, audioPurgedAt: null,
     OR: [
       ...(用途们.includes("点评") ? [{ purpose: "点评", createdAt: { lte: 几天前(音频保留天) } }] : []),
-      { purpose: "沟通", followUpId: { not: null }, endedAt: { lte: 几天前(await 读沟通音频保留天()) } },
+      ...(沟通天 === null ? [] : [{ purpose: "沟通", followUpId: { not: null }, endedAt: { lte: 几天前(沟通天) } }]),
     ],
   }, select: 选 })) as 行[];
   for (const r of 老的) {

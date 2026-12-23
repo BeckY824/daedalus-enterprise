@@ -35,6 +35,7 @@ vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} })
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import * as 设置 from "@/lib/settings";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota } from "@/lib/ai-quota";
 import { 录音点评开关键, 放弃录音 } from "@/lib/enterprise/coach-rec-db";
@@ -165,7 +166,7 @@ describe("已保存的沟通录音到期", () => {
     await 清理一轮({ 现在: 定钟 });
     for (const x of [没到, 点]) { expect(fs.existsSync(x.dir)).toBe(true); expect((await 行(x.id)).audioPurgedAt).toBeNull(); }
   });
-  it("天数是设置值：默认 7，系统管理员改 180 就按 180；销售改不了；乱值当 7", async () => {
+  it("天数是设置值：默认 7，系统管理员改 180 就按 180；销售改不了", async () => {
     expect(await 读沟通音频保留天()).toBe(7);
     expect(await 设沟通音频保留天(甲, 180)).toMatchObject({ ok: false });
     expect(await 设沟通音频保留天(老板, 0)).toMatchObject({ ok: false });
@@ -175,9 +176,26 @@ describe("已保存的沟通录音到期", () => {
     await 拨(true, true);
     await 清理一轮({ 现在: 定钟 });
     expect(fs.existsSync(r.dir)).toBe(true);
-    await raw.setting.update({ where: { key: 沟通音频保留天键 }, data: { value: "-3" } });
-    invalidateSettingsCache();
-    expect(await 读沟通音频保留天()).toBe(7);
+  });
+  it("天数存成了坏值、或读设置出错：沟通的声音一条不删、记警告，点评照常到期；改回好值才接着删", async () => {
+    const 警告 = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await 拨(true, true);
+    for (const [i, value] of ["-3", '"180"', "{坏", "null"].entries()) {
+      await raw.setting.upsert({ where: { key: 沟通音频保留天键 }, update: { value }, create: { key: 沟通音频保留天键, value } });
+      invalidateSettingsCache();
+      const r = await 一条("沟通", { ...存过(10 + i), endedAt: new Date(定钟 - 400 * 天) }), 点 = await 一条("点评", { status: "已发出", transcript: "x", createdAt: new Date(定钟 - 181 * 天) });
+      警告.mockClear();
+      await 清理一轮({ 现在: 定钟 });
+      expect([value, await 读沟通音频保留天(), fs.existsSync(r.dir), (await 行(r.id)).audioPurgedAt, fs.existsSync(点.dir)]).toEqual([value, null, true, null, false]);
+      expect(警告.mock.calls.flat().join("\n")).toContain("保留天数");
+    }
+    const 读错 = vi.spyOn(设置, "设置原值们").mockRejectedValue(new Error("读不出"));
+    expect(await 读沟通音频保留天()).toBeNull();
+    读错.mockRestore();
+    expect(await 设沟通音频保留天(老板, 7)).toEqual({ ok: true });
+    await 清理一轮({ 现在: 定钟 });
+    expect(await raw.entCoachRecording.count({ where: { purpose: "沟通", audioPurgedAt: null } })).toBe(0);
+    警告.mockRestore();
   });
 });
 
@@ -199,6 +217,18 @@ describe("纪要", () => {
     await 整理一轮({ 现在: 定钟 });
     expect(await 行(id)).toMatchObject({ status: "整理失败" });
     expect((await 行(id)).error).toContain("40,000");
+    expect(模型.提示).toHaveLength(0);
+    const [n] = await raw.entNotice.findMany({ where: { userId: 老板.id } });
+    expect(n.body).toContain("自己写");
+    expect(n.body).not.toContain("重试");
+  });
+  it("一人一句很短的对话：「说话人 N」不算字数，不到 50 字不调模型（录音、贴的都一样）", async () => {
+    await 拨(false, true);
+    const 短 = Array.from({ length: 12 }, (_, i) => `说话人 ${(i % 2) + 1}：嗯好`);
+    const { id } = await 一条("沟通", { status: "整理中", transcript: 短.map((x, i) => `(00:${String(i + 10)}) ${x}`).join("\n") });
+    await 整理一轮({ 现在: 定钟 });
+    expect(await 行(id)).toMatchObject({ status: "待确认", draftBody: null });
+    expect(await 贴纪要整理(甲, { projectId: 项目, 文: 短.join("\n") })).toMatchObject({ ok: false, error: expect.stringContaining("内容太短") });
     expect(模型.提示).toHaveLength(0);
   });
   it("贴纪要：5,001 字、40,000 字整段都进提示词，40,001 字明说超了，不到 50 字不调模型", async () => {

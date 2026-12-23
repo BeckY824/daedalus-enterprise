@@ -1085,7 +1085,7 @@ export async function 录音没整理成通知(authorId: string, r: { id: string
     await notify([authorId], {
       kind: "录音",
       title: `你在项目「${p?.name ?? "（项目不在了）"}」交的${录音叫法(r)}没整理成`,
-      body: `${话.slice(0, 120)}。${r.purpose === "沟通" ? "到「新建沟通」里打开这条草稿，可以重试，也可以自己写" : "到项目详情「沟通记录」卡顶上的录音草稿里点「重试整理」，或者删掉重新传"}`,
+      body: `${话.slice(0, 120)}。${r.purpose === "沟通" ? `到「新建沟通」里打开这条草稿${话.endsWith("请看着文字自己写") ? "" : "，可以重试，也可以自己写"}` : "到项目详情「沟通记录」卡顶上的录音草稿里点「重试整理」，或者删掉重新传"}`,
       link: `/projects/${r.projectId}`,
       key: `coach-rec-fail:${r.id}:${分钟()}`,
     });

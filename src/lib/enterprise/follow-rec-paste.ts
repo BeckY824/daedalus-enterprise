@@ -4,8 +4,8 @@
  */
 import { recordAiUse } from "@/lib/ai-usage";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
-import { AI沟通纪要, 纪要字数上限, 太长话, 太长错 } from "./follow-rec-summary";
-import { 回的不对错, 正文字数, 最少可总结字数 } from "./coach-rec-summary";
+import { AI沟通纪要, 纪要字数上限, 太长话, 太长错, 纪要正文字数 } from "./follow-rec-summary";
+import { 回的不对错, 最少可总结字数 } from "./coach-rec-summary";
 import { 不能录沟通话, 沟通录音开着, 沟通录音没开放话 } from "./follow-rec";
 import { 读组织 } from "./org";
 import { 正在切换视图 } from "./view-as";
@@ -20,7 +20,7 @@ export async function 贴纪要整理(me: 人, 输入: { projectId?: unknown; �
   if (不能) return 不(不能.replace("，录不了音", ""));
   const 文 = typeof 输入.文 === "string" ? 输入.文.trim() : "";
   if (文.length > 纪要字数上限) return 不(`${太长话("会议纪要")}，请删短一些或分两次贴`);
-  if (正文字数(文) < 最少可总结字数) return 不(`内容太短（不到 ${最少可总结字数} 字），请直接写进沟通内容`);
+  if (纪要正文字数(文) < 最少可总结字数) return 不(`内容太短（不到 ${最少可总结字数} 字），请直接写进沟通内容`);
   const 等 = consumeUserAiQuota(me);
   if (等 !== null) return 不(`操作太频繁，${等} 秒后再试`);
   const 记 = () => recordAiUse(me, "followSum", "会议纪要整理", 输入.projectId as string).catch(() => {});

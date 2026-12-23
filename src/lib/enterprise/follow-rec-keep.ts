@@ -3,7 +3,7 @@
  * 改了只影响还没删的（清理一轮 每次现读）。录音点评仍是 coach-rec.ts 音频保留天。
  */
 import { recordAudit, type Actor } from "@/lib/audit";
-import { getSetting, setSetting } from "@/lib/settings";
+import { setSetting, 设置原值们 } from "@/lib/settings";
 import { 权限组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
 import { 企业版 } from "./switch";
@@ -14,9 +14,18 @@ export const 默认沟通音频保留天 = 7;
 export const 最长沟通音频保留天 = 180;
 const 天数对 = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 最长沟通音频保留天;
 
-export async function 读沟通音频保留天(): Promise<number> {
-  const v = await getSetting<unknown>(沟通音频保留天键);
-  return 天数对(v) ? v : 默认沟通音频保留天;
+/** 没设过 = 默认 7；存的值不对、或者读不出 = null 并记警告：调用方一律不删（删了找不回来，不能猜成 7） */
+export async function 读沟通音频保留天(): Promise<number | null> {
+  try {
+    const 原 = (await 设置原值们([沟通音频保留天键])).get(沟通音频保留天键);
+    if (原 === undefined) return 默认沟通音频保留天;
+    const v = JSON.parse(原) as unknown;
+    if (天数对(v)) return v;
+    console.warn("[沟通录音] 保留天数的设置值不对，声音先不删，请系统管理员重设");
+  } catch (e) {
+    console.warn(`[沟通录音] 保留天数读不出，声音先不删：${e instanceof Error ? e.message.slice(0, 200) : e}`);
+  }
+  return null;
 }
 
 /** 系统管理员改天数（切换视图时不能改） */

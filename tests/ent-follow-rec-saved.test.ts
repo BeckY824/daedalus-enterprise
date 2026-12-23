@@ -224,7 +224,7 @@ describe("谁能听、看文字（跟沟通附件一样）", () => {
     当("乙");
     expect(await 听码(草)).toBe(200);
     当("甲");
-    expect(await 听码(草)).toBe(403);
+    expect(await 听码(草)).toBe(404);
   });
 });
 
@@ -330,6 +330,8 @@ const 设规则 = async (x: Record<string, unknown>) => {
 const 客户of = async (p = 项目) => (await raw.project.findUniqueOrThrow({ where: { id: p } })).customerId;
 /** 客户放进公海前要有一个对的号 */
 const 补联系人 = async () => { await raw.contact.create({ data: { name: "编造联系人", phone: "13800001111", customerId: await 客户of(), isPrimary: true } }); };
+/** 快进超过 7 天的用例：声音留 180 天，免得被正常到期删掉、看不出是不是误删 */
+const 留半年 = async () => { await raw.setting.upsert({ where: { key: "enterprise.followRec.keepDays" }, update: { value: "180" }, create: { key: "enterprise.followRec.keepDays", value: "180" } }); invalidateSettingsCache(); };
 /** 清理跑一轮之后，行没标删、声音没删、文件还在 */
 async function 都在(id: string) {
   await 清理一轮();
@@ -346,6 +348,7 @@ describe("走真实入口：已保存的录音都在（验收 5）", () => {
     const 草 = await 待确认一条();
     // 存好以后再开超时回收：开着时记沟通要填下一步时间
     await 设规则({ 超时回收: { ...默认组织规则.超时回收, 开: true, 起算日: null, 节点天数: { 线索验证: 3 }, 外贸节点天数: { 线索验证: 3 } }, 三态: { ...默认组织规则.三态, 开: false } });
+    await 留半年();
     快进(10 * 天);
     expect(await 夜里扫超时(new Date())).toBeGreaterThan(0);
     expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).pooledAt).toBeInstanceOf(Date);
@@ -510,6 +513,7 @@ describe("彻底删沟通的三条路都走真实入口（验收 8）", () => {
     const { id, fid } = await 存好一条();
     当("老板");
     expect(await 作(async () => deleteFollowUp(fid, await 客户of()))).toMatchObject({ ok: true });
+    await 留半年();
     快进(29 * 天);
     await 清过期(new Date());
     await 都在(id);

@@ -263,7 +263,7 @@ describe("保存前后", () => {
     expect((await 看(id)).status).toBe(200);
     for (const r of ["组长", "老板", "组员"] as const) {
       当(r);
-      expect([r, (await 看(id)).status, (await 听(id)).status, (await 弃(id)).status, (await 存(id)).ok]).toEqual([r, 404, 403, 404, false]);
+      expect([r, (await 看(id)).status, (await 听(id)).status, (await 弃(id)).status, (await 存(id)).ok]).toEqual([r, 404, 404, 404, false]);
     }
     expect(await raw.followUp.count()).toBe(0);
     当("老板");
@@ -278,7 +278,7 @@ describe("保存前后", () => {
     const id = await 待确认一条("组员");
     await raw.entCoachRecording.update({ where: { id }, data: { status: "已发出" } });
     当("甲");
-    expect((await 听(id)).status).toBe(403);
+    expect((await 听(id)).status).toBe(404);
   });
   it("保存：沟通写上、录音已发出并挂上这条；再存一次拒", async () => {
     const id = await 待确认一条();
