@@ -102,7 +102,7 @@ jobs:
             echo "mode=full" >> "$GITHUB_OUTPUT"; echo "PR 全套（标签 full-ci 或 hotfix/ 分支）：单测不筛、E2E 不提前停，和推 main 一样"
             scope=全套; echo "CI范围=${scope} 测试代码树=${tree}"; exit 0
           fi
-          node scripts/ci/related-tests.mjs select --base "$(git merge-base FETCH_HEAD HEAD)" --shards 10
+          node scripts/ci/related-tests.mjs select --base "$(git merge-base FETCH_HEAD HEAD)" --shards 12
           if grep -q '^mode=full$' "$GITHUB_OUTPUT"; then scope=单测全套; else scope=牵连; fi
           echo "CI范围=${scope} 测试代码树=${tree}"
 
@@ -110,15 +110,17 @@ jobs:
     # 11-17：4 片各 10–14 分钟，是 CI 关键路径；仓库公开、runner 免费，拆成 8 片
     # 12-06：vitest 自带 --shard 按文件哈希切、不看耗时（12 轮实测各片中位 687～1148 秒，最长 1498），改成 10 片、
     # 按 scripts/ci/unit-timing.json 的逐文件实测秒数均分（scripts/ci/unit-shards.mjs，每片自己算、结果一致），各片估算同为 ~590 秒
+    # 12-23：用例涨到两千多份，按 12-09 的旧表分，各片实际 19–42 分钟。换成最近 5 轮的中位数、每个文件另计 2 秒启动，改 12 片，估各 ~23 分钟。
+    # 同时最多 20 台：再多切，E2E / 排版就得等单测让出机器，总时间反而变长（估 10 / 12 / 14 / 16 片约 31 / 27 / 31 / 31 分钟）
     # PR 相关模式下每片只跑分给它的那几个用例，分不到的直接通过（job 名不变，聚合 job 照旧看 needs.unit.result）
-    name: 单元测试 ${{ matrix.shard }}/10
+    name: 单元测试 ${{ matrix.shard }}/12
     needs: select
     # 钉 24.04：ubuntu-latest 2026-10-28 起逐步换成 26.04，Playwright 1.56 在上面装不了 chromium，整片挂
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - id: scope
         name: 这片跑什么
@@ -128,7 +130,7 @@ jobs:
         run: |
           if [ "$MODE" != related ]; then
             # 全套：按实测耗时分的这一片（要 checkout 后才有脚本，所以这里只记片号，文件清单在下面「算这片的文件」一步出）
-            echo "run=true" >> "$GITHUB_OUTPUT"; echo "args=" >> "$GITHUB_OUTPUT"; echo "全套：第 ${{ matrix.shard }}/10 片（按实测耗时分）"; exit 0
+            echo "run=true" >> "$GITHUB_OUTPUT"; echo "args=" >> "$GITHUB_OUTPUT"; echo "全套：第 ${{ matrix.shard }}/12 片（按实测耗时分）"; exit 0
           fi
           files=$(echo "$SHARDS" | jq -r '.[${{ matrix.shard }} - 1][]?' | tr '\n' ' ')
           if [ -z "$files" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; echo "相关模式：这片没分到用例，直接通过"; exit 0; fi
@@ -150,7 +152,7 @@ jobs:
         env:
           ARGS: ${{ steps.scope.outputs.args }}
         run: |
-          if [ -z "$ARGS" ]; then ARGS=$(node scripts/ci/unit-shards.mjs ${{ matrix.shard }} 10); fi
+          if [ -z "$ARGS" ]; then ARGS=$(node scripts/ci/unit-shards.mjs ${{ matrix.shard }} 12); fi
           echo "args=$ARGS" >> "$GITHUB_OUTPUT"
       # 装依赖断网（Prisma 引擎下载 ECONNRESET，10-28 #47 后 main 红过）重试 2 次，别整轮重跑
       - if: steps.scope.outputs.run == 'true'
@@ -200,6 +202,17 @@ jobs:
           path: test-results/vitest-timing-${{ matrix.shard }}.json
           retention-days: 14
 
+  # 同时最多 20 台机器，先进队的先拿。单测最长，要等「单测范围」出结果才进队，以前 E2E / 排版先把机器占满，
+  # 单测有一半的片要多等 5–9 分钟，整轮就晚这么多。这个任务和单测同时进队、几秒跑完，E2E / 排版等它，就排在单测后面。
+  # 只排先后：不看测试结果；「单测范围」红了 E2E / 排版也照跑（!cancelled()），和以前一样
+  unit-first:
+    name: 单测先排队
+    needs: select
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "单测各片已进队，E2E / 排版接着排"
+
   check:
     name: 类型 / 代码检查 / 单元测试
     needs: [lint, unit]
@@ -213,6 +226,8 @@ jobs:
 
   e2e-web-ent:
     name: E2E 网页·企业版开 ${{ matrix.shard }}/6
+    needs: unit-first
+    if: ${{ !cancelled() }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -271,6 +286,8 @@ jobs:
 
   e2e-ent-flow:
     name: E2E 企业版主流程 ${{ matrix.shard }}/3
+    needs: unit-first
+    if: ${{ !cancelled() }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
     env:
       NODE_OPTIONS: --max-old-space-size=8192
@@ -319,6 +336,8 @@ jobs:
 
   e2e-layout:
     name: 排版闸门 ${{ matrix.shard }}/3
+    needs: unit-first
+    if: ${{ !cancelled() }}
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
     env:
       NODE_OPTIONS: --max-old-space-size=8192

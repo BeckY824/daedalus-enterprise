@@ -24,14 +24,26 @@ describe("ci.yml 分片守卫", () => {
     expect([...各片].sort()).toEqual(全集);
   });
 
-  it("单测片数 10 的四处写死一致（matrix、job 名、select --shards、unit-shards.mjs）", () => {
+  it("单测片数 12 的四处写死一致（matrix、job 名、select --shards、unit-shards.mjs）", () => {
     const unit = wf.jobs.unit;
     const n = unit.strategy.matrix.shard.length;
+    expect(n).toBe(12);
     expect(unit.strategy.matrix.shard).toEqual(Array.from({ length: n }, (_, i) => i + 1));
     expect(unit.name).toContain(`/${n}`);
     expect(/单元测试 \$\{\{ matrix\.shard \}\}\/(\d+)/.exec(unit.name)?.[1]).toBe(String(n));
     expect([...原文.matchAll(/related-tests\.mjs select [^\n]*--shards (\d+)/g)].map((m) => m[1])).toEqual([String(n)]);
     expect([...原文.matchAll(/unit-shards\.mjs \$\{\{ matrix\.shard \}\} (\d+)/g)].map((m) => m[1])).toEqual([String(n)]);
+  });
+
+  it("单测先拿机器：E2E / 排版只等「单测先排队」，它不看测试结果；速度闸门不排在后面", () => {
+    const 先排 = wf.jobs["unit-first"];
+    expect(先排.needs).toBe(wf.jobs.unit.needs);
+    expect(先排.if).toBe("${{ !cancelled() }}");
+    for (const j of ["e2e-web-ent", "e2e-ent-flow", "e2e-layout"]) {
+      expect(wf.jobs[j].needs, j).toBe("unit-first");
+      expect(wf.jobs[j].if, j).toBe("${{ !cancelled() }}"); // 单测范围红了也照跑，别被跳过
+    }
+    for (const j of ["lint", "perf", "perf-b", "gitleaks"]) expect(wf.jobs[j].needs, j).toBeUndefined();
   });
 
   it("速度闸门 B：第一台恒绿并给出 red，重测 job 只在 red 时跑，E2E 汇总认三个 job，线都是 400", () => {
