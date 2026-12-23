@@ -160,16 +160,18 @@ for (const w of [1024, 1280, 1366, 390]) {
 }
 
 // UI-08 起 1366 默认列按屏宽缩进一屏、表格不再横滚（渐隐按「右边还能滚才出」本就不出）；测渐隐样子用更窄的 1024（表格仍有横滚）
-it("L-新9：钉住列边上的渐隐 = 底色淡出、宽 24（--edge-fade），不再贴边压一道墨色；右边还能滚时才出（1024 宽，表格有横滚）", async () => {
+it("L-新9：钉住列边上的渐隐 = 底色淡出、宽 24（--edge-fade），不再贴边压一道墨色；滚过去了才出（1024 宽，表格有横滚；放不下时操作列不钉右，量左边钉住的客户名，T-0909）", async () => {
   const { page, errors } = await 开列表(1024);
   try {
-    const 渐隐 = await page.locator("tbody .ant-table-cell-fix-end").first().evaluate((el) => {
+    expect(await page.locator("tbody .ant-table-cell-fix-end").count()).toBe(0);
+    await page.locator(".ant-table-content").first().evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    const 渐隐 = await page.locator("tbody .dl-col-name.ant-table-cell-fix-start").first().evaluate((el) => {
       const s = getComputedStyle(el, "::after"); return { 宽: s.width, 底: s.backgroundImage };
     });
     expect(渐隐.宽).toBe("24px");
     // 两头：一头是格子底色（白），一头透明；没有混进墨色的那一档
-    expect(渐隐.底).toMatch(/^linear-gradient\(to left, rgb\(255, 255, 255\), rgba\(0, 0, 0, 0\)\)$/);
-    await expect.poll(() => page.locator("tbody .ant-table-cell-fix-end").first().evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("1");
+    expect(渐隐.底).toMatch(/^linear-gradient\(to right, rgb\(255, 255, 255\), rgba\(0, 0, 0, 0\)\)$/);
+    await expect.poll(() => page.locator("tbody .dl-col-name.ant-table-cell-fix-start").first().evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("1");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -180,7 +182,7 @@ it("L-新9（UI-08）：1366 默认列不横滚——表格容器无横向溢出
     const r = await page.locator(".ant-table-content, .ant-table-body").first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(r).toBe(true);
     expect(await 页横滚(page)).toBe(false);
-    expect(await page.locator("tbody .ant-table-cell-fix-end").first().evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("0");
+    expect(await page.locator("tbody :is(.ant-table-cell-fix-start, .ant-table-cell-fix-end)").evaluateAll((els) => els.filter((el) => getComputedStyle(el, "::after").opacity !== "0").length)).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

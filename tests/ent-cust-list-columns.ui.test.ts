@@ -92,7 +92,7 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = await page.locator("thead th").allInnerTexts();
       const 名位 = 头.findIndex((t) => t.trim() === "客户");
-      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(w === 1024 ? ["客户", "编号", "最近跟进", "当前节点"] : ["客户", "编号", "当前节点", "项目数"]); // 1024 放不下，「最近跟进」挪到编号后面（T-0909）
+      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(w === 1024 ? ["客户", "编号", "最近跟进", "操作"] : ["客户", "编号", "当前节点", "项目数"]); // 1024 放不下，「最近跟进」和操作挪到编号后面（T-0909）
       // 客户编号（11-17 客户抬头 PR-1）：默认显示（可收起）、紧跟客户名；NO. + 5 位、过了 99999 的 6 位都一行放全不截；还没编号的写短号
       const 号 = await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].map((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td);
@@ -150,7 +150,7 @@ it("三态开着：回收状态列紧跟当前节点（项目数默认收起）�
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = (await page.locator("thead th").allInnerTexts()).map((t) => t.trim());
       const 名位 = 头.indexOf("客户");
-      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(w === 1024 ? ["客户", "编号", "最近跟进", "当前节点", "回收状态"] : ["客户", "编号", "当前节点", "回收状态", "客户状态"]); // 1024 放不下，「最近跟进」挪到编号后面（T-0909）
+      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(w === 1024 ? ["客户", "编号", "最近跟进", "操作", "当前节点"] : ["客户", "编号", "当前节点", "回收状态", "客户状态"]); // 1024 放不下，「最近跟进」挪到编号后面（T-0909）
       // 三态开着列收窄了，编号照样一行放全（含 6 位的 NO.123456）
       expect(await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].every((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td), r = document.createRange(); r.selectNodeContents(td);
@@ -217,10 +217,11 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
       }, 到);
       const 右 = await 量("右");
       expect(右.截了的头, `宽 ${w} 表头不截`).toEqual([]);
-      expect(右.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(右.操作左 + 0.5);
+      const 放不下 = 右.头.at(-1) !== "最近跟进"; // 按列定义判断放不下时「最近跟进」和操作挪到编号后面、操作不钉右（T-0909）
+      if (w === 1024) expect(放不下).toBe(true);
+      if (!放不下) expect(右.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(右.操作左 + 0.5);
       // 11-17 PR-1：多了默认显示的「编号」；「预计签约」三态开着默认收进「列」（腾位置给编号）；
       // PR #384：「联系电话」默认显示、紧跟编号，三态开着「项目数」默认收进「列」（用户定方案 A）
-      const 放不下 = 右.内宽 > 右.框宽 + 1; // 放不下时「最近跟进」挪到编号后面（T-0909）
       if (三) expect(右.头, `宽 ${w}`).toEqual(["客户", "编号", ...(放不下 ? ["最近跟进"] : []), "联系电话", "当前节点", "回收状态", "客户状态", "级别", "国家", "负责人", ...(放不下 ? [] : ["最近跟进"])]);
       // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表内横滚；1280 内部横滚不超过 300，1366 不超过 210，滚到最左时客户 / 编号 / 联系电话整列看得见
       if (三 && w === 1366) expect(右.内宽 - 右.框宽, `宽 ${w} 内部横滚不超过 210`).toBeLessThanOrEqual(210);
@@ -342,8 +343,10 @@ it("这一页没人填国家：「国家」一列照摆、每格「—」；三�
       expect(量.列, `宽 ${w} 有国家一列`).toBeGreaterThan(0);
       expect(量.格, `宽 ${w}`).toEqual(["—", "—", "—"]);
       expect(量.高, `宽 ${w} 每格一行`).toBeLessThanOrEqual(60);
-      expect(量.末, `宽 ${w}`).toBe(量.内宽 > 量.框宽 + 1 ? "负责人" : "最近跟进"); // 放不下时「最近跟进」挪到编号后面（T-0909）
-      expect(量.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(量.操作左 + 0.5);
+      const 挪了 = 量.操作左 < 量.末右; // 放不下时「最近跟进」和操作挪到编号后面（T-0909）
+      if (量.内宽 > 量.框宽 + 1) expect(挪了, `宽 ${w} 横滚时一定挪了`).toBe(true);
+      expect(量.末, `宽 ${w}`).toBe(挪了 ? "负责人" : "最近跟进");
+      if (!挪了) expect(量.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(量.操作左 + 0.5);
       // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表格内横滚（不压窄列、不藏列）；1280 内部横滚不超过 300，页面本身不撑出
       if (三 && w === 1280) expect(量.内宽 - 量.框宽, `宽 ${w} 内部横滚不超过 300`).toBeLessThanOrEqual(300);
       expect(量.页宽, `宽 ${w} 页面不横向撑出`).toBeLessThanOrEqual(w);
@@ -1413,7 +1416,8 @@ for (const w of [1024, 1280, 1440]) for (const 公海 of [false, true])
       expect(量.盖住).toEqual([]);
       expect(量.页横滚).toBeLessThanOrEqual(0);
       if (公海) expect(量.操作露出差, "领取不横滚就看得见").toBeGreaterThanOrEqual(-1);
-      if (量.横滚 <= 1) expect(量.右钉, "放得下时操作列照旧钉右").toBe(1);
+      expect(量.右钉, "没挪时操作列照旧钉右，挪了不钉").toBe(量.头.at(-1) === "操作" ? 1 : 0);
+      if (量.横滚 > 1) expect(量.右钉, "横滚时不钉").toBe(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
