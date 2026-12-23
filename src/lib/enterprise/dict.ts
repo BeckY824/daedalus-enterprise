@@ -14,7 +14,7 @@ import type { EntDictItem, Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 旧占位词 } from "@/lib/empty-value";
 import { 挡改设置 } from "./edit-perm";
-import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 是保留回收原因, 保留回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
+import { 去撤掉的, 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 是保留回收原因, 保留回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
 import { 分配谁能用key, 规整分配谁能用, 能用分配方式, 谁能用的话, type 分配谁能用配置 } from "./assign-use";
 import { 读组织 } from "./org";
 import { 没设业务角色, 没业务角色不能新建话 } from "./permissions";
@@ -51,10 +51,6 @@ async function 建了就算(建: PromiseLike<unknown>) {
     if ((e as { code?: string })?.code !== "P2002") throw e;
   }
 }
-
-/** 上线过又整类撤掉的默认项（号码类型 8 号，用户 12-23）：老库里可能已经补进去了，读出来就当没有，设置页、下拉都不给 */
-const 撤掉的默认项: ReadonlySet<string> = new Set(["dict-contactKind-8"]);
-const 去撤掉的 = (行们: EntDictItem[]) => 行们.filter((x) => !撤掉的默认项.has(x.id));
 
 /** 一类的选项：按排序列出（停用的也列，界面自己挑）；这一类一行都没有就先建默认的 */
 export async function 企业字典(kind: 字典种类, db: Prisma.TransactionClient = prisma): Promise<EntDictItem[]> {

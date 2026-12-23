@@ -20,8 +20,7 @@ import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
 import { 有效线索节点, 建档不能过线索验证 } from "../project/stage-gates";
 import { 是项目卡, buildProjectProposal, 项目卡缺, 描述项目卡, type 项目卡, type 项目卡Kind } from "./project-proposals";
 import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "../enterprise/customer-v2";
-import { 内置号码叫法 } from "../enterprise/dict-kinds";
-import { 像账号名, 要手机号话 } from "../enterprise/at-name";
+import { 内置号码叫法 } from "../enterprise/dict-kinds"; import { 建档不收, 要手机号话 } from "../enterprise/at-name";
 import { 认出备注里的号码 } from "../enterprise/remark-numbers";
 import { 没国家认得出 } from "../enterprise/cn-place";
 import { 对得上的方式 } from "../follow-method";
@@ -197,10 +196,8 @@ function 收联系方式(args: Record<string, unknown>): { ok: true; 行们?: �
   for (const x of 原) {
     const o = (x ?? {}) as Record<string, unknown>;
     const value = str(o.value ?? o.号码, 号码上限);
-    const 类 = o.kind ?? o.type ?? o.类型;
-    const kind = 认号码种类名(类);
-    // 手机、座机、传真、WhatsApp 格里给的是账号名（@xxx）：不收，让人先去要手机号（用户 12-23）
-    if (value && (kind ? ["phone", "landline", "fax"].includes(kind) && 像账号名(value) : /^(?:whatsapp|wa).*(?:用户名|账号|username)/i.test(String(类 ?? "").trim()))) return { ok: false, error: 要手机号话 };
+    const 类 = o.kind ?? o.type ?? o.类型, kind = 认号码种类名(类);
+    if (建档不收(kind, 类, value)) return { ok: false, error: 要手机号话 };
     if (!kind) {
       if (!value && !类) continue;
       return { ok: false, error: `号码类型「${String(类 ?? "")}」不认得，只能是：${线索号码种类.map((k) => k.名).join("/")}` };

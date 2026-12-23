@@ -35,3 +35,7 @@ export function 拆出账号名(v: string): { 名们: string[]; 余: string } | 
   const 段 = 剩.split(/[,;/、\n]+/).map((x) => x.replace(/^[\s)]+|[\s(]+$/g, "")).filter(Boolean);
   return { 名们, 余: 段.join(" / ") };
 }
+
+/** X³ 建档：手机、座机、传真里给的是账号名，或者类型直接写成「WhatsApp 账号 / 用户名」的，不收（kind = 认出的种类，没认出 null） */
+export const 建档不收 = (kind: string | null, 类: unknown, value: string): boolean =>
+  !!value && (kind ? ["phone", "landline", "fax"].includes(kind) && 像账号名(value) : /^(?:whatsapp|wa).*(?:用户名|账号|username)/i.test(String(类 ?? "").trim()));

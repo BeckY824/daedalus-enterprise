@@ -315,3 +315,7 @@ export const 保留回收原因 = "导入时没有负责人";
 export const 保留回收原因话 = `「${保留回收原因}」是导入放进公海时系统自己写的原因，回收原因里不能用这个名字，换个说法`;
 export const 是保留回收原因 = (v: string | null | undefined): boolean => !!v && v.trim() === 保留回收原因;
 export const 是已撤回收原因 = (v: string | null | undefined): boolean => !!v && (v === 已撤回收原因 || v.startsWith(`${已撤回收原因}：`));
+
+/** 上线过又整类撤掉的默认项（号码类型 8 号，用户 12-23）：老库里可能已经补进去了，读出来就当没有，设置页、下拉都不给 */
+const 撤掉的默认项: ReadonlySet<string> = new Set(["dict-contactKind-8"]);
+export const 去撤掉的 = <T extends { id: string }>(行们: T[]): T[] => 行们.filter((x) => !撤掉的默认项.has(x.id));
