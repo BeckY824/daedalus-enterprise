@@ -21,8 +21,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 市场成员key } from "@/lib/enterprise/market";
 import { 北京日 } from "./helpers/beijing-date";
 
-/** 第 n 天（YYYY-MM-DD）：从跑测试那刻往前 10 天起数，不写死日历日期 */
-const 起点 = Date.now() - 10 * 86400e3;
+/** 第 n 天（YYYY-MM-DD）：从一个固定时刻起数，和今天无关，期望值按它推算 */
+const 起点 = 1_700_000_000_000;
 const 日 = (n: number) => 北京日(new Date(起点 + n * 86400e3));
 
 let 主管: string, 小市: string, 小王: string;
