@@ -42,7 +42,8 @@ import { 销售初判 } from "@/lib/project/lead-verify";
 import { 创建人代判, 通知键头 } from "@/lib/project/lead-verify-creator";
 import { 单已合并, 项目单 } from "@/lib/enterprise/merge-kinds";
 import { 需附件的无效原因, 无效要附件话 } from "@/lib/enterprise/invalid-attach-texts";
-import { 我能代判的, 有在等的代判句 } from "@/lib/project/lead-verify-proxy-list";
+import { 只读SQL } from "@/lib/read-pool";
+import { 我能代判的, 有在等的代判句, 代判键段 } from "@/lib/project/lead-verify-proxy-list";
 import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key, 初判计时生效key, 九十拍生效key, 补发生效key } from "@/lib/project/lead-verify-timeout";
 
 const 日加 = (日: string, n: number) => 北京日(new Date(Date.parse(`${日}T12:00:00+08:00`) + n * 86400e3));
@@ -243,8 +244,9 @@ describe("P-线索-07 / 08 我能代判的：看不到项目的代判人", () =>
     expect(有.查项目).toBeGreaterThan(0); // 对照：真查了这里认得出
     await prisma.project.update({ where: { id }, data: { result: "lost" } });
     expect(await 列并数(系统管)).toEqual({ 们: [], 还有: false, 查项目: 0 });
-    const 计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN ${有在等的代判句}`, ":90", 验证时限通知种类, "repeat-inquiry")).map((r) => r.detail).join("\n");
+    const 计划 = (await prisma.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN ${有在等的代判句}`, ...代判键段, ":90", 验证时限通知种类, "repeat-inquiry")).map((r) => r.detail).join("\n");
     expect(计划).toMatch(/SEARCH n USING .*INDEX EntNotice_userId_dedupeKey_key \(userId=\? AND dedupeKey>\? AND dedupeKey<\?\)/);
     expect(计划).toMatch(/SEARCH p USING .*\(id=\?\)/);
+    expect(只读SQL(有在等的代判句)).toBe(true); // 走只读通道，不排唯一的写连接
   });
 });
