@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 企业版 } from "@/lib/enterprise/switch";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import type { 换负责人记录 } from "@/lib/owner-log";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -99,7 +100,7 @@ export async function 记客户放回人(tx: Pick<Prisma.TransactionClient, "cus
     // 看全部：限定层回避条件会挡住刚进公海的客户（回避认列，不再过上限退回按留痕），0 行不报错
     for (const 段 of 分片(ids)) {
       const 改 = await 看全部(() => tx.customer.updateMany({ where: { id: { in: 段 } }, data: { poolPrevOwnerId: 人 } }));
-      if (改.count !== 段.length) throw new Error(`记客户放回人：应改 ${段.length} 行，实际 ${改.count} 行（整笔回滚）`);
+      if (改.count !== 段.length) throw new Error(`记客户${企业版() ? "退回" : "放回"}人：应改 ${段.length} 行，实际 ${改.count} 行（整笔回滚）`);
     }
   }
 }

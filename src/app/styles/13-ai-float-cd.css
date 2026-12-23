@@ -241,6 +241,8 @@
 /* 挂靠申请页「重复咨询待补建」：格子一行 + 省略号（悬停 title 看全文）；弹框里的选人框占满一行；锚点跳过来时顶上留出页头 */
 .ls-ub-one { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ls-ub-full { width: 100%; }
+/* 选人框、原因框里的报错整句换行显示（「本月分满了」那句长，截了看不到该找谁）；表格行里的照旧一行 */
+.ls-ub-full .ls-row-err { max-width: none; white-space: normal; }
 #repeat-unbuilt { scroll-margin-top: 64px; }
 /* 管的那张表的操作列钉在右边（1280 宽表格比卡宽，「补建 / 不补建」不能要横滑才看得到）：右边还能往右滚时（antd 挂 cell-fix-end-shadow-show）
    操作列左边一道渐隐分隔——贴边是浅分隔线色（--line-soft，比面板深一档），看得出是一道边，再淡出到透明，滑到底下的字是淡出去的；

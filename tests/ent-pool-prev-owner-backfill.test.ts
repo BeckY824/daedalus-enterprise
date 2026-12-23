@@ -352,9 +352,9 @@ describe("E-462 去掉导入写的：导入批次窗口内的 pool-release 不�
     const 应写 = new Map(计划.客户.map((r) => [r.id, r.应写]));
     const 来源 = new Map(计划.客户.map((r) => [r.id, r.来源]));
     expect(应写.get(纯导入)).toBeNull();
-    expect(来源.get(纯导入)).toBe("导入批次建的，没有员工放回留痕");
+    expect(来源.get(纯导入)).toBe("导入批次建的，没有员工退回留痕");
     expect(应写.get(导入后员工放回)).toBe(乙);
-    expect(来源.get(导入后员工放回)).toBe("不挂占位，去掉导入写的之后的最近放回");
+    expect(来源.get(导入后员工放回)).toBe("不挂占位，去掉导入写的之后的最近退回");
     expect(应写.get(窗内留痕被盖住)).toBeNull();
     expect(应写.get(起边界)).toBeNull();
     expect(应写.get(起外)).toBe(导入号);

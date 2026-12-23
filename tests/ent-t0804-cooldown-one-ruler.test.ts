@@ -35,11 +35,12 @@ import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { 读最近背调 } from "@/lib/research/latest";
 import { 企业客户背调 } from "@/lib/research/actions";
 import { 初始状态, 归约 } from "@/lib/research/state";
+import { 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
 
 const 现在 = new Date(1_700_013_600_000);
 const 时 = 3600_000, 天 = 24 * 时;
 const 前 = (毫秒: number) => new Date(现在.getTime() - 毫秒);
-const 收起 = "客户或项目已放回公海或被收回，90 天内不显示内容";
+const 收起 = 冷却内容不显示;
 const 原 = "t4_prev", 接 = "t4_next", 丙 = "t4_third", 上级 = "t4_boss", 管理员 = "t4_admin", 渠运 = "t4_channel";
 const 人 = (id: string) => ({ id, name: `名${id}`, email: `${id}@t`, role: id === 管理员 ? "ADMIN" : "SALES", title: "", avatar: null });
 const 以 = <T,>(id: string, 做: () => Promise<T>) => { 登录.user = 人(id); 忘掉企业版范围(); return 以谁的身份(id, 做); };

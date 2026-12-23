@@ -112,3 +112,48 @@ export function 拆出WA用户名(v: string): { 名们: string[]; 余: string } 
   const 段 = 剩.split(/[,;/、\n]+/).map((x) => x.replace(/^[\s)]+|[\s(]+$/g, "")).filter(Boolean);
   return { 名们, 余: 段.join(" / ") };
 }
+
+/** 用户名格里填的「没有」：none / unknown / 无 / - 这类，当空（T-0950） */
+const 占位词 = /^@?\s*(?:none|unknown|null|nil|n\/?a|无|没有|暂无|未知|[-—–_/\\]+)$/i;
+const 是占位词 = (v: string) => 占位词.test(全角转半角(v).trim());
+
+const 整名 = "[a-z0-9_][a-z0-9_.]*[a-z0-9_](?!\\.?[a-z0-9_+@-])";
+const 备注里名 = [
+  // 整行就是「WhatsApp：@xxx」「WhatsApp @xxx」
+  new RegExp(`^\\s*(?:whatsapp|wa)\\s*:?\\s*@\\s*(${整名})\\s*$`, "i"),
+  // 写明「WhatsApp 用户名 / 账号」：带 @ 的；没带 @ 的后面要断开（「用户名 wait for him」不算），「账号」还要有冒号
+  new RegExp(`(?<![a-z])(?:whatsapp|wa)\\s*(?:用户名|账号|帐号)${接}@\\s*(${整名})`, "i"),
+  new RegExp(`(?<![a-z])(?:whatsapp|wa)\\s*(?:用户名${接}|(?:账号|帐号)\\s*[:=是]${接})(${整名})(?=\\s*(?:$|[,;、。()/|]))`, "i"),
+];
+/** 企业版导入从备注认用户名（T-0950）：会存成联系方式，比打码用的 逐个WA用户名 认得窄；「已在 WhatsApp @同事 跟进」不算。没有回 null */
+export function 备注里WA用户名(备注: string): string | null {
+  for (const 行 of 全角转半角(备注).split(/\r?\n/)) {
+    for (const re of 备注里名) {
+      const m = re.exec(行);
+      if (!m || 是占位词(m[1])) continue;
+      const r = 验WA用户名(m[1]);
+      if (r.ok) return r.值;
+    }
+  }
+  return null;
+}
+
+/**
+ * 企业版粘贴 / Excel 导入的一格（T-0950）：认出里面的用户名，规整成存库的样子。整格是名 = 「WhatsApp 用户名」那一列，不带 @ 也认。
+ * 值们 = 认得的；错 = 头一个格式不对的说法；余 = 去掉用户名剩下的。一个像用户名的都没有回 null；占位词当空
+ */
+export function 认用户名格(v: string, 整格是名: boolean): { 值们: string[]; 错: string | null; 余: string } | null {
+  const 去 = 去WA前缀(v);
+  if (整格是名 && 是占位词(去.replace(/^\s*(?:whatsapp|wa)\s*(?:用户名|账号|帐号)?\s*[:：]?\s*/i, ""))) return { 值们: [], 错: null, 余: "" };
+  const 拆 = 拆出WA用户名(v) ?? (整格是名 || 像WA用户名(去) ? { 名们: [去], 余: "" } : null);
+  if (!拆) return null;
+  const 值们: string[] = [];
+  let 错: string | null = null;
+  for (const 名 of 拆.名们) {
+    if (是占位词(名)) continue;
+    const r = 验WA用户名(名);
+    if (r.ok) { if (!值们.includes(r.值)) 值们.push(r.值); }
+    else 错 ??= `${WA用户名叫法}「${名.trim()}」${r.因 === "认不出" ? "认不出来" : WA用户名格式话[r.因]}`;
+  }
+  return { 值们, 错, 余: 拆.余 };
+}

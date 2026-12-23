@@ -711,7 +711,7 @@ export async function 记放回人(tx: Pick<Prisma.TransactionClient, "project">
     // 看全部：限定层回避条件会挡住刚进公海的行（updateMany 加上公海回避，0 行不报错）。回避认列，包 2 不按留痕兜底
     for (const 段 of 分片(ids)) {
       const 改 = await 看全部(() => tx.project.updateMany({ where: { id: { in: 段 } }, data: { poolPrevOwnerId: 人 } }));
-      if (改.count !== 段.length) throw new Error(`记放回人：应改 ${段.length} 行，实际 ${改.count} 行（整笔回滚）`);
+      if (改.count !== 段.length) throw new Error(`记${企业版() ? "退回" : "放回"}人：应改 ${段.length} 行，实际 ${改.count} 行（整笔回滚）`);
     }
   }
 }
@@ -1116,8 +1116,8 @@ export async function 超上限n(
   const 有 = await 持有数(db, userId);
   if (有 + 进 <= 上限) return null;
   const 谁 = (await db.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "这位成员";
-  if (进 === 1) return `${谁}手上已经有 ${有} 个线索 / 商机阶段的项目，到持有上限（${上限} 个）了，先推进或放回一些再接${超了找谁话(有 + 进 - 上限)}`;
-  return `${谁}手上已经有 ${有} 个线索 / 商机阶段的项目，再接这 ${进} 个就超持有上限（${上限} 个）了，先推进或放回一些再接${超了找谁话(有 + 进 - 上限)}`;
+  if (进 === 1) return `${谁}手上已经有 ${有} 个线索 / 商机阶段的项目，到持有上限（${上限} 个）了，先推进或退回一些再接${超了找谁话(有 + 进 - 上限)}`;
+  return `${谁}手上已经有 ${有} 个线索 / 商机阶段的项目，再接这 ${进} 个就超持有上限（${上限} 个）了，先推进或退回一些再接${超了找谁话(有 + 进 - 上限)}`;
 }
 
 /**
@@ -1151,7 +1151,7 @@ export type 整批动作 = "领" | "接" | "分配" | "交接";
  */
 export function 整批超上限话(谁: string, 起: { 上限: number; 有: number }, 要: number, 动作: 整批动作 = "接", 尾?: string): string {
   const 剩 = Math.max(0, 起.上限 - 起.有);
-  return `${谁}名下现在有 ${起.有} 个线索 / 商机阶段的项目，持有上限 ${起.上限} 个，这次要${动作} ${要} 个，最多还能${动作} ${剩} 个；超了上限，${尾 ?? `这一批一个都没${动作}，先推进或放回一些，或者少选几个再${动作}`}${超了找谁话(起.有 + 要 - 起.上限)}`;
+  return `${谁}名下现在有 ${起.有} 个线索 / 商机阶段的项目，持有上限 ${起.上限} 个，这次要${动作} ${要} 个，最多还能${动作} ${剩} 个；超了上限，${尾 ?? `这一批一个都没${动作}，先推进或退回一些，或者少选几个再${动作}`}${超了找谁话(起.有 + 要 - 起.上限)}`;
 }
 
 async function 抛整批超上限(

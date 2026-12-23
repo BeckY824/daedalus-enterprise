@@ -359,7 +359,7 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
   const me = await 能办离职(id);
   if (企业版()) return 离职原地不动(me, id, 方式);
   if (!停用方式们.includes(方式)) return { ok: false as const, error: "交接方式不对，刷新再试" };
-  if (方式 === "公海" && !企业版()) return { ok: false as const, error: "放回公海交接是企业版的功能" };
+  if (方式 === "公海" && !企业版()) return { ok: false as const, error: "退回公海交接是企业版的功能" };
   // 必须在业务库转交、停用之前拒绝，不能写到一半才发现永久 OWNER 身份丢失。
   if (托管版()) {
     const t = await resolveCurrentTenant();
@@ -438,7 +438,7 @@ export async function deactivateUser(id: string, transferToId: string, 方式: �
     summary: `停用成员「${被停?.name ?? id}」，转交给「${接手?.name ?? transferToId}」：` +
       `${转走了.客户.length} 位客户、${转走了.商机.length} 个进行中商机、${转走了.计划.length + 转走了.待办.length} 条没完成的计划和待办、` +
       `${转走了.线索.length} 条线索、${转走了.渠道.length} 个渠道` + (转走了.项目.length ? `、${转走了.项目.length} 个项目` : "") +
-      (方式 === "公海" ? `；${进公海} 位客户放回公海` + (转走了.进公海项目.length ? `、${转走了.进公海项目.length} 个项目放回线索公海` : "") : "") +
+      (方式 === "公海" ? `；${进公海} 位客户退回公海` + (转走了.进公海项目.length ? `、${转走了.进公海项目.length} 个项目退回线索公海` : "") : "") +
       "（历史业绩不动）",
     // 转交时详情和开关加入前一字不差（差分测试逐字段比）；只有放进公海才多记方式和进公海的清单
     detail: 方式 === "公海"

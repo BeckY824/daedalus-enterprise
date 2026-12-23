@@ -38,7 +38,7 @@ const 段们 = [
   { 键: "判无效", 名: "判无效", 色: palette.warning },
   { 键: "项目合并", 名: "项目合并", 色: categorical.violet },
   { 键: "重复线索", 名: "重复线索", 色: categorical.pink },
-  { 键: "退回公海", 名: "放回公海", 色: palette.textFaint },
+  { 键: "退回公海", 名: "退回公海", 色: palette.textFaint },
 ] as const;
 /** 老的返回（还没带拆出的两样）当 0，不画成 NaN */
 const 段数 = (n: 线索节点格, 键: (typeof 段们)[number]["键"]) => n[键] ?? 0;
@@ -116,7 +116,7 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
       {合计 > 0 ? (
         <Chart option={option} height={(节点.length + 2) * 30 + 瀑布网格顶 + 12} />
       ) : (
-        <EmptyState title="没有线索阶段的项目" hint="新建一条线索，这里按潜客培育、后售培育、线索验证、线索推进垒出来，流失、判无效、项目合并、重复线索、放回公海也拆开看。" demo={false} />
+        <EmptyState title="没有线索阶段的项目" hint="新建一条线索，这里按潜客培育、后售培育、线索验证、线索推进垒出来，流失、判无效、项目合并、重复线索、退回公海也拆开看。" demo={false} />
       )}
     </Card>
   );

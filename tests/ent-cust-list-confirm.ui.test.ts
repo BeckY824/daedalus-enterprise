@@ -124,7 +124,7 @@ it("退回公海：后果分条、原因点选（「其他」必填）；取消�
       expect(await 框量(page, /^退回公海$/), `宽 ${w}`).toEqual(好);
       await 框(page).getByRole("button", { name: "退回公海" }).click();
       await expect.poll(() => 调(page)).toEqual([["放", ["c1", "c2"], "其他：客户已转给集团采购"]]);
-      await expect.poll(() => page.locator(".undo-bar").innerText()).toMatch(/已放回公海 2 位/);
+      await expect.poll(() => page.locator(".undo-bar").innerText()).toMatch(/已退回公海 2 位/);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }

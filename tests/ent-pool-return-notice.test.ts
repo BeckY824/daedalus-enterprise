@@ -78,7 +78,7 @@ describe("P-公海-03 客户被别人放回公海", () => {
     expect(收到).toHaveLength(1);
     expect(收到[0].title).toContain("总管某");
     expect(收到[0].title).toContain("被放回的客户");
-    expect(收到[0].title).toContain("放回了公海");
+    expect(收到[0].title).toContain("退回了公海");
     // 放回后他看不到这位客户（P-公海-04）：不给点不开的链接
     expect(收到[0].link).toBeNull();
     expect(await 通知of(总管)).toHaveLength(0);

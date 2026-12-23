@@ -197,7 +197,7 @@ describe("撤销公海领取 / 分配", () => {
     const r = 回执(await 以(乙, () => 领取([a, b])));
     await 移交成(a);
     const 撤 = await 以(乙, () => 撤销公海("领取", r.原负责人 ?? [], r.带过来, undefined, r.公海项目));
-    expect(撤).toMatchObject({ ok: true, updated: 1, unchanged: 1, 有没撤成: true, 提示: "已撤销 1 位；1 位已经发起移交，还没了结，这次没有撤销，请先撤回移交（或让接手人拒收），移交撤回后，请用「退回公海」放回去" });
+    expect(撤).toMatchObject({ ok: true, updated: 1, unchanged: 1, 有没撤成: true, 提示: "已撤销 1 位；1 位已经发起移交，还没了结，这次没有撤销，请先撤回移交（或让接手人拒收），移交撤回后，请用「退回公海」退回去" });
     expect([await 主of(a), await 挂着(a), await 在公海(a), await 在公海(b)]).toEqual([乙.id, 1, false, true]);
   });
 
@@ -206,7 +206,7 @@ describe("撤销公海领取 / 分配", () => {
     const r = 回执(await 以(总管, () => 分配公海([c], 乙.id)));
     await 移交成(c);
     const 撤 = () => 以(总管, () => 撤销公海("分配", r.原负责人 ?? [], r.带过来, 乙.id, r.公海项目));
-    expect(await 撤()).toEqual({ ok: false, error: "这位已经发起移交，还没了结，这次没有撤销，请先让分到的人（或总管理）撤回移交，或让接手人拒收，移交撤回后，请用「退回公海」放回去" });
+    expect(await 撤()).toEqual({ ok: false, error: "这位已经发起移交，还没了结，这次没有撤销，请先让分到的人（或总管理）撤回移交，或让接手人拒收，移交撤回后，请用「退回公海」退回去" });
     expect([await 主of(c), await 挂着(c), await 在公海(c)]).toEqual([乙.id, 1, false]);
     const h = await raw.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
     expect(await 以(乙, () => 撤回交接(h.id))).toMatchObject({ ok: true });
@@ -248,7 +248,7 @@ describe("撤销线索公海分配（客户整包出公海，T-0931）", () => {
     const r = await 撤();
     expect(await 在公海(x)).toEqual([false, false, false]);
     expect([await 主of(x.c), await 挂着(x.c)]).toEqual([乙.id, 1]);
-    expect(r).toEqual({ ok: false, error: "这位已经发起移交，还没了结，这次没有撤销，请先让分到的人（或总管理）撤回移交，或让接手人拒收，移交撤回后，请用「退回公海」放回去" });
+    expect(r).toEqual({ ok: false, error: "这位已经发起移交，还没了结，这次没有撤销，请先让分到的人（或总管理）撤回移交，或让接手人拒收，移交撤回后，请用「退回公海」退回去" });
     const h = await raw.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
     expect(await 以(乙, () => 撤回交接(h.id))).toMatchObject({ ok: true });
     expect(await 撤()).toMatchObject({ ok: true, updated: 1 });
@@ -262,7 +262,7 @@ describe("撤销线索公海分配（客户整包出公海，T-0931）", () => {
     expect([await 在公海(x), await 在公海(y)]).toEqual([[false, false, false], [true, true, true]]);
     expect(r).toEqual({
       ok: true, updated: 1, unchanged: 1, 有没撤成: true, 随客户没撤: 1,
-      提示: "已撤销 1 个项目；另撤销 1 位客户；1 位已经发起移交，还没了结，这次没有撤销，请先让分到的人（或总管理）撤回移交，或让接手人拒收，移交撤回后，请用「退回公海」放回去；1 个项目跟着客户一起没撤",
+      提示: "已撤销 1 个项目；另撤销 1 位客户；1 位已经发起移交，还没了结，这次没有撤销，请先让分到的人（或总管理）撤回移交，或让接手人拒收，移交撤回后，请用「退回公海」退回去；1 个项目跟着客户一起没撤",
     });
   });
 

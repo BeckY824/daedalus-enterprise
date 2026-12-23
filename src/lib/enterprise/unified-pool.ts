@@ -278,7 +278,7 @@ export type 公海筛选 = { 属性?: string; 快捷?: string; 排序?: string; 
   跟进档?: string; 跟进起?: string; 跟进止?: string };
 
 /** 小标上写的字（E-604 三） */
-export const 导入未沟通小标 = "导入后未沟通即放回";
+export const 导入未沟通小标 = "导入后未沟通即退回";
 
 export const 是公海属性 = (v: unknown): v is 公海属性 => typeof v === "string" && (公海属性们 as readonly string[]).includes(v);
 /**

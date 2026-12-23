@@ -452,7 +452,7 @@ describe("E-615 待审批期间退出超时计时、不计持有；系统管理�
   it("批准放回：每条单独兜住，照申请人身份放（以谁的身份），出错只作废这一条并重新计时", () => {
     const 源 = readFileSync("src/app/(app)/customers/pool-actions.ts", "utf8");
     expect(源).toContain("await 放一条(行)");
-    expect(源).toContain("放回时出错，没有放回");
+    expect(源).toContain("退回时出错，没有退回");
     expect(源).toContain("以谁的身份(u.id, () => 放进公海核心(");
     expect(源).toContain("以谁的身份(u.id, () => 放回公海(");
     expect(源).toMatch(/status: "已作废", note: 原因, decidedAt: new Date\(\) \}[\s\S]{0,80}驳回后重新计时\(\[行\]\)/);

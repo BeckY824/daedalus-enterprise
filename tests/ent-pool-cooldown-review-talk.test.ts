@@ -18,12 +18,13 @@ import { 有效沟通钻取of } from "@/lib/project/eff-talk-db";
 import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 最近几周 } from "@/lib/project/eff-talk";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
 
 /** 北京 12 点 */
 const 现在 = new Date("2001-06-30T04:00:00.000Z");
 const 时 = 3600_000, 天 = 24 * 时;
 const 前 = (毫秒: number) => new Date(现在.getTime() - 毫秒);
-const 收起话 = "客户或项目已放回公海或被收回，90 天内不显示内容";
+const 收起话 = 冷却内容不显示;
 const 原 = "cd_prev", 接 = "cd_next", 上级 = "cd_boss", 管理员 = "cd_admin", 市场 = "cd_market";
 
 let 序 = 0;
