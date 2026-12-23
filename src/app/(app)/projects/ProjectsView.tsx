@@ -122,7 +122,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
+  新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 代判还有, 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
   我id?: string;
@@ -168,7 +168,7 @@ export default function ProjectsView({
   /** 企业版：教练申请入组、等我批的（别的版本是空的） */
   申请们?: 申请行[];
   /** 企业版线索验证：等我复核 / 终验 / 认领的线索（别的版本是空的） */
-  待复核们?: 待复核行[];
+  待复核们?: 待复核行[]; 代判还有?: boolean;
   /** 企业版「新线索」页：只看线索阶段 */
   阶段?: "线索";
   /** 企业版「线索分配和配额」开着：页头摆「我分出去的」（新线索页；项目页筛到线索阶段时也摆） */
@@ -940,7 +940,7 @@ export default function ProjectsView({
       {/* 筛选行挪进「列表 | 看板」后（D31），列表空库时筛选行不画：那颗切换单独一行，不然回不到看板 */}
       {切换进筛选 && 看法 === "列表" && 总数 === 0 && !在筛 && <div className="cust-view-seg">{看法钮}</div>}
       <InviteInbox 邀请们={邀请们} 申请们={申请们} />
-      <VerifyInbox 们={待复核们} />
+      <VerifyInbox 们={待复核们} 还有={代判还有} />
       {新线索 && filters.f !== 待分配筛 && <AwaitAssignTodo 数据={待分配} />}
 
       <div key={看法} ref={视图包} className={换过 ? "proj-view-in" : undefined}>

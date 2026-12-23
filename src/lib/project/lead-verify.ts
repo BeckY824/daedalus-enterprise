@@ -104,7 +104,7 @@ export const 字 = (v: unknown, 上限: number) => (typeof v === "string" ? v.tr
 type 项目基 = { source?: string | null; id: string; name: string; phase: string; node: string; result: string | null; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; customerId: string };
 type 项目 = 项目基 & Pick<复核看的项目, "customer">;
 // 客户创建人：市场复核找人要它（org-core 市场复核人们 第 2 步）
-const 项目列 = { source: true, id: true, name: true, phase: true, node: true, result: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, customerId: true, customer: 市场复核要读的.customer } as const;
+export const 项目列 = { source: true, id: true, name: true, phase: true, node: true, result: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, customerId: true, customer: 市场复核要读的.customer } as const;
 export const 在验证 = (p: 项目) => p.phase === "线索" && p.node === 有效线索节点 && !p.result && !p.pooledAt;
 /** 停在潜客培育（F-079 / E-1290：线索在这里也能直接判无效——销售建的当场结束，其余送市场复核；等复核期间节点不动） */
 export const 在潜客培育 = (p: Pick<项目, "phase" | "node" | "result" | "pooledAt">) => p.phase === "线索" && 同名们(p.node).includes("潜客培育") && !p.result && !p.pooledAt;

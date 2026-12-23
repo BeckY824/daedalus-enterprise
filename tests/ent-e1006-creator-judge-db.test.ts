@@ -385,10 +385,10 @@ describe("P-线索-07 E-1006 创建人代判（库级）", () => {
       expect((await 创建人代判(市员, id, "销售初判", { 有效: true }, t90)).ok).toBe(true);
     });
 
-    it("P-线索-07 系统推节点的留痕备注带「X 代判」，验证日志照记真人；通知链接直达线索验证面板", async () => {
+    it("P-线索-07 系统推节点的留痕备注带「X 代判」，验证日志照记真人；代判通知链到「待复核的线索」、结果通知直达线索验证面板", async () => {
       const id = await 项目();
       const t90 = await 扫到90(起);
-      expect((await prisma.entNotice.findFirst({ where: { dedupeKey: { endsWith: ":90" } } }))?.link).toContain("#lead-verify");
+      expect((await prisma.entNotice.findFirst({ where: { dedupeKey: { endsWith: ":90" } } }))?.link).toBe("/projects#verify-inbox");
       expect((await 创建人代判(市员, id, "销售初判", { 有效: true }, t90)).ok).toBe(true);
       const 节点痕 = await prisma.projectNodeLog.findMany({ where: { projectId: id }, orderBy: { at: "desc" } });
       expect(节点痕[0].reason).toContain("mkt（创建人）代判");

@@ -137,6 +137,8 @@ export function 被等们(org: 组织, 步: 验证钟步, p: { ownerId: string; 
 }
 
 export const 代判键后缀 = ":90";
+/** 代判人去判的地方：项目列表页「待复核的线索」那一块（VerifyInbox 的 id） */
+export const 代判列表链接 = "/projects#verify-inbox";
 const 拒 = (error: string): 结果 => ({ ok: false, error });
 
 /**
@@ -145,9 +147,11 @@ const 拒 = (error: string): 结果 => ({ ok: false, error });
  * 项目不在了 / 读不出 = 空数组（调用方自己已核过项目在不在）
  */
 export async function 代判缺有效沟通(projectId: string): Promise<string[]> {
-  const 行 = await prisma.project.findUnique({ where: { id: projectId } });
-  if (!行) return [];
-  return 有效沟通差of(prisma, 行, await 生效组织规则())();
+  // 看全部：代判人多半看不到这个项目，按他的范围读会读不出、当成不缺（T-0899）
+  return 看全部(async () => {
+    const 行 = await prisma.project.findUnique({ where: { id: projectId } });
+    return 行 ? 有效沟通差of(prisma, 行, await 生效组织规则())() : [];
+  });
 }
 
 export type 代判选 = { 有效?: boolean; 接受?: boolean; invalidReason?: unknown; 凭证?: unknown; 说明?: unknown };
@@ -184,10 +188,11 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   const 留痕备注 = `${代判名 ? `${代判名}（${代.称}）` : 代.称}代判`;
   const 读 = 快照(v);
   let r: 结果;
+  // 推节点包 看全部：资格上面已核过，代判人（如直属市场管理）的可见范围会把这笔写当只读挡掉（T-0899）
   if (步 === "销售终验") {
     const 系统人: 谁 = { id: 系统.id, role: "ADMIN" };
     let 抢到 = false; // 改节点遇到「已在目标节点」直接回 ok、不跑同事务：没抢到这一步就不能当成代判成功
-    r = await 改节点(系统人, p.id, { phase: "线索", node: MQL合格去 }, undefined, {
+    r = await 看全部(() => 改节点(系统人, p.id, { phase: "线索", node: MQL合格去 }, undefined, {
       验证放行: true, 入口: "线索验证判定", 系统代推: true, 留痕备注,
       同事务: async (tx) => {
         if (!(await 抢这一步(tx, p.id, 读, { salesAck: "接受复核", ackedAt: 现在, verdict: "有效线索", finalResult: "有效线索", pending: null }))) return 判过了;
@@ -195,7 +200,7 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
         抢到 = true;
         return null;
       },
-    });
+    }));
     if (r.ok && !抢到) return 判过了;
   } else if (步 === "市场复核") {
     const 段 = { reviewResult: 选.有效 ? "有效" : "无效", reviewNote: 记, reviewedById: me.id, reviewedAt: 现在 };
@@ -208,7 +213,7 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   } else if (选.有效) {
     // 同销售终验：推节点和抢这一步在同一个事务里，先抢这一步再写日志；负责人先判了无效 = 抢不到，整体回滚、节点不动
     let 抢到 = false; // 同上：节点已被负责人推到目标节点时 改节点 不跑同事务，没抢到就是判过了
-    r = await 改节点({ id: 系统.id, role: "ADMIN" }, p.id, { phase: "线索", node: MQL合格去 }, undefined, {
+    r = await 看全部(() => 改节点({ id: 系统.id, role: "ADMIN" }, p.id, { phase: "线索", node: MQL合格去 }, undefined, {
       验证放行: true, 入口: "线索验证判定", 系统代推: true, 留痕备注,
       同事务: async (tx) => {
         if (!(await 抢这一步(tx, p.id, 读, { ...清空, verifiedById: me.id, verifiedAt: 现在, verifyNote: 记, invalidReason: null, verdict: "有效线索", finalResult: "有效线索", pending: null }))) return 判过了;
@@ -216,7 +221,7 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
         抢到 = true;
         return null;
       },
-    });
+    }));
     if (r.ok && !抢到) return 判过了;
   } else {
     const 原因 = await 核无效原因(选.invalidReason, p.customerId, 选.凭证, me.id, p.id);
@@ -239,14 +244,24 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   return r;
 }
 
-/** 当前登录人能不能代判这条线索的当前这一步（页面显示按钮用，也限定能点的选项）；不是代判人 / 没到点 / 已判 = null */
+/**
+ * 现在等哪一步、按组织该谁代判（只看内存，不查库）；这一步不能代判 = null。
+ * 我能代判 和列表粗筛（lead-verify-proxy-list.ts）共用；「90 分钟通知发没发」不在这里核
+ */
+export function 该谁代判(org: 组织, p: 当前项目, v: 当前["v"], 待: 当前["待"]): { 步: Exclude<验证钟步, "总管理终判">; 代: 代判人 } | null {
+  if (!在验证(p) || p.awaitAssignAt) return null;
+  const 步 = 待 === "市场复核" || 待 === "销售终验" ? 待 : !待 && (!v || (v.verdict === "暂未判定" && !v.finalResult && !v.verifiedAt)) ? "销售初判" : null;
+  return 步 && { 步, 代: 解析代判人(org, p.creatorId, 代判排除们(org, 步, p)) };
+}
+type 当前 = Awaited<ReturnType<typeof 读当前>>;
+type 当前项目 = NonNullable<当前["p"]>;
+
+/** 当前登录人能不能代判这条线索的当前这一步（页面显示按钮用，也限定能点的选项）；不是代判人 / 没到点 / 已判 / 已并入别的项目（创建人代判 也会拒）= null */
 export async function 我能代判(meId: string, projectId: string, 现在: Date = new Date()): Promise<{ 步: 验证钟步; 称: 代判人["称"]; 选项: ("有效" | "无效" | "接受复核")[]; 缺项: string[] } | null> {
-  const { p, v, org, 待 } = await 读当前(projectId);
-  if (!p || !在验证(p)) return null;
-  const 步: 验证钟步 | null = 待 === "市场复核" || 待 === "销售终验" ? 待 : !待 && (!v || (v.verdict === "暂未判定" && !v.finalResult && !v.verifiedAt)) ? "销售初判" : null;
-  if (!步 || p.awaitAssignAt) return null;
-  const 代 = 解析代判人(org, p.creatorId, 代判排除们(org, 步, p));
-  if (!代.人们.includes(meId)) return null;
+  const { p, v, org, 待, 已并入 } = await 读当前(projectId);
+  const 该 = p && !已并入 ? 该谁代判(org, p, v, 待) : null;
+  if (!p || !该?.代.人们.includes(meId)) return null;
+  const { 步, 代 } = 该;
   const 建 = await 看全部(() => prisma.project.findUnique({ where: { id: p.id }, select: { createdAt: true } }));
   const 起 = 步起点(步, v, 建?.createdAt ?? null, 步 === "销售初判" ? await 换手于(p.id) : null);
   if (!(await 九十通知已发(p.id, 起, 现在))) return null;

@@ -24,7 +24,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 初判代判者, 直属上级of } from "@/lib/enterprise/org-core";
 import { 市场复核要读的 } from "@/lib/enterprise/org";
-import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, 换手时刻们, 代判缺有效沟通, type 节拍, type 验证钟步 } from "./lead-verify-creator";
+import { 该发哪拍, 被等们, 代判排除们, 解析代判人, 步起点, 并后起点, 通知键头, 换手时刻们, 代判缺有效沟通, 代判列表链接, type 节拍, type 验证钟步 } from "./lead-verify-creator";
 import { 在一轮里, 列项, 汇总列几项, type 汇总种 } from "@/lib/enterprise/digest-round";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 不执行, 超时提醒到期, 超时转出安排, 超时自动转开着, 超时转生效时刻, 超时转生效key } from "@/lib/enterprise/reply-overdue";
@@ -224,14 +224,15 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
          * 同一拍、同一个键（每人一条）：正文按这个人自己页面上有的按钮写；
          * 等复核、等最终确认能判但打不开这个项目的（按客户创建人找到的、无主线索复核人），链到 /projects 的「待复核的线索」去判，不放宽可见
          */
-        const 发 = async (人们: string[], 话of: (id: string, 能: boolean, 待复核: boolean) => 提醒话, title: string, 键尾: string) => {
+        const 发 = async (人们: string[], 话of: (id: string, 能: boolean, 待复核: boolean) => 提醒话, title: string, 键尾: string, 去列表 = false) => {
           const 打得开 = c.步 === "市场复核" || c.步 === "总管理终判" ? await 打得开项目的(人们, c.id) : null;
           let 数 = 0;
+          // 去列表 = 90 分钟代判：代判人多半打不开项目，链到「待复核的线索」那一块直接判；自己能拍板的（系统管理员）照旧链项目页
           for (const id of new Set(人们)) {
             const 能 = 能判(id);
             const 待复核 = 能 && !!打得开 && !打得开.has(id);
             const 说 = 话of(id, 能, 待复核);
-            数 += await 轮.记([id], 提醒汇总种, c.name, { kind: 验证时限通知种类, title, body: 说.话, link: 待复核 ? "/projects" : 链接, key: `${头}:${键尾}` }, 1, { 短: 说.短 });
+            数 += await 轮.记([id], 提醒汇总种, c.name, { kind: 验证时限通知种类, title, body: 说.话, link: 去列表 && !能 ? 代判列表链接 : 待复核 ? "/projects" : 链接, key: `${头}:${键尾}` }, 1, { 短: 说.短 });
           }
           return 数;
         };
@@ -262,7 +263,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
           const 有上级 = 收.length > 被等.length;
           话 = (id, 能, 待复核) => (被等.includes(id) ? 本人提醒({ 步: c.步, 拍, 差, 隐藏培育, 有上级, 待复核 }) : 上级提醒({ 拍, 差, 能拍板: 能 }));
         }
-        const n = await 发(收, 话, 拍 === "90" && c.步 !== "总管理终判" ? `线索验证请你代判：${c.name}` : `线索验证待处理：${c.name}`, 拍);
+        const n = await 发(收, 话, 拍 === "90" && c.步 !== "总管理终判" ? `线索验证请你代判：${c.name}` : `线索验证待处理：${c.name}`, 拍, 拍 === "90" && c.步 !== "总管理终判");
         明细.提醒 += n;
         if (n === 0 && !已记无人.has(头)) {
           已记无人.add(头);

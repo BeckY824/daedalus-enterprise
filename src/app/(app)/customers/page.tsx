@@ -58,6 +58,7 @@ import { cookies } from "next/headers";
 import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { 项目页, type 项目页参数 } from "../projects/board-page";
 import { 待我复核的 } from "@/lib/project/lead-verify";
+import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 客户页看板首屏条件 } from "./board-query";
 import { 仅项目一小块 } from "./project-only-block";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
@@ -346,7 +347,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
     建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接入口, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
-    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 疑似重复数, 转入时间们,
+    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 代判, 疑似重复数, 转入时间们,
   ] = await Promise.all([
     行P,
     负责人候选(),
@@ -428,6 +429,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     看板P ?? undefined,
     // 「待我复核」（审核 11-18 节点 P2-3）：列表视图顶上摆（看板视图里的项目列表自己带）；读不出来不挡列表
     企 && 按项目 && !看板视图 ? 待我复核的(me).catch((e) => { console.error("[待我复核] 客户页没读出来", e); return []; }) : [],
+    企 && 按项目 && !看板视图 ? 我能代判的稳(me) : { 们: [], 还有: false },
     // 页头「疑似重复 N ›」胶囊的数（12-08 UI-1208e A1）：同「疑似重复」清单那一页的口径（谁看哪些组不变；整表成组有进程内增量缓存），读不出来不挡列表、不摆胶囊
     企 ? 删权限orgP.then((o) => 疑似重复页(prisma, me, o, 1, "普通")).then((r) => r.共).catch(() => null) : null,
     // 「转入时间」列（12-09）：这一页每位客户的负责人最近一次变成现在这位的时间，来源 CustomerOwnerLog（query.ts 取转入时间）；一页一句
@@ -457,13 +459,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     : [];
 
   // 「待我复核」：上面 Promise.all 里一起取的
-  const 待复核们 = 待复核原.map((r) => ({ ...r, 更新于: r.更新于.toISOString() }));
+  const 待复核们 = 并代判(待复核原, 代判);
   const 视图 = (
     <CustomersView
       取同线可选人={企 ? 取同线可选人 : undefined}
       取标签线数={企 ? 取标签线数 : undefined}
       交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), users)} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /> : undefined}
-      待复核={待复核们.length ? <VerifyInbox 们={待复核们} /> : undefined}
+      待复核={待复核们.length || 代判.还有 ? <VerifyInbox 们={待复核们} 还有={代判.还有} /> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
       能转出自己的={能转出自己的(me, 删权限org)} 没开通批量转让={!批量转让能用()}
