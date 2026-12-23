@@ -14,7 +14,7 @@ const 动作 = `
 const plugin: Plugin = { name: "objections", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/objections/actions.ts", 动作));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){},replace(){},prefetch(){}});");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -185,3 +185,27 @@ it("系统管理员：只有特殊裁定台账里有合并行时也摆类别筛�
     expect(错).toEqual([]);
   } finally { await page.close(); }
 }, 30_000);
+
+it("离开再回来（T-0903）：停的页签和类别筛选还在；从通知点进来听链接的；那个页签没了就回默认", async () => {
+  const p = { 能提: [异议(), 转让()], 待裁: [待裁()], 管理员: true };
+  const { page, 错 } = await open(1280, p);
+  const 回来 = async (改: object) => {
+    await page.reload();
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), { ...基, ...改 });
+  };
+  const 开着 = () => page.getByRole("tab", { selected: true }).innerText();
+  try {
+    await page.locator(".ant-segmented").getByText("合并异议", { exact: true }).click();
+    await page.getByRole("tab", { name: /待我裁定/ }).click();
+    await 回来(p);
+    await expect.poll(开着).toContain("待我裁定");
+    expect(await page.locator(".ant-segmented-item-selected").innerText()).toBe("合并异议");
+    await 回来({ 能提: [转让()] });
+    await expect.poll(开着).toContain("我的异议");
+    expect(await page.getByTestId("obj-open").innerText()).toContain("编造客户甲");
+    await 回来({ ...p, 打开: "o1" });
+    await expect.poll(开着).toContain("我的异议");
+    expect(错).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);

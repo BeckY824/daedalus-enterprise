@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useListKeep } from "@/lib/list-keep";
 import { Alert, Button, Card, Empty, Input, Modal, Segmented, Spin, Tabs, Tag } from "antd";
 import { PageHead } from "@/components/ui";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -33,7 +34,16 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
   待裁: 待裁定行[]; 全部: 待裁定行[]; 待手工: 待裁定行[]; 台账: 特殊裁定行[]; 月: string; 月是默认: boolean; 管理员: boolean; 台账已查: boolean; 裁定上限: number; 首个页签: 页签键; 打开裁定: string | null;
 }) {
   const router = useRouter();
-  const [页签, set页签] = useState<页签键>(首个页签);
+  const [记的页签, set页签] = useListKeep<页签键>("list-keep:objections:tab", 首个页签);
+  // 从通知点进来（?o= / ?j= 直接打开一条）：听链接的，不用上次停的页签
+  useEffect(() => {
+    if (打开 || 打开裁定) set页签(首个页签);
+    // 只在进来那一下
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const 有裁定页 = 待裁.length > 0 || 管理员 || 首个页签 === "judge";
+  // 记着的页签这会儿没有了（裁完了、不是系统管理员了）：回默认，不留空白页
+  const 页签: 页签键 = 记的页签 === "mine" || (记的页签 === "judge" ? 有裁定页 : 管理员 && (记的页签 !== "hand" || 待手工.length > 0)) ? 记的页签 : 首个页签;
   const [选, set选] = useState<异议行 | null>(能提.find((r) => r.id === 打开 && !r.过期) ?? null);
   const [理由, set理由] = useState("");
   const [忙, set忙] = useState(false);
@@ -42,8 +52,9 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
   const [说明, set说明] = useState("");
   const [裁错, set裁错] = useState<string | null>(null);
   const [裁忙, set裁忙] = useState(false);
-  const [筛, set筛] = useState<类别筛>("全部");
+  const [记的筛, set筛] = useListKeep<类别筛>("list-keep:objections:kind", "全部");
   const 有合并 = [...能提, ...已提, ...待裁, ...全部, ...待手工, ...台账].some((r) => 合并(r.类别));
+  const 筛 = 有合并 ? 记的筛 : "全部"; // 没有合并类的行时筛选条不摆，也不能还筛着
   const 关 = () => { set选(null); set理由(""); set错(null); };
   const 关裁 = () => { set裁(null); set说明(""); set裁错(null); };
   async function 交() {
@@ -137,7 +148,6 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
       )}
     </>
   );
-  const 有裁定页 = 待裁.length > 0 || 管理员 || 首个页签 === "judge";
   return (
     <div>
       <PageHead title="转让与合并异议" subtitle={`客户转让后，被换掉的客户负责人、被随客户转走项目的同事${有合并 ? "，以及项目被并走的原负责人" : ""}，${天数} 天内可以提异议；由让这次${有合并 ? "转让 / 合并" : "转让"}生效的那位的上一级裁定`} />

@@ -232,3 +232,17 @@ it("ov.recycle：记成了、顺带自动推了一格，行下面说推到哪；
   expect(await page.getByText("自动推进到").count()).toBe(0);
   await page.close();
 });
+
+it("回收提醒展开的那条：离开再回来还开着（T-0903）；新点进来是收着的", async () => {
+  const page = await 打开("todos");
+  const 条 = page.getByRole("button", { name: /潜客培育 · 7 天没跟进收回/ });
+  await 条.click();
+  await page.reload();
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate(() => (window as unknown as { __画: (o: string) => void }).__画("todos"));
+  await expect.poll(() => 条.getAttribute("aria-expanded")).toBe("true");
+  await page.close();
+  const 新 = await 打开("todos");
+  expect(await 新.getByRole("button", { name: /潜客培育 · 7 天没跟进收回/ }).getAttribute("aria-expanded")).toBe("false");
+  await 新.close();
+});
