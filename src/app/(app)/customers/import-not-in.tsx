@@ -20,8 +20,10 @@ export function 没进明细({ 行, 粘贴 = false }: { 行: 撞已有[]; 粘贴
   );
 }
 
-/** 逐行写第几行、什么原因，长了在框里滚 */
-export function 没进清单({ 行, 粘贴 = false }: { 行?: 撞已有[]; 粘贴?: boolean }) {
+/** 逐行写第几行、什么原因，长了在框里滚。「没进来」和完成那句「M 条没进来」同一口径，回收站里的（算在跳过里）另写一个数 */
+export function 没进清单({ 行, 回收站里 = 0, 粘贴 = false }: { 行?: 撞已有[]; 回收站里?: number; 粘贴?: boolean }) {
   if (!行?.length) return null;
-  return <CheckBar kind="warn" label="没进来" testid="import-not-in" 项={[{ key: "没进来", 标题: `有 ${行.length} 行没进来`, 详情: <没进明细 行={行} 粘贴={粘贴} /> }]} />;
+  const 没进 = 行.length - 回收站里, 回收 = `有 ${回收站里} 行号码在回收站、没有新建`;
+  const 标题 = 没进 <= 0 ? 回收 : `有 ${没进} 行没进来${回收站里 ? `，另${回收}` : ""}`;
+  return <CheckBar kind="warn" label="没进来" testid="import-not-in" 项={[{ key: "没进来", 标题, 详情: <没进明细 行={行} 粘贴={粘贴} /> }]} />;
 }

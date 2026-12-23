@@ -14,7 +14,7 @@
  * 外贸模版例外：没有电话拿 WhatsApp 认，WhatsApp 也没有拿邮箱认（2026-10-07，lib/email-dedupe.ts），邮箱也没有拿微信号认（2026-10-19），
  * 微信也没有拿阿里国际站 ID 认（2026-10-21）。
  */
-import { 拆出账号名, 拆没对上的列, 要手机号话 } from "./at-name";
+import { WA列, 号在WA列话, 拆出账号名, 拆没对上的列, 要手机号话 } from "./at-name";
 import { businessDayjs, businessTimeZone } from "../business-clock";
 import { parseDateInput } from "../date-input";
 import { calendarDay } from "../schedule-date";
@@ -473,7 +473,7 @@ export function 摊开(p: 排布): 一行[] {
       const 有座机 = 没对上(座机表头).length > 0;
       进不了 = 有格问题
         ? "手机号看不出是个号码"
-        : 去名后.size ? 要手机号话
+        : !外贸表 && 没对上(WA列).some((v) => 像手机号(规整手机号(v))) ? 号在WA列话 : 去名后.size ? 要手机号话
         : 有座机
           ? `这一行只有座机（公司总机），不拿它认人；在表里补上联系人电话${外贸表 ? "、WhatsApp、邮箱、微信或阿里 ID" : ""}再导`
           : 外贸表 ? "这一行没有电话、WhatsApp、邮箱、微信，也没有阿里 ID" : "这一行没有手机号";
