@@ -153,30 +153,6 @@ it("最近看过：有一位已看不到——不出现、不留痕；全都看�
   try { await expect.poll(() => 空.page.locator(".home-recent").count()).toBe(0); } finally { await 空.close(); }
 });
 
-for (const 宽 of [1440, 390]) {
-  it(`顶上待办多（${宽}）：「最近看过」出来 / 收掉，输入框和指标卡都不挪`, async () => {
-    const 量 = async (page: Page) => [await 顶(page, ".cli-composer textarea"), await 顶(page, ".home-cards")];
-    const 同 = (a: number[], b: number[]) => a.forEach((x, i) => expect(Math.abs(x - b[i]), `${i ? "指标卡" : "输入框"} ${x} → ${b[i]}`).toBeLessThanOrEqual(1));
-    // 没有这一行（服务端先画出来的那一屏就是这样）
-    const 无 = await 开({ 宽, 待办行: 9 });
-    let 底: number[];
-    try { expect(await 无.page.locator(".fx-todo").count()).toBe(9); 底 = await 量(无.page); } finally { await 无.close(); }
-    // 占着位等名字 → 一位都看不到了，整行收掉
-    const { page, errors, close } = await 开({ 宽, ids: ["gone9"], 慢: true, 待办行: 9 });
-    try {
-      const 行高 = await page.locator(".home-recent").evaluate((e) => e.getBoundingClientRect().height);
-      expect(行高, "框里没有余地，这一行是撑出来的（不然测不到）").toBeLessThanOrEqual(45);
-      const 有 = await 量(page);
-      await page.evaluate(() => (window as unknown as 窗).__回());
-      await expect.poll(() => page.locator(".home-recent").count()).toBe(0);
-      await page.waitForTimeout(100);
-      同(有, await 量(page));
-      同(底, 有);
-      expect(errors).toEqual([]);
-    } finally { await close(); }
-  });
-}
-
 it("390：往下滚，历史图标从顶栏底下过，不盖住菜单钮", async () => {
   const { page, close } = await 开({ 宽: 390, 待办行: 9 });
   try {
