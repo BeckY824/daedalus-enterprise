@@ -394,8 +394,7 @@ type 号 = { phone: string; email?: string; wechat?: string; whatsapp?: string; 
 
 export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本地索引 = 空索引()): 清洗结果 {
   const 问题们: 问题[] = [];
-  const 出问题 = (r: 原始记录, 级别: 问题["级别"], 类别: 问题["类别"], 说明: string) =>
-    问题们.push({ 级别, 类别, 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处, 说明 });
+  const 出问题 = (r: 原始记录, 级别: 问题["级别"], 类别: 问题["类别"], 说明: string) => 问题们.push({ 级别, 类别, 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处, 说明 });
   const 去账号名 = (r: 原始记录, v: string | undefined) => { const 拆 = v ? 拆出账号名(v) : null; if (拆) 出问题(r, "提醒", "格式不对", `「${拆.名们.join("、")}」没写进去：${要手机号话}`); return 拆 ? 拆.余 || undefined : v; }; // 同格的手机号留着（用户 12-23）
   const 是用户名 = (r: 原始记录, v: string): boolean => 是用户名值(v) && (出问题(r, "提醒", "格式不对", `「${v.trim()}」没写进去：${要手机号话}`), true);
   /** 1215A-06：这一行的负责人此刻不接收（手动暂停 / 禁止、回收满、本人关接收）→ 记「跳过」并返回 true，调用方整条不导 */
