@@ -24,6 +24,8 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { saveFollowUp, 沟通可选项目, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
+import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -155,6 +157,37 @@ describe("客户页记沟通", () => {
     expect(await 卡错()).toBe("这位客户标了无效，领不了也不能记沟通：先到客户页点「恢复」");
     await 角色("channel_ops");
     expect(await 错()).toBe("这位客户标了无效，领不了也不能记沟通：先点「恢复」");
+    expect(await prisma.followUp.count()).toBe(0);
+    expect(await prisma.customerPool.count({ where: { customerId: 客户 } })).toBe(1);
+  });
+
+  it("[T-0893] 公海按业务线开着：别线客户说由本线销售领取，不叫他去领；判不出线、没设线、本线、开关关着照旧", async () => {
+    await 项目({ ownerId: 同事, creatorId: 同事 });
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事, bizLine: "内贸" } });
+    await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同事 } });
+    const 设线 = async (line: string | null) => { await prisma.entMember.update({ where: { userId: 我 }, data: { line } }); 忘掉企业版范围(); };
+    const 设开关 = async (on: boolean) => { await setSetting(公海按线开关key, on); invalidateSettingsCache(); };
+    const 错 = async (补: Partial<FollowUpInput> = {}) => ((await 记(补)) as { error?: string }).error;
+    const 卡错 = async () => ((await applyProposal({ id: "k", kind: "add_followup", customerId: 客户, customerName: "客户甲", type: "PHONE", title: "", content: "聊了报价", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), reason: "测试" })) as { error?: string }).error;
+    const 别线话 = "这位客户在公海：不是你业务线的，由本线销售领取后记沟通";
+    await 设线("外贸");
+    expect(await 错()).toBe(先领取话); // 开关关着
+    expect(await 错({ 售后回访: true })).toBe("这位客户在公海，先领取或分配，再记售后回访");
+    await 设开关(true);
+    expect(await 错()).toBe(别线话);
+    expect(await 卡错()).toBe(别线话);
+    expect(await 错({ 售后回访: true })).toBe(别线话);
+    // 说的和领取时服务端判的是同一回事
+    expect(await 领取([客户])).toMatchObject({ ok: false, error: expect.stringContaining("不是外贸线的") });
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: new Date(1_700_000_000_000) } });
+    expect(await 错()).toBe(无效客户不能记沟通话);
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: null, bizLine: null } });
+    expect(await 错()).toBe(先领取话); // 判不出线
+    await prisma.customer.update({ where: { id: 客户 }, data: { bizLine: "内贸" } });
+    await 设线(null);
+    expect(await 错()).toBe(先领取话);
+    await 设线("内贸");
+    expect(await 错()).toBe(先领取话);
     expect(await prisma.followUp.count()).toBe(0);
     expect(await prisma.customerPool.count({ where: { customerId: 客户 } })).toBe(1);
   });

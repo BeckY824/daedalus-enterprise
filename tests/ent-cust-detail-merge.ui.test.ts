@@ -154,7 +154,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
+type 参 = { 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -2147,6 +2147,8 @@ it("[T-0846] 客户在公海、同事有在推项目：能领 / 角色不能领 
       expect(await page.locator(".rec-pool").getByRole("button", { name: "领取", disabled: false }).count(), 话).toBe(领);
       expect(await page.locator(".rec-pool").getByRole("button", { name: "恢复", disabled: false }).count(), 话).toBe(o.能恢复 ? 1 : 0);
     }
+    await 画(page, { ...底, 没在推: true, 公海: { ...公海, 别线: true } });
+    expect(await page.getByTestId("cust-comm-why").innerText()).toBe("这位客户在公海：不是你业务线的，由本线销售领取后记沟通");
     await page.close();
     // 框里那句（?do=followup 进来的）和卡上同一句
     for (const [o, 话] of [该[0], 该[4], 该[5]]) {
@@ -2166,6 +2168,12 @@ it("[T-0893] 只看进度、分出去的还在推：沟通卡写「由项目负�
     const 原因 = page.getByTestId("cust-comm-why");
     expect(await 原因.innerText()).toBe("你只能看这位客户的进度，沟通由项目负责人记");
     expect(await 沟通卡of(page).getByRole("button", { name: "新建沟通" }).count()).toBe(0);
+    // 同一张卡上还给「记售后回访」（自己另有交付结清的）：话里把两样分清，页签上的和没页签的都是
+    for (const o of [{ 售后签: true, 没在推: true, 只看在推: true }, { 空: true, 没沟通: true, 没在推: true, 只看: 1, 只看在推: true, 售后: true }] as 参[]) {
+      await 画(page, o);
+      expect(await 原因.innerText()).toBe("在推的项目你只能看进度，沟通由项目负责人记；交付结清的项目可以记售后回访");
+      expect(await 沟通卡of(page).getByRole("button", { name: "记售后回访" }).count()).toBeGreaterThan(0);
+    }
     await 画(page, 底);
     expect(await 原因.count()).toBe(0);
     await 画(page, { ...底, 只看在推: true, 公海: { reason: "手动" }, 领取: { 能领: false } });
