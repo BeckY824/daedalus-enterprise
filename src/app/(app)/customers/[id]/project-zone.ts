@@ -48,7 +48,7 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
   const 行 = await 改写合同列(await prisma.project.findMany({
     where: { customerId },
     orderBy: { updatedAt: "desc" },
-    select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, ...(结算开着() ? 结算金额列 : {}), updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
+    select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, ...(结算开着() ? 结算金额列 : {}), updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
   }));
   // 项目自己在别线公海（T-0759）：只留名字，阶段、金额不带给浏览器；点页签转到项目页的只读页
   const 只名 = await 别线公海项目只给名(me.id, 行.filter((p) => p.pooledAt).map((p) => p.id));
@@ -70,7 +70,6 @@ export function 清看不到项目的金额<T extends { id: string; amount: numb
   return 行们.map((p) => {
     if (可看ids.has(p.id)) return p;
     const q: Record<string, unknown> = { ...p, amount: 0, currency: "" };
-    if ("amountPending" in q) q.amountPending = false; // 金额看不到，「待核」也不带（T-0879）
     if ("contractAmount" in q) q.contractAmount = null;
     if ("contractCurrency" in q) q.contractCurrency = null;
     // 结算金额、币种、状态（结算开着才带）和已开票金额、结算底价一个不留（后两样现在页面不取，将来谁加进行里也先清）

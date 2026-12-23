@@ -109,7 +109,7 @@ import { useMotionTheme } from "@/components/MotionTheme";
 import { 截止说法, 已过期 } from "@/lib/deadline";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import { 金额, 金额或空, 合计文字 } from "@/lib/currency";
-import { 订单展示金额, 待核算数 } from "@/lib/project/order-amount"; import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
+import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 公海标签 } from "@/lib/pool";
 import { 带走说法 } from "@/lib/carry-over";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
@@ -1813,7 +1813,7 @@ export default function RecordView({
                   <span className="rec-mini-sub">
                     <Tag style={{ margin: 0 }}>{p.phase}</Tag>
                     <span className="rec-mini-m" title={p.result ?? p.node}>{p.result === "异常状态" ? `异常 · ${p.node}` : p.result ?? p.node}</span>
-                    <span className="rec-mini-m rec-mini-money">{金额或空(订单展示金额(p).数, 订单展示金额(p).币种, true)}{待核算数(p) && <> <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="cust-proj-pending">{待核角标字}</Tag></>}</span>
+                    <span className="rec-mini-m rec-mini-money">{金额或空(订单展示金额(p).数, 订单展示金额(p).币种, true)}</span>
                     {主项目身份.get(p.id)?.length ? <span className="rec-mini-m" title={`项目身份：${主项目身份.get(p.id)!.join("、")}`}>{主项目身份.get(p.id)!.join("、")}</span> : null}
                   </span>
                 </RowLink>

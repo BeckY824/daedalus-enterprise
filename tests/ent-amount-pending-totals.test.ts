@@ -1,5 +1,5 @@
 /**
- * 金额待核标到四处合计（T-0879，E-658 二）：渠道看板成交额、AI 查项目、数据页按人金额、客户页项目小卡。
+ * 金额待核标到三处合计（T-0879，E-658 二）：渠道看板成交额、AI 查项目、数据页按人金额。
  * 合计数不变，只多「含待核 N 单」；看不到金额的人（E-1266 市场管理）既看不到金额，也看不到条数。数据全是编的。
  */
 import { describe, it, expect, beforeAll, vi } from "vitest";
@@ -16,7 +16,6 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
-import { 客户页项目列表, 清看不到项目的金额 } from "../src/app/(app)/customers/[id]/project-zone";
 import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
 import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
 import { 算看板, 按主渠道算看板 } from "@/lib/enterprise/channel-dash";
@@ -60,7 +59,7 @@ beforeAll(async () => {
   await 建("待核成交", { node: "尾款结算", result: "成功交付", closedAt: 今, amount: 200, amountPending: true });
 });
 
-describe("金额待核标到四处合计（T-0879）", () => {
+describe("金额待核标到三处合计（T-0879）", () => {
   it("渠道看板成交额：合计照旧，带待核单数；按主渠道并起来是相加；异常单不算", async () => {
     const 底 = await 以(管, () => 读看板底数([渠道id, 渠道乙], 今, { from: 前, to: 后 }, 管));
     for (const 期 of ["全部", "自定义"] as const) {
@@ -86,14 +85,6 @@ describe("金额待核标到四处合计（T-0879）", () => {
     expect(全.项目.filter((p) => p.金额待核).map((p) => p.名称).sort()).toEqual(["乙渠道待核", "异常待核", "待核商机", "待核成交", "待核订单"].sort());
     const 词 = (await 查项目(管, { keyword: "待核订单" })).data;
     expect(词.订单金额合计说明).toContain("含待核 1 单");
-  });
-
-  it("客户页项目小卡：能看的行带待核；看不到金额的行连待核一起清", async () => {
-    const 行 = await 以(管, () => 客户页项目列表(管 as never, 客户id));
-    const 待 = 行.find((p) => p.name === "待核订单")!;
-    expect(待.amountPending).toBe(true);
-    expect(清看不到项目的金额(行, new Set())!.some((p) => p.amountPending)).toBe(false);
-    expect(清看不到项目的金额(行, new Set([待.id]))!.filter((p) => p.amountPending).map((p) => p.id)).toEqual([待.id]);
   });
 
   it("看不到金额的人（市场管理）：渠道看板、渠道列表、数据页、AI 都没有待核条数", async () => {
