@@ -158,7 +158,11 @@ it("能分配的人：每条没结局的新线索有「分配」「自动分配�
   // 原型 pr.autoone（11-15）：分给谁原地写在这一行（悬停看为什么），底部撤销条 6 秒可撤
   const 标 = page.locator(".assign-done", { hasText: "已分给 王1 ✓" });
   await 标.waitFor();
-  expect(await 标.getAttribute("title")).toBe("按顺序");
+  // 悬停说明走统一浅色提示，不用原生 title
+  expect(await 标.getAttribute("title")).toBeNull();
+  await 标.hover();
+  await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "按顺序" }).waitFor();
+  await page.mouse.move(0, 0);
   expect(await page.getByRole("button", { name: `自动分配 ${长}1` }).count()).toBe(0);
   const 调 = await page.evaluate(() => (window as unknown as { __调: unknown[][] }).__调);
   expect(调.find((c) => c[0] === "自动分配线索")).toEqual(["自动分配线索", "p1", { 项目: true, 原负责人: "u1" }]);
@@ -623,7 +627,11 @@ it("批量自动分配（原型 pr.autobatch）：结果原地写进每一行—
   await page.locator("tr[data-row-key=p1] .assign-done", { hasText: "已分给 王1 ✓" }).waitFor();
   const 败 = page.locator("tr[data-row-key=p2] .assign-fail");
   expect(await 败.innerText()).toBe("没分：这条线的销售本月都满额了");
-  expect(await 败.getAttribute("title")).toBe("这条线的销售本月都满额了");
+  // 悬停说明走统一浅色提示，不用原生 title
+  expect(await 败.getAttribute("title")).toBeNull();
+  await 败.hover();
+  await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "这条线的销售本月都满额了" }).waitFor();
+  await page.mouse.move(0, 0);
   expect(await page.getByTestId("lead-auto-assign-result").count()).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]); await page.close();
