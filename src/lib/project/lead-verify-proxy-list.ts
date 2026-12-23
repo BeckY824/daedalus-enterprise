@@ -39,10 +39,12 @@ export type 代判项 = Omit<待复核项, "步"> & {
  * 不按通知时刻设下界：等了很久还没判的也要列。CROSS JOIN 是给 SQLite 定连接顺序，免得改成整表扫通知
  */
 export const 有在等的代判句 =
-  `SELECT 1 AS "有" FROM "User" u CROSS JOIN "EntNotice" n CROSS JOIN "Project" p WHERE n."userId" = u."id" AND n."dedupeKey" >= 'verify-timeout:' AND n."dedupeKey" < 'verify-timeout;' ` +
+  `SELECT 1 AS "有" FROM "User" u CROSS JOIN "EntNotice" n CROSS JOIN "Project" p WHERE n."userId" = u."id" AND n."dedupeKey" >= ? AND n."dedupeKey" < ? ` +
   `AND substr(n."dedupeKey", -3) = ? AND n."kind" = ? AND p."id" = substr(n."dedupeKey", 16, instr(substr(n."dedupeKey", 16), ':') - 1) ` +
   `AND p."source" = ? AND p."phase" = '线索' AND p."result" IS NULL AND p."deletedAt" IS NULL LIMIT 1`;
-const 有在等的代判 = async () => (await prisma.$queryRawUnsafe<unknown[]>(有在等的代判句, 代判键后缀, 代判通知种类, 重复咨询来源)).length > 0;
+/** 键头的起止。绑成参数，不写进句子：句里带分号就进不了只读通道（read-pool.ts 的 只读SQL），会去排唯一的写连接 */
+export const 代判键段 = ["verify-timeout:", "verify-timeout;"] as const;
+const 有在等的代判 = async () => (await prisma.$queryRawUnsafe<unknown[]>(有在等的代判句, ...代判键段, 代判键后缀, 代判通知种类, 重复咨询来源)).length > 0;
 
 export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promise<{ 们: 代判项[]; 还有: boolean }> {
   const 空 = { 们: [], 还有: false };
