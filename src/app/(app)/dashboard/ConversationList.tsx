@@ -17,6 +17,7 @@ import { useMiddlePane, usePaneShortcut } from "@/lib/middle-pane";
 import { 设抽屉, useNarrow } from "@/lib/roster";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图AI对话话 } from "@/lib/enterprise/view-as-words";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 首页中栏：问过的对话。
@@ -159,7 +160,7 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                         onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) => set改名((v) => (v ? { ...v, title: e.target.value } : v))}
                         onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.nativeEvent.isComposing) void 存名字();
+                          if (真回车(e)) void 存名字();
                           else if (e.key === "Escape") { set改名(null); set改名错(null); }
                         }}
                         onBlur={() => { set改名(null); set改名错(null); }}

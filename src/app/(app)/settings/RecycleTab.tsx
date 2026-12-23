@@ -29,6 +29,7 @@ import { useSettingsNote } from "./InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
+import { 真回车 } from "@/lib/enter-key";
 
 export type 客户回收设置 = {
   /** 免打扰现在的起止：说明里每天几点发提醒照它写；不给 = 按默认 08:30 写 */
@@ -300,7 +301,7 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
         )) : <span className="tri-muted">一个都没有：只按下面那几条判</span>}
       </div>
       <Space.Compact className="tri-word-add">
-        <Input data-set-id="recycle.label" aria-label={加标签} placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={加} disabled={忙} />
+        <Input data-set-id="recycle.label" aria-label={加标签} placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={(e) => 真回车(e) && 加()} disabled={忙} />
         <WhyOff why={!新.trim() && "先写要加的词"}><Button data-set-id="recycle.act.recycletab3" onClick={加} disabled={忙 || !新.trim()}>添加</Button></WhyOff>
       </Space.Compact>
       {提示 && <div className="tri-err" role="status">{提示}</div>}

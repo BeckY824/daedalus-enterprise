@@ -9,6 +9,7 @@ import { useMiddlePane } from "@/lib/middle-pane";
 import { 新起一屏, 首页屏 } from "@/lib/home-thread";
 import { 重命名对话 } from "./threads";
 import { useDeleteChat } from "./use-delete-chat";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 首页对话框的头（设计语言 HC-1，用户 11-22 选 C1-A / C3-A / C13-A；只首页驾驶舱问过之后）。
@@ -167,7 +168,7 @@ function RenameBox({ 初, on存, on不改 }: { 初: string; on存: (v: string) =
       placeholder="给这段对话起个名字"
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
-        if (e.key === "Enter") {
+        if (真回车(e)) {
           e.preventDefault();
           收(true);
         } else if (e.key === "Escape") {

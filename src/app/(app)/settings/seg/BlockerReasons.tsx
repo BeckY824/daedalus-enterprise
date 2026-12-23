@@ -10,6 +10,7 @@ import { 原因名上限 } from "@/lib/project/blocker-rules";
 import type { 原因行 } from "@/lib/project/blocker";
 import { 结果 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 阻碍原因字典（11-01 B9 / B10）：发卡点时多选。总管理员能增、改名、启用 / 停用、删、合并；
@@ -40,6 +41,16 @@ export default function BlockerReasonsCard({
       加着.current = false;
     }
   };
+  const 改着 = useRef(false);
+  const 存改名 = async () => {
+    if (!改名中 || 改着.current) return;
+    改着.current = true;
+    try {
+      if (await 跑(() => 改原因名Action(改名中.id, 改名中.name), "已改名")) set改名中(null);
+    } finally {
+      改着.current = false;
+    }
+  };
   return (
     <>
     {后果框}
@@ -59,7 +70,7 @@ export default function BlockerReasonsCard({
                 <Input data-set-id="project.reason.rename"
                   size="small" autoFocus maxLength={原因名上限} value={改名中.name} aria-label="新名字"
                   onChange={(e) => set改名中({ id: r.id, name: e.target.value })}
-                  onPressEnter={async () => { if (await 跑(() => 改原因名Action(r.id, 改名中.name), "已改名")) set改名中(null); }}
+                  onPressEnter={(e) => { if (真回车(e)) void 存改名(); }}
                 />
               ) : (
                 <>
@@ -74,7 +85,7 @@ export default function BlockerReasonsCard({
               <Space size={4} wrap className="blk-reason-ops">
                 {改名中?.id === r.id ? (
                   <>
-                    <WhyOff why={!改名中.name.trim() && "先写原因名"}><Button data-set-id="project.act.projectsettingstab2" size="small" type="primary" disabled={忙 || !改名中.name.trim()} onClick={async () => { if (await 跑(() => 改原因名Action(r.id, 改名中.name), "已改名")) set改名中(null); }}>保存</Button></WhyOff>
+                    <WhyOff why={!改名中.name.trim() && "先写原因名"}><Button data-set-id="project.act.projectsettingstab2" size="small" type="primary" disabled={忙 || !改名中.name.trim()} onClick={() => void 存改名()}>保存</Button></WhyOff>
                     <Button data-set-id="project.act.projectsettingstab3" size="small" disabled={忙} onClick={() => set改名中(null)}>取消</Button>
                   </>
                 ) : (
@@ -133,7 +144,7 @@ export default function BlockerReasonsCard({
         <Space.Compact style={{ marginTop: 12, width: "100%", maxWidth: 360 }}>
           <Input data-set-id="project.reason.new"
             aria-label="新阻碍原因" placeholder="新原因，比如：交期冲突" maxLength={原因名上限}
-            value={新名} onChange={(e) => set新名(e.target.value)} onPressEnter={(e) => { if (!e.nativeEvent.isComposing && e.keyCode !== 229) void 加(); }}
+            value={新名} onChange={(e) => set新名(e.target.value)} onPressEnter={(e) => { if (真回车(e)) void 加(); }}
           />
           <WhyOff why={!新名.trim() && "先写新原因"}><Button data-set-id="project.act.projectsettingstab13" type="primary" disabled={忙 || !新名.trim()} onClick={() => void 加()}>添加</Button></WhyOff>
         </Space.Compact>

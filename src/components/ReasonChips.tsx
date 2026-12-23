@@ -7,6 +7,7 @@ import { useRef } from "react";
 import { Input } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
 import { hasVisibleText } from "@/lib/form-validation";
+import { 真回车 } from "@/lib/enter-key";
 
 export type 原因设定 = {
   选项: readonly string[]; 叫?: string; /** 打开时已选好的那一项（预填，点别的或「其他」可改，E-599 二驳回理由） */ 默认选?: string;
@@ -61,7 +62,7 @@ export default function ReasonChips({ 原因, 选, 写, on选, on写, disabled, 
           aria-label={`${原因.叫 ?? "原因"}：其他的具体内容`}
           value={写}
           onChange={(e) => on写(e.target.value)}
-          onPressEnter={on回车}
+          onPressEnter={(e) => 真回车(e) && on回车()}
         />
       )}
     </div>

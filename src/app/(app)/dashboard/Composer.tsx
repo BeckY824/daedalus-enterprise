@@ -41,7 +41,7 @@ import ComposerPlus from "./ComposerPlus";
 import { useNarrow } from "@/lib/roster";
 import { 加引用, 引用事件 } from "./TurnMenu";
 import type { Suggestion } from "./HomeChat";
-import type { 这一屏 } from "./useHomeTurns"; import { AI用完话 } from "@/lib/disabled-why"; import { useCanImport } from "@/lib/can-import-client";
+import type { 这一屏 } from "./useHomeTurns"; import { AI用完话 } from "@/lib/disabled-why"; import { useCanImport } from "@/lib/can-import-client"; import { 真回车 } from "@/lib/enter-key";
 
 /*
   导入抽屉不进首页的包：它连着切分、核对、撤销一整套，大多数人打开首页并不粘东西。
@@ -726,7 +726,7 @@ function 按键(
     c.stop();
     return;
   }
-  if (e.key === "Enter" && !e.shiftKey) {
+  if (真回车(e) && !e.shiftKey) {
     e.preventDefault();
     if (!cmdMatches.length && !q && suggIdx >= 0 && suggestions[suggIdx]) {
       c.问这条(suggestions[suggIdx]);

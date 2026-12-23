@@ -6,6 +6,7 @@ import Shortcut from "@/components/Shortcut";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useFormDraft, useDraftScope } from "@/components/FormDraft";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 真回车 } from "@/lib/enter-key";
 
 /** 编辑器拿到的：草稿、改草稿、提交（下拉、日期选了就存，传选中的值，不等 setState）、在不在存 */
 export type 编辑器参数<T> = { 草稿: T; set草稿: (v: T) => void; 提交: (v?: T) => void; 忙: boolean };
@@ -267,7 +268,7 @@ export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存
       稿.丢掉();
       return 关(true);
     }
-    if (e.key !== "Enter") return;
+    if (!真回车(e)) return;
     // 下拉框里的回车是选项用的，这里不抢
     if ((e.target as HTMLElement).getAttribute("role") === "combobox") return;
     if (多行 ? e.metaKey || e.ctrlKey : 回车存) {

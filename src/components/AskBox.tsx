@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { 登记页内占用 } from "@/lib/roster";
 import { ArrowUpOutlined } from "@ant-design/icons";
 import { 粘的图 } from "@/lib/ask-image";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 问一句的那个输入框。**首页和「数据」页用的是同一个。**
@@ -143,7 +144,7 @@ export default function AskBox({
           onKeyDown={(e) => {
             onKeyDown?.(e);
             if (e.defaultPrevented) return;
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (真回车(e) && !e.shiftKey) {
               e.preventDefault();
               onSubmit();
             }

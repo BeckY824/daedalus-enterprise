@@ -29,6 +29,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 import { 按方向挑, 指定方向话, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 方向限制, type 标签分布 } from "@/lib/enterprise/direction-label";
+import { 真回车 } from "@/lib/enter-key";
 
 export type 人 = { value: string; label: string };
 /** 批量自动分配预看：勾的里能自动分的有几位、不能的是谁为什么 */
@@ -488,7 +489,7 @@ export default function TransferDialog({
                   aria-label="转让原因：其他的具体内容"
                   value={写}
                   onChange={(e) => set写(e.target.value)}
-                  onPressEnter={() => void 转()}
+                  onPressEnter={(e) => 真回车(e) && void 转()}
                 />
               )}
             </div>

@@ -17,6 +17,7 @@ import { 挂靠说明上限 } from "@/lib/enterprise/customer-v2";
 import { 搜客户, type 可挑客户 } from "./pick";
 import { 挂到客户, 改挂靠说明, 解除挂靠, 换主客户, 设为主号 } from "./contact-link-actions";
 import type { ContactRow } from "./types";
+import { 真回车 } from "@/lib/enter-key";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 /** 「⋯」里「设为主号」那几项的 key 前缀，后面接号码行 id */
@@ -198,7 +199,7 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
             maxLength={挂靠说明上限}
             placeholder="在这位客户这边的职位 / 关系，如 采购对接"
             onChange={(e) => set说明(e.target.value)}
-            onPressEnter={() => void 跑(() => 改挂靠说明(挂.linkId, 说明), "说明改好了")}
+            onPressEnter={(e) => 真回车(e) && void 跑(() => 改挂靠说明(挂.linkId, 说明), "说明改好了")}
             aria-label="职位 / 关系说明"
           />
           <Button size="small" type="primary" loading={存着} onClick={() => void 跑(() => 改挂靠说明(挂.linkId, 说明), "说明改好了")}>存</Button>

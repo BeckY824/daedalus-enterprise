@@ -26,6 +26,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 import { 售后回访主题 } from "@/lib/project/follow-needs-project-text";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 完成一条跟进计划时弹的小框（2026-10-16 外贸基础，总控：「方式 + 一句话 + 下次时间（默认 7 天后），保留『跳过，直接完成』。不做节奏标签」）。
@@ -357,7 +358,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
               maxLength={2000}
               value={字}
               onChange={(e) => { set字(e.target.value); 守.改了(); }}
-              onPressEnter={(e) => { if (e.metaKey || e.ctrlKey) 保存键.current?.querySelector("button")?.click(); }}
+              onPressEnter={(e) => { if (真回车(e) && (e.metaKey || e.ctrlKey)) 保存键.current?.querySelector("button")?.click(); }}
               placeholder="聊了什么、结果怎样，比如：客户要了新报价，下周回"
               status={格错("一句话") ? "error" : undefined}
             />

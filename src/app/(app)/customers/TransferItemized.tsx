@@ -9,6 +9,7 @@
  */
 import { Input } from "antd";
 import { 自动带上话, 转让说明上限, type 转走项目预览 } from "@/lib/carry-over";
+import { 真回车 } from "@/lib/enter-key";
 
 export type 逐项选择 = Record<string, "keep" | "go">;
 
@@ -85,7 +86,7 @@ export function 说明框({ 预览, 值, 改, 忙, onEnter }: { 预览: 转走�
         disabled={忙}
         placeholder="一句话，写客户原话摘要。例如：销售甲连续两次未跟进重复咨询"
         onChange={(e) => 改(e.target.value)}
-        onPressEnter={(e) => { if (e.ctrlKey || e.metaKey) onEnter?.(); }}
+        onPressEnter={(e) => { if (真回车(e) && (e.ctrlKey || e.metaKey)) onEnter?.(); }}
       />
       {预览.最近跟进 !== undefined && <div className="cd-transfer-mut">{自动带上话(预览)}</div>}
     </div>
