@@ -59,7 +59,7 @@ import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./d
 import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
-import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格, 去提成卡填底价 } from "./ProjectFillRequired";
+import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格, 去提成卡填底价, 开右栏格 } from "./ProjectFillRequired";
 import { CustomerReadonlyCard } from "./CustomerReadonlyCard";
 import { 填法表, 客户格, type 窗外去处, type 草稿们, type 已签收格 } from "@/lib/project/required-fill";
 import ProjectStages from "./ProjectStages";
@@ -1137,11 +1137,8 @@ export default function ProjectDetail({
       return 说在哪(法.原因);
     }
     const 格 = document.querySelector<HTMLElement>(`[data-inline-field="${右栏格名[键] ?? 键}"]`);
-    if (格) {
-      格.scrollIntoView({ block: "center", behavior: "smooth" });
-      格.querySelector<HTMLElement>(".proj-inline-pen")?.click();
-      return;
-    }
+    if (格) return 开右栏格(格);
+    if (法 && "权限" in 法 && p.只能看字段?.includes(法.权限)) return 说在哪("你的字段权限不能改这一项，请找管理员");
     if ((法?.控件 === "画像单选" || 法?.控件 === "画像多选" || 键 === "需求") && document.getElementById(画像落点)) {
       定位到模块(画像落点);
       // 画像是「看 → 点了改」（D5 · M11）：滚过去后直接打开那一行的下拉
