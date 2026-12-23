@@ -389,6 +389,14 @@
 .plan-g-warn .plan-g-h b, .plan-g-warn .plan-g-n { color: var(--danger); }
 .plan-g-warn .plan-g-h { border-bottom-color: var(--danger-line); }
 .plan-g-none .plan-g-h { padding-bottom: 0; border-bottom: 0; } /* 空分组一行：不留表头下的线和空话那一行（T-0261） */
+/* 手机（T-0908）：名字和数一行、说明换到第二行，都不截字；空分组照旧一行 */
+@media (max-width: 767px) {
+  .plan-g-h { flex-wrap: wrap; row-gap: 2px; }
+  .plan-g-c { flex: 1 1 0; white-space: normal; overflow: visible; }
+  .plan-g-s { flex: 1 0 100%; margin-left: 0; white-space: normal; overflow: visible; }
+  .plan-g-none .plan-g-h { flex-wrap: nowrap; }
+  .plan-g-none .plan-g-s { flex: 0 1 auto; margin-left: auto; }
+}
 .plan-switch { border: 0; background: none; padding: 0; color: var(--brand); cursor: pointer; font: inherit; font-size: var(--fs-note); }
 .plan-empty { padding: var(--s3) 0; color: var(--text-muted); font-size: var(--fs-note); }
 .plan-row { flex-wrap: wrap; /* 删除确认问句展开时整块掉到下一行，不把标题挤成竖排（E-1005 实操） */ display: flex; align-items: center; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); }

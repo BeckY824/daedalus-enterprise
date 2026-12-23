@@ -50,6 +50,10 @@
   .set-nav-i { width: auto; flex: none; white-space: nowrap; min-height: 44px; }
   .set-search { width: 140px; flex: none; margin-bottom: 0; }
   .set-sec { scroll-margin-top: 64px; }
+  /* T-0908：右边还有页签时右沿渐隐，滑到头就没有（lib/edge-more.ts 挂 data-more-right）。
+     不用 mask：这条吸顶，遮掉底色会透出下面的正文；改盖一层渐到底色的，深浅色都跟着变量走。
+     贴右沿（-3px 抵掉条的内边距）；左边距 = 自己的宽 + 一个 gap，出不出现都不改可滑的长度 */
+  .set-nav[data-more-right]::after { content: ""; position: sticky; right: -3px; z-index: 1; flex: none; align-self: stretch; width: var(--edge-fade); margin-left: calc(-6px - var(--edge-fade)); background: linear-gradient(to right, transparent, var(--bg, var(--panel))); pointer-events: none; }
 }
 
 /* ---- PR9 设置按身份（P-界面-46）：我能做什么、全公司规则、只读提示、搜索直达亮一下 ---- */
