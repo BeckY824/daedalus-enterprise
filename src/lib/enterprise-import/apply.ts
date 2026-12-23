@@ -42,7 +42,7 @@ import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
-import { 读项目, 建项目, 改项目, 导入不换项目客户话, 导入跟进随项目话, 订单金额锁住, 跳过位置格, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
+import { 读项目, 建项目, 改项目, 导入不换项目客户话, 导入跟进随项目话, 订单金额锁住, 跳过位置格, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target"; import { 并判死 } from "./verdict-skip";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 无负责人占位邮箱, 是历史创建人账号 } from "../pool";
@@ -110,7 +110,7 @@ const 每趟条数 = 25;
 /** note 里最多留多少条「没写进去」的明细 */
 export const 失败上限 = 200;
 
-export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string; 锁位数?: number; 锁编号们?: string[] };
+export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string; 锁位数?: number; 锁编号们?: string[]; /** 明细记满后判死的合并条：这一批的总数 */ 判死数?: number };
 /** 锁定客户的分配方式没改（导入分配方式已锁话）合并成的那一条：位数 + 前几个编号，不占 失败上限 的名额（一批里锁定的客户可能成百上千位） */
 const 锁条编号数 = 10;
 const 是锁合并条 = (x: 失败明细) => x.锁位数 !== undefined;
@@ -609,8 +609,8 @@ export async function 记没写的格(tx: Tx, 批次Id: string, w: { 实体: 实
     await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
     return;
   }
-  if (明细满了(们)) return;
-  们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因 });
+  if (!明细满了(们)) 们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因 });
+  else if (!并判死(们, w.实体, 原因)) return;
   await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
 }
 

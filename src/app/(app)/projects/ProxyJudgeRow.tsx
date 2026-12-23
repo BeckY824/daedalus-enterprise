@@ -57,7 +57,7 @@ export default function ProxyJudgeRow({ projectId, 代判, on判成 }: { project
         const m = await import("./ProxyInvalidBody");
         set件(m);
       } catch (e) {
-        return void set错(动作出错话(e, "没打开，请再点一次"));
+        return void set错(动作出错话(e, "没打开，请刷新页面再试"));
       } finally {
         set忙(false);
       }

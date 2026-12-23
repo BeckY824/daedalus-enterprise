@@ -13,12 +13,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 销售初判, 市场复核, 总管理终判 } from "@/lib/project/lead-verify";
 import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
-import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
+import { 写一批, 定这批业务线, 记没写的格, 失败上限, type 失败明细 } from "@/lib/enterprise-import/apply";
+import { 判死没写提醒 } from "@/lib/enterprise-import/verdict-skip";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
-const 管 = { id: "dir-id", name: "测试管", role: "ADMIN" }, 甲 = { id: "s1-id", name: "测试销售甲", role: "SALES" }, 市管 = { id: "mkt-id", name: "测试市管", role: "SALES" }, 市场 = { id: "ops-id", name: "测试市场", role: "SALES" };
+const 管 = { id: "dir-id", name: "测试管", role: "ADMIN" }, 甲 = { id: "s1-id", name: "测试销售甲", role: "SALES" }, 乙 = { id: "s2-id", name: "测试销售乙", role: "SALES" }, 丙 = { id: "s3-id", name: "测试销售丙", role: "SALES" }, 市管 = { id: "mkt-id", name: "测试市管", role: "SALES" }, 市场 = { id: "ops-id", name: "测试市场", role: "SALES" };
 type 步 = "市场复核" | "总管理终判";
 
 const 表 = (名: string, 实体: 读出的表["实体"], 表头: string[], 行: string[][]): 读出的表 => ({ 名, 实体, 表头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] });
@@ -29,7 +30,7 @@ async function 导(表们: 读出的表[]) {
   const { 报告 } = await 重新试跑(批次Id, { 默认负责人Id: 甲.id }, 管.id);
   await 定这批业务线(批次Id, "外贸");
   expect((await 写一批(批次Id, 管)).完了).toBe(true);
-  return { 批: 批次Id, 提醒: 报告.提醒.join("\n") };
+  return { 批: 批次Id, 提醒: 报告.提醒.join("\n"), 预演: 报告.预演 };
 }
 const 项目 = () => raw.project.findFirstOrThrow();
 const 验证 = async () => raw.entLeadVerify.findUnique({ where: { projectId: (await 项目()).id } });
@@ -59,9 +60,9 @@ beforeEach(async () => {
   invalidateSettingsCache();
   清能力缓存();
   vi.stubEnv("CRM_ENTERPRISE", "1");
-  for (const u of [管, 甲, 市管, 市场]) await raw.user.create({ data: { id: u.id, email: `${u.id}@x`, name: u.name, title: "", role: u.role, password: "x" } });
+  for (const u of [管, 甲, 乙, 丙, 市管, 市场]) await raw.user.create({ data: { id: u.id, email: `${u.id}@x`, name: u.name, title: "", role: u.role, password: "x" } });
   await raw.entMember.create({ data: { userId: 管.id, bizRole: "director" } });
-  await raw.entMember.create({ data: { userId: 甲.id, bizRole: "sales", managerId: 管.id } });
+  for (const u of [甲, 乙, 丙]) await raw.entMember.create({ data: { userId: u.id, bizRole: "sales", managerId: 管.id, line: "外贸" } });
   await setSetting("business", { projectMode: true });
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -133,4 +134,63 @@ describe("导入不改回终局判死的线索", () => {
     expect(await 样()).toEqual(前);
     expect(await 留下(r.批)).toContain(原因("市场复核"));
   });
+
+  const 带人商机 = (阶段: string, 负责人: string, 金额 = "12万") => 表("商机.xlsx", "opportunity", ["商机ID", "客户ID", "商机名称", "商机阶段", "商机状态", "商机金额", "负责人"], [["O1", "C1", "编造项目", 阶段, "", 金额, 负责人]]);
+  const 带人客户 = (负责人: string, 名称 = "编造客户有限公司") => 表("客户.xlsx", "customer", ["记录ID", "客户名称", "手机号码", "客户负责人"], [["C1", 名称, "13800000001", 负责人]]);
+
+  it("撤回到一半有人发起移交、项目要改回来跟客户：判死的也放行，客户和项目不拆成两个负责人", async () => {
+    await 导([带人客户(丙.name), 带人商机("线索流失", 甲.name)]); // 客户和项目原来不是同一个人：项目这一行自己记着换负责人
+    const r = await 导([带人客户(乙.name), 带人商机("线索推进", 乙.name)]);
+    expect(await 项目()).toMatchObject({ node: "线索推进", result: null, ownerId: 乙.id });
+    // 老库的样子：这个项目其实是市场复核判死的
+    const { id, customerId } = await 项目();
+    await raw.entLeadVerify.create({ data: { projectId: id, verdict: "无效线索", finalResult: "无效线索" } });
+    await raw.entLeadVerifyLog.create({ data: { projectId: id, step: "市场复核", verdict: "无效", userId: 市管.id } });
+    expect((await 撤回一批(r.批, 管, { 段长毫秒: 0 })).完了).toBe(false);
+    expect(await 项目()).toMatchObject({ result: "线索流失", ownerId: 甲.id });
+    await raw.entHandover.create({ data: { kind: "转让", fromUserId: 乙.id, toUserId: 甲.id, byUserId: 乙.id, customerIds: JSON.stringify([customerId]), counts: JSON.stringify({ 客户: 1 }) } });
+    expect((await 撤回一批(r.批, 管)).完了).toBe(true);
+    expect((await raw.customer.findFirstOrThrow()).salesOwnerId).toBe(乙.id);
+    expect(await 项目()).toMatchObject({ node: "线索推进", result: null, ownerId: 乙.id });
+    expect(await 留下(r.批)).not.toContain("终局");
+  });
+
+  it("判死的行别的列照写：金额、负责人，同一批的客户和联系人；试跑和写入的计数对得上", async () => {
+    await 导([带人客户(甲.name), 带人商机("潜客培育", 甲.name)]);
+    await 判死("市场复核");
+    await 导([带人商机("线索流失", 甲.name)]);
+    const 前 = await 样();
+    const 联系人 = 表("联系人.xlsx", "contact", ["联系人ID", "客户ID", "姓名", "手机"], [["P1", "C1", "编造联系人", "13800000003"]]);
+    const r = await 导([带人客户(甲.name, "编造客户改名"), 联系人, 带人商机("线索推进", 乙.name, "30万")]);
+    expect(await 样()).toEqual(前);
+    expect(await 项目()).toMatchObject({ amount: 300000, ownerId: 乙.id });
+    expect((await raw.customer.findFirstOrThrow()).name).toBe("编造客户改名");
+    expect(await raw.contact.count({ where: { name: "编造联系人" } })).toBe(1);
+    const 数 = async (id: string) => { const b = await raw.entImportBatch.findUniqueOrThrow({ where: { id } }); return { 新建: b.created, 更新: b.updated, 跳过: b.skipped, 冲突: b.conflicts, 失败: b.failed }; };
+    expect(await 数(r.批)).toEqual({ 新建: 1, 更新: 2, 跳过: 0, 冲突: 0, 失败: 0 });
+    expect(r.预演?.合计).toEqual(await 数(r.批));
+    // 只剩阶段和状态要改：这一行记「跳过」
+    const 再 = await 导([带人商机("需求确认", 乙.name, "30万")]);
+    expect(await 数(再.批)).toEqual({ 新建: 0, 更新: 0, 跳过: 1, 冲突: 0, 失败: 0 });
+    expect(再.预演?.合计).toEqual(await 数(再.批));
+  });
+
+  it("明细占满后判死的合并成一条、写总数，提醒里也有总数；别的原因照旧不再记", async () => {
+    const 判死话 = 原因("市场复核");
+    const 满: 失败明细[] = Array.from({ length: 失败上限 }, (_, i) => ({ 实体: "opportunity", 外部ID: `X${i}`, 原因: i ? "别的原因" : 判死话 }));
+    const { id } = await raw.entImportBatch.create({ data: { source: "excel", status: "applying", userId: 管.id, note: JSON.stringify(满) } });
+    for (const n of [1, 2, 3]) await 记没写的格(raw as never, id, { 实体: "opportunity", 外部ID: `Y${n}` }, 判死话);
+    await 记没写的格(raw as never, id, { 实体: "opportunity", 外部ID: "Z" }, "别的原因");
+    const 们 = JSON.parse(await 明细(id)) as 失败明细[];
+    expect(们).toHaveLength(失败上限 + 1);
+    expect(们.at(-1)!.原因).toContain("共 4 个项目");
+    expect(判死没写提醒(们).join("\n")).toContain("共 4 个项目");
+  });
+
+  it("太多没先演：提醒写明没逐条查判死的", async () => {
+    const 多 = 表("商机.xlsx", "opportunity", ["商机ID", "客户ID", "商机名称", "商机阶段"], Array.from({ length: 2001 }, (_, i) => [`O${i}`, "C1", `编造项目${i}`, "线索推进"]));
+    const { 报告 } = await 试跑({ 来源: "excel", 用户Id: 管.id, 表: [客户表(), 多], 建议器: null });
+    expect(报告.预演).toBeNull();
+    expect(报告.提醒.join("\n")).toContain("没逐条查哪些项目的线索已经判死");
+  }, 60_000);
 });
