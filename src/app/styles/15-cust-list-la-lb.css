@@ -105,8 +105,12 @@
 :root:root .home-verify-a { display: inline-flex; align-items: center; gap: var(--s1); }
 :root:root .home-verify-a .ant-btn { height: var(--ctl-h-sm); padding-inline: 6px; }
 :root:root .home-verify-err { flex-basis: 100%; }
+/* 等你代判的那一行（T-0899，ProxyJudgeRow）：代判块占满一行，摆在名字、负责人下面 */
+.verify-proxy { flex: 1 1 100%; min-width: 0; }
+.verify-proxy .lead-verify-proxy { margin-top: 0; }
 @media (max-width: 767px), (pointer: coarse) {
   :root:root .home-verify-a .ant-btn { height: var(--hit-touch); }
+  .verify-proxy .lead-verify-proxy-btns .ant-btn { height: var(--hit-touch); }
 }
 
 /* H-新1 / 新2（D30）：指标卡悬停只换底色——不上浮、不加阴影、数字不变蓝（「暂未跟进」橙数悬停还是橙）；右上一个 ›，展开时转朝下 */

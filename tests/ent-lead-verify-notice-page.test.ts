@@ -103,6 +103,18 @@ async function 页上按钮(谁: string, id: string): Promise<string[]> {
 }
 /** 正文「选……」那一段引的按钮 */
 const 话里按钮 = (话: string) => 全部按钮.filter((b) => (/选(?:「[^」]+」(?:或|、)?)+/.exec(话)?.[0] ?? "").includes(`「${b}」`));
+/** 90 分钟代判通知：链到「待复核的线索」那一块，正文引的按钮和那一行给的一字不差 */
+async function 对得上代判行(谁: string, id: string) {
+  const n = (await 收到(谁)).at(-1)!;
+  expect(n.link).toBe("/projects#verify-inbox");
+  expect(n.body).toContain("点开后在「待复核的线索」里找到这一条");
+  const { 待复核们 } = await 当(谁, () => 读项目列表(mocks.user as never, {}));
+  const 行 = 待复核们.filter((r) => r.projectId === id) as { 代判?: { 选项: string[] } }[];
+  expect(行).toHaveLength(1);
+  expect(话里按钮(n.body).sort()).toEqual((行[0].代判?.选项 ?? []).map((x) => `代判${x}`).sort());
+  expect(n.body).not.toMatch(旧步名);
+  return n.body;
+}
 /** 最后一条提醒：链到项目页的打得开、按钮和页面一字不差 */
 async function 对得上项目页(谁: string, id: string) {
   const n = (await 收到(谁)).at(-1)!;
@@ -146,16 +158,27 @@ describe("必改 1：能自己拍板的人，正文按他页面上的按钮写",
     expect(话).toContain("判「有效」还差 1 项");
     expect(话).not.toContain("「代判");
   });
-  it("等负责人判定 90 分钟：建线索的是市场成员 → 照旧代判按钮，并写没自动弹出怎么办", async () => {
+  it("等负责人判定 90 分钟：建线索的是市场成员 → 链到「待复核的线索」，在那一行代判", async () => {
     const id = await 线索(市场, { demandStatus: null });
     await 扫到("11:30");
-    const 话 = await 对得上项目页(市场, id);
-    expect(话).toContain("没自动弹出就点「线索验证」那一行");
+    expect(await 对得上代判行(市场, id)).toContain("现在可以先代判无效");
   });
-  it("等负责人判定 90 分钟：负责人自己建的 → 直属上级（销售管理）代判，写代判按钮，页面一样", async () => {
+  it("等负责人判定 90 分钟：负责人自己建的 → 直属上级（销售管理）代判，也链到「待复核的线索」", async () => {
     const id = await 线索(销售);
     await 扫到("11:30");
-    expect(await 对得上项目页(销管, id)).toContain("请你（直属上级）代判");
+    expect(await 对得上代判行(销管, id)).toContain("请你（直属上级）代判");
+  });
+  it("打不开项目的代判人点旧通知（链项目页）：轮到他判、判完以后都去「待复核的线索」；没收过的人照旧 404", async () => {
+    const id = await 线索(市场);
+    await prisma.user.update({ where: { id: 市场 }, data: { active: false } });
+    invalidateSettingsCache(); 忘掉企业版范围();
+    await 扫到("11:30");
+    await 对得上代判行(市管, id);
+    expect(await 打开(市管, id)).toBe("REDIRECT:/projects#verify-inbox");
+    expect(await 打开(别的销售, id)).toBe("NOT_FOUND");
+    expect(await 当(市管, () => 创建人代判({ id: 市管, role: "SALES" }, id, "销售初判", { 有效: false, invalidReason: "联系方式无效" }))).toMatchObject({ ok: true });
+    expect(await 打开(市管, id)).toBe("REDIRECT:/projects#verify-inbox");
+    expect(await 打开(别的销售, id)).toBe("NOT_FOUND");
   });
   it("等负责人确认 90 分钟：建线索的是系统管理员 → 写「接受复核 / 提交异议」，不写代判", async () => {
     const id = await 线索(系统管, { demandStatus: null });

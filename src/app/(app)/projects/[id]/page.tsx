@@ -20,6 +20,8 @@ import { 冷三选一卡口 } from "../cold-choice-slot";
 import { 划转口 } from "../legacy-transfer-slot";
 import ShareConfirmBar from "../ShareConfirmBar";
 import { 项目待确认页, 成立后的客户 } from "@/lib/enterprise/share-confirm";
+import { 代判去列表 } from "@/lib/project/lead-verify-proxy-list";
+import { 代判列表链接 } from "@/lib/project/lead-verify-creator";
 import OutOfCoachScope from "./OutOfCoachScope";
 import { 项目在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
 
@@ -36,6 +38,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const 带上 = (到: string) => 带通知参数(到, sp);
   // 先轻判断跳不跳（审查 #3）：跳去客户页的不读整份详情
   const 去 = await 项目页去向(me, id);
+  // T-0899：打不开项目的代判人（含旧通知点进来的）去「待复核的线索」判；已判完但收过代判通知的也去那里，不落 404
+  if ((去.种 === "无" || 去.种 === "转向") && (await 代判去列表(me.id, id))) redirect(代判列表链接);
   if (去.种 === "无") {
     // 共享确认（1213A-H10）：待确认 / 被拒绝 / 作废的项目藏在软删态，普通读不到；建的人、确认人、系统管理员在这里看到精简页（顶部一条 + 同意 / 拒绝）
     const 待 = await 项目待确认页({ id: me.id, name: me.name }, id);

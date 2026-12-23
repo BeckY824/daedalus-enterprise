@@ -13,6 +13,7 @@ import { 重复咨询来源 } from "./system-created";
 import { 我能代判, 可能是代判人, 代判键后缀, 代判通知种类 } from "./lead-verify-creator";
 import { 打得开项目的, 补项目去 } from "./customer-detail-direct";
 import { 生效组织规则 } from "./org-rules-store";
+import { 能管项目 } from "./db";
 import { 有效线索节点 } from "./stage-gates";
 import { type 待复核项, type 谁 } from "./lead-verify";
 
@@ -21,7 +22,7 @@ export const 代判最多列 = 20;
 /** 一次最多逐条核几条资格、最多取几条候选项目 */
 const 最多核 = 60, 最多取 = 200;
 
-export type 代判区 = NonNullable<Awaited<ReturnType<typeof 我能代判>>> & { 原因选项: string[]; 原因字数上限: number | null };
+export type 代判区 = NonNullable<Awaited<ReturnType<typeof 我能代判>>> & { 原因选项: string[]; 原因字数上限: number | null; /** 传得了客户终止凭证（同 api/invalid-proof：读得到项目、能管项目）；传不了的界面写明原因、不摆上传钮 */ 能传凭证: boolean };
 export type 代判项 = Omit<待复核项, "步"> & {
   步: "销售初判" | "市场复核" | "销售终验"; 代判: 代判区;
   /** 他打不开这个项目：名字不给点，文字里的号码打码 */
@@ -66,7 +67,7 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
         // 只给判这一步要看的：等负责人判定没有前情；复核看初判写的；确认看复核写的
         无效原因: 代.步 === "销售初判" ? null : v?.invalidReason ?? null, 初判说明: 代.步 === "市场复核" ? v?.verifyNote ?? null : null,
         复核说明: 代.步 === "销售终验" ? v?.reviewNote ?? null : null, 异议说明: null,
-        代判: { ...代, 原因选项, 原因字数上限: 规则.阶段.无效原因上限 },
+        代判: { ...代, 原因选项, 原因字数上限: 规则.阶段.无效原因上限, 能传凭证: 能管项目(me, p, org) },
       });
     }
     return { 行: 出, 还有: 要核.length > 最多核 || 候选.length === 最多取 };
@@ -75,7 +76,26 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
   const 码 = (s: string | null) => s && 通知文字打码(s);
   const 开 = new Set<string>();
   for (const r of 行) if ((await 打得开项目的([me.id], r.projectId)).has(me.id)) 开.add(r.projectId);
-  const 遮好 = 行.map((r): 代判项 => (开.has(r.projectId) ? r : { ...r, 打不开: true, 项目: 通知文字打码(r.项目), 无效原因: 码(r.无效原因), 初判说明: 码(r.初判说明), 复核说明: 码(r.复核说明) }));
+  const 遮好 = 行.map((r): 代判项 => (开.has(r.projectId) ? r : { ...r, 打不开: true, 项目: 通知文字打码(r.项目), 无效原因: 码(r.无效原因), 初判说明: 码(r.初判说明), 复核说明: 码(r.复核说明), 代判: { ...r.代判, 能传凭证: false } }));
   const 带证 = await 待复核带凭证(me, 遮好);
   return { 们: await 补项目去(me, 带证, (r) => (r.打不开 ? null : r.projectId)), 还有 };
+}
+
+/** 项目页、客户页、首页三处取数：没读出来不连累整页，当没有 */
+export const 我能代判的稳 = (me: 谁): ReturnType<typeof 我能代判的> =>
+  我能代判的(me).catch((e) => { console.error("[我能代判] 没读出来", e); return { 们: [], 还有: false }; });
+
+/** 并成页面上那一份：同一个项目已在「待我复核的」里就不再列代判的；时间转成字 */
+export const 并代判 = (复核: 待复核项[], 代: { 们: 代判项[] }) => {
+  const 有 = new Set(复核.map((r) => r.projectId));
+  return [...复核, ...代.们.filter((r) => !有.has(r.projectId))].map((r) => ({ ...r, 更新于: r.更新于.toISOString() }));
+};
+
+/** 项目页打不开时：现在轮到他代判，或（含已判完）他收过这条线索的 90 分钟代判通知 */
+export async function 代判去列表(meId: string, projectId: string): Promise<boolean> {
+  if (!企业版()) return false;
+  if (await 我能代判(meId, projectId)) return true;
+  return !!(await prisma.entNotice.findFirst({
+    where: { userId: meId, kind: 代判通知种类, dedupeKey: { startsWith: `verify-timeout:${projectId}:`, endsWith: 代判键后缀 } }, select: { id: true },
+  }));
 }

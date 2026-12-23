@@ -137,6 +137,8 @@ export function 被等们(org: 组织, 步: 验证钟步, p: { ownerId: string; 
 }
 
 export const 代判键后缀 = ":90";
+/** 代判人去判的地方：项目列表页「待复核的线索」那一块（VerifyInbox 的 id） */
+export const 代判列表链接 = "/projects#verify-inbox";
 const 拒 = (error: string): 结果 => ({ ok: false, error });
 
 /**

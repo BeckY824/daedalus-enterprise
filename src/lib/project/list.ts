@@ -31,7 +31,7 @@ import { 字典of, 阶段与进程, 阶段们, 同名们, 归阶段的结局, ty
 import { 本套位置 } from "./nodes";
 import { 后售条件, 潜客不含后售条件, 后售项目们 } from "./after-sale";
 import type { Prisma } from "@/generated/prisma";
-import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify";
+import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify"; import { 并代判, 我能代判的稳 } from "./lead-verify-proxy-list";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 读市场身份, 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
@@ -1092,11 +1092,11 @@ async function 读项目列表内(
   const 要的ids = [...new Set([...列表ids, ...(列ids ? [...列ids.values()].flat() : [])])];
   const rows: 行带include[] = 直接取 ?? (await 按序取行(要的ids, include, 条件.今));
 
-  const [users, 邀请, 申请们, 待复核] = await Promise.all([
+  const [users, 邀请, 申请们, 待复核, 代判] = await Promise.all([
     负责人候选(),
     待我回的邀请(me),
     待我批的申请(me),
-    企 ? 待我复核的(me) : Promise.resolve([]),
+    企 ? 待我复核的(me) : Promise.resolve([]), 我能代判的稳(me),
   ]);
   const 全部行 = await 拼项目行(me, rows, { ...条件, 超时线们, 待复核, 跳过: 列表跳过 });
   const 按id = new Map(全部行.map((r) => [r.id, r]));
@@ -1130,8 +1130,8 @@ async function 读项目列表内(
     邀请们: 邀请.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     // 教练申请入组、等我（项目负责人）批的（12-03）
     申请们: 申请们.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
-    // 企业版线索验证（P12）：等我复核 / 终验 / 认领的线索
-    待复核们: 待复核.map((r) => ({ ...r, 更新于: r.更新于.toISOString() })),
+    // 企业版线索验证（P12）：等我复核 / 终验 / 认领的线索，加上等我代判的（T-0899；代判的不进 拼项目行）
+    待复核们: 并代判(待复核, 代判), 代判还有: 代判.还有,
     filters: { keyword: 词, ownerId: typeof sp.ownerId === "string" ? sp.ownerId : "", pool: sp.pool === "1" ? "1" : "", recycled: 收回筛, f: 卡 || (条件.待分配筛中 ? 待分配筛 : ""), phase: 阶进.阶段, node: 阶进.进程, creator: 创建人, channelId: 来源, channelIds: 来源 ? "" : 条件.来源们.join(","), level: 级别筛, projTag: 标签筛, source: 条件.来源筛,
       // 原样回给界面（选择器回显）；写错的那头 创建时间段 当没给
       createdFrom: 是日期(sp.createdFrom) ? sp.createdFrom : "", createdTo: 是日期(sp.createdTo) ? sp.createdTo : "",
