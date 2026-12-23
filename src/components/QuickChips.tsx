@@ -25,7 +25,7 @@ export type 胶囊料 = {
 };
 
 /** 起名框（存新的、改名共用）：做 回 null = 成了、关掉；否则那一句写在框里 */
-function use起名框() {
+function useNameModal() {
   const [框, set框] = useState<{ 题: string; 注?: string; 做: (名: string) => Promise<string | null> } | null>(null);
   const [名, set名] = useState("");
   const [错, set错] = useState("");
@@ -54,7 +54,7 @@ function use起名框() {
 export function SaveChip({ 页, 筛, 认, 默认 = {} }: 胶囊料) {
   const 常用 = useQuickChips(页);
   const { message } = App.useApp();
-  const [起名, 框] = use起名框();
+  const [起名, 框] = useNameModal();
   if (!常用?.能改) return null;
   const { 胶囊们, 改 } = 常用;
   const { 现在, 在筛, 亮着 } = 看胶囊(页, 筛, 认, 默认, 胶囊们);
@@ -81,7 +81,7 @@ export default function QuickChips(料: 胶囊料) {
   const { 页, 筛, 认, 默认 = {}, 先取 } = 料;
   const 常用 = useQuickChips(页);
   const { message, modal } = App.useApp();
-  const [起名, 框] = use起名框();
+  const [起名, 框] = useNameModal();
   /** 等候选回来时人可能又改了筛选：回来后用最新这份套，不用点的那一刻的 */
   const 新 = useRef(料);
   useLayoutEffect(() => { 新.current = 料; });

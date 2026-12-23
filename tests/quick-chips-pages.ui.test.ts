@@ -69,6 +69,12 @@ for (const 页 of ["customers", "projects"]) for (const 宽 of [390, 1024, 1280,
     expect((await 量(乙.page)).条高).toBe(前.条高);
     expect(甲.errors.concat(乙.errors)).toEqual([]);
     await 甲.page.close(); await 乙.page.close();
+    // 外面那几个下拉也选上（变成「名 · 值 ×」标签）、更多筛选里再挂一项：照样一行。客户页 1024 除外：两枚标签都摆开本来就放不下一行（加这颗之前也折）
+    if (页 === "customers" && 宽 === 1024) return;
+    const 丙 = await 开({ 页, 筛: { ...(页 === "customers" ? { custStatus: "潜在", salesOwnerId: "me" } : { ownerId: "me" }), level: "A", createdFrom: "2020-01-01" } }, 宽), 满 = await 量(丙.page);
+    if (process.env.QC_SHOT) await 丙.page.screenshot({ path: `${process.env.QC_SHOT}/${页}-${宽}-2.png` });
+    expect([满.条高, 满.列距, 满.横滚]).toEqual([前.条高, 前.列距, 0]);
+    await 丙.page.close();
   });
 
 it("停用渠道、旧职位、停用的分配方式：下拉还能选，胶囊就能套、能存", async () => {
