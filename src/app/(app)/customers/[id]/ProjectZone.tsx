@@ -14,6 +14,7 @@ import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/Proje
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 异议页名, 异议页地址 } from "@/lib/project/profile-undo-hint";
+import { 只看进度记不了话 } from "@/lib/project/follow-needs-project-text";
 import type { 项目区槽 } from "./types";
 import type { 能一键 } from "./project-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
@@ -55,6 +56,8 @@ export type 项目区数据 = {
    * 能 = 摆按钮；不能但说得清 = 不摆、写原因；没有这一项 = 有在推项目，照项目自己的按钮
    */
   新建沟通?: 能一键;
+  /** T-0893：在推的只有我分出去、只能看进度的；沟通卡没有「新建沟通」时写「由项目负责人记」 */
+  只看进度在推?: boolean;
   /** 当前页签的项目：项目详情的那一份数据；没有项目可选 = null（空状态） */
   当前: 项目详情Props | null;
   /** 当前项目顶上「已并入 → 留下的项目」那一行（第二批 2a，page.tsx 递 MergedIntoLine 进来）：递给 ProjectDetail 摆在告示格最上面 */
@@ -241,7 +244,9 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
   }, [参数字, 显示的, 客户页, router]);
   const 新建沟通 = 数据.新建沟通?.能 ? 槽.新建沟通 ?? null : null;
   // 不能的写原因；多是叫人用「新建项目」，没有那颗的（整页只读等）不写。客户在公海的换成先领取那句（T-0846）
-  const 沟通原因 = 数据.新建沟通?.能 === false && 数据.新建沟通.原因 && 槽.开建项目 ? <div className="rec-empty" role="note" data-testid="cust-comm-why">{槽.公海沟通话 ?? 数据.新建沟通.原因}</div> : null;
+  // 只看进度的人（分出去的还在推）没有那颗也写一句：由项目负责人记（T-0893）
+  const 为什么 = 新建沟通 ? null : (数据.新建沟通?.能 === false && 槽.开建项目 ? 数据.新建沟通.原因 : null) ?? (数据.只看进度在推 ? 只看进度记不了话 : null);
+  const 沟通原因 = 为什么 ? <div className="rec-empty" role="note" data-testid="cust-comm-why">{槽.公海沟通话 ?? 为什么}</div> : null;
   if (!数据.当前) {
     const 售后钮 = 槽.记售后回访 ? { 字: "记售后回访", onClick: 槽.记售后回访, testid: "cust-after-sale-visit" } : null;
     // 纯空：没锁着的、没只看进度的、没创建人可看的、没售后回访可记的——只有这种才用「还没有项目」那套新文案（E-602 / r84 两条分支文案不动）

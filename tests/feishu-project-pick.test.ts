@@ -684,6 +684,19 @@ describe("选项目卡审后改：按钮带清单版本和项目标识，旧卡�
     expect(JSON.stringify(更新们)).toContain("暂时没取到，请稍后再点");
   });
 
+  it("[T-0893] 客户在公海、同事有在推项目：卡上和写入都说到客户页领取，不说找负责人拉进组", async () => {
+    const 同 = await prisma.user.create({ data: { email: "peer", name: "peer", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 同.id, bizRole: "sales" } });
+    await 建项目("同事的", { ownerId: 同.id, creatorId: 同.id });
+    await defaultClient.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同.id } });
+    await defaultClient.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同.id } });
+    const 话 = "这位客户在公海：先到客户页点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个";
+    expect(await 判()).toEqual({ 种: "不能", 话 });
+    const { 行 } = await 选人行();
+    expect(await 以谁的身份(我, () => 挑客户写入({ id: 我 }, 行.id, 客户))).toMatchObject({ ok: false, error: 话 });
+    expect(await defaultClient.followUp.count()).toBe(0);
+  });
+
   it("飞书消息页：交付结清 / 进公海 / 不在名下各说各的；空清单带原话；查库失败不换下拉", async () => {
     const 甲 = await 建项目("项目甲");
     const 乙 = await 建项目("项目乙");

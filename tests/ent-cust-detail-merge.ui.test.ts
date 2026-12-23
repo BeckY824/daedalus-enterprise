@@ -131,9 +131,9 @@ beforeAll(async () => {
           跟进去处={[...(o.没在推?[]:[{id:'p1',名:'项目一',主:true,结束:false,说明:null,下一步:null,下一步文字:null,...(o.都不能记?{能记:false}:{})}]),...(o.售后签?[{id:'p8',名:'交付项目乙',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.售后?[{id:'p9',名:'交付项目甲',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.关联在推?[{id:'px',名:'别家在推项目',主:false,结束:false,说明:null,下一步:null,下一步文字:null,能记:true}]:[])]} 待办计划={[]} 能放公海 新建项目={{节点们:['线索验证'],要下一步:false}}
           只读={o.只读?'全':false} 管理员只读={!!o.管理员只读} 仅看可建项目={!!o.仅看可建} {...(o.合并?{合并口:<合并探针/>,能合并:o.合并,并入话:o.并入话??null}:{})} {...(o.不能转?{能转让客户:false}:{})} {...(o.不能放?{能放公海:false}:{})}
           三态条={o.提醒?{状态:'沉睡',文字:'满 90 天没有有效沟通，也可以用右上角「客户操作」转让或退回公海',悬停:'满 90 天没有有效沟通',旁注:null,按钮们:[{动作:'继续持有',字:'我还在跟',说明:'顺延 30 天',要理由:false,主:true}]}:null}
-          项目数据={{customerId:'a',页签们:签,锁数:o.锁数??0,当前,...(o.新建沟通?{新建沟通:o.新建沟通}:{}),...(o.只看?{只看进度数:o.只看,只看进度去:'/customers?q=%E7%94%B2&hl=p9',...(o.按部门?{只看进度按部门:true}:{})}:{})}}
+          项目数据={{customerId:'a',页签们:签,锁数:o.锁数??0,当前,...(o.新建沟通?{新建沟通:o.新建沟通}:{}),...(o.只看在推?{只看进度在推:true}:{}),...(o.只看?{只看进度数:o.只看,只看进度去:'/customers?q=%E7%94%B2&hl=p9',...(o.按部门?{只看进度按部门:true}:{})}:{})}}
           {...(o.疑似?{疑似重复数:o.疑似.数,疑似重复只公海:o.疑似.只公海}:{})}
-          {...(o.领取||{})} {...(o.公海?{customer:公海客户(o.公海)}:{})}
+          {...(o.领取||{})} {...(o.能恢复?{恢复无效:async()=>({ok:true,updated:1,unchanged:0})}:{})} {...(o.公海?{customer:公海客户(o.公海)}:{})}
           {...(o.号码?{号码种类:[{名:'手机',kind:'phone',active:true},{名:'座机',kind:'landline',active:true},{名:'WhatsApp',kind:'whatsapp',active:true}]}:{})}/></QuickNurtureProvider>
       </div></main></div></BusinessProvider></App></ConfigProvider>));
     };
@@ -154,7 +154,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 公海?: { reason: string; 无效?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
+type 参 = { 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -2131,10 +2131,11 @@ it("[T-0846] 客户在公海、同事有在推项目：能领 / 角色不能领 
   const 底: 参 = { 空: true, 没沟通: true, 锁数: 1, 新建沟通: { 能: false, 原因: 沟通都不能记话 } };
   const 公海 = { reason: "手动" };
   const 该: [参, string, number][] = [
-    [{ 公海 }, "这位客户在公海：先点「领取」，再用「新建项目」写首条沟通", 1],
+    [{ 公海 }, "这位客户在公海：先点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个", 1],
     [{ 公海, 领取: { 能领: false } }, "这位客户在公海：你的角色不能领取，要先由销售领取或分配给销售，才能记沟通", 0],
     [{ 公海, 领取: { 原负责人领不回: true } }, "这位客户在公海：原负责人不能领回，等同事领取后由 TA 记沟通", 0],
     [{ 公海: { ...公海, 无效: true } }, "这位客户标了无效，领不了也不能记沟通，要系统管理员先恢复", 0],
+    [{ 公海: { ...公海, 无效: true }, 能恢复: true }, "这位客户标了无效，领不了也不能记沟通：先点「恢复」", 0],
     [{}, 沟通都不能记话, 0],
   ];
   const { page, errors } = await 开(1280, { ...底, 没在推: true });
@@ -2144,14 +2145,31 @@ it("[T-0846] 客户在公海、同事有在推项目：能领 / 角色不能领 
       expect(await page.getByTestId("cust-comm-why").innerText()).toBe(话);
       // 叫人点「领取」的，页面上真有能点的那颗；没叫的没有
       expect(await page.locator(".rec-pool").getByRole("button", { name: "领取", disabled: false }).count(), 话).toBe(领);
+      expect(await page.locator(".rec-pool").getByRole("button", { name: "恢复", disabled: false }).count(), 话).toBe(o.能恢复 ? 1 : 0);
     }
     await page.close();
     // 框里那句（?do=followup 进来的）和卡上同一句
-    for (const [o, 话] of [该[0], 该[4]]) {
+    for (const [o, 话] of [该[0], 该[4], 该[5]]) {
       const 框 = await 开(390, { ...底, 都不能记: true, ...o, 进来: "?do=followup" });
       await expect.poll(() => 框.page.locator(".fu-np-note").innerText()).toBe(话);
       await 框.page.close();
     }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+/* T-0893 ②：分出去的项目还在推、自己只能看进度——沟通卡没有「新建沟通」，要写原因；不带项目名和负责人 */
+it("[T-0893] 只看进度、分出去的还在推：沟通卡写「由项目负责人记」；都结束了不写；客户在公海照公海那句", async () => {
+  const 底: 参 = { 空: true, 没沟通: true, 没在推: true, 只读: true, 只看: 1 };
+  const { page, errors } = await 开(1280, { ...底, 只看在推: true });
+  try {
+    const 原因 = page.getByTestId("cust-comm-why");
+    expect(await 原因.innerText()).toBe("你只能看这位客户的进度，沟通由项目负责人记");
+    expect(await 沟通卡of(page).getByRole("button", { name: "新建沟通" }).count()).toBe(0);
+    await 画(page, 底);
+    expect(await 原因.count()).toBe(0);
+    await 画(page, { ...底, 只看在推: true, 公海: { reason: "手动" }, 领取: { 能领: false } });
+    expect(await 原因.innerText()).toBe("这位客户在公海：你的角色不能领取，要先由销售领取或分配给销售，才能记沟通");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

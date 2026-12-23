@@ -137,6 +137,24 @@ describe("项目区：已分给销售的只看进度项目（市场成员）", (
     expect((await 区(纯渠运, 客户)).新建沟通).toEqual({ 能: false, 原因: 沟通都不能记话 });
   });
 
+  it("[T-0893] 分出去的还在推：带「只看进度在推」；自己另有已结束的页签照带；都结束、进了公海、普通销售不带", async () => {
+    const a = await 项目("分出去的", 同事, 纯渠运), 客户 = await 客户of(a);
+    expect((await 区(纯渠运, 客户)).只看进度在推).toBe(true);
+    const 自己 = await 同客户加("自己结束的", 客户, 纯渠运, 纯渠运, { result: "丢单" });
+    const 有页签 = await 区(纯渠运, 客户);
+    expect(有页签.当前?.p.id).toBe(自己);
+    expect(有页签.只看进度在推).toBe(true);
+    // 自己也有在推的：照那个项目的「新建沟通」，不说只能看
+    const 在推 = await 同客户加("自己在推的", 客户, 纯渠运, 纯渠运);
+    expect((await 区(纯渠运, 客户)).只看进度在推).toBeUndefined();
+    await prisma.project.delete({ where: { id: 在推 } });
+    expect((await 区(普通销售, 客户)).只看进度在推).toBeUndefined();
+    await prisma.project.update({ where: { id: a }, data: { result: "丢单" } });
+    expect((await 区(纯渠运, 客户)).只看进度在推).toBeUndefined();
+    await prisma.project.update({ where: { id: a }, data: { result: null, pooledAt: new Date() } });
+    expect((await 区(纯渠运, 客户)).只看进度在推).toBeUndefined();
+  });
+
   it("有当前项目（有可看项目的客户）时不多查「只看进度」那句项目表；没有可看项目才查", async () => {
     // 渠运自己负责一个项目（可看、当前项目）+ 同客户已分给同事的一个（只看进度）：当前有了，不查
     const 自己 = await 项目("自己的", 纯渠运, 纯渠运);

@@ -10,7 +10,7 @@
  */
 import { 公海附件名 } from "./pool-attach-name";
 import { 总结首行, 按总结文组, 没总结话 } from "./feishu-summary";
-import { 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-project-pick";
+import { 飞书记不了话, 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-project-pick";
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
@@ -30,7 +30,7 @@ import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "./feishu-write-mark";
 import { 没读出占位句, 显示原因 } from "./feishu-raw-note";
-import { 可记沟通项目们, 定沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 import { 撤销剩余们 } from "./feishu-undo-window";
 
 /** 列表里出现的状态（已忽略的不再出现） */
@@ -390,7 +390,7 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
       if (在 !== "在推") {
         const 们 = await 可记沟通项目们({ id: me.id }, 客户.id).catch(() => null);
         if (!们) return { ok: false, error: 暂时没取到话 };
-        const 空 = 们.可记.length ? undefined : await 定沟通挂哪个项目({ id: me.id }, 客户.id, null).then((d) => (d.ok ? undefined : d.error), () => undefined);
+        const 空 = 们.可记.length ? undefined : await 飞书记不了话({ id: me.id }, 客户.id).then((话) => 话 || undefined, () => undefined);
         return { ok: false, error: 不在推话(在), 项目们: 们.可记, 项目已变: true, ...(空 ? { 空话: 空 } : {}) };
       }
     }

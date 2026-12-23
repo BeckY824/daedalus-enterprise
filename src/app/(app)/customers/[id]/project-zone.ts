@@ -249,6 +249,10 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   // 只看进度的（我分出去的）：不当页签。「能看项目 过、读详情被转向」的已不在锁数里；能看项目 不过的（按部门认的市场成员）在锁数里，要扣掉，
   // 不然空状态同一句里又说「已分给销售」又说「看不到」。受限客户详情（不数锁）不查
   const 只看 = 选项?.不数锁 || 当前 ? [] : await 只看进度的项目们(me, customerId, 页签们.map((p) => p.id));
+  // T-0893：在推的只有我分出去、只能看进度的，沟通卡要说由项目负责人记。当前页签自己在推的不查；停在已结束页签上的补查一次，另有自己真能看的在推项目不算
+  const 在推们 = 列表.filter((p) => !p.result && !p.pooledAt), 当前id = 当前?.p.id;
+  const 看进度 = !选项?.问新建沟通 || (当前id && 在推们.some((p) => p.id === 当前id)) ? [] : 当前id ? await 只看进度的项目们(me, customerId, [当前id]) : 只看;
+  const 只看进度在推 = 看进度.some((p) => p.在推) && 在推们.every((p) => 看进度.some((x) => x.id === p.id));
   const 可看ids = new Set(可看.map((p) => p.id));
   const 在锁里 = 只看.filter((p) => !可看ids.has(p.id));
   if (在锁里.length) 锁数 = await 看不到的在推数(customerId, [...可看ids, ...在锁里.map((p) => p.id)]);
@@ -264,5 +268,5 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   const [同事, 能新建] = await Promise.all([同事行P, 新建沟通P]);
   // 在推的全是我看不到的（上面锁着的、只看进度的已写了个数）：说清为什么没有「新建沟通」，不带项目名和负责人。只看进度的里已结束的不算在推；客户在公海的由 RecordView 换成先领取那句（T-0846）
   const 新建沟通 = 能新建 && !能新建.能 && !能新建.原因 && (锁数 > 0 || 只看.some((p) => p.在推)) ? { ...能新建, 原因: 沟通都不能记话 } : 能新建;
-  return { customerId, ...(新建沟通 ? { 新建沟通 } : {}), ...(同事?.行们.length ? { 同事项目行: 同事.行们, 同事项目共: 同事.共 } : {}), ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
+  return { customerId, ...(新建沟通 ? { 新建沟通 } : {}), ...(只看进度在推 ? { 只看进度在推 } : {}), ...(同事?.行们.length ? { 同事项目行: 同事.行们, 同事项目共: 同事.共 } : {}), ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
 }
