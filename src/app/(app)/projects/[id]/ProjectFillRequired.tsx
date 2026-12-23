@@ -61,7 +61,11 @@ export function 开右栏格(格: HTMLElement) {
   const 名 = 格.dataset.inlineField;
   const 滚 = () => document.querySelector<HTMLElement>(`[data-inline-field="${名}"]`)?.scrollIntoView({ block: "center", behavior: 滚法() });
   滚();
-  格.querySelector<HTMLElement>(".proj-inline-pen")?.click();
+  // 选渠道、填地址的编辑器自己不抢焦点：没得过焦点，「点别处保存」也不触发，这里补上（已经在格里的不动）
+  flushSync(() => 格.querySelector<HTMLElement>(".proj-inline-pen")?.click());
+  const 编辑 = document.querySelector<HTMLElement>(`.proj-inline-edit[data-inline-field="${名}"]`);
+  if (编辑 && !编辑.contains(document.activeElement))
+    编辑.querySelector<HTMLElement>("input:not([disabled]), textarea:not([disabled]), [role=combobox]:not([aria-disabled=true])")?.focus({ preventScroll: true });
   const 动画 = 壳?.querySelector(":scope > .ant-card > .ant-card-body")?.getAnimations() ?? [];
   if (动画.length) void Promise.allSettled(动画.map((x) => x.finished)).then(滚);
 }

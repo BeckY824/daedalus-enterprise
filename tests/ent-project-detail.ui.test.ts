@@ -4710,7 +4710,7 @@ describe("T-0755 财务项没齐时的提示", () => {
   T-0467：缺项小块逐个点，每一块都要看得见反应：目标格进视口且得焦点 / 开了框 / 就地说明在视口里，三者有其一。
   漏过的是「需求描述」：嵌在客户页时空行收在「展开没填的」里（display: none），笔点了、输入框也开了，但看不见也拿不到焦点
 */
-describe("缺项小块：每个键点了都有看得见的反应（1440×900）", () => {
+describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 × 900）", () => {
   const 空格们 = {
     phase: "线索", node: "潜客培育", 客户入口: "文字", level: null, contact: null, expectedDealAt: null, amount: null,
     成交钱: { dealDemand: null, contractAmount: null, contractCurrency: "CNY", depositAmount: null, depositCurrency: "CNY" },
@@ -4731,8 +4731,8 @@ describe("缺项小块：每个键点了都有看得见的反应（1440×900）"
     return "没反应";
   }, 叫);
 
-  const 逐个点 = async (嵌: boolean, x: object, 键们: readonly string[], 先?: (page: import("playwright").Page) => Promise<void>) => {
-    const { page, errors } = await open(true, 1440);
+  const 逐个点 = async (嵌: boolean, x: object, 键们: readonly string[], 先?: (page: import("playwright").Page) => Promise<void>, 宽 = 1440) => {
+    const { page, errors } = await open(true, 宽);
     const 坏: string[] = [];
     const 果: Record<string, string> = {};
     try {
@@ -4751,10 +4751,28 @@ describe("缺项小块：每个键点了都有看得见的反应（1440×900）"
     } finally { await page.close(); }
   };
 
-  it.each([["独立项目页", false], ["嵌在客户页", true]] as const)("%s：完成节点框开不了，全部必填键逐个点", async (_, 嵌) => {
-    const 果 = await 逐个点(嵌, { 能改节点: false }, 必填项名们);
-    for (const 键 of ["需求描述", "痛点标注", "合同已生效", "需求"]) expect([键, 果[键]]).toEqual([键, "焦点"]);
+  it.each([["独立项目页", false, 1440], ["嵌在客户页", true, 1440], ["独立项目页", false, 390], ["嵌在客户页", true, 390]] as const)("%s（嵌 %s，%ipx）：完成节点框开不了，全部必填键逐个点", async (_, 嵌, 宽) => {
+    const 果 = await 逐个点(嵌, { 能改节点: false }, 必填项名们, undefined, 宽);
+    for (const 键 of ["需求描述", "痛点标注", "合同已生效", "需求", "项目来源", "项目所在地"]) expect([键, 果[键]]).toEqual([键, "焦点"]);
   }, 120_000);
+
+  it.each([["独立项目页", false, 1440], ["嵌在客户页", true, 1440], ["独立项目页", false, 390], ["嵌在客户页", true, 390]] as const)("%s（嵌 %s，%ipx）：项目来源、项目所在地点开后焦点在格里，点别处就收起（失焦即存）", async (_, 嵌, 宽) => {
+    const { page, errors } = await open(true, 宽);
+    try {
+      for (const [键, 名] of [["项目来源", "项目来源"], ["项目所在地", "区域"]] as const) {
+        await page.evaluate(([v, e]) => (window as unknown as { __缺: (x: unknown, e: unknown) => void }).__缺(v, e), [{ ...空格们, 能改节点: false, 必填: { 配了: [键], 还差: [键] } }, 嵌] as const);
+        await page.locator(`button.proj-miss-chip[data-miss="${键}"]`).click();
+        const 格 = page.locator(`.proj-inline-edit[data-inline-field="${名}"]`);
+        await 格.waitFor();
+        await expect.poll(() => 格.evaluate((e) => e.contains(document.activeElement)), { timeout: 1500 }).toBe(true);
+        // 点在页面空处：焦点离开这一格
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.mouse.click(2, 2);
+        await 格.waitFor({ state: "detached" });
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
 
   it.each([["独立项目页", false], ["嵌在客户页", true]] as const)("%s：「项目资料」卡收着，点了先展开再进那一格", async (_, 嵌) => {
     const 果 = await 逐个点(嵌, { 能改节点: false }, ["需求描述", "项目级别"], async (page) => {
