@@ -357,7 +357,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     人.set(p.ownerId, r);
   }
   for (const g of 待核组) { // 待核单数分到负责人头上（只数本位币、遮着的不数，同合计那份）
-    const r = g.currency === 本位币 && g._count._all ? 人.get(g.ownerId) : undefined, k = g.phase === "商机" ? "商机待核" as const : "订单待核" as const; if (r) r[k] = (r[k] ?? 0) + g._count._all; }
+    const r = g.currency === 本位币 && g._count._all ? 人.get(g.ownerId as string) : undefined, k = g.phase === "商机" ? "商机待核" as const : "订单待核" as const; if (r) r[k] = (r[k] ?? 0) + g._count._all; }
   for (const r of 人.values()) {
     r.线索 = Math.max(0, r.线索 - (待.get(`${r.id}|线索`) ?? 0));
     r.商机 = Math.max(0, r.商机 - (待.get(`${r.id}|商机`) ?? 0));
