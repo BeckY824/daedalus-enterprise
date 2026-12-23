@@ -1,6 +1,8 @@
 /**
  * 异议页的页签只听地址（T-0930）：真浏览器 + 真 ObjectionsView + 真的左栏记忆（ListMemory / useRailHref），路由是照 Next 行为写的假路由：
- *   - replaceState 只改地址、不重新取数，并作废还没答完的跳转
+ *   - replaceState 只改地址、不重新取数（手里的「树」还是旧地址的），并作废还没答完的跳转
+ *   - 跳转没答完时，同一批的界面更新一起等（所以对齐不能和换页签挤在同一批）；答过的地址有缓存
+ *   - refresh 按树取：树和地址不一致时旧地址那一格是空的，再去就一直等，页面还跳回顶部
  *   - 后退用那一页旧的服务端数据，不重新取
  *   - 服务端可以挂起不答（window.__挂起），之后 window.__答() 再答
  */
@@ -11,20 +13,30 @@ import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
 let browser: Browser, 包 = "";
-const 路由 = `import {useSyncExternalStore as u} from 'react';
-  const 听=new Set();const 发=()=>听.forEach(f=>f());const 订=(f)=>{听.add(f);return()=>听.delete(f)};
+const 路由 = `import {startTransition,use,useEffect,useState} from 'react';
+  const 听=new Set();const 发=(v)=>startTransition(()=>听.forEach(f=>f(v)));
   const 原={pushState:history.pushState.bind(history),replaceState:history.replaceState.bind(history)};
-  let 次=0,号=0,数据=null;const 存={};window.__走=[];window.__等=[];
-  const 落=()=>{存[history.state.id]=数据};
-  window.__进=()=>{原.replaceState({id:'i'+(++号)},'');数据=window.__服务(location.search);落()};
-  const 去=(法)=>(h)=>{window.__走.push(h);const 我=++次;const 答=()=>{if(我!==次)return;原[法]({id:法==='pushState'?'i'+(++号):history.state.id},'',h);数据=window.__服务(location.search);落();发()};
+  let 次=0,号=0,状=null;const 存={};const 缓=new Map();window.__走=[];window.__齐=[];window.__等=[];window.__跳顶=0;
+  // 状 = 地址（径、查）+ 树（手里这份数据是按哪个地址取的）+ 数据
+  const 址=()=>({径:location.pathname,查:location.search});const 键=()=>location.pathname+location.search;
+  const 落=()=>{存[history.state.id]=状};
+  const 取=()=>{状={...址(),树:键(),数据:window.__服务(location.search)};缓.set(状.树,状.数据);落()};
+  window.__进=()=>{原.replaceState({id:'i'+(++号)},'');取()};
+  const 去=(法)=>(h,o)=>{window.__走.push(h);if(法==='replaceState')window.__齐.push([h,o?.scroll]);const 我=++次;let 好;发(new Promise(r=>{好=r}));
+    const 答=()=>{if(我!==次)return;原[法]({id:法==='pushState'?'i'+(++号):history.state.id},'',h);
+      if(缓.has(键())){const 旧=缓.get(键());状={...址(),树:键(),数据:旧===空?状.数据:旧};落()}else 取();
+      好(状);发(状)};
     if(window.__挂起)window.__等.push(答);else setTimeout(答,0)};
+  const 空={};
   window.__答=()=>{window.__挂起=false;window.__等.splice(0).forEach(f=>f())};
-  history.replaceState=(s,t,h)=>{次++;原.replaceState(history.state,t,h);发()};
-  window.addEventListener('popstate',()=>{次++;数据=存[history.state.id];setTimeout(发,0)});
-  const r={push:去('pushState'),replace:去('replaceState'),refresh(){数据=window.__服务(location.search);落();发()},prefetch(){}};window.__去=r.push;
-  export const useRouter=()=>r;export const usePathname=()=>u(订,()=>location.pathname);
-  export const useSearchParams=()=>new URLSearchParams(u(订,()=>location.search));export const use数据=()=>u(订,()=>数据);`;
+  history.replaceState=(s,t,h)=>{次++;原.replaceState(history.state,t,h);状={...状,...址()};发(状)};
+  window.addEventListener('popstate',()=>{次++;状={...存[history.state.id],...址()};setTimeout(()=>发(状),0)});
+  // 刷新按树取：树和地址不一致时，旧树那一格留成空的（再去就一直等），改按地址重取一次并跳回顶部
+  const 刷=()=>{缓.clear();const 旧树=状.树;const 歪=旧树!==键();取();if(歪){缓.set(旧树,空);window.__跳顶++;window.scrollTo(0,0)}发(状)};
+  const r={push:去('pushState'),replace:去('replaceState'),refresh:刷,prefetch(){}};window.__去=r.push;window.__刷=刷;
+  const 用=()=>{const [s,set]=useState(状);useEffect(()=>{听.add(set);set(状);return()=>{听.delete(set)}},[]);return s.then?use(s):s};
+  export const useRouter=()=>r;export const usePathname=()=>用().径;
+  export const useSearchParams=()=>new URLSearchParams(用().查);export const use数据=()=>用().数据;`;
 const 插件: Plugin = { name: "obj-tab", setup(b) {
   const 桩 = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   桩(/^\.\/actions$/, 补全动作桩("src/app/(app)/objections/actions.ts", "export const 裁定异议=async(id)=>{window.__裁完=true;return {ok:true}};"));
@@ -70,6 +82,9 @@ async function 停在(page: Page, 名: string) {
   await expect.poll(() => page.locator(".ant-tabs-tab-active").innerText().catch(() => "")).toContain(名);
   await expect.poll(() => page.locator("[role=tabpanel][aria-hidden=false] .ant-card").count()).toBeGreaterThan(0);
 }
+type 窗 = { __齐: [string, unknown][]; __刷: () => void; __跳顶: number };
+const 齐 = (page: Page) => page.evaluate(() => (window as unknown as 窗).__齐);
+const 后台刷新 = (page: Page) => page.evaluate(() => (window as unknown as 窗).__刷());
 const 台账出来 = (page: Page, 月 = "2000-01") => page.getByText(`台账${月}（C-1）`).waitFor();
 const 去别页 = async (page: Page) => { await page.getByRole("link", { name: "别的页" }).click(); await page.getByRole("heading", { name: "别的页面" }).waitFor(); };
 
@@ -158,3 +173,42 @@ it("没有这个页签（没权限、已裁完）：回默认，不留空白、�
   await 旧.getByText("没有等你裁定的异议").waitFor();
   await 旧.context().close();
 }, 90_000);
+
+it("换页签 → 后台 refresh → 再点特殊裁定：台账出得来，不一直转圈，也不跳回顶部", async () => {
+  const page = await 开("/objections?tab=special&month=2000-01"); await 台账出来(page);
+  await 点(page, "全部待裁定"); await 停在(page, "全部待裁定");
+  await 后台刷新(page); await 停在(page, "全部待裁定");
+  expect(await page.evaluate(() => (window as unknown as 窗).__跳顶)).toBe(0);
+  await 点(page, "特殊裁定"); await 停在(page, "特殊裁定"); await 台账出来(page);
+  await page.context().close();
+}, 60_000);
+
+it("每次点页签都跟一次对齐：同一个地址、不滚动", async () => {
+  const page = await 开("/objections"); await 停在(page, "我的异议");
+  expect(await 齐(page)).toEqual([]);
+  let 几 = 0;
+  for (const 名 of ["待手工退回", "全部待裁定", "特殊裁定", "我的异议"]) {
+    await 点(page, 名); await 停在(page, 名); 几++;
+    await expect.poll(async () => (await 齐(page)).length).toBe(几);
+    expect((await 齐(page)).at(-1)).toEqual([await 在(page), false]);
+  }
+  await page.context().close();
+}, 60_000);
+
+it("月份记得住：从旧月换到别的页签，左栏、后退、刷新之后点回特殊裁定还是那个月；o / j 去掉", async () => {
+  const page = await 开("/objections?tab=special&month=1999-12&o=x&j=a"); await 台账出来(page, "1999-12");
+  await 点(page, "全部待裁定"); await 停在(page, "全部待裁定");
+  expect(await 在(page)).toBe("/objections?tab=all&month=1999-12");
+  const 回去看 = async () => {
+    await 停在(page, "全部待裁定");
+    await 点(page, "特殊裁定"); await 停在(page, "特殊裁定"); await 台账出来(page, "1999-12");
+    expect(await 在(page)).toBe("/objections?tab=special&month=1999-12");
+    await 点(page, "全部待裁定"); await 停在(page, "全部待裁定");
+  };
+  await 去别页(page); await page.getByRole("link", { name: "异议页" }).click(); await 回去看();
+  await 去别页(page); await page.goBack(); await 回去看();
+  await 刷新(page); await 回去看();
+  await 点(page, "我的异议"); await 停在(page, "我的异议");
+  expect(await 在(page)).toBe("/objections?month=1999-12");
+  await page.context().close();
+}, 60_000);
