@@ -483,6 +483,13 @@
   .pipe-top .qc-save-t { display: none; }
 }
 @media (min-width: 1200px) { .cust-market .pipe-top:has(.qc-save) [data-cf-more] { min-width: 146px; } }
+/* 市场看板的筛选行本来就只差几像素满一行：选中后的标签和没选时一样宽，筛前筛后看板不动，名字多长都不撑行。
+   这点宽只够写名字：前面的「负责人 · 」只留给读屏，悬停给「负责人 · 全名」（CustomFilters 外露项的 title） */
+@media (min-width: 768px) and (max-width: 1439px) {
+  :root:not(#_) .cust-market .pipe-top .ant-select.cf-chip { min-width: 98px; max-width: 98px; }
+  :root:root .cust-market .pipe-top .ant-select.cf-chip .ant-select-prefix { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 1200px) and (max-width: 1439px) { :root:not(#_) .cust-market .pipe-top .ant-select.cf-chip { min-width: 106px; max-width: 106px; } }
 @media (min-width: 1440px) {
   :root:root .pipe-top:has(.qc-save) > .ant-space { --bar-gap: 6px; }
   .pipe-top:has(.qc-save) [data-cf-more] { min-width: 146px; }
