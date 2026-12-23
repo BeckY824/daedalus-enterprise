@@ -1,0 +1,23 @@
+/**
+ * 沟通列表上的已存录音（T-0519 单 3）：一批沟通编号一次查出来，拼成附件那种行，交给 lib/attachments.ts 沟通附件们。
+ * 不另判权限：调用方给的编号都先过了「能看这条沟通的附件」，只给本人的那几处按 传的人 滤、删钮按 附件带删权 算（录音当作者传的附件、保存时刻当上传时刻）；
+ * 真要听、看文字、删时，接口再走 follow-rec-saved.ts 判一次。转写文字、原文件名不放进行里，点开才取（教练看到的要打码）。不看开关：关了以后已存的照样列。
+ */
+import { defaultClient } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
+import type { 附件 } from "@/lib/attachment-rules";
+import { 企业版 } from "./switch";
+
+export async function 沟通录音行们(followUpIds: string[]): Promise<{ followUpId: string; 行: 附件 }[]> {
+  if (!企业版() || !followUpIds.length) return [];
+  const 们 = await 分段查(followUpIds, (段) => defaultClient.entCoachRecording.findMany({
+    where: { followUpId: { in: 段 }, purpose: "沟通", deletedAt: null },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, followUpId: true, authorId: true, bytes: true, durationMs: true, audioPath: true, audioPurgedAt: true, createdAt: true, endedAt: true },
+  }));
+  return 们.flatMap((r) => (r.followUpId ? [{ followUpId: r.followUpId, 行: {
+    id: r.id, name: "沟通录音", mime: "audio/mp4", size: r.bytes ?? 0, width: null, height: null,
+    createdAt: (r.endedAt ?? r.createdAt).toISOString(), 有文件: !!r.audioPath && !r.audioPurgedAt, 传的人: r.authorId,
+    录音: { 时长毫秒: r.durationMs, 声音已删: !!r.audioPurgedAt },
+  } }] : []));
+}

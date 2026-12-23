@@ -75,6 +75,8 @@ import { 被遮项目们 } from "@/lib/enterprise/market-view-db";
 import { 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 认父记录 } from "@/app/api/attachments/access";
+import { 沟通附件们 } from "@/lib/attachments";
+import { 附件带删权 } from "@/lib/enterprise/follow-attach-del";
 import { 录音根 } from "@/lib/enterprise/coach-rec-store";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
@@ -521,5 +523,42 @@ describe("彻底删沟通的三条路都走真实入口（验收 8）", () => {
     await 清过期(new Date());
     await 清理一轮();
     expect([(await 行(id)).deletedAt instanceof Date, await 文件在(id)]).toEqual([true, false]);
+  });
+});
+
+describe("沟通列表带上已存录音（单 3）", () => {
+  const 列 = (ids: string[]) => 沟通附件们(raw, ids);
+  it("一批沟通只查一次；没保存的、删了的不列；行里没有文件名和转写", async () => {
+    const a = await 存好一条(), b = await 存好一条();
+    await 待确认一条();
+    const 查 = vi.spyOn(raw.entCoachRecording, "findMany");
+    const 表 = await 列([a.fid, b.fid, "没有这条"]);
+    expect(查).toHaveBeenCalledTimes(1);
+    查.mockRestore();
+    expect([...表.keys()].sort()).toEqual([a.fid, b.fid].sort());
+    expect(表.get(a.fid)).toMatchObject([{ id: a.id, name: "沟通录音", 有文件: true, 传的人: 人.甲, 录音: { 声音已删: false } }]);
+    expect(JSON.stringify([...表.values()])).not.toMatch(/面谈|编造的转写/);
+    当("甲");
+    expect((await 作(() => 弃(a.id))).status).toBe(200);
+    expect((await 列([a.fid])).size).toBe(0);
+  });
+  it("开关关了照样列；声音到期后还在、写明已删，文字接口还给", async () => {
+    const { id, fid } = await 存好一条();
+    await 拨(沟通键, false);
+    await 拨(录音点评开关键, false);
+    expect((await 列([fid])).get(fid)).toHaveLength(1);
+    await raw.entCoachRecording.update({ where: { id }, data: { audioPurgedAt: new Date() } });
+    expect((await 列([fid])).get(fid)).toMatchObject([{ 有文件: false, 录音: { 声音已删: true } }]);
+    当("甲");
+    expect((await 作(() => 看(id))).体).toMatchObject({ 录音: { 转写: "编造的转写", 能听: false, 声音已删: true } });
+  });
+  it("页面给的删钮和接口一致：本人 30 分钟内、系统管理员；负责人之外的组员、过后的本人没有", async () => {
+    const { id, fid } = await 存好一条();
+    const 钮 = async (r: 谁) => { 当(r); const a = 附件带删权({ id: 人[r] }, await 读组织(), (await 列([fid])).get(fid)![0]); return a.可删 === "总" || (!!a.删截止 && Date.now() <= Date.parse(a.删截止)); };
+    const 接口 = async (r: 谁) => { 当(r); return ((await 作(() => 看(id))).体.录音 as { 能删: boolean }).能删; };
+    for (const [过, 期望] of [[29, { 甲: true, 组员: false, 老板: true }], [31, { 甲: false, 组员: false, 老板: true }]] as const) {
+      快进(过 * 分);
+      for (const r of ["甲", "组员", "老板"] as const) expect([r, 过, await 钮(r), await 接口(r)]).toEqual([r, 过, 期望[r], 期望[r]]);
+    }
   });
 });

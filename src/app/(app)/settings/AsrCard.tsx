@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Radio, Switch } from "antd";
+import { Button, InputNumber, Radio, Switch } from "antd";
 import { useSettingsNote } from "./InlineNote";
-import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败 } from "./asr-actions";
+import { 读转写设置, 设录音点评开关, 设沟通录音开关, 设沟通录音保留天, 设大文件交法, 测转写连接, 重试转写失败 } from "./asr-actions";
 import type { 转写设置概况 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 录音目录上限字节, 草稿保留天, 音频保留天 } from "@/lib/enterprise/coach-rec";
 import { WhyOff } from "@/components/SchemeC";
@@ -25,7 +25,9 @@ const 密钥话: Record<转写设置概况["密钥"], string> = {
 export default function AsrCard() {
   const [就地, 提示条] = useSettingsNote();
   const [概况, set概况] = useState<转写设置概况 | null>(null);
-  const [忙, set忙] = useState<"开关" | "交法" | "测" | "重试" | null>(null);
+  const [忙, set忙] = useState<"开关" | "沟通" | "保留" | "交法" | "测" | "重试" | null>(null);
+  /** 保留天数改了还没存的；undefined = 没动过，显示库里的 */
+  const [天, set天] = useState<number | null | undefined>(undefined);
 
   useEffect(() => {
     let 还在 = true;
@@ -40,7 +42,7 @@ export default function AsrCard() {
   const 齐了 = (概况.密钥 === "已配置" || 概况.密钥 === "假通道") && 概况.ffmpeg.ok;
   const 打不开 = !概况.开 && !齐了;
 
-  const 包 = async <T extends { ok: true }>(哪个: "开关" | "交法" | "测" | "重试", 做: () => Promise<T | { ok: false; error: string }>, 成: (r: T) => void) => {
+  const 包 = async <T extends { ok: true }>(哪个: "开关" | "沟通" | "保留" | "交法" | "测" | "重试", 做: () => Promise<T | { ok: false; error: string }>, 成: (r: T) => void) => {
     set忙(哪个);
     try {
       const r = await 做();
@@ -54,6 +56,10 @@ export default function AsrCard() {
   };
 
   const 上次 = 概况.上次测试;
+  const 沟通 = 概况.沟通;
+  const 沟通打不开 = !沟通.开 && !齐了;
+  const 现天 = 天 === undefined ? 沟通.保留天 : 天;
+  const 重试不了 = !概况.开 && !沟通.开;
   return (
     <div className="mcp-block" data-testid="asr-card" data-set-find="录音点评 语音转文字">
       {提示条}
@@ -84,18 +90,23 @@ export default function AsrCard() {
         <dd>{概况.配了地址 ? "已配置（大文件可以给腾讯云签名下载地址）" : "没配 ENT_PUBLIC_URL：大文件只能切段提交"}</dd>
         <dt className="muted">录音存储</dt>
         <dd data-testid="asr-storage" className={概况.存储.满了 ? "asr-full" : undefined}>
-          录音占 {读GB(概况.存储.用了)}（上限 {读GB(录音目录上限字节)}）{概况.存储.剩 !== null ? `，磁盘还剩 ${读GB(概况.存储.剩)}` : ""}
+          点评录音占 {读GB(概况.存储.用了)}（上限 {读GB(录音目录上限字节)}）{概况.存储.剩 !== null ? `，磁盘还剩 ${读GB(概况.存储.剩)}` : ""}
           {概况.存储.满了 ? `：空间不够了，现在不能录新的、传文件。清掉服务器上别的大文件，或者等过期的录音自动删（草稿 ${草稿保留天} 天、音频 ${音频保留天} 天）` : ""}
+        </dd>
+        <dt className="muted">沟通录音存储</dt>
+        <dd data-testid="asr-follow-storage" className={概况.存储.沟通不能录 ? "asr-full" : undefined}>
+          沟通录音占 {读GB(概况.存储.沟通用了)}（上限 {读GB(概况.存储.沟通上限)}，跟着保留天数走）
+          {概况.存储.沟通不能录 ? "：空间不够了，现在不能录新的、传文件；贴会议纪要照常能用" : ""}
         </dd>
         <dt className="muted">转写失败（近 30 天）</dt>
         <dd data-testid="asr-failed">
           {概况.转写失败} 条
           {概况.转写失败 > 0 && 概况.能改 && (
-            <WhyOff why={!概况.开 ? "录音点评还没打开" : !齐了 && "密钥、ffmpeg 都好了才能重试"}><Button data-set-id="asr.retry"
+            <WhyOff why={重试不了 ? "录音点评、沟通录音都没打开" : !齐了 && "密钥、ffmpeg 都好了才能重试"}><Button data-set-id="asr.retry"
               size="small"
               className="asr-retry"
               loading={忙 === "重试"}
-              disabled={!齐了 || !概况.开}
+              disabled={!齐了 || 重试不了}
               onClick={() => void 包("重试", () => 重试转写失败(), (r) => { set概况(r.概况); 就地.success(`${r.重试了 ? `已重新交给转写 ${r.重试了} 条` : "这些刚好变了，没有要重试的"}${r.跳过 ? `，跳过 ${r.跳过} 条（项目已不在或录的人不能再动）` : ""}`); })}
             >
               重试失败的{概况.转写失败 > 20 ? "（一次 20 条）" : ""}
@@ -103,6 +114,33 @@ export default function AsrCard() {
           )}
         </dd>
       </dl>
+      <div className="asr-big" data-testid="asr-follow" data-set-find="沟通录音 保留天数">
+        <div>
+          沟通录音（记沟通时录音、传录音、贴会议纪要）
+          <Switch data-set-id="asr.follow"
+            checked={沟通.开}
+            loading={忙 === "沟通"}
+            disabled={!概况.能改 || 沟通打不开}
+            title={沟通打不开 ? "密钥、ffmpeg 都好了才能打开" : undefined}
+            onChange={(开) => void 包("沟通", () => 设沟通录音开关(开), (r) => { set概况(r.概况); 就地.success(开 ? "沟通录音已打开" : "沟通录音已关掉，已存的照常能听"); })}
+            className="asr-switch"
+            checkedChildren="开"
+            unCheckedChildren="关"
+            aria-label="沟通录音"
+          />
+        </div>
+        <div>
+          声音保存后留{" "}
+          <InputNumber data-set-id="asr.follow_days" size="small" min={1} max={沟通.最长天} precision={0} value={现天} disabled={!概况.能改} onChange={(v) => set天(v)} aria-label="沟通录音声音保留天数" style={{ width: 84 }} />
+          {" "}天{" "}
+          <Button data-set-id="asr.follow_days" size="small" loading={忙 === "保留"} disabled={!概况.能改 || 现天 === null || 现天 === 沟通.保留天}
+            onClick={() => { if (现天 !== null) void 包("保留", () => 设沟通录音保留天(现天), (r) => { set概况(r.概况); set天(undefined); 就地.success("已保存"); }); }}>
+            保存天数
+          </Button>
+        </div>
+        {沟通.保留天 === null && <span className="asr-bad" role="alert">设置值不对，请重设。重设前到期的声音先不删</span>}
+        <span className="mcp-hint">到期只删声音，文字和沟通记录留着；改了只影响还没删的。留得越久占的磁盘越多，调长前先看磁盘还剩多少。</span>
+      </div>
       <div className="asr-big">
         <span>大文件（规整后超过约 3.6MB）怎么交给腾讯云</span>
         <Radio.Group data-set-id="asr.mode"

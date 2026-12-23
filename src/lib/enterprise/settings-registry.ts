@@ -116,6 +116,8 @@ const 原表: readonly 设置项[] = [
   {"id":"ai.coach_review","段":"ai","名":"教练点评","别名":["销售教练","点评"],"说明":"AI 点评开关","类型":"开关","锚":"ai.coach_review","企业版专属":true},
   {"id":"asr.switch","段":"ai","名":"录音点评","别名":["录音转文字","腾讯云","语音转文字"],"说明":"录音交给腾讯云转文字","类型":"开关","锚":"asr.switch","企业版专属":true},
   {"id":"asr.mode","段":"ai","名":"录音点评方式","别名":["转写模式"],"说明":"选转写方式","类型":"选项","锚":"asr.mode","企业版专属":true},
+  {"id":"asr.follow","段":"ai","名":"沟通录音","别名":["会议纪要","录音转文字"],"说明":"记沟通时录音、传录音、贴会议纪要","类型":"开关","锚":"asr.follow","企业版专属":true},
+  {"id":"asr.follow_days","段":"ai","名":"沟通录音保留天数","别名":["录音保留","录音到期"],"说明":"声音保存后留几天，到期只删声音","类型":"数字","锚":"asr.follow_days","企业版专属":true},
   {"id":"asr.test","段":"ai","名":"录音点评测试","别名":["测试录音识别"],"说明":"测试密钥和 ffmpeg","类型":"按钮","锚":"asr.test","企业版专属":true},
   {"id":"asr.retry","段":"ai","名":"重试转写失败","别名":["重试失败的"],"说明":"重试近 30 天转写失败的录音","类型":"按钮","锚":"asr.retry","企业版专属":true},
   {"id":"business.template","段":"business","名":"行业模版","别名":["模版","套用"],"说明":"套用一套叫法","类型":"选项","锚":"business.template"},
@@ -442,7 +444,7 @@ const 开关对应项: Partial<Record<string, string>> = {
   recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar", auto_assign: "org.switch.auto_assign", bulk_transfer: "org.switch.bulk_transfer", lead_quota: "org.switch.lead_quota", stop_clock: "org.switch.stop_clock",
   node_advance: "project.advance.switch", first_two: "project.stage.talk", hide_nurture: "project.stage.hide_nurture",
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch",
-  tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",
+  tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch", follow_rec: "asr.follow",
 };
 const 规则项ids = new Set(规则名们.map((名) => `org.rule.${规则锚后缀(名)}`));
 export const 开关项id = (k: string): string | undefined => 开关对应项[k] ?? (规则项ids.has(`org.rule.${k}`) ? `org.rule.${k}` : undefined);

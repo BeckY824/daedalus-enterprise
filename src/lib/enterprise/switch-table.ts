@@ -19,7 +19,7 @@ export type 开关键 =
   | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "wa_need_phone" | "quiet_hours" | "weekend_clock" | "share_confirm" | "return_judge"
   | "node_advance" | "first_two" | "push_perm" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "tri_state"
-  | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
+  | "feishu_push" | "sync_feishu" | "coach_rec" | "follow_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
   | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
@@ -217,6 +217,11 @@ export const 开关表: readonly 开关定义[] = [
     what: "开着：客户页「发起点评」多一项「传录音文件」，转成文字（带说话人）再出点评草稿。",
     影响: "发起点评的人", when: "立即出入口", 默认: false, 小: true,
     提醒: "录音会传到腾讯云转文字；只在这台服务器和腾讯云之间传，不进 AI 助手、导出和搜索" },
+  { k: "follow_rec", g: "link", 名: "沟通录音", tab: "ai", 找: "沟通录音", 位: "AI 接入 → 语音转文字", alias: "录音 语音 转文字 沟通 会议纪要 腾讯云",
+    what: "开着：在项目上新建沟通时可以录音、传录音文件、贴会议纪要，AI 写成纪要，本人看过再保存。",
+    off: "关掉以后不能录新的，已存的录音和文字照常能听、能看",
+    影响: "能在项目上记沟通的人", when: "立即出入口", 默认: false, 小: true,
+    提醒: "录音会传到腾讯云转文字，录之前先征得对方同意" },
   // 首页粘贴聊天（E-1084，12-08）：库里是能力开关键 enterprise.cap.home-paste-*，读法各不同——直写、写前确认没设 = 关；自动填入、自动推进没设 = 开（显式关才关）
   { k: "paste_direct_write", g: "paste", 名: "粘贴聊天自动写跟进", alias: "粘贴 聊天 直写 自动写 跟进 首页 微信 聊天记录 不要确认 home-paste-direct-write",
     what: "开着：在首页粘贴一段和客户的聊天，认得出是哪位客户、哪个项目时，直接写成一条跟进，不再先出确认卡；认不出的照旧出卡让人确认。",

@@ -48,6 +48,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   feishu_push: 值(undefined, undefined, undefined),
   sync_feishu: 值(undefined, undefined, undefined),
   coach_rec: 值(undefined, undefined, undefined),
+  follow_rec: 值(undefined, undefined, undefined), // 录音传腾讯云、占磁盘，客户亲手开
   pending_claim_remind: 值(undefined, undefined, undefined), // 只发提醒、从打开时刻起算，客户亲手开
   paste_direct_write: 值(undefined, undefined, undefined), // 首页粘贴聊天 4 项：Even 逐项定，不入包
   paste_confirm_first: 值(undefined, undefined, undefined),

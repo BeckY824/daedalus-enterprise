@@ -19,6 +19,8 @@ import { 主题写 } from "@/lib/team-scope";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
+import { 沟通录音开关键, 沟通录音开着 } from "./follow-rec";
+import { 读沟通音频保留天, 设沟通音频保留天, 最长沟通音频保留天 } from "./follow-rec-keep";
 import { 正在切换视图 } from "./view-as";
 import { 读组织 } from "./org";
 import { 用途条件 } from "./coach-rec";
@@ -37,6 +39,8 @@ export type 测试结果 = { at: string; 请求体: 一条路; 签名地址: 一
 export type 转写设置概况 = {
   开: boolean;
   能改: boolean;
+  /** 沟通录音（T-0519）：开关、声音留几天（null = 存的值不对，要重设） */
+  沟通: { 开: boolean; 保留天: number | null; 最长天: number };
   密钥: 密钥状态;
   ffmpeg: 一条路;
   配了地址: boolean;
@@ -70,8 +74,9 @@ async function 能看(me: 人): Promise<boolean> {
 async function 概况of(me: 人): Promise<转写设置概况> {
   const 用途们 = await 开着的用途();
   const [开, 改, 密钥, 检, 交法, 上次, 存储, 转写失败] = await Promise.all([录音点评开着(), 能改(me), 通道密钥状态(), ffmpeg自检(), 读大文件交法(), getSetting<测试结果>(上次测试键), 读存储情况(true), defaultClient.entCoachRecording.count({ where: 转写失败条件(用途们.length ? 用途们 : ["点评"]) })]);
+  const 沟通 = { 开: await 沟通录音开着(), 保留天: await 读沟通音频保留天(), 最长天: 最长沟通音频保留天 };
   return {
-    开, 能改: 改, 密钥,
+    开, 沟通, 能改: 改, 密钥,
     ffmpeg: 检.ok ? { ok: true, 话: `正常（${检.版本}）` } : { ok: false, 话: 检.话 },
     配了地址: !!站点源(process.env.ENT_PUBLIC_URL), 交法, 上次测试: 上次 && typeof 上次 === "object" && "at" in 上次 ? 上次 : null, 存储, 转写失败,
   };
@@ -85,16 +90,38 @@ export async function 读转写设置(me: 人): Promise<转写设置概况 | { o
   return 概况of(me);
 }
 
+/** 打开前要密钥在、ffmpeg 自检过；都好了 = null（点评、沟通录音两个开关共用） */
+async function 没配好话(): Promise<string | null> {
+  const 密钥 = await 通道密钥状态();
+  if (!密钥齐(密钥)) return 密钥 === "解不开" ? "服务器上的密钥解不开（换过 auth-secret），要重新写密钥" : "服务器还没配腾讯云密钥，配好、重启后再打开";
+  const 检 = await ffmpeg自检();
+  return 检.ok ? null : `${检.话}，装好后再打开`;
+}
+
+/** 沟通录音开关（T-0519 单 3）：默认关，和点评分开；谁能改、打开前要什么同点评 */
+export async function 设沟通录音开关(me: 人, 开: boolean): Promise<结果> {
+  if (!企业版()) return { ok: false, error: "只有企业版能用" };
+  if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能改（切换视图时不能改）" };
+  if (开 === (await 沟通录音开着())) return { ok: true, 概况: await 概况of(me) };
+  const 没好 = 开 ? await 没配好话() : null;
+  if (没好) return { ok: false, error: 没好 };
+  await setSetting(沟通录音开关键, 开 === true);
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 沟通录音开关键, summary: `${开 ? "打开" : "关掉"}沟通录音` });
+  return { ok: true, 概况: await 概况of(me) };
+}
+
+/** 沟通录音的声音留几天：判断、留痕都在 follow-rec-keep.ts，这里只把新概况带回去 */
+export async function 设沟通录音保留天(me: 人, 天: unknown): Promise<结果> {
+  const r = await 设沟通音频保留天(me, 天);
+  return r.ok ? { ok: true, 概况: await 概况of(me) } : r;
+}
+
 export async function 设录音点评开关(me: 人, 开: boolean): Promise<结果> {
   if (!企业版()) return { ok: false, error: "只有企业版能用" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能改（切换视图时不能改）" };
   if (开 === (await 录音点评开着())) return { ok: true, 概况: await 概况of(me) };
-  if (开) {
-    const 密钥 = await 通道密钥状态();
-    if (!密钥齐(密钥)) return { ok: false, error: 密钥 === "解不开" ? "服务器上的密钥解不开（换过 auth-secret），要重新写密钥" : "服务器还没配腾讯云密钥，配好、重启后再打开" };
-    const 检 = await ffmpeg自检();
-    if (!检.ok) return { ok: false, error: `${检.话}，装好后再打开` };
-  }
+  const 没好 = 开 ? await 没配好话() : null;
+  if (没好) return { ok: false, error: 没好 };
   await setSetting(录音点评开关键, 开 === true);
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 录音点评开关键, summary: `${开 ? "打开" : "关掉"}录音点评（语音转文字）` });
   return { ok: true, 概况: await 概况of(me) };

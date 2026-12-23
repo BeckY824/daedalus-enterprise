@@ -20,6 +20,7 @@ import { 是附件编号, 是沟通附件类型, type 附件, type 归属 } from
 import { 看待确认 } from "./enterprise/soft-delete-core";
 import { 本进程跑后台任务 } from "./jobs";
 import { 分段查 } from "./sql-chunk";
+import { 沟通录音行们 } from "./enterprise/follow-rec-list";
 
 /**
  * 附件放哪：桌面端 = 数据目录（每个账号一个，和 crm.db 放一起，自动备份跟着走）；
@@ -214,7 +215,7 @@ export async function 客户附件个数(db: PrismaClient, customerIds: string[]
 }
 
 /**
- * 企业版沟通记录的截图、录音（F-跟进-07，迁移 103）：每条沟通记录 → 它的附件（按传上的先后）。
+ * 企业版沟通记录的截图、录音（F-跟进-07，迁移 103）：每条沟通记录 → 它的附件（按传上的先后），已存的沟通录音排在后面（T-0519）。
  * db 传加了限定的 prisma（调用方先认过能看这些沟通记录）
  */
 export async function 沟通附件们(db: PrismaClient, followUpIds: string[], 目录 = 附件目录()): Promise<Map<string, 附件[]>> {
@@ -226,6 +227,7 @@ export async function 沟通附件们(db: PrismaClient, followUpIds: string[], �
     们.push({ ...给界面(r, 目录), 传的人: r.userId });
     结果.set(r.followUpId, 们);
   }
+  for (const { followUpId, 行 } of await 沟通录音行们(followUpIds)) 结果.set(followUpId, [...(结果.get(followUpId) ?? []), 行]);
   return 结果;
 }
 
