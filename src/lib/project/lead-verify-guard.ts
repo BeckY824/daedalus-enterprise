@@ -4,11 +4,14 @@
  * 复核有结果、等销售终验 / 认领时也拦，要在详情页「线索验证」里点（那边带 验证放行 调进来）。不是企业版 null
  */
 import type { Prisma } from "@/generated/prisma";
+import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 项目合并验证步 } from "@/lib/enterprise/project-merge-guard";
 import { 看全部 } from "@/lib/team-scope";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 步叫法 } from "./lead-verify-words";
+import { 同名们 } from "./stage-dict";
+import { 有效线索节点 } from "./stage-gates";
 
 export const 等复核的 = ["市场复核", "总管理终判"] as const;
 
@@ -103,4 +106,17 @@ export async function 进公海清验证(tx: Pick<Prisma.TransactionClient, "ent
     await tx.entLeadVerifyLog.createMany({ data: 有.map((v) => ({ projectId: v.projectId, step: 进公海清验证步, verdict: v.verdict, note: v.pending ? `清之前等${v.pending}` : null, userId: 操作人 })) });
     await 看全部(() => tx.entLeadVerify.deleteMany({ where: { projectId: { in: 有.map((v) => v.projectId) } } }));
   }
+}
+
+/** 还在等人判的线索验证：线索阶段、没结束、没进公海。页面「待复核的线索」和 AI 查「待谁处理」共用（T-0897） */
+export const 在等判的 = () => ({ pending: { not: null }, project: { phase: "线索", OR: [有效线索节点, ...同名们("潜客培育")].map((node) => ({ node })), result: null, pooledAt: null } });
+/**
+ * X³ 查「线索验证」表：看得到的项目（null = 不限）里真有验证记录的那些；只在等 = 只要在等判的。
+ * 名下项目上千位时，长名单和「不为空 / 不等于」写在同一句里 Prisma 拆不了批会报错，所以先在内存里取交集（T-0965）。
+ */
+export async function 圈里有验证的(ids: string[] | null | undefined, 只在等: boolean): Promise<string[] | null> {
+  if (!ids && !只在等) return null;
+  const 有 = await 看全部(() => prisma.entLeadVerify.findMany({ where: 只在等 ? 在等判的() : {}, select: { projectId: true } }));
+  const 圈 = ids ? new Set(ids) : null;
+  return 有.map((v) => v.projectId).filter((id) => !圈 || 圈.has(id));
 }

@@ -71,7 +71,10 @@ async function 被驳回的申请ids(客户id: string): Promise<Set<string>> {
 
 type 申请行 = { id: string; userId: string; at: Date };
 
-/** 30 天内的申请按办没办结分两堆。还在等的：没被驳回、也没收到过「已恢复」回执 */
+/**
+ * 30 天内的申请按办没办结分两堆。还在等的：没被驳回、没收到过「已恢复」回执，而且是客户这次标无效之后申请的
+ * （更早的那次客户已经恢复过：申请人停用了、或恢复的就是他自己，都没有回执，只能靠标无效的时刻认，T-0946）
+ */
 async function 分申请们(客户id: string): Promise<{ 待: 申请行[]; 结: 申请行[] }> {
   const 申请们 = await 看全部(() => prisma.auditLog.findMany({
     where: { action: 申请动作, entityId: 客户id, at: { gte: new Date(Date.now() - 回执窗毫秒) } },
@@ -85,7 +88,8 @@ async function 分申请们(客户id: string): Promise<{ 待: 申请行[]; 结: 
   // 同一人两次申请只回一条（回执、驳回通知都记在他最后一次申请上）：他更晚的申请上有回执 / 驳回通知，这次也算处理过
   const 序 = new Map<string, number>();
   申请们.forEach((a, i) => { if (回过.has(`restore-request-done:${a.id}`) || 回过.has(`restore-reject:${a.id}`)) 序.set(a.userId, Math.max(序.get(a.userId) ?? -1, i)); });
-  const 在等 = (a: 申请行, i: number) => !驳.has(a.id) && (序.get(a.userId) ?? -1) < i;
+  const 标于 = (await 看全部(() => prisma.customer.findUnique({ where: { id: 客户id }, select: { poolInvalidAt: true } })))?.poolInvalidAt;
+  const 在等 = (a: 申请行, i: number) => !驳.has(a.id) && !(标于 && 标于 > a.at) && (序.get(a.userId) ?? -1) < i;
   return { 待: 申请们.filter(在等), 结: 申请们.filter((a, i) => !在等(a, i)) };
 }
 
@@ -93,6 +97,7 @@ const 待处理申请们 = async (客户id: string) => (await 分申请们(客�
 
 /**
  * 这几条「申请恢复」通知里，哪几条说的那次申请还在等（返回通知 id）：同一客户办结过的旧申请不能跟着新申请又算在等。
+ * 超过 30 天的通知一律不算：那次申请已经不在上面两堆里，认不出办没办结，会错搭到同一人的新申请上（T-0946）。
  * 通知先记、申请日志后写，所以这条通知之后他有过办结的申请 = 这条就是办结的那次（或更早）；申请人从去重键里取
  */
 export async function 还在等的申请通知(客户id: string, 通知ids: readonly string[]): Promise<Set<string>> {
@@ -101,7 +106,7 @@ export async function 还在等的申请通知(客户id: string, 通知ids: read
   const 通知们 = await 分段查([...通知ids], (段) => prisma.entNotice.findMany({ where: { id: { in: 段 }, kind: 申请通知种类 }, select: { id: true, dedupeKey: true, createdAt: true } }));
   return new Set(通知们.filter((n) => {
     const [头, 客, 谁] = (n.dedupeKey ?? "").split(":");
-    if (头 !== 申请动作 || 客 !== 客户id) return false;
+    if (头 !== 申请动作 || 客 !== 客户id || n.createdAt.getTime() < Date.now() - 回执窗毫秒) return false;
     return 待.some((a) => a.userId === 谁 && a.at >= n.createdAt) && !结.some((a) => a.userId === 谁 && a.at >= n.createdAt);
   }).map((n) => n.id));
 }
@@ -170,7 +175,8 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
   if (!挑?.pool || !挑.poolInvalidAt) return { ok: true, 已不在: true, 提示: 申请话.不是无效 };
   // 和查重摆哪颗键同一把判断：有恢复权限、但客户是别线的，照样能申请
   if (await 查重可恢复(me, 号)) return { ok: false, error: 申请话.能自己恢复 };
-  const 客户 = await prisma.customer.findUnique({ where: { id: 挑.id }, select: { id: true, name: true, shortName: true, customerNo: true, poolInvalidAt: true } });
+  // 号码已经撞上这位客户了，申请人自己可能看不到他（原负责人回避）：按全部查，名字只写进给系统管理员的通知，不回给申请人（T-0946）
+  const 客户 = await 看全部(() => prisma.customer.findUnique({ where: { id: 挑.id }, select: { id: true, name: true, shortName: true, customerNo: true, poolInvalidAt: true } }));
   // 上面查到这里之间可能刚被别人恢复：不发申请，别说「恢复后会告诉你」（恢复已经过了，不会再有回执）
   if (!客户?.poolInvalidAt) return { ok: true, 已不在: true, 提示: 申请话.不是无效 };
   const 过 = await prisma.auditLog.findFirst({ where: { action: 申请动作, entityId: 客户.id, userId: me.id, at: { gte: new Date(Date.now() - 去重毫秒) } }, orderBy: { at: "desc" }, select: { id: true, at: true } });
@@ -230,7 +236,7 @@ export async function 恢复了回给申请人(me: 人, 客户ids: readonly stri
     const 驳 = new Set<string>();
     for (const id of new Set(申请们.map((a) => a.entityId ?? ""))) for (const x of await 被驳回的申请ids(id)) 驳.add(x);
     const 在职 = new Set((await prisma.user.findMany({ where: { id: { in: [...new Set(申请们.map((a) => a.userId))] }, active: true }, select: { id: true } })).map((u) => u.id));
-    const 客户们 = await prisma.customer.findMany({ where: { id: { in: [...new Set(申请们.map((a) => a.entityId ?? ""))] } }, select: { id: true, customerNo: true } });
+    const 客户们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: [...new Set(申请们.map((a) => a.entityId ?? ""))] } }, select: { id: true, customerNo: true } }));
     const 号 = new Map(客户们.map((c) => [c.id, 客户编号显示(c)]));
     for (const a of 每人留最后一次(申请们.filter((x) => x.entityId))) {
       if (a.userId === me.id || !在职.has(a.userId) || !a.entityId || 驳.has(a.id)) continue;

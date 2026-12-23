@@ -2,6 +2,9 @@ import type { Prisma } from "@/generated/prisma";
 import { 时段of } from "./assign-slot";
 import { 刷新公司自定日 } from "./cn-workday";
 import { 接收现在 } from "./receive-clock";
+import { 企业版 } from "./switch";
+import { 退回补位 } from "./invalid-makeup";
+import { 出公海前的入池时刻 } from "./pool-way";
 import { 本月已分, 配额of, 满了, 月份 } from "@/lib/enterprise/lead-assign";
 
 /**
@@ -21,6 +24,24 @@ export async function 恢复过要计数(db: Pick<Prisma.TransactionClient, "cus
     },
   });
   return n > 0;
+}
+
+/**
+ * 撤销领取 / 分配重建公海那一行时，at 写哪个时刻（停留天数、公海排序、恢复过要计数 都读它）。依次取：
+ * 最近一条 pool-release 留痕（E-978）→ 出公海时记下的公海行原 at（导入直接进公海的没有 pool-release，T-0875）→
+ * 最近一次恢复有效的时刻（不晚于这次领取的；原 at 没记下时用，恢复过的再分照样计数）。都没有回 undefined，照旧落当前。
+ */
+export async function 重建公海时刻(tx: Pick<Prisma.TransactionClient, "customerOwnerLog" | "auditLog">, customerId: string, 领取时刻: Date | undefined): Promise<Date | undefined> {
+  const 原进 = await tx.customerOwnerLog.findFirst({ where: { customerId, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true } });
+  if (原进) return 原进.at;
+  if (!企业版() || !领取时刻) return undefined;
+  const 记下的 = await 出公海前的入池时刻(tx, customerId, 领取时刻);
+  if (记下的) return 记下的;
+  const 恢复 = await tx.auditLog.findFirst({
+    where: { action: "pool-restore", entity: "Customer", at: { lte: 领取时刻 }, OR: [{ entityId: customerId }, { detail: { contains: customerId } }] },
+    orderBy: { at: "desc" }, select: { at: true },
+  });
+  return 恢复?.at;
 }
 
 /**
@@ -48,7 +69,7 @@ export const 预读恢复时段 = 刷新公司自定日;
  */
 export async function 记恢复分配(
   tx: Prisma.TransactionClient,
-  a: { 给: string; 操作人: string; 原: string | null; projectId: string | null; way: string; 查额: boolean },
+  a: { 给: string; 操作人: string; 原: string | null; projectId: string | null; way: string; 查额: boolean; /** 这次分配的时刻：和领取行（customerClaim.at）写同一个，撤销时 退公海已分 按它认是哪一次 */ 时刻: Date },
   出参?: { 行id?: string },
 ): Promise<string | null> {
   const 月 = 月份();
@@ -58,8 +79,35 @@ export async function 记恢复分配(
     if (满了(已分, 配额)) return `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人`;
   }
   const 行 = await tx.entLeadAssign.create({
-    data: { projectId: a.projectId, toUserId: a.给, fromUserId: a.原, byUserId: a.操作人, line: null, kind: "营销", counted: true, month: 月, way: a.way, slot: 时段of(接收现在()) },
+    data: { projectId: a.projectId, toUserId: a.给, fromUserId: a.原, byUserId: a.操作人, line: null, kind: "营销", counted: true, month: 月, way: a.way, slot: 时段of(接收现在()), createdAt: a.时刻 },
   });
   if (出参) 出参.行id = 行.id;
   return null;
+}
+
+/**
+ * 删掉被撤的那条分配记录 = 接手人的已分退回一个（撤了 = 没分过），用掉的判无效待补一并退回待用。撤销自动分配、撤销公海分配共用。
+ * 按行删，不减计数：行记在哪个月就退哪个月，跨月撤销不碰本月别的数；已经删过的删到 0 行，不多退。在撤销那笔事务里调，没撤成整笔回滚、一个不退
+ */
+export async function 退已分(tx: Pick<Prisma.TransactionClient, "entLeadAssign" | "entLeadMakeup">, 行id: string): Promise<void> {
+  if ((await tx.entLeadAssign.deleteMany({ where: { id: 行id } })).count) await 退回补位(tx, [行id]);
+}
+
+/**
+ * 撤销公海分配时退回接手人的已分（T-0875）：只认这一次分配写的那行（记恢复分配 的 时刻 = 领取行的 at），
+ * 以前撤过没退的旧行、同一批别的客户的行都不动；没恢复过的客户本来就没记，认不到就不退。要在删领取行之前读好 时刻。
+ * 每人每月限额关着也退：自动分配照旧按本月已分谁少排，不退他会少派；撤销自动分配也一直是退的
+ */
+export async function 退公海已分(
+  tx: Pick<Prisma.TransactionClient, "entLeadAssign" | "entLeadMakeup" | "project">,
+  a: { customerId: string; 给: string; 操作人: string; 时刻: Date },
+): Promise<void> {
+  const 行 = await tx.entLeadAssign.findFirst({
+    where: { toUserId: a.给, byUserId: a.操作人, counted: true, createdAt: a.时刻 },
+    select: { id: true, projectId: true },
+  });
+  if (!行) return;
+  // 双保险：带项目号的得是这位客户的项目
+  if (行.projectId && !(await tx.project.findFirst({ where: { id: 行.projectId, customerId: a.customerId }, select: { id: true } }))) return;
+  await 退已分(tx, 行.id);
 }

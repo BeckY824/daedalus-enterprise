@@ -21,7 +21,7 @@ import { 历史里的公海捞取叫法, 记分配方式历史, type 事由 } fr
 
 type 库 = Pick<Prisma.TransactionClient, "customer" | "entDictItem">;
 /** 带上就在同一笔事务里把「原值 → 公海捞取」记一条历史（1215A-07，pool-way.ts）；没带（老调用）只改值 */
-type 记历史 = { 操作人: string; 事由: 事由; db: Pick<Prisma.TransactionClient, "auditLog" | "user"> };
+type 记历史 = { 操作人: string; 事由: 事由; db: Pick<Prisma.TransactionClient, "auditLog" | "user">; /** 出公海时公海那一行的 at，随历史记下，撤销重建公海行用（T-0875） */ 进公海?: Date };
 
 /** 出公海前各归谁（撤销领取 / 分配按它还）；分 = 出公海时「客户分配」被盖成公海捞取之前的值，没盖过就没有这一项 */
 export type 出公海原值 = { id: string; 值: string; 分?: string | null };
@@ -72,7 +72,7 @@ export async function 写公海捞取(db: 库, customerId: string, 记?: 记历�
   }
   // 1213A-small4：同一条语句写锁定标记（已有标记的不盖）
   await db.customer.update({ where: { id: customerId }, data: { assignWay: 叫法, ...(要写标记 ? { assignLock: 锁定标记(客户分配序号.公海捞取) } : {}) } });
-  if (记) await 记分配方式历史(记.db, { id: 记.操作人 }, { entity: "Customer", id: customerId }, c.assignWay || null, 叫法, 记.事由);
+  if (记) await 记分配方式历史(记.db, { id: 记.操作人 }, { entity: "Customer", id: customerId }, c.assignWay || null, 叫法, 记.事由, 记.进公海);
   return { 原: c.assignWay || null };
 }
 

@@ -23,7 +23,7 @@ beforeAll(async () => {
       import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
       import View from '@/app/(app)/pool/approvals/ReleaseApprovalView';
       const 长=(s,n)=>s.repeat(n);
-      const 行们=[1,2,3].map((i)=>({id:'r'+i,userId:'u'+i,申请人:长('申请人甲',i===1?6:1),kind:i===2?'project':'customer',targetId:'t'+i,名称:长('某某超长项目名称',i===1?10:1)+i,reason:i===1?长('理由很长很长',12):'客户要求',createdAt:'2000-01-02T03:04:05.000Z',day:'2000-01-02'}));
+      const 行们=[1,2,3].map((i)=>({id:'r'+i,userId:'u'+i,申请人:长('申请人甲',i===1?6:1),kind:i===2?'project':'customer',targetId:'t'+i,名称:长('某某超长项目名称',i===1?10:1)+i,代退:i===3,reason:i===1?长('理由很长很长',12):'客户要求',createdAt:'2000-01-02T03:04:05.000Z',day:'2000-01-02'}));
       const 记录=[1,2].map((i)=>({day:'2000-01-0'+i,userId:'u'+i,姓名:长('负责人乙',i===1?8:1),条数:3,客户:2,项目:1}));
       window.__go=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><View 行们={行们} 上限={20} 记录={记录}/></App></ConfigProvider>);
     ` }, bundle: true, write: false, format: "iife", jsx: "automatic",
@@ -90,5 +90,23 @@ it("名称格悬停看得到全名；窄屏第二行先写类型和时间，原�
     expect(名!.length).toBeGreaterThan(0);
     expect(await 格.getAttribute("title")).toBe(名);
     expect(await 格.locator(".ls-release-sub").innerText()).toMatch(/^(客户|项目) · \d{2}-\d{2} \d{2}:\d{2} · /);
+  } finally { await page.close(); }
+});
+
+it("T-0965 驳回：本人申请的说仍在申请人名下，上级代退的说仍在原负责人名下", async () => {
+  const { page } = await 开(1280);
+  try {
+    for (const [第几, 框话, 完话] of [
+      [0, "线索会留在申请人名下", "已驳回，线索仍在申请人名下，已通知他"],
+      [2, "线索会留在原负责人名下", "已驳回，线索仍在原负责人名下，已通知申请人和原负责人"],
+    ] as const) {
+      await page.locator(".ls-release-main tr.ant-table-row").nth(第几).getByRole("button", { name: /驳\s*回/ }).click();
+      const 框 = page.getByRole("dialog");
+      await expect.poll(() => 框.innerText()).toContain(框话);
+      await 框.getByLabel("驳回理由").fill("再跟跟");
+      await 框.getByRole("button", { name: /驳\s*回/ }).click();
+      await expect.poll(() => page.locator(".ls-release-approval").innerText()).toContain(完话);
+      await 框.waitFor({ state: "hidden" });
+    }
   } finally { await page.close(); }
 });

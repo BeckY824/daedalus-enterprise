@@ -238,7 +238,7 @@ export async function 跳过进订单(
  * 撤回「改进订单」的导入后才不会剩一条没赢单却有实际提成的记录。
  * 撤回导入时作废的待补不复原（线索流失改回 → 撤回 → 结局回到线索流失，待补仍是作废）：与撤培育计划撤回不重建同一种刻意不对称。
  */
-export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值表, 现在: string, 操作人?: string, 撤回导入 = false, 放行换客户 = 撤回导入): Promise<void> {
+export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值表, 现在: string, 操作人?: string, 撤回导入 = false, 放行换客户 = 撤回导入, 改回撤前 = false): Promise<void> {
   // 「财务管理」开着：订单阶段的预计成交金额只读（金额第一刀 E-1250 回 2）。导入、冲突「采用原系统」、撤回、恢复四条路都经这一处：这一格不写，别的格照写。
   // 调用方要记「没写进去」的说明、不把它记成已写，先用 订单金额锁住 判（同一个条件）；这里是兜底，谁漏判也写不进
   if ("amount" in 改动 && (await 订单金额锁住(tx, id))) {
@@ -269,7 +269,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   const 节点变了 = 新.node !== 原节点 || 新.result !== 原结局;
   // T-0226：导入改已分出项目的负责人，新负责人只能是销售（只拦改；库里原有的违规行不动，由 scripts/check-owner-sales-only.mjs 列出）
   if (有("ownerId") && 串(改动.ownerId ?? null) && 串(改动.ownerId ?? null) !== 原.ownerId) {
-    const 非销售 = await 项目分出后只能销售(串(改动.ownerId ?? null)!, [id], tx);
+    const 非销售 = 改回撤前 ? null : await 项目分出后只能销售(串(改动.ownerId ?? null)!, [id], tx); // 改回撤前：同一趟撤回里刚退掉的再放回去，不是新换人（T-0935）
     if (非销售) throw new 写不进(非销售);
     const 跨线 = 撤回导入 ? null : await 项目跨线问题(串(改动.ownerId ?? null)!, [id], tx); // 1212A-70：导入改项目负责人不跨业务线；撤回导入是还原，不判（1212A-70i）
     if (跨线) throw new 写不进(跨线);

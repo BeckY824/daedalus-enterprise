@@ -547,7 +547,7 @@ export default function CustomersView({
       res.同事在推 && `${res.同事在推} 位名下有同事负责、还没结束的项目，没放${res.同事项目 ? `（${res.同事项目}）` : ""}`,
       res.联系方式不全 && `${res.联系方式不全} 位联系方式空着或有号码不对，没放（改好再放）`,
       res.验证中 && `${res.验证中} 位名下有线索在验证中（等复核或等确认），没放（处理完再放）`, res.刚变了 && `${res.刚变了} 位刚换了负责人或刚有变动，没放（刷新后再看）`,
-      res.待审批 && 待审批另(res.待审批),
+      res.待审批 && 待审批另(res.待审批, res.待审批归),
     ].filter(Boolean);
     const 限时 = 动作 === "领取" && res.沟通限时 ? res.沟通限时 : "";
     // 带限时的：限时那句挪到最前（钟点不被一行截断吃掉），条里折行、多停一会儿；退回公海有几位没放的也折行，原因看得全（T-0902）
@@ -579,7 +579,7 @@ export default function CustomersView({
     // E-612：限额时期（上限设为正数时）全超出今日上限、都挂了待审批：不是没退成，框关、提示条说清（线索仍在自己名下，没有撤销可点）
     if (!res.updated && res.待审批) {
       router.refresh();
-      void 说(待审批话(res.待审批), false);
+      void 说(待审批话(res.待审批, res.待审批归), false);
       return;
     }
     if (!res.updated) {

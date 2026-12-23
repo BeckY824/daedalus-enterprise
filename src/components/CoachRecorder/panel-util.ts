@@ -1,4 +1,4 @@
-import { 认录音格式, 格式类型 } from "@/lib/enterprise/coach-rec";
+import { 认录音格式, 格式类型, 是停录因 } from "@/lib/enterprise/coach-rec";
 import { 丢段怎么办, 再传没用, type 片队列, type 队列状态 } from "./uploader";
 import { 暂存变了事件 } from "./chunk-store";
 import { 查服务端状态 } from "./stash-sweep";
@@ -51,6 +51,8 @@ export const 话 = (x: { 体: Record<string, unknown> }, 默认: string) => (typ
  * 段 > 1 = 前面还有录好的；存不下 = 这台设备存不进暂存，关了窗口就没了，只能先另存
  */
 export function 被拒话(s: 队列状态, x: { 段: number; 存不下: boolean; 结束?: boolean }): string {
+  // 项目进了公海 / 被删 / 没权限了：先说真原因，再说怎么保住
+  if (是停录因(s.错)) return `${s.错}，录音已停下。先点「另存这段录音」存成文件，再关窗口${x.存不下 ? "；这台设备存不下它，关掉就没了" : ""}`;
   const 头 = `录音已停下，这一段没传上去（${s.错}）。`;
   const 前面 = x.段 > 1 ? "；前面录的还在，到草稿条点「保存已传的」就能提交" : "";
   if (x.结束) return `${头}这条录音在别处已经结束，不能再往里传。请先在这里点「另存这段录音」存成文件，再关窗口。${x.存不下 ? "这台设备存不下它，关掉这个窗口就没了" : "这台设备上也留着一份：关掉后要是还看得到这个项目的沟通记录，可以到最上面找；项目进了回收站或你看不到了，就找不到了"}`;
@@ -62,27 +64,35 @@ export function 被拒话(s: 队列状态, x: { 段: number; 存不下: boolean;
 /** 开着面板时页面换了项目、项目进了公海（T-0905）：不能再开始新的一段。不写新项目的名字 */
 export const 换了话 = "这个窗口不能再录新的一段了（页面换了项目，或者这个项目现在不能录）。要录的话，关掉后在要录的项目里重新打开";
 
+/** 补段被拒后面板锁着时的那句；因 = 服务端给的原话 */
+export const 结束锁话 = (因?: string | null) => `${是停录因(因) ? 因 : "这条录音在别处已经结束"}，不能再往里录：先点「另存这段录音」，再关掉这个窗口`;
+/** 网页录停下后一片都没有（麦克风没给声音）：没有可保存的，照「没录下来」收掉，不去 finish——那边只会一直回「还没传任何内容」，录音钮锁死 */
+export const 没录到话 = "没录到声音，这段没留：看看麦克风是不是好的，再录一次";
+/** 没录下来的那条收掉以后说哪句：开始就被拒的说被拒的原因；没收掉（按钮锁着）的不叫人「再录」 */
+export const 没录下话 = (原话: string, x: { 失败话?: string; 没收掉: false | { 因: string } }): string =>
+  x.失败话 ?? (x.没收掉 ? `${原话 === 没录到话 ? "没录到声音" : "这段没录下来（飞书录音出错）"}，也没能收掉这一段（${x.没收掉.因}）：到草稿条保存或删掉；这个窗口先不能再录` : 原话);
+
 /** 403 / 404 / 409 时问一句：这条是不是在别处已经结束了（最多等 5 秒，问不到当没结束） */
 export async function 别处结束了(id: string, 码: number | null | undefined): Promise<boolean> {
   if (码 !== 403 && 码 !== 404 && 码 !== 409) return false;
   return (await Promise.race([查服务端状态(id), new Promise<"未知">((r) => setTimeout(() => r("未知"), 5_000))])) === "不在上传中";
 }
 /** 被拒停下以后：整段留进本机（标成待另存），再看这条是不是在别处已经结束了 */
-export async function 留住这段(q: 片队列, x: { id: string; 段: number; 片们: readonly Blob[]; 存不下了?: () => boolean }, 错码: number | null | undefined): Promise<{ 存不下: boolean; 结束: boolean }> {
+export async function 留住这段(q: 片队列, x: { id: string; 段: number; 片们: readonly Blob[]; 存不下了?: () => boolean }, 错码: number | null | undefined): Promise<{ 存不下: boolean; 结束: boolean; 因: string | null }> {
   const [留成, 结束] = await Promise.all([q.留整段(x.段, x.片们), 别处结束了(x.id, 错码)]);
   window.dispatchEvent(new Event(暂存变了事件));
-  return { 存不下: !留成 || (x.存不下了?.() ?? false), 结束 };
+  return { 存不下: !留成 || (x.存不下了?.() ?? false), 结束: 结束 || 是停录因(q.状态().错), 因: q.状态().错 };
 }
 
 /**
  * 保存（finish）被拒：片都传上去了，可这条在别处已经结束（项目进了公海，服务端的文件跟着删），重试没用——整段还在内存里，留进本机、给另存。
- * 头一次保存和「重试保存」都走这里；没结束的、问不到的回 null，照旧可以重试
+ * 服务端说了停录因的（保存时才没权限：录音还在上传中，重试也存不上）一样给另存。头一次保存和「重试保存」都走这里；没结束的、问不到的回 null，照旧可以重试
  */
-export async function 存被拒(r: { ok: boolean; 状态: number; 体: Record<string, unknown> } | null, x: { id: string; 段: number; 片们: readonly Blob[]; 队列: 片队列; 存不下了?: () => boolean }): Promise<{ 存不下: boolean; 结束: true; 话: string } | null> {
-  if (!r || r.ok || !x.片们.length || !(await 别处结束了(x.id, r.状态))) return null;
+export async function 存被拒(r: { ok: boolean; 状态: number; 体: Record<string, unknown> } | null, x: { id: string; 段: number; 片们: readonly Blob[]; 队列: 片队列; 存不下了?: () => boolean }): Promise<{ 存不下: boolean; 结束: true; 因: string; 话: string } | null> {
+  if (!r || r.ok || !x.片们.length || !(是停录因(r.体.error) || (await 别处结束了(x.id, r.状态)))) return null;
   const 留成 = await x.队列.留整段(x.段, x.片们);
   window.dispatchEvent(new Event(暂存变了事件));
-  const 留 = { 存不下: !留成 || (x.存不下了?.() ?? false), 结束: true as const };
+  const 留 = { 存不下: !留成 || (x.存不下了?.() ?? false), 结束: true as const, 因: 话(r, "没存上") };
   return { ...留, 话: 被拒话({ ...x.队列.状态(), 错: 话(r, "没存上"), 错码: r.状态, 错本应用: true }, { 段: x.段, ...留 }) };
 }
 

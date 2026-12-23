@@ -7,6 +7,8 @@ import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 重新试跑, type 试跑报告, type 映射改动 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线, type 写入结果 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批, 留下说法, type 撤回结果, type 留下明细 } from "@/lib/enterprise-import/revert";
+import { 失败上限, type 失败明细 } from "@/lib/enterprise-import/apply";
+import { 数没写格, type 没写格 } from "@/lib/enterprise-import/cell-skip";
 import { 列冲突, 定冲突, type 冲突选择, type 定冲突结果, type 冲突条目 } from "@/lib/enterprise-import/resolve";
 import { 读同步设置, 改同步设置, 同步业务拒绝, 已认映射, 同步一次, 拉全量试跑, 能同步的来源, 正在同步, type 同步设置, type 同步频率, type 同步一次结果 } from "@/lib/enterprise-import/sync";
 import { 切换, 列快照, 导出快照, type 切换结果 } from "@/lib/enterprise-import/cutover";
@@ -76,6 +78,8 @@ export type 批次行 = {
   撤回时间: string | null;
   /** 最近一次撤回 / 恢复的账 */
   撤回账: { 动作: string; 删掉: number; 还原: number; 恢复: number; 留下数: number; 留下: string[] } | null;
+  /** 行写了、有的格没写进去的有几处（失败的行不算）；和写完框、报告同一个数（T-0944） */
+  没写格: 没写格;
   /** 写不进去的那几条（最多列 50 条） */
   失败明细: string[];
 };
@@ -98,6 +102,9 @@ export type 企业版概况 = {
 
 /** 撤回 / 恢复一段的结果：留下的那几条已经拼成给人看的话 */
 export type 撤回一段结果 = Omit<撤回结果, "留下"> & { 留下: string[] };
+
+/** 这一批有几处没写进去：批次列表、写完框、报告都走这里（T-0944） */
+const 这批没写格 = (b: { note: string | null; failed: number }): 没写格 => 数没写格(解<失败明细[]>(b.note, []), b.failed, 失败上限);
 
 /** 列表最多给多少批（同步每小时一批，没变化的不留，几个月下来也就几百批） */
 const 列多少批 = 200;
@@ -141,6 +148,7 @@ export async function 企业版导入概况(): Promise<企业版概况> {
         完成时间: b.finishedAt?.toISOString() ?? null,
         撤回时间: b.revertedAt?.toISOString() ?? null,
         撤回账: 账 ? { ...账, 留下: (账.留下 ?? []).map(留下说法) } : null,
+        没写格: 这批没写格(b),
         // 1213A-small9：合并的「分配方式已锁定」那一条固定放最前，不被前 50 条的截断挤掉
         失败明细: 解<{ 原因: string; 行号?: number; 出处?: string; 外部ID: string }[]>(b.note, [])
           .sort((a, c) => Number(c.原因.startsWith(导入分配方式已锁话)) - Number(a.原因.startsWith(导入分配方式已锁话)))
@@ -160,11 +168,11 @@ export async function 企业版导入概况(): Promise<企业版概况> {
 }
 
 /** 打开一次试跑的报告（上传完、或者回头再看） */
-export async function 取试跑报告(批次Id: string): Promise<{ 状态: string; 报告: 试跑报告 } | null> {
+export async function 取试跑报告(批次Id: string): Promise<{ 状态: string; 报告: 试跑报告; 没写格: 没写格 } | null> {
   await 要管理员();
-  const b = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { status: true, report: true } });
+  const b = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { status: true, report: true, note: true, failed: true } });
   const 报告 = 解<试跑报告 | null>(b?.report, null);
-  return b && 报告 ? { 状态: b.status, 报告 } : null;
+  return b && 报告 ? { 状态: b.status, 报告, 没写格: 这批没写格(b) } : null;
 }
 
 /** 在报告上改了映射：重新试跑（不再问 AI） */
@@ -203,18 +211,21 @@ export async function 丢掉试跑(批次Id: string): Promise<void> {
 }
 
 /** 正式导入：写一段，界面看 完了 再接着调 */
-export async function 正式导入一段(批次Id: string, 业务线?: string): Promise<(写入结果 & { 没留批次?: true }) | 导入拒绝> {
+export async function 正式导入一段(批次Id: string, 业务线?: string): Promise<(写入结果 & { 没留批次?: true; 没写格?: 没写格 }) | 导入拒绝> {
   const me = await 要能导入();
   return 业务拒绝转原因(async () => {
     // 企业版这批新建的落哪条业务线：第一段带上，存进映射，接着导入和之后的同步照它
     if (业务线) await 定这批业务线(批次Id, 业务线);
     const w = await 写一批(批次Id, { id: me.id, name: me.name });
+    // 写完了才数：有几处没写进去，和批次列表同一份明细（T-0944）
+    const 批 = w.完了 ? await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true, failed: true } }) : null;
+    const 没写 = 批 ? 这批没写格(批) : undefined;
     // 全是和上次一样的：什么也没写，这一批没东西可撤，同 sync 写完 不留空批次（11-03 完成度 D7-9）
-    if (w.完了 && w.新建 + w.更新 + w.冲突 + w.失败 === 0 && !(await prisma.entImportRow.count({ where: { batchId: 批次Id } }))) {
+    if (w.完了 && w.新建 + w.更新 + w.冲突 + w.失败 === 0 && !没写?.数 && !(await prisma.entImportRow.count({ where: { batchId: 批次Id } }))) {
       await prisma.entImportBatch.delete({ where: { id: 批次Id } });
       return { ...w, 没留批次: true as const };
     }
-    return w;
+    return 没写 ? { ...w, 没写格: 没写 } : w;
   });
 }
 

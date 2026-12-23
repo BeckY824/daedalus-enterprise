@@ -41,7 +41,7 @@ import ComposerPlus from "./ComposerPlus";
 import { useNarrow } from "@/lib/roster";
 import { 加引用, 引用事件 } from "./TurnMenu";
 import type { Suggestion } from "./HomeChat";
-import type { 这一屏 } from "./useHomeTurns"; import { AI用完话 } from "@/lib/disabled-why";
+import type { 这一屏 } from "./useHomeTurns"; import { AI用完话 } from "@/lib/disabled-why"; import { useCanImport } from "@/lib/can-import-client";
 
 /*
   导入抽屉不进首页的包：它连着切分、核对、撤销一整套，大多数人打开首页并不粘东西。
@@ -108,7 +108,7 @@ export type ComposerHandle = { 问: (q: string) => void };
   识别只看形状不看内容：**三行以上、六十字以上**才算。一句长问题不该被拦下来问
   「这是不是聊天记录」，而真正的聊天记录几乎不可能只有两行。
 */
-function usePaste() {
+function usePaste(能导入: boolean) {
   const [粘贴开着, set粘贴开着] = useState(false);
   /** 抽屉打开过没有：打开过就一直挂着 */
   const [开过粘贴, set开过粘贴] = useState(false);
@@ -128,7 +128,7 @@ function usePaste() {
     set粘来的("");
   }
   function 提示(文本: string, 行数: number) {
-    预载导入抽屉();
+    if (!能导入) return; 预载导入抽屉(); // 不能导入的人不问，照普通文字发（T-0944）
     set提示粘贴({ 文本, 行数 });
   }
   return { 粘贴开着, 开过粘贴, 粘来的, 提示粘贴, set提示粘贴, 提示, 去粘贴, 关粘贴 };
@@ -208,7 +208,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   const 地址栏 = useSearchParams();
   /** 这一问要带的文件。发出去就清空——它属于那一问，不属于这个输入框 */
   const [files, setFiles] = useState<附件[]>([]);
-  const 粘 = usePaste();
+  const 粘 = usePaste(useCanImport());
   const 调 = useResearchMode(runningKey);
   const { 背调模式, 邮件 } = 调;
   /*

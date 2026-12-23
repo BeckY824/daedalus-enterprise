@@ -23,7 +23,7 @@ import { Button, Modal, Progress } from "antd";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 import type { 项目主题们 } from "@/lib/enterprise/coach-topic-db";
 import { CoachRecConfirm } from "./CoachRecConfirm";
-import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept, 草稿保留天 } from "@/lib/enterprise/coach-rec";
+import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept, 草稿保留天, 是停录因, 上传拒话 } from "@/lib/enterprise/coach-rec";
 import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
 import { 开录音面板, useRecEntry } from "@/components/CoachRecorder/panel-store";
@@ -179,10 +179,7 @@ export function CoachRecUploadModal({ projectId, 项目名, 续, 可提交 = fal
           break;
         }
         // 服务器明说不行的（没权限、格式不对、超了）不重试；网络断、超时、服务器忙才重试
-        if (r && r.status !== 429 && r.status !== 408 && r.status < 500) {
-          set阶({ k: "选" });
-          return set错(话(r, "没传上去"));
-        }
+        if (r && r.status !== 429 && r.status !== 408 && r.status < 500) { set阶({ k: "选" }); return set错(上传拒话(话(r, "没传上去"))); }
         if (r?.status === 429 && 忙等 < 忙等上限) {
           // 服务器忙：按它说的秒数等，不算进重试次数
           忙等 += 1;
@@ -198,6 +195,8 @@ export function CoachRecUploadModal({ projectId, 项目名, 续, 可提交 = fal
       set阶({ k: "传", 已 });
     }
     const f = await 调(`/api/coach-rec/${录.id}/finish`, { method: "POST" }).catch(() => null);
+    // 项目进了公海 / 没权限了：再点「继续」也没用，不给
+    if (f && !f.ok && 是停录因(f.体.error)) { set阶({ k: "选" }); return set错(上传拒话(f.体.error)); }
     if (!f || !f.ok) return set阶({ k: "停", 已, 为什么: f ? 话(f, "没传完") : "网络断了" });
     写记(projectId, 文件指纹(文件), null);
     set阶({ k: "完", 录音: f.体.录音 as 录音给界面 });

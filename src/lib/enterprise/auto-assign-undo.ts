@@ -25,7 +25,7 @@ import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
 import { 分配方式叫法 } from "@/lib/enterprise/dict";
 import { 是将回收提醒 } from "@/lib/project/timeout";
-import { 退回补位 } from "./invalid-makeup";
+import { 退已分 } from "./restore-count";
 import { 撤转让前查移交 } from "./transfer-recheck";
 import type { 搬走的 } from "@/lib/project/carry-tasks";
 
@@ -182,9 +182,8 @@ export async function 撤回自动分配(
   // 这次的分配记录（占本月额度）删掉：撤了 = 没分过
   const 记 = await tx.entLeadAssign.findFirst({ where: { projectId, toUserId: 现, byUserId: 操作人, fromUserId: 原 }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } });
   if (记) {
-    await tx.entLeadAssign.delete({ where: { id: 记.id } });
-    // 这次自动分配用掉的判无效待补退回待用（invalid-makeup.ts）：分配撤了，补的那条也就没补上
-    await 退回补位(tx, [记.id]);
+    // 和撤销公海分配同一处（restore-count.ts）：用掉的判无效待补也退回待用，分配撤了，补的那条也就没补上
+    await 退已分(tx, 记.id);
   }
   return { ok: true, 名: p.name, 原, 现, 转让时刻: 痕.at };
 }

@@ -1579,7 +1579,8 @@ model EntImportRow {
   written    String
   /// 写之前的对照行 JSON（update 撤回时把 EntExternalRef 也退回去）
   refBefore  String?
-  /// 整批撤回时这一行怎么处理的：空 = 还没处理；撤了；留下（导入后被动过等，原因记在批次的 revertNote）
+  /// 整批撤回时这一行怎么处理的：空 = 还没处理；撤了；留下（导入后被动过等，原因记在批次的 revertNote）；
+  /// 移交留下 = 撤回时因负责人的移交没了结留下（同「留下」，恢复完清空）；移交没恢复 = 恢复时因移交没恢复（同「撤了」，仍算撤着）
   undo       String?
   createdAt  DateTime       @default(now())
 

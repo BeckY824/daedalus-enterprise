@@ -22,7 +22,7 @@ import { LinkPending } from "@/components/NavProgress";
 import { ReadonlyPill, WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 import { Button, Card, Drawer, Dropdown, Input, Modal, Space, Tag, Avatar, Checkbox, Tooltip, Select, Typography, type MenuProps } from "antd";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
-import { 原负责人不能领回提示, 公海客户先领取话, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
+import { 原负责人不能领回提示, 公海建项目话, 没退成话, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
 import { 号码保护of } from "@/lib/enterprise/contact-guard";
 import {
   DownOutlined,
@@ -760,9 +760,9 @@ export default function RecordView({
   const 能建项目 = !!(摆法.新建项目 && 新建项目 && (!只读 || (仅看可建项目 && !管理员只读)) && 能新建项目);
   /** 设了「只看某人」、客户是自己名下的（T-0929）：新建项目灰着写原因，不藏 */
   const 建项目挡话 = !能建项目 && 摆法.新建项目 && 新建项目 && !只读 ? 待办挡话 : undefined;
-  /** 公海里的客户先领取再建项目（11-05）：按钮照摆，点了说先领取，服务端也拦；标了无效的领不了，说先恢复 */
+  /** 公海里的客户先领取再建项目（11-05）：按钮照摆，点了说先领取，服务端也拦；标了无效的领不了，能恢复的说先点「恢复」 */
   function 开建项目() {
-    if (customer.pool) return void 说就地(customer.pool.无效 ? 无效客户不能领短话 : 公海客户先领取话);
+    if (customer.pool) return void 说就地(公海建项目话({ 无效: !!customer.pool.无效, 能恢复: !!恢复无效 }));
     set建项目开着(true);
   }
   /**
@@ -830,7 +830,7 @@ export default function RecordView({
       做: async (原因, _凭证, 线索判断) => {
         const r = await (线索判断 ? 放进公海([customer.id], 原因 ?? null, 线索判断) : 放进公海([customer.id], 原因 ?? null));
         if (!r.ok) return r;
-        if (!r.updated && !r.待审批) return { ok: false, error: "已经在公海里了，刷新看看" };
+        if (!r.updated && !r.待审批) return { ok: false, error: 没退成话(r) };
         结果 = r;
       },
     });
@@ -839,7 +839,7 @@ export default function RecordView({
     // E-612：今天已超 20 条，挂了待直属上级审批：客户还在自己名下，留在详情页，不放撤销条
     if (!r.updated && r.待审批) {
       router.refresh();
-      return void 说就地(待审批话(r.待审批), false);
+      return void 说就地(待审批话(r.待审批, r.待审批归), false);
     }
     showUndo({
       话: `已把「${叫这位}」退回公海`,
