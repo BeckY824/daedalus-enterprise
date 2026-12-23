@@ -56,7 +56,25 @@ import { 彻底删除, 清过期, 恢复 } from "@/lib/enterprise/soft-delete";
 import { 标没主的沟通录音 } from "@/lib/enterprise/follow-rec-clean";
 import { 放回公海 } from "@/lib/project/db";
 import { 放弃没发出的录音 } from "@/lib/project/pool-owner";
-import { deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { deleteFollowUp, 撤销记一笔 } from "@/app/(app)/customers/[id]/actions";
+import { 删除项目 } from "@/app/(app)/projects/actions";
+import { 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/trash-actions";
+import { 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
+import { 合并项目 } from "@/app/(app)/customers/merge-actions";
+import { 交接全部 } from "@/app/(app)/projects/handover/actions";
+import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 夜里扫超时 } from "@/lib/project/nightly";
+import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 收三态客户 } from "@/lib/enterprise/tri-state-db";
+import { 算三态 } from "@/lib/enterprise/tri-state";
+import { 看全部 } from "@/lib/team-scope";
+import { 读组织 } from "@/lib/enterprise/org";
+import { beijingDay } from "@/lib/business-clock";
+import { 被遮项目们 } from "@/lib/enterprise/market-view-db";
+import { 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 认父记录 } from "@/app/api/attachments/access";
 import { 录音根 } from "@/lib/enterprise/coach-rec-store";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
@@ -172,7 +190,7 @@ const 听码 = async (id: string) => (await 作(() => 听(id))).status;
 async function 存好一条(r: 谁 = "甲", x: Record<string, unknown> = {}) {
   const id = await 待确认一条(r);
   const 果 = (await 存(id, 项目, x)) as { ok: boolean; followUpId?: string; error?: string };
-  expect(果).toMatchObject({ ok: true });
+  expect(果, JSON.stringify(果)).toMatchObject({ ok: true });
   return { id, fid: 果.followUpId! };
 }
 const 算录音 = async (fid: string) => (await 读沟通附件们([fid], await 读占位词())).get(fid)?.录音通话 === true;
@@ -300,5 +318,204 @@ describe("已保存的不误删", () => {
     expect(await 听码(id)).toBe(403);
     await raw.project.update({ where: { id: 项目 }, data: { deletedAt: null } });
     expect([await 听码(id), await 文件在(id)]).toEqual([200, true]);
+  });
+});
+
+/** 库默认的入库时刻是真钟：对到注入的钟上 */
+const 对钟 = async (fid: string) => { await raw.followUp.update({ where: { id: fid }, data: { createdAt: new Date() } }); };
+const 设规则 = async (x: Record<string, unknown>) => {
+  await raw.setting.upsert({ where: { key: "orgRules" }, update: { value: JSON.stringify({ ...默认组织规则, ...x }) }, create: { key: "orgRules", value: JSON.stringify({ ...默认组织规则, ...x }) } });
+  invalidateSettingsCache();
+};
+const 客户of = async (p = 项目) => (await raw.project.findUniqueOrThrow({ where: { id: p } })).customerId;
+/** 客户放进公海前要有一个对的号 */
+const 补联系人 = async () => { await raw.contact.create({ data: { name: "编造联系人", phone: "13800001111", customerId: await 客户of(), isPrimary: true } }); };
+/** 清理跑一轮之后，行没标删、声音没删、文件还在 */
+async function 都在(id: string) {
+  await 清理一轮();
+  expect(await 行(id)).toMatchObject({ status: "已发出", deletedAt: null, audioPurgedAt: null });
+  expect(await 文件在(id)).toBe(true);
+}
+/** 听、看文字两个接口的状态码 */
+const 两口 = async (r: 谁, id: string) => { 当(r); return [await 听码(id), (await 作(() => 看(id))).status]; };
+
+describe("走真实入口：已保存的录音都在（验收 5）", () => {
+  it("夜里超时回收：项目进了公海，已保存的在，没保存的放弃", async () => {
+    await raw.project.updateMany({ data: { createdAt: new Date(起 - 2 * 天) } });
+    const { id, fid } = await 存好一条(); await 对钟(fid);
+    const 草 = await 待确认一条();
+    // 存好以后再开超时回收：开着时记沟通要填下一步时间
+    await 设规则({ 超时回收: { ...默认组织规则.超时回收, 开: true, 起算日: null, 节点天数: { 线索验证: 3 }, 外贸节点天数: { 线索验证: 3 } }, 三态: { ...默认组织规则.三态, 开: false } });
+    快进(10 * 天);
+    expect(await 夜里扫超时(new Date())).toBeGreaterThan(0);
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).pooledAt).toBeInstanceOf(Date);
+    expect((await 行(草)).status).toBe("已放弃");
+    await 都在(id);
+  });
+  it("客户整体放进公海", async () => {
+    const { id, fid } = await 存好一条(); await 对钟(fid);
+    const 草 = await 待确认一条();
+    const 客 = await 客户of();
+    当("老板");
+    await 补联系人();
+    const 放 = await 作(async () => 放进公海([客], (await 退回原因选项())[0]));
+    expect(放, JSON.stringify(放)).toMatchObject({ ok: true });
+    expect(await raw.customerPool.count({ where: { customerId: 客 } })).toBe(1);
+    expect((await 行(草)).status).toBe("已放弃");
+    await 都在(id);
+  });
+  it("离职交接：接手人确认后录音在，接手人能听", async () => {
+    const { id, fid } = await 存好一条(); await 对钟(fid);
+    await raw.entMember.update({ where: { userId: 人.乙 }, data: { line: "外贸" } });
+    await raw.user.update({ where: { id: 人.甲 }, data: { active: false } });
+    await 停用成员录音(人.甲);
+    当("老板");
+    const r = (await 作(() => 交接全部(人.甲, 人.乙))) as { ok: boolean; 交接?: string };
+    expect(r).toMatchObject({ ok: true, 交接: expect.any(String) });
+    当("乙");
+    expect(await 作(() => 确认交接(r.交接!))).toMatchObject({ ok: true });
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).ownerId).toBe(人.乙);
+    await 都在(id);
+    expect(await 两口("乙", id)).toEqual([200, 200]);
+  });
+  it("合并项目：并掉的项目上的录音在，负责人照样能听", async () => {
+    const { id, fid } = await 存好一条(); await 对钟(fid);
+    const 留下 = (await raw.project.create({ data: { name: "编造项目丙", customerId: await 客户of(), ownerId: 人.甲, creatorId: 人.甲, bizLine: "外贸", phase: "线索", node: "线索验证" } })).id;
+    当("老板");
+    expect(await 作(() => 合并项目(留下, 项目, true))).toMatchObject({ ok: true });
+    expect((await raw.followUpProject.findFirstOrThrow({ where: { followUpId: fid } })).projectId).toBe(留下);
+    await 都在(id);
+    expect(await 两口("甲", id)).toEqual([200, 200]);
+  });
+  it("项目删进回收站、再从回收站恢复：期间不给听，恢复后又能听", async () => {
+    const { id, fid } = await 存好一条(); await 对钟(fid);
+    await raw.project.create({ data: { name: "编造项目丁", customerId: await 客户of(), ownerId: 人.甲, creatorId: 人.甲, bizLine: "外贸", phase: "线索", node: "线索验证" } }); // 客户名下最后一个项目不能单删
+    当("老板");
+    expect(await 作(() => 删除项目(项目))).toMatchObject({ ok: true });
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).deletedAt).toBeInstanceOf(Date);
+    await 都在(id);
+    expect(await 两口("甲", id)).toEqual([403, 404]);
+    当("老板");
+    expect(await 作(() => 恢复回收站("Project", 项目))).toMatchObject({ ok: true });
+    await 都在(id);
+    expect(await 两口("甲", id)).toEqual([200, 200]);
+  });
+});
+
+describe("客户回收计时（验收 6）", () => {
+  const 计时 = async (客: string) => {
+    忘掉企业版范围();
+    const 规则 = await 生效组织规则(), 现在 = new Date();
+    const c = (await 看全部(async () => 收三态客户(raw as never, [客], 规则, (await 读组织())!, 现在))).get(客)!;
+    return { 沟通日: c.事实.最近沟通日, 果: 算三态(c.事实, 规则.三态, beijingDay(现在)) };
+  };
+  const 开三态 = () => 设规则({ 三态: { ...默认组织规则.三态, 开: true } });
+  it("声音到期由清理删掉：计时前后一样，仍算有效", async () => {
+    await 开三态();
+    const { id, fid } = await 存好一条("甲", { content: "好的" }); await 对钟(fid);
+    await raw.entCoachRecording.update({ where: { id }, data: { createdAt: new Date(起) } });
+    快进(181 * 天);
+    const 客 = await 客户of(), 前 = await 计时(客);
+    expect(前.沟通日).toBe(beijingDay(new Date(起 - 天)));
+    await 清理一轮();
+    expect((await 行(id)).audioPurgedAt).toBeInstanceOf(Date);
+    expect(await 文件在(id)).toBe(false);
+    expect(await 计时(客)).toEqual(前);
+    expect(await 算录音(fid)).toBe(true);
+  });
+  it("主动删录音：短正文那条不再算，计时跟着重判", async () => {
+    await 开三态();
+    const { id, fid } = await 存好一条("甲", { content: "好的" }); await 对钟(fid);
+    const 客 = await 客户of();
+    expect((await 计时(客)).沟通日).toBe(beijingDay(new Date(起 - 天)));
+    当("甲");
+    expect((await 作(() => 弃(id))).status).toBe(200);
+    expect((await 计时(客)).沟通日).toBeNull();
+    expect(await 文件在(id)).toBe(false);
+  });
+});
+
+describe("听和看文字都拒（验收 7）", () => {
+  it("被遮的项目：自己建的项目分给了别人，市场管理听不了、看不了；进了组就行", async () => {
+    await raw.project.update({ where: { id: 项目 }, data: { creatorId: 人.市场2 } });
+    const { id } = await 存好一条();
+    当("市场2");
+    expect([...(await 作(() => 被遮项目们(登录.user as never, [项目])))]).toEqual([项目]);
+    expect(await 两口("市场2", id)).toEqual([403, 404]);
+    await raw.projectMember.create({ data: { projectId: 项目, userId: 人.市场2, inviteStatus: "JOINED" } });
+    expect(await 两口("市场2", id)).toEqual([200, 200]);
+  });
+  it("别线公海：本人能听能看，同线的别人不行", async () => {
+    const { id, fid } = await 存好一条("组员"); await 对钟(fid);
+    const 客 = await 客户of();
+    await raw.entMember.update({ where: { userId: 人.组员 }, data: { bizRole: "sales", line: "内贸" } });
+    await raw.projectMember.deleteMany({ where: { projectId: 项目 } });
+    await raw.customer.update({ where: { id: 客 }, data: { salesOwnerId: 人.老板 } });
+    await raw.customerPool.create({ data: { customerId: 客, userId: 人.老板, at: new Date() } });
+    await raw.project.update({ where: { id: 项目 }, data: { pooledAt: new Date(), ownerId: 人.老板 } });
+    await 拨(公海按线开关key, true);
+    expect(await 两口("组员", id)).toEqual([200, 200]);
+    expect(await 两口("乙", id)).toEqual([403, 404]);
+  });
+  it("回避期：自己放回公海的，自己录的也听不了、看不了", async () => {
+    const { id, fid } = await 存好一条(); await 对钟(fid);
+    expect(await 两口("甲", id)).toEqual([200, 200]);
+    快进(天);
+    await 补联系人();
+    const 放 = await 作(async () => 放进公海([await 客户of()], (await 退回原因选项())[0]));
+    expect(放, JSON.stringify(放)).toMatchObject({ ok: true });
+    当("甲");
+    expect(await 作(() => 认父记录({ followUpId: fid }, false))).toMatchObject({ 错: 冷却内容不显示 });
+    expect(await 两口("甲", id)).toEqual([403, 404]);
+  });
+  it("看不到项目：同级销售不行；组员退了组，自己录的也不行", async () => {
+    const { id } = await 存好一条("组员");
+    expect(await 两口("乙", id)).toEqual([403, 404]);
+    expect(await 两口("组员", id)).toEqual([200, 200]);
+    await raw.projectMember.deleteMany({ where: { projectId: 项目 } });
+    expect(await 两口("组员", id)).toEqual([403, 404]);
+  });
+});
+
+describe("彻底删沟通的三条路都走真实入口（验收 8）", () => {
+  it("卡片撤销刚记的沟通：录音标删、文件没了，别的录音不动", async () => {
+    const { id, fid } = await 存好一条(); await 对钟(fid);
+    const 留 = await 存好一条();
+    const 客 = await 客户of();
+    const 计划 = await raw.followPlan.create({ data: { customerId: 客, ownerId: 人.甲, subject: "编造计划", plannedAt: new Date(), done: true, doneAt: new Date() } });
+    当("甲");
+    expect(await 作(() => 撤销记一笔({ customerId: 客, 跟进id: fid, 计划id: 计划.id }))).toEqual({ ok: true });
+    expect(await raw.followUp.count({ where: { id: fid } })).toBe(0);
+    expect((await 行(id)).deletedAt).toBeInstanceOf(Date);
+    await 清理一轮();
+    expect([await 文件在(id), await 文件在(留.id)]).toEqual([false, true]);
+  });
+  it("回收站：进去不给听、恢复又能听、再彻底删文件没了", async () => {
+    const { id, fid } = await 存好一条();
+    const 客 = await 客户of();
+    当("老板");
+    expect(await 作(() => deleteFollowUp(fid, 客))).toMatchObject({ ok: true });
+    await 都在(id);
+    expect(await 两口("甲", id)).toEqual([403, 404]);
+    当("老板");
+    expect(await 作(() => 恢复回收站("FollowUp", fid))).toMatchObject({ ok: true });
+    expect(await 两口("甲", id)).toEqual([200, 200]);
+    当("老板");
+    expect(await 作(() => deleteFollowUp(fid, 客))).toMatchObject({ ok: true });
+    expect(await 作(() => 彻底删除回收站("FollowUp", fid))).toMatchObject({ ok: true });
+    await 清理一轮();
+    expect([(await 行(id)).deletedAt instanceof Date, await 文件在(id)]).toEqual([true, false]);
+  });
+  it("回收站满 30 天自动清：没到期不动，到期后文件没了", async () => {
+    const { id, fid } = await 存好一条();
+    当("老板");
+    expect(await 作(async () => deleteFollowUp(fid, await 客户of()))).toMatchObject({ ok: true });
+    快进(29 * 天);
+    await 清过期(new Date());
+    await 都在(id);
+    快进(32 * 天);
+    await 清过期(new Date());
+    await 清理一轮();
+    expect([(await 行(id)).deletedAt instanceof Date, await 文件在(id)]).toEqual([true, false]);
   });
 });
