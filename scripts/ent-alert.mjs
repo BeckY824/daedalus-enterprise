@@ -21,7 +21,7 @@
  *   R5 夜扫任务（nightly.ts 那 15 项）同一项连续失败 ≥3 次 → 只发我方（记录由 lib/telemetry/job-error.ts 写，带连败次数 n，不带客户数据）
  *   R4 探活连续 2 次不通 → 只发我方（「服务挂了」不在客户群那 3 类里）
  * 去重 / 静默：同一条 60 分钟内只报一次；还在发生每满 60 分钟补一条；连续 30 分钟为 0 发「已恢复」（探活通了立即恢复）；
- * 全局每小时最多 6 条（心跳、肯定没送到的不算），超出的留到下一次；每天北京 09:00 起第一次运行发一条心跳（只发我方，带 24 小时摘要）。
+ * 全局每小时最多 6 条（心跳、肯定没送到的不算），超出的存进状态「留」：还在报的下次照发，报错停了的下一小时合并补发一条（T-0985）；每天北京 09:00 起第一次运行发一条心跳（只发我方，带 24 小时摘要）。
  * 发送失败只写 stderr，不重试，退出码 0（不影响任何业务）。--dry：不发、不写状态，只把「将发什么」打印出来。
  * 消息里没有姓名、客户数据、号码（运行记录本来就没有，见 lib/telemetry/fields.ts）；时间：我方群北京 + 伦敦，客户群只写北京。
  * 读运行记录复用 scripts/telemetry-daily.mjs 的 读记录 / 汇总，部署时两个文件放同一目录。只用 node 自带模块。
@@ -39,6 +39,7 @@ export const 重报毫秒 = 60 * 60_000;
 export const 恢复毫秒 = 30 * 60_000;
 const 夜扫跑成类 = "夜扫任务跑成"; // 同 src/lib/telemetry/job-error.ts
 export const 每小时上限 = 6;
+const 单条最多补 = 40;
 const 数据库码 = /^P20\d{2}$/;
 const 夜扫出错 = (x) => x.type === "夜扫任务出错" && x.route?.startsWith("夜扫/");
 const 开放号 = /^ou_[0-9a-z]+$/;
@@ -76,9 +77,55 @@ export function 读配置(目录) {
   return 配置;
 }
 
-function 读状态(目录) {
+/** 坏了的状态文本里把「留」那一段捞出来：按括号配对截（字符串里的括号不算）；没有或没写完回 null */
+function 捞留(文本) {
+  const 起 = 文本.indexOf('"留":{') + 4;
+  if (起 < 4) return null;
+  let 层 = 0;
+  for (const m of 文本.slice(起).matchAll(/"(?:[^"\\]|\\.)*"|[{}]/g)) {
+    层 += m[0] === "{" ? 1 : m[0] === "}" ? -1 : 0;
+    if (层) continue;
+    try {
+      return JSON.parse(文本.slice(起, 起 + m.index + 1));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * 状态文件在、但解析不出（T-0986）：不当新的（每小时上限会清零、留着的会丢）。原文另存成 alert-state.json.bad-<它的修改时刻>，
+ * 这一小时当已经用满；留着的能捞就捞回来，捞不出写 stderr
+ */
+function 重建状态(目录, 文本, dry, 现在) {
+  const 文件 = path.join(目录, "alert-state.json");
+  const 留 = 捞留(文本);
+  let 存 = dry ? "--dry 不另存" : "";
+  if (!dry) {
+    try {
+      const 另 = `${文件}.bad-${Math.round(fs.statSync(文件).mtimeMs)}`;
+      存 = `原文另存 ${path.basename(另)}`;
+      fs.linkSync(文件, 另); // 硬链：读不了、磁盘满时也留得住；随后写状态是改名换上新文件，不动这份
+    } catch (e) {
+      if (e?.code !== "EEXIST") 存 = `原文没能另存（${e?.code ?? "Error"}）`;
+    }
+  }
+  console.error(`[ent-alert] 状态文件坏了，重建：${存}；本小时按已用满算；${留 ? `留着没发的捞回 ${Object.keys(留).length} 条` : "留着没发的读不出，可能有告警没补发"}`);
+  return { sent: Array(每小时上限).fill(现在), 留 };
+}
+
+function 读状态(目录, dry, 现在) {
   try {
-    const s = JSON.parse(fs.readFileSync(path.join(目录, "alert-state.json"), "utf8"));
+    let 文本 = "";
+    let s = null;
+    try {
+      文本 = fs.readFileSync(path.join(目录, "alert-state.json"), "utf8");
+      s = JSON.parse(文本);
+    } catch (e) {
+      if (e?.code === "ENOENT") throw e;
+    }
+    if (!s || typeof s !== "object" || Array.isArray(s)) s = 重建状态(目录, 文本, dry, 现在);
     if (s && typeof s === "object" && !Array.isArray(s)) {
       // 字段类型不对（手改出来的 null、字符串等）当没有，用默认，不让后面 .filter / 下标处抛错（审查可改 7）
       const 对象 = (x) => !!x && typeof x === "object" && !Array.isArray(x);
@@ -87,15 +134,17 @@ function 读状态(目录) {
         alerts: 对象(s.alerts) ? Object.fromEntries(Object.entries(s.alerts).filter(([, v]) => 对象(v))) : {},
         sent: Array.isArray(s.sent) ? s.sent.filter((t) => typeof t === "number" && Number.isFinite(t)) : [],
         疑: Array.isArray(s.疑) ? s.疑.filter((x) => 对象(x) && Number.isFinite(x.t) && Array.isArray(x.群)) : [],
-        试过: 对象(s.试过) ? Object.fromEntries(Object.entries(s.试过).filter(([, v]) => 对象(v))) : {},
+        到: Array.isArray(s.到) ? s.到.filter((x) => 对象(x) && Number.isFinite(x.t)) : [], 试过: 对象(s.试过) ? Object.fromEntries(Object.entries(s.试过).filter(([, v]) => 对象(v))) : {},
+        留: 对象(s.留) ? Object.fromEntries(Object.entries(s.留).filter(([, v]) => 对象(v) && Array.isArray(v.群) && Number.isFinite(v.起) && Number.isFinite(v.止))) : {},
+        补过: 对象(s.补过) ? s.补过 : {},
         health: 对象(s.health) ? s.health : {},
         heartbeatDay: typeof s.heartbeatDay === "string" ? s.heartbeatDay : "",
       };
     }
   } catch {
-    /* 没有或坏了：当新的 */
+    /* 没有：当新的 */
   }
-  return { alerts: {}, sent: [], 疑: [], 试过: {}, health: {}, heartbeatDay: "" };
+  return { alerts: {}, sent: [], 疑: [], 到: [], 试过: {}, 留: {}, 补过: {}, health: {}, heartbeatDay: "" };
 }
 
 const 锁陈旧毫秒 = 10 * 60_000;
@@ -346,7 +395,7 @@ async function 运行内(选项) {
   const { 目录, dry = false, 现在 = Date.now(), 取 = fetch, 输出 = (s) => console.log(s) } = 选项;
   const 配置 = 读配置(目录);
   const 实例 = 配置.ALERT_INSTANCE || "企业版";
-  const 状态 = 读状态(目录);
+  const 状态 = 读状态(目录, dry, 现在);
   const 艾特 = 解析艾特(配置.ALERT_AT_EVEN);
   const 发出提醒 = [];
   const 待发 = []; // { 优先, 内容, 客户, 应用() }
@@ -522,7 +571,7 @@ async function 运行内(选项) {
   //   试过 = 哪条告警往哪个群发过、说不清收没收到：再发要等这个群的「疑」有空位，不然每 2 分钟刷一条
   const 一小时内 = (t) => t > 现在 - 3600_000;
   状态.sent = 状态.sent.filter(一小时内);
-  状态.疑 = 状态.疑.filter((x) => 一小时内(x.t));
+  状态.疑 = 状态.疑.filter((x) => 一小时内(x.t)); 状态.到 = 状态.到.filter((x) => 一小时内(x.t));
   for (const [键, 群] of Object.entries(状态.试过)) {
     for (const [名, t] of Object.entries(群)) if (!一小时内(t)) delete 群[名];
     if (!Object.keys(群).length) delete 状态.试过[键];
@@ -530,8 +579,8 @@ async function 运行内(选项) {
   const 一半 = 每小时上限 / 2;
   const 满了 = () => 状态.sent.length + Math.min(一半, 状态.疑.length) >= 每小时上限;
   const 疑满了 = (名) => 状态.疑.filter((x) => x.群.includes(名) || x.补?.includes(名)).length >= 一半; // 按群分开数：一个群坏不耽误另一个群补发
-  // 这个群这一小时已有 6 条说不清的：先不往它发（可能都收到了），别的群照发
-  const 群歇着 = (名) => 状态.疑.filter((x) => x.群.includes(名)).length >= 每小时上限;
+  // 到 = 这个群这一小时收到的和说不清收没收到的（新告警、补发都算，T-0984）：满 6 条先不往它发，留到下一小时；别的群照发
+  const 群歇着 = (名) => 状态.到.filter((x) => x.名 === 名).length >= 每小时上限;
   // 同优先里发客户群的排前面，上限满了也不让客户那 3 类被我方的个案 / 心跳类挤掉（审查 s1 可改 6）
   // 只补一个群的排在新告警后面
   待发.sort((a, b) => a.优先 - b.优先 || Number(!!a.只) - Number(!!b.只) || Number(b.客户) - Number(a.客户));
@@ -541,9 +590,68 @@ async function 运行内(选项) {
   let 留下 = 0;
 
   const 发出 = [...发出提醒];
-  for (const 项 of [...探活项, ...常规项]) {
+  // 被上限挡下的告警（T-0985）：状态.留[键] = { 名, 说, 起, 止, 群 }，群 = 还没收到的；恢复消息不用记，条目还在、下一轮自己会再发。
+  // 往这个群发过、说不清收没收到的（试过）不算挡下
+  const 命中表 = new Map(命中.map((h) => [h.键, h]));
+  const 待发键 = new Set(常规项.map((x) => x.键));
+  const 记留 = (项, 名们) => {
+    const h = 命中表.get(项.键);
+    const 群 = 名们.filter((名) => !状态.试过[项.键]?.[名]);
+    if (项.探活 || 项.恢复 || !h || !群.length) return;
+    const 旧 = 状态.留[项.键];
+    状态.留[项.键] = { 名: h.名, 说: h.内容.split("\n").slice(0, 2).join("　"), 起: 旧?.起 ?? 现在, 止: 现在, 群: [...new Set([...(旧?.群 ?? []), ...群])] };
+  };
+  const 销留 = (键, 名) => {
+    const 条 = 状态.留[键];
+    if (!条) return;
+    条.群 = 条.群.filter((x) => x !== 名);
+    if (!条.群.length) delete 状态.留[键];
+  };
+  // 报错已经停了的：每个群合并成一条，算在上限里；一个群一小时最多补一条，免得一直占住新告警的位子。还在报的走下面单独发
+  const 补留 = async () => {
+    if (满了()) return;
+    let 占了 = false;
+    for (const [名, 地址, 密钥] of [["我方群", 配置.ALERT_WEBHOOK_OURS, 配置.ALERT_SECRET_OURS], ["客户群", 配置.ALERT_WEBHOOK_EVEN, 配置.ALERT_SECRET_EVEN]]) {
+      const 全 = Object.entries(状态.留).filter(([键, x]) => x.群.includes(名) && !待发键.has(键));
+      if (!地址 || !全.length || 群歇着(名) || 疑满了(名) || 一小时内(状态.补过[名] ?? 0)) continue;
+      const 们 = 全.slice(0, 单条最多补); // 列不下的还留着，再下一小时补
+      const 行们 = 们.map(([键, x], i) => `${i + 1}. ${x.名}　${x.说}\n   时间：${双时区(x.起)}${x.止 > x.起 ? ` 至 ${双时区(x.止)}` : ""}${x.恢复过 && !键还在发生(键, 记录, 现在) ? "　现已不再报" : ""}`);
+      const 内容 = `[告警·补发] ${实例} 之前满了每小时 ${每小时上限} 条、没发出的 ${们.length} 条，合并补发\n${行们.join("\n")}\n补发时间：${双时区(现在)}`;
+      if (dry) 输出(`--- 将发：仅${名}（合并补发）---\n${名 === "客户群" ? 客户群文本(内容, 艾特.有效) : 内容}`);
+      const 果 = dry || (await 发(取, 地址, 密钥, 名 === "客户群" ? 客户群文本(内容, 艾特.有效) : 内容, 现在, 名));
+      if (果 === false) continue; // 肯定没送到：下一轮再补
+      状态.到.push({ t: 现在, 名 });
+      状态.补过[名] = 现在;
+      if (果) {
+        占了 = true;
+        发出.push({ 内容, 客户: 名 === "客户群" });
+        for (const [键] of 们) {
+          销留(键, 名);
+          const 条 = 状态.alerts[键];
+          if (条?.欠) 条.欠 = 条.欠.filter((x) => x !== 名);
+          if (条 && 名 === "客户群") 条.客户 = true;
+        }
+      } else 状态.疑.push({ t: 现在, 群: [名] });
+      // 当场存：后面半路退出，重启后也不重复补发
+      if (!dry) {
+        try {
+          写状态(目录, 状态);
+        } catch (e) {
+          console.error(`[ent-alert] 状态写不了：${e && e.code ? e.code : "Error"}`);
+        }
+      }
+    }
+    if (占了) 状态.sent.push(现在);
+  };
+  for (const 项 of [...探活项, 补留, ...常规项]) {
+    if (项 === 补留) {
+      await 补留();
+      continue;
+    }
+    const 该发群 = [配置.ALERT_WEBHOOK_OURS && "我方群", 项.客户 && 配置.ALERT_WEBHOOK_EVEN && "客户群"].filter((名) => 名 && (!项.只 || 项.只.includes(名)));
     if (!项.探活 && (满了() || (项.只 && 项.只.every(疑满了)))) {
       留下++;
+      记留(项, 该发群);
       continue;
     }
     if (dry) {
@@ -561,6 +669,7 @@ async function 运行内(选项) {
     const 试键 = `${项.恢复 ? "恢复 " : ""}${项.键}`;
     const 先不发 = (名) => !项.探活 && (群歇着(名) || ((!!项.只 || !!状态.试过[试键]?.[名]) && 疑满了(名)));
     const 要发 = 群们.filter((g) => !先不发(g.名));
+    记留(项, 该发群.filter(先不发));
     if (群们.length && !要发.length) {
       留下++;
       continue;
@@ -570,7 +679,8 @@ async function 运行内(选项) {
     for (const g of 要发) {
       const 果 = await g.送();
       if (!果) 欠.push(g.名);
-      if (项.探活) continue;
+      else if (!项.恢复) 销留(项.键, g.名);
+      if (项.探活) continue; if (果 !== false) 状态.到.push({ t: 现在, 名: g.名 });
       if (果 === null) {
         说不清.push(g.名);
         (状态.试过[试键] ??= {})[g.名] = 现在;
@@ -586,6 +696,7 @@ async function 运行内(选项) {
     const 旧条 = 状态.alerts[项.键];
     发出.push({ 内容: 项.内容, 客户: 项.客户 });
     项.应用();
+    if (项.恢复 && 状态.留[项.键]) 状态.留[项.键].恢复过 = true; // 另一个群还留着没收到的那条：补发时写明现已不再报
     if (项.恢复 && 欠.length) 状态.alerts[项.键] = { ...旧条, 恢复欠: 欠 };
     else if (状态.alerts[项.键]) {
       if (欠.length) 状态.alerts[项.键].欠 = 欠;
