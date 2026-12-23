@@ -6,7 +6,7 @@
  */
 import { 自己负责的项目 } from "@/lib/enterprise/own-project-follow";
 import { 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 额度话, type 放回额度 } from "@/lib/enterprise/release-cap"; import { 单条退回判断预告 } from "@/lib/enterprise/return-judge"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
+import { 额度话 } from "@/lib/enterprise/release-cap"; import { 单条退回预告 } from "@/lib/enterprise/return-judge"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
@@ -864,9 +864,9 @@ export async function 终止项目进程(projectId: string, 附?: { categoryId?:
   } catch (e) { return 不在了(e); }
 }
 
-/** E-612：放回前预告今天会不会挂待上级审批（项目详情的放回框用）；取数在 customers/pool-actions。带项目 id 再看要不要先选线索判断、能选哪几项（T-0895） */
-export async function 项目放回额度预告(projectId?: string): Promise<放回额度 & { 线索判断?: string[] }> {
-  return { ...(await (await import("../customers/pool-actions")).放回额度预告(1)), ...(await 单条退回判断预告(await requireUser(), projectId)) };
+/** E-612：放回前预告今天会不会挂待上级审批（项目详情的放回框用）；取数在 return-judge.ts。带项目 id 再看要不要先选线索判断、能选哪几项（T-0895） */
+export async function 项目放回额度预告(projectId?: string) {
+  return 单条退回预告(await requireUser(), projectId);
 }
 
 /** 负责人把项目放回项目公海（线索 / 商机阶段）。线索判断：开关「退回前判断」开着、停在线索阶段的必带（T-0895），「无效」不收、走判无效 */

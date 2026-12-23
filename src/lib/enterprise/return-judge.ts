@@ -12,6 +12,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 权限组织 } from "./org";
 import { 能放回公海, 能放回客户公海, type 谁 } from "./permissions";
 import { 规则开着 } from "./rules";
+import { 算放回额度, type 放回额度 } from "./release-cap";
 import { 认退回判断, 要退回判断话, 隐藏培育不能选话, 审批后要判断话, 单条要判断话, 单条审批后要判断话, 单条判断选项, 无效走判无效话, 无效项, 退回判断可选, 退回判断存, 退回判断步, 申请带的判断, type 退回判断, type 退回判断来源 } from "./return-judge-core";
 
 export { 申请带的判断, type 退回判断, type 退回判断来源 };
@@ -49,11 +50,16 @@ export async function 备退回判断(带: 退回判断来源): Promise<(tx: Pic
 }
 
 /** 单条「项目退回公海」的框打开时能选哪几项（T-0895）。空的 = 不用问：开关关着、不在线索阶段、已结束、在公海、这人退不了（不透露） */
-export async function 单条退回判断预告(me: 谁, projectId: unknown): Promise<{ 线索判断?: string[] }> {
+async function 单条退回判断预告(me: 谁, projectId: unknown): Promise<{ 线索判断?: string[] }> {
   if (typeof projectId !== "string" || !projectId || !(await 规则开着("退回前判断"))) return {};
   const p = await prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true, pooledAt: true, phase: true, result: true } });
   if (!p || p.phase !== "线索" || p.result || p.pooledAt || !能放回公海(me, p, await 权限组织())) return {};
   return { 线索判断: 单条判断选项(await 现在可选()) };
+}
+
+/** 单条「项目退回公海」的框要的预告：今天会不会挂待上级审批（E-612）+ 要不要先选线索判断 */
+export async function 单条退回预告(me: 谁, projectId: unknown): Promise<放回额度 & { 线索判断?: string[] }> {
+  return { ...(await 算放回额度(me, 1)), ...(await 单条退回判断预告(me, projectId)) };
 }
 
 /**
