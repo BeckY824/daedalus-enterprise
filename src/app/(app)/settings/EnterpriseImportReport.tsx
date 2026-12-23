@@ -234,7 +234,7 @@ export default function EnterpriseImportReport({
   const 默认当前 = 改.默认负责人Id ?? 报告.映射.默认负责人.id;
 
   return (
-    <Space orientation="vertical" size={14} style={{ display: "flex" }}>{没写格话(没写) && <Alert type="warning" showIcon data-testid="ent-import-cells-skipped" title={没写格话(没写)} />}
+    <Space orientation="vertical" size={14} style={{ display: "flex" }}>{没写格话(没写) && <Typography.Text role="status" data-testid="ent-import-cells-skipped">{没写格话(没写)}</Typography.Text>}
       {报告.提醒.length > 0 && (
         <Alert
           type="warning"
