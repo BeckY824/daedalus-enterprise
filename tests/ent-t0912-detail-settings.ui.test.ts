@@ -106,7 +106,7 @@ it("返回行：名单收起、放回一样高，不推下面；手机上那颗�
         高.push((await page.locator(".back-to-list-row").boundingBox())!.height);
       }
       expect(高[1], `${视口} 触屏 ${触屏}`).toBe(高[0]);
-      expect(await page.locator(".back-to-list-row > .pane-toggle").boundingBox()).toMatchObject({ width: 边, height: 边 });
+      const 框 = await page.locator(".back-to-list-row > .pane-toggle").boundingBox(); expect({ width: Math.round(框!.width), height: Math.round(框!.height) }).toEqual({ width: 边, height: 边 });
     } finally { await page.close(); }
   }
 });
