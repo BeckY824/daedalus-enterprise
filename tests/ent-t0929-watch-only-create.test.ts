@@ -91,7 +91,7 @@ for (const 策略 of [false, true]) for (const 字段 of [false, true]) {
       const 表: Record<string, Record<string, unknown>> = {};
       for (const 角 of 角色们) {
         await 设角色(角);
-        const 跑 = async (做: () => Promise<unknown>) => { const 前 = await 数(); const r = 话(await 做()); const 后 = await 数(); return `${r} [客户+${后[0] - 前[0]} 项目+${后[1] - 前[1]}]`; };
+        const 跑 = async (做: () => Promise<unknown>) => { const 前 = await 数(); const r = await 做().then(话, (e: Error) => `抛错：${e.message}`); const 后 = await 数(); return `${r} [客户+${后[0] - 前[0]} 项目+${后[1] - 前[1]}]`; };
         const 自己客 = await 已有(看), 空客 = await 已有(看), 目标客 = await 已有(目标);
         号++;
         const 撞号 = `1390000${String(号).padStart(4, "0")}`;
