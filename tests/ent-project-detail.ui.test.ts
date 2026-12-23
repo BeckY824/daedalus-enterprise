@@ -4855,7 +4855,7 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
   it("直接点笔「区域」：打字进第一格、点下拉选项不收，改了点空处存一次", async () => {
     const { page, errors } = await open(true, 1440);
     try {
-      await 摆空格(page, false);
+      await 摆空格(page, false, { 所在地: { addrCountry: null, addrProvince: null, addrCity: null, addrDistrict: null, location: null } });
       const 格 = await 直接点笔(page, "区域");
       await 焦点在(格);
       await page.keyboard.type("美国");
