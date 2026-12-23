@@ -27,6 +27,7 @@ import { useFollowJudge } from "@/components/useFollowJudge";
 import type { 查重领取沟通 } from "./pool-actions";
 import { 认带进来的, 号哈希, type 带进来的渠道 } from "./DedupeClaimKey";
 import { WhyOff } from "@/components/SchemeC";
+import { 重复咨询补号话 } from "@/lib/enterprise/wa-need-phone-text";
 
 const 时间格式 = "YYYY-MM-DD HH:mm";
 const 满宽 = { width: "100%" } as const;
@@ -165,7 +166,7 @@ function Body({ 类型, 值, 负责人名, 交销售: 外交销售, 渠道: 带�
         )}
         <div className="cr-field">
           <span><span className="dc-claim-req">* </span>沟通方式</span>
-          <FollowMethodSelect 没存上={{ 话: 错 }} style={满宽} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
+          <FollowMethodSelect 没存上={{ 话: 错, 补法: 重复咨询补号话 }} style={满宽} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
         </div>
         <div className="cr-field">
           <span><span className="dc-claim-req">* </span>时间</span>

@@ -3,9 +3,14 @@
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "", avatar: null as string | null } }));
+const mocks = vi.hoisted(() => ({ 提醒坏: false, user: { id: "", name: "", email: "t", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
+// 只让「请补手机号」那条提醒按需抛错，别的通知照真的发
+vi.mock("@/lib/enterprise/notify", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/notify")>();
+  return { ...m, notify: async (...a: Parameters<typeof m.notify>) => { if (mocks.提醒坏 && a[1].key?.startsWith("repeat-unbuilt-phone:")) throw new Error("提醒没发成"); return m.notify(...a); } };
+});
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 // 老线索表的入口企业版一进门就拦：这里放开，只核转客户那一判（同 lead-convert-project.test.ts）
@@ -77,6 +82,7 @@ async function 拦下(谁: 人, 做: () => Promise<unknown>) {
 }
 
 beforeEach(async () => {
+  mocks.提醒坏 = false;
   await resetDb(); invalidateSettingsCache(); 忘掉企业版范围();
   vi.stubEnv("CRM_ENTERPRISE", "1");
   总管 = await 造人("boss", "director", undefined, "ADMIN");
@@ -196,15 +202,21 @@ describe("重复咨询：按真会落库的那条线判；开关关着都不拦"
     expect(await 新建的(c.id)).toMatchObject({ bizLine: "外贸" });
   });
 
-  it("沉睡换人：客户负责人内贸、现有线索外贸：拦，人没换；关着照换", async () => {
+  /** 客户进沉睡待定、名下那条是线索阶段 */
+  const 沉睡客户 = async (线: { bizLine?: string; flowLine: string }) => {
     const 天 = (n: number) => 加天(beijingDay(new Date()), -n);
     const 老 = new Date(`${天(400)}T00:00:00+08:00`);
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 天(95) }, 三态: { ...默认三态规则, 开: true } });
     await setSetting(重复咨询沉睡开关key, true);
     const c = await 客户(甲.id);
-    await 设线(甲, "内贸");
     await prisma.customer.update({ where: { id: c.id }, data: { createdAt: 老 } });
-    await prisma.project.update({ where: { id: c.项目 }, data: { phase: "线索", node: "潜客培育", flowLine: "外贸", createdAt: 老 } });
+    await prisma.project.update({ where: { id: c.项目 }, data: { phase: "线索", node: "潜客培育", ...线, createdAt: 老 } });
+    return c;
+  };
+
+  it("沉睡换人：客户负责人内贸、现有线索外贸：拦，人没换；关着照换", async () => {
+    const c = await 沉睡客户({ flowLine: "外贸" });
+    await 设线(甲, "内贸");
     const 谁 = async () => (await prisma.project.findUniqueOrThrow({ where: { id: c.项目 } })).ownerId;
     const 通知数 = await prisma.entNotice.count();
     await 拦下(市场, 交);
@@ -213,6 +225,16 @@ describe("重复咨询：按真会落库的那条线判；开关关着都不拦"
     await 关开关();
     expect(await 交()).toMatchObject({ ok: true, 没建: true });
     expect(await 谁()).toBe(乙.id);
+  });
+
+  for (const bizLine of ["内贸", "暂不分配"]) it(`沉睡换人挑不到人、改走新建外贸线索（现有线索${bizLine}）：没号就拦、一条通知不发；有号照旧通知`, async () => {
+    const c = await 沉睡客户({ bizLine, flowLine: "内贸" });
+    await 拦下(市场, 交);
+    expect(await prisma.entNotice.count()).toBe(0);
+    await prisma.contactMethod.create({ data: { customerId: c.id, contactId: c.联系人, kind: "phone", value: "+1 415 555 2671", numberKey: "14155552671", formatStatus: "ok" } });
+    expect(await 交()).toMatchObject({ ok: true });
+    expect(await 新建的(c.id)).toMatchObject({ bizLine: "外贸" });
+    expect(await prisma.entNotice.count({ where: { userId: 总管.id, title: { startsWith: "重复咨询触发自动分配但挑不到人" } } })).toBe(1);
   });
 
   describe("负责人接不了、交上级指定", () => {
@@ -246,6 +268,18 @@ describe("重复咨询：按真会落库的那条线判；开关关着都不拦"
       expect(await 以(总管, () => 补建待补建(条.键, 乙.id))).toMatchObject({ ok: true });
       expect(await 补号提醒()).toHaveLength(0);
     });
+    it("提醒补号出错：上级照样看到补建成功，线索和沟通都在", async () => {
+      const c = await 客户(甲.id);
+      await 设线(甲, null);
+      await prisma.customer.update({ where: { id: c.id }, data: { addrCountry: null } });
+      await 停(甲);
+      expect(await 交()).toMatchObject({ ok: true, 没建: true });
+      const 条 = (await 留着的(c.id))!;
+      mocks.提醒坏 = true;
+      expect(await 以(总管, () => 补建待补建(条.键, 乙.id))).toMatchObject({ ok: true });
+      expect(await 新建的(c.id)).toMatchObject({ ownerId: 乙.id });
+      expect(await 补号提醒()).toHaveLength(0);
+    });
     for (const 开 of [true, false]) it(`交时看不出线、指定后才定成外贸：照样建、沟通留着${开 ? "，提醒记录人补号" : "；关着不提醒"}`, async () => {
       const c = await 客户(甲.id);
       await 设线(甲, null);
@@ -271,6 +305,13 @@ describe("重复咨询：按真会落库的那条线判；开关关着都不拦"
     await 关开关();
     expect(await 记()).toMatchObject({ ok: true });
   });
+});
+
+for (const 号 of ["1380013579", "138001357901"]) it(`国内号写成 ${号.length} 位：说清要 11 位，不只叫人加 +`, async () => {
+  const c = await 客户(甲.id);
+  await prisma.contactMethod.create({ data: { customerId: c.id, contactId: c.联系人, kind: "phone", value: 号, numberKey: 号, formatStatus: "bad" } });
+  const r = await 以(甲, () => saveFollowUp({ ...沟通(), customerId: c.id, projectId: c.项目, status: "已完成" } as never));
+  expect(r).toMatchObject({ ok: false, error: "号码格式不对：国内手机号要 11 位；国外号前面要加 + 和国家码", 缺手机号: true });
 });
 
 describe("「去补手机号」给谁", () => {
