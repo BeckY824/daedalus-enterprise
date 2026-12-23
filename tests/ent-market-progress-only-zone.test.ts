@@ -46,6 +46,7 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目区, 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
@@ -82,7 +83,7 @@ afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 忘掉企业版
 
 async function 区(谁: string, 客户: string) {
   当(谁);
-  return 以谁的身份(谁, async () => 读项目区(mocks.user, 客户, await 客户页项目列表(mocks.user, 客户), null, { 不取留痕: true }));
+  return 以谁的身份(谁, async () => 读项目区(mocks.user, 客户, await 客户页项目列表(mocks.user, 客户), null, { 不取留痕: true, 问新建沟通: true }));
 }
 async function 同客户加(名: string, 客户: string, 负责: string, 建的: string, 额外: object = {}) {
   return (await prisma.project.create({ data: { name: 名, customerId: 客户, ownerId: 负责, creatorId: 建的, phase: "线索", node: "线索验证", ...额外 } })).id;
@@ -124,14 +125,26 @@ describe("项目区：已分给销售的只看进度项目（市场成员）", (
     expect(普.只看进度数).toBeUndefined();
   });
 
+  it("[T-0846] 不能记沟通的原因：分出去的都结束了，不说「在推项目你都不是负责人」（个数照旧给）；同事真有在推的才说", async () => {
+    const a = await 项目("分出去的", 同事, 纯渠运), 客户 = await 客户of(a);
+    await prisma.project.update({ where: { id: a }, data: { result: "丢单" } });
+    // 客户进了公海：不能一键建，也没有在推项目可说
+    await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动" } });
+    const r = await 区(纯渠运, 客户);
+    expect(r.只看进度数).toBe(1);
+    expect(r.新建沟通).toEqual({ 能: false });
+    await 同客户加("同事自己建的", 客户, 同事, 同事);
+    expect((await 区(纯渠运, 客户)).新建沟通).toEqual({ 能: false, 原因: 沟通都不能记话 });
+  });
+
   it("有当前项目（有可看项目的客户）时不多查「只看进度」那句项目表；没有可看项目才查", async () => {
     // 渠运自己负责一个项目（可看、当前项目）+ 同客户已分给同事的一个（只看进度）：当前有了，不查
     const 自己 = await 项目("自己的", 纯渠运, 纯渠运);
     const 客户 = await 客户of(自己);
     await 同客户加("分出去的", 客户, 同事, 纯渠运);
-    // 只看进度的项目们 那句项目表：只取 id、name、ownerId、creatorId、pooledAt、updatedAt 六列（别的句子列更多或更少）
-    const 六列 = ["id", "name", "ownerId", "creatorId", "pooledAt", "updatedAt"].map((c) => "`main`.`Project`.`" + c + "`").join(", ");
-    const 只看那句 = () => 记.句.filter((q) => q.replace(/\s+/g, " ").startsWith("SELECT " + 六列 + " FROM")).length;
+    // 只看进度的项目们 那句项目表：只取 id、name、ownerId、creatorId、pooledAt、result、updatedAt 七列（别的句子列更多或更少）
+    const 七列 = ["id", "name", "ownerId", "creatorId", "pooledAt", "result", "updatedAt"].map((c) => "`main`.`Project`.`" + c + "`").join(", ");
+    const 只看那句 = () => 记.句.filter((q) => q.replace(/\s+/g, " ").startsWith("SELECT " + 七列 + " FROM")).length;
     记.开 = true;
     try {
       记.句 = [];

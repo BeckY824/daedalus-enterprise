@@ -240,8 +240,8 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
     router.replace(`${客户页}${查 ? `?${查}` : ""}${window.location.hash}`, { scroll: false });
   }, [参数字, 显示的, 客户页, router]);
   const 新建沟通 = 数据.新建沟通?.能 ? 槽.新建沟通 ?? null : null;
-  // 不能的三种人写原因；都是叫人用「新建项目」，没有那颗的（整页只读等）不写
-  const 沟通原因 = 数据.新建沟通?.能 === false && 数据.新建沟通.原因 && 槽.开建项目 ? <div className="rec-empty" role="note" data-testid="cust-comm-why">{数据.新建沟通.原因}</div> : null;
+  // 不能的写原因；多是叫人用「新建项目」，没有那颗的（整页只读等）不写。客户在公海的换成先领取那句（T-0846）
+  const 沟通原因 = 数据.新建沟通?.能 === false && 数据.新建沟通.原因 && 槽.开建项目 ? <div className="rec-empty" role="note" data-testid="cust-comm-why">{槽.公海沟通话 ?? 数据.新建沟通.原因}</div> : null;
   if (!数据.当前) {
     const 售后钮 = 槽.记售后回访 ? { 字: "记售后回访", onClick: 槽.记售后回访, testid: "cust-after-sale-visit" } : null;
     // 纯空：没锁着的、没只看进度的、没创建人可看的、没售后回访可记的——只有这种才用「还没有项目」那套新文案（E-602 / r84 两条分支文案不动）
