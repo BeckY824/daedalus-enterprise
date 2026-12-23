@@ -19,6 +19,7 @@
 import { 全角转半角 } from "@/lib/fullwidth";
 import { maskPhone } from "@/lib/utils";
 import { 客户编号文字, 短号 } from "@/lib/customer-no";
+import { WA用户名叫法, 逐个WA用户名 } from "@/lib/enterprise/wa-username";
 
 const 连写号码 = /^(?:(?:\+?86)?1[3-9]\d{9}|0\d{9,11}|[48]00\d{7})$/;
 // 前面挨着字母、数字、小数点、「字母-」（卡点编号 BLK-20261118-001 这类）的不认；后面挨着字母数字、小数的不认
@@ -420,10 +421,11 @@ export function 通知里的客户名(c: { name: string | null | undefined; shor
   return 通知文字打码(name);
 }
 
-/** 撞号台账的键写进通知：手机号打码，邮箱只留头一个字和域名，其余（微信、旺旺 ID、客户名）照文字打码 */
+/** 撞号台账的键写进通知：手机号、WhatsApp 用户名（T-0918，和手机号同一规则）打码，邮箱只留头一个字和域名，其余（微信、旺旺 ID、客户名）照文字打码 */
 export function 撞的写法(keyType: string, keyValue: string): string {
   const v = (keyValue ?? "").trim();
   if (keyType === "手机号") return `手机号 ${打掉(v)}`;
+  if (keyType === "WhatsApp用户名") return `${WA用户名叫法} ${maskPhone(v.startsWith("@") ? v : `@${v}`)}`;
   if (keyType === "邮箱") {
     const at = v.indexOf("@");
     return `邮箱 ${at > 0 ? `${v[0]}***${v.slice(at)}` : "***"}`;
@@ -468,15 +470,18 @@ export function 还原超长话(提交: unknown, 还原后: unknown, 上限: num
  */
 export function 逐个微信号(s: string, 换: (账号: string) => string): string {
   if (!s) return s;
+  // WhatsApp 用户名（T-0918）：「WhatsApp 用户名：@lin.demo」「WA：@…」，写法见 wa-username 的 逐个WA用户名（复盘材料、X³ 速览同一份）
+  s = 逐个WA用户名(s, 换);
   const 影 = 全角转半角(匹配用(s));
   const 前缀 = "(?<![A-Za-z])(?:微信号?|威信|薇信|v\\s*信|vx|wx(?!id_)|we\\s*chat|weixin|wechat|加\\s*v|whatsapp|line|skype|qq)";
   const 正则 = new RegExp(`(${前缀}\\s*[:=是]?\\s*|(?<![a-z0-9_-])(?=wxid_))((?:wxid_)?[a-z0-9][-_a-z0-9]{4,})`, "gi");
   let 出 = "";
   let 到 = 0;
   for (const m of 影.matchAll(正则)) {
-    const i = (m.index ?? 0) + m[1].length;
-    出 += s.slice(到, i) + 换(s.slice(i, i + m[2].length));
-    到 = i + m[2].length;
+    const [, 头, 号] = m;
+    const i = (m.index ?? 0) + 头.length;
+    出 += s.slice(到, i) + 换(s.slice(i, i + 号.length));
+    到 = i + 号.length;
   }
   return 出 + s.slice(到);
 }

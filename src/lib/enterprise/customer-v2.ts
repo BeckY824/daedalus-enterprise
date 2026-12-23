@@ -16,6 +16,7 @@ import { 号键 } from "../phone";
 import { 是占位号, 占位号提示 } from "../placeholder-phone";
 import { hasVisibleText } from "../form-validation";
 import { 全角数字转半角 } from "../fullwidth";
+import { WA用户名种类, WA用户名叫法, 验WA用户名 } from "./wa-username";
 
 /** 企业版联系人姓名选填（11-17 员工反馈「联系人姓名不一定知道」）：姓名、联系方式至少一项 */
 export const 姓名号码至少一项 = "联系人姓名和联系方式至少填一项";
@@ -230,6 +231,8 @@ export const 内置号码种类: readonly { kind: string; 验?: 号码类型 }[]
   { kind: "wangwang", 验: "旺旺ID" },
   { kind: "fax" },
   { kind: "telegram" },
+  // T-0918（用户 12-23）：只看得到「@xxx」的 WhatsApp 用户名，不是上面那个退役的 whatsapp（号码）
+  { kind: WA用户名种类, 验: "WhatsApp用户名" },
 ];
 /**
  * 已从号码类型里去掉的两类（T-0221，E-1107 第 6、9 题）：不能再新选 / 新存，库里老行（迁移前的过渡态）照认、显示老叫法、标「已停用」，
@@ -249,6 +252,16 @@ export function 认号码种类(项: { id: string; name: string }): 号码种类
   const m = /^dict-contactKind-(\d+)$/.exec(项.id);
   const 内置 = m ? 内置号码种类[Number(m[1])] : undefined;
   return 内置 ? { 名: 项.name, kind: 内置.kind, 验: 内置.验 } : { 名: 项.name, kind: `${自定种类前缀}${项.name}` };
+}
+
+/**
+ * 整张字典 → 号码种类。管理员在这一类上线前自己加过完全同名的「WhatsApp 用户名」时，补新默认 不再建内置那项（不和人加的重名），
+ * 就把他加的那项当内置的用：照样验格式、打码、查重，X³ 建档等按内置 kind 存的也认得（T-0918）。内置那项在的不动
+ */
+export function 认号码种类们<T extends { id: string; name: string }>(项们: readonly T[]): (号码种类 & { 项: T })[] {
+  const 序 = 内置号码种类.findIndex((x) => x.kind === WA用户名种类);
+  const 内置在 = 项们.some((x) => x.id === `dict-contactKind-${序}`);
+  return 项们.map((项) => ({ ...(!内置在 && 项.name === WA用户名叫法 ? { ...内置号码种类[序], 名: 项.name } : 认号码种类(项)), 项 }));
 }
 
 /**
@@ -337,6 +350,7 @@ export function 联系人号查重键(kind: string, v: string | null | undefined
   if (!s) return "";
   if (kind === "telegram") return 加号开头(s) ? 联系人号查重键("phone", s.replace(/^＋/, "+")) : (Telegram用户名.exec(s)?.[1].toLowerCase() ?? "");
   if (kind === "phone") return 号键(s).replace(/\./g, "").replace(/^00(?=\d)/, "").replace(/^86(?=1\d{10}$)/, "");
+  if (kind === WA用户名种类) { const r = 验WA用户名(s); return r.ok ? r.键 : ""; }
   if (kind === "email" || kind === "wechat" || kind === "wangwang") return s.toLowerCase().replace(/\s+/g, "");
   if (数字类.has(kind)) {
     const 数字 = 通号种类.has(kind) ? 通号键(s) : s.replace(/\D/g, "");

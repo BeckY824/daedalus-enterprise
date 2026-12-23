@@ -21,6 +21,7 @@ import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { 验联系人号码们, 存联系人号码, 号码种类表, 种类叫法, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人查重, 联系人回收站撞, 联系人回收站撞话, type 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
+import { 事务里再查, 联系人事务里撞了, type 号行 } from "@/lib/enterprise/contact-dedupe-tx";
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
 import { 联系人电话, 规整, 规整企业联系人, type 联系人字段, type 企业联系人资料 } from "./contact-input";
 
@@ -36,6 +37,10 @@ function 是对象(v: unknown): v is 交来的 {
 
 /** 原有的号（编辑时）：认回打码号、只查新出现的号用 */
 type 原联系人 = { phone: string | null; email: string | null; wechat: string | null; contactMethods: { kind: string; value: string; numberKey: string | null }[] };
+
+/** 撞了只说号码撞了、不说撞了谁、在哪位客户下（这家客户他本来就看不到） */
+const 撞了话 = async (头: { kind: string; value: string }) =>
+  `${种类叫法(await 号码种类表(), 头.kind)} ${头.value} 已经记在别的联系人或客户身上，本次没保存。号码全公司唯一，不能重复登记，核对后改号码`;
 
 /** 校验 + 规整 + 查重（同 saveContact 的口径），撞了只说号码撞了、不说撞了谁 */
 async function 准备(input: 交来的, 原: 原联系人 | null, 跳过的联系人: string | undefined, 客户: string) {
@@ -62,11 +67,12 @@ async function 准备(input: 交来的, 原: 原联系人 | null, 跳过的联�
   const 电话 = 号 ? ({ ok: true, phone: null } as const) : 联系人电话(input.phone, 原?.phone);
   if (!电话.ok) return 电话;
   const 老键 = (kind: string, v: string | null | undefined) => (v ? (kind === "phone" ? 号键(v) : v.trim().toLowerCase()) : "");
-  const 查的行们 = 号
+  const 查的行们: 号行[] = 号
     ? 号.行们
     : ([["phone", 电话.phone], ["email", input.email], ["wechat", input.wechat]] as const)
         .map(([kind, v]) => ({ kind, value: (v ?? "").trim(), numberKey: 老键(kind, v) }))
         .filter((x) => x.numberKey);
+  let 新行们: 号行[] = [];
   if (查的行们.length) {
     const 原有 = new Set((原?.contactMethods ?? []).map((x) => `${x.kind}|${x.numberKey}`));
     if (原) for (const [kind, v] of [["phone", 原.phone], ["email", 原.email], ["wechat", 原.wechat]] as const) {
@@ -74,14 +80,13 @@ async function 准备(input: 交来的, 原: 原联系人 | null, 跳过的联�
       if (键) 原有.add(`${kind}|${键}`);
     }
     const 新的 = 查的行们.filter((x) => !原有.has(`${x.kind}|${x.numberKey}`));
+    新行们 = 新的;
     // 号码全公司唯一（11-20）：撞了一律拦，没有「仍然保存」
     const 撞了 = 新的.length ? await 联系人查重(defaultClient, 新的, await 读的我(defaultClient), 跳过的联系人, 客户) : [];
     if (撞了.length) {
-      const 表 = await 号码种类表();
-      const 头 = 撞了[0];
       return {
         ok: false as const,
-        error: `${种类叫法(表, 头.kind)} ${头.value} 已经记在别的联系人或客户身上，本次没保存。号码全公司唯一，不能重复登记，核对后改号码`,
+        error: await 撞了话(撞了[0]),
         // 不说撞了谁、在哪位客户下（这家客户他本来就看不到）
         撞了: 撞了.map((x) => ({ contactId: null, name: null, customerId: null, customerName: null, 同事: "同事", kind: x.kind, value: x.value })),
       };
@@ -91,7 +96,7 @@ async function 准备(input: 交来的, 原: 原联系人 | null, 跳过的联�
     if (回收站) return { ok: false as const, error: 联系人回收站撞话, 回收站 };
   }
   const { phone: _p, ...其余 } = 规整(input);
-  return { ok: true as const, data: { ...其余, phone: 电话.phone, ...企.data }, 号 };
+  return { ok: true as const, data: { ...其余, phone: 电话.phone, ...企.data }, 号, 新行们 };
 }
 
 /** 新增联系人：挂到这位客户名下、挂到我当前这个项目上（项目要在我的「仅项目」集合里） */
@@ -109,6 +114,7 @@ export async function 新增仅项目联系人Action(customerId: unknown, projec
     const { data, 号 } = 备;
     const id = await 看全部(() => prisma.$transaction(async (tx) => {
       const c = await tx.contact.create({ data: { ...data, isPrimary: false, customerId, createdById: me.id }, select: { id: true } });
+      await 事务里再查(tx, 备.新行们, null, c.id, customerId);
       await tx.contactCustomer.create({ data: { contactId: c.id, customerId } });
       if (号) await tx.contact.update({ where: { id: c.id }, data: await 存联系人号码(tx, customerId, c.id, 号.行们) });
       await tx.projectContact.create({ data: { projectId, contactId: c.id } });
@@ -123,6 +129,7 @@ export async function 新增仅项目联系人Action(customerId: unknown, projec
     revalidatePath(`/customers/${customerId}`);
     return { ok: true, id };
   } catch (e) {
+    if (e instanceof 联系人事务里撞了) return { ok: false, error: await 撞了话(e.撞了[0]) };
     return 不在了(e);
   }
 }
@@ -153,6 +160,7 @@ export async function 改仅项目联系人Action(contactId: unknown, input: unk
     const 写了 = await 看全部(() => prisma.$transaction(async (tx) => {
       const r = await tx.contact.updateMany({ where: { id: contactId, createdById: me.id, isPrimary: false, deletedAt: null, ...版本条件(input.版本) }, data });
       if (r.count === 0) return false;
+      await 事务里再查(tx, 备.新行们, null, contactId, 原.customerId);
       if (号) await tx.contact.update({ where: { id: contactId }, data: await 存联系人号码(tx, 原.customerId, contactId, 号.行们, 原.phone) });
       return true;
     }));
@@ -170,6 +178,7 @@ export async function 改仅项目联系人Action(contactId: unknown, input: unk
     revalidatePath(`/customers/${原.customerId}`);
     return { ok: true, id: contactId };
   } catch (e) {
+    if (e instanceof 联系人事务里撞了) return { ok: false, error: await 撞了话(e.撞了[0]) };
     return 不在了(e);
   }
 }

@@ -12,11 +12,10 @@ import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-
 import { 企业版 } from "./enterprise/switch";
 import { 号键SQL } from "./phone-dedupe";
 import { prisma } from "./prisma";
-import type { Prisma } from "@/generated/prisma";
-import { 看成客户编号 } from "./customer-no";
+import type { Prisma } from "@/generated/prisma"; import { 看成客户编号 } from "./customer-no";
 import { 搜索词, 拆搜索词, 号码片段, 整号键们, 网址域名 } from "./search-terms";
+import { 用户名搜客户句们, 用户名搜联系人ids } from "./wa-username-search";
 import { 名字数字串, 名整号SQL, 是号码名SQL } from "./pool-phone-mask";
-
 // 纯文本那几样挪到了 search-terms.ts（23D：统一公海的 筛排 在浏览器里也要拆词），这里原样再导出，老的 import 不用改
 export { 搜索词, 规整搜索词, 拆搜索词, 最多几个词, 号码片段, 整号键们, 网址域名, 含词, 全半角写法 } from "./search-terms";
 
@@ -399,6 +398,7 @@ function 联系人句们(o: { k: string; phone: string | null; pattern: string; 
     出.push({ sql: `c.id IN (${联系人子表微信子查询("customerId", "池外")})`, values: [pattern] });
     出.push({ sql: `c.id IN (${联系人子表微信子查询("customerId", "池内")})`, values: [整串模式(k, true)] });
   }
+  if (比号) 出.push(...用户名搜客户句们(k)); // WhatsApp 用户名（T-0918）：同电话，藏着不比
   if (比号 && phone) {
     出.push({ sql: 联系人子表号SQL(true, true), values: [phonePattern] });
     if (键们.length) 出.push({ sql: 联系人子表整号SQL(true, 键们.length), values: 键们 });
@@ -609,7 +609,7 @@ async function 联系人号码微信条件本体(w: string, 比号: boolean): Pr
     // 子表手机 / WhatsApp / 座机（12-02 1.1）。电话藏着不比号。公海整号、其余包含，都在 子表号码联系人ids 里
     比号 ? 子表号码联系人ids(w) : Promise.resolve([] as string[]),
     // 主电话格按号键比（12-06 B1-4 实操）：库里存「021-5550-0001」带横线，搜框的号码片段是纯数字，Prisma contains 比不上。电话藏着不比
-    比号 ? 联系人主电话号键ids(w) : Promise.resolve([] as string[]),
+    比号 ? Promise.all([联系人主电话号键ids(w), 用户名搜联系人ids(w)]).then((x) => x.flat()) : Promise.resolve([] as string[]),
   ]);
   const ids = [...new Set([...ids0, ...子表微, ...子表号, ...主电话])];
   const 段们: Prisma.ContactWhereInput[] = [];
