@@ -207,6 +207,37 @@ it("C8 操作行：最后一轮常显，之前的悬停才出；⋯ 往上弹，
   } finally { await close(); }
 });
 
+it("复制为表格 / 引用选中的字：引用编号不粘到数字后面；格子里真有的数字、上标单位都在（T-0873）", async () => {
+  const { page, errors, close } = await 开(1366);
+  try {
+    const 带编号 = "| 客户 | 金额 [1] | 面积 |\n|---|---|---|\n| 甲 | ¥12,800[2] | 35 m² |\n| 乙2 | **960**[1][9] | 1[2] |";
+    const 任务 = { "home:n0": 答(带编号) };
+    (任务["home:n0"].value.answer as { records: unknown[] }).records = [1, 2].map((n) => ({ n, id: `r${n}`, customerId: "c1", customerName: "甲", title: "通话", content: "内容", at: new Date(起).toISOString(), type: "PHONE" }));
+    await page.evaluate(([任务]) => {
+      (window as unknown as { __jobs: unknown }).__jobs = 任务;
+      const el = document.createElement("div"); document.getElementById("root")!.replaceWith(el); el.id = "root";
+      (window as unknown as { __画: (el: Element, t: unknown) => void }).__画(el, [{ id: "n0", question: "金额", kind: "ask", at: 0 }]);
+    }, [任务] as const);
+    await 轮(page, 0).locator(".md-table").waitFor();
+    // 编号真画出来了，才算测到
+    expect(await 轮(page, 0).locator(".md-table .cite").allTextContents()).toEqual(["1", "2", "1", "9", "2"]);
+    const 钮 = 轮(page, 0).getByRole("button", { name: "这一轮的更多操作" });
+    const 菜单 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden)");
+    await 钮.click();
+    await 菜单.getByText("复制为表格").click();
+    expect((await page.evaluate(() => (window as unknown as { __复制: [string, string] }).__复制))[0]).toBe("客户\t金额\t面积\n甲\t¥12,800\t35 m²\n乙2\t960\t1");
+    // 取字不动画面：编号还在
+    expect(await 轮(page, 0).locator(".md-table .cite").count()).toBe(5);
+    // 选中那一行再引用：同样不带编号
+    await page.evaluate(() => { document.querySelector(".cli")!.addEventListener("cli:quote", (e) => { (window as unknown as { __引用: unknown }).__引用 = (e as CustomEvent).detail; }); });
+    await 轮(page, 0).locator(".md-table tbody tr").first().evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const s = getSelection()!; s.removeAllRanges(); s.addRange(r); });
+    await 钮.click();
+    await 菜单.getByText("引用到新问题").click();
+    expect(await page.evaluate(() => (window as unknown as { __引用: unknown }).__引用)).toBe("甲 ¥12,800 35 m²");
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
 it("C8 ⋯ 补点（#420 审查）：⋯ 有提示「更多」、菜单打开焦点进菜单；引用选中的字（按下 ⋯ 那一刻存下，之后选区没了也照样引）；连着引用不叠两层；移除的那轮不算「后面还有一轮」", async () => {
   const { page, errors, close } = await 开(1366);
   try {
