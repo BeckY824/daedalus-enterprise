@@ -115,3 +115,5 @@ export async function 另存一段(x: { 段: number; 片们: readonly Blob[] }):
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+/** 记沟通时录 / 传录音那一页写明的（T-0519，E-1583 第二节） */
+export const 沟通录音须知 = "录音会上传到腾讯云转成文字。请先征得对方同意，对方不同意就不要录、不要传。";

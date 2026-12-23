@@ -103,7 +103,7 @@ export default async function CustomerDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ focus?: string; project?: string; merged?: string; giveup?: string; crec?: string }>;
+  searchParams: Promise<{ focus?: string; project?: string; merged?: string; giveup?: string; crec?: string; frec?: string }>;
 }) {
   // 企业版只用项目（P14）：时间线走下面的「沟通记录」，老时间线那 51 条不取。和登录态一起读（互不依赖）
   const [me, { id }, sp, 只项目] = await Promise.all([requireUser(), params, searchParams, 企业版只用项目()]);

@@ -27,7 +27,7 @@ import { 下一步文字上限 } from "@/lib/project/project-fields";
 import { parseFollowUpDraft } from "./ai";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
-import AiWait from "@/components/AiWait";
+import AiWait from "@/components/AiWait"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, 并内容, 纪要下一步, 换原文附件 } from "@/components/FollowRec/use-follow-rec";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { clearJob, runJob } from "@/lib/ai-jobs";
 import { statusLabel } from "@/lib/business-config";
@@ -373,7 +373,7 @@ export default function FollowUpForm({
     if (!record?.id && !record?.type && !人改过类型.current) form.setFieldsValue(默认方式(v?.有WhatsApp));
   }
 
-  const [aiText, setAiText] = useState("");
+  const [aiText, setAiText] = useState(""); const 录音 = useFollowRec(projectId);
   /** 这一次解析走到哪儿了：null = 没解析过；有「起」没结果 = 跑着 */
   const [解析, set解析] = useState<{ 起: number; 结果?: string; 出错?: string } | null>(null);
   const aiLoading = Boolean(解析 && !解析.结果 && !解析.出错);
@@ -792,7 +792,7 @@ export default function FollowUpForm({
     if (须知.卡点默认 && 卡点.type !== "暂无卡点" && !卡点.reasons.length) return { ok: false, error: 缺原因话 };
     // 标题、另选的联系人、状态、时长、参与人随这一次一起交（服务端 认沟通额外），不再事后拿 saveFollowUp 补——普通成员不能改沟通了（M-权限-09）
     const r = await 记项目沟通Action(v.projectId, {
-      type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
+      录音id: 录音.id, type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
       阶段: 须知.phase,
       下一步: v.下一步, 下一步时间: v.下一步时间 ? v.下一步时间.format("YYYY-MM-DD HH:mm") : null,
       额外: {
@@ -860,7 +860,7 @@ export default function FollowUpForm({
   const 同因 = !!意义话 && !record?.id && 拦与状态同因(内容, type, 判定, 附件of(附件们), record?.title, 复制);
   const 状态条 = !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话 && !同因} 同因拦={同因} 复制={复制} /> : null;
   // K-03：新建沟通挂了附件（录音 / 聊天记录文件 / 截图）文字可空；没挂附件仍必填；服务端 saveFollowUp 同口径
-  const 内容可空 = !record?.id && 附件们.length > 0 && !不算沟通的类型.includes(type);
+  const 内容可空 = !record?.id && (附件们.length > 0 || !!录音.id) && !不算沟通的类型.includes(type);
   const 内容提示 = 意义话 || 状态条 ? <>{意义话 && !同因 && <MeaningNote 话={意义话} />}{状态条}</> : undefined;
   const showDuration = type === "PHONE" || type === "MEETING";
   const showDue = type === "TASK" || type === "REMIND";
@@ -970,8 +970,8 @@ export default function FollowUpForm({
       </Button>
     </div>
     {速记错 && <div role="alert" className="csq-err">{速记错}</div>}
-    {AI已用完 && <AiRemaining />}
-  </div>
+    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && type !== "TASK" && type !== "REMIND" && <FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 录音id={录音.id} 选录音={录音.选} 内容={内容} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
+      填={(文, 原文) => { form.setFieldsValue({ content: 并内容(form.getFieldValue("content") ?? "", 文), ...(form.getFieldValue("下一步")?.trim() ? {} : { 下一步: 纪要下一步(文) }) }); set附件们((v) => 换原文附件(v, 原文)); 记改(); }} />}</div>
   );
 
   return (

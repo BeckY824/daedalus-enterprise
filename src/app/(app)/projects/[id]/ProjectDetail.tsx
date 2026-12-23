@@ -67,7 +67,7 @@ import 只显已填 from "./OnlyFilled";
 import ProjectStarButton from "./ProjectStarButton";
 import { 两行, 等复核说法, 能项目转让, 项目转让灰话, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
 import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
-import AiWait from "@/components/AiWait";
+import AiWait from "@/components/AiWait"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, useFrec, 并内容, 纪要下一步, 换原文附件 } from "@/components/FollowRec/use-follow-rec";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 import { clearJob, runJob } from "@/lib/ai-jobs";
@@ -745,7 +745,7 @@ export default function ProjectDetail({
     return () => window.removeEventListener("hashchange", 看);
   }, [p.线索验证 != null]); // eslint-disable-line react-hooks/exhaustive-deps
   const [记一条开着, set记一条开着] = useState(false);
-  const 开记一条 = () => { 请收起画像建议(); set记一条开着(true); };
+  const 开记一条 = () => { 请收起画像建议(); set记一条开着(true); }; const frec = useFrec(p.id, 开记一条);
   const [发卡点于, set发卡点于] = useState<string | null>(null);
   /** 沟通的「…」菜单：正在改哪一条 / 删除问句开在哪一条上 */
   const [改沟通于, set改沟通于] = useState<项目详情["followUps"][number] | null>(null);
@@ -2414,7 +2414,7 @@ export default function ProjectDetail({
       )}
 
       {后果框}
-      {(p.能记沟通 || p.能记售后回访) && 记一条开着 && <RecordFollowModal p={p} 售后={!p.能记沟通 && !!p.能记售后回访} 外贸={外贸精简(b)} 卡点默认={!p.能记沟通 ? null : 卡点?.能发 ? 卡点.默认 : null} 卡点原因们={卡点?.原因们 ?? []} onClose={() => set记一条开着(false)} 跑={跑} 回执={就地} 回处={嵌入 && p.customer ? 客户页项目地址(p.customer.id, p.id) : undefined} />}
+      {(p.能记沟通 || p.能记售后回访) && 记一条开着 && <RecordFollowModal p={p} 售后={!p.能记沟通 && !!p.能记售后回访} 外贸={外贸精简(b)} 卡点默认={!p.能记沟通 ? null : 卡点?.能发 ? 卡点.默认 : null} 卡点原因们={卡点?.原因们 ?? []} 初录音={frec.号} onClose={() => { set记一条开着(false); frec.清(); }} 跑={跑} 回执={就地} 回处={嵌入 && p.customer ? 客户页项目地址(p.customer.id, p.id) : undefined} />}
 
       <Modal
         open={!!异常框}
@@ -2893,7 +2893,7 @@ function 存录入模式(v: 录入模式) {
   try { if (v === "AI") localStorage.setItem(录入模式键, "AI"); else localStorage.removeItem(录入模式键); } catch { /* 无痕、禁用：只这一次 */ }
 }
 
-function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原因们 = [], onClose, 跑, 回执, 回处 }: {
+function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认, 卡点原因们 = [], onClose, 跑, 回执, 回处 }: {
   p: 项目详情;
   /**
    * 售后回访（11-25，E-283）：交付结清的项目上记——锁着「售后回访」标、不摆卡点和下一步，保存带 售后回访: true（不带阶段）。
@@ -2905,7 +2905,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
   卡点默认?: 卡点默认 | null;
   /** 阻碍原因下拉（设置里启用的）；也能现打新的，发出去进待审核 */
   卡点原因们?: string[];
-  onClose: () => void;
+  /** 从「整理好了」通知进来的那条录音 */ 初录音?: string | null; onClose: () => void;
   跑: 跑法;
   /** 记完框就关：回执（短沟通、卡点生成 / 没生成、附件没传上）写在详情正文底部的就地小条 */
   回执: 就地回执;
@@ -2971,7 +2971,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
   const AI灰 = AI已用完 ? "AI 次数已用完，可刷新余额或在设置填自己的模型 Key" : undefined;
   // 11-12 用户：弹窗顶上「手动录入 | AI 录入」，默认手动、记住上次选的；切来切去格子里写的都留着（同一个表单、同一份状态）
   const [选的模式, set选的模式] = useState<录入模式>(读录入模式);
-  const 模式: 录入模式 = 给AI && !AI灰 ? 选的模式 : "手动";
+  const 录音 = useFollowRec(p.id, 初录音), 交着 = useRef(false); const 模式: 录入模式 = 给AI && !AI灰 ? 选的模式 : "手动";
   const 换模式 = (v: 录入模式) => { set选的模式(v); 存录入模式(v); };
   const [原话, set原话] = useState("");
   const [解析, set解析] = useState<{ 起: number; 结果?: string; 出错?: string } | null>(null);
@@ -3059,7 +3059,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
   const 错们: [格: string, 话: string | null][] = [
     ["发起主体", 主体们 && !发起 ? "请选发起主体" : null],
     // K-03：挂了附件（录音 / 聊天记录文件 / 截图）文字可空；没挂仍必填
-    ["沟通内容", !content.trim() && !附件们.length ? "请填写这次沟通的内容" : null],
+    ["沟通内容", !content.trim() && !附件们.length && !录音.id ? "请填写这次沟通的内容" : null],
     ["卡点原因", 卡点默认 && 卡点类型 !== "暂无卡点" && !卡点原因.length ? 缺原因话 : null],
     ["下一步计划", !p.组员记沟通 && !售后 && !下一步文字.trim() ? "请写下一步计划" : null],
     ["下一步时间", !p.组员记沟通 && !售后 && p.要下一步 && !下一步时间 ? "请填下一步时间" : null],
@@ -3079,15 +3079,15 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       window.setTimeout(() => document.querySelector<HTMLElement>(`.follow-modal [data-fk="${第一处}"] :is(textarea, input:not([type=hidden]), [tabindex="0"])`)?.focus(), 0);
       return;
     }
-    set交中(true);
+    if (交着.current) return; 交着.current = true; set交中(true);
     const 回: { r: Awaited<ReturnType<typeof 记项目沟通Action>> | null } = { r: null };
     const 卡点 = 卡点默认 ? { type: 卡点类型, impact: 卡点影响, reasons: 卡点原因 } : undefined;
     // 没记上的原因写在框里、框不关（g.save，不弹顶部提示）
     // 发版后老页面交的（lib/stale-deploy.ts）：填的字一直在存草稿，刷新后点开接着填；截图录音存不进来，说一句
     const 报错 = (话: string | null) => set交错(话 === 刷新再提交话 ? `${话}（${附件们.length ? "填的字刷新后还在，截图 / 录音要重新选" : "填的内容刷新后还在"}）` : 话);
     const ok = await 跑(async () => (回.r = await 记项目沟通Action(p.id, 售后
-      ? { type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, 售后回访: true, ...(摆下次回访 && 下次回访 ? { 下次回访 } : {}) }
-      : { type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}) }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错 });
+      ? { 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, 售后回访: true, ...(摆下次回访 && 下次回访 ? { 下次回访 } : {}) }
+      : { 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}) }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错 });
     const r = 回.r;
     if (ok && r?.ok) {
       稿.存好了();
@@ -3138,7 +3138,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
         });
       }
     }
-    set交中(false);
+    交着.current = false; set交中(false);
     if (ok) 关();
   };
 
@@ -3203,7 +3203,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
             </div>
             <AiRemaining />
           </div>
-        )}
+        )}{p.企业版 && (模式 === "AI" || 初录音) && <FollowRecBox projectId={p.id} 项目名={p.name} 录音id={录音.id} 选录音={录音.选} 内容={content} 填={(文, 原文) => { setContent((v) => 并内容(v, 文)); set下一步文字((v) => v.trim() ? v : 纪要下一步(文).slice(0, 下一步文字上限)); set附件们((v) => 换原文附件(v, 原文)); }} />}
         {/* 11-01 客户答复 #2：沟通方式、发起主体都必填，摆在表面不收进「更多」 */}
         <div className="follow-pick-row">
           <div data-fk="沟通方式">
@@ -3240,11 +3240,11 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
           </div>
         )}
         <div data-fk="沟通内容">
-          <格标签 名="沟通内容" 必填={!附件们.length} 标={稿.标} />
+          <格标签 名="沟通内容" 必填={!附件们.length && !录音.id} 标={稿.标} />
           <Input.TextArea aria-label="沟通内容" rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder="这次聊了什么" />
           {错行("沟通内容")}
           {/* 无意义沟通（F-052）：边写边说一行，判为无意义的服务端不存 */}
-          {!格错("沟通内容") && <FollowMeaningLine 内容={content} 类型={type} 判定={判定} 附件={附件of(附件们)} 说结果 复制={复制} />}
+          {!格错("沟通内容") && <FollowMeaningLine 内容={content} 类型={type} 判定={判定} 附件={录音.id ? { ...附件of(附件们), 录音通话: true } : 附件of(附件们)} 说结果 复制={复制} />}
         </div>
         {卡点默认 && (
           <div className="follow-blocker" data-fk="卡点原因">

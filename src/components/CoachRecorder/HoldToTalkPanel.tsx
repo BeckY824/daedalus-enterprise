@@ -30,7 +30,7 @@ import { 占录音锁 } from "./rec-lock";
 import { 建片队列, 慢话, 再传没用, type 片队列, type 队列状态 } from "./uploader";
 import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节, type 网页录音 } from "./web-recorder";
 import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录音器 } from "./feishu-recorder";
-import { 读式, 记式, 读秒, 调, 收尾超时毫秒, 新令牌, 丢或存, 话, 被拒话, 结束锁话, 没录到话, 没录下话, 换了话, 留住这段, 存被拒, 另存一段, type 录法式 } from "./panel-util";
+import { 沟通录音须知, 读式, 记式, 读秒, 调, 收尾超时毫秒, 新令牌, 丢或存, 话, 被拒话, 结束锁话, 没录到话, 没录下话, 换了话, 留住这段, 存被拒, 另存一段, type 录法式 } from "./panel-util";
 export { 读秒 };
 export type { 录法式 };
 const 上滑取消距离 = 60;
@@ -62,11 +62,11 @@ type 一次 = {
 /** 这一次彻底结束：放掉它的锁；之后才到手的锁（等锁慢于收尾 / 面板已关）到手即放 */
 const 放这次锁 = (x: 一次) => { x.完了 = true; const f = x.放锁; x.放锁 = undefined; f?.(); };
 
-export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 账号, 换了项目, 该停, 报留着 }: 录音面板参) {
+export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 账号, 换了项目, 该停, 报留着, 用途 }: 录音面板参 & { /** 沟通 = 记沟通时录（T-0519）：只有点按；不带 = 录音点评 */ 用途?: "沟通" }) {
   const router = useRouter();
   // 手机按 767 断点直接读（11-26）：Grid.useBreakpoint 头一次渲染还是空的（md 未知），手机上会先挂一下 480 宽的弹框再换成底部面板
   const 手机 = useNarrow("(max-width: 767px)");
-  const [选式, set式] = useState<录法式>(() => (typeof window === "undefined" ? "按住" : 读式()));
+  const [选式, set式] = useState<录法式>(() => (用途 ? "点按" : typeof window === "undefined" ? "按住" : 读式()));
   const [录, set录] = useState<录音给界面 | null>(续 ?? null);
   const [阶, set阶] = useState<"空" | "准备" | "录" | "收">("空");
   const [已, set已] = useState(0);
@@ -309,7 +309,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     const 编号 = (async () => {
       const r = 录
         ? await 调(`/api/coach-rec/${录.id}/resume`, { 令牌 }).catch(() => null)
-        : await 调("/api/coach-rec/start", { projectId, sourceKind: fs ? "飞书原生录" : "网页录", 令牌 }).catch(() => null);
+        : await 调("/api/coach-rec/start", { 用途, projectId, sourceKind: fs ? "飞书原生录" : "网页录", 令牌 }).catch(() => null);
       if (!r) 留号.current = { 条, 令牌 }; // 网络没回应（不是服务端拒）：这个号可能已被服务端记下，下一次按下沿用
       if (!r?.ok) {
         const 这 = 本次 as 一次 | null; // 不用 这次.current：先停下的（没录到声音）那里已经清空，真原因会丢
@@ -508,10 +508,10 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
   const 慢 = 队 ? 慢话(队, 这次.current?.每秒字节 ?? 网页录每秒字节) : null;
   const 体 = (
     <div className="ptt-panel" data-testid="ptt-panel" ref={面板} tabIndex={-1}>
-      <div className="crec-notice" data-testid="ptt-upload-notice">录音会上传做转写。请先告知在场的人正在录音。录音挂在项目「{项目名}」上；原声只有你和项目负责人能听。</div>
-      <Segmented block value={式} disabled={阶 !== "空" || 锁式} onChange={(v) => { set式(v as 录法式); 记式(v as 录法式); set提示(锁话 ? { 话: 锁话, 坏: true } : null); }}
-        options={[{ label: "按住说话", value: "按住" }, { label: "点按录音", value: "点按" }]} data-testid="ptt-mode" />
-      <div className="crec-hint">{式 === "按住" ? `按住说话，松手结束；往上滑（或按 Esc）取消。一条最长 ${按住上限毫秒 / 60_000} 分钟，适合短点评。` : `点一下开始、再点一下停，适合陪练这类长录音，一条最长 ${点按上限毫秒 / 3_600_000} 小时。`}</div>
+      <div className="crec-notice" data-testid="ptt-upload-notice">{用途 ? 沟通录音须知 : <>录音会上传做转写。请先告知在场的人正在录音。录音挂在项目「{项目名}」上；原声只有你和项目负责人能听。</>}</div>
+      {!用途 && <Segmented block value={式} disabled={阶 !== "空" || 锁式} onChange={(v) => { set式(v as 录法式); 记式(v as 录法式); set提示(锁话 ? { 话: 锁话, 坏: true } : null); }}
+        options={[{ label: "按住说话", value: "按住" }, { label: "点按录音", value: "点按" }]} data-testid="ptt-mode" />}
+      <div className="crec-hint">{用途 ? `点一下开始，再点一下结束，一条最长 ${点按上限毫秒 / 3_600_000} 小时。` : 式 === "按住" ? `按住说话，松手结束；往上滑（或按 Esc）取消。一条最长 ${按住上限毫秒 / 60_000} 分钟，适合短点评。` : `点一下开始、再点一下停，适合陪练这类长录音，一条最长 ${点按上限毫秒 / 3_600_000} 小时。`}</div>
       {/* 按着的时候按钮上面的东西不能变高变矮（按钮一挪，指针就「出了按钮」= 取消）：待提交块录着也留着（只收起按钮），计时条占一格固定高的位置，提示写在按钮下面 */}
       {录 && (
         <div className="crec-pending" data-testid="ptt-pending" data-status={录.status}>
@@ -592,8 +592,8 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
   );
   const 关面板 = () => { 关了.current = true; if (阶 === "录" && 式 === "点按") void 收尾("松手"); 关(); };
   return 手机 ? (
-    <Drawer open placement="bottom" height="auto" title="录音点评" onClose={关面板} rootClassName="ptt-sheet" keyboard={!录着} destroyOnHidden>{体}</Drawer>
+    <Drawer open placement="bottom" height="auto" title={用途 ? "录沟通" : "录音点评"} onClose={关面板} rootClassName="ptt-sheet" keyboard={!录着} destroyOnHidden>{体}</Drawer>
   ) : (
-    <Modal open title="录音点评" onCancel={关面板} footer={null} width={480} keyboard={!录着} maskClosable={false} destroyOnHidden className="ptt-modal">{体}</Modal>
+    <Modal open title={用途 ? "录沟通" : "录音点评"} onCancel={关面板} footer={null} width={480} keyboard={!录着} maskClosable={false} destroyOnHidden className="ptt-modal">{体}</Modal>
   );
 }
