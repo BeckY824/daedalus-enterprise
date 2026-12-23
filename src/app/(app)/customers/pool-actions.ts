@@ -204,7 +204,7 @@ async function 退回线索判断预告(me: Awaited<ReturnType<typeof requireUse
   const 选 = [...new Set((Array.isArray(ids) ? ids : []).filter((x): x is string => typeof x === "string" && !!x))].slice(0, 放进公海一次最多);
   if (!选.length) return null;
   const 组织 = await 权限组织();
-  const 们 = (await prisma.customer.findMany({ where: { id: { in: 选 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }))
+  const 们 = (await 分段查(选, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })))
     .filter((c) => 能放回客户公海(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, 组织));
   const 线索 = 们.length ? await 数一起退的线索(prisma, 们) : 0;
   return 线索 ? { 线索, 选项: 退回判断可选((await 生效组织规则()).阶段.隐藏潜客培育 === true) } : null;
