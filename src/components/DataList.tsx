@@ -71,7 +71,7 @@ export type 列<T> = ColumnType<T> & {
    * 手机上也得一眼看得见（e2e-ent/owner-first-batch A5：375 宽结果格不许跑出视口）
    */
   手机不钉?: boolean;
-  放不下靠前?: string; // 框放不下时挪到哪一列（列键）后面，右固定列也不再钉，见 datalist-fit.ts
+  放不下靠前?: string; 判断宽?: number; // 框放不下时挪到哪一列（列键）后面，右固定列也不再钉；判断宽 = 宽随这一页数据变的列，判断放不放得下时按这个写死的数算。见 datalist-fit.ts
   /** true = 列设置里照列着、勾着，但灰掉不让取消（11-04 P-界面-08 市场角色项目页：项目、阶段、进程、验证结果、负责人锁定）。存的设置里藏过也照样显示 */
   锁定?: boolean;
   /** true = 这一列照旧折行写完（备注这类长文，11-04 用户：「除了备注，备注信息有时候过多」）。其余列一行、省略号、悬停看全 */
@@ -595,7 +595,7 @@ export default function DataList<T extends { id: string }>({
   */
   const 缩着查询 = useNarrow(缩列查询 ?? "not all");
   const [框宽, set框宽] = useState<number | null>(null), 有靠前 = 全部列.some((c) => c.放不下靠前);
-  useEffect(() => {
+  useLayoutEffect(() => { // 画之前量好，不先按原次序画一帧再挪
     if ((!缩着查询 && !有靠前) || 手机 || typeof ResizeObserver === "undefined") return;
     const 外 = 表框.current;
     if (!外) return;
@@ -607,13 +607,13 @@ export default function DataList<T extends { id: string }>({
   }, [缩着查询, 有靠前, 手机, 空库, 加载中]);
   const 显示的列 = useMemo(() => {
     const 收的 = (c: (typeof 显示的列0)[number]) => 被收中 && !!c.默认态按宽收;
-    const 排 = (列们: typeof 显示的列0) => 放不下重排(列们, 手机 ? null : 框宽, 批量 ? 32 : 0, (c) => !收的(c) && (!c.responsive || c.responsive.some((bp) => 屏[bp])));
+    const 排 = (列们: typeof 显示的列0) => 放不下重排(列们, 手机 ? null : 框宽, 缩着查询, (c) => !收的(c) && (!c.responsive || c.responsive.some((bp) => 屏[bp])));
     if (!缩着查询 || 框宽 === null || 手机) return 排(显示的列0);
     const 宽的 = (c: (typeof 显示的列0)[number]) => (typeof c.width === "number" ? c.width : 120);
     const 在的 = 显示的列0.filter((c) => !收的(c) && (!c.responsive || c.responsive.some((bp) => 屏[bp])));
     const 需 = 在的.reduce((a, c) => a + 宽的(c), 0) + (批量 ? 32 : 0);
     const 缺 = 需 - 框宽;
-    if (缺 <= 0) return 显示的列0;
+    if (缺 <= 0) return 排(显示的列0);
     const 余 = (c: (typeof 显示的列0)[number]) => (typeof c.最小宽 === "number" && typeof c.width === "number" ? Math.max(0, c.width - c.最小宽) : 0);
     const 总余 = 在的.reduce((a, c) => a + 余(c), 0);
     if (总余 <= 0) return 排(显示的列0);
