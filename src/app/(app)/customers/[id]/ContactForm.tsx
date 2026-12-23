@@ -469,7 +469,7 @@ export default function ContactForm({
                       {行们.map((行) => (
                         // 外面这层 Form.Item 只为接住里面两格（noStyle）的红字，写在这一行下面
                         <Form.Item key={行.key} style={{ marginBottom: 8 }}>
-                        <Space.Compact style={{ display: "flex" }}>
+                        <Space.Compact block>
                           <Form.Item name={[行.name, "kind"]} noStyle rules={[{ required: true, message: "选类型" }]}>
                             <Select style={{ width: 130 }} options={类型选项} aria-label="号码类型" onChange={() => form.setFields([{ name: ["号码们", 行.name, "value"], errors: [] }])} />
                           </Form.Item>
