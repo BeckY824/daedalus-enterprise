@@ -106,6 +106,12 @@ it("别的数客户问法查到 0：公海、团队各写各的口径", async ()
   expect((await 问(空, "团队一共有几位客户", [{ name: "search_customers", args: { scope: "team" } }])).text).toBe("您看得到的客户有 0 位（不含公海）。");
 });
 
+it("query_records 数客户查到 0：只带状态 / 日期条件的答 0 位；带名字的照旧说未找到", async () => {
+  const 查 = (条件: unknown[]) => [{ name: "query_records", args: { 表: "客户", 只计数: true, 条件 } }];
+  expect((await 问(空, "今年新建的有多少位客户", 查([{ 字段: "建档时间", 运算: "晚于", 值: "2023-12-01" }]))).text).toBe("您看得到的客户里，符合这次条件的有 0 位（不含公海）。");
+  expect((await 问(空, "叫编造丁的有多少位客户", 查([{ 字段: "姓名", 运算: "包含", 值: "编造丁" }]))).text).toBe(未找到);
+});
+
 it("查具体某位查不到：原话一个字不变", async () => {
   for (const q of ["帮我查一下编造丁", "编造丁是我的客户吗", "叫编造丁的客户有多少位"])
     expect((await 问(空, q, [{ name: "search_customers", args: { query: "编造丁" } }])).text).toBe(未找到);
