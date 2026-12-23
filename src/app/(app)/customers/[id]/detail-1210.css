@@ -45,7 +45,7 @@
 .aicard-muted { min-width: 0; color: var(--text-muted); font-size: var(--fs-note); }
 .aicard-note { overflow-wrap: anywhere; margin: 12px 0 0; color: var(--text-muted); font-size: var(--fs-note); }
 /* 冷项目三选一卡（1213A-cold180，projects/ColdChoiceCard.tsx）：电脑和手机同一个组件；手机宽按钮铺满一行、原因框竖排 */
-.cd-cold-choice { border: 1px solid var(--warning-line); background: var(--warning-bg); padding: 10px 12px; border-radius: 8px; margin: 8px 0; min-width: 0; }
+.cd-cold-choice { border: 1px solid var(--warning-line); background: var(--warning-bg); padding: 10px 12px; border-radius: var(--r-ctl); margin: 8px 0; min-width: 0; }
 .cd-cold-choice-title { font-weight: 600; color: var(--warning-text); }
 .cd-cold-choice-text { margin: 4px 0; overflow-wrap: anywhere; }
 .cd-cold-choice-muted { color: var(--text-muted); overflow-wrap: anywhere; }

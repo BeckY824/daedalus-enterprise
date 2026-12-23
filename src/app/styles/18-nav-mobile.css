@@ -115,7 +115,7 @@
 .ls-ho-name { display: flex; align-items: center; min-width: 0; }
 .ls-ho-name > a { flex: 1 1 auto; min-width: 0; }
 .ls-ho-lv-tag { display: none; flex: none; }
-@media (max-width: 767px) { .ls-ho-lv-tag { display: inline-block; margin-inline-start: 6px; flex: none; padding: 0 6px; border: 1px solid var(--line, currentColor); border-radius: 4px; font-size: var(--fs-min); line-height: 18px; vertical-align: middle; } }
+@media (max-width: 767px) { .ls-ho-lv-tag { display: inline-block; margin-inline-start: 6px; flex: none; padding: 0 6px; border: 1px solid var(--line, currentColor); border-radius: var(--r-tag); font-size: var(--fs-min); line-height: 18px; vertical-align: middle; } }
 
 /* 下一步时刻（F-062）：一行省略。选择器本身不占位，弹层挂到 body。按下走 .ant-btn.row-act，不另写位移 */
 .nst-wrap { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-width: 0; vertical-align: bottom; }

@@ -105,7 +105,7 @@
 .pool-batch-ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; animation: pool-rise var(--t) var(--ease) both; }
 .pool-batch-why { font-size: var(--fs-min); color: var(--warning-text); overflow-wrap: anywhere; }
 /* 表格上方就地提示（这一批几个没领到） */
-.pool-note { margin: 0 0 8px; padding: 6px 8px 6px 12px; border: 1px solid var(--warning-line); border-radius: 8px; background: var(--warning-bg); color: var(--warning-text); font-size: var(--fs-min); animation: pool-rise var(--t) var(--ease) both; }
+.pool-note { margin: 0 0 8px; padding: 6px 8px 6px 12px; border: 1px solid var(--warning-line); border-radius: var(--r-ctl); background: var(--warning-bg); color: var(--warning-text); font-size: var(--fs-min); animation: pool-rise var(--t) var(--ease) both; }
 .pool-note-h { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .pool-note-h > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .pool-note-list { margin: 4px 0 0; padding-inline-start: 18px; max-height: 220px; overflow-y: auto; }
@@ -115,7 +115,7 @@
 .pool-pick-chip { max-width: 100%; padding: 1px 8px; border: 0; border-radius: 999px; background: var(--hover); color: var(--ink); font: inherit; cursor: pointer; overflow-wrap: anywhere; transition: background var(--t-fast) var(--ease); }
 .pool-pick-chip:hover { background: var(--line); }
 .pool-pick-list { max-height: 260px; margin-top: 6px; padding-bottom: var(--s3); overflow-y: auto; }
-.pool-pick-p { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 8px; border-radius: 8px; cursor: pointer; transition: background var(--t-fast) var(--ease); }
+.pool-pick-p { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 8px; border-radius: var(--r-ctl); cursor: pointer; transition: background var(--t-fast) var(--ease); }
 .pool-pick-p[aria-selected="true"] { background: var(--hover); }
 .pool-pick-av { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--line); font-size: var(--fs-min); }
 .pool-pick-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -205,7 +205,7 @@
 /* PR9 切换视角挑人框（components/ViewAsPicker.tsx，原型 st.viewas） */
 .view-as-list { margin-top: 10px; max-height: 360px; overflow-y: auto; }
 .view-as-g { padding: 8px 8px 2px; font-size: var(--fs-min); color: var(--text-muted); }
-.view-as-i { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; cursor: pointer; min-width: 0; }
+.view-as-i { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--r-ctl); cursor: pointer; min-width: 0; }
 .view-as-i.on { background: var(--hover); }
 .view-as-n { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .view-as-d { flex: 1 1 auto; min-width: 0; color: var(--text-muted); font-size: var(--fs-min); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

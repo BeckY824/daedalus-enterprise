@@ -188,7 +188,7 @@
 .list-none { padding: 40px 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
 
 /* 公海（2026-10-03 第 6 块）：虚线框的「公海（原 X）」——人还挂着原负责人，但这一格是空出来的 */
-.pool-tag { margin: 0; border-radius: 8px; border-style: dashed; color: var(--ink-soft); background: transparent; }
+.pool-tag { margin: 0; border-radius: var(--r-tag); border-style: dashed; color: var(--ink-soft); background: transparent; }
 /* 列表那一格：原负责人名字长时在列宽里省略，别压到右边「最近跟进」上（2026-10-04 实机）；全文在悬停提示里 */
 .ant-table-cell .pool-tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .rec-pool { display: inline-flex; align-items: center; gap: 2px; }
@@ -239,7 +239,7 @@
 .opt-popup-full .ant-select-item-option-content { white-space: normal; word-break: break-word; }
 /* 客户列表「客户来源」筛选下拉（F-049，11-25）：按内容撑开，最宽 360、手机上到屏幕宽减边距；再长一行省略（全站选项一行，悬停看全文走 TruncTip） */
 .src-filter-pop { max-width: min(360px, calc(100vw - 32px)); }
-.follow-more { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.follow-more { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); min-width: 0; }
 /* 记一条沟通弹窗顶上「手动录入 | AI 录入」（11-12）：AI 灰着时原因写在旁边一行淡字，窄了折到下一行 */
 .follow-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
 .follow-mode-why { color: var(--text-muted); font-size: var(--fs-note); min-width: 0; }
