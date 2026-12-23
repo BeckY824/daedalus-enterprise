@@ -3,9 +3,10 @@
  * 保存同一事务写沟通 + 录音改「已发出」，没改到就整笔回滚；没保存前别人取不到、沟通和回收计时不变；老行都是点评。
  * 用拷出来的一份库、单连接，不碰共用的测试库。
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import dayjs from "dayjs";
 
 const 临时 = vi.hoisted(() => {
   const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
@@ -148,7 +149,7 @@ async function 待确认一条(r: 谁 = "甲"): Promise<string> {
   await raw.entCoachRecording.update({ where: { id }, data: { status: "待确认", transcript: "编造的转写", draftBody: "编造的纪要" } });
   return id;
 }
-const 存 = (录音id: unknown, p = 项目) => 以谁的身份(String(登录.user!.id), () => 记项目沟通Action(p, { type: "PHONE", content: "编造：电话里聊了报价和交期，对方要样品", occurredAt: new Date(Date.now() - 86_400_000).toISOString().slice(0, 16).replace("T", " "), 阶段: "线索", 明确回复: true, 下一步: "把样品寄过去", 录音id } as never));
+const 存 = (录音id: unknown, p = 项目) => 以谁的身份(String(登录.user!.id), () => 记项目沟通Action(p, { type: "PHONE", content: "编造：电话里聊了报价和交期，对方要样品", occurredAt: dayjs(起 - 86_400_000).format("YYYY-MM-DD HH:mm"), 阶段: "线索", 明确回复: true, 下一步: "把样品寄过去", 录音id } as never));
 const 变了 = { ok: false, error: "这条录音刚变了（可能已经存过或删掉了），刷新看看" };
 
 beforeAll(async () => {
@@ -156,8 +157,11 @@ beforeAll(async () => {
   process.env.CRM_DATA_DIR = 临时.dir;
   delete process.env.DESKTOP_LOCAL;
 }, 60_000);
-beforeEach(async () => { await 建(); });
+/** 固定时钟：只换 Date，不动定时器 */
+const 起 = 20_800 * 86_400_000 + 4 * 3_600_000;
+beforeEach(async () => { vi.useFakeTimers({ toFake: ["Date"], now: 起 }); await 建(); });
 beforeEach(async () => { await 拨(录音点评开关键, true); await 拨(沟通键, true); });
+afterEach(() => { vi.useRealTimers(); });
 afterAll(async () => { await raw.$disconnect(); fs.rmSync(临时.dir, { recursive: true, force: true }); });
 
 describe("沟通录音：开关和谁能录", () => {

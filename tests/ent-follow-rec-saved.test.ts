@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import dayjs from "dayjs";
 
 const 临时 = vi.hoisted(() => {
   const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
@@ -148,21 +149,23 @@ async function 待确认一条(r: 谁 = "甲"): Promise<string> {
   await raw.entCoachRecording.update({ where: { id }, data: { status: "待确认", transcript: "编造的转写", draftBody: "编造的纪要" } });
   return id;
 }
-const 存 = (录音id: unknown, p = 项目, x: Record<string, unknown> = {}, 摘要?: Record<string, boolean>) => 以谁的身份(String(登录.user!.id), () => 记项目沟通Action(p, { type: "PHONE", content: "编造：电话里聊了报价和交期，对方要样品", occurredAt: new Date(Date.now() - 86_400_000).toISOString().slice(0, 16).replace("T", " "), 阶段: "线索", 明确回复: true, 下一步: "把样品寄过去", 录音id, ...x } as never, undefined, 摘要 as never));
+const 存 = (录音id: unknown, p = 项目, x: Record<string, unknown> = {}, 摘要?: Record<string, boolean>) => 以谁的身份(String(登录.user!.id), () => 记项目沟通Action(p, { type: "PHONE", content: "编造：电话里聊了报价和交期，对方要样品", occurredAt: dayjs(起 - 86_400_000).format("YYYY-MM-DD HH:mm"), 阶段: "线索", 明确回复: true, 下一步: "把样品寄过去", 录音id, ...x } as never, undefined, 摘要 as never));
 
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
   process.env.CRM_DATA_DIR = 临时.dir;
   delete process.env.DESKTOP_LOCAL;
 }, 60_000);
-beforeEach(async () => { await 建(); });
+/** 固定时钟：只换 Date，不动定时器 */
+const 起 = 20_800 * 86_400_000 + 4 * 3_600_000;
+beforeEach(async () => { vi.useFakeTimers({ toFake: ["Date"], now: 起 }); await 建(); });
 beforeEach(async () => { await 拨(录音点评开关键, true); await 拨(沟通键, true); await raw.setting.create({ data: { key: 首条起键, value: JSON.stringify(new Date(0).toISOString()) } }); invalidateSettingsCache(); });
 afterEach(() => { vi.useRealTimers(); });
 afterAll(async () => { await raw.$disconnect(); fs.rmSync(临时.dir, { recursive: true, force: true }); });
 
 
 const 分 = 60_000, 天 = 24 * 60 * 分;
-const 快进 = (毫秒: number) => { vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 毫秒 }); };
+const 快进 = (毫秒: number) => { vi.setSystemTime(起 + 毫秒); };
 const 作 = <T,>(f: () => Promise<T>) => 以谁的身份(String(登录.user!.id), f);
 const 文件在 = async (id: string) => { const x = await 行(id); return !!x.audioPath && fs.existsSync(path.join(录音根(), x.audioPath)); };
 const 听码 = async (id: string) => (await 作(() => 听(id))).status;
@@ -223,7 +226,7 @@ describe("短正文和有效判定", () => {
     const { id, fid } = await 存好一条("甲", { content: "好的" });
     const 客户 = () => raw.customer.findFirstOrThrow({ where: { salesOwnerId: 人.甲 } });
     const 前 = await 客户();
-    await raw.entCoachRecording.update({ where: { id }, data: { audioPurgedAt: new Date() } });
+    await raw.entCoachRecording.update({ where: { id }, data: { audioPurgedAt: new Date(起) } });
     expect(await 算录音(fid)).toBe(true);
     expect(await 客户()).toEqual(前);
     expect(await 听码(id)).toBe(403);
@@ -238,7 +241,7 @@ describe("删", () => {
     快进(29 * 分);
     expect((await 作(() => 弃(早.id))).status).toBe(200);
     expect(await 文件在(早.id)).toBe(false);
-    vi.useRealTimers();
+    快进(0);
     const 晚 = await 存好一条();
     快进(31 * 分);
     expect((await 作(() => 弃(晚.id))).status).toBe(403);
@@ -269,7 +272,7 @@ describe("删", () => {
   });
   it("回收站到期自动清、直接真删那条路：录音跟着标删，别的录音不动", async () => {
     const 甲条 = await 存好一条(), 乙条 = await 存好一条(), 留 = await 存好一条();
-    await raw.followUp.update({ where: { id: 甲条.fid }, data: { deletedAt: new Date(Date.now() - 31 * 天) } });
+    await raw.followUp.update({ where: { id: 甲条.fid }, data: { deletedAt: new Date(起 - 31 * 天) } });
     await 清过期();
     expect((await 行(甲条.id)).deletedAt).toBeInstanceOf(Date);
     await raw.$transaction(async (tx) => { await tx.followUp.delete({ where: { id: 乙条.fid } }); await 标没主的沟通录音(tx); });
@@ -292,7 +295,7 @@ describe("已保存的不误删", () => {
   });
   it("项目进回收站再恢复：期间不给听，恢复后又能听", async () => {
     const { id } = await 存好一条();
-    await raw.project.update({ where: { id: 项目 }, data: { deletedAt: new Date() } });
+    await raw.project.update({ where: { id: 项目 }, data: { deletedAt: new Date(起) } });
     await 清理一轮();
     expect(await 听码(id)).toBe(403);
     await raw.project.update({ where: { id: 项目 }, data: { deletedAt: null } });
