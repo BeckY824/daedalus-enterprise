@@ -55,8 +55,10 @@ const 移交 = (c: string) => 以(乙, () => assignSalesOwner([c], 丙.id));
 const 移交成 = async (c: string) => { expect(await 移交(c)).toMatchObject({ ok: true, 交接中: 1 }); };
 const 撤 = (r: Awaited<ReturnType<typeof 直转>>) => 以(上级, () => 撤销改负责人(r.原值 ?? [], 乙.id, r.带过来));
 /** 没撤成：说清移交还没了结、先去撤回移交（不是叫人刷新重试），不带客户名 */
-const 拦住 = (r: { ok: boolean; error?: string }) => {
-  expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/已经发起移交，还没了结.*请先让新负责人撤回移交（或接手人拒收），再来操作$/) });
+/** 撤销条只能点一次：直接转、自动分配的结尾给下一步；条线撤回、异议裁定能重来，写「再来操作」 */
+const 拦住 = (r: { ok: boolean; error?: string }, 结尾 = "再来操作") => {
+  expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/已经发起移交，还没了结.*请先让新负责人（或总管理）撤回移交，或让接手人拒收，/) });
+  expect(r.error!.endsWith(`拒收，${结尾}`)).toBe(true);
   expect(r.error).not.toContain("机密客户");
 };
 
@@ -89,13 +91,14 @@ afterEach(async () => {
   忘掉企业版范围();
 });
 
+const 直接转回 = "再直接转回原负责人";
 describe("上级撤销直接转", () => {
   it("一批里有一位新负责人已发起移交：整批不撤，移交照旧等确认", async () => {
     const a = await 建客户(甲), b = await 建客户(甲);
     const r = await 直转([a, b]);
     await 移交成(a);
     const 回 = await 撤(r);
-    拦住(回);
+    拦住(回, 直接转回);
     expect(回).toMatchObject({ error: expect.stringMatching(/^1 位.*一条都没改/) });
     expect([await 主of(a), await 主of(b), await 挂着(a)]).toEqual([乙.id, 乙.id, 1]);
     expect(await raw.customerOwnerLog.count({ where: { kind: "assign" } })).toBe(2);
@@ -105,7 +108,7 @@ describe("上级撤销直接转", () => {
     const c = await 建客户(甲);
     const r = await 直转([c]);
     mocks.中间 = () => 移交成(c);
-    拦住(await 撤(r));
+    拦住(await 撤(r), 直接转回);
     expect([await 主of(c), await 挂着(c)]).toEqual([乙.id, 1]);
   });
 
@@ -193,7 +196,7 @@ describe("撤销公海领取 / 分配", () => {
     const r = 回执(await 以(乙, () => 领取([a, b])));
     await 移交成(a);
     const 撤 = await 以(乙, () => 撤销公海("领取", r.原负责人 ?? [], r.带过来, undefined, r.公海项目));
-    expect(撤).toMatchObject({ ok: true, updated: 1, unchanged: 1, 有没撤成: true, 提示: "已撤销 1 位；1 位已经发起移交，还没了结，这次没有撤销，请先撤回移交（或让接手人拒收），再来操作" });
+    expect(撤).toMatchObject({ ok: true, updated: 1, unchanged: 1, 有没撤成: true, 提示: "已撤销 1 位；1 位已经发起移交，还没了结，这次没有撤销，请先撤回移交（或让接手人拒收），移交撤回后，请用「退回公海」放回去" });
     expect([await 主of(a), await 挂着(a), await 在公海(a), await 在公海(b)]).toEqual([乙.id, 1, false, true]);
   });
 
@@ -202,7 +205,7 @@ describe("撤销公海领取 / 分配", () => {
     const r = 回执(await 以(总管, () => 分配公海([c], 乙.id)));
     await 移交成(c);
     const 撤 = () => 以(总管, () => 撤销公海("分配", r.原负责人 ?? [], r.带过来, 乙.id, r.公海项目));
-    expect(await 撤()).toEqual({ ok: false, error: "这位已经发起移交，还没了结，这次没有撤销，请先让分到的人撤回移交（或接手人拒收），再来操作" });
+    expect(await 撤()).toEqual({ ok: false, error: "这位已经发起移交，还没了结，这次没有撤销，请先让分到的人（或总管理）撤回移交，或让接手人拒收，移交撤回后，请用「退回公海」放回去" });
     expect([await 主of(c), await 挂着(c), await 在公海(c)]).toEqual([乙.id, 1, false]);
     const h = await raw.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
     expect(await 以(乙, () => 撤回交接(h.id))).toMatchObject({ ok: true });
@@ -222,7 +225,7 @@ describe("撤销自动分配", () => {
     if (!r.ok) throw new Error(r.error);
     expect(await 主of(c)).toBe(乙.id);
     await 移交成(c);
-    拦住(await 以(总管, () => 撤销自动分配(p, r.还原)));
+    拦住(await 以(总管, () => 撤销自动分配(p, r.还原)), "再手工转回原负责人");
     expect([await 主of(c), await 挂着(c), (await raw.project.findUniqueOrThrow({ where: { id: p } })).ownerId]).toEqual([乙.id, 1, 乙.id]);
   });
 });
