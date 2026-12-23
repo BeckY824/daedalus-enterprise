@@ -30,6 +30,7 @@ import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";
 let 管: string, 管二: string, 停管: string, 销: string, 另: string, 客户id: string;
 const 当 = (id: string, name: string, role: string) => { mocks.user = { ...mocks.user, id, name, role }; };
 const 号 = "13900000199";
+const 几时前 = (时: number) => new Date(Date.now() - 时 * 3600_000);
 const { 申请恢复无效号码的客户, 恢复无效并重查, 查号码 } = 号码动作;
 const { 驳回恢复申请, 读我的通知 } = 通知动作;
 
@@ -93,7 +94,7 @@ describe("申请恢复无效号码的客户", () => {
     expect(await 申请恢复无效号码的客户("手机号", 号)).toMatchObject({ ok: true, 提示: 申请话.已发 });
     expect(await prisma.entNotice.count({ where: { kind: "申请恢复" } })).toBe(4);
     // 把 小销 那条日志挪到 25 小时前：再点又能发
-    await prisma.auditLog.updateMany({ where: { action: "restore-request", userId: 销 }, data: { at: new Date(Date.now() - 25 * 3600_000) } });
+    await prisma.auditLog.updateMany({ where: { action: "restore-request", userId: 销 }, data: { at: 几时前(25) } });
     await prisma.entNotice.deleteMany({ where: { kind: "申请恢复" } }); // 通知的分钟键只挡同一刻的连点，测试里不隔 25 小时，清掉旧条
     当(销, "小销", "SALES");
     expect(await 申请恢复无效号码的客户("手机号", 号)).toMatchObject({ ok: true, 提示: 申请话.已发 });
@@ -208,7 +209,7 @@ describe("恢复后回给申请人", () => {
   it("同一人隔了 24 小时又申请两次：恢复只回一条", async () => {
     当(销, "小销", "SALES");
     await 申请恢复无效号码的客户("手机号", 号);
-    await prisma.auditLog.updateMany({ where: { action: "restore-request" }, data: { at: new Date(Date.now() - 25 * 3600_000) } });
+    await prisma.auditLog.updateMany({ where: { action: "restore-request" }, data: { at: 几时前(25) } });
     await prisma.entNotice.deleteMany({ where: { kind: "申请恢复" } });
     await 申请恢复无效号码的客户("手机号", 号);
     expect(await prisma.auditLog.count({ where: { action: "restore-request" } })).toBe(2);
@@ -233,7 +234,7 @@ describe("恢复后回给申请人", () => {
   it("超过 30 天的申请不回", async () => {
     当(销, "小销", "SALES");
     await 申请恢复无效号码的客户("手机号", 号);
-    await prisma.auditLog.updateMany({ where: { action: "restore-request" }, data: { at: new Date(Date.now() - 31 * 24 * 3600_000) } });
+    await prisma.auditLog.updateMany({ where: { action: "restore-request" }, data: { at: 几时前(31 * 24) } });
     当(管, "老板", "ADMIN");
     await 恢复无效并重查("手机号", 号);
     expect(await prisma.entNotice.count({ where: { kind: "恢复回执" } })).toBe(0);
@@ -329,7 +330,7 @@ describe("驳回恢复申请（E-599 二）", () => {
   it("同一人两次申请：驳回只发他一条「未恢复」，两次申请都算处理过", async () => {
     当(销, "小销", "SALES");
     await 申请恢复无效号码的客户("手机号", 号);
-    await prisma.auditLog.updateMany({ where: { action: "restore-request" }, data: { at: new Date(Date.now() - 25 * 3600_000) } });
+    await prisma.auditLog.updateMany({ where: { action: "restore-request" }, data: { at: 几时前(25) } });
     await prisma.entNotice.deleteMany({ where: { kind: "申请恢复" } });
     await 申请恢复无效号码的客户("手机号", 号);
     当(管, "老板", "ADMIN");
@@ -528,7 +529,7 @@ describe("开着按组织看客户：申请、驳回、恢复互相认得（T-08
 
   /** 把已有的申请整个挪到 天 天前（通知、日志、驳回日志；通知键里的 24 小时段一起换），等于那天申请的 */
   const 挪到几天前 = async (天: number) => {
-    const 时 = new Date(Date.now() - 天 * 86_400_000);
+    const 时 = 几时前(天 * 24);
     await prisma.auditLog.updateMany({ where: { action: { in: ["restore-request", "restore-reject"] } }, data: { at: 时 } });
     for (const n of await prisma.entNotice.findMany({ where: { kind: "申请恢复" } })) {
       await prisma.entNotice.update({ where: { id: n.id }, data: { createdAt: 时, dedupeKey: `restore-request:${客户id}:${销}:${Math.floor(时.getTime() / 86_400_000)}` } });

@@ -382,7 +382,6 @@ export const TOOLS: Tool[] = [
       const cond = [页 && 页.话.replace("；", ""), q && `「${q}」`, channel && `渠道 ${channel}`, owner && `负责人 ${owner}`, status && `状态 ${status}`, decision && `决策 ${decision}`, 区间说法(建档, "建档"), 区间说法(预签, "预计签约"), 回收天内 !== null && `${回收天内} 天内进公海`, 回收模式 && 回收天内 === null && "即将回收按剩余天数排"].filter(Boolean).join("、") || "全部";
       const 起算话 = 起算客户 ? 起算说明话(await 读统计起算日()) : "";
       if (起算话) (data as Record<string, unknown>).起算说明 = 回收模式 ? `total 和 customers 都只算建档在起算日及以后的${起算话}` : `上面的 total / 分组只算建档在起算日及以后的；下面 customers 列出来的行没按起算日截，可能含起算日以前建档的${起算话}`;
-      // 数客户的问法、没点具体谁：0 位照答 0（T-0939）；带了名字 / 渠道 / 负责人的不给，照旧说「未找到」
       if (!total && !rows.length && 企业版() && !q && !owner && !channel && 数客户的问法(ctx.问题)) (data as Record<string, unknown>).本人零位 = 范围 === "mine" ? 本人零位话(cond !== "全部", 起算话) : 范围零位话(范围, cond !== "全部", `${隐藏数 ? `（${不含已隐藏句(隐藏数)}）` : ""}${起算话}`);
       if (total || ((非别 || 起算客户) && rows.length)) {
         // 开关开着：人数只认 total（不含别线公海客户）；列出的行里有别线只给名的，补一句不带数字的说明；total 为 0 时直说可算进来的没有

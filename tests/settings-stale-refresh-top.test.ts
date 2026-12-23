@@ -72,7 +72,7 @@ function 开页() {
   请求 = [];
   const L = new URL(`${O}/settings?tab=profile`);
   let s: any = N.createInitialRouterState({
-    navigatedAt: Date.now(), initialFlightStreamForCache: null, location: L,
+    navigatedAt: 0, initialFlightStreamForCache: null, location: L,
     initialRSCPayload: { c: ["", "settings"], t: 树(`页${L.search}`), q: L.search, i: false, S: false, s: undefined, l: undefined, r: null, p: null, d: undefined },
   });
   const 址 = () => new URL(s.canonicalUrl, O);

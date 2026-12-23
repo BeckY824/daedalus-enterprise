@@ -53,6 +53,7 @@ import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 占额度们, 通知待审批, 作废已放回, 算放回额度, type 放回额度, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人批准, 通知驳回, 通知没放成, 每日上限, 客户不在名下说明, 离开名下说明, 离开原主说明, 提交时负责人, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 看不到但在公海 } from "@/lib/enterprise/pool-mine-gone";
 import { 有同事在推的客户, 同事在推不能放公海话, 同事在推项目说法, 订单项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 客户验证中不能放公海 } from "@/lib/project/lead-verify-guard";
@@ -179,22 +180,6 @@ async function 退回拦截<T extends { id: string; salesOwnerId: string }>(有�
   return { 订单们, 有订单, 交接中, 同事在推, 号码错, 验证中, 能放: 有权限.filter((c) => !有订单.has(c.id) && !交接中.has(c.id) && !同事在推.has(c.id) && !号码错.has(c.id) && !验证中.has(c.id)) };
 }
 
-/**
- * 选的客户里自己已经看不到的，有几位是从自己手里进的公海（原负责人放进去后就看不到了）：这几位说「已经在公海里了」，
- * 别的看不到的（转给同事了）不算，界面说「已经不在你名下」（T-0942）。只认自己放的 / 从自己名下进去的，不替别的客户报状态
- */
-async function 看不到但在公海(我: string, ids: string[], 看得到: { id: string }[]): Promise<number> {
-  const 见 = new Set(看得到.map((c) => c.id));
-  const 没见 = [...new Set(ids)].filter((id) => !见.has(id)); // ≤ 放进公海一次最多
-  if (!企业版() || !没见.length) return 0;
-  return 看全部(async () => {
-    const 池 = await prisma.customerPool.findMany({ where: { customerId: { in: 没见 } }, select: { customerId: true, userId: true } });
-    if (!池.length) return 0;
-    const 从我手里 = new Set((await prisma.customerOwnerLog.findMany({ where: { customerId: { in: 池.map((x) => x.customerId) }, fromOwnerId: 我, kind: "pool-release" }, select: { customerId: true } })).map((x) => x.customerId));
-    return 池.filter((x) => x.userId === 我 || 从我手里.has(x.customerId)).length;
-  });
-}
-
 /** 放进公海的实际工作（不导出：导出的 server action 谁都能调、me 不能由前端传）。跳过限额 = 批准后照申请人再放，不再占当日额度（E-612）；应归 = 提交申请时的负责人，现在不是他就不放（T-0945） */
 async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, ids: string[], 原因: unknown, 跳过限额: boolean, 带判: 退回判断来源, 应归: string | null = null): Promise<公海结果> {
   const b = await getBusiness();
@@ -233,7 +218,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
       const 名 = 有权限.length > 1 ? `「${叫(有权限.find((c) => c.id === id))}」` : "";
       return { ok: false, error: `${名}${话}` };
     }
-    return 没权限 ? { ok: false, error: `只有负责人、直属上级或总管理能把${b.customer}退回公海` } : { ok: true, updated: 0, unchanged: 已在.length + (await 看不到但在公海(me.id, ids, 这些)), 没权限: 0 };
+    return 没权限 ? { ok: false, error: `只有负责人、直属上级或总管理能把${b.customer}退回公海` } : { ok: true, updated: 0, unchanged: 已在.length + (企业版() ? await 看不到但在公海(me.id, ids, 这些) : 0), 没权限: 0 };
   }
   // 能放了才问原因：放不了的那句（虚线、没权限、已在公海）照旧先说
   const 选 = await 选的原因("recycle", 原因);
@@ -924,6 +909,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
   const 移交没撤: string[] = [];
   let 改过 = 0;
   let 已撤回 = 0;
+  const 企 = 企业版();
   for (const x of 退) {
     /*
       包 看全部（3703 11-25）：上面已认过这一位能撤（还归 现、时限内是我领 / 换的），事务里不再按人限定。
@@ -931,7 +917,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       回避客户条件 把它挡掉：还负责人改到 0 行、整笔回滚，撤销没做成（main 起就这样，销售撤销领取都撤不动）
     */
     const 成 = await prisma.$transaction((tx) => 看全部(async () => {
-      if (企业版() && (await 名下挂着移交(tx, [x.id], 现))) throw new 移交挂着();
+      if (企 && (await 名下挂着移交(tx, [x.id], 现))) throw new 移交挂着();
       // 先放回公海、再把负责人还回去（团队范围同步：放回公海那一刻还归我，之后人人可写；反过来还完负责人我就写不了公海那一行）
       // 出公海前存的客户状态记在领取这一行（cust-status-undo.ts），删之前读出来；不是 现 领的那一行不认
       const 领 = await tx.customerClaim.findUnique({ where: { customerId: x.id }, select: { userId: true, prevCustStatus: true, at: true } });
@@ -939,7 +925,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       const 原进 = await 重建公海时刻(tx, x.id, 领?.userId === 现 ? 领.at : undefined);
       await tx.customerPool.create({ data: { customerId: x.id, userId: me.id, reason: "手动", ...(原进 ? { at: 原进 } : {}) } });
       // 历史负责人记在还负责人之前：业务员互看时，还完这位就是同事的客户，挂在下面新建会被挡
-      if (企业版()) await 删被撤的换负责人记录(tx, x.id, x.值, 现, me.id);
+      if (企) await 删被撤的换负责人记录(tx, x.id, x.值, 现, me.id);
       else await 记换负责人(tx, [{ customerId: x.id, from: 现, to: x.值 }], me.id, "undo");
       const 还 = await tx.customer.updateMany({ where: { id: x.id, salesOwnerId: 现 }, data: { salesOwnerId: x.值 } });
       if (!还.count) throw new Error(负责人被改过);
@@ -947,22 +933,22 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       await 还公海捞取前的客户分配(tx, x.id, x.分, { 操作人: me.id, 事由: 动作 === "分配" ? "撤销分配" : "撤销领取", db: tx });
       const 原状态 = 领?.userId === 现 ? 读原状态(领.prevCustStatus) : undefined;
       // 被误分的人本月已分退回一个（T-0875）：要在删领取行、删补的培育之前
-      if (企业版() && 动作 === "分配" && 领?.userId === 现) await 退公海已分(tx, { customerId: x.id, 给: 现, 操作人: me.id, 时刻: 领.at });
+      if (企 && 动作 === "分配" && 领?.userId === 现) await 退公海已分(tx, { customerId: x.id, 给: 现, 操作人: me.id, 时刻: 领.at });
       await tx.customerClaim.deleteMany({ where: { customerId: x.id, userId: 现 } });
       // 领取 / 分配时带过来的活还回去：还挂在领到的人名下、还没做完的才还。
       // 还给谁：x.值 是占位账号时活本来挂在进公海前的负责人名下，按 pool-release 认；客户本身回占位账号
       if (带过来) {
-        const 实际旧 = 企业版() ? await 公海前负责人(tx, x.id, x.值) : x.值;
+        const 实际旧 = 企 ? await 公海前负责人(tx, x.id, x.值) : x.值;
         await 还带过来的活(tx, 带过来, x.id, 现, 实际旧);
         await 还项目(tx, 带过来.项目, x.id, 现, 实际旧, me.id);
       }
       // 出公海时补的潜客培育项目：没动过的删掉；动过的整笔回滚，这一位不撤
-      if (企业版() && Array.isArray(带过来?.培育) && 带过来.培育.length) {
+      if (企 && Array.isArray(带过来?.培育) && 带过来.培育.length) {
         if (!(await 撤回补的潜客培育(tx, 带过来.培育, { customerId: x.id, 负责人: 现, 创建人: me.id }))) throw new Error(培育项目动过);
       }
       let 项目全回了 = true;
       const 放回的项目: string[] = [];
-      if (企业版() && Array.isArray(公海项目) && 公海项目.length) {
+      if (企 && Array.isArray(公海项目) && 公海项目.length) {
         // 包 看全部：客户刚放回公海，限定着查不到它下面的项目
         await 看全部(async () => {
           const 们 = await 分段查(公海项目.filter((p) => typeof p === "string"), (段) => tx.project.findMany({ where: { id: { in: 段 }, customerId: x.id }, select: { id: true } }));
