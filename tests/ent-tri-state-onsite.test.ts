@@ -670,7 +670,44 @@ describe("驻场暂缓 · 落库", () => {
         expect(发.map((x) => x.userId)).toEqual([收]);
         expect(发[0].title).toContain("停用账号");
         expect(发[0].body).toContain("「客42」");
+        expect(发[0].body).toContain("请尽快到离职交接处理");
+        expect(发[0].body).not.toContain("记一条有效沟通");
       }
+    });
+
+    it("[T-0898] 停用负责人没有直属上级：条线总管理打不开那位客户，不发给他，改发系统管理员", async () => {
+      await setSetting((await import("@/lib/enterprise/rules-table")).规则.按组织看客户.key, true);
+      await 备([42]);
+      await 过一天(0);
+      const 丁 = (await prisma.user.create({ data: { email: "丁", name: "丁", title: "", role: "SALES", password: "x" } })).id;
+      await prisma.entMember.create({ data: { userId: 丁, bizRole: "director", line: "内贸" } });
+      await prisma.customer.updateMany({ where: { salesOwnerId: 乙 }, data: { bizLine: "内贸" } });
+      expect(await 开驻场暂缓(管, 乙, 日(0), 时(3))).toMatchObject({ ok: true });
+      await prisma.user.update({ where: { id: 乙 }, data: { active: false } });
+      expect(await 撤驻场暂缓(管, 乙, 时(3), 日(0))).toEqual({ ok: true, 到期日: 日(14) });
+      expect((await 快进()).map((x) => x.userId)).toEqual([甲]);
+    });
+
+    it("[T-0892] 已到期、误选「已回岗」的那一段：能当填错去掉，天数不再算；重复点、页面旧的拒", async () => {
+      const { 暂缓概览, 预览填错撤销, 某人的暂缓段们 } = await import("@/lib/enterprise/tri-state-onsite");
+      for (const 种 of ["到期", "回岗"] as const) {
+        await 开驻场暂缓(管, 乙, 日(0), 时(0));
+        if (种 === "回岗") expect(await 撤驻场暂缓(管, 乙, 时(5))).toMatchObject({ ok: true });
+        const n = 种 === "到期" ? 14 : 5;
+        expect(某人的暂缓段们(await 读驻场暂缓(), 乙, undefined, 日(n))).toEqual([{ 起: 日(0), 止: 日(n) }]);
+        expect(暂缓概览(await 读驻场暂缓(), 日(n))).toMatchObject([{ 态: 种 === "到期" ? "已到期" : "已撤销", userId: 乙 }]);
+        expect((await 预览填错撤销(管, 乙, 日(0), 时(n), true)).ok).toBe(true);
+        // 页面还当它在暂缓（别人先撤了 / 隔夜到期了）、开始日对不上、没权限：都拒
+        expect((await 撤驻场暂缓(管, 乙, 时(n), 日(0))).ok).toBe(false);
+        expect((await 撤驻场暂缓(管, 乙, 时(n), 日(1), false, true)).ok).toBe(false);
+        expect((await 撤驻场暂缓({ id: 丙 }, 乙, 时(n), 日(0), false, true)).ok).toBe(false);
+        expect(await 撤驻场暂缓(管, 乙, 时(n), 日(0), false, true)).toMatchObject({ ok: true });
+        expect(await 读驻场暂缓()).toEqual({ 当前们: [], 历史: [] });
+        expect((await 撤驻场暂缓(管, 乙, 时(n), 日(0), false, true)).ok).toBe(false);
+      }
+      // 还在暂缓的不走这条
+      await 开驻场暂缓(管, 乙, 日(0), 时(0));
+      expect((await 撤驻场暂缓(管, 乙, 时(3), 日(0), false, true)).ok).toBe(false);
     });
 
     it("页面隔夜没刷新：起日已过又没说原因的撤销拒掉、请刷新；当天开始的、还没开始的照撤", async () => {
