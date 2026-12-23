@@ -24,6 +24,7 @@ import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 降输出上限, type 输出封顶 } from "./llm-token-cap";
 import { 本地模式 } from "./desktop/cloud";
 import { 视图外部拦 } from "./enterprise/view-as";
+import { 认余额不足, 记AI恢复 } from "./enterprise/ai-balance";
 import { 备用给多久, 备用模型名, 到截止, 换备用的原因 } from "./llm-fallback";
 
 export * from "./llm-config";
@@ -384,8 +385,10 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
     const 网关的 = /\/api\/gateway\/v1\/?$/.test(cfg.baseUrl) || /"type"\s*:\s*"gateway_error"/.test(errText);
     if (!网关的) console.warn(`[llm] 接口返回 ${res.status}：${errText.slice(0, 300)}`);
     记调用失败({ status: res.status }, 模型, opts.feature, 起);
-    throw Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : `接口返回 ${res.status}：${errText}`), { status: res.status });
+    const 断供话 = opts.不换备用 ? null : await 认余额不足(cfg, res.status, errText); // 测试连接照给原文、不发通知（T-0925）
+    throw Object.assign(new Error(断供话 ?? (网关的 ? AI报错人话(res.status, errText) : `接口返回 ${res.status}：${errText}`)), { status: res.status });
   }
+  if (!opts.不换备用) await 记AI恢复(cfg, 起);
   // 点数计量（P2-L1e）：只有入口外层开了计量上下文才记；没开（c2 现在所有调用）这一行什么都不做。
   // 这里只记「这次请求发了多少字符」，回包要读完才有 usage，由调用方读完后调 记模型用量
   const 请求字符 = messages.reduce((n, m) => n + 内容字符数(m.content), 0) + (tools?.length ? JSON.stringify(tools).length : 0);
