@@ -86,7 +86,7 @@ describe("只看某人的人建不了待办", () => {
   });
   it("记沟通顺手建待办：整条拒，不留沟通也不留待办", async () => {
     const 前 = [await 待办数(), await raw.followUp.count()];
-    const r = await 以(只看, () => saveFollowUp(沟通(自己客), { tasks: [{ title: "寄样品", dueAt: 后天() }] } as never));
+    const r = await 以(只看, () => saveFollowUp({ ...沟通(自己客), 附带: { tasks: [{ title: "寄样品", dueAt: 后天() }] } }));
     expect(r).toMatchObject({ ok: false });
     expect((r as { error: string }).error).toContain(只看某人话);
     expect([await 待办数(), await raw.followUp.count()]).toEqual(前);
@@ -94,7 +94,7 @@ describe("只看某人的人建不了待办", () => {
   it("公海客户：照旧拒，也不会顺手领走", async () => {
     const 前 = await 待办数();
     expect((await 以(只看, () => saveTask({ customerId: 公海客, title: "寄样品", dueAt: 后天() }))).ok).toBe(false);
-    expect((await 以(只看, () => saveFollowUp(沟通(公海客), { tasks: [{ title: "寄样品", dueAt: 后天() }] } as never))).ok).toBe(false);
+    expect((await 以(只看, () => saveFollowUp({ ...沟通(公海客), 附带: { tasks: [{ title: "寄样品", dueAt: 后天() }] } }))).ok).toBe(false);
     expect(await 待办数()).toBe(前);
     expect(await raw.customerPool.count({ where: { customerId: 公海客 } })).toBe(1);
   });
