@@ -740,7 +740,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     ],
   };
 
-  // 开着就至少有「待办」「工作台」两格（lib/enterprise/mobile-tabs.ts），留白类名不必等底栏代码到
+  // 开着就至少有「待办」「首页」两格（lib/enterprise/mobile-tabs.ts），留白类名不必等底栏代码到
   const 有底栏 = 小屏 && 手机底栏;
   if (小屏) {
     // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）

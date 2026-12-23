@@ -2,7 +2,7 @@
 
 import { 记一次使用 } from "@/lib/use-count-client";
 import { useBusinessTimeZone } from "@/lib/business-client";
-import { 同名带邮箱 } from "@/lib/utils";
+import { 同名带邮箱 } from "@/lib/utils"; import { 右边还有 } from "@/lib/edge-more";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ConfigProvider } from "antd";
@@ -602,7 +602,7 @@ export default function SettingsView({
       {/* set-box 只为让下面按「正文实际多宽」排（settings.css）：1024 宽 + AI 栏常驻时正文只剩约 420px，按窗口宽度判断还是两栏，设置内容被挤成 150px 一条（10-19 排版闸门） */}
       <div className="set-box">
       <div className="set">
-        <nav className="set-nav" role="tablist" aria-orientation="vertical" aria-label="设置分类">
+        <nav ref={右边还有} className="set-nav" role="tablist" aria-orientation="vertical" aria-label="设置分类">
           <input
             className="set-search"
             type="search"

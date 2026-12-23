@@ -194,7 +194,7 @@ it("手机底栏同一套：客户、待办各回各的上次", async () => {
   await 底("待办");
   await 正文点(page, "开b");
   expect(await page.locator(".m-bottom-tab.on").allInnerTexts()).toEqual(["待办"]);
-  await 底("工作台");
+  await 底("首页");
   await 底("客户");
   expect(await 在(page)).toBe("/customers/a?project=pa");
   await 底("待办");
