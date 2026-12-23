@@ -971,7 +971,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       // 领取那一刻之后建的项目（补的潜客培育前端没带回来、没删掉）还在，也算没撤完
       if (!(项目全回了 && (await 写回出公海前状态(tx, x.id, 原状态, 领?.at)))) await 进出公海重算(tx, [x.id]);
       return 放回的项目;
-    })).catch((e) => {
+    })).catch((e): false => {
       if (e instanceof Error && e.message === 负责人被改过) return (改过++, false);
       if (e instanceof Error && e.message === 培育项目动过) return (培育拦++, false);
       if (e instanceof 移交挂着) return (移交没撤.push(x.id), false);
