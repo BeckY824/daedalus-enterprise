@@ -277,6 +277,37 @@ it("[T-0892] 已到期、已回岗的那一段：有「填错了」，框里不�
   }
 });
 
+it("[T-0971] 有前一段的：框里写前一段日期和到期日变成哪天，选了才带上；没算出来不给选", async () => {
+  const 旧段 = { 起日: "1999-12-10", 止日: "1999-12-24" };
+  const 连旧段 = { ...旧段, 影响: { 总数: 2, 最早日: "2000-01-12", 最早数: 1 }, 变化: [{ 原: "2000-02-20", 新: "2000-01-23", 数: 3 }] };
+  for (const [w, 态, 起日, 连] of [[390, "暂缓中", "2000-01-11", 连旧段], [1280, "已到期", "1999-12-25", 连旧段], [1280, "暂缓中", "2000-01-01", null]] as const) {
+    const { page, errors } = await open(true, undefined, w);
+    try {
+      await page.evaluate(([x, y]) => { (window as unknown as Record<string, unknown>).__填错 = y; document.getElementById("root")!.remove(); const d = document.createElement("div"); d.id = "root"; document.body.append(d); (window as unknown as { __render: (...a: unknown[]) => void }).__render(true, false, x); },
+        [{ 今天: "2000-01-11", 概览: [{ 态, userId: "u1", 起日, 到期日: "2000-01-15", 续了几次: 1, 旧段 }], 名们: { u1: "小甲" }, 候选: [] }, { ok: true, 影响: { 总数: 0, 最早日: null, 最早数: 0 }, 连旧段: 连 }] as const);
+      await page.getByRole("button", { name: 态 === "已到期" ? "填错了" : /^撤\s?销$/ }).click();
+      const 框 = page.getByRole("dialog");
+      await 框.waitFor();
+      const 字 = await 框.innerText();
+      expect(字).toContain("1999-12-10 起、1999-12-24 结束的那一段");
+      const 选 = 框.getByRole("radio", { name: 态 === "已到期" ? "前一段也去掉" : "填错了，前一段也去掉" });
+      if (!连) {
+        expect(字).toContain("先不能一起去掉");
+        expect(await 选.count()).toBe(0);
+      } else {
+        expect(字).toContain("3 位从 2000-02-20 变成 2000-01-23");
+        const 确认 = 框.getByRole("button", { name: 态 === "已到期" ? "填错了，去掉" : "撤销暂缓" });
+        expect(await 确认.isDisabled()).toBe(true);
+        await 选.click();
+        await 确认.click();
+        await 框.waitFor({ state: "detached" });
+        expect((await 调用们(page)).filter((c) => c[0] === "撤驻场暂缓").map((c) => c[1])).toEqual([["u1", "填错了", 起日, 态 === "已到期", 旧段]]);
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
 it("[T-0857] 填错了撤成了但没通知到负责人：框关掉，卡片里留着请当面说一声", async () => {
   const { page, errors } = await open(true, undefined, 390);
   try {
