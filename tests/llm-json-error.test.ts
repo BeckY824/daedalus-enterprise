@@ -37,6 +37,17 @@ async function 抓日志(跑: () => Promise<unknown>) {
   return { e, 行 };
 }
 
+describe("上游回 200 但不是 JSON", () => {
+  it("回的正文里带着密钥：日志先抹掉再记（T-0894）", async () => {
+    globalThis.fetch = (async () => new Response("<html>bad key test-key here</html>", { status: 200 })) as typeof fetch;
+    const { chatMessagesJSON } = await import("@/lib/llm");
+    const { e, 行 } = await 抓日志(() => chatMessagesJSON([{ role: "user", content: "x" }]));
+    expect(行.join("\n")).toContain("回来的不是 JSON");
+    expect(行.join("\n")).not.toContain("test-key");
+    expect(e?.message).not.toContain("test-key");
+  });
+});
+
 describe("JSON 修过一次还坏", () => {
   it("chatMessagesJSON：错误信息是人话、不带原文，日志也不带", async () => {
     const { chatMessagesJSON, JSON格式不对 } = await import("@/lib/llm");

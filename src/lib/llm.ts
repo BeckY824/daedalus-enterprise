@@ -406,14 +406,14 @@ async function chatOnce(cfg: LlmConfig, system: string, prompt: string, opts: Ch
 /**
  * 读回模型接口的 JSON。读不出来的（酒店 / 公司网的登录页、反代回的 HTML）说人话，不摆英文的 SyntaxError（第二轮 AI）
  */
-async function 读回JSON<T>(res: Response): Promise<T> {
+async function 读回JSON<T>(res: Response, key: string | null | undefined): Promise<T> {
   const text = await res.text();
   try {
     const j = JSON.parse(text) as T;
     记结束原因(res, j);
     return j;
   } catch {
-    console.warn(`[llm] 回来的不是 JSON：${text.slice(0, 200)}`);
+    console.warn(`[llm] 回来的不是 JSON：${抹掉密钥(text, key).slice(0, 200)}`);
     throw new Error("AI 服务回来的东西看不懂（可能网络被拦了，比如要先登录的 Wi-Fi），换个网络或稍后再试");
   }
 }
@@ -423,7 +423,7 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
   const data = await 读回JSON<{
     choices?: { message?: { content?: string }; finish_reason?: string }[];
     usage?: { completion_tokens_details?: { reasoning_tokens?: number } };
-  }>(res);
+  }>(res, cfg.apiKey);
   const model = 实际模型(res, opts.model ?? cfg.model); // 换了备用就是备用：思考能力、用量、明细都记它头上
   const 键 = 上游键(cfg, model);
 
@@ -524,7 +524,7 @@ export async function chatTools(
   const res = await chatRaw(cfg, messages, opts, false, false, tools);
   const data = await 读回JSON<{
     choices?: { message?: { content?: string | null; tool_calls?: 工具调用[] }; finish_reason?: string }[];
-  }>(res);
+  }>(res, cfg.apiKey);
   const 模型 = 实际模型(res, opts.model ?? cfg.model);
   await 记托管版一次(data, 模型, opts.feature);
   const m = data.choices?.[0]?.message;
