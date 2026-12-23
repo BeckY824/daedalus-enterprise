@@ -63,7 +63,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const 项们: [string, (d: Date) => Promise<unknown>][] = [
   ["未读抄送", 钟上未读抄送], ["共享确认", 钟上共享确认], ["待补建提醒", 钟上待补建提醒], ["链表统计", 夜里分析链表], ["飞书补推", 处理重推请求],
@@ -139,10 +139,11 @@ it("T-0990 告警：六项连败 3 次认得出、报我方；没跑和跑成都
   const { 评规则 } = await import("../scripts/ent-alert.mjs");
   const 名们 = [...项们.map(([名]) => 名), "AI 余额提醒"];
   for (const 名 of 名们) { await 跑(名, async () => 1); await 跑(名, async () => 记夜扫没跑(名)); }
-  const 现在 = Date.now();
+  vi.useFakeTimers({ toFake: ["Date"], now: 白天 });
+  const 现在 = 白天.getTime();
   expect(评规则(态.行, 现在)).toEqual([]);
   for (const 名 of 名们) for (let i = 0; i < 3; i++) await 跑(名, async () => { throw new Error("x"); });
-  const 报 = 评规则(态.行, Date.now()) as { 键: string; 客户: boolean }[];
+  const 报 = 评规则(态.行, 现在) as { 键: string; 客户: boolean }[];
   expect(报.map((x) => x.键).sort()).toEqual(名们.map((n) => `R5:夜扫/${n}`).sort());
   expect(报.every((x) => !x.客户)).toBe(true);
 });

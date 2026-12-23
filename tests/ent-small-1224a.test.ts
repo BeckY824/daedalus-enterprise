@@ -4,6 +4,7 @@
  *   T-0988 冷项目列表：客户今晚进公海、项目跟着进的写「今晚进公海」，不写「还差 0 天」
  *   T-0989 夜扫没到点 / 开关关着提前返回的，标「没跑」：不清连败、不写「跑成」、也不报出错
  */
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "甲", email: "a@x", role: "SALES", title: "", avatar: null }, 行: [] as Record<string, unknown>[], 撤销条: vi.fn() }));
@@ -15,6 +16,7 @@ vi.mock("@/lib/telemetry/store", async (原) => ({ ...(await 原<object>()), 遥
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -66,14 +68,24 @@ describe("T-0987 删联系人后的撤销", () => {
     expect(await 以甲(() => restoreContact(r.快照))).toEqual({ ok: true });
     expect(await prisma.unassignedContact.count({ where: { id: "u1" } })).toBe(1);
   });
-  it("提示：不能撤的不摆撤销条、写找谁；能撤的只摆撤销条", () => {
+  it("提示：客户上的（进回收站）写找谁，未归属的（真删）写不能找回；能撤的只摆撤销条", async () => {
     const success = vi.fn(), 撤销 = () => ({ ok: true });
-    删完提示({ success }, { 能撤: false }, "「王经理」已删除", 撤销);
-    expect(success).toHaveBeenCalledWith("「王经理」已删除，要找回请联系系统管理员");
+    const 挂着 = await 以甲(() => deleteContact("c1")), 未归属 = await 以甲(() => deleteUnassignedContact("u1"));
+    if (!挂着.ok || !未归属.ok) throw new Error("没删成");
+    // 两条路各自留没留：客户上的软删、行还在；未归属的整行没了
+    expect(await 看已删(() => prisma.contact.count({ where: { id: "c1" } }))).toBe(1);
+    expect(await prisma.unassignedContact.count({ where: { id: "u1" } })).toBe(0);
+    删完提示({ success }, 挂着, "「李经理」已删除", 撤销);
+    expect(success).toHaveBeenLastCalledWith("「李经理」已删除，要找回请联系系统管理员");
+    删完提示({ success }, 未归属, "「王经理」已删除", 撤销);
+    expect(success).toHaveBeenLastCalledWith("「王经理」已删除，不能找回");
     expect(mocks.撤销条).not.toHaveBeenCalled();
-    删完提示({ success }, { 能撤: true }, "「王经理」已删除", 撤销);
+    删完提示({ success }, { ...未归属, 能撤: true }, "「王经理」已删除", 撤销);
     expect(mocks.撤销条).toHaveBeenCalledTimes(1);
-    expect(success).toHaveBeenCalledTimes(1);
+    expect(success).toHaveBeenCalledTimes(2);
+  });
+  it("删之前那句：未归属的就地确认写明不能找回", () => {
+    expect(readFileSync("src/app/(app)/customers/[id]/ContactForm.tsx", "utf8")).toContain('问="彻底删掉这位联系人？删了不能找回"');
   });
 });
 
