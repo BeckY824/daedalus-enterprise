@@ -173,7 +173,7 @@ export function 读段片(seg: unknown, seq: unknown): { 段: number; 片: numbe
   return { 段, 片 };
 }
 
-export type 录音行 = { authorId: string; status: string; projectId: string; deletedAt?: Date | null; audioPurgedAt?: Date | null };
+export type 录音行 = { authorId: string; status: string; projectId: string; deletedAt?: Date | null; audioPurgedAt?: Date | null; error?: string | null };
 
 /** 能不能在这个项目上开始录 / 传：就是 能发主题（不新增规则） */
 export function 能开始录音(me: 谁, p: 主题项目, org: 组织 | null): boolean {
@@ -191,12 +191,24 @@ export function 不能开始话(me: 谁, p: 主题项目, org: 组织 | null): s
 export function 能传片(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): boolean {
   return !r.deletedAt && r.authorId === me.id && r.status === "上传中" && 能开始录音(me, p, org);
 }
+/** 录着时服务端不再收的真原因：接口的 error 就是这几句，面板（panel-util.ts 被拒话）照着认，不说「已经放弃了」「在别处已经结束」 */
+export const 停录因 = { 公海: "项目进了公海", 删除: "项目已删除", 恢复过: "项目进过公海或被删除过", 没权限: "你没有权限再录这个项目" } as const;
+export const 是停录因 = (x: unknown): x is string => (Object.values(停录因) as unknown[]).includes(x);
+/** 看不到这个项目的人一律只说没有权限，不透露它进了公海还是被删了 */
+function 停录因of(me: 谁, p: 主题项目, org: 组织 | null): string {
+  if (!org || !能看项目(me, p, org)) return 停录因.没权限;
+  return p.deletedAt ? 停录因.删除 : p.pooledAt ? 停录因.公海 : 停录因.没权限;
+}
 export function 不能传片话(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): string | null {
   if (能传片(me, r, p, org)) return null;
-  if (r.deletedAt || r.status === "已放弃") return "这条录音已经放弃了";
+  if (r.deletedAt || r.status === "已放弃") {
+    if (r.authorId !== me.id || r.error !== `${自动删头}${自动删话.项目没了}`) return "这条录音已经放弃了";
+    // 服务端自动放弃的；项目又领走 / 恢复了、现在还能录的，说是进过
+    return 能开始录音(me, p, org) ? 停录因.恢复过 : 停录因of(me, p, org);
+  }
   if (r.authorId !== me.id) return "只有录的人能接着传";
   if (r.status !== "上传中") return "这条录音已经传完了";
-  return 不能开始话(me, p, org) ?? "你不能对这个项目发起录音点评";
+  return 停录因of(me, p, org);
 }
 
 /** 看进度、看草稿：只有录的人（第一版没有「替别人接着传」） */

@@ -57,8 +57,8 @@ export function 开麦错话(e: unknown): { 话: string; 拒了: boolean } {
 
 export type 网页录音 = {
   mime: string;
-  /** 停：等最后一片交出来、关麦克风 */
-  停: () => Promise<void>;
+  /** 停：等最后一片交出来、关麦克风。回 true = 录音器真停了，不会再有片；false = 等满 3 秒还没停，片可能晚到 */
+  停: () => Promise<boolean>;
   /** 取消：不要最后一片，直接关 */
   取消: () => void;
 };
@@ -132,7 +132,7 @@ export function 开录(流: MediaStream, opt: { 每片毫秒: number; 片到了:
     async 停() {
       if (rec.state !== "inactive") rec.stop();
       else 收拾();
-      await Promise.race([停好, new Promise((r) => setTimeout(r, 3_000))]);
+      return Promise.race([停好.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 3_000))]);
     },
     取消() {
       取消了 = true;

@@ -30,7 +30,7 @@ import { 占录音锁 } from "./rec-lock";
 import { 建片队列, 慢话, 再传没用, type 片队列, type 队列状态 } from "./uploader";
 import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节, type 网页录音 } from "./web-recorder";
 import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录音器 } from "./feishu-recorder";
-import { 读式, 记式, 读秒, 调, 收尾超时毫秒, 新令牌, 丢或存, 话, 被拒话, 换了话, 留住这段, 存被拒, 另存一段, type 录法式 } from "./panel-util";
+import { 读式, 记式, 读秒, 调, 收尾超时毫秒, 新令牌, 丢或存, 话, 被拒话, 结束锁话, 没录到话, 换了话, 留住这段, 存被拒, 另存一段, type 录法式 } from "./panel-util";
 export { 读秒 };
 export type { 录法式 };
 const 上滑取消距离 = 60;
@@ -78,7 +78,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
   /** 传片被拒的那一段（整段都在内存里）：给「另存这段录音」，到关面板为止 */
   const [可存, set可存] = useState<{ 段: number; 片们: Blob[] } | null>(null);
   /** 补段传片被拒、片留着（本机或服务端还有这一段没交完的片）：面板里不许再录同一段，只指向草稿条；存不下 = 这段的片没能存进本机，没用 = 再传也不会收，结束 = 这条在别处已经结束 */
-  const [留片, set留片] = useState<{ 存不下: boolean; 没用: boolean; 结束?: boolean } | null>(null);
+  const [留片, set留片] = useState<{ 存不下: boolean; 没用: boolean; 结束?: boolean; 因?: string | null } | null>(null);
   const [问删, set问删] = useState(false);
   /** 取消 / 丢段时 drop 没成（网络断、超时、服务器不认）：服务端这一段可能还在上传中，面板锁住，不说「已取消」 */
   const [丢失败, set丢失败] = useState(false);
@@ -116,7 +116,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     : 丢失败
       ? "刚才取消这一段时没能通知服务器，这一段可能还留在草稿条里：先到草稿条保存或删掉，再回来录"
     : 留片
-      ? 留片.结束 ? "这条录音在别处已经结束，不能再往里录：先点「另存这段录音」，再关掉这个窗口" : 留片.没用 ? "上一段没传上去，还没处理：先到草稿条点「保存已传的」（前面录的留下）或删掉，再回来录" : (留片.存不下
+      ? 留片.结束 ? 结束锁话(留片.因) : 留片.没用 ? "上一段没传上去，还没处理：先到草稿条点「保存已传的」（前面录的留下）或删掉，再回来录" : (留片.存不下
         ? "这一段录音没传完，这台设备存不下它的片（浏览器不支持或空间不够），草稿条里可能没有「接着传」：到草稿条点「保存已传的」留下已传的部分，没传上的这一段要另录"
         : "这一段录音还有片没传完，片还留在这台设备上：先到草稿条点「接着传」，传完才能再录")
       : null;
@@ -185,7 +185,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     const 打断 = typeof 怎么 === "object" ? 怎么.打断 : undefined;
     set阶("收");
     try {
-      if (x.web) { await x.web.停(); x.记?.记完(); }
+      if (x.web) { if ((await x.web.停()) && !x.片们.length) { x.记?.清(); throw new Error(没录到话); } x.记?.记完(); }
       if (x.fs) {
         const 段 = await x.fs.停();
         for (let i = 0; i * 片上限字节 < 段.数据.byteLength; i++) {
@@ -194,11 +194,11 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
           x.队列.放(x.段, i, b);
         }
       }
-    } catch {
-      // 飞书原生录中途坏了：这一页之后改走网页录（feishu-recorder 记着）；前面是飞书录的补段不能换网页录
+    } catch (e) {
+      // 网页录一片都没有（没录到话）；或飞书原生录中途坏了：这一页之后改走网页录（feishu-recorder 记着）；前面是飞书录的补段不能换网页录
       x.队列.停();
       这次.current = null;
-      set提示({ 话: 定的来源 === "飞书原生录" ? "这段没录下来（飞书录音出错）。这条前面是飞书录的，补的也得飞书录：先提交这条，要补的另录一条" : "这段没录下来（飞书录音出错），再按住一次会改用网页录", 坏: true });
+      set提示({ 话: e instanceof Error && e.message === 没录到话 ? 没录到话 : 定的来源 === "飞书原生录" ? "这段没录下来（飞书录音出错）。这条前面是飞书录的，补的也得飞书录：先提交这条，要补的另录一条" : "这段没录下来（飞书录音出错），再按住一次会改用网页录", 坏: true });
       // finish / drop 回来之前阶段留在「收」（录音钮禁用）：这之前再录会 resume 同一条、写同一段号，和它抢
       try {
         const id = await x.编号;

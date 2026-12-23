@@ -237,7 +237,7 @@ export async function 收一片(me: 人, id: unknown, 段: number, 片: number, 
   if (本片上限 <= 0 || (声明字节 !== null && 声明字节 > 本片上限)) return 不行(r.sourceKind === "上传" ? "传的比文件本身还多，请重新选文件" : `录音超过 ${文件上限字节 / 1024 / 1024}MB`, 413);
   // 每收一片都顶一下 updatedAt（T-0871）：补段的片只写盘、不改别的列，到期清理按 updatedAt 认「刚动过」。先顶再写盘：和清理谁先改到库算谁的，清理先放弃了的这里改不到、不收
   const 动 = await 主题写(() => prisma.entCoachRecording.updateMany({ where: { id: r.id, status: "上传中", deletedAt: null }, data: { updatedAt: new Date() } }));
-  if (动.count !== 1) return 不行("这条录音刚变了，刷新看看", 409);
+  if (动.count !== 1) { const 再 = await 认能传(me, id); return 再.ok ? 不行("这条录音刚变了，刷新看看", 409) : 再; } // 这一刻项目刚进公海 / 被删：说真原因
   let 写: { 字节: number; 头: Uint8Array };
   try {
     写 = await 写片(dir, 段, 片, 体, 本片上限);
@@ -292,7 +292,7 @@ export async function 记音频已删(id: string): Promise<void> {
 async function 传完现状(me: 人, id: string): Promise<结果<{ 录音: 录音给界面 }>> {
   const r = await 读录音(id);
   if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404);
-  if (r.deletedAt || r.status === "已放弃") return 不行("这条录音已经放弃了", 409);
+  if (r.deletedAt || r.status === "已放弃") { const 再 = await 认能传(me, id, true); return 再.ok ? 不行("这条录音已经放弃了", 409) : 再; }
   if (r.status === "上传中") return 不行(拼合占着(r) ? 正在合成话 : "还没传完", 409);
   return { ok: true, 录音: await 给界面(me, r, await 读项目(r.projectId)) };
 }
@@ -390,7 +390,7 @@ async function 拼合一条(me: 人, r: 录音库行, p: { name: string }, 打�
       if (!现在 || 现在.deletedAt || 现在.status === "已放弃") {
         await 删录音文件(r);
         if (现在) await 记音频已删(r.id);
-        return 不行("这条录音刚被放弃了", 409);
+        return 现在?.error ? 传完现状(me, r.id) : 不行("这条录音刚被放弃了", 409);
       }
       return 传完现状(me, r.id);
     }
