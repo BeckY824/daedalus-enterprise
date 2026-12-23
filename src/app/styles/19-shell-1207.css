@@ -105,6 +105,18 @@
 }
 :root:root .list-wmod .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
 :root:root .list-wmod .ant-table-wrapper .ant-table-container { border-radius: 0; }
+/* 项目页、新线索页（T-0906）：看板（筛选条 + 看板）同样整块一个 .list-wmod；客户页里的看板那层不占盒子。邀请 / 申请 / 待复核卡是同款白模块，行距靠留白 */
+.pipe-bare { display: contents; }
+:root:root .list-wmod > :is(.pipe-top, .pipe-found) { margin-bottom: 0; }
+/* 「→ 还有 N 列」和筛选条同一行：放不下由筛选组自己收进「更多筛选」，不另起一行 */
+@media (min-width: 768px) { :root:root .list-wmod > .pipe-top.list-bar { flex-wrap: nowrap; } }
+/* 手机：这两页一排最多两格，留得出内边距，筛选和看板列不贴住白块的边（客户页一排三格才收到 0） */
+@media (max-width: 767px) { :root:root :is(.proj-page, .leads-page) .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); } }
+:root:root .wmod.proj-inbox { margin-bottom: var(--s4); }
+:root:root .wmod.proj-inbox > .ant-card-head { border-bottom: 0 !important; }
+:root:root .wmod.proj-inbox > .ant-card-head + .ant-card-body { padding-top: 0; }
+.proj-inbox-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.proj-inbox-row + .proj-inbox-row { margin-top: var(--s2); }
 
 /* ---------- 客户详情二轮（12-07 用户）----------
    1. 横线：模块标题下面不画线，标题和内容靠留白分开。同类多条记录（沟通、联系人、待办）条与条之间统一用最浅的细线 --line-soft，不用实线。

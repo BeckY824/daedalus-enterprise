@@ -163,12 +163,12 @@ export default function VerifyInbox({ 们, 首页 = false }: {
       </div>
     );
   return (
-    <Card title={`待复核的线索（${摆着.length}）`} size="small" style={{ marginBottom: 16 }} data-testid="verify-inbox">
+    <Card title={`待复核的线索（${摆着.length}）`} size="small" className="wmod proj-inbox" data-testid="verify-inbox">
       {摆着.map((r) => {
         const 复核 = r.步 === "市场复核" || r.步 === "总管理终判";
         const 附 = 附言of(r);
         return (
-          <div key={r.projectId} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }} data-testid={`verify-row-${r.projectId}`}>
+          <div key={r.projectId} className="proj-inbox-row" data-testid={`verify-row-${r.projectId}`}>
             <span style={{ flex: "1 1 240px", minWidth: 0, overflowWrap: "anywhere" }}>
               <Link href={r.项目去 ?? `/projects/${r.projectId}`}><b>{r.项目}</b><LinkPending /></Link>
               <Tag style={{ marginLeft: 8 }} color={复核 ? "orange" : "blue"}>{步叫法[r.步]}</Tag>
@@ -177,11 +177,11 @@ export default function VerifyInbox({ 们, 首页 = false }: {
             </span>
             {复核 ? (
               <Space>
-                <Button type="primary" size="small" disabled={忙} onClick={() => 判有效(r)}>判有效</Button>
-                <Button danger size="small" disabled={忙} onClick={() => { 记错(r.projectId, null); set说明(""); set框错(""); set框({ r, 有效: false }); }}>判无效</Button>
+                <Button type="primary" disabled={忙} onClick={() => 判有效(r)}>判有效</Button>
+                <Button danger disabled={忙} onClick={() => { 记错(r.projectId, null); set说明(""); set框错(""); set框({ r, 有效: false }); }}>判无效</Button>
               </Space>
             ) : (
-              <Link href={r.项目去 ?? `/projects/${r.projectId}`}><Button size="small">去处理</Button><LinkPending /></Link>
+              <Link href={r.项目去 ?? `/projects/${r.projectId}`}><Button>去处理</Button><LinkPending /></Link>
             )}
             {错[r.projectId] && <div role="alert" className="cd-task-err">{错[r.projectId]}</div>}
           </div>

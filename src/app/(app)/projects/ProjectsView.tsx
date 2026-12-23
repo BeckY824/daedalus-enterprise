@@ -942,7 +942,7 @@ export default function ProjectsView({
 
       <div key={看法} ref={视图包} className={换过 ? "proj-view-in" : undefined}>
       {看法 === "列表" ? (
-        <DataList<项目行>
+        <DataList<项目行> 白底
           // 企业版默认只摆 7 列（1366 宽不横滚），换个键让已存的旧列设置回到新默认
           页={企业版 ? (新线索 ? "ent-leads-v2" : 市场列 ? "ent-projects-market" : "ent-projects") : "projects"}
           // 进详情再回来、刷新：勾选和横滚位置还原（29R）
@@ -977,10 +977,10 @@ export default function ProjectsView({
           批量={批量钮}
         />
       ) : (
-        <>
+        <div className={客户页 ? "pipe-bare" : "list wmod list-wmod"}>
           {/* 客户页看板：筛选行是客户页的，看板上方只有「→ 还有 N 列」这一句（看板横向溢出时这一行一直在、滑到头按钮藏起来不跳；没溢出不占位） */}
           {(!客户页 || 还有列) && (
-            <div className={客户页 ? "pipe-top pipe-top-hint" : "pipe-top"}>
+            <div className={客户页 ? "pipe-top pipe-top-hint" : "pipe-top list-bar"}>
               {!客户页 && 筛选}
               {还有列}
             </div>
@@ -1117,7 +1117,7 @@ export default function ProjectsView({
             </div>
           )}
           </>)}
-        </>
+        </div>
       )}
       </div>
       {/* 新增项目：先选新老客户、建档向导、给老客户开项目（NewProjectFlow.tsx）；新线索页、团队版只用到建档向导那一块 */}
