@@ -33,7 +33,7 @@ describe("显示指标列（纯函数）", () => {
 describe("设置入口位置（AppShell 结构）", () => {
   const 左栏底 = 壳.slice(壳.indexOf('<div className="rail-foot">'));
   it("左栏有指向 /settings 的「设置」项，且在账号行（rail-account）之前", () => {
-    const 设置 = 左栏底.indexOf('href="/settings"');
+    const 设置 = 左栏底.indexOf('href={左栏地址("/settings")}');
     const 账号 = 左栏底.indexOf('<div className="rail-account">');
     expect(设置).toBeGreaterThan(-1);
     expect(账号).toBeGreaterThan(设置);

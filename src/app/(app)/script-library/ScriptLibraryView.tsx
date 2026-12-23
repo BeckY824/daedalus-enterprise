@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useListKeep } from "@/lib/list-keep";
 import { App, Button, Empty, Input, Modal, Select, Tag } from "antd";
 import { PageHead } from "@/components/ui";
 import { 复制文字, 复制失败文案 } from "@/lib/clipboard";
@@ -24,7 +25,9 @@ export default function ScriptLibraryView({
   const router = useRouter();
   const [忙, 开始] = useTransition();
   const [搜, 设搜] = useState(条件.q);
-  const [看, 设看] = useState<行 | null>(null);
+  const [看着, 记看着] = useListKeep<string | null>("list-keep:script-library:open", null);
+  const 看 = 行们.find((r) => r.id === 看着) ?? null; // 记的是哪一条，内容用这次取回来的；删了、筛掉了就不开
+  const 设看 = (r: 行 | null) => 记看着(r?.id ?? null);
   const [编, 设编] = useState<{ id: string | null; title: string; body: string; sceneId: string | null; bizLine: string | null } | null>(null);
   const [管场景开, 设管场景开] = useState(false);
   const [新场景名, 设新场景名] = useState("");

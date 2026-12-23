@@ -282,7 +282,7 @@ export default function ChannelsView({
   const 筛选属性 = useMemo(() => [...new Set([...属性选项, ...全部行.map((r) => r.attr), ...主渠道们.map((m) => m.attr)].filter((x): x is string => Boolean(x)))], [属性选项, 全部行, 主渠道们]);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
-  const [详情id, set详情id] = useState<string | null>(null);
+  const [详情id, set详情id] = useListKeep<string | null>("list-keep:channels:drawer", null);
   /** 从行上「录投入」打开的：抽屉一开就展开录入表单 */
   const [先录, set先录] = useState(false);
   function 看详情(id: string, 录 = false) {

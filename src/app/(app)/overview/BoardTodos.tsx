@@ -37,6 +37,7 @@ import {
   type 待办卡, type 待办布局, type 复盘待办, type 复盘待办行, type 复盘看板,
 } from "@/lib/project/board-todos";
 import { 企业级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
+import { useListKeep } from "@/lib/list-keep";
 import type { 回收提醒 } from "@/lib/project/review-extras";
 import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
 
@@ -412,7 +413,7 @@ function 待办卡片({ x, 完成中, 看全员, 只读 = false, 完成 }: { x: 
  */
 function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒; 项目: 预警行[]; 只读?: boolean }) {
   const 最多 = Math.max(1, ...回收.条.map((c) => c.数));
-  const [开着, set开着] = useState<string | null>(null);
+  const [开着, set开着] = useListKeep<string | null>("list-keep:overview:recycle", null);
   if (!回收.开 || 回收.条.length === 0) {
     return (
       <section className="btodo-notice btodo-recycle" aria-label="回收提醒">

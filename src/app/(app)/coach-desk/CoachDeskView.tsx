@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Modal, Tooltip } from "antd";
 import { PageHead } from "@/components/ui";
+import { useListKeep } from "@/lib/list-keep";
 import { fmtDate } from "@/lib/utils";
 import { 主题标题上限, 主题内容上限 } from "@/lib/enterprise/coach-topic";
 import type { 教练台数据, 教练台行, 教练台项目 } from "@/lib/enterprise/coach-desk-db";
@@ -93,7 +94,7 @@ function PersonRow({ 行, 开, 点, 发 }: { 行: 教练台行; 开: boolean; �
 }
 
 export default function CoachDeskView({ 数据 }: { 数据: 教练台数据 }) {
-  const [开, set开] = useState<string | null>(数据.行们.find((x) => x.命中项目数 > 0)?.id ?? null);
+  const [开, set开] = useListKeep<string | null>("list-keep:coach-desk:open", 数据.行们.find((x) => x.命中项目数 > 0)?.id ?? null);
   const [发, set发] = useState<教练台项目 | null>(null);
   const 开着的规则 = Object.entries(数据.配置).filter(([, v]) => v.开).length;
   return (

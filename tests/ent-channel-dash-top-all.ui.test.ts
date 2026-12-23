@@ -36,7 +36,7 @@ async function open(width: number) {
   const 主栏 = width - 220 - 48;
   await page.route("http://dash.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${主栏}px;padding:0 24px;margin-left:220px'></div>` }));
   await page.goto("http://dash.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
-  await page.getByTestId("chan-dash-top").waitFor();
+  await page.getByTestId("chan-dash-top").waitFor({ state: width > 800 ? "visible" : "attached" }); // 窄屏默认收着
   return { page, errors, 右界: 220 + 24 + 主栏 };
 }
 
@@ -111,4 +111,19 @@ it("两种模式的行名（榜单 / 预警）都走 antd Tooltip，本文件不
   expect(源).toContain("<Tooltip title={w.name}><button");
   expect(源).toContain("<Tooltip title={x.name}><span");
   expect(源).toContain("<Tooltip title={w.name}><span");
+});
+
+it("窄屏展开的卡片：离开再回来还展开着（T-0903）", async () => {
+  const { page, errors } = await open(700);
+  const 钮 = page.locator(".chan-fold").first();
+  try {
+    expect(await 钮.getAttribute("aria-expanded")).toBe("false");
+    await 钮.evaluate((e) => (e as HTMLElement).click());
+    await page.reload();
+    await page.addScriptTag({ content: bundle });
+    await 钮.waitFor();
+    expect(await 钮.getAttribute("aria-expanded")).toBe("true");
+    expect(await page.locator(".chan-fold").nth(1).getAttribute("aria-expanded")).toBe("false");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });
