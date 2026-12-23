@@ -7,6 +7,8 @@ import { 设可标已开票 } from "../org-actions";
 import { 结算底价名 } from "@/lib/project/settle-names";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import type { OrgCtx } from "./org-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 
 export default function InvoiceMarkersCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 存, 只看 } = ctx;
@@ -34,8 +36,8 @@ export default function InvoiceMarkersCard({ ctx }: { ctx: OrgCtx }) {
           options={开票选项} />
         {能改 && (
           <Space wrap className="org-save-row">
-            <SaveButton disabled={!开票改了 || 忙("开票")} data-testid="org-invoice-markers-save" 做={() => 存("开票", () => 设可标已开票(开票人))}>保存</SaveButton>
-            <Button data-set-id="org.act.orgtab1" disabled={!开票改了 || 忙("开票")} onClick={() => set开票草稿(null)}>放弃修改</Button>
+            <WhyOff why={!开票改了 && 没改话}><SaveButton disabled={!开票改了 || 忙("开票")} data-testid="org-invoice-markers-save" 做={() => 存("开票", () => 设可标已开票(开票人))}>保存</SaveButton></WhyOff>
+            <WhyOff why={!开票改了 && 没改放弃话}><Button data-set-id="org.act.orgtab1" disabled={!开票改了 || 忙("开票")} onClick={() => set开票草稿(null)}>放弃修改</Button></WhyOff>
           </Space>
         )}
       </Card>

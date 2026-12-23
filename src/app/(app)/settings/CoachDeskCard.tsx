@@ -7,12 +7,13 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { Card, InputNumber, Switch } from "antd";
-import { InfoTip } from "@/components/SchemeC";
+import { InfoTip, WhyOff } from "@/components/SchemeC";
 import SaveButton from "@/components/SaveButton";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import type { 教练台设置概况 } from "@/lib/enterprise/coach-desk-config";
 import { 触发键们, 触发名, 触发说明, 天数最大, 天数最小, type 触发配置, type 触发键 } from "@/lib/enterprise/coach-desk-rules";
 import { 读教练台设置, 设教练台开关, 设教练台触发 } from "./coach-desk-actions";
+import { 没改话 } from "@/lib/disabled-why";
 
 const 好 = (x: unknown): 教练台设置概况 | null => {
   const o = x as 教练台设置概况 | null;
@@ -107,7 +108,7 @@ export default function CoachDeskCard() {
       {错 && <div className="cdc-err" role="alert">{错}</div>}
       {概况.能改 && (
         <div className="cdc-save">
-          <SaveButton disabled={!改了 || !合格} data-testid="coach-desk-save" 做={存}>保存</SaveButton>
+          <WhyOff why={!改了 ? 没改话 : !合格 && "有天数没填对，改对才能保存"}><SaveButton disabled={!改了 || !合格} data-testid="coach-desk-save" 做={存}>保存</SaveButton></WhyOff>
         </div>
       )}
     </Card>

@@ -4,7 +4,7 @@ import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版跳转 } from "@/lib/enterprise/web-paths";
 import { 站内路径 } from "@/lib/safe-next";
-import { 视图只读话, 视图失效话 } from "@/lib/enterprise/view-as-words";
+import { 视图只读话, 视图外部话, 视图失效话 } from "@/lib/enterprise/view-as-words";
 import { 用户头 } from "@/lib/request-log-header";
 import { 视图挡写, 视图票判, 视图票名, 去掉视图票, proxy缓冲上限 } from "@/lib/enterprise/view-as-gate";
 
@@ -88,7 +88,7 @@ export async function proxy(request: NextRequest) {
   if (pathname === "/api" || pathname.startsWith("/api/")) {
     // 切换视图期间只读；带着验不过的视图票也拒（页面还挂着只读横幅，不能悄悄以本人身份写），见 view-as-gate.ts
     const 挡 = await 视图挡写(request, SECRET);
-    if (挡) return NextResponse.json({ error: 挡 === "只读" ? 视图只读话 : 视图失效话 }, { status: 403 });
+    if (挡) return NextResponse.json({ error: 挡 !== "只读" ? 视图失效话 : pathname.startsWith("/api/ai/") ? 视图外部话 : 视图只读话 }, { status: 403 });
     /*
       走到这里 = 带着视图票（matcher 只在带票时把 /api 送进来）但没被挡：开关关着 / 不是企业版时留下的旧票。
       体超过 proxy 缓冲上限的写请求，Next 已经把多出来的截掉了（只留前 10MB），放进路由就是存下一个坏文件：直接拒、删掉旧票，再传一次就不经过这里

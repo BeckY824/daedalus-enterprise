@@ -46,16 +46,19 @@ export async function 本人传的附件(me: 谁, ids: string[]): Promise<Map<st
   return new Map([...全].map(([id, 们]) => [id, 附件名公海码(们.filter((a) => a.传的人 === me.id), true)]));
 }
 
-/** 客户自己照常看得到、只是某个项目在别线公海（客户页汇总）：那几条别人写的收起，本人写的打码、附件只留自己传的；别的行原样 */
-export async function 汇总按档收(me: 谁 | undefined, rows: FollowUpRow[], customerId: string): Promise<FollowUpRow[]> {
-  const 行们 = rows.map((r) => ({ id: r.id, ownerId: r.ownerId ?? null, customerId }));
-  const 档 = me ? await 别线沟通给看(me, 行们) : null;
-  if (!档?.size) return rows; // 绝大多数客户到这里为止，只多一句
+/**
+ * 客户自己照常看得到时（客户页汇总、翻页、重读），按档收那几条：本人回避期内的收起（T-0804）；项目在别线公海的，别人写的收起，本人写的打码、附件只留自己传的；别的行原样。
+ * 记在哪 = 沟通不是记在这位客户名下的（关联项目带进来的），按它自己的客户判；没收回 同 沟通给看档
+ */
+export async function 汇总按档收(me: 谁 | undefined, rows: FollowUpRow[], customerId: string, 记在哪?: ReadonlyMap<string, string>, 没收回 = false): Promise<FollowUpRow[]> {
+  const 行们 = rows.map((r) => ({ id: r.id, ownerId: r.ownerId ?? null, customerId: 记在哪?.get(r.id) ?? customerId }));
+  const 档 = me ? await 别线沟通给看(me, 行们, undefined, { 没收回 }) : null;
+  if (!档?.size) return rows; // 绝大多数客户到这里为止
   return rows.map((r) => {
     const g = 档.get(r.id);
-    if (!me || !g?.别线) return r;
+    if (!me || !g) return r;
     const 话 = 收起话(g);
-    if (话) return { ...去联系人(r), title: "", content: 话, 附件: undefined };
+    if (话) return { ...去联系人(r), title: "", content: 话, 附件: undefined, 本人可改到: undefined };
     return { ...r, title: 公海文字打码(r.title, true), content: 公海文字打码(r.content, true), participants: 公海文字打码(r.participants, true), sourceText: 公海文字打码(r.sourceText, true), ...(r.附件 ? { 附件: 附件名公海码(r.附件.filter((a) => a.传的人 === me.id).map(({ 可删: _, 删截止: __, ...a }) => a), true) } : {}) }; // 项目在别线公海，删附件接口不放，不给删除钮
   });
 }

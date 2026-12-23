@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Button, Modal, Select } from "antd";
-import { SchemeAct, SchemeBar, SchemeChip } from "@/components/SchemeC";
+import { SchemeAct, SchemeBar, SchemeChip, 说明脚 } from "@/components/SchemeC";
 import { LinkPending } from "@/components/NavProgress";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 交接涉及客户总数, 一笔涉及客户数 } from "./handover-total";
@@ -222,7 +222,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
       {/* 条线总管理撤回理由框：点了「撤回」才取这块（速度闸门，客户列表首屏不带） */}
       {线撤 ? <线撤框 行={线撤} 忙={忙 === 线撤.id} 错={错[线撤.id]} 办={(理由) => 办(线撤, "撤回", 理由)} 关={() => set线撤(null)} /> : null}
       <Modal open={!!改} title="改接手人" okText="改" cancelText="取消" onCancel={() => { set改(null); set改错(""); }} onOk={改成}
-        okButtonProps={{ disabled: !新, loading: !!改 && 忙 === 改.id }} destroyOnHidden>
+        footer={说明脚(!新 && "先选新接手人")} okButtonProps={{ disabled: !新, loading: !!改 && 忙 === 改.id }} destroyOnHidden>
         <p>{改?.kind === "离职" ? "这笔离职交接" : "移交申请"}改给另一位，等新接手人确认；原接手人「{改?.给}」不用再确认。</p>
         <Select showSearch optionFilterProp="label" style={{ width: "100%" }} placeholder="选新接手人" value={新} onChange={set新} loading={同线.载入}
           options={候选.filter((u) => u.id !== 改?.接手人id && (改?.kind === "离职" || u.id !== 我) && (!同线.可选 || 同线.可选.includes(u.id))).map((u) => (暂停话们?.[u.id] ? { value: u.id, label: `${u.name}（${暂停话们[u.id]}）`, disabled: true } : { value: u.id, label: u.name }))} />

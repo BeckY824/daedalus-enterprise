@@ -32,7 +32,7 @@ import UserAvatar from "@/components/UserAvatar";
 import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import ResearchRun, { ResearchPick } from "@/components/research/ResearchRun";
 import ResearchPerson from "@/components/research/ResearchPerson";
-import TurnMenu, { 有表格 } from "./TurnMenu";
+import TurnMenu, { 有表格 } from "./TurnMenu"; import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 
 // 后发照片那张「存到刚建的客户名下」卡（11-01 速度闸门）：AI 面板每一页都在，用到时才去拿
 const PhotoSaveCard = dynamic(() => import("@/components/PhotoSaveCard"), { ssr: false });
@@ -498,12 +498,12 @@ export default function TurnView({
               </button>
             </Tooltip>
           )}
-          <Tooltip title="重新回答">
+          <WhyOff why={AI已用完 && AI用完话}><Tooltip title="重新回答">
             <button type="button" className="cli-ic" aria-label="重新回答" disabled={AI已用完} onClick={重答}>
               <ReloadOutlined />
               <AiCost />
             </button>
-          </Tooltip>
+          </Tooltip></WhyOff>
           <TurnMenu 根={ref} 问句={turn.question} 表格={有表格(answer?.text ?? text)} on移除={() => set移走中(true)} />
           <span className="cli-bar-t">{whenLabel(turn.at)}</span>
         </div>
@@ -587,7 +587,7 @@ function DraftButton({ id, disabled, 短名 }: { id: string; disabled: boolean; 
   const job = useJob<string>(草稿键("wakeup", id));
   const 在起 = job?.status === "loading";
   return (
-    <button
+    <WhyOff why={!在起 && disabled && AI用完话}><button
       type="button"
       className={短名 ? "cli-link cli-inv-draft" : "cli-link"}
       aria-label={短名 ? `起草跟进话术：${短名}` : undefined}
@@ -596,7 +596,7 @@ function DraftButton({ id, disabled, 短名 }: { id: string; disabled: boolean; 
     >
       {在起 ? "起草中…" : 短名 ? "起草" : "起草跟进话术"}
       {!在起 && <AiCost />}
-    </button>
+    </button></WhyOff>
   );
 }
 

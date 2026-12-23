@@ -6,7 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
-import { 记沟通卡称呼, 签出卡项目 } from "@/lib/enterprise/own-project-follow";
+import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/enterprise/own-project-follow";
 import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
 import { 合同金额说明, 已开票金额说明 } from "./query-contract-note";
 import { 状态条件换值, 状态现名 } from "./status-dict-names";
@@ -80,7 +80,7 @@ import { statusLabel, 外贸精简 } from "../business-config";
 import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
 import { 公海打码文字, 号码型名打码, 名字数字串 } from "../pool-phone-mask";
 import { 公海客户先领取说 } from "../enterprise/pool-customer-guard";
-import { 别线公海只给名, 别线内容不显示, 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 开AI口, 别线项目不算说明 } from "../enterprise/pool-line-gate"; import { 项目不在公海 } from "../project/pool-cond"; import { 别线沟通给看, 收起话, 沟通给看档 } from "../enterprise/pool-line-scope"; import { AI可读沟通, 别线计划们, 别线项目说明, 排掉遮主题的计划, 排掉这些行 } from "../enterprise/pool-line-ai"; import { 列项目只按名字, 查项目只按名字, 项目名关键词条件 } from "./pool-line-filter";
+import { 别线公海只给名, 别线内容不显示, 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 开AI口, 别线项目不算说明 } from "../enterprise/pool-line-gate"; import { 项目不在公海 } from "../project/pool-cond"; import { 别线沟通给看, 收起话, 沟通给看档 } from "../enterprise/pool-line-scope"; import { 冷却内容不显示, 要判回避 } from "../enterprise/cooldown-talk-hide"; import { AI可读沟通, 别线计划们, 别线项目说明, 排掉遮主题的计划, 排掉这些行 } from "../enterprise/pool-line-ai"; import { 列项目只按名字, 查项目只按名字, 项目名关键词条件 } from "./pool-line-filter";
 import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name";
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
@@ -531,7 +531,7 @@ export const TOOLS: Tool[] = [
       const 字C = <T extends string | null | undefined>(v: T): T => (c.pool && v ? (公海打码文字(v) as T) : v);
       // 自由文本（备注、沟通、转写、任务、计划、下一步）里写的号码也按公海码打；名字整串是号码的另走公海名打码
       const 文C = (v: string): string => 公海文字打码(v, !!c.pool);
-      const 不给条 = await 口.沟通遮了几条(c.id, 可见跟进), 别线计划 = await 别线计划们(我, c.plans); // 同事的计划不给；留下的别线沟通是自己写的，号码打码（T-0803）
+      const 不给条 = await 口.沟通遮了几条(c.id, 可见跟进), 别线计划 = await 别线计划们(我, c.plans), 取到条 = c.followUps.length; // 同事的计划不给；留下的别线沟通是自己写的，号码打码（T-0803）
       c.followUps = await AI可读沟通(我, c.followUps, c.id); c.plans = c.plans.filter((p) => !别线计划.has(p.id));
       const offset = ctx.recordOffset;
       const records: BriefRecord[] = c.followUps.map((f, i) => ({ n: offset + i + 1, id: f.id, date: dayjs(f.occurredAt).format("MM-DD"), label: FOLLOW_TYPE_MAP[f.type]?.label ?? f.type, excerpt: 文C(f.source?.text ?? f.content).slice(0, 160) }));
@@ -596,7 +596,7 @@ export const TOOLS: Tool[] = [
         contacts: c.contacts.map((p) => `${p.name}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号C(p.phone)}`, p.wechat && `微信 ${字C(p.wechat)}`, p.email && `邮箱 ${字C(p.email)}`].filter(Boolean).join("、") || "没留联系方式"}`),
         openTasks: c.tasks.map((t) => `${文C(t.title)}${t.dueAt ? `（${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`),
         nextPlan: c.plans[0] ? `${dayjs(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn)).format(c.plans[0].plannedOn ? "MM-DD" : "MM-DD HH:mm")} ${c.plans[0].method}：${文C(c.plans[0].subject)}` : null,
-        timeline: timeline || (不给条 ? "" : "（从未跟进过）"), ...(不给条 ? { 沟通说明: `另有 ${不给条} 条跟进记在别业务线的公海项目上，内容不显示；不是没跟进过` } : {}),
+        timeline: timeline || (不给条 || 取到条 ? "" : "（从未跟进过）"), ...(取到条 > c.followUps.length ? { 回避说明: `另有 ${取到条 - c.followUps.length} 条跟进：${冷却内容不显示}；不是没跟进过` } : {}), ...(不给条 ? { 沟通说明: `另有 ${不给条} 条跟进记在别业务线的公海项目上，内容不显示；不是没跟进过` } : {}),
         ...(只用项目 ? { 项目: [...项目, ...只名的.map((p) => ({ id: p.id, 名称: 公海名打码(p.name, true), 说明: 别线项目说明 }))], ...(项目行.length > 项目最多 ? { 项目说明: `只列最近动过的 ${项目最多} 个，更早的用 list_projects 按客户名查` } : {}) } : {}),
       };
       return {
@@ -1210,7 +1210,7 @@ export const TOOLS: Tool[] = [
             类型: FOLLOW_TYPE_MAP[f.type]?.label ?? f.type,
             跟进人: f.owner?.name ?? null,
             // 截断：搜索给的是线索，要读全文再去 get_customer
-            内容: 公海文字打码(f.content, !!给看.get(f.id)?.打码).slice(0, 200),
+            内容: 收起话(给看.get(f.id)) ?? 公海文字打码(f.content, !!给看.get(f.id)?.打码).slice(0, 200),
           })),
         },
       };
@@ -1277,7 +1277,7 @@ export const TOOLS: Tool[] = [
         return { summary: "电话对你不可见", data: { error: "你的字段权限里电话是隐藏的，不能按电话筛选、排序或分组。换别的字段查。" } };
 
       // 痛点标注、合同状态按字段权限可能是「藏」：结果里不给，也不能拿来筛、排、分组（同电话）
-      const 藏列 = new Set<string>();
+      const 藏列 = new Set<string>(); if (规格.表 === "跟进记录" && 规格.分组 && ["title", "content"].includes(认字段("跟进记录", 规格.分组, ctx.b).列) && (await 要判回避(await 读我(ctx.userId)))) return { summary: "沟通的标题、内容不能用来分组", data: { error: "沟通的标题、内容不能用来分组。换类型、状态、沟通方式、记录人分组，或直接列出明细。" } }; // 分组的键就是原文，会带出回避期内收起的（T-0804）
       if (规格.表 === "项目") {
         const 级别 = await 字段权限of(ctx.userId);
         if (级别("痛点标注") === "藏") 藏列.add("painPoints");
@@ -1512,7 +1512,7 @@ export const TOOLS: Tool[] = [
         ...(挂项目 ? { project: { select: { name: true } } } : {}),
         ...(规格.表 === "项目" ? { customerId: true, customer: { select: 显名列 } } : {}),
         // 联系人要认所属客户在不在公海（下面电话、微信、邮箱按公海打码）；输出时 customerId 这一列本来就滤掉
-        ...(客户子表们.has(规格.表) ? { customerId: true } : {}),
+        ...(客户子表们.has(规格.表) ? { customerId: true } : {}), ...(规格.表 === "跟进记录" ? { ownerId: true } : {}),
       };
       const 主键 = 表定义.主键 ?? "id";
       // 财务管理开着、查项目表：每行另算订单金额 / 订单币种 / 金额来源（和上面的合计、list_projects 同一取法），要多取订单展示金额用的几列；算完把不在字段表里的几列去掉。关着一字不变
@@ -1590,11 +1590,11 @@ export const TOOLS: Tool[] = [
       const 字段型 = new Map(Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>).map((f) => [f.列, f.型]));
       const 名字列 = new Set(["name", "shortName", "position"]);
       const 打文字 = (r: Record<string, unknown>, k: string, x: unknown) =>
-        typeof x === "string" && 字段型.get(k) === "文本" && !名字列.has(k) && (行在公海(r) || 打码沟通.has(String(r.id))) ? 公海文字打码(x, true) : x;
+        typeof x === "string" && 字段型.get(k) === "文本" && !名字列.has(k) && (行在公海(r) || 打码沟通?.get(String(r.id))?.打码) ? 公海文字打码(x, true) : x;
       // 开关「公海按业务线」开着：别线公海客户名下的联系人 / 跟进等行整行不回，客户表的行只留名字（P-公海-21）；关着 = 空集
       const 别线们 = 在公海们.size ? await 别线公海只给名(ctx.userId, [...在公海们]) : new Set<string>();
       const 只名的 = 只按名字 && !教练.叠.length ? await 口.别线项目名({ AND: (compiled.where.AND as Prisma.ProjectWhereInput[]).slice(0, 规格.条件.length) }, 规格.取, 交接挡) : []; // 编译时用户给的条件排在最前（T-0803）
-      const 打码沟通 = 规格.表 === "跟进记录" ? await 别线沟通给看(await 读我(ctx.userId), rows.map((r) => ({ id: String(r.id), ownerId: ctx.userId, customerId: String(r.customerId) }))) : new Map<string, unknown>(); // 留下的别线行都是自己写的：号码打码
+      const 打码沟通 = 规格.表 === "跟进记录" ? await 别线沟通给看(await 读我(ctx.userId), rows.map((r) => ({ id: String(r.id), ownerId: String(r.ownerId), customerId: String(r.customerId) }))) : null; // 别线的打码、回避期内自己写的收起（T-0804）
       const 遮计划 = 规格.表 === "跟进计划" ? await 别线计划们(await 读我(ctx.userId), rows.map((r) => ({ id: String(r.id) }))) : new Set<string>(); // 同事挂在别线公海项目上的计划，主题不给
       const 行别线 = (r: Record<string, unknown>) => 别线们.has(String(规格.表 === "客户" ? r[主键] : r.customerId));
       const 只给名列 = new Set([主键, "name", "shortName", "customerNo"]);
@@ -1605,7 +1605,7 @@ export const TOOLS: Tool[] = [
         Object.fromEntries(
           Object.entries(r).filter(([k]) => !内部日历列.includes(k) && k !== "customerId" && !(规格.表 === "项目" && 行别线(r) && !项目只给名列.has(k))).map(([k, v]) => [
             k === "project" ? "所属项目" : k === "customer" ? "所属客户" : 中文[k] ?? k,
-            k === "subject" && 遮计划.has(String(r.id)) ? 别线内容不显示 : k === "project" ? 公海名打码((v as { name: string } | null)?.name ?? null, 行在公海(r))
+            k === "subject" && 遮计划.has(String(r.id)) ? 别线内容不显示 : (k === "title" || k === "content") && 收起话(打码沟通?.get(String(r.id))) ? (k === "title" ? "" : 收起话(打码沟通?.get(String(r.id)))) : k === "project" ? 公海名打码((v as { name: string } | null)?.name ?? null, 行在公海(r))
               : k === "customer" ? (露(r) ? (v ? 公海名打码(客户显名(v as Parameters<typeof 客户显名>[0]), 行在公海(r)) : null) : "（客户对你不可见）")
               : (k === "name" || k === "shortName") && typeof v === "string" ? 公海名打码(v, 行在公海(r))
               : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 公海脱敏(脱敏客户(ctx, String(规格.表 === "客户" ? r[主键] : r.customerId ?? "")), 行在公海(r))(v) : (k === "wechat" || k === "email") && typeof v === "string" && 行在公海(r) ? 公海打码文字(v) : 打文字(r, k, 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v))),
@@ -1756,7 +1756,7 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
       if (!r0.ok) return { summary: `建议不合法：${r0.error}`, data: { error: r0.error } };
       // 新线索卡：有国家 / 城市、模型没说填到哪 = 默认勾客户所在区域（外国城市同中国城市，11-18）
       const r = { ...r0, proposal: 默认填到客户(r0.proposal) };
-      ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值 } : {}), ...(kind === "add_followup" && ctx.b.projectMode === true ? await 签出卡项目(ctx.userId, c.id) : {}) });
+      ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值 } : {}), ...(kind === "add_followup" && ctx.b.projectMode === true ? await 签出卡项目(ctx.userId, c.id) : {}), ...(await 签出卡负责(ctx.userId, [], [c.id])) });
       const miss = missingFields(r.proposal, ctx.b);
       return {
         summary: `建议：${describeProposal(r.proposal, ctx.b.customer, undefined, ctx.b)}${miss.length ? `（还差 ${miss.join("、")}）` : ""}`,

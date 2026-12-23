@@ -11,7 +11,7 @@ import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
-import { 本人限时可改of, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm";
+import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
 import { revalidatePath } from "next/cache";
@@ -1633,17 +1633,17 @@ async function 项目上的沟通(projectId: string, followUpId: string, 本人?
   const 挂 = await prisma.followUpProject.findUnique({ where: { followUpId }, select: { projectId: true } });
   if (!挂 || 挂.projectId !== projectId) return { ok: false as const, error: "这条沟通不在这个项目上了，刷新看看" };
   const f = await prisma.followUp.findUnique({ where: { id: followUpId } });
-  // 只负责项目、看不到客户的人改自己 30 分钟内记的那条（T-0808）：限定层读不到，按「本人记、挂在自己负责的项目上」再认；saveFollowUp 里 本人限时改挡 再核
+  // 只负责项目、看不到客户的人改自己记的那条（T-0808）：限定层读不到，按「本人记、挂在自己负责的项目上」再认；30 分钟过没过由 saveFollowUp 里 本人限时改挡 核，过了说过了、不说不在了（T-0821）
   if (!f && 本人) {
     const 我的 = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, ownerId: 本人.id, deletedAt: null } }));
-    if (我的 && 本人限时可改of(本人, 我的) && (await 自己负责的项目(本人, 我的.customerId, projectId))) return { ok: true as const, f: 我的 };
+    if (我的 && (await 自己负责的项目(本人, 我的.customerId, projectId))) return { ok: true as const, f: 我的 };
   }
   if (!f) return { ok: false as const, error: "这条沟通已经不在了（可能在别处删了），刷新看看" };
   const c = await prisma.customer.findUnique({ where: { id: f.customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
   if (!c) return { ok: false as const, error: "这位客户已经不在了，刷新看看" };
   const 只读档 = await 只读客户(defaultClient, c);
   // 改（给了 本人）：自己 30 分钟内记的这条，客户对我只读（项目组员）也先放过去，saveFollowUp 里 本人限时改挡 再核（11-19）
-  if (只读档 === "全" && !(本人 && 企业版() && 本人限时可改of(本人, f))) return { ok: false as const, error: await 只读话(defaultClient) };
+  const 我记 = 本人 && 企业版() ? 本人 : null; if (只读档 === "全" && !(我记 && 本人限时可改of(我记, f))) return { ok: false as const, error: 我记 && (await 本人过时了(我记, f)) ? 本人改沟通过时话 : await 只读话(defaultClient) };
   if (只读档 === "加跟进") return { ok: false as const, error: "这是同事的客户：只能新加沟通，改、删已有的请找负责人" };
   return { ok: true as const, f };
 }
@@ -1671,7 +1671,7 @@ export async function 改项目沟通(projectId: string, followUpId: string, inp
     if (!(await 开着())) return 没开;
     if (!企业版()) return { ok: false as const, error: "在项目上改沟通是企业版的功能，请去客户页改" };
     if (!input || typeof input !== "object") return { ok: false as const, error: "沟通信息格式不正确" };
-    const 查 = await 项目上的沟通(projectId, followUpId, me);
+    await 视图写拦("FollowUp.update"); const 查 = await 项目上的沟通(projectId, followUpId, me); // 切换视图先说只读，不去认这条在不在（T-0821）
     if (!查.ok) return 查;
     const f = 查.f;
     // 下一步跟着改（11-19）：带了才核填得对不对（核不过整次拒，同记的时候）；能不能跟着改放进存沟通的事务里再判（低-6）
@@ -1811,7 +1811,7 @@ export async function 删项目沟通(projectId: string, followUpId: string) {
     await requireUser();
     if (!(await 开着())) return 没开;
     if (!企业版()) return { ok: false as const, error: "在项目上删沟通是企业版的功能，请去客户页删" };
-    const 查 = await 项目上的沟通(projectId, followUpId);
+    await 视图写拦("FollowUp.update"); const 查 = await 项目上的沟通(projectId, followUpId);
     if (!查.ok) return 查;
     const r = await deleteFollowUp(followUpId, 查.f.customerId);
     if (!r.ok) return r;

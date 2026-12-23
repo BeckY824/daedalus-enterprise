@@ -35,6 +35,7 @@ async function 造项目(客户: string, 负责人: string, 补: Record<string, 
 }
 async function 记(人: string, 客户: string, 项目: string | null, 文: string, 无效 = false) {
   const f = await prisma.followUp.create({ data: {
+    createdAt: 前(200 * 天), // 都是放回以前写的（只收放回那一刻之前写的，T-0804）
     type: "PHONE", title: `题${文}`, content: 文, customerId: 客户, ownerId: 人, occurredAt: 前(时 + ++序 * 1000),
     ...(项目 ? { projectNode: { create: { projectId: 项目, node: "潜客培育" } } } : {}),
     ...(无效 ? { invalid: { create: { reason: "太短" } } } : {}),

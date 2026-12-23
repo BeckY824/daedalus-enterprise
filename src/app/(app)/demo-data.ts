@@ -1,5 +1,6 @@
 "use server";
 
+import { 分片 } from "@/lib/sql-chunk";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -119,6 +120,9 @@ export async function 清除演示数据(): Promise<{ ok: true } | { ok: false; 
   await prisma.customer.deleteMany();
   await prisma.channel.deleteMany();
   // 演示数据造的那几个同事。只删这一批：真实同事的邮箱不会长这样
+  // 他们的界面偏好（T-0289）不挂外键，先跟着清；真实同事的留着
+  const 演示同事 = await prisma.user.findMany({ where: { email: { endsWith: "@qiming.local" } }, select: { id: true } });
+  for (const 段 of 分片(演示同事.map((u) => u.id))) await prisma.userPref.deleteMany({ where: { userId: { in: 段 } } });
   await prisma.user.deleteMany({ where: { email: { endsWith: "@qiming.local" } } });
   await prisma.setting.delete({ where: { key: 标记 } });
   // 导入记录也清（排查 D7）：它们指着的客户刚被删光，导入页还挂着「撤销」按钮，点了也没意义

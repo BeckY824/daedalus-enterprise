@@ -41,6 +41,7 @@ import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { getCurrentUser } from "@/lib/auth";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 视图只读话, 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 视图票, 签视图票, 当前视图, 等拦下留痕, 忘掉拦下留痕 } from "@/lib/enterprise/view-as";
 import { 读视图名单, 有切换视图 } from "@/lib/enterprise/view-as-menu";
 import { 视图挡写 } from "@/lib/enterprise/view-as-gate";
@@ -591,6 +592,15 @@ describe("视图票失效（过期、上线前签的没绑会话的旧票、退�
     expect(罐.票.has(视图票)).toBe(false);
     忘掉企业版范围();
     await prisma.customer.update({ where: { id: 物.客户 }, data: { remark: "退出后照常写" } });
+  });
+  it("票有效时被挡：/api/ai/ 下的说不能调 AI，其他 /api 说只读不能改（T-0821）", async () => {
+    罐.票.clear();
+    罐.票.set("crm_session", await 签会话(人.总管));
+    罐.票.set(视图票, await 签视图票(人.总管, 人.甲));
+    for (const [址, 话] of [["/api/ai/stream", 视图外部话], ["/api/ai/meter", 视图外部话], ["/api/attachments", 视图只读话], ["/api/aixx", 视图只读话]] as const) {
+      const r = await 过proxy("POST", 址);
+      expect([r.status, await r.json()], 址).toEqual([403, { error: 话 }]);
+    }
   });
 });
 

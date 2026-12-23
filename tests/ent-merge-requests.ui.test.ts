@@ -170,7 +170,7 @@ it("只读管理员 / 切换视图在看别人：列表照常显示，同意、�
       for (const id of ["merge-request-agree", "merge-request-reject", "merge-request-withdraw"]) {
         const 钮 = 见(page, id).first();
         expect(await 钮.isDisabled()).toBe(true);
-        expect(await 钮.evaluate((e) => e.closest(".mrq-ro")?.getAttribute("title"))).toBe(话);
+        expect(await 钮.evaluate((e) => e.closest(".mrq-ro")?.getAttribute("aria-description"))).toBe(话);
       }
       await page.locator(".mrq-ro").first().click({ force: true });
       expect(await 框(page).count()).toBe(0);

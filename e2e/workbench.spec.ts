@@ -211,6 +211,7 @@ test("客户列表：空库时不摆筛选栏，主动作还在原位", async ({
 
 test("客户列表：默认只摆七列（企业版项目模式十一列），其余在「列」里", async ({ page }) => {
   const p = 连库();
+  await p.userPref.deleteMany(); // 列跟账号走（T-0289），重跑时上一遍勾过的先清掉
   await 造模拟数据(p);
   await p.$disconnect();
 

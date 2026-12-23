@@ -81,7 +81,7 @@ for (const width of [390, 1280]) {
     try {
       const 卡 = page.locator(".ant-card").first();
       const 全给 = 卡.getByRole("button", { name: /^全部交给/ });
-      const 选框 = 全给.locator("xpath=..").locator(".ant-select");
+      const 选框 = 全给.locator("xpath=ancestor::*[.//*[contains(concat(' ', normalize-space(@class), ' '), ' ant-select ')]][1]").locator(".ant-select");
       await 选框.click();
       const 灰 = page.locator(".ant-select-dropdown:visible .ant-select-item-option-disabled");
       await expect.poll(() => 灰.count()).toBe(1);

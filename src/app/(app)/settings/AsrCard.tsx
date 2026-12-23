@@ -6,6 +6,7 @@ import { useSettingsNote } from "./InlineNote";
 import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败 } from "./asr-actions";
 import type { 转写设置概况 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 录音目录上限字节, 草稿保留天, 音频保留天 } from "@/lib/enterprise/coach-rec";
+import { WhyOff } from "@/components/SchemeC";
 
 const 读GB = (字节: number) => (字节 >= 1024 ** 3 ? `${(字节 / 1024 ** 3).toFixed(1)}GB` : `${Math.round(字节 / 1024 ** 2)}MB`);
 
@@ -90,16 +91,15 @@ export default function AsrCard() {
         <dd data-testid="asr-failed">
           {概况.转写失败} 条
           {概况.转写失败 > 0 && 概况.能改 && (
-            <Button
+            <WhyOff why={!概况.开 ? "录音点评还没打开" : !齐了 && "密钥、ffmpeg 都好了才能重试"}><Button data-set-id="asr.retry"
               size="small"
               className="asr-retry"
               loading={忙 === "重试"}
               disabled={!齐了 || !概况.开}
-              title={!概况.开 ? "录音点评还没打开" : !齐了 ? "密钥、ffmpeg 都好了才能重试" : undefined}
               onClick={() => void 包("重试", () => 重试转写失败(), (r) => { set概况(r.概况); 就地.success(`${r.重试了 ? `已重新交给转写 ${r.重试了} 条` : "这些刚好变了，没有要重试的"}${r.跳过 ? `，跳过 ${r.跳过} 条（项目已不在或录的人不能再动）` : ""}`); })}
             >
               重试失败的{概况.转写失败 > 20 ? "（一次 20 条）" : ""}
-            </Button>
+            </Button></WhyOff>
           )}
         </dd>
       </dl>
@@ -116,14 +116,13 @@ export default function AsrCard() {
         />
         <span className="mcp-hint">「测试连接」里签名地址那条不通时（腾讯云取不了这台服务器的地址），改成切段提交。</span>
       </div>
-      <Button data-set-id="asr.test"
+      <WhyOff why={!概况.能改 ? "只有系统管理员能测" : !齐了 && "密钥、ffmpeg 都好了才能测"}><Button data-set-id="asr.test"
         onClick={() => void 包("测", () => 测转写连接(), (r) => { set概况(r.概况); 就地.success("测完了，结果在下面"); })}
         loading={忙 === "测"}
         disabled={!概况.能改 || !齐了}
-        title={!齐了 ? "密钥、ffmpeg 都好了才能测" : undefined}
       >
         测试连接
-      </Button>
+      </Button></WhyOff>
       <span className="mcp-hint asr-test-hint">用一段 3 秒的样例音频（不是业务数据）走两条路各交一次，最多等 45 秒</span>
       {上次 && (
         <div className="asr-last" data-testid="asr-last-test">

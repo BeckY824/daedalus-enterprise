@@ -13,6 +13,8 @@ import { useCountConfirm } from "../use-count-confirm";
 import { dayjs } from "@/lib/utils";
 import type { 时限范围 } from "@/lib/enterprise/edit-perm-table";
 import { 结果, 节点们, 默认天数, 含后售注 } from "./project-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 /**
  * 超时回收（企业版组织规则，默认关）：线索、商机阶段按节点设最长处理天数，超过还没跟进的项目自动回到项目公海、负责人收到提醒。
@@ -146,7 +148,7 @@ export default function TimeoutCard({
         </div>
       ))}
       {节点.some(能改) && (
-        <Button data-set-id="project.act.projectsettingstab2" type="primary" style={{ marginTop: 4 }} disabled={忙 || !改了} onClick={() => void 确认后存({ 超时回收: { 节点天数: 天数, 外贸节点天数: 外贸天数 } }, "已保存")}>保存</Button>
+        <WhyOff why={!改了 && 没改话}><Button data-set-id="project.act.projectsettingstab2" type="primary" style={{ marginTop: 4 }} disabled={忙 || !改了} onClick={() => void 确认后存({ 超时回收: { 节点天数: 天数, 外贸节点天数: 外贸天数 } }, "已保存")}>保存</Button></WhyOff>
       )}
     </Card>
   );

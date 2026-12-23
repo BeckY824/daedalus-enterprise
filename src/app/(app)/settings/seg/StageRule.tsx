@@ -12,6 +12,8 @@ import NurtureHidePanel from "../NurtureHidePanel";
 import { 企业版字典, 字典of, 出口叫法上限 } from "@/lib/project/stage-dict";
 import { 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 存法, 结果 } from "./project-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 const 推进权限说明: Record<推进权限, string> = {
   负责人可推: "负责人自己、系统管理员能往前推（直属上级只看、只转让）",
@@ -114,7 +116,7 @@ export default function StageRuleCard({
           </div>
         ))}
       </div>
-      {!挡 && <SaveButton type="default" className="org-len-save" disabled={忙 || !上限改了} 做={存上限}>保存字数上限</SaveButton>}
+      {!挡 && <WhyOff why={!上限改了 && 没改话}><SaveButton type="default" className="org-len-save" disabled={忙 || !上限改了} 做={存上限}>保存字数上限</SaveButton></WhyOff>}
       <div style={{ fontWeight: 500, marginBottom: 8 }}>结束状态叫法<span style={{ color: "var(--text-muted)", fontWeight: 400 }}>（空着 = 用默认；只换说法，已经定了结果的项目不变）</span></div>
       {阶段们.map((s) => {
         const [成, 没成] = 企业版字典.出口们[s];
@@ -140,7 +142,7 @@ export default function StageRuleCard({
           </div>
         );
       })}
-      {!挡 && <SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={存叫法}>保存叫法</SaveButton>}
+      {!挡 && <WhyOff why={!改了 && 没改话}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={存叫法}>保存叫法</SaveButton></WhyOff>}
     </Card>
   );
 }

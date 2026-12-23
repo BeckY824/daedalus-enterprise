@@ -8,6 +8,8 @@ import { 上限最大, 是不限, 到上限的人数, type 组织规则 } from "
 import { useCountConfirm } from "../use-count-confirm";
 import SaveButton from "@/components/SaveButton";
 import { 存法, 结果 } from "./project-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 /**
  * 项目持有上限（企业版组织规则，默认关）：开了以后每人手上线索 / 商机阶段的项目到了上限，就领不了公海、也不能再被指派。
@@ -72,7 +74,7 @@ export default function HoldCapCard({
             </div>
           ))}
           {!挡 && (
-            <SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了 || 默认 === null} 做={保存}>保存</SaveButton>
+            <WhyOff why={!改了 ? 没改话 : 默认 === null && "先填默认每人最多几个"}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了 || 默认 === null} 做={保存}>保存</SaveButton></WhyOff>
           )}
         </>
       )}

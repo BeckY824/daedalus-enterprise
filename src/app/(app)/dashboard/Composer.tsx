@@ -41,7 +41,7 @@ import ComposerPlus from "./ComposerPlus";
 import { useNarrow } from "@/lib/roster";
 import { 加引用, 引用事件 } from "./TurnMenu";
 import type { Suggestion } from "./HomeChat";
-import type { 这一屏 } from "./useHomeTurns";
+import type { 这一屏 } from "./useHomeTurns"; import { AI用完话 } from "@/lib/disabled-why";
 
 /*
   导入抽屉不进首页的包：它连着切分、核对、撤销一整套，大多数人打开首页并不粘东西。
@@ -567,7 +567,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
               on指命令={setCmdIdx}
             />
           }
-          发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} 等价目={等价目} 已排队={待背调 && q.trim().length > 0} on发={(排队) => submit(q, { queue: 排队 })} />}
+          发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} 灰因={!q.trim() ? "先写要问的，才能发" : 背调模式 ? "背调这会儿发不了，看输入框下面那行说明" : AI用完话} 等价目={等价目} 已排队={待背调 && q.trim().length > 0} on发={(排队) => submit(q, { queue: 排队 })} />}
           onKeyDown={(e) =>
             按键(e, { q, setQ, cmdMatches, cmdIdx, setCmdIdx, showCmds, 摆建议, suggestions, suggIdx, setSuggIdx, 提示粘贴: 粘.提示粘贴, 收起提示: () => 粘.set提示粘贴(null), 在跑: running != null, stop, 问这条, submit })
           }

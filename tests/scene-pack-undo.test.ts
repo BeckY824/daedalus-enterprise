@@ -319,6 +319,41 @@ describe("每人限额关着：「不设配额」按库里存的值算", () => {
     expect(r.成功.map((x) => x.键)).toContain("cap:lead-quota");
     expect(r.失败.map((x) => x.键)).toEqual(["no_quota"]);
     expect(r.失败[0].错).toContain("按旧配额限人");
+    expect(r.error).toContain("按旧配额限人"); // 界面只摆 error，不摆逐项的错（T-0821）
+  });
+  const 套上协同 = async () => {
+    const p = await 预("协同");
+    expect(await 应用场景包("协同", p.指纹, "协同")).toMatchObject({ ok: true });
+    const u = await 预览撤回场景包();
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    return u.预览.指纹;
+  };
+  it("T-0821：撤回时限额没关成（线索分配本来就开着）：「不设配额」写回开、两项都记失败，留在快照里，再撤一次撤得完", async () => {
+    await 写("enterprise.rule.lead_assign", true);
+    const 纹 = await 套上协同();
+    mocks.关不回 = true;
+    const r = await 撤回场景包(纹, "撤回").finally(() => { mocks.关不回 = false; });
+    expect([await 开着("lead-quota"), await 存的(), r.error]).toEqual([true, "true", "有 2 项没写成，已写成的不回滚"]);
+    expect(r.ok).toBe(false);
+    expect(r.失败.map((x) => x.键).sort()).toEqual(["cap:lead-quota", "no_quota"]);
+    expect(r.成功.map((x) => x.键)).not.toContain("no_quota");
+    expect((await 读撤回快照())!.项.map((x) => x.键).sort()).toEqual(["cap:lead-quota", "no_quota"]);
+    const 再 = await 预览撤回场景包();
+    if (!再.ok || !再.有) throw new Error("应还能撤");
+    expect(await 撤回场景包(再.预览.指纹, "撤回")).toMatchObject({ ok: true, 失败: [] });
+    expect([await 开着("lead-quota"), await 存的()]).toEqual([false, "false"]);
+  });
+  it("T-0821：撤回时限额没关成、「不设配额」也写不回（线索分配已先还原成关，拒写）：error 里说清现在按旧配额限人，再撤一次撤得完", async () => {
+    const 纹 = await 套上协同();
+    mocks.关不回 = true;
+    const r = await 撤回场景包(纹, "撤回").finally(() => { mocks.关不回 = false; });
+    expect([await 开着("lead-quota"), await 存的()]).toEqual([true, "false"]);
+    expect(r.失败.map((x) => x.键)).toEqual(["cap:lead-quota"]);
+    expect(r.error).toContain("按旧配额限人");
+    const 再 = await 预览撤回场景包();
+    if (!再.ok || !再.有) throw new Error("应还能撤");
+    expect(await 撤回场景包(再.预览.指纹, 再.预览.需二次确认 ? "撤回" : undefined)).toMatchObject({ ok: true, 失败: [] });
+    expect([await 开着("lead-quota"), await 存的()]).toEqual([false, "false"]);
   });
   it("存的是「按配额」：套「强管控」再撤回，存的值一直是 false", async () => {
     const p = await 预("强管控");

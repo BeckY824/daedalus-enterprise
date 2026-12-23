@@ -11,7 +11,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 补停用成员选项 } from "@/lib/enterprise-import/member-options";
 import { 无负责人占位名 } from "@/lib/pool";
 import { useSettingsNote } from "./InlineNote";
-import { 出错原话 } from "@/lib/stale-deploy";
+import { 出错原话 } from "@/lib/stale-deploy"; import { WhyOff } from "@/components/SchemeC";
 
 /**
  * 企业版导入的试跑报告：看清这次会写多少、哪些跳过、映射认得对不对；改了映射重新试跑；确认后正式导入。
@@ -586,15 +586,15 @@ export default function EnterpriseImportReport({
 
       {!只读 && (
         <Space wrap size={8}>
-          <Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!改了几处 || !!忙} loading={忙 === "重跑"} onClick={() => void 重跑()}>
+          <WhyOff why={!改了几处 && "还没改映射，改了才用重新试跑"}><Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!改了几处 || !!忙} loading={忙 === "重跑"} onClick={() => void 重跑()}>
             按改的重新试跑{改了几处 ? `（改了 ${改了几处} 处）` : ""}
-          </Button>
-          <Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!!忙 || 视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === "对照表"} onClick={() => void 下对照表()}>
+          </Button></WhyOff>
+          <WhyOff why={视图中 && 视图外部话}><Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!!忙 || 视图中} loading={忙 === "对照表"} onClick={() => void 下对照表()}>
             下载对照表
-          </Button>
-          <Button data-set-id="enterprise.act.enterpriseimportreport2" disabled={!!忙 || 改了几处 > 0} title={改了几处 ? "页面上改的还没重新试跑，先试跑或撤掉再传对照表" : undefined} onClick={() => 选对照表.current?.click()}>
+          </Button></WhyOff>
+          <WhyOff why={改了几处 > 0 && "页面上改的还没重新试跑，先试跑或撤掉再传对照表"}><Button data-set-id="enterprise.act.enterpriseimportreport2" disabled={!!忙 || 改了几处 > 0} onClick={() => 选对照表.current?.click()}>
             传回填好的对照表
-          </Button>
+          </Button></WhyOff>
           <input data-set-id="enterprise.rep.upload_sheet"
             ref={选对照表}
             type="file"
@@ -606,15 +606,14 @@ export default function EnterpriseImportReport({
               if (f) void 传对照表(f);
             }}
           />
-          <Button data-set-id="enterprise.act.enterpriseimportreport3"
+          <WhyOff why={忙 ? null : 要写 <= 0 ? (没变数 > 0 ? "都和上次导的一样，没有要写的" : "没有要写的") : 要选类别.length === 报告.文件.length && 报告.文件.length > 0 && "先在上面给文件选类别"}><Button data-set-id="enterprise.act.enterpriseimportreport3"
             type="primary"
             disabled={!!忙 || 要写 <= 0 || (要选类别.length === 报告.文件.length && 报告.文件.length > 0)}
             loading={忙 === "导入"}
-            title={要写 <= 0 && 没变数 > 0 ? "都和上次导的一样，没有要写的" : undefined}
             onClick={() => set清单开(true)}
           >
             确认，正式导入
-          </Button>
+          </Button></WhyOff>
           <Modal
             open={清单开}
             title="正式导入"
