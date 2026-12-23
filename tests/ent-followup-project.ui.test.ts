@@ -744,3 +744,24 @@ it("T-0519 存成了但卡点没成、框停着：录音那一块收起，删不
     expect(await page.getByTestId("follow-rec").count()).toBe(0);
   } finally { await page.close(); }
 }, 30_000);
+
+it.each(["保存", "放弃", "清空", "留着"] as const)("T-0519 客户页贴了原文没整理、手写了内容，%s：只有留着的草稿还在", async (怎么) => {
+  const 参: 参数 = { ...录音参(), 录音口: { 账号: "qa", 不能: null, 录音不能: null, 草稿们: [] } };
+  const { page } = await open(参);
+  const 原文稿 = () => page.evaluate(() => localStorage.getItem("daedalus:草稿:-:沟通纪要原文:p1"));
+  const 贴 = page.getByRole("button", { name: "贴纪要" }), 格子 = page.getByLabel("会议纪要");
+  const 关 = async (名: RegExp) => { await page.locator(".ant-modal-close").first().click(); await page.getByRole("button", { name: 名 }).click(); await 再画(page, { ...参, 关: true }); await page.locator("#content").waitFor({ state: "detached" }); };
+  try {
+    await 等开稳(page); await 展开(page); await 贴.click(); await 格子.fill("甲的原文"); await page.locator("#content").fill("手写的");
+    await expect.poll(原文稿).toContain("甲的原文");
+    if (怎么 === "保存") { await 格(page, "下一步计划").locator("input").fill("回电"); await 点存(page); }
+    else if (怎么 === "放弃") await 关(/^放\s*弃$/);
+    else await 关(/^留着草稿/);
+    if (怎么 === "清空") {
+      await 再画(page, 参); await 等开稳(page); await 展开(page); await expect.poll(async () => (await 格子.count()) ? 格子.inputValue() : null).toBe("甲的原文");
+      await page.locator('.draft-hint:not([data-testid="follow-rec"] .draft-hint) .draft-hint-clear').click(); await expect.poll(() => 格子.count()).toBe(0);
+    }
+    if (怎么 === "留着") { await page.waitForTimeout(300); expect(await 原文稿()).toContain("甲的原文"); }
+    else await expect.poll(原文稿).toBeNull();
+  } finally { await page.close(); }
+}, 40_000);

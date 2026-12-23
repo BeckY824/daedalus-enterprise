@@ -155,6 +155,60 @@ it("没选录音时切到手动：录音那一块收起来", async () => {
   try { await 开弹窗(page); await 钮(page, "现场录").waitFor(); await page.locator(".follow-mode").getByText("手动录入").click(); await expect.poll(() => page.getByTestId("follow-rec").isVisible()).toBe(false); } finally { await page.close(); }
 }, 30_000);
 
+// ---------- 贴的原文留草稿：跟着项目走；存好、放弃、清空就删，只是关掉的留着 ----------
+const 纪要稿 = (page: Page, 项目 = "p1") => page.evaluate((k) => (JSON.parse(localStorage.getItem(k) ?? "null") as { v: { 原文?: string } } | null)?.v.原文 ?? null, `daedalus:草稿:-:沟通纪要原文:${项目}`);
+const 换项目 = (page: Page, projectId: string) => page.evaluate((x) => (window as unknown as { __box: (x: object) => void }).__box(x), { projectId });
+const 纪要格 = (page: Page) => page.getByLabel("会议纪要");
+/** 甲项目贴好原文 */
+async function 甲贴好() {
+  const { page } = await open(开口(), { box: { projectId: "p1" } });
+  await 钮(page, "贴纪要").click(); await 纪要格(page).fill("甲的原文"); await expect.poll(() => 纪要稿(page)).toBe("甲的原文");
+  return page;
+}
+it("换到没草稿的乙：原文清空、收起；在乙改字只存乙的，甲的草稿还在甲名下", async () => {
+  const page = await 甲贴好();
+  try {
+    await 换项目(page, "p2"); await 钮(page, "贴纪要").waitFor(); await expect.poll(() => 纪要格(page).count()).toBe(0);
+    await 钮(page, "贴纪要").click(); expect(await 纪要格(page).inputValue()).toBe("");
+    await 纪要格(page).pressSequentially("乙"); await expect.poll(() => 纪要稿(page, "p2")).toBe("乙"); expect(await 纪要稿(page)).toBe("甲的原文");
+  } finally { await page.close(); }
+}, 30_000);
+it("换到有草稿的乙：带回乙自己的；点「清空」是空的，不是甲的原文", async () => {
+  const page = await 甲贴好();
+  try {
+    await page.evaluate(() => localStorage.setItem("daedalus:草稿:-:沟通纪要原文:p2", JSON.stringify({ at: Date.now(), v: { 原文: "乙的原文" } })));
+    await 换项目(page, "p2"); await expect.poll(() => 纪要格(page).inputValue()).toBe("乙的原文");
+    await page.locator(".draft-hint-clear").click(); await expect.poll(() => 纪要格(page).inputValue()).toBe("");
+    expect(await 纪要稿(page, "p2")).toBeNull(); expect(await 纪要稿(page)).toBe("甲的原文");
+  } finally { await page.close(); }
+}, 30_000);
+it("甲换到乙、不改字再换回甲：甲的原文带回来，草稿没丢", async () => {
+  const page = await 甲贴好();
+  try {
+    await 换项目(page, "p2"); await 钮(page, "贴纪要").waitFor(); await 换项目(page, "p1");
+    await expect.poll(async () => (await 纪要格(page).count()) ? 纪要格(page).inputValue() : null).toBe("甲的原文");
+    await page.waitForTimeout(300); expect(await 纪要稿(page)).toBe("甲的原文"); expect(await 纪要稿(page, "p2")).toBeNull();
+  } finally { await page.close(); }
+}, 30_000);
+it.each(["保存", "放弃", "清空", "留着"] as const)("项目页贴了原文没整理、手写了内容，%s：只有留着的还在", async (怎么) => {
+  const { page } = await open(开口());
+  const 关 = async (名: RegExp) => { await page.locator(".follow-modal .ant-modal-close").click(); await page.getByRole("button", { name: 名 }).click(); await page.locator(".follow-modal .ant-modal").waitFor({ state: "detached" }); };
+  try {
+    await 开弹窗(page); await 钮(page, "贴纪要").click(); await 纪要格(page).fill("甲的原文");
+    await page.getByLabel("沟通内容", { exact: true }).fill("手写的"); await page.getByLabel("下一步计划").fill("回电"); await expect.poll(() => 纪要稿(page)).toBe("甲的原文");
+    if (怎么 === "保存") { await page.locator(".follow-modal .ant-modal-footer .ant-btn-primary").click(); await page.waitForFunction(() => Reflect.get(window, "__记沟通")); }
+    else if (怎么 === "放弃") await 关(/^放\s*弃$/);
+    else await 关(/^留着草稿/);
+    if (怎么 === "清空") {
+      await 开弹窗(page); await expect.poll(async () => (await 纪要格(page).count()) ? 纪要格(page).inputValue() : null).toBe("甲的原文");
+      await page.locator(".draft-hint-clear").first().click(); await expect.poll(() => page.getByLabel("沟通内容", { exact: true }).inputValue()).toBe("");
+      await expect.poll(() => 纪要格(page).count()).toBe(0);
+    }
+    if (怎么 === "留着") { await page.waitForTimeout(300); expect(await 纪要稿(page)).toBe("甲的原文"); }
+    else await expect.poll(() => 纪要稿(page)).toBeNull();
+  } finally { await page.close(); }
+}, 40_000);
+
 // ---------- 「保存已传的」：不结束别的标签正在录的，本机没传完的先传上去 ----------
 type 传片 = "ok" | "拒" | "断网";
 const 没传完 = (x: object = {}) => 条({ status: "上传中", 能听: false, 段数: 0, 已收片: [{ 段: 1, 片: 0 }], 令牌: "t1", ...x });
@@ -179,6 +233,8 @@ const 种 = (page: Page, 片们: number[]) => page.evaluate(async (们) => {
   const 库 = (window as unknown as { __库: { 存: (k: object, d: Blob) => Promise<void> } }).__库;
   for (const 片 of 们) await 库.存({ 账号: "qa", 录音: "r1", 段: 1, 片, 项目: "p1", 存入于: 1 }, new Blob([new Uint8Array(40)]));
 }, 片们);
+/** 锁放开是异步的：等这一页也看不到它了再点 */
+const 等放手 = (page: Page) => expect.poll(() => page.evaluate(async () => (await navigator.locks.query()).held?.some((l) => l.name === "crec-rec:r1")), { timeout: 8000 }).toBe(false);
 const 剩 = (page: Page) => page.evaluate(async () => (await (window as unknown as { __库: { 列: (a: string) => Promise<unknown[]> } }).__库.列("qa")).length);
 
 it("保存已传的：另一个标签正在录，不结束、不动它的片", async () => {
@@ -189,7 +245,8 @@ it("保存已传的：另一个标签正在录，不结束、不动它的片", a
     await 钮(乙, "保存已传的").click(); await 乙.getByText("另一个标签正在录").waitFor();
     expect(环.请求).toEqual([]); expect(await 剩(乙)).toBe(1);
     await 甲.evaluate(() => (window as unknown as { __放: () => void }).__放()); // 甲录完放手，乙再点就能传完、保存
-    await 钮(乙, "保存已传的").click(); await expect.poll(() => 环.请求).toEqual(["PUT chunk/1/1", "POST finish"]);
+    await 等放手(乙);
+    await 钮(乙, "保存已传的").click(); await expect.poll(() => 环.请求, { timeout: 8000 }).toEqual(["PUT chunk/1/1", "POST finish"]);
   } finally { await ctx.close(); }
 }, 40_000);
 it("删掉上传中的：另一个标签正在录就不删，说同一句；它录完放手后能删", async () => {
@@ -200,8 +257,9 @@ it("删掉上传中的：另一个标签正在录就不删，说同一句；它�
     const 删 = async () => { await 钮(乙, "删掉").click(); await 乙.locator(".ant-popconfirm .ant-btn-dangerous").click(); };
     await 删(); await 乙.getByText("另一个标签正在录").waitFor(); expect(环.请求).toEqual([]);
     await 甲.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await 等放手(乙);
     await 乙.locator(".ant-popconfirm").waitFor({ state: "hidden" });
-    await 删(); await expect.poll(() => 环.请求).toEqual(["POST abandon"]);
+    await 删(); await expect.poll(() => 环.请求, { timeout: 8000 }).toEqual(["POST abandon"]);
   } finally { await ctx.close(); }
 }, 40_000);
 it("保存已传的：本机剩 2 片，先按顺序传上去再结束", async () => {
