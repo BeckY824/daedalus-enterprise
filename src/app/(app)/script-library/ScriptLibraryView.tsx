@@ -20,8 +20,8 @@ const 时间文 = (iso: string) =>
 const 空 = (s: string) => (s ? s : "—");
 
 export default function ScriptLibraryView({
-  行们, 场景们, 条件, 能写, 默认业务线, 能管场景,
-}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean }) {
+  行们, 场景们, 条件, 能写, 默认业务线, 能管场景, 库空 = false,
+}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean; 库空?: boolean }) {
   const { message, modal } = App.useApp();
   const router = useRouter();
   const [忙, 开始] = useTransition();
@@ -85,8 +85,8 @@ export default function ScriptLibraryView({
       </div>
       {行们.length === 0 ? (
         条件.q || 条件.scene ? <FilterEmpty 话="没有符合条件的话术" 重置={() => { 设搜(""); 去("", ""); }} /> : (
-          <EmptyBlock title="还没有话术" hint="写好的话术会按场景列在这里">
-            {能写 && <Button type="primary" onClick={新建}>新建第一条话术</Button>}
+          <EmptyBlock title={库空 ? "还没有话术" : "没有你能看的话术"} hint="写好的话术会按场景列在这里">
+            {能写 && <Button type="primary" onClick={新建}>新建话术</Button>}
           </EmptyBlock>
         )
       ) : (

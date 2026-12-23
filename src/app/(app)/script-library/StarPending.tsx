@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { App, Button, Input, Modal, Select, Tooltip } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
+import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import type { 场景行 } from "@/lib/enterprise/script-lib";
 import type { 待确认行 } from "@/lib/enterprise/recording-star";
 import { 读待确认录音, 撤销录音提名, 驳回录音提名, 确认录音提名 } from "./star-actions";
@@ -18,9 +19,10 @@ type 编 = { id: string; title: string; body: string; sceneId: string | null; bi
 export default function StarPending({ 场景们, 视图中 }: { 场景们: 场景行[]; 视图中: boolean }) {
   const { message, modal } = App.useApp();
   const [行们, 设行们] = useState<待确认行[] | null>(null);
+  const [读错, 设读错] = useState(false);
   const [忙, 开始] = useTransition();
   const [编, 设编] = useState<编 | null>(null);
-  const 刷 = () => void 读待确认录音().then(设行们, () => 设行们([]));
+  const 刷 = () => void 读待确认录音().then((r) => { 设行们(r); 设读错(false); }, () => 设读错(true));
   useEffect(() => { 刷(); }, []);
   const 做 = (f: () => Promise<{ ok: boolean; error?: string }>, 成功话: string, 完?: () => void) =>
     开始(async () => {
@@ -44,6 +46,7 @@ export default function StarPending({ 场景们, 视图中 }: { 场景们: 场�
   const 撤销 = (r: 待确认行) =>
     modal.confirm({ title: "撤销这条提名？", okText: "撤销", cancelText: "取消", onOk: () => 做(() => 撤销录音提名(r.id), "已撤销") });
 
+  if (读错) return <div data-testid="star-pending" className="wmod wmod-pad"><SchemeBar kind="warn" label="读取失败" role="alert" actions={<SchemeAct onClick={() => { 设读错(false); 刷(); }}>重试</SchemeAct>}>没读出来，请重试</SchemeBar></div>;
   if (!行们) return <div data-testid="star-pending" className="wmod wmod-pad muted">加载中…</div>;
   return (
     <div data-testid="star-pending" className="slib-block wmod">
