@@ -23,7 +23,7 @@ const 账号 = { 用户名: "zhangsan", 密码: "admin123" };
 /** 企业版只有老板和总管理员能导入导出（src/lib/enterprise/import-perm.ts），普通销售看不到这个键，换管理员来做 */
 const 能导入 = process.env.CRM_ENTERPRISE !== "1";
 
-/** 带 ?import= 的两条：企业版先换成管理员，导入抽屉才摆得出来 */
+/** 带 ?import= 的两条、粘贴提示的三条：企业版先换成管理员，导入抽屉和「要不要切成客户」才摆得出来（T-0944） */
 async function 换能导入的人(page: Page) {
   if (能导入) return;
   await page.context().clearCookies();
@@ -136,6 +136,7 @@ test("点它就开在「粘一段文本」那一栏，不用先点导入再找�
 });
 
 test("粘进来一段像记录的东西：只出一条提示，不自动跑", async ({ page }) => {
+  await 换能导入的人(page);
   await 粘进去(page, 一段聊天);
   const 提示 = page.locator(".cli-paste");
   await expect(提示).toBeVisible();
@@ -145,6 +146,7 @@ test("粘进来一段像记录的东西：只出一条提示，不自动跑", as
 });
 
 test("点「切成」之后，全文已经在抽屉的框里——不是输入框里那份截断的", async ({ page }) => {
+  await 换能导入的人(page);
   await 粘进去(page, 一段聊天);
   await page.locator(".cli-paste-y").click();
   const 抽屉 = page.locator(".ant-drawer");
@@ -155,11 +157,19 @@ test("点「切成」之后，全文已经在抽屉的框里——不是输入�
 });
 
 test("「当成问题问」点一次就不再纠缠", async ({ page }) => {
+  await 换能导入的人(page);
   await 粘进去(page, 一段聊天);
   await page.locator(".cli-paste-n").click();
   await expect(page.locator(".cli-paste")).toHaveCount(0);
   // 框里的字还在，人接着当问题问就是了
   await expect(page.locator(".cli-input textarea").first()).not.toHaveValue("");
+});
+
+test("企业版普通销售粘名单：不问要不要切成客户，字照常留在框里（T-0944）", async ({ page }) => {
+  test.skip(能导入, "个人版 / 团队版人人能导入，没有「不能导入的人」");
+  await 粘进去(page, 一段聊天);
+  await expect(page.locator(".cli-input textarea").first()).toHaveValue(/老王/);
+  await expect(page.locator(".cli-paste")).toHaveCount(0);
 });
 
 test("短的、一行的粘贴不打扰人", async ({ page }) => {
