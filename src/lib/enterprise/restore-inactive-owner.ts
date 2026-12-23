@@ -22,6 +22,7 @@ import { 企业版 } from "./switch";
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "./pool-link";
 import { 有同事在推的客户 } from "./colleague-projects";
 import { 交接中的客户 } from "./handover-db";
+import { 进公海前复核, 变动话, 离开原主了 } from "./pool-recheck";
 import { 进公海挂靠通知 } from "./attach-approval";
 
 /** 原 = 已停用的原负责人；进了公海 false = 例外挡住，还挂在他名下，没进原因 = 命中的那几条（通知里照着写；进公海那笔没做成时空着） */
@@ -47,12 +48,18 @@ export async function 恢复后停用负责人去向(customerId: string, 操作�
     if (没进原因.length) return { 原, 进了公海: false, 没进原因 };
     // 负责人要清空，也算一次换负责人：先钉住老签约（事务外，同手动放进公海）
     await 钉住老签约();
-    await 查完再写((tx) => 看全部(async () => {
+    const 变 = await 查完再写((tx) => 看全部(async () => {
+      // T-0902：上面是事务外读的，写之前再核一遍，变了就不动
+      const 变了 = (await 进公海前复核(tx, 这位)).get(customerId);
+      if (变了) return 变了;
       await tx.customerPool.create({ data: { customerId, userId: 操作人 || null, reason: 恢复进公海理由 } });
       // 先项目后清负责人：项目那边靠客户原来的负责人认「他自己负责的」
       await 客户名下在推项目进公海(tx, 这位, 操作人 || 系统.id, 恢复进公海理由, new Date());
       await 客户进公海清负责人(tx, 这位, 操作人 || null);
+      return null;
     }));
+    // 刚被转走 / 已进公海：不再挂在停用的人名下，没有要通知的；别的同例外，照样留着并写明原因
+    if (变) return 离开原主了(变) ? null : { 原, 进了公海: false, 没进原因: [变动话[变]] };
     await 进公海挂靠通知([customerId]);
     return { 原, 进了公海: true };
   } catch (e) {

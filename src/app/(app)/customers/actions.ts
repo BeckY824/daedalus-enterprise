@@ -1539,9 +1539,9 @@ async function 指定方向挡(me: Awaited<ReturnType<typeof requireUser>>, ids:
  * 企业版公海里的客户不走转让（P-公海-04）：先领取或分配，不然客户有了负责人却还在公海，原负责人回避失效。
  * 一批里混着公海客户整批拒，同 虚线只读挡、转让挡
  */
-async function 公海挡(ids: string[]): Promise<string | null> {
+async function 公海挡(ids: string[], db: Pick<Prisma.TransactionClient, "customerPool"> = defaultClient): Promise<string | null> {
   if (!企业版()) return null;
-  return (await defaultClient.customerPool.count({ where: { customerId: { in: ids } } })) ? 公海先领话 : null;
+  return (await 看全部(() => db.customerPool.count({ where: { customerId: { in: ids } } }))) ? 公海先领话 : null;
 }
 
 // 改客户挡（企业版改客户资料：负责人本人或系统管理员，公海里的先领）11-18 挪到 lib/enterprise/follow-perm.ts，关联客户也用
@@ -1720,8 +1720,7 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
     // 客户状态也记下：一起带出线索公海的项目会让它重算（带走公海项目），记到那几行 pool-claim 上，撤销时原样还回（cust-status-undo.ts）
     const 动手时 = new Date();
     // 本线非下属的几位（放行）：判权限到写库之间被别人转走的整批拒（没被别人转走才往下写）；他们的读、写放开限定，别的客户照旧限定
-    const 放 = [...本线放行.keys()];
-    const 放集 = new Set(放);
+    const 放 = [...本线放行.keys()], 放集 = new Set(放);
     if (放.length) {
       const 现 = await 看全部(() => 分段查(放, (段) => tx.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } })));
       if (现.length !== 放.length || 现.some((c) => c.salesOwnerId !== 本线放行.get(c.id))) throw new 整批超上限("有客户在你判完权限之后刚被别人转走了，这一批都没转，请刷新后重来");
@@ -1729,6 +1728,7 @@ async function 接待分配写(ids: string[], salesOwnerId: string, 操作人: s
     const 其余 = ids.filter((id) => !放集.has(id));
     const 查换人 = (们: string[]) => 分段查(们, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: salesOwnerId } }, select: { id: true, salesOwnerId: true, custStatus: true } }));
     const 换人的 = [...(await 查换人(其余)), ...(放.length ? await 看全部(() => 查换人(放)) : [])];
+    if (await 公海挡(换人的.map((c) => c.id), tx)) throw new 整批超上限("有客户刚被放进公海了，这一批都没转，请刷新后重来"); // T-0902：事务外那道 公海挡 查完到写之间刚进公海的
     // 持有上限、跨线只是读，放行那几位在限定下读不到，整段放开读
     const 读放开 = <R,>(f: () => Promise<R>) => (放.length ? 看全部(f) : f());
     await 读放开(() => 接待分配核上限(tx, 规则, 换人的.map((c) => c.id), salesOwnerId));
