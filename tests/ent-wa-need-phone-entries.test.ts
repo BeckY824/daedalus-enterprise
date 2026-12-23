@@ -24,7 +24,7 @@ import { 规则 } from "@/lib/enterprise/rules-table";
 import { 查重领取口径 } from "@/lib/enterprise/dedupe-claim";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 公海里的, 缺手机号话 } from "@/lib/enterprise/wa-need-phone-text";
+import { 公海里的, 号没写加号话, 缺手机号话 } from "@/lib/enterprise/wa-need-phone-text";
 import { 默认写卡 } from "@/lib/enterprise/feishu-direct";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
@@ -35,6 +35,13 @@ import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
 import { 去补手机号 } from "@/app/(app)/follow-method-actions";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import type { Proposal } from "@/lib/agent/proposals";
+import { 补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
+import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
+import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
+import { 读未建线索, 未建键 } from "@/lib/enterprise/unbuilt-record";
+import { 重复咨询来源 } from "@/lib/project/system-created";
+import { 加天 } from "@/lib/enterprise/tri-state";
+import { beijingDay } from "@/lib/business-clock";
 
 type 人 = { id: string; name: string; role: string };
 let 总管: 人, 市场: 人, 甲: 人, 乙: 人, 渠道: string;
@@ -169,6 +176,100 @@ describe("开关开着、没有手机号：各入口都拦，一行不写", () =
     const 计划 = await prisma.followPlan.create({ data: { customerId: c.id, ownerId: 甲.id, subject: "回访", plannedAt: new Date(), method: "WHATSAPP" } });
     await 拦下(甲, () => saveFollowUp({ ...沟通(), customerId: c.id, projectId: c.项目, status: "已完成", 附带: { tasks: [], 完成计划: 计划.id } } as never));
     expect(await prisma.followPlan.findUniqueOrThrow({ where: { id: 计划.id } })).toEqual(计划);
+  });
+});
+
+describe("重复咨询：按真会落库的那条线判；开关关着都不拦", () => {
+  const 交 = () => 以(市场, () => 出口C建线索("邮箱", 邮箱, 沟通() as never, { 渠道, 对接人: { 撞上的: true }, 负责人名: 甲.name }));
+  const 关开关 = async () => { await setSetting(规则.WhatsApp要手机号.key, false); invalidateSettingsCache(); };
+  const 设线 = (u: 人, line: string | null) => prisma.entMember.update({ where: { userId: u.id }, data: { line } });
+  const 停 = (...们: 人[]) => setSetting(自动分配不参与key, Object.fromEntries([[总管.id, "禁止"], ...们.map((u) => [u.id, "暂停"])]));
+  const 新建的 = (customerId: string) => prisma.project.findFirst({ where: { customerId, source: 重复咨询来源 } });
+
+  it("负责人没设线、部门是外贸：拦；关着照建，线是外贸", async () => {
+    const 部 = await prisma.entDept.create({ data: { name: "外贸部" } });
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { line: null, deptId: 部.id } });
+    const c = await 客户(甲.id);
+    await 拦下(市场, 交);
+    await 关开关();
+    expect(await 交()).toMatchObject({ ok: true });
+    expect(await 新建的(c.id)).toMatchObject({ bizLine: "外贸" });
+  });
+
+  it("沉睡换人：客户负责人内贸、现有线索外贸：拦，人没换；关着照换", async () => {
+    const 天 = (n: number) => 加天(beijingDay(new Date()), -n);
+    const 老 = new Date(`${天(400)}T00:00:00+08:00`);
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 天(95) }, 三态: { ...默认三态规则, 开: true } });
+    await setSetting(重复咨询沉睡开关key, true);
+    const c = await 客户(甲.id);
+    await 设线(甲, "内贸");
+    await prisma.customer.update({ where: { id: c.id }, data: { createdAt: 老 } });
+    await prisma.project.update({ where: { id: c.项目 }, data: { phase: "线索", node: "潜客培育", flowLine: "外贸", createdAt: 老 } });
+    const 谁 = async () => (await prisma.project.findUniqueOrThrow({ where: { id: c.项目 } })).ownerId;
+    const 通知数 = await prisma.entNotice.count();
+    await 拦下(市场, 交);
+    expect(await 谁()).toBe(甲.id);
+    expect(await prisma.entNotice.count()).toBe(通知数);
+    await 关开关();
+    expect(await 交()).toMatchObject({ ok: true, 没建: true });
+    expect(await 谁()).toBe(乙.id);
+  });
+
+  describe("负责人接不了、交上级指定", () => {
+    const 留着的 = async (customerId: string) => {
+      const 行 = await prisma.entDupeHit.findFirst({ where: { customerId, unbuilt: { not: null } } });
+      return 行 ? { 键: 未建键(行.id, 0), 记: 读未建线索(行.unbuilt)! } : null;
+    };
+    const 补号提醒 = () => prisma.entNotice.findMany({ where: { userId: 市场.id, title: { startsWith: "请补手机号" } } });
+
+    it("待指定的线是外贸：交单就拦，不留待补建；关着照留", async () => {
+      const c = await 客户(甲.id);
+      await 停(甲);
+      await 拦下(市场, 交);
+      expect(await 留着的(c.id)).toBeNull();
+      await 关开关();
+      expect(await 交()).toMatchObject({ ok: true, 没建: true });
+      expect(await 留着的(c.id)).not.toBeNull();
+    });
+    it("负责人没有线、这位客户也在国外：也拦", async () => {
+      await 客户(甲.id);
+      await 设线(甲, null);
+      await 停(甲);
+      await 拦下(市场, 交);
+    });
+    it("待指定的线是内贸：不拦，补建也不提醒", async () => {
+      const c = await 客户(甲.id);
+      await 设线(甲, "内贸"); await 设线(乙, "内贸");
+      await 停(甲);
+      expect(await 交()).toMatchObject({ ok: true, 没建: true });
+      const 条 = (await 留着的(c.id))!;
+      expect(await 以(总管, () => 补建待补建(条.键, 乙.id))).toMatchObject({ ok: true });
+      expect(await 补号提醒()).toHaveLength(0);
+    });
+    for (const 开 of [true, false]) it(`交时看不出线、指定后才定成外贸：照样建、沟通留着${开 ? "，提醒记录人补号" : "；关着不提醒"}`, async () => {
+      const c = await 客户(甲.id);
+      await 设线(甲, null);
+      await prisma.customer.update({ where: { id: c.id }, data: { addrCountry: null } });
+      await 停(甲);
+      if (!开) await 关开关();
+      expect(await 交()).toMatchObject({ ok: true, 没建: true });
+      const 条 = (await 留着的(c.id))!;
+      expect(条.记.线 ?? null).toBeNull();
+      expect(await 以(总管, () => 补建待补建(条.键, 乙.id))).toMatchObject({ ok: true });
+      expect(await 新建的(c.id)).toMatchObject({ ownerId: 乙.id, bizLine: "外贸" });
+      expect(await prisma.followUp.count({ where: { customerId: c.id, ownerId: 市场.id } })).toBe(1);
+      expect(await 补号提醒()).toHaveLength(开 ? 1 : 0);
+    });
+  });
+
+  it("国外号没写 +：说格式不对，不说还没有手机号；关着照存", async () => {
+    const c = await 客户(甲.id);
+    await prisma.contactMethod.create({ data: { customerId: c.id, contactId: c.联系人, kind: "phone", value: "447911123456", numberKey: "447911123456", formatStatus: "bad" } });
+    const 记 = () => 以(甲, () => saveFollowUp({ ...沟通(), customerId: c.id, projectId: c.项目, status: "已完成" } as never));
+    expect(await 记()).toMatchObject({ ok: false, error: 号没写加号话, 缺手机号: true });
+    expect(await prisma.followUp.count()).toBe(0);
+    await 关开关();
+    expect(await 记()).toMatchObject({ ok: true });
   });
 });
 

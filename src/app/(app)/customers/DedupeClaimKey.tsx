@@ -22,7 +22,7 @@ import { Button, Input, Modal, Select, Spin } from "antd";
 import ChannelPicker from "@/components/ChannelPicker";
 import { 主渠道入口前缀, 渠道显示名 } from "@/lib/enterprise/channel-main-core";
 import DatePicker from "@/components/BusinessDatePicker";
-import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 公海补号话, 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 领给别人补号话, 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useBusiness } from "@/lib/business-client";
 import { useAutoAssignOff } from "@/lib/auto-assign-client";
 import { 跟进类型们 } from "@/lib/constants";
@@ -270,7 +270,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
         )}
         <div className="cr-field">
           <span><span className="dc-claim-req">* </span>沟通方式</span>
-          <FollowMethodSelect 没存上={{ 话: 错, 补法: 公海补号话 }} style={满宽} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
+          <FollowMethodSelect 没存上={{ 话: 错, 补法: 领给别人补号话 }} style={满宽} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
         </div>
         <div className="cr-field">
           <span><span className="dc-claim-req">* </span>时间</span>

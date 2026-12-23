@@ -12,12 +12,12 @@ import { prisma } from "@/lib/prisma";
 import { 方式对类型 } from "@/lib/follow-method";
 import { 是占位号 } from "@/lib/placeholder-phone";
 import { 看全部 } from "@/lib/team-scope";
-import { 项目业务线 } from "./assign-line";
+import { 项目业务线, type 项目线 } from "./assign-line";
 import { 有电话 } from "./contact-guard";
 import { 验号码 } from "./contact-format";
 import { 权限组织 } from "./org";
 import { 规则开着 } from "./rules";
-import { 缺手机号话, type 缺手机号回 } from "./wa-need-phone-text";
+import { 缺手机号话, 号没写加号话, type 缺手机号回 } from "./wa-need-phone-text";
 
 export { 缺手机号话 };
 
@@ -34,6 +34,13 @@ export function 号算数(v: string | null | undefined): boolean {
   return !!s && !是占位号(s) && (验号码("手机号", s).ok || 座机.test(s));
 }
 
+/** 不算数，但补上 + 就是对的国外号：只是没写 + 和国家码 */
+const 只差加号 = (v: string | null | undefined): boolean => {
+  const s = String(v ?? "").trim();
+  return !!s && !s.startsWith("+") && !是占位号(s) && !号算数(s) && 验号码("手机号", `+${s}`).ok;
+};
+const 是电话类 = (k: string | null | undefined) => k === "手机号" || k === "座机" || k === "phone" || k === "landline";
+
 type 判的 = {
   沟通: 沟通方式 | null | undefined;
   /** 改已有的：原来那条的方式 */
@@ -43,6 +50,8 @@ type 判的 = {
   projectId?: string | null;
   /** 项目还没建（建档、领取、转线索）：要建的那个的业务线和负责人 */
   新项目?: { bizLine?: string | null; ownerId?: string | null };
+  /** 调用方已经算好的线（重复咨询：落库用的就是它），给了就不再看项目、负责人 */
+  线?: 项目线 | null;
   /** 和这条沟通一起新录、还没落库的号 */
   新号们?: readonly 新录的号[];
 };
@@ -55,18 +64,20 @@ export async function WhatsApp缺手机号(a: 判的, 事务?: { tx: Prisma.Tran
   const org = 事务 ? 事务.org : await 权限组织();
   return 看全部(async () => {
     const 项目 = a.projectId ? await db.project.findUnique({ where: { id: a.projectId }, select: { bizLine: true, ownerId: true, customerId: true, contactId: true } }) : null;
-    if (项目业务线(项目 ?? a.新项目 ?? { ownerId: a.记录人 }, org?.成员) !== "外贸") return null;
-    if (a.新号们?.some((x) => (x.类型 === "手机号" || x.类型 === "座机" || x.类型 === "phone" || x.类型 === "landline") && 号算数(x.值))) return null;
+    if ((a.线 ?? 项目业务线(项目 ?? a.新项目 ?? { ownerId: a.记录人 }, org?.成员)) !== "外贸") return null;
+    if (a.新号们?.some((x) => 是电话类(x.类型) && 号算数(x.值))) return null;
     const 客户 = 项目?.customerId ?? a.customerId;
     const 谁的: Prisma.ContactWhereInput[] = [
       ...(客户 ? [{ customerId: 客户 }, { customerLinks: { some: { customerId: 客户 } } }] : []),
       ...(a.projectId ? [{ projectLinks: { some: { projectId: a.projectId } } }] : []),
       ...(项目?.contactId ? [{ id: 项目.contactId }] : []),
     ];
-    if (!谁的.length) return 缺手机号话;
-    const 人们 = await db.contact.findMany({ where: { deletedAt: null, OR: 谁的 }, select: { phone: true, contactMethods: { where: { formatStatus: "ok" }, select: { kind: true, value: true } } } });
+    const 新的差加号 = !!a.新号们?.some((x) => 是电话类(x.类型) && 只差加号(x.值));
+    if (!谁的.length) return 新的差加号 ? 号没写加号话 : 缺手机号话;
+    const 人们 = await db.contact.findMany({ where: { deletedAt: null, OR: 谁的 }, select: { phone: true, contactMethods: { select: { kind: true, value: true, formatStatus: true } } } });
     // 有没有电话和联系人卡「号码保护」同一个判法（手机、座机、老的 phone 格），先滤掉假号、格式不对的
-    return 人们.some((c) => 有电话({ phone: 号算数(c.phone) ? c.phone : null, 号码们: c.contactMethods.filter((m) => !是占位号(m.value)) })) ? null : 缺手机号话;
+    if (人们.some((c) => 有电话({ phone: 号算数(c.phone) ? c.phone : null, 号码们: c.contactMethods.filter((m) => m.formatStatus === "ok" && !是占位号(m.value)) }))) return null;
+    return 新的差加号 || 人们.some((c) => 只差加号(c.phone) || c.contactMethods.some((m) => 是电话类(m.kind) && 只差加号(m.value))) ? 号没写加号话 : 缺手机号话;
   });
 }
 
