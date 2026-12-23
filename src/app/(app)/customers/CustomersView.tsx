@@ -1731,7 +1731,7 @@ export default function CustomersView({
                     // 退回这件事在框里做：没退成原因写在框里；退了 → 清勾、撤销条（6 秒）
                     // 家数提示只数能退的行（已在公海、自己放不了的服务端会跳过，不算进「将把 N 家」）
                     const 能退数 = 选中行.filter((r) => !r.pool && !放不了.has(r.id)).length;
-                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因, 线索判断) => 退回做(ids, 原因, 线索判断), 能退数, ids);
+                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因, 线索判断) => 退回做(ids, 原因, 线索判断), 能退数, ids.filter((id) => !放不了.has(id)));
                     if (问) 清空();
                     return;
                   }

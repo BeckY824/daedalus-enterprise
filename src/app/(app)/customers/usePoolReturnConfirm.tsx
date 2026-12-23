@@ -5,15 +5,15 @@ import type { 后果条 } from "@/components/ConsequenceDialog";
 import type { 做的结果 } from "@/lib/confirm-result";
 import * as 池动作 from "./pool-actions";
 import { 退回原因选项 } from "./pool-actions";
-import { 预告话 } from "@/lib/enterprise/release-cap-words";
+import { 预告话, 领不回话, type 归谁 } from "@/lib/enterprise/release-cap-words";
 import { 退回判断说明 } from "@/lib/enterprise/return-judge-core";
 
 // 原负责人领不回、也看不到（企业版口径，pool-rules.ts）；这个框只有企业版弹（11-03 B1-2）
 export const 一起退说明 = "名下联系人、项目一起退回公海，同事领了客户就一起归他；原负责人不能再领回来，也看不到它了；8 秒内可以撤销。";
 
 /** 后果分条写（原型 cu.return「改后」）：和 一起退说明 同一个意思，拆成三条 */
-export const 退回后果: 后果条[] = [
-  { 标: "领不回", 级: "危", 话: "你不能再领回，也看不到它们" },
+export const 退回后果 = (归?: 归谁): 后果条[] => [
+  { 标: "领不回", 级: "危", 话: 领不回话(归, "", "它们") },
   { 标: "一起退", 级: "警", 话: "名下联系人、项目一起退回；同事领了客户就一起归他" },
   { 标: "可撤", 话: "8 秒内可以撤销" },
 ];
@@ -28,12 +28,13 @@ const 家数后果 = (家数: number): 后果条[] => 家数 > 批量退回确�
  *   - E-612 今天放回超限额的，多摆一条「待审批」
  *   - T-0853 名下有线索、规则「退回前判断」开着的，多一条说明和一组必选的「线索判断」；一批只问一次
  */
-export async function 退回预告(条数: number, ids: string[]): Promise<{ 后果: 后果条[]; 框: { 再选?: { 选项: readonly string[]; 叫: string } } }> {
+export async function 退回预告(条数: number, ids: string[]): Promise<{ 归?: 归谁; 后果: 后果条[]; 框: { 再选?: { 选项: readonly string[]; 叫: string } } }> {
   try {
     // 命名空间取用：取不到（桩、老页面）就当没有预告，不挡放回
     const 预 = await 池动作.放回额度预告(条数, ids);
     const 判 = 预.线索判断;
     return {
+      归: 预.归,
       后果: [
         ...(预.会挂起 > 0 ? [{ 标: "待审批", 级: "警" as const, 话: 预告话(预.已用, 预.会挂起, 预.审批人, 预.归) }] : []),
         ...(判 ? [{ 标: "线索", 级: "警" as const, 话: 退回判断说明(判.线索) }] : []),
@@ -76,7 +77,7 @@ export function usePoolReturnConfirm() {
     const 成了 = await 问后果({
       // 标题写「动作 + 那条东西」，不写问号（后果框的口径）
       题: 标题.replace(/[？?]\s*$/, ""),
-      后果: [...家数后果(条数), ...预.后果, ...退回后果],
+      后果: [...家数后果(条数), ...预.后果, ...退回后果(预.归)],
       是: 确认字,
       原因: 选项.length ? { 选项, 叫: "退回原因" } : undefined,
       ...预.框,
