@@ -43,6 +43,22 @@
 :root:root .cli-frame-q .cli-welcome-q { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 22px; gap: var(--s2); }
 :root:root .cli-empty .cli-frame .cli-composer { padding-top: 18px; }
 :root:root .cli-frame .cli-hints kbd { background: var(--sc-mist); border: 0; border-radius: 999px; padding: 1px 8px; color: var(--ink-soft); }
+/* 「最近看过」（T-0907）：输入框下面一行。框里剩余的空照旧上 1 份、下 2 份，这一行摆在下面那 2 份里——
+   有没有它、名字回没回来，输入框都在原处；空不够放才把框撑高 */
+:root:root .cli-empty .cli-ck .cli-frame:has(> .home-recent) > .cli-welcome { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; margin-top: 0; }
+:root:root .cli-empty .cli-ck .cli-frame:has(> .home-recent) > .cli-composer { margin-bottom: 0; }
+:root:root .cli-empty .cli-ck .cli-frame:has(> .home-recent)::after { content: none; }
+.home-recent { flex: 2 0 0; min-height: calc(var(--ctl-h) + var(--s2)); }
+.home-recent-l { display: flex; align-items: center; gap: var(--s1); min-width: 0; padding-top: var(--s2); font-size: var(--fs-note); }
+.home-recent-k { flex: none; color: var(--text-muted); }
+.home-recent-i { flex: 0 1 auto; min-width: 0; max-width: 10em; box-sizing: border-box; height: var(--ctl-h); line-height: var(--ctl-h); padding: 0 var(--s2); border-radius: var(--r-ctl); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); text-decoration: none; }
+.home-recent-i:hover { background: var(--hover); color: var(--ink); }
+@media (max-width: 767px) {
+  .home-recent { min-height: var(--hit-touch); }
+  .home-recent-l { padding-top: 0; }
+  .home-recent-i { max-width: 8em; height: var(--hit-touch); line-height: var(--hit-touch); }
+  .home-recent-i:nth-of-type(n+4) { display: none; }
+}
 /* 右侧 4 张指标卡（12-08 对稿）：各自独立的白卡——细描边 + 柔影，白底正文上也看得出卡；标题次文字色 + 右上 ›；0 值数字次文字色；说明一行，完整口径在右下 ⓘ */
 .home-kpi-top { position: relative; }
 :root:root:root .home-cards > .home-kpi-card.wmod { border: 1px solid var(--line-soft); box-shadow: var(--sc-bar-shadow); background: var(--shell-card-bg); border-radius: var(--r-pop); }

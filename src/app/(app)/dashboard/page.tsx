@@ -15,6 +15,7 @@ import { loadWatchlistPage } from "@/lib/sentinel-data";
 import HomeChat, { type Suggestion } from "./HomeChat";
 import StartCard from "./StartCard";
 import { 读对话 } from "./threads";
+import { 最近客户 } from "../global-search";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";
 import { 数提醒 } from "@/lib/reminders-db";
@@ -217,6 +218,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         新线索企业={新线索企业格}
         空库={学员数 === 0 && 线索数 === 0 && myPlans === 0 && 没做完的待办 === 0}
         指标卡={卡}
+        最近客户={最近客户}
+        用户id={user.id}
       />
     );
   }
