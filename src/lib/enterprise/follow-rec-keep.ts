@@ -40,7 +40,7 @@ export async function 设沟通音频保留天(me: Actor & { role: string }, 天
   const 原 = await 读沟通音频保留天();
   if (天 !== 原) {
     const 要删 = 原 !== null && 天 > 原 ? 0 : await defaultClient.entCoachRecording.count({ where: { deletedAt: null, audioPurgedAt: null, ...到期沟通录音(天, Date.now()) } });
-    if (要删 > (typeof 确认段数 === "number" ? 确认段数 : 0)) return { ok: false, error: `会删掉 ${要删} 段已超期的声音，删了找不回来，要先确认`, 要删 };
+    if (要删 > (Number.isInteger(确认段数) ? (确认段数 as number) : 0)) return { ok: false, error: `会删掉 ${要删} 段已超期的声音，删了找不回来，要先确认`, 要删 };
     await setSetting(沟通音频保留天键, 天);
     await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 沟通音频保留天键, summary: `沟通录音的声音改成保存后留 ${天} 天${要删 ? `，确认删掉已超期的 ${要删} 段` : ""}` });
   }
