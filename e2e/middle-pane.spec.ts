@@ -104,7 +104,7 @@ test("记录页名单：收起、打开、刷新后保持、快捷键、窄窗�
   await 主区开关.click();
   await expect(抽屉).toBeVisible();
   // 抽屉开着时主区那颗说的是「隐藏…」
-  await expect(page.locator(".rec-head .pane-toggle")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".back-to-list-row .pane-toggle")).toHaveAttribute("aria-expanded", "true");
   await 抽屉.getByRole("button", { name: /^隐藏.+名单$/ }).click();
   await expect(抽屉).toBeHidden();
   await page.setViewportSize({ width: 1440, height: 900 });
