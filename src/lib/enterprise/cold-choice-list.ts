@@ -19,9 +19,10 @@ import { 读冷项目们 } from "./tri-state-detail";
 import { 冷项目客户条件 } from "./cold-days";
 import { 分批 } from "./tri-state-db";
 import { 通知里的客户名 } from "./notice-mask";
-import { 冷项目三选一开关, 冷档, 本轮三选一, 暂不出的客户们, 看不到客户写法, 顺延上限, 能再顺延 } from "./cold-choice";
+import { 冷项目三选一开关, 冷档, 本轮三选一, 暂不出的客户们, 看不到客户写法, 顺延上限, 能再顺延, 验证中的项目们 } from "./cold-choice";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
 import { beijingDay } from "@/lib/business-clock";
+import { 加天 } from "./tri-state";
 
 export type 冷项目表行 = {
   id: string;
@@ -42,6 +43,8 @@ export type 冷项目表行 = {
   能继续跟: boolean;
   抄总管理: boolean;
   能选: boolean;
+  /** 线索验证没走完（等复核 / 等负责人处理复核结果）：不用三选一，节点写在等什么（T-0884） */
+  验证中?: boolean;
   /** 负责人已停用（只给他的直属上级 / 条线总管理看，请安排交接；不出三选一卡，不能选） */
   已停用?: boolean;
 };
@@ -70,10 +73,10 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
   const org = await 读组织();
   let 圈 = await 首页卡的人(me);
   if (!圈) { const 线 = 条线范围of(org, me.id); if (线) 圈 = 线.人们; }
-  // 没动静天数不会比「建档到现在」更长：建档晚于（现在 − 标冷天数）的一定没冷，库里先筛掉
-  const 早于 = new Date(现在.getTime() - 档.标冷 * 86400000);
+  // 没动静天数不会比「建档到现在」更长：建档的北京日晚于（今天 − 标冷天数）的一定没冷，库里先筛掉（按北京日，和 读冷项目 / 提醒同一把尺，不按钟点，T-0852）
+  const 早于 = new Date(`${加天(beijingDay(现在), 1 - 档.标冷)}T00:00:00+08:00`);
   const where = {
-    phase: { in: ["线索", "商机"] as string[] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" }, createdAt: { lte: 早于 },
+    phase: { in: ["线索", "商机"] as string[] }, result: null, pooledAt: null, deletedAt: null, ownerId: { not: "" }, createdAt: { lt: 早于 },
     customer: 冷项目客户条件(),
   };
   const select = { id: true, name: true, ownerId: true, customerId: true, customer: { select: { name: true, shortName: true, customerNo: true, salesOwnerId: true, bizLine: true } } };
@@ -106,6 +109,8 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
   // 客户同一天进公海的（E-1279 1A）：项目跟客户一起进，不等负责人选；只对到了三选一那天的几个算
   const 今天 = beijingDay(现在);
   const 同日 = await 同日进公海的项目们(冷的.filter((p) => 本们.get(p.id)!.n <= 顺延上限 && 天们[p.id] >= 本们.get(p.id)!.起).map((p) => ({ id: p.id, customerId: p.customerId, 起日: 到档起日(今天, 天们[p.id], 本们.get(p.id)!.起) })), 现在);
+  // 线索验证没走完的：结束 / 放回都会被拦，不用三选一（同卡、同提醒）
+  const 验证 = await 验证中的项目们(冷的.filter((p) => 天们[p.id] >= 本们.get(p.id)!.起).map((p) => p.id));
   for (const p of 冷的) {
     const 天 = 天们[p.id];
     if (停id.has(p.id)) {
@@ -114,9 +119,10 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
     }
     const { n, 起 } = 本们.get(p.id)!;
     if (n > 顺延上限) continue;
-    const 到 = 天 >= 起 && !同日.has(p.id);
-    const 节点 = 同日.has(p.id) ? "客户同日进公海，项目跟着进" : 到 ? (能再顺延(n) ? "等负责人三选一" : "继续跟已用完，只能结束或放回公海") : n > 0 ? `继续跟中（第 ${n} 次，第 ${起} 天再选）` : 天 >= 档.推总管理 ? "项目停滞" : "项目即将停滞";
-    行们.push({ id: p.id, 项目: p.name, 客户id: p.customerId, 客户: 露的.has(p.id) ? 通知里的客户名(p.customer) : 看不到客户写法, 负责人id: p.ownerId, 负责人: 名们.get(p.ownerId) ?? "", 天, 节点, 已顺延: n, 到三选一: 到, 还差: 到 || 同日.has(p.id) ? 0 : 起 - 天, 能继续跟: 能再顺延(n), 抄总管理: 到 && !能再顺延(n), 能选: p.ownerId === me.id });
+    const 验 = 同日.has(p.id) ? undefined : 验证.get(p.id);
+    const 到 = 天 >= 起 && !同日.has(p.id) && !验;
+    const 节点 = 验 ? 验 : 同日.has(p.id) ? "客户同日进公海，项目跟着进" : 到 ? (能再顺延(n) ? "等负责人三选一" : "继续跟已用完，只能结束或放回公海") : n > 0 ? `继续跟中（第 ${n} 次，第 ${起} 天再选）` : 天 >= 档.推总管理 ? "项目停滞" : "项目即将停滞";
+    行们.push({ id: p.id, 项目: p.name, 客户id: p.customerId, 客户: 露的.has(p.id) ? 通知里的客户名(p.customer) : 看不到客户写法, 负责人id: p.ownerId, 负责人: 名们.get(p.ownerId) ?? "", 天, 节点, 已顺延: n, 到三选一: 到, 还差: Math.max(0, 起 - 天), ...(验 ? { 验证中: true } : {}), 能继续跟: 能再顺延(n), 抄总管理: 到 && !能再顺延(n), 能选: p.ownerId === me.id });
   }
   return 行们.sort((a, b) => b.天 - a.天 || (a.id < b.id ? -1 : 1));
 }

@@ -23,8 +23,8 @@ export default function ColdChoiceCard({ projectId, 卡, 原因选项 }: { proje
   const 选 = (选: "结束项目" | "放回公海" | "继续跟") => 开始(async () => {
     // 结束 = 无效原因（必选）；放回 = 回收原因（可不选）；两个字典各走各的，不混用一个框
     if (选 === "结束项目" && !原因) { message.error("请选无效原因"); return; }
-    const r = (await 冷项目三选一(projectId, 选, 选 === "结束项目" ? { 无效原因: 原因 } : 选 === "放回公海" ? { 原因 } : null)) as { ok: boolean; error?: string };
-    if (r.ok) { message.success(选 === "继续跟" ? "已选继续跟" : "已处理"); 设要原因(null); 设原因(null); router.refresh(); }
+    const r = (await 冷项目三选一(projectId, 选, 选 === "结束项目" ? { 无效原因: 原因 } : 选 === "放回公海" ? { 原因 } : null)) as { ok: boolean; error?: string; 成了话?: string };
+    if (r.ok) { message.success(选 === "继续跟" ? "已选继续跟" : r.成了话 ?? "已处理"); 设要原因(null); 设原因(null); router.refresh(); }
     else message.error(r.error ?? "没有成功");
   });
   return (

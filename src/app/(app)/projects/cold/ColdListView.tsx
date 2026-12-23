@@ -7,8 +7,8 @@ import PageBack from "@/components/PageBack";
 import DataList, { type 列 } from "@/components/DataList";
 import type { 冷项目表行 } from "@/lib/enterprise/cold-choice-list";
 
-/** 能不能选一格：负责人本人「可以选」（用满 3 次的写「只能结束 / 放回」），别人（上级）「只读」；还没到三选一档的写还差几天 */
-const 能选字 = (r: 冷项目表行) => (r.已停用 ? "只读，请安排交接" : !r.到三选一 ? `还差 ${r.还差} 天` : !r.能选 ? "只读" : r.能继续跟 ? "可以选" : "只能结束 / 放回");
+/** 能不能选一格：负责人本人「可以选」（用满 3 次的写「只能结束 / 放回」），别人（上级）「只读」；线索验证没走完的写「复核中」；还没到三选一档的写还差几天 */
+const 能选字 = (r: 冷项目表行) => (r.已停用 ? "只读，请安排交接" : r.验证中 ? "复核中" : !r.到三选一 ? `还差 ${r.还差} 天` : !r.能选 ? "只读" : r.能继续跟 ? "可以选" : "只能结束 / 放回");
 
 const 列们: 列<冷项目表行>[] = [
   { title: "客户名", key: "客户", dataIndex: "客户", width: 200, render: (v: string) => v || "—" },
