@@ -215,7 +215,7 @@
       "src/lib/agent/plan-to-project.ts": "2e48d8a0c0082ae3",
       "src/lib/agent/query.ts": "0bf9b7824168bf8b",
       "src/lib/agent/run.ts": "2aece09451e7e016",
-      "src/lib/agent/tools.ts": "5c8bb7ae2eb71e3d",
+      "src/lib/agent/tools.ts": "0d474fdfaa816c33",
       "src/lib/agent/usage-guide.ts": "ed396ee16e7445ce",
       "src/lib/agent/usage-tool.ts": "78a436accaf51998",
       "src/lib/ai-quota.ts": "fadb0a7d0941f24f",
