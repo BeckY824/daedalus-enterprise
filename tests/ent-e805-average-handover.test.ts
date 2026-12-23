@@ -110,6 +110,25 @@ describe("平均移交：发起", () => {
     expect(行[0].toUserId).toBe(甲);
   });
 
+  it("T-0877 线索去哪：勾 1 位跟着整包走；勾 1 位但有单条在等、勾 2 位、勾 3 位都只发客户类（线索留下）", async () => {
+    const cs = [];
+    for (let i = 0; i < 4; i++) cs.push(await 建客户(离职));
+    await prisma.lead.create({ data: { name: "虚构线索", ownerId: 离职 } });
+    await 停();
+    当(上级);
+    const 发 = async (接手: string[]) => {
+      expect(await 交接平均(离职, 接手)).toMatchObject({ ok: true });
+      const 行 = (await 待确认们()).filter((h) => 接手.includes(h.toUserId));
+      await prisma.entHandover.deleteMany({ where: { id: { in: 行.map((h) => h.id) } } });
+      return 行.map((h) => [h.way, (JSON.parse(h.counts) as { 线索?: number }).线索 ?? 0]);
+    };
+    expect(await 发([甲])).toEqual([["全部", 1]]);
+    expect(await 发([甲, 乙])).toEqual([["客户", 0], ["客户", 0]]);
+    expect(await 发([甲, 乙, 丙])).toEqual([["客户", 0], ["客户", 0], ["客户", 0]]);
+    expect(await 交接客户(离职, cs[0].id, 丙)).toMatchObject({ ok: true });
+    expect(await 发([甲])).toEqual([["客户", 0]]);
+  });
+
   it("候选 0 人 / 空名单：不发", async () => {
     await 建客户(离职);
     await 停();

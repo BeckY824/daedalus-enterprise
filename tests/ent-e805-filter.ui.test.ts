@@ -30,6 +30,7 @@ const 打包 = async (候选: string) => (await build({
     const 省=['北京','北京','北京','上海','上海',undefined,undefined];
     const 客户=级别.map((l,i)=>({id:'c'+(i+1),name:'某某超长公司名'.repeat(i===0?8:1)+(i+1),项目数:i,...(l?{级别:l}:{}),...(省[i]?{国家:'中国',省:省[i]}:{})}));
     const 人们=[{id:'a',name:'离职甲',上级:'上级',交接中:false,单条等确认:0,客户,项目:[],其余:{线索:2,渠道:0,主渠道:0,待办:1}}];
+    if(window.__超长)客户[0].市='市'.repeat(81);
     window.__go=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
       <HandoverView 人们={人们} 候选={${候选}} 平均候选={{a:${候选}.filter((u)=>u.id!=='a')}} 项目模式 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic",
@@ -127,4 +128,19 @@ it("390 宽：级别不占列，客户名后面是级别小标签（没填不显
     const 显 = await 宽.page.locator(".ls-ho-lv-tag").evaluateAll((ts) => ts.map((t) => getComputedStyle(t).display));
     expect(显.every((d) => d === "none")).toBe(true);
   } finally { await 宽.page.close(); }
+}, 60_000);
+
+it("筛选值超过 80 字：服务端会丢掉这个条件，浏览器同样当没筛（按钮不写筛出 N 位、不带条件）", async () => {
+  const { page, errors } = await 开(1280, `window.__超长=1;${有候选}`);
+  try {
+    await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
+    await page.locator(".ls-ho-filter-s").nth(2).click();
+    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").first().click();
+    await page.keyboard.press("Escape");
+    expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(7);
+    await page.getByRole("button", { name: "平均移交", exact: true }).click();
+    await page.locator(".ls-ho-avg-pop").getByRole("button", { name: "平均移交" }).click();
+    await expect.poll(() => 调(page)).toEqual([["交接平均", "a", ["x", "y", "z"], []]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 }, 60_000);

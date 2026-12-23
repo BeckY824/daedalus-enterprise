@@ -20,6 +20,7 @@ import { 交接通知 } from "@/lib/enterprise/notice-sources";
 import { 人工指定闸, 记人工原因 } from "@/lib/enterprise/leave-manual-assign";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 平均走整包 } from "@/lib/enterprise/handover-average";
 type 结果 = { ok: true; message: string; 交接?: string; /** 别线项目留在原负责人名下的个数（1212A-70f） */ 留别线?: number } | { ok: false; error: string };
 
 const 刷新 = () => {
@@ -111,8 +112,8 @@ export async function 交接平均(fromId: string, toIds: string[], 排除: stri
   if (们.some((to) => !范围.has(to))) return { ok: false, error: "接手人只能是 TA 直属上级名下具备承接资格的成员，刷新页面再选" };
   // 只有 1 位接手人：没有单独指定的、没筛选才是整包「全部交给」；有排除名单或筛选就照平均那一笔发（预览写的「已单独指定的不动」「只交筛出的」才和实际一致）
   // 离职者名下已有单条交接在等：整包「全部交给」会被拦（还有 N 笔单条交接在等），这种情况照平均那一笔发（一笔客户类、跳过被盖住的），预览和实际才一致
-  const 有单条在等 = (await prisma.entHandover.count({ where: { kind: "离职", fromUserId: fromId, status: 待确认 } })) > 0;
-  if (们.length === 1 && !去.length && !筛选了(筛) && !有单条在等) return 交接全部(fromId, 们[0]);
+  const 在等笔数 = await prisma.entHandover.count({ where: { kind: "离职", fromUserId: fromId, status: 待确认 } });
+  if (平均走整包({ 接手数: 们.length, 单独指定数: 去.length, 筛着: 筛选了(筛), 在等笔数 })) return 交接全部(fromId, 们[0]);
   const r = await 发起平均交给(me!, fromId, 们, 去, 筛);
   if (!r.ok) return r;
   for (const x of r.发起) {
