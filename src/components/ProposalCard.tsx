@@ -66,7 +66,7 @@ import RepeatInquiryKey from "@/app/(app)/customers/RepeatInquiryKey";
 import RescueKey from "@/app/(app)/customers/RescueKey";
 import RestoreInvalidKey from "@/app/(app)/customers/RestoreInvalidKey";
 import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
-import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine";
+import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine"; import NeedPhoneHint from "./NeedPhoneHint"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import QuickNurture, { 建好话 } from "@/components/QuickNurture";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
@@ -831,7 +831,7 @@ export default function ProposalCard({
                 value={draft.type}
                 options={跟进类型们(外贸精简(b)).map((t) => ({ value: t.value, label: t.label }))}
                 onChange={(v) => setDraft({ ...draft, type: v })}
-              />
+              /><NeedPhoneHint 话={err} customerId={跟进客户} projectId={draft.projectId} />
             </Field>
             <Field label="时间">
               <DatePicker
@@ -1119,7 +1119,7 @@ export default function ProposalCard({
         })()}
       </div>
 
-      {err && (
+      {err && !(draft.kind === "add_followup" && 是缺手机号(err)) && (
         <div className="prop-err">
           {err}
           {在推个数 != null && <div className="prop-err-act prop-err-note">{查重提示.在推个数(在推个数)}</div>}

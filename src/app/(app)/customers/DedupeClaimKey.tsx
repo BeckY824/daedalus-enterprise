@@ -22,7 +22,7 @@ import { Button, Input, Modal, Select, Spin } from "antd";
 import ChannelPicker from "@/components/ChannelPicker";
 import { 主渠道入口前缀, 渠道显示名 } from "@/lib/enterprise/channel-main-core";
 import DatePicker from "@/components/BusinessDatePicker";
-import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
+import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useBusiness } from "@/lib/business-client";
 import { useAutoAssignOff } from "@/lib/auto-assign-client";
 import { 跟进类型们 } from "@/lib/constants";
@@ -270,7 +270,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
         )}
         <div className="cr-field">
           <span><span className="dc-claim-req">* </span>沟通方式</span>
-          <FollowMethodSelect style={满宽} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
+          <FollowMethodSelect 没存上={{ 话: 错, customerId: 客户id }} style={满宽} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
         </div>
         <div className="cr-field">
           <span><span className="dc-claim-req">* </span>时间</span>
@@ -297,7 +297,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
         <选沟通附件 文件们={附件们} on改={set附件们} disabled={交中 || !!领后话} />
         <span className="muted">选填；领好后挂在这条沟通上，也可以直接粘贴截图</span>
       </div>
-      {错 && <span role="alert" className="cu-said cu-said-err">{错}</span>}
+      {错 && !是缺手机号(错) && <span role="alert" className="cu-said cu-said-err">{错}</span>}
       {传着 && <span role="status" className="cu-said">领好了，正在传 {附件们.length} 个截图 / 录音…</span>}
       {领后话 && <span role="alert" className="cu-said cu-said-err" data-testid="dedupe-claim-att-failed">{领后话.话}</span>}
       <div className="dc-claim-foot">

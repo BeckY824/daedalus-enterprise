@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { Button, Input, Modal, Select, Spin } from "antd";
 import ChannelPicker from "@/components/ChannelPicker";
 import DatePicker from "@/components/BusinessDatePicker";
-import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
+import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useBusiness } from "@/lib/business-client";
 import { 跟进类型们 } from "@/lib/constants";
 import { 外贸精简 } from "@/lib/business-config";
@@ -165,7 +165,7 @@ function Body({ 类型, 值, 负责人名, 交销售: 外交销售, 渠道: 带�
         )}
         <div className="cr-field">
           <span><span className="dc-claim-req">* </span>沟通方式</span>
-          <FollowMethodSelect style={满宽} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
+          <FollowMethodSelect 没存上={{ 话: 错 }} style={满宽} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
         </div>
         <div className="cr-field">
           <span><span className="dc-claim-req">* </span>时间</span>
@@ -186,7 +186,7 @@ function Body({ 类型, 值, 负责人名, 交销售: 外交销售, 渠道: 带�
         <FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} 只提示 说结果 />
         {框?.ok && 框.没人接 && <span className="muted" data-testid="repeat-inquiry-content-hint">这段会给直属上级 / 系统管理员看，别写客户名和联系方式</span>}
       </div>
-      {错 && <span role="alert" className="cu-said cu-said-err">{错}</span>}
+      {错 && !是缺手机号(错) && <span role="alert" className="cu-said cu-said-err">{错}</span>}
       <div className="dc-claim-foot">
         <Button onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
         <WhyOff why={差} placement="topRight"><Button type="primary" disabled={!!差} loading={交中} onClick={() => void 交()}>{框?.ok && 框.沉睡预告 ? "提交并重新分配" : 框?.ok && 框.没人接 ? "提交并通知" : "新建线索"}</Button></WhyOff>

@@ -33,6 +33,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   lead_giveup: 值(false, true, true), // E-827：强管控也开，同协同档（Even 12-04 认）
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),
+  wa_need_phone: 值(undefined, undefined, undefined), // 到日子由人打开，不进场景包
   quiet_hours: 值(true, true, true),
   weekend_clock: 值(undefined, undefined, undefined), // 上线前先告诉 Even、通知全员，再单独打开，不进场景包（1213A-69）
   share_confirm: 值(undefined, undefined, undefined), // 上线前先告诉 Even、通知全员，再单独打开，不进场景包（1213A-H10）

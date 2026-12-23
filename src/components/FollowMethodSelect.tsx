@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Select } from "antd";
 import { 沟通方式选项, 发起主体选项, 我常用的沟通方式 } from "@/app/(app)/follow-method-actions";
+import NeedPhoneHint, { type 缺号给的 } from "./NeedPhoneHint";
 import type { 一条方式 } from "@/lib/follow-habit";
 import { 方式对类型, 补的方式, 对得上的方式 } from "@/lib/follow-method";
 
@@ -108,14 +109,20 @@ export type 方式和类型 = { type: string; method: string | null };
  * 类型们里带了待办 / 提醒的照样能选；别的版本就是原来的类型下拉。
  * 老数据的方式已经停用、或只有类型没有方式的，下拉里补上它自己，不改就原样存回
  */
-export default function FollowMethodSelect({ type, method, 类型们, onChange, style, "aria-label": ariaLabel }: {
+export default function FollowMethodSelect({ 没存上, ...p }: 下拉给的 & { /** 上一次没存上的原因：缺手机号就写在这格下面，改成别的方式就收 */ 没存上?: 缺号给的 }) {
+  return <><方式下拉 {...p} />{没存上 && p.type === "WHATSAPP" && <NeedPhoneHint {...没存上} />}</>;
+}
+
+type 下拉给的 = {
   type: string;
   method?: string | null;
   类型们: readonly { value: string; label: string }[];
   onChange: (v: 方式和类型) => void;
   style?: React.CSSProperties;
   "aria-label"?: string;
-}) {
+};
+
+function 方式下拉({ type, method, 类型们, onChange, style, "aria-label": ariaLabel }: 下拉给的) {
   const 们 = useFollowMethods();
   if (!们) {
     return <Select aria-label={ariaLabel} style={style} value={type} options={类型们.map((t) => ({ value: t.value, label: t.label }))} onChange={(t: string) => onChange({ type: t, method: null })} />;

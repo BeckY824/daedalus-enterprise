@@ -16,7 +16,7 @@ export const 改的人 = "总管理（系统管理员）";
 export const 只有总管理能改 = "只有总管理能改";
 
 export type 开关键 =
-  | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours" | "weekend_clock" | "share_confirm" | "return_judge"
+  | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "wa_need_phone" | "quiet_hours" | "weekend_clock" | "share_confirm" | "return_judge"
   | "node_advance" | "first_two" | "push_perm" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
@@ -146,6 +146,10 @@ export const 开关表: readonly 开关定义[] = [
     what: "开着：记沟通写得太短（去掉空白、标点、表情后中文不足 4 个字、英文不足 2 个单词）存不进去，填的时候就提示还差几个字；占位词、只贴链接的照存、只提示不算有效沟通。任务、提醒、导入、飞书 / 钉钉同步不拦。",
     影响: "全员（{全员} 人）记沟通", when: "立即", 默认: true,
     off: "关掉以后写得太短的沟通照存，填的时候那一行改说「不算有效沟通」、不再说不能保存" },
+  { k: "wa_need_phone", g: "flow", 名: "外贸记 WhatsApp 沟通要先有手机号", tab: "org", 找: "组织规则", 位: "组织架构 → 组织规则", alias: "WhatsApp 手机号 外贸 沟通方式 用户名 查重",
+    what: "开着：外贸记沟通选「WhatsApp」，客户名下一个手机号、座机号都没有就存不了，提示先补手机号。只管外贸、只管新记的；内贸、别的方式、待办提醒、导入不拦。",
+    影响: "外贸记 WhatsApp 沟通的人", when: "立即", 默认: false,
+    off: "关掉以后没有手机号也能记 WhatsApp 沟通" },
 
   { k: "node_advance", g: "flow", 名: "节点推进", tab: "project", 找: "节点推进", 位: "项目模式 → 节点推进", alias: "进程推进 必填 自动推进 节点 进程",
     what: "开着：配了必填的进程填齐了自动推到下一个（一次一格）；没填齐谁都不能往前推（导入的历史订单除外），往后退照旧。",

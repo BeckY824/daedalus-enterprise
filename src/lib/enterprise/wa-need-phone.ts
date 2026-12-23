@@ -17,8 +17,9 @@ import { 有电话 } from "./contact-guard";
 import { 验号码 } from "./contact-format";
 import { 权限组织 } from "./org";
 import { 规则开着 } from "./rules";
+import { 缺手机号话, type 缺手机号回 } from "./wa-need-phone-text";
 
-export const 缺手机号话 = "这位客户还没有手机号，外贸用 WhatsApp 沟通要先补手机号，补好再存";
+export { 缺手机号话 };
 
 type 沟通方式 = { type?: string | null; method?: string | null };
 export type 新录的号 = { 类型?: string | null; 值?: string | null };
@@ -67,4 +68,10 @@ export async function WhatsApp缺手机号(a: 判的, 事务?: { tx: Prisma.Tran
     // 有没有电话和联系人卡「号码保护」同一个判法（手机、座机、老的 phone 格），先滤掉假号、格式不对的
     return 人们.some((c) => 有电话({ phone: 号算数(c.phone) ? c.phone : null, 号码们: c.contactMethods.filter((m) => !是占位号(m.value)) })) ? null : 缺手机号话;
   });
+}
+
+/** 各保存入口用的：该拦就回整个「没存上」（统一带 缺手机号: true） */
+export async function 挡缺手机号(...a: Parameters<typeof WhatsApp缺手机号>): Promise<缺手机号回 | null> {
+  const 话 = await WhatsApp缺手机号(...a);
+  return 话 ? { ok: false, error: 话, 缺手机号: true } : null;
 }

@@ -41,8 +41,7 @@ import { 超上限 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 项目变了重算 } from "@/lib/enterprise/cust-status-auto-db";
-import { 规则开着 } from "@/lib/enterprise/rules";
-import { WhatsApp缺手机号 } from "@/lib/enterprise/wa-need-phone";
+import { 规则开着 } from "@/lib/enterprise/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 被新建限角色拦, 角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 能分配 } from "@/lib/enterprise/lead-assign";
@@ -193,7 +192,7 @@ export async function deleteLeads(ids: string[]) {
  * 规则要在事务外读（事务里读设置会卡住）。返回 null = 不建；{ error } = 超上限或首条跟进不对，转化整个不做。
  * 首条跟进必带（10-26 验收 #13），和建档向导同一套规整：开了超时回收要填下一步时间，没开时选填
  */
-async function 转项目前查(b: { projectMode?: boolean }, me: { id: string }, ownerId: string, 跟进: 向导跟进 | undefined, 号: { phone: string | null; customerId?: string }): Promise<null | { 建: true; 跟进: 规整好的沟通 } | { error: string }> {
+async function 转项目前查(b: { projectMode?: boolean }, me: { id: string }, ownerId: string, 跟进: 向导跟进 | undefined, 号: { phone: string | null; customerId?: string }): Promise<null | { 建: true; 跟进: 规整好的沟通 } | { error: string; 缺手机号?: true }> {
   if (!企业版() || b.projectMode !== true) return null;
   if (!跟进 || typeof 跟进 !== "object") return { error: "转成项目要记一条首条跟进：这次和对方聊了什么" };
   const 规则 = await 生效组织规则();
@@ -202,9 +201,7 @@ async function 转项目前查(b: { projectMode?: boolean }, me: { id: string },
   if ("error" in 认) return 认;
   const 好 = 规整沟通(认, { 要下一步, 叫法: "首条" });
   if ("error" in 好) return 好;
-  const 缺号 = await WhatsApp缺手机号({ 沟通: 好, 记录人: me.id, customerId: 号.customerId, 新项目: { ownerId }, 新号们: [{ 类型: "手机号", 值: 号.phone }] });
-  if (缺号) return { error: 缺号 };
-  if (ownerId !== me.id) {
+  const 缺号 = await 挡缺手机号({ 沟通: 好, 记录人: me.id, customerId: 号.customerId, 新项目: { ownerId }, 新号们: [{ 类型: "手机号", 值: 号.phone }] }); if (缺号) return 缺号; if (ownerId !== me.id) {
     const 超 = await 超上限(prisma, 规则, ownerId, { phase: "线索", result: null });
     if (超) return { error: 超 };
   }
@@ -298,7 +295,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
   const 自建挡 = await 自建不接收问题(user.id, lead.ownerId ?? user.id); // 转化 = 建出负责人是线索负责人的客户
   if (自建挡) return { ok: false as const, error: 自建挡 };
   const 项目 = await 转项目前查(b, user, lead.ownerId ?? user.id, 跟进, { phone: lead.phone });
-  if (项目 && "error" in 项目) return { ok: false as const, error: 项目.error };
+  if (项目 && "error" in 项目) return { ok: false as const, error: 项目.error, ...(项目.缺手机号 ? { 缺手机号: true as const } : {}) };
   const outcome = await prisma.$transaction(async (tx) => {
     // 看全部：同事的客户也算已经有了（团队版业务员，lib/team-scope.ts）
     const dup = await 看全部(async () =>
@@ -442,7 +439,7 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
   const 对得上 = 条件 !== null && (await prisma.customer.count({ where: { AND: [{ id: customerId }, 条件] } })) > 0;
   if (!对得上) return { ok: false, error: `线索${邮箱 ? "邮箱" : "电话"}和${b.customer}「${customer.name}」对不上，不能并` };
   const 项目 = await 转项目前查(b, user, lead.ownerId ?? user.id, 跟进, { phone: lead.phone, customerId });
-  if (项目 && "error" in 项目) return { ok: false, error: 项目.error };
+  if (项目 && "error" in 项目) return { ok: false, error: 项目.error, ...(项目.缺手机号 ? { 缺手机号: true as const } : {}) };
   const 自建挡 = 项目 ? await 自建不接收问题(user.id, lead.ownerId ?? user.id) : null; // 并进现有客户只在建项目时才算新增
   if (自建挡) return { ok: false, error: 自建挡 };
 

@@ -19,7 +19,7 @@ import { 提醒超时未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
-import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
+import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { 跟进类型们 } from "@/lib/constants";
 import type { 预警行 } from "@/lib/project/review-extras";
 import { dayjs, fmtDateTime } from "@/lib/utils";
@@ -482,6 +482,7 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
   const [下一步时间, set下一步时间] = useState(() => dayjs(几天后默认钟点(3)));
   /** 记上了、顺带按必填把节点推了一格：框收起后在这一行下面说推到哪（不悄悄推，11-20）；再点「记一条沟通」清掉 */
   const [推话, set推话] = useState<string | null>(null);
+  const [没存上, set没存上] = useState<string | null>(null);
   /** 沟通方式由人选（同项目详情 / 完成计划小框那一套），不替人写死；打开时按个人习惯默认（11-18），人改过的不盖 */
   const [类型, set类型] = useState("PHONE");
   const [方式, set方式] = useState<string | null>(null);
@@ -496,6 +497,7 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
       type: 类型, method: 方式 ?? undefined, content: 内容, occurredAt: new Date().toISOString(),
       阶段: p.阶段, 下一步, 下一步时间: 下一步时间 ? 下一步时间.format("YYYY-MM-DD HH:mm") : null,
     });
+    set没存上(r.ok ? null : r.error ?? null);
     if (!r.ok) return { ok: false, error: "error" in r ? r.error : "没记上，请刷新后重试" };
     // 顺带推了一格、这条不算有效沟通（超时未跟进计时中的线索 E-259）：记完那一行一起说。
     // 只出超时那句：旁边「还剩 N 天」看客户最近跟进时间、短沟通照样更新，三态那句「不会重置回收倒计时」在这里不对
@@ -516,7 +518,7 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
       {记 && (
         <div className="ov-rc-form">
           {稿.提示}
-          <FollowMethodSelect
+          <FollowMethodSelect 没存上={{ 话: 没存上, projectId: p.id }}
             aria-label="沟通方式"
             type={类型}
             method={方式}
@@ -530,7 +532,7 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
             <BusinessDatePicker aria-label="下一步时间" {...下一步选择器属性()} disabledDate={(x) => x.isBefore(dayjs(), "day")} value={下一步时间} onChange={(v) => v && set下一步时间(v)} allowClear={false} />
           </div>
           <div className="ov-rc-act">
-            <SaveButton 做={存} 成了={() => { 稿.存好了(); set记(false); set内容(""); set下一步(""); router.refresh(); }}>记下</SaveButton>
+            <SaveButton 做={存} 原因在别处={是缺手机号} 成了={() => { 稿.存好了(); set记(false); set内容(""); set下一步(""); router.refresh(); }}>记下</SaveButton>
             <button type="button" className="ov-rc-cancel" onClick={() => { 稿.丢掉(); set记(false); }}>取消</button>
           </div>
         </div>
