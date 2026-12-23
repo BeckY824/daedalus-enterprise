@@ -93,7 +93,7 @@ it("换页签 → 去别页 → 后退：还在刚才的页签；点页签不新
   await 台账出来(page, "1999-12");
   const 长 = await page.evaluate(() => history.length);
   await 点(page, "全部待裁定"); await 停在(page, "全部待裁定");
-  expect(await 在(page)).toBe("/objections?tab=all");
+  expect(await 在(page)).toBe("/objections?tab=all&month=1999-12");
   expect(await page.evaluate(() => history.length)).toBe(长);
   await 去别页(page);
   await page.goBack(); await 停在(page, "全部待裁定");
@@ -104,7 +104,7 @@ it("换页签 → 去别页 → 后退：还在刚才的页签；点页签不新
   await 点(page, "特殊裁定"); await 停在(page, "特殊裁定");
   await page.evaluate(() => { (window as unknown as { __挂起: boolean }).__挂起 = false; });
   await 去别页(page);
-  await page.goBack(); await 停在(page, "特殊裁定"); await 台账出来(page);
+  await page.goBack(); await 停在(page, "特殊裁定"); await 台账出来(page, "1999-12");
   await page.context().close();
 }, 60_000);
 
@@ -115,7 +115,7 @@ it("点特殊裁定没答就切走再刷新：以最后一次点的为准，迟�
   await 点(page, "全部待裁定"); await 停在(page, "全部待裁定");
   await page.evaluate(() => (window as unknown as { __答: () => void }).__答());
   await 停在(page, "全部待裁定");
-  expect(await 在(page)).toBe("/objections?tab=all");
+  expect(await 在(page)).toBe("/objections?tab=all&month=2000-01");
   await 刷新(page); await 停在(page, "全部待裁定");
   // 连着点几下、最后落在特殊裁定：前一次取数被作废了也要再取，不一直转圈
   await page.evaluate(() => { const 签 = (名: string) => [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((x) => x.innerText.includes(名))!; for (const 名 of ["特殊裁定", "我的异议", "特殊裁定"]) 签(名).click(); });

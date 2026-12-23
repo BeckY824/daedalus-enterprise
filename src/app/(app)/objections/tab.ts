@@ -20,12 +20,13 @@ export function 看哪个页签(q: 查询, 有: { 管理员: boolean; 待裁: bo
   return "mine";
 }
 
-/** 人点了页签之后的地址：tab、month、o、j 都换掉；「我的异议」就是不带 tab */
+/** 人点了页签之后的地址：换 tab，去掉 o、j；「我的异议」就是不带 tab。month 一直留着（只有特殊裁定用），点回来还是那个月 */
 export function 换页签地址(现: URLSearchParams, k: 页签键, 月: string): string {
+  const 留月 = 地址月份(现) ?? (k === "special" ? 月 : null);
   const q = new URLSearchParams(现);
   for (const 参 of ["tab", "month", "o", "j"]) q.delete(参);
   if (k !== "mine") q.set("tab", k);
-  if (k === "special") q.set("month", 月);
+  if (留月) q.set("month", 留月);
   const s = q.toString();
   return s ? `/objections?${s}` : "/objections";
 }

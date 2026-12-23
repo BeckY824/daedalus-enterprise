@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button, Card, Empty, Input, Modal, Segmented, Spin, Tabs, Tag } from "antd";
 import { PageHead } from "@/components/ui";
@@ -42,16 +42,25 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
   const 台账对上 = 台账已查 && (地址月 ? 地址月 === 月 : 月是默认);
   const 缺台账 = 页签 === "special" && !台账对上;
   const [点次, set点次] = useState(0);
+  const 齐过 = useRef(0);
   useEffect(() => {
-    // 按地址栏现在的取：连点时这一轮渲染可能已经旧了。点次：没答完的取数会被后一次点击作废，再点回来要重新取
-    if (缺台账 && new URLSearchParams(window.location.search).get("tab") === "special") router.replace(`/objections${window.location.search}`, { scroll: false });
+    // 点过页签：跟一次同地址的 replace，让 Next 手里的树和地址对齐；不对齐的话，之后一次 refresh 会让旧地址那一页变空、还跳回顶部。
+    // 放在 effect 里：和换页签挤在同一批，页签就要等取数答完才切
+    const 要对齐 = 齐过.current !== 点次;
+    齐过.current = 点次;
+    // 按地址栏现在的取：连点时这一轮渲染可能已经旧了
+    const 址 = window.location.search;
+    if (要对齐 || (缺台账 && new URLSearchParams(址).get("tab") === "special")) router.replace(`/objections${址}`, { scroll: false });
   }, [缺台账, 地址月, 点次, router]);
   function 换页签(k: 页签键) {
     const 现 = new URLSearchParams(window.location.search);
     if (看哪个页签(现, 有) === k) return;
-    // 第一个参数给 null：Next 才会把新地址同步进 useSearchParams，并作废还没答完的跳转；不新增后退记录
-    window.history.replaceState(null, "", 换页签地址(现, k, 月));
-    set点次((n) => n + 1);
+    // 点次和新地址要同一批生效，对齐才在页签切换之后发；连点回原页签时地址没变，也靠点次重新对齐
+    startTransition(() => {
+      // 第一个参数给 null：Next 才会把新地址同步进 useSearchParams，并作废还没答完的跳转；不新增后退记录
+      window.history.replaceState(null, "", 换页签地址(现, k, 月));
+      set点次((n) => n + 1);
+    });
   }
   const [选, set选] = useState<异议行 | null>(能提.find((r) => r.id === 打开 && !r.过期) ?? null);
   const [理由, set理由] = useState("");
