@@ -12,7 +12,11 @@ import { 软提示合并 } from "@/lib/message-soft";
 message.config({ top: "calc(var(--fb-top) + var(--undo-h, 0px))", duration: 4, maxCount: 3 });
 软提示合并(message);
 
+/* 点按钮时往外扩的那圈品牌色水波也是蓝框，全站关掉（T-0901）。直接调的 Modal.confirm 渲染在组件树外，读不到下面的 ConfigProvider，单独包一层 */
+const 关水波 = { disabled: true };
+ConfigProvider.config({ holderRender: (里) => <ConfigProvider wave={关水波}>{里}</ConfigProvider> });
+
 export default function AntdConfig({ children }: { children: React.ReactNode }) {
   // 两个字的按钮 antd 默认中间插空格（「客 户」「确 定」），全站不插（10-27 界面统一）
-  return <ConfigProvider locale={zhCN} theme={themeConfig} button={{ autoInsertSpace: false }}>{children}</ConfigProvider>;
+  return <ConfigProvider locale={zhCN} theme={themeConfig} button={{ autoInsertSpace: false }} wave={关水波}>{children}</ConfigProvider>;
 }

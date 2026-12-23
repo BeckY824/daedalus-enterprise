@@ -221,12 +221,12 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .inv-neg, .inv-neg-hint { color: var(--danger-text); }
 .inv-adjust-err { margin: 8px 0 0; color: var(--danger-text); }
 .inv-total { color: var(--text-muted); font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
-.inv-formula-pill { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; height: 24px; border: 1px solid var(--brand-line); border-radius: 999px; background: var(--brand-bg); color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
+.inv-formula-pill { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; height: 24px; border: 1px solid transparent; border-radius: 999px; background: var(--brand-bg); color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
 .inv-formula { max-width: 320px; color: var(--ink); }
 .inv-formula > div { margin-top: 4px; color: var(--text-muted); }
 .inv-range .ant-picker { border-radius: var(--r-ctl); }
 .inv-range .ant-picker input::placeholder { color: var(--text-muted); }
-.inv-mark.ant-btn { border-radius: 999px; border-color: var(--brand-line); background: var(--brand-bg); color: var(--brand); }
+.inv-mark.ant-btn { border-radius: 999px; border-color: transparent; background: var(--brand-bg); color: var(--brand); }
 .inv-edit.ant-btn { color: var(--text-muted); }
 .inv-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; }
 .inv-none-hint { color: var(--text-muted); font-size: var(--fs-note); }
@@ -609,13 +609,14 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* AI 栏的输入框（AiPanel）：一个框，上面问一句，下面一排芯片（起草 / 语言 / 语气）+ 发送 */
 .rec-composer { margin-top: 12px; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s2) var(--s2); border: 1px solid var(--line); border-radius: var(--r-pop); background: var(--panel);
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
-.rec-composer:focus-within { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+/* 只有「问一句」那种没有自己边框的单行框（AiPanel）才由外框画细边；记一笔的 textarea 自己有边，外框不再叠一圈（T-0901） */
+.rec-composer:has(.ant-input-borderless input:focus) { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
 .rec-composer.off { opacity: 0.6; }
 .rec-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rec-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--workbench); font: inherit; font-size: var(--fs-min); color: var(--ink-soft); cursor: pointer;
   transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .rec-chip:hover { border-color: var(--field-line); color: var(--ink); }
-.rec-chip-main { color: var(--brand-deep); border-color: var(--brand-line); background: var(--brand-bg); }
+.rec-chip-main { color: var(--brand-deep); border-color: transparent; background: var(--brand-bg); }
 .rec-chip-caret { font-size: 9px; color: var(--text-faint); }
 .rec-send.ant-btn { border-radius: var(--r-ctl); }
 .rec-composer .ant-input-affix-wrapper { padding-inline: 4px 0; }

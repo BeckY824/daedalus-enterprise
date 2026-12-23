@@ -1,6 +1,6 @@
 /**
  * 客户页项目切换条 + 全站焦点（T-0901，用户 12-23：「完全禁止这种框出现」）：真浏览器里逐帧量，画面上没有蓝圈。
- *   切换条：落地（?project= / landed=1）、鼠标切、键盘切、按过键再点、切回窗口、后退、触屏，深浅两色
+ *   切换条：落地（?project=）、鼠标切、键盘切、按过键再点、切回窗口、后退、触屏，深浅两色
  *   可点的：左栏链接、antd 按钮（含点按水波）、分段、勾选、页码、能滚动的区域、程序聚焦的容器；键盘走到叠浅灰
  *   正在打字的输入框细边照旧
  * 12-07 二轮：项目切换条（圆角胶囊，没有「更多」下拉）：项目多了横向滚动，点哪颗 replace 到 ?project=<点的那个>、不滚动
@@ -118,7 +118,7 @@ for (const [模, 深, 触] of [["浅色", false, false], ["深色", true, false]
     await 量("点第二颗", () => 点(签.nth(1)));
     expect(await 签.nth(1).getAttribute("aria-selected")).toBe("true");
     await 量("后退", () => page.goBack());
-    await 量("landed", () => 到("/customers/c1?project=p2&landed=1"));
+    await 量("换地址落地", () => 到("/customers/c1?project=p2"));
     await 量("点左栏", () => 点(page.locator("#nav")));
     await 量("点左栏后按 Shift", () => page.keyboard.press("Shift"));
     await 量("按过键再切项目", () => 点(签.nth(0)));

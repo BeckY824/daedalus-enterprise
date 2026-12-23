@@ -53,9 +53,7 @@
 .dock-float .cli-composer { padding-top: 2px; }
 .dock-float .cli-composer-sticky { background: none; padding-top: 6px; padding-bottom: 0; }
 .dock-float .cli-input { background: transparent; border-color: transparent; box-shadow: none; }
-.dock-float .cli-input:focus-within { border-color: transparent; box-shadow: none; }
-/* 输入框没了自己的框，焦点改画在浮窗外沿一圈（键盘用户看得见光标在这儿） */
-.dock.dock-float:has(.cli-input:focus-within) { outline: 1.5px solid color-mix(in srgb, var(--brand) 45%, transparent); outline-offset: -1.5px; }
+/* 打字时的细边用 .cli-input:has(textarea:focus) 那条（07-dashboard.css），画在输入框上，不画整窗（T-0901） */
 .dock-float .cli-input-rich { padding: 4px 4px 0; gap: 6px; }
 /* 快捷键说明、剩几次、空屏快捷项：手在浮窗上（指着或在里面打字）才摆，平时就一条输入框 */
 .dock-float:not(:focus-within, :hover) :is(.cli-hints, .cli-quick) { display: none; }

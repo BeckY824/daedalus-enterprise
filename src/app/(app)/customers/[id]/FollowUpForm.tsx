@@ -1074,7 +1074,7 @@ export default function FollowUpForm({
                         key={名}
                         size="small"
                         type={选着 ? "primary" : "default"}
-                        ghost={选着}
+                        ghost={选着} aria-pressed={选着}
                         onClick={() => {
                           form.setFieldsValue({ 下一步时间: 日 });
                           void form.validateFields(["下一步时间"]).catch(() => {});

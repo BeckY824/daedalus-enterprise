@@ -6,6 +6,7 @@
 @font-face { font-family: "Daedalus YaHei"; src: local("Microsoft YaHei UI Bold"), local("MicrosoftYaHeiUI-Bold"), local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"); font-weight: 451 900; }
 
 :root {
+  -webkit-tap-highlight-color: transparent; /* 安卓点按钮、链接时浏览器闪一块浅蓝：不要（T-0901，会继承，全站生效） */
   /* ---------- 色板 ----------
      十组，每组「底 / 字 / 线」齐全。页面里不再出现裸 hex。
      以前同一个浅蓝有 #e9eefb / #eaf2ff / #eef2ff / #eef5ff 四个版本，

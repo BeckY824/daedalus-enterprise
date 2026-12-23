@@ -336,8 +336,8 @@
 .cli-composer { padding-top: 8px; }
 .cli-composer-sticky { position: sticky; bottom: 0; background: linear-gradient(to bottom, transparent, var(--page-bg) 28%); padding-top: 22px; padding-bottom: 6px; }
 .cli-input { display: flex; align-items: flex-end; gap: 10px; min-height: var(--field-h); padding: 10px 14px; background: var(--panel); border: 1px solid var(--field-line); border-radius: var(--r-card); transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
-/* home.ask：聚焦时一圈品牌色的浅环（像系统输入框那样），一眼看得出字会打进哪儿 */
-.cli-input:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent); }
+/* home.ask：聚焦时一圈品牌色的浅环（像系统输入框那样），一眼看得出字会打进哪儿。只认光标在 textarea 里，点框里的附件、发送不算（T-0901） */
+.cli-input:has(textarea:focus) { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent); }
 /* home.ask：拖文件进框——环再粗一档、底色转品牌浅底，框中间一行「松开即带上文件」（盖在上面，不撑高框） */
 .cli-input { position: relative; }
 .cli-input.is-drop { border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent); background: var(--brand-bg); }
