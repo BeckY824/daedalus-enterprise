@@ -4,7 +4,7 @@
      悬停 —— 颜色变一点，图标微微涨到 1.04。轻到你不会注意，但手知道那儿能点
      按下 —— 缩到 0.96，**时长 90ms**。按下要立刻、松开才慢慢回弹：
              差别几乎全在这一档上，之前我们这一档是空的（全站 0 处 :active）
-     聚焦 —— 1.5px 的环，只给键盘（:focus-visible）。鼠标点出来的焦点不画环
+     聚焦 —— 不画框；键盘走到的铺浅灰底（24-focus.css，T-0901）
 
    用的是 `scale` 属性不是 `transform`：两者互不覆盖，悬停想抬一下的地方
    还能各自用 transform，不必把两件事塞进同一个值里。
@@ -65,18 +65,7 @@
 .bill-plan:active, .cli-q:active, .cli-sugg:active, .stat-card-go:active, .home-card:active {
   transform: translateY(-1px); transition-duration: var(--t-press); }
 
-/* 焦点环统一。**只给键盘**：:focus-visible 在鼠标点击时不触发，
-   所以这一条不会在每次点按钮之后留下一个框 */
-.press:focus-visible, .rail-item:focus-visible, .rail-fb:focus-visible, .pane-ib:focus-visible,
-.pane-chip:focus-visible, .rec-chip:focus-visible, .cli-tool:focus-visible, .cli-send:focus-visible,
-.cli-ic:focus-visible, .cli-q:focus-visible, .cli-sugg:focus-visible, .cli-cmd:focus-visible,
-.mp-btn:focus-visible, .prop-ok:focus-visible, .prop-no:focus-visible, .bill-plan:focus-visible,
-.set-nav-i:focus-visible, .cmdk-row:focus-visible, .list-sel-x:focus-visible,
-.plan-switch:focus-visible, .home-card:focus-visible {
-  outline: 1.5px solid var(--brand);
-  outline-offset: 2px;
-  border-radius: var(--r-ctl);
-}
+/* 键盘焦点怎么显示只在 24-focus.css 定（浅灰底、不画框），这里和各页都不要再写 */
 
 /* antd 的按钮和菜单项：它们自己带 transition: all，所以只补按下这一档。
    不逐个改组件——全站的按钮都是 antd 的，一条规则比一百处调用点可靠 */
@@ -212,7 +201,6 @@
 .inlc-no { color: var(--text-muted); }
 .inlc-no:hover { background: var(--hover); color: var(--ink); }
 .inlc-yes:active, .inlc-no:active { scale: 0.96; }
-.inlc-yes:focus-visible, .inlc-no:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .inlc-yes:disabled { opacity: 0.55; cursor: progress; }
 
 /* 长按确认（components/HoldConfirm.tsx，替掉原来的滑动确认）。
@@ -224,7 +212,6 @@
   touch-action: none; -webkit-touch-callout: none;
   transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .hold-btn:hover { border-color: var(--danger); }
-.hold-btn:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .hold-fill { position: absolute; inset: 0; background: var(--danger-bg); transform-origin: left center; transform: scaleX(var(--hold-p, 0)); pointer-events: none; }
 .hold-btn[data-state="按着"] { border-color: var(--danger); }
 .hold-btn[data-state="按着"] .hold-fill, .hold-btn[data-state="做着"] .hold-fill { background: var(--danger-line); }
@@ -261,13 +248,11 @@
   transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }
 .csq-chip:hover { border-color: var(--ink-soft); }
 .csq-chip:active { scale: 0.96; }
-.csq-chip[aria-checked="true"] { background: var(--brand-bg); border-color: var(--brand); color: var(--brand-deep); font-weight: 500; }
-.csq-chip:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.csq-chip[aria-checked="true"] { background: var(--brand-bg); border-color: transparent; color: var(--brand-deep); font-weight: 500; }
 .csq-chip:disabled { cursor: default; opacity: 0.55; }
 .csq-other { margin-top: 8px; }
 .inv-proof-btn { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font-size: var(--fs-note); line-height: 22px; cursor: pointer; white-space: nowrap; }
 .inv-proof-btn:hover { color: var(--brand-deep); }
-.inv-proof-btn:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .inv-proof-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: min(320px, 70vw); }
 .inv-proof-list a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .csq-proof { margin-top: 12px; min-width: 0; }
@@ -309,7 +294,6 @@ body:has(.update-bar) .ant-message { margin-top: 36px; }
 .undo-btn:hover { background: var(--brand-bg); }
 .undo-btn:active { scale: 0.96; }
 .undo-btn:disabled { cursor: progress; opacity: 0.7; }
-.undo-btn:focus-visible, .undo-x:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .undo-ring { flex: none; margin-right: 4px; }
 .undo-ring circle { fill: none; stroke-width: 2; }
 .undo-ring-bg { stroke: var(--line); }
@@ -452,7 +436,6 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .qt-hint { margin: 2px 0 0; font-size: var(--fs-min); color: var(--text-muted); }
 .qt-use { margin-left: var(--s2); padding: 0; border: 0; background: none; font: inherit; color: var(--brand); cursor: pointer; }
 .qt-use:hover { text-decoration: underline; }
-.qt-use:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 .qt-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1px solid var(--line-soft); font-size: var(--fs-note); color: var(--text-muted); }
 .qt-foot b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .qt-note { font-size: var(--fs-min); color: var(--text-muted); }

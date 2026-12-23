@@ -10,7 +10,6 @@
 /* 2b 待办两组：我的待办 / 同事计划，一行表头，点了折叠 */
 .cd-tgrp-h { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink-soft); font-size: var(--fs-note); font-weight: 600; text-align: left; }
 .cd-tgrp-h:hover { color: var(--ink); }
-.cd-tgrp-h:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-radius: var(--r-ctl); }
 .cd-tgrp-c { flex: none; width: 12px; color: var(--text-muted); }
 .cd-tgrp-n { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cd-tgrp-k { flex: none; color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }

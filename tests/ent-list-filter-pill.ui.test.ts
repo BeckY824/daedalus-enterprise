@@ -61,14 +61,14 @@ for (const w of [1280, 1024, 390]) {
   });
 }
 
-it("选中态：深蓝粗体 + 描边 + 圆形 ✕（有 aria-label）；点 ✕ 只清除、不展开；浮层选中项有对勾", async () => {
+it("选中态：深蓝粗体、不画蓝圈（T-0901）+ 圆形 ✕（有 aria-label）；点 ✕ 只清除、不展开；浮层选中项有对勾", async () => {
   const page = await 打开(1280);
   await page.getByRole("combobox", { name: "主渠道" }).click();
   await page.getByTitle("官网咨询", { exact: true }).last().click();
   const 签 = page.locator(".cf-chip");
   await expect.poll(() => 签.textContent()).toBe("主渠道 · 官网咨询");
   const c = await 签.evaluate((el) => { const s = getComputedStyle(el); return { 重: s.fontWeight, 影: s.boxShadow, 色: getComputedStyle(el.querySelector(".ant-select-content")!).color }; });
-  expect(Number(c.重)).toBeGreaterThanOrEqual(600); expect(c.影).toContain("inset");
+  expect(Number(c.重)).toBeGreaterThanOrEqual(600); expect(c.影).not.toContain("inset");
   const 叉 = page.getByLabel("清除筛选");
   expect(await 叉.count()).toBe(1);
   // 再开一次：选中项有对勾

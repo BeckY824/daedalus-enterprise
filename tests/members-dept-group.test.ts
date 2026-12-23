@@ -40,8 +40,8 @@ describe("团队成员按部门分组", () => {
 });
 
 describe("左栏点击后不留焦点底色", () => {
-  it("鼠标点过的 :focus 清底色，键盘 :focus-visible 轮廓保留", () => {
+  it("鼠标点过的 :focus 清底色，键盘走到的显示归 24-focus.css（T-0901：浅灰底、不画框）", () => {
     expect(css).toMatch(/\.set-nav-i:focus:not\(:focus-visible\):not\(:hover\):not\(\.on\) \{ background: none/);
-    expect(css).toMatch(/\.set-nav-i:focus-visible/);
+    expect(css).not.toMatch(/\.set-nav-i:focus-visible/);
   });
 });

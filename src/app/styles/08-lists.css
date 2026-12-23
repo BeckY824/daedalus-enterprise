@@ -41,7 +41,6 @@
 .org-sync-why { margin-bottom: var(--s3); }
 .org-sync-why > summary { cursor: pointer; color: var(--text-muted); font-size: var(--fs-note); width: fit-content; }
 .org-sync-why > summary:hover { color: var(--ink-soft); }
-.org-sync-why > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 .org-sync-why > p { margin: var(--s2) 0 0; overflow-wrap: anywhere; }
 /* 每格一行（11-01 会议 §11，企业版客户、项目列表 DataList 单行）：表头、单元格都不折行，放不下打省略号，
    截了的格子悬停看全文（DataList 挂 title）。格子里原来「整段折行」的 .fulltext、两行截断的 .clamp、
@@ -185,11 +184,10 @@
 .chan-dash-fun li { display: grid; grid-template-columns: minmax(0, 1fr) 76px; align-items: center; gap: var(--s2); }
 .chan-dash-fun-bar { justify-self: center; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 14px; font-size: var(--fs-min); color: var(--ink); text-align: center; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 10px 100%); }
 .chan-dash-fun-bar b { font-weight: 600; font-variant-numeric: tabular-nums; }
-/* 漏斗层 / 三层转化率卡可点（F-073）：手型 + 悬停下划线数字，键盘聚焦有环；不能点的层旁边是 ⓘ 说明 */
+/* 漏斗层 / 三层转化率卡可点（F-073）：手型 + 悬停下划线数字，键盘走到铺浅灰底；不能点的层旁边是 ⓘ 说明 */
 .chan-dash-fun-link, .chan-dash-tier-link { cursor: pointer; text-decoration: none; }
 .chan-dash-fun-link:hover b, .chan-dash-tier-link:hover b, .chan-dash-fun-link:hover, .chan-dash-tier-link:hover > span { text-decoration: underline; }
 .chan-dash-fun-val .chan-dash-fun-link { color: inherit; }
-.chan-dash-fun-link:focus-visible, .chan-dash-tier-link:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .chan-dash-fun-bar .chan-dash-q { margin-left: 6px; vertical-align: middle; }
 .chan-dash-fun-side { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; cursor: help; }
 .chan-dash-fun-pool { font-size: var(--fs-min); color: var(--brand); font-variant-numeric: tabular-nums; cursor: pointer; white-space: normal; text-decoration: none; }
@@ -420,8 +418,7 @@
 .plan-quick { display: inline-flex; gap: var(--s1); margin-top: var(--s1); }
 .plan-quick-b { font: inherit; font-size: var(--fs-min); padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text-muted); cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
 .plan-quick-b:hover { color: var(--ink); border-color: var(--field-line); }
-.plan-quick-b.is-on { color: var(--brand); border-color: var(--brand-line); background: var(--brand-bg); }
-.plan-quick-b:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.plan-quick-b.is-on { color: var(--brand); border-color: transparent; background: var(--brand-bg); }
 @keyframes plan-fresh {
   0% { background-color: var(--brand-bg); }
   55% { background-color: var(--brand-bg); }

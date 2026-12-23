@@ -3,7 +3,7 @@
  *
  *   真浏览器 + 真 antd + globals.css + overview/review-cards.css + channels/chan-kpi-cards.css：
  *   T-0235 复盘卡（待办列表 / 数据页的卡）没有 1px 边、14px 圆角（--r-pop，设计稿 16 等圆角档扩了再改）、有柔影，卡与卡之间 ≥ 16
- *   T-0237 任务 4 格、数据 6 格 / 4 格、渠道 6 格各是独立白卡（格距 12、格自己没边、统计条外框没了）；选中的那张是 2px 弱蓝环、没有底边条；
+ *   T-0237 任务 4 格、数据 6 格 / 4 格、渠道 6 格各是独立白卡（格距 12、格自己没边、统计条外框没了）；选中的那张铺品牌浅底、没有环和底边条；
  *          超时预警里「规则未开启」那条没有第二层框
  *   T-0238 复盘里的下拉（看谁 / 导入批次 / 卡点 / 沟通方式）高 32、没有 1px 边
  *   暗色（data-mode="dark"）：同样没边，阴影带内描边
@@ -78,7 +78,7 @@ const 样式 = (page: Page, 选: string, n = 0) => page.locator(选).nth(n).eval
   return { 边: ["Top", "Right", "Bottom", "Left"].map((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`))), 圆角: c.borderTopLeftRadius, 影: c.boxShadow, 底: c.backgroundColor, 高: el.getBoundingClientRect().height, 左: el.getBoundingClientRect().left, 右: el.getBoundingClientRect().right, 上: el.getBoundingClientRect().top, 下: el.getBoundingClientRect().bottom };
 });
 
-it("T-0235 / T-0237 任务页签：待办卡没有 1px 边、14 圆角、有柔影；4 格各自独立、格距 12，选中的是 2px 蓝环", async () => {
+it("T-0235 / T-0237 任务页签：待办卡没有 1px 边、14 圆角、有柔影；4 格各自独立、格距 12，选中的铺品牌浅底、不画蓝环（T-0901）", async () => {
   for (const w of [390, 768, 1024, 1199, 1200, 1240, 1280, 1366, 1440, 1536]) {
     const { page, errors } = await 开(w, "__任务");
     await page.locator(".btodo-cards").waitFor();
@@ -96,10 +96,11 @@ it("T-0235 / T-0237 任务页签：待办卡没有 1px 边、14 圆角、有柔�
     // 横排（>480 的容器）时：相邻两格之间正好 12；2×2 时同行的格距也是 12
     const a = await 样式(page, ".btodo-card", 0), b = await 样式(page, ".btodo-card", 1);
     if (Math.abs(a.上 - b.上) < 2) expect(Math.round(b.左 - a.右), `${w} 格距`).toBe(12);
-    // 选中的是「逾期」（卡 = overdue）：2px 环，没有底边条
-    const 选中 = await 卡们.nth(0).evaluate((el) => ({ on: el.classList.contains("is-on"), 影: getComputedStyle(el).boxShadow, 条: getComputedStyle(el, "::after").content }));
+    // 选中的是「逾期」（卡 = overdue）：品牌浅底，没有环、没有底边条
+    const 选中 = await 卡们.nth(0).evaluate((el) => ({ on: el.classList.contains("is-on"), 影: getComputedStyle(el).boxShadow, 底: getComputedStyle(el).backgroundColor, 别底: getComputedStyle(el.nextElementSibling!).backgroundColor, 条: getComputedStyle(el, "::after").content }));
     expect(选中.on).toBe(true);
-    expect(选中.影).toContain("0px 0px 0px 2px");
+    expect(选中.影).not.toContain("0px 0px 0px 2px");
+    expect(选中.底).not.toBe(选中.别底);
     expect(["none", "normal"]).toContain(选中.条);
     // 列表卡
     const 表卡 = await 样式(page, ".btodo-list");

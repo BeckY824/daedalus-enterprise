@@ -10,7 +10,6 @@
 .set-mini-sw[aria-checked="true"] { background: var(--brand); }
 .set-mini-sw[aria-checked="true"]::after { transform: translateX(12px); }
 .set-mini-sw:focus { outline: none; }
-.set-mini-sw:focus-visible { box-shadow: var(--focus-ring); }
 /* 窄屏（目录横排）里这一行不撑满，跟着内容走 */
 @media (max-width: 1199px) { .set-only-row { flex: none; gap: var(--s3); } }
 
