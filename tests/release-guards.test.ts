@@ -114,7 +114,7 @@ describe("R-026 镜像构建不烤 ASSET_PREFIX", () => {
 describe("R-042 shell 脚本里 $变量 后面不许紧跟中文", () => {
   it("仓库里每个 .sh 和 CI 工作流的 run 段：$V 后面紧跟非 ASCII 就要写成 ${V}", () => {
     // bash 在某些 locale 下会把紧跟着的多字节字符吞进变量名：$V（ → 变量「V（」，set -u 时 unbound variable（2026-09 gitcode.sh 在用户终端里就这么挂的）
-    const sh = 本副本git(["ls-files", "*.sh"]).split("\n").filter(Boolean);
+    const sh = 本副本git(["ls-files", "-z", "*.sh"]).split("\0").filter(Boolean);
     const 文件们 = [...sh, ...fs.readdirSync(path.join(ROOT, ".github/workflows")).map((f) => `.github/workflows/${f}`)];
     expect(sh.length, "扫不到 .sh：git ls-files 的写法改了？").toBeGreaterThanOrEqual(3);
     const 坏的: string[] = [];

@@ -175,8 +175,8 @@ describe("CI 上必须有基线", () => {
 
 describe(`新增迁移文件不写近期日期${有基 ? "" : "（无 main 基线，跳过）"}`, () => {
   it.skipIf(!有基)("相对 main 新增的 migrations/*.sql 非注释行没有近期日期", () => {
-    const 新增 = 副本git(["diff", "--name-only", "--diff-filter=A", `${基}`, "HEAD", "--", "migrations"])
-      .split("\n")
+    const 新增 = 副本git(["diff", "--name-only", "-z", "--diff-filter=A", `${基}`, "HEAD", "--", "migrations"])
+      .split("\0")
       .filter((f) => /\.(sql|js|mjs|ts)$/.test(f));
     const 坏: string[] = [];
     for (const f of 新增) {
@@ -189,7 +189,7 @@ describe(`新增迁移文件不写近期日期${有基 ? "" : "（无 main 基�
 
 describe(`tests/** 新增行不写近期日期${有基 ? "" : "（无 main 基线，跳过）"}`, () => {
   it.skipIf(!有基)("相对 main 新增 / 改写的行里没有近期日期（2000 反例除外）", () => {
-    const diff = 副本git(["diff", "-U0", "--no-color", `${基}`, "HEAD", "--", "tests"]);
+    const diff = 副本git(["-c", "core.quotePath=false", "diff", "-U0", "--no-color", `${基}`, "HEAD", "--", "tests"]);
     const 坏: string[] = [];
     let 文件 = "";
     for (const 行 of diff.split("\n")) {
