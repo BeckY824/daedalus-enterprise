@@ -72,7 +72,7 @@ export default function ContactsView({
   能新建客户?: boolean;
   /** 只读管理员 / 纯销售教练（服务端写全拦，同 permissions.ts 只读角色）：不摆「添加联系人」，点了必被拒 */
   只能看?: boolean;
-  /** 设了「只看某人」：「添加联系人」灰着写这句（T-0957）；没设 = 不给 */
+  /** 设了「只看某人」：「添加联系人」、未归属那位的保存 / 彻底删除灰着写这句（T-0957）；没设 = 不给 */
   新建挡话?: string;
   /** 负责人候选。只用来判断是不是只有一个人 */
   users: { id: string; name: string }[];
@@ -324,7 +324,7 @@ export default function ContactsView({
         }}
         学员们={学员们}
         record={在改}
-        未归属
+        未归属 只看挡话={新建挡话}
         onDelete={
           在改
             ? () => 彻底删(在改)

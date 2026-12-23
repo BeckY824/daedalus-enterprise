@@ -23,7 +23,7 @@ const plugin: Plugin = { name: "view-only", setup(b) {
   stub(/\/ContactForm$/, "export default function F(p){return p.open===false?null:<div data-testid='form'>表单</div>}");
   stub(/\[id\]\/actions$/, "export const deleteUnassignedContact=async()=>({ok:true}),restoreContact=async()=>({ok:true});");
   stub(/\/enterprise-import-actions$/, `const n=async()=>null;const w=window;
-    export const 企业版导入概况=async()=>w.概况, 取试跑报告=async()=>({状态:"preview",报告:w.报告}), 撤回一段=async()=>w.撤回,
+    export const 企业版导入概况=async()=>w.概况, 取试跑报告=async()=>({状态:"preview",报告:w.报告}), 撤回一段=async()=>Array.isArray(w.撤回)?w.撤回.shift():w.撤回,
       丢掉试跑=n,正式导入一段=n,恢复一段=n,冲突列表=async()=>({总数:0,条目:[]}),定这些冲突=n,改同步=n,立即同步=n,从接口拉全量=n,切换这个来源=n,下载快照=n,
       改映射重新试跑=n,下载对照表=async()=>{w.下载过=true;return "a"},填回对照表=n;`);
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -136,6 +136,14 @@ describe("同一批再撤一次", () => {
     await 新.locator(".ant-modal-confirm-title", { hasText: "撤回完成，1 条没撤" }).waitFor();
     expect(await 新.getByText("这批已经撤回过").count()).toBe(0);
     await 新.close();
+  }, 60_000);
+
+  it("两人跨段同时撤：中途别人先收尾，照旧弹这次的结果，不说「已经撤回过」", async () => {
+    const page = await 开("导入", null, [批("b", "done")], [{ ...账, 状态: "reverting", 完了: false }, { ...账, 早撤过: true }]);
+    await 点撤(page);
+    await page.locator(".ant-modal-confirm-title", { hasText: "撤回完成，1 条没撤" }).waitFor();
+    expect(await page.getByText("这批已经撤回过").count()).toBe(0);
+    await page.close();
   }, 60_000);
 
   it("服务端：头一次不带「早撤过」，再撤带上，账和批次一个字不变", async () => {

@@ -136,9 +136,9 @@ export default function EnterpriseImportTab() {
     const r = await 一直跑(b, "导入中", "applying", 正式导入一段);
     if (r) 就地.success(`导入完成：新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，冲突 ${r.冲突}` : ""}${r.失败 ? `，失败 ${r.失败}` : ""}${没写格话(r.没写格) && `。${没写格话(r.没写格)}`}`);
   }
-  async function 撤(b: 批次行) { // 旧窗口再点（早撤过）：不把上次的明细重弹一遍（T-0954）
-    const r = await 一直跑(b, "撤回中", "reverting", 撤回一段);
-    if (r?.早撤过) 就地.info("这批已经撤回过"); else if (r) (r.留下数 ? modal.warning : modal.success)({ title: r.留下数 ? `撤回完成，${r.留下数} 条没撤` : "整批撤回完成", content: 撤回的话(r, "撤回", b.新建) });
+  async function 撤(b: 批次行) { // 旧窗口再点（头一段就早撤过）：不把上次的明细重弹一遍；中途别人先收尾的照旧弹结果（T-0954）
+    let 段 = 0; const r = await 一直跑(b, "撤回中", "reverting", (id) => { 段++; return 撤回一段(id); });
+    if (r?.早撤过 && 段 === 1) 就地.info("这批已经撤回过"); else if (r) (r.留下数 ? modal.warning : modal.success)({ title: r.留下数 ? `撤回完成，${r.留下数} 条没撤` : "整批撤回完成", content: 撤回的话(r, "撤回", b.新建) });
   }
   async function 恢复(b: 批次行) {
     const r = await 一直跑(b, "恢复中", "restoring", 恢复一段);
