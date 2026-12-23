@@ -316,6 +316,42 @@ describe("完成跟进计划时顺带记的一笔", () => {
     expect(await 问()).toMatchObject({ ok: true, 能建项目: false, 没项目话: "这位客户没有在推的项目（都已结束或在公海），请联系负责人处理" });
   });
 
+  it("客户和项目都在公海：记沟通卡上和保存时同一句，领不了的人不叫他去领取（1222B-3）", async () => {
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事 } });
+    await prisma.customerPool.create({ data: { customerId: 客户, reason: "测试" } });
+    await 项目({ ownerId: "", creatorId: 同事, pooledAt: new Date(0) });
+    const 设 = async (bizRole: string, line: string | null = null) => { await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole, line } }); 忘掉企业版范围(); };
+    const 卡 = async () => { const r = await 沟通可选项目(客户); if (!r.ok) throw new Error(r.error); return r; };
+    const 存 = async () => { const r = await 记({ 不在客户页: true }); return r.ok ? "存上了" : r.error; };
+    // 能领的：先领取或新建一个
+    expect((await 卡()).没项目话).toBe("这位客户在公海：先到客户页点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个");
+    expect(await 存()).toBe((await 卡()).没项目话);
+    // 能建项目、角色不能领（市场管理）
+    await 设("marketing_mgr");
+    const 市管 = await 卡();
+    expect(市管).toMatchObject({ 能建项目: true, 没项目话: "这位客户在公海：你的角色不能领取，要先由销售领取或分配给销售，才能记沟通" });
+    expect(await 存()).toBe(市管.没项目话);
+    // 标了无效
+    await 设("sales");
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: new Date(0) } });
+    expect((await 卡()).没项目话).toBe(无效客户不能记沟通话);
+    expect(await 存()).toBe(无效客户不能记沟通话);
+    // 别的业务线：不叫他去领，也不带出客户、项目名
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: null, bizLine: "内贸" } });
+    await setSetting(公海按线开关key, true); invalidateSettingsCache();
+    await 设("sales", "外贸");
+    const 别 = JSON.stringify(await 沟通可选项目(客户));
+    expect(别).not.toMatch(/点「领取」|先领取|客户甲|项目\d/u);
+    expect(await prisma.followUp.count()).toBe(0);
+  });
+
+  it("客户没进公海、只有项目在公海：角色不能领的人只说新建一个，不叫他领取（1222B-3）", async () => {
+    await 项目({ ownerId: "", creatorId: 同事, pooledAt: new Date(0) });
+    await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole: "marketing_mgr" } });
+    忘掉企业版范围();
+    expect(await 沟通可选项目(客户)).toMatchObject({ ok: true, 能建项目: true, 没项目话: "这位客户的项目在公海，新建一个项目再记沟通" });
+  });
+
   it("沟通可选项目的「能建项目」和服务端 给客户建项目 同一把尺：自己的客户 true，虚线下属的客户（只读）false，同样的客户页入口也这么摆", async () => {
     await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole: "sales_mgr" } });
     await prisma.entMember.update({ where: { userId: 同事 }, data: { dottedManagerId: 我 } });

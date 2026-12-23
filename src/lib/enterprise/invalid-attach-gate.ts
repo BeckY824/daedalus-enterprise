@@ -36,7 +36,7 @@ export type 凭证选项 = { 凭证?: Record<string, string> | null; 用户: str
  * 库传事务时挂凭证跟着事务走（后面失败一起回滚）
  */
 export async function 核无效原因附件(原因值: string | null | undefined, customerIds: readonly string[], 库: Prisma.TransactionClient = prisma, 选?: 凭证选项): Promise<string | null> {
-  if (!要附件佐证(原因值)) return null;
+  if (typeof 原因值 !== "string" || !要附件佐证(原因值)) return null;
   const 们 = [...new Set(customerIds)];
   const 给的 = 选?.凭证 ?? {};
   // 给了不属于这批客户的凭证：当伪造
