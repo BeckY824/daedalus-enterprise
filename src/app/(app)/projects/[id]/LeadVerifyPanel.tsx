@@ -19,7 +19,7 @@ import { useFormDraft } from "@/components/FormDraft";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InvalidProofList from "@/components/InvalidProofList";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
-import { 凭证无效话, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
+import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
 
 
 // 11-01：显示客户定的六个叫法（v.叫法），颜色和项目卡那一行一样
@@ -167,7 +167,7 @@ export default function LeadVerifyPanel({
       return {
         title: "判为无效线索",
         ok: 原因好了,
-        做: () => 跑这(() => 线索初判Action(projectId, "无效", { invalidReason: 无效原因, ...(有字典 && 无效原因 === 需附件的无效原因 && 凭证 ? { 凭证: 凭证.id } : {}), verifyNote: 说明 }), v.初判即终判 ? "已判无效线索" : v.无效交给 === "总管理终判" ? "已判无效，等管理员最终确认" : "已判无效，交给复核"),
+        做: () => 跑这(() => 线索初判Action(projectId, "无效", { invalidReason: 无效原因, ...(有字典 && 要附件佐证(无效原因) && 凭证 ? { 凭证: 凭证.id } : {}), verifyNote: 说明 }), v.初判即终判 ? "已判无效线索" : v.无效交给 === "总管理终判" ? "已判无效，等管理员最终确认" : "已判无效，交给复核"),
         身: (
           <>
             <div style={{ marginBottom: 8, color: "var(--text-muted)" }} data-testid="lead-verify-invalid-hint">
@@ -185,11 +185,11 @@ export default function LeadVerifyPanel({
               </div>
             )}
             {有字典 ? (
-              <DictSelect style={{ width: "100%", marginBottom: 8 }} placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && v !== 需附件的无效原因) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} />
+              <DictSelect style={{ width: "100%", marginBottom: 8 }} placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && !要附件佐证(v)) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} />
             ) : (
               <Input style={{ marginBottom: 8 }} maxLength={字数上限?.无效原因 ?? undefined} showCount={!!字数上限?.无效原因} placeholder="无效原因（必填）" aria-label="无效原因" value={无效原因 ?? ""} onChange={(e) => set无效原因(e.target.value)} />
             )}
-            {有字典 && 无效原因 === 需附件的无效原因 && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
+            {有字典 && 要附件佐证(无效原因) && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
             <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="初判说明" />
           </>
         ),
@@ -200,16 +200,16 @@ export default function LeadVerifyPanel({
         title: `代判：${步叫法[代判.步] ?? 代判.步}判无效`,
         ok: 原因好了,
         danger: true,
-        做: () => 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: false, invalidReason: 无效原因, ...(有字典 && 无效原因 === 需附件的无效原因 && 凭证 ? { 凭证: 凭证.id } : {}), 说明 }), "已代判为无效"),
+        做: () => 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: false, invalidReason: 无效原因, ...(有字典 && 要附件佐证(无效原因) && 凭证 ? { 凭证: 凭证.id } : {}), 说明 }), "已代判为无效"),
         身: (
           <>
             <div className="lv-repeat-hint" data-testid="lead-verify-proxy-invalid-hint">这一步已等 90 分钟，由你（{代判.称}）代判：无效必须写原因，记录会写「{代判.称}代判」。</div>
             {有字典 ? (
-              <div className="lv-proxy-field"><DictSelect placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && v !== 需附件的无效原因) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} /></div>
+              <div className="lv-proxy-field"><DictSelect placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && !要附件佐证(v)) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} /></div>
             ) : (
               <Input className="lv-proxy-field" maxLength={字数上限?.无效原因 ?? undefined} showCount={!!字数上限?.无效原因} placeholder="无效原因（必填）" aria-label="无效原因" value={无效原因 ?? ""} onChange={(e) => set无效原因(e.target.value)} />
             )}
-            {有字典 && 无效原因 === 需附件的无效原因 && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
+            {有字典 && 要附件佐证(无效原因) && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
             <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="代判说明" />
           </>
         ),

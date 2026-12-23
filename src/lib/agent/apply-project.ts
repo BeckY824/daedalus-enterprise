@@ -15,11 +15,11 @@ import { 客户卡转走话, 项目卡转走话, 撤销转走话, 签出卡负�
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of, 本套位置 } from "@/lib/project/nodes";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
-import { 读线索验证 } from "@/lib/project/lead-verify";
+import { 在潜客培育, 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
-import { 无效要附件话 } from "@/lib/enterprise/invalid-attach-texts";
+import { 无效要附件话, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { 读落笔底子, 画像落笔, 读现值, 同值 } from "@/lib/project/profile-suggest";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 带事务内留痕 } from "@/lib/project/profile";
@@ -99,7 +99,8 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       }
       const 附 = { categoryId, 备注: p.原因 || null };
       const 结 = 认.终止 ? await 终止项目进程(p.targetId, 附) : await 改项目节点(p.targetId, 认.到, 附, null, "首页AI", p.签约日期 || undefined);
-      if (!结.ok) return { ok: false, error: 话(结) };
+      // 要附件佐证（T-0878）：卡上传不了凭证，说清到哪传
+      if (!结.ok) return { ok: false, error: 话(结) === 无效要附件话 ? `这个原因要附件佐证：请到项目详情点「终止进程」，无效原因选「${需附件的无效原因}」并上传客户终止凭证，或先补一条带附件的沟通` : 话(结) };
       if ("变了" in 结 && 结.变了 === false) return { ok: false, error: "项目已经在这一步了，没有改动" };
       const 推 = "自动推到" in 结 && Array.isArray(结.自动推到) && 结.自动推到.length ? `；按规则自动推到了 ${结.自动推到.join("、")}` : "";
       const 推进 = 自动推进话of(结);
@@ -165,8 +166,11 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       if (!项) return { ok: false, error: "这个项目已经不在了" };
       const 字典 = 字典of(true, (await 生效组织规则()).阶段.出口叫法);
       const 位 = 本套位置(项, 字典);
-      if (!(位.phase === "线索" && 位.node === 有效线索节点 && !项.result && !项.pooledAt)) return { ok: false, error: `这条线索现在不在「${有效线索节点}」，没法验证` };
+      // 停在潜客培育、正等着复核 / 终验 / 终判 / 认领的也能判，和项目页同一规则（F-079，T-0870）；潜客培育里没在等的不从这张卡判
+      const 潜客 = 在潜客培育(项);
+      if (!潜客 && !(位.phase === "线索" && 位.node === 有效线索节点 && !项.result && !项.pooledAt)) return { ok: false, error: `这条线索现在不在「${有效线索节点}」，没法验证` };
       const 验 = await 读线索验证(me, { ...项, node: 位.node });
+      if (潜客 && !验?.待) return { ok: false, error: `这条线索在「${位.node}」，现在没有等着判的一步：要判无效请到项目详情判，或让 AI 终止这条线索` };
       const 该 = 验?.待 ?? "初判";
       if (该 !== p.步) return { ok: false, error: `这条线索现在该「${该}」，不是「${p.步}」：刷新后重新让 AI 出卡` };
       const 结 =

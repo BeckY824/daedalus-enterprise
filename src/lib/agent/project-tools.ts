@@ -18,7 +18,7 @@ import { 本套位置, 字典of, type 阶段字典 } from "../project/nodes";
 import { 生效组织规则 } from "../project/org-rules-store";
 import { 有效线索节点 } from "../project/stage-gates";
 import { 认金额, 金额字带币 } from "../money-input";
-import { 读线索验证, 待我复核的 } from "../project/lead-verify";
+import { 在潜客培育, 读线索验证, 待我复核的 } from "../project/lead-verify";
 import { 算判无效预告 } from "../project/lead-verify-terminate";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
@@ -366,7 +366,7 @@ export const 项目写工具: Tool[] = ([
   },
   {
     name: "propose_lead_verify",
-    description: `建议对一条在「${有效线索节点}」的线索做验证这一步（初判 / 市场复核 / 销售终验 / 总管理终判 / 销售认领，走到哪步工具自己算）。只出建议卡，人确认后才判。\
+    description: `建议对一条在「${有效线索节点}」（或停在潜客培育、正等复核）的线索做验证这一步（初判 / 市场复核 / 销售终验 / 总管理终判 / 销售认领，走到哪步工具自己算）。只出建议卡，人确认后才判。\
 判：初判 有效/无效/还需培育（组织隐藏了潜客培育时没有「还需培育」，选了会被拒，请改用跟进计划 / 待办）；市场复核、总管理终判 有效/无效；销售终验 接受/异议；销售认领 继续/退回公海。初判无效要给无效原因；还需培育要给下一步时间和计划内容；异议要写说明。`,
     args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "判": "这一步的判定", "说明": "说明，可空", "无效原因": "初判无效时的原因，可空", "下一步时间": "还需培育时 YYYY-MM-DD，可空", "计划内容": "还需培育时的计划，可空", "reason": "一句话理由"}`,
     async run(a, ctx) {
@@ -382,8 +382,14 @@ export const 项目写工具: Tool[] = ([
       const 并 = 待我.filter((x) => !行.some((p) => p.id === x.projectId) && (x.projectId === str(a.projectId, 40) || (!!名 && x.项目.includes(名))));
       const 在验证 = (p: 项目行) => { const 位 = 本套位置(p, 典); return 位.phase === "线索" && 位.node === 有效线索节点 && !p.result && !p.pooledAt; };
       const 候们: { id: string; 名: string; 说明: string; 步: 验证步; 我能: boolean; 客户: { customerId: string; customerName: string } }[] = [];
-      for (const p of 行.filter(在验证).slice(0, 候选上限)) {
+      // 停在潜客培育的（F-079，T-0870）：正等着我判的照项目页同一规则出卡；没在等的、不归我判的不出卡，说清去哪做
+      let 潜客话 = "";
+      for (const p of 行.filter((x) => 在验证(x) || 在潜客培育(x)).slice(0, 候选上限)) {
         const 验 = await 读线索验证(me, { ...p, node: 本套位置(p, 典).node });
+        if (!在验证(p) && !(验?.待 && 验.我能)) {
+          潜客话 ||= 验?.待 ? `「${显项目名(p)}」在等「${验.待}」，这一步不归你判` : `「${显项目名(p)}」在「${本套位置(p, 典).node}」，现在没有等着判的一步：要判无效，请到项目详情判，或用终止这条线索的建议卡`;
+          continue;
+        }
         const 步 = (验?.待 ?? "初判") as 验证步;
         候们.push({ id: p.id, 名: 显项目名(p), 说明: `${项目说明(p, 露)} · 该${步}`, 步, 我能: !!验?.我能, 客户: 客户of(p, 露) });
       }
@@ -391,7 +397,7 @@ export const 项目写工具: Tool[] = ([
         候们.push({ id: x.projectId, 名: x.项目, 说明: `负责人 ${x.负责人 || "—"} · 该${x.步}`, 步: x.步, 我能: true, 客户: { customerId: "", customerName: "" } });
       }
       if (!候们.length) {
-        const 话 = 找.ok ? `「${名 || str(a.projectId)}」现在不在「${有效线索节点}」，或者已经验证完了` : 找.话;
+        const 话 = 潜客话 || (找.ok ? `「${名 || str(a.projectId)}」现在不在「${有效线索节点}」，或者已经验证完了` : 找.话);
         return { summary: 话, data: { error: 话 } };
       }
       const 判 = str(a.判, 10);

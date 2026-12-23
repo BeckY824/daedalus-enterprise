@@ -22,7 +22,7 @@ beforeAll(async () => {
       W.__做 = [];
       const root = createRoot(document.getElementById('root'));
       flushSync(() => root.render(<ConfigProvider locale={zhCN}><MotionTheme><ConsequenceDialog open onClose={() => {}} 题="把「华东展具」标成无效客户" 后果={[{ 标: '会发生', 话: '进公海回收站' }]} 是="标成无效"
-        原因={{ 选项: ['销售自述客户终止、无沟通佐证', '号码错误'], 叫: '无效原因' }}
+        原因={{ 选项: ['销售自述客户终止、无沟通佐证', '号码错误', '其他'], 叫: '无效原因' }}
         凭证={{ 当原因是: '销售自述客户终止、无沟通佐证', 查询: 'customerId=c1' }}
         做={async (...a) => { W.__做.push(a); }} /></MotionTheme></ConfigProvider>));
     };
@@ -91,6 +91,25 @@ describe("后果框 · 客户终止凭证", () => {
     await 框.getByRole("button", { name: "标成无效" }).click();
     await page.waitForFunction(() => (window as unknown as { __做: unknown[] }).__做.length === 1);
     expect(await page.evaluate(() => (window as unknown as { __做: unknown[] }).__做)).toEqual([["号码错误"]]);
+    await page.close();
+  });
+
+  it("选「其他」手打同一个意思：也出上传控件；写别的不出（T-0878）", async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 800 } });
+    page.setDefaultTimeout(5000);
+    await page.route("http://kit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto("http://kit.test");
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate(() => (window as unknown as { __框: () => void }).__框());
+    const 框 = page.getByRole("dialog", { name: "把「华东展具」标成无效客户" });
+    await 框.waitFor();
+    await 框.getByRole("radio", { name: "其他" }).click();
+    const 写 = 框.getByPlaceholder("具体是什么（必填）");
+    await 写.fill("号码打不通");
+    expect(await 框.getByTestId("invalid-proof").count()).toBe(0);
+    await 写.fill("销售自述 客户终止，没有沟通佐证");
+    await 框.getByTestId("invalid-proof").waitFor();
     await page.close();
   });
 });

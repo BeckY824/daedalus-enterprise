@@ -25,8 +25,8 @@ import { 是仅记录用 } from "./system-created";
 import { 系统 } from "./timeout";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 可选项, 选的原因 } from "@/lib/enterprise/dict";
-import { 核无效原因附件, 挂无效凭证, 凭证无效话, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-gate";
+import { 可选项, 选的原因 } from "@/lib/enterprise/dict"; import { 挡字段 } from "@/lib/enterprise/field-perm";
+import { 核无效原因附件, 挂无效凭证, 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-gate";
 import { 占过名额 } from "@/lib/enterprise/lead-assign";
 import { 记补位 } from "@/lib/enterprise/invalid-makeup";
 import { 改项目节点 } from "./node-write";
@@ -232,7 +232,7 @@ async function 凭证抢失败转话(fn: () => Promise<结果>): Promise<结果>
 }
 
 function 凭证id字段(原因: string, 凭证: unknown): { 凭证id?: string } {
-  return 原因 === 需附件的无效原因 && typeof 凭证 === "string" && 凭证 ? { 凭证id: 凭证 } : {};
+  return 要附件佐证(原因) && typeof 凭证 === "string" && 凭证 ? { 凭证id: 凭证 } : {};
 }
 
 function 选项(客户: string, 凭证: unknown, 用户: string, 项目: string) {
@@ -295,6 +295,10 @@ export async function 销售初判(
     if (!r.ok) return r;
     return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: null, verdict: "暂未判定", pending: null }, { step: "销售初判", verdict: "还需培育", note: 说明 || 字(附.计划内容, 说明上限), userId: me.id });
   }
+  // 判无效 = 把线索结局改成流失（当场结束或送复核）：和 改节点 同一格字段权限「商机阶段」（T-0870）。页面终止、判无效、首页 AI 都落到这里；
+  // 判有效 / 还需培育 经 改节点 自己查；市场复核、终判是审批，代判是替人判，不查这一格
+  const 挡 = await 挡字段(me.id, ["商机阶段"]);
+  if (挡) return { ok: false, error: 挡 };
   const 原因 = await 核无效原因(附.invalidReason, p.customerId, 附.凭证, me.id, p.id);
   if (!原因.ok) return 原因;
   const 挂: 待挂凭证 = 原因.凭证id ? { 凭证id: 原因.凭证id, 客户: p.customerId, 用户: me.id, 项目: p.id, 原因: 原因.值 } : undefined;

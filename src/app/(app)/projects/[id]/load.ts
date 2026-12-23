@@ -15,7 +15,7 @@ import { 是导入项目 } from "@/lib/project/imported-db";
 import { 负责人候选 } from "@/lib/owners";
 import { 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
+import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view";
 import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { llmEnabled } from "@/lib/llm";
@@ -548,7 +548,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 只有验证中（暂未验证 / 有待办步）才查，免得每个项目详情多几条查询
   const 线索验证代判 = 线索验证 && !线索验证.我能 && (线索验证.待 || 线索验证.叫法 === "暂未验证") && org && 可能是代判人(org, p.creatorId, me.id, p.createdAt) ? await 我能代判(me.id, p.id) : null;
   // 无效记录上的客户终止凭证（E-637）：客户资料给我看才给（别线公海客户的附件不给）
-  const 无效凭证们 = 企业 && 露资料 ? await 列无效凭证({ projectId: p.id }) : [];
+  const 无效凭证们 = 企业 && 露资料 ? await 看得到的凭证们(me, await 列无效凭证({ projectId: p.id })) : [];
   // 线索验证面板的「判定依据」照组织规则里「线索验证」节点配的必填写（员工反馈 #7；和 有效沟通差 同一份配置）
   const 线索验证必填 = 线索验证 ? 节点必填(规则, 有效线索节点) : [];
   // 企业版项目画像、项目附件（P11）：画像和附件是客户那边的资料，公海里同事客户的项目没领之前不给（同 联系人附件）。

@@ -1,6 +1,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部 } from "@/lib/team-scope";
 import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
+import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
@@ -356,6 +357,7 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
 /**
  * 客户终止凭证（EntInvalidProof，E-637 新口径）这个附件的权限：不挂任何父记录，按凭证表认。
  * 看：能看到这位客户的人（带限定的客户查得到），或能管公海的人（公海里的客户限定层可能看不到），或上传人本人；
+ *     前两种再过一道和沟通附件同样的遮挡（看得到的凭证们，T-0876）：沟通上打不开的图，当凭证也打不开，审批人除外；
  * 删：只有上传人本人、且凭证还没挂到无效记录上（换一份用；挂上以后留着给事后抽查，不让删）。
  * 不是凭证的附件回 null，由调用方走原来的 认附件父记录
  */
@@ -372,7 +374,7 @@ export async function 认凭证附件(attachmentId: string, 要改: boolean | "�
     return { 叫法 };
   }
   if (c.createdById === 我.id) return { 叫法 };
-  if ((await 看得到的客户([c.customerId])).has(c.customerId)) return { 叫法 };
-  if (能管公海(我, await 权限组织())) return { 叫法 };
+  const 够得着 = (await 看得到的客户([c.customerId])).has(c.customerId) || 能管公海(我, await 权限组织());
+  if (够得着 && (await 看得到的凭证们(我, [c])).length) return { 叫法 };
   return { 错: "找不到这个附件", 状态: 404 };
 }

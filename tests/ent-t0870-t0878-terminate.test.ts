@@ -1,0 +1,171 @@
+/**
+ * 终止线索的两个入口（首页 AI、页面）同一处判：
+ *   T-0870 ① 停在潜客培育、正等复核的线索，AI 复核卡确认得了；没在等的不出卡、说清去哪做。② 终止改走判无效也查「商机阶段」字段权限。
+ *   T-0878 选「其他」手打、AI 写的一句，和选项「销售自述客户终止、无沟通佐证」同一个意思的，一样要附件佐证。
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "ADMIN", title: "" } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 企业字典 } from "@/lib/enterprise/dict";
+import { 需附件的无效原因, 无效要附件话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
+import { TOOLS } from "@/lib/agent/tools";
+import type { Proposal } from "@/lib/agent/proposals";
+import { applyProposal } from "@/app/(app)/dashboard/apply";
+import { 终止项目进程, 改项目节点, 线索初判Action, 市场复核Action } from "@/app/(app)/projects/actions";
+import { 标无效客户 } from "@/app/(app)/pool/actions";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
+
+type 人 = { id: string; name: string; role: string };
+const 刻 = new Date(1_000_000_000_000);
+let 老板: 人, 乙: 人, 市场: 人;
+let 客户id: string;
+const 近似 = "销售自述客户终止，没有沟通佐证";
+
+async function 造人(name: string, role: string, bizRole: string): Promise<人> {
+  const u = await prisma.user.create({ data: { email: name, name, title: "", role, password: "x" } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole } });
+  return { id: u.id, name, role };
+}
+const 作为 = <T,>(u: 人, fn: () => Promise<T>) => { mocks.user = { ...mocks.user, ...u }; 忘掉企业版范围(); return 以谁的身份(u.id, fn); };
+async function 出(name: string, args: Record<string, unknown>, me: 人) {
+  const c = { userId: me.id, userName: me.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] as Proposal[] };
+  const r = await 作为(me, async () => TOOLS.find((t) => t.name === name)!.run(args, c as never));
+  return { 卡: c.proposals[0] as Proposal | undefined, 话: JSON.stringify(r) };
+}
+const 确认 = (p: Proposal, me: 人) => 作为(me, () => applyProposal(p));
+const 建 = async (名: string, data: Record<string, unknown> = {}) =>
+  (await prisma.project.create({ data: { name: 名, customerId: 客户id, ownerId: 乙.id, creatorId: 市场.id, phase: "线索", node: "潜客培育", ...data } as never })).id;
+const 等 = (projectId: string, pending: string) =>
+  prisma.entLeadVerify.create({ data: { projectId, verdict: "初验无效", pending, invalidReason: 需附件的无效原因, verifiedById: 乙.id, verifiedAt: 刻 } });
+const 项 = (id: string) => prisma.project.findUniqueOrThrow({ where: { id } });
+const 验 = (projectId: string) => prisma.entLeadVerify.findUnique({ where: { projectId } });
+async function 带附件的沟通() {
+  const f = await prisma.followUp.create({ data: { type: "PHONE", title: "沟通", content: "聊了", customerId: 客户id, ownerId: 乙.id, occurredAt: 刻 } });
+  await prisma.attachment.create({ data: { followUpId: f.id, name: "截图.jpg", mime: "image/jpeg", size: 10, sha256: "a".repeat(64) } });
+}
+async function 凭证(projectId: string) {
+  const a = await prisma.attachment.create({ data: { name: "截图.jpg", mime: "image/jpeg", size: 10, sha256: "b".repeat(64), userId: 乙.id } });
+  return (await prisma.entInvalidProof.create({ data: { customerId: 客户id, projectId, attachmentId: a.id, createdById: 乙.id } })).id;
+}
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  老板 = await 造人("老板", "ADMIN", "director");
+  乙 = await 造人("乙", "SALES", "sales");
+  市场 = await 造人("市场甲", "SALES", "marketing_mgr");
+  await setSetting("business", { projectMode: true });
+  await setSetting(规则.按组织看客户.key, true);
+  await 企业字典("invalid");
+  await prisma.entDictItem.create({ data: { kind: "invalid", name: 需附件的无效原因, sort: 99 } });
+  客户id = (await prisma.customer.create({ data: { name: "云帆科技", phone: "13900000001", salesOwnerId: 乙.id } })).id;
+});
+afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
+
+describe("T-0870 ① 停在潜客培育的线索，AI 复核卡", () => {
+  it("等市场复核：出卡，确认得了，线索结束", async () => {
+    const id = await 建("甲线索");
+    await 等(id, "市场复核");
+    const { 卡 } = await 出("propose_lead_verify", { project: "甲线索", 判: "无效", reason: "确认无效" }, 市场);
+    expect(卡).toMatchObject({ kind: "lead_verify", 步: "市场复核", targetId: id });
+    expect(await 确认(卡!, 市场)).toMatchObject({ ok: true });
+    expect((await 项(id)).result).toBe("线索流失");
+  });
+  it("看得到项目的管理员、等总管理终判：也出卡、确认得了", async () => {
+    const id = await 建("乙线索");
+    await 等(id, "总管理终判");
+    const { 卡 } = await 出("propose_lead_verify", { project: "乙线索", 判: "有效", reason: "还能跟" }, 老板);
+    expect(卡).toMatchObject({ 步: "总管理终判" });
+    expect(await 确认(卡!, 老板)).toMatchObject({ ok: true });
+    expect(await 验(id)).toMatchObject({ pending: "销售认领" });
+  });
+  it("没在等复核：不出卡，说清去项目详情判", async () => {
+    await 建("丙线索");
+    const { 卡, 话 } = await 出("propose_lead_verify", { project: "丙线索", 判: "无效", reason: "没戏" }, 乙);
+    expect(卡).toBeUndefined();
+    expect(话).toContain("请到项目详情判");
+  });
+  it("在等别人判：不给没权限的人出卡", async () => {
+    const id = await 建("丁线索");
+    await 等(id, "市场复核");
+    const { 卡, 话 } = await 出("propose_lead_verify", { project: "丁线索", 判: "无效", reason: "没戏" }, 乙);
+    expect(卡).toBeUndefined();
+    expect(话).toContain("不归你判");
+  });
+});
+
+describe("T-0870 ② 终止改走判无效也查「商机阶段」字段权限", () => {
+  const 只能看 = async () => { await setSetting(规则.字段权限.key, true); await setSetting(字段权限key, { 商机阶段: { sales: "看", marketing_mgr: "看" } }); invalidateSettingsCache(); };
+  it.each(["潜客培育", "线索验证"])("停在%s：页面终止、改进程、判无效、首页 AI 都拦，什么都不写", async (node) => {
+    const id = await 建("甲线索", { node });
+    const { 卡 } = await 出("propose_project_node", { project: "甲线索", 目标: "终止", 原因: "预算砍了", reason: "丢了" }, 乙);
+    await 只能看();
+    const 拦 = { ok: false, error: expect.stringContaining("你的角色不能改") };
+    expect(await 作为(乙, () => 终止项目进程(id, { 无效原因: "预算不足" }))).toMatchObject(拦);
+    expect(await 作为(乙, () => 改项目节点(id, { phase: "线索", node, result: "线索流失" } as never, { 无效原因: "预算不足" }))).toMatchObject(拦);
+    expect(await 作为(乙, () => 线索初判Action(id, "无效", { invalidReason: "预算不足" }))).toMatchObject(拦);
+    expect(await 确认(卡!, 乙)).toMatchObject(拦);
+    expect((await 项(id)).result).toBeNull();
+    expect(await 验(id)).toBeNull();
+  });
+  it("复核是审批，不查这一格：只能看的市场管理照旧能复核", async () => {
+    const id = await 建("甲线索");
+    await 等(id, "市场复核");
+    await 只能看();
+    expect(await 作为(市场, () => 市场复核Action(id, false))).toMatchObject({ ok: true });
+  });
+});
+
+describe("T-0878 手打和 AI 写的「无沟通佐证」一样要附件", () => {
+  it("归一：空格、标点、近似写法都认；别的原因不认", () => {
+    for (const s of [需附件的无效原因, `其他：${需附件的无效原因}`, "其他： 销售自述 客户终止,无沟通佐证。", 近似, "销售自述客户终止无佐证", "客户终止，暂无任何沟通凭证", "销售口述终止、缺少聊天证据", "销售自述客户终止，没有聊天记录", "客户终止，沟通佐证缺失", "销售自述\u200b客户终止、无沟\u3000通佐证"]) expect(要附件佐证(s), s).toBe(true);
+    for (const s of ["客户终止", "联系方式无效", "预算不足", "其他：客户终止合作，有聊天截图佐证", "其他：客户终止，近期无沟通记录", "其他：项目终止，无预算", "", null, undefined]) expect(要附件佐证(s), String(s)).toBe(false);
+  });
+  it("首页 AI：没附件拦下、说清到哪传；补了带附件的沟通就过", async () => {
+    const id = await 建("甲线索");
+    const { 卡 } = await 出("propose_project_node", { project: "甲线索", 目标: "终止", 原因: 近似, reason: "丢了" }, 乙);
+    const r = await 确认(卡!, 乙);
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("上传客户终止凭证") });
+    expect(await 验(id)).toBeNull();
+    await 带附件的沟通();
+    expect(await 确认(卡!, 乙)).toMatchObject({ ok: true });
+    expect(await 验(id)).toMatchObject({ pending: "市场复核" });
+  });
+  it("页面选「其他」手打：没附件拦下；传了凭证就过，凭证挂上", async () => {
+    const id = await 建("甲线索");
+    const 原因 = `其他：${近似}`;
+    expect(await 作为(乙, () => 终止项目进程(id, { 无效原因: 原因 }))).toEqual({ ok: false, error: 无效要附件话 });
+    expect(await 作为(乙, () => 线索初判Action(id, "无效", { invalidReason: 原因 }))).toEqual({ ok: false, error: 无效要附件话 });
+    const 证 = await 凭证(id);
+    expect(await 作为(乙, () => 终止项目进程(id, { 无效原因: 原因, 凭证: 证 }))).toMatchObject({ ok: true });
+    expect((await prisma.entInvalidProof.findUniqueOrThrow({ where: { id: 证 } })).usedAt).not.toBeNull();
+  });
+  it("不走判无效、直接结束的线索（线索推进）：只写一句的也拦", async () => {
+    const id = await 建("甲线索", { node: "线索推进" });
+    expect(await 作为(乙, () => 终止项目进程(id, { 备注: 近似 }))).toEqual({ ok: false, error: 无效要附件话 });
+    expect(await 作为(乙, () => 改项目节点(id, { phase: "线索", node: "线索推进", result: "线索流失" } as never, { 备注: 近似 }))).toEqual({ ok: false, error: 无效要附件话 });
+    expect((await 项(id)).result).toBeNull();
+    expect(await 作为(乙, () => 终止项目进程(id, { 备注: "预算砍了" }))).toMatchObject({ ok: true });
+  });
+  it("公海标无效选「其他」手打：同样拦", async () => {
+    await prisma.customerPool.create({ data: { customerId: 客户id, reason: "线索质量不达标" } as never });
+    expect(await 作为(老板, () => 标无效客户([客户id], `其他：${近似}`))).toEqual({ ok: false, error: 无效要附件话 });
+  });
+  it("已经送出去等复核的不受影响：没附件也照常复核结束", async () => {
+    const id = await 建("甲线索");
+    await prisma.entLeadVerify.create({ data: { projectId: id, verdict: "初验无效", pending: "市场复核", invalidReason: `其他：${近似}`, verifiedById: 乙.id, verifiedAt: 刻 } });
+    expect(await 作为(市场, () => 市场复核Action(id, false))).toMatchObject({ ok: true });
+    expect((await 项(id)).result).toBe("线索流失");
+  });
+});
