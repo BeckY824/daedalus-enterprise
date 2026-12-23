@@ -30,7 +30,7 @@ import { 规, type 值表 } from "./values";
 import { 不动, 移交留, 移交留下, 移交没恢复, 已并入未撤话, 项目已并入未撤话, 项目有并入未撤话, 留下名of, 解, 一致, 拣, 客户这批要换负责人, 项目该随客户不恢复, 项目已因移交留下, 项目改回跟客户, 项目没跟上话 } from "./revert-parts";
 import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./types";
-import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住, 进订单缺签约, 导入进订单缺签约话 } from "./project-target";
+import { 判死改不了 } from "./verdict-skip"; import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住, 进订单缺签约, 导入进订单缺签约话 } from "./project-target";
 import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过结算 } from "../project/settle-words";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
 import { 项目变了 } from "../enterprise/assign-write";
@@ -462,8 +462,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
   // update：撤回时改回去的那几格没人再动过，就再改成导入后的样子
   if (!对照没动(现对照, 原对照)) throw new 不动("撤回之后原系统这条又同步过");
   const 改回 = 解<{ 还原?: 值表 }>(t.data, {}).还原 ?? {};
-  const 键 = Object.keys(改回);
-  let 恢复了 = false;
+  const 键 = Object.keys(改回); let 恢复了 = false;
   if (键.length) {
     const 现值 = await 读现值(tx, e, t.targetId);
     if (现值) {
@@ -477,6 +476,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
       }
       if (e === "opportunity" && "amount" in 写回 && (await 是项目(tx, t.targetId)) && (await 订单金额锁住(tx, t.targetId))) throw new 不动(导入撤回订单金额已锁话);
       if (e === "opportunity" && (await 进订单缺签约(tx, t.targetId, 写回))) throw new 不动(导入进订单缺签约话); // 同撤回那边（T-0219）
+      const 判死 = e === "opportunity" && ("stage" in 写回 || "status" in 写回) ? await 判死改不了(tx, t.targetId, 写回.status ?? 解<值表>(存的对照?.written ?? null, {}).status) : null; if (判死) throw new 不动(判死); // T-0962：撤回之后被复核 / 终判判死的，恢复不改回
       // 现负责人自己发起了移交、还没了结：恢复会把负责人换走，这一行不恢复（T-0926；和客户同一负责人的项目一起管，客户这批没换过负责人的项目照旧恢复 T-0935）
       if ((await 换负责人碰上移交(tx, e, t.targetId, 写回, 现值)) && (e === "customer" || (await 客户这批要换负责人(tx, row.batchId, t.targetId, "新")))) throw new 移交留(恢复导入移交没了结话);
       if (e === "opportunity" && "ownerId" in 写回 && (await 项目该随客户不恢复(tx, row.batchId, t.targetId, 写回.ownerId))) throw new 移交留(恢复导入项目随客户没恢复话);

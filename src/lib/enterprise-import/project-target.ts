@@ -34,7 +34,7 @@ import { 项目附属改客户 } from "../enterprise/project-attached";
 import { 提醒补底价, 分到人补底价提醒 } from "../project/commission-db";
 import { 导入撤回填过结算话, 填过结算 } from "../project/settle-words";
 import { 结算开着 } from "../project/settle-switch";
-import { 合同格键们, 合同格要跳过 } from "./contract-cell-skip";
+import { 合同格键们, 合同格要跳过 } from "./contract-cell-skip"; import { 判死改不了 } from "./verdict-skip";
 import { 合同id前缀 } from "../project/contract-seed";
 
 type Tx = Prisma.TransactionClient;
@@ -211,22 +211,22 @@ export async function 进订单缺签约(tx: Tx, id: string, 改动: Record<stri
 }
 
 type 格们 = Record<string, unknown>;
-/** 导入 / 采用原系统共用：要跳过就把位置那几格从 改动 / 冲 / before 里去掉、「上次已写」留旧值、说明记进「没写进去的」，回 true（调用方再把「金额没写」置真） */
-export async function 跳过进订单(
+/** 导入 / 采用原系统共用（以前进过订单缺签约、复核 / 终判判死两种）：要跳过就把位置那几格从 改动 / 冲 / before 里去掉、「上次已写」留旧值、说明记进「没写进去的」，回 true（调用方再把「金额没写」置真） */
+export async function 跳过位置格(
   tx: Tx, id: string,
   m: { 改动: 格们; 冲: 格们; before: 格们; 上次: 格们; 新上次: 格们 },
   记: (话: string) => Promise<void>,
 ): Promise<boolean> {
   const 来的 = (k: "stage" | "status") => m.改动[k] ?? (m.冲[k] as { 原系统?: unknown } | undefined)?.原系统;
-  if (!(await 进订单缺签约(tx, id, { stage: 来的("stage"), status: 来的("status") }))) return false;
+  // T-0962：阶段 / 状态有一格要动，就按表里这条要的状态判；状态没变的用「上次已写」那个，免得只改阶段把判死的线索挪走
+  const 判死 = 来的("stage") || 来的("status") ? await 判死改不了(tx, id, 来的("status") ?? m.新上次.status) : null;
+  if (!判死 && !(await 进订单缺签约(tx, id, { stage: 来的("stage"), status: 来的("status") }))) return false;
   for (const k of 位置格们) {
-    delete m.改动[k];
-    delete m.冲[k];
-    delete m.before[k];
+    delete m.改动[k]; delete m.冲[k]; delete m.before[k];
     if (k in m.上次) m.新上次[k] = m.上次[k];
     else delete m.新上次[k];
   }
-  await 记(导入进订单缺签约话);
+  await 记(判死 ?? 导入进订单缺签约话);
   return true;
 }
 
@@ -247,8 +247,8 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   }
   // 兜底（调用方先判 合同格要跳过 好写说明）：多合同开着、项目已有合同行，合同金额 / 币种不写；别的格照写
   if (await 合同格要跳过(tx, id, 改动, {})) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(合同格键们 as readonly string[]).includes(k))) as 值表;
-  // 兜底（调用方先判 进订单缺签约 好写说明）：以前进过订单、签约日期空着的不改进订单；别的格照写
-  if (await 进订单缺签约(tx, id, 改动)) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(位置格们 as readonly string[]).includes(k))) as 值表;
+  // 兜底（调用方先用 跳过位置格 写说明）：以前进过订单、签约日期空着的不改进订单；复核 / 终判判死的不改回（撤回导入是还原，不拦）；别的格照写
+  if ((await 进订单缺签约(tx, id, 改动)) || (!撤回导入 && (await 判死改不了(tx, id, 改动.status)))) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(位置格们 as readonly string[]).includes(k))) as 值表;
   // T-0767：导入不改已有项目的所属客户（要换到项目上用「换客户」，那边有交接、业务线、公海、合并几道拦）。撤回 / 恢复老批次是还原，放行。
   // 调用方先判好写说明（apply.ts 对照、resolve.ts 定冲突），这里是兜底
   if ("customerId" in 改动 && !放行换客户) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => k !== "customerId")) as 值表;
