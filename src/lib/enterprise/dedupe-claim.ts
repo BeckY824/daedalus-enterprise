@@ -19,6 +19,7 @@
  *     候选 = 自动分配池（销售；内贸含销售管理；义乌档口整组不进，P-转-27），参与状态、配额、本月已分最少优先（P-转-29）
  *   - 沟通写进领到的那条项目（P-沟通-03），和领取同一个事务
  */
+import type { 缺手机号回 } from "./wa-need-phone-text";
 import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -85,7 +86,10 @@ export const 没撞上公海话 = "这个号码现在没撞上公海里的客户
 export const 名没撞上公海话 = "这个客户名现在没撞上公海里的客户（可能刚被别人领走），按最新的查重结果来";
 
 /** 事务里发现对不上（被人先领走、项目刚被动过）：抛出来整笔回滚，调用方接住说人话 */
-export class 查重领取作废 extends Error {}
+export class 查重领取作废 extends Error {
+  /** 缺号：因为没手机号拦下的，原样回给界面（带「去补」的标记） */
+  constructor(话: string, readonly 缺号?: 缺手机号回) { super(话); }
+}
 /** 事务里复核：挑的人刚被别的分配分满了 / 不再是排第一的：整笔回滚，调用方换人重挑 */
 export class 查重领取换人 extends Error {
   constructor(readonly 满: boolean) { super(满 ? "分满了" : "换人"); }

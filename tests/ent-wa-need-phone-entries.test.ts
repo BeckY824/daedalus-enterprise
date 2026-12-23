@@ -21,6 +21,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 规则 } from "@/lib/enterprise/rules-table";
+import { 查重领取口径 } from "@/lib/enterprise/dedupe-claim";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 公海里的, 缺手机号话 } from "@/lib/enterprise/wa-need-phone-text";
@@ -107,6 +108,37 @@ describe("开关开着、没有手机号：各入口都拦，一行不写", () =
     await 回填放回人列(prisma);
     await 拦下(市场, () => 查重领取("邮箱", 邮箱, 沟通() as never, c.id, { 渠道, 对接人: { 原id: c.联系人 } }));
   });
+  describe("查重领取：客户没填国家、看不出内外贸，按接手人的线判", () => {
+    /** 在公海、没填国家、只有邮箱的客户 */
+    const 公海客户 = async (旧项目 = false) => {
+      const c = await 客户(总管.id, false);
+      await prisma.customer.update({ where: { id: c.id }, data: { addrCountry: null } });
+      if (旧项目) await prisma.project.create({ data: { name: "旧项目", customerId: c.id, ownerId: 总管.id, creatorId: 总管.id, phase: "线索", node: "潜客培育", pooledAt: dayjs().subtract(1, "hour").toDate() } });
+      await prisma.customerPool.create({ data: { customerId: c.id, userId: 总管.id, reason: "手动" } });
+      await 回填放回人列(prisma);
+      return c;
+    };
+    const 领 = (c: { id: string; 联系人: string }) => 查重领取("邮箱", 邮箱, 沟通() as never, c.id, { 渠道, 对接人: { 原id: c.联系人 } });
+    it("接手人外贸、没手机号：拦，带「去补」的标记", async () => {
+      const c = await 公海客户();
+      await 拦下(市场, async () => { const r = await 领(c); expect(r).toMatchObject({ 缺手机号: true }); return r; });
+    });
+    it("只领旧项目、接手人外贸、没手机号：拦", async () => {
+      const c = await 公海客户(true);
+      查重领取口径.新建线索项目 = false;
+      try { await 拦下(市场, () => 查重领取("邮箱", 邮箱, 沟通() as never, c.id)); } finally { 查重领取口径.新建线索项目 = true; }
+    });
+    it("接手人内贸：不拦", async () => {
+      await prisma.entMember.updateMany({ where: { userId: { in: [甲.id, 乙.id] } }, data: { line: "内贸" } });
+      const c = await 公海客户();
+      expect(await 以(市场, () => 领(c))).toMatchObject({ ok: true });
+    });
+    it("接手人外贸、有手机号：不拦", async () => {
+      const c = await 公海客户();
+      await prisma.contactMethod.create({ data: { customerId: c.id, contactId: c.联系人, kind: "phone", value: "+1 415 555 2671", numberKey: "14155552671", formatStatus: "ok" } });
+      expect(await 以(市场, () => 领(c))).toMatchObject({ ok: true });
+    });
+  });
   it("重复咨询", async () => {
     await 客户(甲.id);
     await 拦下(市场, () => 出口C建线索("邮箱", 邮箱, 沟通() as never, { 渠道, 对接人: { 撞上的: true }, 负责人名: 甲.name }));
@@ -116,6 +148,8 @@ describe("开关开着、没有手机号：各入口都拦，一行不写", () =
     const 线索 = (phone: string) => prisma.lead.create({ data: { name: "Harbor Trading Ltd", phone, contact: "Test Person", ownerId: 甲.id } });
     const 没号 = await 线索("583920"); // 空的更早就拦了（要先补电话），这里用格式不对的号
     await 拦下(总管, () => convertLead(没号.id, 沟通()));
+    // 并入要先撞得上：客户名下也有这个格式不对的号，它同样不算数
+    await prisma.contactMethod.create({ data: { customerId: c.id, contactId: c.联系人, kind: "phone", value: "583920", numberKey: "583920", formatStatus: "bad" } });
     await 拦下(总管, () => mergeLeadInto(没号.id, c.id, 沟通()));
     expect((await prisma.lead.findUniqueOrThrow({ where: { id: 没号.id } })).customerId).toBeNull();
     const 有号 = await 线索("+447911123456");
