@@ -3622,6 +3622,12 @@ describe("完成节点：补齐必填后点一次就推进", () => {
           // 软键盘占掉 340：主按钮还在键盘上面，点得到
           await page.evaluate(() => document.documentElement.style.setProperty("--kb-lift", "340px"));
           await expect.poll(async () => (await 量()).钮底).toBeLessThanOrEqual(900 - 340);
+          // 框里那张卡贴到屏幕顶 8px、左右都在屏里、下沿不进键盘
+          const 卡 = (await page.locator(".pd-fill-pop .ant-popover-container").boundingBox())!;
+          expect(Math.round(卡.y)).toBe(8);
+          expect(Math.round(卡.x)).toBe(8);
+          expect(卡.x + 卡.width).toBeLessThanOrEqual(宽);
+          expect(卡.y + 卡.height).toBeLessThanOrEqual(900 - 340);
           await 钮.click({ trial: true });
         }
         expect(errors).toEqual([]);
