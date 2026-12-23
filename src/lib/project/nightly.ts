@@ -179,20 +179,20 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then((n) => { r.回复提醒 = n; })
       .then(() => undefined, (e) => console.error("[指定回复提醒] 出错，下一遍再试", e))
       // 超时转链表 EntReplyOverdue 统计保鲜（E-577c）：每天一次，只这一张表；自己不抛，这里再兜一道
-      .then(() => (过了夜扫时刻(现在) ? 夜里分析链表(现在) : null))
+      .then(() => 盯夜扫任务("链表统计", () => (过了夜扫时刻(现在) ? 夜里分析链表(现在) : (记夜扫没跑("链表统计"), null))))
       .then(() => undefined, (e) => console.error("[超时自动转] 链表统计夜间分析出错，下一遍再试", e))
       // 超时未跟进自动转（11-17）：排在指定回复提醒后面；夜里（北京 22:00–08:30）、周末、法定节假日自己不跑；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("超时自动转", () => 钟上超时自动转(现在)))
       .then((x) => { r.超时转 = x; })
       .then(() => undefined, (e) => console.error("[超时自动转] 出错，下一遍再试", e))
       // 超时提醒 15 分钟没读抄送直属上级、超时收回告知直属上级（T-0207）：同一个钟、紧跟超时自动转；自己不抛，这里再兜一道
-      .then(() => 钟上未读抄送(现在))
+      .then(() => 盯夜扫任务("未读抄送", () => 钟上未读抄送(现在)))
       .then(() => undefined, (e) => console.error("[超时抄送] 出错，下一遍再试", e))
       // 共享确认（1213A-H10）：待客户负责人确认的 90 分钟提醒、24 小时作废；周末、节假日照常，夜里只不发提醒；自己不抛，这里再兜一道
-      .then(() => 钟上共享确认(现在))
+      .then(() => 盯夜扫任务("共享确认", () => 钟上共享确认(现在)))
       .then(() => undefined, (e) => console.error("[共享确认] 出错，下一遍再试", e))
       // 重复咨询待补建（T-0577）：满 90 分钟没指定再提醒直属上级和系统管理员一次；自己不抛，这里再兜一道
-      .then(() => 钟上待补建提醒(现在))
+      .then(() => 盯夜扫任务("待补建提醒", () => 钟上待补建提醒(现在)))
       .then(() => undefined, (e) => console.error("[待补建提醒] 出错，下一遍再试", e))
       // 重复咨询线索的验证时限（P-线索-05）：同一个钟，等验证的 1 小时提醒、再 30 分钟自动落定；自己不抛，这里再兜一道
       .then(() => 盯夜扫任务("验证时限", () => 钟上验证时限(现在)))
@@ -224,7 +224,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // 飞书推送卡在「待推 / 推送中」的（进程重启、批次出错）记成失败，不重推（M-公海-33）；每 10 分钟最多一次
       .then(() => 盯夜扫任务("飞书推送", () => 收拾卡住的推送(现在))) // 本轮的行 createdAt 不早于 tick 开始，原本就不会被收拾（E-496）
       .then(() => undefined, (e) => console.error("[飞书推送] 收拾卡住的行出错，下一遍再试", e))
-      .then(() => 处理重推请求(现在)).then(() => undefined, (e) => console.error("[飞书补推] 出错", e)) // 一次性运维口：Setting ent.feishuRepush
+      .then(() => 盯夜扫任务("飞书补推", () => 处理重推请求(现在))).then(() => undefined, (e) => console.error("[飞书补推] 出错", e)) // 一次性运维口：Setting ent.feishuRepush
       .then(() => { if (启动 || 补了停机的(r)) console.log(补跑日志行(r, 启动)); })
       .finally(() => 收夜扫一遍(启动));
   };
@@ -235,7 +235,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
     g.__entNightlyRun = (启动 && 等 ? 等 : Promise.resolve())
       .then(() => 在一轮里(() => 跑一遍(启动)))
       .catch((e) => console.error("[定时补跑] 这一遍出错，下一分钟再试", e))
-      .finally(() => { g.__entNightlyRun = undefined; void 钟上余额提醒(); });
+      .finally(() => { g.__entNightlyRun = undefined; void 盯夜扫任务("AI 余额提醒", () => 钟上余额提醒()); });
   };
   g.__entNightlyTimer = setInterval(() => 来一遍(false), 间隔毫秒);
   g.__entNightlyTimer.unref?.();

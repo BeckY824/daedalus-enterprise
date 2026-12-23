@@ -21,7 +21,7 @@
  * 没有直属上级 / 上级就是本人 / 上级已停用 = 没人可抄，不兜底给总管理（口径只说直属上级），记日志。
  * 不改 reply-overdue.ts 里发给负责人的那几条，只读 EntNotice。从不往外抛。
  */
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 读组织于 } from "./org";
 import { 直属上级of, 离职直属上级 } from "./org-core";
@@ -68,13 +68,13 @@ export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送
   const 明细: 抄送明细 = { 抄送: 0, 收回告知: 0, 没人可抄: 0, 已失效: 0 };
   try {
     await 刷新公司自定日();
-    if (在夜里(现在)) return 明细; // 免打扰夜里不发，下一遍能执行时再扫，没读的那时照样在
+    if (在夜里(现在)) { 记夜扫没跑("未读抄送"); return 明细; } // 免打扰夜里不发，下一遍能执行时再扫，没读的那时照样在
     // 休息日（周末、节假日）：只给「周末白天计时」开着、且本人开着「周末、节假日也接收」的人发（1213A-69，首次跟进钟的抄送跟着本人的钟走）；别人的下一个工作日再补抄
     const 休息日 = !是工作日(北京日(现在));
     const 钟 = 休息日 ? await 读周末钟(现在) : null;
-    if (休息日 && (!钟?.开着 || 在夜里时段(现在))) return 明细; // 休息日白天范围只看免打扰的起止，免打扰关着也不变成全天
-    if (!(await 超时自动转开着())) return 明细; // 含企业版判断：非企业版一律 false
-    if (await 视图中跳过()) return 明细;
+    if (休息日 && (!钟?.开着 || 在夜里时段(现在))) { 记夜扫没跑("未读抄送"); return 明细; } // 休息日白天范围只看免打扰的起止，免打扰关着也不变成全天
+    if (!(await 超时自动转开着())) { 记夜扫没跑("未读抄送"); return 明细; } // 含企业版判断：非企业版一律 false
+    if (await 视图中跳过()) { 记夜扫没跑("未读抄送"); return 明细; }
     const 生效 = await 读生效(现在);
     const 起 = new Date(Math.max(生效.getTime(), 现在.getTime() - 抄送回看天数 * 24 * 60 * 分));
     const 满 = new Date(现在.getTime() - 未读抄送分钟 * 分); // 刚好 15 分钟算满（createdAt <= 现在 - 15 分）
@@ -152,7 +152,7 @@ export async function 扫未读抄送(现在: Date = new Date()): Promise<抄送
       else 挂后台推(推汇总(上, ids, { 标题: `超时抄送：${ids.length} 条`, 正文: `下属有 ${ids.length} 条超时提醒没读 / 线索被自动收回，请在站内通知里逐条查看。`, 链接: null }, 抄送通知种类));
     }
   } catch (e) {
-    console.error("[超时抄送] 这一遍没扫成，下一遍再试", e);
+    console.error("[超时抄送] 这一遍没扫成，下一遍再试", e); 记夜扫结果("未读抄送", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
   }
   return 明细;
 }
