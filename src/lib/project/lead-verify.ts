@@ -40,7 +40,7 @@ import { 生效组织规则 } from "./org-rules-store";
 import { 原因上限 } from "./nodes";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
-import { 痕备注 } from "./lead-verify-words";
+import { 步叫法, 痕备注 } from "./lead-verify-words";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 
 export type 谁 = { id: string; role: string };
@@ -276,7 +276,7 @@ export async function 销售初判(
   // F-079 / E-1290：线索停在潜客培育也能直接判无效（销售建的当场结束，其余送复核；只判无效，不查节点必填 / 有效沟通，节点不动，交复核）；别的判法、别的线索仍只在线索验证
   const 潜客 = 在潜客培育(p);
   if (潜客 ? 判 !== "无效" || !可判无效(org, p) : !在验证(p)) return { ok: false, error: `只有停在「${有效线索节点}」的线索能判` };
-  if (待) return { ok: false, error: `这条线索在等${待}，不用再判` };
+  if (待) return { ok: false, error: `这条线索在等${步叫法[待] ?? 待}，不用再判` };
   if (待分配占位(me, p)) return { ok: false, error: 待分配不能动 };
   if (!能拍板(me, "销售初判", p, org)) return { ok: false, error: 拍不了.销售初判 };
   const 说明 = 字(附.verifyNote, 说明上限);
@@ -310,7 +310,7 @@ async function 核复核(me: 谁, projectId: string, 步: "市场复核" | "总�
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
   if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
   if (已并入) return { ok: false as const, error: 已并入 };
-  if (待 !== 步) return { ok: false as const, error: 待 ? `这条线索现在等的是${待}，不是${步}` : "这条线索没在等复核，刷新看看" };
+  if (待 !== 步) return { ok: false as const, error: 待 ? `这条线索现在等的是${步叫法[待] ?? 待}，不是${步叫法[步]}` : "这条线索没在等复核，刷新看看" };
   if (!在验证或潜客(p)) return 作废;
   if (!能拍板(me, 步, p, org)) return { ok: false as const, error: 拍不了[步] };
   return { ok: true as const, p, 读: 快照(v) };
@@ -344,7 +344,7 @@ async function 核销售(me: 谁, projectId: string, 步: "销售终验" | "销�
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
   if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
   if (已并入) return { ok: false as const, error: 已并入 };
-  if (待 !== 步) return { ok: false as const, error: 待 ? `这条线索现在等的是${待}` : "这条线索没在等你处理，刷新看看" };
+  if (待 !== 步) return { ok: false as const, error: 待 ? `这条线索现在等的是${步叫法[待] ?? 待}` : "这条线索没在等你处理，刷新看看" };
   if (!在验证或潜客(p)) return 作废;
   if (待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
   if (!能拍板(me, 步, p, org)) return { ok: false as const, error: 拍不了[步] };

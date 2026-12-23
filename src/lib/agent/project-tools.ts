@@ -24,7 +24,7 @@ import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
 import { buildProposal, describeProposal } from "./proposals";
 import { 认签约日期 } from "@/lib/project/sign-date";
-import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals";
+import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals"; import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们, 新原因说明 } from "../project/blocker-rules";
 import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
@@ -385,10 +385,10 @@ export const 项目写工具: Tool[] = ([
       for (const p of 行.filter(在验证).slice(0, 候选上限)) {
         const 验 = await 读线索验证(me, { ...p, node: 本套位置(p, 典).node });
         const 步 = (验?.待 ?? "初判") as 验证步;
-        候们.push({ id: p.id, 名: 显项目名(p), 说明: `${项目说明(p, 露)} · 该${步}`, 步, 我能: !!验?.我能, 客户: 客户of(p, 露) });
+        候们.push({ id: p.id, 名: 显项目名(p), 说明: `${项目说明(p, 露)} · 该${步叫法[步] ?? 步}`, 步, 我能: !!验?.我能, 客户: 客户of(p, 露) });
       }
       for (const x of 并.slice(0, 候选上限 - 候们.length)) {
-        候们.push({ id: x.projectId, 名: x.项目, 说明: `负责人 ${x.负责人 || "—"} · 该${x.步}`, 步: x.步, 我能: true, 客户: { customerId: "", customerName: "" } });
+        候们.push({ id: x.projectId, 名: x.项目, 说明: `负责人 ${x.负责人 || "—"} · 该${步叫法[x.步] ?? x.步}`, 步: x.步, 我能: true, 客户: { customerId: "", customerName: "" } });
       }
       if (!候们.length) {
         const 话 = 找.ok ? `「${名 || str(a.projectId)}」现在不在「${有效线索节点}」，或者已经验证完了` : 找.话;
@@ -402,9 +402,9 @@ export const 项目写工具: Tool[] = ([
       const 共 = { 判, 说明: a.说明, 无效原因, 无效原因们: 原因们, 隐藏培育, 下一步时间: a.下一步时间, 计划内容: a.计划内容, reason: a.reason };
       if (候们.length === 1) {
         const c = 候们[0];
-        if (判 && !能判(c.步, 隐藏培育).includes(判)) return { summary: "这一步判不了这个", data: { error: `这条线索现在该「${c.步}」，只能判 ${能判(c.步, 隐藏培育).join(" / ")}` } };
+        if (判 && !能判(c.步, 隐藏培育).includes(判)) return { summary: "这一步判不了这个", data: { error: `这条线索现在该「${步叫法[c.步] ?? c.步}」，只能判 ${能判(c.步, 隐藏培育).join(" / ")}` } };
         return 出卡(ctx, "lead_verify", { id: c.客户.customerId, name: c.客户.customerName }, { ...共, targetId: c.id, targetName: c.名, projectId: c.id, 步: c.步 },
-          c.我能 ? "" : `注意：这一步（${c.步}）现在不归你拍板，确认时会被拒，回答里照实说。`);
+          c.我能 ? "" : `注意：这一步（${步叫法[c.步] ?? c.步}）现在不归你拍板，确认时会被拒，回答里照实说。`);
       }
       return 出卡(ctx, "lead_verify", { id: "", name: "" }, {
         ...共, targetId: "", targetName: "", 步: "",

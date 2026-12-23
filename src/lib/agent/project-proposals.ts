@@ -290,7 +290,7 @@ export function buildProjectProposal(
     if (步 && !(验证步们 as readonly string[]).includes(步)) return { ok: false, error: `没有「${步}」这一步` };
     const 判 = str(args.判, 10);
     const 隐 = args.隐藏培育 === true;
-    if (判 && 步 && !能判(步 as 验证步, 隐).includes(判)) return { ok: false, error: `${步}只能判 ${能判(步 as 验证步, 隐).join(" / ")}${隐 && 判 === "还需培育" ? "（已隐藏潜客培育，请用跟进计划 / 待办）" : ""}` };
+    if (判 && 步 && !能判(步 as 验证步, 隐).includes(判)) return { ok: false, error: `${步叫法[步] ?? 步}只能判 ${能判(步 as 验证步, 隐).join(" / ")}${隐 && 判 === "还需培育" ? "（已隐藏潜客培育，请用跟进计划 / 待办）" : ""}` };
     const 时间 = 收日子(args.下一步时间);
     if (时间 === null) return { ok: false, error: "下一步时间看不懂，写成 YYYY-MM-DD" };
     const 们 = 名单(args.无效原因们);

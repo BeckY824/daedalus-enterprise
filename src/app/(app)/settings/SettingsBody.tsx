@@ -83,6 +83,7 @@ import { 成员表有效沟通, 只算无效, 沟通没删 } from "@/lib/enterpr
 import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
+import { 操作日志显示 } from "@/lib/project/lead-verify-words";
 import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
@@ -430,7 +431,7 @@ export default async function SettingsBody() {
     userName: l.userName,
     action: l.action,
     entity: l.entity,
-    summary: l.summary,
+    summary: 操作日志显示(l.summary),
     detail: l.detail,
   });
 

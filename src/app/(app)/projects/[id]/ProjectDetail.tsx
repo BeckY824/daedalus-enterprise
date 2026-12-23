@@ -129,7 +129,7 @@ import { 问放弃 } from "@/lib/discard-ask";
 import { 有字 } from "@/lib/form-draft";
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
-import type { 项目关联 } from "@/lib/project/relate";
+import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words";
 
 export type 项目详情 = {
   id: string; name: string; remark: string | null; amount: number; currency: string;
@@ -976,7 +976,7 @@ export default function ProjectDetail({
       { 标: "会发生" as const, 话: `按判无效处理：项目停在「${叫}」，到此结束；销售自己建的，判了就结束，不用别人审核`, 级: "警" as const },
       { 标: "能改回" as const, 话: "以后可用「改回进程」捡回来" },
     ];
-    const 谁 = 给 === "市场复核" ? "市场复核" : "管理员最终确认";
+    const 谁 = 步叫法[给] ?? 给;
     return [
       { 标: "会发生" as const, 话: `送${谁}；${谁}也判无效才结束（落到「${叫}」），在这之前项目留在「${进程}」`, 级: "警" as const },
       { 标: "能改回" as const, 话: `${谁}判有效，回到「${进程}」继续跟；等的时候可以撤回验证` },

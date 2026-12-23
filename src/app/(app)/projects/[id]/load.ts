@@ -100,7 +100,7 @@ import { 合同卡数据of } from "@/lib/project/contract-card-db";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 凭证卡数据of, 撤销确认入口of } from "@/lib/project/proof-card-db";
-import { 能切金额待核 } from "@/lib/project/amount-pending";
+import { 能切金额待核 } from "@/lib/project/amount-pending"; import { 节点理由显示 } from "@/lib/project/lead-verify-words";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 
 /**
@@ -692,7 +692,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     logs: p.logs.map((l) => ({
       id: l.id, at: l.at.toISOString(), who: 叫(l.userId)!,
       from: l.fromNode ? { phase: l.fromPhase ?? "", node: l.fromNode, result: l.fromResult } : null,
-      to: { phase: l.toPhase, node: l.toNode, result: l.toResult }, reason: 码(l.reason),
+      to: { phase: l.toPhase, node: l.toNode, result: l.toResult }, reason: 码(节点理由显示(l.reason)),
       category: l.categoryId ? 类别名.get(l.categoryId) ?? "已不在的类别" : null,
       kind: l.kind === "transfer" || l.kind === "pool-release" || l.kind === "pool-claim" ? l.kind : "node",
       transfer: l.kind === "node" ? null : { from: 叫(l.fromOwnerId) ?? "没人", to: 叫(l.toOwnerId) ?? "没人" },

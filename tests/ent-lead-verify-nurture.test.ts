@@ -417,7 +417,7 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
     it("非企业版：不看验证行（等复核拦 返回 null），自动推判断照旧", async () => {
       const id = await 项目({ budgetLevel: "预算充足" });
       await 判无效(id);
-      expect(await 等复核拦(prisma, id)).toContain("等市场复核");
+      expect(await 等复核拦(prisma, id)).toContain("等管理员复核");
       vi.stubEnv("CRM_ENTERPRISE", "");
       expect(await 等复核拦(prisma, id)).toBeNull();
     });

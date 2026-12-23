@@ -151,7 +151,7 @@ describe("线索验证卡初判无效：确认后回话写清已送复核还是�
     const 卡 = (await 出("propose_lead_verify", 验卡("验甲"), 乙))!;
     const r = await 确认(卡, 乙);
     expect(r.ok ? "" : r.error).toBe("");
-    if (r.ok) expect(r.message).toMatch(/已送(市场复核|管理员最终确认)/);
+    if (r.ok) expect(r.message).toMatch(/已送(管理员复核|管理员最终确认)/);
     expect(await prisma.entLeadVerify.count({ where: { projectId: id, pending: { not: null } } })).toBe(1);
   });
   it("销售自己建的：回话写「已结束」，不写已送", async () => {

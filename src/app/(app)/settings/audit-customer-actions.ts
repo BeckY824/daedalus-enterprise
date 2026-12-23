@@ -14,6 +14,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 看成客户编号, 客户编号文字 } from "@/lib/customer-no";
 import { 按客户读操作记录 } from "@/lib/enterprise/audit-targets";
 import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
+import { 操作日志显示 } from "@/lib/project/lead-verify-words";
 import { 批次号of, 没这位客户话, 没有你能看到的记录话, type 客户日志结果 } from "@/lib/enterprise/audit-customer-view";
 
 export async function 按客户编号读操作日志(输入: string): Promise<客户日志结果> {
@@ -31,6 +32,6 @@ export async function 按客户编号读操作日志(输入: string): Promise<�
   return {
     ok: true,
     编号: 客户编号文字(n) ?? String(n),
-    行们: 行们.map((l) => ({ id: l.id, at: l.at.toISOString(), userName: l.userName, action: l.action, entity: l.entity, summary: l.summary, detail: l.detail, 批次号: 批次号of(l) })),
+    行们: 行们.map((l) => ({ id: l.id, at: l.at.toISOString(), userName: l.userName, action: l.action, entity: l.entity, summary: 操作日志显示(l.summary), detail: l.detail, 批次号: 批次号of(l) })),
   };
 }

@@ -189,7 +189,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
           prisma.project.findUnique({ where: { id: p.targetId }, select: { result: true } }),
         ]));
         const 待 = 后[0]?.pending;
-        补话 = 待 ? `；已送${待 === "总管理终判" ? "管理员最终确认" : 待}` : 后[1]?.result === "线索流失" ? "；已结束，这条线索结束" : undefined;
+        补话 = 待 ? `；已送${步叫法[待] ?? 待}` : 后[1]?.result === "线索流失" ? "；已结束，这条线索结束" : undefined;
       }
       return { ok: true, 项目: p.targetId, ...(补话 ? { 补话 } : {}) };
     }
