@@ -288,8 +288,9 @@ async function 刚撤回过的项目(我: string, 动作: "领取" | "分配", i
  * 只退这次带出的：整包 是这次分配返回的，别的客户、项目不碰
  * 客户状态（P-撤销-01 按原样回滚，复审 11-25）：一位客户一个事务，这位这一批的项目全撤成了、这次的出公海都撤完了，
  * 还回各项目 pool-claim 上记的原值（cust-status-undo.ts，只认服务端留痕）；撤了一半、老留痕没记：照旧按 撤回项目公海 里的重算。
- * 哪位客户按事务里库里项目所属的认；整包出了客户公海的客户交给下面 撤销公海「分配」统一还（客户那一半最后撤，读领取行上的原值）
- * 整包出了客户公海的客户，分到的人已发起移交、还没了结：客户那一半不撤（撤销公海），这里的项目也跟着不撤，整位不动（T-0931）
+ * 哪位客户按事务里库里项目所属的认；整包出了客户公海的客户交给下面 撤销公海「分配」统一还（读领取行上的原值）
+ * 整包出了客户公海的客户，分到的人已发起移交、还没了结：客户那一半不撤（撤销公海），这里的项目也跟着不撤，整位不动（T-0931）。
+ * 整包的客户先撤、勾的项目放进同一位客户那笔事务里一起撤：中间发起或收回移交都不会撤一半（T-0935）；客户因别的原因没撤成的，项目照旧在下面自己撤
  */
 export async function 撤销公海项目(动作: "领取" | "分配", ids: string[], 给谁?: string, 整包?: 整包撤销): Promise<标记结果> {
   const me = await requireUser();
@@ -306,17 +307,24 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
   }
   const 撤成的: string[] = [];
   // 按客户分组（事务外先分，事务里再核）：撤不成的项目各自不动，同原来逐个撤
-  const 项目客户 = new Map((await 看全部(() => prisma.project.findMany({ where: { id: { in: 们 } }, select: { id: true, customerId: true } }))).map((p) => [p.id, p.customerId]));
+  const 项目客户 = new Map((await 看全部(() => prisma.project.findMany({ where: { id: { in: 们 } }, select: { id: true, customerId: true, pooledAt: true } }))).map((p) => [p.id, p]));
   const 组 = new Map<string, string[]>();
   for (const id of 们) {
-    const k = 项目客户.get(id) ?? `?${id}`;
+    const k = 项目客户.get(id)?.customerId ?? `?${id}`;
     组.set(k, [...(组.get(k) ?? []), id]);
   }
   const 整包客户 = new Set(包?.原.map((x) => x.id) ?? []);
+  const 随包 = 们.filter((id) => { const p = 项目客户.get(id); return !!p && !p.pooledAt && 整包客户.has(p.customerId); });
+  const 包果 = 包 ? await 撤销公海("分配", 包.原, 包.带过来, 现, [...new Set([...包.公海项目, ...随包])]) : null;
+  const 移交没撤 = new Set(包果?.移交没撤);
+  const 随包撤了 = new Set(随包.length ? (await 看全部(() => prisma.project.findMany({ where: { id: { in: 随包 }, pooledAt: { not: null } }, select: { id: true } }))).map((p) => p.id) : []);
   let 随客户没撤 = 0;
-  for (const [客户, 这几个] of 组) {
+  for (const [客户, 全部] of 组) {
+    撤成的.push(...全部.filter((id) => 随包撤了.has(id)));
+    const 这几个 = 全部.filter((id) => !随包撤了.has(id));
+    if (!这几个.length) continue;
     const 这组 = await 看全部(() => 查完再写(async (tx) => {
-      if (整包客户.has(客户) && (await 名下挂着移交(tx, [客户], 现))) return null;
+      if (整包客户.has(客户) && (移交没撤.has(客户) || (await 名下挂着移交(tx, [客户], 现)))) return null;
       // 以库里项目所属的客户为准：事务里再读一遍，有一个不是这位的（查完到这里之间被合并、换了客户）就不写回
       const 属 = await tx.project.findMany({ where: { id: { in: 这几个 } }, select: { customerId: true } });
       const 都是 = 属.length === 这几个.length && 属.every((p) => p.customerId === 客户);
@@ -339,10 +347,10 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
   // 客户那一半一位都没撤成、项目这边撤了的：项目照样算撤了、照记日志，客户那句当没撤成说
   let 包话: string | undefined;
   let 包没撤成 = false;
-  if (包) {
-    const r = await 撤销公海("分配", 包.原, 包.带过来, 现, 包.公海项目);
+  if (包果) {
+    const r = 包果;
     if (!r.ok) {
-      if (!撤了 && !已撤回) return r;
+      if (!撤了 && !已撤回) return { ok: false, error: r.error };
       包话 = `客户没撤销：${r.error}`;
       包没撤成 = true;
     } else {
