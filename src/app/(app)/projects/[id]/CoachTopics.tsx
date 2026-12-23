@@ -21,6 +21,7 @@ import { 两行, 项目小标题 } from "./project-menu";
 import { CoachRecUploadModal, CoachRecDrafts } from "./CoachRecUpload";
 import { CoachRecLeftover } from "./CoachRecLeftover";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
+import { 开录音面板, use录音入口 } from "@/components/CoachRecorder/panel-store";
 
 const 状态色: Record<string, string> = { 待回复: "orange", 已回复: "blue", 已关闭: "default" };
 
@@ -49,17 +50,20 @@ const 读时长 = (毫秒: number) => `${Math.floor(毫秒 / 60000)}:${String(Ma
  * PR3（11-22）：可录时「录音点评」放开（第二行「按住说话；录音会上传做转写」），打开录音面板 components/CoachRecorder/HoldToTalkPanel.tsx
  */
 export function StartReviewButton({ 数据, projectId, size }: { 数据: 项目主题们 | null | undefined; projectId: string; size?: "small" }) {
-  const [开, set开] = useState<"写" | "传" | "录" | null>(null);
+  const [开, set开] = useState<"写" | "传" | null>(null);
   const [板, set板] = useState(false);
   const 屏 = Grid.useBreakpoint();
+  use录音入口(数据?.能发 ? projectId : null);
   if (!数据?.能发) return null;
+  // 录音面板挂在应用壳上（panel-store.ts，T-0905）：这颗钮因为进公海、换项目没了，开着的面板不跟着没
+  const 开录 = () => 开录音面板({ 面板: HoldToTalkPanel, projectId, 项目名: 数据.项目名, 账号: 数据.填写人?.id, 改传文件: () => set开("传") });
   const 当前 = 项目小标题(数据.项目名, 数据.当前节点);
   // PR4：开关开着还要能用（密钥 + ffmpeg 自检过）才出「传录音文件」；不能用时下拉和开关关着一样（已有的草稿在沟通卡上照样显示）
   const 录音 = !!数据.录音?.可录;
   const 写项 = { key: "write", label: <span data-testid="coach-review-write">{两行("写点评", "打字写，和原来的「发起主题」一样")}</span>, onClick: () => set开("写") };
   const 传项 = { key: "upload", label: <span data-testid="coach-review-upload">{两行("传录音文件", 上传说明)}</span>, onClick: () => set开("传") };
   const 录项 = 录音
-    ? { key: "voice", label: <span data-testid="coach-review-voice">{两行("录音点评", 录音说明)}</span>, onClick: () => set开("录") }
+    ? { key: "voice", label: <span data-testid="coach-review-voice">{两行("录音点评", 录音说明)}</span>, onClick: 开录 }
     : { key: "voice", disabled: true, label: <span data-testid="coach-review-voice" title={录音点评未开放}>{两行("录音点评", 录音点评未开放)}</span> };
   const items: MenuProps["items"] = [{
     type: "group",
@@ -69,7 +73,7 @@ export function StartReviewButton({ 数据, projectId, size }: { 数据: 项目�
   }];
   // 手机底部选择板只在录音开着时用（关着时下拉照旧，页面和原来一样）；md 没算出来之前（首屏）按电脑
   const 用板 = 录音 && 屏.md === false;
-  const 选 = (k: "写" | "传" | "录") => { set板(false); set开(k); };
+  const 选 = (k: "写" | "传" | "录") => { set板(false); if (k === "录") 开录(); else set开(k); };
   return (
     <>
       {用板
@@ -90,7 +94,6 @@ export function StartReviewButton({ 数据, projectId, size }: { 数据: 项目�
       )}
       {开 === "写" && <NewTopicModal 数据={数据} projectId={projectId} 关={() => set开(null)} />}
       {开 === "传" && <CoachRecUploadModal projectId={projectId} 项目名={数据.项目名} 可提交={录音} 关={() => set开(null)} />}
-      {开 === "录" && <HoldToTalkPanel projectId={projectId} 项目名={数据.项目名} 关={() => set开(null)} 改传文件={() => set开("传")} 账号={数据.填写人?.id} />}
     </>
   );
 }
