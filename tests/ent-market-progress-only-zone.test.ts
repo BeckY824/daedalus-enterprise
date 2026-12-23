@@ -151,7 +151,7 @@ describe("项目区：已分给销售的只看进度项目（市场成员）", (
     expect((await 区(普通销售, 客户)).只看进度在推).toBeUndefined();
     await prisma.project.update({ where: { id: a }, data: { result: "丢单" } });
     expect((await 区(纯渠运, 客户)).只看进度在推).toBeUndefined();
-    await prisma.project.update({ where: { id: a }, data: { result: null, pooledAt: new Date() } });
+    await prisma.project.update({ where: { id: a }, data: { result: null, pooledAt: new Date(1_700_000_000_000) } });
     expect((await 区(纯渠运, 客户)).只看进度在推).toBeUndefined();
   });
 

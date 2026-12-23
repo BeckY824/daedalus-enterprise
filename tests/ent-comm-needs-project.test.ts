@@ -148,7 +148,7 @@ describe("客户页记沟通", () => {
     await 角色("channel_ops");
     expect(await 错()).toBe("这位客户在公海：你的角色不能领取，要先由销售领取或分配给销售，才能记沟通");
     await 角色("sales");
-    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: new Date() } });
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: new Date(1_700_000_000_000) } });
     expect(await 错()).toBe(无效客户不能记沟通话);
     await setSetting("enterprise.trash_helpers", 我); 忘掉企业版范围();
     expect(await 错()).toBe("这位客户标了无效，领不了也不能记沟通：先点「恢复」");
