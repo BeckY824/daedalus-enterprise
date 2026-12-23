@@ -152,8 +152,8 @@ const 只给名期望 = (n: 名) => {
   return 线 === "外贸" ? ["公海项内"] : 线 === "内贸" ? ["公海项外"] : [];
 };
 async function 开C2() {
-  for (const [k, 线] of 线公海) {
-    await raw.customer.create({ data: { id: `公海客${k}`, name: `公海客${k}`, bizLine: 线, createdAt: 前(5), pool: { create: { at: 前(1) } } } });
+  for (const [i, [k, 线]] of 线公海.entries()) {
+    await raw.customer.create({ data: { id: `公海客${k}`, name: `公海客${k}`, phone: 哨兵电话(100 + i), bizLine: 线, createdAt: 前(5), pool: { create: { at: 前(1) } } } });
     await raw.project.create({ data: { id: `公海项${k}`, name: `公海项${k}`, customerId: `公海客${k}`, bizLine: 线, ownerId: id("乙"), creatorId: id("乙"), createdAt: 前(4), pooledAt: 前(1) } });
   }
   for (const k of C2开关) await setSetting(k, true);
