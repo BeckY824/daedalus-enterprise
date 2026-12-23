@@ -39,7 +39,8 @@ beforeEach(async () => {
     await prisma.entMember.create({ data: { userId: id, bizRole } });
     return id;
   };
-  管 = await 人("admin", "admin");
+  管 = await 人("boss", "director"); // 系统管理员 = 总管理、不分线
+  await 人("admin", "admin");
   await 人("sales", "sales");
 });
 afterEach(async () => {
