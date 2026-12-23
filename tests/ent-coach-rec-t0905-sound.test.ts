@@ -243,7 +243,7 @@ describe("保存已传的", () => {
     expect(r.status).toBe(409);
     expect(String(r.体.error)).toContain("稍等再试");
     expect(String(r.体.error)).not.toContain("删掉");
-    await raw.entCoachRecording.update({ where: { id }, data: { updatedAt: new Date(Date.now() - 10 * 60_000) } }); // random-ok: 相对现在往前拨 10 分钟，不是造编号
+    await raw.entCoachRecording.update({ where: { id }, data: { updatedAt: new Date((await 行(id)).updatedAt.getTime() - 10 * 60_000) } }); // 把「最后一次收到片」往前拨 10 分钟
     expect((await 结(id)).status).toBe(200);
     expect((await 行(id)).status).toBe("待提交");
   });
