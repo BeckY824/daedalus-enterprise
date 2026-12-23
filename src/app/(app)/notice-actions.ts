@@ -18,7 +18,7 @@ import { 我的通知, 未读通知数, 铃铛最新时间, 标通知已读, 全
 import { 飞书推送开着, 飞书推送开关键, 推送凭据 } from "@/lib/enterprise/feishu-push";
 import { 我能放弃的, 放弃链接项目, type 豁免次 } from "@/lib/enterprise/lead-giveup";
 import { 改直达链接们 } from "@/lib/project/customer-detail-direct";
-import { 申请通知种类, 有待驳回申请, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
+import { 申请通知种类, 还在等的申请通知, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
 import { 静音点评进展 } from "@/lib/enterprise/review-progress-notice";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 
@@ -37,19 +37,19 @@ export async function 读我的通知(): Promise<{ 行们: 通知行[]; 未读: 
   // 去项目页的链接换成项目页会跳去的最终地址（跳转优化 PR-A：点了不经过重定向那段空白；?giveup=1 照样带着，同项目页那条跳转）。
   // 放弃项目 按原链接认，先认再换
   const 到 = await 改直达链接们(me, 行们.map((r) => r.link));
-  // 「申请恢复」那条：我是接收人、客户此刻还是无效、申请还在等的才给「驳回」（E-599 二）；已恢复 / 已驳回 / 我不是接收人都不摆
+  // 「申请恢复」那条：我是接收人、客户此刻还是无效、这条说的那次申请还在等的才给「驳回」（E-599 二）；已恢复 / 已驳回 / 我不是接收人都不摆，同一客户办结过的旧申请也不跟着新申请摆
   const 申请客户 = (r: 通知行) => (r.kind === 申请通知种类 ? /^\/customers\/([^/?#]+)$/.exec(r.link ?? "")?.[1] : undefined);
   const 驳回们 = new Set<string>();
   const 申请们 = [...new Set(行们.map(申请客户).filter((x): x is string => !!x))];
   if (申请们.length && 系统管理员们(await 读组织()).includes(me.id)) {
     const 无效 = await prisma.customer.findMany({ where: { id: { in: 申请们 }, poolInvalidAt: { not: null }, pool: { isNot: null } }, select: { id: true } });
-    for (const c of 无效) if (await 有待驳回申请(c.id)) 驳回们.add(c.id);
+    for (const c of 无效) for (const id of await 还在等的申请通知(c.id, 行们.filter((r) => 申请客户(r) === c.id).map((r) => r.id))) 驳回们.add(id);
   }
   return {
     行们: 行们.map((r, i) => {
       const id = 放弃链接项目(r.link);
       const 客 = 申请客户(r);
-      return { ...r, link: 到[i], ...(id && 能.has(id) ? { 放弃项目: id, 豁免次: 能.get(id) } : {}), ...(客 && 驳回们.has(客) ? { 驳回客户: 客 } : {}) };
+      return { ...r, link: 到[i], ...(id && 能.has(id) ? { 放弃项目: id, 豁免次: 能.get(id) } : {}), ...(客 && 驳回们.has(r.id) ? { 驳回客户: 客 } : {}) };
     }),
     未读,
   };
@@ -92,9 +92,12 @@ export async function 不再提醒点评进展(projectId: string): Promise<{ ok:
   return { ok: true };
 }
 
-/** 驳回「申请恢复无效客户」（E-599 二）：铃铛、客户详情页共用；只有收到申请的在岗系统管理员，理由必填 */
-export async function 驳回恢复申请(客户id: string, 理由: string): Promise<驳回结果> {
+/** 驳回「申请恢复无效客户」（E-599 二）：铃铛、客户详情页共用；只有收到申请的在岗系统管理员，理由必填。
+ *  铃铛带上点的是哪条通知：列表停着没刷新、那次申请已办结的，不能驳回到同一客户后来的新申请上 */
+export async function 驳回恢复申请(客户id: string, 理由: string, 通知id?: string): Promise<驳回结果> {
   const me = await requireUser();
+  if (企业版() && 通知id !== undefined && 系统管理员们(await 读组织()).includes(me.id)
+    && !(await 还在等的申请通知(String(客户id ?? ""), [String(通知id)])).size) return { ok: false, error: "这条申请已经处理过了，请重新打开铃铛看最新的" };
   const r = await 驳回恢复申请内核(me, String(客户id ?? ""), String(理由 ?? ""));
   if (r.ok) revalidatePath(`/customers/${客户id}`);
   return r;

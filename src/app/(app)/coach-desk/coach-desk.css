@@ -11,7 +11,7 @@
 /* 一人一行、行间一道线；整张表一个白块，点开的明细用浅底分组（T-0919） */
 .cd-person + .cd-person { border-top: 1px solid var(--line-soft); }
 .cd-row { width: 100%; padding: var(--s3) var(--card-pad); border: 0; background: transparent; cursor: pointer; text-align: left; font-size: var(--fs-body); color: var(--ink); }
-.cd-row:hover { background: var(--row-hover); }
+.cd-row:hover, .cd-person.on > .cd-row { background: var(--row-hover); }
 .cd-name { display: flex; align-items: center; gap: var(--s2); }
 .cd-src { font-size: var(--fs-min); color: var(--text-muted); flex: none; }
 .cd-cell { min-width: 0; }

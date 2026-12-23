@@ -221,7 +221,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
       危: false,
       原因: { 叫: "驳回理由", 选项: [默认驳回理由, 其他项], 默认选: 默认驳回理由 },
       做: async (理由) => {
-        const x = await 驳回恢复申请(客, 理由 ?? "");
+        const x = await 驳回恢复申请(客, 理由 ?? "", r.id);
         return x.ok ? { ok: true } : { ok: false, error: x.error };
       },
     });
