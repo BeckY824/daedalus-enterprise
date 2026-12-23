@@ -161,12 +161,13 @@ describe("导入不改回终局判死的线索", () => {
     expect((await 撤回一批(r.批, 管, { 段长毫秒: 0 })).完了).toBe(false);
     expect(await 项目()).toMatchObject({ node: "潜客培育", result: null, ownerId: 甲.id });
     await 判死("市场复核");
-    const { result, closedAt, 验 } = await 样(), { customerId } = await 项目();
+    const { phase, node, result, closedAt, 验 } = await 样(), { customerId } = await 项目();
     await raw.entHandover.create({ data: { kind: "转让", fromUserId: 乙.id, toUserId: 甲.id, byUserId: 乙.id, customerIds: JSON.stringify([customerId]), counts: JSON.stringify({ 客户: 1 }) } });
     expect((await 撤回一批(r.批, 管)).完了).toBe(true);
     expect((await raw.customer.findFirstOrThrow()).salesOwnerId).toBe(乙.id);
     expect(result).toBe("线索流失");
-    expect(await 样()).toMatchObject({ result, closedAt, 验 }); // 位置那一格会跟着改回导入后的，这里不定口径
+    expect(node).toBe("潜客培育");
+    expect(await 样()).toEqual({ phase, node, result, closedAt, 验 }); // 判死的不挪位置（T-0985）
     expect(await 项目()).toMatchObject({ ownerId: 乙.id });
   });
 

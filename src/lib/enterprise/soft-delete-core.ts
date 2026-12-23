@@ -93,6 +93,12 @@ function 报空或(model: string, operation: string, 记: 空或记): void {
   console.warn(`[空的或] 条件里套着空的「或」，这一层没生效：${model}.${operation}`);
 }
 
+/**
+ * 拦不住的三种（都会变成不限，批量写会动全表；这里只认空数组的「或」），写条件时自己当心：
+ *   1. 「或」里是空对象：{ AND: [{ OR: [{}] }] }
+ *   2. 「或」里只有 undefined：{ AND: [{ OR: [{ name: undefined }] }] }
+ *   3. 编号是 undefined：{ id: undefined }
+ */
 /** where 里的关联条件只认没删的子行；AND / OR / NOT 一层层往下走，顺路记下套着的空「或」（套着 = 在 AND / OR / NOT 里；进了关联重新算） */
 function 改条件(model: string, w: unknown, 记: 空或记, 套着 = false): unknown {
   if (!w || typeof w !== "object" || Array.isArray(w)) return w;

@@ -18,6 +18,15 @@ export async function 判死改不了(tx: Prisma.TransactionClient, id: string, 
   return 话 && 开头 + 话;
 }
 
+/**
+ * 撤回导入途中项目改回来跟客户（T-0985）：撤回之后才被复核 / 终判判死的，位置那几格不写回，别的格（负责人等）照写。
+ * 写回里带着状态的不管：那是导入自己改过结局、撤回时还原过的（撤回后结局又变了的，前面「撤回之后又改过」已经拦下）
+ */
+export async function 判死不挪位置<T extends Record<string, unknown>>(tx: Prisma.TransactionClient, id: string, 写回: T): Promise<T> {
+  if ("status" in 写回 || !("stage" in 写回 || "closedAt" in 写回) || !(await 判死改不了(tx, id, "OPEN"))) return 写回;
+  return Object.fromEntries(Object.entries(写回).filter(([k]) => k !== "stage" && k !== "closedAt")) as T;
+}
+
 /** 「没写进去的」明细已经记满：判死的合并成一条，写这一批的总数（前面逐条列过的也算）；不是判死的回 false，不记 */
 export function 并判死(们: 失败明细[], 实体: 实体, 原因: string): boolean {
   if (!原因.startsWith(开头)) return false;

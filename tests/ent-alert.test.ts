@@ -216,7 +216,7 @@ describe("去重 / 静默 / 恢复 / 限频", () => {
     expect(r.发出).toHaveLength(6);
     expect(发往(OURS)).toHaveLength(6);
     expect((await 跑(T0 + 2 * 分)).发出).toHaveLength(0);
-    // 一个小时后：旧记录已出窗口，但留着的 2 条（记录在 T0-3 分钟）不再命中 → 不补发；状态里 sent 已清
+    // 留着的 2 条存在状态里，下一小时合并补发（tests/ent-alert-held.test.ts）
     const 状态 = JSON.parse(fs.readFileSync(path.join(目录, "alert-state.json"), "utf8"));
     expect(状态.sent).toHaveLength(6);
   });
@@ -933,8 +933,7 @@ describe("没数据不当恢复、没发出去不记已报（T-0885）", () => {
     for (let i = 0; i < 8; i++) { 犯(`/新${i}`, 4 + i * 2); await 跑(T0 + (4 + i * 2) * 分, { 取 }); }
     expect(客户收).toHaveLength(6);
     expect(客户收.some((t) => t.includes("/新7"))).toBe(false);
-    段 = 4;
-    犯("/新7", 80);
+    段 = 4; // 不再报错也补得到（T-0985）
     await 跑(T0 + 80 * 分, { 取 });
     expect(客户收.filter((t) => t.includes("/新7"))).toHaveLength(1);
   });
