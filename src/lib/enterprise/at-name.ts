@@ -28,17 +28,31 @@ const 格里账号名 = new RegExp(
   "gi",
 );
 
+/** 拿得准的号：11 位国内手机号，或带 + 的国际号（中间可以有空格、短横）。别的数字串可能是用户名自带的，不认 */
+const 准号 = "(?:(?<!\\d)1[3-9]\\d[ -]?\\d{4}[ -]?\\d{4}|\\+\\d(?:[ -]?\\d){7,14})(?!\\d)";
+/** 「〈号〉@demo」；@ 后面像邮箱域名的（「〈号〉@qq.com」）不动 */
+const 号在前 = new RegExp(`(?<![a-z0-9_.+-])(${准号}\\s*\\)?\\s*)(?=@(?![a-z0-9-]+(?:\\.[a-z0-9-]+)*\\.[a-z]{2,}(?![a-z0-9_]))\\s*[0-9_.-]*[a-z])`, "gi");
+/** 「@demo〈号〉」；号后面还跟着字母、数字、@ 的整串当用户名 */
+const 号在后 = new RegExp(`(?<![a-z0-9_.+-])(@\\s*(?=[0-9_.-]*[a-z])[a-z0-9_.-]*?)[_.-]?(${准号})(?![a-z0-9_@])`, "gi");
+const 有准号 = new RegExp(准号);
+const 分段 = (s: string) => s.split(/[,;/、\n]+/).map((x) => x.replace(/^[\s)]+|[\s(]+$/g, "").replace(/^\(([^()]*)\)?$/, "$1").trim()).filter(Boolean);
+
 /**
  * 导入的格子里和别的号写在一起的账号名（「WA：@demo / 139…」「139…（@demo）」，前后顺序都行）：拆出来，手机号不丢。
  * 名们 = 带 @ 的账号名；余 = 剩下的（几段用「 / 」连），调用方照原来的规矩往下认。一个都没有回 null。
+ * 和用户名连着写的号（「139…@demo」「@demo139…」）先隔开再拆，只认拿得准的号。
  * 数字满 7 位的（「@139…微信同号」）里头是号码，不算账号名，不丢
  */
 export function 拆出账号名(v: string): { 名们: string[]; 余: string } | null {
   const 名们: string[] = [];
-  const 剩 = 全角转半角(v).replace(格里账号名, (m, x: string) => { if (/^\d{7}/.test(x)) return m; 名们.push(`@${x}`); return "/"; });
+  const 剩 = 全角转半角(v).replace(号在前, "$1 / ").replace(号在后, "$1 / $2").replace(格里账号名, (m, x: string) => { if (/^\d{7}/.test(x)) return m; 名们.push(`@${x}`); return "/"; });
+  if (!名们.length) {
+    // 「WhatsApp：demo_x / 139…」：用户名没带 @、单独成一段的
+    const 是名 = (x: string) => /^wa|^whatsapp/i.test(x) && 像账号名(x) && 位数(x) < 7, 段 = 分段(剩), 余段 = 段.filter((x) => !是名(x));
+    if (余段.length < 段.length && 余段.some((x) => 有准号.test(x))) return { 名们: 段.filter(是名), 余: 余段.join(" / ") };
+  }
   if (!名们.length) return 像账号名(v) && 位数(v) < 7 ? { 名们: [v.trim()], 余: "" } : null;
-  const 段 = 剩.split(/[,;/、\n]+/).map((x) => x.replace(/^[\s)]+|[\s(]+$/g, "")).filter(Boolean);
-  return { 名们, 余: 段.join(" / ") };
+  return { 名们, 余: 分段(剩).join(" / ") };
 }
 
 /** X³ 建档：手机、座机、传真里给的是账号名，或者类型直接写成「WhatsApp 账号 / 用户名」的，不收；值是号码的不算（kind = 认出的种类，没认出 null） */

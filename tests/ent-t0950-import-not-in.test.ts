@@ -92,6 +92,8 @@ describe("没进来的行逐行写原因", () => {
     const r = await 分段导入(p, "粘贴的文本", { 起: 0 });
     if (!r.ok) throw new Error(r.error);
     expect(r).toMatchObject({ 新建: 1, 进不了: 2, 跳过: 1, 回收站里: 1, 没进: [{ 行号: 3, 原因: 要手机号话 }, { 行号: 4, 原因: "这一行没有手机号" }, { 行号: 5, 原因: expect.stringContaining("回收站") }] });
+    // 「没进来」和上面那句「M 条没进来」同一个数，回收站的另写
+    expect(renderToStaticMarkup(createElement(没进清单, { 行: r.没进, 回收站里: r.回收站里 }))).toContain("有 2 行没进来，另有 1 行号码在回收站、没有新建");
     expect(await 分段导入(p, "粘贴的文本", { batchId: r.batchId, 起: 0 })).toMatchObject({ 新建: 1 });
     expect(await prisma.customer.count({ where: { deletedAt: null } })).toBe(1);
   });
@@ -109,6 +111,9 @@ describe("没进来的行逐行写原因", () => {
   it("「没进来」清单先列 200 行，其余写总数", () => {
     const 行 = Array.from({ length: 230 }, (_, i) => ({ 行号: i + 2, 原因: "示例原因" }));
     expect(renderToStaticMarkup(createElement(没进清单, { 行 }))).toContain("有 230 行没进来");
+    const 全在回收站 = renderToStaticMarkup(createElement(没进清单, { 行: 行.slice(0, 3), 回收站里: 3 }));
+    expect(全在回收站).toContain("有 3 行号码在回收站、没有新建");
+    expect(全在回收站).not.toContain("行没进来");
     const html = renderToStaticMarkup(createElement(没进明细, { 行 }));
     expect(html.split("示例原因").length - 1).toBe(200);
     expect(html).toContain("还有 30 行没列出来");

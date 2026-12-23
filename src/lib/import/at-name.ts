@@ -7,8 +7,11 @@ import { 拆出账号名, 要手机号话 } from "../enterprise/at-name";
 
 export { 拆出账号名, 要手机号话 };
 
+/** 非外贸表没有 WhatsApp 这个字段：号写在那一列的，不拿它认人，叫人挪到电话列 */
+export const 号在WA列话 = "号码写在 WhatsApp 列，请放到电话列再导";
+
 /** 没对上字段的 WhatsApp 列（规整过的表头）；用户名列里不带 @ 的也算 */
-const WA列 = /^(?:whatsapp|wa)(?:号|号码|number|账号|帐号|id|用户名|username)?$/;
+export const WA列 = /^(?:whatsapp|wa)(?:号|号码|number|账号|帐号|id|用户名|username)?$/;
 const 用户名列 = /^(?:whatsapp|wa)(?:用户名|username)$/;
 
 /** 没对上字段的列：头 = 规整过的表头。不是 WhatsApp 列、格里没有用户名的回 null */

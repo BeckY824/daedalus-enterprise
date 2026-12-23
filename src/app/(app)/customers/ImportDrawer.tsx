@@ -680,7 +680,7 @@ export default function ImportDrawer({
           </div>
           <回收站提示 几行={结果.回收站里 ?? 0} b={b} 导完 />
           <撞已有清单 撞={结果.撞已有} 共={结果.跳过 - (结果.回收站里 ?? 0)} 粘贴={文件名.startsWith("粘贴的文本")} b={b} 导完 />
-          <没进清单 行={结果.没进} 粘贴={文件名.startsWith("粘贴的文本")} />
+          <没进清单 行={结果.没进} 回收站里={结果.回收站里} 粘贴={文件名.startsWith("粘贴的文本")} />
           {只导了前面的话(截断了, 数据.length) && (
             <div className="sc-check-gap"><SchemeBar kind="warn" label="只读了前面" testid="import-truncated-done">{只导了前面的话(截断了, 数据.length)}</SchemeBar></div>
           )}
