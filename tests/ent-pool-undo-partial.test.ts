@@ -2,7 +2,7 @@
  * 撤销公海分配中途某一位抛错（T-0993）：接着撤后面的；已撤的照记日志、收回通知、刷新；提示写明剩几位，再点只撤剩下的。
  * 同一种错连着 3 位就停
  */
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 坏: new Set<string>(), 试过: [] as string[], 刷新: 0 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => { m.刷新++; }, revalidateTag: () => {} }));
@@ -18,10 +18,19 @@ vi.mock("@/lib/enterprise/restore-count", async (原) => {
   } };
 });
 
+vi.mock("@/lib/enterprise/cust-status-undo", async (原) => {
+  const 真 = await 原<typeof import("@/lib/enterprise/cust-status-undo")>();
+  return { ...真, 项目痕原状态: async (...a: Parameters<typeof 真.项目痕原状态>) => {
+    if (a[1].some((id) => m.坏.has(id))) throw Object.assign(new Error("Transaction already closed"), { code: "P2028" });
+    return 真.项目痕原状态(...a);
+  } };
+});
+
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
-import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 分配公海, 撤销公海, 放进公海, 退回原因选项 } from "@/app/(app)/customers/pool-actions";
+import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 能再撤 } from "@/lib/confirm-result";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 
@@ -102,4 +111,103 @@ it("没出错：不带提示，通知收回", async () => {
   expect(r).not.toHaveProperty("提示");
   expect(r).not.toHaveProperty("没撤完");
   expect(await 通知()).toHaveLength(0);
+});
+
+const 挂移交 = (customerId: string) => prisma.entHandover.create({
+  data: { kind: "转让", fromUserId: 丙, toUserId: 甲, byUserId: 丙, customerIds: JSON.stringify([customerId]), counts: JSON.stringify({ 客户: 1 }) },
+});
+
+it("出错的混着已转走、刚撤回、移交没了结的：通知只列还在他名下的；再点一次撤完，通知收回", async () => {
+  const { 原, 序, 撤 } = await 分(5);
+  const [, 出错, 转走, 撤回过, 移交中] = 序;
+  expect(await 撤(原.filter((x) => x.id === 撤回过))).toMatchObject({ ok: true, updated: 1 });
+  await prisma.customer.update({ where: { id: 转走 }, data: { salesOwnerId: 甲 } });
+  await 挂移交(移交中);
+  m.坏.add(出错);
+  const r = await 能再撤(原, 撤)();
+  expect(r).toMatchObject({ ok: true, updated: 1, 有没撤成: true, 没撤完: [出错] });
+  const 剩 = await 通知();
+  expect(剩).toHaveLength(1);
+  expect(剩[0]).toMatchObject({ title: "总管某 把公海里 2 个客户分给你", body: "客户2、客户5", link: "/customers" });
+
+  m.坏.clear();
+  expect(await (r as { 再撤: () => Promise<unknown> }).再撤()).toMatchObject({ ok: true, updated: 1 });
+  expect(await 通知()).toHaveLength(0);
+});
+
+it("一位都没撤成也认得出：再点之前出错那位被转走了，通知收回", async () => {
+  const { 原, 序, 撤 } = await 分(2);
+  await 挂移交(序[1]);
+  m.坏.add(序[0]);
+  const r = await 能再撤(原, 撤)();
+  expect(r).toMatchObject({ ok: false, 没撤完: [序[0]] });
+  expect((await 通知())[0]).toMatchObject({ title: "总管某 把公海里 2 个客户分给你" });
+  m.坏.clear();
+  await prisma.customer.update({ where: { id: 序[0] }, data: { salesOwnerId: 甲 } });
+  expect(await (r as { 再撤: () => Promise<unknown> }).再撤()).toMatchObject({ ok: false });
+  expect(await 通知()).toHaveLength(0);
+});
+
+describe("公海页撤项目", () => {
+  const 开项目模式 = async () => {
+    await setSetting("business", { projectMode: true });
+    invalidateSettingsCache();
+    await prisma.user.create({ data: { email: "no-owner@placeholder.local", name: "无负责人", role: "SALES", password: "x", active: false } });
+  };
+  const 建 = async (i: number, 项目名们: string[]) => {
+    const c = (await prisma.customer.create({ data: { name: `客户${i}`, phone: `1390000000${i}`, salesOwnerId: 甲, bizLine: "内贸" } })).id;
+    await prisma.contact.create({ data: { customerId: c, name: `联系人${i}`, phone: `1380000000${i}`, isPrimary: true } });
+    const 项目: string[] = [];
+    for (const name of 项目名们) 项目.push((await prisma.project.create({ data: { name, customerId: c, ownerId: 甲, creatorId: 甲 } })).id);
+    return { c, 项目 };
+  };
+  const 在公海 = async (id: string) => !!(await prisma.project.findUniqueOrThrow({ where: { id } })).pooledAt;
+
+  it("项目自己出错：别的照撤、通知只剩出错那个；再点只撤它，通知收回", async () => {
+    await 开项目模式();
+    const 们 = [await 建(1, ["项目一"]), await 建(2, ["项目二"])].map((x) => x.项目[0]);
+    await prisma.project.updateMany({ where: { id: { in: 们 } }, data: { pooledAt: new Date() } });
+    const r = await 分配公海项目(们, 丙);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.分到).toHaveLength(2);
+    m.坏.add(们[1]);
+    const 一 = await 撤销公海项目("分配", 们, 丙, r.整包);
+    expect(一).toMatchObject({ ok: true, updated: 1, 有没撤成: true, 没撤完: { 项目: [们[1]], 客户: [] }, 提示: "已撤销 1 个项目；1 个项目没撤成，可以再点一次撤销" });
+    expect([await 在公海(们[0]), await 在公海(们[1])]).toEqual([true, false]);
+    const 剩 = await 通知();
+    expect(剩).toHaveLength(1);
+    expect(剩[0]).toMatchObject({ title: "总管某 把公海里的项目分给你：项目二", body: "", link: `/projects/${们[1]}` });
+    m.坏.clear();
+    expect(await 撤销公海项目("分配", [们[1]], 丙, r.整包)).toMatchObject({ ok: true, updated: 1 });
+    expect(await 在公海(们[1])).toBe(true);
+    expect(await 通知()).toHaveLength(0);
+  });
+
+  it("整包里一位客户出错、一位移交没了结：正文留着「也一起给你了」；随客户没撤不重复数；整包再点收回通知", async () => {
+    await 开项目模式();
+    const 位 = [await 建(1, ["甲一", "乙一"]), await 建(2, ["甲二", "乙二"]), await 建(3, ["甲三", "乙三"])];
+    const 管 = m.user;
+    m.user = { ...m.user, id: 甲, name: "销售甲某", role: "SALES" };
+    const [原因] = await 退回原因选项();
+    expect(await 放进公海(位.map((x) => x.c), 原因)).toMatchObject({ ok: true, updated: 3 });
+    m.user = 管;
+    忘掉企业版范围();
+    const 点的 = 位.map((x) => x.项目[0]);
+    const r = await 分配公海项目(点的, 丙);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.整包?.原).toHaveLength(3);
+    expect((await 通知())[0].body).toBe("甲一、甲二、甲三。3 位客户也一起给你了。名下 3 个公海里的项目也一起给你了。");
+    m.坏.add(位[1].c);
+    await 挂移交(位[2].c);
+    const 一 = await 撤销公海项目("分配", 点的, 丙, r.整包);
+    expect(一).toMatchObject({ ok: true, updated: 1, 没撤完: { 项目: [点的[1]], 客户: [位[1].c] }, 随客户没撤: 1 });
+    const 剩 = await 通知();
+    expect(剩).toHaveLength(1);
+    expect(剩[0]).toMatchObject({ title: "总管某 把公海里 2 个项目分给你", body: "甲二、甲三。2 位客户也一起给你了。名下 2 个公海里的项目也一起给你了。" });
+    m.坏.clear();
+    const 二 = await 撤销公海项目("分配", [点的[1]], 丙, { ...r.整包!, 原: r.整包!.原.filter((x) => x.id === 位[1].c) });
+    expect(二).toMatchObject({ ok: true, updated: 1 });
+    expect(await Promise.all(位[1].项目.map(在公海))).toEqual([true, true]);
+    expect(await 通知()).toHaveLength(0);
+  });
 });
