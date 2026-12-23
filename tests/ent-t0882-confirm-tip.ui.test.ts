@@ -1,5 +1,6 @@
 /**
  * T-0882：确认结算的弹框写的「提成会怎样」要和点了确认之后的结果一样。
+ * 旧页那几条：打开页面之后别人改了费用、公式、比例、口径，点确认要拒，不能照新数固定而人看的是旧话。
  * 走真的：读项目详情 出结算格 → 真的 ProjectSettle 画弹框 → 真的 确认结算 落库，三处对一遍。人、费用、数都是编的；时间用注入的固定时钟。
  */
 import { 读全局样式 } from "./css-read";
@@ -8,12 +9,16 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
+const mocks = vi.hoisted(() => ({ 预告坏: false, user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); }, redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+vi.mock("@/lib/project/order-fx-db", async (原) => {
+  const 真 = await 原<typeof import("@/lib/project/order-fx-db")>();
+  return { ...真, 确认汇率门: (...a: Parameters<typeof 真.确认汇率门>) => { if (mocks.预告坏) throw new Error("编造的读库出错"); return 真.确认汇率门(...a); } };
+});
 vi.mock("@/app/(app)/projects/[id]/ProjectDetail", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
@@ -25,6 +30,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 确认结算 } from "@/lib/project/settle-write";
+import { 确认项目结算 } from "@/app/(app)/projects/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import type { 公式, 公式项id } from "@/lib/project/commission-formula";
 
@@ -53,8 +59,8 @@ const 没底价 = () => prisma.entCommission.deleteMany({ where: { projectId: pi
 
 const 桩: Plugin = { name: "t0882", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/^\.\.\/actions$/, "const f=async()=>({ok:true});export const 填项目结算=f,确认项目结算=f,撤销项目结算确认=f,改项目已开票金额=f,补填项目底价=f;");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){}});");
+  stub(/^\.\.\/actions$/, "const f=async()=>({ok:true});export const 填项目结算=f,确认项目结算=async(...a)=>{(window.__确认||=[]).push(a);return window.__确认回??{ok:true}},撤销项目结算确认=f,改项目已开票金额=f,补填项目底价=f;");
   stub(/^\.\.\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
   stub(/^\.\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
   stub(/^\.\/ProjectFillRequired$/, "export const 定位到模块=()=>{};");
@@ -72,6 +78,7 @@ afterAll(async () => { await browser?.close(); await prisma.$disconnect(); });
 
 const 原财务 = [...开票列表财务];
 beforeEach(async () => {
+  mocks.预告坏 = false;
   await resetDb();
   invalidateSettingsCache(); 清能力缓存();
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -104,15 +111,20 @@ const 格of = async (u: 人) => {
   if (载.种 !== "有") throw new Error(`读不到详情：${载.种}`);
   return 载.props.p.结算!;
 };
+type 格 = Awaited<ReturnType<typeof 格of>>;
+const 开页 = async (格: 格, 宽: number, 高: number) => {
+  const page = await browser.newPage({ viewport: { width: 宽, height: 高 } }); page.setDefaultTimeout(8000);
+  await page.route("http://t0882.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root'></div>" }));
+  await page.goto("http://t0882.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
+  await page.evaluate((v) => (window as unknown as { __画: (x: unknown) => void }).__画(v), JSON.parse(JSON.stringify(格)));
+  return page;
+};
 /** 电脑、手机各画一遍弹框，回里面的字；弹框不出屏、「确认」点得到 */
 const 弹框字 = async (u: 人): Promise<string> => {
   const 格 = await 格of(u), 字们: string[] = [];
   for (const [宽, 高] of [[1280, 800], [390, 844]]) {
-    const page = await browser.newPage({ viewport: { width: 宽, height: 高 } }); page.setDefaultTimeout(8000);
+    const page = await 开页(格, 宽, 高);
     try {
-      await page.route("http://t0882.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root'></div>" }));
-      await page.goto("http://t0882.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
-      await page.evaluate((v) => (window as unknown as { __画: (x: unknown) => void }).__画(v), JSON.parse(JSON.stringify(格)));
       await page.getByTestId("proj-settle-confirm").click();
       await page.getByTestId("proj-settle-confirm-tip").waitFor();
       await page.locator(".ant-popconfirm .ant-btn-primary").click({ trial: true }); // 等动画停
@@ -212,8 +224,141 @@ it("庚 不能确认的人（负责人、销售管理）数据里没有这一句
   for (const 藏 of [undefined, true]) {
     await 写能力开关("settle-base-off", 藏);
     for (const u of [甲, 销管]) expect((await 格of(u)).确认后提成, u.name).toBeUndefined();
-    expect((await 格of(财务)).确认后提成).toEqual({ 会固定: true, 话: "确认后提成当场固定，之后改提成公式不影响它" });
+    expect((await 格of(财务)).确认后提成).toEqual({ 会固定: true, 话: "确认后提成当场固定，之后改提成公式不影响它", 核对码: expect.any(String) });
   }
   await 点确认(财务);
   expect((await 格of(财务)).确认后提成).toBeUndefined();
+});
+
+// ---------------------------------------------------------------- 打开页面之后别人改过
+const 拒话 = "这一单的费用或提成设置刚被改过，请看一眼再确认";
+/** 和 ProjectSettle 的「确认」交回的一样：全取自打开时那份页面数据（下面有一条在真界面上核交回的就是这几样） */
+const 页面点确认 = (u: 人, g: 格, 换: { 核对码?: string } = {}) => 以(u, () => 确认项目结算(pid, { 结算金额: g.金额!, 币种: g.币种!, 底价: g.底价?.值 ?? null, 底价币种: g.底价?.币种 ?? null, 核对码: g.确认后提成?.核对码, ...换 } as Parameters<typeof 确认项目结算>[1]));
+const 还没确认 = async () => {
+  expect((await prisma.project.findUniqueOrThrow({ where: { id: pid } })).settleStatus).toBe("待确认");
+  expect((await prisma.entCommission.findUnique({ where: { projectId: pid } }))?.fixedAt ?? null).toBeNull();
+};
+const 合计 = async () => (await prisma.entCommission.findUnique({ where: { projectId: pid } }))?.fixedTotal ?? null;
+const 按结算 = (比例?: number) => 写("entCommissionRatesByUser", { [甲.id]: { 口径: "结算金额", ...(比例 == null ? {} : { 结算金额比例: 比例 }) } });
+const 按底价 = (底价比例: number) => 写("entCommissionRatesByUser", { [甲.id]: { 底价比例, 溢价比例: 30 } });
+
+it.each<[string, () => Promise<unknown>, () => Promise<unknown>, "话变" | "话没变", number]>([
+  ["居间费被清空", () => 选公式([10, "结算金额", "-居间费"]), () => 改项({ brokerFee: null }), "话变", 10000],
+  ["比例从没配到配好", () => 按结算(), () => 按结算(5), "话变", 5000],
+  ["居间费 5000 改 500", () => 选公式([10, "结算金额", "-居间费"]), () => 改项({ brokerFee: 500 }), "话没变", 9950],
+  ["公式 10% 改 20%", () => 选公式([10, "结算金额"]), () => 选公式([20, "结算金额"]), "话没变", 20000],
+  ["结算金额比例 5 改 6", () => 按结算(5), () => 按结算(6), "话没变", 6000],
+  ["底价比例 2 改 3", () => 按底价(2), () => 按底价(3), "话没变", 11100],
+  ["口径从按底价改成按结算金额", () => 按底价(2), () => 按结算(5), "话变", 5000],
+])("旧页：打开后%s，点确认被拒、什么都没写；重新读过再点才按新数固定", async (_名, 先, 后, 话, 新合计) => {
+  await 先(); const 旧 = await 格of(财务);
+  await 后();
+  expect(await 页面点确认(财务, 旧)).toEqual({ ok: false, error: 拒话 });
+  await 还没确认();
+  const 新 = await 格of(财务);
+  expect(新.确认后提成!.话 === 旧.确认后提成!.话 ? "话没变" : "话变").toBe(话);
+  expect(await 页面点确认(财务, 新)).toMatchObject({ ok: true, 变了: true, 固定了提成: true });
+  expect(await 合计()).toBe(新合计);
+});
+it("旧页：财务看不到的费用被改，也拒；拒的话和页面数据都不点名、不带数", async () => {
+  const 填密 = (amount: number) => prisma.entProjectFeeValue.upsert({ where: { fieldId_projectId: { fieldId: 密费, projectId: pid } }, update: { amount }, create: { projectId: pid, fieldId: 密费, amount, currency: "CNY", updatedById: 管.id } });
+  await 填密(4321); await 选公式([10, "结算金额", `-费用:${密费}`]);
+  const 旧 = await 格of(财务);
+  expect(JSON.stringify(旧)).not.toMatch(/密费|4321|9567/);
+  await 填密(1234);
+  expect(await 页面点确认(财务, 旧)).toEqual({ ok: false, error: 拒话 });
+  await 还没确认();
+});
+it("核对码：没改过就一直是同一个（不随时间变）；没带、乱写、别人的、别的项目的都拒；已确认再点照旧回没变", async () => {
+  await 选公式([10, "结算金额"]);
+  const g = await 格of(财务), 码 = g.确认后提成!.核对码!;
+  expect((await 格of(财务)).确认后提成!.核对码).toBe(码);
+  expect((await 格of(管)).确认后提成!.核对码, "绑看的人").not.toBe(码);
+  const p = await prisma.project.findUniqueOrThrow({ where: { id: pid } });
+  const { id: _id, no: _no, ...抄 } = p as typeof p & { no?: unknown };
+  const 二 = await prisma.project.create({ data: { ...抄, name: "编造订单二" } as never });
+  await prisma.entCommission.create({ data: { projectId: 二.id, basePrice: 70000, basePriceCurrency: "CNY", updatedById: 甲.id } });
+  const 载 = await 以(财务, () => 读项目详情(mocks.user as never, 二.id));
+  const 二码 = 载.种 === "有" ? 载.props.p.结算!.确认后提成!.核对码 : undefined;
+  expect(二码, "绑项目").toMatch(/./); expect(二码).not.toBe(码);
+  for (const 坏 of [undefined, "", "乱写", (await 格of(管)).确认后提成!.核对码, 二码]) {
+    expect(await 页面点确认(财务, g, { 核对码: 坏 }), String(坏)).toEqual({ ok: false, error: 拒话 });
+  }
+  await 还没确认();
+  expect(await 页面点确认(财务, g)).toMatchObject({ ok: true, 变了: true, 固定了提成: true });
+  await 选公式([20, "结算金额"]);
+  for (const 换 of [{}, { 核对码: undefined }]) expect(await 页面点确认(财务, g, 换)).toMatchObject({ ok: true, 变了: false });
+  expect(await 合计()).toBe(10000);
+});
+it("不经页面的调用（核对表导入、脚本）不带核对码，照旧能确认", async () => {
+  await 选公式([10, "结算金额"]);
+  expect(await 以(财务, () => 确认结算(财务, pid, { 结算金额: 100000, 币种: "CNY", 底价: 70000 }, 时(1)))).toMatchObject({ ok: true, 变了: true, 固定了提成: true });
+});
+it("真界面点确认：把页面上的核对码原样带回；被拒时出服务端那句并刷新一次", async () => {
+  await 选公式([10, "结算金额"]);
+  const g = await 格of(财务), page = await 开页(g, 1280, 800);
+  expect(g.确认后提成!.核对码).toMatch(/^[\w-]{43}$/);
+  try {
+    await page.evaluate((error) => { (window as unknown as { __确认回: unknown }).__确认回 = { ok: false, error }; }, 拒话);
+    await page.getByTestId("proj-settle-confirm").click();
+    await page.locator(".ant-popconfirm .ant-btn-primary").click();
+    await page.getByText(拒话).waitFor();
+    const 窗 = await page.evaluate(() => { const w = window as unknown as { __确认: unknown[][]; __刷新: number }; return { 参: w.__确认, 刷: w.__刷新 }; });
+    expect(窗).toEqual({ 参: [["p1", { 结算金额: 100000, 币种: "CNY", 底价: 70000, 底价币种: "CNY", 核对码: g.确认后提成!.核对码 }]], 刷: 1 });
+  } finally { await page.close(); }
+});
+it("每人选口径关着：和原来一样，不给核对码、不带也能确认，中途改比例按新比例固定；财务管理关着整块不出、确认照拒", async () => {
+  await 写能力开关("settle-pick", false); invalidateSettingsCache();
+  await 按底价(2);
+  const 说 = await 弹框字(财务), g = await 格of(财务);
+  expect(说).toContain("确认后提成当场固定，之后改提成比例不影响它");
+  expect(g.确认后提成).toEqual({ 会固定: true, 话: "确认后提成当场固定，之后改提成比例不影响它" });
+  await 写能力开关("finance-mgmt", false); invalidateSettingsCache();
+  expect(await 格of(财务)).toBeUndefined();
+  expect(await 页面点确认(财务, g)).toMatchObject({ ok: false });
+  await 写能力开关("finance-mgmt", true); invalidateSettingsCache();
+  await 按底价(3);
+  expect(await 页面点确认(财务, g)).toMatchObject({ ok: true, 变了: true, 固定了提成: true });
+  expect(await 合计()).toBe(11100);
+});
+it("页面是每人选开着时打开的，点之前被关掉：算法变了，拒", async () => {
+  await 选公式([10, "结算金额"]); const g = await 格of(财务);
+  await 写能力开关("settle-pick", false); invalidateSettingsCache();
+  expect(await 页面点确认(财务, g)).toEqual({ ok: false, error: 拒话 });
+  await 还没确认();
+});
+it("外币没汇率：弹框写现在还不能确认，点了也确认不了；补上汇率后旧页要重看", async () => {
+  await 写能力开关("payment-fx", true); invalidateSettingsCache();
+  await 改项({ settleCurrency: "USD", contractCurrency: "USD" }); await 按结算(5);
+  const 旧 = await 格of(财务), 说 = await 弹框字(财务), r = await 页面点确认(财务, 旧);
+  expect(r.ok).toBe(false);
+  expect(说).toContain(`现在还不能确认：${r.ok ? "" : r.error}`);
+  await prisma.entProjectFx.create({ data: { projectId: pid, currency: "USD", rate: 7, day: "x" } });
+  expect(await 页面点确认(财务, 旧)).toEqual({ ok: false, error: 拒话 });
+  expect(await 页面点确认(财务, await 格of(财务))).toMatchObject({ ok: true, 变了: true, 固定了提成: true });
+});
+it("溢价分档坏了、还没确认：弹框叫人先配好再确认，不提撤销", async () => {
+  await 写("entCommissionRatesByUser", { [甲.id]: { 溢价分档: [{ 起: 5, 比例: 1 }] } });
+  const 说 = await 弹框字(财务);
+  expect(说).toContain("确认后提成先不固定：负责人的溢价分档认不出来，请总管理或财务在设置里重新配；请先配好再确认");
+  expect(说).not.toContain("撤销结算确认、再确认");
+  expect((await 点确认(财务)).因, "确认之后那句不变").toContain("配好后撤销结算确认、再确认一次才固定提成");
+});
+it("预告读库出错：项目页照样打得开，没有那句话，「确认」灰着并写原因；电脑手机都看得到", async () => {
+  const 静 = vi.spyOn(console, "error").mockImplementation(() => {});
+  mocks.预告坏 = true;
+  const g = await 格of(财务);
+  expect(g.确认后提成).toBeUndefined();
+  expect(静.mock.calls.flat().join(" ")).not.toContain("编造的读库出错");
+  静.mockRestore();
+  for (const [宽, 高] of [[1280, 800], [390, 844]]) {
+    const page = await 开页(g, 宽, 高);
+    try {
+      expect(await page.getByTestId("proj-settle-confirm").isDisabled()).toBe(true);
+      const 因 = page.getByTestId("proj-settle-confirm-blocked");
+      expect(await 因.innerText()).toBe("提成会怎样暂时没算出来，现在不能确认，请刷新页面再试");
+      const 位 = (await 因.boundingBox())!;
+      expect(位.x).toBeGreaterThanOrEqual(0); expect(位.x + 位.width).toBeLessThanOrEqual(宽);
+    } finally { await page.close(); }
+  }
 });

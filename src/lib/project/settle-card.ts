@@ -13,6 +13,7 @@ import { 隐底价开着 } from "./settle-pick-switch";
 import { 读结算底价 } from "./settle-write";
 import { 财务能写底价 } from "./commission-db";
 import { 开票百分比, type 结算格 } from "./settle-view";
+import { 预告没算出来话 } from "./settle-words";
 import { 读赢单汇率 } from "./order-fx-db";
 import { 开票比分母, type 可开票底子 } from "./invoice-amount";
 import { 带自定义费用, type 算法包 } from "./fee-algo";
@@ -68,7 +69,11 @@ export async function 结算格of(
   const 异常 = p.result === 异常结局;
   const 分母 = 开票比分母(带自定义费用(p as typeof p & { id: string }, 包), 费用口径of(), 包?.算法);
   const 可填 = 订单 && 能填 && !异常;
-  const 确认后提成 = 可填 && 状态 === "待确认" ? await 确认后提成取?.(p.id) : undefined;
+  let 确认后提成: 结算格["确认后提成"], 确认不了: string | undefined;
+  if (可填 && 状态 === "待确认") {
+    // 这一句算不出来不能连累整个项目页：按没有这句显示，「确认」灰着写原因。日志只记错误的种类，原文可能带数
+    try { 确认后提成 = await 确认后提成取?.(p.id); } catch (e) { console.error("[确认结算预告] 没算出来", p.id, e instanceof Error ? e.name : "未知错误"); 确认不了 = 预告没算出来话; }
+  }
   const 赢单汇率 = await 读赢单汇率(db, me, org, p.id, 叫);
   return {
     订单,
@@ -88,6 +93,7 @@ export async function 结算格of(
     // 异常状态的项目也不摆撤销确认（服务端本来就拒，不摆一个点了必失败的按钮）
     能撤销: 订单 && 能撤销结算确认(me, org) && !异常,
     ...(确认后提成 ? { 确认后提成 } : {}),
+    ...(确认不了 ? { 确认不了 } : {}),
     ...(赢单汇率 ? { 赢单汇率 } : {}),
     ...(费用卡取 ? { 费用卡: await 费用卡取(p, 包) } : {}),
   };

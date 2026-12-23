@@ -7,7 +7,7 @@ import { 读组织 } from "../enterprise/org";
 import { 公海名打码 } from "../enterprise/phone-mask";
 import { 分段查 } from "../sql-chunk";
 import { 一律看得到底价, 能看提成, 底价对我隐藏们, 事务里负责人的口径, 读项目提成 } from "../project/commission-db";
-import { 没固定的原因 } from "../project/settle-write";
+import { 没固定的原因 } from "../project/settle-unfixed";
 import { 公式没算出来话, 没固定原因 } from "../project/settle-words";
 import { 每人选口径开着 } from "../project/settle-pick-switch";
 import { 视图外部拒 } from "../enterprise/view-as";

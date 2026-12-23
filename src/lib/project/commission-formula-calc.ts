@@ -123,7 +123,7 @@ export function 公式没固定话(r: Exclude<按公式算结果, { ok: true }>)
   return r.码 === "没合同金额" || r.码 === "费用项不可用" || (r.码 === "币种不同" && r.话 !== 没固定原因.币种对不上) ? `${r.话}；${公式补上就固定话}` : r.话;
 }
 
-/** 按公式提成的没固定是卡在哪（settle-write.ts 没固定的原因 用）：和 算固定 同一次计算；算得出 = 确认那一刻还算不出、后来齐了却没赶上自动补。只看得到 = 看的人看不到全部费用时传他看得到的：照提成卡的 看不全的人听到 说，不点他看不到的（T-0836） */
+/** 按公式提成的没固定是卡在哪（settle-unfixed.ts 没固定的原因 用）：和 算固定 同一次计算；算得出 = 确认那一刻还算不出、后来齐了却没赶上自动补。只看得到 = 看的人看不到全部费用时传他看得到的：照提成卡的 看不全的人听到 说，不点他看不到的（T-0836） */
 export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: string, 公式: 存的公式 | "坏" | null, 只看得到?: ReadonlySet<string>, /** 确认之前预告用：成交金额按确认之后的结算金额算 */ 当已确认 = false): Promise<string | undefined> {
   const 开 = 结算开着();
   const p = await db.project.findUnique({ where: { id: projectId }, select: { ...订单金额列of(开), entCommission: { select: { basePrice: true, basePriceCurrency: true } } } });

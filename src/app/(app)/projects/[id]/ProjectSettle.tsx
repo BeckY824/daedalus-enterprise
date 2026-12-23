@@ -115,8 +115,8 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   });
 
   const 确认 = () => void 跑("确认", async () => {
-    // 带上页面此刻看到的结算金额、币种、底价；对不上（别人刚改过 / 页面是旧的）：显示服务端原句，并刷新数据，让人看到新数再确认（不自动重试）
-    const r = await 确认项目结算(projectId, { 结算金额: 结算.金额 ?? Number.NaN, 币种: 结算.币种 ?? "", 底价: 结算.底价?.值 ?? null, 底价币种: 结算.底价?.币种 ?? null });
+    // 带上页面此刻看到的结算金额、币种、底价，和弹框那句的核对码；对不上（别人刚改过 / 页面是旧的）：显示服务端原句，并刷新数据，让人看到新数再确认（不自动重试）
+    const r = await 确认项目结算(projectId, { 结算金额: 结算.金额 ?? Number.NaN, 币种: 结算.币种 ?? "", 底价: 结算.底价?.值 ?? null, 底价币种: 结算.底价?.币种 ?? null, ...(结算.确认后提成?.核对码 ? { 核对码: 结算.确认后提成.核对码 } : {}) });
     if (!r.ok) { message.error(r.error); router.refresh(); return; }
     // 变了 为假 = 别人刚确认过：照实说，不弹成功
     if (!r.变了) message.info(已确认过话);
@@ -222,10 +222,11 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
           <span className="proj-info-k" />
           {结算.能填 && !已确认 && <Button size="small" disabled={!!忙} onClick={开填} data-testid="proj-settle-fill">{结算.金额 == null ? "填结算" : "改结算"}</Button>}
           {摆确认 && (
-            <Popconfirm title="确认这笔结算？" description={确认话} okText="确认" cancelText="再想想" disabled={!!忙} onConfirm={确认}>
-              <Button size="small" type="primary" loading={忙 === "确认"} disabled={!!忙} data-testid="proj-settle-confirm">确认</Button>
+            <Popconfirm title="确认这笔结算？" description={确认话} okText="确认" cancelText="再想想" disabled={!!忙 || !!结算.确认不了} onConfirm={确认}>
+              <Button size="small" type="primary" loading={忙 === "确认"} disabled={!!忙 || !!结算.确认不了} data-testid="proj-settle-confirm">确认</Button>
             </Popconfirm>
           )}
+          {摆确认 && 结算.确认不了 && <span className="muted" data-testid="proj-settle-confirm-blocked">{结算.确认不了}</span>}
           {结算.能填 && 已确认 && !发票只读 && <Button size="small" disabled={!!忙} onClick={开票} data-testid="proj-settle-invoiced-edit">改已开票金额</Button>}
           {结算.能填 && 已确认 && 请本人重填话(结算.底价, 结算.币种) && <span className="muted" data-testid="proj-settle-base-owner">{请本人重填话(结算.底价, 结算.币种)}</span>}
           {能补底价(结算) && <Button size="small" disabled={!!忙} onClick={开补} data-testid="proj-settle-addbase">{`补${底价名(true)}`}</Button>}
