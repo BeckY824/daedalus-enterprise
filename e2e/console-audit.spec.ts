@@ -66,6 +66,8 @@ test("控制台巡检", async ({ page }) => {
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.waitForTimeout(800);
     // J-194：一页只许一个 <main>（新壳和页面各包一层时读屏认不出正文）
+    // 流式出页时可能短暂有两个 main：先等它落到一个，等不到照旧记进问题清单
+    await expect(page.locator("main")).toHaveCount(1).catch(() => {});
     const 正文数 = await page.locator("main").count();
     if (正文数 !== 1) 问题.push(`[结构] 这一页有 ${正文数} 个 <main>`);
     console.log(问题.length === 0 ? `✓ ${名}` : `✗ ${名}\n    ${问题.join("\n    ")}`);
@@ -85,6 +87,7 @@ test("控制台巡检", async ({ page }) => {
     await page.waitForTimeout(800);
     await page.keyboard.press("Escape");
   }
+  await expect(page.locator("main")).toHaveCount(1).catch(() => {});
   const 详情正文数 = await page.locator("main").count();
   if (详情正文数 !== 1) 问题.push(`[结构] 这一页有 ${详情正文数} 个 <main>`);
   console.log(问题.length === 0 ? "✓ 客户详情（含状态下拉）" : `✗ 客户详情\n    ${问题.join("\n    ")}`);

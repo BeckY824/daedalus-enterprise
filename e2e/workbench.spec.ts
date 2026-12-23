@@ -903,8 +903,9 @@ test("趋势图点一根柱子，看得到这一段是哪几笔凑出来的", as
 
   await expect(抽屉).toContainText("签约明细");
   // 抽屉里那句合计必须和表里的行对得上——这是「明细」两个字的全部意义
-  const 行数 = await 抽屉.locator(".ant-table-tbody tr.ant-table-row").count();
-  await expect(抽屉).toContainText(`共 ${行数} 笔`);
+  await expect(抽屉).toContainText(/共\s*\d+\s*笔/);
+  const 合计 = Number((await 抽屉.textContent())!.match(/共\s*(\d+)\s*笔/)![1]);
+  await expect(抽屉.locator(".ant-table-tbody tr.ant-table-row")).toHaveCount(合计);
 });
 
 test("联系人页能直接加一位，但第一格必须先选归属", async ({ page }) => {

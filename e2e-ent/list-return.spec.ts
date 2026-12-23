@@ -72,10 +72,19 @@ const 回列表 = (page: Page) => page.getByRole("main").getByTestId("back-to-li
 const 当前地址 = (page: Page) => page.evaluate(() => location.pathname + location.search);
 const 滚到 = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
+/** 记滚动是节流写进 sessionStorage 的：等存下的位置就是眼前这个 */
+async function 等记下滚动位置(page: Page) {
+  await expect.poll(() => page.evaluate(() => {
+    const y = Math.round(window.scrollY);
+    return Object.keys(sessionStorage).filter((k) => k.startsWith("crm:list-return-y:v1")).some((k) =>
+      Object.values(JSON.parse(sessionStorage.getItem(k) ?? "{}") as Record<string, { y: number }>).some((v) => Math.abs(v.y - y) <= 1));
+  }), { message: "滚动位置要先记下来" }).toBe(true);
+}
+
 /** 滚到 y，挑一条整行都在屏幕里、靠下的详情链接（点它不会再把页面滚动），返回它的名字和这时的位置 */
 async function 滚下去挑一行(page: Page, y: number, 前缀: string) {
   await page.evaluate((y) => window.scrollTo(0, y), y);
-  await page.waitForTimeout(400); // 记滚动是隔 150ms 写一次
+  await 等记下滚动位置(page);
   const 名 = await page.evaluate((前缀) => {
     const 行 = [...document.querySelectorAll<HTMLAnchorElement>('main a[href^="/customers/"]')].filter((a) => (a.textContent ?? "").startsWith(前缀));
     const 看得见 = 行.filter((a) => {
@@ -237,7 +246,7 @@ test("项目列表（列表视图）：筛选 + 第 2 页，滚下去点进项�
   await expect(表格行.first()).toBeVisible();
   await expect(page.locator("main .pipe-card")).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 420));
-  await page.waitForTimeout(400); // 记滚动是隔 150ms 写一次
+  await 等记下滚动位置(page);
   const y = await 滚到(page);
   expect(y, "项目列表第 2 页要能往下滚").toBeGreaterThan(200);
   const 键 = await page.evaluate(() => {
