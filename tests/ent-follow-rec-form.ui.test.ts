@@ -192,6 +192,18 @@ it("保存已传的：另一个标签正在录，不结束、不动它的片", a
     await 钮(乙, "保存已传的").click(); await expect.poll(() => 环.请求).toEqual(["PUT chunk/1/1", "POST finish"]);
   } finally { await ctx.close(); }
 }, 40_000);
+it("删掉上传中的：另一个标签正在录就不删，说同一句；它录完放手后能删", async () => {
+  const ctx = await browser.newContext(), 环 = { chunk: "ok" as 传片, 请求: [] as string[] };
+  try {
+    const 甲 = await 开草稿(ctx, 环), 乙 = await 开草稿(ctx, 环);
+    await 甲.evaluate(() => new Promise<void>((ok) => { void navigator.locks.request("crec-rec:r1", () => { ok(); return new Promise<void>((放) => { (window as unknown as { __放: () => void }).__放 = 放; }); }); }));
+    const 删 = async () => { await 钮(乙, "删掉").click(); await 乙.locator(".ant-popconfirm .ant-btn-dangerous").click(); };
+    await 删(); await 乙.getByText("另一个标签正在录").waitFor(); expect(环.请求).toEqual([]);
+    await 甲.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await 乙.locator(".ant-popconfirm").waitFor({ state: "hidden" });
+    await 删(); await expect.poll(() => 环.请求).toEqual(["POST abandon"]);
+  } finally { await ctx.close(); }
+}, 40_000);
 it("保存已传的：本机剩 2 片，先按顺序传上去再结束", async () => {
   const ctx = await browser.newContext(), 环 = { chunk: "ok" as 传片, 请求: [] as string[] };
   try {

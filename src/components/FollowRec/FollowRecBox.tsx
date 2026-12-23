@@ -28,6 +28,7 @@ async function 叫(url: string, 体?: unknown): Promise<string | null> {
 }
 
 const 接口 = "/api/coach-rec/follow";
+const 别窗在录话 = "另一个标签正在录或正在传这条，等它完了再点";
 async function 读入口(projectId: string | null): Promise<沟通录音入口 | null> {
   const r = await fetch(`${接口}${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ""}`, { cache: "no-store" });
   return r.ok ? ((await r.json()) as { 口: 沟通录音入口 | null }).口 : null;
@@ -67,7 +68,7 @@ type 保存果 = { 问: 保存问 } | { 坏: boolean; 文: string } | null;
  * 从续传到结束一直占着这条录音的锁，别的标签这时点不动它。
  */
 async function 保存已传(d: 录音给界面, 账号: string, 项目: string, 库: 片存储 | null, 就用: 保存问 | null): Promise<保存果> {
-  if (await 别窗在录(d.id)) return { 坏: true, 文: "另一个标签正在录或正在传这条，等它完了再保存" };
+  if (await 别窗在录(d.id)) return { 坏: true, 文: 别窗在录话 };
   const 放 = await 占录音锁(d.id);
   try {
     let 新段有片 = 就用?.新段有片 || d.已收片.some((x) => x.段 > d.段数);
@@ -150,10 +151,12 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
   const 录音灰 = 都不能 ?? 口.录音不能;
   const 做 = async (d: 录音给界面, 步: string) => {
     set忙(d.id); set话(null);
-    const 错 = await 叫(`/api/coach-rec/${d.id}/${步}`);
+    const 删 = 步 === "abandon";
+    // 删的只是没存的草稿：已经挂上沟通的，服务端按 只删草稿 拒掉
+    const 错 = 删 && d.status === "上传中" && (await 别窗在录(d.id)) ? 别窗在录话 : await 叫(`/api/coach-rec/${d.id}/${步}`, 删 ? { 只删草稿: true } : undefined);
     set忙(null);
     if (错) set话({ 坏: true, 文: 错 });
-    else if (步 === "abandon" && d.id === 录音id) 选录音(null);
+    else if (删 && d.id === 录音id) 选录音(null);
     刷();
   };
   const 保存 = async (d: 录音给界面, 就用: 保存问 | null = null) => {
