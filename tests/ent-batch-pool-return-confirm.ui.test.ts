@@ -19,7 +19,7 @@ const 桩: Plugin = { name: "cust-list-confirm", setup(b) {
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(...a)=>{(window.__调??=[]).push(['放',...a]);return window.__放回??{ok:true,updated:a[0].length,unchanged:0}},退回线索判断预告=async(ids)=>{(window.__问??=[]).push(ids);return window.__预告??null},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>['联系不上','预算不足','其他'];`);
+  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(...a)=>{(window.__调??=[]).push(['放',...a]);return window.__放回??{ok:true,updated:a[0].length,unchanged:0}},放回额度预告=async(n,ids)=>{(window.__问??=[]).push(ids);return{已用:0,会挂起:0,审批人:null,...(window.__预告?{线索判断:window.__预告}:{})}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>['联系不上','预算不足','其他'];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   stub(/^\.\/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>({channels:[],建档:null});", "async()=>null"));

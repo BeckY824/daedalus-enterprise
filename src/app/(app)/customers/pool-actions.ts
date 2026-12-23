@@ -196,11 +196,10 @@ export async function 退回原因选项(): Promise<string[]> {
 }
 
 /**
- * 退回框打开时问一声：这几位里会有几条线索一起进公海、能选哪几项（T-0853）。null = 不用问（开关关着 / 名下没线索）。
+ * 退回框打开时（放回额度预告 带 ids）：这几位里会有几条线索一起进公海、能选哪几项（T-0853）。null = 不用问（开关关着 / 名下没线索）。
  * 只数自己退得了的客户，别人的不透露；真正拦不拦以 放进公海 那一刻在事务里数的为准
  */
-export async function 退回线索判断预告(ids: string[]): Promise<{ 线索: number; 选项: 退回判断[] } | null> {
-  const me = await requireUser();
+async function 退回线索判断预告(me: Awaited<ReturnType<typeof requireUser>>, ids: unknown): Promise<{ 线索: number; 选项: 退回判断[] } | null> {
   if (!(await 规则开着("退回前判断"))) return null;
   const 选 = [...new Set((Array.isArray(ids) ? ids : []).filter((x): x is string => typeof x === "string" && !!x))].slice(0, 放进公海一次最多);
   if (!选.length) return null;
@@ -1320,9 +1319,10 @@ export type 审批结果 = { ok: true; 批了: number; 没成: { id: string; 原
 const 驳回理由上限 = 200;
 
 /** 放回前预告：这次放 N 条，会有几条挂待上级审批、找谁批（确认框里提示用；系统管理员不受限） */
-export async function 放回额度预告(条数: number): Promise<{ 已用: number; 会挂起: number; 审批人: string | null }> {
+export async function 放回额度预告(条数: number, ids?: string[]): Promise<{ 已用: number; 会挂起: number; 审批人: string | null; /** 要先做线索判断（T-0853）：几条线索、能选哪几项；不用问不带 */ 线索判断?: { 线索: number; 选项: 退回判断[] } }> {
   const me = await requireUser();
-  const 空 = { 已用: 0, 会挂起: 0, 审批人: null };
+  const 判 = ids ? await 退回线索判断预告(me, ids) : null;
+  const 空 = { 已用: 0, 会挂起: 0, 审批人: null, ...(判 ? { 线索判断: 判 } : {}) };
   if (!企业版()) return 空;
   const org = await 权限组织();
   if (!org || 是系统管理员(me, org)) return 空;
@@ -1331,7 +1331,7 @@ export async function 放回额度预告(条数: number): Promise<{ 已用: numb
   const 会挂起 = 上限 <= 0 ? 0 : Math.max(0, 已用 + Math.max(0, Math.floor(Number(条数) || 0)) - 上限);
   const 人 = 会挂起 ? 找审批人(org, me.id) : null;
   const 名 = 人 ? (await prisma.user.findMany({ where: { id: { in: 人.收 } }, select: { name: true } })).map((u) => u.name).join("、") : null;
-  return { 已用, 会挂起, 审批人: 名 };
+  return { ...空, 已用, 会挂起, 审批人: 名 };
 }
 
 /** 一批同申请人的行，一条条照申请人身份放回（跳过限额）。放不了的标「已作废」写原因 */

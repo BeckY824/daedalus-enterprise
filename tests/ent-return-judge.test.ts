@@ -22,7 +22,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则, 默认开的规则 } from "@/lib/enterprise/rules";
 import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 放进公海, 撤销公海, 批准放回, 退回原因选项, 退回线索判断预告, 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 撤销公海, 批准放回, 退回原因选项, 放回额度预告, 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";
 import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 退回判断步 } from "@/lib/enterprise/return-judge-core";
 import { 默认组织规则 } from "@/lib/project/org-rules";
@@ -46,6 +46,7 @@ const 商机 = { phase: "商机", node: "需求确认" };
 const 判断们 = (projectId?: string) => raw.entLeadVerifyLog.findMany({ where: { step: 退回判断步, ...(projectId ? { projectId } : {}) }, select: { projectId: true, verdict: true, userId: true } });
 const 在公海 = async (id: string) => !!(await raw.customerPool.findUnique({ where: { customerId: id } }));
 const 原因 = async () => (await 退回原因选项())[0];
+const 退回线索判断预告 = async (ids: string[]) => (await 放回额度预告(ids.length, ids)).线索判断 ?? null;
 const 开 = async (v = true) => { await setSetting(规则.退回前判断.key, v); invalidateSettingsCache(); };
 
 beforeEach(async () => {
@@ -169,6 +170,7 @@ describe("开关开着", () => {
     const c = await 客户(乙.id, "代退客户");
     const p = await 项目(乙.id, c, "代退线索");
     expect(await 以(丙, () => 退回线索判断预告([c]))).toBeNull();
+    expect(await 以(总管, () => 退回线索判断预告([c])), "系统管理员不受限额，也要问").toMatchObject({ 线索: 1 });
     expect((await 以(总管, async () => 放进公海([c], await 原因()))).ok).toBe(false);
     expect(await 以(总管, async () => 放进公海([c], await 原因(), "有效但不想跟"))).toMatchObject({ ok: true, updated: 1 });
     expect(await 判断们(p)).toEqual([{ projectId: p, verdict: "有效但不想跟", userId: 总管.id }]);
