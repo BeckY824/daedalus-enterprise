@@ -910,6 +910,35 @@ describe("没数据不当恢复、没发出去不记已报（T-0885）", () => {
     expect(发往(OURS).map(文本).filter((t) => t.includes("新来的"))).toHaveLength(1);
   });
 
+  it("补发送到的、说不清的、新送到的合起来，一个群一小时最多 6 条；超出的留到下一小时再发、不丢（T-0984）", async () => {
+    let 段 = 1;
+    const 客户收: string[] = [];
+    const 取 = (async (url: string, init?: { body?: string }) => {
+      const 坏 = { ok: false, status: 500, json: async () => ({}) };
+      if (String(url) === OURS && 段 === 3) return 坏;
+      if (String(url) === EVEN) {
+        if (段 === 1) return 坏;
+        客户收.push(String(init?.body));
+        if (段 === 3) throw 超时(); // 说不清：可能已经收到
+      }
+      return 假取(url, init as RequestInit);
+    }) as unknown as typeof fetch;
+    const 犯 = (路: string, m: number) => 记(5, 1 - m, { route: 路 });
+    犯("/补0", 0); 犯("/补1", 0);
+    await 跑(T0, { 取 }); // 我方收到、客户群拒收
+    段 = 2;
+    await 跑(T0 + 2 * 分, { 取 });
+    expect(客户收).toHaveLength(2); // 补发送到 2 条
+    段 = 3;
+    for (let i = 0; i < 8; i++) { 犯(`/新${i}`, 4 + i * 2); await 跑(T0 + (4 + i * 2) * 分, { 取 }); }
+    expect(客户收).toHaveLength(6);
+    expect(客户收.some((t) => t.includes("/新7"))).toBe(false);
+    段 = 4;
+    犯("/新7", 80);
+    await 跑(T0 + 80 * 分, { 取 });
+    expect(客户收.filter((t) => t.includes("/新7"))).toHaveLength(1);
+  });
+
   it("只有客户群没发出去：下一轮只补客户群，我方不重复；恢复没发出去也再发", async () => {
     let 坏: string[] = [EVEN];
     const 取 = (async (url: string, init?: { body?: string }) => {

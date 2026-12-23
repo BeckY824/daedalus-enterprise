@@ -5,10 +5,9 @@
 import type { Prisma } from "@/generated/prisma";
 import { 复核判死拦 } from "../project/lead-verify-guard";
 import { 企业版字典, 本套名 } from "../project/nodes";
+import { 判死开头 as 开头 } from "./cell-skip";
 import type { 失败明细 } from "./apply";
 import type { 实体 } from "./types";
-
-const 开头 = "阶段和状态没改：";
 
 /** 目标 = 表里这条要的状态（没结局的是 OPEN）；和项目现在的结局一样、或项目没结束 = 不拦。拦 = 回原因 */
 export async function 判死改不了(tx: Prisma.TransactionClient, id: string, 目标: unknown): Promise<string | null> {

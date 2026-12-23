@@ -2,6 +2,9 @@
  * 行写了、有的格（或因规矩整行跳过的行）没写进去：数有几处、写完框和报告怎么说（T-0944）。
  * 批次列表、写完框、重开的报告都从这里数，三处同一个数。不引服务端代码，界面也用。
  */
+/** 判死没写的原因都用这句开头（verdict-skip.ts 写、这里认） */
+export const 判死开头 = "阶段和状态没改：";
+
 export type 没写格 = {
   /** 几处；失败的行另数（批次的 失败），不算在里面 */
   数: number;
@@ -9,11 +12,13 @@ export type 没写格 = {
   满: boolean;
 };
 
-/** 明细 = batch.note 里那份：失败的行也记在里面，减掉；「分配方式已锁定」合并成的那一条按位数算、不占名额 */
-export function 数没写格(明细: { 锁位数?: number }[], 失败: number, 上限: number): 没写格 {
+/** 明细 = batch.note 里那份：失败的行也记在里面，减掉；「分配方式已锁定」合并成的那一条按位数算、不占名额；判死合并成的那一条是这批的总数，前面逐条列过的不重复数（T-0984） */
+export function 数没写格(明细: { 锁位数?: number; 判死数?: number; 原因?: string }[], 失败: number, 上限: number): 没写格 {
   const 锁 = 明细.reduce((n, x) => n + (x.锁位数 ?? 0), 0);
-  const 条 = 明细.filter((x) => x.锁位数 === undefined).length;
-  return { 数: Math.max(0, 条 - 失败) + 锁, 满: 条 >= 上限 };
+  const 条 = 明细.filter((x) => x.锁位数 === undefined && x.判死数 === undefined).length;
+  const 判死 = 明细.find((x) => x.判死数 !== undefined)?.判死数 ?? 0;
+  const 列过 = 判死 ? 明细.filter((x) => x.判死数 === undefined && x.原因?.startsWith(判死开头)).length : 0;
+  return { 数: Math.max(0, 条 - 列过 - 失败) + 判死 + 锁, 满: 条 >= 上限 };
 }
 
 /** 写完框、报告里那一句；0 处 = 空串 */

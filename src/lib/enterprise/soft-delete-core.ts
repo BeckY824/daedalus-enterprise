@@ -76,14 +76,32 @@ function 并上(where: unknown, 条件: 参数): 参数 {
   return { ...w, AND: [...旧, 条件] };
 }
 
-/** where 里的关联条件只认没删的子行；AND / OR / NOT 一层层往下走 */
-function 改条件(model: string, w: unknown): unknown {
+/**
+ * 写库总闸（T-0979）：套在 AND / OR / NOT 里的空「或」（{ AND: [甲, { OR: [] }] }）会被 Prisma 丢掉，条件变宽甚至变成整张表。
+ * 批量改、批量删碰到就抛错、不写；读和按主键的改删只记一条日志（有合法的空「或」，见 project/home-cards.ts 的即将逾期紧筛）。
+ * 顶层的、关联里直接放的空「或」查到 0，不算。日志和报错只写表名、操作名，不写条件的值。
+ */
+type 空或记 = { 有: boolean };
+const 批量写 = new Set(["updateMany", "updateManyAndReturn", "deleteMany"]);
+function 报空或(model: string, operation: string, 记: 空或记): void {
+  if (!记.有) return;
+  if (批量写.has(operation)) {
+    const 话 = `写库条件里套着空的「或」，会变成不限，已拦下没写：${model}.${operation}`;
+    console.error(`[空的或] ${话}`); // 有的调用方会吞掉错，这里先留一条
+    throw new Error(话);
+  }
+  console.warn(`[空的或] 条件里套着空的「或」，这一层没生效：${model}.${operation}`);
+}
+
+/** where 里的关联条件只认没删的子行；AND / OR / NOT 一层层往下走，顺路记下套着的空「或」（套着 = 在 AND / OR / NOT 里；进了关联重新算） */
+function 改条件(model: string, w: unknown, 记: 空或记, 套着 = false): unknown {
   if (!w || typeof w !== "object" || Array.isArray(w)) return w;
   const 关系 = 关系们.get(model);
   const out: 参数 = {};
   for (const [k, v] of Object.entries(w as 参数)) {
     if (k === "AND" || k === "OR" || k === "NOT") {
-      out[k] = Array.isArray(v) ? v.map((x) => 改条件(model, x)) : 改条件(model, v);
+      if (套着 && k === "OR" && Array.isArray(v) && v.length === 0) 记.有 = true;
+      out[k] = Array.isArray(v) ? v.map((x) => 改条件(model, x, 记, true)) : 改条件(model, v, 记, true);
       continue;
     }
     const f = 关系?.get(k);
@@ -95,7 +113,7 @@ function 改条件(model: string, w: unknown): unknown {
       const 子 = 未删条件(f.type);
       const o: 参数 = {};
       for (const [op, inner] of Object.entries(v as 参数)) {
-        const 里 = 改条件(f.type, inner);
+        const 里 = 改条件(f.type, inner, 记);
         if (!子) o[op] = 里;
         else if (op === "some" || op === "none") o[op] = 并上(里, 子);
         else if (op === "every") o[op] = { OR: [{ NOT: 子 }, 里 ?? {}] }; // 删了的子行不拦「每一条都……」
@@ -105,15 +123,15 @@ function 改条件(model: string, w: unknown): unknown {
     } else {
       const x = v as 参数;
       out[k] = "is" in x || "isNot" in x
-        ? Object.fromEntries(Object.entries(x).map(([op, inner]) => [op, inner === null ? null : 改条件(f.type, inner)]))
-        : 改条件(f.type, x);
+        ? Object.fromEntries(Object.entries(x).map(([op, inner]) => [op, inner === null ? null : 改条件(f.type, inner, 记)]))
+        : 改条件(f.type, x, 记);
     }
   }
   return out;
 }
 
 /** include / select 带出来的关联、_count：列表关联和可空单关联补「没删」；必填单关联由父模型保证 */
-function 改关联(model: string, args: 参数): 参数 {
+function 改关联(model: string, args: 参数, 记: 空或记): 参数 {
   const 关系 = 关系们.get(model);
   if (!关系) return args;
   let out = args;
@@ -124,8 +142,8 @@ function 改关联(model: string, args: 参数): 参数 {
     for (const f of 关系.values()) {
       const v = 选[f.name];
       if (!v) continue;
-      let a = 改关联(f.type, v === true ? {} : { ...(v as 参数) });
-      if (a.where) a = { ...a, where: 改条件(f.type, a.where) };
+      let a = 改关联(f.type, v === true ? {} : { ...(v as 参数) }, 记);
+      if (a.where) a = { ...a, where: 改条件(f.type, a.where, 记) };
       const 子 = 未删条件(f.type);
       if (子 && (f.isList || !f.isRequired)) a = { ...a, where: 并上(a.where, 子) };
       选[f.name] = a;
@@ -140,7 +158,7 @@ function 改关联(model: string, args: 参数): 参数 {
         const 子 = 未删条件(f.type);
         if (!v || !子) continue;
         const a = v === true ? {} : (v as 参数);
-        数[f.name] = { ...a, where: 并上(改条件(f.type, a.where), 子) };
+        数[f.name] = { ...a, where: 并上(改条件(f.type, a.where, 记), 子) };
       }
       选._count = { ...计数, select: 数 };
     }
@@ -155,8 +173,11 @@ const 带条件的写 = new Set(["update", "updateMany", "updateManyAndReturn", 
 /** lib/team-scope.ts 的扩展在每条查询最前面调：企业版、不在 看已删() 里才改参数 */
 export function 去掉已删(model: string | undefined, operation: string, args: unknown): unknown {
   if (!model) return args;
-  let a = 改关联(model, (args ?? {}) as 参数);
-  if (a.where && (读操作.has(operation) || 带条件的写.has(operation))) a = { ...a, where: 改条件(model, a.where) };
+  const 记: 空或记 = { 有: false }, 带出记: 空或记 = { 有: false };
+  let a = 改关联(model, (args ?? {}) as 参数, 带出记);
+  if (a.where && (读操作.has(operation) || 带条件的写.has(operation))) a = { ...a, where: 改条件(model, a.where, 记) };
+  报空或(model, operation, 记);
+  if (!记.有) 报空或(model, "带出的关联", 带出记); // include / select 里的是读，写操作带着也只记日志
   // 按主键取没删的（见下）：这一句顶层的「没删」留给调用方在内存里滤，关联、关联条件照常补
   if (顶层留给调用方(model, operation, a)) return a;
   const 条件 = 读操作.has(operation) ? 未删条件(model) : 带条件的写.has(operation) && 软.has(model) ? { deletedAt: null } : null;
@@ -180,9 +201,14 @@ const 不是借的软删: Record<string, 参数> = {
   Project: { OR: [{ deletedAt: null }, { shareConfirm: { is: null } }, { shareConfirm: { is: { state: { notIn: ["待确认", "已拒绝", "已作废"] } } } }] },
   FollowUp: { OR: [{ deletedAt: null }, { shareConfirms: { none: { state: { in: ["待确认", "已拒绝", "已作废"] } } } }] },
 };
-/** lib/team-scope.ts 的扩展在 看已删() 里（不在 看待确认() 里）也调：项目、沟通查询并上「不是待确认借的软删」 */
+/** lib/team-scope.ts 的扩展在 看已删() 里调：先过写库总闸（彻底删除走这里）；不在 看待确认() 里的，项目、沟通查询再并上「不是待确认借的软删」 */
 export function 去掉待确认(model: string | undefined, operation: string, args: unknown): unknown {
-  const 条件 = model ? 不是借的软删[model] : undefined;
+  if (model && 批量写.has(operation)) {
+    const 记: 空或记 = { 有: false };
+    改条件(model, (args as 参数 | undefined)?.where, 记); // 只查，不用改过的条件
+    报空或(model, operation, 记);
+  }
+  const 条件 = model && !在看待确认() ? 不是借的软删[model] : undefined;
   if (!条件) return args;
   const a = (args ?? {}) as 参数;
   if (!(读操作.has(operation) || 带条件的写.has(operation))) return args;

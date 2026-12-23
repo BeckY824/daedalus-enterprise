@@ -87,7 +87,7 @@ function 读状态(目录) {
         alerts: 对象(s.alerts) ? Object.fromEntries(Object.entries(s.alerts).filter(([, v]) => 对象(v))) : {},
         sent: Array.isArray(s.sent) ? s.sent.filter((t) => typeof t === "number" && Number.isFinite(t)) : [],
         疑: Array.isArray(s.疑) ? s.疑.filter((x) => 对象(x) && Number.isFinite(x.t) && Array.isArray(x.群)) : [],
-        试过: 对象(s.试过) ? Object.fromEntries(Object.entries(s.试过).filter(([, v]) => 对象(v))) : {},
+        到: Array.isArray(s.到) ? s.到.filter((x) => 对象(x) && Number.isFinite(x.t)) : [], 试过: 对象(s.试过) ? Object.fromEntries(Object.entries(s.试过).filter(([, v]) => 对象(v))) : {},
         health: 对象(s.health) ? s.health : {},
         heartbeatDay: typeof s.heartbeatDay === "string" ? s.heartbeatDay : "",
       };
@@ -95,7 +95,7 @@ function 读状态(目录) {
   } catch {
     /* 没有或坏了：当新的 */
   }
-  return { alerts: {}, sent: [], 疑: [], 试过: {}, health: {}, heartbeatDay: "" };
+  return { alerts: {}, sent: [], 疑: [], 到: [], 试过: {}, health: {}, heartbeatDay: "" };
 }
 
 const 锁陈旧毫秒 = 10 * 60_000;
@@ -522,7 +522,7 @@ async function 运行内(选项) {
   //   试过 = 哪条告警往哪个群发过、说不清收没收到：再发要等这个群的「疑」有空位，不然每 2 分钟刷一条
   const 一小时内 = (t) => t > 现在 - 3600_000;
   状态.sent = 状态.sent.filter(一小时内);
-  状态.疑 = 状态.疑.filter((x) => 一小时内(x.t));
+  状态.疑 = 状态.疑.filter((x) => 一小时内(x.t)); 状态.到 = 状态.到.filter((x) => 一小时内(x.t));
   for (const [键, 群] of Object.entries(状态.试过)) {
     for (const [名, t] of Object.entries(群)) if (!一小时内(t)) delete 群[名];
     if (!Object.keys(群).length) delete 状态.试过[键];
@@ -530,8 +530,8 @@ async function 运行内(选项) {
   const 一半 = 每小时上限 / 2;
   const 满了 = () => 状态.sent.length + Math.min(一半, 状态.疑.length) >= 每小时上限;
   const 疑满了 = (名) => 状态.疑.filter((x) => x.群.includes(名) || x.补?.includes(名)).length >= 一半; // 按群分开数：一个群坏不耽误另一个群补发
-  // 这个群这一小时已有 6 条说不清的：先不往它发（可能都收到了），别的群照发
-  const 群歇着 = (名) => 状态.疑.filter((x) => x.群.includes(名)).length >= 每小时上限;
+  // 到 = 这个群这一小时收到的和说不清收没收到的（新告警、补发都算，T-0984）：满 6 条先不往它发，留到下一小时；别的群照发
+  const 群歇着 = (名) => 状态.到.filter((x) => x.名 === 名).length >= 每小时上限;
   // 同优先里发客户群的排前面，上限满了也不让客户那 3 类被我方的个案 / 心跳类挤掉（审查 s1 可改 6）
   // 只补一个群的排在新告警后面
   待发.sort((a, b) => a.优先 - b.优先 || Number(!!a.只) - Number(!!b.只) || Number(b.客户) - Number(a.客户));
@@ -570,7 +570,7 @@ async function 运行内(选项) {
     for (const g of 要发) {
       const 果 = await g.送();
       if (!果) 欠.push(g.名);
-      if (项.探活) continue;
+      if (项.探活) continue; if (果 !== false) 状态.到.push({ t: 现在, 名: g.名 });
       if (果 === null) {
         说不清.push(g.名);
         (状态.试过[试键] ??= {})[g.名] = 现在;
