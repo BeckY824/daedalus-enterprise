@@ -66,8 +66,18 @@ describe("WhatsApp 列的号码按手机号导入", () => {
     await 导("外贸", 表([["C1", "示例甲", "", "+44 7700 900123", "", "", ""]]));
     const { 报告 } = await 跑(表([["C2", "示例乙", "", "wa.me/447700900123", "", "", ""], ["C3", "示例丙", "13900000103", "+44 7700 900124", "", "", ""], ["C4", "示例丁", "", "+447700900124", "", "", ""]]));
     expect(报告.问题.find((q) => q.外部ID === "C2")).toMatchObject({ 级别: "跳过", 说明: expect.stringContaining("撞了") });
-    expect(报告.问题.find((q) => q.外部ID === "C4")?.说明).toContain("合成一条");
+    expect(报告.问题.some((q) => q.外部ID === "C4" && q.说明.includes("合成一条"))).toBe(true);
     expect(报告.预演?.合计).toMatchObject({ 新建: 1 });
+  });
+});
+
+describe("联系人表、线索表里的 WhatsApp 列", () => {
+  it("号码当手机号，不再进备注；外贸线索只有用户名的不导", async () => {
+    const { 批次Id } = await 导("外贸", 表([["C1", "示例甲", "", "", "", "", ""]]), 表([["P1", "C1", "示例联系人", "+44 7700 900123"]], "contact", ["联系人ID", "客户ID", "姓名", "WhatsApp"]),
+      表([["L1", "示例线索一", "+44 7700 900125"], ["L2", "示例线索二", "@demo_lead"]], "lead", ["线索ID", "线索名称", "WhatsApp 号码"]));
+    expect(await prisma.contact.findFirst({ where: { name: "示例联系人" } })).toMatchObject({ phone: "+447700900123", remark: null });
+    expect((await prisma.lead.findMany()).map((x) => [x.name, x.phone])).toEqual([["示例线索一", "+447700900125"]]);
+    expect(await 没写(批次Id)).toMatchObject([{ 行号: 3, 原因: expect.stringContaining(缺号) }]);
   });
 });
 
