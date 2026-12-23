@@ -1,0 +1,137 @@
+/**
+ * T-0939：X³ 三处错数 / 错话。
+ * 1. search_customers 只查「我负责的」时，「分组」里照样带「公海 0、同事 0」，模型写长手册开头照抄成「公海 0 位」（实际八千多）。没查的格不给数。
+ * 2. 问「我现在一共有多少位客户」、名下 0 位，走 search_customers 时被「未找到匹配记录」盖掉；计数问法答 0 位。查具体某位的原话不变。
+ * 3. 写邮件 / 手册前顺手查了个空，正文整篇被「未找到」顶掉。写作要求照给正文。
+ * 名字是编的，时刻是注入的。
+ */
+import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const model = vi.hoisted(() => ({ calls: [] as { name: string; args: unknown }[], answer: "", 收到: [] as string[] }));
+vi.mock("@/lib/llm", () => ({
+  buildSystemPrompt: () => "只基于数据回答",
+  chatMessagesJSON: async () => ({ final: true }),
+  chatTools: async () => {
+    const next = model.calls.shift();
+    return { text: "", toolCalls: next ? [{ id: "c", function: { name: next.name, arguments: JSON.stringify(next.args) } }] : [] };
+  },
+  chatTextStream: async (m: unknown, _o: unknown, token: (t: string) => void) => {
+    model.收到.push(JSON.stringify(m));
+    for (const ch of model.answer) token(ch);
+    return model.answer;
+  },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+
+import { prisma } from "@/lib/prisma";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { TOOLS } from "@/lib/agent/tools";
+import type { ToolContext } from "@/lib/agent/tool-context";
+import { 要写东西, 数客户的问法 } from "@/lib/agent/empty-answer";
+import { resetDb } from "./reset";
+
+const 现在 = new Date(1_700_013_600_000);
+const 我 = "t0939_me", 他 = "t0939_other", 空 = "t0939_zero";
+const b = { ...DEFAULT_BUSINESS, projectMode: true };
+const 未找到 = "当前可访问范围内未找到匹配记录（0 条）；记录可能不存在，也可能无权访问，无法据此区分。";
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: 现在 });
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await resetDb();
+  await setSetting("business", { projectMode: true });
+  for (const id of [我, 他, 空]) {
+    await prisma.user.create({ data: { id, name: `名${id}`, email: `${id}@example.invalid`, role: "SALES", title: "", password: "x" } });
+    await prisma.entMember.create({ data: { userId: id, bizRole: "sales", line: "外贸" } });
+  }
+  const 建 = (name: string, salesOwnerId: string, 多: object = {}) => prisma.customer.create({ data: { name, phone: "", createdAt: 现在, bizLine: "外贸", salesOwnerId, ...多 } });
+  await 建("编造一", 我); await 建("编造二", 我);
+  await 建("编造我建他负责", 他, { creator: { create: { userId: 我 } } });
+  for (const n of ["甲", "乙", "丙"]) await 建(`编造公海${n}`, 他, { pool: { create: { userId: 他, reason: "" } } });
+  invalidateSettingsCache(); 忘掉企业版范围();
+  model.calls = []; model.收到 = []; model.answer = "模型自己的话。";
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); invalidateSettingsCache(); 忘掉企业版范围(); });
+afterAll(() => prisma.$disconnect());
+
+type 数据 = { total: number; 分组: Record<string, number>; 没查?: string };
+const 搜 = (args: Record<string, unknown>, 问题 = "随便问问") => 以谁的身份(我, async () => {
+  const ctx = { userId: 我, userName: `名${我}`, b, recordOffset: 0, proposals: [], 问题 } as ToolContext;
+  return (await TOOLS.find((t) => t.name === "search_customers")!.run(args, ctx)).data as 数据;
+});
+const 问 = async (谁: string, question: string, calls: typeof model.calls) => {
+  model.calls = calls;
+  const { runAgent } = await import("@/lib/agent/run");
+  const 出: string[] = [];
+  const r = await 以谁的身份(谁, () => runAgent({ question, 原话: question, user: { id: 谁, name: `名${谁}` }, b } as never, { onToken: (t: string) => 出.push(t) } as never));
+  return { text: r.text, 屏上: 出.join("") };
+};
+
+it("只查我负责的：同事、公海没查就不给数，写明没查", async () => {
+  const d = await 搜({ scope: "mine" });
+  expect(d.total).toBe(2);
+  expect(d.分组).toEqual({ 我负责的: 2 });
+  expect(d.没查).toContain("公海");
+  expect(d.没查).toContain("同事或下属负责的");
+});
+
+it("查团队：公海不给数；查公海：只给公海，查到的数照写", async () => {
+  const 队 = await 搜({ scope: "team" });
+  expect(队.分组).toEqual({ 我负责的: 2, 同事或下属负责的: 1 });
+  expect(队.没查).toContain("公海");
+  const 海 = await 搜({ scope: "pool" });
+  expect(海.分组).toEqual({ 公海: 3 });
+  expect(海.没查).not.toContain("公海");
+});
+
+it("先查名下再写手册：交给模型的结果里没有「公海 0」", async () => {
+  model.answer = "# 培训手册\n第一章……";
+  const r = await 问(我, "先查一下我名下有多少位客户，然后写一份培训手册，至少两万字，分二十章", [{ name: "search_customers", args: { scope: "mine" } }]);
+  expect(r.text).toBe(model.answer);
+  expect(model.收到.at(-1)).not.toMatch(/公海\\*":\s*0/);
+  expect(model.收到.at(-1)).toContain("没查");
+});
+
+it("名下 0 位问有多少位：走 search_customers 也答 0 位、写口径", async () => {
+  const r = await 问(空, "我现在一共有多少位客户", [{ name: "search_customers", args: { scope: "mine" } }]);
+  expect(r.text).toBe("您负责的客户有 0 位（不含公海）。");
+  expect(r.屏上).toBe(r.text);
+});
+
+it("别的数客户问法查到 0：公海、团队各写各的口径", async () => {
+  await prisma.customer.deleteMany({ where: { salesOwnerId: 他 } });
+  expect((await 问(空, "公海里有多少客户", [{ name: "search_customers", args: { scope: "pool" } }])).text).toMatch(/^您看得到的公海客户有 0 位/);
+  expect((await 问(空, "团队一共有几位客户", [{ name: "search_customers", args: { scope: "team" } }])).text).toBe("您看得到的客户有 0 位（不含公海）。");
+});
+
+it("查具体某位查不到：原话一个字不变", async () => {
+  for (const q of ["帮我查一下编造丁", "编造丁是我的客户吗", "叫编造丁的客户有多少位"])
+    expect((await 问(空, q, [{ name: "search_customers", args: { query: "编造丁" } }])).text).toBe(未找到);
+});
+
+it("要写邮件时顺手查了个空：给正文，不被「未找到」顶掉", async () => {
+  model.answer = "尊敬的客户：节日快乐。感谢一路支持。祝顺利。";
+  const r = await 问(空, "帮我写一封给老客户的节日问候邮件，三句话就行", [{ name: "search_customers", args: { scope: "mine", followStatus: "已签约" } }]);
+  expect(r.text).toBe(model.answer);
+  expect(r.屏上).toBe(r.text);
+});
+
+it("写给具体某位、查不到：正文照给，断言「系统里没有这位客户」的那句不上屏", async () => {
+  model.answer = "系统里没有编造丁这位客户。\n\n您好：节日快乐，祝一切顺利。";
+  const r = await 问(空, "帮我给编造丁写一封节日问候邮件", [{ name: "search_customers", args: { query: "编造丁" } }]);
+  expect(r.text).toContain("您好：节日快乐，祝一切顺利。");
+  expect(r.text).not.toContain("系统里没有");
+  expect(r.text).toContain("当前可访问范围内没查到");
+  expect(r.屏上).toBe(r.text);
+  model.answer = "系统里不存在编造丁这个客户。";
+  expect((await 问(空, "帮我给编造丁写一封节日问候邮件", [{ name: "search_customers", args: { query: "编造丁" } }])).text).toBe(未找到);
+});
+
+it("哪些话算写东西、哪些算数客户", () => {
+  for (const s of ["帮我写一封给老客户的节日问候邮件，三句话就行", "先查一下我名下有多少位客户，然后写一份培训手册", "起草一段开场白", "把这段翻译成英文邮件", "再写个短信"]) expect(要写东西(s), s).toBe(true);
+  for (const s of ["谁写的跟进最多", "哪些客户没写跟进", "有没有写过方案的客户", "编造丁的邮件是多少", "哪些客户要写方案", "写了报告的客户", "查一下编造丁"]) expect(要写东西(s), s).toBe(false);
+  for (const s of ["我现在一共有多少位客户", "公海里有多少客户", "客户总数", "团队有几位客户？", "名下客户有多少"]) expect(数客户的问法(s), s).toBe(true);
+  for (const s of ["编造丁这个客户有几个项目", "编造丁是我的客户吗", "帮我查一下编造丁", "编造丁客户有多少跟进"]) expect(数客户的问法(s), s).toBe(false);
+});
