@@ -5,26 +5,32 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "", avatar: null } }));
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "", avatar: null }, 查完可恢复后: null as null | (() => Promise<void>) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+vi.mock("@/lib/enterprise/dedupe-claim", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/dedupe-claim")>();
+  return { ...m, 查重可恢复: async (...a: Parameters<typeof m.查重可恢复>) => { const r = await m.查重可恢复(...a); await mocks.查完可恢复后?.(); return r; } };
+});
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 回收站副手键 } from "@/lib/enterprise/org";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 申请恢复无效号码的客户, 恢复无效并重查 } from "@/app/(app)/customers/number-actions";
+import { 申请恢复无效号码的客户, 恢复无效并重查, 查号码 } from "@/app/(app)/customers/number-actions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 看全部 } from "@/lib/team-scope";
 import { 申请话, 默认驳回理由, 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 驳回恢复申请, 读我的通知 } from "@/app/(app)/notice-actions";
-import { 恢复有效客户 } from "@/app/(app)/pool/actions";
+import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";
 
 let 管: string, 管二: string, 停管: string, 销: string, 另: string, 客户id: string;
 const 当 = (id: string, name: string, role: string) => { mocks.user = { ...mocks.user, id, name, role }; };
 const 号 = "13900000199";
 
-afterEach(() => { vi.unstubAllEnvs(); });
+afterEach(() => { mocks.查完可恢复后 = null; vi.unstubAllEnvs(); });
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
@@ -148,6 +154,17 @@ describe("申请恢复无效号码的客户", () => {
     await prisma.customerPool.deleteMany({ where: { customerId: 客户id } });
     await prisma.customer.update({ where: { id: 客户id }, data: { poolInvalidAt: new Date() } });
     expect(await 申请恢复无效号码的客户("手机号", 号)).toMatchObject({ ok: true, 已不在: true });
+    expect(await prisma.entNotice.count({ where: { kind: "申请恢复" } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: "restore-request" } })).toBe(0);
+  });
+
+  it("[T-0856] 申请走到一半客户被别人恢复：说已不是无效，不说「恢复后会告诉你」，不给管理员发、不记日志", async () => {
+    当(销, "小销", "SALES");
+    // 卡在「查完能不能自己恢复」和「重新取客户」之间：别人把客户恢复了
+    mocks.查完可恢复后 = async () => { await 看全部(() => prisma.customer.update({ where: { id: 客户id }, data: { poolInvalidAt: null } })); };
+    const r = await 申请恢复无效号码的客户("手机号", 号);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户id } })).poolInvalidAt).toBeNull(); // 桩真的插进去了
+    expect(r).toEqual({ ok: true, 已不在: true, 提示: 申请话.不是无效 });
     expect(await prisma.entNotice.count({ where: { kind: "申请恢复" } })).toBe(0);
     expect(await prisma.auditLog.count({ where: { action: "restore-request" } })).toBe(0);
   });
@@ -343,5 +360,89 @@ describe("驳回恢复申请（E-599 二）", () => {
     当(管, "老板", "ADMIN");
     await 驳回恢复申请(客户id, "不予恢复");
     expect((await 读我的通知()).行们.find((r) => r.kind === "申请恢复")?.驳回客户).toBeUndefined();
+  });
+});
+
+describe("T-0856 设了业务线的回收站副手撞上别线的无效客户", () => {
+  let 副: string;
+  const 客户线 = (bizLine: string) => prisma.customer.update({ where: { id: 客户id }, data: { bizLine } });
+  beforeEach(async () => {
+    副 = (await prisma.user.create({ data: { email: "deputy", name: "小副", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 副, bizRole: "sales_mgr", line: "内贸" } });
+    await setSetting(回收站副手键, [副]);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+  });
+
+  it("别线：查重不摆恢复键；能申请，系统管理员收到待办、恢复后副手收到回执", async () => {
+    await 客户线("外贸");
+    当(副, "小副", "SALES");
+    const 查 = await 查号码("手机号", 号);
+    expect(查).toMatchObject({ ok: true, 已标无效: true });
+    expect(查).not.toHaveProperty("可恢复");
+    // 直接恢复照旧按业务线拦（P-公海-07）
+    expect(await 恢复有效客户([客户id])).toMatchObject({ ok: false });
+    expect(await 申请恢复无效号码的客户("手机号", 号)).toEqual({ ok: true, 提示: 申请话.已发 });
+    当(管, "老板", "ADMIN");
+    expect((await 读我的通知()).行们.find((r) => r.kind === "申请恢复")?.驳回客户).toBe(客户id);
+    expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true });
+    await 等通知推完();
+    expect(await prisma.entNotice.count({ where: { kind: "恢复回执", userId: 副 } })).toBe(1);
+  });
+
+  it("本线：照旧自己恢复，不发申请", async () => {
+    await 客户线("内贸");
+    当(副, "小副", "SALES");
+    expect(await 查号码("手机号", 号)).toMatchObject({ 可恢复: true });
+    expect(await 申请恢复无效号码的客户("手机号", 号)).toMatchObject({ ok: false, error: 申请话.能自己恢复 });
+    expect(await prisma.entNotice.count({ where: { kind: "申请恢复" } })).toBe(0);
+    expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true });
+  });
+});
+
+describe("T-0856 办结后 24 小时内客户又被标无效，同一人再申请", () => {
+  const 申请 = () => { 当(销, "小销", "SALES"); return 申请恢复无效号码的客户("手机号", 号); };
+  /** 系统管理员恢复，再走真实动作重新标无效 */
+  const 恢复再标 = async () => {
+    当(管, "老板", "ADMIN");
+    expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true });
+    expect(await 标无效客户([客户id])).toMatchObject({ ok: true, updated: 1 });
+  };
+  const 待办 = () => prisma.entNotice.count({ where: { kind: "申请恢复", userId: 管 } });
+  beforeEach(async () => {
+    // 客户是申请之前就标的无效：用最早的时刻，不取真实今天
+    await prisma.customer.update({ where: { id: 客户id }, data: { poolInvalidAt: new Date(0) } });
+  });
+
+  it("恢复过又标无效：审批人有新待办、能驳回；这一轮里再点仍只发一次", async () => {
+    await 申请();
+    await 恢复再标();
+    expect(await 申请()).toEqual({ ok: true, 提示: 申请话.已发 });
+    expect(await 待办()).toBe(2);
+    expect(await 有待驳回申请(客户id)).toBe(true);
+    expect(await 申请()).toEqual({ ok: true, 已申请过: true, 提示: 申请话.已申请过 });
+    expect(await 待办()).toBe(2);
+    当(管, "老板", "ADMIN");
+    expect(await 驳回恢复申请(客户id, "不予恢复")).toMatchObject({ ok: true });
+    await 等通知推完();
+    expect(await prisma.entNotice.count({ where: { kind: "驳回恢复", userId: 销 } })).toBe(1);
+  });
+
+  it("先被驳回、后来恢复了又标无效：不再说上次的「已驳回」，照常发", async () => {
+    await 申请();
+    当(管, "老板", "ADMIN");
+    await 驳回恢复申请(客户id, "不予恢复");
+    await 恢复再标();
+    expect(await 申请()).toEqual({ ok: true, 提示: 申请话.已发 });
+    expect(await 待办()).toBe(2);
+  });
+
+  it("又标无效后同一刻连点两次：只发一次", async () => {
+    await 申请();
+    await 恢复再标();
+    当(销, "小销", "SALES");
+    const 们 = await Promise.all([申请恢复无效号码的客户("手机号", 号), 申请恢复无效号码的客户("手机号", 号)]);
+    expect(们.filter((x) => x.ok && !x.已申请过)).toHaveLength(1);
+    expect(await 待办()).toBe(2);
   });
 });
