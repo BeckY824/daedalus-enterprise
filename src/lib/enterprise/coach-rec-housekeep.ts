@@ -23,7 +23,7 @@ import { recordAudit } from "@/lib/audit";
 import { businessDayjs } from "@/lib/business-clock";
 import { 系统 } from "@/lib/project/timeout";
 import { 开着的用途 } from "./coach-rec-db";
-import { 读沟通音频保留天 } from "./follow-rec-keep";
+import { 读沟通音频保留天, 到期沟通录音 } from "./follow-rec-keep";
 import { 沟通空间提醒 } from "./coach-rec-storage";
 import { 用途条件, 草稿状态, 草稿起点, 草稿到期, 草稿该提醒, 草稿该删, 音频保留天, 自动删头, 自动删话, 每月转写提醒秒 } from "./coach-rec";
 import { 录音根, 删录音文件, 只留规整件, 删剩下的片目录, 全部录音目录 } from "./coach-rec-store";
@@ -119,7 +119,7 @@ export async function 清理一轮(opt: { 现在?: number } = {}): Promise<清�
     deletedAt: null, audioPurgedAt: null,
     OR: [
       ...(用途们.includes("点评") ? [{ purpose: "点评", createdAt: { lte: 几天前(音频保留天) } }] : []),
-      ...(沟通天 === null ? [] : [{ purpose: "沟通", followUpId: { not: null }, endedAt: { lte: 几天前(沟通天) } }]),
+      ...(沟通天 === null ? [] : [到期沟通录音(沟通天, 现在)]),
     ],
   }, select: 选 })) as 行[];
   for (const r of 老的) {

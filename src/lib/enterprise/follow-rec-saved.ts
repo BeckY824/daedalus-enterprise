@@ -10,6 +10,8 @@ import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 读组织 } from "./org";
 import { 给人看的文件名, 给人看的文字 } from "./coach-rec";
 import { 文件名打码 } from "./notice-mask";
+import { 公海附件名, 附件客户在公海 } from "./pool-attach-name";
+import { 公海文字打码 } from "./phone-mask";
 import { 删录音文件 } from "./coach-rec-store";
 import { 读录音, 读项目, 不行, 记音频已删, type 人, type 结果 } from "./coach-rec-db";
 import { 记无效标记 } from "./meaningless-dup";
@@ -28,14 +30,17 @@ export async function 能听已存录音(r: 已存录音): Promise<boolean> {
   return !r.deletedAt && !r.audioPurgedAt && !("错" in (await 认已存录音(r, false)));
 }
 
-export type 已存录音给界面 = { 用途: "沟通"; id: string; followUpId: string; status: string; 文件名: string | null; 时长毫秒: number | null; 转写: string | null; 能听: boolean; 声音已删: boolean; 能删: boolean };
-/** 看文字（GET :id/status）：看得到这条沟通附件的人；教练看到的号码打码 */
+export type 已存录音给界面 = { 用途: "沟通"; id: string; followUpId: string; status: string; 文件名: string | null; 时长毫秒: number | null; 转写: string | null; 能听: boolean; 声音已删: boolean; 能删: boolean; /** 转写出错、没有文字（和录音里本来没话分开写） */ 没转成: boolean };
+/** 看文字（GET :id/status）：看得到这条沟通附件的人；教练看到的号码打码。客户在公海、或只给本人看自己传的：转写、文件名打码，判断同附件文件名（api/attachments/[id]/route.ts） */
 export async function 看已存录音(me: 人, r: 已存录音): Promise<结果<{ 录音: 已存录音给界面 }>> {
-  if (r.deletedAt || "错" in (await 认已存录音(r, false))) return 不行("找不到这条录音", 404);
-  const [org, p, 删] = await Promise.all([读组织(), 读项目(r.projectId), 认已存录音(r, "删")]);
+  const 父 = await 认已存录音(r, false);
+  if (r.deletedAt || "错" in 父) return 不行("找不到这条录音", 404);
+  const [org, p, 删, 在公海] = await Promise.all([读组织(), 读项目(r.projectId), 认已存录音(r, "删"), 附件客户在公海({ followUpId: r.followUpId })]);
+  const 打码 = !!父.只本人传的 || 在公海;
+  const 名 = 给人看的文件名(r.fileName, me, org, p);
   return { ok: true, 录音: {
-    用途: "沟通", id: r.id, followUpId: r.followUpId, status: r.status, 文件名: 给人看的文件名(r.fileName, me, org, p), 时长毫秒: r.durationMs,
-    转写: 给人看的文字(r.transcript, me, org, p), 能听: !r.audioPurgedAt && !!r.audioPath, 声音已删: !!r.audioPurgedAt, 能删: !("错" in 删),
+    用途: "沟通", id: r.id, followUpId: r.followUpId, status: r.status, 文件名: 名 && 公海附件名(名, 打码), 时长毫秒: r.durationMs,
+    转写: 公海文字打码(给人看的文字(r.transcript, me, org, p), 打码), 没转成: !r.transcript && !!r.error, 能听: !r.audioPurgedAt && !!r.audioPath, 声音已删: !!r.audioPurgedAt, 能删: !("错" in 删),
   } };
 }
 

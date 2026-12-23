@@ -177,6 +177,28 @@ describe("已保存的沟通录音到期", () => {
     await 清理一轮({ 现在: 定钟 });
     expect(fs.existsSync(r.dir)).toBe(true);
   });
+  it("天数调小会删到已存的声音：没确认就拒、回段数、不存；确认了才存；0 段或调大直接存", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 定钟 });
+    try {
+      await 拨(true, true);
+      const 原有 = await raw.entCoachRecording.findMany({ where: { purpose: "沟通", audioPurgedAt: null }, select: { id: true } });
+      await raw.entCoachRecording.deleteMany({ where: { id: { in: 原有.map((r) => r.id) } } });
+      expect(await 设沟通音频保留天(老板, 60)).toEqual({ ok: true });
+      await 一条("沟通", { ...存过(21), endedAt: new Date(定钟 - 20 * 天) });
+      await 一条("沟通", { ...存过(22), endedAt: new Date(定钟 - 10 * 天) });
+      expect(await 设沟通音频保留天(老板, 30)).toEqual({ ok: true }); // 调小但 0 段
+      const 拒 = await 设沟通音频保留天(老板, 15);
+      expect(拒).toMatchObject({ ok: false, 要删: 1 });
+      invalidateSettingsCache();
+      expect(await 读沟通音频保留天()).toBe(30);
+      expect(await 设沟通音频保留天(老板, 7, 1)).toMatchObject({ ok: false, 要删: 2 }); // 确认时比说好的多，重新问
+      expect(await 设沟通音频保留天(甲, 7, 2)).not.toHaveProperty("要删");
+      expect(await 设沟通音频保留天(老板, 7, 2)).toEqual({ ok: true });
+      invalidateSettingsCache();
+      expect(await 读沟通音频保留天()).toBe(7);
+      expect(await 设沟通音频保留天(老板, 8)).toEqual({ ok: true }); // 调大不问
+    } finally { vi.useRealTimers(); }
+  });
   it("天数存成了坏值、或读设置出错：沟通的声音一条不删、记警告，点评照常到期；改回好值才接着删", async () => {
     const 警告 = vi.spyOn(console, "warn").mockImplementation(() => {});
     await 拨(true, true);
@@ -192,7 +214,9 @@ describe("已保存的沟通录音到期", () => {
     const 读错 = vi.spyOn(设置, "设置原值们").mockRejectedValue(new Error("读不出"));
     expect(await 读沟通音频保留天()).toBeNull();
     读错.mockRestore();
-    expect(await 设沟通音频保留天(老板, 7)).toEqual({ ok: true });
+    const 坏着改 = await 设沟通音频保留天(老板, 7); // 坏值时一条不删，改回来会删到东西，也要先确认
+    expect(坏着改).toMatchObject({ ok: false, 要删: expect.any(Number) });
+    expect(await 设沟通音频保留天(老板, 7, (坏着改 as { 要删: number }).要删)).toEqual({ ok: true });
     await 清理一轮({ 现在: 定钟 });
     expect(await raw.entCoachRecording.count({ where: { purpose: "沟通", audioPurgedAt: null } })).toBe(0);
     警告.mockRestore();

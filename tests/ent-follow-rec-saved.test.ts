@@ -42,6 +42,10 @@ vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => ({ ...(await 原<object>()
 vi.mock("@/lib/settings", async (原) => { const m = await 原<typeof import("@/lib/settings")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) }; });
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
 
+import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { SignJWT } from "jose";
+import { readSecret } from "@/lib/secret";
+import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -212,6 +216,62 @@ describe("谁能听、看文字（跟沟通附件一样）", () => {
     const 见 = await 作(() => 看(id));
     expect(见.status).toBe(200);
     expect(JSON.stringify(见.体)).not.toContain("13800001111");
+  });
+  it("客户进了公海：转写、文件名里的号码打码，领走后负责人又看原文", async () => {
+    const { id, fid } = await 存好一条(); await 对钟(fid);
+    await raw.entCoachRecording.update({ where: { id }, data: { transcript: "编造：打 13800001111 找他", fileName: "面谈13800001111.m4a" } });
+    const 文 = async (r: 谁) => { 当(r); const x = await 作(() => 看(id)); expect([r, x.status]).toEqual([r, 200]); return x.体.录音 as { 转写: string; 文件名: string }; };
+    expect(await 文("甲")).toMatchObject({ 转写: "编造：打 13800001111 找他", 文件名: "面谈13800001111.m4a" });
+    const 客 = await 客户of();
+    await raw.customerPool.create({ data: { customerId: 客, userId: 人.老板, at: new Date() } });
+    const 码 = await 文("老板");
+    expect(JSON.stringify(码)).not.toContain("13800001111");
+    expect(码.转写).toContain("编造：打 138");
+    expect(码.文件名).toMatch(/^面谈.*\*.*\.m4a$/);
+    await raw.customerPool.deleteMany({ where: { customerId: 客 } });
+    expect((await 文("甲")).转写).toContain("13800001111");
+  });
+  it("只负责项目、看不到客户的人看自己录的（只本人传的）：同附件名，号码打码", async () => {
+    const { id, fid } = await 存好一条(); await 对钟(fid);
+    await raw.entCoachRecording.update({ where: { id }, data: { transcript: "编造：打 13800001111 找他", fileName: "面谈13800001111.m4a" } });
+    await raw.customer.update({ where: { id: await 客户of() }, data: { salesOwnerId: 人.乙 } });
+    当("甲");
+    expect(await 作(() => 认父记录({ followUpId: fid }, false))).toMatchObject({ 只本人传的: 人.甲 });
+    const x = await 作(() => 看(id));
+    expect(x.status).toBe(200);
+    expect(JSON.stringify(x.体)).not.toContain("13800001111");
+  });
+  it("没转成文字的和本来就没有文字的分得开", async () => {
+    const { id } = await 存好一条();
+    const 见 = async () => (await 作(() => 看(id))).体.录音;
+    await raw.entCoachRecording.update({ where: { id }, data: { transcript: null, error: "编造：转写出错" } });
+    expect(await 见()).toMatchObject({ 转写: null, 没转成: true });
+    await raw.entCoachRecording.update({ where: { id }, data: { error: null } });
+    expect(await 见()).toMatchObject({ 转写: null, 没转成: false });
+  });
+  it("设了「只看某人」：条目、听、看文字、删和沟通附件同一口径", async () => {
+    const { id, fid } = await 存好一条();
+    for (const [看谁, 能] of [[人.甲, true], [人.乙, false]] as const) {
+      const value = JSON.stringify({ [人.别组长]: 看谁 });
+      await raw.setting.upsert({ where: { key: 只看某人键 }, update: { value }, create: { key: 只看某人键, value } }); invalidateSettingsCache();
+      当("别组长");
+      const 附 = !("错" in (await 作(() => 认父记录({ followUpId: fid }, false))));
+      expect([看谁, 附, await 听码(id), (await 作(() => 看(id))).status]).toEqual([看谁, 能, 能 ? 200 : 404, 能 ? 200 : 404]);
+      expect((await 作(() => 弃(id))).status).toBe(能 ? 403 : 404);
+    }
+    expect((await 行(id)).deletedAt).toBeNull();
+  });
+  it("切换视图：已保存的能听、能看文字（同沟通附件），删照旧拒；看不到的人 404，没保存的草稿 403", async () => {
+    const { id } = await 存好一条();
+    const 草 = await 待确认一条();
+    const 会话 = await new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(人.老板).setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(readSecret()));
+    const 切 = async (r: 谁) => { 当(r); 罐.票.set("crm_session", 会话); 罐.票.set(视图票, await 签视图票(人.老板, 人[r])); 忘掉企业版范围(); };
+    await 切("甲");
+    expect([await 听码(id), (await 作(() => 看(id))).status, (await 作(() => 弃(id))).status]).toEqual([200, 200, 403]);
+    expect([await 听码(草), (await 作(() => 看(草))).status]).toEqual([403, 403]);
+    await 切("乙");
+    expect([await 听码(id), (await 作(() => 看(id))).status]).toEqual([404, 404]);
+    expect((await 行(id)).deletedAt).toBeNull();
   });
   it("开关都关了，已保存的照常能听", async () => {
     const { id } = await 存好一条();

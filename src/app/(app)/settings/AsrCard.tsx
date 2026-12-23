@@ -7,6 +7,7 @@ import { 读转写设置, 设录音点评开关, 设沟通录音开关, 设沟�
 import type { 转写设置概况 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 录音目录上限字节, 草稿保留天, 音频保留天 } from "@/lib/enterprise/coach-rec";
 import { WhyOff } from "@/components/SchemeC";
+import InlineConfirm from "@/components/InlineConfirm";
 
 const 读GB = (字节: number) => (字节 >= 1024 ** 3 ? `${(字节 / 1024 ** 3).toFixed(1)}GB` : `${Math.round(字节 / 1024 ** 2)}MB`);
 
@@ -29,6 +30,9 @@ export default function AsrCard() {
   /** 保留天数改了还没存的；undefined = 没动过，显示库里的 */
   const [天, set天] = useState<number | null | undefined>(undefined);
 
+  /** 调小天数会删掉几段声音，等着点确认（段数是服务端回的）；null = 没在问 */
+  const [要删, set要删] = useState<number | null>(null);
+
   useEffect(() => {
     let 还在 = true;
     // 不是企业版回 null；回的不像概况（没有 密钥）的也当没有，不画这一块
@@ -42,7 +46,7 @@ export default function AsrCard() {
   const 齐了 = (概况.密钥 === "已配置" || 概况.密钥 === "假通道") && 概况.ffmpeg.ok;
   const 打不开 = !概况.开 && !齐了;
 
-  const 包 = async <T extends { ok: true }>(哪个: "开关" | "沟通" | "保留" | "交法" | "测" | "重试", 做: () => Promise<T | { ok: false; error: string }>, 成: (r: T) => void) => {
+  const 包 = async <T extends { ok: true }>(哪个: "开关" | "沟通" | "交法" | "测" | "重试", 做: () => Promise<T | { ok: false; error: string }>, 成: (r: T) => void) => {
     set忙(哪个);
     try {
       const r = await 做();
@@ -55,6 +59,28 @@ export default function AsrCard() {
     }
   };
 
+  /** 回 false = 没存成（问句留着） */
+  const 存天数 = async (天数: number, 确认段数?: number) => {
+    set忙("保留");
+    try {
+      const r = await (确认段数 === undefined ? 设沟通录音保留天(天数) : 设沟通录音保留天(天数, 确认段数));
+      if (r.ok) {
+        set概况(r.概况);
+        set天(undefined);
+        就地.success("已保存");
+        return true;
+      }
+      if ("要删" in r && r.要删) set要删(r.要删);
+      else 就地.error(r.error);
+    } catch {
+      就地.error("没成功，刷新页面再试");
+    } finally {
+      set忙(null);
+    }
+    return false;
+  };
+  const 没好 = [概况.密钥 !== "已配置" && 概况.密钥 !== "假通道" && `腾讯云密钥${密钥话[概况.密钥]}`, !概况.ffmpeg.ok && `录音处理（ffmpeg）${概况.ffmpeg.话}`].filter(Boolean).join("；");
+  const 打不开因 = <div className="mcp-hint" data-testid="asr-why-off">现在打不开。{没好}</div>;
   const 上次 = 概况.上次测试;
   const 沟通 = 概况.沟通;
   const 沟通打不开 = !沟通.开 && !齐了;
@@ -77,6 +103,7 @@ export default function AsrCard() {
           aria-label="录音点评"
         />
       </h4>
+      {打不开 && 打不开因}
       <p>
         录音点评传上来的录音交给<b>腾讯云录音文件识别</b>转成文字（带说话人），再整理成点评草稿给录的人确认。
         打开后客户页「发起点评」里多一项「传录音文件」。录音只在这台服务器和腾讯云之间传，不进 AI 助手、导出和搜索。
@@ -129,17 +156,22 @@ export default function AsrCard() {
             aria-label="沟通录音"
           />
         </div>
+        {沟通打不开 && 打不开因}
         <div>
           声音保存后留{" "}
-          <InputNumber data-set-id="asr.follow_days" size="small" min={1} max={沟通.最长天} precision={0} value={现天} disabled={!概况.能改} onChange={(v) => set天(v)} aria-label="沟通录音声音保留天数" style={{ width: 84 }} />
+          <InputNumber data-set-id="asr.follow_days" size="small" min={1} max={沟通.最长天} precision={0} value={现天} disabled={!概况.能改} onChange={(v) => { set天(v); set要删(null); }} aria-label="沟通录音声音保留天数" style={{ width: 84 }} />
           {" "}天{" "}
-          <Button data-set-id="asr.follow_days" size="small" loading={忙 === "保留"} disabled={!概况.能改 || 现天 === null || 现天 === 沟通.保留天}
-            onClick={() => { if (现天 !== null) void 包("保留", () => 设沟通录音保留天(现天), (r) => { set概况(r.概况); set天(undefined); 就地.success("已保存"); }); }}>
-            保存天数
-          </Button>
+          <InlineConfirm 问={`会删掉 ${要删 ?? 0} 段已超期的声音，删了找不回来，文字保留`} 是="确认保存" 毫秒={15000}
+            开={要删 !== null} set开={(v) => { if (!v) set要删(null); }}
+            做={async () => (现天 !== null && 要删 !== null && !(await 存天数(现天, 要删)) ? { ok: false } : undefined)}>
+            <Button data-set-id="asr.follow_days" size="small" loading={忙 === "保留"} disabled={!概况.能改 || 现天 === null || 现天 === 沟通.保留天}
+              onClick={() => { if (现天 !== null) void 存天数(现天); }}>
+              保存天数
+            </Button>
+          </InlineConfirm>
         </div>
         {沟通.保留天 === null && <span className="asr-bad" role="alert">设置值不对，请重设。重设前到期的声音先不删</span>}
-        <span className="mcp-hint">到期只删声音，文字和沟通记录留着；改了只影响还没删的。留得越久占的磁盘越多，调长前先看磁盘还剩多少。</span>
+        <span className="mcp-hint">到期只删声音，文字和沟通记录留着；调短会把已超期的声音也删掉，存之前会先问。留得越久占的磁盘越多，调长前先看磁盘还剩多少。</span>
       </div>
       <div className="asr-big">
         <span>大文件（规整后超过约 3.6MB）怎么交给腾讯云</span>

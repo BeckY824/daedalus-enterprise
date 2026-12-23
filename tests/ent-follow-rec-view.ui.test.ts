@@ -14,8 +14,8 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';
     import FollowAttachments from '@/components/FollowAttachments';import AsrCard from '@/app/(app)/settings/AsrCard';
     window.__render=(p)=>{ let 概=p.概况;
-      window.__act=(名,值)=>{ if(名==='读转写设置')return 概; if(名==='设沟通录音开关')概={...概,沟通:{...概.沟通,开:值}}; if(名==='设沟通录音保留天')概={...概,沟通:{...概.沟通,保留天:值}}; return {ok:true,概况:概}; };
-      window.__取=[]; window.fetch=async(u,o)=>{ if(!String(u).includes('/api/coach-rec/'))return new Response('{}'); window.__取.push((o?.method??'GET')+' '+u); return new Response(JSON.stringify(String(u).endsWith('/status')?{ok:true,录音:{转写:'说话人1：编造的转写'}}:{ok:true})); };
+      window.__act=(名,值,第二)=>{ if(名==='读转写设置')return 概; if(名==='设沟通录音开关')概={...概,沟通:{...概.沟通,开:值}}; if(名==='设沟通录音保留天'&&p.要删&&第二!==p.要删)return {ok:false,error:'要先确认',要删:p.要删}; if(名==='设沟通录音保留天')概={...概,沟通:{...概.沟通,保留天:值}}; return {ok:true,概况:概}; };
+      window.__取=[]; window.fetch=async(u,o)=>{ if(!String(u).includes('/api/coach-rec/'))return new Response('{}'); window.__取.push((o?.method??'GET')+' '+u); return new Response(JSON.stringify(String(u).endsWith('/status')?{ok:true,录音:p.录音??{转写:'说话人1：编造的转写'}}:{ok:true})); };
       createRoot(document.getElementById('root')).render(<ConfigProvider><App>{p.概况?<AsrCard/>:<FollowAttachments followUpId="f1" 附件={p.件们} 能传={false}/>}</App></ConfigProvider>); };`);
   browser = await chromium.launch();
 }, 120_000);
@@ -51,6 +51,15 @@ describe("沟通上的录音", () => {
       expect(await 块.getByRole("button", { name: "看文字" }).count()).toBe(1);
     } finally { await page.close(); }
   });
+  it("没转成文字和没有转写文字分开写", async () => {
+    for (const [没转成, 话] of [[true, "没转成文字"], [false, "没有转写文字"]] as const) {
+      const { page } = await 起({ 件们: [录], 录音: { 转写: null, 没转成 } });
+      try {
+        await page.getByRole("button", { name: "看文字" }).click();
+        await expect.poll(() => page.getByTestId("follow-recording").innerText()).toContain(话);
+      } finally { await page.close(); }
+    }
+  });
   it("没有沟通录音：只有原来的附件", async () => {
     const { page } = await 起({ 件们: [普通] });
     try {
@@ -75,6 +84,33 @@ describe("设置", () => {
       await expect.poll(async () => (await 调用们(page)).filter(([n]) => n.startsWith("设"))).toEqual([["设沟通录音开关", [true]], ["设沟通录音保留天", [30]]]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
       expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+  it("390 宽：调小会删到声音先就地问，取消不存，确认才存", async () => {
+    const { page, errors } = await 起({ 概况: 概况({ 沟通: { 开: true, 保留天: 60, 最长天: 180 } }), 要删: 3 }, 390);
+    try {
+      const 存们 = async () => (await 调用们(page)).filter(([n]) => n === "设沟通录音保留天").map(([, a]) => a);
+      const 块 = page.getByTestId("asr-follow");
+      await page.getByRole("spinbutton", { name: "沟通录音声音保留天数" }).fill("7");
+      await page.getByRole("button", { name: "保存天数" }).click();
+      await expect.poll(() => 块.locator(".inlc-q").innerText()).toBe("会删掉 3 段已超期的声音，删了找不回来，文字保留");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await 块.locator(".inlc-no").click();
+      await expect.poll(() => 块.locator(".inlc-q").count()).toBe(0);
+      expect(await 存们()).toEqual([[7]]);
+      await page.getByRole("button", { name: "保存天数" }).click();
+      await 块.locator(".inlc-yes").click();
+      await expect.poll(存们).toEqual([[7], [7], [7, 3]]);
+      await expect.poll(() => page.getByRole("button", { name: "保存天数" }).isDisabled()).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+  it("开关打不开：原因直接写在开关下面", async () => {
+    const { page } = await 起({ 概况: 概况({ 密钥: "未配置", ffmpeg: { ok: false, 话: "编造：没装 ffmpeg" } }) }, 390);
+    try {
+      const 们 = page.getByTestId("asr-why-off");
+      expect(await 们.count()).toBe(2);
+      for (const 话 of await 们.allInnerTexts()) { expect(话).toContain("打不开"); expect(话).toContain("腾讯云密钥"); expect(话).toContain("ffmpeg"); }
     } finally { await page.close(); }
   });
   it("天数的值坏了写明要重设；不能改的人全灰", async () => {

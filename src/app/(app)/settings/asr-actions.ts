@@ -24,8 +24,9 @@ export async function 设沟通录音开关(开: boolean) {
   return r;
 }
 
-export async function 设沟通录音保留天(天: number) {
-  return 设保留天(await requireUser(), 天);
+/** 会删到已存的声音又没带对 确认段数：不存，回 要删 几段 */
+export async function 设沟通录音保留天(天: number, 确认段数?: number) {
+  return 设保留天(await requireUser(), 天, 确认段数);
 }
 
 export async function 设大文件交法(交法: string) {

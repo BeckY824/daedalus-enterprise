@@ -7,22 +7,23 @@ import fs from "node:fs";
 import { Readable } from "node:stream";
 import { getCurrentUser } from "@/lib/auth";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
-import { 录音点评开着, 没开放话 } from "@/lib/enterprise/coach-rec-db";
+import { 录音点评开着, 没开放话, 读录音 } from "@/lib/enterprise/coach-rec-db";
 import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
+import { 是已存沟通录音 } from "@/lib/enterprise/follow-rec-saved";
 import { 进程并发片数, 每人并发片数 } from "@/lib/enterprise/coach-rec";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 
 export type 登录的人 = { id: string; name: string; role: string };
 
-/** 认人、开关、切换视图：过了回人，没过回 Response（401 / 404 / 403） */
-export async function 先过(关着也行 = false): Promise<登录的人 | Response> {
+/** 认人、开关、切换视图：过了回人，没过回 Response（401 / 404 / 403）。只看的录音（听、看文字给编号）：已保存的沟通录音切换视图时也放行，同沟通附件（api/attachments/[id] 页面里播录音放行），谁能看后面照被看的人判 */
+export async function 先过(关着也行 = false, 只看的录音?: string): Promise<登录的人 | Response> {
   const me = await getCurrentUser();
   if (!me) return Response.json({ error: "请先登录" }, { status: 401 });
   // 关着也行（finish / drop / abandon，12-08 F-071）：开关被关后库里还在的草稿能保存、删掉；其余接口照旧 404
   // 点评、沟通录音两个开关都关才在这里拒；开了一个的，每一步按那条的用途再核（coach-rec-db.ts 关着，T-0519）
   if (!关着也行 && !(await 录音点评开着()) && !(await 沟通录音开着())) return Response.json({ error: 没开放话 }, { status: 404 });
   const 拒 = await 视图拒绝响应();
-  if (拒) return 拒;
+  if (拒 && !(只看的录音 && 是已存沟通录音(await 读录音(只看的录音)))) return 拒;
   return me as 登录的人;
 }
 

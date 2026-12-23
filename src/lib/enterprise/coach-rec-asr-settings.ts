@@ -111,8 +111,8 @@ export async function 设沟通录音开关(me: 人, 开: boolean): Promise<结�
 }
 
 /** 沟通录音的声音留几天：判断、留痕都在 follow-rec-keep.ts，这里只把新概况带回去 */
-export async function 设沟通录音保留天(me: 人, 天: unknown): Promise<结果> {
-  const r = await 设沟通音频保留天(me, 天);
+export async function 设沟通录音保留天(me: 人, 天: unknown, 确认段数?: unknown): Promise<结果 | { ok: false; error: string; 要删?: number }> {
+  const r = await 设沟通音频保留天(me, 天, 确认段数);
   return r.ok ? { ok: true, 概况: await 概况of(me) } : r;
 }
 
