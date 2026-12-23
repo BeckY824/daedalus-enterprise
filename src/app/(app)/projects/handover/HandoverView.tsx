@@ -17,8 +17,9 @@ import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/l
 import { deactivateUser } from "../../settings/actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
 import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均, 交接前留别线 } from "./actions";
+import { useAvgStay } from "./useAvgStay";
 import { 平均分配带冷却, 平均说明, 平均走整包 } from "@/lib/enterprise/handover-average";
-import { 业务线中, 业务线取值, 筛中, 筛选了, type 业务线值, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
+import { 业务线中, 业务线取值, 整理筛选, 筛中, 筛选了, type 业务线值, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
@@ -152,8 +153,9 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     const 人们 = 候选全.filter((u) => 同线.线成员[线].includes(u.id));
     return { 人们, ...(人们.length ? {} : { 话: 没同线可选话(线) }) };
   };
-  /** E-805 第二阶段：这一页上的筛选（国家 / 省 / 市 / 区 / 级别、业务线，每项可多选），只在本页、刷新就没，不存 */
-  const [筛, set筛] = useState<交接筛选>({});
+  /** E-805 第二阶段：这一页上的筛选（国家 / 省 / 市 / 区 / 级别、业务线，每项可多选），只在本页、刷新就没，不存；先过服务端同一个 整理筛选（超长、超个数的会被丢掉），两边判「筛着」才一致 */
+  const [选的筛, set筛] = useState<交接筛选>({});
+  const 筛: 交接筛选 = 整理筛选(选的筛) ?? {};
   const 筛着 = 筛选了(筛);
   /** 筛出的客户（没筛 = 全部）；业务线用服务端算好的对象线（说不清 = 未标） */
   const 筛出 = 筛着 ? p.客户.filter((c) => 筛中(c, 筛) && 业务线中(同线?.行线[`c:${c.id}`], 筛)) : p.客户;
@@ -326,7 +328,8 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   /** 单独选了接手人的客户 id：弹框判走不走整包、真发起传给服务端，同一份 */
   const 排除 = p.客户.filter((c) => 选了[`c:${c.id}`]).map((c) => c.id);
   const 整包交 = 平均走整包({ 接手数: 接手们.length, 单独指定数: 排除.length, 筛着, 在等笔数: p.单条等确认 });
-  const 别处项目 = p.项目.filter((x) => !x.交接中).length;
+  const 平均留 = useAvgStay({ 离职id: p.id, 整包给: 整包交 ? 接手们[0].id : null, 开着: 平均开, 同线 });
+  const 别处项目 = p.项目.filter((x) => !x.交接中 && !平均留.别线(x.id)).length;
   const 客户以外 = [其余, 别处项目 && `${别处项目} 个在别人${b.customer}上的项目`].filter(Boolean).join("、");
   const 平均交 = async () => {
     const r = await 做("avg", () => 交接平均(p.id, 接手们.map((u) => u.id), 排除, ...(筛着 ? [筛] : [])));
@@ -455,9 +458,9 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         <PickTaker 候选={候选.filter((u) => u.id !== 改?.接手人id)} 不要={p.id} value={新} onChange={set新} placeholder="选新接手人" className="ofb-full" />
       </Modal>
       <Modal open={平均开} title={`把「${p.name}」名下${筛着 ? "筛出的" : "的"}${b.customer}平均移交${筛出话}`} okText={接手们.length === 1 ? (整包交 ? "全部交给 TA" : `交给 TA${筛出话}`) : `平均移交${筛出话}`} cancelText="取消" onCancel={() => set平均开(false)} onOk={平均交}
-        okButtonProps={{ loading: 忙 === "avg", disabled: 接手们.length === 0 }} destroyOnHidden width={560} className="ls-ho-avg-pop">
+        okButtonProps={{ loading: 忙 === "avg" || 平均留.在问, disabled: 接手们.length === 0 }} destroyOnHidden width={560} className="ls-ho-avg-pop">
         <Typography.Paragraph className="ls-ho-avg-p">
-          {平均说明({ 客户叫: b.customer, 接手名: 接手们.map((u) => u.name), 整包: 整包交, 参与: 参与.length, 单独指定, 单列: 单列.length, 项目模式, 筛着, 不动话, 客户以外 })}
+          {平均说明({ 客户叫: b.customer, 接手名: 接手们.map((u) => u.name), 整包: 整包交, 参与: 参与.length, 单独指定, 单列: 单列.length, 项目模式, 筛着, 不动话, 客户以外 })}{平均留.话}
         </Typography.Paragraph>
         <Collapse size="small" items={平均候选.filter((u) => !参与单线 || !同线 || 同线.线成员[参与单线].includes(u.id)).map((u) => {
           const 勾 = !去掉.includes(u.id);

@@ -1330,7 +1330,7 @@ export async function deleteContact(id: string) {
     await recordAudit({
       user: me, action: "delete", entity: "Contact", entityId: id,
       summary: `删除${await 客户名(c.customerId)}的联系人「${c.name}」`,
-      detail: { 姓名: c.name, 职位: c.position, 电话: c.phone, 所属客户id: c.customerId, 贡献人id: c.createdById },
+      detail: { 姓名: c.name, 职位: c.position, 电话: c.phone, 所属客户id: c.customerId, ...(c.createdById ? { 贡献人id: c.createdById } : {}) },
     });
     刷新联系人(c.customerId);
     // 公海里的客户：撤销快照交回界面的联系方式也打公海码（删 + 撤销不能当成取号的口子）；企业版撤销按回收站原行拿回，不读快照里的号
@@ -1360,7 +1360,7 @@ export async function deleteUnassignedContact(id: string) {
     await recordAudit({
       user: me, action: "delete", entity: "Contact", entityId: id,
       summary: `删除未归属的联系人「${u.name}」`,
-      detail: { 姓名: u.name, 职位: u.position, 电话: u.phone, 贡献人id: u.createdById },
+      detail: { 姓名: u.name, 职位: u.position, 电话: u.phone, ...(u.createdById ? { 贡献人id: u.createdById } : {}) },
     });
     刷新联系人();
     const 快照: 删掉的联系人 = {

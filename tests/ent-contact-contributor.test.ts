@@ -287,6 +287,22 @@ describe("删掉 → 撤销：保留原贡献人（T-0872）", () => {
     expect(散.phone).toBe("13900000053");
   });
 
+  it("本来就没有贡献人的：删除记录里不写「贡献人id」这一格（展开不多一行空的），撤销后贡献人留空", async () => {
+    const c = await prisma.customer.create({ data: { name: "没贡献人的客户", phone: "", salesOwnerId: 甲 } });
+    const 挂 = await prisma.contact.create({ data: { name: "没贡献人挂着的", customerId: c.id } });
+    const 散 = await prisma.unassignedContact.create({ data: { id: "no-contributor-1", name: "没贡献人散着的", phone: "13900000054", ownerId: 甲 } });
+    await 当管理();
+    const r = await deleteContact(挂.id);
+    if (!r.ok) throw new Error(r.error);
+    const 快照 = await 删(散.id);
+    for (const id of [挂.id, 散.id]) {
+      const 记录 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "Contact", entityId: id, action: "delete" } });
+      expect(Object.keys(JSON.parse(记录.detail!) as object)).not.toContain("贡献人id");
+    }
+    expect(await restoreContact(快照)).toEqual({ ok: true });
+    expect((await prisma.unassignedContact.findUniqueOrThrow({ where: { id: 散.id } })).createdById).toBeNull();
+  });
+
   it("挂着的联系人删掉 → 撤销：企业版从回收站拿回、不是企业版照快照新建，贡献人都还是甲", async () => {
     for (const 版 of ["1", ""]) {
       vi.stubEnv("CRM_ENTERPRISE", 版);
