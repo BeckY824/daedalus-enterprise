@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
-import { 读全局样式 } from "./css-read";
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { 打包, 开页 } from "./settings-ui-kit";
 
@@ -80,12 +80,15 @@ it("设置页签条 390：还能往右滑时右沿渐隐，滑到头没有，滑
       if (字) el.scrollLeft += (字.左 + 字.右) / 2 - (右 - 8);
     });
     await 找字();
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, "T-0908-settings-light.png") });
     const 有 = await page.screenshot({ clip: 右沿 });
     await page.addStyleTag({ content: ".set-nav::after{visibility:hidden}" });
     expect(有.equals(await page.screenshot({ clip: 右沿 }))).toBe(false);
     // 深色：渐到的是深色底，不是写死的白
+    await page.addStyleTag({ content: 读样式文件("dark.css") });
     await page.evaluate(() => { document.documentElement.dataset.mode = "dark"; });
     const 深 = (await 渐隐(page))!;
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, "T-0908-settings-dark.png") });
     expect(深.底).not.toBe(浅.底);
     expect(深.图).toContain(深.底);
     await 滑到(page, true);
@@ -130,6 +133,7 @@ it("跟进计划组头 390：名字和两类数一行，说明在第二行，都
   const page = await 开计划(390);
   try {
     const m = await 量组头(page);
+    if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, "T-0908-plans.png") });
     expect(m.数.字).toContain("计划和待办 12");
     expect(m.数.字).toContain("项目下一步 12");
     expect(m.数.上).toBeLessThan(m.名.下);
