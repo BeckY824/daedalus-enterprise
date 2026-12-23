@@ -121,11 +121,11 @@ async function 开关(开: boolean) {
 const 当 = (id: string) => { 登录.user = { id, name: id, email: `${id}@x.com`, role: id === 人.教练 ? "ADMIN" : "SALES", title: "", avatar: null }; 忘掉企业版范围(); };
 
 /** 直接建一条录音行 + 目录里放文件（文件名 → 内容） */
-async function 一条(x: { status: string; projectId?: string; authorId?: string; endedAt?: Date | null; updatedAt?: Date; remindedAt?: Date; createdAt?: Date; transcript?: string | null; audioPath?: string | null; topicId?: string | null; 文件?: Record<string, string> }) {
+async function 一条(x: { status: string; deletedAt?: Date | null; projectId?: string; authorId?: string; endedAt?: Date | null; updatedAt?: Date; remindedAt?: Date; createdAt?: Date; transcript?: string | null; audioPath?: string | null; topicId?: string | null; 文件?: Record<string, string> }) {
   const r = await raw.entCoachRecording.create({
     data: {
       projectId: x.projectId ?? 项目, authorId: x.authorId ?? 人.教练, status: x.status, sourceKind: "网页录", format: "m4a", segCount: 1,
-      endedAt: x.endedAt ?? null, transcript: x.transcript ?? null, topicId: x.topicId ?? null, ...(x.createdAt ? { createdAt: x.createdAt, startedAt: x.createdAt } : {}),
+      deletedAt: x.deletedAt ?? null, endedAt: x.endedAt ?? null, transcript: x.transcript ?? null, topicId: x.topicId ?? null, ...(x.createdAt ? { createdAt: x.createdAt, startedAt: x.createdAt } : {}),
     },
   });
   const dir = 录音目录(r);
