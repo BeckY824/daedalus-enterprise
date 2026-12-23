@@ -65,7 +65,7 @@ import { gpt搜索, 搜索出错, type 搜索服务 } from "@/lib/research/provi
 import { 每人每天背调上限, 占一次, 今天还剩, 锁客户, 客户在跑, 清空背调闸, 北京今天零点, 客户锁超时毫秒, 超次话 } from "@/lib/research/ent-limits";
 import { 报告文本 } from "@/lib/research/report";
 import { 收号码, 全文号码换尾号 } from "@/lib/research/full-text-mask";
-import { 客户背调挡, 存企业背调, 最近企业背调, 校真实性, 能发起客户背调, 能首页背调, 背调权限话 } from "@/lib/research/ent-store";
+import { 客户背调挡, 存企业背调, 最近企业背调, 校真实性, 能发起客户背调, 能首页背调, 背调权限话, type 企业上次背调 } from "@/lib/research/ent-store";
 import { 只读角色话 } from "@/lib/enterprise/permissions";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 初始状态, 归约 } from "@/lib/research/state";
@@ -425,7 +425,7 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     // 历史行（修复前存的完整号码）：电话藏着的角色读出来是打码的
     桩.库.entCustomerResearch.findFirst.mockResolvedValue({ id: "r-0", createdAt: new Date(), createdByName: "销售甲", state: JSON.stringify({ ...跑完, 人 }), usage: "{}" });
     桩.电话藏.v = true;
-    const 读 = await 最近企业背调("c1");
+    const 读 = (await 最近企业背调(undefined, "c1")) as 企业上次背调 | null;
     expect(读?.状态.人?.号.号).not.toBe("+49 40 1234 5678");
     expect(读?.状态.人?.号.号).toContain("****");
     expect(读?.状态.人?.候选?.[0].依据).not.toContain("40 1234 5678");
@@ -453,7 +453,7 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     }
     expect(data.report).toContain("尾号 5678");
     桩.库.entCustomerResearch.findFirst.mockResolvedValue({ id: "r-0", createdAt: new Date(), createdByName: "销售甲", state: JSON.stringify(脏), usage: "{}" });
-    const 读 = await 最近企业背调("c1");
+    const 读 = (await 最近企业背调(undefined, "c1")) as 企业上次背调 | null;
     没号(JSON.stringify(读?.状态));
     没号(报告文本(读!.状态));
     expect(JSON.stringify(读?.状态)).toContain("91310000MA1K12345X");
@@ -475,7 +475,7 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
     }
     // 读出：历史行里电话词被丢掉的号，只要有输入的号 / 依据做出处也换掉
     桩.库.entCustomerResearch.findFirst.mockResolvedValue({ id: "r-0", createdAt: new Date(), createdByName: "销售甲", state: JSON.stringify(脏), usage: "{}" });
-    const 读 = await 最近企业背调("c1");
+    const 读 = (await 最近企业背调(undefined, "c1")) as 企业上次背调 | null;
     expect(JSON.stringify(读?.状态)).not.toContain(号);
     for (const 保 of 保们) expect(报告文本(读!.状态)).toContain(保);
   });
@@ -501,7 +501,7 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
       expect(t).toContain("尾号 2345");
     }
     桩.库.entCustomerResearch.findFirst.mockResolvedValue({ id: "r-0", createdAt: new Date(), createdByName: "销售甲", state: JSON.stringify(脏), usage: "{}" });
-    const 读 = await 最近企业背调("c1");
+    const 读 = (await 最近企业背调(undefined, "c1")) as 企业上次背调 | null;
     expect(JSON.stringify(读?.状态)).not.toContain(号);
     expect(报告文本(读!.状态)).not.toContain(号);
   });
@@ -559,7 +559,7 @@ describe("首页「存进客户」/ 价目（actions.ts，企业版）", () => {
   it("Z12 fields 某格 value 为数字 / 对象（历史存档）：读出不抛错", async () => {
     const 脏 = { ...跑完, fields: { ...跑完.fields, contact: { value: 12345678 }, other: { value: { a: 1 } } } } as never;
     桩.库.entCustomerResearch.findFirst.mockResolvedValue({ id: "r-0", createdAt: new Date(), createdByName: "销售甲", state: JSON.stringify(脏), usage: "{}" });
-    await expect(最近企业背调("c1")).resolves.toBeTruthy();
+    await expect(最近企业背调(undefined, "c1")).resolves.toBeTruthy();
   });
 
   it("r6：校真实性里 phone / person 项的事实只按号码形状换，UTC +8 日期、年份区间、坐标、IBAN 不被改成尾号", () => {

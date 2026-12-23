@@ -1,6 +1,6 @@
 /**
  * 原负责人 90 天回避期内，自己回看沟通时收起正文（T-0771；E-978 第 5 条、E-1542「条数照算」、P-公海-04 名单经过别人的手洗不掉）。
- * 全站唯一判定处（T-0804）：复盘、X³、客户页、项目页、列表、名单、附件、简报经 pool-line-scope.ts 走到这里，导出直接调。只说哪几条要收，行和条数由调用处照旧给。
+ * 全站唯一判定处（T-0804）：复盘、X³、客户页、项目页、列表、名单、附件、简报经 pool-line-scope.ts 走到这里，导出、企业背调（research/ent-store.ts）直接调。只说哪几条要收，行和条数由调用处照旧给。
  * 谁在回避期认留痕（return-cooldown-db.ts，领走后还在、已排除导入入池），天数按北京自然日（pool-cooldown.ts，第 89 天收、第 90 天给），不读「冷却天数」设置：
  * 和客户页、项目页看不看得到同一把尺。
  */
@@ -15,7 +15,7 @@ import { 回避期起点, 客户收回事件们, 有收回痕SQL, 项目层回�
 
 export const 冷却内容不显示 = "客户或项目已放回公海或被收回，90 天内不显示内容";
 
-export type 沟通行 = { id: string; /** 记录人 */ ownerId: string | null; customerId: string | null };
+export type 沟通行 = { id: string; /** 记录人 */ ownerId: string | null; customerId: string | null; /** 不在沟通表里的（企业背调，T-0841）自带写入时刻；沟通不传，这里自己查 */ 写于?: Date };
 
 /** 沟通挂的项目：判回避、判别线都要 */
 export type 挂的项目 = { 项目: string; /** 项目在公海 */ 项目在公海: boolean; 项目客户: string; 项目客户在公海: boolean };
@@ -88,8 +88,9 @@ export async function 冷却收起的沟通(我: 谁 | undefined, 行们: readon
     else if (f.ownerId === 我.id && (项法 || 客法2)) 比时刻.set(f.id, Math.max(项法 ? 项起.get(项!)! : 0, 客法2 ? 客起.get(f.customerId!)! : 0));
   }
   if (!比时刻.size) return 收;
-  const 行 = await 看全部(() => 分段查([...比时刻.keys()], (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, createdAt: true, occurredAt: true } })));
-  const 写于 = new Map(行.map((f) => [f.id, f.createdAt.getTime()]));
+  const 自带 = new Map(行们.flatMap((f) => (f.写于 ? [[f.id, f.写于.getTime()] as const] : [])));
+  const 行 = await 看全部(() => 分段查([...比时刻.keys()].filter((id) => !自带.has(id)), (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, createdAt: true, occurredAt: true } })));
+  const 写于 = new Map([...自带, ...行.map((f) => [f.id, f.createdAt.getTime()] as const)]);
   // 放回后写进库、发生在放回前的，才要问是不是导入建的（平常没有这种行，不多查）
   const 疑 = 行.filter((f) => f.createdAt.getTime() > 比时刻.get(f.id)! && f.occurredAt.getTime() <= 比时刻.get(f.id)!).map((f) => f.id);
   for (const r of await 分段查(疑, (段) => prisma.entImportRow.findMany({ where: { entity: "followup", kind: "create", targetId: { in: 段 } }, select: { targetId: true } }))) 收.add(r.targetId);
