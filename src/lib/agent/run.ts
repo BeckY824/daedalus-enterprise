@@ -678,7 +678,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
           if (查过的工具 === 0 && !顶过) {
             顶过 = true;
             messages.push(
-              { role: "assistant", content: r.text && r.text.length <= 草稿最长 ? r.text : "（直接作答）" }, // 长草稿没给人看过，留着会让正式回答从它后面接着写，中间漏一截
+              { role: "assistant", content: r.text && !history?.at(-1)?.断 && r.text.length <= 草稿最长 ? r.text : "（直接作答）" }, // 长草稿没给人看过，留着会让正式回答从它后面接着写，中间漏一截
               {
                 role: "user",
                 content:

@@ -308,10 +308,24 @@ describe("让接着写时把断掉的那一答给全（实操：第四块断在�
     expect(收上文们([], "接着写", 200, 600)).toEqual([]);
   });
 
-  it("哪些话算让接着写", async () => {
+  it("程序补在末尾的几种固定句，不管叠几句都去掉", async () => {
+    const { 收上文们, 写满话 } = await import("@/lib/agent/answer-cap");
+    const { 补筛选句, 补别线句 } = await import("@/lib/agent/pool-line-note");
+    const { 补本人句, 只算本人句 } = await import("@/lib/agent/follow-mine");
+    const { 补范围注, AI仅限范围话 } = await import("@/lib/enterprise/coach-scope");
+    const 收 = (文: string) => 收上文们([{ q: 要求, a: `${文}\n\n${写满话}` }], "接着写", 200, 600)[0].a;
+    const 叠 = 补范围注(补别线句(补筛选句(补本人句(正文, { 跟进算的是谁: new Set([只算本人句]) } as never), ["地区"]), true), `（${AI仅限范围话}）`);
+    expect(叠.length).toBeGreaterThan(正文.length + 60);
+    expect(收(叠)).toBe(正文);
+    expect(收(补本人句(正文, { 跟进算的是谁: new Set(["甲", "乙"]) } as never))).toBe(正文);
+    // 模型自己写的话不动
+    expect(收(`${正文}\n\n以上三条先记住`)).toBe(`${正文}\n\n以上三条先记住`);
+  });
+
+  it("哪些话算让接着写；说了要写别的就不算", async () => {
     const { 要接着写 } = await import("@/lib/agent/answer-cap");
-    for (const s of ["接着写", "继续", "请继续写", "好，接着写完", "往下写", "还没写完，补上", "剩下的也写出来", "可以，继续吧"]) expect(要接着写(s), s).toBe(true);
-    for (const s of ["继续跟进这位客户吗", "接着上次的沟通帮我记一条", "公海多少位"]) expect(要接着写(s), s).toBe(false);
+    for (const s of ["接着写", "继续", "继续啊", "请继续写", "好，接着写完", "往下写", "还没写完，补上", "剩下的也写出来", "剩下的呢", "可以，继续吧", "嗯，继续", "好的，请继续", "那就继续", "帮我接着写", "从断的地方接着写", "把它写完", "继续第三块", "接着写。前面不要重复"]) expect(要接着写(s), s).toBe(true);
+    for (const s of ["继续跟进这位客户吗", "接着上次的沟通帮我记一条", "公海多少位", "接着写一条跟进：电话联系了", "接着写一封邮件给他", "继续说说这位客户的情况", "哪些跟进没写完", "剩下的客户帮我写一条跟进", "继续输出本月业绩"]) expect(要接着写(s), s).toBe(false);
   });
 });
 
@@ -333,6 +347,9 @@ describe("正式回答看到的对话", () => {
     expect(回答时对话).toContain("断在「第一块写好，第二块断在这」这里");
     expect(回答时对话).toContain("从断的地方接着往下写");
     expect(回答时对话).not.toContain("不要重复回答里面的内容");
+    决策话 = "短草稿"; // 接着写时短草稿也不带：带了照样漏一小截
+    await 问({ question: "接着写", history: [{ q: "写四块", a: "断在这", 断: true }] });
+    expect(回答时对话).not.toContain("短草稿");
     await 问({ history: [{ q: "甲", a: "乙" }] });
     expect(回答时对话).toContain("不要重复回答里面的内容");
     expect(回答时对话).not.toContain("从断的地方接着往下写");
