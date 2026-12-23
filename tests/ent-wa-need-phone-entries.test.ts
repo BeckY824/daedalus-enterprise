@@ -21,6 +21,7 @@ vi.mock("@/lib/enterprise/project-only", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京时刻 } from "./helpers/beijing-date";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
@@ -82,6 +83,7 @@ async function 拦下(谁: 人, 做: () => Promise<unknown>) {
 }
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(北京时刻("2001-01-03 11:00"));
   mocks.提醒坏 = false;
   await resetDb(); invalidateSettingsCache(); 忘掉企业版范围();
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -96,7 +98,7 @@ beforeEach(async () => {
   渠道 = (await prisma.channel.create({ data: { name: "展会|样例", channelOwnerId: 总管.id } })).id;
   invalidateSettingsCache();
 });
-afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 const 客户格 = (owner: string) => ({

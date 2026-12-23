@@ -182,6 +182,7 @@ async function 退回拦截<T extends { id: string; salesOwnerId: string }>(有�
 
 /** 放进公海的实际工作（不导出：导出的 server action 谁都能调、me 不能由前端传）。跳过限额 = 批准后照申请人再放，不再占当日额度（E-612）；应归 = 提交申请时的负责人，现在不是他就不放（T-0945） */
 async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, ids: string[], 原因: unknown, 跳过限额: boolean, 带判: 退回判断来源, 应归: string | null = null): Promise<公海结果> {
+  const 企 = 企业版();
   const b = await getBusiness();
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
   // 界面一次勾 ≤100，后面 phase notIn 等句子连 id 一起绑，超过变量上限（P2029）；多的分批放
@@ -218,24 +219,24 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
       const 名 = 有权限.length > 1 ? `「${叫(有权限.find((c) => c.id === id))}」` : "";
       return { ok: false, error: `${名}${话}` };
     }
-    return 没权限 ? { ok: false, error: `只有负责人、直属上级或总管理能把${b.customer}退回公海` } : { ok: true, updated: 0, unchanged: 已在.length + (企业版() ? await 看不到但在公海(me.id, ids, 这些) : 0), 没权限: 0 };
+    return 没权限 ? { ok: false, error: `只有负责人、直属上级或总管理能把${b.customer}退回公海` } : { ok: true, updated: 0, unchanged: 已在.length + (企 ? await 看不到但在公海(me.id, ids, 这些) : 0), 没权限: 0 };
   }
   // 能放了才问原因：放不了的那句（虚线、没权限、已在公海）照旧先说
   const 选 = await 选的原因("recycle", 原因);
   if (!选.ok) return 选;
-  if (企业版() && !选.值 && (await 可选项("recycle")).length) return { ok: false, error: 要选退回原因提示 };
+  if (企 && !选.值 && (await 可选项("recycle")).length) return { ok: false, error: 要选退回原因提示 };
   const reason = 选.值 ? `${回收原因前缀}${选.值}` : "手动";
   const 判断闸 = await 备退回判断(带判); // T-0853：设置在事务外读好，有没有线索在事务里数
   let 判断: 退回判断 | null = null;
   // 负责人要清空，也算一次换负责人：先钉住老签约「签约那一刻是谁的」（事务外，同领取）
-  if (企业版()) await 钉住老签约();
+  if (企) await 钉住老签约();
   // E-612：单人单日放回公海超 20 条，第 21 条起挂待直属上级审批（占额度、挂起和放回同一笔事务；挂起的线索仍在他名下、什么都没动）
   let 拆: Extract<拆分结果, { ok: true }> | null = null;
   let 额错: string | null = null;
   const 额度上限 = !跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置（非企业版时 占额度们 自己放行，不看这个数）
   // T-0902：负责人和拦截都是事务外读的，写之前在同一笔事务里再核一遍，对不上的整位不动（不占额度、不挂审批）
   let 变了 = new Map<string, 变动>();
-  const 公海项目 = 企业版()
+  const 公海项目 = 企
     ? await 查完再写(async (tx) => {
         拆 = null;
         额错 = null;
@@ -275,7 +276,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
   if (!跳过限额) await 记管理员放回(me, 组织, "customer", 放了的.map((x) => x.id)); // E-615：系统管理员不受限但留痕
   忘掉企业版范围(); // 原负责人回避名单变了，这一下就要看不到（范围缓存 10 秒）
   // 进公海关掉的挂靠申请：事务提交了再通知申请人（P-挂靠-01 / 02）
-  if (企业版()) await 进公海挂靠通知(放了的.map((c) => c.id));
+  if (企) await 进公海挂靠通知(放了的.map((c) => c.id));
   await 记退回(放了的.map((c) => c.id), 1);
   // P-公海-03：别人放的，告诉原负责人一声（自己放自己的不发）
   await 客户放回公海通知(me, 放了的, 选.值, 公海项目);
@@ -397,6 +398,7 @@ async function 撤回连带项目(tx: Prisma.TransactionClient, 客户们: strin
  * 带待办（企业版 C-06，公海页页头的勾，没传按默认勾）：跟着带过来的公海项目，进公海时关掉的那批待办重新打开给我
  */
 export async function 领取(ids: string[], 带待办?: boolean, 项目ids: string[] = []): Promise<公海结果> {
+  const 企 = 企业版();
   const me = await requireUser();
   // E-926 第 2 题：回收次数已满时，设置里关了「暂停期间能自己去公海领」的，本人领取也停
   const 自领停 = await 公海自领问题(me.id);
@@ -408,16 +410,16 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
     const r = await 领取公海项目们(me, 项目们, 带待办勾(带待办));
     if (!r.ok) return r;
     await 记项目领取(me, r.领到);
-    const 话 = 企业版() ? await 起链话(r.领到) : null;
+    const 话 = 企 ? await 起链话(r.领到) : null;
     return { ok: true, updated: 0, unchanged: 0, 没权限: 0, 项目: { 领到: r.领到, 没领到: r.没领到 }, ...(话 ? { 沟通限时: 话 } : {}) };
   }
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
   // 管理员只读（11-02）：公海看得到、领不走。下面的事务包着 看全部，team-scope 拦不到
-  if (企业版() && 只读角色(me, await 权限组织())) return { ok: false, error: 只读话of(me, await 权限组织()) };
+  if (企 && 只读角色(me, await 权限组织())) return { ok: false, error: 只读话of(me, await 权限组织()) };
   // 没设业务角色的不能领（11-03 用户定）：权限只认业务角色，账号 ADMIN / MANAGER 不算。别人分给他（分配公海）不走这里
-  if (企业版() && 没设业务角色(await 权限组织(), me.id)) return { ok: false, error: 没业务角色不能领话 };
+  if (企 && 没设业务角色(await 权限组织(), me.id)) return { ok: false, error: 没业务角色不能领话 };
   // 角色不领公海的（市管、渠运、项目组员、只看某人的，V3.5.1）
-  if (企业版() && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
+  if (企 && !能领公海(me, await 权限组织())) return { ok: false, error: 不能领公海话 };
   // 公海按业务线开着：只能领本线的（P-公海-21；关着不拦）。项目行另在 领公海项目准备 里拦
   const 别线领 = await 公海领取按线拦(prisma, me, await 权限组织(), { 客户: ids });
   if (别线领) return { ok: false, error: 别线领 };
@@ -457,7 +459,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   // 换负责人之前先把老签约「签约那一刻是谁的」钉住（排查 X1，和批量分配一样）
   await 钉住老签约();
   const r = await 公海客户出手([...new Set(ids)].filter((x) => !不能领.has(x)), me.id, me.id, "claim", 带待办勾(带待办),
-    项目备?.ok ? { me, 上下文: 项目备.上下文, ids: 项目们 } : undefined, undefined, 要补潜客培育(企业版(), b.projectMode));
+    项目备?.ok ? { me, 上下文: 项目备.上下文, ids: 项目们 } : undefined, undefined, 要补潜客培育(企, b.projectMode));
   if (!r.ok) return { ok: false, error: r.超 };
   const { 到: 领到, 数: 带走, 记下: 带过来, 公海项目, 项目结果 } = r.值;
   const 项目 = 项目们.length
@@ -466,7 +468,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   if (项目结果?.同事待分配.length) await 同事待分配随客户通知(me.id, me.id, 项目结果.同事待分配);
   await 记项目领取(me, 项目结果?.领到 ?? []);
   // 领取成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：随客户带过来的、一起勾的线索项目，各按自己的钟点（同一刻领的钟点一样，合成一句）
-  const 话 = 企业版() ? await 起链话([...公海项目, ...(项目结果?.领到 ?? []), ...(带过来.培育 ?? [])]) : null;
+  const 话 = 企 ? await 起链话([...公海项目, ...(项目结果?.领到 ?? []), ...(带过来.培育 ?? [])]) : null;
   const 限时 = 话 ? { 沟通限时: 话 } : {};
   if (!领到.length) {
     if (项目?.领到.length) 刷新(ids);
