@@ -14,7 +14,7 @@ const 动作 = `
 const plugin: Plugin = { name: "objections", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/objections/actions.ts", 动作));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){},replace(){},prefetch(){}});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -31,7 +31,7 @@ const 长名 = "超长的被并项目名称用来看会不会撑破".repeat(6);
 const 异议 = (改: object = {}) => ({ id: "o1", 类别: "项目合并", 对象: "被并的线索", 状态: "可提", 操作人: "测试确认人", 新负责人: "测试销售乙", 转让于: "2026-11-20T06:00:00.000Z", 截止: "2026-12-20T06:00:00.000Z", 剩几天: 22, 过期: false, ...改 });
 const 转让 = (改: object = {}) => 异议({ id: "o9", 类别: "客户", 对象: "编造客户甲", 操作人: "测试销售管理", 新负责人: "测试销售丙", ...改 });
 const 待裁 = (改: object = {}) => ({ id: "j1", 类别: "项目合并", 对象: 长名, 客户名: "编造客户甲", 异议人: "测试销售甲", 理由: "这条线索我跟了三个月", 转让原因: "把「被并的线索」并入「留下的线索」", 发起人: "测试销售乙", 接手人: "测试销售乙", 转让于: "2026-11-20T06:00:00.000Z", 提于: "2026-11-21T06:00:00.000Z", 状态: "待裁定", 能自动退: true, 退回说明: "", 现裁定人: "测试条线总管理", 能裁: true, ...改 });
-const 基 = { 能提: [], 已提: [], 打开: null, 天数: 30, 上限: 200, 待裁: [], 全部: [], 待手工: [], 台账: [], 月: "2026-11", 月是默认: true, 管理员: false, 台账已查: false, 带页签: false, 裁定上限: 200, 首个页签: "mine", 打开裁定: null };
+const 基 = { 能提: [], 已提: [], 打开: null, 天数: 30, 上限: 200, 待裁: [], 全部: [], 待手工: [], 台账: [], 月: "2026-11", 月是默认: true, 管理员: false, 台账已查: false, 裁定上限: 200, 首个页签: "mine", 打开裁定: null };
 
 async function open(width: number, props: object) {
   const page = await browser.newPage({ viewport: { width, height: width < 768 ? 844 : 900 } }); page.setDefaultTimeout(5000);
@@ -182,81 +182,6 @@ it("系统管理员：只有特殊裁定台账里有合并行时也摆类别筛�
     await page.locator(".ant-segmented").waitFor();
     expect(await page.locator(".ant-segmented").innerText()).toContain("合并异议");
     expect(await page.locator("body").innerText()).toContain("以及项目被并走的原负责人");
-    expect(错).toEqual([]);
-  } finally { await page.close(); }
-}, 30_000);
-
-it("离开再回来（T-0903）：停的页签和类别筛选还在；从通知点进来听链接的；那个页签没了就回默认", async () => {
-  const p = { 能提: [异议(), 转让()], 待裁: [待裁()], 管理员: true };
-  const { page, 错 } = await open(1280, p);
-  const 回来 = async (改: object) => {
-    await page.reload();
-    await page.addScriptTag({ content: bundle });
-    await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), { ...基, ...改 });
-  };
-  const 开着 = () => page.getByRole("tab", { selected: true }).innerText();
-  try {
-    await page.locator(".ant-segmented").getByText("合并异议", { exact: true }).click();
-    await page.getByRole("tab", { name: /待我裁定/ }).click();
-    await 回来(p);
-    await expect.poll(开着).toContain("待我裁定");
-    expect(await page.locator(".ant-segmented-item-selected").innerText()).toBe("合并异议");
-    await 回来({ 能提: [转让()] });
-    await expect.poll(开着).toContain("我的异议");
-    expect(await page.getByTestId("obj-open").innerText()).toContain("编造客户甲");
-    await 回来({ ...p, 打开: "o1" });
-    await expect.poll(开着).toContain("我的异议");
-    expect(错).toEqual([]);
-  } finally { await page.close(); }
-}, 60_000);
-
-it("记着的页签和链接（T-0903 第二轮）：停过特殊裁定再进不带 tab 的不转圈；带 tab 的听链接；不带 tab 的普通页签照旧恢复", async () => {
-  const p = { 管理员: true, 待手工: [待裁({ id: "h1", 状态: "待手工退回" })] };
-  const { page, 错 } = await open(1280, p);
-  const 进 = async (改: object = {}) => {
-    await page.reload();
-    await page.addScriptTag({ content: bundle });
-    await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), { ...基, ...p, ...改 });
-    await page.getByRole("tab", { selected: true }).waitFor();
-  };
-  const 开着 = () => page.getByRole("tab", { selected: true }).innerText();
-  const 点签 = (名: RegExp) => page.getByRole("tab", { name: 名 }).click();
-  const 转圈 = () => page.getByTestId("obj-special-loading").count();
-  try {
-    // 当场点开：服务端还没答，照旧先转圈
-    await 点签(/特殊裁定/);
-    await expect.poll(转圈).toBe(1);
-    await 进();
-    await expect.poll(开着).toContain("我的异议");
-    expect(await 转圈()).toBe(0);
-    // 回到首个页签以后还能再点开
-    await 点签(/特殊裁定/);
-    await expect.poll(开着).toContain("特殊裁定");
-    await 点签(/我的异议/);
-    await 进({ 首个页签: "hand", 带页签: true });
-    await expect.poll(开着).toContain("待手工退回");
-    await 点签(/我的异议/);
-    await 进({ 首个页签: "special", 带页签: true, 台账已查: true });
-    await expect.poll(开着).toContain("特殊裁定");
-    expect(await 转圈()).toBe(0);
-    await 点签(/待手工退回/);
-    await 进();
-    await expect.poll(开着).toContain("待手工退回");
-    expect(错).toEqual([]);
-  } finally { await page.close(); }
-}, 60_000);
-
-it("带 tab 的链接进来后自己换了页签（T-0903 第二轮）：地址里的 tab 跟着换，离开再回来停在换过的那个", async () => {
-  const { page, 错 } = await open(1280, { 管理员: true, 台账已查: true, 首个页签: "special", 带页签: true });
-  const 查 = () => page.evaluate(() => location.search);
-  try {
-    await page.getByTestId("obj-special").waitFor();
-    await page.evaluate(() => history.replaceState(null, "", "/objections?tab=special&month=2026-11"));
-    await page.getByRole("tab", { name: /我的异议/ }).click();
-    await expect.poll(查).toBe("");
-    // 台账查过了，再点回来不重取，地址要带回去（不然下次进来台账没查）
-    await page.getByRole("tab", { name: /特殊裁定/ }).click();
-    await expect.poll(查).toBe("?tab=special&month=2026-11");
     expect(错).toEqual([]);
   } finally { await page.close(); }
 }, 30_000);

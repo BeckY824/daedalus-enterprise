@@ -36,7 +36,7 @@ export default async function ObjectionsPage({ searchParams }: { searchParams: P
   return (
     <ObjectionsView
       能提={能提} 已提={已提} 打开={typeof o === "string" ? o : null} 天数={异议期天数} 上限={异议理由上限}
-      待裁={待裁} 全部={全部} 待手工={待手工} 台账={台账} 台账已查={台账已查} 带页签={!!tab} 月={月} 月是默认={!月合法} 管理员={管理员} 裁定上限={裁定说明上限} 首个页签={页签} 打开裁定={typeof j === "string" ? j : null}
+      待裁={待裁} 全部={全部} 待手工={待手工} 台账={台账} 台账已查={台账已查} 月={月} 月是默认={!月合法} 管理员={管理员} 裁定上限={裁定说明上限} 首个页签={页签} 打开裁定={typeof j === "string" ? j : null}
     />
   );
 }
