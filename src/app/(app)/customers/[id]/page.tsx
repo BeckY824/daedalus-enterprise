@@ -61,7 +61,7 @@ import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
-import { 能管公海, 转让为什么不给, 能转出自己的, 能放回客户公海, 只读角色, 能给客户建项目, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
+import { 能管公海, 转让为什么不给, 能转出自己的, 能放回客户公海, 只读角色, 能给客户建项目, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人, 只看某人要改话 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard"; import { 别线计划们 } from "@/lib/enterprise/pool-line-ai"; import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { 恢复有效客户 } from "../../pool/actions";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -501,6 +501,7 @@ export default async function CustomerDetailPage({
         if (!话) return null;
         return customer.pool ? { 话, 公海: true, 公海删: { 联系人: 能删除(me, org, customer.salesOwnerId), 附件: 能删除(me, org, null) } } : { 话, 公海: false };
       })() : null}
+      待办挡话={企 && 只看的人(组织, me.id) ? 只看某人要改话 : undefined}
       // D-52：新增联系人、挂到本客户跟 saveContact / 挂到客户 的 客户事项挡 同一口径，点之前就收起
       能改联系人={!企 || !(await 客户事项挡of(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织, () => prisma.project.findMany({ where: { customerId: customer.id, pooledAt: null }, select: { ownerId: true } }).then((ps) => ps.map((x) => x.ownerId))))}
       // 摆不摆可点的「领取」（含无效客户灰着的领取和「要先恢复」那句）：和服务端 领取 同一把尺（能领公海：市管、渠运、项目组员、只看某人的都不摆，审查 29A）

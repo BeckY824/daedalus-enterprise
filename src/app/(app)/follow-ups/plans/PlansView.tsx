@@ -16,7 +16,7 @@ import type { 轻行 as 轻列表行 } from "@/lib/plans-page";
 import { 类型对方式 } from "@/lib/follow-method";
 import { 解轻, type 紧轻 } from "@/lib/plans-light";
 import { toggleTask, completePlan, deletePlan, deleteTask } from "../../customers/[id]/actions";
-import TaskForm from "../../customers/[id]/TaskForm";
+import TaskForm from "../../customers/[id]/TaskForm"; import { WhyOff } from "@/components/SchemeC";
 import InlineConfirm from "@/components/InlineConfirm";
 import PlanForm from "../../customers/[id]/PlanForm";
 import { 截止说法 } from "@/lib/deadline";
@@ -154,7 +154,7 @@ export default function PlansView({
   done,
   meId,
   我是系统管理员 = false,
-  只能看 = false,
+  只能看 = false, 新建挡话,
   公海事项锁 = false,
   预选客户,
   直接新建,
@@ -182,6 +182,8 @@ export default function PlansView({
   我是系统管理员?: boolean;
   /** 只读管理员 / 纯销售教练（服务端写全拦，同 permissions.ts 只读角色）：不摆「新建计划」 */
   只能看?: boolean;
+  /** 设了「只看某人」（T-0920）：「新建计划」灰着、写原因；自己名下的照旧能勾，所以不并进 只能看 */
+  新建挡话?: string;
   /** 企业版才开：公海客户上的事项先领取再改（团队版服务端不挡，这里也不锁） */
   公海事项锁?: boolean;
   /** 从某位客户带过来的（?customer=）：「新建计划」预填这一位 */
@@ -440,7 +442,7 @@ export default function PlansView({
       {嵌入 ? (
         <div className="plans-embed-bar">
           <span className="plans-embed-sub">{`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}</span>
-          {!只能看 && <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>新建计划</Button>}
+          {!只能看 && <WhyOff why={新建挡话}><Button type="primary" size="small" icon={<PlusOutlined />} disabled={!!新建挡话} onClick={() => set新建开着(true)}>新建计划</Button></WhyOff>}
         </div>
       ) : (
         <>
@@ -451,9 +453,9 @@ export default function PlansView({
             extra={
               只能看 ? undefined : (
                 <Space>
-                  <Button type="primary" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>
+                  <WhyOff why={新建挡话}><Button type="primary" icon={<PlusOutlined />} disabled={!!新建挡话} onClick={() => set新建开着(true)}>
                     新建计划
-                  </Button>
+                  </Button></WhyOff>
                 </Space>
               )
             }
@@ -467,7 +469,7 @@ export default function PlansView({
           <EmptyState
             title="还没有排任何跟进"
             hint={`跟进计划是「下次什么时候、找谁、谈什么」。排好之后，到时间了这一页会把它顶到最前面。`}
-            primary={只能看 ? undefined : { label: "排第一条计划", onClick: () => set新建开着(true) }}
+            primary={只能看 || 新建挡话 ? undefined : { label: "排第一条计划", onClick: () => set新建开着(true) }}
           />
         </div>
       ) : (
@@ -553,7 +555,7 @@ export default function PlansView({
         />
       )}
       <PlanForm
-        open={新建开着 && 已水合}
+        open={新建开着 && 已水合 && !新建挡话}
         onClose={() => set新建开着(false)}
         onSaved={(id) => {
           set新建开着(false);
