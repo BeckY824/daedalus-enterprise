@@ -34,7 +34,7 @@ import { 盯夜扫任务, 重置夜扫连败 } from "@/lib/telemetry/job-error";
 import { 钟上到期提醒明细 } from "@/lib/enterprise/due-notice";
 import { 钟上定时分配 } from "@/lib/enterprise/scheduled-assign";
 
-const ns = (任务: string) => 状态.行们.filter((x) => String(x.route) === `夜扫/${任务}`).map((x) => x.n);
+const ns = (任务: string) => 状态.行们.filter((x) => x.type === "夜扫任务出错" && String(x.route) === `夜扫/${任务}`).map((x) => x.n);
 
 beforeEach(() => {
   状态.行们 = [];
