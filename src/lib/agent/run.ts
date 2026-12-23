@@ -15,6 +15,8 @@ import { 合计照抄规则 } from "./answer-totals";
  * 每步与最终回答都有超时；用户按 Esc 时 signal 中断。
  * 过程通过 emit 推出去：每次工具调用一条 step（running → done + summary）。
  */
+import { 回答上限, 写满话 } from "./answer-cap";
+import { 解参数 } from "./tool-args";
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 带号码出口 } from "./tool-context";
@@ -826,10 +828,12 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
 - 如果是"该怎么推进"这类问题，给 3~5 条具体可执行的建议，并指出风险
 - 人没问的不要主动揽活（不要以「想让我帮你……说一声就行」这类话收尾）
 - 不要再输出 JSON，不要提到"工具"这个词`;
+  let 写满 = false as boolean; // 最近一次回答是不是写满了上限
   /** 跑一次最终回答。静默时只把文本拿回来，不往界面推 token */
   const 组织回答 = async (提示: string, 静默: boolean) => {
+    写满 = false;
     const 清洗 = 开头清洗器((t) => { if (!静默) 推回答(t); });
-    await chatTextStream([...messages, { role: "user", content: 提示 + 有卡时的要求(ctx.proposals.length) }], { maxTokens: 1800, timeoutMs: 120_000, model: ev.model, signal: ev.signal, requestId: 问题id, feature: "ask" }, (t) => 清洗.推入(t));
+    await chatTextStream([...messages, { role: "user", content: 提示 + 有卡时的要求(ctx.proposals.length) }], { maxTokens: 回答上限, 写满了: () => { 写满 = true; }, timeoutMs: 120_000, model: ev.model, signal: ev.signal, requestId: 问题id, feature: "ask" }, (t) => 清洗.推入(t));
     清洗.收尾();
     return 清洗.文本();
   };
@@ -1008,9 +1012,12 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     推回答(text);
   }
   if (只有空查询()) { text = 空查询话(); ev.onToken?.(text); }
+  // 换成固定话的（没答成、没出卡片、空查询）不是没写完，不补写满那句
+  const 要说写满 = 写满 && ![没答成, 没出卡片, 点确认才会改(ctx.proposals.length), 空查询话()].includes(text);
   // 收窄中的教练：末尾由代码补「仅限你负责范围内」（模型没写就补，写了不重复），流式的界面也追推这一句
   const 补后 = 补范围注(text, 本轮范围注(范围注, 查过的工具));
   if (补后 !== text) { ev.onToken?.(补后.slice(text.length)); text = 补后; }
+  if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   for (const r of mentioned.values()) if (!customers.has(r.id) && customers.size < 5 && text.includes(r.name)) customers.set(r.id, r);
   // 只读被拒的兜底（HC-2b）：只读的人这一轮，回答里却说「已记下 / 已改好」——库里什么都没动，照样带 拒了写，界面那一行把话说清
@@ -1038,13 +1045,4 @@ function listCustomers(data: unknown): 提到的客户[] {
       });
   }
   return out;
-}
-
-/**
- * 工具参数：JSON 解析，解出来不是对象的（无参工具时有的中转站给 `null`、给数组）一律当空对象。
- * 原来 null 直接往下走，第一次读字段就抛，整个问题崩成一句英文（第二轮 AI）。解析失败照旧抛给调用方
- */
-function 解参数(raw: string | null | undefined): Record<string, unknown> {
-  const v = JSON.parse(raw || "{}") as unknown;
-  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }

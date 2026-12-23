@@ -89,6 +89,8 @@ type ChatOpts = {
    * 浏览器在等，等多久是写死的，不能叠出 60–120 秒）
    */
   不重发?: true;
+  /** 只有 chatTextStream 看：写满 max_tokens 时照样交回正文并叫一次它，由调用方告诉人没写完。不给、或一个字没写出来 = 抛 被截断 */
+  写满了?: () => void;
 };
 
 const DEFAULT_MAX_TOKENS = 4000;
@@ -542,6 +544,14 @@ export async function chatTools(
   return { toolCalls, text };
 }
 
+/** 流式那条写满 max_tokens 时的收尾：账照记（明细记「截断」），调用方说了写满也要才交回正文，否则抛 被截断 */
+function 收写满(res: Response, usage: unknown, text: string, 模型: string, opts: ChatOpts): string {
+  if (text) 记模型用量(res, usage, text.length, 模型); // 一个字没写出来的不算点数，和原来一样
+  记调用(res, usage, text.length, 模型, opts.feature);
+  if (text && opts.写满了) { opts.写满了(); return text; }
+  throw 标已记(Object.assign(new Error(text ? `AI 这次回答没写完就被截断了（模型 ${模型}），请再试一次` : "AI 这次想得太久，还没写出回答就到了长度上限，再问一次试试"), { 被截断: true }));
+}
+
 /**
  * 流式文本：逐 token 回调，给最终回答用——人看到字一个个出来，而不是等十几秒砸出一整块。
  * 网关不支持 stream 时（响应不是事件流）退化为一次性返回。
@@ -554,11 +564,12 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
   const 门 = 看门表.get(res);
   const ctype = res.headers.get("content-type") ?? "";
   if (!ctype.includes("text/event-stream") || !res.body) {
-    const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; usage?: unknown } | null;
+    const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: unknown } | null;
     门?.收工();
     const text = (data?.choices?.[0]?.message?.content ?? "").trim();
     记结束原因(res, data);
     if (text) onToken(text);
+    if (data?.choices?.[0]?.finish_reason === "length") return 收写满(res, data.usage, text, 模型, opts);
     记模型用量(res, data?.usage, text.length, 模型);
     记调用(res, data?.usage, text.length, 模型, opts.feature);
     return text;
@@ -576,12 +587,14 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
       state.push(decoder.decode(value, { stream: true }));
       if (state.新字数 > 前) 门?.重计无新字();
     }
+    if (state.写满) return 收写满(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.trim(), 模型, opts);
     if (!state.complete) throw new Error("Incomplete stream");
     // 计量模式流式请求带了 stream_options.include_usage；中转站不认或没回 usage 时按字符估（见 credit-meter-ctx）
     记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, 模型);
     记调用(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, 模型, opts.feature);
     return state.text.trim();
   } catch (e) {
+    if (是被截断(e)) throw e; // 收写满 已记过账、话也对
     记流中断(res, e, state.text.length, opts.feature); // 超时 / 截断 / 中断记一行；人点停且没写出字不记（T-0651）
     // 读流时撞上总超时（E-771 第 2 条）：这一次不扣点——不记用量，打超时记号，计量外壳整笔退回
     if (e instanceof Error && e.name === "TimeoutError") throw 标超时(new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试"));

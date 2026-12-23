@@ -6,6 +6,7 @@ import { consumeUserAiQuotaPersist } from "@/lib/ai-quota-db";
 import { recordAiUse } from "@/lib/ai-usage";
 import { type 页面范围 } from "@/lib/agent/intents";
 import { runAgent } from "@/lib/agent/run";
+import { 收上文答 } from "@/lib/agent/answer-cap";
 import { resolveModel } from "@/lib/llm";
 import { 收文件, 拼文件 } from "@/lib/ask-files";
 import { 收客户页面筛选 } from "@/lib/ai-page-filters";
@@ -43,7 +44,7 @@ function 收上下文(v: unknown): { q: string; a: string }[] | undefined {
     .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
     .map((x) => ({
       q: typeof x.q === "string" ? x.q.trim().slice(0, 单问上限) : "",
-      a: typeof x.a === "string" ? x.a.trim().slice(0, 单答上限) : "",
+      a: typeof x.a === "string" ? 收上文答(x.a, 单答上限) : "",
     }))
     .filter((x) => x.q && x.a);
   return out.length ? out : undefined;
