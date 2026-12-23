@@ -111,6 +111,8 @@ export function 脱敏(文: string, 已知值: readonly string[] = []): string {
     s = s.replace(new RegExp(转义(v), "gi"), "【联系方式】");
   }
   s = s.replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "【邮箱】");
+  // WhatsApp 用户名（T-0918）：写法和 notice-mask 的 逐个微信号 一致，「WhatsApp 账号 @…」「WA：@…」都抹
+  s = s.replace(/((?<![a-z])(?:whatsapp|wa(?=[\s:：=是用账帐号]))\s*(?:用户名|账号|帐号|号)?\s*[:：=是]?\s*)@\s*[a-z0-9_.]{3,35}/gi, "$1【联系方式】");
   s = s.replace(/(微信号?|wechat|vx|v信|加\s*v|weixin|QQ|旺旺|whatsapp(?:\s*用户名)?|skype|telegram)\s*[:：=]?\s*@?[A-Za-z0-9_\-.]{4,}/gi, "$1【联系方式】");
   s = s.replace(号码或保留正则, (m, 保留: string | undefined) => (保留 ? m : "【号码】"));
   s = s.replace(上下文号码正则, (_m, 前: string, 日期: string) => `${前}${日期}【号码】`);

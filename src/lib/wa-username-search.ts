@@ -18,7 +18,7 @@ const 两句 = (取: "customerId" | "contactId", 词: string) => {
 };
 
 /** 客户搜索那几句（表别名 c） */
-export const 用户名搜客户句们 = (词: string): { sql: string; values: unknown[] }[] =>
+export const 用户名搜客户句们 = (词: string): { sql: string; values: string[] }[] =>
   两句("customerId", 词).map((x) => ({ sql: `c.id IN (${x.sql})`, values: [x.参] }));
 
 /** 对上这个词的联系人 id */

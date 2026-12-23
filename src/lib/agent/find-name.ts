@@ -25,6 +25,7 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 公海脱敏, 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 公海打码文字 } from "@/lib/pool-phone-mask";
+import { WA用户名种类, WA用户名叫法 } from "@/lib/enterprise/wa-username";
 import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -128,7 +129,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     prisma.contact.findMany({
       where: 号中 ? { id: { in: 号中.联系人 } } : { name: 名条件 },
       take: 每表最多 * 联系人倍数,
-      select: { name: true, phone: true, position: true, wechat: true, customerId: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
+      select: { name: true, phone: true, position: true, wechat: true, contactMethods: { where: { kind: WA用户名种类 }, select: { value: true } }, customerId: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
     }),
     // 从客户上移出、人留着的那些（未归属）。不查的话 AI 会说「库里没有这个人」，其实人在联系人页里
     prisma.unassignedContact.findMany({
@@ -173,7 +174,8 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       条数: 联系人可给.length + 散的.length,
       记录: [
         // 带上所属客户的 id：人问的多半是「这个人是哪家的、谁在跟」，拿它直接 get_customer（批次 20a 跨联系人查）
-        ...联系人可给.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(法.按客户?.(c.customerId) ?? 号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 公海名打码(客户显名(c.customer), !!c.customer.pool) : null, 客户id: c.customerId })),
+        // 只留了 WhatsApp 用户名的也要给（T-0918），和电话过同一个打码出口；没有的不带这一格
+        ...联系人可给.map((c) => ({ c, 出号: 公海脱敏(法.按客户?.(c.customerId) ?? 号, !!c.customer?.pool) })).map(({ c, 出号 }) => ({ 姓名: c.name, 电话: 出号(c.phone), ...(c.contactMethods.length ? { [WA用户名叫法]: c.contactMethods.map((m) => 出号(m.value)).join("、") } : {}), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 公海名打码(客户显名(c.customer), !!c.customer.pool) : null, 客户id: c.customerId })),
         ...散的.map((c) => ({
           姓名: c.name, 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null,
           属于: c.fromCustomerName ? `未归属（原来在${c.fromCustomerName}下面）` : "未归属",

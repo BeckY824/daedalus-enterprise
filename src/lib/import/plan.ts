@@ -14,7 +14,7 @@
  * 外贸模版例外：没有电话拿 WhatsApp 认，WhatsApp 也没有拿邮箱认（2026-10-07，lib/email-dedupe.ts），邮箱也没有拿微信号认（2026-10-19），
  * 微信也没有拿阿里国际站 ID 认（2026-10-21）。
  */
-import { 像WA用户名, 像WA用户名话 } from "../enterprise/wa-username";
+import { 像WA用户名, 像WA用户名话, 去WA前缀 } from "../enterprise/wa-username";
 import { businessDayjs, businessTimeZone } from "../business-clock";
 import { parseDateInput } from "../date-input";
 import { calendarDay } from "../schedule-date";
@@ -285,7 +285,7 @@ export function 摊开(p: 排布): 一行[] {
           格里另有一个纯号码的（「138… / sqin175…」）那个号照旧当电话
         */
         // WhatsApp 用户名（T-0918）：这一格不当号码也不挪去微信，原文并进备注；认不认得出人看别的格
-        if (像WA用户名(v)) {
+        if (像WA用户名(去WA前缀(v))) {
           问题.push({ 列, 字段, 原值: v, 说法: `电话「${v}」${像WA用户名话.表格导入}`, 严重: "照收" });
           落默认的列.add(列);
           return;

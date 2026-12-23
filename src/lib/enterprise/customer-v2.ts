@@ -16,7 +16,7 @@ import { 号键 } from "../phone";
 import { 是占位号, 占位号提示 } from "../placeholder-phone";
 import { hasVisibleText } from "../form-validation";
 import { 全角数字转半角 } from "../fullwidth";
-import { WA用户名种类, 验WA用户名 } from "./wa-username";
+import { WA用户名种类, WA用户名叫法, 验WA用户名 } from "./wa-username";
 
 /** 企业版联系人姓名选填（11-17 员工反馈「联系人姓名不一定知道」）：姓名、联系方式至少一项 */
 export const 姓名号码至少一项 = "联系人姓名和联系方式至少填一项";
@@ -252,6 +252,16 @@ export function 认号码种类(项: { id: string; name: string }): 号码种类
   const m = /^dict-contactKind-(\d+)$/.exec(项.id);
   const 内置 = m ? 内置号码种类[Number(m[1])] : undefined;
   return 内置 ? { 名: 项.name, kind: 内置.kind, 验: 内置.验 } : { 名: 项.name, kind: `${自定种类前缀}${项.name}` };
+}
+
+/**
+ * 整张字典 → 号码种类。管理员在这一类上线前自己加过完全同名的「WhatsApp 用户名」时，补新默认 不再建内置那项（不和人加的重名），
+ * 就把他加的那项当内置的用：照样验格式、打码、查重，X³ 建档等按内置 kind 存的也认得（T-0918）。内置那项在的不动
+ */
+export function 认号码种类们<T extends { id: string; name: string }>(项们: readonly T[]): (号码种类 & { 项: T })[] {
+  const 序 = 内置号码种类.findIndex((x) => x.kind === WA用户名种类);
+  const 内置在 = 项们.some((x) => x.id === `dict-contactKind-${序}`);
+  return 项们.map((项) => ({ ...(!内置在 && 项.name === WA用户名叫法 ? { ...内置号码种类[序], 名: 项.name } : 认号码种类(项)), 项 }));
 }
 
 /**

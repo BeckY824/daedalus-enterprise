@@ -21,7 +21,7 @@ import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { 验联系人号码们, 存联系人号码, 号码种类表, 种类叫法, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人查重, 联系人回收站撞, 联系人回收站撞话, type 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
-import { 事务里再查, 联系人事务里撞了 } from "@/lib/enterprise/contact-dedupe-tx";
+import { 事务里再查, 联系人事务里撞了, type 号行 } from "@/lib/enterprise/contact-dedupe-tx";
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
 import { 联系人电话, 规整, 规整企业联系人, type 联系人字段, type 企业联系人资料 } from "./contact-input";
 
@@ -67,12 +67,12 @@ async function 准备(input: 交来的, 原: 原联系人 | null, 跳过的联�
   const 电话 = 号 ? ({ ok: true, phone: null } as const) : 联系人电话(input.phone, 原?.phone);
   if (!电话.ok) return 电话;
   const 老键 = (kind: string, v: string | null | undefined) => (v ? (kind === "phone" ? 号键(v) : v.trim().toLowerCase()) : "");
-  const 查的行们 = 号
+  const 查的行们: 号行[] = 号
     ? 号.行们
     : ([["phone", 电话.phone], ["email", input.email], ["wechat", input.wechat]] as const)
         .map(([kind, v]) => ({ kind, value: (v ?? "").trim(), numberKey: 老键(kind, v) }))
         .filter((x) => x.numberKey);
-  let 新行们: typeof 查的行们 = [];
+  let 新行们: 号行[] = [];
   if (查的行们.length) {
     const 原有 = new Set((原?.contactMethods ?? []).map((x) => `${x.kind}|${x.numberKey}`));
     if (原) for (const [kind, v] of [["phone", 原.phone], ["email", 原.email], ["wechat", 原.wechat]] as const) {

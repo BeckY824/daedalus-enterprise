@@ -486,7 +486,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         continue;
       }
       if (前缀) {
-        if (!丢占位(r, 前缀[2], "WhatsApp") && !用户名进备注(r, 前缀[2], 附加)) {
+        if (!丢占位(r, 前缀[2], "WhatsApp") && !用户名进备注(r, x, 附加)) {
           if (!whatsapp) whatsapp = 前缀[2].trim();
           else 附加.push(`另一个 WhatsApp：${前缀[2].trim()}`);
         }
@@ -535,7 +535,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     const 前缀 = /^(微信|weixin|wechat|wx|vx|whatsapp|wa)号?\s*[:：\s]\s*(\S.*)$/i.exec(t);
     if (前缀) {
       const 微信 = /^(微信|weixin|wechat|wx|vx)$/i.test(前缀[1]);
-      if (!微信 && (丢占位(r, 前缀[2], "WhatsApp") || 用户名进备注(r, 前缀[2], 附加))) return { phone: "", 另: [] };
+      if (!微信 && (丢占位(r, 前缀[2], "WhatsApp") || 用户名进备注(r, t, 附加))) return { phone: "", 另: [] };
       出问题(r, "提醒", "格式不对", `电话格里写的是${微信 ? "微信" : " WhatsApp "}「${t}」，放进了${微信 ? "微信" : " WhatsApp "}`);
       return 微信 ? { phone: "", wechat: 前缀[2].trim(), 另: [] } : { phone: "", whatsapp: 前缀[2].trim(), 另: [] };
     }

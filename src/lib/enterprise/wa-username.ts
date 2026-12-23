@@ -37,11 +37,23 @@ export function 验WA用户名(原: string): { ok: true; 值: string; 键: strin
   return { ok: true, 值: `@${s}`, 键: s };
 }
 
-/** 填在号码格里、@ 开头又带字母的：像 WhatsApp 用户名（「@138…」这种只有数字的不算，那是号码写错了） */
-export const 像WA用户名 = (v: string | null | undefined): boolean => /^\s*[@＠]/.test(v ?? "") && /\p{L}/u.test(v ?? "");
+/** 填在号码格里、@ 开头又带英文字母的：像 WhatsApp 用户名（「@138…」只有数字的是号码写错了，「@张三」是人名，都不算） */
+export const 像WA用户名 = (v: string | null | undefined): boolean => /^\s*[@＠]/.test(v ?? "") && /[a-z]/i.test(全角转半角(v ?? ""));
 
-/** 导入：是「@xxx」就写明是什么进备注、报一句怎么补，返回 true；不是返回 false */
-export function 收WA用户名(v: string, 附加: string[], 报: (话: string) => void): boolean {
+/**
+ * 导入的格子里连叫法一起写的（「WhatsApp 用户名：@demo」「WA 账号 @demo」）：去掉前面的叫法，回「@demo」；写明「用户名」的没带 @ 也认。
+ * 不是这种写法的原样回（「WhatsApp：+44…」是号码，「wa@公司.com」是邮箱）
+ */
+export function 去WA前缀(v: string): string {
+  const m = /^\s*(?:whatsapp|wa)(?:\s*(用户名|账号|帐号|号)\s*[:：]?\s*|\s*[:：]\s*|\s+)(\S.*)$/i.exec(v);
+  if (!m) return v;
+  if (/^[@＠]/.test(m[2])) return m[2];
+  return m[1] === "用户名" && 验WA用户名(m[2]).ok ? `@${m[2]}` : v;
+}
+
+/** 导入：是「@xxx」（前面带着「WhatsApp 用户名：」这类叫法的先去掉）就写明是什么进备注、报一句怎么补，返回 true；不是返回 false */
+export function 收WA用户名(原: string, 附加: string[], 报: (话: string) => void): boolean {
+  const v = 去WA前缀(原);
   if (!像WA用户名(v)) return false;
   附加.push(`${WA用户名叫法}：${v.trim()}`);
   报(`「${v.trim()}」${像WA用户名话.导入}`);

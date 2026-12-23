@@ -5,7 +5,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 联系人查重, type 撞到的联系人 } from "./contact-dedupe";
 
-type 号行 = { kind: string; value: string; numberKey: string };
+export type 号行 = { kind: string; value: string; numberKey: string };
 
 /** 这位联系人原来就有的（子表 + 老三格）不算新的：老数据本来就撞着的也能改别的格 */
 export function 新出现的号(
