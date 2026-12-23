@@ -119,8 +119,8 @@ const 是占位词 = (v: string) => 占位词.test(全角转半角(v).trim());
 
 const 整名 = "[a-z0-9_][a-z0-9_.]*[a-z0-9_](?!\\.?[a-z0-9_+@-])";
 const 备注里名 = [
-  // 整行就是「WhatsApp：@xxx」
-  new RegExp(`^\\s*(?:whatsapp|wa)\\s*:\\s*@\\s*(${整名})\\s*$`, "i"),
+  // 整行就是「WhatsApp：@xxx」「WhatsApp @xxx」
+  new RegExp(`^\\s*(?:whatsapp|wa)\\s*:?\\s*@\\s*(${整名})\\s*$`, "i"),
   // 写明「WhatsApp 用户名 / 账号」：带 @ 的；没带 @ 的后面要断开（「用户名 wait for him」不算），「账号」还要有冒号
   new RegExp(`(?<![a-z])(?:whatsapp|wa)\\s*(?:用户名|账号|帐号)${接}@\\s*(${整名})`, "i"),
   new RegExp(`(?<![a-z])(?:whatsapp|wa)\\s*(?:用户名${接}|(?:账号|帐号)\\s*[:=是]${接})(${整名})(?=\\s*(?:$|[,;、。()/|]))`, "i"),

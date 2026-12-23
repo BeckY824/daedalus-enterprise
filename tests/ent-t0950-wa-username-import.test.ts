@@ -115,7 +115,14 @@ describe("T-0950 WhatsApp 用户名的行", () => {
     expect(await 导([["示例丁", "13900000104", "@Demo_One"]], 表头)).toMatchObject({ 新建: 0, 跳过: 1, 撞已有: [{ 行号: 2, 原因: expect.stringContaining("@demo_one") }] });
   });
 
+  it("人选了「没对上的列不要」：那一列的用户名也不收，只有这一格的行进不来", async () => {
+    const p: 导入方案 = { ...await 方案([["示例甲", "13900000101", "@demo_one"], ["示例乙", "", "@demo_two"]], ["客户名称", "手机号", "WhatsApp"]), 没对上的列: "丢掉" };
+    expect(await 执行导入(p, "粘贴的文本")).toMatchObject({ ok: true, 新建: 1, 进不了: 1 });
+    expect(await 名们()).toEqual([]);
+  });
+
   it.each([
+    ["WhatsApp @demo_one", "@demo_one"], ["WhatsApp @lisa 跟进", null],
     ["WhatsApp 用户名 @demo_one", "@demo_one"], ["聊过；WhatsApp 用户名：demo_one。", "@demo_one"], ["WA 账号：@demo.one，周末回", "@demo.one"], ["想要报价\nWhatsApp：＠Demo_One", "@demo_one"],
     ["已在 WhatsApp @lisa 跟进", null], ["WhatsApp：@lisa 跟进中", null], ["WhatsApp 用户名还没要到，@lisa 跟进", null], ["WhatsApp 用户名 wait for reply", null], ["WhatsApp 账号：lisa@corp.example", null],
     ["WhatsApp 用户名 @demo-one", null], ["WhatsApp 用户名 unknown", null], ["WhatsApp 用户名：none", null], ["WhatsApp：@null", null],
