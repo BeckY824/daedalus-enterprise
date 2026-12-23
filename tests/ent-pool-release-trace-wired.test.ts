@@ -138,7 +138,7 @@ describe("放回项目公海接上留痕", () => {
     const k = await 客户(乙.id, "旧留痕");
     const p = await 项目(乙.id, k.c, "旧留痕的项目");
     const 旧摘要 = "改联系人后 2 分钟内放回：甲 代 乙 放回公海「旧留痕的项目」";
-    await prisma.auditLog.create({ data: { userId: 总管.id, userName: "总管", action: "update", entity: "Project", entityId: p, summary: 旧摘要, detail: JSON.stringify([
+    await raw.auditLog.create({ data: { userId: 总管.id, userName: "总管", action: "update", entity: "Project", entityId: p, summary: 旧摘要, detail: JSON.stringify([
       { 字段: "放回公海", 原值: "负责人 乙", 新值: "公海" }, { 字段: "代放回", 原值: "原负责人 乙", 新值: "操作人 甲" },
       { 字段: "放回原因", 原值: "（空）", 新值: "客户要求" }, { 字段: "标记", 原值: "（空）", 新值: "改联系人后 2 分钟内放回" },
     ]) } });
