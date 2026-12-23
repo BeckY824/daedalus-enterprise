@@ -364,6 +364,12 @@
 .plans-page { width: 100%; max-width: 880px; margin-inline: auto; min-width: 0; }
 .plans-back { display: inline-flex; align-items: center; gap: var(--s1); margin-bottom: var(--s3); color: var(--text-muted); font-size: var(--fs-note); }
 .plans-back:hover { color: var(--ink); }
+/* 整页（T-0919）：每组一个圆角白块，切换那一排直接在灰底上；抽屉里（.plans-embed）不变 */
+.plans-page .plans { gap: var(--wmod-gap); }
+.plans-page .plan-g { padding: var(--s3) var(--card-pad); border-radius: var(--r-pop); background: var(--shell-card-bg); }
+.plans-page .plan-g > .plan-row:last-child { border-bottom: 0; }
+.plans-bar { margin-bottom: var(--s4); }
+@media (max-width: 767px) { .plans-page .plan-row-s { flex-wrap: wrap; } } /* 长客户名占一行、标签落到下一行，不挤成竖排 */
 .plans-embed { min-width: 0; }
 .plans-embed-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); min-width: 0; }
 .plans-embed-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); }

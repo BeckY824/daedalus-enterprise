@@ -201,7 +201,7 @@ export default function ContactsView({
   }
 
   return (
-    <>
+    <div className="wmod-page">
       {/*
         「添加联系人」在这儿也给一个（设计稿 14/PAGE）。
         它和页面规则「优先从记录页添加」不矛盾：规则说的是**填得对**——
@@ -228,6 +228,7 @@ export default function ContactsView({
         // 关系、负责人、归属是在本地筛的：拿取回来的行数比，筛完行变少不算截断（J-015）
         截断={{ 总数, 取回: 全部行.length }}
         页="contacts"
+        白底
         // 进客户详情再回来、刷新：第几页、横滚还原（29R 推广）
         回来还原
         空库={全部行.length === 0 && !keyword}
@@ -327,6 +328,6 @@ export default function ContactsView({
         }
       />
       </OrphanSidePanel>
-    </>
+    </div>
   );
 }

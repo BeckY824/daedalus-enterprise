@@ -93,14 +93,14 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
 
   return (
     <>
-      {成了 && <div role="status" className="cu-said">✓ {成了}</div>}
+      {成了 && <div role="status" className="cu-said wmod wmod-bar">✓ {成了}</div>}
       {!!栏.待办.length && (
-        <Card title="重复咨询：待我选" size="small">
+        <Card title="重复咨询：待我选" size="small" className="wmod">
           <Table rowKey="id" size="small" columns={待办列} dataSource={栏.待办} pagination={false} tableLayout="fixed" scroll={{ x: 932 }} locale={{ emptyText: <Empty /> }} />
         </Card>
       )}
       {!!栏.待审.length && (
-        <Card title="同一号码 30 天内再次新建：等我审批" size="small">
+        <Card title="同一号码 30 天内再次新建：等我审批" size="small" className="wmod">
           <Table rowKey="id" size="small" columns={待审列} dataSource={栏.待审} pagination={false} tableLayout="fixed" scroll={{ x: 860 }} />
         </Card>
       )}

@@ -68,13 +68,14 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
   ];
 
   return (
-    <div className="ls-release-approval">
+    <div className="ls-release-approval wmod-page wmod-ctl">
       <PageBack href="/pool" 文字="返回公海" testid="release-approval-back" />
       {划转}
       <PageHead title="放回公海审批" />
-      <Alert type="info" showIcon className="ls-release-gap" message={上限 > 0 ? `同事单日放回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在他名下。批准后按他的名义放进公海，驳回则线索留在他名下。` : "放回公海不限条数；这里只留下限额时期挂起的旧申请，批准后按申请人的名义放进公海，驳回则线索留在他名下。"} />
-      {话 && <Alert type={话.型} showIcon closable onClose={() => set话(null)} className="ls-release-gap" message={话.字} />}
-      <Card size="small">
+      <div className="wmod-stack">
+      <Alert type="info" showIcon message={上限 > 0 ? `同事单日放回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在他名下。批准后按他的名义放进公海，驳回则线索留在他名下。` : "放回公海不限条数；这里只留下限额时期挂起的旧申请，批准后按申请人的名义放进公海，驳回则线索留在他名下。"} />
+      {话 && <Alert type={话.型} showIcon closable onClose={() => set话(null)} message={话.字} />}
+      <Card size="small" className="wmod">
         {行们.length === 0 ? <Empty description="没有等你审批的放回" /> : (
           <>
             <Space className="ls-release-ops">
@@ -86,7 +87,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
         )}
       </Card>
       {记录 && (
-        <Card id="return-log" size="small" title="退回记录（近 30 天含今天，每人每天放回公海的条数，含待审批的旧单）" className="ls-release-gap">
+        <Card id="return-log" size="small" title="退回记录（近 30 天含今天，每人每天放回公海的条数，含待审批的旧单）" className="wmod">
           <Table<记录行> className="ls-release-log" rowKey={(r) => `${r.day}|${r.userId}`} size="small" pagination={{ pageSize: 20, hideOnSinglePage: true }} tableLayout="fixed" locale={{ emptyText: "近 30 天没有放回记录" }} dataSource={记录}
             columns={[
               { title: "日期", dataIndex: "day" },
@@ -97,6 +98,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
             ]} />
         </Card>
       )}
+      </div>
       <Modal open={!!驳} title={`驳回 ${驳?.length ?? 0} 条放回`} okText="驳回" okButtonProps={{ loading: 忙, disabled: !理由.trim() }} onCancel={() => { set驳(null); set理由(""); }} onOk={() => void 驳回()}>
         <div className="ls-release-ops">线索会留在申请人名下，你写的理由会发给他。</div>
         <Input.TextArea rows={3} maxLength={200} showCount value={理由} onChange={(e) => set理由(e.target.value)} placeholder="写一句驳回理由（必填）" aria-label="驳回理由" />

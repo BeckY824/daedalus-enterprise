@@ -45,7 +45,7 @@
 .pd-as-btn { margin-top: 8px; }
 
 /* 放回公海审批页（E-612） */
-.ls-release-gap { margin-bottom: 12px; }
+.ls-release-gap { margin-bottom: var(--wmod-gap); }
 .ls-release-ops { margin-bottom: 8px; }
 .ls-release-warn { margin-top: 8px; color: var(--warning-text); }
 .ls-release-sub { display: none; }
@@ -93,9 +93,9 @@
 .cap-over-note { margin: var(--s3) 0 0; color: var(--text-muted); font-size: var(--fs-note); }
 
 /* 转让异议（12-22 第 2 阶段 A 段，/objections）：一行一条，名字长了一行省略号、悬停看全 */
-.obj-card { margin-bottom: 16px; }
+.obj-card + .obj-card { margin-top: var(--wmod-gap); }
 .obj-kind { margin-bottom: 12px; max-width: 100%; }
-@media (max-width: 767px) { .obj-kind { display: flex; } .obj-kind .ant-segmented-item { flex: 1 1 0; min-height: var(--hit-touch); } }
+@media (max-width: 767px) { .obj-kind { display: flex; } .obj-kind .ant-segmented-item { flex: 1 1 0; min-height: var(--hit-touch); display: flex; align-items: center; justify-content: center; } }
 .obj-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.15)); }
 .obj-row:last-child { border-bottom: 0; }
 .obj-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

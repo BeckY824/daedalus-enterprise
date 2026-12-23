@@ -306,3 +306,15 @@
 .home-share-confirm .sc-bar, .share-confirm-page .sc-bar { align-items: flex-start; }
 .home-share-confirm .sc-bar-text, .share-confirm-page .sc-bar-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 
+/* ---------- 圆角白块 · 乙包各页共用（T-0919）----------
+   .wmod-page 里的 DataList 手机留内边距（同项目页：一排最多两格，放得下）；卡片块里的表格不再自己画圆角和影子；
+   .wmod-ctl：这一页的小按钮、小下拉统一 32 高（只改高，左右内边距不动，操作列放得下） */
+@media (max-width: 767px) { :root:root .wmod-page .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); } }
+:root:root .wmod.ant-card .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
+@media (min-width: 768px) {
+  :root:root .wmod-ctl .ant-btn.ant-btn-sm, :root:root .wmod-ctl .ant-select.ant-select-sm { height: var(--ctl-h); min-height: var(--ctl-h); border-radius: var(--r-ctl); }
+}
+/* 手机卡片（DataList 手机卡）在白块里用浅底分开，不再描边 */
+:root:root .wmod-page .list-wmod .dl-card { border: 0; background: var(--wmod-in-bg); }
+/* 壳外的找不到页：整页灰底，说明在中间一个白块里 */
+.state-full { min-height: 100vh; display: grid; place-items: center; padding: var(--s5); box-sizing: border-box; background: var(--shell-gap-bg); }

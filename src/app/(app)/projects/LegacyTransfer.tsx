@@ -159,9 +159,9 @@ export function LegacyTransferCard({ projectId, 态, 嵌入 = false }: { project
 /** 审核页顶上「历史留存划转」一张卡（没有待审的不摆） */
 export function LegacyTransferList({ 行们 }: { 行们: 划转行[] }) {
   return (
-    <Card size="small" title="历史留存划转" className="ls-release-gap" data-testid="legacy-list">
+    <Card size="small" title="历史留存划转" className="wmod ls-release-gap" data-testid="legacy-list">
       {行们.map((r) => (
-        <div key={r.id} className="cd-cold-choice" data-testid="legacy-row">
+        <div key={r.id} className="cd-cold-choice wmod-in" data-testid="legacy-row">
           <Link className="cd-cold-choice-text" href={`/projects/${encodeURIComponent(r.projectId)}`}>{r.项目名}<LinkPending /></Link>
           <Detail x={r} />
           <ReviewButtons id={r.id} />

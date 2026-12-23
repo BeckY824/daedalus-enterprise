@@ -173,7 +173,7 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
     <>
       {!栏.管?.length && 结果句}
       {!!栏.管?.length && (
-        <Card id={栏id} title="重复咨询待补建" size="small" extra={待几条 ? <Tag color="orange">{待几条} 条待处理</Tag> : null}>
+        <Card id={栏id} title="重复咨询待补建" size="small" className="wmod" extra={待几条 ? <Tag color="orange">{待几条} 条待处理</Tag> : null}>
           <p className="ls-ld-note" title="市场同事查号码撞上同事的客户，客户负责人接不了（停用、暂停接收、到持有上限等）时没建线索，留在这里等直属上级指定：满 90 分钟没处理会再提醒并通知系统管理员；不补建要写原因；客户进了公海会自动关闭">
             市场同事交了、客户负责人接不了的咨询：点补建选一位销售接手；不补建要写原因；客户进了公海会自动关闭
           </p>
@@ -182,7 +182,7 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
         </Card>
       )}
       {栏.我交的.length > 0 && (
-        <Card id={栏.管?.length ? undefined : 栏id} title="我交的重复咨询" size="small">
+        <Card id={栏.管?.length ? undefined : 栏id} title="我交的重复咨询" size="small" className="wmod">
           <Table rowKey="键" size="small" columns={我列} dataSource={栏.我交的} pagination={false} tableLayout="fixed" scroll={{ x: 680 }} />
         </Card>
       )}

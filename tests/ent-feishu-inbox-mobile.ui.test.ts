@@ -57,7 +57,7 @@ describe("飞书消息页：手机排版", () => {
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
-  it("1280 宽：版面不变（表头在、表宽 ≥900、按钮仍是小号 <32）", async () => {
+  it("1280 宽：版面不变（表头在、表宽 ≥900、按钮 32 高，T-0919）", async () => {
     const { page } = await 开页(browser, bundle, {}, 1280);
     try {
       await page.addStyleTag({ path: path.resolve("src/app/(app)/feishu-inbox/feishu-inbox.css") });
@@ -66,7 +66,7 @@ describe("飞书消息页：手机排版", () => {
       expect(r.表头可见).toBe(true);
       expect(r.表宽).toBeGreaterThanOrEqual(900);
       expect(r.文档溢出).toBeLessThanOrEqual(0);
-      for (const h of r.按钮高) expect(h).toBeLessThan(32);
+      for (const h of r.按钮高) expect(h).toBe(32);
     } finally { await page.close(); }
   });
 });
