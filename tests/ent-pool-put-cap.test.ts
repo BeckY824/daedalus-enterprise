@@ -23,7 +23,7 @@ beforeAll(async () => {
 describe("放进公海 一次最多 500 位", () => {
   it("501 位：拒绝，中文提示带上限和这次选的数", async () => {
     const r = await 放进公海(Array.from({ length: 501 }, (_, i) => `c${i}`));
-    expect(r).toEqual({ ok: false, error: "一次最多放回公海 500 位，请分批操作（这次选了 501 位）" });
+    expect(r).toEqual({ ok: false, error: "一次最多退回公海 500 位，请分批操作（这次选了 501 位）" });
   });
   it("2000 位同样拒绝；0 位照旧空成功", async () => {
     expect((await 放进公海(Array.from({ length: 2000 }, (_, i) => `c${i}`))).ok).toBe(false);

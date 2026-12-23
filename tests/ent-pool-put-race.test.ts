@@ -161,7 +161,7 @@ describe("人工退回途中变了", () => {
     const c = await 客户(乙.id, "同时退");
     await 项目(乙.id, c, "线索");
     mocks.中间 = async () => { expect(await 退(上级, [c])).toMatchObject({ ok: true, updated: 1 }); };
-    expect(await 退(乙, [c])).toEqual({ ok: false, error: `这位${(await getBusiness()).customer}刚被放回公海了，请刷新后再看` });
+    expect(await 退(乙, [c])).toEqual({ ok: false, error: `这位${(await getBusiness()).customer}刚被退回公海了，请刷新后再看` });
     expect(await 态(c)).toMatchObject({ 池: true, 项: [{ 池: true }] });
     expect(await raw.customerOwnerLog.count({ where: { customerId: c, kind: "pool-release" } })).toBe(1);
     expect((await raw.customer.findUniqueOrThrow({ where: { id: c } })).poolReturns).toBe(1);
@@ -408,5 +408,19 @@ describe("自动进公海途中变了：跳过这位", () => {
     expect(await 态(a)).toMatchObject({ 池: true, 项: [{ 池: true }] });
     expect(await 态(c)).toEqual(归丙没动());
     expect(await raw.customerOwnerLog.count({ where: { customerId: c, kind: "pool-release" } })).toBe(0);
+  });
+});
+
+describe("框开着时客户已经走了，再点确认（T-0942）", () => {
+  it("已转给别人、自己看不到了：不算「已在公海」，回执里没有新负责人；确已被放进公海的仍算「已在公海」", async () => {
+    const 转走 = await 客户(乙.id, "转走客户"), 进了 = await 客户(乙.id, "进了客户");
+    const 选 = await 原因();
+    await raw.customer.update({ where: { id: 转走 }, data: { salesOwnerId: 丁.id } });
+    忘掉企业版范围();
+    const r = await 以(乙, () => 放进公海([转走], 选));
+    expect(r).toMatchObject({ ok: true, updated: 0, unchanged: 0 });
+    expect(JSON.stringify(r)).not.toContain(丁.name);
+    expect(await 以(乙, () => 放进公海([进了], 选))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 以(乙, () => 放进公海([进了], 选))).toMatchObject({ ok: true, updated: 0, unchanged: 1 });
   });
 });

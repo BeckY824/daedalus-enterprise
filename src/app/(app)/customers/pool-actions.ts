@@ -19,7 +19,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 放回公海 } from "@/lib/project/db";
 import { notify } from "@/lib/enterprise/notify";
-import { 能管公海, 能放回客户公海, 只读角色, 只读话of, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能恢复, 能放回客户公海, 只读角色, 只读话of, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话 } from "@/lib/enterprise/permissions";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { recordAudit } from "@/lib/audit";
@@ -134,7 +134,8 @@ async function 无效回执(无效: Set<string>, ids: string[], 动作: "分" | 
   const 序 = [...new Set(ids)].filter((x) => 无效.has(x)).map((x) => 名.get(x) ?? "（已删除）");
   return { 无效: 无效.size, 无效说明: 无效跳过话(序, 动作) };
 }
-const 无效不能领提示 = "标了无效的客户不能领取，要系统管理员先恢复";
+/** 能恢复的人（系统管理员、回收站副手）自己点「恢复」就行，不叫他去找系统管理员（T-0896） */
+const 先恢复话 = async (me: Awaited<ReturnType<typeof requireUser>>) => (能恢复(me, await 权限组织()) ? "先点「恢复」" : "要系统管理员先恢复");
 
 /** 客户放回公海时能选的退回原因（企业版字典「回收原因」，停用的不出）；别的版本 = 空，不问 */
 export async function 退回原因选项(): Promise<string[]> {
@@ -142,11 +143,11 @@ export async function 退回原因选项(): Promise<string[]> {
   return 可选项("recycle");
 }
 
-const 有订单不能放提示 = (客户: string, 订单项目: string) => `${客户}名下有没结束的订单阶段项目${订单项目 ? `（${订单项目}）` : ""}，不能放回公海`;
+const 有订单不能放提示 = (客户: string, 订单项目: string) => `${客户}名下有没结束的订单阶段项目${订单项目 ? `（${订单项目}）` : ""}，不能退回公海`;
 /** 放进公海一次最多几位（界面勾选 ≤100，留 5 倍余量；再多的 id 会把一句 where 绑过 SQLite 变量上限） */
 const 放进公海一次最多 = 500;
 
-const 交接中不能放提示 = (客户: string) => `这位${客户}正在转让交接中，先撤回交接再放回公海`;
+const 交接中不能放提示 = (客户: string) => `这位${客户}正在转让交接中，先撤回交接再退回公海`;
 
 /**
  * 放进公海：能转让这位客户的才能放（permissions.ts 能放回客户公海，P-公海-02；别人的客户你放不进去——那等于替同事把人扔了）。可批量，
@@ -178,12 +179,28 @@ async function 退回拦截<T extends { id: string; salesOwnerId: string }>(有�
   return { 订单们, 有订单, 交接中, 同事在推, 号码错, 验证中, 能放: 有权限.filter((c) => !有订单.has(c.id) && !交接中.has(c.id) && !同事在推.has(c.id) && !号码错.has(c.id) && !验证中.has(c.id)) };
 }
 
+/**
+ * 选的客户里自己已经看不到的，有几位是从自己手里进的公海（原负责人放进去后就看不到了）：这几位说「已经在公海里了」，
+ * 别的看不到的（转给同事了）不算，界面说「已经不在你名下」（T-0942）。只认自己放的 / 从自己名下进去的，不替别的客户报状态
+ */
+async function 看不到但在公海(我: string, ids: string[], 看得到: { id: string }[]): Promise<number> {
+  const 见 = new Set(看得到.map((c) => c.id));
+  const 没见 = [...new Set(ids)].filter((id) => !见.has(id)); // ≤ 放进公海一次最多
+  if (!企业版() || !没见.length) return 0;
+  return 看全部(async () => {
+    const 池 = await prisma.customerPool.findMany({ where: { customerId: { in: 没见 } }, select: { customerId: true, userId: true } });
+    if (!池.length) return 0;
+    const 从我手里 = new Set((await prisma.customerOwnerLog.findMany({ where: { customerId: { in: 池.map((x) => x.customerId) }, fromOwnerId: 我, kind: "pool-release" }, select: { customerId: true } })).map((x) => x.customerId));
+    return 池.filter((x) => x.userId === 我 || 从我手里.has(x.customerId)).length;
+  });
+}
+
 /** 放进公海的实际工作（不导出：导出的 server action 谁都能调、me 不能由前端传）。跳过限额 = 批准后照申请人再放，不再占当日额度（E-612） */
 async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, ids: string[], 原因: unknown, 跳过限额: boolean, 带判: 退回判断来源): Promise<公海结果> {
   const b = await getBusiness();
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
   // 界面一次勾 ≤100，后面 phase notIn 等句子连 id 一起绑，超过变量上限（P2029）；多的分批放
-  if (ids.length > 放进公海一次最多) return { ok: false, error: `一次最多放回公海 ${放进公海一次最多} 位，请分批操作（这次选了 ${ids.length} 位）` };
+  if (ids.length > 放进公海一次最多) return { ok: false, error: `一次最多退回公海 ${放进公海一次最多} 位，请分批操作（这次选了 ${ids.length} 位）` };
   const 虚线 = await 虚线只读挡(defaultClient, ids);
   if (虚线) return { ok: false, error: 虚线 };
   const 这些 = await prisma.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } });
@@ -215,7 +232,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
       const 名 = 有权限.length > 1 ? `「${叫(有权限.find((c) => c.id === id))}」` : "";
       return { ok: false, error: `${名}${话}` };
     }
-    return 没权限 ? { ok: false, error: `只有负责人、直属上级或总管理能把${b.customer}放回公海` } : { ok: true, updated: 0, unchanged: 已在.length, 没权限: 0 };
+    return 没权限 ? { ok: false, error: `只有负责人、直属上级或总管理能把${b.customer}退回公海` } : { ok: true, updated: 0, unchanged: 已在.length + (await 看不到但在公海(me.id, ids, 这些)), 没权限: 0 };
   }
   // 能放了才问原因：放不了的那句（虚线、没权限、已在公海）照旧先说
   const 选 = await 选的原因("recycle", 原因);
@@ -435,7 +452,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   const 无效 = await 无效的(ids);
   const 原负责人的 = 不能领.size;
   for (const id of 无效) 不能领.add(id);
-  if (不能领.size && 不能领.size === new Set(ids).size) return { ok: false, error: 原负责人的 ? 原负责人不能领回提示 : 无效.size === 不能领.size && 无效.size > 1 ? `${((await 无效回执(无效, ids, "领")).无效说明 ?? "")}；要系统管理员先恢复` : 无效不能领提示 };
+  if (不能领.size && 不能领.size === new Set(ids).size) return { ok: false, error: 原负责人的 ? 原负责人不能领回提示 : 无效.size === 不能领.size && 无效.size > 1 ? `${((await 无效回执(无效, ids, "领")).无效说明 ?? "")}；${await 先恢复话(me)}` : `标了无效的客户不能领取，${await 先恢复话(me)}` };
   // E-926 二：领取也挡公海转回冷却（P-公海-04 只认最近一次放进公海的人，A 收回→B 领→B 放回→A 就领得回；冷却按名单挡）。
   // 本人领不算上级（经上级 = false，不然公海客户没有现负责人会被当成上级放行）；回避开关关了冷却照挡（冷却自己有开关）；先回收暂停（上面自领停）、再冷却
   let 冷却话: string | null = null;
@@ -659,7 +676,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   if (冷却满) return { ok: false, error: 冷却满 };
   // 企业版：标了无效的分不出去（统一公海 P7），算「没权限」那几位
   const 无效 = await 无效的(ids);
-  if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；要系统管理员先恢复` : "标了无效的客户不能分配，要系统管理员先恢复" };
+  if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；${await 先恢复话(me)}` : `标了无效的客户不能分配，${await 先恢复话(me)}` };
   await 钉住老签约();
   // 一起勾的项目行：分配方式叫法事务外读（事务里读设置会等到超时）
   const 分项目 = 项目们.length ? { ids: 项目们, 上下文: { org, way: 企业版() ? await 分配方式叫法(0) : "", 带: 带待办勾(带待办), 查额: 企业版() && !(await 不设配额开着()) } } : undefined;
@@ -1051,7 +1068,7 @@ async function 查重领取校验挑客户(类型: string, 值: string, me: Awai
   // 打开框就说清领不了的（交的时候 查重领取 照样再判）：分配方式用不了、移交中、标了无效
   const 不行 = (await 查重领取方式问题(me, !自动分配能用())) ?? (await 移交中不能领([挑.id], "领"));
   if (不行) return { ok: false as const, error: 不行 };
-  if ((await 无效的([挑.id])).size) return { ok: false as const, error: 无效不能领提示 };
+  if ((await 无效的([挑.id])).size) return { ok: false as const, error: `标了无效的客户不能领取，${await 先恢复话(me)}` };
   return { ok: true as const, 挑, 号 };
 }
 
@@ -1129,7 +1146,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   if (!指定 && !自动分配能用()) return { ok: false, error: 请选接手人话 };
   const 不行 = (await 查重领取方式问题(me, !!指定)) ?? (await 移交中不能领([cid], "领"));
   if (不行) return { ok: false, error: 不行 };
-  if ((await 无效的([cid])).size) return { ok: false, error: 无效不能领提示 };
+  if ((await 无效的([cid])).size) return { ok: false, error: `标了无效的客户不能领取，${await 先恢复话(me)}` };
   // 对接人以这次录的为准：同名挂原人（不改原信息）、不同名在客户下新建（事务里建，挑不到人一起回滚）
   let 对接人: 认好的对接人 | null = null;
   if (新建) {
@@ -1219,7 +1236,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
         底 = await 读挑人底子(候.人们, 候.月, 候.补位);
         continue;
       }
-      if (e instanceof 查重领取作废) return { ok: false, error: (await 无效的([cid])).size ? 无效不能领提示 : e.message };
+      if (e instanceof 查重领取作废) return { ok: false, error: (await 无效的([cid])).size ? `标了无效的客户不能领取，${await 先恢复话(me)}` : e.message };
       throw e;
     }
     const 人 = await prisma.user.findUnique({ where: { id: 谁 }, select: { name: true } });
