@@ -57,6 +57,9 @@ function 记(n: number, ago: number, 改: Partial<行> = {}, 人: (string | unde
   });
   fs.appendFileSync(文件, `${行们.join("\n")}\n`);
 }
+/** 没配探活时，「系统还活着」看有没有写过记录：T0 之后第 m 分钟写一条不算报错的（T-0885） */
+const 活着 = (m: number) => 记(1, -m, { k: "info", type: "夜扫完成" }, [undefined]);
+const 配探活 = () => fs.appendFileSync(path.join(目录, ".alert-env"), "\nALERT_HEALTH_URLS=http://127.0.0.1:3010/api/health\n");
 const 跑 = (现在 = T0, 选项: Record<string, unknown> = {}) => 运行({ 目录, 现在, 取: 假取, 输出: () => {}, ...选项 }) as Promise<{ 发出: { 内容: string; 客户: boolean }[] }>;
 const 发往 = (url: string) => 调用们.filter((c) => c.url === url);
 const 文本 = (c: 调用) => c.body.content.text;
@@ -186,6 +189,8 @@ describe("去重 / 静默 / 恢复 / 限频", () => {
     记(6, 3);
     await 跑(T0);
     expect((await 跑(T0 + 20 * 分)).发出).toHaveLength(0); // 记录在 17–23 分钟前，不满 30 分钟
+    expect((await 跑(T0 + 38 * 分)).发出).toHaveLength(0); // 一条记录都没有：不知道是好了还是停了，不报
+    活着(39);
     const r = await 跑(T0 + 40 * 分);
     expect(r.发出).toHaveLength(1);
     expect(r.发出[0].内容).toContain("已恢复");
@@ -197,6 +202,7 @@ describe("去重 / 静默 / 恢复 / 限频", () => {
   it("单员工个案的恢复也只发我方", async () => {
     记(6, 3, {}, ["a"]);
     await 跑(T0);
+    活着(39);
     await 跑(T0 + 40 * 分);
     expect(发往(EVEN)).toHaveLength(0);
     expect(发往(OURS)).toHaveLength(2);
@@ -246,7 +252,7 @@ describe("心跳", () => {
 });
 
 describe("发送、dry、消息内容", () => {
-  it("发送失败（抛错 / HTTP 500 / 飞书 code≠0）不抛，状态照写（不重试）", async () => {
+  it("发送失败（抛错 / HTTP 500 / 飞书 code≠0）不抛，不记已报；通了下一轮补发（T-0885）", async () => {
     for (const 模式 of ["throw", "http500", "code"] as const) {
       目录 = path.join(根, `d${++序}`);
       fs.mkdirSync(path.join(目录, "telemetry"), { recursive: true });
@@ -255,8 +261,10 @@ describe("发送、dry、消息内容", () => {
       记(6, 3);
       await expect(跑()).resolves.toBeTruthy();
       const 状态 = JSON.parse(fs.readFileSync(path.join(目录, "alert-state.json"), "utf8"));
-      expect(Object.keys(状态.alerts)).toHaveLength(1);
-      expect((await 跑(T0 + 2 * 分)).发出).toHaveLength(0);
+      expect(Object.keys(状态.alerts)).toHaveLength(0);
+      发送模式 = "ok";
+      expect((await 跑(T0 + 2 * 分)).发出).toHaveLength(1);
+      expect((await 跑(T0 + 4 * 分)).发出).toHaveLength(0);
     }
   });
 
@@ -309,6 +317,7 @@ describe("发送、dry、消息内容", () => {
     fs.writeFileSync(path.join(目录, ".alert-env"), `ALERT_WEBHOOK_OURS=${OURS}\n`);
     记(6, 3, { route: "/nosign" });
     调用们 = [];
+    活着(69);
     await 跑(T0 + 70 * 分);
     expect(调用们[0].body.sign).toBeUndefined();
   });
@@ -529,6 +538,7 @@ describe("客户群 @ 当班负责人（ALERT_AT_EVEN）", () => {
     记(6, 3);
     await 跑();
     调用们 = [];
+    活着(44);
     await 跑(T0 + 45 * 分);
     const 恢复 = 发往(EVEN).find((c) => 文本(c).includes("[已恢复]"));
     expect(恢复 && 文本(恢复).startsWith("<at")).toBe(true);
@@ -678,10 +688,12 @@ describe("R5：夜扫任务连续失败（短板 #2）", () => {
     expect(全).toContain("指定回复提醒");
   });
 
-  it("30 分钟没再出现 → 已恢复", async () => {
+  it("只是 30 分钟没出错（没真跑成）不报已恢复；真跑成过 → 已恢复", async () => {
     记(1, 1, 夜("挂靠审批", 3), [undefined]);
     expect((await 跑()).发出).toHaveLength(1);
     调用们 = [];
+    expect((await 跑(T0 + 35 * 分)).发出).toHaveLength(0);
+    记(1, -36, { k: "info", type: "夜扫任务跑成", route: "夜扫/挂靠审批" }, [undefined]);
     const r = await 跑(T0 + 40 * 分);
     expect(r.发出.some((x) => x.内容.includes("已恢复") && x.内容.includes("夜扫任务连续失败：夜扫/挂靠审批"))).toBe(true);
   });
@@ -731,5 +743,51 @@ describe("R5：夜扫任务连续失败（短板 #2）", () => {
     expect((await 跑()).发出.some((x) => x.客户)).toBe(false);
     记(1, 2, { type: "服务端出错", name: "PrismaClientKnownRequestError", code: "P2034", src: "server", route: "/api/x" }, [undefined]);
     expect((await 跑()).发出.some((x) => x.客户)).toBe(true);
+  });
+});
+
+describe("没数据不当恢复、没发出去不记已报（T-0885）", () => {
+  const 已恢复数 = (r: { 发出: { 内容: string }[] }) => r.发出.filter((x) => x.内容.includes("已恢复") && !x.内容.includes("服务探活恢复")).length;
+
+  it("服务挂着、刚通：没有新记录也不报已恢复；一直通满 30 分钟才报", async () => {
+    配探活();
+    记(6, 3);
+    await 跑(T0);
+    健康好 = false;
+    expect(已恢复数(await 跑(T0 + 40 * 分))).toBe(0);
+    健康好 = true;
+    expect(已恢复数(await 跑(T0 + 42 * 分))).toBe(0);
+    expect(已恢复数(await 跑(T0 + 73 * 分))).toBe(1);
+  });
+
+  it("运行记录读不出来：不报已恢复", async () => {
+    配探活();
+    记(6, 3);
+    await 跑(T0);
+    fs.renameSync(path.join(目录, "telemetry"), path.join(目录, "tel-x"));
+    expect(已恢复数(await 跑(T0 + 40 * 分))).toBe(0);
+    fs.renameSync(path.join(目录, "tel-x"), path.join(目录, "telemetry"));
+    expect(已恢复数(await 跑(T0 + 42 * 分))).toBe(1);
+  });
+
+  it("只有客户群没发出去：下一轮只补客户群，我方不重复；恢复没发出去也再发", async () => {
+    let 坏: string[] = [EVEN];
+    const 取 = (async (url: string, init?: { body?: string }) => {
+      if (坏.includes(String(url))) return { ok: false, status: 500, json: async () => ({}) };
+      return 假取(url, init as RequestInit);
+    }) as unknown as typeof fetch;
+    配探活();
+    记(6, 3);
+    await 跑(T0, { 取 });
+    expect([发往(OURS).length, 发往(EVEN).length]).toEqual([1, 0]);
+    坏 = [];
+    await 跑(T0 + 2 * 分, { 取 });
+    await 跑(T0 + 4 * 分, { 取 });
+    expect([发往(OURS).length, 发往(EVEN).length]).toEqual([1, 1]);
+    坏 = [OURS, EVEN];
+    expect(已恢复数(await 跑(T0 + 40 * 分, { 取 }))).toBe(0);
+    坏 = [];
+    expect(已恢复数(await 跑(T0 + 42 * 分, { 取 }))).toBe(1);
+    expect([发往(OURS).length, 发往(EVEN).length]).toEqual([2, 2]);
   });
 });

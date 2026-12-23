@@ -59,7 +59,7 @@ import { 钟上待裁提醒, 钟上手工退回提醒 } from "@/lib/enterprise/o
 import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
 import { 处理重推请求 } from "@/lib/enterprise/feishu-repush";
 import { 钟上扫过期合并申请 } from "@/lib/enterprise/merge-request";
-import { 盯夜扫任务, 开夜扫一遍, 收夜扫一遍 } from "@/lib/telemetry/job-error";
+import { 盯夜扫任务, 记夜扫没跑, 开夜扫一遍, 收夜扫一遍 } from "@/lib/telemetry/job-error";
 import { 钟上扫过期跨并申请 } from "@/lib/enterprise/project-merge-request";
 import { 钟上余额提醒 } from "@/lib/enterprise/ai-balance-low";
 import { dayjs } from "../utils";
@@ -160,7 +160,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => 盯夜扫任务("飞书暂存清理", () => 每天清飞书暂存(现在)))
       .then(() => undefined, (e) => console.error("[飞书暂存] 清理出错，下一遍再试", e))
       // 回收站到期清理：和超时回收各管各的，一边出错不拦另一边
-      .then(() => 盯夜扫任务("回收站清理", () => (过了夜扫时刻(现在) ? 每天清一次(现在) : null)))
+      .then(() => 盯夜扫任务("回收站清理", () => (过了夜扫时刻(现在) ? 每天清一次(现在) : (记夜扫没跑("回收站清理"), null))))
       .then((清) => { r.回收站 = 清 ? Object.values(清).reduce((a, b) => a + b, 0) : 0; })
       .then(() => undefined, (e) => console.error("[回收站] 到期清理出错，隔 30 分钟再试", e))
       // 到期提醒：同样各管各的（自己不抛，这里再兜一道）

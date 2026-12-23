@@ -511,7 +511,7 @@ const g = globalThis as unknown as { __entDueScanAt?: number };
 
 /** 钟每分钟来一次，这里隔 5 分钟才真扫：计划表没有按日期的索引，别每分钟全表看一遍 */
 export async function 钟上到期提醒明细(现在: Date = new Date()): Promise<到期提醒明细> {
-  if (!过了项目起扫时刻(现在)) return 空明细();
+  if (!过了项目起扫时刻(现在)) { 记夜扫没跑("到期提醒"); return 空明细(); }
   const 隔了 = g.__entDueScanAt === undefined ? null : 现在.getTime() - g.__entDueScanAt;
   // F-062：09:00 前只扫项目下一步；上一遍是 09:00 前扫的、这一遍已过 09:00，不躲节流，别的几档照旧 09:00 准点发
   const 刚过九点 = 隔了 !== null && 过了提醒时刻(现在) && !过了提醒时刻(new Date(g.__entDueScanAt!));

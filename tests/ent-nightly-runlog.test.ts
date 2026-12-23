@@ -117,6 +117,20 @@ describe("夜扫任务出错写运行记录", () => {
     expect(出错行们().map((x) => x.n)).toEqual([1, 2, 3, 1]);
   });
 
+  it("T-0885：到点没跑不清零、不写「跑成」；连败后真跑成写一条「跑成」，之后再成功不写", async () => {
+    const { 盯夜扫任务, 记夜扫没跑 } = await import("@/lib/telemetry/job-error");
+    const 坏 = () => 盯夜扫任务("样例", () => { throw new Error("x"); }).catch(() => null);
+    const 跑成们 = () => 状态.全行.filter((x) => x.type === "夜扫任务跑成" && x.route === "夜扫/样例");
+    for (let i = 0; i < 3; i++) await 坏();
+    await 盯夜扫任务("样例", () => 记夜扫没跑("样例"));
+    expect(跑成们()).toHaveLength(0);
+    await 坏();
+    expect(出错行们().filter((x) => x.route === "夜扫/样例").map((x) => x.n)).toEqual([1, 2, 3, 4]);
+    await 盯夜扫任务("样例", () => 1);
+    await 盯夜扫任务("样例", () => 1);
+    expect(跑成们()).toHaveLength(1);
+  });
+
   it("写记录本身失败：不影响下一项任务，也不抛", async () => {
     状态.写坏 = true;
     状态.抛.set("超时回收", new Error("a"));
