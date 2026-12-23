@@ -27,8 +27,9 @@ export default async function SkillScorePage({ searchParams }: { searchParams: P
   const 本人不见上级分 = 数据.行们.some((r) => r.上级分待自评);
   const 有分 = 数据.行们.some((r) => r.上级 || r.自评);
   return (
-    <div className="ss-page">
+    <div className="ss-page wmod-page">
       <PageHead title="能力矩阵" subtitle={`${数据.月} 月 · ${数据.只看自己 || 数据.本人无分 ? "只显示你自己" : `${数据.行们.length} 位`} · ${数据.当月 ? `${谁评} · ` : ""}每项 ${分数范围.最小}–${分数范围.最大} 分${本人不见上级分 ? " · 交了自评才能看到上级的分" : 有分 ? "" : " · 这个月还没有人打分，格子是「—」"}${数据.视图中 ? " · 切换视图中，只读" : ""}`} />
+      <div className="ss-block wmod">
       <nav className="ss-month" aria-label="换月份">
         <Link href={`?m=${挪月(数据.月, -1)}`} data-testid="skill-score-prev">上个月</Link>
         {!数据.当月 && <Link href={`?m=${挪月(数据.月, 1)}`} data-testid="skill-score-next">下个月</Link>}
@@ -69,6 +70,7 @@ export default async function SkillScorePage({ searchParams }: { searchParams: P
           </table>
         </div>
       )}
+      </div>
     </div>
   );
 }

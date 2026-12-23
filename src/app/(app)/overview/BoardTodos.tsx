@@ -289,7 +289,6 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
           <div className="btodo-head-r">
             {/* T-0246：点逾期 / 今天 / 本周卡筛选后胶囊不消失（原来只在「全部待办」摆，筛了就切不回看板）：筛选中停在「列表」，点「看板」= 回到全部待办的看板 */}
             <Segmented
-              size="small"
               aria-label="看板还是列表"
               className="btodo-lay"
               // 点下去滑块先到，不等数据（数据到了样子再变过去）

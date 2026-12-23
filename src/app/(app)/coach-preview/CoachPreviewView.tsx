@@ -31,7 +31,7 @@ function BenchTab() {
         ))}
       </ul>
       {示例下属们.filter((u) => u.名 === 开).map((u) => (
-        <section key={u.名} className="cp-card" aria-label="下属详情">
+        <section key={u.名} className="cp-card cp-in wmod-in" aria-label="下属详情">
           <h3 className="cp-h">{u.名}</h3>
           <p className="cp-line"><span className="cp-meta">当前卡点</span><span className="cp-ell">{u.卡点}</span></p>
           <p className="cp-line"><span className="cp-meta">在推项目</span><span>{u.在推项目}</span></p>
@@ -53,7 +53,7 @@ function RecTab() {
       <p className="cp-meta">已加精 {精.size} 条，会出现在话术库里</p>
       <ul className="cp-list">
         {示例录音们.map((r) => (
-          <li key={r.id} className="cp-rec">
+          <li key={r.id} className="cp-rec wmod-in">
             <div className="cp-rec-main">
               <span className="cp-ell cp-name">{r.标题}</span>
               <span className="cp-meta cp-ell">{r.谁} · {r.时长} · {r.要点}</span>
@@ -83,7 +83,7 @@ function LibTab() {
       {行们.length === 0 ? <p className="cp-empty">没有匹配的话术</p> : (
         <ul className="cp-list">
           {行们.map((s) => (
-            <li key={s.id} className="cp-card">
+            <li key={s.id} className="cp-card cp-in wmod-in">
               <h3 className="cp-h cp-ell">{s.标题}</h3>
               <p className="cp-body">{s.内容}</p>
               <p className="cp-meta">{s.场景} · 来源：{s.来源}</p>
@@ -125,18 +125,18 @@ export default function CoachPreviewView() {
   const [复制, set复制] = useState<string | null>(null);
   const 文字 = 教练块们.map((b) => `${b.名}：${选[b.键] ?? "没选"}`).join("；");
   return (
-    <div className="cp-page">
+    <div className="cp-page wmod-page wmod-stack">
       <PageHead title="组织内教练（预览）" subtitle="只有样子：示例数据，不连真数据，不影响现网" />
       <div className="cp-tabs" role="tablist">
         {教练块们.map((b) => (
           <button key={b.键} type="button" role="tab" aria-selected={块 === b.键} className={`cp-tab${块 === b.键 ? " on" : ""}`} onClick={() => set块(b.键)}>{b.名}</button>
         ))}
       </div>
-      <div className="cp-panel" role="tabpanel">
+      <div className="cp-panel wmod wmod-pad" role="tabpanel">
         <p className="cp-meta">{教练块们.find((b) => b.键 === 块)?.说明}</p>
         {块 === "bench" ? <BenchTab /> : 块 === "rec" ? <RecTab /> : 块 === "lib" ? <LibTab /> : <MatrixTab />}
       </div>
-      <section className="cp-card cp-pick" aria-label="我的选择">
+      <section className="cp-card cp-pick wmod wmod-pad" aria-label="我的选择">
         <h3 className="cp-h">这块要不要做</h3>
         {教练块们.map((b) => (
           <div key={b.键} className="cp-line">

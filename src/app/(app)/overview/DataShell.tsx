@@ -113,7 +113,7 @@ export default function DataShell({
   /** 卡点页签不跟人员选择（page.tsx 卡点分支）：人员那一行照摆、只是点不了。按乐观的页签算，点下去就变淡，不等服务端 */
   const 人不适用 = 显签 === "block";
   const 视图条 = (
-    <div className="data-shell-bar">
+    <div className="data-shell-bar wmod wmod-bar">
       {/* 换到别的视图把 from / to 一起去掉；选「自定义」只写 view，那一段服务端落到本月 */}
       <Segmented value={显视图} onChange={(v) => 改({ view: String(v), from: undefined, to: undefined })} options={[...视图们]} />
       {显视图 === "自定义" && (
@@ -179,7 +179,7 @@ export default function DataShell({
             tabBarExtraContent={选人 ? {
               right: 人不适用 ? null : (
                 <>
-                  <div className="data-shell-bar-who data-shell-who-inline">{我的团队()}{人下拉()}</div>
+                  <div className="data-shell-bar-who data-shell-who-inline wmod-gapbar">{我的团队()}{人下拉()}</div>
                   <Button className="data-shell-who-btn" onClick={() => set看谁开(true)}>
                     {显人 === "" ? "全部成员" : 显人 === 选人.我 ? "我的" : 选人.选项.find((o) => o.value === 显人)?.label ?? "看谁"} <DownOutlined />
                   </Button>
@@ -200,7 +200,7 @@ export default function DataShell({
             </Drawer>
           )}
           {/* K2-5：换页签 / 换筛选 / 换人一样处理——旧内容留在原地变淡（opacity 过渡用 --t），数据到了再替换，不出骨架、不闪白 */}
-          <div className={`data-shell-body${切着 ? " data-shell-pending" : ""}`} aria-busy={切着 || undefined}>
+          <div className={`data-shell-body wmod-page${切着 ? " data-shell-pending" : ""}`} aria-busy={切着 || undefined}>
             {页签 === "data" && 视图条}
             {children}
           </div>

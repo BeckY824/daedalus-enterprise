@@ -54,7 +54,8 @@ export default function SlotSkeleton() {
   if (槽 === "modal") return null;
   if (槽 === "pane") return 客户详情.test(p) ? <CustomerRosterSkeleton /> : 项目详情.test(p) ? <CustomerRosterSkeleton 项目 /> : p === "/dashboard" && 有AI ? <ChatPaneSkeleton /> : null;
   if (客户详情.test(p)) return <CustomerDetailSkeleton />;
-  return <PageSkeleton />;
+  // 设置页还是白底，别的页都是灰底白块（T-0919）：骨架先摆成一样的，正文到了不换底
+  return <PageSkeleton 灰底={!p.startsWith("/settings")} />;
 }
 
 /**
@@ -62,20 +63,21 @@ export default function SlotSkeleton() {
  * 页面在这之前就好了的话，人一眼都看不见它；快的页面闪一下灰块，
  * 比多等那 180ms 更像是出了问题。
  */
-function PageSkeleton() {
+function PageSkeleton({ 灰底 }: { 灰底: boolean }) {
+  const 块 = 灰底 ? "wmod" : undefined;
   return (
-    <div className="app-loading slot-skel" data-testid="page-skeleton">
+    <div className={`app-loading slot-skel${灰底 ? " wmod-page" : ""}`} data-testid="page-skeleton">
       <Skeleton active paragraph={{ rows: 1 }} className="slot-skel-title" />
       <Row gutter={[16, 16]}>
         {[0, 1, 2, 3].map((i) => (
           <Col xs={24} sm={12} xl={6} key={i}>
-            <Card>
+            <Card className={块}>
               <Skeleton active paragraph={{ rows: 1 }} />
             </Card>
           </Col>
         ))}
         <Col span={24}>
-          <Card>
+          <Card className={块}>
             <Skeleton active paragraph={{ rows: 8 }} />
           </Card>
         </Col>

@@ -66,11 +66,11 @@ const 量 = (page: Page, sel: string) => page.$$eval(sel, (els) => els.map((e) =
 }));
 
 for (const w of [1440, 1280, 1024, 390]) {
-  it(`T-0236 渠道页各卡无硬边、柔影、14px 圆角（${w}）`, async () => {
+  it(`T-0236 渠道页各卡无硬边、无阴影（T-0919）、14px 圆角（${w}）`, async () => {
     const page = await open(w, "__dash");
     const 卡 = await 量(page, ".chan-dash-cell");
     expect(卡.length).toBeGreaterThanOrEqual(4);
-    for (const c of 卡) { expect(c.边).toBe(0); expect(c.影).not.toBe("none"); expect(c.圆).toBe(14); }
+    for (const c of 卡) { expect(c.边).toBe(0); expect(c.影).toBe("none"); expect(c.圆).toBe(14); }
     await page.close();
   });
   it(`T-0240 漏斗各行进度条左右端对齐（${w}）`, async () => {

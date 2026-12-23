@@ -12,7 +12,7 @@ describe("白色模块样式", () => {
     expect(段).toMatch(/:is\(\.wmod, \.rec-page \.rec-card, \.rec-page \.ant-card, \.proj-wrap \.ant-card\) \{ background: var\(--shell-card-bg\); border: 0; border-radius: var\(--r-pop\); box-shadow: none; \}/);
   });
   it("外层底色 = 导航底色（--shell-gap-bg，左栏 --shell-rail-bg 同它）", () => {
-    expect(段).toMatch(/\.shell:has\(:is\(\.rec-page, \.list-wmod\)\) \{ background: var\(--shell-gap-bg\); \}/);
+    expect(段).toMatch(/\.shell:has\(:is\(\.rec-page, \.list-wmod, \.wmod-page\)\) \{ background: var\(--shell-gap-bg\); \}/);
     expect(css).toMatch(/--shell-rail-bg: var\(--shell-gap-bg\)/);
   });
   it("块内标题和内容之间、块与块之间不画线", () => {

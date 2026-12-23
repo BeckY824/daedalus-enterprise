@@ -71,7 +71,8 @@ export default function ScriptLibraryView({
         subtitle="按场景查好用的话术，新人也能直接照着说"
         extra={能写 ? <Button type="primary" onClick={() => 设编({ id: null, title: "", body: "", sceneId: null, bizLine: 默认业务线 })} data-testid="slib-new">新建话术</Button> : undefined}
       />
-      <div className="slib-tools">
+      <div className="slib-block wmod">
+      <div className="slib-tools list-bar">
         <ListSearch value={搜} onChange={设搜} onSearch={(v) => 去(v, 条件.scene)} placeholder="搜标题或正文" />
         <Select
           value={条件.scene || ""} onChange={(v) => 去(搜, v)} disabled={忙} aria-label="按场景筛选" data-testid="slib-scene-filter"
@@ -96,6 +97,7 @@ export default function ScriptLibraryView({
           ))}
         </div>
       )}
+      </div>
 
       <Modal open={!!看} title={看?.title} onCancel={() => 设看(null)} destroyOnHidden
         footer={看 ? [

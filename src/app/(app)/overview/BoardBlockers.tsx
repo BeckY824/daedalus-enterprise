@@ -155,6 +155,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
 
   return (
     <div className={`rbk${换着 ? " is-pending" : ""}`} aria-busy={换着 || undefined}>
+      <div className="rbk-bar wmod wmod-bar">
       <div className="rbk-filter" role="group" aria-label="卡点筛选">
         <Segmented
           className="rbk-scope"
@@ -165,6 +166,18 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
         />
         <div className="rbk-sels">{下拉们}</div>
         {有筛 && <Button type="text" className="rbk-reset" onClick={重置}>重置</Button>}
+      </div>
+      {!(一条没有 && !有筛) && (
+          <div className="rbk-viewbar">
+            <Segmented
+              className="rbk-view"
+              aria-label="卡点视图"
+              value={列表视图 ? "list" : "board"}
+              onChange={(v) => 换视图(String(v))}
+              options={[{ value: "board", label: "看板" }, { value: "list", label: "列表" }]}
+            />
+          </div>
+      )}
       </div>
 
       {一条没有 && !有筛 ? (
@@ -219,16 +232,6 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
               </div>
             </div>
           </section>
-
-          <div className="rbk-viewbar">
-            <Segmented
-              className="rbk-view"
-              aria-label="卡点视图"
-              value={列表视图 ? "list" : "board"}
-              onChange={(v) => 换视图(String(v))}
-              options={[{ value: "board", label: "看板" }, { value: "list", label: "列表" }]}
-            />
-          </div>
 
           {列表视图 ? (
             <section className="rbk-card rbk-list-card" aria-label="卡点列表">

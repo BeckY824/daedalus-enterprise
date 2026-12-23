@@ -37,7 +37,7 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
   const 加精开 = 录音加精开着();
   if (只待确认 || (加精开 && sp.tab === "pending")) {
     const 场景们 = await 读场景(false);
-    return (<>{进库 && <StarTabs 当前="pending" />}<StarPending 场景们={场景们} 视图中={!!me.视图由} /></>);
+    return (<div className="wmod-page">{进库 && <StarTabs 当前="pending" />}<StarPending 场景们={场景们} 视图中={!!me.视图由} /></div>);
   }
   const q = (sp.q ?? "").slice(0, 100);
   const scene = sp.scene ?? "";
@@ -53,7 +53,7 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
   const 看名单 = !视图中 && 能改后台设置(me, org);
   const 名单 = 看名单 ? await 读话术库角色() : [];
   return (
-    <>
+    <div className="wmod-page">
     {看名单 ? <ScriptRolesCard 可选={话术库可选角色.map((k) => ({ 键: k, 名: 角色名[k] }))} 当前={[...名单]} /> : null}
     {加精开 && <StarTabs 当前="library" />}
     <ScriptLibraryView
@@ -64,6 +64,6 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
       默认业务线={我的业务线(me, org)}
       能管场景={!视图中 && 能管场景(me, org)}
     />
-    </>
+    </div>
   );
 }
