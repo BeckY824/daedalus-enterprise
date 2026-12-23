@@ -20,9 +20,11 @@ import { 加天 } from "@/lib/enterprise/tri-state";
 import { 开驻场暂缓, 撤驻场暂缓, 预览填错撤销 } from "@/lib/enterprise/tri-state-onsite";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { beijingDay } from "@/lib/business-clock";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 describe("驻场暂缓 · 填错了，转走的客户", () => {
-  const 今天 = beijingDay(new Date());
+  const 今 = 北京时刻("2001-01-03 11:00"); // 注入的时钟
+  const 今天 = beijingDay(今);
   const 日 = (n: number) => 加天(今天, n);
   const 时 = (n: number) => new Date(`${日(n)}T10:00:00+08:00`);
   let 甲: string, 乙: string, 丙: string, 管: { id: string; name: string };
@@ -36,6 +38,7 @@ describe("驻场暂缓 · 填错了，转走的客户", () => {
   const 快进 = () => prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "tri-onsite-wrong" } } });
 
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(今);
     vi.stubEnv("CRM_ENTERPRISE", "1");
     await resetDb();
     invalidateSettingsCache();
@@ -44,7 +47,7 @@ describe("驻场暂缓 · 填错了，转走的客户", () => {
     管 = { id: 甲, name: "甲" };
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 日(-300) }, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } });
   });
-  afterEach(async () => { await 等通知推完(); vi.unstubAllEnvs(); });
+  afterEach(async () => { await 等通知推完(); vi.useRealTimers(); vi.unstubAllEnvs(); });
   afterAll(async () => { await prisma.$disconnect(); });
 
   it("第 10 天不归零转给丙、第 13 天选填错：算进位数，丙只收到自己那位，钟当场重算", async () => {
