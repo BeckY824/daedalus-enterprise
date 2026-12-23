@@ -64,9 +64,9 @@ describe("迁移导入 / 同步的报告", () => {
       联系人表([["P2", "C2", "蓝鲸小铺", "13900000202"], ["P4", "C4", "巩经理", "13900000204"]]),
     ]);
     expect(待核.map((p) => [p.外部ID, p.级别, p.行号])).toEqual([["C1", "提醒", 2], ["C2", "提醒", 3], ["C3", "提醒", 4], ["C7", "提醒", 8]]);
-    expect(待核[0].说明).toBe("「巩总」是对个人的称呼，不能当客户名称。请改成单位名称；个体户请在名字后加「个体户」；不知道全称请写「城市＋招牌名」，什么都不知道写「名称待补」。已照常导入，请导完再改。");
+    expect(待核[0].说明).toBe("「巩总」是对个人的称呼，不能当客户名称。请改成单位名称；个体户请在名字后加「个体户」；不知道全称请写「城市＋招牌名」，什么都不知道写「名称待补」。名字会照常导入，请导完再改。");
     expect(待核[1].说明).toContain("客户名称和联系人姓名一样");
-    expect(待核[2].说明).toBe("「佘园园」看着像人名或带了联系人称呼。客户名称请写单位。已照常导入，确实是单位名称的不用改。");
+    expect(待核[2].说明).toBe("「佘园园」看着像人名或带了联系人称呼。客户名称请写单位。名字会照常导入，确实是单位名称的不用改。");
     expect(待核[3].说明).toMatch(/^客户简称：「巩总」/);
     expect(报告.问题分类).toContainEqual({ 实体: "customer", 级别: "提醒", 类别: "名称待核", 数: 4 });
     expect(r).toMatchObject({ 失败: 0 });
@@ -105,6 +105,26 @@ describe("迁移导入 / 同步的报告", () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
     const { 报告 } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [客户表([["C1", "巩总", "", "13900000101", 我.name]])], 建议器: null });
     expect(报告.问题.some((p) => p.类别 === "名称待核")).toBe(false);
+  });
+});
+
+describe("查操作日志出错", () => {
+  const 坏日志 = () => {
+    const 静 = vi.spyOn(console, "error").mockImplementation(() => {});
+    const 查 = vi.spyOn(prisma.auditLog, "findMany").mockImplementation((() => Promise.reject(new Error("库忙"))) as never);
+    return () => { 查.mockRestore(); 静.mockRestore(); };
+  };
+  it("迁移导入：不列名称待核，照常落库", async () => {
+    const 还原 = 坏日志();
+    const { 待核 } = await 导([客户表([["C3", "佘园园", "", "13900000103", 我.name]])]).finally(还原);
+    expect(待核).toEqual([]);
+    expect(await prisma.customer.count()).toBe(1);
+  });
+  it("客户页导入：照常回新建几位和批次号，当没人确认过、照列", async () => {
+    const 头 = ["客户名称", "联系人", "手机号"];
+    const 还原 = 坏日志();
+    const r = await 分段导入({ 表头: 头, 数据: [["佘园园", "", "13900000103"]], 映射: 猜列(头, 字段表(await getBusiness(), true)), 重复行: "跳过" }, "表.xlsx", { 起: 0 }).finally(还原);
+    expect(r).toMatchObject({ ok: true, 新建: 1, 名称待核: [{ 行号: 2 }] });
   });
 });
 
