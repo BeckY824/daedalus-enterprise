@@ -184,7 +184,7 @@ describe.each(["customer", "project"] as const)("T-0945 上级代退挂审批（
     const id = await 备(kind);
     const 号 = await 挂(上级, kind, id);
     if (kind === "customer") await raw.customerPool.create({ data: { customerId: id, userId: 上级.id, reason: "手动" } });
-    else await raw.project.update({ where: { id }, data: { pooledAt: new Date() } });
+    else await raw.project.update({ where: { id }, data: { pooledAt: new Date(0) } });
     expect(await 清(号)).toBe("已作废|已不在原负责人名下");
   });
 });
