@@ -312,7 +312,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
         : await 调("/api/coach-rec/start", { projectId, sourceKind: fs ? "飞书原生录" : "网页录", 令牌 }).catch(() => null);
       if (!r) 留号.current = { 条, 令牌 }; // 网络没回应（不是服务端拒）：这个号可能已被服务端记下，下一次按下沿用
       if (!r?.ok) {
-        const 这 = 这次.current;
+        const 这 = 本次 as 一次 | null; // 不用 这次.current：先停下的（没录到声音）那里已经清空，真原因会丢
         if (这) 这.失败话 = r ? 话(r, "没开始录，请重试") : "网络断了，没开始录，请重试";
         void 收尾("取消");
         return null;
