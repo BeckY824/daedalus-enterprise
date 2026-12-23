@@ -396,31 +396,29 @@ const 够长 = (k: string) => k.length >= 2;
 type 名查重行 = { id: string; name: string; shortName: string | null; customerNo: number | null; school: string | null; salesOwnerId: string | null; inPool: boolean };
 type 名库 = Pick<typeof prisma, "$queryRawUnsafe" | "customer">;
 
+/** 名键里没有汉字的：原名带汉字的必不同（名键不动汉字）；原名全是可见 ASCII 的，去空格转小写就是名键，直接比；其余（全角、é 这类）都取回内存里比 */
+const 无汉字名SQL = (列: string) => `(${列} NOT GLOB '*[一-鿿]*' AND (${列} GLOB '*[^ -~]*' OR lower(replace(${列}, ' ', '')) = ?))`;
+
 /**
  * 同名要比的客户：全公司在用的（含公海、没负责人的；回收站的不算），按建档先后（同一刻按 id）。T-0704 起公海也算：同名一律不能新建。
  * 原来整批 1.9 万位经 Prisma 取回来在内存里比名键（单人 70 ms，11-14）；现在先在库里用 名键必含字 筛（名键对上的原名一定含这几个字，见 search-keyword.ts），
- * 只取回几位，再在内存里照旧比名键——结果一样，顺序一样。名键（或公司名键）够长却挑不出这种字（全是字母数字的名字）时照旧整批取。
+ * 只取回几位，再在内存里照旧比名键——结果一样，顺序一样。挑不出这种字的（全是字母数字的名字）按 无汉字名SQL 筛（T-0963，原来整批取回）。
  * db 可传事务（建档那一步在事务里复查同名用，只读，不写台账）
  */
 async function 名查重候选(db: 名库, 名k: string, 公k: string): Promise<名查重行[]> {
-  const 名字 = 够长(名k) ? 名键必含字(名k) : [];
-  const 公字 = 够长(公k) ? 名键必含字(公k) : [];
-  if ((够长(名k) && !名字.length) || (够长(公k) && !公字.length)) {
-    const 全 = await 看全部(() => db.customer.findMany({
-      select: { id: true, name: true, shortName: true, customerNo: true, school: true, salesOwnerId: true, pool: { select: { customerId: true } } },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    }));
-    return 全.map(({ pool, ...c }) => ({ ...c, inPool: !!pool }));
+  const 或: string[] = [], 参: string[] = [];
+  for (const [列, k] of [['c."name"', 名k], ['c."school"', 公k]] as const) {
+    if (!够长(k)) continue;
+    const 字 = 名键必含字(k);
+    或.push(字.length ? `(${字.map(() => `instr(${列}, ?) > 0`).join(" AND ")})` : 无汉字名SQL(列));
+    参.push(...(字.length ? 字 : [k]));
   }
-  const 或: string[] = [];
-  if (名字.length) 或.push(`(${名字.map(() => `instr(c."name", ?) > 0`).join(" AND ")})`);
-  if (公字.length) 或.push(`(${公字.map(() => `instr(c."school", ?) > 0`).join(" AND ")})`);
   // NOT INDEXED：顺表扫一遍（7 ms）；没统计信息的 SQLite 会挑 deletedAt / createdAt 索引逐行回表（26 ms）。命中的几位再排序
   // 裸 SQL 不过软删扩展，自己带 deletedAt IS NULL（同 看全部 + 扩展的口径：没删）；公海那一行用 EXISTS 带出来
   // 简称、客户编号一起取（11-19 客户名称选填）：提示里叫 全称或显名，对方没全称时兜得到；编号裸 SQL 可能回 BigInt，转成数
   const 行 = await db.$queryRawUnsafe<(Omit<名查重行, "customerNo" | "inPool"> & { customerNo: number | bigint | null; inPool: number | bigint | boolean })[]>(
     `SELECT c.id, c."name", c."shortName", c."customerNo", c."school", c."salesOwnerId", EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id) AS "inPool" FROM "Customer" c NOT INDEXED WHERE (${或.join(" OR ")}) AND c."deletedAt" IS NULL ORDER BY c."createdAt" ASC, c.id ASC`,
-    ...名字, ...公字,
+    ...参,
   );
   return 行.map((r) => ({ ...r, customerNo: r.customerNo == null ? null : Number(r.customerNo), inPool: Number(r.inPool) === 1 || r.inPool === true }));
 }

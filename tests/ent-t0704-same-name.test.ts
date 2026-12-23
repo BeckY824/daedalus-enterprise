@@ -24,7 +24,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
-import { 客户名查重, 名撞说法 } from "@/lib/enterprise/dupe-ledger";
+import { 同名客户们, 客户名查重, 名撞说法 } from "@/lib/enterprise/dupe-ledger";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 
@@ -163,5 +163,25 @@ describe("T-0704 ③ 并发：两人同时建同名，只有一位建成", () =>
     const 被拦 = [a, b].find((x) => !x.ok);
     expect(被拦 && !被拦.ok && 被拦.撞号).toBeTruthy();
     expect(await prisma.customer.count({ where: { name: 名 } })).toBe(1);
+  });
+});
+
+describe("T-0963 名里没有汉字的：库里先筛，和整批取回比名键结果一样", () => {
+  const 位 = (name: string, 多: { school?: string; deletedAt?: Date } = {}) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: "ns1", ...多 } });
+  it("空格、制表符、大小写、全角、é、开尔文号都认；多一个字、带汉字、已删的不认；公海标记照带", async () => {
+    const 认 = [];
+    for (const n of ["Acme Trading 9", "ACME\tTRADING9", "ＡＣＭＥ　Ｔrading９"]) 认.push((await 位(n)).id);
+    for (const n of ["Acme Trading 99", "Acme Trading 9 编的"]) await 位(n);
+    await 位("acme trading9", { deletedAt: new Date(0) });
+    await 进公海(认[1]);
+    const 们 = await 同名客户们(prisma, "acme trading 9");
+    expect(们.map((c) => c.id).sort()).toEqual([...认].sort());
+    expect(们.filter((c) => c.inPool).map((c) => c.id)).toEqual([认[1]]);
+    const 开 = await 位("\u212Aova Été");
+    expect((await 同名客户们(prisma, "kova été")).map((c) => c.id)).toEqual([开.id]);
+  });
+  it("公司名没汉字、客户名有汉字：两边各按各的筛", async () => {
+    const 甲 = await 位("编的客户甲", { school: "Foo Ltd" }), 乙 = await 位("编的客户乙");
+    expect((await 同名客户们(prisma, "编的客户乙", "foo LTD")).map((c) => [c.id, c.按]).sort()).toEqual([[甲.id, "公司名"], [乙.id, "客户名"]].sort());
   });
 });
