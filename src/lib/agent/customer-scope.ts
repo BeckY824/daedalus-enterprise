@@ -16,6 +16,7 @@ import { 不含已隐藏句 } from "../enterprise/history-hide-text";
 import { 时间 } from "./follow-mine";
 import { 统计起算客户条件 } from "../enterprise/stats-start";
 import type { ToolContext } from "./tool-context";
+import { 公海页位数 } from "./pool-page-scope";
 
 const 不只本人 = /我们|咱们|团队|下属|手下|同事|部门|小组|我这?组|大家|别人|他人|其他人|所有人|全公司|公司|公海|每个|各|谁|看得?[到见]|能看|可见|权限|排名|对比|相比|建的|建档|创建|录的|录入|导入/;
 const 我负责 = { 条件: (我: string) => ({ salesOwnerId: 我, pool: { is: null } }) satisfies Prisma.CustomerWhereInput };
@@ -46,11 +47,12 @@ export async function 客户数口径(ctx: Pick<ToolContext, "userId" | "问题"
   const [起算, 非别线, 隐] = await Promise.all([统计起算客户条件(), 非别线公海客户条件(ctx.userId), 页面条件 ? null : 隐藏历史客户条件()]);
   const 数 = (...x: Prisma.CustomerWhereInput[]) => prisma.customer.count({ where: { AND: [dateWhere("createdAt", spec), ...(页面条件 ? [页面条件] : []), ...(起算 ? [起算] : []), ...x] } });
   const 在公海 = [{ pool: { isNot: null } }, ...(非别线 ? [非别线] : [])];
+  const 公页 = /公海/.test(ctx.问题 ?? "") && !页面条件 && !spec.from && !spec.to && ctx.b.projectMode ? await 公海页位数(ctx) : null; // 问的是公海、没带条件：公海那格直接用公海页的数（T-0966）；没问公海的不多读一次公海页
   const [我的, 同事, 公海, 隐藏数] = await Promise.all([
     数(我负责.条件(ctx.userId)),
     数({ pool: { is: null }, salesOwnerId: { not: ctx.userId } }),
-    数(...在公海, ...(隐 ? [{ NOT: 隐 }] : [])),
-    隐 ? 数(...在公海, 隐) : 0,
+    公页 ? 公页.客户 : 数(...在公海, ...(隐 ? [{ NOT: 隐 }] : [])),
+    公页 ? 公页.隐藏数 : 隐 ? 数(...在公海, 隐) : 0,
   ]);
   const 只我 = !页面条件 && 问的是我的客户(ctx.问题, ctx.b.customer);
   const 公海注 = [非别线 ? "不含别的业务线在公海的客户" : "", 不含已隐藏句(隐藏数)].filter(Boolean).join("、");
@@ -61,9 +63,11 @@ export async function 客户数口径(ctx: Pick<ToolContext, "userId" | "问题"
       客户口径: (只我
         ? "rows 只算我负责的客户，不含公海和同事负责的，和客户列表里「我的客户」同一个范围。别的归属的数在「按归属」里，提到时要分开说"
         : "rows 是我看得到的全部客户，含同事负责的和公海里的，不能说成「我负责的」或「我的客户」。问自己有多少位时答「按归属」里 我负责的 那个数")
-        + (公海注 ? `。「按归属」的公海同公海页（${公海注}），几格相加可以和 rows 不等；提到公海时用这个数，并照写不含哪些` : ""),
+        + (公海注 ? `。「按归属」的公海同公海页（${公海注}），几格相加可以和 rows 不等；提到公海时用这个数，并照写不含哪些` : "")
+        + (公页?.话 ? `。问公海有多少客户时答：客户 ${公页.客户} 位${公页.话}` : "")
+        + (公页 && 起算 ? "。公海那格同公海页，不按数据核算起始日截" : ""),
     },
-    话: 只我 ? "（只算我负责的，不含公海）" : "（看得到的全部，含同事负责的和公海）",
+    话: 只我 ? "（只算我负责的，不含公海）" : `（看得到的全部，含同事负责的和公海${公页 && 起算 ? `；公海按公海页是 ${公页.客户} 位，不按核算起始日截` : ""}）`,
   };
 }
 
