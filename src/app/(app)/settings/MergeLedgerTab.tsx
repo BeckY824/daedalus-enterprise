@@ -135,8 +135,8 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
         type="info"
         showIcon
         className="ml-tip"
-        title="项目合并、公海客户合并一单一行，只读"
-        description="每周一拿它和财务开票清单对一遍：开票自查勾错的，30 天内到被并项目详情里撤回（点项目名在新标签页打开）；公海客户合并到留下那家客户详情的历史变更里撤回。只有系统管理员看得到。"
+        title="项目合并、公海客户合并一单一行，只读，只有系统管理员看得到"
+        description="每周一和财务开票清单对一遍。开票自查勾错的，30 天内到被并项目详情里撤回；公海客户合并，到留下那家客户详情的历史变更里撤回。"
       />
       <div className="ml-bar">
         <DatePicker.RangePicker data-set-id="merges.range"

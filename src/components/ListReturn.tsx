@@ -6,7 +6,7 @@
  *     从详情页（或浏览器后退）回到记住的那个地址时滚回去。列表页本身一行不改
  *   - useRailHref：左栏 / 手机底栏一项的链接：从别的项点过来回这一项上次停的那页；在记录页里点回它的最外层（在列表上点照旧回第 1 页、清筛选）
  *   - useNavOwner：记录页归哪一项（从公海点进去的亮公海）
- * 详情页页头那颗「← 回到客户列表（第 N 页）」在 components/BackToList.tsx（不读地址栏，详情页不用多拉 useSearchParams）
+ * 详情页页头那颗「← 返回客户列表（第 N 页）」在 components/BackToList.tsx（不读地址栏，详情页不用多拉 useSearchParams）
  */
 import { useEffect, useRef, useMemo, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";

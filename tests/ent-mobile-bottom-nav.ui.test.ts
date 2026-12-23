@@ -211,3 +211,31 @@ describe("手机底部导航", () => {
     } finally { await page.context().close(); }
   }, 30_000);
 });
+
+/* T-0912：设置页的页签条、「有没保存的」提示条在手机上吸在顶栏底下，不被它盖住；电脑没有顶栏，提示条照旧吸在顶上 */
+it("设置页吸顶让开手机顶栏：390 页签条贴着顶栏、提示条贴着页签条；1440 位置不变", async () => {
+  for (const 宽 of [390, 1440]) {
+    const { page } = await 开(宽, false, "/settings");
+    try {
+      await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings.css") });
+      const r = await page.evaluate(async () => {
+        const 装 = document.getElementById("末行")!.parentElement!;
+        装.innerHTML = `<div class="set"><nav class="set-nav"><button class="set-nav-i"><b>我的</b></button></nav><div class="set-body"><div class="set-leave">还没保存</div><div style="height:3000px"></div></div></div>`;
+        window.scrollTo(0, 900);
+        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        const 盒 = (q: string) => { const b = document.querySelector(q)?.getBoundingClientRect(); return b ? { 上: b.top, 下: b.bottom } : null; };
+        return { 滚: scrollY, 顶栏: 盒(".m-top"), 条: 盒(".set-nav")!, 提示: 盒(".set-leave")! };
+      });
+      expect(r.滚).toBe(900);
+      if (宽 === 390) {
+        expect(r.顶栏).toEqual({ 上: 0, 下: 48 });
+        expect(r.条.上).toBe(48);
+        expect(r.提示.上).toBe(r.条.下);
+      } else {
+        expect(r.顶栏).toBeNull();
+        expect(r.条.上).toBe(16);
+        expect(r.提示.上).toBe(0);
+      }
+    } finally { await page.context().close(); }
+  }
+}, 30_000);

@@ -1407,11 +1407,13 @@ export default function RecordView({
         </div>
       )}
       {/*
-        「← 回到客户列表（第 N 页）」（员工反馈 1A，11-16）：原来按设计稿 12/PAGE「切人不再返回列表」不摆，靠窄名单换人；
+        「← 返回客户列表（第 N 页）」（员工反馈 1A，11-16）：原来按设计稿 12/PAGE「切人不再返回列表」不摆，靠窄名单换人；
         员工是按列表一页一页盘点的，窄名单（最近跟进 50 位）不是那一页。回的是进来前那张列表的原地址（筛选、页码、页签），
         滚动位置由外壳滚回去（components/ListReturn.tsx）。单占一行在页头上面，不和名字、右上角按钮抢宽度
       */}
       <div className="back-to-list-row">
+        {/* 名单不在时（窗口太窄收成抽屉，或者人自己点了收起），返回行最左边补一颗侧栏图标把它叫回来（components/PaneToggle.tsx） */}
+        <PaneToggle 栏="roster" 位置="主区" />
         <BackToList />
         {/* 打开的是已并入那家的旧链接（?merged=B）：一句淡字摆在这一行右端，不另占一行、不推版面；能关 */}
         {并入话 && !并入话关了 && (
@@ -1434,8 +1436,6 @@ export default function RecordView({
         {换人箭头}
       </div>
       <div className="rec-head">
-        {/* 名单不在时（窗口太窄收成抽屉，或者人自己点了收起），最左边补一颗侧栏图标把它叫回来（components/PaneToggle.tsx） */}
-        <PaneToggle 栏="roster" 位置="主区" />
         {/* 头像圆片 + 名字 + 星（2026-10-02 照毛玻璃原型）：一眼认出这是谁，星是「放到左栏，下次一点就到」 */}
         <span className="rec-head-av" aria-hidden="true" style={{ background: avatarColor(叫这位), color: AVATAR_TEXT }}>
           {initial(叫这位)}

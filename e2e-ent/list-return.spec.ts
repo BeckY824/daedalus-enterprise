@@ -3,9 +3,9 @@ import { PrismaClient } from "../src/generated/prisma";
 import { ENT_DB, 账号, 读种子, type 种子 } from "./global-setup";
 
 /**
- * 列表记住位置 + 详情页「回到列表」（员工反馈 1A，components/ListReturn.tsx、lib/list-return.ts）。
+ * 列表记住位置 + 详情页「返回列表」（员工反馈 1A，components/ListReturn.tsx、lib/list-return.ts）。
  * 员工从客户列表 / 公海 / 项目看板点进详情再回来，筛选、排序、页码、滚动位置都没了：
- *   - 详情页页头上面一行「← 回到客户列表（第 N 页）」，回的是进来前的原地址，滚回原来的位置
+ *   - 详情页页头上面一行「← 返回客户列表（第 N 页）」，回的是进来前的原地址，滚回原来的位置
  *   - 浏览器后退一样滚回去；从详情页点左栏「客户」「公海」也回记住的那一屏；在列表上点左栏照旧回第 1 页
  *   - Windows 常见的 1024 / 1280 / 1366 宽，超长公司名：那一行不撑横滚、点得到它自己
  * 人用老板（看得到全部）；客户、公海客户、项目在这份里现造（和别的几份共库、串行，名字带后缀互不干扰）。
@@ -67,7 +67,7 @@ async function 登录(page: Page, 谁: keyof typeof 账号) {
 }
 
 // 只在 main 里找：整页打开（page.goto）时 React 流式渲染先把整页放在 body 末尾的 <div hidden id="S:1"> 里、再换进 main，
-// 那一下页面上有两个「回到列表」，不限 main 的话严格模式直接报「解析到 2 个」（本地复跑见过）
+// 那一下页面上有两个「返回列表」，不限 main 的话严格模式直接报「解析到 2 个」（本地复跑见过）
 const 回列表 = (page: Page) => page.getByRole("main").getByTestId("back-to-list");
 const 当前地址 = (page: Page) => page.evaluate(() => location.pathname + location.search);
 const 滚到 = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
@@ -92,7 +92,7 @@ async function 筛选框里有(page: Page, 词: string) {
   await expect.poll(() => page.evaluate((词) => [...document.querySelectorAll("main input")].some((i) => (i as HTMLInputElement).value === 词), 词)).toBe(true);
 }
 
-test("客户列表：筛选 + 排序 + 第 2 页，滚下去点进详情 →「回到客户列表（第 2 页）」回原地址、滚回原位；后退、左栏同样回来", async ({ page }) => {
+test("客户列表：筛选 + 排序 + 第 2 页，滚下去点进详情 →「返回客户列表（第 2 页）」回原地址、滚回原位；后退、左栏同样回来", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await 登录(page, "老板");
   const 列表 = `/customers?${new URLSearchParams({ pageSize: "20", keyword: 客户前缀, sort: "created-asc", page: "2" })}`;
@@ -101,13 +101,13 @@ test("客户列表：筛选 + 排序 + 第 2 页，滚下去点进详情 →「�
   const 原地址 = await 当前地址(page);
   expect(原地址).toContain("page=2");
 
-  // 1. 页头「回到列表」
+  // 1. 页头「返回列表」
   const 挑 = await 滚下去挑一行(page, 420, 客户前缀);
   expect(挑.y).toBeGreaterThan(200);
   await page.getByRole("main").getByRole("link", { name: 挑.名, exact: true }).click();
   await page.waitForURL(/\/customers\/[^/?]+/);
   const 回 = 回列表(page);
-  await expect(回).toHaveText("回到客户列表（第 2 页）");
+  await expect(回).toHaveText("返回客户列表（第 2 页）");
   expect(await 回.getAttribute("href")).toBe(原地址);
   await 回.click();
   await page.waitForURL((u) => u.pathname + u.search === 原地址);
@@ -138,12 +138,12 @@ test("客户列表：筛选 + 排序 + 第 2 页，滚下去点进详情 →「�
   await expect(左栏客户).toHaveAttribute("href", "/customers");
 });
 
-test("公海：筛选 + 第 2 页点进客户 →「回到公海（第 2 页）」回原地址；没记过的详情页回客户列表第 1 页", async ({ page }) => {
+test("公海：筛选 + 第 2 页点进客户 →「返回公海（第 2 页）」回原地址；没记过的详情页回客户列表第 1 页", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await 登录(page, "老板");
   // 没记过（新标签页直接打开详情）：回客户列表第 1 页
   await page.goto(`/customers/${长名客户}`);
-  await expect(回列表(page)).toHaveText("回到客户列表");
+  await expect(回列表(page)).toHaveText("返回客户列表");
   expect(await 回列表(page).getAttribute("href")).toBe("/customers");
 
   const 列表 = `/pool?${new URLSearchParams({ pageSize: "10", keyword: 公海前缀, page: "2" })}`;
@@ -155,7 +155,7 @@ test("公海：筛选 + 第 2 页点进客户 →「回到公海（第 2 页）�
   await 行.click();
   await page.waitForURL(/\/customers\/[^/?]+/);
   const 回 = 回列表(page);
-  await expect(回).toHaveText("回到公海（第 2 页）");
+  await expect(回).toHaveText("返回公海（第 2 页）");
   // 左栏「公海」也回这一屏
   await expect(page.locator("a.rail-item", { hasText: "公海" }).first()).toHaveAttribute("href", 原地址);
   await 回.click();
@@ -165,7 +165,7 @@ test("公海：筛选 + 第 2 页点进客户 →「回到公海（第 2 页）�
   await expect(page.getByRole("main").getByRole("link", { name: 名, exact: true })).toBeVisible();
 });
 
-test("项目看板：筛着点开一张卡 →「回到客户列表」回看板、筛选还在", async ({ page, context }) => {
+test("项目看板：筛着点开一张卡 →「返回客户列表」回看板、筛选还在", async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await 登录(page, "老板");
   await context.addCookies([{ name: "customers-view", value: "board", url: page.url() }]);
@@ -177,7 +177,7 @@ test("项目看板：筛着点开一张卡 →「回到客户列表」回看板�
   await 卡.click();
   await page.waitForURL(/\/customers\/[^/?]+/);
   const 回 = 回列表(page);
-  await expect(回).toHaveText("回到客户列表");
+  await expect(回).toHaveText("返回客户列表");
   await 回.click();
   await page.waitForURL((u) => u.pathname + u.search === 原地址);
   await 筛选框里有(page, 客户前缀);
@@ -185,7 +185,7 @@ test("项目看板：筛着点开一张卡 →「回到客户列表」回看板�
 });
 
 for (const 宽 of [1024, 1280, 1366]) {
-  test(`排版 ${宽}：超长公司名的详情页，「回到列表」不撑横滚、点得到它自己；列表页也不横滚`, async ({ page }) => {
+  test(`排版 ${宽}：超长公司名的详情页，「返回列表」不撑横滚、点得到它自己；列表页也不横滚`, async ({ page }) => {
     await page.setViewportSize({ width: 宽, height: 768 });
     await 登录(page, "老板");
     await page.goto(`/customers?${new URLSearchParams({ keyword: 长名, page: "1" })}`);
@@ -217,8 +217,8 @@ for (const 宽 of [1024, 1280, 1366]) {
     console.log(`[排版 ${宽}]`, JSON.stringify(量));
     expect(量.页横滚, "详情页不横滚").toBeLessThanOrEqual(0);
     expect(量.链接在屏内).toBe(true);
-    expect(量.点得到, "「回到列表」点得到它自己").toBe(true);
-    expect(量.链接溢出, "「回到列表」自己不溢出").toBeLessThanOrEqual(0);
+    expect(量.点得到, "「返回列表」点得到它自己").toBe(true);
+    expect(量.链接溢出, "「返回列表」自己不溢出").toBeLessThanOrEqual(0);
     expect(量.名点得到, "超长名字那一格点得到它自己").toBe(true);
     expect(量.名右边).toBeLessThanOrEqual(量.main右边);
     await page.screenshot({ path: `test-results/list-return-${宽}.png` });

@@ -30,7 +30,7 @@ export default function RecentCustomers({ 取, 用户id }: { 取: (ids: string[]
       {们 && (
         <nav className="home-recent-l" aria-label="最近看过">
           <span className="home-recent-k">最近看过</span>
-          {们.map((x) => <Link key={x.id} href={x.去} prefetch={false} className="home-recent-i">{x.name}<LinkPending /></Link>)}
+          {们.map((x) => <Link key={x.id} href={x.去} prefetch={false} className="home-recent-i"><span>{x.name}</span><LinkPending /></Link>)}
         </nav>
       )}
     </div>

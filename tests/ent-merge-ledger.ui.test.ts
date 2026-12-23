@@ -56,6 +56,11 @@ for (const w of [390, 1024, 1440]) {
       expect(await page.locator("[data-testid=合并台账] .ant-table-row").count()).toBe(3);
       await page.getByText("共 3 单").waitFor();
       await page.getByText("已撤回", { exact: true }).waitFor();
+      // T-0912：说明条和筛选行留 14。线上 <head> 里 antd 的样式排在应用样式后面（同权重它赢），照这个次序排了再量
+      expect(await page.evaluate(() => {
+        document.head.append(...document.querySelectorAll("style[data-css-hash]"));
+        return document.querySelector(".ml-bar")!.getBoundingClientRect().top - document.querySelector(".ml-tip")!.getBoundingClientRect().bottom;
+      })).toBeCloseTo(14, 0);
 
       const 格 = page.locator(`[data-testid=合并台账] a[title="${长}"]`);
       expect(await 格.evaluate((el) => ({ 截: el.scrollWidth > el.clientWidth, 行高: el.getBoundingClientRect().height, 新页: (el as HTMLAnchorElement).target }))).toMatchObject({ 截: true, 新页: "_blank" });
@@ -65,7 +70,7 @@ for (const w of [390, 1024, 1440]) {
       const 公海格 = page.locator('[data-testid=合并台账] .ml-cell[title="NO.00012 编造公海乙"]');
       expect(await 公海格.count()).toBe(1);
       expect((await 公海格.boundingBox())!.height).toBeLessThan(30);
-      await page.getByText(/公海客户合并到留下那家客户详情的历史变更里撤回/).first().waitFor();
+      await page.getByText(/公海客户合并，到留下那家客户详情的历史变更里撤回/).first().waitFor();
 
       await page.getByRole("searchbox", { name: "按客户名、项目名、确认人或原负责人搜" }).fill("编造客户0");
       await page.keyboard.press("Enter");

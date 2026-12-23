@@ -35,7 +35,7 @@ export async function 找相邻(id: string, page: number, 取页: (p: number) =>
   return r && { 上: r.上, 下: r.下 };
 }
 
-/** 同 找相邻，多给这一位所在的钳过的页码（接口回给浏览器：地址上 page=999 时「回到客户列表」的页码标签 / 链接用它） */
+/** 同 找相邻，多给这一位所在的钳过的页码（接口回给浏览器：地址上 page=999 时「返回客户列表」的页码标签 / 链接用它） */
 export async function 找相邻带页(id: string, page: number, 取页: (p: number) => Promise<一页>): Promise<(相邻 & { 页: number }) | null> {
   const 这页 = await 取页(page);
   // 跨页从钳过的那页往前后推（地址上 page=99、其实是第 3 页时，上一页是 2 不是 98）

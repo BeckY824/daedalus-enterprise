@@ -115,7 +115,7 @@ it("「本周要跟」底下那句：名单摆全了写「本周要跟就这 N �
 it("手机 390（K8）：页头「显示客户名单」44×44，点了名单从底部弹出（顶上圆角、把手、× 44）；× 关，往下拉也关", async () => {
   const { page, errors, 色, close } = await 开(390);
   try {
-    const 钮 = page.locator(".rec-head > .pane-toggle");
+    const 钮 = page.locator(".back-to-list-row > .pane-toggle");
     expect(await 钮.boundingBox()).toMatchObject({ width: 44, height: 44 });
     expect(await page.locator(".pane-roster").count(), "手机上不摆整栏名单").toBe(0);
     await 钮.click();
@@ -165,7 +165,7 @@ it("手机 390（K8）：页头「显示客户名单」44×44，点了名单从�
 it("1024：名单收成左边抽屉（不是底部抽屉），抽屉页头照旧那颗收起钮", async () => {
   const { page, errors, close } = await 开(1024);
   try {
-    await page.locator(".rec-head > .pane-toggle").click();
+    await page.locator(".back-to-list-row > .pane-toggle").click();
     await page.locator(".pane-drawer .ant-drawer-content-wrapper").waitFor();
     expect(await page.locator(".pane-sheet").count()).toBe(0);
     expect(await page.locator(".pane-drawer .sheet-x").count()).toBe(0);
