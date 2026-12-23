@@ -409,7 +409,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
         </ul>
       )}
       {态.窗外们.some((k) => { const 类 = 归类(k, 环); return 类.类 === "去" && !!类.去; }) && (
-        <div style={灰字}>填过的内容会留着，处理完回来再点「完成节点」；要离开这个项目页先保存</div>
+        <div style={灰字}>填过的内容会留着，{on没推 ? "10 分钟内补上，这个框会自己再打开；过后再点「完成节点」" : "处理完回来再点「完成节点」"}；要离开这个项目页先保存</div>
       )}
       {完成不了 && <div style={{ color: "var(--text-muted)" }}>{完成不了}</div>}
       {完成到字 && <div><span className="proj-where-label">完成后</span> {完成到字}</div>}
