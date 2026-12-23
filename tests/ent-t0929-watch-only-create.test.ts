@@ -1,6 +1,6 @@
 /**
- * T-0929：设了「只看某人」的人（P-看-09）现在能不能新建客户 / 项目 / 线索，逐个入口跑真库。
- * 这里只钉现状、不定口径：断言里写「建成」的几条是现有口子，口径定了、补上拦以后要一起改成拒。
+ * T-0929：设了「只看某人」的人（P-看-09）不能新建客户 / 项目 / 线索、不能指定给别人、不能导入，逐个入口跑真库。
+ * 导出是看的事，原来能导出的照样能。没设的人一样的单子照旧建得成（对照）。
  * 策略表（policy-table）× 字段权限（field_perm）四种组合各跑一遍。不写死日期。
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,7 +23,9 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 策略表开关 } from "@/lib/enterprise/policy-table";
-import { 能导入导出 } from "@/lib/enterprise/import-perm";
+import { 能导入, 能导入导出 } from "@/lib/enterprise/import-perm";
+import { 只看某人话 } from "@/lib/enterprise/permissions";
+import { 企业版导入概况, 正式导入一段, 下载快照 } from "@/app/(app)/settings/enterprise-import-actions";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 建档只建客户, 建档向导 } from "@/app/(app)/projects/actions";
 import { 给客户建项目, 一键建培育项目 } from "@/app/(app)/customers/[id]/project-actions";
@@ -32,7 +34,6 @@ import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
 type 门 = { __newFeatureGate?: (k: string) => boolean };
 const g = globalThis as unknown as 门;
 const 原门 = g.__newFeatureGate;
-const 不能当 = "设了「只看某人」的成员只能看，不能当负责人";
 let 看: string, 目标: string, 别人: string, 渠: string, 号 = 0;
 
 const 重算 = () => { invalidateSettingsCache(); 忘掉企业版范围(); };
@@ -108,7 +109,7 @@ for (const 策略 of [false, true]) for (const 字段 of [false, true]) {
           目标客户下建项目_选目标: await 跑(() => 建项目(目标客, 目标)),
           一键建培育: await 跑(() => 以看(() => 一键建培育项目(空客))),
           重复咨询建线索: await 跑(() => 以看(() => 出口C建线索("手机号", 撞号, 跟进() as never, { 渠道: 渠 } as never))),
-          能导入: await 以看(() => 能导入导出({ id: 看, role: "SALES" })),
+          能导入: await 以看(() => 能导入({ id: 看, role: "SALES" })),
         };
       }
       return 表;
@@ -116,33 +117,37 @@ for (const 策略 of [false, true]) for (const 字段 of [false, true]) {
     const 建成的 = (表: Record<string, Record<string, unknown>>) =>
       Object.fromEntries(Object.entries(表).map(([角, 行]) => [角, Object.keys(行).filter((k) => 行[k] === true || String(行[k]).startsWith("建成"))]));
 
-    it("设了只看某人：新建客户、向导都拒；只剩下面这几处建得成（现有口子）", async () => {
+    it("设了只看某人：每个角色、每个入口都拒，一条不写，都是正常提示不是抛错", async () => {
       const 表 = await 跑全表();
-      expect(建成的(表), JSON.stringify(表, null, 1)).toEqual({
-        sales: [],
-        sales_mgr: ["自己客户下建项目_选别人"],
-        marketing_mgr: ["自己客户下建项目_选别人"],
-        channel_ops: ["自己客户下建项目_选别人"],
-        director: ["自己客户下建项目_选别人"],
-        "marketing_mgr,sales": ["自己客户下建项目_选别人"], // 新建客户指定分配：数据层抛「只读的客户」，整笔回滚
-      });
-      // 拒的一条都没写进库
-      for (const 行 of Object.values(表)) for (const v of Object.values(行)) if (typeof v === "string" && !v.startsWith("建成")) expect(v).toContain("[客户+0 项目+0]");
-      for (const 角 of 角色们) expect(表[角].新建客户_选别人, 角).toContain(不能当);
+      expect(建成的(表), JSON.stringify(表, null, 1)).toEqual(Object.fromEntries(角色们.map((角) => [角, []])));
+      for (const 角 of 角色们) {
+        for (const [口, v] of Object.entries(表[角])) if (typeof v === "string") {
+          expect(v, `${角} ${口}`).toContain("[客户+0 项目+0]");
+          expect(v, `${角} ${口}`).not.toContain("抛错");
+        }
+        for (const 口 of ["新建客户_选别人", "新建客户_指定分配别人", "只建客户_选别人", "只建客户_指定分配别人", "向导_选别人", "向导_选自己", "自己客户下建项目_选别人", "自己客户下建项目_选自己"])
+          expect(表[角][口], `${角} ${口}`).toBe(`${只看某人话} [客户+0 项目+0]`);
+      }
     }, 120_000);
 
-    it("市场管理在自己名下的老客户上建项目指定给销售：客户也跟着转走（现有口子，等于绕过「不能转」）", async () => {
+    it("市场管理在自己名下的老客户上建项目指定给销售：拒，客户没被转走", async () => {
       await 设角色("marketing_mgr");
       const c = await 已有(看);
-      expect(await 建项目(c, 别人)).toMatchObject({ ok: true });
-      expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(别人);
-      expect((await prisma.project.findFirstOrThrow({ where: { customerId: c } })).ownerId).toBe(别人);
+      expect(await 建项目(c, 别人)).toEqual({ ok: false, error: 只看某人话 });
+      expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(看);
+      expect(await prisma.project.count()).toBe(0);
     });
 
-    it("系统管理员（总管理、没设业务线）设了只看某人：导入这道门照样放行（现有口子，只跑了门、没跑导入）", async () => {
+    it("系统管理员设了只看某人：不能导入，看和导出照旧；没设的两样都能", async () => {
       await prisma.entMember.update({ where: { userId: 看 }, data: { bizRole: "director", line: null } });
       重算();
-      expect(await 以看(() => 能导入导出({ id: 看, role: "SALES" }))).toBe(true);
+      const 我 = { id: 看, role: "SALES" };
+      expect(await 以看(async () => [await 能导入(我), await 能导入导出(我)])).toEqual([false, true]);
+      await expect(以看(() => 正式导入一段("没有这批"))).rejects.toThrow(只看某人话);
+      expect(await 以看(() => 下载快照("没有这份"))).toBeNull();
+      expect(await 以看(() => 企业版导入概况())).toBeTruthy();
+      await 设只看(false);
+      expect(await 以看(async () => [await 能导入(我), await 能导入导出(我)])).toEqual([true, true]);
     });
 
     it("对照：同样的单子，没设只看某人就建得成（拒不是因为单子没填对）", async () => {
