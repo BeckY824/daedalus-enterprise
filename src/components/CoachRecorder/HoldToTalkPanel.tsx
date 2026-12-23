@@ -22,7 +22,7 @@ import { Button, Drawer, Modal, Segmented } from "antd";
 import { useNarrow } from "@/lib/roster";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 import { 复制文字 } from "@/lib/clipboard";
-import { use面板去留, type 录音面板参 } from "./panel-store";
+import { useRecPanelKeep, type 录音面板参 } from "./panel-store";
 import { 按住上限毫秒, 点按上限毫秒, 最短录音毫秒, 录音每片毫秒, 片上限字节, type 打断原因 } from "@/lib/enterprise/coach-rec";
 import { 建浏览器片存储 } from "./chunk-store";
 import { 建进度记号, type 进度记号 } from "./rec-progress";
@@ -435,7 +435,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     return () => { window.removeEventListener("keydown", 下, true); window.removeEventListener("keyup", 上, true); };
   }, [式, 开始, 收尾]);
 
-  use面板去留({ 留着: 阶 !== "空" || !!可存 || !!留片 || !!存失败 || 丢失败, 报留着, 停: !!该停 && 阶 === "录", 收: () => void 收尾("松手") });
+  useRecPanelKeep({ 留着: 阶 !== "空" || !!可存 || !!留片 || !!存失败 || 丢失败, 报留着, 停: !!该停 && 阶 === "录", 收: () => void 收尾("松手") });
   // 面板关了（点 ×、换了登录人）还在录：当作松手存下（只在真关掉时跑）
   useEffect(() => {
     关了.current = false;

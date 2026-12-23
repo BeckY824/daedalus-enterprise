@@ -21,7 +21,7 @@ import { 两行, 项目小标题 } from "./project-menu";
 import { CoachRecUploadModal, CoachRecDrafts } from "./CoachRecUpload";
 import { CoachRecLeftover } from "./CoachRecLeftover";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
-import { 开录音面板, use录音入口 } from "@/components/CoachRecorder/panel-store";
+import { 开录音面板, useRecEntry } from "@/components/CoachRecorder/panel-store";
 
 const 状态色: Record<string, string> = { 待回复: "orange", 已回复: "blue", 已关闭: "default" };
 
@@ -53,7 +53,7 @@ export function StartReviewButton({ 数据, projectId, size }: { 数据: 项目�
   const [开, set开] = useState<"写" | "传" | null>(null);
   const [板, set板] = useState(false);
   const 屏 = Grid.useBreakpoint();
-  use录音入口(数据?.能发 ? projectId : null);
+  useRecEntry(数据?.能发 ? projectId : null);
   if (!数据?.能发) return null;
   // 录音面板挂在应用壳上（panel-store.ts，T-0905）：这颗钮因为进公海、换项目没了，开着的面板不跟着没
   const 开录 = () => 开录音面板({ 面板: HoldToTalkPanel, projectId, 项目名: 数据.项目名, 账号: 数据.填写人?.id, 改传文件: () => set开("传") });

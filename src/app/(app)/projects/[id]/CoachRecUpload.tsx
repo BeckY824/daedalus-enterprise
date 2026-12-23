@@ -26,7 +26,7 @@ import { CoachRecConfirm } from "./CoachRecConfirm";
 import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept, 草稿保留天 } from "@/lib/enterprise/coach-rec";
 import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
-import { 开录音面板, use录音入口 } from "@/components/CoachRecorder/panel-store";
+import { 开录音面板, useRecEntry } from "@/components/CoachRecorder/panel-store";
 import { 传文件慢话, 建片队列, 再传没用 } from "@/components/CoachRecorder/uploader";
 import { 能另存的段, 另存一段 } from "@/components/CoachRecorder/panel-util";
 import { 忙原因数 } from "@/lib/swap-guard";
@@ -362,7 +362,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   const [错, set错] = useState<string | null>(null);
   // 本机暂存（F-071 第二批）：本账号还有没传上去的片 → 草稿上写「有 N 段没传完，接着传 / 丢掉」；暂存里对不上草稿的（已传完、已删）安静清掉
   const 账号 = 数据?.填写人?.id;
-  use录音入口(草稿们.length ? projectId : null);
+  useRecEntry(草稿们.length ? projectId : null);
   /** 「再录一段」：面板挂在应用壳上（T-0905），这一条刷没了面板也还在 */
   const 开补 = (d: 录音给界面) => { set补(d); 开录音面板({ 面板: HoldToTalkPanel, projectId, 项目名, 续: d, 账号, 关: () => { set补(null); router.refresh(); } }); };
   const [暂存们, set暂存们] = useState<{ 录音: string; 段数: number; 片们: { 段: number; 片: number; 数据: Blob }[]; 待另存?: boolean }[]>([]);

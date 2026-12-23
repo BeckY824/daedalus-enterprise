@@ -3,7 +3,7 @@
  * 录音面板挂在哪（T-0905）：面板不跟着「发起点评」钮 / 草稿条活，挂在应用壳上（(app)/layout.tsx）。
  * 原来面板画在那颗钮里：项目一进公海 能发 变 false、钮不画了，面板连同「另存这段录音」一起被卸掉；项目换了，同一颗钮把新项目的名字和编号递给开着的面板。
  *   - 打开那一刻的项目、账号记死，页面之后换成哪个项目都不改它；
- *   - 页面上还有没有这个项目的入口由 use录音入口 报：没有了就不许再开新的一段；
+ *   - 页面上还有没有这个项目的入口由 useRecEntry 报：没有了就不许再开新的一段；
  *   - 有没存、没传完的录音（面板用 报留着 说）就一直留着，到人自己关；手上没东西的，入口没了、离开这一页时照旧收起；
  *   - 录着离开这一页（路径变了、这个项目的入口也没了）照旧当作松手存下；只是刷新不停录。
  * 画面板的在 panel-host.tsx；这里是两头都用的状态：打开的人（钮、草稿条）和面板只引这一份。
@@ -41,12 +41,12 @@ export const 关掉 = (哪个: number) => {
   开.关?.();
 };
 
-export const use面板现状 = () => useSyncExternalStore(订, () => 现, () => 空的);
+export const useRecPanelState = () => useSyncExternalStore(订, () => 现, () => 空的);
 /** 应用壳卸掉时收起，不带给下一个登录的人 */
 export const 清面板 = () => { if (现.开) 改({ 开: null }); };
 
 /** 「发起点评」钮、草稿条报：页面上有这个项目的录音入口（null = 现在没有） */
-export function use录音入口(projectId: string | null) {
+export function useRecEntry(projectId: string | null) {
   useEffect(() => {
     if (!projectId) return;
     const 我 = { projectId };
@@ -56,7 +56,7 @@ export function use录音入口(projectId: string | null) {
 }
 
 /** 面板用：手上有没有没处理完的录音报给壳；人已经离开那一页、还在录就收 */
-export function use面板去留({ 留着, 报留着, 停, 收 }: { 留着: boolean; 报留着?: (有: boolean) => void; 停: boolean; 收: () => void }) {
+export function useRecPanelKeep({ 留着, 报留着, 停, 收 }: { 留着: boolean; 报留着?: (有: boolean) => void; 停: boolean; 收: () => void }) {
   const 收钩 = useRef(收);
   useEffect(() => { 收钩.current = 收; });
   useEffect(() => { 报留着?.(留着); }, [留着, 报留着]);
