@@ -52,16 +52,16 @@ beforeAll(async () => {
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张',email:'s2',role:'SALES',active:true}];
     const 行=(id,名)=>({id,name:名,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',salesOwnerId:'me',salesOwnerName:'小王',createdAt:new Date(1_700_013_600_000).toISOString(),updatedAt:new Date(1_700_013_600_000).toISOString(),lastFollowAt:null,signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null});
     const 页行=[[行('c1','甲客户'),行('c2','乙客户'),行('c3','丙客户')],[行('c4','丁客户'),行('c5','戊客户'),行('c6','己客户')]];
-    // 参：{页:1|2, 总:60, 词:筛选关键词}
+    // 参：{页:1|2, 总:60, 词:筛选关键词, 多钮:页头按钮最多的角色}
     window.__render=(参)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的 转让原因={{选项:['工作量调整'],自己:'me'}} />
+      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的 {...(参.多钮?{待交接:3,重复待处理:2,疑似重复数:120,客户范围:{值:'visible',默认:'visible',选项:['mine','joined','visible']}}:{})} 转让原因={{选项:['工作量调整'],自己:'me'}} />
     </我Provider></BusinessProvider></App></ConfigProvider>);
   `);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 页?: number; 总?: number; 词?: string };
+type 参 = { 页?: number; 总?: number; 词?: string; 多钮?: boolean };
 async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = {}, 留卡片 = false) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -130,12 +130,49 @@ it("翻页：普通勾选照列表现有做法清掉，回到「导出」；跨�
   } finally { await page.close(); }
 });
 
-it("手机卡片上勾选同样只导勾选的；390 宽页头不横溢", async () => {
-  const { page } = await 开(390, { 总: 60 }, {}, true);
+it("悬停说明：「选择全部」不含不能转让的、要导整个筛选结果先取消勾选；只有一页（没有「选择全部」）时不提它；没勾选也不提", async () => {
+  const { page } = await 开(1440, { 总: 60 });
+  const 说明 = async () => { await page.mouse.move(0, 800); await 导钮(page).hover(); return page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText().catch(() => ""); };
   try {
-    await page.getByRole("button", { name: "选择", exact: true }).click();
-    await page.getByRole("checkbox", { name: "选中 乙客户" }).locator("visible=true").click();
-    await expect.poll(() => 名(page)).toMatch(/^导出勾选的 \d+ 位$/);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect.poll(说明).toMatch(/^按当前条件导出 60 位/);
+    expect(await 说明()).not.toContain("选择全部");
+    await 勾(page, ["c1", "c2"]);
+    await expect.poll(说明).toMatch(/^只导出勾选的 2 位.*「选择全部」不含不能转让的.*先取消勾选/);
+    await 重画(page, { 总: 3 });
+    await 勾(page, ["c1", "c2"]);
+    await expect.poll(说明).toMatch(/^只导出勾选的 2 位\S*（含跟进记录）$/);
+  } finally { await page.close(); }
+});
+
+const 可见字 = async (page: Page) => (await 导钮(page).innerText()).trim(); // innerText 不含 display:none 的字
+const 不横溢 = (page: Page) => page.evaluate(() => {
+  const 头 = document.querySelector(".page-head")!.getBoundingClientRect();
+  const 出 = [...document.querySelectorAll(".page-head button")].map((b) => b.getBoundingClientRect()).filter((r) => r.width > 0 && (r.right > 头.right + 1 || r.left < 头.left - 1));
+  return document.documentElement.scrollWidth <= window.innerWidth && 出.length === 0;
+});
+for (const w of [390, 768, 1024]) for (const 多钮 of [false, true]) it(`${w} 宽${多钮 ? "、页头按钮最多（范围、离职交接、重复客户都在）、电脑宽再让出左栏 240" : ""}：勾选后按钮看得见「导出勾选的 N 位」，取消后回到图标，页头都不横溢`, async () => {
+  const { page, errors } = await 开(w, { 总: 60, 多钮 }, {}, w < 768);
+  try {
+    if (多钮 && w >= 768) await page.addStyleTag({ content: "#root{margin-left:240px;padding:0 16px}" });
+    expect(await 可见字(page)).toBe("");
+    const 原宽 = (await 导钮(page).boundingBox())!.width;
+    expect(await 不横溢(page)).toBe(true);
+    if (w < 768) {
+      await page.getByRole("button", { name: "选择", exact: true }).click();
+      await page.getByRole("checkbox", { name: "选中 乙客户" }).locator("visible=true").click();
+    } else await 勾(page, ["c1", "c3"]);
+    await expect.poll(() => 可见字(page)).toMatch(/^导出勾选的 \d+ 位$/);
+    await 导钮(page).evaluate((b) => Promise.all(b.getAnimations().map((x) => x.finished.catch(() => null)))); // 左右留边有过渡，走完再量
+    const 框 = (await 导钮(page).boundingBox())!;
+    expect(await 导钮(page).evaluate((b) => parseFloat(getComputedStyle(b).paddingLeft)), "左右留边").toBeGreaterThanOrEqual(12);
+    expect(框.width).toBeGreaterThan(原宽 + 40);
+    if (w < 768) expect(框.height).toBeGreaterThanOrEqual(44); // 触屏点击区不变小
+    expect(await 不横溢(page)).toBe(true);
+    if (w >= 768) {
+      await page.getByRole("button", { name: "取消选择" }).click();
+      await expect.poll(() => 可见字(page)).toBe("");
+      await expect.poll(async () => (await 导钮(page).boundingBox())!.width).toBe(原宽);
+    }
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

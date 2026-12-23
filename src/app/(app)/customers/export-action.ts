@@ -51,12 +51,14 @@ async function 补主联系人<T extends { id: string }>(rows: readonly T[]): Pr
 
 /**
   导出留痕（11-03）：谁、什么时候、导了哪张表、多少行、按什么筛的。日志平时只记写操作，
-  导出是数据整批离开系统，单独记一条；设置 →「导出记录」给系统管理员翻
+  导出是数据整批离开系统，单独记一条；设置 →「导出记录」给系统管理员翻。
+  按勾选导的（T-0842）另记勾了几位：按去重后的名单数，不收前端报的数；没勾选时摘要、明细一字不变
 */
-async function 记导出(条件: 客户条件, 客户数: number, 跟进数: number, 导出的客户ids: readonly string[] = []) {
+async function 记导出(条件: 客户条件, 客户数: number, 跟进数: number, 导出的客户ids: readonly string[] = [], 勾选?: readonly string[]) {
   const me = await requireUser();
   const 筛选 = Object.fromEntries(Object.entries(条件 ?? {}).filter(([, v]) => v !== undefined && v !== null && v !== ""));
-  await recordAudit({ user: me, action: "export", entity: "Customer", summary: `导出客户表 ${客户数} 位、沟通记录 ${跟进数} 条`, detail: { 筛选, 客户数, 跟进数 }, targets: { ids: 导出的客户ids } });
+  const 勾选数 = 勾选 && new Set(勾选).size;
+  await recordAudit({ user: me, action: "export", entity: "Customer", summary: `导出客户表 ${客户数} 位、沟通记录 ${跟进数} 条${勾选数 ? `（按勾选导出，勾了 ${勾选数} 位）` : ""}`, detail: { 筛选, 客户数, 跟进数, ...(勾选数 ? { 勾选数 } : {}) }, targets: { ids: 导出的客户ids } });
 }
 
 /**
@@ -319,7 +321,7 @@ export async function 校验完整导出(条件: 客户条件, 起点: Awaited<R
   // 整表复核是最重的一步：排上队再做，批与批之间让一让（见 排队导出）
   await 排队导出(() => 整表复核(条件, 起点, 指纹, 截止, 勾选));
   // 校验过了才记：中途失败、要重导的那次不算导出去了
-  await 记导出(条件, 起点.客户数, 起点.跟进数);
+  await 记导出(条件, 起点.客户数, 起点.跟进数, [], 勾选);
   return { ok: true as const };
 }
 

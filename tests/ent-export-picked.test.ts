@@ -60,10 +60,25 @@ describe("导出勾选的客户（T-0842）", () => {
     expect(new Set(r.跟进.map((x) => x.客))).toEqual(new Set([号(1), 号(3)]));
     expect(await 校验完整导出({}, r.起, r.指纹, 勾)).toEqual({ ok: true });
     const 记 = await prisma.auditLog.findMany({ where: { action: "export" } });
-    expect(记.map((x) => x.summary)).toEqual(["导出客户表 2 位、沟通记录 4 条"]);
+    expect(记.map((x) => x.summary)).toEqual(["导出客户表 2 位、沟通记录 4 条（按勾选导出，勾了 2 位）"]); // 勾选里重复的只算一位
     // 换一份名单来复核过不了
     await expect(校验完整导出({}, r.起, r.指纹, [号(1), 号(2)])).rejects.toThrow(/变化/);
     expect((await 收全({})).客户).toHaveLength(5);
+  });
+
+  it("日志记勾了几位：勾 3 位、其中 1 位已删，记勾选数 3、客户数 2；没勾选时摘要和明细照旧，没有勾选数", async () => {
+    await 造(4);
+    await prisma.customer.update({ where: { id: 号(2) }, data: { deletedAt: 时 } });
+    await prisma.followUp.updateMany({ where: { customerId: 号(2) }, data: { deletedAt: 时 } });
+    const 勾 = [号(0), 号(1), 号(2)];
+    const r = await 收全({}, 勾);
+    await 校验完整导出({}, r.起, r.指纹, 勾);
+    const 取 = async () => (await prisma.auditLog.findMany({ where: { action: "export" } })).map((x) => ({ 摘要: x.summary, 明细: JSON.parse(x.detail ?? "null") }));
+    expect(await 取()).toEqual([{ 摘要: "导出客户表 2 位、沟通记录 2 条（按勾选导出，勾了 3 位）", 明细: { 筛选: {}, 客户数: 2, 跟进数: 2, 勾选数: 3 } }]);
+    await prisma.auditLog.deleteMany({});
+    const 全 = await 收全({});
+    await 校验完整导出({}, 全.起, 全.指纹);
+    expect(await 取()).toEqual([{ 摘要: "导出客户表 3 位、沟通记录 3 条", 明细: { 筛选: {}, 客户数: 3, 跟进数: 3 } }]);
   });
 
   it("交来的编号里有看不到的、不符合筛选的、已删的、不存在的：都不出，跟进也不带", async () => {

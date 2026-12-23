@@ -13,9 +13,10 @@ export function PickedReport({ ids, 报 }: { ids: string[]; 报: (ids: string[])
 /**
  * 「导出」悬停说清导什么、导多少（设计语言 L-A · L-新4）：没勾选时直接按当前范围和筛选导全部，原来事先一个字不说。
  * 不加确认框（P-界面-40「能一次做完的不加确认」）；条数 = 列表上面的总数（同一份 filters，仅项目那一小块本来不进导出）
+ * 有全选 = 这张表上有「选择全部 M 位」：它按能不能转让剔过人，导出也就不含他们，勾选时补一句
  */
-export function 导出怎么说(勾了: number, 范围名: string | undefined, 筛了: boolean, 总数: number, 叫: string) {
-  if (勾了) return { 钮: `导出勾选的 ${勾了} 位`, 说明: `只导出勾选的 ${勾了} 位${叫}（含跟进记录）` };
+export function 导出怎么说(勾了: number, 范围名: string | undefined, 筛了: boolean, 总数: number, 叫: string, 有全选: boolean) {
+  if (勾了) return { 钮: `导出勾选的 ${勾了} 位`, 说明: `只导出勾选的 ${勾了} 位${叫}（含跟进记录）${有全选 ? "。「选择全部」不含不能转让的，要导整个筛选结果请先取消勾选" : ""}` };
   return { 钮: "导出", 说明: `按当前${[范围名 && `范围「${范围名}」`, 筛了 && "筛选"].filter(Boolean).join("和") || "条件"}导出 ${总数.toLocaleString("zh-CN")} 位${叫}（含跟进记录）` };
 }
 

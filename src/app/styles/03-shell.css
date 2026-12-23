@@ -289,8 +289,8 @@ body.rail-resizing { cursor: col-resize; user-select: none; }
 @media (min-width: 768px) and (max-width: 1199px) { .cust-head-ho > .cust-head-ho-n::before { content: none; } }
 /* 按钮最多的角色（导入 / 导出 / 跟进计划 / 离职交接 / 新建五颗）在 1024 左右整组被挤到标题下一行：≤1199 导入、导出也只留图标（同手机段写法，字靠 aria-label），32 宽 */
 @media (min-width: 768px) and (max-width: 1199px) {
-  :root:root .cust-head-io { width: 32px; min-width: 32px; padding-inline: 0; }
-  :root:root .cust-head-io > span:not(.ant-btn-icon) { display: none; }
+  :root:root .cust-head-io:not(.cust-head-io-picked) { width: 32px; min-width: 32px; padding-inline: 0; }
+  :root:root .cust-head-io:not(.cust-head-io-picked) > span:not(.ant-btn-icon) { display: none; }
   :root:root .cust-head-ho { min-width: 32px; padding-inline: var(--s2); }
   :root:root .cust-head-ho > .cust-head-ho-t { display: none; }
   :root:root .cust-head-ho > .ant-btn-icon { display: inline-flex; }
