@@ -88,7 +88,7 @@ const 公海类动作能力: 动作能力表 = {
   看公海小标: { director: 非只读, sales_mgr: 非只读 },
   管公海: { director: 可写, sales_mgr: 可写 },
   公海领取: { sales: 可写, sales_mgr: 可写, director: 可写 },
-  新建和领取: Object.fromEntries(业务角色.map((r) => [r, 非只读])),
+  新建和领取: Object.fromEntries(业务角色.map((r) => [r, 可写])),
 };
 /** 删除类（第三步）：系统管理员可写 = 是系统管理员、且不是只读、没设只看某人 */
 const 删除类动作能力: 动作能力表 = {

@@ -74,7 +74,7 @@ import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enter
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
-import { 能转让客户, 是系统管理员, 转自己客户要申请, 被新建限角色拦, 角色不能新建话 } from "@/lib/enterprise/permissions";
+import { 能转让客户, 是系统管理员, 转自己客户要申请, 被新建限角色拦, 角色不能新建话, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 改客户挡, 公海先领话, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
@@ -754,6 +754,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   }
 
   // 1212A-71（E-1251；1213A-70 提前到项目分配 / 方向判定之前，保证 71 先于 70 的一切判断）：「新建客户限角色」开着，角色不在 销售 / 渠道运营 / 项目运营 里的不能新建（建档向导、只建客户、首页 AI、背调存客户都经这里；关着一行不动）
+  // T-0929：设了「只看某人」的不能新建，也不能指定给别人；写之前就拒（原来市场管理兼销售指定给别人写到一半才抛错回滚）
+  if (!改前 && 只看的人(await 权限组织(), me.id)) return { ok: false, error: 只看某人话 };
   if (!改前 && 被新建限角色拦(me, await 权限组织())) return { ok: false, error: 角色不能新建话 };
   /*
     市场成员新建客户选的项目分配方式（11-18，new-cust-assign.ts）：只在新建、项目模式（客户自带潜客培育）时认，别人交了拒。

@@ -14,7 +14,7 @@ import { 合法值, 值说法, 值对照 } from "@/lib/enterprise-import/mapping
 import { 导出对照表, 读回对照表 } from "@/lib/enterprise-import/template";
 import { 负责人候选 } from "@/lib/owners";
 import { 来源们, 来源名, type 来源, type 值对照名 } from "@/lib/enterprise-import/types";
-import { 最高管理 } from "@/lib/enterprise/import-perm";
+import { 最高管理, 导入挡话 } from "@/lib/enterprise/import-perm";
 import { 导入分配方式已锁话 } from "@/lib/enterprise/assign-lock";
 import { 视图外部拦 } from "@/lib/enterprise/view-as";
 import { 接口接好了 } from "@/lib/enterprise-import/adapter";
@@ -33,6 +33,14 @@ async function 要管理员() {
   const me = await requireUser();
   // 10-27 会议：导入只给老板和总管理员（lib/enterprise/import-perm.ts）
   if (!(await 最高管理(me))) throw new Error("只有总管理能做企业版导入");
+  return me;
+}
+
+/** 会写的动作（试跑、导入、撤回、恢复、定冲突、同步、切换）：再拦设了「只看某人」的（T-0929）；看概况、看报告、下载照旧只过 要管理员 */
+async function 要能导入() {
+  const me = await 要管理员();
+  const 挡 = await 导入挡话(me);
+  if (挡) throw new Error(挡);
   return me;
 }
 
@@ -158,7 +166,7 @@ export async function 取试跑报告(批次Id: string): Promise<{ 状态: strin
 
 /** 在报告上改了映射：重新试跑（不再问 AI） */
 export async function 改映射重新试跑(批次Id: string, 改: 映射改动): Promise<试跑报告 | 导入拒绝> {
-  const me = await 要管理员();
+  const me = await 要能导入();
   return 业务拒绝转原因(async () => (await 重新试跑(批次Id, 改, me.id)).报告);
 }
 
@@ -173,7 +181,7 @@ export async function 下载对照表(批次Id: string): Promise<string | 导入
 
 /** 填好的对照表传回来：和报告不一样的当人改的，重新试跑一遍；填错的行不算，列在 问题 里 */
 export async function 填回对照表(批次Id: string, 表单: FormData): Promise<{ 报告: 试跑报告; 改了: number; 问题: string[] } | 导入拒绝> {
-  const me = await 要管理员();
+  const me = await 要能导入();
   const f = 表单.get("file");
   if (!f || typeof f === "string") return 拒了("没收到对照表，请重新选一下");
   const r = await 取试跑报告(批次Id);
@@ -187,13 +195,13 @@ export async function 填回对照表(批次Id: string, 表单: FormData): Promi
 
 /** 不要这次试跑了：只删还没开始导入的 */
 export async function 丢掉试跑(批次Id: string): Promise<void> {
-  await 要管理员();
+  await 要能导入();
   await prisma.entImportBatch.deleteMany({ where: { id: 批次Id, status: "preview" } });
 }
 
 /** 正式导入：写一段，界面看 完了 再接着调 */
 export async function 正式导入一段(批次Id: string, 业务线?: string): Promise<(写入结果 & { 没留批次?: true }) | 导入拒绝> {
-  const me = await 要管理员();
+  const me = await 要能导入();
   return 业务拒绝转原因(async () => {
     // 企业版这批新建的落哪条业务线：第一段带上，存进映射，接着导入和之后的同步照它
     if (业务线) await 定这批业务线(批次Id, 业务线);
@@ -212,7 +220,7 @@ export async function 正式导入一段(批次Id: string, 业务线?: string): 
  * 一边撤一边同步，刚撤掉的下一小时又被拉回来，人会以为撤回没起作用。
  */
 export async function 撤回一段(批次Id: string): Promise<撤回一段结果 | 导入拒绝> {
-  const me = await 要管理员();
+  const me = await 要能导入();
   const b = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { source: true, status: true } });
   if (b?.status === "done" && 能同步的来源.includes(b.source as 来源) && (await 读同步设置(b.source as 来源)).开) {
     return 拒了(`${来源名[b.source as 来源]}的自动同步开着：先暂停同步再撤回，不然下次同步会把撤掉的又拉回来`);
@@ -221,7 +229,7 @@ export async function 撤回一段(批次Id: string): Promise<撤回一段结果
 }
 
 export async function 恢复一段(批次Id: string): Promise<撤回一段结果 | 导入拒绝> {
-  const me = await 要管理员();
+  const me = await 要能导入();
   return 业务拒绝转原因(async () => 说清留下(await 恢复一批(批次Id, { id: me.id, name: me.name })));
 }
 
@@ -236,7 +244,7 @@ export async function 冲突列表(opts: { 来源?: string; 跳过?: number; 取
 }
 
 export async function 定这些冲突(ids: string[], 选: 冲突选择): Promise<定冲突结果 | 导入拒绝> {
-  const me = await 要管理员();
+  const me = await 要能导入();
   if (选 !== "采用原系统" && 选 !== "保留我们") return 拒了("只能选采用原系统或保留我们");
   return 定冲突(ids, 选, { id: me.id, name: me.name });
 }
@@ -245,7 +253,7 @@ export async function 定这些冲突(ids: string[], 选: 冲突选择): Promise
 
 /* 开不了（还没做首次导入、已切换过、频率 / 几点不合法）是要给人看的原话，不能 throw：生产构建只剩「没成功，请重试」（POST 500） */
 export async function 改同步(源: string, 改: { 开?: boolean; 频率?: 同步频率; 几点?: number }): Promise<{ ok: true; 设置: 同步设置 } | { ok: false; 原因: string }> {
-  const me = await 要管理员();
+  const me = await 要能导入();
   const 来 = 认来源(源);
   try {
     return { ok: true, 设置: await 改同步设置(来, 改, { id: me.id, name: me.name }) };
@@ -257,14 +265,14 @@ export async function 改同步(源: string, 改: { 开?: boolean; 频率?: 同�
 }
 
 export async function 立即同步(源: string): Promise<同步一次结果> {
-  const me = await 要管理员();
+  const me = await 要能导入();
   await 视图外部拦();
   return 同步一次(认来源(源), { 用户: { id: me.id, name: me.name } });
 }
 
 /** 接口来的首次导入：拉全量出报告，后面和 Excel 同一套（看报告 → 改映射 → 正式导入） */
 export async function 从接口拉全量(源: string): Promise<{ ok: true; 批次Id: string; 报告: 试跑报告 } | { ok: false; error: string }> {
-  const me = await 要管理员();
+  const me = await 要能导入();
   await 视图外部拦();
   /* 没接、一条都没拉到、对方接口报错，都是要给人看的原话；抛出去生产构建只剩「Minified React error #441」（11-03 完成度 D7-3） */
   try {
@@ -275,7 +283,7 @@ export async function 从接口拉全量(源: string): Promise<{ ok: true; 批�
 }
 
 export async function 切换这个来源(源: string): Promise<切换结果> {
-  const me = await 要管理员();
+  const me = await 要能导入();
   return 切换(认来源(源), { id: me.id, name: me.name });
 }
 
