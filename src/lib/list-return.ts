@@ -48,6 +48,11 @@ export function 是详情页(pathname: string | null | undefined): boolean {
   return !(m[1] === "projects" && 项目子页.has(m[2]));
 }
 
+/** 客户 / 项目下面长得像详情、其实是工作页的几条（疑似重复、合并申请、冷项目） */
+const 工作子页 = new Set(["/customers/dupes", "/customers/merge-requests", "/projects/cold"]);
+/** 一条记录的页（客户详情、项目详情）：归哪一项看从哪点进来的（T-0903）；是详情页 那几条误认的工作页不算 */
+export const 是记录页 = (pathname: string | null | undefined): boolean => 是详情页(pathname) && !工作子页.has(pathname!);
+
 /** 地址上的页码（没写 = 第 1 页；乱写的也当第 1 页） */
 export function 页码of(href: string): number {
   const i = href.indexOf("?");
@@ -132,12 +137,18 @@ export function 清列表记忆() {
   从左栏、首页之类点进来回默认。外壳的 ListMemory 每换一次路径报一声（记进入），后退由 popstate 先报（记后退）。
   列表页里的组件挂上时问 进来可还原：那一下 ListMemory 可能还没报新路径（子组件的 effect 先跑），也可能已经报过（先出了 loading），两种都认
 */
-let 路: { 现: string | null; 前: string | null; 现后退: boolean } = { 现: null, 前: null, 现后退: false };
+export type 归 = { 左: string; 底: string };
+const 没归: 归 = { 左: "", 底: "" };
+let 路: { 现: string | null; 前: string | null; 现后退: boolean; 归: 归; 左栏根: string | null } = { 现: null, 前: null, 现后退: false, 归: 没归, 左栏根: null };
 let 待后退 = false;
+/** 刚点了左栏 / 手机底栏的哪一项、要去哪（T-0903，见文件末尾）；页一换就用掉 */
+let 待左栏: { path: string; 根: string; 栏: "左" | "底" } | null = null;
+/** 记的是 /projects/<id>、服务端转去了客户页：两头都是记录页也算对上 */
+const 对上 = (p: string): boolean => !!待左栏 && (待左栏.path === p || (是记录页(待左栏.path) && 是记录页(p)));
 export function 记后退() {
   待后退 = true;
 }
-export function 记进入(pathname: string) {
+export function 记进入(pathname: string, 自然: 归 = 没归) {
   if (路.现 === pathname) {
     /*
       同一路径里只换了查询串（含 popstate 退回同一路径，#381 复审）：前一页不变；这一页算不算「后退来的」只增不减
@@ -147,8 +158,14 @@ export function 记进入(pathname: string) {
     待后退 = false;
     return;
   }
-  路 = { 前: 路.现, 现: pathname, 现后退: 待后退 };
+  const 归 = 归属(pathname, 自然);
+  const 回 = 对上(pathname);
+  // 点左栏回到上次停的那页，和「后退」一样算回来：筛选、勾选、上一条 / 下一条照样还原
+  路 = { 前: 路.现, 现: pathname, 现后退: 待后退 || 回, 归, 左栏根: 回 ? 待左栏!.根 : null };
   待后退 = false;
+  待左栏 = null;
+  直达 = false;
+  if (是记录页(pathname)) 存归属(pathname, 归);
 }
 /** 这一页是整页刷新 / 浏览器前进后退进来的（不是新开、不是输地址） */
 function 是刷新(): boolean {
@@ -166,7 +183,7 @@ function 是刷新(): boolean {
 export function 进来可还原(pathname: string): boolean {
   const 已报 = 路.现 === pathname;
   const 从 = 已报 ? 路.前 : 路.现;
-  const 后退 = 已报 ? 路.现后退 : 待后退;
+  const 后退 = 已报 ? 路.现后退 : 待后退 || 对上(pathname);
   if (从 === null) return 后退 || 是刷新();
   return 后退 || 是详情页(从);
 }
@@ -317,7 +334,7 @@ export function 进来的前一页(pathname: string): { 从: string | null; 刷�
   const 已报 = 路.现 === pathname;
   const 从 = 已报 ? 路.前 : 路.现;
   // 是刷新 看的是整页那一次载入，只在这是标签页里第一页（从 = null）时才算数
-  return { 从, 刷新或后退: (已报 ? 路.现后退 : 待后退) || (从 === null && 是刷新()) };
+  return { 从, 刷新或后退: (已报 ? 路.现后退 : 待后退 || 对上(pathname)) || (从 === null && 是刷新()) };
 }
 
 /**
@@ -355,7 +372,7 @@ export const 滚回总上限毫秒 = 30000;
 /** 列表的行已画出来：表格行、手机卡片、看板卡片（看板视图没有表格行，认 .pipe-card，否则时钟一直不起算） */
 export const 列表行选择器 = "tr.ant-table-row, [data-row-key], .pipe-card";
 export const 列表行已出现 = (doc: { querySelector(s: string): unknown }): boolean => !!doc.querySelector(列表行选择器);
-export function 滚回(y: number, 完了: () => void, now: () => number = () => performance.now(), 就绪: () => boolean = () => true): () => void {
+export function 滚回(y: number, 完了: () => void, now: () => number = () => performance.now(), 就绪: () => boolean = () => true, 内们: readonly 内滚[] = []): () => void {
   let 停 = false;
   let 够到了 = 0;
   const 开始 = now();
@@ -372,10 +389,11 @@ export function 滚回(y: number, 完了: () => void, now: () => number = () => 
     if (就绪于 === null && 就绪()) 就绪于 = now();
     if (停 || now() - 开始 > 滚回总上限毫秒 || (就绪于 !== null && now() - 就绪于 > 滚回最多等毫秒)) return 收();
     const 最多 = (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight;
+    const 内到 = 内们.length === 0 || 放内滚(内们);
     if (最多 >= y - 1) {
       window.scrollTo(0, y);
       // 到了再看两帧：Next 换页、表格撑开时可能又被顶回去
-      if (Math.abs(现在滚到() - y) <= 2 && ++够到了 >= 3) return 收();
+      if (内到 && Math.abs(现在滚到() - y) <= 2 && ++够到了 >= 3) return 收();
     }
     帧 = requestAnimationFrame(一步);
   };
@@ -385,4 +403,133 @@ export function 滚回(y: number, 完了: () => void, now: () => number = () => 
     cancelAnimationFrame(帧);
     收();
   };
+}
+
+/*
+  左栏每一项记住上次停在哪（T-0903，用户 12-23：「例如用户本来在一个客户详情页，然后他点到首页了，然后他点回客户就应该是他之前那个状态页……对于所有页面都是一样的」）：
+    - 每一项各记自己最后停的完整地址（去掉一次性参数）；从别的项点过来回到那里，已经在这一项里再点回它的最外层
+    - 记录页（客户 / 项目详情）归「从哪一项点进去的」：公海点进去的算公海，左栏也亮公海，不覆盖客户那一项。
+      通知、搜索、收藏、首页、直接开链接进来的没有来处，算客户（按路径本来亮的那一项）
+    - 手机底栏另记一份（键前面加 m:）：它的「待办」「客户」和左栏分法不一样
+  键都带 crm:list-return 前缀、按人分：退出、换人、切换视图时 清列表记忆 一并清；关掉标签页就没
+*/
+const 导航键 = "crm:list-return-rail:v1";
+const 归属键 = "crm:list-return-own:v1";
+const 页位键 = "crm:list-return-at:v1";
+
+/** 只在打开那一下用的参数：不记，回来不再弹窗、不重做动作。加新的一次性参数要加进这里 */
+const 一次性参数 = ["landed", "new", "import", "do", "focus", "giveup", "merged", "crec", "建项目", "hl"];
+/** 只在某一页是一次性的：首页 ?q= 是带来的一句问话，异议页 ?o= / ?j= 直接打开一条，计划页 ?customer= 是新建时预填谁 */
+const 页内一次性: Record<string, string[]> = { "/dashboard": ["q"], "/objections": ["o", "j"], "/follow-ups/plans": ["customer"] };
+export function 去一次性(href: string): string {
+  const [path, 查 = ""] = href.split("#")[0].split("?");
+  const q = new URLSearchParams(查);
+  for (const k of [...一次性参数, ...(页内一次性[path] ?? [])]) q.delete(k);
+  const s = q.toString();
+  return s ? `${path}?${s}` : path;
+}
+
+const 站内 = (v: unknown): v is string => typeof v === "string" && v.length <= 4000 && /^\/(?![/\\])/.test(v);
+
+export const 导航快照 = (): string => 读(导航键) ?? "";
+/** 键 = 左栏那一项的路径（手机底栏前面加 m:）；「外:」开头的是这一项最外层那页（记录页里再点这一项回它） */
+export function 解析导航(raw: string): Record<string, string> {
+  return Object.fromEntries(Object.entries(解析<Record<string, unknown>>(raw)).filter((x): x is [string, string] => 站内(x[1])));
+}
+export function 记一项(键: string, href: string) {
+  if (!键 || !站内(href)) return;
+  const 表 = 解析导航(导航快照());
+  if (表[键] === href) return;
+  写(导航键, JSON.stringify({ ...表, [键]: href }));
+  for (const cb of 听的) cb();
+}
+/** 人停在这一页：记到它归的那一项名下（左栏一份、手机底栏一份） */
+export function 记导航(谁: 归, pathname: string, href: string) {
+  for (const [键, 根] of [[谁.左, 谁.左], [谁.底 && `m:${谁.底}`, 谁.底]]) {
+    记一项(键, href);
+    if (根 === pathname) 记一项(键 && `外:${键}`, href);
+  }
+}
+/** 这一页打不开了：哪一项记着它都忘掉，下次点回列表 */
+export function 忘导航(pathname: string) {
+  const 表 = 解析导航(导航快照());
+  const 留 = Object.entries(表).filter(([, href]) => href.split("?")[0] !== pathname);
+  if (留.length === Object.keys(表).length) return;
+  写(导航键, JSON.stringify(Object.fromEntries(留)));
+  for (const cb of 听的) cb();
+}
+
+/** 最后一下点在不属于这一页的地方（搜索、通知、收藏、名单）：打开的记录不算这一页点进去的 */
+let 直达 = false;
+export const 记直达 = (v: boolean) => void (直达 = v);
+
+const 归属表 = () => 解析<Record<string, Partial<归>>>(读(归属键));
+function 存归属(pathname: string, 谁: 归) {
+  const { [pathname]: _旧, ...其余 } = 归属表();
+  写(归属键, JSON.stringify(Object.fromEntries([...Object.entries(其余).slice(-99), [pathname, 谁]])));
+}
+/** 首页是中转、设置和记录无关：从这两处点进去的记录按路径本来的那一项算 */
+const 不留人 = new Set(["", "/dashboard", "/settings"]);
+/** 这一页归哪一项（自然 = 按路径本来亮的）。换页那一下 记进入 可能还没报，两种都认（同 进来可还原） */
+export function 归属(pathname: string, 自然: 归): 归 {
+  if (!是记录页(pathname)) return 自然;
+  const 定 = (栏: "左" | "底"): string => {
+    if (路.现 === pathname) return 路.归[栏] || 自然[栏];
+    if (对上(pathname)) return 待左栏!.栏 === 栏 ? 待左栏!.根 : 自然[栏];
+    if (待后退 || (路.现 === null && 是刷新())) return 归属表()[pathname]?.[栏] || 自然[栏];
+    return 直达 || 路.现 === null || 不留人.has(路.归[栏]) ? 自然[栏] : 路.归[栏];
+  };
+  return { 左: 定("左"), 底: 定("底") };
+}
+
+/** 点了左栏 / 底栏的一项（新开标签页的那种点法不要报） */
+export function 记左栏去(href: string, 根: string, 栏: "左" | "底" = "左") {
+  const path = href.split("?")[0];
+  直达 = false;
+  if (路.现 !== path) return void (待左栏 = { path, 根, 栏 });
+  // 两项停在同一条记录上：地址不变，只换成归点的这一项、左栏跟着亮过去
+  待左栏 = null;
+  if (!是记录页(path)) return;
+  路 = { ...路, 归: { ...路.归, [栏]: 根 } };
+  存归属(path, 路.归);
+  for (const cb of 听的) cb();
+}
+/** 这一页是点左栏回到上次停的地方：回那一项的路径；不是就 null */
+export const 左栏回来的根 = (pathname: string): string | null => (路.现 === pathname ? 路.左栏根 : 对上(pathname) ? 待左栏!.根 : null);
+
+/** 「回到…」跟着这一项走：从公海那项回来的写「回到公海」，不写最近看过的别的列表 */
+export function 改最近(根: string) {
+  const 种 = 列表种of(根);
+  const 表 = 解析地址们(地址快照());
+  if (!种 || !表[种] || 表.最近 === 种) return;
+  // 线索、联系人、跟进、项目四张都算在「客户」那一项里：最近看的是它们就不改
+  if (种 === "客户" && 表.最近 !== "公海" && 表.最近 !== "渠道") return;
+  记地址(种, 表[种]);
+}
+
+/** 记录页在电脑上一屏高、各栏自己滚：[第几个容器, 滚到多少] */
+export type 内滚 = readonly [number, number];
+const 内滚容器 = ".rec-page > .rec, .rec-rail, .rec-col, .rec-right, .rec-zone, .cd-zb, .cd-mid, .cd-side, .proj-2col, .proj-main, .proj-side, #project-follow-body";
+export const 内滚位 = (): 内滚[] => [...document.querySelectorAll(内滚容器)].map((e, i) => [i, Math.round(e.scrollTop)] as const).filter(([, t]) => t > 0);
+/** 都放到位了才回 true；内容还没撑够高的下一帧再放 */
+function 放内滚(们: readonly 内滚[]): boolean {
+  const 有 = document.querySelectorAll(内滚容器);
+  let 全到 = true;
+  for (const [i, t] of 们) {
+    const e = 有[i];
+    if (e) e.scrollTop = t;
+    if (!e || Math.abs(e.scrollTop - t) > 2) 全到 = false;
+  }
+  return 全到;
+}
+/** 每个地址滚到哪（留最近 40 页） */
+export function 记页位(href: string, y: number, 内: 内滚[]) {
+  const { [href]: _旧, ...其余 } = 解析<Record<string, unknown>>(读(页位键));
+  写(页位键, JSON.stringify(Object.fromEntries([...Object.entries(其余).slice(-39), [href, { y: Math.max(0, Math.round(y)), 内 }]])));
+}
+export function 读页位(href: string): { y: number; 内: 内滚[] } | null {
+  const v = 解析<Record<string, { y?: unknown; 内?: unknown }>>(读(页位键))[href];
+  if (!v || typeof v.y !== "number" || !Number.isFinite(v.y) || v.y < 0) return null;
+  const 内 = Array.isArray(v.内) ? v.内.filter((x): x is 内滚 => Array.isArray(x) && typeof x[0] === "number" && typeof x[1] === "number") : [];
+  return { y: v.y, 内 };
 }

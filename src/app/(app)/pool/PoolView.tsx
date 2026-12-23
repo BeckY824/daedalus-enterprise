@@ -39,7 +39,7 @@ import { 跟进档们, 跟进档叫法, 是跟进档 } from "@/lib/enterprise/po
 import { useCustomFilters } from "@/components/CustomFilters";
 import { PageHead, RowLink } from "@/components/ui";
 import { fmtDateTime, smartTime, 成员选项, type 可选成员 } from "@/lib/utils";
-import { useUrlFilters } from "@/lib/url-filters";
+import { useUrlFilters } from "@/lib/url-filters"; import { useListKeep } from "@/lib/list-keep";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 同事项目列表, 转走项目列表 } from "../customers/useCarryConfirm";
@@ -49,7 +49,7 @@ import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../custom
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
-import FilterSelect from "@/components/FilterSelect";
+import FilterSelect from "@/components/FilterSelect"; const 没展开: string[] = [];
 
 type Props = {
   /** 1212A-70c：服务端动作，分配框打开时取这批对象同线能接的人（page 传下来；没给 = 不筛） */
@@ -305,8 +305,8 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
   const 到上限 = !!持有 && 持有.有 >= 持有.上限;
   const 分给谁 = 成员选项(users);
   /** 客户池并成一行、展开着的（行 id） */
-  const [展开的, set展开的] = useState<string[]>([]);
-  const 切展开 = (id: string) => set展开的((x) => (x.includes(id) ? x.filter((k) => k !== id) : [...x, id]));
+  const [展开的, set展开的] = useListKeep<string[]>("list-keep:pool:open", 没展开);
+  const 切展开 = (id: string) => set展开的(展开的.includes(id) ? 展开的.filter((k) => k !== id) : [...展开的, id]);
   /** 企业版 C-06：领取、分配时，进公海时关掉的原负责人待办一起转给新负责人（默认勾，可以手动关掉；pool-rules.ts） */
   const [带待办, set带待办] = useState<boolean>(公海规则.带待办默认勾);
   /** 后果框（标无效、批量分配） */

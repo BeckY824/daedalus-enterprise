@@ -9,7 +9,7 @@ import { ConfigProvider } from "antd";
 import { LockOutlined } from "@ant-design/icons";
 import { useSearchParams, usePathname } from "next/navigation";
 import { PageHead } from "@/components/ui";
-import { useNavGo } from "@/lib/nav-pending";
+import { useNavGo } from "@/lib/nav-pending"; import { 记一项 } from "@/lib/list-return";
 import "./settings.css";
 import type { SessionUser } from "@/lib/auth";
 import type { 机器 } from "./actions";
@@ -562,7 +562,7 @@ export default function SettingsView({
       }
       if (Date.now() < 锁到.current) return;
       const 第一个 = 段序.split(",").find((k) => 在带里.has(k));
-      if (第一个) set高亮(第一个);
+      if (第一个) { set高亮(第一个); 记一项("/settings", `/settings?tab=${第一个}`); }
     }, { rootMargin: "-96px 0px -65% 0px" });
     段序.split(",").forEach((k) => { const el = document.getElementById(k); if (el) io.observe(el); });
     return () => io.disconnect();

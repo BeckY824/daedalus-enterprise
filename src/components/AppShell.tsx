@@ -67,8 +67,8 @@ import { 企业版根目录, 企业版亮项, 企业版页名, type 根目录图
 import { 切换视图Provider } from "@/components/ViewAsContext";
 import ViewAsPicker from "@/components/ViewAsPicker";
 import { 左栏收窄 } from "@/lib/rail-mini";
-import { ListMemory, useRailHref } from "@/components/ListReturn";
-import { 设列表主人, 清列表记忆 } from "@/lib/list-return";
+import { ListMemory, useNavOwner, useRailHref } from "@/components/ListReturn";
+import { 设列表主人, 清列表记忆, 记左栏去 } from "@/lib/list-return";
 import { 清会话偏好 } from "@/lib/local-pref";
 
 const { Header, Content } = Layout;
@@ -231,8 +231,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   const 跳 = useNavGo();
   const pathname = usePathname();
   const 页内占着CmdK = usePageOwnsCmdK();
-  /** 从详情页点左栏「客户」「公海」：回记住的那一屏（员工反馈 1A，components/ListReturn.tsx） */
-  const 左栏地址 = useRailHref();
   /** 设置浮层开着时，底下那页（不是地址栏的 /settings）。见 lib/page-under-overlay.ts */
   const 底下那页 = usePageUnderOverlay();
   /**
@@ -385,7 +383,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     if (!开) set从浮标开(false);
     记住面板(开);
   };
-  const selectedKey = useMemo(() => {
+  const 自然亮 = useMemo(() => {
     // 企业版项目模式：不在左栏的新线索、跟进、联系人挂到入口那一项上（lib/enterprise/nav.ts）
     const 企 = 企业版项目 ? 企业版亮项(pathname, pool) : null;
     if (企) return 企;
@@ -394,6 +392,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     if (pathname === "/feedback" || pathname.startsWith("/feedback/")) return "";
     return flat.find((k) => pathname === k || pathname.startsWith(k + "/")) ?? "/dashboard";
   }, [pathname, pool, 企业版项目]);
+  // 从公海、渠道、复盘点进去的客户 / 项目详情归那一项、也亮那一项；每一项的链接回它上次停的那页（T-0903，components/ListReturn.tsx）
+  const selectedKey = useNavOwner(自然亮), 左栏地址 = useRailHref(selectedKey);
   /*
     网页版点左栏那一下就亮到新的一项上（10-27）：放到云服务器上，新页的数据要等一趟网络，
     地址栏还没换之前 selectedKey 不动，人会以为没点上又点一次。记下点的是哪一项，
@@ -562,14 +562,11 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
          不按视口取（PR-B 11-25）：按视口取的链接每次保存后都被 Next 全部重取一遍，和真点击挤在服务器同一个进程里。
          主组那几页另有空闲预热、保存后重热兜底。桌面端在本机，照旧 */
       {...悬停取(左栏地址(n.key))}
-      onClick={
-        desktop
-          ? undefined
-          : (e) => {
-              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-              if (n.key !== selectedKey) set去向(n.key);
-            }
-      }
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        记左栏去(左栏地址(n.key), n.key);
+        if (!desktop && n.key !== selectedKey) set去向(n.key);
+      }}
       aria-label={n.挂要跟 && 要跟说法 ? `${n.label}，${要跟说法}` : n.label}
       className={`rail-item${亮项 === n.key ? " on" : ""}`} data-rail-tip={n.label}
     >
@@ -774,6 +771,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
                 菜单批.current();
                 菜单批.current = () => {};
                 if (key !== selectedKey) set去向(key);
+                记左栏去(左栏地址(key), key);
                 跳.push(左栏地址(key));
               },
             }}
@@ -806,7 +804,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           </Dropdown>
         </Header>
         <Content className="app-content" style={{ padding: "22px 26px" }}>
-          <ListMemory />
+          <ListMemory 自然={自然亮} />
           <PageFade 页={底下那页}>
             <槽位 名="main"><我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟到了 ?? 要跟未到}>{children}</要跟Context.Provider></我Provider></槽位>
           </PageFade>
@@ -908,8 +906,8 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
               选中块这里是静态的一块（不带 layoutId）：滑动那一块只给上面的主导航，两处同 layoutId 会互相抢 */}
           {带名("settings", "设置", (
             <Link
-              href="/settings"
-              {...悬停取("/settings")}
+              href={左栏地址("/settings")} {...悬停取(左栏地址("/settings"))}
+              onClick={(e) => { if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) 记左栏去(左栏地址("/settings"), "/settings"); }}
               aria-label="设置" data-rail-tip="设置"
               aria-current={设置亮 ? "page" : undefined}
               className={`rail-item rail-settings${设置亮 ? " on" : ""}`}
@@ -969,7 +967,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           正文的首屏骨架在 <槽位 名="main"> 里（一直挂着，站内跳转不出，见 SlotSkeleton.tsx）。
           超宽屏下限制正文宽度并居中，避免表格被拉得过于稀疏。
         */}
-        <ListMemory />
+        <ListMemory 自然={自然亮} />
         <PageFade 页={底下那页} style={{ maxWidth: 1720, margin: "0 auto" }}>
           <槽位 名="main"><我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟到了 ?? 要跟未到}>{children}</要跟Context.Provider></我Provider></槽位>
         </PageFade>

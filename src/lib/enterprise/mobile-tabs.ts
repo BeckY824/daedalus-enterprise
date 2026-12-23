@@ -18,16 +18,22 @@ export type 底栏格 = { key: "todo" | "customers" | "note" | "home"; label: st
 
 const 在 = (p: string, k: string) => p === k || p.startsWith(k + "/");
 
-export function 手机底栏格(o: { 开着: boolean; 路径: string; 左栏键: string[]; 客户叫法: string; 要跟数?: number }): 底栏格[] {
+/** 按路径本来亮哪一格（那一格的去处）；都不亮回空串 */
+export function 底栏亮根(路径: string): string {
+  if (在(路径, "/follow-ups/plans")) return "/follow-ups/plans";
+  if (["/customers", "/contacts", "/projects", "/leads"].some((k) => 在(路径, k))) return "/customers";
+  return 在(路径, "/dashboard") ? "/dashboard" : "";
+}
+
+/** 亮 = 现在归哪一格（记录页归从哪点进去的，T-0903）；不给就按路径 */
+export function 手机底栏格(o: { 开着: boolean; 路径: string; 亮?: string; 左栏键: string[]; 客户叫法: string; 要跟数?: number }): 底栏格[] {
   if (!o.开着) return [];
-  const 路径 = o.路径;
-  const 待办 = 在(路径, "/follow-ups/plans");
-  const 客户亮 = !待办 && (在(路径, "/customers") || 在(路径, "/contacts") || 在(路径, "/projects") || 在(路径, "/leads"));
+  const 亮 = o.亮 ?? 底栏亮根(o.路径);
   const 数 = Math.max(0, Math.floor(o.要跟数 ?? 0));
-  const 格: 底栏格[] = [{ key: "todo", label: "待办", href: "/follow-ups/plans", 选中: 待办, ...(数 > 0 ? { 角标: 数 } : {}) }];
+  const 格: 底栏格[] = [{ key: "todo", label: "待办", href: "/follow-ups/plans", 选中: 亮 === "/follow-ups/plans", ...(数 > 0 ? { 角标: 数 } : {}) }];
   const 有客户入口 = o.左栏键.includes("/customers");
-  if (有客户入口) 格.push({ key: "customers", label: o.客户叫法, href: "/customers", 选中: 客户亮 });
+  if (有客户入口) 格.push({ key: "customers", label: o.客户叫法, href: "/customers", 选中: 亮 === "/customers" });
   if (有客户入口) 格.push({ key: "note", label: "速记", href: "/customers", 选中: false, 动作: "挑客户速记" });
-  格.push({ key: "home", label: "工作台", href: "/dashboard", 选中: 在(路径, "/dashboard") });
+  格.push({ key: "home", label: "工作台", href: "/dashboard", 选中: 亮 === "/dashboard" });
   return 格;
 }

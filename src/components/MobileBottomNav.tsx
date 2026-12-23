@@ -7,7 +7,9 @@
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { CalendarOutlined, TeamOutlined, EditOutlined, HomeOutlined } from "@ant-design/icons";
-import { 手机底栏格 } from "@/lib/enterprise/mobile-tabs";
+import { useNavOwner, useRailHref } from "./ListReturn";
+import { 底栏亮根, 手机底栏格 } from "@/lib/enterprise/mobile-tabs";
+import { 记左栏去, 记直达 } from "@/lib/list-return";
 
 const MobileNoteSheet = dynamic(() => import("./MobileNoteSheet"), { ssr: false });
 
@@ -22,7 +24,9 @@ const 底栏图标: Record<string, React.ReactNode> = {
 
 export default function MobileBottomNav({ 路径, 左栏键, 客户叫法, 要跟数, 逾期, 要跟说法, 去 }: { 路径: string; 左栏键: string[]; 客户叫法: string; 要跟数: number; 逾期: boolean; 要跟说法: string; 去: (href: string) => void }) {
   const [速记开着, set速记开着] = useState(false);
-  const 底栏 = 手机底栏格({ 开着: true, 路径, 左栏键, 客户叫法, 要跟数 });
+  const 亮 = useNavOwner(底栏亮根(路径), "底");
+  const 地址 = useRailHref(亮, "底");
+  const 底栏 = 手机底栏格({ 开着: true, 路径, 亮, 左栏键, 客户叫法, 要跟数 });
   if (底栏.length === 0) return null;
   return (
     <>
@@ -41,14 +45,15 @@ export default function MobileBottomNav({ 路径, 左栏键, 客户叫法, 要�
           return (
             <a
               key={t.key}
-              href={t.href}
+              href={地址(t.href)}
               className={类}
               aria-current={t.选中 ? "page" : undefined}
               aria-label={t.角标 && 要跟说法 ? `${t.label}，${要跟说法}` : t.label}
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                 e.preventDefault();
-                去(t.href);
+                记左栏去(地址(t.href), t.href, "底");
+                去(地址(t.href));
               }}
             >
               {内}
@@ -56,7 +61,7 @@ export default function MobileBottomNav({ 路径, 左栏键, 客户叫法, 要�
           );
         })}
       </nav>
-      {底栏.some((t) => t.动作 === "挑客户速记") && 速记开着 && <MobileNoteSheet open onClose={() => set速记开着(false)} 去={去} />}
+      {底栏.some((t) => t.动作 === "挑客户速记") && 速记开着 && <MobileNoteSheet open onClose={() => set速记开着(false)} 去={(h) => { 记直达(true); 去(h); }} />}
     </>
   );
 }
