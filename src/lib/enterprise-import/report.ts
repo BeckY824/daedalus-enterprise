@@ -17,7 +17,7 @@ import { 号键 } from "@/lib/phone";
 import { 不掉公海的状态, 公海截止 } from "@/lib/pool";
 import { 在用量里 } from "@/lib/ai-call-log";
 import { AI补清洗, 去掉AI清洗, 格式说明键, 同一家说明键, type 清洗器 } from "./ai-clean";
-import { 预演, type 预演计数 } from "./apply";
+import { 预演, type 失败明细, type 预演计数 } from "./apply"; import { 判死没写提醒 } from "./verdict-skip";
 import { 清洗, 数一数, 名键, 联系人查重格, 归档号索引, type 本地索引, type 清洗结果, type 已有联系人 } from "./clean";
 import { 读回收站号键 } from "./dedup";
 import { 联系人号查重键 } from "@/lib/enterprise/customer-v2";
@@ -312,11 +312,11 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
   if ((p.类型 ?? "full") === "full") {
     try {
       // 用存进批次的那份（过一遍 JSON），和正式导入读到的一模一样
-      const 按类 = await 预演(p.来源, m, JSON.parse(计划), { id: p.用户Id, name: "" });
+      const 没写: 失败明细[] = [], 按类 = await 预演(p.来源, m, JSON.parse(计划), { id: p.用户Id, name: "" }, undefined, 没写);
       if (按类) {
         const 合计: 预演计数 = { 新建: 0, 更新: 0, 跳过: 报告.合计.跳过, 冲突: 0, 失败: 0 };
         for (const c of Object.values(按类)) for (const k of Object.keys(合计) as (keyof 预演计数)[]) 合计[k] += c[k];
-        报告.预演 = { 按类, 合计 };
+        报告.预演 = { 按类, 合计 }; 报告.提醒.push(...判死没写提醒(没写));
       } else 报告.提醒.push(`这次要写 ${结果.待写.length} 条，太多了没先演一遍：下面的新建 / 更新是按清洗分的，写的时候有的会变成冲突或跳过`);
     } catch (e) {
       报告.提醒.push(`没能先演一遍（${e instanceof Error ? e.message.split("\n").pop() : String(e)}）：下面的新建 / 更新是按清洗分的，写的时候有的会变成冲突或跳过`);
