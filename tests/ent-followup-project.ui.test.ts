@@ -722,6 +722,7 @@ it("T-0519 连存两条：第一条带录音，不刷新再记一条不带旧编
     await page.getByRole("button", { name: "留着草稿，先关掉" }).click();
     await 再画(page, { ...p, 关: true }); await page.locator(".ant-modal-footer").waitFor({ state: "hidden" }); await 再画(page, p); await 展开(page);
     await page.getByText("会随这条沟通一起保存").waitFor();
+    await expect.poll(() => 格(page, "下一步计划").locator("input").inputValue()).toBe("回电"); // 录音自动再填不算人动手，草稿照样带回
     await page.evaluate(() => Reflect.set(window, "__项目存回", undefined));
     expect((await 点存(page)).录音id).toBe("r1");
     await page.waitForFunction(() => Reflect.get(window, "__存好"), undefined, { timeout: 15_000 });
