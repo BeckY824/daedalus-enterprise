@@ -19,7 +19,7 @@ import { 生效组织规则 } from "../project/org-rules-store";
 import { 有效线索节点 } from "../project/stage-gates";
 import { 认金额, 金额字带币 } from "../money-input";
 import { 在潜客培育, 潜客不出卡话, 读线索验证, 待我复核的 } from "../project/lead-verify";
-import { 算判无效预告 } from "../project/lead-verify-terminate";
+import { 分段查 } from "../sql-chunk"; import { 算判无效预告 } from "../project/lead-verify-terminate";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
 import { buildProposal, describeProposal } from "./proposals";
@@ -375,25 +375,25 @@ export const 项目写工具: Tool[] = ([
       const { 字典: 典 } = await 字典();
       const 名 = str(a.project, 60);
       // 复核的人多半看不到销售的项目：除了看得到的，再并上「待我复核的」里名字对得上的
-      const 找 = await 找项目(ctx, a);
+      const 找 = await 找项目(ctx, a, undefined, false, 候选上限 * 20); // 多取些：先判完能不能出卡，再截 候选上限（T-0870）
       const 行: 项目行[] = 找.ok ? [...找.行] : [];
       const 露 = 找.ok ? 找.露 : () => false;
       const 待我 = await 待我复核的(me);
       const 并 = 待我.filter((x) => !行.some((p) => p.id === x.projectId) && (x.projectId === str(a.projectId, 40) || (!!名 && x.项目.includes(名))));
       const 在验证 = (p: 项目行) => { const 位 = 本套位置(p, 典); return 位.phase === "线索" && 位.node === 有效线索节点 && !p.result && !p.pooledAt; };
-      let 潜客话 = ""; const 候们: { id: string; 名: string; 说明: string; 步: 验证步; 我能: boolean; 客户: { customerId: string; customerName: string } }[] = [];
-      for (const p of 行.filter((x) => 在验证(x) || 在潜客培育(x)).slice(0, 候选上限)) {
-        const 验 = await 读线索验证(me, { ...p, node: 本套位置(p, 典).node }), 不出 = 在验证(p) ? null : 潜客不出卡话(显项目名(p), 验); if (不出) { 潜客话 ||= 不出; continue; }
+      const 等着的 = new Set((await 分段查(行.filter(在潜客培育).map((p) => p.id), (段) => prisma.entLeadVerify.findMany({ where: { projectId: { in: 段 }, pending: { not: null } }, select: { projectId: true } }))).map((v) => v.projectId));
+      let 潜客话 = "", 候们: { id: string; 名: string; 说明: string; 步: 验证步; 我能: boolean; 客户: { customerId: string; customerName: string } }[] = [];
+      for (const p of 行.filter((x) => 在验证(x) || 在潜客培育(x))) {
+        if (候们.filter((c) => c.我能).length >= 候选上限) break; const 验 = 在验证(p) || 等着的.has(p.id) ? await 读线索验证(me, { ...p, node: 本套位置(p, 典).node }) : null, 不出 = 在验证(p) ? null : 潜客不出卡话(显项目名(p), 验); if (不出) { 潜客话 ||= 不出; continue; }
         const 步 = (验?.待 ?? "初判") as 验证步;
         候们.push({ id: p.id, 名: 显项目名(p), 说明: `${项目说明(p, 露)} · 该${步}`, 步, 我能: !!验?.我能, 客户: 客户of(p, 露) });
       }
-      for (const x of 并.slice(0, 候选上限 - 候们.length)) {
+      for (const x of 并.slice(0, 候选上限)) {
         候们.push({ id: x.projectId, 名: x.项目, 说明: `负责人 ${x.负责人 || "—"} · 该${x.步}`, 步: x.步, 我能: true, 客户: { customerId: "", customerName: "" } });
       }
-      if (!候们.length) {
-        const 话 = 潜客话 || (找.ok ? `「${名 || str(a.projectId)}」现在不在「${有效线索节点}」，或者已经验证完了` : 找.话);
-        return { summary: 话, data: { error: 话 } };
-      }
+      候们 = [...候们.filter((c) => c.我能), ...候们.filter((c) => !c.我能)].slice(0, 候选上限); // 我能判的排前面，截掉的先是判不了的
+      const 没有话 = 潜客话 || (找.ok ? `「${名 || str(a.projectId)}」现在不在「${有效线索节点}」，或者已经验证完了` : 找.话);
+      if (!候们.length) return { summary: 没有话, data: { error: 没有话 } };
       const 判 = str(a.判, 10);
       const 原因们 = await 可选项("invalid");
       const 无效原因 = str(a.无效原因, 100);

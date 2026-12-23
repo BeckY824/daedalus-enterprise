@@ -105,6 +105,32 @@ describe("T-0870 ① 停在潜客培育的线索，AI 复核卡", () => {
   });
 });
 
+describe("T-0870 ③ 先判能不能出卡、再截候选", () => {
+  const 排 = (名: string, 序: number, data: Record<string, unknown> = {}) => 建(名, { updatedAt: new Date(刻.getTime() + 序 * 1000), ...data });
+  it("12 条没在等的潜客培育排在前面：后面那条线索验证照样出卡", async () => {
+    const id = await 排("云帆验证", 0, { node: "线索验证" });
+    for (let i = 1; i <= 12; i++) await 排(`云帆潜${i}`, i);
+    const { 卡 } = await 出("propose_lead_verify", { project: "云帆", 判: "有效", reason: "能跟" }, 乙);
+    expect(卡).toMatchObject({ kind: "lead_verify", 步: "初判", targetId: id });
+  });
+  it("排在后面、正等我复核的潜客不丢", async () => {
+    const id = await 排("云帆等复核", 0);
+    await 等(id, "总管理终判");
+    for (let i = 1; i <= 12; i++) await 排(`云帆潜${i}`, i);
+    const { 卡 } = await 出("propose_lead_verify", { project: "云帆", 判: "无效", reason: "没戏" }, 老板);
+    expect(卡).toMatchObject({ 步: "总管理终判", targetId: id });
+  });
+  it("前面 12 条都是等别人判的：我能判的那条仍在候选里，候选最多 10 个", async () => {
+    const id = await 排("云帆等复核", 0);
+    await 等(id, "总管理终判");
+    for (let i = 1; i <= 12; i++) await 等(await 排(`云帆验${i}`, i, { node: "线索验证" }), "市场复核");
+    const { 卡 } = await 出("propose_lead_verify", { project: "云帆", 判: "无效", reason: "没戏" }, 老板);
+    const 候 = (卡 as unknown as { 候选: { id: string }[] }).候选;
+    expect(候).toHaveLength(10);
+    expect(候[0].id).toBe(id);
+  });
+});
+
 describe("T-0870 ② 终止改走判无效也查「商机阶段」字段权限", () => {
   const 只能看 = async () => { await setSetting(规则.字段权限.key, true); await setSetting(字段权限key, { 商机阶段: { sales: "看", marketing_mgr: "看" } }); invalidateSettingsCache(); };
   it.each(["潜客培育", "线索验证"])("停在%s：页面终止、改进程、判无效、首页 AI 都拦，什么都不写", async (node) => {
@@ -131,6 +157,10 @@ describe("T-0878 手打和 AI 写的「无沟通佐证」一样要附件", () =>
   it("归一：空格、标点、近似写法都认；别的原因不认", () => {
     for (const s of [需附件的无效原因, `其他：${需附件的无效原因}`, "其他： 销售自述 客户终止,无沟通佐证。", 近似, "销售自述客户终止无佐证", "客户终止，暂无任何沟通凭证", "销售口述终止、缺少聊天证据", "销售自述客户终止，没有聊天记录", "客户终止，沟通佐证缺失", "销售自述\u200b客户终止、无沟\u3000通佐证"]) expect(要附件佐证(s), s).toBe(true);
     for (const s of ["客户终止", "联系方式无效", "预算不足", "其他：客户终止合作，有聊天截图佐证", "其他：客户终止，近期无沟通记录", "其他：项目终止，无预算", "", null, undefined]) expect(要附件佐证(s), String(s)).toBe(false);
+  });
+  it("写明有佐证的不拦；没佐证的几种常见写法都拦", () => {
+    for (const s of ["客户终止合作，有聊天记录佐证，无后续需求", "客户终止采购，已上传凭证，暂无预算", "客户终止合作，沟通记录佐证，缺预算", "客户终止项目，凭证无误", "客户终止合作 有聊天记录佐证 无后续需求", "销售自述客户终止，已有沟通凭证；没有预算", "客户终止，暂无预算、凭证已上传"]) expect(要附件佐证(s), s).toBe(false);
+    for (const s of ["无沟通佐证", "客户取消，无沟通佐证", "客户终止，没留下凭证", "客户终止，未留下任何凭证", "客户终止，无法佐证", "客户终止，沟通佐证：无", "客户终止，佐证缺失，预算不足", "客户终止，凭证没有提供", "客户终止，无“沟通”佐证", "客户终止，无沟通/聊天佐证", "客户终止（无佐证）"]) expect(要附件佐证(s), s).toBe(true);
   });
   it("首页 AI：没附件拦下、说清到哪传；补了带附件的沟通就过", async () => {
     const id = await 建("甲线索");

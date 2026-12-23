@@ -7,10 +7,11 @@ import fs from "node:fs";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND"); }, redirect: (u: string) => { throw new Error(`REDIRECT:${u}`); } }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
-import { prisma } from "@/lib/prisma";
+import { prisma, defaultClient } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -18,6 +19,9 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 认凭证附件, 认附件父记录 } from "@/app/api/attachments/access";
 import { 列无效凭证, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-gate";
 import { 市场复核 } from "@/lib/project/lead-verify";
+import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";
+import { 无主线索复核人键 } from "@/lib/enterprise/org-core";
 
 type 人 = { id: string; name: string; role: string };
 const 刻 = new Date(1_000_000_000_000);
@@ -117,6 +121,99 @@ describe("终止审批人看得到凭证", () => {
     expect(await 列表(市管, x)).toBe(1);
     expect(await 凭证图(外市管, x)).toBe(false);
   });
+});
+
+/** 除凭证外的三样：客户页（带限定的客户取得到）、项目页、沟通附件 */
+const 客户页 = async (u: 人, x: 料) => !!(await 作为(u, () => prisma.customer.findFirst({ where: { id: x.c }, select: { id: true } })));
+const 项目页 = (u: 人, x: 料) => 作为(u, () => 读项目详情(mocks.user as never, x.p));
+const 等市场复核 = (x: 料) => prisma.entLeadVerify.create({ data: { projectId: x.p, verdict: "初验无效", pending: "市场复核", invalidReason: 需附件的无效原因, verifiedById: 甲.id, verifiedAt: 刻 } });
+
+describe("看不到客户的审批人：只多看到凭证这一样", () => {
+  it("建线索的渠道运营：等他判、判完都打得开凭证，只读项目页上列出；客户页、沟通附件仍打不开", async () => {
+    const x = await 造(甲, 甲, 渠运);
+    expect(await 凭证图(渠运, x), "没轮到他判").toBe(false);
+    await 等市场复核(x);
+    const 核 = async (时: string) => {
+      expect(await 凭证图(渠运, x), 时).toBe(true);
+      expect(await 客户页(渠运, x), 时).toBe(false);
+      expect(await 沟通图(渠运, x), 时).toBe(false);
+      const 页 = await 项目页(渠运, x);
+      expect(页.种, 时).toBe("有");
+      const 文 = JSON.stringify(页);
+      expect(文, 时).toContain(x.证.id);
+      expect(文, 时).not.toContain(x.图.id);
+    };
+    await 核("等他判");
+    expect(await 作为(渠运, () => 市场复核(渠运, x.p, false))).toMatchObject({ ok: true });
+    await 核("判完");
+  });
+  it("无主线索复核人：等他判、判完都打得开凭证；客户页、项目页、沟通附件仍打不开", async () => {
+    const 兜底 = await 造人("兜底", "SALES", "channel_ops");
+    const 旁人 = await 造人("旁人", "SALES", "channel_ops");
+    await setSetting(无主线索复核人键, 兜底.id);
+    invalidateSettingsCache();
+    const x = await 造(甲, 甲, 老板);
+    expect(await 凭证图(兜底, x), "没轮到他判").toBe(false);
+    await 等市场复核(x);
+    const 核 = async (时: string) => {
+      expect(await 凭证图(兜底, x), 时).toBe(true);
+      expect(await 凭证图(旁人, x), 时).toBe(false);
+      expect(await 客户页(兜底, x), 时).toBe(false);
+      expect((await 项目页(兜底, x)).种, 时).not.toBe("有");
+      expect(await 沟通图(兜底, x), 时).toBe(false);
+    };
+    await 核("等他判");
+    expect(await 作为(兜底, () => 市场复核(兜底, x.p, false))).toMatchObject({ ok: true });
+    await 核("判完");
+  });
+  it("只给他审的那条线索上、已经挂上的凭证：同客户别的线索的、还没挂上的、客户或项目进了回收站的都不给", async () => {
+    const x = await 造(甲, 甲, 渠运);
+    await 等市场复核(x);
+    const q = (await prisma.project.create({ data: { name: "二号线索", customerId: x.c, ownerId: 甲.id, creatorId: 甲.id, phase: "线索", node: "线索验证" } })).id;
+    const 改 = (data: object) => prisma.entInvalidProof.update({ where: { attachmentId: x.证.id }, data });
+    await 改({ projectId: q });
+    expect(await 凭证图(渠运, x), "别的线索").toBe(false);
+    await 改({ projectId: x.p, usedAt: null });
+    expect(await 凭证图(渠运, x), "没挂上").toBe(false);
+    await 改({ usedAt: 刻 });
+    expect(await 凭证图(渠运, x)).toBe(true);
+    await defaultClient.project.update({ where: { id: x.p }, data: { deletedAt: 刻 } });
+    expect(await 凭证图(渠运, x), "项目已删").toBe(false);
+    await defaultClient.project.update({ where: { id: x.p }, data: { deletedAt: null } });
+    await prisma.customer.update({ where: { id: x.c }, data: { deletedAt: 刻 } });
+    expect(await 凭证图(渠运, x), "客户已删").toBe(false);
+  });
+});
+
+describe("同客户另一条项目的组员（总控定 A）", () => {
+  it("只在二号线索当组员：一号线索的沟通图、凭证都打不开、列表不出；进了一号线索的组就看得到", async () => {
+    const x = await 造(甲, 甲, 甲, [乙]);
+    expect(await 客户页(乙, x)).toBe(true);
+    expect(await 沟通图(乙, x)).toBe(false);
+    expect(await 凭证图(乙, x)).toBe(false);
+    expect(await 列表(乙, x)).toBe(0);
+    await prisma.projectMember.create({ data: { projectId: x.p, userId: 乙.id, inviteStatus: "JOINED" } });
+    expect(await 沟通图(乙, x)).toBe(true);
+    expect(await 凭证图(乙, x)).toBe(true);
+  });
+  it("客户负责人、他的销售管理照给：项目是别人负责的、自己又在二号线索的组里也一样", async () => {
+    const 丙 = await 造人("丙", "SALES", "sales");
+    const x = await 造(丙, 丙, 丙, [乙, 销管]);
+    await prisma.customer.update({ where: { id: x.c }, data: { salesOwnerId: 乙.id } });
+    for (const u of [乙, 销管]) {
+      expect(await 凭证图(u, x), u.name).toBe(true);
+      expect(await 列表(u, x), u.name).toBe(1);
+    }
+  });
+});
+
+it("删凭证：不该看的人回 404，看得到但不是上传人的回 403，都没删掉", async () => {
+  const x = await 造(甲, 甲, 甲);
+  const 删 = async (u: 人) => (await 作为(u, () => 删附件口(new Request("http://x/a", { method: "DELETE" }), { params: Promise.resolve({ id: x.证.id }) }))).status;
+  expect(await 删(渠运)).toBe(404);
+  expect(await 删(销管)).toBe(403);
+  expect(await 删(甲)).toBe(403); // 已挂上的，上传人也不能删
+  expect(await prisma.attachment.count({ where: { id: x.证.id } })).toBe(1);
 });
 
 it("页面上列凭证的地方都先过这一道遮挡", () => {
