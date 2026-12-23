@@ -135,7 +135,6 @@ describe("T-0990 AI 余额提醒", () => {
 });
 
 it("T-0990 告警：六项连败 3 次认得出、报我方；没跑和跑成都不报", async () => {
-  // @ts-expect-error 运维脚本没有类型
   const { 评规则 } = await import("../scripts/ent-alert.mjs");
   const 名们 = [...项们.map(([名]) => 名), "AI 余额提醒"];
   for (const 名 of 名们) { await 跑(名, async () => 1); await 跑(名, async () => 记夜扫没跑(名)); }
