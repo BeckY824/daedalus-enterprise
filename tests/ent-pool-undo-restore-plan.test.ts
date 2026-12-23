@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import type { Prisma } from "@/generated/prisma";
 import { resetDb } from "./reset";
+import { 北京时刻 } from "./helpers/beijing-date";
 import { 重建公海时刻 } from "@/lib/enterprise/restore-count";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
@@ -24,7 +25,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 点.我 }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
-const 领取时刻 = new Date(Date.UTC(2020, 0, 10));
+const 领取时刻 = 北京时刻("2001-01-10 11:00"); // 编的时刻，只当参数传进去
 const 前 = (分: number) => new Date(领取时刻.getTime() - 分 * 60_000);
 const 恢复 = (at: Date, 位: { entityId?: string; ids?: string[] }): Prisma.AuditLogCreateManyInput =>
   ({ action: "pool-restore", entity: "Customer", entityId: 位.entityId ?? null, summary: "恢复", detail: 位.ids ? JSON.stringify({ ids: 位.ids }) : null, at, userId: "u", userName: "某" });
