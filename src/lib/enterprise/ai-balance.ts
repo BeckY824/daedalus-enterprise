@@ -7,7 +7,7 @@
  *   余额见底时小请求能过、大请求被拒，会来回跳，不隔开就会刷屏
  * - 每次失败都补发一遍（重复的不落库）：发通知那一下没成，下次失败会补上
  * - 从不抛：记账、通知出错都不能盖掉原来的错误，也不能连累成功的调用；写库最多等 写库时限，不拖住员工那句话
- * - 限流的 429 不算（正文也爱说 quota exceeded）；换备用模型答成了的不算（llm.ts 等整次调用没成才来认）
+ * - 限流的不算（正文也爱说 quota exceeded）；换备用模型答成了的不算（llm.ts 等整次调用没成才来认）
  */
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
@@ -22,14 +22,14 @@ const AI停用没通知到话 = "AI 暂时用不了，请稍后再试";
 export const 静默毫秒 = 2 * 60 * 60_000;
 const 写库时限 = 2_000;
 
-/** 429 里明说钱不够的 */
+/** 明说钱不够的：带限流字样也算 */
 const 明说没钱 = /insufficient[_ ]user[_ ]quota|insufficient[_ ]balance|credit insufficient|余额不足/i;
-/** 429 里其实是限流的说法 */
-const 限流话 = /per[_ -]?(minute|second|hour|day)|rate[_ -]?limit|(retry|try again) (in|after)|allocated quota/i;
+/** 其实是限流的说法（也爱说 quota exceeded） */
+const 限流话 = /per[_ -]?(minute|second|hour|day)|rate[_ -]?limit|(retry|try again) (in|after)|allocated quota|too many requests|concurren|(?<![a-z])[rt]p[mds](?![a-z])|并发|限流|频率/i;
 
 /** 认不认成余额不足。只在企业版这边收紧，托管版共用的 是余额不足 不动 */
 function 是断供(c: 账户, status: number, 正文: string): boolean {
-  if (status === 429 && 限流话.test(正文) && !明说没钱.test(正文)) return false;
+  if (status !== 402 && 限流话.test(正文) && !明说没钱.test(正文)) return false;
   // DeepSeek 官方文档：402 就是余额不足。我们自己网关的 402 是个人次数用完，不算
   return 是余额不足(正文) || (status === 402 && !/\/api\/gateway\/v1\/?$/.test(c.baseUrl));
 }
@@ -63,12 +63,16 @@ export function 记上游错<E extends object>(e: E, status: number, 正文: str
   return e;
 }
 
-/** 整次调用没成：主、备哪次是余额不足，就把要抛的错换成给员工看的话（状态码不变）。返回要抛的错 */
+/**
+ * 整次调用没成：主、备哪次是余额不足，就换成一个新的普通 Error（给员工看的话 + 那次的状态码）。返回要抛的错。
+ * 不改原来的错：fetch 超时抛的是 DOMException，message 只读；名字也不能留 TimeoutError，界面会盖成「超时没回音」。
+ * 不降级 = 换个请求体再发也没用，llm.ts、agent/run.ts 见了直接抛（断供多半是 400，光看状态码会再发一轮）
+ */
 export async function 换断供话(c: 账户, 抛: unknown, 备用错?: unknown): Promise<unknown> {
   for (const e of [抛, 备用错]) {
     const 错 = e && typeof e === "object" ? 上游错.get(e) : undefined;
     const 话 = 错 ? await 认余额不足(c, 错.status, 错.正文) : null;
-    if (话 && 抛 instanceof Error) { 抛.message = 话; break; }
+    if (错 && 话) return Object.assign(new Error(话), { status: 错.status, 不降级: true });
   }
   return 抛;
 }

@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 余额提醒键, 查余额提醒, 查余额地址, 查间隔, 查不到满, 取余额, 改提醒线, 读余额提醒, 钟上余额提醒 } from "@/lib/enterprise/ai-balance-low";
+import { 余额提醒键, 查余额提醒, 查余额地址, 查间隔, 取余额, 改提醒线, 读余额提醒, 钟上余额提醒 } from "@/lib/enterprise/ai-balance-low";
 import { 读余额提醒Action, 设余额提醒Action } from "@/app/(app)/settings/ai-balance-low-actions";
 
 const T = 1_000_000_000;
@@ -103,21 +103,22 @@ describe("查和提醒", () => {
     expect(await 通知()).toHaveLength(1);
   });
 
-  it("查不到：不提醒、不清「低了」的记号；连续满一天才写「查不到」，查到了就清；日志不带余额和密钥", async () => {
+  it("查不到：不提醒、不清「低了」的记号；第一次没查到就写明，查到了就清；日志不带余额和密钥", async () => {
     await 改提醒线(改的人, 100);
     回(个人(98));
     await 查余额提醒(T);
     const 起 = T + 查间隔;
     回({ success: false, message: "余额 98 test-key" }, 403);
-    expect(await 查余额提醒(起)).toBe("不知道");
-    回("<html>");
-    expect(await 查余额提醒(起 + 查不到满 - 查间隔)).toBe("不知道");
     expect((await 读余额提醒()).查不到).toBe(false);
+    expect(await 查余额提醒(起)).toBe("不知道");
+    expect((await 读余额提醒()).查不到).toBe(true);
+    回("<html>");
+    expect(await 查余额提醒(起 + 查间隔)).toBe("不知道");
     上游.mockRejectedValue(new Error("test-key"));
-    await 查余额提醒(起 + 查不到满);
+    await 查余额提醒(起 + 2 * 查间隔);
     expect((await 读余额提醒()).查不到).toBe(true);
     回(个人(98));
-    await 查余额提醒(起 + 查不到满 + 查间隔);
+    await 查余额提醒(起 + 3 * 查间隔);
     expect((await 读余额提醒()).查不到).toBe(false);
     expect(await 通知()).toHaveLength(1);
     const 日志 = JSON.stringify(警告.mock.calls);

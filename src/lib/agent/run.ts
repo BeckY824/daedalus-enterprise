@@ -723,9 +723,9 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
           中转站偶尔一次卡 30–200 秒，换协议也救不回来，只是多等）。其余（对面不吃 tools 的 4xx、
           回来的东西解析不了）照旧退回 JSON 协议
         */
-        const 状态 = (e as { status?: number }).status;
+        const { status: 状态, 不降级 } = e as { status?: number; 不降级?: boolean };
         const 名 = e instanceof Error ? e.name : "";
-        const 换协议也没用 = 名 === "TimeoutError" || 名 === "AbortError" || (状态 !== undefined && ([401, 402, 403, 429].includes(状态) || 状态 >= 500));
+        const 换协议也没用 = 不降级 || 名 === "TimeoutError" || 名 === "AbortError" || (状态 !== undefined && ([401, 402, 403, 429].includes(状态) || 状态 >= 500));
         if (换协议也没用) throw e;
         用原生 = false;
         messages[0] = { role: "system", content: 系统提示(false) };

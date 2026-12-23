@@ -461,8 +461,8 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
  */
 /** 降级（去掉 response_format / thinking 再来一次）只救得了「请求体不被认」的 4xx；这几种换了也一样 */
 function 换协议也没用(e: unknown): boolean {
-  const st = (e as { status?: number }).status ?? 0;
-  return st >= 500 || st === 429 || st === 401 || st === 402 || st === 403;
+  const { status: st = 0, 不降级 = false } = e as { status?: number; 不降级?: boolean }; // 不降级：AI 账户余额不足（ai-balance.ts）
+  return 不降级 || st >= 500 || st === 429 || st === 401 || st === 402 || st === 403;
 }
 /** 修 JSON 那一步的降级：再加上超时和人点了停 */
 function 不该降级(e: unknown): boolean {
