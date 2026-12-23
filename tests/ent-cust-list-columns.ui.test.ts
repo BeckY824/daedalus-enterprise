@@ -62,8 +62,8 @@ beforeAll(async () => {
     // __自定行 = [{phone, custStatus}…]：按这几行的号码 / 客户状态造行（其余字段同 行()），量联系电话、客户状态格用
     const rows=window.__自定行?window.__自定行.map((p,i)=>({...行('x'+i,i%3?'u2':'me'),name:'客户'+i,customerNo:200000+i,...p})):rows0;
     const 项目概况=多?Object.fromEntries(多行们.map((r,i)=>[r.id,{项目数:1+i%12,当前节点:'异常 · 某个后台改得特别特别长的节点名字'+i,当前阶段:'订单'}])):{c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
-    const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;return 树里(板)};
-    const 树里=(板)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
+    const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;const [换,set换]=React.useState(null);window.__换行=(fn)=>set换(rows.map(fn));return 树里(板,换??rows)};
+    const 树里=(板,rows)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
       <CustomersView rows={rows} 客户状态选项={window.__状态选项||[]} total={window.__自定行?rows.length:(多||3)} page={1} requestedPage="1" pageSize={window.__自定行?rows.length:(多||20)} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{...Object.fromEntries(多行们.map((r,i)=>[r.id,i%4===0?{态:'待回收',几天后进公海:12}:i%4===1?{态:'暂缓回收中'}:{态:'不计时'}])),c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},...(window.__缺c3?{}:{c3:{态:'不计时'}})}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
     const 树=<根/>;
@@ -92,7 +92,7 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = await page.locator("thead th").allInnerTexts();
       const 名位 = 头.findIndex((t) => t.trim() === "客户");
-      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(["客户", "编号", "当前节点", "项目数"]);
+      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(w <= 1280 ? ["客户", "编号", "最近跟进", "操作"] : ["客户", "编号", "当前节点", "项目数"]); // 这条藏了联系电话、摆着项目数：1024 / 1280 放不下，「最近跟进」和操作挪到编号后面；1366 起放得下（T-0909）
       // 客户编号（11-17 客户抬头 PR-1）：默认显示（可收起）、紧跟客户名；NO. + 5 位、过了 99999 的 6 位都一行放全不截；还没编号的写短号
       const 号 = await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].map((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td);
@@ -150,7 +150,7 @@ it("三态开着：回收状态列紧跟当前节点（项目数默认收起）�
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = (await page.locator("thead th").allInnerTexts()).map((t) => t.trim());
       const 名位 = 头.indexOf("客户");
-      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(["客户", "编号", "当前节点", "回收状态", "客户状态"]);
+      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(w <= 1280 ? ["客户", "编号", "最近跟进", "操作", "当前节点"] : ["客户", "编号", "当前节点", "回收状态", "客户状态"]); // 这条藏了联系电话：1024 / 1280 放不下，「最近跟进」和操作挪到编号后面；1366 放得下（T-0909）
       // 三态开着列收窄了，编号照样一行放全（含 6 位的 NO.123456）
       expect(await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].every((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td), r = document.createRange(); r.selectNodeContents(td);
@@ -195,8 +195,8 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
         const 框 = document.querySelector(".ant-table-content") as HTMLElement;
         框.scrollLeft = 到 === "右" ? 框.scrollWidth : 0;
         const ths = [...document.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none") as HTMLElement[];
-        const 数据 = ths.filter((t) => !t.classList.contains("ant-table-selection-column") && t.innerText.trim() !== "" && !t.className.includes("fix-end") && !t.className.includes("fix-right"));
-        const 操作 = ths.find((t) => t.className.includes("fix-end") || t.className.includes("fix-right"))!;
+        const 数据 = ths.filter((t) => !t.classList.contains("ant-table-selection-column") && t.innerText.trim() !== "" && !t.classList.contains("dl-col-action"));
+        const 操作 = ths.find((t) => t.classList.contains("dl-col-action"))!; // 放不下时它不钉右（T-0909）
         const 勾 = ths.find((t) => t.classList.contains("ant-table-selection-column"))!;
         return {
           框宽: 框.clientWidth, 内宽: 框.scrollWidth,
@@ -211,16 +211,18 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
             if (!th) return `${名}:没有`;
             const r = th.getBoundingClientRect(), 框r = 框.getBoundingClientRect();
             const 左界 = th.classList.contains("ant-table-cell-fix-start") || th.classList.contains("ant-table-cell-fix-left") ? 框r.left : Math.max(框r.left, 勾.getBoundingClientRect().right);
-            return r.left >= 左界 - 0.5 && r.right <= Math.min(框r.right, 操作.getBoundingClientRect().left) + 0.5 ? `${名}:全` : `${名}:${Math.round(r.left)}-${Math.round(r.right)}`;
+            return r.left >= 左界 - 0.5 && r.right <= Math.min(框r.right, (操作.classList.contains("ant-table-cell-fix-end") ? 操作.getBoundingClientRect().left : 框.getBoundingClientRect().right)) + 0.5 ? `${名}:全` : `${名}:${Math.round(r.left)}-${Math.round(r.right)}`;
           }),
         };
       }, 到);
       const 右 = await 量("右");
       expect(右.截了的头, `宽 ${w} 表头不截`).toEqual([]);
-      expect(右.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(右.操作左 + 0.5);
+      const 放不下 = 右.头.at(-1) !== "最近跟进"; // 按列定义判断放不下时「最近跟进」和操作挪到编号后面、操作不钉右（T-0909）
+      if (w === 1024) expect(放不下).toBe(true);
+      if (!放不下) expect(右.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(右.操作左 + 0.5);
       // 11-17 PR-1：多了默认显示的「编号」；「预计签约」三态开着默认收进「列」（腾位置给编号）；
       // PR #384：「联系电话」默认显示、紧跟编号，三态开着「项目数」默认收进「列」（用户定方案 A）
-      if (三) expect(右.头, `宽 ${w}`).toEqual(["客户", "编号", "联系电话", "当前节点", "回收状态", "客户状态", "级别", "国家", "负责人", "最近跟进"]);
+      if (三) expect(右.头, `宽 ${w}`).toEqual(["客户", "编号", ...(放不下 ? ["最近跟进"] : []), "联系电话", "当前节点", "回收状态", "客户状态", "级别", "国家", "负责人", ...(放不下 ? [] : ["最近跟进"])]);
       // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表内横滚；1280 内部横滚不超过 300，1366 不超过 210，滚到最左时客户 / 编号 / 联系电话整列看得见
       if (三 && w === 1366) expect(右.内宽 - 右.框宽, `宽 ${w} 内部横滚不超过 210`).toBeLessThanOrEqual(210);
       if (三 && w === 1280) {
@@ -232,7 +234,7 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
         expect(左.首左, `宽 ${w} 第一列不被勾选列盖住`).toBeGreaterThanOrEqual(左.勾右 - 0.5);
         // 1024 宽表格本来就横滚，列宽 = 设的宽：三态关着照旧（项目数 64 → 72）；三态开着按 12-08 UI-1208e A1 的合理最小宽
         // （客户 148、当前节点 108、客户状态 96、级别 76、国家 84、负责人 140、最近跟进 148），放不下就表内横滚，不再压窄列
-        expect(左.宽们, `宽 ${w} 三态${三 ? "开" : "关"}`).toEqual(三 ? [148, 128, 150, 108, 136, 96, 76, 84, 140, 148] : [200, 128, 150, 112, 72, 110, 116, 76, 96, 140, 180]);
+        expect(左.宽们, `宽 ${w} 三态${三 ? "开" : "关"}`).toEqual(三 ? [148, 128, 148, 150, 108, 136, 96, 76, 84, 140] : [200, 128, 180, 150, 112, 72, 110, 116, 76, 96, 140]);
       }
       if (!三) {
         // 大一号的表头字（换皮肤 / 系统字体更宽时）：「项目数」三个字照样放得下（三态开着它默认收着，在三态关着的这一轮、量完列宽之后量）
@@ -325,8 +327,8 @@ it("这一页没人填国家：「国家」一列照摆、每格「—」；三�
         框.scrollLeft = 框.scrollWidth;
         const ths = [...document.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none") as HTMLElement[];
         const 列 = ths.findIndex((t) => t.innerText.trim() === "国家");
-        const 数据 = ths.filter((t) => !t.classList.contains("ant-table-selection-column") && t.innerText.trim() !== "" && !t.className.includes("fix-end") && !t.className.includes("fix-right"));
-        const 操作 = ths.find((t) => t.className.includes("fix-end") || t.className.includes("fix-right"))!;
+        const 数据 = ths.filter((t) => !t.classList.contains("ant-table-selection-column") && t.innerText.trim() !== "" && !t.classList.contains("dl-col-action"));
+        const 操作 = ths.find((t) => t.classList.contains("dl-col-action"))!; // 放不下时它不钉右（T-0909）
         const 名 = document.querySelector("tr.ant-table-row td a, tr.ant-table-row td .clamp-1") as HTMLElement | null;
         return {
           列,
@@ -341,8 +343,10 @@ it("这一页没人填国家：「国家」一列照摆、每格「—」；三�
       expect(量.列, `宽 ${w} 有国家一列`).toBeGreaterThan(0);
       expect(量.格, `宽 ${w}`).toEqual(["—", "—", "—"]);
       expect(量.高, `宽 ${w} 每格一行`).toBeLessThanOrEqual(60);
-      expect(量.末, `宽 ${w}`).toBe("最近跟进");
-      expect(量.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(量.操作左 + 0.5);
+      const 挪了 = 量.操作左 < 量.末右; // 放不下时「最近跟进」和操作挪到编号后面（T-0909）
+      if (量.内宽 > 量.框宽 + 1) expect(挪了, `宽 ${w} 横滚时一定挪了`).toBe(true);
+      expect(量.末, `宽 ${w}`).toBe(挪了 ? "负责人" : "最近跟进");
+      if (!挪了) expect(量.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(量.操作左 + 0.5);
       // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表格内横滚（不压窄列、不藏列）；1280 内部横滚不超过 300，页面本身不撑出
       if (三 && w === 1280) expect(量.内宽 - 量.框宽, `宽 ${w} 内部横滚不超过 300`).toBeLessThanOrEqual(300);
       expect(量.页宽, `宽 ${w} 页面不横向撑出`).toBeLessThanOrEqual(w);
@@ -1385,3 +1389,127 @@ it("UI-08 1211c：联系电话 / 客户状态数据格在 1280 / 1366 / 1440 不
     } finally { await page.close(); }
   }
 });
+
+// T-0909：钉住的操作列把「最近跟进」整列盖住。收窄后还放不下时「最近跟进」挪到编号后面、操作列不钉；放得下照旧排最后、操作列钉右
+for (const w of [1024, 1280, 1440]) for (const 公海 of [false, true])
+  it(`T-0909 ${w}${公海 ? " 带领取" : ""}：不横滚就看得全「最近跟进」，没有列被固定列盖住`, async () => {
+    const errors: string[] = [], page = await 新列表页(w, errors);
+    try {
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.evaluate(() => Object.assign(window, { __多行: 60 }));
+      await 开列表(page, { 三态: true, 公海 });
+      await 等排版定(page);
+      const 量 = await page.evaluate(() => {
+        const 框 = document.querySelector(".ant-table-content") as HTMLElement, 框r = 框.getBoundingClientRect();
+        const 头 = [...框.querySelectorAll<HTMLElement>("thead th")].filter((t) => t.getClientRects().length);
+        const 右钉 = 头.filter((t) => t.classList.contains("ant-table-cell-fix-end")), 界 = Math.min(框r.right, ...右钉.map((t) => t.getBoundingClientRect().left));
+        const 跟 = 框.querySelector("th.dl-col-lastFollowAt")!.getBoundingClientRect();
+        const 操 = 框.querySelector("th.dl-col-action")!.getBoundingClientRect();
+        return { 横滚: 框.scrollWidth - 框.clientWidth, 露出差: Math.round(界 - 跟.right), 跟左: Math.round(跟.left - 框r.left), 右钉: 右钉.length, 操作露出差: Math.round(框r.right - 操.right),
+          盖住: 头.filter((t) => !右钉.includes(t) && t.getBoundingClientRect().right > 界 + 1 && 右钉.length).map((t) => t.innerText.trim()),
+          页横滚: document.documentElement.scrollWidth - innerWidth, 头: 头.map((t) => t.innerText.trim()) };
+      });
+      console.log("T-0909", w, 公海, JSON.stringify(量));
+      if (process.env.T0909_SHOT) await page.screenshot({ path: `${process.env.T0909_SHOT}/列表-${w}-${公海}.png` });
+      expect(量.露出差, "最近跟进右沿在看得见的范围里").toBeGreaterThanOrEqual(-1);
+      expect(量.跟左).toBeGreaterThanOrEqual(0);
+      expect(量.盖住).toEqual([]);
+      expect(量.页横滚).toBeLessThanOrEqual(0);
+      if (公海) expect(量.操作露出差, "领取不横滚就看得见").toBeGreaterThanOrEqual(-1);
+      expect(量.右钉, "没挪时操作列照旧钉右，挪了不钉").toBe(量.头.at(-1) === "操作" ? 1 : 0);
+      if (量.横滚 > 1) expect(量.右钉, "横滚时不钉").toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+const 列序 = (page: import("playwright").Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".ant-table-content thead th")]
+  .filter((t) => t.getClientRects().length && !t.classList.contains("ant-table-selection-column")).map((t) => t.innerText.trim()));
+// T-0909 审查 B1：放不放得下只看列定义，不看这一页有没有公海行、号码多长；换一页数据列序不许变
+for (const w of [1024, 1280, 1366, 1440, 1536]) for (const 三态 of [true, false])
+  it(`T-0909 ${w} 三态${三态 ? "开" : "关"}：无公海行 → 有公海行和长号码 → 无公海行，列序不变`, async () => {
+    const errors: string[] = [], page = await 新列表页(w, errors);
+    try {
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await 开列表(page, { 三态 });
+      const 换 = async (公海: boolean) => {
+        await page.evaluate((有) => (window as unknown as { __换行: (f: (r: Record<string, unknown>) => unknown) => void }).__换行((r) => (有 ? { ...r, pool: { reason: "超时回收" }, phone: "+000 0000 000 000" } : { ...r })), 公海);
+        await expect.poll(() => page.locator(".ant-table-tbody button[aria-label^='领取 ']").count()).toBe(公海 ? 3 : 0);
+        await 等排版定(page);
+      };
+      await 等排版定(page);
+      const 前 = await 列序(page);
+      await 换(true); const 中 = await 列序(page);
+      await 换(false); const 后 = await 列序(page);
+      const 中段 = ["联系电话", "当前节点", ...(三态 ? ["回收状态"] : w === 1024 ? ["项目数"] : []), "客户状态", ...(!三态 && w === 1024 ? ["预计签约"] : []), "级别", "国家", "负责人"];
+      const 挪 = w < 1440 || (w === 1440 && 三态); // 1440 三态开挪、关不挪；1536 都不挪
+      expect(前, 挪 ? "挪到编号后面" : "照旧排最后").toEqual(挪 ? ["客户", "编号", "最近跟进", "操作", ...中段] : ["客户", "编号", ...中段, "最近跟进", "操作"]);
+      expect(中, "有公海行").toEqual(前);
+      expect(后, "又没有公海行").toEqual(前);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+// T-0909 审查 B2：框宽在画之前就量好，不先按原次序画一帧再挪
+it("T-0909 首次打开：表头从第一帧起就是挪好的次序", async () => {
+  const errors: string[] = [], page = await 新列表页(1280, errors);
+  try {
+    await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+    await page.evaluate(() => {
+      const 见: string[] = []; Object.assign(window, { __见: 见 });
+      new MutationObserver(() => {
+        const 头 = [...document.querySelectorAll(".ant-table-content thead th")].map((t) => /dl-col-(\S+)/.exec(t.className)?.[1]).filter(Boolean).join(" ");
+        if (头 && 见.at(-1) !== 头) 见.push(头);
+      }).observe(document.getElementById("root")!, { subtree: true, childList: true, attributes: true });
+    });
+    await 开列表(page, { 三态: true, 公海: true });
+    await 等排版定(page);
+    const 见 = await page.evaluate(() => (window as unknown as { __见: string[] }).__见);
+    expect(见).toHaveLength(1);
+    expect(见[0]).toContain("customerNo lastFollowAt action");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 挪来的列加宽（让渐隐）要算进收窄：先收窄再加宽会把表撑出 26 的横滚，最右的「负责人」被切
+it("T-0909 1280 藏编号、无公海行：表不撑出框，最右「负责人」整格看得见", async () => {
+  const errors: string[] = [], page = await 新列表页(1280, errors);
+  try {
+    await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+    await 开列表(page, { 三态: true, 存: ["-customerNo"] });
+    await 等排版定(page);
+    const 量 = await page.evaluate(() => {
+      const 框 = document.querySelector(".ant-table-content") as HTMLElement, 右 = 框.getBoundingClientRect().right;
+      const 格们 = [...框.querySelectorAll<HTMLElement>(":is(th, td).dl-col-salesOwnerName")];
+      return { 内宽: 框.scrollWidth, 框宽: 框.clientWidth, 格数: 格们.length, 出: Math.round(Math.max(...格们.map((c) => c.getBoundingClientRect().right - 右))) };
+    });
+    expect((await 列序(page)).slice(0, 3)).toEqual(["客户", "最近跟进", "操作"]);
+    expect((await 列序(page)).at(-1)).toBe("负责人");
+    expect(量.内宽, JSON.stringify(量)).toBeLessThanOrEqual(量.框宽 + 1);
+    expect(量.格数).toBeGreaterThan(1);
+    expect(量.出, "负责人整格在框里").toBeLessThanOrEqual(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 藏了「编号」（再藏「最近跟进」）时，挪来的列紧跟钉住的客户名，左边要让出渐隐：字不截、按钮不出格
+for (const 藏 of [["-customerNo"], ["-customerNo", "-lastFollowAt"]]) for (const w of [1024, 1280]) for (const 公海 of [false, true])
+  it(`T-0909 ${w} 藏 ${藏.join(" ")}${公海 ? " 带领取" : ""}：紧跟客户名的那一列不截字、按钮不出格`, async () => {
+    const errors: string[] = [], page = await 新列表页(w, errors);
+    try {
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await 开列表(page, { 三态: true, 公海, 存: 藏 });
+      await 等排版定(page);
+      const 量 = await page.evaluate((键) => {
+        const 格们 = [...document.querySelectorAll<HTMLElement>(`.ant-table-content :is(th, td).dl-col-${键}`)];
+        return { 头: [...document.querySelectorAll(".ant-table-content thead th")].map((t) => /dl-col-(\S+)/.exec(t.className)?.[1]).filter(Boolean), 差: 格们.map((c) => {
+          const 格右 = c.getBoundingClientRect().right, 钮 = [...c.querySelectorAll("button")].map((b) => b.getBoundingClientRect().right - 格右);
+          const 截 = [c, ...c.querySelectorAll<HTMLElement>("*")].some((e) => getComputedStyle(e).display !== "inline" && !e.closest(".sr-only, svg, button") && e.scrollWidth > e.clientWidth + 1);
+          return { 钮: Math.round(Math.max(-99, ...钮)), 截, 宽: Math.round(c.getBoundingClientRect().width), 左: getComputedStyle(c).paddingLeft, 文: c.innerText };
+        }) };
+      }, 藏.length > 1 ? "action" : "lastFollowAt");
+      console.log("T-0909 藏", w, 公海, 藏.length, JSON.stringify(量.差.slice(0, 2)));
+      expect(量.头[1]).toBe(藏.length > 1 ? "action" : "lastFollowAt");
+      expect(量.差.filter((x) => x.钮 > 0 || (藏.length === 1 && x.截))).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
