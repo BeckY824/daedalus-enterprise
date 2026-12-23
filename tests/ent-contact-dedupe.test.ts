@@ -268,7 +268,9 @@ describe("跨类型全局查重（11-20：号码不分类型，全公司唯一�
     const 号 = await 计划(跨类SQL.档案号键(2), 4);
     expect(号).toContain("CustomerExtra_wechatPhoneKey2_idx");
     expect(号).toContain("CustomerExtra_whatsappPhoneKey2_idx");
-    expect(await 计划(跨类SQL.联系人号键(2, 2), 6)).toContain("Contact_phoneKey2_idx");
+    const 人 = await 计划(跨类SQL.联系人号键(2, 2), 6);
+    for (const 名 of ["Contact_phoneKey2_idx", "Contact_wechatKey_idx", "Contact_wechatPhoneKey2_idx"]) expect(人).toContain(名);
+    expect(人).not.toMatch(/SCAN Contact\b/);
     // 156 的索引式子和 号键SQL 原样一致（不一致查询计划就不认）
     const 迁移 = fs.readFileSync(path.resolve(__dirname, "../migrations/156-cross-kind-phone-keys.sql"), "utf8");
     expect(迁移).toContain(`ON "CustomerExtra"(${号键SQL('"wechat"')});`);
