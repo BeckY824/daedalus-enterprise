@@ -47,7 +47,7 @@ import LineWithdrawBox from "./LineWithdrawBox";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import TransferBox, { type 转让结果 } from "./TransferBox";
-import { showUndo } from "@/components/UndoBar";
+import { showUndo } from "@/components/UndoBar"; import { 能再撤 } from "@/lib/confirm-result";
 import { 跟进类型们, FOLLOW_TYPE_MAP, FOLLOW_STATUSES, DECISION_STATUSES, FOLLOW_RECORD_STATUS_COLOR } from "@/lib/constants";
 import { 跟进方式名, 筛选方式名 } from "@/lib/follow-method";
 import { 成员选项, 带暂停, dayjs, duration, fmtDate, fmtDateTime, initial, avatarColor, AVATAR_TEXT, 独自一人 } from "@/lib/utils";
@@ -692,11 +692,11 @@ export default function RecordView({
       话: 动作 === "放进" ? (企业 ? "已退回公海，谁都能领" : "已放回公海，谁都能领") : `${res.沟通限时 ? `${res.沟通限时}；` : ""}已领取，负责人改成你${带走说法(res.带走)}`,
       毫秒: 8000,
       ...(动作 === "领取" && res.沟通限时 ? { 折行: true } : {}),
-      撤销: async () => {
-        const r = await 撤销公海(动作, 原, res.ok ? res.带过来 : undefined, undefined, res.ok ? res.公海项目 : undefined);
+      撤销: 能再撤(原, async (这些) => {
+        const r = await 撤销公海(动作, 这些, res.ok ? res.带过来 : undefined, undefined, res.ok ? res.公海项目 : undefined);
         router.refresh();
         return r;
-      },
+      }),
     });
   }
 

@@ -41,7 +41,7 @@ import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 要选退回原因提示 } from "@/lib/enterprise/unified-pool";
-import { 收回分给你通知, 公海分配通知, 客户放回公海通知, 项目放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
+import { 收回分给你通知, 改小分给你通知, 公海分配通知, 客户放回公海通知, 项目放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 在事务里分公海项目们, type 分项目上下文, type 分项目们结果 } from "@/lib/enterprise/pool-assign-projects";
 import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或不做, 整批超上限, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
@@ -51,7 +51,7 @@ import { 公海按线拦, 公海领取按线拦 } from "@/lib/enterprise/pool-li
 import { 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 占额度们, 通知待审批, 作废已放回, 算放回额度, type 放回额度, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人批准, 通知驳回, 通知没放成, 每日上限, 客户不在名下说明, 离开名下说明, 离开原主说明, 提交时负责人, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
-import { 查完再写 } from "@/lib/check-then-write";
+import { 查完再写, 连着出错 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看不到但在公海 } from "@/lib/enterprise/pool-mine-gone";
 import { 有同事在推的客户, 同事在推不能放公海话, 同事在推项目说法, 订单项目说法 } from "@/lib/enterprise/colleague-projects";
@@ -722,7 +722,7 @@ class 移交挂着 extends Error {}
  * 批量里撤成、已撤回、没撤成（负责人被改过 / 培育项目动过 / 移交没了结）混着时拼成一句，失败原因不被「已撤销」盖掉。
  * 「这位」只在这次一共一位时用；批量里按「N 位」说。撤成的有几位就以「已撤销 N 位」开头（撤销条原样显示，UndoBar 撤了话）
  */
-function 撤销公海话(共: number, 撤成: number, 已撤回: number, 改过: number, 培育拦: number, 筛掉 = 0, 动作: "领取" | "分配" = "领取", 范围外 = 0, 移交拦 = 0): string {
+function 撤销公海话(共: number, 撤成: number, 已撤回: number, 改过: number, 培育拦: number, 筛掉 = 0, 动作: "领取" | "分配" = "领取", 范围外 = 0, 移交拦 = 0, 出错 = 0): string {
   const 位 = (n: number) => (共 === 1 ? "这位" : `${n} 位`);
   // 筛掉的里判得出是「接手的人在我管理范围外」的，只说这一条；判不出的才用总括那句
   const 其余筛掉 = 筛掉 - 范围外;
@@ -734,6 +734,7 @@ function 撤销公海话(共: number, 撤成: number, 已撤回: number, 改过:
     移交拦 && `${位(移交拦)}${移交没了结(动作)}`,
     范围外 && `${位(范围外)}${接手人在范围外}`,
     其余筛掉 && `${位(其余筛掉)}${不在撤销范围(动作)}`,
+    出错 && `${位(出错)}没撤成，可以再点一次撤销`,
   ].filter(Boolean).join("；");
 }
 /**
@@ -802,7 +803,7 @@ function 公海行撞了(e: unknown): boolean {
  * 出公海时给零项目客户补的潜客培育项目（带过来.培育，M-公海-14）：没动过的整条删掉，客户按原样回到零项目；动过的这一位不撤（不然客户回了公海、
  * 名下挂着同事在推的项目，M-公海-02 例外二）
  */
-export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 出公海原值[], 带过来?: 带走的, 给谁?: string, 公海项目?: string[]): Promise<公海结果 & { /** 因移交没了结没撤的几位：线索公海那边的项目跟着不撤（T-0935） */ 移交没撤?: string[]; /** 这一次真放回线索公海的项目（每位客户那笔事务提交了才算，T-0935） */ 撤成项目?: string[] }> {
+export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 出公海原值[], 带过来?: 带走的, 给谁?: string, 公海项目?: string[]): Promise<公海结果 & { /** 因移交没了结没撤的几位：线索公海那边的项目跟着不撤（T-0935） */ 移交没撤?: string[]; /** 这一次真放回线索公海的项目（每位客户那笔事务提交了才算，T-0935） */ 撤成项目?: string[]; /** 中途出错、还能再撤的几位：再点一次只交这几位（T-0993） */ 没撤完?: string[] }> {
   const me = await requireUser();
   const ids = 原.map((x) => x.id);
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, 没权限: 0 };
@@ -912,7 +913,12 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
   let 改过 = 0;
   let 已撤回 = 0;
   const 企 = 企业版();
+  // 某一位超时 / 抛错只记下、接着撤后面的（T-0993）：前面的已经各自提交，抛出去会漏掉日志、收回通知、刷新。同一种错连着几位就停，剩下的一并算没撤完
+  const 没撤完: string[] = [];
+  const 连错 = 连着出错();
   for (const x of 退) {
+    if (连错.该停()) { 没撤完.push(x.id); continue; }
+    let 出错了 = false;
     /*
       包 看全部（3703 11-25）：上面已认过这一位能撤（还归 现、时限内是我领 / 换的），事务里不再按人限定。
       不包的话，领的人自己退过公海（身上有原负责人回避）时，放回公海那一行写下去，这位客户就成了「负责人是他 ∧ 在公海」，
@@ -974,8 +980,12 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       // 撞上的也可能不是并发撤销：上面认完「还归我」、进事务前，这位被别的路放进了公海（本人又放了一次、自动回收）。
       // 这时同样算已撤回（客户确实在公海了）、领取记录不删（事务整笔回滚），概率很低，不另分辨
       if (公海行撞了(e)) return (已撤回++, false);
-      throw e;
+      出错了 = true;
+      没撤完.push(x.id);
+      连错.记(e, "撤销公海");
+      return false;
     });
+    if (!出错了) 连错.清();
     if (成) {
       撤成.push(x);
       撤成项目.push(...成);
@@ -983,6 +993,8 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
   }
   // 撤销老板分配：发给接手人、还没读的「公海分给你」通知收回（整批都撤成才认得出那一条；撤一部分的留着）
   if (动作 === "分配" && 给谁 && 撤成.length && 撤成.length === new Set(ids).size) await 收回分给你通知(给谁, 撤成.map((x) => x.id), "pool-assign:customer");
+  // 中途出错只撤了一部分：未读的那条改成只剩没撤的几位（T-0993），再点一次撤完时照上面收回
+  else if (动作 === "分配" && 给谁 && 撤成.length && 没撤完.length) await 改小分给你通知(me, 给谁, "客户", ids, 撤成.map((x) => x.id));
   if (撤成.length) {
     await recordAudit({
       user: me, action: 动作 === "分配" ? "assign" : "claim", entity: "Customer", entityId: 撤成.length === 1 ? 撤成[0].id : null, targets: { ids: 撤成.map((x) => x.id) },
@@ -1004,12 +1016,12 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       }))).filter((c) => !还归我.some((x) => x.id === c.id)).length
     : 0;
   const 移交拦 = 移交没撤.length;
-  const 没撤成 = 改过 + 培育拦 + 移交拦 + 筛掉;
-  const 话 = () => 撤销公海话(ids.length, 撤成.length, 已撤回, 改过, 培育拦, 筛掉, 动作, 范围外, 移交拦);
+  const 没撤成 = 改过 + 培育拦 + 移交拦 + 筛掉 + 没撤完.length;
+  const 话 = () => 撤销公海话(ids.length, 撤成.length, 已撤回, 改过, 培育拦, 筛掉, 动作, 范围外, 移交拦, 没撤完.length);
   // 一位都没撤成（撤成、已撤回都是 0）：一律 ok:false，别让界面报「已撤销」。只有一种原因（全被改走 / 全是培育动过）照旧说那一句；
   // 原因混着、或有事先筛掉的，按人拼成一句（复审 11-26 S3）。有并发里先撤回去的：那几位已经回了公海，算成了、只说一句
   if (!撤成.length && !已撤回) {
-    return { ok: false, error: 筛掉 || 移交拦 || (改过 && 培育拦) ? 话() : 培育拦 ? 培育项目动过 : `${负责人被改过}，刷新看看`, ...(移交拦 && 公海项目?.length ? { 移交没撤 } : {}) };
+    return { ok: false, error: 筛掉 || 移交拦 || 没撤完.length || (改过 && 培育拦) ? 话() : 培育拦 ? 培育项目动过 : `${负责人被改过}，刷新看看`, ...(移交拦 && 公海项目?.length ? { 移交没撤 } : {}), ...(没撤完.length ? { 没撤完 } : {}) };
   }
   // 撤成的、已撤回的、没撤成的混着：拼成一句给撤销条（只撤成、没别的话说时不带，撤销条照旧「已撤销」）；
   // 有没撤成的带 有没撤成，撤销条按出错样式留久一点、悬停停表（复审 11-26 M2）
@@ -1020,6 +1032,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
     ...(没撤成 ? { 有没撤成: true as const } : {}),
     ...(移交拦 && 公海项目?.length ? { 移交没撤 } : {}),
     ...(撤成项目.length ? { 撤成项目 } : {}),
+    ...(没撤完.length ? { 没撤完 } : {}),
   };
 }
 
