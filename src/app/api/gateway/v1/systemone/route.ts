@@ -80,7 +80,7 @@ export async function POST(req: Request) {
      * 原样带回状态码和（截断的）正文，但**把我们的 key 抹掉**——理由同 /chat/completions：
      * 有些上游鉴权失败时会把收到的 Key 回显在错误体里，而这里的客户端是用户的桌面端。
      */
-    const text = 抹掉密钥((await upstream.text()).slice(0, 500), process.env.JEV_API_KEY?.trim());
+    const text = 抹掉密钥(await upstream.text(), process.env.JEV_API_KEY?.trim()).slice(0, 500);
     return 网关错误(upstream.status, `判断模型返回 ${upstream.status}：${text}`);
   }
 

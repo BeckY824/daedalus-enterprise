@@ -19,6 +19,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
 import { 两行, 项目小标题 } from "./project-menu";
 import { CoachRecUploadModal, CoachRecDrafts } from "./CoachRecUpload";
+import { CoachRecLeftover } from "./CoachRecLeftover";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
 
 const 状态色: Record<string, string> = { 待回复: "orange", 已回复: "blue", 已关闭: "default" };
@@ -157,12 +158,15 @@ export default function CoachTopics({ 数据, projectId }: { 数据: 项目主�
   const [看关的, set看关的] = useState(false);
   // 录音草稿（录音点评 PR2，只有录的人自己的；开关关着没有 数据.录音）：钉在主题上面
   const 草稿 = 数据?.录音?.草稿们.length && projectId ? <CoachRecDrafts projectId={projectId} 项目名={数据.项目名} 草稿们={数据.录音.草稿们} 可提交={数据.录音.可录} 已暂停={!!数据.录音.已暂停} 数据={数据} /> : null;
-  if (!数据 || !数据.们.length) return 草稿;
+  // 本机没传上去、这条又在别处结束了的（T-0871）：项目进了公海时没有 数据.录音，也要能另存
+  const 剩下 = 数据?.我 && projectId ? <CoachRecLeftover projectId={projectId} 账号={数据.我} 已暂停={!!数据.录音?.已暂停} 在传={(数据.录音?.草稿们 ?? []).filter((d) => d.status === "上传中").map((d) => d.id).join(",")} /> : null;
+  if (!数据 || !数据.们.length) return <>{草稿}{剩下}</>;
   const 开着 = 数据.们.filter((t) => t.status !== "已关闭");
   const 关了 = 数据.们.filter((t) => t.status === "已关闭");
   return (
     <div className="cth-list" data-testid="coach-topics" aria-label="教练主题">
       {草稿}
+      {剩下}
       {数据.冻结 && <div className="muted cth-frozen">项目在公海或回收站里，主题只能看</div>}
       {开着.map((t) => <TopicItem key={t.id} t={t} />)}
       {关了.length > 0 && (

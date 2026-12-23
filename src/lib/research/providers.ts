@@ -95,7 +95,7 @@ function 从正文找摘要(正文: string, url: string): string {
 
 /** 把上游的失败变成 搜索出错。正文截短、抹 Key */
 async function 上游失败(res: Response, 哪家: string, key: string): Promise<搜索出错> {
-  const text = 抹掉密钥((await res.text().catch(() => "")).slice(0, 300), key);
+  const text = 抹掉密钥(await res.text().catch(() => ""), key).slice(0, 300);
   return new 搜索出错(`${哪家} 搜索上游返回 ${res.status}：${text}`, res.status);
 }
 
