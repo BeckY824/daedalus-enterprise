@@ -183,6 +183,10 @@ it("设了「只看某人」（T-0920）：「新建待办」灰着、悬停写�
       expect(await 钮.isDisabled()).toBe(true);
       await 钮.hover({ force: true });
       await page.getByText(话).first().waitFor();
+      // 自己名下的待办照旧能勾，删除不摆（点了也会被拒）
+      const 行 = page.locator(".rec-task", { hasText: "寄样品" });
+      expect(await 行.getByRole("checkbox").isEnabled()).toBe(true);
+      expect(await 行.getByRole("button", { name: "删除待办" }).count()).toBe(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }

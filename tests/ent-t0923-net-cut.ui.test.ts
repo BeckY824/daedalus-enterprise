@@ -63,3 +63,6 @@ it("人点了停：照旧「已取消」，左栏写已停下，字留着", asyn
 it("结果已经收到、随后才断：算答完，不报断网", async () => {
   expect(await 跑("c:6", 问, [半, '{"type":"result","ok":true,"answer":{"text":"写到一半"}}'], "cut")).toMatchObject({ status: "done", answer: { text: "写到一半" } });
 });
+it("结果已经收到、收尾前一瞬点了停：答案留着，不写已停下", async () => {
+  expect(await 跑("c:7", 问, [半, '{"type":"result","ok":true,"answer":{"text":"写到一半"}}'], "stop")).toMatchObject({ status: "done", answer: { text: "写到一半" } });
+});

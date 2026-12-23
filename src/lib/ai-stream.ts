@@ -119,8 +119,9 @@ export function runStream<T>(key: string, body: StreamBody, meta?: string, 标�
         } catch {
           controllers.delete(key);
           // 读流抛错不都是人停的：只有 cancelStream 掐过才算「已取消」（界面写「已停下」），别的是连接断了（T-0923）。结果先到了的算答完
+          if (final) return final;
           if (ac.signal.aborted) return { ok: false, error: "已取消", value: { steps, text, research } };
-          return final ?? { ok: false, error: 断网话(body.mode, text), value: { steps, text, research } };
+          return { ok: false, error: 断网话(body.mode, text), value: { steps, text, research } };
         }
         const { value, done } = chunkRead;
         if (done) {

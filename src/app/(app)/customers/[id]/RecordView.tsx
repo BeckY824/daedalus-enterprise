@@ -1217,7 +1217,7 @@ export default function RecordView({
               {t.dueAt ? 截止说法(t.dueAt) : ""}
             </span>
             {/* 就地确认：一条待办删了还能再建，一句话说得完，不值得弹框（见 components/InlineConfirm.tsx） */}
-            {!只读 && t.可操作 !== false && (
+            {!只读 && !待办挡话 && t.可操作 !== false && (
               <InlineConfirm
                 问="删除这条？"
                 做={async () => {
