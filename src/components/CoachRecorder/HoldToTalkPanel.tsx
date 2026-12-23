@@ -30,7 +30,7 @@ import { 占录音锁 } from "./rec-lock";
 import { 建片队列, 慢话, 再传没用, type 片队列, type 队列状态 } from "./uploader";
 import { 能网页录, 麦克风权限, 开麦, 开麦错话, 开录, 网页录每秒字节, type 网页录音 } from "./web-recorder";
 import { 在飞书里, 准备飞书录音, 飞书录每秒字节, type 飞书录音器 } from "./feishu-recorder";
-import { 读式, 记式, 读秒, 调, 收尾超时毫秒, 新令牌, 丢或存, 话, 被拒话, 结束锁话, 没录到话, 换了话, 留住这段, 存被拒, 另存一段, type 录法式 } from "./panel-util";
+import { 读式, 记式, 读秒, 调, 收尾超时毫秒, 新令牌, 丢或存, 话, 被拒话, 结束锁话, 没录到话, 没录下话, 换了话, 留住这段, 存被拒, 另存一段, type 录法式 } from "./panel-util";
 export { 读秒 };
 export type { 录法式 };
 const 上滑取消距离 = 60;
@@ -198,16 +198,15 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
       // 网页录一片都没有（没录到话）；或飞书原生录中途坏了：这一页之后改走网页录（feishu-recorder 记着）；前面是飞书录的补段不能换网页录
       x.队列.停();
       这次.current = null;
-      set提示({ 话: e instanceof Error && e.message === 没录到话 ? 没录到话 : 定的来源 === "飞书原生录" ? "这段没录下来（飞书录音出错）。这条前面是飞书录的，补的也得飞书录：先提交这条，要补的另录一条" : "这段没录下来（飞书录音出错），再按住一次会改用网页录", 坏: true });
-      // finish / drop 回来之前阶段留在「收」（录音钮禁用）：这之前再录会 resume 同一条、写同一段号，和它抢
+      const 原话 = e instanceof Error && e.message === 没录到话 ? 没录到话 : 定的来源 === "飞书原生录" ? "这段没录下来（飞书录音出错）。这条前面是飞书录的，补的也得飞书录：先提交这条，要补的另录一条" : "这段没录下来（飞书录音出错），再按住一次会改用网页录";
+      // finish / drop 回来之前阶段留在「收」（录音钮禁用）：这之前再录会 resume 同一条、写同一段号，和它抢；话也等回来再说
       try {
         const id = await x.编号;
-        if (id) {
-          const r = await 丢或存(id, x.队列.状态().已传片, x.令牌);
-          if (r?.ok && r.体.录音) set录(r.体.录音 as 录音给界面);
-          else if (!r?.ok) set丢失败(true);
-          router.refresh();
-        }
+        const r = id ? await 丢或存(id, x.队列.状态().已传片, x.令牌) : null, 没收掉 = !!id && !r?.ok && { 因: r ? 话(r, "服务器没收") : "网络或服务器没回应" };
+        if (r?.ok && r.体.录音) set录(r.体.录音 as 录音给界面);
+        if (没收掉) set丢失败(true);
+        set提示({ 话: 没录下话(原话, { 失败话: x.失败话, 没收掉 }), 坏: true });
+        if (id) router.refresh();
       } finally {
         set阶("空");
       }

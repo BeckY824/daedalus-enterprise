@@ -68,6 +68,9 @@ export const 换了话 = "这个窗口不能再录新的一段了（页面换了
 export const 结束锁话 = (因?: string | null) => `${是停录因(因) ? 因 : "这条录音在别处已经结束"}，不能再往里录：先点「另存这段录音」，再关掉这个窗口`;
 /** 网页录停下后一片都没有（麦克风没给声音）：没有可保存的，照「没录下来」收掉，不去 finish——那边只会一直回「还没传任何内容」，录音钮锁死 */
 export const 没录到话 = "没录到声音，这段没留：看看麦克风是不是好的，再录一次";
+/** 没录下来的那条收掉以后说哪句：开始就被拒的说被拒的原因；没收掉（按钮锁着）的不叫人「再录」 */
+export const 没录下话 = (原话: string, x: { 失败话?: string; 没收掉: false | { 因: string } }): string =>
+  x.失败话 ?? (x.没收掉 ? `${原话 === 没录到话 ? "没录到声音" : "这段没录下来（飞书录音出错）"}，也没能收掉这一段（${x.没收掉.因}）：到草稿条保存或删掉；这个窗口先不能再录` : 原话);
 
 /** 403 / 404 / 409 时问一句：这条是不是在别处已经结束了（最多等 5 秒，问不到当没结束） */
 export async function 别处结束了(id: string, 码: number | null | undefined): Promise<boolean> {
@@ -83,10 +86,10 @@ export async function 留住这段(q: 片队列, x: { id: string; 段: number; �
 
 /**
  * 保存（finish）被拒：片都传上去了，可这条在别处已经结束（项目进了公海，服务端的文件跟着删），重试没用——整段还在内存里，留进本机、给另存。
- * 头一次保存和「重试保存」都走这里；没结束的、问不到的回 null，照旧可以重试
+ * 服务端说了停录因的（保存时才没权限：录音还在上传中，重试也存不上）一样给另存。头一次保存和「重试保存」都走这里；没结束的、问不到的回 null，照旧可以重试
  */
 export async function 存被拒(r: { ok: boolean; 状态: number; 体: Record<string, unknown> } | null, x: { id: string; 段: number; 片们: readonly Blob[]; 队列: 片队列; 存不下了?: () => boolean }): Promise<{ 存不下: boolean; 结束: true; 因: string; 话: string } | null> {
-  if (!r || r.ok || !x.片们.length || !(await 别处结束了(x.id, r.状态))) return null;
+  if (!r || r.ok || !x.片们.length || !(是停录因(r.体.error) || (await 别处结束了(x.id, r.状态)))) return null;
   const 留成 = await x.队列.留整段(x.段, x.片们);
   window.dispatchEvent(new Event(暂存变了事件));
   const 留 = { 存不下: !留成 || (x.存不下了?.() ?? false), 结束: true as const, 因: 话(r, "没存上") };

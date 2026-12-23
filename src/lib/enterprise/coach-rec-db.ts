@@ -22,19 +22,18 @@ import { 读组织 } from "./org";
 import { 权限项目选, type 谁 } from "./permissions";
 import { 文件名打码, 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了 } from "./notice-mask";
 import { 正在切换视图 } from "./view-as";
-import type { 主题项目 } from "./coach-topic";
+import { 项目给看档 } from "./pool-line-scope";
 import {
   不能开始话, 不能传片话, 能看录音进度, 不能放弃话, 能听原声, 给人看的文件名, 给人看的文字, 规整文件名, 开始输入问题, 片们问题,
   认录音格式, 片上限字节, 文件上限字节, 每人未完成上限, 草稿状态, 是录音格式, 是录音编号, 拼合占位毫秒,
   能补段, 认打断, 读打断们, 认令牌, type 打断,
-  type 录音状态, type 录音来源,
-  草稿到期给人看, 坏段话, 自动删头, 自动删话, 录音目录上限字节, 磁盘至少剩字节, 收片磁盘至少剩字节, 存储满了话,
+  type 录音状态, type 录音来源, 是停录因, 停录因, 草稿到期给人看, 坏段话, 自动删头, 自动删话, 录音目录上限字节, 磁盘至少剩字节, 收片磁盘至少剩字节, 存储满了话,
 } from "./coach-rec";
 import { 录音目录, 写片, 已收片, 删片, 删段片, 拼段, 段文件, 片段格式, 删录音文件, 读段令牌, 写段令牌, 片超限, 片读超时, 录音根, 目录字节, 磁盘剩字节 } from "./coach-rec-store";
 import { 没声音话 } from "./coach-rec-sound";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { 选通道 } from "./asr/channel";
-import { 主题标题上限, 主题内容上限 } from "./coach-topic";
+import { 主题标题上限, 主题内容上限, type 主题项目 } from "./coach-topic";
 
 /** 存草稿：主题、要点都能空（下次接着写），不超上限 */
 function 草稿输入问题(x: { title?: unknown; body?: unknown }): string | null {
@@ -188,7 +187,8 @@ async function 认能传(me: 人, id: unknown, 关着也行 = false): Promise<�
   if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404); // 别人的录音：和不存在一个说法，不露编号是否存在
   const p = await 读项目(r.projectId);
   if (!p) return 不行("项目不在了，刷新看看", 404);
-  const 不能 = 不能传片话(me, r, p, await 读组织());
+  const 原话 = 不能传片话(me, r, p, await 读组织()); // 自己要回避的（项目打不开）：不告诉他进了公海、被删了，只说没有权限
+  const 不能 = 是停录因(原话) && (await 项目给看档(me, [p.id])).get(p.id) === "回避" ? 停录因.没权限 : 原话;
   if (不能) return 不行(不能, r.status === "上传中" && !r.deletedAt ? 403 : 409);
   return { ok: true, r, p };
 }
@@ -401,7 +401,7 @@ async function 拼合一条(me: 人, r: 录音库行, p: { name: string }, 打�
     const 现在 = await 读录音(r.id);
     if (现在 && (现在.deletedAt || 现在.status === "已放弃")) {
       if (await 删录音文件(r).then(() => true, () => false)) await 记音频已删(r.id).catch(() => {});
-      return 不行("这条录音刚被放弃了", 409);
+      return 现在.error ? 传完现状(me, r.id) : 不行("这条录音刚被放弃了", 409);
     }
     throw e;
   }
