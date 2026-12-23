@@ -311,3 +311,27 @@ it("公海栏（12-15 D3a 审查）：翻页的地址带 tab=pool（不跳回普
     expect(错).toEqual([]);
   } finally { await 普.page.close(); }
 }, 60_000);
+
+it("一组里公海那边有 22 家要先领（T-0843）：「去领取」折行，1440 和 390 宽整页都不横向超出，按钮不重叠、不出卡、不变小", async () => {
+  const 池们 = Array.from({ length: 22 }, (_, i) => 池成员(`h${i}`, `NO.${100 + i}`));
+  const 组 = { 键: "many", 组名: "同名测试客户", 家数: 23, 们: [成员("a", "NO.00001"), ...池们], 留下: "a", 并掉: "h0", 对们: ["a__h0"], 太多: false, 公海组: false, 先领: 池们.map((m) => m.id), 能并: false };
+  const 单 = { ...组, 键: "one", 们: [成员("a", "NO.00001"), 池们[0]], 家数: 2, 先领: ["h0"] };
+  for (const 宽 of [1440, 390]) {
+    const { page, 错 } = await open(宽, "清单", { 清单: { 组们: [组, 单], 共: 2, 页: 1, 每页: 20, 管: false, 公海共: 0 } });
+    try {
+      const 卡 = page.getByTestId("dupe-group");
+      await 卡.first().waitFor();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      const 量 = (n: number) => 卡.nth(n).evaluate((e) => ({ 右: e.getBoundingClientRect().right, 钮: [...e.querySelectorAll('[data-testid="dupe-claim"]')].map((b) => { const r = b.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }) }));
+      const 多 = await 量(0), 少 = await 量(1);
+      expect(多.钮).toHaveLength(22);
+      for (const [i, b] of 多.钮.entries()) {
+        expect(b.x + b.w).toBeLessThanOrEqual(多.右);
+        expect(b.w).toBeGreaterThanOrEqual(少.钮[0].w - 1);
+        expect(b.h).toBeGreaterThanOrEqual(少.钮[0].h - 1);
+        for (const c of 多.钮.slice(i + 1)) expect(b.x + b.w <= c.x || c.x + c.w <= b.x || b.y + b.h <= c.y || c.y + c.h <= b.y).toBe(true);
+      }
+      expect(错).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 60_000);
