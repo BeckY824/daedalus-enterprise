@@ -45,7 +45,7 @@ it("问自己有多少位：只数我负责的，和客户列表同数", async (
   expect(r.data.rows[0].value).toBe(2);
   expect(r.data.按归属).toEqual(归属);
   expect(r.summary).toContain("只算我负责的");
-  expect((await 跑("search_customers", {}, 问)).data.total).toBe(2);
+  expect((await 跑("search_customers", { scope: "mine" }, 问)).data.total).toBe(2);
   expect((await 跑("query_records", { 表: "客户", 只计数: true }, 问)).data.总数).toBe(2);
 });
 
