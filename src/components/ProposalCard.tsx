@@ -726,7 +726,7 @@ export default function ProposalCard({
       {能换人 && <ProposalCandidates 最初={proposal} 原={proposal.customerId!} 现={draft} 忙={state === "saving"} 换={setDraft} 自己={proposal.id} 同换={库} 带条={!批} />}
 
       <div className="prop-body">
-        {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} />}
+        {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} 没存上={err} />}
         {draft.kind === "set_status" && (
           <Field label={draft.field === "followStatus" ? "跟进状态" : "决策状态"} 现值={现值文本(draft, draft.field, b)}>
             <Select
@@ -1119,7 +1119,7 @@ export default function ProposalCard({
         })()}
       </div>
 
-      {err && !(draft.kind === "add_followup" && 是缺手机号(err)) && (
+      {err && !((draft.kind === "add_followup" || (draft.kind === "project_followup" && draft.type === "WHATSAPP")) && 是缺手机号(err)) && (
         <div className="prop-err">
           {err}
           {在推个数 != null && <div className="prop-err-act prop-err-note">{查重提示.在推个数(在推个数)}</div>}

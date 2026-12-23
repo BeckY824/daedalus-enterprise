@@ -1,9 +1,9 @@
 "use server";
 
-import { defaultClient, prisma } from "@/lib/prisma";
-import { 只读客户, 看全部 } from "@/lib/team-scope";
-import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
-import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 改客户挡 } from "@/lib/enterprise/follow-perm";
+import { 公海里的 } from "@/lib/enterprise/wa-need-phone-text";
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 可选项 } from "@/lib/enterprise/dict";
@@ -47,16 +47,16 @@ export async function 沟通判定须知(): Promise<判定须知 | null> {
   return 读沟通判定须知();
 }
 
-/** 「去补手机号」去哪：能改这位客户联系人的给客户页地址（进页就开联系人编辑），不能改的给 null（界面写「请负责人补」）。不带出号码、客户名 */
+/** 「去补手机号」去哪：只有这位客户的负责人（和系统管理员）给客户页地址，只负责项目的人、组员给 null（界面写「请负责人补」）；客户在公海给「公海」。不带出号码、客户名 */
 export async function 去补手机号(a: { customerId?: string | null; projectId?: string | null }): Promise<string | null> {
   const me = await requireUser();
   if (!企业版()) return null;
   const 要 = (v: unknown) => (typeof v === "string" && v ? v : null);
   const 项 = 要(a?.projectId);
   const 客 = (项 ? (await 看全部(() => prisma.project.findUnique({ where: { id: 项 }, select: { customerId: true } })))?.customerId : null) ?? 要(a?.customerId);
-  if (!客 || (await 客户事项挡(me, 客))) return null;
-  // 同 saveContact：看得到、不只读；只负责项目的人走受限详情（在自己项目上新增联系人）
-  const c = await prisma.customer.findUnique({ where: { id: 客 }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
-  const 能 = c ? !(await 只读客户(defaultClient, c)) : !!(await 仅项目可见(me, 客))?.length;
-  return 能 ? `/customers/${encodeURIComponent(客)}?补手机号=1` : null;
+  // 看不到这位客户的人一律 null，不说在不在公海
+  const c = 客 ? await prisma.customer.findUnique({ where: { id: 客 }, select: { id: true, pool: { select: { customerId: true } } } }) : null;
+  if (!c) return null;
+  if (c.pool) return 公海里的;
+  return (await 改客户挡(me, c.id)) ? null : `/customers/${encodeURIComponent(c.id)}?补手机号=1`;
 }

@@ -31,6 +31,13 @@ for (const [宽, 去] of [[1280, "/customers/c1?补手机号=1"], [390, null]] a
   await page.addScriptTag({ content: bundle });
   const 选 = async (名: string) => { await page.getByRole("combobox", { name: "沟通方式" }).click(); await page.getByTitle(名, { exact: true }).last().click(); };
   await 选("WhatsApp");
+  // 发生时间没默认值，点「此刻」填上；没接上点击就再点
+  await page.locator("#occurredAt").click();
+  await expect.poll(async () => {
+    const 值 = await page.locator("#occurredAt").inputValue();
+    if (!值) await page.locator(".ant-picker-now-btn").first().evaluate((e) => (e as HTMLElement).click());
+    return 值;
+  }, { timeout: 10_000 }).not.toBe("");
   await page.locator("#content").fill("客户问了交期和包装方式，约好再报价");
   await page.getByRole("button", { name: /保\s*存/ }).click();
   const 格 = page.locator(".ant-form-item").filter({ has: page.getByRole("combobox", { name: "沟通方式" }) }).getByTestId("need-phone");

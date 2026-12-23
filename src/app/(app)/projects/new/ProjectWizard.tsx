@@ -1348,7 +1348,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         </div>
         <div className="cr-grid">
           {一格(null, "沟通方式", (
-            <FollowMethodSelect 没存上={老客户 ? { 话: 交错, customerId: 老客户.id } : { 话: 交错, 新建: true }} style={满宽} aria-label="沟通方式" type={d.跟进.type} method={d.跟进.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); 改("跟进", v); }} />
+            <FollowMethodSelect 没存上={老客户 ? { 话: 交错, customerId: 老客户.id } : { 话: 交错, 补法: "在联系人那里填" }} style={满宽} aria-label="沟通方式" type={d.跟进.type} method={d.跟进.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); 改("跟进", v); }} />
           ), true)}
           {一格(null, "时间", (
             <DatePicker
