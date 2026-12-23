@@ -2,7 +2,6 @@
  * 联系人表单交上来的几格怎么规整（原在 actions.ts，11-12 挪出来）：客户详情的 saveContact 和受限客户详情的
  * 仅项目联系人动作（project-only-contact-actions.ts）共用一份，校验口径一处改。"use server" 文件只能导出异步函数，所以放这里
  */
-import { 像WA用户名, 像WA用户名话 } from "@/lib/enterprise/wa-username";
 import { 认回打码号 } from "@/lib/phone";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
 import { 性别们, 爱好上限, 联系人地址上限, 认生日, 验一行号码, type 号码种类 } from "@/lib/enterprise/customer-v2";
@@ -43,7 +42,6 @@ export function 未归属联系人电话(交回: string | null | undefined, 原:
   if (!v) return { ok: true, phone: null };
   if (v === String(原 ?? "").trim()) return { ok: true, phone: v };
   if (v.includes("*")) return { ok: false, error: "电话里不能有 *" };
-  if (像WA用户名(v)) return { ok: false, error: 像WA用户名话.未归属 }; // 这张表单没有号码类型可选（T-0918）
   const r = 验一行号码(未归属手机, v);
   return r.ok ? { ok: true, phone: r.值 } : { ok: false, error: r.error.replace("⚠️", "") };
 }

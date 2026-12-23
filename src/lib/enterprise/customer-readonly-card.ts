@@ -51,7 +51,7 @@ export type 客户只读卡 = {
 };
 
 /** 号码类的几种过脱敏器，微信、邮箱这些照旧（同客户详情页联系人的口径） */
-const 打码种类 = new Set(["phone", "landline", "whatsapp", "fax", "wa_username"]);
+const 打码种类 = new Set(["phone", "landline", "whatsapp", "fax"]);
 
 /**
  * 能不能开这张卡。项目详情页已经查过项目和组织，直接传进来，读卡和页面入口共用这一份规则。
