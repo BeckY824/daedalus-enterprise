@@ -1,7 +1,7 @@
 /**
  * 客户详情「上一条 / 下一条」（E-332，customers/[id]/CustomerStep.tsx）：真组件 + globals.css，GET /api/customers/adjacent 换成 fetch 桩。
  * 钉的是：
- *   - 从客户列表点进来：「← 回到客户列表」那一行右端两颗箭头，链到相邻两位；问服务端时带的是记住的那张列表地址和这一位的页码
+ *   - 从客户列表点进来：「← 返回客户列表」那一行右端两颗箭头，链到相邻两位；问服务端时带的是记住的那张列表地址和这一位的页码
  *   - 第一条「上一条」灰着、最后一条「下一条」灰着（disabled，读屏念「已是第一条 / 已是最后一条」）
  *   - 点箭头记下换到的那位在第几页（到了那边、刷新都认）
  *   - 没有列表上下文（直接开链接）、服务端说不在那一页：不摆
@@ -119,7 +119,7 @@ it("从客户列表（第 2 页、按等级排）进来：两颗箭头链到相�
   expect(await page.evaluate(() => (window as unknown as { __问: unknown }).__问)).toEqual([[{ href: "/customers?sort=level-desc&page=2", page: 2 }, "c2"]]);
   await 下.click();
   expect(JSON.parse(await page.evaluate(() => sessionStorage.getItem("crm:list-return-nav:v1") ?? "{}"))).toEqual({ href: "/customers?sort=level-desc&page=2", 位: { c2: 2, c3: 3 } });
-  // 「回到客户列表」还回原来那张列表（筛选、排序、页码不动）
+  // 「返回客户列表」还回原来那张列表（筛选、排序、页码不动）
   expect(await page.getByTestId("back-to-list").getAttribute("href")).toBe("/customers?sort=level-desc&page=2");
   expect(errors).toEqual([]);
   await page.close();
@@ -248,13 +248,13 @@ it("连点 5 次「下一条」（相邻慢慢回来）：不丢点击，落在�
   await page.close();
 });
 
-it("来源地址 page=999（其实只有 3 页）：回到客户列表的字和链接都夹到第 3 页；记的列表地址也跟着改", async () => {
+it("来源地址 page=999（其实只有 3 页）：返回客户列表的字和链接都夹到第 3 页；记的列表地址也跟着改", async () => {
   const { page, errors } = await 开({ 从: "/customers", 列表: "/customers?sort=level-desc&page=999", 邻: { 上: { id: "c1", page: 3 }, 下: null, 页: 3 } });
   await page.getByTestId("rec-step-prev").waitFor();
   await page.waitForFunction(() => document.querySelector("[data-testid=back-to-list]")?.getAttribute("href")?.endsWith("page=3"));
   const 回 = page.getByTestId("back-to-list");
   expect(await 回.getAttribute("href")).toBe("/customers?sort=level-desc&page=3");
-  expect(await 回.getAttribute("aria-label")).toBe("回到客户列表（第 3 页）");
+  expect(await 回.getAttribute("aria-label")).toBe("返回客户列表（第 3 页）");
   expect(JSON.parse(await page.evaluate(() => sessionStorage.getItem("crm:list-return-nav:v1") ?? "{}"))).toEqual({ href: "/customers?sort=level-desc&page=3", 位: { c2: 3 } });
   expect(errors).toEqual([]);
   await page.close();
@@ -345,7 +345,7 @@ it("A2：连点两下（第二下在排队）随即离开详情，之后从列�
   await page.waitForFunction(() => (window as unknown as 窗).__待.length === 2);
   await page.getByTestId("rec-step-next").click();
   expect(await page.evaluate(() => location.pathname)).toBe("/customers/c2");
-  // 点「回到客户列表」：详情卸掉
+  // 点「返回客户列表」：详情卸掉
   await 换(page, "__离开", "/customers");
   await page.waitForFunction(() => !document.querySelector("[data-testid=rec-step]"));
   await page.waitForFunction(() => (window as unknown as 窗).__待[1].弃());

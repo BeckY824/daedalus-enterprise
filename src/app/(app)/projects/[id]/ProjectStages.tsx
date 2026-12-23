@@ -90,6 +90,13 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     if (!ol) return;
     const 左 = ol.scrollLeft > 1, 右 = ol.scrollLeft + ol.clientWidth < ol.scrollWidth - 1;
     set能滚((o) => (o.左 === 左 && o.右 === 右 ? o : { 左, 右 }));
+    // 被左缘或右端出口切到一半、压在出口底下的那一步先藏字（X6：不露半个字），滑进来再显；当前一步不藏
+    const 出 = ol.querySelector<HTMLElement>(".proj-stage-exit");
+    const 框 = ol.getBoundingClientRect(), 右缘 = 出 ? 出.getBoundingClientRect().left : 框.right;
+    for (const 格 of ol.querySelectorAll<HTMLElement>(".proj-stage-node:not([aria-current])")) {
+      const 字 = 格.querySelector(".proj-stage-name")!.getBoundingClientRect();
+      格.toggleAttribute("data-cut", (字.right > 右缘 + 1 && 字.left < 框.right) || (字.left < 框.left - 1 && 字.right > 框.left));
+    }
   }, []);
   /** 动 = 这次换位置要不要滑：首次、换页签、尺寸变了都直接到位（不从 0 滑进来） */
   const 放浮片 = useCallback((动: boolean) => {

@@ -1058,7 +1058,7 @@ it("[D2 · M1-c] 四个宽度 × 超长公司名：页头不撑破、头像和�
       const 头 = await page.evaluate(() => {
         const r = (s: string) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: Math.round(b.left), y: Math.round(b.top), 右: Math.round(b.right), 底: Math.round(b.bottom), 宽: Math.round(b.width), 高: Math.round(b.height) }; };
         const 名 = document.querySelector(".rec-head-name") as HTMLElement;
-        return { 头: r(".rec-head"), 钮: r(".rec-head > .pane-toggle"), 像: r(".rec-head-av"), 名格: r(".rec-head-id"), 名: r(".rec-head-name"), 行数: Math.round(名.getBoundingClientRect().height / parseFloat(getComputedStyle(名).lineHeight)), 截了: 名.scrollHeight > 名.clientHeight + 1 || 名.scrollWidth > 名.clientWidth + 1,
+        return { 头: r(".rec-head"), 钮: r(".back-to-list-row > .pane-toggle"), 像: r(".rec-head-av"), 名格: r(".rec-head-id"), 名: r(".rec-head-name"), 行数: Math.round(名.getBoundingClientRect().height / parseFloat(getComputedStyle(名).lineHeight)), 截了: 名.scrollHeight > 名.clientHeight + 1 || 名.scrollWidth > 名.clientWidth + 1,
           按钮们: [...document.querySelectorAll(".rec-head-acts > .ant-btn")].map(b => { const x = b.getBoundingClientRect(); return { y: Math.round(x.top), 高: Math.round(x.height), 宽: Math.round(x.width) }; }) };
       });
       expect(头.名格!.右, `宽 ${w} 名字那格不出页头`).toBeLessThanOrEqual(头.头!.右 + 1);
@@ -1075,7 +1075,7 @@ it("[D2 · M1-c] 四个宽度 × 超长公司名：页头不撑破、头像和�
       } else {
         expect(头.行数, "手机两行").toBe(2);
         expect(头.钮).toMatchObject({ 宽: 44, 高: 44 });
-        expect(头.钮!.y + 头.钮!.高 / 2, "名单钮和头像同一行").toBeCloseTo(像中, 0);
+        expect(头.钮!.底, "名单钮收进返回行，在头像上面一行（X7）").toBeLessThanOrEqual(头.像!.y);
         for (const b of 头.按钮们) { expect(b.高).toBe(40); expect(b.y).toBeGreaterThanOrEqual(头.名格!.底); }
         expect(Math.abs(头.按钮们[0].宽 - 头.按钮们[1].宽), "两颗各半").toBeLessThanOrEqual(1);
       }

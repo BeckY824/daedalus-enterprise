@@ -134,7 +134,12 @@
 /* 导出超上限只导了最新的那些：就在按钮旁说清 */
 .set-block-cut { color: var(--warning-text); min-width: 0; overflow-wrap: anywhere; }
 /* ---- 合并台账（MergeLedgerTab.tsx，12-02）：筛选一排放不下就折行；表格每格一行、省略号，悬停看全（title） ---- */
-.ml-tip { margin-bottom: 14px; }
+.ant-alert.ml-tip { margin-bottom: 14px; } /* 带上 .ant-alert：antd 后注入的 margin: 0 同权重会盖掉单独一个类 */
+/* 长说明收起：只露一句，点开看全 */
+.set-more { margin-bottom: 12px; color: var(--text-muted); }
+.set-more > summary { width: fit-content; min-height: var(--hit); line-height: var(--hit); cursor: pointer; color: var(--brand); }
+.set-more > p { margin: 4px 0 8px; overflow-wrap: anywhere; }
+@media (max-width: 767px) { .set-more > summary { min-height: var(--hit-touch); line-height: var(--hit-touch); } }
 .ml-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2, 8px); margin-bottom: 12px; min-width: 0; }
 .ml-range { flex: 0 1 260px; min-width: 0; }
 .ml-type { flex: 0 1 130px; min-width: 0; }

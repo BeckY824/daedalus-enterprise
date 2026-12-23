@@ -6,6 +6,9 @@
 :root:root .proj-stage-nodes.fade-l.fade-r:has(> .proj-stage-exit) { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); }
 :root:root .proj-stage-nodes > .proj-stage-exit::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: var(--edge-fade); background: linear-gradient(90deg, transparent, var(--hover)); pointer-events: none; }
 :root:root .proj-stage-nodes > .proj-stage-exit { position: sticky; }
+/* 只露得出半格的那一步不显字（ProjectStages 量滚时打 data-cut），字还在 DOM 里，读屏照念 */
+.proj-stage-node > :is(.proj-stage-name, .proj-stage-mark) { transition: opacity .15s; }
+.proj-stage-node[data-cut] > :is(.proj-stage-name, .proj-stage-mark) { opacity: 0; }
 
 /* 2b 待办两组：我的待办 / 同事计划，一行表头，点了折叠 */
 .cd-tgrp-h { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink-soft); font-size: var(--fs-note); font-weight: 600; text-align: left; }
