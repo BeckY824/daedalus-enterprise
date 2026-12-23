@@ -20,6 +20,7 @@ import { 条线范围of } from "./line-viewer";
 import { notify } from "./notify";
 import { 权限组织 } from "./org";
 import { getSetting } from "@/lib/settings";
+import { 申请带的判断, 认退回判断 } from "./return-judge-core";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 
@@ -132,7 +133,7 @@ export async function 通知待审批(申请人名: string, 审批人: { 收: st
 }
 
 export type 待批行 = {
-  id: string; userId: string; 申请人: string; kind: "customer" | "project"; targetId: string; 名称: string; reason: string | null; createdAt: Date; day: string;
+  id: string; userId: string; 申请人: string; kind: "customer" | "project"; targetId: string; 名称: string; reason: string | null; /** 申请人退回时选的线索判断（T-0853 / T-0895）；没问过 = null */ 线索判断: string | null; createdAt: Date; day: string;
 };
 
 /** 我能批的人：存的审批人本人；存的审批人已停用 / 没有审批人时，总管理；系统管理员都能批 */
@@ -160,7 +161,7 @@ export async function 待我批的放回(me: 谁, org: 组织): Promise<待批�
   const 项目名 = new Map(项目们.map((p) => [p.id, p.name]));
   return 能.map((r) => ({
     id: r.id, userId: r.userId, 申请人: 人.get(r.userId) ?? "", kind: r.kind as "customer" | "project", targetId: r.targetId,
-    名称: (r.kind === "customer" ? 客户名 : 项目名).get(r.targetId) ?? "（已不在）", reason: r.reason, createdAt: r.createdAt, day: r.day,
+    名称: (r.kind === "customer" ? 客户名 : 项目名).get(r.targetId) ?? "（已不在）", reason: r.reason, 线索判断: 认退回判断(申请带的判断(r.opts).值), createdAt: r.createdAt, day: r.day,
   }));
 }
 

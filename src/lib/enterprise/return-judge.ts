@@ -1,5 +1,5 @@
 /**
- * 整位客户退回公海前的线索判断（T-0853）：数哪些线索会跟着进公海、把判断记到它们身上、撤销时撤掉。
+ * 线索退回公海前的判断（整位客户 T-0853、单条线索 T-0895）：数哪些线索会跟着进公海、把判断记到它们身上、撤销时撤掉。
  *   - 「线索」= 会跟着客户进线索公海的那批项目（pool-link.ts 客户名下在推项目进公海 同一套条件）里停在线索阶段的；商机不问
  *   - 只留痕（EntLeadVerifyLog 一行），节点、培育计划都不动：客户进公海时下一步和培育计划本来就清掉
  */
@@ -10,13 +10,11 @@ import { 在推项目条件 } from "@/lib/project/active";
 import { prisma } from "@/lib/prisma";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 权限组织 } from "./org";
-import { 能放回客户公海, type 谁 } from "./permissions";
+import { 能放回公海, 能放回客户公海, type 谁 } from "./permissions";
 import { 规则开着 } from "./rules";
-import { 认退回判断, 要退回判断话, 隐藏培育不能选话, 审批后要判断话, 退回判断可选, 退回判断存, 退回判断步, type 退回判断 } from "./return-judge-core";
+import { 认退回判断, 要退回判断话, 隐藏培育不能选话, 审批后要判断话, 单条要判断话, 单条审批后要判断话, 单条判断选项, 无效走判无效话, 无效项, 退回判断可选, 退回判断存, 退回判断步, 申请带的判断, type 退回判断, type 退回判断来源 } from "./return-judge-core";
 
-export type { 退回判断 };
-/** 判断从哪来：现场退的带 值；审批 = 上级批准后照申请人放（选项在申请时核过）；没问过 = 申请时开关还没开，照旧放、不记 */
-export type 退回判断来源 = { 值?: unknown; 审批?: true; 没问过?: true };
+export { 申请带的判断, type 退回判断, type 退回判断来源 };
 export type 退回判断预告 = { 线索: number; 选项: 退回判断[] };
 const 现在可选 = async () => 退回判断可选((await 生效组织规则()).阶段.隐藏潜客培育 === true);
 
@@ -50,13 +48,29 @@ export async function 备退回判断(带: 退回判断来源): Promise<(tx: Pic
   };
 }
 
-/** 挂审批的那行台账里存的判断；打开开关以前挂的没这一格 = 没问过 */
-export function 申请带的判断(opts: string | null): 退回判断来源 {
-  try {
-    const o = JSON.parse(opts ?? "null") as { 线索判断?: unknown } | null;
-    if (o && "线索判断" in o) return { 值: o.线索判断, 审批: true };
-  } catch { /* 读不出 = 没问过 */ }
-  return { 没问过: true };
+/** 单条「项目退回公海」的框打开时能选哪几项（T-0895）。空的 = 不用问：开关关着、不在线索阶段、已结束、在公海、这人退不了（不透露） */
+export async function 单条退回判断预告(me: 谁, projectId: unknown): Promise<{ 线索判断?: string[] }> {
+  if (typeof projectId !== "string" || !projectId || !(await 规则开着("退回前判断"))) return {};
+  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true, pooledAt: true, phase: true, result: true } });
+  if (!p || p.phase !== "线索" || p.result || p.pooledAt || !能放回公海(me, p, await 权限组织())) return {};
+  return { 线索判断: 单条判断选项(await 现在可选()) };
+}
+
+/**
+ * 单条放回的判断闸（T-0895），同 备退回判断：设置在事务外读，返回的那一句在事务里按那一刻的阶段判。
+ * 来源不给 = 没带判断（线索会被拒）；已在别处判过的入口（冷项目三选一、线索验证后退回）和不是退回的（公海捞取）传 没问过
+ */
+export async function 备单条判断(带: 退回判断来源 = {}): Promise<(phase: string) => 核结果> {
+  if (带.没问过 || !(await 规则开着("退回前判断"))) return () => ({ ok: true, 判断: null });
+  const 判断 = 认退回判断(带.值);
+  const 可选 = await 现在可选();
+  return (phase) => {
+    if (phase !== "线索") return { ok: true, 判断: null, opts: { 线索判断: null } };
+    if (带.值 === 无效项) return { ok: false, error: 无效走判无效话 };
+    if (!判断) return { ok: false, error: 带.审批 ? 单条审批后要判断话 : 单条要判断话(单条判断选项(可选)) };
+    if (!带.审批 && !可选.includes(判断)) return { ok: false, error: 隐藏培育不能选话 };
+    return { ok: true, 判断, opts: { 线索判断: 判断 } };
+  };
 }
 
 /** 这几位客户退回时会一起进公海的线索有几条（事务里调就以那一刻为准） */

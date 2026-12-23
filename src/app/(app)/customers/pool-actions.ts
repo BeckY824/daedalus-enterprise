@@ -1336,11 +1336,11 @@ async function 照申请人放回(行们: { id: string; userId: string; kind: st
     const 时 = new Date();
     // 放回后负责人就清空了，先读下原负责人（留痕要）
     const 放前 = await 看全部(() => prisma.project.findUnique({ where: { id: 行.targetId }, select: { ownerId: true, customerId: true, name: true } })).catch(() => null);
-    const r = await 以谁的身份(u.id, () => 放回公海(身, 行.targetId, 行.reason, { 跳过限额: true, ...(opts?.验证放行 ? { 验证放行: true } : {}) }));
+    const r = await 以谁的身份(u.id, () => 放回公海(身, 行.targetId, 行.reason, { 跳过限额: true, 判断: 申请带的判断(行.opts), ...(opts?.验证放行 ? { 验证放行: true } : {}) }));
     if (!r.ok || "待审批" in r) { await 作废(行.id, r.ok ? "没有放回" : r.error); return; }
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: 行.targetId }, select: { name: true, customerId: true } }));
     const 选了 = 行.reason?.trim() || null;
-    await recordAudit({ user: u as Awaited<ReturnType<typeof requireUser>>, action: "update", entity: "Project", entityId: 行.targetId, summary: `把项目「${p?.name ?? ""}」放回线索公海（上级审批后）${选了 ? `（${选了}）` : ""}`, ...(选了 ? { detail: { 回收原因: 选了 } } : {}) });
+    await recordAudit({ user: u as Awaited<ReturnType<typeof requireUser>>, action: "update", entity: "Project", entityId: 行.targetId, summary: `把项目「${p?.name ?? ""}」放回线索公海（上级审批后）${选了 ? `（${选了}）` : ""}`, ...(选了 || "线索判断" in r ? { detail: { ...(选了 ? { 回收原因: 选了 } : {}), ...("线索判断" in r ? { 线索判断: r.线索判断 } : {}) } } : {}) });
     if (opts?.验证放行) await 看全部(() => prisma.entLeadVerifyLog.create({ data: { projectId: 行.targetId, step: "销售认领", verdict: "退回公海", userId: u.id, at: 时 } }));
     // E-612 × E-628 四 / E-615 一：批准后才执行的放回，和直接放回一样留「放回留痕」（照申请人身份记；只标不拦，出错不影响已放回）
     if (放前) {
