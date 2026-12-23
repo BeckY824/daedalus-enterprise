@@ -442,7 +442,8 @@ describe("重画：发给上级的下属提醒只写条数", () => {
     const b = await 通知("boss", `dueitem:overdue:next:${项.id}:${日(-1)}`, { title: `项目下一步已逾期：${项.name}`, body: `到期日 ${日(-1)} · 负责人：名boss` });
     await 发([a, b]);
     const 前 = await 点本人("done", a);
-    for (const 字 of [b.title, b.body]) expect(前).toContain(字); // 还是本人的：照旧
+    for (const 字 of [b.title, `到期日 ${日(-1)}`]) expect(前).toContain(字); // 还是本人的：照旧，只是不写负责人
+    expect(前).not.toContain("负责人");
     expect(前).not.toContain("下属");
     await prisma.project.update({ where: { id: 项.id }, data: { ownerId: 人.sales } });
     const 后 = await 点本人("undo", a);
@@ -491,6 +492,123 @@ describe("重画：发给上级的下属提醒只写条数", () => {
     const 全 = await 点本人("done", a);
     for (const 字 of ["下属", "名sales", x.客户名]) expect(全).not.toContain(字);
     expect(全).toContain("其余 1 条到系统里看");
+  });
+
+  // —— 审查探针 P1–P8（选 A 第 4 轮）和「N 的算法」表 ——
+  const 改名 = (k: string, name: string) => prisma.user.update({ where: { id: 人[k] }, data: { name } });
+  const 转给 = (x: { id: string }, k: string) => prisma.followPlan.update({ where: { id: x.id }, data: { ownerId: 人[k] } });
+  const 办完 = (x: { id: string }) => prisma.followPlan.update({ where: { id: x.id }, data: { done: true } });
+  const 首卡钮 = () => 按钮们(JSON.parse(发出().at(-1)!.content))[0];
+  const 含 = (全: string, 有: string[], 无: string[]) => {
+    for (const 字 of 有) expect(全).toContain(字);
+    for (const 字 of 无) expect(全).not.toContain(字);
+  };
+
+  it("P1 推之前转给上级本人：带按钮的行留客户名和主题、按钮照旧，不写原负责人", async () => {
+    const a = await 计划通知("boss", await 计划("boss")), x = await 下属的();
+    await 转给(x.p, "boss");
+    await 发([a, x.a]);
+    const { ns } = 首卡钮();
+    expect(ns).toContain(x.a.id);
+    const r = await 点("done", a.id, ns, "ou_boss");
+    含(JSON.stringify(r.card), [x.客户名, x.p.subject], ["负责人", "名sales", "下属的", "下属有", "其余"]);
+    expect(按钮们(r.card).filter((b) => b.n === x.a.id).map((b) => b.act)).toEqual(["done", "next", "mon"]);
+  });
+  it("P2 下属停用：停用前的直属上级照样计入", async () => {
+    const a = await 计划通知("boss", await 计划("boss")), x = await 下属的();
+    await 发([a, x.a]);
+    await prisma.user.update({ where: { id: 人.sales }, data: { active: false } });
+    忘掉企业版范围();
+    含(await 点本人("done", a), ["下属有 1 条待处理", "去处理"], [x.客户名, "名sales", "其余"]);
+  });
+  it.each(["同名", "正文没写负责人"])("P3 / P4 %s：转给外人的不说都处理完了；转给本人的不写负责人", async (哪种) => {
+    if (哪种 === "同名") { await 改名("boss", "同名"); await 改名("sales", "同名"); }
+    await 造人("外", "sales");
+    const a = await 计划通知("boss", await 计划("boss")), p = await 计划("sales", -1), y = await 下属的("other");
+    const x = await 计划通知("boss", p, -1, { body: `客户「某客户」· 电话沟通 · 到期日 ${日(-1)}${哪种 === "同名" ? " · 负责人：同名" : ""}` });
+    await 发([a, x, y.a]);
+    含(await 点本人("done", a), ["下属有 2 条待处理"], ["某客户", "负责人"]);
+    await 转给(p, "外");
+    await 办完(y.p);
+    含(await 点本人("done", a), ["其余 1 条到系统里看", "去处理"], ["都处理完了", "某客户", "负责人"]);
+    await 转给(p, "boss");
+    含(await 点本人("done", a), ["某客户", "去处理"], ["负责人", "其余"]);
+    // 下属当时也收到同一条提醒：不靠名字也认得出原是下属的
+    await 计划通知("sales", p, -1);
+    含(await 点本人("done", a), ["其余 1 条到系统里看", "去处理"], ["某客户", "负责人", "都处理完了"]);
+  });
+  it("P5 没有下属的销售改过名：自己的条目照写；计划都删了也不说下属", async () => {
+    const a = await 计划通知("sales", await 计划("sales")), p = await 计划("sales", -1), q = await 计划("sales", -1);
+    const 正文 = (名: string) => ({ body: `客户「${名}」· 电话沟通 · 到期日 ${日(-1)} · 负责人：名sales` });
+    const b = await 计划通知("sales", p, -1, 正文("自己客户一")), c = await 计划通知("sales", q, -1, 正文("自己客户二"));
+    await 推汇总(人.sales, [a.id, b.id, c.id], { 标题: "汇总", 正文: "x", 链接: "/follow-ups/plans" });
+    await 改名("sales", "改后名");
+    含(JSON.stringify((await 点("done", a.id)).card), ["自己客户一", "自己客户二"], ["其余", "下属", "负责人"]);
+    await prisma.followPlan.deleteMany({ where: { id: { in: [p.id, q.id] } } });
+    含(JSON.stringify((await 点("done", a.id)).card), ["这条计划已经不在了"], ["下属", "其余"]);
+  });
+  it("P6 进公海（计划、项目）：不计，进其余，不说都处理完了", async () => {
+    const a = await 计划通知("boss", await 计划("boss")), x = await 下属的(), y = await 下属的();
+    const 项 = await prisma.project.create({ data: { name: "下属项目", customerId: y.p.customerId, ownerId: 人.sales, creatorId: 人.sales, nextStepAt: new Date(T0 - 天) } });
+    const b = await 通知("boss", `dueitem:overdue:next:${项.id}:${日(-1)}`, { body: `到期日 ${日(-1)} · 负责人：名sales` });
+    await 发([a, x.a, y.a, b]);
+    await prisma.customerPool.create({ data: { customerId: x.p.customerId } });
+    含(await 点本人("done", a), ["下属有 2 条待处理", "其余 1 条到系统里看"], [x.客户名, "负责人"]);
+    await prisma.project.update({ where: { id: 项.id }, data: { pooledAt: new Date(T0) } });
+    await 办完(y.p);
+    含(await 点本人("done", a), ["其余 2 条到系统里看", "去处理"], ["下属有", "都处理完了", "负责人"]);
+  });
+  it("P7 真的到期扫描、发卡、再点：下属的名字全程不出现，三种转手后也没有", async () => {
+    const { 到期提醒扫一遍 } = await import("@/lib/enterprise/due-notice");
+    const { 等推送队列空 } = await import("@/lib/enterprise/feishu-push");
+    const 自 = await 计划("boss"), 自逾 = await 计划("boss", -1), 下 = await 计划("sales", -1);
+    const 建 = (name: string, owner: string, customerId: string, nextStepText: string) => prisma.project.create({ data: { name, customerId, ownerId: 人[owner], creatorId: 人[owner], nextStepAt: new Date(T0 - 天), nextStepText } });
+    const 项 = await 建("下属项目名", "other", 下.customerId, "约 · 到期日 见面 · 负责人：某"), 自项 = await 建("自己项目名", "boss", 自.customerId, "寄样");
+    await 到期提醒扫一遍(new Date(T0));
+    await 等推送队列空();
+    const 卡 = 发出().find((m) => m.receive_id === "ou_boss" && m.msg_type === "interactive")!;
+    const 钮 = 按钮们(JSON.parse(卡.content))[0];
+    const 下客 = (await prisma.customer.findUniqueOrThrow({ where: { id: 下.customerId } })).name;
+    const 不该有 = [下客, 下.subject, "下属项目名", "名sales", "名other", "负责人"];
+    含(JSON.stringify((await 点("done", 钮.n, 钮.ns, "ou_boss")).card), ["下属有 2 条待处理", "自己项目名", 自.subject, 自逾.subject], 不该有);
+    await 转给(下, "other");
+    await prisma.project.update({ where: { id: 自项.id }, data: { ownerId: 人.sales } });
+    await prisma.project.update({ where: { id: 项.id }, data: { ownerId: 人.boss } });
+    含(JSON.stringify((await 点("undo", 钮.n, 钮.ns, "ou_boss")).card), ["下属有 2 条待处理", "其余 1 条到系统里看"], [...不该有, "自己项目名"]);
+  });
+  it.each([false, true])("P8 带按钮的本人计划转给下属（原有那条下属的办完=%s）：算进下属条数，不说都处理完了，去处理还在", async (完) => {
+    const a = await 计划通知("boss", await 计划("boss")), q = await 计划("boss"), b = await 计划通知("boss", q), x = await 下属的();
+    await 发([a, b, x.a]);
+    const { ns } = 首卡钮();
+    await 转给(q, "sales");
+    if (完) await 办完(x.p);
+    const r = await 点("done", a.id, ns, "ou_boss");
+    含(JSON.stringify(r.card), [`下属有 ${完 ? 1 : 2} 条待处理`, "这条现在不归你", "去处理"], ["都处理完了", b.title, "名sales", "其余"]);
+    expect(按钮们(r.card).map((k) => [k.act, k.n])).toEqual([["undo", a.id]]);
+    await 办完(q);
+    await 办完(x.p);
+    含(JSON.stringify((await 点("done", a.id, ns, "ou_boss")).card), ["下属的都处理完了", "这条现在不归你"], ["条待处理", "去处理"]);
+  });
+  it("带按钮的本人计划转给不归他管的人：只进其余，不单列；转回来按钮还在", async () => {
+    await 造人("外", "sales");
+    const a = await 计划通知("boss", await 计划("boss")), q = await 计划("boss"), b = await 计划通知("boss", q), y = await 下属的();
+    await 发([a, b, y.a]);
+    const { ns } = 首卡钮();
+    await 转给(q, "外");
+    await 办完(y.p);
+    const r = await 点("done", a.id, ns, "ou_boss");
+    含(JSON.stringify(r.card), ["其余 1 条到系统里看", "去处理"], ["这条现在不归你", "下属", b.title]);
+    await 转给(q, "boss");
+    const 后 = await 点("done", a.id, 按钮们(r.card)[0].ns, "ou_boss");
+    expect(按钮们(后.card).filter((k) => k.n === b.id).map((k) => k.act)).toEqual(["done", "next", "mon"]);
+  });
+  it("下属项目的下一步清掉：不计", async () => {
+    const a = await 计划通知("boss", await 计划("boss")), x = await 下属的();
+    const 项 = await prisma.project.create({ data: { name: "下属项目", customerId: x.p.customerId, ownerId: 人.sales, creatorId: 人.sales, nextStepAt: new Date(T0 - 天) } });
+    const b = await 通知("boss", `dueitem:overdue:next:${项.id}:${日(-1)}`, { body: `到期日 ${日(-1)} · 负责人：名sales` });
+    await 发([a, x.a, b]);
+    await prisma.project.update({ where: { id: 项.id }, data: { nextStepAt: null } });
+    含(await 点本人("done", a), ["下属有 1 条待处理"], ["其余", "下属项目"]);
   });
 });
 
