@@ -6,7 +6,7 @@ import type { 客户条件 } from "./query";
 import { 开始完整导出, 读取完整导出批次, 校验完整导出 } from "./export-action";
 import type { 导出指令 } from "./export-protocol";
 
-export async function 完整导出(条件: 客户条件, b: BusinessConfig, 进度: (text: string) => void, signal: AbortSignal) {
+export async function 完整导出(条件: 客户条件, b: BusinessConfig, 进度: (text: string) => void, signal: AbortSignal, 勾选?: string[]) {
   const worker = new Worker(new URL("./export.worker.ts", import.meta.url), { type: "module" });
   let workerError: Error | null = null;
   worker.onerror = () => { workerError = new Error("生成导出文件失败，请重试"); };
@@ -37,7 +37,7 @@ export async function 完整导出(条件: 客户条件, b: BusinessConfig, 进�
   try {
     检查取消();
     进度("正在核对导出范围…");
-    const 起点 = await 等待(开始完整导出(条件));
+    const 起点 = await 等待(开始完整导出(条件, 勾选));
     if (起点.拒绝) throw new Error(起点.拒绝);
     const 指纹: { 类别: "客户" | "跟进"; 指纹: string }[] = [];
     const 数量 = { 客户: 0, 跟进: 0 };
@@ -45,7 +45,7 @@ export async function 完整导出(条件: 客户条件, b: BusinessConfig, 进�
       let 游标: string | undefined;
       do {
         检查取消();
-        const 批次 = await 等待(读取完整导出批次(条件, 起点.截止, 类别, 游标));
+        const 批次 = await 等待(读取完整导出批次(条件, 起点.截止, 类别, 游标, 勾选));
         检查取消();
         指纹.push({ 类别, 指纹: 批次.指纹 });
         数量[类别] += 批次.rows.length;
@@ -57,10 +57,10 @@ export async function 完整导出(条件: 客户条件, b: BusinessConfig, 进�
     if (数量.客户 !== 起点.客户数 || 数量.跟进 !== 起点.跟进数) throw new Error("导出期间数据发生变化，请重新导出");
     检查取消();
     进度("正在复核完整性…");
-    await 等待(校验完整导出(条件, 起点, 指纹));
+    await 等待(校验完整导出(条件, 起点, 指纹, 勾选));
     检查取消();
     进度("正在生成下载包…");
-    const bytes = await 发({ 动作: "完成", 清单: { ...起点, 筛选: 条件, 完成: new Date().toISOString() } });
+    const bytes = await 发({ 动作: "完成", 清单: { ...起点, 筛选: 条件, ...(勾选 && { 勾选数: 勾选.length }), 完成: new Date().toISOString() } });
     检查取消();
     const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/zip" }));
     const a = document.createElement("a");
