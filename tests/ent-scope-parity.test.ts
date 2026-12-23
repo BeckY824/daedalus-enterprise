@@ -271,7 +271,6 @@ describe.each([["测试默认开关", false], ["c2 现值", true]] as const)("%s
       expect(结果).toEqual(Object.fromEntries(名们.map((n) => [n, n === "停用" ? null : { 列里: 3, 只名: 只给名期望(n) }])));
     });
   });
-  });
 
   describe("3. 首页数 = 列表总数 = X³ 查询条数", () => {
     it("本月新增项目：首页卡、点进去的列表、X³ 按同一圈负责人查", async () => {
