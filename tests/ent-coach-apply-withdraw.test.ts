@@ -143,6 +143,28 @@ describe("入组申请：结局项目、撤回与同时处理（P-教练-28 12-1
     expect((r as { error: string }).error).not.toContain("已结束");
   });
 
+  // 撤掉 project-merge-guard.ts 项目合并单们 查询里的 `at: { gte: 期限起(现在) }` 会红
+  it("被并超过 30 天：提示回落「已结束」，不再说「已并入」", async () => {
+    const 定钟 = 1_800_000_000_000, 天 = 86_400_000;
+    const 留 = await 项("早年留下的", 他);
+    const 并 = async (名: string, 几天前: number) => {
+      const p = await 项(名, 他);
+      await raw.project.update({ where: { id: p.id }, data: { result: "重复线索" } });
+      await raw.entCustomerMerge.create({ data: { kind: "项目", fromId: p.id, intoId: 留.id, status: "已合并", byUserId: 老板, fromName: p.name, detail: JSON.stringify({ 留下名: "早年留下的" }), at: new Date(定钟 - 几天前 * 天) } });
+      return p;
+    };
+    const 期内 = await 并("编造并入期内", 29);
+    const 过期 = await 并("编造并入过期", 31);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(定钟);
+    try {
+      expect(await 申请(纯教, 期内.id)).toMatchObject({ ok: false, error: expect.stringContaining("已并入「早年留下的」") });
+      expect(await 申请(纯教, 过期.id)).toEqual({ ok: false, error: "这个项目已结束，不能申请入组" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("结局项目不可发起申请", async () => {
     const p = await 项("已丢单", 他);
     await raw.project.update({ where: { id: p.id }, data: { result: "丢单" } });
