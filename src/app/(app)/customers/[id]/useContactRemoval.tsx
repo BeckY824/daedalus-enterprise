@@ -10,10 +10,10 @@ import { useBusiness } from "@/lib/business-client";
 import { deleteContact, deleteUnassignedContact, detachContact, restoreContact, undoDetachContact } from "./actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
-/** 删完那一句：能恢复的摆撤销条；没有恢复权的（企业版只有系统管理员、回收站副手能恢复，P-删-02）不摆，写找谁 */
-export function 删完提示(message: { success: (话: string) => unknown }, r: { 能撤: boolean }, 话: string, 撤销: Parameters<typeof showUndo>[0]["撤销"]) {
+/** 删完那一句：能恢复的摆撤销条；没有恢复权的（企业版只有系统管理员、回收站副手能恢复，P-删-02）不摆：挂在客户上的进了回收站，写找谁；未归属的是真删、回收站里没有，写不能找回 */
+export function 删完提示(message: { success: (话: string) => unknown }, r: { 能撤: boolean; 快照: { 哪种: "挂着" | "未归属" } }, 话: string, 撤销: Parameters<typeof showUndo>[0]["撤销"]) {
   if (r.能撤) showUndo({ 话, 毫秒: 8000, 撤销 });
-  else message.success(`${话}，要找回请联系系统管理员`);
+  else message.success(`${话}，${r.快照.哪种 === "未归属" ? "不能找回" : "要找回请联系系统管理员"}`);
 }
 
 /**

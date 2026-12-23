@@ -661,7 +661,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     const res = await 恢复有效客户([r.customerId]);
     if (!res.ok) return res;
     if (!res.updated) return { ok: false, error: "已经恢复过了" };
-    showUndo({
+    if (res.能撤) showUndo({
       话: `已恢复「${行名(r)}」，现在能领了`,
       撤销: async () => {
         const x = await 标无效客户([r.customerId]);
@@ -669,7 +669,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         if (x.ok && !x.updated) return { ok: false, error: "已经有人动过了" };
         return x;
       },
-    });
+    }); else set结果({ 文案: `已恢复「${行名(r)}」，现在能领了`, 没领到: [] }); // 能恢复、不能标无效的人撤不了，不摆撤销（T-0991）
     router.refresh();
   }
 
