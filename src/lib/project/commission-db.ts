@@ -30,7 +30,7 @@ import { 结算口径开关, 隐底价开着 } from "./settle-pick-switch";
 import { 看全部, 结算写, 比例写 } from "@/lib/team-scope";
 import { 订单底价谁填话, 本人填过底价话, 不用底价话, 公式不能写底价话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 没固定原因, 分档坏话, 分档坏后话 } from "./settle-words";
 import { 补固定名下, type 补固定条 } from "./commission-autofix";
-import { 格of, 读对象, 费用没填话, 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改 } from "./commission-formula-calc";
+import { 格of, 读对象, 费用没填话, 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改, type 缺费项 } from "./commission-formula-calc";
 import { 公式引用, 看到的版本of, type 存的公式 } from "./commission-formula";
 import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "./commission-tiers-db";
 import {
@@ -483,7 +483,7 @@ export type 固定假设 = { settleAmount: number | null; settleCurrency: string
 type 固定列 = { fixedAt: Date; fixedDeal: number; fixedBase: number | null; fixedRateBase: number | null; fixedRatePremium: number | null; fixedTotal: number; fixedMode?: string; fixedRateAmount?: number | null; fixedCurrency?: string; fixedPremiumTiers: string | null; fixedTierFxRate: number | null; fixedFormula?: string };
 
 /** 此刻固定会写进去什么，不会固定就回原因。只读：固定实际提成 和核对表预演都走这里，不另写一份判断。试公式 = 保存前试算：当负责人已经按这条公式提成。人核过 = 财务确认结算、保存公式：公式用到的费用空着按 0；别的都是系统自己补，没人核对，空着就先不固定（T-0699） */
-export async function 算固定(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 设?: 固定假设, 试公式?: 存的公式, 人核过 = !!试公式): Promise<{ 数据: 固定列 } | { 因: string }> {
+export async function 算固定(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 设?: 固定假设, 试公式?: 存的公式, 人核过 = !!试公式): Promise<{ 数据: 固定列; /** 公式用到、空着按 0 算的费用 */ 缺费?: 缺费项[] } | { 因: string }> {
   const 有 = await tx.entCommission.findUnique({ where: { projectId } });
   if (有?.fixedAt) return { 因: 没固定原因.已固定 };
   const c = 设 ? 设 : 有;
@@ -515,7 +515,7 @@ export async function 算固定(tx: Prisma.TransactionClient, projectId: string,
     // 自定义公式（T-0699）：算不出就不固定、说原因，绝不落进下面两段算法；固定时把当时各项的值、比例、上下限、汇率存成快照
     const 算 = await 按公式算(tx, 口.公式 ?? null, { id: projectId, phase: "订单", 成交, 底价行: c, 会取汇率: 设?.会取汇率, 改: 设?.项目改 });
     if (!算.ok) return { 因: 公式没固定话(算) }; if (算.缺费 && !人核过) return { 因: 费用没填话(算.缺费) };
-    return { 数据: { fixedAt, fixedDeal: 成交.数, fixedBase: 公式引用(算.快照).用底价 ? 有效底价(c?.basePrice) : null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: 算.快照.合计, fixedMode: "公式", fixedRateAmount: null, fixedCurrency: 成交.币种, fixedPremiumTiers: null, fixedTierFxRate: null, fixedFormula: JSON.stringify(算.快照) } };
+    return { 数据: { fixedAt, fixedDeal: 成交.数, fixedBase: 公式引用(算.快照).用底价 ? 有效底价(c?.basePrice) : null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: 算.快照.合计, fixedMode: "公式", fixedRateAmount: null, fixedCurrency: 成交.币种, fixedPremiumTiers: null, fixedTierFxRate: null, fixedFormula: JSON.stringify(算.快照) }, ...(算.缺费 ? { 缺费: 算.缺费 } : {}) };
   }
   const 底价 = 有效底价(c?.basePrice); if (!c || 底价 == null) return { 因: 没固定原因.没底价 }; // 底价口径：这时才要底价（每人选开着、没底价的在这里退出）
   // 底价的币种和现在的成交币种不同（旧数据按金额币种填、合同币种另有；或填后改了合同币种）：不固定，提成卡提示按合同币种重填底价
@@ -697,13 +697,13 @@ async function 退出订单退结算确认(
 /**
  * 没固定是不是卡在溢价分档上（没固定的原因 用，调用前已排除没底价、币种对不上、异常这些）：分档坏 / 缺汇率（带币种）；都不是 = null
  */
-export async function 分档卡在哪(db: Pick<Prisma.TransactionClient, "project" | "entCommission" | "setting" | "entMember" | "user" | "entProjectFx">, projectId: string): Promise<{ 种: "分档坏" } | { 种: "缺汇率"; 币种: string } | null> {
+export async function 分档卡在哪(db: Pick<Prisma.TransactionClient, "project" | "entCommission" | "setting" | "entMember" | "user" | "entProjectFx">, projectId: string, /** 确认之前预告用 */ 当已确认 = false): Promise<{ 种: "分档坏" } | { 种: "缺汇率"; 币种: string } | null> {
   const p = await db.project.findUnique({ where: { id: projectId }, select: { ...项目字段of(), settleStatus: true } });
   const 底价 = 有效底价((await db.entCommission.findUnique({ where: { projectId }, select: { basePrice: true } }))?.basePrice);
   if (!p || 底价 == null) return null;
   const 比例 = await 事务里负责人的比例(db, p.ownerId);
   if (比例.分档坏) return { 种: "分档坏" };
-  const 成交 = 订单展示金额(p, 结算开着());
+  const 成交 = 订单展示金额(当已确认 ? { ...p, settleStatus: 结算状态值.已确认 } : p, 结算开着());
   return (await 取档汇率(db, p, 比例, 成交.币种, 成交.数, 底价)) == null ? { 种: "缺汇率", 币种: 成交.币种 } : null;
 }
 

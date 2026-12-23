@@ -44,7 +44,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 负责人可推 } from "@/lib/project/org-rules";
 import { 事务里负责人的口径, 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
 import { 底价谁填, 商机漏底价 } from "@/lib/project/base-price-required";
-import { 结算格of, 费用卡取 } from "@/lib/project/settle-card";
+import { 结算格of, 费用卡取, 确认后提成取 } from "@/lib/project/settle-card";
 import { 读算法包, 其他费用已迁出 } from "@/lib/project/fee-algo"; import { 结算开着 } from "@/lib/project/settle-switch"; import { 关着可开票格of } from "@/lib/project/invoice-closed";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 不算接手的字们, 记沟通要下一步时间 } from "@/lib/project/timeout";
@@ -532,7 +532,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     成交钱: { dealDemand: 公海文字打码(p.dealDemand, !!p.customer.pool), contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee, ...(结算开着() ? {} : { 关着可开票: 关着可开票格of({ ...p, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency }, undefined) }) },
     可开票手改: p.invoiceAmountOverride,
     // 结算卡（金额第一刀·界面 1212A-67D）：「财务管理」关着 / 创建人只读视图 = 不传，页面和现在一样；底价只给看得到提成卡或能填结算的人
-    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma, await 读算法包([p.id]), 费用卡取(me), !!提成?.隐底价) } : {}),
+    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma, await 读算法包([p.id]), 费用卡取(me), !!提成?.隐底价, 确认后提成取(me)) } : {}),
     // 合同状态库里空的给 null（界面写「—」）
     项目新字段: {
       ...(权限?.("痛点标注") !== "藏" ? { painPoints: 公海文字打码(p.painPoints, !!p.customer.pool) } : {}),

@@ -16,7 +16,7 @@ import { 空值符 } from "@/lib/empty-value";
 import { fmtDateTime } from "@/lib/utils";
 import { 底价名, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
 import { 有效底价 } from "@/lib/project/commission";
-import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 算式没看懂话, 底价币种不同, 底价预填, 底价重填话, 能补底价, 底价可写, 请本人重填话, type 结算格 } from "@/lib/project/settle-view";
+import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 算式没看懂话, 底价预填, 底价重填话, 能补底价, 底价可写, 请本人重填话, type 结算格 } from "@/lib/project/settle-view";
 import { 算算式 } from "@/lib/money-formula";
 import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
 import { 已开票只读格 } from "./ProjectInvoiceCard";
@@ -201,9 +201,9 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   const 确认话 = (
     <div data-testid="proj-settle-confirm-tip">
       <div>结算金额：{结算.金额 == null ? 空值符 : 金额(结算.金额, 结算.币种 ?? undefined)}（{结算.币种 ?? 空值符}）</div>
-      <div>{底价名(true)}：{有效底价(结算.底价?.值) == null ? "没填，提成先不固定" : 金额(结算.底价!.值!, 结算.底价!.币种 ?? undefined)}</div>
-      {底价币种不同(结算.底价, 结算.币种) && <div data-testid="proj-settle-confirm-cur">底价币种不同，提成先不固定</div>}
-      <div className="muted">确认后看板、数据页等各处金额按它算；底价已填的话提成当场固定，之后财务不能直接改，要改请系统管理员撤销确认。</div>
+      <div>{底价名(true)}：{有效底价(结算.底价?.值) == null ? "没填" : 金额(结算.底价!.值!, 结算.底价!.币种 ?? undefined)}</div>
+      {结算.确认后提成 && <div data-testid="proj-settle-confirm-commission">{结算.确认后提成.话}</div>}
+      <div className="muted">确认后看板、数据页等各处金额按它算；之后财务不能直接改，要改请系统管理员撤销确认。</div>
     </div>
   );
   const 摆确认 = 结算.能填 && 结算.状态 === "待确认";

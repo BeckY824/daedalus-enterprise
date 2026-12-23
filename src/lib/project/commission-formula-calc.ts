@@ -15,7 +15,7 @@ import { 其他费用迁出标记键, 带自定义费用, 读算法包, 读费�
 import { 全部费用看得到, 我看得到的费用字段ids } from "./fee-values";
 import { 可开票金额 } from "./invoice-amount";
 import { 费用口径of } from "./invoiced-state";
-import { 订单展示金额, 订单金额列of } from "./order-amount";
+import { 订单展示金额, 订单金额列of, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 公式没固定找谁话, 公式没算出来话, 藏底价费用没填话, 公式补上就固定话, 公式补齐还没固定话, 公式算不出找谁话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "./settle-words";
@@ -124,11 +124,11 @@ export function 公式没固定话(r: Exclude<按公式算结果, { ok: true }>)
 }
 
 /** 按公式提成的没固定是卡在哪（settle-write.ts 没固定的原因 用）：和 算固定 同一次计算；算得出 = 确认那一刻还算不出、后来齐了却没赶上自动补。只看得到 = 看的人看不到全部费用时传他看得到的：照提成卡的 看不全的人听到 说，不点他看不到的（T-0836） */
-export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: string, 公式: 存的公式 | "坏" | null, 只看得到?: ReadonlySet<string>): Promise<string | undefined> {
+export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: string, 公式: 存的公式 | "坏" | null, 只看得到?: ReadonlySet<string>, /** 确认之前预告用：成交金额按确认之后的结算金额算 */ 当已确认 = false): Promise<string | undefined> {
   const 开 = 结算开着();
   const p = await db.project.findUnique({ where: { id: projectId }, select: { ...订单金额列of(开), entCommission: { select: { basePrice: true, basePriceCurrency: true } } } });
   if (!p) return undefined;
-  const x = { id: projectId, phase: p.phase, 成交: 订单展示金额(p, 开), 底价行: p.entCommission }, 算 = await 按公式算(db, 公式, x);
+  const x = { id: projectId, phase: p.phase, 成交: 订单展示金额(当已确认 ? { ...p, settleStatus: 结算状态值.已确认 } : p, 开), 底价行: p.entCommission }, 算 = await 按公式算(db, 公式, x);
   if (只看得到 && 公式 && 公式 !== "坏") { const 说 = await 看不全的人听到(db, 公式, x, 算, 只看得到); return 公式没算出来话(说.没数, 说.后); }
   return 算.ok ? (算.缺费 ? 费用没填话(算.缺费) : 公式补齐了话) : 公式没固定话(算);
 }
