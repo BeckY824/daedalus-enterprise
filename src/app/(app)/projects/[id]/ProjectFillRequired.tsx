@@ -25,6 +25,7 @@ import {
   type 地址草稿, 草稿值, 草稿们, 窗外去处, 窗里环境, 想怎么走, 填法,
 } from "@/lib/project/required-fill";
 import { 编辑项目, 改项目画像Action, 勾项目交付, 补填项目底价 } from "../actions";
+import { 没推话, 到别处话 } from "./fill-advance";
 import type { 项目详情 } from "./ProjectDetail";
 import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
@@ -93,7 +94,7 @@ export function 定位到附件格(项: string): boolean {
  * 「完成节点」框（M-节点-05/09，11-03 一窗填完）：还差的必填直接摆输入，控件和页面上编辑这一项时一样；
  * 点一个按钮存齐并推进。存的逻辑在 lib/project/required-fill.ts，校验、权限都在原来的 action 里
  */
-export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 刷新 }: {
+export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 刷新, 主钮字 = "保存并完成节点", on没推 }: {
   p: 项目详情;
   联系人们: 联系人[];
   能就地改: boolean;
@@ -106,7 +107,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   /** 最后一个节点完成 = 交付结清：尾款结清、验收通过没勾的也列进来当场勾（11-03 A5-2），谁都不能缺着推 */
   交付还差?: string[];
   忙: boolean;
-  on完成: () => void;
+  /** 存过 = 这个框里已经存过字段（推没成时要写明「已保存，没推进」） */
+  on完成: (存过: boolean) => void;
   on关: () => void;
   /** 项 = 点的是哪一项（附件类的落到那一格，F-042） */
   on去: (去: 窗外去处, 项?: 必填项) => void;
@@ -115,6 +117,10 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   留草稿: (草稿: 草稿们) => void;
   /** 不在项目页里用（看板拖动的就地补填）：存完怎么拿到新的 p。不给就 router.refresh */
   刷新?: () => Promise<void>;
+  /** 客户 / 项目详情写「保存并推进」（T-0917）；看板拖动照旧 */
+  主钮字?: string;
+  /** 存完还没推、框先没了（别人推走、自己关了框）：在 = 点的时候停在哪；整句 = 直接说这句 */
+  on没推?: (在: string, 整句?: string) => void;
 }) {
   const router = useRouter();
   const [草稿, set草稿] = useState<草稿们>(() => 读草稿() ?? {});
@@ -126,6 +132,18 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   /** 防连点；存完等页面刷新好（拿到新的还差）才推 */
   const 锁 = useRef(false);
   const 刷完要 = useRef(false);
+  /** 点「保存并推进」时停在哪：刷新回来不在那里了 = 别人先推了，不能接着再推一格 */
+  const 点时在 = useRef(现在在);
+  const 框没了 = useRef(false);
+  const 报没推 = useRef(on没推);
+  useEffect(() => { 报没推.current = on没推; });
+  useEffect(() => {
+    框没了.current = false;
+    return () => {
+      框没了.current = true;
+      if (刷完要.current) { 刷完要.current = false; 报没推.current?.(点时在.current); }
+    };
+  }, []);
   const 缺 = useMemo(() => {
     const 配的 = p.必填?.还差 ?? [];
     // 同一列宽严两项都缺（老配置两项一起配了）：只留判得严的那一行，不然一列摆两个下拉、后存的那行把值改回去
@@ -190,6 +208,12 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   useEffect(() => {
     if (刷新中 || !刷完要.current) return;
     刷完要.current = false;
+    if (现在在 !== 点时在.current) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- 同下面那句：只在刷新结束时走一次
+      set已存([]);
+      set话(没推话(到别处话(现在在)));
+      return;
+    }
     if (缺.length) {
       // 服务端读回来还差（比如别人同时改了）：说清楚留在框里，刚存的要是还差也能重填
       // eslint-disable-next-line react-hooks/set-state-in-effect -- 这一步只能等 router.refresh 的过渡结束，且 刷完要 只触发一次
@@ -197,14 +221,15 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       set话(`已保存，但系统里还差：${缺.map(必填叫法).join("、")}`);
       return;
     }
-    if (!能推进) return set话(完成不了 ?? "现在不能完成这个节点");
-    on完成();
-  }, [刷新中, 缺, 能推进, 完成不了, on完成]);
+    if (!能推进) return set话(没推话(完成不了 ?? "现在不能完成这个节点"));
+    on完成(true);
+  }, [刷新中, 缺, 能推进, 完成不了, on完成, 现在在]);
 
   const 走 = async (想: 想怎么走) => {
     if (锁.current) return;
     if (!态.待存.length) return;
     锁.current = true;
+    点时在.current = 现在在;
     set存着(true);
     set话(null);
     const 这批 = 态.待存;
@@ -248,7 +273,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       else router.refresh();
       return;
     }
-    if (接着 === "推") 刷完要.current = true;
+    if (框没了.current && 想 === "推") 报没推.current?.(点时在.current, 失败几项 ? `${失败几项} 项没存上，没推进；填的还在，点「完成节点」接着填` : undefined);
+    else if (接着 === "推") 刷完要.current = true;
     开始刷新(async () => { if (刷新) await 刷新(); else router.refresh(); });
   };
 
@@ -393,13 +419,13 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       <div className="proj-fill-foot">
       <Space wrap>
         {!!缺.length && 有格子 && 能推进 && (
-          <Button type="primary" disabled={占着 || !态.能一键完成} loading={存着} onClick={() => 走("推")}>保存并完成节点</Button>
+          <Button type="primary" disabled={占着 || !态.能一键完成} loading={存着} onClick={() => 走("推")}>{主钮字}</Button>
         )}
         {!!缺.length && !态.能一键完成 && 态.待存.length > 0 && (
           <Button disabled={占着} onClick={() => 走("只存")}>先保存已填的</Button>
         )}
         {/* 财务项没齐：上面黄条已说还差什么、在等谁，不给点了必被拒的钮（T-0770）；和黄条、交付卡、绿条同认 p.财务等待 */}
-        {!缺.length && !p.财务等待 && 能推进 && <Button type="primary" disabled={占着} onClick={on完成}>确认推进</Button>}
+        {!缺.length && !p.财务等待 && 能推进 && <Button type="primary" disabled={占着} onClick={() => on完成(已存.length > 0)}>确认推进</Button>}
         <Button onClick={on关}>取消</Button>
       </Space>
       {灰着话 && <div style={{ ...灰字, marginTop: 4 }}>{灰着话}</div>}
