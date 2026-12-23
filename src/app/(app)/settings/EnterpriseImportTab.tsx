@@ -136,9 +136,9 @@ export default function EnterpriseImportTab() {
     const r = await 一直跑(b, "导入中", "applying", 正式导入一段);
     if (r) 就地.success(`导入完成：新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，冲突 ${r.冲突}` : ""}${r.失败 ? `，失败 ${r.失败}` : ""}${没写格话(r.没写格) && `。${没写格话(r.没写格)}`}`);
   }
-  async function 撤(b: 批次行) {
+  async function 撤(b: 批次行) { // 旧窗口再点（早撤过）：不把上次的明细重弹一遍（T-0954）
     const r = await 一直跑(b, "撤回中", "reverting", 撤回一段);
-    if (r) (r.留下数 ? modal.warning : modal.success)({ title: r.留下数 ? `撤回完成，${r.留下数} 条没撤` : "整批撤回完成", content: 撤回的话(r, "撤回", b.新建) });
+    if (r?.早撤过) 就地.info("这批已经撤回过"); else if (r) (r.留下数 ? modal.warning : modal.success)({ title: r.留下数 ? `撤回完成，${r.留下数} 条没撤` : "整批撤回完成", content: 撤回的话(r, "撤回", b.新建) });
   }
   async function 恢复(b: 批次行) {
     const r = await 一直跑(b, "恢复中", "restoring", 恢复一段);
@@ -368,7 +368,7 @@ function UploadPane({ 写挡, on出报告 }: { 写挡: string | null; on出报�
         title="从飞书 / 钉钉导出 Excel 传上来，先试跑出报告，看过再正式导入"
         description="客户、联系人、商机、跟进记录可以分几个文件一起传，也可以放在一个 Excel 的几个工作表里。AI 认列和清洗（重名、负责人对不上、阶段名不同），用的是你们自己在「AI 设置」里填的 Key；没填就只按规则认。每条记下原系统 ID，以后再导同一批只更新变了的。"
       />
-      <Upload.Dragger data-set-id="enterprise.upload"
+      <WhyOff why={视图中 ? 视图外部话 : 写挡} className="why-off-block"><Upload.Dragger data-set-id="enterprise.upload"
         multiple
         accept=".xlsx,.csv"
         fileList={文件们}
@@ -381,7 +381,7 @@ function UploadPane({ 写挡, on出报告 }: { 写挡: string | null; on出报�
         </p>
         <p className="ant-upload-text">点这里或把文件拖进来</p>
         <p className="ant-upload-hint">.xlsx / .csv，最多 10 个文件，合计 200 MB 以内</p>
-      </Upload.Dragger>
+      </Upload.Dragger></WhyOff>
       <WhyOff why={视图中 ? 视图外部话 : 写挡 || (!文件们.length && "先选文件")}><Button data-set-id="enterprise.act.enterpriseimporttab8" type="primary" disabled={!文件们.length || 视图中 || !!写挡} loading={传} onClick={() => void 试跑()}>
         {传 ? "读文件、认列、清洗中…" : "试跑"}
       </Button></WhyOff>
