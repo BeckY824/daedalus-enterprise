@@ -13,6 +13,7 @@ import EntResearchCard from "./EntResearchCard";
 
 
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useOwnEditUntil } from "./useOwnEditUntil";
 import { 只读上下文, 只能看的格上下文, 资料改挡上下文 } from "./read-only";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -757,6 +758,8 @@ export default function RecordView({
 
   // 只读客户上仅「兼教练已入组」一支放行（仅看可建项目，page.tsx 判）；只读管理员永远不行
   const 能建项目 = !!(摆法.新建项目 && 新建项目 && (!只读 || (仅看可建项目 && !管理员只读)) && 能新建项目);
+  /** 设了「只看某人」、客户是自己名下的（T-0929）：新建项目灰着写原因，不藏 */
+  const 建项目挡话 = !能建项目 && 摆法.新建项目 && 新建项目 && !只读 ? 待办挡话 : undefined;
   /** 公海里的客户先领取再建项目（11-05）：按钮照摆，点了说先领取，服务端也拦；标了无效的领不了，说先恢复 */
   function 开建项目() {
     if (customer.pool) return void 说就地(customer.pool.无效 ? 无效客户不能领短话 : 公海客户先领取话);
@@ -940,7 +943,7 @@ export default function RecordView({
     项目: !项目区 ? null : {
       当前名: 当前项目菜单 && 项目菜单项们.length > 0 ? 当前项目菜单.名 : null,
       当前节点: 当前项目菜单?.节点 ?? null,
-      能建: 能建项目, 开建: 开建项目, 项们: 项目菜单项们, 忙: 项目忙, 点: 点项目项,
+      能建: 能建项目, 建挡话: 建项目挡话, 开建: 开建项目, 项们: 项目菜单项们, 忙: 项目忙, 点: 点项目项,
     },
     客户: 客户操作项,
   });
@@ -1107,7 +1110,7 @@ export default function RecordView({
           /* 改版后（定稿 P5 第 24 条）：联系方式几行（类型 + 号码），一人可以好几个；性别、生日、爱好、地址填了才摆 */
           <>
             {c.号码们.map((m, i) =>
-              号码行(号码叫法(号码种类, m.kind), m.kind === "phone" || m.kind === "landline" || m.kind === "wa_username" ? <CopyValue 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.kind === "email" ? <CopyValue 种类="邮箱" 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.value, `${m.kind}-${i}`, 标主号 && !!m.默认),
+              号码行(号码叫法(号码种类, m.kind), m.kind === "phone" || m.kind === "landline" ? <CopyValue 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.kind === "email" ? <CopyValue 种类="邮箱" 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.value, `${m.kind}-${i}`, 标主号 && !!m.默认),
             )}
             {c.号码们.length === 0 && 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式" data-empty="联系方式">{空值符}</span>)}
             {保护行}
@@ -1798,7 +1801,7 @@ export default function RecordView({
           {/* 两层排版：项目在右边项目区的页签里，左栏不再列 */}
           {项目们 && !项目区 ? 节("项目", 项目们.length, (
                 <Space size={4}>
-                  {摆法.新建项目 && 新建项目 && !只读 && !去项目跟进 && <Button type="text" size="small" icon={<PlusOutlined />} loading={取建档中} onClick={开建项目}>开项目</Button>}
+                  {摆法.新建项目 && 新建项目 && !只读 && !去项目跟进 && <WhyOff why={建项目挡话}><Button type="text" size="small" icon={<PlusOutlined />} disabled={!!建项目挡话} loading={取建档中} onClick={开建项目}>开项目</Button></WhyOff>}
                   <Link href="/projects">全部 ›</Link>
                 </Space>
               ), <>
@@ -1869,7 +1872,7 @@ export default function RecordView({
           全部沟通: <div className="proj-mod-body">{筛选条}{时间线}</div>,
           全部沟通数: `${history.rows.length + (被遮沟通?.条数 ?? 0)}${history.hasMore ? "+" : ""}`,
           待办: 摆法.待办 ? 节(客户详情待办, 标题待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话 }, 色: 模块钮色.待办 }) : null,
-          开建项目: 能建项目 ? 开建项目 : null,
+          开建项目: 能建项目 ? 开建项目 : null, 建项目挡话,
           全只读,
           提醒: 提醒条,
           记售后回访, 新建沟通, 公海沟通话,
@@ -2289,23 +2292,6 @@ function StatusPicker({
       </motion.span>
     </Dropdown>
   );
-}
-
-/**
- * 本人限时改到点（ISO）：挂上以后按本机钟判，到点重渲一次收起；首帧当不能改（服务端渲染和首帧钟不一样，免得水合对不上）。
- * 服务端 saveFollowUp 照 本人限时改挡 核 30 分钟，本机钟不准顶多摆着点了说过时
- */
-function useOwnEditUntil(到?: string): boolean {
-  const [现在, set现在] = useState<number | null>(null);
-  useEffect(() => {
-    if (!到) return;
-    const 量 = () => set现在(Date.now());
-    const 先量 = setTimeout(量, 0);
-    const 剩 = Date.parse(到) - Date.now();
-    const 到点 = 剩 > 0 ? setTimeout(量, Math.min(剩 + 200, 2 ** 31 - 1)) : undefined;
-    return () => { clearTimeout(先量); if (到点) clearTimeout(到点); };
-  }, [到]);
-  return !!到 && 现在 !== null && 现在 <= Date.parse(到);
 }
 
 /** 时间线上「项目：X」默认去项目详情的沟通卡（服务端再判跳不跳） */

@@ -47,7 +47,7 @@ export type 受限客户详情 = {
 };
 
 /** 号码类的几种过脱敏器，微信、邮箱这些照旧（同客户详情页联系人的口径） */
-const 打码种类 = new Set(["phone", "landline", "whatsapp", "fax", "wa_username"]);
+const 打码种类 = new Set(["phone", "landline", "whatsapp", "fax"]);
 const 沟通上限 = 200;
 
 /** 读受限详情：不是「仅项目」客户（看不到、或本来就看得到）= null，页面照旧 404 / 走原详情 */

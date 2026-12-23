@@ -138,6 +138,47 @@ describe("客户和项目在同一张表", () => {
     expect((await 没写(r.批次Id!)).filter((x) => x.原因.startsWith("负责人没改")).map((x) => x.外部ID).sort()).toEqual(["C1", "O1", "O2"]);
   });
 
+  it("撤回导入：客户没撤，同一负责人的项目也不撤、写原因，不拆成两个人；归别人的项目照旧撤（T-0933）", async () => {
+    // 两个项目原来都归王强；这一批项目一和客户一起换给李娜，项目二换给张伟
+    await 导("编造客户", "张伟", "编造项目", "王强", "王强");
+    const 批 = await 导("编造客户", "李娜", "编造项目", "李娜", "张伟");
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "李娜", "张伟"]);
+    const h = await 挂移交("李娜", "王强", "编造客户");
+    const r = await 撤回一批(批, 我);
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "李娜", "王强"]);
+    expect(r.留下.map((x) => x.外部ID).sort()).toEqual(["C1", "O1"]);
+    expect(r.留下.find((x) => x.外部ID === "O1")!.原因).toBe("所属客户的现负责人已经发起移交，还没了结，客户没撤，这个项目也跟着没撤；请先让现负责人（或总管理）撤回移交，再直接把客户和项目转回原负责人");
+    expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } })).status).toBe("待确认");
+  });
+
+  it("撤回导入：没有挂着的移交，客户和项目照旧一起撤回去（T-0933）", async () => {
+    await 导("编造客户", "张伟", "编造项目", "王强", "王强");
+    const 批 = await 导("编造客户", "李娜", "编造项目", "李娜", "张伟");
+    expect((await 撤回一批(批, 我)).留下).toEqual([]);
+    expect(await 归("编造客户", "编造项目")).toEqual(["张伟", "王强", "王强"]);
+  });
+
+  it("撤回导入：客户的负责人这批没换过，项目照旧撤回原负责人，不因客户挂着移交留下（T-0933）", async () => {
+    // 客户一直归李娜，这批只改了客户名称；项目一从王强改成李娜
+    await 导("编造客户", "李娜", "编造项目", "王强", "王强");
+    const 批 = await 导("改名客户", "李娜", "编造项目", "李娜", "王强");
+    expect(await 归("改名客户", "编造项目")).toEqual(["李娜", "李娜", "王强"]);
+    expect(await prisma.entImportRow.count({ where: { batchId: 批, entity: "customer", kind: "update" } })).toBe(1);
+    const h = await 挂移交("李娜", "王强", "改名客户");
+    expect((await 撤回一批(批, 我)).留下).toEqual([]);
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "王强", "王强"]);
+    expect((await prisma.entHandover.findUniqueOrThrow({ where: { id: h.id } })).status).toBe("待确认");
+  });
+
+  it("撤回导入：这批里没有客户的行，项目照旧撤回原负责人（T-0933）", async () => {
+    await 导("编造客户", "李娜", "编造项目", "王强", "王强");
+    const 批 = await 导("编造客户", "李娜", "编造项目", "李娜", "王强");
+    expect(await prisma.entImportRow.count({ where: { batchId: 批, entity: "customer" } })).toBe(0);
+    await 挂移交("李娜", "王强", "编造客户");
+    expect((await 撤回一批(批, 我)).留下).toEqual([]);
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "王强", "王强"]);
+  });
+
   it("恢复已撤回的导入：客户和同一负责人的项目都不恢复，不拆成两个人", async () => {
     await 导("编造客户", "张伟", "编造项目", "张伟", "张伟");
     const 批 = await 导("编造客户", "李娜", "编造项目", "李娜", "李娜");

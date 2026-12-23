@@ -17,6 +17,7 @@ import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import { 搜索时显示的列 } from "@/lib/project/board-search";
 import { useKanbanMoreCols, 列底再看, 看板搜索无结果, 看板搜到几个 } from "./BoardParts";
+import { 分配果标 } from "./AssignResultTag";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
 import { useCustomFilters } from "@/components/CustomFilters"; import ProjectQuickChips from "./ProjectQuickChips";
@@ -121,7 +122,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
+  新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
   我id?: string;
@@ -185,6 +186,8 @@ export default function ProjectsView({
   待分配?: 待分配数 | null;
   /** 新线索页摆不摆「新线索」（11-03 D3-7 ④：没设业务角色、只读管理员不摆；服务端向导另拦）。默认摆 */
   能新建?: boolean;
+  /** 设了「只看某人」（T-0929）：新建钮灰着写这句 */
+  新建挡话?: string;
   /** 企业版：我能处理、名下还有东西没交走的离职成员几位（11-03 B7-2）；null 不摆；0 = 我是谁的直属上级，摆入口不带数 */
   待交接?: number | null;
   /**
@@ -866,13 +869,13 @@ export default function ProjectsView({
       {/* 一个主按钮：新线索页叫「新线索」；企业版项目首页叫「新增项目」，点开先选新客户还是老客户（11-01 去掉旁边的下拉）。
           市场角色客户页的「我分出去的」：和客户页页头同一颗「新建 ▾」（新建客户 / 新建项目，11-12）。客户页看板视图不摆（在客户页页头） */}
       {!客户页 && (换回客户列表
-        ? <NewMenuButton 载入中={新项目.取档中} 项={[
+        ? <NewMenuButton 挡话={新建挡话} 载入中={新项目.取档中} 项={[
             ...(能新建客户 ? [{ key: "customer", label: `新建${b.customer}`, onClick: () => void 新项目.开建档("新增客户") }] : []),
             // 新建项目同客户页：服务端按 能新建和领取 拒（没设业务角色、只读管理员），这里不摆；两样都没有整颗不摆
             ...(能新建 ? [{ key: "project", label: "新建项目", onClick: 新建 }] : []),
           ]} />
         // D29（设计语言 E2）：项目页同新线索页、客户页看「能新建」——只读管理员、没设业务角色的不摆「新增项目」（服务端本来就拒）
-        : 能新建 && <Button type="primary" icon={<PlusOutlined />} onClick={新建}>{新线索 ? "新线索" : 企业版 ? "新增项目" : "新建项目"}</Button>)}
+        : (能新建 || 新建挡话) && <WhyOff why={新建挡话}><Button type="primary" icon={<PlusOutlined />} disabled={!!新建挡话} onClick={新建}>{新线索 ? "新线索" : 企业版 ? "新增项目" : "新建项目"}</Button></WhyOff>)}
     </>
   );
 
@@ -1128,13 +1131,6 @@ export default function ProjectsView({
         分好了={(名) => { if (分配中) 记果({ [分配中.id]: { ok: true, 接手人: 名 } }); }} />}
     </div>
   );
-}
-
-/** 分配结果写在行末那一格：分成了「已分给 X ✓」（悬停看为什么分给他），没分写原因（一行放不下省略、悬停看全） */
-function 分配果标({ 果 }: { 果: { ok: true; 接手人: string; 为什么?: string } | { ok: false; error: string } }) {
-  return 果.ok
-    ? <Tag color="success" className="assign-done" title={果.为什么}>已分给 {果.接手人} ✓</Tag>
-    : <span className="assign-fail" title={果.error}>没分：{果.error}</span>;
 }
 
 /** 企业版超时回收：快到回收日的项目标一下（10-27）。标签直接写哪天，不用悬停；文字和项目详情同一套（recycle-text.ts） */

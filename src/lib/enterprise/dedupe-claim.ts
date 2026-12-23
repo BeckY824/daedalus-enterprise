@@ -274,7 +274,7 @@ export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的
  */
 export async function 撞上的联系人(db: 库, customerId: string, 号: 验好的号): Promise<string | null> {
   return 看全部(async () => {
-    const kind = 号.类型 === "手机号" ? "phone" : 号.类型 === "邮箱" ? "email" : 号.类型 === "微信" ? "wechat" : 号.类型 === "旺旺ID" ? "wangwang" : 号.类型 === "WhatsApp用户名" ? "wa_username" : null;
+    const kind = 号.类型 === "手机号" ? "phone" : 号.类型 === "邮箱" ? "email" : 号.类型 === "微信" ? "wechat" : 号.类型 === "旺旺ID" ? "wangwang" : null;
     if (kind && 号.键) {
       const m = await db.contactMethod.findFirst({ where: { customerId, kind, numberKey: 号.键, contactId: { not: null }, contact: { deletedAt: null } }, select: { contactId: true }, orderBy: { createdAt: "asc" } });
       if (m?.contactId) return m.contactId;

@@ -7,7 +7,7 @@ import { 项目计数 } from "./project-count";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "antd";
-import { SchemeChip } from "@/components/SchemeC";
+import { SchemeChip, WhyOff } from "@/components/SchemeC";
 import { FolderAddOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { FoldSplit, ProjectFold, 模块钮色 } from "../../projects/[id]/ProjectFold";
 import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/ProjectDetail";
@@ -259,9 +259,10 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
           <div className="cd-empty-d">
             {槽.记售后回访 ? `有交付结清的项目，可以在下面「沟通记录」点「记售后回访」。${槽.开建项目 ? "有新需求点「＋ 新建项目」。" : ""}`
               : 纯空 ? (槽.开建项目 ? "阶段推进、沟通记录和跟进待办都会沉淀在项目里，现在就为这位客户开启第一个项目。" : "这位客户还没有项目。")
-              : 槽.开建项目 ? "阶段、沟通、待办都记在项目里。点「＋ 新建项目」给这位客户开一个。" : 槽.全只读 ? "这位客户你只能看。" : "项目由负责人新建。"}
+              : 槽.开建项目 ? "阶段、沟通、待办都记在项目里。点「＋ 新建项目」给这位客户开一个。" : 槽.全只读 || 槽.建项目挡话 ? "这位客户你只能看。" : "项目由负责人新建。"}
           </div>
           <转走回执条 们={数据.转走回执} />
+          {!槽.开建项目 && 槽.建项目挡话 && <WhyOff why={槽.建项目挡话}><button type="button" className="cd-add cd-add-big" disabled>＋ 新建项目</button></WhyOff>}
           {槽.开建项目 && (
             <button type="button" className="cd-add cd-add-big" onClick={槽.开建项目}>
               ＋ 新建项目

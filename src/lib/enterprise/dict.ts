@@ -14,7 +14,7 @@ import type { EntDictItem, Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 旧占位词 } from "@/lib/empty-value";
 import { 挡改设置 } from "./edit-perm";
-import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 是保留回收原因, 保留回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
+import { 去撤掉的, 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 是保留回收原因, 保留回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
 import { 分配谁能用key, 规整分配谁能用, 能用分配方式, 谁能用的话, type 分配谁能用配置 } from "./assign-use";
 import { 读组织 } from "./org";
 import { 没设业务角色, 没业务角色不能新建话 } from "./permissions";
@@ -56,7 +56,7 @@ async function 建了就算(建: PromiseLike<unknown>) {
 export async function 企业字典(kind: 字典种类, db: Prisma.TransactionClient = prisma): Promise<EntDictItem[]> {
   // 切换视图（只读预览）：一笔不写，只读现有的；这一类一行都没有就在内存里给默认项（不落库），页面照常画
   if (await 视图中跳过()) {
-    const 有 = await db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] });
+    const 有 = 去撤掉的(await db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] }));
     if (有.length) return 有;
     const 停用 = 字典定义[kind].默认停用 ?? [];
     const 时 = new Date(0);
@@ -86,7 +86,7 @@ async function 企业字典本体(kind: 字典种类, db: Prisma.TransactionClie
     await 补新默认(kind, 停用, db);
     if (默认顺序) await 补换顺序(kind, db);
   }
-  return db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] });
+  return 去撤掉的(await db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] }));
 }
 
 /**
@@ -311,7 +311,7 @@ async function 批量读字典(kinds: readonly 字典种类[]): Promise<Map<字�
   ]);
   const 出 = new Map<字典种类, EntDictItem[]>();
   for (const k of kinds) {
-    const 这类 = 行们.filter((x) => x.kind === k);
+    const 这类 = 去撤掉的(行们.filter((x) => x.kind === k));
     出.set(k, 修补都做过(k, 记, 这类.length > 0) ? 这类 : await 企业字典(k));
   }
   return 出;

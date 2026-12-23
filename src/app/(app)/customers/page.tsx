@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 我放出去的公海客户 } from "@/lib/owner-log-db";
-import { prisma } from "@/lib/prisma";
+import { prisma, defaultClient } from "@/lib/prisma";
 import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { requireUser } from "@/lib/auth";
@@ -32,11 +32,10 @@ import { 看得到的下拉值 } from "@/lib/scope-sql";
 import { getBusiness } from "@/lib/business";
 import { 读的我, 虚线只读的 } from "@/lib/team-scope";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
-import { defaultClient } from "@/lib/prisma";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海, 只读角色 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海, 只读角色, 只看的人 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
 import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
@@ -473,6 +472,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       能新建和领取={能新建和领取(me, 删权限org)}
       // 新建客户 / 新建项目 / 新建第一位另按 能新建（「新建客户限角色」开着时销售管理、市场管理、总管理不摆，1212A-71）；领取不受影响
       能新建={能新建(me, 删权限org)}
+      新建挡话={只看新建挡话(删权限org, me.id)}
       // 领取钮和服务端同一把尺：市场管理、渠道运营能新建、不能领公海，不摆（P-公海-01）
       能领公海={能领公海(me, 删权限org)}
       // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
@@ -506,7 +506,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       users={带部门的人}
       channels={channels}
       渠道筛选项={渠道筛选项}
-      直接新建={sp.new === "1" && !被新建限角色拦(me, 删权限org)}
+      直接新建={sp.new === "1" && !被新建限角色拦(me, 删权限org) && !只看的人(删权限org, me.id)}
       // 企业版项目模式：「新建客户」在本页弹向导框「新增客户」（U-新建-01），向导要的数据一起给
       建档={建档}
       建档要取={!!b.projectMode && !建档}

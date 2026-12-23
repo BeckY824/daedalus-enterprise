@@ -71,7 +71,7 @@ type 菜单项们 = NonNullable<MenuProps["items"]>;
 export function 更多操作菜单({ 项目, 客户 }: {
   /** 没有项目区（不是客户详情合并、或受限页没有项目）= null */
   项目: {
-    当前名: string | null; 当前节点?: string | null; 能建: boolean; 开建?: () => void; 项们: 项目菜单项[]; 忙: boolean;
+    当前名: string | null; 当前节点?: string | null; 能建: boolean; /** 不能建、要说原因的（设了「只看某人」，T-0929）：灰着写这句 */ 建挡话?: string; 开建?: () => void; 项们: 项目菜单项[]; 忙: boolean;
     /** 点了当前项目的哪项；不给 = 由调用方在 Dropdown 的 menu.onClick 里按 key 接（受限页：动作口是 ref，渲染时不能传进函数） */
     点?: (key: 项目动作键) => void;
   } | null;
@@ -82,7 +82,7 @@ export function 更多操作菜单({ 项目, 客户 }: {
   if (项目) {
     const { 当前名, 当前节点, 忙, 点 } = 项目;
     const 项们: 菜单项们 = [
-      ...(项目.能建 && 项目.开建 ? [{ key: "new", label: "新建项目", onClick: 项目.开建 }] : []),
+      ...(项目.能建 && 项目.开建 ? [{ key: "new", label: "新建项目", onClick: 项目.开建 }] : 项目.建挡话 ? [{ key: "new", disabled: true, label: 两行("新建项目", 项目.建挡话) }] : []),
       ...项目.项们.filter((x) => x.key !== "delete").map((x) => {
         const 灰 = x.灰 ?? (忙 ? 项目忙说法 : undefined);
         return { key: x.key, disabled: !!灰, label: 灰 ? 两行(x.字, 灰) : <span title={x.注}>{x.字}</span>, ...(点 ? { onClick: () => 点(x.key) } : {}) };

@@ -15,7 +15,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 企业版 } from "./switch";
 import { 企业字典, 页面字典 } from "./dict";
 import { 号码归属地 } from "./phone-region";
-import { 认号码种类们, 验一行号码, 老三格, 内置号码种类, 已去掉的号码种类, 自定种类前缀, 每人最多号码, 另一头, 联系人号查重键, type 号码种类 } from "./customer-v2";
+import { 认号码种类, 验一行号码, 老三格, 内置号码种类, 已去掉的号码种类, 自定种类前缀, 每人最多号码, 另一头, 联系人号查重键, type 号码种类 } from "./customer-v2";
 import { 内置号码叫法 } from "./dict-kinds";
 import { 默认号排前, 是默认号 } from "./default-number";
 
@@ -81,7 +81,7 @@ export function 联系人挂靠回填一次(): Promise<number> {
 export async function 号码种类表(读 = 企业字典): Promise<(号码种类 & { active: boolean })[]> {
   if (!企业版()) return 内置号码种类.flatMap((x, i) => (已去掉的号码种类.has(x.kind) ? [] : [{ 名: 内置号码叫法(i), kind: x.kind, 验: x.验, active: true }]));
   // 去掉的两类（WhatsApp / Telegram）：库里字典行迁移前还启用着，这里一律按停用给（不能再新选；老行还认得、显示老叫法）
-  return 认号码种类们(await 读("contactKind")).map(({ 项, ...种 }) => ({ ...种, active: 项.active && !已去掉的号码种类.has(种.kind) }));
+  return (await 读("contactKind")).map((项) => { const 种 = 认号码种类(项); return { ...种, active: 项.active && !已去掉的号码种类.has(种.kind) }; });
 }
 /** 页面渲染用：走 页面字典（同一请求只读一次、能和别的几类一起预读）；校验提交照旧用 号码种类表 现读 */
 export const 页面号码种类表 = () => 号码种类表(页面字典);

@@ -55,7 +55,6 @@ import { 字段权限of } from "@/lib/enterprise/field-perm";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
 import { 项目金额遮 } from "@/lib/project/amount-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
-import { 逐个WA用户名 } from "@/lib/enterprise/wa-username";
 
 export type 战前速览 = {
   一句话现状: string;
@@ -129,7 +128,6 @@ const 社交正则 = new RegExp(
 export function 抹联系方式<T extends string | null | undefined>(s: T): T {
   if (!s) return s;
   let 出 = 按影子替换(s, 邮箱正则, () => "[邮箱]");
-  出 = 逐个WA用户名(出, () => "[账号]"); // WhatsApp 用户名（T-0918）：和公海文字打码、复盘材料同一份写法
   出 = 按影子替换(出, 社交正则, (原段, 前1, 前2) => {
     const 前 = String(前1 ?? 前2 ?? "");
     return `${原段.slice(0, 前.length)}[账号]`;

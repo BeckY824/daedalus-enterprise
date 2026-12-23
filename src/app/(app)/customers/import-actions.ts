@@ -30,7 +30,9 @@ import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 限定的我, 看得到 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
-import { 能导入导出, 不能导入导出 } from "@/lib/enterprise/import-perm";
+import { 导入挡话 } from "@/lib/enterprise/import-perm";
+import { 只看某人话 } from "@/lib/enterprise/permissions";
+import type { 批次 } from "./import-batch";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 在售渠道条件, 能落的主渠道入口, 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是历史渠道 } from "@/lib/enterprise/channel-main-core";
@@ -162,7 +164,8 @@ function 补全(方案: 导入方案, userId: string): 导入方案 | null {
  */
 export async function 暂存导入表(号: string, 块: 一块, 头?: { 表头: string[]; 共: number }): Promise<{ ok: true; 收到: number } | { ok: false; error: string }> {
   const me = await requireUser();
-  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
+  const 挡导入 = await 导入挡话(me);
+  if (挡导入) return { ok: false, error: 挡导入 };
   const r = 收块(me.id, 号, 块, 头);
   return r.ok || r.error !== "暂存过期" ? r : { ok: false, error: 暂存过期.error };
 }
@@ -327,7 +330,8 @@ function 算补空(r: ReturnType<typeof 摊开>[number], 旧: { school: string |
 /** 预览反映当前数据库快照；执行前数据或权限变化时，以执行结果为准。 */
 export async function 预览导入(原方案: 导入方案): Promise<{ ok: true; 预览: 预览 } | { ok: false; error: string; 重送?: true }> {
   const me = await requireUser();
-  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
+  const 挡导入 = await 导入挡话(me);
+  if (挡导入) return { ok: false, error: 挡导入 };
   const 方案 = 补全(原方案, me.id);
   if (!方案) return 暂存过期;
   const 查重 = 企业版() ? await 读导入查重索引() : null;
@@ -693,7 +697,8 @@ async function 记一笔(me: Awaited<ReturnType<typeof requireUser>>, 客户叫�
  */
 export async function 执行导入(原方案: 导入方案, fileName: string): Promise<导入结果> {
   const me = await requireUser();
-  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
+  const 挡导入 = await 导入挡话(me);
+  if (挡导入) return { ok: false, error: 挡导入 };
   const 方案 = 补全(原方案, me.id);
   if (!方案) return 暂存过期;
   const 查重 = 企业版() ? await 读导入查重索引() : null;
@@ -735,7 +740,8 @@ export type 分段结果 =
 export async function 分段导入(原方案: 导入方案, fileName: string, 续: { batchId?: string; 起: number }): Promise<分段结果> {
   const 开始 = Date.now();
   const me = await requireUser();
-  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
+  const 挡导入 = await 导入挡话(me);
+  if (挡导入) return { ok: false, error: 挡导入 };
   const 方案 = 补全(原方案, me.id);
   if (!方案) return 暂存过期;
   // 企业版查重索引每趟读一次；这一批前几趟自己建的不算「已有」（它们由认人表 / 本批写过认出来）。批次归属下面再核，这里只读
@@ -789,19 +795,6 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
   return { ok: true, batchId, ...合计, 回收站里, ...(查重 ? { 撞已有: 撞了 } : {}), 下一个: 完了 ? null : i, 共: 行.length };
 }
 
-export type 批次 = {
-  id: string;
-  at: string;
-  userName: string;
-  fileName: string;
-  created: number;
-  updated: number;
-  recordedRows: number;
-  revertedAt: string | null;
-  /** 我能不能撤这一批（企业版虚线下属导的只能看） */
-  能撤: boolean;
-};
-
 /**
  * 企业版：谁的导入批次我看得到、撤得了（Y26 10-26：原来只查登录，业务员能列出、撤掉老板导的整批）。
  * 照权限矩阵的客户范围：老板、总管理员全部；其余 看 = 自己 + 实线下属 + 虚线下属那几条线，撤 = 自己 + 实线下属。
@@ -819,7 +812,7 @@ async function 批次范围(me: { id: string; role: string }): Promise<{ 看: st
 /** 最近几批。设置页「数据」栏列它们，每批一颗撤销 */
 export async function 最近批次(take = 10): Promise<批次[]> {
   const me = await requireUser();
-  const 范围 = await 批次范围(me);
+  const 范围 = await 批次范围(me), 挡 = (await 导入挡话(me)) === 只看某人话 ? 只看某人话 : undefined;
   const rows = await prisma.importBatch.findMany({
     where: 范围 ? { userId: { in: 范围.看 } } : undefined,
     orderBy: [{ at: "desc" }, { id: "desc" }],
@@ -836,6 +829,7 @@ export async function 最近批次(take = 10): Promise<批次[]> {
     recordedRows: r._count.rows,
     revertedAt: r.revertedAt?.toISOString() ?? null,
     能撤: !范围 || 范围.撤.includes(r.userId),
+    ...(挡 ? { 撤挡话: 挡 } : {}),
   }));
 }
 
@@ -862,7 +856,8 @@ function 读批次(batchId: string) {
 export async function 撤销批次(batchId: string): Promise<撤销结果> {
   const me = await requireUser();
   // 撤销会真删客户：同导入只给能导入导出的（企业版 = 系统管理员）。以前当过总管理、后来改了角色的，自己当年导的那批也撤不了（审核 11-18 权限 P2-5）
-  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
+  const 挡导入 = await 导入挡话(me);
+  if (挡导入) return { ok: false, error: 挡导入 };
   const b = await getBusiness();
   const batch = await 读批次(batchId);
   if (!batch) return { ok: false, error: "这一批导入记录已经不在了" };

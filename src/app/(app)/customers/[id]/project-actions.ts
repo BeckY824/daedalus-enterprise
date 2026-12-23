@@ -37,7 +37,7 @@ import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 公海客户先领取话 } from "@/lib/enterprise/pool-rules";
-import { 没设业务角色, 只读角色, 只读话of, 只看的人, 能给客户建项目 } from "@/lib/enterprise/permissions";
+import { 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话, 能给客户建项目 } from "@/lib/enterprise/permissions";
 import { 认跟进方式, 我能用的分配方式 } from "@/lib/enterprise/dict";
 import { 规整项目, 规整沟通, 项目来源默认, 项目名上限, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 新数据渠道不行 } from "@/lib/enterprise/channel-main";
@@ -208,6 +208,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
+    if (只看的人(org, me.id)) return { ok: false, error: 只看某人话 }; // T-0929：不能建，也不能借指定负责人把客户转走
     // 兼教练放行的这一件（同事的客户下建项目）：负责人只许本人，分配方式只许「个人自持」「暂不分配」。
     // 客户在市场手里时指定 / 自动分配会触发转客户（X-18），把同事的客户连名下项目一起转走；公海、定时、指定别人同理不给
     const 不走一键 = 一键 ? await 一键不行话(me, org) : null;

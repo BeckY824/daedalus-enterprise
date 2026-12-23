@@ -54,14 +54,14 @@ beforeAll(async () => {
     const 页行=[[行('c1','甲客户'),行('c2','乙客户'),行('c3','丙客户')],[行('c4','丁客户'),行('c5','戊客户'),行('c6','己客户')]];
     // 参：{页:1|2, 总:60, 词:筛选关键词, 多钮:页头按钮最多的角色}
     window.__render=(参)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的 {...(参.多钮?{待交接:3,重复待处理:2,疑似重复数:120,客户范围:{值:'visible',默认:'visible',选项:['mine','joined','visible']}}:{})} 转让原因={{选项:['工作量调整'],自己:'me'}} />
+      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的 {...(参.挡话?{新建挡话:参.挡话,能新建:false}:{})} {...(参.多钮?{待交接:3,重复待处理:2,疑似重复数:120,客户范围:{值:'visible',默认:'visible',选项:['mine','joined','visible']}}:{})} 转让原因={{选项:['工作量调整'],自己:'me'}} />
     </我Provider></BusinessProvider></App></ConfigProvider>);
   `);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 页?: number; 总?: number; 词?: string; 多钮?: boolean };
+type 参 = { 页?: number; 总?: number; 词?: string; 多钮?: boolean; 挡话?: string };
 async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = {}, 留卡片 = false, 触屏 = false) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, ...(触屏 ? { hasTouch: true, isMobile: true } : {}) }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -189,5 +189,21 @@ it("1024 宽触屏平板：没勾选时导入、导出两颗点击区都不小�
     await 勾(page, ["c1", "c3"]);
     await expect.poll(() => 可见字(page)).toMatch(/^导出勾选的 \d+ 位$/);
     expect((await 导钮(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  } finally { await page.close(); }
+});
+
+for (const 宽 of [1440, 390]) it(`设了「只看某人」（T-0929）${宽} 宽：「新建」「导入」灰着，点了写原因；「导出」照旧能点`, async () => {
+  const 话 = "你设了「只看某人」，只能看，不能改，要改请找管理员";
+  const { page, errors } = await 开(宽, { 总: 60, 挡话: 话 }, {}, true, 宽 === 390);
+  try {
+    for (const 钮 of [page.locator(".cust-head-io").first(), page.locator("button").filter({ hasText: /^新建$/ }).first()]) {
+      expect(await 钮.isDisabled()).toBe(true);
+      const 壳 = page.locator(".why-off[data-off]").filter({ has: 钮 }).last();
+      expect(await 壳.getAttribute("aria-description")).toBe(话);
+      if (宽 === 390) await 壳.tap(); else await 壳.hover();
+      await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").filter({ hasText: 话 }).first().waitFor();
+    }
+    expect(await 导钮(page).isDisabled()).toBe(false);
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
