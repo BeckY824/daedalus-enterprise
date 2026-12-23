@@ -85,8 +85,8 @@ export async function 不挂占位应写(
   const 要合成 = 客户们.filter((c) => !最近.has(c.id) && !合并后还有.has(c.id));
   const 不是导入 = new Set((await 去掉导入写的(db, "customer", 要合成.map((c) => ({ customerId: c.id, at: c.createdAt, userId: null })), (x) => x.customerId)).map((x) => x.customerId));
   for (const c of 客户们) {
-    if (最近.has(c.id)) 出.set(c.id, { 应写: 最近.get(c.id) ?? null, 来源: "不挂占位，去掉导入写的之后的最近放回" });
-    else if (合并后还有.has(c.id) || !不是导入.has(c.id)) 出.set(c.id, { 应写: null, 来源: "导入批次建的，没有员工放回留痕" });
+    if (最近.has(c.id)) 出.set(c.id, { 应写: 最近.get(c.id) ?? null, 来源: "不挂占位，去掉导入写的之后的最近退回" });
+    else if (合并后还有.has(c.id) || !不是导入.has(c.id)) 出.set(c.id, { 应写: null, 来源: "导入批次建的，没有员工退回留痕" });
     else 出.set(c.id, { 应写: c.salesOwnerId || null, 来源: "老数据，负责人还没改挂占位账号，取当前负责人" });
   }
   return 出;
@@ -177,7 +177,7 @@ export async function 算回填计划(db: PrismaClient): Promise<回填计划> {
       const 另 = 挂的占位 ? null : 判.get(c.id);
       const 应写 = 挂的占位 ? 最近.get(c.id) ?? null : (另?.应写 ?? null);
       const 来源 = 挂的占位
-        ? (最近.has(c.id) ? "挂占位，最近一条 pool-release（去掉导入写的）的 from" : "挂占位，没有员工放回留痕")
+        ? (最近.has(c.id) ? "挂占位，最近一条 pool-release（去掉导入写的）的 from" : "挂占位，没有员工退回留痕")
         : (另?.来源 ?? "老数据，负责人还没改挂占位账号，取当前负责人");
       客户行.push({ id: c.id, 更新于: c.updatedAt, 现值: c.poolPrevOwnerId, 应写, 进公海于: c.pool?.at ?? null, 来源 });
     }

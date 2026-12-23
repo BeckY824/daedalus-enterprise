@@ -7,14 +7,14 @@ import { AI_FEATURES, 简报名, type AiFeature } from "@/lib/ai-usage";
 import { 使用功能表 } from "./use-count-registry";
 
 const 操作日志名: Record<string, string> = {
-  "audit-create-customer": "新建客户", "audit-update-customer": "修改客户", "audit-assign-customer": "分配客户", "audit-pool-customer": "客户放回公海",
+  "audit-create-customer": "新建客户", "audit-update-customer": "修改客户", "audit-assign-customer": "分配客户", "audit-pool-customer": "客户退回公海",
   "audit-claim-customer": "领取公海客户", "audit-pool-restore-customer": "从公海恢复客户", "audit-pool-invalid-customer": "客户判无效进公海", "audit-delete-customer": "删除客户",
   "audit-merge-customer": "合并客户", "audit-merge-undo-customer": "撤回客户合并", "audit-merge-request-customer": "申请合并客户", "audit-handover-customer": "转让客户 / 项目",
-  "audit-create-project": "新建项目", "audit-update-project": "修改项目", "audit-delete-project": "删除项目", "audit-assign-project": "分配项目", "audit-pool-project": "项目放回公海",
+  "audit-create-project": "新建项目", "audit-update-project": "修改项目", "audit-delete-project": "删除项目", "audit-assign-project": "分配项目", "audit-pool-project": "项目退回公海",
   "audit-pool-assign-project": "从公海分配项目", "audit-merge-project": "合并项目", "audit-merge-request-project": "申请合并项目", "audit-merge-undo-project": "撤回项目合并",
   "audit-project-member": "项目组员增改", "audit-project-move-customer": "项目改挂客户",
   "audit-merge-approve": "同意合并申请", "audit-merge-reject": "驳回 / 撤回合并申请", "audit-merge-objection": "合并异议处理", "audit-not-dupe": "标记不是重复客户",
-  "audit-share-confirm": "共享确认", "audit-restore-request": "申请恢复客户", "audit-release-cap": "放回超上限审批",
+  "audit-share-confirm": "共享确认", "audit-restore-request": "申请恢复客户", "audit-release-cap": "退回超上限审批",
   "audit-create-contact": "新建联系人", "audit-update-contact": "修改联系人", "audit-merge-contact": "合并联系人",
   "audit-create-followup": "写跟进记录", "audit-update-followup": "修改跟进记录", "audit-create-followplan": "新建跟进计划", "audit-update-followplan": "修改跟进计划",
   "audit-create-task": "新建待办", "audit-update-task": "修改待办", "audit-create-attachment": "上传 / 修改附件",

@@ -689,7 +689,7 @@ export default function RecordView({
     const 原 = 动作 === "领取" ? (res.原负责人 ?? []) : [{ id: customer.id, 值: "" }];
     // 成了走顶部撤销条（PR5a showUndo）：撤销 = 反着做一遍；撤不了原因写在条上
     showUndo({
-      话: 动作 === "放进" ? "已放回公海，谁都能领" : `${res.沟通限时 ? `${res.沟通限时}；` : ""}已领取，负责人改成你${带走说法(res.带走)}`,
+      话: 动作 === "放进" ? (企业 ? "已退回公海，谁都能领" : "已放回公海，谁都能领") : `${res.沟通限时 ? `${res.沟通限时}；` : ""}已领取，负责人改成你${带走说法(res.带走)}`,
       毫秒: 8000,
       ...(动作 === "领取" && res.沟通限时 ? { 折行: true } : {}),
       撤销: async () => {
@@ -723,7 +723,7 @@ export default function RecordView({
     await 问后果({
       题: "驳回这位客户的恢复申请",
       后果: [
-        { 标: "通知", 话: "申请人会收到一条「未恢复」通知，带上理由和你的名字", 级: "警" },
+        { 标: "通知", 话: "申请人会收到一条「未恢复」通知，带上理由和你的名字；已停用的收不到", 级: "警" },
         { 标: "之后", 话: "客户仍是无效；有恢复权限的人照旧可在原入口恢复" },
       ],
       是: "驳回并通知申请人",
@@ -1407,11 +1407,13 @@ export default function RecordView({
         </div>
       )}
       {/*
-        「← 回到客户列表（第 N 页）」（员工反馈 1A，11-16）：原来按设计稿 12/PAGE「切人不再返回列表」不摆，靠窄名单换人；
+        「← 返回客户列表（第 N 页）」（员工反馈 1A，11-16）：原来按设计稿 12/PAGE「切人不再返回列表」不摆，靠窄名单换人；
         员工是按列表一页一页盘点的，窄名单（最近跟进 50 位）不是那一页。回的是进来前那张列表的原地址（筛选、页码、页签），
         滚动位置由外壳滚回去（components/ListReturn.tsx）。单占一行在页头上面，不和名字、右上角按钮抢宽度
       */}
       <div className="back-to-list-row">
+        {/* 名单不在时（窗口太窄收成抽屉，或者人自己点了收起），返回行最左边补一颗侧栏图标把它叫回来（components/PaneToggle.tsx） */}
+        <PaneToggle 栏="roster" 位置="主区" />
         <BackToList />
         {/* 打开的是已并入那家的旧链接（?merged=B）：一句淡字摆在这一行右端，不另占一行、不推版面；能关 */}
         {并入话 && !并入话关了 && (
@@ -1434,8 +1436,6 @@ export default function RecordView({
         {换人箭头}
       </div>
       <div className="rec-head">
-        {/* 名单不在时（窗口太窄收成抽屉，或者人自己点了收起），最左边补一颗侧栏图标把它叫回来（components/PaneToggle.tsx） */}
-        <PaneToggle 栏="roster" 位置="主区" />
         {/* 头像圆片 + 名字 + 星（2026-10-02 照毛玻璃原型）：一眼认出这是谁，星是「放到左栏，下次一点就到」 */}
         <span className="rec-head-av" aria-hidden="true" style={{ background: avatarColor(叫这位), color: AVATAR_TEXT }}>
           {initial(叫这位)}
@@ -1503,7 +1503,7 @@ export default function RecordView({
                 { key: "delete", icon: <DeleteOutlined />, danger: true, label: `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
                 // 公海（第 6 块）：多人时、我是负责人或管理员、还不在公海里
                 ...(!独自一人(users) && 能放公海 && !customer.pool
-                  ? [{ key: "pool", icon: <InboxOutlined />, label: "放回公海", onClick: () => void 公海动作("放进") }]
+                  ? [{ key: "pool", icon: <InboxOutlined />, label: 企业 ? "退回公海" : "放回公海", onClick: () => void 公海动作("放进") }]
                   : []),
                 ]),
               ],
@@ -1584,7 +1584,7 @@ export default function RecordView({
         {/* 在公海里（第 6 块）：标签写原负责人，旁边就是「领取」——看到就能接手 */}
         {customer.pool && (
           <span className="rec-tags-n rec-pool">
-            <Tag className="pool-tag" title={customer.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(customer.pool.reason)}>{公海标签(customer.salesOwnerName)}</Tag>
+            <Tag className="pool-tag" title={customer.pool.reason === "手动" ? (企业 ? "手动退回公海" : "手动放回公海") : 进公海理由显示(customer.pool.reason)}>{公海标签(customer.salesOwnerName)}</Tag>
             {/* 公海回收站（标了无效，P-公海-09）：和公海列表那一格同一个红色「无效」标；领不了（M-权限-03）——能恢复的人摆「恢复」，别人领取灰着、原因写在旁边 */}
             {customer.pool.无效 && <Tag color="red" title="无效客户：全员看得到、查重查得到，领不了；系统管理员、回收站副手能恢复">无效</Tag>}
             {customer.pool.无效 && <InvalidProofList 凭证们={customer.pool.无效凭证 ?? []} />}

@@ -17,6 +17,7 @@ beforeAll(async () => {
     const 板列=(i)=>({列:'列'+i,名:'第'+i+'列',色:'线索',阶段:'线索',空态:'空',数:0,合计:[],待核数:0,行:[]});
     let n=0;
     window.__render=(p)=>{
+      if(p.我名)users[0].name=p.我名;
       const 键='chips:'+(p.页??'customers');window.__库=p.胶囊??[];
       window.__act=(名)=>名==='项目标签筛选项'?new Promise(r=>{window.__放=()=>r(['标签甲'])}):{ok:true};
       const 改常用=async(页,操作)=>{const r=改胶囊(页,window.__库,操作,()=>'新'+(++n));if(r.ok)window.__库=r.值;return r.ok?r:{...r,值:window.__库}};
@@ -199,3 +200,45 @@ it("项目标签候选慢：等的时候点了「重置」或改了别的筛选�
   expect(址.ownerId).toBe("u2"); expect(址.projTag).toBeUndefined();
   await 二.page.close();
 });
+
+// T-0938：点胶囊后「更多筛选」多出「（N）」，「重置」不许跟着挪。点前、点中（每帧）、点后都量
+for (const 页 of ["customers", "projects"]) for (const 宽 of [390, 1024, 1280, 1440])
+  it(`T-0938 ${页} ${宽}：点快捷胶囊前、中、后「重置」左边位置差 ≤1px`, async () => {
+    const p = { 页, 胶囊: [颗("a", "今年新建", { createdFrom: "2020-01-01" })] }, { page, errors } = await 开(p, 宽);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => {
+      const w = window as unknown as { __左: number[] }, 记 = () => { w.__左.push(document.querySelector(".list-bar .list-reset")!.getBoundingClientRect().left); requestAnimationFrame(记); };
+      w.__左 = []; 记();
+    });
+    await 点(page, "今年新建"); await page.waitForTimeout(150);
+    const 画 = (x: unknown) => page.evaluate((q) => (window as unknown as { __render: (x: unknown) => void }).__render(q), x);
+    await 画({ ...p, 筛: { createdFrom: "2020-01-01" } }); await page.waitForTimeout(450);
+    expect(await page.locator(".list-bar [data-cf-more]").getAttribute("aria-label")).toContain("已筛 1 项");
+    if (process.env.QC_SHOT) await page.screenshot({ path: `${process.env.QC_SHOT}/T0938-${页}-${宽}.png` });
+    await 画(p); await page.waitForTimeout(450);
+    const 左 = await page.evaluate(() => (window as unknown as { __左: number[] }).__左), 差 = Math.max(...左) - Math.min(...左);
+    console.log("T-0938", 页, 宽, 差);
+    expect(差).toBeLessThanOrEqual(1);
+    expect(errors).toEqual([]);
+    await page.close();
+  });
+
+// T-0948：手机宽两枚标签都选上，名字至少露 3 个汉字（放不下换行）；1280 标签宽度照旧钉住
+for (const 宽 of [390, 1280])
+  it(`T-0948 市场看板 ${宽}：负责人和创建人都选上，名字${宽 === 390 ? "至少露 3 个汉字" : "标签宽度不变、长名省略、悬停有全名"}`, async () => {
+    const 筛 = { ownerId: "me", creator: "me" }, { page, errors } = await 开({ 页: "projects", 市场: true, 列数: 12, 筛, 我名: "欧阳测试长名字甲乙丙" }, 宽, "看板");
+    await page.waitForTimeout(450);
+    const 量 = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".pipe-top .ant-select.cf-chip")].map((e) => {
+      const 内 = e.querySelector<HTMLElement>(".ant-select-content")!, s = getComputedStyle(内), 清 = e.querySelector(".ant-select-clear")?.getBoundingClientRect(), r = 内.getBoundingClientRect(), 左 = r.left + parseFloat(s.paddingLeft);
+      return { 名宽: Math.round(Math.min(r.right - parseFloat(s.paddingRight), 清 && 清.width ? 清.left : Infinity) - 左), 字号: parseFloat(s.fontSize), 宽: Math.round(e.getBoundingClientRect().width), 题: e.getAttribute("title") ?? e.closest("[title]")?.getAttribute("title"), 顶: Math.round(e.getBoundingClientRect().top), 字: 内.innerText };
+    }));
+    const 横滚 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    console.log("T-0948", 宽, 横滚, JSON.stringify(量));
+    if (process.env.QC_SHOT) await page.screenshot({ path: `${process.env.QC_SHOT}/T0948-${宽}.png` });
+    expect(量.length).toBe(2); expect(横滚).toBe(0);
+    for (const x of 量) expect(x.题).toContain("欧阳测试长名字甲乙丙");
+    if (宽 === 390) for (const x of 量) expect(x.名宽).toBeGreaterThanOrEqual(x.字号 * 3);
+    else expect(量.map((x) => x.宽)).toEqual([106, 120]);
+    expect(errors).toEqual([]);
+    await page.close();
+  });

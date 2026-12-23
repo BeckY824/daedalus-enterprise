@@ -66,7 +66,7 @@ import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } 
 import { 冷项目新口径开着 } from "@/lib/enterprise/cold-days";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 不能新建项目话, 只看换话 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
@@ -170,7 +170,7 @@ function 向导号字们(input: Pick<建档向导输入, "客户" | "联系人">
 export type 只建客户输入 = Omit<建档向导输入, "项目">;
 
 /** 建档时指派给别人超了持有上限：「超了上限，」后面那半句 */
-const 建档超上限尾 = "客户和项目都没有建；先推进或放回一些，或者换一位负责人";
+const 建档超上限尾 = "客户和项目都没有建；先推进或退回一些，或者换一位负责人";
 
 /**
  * 建档向导的最后一步：客户、主要联系人、项目、首条跟进一笔建好。
@@ -888,7 +888,7 @@ export async function 放回项目公海(projectId: string, 原因?: string | nu
       // 放回之后他自己看不到这个项目了（原负责人回避，11-03），留痕要的名字绕开限定读
       const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, pooledAt: true, customer: { select: { pool: { select: { at: true } } } } } }));
       const 选了 = 企业版() && typeof 原因 === "string" && 原因.trim() ? 原因.trim() : null;
-      await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${p?.name ?? ""}」放回线索公海${选了 ? `（${选了}）` : ""}`, ...(选了 || "线索判断" in r ? { detail: { ...(选了 ? { 回收原因: 选了 } : {}), ...("线索判断" in r ? { 线索判断: r.线索判断 } : {}) } } : {}) });
+      await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${p?.name ?? ""}」${退放()}线索公海${选了 ? `（${选了}）` : ""}`, ...(选了 || "线索判断" in r ? { detail: { ...(选了 ? { 回收原因: 选了 } : {}), ...("线索判断" in r ? { 线索判断: r.线索判断 } : {}) } } : {}) });
       刷新项目(projectId, p?.customerId);
       // P-公海-03：别人放的，告诉原负责人一声（自己放自己的不发）
       await 项目放回公海通知(me, projectId, 选了);
@@ -1271,7 +1271,7 @@ export async function 线索代判Action(projectId: string, 步: 验证钟步, �
 
 /** 总管理判有效后，销售认领继续推，或自己退回公海（算主动退回） */
 export async function 销售认领Action(projectId: string, 继续: boolean) {
-  return 验证一步(projectId, (名) => `项目「${名}」终判有效后${继续 ? "认领继续推进" : "放回公海"}`,
+  return 验证一步(projectId, (名) => `项目「${名}」终判有效后${继续 ? "认领继续推进" : "退回公海"}`,
     (me) => 销售认领(me, projectId, 继续 === true));
 }
 

@@ -485,7 +485,7 @@ body.rail-resizing .shell .rail { transition: none; }
 .pane-toggle-tip { display: inline-flex; align-items: center; gap: 8px; }
 .pane-toggle-tip kbd { font-family: var(--font-mono); font-size: var(--fs-min); opacity: .75; }
 /* 记录页：头像左边，和页头一起垂直居中 */
-.rec-head > .pane-toggle { margin-left: -6px; }
+.back-to-list-row > .pane-toggle { margin-left: -6px; margin-block: calc((24px - var(--hit)) / 2); align-self: center; } /* 钮比这一行高：上下负外边距吃回去，收起 / 放回这一行都是 24 高，不推下面（触屏 44 那档在 14-cust-detail-d.css） */
 /* 首页问答区没有页头：贴在左栏右边、中栏页头那一行的高度上，收起前后手几乎不用挪 */
 .pane-toggle-float { position: fixed; top: calc((var(--drag-h) - 28px) / 2); left: calc(var(--rail-w) + 12px); z-index: 21; }
 /* 11-01 用户图 4/5：网页版没有桌面端顶上那条空的拖动区，首页收起对话列表后 fixed 的这颗压在问候「早上好」上。

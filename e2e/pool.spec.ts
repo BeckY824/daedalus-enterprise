@@ -86,7 +86,7 @@ test("放进公海 → 别人在 /pool 里领走；原负责人领不回；记�
   }
   // 企业版确认框也叫「退回公海」（11-12 D3）
   await 确认框.getByRole("button", { name: 企业版 ? "退回公海" : "放回公海" }).click();
-  await expect(张.page.getByText("已放回公海 1 位")).toBeVisible();
+  await expect(张.page.getByText(企业版 ? "已退回公海 1 位" : "已放回公海 1 位")).toBeVisible();
   // 客户页不含公海：放进去就从这一页走了；搜不到时指一条去公海的路，关键词带上
   await expect(行).toHaveCount(0);
   await expect(张.page.locator('.page-head .ant-segmented[aria-label$="/ 公海"]')).toHaveCount(0); // 「列表 / 看板」可以在，「客户 / 公海」页签不在

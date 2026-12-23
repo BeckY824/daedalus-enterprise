@@ -222,7 +222,7 @@ describe("关键词快路、越界页（PR #492 审查）", () => {
       expect(头, 查询).toEqual({ 上: { id: 第二页[9], page: 2 }, 下: { id: 末页[1], page: 3 } });
       const 尾 = await 在请求里(甲, () => 相邻客户({ href: 越界, page: 99 }, 末页[4]));
       expect(尾, 查询).toEqual({ 上: { id: 末页[3], page: 3 }, 下: null });
-      // 接口回钳过的页：详情里「回到客户列表」的字和链接用它
+      // 接口回钳过的页：详情里「返回客户列表」的字和链接用它
       expect((await 在请求里(甲, () => 相邻带页客户({ href: 越界, page: 99 }, 末页[0])))?.页, 查询).toBe(3);
     }
   });
@@ -287,7 +287,7 @@ describe("纯函数", () => {
     expect(await 找相邻("c", 99, 取页)).toEqual({ 上: { id: "b", page: 1 }, 下: { id: "d", page: 2 } });
     expect(取了.sort((x, y) => x - y)).toEqual([1, 99]);
     expect(await 找相邻("d", 99, 取页)).toEqual({ 上: { id: "c", page: 2 }, 下: null });
-    // 接口多回这一位所在的钳过的页（page=999 的「回到客户列表」标签 / 链接用它）；没越界就是问的那页
+    // 接口多回这一位所在的钳过的页（page=999 的「返回客户列表」标签 / 链接用它）；没越界就是问的那页
     expect(await 找相邻带页("d", 999, 取页)).toEqual({ 上: { id: "c", page: 2 }, 下: null, 页: 2 });
     expect(await 找相邻带页("a", 1, 取页)).toEqual({ 上: null, 下: { id: "b", page: 1 }, 页: 1 });
   });

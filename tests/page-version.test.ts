@@ -133,4 +133,41 @@ describe("页面版本", () => {
     后 = await 版();
     expect(后).not.toBe(前);
   });
+  it("客户：挂来别家的联系人 / 改挂靠说明 / 挂来的人改名 / 自己的联系人挂到别家 / 取消挂靠，版本都变（T-0873）", async () => {
+    const c = await prisma.customer.create({ data: { name: "癸", phone: "13900000012", salesOwnerId: 销售.id } });
+    const 另 = await prisma.customer.create({ data: { name: "子", phone: "13900000013", salesOwnerId: 销管.id } });
+    const 外 = await prisma.contact.create({ data: { customerId: 另.id, name: "外" } });
+    const 自 = await prisma.contact.create({ data: { customerId: c.id, name: "自" } });
+    const 版 = () => 以(销售, () => 页面版本("customer", c.id, new URLSearchParams()));
+    let 前 = await 版();
+    const 该变 = async (名: string) => { const 后 = await 版(); expect(后, 名).not.toBe(前); expect(await 版(), `${名}后没再动`).toBe(后); 前 = 后; };
+    const 挂 = await prisma.contactCustomer.create({ data: { contactId: 外.id, customerId: c.id } });
+    await 该变("挂来");
+    await prisma.contactCustomer.update({ where: { id: 挂.id }, data: { note: "采购" } });
+    await 该变("改说明");
+    await new Promise((r) => setTimeout(r, 5));
+    await prisma.contact.update({ where: { id: 外.id }, data: { name: "外二" } });
+    await 该变("挂来的人改名");
+    await prisma.contactMethod.create({ data: { contactId: 外.id, customerId: 另.id, kind: "phone", value: "13900000099", numberKey: "13900000099" } });
+    await 该变("挂来的人加号码");
+    await prisma.contactCustomer.create({ data: { contactId: 自.id, customerId: 另.id } });
+    await 该变("挂到别家");
+    await prisma.contactCustomer.delete({ where: { id: 挂.id } });
+    await 该变("取消挂靠");
+  });
+  it("客户页、项目页：发卡点 / 再有人认领（只写认领和流水）/ 删卡点，版本都变（T-0873）", async () => {
+    const c = await prisma.customer.create({ data: { name: "丑", phone: "13900000014", salesOwnerId: 销售.id } });
+    const p = await prisma.project.create({ data: { name: "项三", customerId: c.id, ownerId: 销售.id, creatorId: 销售.id } });
+    const 版 = () => 以(销售, () => Promise.all([页面版本("customer", c.id, new URLSearchParams()), 页面版本("project", p.id, new URLSearchParams())]));
+    let 前 = await 版();
+    const 该变 = async (名: string) => { const 后 = await 版(); expect(后[0], `客户页 ${名}`).not.toBe(前[0]); expect(后[1], `项目页 ${名}`).not.toBe(前[1]); 前 = 后; };
+    const b = await prisma.entBlocker.create({ data: { code: "BLK-T-1", projectId: p.id, customerId: c.id, phase: "线索", type: "轻度卡点", impact: "短期不影响", obstacle: "", description: "d", dueDays: 1, dueAt: new Date(1_800_000_000_000), status: "处理中", creatorId: 销售.id } });
+    await 该变("发卡点");
+    // 已在处理中的卡点再有人认领：卡点行本身不写（lib/project/blocker.ts 认领）
+    await prisma.entBlockerClaim.create({ data: { blockerId: b.id, userId: 销管.id } });
+    await prisma.entBlockerLog.create({ data: { blockerId: b.id, userId: 销管.id, action: "claim", toUserId: 销管.id } });
+    await 该变("认领");
+    await prisma.entBlocker.delete({ where: { id: b.id } });
+    await 该变("删卡点");
+  });
 });

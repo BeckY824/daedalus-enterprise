@@ -1,6 +1,6 @@
 /**
- * 详情页页头「← 回到…列表」（BackToList）返回字和页名一致（#381 实操，PR #384 审查补组件级断言）：
- *   项目模式（企业版 + projectMode）线索页叫「新线索」，回去那一行写「回到新线索列表」；不开项目模式照旧「回到线索列表」。
+ * 详情页页头「← 返回…列表」（BackToList）返回字和页名一致（#381 实操，PR #384 审查补组件级断言）：
+ *   项目模式（企业版 + projectMode）线索页叫「新线索」，回去那一行写「返回新线索列表」；不开项目模式照旧「返回线索列表」。
  *   记过地址的（sessionStorage 里最近看的是线索第 2 页）带页码。lib/list-return 的 回列表文字 另有单测（tests/list-return.test.ts），这里钉组件传的叫法
  */
 import { beforeAll, afterAll, expect, it } from "vitest";
@@ -44,16 +44,16 @@ async function 字(记?: string) {
   return r;
 }
 
-it("没记过地址：项目模式写「回到新线索列表」、不开写「回到线索列表」，都回 /leads；读屏念的同一句", async () => {
+it("没记过地址：项目模式写「返回新线索列表」、不开写「返回线索列表」，都回 /leads；读屏念的同一句", async () => {
   const r = await 字();
-  expect(r.项目模式).toEqual({ 字: "回到新线索列表", 读屏: "回到新线索列表", 去: "/leads" });
-  expect(r.不开).toEqual({ 字: "回到线索列表", 读屏: "回到线索列表", 去: "/leads" });
+  expect(r.项目模式).toEqual({ 字: "返回新线索列表", 读屏: "返回新线索列表", 去: "/leads" });
+  expect(r.不开).toEqual({ 字: "返回线索列表", 读屏: "返回线索列表", 去: "/leads" });
   expect(r.errors).toEqual([]);
 });
 
-it("记过线索第 2 页：项目模式写「回到新线索列表（第 2 页）」、回原地址", async () => {
+it("记过线索第 2 页：项目模式写「返回新线索列表（第 2 页）」、回原地址", async () => {
   const r = await 字("/leads?page=2");
-  expect(r.项目模式).toEqual({ 字: "回到新线索列表（第 2 页）", 读屏: "回到新线索列表（第 2 页）", 去: "/leads?page=2" });
-  expect(r.不开.字).toBe("回到线索列表（第 2 页）");
+  expect(r.项目模式).toEqual({ 字: "返回新线索列表（第 2 页）", 读屏: "返回新线索列表（第 2 页）", 去: "/leads?page=2" });
+  expect(r.不开.字).toBe("返回线索列表（第 2 页）");
   expect(r.errors).toEqual([]);
 });

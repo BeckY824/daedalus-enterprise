@@ -24,6 +24,19 @@ import { useFormGuard } from "@/lib/form-guard";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+
+/** 服务端拒绝对到哪一格：只认开头几个字；号码几行另由 号码哪一行 认；对不上的（撞号、没权限、别人改过）写在按钮上方 */
+const 联系人字段对照: 字段对照 = [
+  [/^请填写(联系人)?姓名/, ["name"]],
+  [/^(电话|手机|号码已打码)/, ["phone"]],
+  [/^性别/, ["gender"]],
+  [/^生日/, ["birthday"]],
+  [/^爱好/, ["hobby"]],
+  [/^地址/, ["address"]],
+  [/^关键联系人选项/, ["isPrimary"]],
+  [/^那位客户已经不在了/, ["customerId"]],
+];
 
 /*
   与客户的关系。取值有限却不封闭（教培里有姑姑、哥哥，公司里有「副总」），
@@ -98,13 +111,21 @@ export default function ContactForm({
   const 挑的 = Form.useWatch("customerId", form) as string | undefined;
   /** 未归属又还没挑客户：谈不上是谁的关键联系人，那个开关不摆 */
   const 还没归属 = 未归属 && !挑的;
+  const 拒 = useFormReject(form, 联系人字段对照);
+  /*
+    保存中：网慢时连点两下会建出两条一样的记录（跟进带的 AI 待办和计划也各建两份，2026-10-02 排查）。
+    校验没过（validateFields 抛出）也会走 finally 放开。
+    也交给 useFormGuard 的「忙」：保存中不让关，不然没存上的原因没处看（T-0916）
+  */
+  const [存着, set存着] = useState(false);
   // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）。联系人页上挑客户的，客户不进草稿
   const 守 = useFormGuard({
     open,
     form,
     草稿键: record ? `编辑联系人:${record.id}` : `新建联系人:${customerId ?? "挑人"}`,
     编辑: !!record,
-    关: onClose,
+    关: () => { 拒.清(); onClose(); },
+    忙: 存着,
     afterOpenChange: 聚焦首项,
     不存: customerId ? [] : ["customerId"],
   });
@@ -135,6 +156,27 @@ export default function ContactForm({
     return 们;
   })();
   const 叫法 = (kind: string) => 号码种类?.find((x) => x.kind === kind)?.名 ?? (kind.startsWith("custom:") ? kind.slice(7) : kind);
+  /**
+   * 号码几行（企业版）里被拦的是哪一行：服务端的话里带着「号码」或「类型名」，拿这几行现填的去对。
+   * 对不出（如「最多记几个号码」）回 null，写在按钮上方
+   */
+  function 号码哪一行(因: string): (string | number)[] | null {
+    if (!企业) return null;
+    const 行们 = ((form.getFieldValue("号码们") ?? []) as { kind?: string; value?: string }[]).map((x) => ({ 类: x?.kind ? 叫法(x.kind) : "", 值: x?.value?.trim() ?? "" }));
+    const 找 = (格: "kind" | "value", 是: (x: { 类: string; 值: string }) => boolean) => {
+      const i = 行们.findIndex((x) => !!x.值 && 是(x));
+      return i < 0 ? null : ["号码们", i, 格];
+    };
+    if (因.startsWith("号码类型「")) return 找("kind", (x) => !!x.类 && 因.startsWith(`号码类型「${x.类}」`));
+    if (因.startsWith("号码已打码")) return 找("value", (x) => x.值.includes("*"));
+    const 这类 = (x: { 类: string }) => !!x.类 && (因.startsWith(`${x.类}「`) || 因.startsWith(`${x.类}最多`));
+    return 找("value", (x) => 这类(x) && 因.includes(`「${x.值}」`)) ?? 找("value", 这类);
+  }
+  /** 去掉一行之前先收掉几行的红字：后面的行会挪上来，红字跟着挪就对错行了 */
+  function 收号码红字() {
+    const 几行 = ((form.getFieldValue("号码们") ?? []) as unknown[]).length;
+    form.setFields(Array.from({ length: 几行 }, (_, i) => ["kind", "value"].map((格) => ({ name: ["号码们", i, 格], errors: [] }))).flat());
+  }
   /** 撞号黄条里摆不摆「挂到本客户」，话术和按钮用同一个条件 */
   const 能挂过来 = !record && !!customerId && !存法 && 能挂到本客户;
   /** 撞到的那位直接挂到本客户上（不新建），关框 */
@@ -152,11 +194,6 @@ export default function ContactForm({
     }
   }
 
-  /*
-    保存中：网慢时连点两下会建出两条一样的记录（跟进带的 AI 待办和计划也各建两份，2026-10-02 排查）。
-    校验没过（validateFields 抛出）也会走 finally 放开
-  */
-  const [存着, set存着] = useState(false);
   /** 企业版姓名、联系方式一项都没填就点保存（设计语言 D3 · M4-d，D03）：两格一起标红，原因写在联系方式下面 */
   const [两格红, set两格红] = useState(false);
   /** 彻底删除没删成的原因：就地写在删除键旁（不弹顶部提示） */
@@ -210,15 +247,21 @@ export default function ContactForm({
     if (存好交回.current) 交回();
     else 守.要关();
   }
-  /** 保存键（原型 g.save）：保存中 / 已保存 / 没存上都在键里；回 { ok:false, error } = 没存上，原因浮在键上方 */
+  /** 保存键（原型 g.save）：保存中 / 已保存 / 没存上都在键里；回 { ok:false, error } = 没存上，原因写在那一格下面或按钮上方（lib/form-reject） */
   async function 保存(): Promise<{ ok: boolean; error?: string }> {
     if (存着) return { ok: false, error: "正在保存，请稍等" };
     set存着(true);
     set就地错(null);
+    拒.清();
     try {
-      return await onOk();
+      const r = await onOk();
+      if (!r.ok && !是没填好话(r.error ?? "")) 拒.落(r.error, 号码哪一行(r.error ?? ""));
+      return r;
     } catch (error) {
-      return { ok: false, error: isFormValidationError(error) ? 没填好话 : "保存失败，请刷新确认结果后重试" };
+      if (isFormValidationError(error)) return { ok: false, error: 没填好话 };
+      const 因 = "保存失败，请刷新确认结果后重试";
+      拒.落(因);
+      return { ok: false, error: 因 };
     } finally {
       set存着(false);
     }
@@ -273,11 +316,11 @@ export default function ContactForm({
     const 原来的 = (
       <>
         <Button onClick={关或收尾}>取消</Button>
-        <SaveButton 做={() => 保存()} 已保存={record ? "已保存" : "已添加"} 没保存="没存上" 原因在别处={是没填好话} 成了={交回}>保存</SaveButton>
+        <SaveButton 做={() => 保存()} 已保存={record ? "已保存" : "已添加"} 没保存="没存上" 原因在别处={(因) => 拒.原因在别处(因) || 是没填好话(因)} 成了={交回}>保存</SaveButton>
       </>
     );
-    return onDelete ? (
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+    const 键们 = onDelete ? (
+      <div style={{ flex: "1 1 100%", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span className="ls-ct-del">
           <InlineConfirm
             问="彻底删掉这位联系人？"
@@ -299,6 +342,7 @@ export default function ContactForm({
     ) : (
       原来的
     );
+    return <>{拒.总错行}{键们}</>;
   })();
   const 身 = (
     <>
@@ -354,7 +398,7 @@ export default function ContactForm({
         />
       )}
       {守.提示}
-      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={() => { 守.改了(); 查序.current++; if (撞号) set撞号(null); if (回收站号) set回收站号(null); if (两格红) set两格红(false); }}>
+      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(改) => { 拒.清(改); 守.改了(); 查序.current++; if (撞号) set撞号(null); if (回收站号) set回收站号(null); if (两格红) set两格红(false); }}>
         {/* 设计语言 D3 · M4-d（D03）：规矩先写在上面，不等点了保存才知道 */}
         {企业 && <div className="cf-rule">姓名、联系方式至少填一项</div>}
         <Row gutter={16}>
@@ -430,15 +474,18 @@ export default function ContactForm({
                   {(行们, { add, remove }) => (
                     <>
                       {行们.map((行) => (
-                        <Space.Compact key={行.key} style={{ display: "flex", marginBottom: 8 }}>
+                        // 外面这层 Form.Item 只为接住里面两格（noStyle）的红字，写在这一行下面
+                        <Form.Item key={行.key} style={{ marginBottom: 8 }}>
+                        <Space.Compact block>
                           <Form.Item name={[行.name, "kind"]} noStyle rules={[{ required: true, message: "选类型" }]}>
-                            <Select style={{ width: 130 }} options={类型选项} aria-label="号码类型" />
+                            <Select style={{ width: 130 }} options={类型选项} aria-label="号码类型" onChange={() => form.setFields([{ name: ["号码们", 行.name, "value"], errors: [] }])} />
                           </Form.Item>
                           <Form.Item name={[行.name, "value"]} noStyle>
                             <Input maxLength={号码上限} placeholder="号码或账号" aria-label="号码" status={两格红 ? "error" : undefined} onBlur={() => void 失焦查号()} />
                           </Form.Item>
-                          <Button icon={<MinusCircleOutlined />} onClick={() => remove(行.name)} aria-label="去掉这一行" />
+                          <Button icon={<MinusCircleOutlined />} onClick={() => { 收号码红字(); remove(行.name); }} aria-label="去掉这一行" />
                         </Space.Compact>
+                        </Form.Item>
                       ))}
                       {两格红 && <div className="ant-form-item-explain-error cf-two-err" role="alert">{姓名号码至少一项}</div>}
                       {行们.length < 每人最多号码 && (

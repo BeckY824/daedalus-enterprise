@@ -24,7 +24,8 @@ describe("T-0471 余下表单：没填好红字在格下，键不浮第二句", 
     it(f, () => {
       const s = 读(A + f);
       expect(s).not.toMatch(/有[几一]项没填好，看标红的/);
-      expect((s.match(/原因在别处=\{是没填好话\}/g) ?? []).length).toBeGreaterThanOrEqual(个);
+      // 两种写法都算：只认没填好话；或再加「服务端原因已写到格下 / 按钮上方」（T-0916，lib/form-reject）
+      expect((s.match(/原因在别处=\{(?:是没填好话|\(因\) => 拒\.原因在别处\(因\) \|\| 是没填好话\(因\))\}/g) ?? []).length).toBeGreaterThanOrEqual(个);
     });
   }
 });

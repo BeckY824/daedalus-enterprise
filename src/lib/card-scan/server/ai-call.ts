@@ -8,6 +8,7 @@
  * 名片文字只在这次请求里：不落盘、不打日志（出错只记状态码）。
  */
 import { 读网关配置 } from "@/lib/gateway";
+import { 认余额不足, 记AI恢复 } from "@/lib/enterprise/ai-balance";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 记调用, 记输入字符 } from "@/lib/ai-call-log";
 import { getLlmConfig, type LlmConfig } from "@/lib/llm-config";
@@ -46,6 +47,7 @@ export async function AI整理名片(
   const cfg = 设.cfg !== undefined ? 设.cfg : 整理配置(设.env);
   if (!cfg || !行们.length) return null;
   try {
+    const 起 = Date.now();
     const r = await (设.抓 ?? fetch)(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
@@ -59,7 +61,9 @@ export async function AI整理名片(
       }),
       signal: AbortSignal.timeout(设.超时 ?? 超时毫秒),
     });
-    if (!r.ok) { console.warn(`[card-scan-ai] 模型回 ${r.status}，用规则`); return null; }
+    // 余额不足只通知系统管理员，扫名片的人照旧用规则拆的（T-0925）
+    if (!r.ok) { await 认余额不足(cfg, r.status, await r.text().catch(() => "")); console.warn(`[card-scan-ai] 模型回 ${r.status}，用规则`); return null; }
+    await 记AI恢复(cfg, 起);
     const j = (await r.json()) as { choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: unknown };
     // AI 调用明细（1214A-09）：名片文字只数字数，不进记录
     记输入字符(r, AI系统提示(行业们).length + AI用户消息(行们).length);

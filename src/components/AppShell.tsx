@@ -746,12 +746,12 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
     return (
       <切换视图Provider value={!!正在视图}><NavGoProvider>
-      <Layout className={[有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
+      <Layout className={[有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)", "--m-top-h": "48px" } as React.CSSProperties}>{/* --m-top-h：手机顶栏高，页内吸顶的都让开它；电脑没有顶栏、不定义 */}
         {视图条}
         {挑人框}
         {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
-        <Header className="m-top" style={{ display: "flex", alignItems: "center", padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
+        <Header className="m-top" style={{ display: "flex", alignItems: "center", padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: "var(--m-top-h)" }}>
           <Dropdown
             trigger={["click"]}
             /* 手机没有悬停（PR-B 11-25）：菜单一打开就把要去的那几页一页一页整页取回来，只取电脑空闲预热那份名单里、菜单上真有的项

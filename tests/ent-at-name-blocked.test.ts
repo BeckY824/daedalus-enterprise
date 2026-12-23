@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 要手机号话, 像账号名, 建档不收 } from "@/lib/enterprise/at-name";
+import { 要手机号话, 像账号名, 建档不收, 拆出账号名 } from "@/lib/enterprise/at-name";
 import { 验客户电话, 验号码, 像微信号提示 } from "@/lib/enterprise/contact-format";
 import { 验一行号码 } from "@/lib/enterprise/customer-v2";
 import { 号码种类表, 页面号码种类表, 种类叫法, 验联系人号码们, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
@@ -57,6 +57,32 @@ describe("表格 / 粘贴导入", () => {
 const 洗 = (列: string, 字段: string, v: string, 另列: Record<string, string> = {}) => 清洗([{ 实体: "customer", 外部ID: "T1", 行号: 2, 出处: "演示.xlsx", 字段: { 负责人: "演示销售", 名称: "演示甲", [列]: v } }], {
   列: { customer: { 外部: "id", 名称: "name", 负责人: "owner", [列]: 字段, ...另列 } }, 负责人: { 演示销售: "u-1" }, 值: { 阶段: {}, 线索状态: {}, 跟进类型: {}, 跟进状态: {} }, 默认负责人Id: "u-1",
 } as never);
+/** 号和用户名连写、空格、括号（第 7 趟补审 A4、A5） */
+const 连写 = ["13900000101@demo_x", "13900000101 @demo_x", "139 0000 0101@demo_x", "(13900000101)@demo_x", "(13900000101) @demo_x", "@demo_x13900000101", "@demo13900000101", "@demo.13900000101", "@demo01 13900000101", "@demo_x(13900000101)", "WhatsApp: demo_x / 13900000101"];
+describe("号和用户名连写：号取出来", () => {
+  const 外贸摊 = (电话: string, wa: string) => 摊开({ 表头: ["姓名", "电话", "WhatsApp"], 数据: [["演示甲", 电话, wa]], 映射: ["name", "phone", "whatsapp"], 字段表: [...字段表(DEFAULT_BUSINESS).filter((f) => f.名 !== "whatsapp"), { 名: "whatsapp", label: "WhatsApp", 别名: [] }] } as never)[0];
+  it.each(连写)("粘贴 / 表格的 WhatsApp 列、电话格，批量导入的电话格 %s", (v) => {
+    for (const 行 of [外贸摊("", v), 外贸摊(v, "")]) {
+      expect(行.进不了).toBeUndefined();
+      expect(行.值.phone).toBe("13900000101");
+      expect(JSON.stringify([行.值.whatsapp, 行.值.wechat])).not.toContain("demo");
+    }
+    const r = 洗("电话", "phone", v);
+    expect(r.待写[0].值.phone).toBe("13900000101");
+    expect(JSON.stringify([r.待写[0].值.whatsapp, r.待写[0].值.wechat])).not.toContain("demo");
+  });
+  it.each(["+447700900101@demo", "@demo+447700900101", "@demo +447700900101", "@demo(+447700900101)"])("带 + 的国际号 %s", (v) => expect(拆出账号名(v)).toEqual({ 名们: ["@demo"], 余: "+447700900101" }));
+  it.each(["@demo01", "@demo1234", "@demo1390000010", "@demo0113900000101", "@demo13900000101x"])("名字里带数字、拿不准的不拆出假号 %s", (v) => {
+    expect(拆出账号名(v)).toEqual({ 名们: [v], 余: "" });
+    expect(外贸摊("", v).进不了).toBe(要手机号话);
+  });
+  it.each(["13900000101@example.com", "demo13900000101@example.com", "demo@example.com"])("邮箱不受影响 %s", (v) => expect(拆出账号名(v)).toBeNull());
+});
+describe("非外贸表：号写在没对上的 WhatsApp 列", () => {
+  const 摊 = (电话: string, wa: string) => 摊开({ 表头: ["姓名", "电话", "WhatsApp"], 数据: [["演示甲", 电话, wa]], 映射: ["name", "phone", null], 字段表: [...字段表(DEFAULT_BUSINESS).filter((f) => f.名 !== "whatsapp"), { 名: "contactName", label: "联系人", 别名: [] }] } as never)[0];
+  it.each([["", "@demo / 13900000101"], ["", "13900000101"], ["@demo", "+447700900101"]])("原因说号在 WhatsApp 列 %s %s", (电话, wa) => expect(摊(电话, wa).进不了).toBe("号码写在 WhatsApp 列，请放到电话列再导"));
+  it("没有号的照旧说先要手机号", () => expect(摊("", "@demo").进不了).toBe(要手机号话));
+});
 describe("企业批量导入", () => {
   it.each(同格)("同格手机号不丢 %s", (v) => {
     const r = 洗("电话", "phone", v);

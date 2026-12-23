@@ -9,7 +9,7 @@
  * 补建（按点的那一刻定落给谁）：
  *   1. 客户负责人能接（在职销售 / 销售管理、参与状态正常、没到持有上限）→ 建在他名下，指定分配
  *   2. 还不能（或点之前能接、进事务这一刻刚到持有上限）→ 不由系统挑人：回「要手选」+ 这条线能接的销售（能被指定、线对得上、没到持有上限），
- *      选一位再点，指定分配（事务里再核一次：在职、线、参与状态、持有上限）。线 = 原负责人的业务线，他没有才按客户区域；暂停的人不管规则开没开都不列。改口径前按区域自动分配的老记录照原样显示
+ *      选一位再点，指定分配（事务里再核一次：在职、线、参与状态、持有上限；每人每月限额开着时本月分满了也拦，T-0845）。线 = 原负责人的业务线，他没有才按客户区域；暂停的人不管规则开没开都不列。改口径前按区域自动分配的老记录照原样显示
  *   建法同出口 C：项目名「重复咨询-客户编号」第 2 次起加序、来源 / 原始客户 / 序号同出口 C（查重领取建线索项目），创建人 = 交的市场同事，
  *   渠道、对接人、沟通都用记录里的；沟通记录人 = 市场同事、时间照当时填的，首条沟通标建项目带出（三态额度）；一条算数的分配记录（from = 市场同事，by = 点的人）、
  *   市场建给销售进线索验证、重算客户状态；手选另在项目上记「分配新线索…给…」；序号撞了唯一索引整笔重来（最多 3 次）。记录标「已补建」+ 谁 / 几点 / 补成哪条线索；接手的销售收分配通知，市场同事收「已补建」。
@@ -38,7 +38,7 @@ import { 能分配线索, 不能当负责人话, 只读角色, 只读话of, 能�
 import { 市场进不了详情的 } from "./market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 分配方式叫法 } from "./dict";
-import { 可指定的人, 手动指定问题 } from "./assign-eta";
+import { 可指定的人, 手动指定问题, 指定满额问题 } from "./assign-eta";
 import { 企划线索计数key, 计不计数, 月份 } from "./lead-assign";
 import { 写流转线 } from "./flow-line";
 import { 算市场建给销售, 市场分配进线索验证 } from "./market-assign-node";
@@ -297,6 +297,8 @@ async function 手选还能接(tx: Pick<typeof prisma, "user" | "entMember">, or
 }
 /** 事务里核出手选的人接不了了：整笔回滚，回 手选的人接不了话（界面留着选人框换一位） */
 class 手选接不了 extends Error {}
+/** 手选的人本月分满了（限额开着时）：整笔回滚，回 指定满额问题 那句话（T-0845） */
+class 手选满额 extends Error {}
 
 /** 落给谁（按这一刻）：负责人能接 → 他；还不能（或 跳过负责人：进事务时他刚到持有上限）→ 手选，没带指定 = 回要手选。从不由系统挑人 */
 async function 定落点(org: 组织, c: { id: string; salesOwnerId: string | null }, r: 未建线索记录, 指定: unknown, 跳过负责人: boolean): Promise<落点 | 补建结果> {
@@ -362,6 +364,8 @@ export async function 补建待补建记录(me: SessionUser, 键: unknown, 指�
           if (现.salesOwnerId !== c.salesOwnerId) throw new 补建作废(负责人刚变了话);
           await 写前核上限(tx, await 持有上限起点(tx, 规则, 接手人), 1, "分配");
           if (法 === "手选" && !(await 手选还能接(tx, org, 接手人, 手选线))) throw new 手选接不了();
+          // 上级挑的人本月分满了也拦，同各处直接指定（T-0835 / T-0845）：事务里数，两人同时指定给他只进得去名额数那么多。指定给自己、回负责人名下（不是挑的人）不看
+          if (法 === "手选" && 接手人 !== me.id) { const 满 = await 指定满额问题(接手人, 月, tx); if (满) throw new 手选满额(满); }
           // 对接人：号码撞上的那位还在就挂他（不改他），删了就不挂；新的人这时才在客户下建（不设主联系人）
           let 对接人id: string | null = null;
           if ("撞上的联系人" in r.对接人) {
@@ -401,6 +405,7 @@ export async function 补建待补建记录(me: SessionUser, 键: unknown, 指�
           return { ok: false, error: e.message, 刷新: true };
         }
         if (e instanceof 手选接不了) return { ok: false, error: 手选的人接不了话 };
+        if (e instanceof 手选满额) return { ok: false, error: e.message };
         if (e instanceof 查重领取作废) return { ok: false, error: e.message.replace("这次没领", "这次没补建") };
         // 同一位客户两笔同时建、序号撞了唯一索引（多进程时两笔事务各读到同一个最大号）：整笔已回滚，重来一次（再来读到对方那条，接着往下排）
         if (序号撞了(e) && ++撞号 < 3) continue;

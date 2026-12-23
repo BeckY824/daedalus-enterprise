@@ -14,6 +14,13 @@ import { saveTask } from "./actions";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+
+/** 服务端拒绝对到哪一格：只认开头几个字；对不上的（没权限、别人改过、已删）写在按钮上方 */
+const 待办字段对照: 字段对照 = [
+  [/^请填写待办内容/, ["title"]],
+  [/^截止(时间|日期)/, ["dueAt"]],
+];
 
 export default function TaskForm({
   open,
@@ -35,8 +42,9 @@ export default function TaskForm({
   const hasTime = Form.useWatch("hasTime", form) ?? true;
   // 保存中：网慢时连点两下会建出两条一样的待办（2026-10-02 排查）
   const [存着, set存着] = useState(false);
+  const 拒 = useFormReject(form, 待办字段对照);
   // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）
-  const 守 = useFormGuard({ open, form, 草稿键: record ? `编辑待办:${record.id}` : `新建待办:${customerId}`, 编辑: !!record, 关: onClose, 忙: 存着, afterOpenChange: 聚焦首项 });
+  const 守 = useFormGuard({ open, form, 草稿键: record ? `编辑待办:${record.id}` : `新建待办:${customerId}`, 编辑: !!record, 关: () => { 拒.清(); onClose(); }, 忙: 存着, afterOpenChange: 聚焦首项 });
 
   useEffect(() => {
     if (open) {
@@ -49,7 +57,7 @@ export default function TaskForm({
 
   /**
    * 保存（原型 g.save）：保存中 / 已保存 / 没存上都显示在保存键里，不弹顶部提示。
-   * 回 { ok:false, error } = 没存上，原因浮在键上方；对勾放完（SaveButton 的 成了）才关框
+   * 回 { ok:false, error } = 没存上，原因写在那一格下面或按钮上方（lib/form-reject）；对勾放完（SaveButton 的 成了）才关框
    */
   /** 存上了、对勾还在放：这时点取消 / Esc 当「存好了关框」，照样交给页面刷新 */
   const 存上了 = useRef(false);
@@ -68,6 +76,7 @@ export default function TaskForm({
     */
     if (存着) return { ok: false, error: "正在保存，请稍等" };
     set存着(true);
+    拒.清();
     // 校验没过：红字在框里；焦点再跳到第一处没填好的格（D4 · M8-a，和新建沟通、新建卡点框一样；等红字画出来再挪，#402 实操）
     const v = await form.validateFields().catch((e: { errorFields?: { name: (string | number)[] }[] }) => {
       const 名 = e?.errorFields?.[0]?.name;
@@ -87,14 +96,18 @@ export default function TaskForm({
       if (!r.ok) {
         // 服务端那句话照说（打开之后这条又变过了 / 已经删了，J-105），原来一律「没存上，请重试」，人只会再点一次、再被拦
         if (record) router.refresh();
-        return { ok: false, error: "error" in r && r.error ? r.error : "没存上，请重试" };
+        const 因 = "error" in r && r.error ? r.error : "没存上，请重试";
+        拒.落(因);
+        return { ok: false, error: 因 };
       }
       void window.desktopReminders?.刷新();
       守.存好了();
       存上了.current = true;
       return { ok: true };
     } catch (出错) {
-      return { ok: false, error: 动作出错话(出错, "没存上，请重试") };
+      const 因 = 动作出错话(出错, "没存上，请重试");
+      拒.落(因);
+      return { ok: false, error: 因 };
     } finally {
       set存着(false);
     }
@@ -107,14 +120,15 @@ export default function TaskForm({
       open={open}
       title={record ? "改待办" : "新建待办"}
       footer={[
+        拒.总错行,
         <Button key="取消" onClick={关或收尾}>取消</Button>,
         // 设计语言 D4 · M8-a（D14）：新建、修改提交键都叫「保存」（原新建叫「创建」）；一直能点，没填好在格子下报红（antd Form 校验）
-        <SaveButton key="存" 做={提交} 已保存="已保存" 没保存="没存上" 原因在别处={是没填好话} 成了={() => { if (存上了.current) 收尾(); }}>保存</SaveButton>,
+        <SaveButton key="存" 做={提交} 已保存="已保存" 没保存="没存上" 原因在别处={(因) => 拒.原因在别处(因) || 是没填好话(因)} 成了={() => { if (存上了.current) 收尾(); }}>保存</SaveButton>,
       ]}
       destroyOnHidden
     >
       {守.提示}
-      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={守.改了}>
+      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(改) => { 拒.清(改); 守.改了(); }}>
         <Form.Item name="title" className="draft-tag-item" label={<>待办内容{守.标}</>} rules={[requiredText("请填写待办内容")]}>
           <Input placeholder="如：跟进预算审批进度" />
         </Form.Item>

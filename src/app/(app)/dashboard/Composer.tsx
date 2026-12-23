@@ -208,7 +208,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   const 地址栏 = useSearchParams();
   /** 这一问要带的文件。发出去就清空——它属于那一问，不属于这个输入框 */
   const [files, setFiles] = useState<附件[]>([]);
-  const 粘 = usePaste(useCanImport());
+  const 能导入 = useCanImport(), 粘 = usePaste(能导入);
   const 调 = useResearchMode(runningKey);
   const { 背调模式, 邮件 } = 调;
   /*
@@ -536,7 +536,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
                   在跑={running != null}
                   邮件={邮件}
                   on开邮件={() => 调.set邮件框({})}
-                  摆粘贴键={!背调模式 && !(empty && 空库 && 宽)}
+                  摆粘贴键={能导入 /* 这颗只通向导入向导，不能导入的不摆（T-0951） */ && !背调模式 && !(empty && 空库 && 宽)}
                   on粘贴={() => 粘.去粘贴("")}
                   on预载={预载导入抽屉}
                   附件字={渠道名们 ? "附件" : undefined}

@@ -11,12 +11,12 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Form, Input, Radio, Select, Space, Switch, Typography } from "antd";
 import { useCopy } from "@/lib/clipboard";
 import { 赠送说明 } from "@/lib/credits-copy";
-import type { 云端余额 } from "@/lib/llm";
+import type { ModelOption, 云端余额 } from "@/lib/llm";
 import { saveLlmSettings, testLlmSettings, clearLlmSettings, 查MCP接入, 开启MCP, 关闭MCP, 查自动判断, 设自动判断开关, 查客户背调开关, 设客户背调开关 } from "./actions";
 import type { AiUsage } from "@/lib/ai-usage";
 import type { 用量行 } from "@/lib/enterprise/credit-usage-report";
 import AiUsageReport from "./AiUsageReport";
-import type { ModelOption } from "@/lib/llm";
+import AiBalanceLowCard from "./AiBalanceLowCard";
 import { PROVIDERS, 认服务商 } from "@/lib/providers";
 import { MCP令牌变量, MCP接入命令 } from "@/lib/mcp/commands";
 import { useViewAs } from "@/components/ViewAsContext";
@@ -357,7 +357,7 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
           </Space>
         </div>
       )}
-      {用量明细 && <AiUsageReport 行={用量明细} />}
+      {用量明细 && <AiUsageReport 行={用量明细} />}{企业版 && <AiBalanceLowCard />}
     </div>
   );
 }

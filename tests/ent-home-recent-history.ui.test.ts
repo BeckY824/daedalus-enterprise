@@ -44,6 +44,7 @@ beforeAll(async () => {
     import {useSearchParams} from 'next/navigation';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 看得到 = Object.fromEntries(['甲','乙','丙','丁','戊','己','庚'].map((x, i) => ['k' + (i + 1), '示例客户' + x + (i === 1 ? '（超长名字贸易进出口有限公司）' : '')]));
+    ['天','地','玄','黄'].forEach((x, i) => { 看得到['s' + (i + 1)] = '编造六字户' + x; });
     window.__记 = (ids) => [...ids].reverse().forEach((id) => 记最近客户(localStorage, 'u1', id));
     window.__问 = [];
     const 取 = (ids) => { window.__问.push(ids); return new Promise((r) => { window.__回 = () => r(ids.filter((id) => 看得到[id]).map((id) => ({ id, name: 看得到[id], 附注: null, 去: '/customers/' + id })).slice(0, 5)); if (!window.__慢) window.__回(); }); };
@@ -126,6 +127,21 @@ for (const 宽 of [1440, 390]) {
     } finally { await close(); }
   });
 }
+
+it("最近看过：一个长名字夹四个六字名（1440 / 390），六字名都写全，只有长的省略", async () => {
+  for (const 宽 of [1440, 390]) {
+    const { page, close } = await 开({ 宽, ids: ["s1", "k2", "s2", "s3", "s4"] });
+    try {
+      const 们 = page.locator(".home-recent a:visible > span");
+      await 们.first().waitFor();
+      const 量 = await 们.evaluateAll((es) => es.map((e) => ({ 长: e.textContent!.length > 6, 截: e.scrollWidth > e.clientWidth })));
+      expect(量).toHaveLength(宽 === 390 ? 3 : 5);
+      for (const x of 量) expect(x.截, `${宽}`).toBe(x.长);
+      await 不横滚(page);
+      await 截(page, `长短-${宽}`);
+    } finally { await close(); }
+  }
+});
 
 it("最近看过：没有看过 / 切换视图时整行不摆，也不去问服务端；输入框位置和有这行时一样", async () => {
   const 有 = await 开({ 宽: 1440, ids: ["k1"] });

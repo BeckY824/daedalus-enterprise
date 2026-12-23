@@ -31,8 +31,7 @@ beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     window.__render=(o={})=>flushSync(()=>root.render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'>
       <CustomerRoster data={{total:o.total??3,客户状态:{顺序:['意向客户'],颜色:{'意向客户':'blue'}},rows:[行('c1',长名,'广东省 深圳市'),行('c2','无地址公司',null,{nextPlanAt:后天}),行('c3','星河电子','上海市',{lastFollowAt:'2026-01-01T00:00:00.000Z'})]}}/>
-      <main className='main app-content' style={{padding:16}}><div className='rec-page ui-v2'><div className='rec-head'>
-        <PaneToggle 栏='roster' 位置='主区'/>
+      <main className='main app-content' style={{padding:16}}><div className='rec-page ui-v2'><div className='back-to-list-row'><PaneToggle 栏='roster' 位置='主区'/></div><div className='rec-head'>
         <div className='rec-head-id'><div className='rec-head-line'><h1 className='rec-head-name' style={{margin:0}}>客户A</h1><FavoriteStar 初值={false} 切换={async()=>({ok:true,收藏了:true})}/></div></div>
       </div></div>
       <ul className='ant-dropdown-menu rec-head-menu' style={{width:300}}><li className='ant-dropdown-menu-item ant-dropdown-menu-item-disabled' id='m-dis'>{两行('项目转让','正在处理上一步，稍等')}</li></ul>
@@ -115,7 +114,7 @@ it("「本周要跟」底下那句：名单摆全了写「本周要跟就这 N �
 it("手机 390（K8）：页头「显示客户名单」44×44，点了名单从底部弹出（顶上圆角、把手、× 44）；× 关，往下拉也关", async () => {
   const { page, errors, 色, close } = await 开(390);
   try {
-    const 钮 = page.locator(".rec-head > .pane-toggle");
+    const 钮 = page.locator(".back-to-list-row > .pane-toggle");
     expect(await 钮.boundingBox()).toMatchObject({ width: 44, height: 44 });
     expect(await page.locator(".pane-roster").count(), "手机上不摆整栏名单").toBe(0);
     await 钮.click();
@@ -165,7 +164,7 @@ it("手机 390（K8）：页头「显示客户名单」44×44，点了名单从�
 it("1024：名单收成左边抽屉（不是底部抽屉），抽屉页头照旧那颗收起钮", async () => {
   const { page, errors, close } = await 开(1024);
   try {
-    await page.locator(".rec-head > .pane-toggle").click();
+    await page.locator(".back-to-list-row > .pane-toggle").click();
     await page.locator(".pane-drawer .ant-drawer-content-wrapper").waitFor();
     expect(await page.locator(".pane-sheet").count()).toBe(0);
     expect(await page.locator(".pane-drawer .sheet-x").count()).toBe(0);

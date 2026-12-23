@@ -507,6 +507,13 @@
   .pipe-top:has(.qc-save) [data-cf-more] { min-width: 146px; }
   :root:root .pipe-top .qc-save.ant-btn { width: var(--ctl-h); }
 }
+/* 列表的筛选行同样先给「（N）」留够宽，点胶囊前后「重置」不左右挪（T-0938）；看板那一行上面已经定了 */
+@media (min-width: 768px) { .list-bar:not(.pipe-top):has(.qc-save) [data-cf-more] { min-width: 51px; } }
+@media (min-width: 1200px) { .list-bar:not(.pipe-top):has(.qc-save) [data-cf-more] { min-width: 61px; } }
+@media (min-width: 1200px) { .cu-morph-wrap .list-bar:not(.pipe-top):has(.qc-save) [data-cf-more] { min-width: 146px; } }
+@media (min-width: 1440px) { .list-bar:not(.pipe-top):has(.qc-save) [data-cf-more] { min-width: 146px; } }
+/* 手机宽市场看板：选中的标签一排最多两枚，放不下换行，名字至少露 3 个汉字（T-0948） */
+@media (max-width: 767px) { :root:root .cust-market .pipe-top > .ant-space > .ant-space-item:has(> .ant-select.cf-chip) { flex: 1 1 150px; } }
 @media (min-width: 768px) { .qc-row { flex-wrap: wrap; overflow: visible; } }
 .qc-err { margin-top: var(--s2); color: var(--danger-text); font-size: var(--fs-note); }
 .qc-note { margin-top: var(--s2); color: var(--text-muted); font-size: var(--fs-min); }

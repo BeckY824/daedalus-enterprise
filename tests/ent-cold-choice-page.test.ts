@@ -222,7 +222,7 @@ describe("三个动作", () => {
     // 每次记日志
     const 日志 = await raw.auditLog.findMany({ where: { entityId: 项.乙 } });
     expect(日志.some((x) => x.summary.startsWith("冷项目三选一：") && x.summary.includes("放回公海"))).toBe(true);
-    expect(日志.some((x) => x.summary.includes("放回线索公海"))).toBe(true);
+    expect(日志.some((x) => x.summary.includes("退回线索公海"))).toBe(true);
   });
 
   it("不够三选一档的冷项目（没到点）不能借这个入口放回", async () => {
@@ -245,7 +245,7 @@ describe("项目页卡（ColdChoiceCard）源码与样式", () => {
   const css = readFileSync("src/app/(app)/customers/[id]/detail-1210.css", "utf8");
 
   it("三个按钮、结束要原因、继续跟显示还剩几次，文案不写死天数", () => {
-    for (const 字 of ["结束项目", "放回公海", "继续跟"]) expect(卡源).toContain(字);
+    for (const 字 of ["结束项目", "放回公海", "退回公海", "继续跟"]) expect(卡源).toContain(字);
     expect(卡源).toContain("还剩");
     expect(卡源).not.toMatch(/\d+\s*天/);
     expect(卡源).not.toMatch(/第\s*\d+\s*天/);

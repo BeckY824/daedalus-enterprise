@@ -174,10 +174,9 @@
 .proj-stage-more { flex: none; display: inline-flex; align-items: center; padding: 0 var(--s1); color: var(--text-muted); font-size: var(--fs-note); user-select: none; }
 /* 12-07 三轮排版修：胶囊条自己是定位父级（选中胶囊滚进可见区按它的 offsetLeft 算）、条不超出所在行、焦点框四边留 4px 不被滚动容器裁 */
 /* 胶囊的名字 ≥ 18 个字（data-long，合同号 XJKJ-20240716-006 是 17 个字，不算）才允许被截：单颗最宽不超过切换条自己（选中的一颗总能整颗滚进可见区）；
-   只有 1–2 颗（data-few）时还可以收缩让位给「完成节点」和锁，省略号；3 颗起不收缩，靠横滚。短名字、合同号一律写全 */
+   只有 1–2 颗（data-few）时还可以收缩让位给「完成节点」和锁，省略号，但至少留 200（名字让位、阶段写全；再窄就横滚，不让字溢出来压到隔壁那颗）；3 颗起不收缩，靠横滚。短名字、合同号一律写全 */
 :root:root:root .cd-pj-pills > .cd-pj-pill[data-long] { max-width: min(260px, 70vw, 100%); }
-:root:root:root .cd-pj-pills[data-few] > .cd-pj-pill[data-long] { flex: 0 1 auto; min-width: 0; }
-:root:root:root .cd-pj-pills[data-few] > .cd-pj-pill[data-long] .cd-pj-nm { min-width: 128px; }
+:root:root:root .cd-pj-pills[data-few] > .cd-pj-pill[data-long] { flex: 0 1 auto; min-width: min(200px, 100%); }
 /* 步骤条最右的出口在窄宽下贴在排的右缘（sticky），排往左滑它也不出卡；名字照旧省略 */
 @media (max-width: 767px) {
   :root:root .proj-stage-nodes > .proj-stage-exit { max-width: 96px; }
@@ -299,7 +298,7 @@
 .sc-bar-sub-flush::before { content: none; }
 .sc-panel-row-block { display: block; }
 .sc-panel-row-block .sc-bar-sub-flush { color: var(--text-muted); white-space: normal; overflow-wrap: anywhere; }
-.sc-check-gap { margin-bottom: 14px; }
+.sc-check-gap { margin-bottom: 14px; } .import-not-in-list { max-height: 240px; overflow-y: auto; }
 .sc-bar-multi .sc-bar { align-items: flex-start; }
 .sc-bar-multi .sc-bar-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 /* 共享确认条（首页「待你确认」、项目页顶条）：谁、哪个项目、还剩几小时要看全，换行不省略；按钮 flex:none 留在右侧；多条之间留间距。只作用在这两个容器里，别的 SchemeBar 不变 */
