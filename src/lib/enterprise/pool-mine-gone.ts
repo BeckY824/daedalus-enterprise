@@ -1,4 +1,4 @@
-import { prisma, defaultClient } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 
