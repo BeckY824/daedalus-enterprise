@@ -91,8 +91,9 @@ describe("撤掉的那一类", () => {
     expect(联系人号码们({ phone: null, email: null, wechat: null }, [行])).toEqual([行]);
     expect(await 验联系人号码们([行], [旧类], [行])).toMatchObject({ ok: true, 行们: [行] });
     expect(await 验联系人号码们([行])).toMatchObject({ ok: false });
+    const u = await prisma.user.create({ data: { email: "yi", name: "乙", title: "", role: "SALES", password: "x" } });
     for (const kind of [旧类, "phone"]) {
-      const c = await prisma.customer.create({ data: { name: `演示${kind}`, phone: "" } });
+      const c = await prisma.customer.create({ data: { name: `演示${kind}`, phone: "", salesOwnerId: u.id } });
       const 人 = await prisma.contact.create({ data: { name: "演示人", customerId: c.id } });
       await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 人.id, kind, value: 行.value, numberKey: "demo_lin", formatStatus: "ok" } });
       expect((await 客户退回前查联系方式(prisma, [c.id], 表)).get(c.id)).toMatch(/没有手机号，先向客户要到手机号再退；确实要不到的，请客户负责人本人或系统管理员删除$/);
