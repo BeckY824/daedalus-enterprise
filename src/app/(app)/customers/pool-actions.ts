@@ -14,7 +14,7 @@ import { 客户分出后只能销售, 项目分出后只能销售 } from "@/lib/
 import { 客户跨线问题, 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 公海自领问题 } from "@/lib/enterprise/recycle-cap";
 import { 看全部, 虚线只读挡 } from "@/lib/team-scope";
-import { 申请们的客户ids } from "@/lib/enterprise/release-cap-targets";
+import { 申请们的客户ids } from "@/lib/enterprise/release-cap-targets"; import { 归谁of } from "@/lib/enterprise/release-cap-words";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 放回公海 } from "@/lib/project/db";
@@ -260,17 +260,17 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
     return { ok: false, error: 跳过限额 && [...变了.values()].every(离开原主了) ? 客户不在名下说明 : 都变了话([...变了.values()], b.customer, 跳过限额) };
   }
   const 挂起 = (拆 as Extract<拆分结果, { ok: true }> | null)?.挂起 ?? [];
-  const 已挂着 = (拆 as Extract<拆分结果, { ok: true }> | null)?.已挂着 ?? [];
+  const 已挂着 = (拆 as Extract<拆分结果, { ok: true }> | null)?.已挂着 ?? [], 挂归 = (们: string[]) => 归谁of(能放.filter((c) => 们.includes(c.id)).map((c) => c.salesOwnerId), me.id); // T-0965：上级代退的不说「你名下」
   const 直接集 = new Set(拆 ? (拆 as Extract<拆分结果, { ok: true }>).直接 : 能放.map((c) => c.id));
   const 放了的 = 能放.filter((c) => 直接集.has(c.id) && !变了.has(c.id));
   if (挂起.length && 拆) {
     const 行 = await prisma.entReleaseCap.findFirst({ where: { userId: me.id, kind: "customer", targetId: { in: 挂起 }, status: "待审批" }, orderBy: { createdAt: "desc" }, select: { id: true } });
-    await 通知待审批(me.name, (拆 as Extract<拆分结果, { ok: true }>).审批人 ?? { 收: [] }, 挂起.length, 行?.id ?? 挂起[0]);
+    await 通知待审批(me.name, (拆 as Extract<拆分结果, { ok: true }>).审批人 ?? { 收: [] }, 挂起.length, 行?.id ?? 挂起[0], 挂归(挂起));
   }
-  const 待审批数 = 挂起.length + 已挂着.length;
+  const 待审批数 = 挂起.length + 已挂着.length, 待审批归 = 挂归([...挂起, ...已挂着]);
   if (!放了的.length) {
     刷新(ids);
-    return { ok: true, updated: 0, unchanged: 已在.length, 没权限, 待审批: 待审批数, 放了: [], ...(变了.size ? { 刚变了: 变了.size } : {}) };
+    return { ok: true, updated: 0, unchanged: 已在.length, 没权限, 待审批: 待审批数, ...(待审批归 === "你" ? {} : { 待审批归 }), 放了: [], ...(变了.size ? { 刚变了: 变了.size } : {}) };
   }
   if (!跳过限额) await 记管理员放回(me, 组织, "customer", 放了的.map((x) => x.id)); // E-615：系统管理员不受限但留痕
   忘掉企业版范围(); // 原负责人回避名单变了，这一下就要看不到（范围缓存 10 秒）
@@ -304,7 +304,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
     ...(验证中.size ? { 验证中: 验证中.size } : {}),
     ...(变了.size ? { 刚变了: 变了.size } : {}),
     ...(公海项目.length ? { 公海项目 } : {}),
-    ...(待审批数 ? { 待审批: 待审批数 } : {}),
+    ...(待审批数 ? { 待审批: 待审批数, ...(待审批归 === "你" ? {} : { 待审批归 }) } : {}),
   };
 }
 
@@ -1292,7 +1292,7 @@ const 驳回理由上限 = 200;
 export async function 放回额度预告(条数: number, ids?: string[]): Promise<放回额度 & { 线索判断?: 退回判断预告 }> {
   const me = await requireUser();
   const 判 = ids ? await 退回线索判断预告(me, ids, 放进公海一次最多, async (选, 们) => ((await 虚线只读挡(defaultClient, 选)) ? [] : (await 退回拦截(们)).能放)) : null;
-  return { ...(await 算放回额度(me, 条数)), ...(判 ? { 线索判断: 判 } : {}) };
+  return { ...(await 算放回额度(me, 条数, "customer", ids)), ...(判 ? { 线索判断: 判 } : {}) };
 }
 
 /** 一批同申请人的行，一条条照申请人身份放回（跳过限额）。放不了的标「已作废」写原因 */
