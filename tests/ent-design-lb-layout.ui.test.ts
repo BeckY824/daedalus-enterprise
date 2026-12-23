@@ -269,7 +269,7 @@ it("D21：搜了没对上写「没有对得上「词」的客户」，只筛了�
     // 实操 390 宽时「重置」曾拆成两行：压窄到每个宽度都只占一行
     const 行数 = await 搜.page.locator(".list-none").evaluate((el) => {
       const 出: number[] = [];
-      for (let w = 300; w <= 380; w += 4) {
+      for (let w = 200; w <= 380; w += 3) {
         (el as HTMLElement).style.width = `${w}px`;
         const 树 = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
         for (let n = 树.nextNode(); n; n = 树.nextNode()) {
