@@ -188,7 +188,7 @@ export default function LeadVerifyPanel({
               <Input style={{ marginBottom: 8 }} maxLength={字数上限?.无效原因 ?? undefined} showCount={!!字数上限?.无效原因} placeholder="无效原因（必填）" aria-label="无效原因" value={无效原因 ?? ""} onChange={(e) => set无效原因(e.target.value)} />
             )}
             {有字典 && 无效原因 === 需附件的无效原因 && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
-            <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="初判说明" />
+            <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="判定说明" />
           </>
         ),
       };

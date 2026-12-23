@@ -397,7 +397,7 @@ describe("企业版线索有效性验证", () => {
       await 市场复核(市场, id, true);
       await 销售终验(乙, id, false, "坚持");
       for (const 谁 of [市场, 销售经理, 乙, 丙]) {
-        expect(await 总管理终判(谁, id, false)).toEqual({ ok: false, error: "只有老板或总管理员能终判" });
+        expect(await 总管理终判(谁, id, false)).toEqual({ ok: false, error: "只有老板或总管理员能最终确认" });
       }
       expect((await 现(id)).result).toBeNull();
       expect(await 痕(id)).toHaveLength(3);
@@ -411,7 +411,7 @@ describe("企业版线索有效性验证", () => {
       expect((await 销售认领(乙, id, true)).ok).toBe(false);
       expect(await 总管理终判(总管, id, true)).toEqual({ ok: false, error: "这条线索现在等的是市场复核，不是总管理终判" });
       await 市场复核(市场, id, true);
-      expect(await 销售终验(丙, id, false, "x")).toEqual({ ok: false, error: "只有项目负责人、老板或主管能终验" });
+      expect(await 销售终验(丙, id, false, "x")).toEqual({ ok: false, error: "只有项目负责人、老板或主管能确认" });
       expect((await 销售终验(市场, id, false, "x")).ok).toBe(false);
       await 销售终验(乙, id, false, "坚持");
       await 总管理终判(总管, id, true);

@@ -252,7 +252,7 @@ describe("P-线索-07 E-1006 创建人代判（库级）", () => {
       for (const t of [后(200, 异议时), 后(24 * 60, 异议时), 后(48 * 60, 异议时)]) expect((await 扫(t)).提醒).toBe(0);
       expect(await prisma.entNotice.count()).toBe(之前);
       for (const 谁 of [老板, 总管, 市员, 市管, 乙]) {
-        expect(错(await 创建人代判(谁, id, "总管理终判", { 有效: true }, t90))).toContain("总管理终判不能由创建人代判");
+        expect(错(await 创建人代判(谁, id, "总管理终判", { 有效: true }, t90))).toContain("管理员最终确认这一步不能代判");
         expect(await 我能代判(谁.id, id, t90)).toBeNull();
       }
       expect((await 状态(id)).pending).toBe("总管理终判");

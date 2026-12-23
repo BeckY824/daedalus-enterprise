@@ -332,6 +332,26 @@ describe("T-0859：合并行重算时去掉已完成的", () => {
     expect((await 合并行们(甲))[0].title).toBe("今天有 1 条跟进到期");
   });
 
+  it("判成全做完、还没标已读时，另一个进程刚写进一条新到期（顶到最新）：不盖成已读", async () => {
+    const a = await 昨天计划();
+    await 到期提醒扫一遍(今早);
+    await 做完(a.id);
+    const 原 = prisma.entNotice.findMany.bind(prisma.entNotice) as (x: unknown) => Promise<unknown>;
+    let 插过 = false;
+    const 卡 = vi.spyOn(prisma.entNotice, "findMany").mockImplementation((async (x: { where?: { dedupeKey?: unknown } }) => {
+      const r = await 原(x);
+      if (!插过 && x?.where?.dedupeKey === 合并键(距基准(0))) {
+        插过 = true;
+        await prisma.entNotice.updateMany({ where: { dedupeKey: 合并键(距基准(0)), userId: 甲 }, data: { title: "今天有 1 条跟进到期", readAt: null, createdAt: 五分后() } });
+      }
+      return r;
+    }) as never);
+    await 到期提醒扫一遍(五分后());
+    卡.mockRestore();
+    expect(插过).toBe(true);
+    expect((await 合并行们(甲))[0]).toMatchObject({ title: "今天有 1 条跟进到期", readAt: null });
+  });
+
   it("直属上级那行：下属做完的也去掉，人数跟着变；下属全做完就标已读", async () => {
     await 上级是(乙);
     const a = await 昨天计划({ customerId: await 新客户() });

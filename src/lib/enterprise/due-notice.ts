@@ -47,7 +47,6 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
 import { 通知文字打码 } from "./notice-mask";
 import { 分段查 } from "./tri-state-db";
-import { 分段写 } from "@/lib/sql-chunk";
 import { 到期记号键前缀 } from "./notify";
 import { randomUUID } from "node:crypto";
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
@@ -370,8 +369,8 @@ async function 合并铃铛行(今天: 日范围): Promise<void> {
   const 键 = `${合并行键前缀}${今天.首日}`;
   // 今天已有的合并行（每人至多 1 行，行数 ≤ 人数）：有剩余条目的重算；条目都没了（全做完、计划撤回 / 删除）的标已读，不留一行未读催着已经没有的事
   const 已有 = new Map((await prisma.entNotice.findMany({ where: { dedupeKey: 键 }, select: { id: true, userId: true, title: true, body: true, createdAt: true, readAt: true } })).map((r) => [r.userId, r]));
-  const 空了的 = [...已有.values()].filter((r) => !按人.has(r.userId) && !r.readAt).map((r) => r.id);
-  await 分段写(空了的, (段) => prisma.entNotice.updateMany({ where: { id: { in: 段 } }, data: { readAt: new Date() } }));
+  // 带上刚读到的 createdAt：读完到写之间，别的进程并进一条新到期会把 createdAt 顶新、重标未读，那就不盖（不然那条新到期没人看见）
+  for (const r of 已有.values()) if (!按人.has(r.userId) && !r.readAt) await prisma.entNotice.updateMany({ where: { id: r.id, createdAt: r.createdAt }, data: { readAt: new Date() } });
   for (const [人, g] of 按人) {
     const 文 = 铃铛合并文(g.条们.filter((x) => x.本人), g.条们.filter((x) => !x.本人));
     const title = 通知文字打码(文.标题).slice(0, 200);

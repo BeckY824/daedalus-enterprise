@@ -486,11 +486,14 @@ describe("重复咨询线索的验证时限", () => {
     });
 
     it("等负责人确认、有缺项：本人那条说怎么确认，直属上级那条说请他提醒负责人、不叫他自己判；每人每拍仍各 1 条，最后一次也分开说", async () => {
-      await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 总管.id } });
+      // 直属上级是销售管理：自己判不了，只能提醒（是系统管理员的那种自己也能判，见 ent-lead-verify-notice-page）
+      const 销管 = await 建人("sm-yi", "SALES");
+      await prisma.entMember.create({ data: { userId: 销管.id, bizRole: "sales_mgr" } });
+      await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 销管.id } });
       await 等终验(await 刚分来({ demandStatus: null }));
       expect((await 扫(京(`${基准周三} 10:30`))).提醒).toBe(2);
       expect((await 扫(京(`${基准周三} 10:30`))).提醒).toBe(0);
-      const [本] = await 正文(乙.id), [上] = await 正文(总管.id);
+      const [本] = await 正文(乙.id), [上] = await 正文(销管.id);
       expect(本).toContain("等你确认");
       expect(本).toContain("「接受复核」或「提交异议」");
       expect(本).toContain("还差 1 项：需求（需求状态）");
@@ -502,7 +505,7 @@ describe("重复咨询线索的验证时限", () => {
       expect((await 扫(京(`${基准周三} 11:30`))).提醒).toBe(1); // 90：只给创建人
       expect((await 扫(京(`${基准周三} 11:31`))).提醒).toBe(2); // 补发一次：本人 + 直属上级
       expect((await 扫(京(`${基准周三} 11:32`))).提醒).toBe(0);
-      const 本们 = await 正文(乙.id), 上们 = await 正文(总管.id);
+      const 本们 = await 正文(乙.id), 上们 = await 正文(销管.id);
       expect([本们.length, 上们.length]).toEqual([3, 3]);
       expect(本们[2]).toContain("最后一次提醒");
       expect(上们[2]).toContain("最后一次提醒");

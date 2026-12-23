@@ -651,7 +651,7 @@ async function 先送市场复核(me: 验证谁 & Parameters<typeof recordAudit>
   await 验证待办通知(me, projectId);
   刷新项目(projectId, p?.customerId);
   revalidatePath("/leads");
-  return { ...r, 变了: true as const, 成了话: r.已结束 ? "已判无效，这条线索结束" : r.送复核 === "总管理终判" ? "已送管理员最终确认" : "已送市场复核（复核也判无效才结束）" };
+  return { ...r, 变了: true as const, 成了话: r.已结束 ? "已判无效，这条线索结束" : r.送复核 === "总管理终判" ? "已送管理员最终确认" : "已送管理员复核（复核也判无效才结束）" };
 }
 
 /** 审计 detail 里写挂上的凭证附件编号（没用凭证的不写这一项） */

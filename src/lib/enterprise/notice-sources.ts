@@ -482,7 +482,7 @@ async function 判无效结果通知(me: 人, org: Awaited<ReturnType<typeof 读
   const 补了 = await 这条记了补位(p.id, p.ownerId);
   await notify(在职负责人或上级(org, p.ownerId).filter((id) => id !== me.id), {
     kind: "线索验证",
-    title: `线索「${p.name}」${末.step}最终判了无效`,
+    title: `线索「${p.name}」管理员最终判了无效`,
     body: `${me.name} 判了无效${末.note ? `：${末.note}。` : "。"}${补了 ? "已记 1 条判无效待补，下一条自动分配优先补给你。" : ""}`,
     link: `/projects/${p.id}`,
     key: `verify:${p.id}:判无效:${版.getTime()}`,

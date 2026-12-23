@@ -40,6 +40,7 @@ import { 生效组织规则 } from "./org-rules-store";
 import { 原因上限 } from "./nodes";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
+import { 痕备注 } from "./lead-verify-words";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 
 export type 谁 = { id: string; role: string };
@@ -93,8 +94,8 @@ export function 能拍板(me: 谁, 步: 验证步, p: 复核看的项目 & { poo
 export const 拍不了: Record<验证步, string> = {
   销售初判: "只有项目负责人、老板或主管能判这条线索",
   市场复核: "只有建这条线索的市场成员或他的直属市场管理能复核；找不到的按客户创建人、无主线索复核人、系统管理员的顺序交",
-  销售终验: "只有项目负责人、老板或主管能终验",
-  总管理终判: "只有老板或总管理员能终判",
+  销售终验: "只有项目负责人、老板或主管能确认",
+  总管理终判: "只有老板或总管理员能最终确认",
   销售认领: "只有项目负责人、老板或主管能认领",
 };
 
@@ -522,7 +523,7 @@ export async function 读线索验证(me: 谁, p: 项目基): Promise<线索验�
     复核结果: v?.reviewResult ?? null, 最终结果: v?.finalResult ?? null, 终验, 初判即终判, 无效交给: 交给,
     ...(潜客初判 || (在潜客培育(p) && 待) ? { 潜客: true } : {}),
     ...(!待 && (在验证(p) || 在潜客培育(p)) && 可判无效(org, p) ? { 终止送复核: 初判即终判 ? "直接结束" as const : 交给 } : {}), 我能, 隐藏培育: (await 生效组织规则()).阶段.隐藏潜客培育 === true, 能撤回: !!待 && 能撤回(me, v ?? null, org),
-    痕: 痕.map((l) => ({ id: l.id, step: l.step, verdict: l.verdict, reason: l.reason, note: l.note, 谁: 名.get(l.userId) ?? (l.userId === 系统.id ? 系统.name : "已不在的成员"), at: l.at.toISOString() })),
+    痕: 痕.map((l) => ({ id: l.id, step: l.step, verdict: l.verdict, reason: l.reason, note: 痕备注(l), 谁: 名.get(l.userId) ?? (l.userId === 系统.id ? 系统.name : "已不在的成员"), at: l.at.toISOString() })),
   };
 }
 
