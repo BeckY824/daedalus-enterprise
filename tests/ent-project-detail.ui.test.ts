@@ -4815,7 +4815,7 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
   const 交了 = (page: import("playwright").Page) => page.evaluate(() => (window as unknown as { __编辑?: [string, object][] }).__编辑 ?? []);
   const 摆空格 = (page: import("playwright").Page, 嵌: boolean, x: object = {}) =>
     page.evaluate(([v, e]) => (window as unknown as { __缺: (x: unknown, e: unknown) => void }).__缺(v, e), [{ ...空格们, 能改节点: false, 必填: { 配了: [], 还差: [] }, ...x }, 嵌] as const);
-  const 费用联系人 = { 结算: { 费用卡: { 字段们: [], 算式: "", 币种不同: 0, 承接联系人: { 显示: true, 当前: null, 当前有: false, 候选: [{ id: "c1", name: "联系人甲" }], 能填: true } } } };
+  const 费用联系人 = { phase: "订单", 成交钱: { dealDemand: null, contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, brokerFee: null, otherFee: null }, 结算: { 订单: true, 金额: null, 币种: "CNY", 状态: "待确认", 确认人: null, 确认于: null, 已开票金额: null, 已开票币种: "CNY", 可开票金额: 1000, 开票比: null, 底价: null, 能填: false, 能撤销: false, 费用卡: { 字段们: [], 算式: "", 币种不同: 0, 承接联系人: { 显示: true, 当前: null, 当前有: false, 候选: [{ id: "c1", name: "联系人甲" }], 能填: true } } } };
 
   it.each([
     ["项目来源", false, 1440], ["项目来源", true, 1440], ["项目来源", false, 390], ["区域", false, 1440], ["区域", true, 1440], ["区域", false, 390], ["居间费承接联系人", false, 1440],
