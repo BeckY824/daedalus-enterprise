@@ -110,6 +110,7 @@ for (const 宽 of [1440, 390]) {
       expect(await 们.first().textContent()).toBe("示例客户甲");
       expect(Math.abs((await 顶(page, ".cli-composer textarea")) - 前)).toBeLessThanOrEqual(1);
       expect(Math.abs((await 顶(page, ".home-cards")) - 卡前)).toBeLessThanOrEqual(1);
+      expect(await 们.first().evaluate((e) => e.scrollWidth <= e.clientWidth), "旁边有长名字，短名字也不被挤成省略号").toBe(true);
       // 一行：几颗同一条线，整行在外框里
       const 盒们 = await 们.evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return { t: r.top, h: r.height, r: r.right }; }));
       expect(new Set(盒们.map((x) => Math.round(x.t))).size).toBe(1);
