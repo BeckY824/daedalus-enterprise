@@ -18,18 +18,20 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 回收站副手键 } from "@/lib/enterprise/org";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 申请恢复无效号码的客户, 恢复无效并重查, 查号码 } from "@/app/(app)/customers/number-actions";
+import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import * as 号码动作 from "@/app/(app)/customers/number-actions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 看全部 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 申请话, 默认驳回理由, 有待驳回申请 } from "@/lib/enterprise/restore-request";
-import { 驳回恢复申请, 读我的通知 } from "@/app/(app)/notice-actions";
+import * as 通知动作 from "@/app/(app)/notice-actions";
 import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";
 
 let 管: string, 管二: string, 停管: string, 销: string, 另: string, 客户id: string;
 const 当 = (id: string, name: string, role: string) => { mocks.user = { ...mocks.user, id, name, role }; };
 const 号 = "13900000199";
+const { 申请恢复无效号码的客户, 恢复无效并重查, 查号码 } = 号码动作;
+const { 驳回恢复申请, 读我的通知 } = 通知动作;
 
 afterEach(() => { mocks.查完可恢复后 = null; vi.unstubAllEnvs(); });
 beforeEach(async () => {
@@ -450,6 +452,11 @@ describe("T-0856 办结后 24 小时内客户又被标无效，同一人再申�
 
 /** 正式环境的样子：开着「按组织架构看客户」，操作日志各人只读得到自己写的。驳回日志是管理员写的、申请日志是申请人写的，两边要互相认得 */
 describe("开着按组织看客户：申请、驳回、恢复互相认得（T-0856 尾巴）", () => {
+  // 可见范围按请求里的人算：每个动作都以 当() 那位的身份跑，和真请求一样
+  const 本人跑 = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => (...a: A) => 以谁的身份(mocks.user.id, async () => await f(...a));
+  const 申请恢复无效号码的客户 = 本人跑(号码动作.申请恢复无效号码的客户), 恢复无效并重查 = 本人跑(号码动作.恢复无效并重查);
+  const 驳回恢复申请 = 本人跑(通知动作.驳回恢复申请), 读我的通知 = 本人跑(通知动作.读我的通知), 标无效 = 本人跑(标无效客户);
+  const 我读到的驳回日志 = 本人跑(() => prisma.auditLog.count({ where: { action: "restore-reject" } }));
   const 申请 = (谁 = 销, 名 = "小销") => { 当(谁, 名, "SALES"); return 申请恢复无效号码的客户("手机号", 号); };
   const 铃铛申请们 = async () => { 当(管, "老板", "ADMIN"); return (await 读我的通知()).行们.filter((r) => r.kind === "申请恢复"); };
   beforeEach(async () => {
@@ -466,7 +473,7 @@ describe("开着按组织看客户：申请、驳回、恢复互相认得（T-08
     expect(await 驳回恢复申请(客户id, "不予恢复")).toMatchObject({ ok: true });
     // 前提：申请人自己读不到管理员写的那行驳回日志
     当(销, "小销", "SALES");
-    expect(await prisma.auditLog.count({ where: { action: "restore-reject" } })).toBe(0);
+    expect(await 我读到的驳回日志()).toBe(0);
     expect(await 申请()).toEqual({ ok: true, 已申请过: true, 提示: 申请话.已驳回 });
     expect(await 申请(另, "小另")).toEqual({ ok: true, 提示: 申请话.已发 });
     expect(await 申请(另, "小另")).toMatchObject({ 提示: 申请话.已申请过 });
@@ -474,7 +481,7 @@ describe("开着按组织看客户：申请、驳回、恢复互相认得（T-08
     expect(await 铃铛申请们()).toHaveLength(2);
     当(管, "老板", "ADMIN");
     expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true });
-    expect(await 标无效客户([客户id])).toMatchObject({ ok: true, updated: 1 });
+    expect(await 标无效([客户id])).toMatchObject({ ok: true, updated: 1 });
     expect(await 申请()).toEqual({ ok: true, 提示: 申请话.已发 });
     expect(await 申请()).toMatchObject({ 提示: 申请话.已申请过 });
   });
@@ -497,7 +504,7 @@ describe("开着按组织看客户：申请、驳回、恢复互相认得（T-08
     const [旧] = await 铃铛申请们();
     expect(旧.驳回客户).toBe(客户id);
     await 恢复无效并重查("手机号", 号);
-    await 标无效客户([客户id]);
+    await 标无效([客户id]);
     await 申请();
     const 们 = await 铃铛申请们();
     expect(们).toHaveLength(2);
