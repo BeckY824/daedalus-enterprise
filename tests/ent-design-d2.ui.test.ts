@@ -31,8 +31,7 @@ beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     window.__render=(o={})=>flushSync(()=>root.render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'>
       <CustomerRoster data={{total:o.total??3,客户状态:{顺序:['意向客户'],颜色:{'意向客户':'blue'}},rows:[行('c1',长名,'广东省 深圳市'),行('c2','无地址公司',null,{nextPlanAt:后天}),行('c3','星河电子','上海市',{lastFollowAt:'2026-01-01T00:00:00.000Z'})]}}/>
-      <main className='main app-content' style={{padding:16}}><div className='rec-page ui-v2'><div className='rec-head'>
-        <PaneToggle 栏='roster' 位置='主区'/>
+      <main className='main app-content' style={{padding:16}}><div className='rec-page ui-v2'><div className='back-to-list-row'><PaneToggle 栏='roster' 位置='主区'/></div><div className='rec-head'>
         <div className='rec-head-id'><div className='rec-head-line'><h1 className='rec-head-name' style={{margin:0}}>客户A</h1><FavoriteStar 初值={false} 切换={async()=>({ok:true,收藏了:true})}/></div></div>
       </div></div>
       <ul className='ant-dropdown-menu rec-head-menu' style={{width:300}}><li className='ant-dropdown-menu-item ant-dropdown-menu-item-disabled' id='m-dis'>{两行('项目转让','正在处理上一步，稍等')}</li></ul>
