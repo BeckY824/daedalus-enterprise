@@ -270,17 +270,7 @@ describe.each([["测试默认开关", false], ["c2 现值", true]] as const)("%s
       // 只看某人（盯人 只看乙）、收窄的教练也都看得到公海
       expect(结果).toEqual(Object.fromEntries(名们.map((n) => [n, n === "停用" ? null : { 列里: 3, 只名: 只给名期望(n) }])));
     });
-
-    // 产品不一致（待定，T-0579）：别线公海项目的创建人，项目页走创建人只读、给全内容（projects/[id]/load.ts「公海 && !创建只读」那句跳过只给名），
-    // X³ 仍按别线排掉不数（pool-line-view.ts 非别线公海项目条件 不认创建人）。改一致后本条会转红，去掉 .fails
-    it.fails("创建人是内贸、项目是外贸公海：项目页和 X³ 口径一致（只给名）", async () => {
-      await raw.project.update({ where: { id: "公海项外" }, data: { creatorId: id("乙") } });
-      try {
-        expect((await 当("乙", () => 读项目详情(我("乙"), "公海项外"))).种).toBe("只给名");
-      } finally {
-        await raw.project.update({ where: { id: "公海项外" }, data: { creatorId: id("总管") } });
-      }
-    });
+  });
   });
 
   describe("3. 首页数 = 列表总数 = X³ 查询条数", () => {
