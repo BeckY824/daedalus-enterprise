@@ -2321,7 +2321,7 @@ export async function 移出组员(me: 谁, memberId: string): Promise<结果> {
 
 /** 读必填数据 要的项目列（整行传进来就行） */
 type 必填项目行 = Pick<Project,
-  "id" | "customerId" | "node" | "contactId" | "nextStepAt" | "nextStepText" | "expectedDealAt" | "amount" | "remark" | "acceptancePassed" | "balanceSettled"
+  "id" | "createdAt" | "customerId" | "node" | "contactId" | "nextStepAt" | "nextStepText" | "expectedDealAt" | "amount" | "remark" | "acceptancePassed" | "balanceSettled"
   | "painPoints" | "contractStatus" | "demandStatus" | "productNeeds" | "name" | "channelId" | "addrCountry" | "level" | "projTag" | "dealDemand" | "contractAmount" | "depositAmount"
   | "stockStatus" | "logisticsStatus" | "trackingNo"
   | "budgetLevel" | "priceSense" | "decisionChain" | "purchaseCycle" | "productFit" | "valueFit" | "decisionReach" | "competitor" | "deployFit" | "siteStatus"> & Partial<Pick<Project, "assignMode">>;
@@ -2382,7 +2382,7 @@ export async function 读必填数据(tx: Prisma.TransactionClient, p: 必填项
     需求类型们: 读产品需求(p.productNeeds),
     分配方式: 分配?.way ?? null,
     线索验证: 验证 ?? null,
-    线索验证必填: 规则 ? 节点必填(规则, 有效线索节点) : [],
+    线索验证必填: 规则 && 节点推进管(规则, p) ? 节点必填(规则, 有效线索节点) : [], // 节点推进不管的存量项目当没配，只看需求状态（T-0881）
     已签收物流们: 签收.名们,
     // 4.1：备货状态可加项。库里存的值不在原来三项里才读字典（平时零查询），「选了任一项就算」认字典里有的值
     ...(p.stockStatus && !(备货状态们 as readonly string[]).includes(p.stockStatus) ? { 备货状态值们: (await 读状态选项("stockStatus", tx)).map((o) => o.值) } : {}),

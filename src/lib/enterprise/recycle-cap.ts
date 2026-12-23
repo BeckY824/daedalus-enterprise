@@ -27,6 +27,8 @@ export type 回收上限设置 = {
   能自领公海: boolean;
   /** 设置里首次存了上限的时刻（ISO）；之前的回收不算 */
   启用于: string | null;
+  /** 每次改次数从哪刻起生效（按存的先后）；判暂停按收回那一刻的上限。老数据没记 = 从启用那刻起就是现在这两格 */
+  历次: { 从: string; 超时: number | null; 沉睡: number | null }[];
 };
 export type 回收事件 = { userId: string; 种: 回收种; 对象: string; at: string };
 
@@ -36,31 +38,40 @@ export const 回收解除key = "enterprise.recycle_cap.released";
 const 事件保留天 = 800; // 满了不自动恢复，暂停由事件现算，事件不能太早删
 const 日 = 24 * 3600 * 1000;
 
-export const 默认回收上限: 回收上限设置 = { 超时: null, 沉睡: null, 能自领公海: false, 启用于: null };
+export const 默认回收上限: 回收上限设置 = { 超时: null, 沉睡: null, 能自领公海: false, 启用于: null, 历次: [] };
 
 const 认次数 = (v: unknown): number | null => (typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 999 ? v : null);
 
 export function 认回收上限(v: unknown): 回收上限设置 {
   const o = v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   const 启用于 = typeof o.启用于 === "string" && !Number.isNaN(Date.parse(o.启用于)) ? o.启用于 : null;
-  return { 超时: 认次数(o.超时), 沉睡: 认次数(o.沉睡), 能自领公海: o.能自领公海 === true, 启用于 };
+  const 超时 = 认次数(o.超时), 沉睡 = 认次数(o.沉睡);
+  const 存的 = (Array.isArray(o.历次) ? o.历次 as unknown[] : []).flatMap((x) => {
+    const h = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+    return typeof h.从 === "string" && !Number.isNaN(Date.parse(h.从)) ? [{ 从: h.从, 超时: 认次数(h.超时), 沉睡: 认次数(h.沉睡) }] : [];
+  });
+  const 历次 = 存的.length ? 存的 : 启用于 ? [{ 从: 启用于, 超时, 沉睡 }] : [];
+  return { 超时, 沉睡, 能自领公海: o.能自领公海 === true, 启用于, 历次 };
 }
 
 export async function 读回收上限(): Promise<回收上限设置> {
   return 认回收上限(await getSetting<unknown>(回收上限key));
 }
 
-/** 存设置（系统管理员；调用方查权限）。首次存了任一格次数时记启用时刻，之后不动（改上限不翻旧账也不重置起点） */
+/** 存设置（系统管理员；调用方查权限）。首次存了任一格次数时记启用时刻，之后不动；改了次数在 历次 里追加一段，只管以后的收回：不会当场停人，也不会放人 */
 export async function 存回收上限(新: Pick<回收上限设置, "超时" | "沉睡" | "能自领公海">, 现在: Date = new Date()): Promise<回收上限设置> {
   const 旧 = await 读回收上限();
   const 有上限 = 认次数(新.超时) !== null || 认次数(新.沉睡) !== null;
+  const 超时 = 认次数(新.超时), 沉睡 = 认次数(新.沉睡);
+  const 启用于 = 旧.启用于 ?? (有上限 ? 现在.toISOString() : null);
+  const 改了次数 = 超时 !== 旧.超时 || 沉睡 !== 旧.沉睡;
   const 出: 回收上限设置 = {
-    超时: 认次数(新.超时), 沉睡: 认次数(新.沉睡),
+    超时, 沉睡,
     能自领公海: 新.能自领公海 === true,
-    启用于: 旧.启用于 ?? (有上限 ? 现在.toISOString() : null),
+    启用于,
+    历次: 启用于 && 改了次数 ? [...旧.历次, { 从: 现在.toISOString(), 超时, 沉睡 }] : 旧.历次,
   };
   await setSetting(回收上限key, 出);
-  await 同步停表暂停((await 读事件()).map((e) => e.userId), 现在); // 改上限可能让人满 / 不满
   return 出;
 }
 
@@ -76,7 +87,7 @@ export function 认回收解除(v: unknown): Record<string, string> {
 async function 读事件(): Promise<回收事件[]> { return 认回收事件(await getSetting<unknown>(回收事件key)); }
 async function 读解除(): Promise<Record<string, string>> { return 认回收解除(await getSetting<unknown>(回收解除key)); }
 
-/** 247：回收暂停变了（记满 / 撤回 / 解除 / 改上限）就给停表追加一份「管理员暂停」版本；失败只打日志，不挡本来的动作 */
+/** 247：回收暂停变了（记满 / 撤回 / 解除；改上限不动任何人的暂停，不用调）就给停表追加一份「管理员暂停」版本；失败只打日志，不挡本来的动作 */
 async function 同步停表暂停(userIds: readonly string[], 现在: Date): Promise<void> {
   try { await (await import("./stop-clock-settings")).同步管理员暂停(userIds, 现在); }
   catch (e) { console.warn("[停表暂停] 没追加版本：", e instanceof Error ? e.message : e); }
@@ -106,34 +117,35 @@ export function 算次数(设: 回收上限设置, 事件们: readonly 回收事
   }
   return 出;
 }
-export const 到顶了 = (设: 回收上限设置, n: 回收次数): boolean => (设.超时 !== null && n.超时 >= 设.超时) || (设.沉睡 !== null && n.沉睡 >= 设.沉睡);
-const 差一次 = (设: 回收上限设置, n: 回收次数): boolean => !到顶了(设, n) && ((设.超时 !== null && n.超时 === 设.超时 - 1) || (设.沉睡 !== null && n.沉睡 === 设.沉睡 - 1));
+/** 某一刻生效的上限（那一刻之前最后一次存的）；没有 = 不限 */
+const 当时上限 = (设: 回收上限设置, 种: 回收种, t: number): number | null => 设.历次.filter((x) => Date.parse(x.从) <= t).at(-1)?.[种] ?? null;
 
 /**
- * 暂停判定：启用 / 解除之后，任何一个自然月里任一格数满了就暂停，不因跨月自动恢复（只有解除能恢复）。
+ * 暂停判定：启用 / 解除之后，某一次收回发生时，这一种在那个自然月数到的次数达到了「当时生效的」上限，就暂停；只有解除能恢复。
+ * 按当时的上限判，不拿现在的上限套旧事件：调低不当场停人（下一次被收回时才按新上限判），调高、改成不限也不放人（E-928 须直属上级确认）。
  * 每月各数各的、每月归零；解除后从解除那刻起当月重数
  */
 export function 已暂停(设: 回收上限设置, 事件们: readonly 回收事件[], 解除表: Record<string, string>, userId: string, 现在: Date): boolean {
-  if (!设.启用于 || (设.超时 === null && 设.沉睡 === null)) return false;
+  if (!设.启用于) return false;
   const 起 = 起点of(设, 解除表, userId);
-  const 各月 = new Map<number, 回收次数>();
-  for (const e of 事件们) {
-    if (e.userId !== userId) continue;
-    const t = Date.parse(e.at);
-    if (!(t >= 起 && t <= 现在.getTime())) continue;
-    const k = 月键(t);
-    const n = 各月.get(k) ?? { 超时: 0, 沉睡: 0 };
-    n[e.种]++;
-    各月.set(k, n);
+  const 数着 = new Map<string, number>();
+  const 有效 = 事件们.filter((e) => e.userId === userId).map((e) => ({ 种: e.种, t: Date.parse(e.at) }))
+    .filter((e) => e.t >= 起 && e.t <= 现在.getTime()).sort((a, b) => a.t - b.t);
+  for (const { 种, t } of 有效) {
+    const k = `${月键(t)}:${种}`;
+    const n = (数着.get(k) ?? 0) + 1;
+    数着.set(k, n);
+    const 限 = 当时上限(设, 种, t);
+    if (限 !== null && n >= 限) return true;
   }
-  return [...各月.values()].some((n) => 到顶了(设, n));
+  return false;
 }
 
 /** 现在谁因为回收次数已满在暂停接收（值 = 本月已被收回次数，可能是 0：上月满了一直停着） */
 export async function 回收暂停们(现在: Date = new Date()): Promise<Map<string, 回收次数>> {
   const 出 = new Map<string, 回收次数>();
   const 设 = await 读回收上限();
-  if (!设.启用于 || (设.超时 === null && 设.沉睡 === null)) return 出;
+  if (!设.启用于) return 出;
   const [事件们, 解除表] = await Promise.all([读事件(), 读解除()]);
   for (const id of new Set(事件们.map((e) => e.userId))) {
     if (已暂停(设, 事件们, 解除表, id, 现在)) 出.set(id, 算次数(设, 事件们, 解除表, id, 现在));
@@ -259,15 +271,15 @@ async function 通知本次(userId: string, 种: 回收种, 对象: string, 现�
   // 这一次之前就已经是暂停状态（上月满了一直停着）的，不再发「差一次」「已满」
   if (已暂停(设, 事件们.filter((e) => !(e.userId === userId && e.种 === 种 && e.对象 === 对象)), 解除表, userId, 现在)) return;
   const n = 算次数(设, 事件们, 解除表, userId, 现在);
-  // 去重键用本人这一轮的实际起点（启用时刻、北京月初、解除时刻取最晚）+ 种类；只在这一种刚好数到时发，满后再被收不重发
+  // 去重键用本人这一轮的实际起点（启用时刻、北京月初、解除时刻取最晚）+ 种类；这一次让他从没停变成停才发（调低上限后次数可能已超过上限），满后再被收不重发
   const 轮 = `${Math.max(起点of(设, 解除表, userId), 月起点(现在).getTime())}:${种}`;
   const 上限 = 种 === "超时" ? 设.超时 : 设.沉睡;
   if (上限 === null) return;
-  if (n[种] === 上限 - 1 && 差一次(设, n)) {
+  if (n[种] === 上限 - 1) {
     await notify([userId], { kind: "回收次数", title: "再被系统收回 1 次，你的回收次数就满了，满了会暂停接收新的分配和转让", link: "/", key: `recap-near:${userId}:${轮}` });
     return;
   }
-  if (n[种] !== 上限 || !到顶了(设, n)) return;
+  if (!已暂停(设, 事件们, 解除表, userId, 现在)) return;
   const { 读组织 } = await import("./org");
   const { 系统管理员们 } = await import("./tri-state-people");
   const org = await 读组织();

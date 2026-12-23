@@ -40,7 +40,7 @@ beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司年度框架采购项目'.repeat(5);
     window.__render=({项目,编辑,新建,售后,关,一键开,只记售后,速记})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><QuickNurtureProvider value={一键开?一键:null}>
-      <FollowUpForm open={!关} onClose={()=>{}} onSaved={()=>{}} customerId="c1" aiEnabled={!!速记} initialAiText={速记}
+      <FollowUpForm open={!关} onClose={()=>{}} onSaved={(id)=>{window.__存好=[id??null]}} customerId="c1" aiEnabled={!!速记} initialAiText={速记}
         record={编辑?{id:'f9',type:'PHONE',title:'',content:'原来的',status:'已完成',occurredAt:'2026-10-20T10:00:00.000Z',updatedAt:'2026-10-20T10:00:00.000Z'}:null}
         contacts={[]} opportunities={项目==null?[{id:'o1',name:'一个商机'}]:[]}
         projects={项目==='有'?[{id:'p1',name:长}]:项目==='多'?[{id:'p1',name:长},{id:'p2',name:'二号项目'}]:项目==='空'?[]:null}
@@ -247,6 +247,8 @@ it("项目能记：不再问客户明确回复了吗，下一步计划必填，�
     expect(await page.evaluate(() => Reflect.get(window, "__存"))).toBeUndefined();
     // 卡点没动：类型「暂无卡点」，照样交给服务端判（不生成）；11-19 起不再带标题、描述
     expect(await page.evaluate(() => Reflect.get(window, "__卡点"))).toEqual({ type: "暂无卡点", impact: null, reasons: [] });
+    // T-0881：带回新沟通的 id，客户页据此就地读回、计数立刻加 1
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, "__存好"))).toEqual(["f1"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

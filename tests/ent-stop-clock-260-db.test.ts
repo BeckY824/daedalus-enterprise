@@ -144,15 +144,17 @@ describe("6 回收三入口（撤回收、存回收上限、解除）真实动�
     await 撤回收("o1", 时(d, "11:00"));
     expect(await 末暂停(a)).toBe(false);
   });
-  it("存回收上限：改满（暂停）→ 调高上限（未暂停）", async () => {
+  it("存回收上限：调低不当场暂停、调高不恢复，都不追加版本（T-0880）", async () => {
     const a = await 建人("甲"); const d = 北京日(await 找日(false));
     await 存回收上限({ 超时: 2, 沉睡: null, 能自领公海: false }, 时(d, "09:00"));
     await 记回收(a, "超时", "o1", 时(d, "10:00"));
     expect(await 末暂停(a)).toBeNull(); // 没满、没版本
     await 存回收上限({ 超时: 1, 沉睡: null, 能自领公海: false }, 时(d, "11:00"));
+    expect(await 末暂停(a)).toBeNull();
+    await 记回收(a, "超时", "o2", 时(d, "11:30"));
     expect(await 末暂停(a)).toBe(true);
     await 存回收上限({ 超时: 3, 沉睡: null, 能自领公海: false }, 时(d, "12:00"));
-    expect(await 末暂停(a)).toBe(false);
+    expect(await 末暂停(a)).toBe(true);
   });
   it("解除回收暂停：暂停 → 解除（未暂停）", async () => {
     const a = await 建人("甲"); const d = 北京日(await 找日(false));
