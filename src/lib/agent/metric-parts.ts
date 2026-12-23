@@ -4,7 +4,8 @@
  */
 import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { prisma, defaultClient } from "../prisma";
-import { 签约金额看不到话 } from "./records-reply";
+import { 签约金额看不到话, 带待核话 } from "./records-reply";
+import { 待核角标说明 } from "../project/amount-pending-words";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "../project/db";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
@@ -54,6 +55,9 @@ async function 没算进业绩数(我: string, 口?: AI口): Promise<number> {
   return u ? 数未填签约日期(u, undefined, 口?.收着 ? 口.项目() : undefined) : 0;
 }
 
+/** 签约金额里「金额待核」的单数（T-0955）：看不到金额的在取数时就没标 */
+export const 待核数of = (组成: Pick<签约组成, "笔们">): number => 组成.笔们.filter((x) => x.待核).length;
+
 /** 按项目口径的签约指标多给模型的几格；想看 = 追问「怎么来的」时才列明细（listParts） */
 export async function 签约组成回答(全组成: 签约组成, 金额: boolean, 想看: boolean, 谁?: { 我: string; 负责人名?: string; 口?: AI口 }): Promise<Record<string, unknown>> {
   // 别线公海项目取数时就排掉了，笔数、金额、明细里都没有（pool-line-gate.ts，T-0803）。这里只管客户在别线公海、项目没进公海的：不列行、只报笔数，自己负责的照旧只列名字
@@ -85,6 +89,7 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
     ...(起算话 ? { 起算说明: 起算话.replace(/^；/, "") } : {}),
     订单备注没登记签订日期的笔数: 组成.没登记签订日期,
     订单备注登记了签订日期的笔数: 组成.总笔数 - 组成.没登记签订日期,
+    ...(金额 && 待核数of(全组成) ? { 金额待核说明: 带待核话("上面的签约金额合计", 待核数of(全组成)) } : {}),
     ...(金额 && 组成.金额被遮笔数 ? { 金额看不到的说明: 签约金额看不到话(组成.金额被遮笔数) } : {}),
     ...(金额 && 组成.不计金额笔数 ? { 进了订单但金额不计的笔数: 组成.不计金额笔数, 不计原因: "结局是异常状态，或只因创建人看得到（不给金额）" } : {}),
     ...(想看
@@ -102,7 +107,7 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
               负责人: x.pooledAt ? "公海" : 人名们!.get(x.ownerId) ?? "已不在的成员",
               算在哪天: x.进订单日,
               签约日期: x.签约日期 ?? "还没填（暂按点进订单那天算）",
-              ...(金额 ? { 金额: x.金额, 币种: x.币种 } : {}),
+              ...(金额 ? { 金额: x.金额, 币种: x.币种, ...(x.待核 ? { 金额待核: 待核角标说明 } : {}) } : {}),
               预计成交日期: x.预计成交,
               订单备注签订日期: x.签订日期 ?? "没登记",
             };
