@@ -57,11 +57,11 @@ function 句子(e: 原始事件, 叫: { 操作: 叫法; 从: 叫法; 到: 叫法
   const A = 叫.操作(e.操作人), F = 叫.从(e.从), T = 叫.到(e.到);
   // 自己那段：从我手里转走的，只说转给了下一位同事（不透露是谁、之后发生了什么）
   if (自己段 && e.从 === 我 && e.到 !== 我) {
-    if (e.种 === "pool-release") return A === "你" ? `${头}你把它放回了公海` : `${头}它被放回了公海`;
+    if (e.种 === "pool-release") return A === "你" ? `${头}你把它退回了公海` : `${头}它被退回了公海`;
     return e.操作人 === 我 ? `${头}你把它转给了下一位同事` : `${头}它被转给了下一位同事`;
   }
   switch (e.种) {
-    case "pool-release": return `${头}${A}把它放回了公海（原负责人：${F}）`;
+    case "pool-release": return `${头}${A}把它退回了公海（原负责人：${F}）`;
     case "claim": return `${头}${T}从公海领取了它`;
     case "pool-assign": return `${头}${A}从公海把它分给了${T}`;
     case "market-assign": return `${头}${A}把它从市场分给了${T}`;

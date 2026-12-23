@@ -29,13 +29,13 @@ async function 三选一放回(me: Awaited<ReturnType<typeof requireUser>>, proj
   const 轮 = await prisma.entProjectCold.findUnique({ where: { projectId }, select: { coldDay: true, deferCount: true, deferNext: true } });
   const 原负责人 = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true, customerId: true, name: true } })).catch(() => null);
   const r = await 放回公海(me, projectId, 原因, { 跳过限额: true, 三选一: { 读于, 轮 } });
-  if (!r.ok || "待审批" in r) return { ok: false as const, error: r.ok ? "放回没有成功，刷新看看" : r.error };
+  if (!r.ok || "待审批" in r) return { ok: false as const, error: r.ok ? "退回没有成功，刷新看看" : r.error };
   if (原负责人) {
     const 选 = await 选的原因("recycle", 原因).catch(() => null);
     await 记放回留痕(me, [{ 类: "Project", id: projectId, 客户id: 原负责人.customerId, 原负责人: 原负责人.ownerId || null, 名: 原负责人.name }], 选?.ok ? 选.值 : null).catch(() => null);
   }
   const 选了 = typeof 原因 === "string" && 原因.trim() ? 原因.trim() : null;
-  await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${原负责人?.name ?? ""}」放回线索公海${选了 ? `（${选了}）` : ""}`, detail: { 冷项目三选一: true, ...(选了 ? { 回收原因: 选了 } : {}) } });
+  await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${原负责人?.name ?? ""}」退回线索公海${选了 ? `（${选了}）` : ""}`, detail: { 冷项目三选一: true, ...(选了 ? { 回收原因: 选了 } : {}) } });
   await 项目放回公海通知(me, projectId, 选了);
   return r;
 }

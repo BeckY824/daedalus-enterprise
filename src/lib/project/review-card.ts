@@ -190,7 +190,7 @@ export async function 读复盘材料(projectId: string, 已知值: string[], p:
   const n = { N: 0, F: 0, B: 0 };
   for (const l of logs) {
     const 号 = `N${++n.N}`;
-    const 动 = l.kind === "transfer" ? "负责人换手" : l.kind === "pool-release" ? "放回公海" : l.kind === "pool-claim" ? "公海领取" : `${l.fromNode ?? "—"}→${l.toNode}${l.toResult ? `（${l.toResult}）` : ""}`;
+    const 动 = l.kind === "transfer" ? "负责人换手" : l.kind === "pool-release" ? "退回公海" : l.kind === "pool-claim" ? "公海领取" : `${l.fromNode ?? "—"}→${l.toNode}${l.toResult ? `（${l.toResult}）` : ""}`;
     记录们.push({ 号, id: l.id, 行: `${日(l.at)} 节点变更 ${动}${l.reason ? `；原因：${洗(截(节点理由显示(l.reason), 单条正文上限))}` : ""}` });
   }
   for (const 挂 of [...沟通挂行].reverse()) {

@@ -316,7 +316,7 @@ export default function LeadVerifyPanel({
           {v.我能 === "销售认领" && (
             <>
               {推按钮("认领继续", () => void 跑这(() => 销售认领Action(projectId, true), v.潜客 ? "已认领，继续在潜客培育跟" : "已认领，推到线索推进"), "lead-verify-claim")}
-              <Button size="small" disabled={忙} onClick={退回问} data-testid="lead-verify-return">放回公海</Button>
+              <Button size="small" disabled={忙} onClick={退回问} data-testid="lead-verify-return">退回公海</Button>
             </>
           )}
           {复核步 && (

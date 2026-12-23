@@ -121,7 +121,7 @@ export async function 读冷项目列表(me: { id: string; role: string }, 现�
     if (n > 顺延上限) continue;
     const 验 = 同日.has(p.id) ? undefined : 验证.get(p.id);
     const 到 = 天 >= 起 && !同日.has(p.id) && !验;
-    const 节点 = 验 ? 验 : 同日.has(p.id) ? "客户同日进公海，项目跟着进" : 到 ? (能再顺延(n) ? "等负责人三选一" : "继续跟已用完，只能结束或放回公海") : n > 0 ? `继续跟中（第 ${n} 次，第 ${起} 天再选）` : 天 >= 档.推总管理 ? "项目停滞" : "项目即将停滞";
+    const 节点 = 验 ? 验 : 同日.has(p.id) ? "客户同日进公海，项目跟着进" : 到 ? (能再顺延(n) ? "等负责人三选一" : "继续跟已用完，只能结束或退回公海") : n > 0 ? `继续跟中（第 ${n} 次，第 ${起} 天再选）` : 天 >= 档.推总管理 ? "项目停滞" : "项目即将停滞";
     行们.push({ id: p.id, 项目: p.name, 客户id: p.customerId, 客户: 露的.has(p.id) ? 通知里的客户名(p.customer) : 看不到客户写法, 负责人id: p.ownerId, 负责人: 名们.get(p.ownerId) ?? "", 天, 节点, 已顺延: n, 到三选一: 到, 还差: Math.max(0, 起 - 天), ...(验 ? { 验证中: true } : {}), 能继续跟: 能再顺延(n), 抄总管理: 到 && !能再顺延(n), 能选: p.ownerId === me.id });
   }
   return 行们.sort((a, b) => b.天 - a.天 || (a.id < b.id ? -1 : 1));

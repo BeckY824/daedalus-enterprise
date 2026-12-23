@@ -532,7 +532,7 @@ export default function CustomersView({
   function 公海提示(res: 公海结果, 动作: "放进" | "领取" | "分配", ids: string[]) {
     router.refresh();
     if (!res.ok) return void 说(res.error, true);
-    const 名 = 动作 === "放进" ? "放回公海" : 动作 === "分配" ? `分给「${res.给谁?.name ?? "同事"}」` : "领取";
+    const 名 = 动作 === "放进" ? (企业 ? "退回公海" : "放回公海") : 动作 === "分配" ? `分给「${res.给谁?.name ?? "同事"}」` : "领取";
     if (!res.updated) {
       const 空话 = 动作 === "放进" ? "选中的已经都在公海里了" : 动作 === "分配" ? "选中的已经被领走了，没有可分的" : "选中的已经被领走了，没有可领的";
       return void 说(并入无效说明(空话, res.无效说明));
@@ -1225,7 +1225,7 @@ export default function CustomersView({
       title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 92 }), // 92 = 格内边距 6×2 + 头像 24 + 间隙 8 + 3 个汉字 48 + 余量：真实数据负责人 2–3 字，放全；两列合计 152 = 原来 88 + 64，1280 表内横滚不增（T-0255）
       // 在公海里：写「公海（原 X）」——原负责人还挂着，但谁都能领
       render: (v: string, r: CustomerRow) => r.pool
-        ? <Tag className="pool-tag" title={`${公海标签(v)} · ${r.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(r.pool.reason)}`}>{公海标签(v)}</Tag>
+        ? <Tag className="pool-tag" title={`${公海标签(v)} · ${r.pool.reason === "手动" ? (企业 ? "手动退回公海" : "手动放回公海") : 进公海理由显示(r.pool.reason)}`}>{公海标签(v)}</Tag>
         : <UserCell name={v} size={24} />,
     }]),
     // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列

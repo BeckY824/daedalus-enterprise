@@ -521,18 +521,18 @@ const 补填框不偏移: PopoverProps["align"] = { offset: [0, 0] };
  * 公海提示条那句（项目页、客户页项目区同一个）：能领说领了怎样；领不了说为什么。
  * 「是你放回去的」只对真放回的那位说（放回的是我）：原来领不了又没给原因的一律这么说，管理员看别人退回的项目也被说成「你放回去的」（11-20 c2 实操）
  */
-function 公海告示话(p: Pick<项目详情, "能领取" | "领取不给" | "放回的是我">): string {
+function 公海告示话(p: Pick<项目详情, "能领取" | "领取不给" | "放回的是我" | "企业版">): string {
   if (p.能领取) return "领取了你就是负责人，可以接着推进程";
   if (p.领取不给 === 原负责人不能领回提示) return `你是原负责人，${原负责人不能领回提示}，等同事领取`;
   if (p.领取不给) return p.领取不给;
-  return p.放回的是我 ? "是你放回去的，等同事领取" : "你的账号不能领公海项目，请找销售或销售管理领取";
+  return p.放回的是我 ? `是你${p.企业版 ? "退" : "放"}回去的，等同事领取` : "你的账号不能领公海项目，请找销售或销售管理领取";
 }
 
-function 进公海说法(进: 项目详情["进公海"], 原负责人: string): string {
-  if (!进) return "";
+function 进公海说法(进: 项目详情["进公海"], 原负责人: string, 企业: boolean): string {
+  if (!进) return ""; const 退 = 企业 ? "退回" : "放回";
   if (进.方式 === "超时") return " · 超时没跟进，系统自动收回";
-  if (进.方式 === "停用") return ` · 成员停用，${进.谁} 放回`;
-  return 进.谁 === 原负责人 ? " · 自己放回的" : ` · ${进.谁} 放回的`;
+  if (进.方式 === "停用") return ` · 成员停用，${进.谁} ${退}`;
+  return 进.谁 === 原负责人 ? ` · 自己${退}的` : ` · ${进.谁} ${退}的`;
 }
 
 /**
@@ -541,7 +541,7 @@ function 进公海说法(进: 项目详情["进公海"], 原负责人: string): 
  */
 function 负责人说法(p: 项目详情): string {
   const 负责人 = (p.pooled ? "" : p.ownerName) || 空值符;
-  const 公海 = p.pooled ? `（在公海里${p.ownerName ? `，原负责人 ${p.ownerName}` : ""}${进公海说法(p.进公海, p.ownerName)}）` : "";
+  const 公海 = p.pooled ? `（在公海里${p.ownerName ? `，原负责人 ${p.ownerName}` : ""}${进公海说法(p.进公海, p.ownerName, p.企业版)}）` : "";
   return `${负责人}${公海}`;
 }
 function 项目人说法(p: 项目详情): string {
@@ -1869,7 +1869,7 @@ export default function ProjectDetail({
         </>
       )}
       {p.historyOwners.length > 0 && (
-        <div {...资料行()}><span {...键}>历史</span><span className="proj-one" title={`历史负责人（把这个项目放回过公海的人）：${p.historyOwners.join("、")}`}>{p.historyOwners.join("、")}</span></div>
+        <div {...资料行()}><span {...键}>历史</span><span className="proj-one" title={`历史负责人（把这个项目退回过公海的人）：${p.historyOwners.join("、")}`}>{p.historyOwners.join("、")}</span></div>
       )}
       {(p.nextStepText || p.nextStepAt || p.能改下一步时间) && !p.pooled && (
         <div {...资料行(多行行样)}>
@@ -2018,7 +2018,7 @@ export default function ProjectDetail({
           color: l.kind !== "node" ? "gray" : l.to.result === "异常状态" ? "red" : 是交付(l.to.result) ? "green" : "blue",
           content: (
             <div>
-              <div>{l.kind !== "node" ? 换人文字(l) : l.from ? `${位置文字(l.from, 字典)} → ${位置文字(l.to, 字典)}` : `建档，落在 ${位置文字(l.to, 字典)}`}</div>
+              <div>{l.kind !== "node" ? 换人文字(l, p.企业版) : l.from ? `${位置文字(l.from, 字典)} → ${位置文字(l.to, 字典)}` : `建档，落在 ${位置文字(l.to, 字典)}`}</div>
               {l.category && <div style={{ color: "var(--danger-text)" }}>异常类别：{l.category}</div>}
               {/* 企业版换节点清掉的下一步（db.ts 原下一步备注）单独一行淡色，不当原因 */}
               {l.kind === "node" && l.reason && l.reason !== 超时理由 && (l.reason.startsWith("原下一步：")

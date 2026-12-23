@@ -558,7 +558,7 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
         }
         const kind = l.kind === "transfer" || l.kind === "pool-release" || l.kind === "pool-claim" ? l.kind : "transfer";
         const 放回方式 = kind === "pool-release" ? 认放回(l.reason) : undefined;
-        const 文 = 换人文字({ kind, who, reason: l.reason, transfer: { from: 叫(l.fromOwnerId) ?? "没人", to: 叫(l.toOwnerId) ?? "没人" }, 放回方式 });
+        const 文 = 换人文字({ kind, who, reason: l.reason, transfer: { from: 叫(l.fromOwnerId) ?? "没人", to: 叫(l.toOwnerId) ?? "没人" }, 放回方式 }, true);
         if (l.reason && l.reason !== 超时理由 && (放回方式 ?? "手动") === "手动") 因.push(进公海理由显示(l.reason));
         return { id: l.id, at: l.at.toISOString(), 标: kind === "transfer" ? "转让" : kind === "pool-release" ? "公海" : "领取", 文, 谁: l.reason === 超时理由 ? "系统" : who, 因 };
       },

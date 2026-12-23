@@ -275,7 +275,7 @@ describe("负责人本人申请移交途中变了：整批不挂", () => {
 });
 
 describe("批准后放回途中变了", () => {
-  const 没放成 = async () => { await 等通知推完(); return raw.entNotice.findFirstOrThrow({ where: { title: { contains: "没有放成" } } }); };
+  const 没放成 = async () => { await 等通知推完(); return raw.entNotice.findFirstOrThrow({ where: { title: { contains: "没有退成" } } }); };
   const 挂 = async (c: string) => {
     await setSetting(每日上限设置键, 1);
     invalidateSettingsCache();

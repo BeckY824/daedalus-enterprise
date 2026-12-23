@@ -245,6 +245,35 @@ for (const 宽 of [1280, 390]) {
     } finally { await page.close(); }
   }, 60_000);
 
+  it(`${宽} 宽：选的人本月分满了：框留着、那句话整句看得到；换一位再交就成（T-0845）`, async () => {
+    const { page, errors } = await 开(包.管, 宽);
+    try {
+      const 满话 = "他这个月已经分了 30 条，配额 30 条，分满了：找他的上级调配额，或者分给别人";
+      const 挡 = (话: string | null) => page.evaluate((x) => { (window as unknown as { __挡: object }).__挡 = x ? { 补建待补建: x } : {}; }, 话);
+      await page.evaluate(() => { (window as unknown as { __要手选: boolean }).__要手选 = true; });
+      await 栏(page).getByRole("button", { name: 补建键 }).first().click();
+      await 确认浮层(page).getByRole("button", { name: 补建键 }).click();
+      const 框 = page.getByRole("dialog").filter({ hasText: "选一位接手的销售" });
+      await 框.waitFor();
+      await 挡(满话);
+      await 框.locator(".ant-select").click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").nth(1).click();
+      await 框.getByRole("button", { name: "补建给他" }).click();
+      const 错 = 框.locator(".ls-row-err");
+      await 错.waitFor();
+      expect(await 错.innerText()).toBe(满话);
+      expect(await 错.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true);
+      await 挡(null);
+      await 框.locator(".ant-select").click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: "小王" }).click();
+      await 错.waitFor({ state: "detached" });
+      await 框.getByRole("button", { name: "补建给他" }).click();
+      await 框.waitFor({ state: "hidden" });
+      expect(await 调了(page)).toEqual([["补建待补建", "h1:0", null], ["补建待补建", "h1:0", "s2"], ["补建待补建", "h1:0", "s1"]]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
   it(`${宽} 宽：挑不到人弹框手选，选了才点得了、带着选的人再调；不补建原因必填`, async () => {
     const { page, errors } = await 开(包.管, 宽);
     try {

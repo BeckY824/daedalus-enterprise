@@ -13,7 +13,7 @@ import { 权限组织 } from "./org";
 import type { 谁 } from "./permissions";
 import { 回避期起点, 客户收回事件们, 有收回痕SQL, 项目层回避, 项目收回事件们, 读冷却设置 } from "./return-cooldown-db";
 
-export const 冷却内容不显示 = "客户或项目已放回公海或被收回，90 天内不显示内容";
+export const 冷却内容不显示 = "客户或项目已退回公海或被收回，90 天内不显示内容";
 
 export type 沟通行 = { id: string; /** 记录人 */ ownerId: string | null; customerId: string | null; /** 不在沟通表里的（企业背调，T-0841）自带写入时刻；沟通不传，这里自己查 */ 写于?: Date };
 

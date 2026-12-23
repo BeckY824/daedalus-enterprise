@@ -25,7 +25,7 @@ export function 收客户页面筛选(value: unknown): 页面客户筛选 | null
  */
 export const 公海筛选说法: Readonly<Record<string, string>> = {
   keyword: "关键词", attr: "公海属性", quick: "入池方式", channelId: "客户来源", projChannel: "项目来源渠道", phase: "项目阶段",
-  createdFrom: "项目创建时间起", createdTo: "项目创建时间止", phoneIncomplete: "号码不全", poolTag: "导入后未沟通即放回", hist: "显示历史导入",
+  createdFrom: "项目创建时间起", createdTo: "项目创建时间止", phoneIncomplete: "号码不全", poolTag: "导入后未沟通即退回", hist: "显示历史导入",
   follow: "最后跟进时间", followFrom: "最后跟进时间起", followTo: "最后跟进时间止", batch: "导入批次", onlyNew: "不含补建的项目", open: "只看没结局的", ss: "数据核算起始时间",
 };
 /** 地址栏里有、但不是筛选的：排序照带（列出来的先后和页面一样），翻页不带 */

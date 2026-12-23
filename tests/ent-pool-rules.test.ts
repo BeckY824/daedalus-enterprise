@@ -858,7 +858,7 @@ describe("默认：线索公海的项目能单独领，客户不动（11-09，M-
     });
     expect(await 项目在公海(p)).toBe(true);
     expect(await 负责人(c)).toBe(经理.id);
-    expect(await prisma.auditLog.count({ where: { summary: { contains: "撤销分配：1 个项目放回线索公海" } } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { summary: { contains: "撤销分配：1 个项目退回线索公海" } } })).toBe(1);
   });
 
   it("P-公海-10 撤销整包：项目一个没撤成、客户那一半撤成了——ok、提示里带客户那句（小修 1126-g 第 1 条）", async () => {

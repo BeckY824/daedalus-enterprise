@@ -689,7 +689,7 @@ export default function RecordView({
     const 原 = 动作 === "领取" ? (res.原负责人 ?? []) : [{ id: customer.id, 值: "" }];
     // 成了走顶部撤销条（PR5a showUndo）：撤销 = 反着做一遍；撤不了原因写在条上
     showUndo({
-      话: 动作 === "放进" ? "已放回公海，谁都能领" : `${res.沟通限时 ? `${res.沟通限时}；` : ""}已领取，负责人改成你${带走说法(res.带走)}`,
+      话: 动作 === "放进" ? (企业 ? "已退回公海，谁都能领" : "已放回公海，谁都能领") : `${res.沟通限时 ? `${res.沟通限时}；` : ""}已领取，负责人改成你${带走说法(res.带走)}`,
       毫秒: 8000,
       ...(动作 === "领取" && res.沟通限时 ? { 折行: true } : {}),
       撤销: async () => {
@@ -1503,7 +1503,7 @@ export default function RecordView({
                 { key: "delete", icon: <DeleteOutlined />, danger: true, label: `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
                 // 公海（第 6 块）：多人时、我是负责人或管理员、还不在公海里
                 ...(!独自一人(users) && 能放公海 && !customer.pool
-                  ? [{ key: "pool", icon: <InboxOutlined />, label: "放回公海", onClick: () => void 公海动作("放进") }]
+                  ? [{ key: "pool", icon: <InboxOutlined />, label: 企业 ? "退回公海" : "放回公海", onClick: () => void 公海动作("放进") }]
                   : []),
                 ]),
               ],
@@ -1584,7 +1584,7 @@ export default function RecordView({
         {/* 在公海里（第 6 块）：标签写原负责人，旁边就是「领取」——看到就能接手 */}
         {customer.pool && (
           <span className="rec-tags-n rec-pool">
-            <Tag className="pool-tag" title={customer.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(customer.pool.reason)}>{公海标签(customer.salesOwnerName)}</Tag>
+            <Tag className="pool-tag" title={customer.pool.reason === "手动" ? (企业 ? "手动退回公海" : "手动放回公海") : 进公海理由显示(customer.pool.reason)}>{公海标签(customer.salesOwnerName)}</Tag>
             {/* 公海回收站（标了无效，P-公海-09）：和公海列表那一格同一个红色「无效」标；领不了（M-权限-03）——能恢复的人摆「恢复」，别人领取灰着、原因写在旁边 */}
             {customer.pool.无效 && <Tag color="red" title="无效客户：全员看得到、查重查得到，领不了；系统管理员、回收站副手能恢复">无效</Tag>}
             {customer.pool.无效 && <InvalidProofList 凭证们={customer.pool.无效凭证 ?? []} />}

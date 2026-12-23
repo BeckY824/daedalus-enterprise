@@ -191,7 +191,7 @@ for (const w of [390, 1440]) it(`壳外的找不到页 ${w}：整页灰底、说
 const 弹们: [string, string, (p: Page) => Promise<unknown>][] = [
   ["开票财务", "改可开票金额", (p) => p.locator(".inv-edit").first().click()],
   ["开票财务", "导入核对表", (p) => p.getByRole("button", { name: "核对表没做完" }).click()],
-  ["放回审批", "驳回放回", (p) => p.locator(".ls-release-main").getByRole("button", { name: "驳回" }).first().click()],
+  ["放回审批", "驳回退回", (p) => p.locator(".ls-release-main").getByRole("button", { name: "驳回" }).first().click()],
   ["合并申请", "同意合并", (p) => p.locator('[data-testid="merge-request-agree"]:visible').first().click()],
   ["异议待裁", "裁定异议", (p) => p.getByRole("button", { name: "维持" }).first().click()],
 ];

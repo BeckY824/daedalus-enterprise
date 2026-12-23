@@ -17,6 +17,13 @@ export const 加引用 = (原: string, 片段: string) => `关于「${片段}」
 /** 回答里有没有表格（markdown 以 | 开头的行） */
 export const 有表格 = (text: string) => /^\s*\|.*\|/m.test(text);
 
+/** 一格的字：引用编号（Markdown.tsx 的 .cite）画成了不带方括号的数字，先去掉再取，不然「¥12,800」加编号 2 会贴成「¥12,8002」。在副本上去，不动画面 */
+function 格字(格: HTMLElement): string {
+  const 副 = 格.cloneNode(true) as HTMLElement;
+  副.querySelectorAll(".cite").forEach((e) => e.remove());
+  return (副.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
 /**
  * 把这一轮回答里画出来的表格转成制表符分隔的文本（贴进 Excel / 表格软件就是一格一格的）。
  * 读画好的表格而不是重新切 markdown：切格（「|」在名字里）只在 Markdown.tsx 一处认。
@@ -27,17 +34,29 @@ export function 表格转文本(根: HTMLElement | null): string {
   return 表们
     .map((t) =>
       [...t.rows]
-        .map((r) => [...r.cells].map((c) => (c.innerText || c.textContent || "").replace(/\s+/g, " ").trim()).join("\t"))
+        .map((r) => [...r.cells].map((c) => 格字(c)).join("\t"))
         .join("\n"),
     )
     .join("\n\n");
 }
 
+/** 选区的字，不带引用编号：编号先藏起来取完马上放回（同一拍里，画面不闪）；不拆副本，段和格之间的空白才照旧 */
+function 选区字(根: HTMLElement, 选: Selection): string {
+  const 编号 = [...根.querySelectorAll<HTMLElement>(".cite")];
+  const 原 = 编号.map((e) => e.style.display);
+  编号.forEach((e) => { e.style.display = "none"; });
+  try {
+    return 选.toString();
+  } finally {
+    编号.forEach((e, i) => { e.style.display = 原[i]; });
+  }
+}
+
 /** 这一轮回答里选中的字（选区不在这一轮里 = 没选） */
 function 选中的字(根: HTMLElement | null): string {
   const 选 = typeof window !== "undefined" ? window.getSelection() : null;
-  const 字 = 选?.toString().replace(/\s+/g, " ").trim() ?? "";
-  if (!字 || !根 || !选 || 选.rangeCount === 0 || !根.contains(选.getRangeAt(0).commonAncestorContainer)) return "";
+  if (!根 || !选 || 选.rangeCount === 0 || !根.contains(选.getRangeAt(0).commonAncestorContainer)) return "";
+  const 字 = 选区字(根, 选).replace(/\s+/g, " ").trim();
   return 字.length > 120 ? `${字.slice(0, 120)}…` : 字;
 }
 
