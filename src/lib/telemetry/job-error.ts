@@ -106,13 +106,15 @@ export async function 盯夜扫任务<T>(任务: string, 做: () => Promise<T> |
 
 /**
  * 一遍夜扫的耗时汇总（短板 #10 前置）：钟每分钟一遍，每遍把各项 盯夜扫任务 的耗时收进来，收尾写一行 type=夜扫完成。
- * 不是每分钟都写：只在 起钟那遍 / 有项出错 / 整遍 ≥ 1 秒 时写（平时空转几毫秒的遍数不记，免得一天 1440 行）。
+ * 不是每分钟都写：只在 起钟那遍 / 有项出错 / 整遍 ≥ 1 秒 / 离上次写满 10 分钟 时写（平时空转几毫秒的遍数不记，免得一天 1440 行）。
+ * 满 10 分钟那行是给告警看的：没人用系统时也有记录证明还活着，「已恢复」才能及时发（T-0885）。
  * 只写运行记录文件，不进库、不推飞书；写失败吞掉。项名是我们写死的常量，不含客户数据。
  */
 export const 夜扫完成类 = "夜扫完成";
 export const 夜扫完成最短毫秒 = 1000;
+export const 夜扫完成最久不写毫秒 = 10 * 60_000;
 type 项耗时 = { 项: string; ms: number; 出错?: boolean };
-const 这一遍 = globalThis as unknown as { __crmNightlyRound?: { 起: number; 项们: 项耗时[] } };
+const 这一遍 = globalThis as unknown as { __crmNightlyRound?: { 起: number; 项们: 项耗时[] }; __crmNightlyWroteAt?: number };
 
 export function 夜扫完成行(起: number, 止: number, 项们: 项耗时[], 启动: boolean): 一行 {
   return {
@@ -148,7 +150,9 @@ export function 收夜扫一遍(启动: boolean, 现在 = Date.now()): void {
     这一遍.__crmNightlyRound = undefined;
     if (!r || !遥测开着()) return;
     const 总 = 现在 - r.起;
-    if (!启动 && 总 < 夜扫完成最短毫秒 && !r.项们.some((x) => x.出错)) return;
+    const 久没写 = 现在 - (这一遍.__crmNightlyWroteAt ?? 现在) >= 夜扫完成最久不写毫秒;
+    if (!启动 && 总 < 夜扫完成最短毫秒 && !久没写 && !r.项们.some((x) => x.出错)) return;
+    这一遍.__crmNightlyWroteAt = 现在;
     写一条(夜扫完成行(r.起, 现在, r.项们, 启动));
   } catch {
     /* 记录本身出错不碍事 */
@@ -166,6 +170,7 @@ function 记一项(项: string, ms: number, 出错: boolean) {
 /** 测试用 */
 export function 重置夜扫连败() {
   这一遍.__crmNightlyRound = undefined;
+  这一遍.__crmNightlyWroteAt = undefined;
   连败们.clear();
   跑成过.clear();
   标记.clear();

@@ -186,6 +186,25 @@ describe("夜扫完成写耗时记录（短板 #10 前置）", () => {
     expect(完成行()).toHaveLength(1);
   });
 
+  it("一直空转：每 10 分钟写 1 行（告警靠它知道系统还活着）；这期间因别的缘故写过就重新数", async () => {
+    启动夜扫(60_000);
+    await 夜扫在跑();
+    状态.全行 = [];
+    for (let i = 0; i < 9; i++) await 走一遍();
+    expect(完成行()).toHaveLength(0);
+    await 走一遍();
+    expect(完成行()).toHaveLength(1);
+    for (let i = 0; i < 5; i++) await 走一遍();
+    状态.抛.set("定时分配", new Error("x"));
+    await 走一遍();
+    状态.抛.clear();
+    expect(完成行()).toHaveLength(2);
+    for (let i = 0; i < 9; i++) await 走一遍();
+    expect(完成行()).toHaveLength(2);
+    await 走一遍();
+    expect(完成行()).toHaveLength(3);
+  });
+
   it("夜扫完成行 k 是 info，不是 err（告警 / 日报按 k=err 算报错）", async () => {
     启动夜扫(60_000);
     await 夜扫在跑();

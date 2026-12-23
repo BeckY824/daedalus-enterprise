@@ -21,7 +21,7 @@
  *   R5 夜扫任务（nightly.ts 那 15 项）同一项连续失败 ≥3 次 → 只发我方（记录由 lib/telemetry/job-error.ts 写，带连败次数 n，不带客户数据）
  *   R4 探活连续 2 次不通 → 只发我方（「服务挂了」不在客户群那 3 类里）
  * 去重 / 静默：同一条 60 分钟内只报一次；还在发生每满 60 分钟补一条；连续 30 分钟为 0 发「已恢复」（探活通了立即恢复）；
- * 全局每小时最多 6 条（心跳不算），超出的留到下一次；每天北京 09:00 起第一次运行发一条心跳（只发我方，带 24 小时摘要）。
+ * 全局每小时最多 6 条（心跳、肯定没送到的不算），超出的留到下一次；每天北京 09:00 起第一次运行发一条心跳（只发我方，带 24 小时摘要）。
  * 发送失败只写 stderr，不重试，退出码 0（不影响任何业务）。--dry：不发、不写状态，只把「将发什么」打印出来。
  * 消息里没有姓名、客户数据、号码（运行记录本来就没有，见 lib/telemetry/fields.ts）；时间：我方群北京 + 伦敦，客户群只写北京。
  * 读运行记录复用 scripts/telemetry-daily.mjs 的 读记录 / 汇总，部署时两个文件放同一目录。只用 node 自带模块。
@@ -86,6 +86,8 @@ function 读状态(目录) {
         ...s,
         alerts: 对象(s.alerts) ? Object.fromEntries(Object.entries(s.alerts).filter(([, v]) => 对象(v))) : {},
         sent: Array.isArray(s.sent) ? s.sent.filter((t) => typeof t === "number" && Number.isFinite(t)) : [],
+        疑: Array.isArray(s.疑) ? s.疑.filter((x) => 对象(x) && Number.isFinite(x.t) && Array.isArray(x.群)) : [],
+        试过: 对象(s.试过) ? Object.fromEntries(Object.entries(s.试过).filter(([, v]) => 对象(v))) : {},
         health: 对象(s.health) ? s.health : {},
         heartbeatDay: typeof s.heartbeatDay === "string" ? s.heartbeatDay : "",
       };
@@ -93,7 +95,7 @@ function 读状态(目录) {
   } catch {
     /* 没有或坏了：当新的 */
   }
-  return { alerts: {}, sent: [], health: {}, heartbeatDay: "" };
+  return { alerts: {}, sent: [], 疑: [], 试过: {}, health: {}, heartbeatDay: "" };
 }
 
 const 锁陈旧毫秒 = 10 * 60_000;
@@ -276,7 +278,13 @@ export function 签名(timestamp, secret) {
   return crypto.createHmac("sha256", `${timestamp}\n${secret}`).update("").digest("base64");
 }
 
-/** 发一条文本；失败（网络、非 2xx、飞书 code≠0）只写 stderr，不抛、不重试 */
+/** 连接都没建起来：对方肯定没收到 */
+const 没连上码 = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "ENETDOWN", "UND_ERR_CONNECT_TIMEOUT"]);
+
+/**
+ * 发一条文本；失败只写 stderr，不抛、不重试。
+ * 返回 true = 送到；false = 肯定没送到（非 2xx、飞书 code≠0、连不上）；null = 说不清对方收没收到（超时、504、中途断开）
+ */
 export async function 发(取, 地址, 密钥, 文本, 现在, 谁) {
   try {
     const body = { msg_type: "text", content: { text: 文本 } };
@@ -294,12 +302,12 @@ export async function 发(取, 地址, 密钥, 文本, 现在, 谁) {
     }
     if (!r.ok || (j && typeof j.code === "number" && j.code !== 0)) {
       console.error(`[ent-alert] 发往${谁}失败：HTTP ${r.status}${j && j.code ? ` code ${j.code}` : ""}`);
-      return false;
+      return r.status === 504 ? null : false;
     }
     return true;
   } catch (e) {
     console.error(`[ent-alert] 发往${谁}失败：${e && e.name ? e.name : "Error"}`);
-    return false;
+    return 没连上码.has(e?.cause?.code ?? e?.code) ? false : null;
   }
 }
 
@@ -509,23 +517,38 @@ async function 运行内(选项) {
     }
   } else if (!无效串 && 状态.cfgWarnAt && !dry) delete 状态.cfgWarnAt;
 
-  // 每小时上限
-  状态.sent = (状态.sent ?? []).filter((t) => t > 现在 - 3600_000);
-  const 余 = Math.max(0, 每小时上限 - 状态.sent.length);
+  // 每小时上限（T-0885）：
+  //   sent = 送到了的；疑 = 说不清收没收到的、只补一个群的，两样合计最多占一半；肯定没送到的不占
+  //   试过 = 哪条告警往哪个群发过、说不清收没收到：再发要等「疑」有空位，不然每 2 分钟刷一条
+  const 一小时内 = (t) => t > 现在 - 3600_000;
+  状态.sent = 状态.sent.filter(一小时内);
+  状态.疑 = 状态.疑.filter((x) => 一小时内(x.t));
+  for (const [键, 群] of Object.entries(状态.试过)) {
+    for (const [名, t] of Object.entries(群)) if (!一小时内(t)) delete 群[名];
+    if (!Object.keys(群).length) delete 状态.试过[键];
+  }
+  const 一半 = 每小时上限 / 2;
+  const 满了 = () => 状态.sent.length + Math.min(一半, 状态.疑.length) >= 每小时上限;
+  const 疑满了 = () => 状态.疑.length >= 一半;
+  // 这个群这一小时已有 6 条说不清的：先不往它发（可能都收到了），别的群照发
+  const 群歇着 = (名) => 状态.疑.filter((x) => x.群.includes(名)).length >= 每小时上限;
   // 同优先里发客户群的排前面，上限满了也不让客户那 3 类被我方的个案 / 心跳类挤掉（审查 s1 可改 6）
-  待发.sort((a, b) => a.优先 - b.优先 || Number(b.客户) - Number(a.客户));
+  // 只补一个群的排在新告警后面
+  待发.sort((a, b) => a.优先 - b.优先 || Number(!!a.只) - Number(!!b.只) || Number(b.客户) - Number(a.客户));
   // 探活类（R4：服务挂了 / 仍不通 / 恢复）不计入、也不受每小时上限，否则前几轮报错类用满后「服务挂了」要晚最多 60 分钟（审查 s2b 必改 3）
   const 探活项 = 待发.filter((x) => x.探活);
   const 常规项 = 待发.filter((x) => !x.探活);
-  // 只补一个群的重发最多用到一半：一个群长期发不出，不能把另一个群的新告警挤掉
-  let 剩 = 余;
-  const 发得了 = 常规项.filter((x) => 剩 > (x.只 ? 每小时上限 / 2 : 0) && 剩-- > 0);
-  const 本次 = [...探活项, ...发得了];
-  if (常规项.length > 发得了.length) console.error(`[ent-alert] 每小时上限 ${每小时上限} 条，本次 ${常规项.length - 发得了.length} 条留到下次`);
+  let 留下 = 0;
 
   const 发出 = [...发出提醒];
-  for (const 项 of 本次) {
+  for (const 项 of [...探活项, ...常规项]) {
+    if (!项.探活 && (满了() || (项.只 && 疑满了()))) {
+      留下++;
+      continue;
+    }
     if (dry) {
+      if (项.只) 状态.疑.push({ t: 现在, 群: [] });
+      else if (!项.探活) 状态.sent.push(现在);
       发出.push({ 内容: 项.内容, 客户: 项.客户 });
       输出(`--- 将发${项.客户 ? "：我方 + 客户群" : "：仅我方"} ---\n${项.内容}`);
       if (项.客户) 输出(`--- 客户群实际文本 ---\n${客户群文本(项.内容, 艾特.有效)}`);
@@ -535,10 +558,29 @@ async function 运行内(选项) {
       配置.ALERT_WEBHOOK_OURS && { 名: "我方群", 送: () => 发(取, 配置.ALERT_WEBHOOK_OURS, 配置.ALERT_SECRET_OURS, 项.内容, 现在, "我方群") },
       项.客户 && 配置.ALERT_WEBHOOK_EVEN && { 名: "客户群", 送: () => 发(取, 配置.ALERT_WEBHOOK_EVEN, 配置.ALERT_SECRET_EVEN, 客户群文本(项.内容, 艾特.有效), 现在, "客户群") },
     ].filter((g) => g && (!项.只 || 项.只.includes(g.名)));
-    // 发之前就记一次：失败的也算（超时那种对方可能其实收到了），重发不会每 2 分钟刷屏
-    if (!项.探活) 状态.sent.push(现在);
-    const 欠 = [];
-    for (const g of 群们) if (!(await g.送())) 欠.push(g.名);
+    const 试键 = `${项.恢复 ? "恢复 " : ""}${项.键}`;
+    const 先不发 = (名) => !项.探活 && (群歇着(名) || (!!状态.试过[试键]?.[名] && 疑满了()));
+    const 要发 = 群们.filter((g) => !先不发(g.名));
+    if (群们.length && !要发.length) {
+      留下++;
+      continue;
+    }
+    const 欠 = 群们.filter((g) => !要发.includes(g)).map((g) => g.名);
+    const 说不清 = [];
+    for (const g of 要发) {
+      const 果 = await g.送();
+      if (!果) 欠.push(g.名);
+      if (项.探活) continue;
+      if (果 === null) {
+        说不清.push(g.名);
+        (状态.试过[试键] ??= {})[g.名] = 现在;
+      } else if (果) delete 状态.试过[试键]?.[g.名];
+    }
+    if (!项.探活) {
+      const 送到 = !群们.length || 欠.length < 群们.length;
+      if (送到 && !项.只) 状态.sent.push(现在);
+      else if (送到 || 说不清.length) 状态.疑.push({ t: 现在, 群: 说不清 });
+    }
     // 一个群都没发出去：不记已报 / 已恢复，下一轮再发；只差一个群的记着，下一轮只补那个群
     if (群们.length && 欠.length === 群们.length) continue;
     const 旧条 = 状态.alerts[项.键];
@@ -550,6 +592,8 @@ async function 运行内(选项) {
       else delete 状态.alerts[项.键].欠;
     }
   }
+
+  if (留下) console.error(`[ent-alert] 每小时上限 ${每小时上限} 条，本次 ${留下} 条留到下次`);
 
   for (const [键, 条] of Object.entries(状态.alerts)) if (键.startsWith("R5:") && 读到了) 条.末错 = 夜扫末错(键, 条);
 

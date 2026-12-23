@@ -57,6 +57,7 @@ import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "./history-types";
 import { 步叫法, 痕备注, 节点理由显示 } from "@/lib/project/lead-verify-words";
+import { 培育计划头 } from "@/lib/project/lead-verify-reopen";
 
 /** 首页对话（AI）新建线索时首条沟通的开头（dashboard/apply.ts 建成项目 写的那句）：客户建档入口认「AI 建档」靠它 */
 export const AI建档首条开头 = "在首页对话里新建的线索";
@@ -563,7 +564,7 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
       at: v.at, id: v.id, 人: [v.userId],
       做: (叫) => ({
         id: v.id, at: v.at.toISOString(), 标: "线索验证", 文: `${步叫法[v.step] ?? v.step}：${v.verdict}`, 谁: 叫(v.userId) ?? "已不在的成员",
-        因: [...(v.reason ? [`无效原因：${v.reason}`] : []), ...(v.note ? [`说明：${痕备注(v)}`] : [])],
+        因: [...(v.reason ? [`无效原因：${v.reason}`] : []), ...(v.note ? [v.note.startsWith(培育计划头) ? v.note : `说明：${痕备注(v)}`] : [])],
       }),
     })),
     ...开票.map((a): 原 => ({

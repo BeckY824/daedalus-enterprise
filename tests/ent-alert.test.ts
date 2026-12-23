@@ -63,6 +63,8 @@ const 配探活 = () => fs.appendFileSync(path.join(目录, ".alert-env"), "\nAL
 const 跑 = (现在 = T0, 选项: Record<string, unknown> = {}) => 运行({ 目录, 现在, 取: 假取, 输出: () => {}, ...选项 }) as Promise<{ 发出: { 内容: string; 客户: boolean }[] }>;
 const 发往 = (url: string) => 调用们.filter((c) => c.url === url);
 const 文本 = (c: 调用) => c.body.content.text;
+/** 8 秒没回：不知道对方收没收到 */
+const 超时 = () => Object.assign(new Error("timeout"), { name: "TimeoutError" });
 
 describe("规则", () => {
   it("R1：同类 5 次 + 不止 1 人 → 我方 + 客户群；4 次不报", async () => {
@@ -805,7 +807,7 @@ describe("没数据不当恢复、没发出去不记已报（T-0885）", () => {
   it("客户群长期发不出：重发计入每小时上限且不占满；我方群满 60 分钟照收「仍在发生」，别的新告警照发", async () => {
     let 试客户 = 0;
     const 取 = (async (url: string, init?: { body?: string }) => {
-      if (String(url) === EVEN) return 试客户++, { ok: false, status: 500, json: async () => ({}) };
+      if (String(url) === EVEN) { 试客户++; throw 超时(); }
       return 假取(url, init as RequestInit);
     }) as unknown as typeof fetch;
     for (let m = 0; m <= 62; m += 2) {
@@ -819,11 +821,62 @@ describe("没数据不当恢复、没发出去不记已报（T-0885）", () => {
     expect(我方.filter((t) => t.includes("仍在发生") && t.includes("customers"))).toHaveLength(1);
   });
 
-  it("全都发不出（对方可能其实收到了）：一小时最多试 6 次", async () => {
+  const 连败 = (m: number, 名 = "样例") => 记(1, 1 - m, { type: "夜扫任务出错", route: `夜扫/${名}`, n: 3 }, [undefined]);
+  it("全都超时（对方可能其实收到了）：同一条一小时最多试 3 次；明确拒收的不占数，恢复了当轮就收到", async () => {
     fs.writeFileSync(path.join(目录, ".alert-env"), `ALERT_WEBHOOK_OURS=${OURS}\n`);
-    发送模式 = "http500";
-    for (let m = 0; m < 40; m += 2) { 记(6, 1 - m); await 跑(T0 + m * 分); }
-    expect(发往(OURS)).toHaveLength(6);
+    let 试 = 0;
+    const 取 = (async () => { 试++; throw 超时(); }) as unknown as typeof fetch;
+    for (let m = 0; m < 40; m += 2) { 连败(m); await 跑(T0 + m * 分, { 取 }); }
+    expect(试).toBe(3);
+
+    目录 = path.join(根, `d${++序}`);
+    fs.mkdirSync(path.join(目录, "telemetry"), { recursive: true });
+    fs.writeFileSync(path.join(目录, ".alert-env"), `ALERT_WEBHOOK_OURS=${OURS}\n`);
+    for (const 模式 of ["http500", "code", "refused"] as const) {
+      const 坏取 = (async (url: string, init?: { body?: string }) => {
+        if (模式 === "refused") throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } });
+        发送模式 = 模式;
+        return 假取(url, init as RequestInit);
+      }) as unknown as typeof fetch;
+      const 起 = { http500: 0, code: 14, refused: 28 }[模式];
+      for (let m = 起; m < 起 + 14; m += 2) { 连败(m); await 跑(T0 + m * 分, { 取: 坏取 }); }
+    }
+    发送模式 = "ok";
+    连败(42);
+    expect((await 跑(T0 + 42 * 分)).发出).toHaveLength(1);
+  });
+
+  it.each([["拒收", false], ["超时", true]] as const)("我方群坏（%s）12 分钟后新来一条客户类告警：客户群当轮收到", async (_, 是超时) => {
+    let 我方坏 = true;
+    const 取 = (async (url: string, init?: { body?: string }) => {
+      if (String(url) !== OURS || !我方坏) return 假取(url, init as RequestInit);
+      if (是超时) throw 超时();
+      return { ok: false, status: 500, json: async () => ({}) };
+    }) as unknown as typeof fetch;
+    for (let m = 0; m < 12; m += 2) { 连败(m); 连败(m, "样例二"); await 跑(T0 + m * 分, { 取 }); }
+    expect(发往(EVEN)).toHaveLength(0);
+    记(6, 1 - 12);
+    await 跑(T0 + 12 * 分, { 取 });
+    expect(发往(EVEN)).toHaveLength(1);
+    // 我方群好了：新来的我方告警当轮收到
+    我方坏 = false;
+    连败(14, "新来的");
+    await 跑(T0 + 14 * 分, { 取 });
+    expect(发往(OURS).map(文本).filter((t) => t.includes("新来的"))).toHaveLength(1);
+  });
+
+  it("我方群反复超时、我方告警一条接一条：我方一小时最多试 6 次，客户群照收新告警", async () => {
+    let 试我方 = 0;
+    const 取 = (async (url: string, init?: { body?: string }) => {
+      if (String(url) === OURS) { 试我方++; throw 超时(); }
+      return 假取(url, init as RequestInit);
+    }) as unknown as typeof fetch;
+    for (let m = 0; m < 30; m += 2) { 连败(m, `样例${m}`); await 跑(T0 + m * 分, { 取 }); }
+    expect(试我方).toBe(6);
+    记(6, 1 - 30);
+    await 跑(T0 + 30 * 分, { 取 });
+    expect(发往(EVEN)).toHaveLength(1);
+    expect(试我方).toBe(6);
   });
 
   it("只有客户群没发出去：下一轮只补客户群，我方不重复；恢复没发出去也再发", async () => {
