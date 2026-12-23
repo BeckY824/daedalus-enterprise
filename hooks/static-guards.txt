@@ -71,3 +71,12 @@ tests/personal-export.test.ts
 tests/file-size-cap.test.ts
 tests/ent-settle-ui-names.test.ts
 tests/ent-settle-base.test.ts
+tests/css-duplicate-selectors.test.ts
+tests/css-import-page-only-guard.test.ts
+tests/css-inline-guard.test.ts
+tests/css-members-follow-split.test.ts
+tests/css-mix-important-cap.test.ts
+tests/css-onsite-status-wrap.test.ts
+tests/css-pd-cm-pending-wrap.test.ts
+tests/css-tri-recycle-width.test.ts
+tests/css-type-motion-cap.test.ts
