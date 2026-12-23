@@ -22,6 +22,8 @@ export function 放不下重排<C extends 摆的列>(列们: C[], 框宽: number
   const 不钉 = 列们.map((c) => (c.fixed === "right" || c.fixed === "end" ? { ...c, fixed: undefined } : c));
   const 挪 = 不钉.filter((c) => c.放不下靠前), 剩 = 不钉.filter((c) => !c.放不下靠前);
   const 后 = Math.max(0, 剩.findIndex((c) => 键(c) === 挪[0].放不下靠前));
-  if (剩[后]?.fixed && typeof 挪[0].width === "number") 挪[0] = { ...挪[0], width: 挪[0].width + 让渐隐 };
+  const 首 = 挪[0];
+  // 最小宽 一起加：DataList 重排完才收窄，加的这一截由别的列让出来，不把表撑出横滚
+  if (剩[后]?.fixed && typeof 首.width === "number") 挪[0] = { ...首, width: 首.width + 让渐隐, ...(typeof 首.最小宽 === "number" ? { 最小宽: 首.最小宽 + 让渐隐 } : {}) };
   return [...剩.slice(0, 后 + 1), ...挪, ...剩.slice(后 + 1)];
 }

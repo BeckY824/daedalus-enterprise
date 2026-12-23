@@ -92,7 +92,7 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = await page.locator("thead th").allInnerTexts();
       const 名位 = 头.findIndex((t) => t.trim() === "客户");
-      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(w === 1024 || 头[名位 + 2].trim() === "最近跟进" ? ["客户", "编号", "最近跟进", "操作"] : ["客户", "编号", "当前节点", "项目数"]); // 1024 放不下，「最近跟进」和操作挪到编号后面（T-0909）
+      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(w <= 1280 ? ["客户", "编号", "最近跟进", "操作"] : ["客户", "编号", "当前节点", "项目数"]); // 这条藏了联系电话、摆着项目数：1024 / 1280 放不下，「最近跟进」和操作挪到编号后面；1366 起放得下（T-0909）
       // 客户编号（11-17 客户抬头 PR-1）：默认显示（可收起）、紧跟客户名；NO. + 5 位、过了 99999 的 6 位都一行放全不截；还没编号的写短号
       const 号 = await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].map((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td);
@@ -150,7 +150,7 @@ it("三态开着：回收状态列紧跟当前节点（项目数默认收起）�
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = (await page.locator("thead th").allInnerTexts()).map((t) => t.trim());
       const 名位 = 头.indexOf("客户");
-      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(w === 1024 || 头[名位 + 2].trim() === "最近跟进" ? ["客户", "编号", "最近跟进", "操作", "当前节点"] : ["客户", "编号", "当前节点", "回收状态", "客户状态"]); // 1024 放不下，「最近跟进」挪到编号后面（T-0909）
+      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(w <= 1280 ? ["客户", "编号", "最近跟进", "操作", "当前节点"] : ["客户", "编号", "当前节点", "回收状态", "客户状态"]); // 这条藏了联系电话：1024 / 1280 放不下，「最近跟进」和操作挪到编号后面；1366 放得下（T-0909）
       // 三态开着列收窄了，编号照样一行放全（含 6 位的 NO.123456）
       expect(await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].every((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td), r = document.createRange(); r.selectNodeContents(td);
@@ -1440,7 +1440,9 @@ for (const w of [1024, 1280, 1366, 1440, 1536]) for (const 三态 of [true, fals
       const 前 = await 列序(page);
       await 换(true); const 中 = await 列序(page);
       await 换(false); const 后 = await 列序(page);
-      console.log("T-0909 列序", w, 三态, 前.join(" "));
+      const 中段 = ["联系电话", "当前节点", ...(三态 ? ["回收状态"] : w === 1024 ? ["项目数"] : []), "客户状态", ...(!三态 && w === 1024 ? ["预计签约"] : []), "级别", "国家", "负责人"];
+      const 挪 = w < 1440 || (w === 1440 && 三态); // 1440 三态开挪、关不挪；1536 都不挪
+      expect(前, 挪 ? "挪到编号后面" : "照旧排最后").toEqual(挪 ? ["客户", "编号", "最近跟进", "操作", ...中段] : ["客户", "编号", ...中段, "最近跟进", "操作"]);
       expect(中, "有公海行").toEqual(前);
       expect(后, "又没有公海行").toEqual(前);
       expect(errors).toEqual([]);
@@ -1464,6 +1466,27 @@ it("T-0909 首次打开：表头从第一帧起就是挪好的次序", async () 
     const 见 = await page.evaluate(() => (window as unknown as { __见: string[] }).__见);
     expect(见).toHaveLength(1);
     expect(见[0]).toContain("customerNo lastFollowAt action");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 挪来的列加宽（让渐隐）要算进收窄：先收窄再加宽会把表撑出 26 的横滚，最右的「负责人」被切
+it("T-0909 1280 藏编号、无公海行：表不撑出框，最右「负责人」整格看得见", async () => {
+  const errors: string[] = [], page = await 新列表页(1280, errors);
+  try {
+    await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+    await 开列表(page, { 三态: true, 存: ["-customerNo"] });
+    await 等排版定(page);
+    const 量 = await page.evaluate(() => {
+      const 框 = document.querySelector(".ant-table-content") as HTMLElement, 右 = 框.getBoundingClientRect().right;
+      const 格们 = [...框.querySelectorAll<HTMLElement>(":is(th, td).dl-col-salesOwnerName")];
+      return { 内宽: 框.scrollWidth, 框宽: 框.clientWidth, 格数: 格们.length, 出: Math.round(Math.max(...格们.map((c) => c.getBoundingClientRect().right - 右))) };
+    });
+    expect((await 列序(page)).slice(0, 3)).toEqual(["客户", "最近跟进", "操作"]);
+    expect((await 列序(page)).at(-1)).toBe("负责人");
+    expect(量.内宽, JSON.stringify(量)).toBeLessThanOrEqual(量.框宽 + 1);
+    expect(量.格数).toBeGreaterThan(1);
+    expect(量.出, "负责人整格在框里").toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

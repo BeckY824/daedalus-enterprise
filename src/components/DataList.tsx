@@ -607,18 +607,18 @@ export default function DataList<T extends { id: string }>({
   }, [缩着查询, 有靠前, 手机, 空库, 加载中]);
   const 显示的列 = useMemo(() => {
     const 收的 = (c: (typeof 显示的列0)[number]) => 被收中 && !!c.默认态按宽收;
-    const 排 = (列们: typeof 显示的列0) => 放不下重排(列们, 手机 ? null : 框宽, 缩着查询, (c) => !收的(c) && (!c.responsive || c.responsive.some((bp) => 屏[bp])));
-    if (!缩着查询 || 框宽 === null || 手机) return 排(显示的列0);
+    const 在 = (c: (typeof 显示的列0)[number]) => !收的(c) && (!c.responsive || c.responsive.some((bp) => 屏[bp]));
+    const 列们 = 放不下重排(显示的列0, 手机 ? null : 框宽, 缩着查询, 在); // 先重排再收窄：挪来的列加宽的那一截也算进去
+    if (!缩着查询 || 框宽 === null || 手机) return 列们;
     const 宽的 = (c: (typeof 显示的列0)[number]) => (typeof c.width === "number" ? c.width : 120);
-    const 在的 = 显示的列0.filter((c) => !收的(c) && (!c.responsive || c.responsive.some((bp) => 屏[bp])));
-    const 需 = 在的.reduce((a, c) => a + 宽的(c), 0) + (批量 ? 32 : 0);
-    const 缺 = 需 - 框宽;
-    if (缺 <= 0) return 排(显示的列0);
+    const 在的 = 列们.filter(在);
+    const 缺 = 在的.reduce((a, c) => a + 宽的(c), 0) + (批量 ? 32 : 0) - 框宽;
+    if (缺 <= 0) return 列们;
     const 余 = (c: (typeof 显示的列0)[number]) => (typeof c.最小宽 === "number" && typeof c.width === "number" ? Math.max(0, c.width - c.最小宽) : 0);
     const 总余 = 在的.reduce((a, c) => a + 余(c), 0);
-    if (总余 <= 0) return 排(显示的列0);
+    if (总余 <= 0) return 列们;
     const 比 = Math.min(1, 缺 / 总余);
-    return 排(显示的列0.map((c) => (!收的(c) && 余(c) > 0 ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c)));
+    return 列们.map((c) => (!收的(c) && 余(c) > 0 ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
   }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 批量, 屏]);
   /*
     补宽列：量表头。表格坐标 = 相对 <table> 左沿（横滚了也一样）；钉住的操作列左沿 = 框宽 − 右钉住各格宽。
