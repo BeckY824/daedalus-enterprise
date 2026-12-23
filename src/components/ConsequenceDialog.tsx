@@ -146,7 +146,7 @@ export default function ConsequenceDialog({
       onCancel={取消}
       title={题}
       width={宽}
-      maskClosable={!忙}
+      mask={{ closable: !忙 }}
       keyboard={!忙}
       closable={false}
       destroyOnHidden

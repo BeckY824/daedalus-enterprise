@@ -151,16 +151,23 @@ describe("② 公海里的项目", () => {
 
 describe("各入口接了同一处判断（读源码）", () => {
   const 读 = (p: string) => readFileSync(p, "utf8");
-  it("详情、列表、客户页、历史变更、首页 AI、复盘卡、报表签约额都引 amount-mask", () => {
+  it("详情、列表、历史变更、首页 AI、复盘卡、报表签约额都引 amount-mask", () => {
     for (const p of [
       "src/app/(app)/projects/[id]/load.ts",
       "src/lib/project/list.ts",
-      "src/app/(app)/customers/[id]/page.tsx",
       "src/app/(app)/customers/[id]/history-data.ts",
       "src/lib/agent/tools.ts",
       "src/lib/project/review-card.ts",
       "src/lib/report-run.ts",
     ]) expect(读(p), p).toContain("amount-mask");
+  });
+  it("客户页：遮罩在同目录 tab-money.ts 里算，page.tsx 把 能看钱的页签ids 交给 清看不到项目的金额", () => {
+    const 算 = 读("src/app/(app)/customers/[id]/tab-money.ts");
+    expect(算).toMatch(/import \{[^}]*金额遮的项目ids[^}]*\} from "@\/lib\/project\/amount-mask"/);
+    expect(算).toMatch(/await 金额遮的项目ids\(me, ids\)/);
+    const 页 = 读("src/app/(app)/customers/[id]/page.tsx");
+    expect(页).toMatch(/import \{[^}]*能看钱的页签ids[^}]*\} from "\.\/tab-money"/);
+    expect(页).toMatch(/项目们=\{清看不到项目的金额\(项目们, await 能看钱的页签ids\(me, /);
   });
   it("列表界面金额格、看板卡片、aria 都认 金额遮", () => {
     const v = 读("src/app/(app)/projects/ProjectsView.tsx");
