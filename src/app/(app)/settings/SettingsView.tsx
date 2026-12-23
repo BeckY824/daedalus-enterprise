@@ -340,7 +340,11 @@ export default function SettingsView({
   /** 左目录亮哪项：滚动时跟着变；没动过就是 ?tab= 指的那段，再没有就是本组第一段 */
   const 当前 = 高亮 && 本组段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们, 身份 === "系统管理员")?.段 && 本组段.some((x) => x.key === 落点(写明的栏, 段们, 身份 === "系统管理员")?.段) ? 落点(写明的栏, 段们, 身份 === "系统管理员")!.段! : 本组段[0]?.key);
   const 定时们 = useRef<number[]>([]);
-  useEffect(() => () => 定时们.current.forEach((t) => window.clearTimeout(t)), []);
+  useEffect(() => {
+    const 人动了 = () => { 锁到.current = Math.min(锁到.current, Date.now() + 100); }, 动 = ["wheel", "touchmove", "pointerdown", "keydown"];
+    动.forEach((t) => window.addEventListener(t, 人动了, { capture: true, passive: true }));
+    return () => { 动.forEach((t) => window.removeEventListener(t, 人动了, true)); 定时们.current.forEach((t) => window.clearTimeout(t)); };
+  }, []);
 
   /**
    * 滚到某一段。点目录用平滑滚（减弱动态时瞬移）；?tab= 进页、搜索直达用瞬移。
@@ -352,7 +356,7 @@ export default function SettingsView({
     set强挂((m) => (m.has(key) ? m : new Set(m).add(key)));
     set选组(段组(key));
     set高亮(key);
-    锁到.current = Date.now() + 1000;
+    锁到.current = Date.now() + (o.平滑 ? 1000 : 5000); // 地址指过来的（含后退回来）：内容晚撑开、浏览器还原滚动会把页面带偏，5 秒内没人动过就不让高亮跟着跑
     我写的栏.current = key;
     // B5：保留 ?as= 等其他参数；点到具体某一项时地址带 #<set-id>，没有就清掉旧的 #
     const 参 = new URLSearchParams(window.location.search);
@@ -383,7 +387,7 @@ export default function SettingsView({
     window.requestAnimationFrame(() => {
       对齐(o.平滑 ? 滚法() : "instant");
       if (o.平滑) 隔(900, () => 对齐("instant"));
-      else [100, 400, 900].forEach((t) => 隔(t, () => 对齐("instant")));
+      else { [100, 400, 900].forEach((t) => 隔(t, () => 对齐("instant"))); if (!o.锚 && !o.词) [2000, 4000].forEach((t) => 隔(t, () => { if (Date.now() < 锁到.current) 对齐("instant"); })); }
       const 锚 = o.锚;
       if (锚 && !锚.startsWith("seg.")) {
         let 次 = 0;
@@ -424,9 +428,7 @@ export default function SettingsView({
   /** 真跳了返回 true；被离开提示拦下返回 false */
   function 去(key: string, o: Parameters<typeof 跳到>[1] = {}): boolean {
     if (段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return false; }
-    set待跳(null);
-    set待去(null);
-    跳到(key, o);
+    set待跳(null); set待去(null); 跳到(key, o);
     return true;
   }
 
@@ -444,9 +446,7 @@ export default function SettingsView({
       let u: URL;
       try { u = new URL(a.href, window.location.href); } catch { return; }
       if (u.origin !== window.location.origin || u.pathname === window.location.pathname) return;
-      e.preventDefault();
-      e.stopPropagation();
-      set待跳(null);
+      e.preventDefault(); e.stopPropagation(); set待跳(null);
       set待去(u.pathname + u.search + u.hash); 拦左栏(a);
     };
     document.addEventListener("click", 拦, true);
@@ -455,8 +455,7 @@ export default function SettingsView({
 
   /** 「去保存」：留在本组，滚到真正脏的那张卡（useDirtyMark 标的 data-dirty-key），没标到才退回第一张还能点保存的卡；并高亮 */
   function 去保存() {
-    set待跳(null);
-    set待去(null);
+    set待跳(null); set待去(null);
     let 卡: HTMLElement | undefined;
     for (const k of 脏键们()) {
       卡 = document.querySelector<HTMLElement>(`[data-dirty-key="${k}"]`) ?? undefined;
@@ -650,7 +649,7 @@ export default function SettingsView({
               /*
                 点目录只在页内滚动，地址栏用原生 history 而不是 router 的 replace：这一页是 force-dynamic 的服务端组件，
                 router.replace 改个 ?tab= 会让 Next 把整页重新向服务端要一遍——200 条操作日志、
-                成员、AI 配置，桌面端还要去云端问一次余额。切个页签卡半秒，就是这么来的
+                成员、AI 配置，桌面端还要去云端问一次余额。切个页签卡半秒，就是这么来的（停 1 秒后 PageFreshness 在后台对齐一次，不挡切栏）
                 （2026-09-17 用户在真机上感觉到「偶尔卡卡的」）。Next 会把原生 pushState/replaceState
                 同步进 useSearchParams，所以下面读 tab 的那行照旧生效，刷新、回退也照旧对得上。
               */

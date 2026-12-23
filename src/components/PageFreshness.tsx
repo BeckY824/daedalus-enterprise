@@ -16,11 +16,12 @@
  *   4. 弹层开着、输入框有焦点、有未提交录入、有请求没回完（swap-guard 现在忙）：不刷，每 5 秒再看一次，最多等 2 分钟，
  *      等不到就放弃这次（人下次切页时还会再判）。
  *   5. 刷之前地址和 Next 的树对不上（设置页点栏目只改地址）：先不滚动地对齐一次再刷，不然刷完跳回页顶（T-0932，lib/page-fresh 的 建对齐刷）。
+ *   6. 地址改了、Next 的树没跟上：停 1 秒就在后台先对齐，保存（server action 重取、卡片自己的 refresh）时树已对上，不跳顶。
  * 问版本失败（非 2xx、不是 JSON、抛错）走 60 秒兜底，不当成没变，也不报错。在飞按页面键记（A 页的请求没回时切到 B 页，B 照样查）。
  */
 import { useEffect, useRef, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { 版本地址, 认页面, 页面键, 数据失效事件, 该后台刷新, 该兜底刷新, 该合并跳过, 该走兜底, 清旧记录, 取渲染版, 缓存秒, 取导航取, 建空了刷, 装取数记录, 地址歪了, 建对齐刷 } from "@/lib/page-fresh";
+import { 版本地址, 认页面, 页面键, 数据失效事件, 该后台刷新, 该兜底刷新, 该合并跳过, 该走兜底, 清旧记录, 取渲染版, 缓存秒, 取导航取, 建空了刷, 装取数记录, 地址歪了, 建对齐刷, 建先对齐 } from "@/lib/page-fresh";
 import { 现在忙 } from "@/lib/swap-guard";
 
 const 重试毫秒 = 5000;
@@ -60,6 +61,20 @@ export default function PageFreshness() {
     });
     if (!对齐中) 对齐刷.current.齐完();
   }, [对齐中]);
+
+  const 先对齐 = useRef<ReturnType<typeof 建先对齐> | null>(null);
+  useEffect(() => {
+    const 器 = (先对齐.current ??= 建先对齐({
+      歪: () => 地址歪了(window.history.state, 认的查询.current),
+      忙: () => 现在忙(),
+      现址: () => `${window.location.pathname}${window.location.search}${window.location.hash}`,
+      换: (址) => 开始对齐(() => 路由.current.replace(址, { scroll: false })),
+      设钟: (f, 毫秒) => window.setTimeout(f, 毫秒),
+      清钟: (id) => window.clearTimeout(id),
+    }));
+    if (!对齐中) 器.起();
+    return () => 器.停();
+  }, [路径, 查询, 对齐中]);
 
   /** 能刷就刷，忙就隔 5 秒再看，最多等 2 分钟（调度在 lib/page-fresh 的 建空了刷：排队中的强刷不被带键兜底覆盖） */
   const 空了刷 = useRef<(起: number, 页记键?: string) => void>(() => {});

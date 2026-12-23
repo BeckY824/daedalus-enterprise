@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import fs from "node:fs";
 import Module, { createRequire } from "node:module";
-import { 地址歪了, 建对齐刷, 建空了刷, 该兜底刷新 } from "@/lib/page-fresh";
+import { 地址歪了, 建先对齐, 建对齐刷, 建空了刷, 该兜底刷新 } from "@/lib/page-fresh";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const O = "http://set.test";
@@ -18,6 +18,7 @@ const 原载 = (Module as any)._load;
 let N: any;
 let 重试: any[] = [];
 let 请求: string[] = [];
+let 动作查询 = "";
 
 const 树 = (rsc: string) => ({
   t: { s: "", h: 0, d: { r: "根", p: true, v: null }, c: new Map([["children", { s: "settings", d: { r: "层", p: true, v: null }, c: new Map([["children", { s: "__PAGE__", d: { r: rsc, p: true, v: null } }]]) }]]) },
@@ -26,7 +27,7 @@ const 树 = (rsc: string) => ({
 
 beforeAll(() => {
   const g = globalThis as any;
-  for (const [k, v] of Object.entries({ location: new URL(`${O}/settings?tab=profile`), window: g, document: {}, history: { state: null }, addEventListener: () => {} })) {
+  for (const [k, v] of Object.entries({ location: new URL(`${O}/settings?tab=profile`), window: g, document: { documentElement: { dataset: {}, removeAttribute() {} } }, history: { state: null }, addEventListener: () => {} })) {
     原全局[k] = Object.getOwnPropertyDescriptor(g, k);
     Object.defineProperty(g, k, { value: v, configurable: true, writable: true });
   }
@@ -44,6 +45,13 @@ beforeAll(() => {
         processFetch() {},
       };
     }
+    // 保存 = server action：服务端 revalidatePath 后，把当前地址的新页随结果一起带回来
+    if (/react-server-dom-webpack\/client/.test(id)) {
+      return { createTemporaryReferenceSet: () => ({}), encodeReply: async () => "", createFromFetch: async () => { const q = 动作查询; return { a: { ok: true }, t: 树(`存后${q}`), q, i: false, b: undefined }; } };
+    }
+    if (/\/fetch$/.test(id) && !id.startsWith("next/")) {
+      return { fetch: async (地: string) => { 动作查询 = new URL(地, O).search; return { status: 200, headers: new Headers({ "content-type": "text/x-component", "x-action-revalidated": "1" }) }; } };
+    }
     if (/use-action-queue$/.test(id)) return { dispatchAppRouterAction: (a: unknown) => 重试.push(a), dispatchGestureState() {} };
     return 原载.call(this, id, ...余);
   };
@@ -51,6 +59,7 @@ beforeAll(() => {
     ...取(`${R}router-reducer/create-initial-router-state.js`),
     ...取(`${R}router-reducer/reducers/restore-reducer.js`),
     ...取(`${R}router-reducer/reducers/refresh-reducer.js`),
+    ...取(`${R}router-reducer/reducers/server-action-reducer.js`),
     ...取(`${R}router-reducer/reducers/server-patch-reducer.js`),
     ...取(`${R}router-reducer/router-reducer-types.js`),
     navigate: 取(`${R}app-router-state.js`).navigate,
@@ -89,6 +98,11 @@ function 开页() {
     点: (栏: string) => { s = N.restoreReducer(s, { url: new URL(`${O}/settings?tab=${栏}`), historyState: { tree: s.tree, renderedSearch: s.renderedSearch } }); },
     换: async (h: string) => { s = await N.navigate(s, new URL(h, O), 址(), s.renderedSearch, s.root, s.tree, s.nextUrl, 0, N.ScrollBehavior.NoScroll, "replace"); await 收(); },
     刷: async () => { s = N.refreshReducer(s, { type: N.ACTION_REFRESH }); await 收(); },
+    存: async () => {
+      s = await N.serverActionReducer(s, { type: N.ACTION_SERVER_ACTION, actionId: "a", actionArgs: [], resolve() {}, reject(e: unknown) { throw e; } });
+      if (s.scrollRef.scrollRef?.current) 跳顶 = true;
+      await 收();
+    },
     歪: () => 地址歪了({ __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: s.tree, renderedSearch: s.renderedSearch } }, 址().search),
     现址: () => s.canonicalUrl as string,
     树查询: () => s.renderedSearch as string,
@@ -161,5 +175,49 @@ describe("设置页点栏目后来一次后台刷新（T-0932）", () => {
     expect(记).toEqual(["换", "刷"]);
     expect(地址歪了(null, "?tab=org")).toBe(false);
     expect(地址歪了({ __PRIVATE_NEXTJS_INTERNALS_TREE: { renderedSearch: "?a=%E5%BB%BA" } }, "?a=建")).toBe(false);
+  });
+});
+
+describe("换栏后保存（server action 带回新页）", () => {
+  const 先齐 = async (p: 页, 忙们: boolean[] = []) => {
+    const 钟们: (() => void)[] = [];
+    let 活: Promise<void> = Promise.resolve();
+    const 器 = 建先对齐({ 歪: p.歪, 忙: () => 忙们.shift() ?? false, 现址: p.现址, 换: (址) => { 活 = p.换(址); }, 设钟: (f) => 钟们.push(f), 清钟: () => {} });
+    器.起();
+    while (钟们.length) { 钟们.shift()!(); await 活; }
+    return 器;
+  };
+  it("复现：没对齐就保存，页面跳回顶部", async () => {
+    const p = 开页();
+    p.点("org");
+    await p.存();
+    expect(p.跳顶()).toBe(true);
+  });
+  it("换栏后先对齐（忙时等空）：保存、跟着的 refresh 都不跳顶，地址不变", async () => {
+    const p = 开页();
+    p.点("org");
+    await 先齐(p, [true, true]);
+    expect(p.歪()).toBe(false);
+    await p.存();
+    await p.刷();
+    expect(p.跳顶()).toBe(false);
+    expect(p.现址()).toBe("/settings?tab=org");
+  });
+  it("对不齐的地址只试一次；没歪不发请求", () => {
+    const 换: string[] = [], 钟们: (() => void)[] = [];
+    let 歪 = true;
+    const 器 = 建先对齐({ 歪: () => 歪, 忙: () => false, 现址: () => "/a", 换: (址) => 换.push(址), 设钟: (f) => 钟们.push(f), 清钟: () => {} });
+    const 走 = () => { 器.起(); 钟们.shift()!(); };
+    走(); 走();
+    expect(换).toEqual(["/a"]);
+    歪 = false; 走();
+    expect(换).toEqual(["/a"]);
+    歪 = true; 走();
+    expect(换).toEqual(["/a", "/a"]);
+  });
+  it("接线：查询一变就起先对齐", () => {
+    const s = fs.readFileSync("src/components/PageFreshness.tsx", "utf8");
+    expect(s).toContain("if (!对齐中) 器.起();");
+    expect(s).toContain("[路径, 查询, 对齐中]");
   });
 });
