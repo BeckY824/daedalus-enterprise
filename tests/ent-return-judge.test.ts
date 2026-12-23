@@ -303,8 +303,8 @@ describe("超每日限额挂审批", () => {
     const 新 = await 项目(乙.id, b, "申请后新建");
     await 没放成(b, 行b.id);
     expect(await 判断们(新)).toEqual([]);
-    expect(JSON.parse(行b.opts!)).toEqual({ 线索判断: null });
-    expect(JSON.parse(行a.opts!)).toEqual({ 线索判断: "有效但不想跟", 线索们: [pa] });
+    expect(JSON.parse(行b.opts!)).toEqual({ 线索判断: null, 原负责人: 乙.id });
+    expect(JSON.parse(行a.opts!)).toEqual({ 线索判断: "有效但不想跟", 线索们: [pa], 原负责人: 乙.id });
     expect(await 以(上级, async () => 待我批的放回(上级, (await 权限组织())!))).toMatchObject([{ id: 行a.id, 线索判断: "有效但不想跟" }]);
     expect(await 以(上级, () => 批准放回([行a.id]))).toMatchObject({ ok: true, 批了: 1 });
     expect((await 判断们()).map((x) => x.projectId)).toEqual([pa]);

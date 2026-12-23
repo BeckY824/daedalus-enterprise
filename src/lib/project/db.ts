@@ -1207,7 +1207,7 @@ export function 能放回公海(me: 谁, p: { ownerId: string; pooledAt?: Date |
  * 选项.分配放行：建项目向导选了「公海捞取」，分配方式已由 定分配方式 按业务角色核过（建的人不一定是负责人能放的角色），
  * 这里不再按 能放回公海 拦；阶段、复核照样核
  */
-export async function 放回公海(me: 谁, projectId: string, 原因?: unknown, 选项?: { 验证放行?: boolean; 分配放行?: boolean; 跳过限额?: boolean; /** 冷项目三选一的放回：事务里再核「负责人仍是我、仍到档」，并在放回台账记一行「三选一放回」（不占每日额度，E-990 二） */ 三选一?: 三选一放回快照; /** 线索放回前的判断（T-0895，开关「退回前判断」开着才看）；没给 = 没选 */ 判断?: 退回判断来源 }): Promise<结果 | { ok: true; 线索判断: 退回判断 } | { ok: true; 待审批: true; 审批人: string[] }> {
+export async function 放回公海(me: 谁, projectId: string, 原因?: unknown, 选项?: { 验证放行?: boolean; 分配放行?: boolean; 跳过限额?: boolean; /** 批准后再放：提交申请时的负责人，现在不是他就不放、回这句（T-0945） */ 应归?: { id: string; 话: string }; /** 冷项目三选一的放回：事务里再核「负责人仍是我、仍到档」，并在放回台账记一行「三选一放回」（不占每日额度，E-990 二） */ 三选一?: 三选一放回快照; /** 线索放回前的判断（T-0895，开关「退回前判断」开着才看）；没给 = 没选 */ 判断?: 退回判断来源 }): Promise<结果 | { ok: true; 线索判断: 退回判断 } | { ok: true; 待审批: true; 审批人: string[] }> {
   // 企业版可选「回收原因」（字典），事务外先核；记在 pool-release 那行的 reason
   const 选 = await 选的原因("recycle", 原因);
   if (!选.ok) return 选;
@@ -1222,7 +1222,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     客户也进了 = null; 挂起 = null;
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
-    if (p.pooledAt) return { ok: false as const, error: "这个项目已经在公海里了" };
+    if (p.pooledAt) return { ok: false as const, error: "这个项目已经在公海里了" }; if (选项?.应归 && p.ownerId !== 选项.应归.id) return { ok: false as const, error: 选项.应归.话 };
     if (!选项?.分配放行 && !能放回公海(me, p, org)) return { ok: false as const, error: "只有项目负责人、上级或总管理能放回公海" };
     if (!(能进公海的阶段 as readonly string[]).includes(p.phase)) return { ok: false as const, error: "订单阶段的项目不能放回公海" };
     if (选项?.三选一) { const 错 = await 三选一放回复核(tx, me.id, p.id, 选项.三选一); if (错) return { ok: false as const, error: 错 }; }

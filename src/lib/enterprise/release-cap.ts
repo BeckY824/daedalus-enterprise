@@ -15,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { 企业版 } from "./switch";
 import { beijingDay } from "@/lib/business-clock";
 import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
-import { 是系统管理员, type 谁 } from "./permissions";
+import { 是系统管理员, 能放回客户公海, 能放回公海, type 谁 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { notify } from "./notify";
 import { 权限组织 } from "./org";
@@ -38,11 +38,26 @@ export const 三选一放回状态 = "三选一放回";
 /** 作废行里这几种原因不算「放回没成、线索留在他名下」，不触发超时 / 三态重新计时 */
 export const 撤销放回说明 = "撤销放回";
 export const 离开名下说明 = "已不在申请人名下";
+/** 上级代下属退的（申请人不是提交时的负责人）：线索离开原负责人名下，清理和批准时都记这句（T-0945） */
+export const 离开原主说明 = "已不在原负责人名下";
 /** 批准后照申请人放回时发现客户已不在他名下 / 已在公海的作废说明（pool-actions 写入）：线索不在他名下，同样不重计 */
 export const 客户不在名下说明 = "这位客户已经不在他名下或已在公海，没有放回";
-const 不重计的说明 = [撤销放回说明, 离开名下说明, 客户不在名下说明];
+const 不重计的说明 = [撤销放回说明, 离开名下说明, 离开原主说明, 客户不在名下说明];
 
 type 库 = Pick<Prisma.TransactionClient, "entReleaseCap">;
+
+/**
+ * 挂审批那一刻线索归谁（T-0945）：占额度们 存在 opts.原负责人。上级能代下属退，申请人不一定是负责人，离没离开名下、批准时放不放都比这个。
+ * T-0945 以前挂的行没存 = null
+ */
+export function 提交时负责人(opts: string | null): string | null {
+  try {
+    const v = (JSON.parse(opts ?? "null") as { 原负责人?: unknown } | null)?.原负责人;
+    return typeof v === "string" && v ? v : null;
+  } catch { return null; }
+}
+/** 这行算谁名下的线索：提交时的负责人；旧行没存的按申请人 */
+const 行主 = (r: { userId: string; opts: string | null }): string => 提交时负责人(r.opts) ?? r.userId;
 
 export const 额度话 = {
   没人可批: "今天放回公海已超过限额，需要直属上级审批，但现在没有在岗的上级或总管理可以审批，请联系系统管理员",
@@ -106,9 +121,14 @@ export async function 占额度们(
   if (挂起.length && !审批人) return { ok: false, error: 额度话.没人可批 };
   const day = beijingDay(现在);
   const 原因 = 带.reason ?? null;
+  // 挂起的行存下此刻的负责人（同一笔事务里读），清理和批准时照它核（T-0945）；直接放的不存
+  const 归 = new Map<string, string | null>(!挂起.length ? [] : await 在看全部(async () => (kind === "customer"
+    ? (await 分段查(挂起, (段) => tx.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }))).map((c) => [c.id, c.salesOwnerId] as const)
+    : (await 分段查(挂起, (段) => tx.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true } }))).map((p) => [p.id, p.ownerId] as const))));
   const opts = (targetId: string) => {
-    const o = typeof 带.opts === "function" ? 带.opts(targetId) : 带.opts;
-    return o && Object.keys(o).length ? JSON.stringify(o) : null;
+    const 主 = 归.get(targetId);
+    const o = { ...(typeof 带.opts === "function" ? 带.opts(targetId) : 带.opts), ...(主 ? { 原负责人: 主 } : {}) };
+    return Object.keys(o).length ? JSON.stringify(o) : null;
   };
   if (直接.length) await tx.entReleaseCap.createMany({ data: 直接.map((targetId) => ({ userId: me.id, day, kind, targetId, status: "已放回", reason: 原因, opts: opts(targetId), createdAt: 现在 })) });
   if (挂起.length) await tx.entReleaseCap.createMany({ data: 挂起.map((targetId) => ({ userId: me.id, day, kind, targetId, status: "待审批", reason: 原因, opts: opts(targetId), approverId: 审批人!.直属, createdAt: 现在 })) });
@@ -186,7 +206,7 @@ export async function 抢定(ids: string[], status: "已批准" | "已驳回" | 
   return 抢到;
 }
 
-type 申请目标 = { id: string; userId: string; kind: string; targetId: string };
+type 申请目标 = { id: string; userId: string; kind: string; targetId: string; opts: string | null };
 
 /** 这几条申请的线索现在归谁（`kind:targetId` → 负责人）；进了公海的、不在了的不在表里。发通知前现读，不拿申请人当负责人 */
 async function 现在归谁(行们: readonly 申请目标[]): Promise<Map<string, string | null>> {
@@ -207,7 +227,8 @@ export async function 通知申请人批准(申请人: string, n: number, 批人
 
 /**
  * 驳回了，通知申请人（一位申请人一条，key 按他的第一行）。发之前重读负责人（T-0926）：在申请人名下的才写「仍在你名下」，
- * 上级代下属退的、途中转走的、已进公海的照实写；只报条数，不写是谁
+ * 上级代下属退的、途中转走的、已进公海的照实写；只报条数，不写是谁。
+ * 上级代退的，另给原负责人一条（线索还在他名下才发，按申请人合并，T-0945）
  */
 export async function 通知驳回(批人: string, 行们: readonly 申请目标[], 理由: string): Promise<void> {
   const 主 = await 现在归谁(行们);
@@ -225,16 +246,29 @@ export async function 通知驳回(批人: string, 行们: readonly 申请目标
       link: null, key: `release-cap-done:${他的[0].id}`,
     });
   }
+  const 代退 = new Map<string, 申请目标[]>();
+  for (const r of 行们) {
+    const 原 = 提交时负责人(r.opts);
+    if (原 && 原 !== r.userId && 主.get(`${r.kind}:${r.targetId}`) === 原) 代退.set(`${原}|${r.userId}`, [...(代退.get(`${原}|${r.userId}`) ?? []), r]);
+  }
+  if (!代退.size) return;
+  const 名 = new Map((await 分段查([...按人.keys()], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  for (const 他的 of 代退.values()) {
+    await notify([行主(他的[0])], {
+      kind: "放回审批", title: `${名.get(他的[0].userId) ?? "上级"} 替你申请的 ${他的.length} 条放回公海未获批准`, body: `${批人} 驳回了：${理由}。线索仍在你名下，请继续跟进。`,
+      link: null, key: `release-cap-done-owner:${他的[0].id}`,
+    });
+  }
 }
 
 /**
  * 批准了但没放成，告诉申请人（一条申请一条）。发之前重读负责人：还是申请人才写「线索仍在你名下」——
  * 途中转走的、上级代下属退回的都不写；「不在他名下」是对批准人说的，对申请人换个说法（T-0902）
  */
-export async function 通知没放成(批人: string, 行们: readonly { id: string; userId: string; kind: string; targetId: string; 原因: string }[]): Promise<void> {
+export async function 通知没放成(批人: string, 行们: readonly (申请目标 & { 原因: string })[]): Promise<void> {
   const 主 = await 现在归谁(行们);
   for (const r of 行们) {
-    const 原因 = r.原因 === 客户不在名下说明 ? "这位客户已经换了负责人或已在公海，没有放回" : r.原因;
+    const 原因 = [客户不在名下说明, 离开名下说明, 离开原主说明].includes(r.原因) ? `${r.kind === "customer" ? "这位客户" : "这个项目"}已经换了负责人或已在公海，没有放回` : r.原因;
     await notify([r.userId], {
       kind: "放回审批", title: "你的一条放回公海没有放成",
       body: `${批人} 批准了，但没能放回：${原因}。${主.get(`${r.kind}:${r.targetId}`) === r.userId ? "线索仍在你名下。" : ""}`,
@@ -264,28 +298,29 @@ async function 在看全部<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * （下面说的「申请人名下」：上级代退的按提交时的负责人算，见 行主，T-0945）
  * 挂着待审批的项目 id（E-615）：申请人名下待审批的项目本身（项目负责人 = 申请人）+ 待审批客户（客户负责人 = 申请人）名下、
  * 申请人负责的还没进公海的项目。目标已不在申请人名下的不算（转走了、进公海了，见 清理离开名下的待审批）。
  * 这些线索「退出超时计时、不计持有」：超时扫描（reply-overdue 链上的）、持有数（project/db 持有数）都排除它们；
  * 批准进公海、驳回（从驳回时刻起重新计时，见 重计时刻们）、作废后恢复。userId 给了只看他名下的
  */
 export async function 待审批的项目ids(db: 客户项目库 | 项目库, userId?: string): Promise<string[]> {
-  const 行 = await db.entReleaseCap.findMany({ where: { status: "待审批", ...(userId ? { userId } : {}) }, select: { userId: true, kind: true, targetId: true } });
+  const 行 = (await db.entReleaseCap.findMany({ where: { status: "待审批" }, select: { userId: true, kind: true, targetId: true, opts: true } })).filter((r) => !userId || 行主(r) === userId);
   if (!行.length) return [];
   return 在看全部(async () => {
     const 出 = new Set<string>();
     const 项目行 = 行.filter((r) => r.kind === "project");
     if (项目行.length) {
       const 负责 = new Map((await db.project.findMany({ where: { id: { in: 项目行.map((r) => r.targetId) }, ...项目不在公海 }, select: { id: true, ownerId: true } })).map((p) => [p.id, p.ownerId]));
-      for (const r of 项目行) if (负责.get(r.targetId) === r.userId) 出.add(r.targetId);
+      for (const r of 项目行) if (负责.get(r.targetId) === 行主(r)) 出.add(r.targetId);
     }
     const 客户行 = 行.filter((r) => r.kind === "customer");
     if (客户行.length) {
       const 归 = new Map((await (db as 客户项目库).customer.findMany({ where: { id: { in: 客户行.map((r) => r.targetId) } }, select: { id: true, salesOwnerId: true } })).map((c) => [c.id, c.salesOwnerId]));
-      const 有效 = 客户行.filter((r) => 归.get(r.targetId) === r.userId);
+      const 有效 = 客户行.filter((r) => 归.get(r.targetId) === 行主(r));
       if (有效.length) {
         const 人 = new Map<string, Set<string>>();
-        for (const r of 有效) 人.set(r.targetId, (人.get(r.targetId) ?? new Set()).add(r.userId));
+        for (const r of 有效) 人.set(r.targetId, (人.get(r.targetId) ?? new Set()).add(行主(r)));
         for (const p of await db.project.findMany({ where: { customerId: { in: [...人.keys()] }, ...项目不在公海 }, select: { id: true, customerId: true, ownerId: true } })) if (人.get(p.customerId)?.has(p.ownerId)) 出.add(p.id);
       }
     }
@@ -295,16 +330,16 @@ export async function 待审批的项目ids(db: 客户项目库 | 项目库, use
 
 /** 挂着待审批放回的客户 id（客户级三态「待回收」钟排除：待审批期间不提醒、不被系统收回）：待审批的客户本身 + 申请人名下有待审批项目的客户 */
 export async function 待审批的客户ids(db: 客户项目库 | Pick<Prisma.TransactionClient, "entReleaseCap">): Promise<Set<string>> {
-  const 行 = await db.entReleaseCap.findMany({ where: { status: "待审批" }, select: { userId: true, kind: true, targetId: true } });
+  const 行 = await db.entReleaseCap.findMany({ where: { status: "待审批" }, select: { userId: true, kind: true, targetId: true, opts: true } });
   const 出 = new Set<string>();
   const 客户行 = 行.filter((r) => r.kind === "customer");
   if (客户行.length && "customer" in db) {
     const 归 = new Map((await 在看全部(() => (db as 客户项目库).customer.findMany({ where: { id: { in: 客户行.map((r) => r.targetId) } }, select: { id: true, salesOwnerId: true } }))).map((c) => [c.id, c.salesOwnerId]));
-    for (const r of 客户行) if (归.get(r.targetId) === r.userId) 出.add(r.targetId);
+    for (const r of 客户行) if (归.get(r.targetId) === 行主(r)) 出.add(r.targetId);
   } else for (const r of 客户行) 出.add(r.targetId);
   const 项目行 = 行.filter((r) => r.kind === "project");
   if (项目行.length && "project" in db) {
-    const 申请 = new Map(项目行.map((r) => [r.targetId, r.userId]));
+    const 申请 = new Map(项目行.map((r) => [r.targetId, 行主(r)]));
     for (const p of await 在看全部(() => (db as 项目库).project.findMany({ where: { id: { in: [...申请.keys()] }, ...项目不在公海 }, select: { id: true, customerId: true, ownerId: true } }))) {
       if (申请.get(p.id) === p.ownerId) 出.add(p.customerId);
     }
@@ -329,12 +364,12 @@ export async function 重计时刻们(db: 项目库, 项目们: readonly { id: s
     const 段 = 项目们.slice(i, i + 400);
     const 行们 = await db.entReleaseCap.findMany({
       where: { AND: [条件, { OR: [{ kind: "project", targetId: { in: 段.map((p) => p.id) } }, { kind: "customer", targetId: { in: [...new Set(段.map((p) => p.customerId))] } }] }] },
-      select: { kind: true, targetId: true, decidedAt: true, userId: true },
+      select: { kind: true, targetId: true, decidedAt: true, userId: true, opts: true },
     });
     for (const r of 行们) {
       // 只算申请人自己名下的线索：同客户下别人负责的不跟着重计
-      if (r.kind === "project") { if (负责of.get(r.targetId) === r.userId) 取晚(r.targetId, r.decidedAt); }
-      else for (const p of 客户of.get(r.targetId) ?? []) if (p.ownerId === r.userId) 取晚(p.id, r.decidedAt);
+      if (r.kind === "project") { if (负责of.get(r.targetId) === 行主(r)) 取晚(r.targetId, r.decidedAt); }
+      else for (const p of 客户of.get(r.targetId) ?? []) if (p.ownerId === 行主(r)) 取晚(p.id, r.decidedAt);
     }
   }
   return 出;
@@ -344,7 +379,7 @@ export async function 重计时刻们(db: 项目库, 项目们: readonly { id: s
 export async function 近期重计的项目ids(db: 项目库, 从: Date): Promise<string[]> {
   const 行们 = await db.entReleaseCap.findMany({
     where: { decidedAt: { gte: 从 }, OR: [{ status: "已驳回" }, { status: "已作废", OR: [{ note: null }, { note: { notIn: 不重计的说明 } }] }] },
-    select: { kind: true, targetId: true, userId: true },
+    select: { kind: true, targetId: true, userId: true, opts: true },
   });
   if (!行们.length) return [];
   return 在看全部(async () => {
@@ -352,12 +387,12 @@ export async function 近期重计的项目ids(db: 项目库, 从: Date): Promis
     const 项目行 = 行们.filter((r) => r.kind === "project");
     if (项目行.length) {
       const 负责 = new Map((await db.project.findMany({ where: { id: { in: 项目行.map((r) => r.targetId) } }, select: { id: true, ownerId: true } })).map((p) => [p.id, p.ownerId]));
-      for (const r of 项目行) if (负责.get(r.targetId) === r.userId) 出.add(r.targetId);
+      for (const r of 项目行) if (负责.get(r.targetId) === 行主(r)) 出.add(r.targetId);
     }
     const 客户行 = 行们.filter((r) => r.kind === "customer");
     if (客户行.length) {
       const 人 = new Map<string, Set<string>>();
-      for (const r of 客户行) 人.set(r.targetId, (人.get(r.targetId) ?? new Set()).add(r.userId));
+      for (const r of 客户行) 人.set(r.targetId, (人.get(r.targetId) ?? new Set()).add(行主(r)));
       for (const p of await db.project.findMany({ where: { customerId: { in: [...人.keys()] }, ...项目不在公海 }, select: { id: true, customerId: true, ownerId: true } })) if (人.get(p.customerId)?.has(p.ownerId)) 出.add(p.id);
     }
     return [...出];
@@ -398,28 +433,40 @@ export async function 驳回后重新计时(行们: { kind: string; targetId: st
 
 /**
  * 待审批的行里，目标已离开申请人名下（项目转走 / 进公海 / 有了结局，客户转走 / 进公海）的，自动作废（E-615）：
- * 不让审批人对着一条已经不在他名下的线索点批准。作废说明记「已不在申请人名下」，不触发重新计时（新负责人按自己的分配基准算）。返回作废了几条
+ * 不让审批人对着一条已经不在他名下的线索点批准。作废说明记「已不在申请人名下」，不触发重新计时（新负责人按自己的分配基准算）。返回作废了几条。
+ * 上级代下属退的比提交时的负责人，作废说明记「已不在原负责人名下」；旧行没存提交时负责人的：申请人不是现负责人时，
+ * 他此刻还能放回这条（现负责人的上级等，同放回那一处权限）才留着（T-0945）
  */
 export async function 清理离开名下的待审批(现在: Date = new Date()): Promise<number> {
   if (!企业版()) return 0;
-  const 行们 = await prisma.entReleaseCap.findMany({ where: { status: "待审批" }, select: { id: true, userId: true, kind: true, targetId: true } });
+  const 行们 = await prisma.entReleaseCap.findMany({ where: { status: "待审批" }, select: { id: true, userId: true, kind: true, targetId: true, opts: true } });
   if (!行们.length) return 0;
+  const org = 行们.some((r) => !提交时负责人(r.opts)) ? await 权限组织() : null;
+  const 还归 = (r: (typeof 行们)[number], 现: string | null, 能: (me: 谁) => boolean) => {
+    const 原 = 提交时负责人(r.opts);
+    return 原 ? 现 === 原 : 现 === r.userId || (!!现 && !!org?.成员.has(r.userId) && 能({ id: r.userId }));
+  };
   const 走了 = await 在看全部(async () => {
     const 出: string[] = [];
     const 项目行 = 行们.filter((r) => r.kind === "project");
     if (项目行.length) {
       const 在 = new Map((await prisma.project.findMany({ where: { id: { in: 项目行.map((r) => r.targetId) } }, select: { id: true, ownerId: true, pooledAt: true, result: true } })).map((p) => [p.id, p]));
-      for (const r of 项目行) { const p = 在.get(r.targetId); if (!p || p.pooledAt || p.result || p.ownerId !== r.userId) 出.push(r.id); }
+      for (const r of 项目行) { const p = 在.get(r.targetId); if (!p || p.pooledAt || p.result || !还归(r, p.ownerId, (me) => 能放回公海(me, p, org))) 出.push(r.id); }
     }
     const 客户行 = 行们.filter((r) => r.kind === "customer");
     if (客户行.length) {
       const 在 = new Map((await prisma.customer.findMany({ where: { id: { in: 客户行.map((r) => r.targetId) } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })).map((c) => [c.id, c]));
-      for (const r of 客户行) { const c = 在.get(r.targetId); if (!c || c.pool || c.salesOwnerId !== r.userId) 出.push(r.id); }
+      for (const r of 客户行) { const c = 在.get(r.targetId); if (!c || c.pool || !还归(r, c.salesOwnerId, (me) => 能放回客户公海(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org))) 出.push(r.id); }
     }
     return 出;
   });
   if (!走了.length) return 0;
-  return (await prisma.entReleaseCap.updateMany({ where: { id: { in: 走了 }, status: "待审批" }, data: { status: "已作废", note: 离开名下说明, decidedAt: 现在 } })).count;
+  const 代退 = new Set(行们.filter((r) => 行主(r) !== r.userId).map((r) => r.id));
+  let n = 0;
+  for (const [ids, note] of [[走了.filter((id) => !代退.has(id)), 离开名下说明], [走了.filter((id) => 代退.has(id)), 离开原主说明]] as const) {
+    if (ids.length) n += (await prisma.entReleaseCap.updateMany({ where: { id: { in: ids }, status: "待审批" }, data: { status: "已作废", note, decidedAt: 现在 } })).count;
+  }
+  return n;
 }
 
 /**
