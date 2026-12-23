@@ -5,14 +5,14 @@
  * 载入中、没载入成都写一句，不留空白；没载入成多半是断网或刚换版（这时还没开跑、没扣次数）。
  * 重试 = 换一个新的 dynamic：旧的会一直记着那次失败（和 LazyChat 同理）。
  */
-import { useState, type ComponentType } from "react";
+import { useState, type ComponentType, type ReactElement } from "react";
 import dynamic from "next/dynamic";
 
 const 载入中 = () => <p className="muted" role="status">正在打开背调…</p>;
 type 带重试<P> = ComponentType<P & { 重试?: () => void }>;
 const 没载入 = { default: (({ 重试 }: { 重试?: () => void }) => (
   <p className="muted" role="alert">背调没打开，重试还不行就刷新页面 <button type="button" className="cli-link" onClick={重试}>重试</button></p>
-)) as ComponentType };
+)) as () => ReactElement };
 
 function 可重试<P extends object>(造: () => ComponentType<P>) {
   let 块 = 造() as 带重试<P>; // 载入成了各轮共用这一个，不逐轮闪「正在打开」
