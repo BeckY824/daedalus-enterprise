@@ -360,7 +360,7 @@ button.ais-hd-b { cursor: pointer; }
 .ais-done .ais-tt { font-weight: 400; color: var(--text-muted); }
 .ais-error { border-color: var(--danger-line); background: var(--danger-bg); }
 .ais-error .ais-dot { background: var(--danger); }
-.ais-error .ais-tt { color: var(--danger-text); }
+.ais-error .ais-tt { color: var(--danger-text); white-space: normal; overflow: visible; }
 .ais-compact { font-size: var(--fs-min); }
 .ais-compact .ais-hd-b { padding-top: 5px; padding-bottom: 5px; }
 /* 首页 / 面板那一列里：和回答正文同一条左边线 */

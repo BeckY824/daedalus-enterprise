@@ -20,7 +20,7 @@ const 操作日志名: Record<string, string> = {
   "audit-create-task": "新建待办", "audit-update-task": "修改待办", "audit-create-attachment": "上传 / 修改附件",
   "audit-create-channel": "新建渠道", "audit-update-channel": "修改渠道", "audit-channel-main": "主渠道维护",
   "audit-create-lead": "新建线索", "audit-update-lead": "修改线索", "audit-delete-lead": "删除线索", "audit-convert-lead": "线索转客户", "audit-giveup-lead": "放弃线索",
-  "audit-lead-verify": "线索核实", "audit-lead-assign-quota": "线索分配与配额设置",
+  "audit-lead-verify": "线索核实", "audit-lead-assign-quota": "线索分配与限额设置",
   "audit-create-entblocker": "登记卡点", "audit-update-entblocker": "修改 / 删除卡点",
   "audit-payment": "登记回款", "audit-settle": "结算处理", "audit-settle-migrate": "结算数据搬迁", "audit-contract": "合同增改", "audit-contract-seed": "合同数据补录",
   "audit-invoice": "开票处理", "audit-commission-offline": "提成线下发放标记", "audit-amount-pending": "金额待定标记", "audit-update-entcommission": "修改提成",

@@ -229,7 +229,7 @@ export default function RecordView({
   管理员只读 = false,
   企业背调,
   资料改挡 = null,
-  能改联系人 = true,
+  能改联系人 = true, 待办挡话,
   能领 = true,
   能改沟通 = true,
   能删沟通 = true,
@@ -1217,7 +1217,7 @@ export default function RecordView({
               {t.dueAt ? 截止说法(t.dueAt) : ""}
             </span>
             {/* 就地确认：一条待办删了还能再建，一句话说得完，不值得弹框（见 components/InlineConfirm.tsx） */}
-            {!只读 && t.可操作 !== false && (
+            {!只读 && !待办挡话 && t.可操作 !== false && (
               <InlineConfirm
                 问="删除这条？"
                 做={async () => {
@@ -1279,9 +1279,9 @@ export default function RecordView({
       <div className="rec-side-t">
         <span>待办 {标题待办数 > 0 && 标题待办数}</span>
         {!只读 && (
-          <Button type="link" size="small" style={{ padding: 0, height: "auto", fontWeight: 400 }} icon={<PlusOutlined />} onClick={() => setTaskOpen(true)}>
+          <WhyOff why={待办挡话}><Button type="link" size="small" style={{ padding: 0, height: "auto", fontWeight: 400 }} icon={<PlusOutlined />} disabled={!!待办挡话} onClick={() => setTaskOpen(true)}>
             新建待办
-          </Button>
+          </Button></WhyOff>
         )}
       </div>
       {待办身}
@@ -1868,7 +1868,7 @@ export default function RecordView({
         {项目区?.({
           全部沟通: <div className="proj-mod-body">{筛选条}{时间线}</div>,
           全部沟通数: `${history.rows.length + (被遮沟通?.条数 ?? 0)}${history.hasMore ? "+" : ""}`,
-          待办: 摆法.待办 ? 节(客户详情待办, 标题待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true) }, 色: 模块钮色.待办 }) : null,
+          待办: 摆法.待办 ? 节(客户详情待办, 标题待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话 }, 色: 模块钮色.待办 }) : null,
           开建项目: 能建项目 ? 开建项目 : null,
           全只读,
           提醒: 提醒条,
@@ -1950,7 +1950,7 @@ export default function RecordView({
                 </Space>
               ), <div className="proj-mod-body">{筛选条}{时间线}</div>, { 主: { 字: "新建沟通", onClick: 点跟进 }, 色: 模块钮色.沟通 })}
               {/* 待办单独一块（11-01 用户：「你看待办板块你就和沟通记录放一起了」），摆在沟通记录下面 */}
-              {摆法.待办 && 节(去项目跟进 ? 客户详情待办 : "待办", 标题待办数, null, <div className="proj-mod-body" aria-label={去项目跟进 ? 客户详情待办 : "待办"}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true) }, 色: 模块钮色.待办 })}
+              {摆法.待办 && 节(去项目跟进 ? 客户详情待办 : "待办", 标题待办数, null, <div className="proj-mod-body" aria-label={去项目跟进 ? 客户详情待办 : "待办"}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话 }, 色: 模块钮色.待办 })}
             </>
           ) : (
             <>
