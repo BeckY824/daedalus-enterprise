@@ -62,8 +62,8 @@ beforeAll(async () => {
     // __自定行 = [{phone, custStatus}…]：按这几行的号码 / 客户状态造行（其余字段同 行()），量联系电话、客户状态格用
     const rows=window.__自定行?window.__自定行.map((p,i)=>({...行('x'+i,i%3?'u2':'me'),name:'客户'+i,customerNo:200000+i,...p})):rows0;
     const 项目概况=多?Object.fromEntries(多行们.map((r,i)=>[r.id,{项目数:1+i%12,当前节点:'异常 · 某个后台改得特别特别长的节点名字'+i,当前阶段:'订单'}])):{c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
-    const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;return 树里(板)};
-    const 树里=(板)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
+    const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;const [换,set换]=React.useState(null);window.__换行=(fn)=>set换(rows.map(fn));return 树里(板,换??rows)};
+    const 树里=(板,rows)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
       <CustomersView rows={rows} 客户状态选项={window.__状态选项||[]} total={window.__自定行?rows.length:(多||3)} page={1} requestedPage="1" pageSize={window.__自定行?rows.length:(多||20)} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{...Object.fromEntries(多行们.map((r,i)=>[r.id,i%4===0?{态:'待回收',几天后进公海:12}:i%4===1?{态:'暂缓回收中'}:{态:'不计时'}])),c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},...(window.__缺c3?{}:{c3:{态:'不计时'}})}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
     const 树=<根/>;
@@ -1414,6 +1414,75 @@ for (const w of [1024, 1280, 1440]) for (const 公海 of [false, true])
       expect(量.页横滚).toBeLessThanOrEqual(0);
       if (公海) expect(量.操作露出差, "领取不横滚就看得见").toBeGreaterThanOrEqual(-1);
       if (量.横滚 <= 1) expect(量.右钉, "放得下时操作列照旧钉右").toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+const 列序 = (page: import("playwright").Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".ant-table-content thead th")]
+  .filter((t) => t.getClientRects().length && !t.classList.contains("ant-table-selection-column")).map((t) => t.innerText.trim()));
+// T-0909 审查 B1：放不放得下只看列定义，不看这一页有没有公海行、号码多长；换一页数据列序不许变
+for (const w of [1024, 1280, 1366, 1440, 1536]) for (const 三态 of [true, false])
+  it(`T-0909 ${w} 三态${三态 ? "开" : "关"}：无公海行 → 有公海行和长号码 → 无公海行，列序不变`, async () => {
+    const errors: string[] = [], page = await 新列表页(w, errors);
+    try {
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await 开列表(page, { 三态 });
+      const 换 = async (公海: boolean) => {
+        await page.evaluate((有) => (window as unknown as { __换行: (f: (r: Record<string, unknown>) => unknown) => void }).__换行((r) => (有 ? { ...r, pool: { reason: "超时回收" }, phone: "+000 0000 000 000" } : { ...r })), 公海);
+        await expect.poll(() => page.locator(".ant-table-tbody button", { hasText: "领取" }).count()).toBe(公海 ? 3 : 0);
+        await 等排版定(page);
+      };
+      await 等排版定(page);
+      const 前 = await 列序(page);
+      await 换(true); const 中 = await 列序(page);
+      await 换(false); const 后 = await 列序(page);
+      console.log("T-0909 列序", w, 三态, 前.join(" "));
+      expect(中, "有公海行").toEqual(前);
+      expect(后, "又没有公海行").toEqual(前);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+// T-0909 审查 B2：框宽在画之前就量好，不先按原次序画一帧再挪
+it("T-0909 首次打开：表头从第一帧起就是挪好的次序", async () => {
+  const errors: string[] = [], page = await 新列表页(1280, errors);
+  try {
+    await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+    await page.evaluate(() => {
+      const 见: string[] = []; Object.assign(window, { __见: 见 });
+      new MutationObserver(() => {
+        const 头 = [...document.querySelectorAll(".ant-table-content thead th")].map((t) => /dl-col-(\S+)/.exec(t.className)?.[1]).filter(Boolean).join(" ");
+        if (头 && 见.at(-1) !== 头) 见.push(头);
+      }).observe(document.getElementById("root")!, { subtree: true, childList: true, attributes: true });
+    });
+    await 开列表(page, { 三态: true, 公海: true });
+    await 等排版定(page);
+    const 见 = await page.evaluate(() => (window as unknown as { __见: string[] }).__见);
+    expect(见).toHaveLength(1);
+    expect(见[0]).toContain("customerNo lastFollowAt action");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 藏了「编号」（再藏「最近跟进」）时，挪来的列紧跟钉住的客户名，左边要让出渐隐：字不截、按钮不出格
+for (const 藏 of [["-customerNo"], ["-customerNo", "-lastFollowAt"]]) for (const w of [1024, 1280]) for (const 公海 of [false, true])
+  it(`T-0909 ${w} 藏 ${藏.join(" ")}${公海 ? " 带领取" : ""}：紧跟客户名的那一列不截字、按钮不出格`, async () => {
+    const errors: string[] = [], page = await 新列表页(w, errors);
+    try {
+      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await 开列表(page, { 三态: true, 公海, 存: 藏 });
+      await 等排版定(page);
+      const 量 = await page.evaluate((键) => {
+        const 格们 = [...document.querySelectorAll<HTMLElement>(`.ant-table-content :is(th, td).dl-col-${键}`)];
+        return { 头: [...document.querySelectorAll(".ant-table-content thead th")].map((t) => /dl-col-(\S+)/.exec(t.className)?.[1]).filter(Boolean), 差: 格们.map((c) => {
+          const 格右 = c.getBoundingClientRect().right, 钮 = [...c.querySelectorAll("button")].map((b) => b.getBoundingClientRect().right - 格右);
+          const 截 = [c, ...c.querySelectorAll<HTMLElement>("*")].some((e) => getComputedStyle(e).display !== "inline" && !e.closest(".sr-only, svg, button") && e.scrollWidth > e.clientWidth + 1);
+          return { 钮: Math.round(Math.max(-99, ...钮)), 截, 宽: Math.round(c.getBoundingClientRect().width), 左: getComputedStyle(c).paddingLeft, 文: c.innerText };
+        }) };
+      }, 藏.length > 1 ? "action" : "lastFollowAt");
+      console.log("T-0909 藏", w, 公海, 藏.length, JSON.stringify(量.差.slice(0, 2)));
+      expect(量.头[1]).toBe(藏.length > 1 ? "action" : "lastFollowAt");
+      expect(量.差.filter((x) => x.钮 > 0 || (藏.length === 1 && x.截))).toEqual([]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
