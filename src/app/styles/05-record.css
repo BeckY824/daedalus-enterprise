@@ -83,7 +83,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .ant-form-item-has-error .cf-any-hint { display: none; }
 /* 对方当地时间（2026-10-16 外贸基础）：夜里压暗、带一个「夜里」小标；客户等级是一枚小字母章 */
 .local-time-night { opacity: 0.7; }
-.local-time-tag { margin-left: 4px; padding: 0 4px; border-radius: var(--r-tag); font-size: var(--fs-min); line-height: 16px; background: var(--warning-bg); color: var(--warning-text); }
+.local-time-tag { margin-left: 4px; padding: 0 6px; border-radius: var(--r-tag); font-size: var(--fs-min); line-height: 16px; background: var(--warning-bg); color: var(--warning-text); }
 .cust-level { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; font-size: var(--fs-min); font-weight: 600; line-height: 1; border: 1px solid var(--line); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .cust-level-A { border-color: var(--brand-line); color: var(--brand-deep); background: var(--brand-bg); }
 /* 完成计划时弹的小框（2026-10-16）：三行，左边一个短标签 */
@@ -262,7 +262,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .proj-fold-btn {
   position: absolute; top: 14px; right: 14px; width: 28px; height: 28px;
   display: inline-flex; align-items: center; justify-content: center;
-  padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
+  padding: 0; border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--panel);
   color: var(--text-muted); cursor: pointer; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 .proj-fold-btn:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
@@ -464,7 +464,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* 两头的小箭头：只在那一侧还有没露出来的块时出现。摆在这排两边、占自己的宽度，不叠在块上（叠上去会盖住节点名，排版闸门 10-31 拦过） */
 .proj-stage-scroll {
   flex: none; width: 26px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text-muted); cursor: pointer;
+  border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); color: var(--text-muted); cursor: pointer;
   box-shadow: 0 1px 4px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 .proj-stage-scroll:hover { color: var(--ink); background: var(--hover); }
@@ -632,7 +632,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* 待办标题一行省略、悬停看全（11-04），到期时间不被挤出右栏 */
 .rec-task-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 待办卡里企业版多摆的「计划 / 项目」行打的小标（P14 第 2 条） */
-.rec-task-k { flex: none; font-size: var(--fs-note); color: var(--text-muted); border: 1px solid var(--border); border-radius: var(--r-tag); padding: 0 4px; line-height: 18px; }
+.rec-task-k { flex: none; font-size: var(--fs-note); color: var(--text-muted); border: 1px solid var(--border); border-radius: var(--r-tag); padding: 0 6px; line-height: 18px; }
 /* 从某某接手带来（E-597 四.3）：一行省略、悬停看全，不挤掉到期时间 */
 .rec-task .rec-task-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-task-due { flex: none; margin-left: auto; font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
