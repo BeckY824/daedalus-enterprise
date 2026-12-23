@@ -4,9 +4,16 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; role: string; email: string } }));
+const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; role: string; email: string }, 坏日志: false, 坏了几次: 0 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: (f: unknown) => f }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, currentUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+// 企业版的 prisma.auditLog.findMany 每次取都是新函数，spyOn 打不中，只能在模块这层换
+vi.mock("@/lib/prisma", async (原) => {
+  const m = await 原<typeof import("@/lib/prisma")>();
+  const 坏查 = () => { mocks.坏了几次++; return Promise.reject(new Error("库忙")); };
+  const 坏表 = () => new Proxy(m.prisma.auditLog, { get: (t, k) => (k === "findMany" ? 坏查 : Reflect.get(t, k)) });
+  return { ...m, prisma: new Proxy(m.prisma, { get: (t, k) => (k === "auditLog" && mocks.坏日志 ? 坏表() : Reflect.get(t, k)) }) };
+});
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { createElement } from "react";
@@ -111,19 +118,22 @@ describe("迁移导入 / 同步的报告", () => {
 describe("查操作日志出错", () => {
   const 坏日志 = () => {
     const 静 = vi.spyOn(console, "error").mockImplementation(() => {});
-    const 查 = vi.spyOn(prisma.auditLog, "findMany").mockImplementation((() => Promise.reject(new Error("库忙"))) as never);
-    return () => { 查.mockRestore(); 静.mockRestore(); };
+    Object.assign(mocks, { 坏日志: true, 坏了几次: 0 });
+    return () => { mocks.坏日志 = false; 静.mockRestore(); };
   };
   it("迁移导入：不列名称待核，照常落库", async () => {
     const 还原 = 坏日志();
     const { 待核 } = await 导([客户表([["C3", "佘园园", "", "13900000103", 我.name]])]).finally(还原);
+    expect(mocks.坏了几次).toBe(1);
     expect(待核).toEqual([]);
     expect(await prisma.customer.count()).toBe(1);
   });
   it("客户页导入：照常回新建几位和批次号，当没人确认过、照列", async () => {
     const 头 = ["客户名称", "联系人", "手机号"];
+    await 记确认("佘园园");
     const 还原 = 坏日志();
     const r = await 分段导入({ 表头: 头, 数据: [["佘园园", "", "13900000103"]], 映射: 猜列(头, 字段表(await getBusiness(), true)), 重复行: "跳过" }, "表.xlsx", { 起: 0 }).finally(还原);
+    expect(mocks.坏了几次).toBe(1);
     expect(r).toMatchObject({ ok: true, 新建: 1, 名称待核: [{ 行号: 2 }] });
   });
 });
