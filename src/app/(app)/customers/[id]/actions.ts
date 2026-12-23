@@ -569,12 +569,8 @@ export async function 沟通可选项目(customerId: string, 计划id?: string |
       ? prisma.followPlan.findFirst({ where: { id: 计划id, customerId }, select: { afterSaleProjectId: true } })
       : Promise.resolve(null);
     const [们, 判定, 那条计划] = await Promise.all([可记沟通项目们(me, customerId), 读沟通判定须知(), 计划]);
-    const 计划项目 = 那条计划?.afterSaleProjectId ?? null;
-    const 计划还能记 = !!计划项目 && 们.售后.some((x) => x.id === 计划项目);
-    const 能建项目 = 能给客户建项目(me, await 权限组织(), (await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId)));
-    // 这句说得出项目在公海还是已结束：带范围查得到这位客户才给，查不到的和「没有这位客户」回得一样（T-0849 审后）
-    const 话 = 没在推的话(们, 能建项目);
-    const 没项目话 = 话 && (await prisma.customer.findFirst({ where: { id: customerId }, select: { id: true } })) ? 话 : undefined;
+    const 计划项目 = 那条计划?.afterSaleProjectId ?? null; const 计划还能记 = !!计划项目 && 们.售后.some((x) => x.id === 计划项目);
+    const 能建项目 = 能给客户建项目(me, await 权限组织(), (await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId))); const 没项目话 = await 没在推的话(customerId, 们, 能建项目);
     // 判定（F-052）：无意义沟通开关和占位词表，框里那一行提示用（首页 AI 卡不另调动作）
     return {
       ok: true, 项目们: 们.可记, 能建项目, 判定, 售后: 们.售后, ...(没项目话 ? { 没项目话 } : {}),

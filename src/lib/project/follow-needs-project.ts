@@ -161,9 +161,11 @@ export async function 可记沟通项目们(me: 谁, customerId: string, 现在:
 }
 
 /** 名下有项目、只是一个在推的都没有（T-0849）：卡上照实说在公海 / 没有在推的；真没项目、或有在推只是我记不了的回 undefined，卡上照旧那句。
- * 不能建项目的只说请负责人处理；在公海的全是我原来负责的（领不回）只说新建。这句说得出别人项目的状态：调用方先核过看得到这位客户才能给 */
-export function 没在推的话(们: { 总数: number; 在推数: number; 公海数: number; 领不回数: number }, 能建项目: boolean): string | undefined {
+ * 不能建项目的只说请负责人处理；在公海的全是我原来负责的（领不回）只说新建。
+ * 这句说得出项目在公海还是已结束：带范围查得到这位客户才给，查不到的和「没有这位客户」回得一样（T-0849 审后） */
+export async function 没在推的话(customerId: string, 们: { 总数: number; 在推数: number; 公海数: number; 领不回数: number }, 能建项目: boolean): Promise<string | undefined> {
   if (!们.总数 || 们.在推数) return undefined;
+  if (!(await prisma.customer.findFirst({ where: { id: customerId }, select: { id: true } }))) return undefined;
   const 都在公海 = 们.公海数 === 们.总数;
   if (!能建项目) return 都在公海 ? 项目在公海请负责人话 : 没在推项目请负责人话;
   if (!都在公海) return 沟通没在推项目话;
