@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "recycle-confirm", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
     export const 改组织规则=async(改)=>{(window.__calls??=[]).push(['改组织规则',改]);return {ok:true,收回:0}};
     export const 预览客户回收=async(改)=>{(window.__calls??=[]).push(['预览客户回收',改]);if(window.__预览==='throw')throw new Error('x');return window.__预览};`));
-  stub(/customers\/tri-state-actions$/, "export const 三态存占位词=async(词们)=>({ok:true,词们});export const 三态存敷衍词=async(词们)=>({ok:true,词们});export const 三态开驻场暂缓=async()=>({ok:true});export const 三态撤驻场暂缓=async(...a)=>{(window.__calls??=[]).push(['撤驻场暂缓',a]);return {ok:true}};export const 三态续驻场暂缓=async()=>({ok:true});");
+  stub(/customers\/tri-state-actions$/, "export const 三态存占位词=async(词们)=>({ok:true,词们});export const 三态存敷衍词=async(词们)=>({ok:true,词们});export const 三态开驻场暂缓=async()=>({ok:true});export const 三态撤驻场暂缓=async(...a)=>{(window.__calls??=[]).push(['撤驻场暂缓',a]);return window.__撤??{ok:true}};export const 三态续驻场暂缓=async()=>({ok:true});");
   stub(/onsite-preview-actions$/, "export const 三态预览填错撤销=async(...a)=>{(window.__calls??=[]).push(['预览填错撤销',a]);if(window.__填错==='throw')throw new Error('x');return window.__填错??{ok:true,影响:{总数:6,最早日:'2000-01-12',最早数:1}}};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -233,9 +233,9 @@ it("[T-0857] 驻场暂缓撤销：过了开始日的先选「已回岗 / 填错�
   }
 });
 
-it("[T-0857] 填错了那行：没有客户受影响就写没有；数不出来照样写会进公海、不写数字；那一段已被换掉直接说、不弹框", async () => {
+it("[T-0857] 填错了那行：位数 0 写还没有客户快进公海、但会更早到期；数不出来照样写会进公海、不写数字；那一段已被换掉直接说、不弹框", async () => {
   for (const [回, 有, 弹] of [
-    [{ ok: true, 影响: { 总数: 0, 最早日: null, 最早数: 0 } }, "没有客户会因此提前进公海", true],
+    [{ ok: true, 影响: { 总数: 0, 最早日: null, 最早数: 0 } }, "还没有客户快进公海；名下客户会比选「已回岗」更早到期", true],
     ["throw", "今晚起就可能进公海", true],
     [{ ok: false, error: "这一段暂缓刚被改过，请刷新后再看" }, "请刷新后再看", false],
   ] as const) {
@@ -250,4 +250,18 @@ it("[T-0857] 填错了那行：没有客户受影响就写没有；数不出来�
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+});
+
+it("[T-0857] 填错了撤成了但没通知到负责人：框关掉，卡片里留着请当面说一声", async () => {
+  const { page, errors } = await open(true, undefined, 390);
+  try {
+    await page.evaluate((x) => { (window as unknown as Record<string, unknown>).__撤 = { ok: true, 到期日: "2000-01-15", 提示: "暂缓已撤销；没能通知到这位负责人，请当面说一声" }; document.getElementById("root")!.remove(); const d = document.createElement("div"); d.id = "root"; document.body.append(d); (window as unknown as { __render: (...a: unknown[]) => void }).__render(true, false, x); },
+      { 今天: "2000-01-11", 概览: [{ 态: "暂缓中", userId: "u1", 起日: "2000-01-01", 到期日: "2000-01-15", 续了几次: 0 }], 名们: { u1: "小甲" }, 候选: [] });
+    await page.getByRole("button", { name: /^撤\s?销$/ }).click();
+    await page.getByRole("dialog").getByRole("radio", { name: "填错了" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "撤销暂缓" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await expect.poll(() => page.getByRole("alert").allInnerTexts()).toEqual(["暂缓已撤销；没能通知到这位负责人，请当面说一声"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

@@ -13,6 +13,13 @@ vi.mock("@/lib/business", async (原) => {
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
 });
 
+// 造「位数没算出来」：读走只读通道，spy 不到 prisma 的查询，改成让这一步抛错
+const 读不出 = vi.hoisted(() => ({ 开: false }));
+vi.mock("@/lib/enterprise/release-cap", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/release-cap")>();
+  return { ...m, 待审批的客户ids: async (...a: Parameters<typeof m.待审批的客户ids>) => { if (读不出.开) throw new Error("读不出"); return m.待审批的客户ids(...a); } };
+});
+
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -556,6 +563,114 @@ describe("驻场暂缓 · 落库", () => {
       expect(await 预览填错撤销(管, 乙, 日(-1), 时(3))).toMatchObject({ ok: false });
       expect(await 撤驻场暂缓(管, 乙, 时(3), 日(0))).toMatchObject({ ok: true });
       expect(await 快进()).toHaveLength(0);
+    });
+
+    /** 名下再放几位有同事在推项目的（到了那天夜扫不收） */
+    const 挂同事项目 = async (第几天们: number[]) => {
+      for (const d of 第几天们) await prisma.project.create({ data: { name: `项目${d}`, customerId: [...号of].find(([, 名]) => 名 === `客${d}`)![0], ownerId: 丙, creatorId: 丙, createdAt: 时(-300) } });
+    };
+    /** 冻结 13 天、当天提醒发过后选填错撤掉；再过 6 晚，看夜扫真收了谁 */
+    const 冻结十三天再撤 = async () => {
+      await 过一天(0);
+      expect(await 开驻场暂缓(管, 乙, 日(0), 时(0))).toMatchObject({ ok: true });
+      for (let n = 1; n <= 13; n++) await 过一天(n);
+      const 看 = await 预览填错撤销(管, 乙, 日(0), 点(13, "10:00"));
+      const 撤 = await 撤驻场暂缓(管, 乙, 点(13, "10:00"), 日(0));
+      return { 看, 撤 };
+    };
+
+    it("部分被同事项目挡住（含还在即将回收的）、有交接中和等审批的：框里、通知、夜扫都不算他们", async () => {
+      await 备([28, 29, 30, 31, 32, 35, 42]);
+      await 挂同事项目([29, 35, 42]);
+      const id = (d: number) => [...号of].find(([, 名]) => 名 === `客${d}`)![0];
+      await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 乙, toUserId: 丙, byUserId: 乙, customerIds: JSON.stringify([id(31)]) } });
+      await prisma.entReleaseCap.create({ data: { userId: 乙, day: 日(0), kind: "customer", targetId: id(32), status: "待审批" } });
+      const { 看, 撤 } = await 冻结十三天再撤();
+      expect(撤).toMatchObject({ ok: true });
+      const 晚们 = [await 过一天(14), await 过一天(15), await 过一天(16)].map(名们);
+      expect(晚们.flat().sort()).toEqual(["客28", "客30"]);
+      const 首 = 晚们.findIndex((x) => x.length);
+      expect(看).toEqual({ ok: true, 影响: { 总数: 2, 最早日: 日(14 + 首), 最早数: 晚们[首].length } });
+      const [发] = await 快进();
+      expect(发.title).toContain("2 位");
+      for (const 名 of 号of.values()) expect(发.body.includes(`「${名}」`), 名).toBe(["客28", "客30"].includes(名));
+    });
+
+    it("全被同事项目挡住：位数 0、不发通知、之后 6 晚一位都不收", async () => {
+      await 备([29, 30]);
+      await 挂同事项目([29, 30]);
+      const { 看, 撤 } = await 冻结十三天再撤();
+      expect(看).toEqual({ ok: true, 影响: { 总数: 0, 最早日: null, 最早数: 0 } });
+      expect(撤).toEqual({ ok: true, 到期日: 日(14) });
+      expect(await 快进()).toHaveLength(0);
+      for (let n = 14; n < 20; n++) expect(名们(await 过一天(n))).toEqual([]);
+    });
+
+    it("同一天撤掉、按同一个开始日重设、再撤填错：第二次照样发", async () => {
+      await 备([42]);
+      await 过一天(0);
+      await 开驻场暂缓(管, 乙, 日(0), 时(0));
+      for (const 次 of [1, 2]) {
+        expect(await 撤驻场暂缓(管, 乙, 时(3), 日(0))).toMatchObject({ ok: true });
+        expect((await 撤驻场暂缓(管, 乙, 时(3), 日(0))).ok).toBe(false);
+        expect(await 快进()).toHaveLength(次);
+        if (次 === 1) expect(await 开驻场暂缓(管, 乙, 日(0), 时(3))).toMatchObject({ ok: true });
+      }
+    });
+
+    it("通知没写成、位数没算出来：撤销照样成，结果里请系统管理员当面说一声；写成了不提示", async () => {
+      await 备([42]);
+      await 过一天(0);
+      const 撤一次 = async () => {
+        expect(await 开驻场暂缓(管, 乙, 日(0), 时(3))).toMatchObject({ ok: true });
+        return 撤驻场暂缓(管, 乙, 时(3), 日(0));
+      };
+      const 错 = vi.spyOn(console, "error").mockImplementation(() => {}), 警 = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const 写 = vi.spyOn(prisma.entNotice, "upsert").mockRejectedValue(new Error("写不进"));
+      try {
+        expect(await 撤一次()).toMatchObject({ ok: true, 提示: expect.stringContaining("没能通知到这位负责人，请当面说一声") });
+        写.mockRestore();
+        await 开驻场暂缓(管, 乙, 日(0), 时(3));
+        读不出.开 = true;
+        const r = await 撤驻场暂缓(管, 乙, 时(3), 日(0));
+        读不出.开 = false;
+        expect(r).toMatchObject({ ok: true, 提示: expect.stringContaining("没能通知到这位负责人，请当面说一声") });
+        expect(await 快进()).toHaveLength(0);
+      } finally { 读不出.开 = false; 写.mockRestore(); 错.mockRestore(); 警.mockRestore(); }
+      expect(await 撤一次()).toEqual({ ok: true, 到期日: 日(14) });
+      expect(await 快进()).toHaveLength(1);
+    });
+
+    it("客户名很长：正文放不下的并进「另有几位」，那行和末句都在，列出的加另有的等于总数", async () => {
+      await 备(Array(41).fill(30));
+      for (const id of 号of.keys()) await prisma.customer.update({ where: { id }, data: { name: "长".repeat(75) } });
+      await 过一天(0);
+      await 开驻场暂缓(管, 乙, 日(0), 时(0));
+      expect(await 撤驻场暂缓(管, 乙, 时(13), 日(0))).toMatchObject({ ok: true });
+      const [发] = await 快进();
+      const 总 = Number(/，(\d+) 位客户/.exec(发.title)![1]);
+      expect(总).toBe(41);
+      const 另 = Number(/另有 (\d+) 位/.exec(发.body)?.[1]);
+      expect((发.body.match(/「长+」/g) ?? []).length + 另).toBe(总);
+      expect(发.body.length).toBeLessThanOrEqual(2000);
+      expect(发.body.endsWith("以新设的为准")).toBe(true);
+    });
+
+    it("负责人已停用：改发他停用前的直属上级；没有上级的往上兜底，同「已回公海」那条", async () => {
+      await 备([42]);
+      await 过一天(0);
+      for (const [上, 收] of [[丙, 丙], [null, 甲]] as const) {
+        await prisma.entNotice.deleteMany();
+        await prisma.user.update({ where: { id: 乙 }, data: { active: true } });
+        await prisma.entMember.update({ where: { userId: 乙 }, data: { managerId: 上 } });
+        expect(await 开驻场暂缓(管, 乙, 日(0), 时(3))).toMatchObject({ ok: true });
+        await prisma.user.update({ where: { id: 乙 }, data: { active: false } });
+        expect(await 撤驻场暂缓(管, 乙, 时(3), 日(0))).toEqual({ ok: true, 到期日: 日(14) });
+        const 发 = await 快进();
+        expect(发.map((x) => x.userId)).toEqual([收]);
+        expect(发[0].title).toContain("停用账号");
+        expect(发[0].body).toContain("「客42」");
+      }
     });
 
     it("页面隔夜没刷新：起日已过又没说原因的撤销拒掉、请刷新；当天开始的、还没开始的照撤", async () => {

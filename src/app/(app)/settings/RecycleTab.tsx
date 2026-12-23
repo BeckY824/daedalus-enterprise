@@ -339,7 +339,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
     set忙(false);
     if (看 && !看.ok) return void set错(看.error);
     const 影 = 看?.影响 ?? null;
-    const 会进 = 影 && !影.总数 ? "按现在的数据，没有客户会因此提前进公海"
+    const 会进 = 影 && !影.总数 ? "按现在的数据，还没有客户快进公海；名下客户会比选「已回岗」更早到期"
       : `冻结期间本该到期的客户，今晚起就可能进公海${影 ? `（按现在的数据 ${影.总数} 位，最早 ${影.最早日} 凌晨 ${影.最早数} 位，撤销后会通知负责人）` : ""}`;
     void 问后果({
       题: `撤销 ${名(概.userId)} 从 ${概.起日} 起的驻场暂缓`,
@@ -354,7 +354,11 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
       原因: { 叫: "撤销原因", 选项: ["已回岗", "填错了"] },
       做: async (因) => {
         const r = await 三态撤驻场暂缓(概.userId, 因 === "填错了" ? "填错了" : "已回岗", 概.起日);
-        if (r.ok) router.refresh();
+        if (r.ok) {
+          // 撤成了但没能通知到负责人：框关掉以后这句留在卡片里
+          if (r.提示) set错(r.提示);
+          router.refresh();
+        }
         return r.ok ? { ok: true } : { ok: false, error: r.error };
       },
     });

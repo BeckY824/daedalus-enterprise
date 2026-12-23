@@ -16,15 +16,16 @@
  * 历史 = 已经结束的几段（撤销、到期后又换人 / 重新打的）。旧格式（单条「当前」）读时当成只有一人的当前们，写回时改成新格式。日子都是北京日；一段 = 起（含）～ 止（不含）。
  * 算三态读它（tri-state-db.ts 收三态客户）：暂缓中 → 驻场暂缓中；已结束的段 → 驻场暂缓段们
  */
+import { randomUUID } from "node:crypto";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { beijingDay } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 加天, 差天, 算三态, type 驻场暂缓段 } from "./tri-state";
+import { 加天, 差天, 算三态, 项目挡着, type 驻场暂缓段 } from "./tri-state";
 import { 读组织, type 组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
-import { 系统管理员们 } from "./tri-state-people";
+import { 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
 import { notify } from "./notify";
 import { 通知里的客户名 } from "./notice-mask";
 import { 看全部 } from "@/lib/team-scope";
@@ -147,15 +148,16 @@ export function 客户在暂缓(存: 驻场暂缓存档, 今天: string, ownerId
   return !!在 && !(在.免已定 === false ? [] : 在.不受影响ids ?? []).includes(customerId);
 }
 
-export type 暂缓结果 = { ok: true; 到期日: string } | { ok: false; error: string };
+/** 提示 = 办成了、但有件事要点的人自己补（撤销「填错了」没能通知到负责人） */
+export type 暂缓结果 = { ok: true; 到期日: string; 提示?: string } | { ok: false; error: string };
 
 type 谁 = { id: string; name?: string | null; role?: string | null };
 
-const 没权限 = "只有系统管理员能设置驻场暂缓";
+export const 驻场暂缓没权限 = "只有系统管理员能设置驻场暂缓";
 
 /** 事务里读存档、改、写回；闸门（只限一位、权限）都在里面判，两个窗口同时点也只成一个 */
 async function 改存档(me: 谁, org: 组织, 改: (存: 驻场暂缓存档) => 驻场暂缓存档 | string): Promise<{ ok: true; 存: 驻场暂缓存档 } | { ok: false; error: string }> {
-  if (!能改后台设置(me, org)) return { ok: false, error: 没权限 };
+  if (!能改后台设置(me, org)) return { ok: false, error: 驻场暂缓没权限 };
   return 查完再写(async (tx) => {
     const 行 = await tx.setting.findUnique({ where: { key: 驻场暂缓键 }, select: { value: true } });
     let 旧: unknown = null;
@@ -221,7 +223,7 @@ const 起日中午 = (起日: string) => new Date(`${起日}T12:00:00+08:00`);
 export async function 开驻场暂缓(me: 谁, userId: string, 起日: string, 现在: Date = new Date()): Promise<暂缓结果> {
   const org = await 读组织();
   const 表 = await 读名表();
-  if (!能改后台设置(me, org)) return { ok: false, error: 没权限 };
+  if (!能改后台设置(me, org)) return { ok: false, error: 驻场暂缓没权限 };
   if (!org.成员.has(userId)) return { ok: false, error: "这位成员不在职，不能设置驻场暂缓" };
   const 今天 = beijingDay(现在);
   if (!是日(起日)) return { ok: false, error: "请填驻场暂缓的开始日期；不填不生效" };
@@ -275,25 +277,26 @@ export async function 撤驻场暂缓(me: 谁, userId: string, 现在: Date = ne
     : `驻场暂缓：撤销 ${名字(表, c!.userId)} 的暂缓，${今天} 起恢复计时（暂缓 ${c!.起日} ～ ${今天} 的天数不算）`, detail: { 驻场暂缓: 填错的起日 !== undefined ? "填错撤销" : "撤销", 起日: c!.起日, 撤销日: 今天 } });
   await 重算名下(c!.userId, 现在);
   // 只有真的撤成的那一次走到这（重复点、两人同时撤，后到的上面就被拒了）
-  if (填错的起日 !== undefined) await 通知快进公海(c!, await 填错影响of(r.存, c!, org, 现在), 今天);
+  if (填错的起日 !== undefined && !(await 通知快进公海(c!, await 填错影响of(r.存, c!, org, 现在), org, 名字(表, c!.userId))))
+    return { ok: true, 到期日: c!.到期日, 提示: `暂缓已撤销；没能通知到这位负责人${本人在职(org, c!.userId) ? "" : "的上级"}，请当面说一声` };
   return { ok: true, 到期日: c!.到期日 };
 }
 
 const 段换了 = "这一段暂缓刚被改过，请刷新后再看";
 
 /** 快进公海的一位：哪天凌晨（00:05 那遍夜扫）进 */
-type 快进客户 = { 名: string; 进日: string };
+type 快进客户 = { 名: string; 进日: string; 线: string | null };
 
 /**
  * 选「填错了」、去掉 c 这一段之后，他名下快进公海的客户（T-0857）：下一遍夜扫时已在即将回收 / 该进公海的，各在哪天凌晨进，早的在前。
  * 存 = 已经去掉这一段的存档。和夜扫、每日提醒同一套算：今天的提醒还没发的，先当今天发了再往后推。被同事项目挡住的、交接中的、等审批放回的夜扫不收，不算。
- * 去掉这一段没让任何一位提前（和按回岗算一样）= 空；三态没开 / 算不出来 = null
+ * 去掉这一段没让任何一位提前（和按回岗算一样）= 空；三态没开 = "没开"；算不出来 = null
  */
-async function 填错影响of(存: 驻场暂缓存档, c: 驻场暂缓当前, org: 组织, 现在: Date): Promise<快进客户[] | null> {
+async function 填错影响of(存: 驻场暂缓存档, c: 驻场暂缓当前, org: 组织, 现在: Date): Promise<快进客户[] | "没开" | null> {
   try {
     const db = await import("./tri-state-db");
     const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
-    if (!(await db.三态开着(规则))) return null;
+    if (!(await db.三态开着(规则))) return "没开";
     const { 三态提醒水位键 } = await import("./tri-state-notice");
     const 今天 = beijingDay(现在);
     const 扫过 = await getSetting<string>(db.三态扫过键);
@@ -309,14 +312,16 @@ async function 填错影响of(存: 驻场暂缓存档, c: 驻场暂缓当前, or
       const 进日们 = async (按: 驻场暂缓存档) => {
         const 出 = new Map<string, 快进客户>();
         for (const [id, x] of await db.收三态客户(prisma, ids, 规则, org, 现在, { 暂缓存: 按 })) {
+          // r.被挡 到该进公海那天才为真；还在即将回收的，有同事在推的项目到那天也收不走，这里就排掉
+          if (项目挡着(x.事实.项目们)) continue;
           let 事实 = x.事实;
           if (扫日 > 今天 && !今天提醒过) {
             const 今 = 算三态(事实, 规则.三态, 今天);
             if (今.计时 && 今.提醒?.事由 === "待回收提醒") 事实 = { ...事实, 本轮待回收提醒次数: 今.提醒.第几次 ?? 1, 本轮最近待回收提醒日: 今天 };
           }
           const r = 算三态(事实, 规则.三态, 扫日);
-          if (!r.计时 || r.被挡 || (r.状态 !== "待回收" && r.状态 !== "该进公海")) continue;
-          出.set(id, { 名: 通知里的客户名(x), 进日: r.状态 === "该进公海" || !r.最早进公海日 || r.最早进公海日 < 扫日 ? 扫日 : r.最早进公海日 });
+          if (!r.计时 || (r.状态 !== "待回收" && r.状态 !== "该进公海")) continue;
+          出.set(id, { 名: 通知里的客户名(x), 线: x.bizLine, 进日: r.状态 === "该进公海" || !r.最早进公海日 || r.最早进公海日 < 扫日 ? 扫日 : r.最早进公海日 });
         }
         return 出;
       };
@@ -337,13 +342,13 @@ export type 填错影响 = { 总数: number; 最早日: string | null; 最早数
 /** 撤销框里「填错了」那行的位数：只看不写。影响 null = 三态没开 / 没算出来 */
 export async function 预览填错撤销(me: 谁, userId: string, 起日: string, 现在: Date = new Date()): Promise<{ ok: true; 影响: 填错影响 | null } | { ok: false; error: string }> {
   const org = await 读组织();
-  if (!能改后台设置(me, org)) return { ok: false, error: 没权限 };
+  if (!能改后台设置(me, org)) return { ok: false, error: 驻场暂缓没权限 };
   const 存 = await 读驻场暂缓();
   const 在 = 占用中(存, beijingDay(现在), userId);
   if (!在) return { ok: false, error: "这位现在没有在驻场暂缓" };
   if (在.起日 !== 起日) return { ok: false, error: 段换了 };
   const 们 = await 填错影响of({ ...存, 当前们: 存.当前们.filter((c) => c.userId !== userId) }, 在, org, 现在);
-  if (!们) return { ok: true, 影响: null };
+  if (!们 || 们 === "没开") return { ok: true, 影响: null };
   const 最早日 = 们[0]?.进日 ?? null;
   return { ok: true, 影响: { 总数: 们.length, 最早日, 最早数: 们.filter((x) => x.进日 === 最早日).length } };
 }
@@ -351,19 +356,52 @@ export async function 预览填错撤销(me: 谁, userId: string, 起日: string
 /** 通知里最多列几家客户名（同「已回公海」那条） */
 const 快进列几家 = 30;
 
-/** 撤销「填错了」当场告诉负责人：哪几位快进公海、哪天凌晨。没有就不发 */
-async function 通知快进公海(c: 驻场暂缓当前, 们: 快进客户[] | null, 今天: string): Promise<void> {
-  if (!们?.length) return;
-  const 列 = 们.slice(0, 快进列几家);
-  const 行 = [...new Set(列.map((x) => x.进日))].map((d) => `${d} 凌晨（${们.filter((x) => x.进日 === d).length} 位）：${列.filter((x) => x.进日 === d).map((x) => `「${x.名}」`).join("")}`);
-  if (们.length > 列.length) 行.push(`……另有 ${们.length - 列.length} 位，到客户列表里看`);
-  await notify([c.userId], {
-    kind: "三态",
-    title: `驻场暂缓撤销，${们.length} 位客户快进公海，最早 ${们[0].进日} 凌晨`,
-    body: [`你从 ${c.起日} 起的驻场暂缓是填错的，已撤销，这几天补算回来。要留的客户请赶在前面记一条有效沟通：`, ...行, "系统管理员今天重新设了驻场暂缓的，以新设的为准"].join("\n"),
-    link: "/customers",
-    key: `tri-onsite-wrong:${c.userId}:${c.起日}:${今天}`,
-  });
+/** notify 正文截到 2000 字：客户名放不下的并进「另有 N 位」，那行和末句不能被截掉 */
+const 快进正文字数 = 2000;
+
+/** 按哪天凌晨分行列客户名：最多 快进列几家 位、合起来不超过 字数；早的在前 */
+function 快进行们(们: 快进客户[], 字数: number): string[] {
+  const 按日 = new Map<string, string>();
+  let 列了 = 0, 字 = 0;
+  for (const x of 们.slice(0, 快进列几家)) {
+    const 头 = 按日.has(x.进日) ? "" : `${x.进日} 凌晨（${们.filter((y) => y.进日 === x.进日).length} 位）：`;
+    const 段 = `${头}「${x.名}」`;
+    if (字 + 段.length + 1 > 字数) break;
+    按日.set(x.进日, (按日.get(x.进日) ?? "") + 段);
+    字 += 段.length + 1;
+    列了++;
+  }
+  return [...按日.values(), ...(列了 < 们.length ? [`……另有 ${们.length - 列了} 位，到客户列表里看`] : [])];
+}
+
+/**
+ * 撤销「填错了」当场告诉负责人：哪几位快进公海、哪天凌晨。没有就不发。
+ * 负责人已停用：改发他停用前的直属上级，没有往上兜（找直属上级，同「已回公海」那条的代收）。
+ * 返回 false = 该发的没发出去（位数没算出来、没记上），要请点的人当面说。
+ * 去重键每次撤销都不同：同一天重设再撤也要发；同一次撤销只会走到这一遍（重复点的在 改存档 里就被拒了）
+ */
+async function 通知快进公海(c: 驻场暂缓当前, 们: 快进客户[] | "没开" | null, org: 组织, 负责人名: string): Promise<boolean> {
+  if (!们) return false;
+  if (们 === "没开" || !们.length) return true;
+  const 在职 = 本人在职(org, c.userId);
+  const 按人 = new Map<string, 快进客户[]>();
+  for (const x of 们) for (const u of 在职 ? [c.userId] : 找直属上级(org, x.线, c.userId)) 按人.set(u, [...(按人.get(u) ?? []), x]);
+  const key = `tri-onsite-wrong:${c.userId}:${c.起日}:${randomUUID()}`;
+  let 都到 = 按人.size > 0;
+  for (const [u, 条们] of 按人) {
+    const 头 = `${在职 ? "你" : `停用账号「${负责人名}」`}从 ${c.起日} 起的驻场暂缓是填错的，已撤销，这几天补算回来。要留的客户请赶在前面记一条有效沟通：`;
+    const 尾 = "系统管理员今天重新设了驻场暂缓的，以新设的为准";
+    const 记了 = await notify([u], {
+      kind: "三态",
+      title: `驻场暂缓撤销，${在职 ? "" : "停用账号名下 "}${条们.length} 位客户快进公海，最早 ${条们[0].进日} 凌晨`,
+      // 留 40 字给「另有 N 位」那行和换行
+      body: [头, ...快进行们(条们, 快进正文字数 - 头.length - 尾.length - 40), 尾].join("\n"),
+      link: "/customers",
+      key,
+    });
+    if (!记了) 都到 = false;
+  }
+  return 都到;
 }
 
 /**
