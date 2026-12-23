@@ -1446,7 +1446,7 @@ export async function 领一个公海项目(
   const 原 = 列 ?? (p.ownerId || null); // 列没记的老数据照旧按 ownerId 认
   // E-978：拦的判定带 90 天冷却（满 90 天原负责人能领回）；留痕 / 卡点交接仍认上面的原列（不受冷却）。和项目页同一个函数（原列非空用回避人，否则 ownerId）
   const 拦 = 回避人of({ poolPrevOwnerId: 列, pooledAt: p.pooledAt }, p.ownerId);
-  if (me.id === 拦 && !(企业版() && 公海规则.原负责人能领回)) return { ok: false as const, error: 企业版() ? 原负责人不能领回提示 : "自己退回公海的项目不能自己领回" };
+  if (me.id === 拦 && !(企业版() && 公海规则.原负责人能领回)) return { ok: false as const, error: 企业版() ? 原负责人不能领回提示 : "自己放回公海的项目不能自己领回" };
   // E-926 二：公海转回冷却（被系统收回 / 放回公海的，90 天内谁领都回不到原负责人）
   const 冷却话 = 上下文.冷却话?.get(id);
   if (冷却话) return { ok: false as const, error: 冷却话 };

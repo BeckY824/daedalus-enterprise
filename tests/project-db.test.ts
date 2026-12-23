@@ -365,7 +365,7 @@ describe("项目公海", () => {
     const a = await 项目(乙.id);
     await 放回公海(乙, a.id);
     expect(await 持有数(prisma, 丙.id)).toBe(1);
-    expect(await 领取公海项目(乙, a.id)).toMatchObject({ ok: false, error: "自己退回公海的项目不能自己领回" });
+    expect(await 领取公海项目(乙, a.id)).toMatchObject({ ok: false, error: "自己放回公海的项目不能自己领回" });
     expect(await 领取公海项目(丙, a.id)).toEqual({ ok: true });
     const c = await 项目(老板.id);
     expect(await 改项目(老板, c.id, { name: "一号项目", ownerId: 丙.id })).toMatchObject({ ok: true });
