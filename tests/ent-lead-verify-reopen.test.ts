@@ -11,6 +11,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 改节点 } from "@/lib/project/db";
 import { 销售初判, 市场复核, 读线索验证 } from "@/lib/project/lead-verify";
 import { 验证时限扫一遍 } from "@/lib/project/lead-verify-timeout";
@@ -108,7 +109,7 @@ describe("线索终止后改回进程，验证结果回到终止前", () => {
   it("终止前选过「还需培育」：没写说明的，备注不带计划内容；写了说明的还原说明", async () => {
     for (const verifyNote of ["", "聊过一次"]) {
       const id = await 项目({ creatorId: 销售建.id, node: "线索验证" });
-      const 远 = new Date(Date.now() + 5 * 86400_000).toISOString().slice(0, 10);
+      const 远 = 北京日期(5);
       expect(await 销售初判(乙, id, "还需培育", { 下一步时间: 远, 计划内容: "问预算", verifyNote })).toMatchObject({ ok: true });
       const 前 = await 状态(id);
       expect((await 终止(id)).ok).toBe(true);
@@ -119,7 +120,7 @@ describe("线索终止后改回进程，验证结果回到终止前", () => {
 
   it("验证时限这一遍规则关着 / 视图中跳过：标「没跑」，不当跑成", async () => {
     const 标记 = (globalThis as unknown as { __crmNightlyMark: Map<string, string> }).__crmNightlyMark;
-    const 工作日 = new Date(Date.UTC(2001, 0, 3, 3)); // 固定的周三北京 11:00
+    const 工作日 = 北京时刻("2001-01-03 11:00"); // 固定的周三北京 11:00
     for (const [开, 视图] of [[false, false], [true, true]]) {
       关口.开 = 开; 关口.视图 = 视图;
       标记.delete("验证时限");

@@ -2,7 +2,7 @@
  * 金额待核标到三处合计（T-0879，E-658 二）：渠道看板成交额、AI 查项目、数据页按人金额。
  * 合计数不变，只多「含待核 N 单」；看不到金额的人（E-1266 市场管理）既看不到金额，也看不到条数。数据全是编的。
  */
-import { describe, it, expect, beforeAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "a@x", role: "ADMIN", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -13,6 +13,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京时刻 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 项目现在, 项目一段 } from "../src/app/(app)/overview/project-stats";
@@ -23,7 +24,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
-const 今 = new Date("2026-12-01T03:00:00Z"); // 注入的时钟：建数据、查数都用它
+const 今 = 北京时刻("2001-01-03 11:00"); // 注入的时钟：建数据、查数都用它
 const 前 = new Date(今.getTime() - 86400000), 后 = new Date(今.getTime() + 86400000);
 let 管: 人, 市管: 人, 下: 人, 销售: 人, 渠道id = "", 渠道乙 = "", 客户id = "";
 const 造人 = async (key: string, role: string, bizRole: string, managerId?: string): Promise<人> => {
@@ -36,7 +37,9 @@ const 查项目 = (u: 人, args: Record<string, unknown> = {}) =>
   以(u, () => TOOLS.find((x) => x.name === "list_projects")!.run(args, { userId: u.id, userName: u.name, b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] as never[] } as never)) as Promise<{ data: Record<string, unknown> & { 项目: Record<string, unknown>[] } }>;
 const 渠道行 = () => [渠道id, 渠道乙].map((id, i) => ({ id, name: `编造|${i}`, attr: null, channelOwnerName: "a", platform: "编造", mainId: null }));
 
+afterAll(() => { vi.useRealTimers(); });
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(今);
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   await setSetting("business", { projectMode: true });

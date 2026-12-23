@@ -22,7 +22,7 @@ function HintLine({ 话, customerId, projectId, 补法 }: 缺号给的) {
     return () => { 作废 = true; };
   }, [customerId, projectId, 补法]);
   return (
-    <div ref={条} role="alert" className="fm-err" data-testid="need-phone" style={{ overflowWrap: "anywhere" }}>
+    <div ref={条} role="alert" className="fm-err" data-testid="need-phone">
       {话}
       {补法 ? `（${补法}）` : 去 === 公海里的 ? `（${公海补号话}）` : 去 ? <>{" "}<a href={去} target="_blank" rel="noreferrer">去补手机号</a></> : 去 === null ? "（请负责人补）" : null}
     </div>

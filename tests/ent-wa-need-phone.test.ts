@@ -12,6 +12,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京时刻 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -63,7 +64,7 @@ describe("外贸 WhatsApp 沟通要有手机号", () => {
     await 开关(true);
     await 加号("wa_username", "@test_person"); await 加号("phone", "12", "格式错误");
     expect(await 记()).toMatchObject({ ok: false, error: 缺手机号话 });
-    await prisma.contact.create({ data: { name: "Gone", customerId: 客户, phone: 真号, deletedAt: new Date() } });
+    await prisma.contact.create({ data: { name: "Gone", customerId: 客户, phone: 真号, deletedAt: 北京时刻("2001-01-03 11:00") } });
     expect(await 记()).toMatchObject({ ok: false, error: 缺手机号话 });
     await 加号("phone", 真号);
     expect(await 记()).toMatchObject({ ok: true });

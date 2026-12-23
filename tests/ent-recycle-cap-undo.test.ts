@@ -13,6 +13,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京时刻 } from "./helpers/beijing-date";
 import { getSetting, invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -37,6 +38,7 @@ const 甲的次数 = async () => { invalidateSettingsCache(); return ((await get
 const 归谁 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).salesOwnerId;
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(北京时刻("2001-01-03 11:00"));
   await resetDb();
   vi.stubEnv("CRM_ENTERPRISE", "1");
   总管 = await 造人("dir", "ADMIN", "director");
@@ -49,7 +51,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
 });
-afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
 describe("系统收回撤不掉，次数不扣", () => {
   it("超时转走：撤销自动分配、撤销改负责人、条线撤回转让都不成，项目和客户留在接手人那里", async () => {
