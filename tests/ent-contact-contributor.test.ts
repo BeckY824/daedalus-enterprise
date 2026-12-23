@@ -22,7 +22,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { saveContact, detachContact, undoDetachContact, saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
+import { saveContact, deleteContact, deleteUnassignedContact, detachContact, restoreContact, undoDetachContact, saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
 import { 执行导入, type 导入方案 } from "@/app/(app)/customers/import-actions";
 import { 字段表, 猜列 } from "@/lib/import/fields";
 import { getBusiness } from "@/lib/business";
@@ -232,6 +232,72 @@ describe("移出 → 撤销 / 挂回：保留原贡献人", () => {
     expect(r.ok).toBe(true);
     expect((await prisma.contact.findUniqueOrThrow({ where: { id: 人.id } })).customerId).toBe(d.id);
     expect((await prisma.contact.findUniqueOrThrow({ where: { id: 人.id } })).createdById).toBe(甲);
+  });
+});
+
+describe("删掉 → 撤销：保留原贡献人（T-0872）", () => {
+  /** 甲建一位联系人并移出，回到未归属那一行 */
+  const 移出的 = async (name: string, phone: string) => {
+    const c = await prisma.customer.create({ data: { name: `${name}的客户`, phone: "", salesOwnerId: 甲 } });
+    await prisma.contact.create({ data: { name: "主联系人", isPrimary: true, customerId: c.id } });
+    expect((await saveContact({ customerId: c.id, name, isPrimary: false, phone })).ok).toBe(true);
+    const 人 = await prisma.contact.findFirstOrThrow({ where: { name } });
+    expect((await detachContact(人.id)).ok).toBe(true);
+    return { id: 人.id, customerId: c.id };
+  };
+  const 当管理 = async () => {
+    await prisma.entMember.upsert({ where: { userId: 导入人 }, create: { userId: 导入人, bizRole: "director" }, update: {} });
+    mocks.user = { ...mocks.user, id: 导入人, name: "导入员", role: "ADMIN" };
+  };
+  const 删 = async (id: string) => {
+    const r = await deleteUnassignedContact(id);
+    if (!r.ok) throw new Error(r.error);
+    return r.快照;
+  };
+
+  it("移出 → 删掉 → 管理员撤销 → 再挂回：贡献人还是甲，不是撤销的人", async () => {
+    const { id, customerId } = await 移出的("四步都走的", "13900000051");
+    await 当管理();
+    const 快照 = await 删(id);
+    expect(await restoreContact(快照)).toEqual({ ok: true });
+    const 散 = await prisma.unassignedContact.findUniqueOrThrow({ where: { id } });
+    expect(散.createdById).toBe(甲);
+    expect((await saveUnassignedContact({ id, 版本: 散.updatedAt.toISOString(), name: 散.name, phone: 散.phone ?? "", isPrimary: false, customerId } as never)).ok).toBe(true);
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id } })).createdById).toBe(甲);
+  });
+
+  it("删两回、撤两回：第二回也认得回；界面交回的贡献人一概不信", async () => {
+    const { id } = await 移出的("删两回的", "13900000052");
+    await 当管理();
+    await restoreContact(await 删(id));
+    await restoreContact({ ...(await 删(id)), createdById: 乙 } as never);
+    expect((await prisma.unassignedContact.findUniqueOrThrow({ where: { id } })).createdById).toBe(甲);
+  });
+
+  it("上线前删的（删除记录里没记贡献人）：照样撤得回来，贡献人留空，不记成撤销的人", async () => {
+    const { id } = await 移出的("上线前删的", "13900000053");
+    await 当管理();
+    const 快照 = await 删(id);
+    const 记录 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "Contact", entityId: id, action: "delete" } });
+    const { 贡献人id: _去, ...旧明细 } = JSON.parse(记录.detail!) as Record<string, unknown>;
+    await prisma.auditLog.update({ where: { id: 记录.id }, data: { detail: JSON.stringify(旧明细) } });
+    expect(await restoreContact(快照)).toEqual({ ok: true });
+    const 散 = await prisma.unassignedContact.findUniqueOrThrow({ where: { id } });
+    expect(散.createdById).toBeNull();
+    expect(散.phone).toBe("13900000053");
+  });
+
+  it("挂着的联系人删掉 → 撤销：企业版从回收站拿回、不是企业版照快照新建，贡献人都还是甲", async () => {
+    for (const 版 of ["1", ""]) {
+      vi.stubEnv("CRM_ENTERPRISE", 版);
+      const c = await prisma.customer.create({ data: { name: `挂着的客户${版}`, phone: "", salesOwnerId: 甲 } });
+      const 人 = await prisma.contact.create({ data: { name: `挂着的${版}`, customerId: c.id, createdById: 甲 } });
+      await 当管理();
+      const r = await deleteContact(人.id);
+      if (!r.ok) throw new Error(r.error);
+      expect(await restoreContact(r.快照)).toEqual({ ok: true });
+      expect((await prisma.contact.findUniqueOrThrow({ where: { id: 人.id } })).createdById).toBe(甲);
+    }
   });
 });
 

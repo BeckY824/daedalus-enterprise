@@ -17,7 +17,8 @@ import { 客户跟进后勾掉将回收提醒 } from "@/lib/project/db";
 import { recordAudit } from "@/lib/audit";
 import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/enterprise/contact-change-log";
 import { 领取 } from "../pool-actions";
-import { 认回打码号, 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
+import { 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
+import { 认回删掉的 } from "@/lib/enterprise/contact-delete-record";
 import { 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 待分配不能动 } from "@/lib/enterprise/await-assign";
@@ -1329,7 +1330,7 @@ export async function deleteContact(id: string) {
     await recordAudit({
       user: me, action: "delete", entity: "Contact", entityId: id,
       summary: `删除${await 客户名(c.customerId)}的联系人「${c.name}」`,
-      detail: { 姓名: c.name, 职位: c.position, 电话: c.phone, 所属客户id: c.customerId },
+      detail: { 姓名: c.name, 职位: c.position, 电话: c.phone, 所属客户id: c.customerId, 贡献人id: c.createdById },
     });
     刷新联系人(c.customerId);
     // 公海里的客户：撤销快照交回界面的联系方式也打公海码（删 + 撤销不能当成取号的口子）；企业版撤销按回收站原行拿回，不读快照里的号
@@ -1359,7 +1360,7 @@ export async function deleteUnassignedContact(id: string) {
     await recordAudit({
       user: me, action: "delete", entity: "Contact", entityId: id,
       summary: `删除未归属的联系人「${u.name}」`,
-      detail: { 姓名: u.name, 职位: u.position, 电话: u.phone },
+      detail: { 姓名: u.name, 职位: u.position, 电话: u.phone, 贡献人id: u.createdById },
     });
     刷新联系人();
     const 快照: 删掉的联系人 = {
@@ -1384,17 +1385,6 @@ async function 快照号码(p: string | null, 在公海 = false, 客户id: strin
   return 企业版() ? 公海脱敏((await 号码脱敏器按客户(客户id ? [客户id] : []))(客户id), 在公海)(p) : p; // 按客户版（T-0527）：隔级才看得到的客户一律藏；未归属联系人无客户 id 按角色
 }
 
-/** 撤销快照里的号码是打码过的：按删除时留的那条记录认回原号；认不回（不是原号打码的样子）照交来的存 */
-async function 认回删掉的号(id: string, 交回: string | null) {
-  if (!交回?.includes("*")) return 交回;
-  const r = await prisma.auditLog.findFirst({
-    where: { entity: "Contact", entityId: id, action: "delete" }, orderBy: { at: "desc" }, select: { detail: true },
-  });
-  let 原: string | null = null;
-  try { 原 = (JSON.parse(r?.detail ?? "null") as { 电话?: string | null } | null)?.电话 ?? null; } catch { /* 记录坏了就认不回 */ }
-  return 认回打码号(交回, 原);
-}
-
 /** 撤销删除：同一个 id 原样建回来；挂着的那种连原来的跟进记录一起接回去 */
 export async function restoreContact(快照: 删掉的联系人) {
   try {
@@ -1407,7 +1397,7 @@ export async function restoreContact(快照: 删掉的联系人) {
         if (!行 || 行.customerId !== 快照.customerId) return { ok: false as const, error: "这位联系人已经不在了，撤不回来" };
       }
     }
-    const 号 = await 认回删掉的号(快照.id, 快照.phone);
+    const { 号, 贡献人 } = await 认回删掉的(快照.id, 快照.phone);
     const 在 = await Promise.all([
       prisma.contact.findUnique({ where: { id: 快照.id }, select: { id: true } }),
       prisma.unassignedContact.findUnique({ where: { id: 快照.id }, select: { id: true } }),
@@ -1420,6 +1410,7 @@ export async function restoreContact(快照: 删掉的联系人) {
           remark: 快照.remark, fromCustomerId: 快照.fromCustomerId, fromCustomerName: 快照.fromCustomerName,
           followUpIds: 快照.followUpIds, detachedAt: new Date(快照.detachedAt), createdAt: new Date(快照.createdAt),
           ownerId: 快照.ownerId ?? me.id,
+          createdById: 贡献人,
           wasPrimary: typeof 快照.wasPrimary === "boolean" ? 快照.wasPrimary : null,
         },
       });
@@ -1435,6 +1426,7 @@ export async function restoreContact(快照: 删掉的联系人) {
           data: {
             id: 快照.id, name: 快照.name, position: 快照.position, phone: 号, email: 快照.email, wechat: 快照.wechat,
             remark: 快照.remark, isPrimary: 快照.isPrimary, customerId: 快照.customerId, createdAt: new Date(快照.createdAt),
+            createdById: 贡献人,
           },
         });
         await 记主客户挂靠(tx, 快照.id, 快照.customerId); // 主客户挂靠行（T-0445）：拿回来的、新建回来的都核一遍
