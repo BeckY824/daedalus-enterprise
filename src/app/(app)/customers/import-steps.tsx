@@ -583,7 +583,7 @@ export function 撞已有清单({ 撞, 共, 粘贴 = false, b, 导完 = false }:
         详情: (
           <>
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 6 }}>
-              电话 / WhatsApp / 座机（含联系人和联系方式里的号）或{b.customer}名称撞上就算；号码不看 +86、空格、横杠，不到 10 位的不比，名称不看空格、全半角、大小写
+              电话 / WhatsApp（号码、用户名）/ 座机（含联系人和联系方式里的号）或{b.customer}名称撞上就算；号码不看 +86、空格、横杠，不到 10 位的不比，名称不看空格、全半角、大小写
             </div>
             {撞.map((x) => (
               <div key={x.行号}>{第几行(x.行号, 粘贴)}：{x.原因}</div>
@@ -592,6 +592,30 @@ export function 撞已有清单({ 撞, 共, 粘贴 = false, b, 导完 = false }:
           </>
         ),
       }]}
+    />
+  );
+}
+
+/** 没进来的行先列 200 行，其余只写总数 */
+const 没进先列 = 200;
+export function 没进明细({ 行, 粘贴 = false }: { 行: 撞已有[]; 粘贴?: boolean }) {
+  return (
+    <div style={{ maxHeight: 240, overflowY: "auto" }}>
+      {行.slice(0, 没进先列).map((x) => <div key={x.行号}>{第几行(x.行号, 粘贴)}：{x.原因}</div>)}
+      {行.length > 没进先列 && <div>{`只列前 ${没进先列} 行，还有 ${行.length - 没进先列} 行没列出来`}</div>}
+    </div>
+  );
+}
+
+/** 导完以后没进来的行：逐行写第几行、什么原因（T-0950），长了在框里滚 */
+export function 没进清单({ 行, 粘贴 = false }: { 行?: 撞已有[]; 粘贴?: boolean }) {
+  if (!行?.length) return null;
+  return (
+    <CheckBar
+      kind="warn"
+      label="没进来"
+      testid="import-not-in"
+      项={[{ key: "没进来", 标题: `有 ${行.length} 行没进来`, 详情: <没进明细 行={行} 粘贴={粘贴} /> }]}
     />
   );
 }
