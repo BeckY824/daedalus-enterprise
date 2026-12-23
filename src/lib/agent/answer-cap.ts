@@ -10,7 +10,9 @@
 export const 回答上限 = 6000;
 
 /** 第一步没查数就先写出来的草稿（人看不到）超过这么多字就不放回对话里：模型会当成已经说过，从草稿后面接着写 */
-export const 草稿最长 = 200;
+const 草稿最长 = 200;
+/** 决策那步写的话放不放回对话：接写时一律不放，太长的不放（边写边调工具的也一样）；不放 = null */
+export const 留草稿 = (文: string | null | undefined, 接写中?: boolean): string | null => (文 && !接写中 && 文.length <= 草稿最长 ? 文 : null);
 
 /** 8000 是真模型试过能正常返回的数；上游嫌大（上限更小的模型）就退回原来的 1800 再试一次 */
 export const 回答封顶 = { 最多: 8000, 被拒退回: 1800 };
@@ -62,21 +64,56 @@ function 写满正文(答: string): string | null {
   return 文;
 }
 
+type 问答 = { q: string; a: string };
+/** 光说「继续」不说写：中间隔了别的问题时，多半是接最近那一答，不往回找 */
+const 说了写 = /写|断|剩下|说完|输出|生成|列/;
+
+/** 从 到 往前找还没写完的那一答；碰到已经接着写完了的就没有。没有 = -1 */
+function 找断(轮: readonly 问答[], 到: number): number {
+  for (let i = 到; i >= 0; i--) {
+    if (写满正文(轮[i].a) !== null) return i;
+    if (要接着写(轮[i].q)) return -1;
+  }
+  return -1;
+}
+
+/** 这次接着写的是哪一答（断），和一路接过来的各轮（链，从最早那句要求到 断）。不是接着写 = null */
+function 找接写链(轮: readonly 问答[], 问: string): { 断: number; 链: number[] } | null {
+  if (!要接着写(问)) return null;
+  const 断 = 找断(轮, 轮.length - 1);
+  if (断 < 0 || (断 < 轮.length - 1 && !说了写.test(问))) return null;
+  const 链 = [断];
+  for (let i = 断; 要接着写(轮[i].q); ) {
+    i = 找断(轮, i - 1);
+    if (i < 0) break;
+    链.unshift(i);
+  }
+  return { 断, 链 };
+}
+
+/** 只带得了 几 轮时带哪几轮：平常是最近几轮；接着写时最早那句要求和断掉的那一答一定带上，其余从近往远补 */
+export function 挑上文轮<T extends 问答>(轮: readonly T[], 问: string, 几: number): T[] {
+  const 接 = 轮.length > 几 ? 找接写链(轮, 问) : null;
+  if (!接) return 轮.slice(-几);
+  const 带 = new Set([接.链[0], 接.断]);
+  for (let i = 轮.length - 1; i >= 0 && 带.size < 几; i--) 带.add(i);
+  return 轮.filter((_, i) => 带.has(i));
+}
+
 /**
- * 收整段上文。平常每轮照 单问 / 单答 截；上一答写满了、这次又让接着写时：
+ * 收整段上文。平常每轮照 单问 / 单答 截；这次让接着写、前面有一答写满了时：
  *   - 那一答给全文并标 断（run.ts 拼提示词时说清没写完、从哪接），只给头尾模型会以为已经写完；
+ *     中间夹过别的问题的，把它挪到最后：run.ts 认最后一轮；
  *   - 一路「接着写」往回找到最早那句要求，问句都给全。
  */
-export function 收上文们(轮: { q: string; a: string }[], 问: string, 单问: number, 单答: number): { q: string; a: string; 断?: true }[] {
-  const 出: { q: string; a: string; 断?: true }[] = 轮.map((x) => ({ q: x.q.trim().slice(0, 单问), a: 收上文答(x.a, 单答) }));
-  const 末 = 轮.length - 1;
-  const 文 = 末 >= 0 && 要接着写(问) ? 写满正文(轮[末].a) : null;
-  if (!文) return 出;
+export function 收上文们(轮: 问答[], 问: string, 单问: number, 单答: number): (问答 & { 断?: true })[] {
+  const 出: (问答 & { 断?: true })[] = 轮.map((x) => ({ q: x.q.trim().slice(0, 单问), a: 收上文答(x.a, 单答) }));
+  const 接 = 找接写链(轮, 问);
+  const 文 = 接 ? 写满正文(轮[接.断].a) : null;
+  if (!接 || !文) return 出;
+  for (const i of 接.链) 出[i].q = 轮[i].q.trim().slice(0, 接写上限.问);
   const 头 = Math.floor(接写上限.答 / 3);
-  出[末] = { q: "", a: 文.length <= 接写上限.答 ? 文 : `${文.slice(0, 头)}…${文.slice(头 + 1 - 接写上限.答)}`, 断: true };
-  for (let i = 末; i >= 0; i--) {
-    出[i].q = 轮[i].q.trim().slice(0, 接写上限.问);
-    if (!要接着写(轮[i].q) || i === 0 || 写满正文(轮[i - 1].a) === null) break;
-  }
+  const [断的] = 出.splice(接.断, 1);
+  出.push({ q: 断的.q, a: 文.length <= 接写上限.答 ? 文 : `${文.slice(0, 头)}…${文.slice(头 + 1 - 接写上限.答)}`, 断: true });
   return 出;
 }
