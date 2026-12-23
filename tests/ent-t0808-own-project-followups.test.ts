@@ -48,7 +48,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取 } from "@/app/api/attachments/[id]/route";
 import { TOOLS } from "@/lib/agent/tools";
@@ -530,6 +530,54 @@ describe("客户类卡出卡后客户转走（T-0822）", () => {
       expect(await 撤(我, u)).toEqual({ ok: false, error: 客转 });
       expect((await raw.followUp.findUnique({ where: { id: u.id } }))!.deletedAt).toBeNull();
     });
+  });
+  it("记沟通写完再撤（T-0849）：客户和项目一起进公海、只有项目进公海客户也看不到，都说进公海；只转走的照旧说不归你负责；库里没变", async () => {
+    const u = await 写好(await 出(我, "propose_followup", { id: 甲, type: "电话沟通", content: `聊了验货 ${++序}` }));
+    expect((await raw.followUpProject.findFirst({ where: { followUpId: u.id } }))!.projectId).toBe(甲项);
+    const 项目进客户转 = async () => {
+      await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 旁人 } });
+      await raw.project.update({ where: { id: 甲项 }, data: { pooledAt: 此刻, poolPrevOwnerId: 我 } });
+    };
+    for (const [改, 话] of [[进公海, "这个项目已经进公海了，没有撤销"], [项目进客户转, "这个项目已经进公海了，没有撤销"], [转走, 项海]] as const) {
+      await 动甲(改, async () => {
+        const 前 = await 撤时库里();
+        expect(await 撤(我, u), 话).toEqual({ ok: false, error: 话 });
+        // 飞书撤销的凭据不带签名：同一句
+        expect(await 撤(我, { ...u, 出卡负责: undefined }), 话).toEqual({ ok: false, error: 话 });
+        expect(JSON.stringify(await 撤(组员, u))).not.toContain("公海");
+        expect(await 撤时库里()).toBe(前);
+      });
+    }
+  });
+  it("只有项目在公海、客户还归我（T-0849）：照旧撤得掉；撤完卡上问可选项目，我是原负责人领不回，只说新建一个；满 90 天领得回了才说先领取", async () => {
+    const u = await 写好(await 出(我, "propose_followup", { id: 甲, type: "电话沟通", content: `聊了唛头 ${++序}` }));
+    await 动甲(() => raw.project.update({ where: { id: 甲项 }, data: { pooledAt: 此刻, poolPrevOwnerId: 我 } }), async () => {
+      expect(await 撤(我, u)).toMatchObject({ ok: true });
+      const 话 = async () => { const r = await 以(我, () => 沟通可选项目(甲)); return r.ok ? r.没项目话 : r.error; };
+      expect(await 话()).toBe("这位客户的项目在公海，新建一个项目再记沟通");
+      vi.setSystemTime(此刻.getTime() + 90 * 86400_000);
+      try { expect(await 话()).toBe("这位客户的项目在公海，先领取项目或新建一个，再记沟通"); } finally { vi.setSystemTime(此刻); }
+      // 另有一个别人放回的：那个领得了，照旧说先领取
+      const 另 = await raw.project.create({ data: { name: "探-甲的另一个", customerId: 甲, ownerId: "", creatorId: 旁人, phase: "商机", node: 节点, pooledAt: 此刻, poolPrevOwnerId: 旁人 } });
+      try { expect(await 话()).toBe("这位客户的项目在公海，先领取项目或新建一个，再记沟通"); } finally { await raw.project.delete({ where: { id: 另.id } }); }
+    });
+  });
+  it("看不到客户的人直接问可选项目（T-0849 审后）：在推、全公海、全结束、编号不存在，四种回话完全一样；看得到的人照旧说得出", async () => {
+    const 问 = (谁: string, id: string) => 以(谁, () => 沟通可选项目(id));
+    const 看不到 = async () => expect(await 以(旁人, () => prisma.customer.count({ where: { id: 甲 } }))).toBe(0);
+    const 不存在 = await 问(旁人, "t0808_none");
+    expect(不存在).toMatchObject({ ok: true, 项目们: [] });
+    await 看不到();
+    expect(await 问(旁人, 甲)).toEqual(不存在);
+    const 原 = await raw.project.findMany({ where: { customerId: 甲 }, select: { id: true, pooledAt: true, result: true } });
+    const 还 = async () => { for (const { id, ...data } of 原) await raw.project.update({ where: { id }, data }); };
+    for (const [data, 话] of [[{ pooledAt: 此刻 }, "在公海"], [{ result: "丢单" }, "没有在推的项目"]] as const) {
+      await 改着(() => raw.project.updateMany({ where: { customerId: 甲 }, data }), async () => {
+        await 看不到();
+        expect(await 问(旁人, 甲), 话).toEqual(不存在);
+        expect(JSON.stringify(await 问(我, 甲))).toContain(话);
+      }, 还);
+    }
   });
   it("撤销凭据没签、改过、别人拿去点、视图里、客户真删了：照旧原来那句，试不出来", async () => {
     const u = await 写好(await 状态卡());

@@ -10,11 +10,11 @@
 :root:root .pool-pools > .ant-segmented { flex: 0 1 auto; min-width: 0; }
 :root:root .pool-n { color: var(--count-fg); font-variant-numeric: tabular-nums; }
 :root:root .ant-segmented-item-selected .pool-n { color: var(--ink-soft); }
-/* 公海回收站：独立开关钮，和分段同高；按下态浅蓝底 + 主色框（不叫池、不并进分段） */
+/* 公海回收站：独立开关钮，和分段同高；按下态浅蓝底、不描框（不叫池、不并进分段） */
 :root:root .ant-btn.pool-bin { margin-left: auto; flex: none; }
 /* 行上「领取」点开了确认条：按下态（浅蓝底），和下面那条连起来认 */
 :root:root .pool-op .ant-btn.row-act[aria-expanded="true"] { background: var(--brand-bg); color: var(--brand-deep); }
-:root:root .ant-btn.pool-bin[aria-pressed="true"] { background: var(--brand-bg); border-color: var(--brand); color: var(--brand-deep); }
+:root:root .ant-btn.pool-bin[aria-pressed="true"] { background: var(--brand-bg); border-color: transparent; color: var(--brand-deep); }
 :root:root .ant-btn.pool-bin[aria-pressed="true"] .pool-n { color: var(--brand-deep); }
 :root:root .pool-fl { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
 /* D37「全部入池方式」占位字墨色 */
@@ -147,7 +147,6 @@
   font: inherit; font-size: var(--fs-body); font-weight: 600; line-height: 20px; color: var(--ink); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text;
 }
 :root:root .cli-head-t:hover:not(.is-static) { background: var(--row-hover); box-shadow: inset 0 0 0 1px var(--line); }
-:root:root .cli-head-t:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 :root:root .cli-head-t.is-static { cursor: default; }
 :root:root .cli-head > .pane-toggle + :is(.cli-head-t, .cli-head-in) { margin-left: 0; }
 :root:root .cli-head-in {
@@ -163,7 +162,6 @@
 :root:root .cli-head-back { display: none; }
 @media (max-width: 767px) { :root:root .cli-head-back { display: inline-flex; } :root:root .cli-head-close { display: none; } }
 :root:root .cli-head-ib:hover { background: var(--hover); color: var(--ink); }
-:root:root .cli-head-ib:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 /* C3-A：顶部待办提示行问过之后收成「待办 N」，点开一层浮层，每行原样 */
 :root:root .cli-head-todo { position: relative; flex: none; }
 :root:root .cli-head-chip {
@@ -173,7 +171,6 @@
 }
 :root:root .cli-head-chip b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 :root:root .cli-head-chip:is(:hover, [aria-expanded="true"]) { background: var(--row-hover); }
-:root:root .cli-head-chip:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 :root:root .cli-head-pop {
   position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: min(440px, calc(100vw - 32px)); max-height: min(60vh, 420px); overflow-y: auto;
   padding: var(--s2); background: var(--pop-bg); border-radius: var(--r-pop); box-shadow: var(--shadow-pop);
@@ -201,8 +198,8 @@
    「晚上好」上方的空 = 输入框下方的空（顶部待办照旧摆在卡顶，不算在这一组里）。原来输入框贴卡底（margin-top: auto），中间空一截 */
 :root:root .cli-empty .cli-ck .cli-frame > .cli-welcome { margin-top: auto; }
 :root:root .cli-empty .cli-ck .cli-frame > .cli-composer { margin-top: 0; margin-bottom: auto; }
-/* C5：「帮我记一条：」填进框时框亮一下（借提醒点进来那一圈 rec-ring），人知道填到哪了 */
-:root:root .cli-input.is-filled { animation: rec-ring 0.9s var(--ease); }
+/* C5：「帮我记一条：」填进框时框亮一下（借提醒点进来那下淡底 rec-tint），人知道填到哪了 */
+:root:root .cli-input.is-filled { animation: rec-tint 0.9s var(--ease); }
 @media (prefers-reduced-motion: reduce) { :root:root .cli-input.is-filled { animation: none; } }
 /* C1：同名对话行尾带时间（ConversationList） */
 :root:root .chat-row-b:has(> .chat-row-tm) { display: flex; align-items: baseline; gap: var(--s2); }

@@ -41,8 +41,8 @@ import { 看已删, 在看已删 } from "./soft-delete-core";
 
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 /** ContactMethod.kind：号码类型 → 库里的写法。二维码没有号，不进子表 */
-export const 号码库类型 = { 手机号: "phone", 邮箱: "email", 微信: "wechat", 旺旺ID: "wangwang" } as const satisfies Partial<Record<号码类型, string>>;
-/** 反过来：ContactMethod.kind → 号码类型（只有这四类走建档查重、能当客户的企业号码；座机、WhatsApp 这些没有） */
+export const 号码库类型 = { 手机号: "phone", 邮箱: "email", 微信: "wechat", 旺旺ID: "wangwang", WhatsApp用户名: "wa_username" } as const satisfies Partial<Record<号码类型, string>>;
+/** 反过来：ContactMethod.kind → 号码类型（只有这几类走建档查重、能当客户的企业号码；座机、WhatsApp 这些没有） */
 export const 库类型到号码类型: Readonly<Record<string, 号码类型 | undefined>> = Object.fromEntries(Object.entries(号码库类型).map(([t, k]) => [k, t as 号码类型]));
 type 进子表的类型 = keyof typeof 号码库类型;
 const 进子表 = (类型: 号码类型): 类型 is 进子表的类型 => 类型 in 号码库类型;
@@ -171,7 +171,7 @@ async function 跨类查(db: 库, 值: string): Promise<{ 客户: Set<string>; �
   /** 号键SQL 比的写法（号键SQL 把 + 去掉了）：再认 00 国际前缀 */
   const 号键们 = [...new Set([...电话, ...电话.map((x) => `00${x}`)])];
   /** 原样（去首尾空格、小写）比的写法：电话的 + 和 00 开头的也认 */
-  const 原样们 = k.电话 ? [...new Set([...电话, ...电话.map((x) => `+${x}`), ...电话.map((x) => `00${x}`)])] : [k.键];
+  const 原样们 = k.电话 ? [...new Set([...电话, ...电话.map((x) => `+${x}`), ...电话.map((x) => `00${x}`)])] : [...new Set([k.键, `@${k.键}`, 号键(`@${k.键}`)])]; // 带 @ 的老写法（手机格、微信格里填的「@xxx」）也认（T-0918）
 
   // 1. 子表：numberKey 就是 跨类键 的那几类走 (kind, numberKey) 索引；Telegram、自定类型按 value 现算（kind 范围走同一个索引）
   for (const r of await db.contactMethod.findMany({
@@ -194,8 +194,8 @@ async function 跨类查(db: 库, 值: string): Promise<{ 客户: Set<string>; �
   const 人 = k.电话
     ? { sql: 跨类SQL.联系人号键(号键们.length, 原样们.length), 参: [...号键们, ...原样们, ...号键们] }
     : {
-        sql: `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE lower(trim("email")) = ? OR lower(trim("wechat")) = ? OR lower(${号键SQL('"phone"')}) = ?`,
-        参: [k.键, k.键, k.键],
+        sql: `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE lower(trim("email")) = ? OR lower(trim("wechat")) IN (${占位(原样们.length)}) OR lower(${号键SQL('"phone"')}) IN (${占位(原样们.length)})`,
+        参: [k.键, ...原样们, ...原样们],
       };
   for (const r of await db.$queryRawUnsafe<{ id: string; customerId: string; deletedAt: unknown }[]>(人.sql, ...人.参)) {
     if (删 || r.deletedAt == null) 联系人.set(r.id, r.customerId);

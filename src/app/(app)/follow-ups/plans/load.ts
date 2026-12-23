@@ -12,7 +12,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 北京今天零点 } from "@/lib/roster-week";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 是系统管理员, 只读角色 } from "@/lib/enterprise/permissions";
+import { 是系统管理员, 只读角色, 只看的人, 只看某人要改话 } from "@/lib/enterprise/permissions";
 import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
 import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
@@ -126,6 +126,7 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
     meId: me.id,
     我是系统管理员,
     只能看: 是企业版 && 只读角色(me, 当前组织),
+    新建挡话: 是企业版 && 只看的人(当前组织, me.id) ? 只看某人要改话 : undefined,
     公海事项锁: 是企业版,
     预选客户,
     直接新建: sp.new === "1",

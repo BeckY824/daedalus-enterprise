@@ -7,7 +7,11 @@
  */
 import type { SessionUser } from "@/lib/auth";
 import { 企业版 } from "./switch";
-import { 可记沟通项目们, 定沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
+import { 可记沟通项目们, 定沟通挂哪个项目, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
+import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
+import { 这人公海记沟通话 } from "./pool-follow-reason";
+import { 权限组织 } from "./org";
+import { 只读角色, 只读话of } from "./permissions";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 
@@ -25,6 +29,17 @@ export type 项目判 =
   | { 种: "多个"; 选: 选项目 }
   | { 种: "不能"; 话: string };
 
+/** 一个能记的项目都没有时那句：客户在公海 = 和客户页同一句（先到客户页领取 / 领不了怎么办，T-0893），否则 定沟通挂哪个项目 的原话。教练、只读管理员说只能看，和保存时同一句。
+ * 再按本人范围查一次：看不到这位客户的（进公海后被回避的原负责人点旧卡）只说 看不到客户话，和 挑客户写入 同一句 */
+export async function 飞书记不了话(我: { id: string; role?: string }, 客户id: string): Promise<string> {
+  const 定 = await 定沟通挂哪个项目(我, 客户id, null);
+  if (定.ok) return "";
+  const org = await 权限组织();
+  if (只读角色(我, org)) return 只读话of(我, org);
+  if (!(await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true } }))) return 看不到客户话;
+  return (定.没项目 || 定.error === 沟通都不能记话 ? await 这人公海记沟通话(我, 客户id, true) : null) ?? 定.error;
+}
+
 /** 这位客户上记沟通挂哪个项目：非企业版 / 取不到 = null（卡上不多说，照旧）。必须在发送人身份下调 */
 export async function 判项目(我: SessionUser, 客户id: string, 现在: number): Promise<项目判 | null> {
   if (!企业版()) return null;
@@ -41,8 +56,7 @@ export async function 判项目(我: SessionUser, 客户id: string, 现在: numb
       },
     };
   }
-  const 定 = await 定沟通挂哪个项目(我, 客户id, null);
-  return { 种: "不能", 话: 定.ok ? "" : 定.error };
+  return { 种: "不能", 话: await 飞书记不了话(我, 客户id) };
 }
 
 /** 点项目按钮时重核（纯函数，服务端读卡片态里存的清单）：返回项目 id 或一句原因 */

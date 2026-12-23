@@ -16,7 +16,7 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 开关现状 } from "@/app/(app)/settings/switch-actions";
+import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actions";
 import { 设停表总开关 } from "@/app/(app)/settings/stop-clock-switch-actions";
 import { 开关of, 开关后果of, 父关着打不开 } from "@/lib/enterprise/switch-table";
 import { 停表开着, 读停表起, 停表开关key, 停表起key } from "@/lib/enterprise/stop-clock-settings";
@@ -143,5 +143,26 @@ describe("拨它：谁能拨、写什么、日志", () => {
     expect(await 停表开着()).toBe(true);
     expect(await 读停表起()).not.toBeNull();
     expect((await 日志()).length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("T-0868：说明说实话、开关全览查得到是谁拨的", () => {
+  it("开关全览：打开 / 关掉按人停表都写得出是谁、什么动作；没拨过就没有", async () => {
+    const 上次 = async () => { const r = await 读开关改动(); if (!r.ok) throw new Error(r.error); return r.上次.stop_clock; };
+    expect(await 上次()).toBeUndefined();
+    expect(await 设停表总开关(true)).toEqual({ ok: true });
+    expect(await 上次()).toMatchObject({ 动作: "打开", 谁: expect.stringMatching(/.+/) });
+    expect(await 设停表总开关(false)).toEqual({ ok: true });
+    expect(await 上次()).toMatchObject({ 动作: "关掉" });
+  });
+  it("只开按人停表、没开接收日历：说明写清只认「接收新线索」，请假 / 不接收的日子照样会分到；不再说「原样生效」", () => {
+    const 停 = 开关of.stop_clock, 历 = 开关of.receive_calendar;
+    expect(停.开后果).not.toContain("原样生效");
+    for (const 话 of [停.what, 停.开后果, 历.off]) {
+      expect(话).toContain("接收新线索");
+      expect(话).toMatch(/请假.*照样会分到线索/);
+    }
+    // 关着按人停表时周末假日不分给他的，只打开这一个反而会分到：打开前要看得见
+    expect(停.开后果).toContain("原来周末假日不分给他的，打开后也会分到");
   });
 });

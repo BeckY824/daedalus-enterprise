@@ -188,13 +188,14 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
   );
 
   return (
-    <div className="dp-page">
+    <div className="dp-page wmod-page wmod-ctl">
       {/* UI-12 2-二-4b：返回在左上（同跟进计划页的 .plans-back），不再放页头右边 */}
       <Link href="/customers" className="plans-back dp-back" data-testid="dupe-back"><ArrowLeftOutlined />返回客户列表<LinkPending /></Link>
       <PageHead
         title="疑似重复"
         subtitle={清单.管 ? "名字相同的客户，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列" : "你负责的客户里，和别的客户名字相同的，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列"}
       />
+      <div className="dp-block wmod wmod-pad">
       <Segmented
         className="dp-tabs"
         value={页签值}
@@ -217,6 +218,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
       {看已标 && (已标!.length
         ? <ul className="dp-list" data-testid="dupe-marked-list">{已标!.map(已标行)}</ul>
         : <Empty description="还没有标过「不是同一个人」的" />)}
+      </div>
       {合 && (
         <MergePairDialog
           留下={{ id: 合.留下.id, name: 合.留下.名 }}

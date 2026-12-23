@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.{1,2}\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 看板推进预检=async(...a)=>{(window.__预检||=[]).push(a);return window.__预检回??{ok:true,还差:[]}},改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);if(window.__填结算抛)throw new Error('断网');return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));if(window.__确认结算抛)throw new Error('断网');return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);if(window.__撤销结算抛)throw new Error('断网');return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}},改项目已开票金额=async(...a)=>{(window.__改开票||=[]).push(a);return window.__改开票回??{ok:true,变了:true,状态:'已确认'}};`));
+  stub(/^\.{1,2}\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 看板推进预检=async(...a)=>{(window.__预检||=[]).push(a);return window.__预检回??{ok:true,还差:[]}},改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=async(...a)=>{(window.__放回||=[]).push(a);return{ok:true}},项目放回额度预告=async(...a)=>window.__放回预告??{会挂起:0,已用:0,审批人:null},领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);if(window.__填结算抛)throw new Error('断网');return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));if(window.__确认结算抛)throw new Error('断网');return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);if(window.__撤销结算抛)throw new Error('断网');return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}},改项目已开票金额=async(...a)=>{(window.__改开票||=[]).push(a);return window.__改开票回??{ok:true,变了:true,状态:'已确认'}};`));
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=async(...a)=>{(window.__存底价||=[]).push(a);if(window.__存底价抛)throw new Error('断网');return window.__存底价回??{ok:true,变了:true}},存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
@@ -1667,6 +1667,47 @@ it("项目退回公海（11-12 改名）：确认框叫「把项目退回公海�
   } finally { await page.close(); }
 });
 
+it("T-0895 单条线索退回公海先选判断：没开开关不多一问；开着不选退不了，选了带判断；选「无效」转到判无效、不放回；判不了无效的说原因", async () => {
+  const { page, errors } = await 覆盖(1280, { 能放公海: true, phase: "线索", node: "线索推进", 原因选项: { 回收: [], 无效: ["需求不存在", "其他"] } });
+  try {
+    const 开 = async () => {
+      await page.locator(".page-head-a").getByRole("button", { name: "项目退回公海" }).click();
+      const 窗 = page.getByRole("dialog").filter({ hasText: "把项目退回公海？" });
+      await 窗.waitFor();
+      return 窗;
+    };
+    const 关窗 = await 开();
+    expect(await 关窗.getByRole("radiogroup").count()).toBe(0);
+    await 关窗.getByRole("button", { name: /^取\s*消$/ }).click();
+    await 关窗.waitFor({ state: "hidden" });
+    await page.evaluate(() => { (window as unknown as { __放回预告: unknown }).__放回预告 = { 会挂起: 0, 已用: 0, 审批人: null, 线索判断: ["有效但不想跟", "无效", "需培育"] }; });
+    const 窗 = await 开();
+    await 窗.getByRole("radio", { name: "无效", exact: true }).waitFor();
+    expect(await 窗.getByRole("button", { name: "项目退回公海" }).isDisabled()).toBe(true);
+    await 窗.getByRole("radio", { name: "无效", exact: true }).click();
+    await 窗.getByRole("button", { name: "去判无效" }).click();
+    const 判 = page.getByRole("dialog").filter({ hasText: /判「.*」无效/ });
+    await 判.waitFor();
+    await 窗.waitFor({ state: "hidden" });
+    expect(await 窗变量(page, "__放回")).toBe("[]");
+    await 判.getByRole("button", { name: /^取\s*消$/ }).click();
+    await 判.waitFor({ state: "hidden" });
+    // 只能退、改不了进程的（上级代退）：选「无效」去不了，写明原因
+    await page.evaluate(() => (window as unknown as { __over: (x: unknown) => void }).__over({ 能放公海: true, phase: "线索", node: "线索推进", 能改节点: false, 原因选项: { 回收: [], 无效: ["需求不存在", "其他"] } }));
+    const 窗2 = await 开();
+    await 窗2.getByRole("radio", { name: "无效", exact: true }).click();
+    expect(await 窗2.getByRole("button", { name: "去判无效" }).isDisabled()).toBe(true);
+    expect(await 窗2.innerText()).toContain("你判不了无效");
+    await 窗2.getByRole("radio", { name: "需培育" }).click();
+    await 窗2.getByRole("button", { name: "项目退回公海" }).click();
+    await 窗2.waitFor({ state: "hidden" });
+    const 放回 = JSON.parse(await 窗变量(page, "__放回")) as unknown[][];
+    expect(放回).toHaveLength(1);
+    expect(放回[0][2]).toBe("需培育");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("R6 页头跟着权限：公海里能领的只剩「领取」；退回公海等复核时灰着说原因", async () => {
   const { page, errors } = await 覆盖(1280, { pooled: true, 能领取: true, 能放公海: false, 提成: null });
   try {
@@ -2231,8 +2272,8 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
         await expect.poll(() => 进视口(page, "[data-att-cell='方案']")).toBe(true);
         expect(await page.locator(".pd-fill-pop").count()).toBe(0);
         expect(await 合同格.evaluate(e => e.classList.contains("rec-tl-item-flash"))).toBe(false);
-        // 亮一圈只动阴影：动画名是 rec-ring，不动尺寸
-        expect(await 方案格.evaluate(e => getComputedStyle(e).animationName)).toBe("rec-ring");
+        // 闪淡底、不画圈（T-0901）：动画名是 rec-tint，不动尺寸
+        expect(await 方案格.evaluate(e => getComputedStyle(e).animationName)).toBe("rec-tint");
         await page.waitForSelector("[data-att-cell='方案']:not(.rec-tl-item-flash)", { timeout: 3000 });
         await 黄框.getByRole("button", { name: "合同附件" }).click();
         await page.waitForSelector("[data-att-cell='合同'].rec-tl-item-flash");

@@ -34,7 +34,6 @@
   background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--t-press) var(--ease); }
 .mrg-cand:hover { background: var(--row-hover); }
 .mrg-cand:active { background: var(--hover); }
-.mrg-cand:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .mrg-cand-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mrg-cand-s { flex: 0 1 auto; max-width: 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); }
 
@@ -68,7 +67,7 @@
 .mrq-done td { color: var(--text-muted); }
 .mrq-hot { color: var(--warning-text); }
 /* 同意 / 拒绝框：两家各一行（留下 / 并掉小标签 + 一行省略），后果一句，最后一位那句加重 */
-.mrq-two { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); }
+.mrq-two { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; padding: var(--s2) var(--s3); border-radius: var(--r-card); background: var(--wmod-in-bg); }
 .mrq-two-r { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
 .mrq-tg { flex: none; padding: 0 var(--s1); border-radius: var(--r-tag); background: var(--brand-bg); color: var(--brand); font-size: var(--fs-min); }
 .mrq-eff { margin: 0; }
@@ -81,7 +80,7 @@
 /* 手机（≤767）：一张一块卡片，「项 值」一行一项 */
 .mrq-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
 .mrq-list.mrq-narrow { display: none; }
-.mrq-item { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); }
+.mrq-item { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; padding: var(--s2) var(--s3); border-radius: var(--r-card); background: var(--wmod-in-bg); }
 .mrq-item.is-done { color: var(--text-muted); }
 .mrq-kv { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: var(--s2); align-items: baseline; min-width: 0; }
 .mrq-k { color: var(--text-muted); font-size: var(--fs-note); }

@@ -130,3 +130,20 @@ it("浮窗里还在查数据、正文一个字没出：换一步也跟着往下�
   expect(errors).toEqual([]);
   await page.close();
 });
+
+it("回答写到一半断网（T-0923）：不写「已停下」，那句在手机宽、浮窗里都露全，写出的字还在，能重试", async () => {
+  const { page, errors } = await open();
+  const 断 = { status: "error", error: "网络断了，已写出的保留，可以重试", startedAt: 起, value: { steps: [步(0, "answer", "running")].map((s) => ({ ...s, id: "answer" })), text: "写到一半的正文" } };
+  const 看 = async () => {
+    const 条 = page.locator(".ais-tt");
+    await expect.poll(() => 条.innerText()).toBe("出错了：网络断了，已写出的保留，可以重试");
+    expect(await 条.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.locator(".cli-a").count()).toBe(1); // 正文那块还摆着（正文组件在这份夹具里是桩；字留没留由 ent-t0923-net-cut 钉）
+    expect(await page.getByRole("button", { name: "重试", exact: true }).count()).toBe(1);
+  };
+  await 画(page, 断); await 看();
+  await page.setViewportSize({ width: 375, height: 800 }); await 看();
+  await page.evaluate((j) => (window as unknown as { __renderDock: (j: unknown) => void }).__renderDock(j), 断); await 看();
+  expect(errors).toEqual([]);
+  await page.close();
+});

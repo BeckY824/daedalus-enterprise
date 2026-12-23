@@ -1,11 +1,13 @@
 /*
   渠道页看板其余各区（漏斗 / 属性分布 / 低效预警 / 三层转化 / TOP5 / 进公海）去硬边改白卡（1214A 界面小包 21：T-0236）
-  和漏斗进度条左右端对齐（T-0240）。承 chan-kpi-cards.css 的同一套卡：14px 圆角（--r-pop）+ 柔影、不用 1px 边，暗色靠内描边认出来。
+  和漏斗进度条左右端对齐（T-0240）。T-0919 起同全站白块（.wmod）：圆角 --r-pop、无描边、无阴影。
   只放页面级覆盖，globals 不加；前缀 :root:root:root:root 压过 12-antd-skin / 14-cust-detail-d 里的边和影，不用 !important。
 */
 :root:root:root:root .chan-dash .chan-dash-cell {
-  border: 0; border-radius: var(--r-pop); background: var(--panel); box-shadow: var(--ck-shadow);
+  border: 0; border-radius: var(--r-pop); background: var(--shell-card-bg); box-shadow: none;
 }
+/* 块内标题和内容之间不画线（同客户详情各卡） */
+:root:root:root:root .chan-dash .chan-dash-cell > .chan-dash-h { margin-bottom: 0; border-bottom: 0; }
 
 /*
   漏斗：三列（名 56 / 进度条 / 数值）由整个 <ol> 定一次，每行用 subgrid 套同一份列。

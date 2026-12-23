@@ -110,7 +110,7 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
     : `${r.状态}${r.裁定说明 ? `：${r.裁定说明}` : ""}`;
   const 我的页 = (
     <>
-      <Card title={`能提异议的通知（${天数} 天内）`} className="obj-card" data-testid="obj-open">
+      <Card title={`能提异议的通知（${天数} 天内）`} className="obj-card wmod" data-testid="obj-open">
         {过(能提, 筛).length ? 过(能提, 筛).map((r) => (
           <div key={r.id} className="obj-row" data-testid="obj-open-row">
             <div className="obj-main">
@@ -122,7 +122,7 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
         )) : <Empty description={筛 === "合并异议" ? "没有能提异议的合并" : "没有能提异议的转让"} />}
       </Card>
       {过(已提, 筛).length > 0 && (
-        <Card title="我提的异议" className="obj-card" data-testid="obj-sent">
+        <Card title="我提的异议" className="obj-card wmod" data-testid="obj-sent">
           {过(已提, 筛).map((r) => (
             <div key={r.id} className="obj-row" data-testid="obj-sent-row">
               <div className="obj-main">
@@ -139,9 +139,9 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
   );
   const 有裁定页 = 待裁.length > 0 || 管理员 || 首个页签 === "judge";
   return (
-    <div>
+    <div className="wmod-page wmod-ctl">
       <PageHead title="转让与合并异议" subtitle={`客户转让后，被换掉的客户负责人、被随客户转走项目的同事${有合并 ? "，以及项目被并走的原负责人" : ""}，${天数} 天内可以提异议；由让这次${有合并 ? "转让 / 合并" : "转让"}生效的那位的上一级裁定`} />
-      {有合并 && <Segmented<类别筛> className="obj-kind" aria-label="按类别筛" value={筛} onChange={set筛} options={["全部", "转让", "合并异议"]} />}
+      {有合并 && <div className="wmod-gapbar"><Segmented<类别筛> className="obj-kind" aria-label="按类别筛" value={筛} onChange={set筛} options={["全部", "转让", "合并异议"]} /></div>}
       <Tabs
         activeKey={页签} onChange={(k) => {
           set页签(k as 页签键);
@@ -152,20 +152,20 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
           { key: "mine", label: "我的异议", children: 我的页 },
           ...(有裁定页 ? [{
             key: "judge", label: `待我裁定${数(过(待裁, 筛).length)}`,
-            children: <Card title="待我裁定（你是这条异议的裁定人）" className="obj-card" data-testid="obj-judge">{过(待裁, 筛).length ? 过(待裁, 筛).map((r) => 裁定行(r, false)) : <Empty description="没有等你裁定的异议" />}</Card>,
+            children: <Card title="待我裁定（你是这条异议的裁定人）" className="obj-card wmod" data-testid="obj-judge">{过(待裁, 筛).length ? 过(待裁, 筛).map((r) => 裁定行(r, false)) : <Empty description="没有等你裁定的异议" />}</Card>,
           }] : []),
           ...(管理员 ? [{
             key: "all", label: `全部待裁定${数(过(全部, 筛).length)}`,
-            children: <Card title="全部待裁定（系统管理员兜底，谁的都能裁）" className="obj-card" data-testid="obj-all">{过(全部, 筛).length ? 过(全部, 筛).map((r) => 裁定行(r, false, true)) : <Empty description="没有待裁定的异议" />}</Card>,
+            children: <Card title="全部待裁定（系统管理员兜底，谁的都能裁）" className="obj-card wmod" data-testid="obj-all">{过(全部, 筛).length ? 过(全部, 筛).map((r) => 裁定行(r, false, true)) : <Empty description="没有待裁定的异议" />}</Card>,
           }] : []),
           ...(管理员 ? [{
             key: "hand", label: `待手工退回${数(过(待手工, 筛).length)}`,
-            children: <Card title="待手工退回（裁定撤回、但不满足自动退回的条件）" className="obj-card" data-testid="obj-hand">{过(待手工, 筛).length ? 过(待手工, 筛).map((r) => 裁定行(r, true)) : <Empty description="没有等手工退回的" />}</Card>,
+            children: <Card title="待手工退回（裁定撤回、但不满足自动退回的条件）" className="obj-card wmod" data-testid="obj-hand">{过(待手工, 筛).length ? 过(待手工, 筛).map((r) => 裁定行(r, true)) : <Empty description="没有等手工退回的" />}</Card>,
           }] : []),
           ...(管理员 ? [{
             key: "special", label: `特殊裁定${台账已查 ? 数(过(台账, 筛).length, 台账条数上限) : ""}`,
             children: (
-              <Card title="特殊裁定台账" className="obj-card" data-testid="obj-special"
+              <Card title="特殊裁定台账" className="obj-card wmod" data-testid="obj-special"
                 extra={<DatePicker picker="month" allowClear={false} aria-label="按月筛选" value={dayjs(`${月}-01`)} format="YYYY-MM"
                   onChange={(d) => { if (d) router.push(`/objections?tab=special&month=${d.format("YYYY-MM")}`); }} />}>
                 <div className="obj-mut" data-testid="obj-special-note">本人发起、本人裁定 / 本人接手、本人裁定的记录，每月看一次；当前只看 {月}{月是默认 ? "（没选月份，默认当前月）" : ""}。</div>

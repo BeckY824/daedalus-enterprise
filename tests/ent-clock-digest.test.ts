@@ -289,6 +289,8 @@ describe("④ 线索验证时限", () => {
     const 发 = 发出的().filter((x) => x.收 === "ou_mkt");
     expect(发).toHaveLength(1);
     expect(发[0].标题).toBe("2 条线索验证待处理");
+    expect(发[0].正文).toMatch(/1\. 线索.（等你复核，选「判有效」或「判无效」）/); // T-0886：每条后面写清他要做什么
+    expect(发[0].正文).toMatch(/2\. 线索.（等你复核/);
     expect((await 验扫(京("2026-12-02 11:00"))).提醒).toBe(0);
     await 等通知推完();
     expect(发出的().filter((x) => x.收 === "ou_mkt")).toHaveLength(1);

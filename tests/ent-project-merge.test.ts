@@ -296,7 +296,7 @@ describe("前提：谁能并、哪些拦", () => {
     await raw.entLeadVerify.create({ data: { projectId: b, verdict: "有效线索", finalResult: "有效线索" } });
     expect((await 项目合并预览(prisma, a, b, 乙)).原因.join()).toContain("判过有效");
     await raw.entLeadVerify.update({ where: { projectId: b }, data: { verdict: "初验无效", finalResult: null, pending: "市场复核" } });
-    expect((await 项目合并预览(prisma, a, b, 乙)).原因.join()).toContain("在等总管理终判"); // 存着市场复核、组织里没有市场管理：按实际在等的总管理终判说
+    expect((await 项目合并预览(prisma, a, b, 乙)).原因.join()).toContain("在等管理员最终确认"); // 存着市场复核、组织里没有市场管理：按实际在等的总管理终判说
     await raw.entLeadVerify.update({ where: { projectId: b }, data: { verdict: "无效线索", finalResult: "无效线索", pending: null } });
     expect((await 项目合并预览(prisma, a, b, 乙)).原因.join()).toContain("已判无效线索");
     // 反过来：判过有效的留下，另一个并进来
@@ -334,6 +334,7 @@ describe("前提：谁能并、哪些拦", () => {
     await raw.entLeadVerify.create({ data: { projectId: a, verdict: "初验无效", pending: "市场复核" } });
     const 名a = (await raw.project.findUniqueOrThrow({ where: { id: a } })).name;
     const 话 = 留下在等的原因({ name: 名a }, "市场复核");
+    expect(话).toContain("在等管理员复核，判完再并");
     expect((await 项目合并预览(prisma, a, b, 乙)).原因.join()).toContain(话);
     expect((await 能并进的项目(prisma, b, 乙)).列).toEqual([expect.objectContaining({ id: a, 不能: 话 })]);
   });

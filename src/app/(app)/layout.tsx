@@ -46,7 +46,7 @@ import { 列表默认列Provider } from "@/lib/list-cols-client";
 import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
 import { UserPrefProvider } from "@/lib/user-pref-client";
 import { 读账号偏好 } from "@/lib/user-pref-db";
-import { 存我的偏好 } from "./pref-actions";
+import { 存我的偏好, 改我的常用筛选 } from "./pref-actions";
 import { 能进话术库 } from "@/lib/enterprise/script-roles";
 import { 能进待确认 } from "@/lib/enterprise/recording-star";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
@@ -58,6 +58,7 @@ import { 槽位 } from "@/components/SlotSkeleton";
 import { 读预热设置 } from "@/lib/nav-prewarm";
 import UpdateBanner from "@/components/UpdateBanner";
 import PageFreshness from "@/components/PageFreshness";
+import { RecPanelHost } from "@/components/CoachRecorder/panel-host";
 import ErrorReporter from "@/components/ErrorReporter";
 import GuideCard from "@/components/guide/GuideCard";
 import ReceiveNotice from "@/components/guide/ReceiveNotice";
@@ -229,7 +230,7 @@ export default async function AppLayout({
       <条线范围Provider value={条线名}>
       <自动分配关Provider value={企业版() && !自动分配能用()}>
       <列表默认列Provider value={列表默认列}>
-      <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好 }}>
+      <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好, 改常用: 改我的常用筛选 }}>
       <AppShell
         user={user}
         workspace={workspace ? { name: workspace.name } : undefined}
@@ -282,6 +283,8 @@ export default async function AppLayout({
       <UpdateBanner 载入时={本次构建号()} />
       {/* 先出缓存、后台更新（PR-D）：切到客户 / 项目详情时问「变了没」，变了才后台刷新；客户列表走 60 秒兜底 */}
       <PageFreshness />
+      {/* 录音面板挂在壳上（T-0905）：项目进公海、换项目，页面上那颗钮没了，没另存的录音还在 */}
+      {企业版() && <RecPanelHost 人={user.id} />}
       {/* 整页「打开」功能计数（15b-2）：企业版、非切换视图才记 */}
       {企业版() && !user.视图由 && <PageOpenCount 人={user.id} />}
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}

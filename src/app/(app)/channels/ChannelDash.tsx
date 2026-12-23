@@ -7,6 +7,7 @@
  * 服务端按那一段多算一份。市场成员 / 市场管理多一段「进公海」（P-界面-09），只读、不跳公海。
  * 颜色都取主题变量；字一律正文色 / 次要色，不拿系列色写字。
  */
+import { useListKeep } from "@/lib/list-keep";
 import { Fragment, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Modal, Segmented, Tooltip } from "antd";
@@ -78,6 +79,8 @@ const 缩写段 = (合计: { 币种: string; 合计: number }[]) =>
     <Fragment key={i}>{i ? " " : ""}<span className="chan-amt">{x}</span>{i < 全.length - 1 ? " ·" : ""}</Fragment>
   ));
 
+const 都收着: Record<string, boolean> = {};
+
 /** 分段名：被截断才出悬停提示（没截的名字再弹一遍同样的字是噪音）。鼠标进来时量一次，提示延时出来前就定好了 */
 function SegName({ 名 }: { 名: string }) {
   const [截, set截] = useState(false);
@@ -125,10 +128,10 @@ export default function ChannelDash({
   口径?: ReactNode;
 }) {
   // 窄屏（看板宽 ≤560）：次要卡默认收成卡头一行，把列表提上来（C-新4）；宽屏不收（钮也不出，见 globals.css）
-  const [展开, set展开] = useState<Record<string, boolean>>({});
+  const [展开, set展开] = useListKeep<Record<string, boolean>>("list-keep:channels:dash-open", 都收着);
   const 收类 = (名: string) => (!展开[名] ? " is-fold" : "");
   const 收钮 = (名: string, 标: string) => (
-    <button type="button" className="chan-fold" aria-expanded={!!展开[名]} aria-label={`${展开[名] ? "收起" : "展开"}${标}`} onClick={() => set展开((x) => ({ ...x, [名]: !x[名] }))}>
+    <button type="button" className="chan-fold" aria-expanded={!!展开[名]} aria-label={`${展开[名] ? "收起" : "展开"}${标}`} onClick={() => set展开({ ...展开, [名]: !展开[名] })}>
       {展开[名] ? "收起" : "展开"}
     </button>
   );
@@ -180,7 +183,9 @@ export default function ChannelDash({
     const qs = q.toString();
     window.history.replaceState(window.history.state, "", qs ? `${路径}?${qs}` : 路径);
   };
-  const [创建人, set创建人] = useState("");
+  const [记的创建人, set创建人] = useListKeep("list-keep:channels:pool-creator", "");
+  // 记着的那位已经不在选项里（没有他建的渠道了）：当没筛，别留一个 id 在框里
+  const 创建人 = 公海?.创建人们.some((u) => u.id === 记的创建人) ? 记的创建人 : "";
   const 进公海们 = useMemo(
     () => (公海 ? 算进公海(子渠道们, 期 === 自定义 ? 公海.底[自定义] : 公海.底[期], 创建人) : []),
     [公海, 子渠道们, 期, 创建人],
@@ -267,8 +272,8 @@ export default function ChannelDash({
   const 预警头数 = k.预警.length ? <span className="chan-count">（{k.预警.length}）</span> : null;
   const 时段钮 = (
     <>
-      <Segmented size="small" value={期} onChange={(v) => 换档(v as 档)} options={[...周期们, 自定义]} aria-label="统计周期" />
-      {期 === 自定义 && <CustomRangePicker size="small" 段={显段} 改={(d) => 写地址({ view: 自定义, from: d.from, to: d.to })} />}
+      <Segmented value={期} onChange={(v) => 换档(v as 档)} options={[...周期们, 自定义]} aria-label="统计周期" />
+      {期 === 自定义 && <CustomRangePicker 段={显段} 改={(d) => 写地址({ view: 自定义, from: d.from, to: d.to })} />}
     </>
   );
   const 说明 = (
@@ -280,7 +285,7 @@ export default function ChannelDash({
   return (
     <section className={`chan-dash${换着 ? " chan-dash-busy" : ""}`} aria-label="渠道总览" aria-busy={换着 || undefined}>
       {/* 小节头一行「总览 · 口径 · 时段」+ 右侧「按筛选出的 N 个渠道算」（C2，C-新1） */}
-      <div className="chan-dash-bar">
+      <div className="chan-dash-bar wmod-gapbar">
         <span className="chan-dash-when">
           <h2 className="chan-dash-title">总览</h2>
           {口径}

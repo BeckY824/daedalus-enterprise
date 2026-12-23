@@ -362,7 +362,7 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
   if (撞了) return { ok: false, error: 撞了.话, ...(撞了.回收站 ? { 回收站号: { 类型: 撞了.回收站.类型, 值: 撞了.回收站.值 } } : {}), ...(撞了.无效 ? { 无效号: { 类型: 撞了.无效.类型, 值: 撞了.无效.值 } } : {}), ...(撞了.公海 ? { 公海号: { 类型: 撞了.公海.类型, 值: 撞了.公海.值 } } : {}), ...(撞了.公海销售 ? { 公海销售号: { 类型: 撞了.公海销售.类型, 值: 撞了.公海销售.值, 客户id: 撞了.公海销售.客户id } } : {}), ...(撞了.公海去 ? { 公海去: 撞了.公海去 } : {}), ...(撞了.同事 ? { 同事号: { 类型: 撞了.同事.类型, 值: 撞了.同事.值, 负责人名: 撞了.同事.负责人名, ...(撞了.同事.交销售 ? { 交销售: true as const } : {}) } } : {}), ...(撞了.在推 != null ? { 在推个数: 撞了.在推 } : {}), ...(撞了.后售 ? { 后售: true as const } : {}), ...(撞了.挂靠 ? { 挂靠: 撞了.挂靠 } : {}) };
   // 客户只有一格企业号码：有手机放手机；没手机按邮箱 → 微信 → 阿里国际站ID（类型值还叫旺旺ID）放第一个（新建客户企业号码不是手机号才免填电话）。
   // 全部几行都记进联系人的联系方式（建档向导 联系人.号码们）；一个都占不了企业号码的（只有座机、WhatsApp…）客户电话空着，联系人带着号
-  const 企业号 = (["phone", "email", "wechat", "wangwang"] as const).map((k) => 行们.find((r) => r.kind === k)).map((r) => r && 建档号(r)).find(Boolean) ?? null;
+  const 企业号 = (["phone", "email", "wechat", "wangwang", "wa_username"] as const).map((k) => 行们.find((r) => r.kind === k)).map((r) => r && 建档号(r)).find(Boolean) ?? null;
   const 号 = 企业号?.类型 === "手机号" ? 企业号.值 : "";
   const 备注 = 剩;
   /*
@@ -643,7 +643,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
       title: p.title || null,
       content: p.content,
       status: "已完成",
-      occurredAt: p.occurredAt,
+      occurredAt: p.occurredAt, 不在客户页: true,
     });
     // 记上了、顺带把项目按必填推了一格：卡上落印那句带上推到哪（不悄悄推，11-20）；撤销只删这条沟通、推回不去，照实说
     const 推话 = r.ok ? 自动推进话of(r) : null;

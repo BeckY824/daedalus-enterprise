@@ -77,7 +77,7 @@ import LinkedCustomers from "./LinkedCustomers";
 import { FoldSplit, ProjectFold, 模块钮色, 计数题, type 连体主钮, type 连体色 } from "../../projects/[id]/ProjectFold";
 import 只显已填 from "../../projects/[id]/OnlyFilled";
 import { 客户详情左栏, 客户详情待办 } from "../../projects/[id]/card-names";
-import { 沟通都不能记话, 售后回访名 } from "@/lib/project/follow-needs-project-text";
+import { 公海记沟通话, 别线不能领话, 沟通都不能记话, 售后回访名 } from "@/lib/project/follow-needs-project-text";
 import NewProjectEntry from "./NewProjectEntry";
 import { 两行, 更多操作菜单 } from "../../projects/[id]/project-menu";
 import { 客户页摆法, 级别选项, 企业级别, 拼地址, 地址叫法, 简称上限 } from "@/lib/enterprise/customer-v2";
@@ -87,7 +87,7 @@ import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import { toggleTask, deleteTask, deleteFollowUp, completePlan, saveFollowUp, 撤销记一笔 } from "./actions";
 import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";
-import { usePoolReturnConfirm, 额度后果条 } from "../usePoolReturnConfirm";
+import { usePoolReturnConfirm, 退回预告 } from "../usePoolReturnConfirm";
 import { 历史负责人们, 换负责人一句 } from "@/lib/owner-log";
 import { 导入原备注提示of } from "@/lib/enterprise/import-remark-hint";
 import { useWidth } from "@/lib/roster";
@@ -116,7 +116,7 @@ import { 少动, 滚法 } from "@/lib/reduced-motion";
 import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "../pool-actions";
 import { useDeleteCustomers } from "../useDeleteCustomers";
 import { 释义下拉宽 } from "@/components/DictNote";
-import { 客户编号显示 } from "@/lib/customer-no";
+import { 客户编号显示 } from "@/lib/customer-no"; import { useListKeep } from "@/lib/list-keep";
 import { 客户抬头, 客户显名 } from "@/lib/enterprise/customer-title";
 import { 详情展示名, 抬头里的号码型名 } from "@/lib/pool-phone-mask";
 import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
@@ -229,7 +229,7 @@ export default function RecordView({
   管理员只读 = false,
   企业背调,
   资料改挡 = null,
-  能改联系人 = true,
+  能改联系人 = true, 待办挡话,
   能领 = true,
   能改沟通 = true,
   能删沟通 = true,
@@ -402,7 +402,7 @@ export default function RecordView({
     return () => 登记详情名(null);
   }, [叫这位]);
 
-  const [filter, setFilter] = useState<string>("全部");
+  const [filter, setFilter] = useListKeep<string>(`list-keep:rec:${customer.id}:type`, "全部"); // 离开再回来还在（T-0903），下面的联系人展开同
   const [memo, setMemo] = useState("");
   /** 无意义沟通（F-052）：速记「直接记」存成一条「其他记录」，框下面边写边说一行；判定一页取一次（记跟进弹窗也用这份） */
   const 判定 = useFollowJudge();
@@ -452,7 +452,7 @@ export default function RecordView({
   // 刚加的联系人（11-03 C1-8）：这一页上排最前、底色闪一下淡掉（只动底色不位移，减弱动态下照样不晃）
   const [刚加的联系人, set刚加的联系人] = useState<string | null>(null);
   /** 企业版左栏联系人（设计语言 D3 · M4-a 方案 A）：先摊开前 3 位，其余收在「展开其余 N 位」后面 */
-  const [其余联系人开, set其余联系人开] = useState(false);
+  const [其余联系人开, set其余联系人开] = useListKeep(`list-keep:rec:${customer.id}:contacts`, false);
   const [我的组开, set我的组开] = useState(true);
   const [同事组开, set同事组开] = useState(false);
   /** 手机上「历史负责人」点「变更记录」开的底部面板（设计语言 D3 · M3-c） */
@@ -797,7 +797,7 @@ export default function RecordView({
   const 记售后回访 = 去项目跟进 && 售后项目.length > 0 && (!全只读 || 组员可记) ? () => openFollow(null, undefined, true) : null;
   /** 只给这几个记售后回访（项目区按页签算出没有页签的那几个，见 项目区槽.记这几个售后回访） */
   const 记这几个售后回访 = 记售后回访 ? (ids: string[]) => openFollow(null, undefined, true, ids) : null;
-  const 跟进按钮字 = "记一条沟通", 新建沟通 = 能建项目 && !全只读 ? 点跟进 : null; // 项目区沟通卡头那颗（T-0838）
+  const 跟进按钮字 = "记一条沟通", 新建沟通 = 能建项目 && !全只读 ? 点跟进 : null, 公海沟通话 = customer.pool ? 公海记沟通话({ 无效: customer.pool.无效, 能恢复: !!恢复无效, 能领, 别线: customer.pool.别线, 原负责人领不回 }) : null; // 项目区沟通卡头那颗（T-0838）、公海里为什么记不了（T-0846）
   function 点跟进() {
     // 只读的客户（虚线下属、市场成员相关）：先说只能看，别说「还没有在推的项目」——项目可能有，只是他看不到（11-03 D3-3）
     if (全只读 && !组员可记) return void 说就地(全只读话);
@@ -811,8 +811,8 @@ export default function RecordView({
    * 没成原因写在框里不关框。成了回列表（原负责人放进去后自己就看不到这位了，11-03），顶部撤销条跟着到列表、8 秒内可撤
    */
   async function 企业退回公海() {
-    let 选项: string[] = [];
-    try { 选项 = await 退回原因选项(); } catch { 选项 = []; }
+    const 选项 = await 退回原因选项().catch((): string[] => []);
+    const 预 = await 退回预告(1, [customer.id]);
     let 结果: Awaited<ReturnType<typeof 放进公海>> | null = null;
     const 成了 = await 问后果({
       题: `把「${叫这位}」退回公海`,
@@ -820,12 +820,12 @@ export default function RecordView({
         { 标: "一起退", 话: "名下联系人、项目一起进公海，同事领了客户就一起归他", 级: "警" },
         { 标: "看不到", 话: "你不能再领回来，也看不到它了", 级: "危" },
         { 标: "能撤销", 话: "8 秒内可以撤销" },
-        ...(await 额度后果条(1)),
+        ...预.后果,
       ],
       ...(选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
-      是: "退回公海",
-      做: async (原因) => {
-        const r = await 放进公海([customer.id], 原因 ?? null);
+      ...预.框, 是: "退回公海",
+      做: async (原因, _凭证, 线索判断) => {
+        const r = await (线索判断 ? 放进公海([customer.id], 原因 ?? null, 线索判断) : 放进公海([customer.id], 原因 ?? null));
         if (!r.ok) return r;
         if (!r.updated && !r.待审批) return { ok: false, error: "已经在公海里了，刷新看看" };
         结果 = r;
@@ -1107,7 +1107,7 @@ export default function RecordView({
           /* 改版后（定稿 P5 第 24 条）：联系方式几行（类型 + 号码），一人可以好几个；性别、生日、爱好、地址填了才摆 */
           <>
             {c.号码们.map((m, i) =>
-              号码行(号码叫法(号码种类, m.kind), m.kind === "phone" || m.kind === "landline" ? <CopyValue 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.kind === "email" ? <CopyValue 种类="邮箱" 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.value, `${m.kind}-${i}`, 标主号 && !!m.默认),
+              号码行(号码叫法(号码种类, m.kind), m.kind === "phone" || m.kind === "landline" || m.kind === "wa_username" ? <CopyValue 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.kind === "email" ? <CopyValue 种类="邮箱" 叫法={号码叫法(号码种类, m.kind)} value={m.value} /> : m.value, `${m.kind}-${i}`, 标主号 && !!m.默认),
             )}
             {c.号码们.length === 0 && 号码行("联系方式", <span className="rec-field-empty" title="没留联系方式" data-empty="联系方式">{空值符}</span>)}
             {保护行}
@@ -1217,7 +1217,7 @@ export default function RecordView({
               {t.dueAt ? 截止说法(t.dueAt) : ""}
             </span>
             {/* 就地确认：一条待办删了还能再建，一句话说得完，不值得弹框（见 components/InlineConfirm.tsx） */}
-            {!只读 && t.可操作 !== false && (
+            {!只读 && !待办挡话 && t.可操作 !== false && (
               <InlineConfirm
                 问="删除这条？"
                 做={async () => {
@@ -1279,9 +1279,9 @@ export default function RecordView({
       <div className="rec-side-t">
         <span>待办 {标题待办数 > 0 && 标题待办数}</span>
         {!只读 && (
-          <Button type="link" size="small" style={{ padding: 0, height: "auto", fontWeight: 400 }} icon={<PlusOutlined />} onClick={() => setTaskOpen(true)}>
+          <WhyOff why={待办挡话}><Button type="link" size="small" style={{ padding: 0, height: "auto", fontWeight: 400 }} icon={<PlusOutlined />} disabled={!!待办挡话} onClick={() => setTaskOpen(true)}>
             新建待办
-          </Button>
+          </Button></WhyOff>
         )}
       </div>
       {待办身}
@@ -1593,8 +1593,8 @@ export default function RecordView({
                   </>
                 : 管理员只读 || !能领 ? null
                 : <Tooltip title={无效客户不能领短话}><Button size="small" type="link" icon={<UserAddOutlined />} disabled aria-describedby="rec-pool-why">领取</Button></Tooltip>)
-              : 管理员只读 || !能领 ? null : 原负责人领不回
-              ? <WhyOff why={原负责人不能领回提示}><Button size="small" type="link" icon={<UserAddOutlined />} disabled>领取</Button></WhyOff>
+              : 管理员只读 || !能领 ? null : customer.pool.别线 || 原负责人领不回
+              ? <WhyOff why={customer.pool.别线 ? 别线不能领话 : 原负责人不能领回提示}><Button size="small" type="link" icon={<UserAddOutlined />} disabled>领取</Button></WhyOff>
               : <Button size="small" type="link" icon={<UserAddOutlined />} onClick={() => void 公海动作("领取")}>领取</Button>}
           </span>
         )}
@@ -1868,11 +1868,11 @@ export default function RecordView({
         {项目区?.({
           全部沟通: <div className="proj-mod-body">{筛选条}{时间线}</div>,
           全部沟通数: `${history.rows.length + (被遮沟通?.条数 ?? 0)}${history.hasMore ? "+" : ""}`,
-          待办: 摆法.待办 ? 节(客户详情待办, 标题待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true) }, 色: 模块钮色.待办 }) : null,
+          待办: 摆法.待办 ? 节(客户详情待办, 标题待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话 }, 色: 模块钮色.待办 }) : null,
           开建项目: 能建项目 ? 开建项目 : null,
           全只读,
           提醒: 提醒条,
-          记售后回访, 新建沟通,
+          记售后回访, 新建沟通, 公海沟通话,
           售后项目ids: 售后项目.map((x) => x.id),
           记这几个售后回访,
         })}
@@ -1950,7 +1950,7 @@ export default function RecordView({
                 </Space>
               ), <div className="proj-mod-body">{筛选条}{时间线}</div>, { 主: { 字: "新建沟通", onClick: 点跟进 }, 色: 模块钮色.沟通 })}
               {/* 待办单独一块（11-01 用户：「你看待办板块你就和沟通记录放一起了」），摆在沟通记录下面 */}
-              {摆法.待办 && 节(去项目跟进 ? 客户详情待办 : "待办", 标题待办数, null, <div className="proj-mod-body" aria-label={去项目跟进 ? 客户详情待办 : "待办"}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true) }, 色: 模块钮色.待办 })}
+              {摆法.待办 && 节(去项目跟进 ? 客户详情待办 : "待办", 标题待办数, null, <div className="proj-mod-body" aria-label={去项目跟进 ? 客户详情待办 : "待办"}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话 }, 色: 模块钮色.待办 })}
             </>
           ) : (
             <>
@@ -2042,7 +2042,7 @@ export default function RecordView({
         售后项目={只记售后 && 售后只列 ? 售后项目.filter((x) => 售后只列.includes(x.id)) : 售后项目}
         只记售后={只记售后}
         新建项目={去项目跟进 ? (能建项目 ? 开建项目 : null) : undefined}
-        没项目说法={去项目跟进 && (跟进去处 ?? []).some((p) => p.主 && !p.结束) ? 沟通都不能记话 : undefined}
+        没项目说法={去项目跟进 && (跟进去处 ?? []).some((p) => p.主 && !p.结束) ? 公海沟通话 ?? 沟通都不能记话 : undefined}
         aiEnabled={aiEnabled}
         只读={只读}
       />

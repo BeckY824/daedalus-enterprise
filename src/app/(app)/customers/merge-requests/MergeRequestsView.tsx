@@ -237,13 +237,13 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
   const 需勾 = 开着?.种 === "同意" && !!框行?.管理员判;
 
   return (
-    <div>
+    <div className="wmod-page wmod-ctl">
       <PageBack href="/customers" 文字="返回客户列表" testid="merge-req-back" />
       <PageHead title="合并申请" subtitle={`同事负责的客户，或名下有同事在推的项目，合并要发申请：要同意的人都同意了才合并；${等待工作日} 个工作日内（法定节假日不算）没全部同意，申请失效`} />
       <div className="mrq-stack">
         {项目区}
         {不能写 && <Alert type="info" showIcon title={`${不能写}：列表照常显示，同意、拒绝、撤回按钮都点不了`} data-testid="merge-req-ro" />}
-        <Card title={<span>等我同意{待处理数 ? <span className="mrq-cnt">{待处理数} 张等你处理</span> : null}</span>} size="small">
+        <Card title={<span>等我同意{待处理数 ? <span className="mrq-cnt">{待处理数} 张等你处理</span> : null}</span>} size="small" className="wmod">
           {等我行.length
             ? (
               <>
@@ -253,7 +253,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
             )
             : <Empty description="没有等你同意的合并申请" />}
         </Card>
-        <Card title="我发起的" size="small">
+        <Card title="我发起的" size="small" className="wmod">
           {我发起.length
             ? (
               <>

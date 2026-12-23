@@ -12,7 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, type 暂缓结果 } from "@/lib/enterprise/tri-state-onsite";
+import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 驻场暂缓没权限, type 暂缓结果 } from "@/lib/enterprise/tri-state-onsite";
 
 const 刷新 = (id: string) => {
   revalidatePath("/customers");
@@ -119,8 +119,17 @@ async function 暂缓接住(做: (me: Awaited<ReturnType<typeof requireUser>>) =
 export async function 三态开驻场暂缓(userId: string, 起日: string): Promise<暂缓结果> {
   return 暂缓接住((me) => 开驻场暂缓(me, userId, 起日));
 }
-export async function 三态撤驻场暂缓(userId: string): Promise<暂缓结果> {
-  return 暂缓接住((me) => 撤驻场暂缓(me, userId));
+/**
+ * 撤销（T-0857）：过了开始日的要带原因——「已回岗」= 今天起接着走；「填错了」= 整段当没设过，起日给页面上那一段的开始日。
+ * 不带原因 = 当天开始的 / 还没开始的直接撤，服务端发现其实过了开始日（页面隔夜没刷新）就拒
+ */
+export async function 三态撤驻场暂缓(userId: string, 原因?: "已回岗" | "填错了", 起日?: string): Promise<暂缓结果> {
+  return 暂缓接住(async (me) => {
+    // 先判权限再判参数：没权限的人不管传什么都只回没权限
+    if (!能改后台设置(me, await 权限组织())) return { ok: false, error: 驻场暂缓没权限 };
+    if ((原因 !== undefined && 原因 !== "已回岗" && 原因 !== "填错了") || (原因 === "填错了" && !起日)) return { ok: false, error: "页面不是最新的，请刷新后再撤销" };
+    return 撤驻场暂缓(me, userId, new Date(), 原因 === "填错了" ? 起日 : undefined, 原因 === undefined);
+  });
 }
 export async function 三态续驻场暂缓(userId: string): Promise<暂缓结果> {
   return 暂缓接住((me) => 续驻场暂缓(me, userId));

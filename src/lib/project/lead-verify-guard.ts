@@ -8,6 +8,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 项目合并验证步 } from "@/lib/enterprise/project-merge-guard";
 import { 看全部 } from "@/lib/team-scope";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
+import { 步叫法 } from "./lead-verify-words";
 
 export const 等复核的 = ["市场复核", "总管理终判"] as const;
 
@@ -15,8 +16,8 @@ export async function 等复核拦(db: Pick<Prisma.TransactionClient, "entLeadVe
   if (!企业版()) return null;
   const v = await db.entLeadVerify.findUnique({ where: { projectId }, select: { pending: true } });
   if (!v?.pending) return null;
-  if ((等复核的 as readonly string[]).includes(v.pending)) return `这条线索在等${v.pending}，复核完再动`;
-  return `这条线索复核有结果了，先在详情页「线索验证」里处理（${v.pending}）`;
+  if ((等复核的 as readonly string[]).includes(v.pending)) return `这条线索在等${步叫法[v.pending] ?? v.pending}，复核完再动`;
+  return `这条线索复核有结果了，先在详情页「线索验证」里处理（${步叫法[v.pending] ?? v.pending}）`;
 }
 
 /**
@@ -27,7 +28,7 @@ export async function 验证中不能改派(db: Pick<Prisma.TransactionClient, "
   if (!企业版()) return null;
   const v = await db.entLeadVerify.findUnique({ where: { projectId }, select: { pending: true } });
   if (!v?.pending) return null;
-  return `这条线索在验证中（等${v.pending}），不能分配、不能改负责人；验证走完或先撤回验证再分`;
+  return `这条线索在验证中（等${步叫法[v.pending] ?? v.pending}），不能分配、不能改负责人；验证走完或先撤回验证再分`;
 }
 
 /**
@@ -46,7 +47,7 @@ export async function 客户有验证中线索(db: Pick<Prisma.TransactionClient
     if (v) break;
   }
   if (!v) return null;
-  return `名下项目「${v.project.name}」的线索在验证中（等${v.pending}），不能换负责人；验证走完或先撤回验证再转`;
+  return `名下项目「${v.project.name}」的线索在验证中（等${步叫法[v.pending!] ?? v.pending}），不能换负责人；验证走完或先撤回验证再转`;
 }
 
 /**
@@ -64,8 +65,8 @@ export async function 客户验证中不能放公海(db: Pick<Prisma.Transaction
     if (出.has(v.project.customerId) || !v.pending) continue;
     const 等复核 = (等复核的 as readonly string[]).includes(v.pending);
     出.set(v.project.customerId, 等复核
-      ? `这位客户有线索「${v.project.name}」在等${v.pending}，${v.pending === "市场复核" ? "复核" : "终判"}完再放公海`
-      : `这位客户有线索「${v.project.name}」复核有结果了（等${v.pending}），先在项目详情「线索验证」里处理完再放公海`);
+      ? `这位客户有线索「${v.project.name}」在等${步叫法[v.pending] ?? v.pending}，${v.pending === "市场复核" ? "复核" : "确认"}完再放公海`
+      : `这位客户有线索「${v.project.name}」复核有结果了（等${步叫法[v.pending] ?? v.pending}），先在项目详情「线索验证」里处理完再放公海`);
   }
   return 出;
 }
@@ -82,7 +83,7 @@ export async function 复核判死拦(db: Pick<Prisma.TransactionClient, "entLea
   if (v?.finalResult !== "无效线索") return null;
   const 末 = await db.entLeadVerifyLog.findFirst({ where: { projectId, verdict: "无效" }, orderBy: { at: "desc" }, select: { step: true } });
   if (!末 || 末.step === "销售初判" || 末.step === 项目合并验证步) return null;
-  return `这条线索${末.step}判了无效线索，是终局，改不回进行中`;
+  return `这条线索${步叫法[末.step] ?? 末.step}判了无效线索，是终局，改不回进行中`;
 }
 
 /** 进公海清掉旧验证状态时留的那行痕的步骤名（EntLeadVerifyLog.step） */

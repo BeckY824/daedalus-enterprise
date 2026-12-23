@@ -36,6 +36,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   quiet_hours: 值(true, true, true),
   weekend_clock: 值(undefined, undefined, undefined), // 上线前先告诉 Even、通知全员，再单独打开，不进场景包（1213A-69）
   share_confirm: 值(undefined, undefined, undefined), // 上线前先告诉 Even、通知全员，再单独打开，不进场景包（1213A-H10）
+  return_judge: 值(undefined, undefined, undefined), // Even 定默认不启用、启用前按她定的做，不进场景包（T-0853）
   node_advance: 值(false, true, true), // 范围见下面 包节点范围
   first_two: 值(false, false, true),
   hide_nurture: 值(undefined, undefined, undefined), // 要开之前先发清单给 Even、确认后才挪，客户亲手开

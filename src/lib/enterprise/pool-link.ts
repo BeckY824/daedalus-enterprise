@@ -51,8 +51,16 @@ export async function 客户进公海清负责人(tx: Prisma.TransactionClient, 
     const 要清 = 们.filter((c) => c.salesOwnerId !== 占位);
     if (!要清.length) return;
     await 记换负责人(tx, 要清.map((c) => ({ customerId: c.id, from: c.salesOwnerId, to: 占位 })), 操作人 ?? 系统.id, "pool-release");
-    for (let i = 0; i < 要清.length; i += 500) {
-      await tx.customer.updateMany({ where: { id: { in: 要清.slice(i, i + 500).map((c) => c.id) } }, data: { salesOwnerId: 占位 } });
+    // 按原负责人分组写、带上「还归他」（T-0902）：对不上说明调用方拿的是旧数据，整笔回滚，不把别人刚接手的清掉
+    const 按主 = new Map<string, Set<string>>();
+    for (const c of 要清) 按主.set(c.salesOwnerId, (按主.get(c.salesOwnerId) ?? new Set()).add(c.id));
+    for (const [原主, 集] of 按主) {
+      const ids = [...集];
+      for (let i = 0; i < ids.length; i += 500) {
+        const 段 = ids.slice(i, i + 500);
+        const 改 = await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: 原主 }, data: { salesOwnerId: 占位 } });
+        if (改.count !== 段.length) throw new Error(`客户进公海清负责人：应改 ${段.length} 行，实际 ${改.count} 行（负责人刚变了，整笔回滚）`);
+      }
     }
   });
 }
@@ -119,7 +127,7 @@ export async function 客户名下在推项目进公海(
       });
       for (const p of 项目) {
         if (!p.ownerId || p.ownerId !== 主.get(p.customerId)) continue;
-        await tx.project.update({ where: { id: p.id }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 现在, nextStepAt: null, nextStepText: null } });
+        await tx.project.update({ where: { id: p.id, ownerId: p.ownerId }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 现在, nextStepAt: null, nextStepText: null } });
         await 进公海清组员(tx, [p.id], 操作人);
         await 进公海清验证(tx, [p.id], 操作人);
         await 进公海关主题(tx, [p.id], 操作人, 现在);

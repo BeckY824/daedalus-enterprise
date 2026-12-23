@@ -2,6 +2,7 @@
 
 import { createContext, createElement, useContext, useEffect, useMemo, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { 改去 } from "@/lib/list-return";
 
 /**
  * 跳转等待（跳转优化 PR-A，11-24）：点了一条去别的页 / 换一位客户，新内容还没回来的那段时间。
@@ -50,7 +51,7 @@ export function useNavGo() {
   return useMemo(
     () => ({
       pending,
-      push: (href: string, o?: { scroll?: boolean }) => 开始(() => router.push(href, o)),
+      push: (href: string, o?: { scroll?: boolean }) => { 改去(href); 开始(() => router.push(href, o)); },
       replace: (href: string, o?: { scroll?: boolean }) => 开始(() => router.replace(href, o)),
     }),
     [pending, router],

@@ -59,6 +59,9 @@ export function 被拒话(s: 队列状态, x: { 段: number; 存不下: boolean;
   return `${头}片还留在这台设备上：${s.错码 === 403 || s.错码 === 404 ? "恢复以后" : ""}到草稿条点「接着传」，也可以先点「另存这段录音」${x.段 > 1 ? "；处理完之前这个窗口不能再录" : ""}`;
 }
 
+/** 开着面板时页面换了项目、项目进了公海（T-0905）：不能再开始新的一段。不写新项目的名字 */
+export const 换了话 = "这个窗口不能再录新的一段了（页面换了项目，或者这个项目现在不能录）。要录的话，关掉后在要录的项目里重新打开";
+
 /** 403 / 404 / 409 时问一句：这条是不是在别处已经结束了（最多等 5 秒，问不到当没结束） */
 export async function 别处结束了(id: string, 码: number | null | undefined): Promise<boolean> {
   if (码 !== 403 && 码 !== 404 && 码 !== 409) return false;
@@ -69,6 +72,18 @@ export async function 留住这段(q: 片队列, x: { id: string; 段: number; �
   const [留成, 结束] = await Promise.all([q.留整段(x.段, x.片们), 别处结束了(x.id, 错码)]);
   window.dispatchEvent(new Event(暂存变了事件));
   return { 存不下: !留成 || (x.存不下了?.() ?? false), 结束 };
+}
+
+/**
+ * 保存（finish）被拒：片都传上去了，可这条在别处已经结束（项目进了公海，服务端的文件跟着删），重试没用——整段还在内存里，留进本机、给另存。
+ * 头一次保存和「重试保存」都走这里；没结束的、问不到的回 null，照旧可以重试
+ */
+export async function 存被拒(r: { ok: boolean; 状态: number; 体: Record<string, unknown> } | null, x: { id: string; 段: number; 片们: readonly Blob[]; 队列: 片队列; 存不下了?: () => boolean }): Promise<{ 存不下: boolean; 结束: true; 话: string } | null> {
+  if (!r || r.ok || !x.片们.length || !(await 别处结束了(x.id, r.状态))) return null;
+  const 留成 = await x.队列.留整段(x.段, x.片们);
+  window.dispatchEvent(new Event(暂存变了事件));
+  const 留 = { 存不下: !留成 || (x.存不下了?.() ?? false), 结束: true as const };
+  return { ...留, 话: 被拒话({ ...x.队列.状态(), 错: 话(r, "没存上"), 错码: r.状态, 错本应用: true }, { 段: x.段, ...留 }) };
 }
 
 /** 从第 0 片起连着、一片不缺的段才拼得成能放的文件（中间的片没有文件头，单独存下来放不了） */

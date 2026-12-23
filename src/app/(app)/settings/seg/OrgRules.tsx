@@ -15,8 +15,8 @@ import type { OrgCtx } from "./org-shared";
 
 /** 开关的 data-testid：第一条沿用老名字，E2E 在用 */
 /** 每条规则外层 div 的锚（注册表 org.rule.<key 末段>）：搜索 / 地址 # 跳过来滚到这一条并闪一下 */
-const 规则锚: Record<规则名, string> = { 按组织看客户: "org.rule.org_scope", 线索分配: "org.rule.lead_assign", 字段权限: "org.rule.field_perm", 市场复核: "org.rule.market_review", 超时自动转: "org.rule.reply_overdue", 免打扰: "org.rule.quiet_hours", 周末白天计时: "org.rule.weekend_clock", 共享确认: "org.rule.share_confirm", 主动放弃: "org.rule.lead_giveup", 无意义沟通拦: "org.rule.block_meaningless" };
-const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless", 免打扰: "org-rule-quiet-hours", 周末白天计时: "org-rule-weekend-clock", 共享确认: "org-rule-share-confirm" };
+const 规则锚: Record<规则名, string> = { 按组织看客户: "org.rule.org_scope", 线索分配: "org.rule.lead_assign", 字段权限: "org.rule.field_perm", 市场复核: "org.rule.market_review", 超时自动转: "org.rule.reply_overdue", 免打扰: "org.rule.quiet_hours", 周末白天计时: "org.rule.weekend_clock", 共享确认: "org.rule.share_confirm", 退回前判断: "org.rule.return_judge", 主动放弃: "org.rule.lead_giveup", 无意义沟通拦: "org.rule.block_meaningless" };
+const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless", 免打扰: "org-rule-quiet-hours", 周末白天计时: "org-rule-weekend-clock", 共享确认: "org-rule-share-confirm", 退回前判断: "org-rule-return-judge" };
 export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 占, 刷新, 问后果, 不设配额, 拨不设, 只看, 跑, 就地 } = ctx;
   // 豁免次数没存（填得不对 / 服务端没成）：换 key 重画，框里还原成页面上的原值

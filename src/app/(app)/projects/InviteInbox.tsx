@@ -10,8 +10,6 @@ import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useViewAs } from "@/components/ViewAsContext";
 
-const 卡间距: React.CSSProperties = { marginBottom: 16 };
-const 行样式: React.CSSProperties = { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 };
 const 名样式: React.CSSProperties = { flex: "1 1 240px", minWidth: 0 };
 const 灰字样式: React.CSSProperties = { color: "var(--text-muted)", marginLeft: 8 };
 
@@ -106,16 +104,16 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
   return (
     <>
     {!!申请摆着.length && (
-      <Card title={`待我批的入组申请（${申请摆着.length}）`} size="small" style={卡间距}>
+      <Card title={`待我批的入组申请（${申请摆着.length}）`} size="small" className="wmod proj-inbox">
         {申请摆着.map((r) => (
-          <div key={r.id} style={行样式}>
+          <div key={r.id} className="proj-inbox-row">
             <span style={名样式}>
               <b>{r.申请人}</b> 申请加入 <b>{r.项目}</b>
               <span style={灰字样式}>{fmtDate(r.createdAt)} · 7 天没处理自动作废</span>
             </span>
             <Space>
-              <Button type="primary" size="small" loading={忙 === r.id} disabled={!!忙} onClick={() => void 批(r, true)}>同意</Button>
-              <Button size="small" disabled={!!忙} onClick={() => void 批(r, false)}>拒绝</Button>
+              <Button type="primary" loading={忙 === r.id} disabled={!!忙} onClick={() => void 批(r, true)}>同意</Button>
+              <Button disabled={!!忙} onClick={() => void 批(r, false)}>拒绝</Button>
             </Space>
             {错[r.id] && <div role="alert" className="cd-task-err">{错[r.id]}</div>}
           </div>
@@ -123,17 +121,17 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
       </Card>
     )}
     {!!摆着.length && (
-    <Card title={`待我回的项目组邀请（${摆着.length}）`} size="small" style={{ marginBottom: 16 }}>
+    <Card title={`待我回的项目组邀请（${摆着.length}）`} size="small" className="wmod proj-inbox">
       {摆着.map((r) => (
-        <div key={r.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }}>
+        <div key={r.id} className="proj-inbox-row">
           <span style={{ flex: "1 1 240px", minWidth: 0 }}>
             <b>{r.项目}</b>
             <span style={{ color: "var(--text-muted)", marginLeft: 8 }}>项目负责人 {r.负责人} · {r.邀请人} 邀请 · {fmtDate(r.createdAt)}</span>
             {r.角色 && <Tag style={{ marginLeft: 8 }}>{r.角色}</Tag>}
           </span>
           <Space>
-            <Button type="primary" size="small" loading={忙 === r.id} disabled={!!忙} onClick={() => void 同意(r)}>同意</Button>
-            <Button size="small" disabled={!!忙} onClick={() => 拒绝(r)}>拒绝</Button>
+            <Button type="primary" loading={忙 === r.id} disabled={!!忙} onClick={() => void 同意(r)}>同意</Button>
+            <Button disabled={!!忙} onClick={() => 拒绝(r)}>拒绝</Button>
           </Space>
           {错[r.id] && <div role="alert" className="cd-task-err">{错[r.id]}</div>}
         </div>

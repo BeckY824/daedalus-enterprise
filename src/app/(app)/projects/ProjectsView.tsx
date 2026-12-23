@@ -19,7 +19,7 @@ import { 搜索时显示的列 } from "@/lib/project/board-search";
 import { useKanbanMoreCols, 列底再看, 看板搜索无结果, 看板搜到几个 } from "./BoardParts";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
-import { useCustomFilters } from "@/components/CustomFilters";
+import { useCustomFilters } from "@/components/CustomFilters"; import ProjectQuickChips from "./ProjectQuickChips";
 import { useBusiness } from "@/lib/business-client";
 import { useLocalPref } from "@/lib/local-pref";
 import { useUrlFilters } from "@/lib/url-filters";
@@ -835,10 +835,11 @@ export default function ProjectsView({
       <Segmented<string> className="mkt-seg-c" aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[1]} onChange={(v) => v === 市场视图名[0] && 换市场视图("list", router, ["ownerId"])} />
     </div>
   ) : null;
+  const 常用块 = 企业版 && !新线索 && !客户页 && ((存: boolean) => <ProjectQuickChips 存={存} f={f} 套={(x) => apply(x)} 进程们={阶段们.flatMap((s) => 进程组(s).options.map((o) => o.value))} 负责人={users} 创建人={市场?.视角 === "市场管理" ? 市场.创建人们 : undefined} 摆待认领={切换进筛选} 待认领提醒开={待认领提醒开} 渠道={渠道筛选项} 标签项={标签项} 取到标签={set标签项} />); const 常用行 = 常用块 && 常用块(false);
   const 筛选 = (<>
     {换回切换}
     {切换进筛选 && <div className="list-view-seg">{看法钮}</div>}
-    <Space wrap size={[10, 10]}>
+    <Space wrap className="bar-space">
       <ListSearch
         placeholder={`项目名称 / ${b.customer}`}
         value={f.keyword}
@@ -848,11 +849,10 @@ export default function ProjectsView({
       {筛选外露}
       {卡标}{批标}{待补筛标}{渠道们标}{口径们标}
       {更多筛选按钮}
-      <ResetFilters 显示={Object.values(f).some(Boolean)} onClick={reset} />
+      <ResetFilters 显示={Object.values(f).some(Boolean)} onClick={reset} />{常用块 && 常用块(true)}
       {/* 企业版项目首页只留看板、列表（U-项目-08）：「新线索列表」「沟通记录」入口去掉：/leads 路由还在、⌘K 搜得到；沟通记录主页 11-15 删了 */}
     </Space>
   </>);
-
   const 有分出去钮 = (新线索 || 项目页分) && 线索分配开着;
   const 离职交接钮 = !新线索 && !客户页 && 待交接 != null && <Link key="handover" href="/projects/handover"><Button>{待交接 ? `离职交接 ${待交接}` : "离职交接"}</Button></Link>;
   /** 项目专用的几颗按钮：项目页在页头；客户页看板视图在筛选行右端（C17 / C4；11-12 起新增项目挪进客户页页头「新建 ▾」） */
@@ -942,7 +942,7 @@ export default function ProjectsView({
 
       <div key={看法} ref={视图包} className={换过 ? "proj-view-in" : undefined}>
       {看法 === "列表" ? (
-        <DataList<项目行>
+        <DataList<项目行> 白底
           // 企业版默认只摆 7 列（1366 宽不横滚），换个键让已存的旧列设置回到新默认
           页={企业版 ? (新线索 ? "ent-leads-v2" : 市场列 ? "ent-projects-market" : "ent-projects") : "projects"}
           // 进详情再回来、刷新：勾选和横滚位置还原（29R）
@@ -973,18 +973,18 @@ export default function ProjectsView({
                   primary: 能新建 ? { label: 企业版 ? "新增项目" : "新建第一个项目", onClick: 新建 } : undefined,
                 }
           }
-          筛选={客户页 ? undefined : 筛选}
+          筛选={客户页 ? undefined : 筛选} 汇总={总数 > 0 || 在筛 ? 常用行 : undefined}
           批量={批量钮}
         />
       ) : (
-        <>
+        <div className={客户页 ? "pipe-bare" : "list wmod list-wmod"}>
           {/* 客户页看板：筛选行是客户页的，看板上方只有「→ 还有 N 列」这一句（看板横向溢出时这一行一直在、滑到头按钮藏起来不跳；没溢出不占位） */}
           {(!客户页 || 还有列) && (
-            <div className={客户页 ? "pipe-top pipe-top-hint" : "pipe-top"}>
+            <div className={客户页 ? "pipe-top pipe-top-hint" : "pipe-top list-bar"}>
               {!客户页 && 筛选}
               {还有列}
             </div>
-          )}
+          )}{常用行}
           {看板词 && 搜到几个 === 0 ? (
             <看板搜索无结果 词={看板词} 客户页={客户页} 其他筛选在={其他筛选在} 只留搜索词={只留搜索词} />
           ) : (<>
@@ -1117,7 +1117,7 @@ export default function ProjectsView({
             </div>
           )}
           </>)}
-        </>
+        </div>
       )}
       </div>
       {/* 新增项目：先选新老客户、建档向导、给老客户开项目（NewProjectFlow.tsx）；新线索页、团队版只用到建档向导那一块 */}

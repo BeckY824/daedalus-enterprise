@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useListKeep } from "@/lib/list-keep";
 import { App, Button, Empty, Input, Modal, Select, Tag } from "antd";
 import { PageHead } from "@/components/ui";
 import { 复制文字, 复制失败文案 } from "@/lib/clipboard";
@@ -24,7 +25,9 @@ export default function ScriptLibraryView({
   const router = useRouter();
   const [忙, 开始] = useTransition();
   const [搜, 设搜] = useState(条件.q);
-  const [看, 设看] = useState<行 | null>(null);
+  const [看着, 记看着] = useListKeep<string | null>("list-keep:script-library:open", null);
+  const 看 = 行们.find((r) => r.id === 看着) ?? null; // 记的是哪一条，内容用这次取回来的；删了、筛掉了就不开
+  const 设看 = (r: 行 | null) => 记看着(r?.id ?? null);
   const [编, 设编] = useState<{ id: string | null; title: string; body: string; sceneId: string | null; bizLine: string | null } | null>(null);
   const [管场景开, 设管场景开] = useState(false);
   const [新场景名, 设新场景名] = useState("");
@@ -68,7 +71,8 @@ export default function ScriptLibraryView({
         subtitle="按场景查好用的话术，新人也能直接照着说"
         extra={能写 ? <Button type="primary" onClick={() => 设编({ id: null, title: "", body: "", sceneId: null, bizLine: 默认业务线 })} data-testid="slib-new">新建话术</Button> : undefined}
       />
-      <div className="slib-tools">
+      <div className="slib-block wmod">
+      <div className="slib-tools list-bar">
         <ListSearch value={搜} onChange={设搜} onSearch={(v) => 去(v, 条件.scene)} placeholder="搜标题或正文" />
         <Select
           value={条件.scene || ""} onChange={(v) => 去(搜, v)} disabled={忙} aria-label="按场景筛选" data-testid="slib-scene-filter"
@@ -93,6 +97,7 @@ export default function ScriptLibraryView({
           ))}
         </div>
       )}
+      </div>
 
       <Modal open={!!看} title={看?.title} onCancel={() => 设看(null)} destroyOnHidden
         footer={看 ? [

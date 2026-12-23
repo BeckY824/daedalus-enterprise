@@ -67,7 +67,6 @@
 .seg-pill-thumb[data-ready] { transition: transform var(--t) var(--ease), width var(--t) var(--ease); }
 .seg-pill-i { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; height: var(--ctl-h-sm); padding: 0 var(--s3); border: 0; border-radius: var(--r-tag); background: none; color: var(--ink-soft); font: inherit; font-size: var(--fs-note); line-height: 1; white-space: nowrap; cursor: pointer; }
 .seg-pill-i[aria-selected="true"] { color: var(--ink); font-weight: 600; }
-.seg-pill-i:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .seg-pill-i:hover:not([aria-selected="true"]) { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .seg-pill-thumb[data-ready] { transition: none; } :root:root .ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item-label) { transition: none; } }
 
@@ -77,8 +76,8 @@
    客户列表 / 公海：DataList 传 白底 → 整块（筛选条 + 表格 + 分页）一个 .wmod，表格自己的表头线、行分隔线照旧。
    客户详情：.rec-page 里所有卡（左栏资料块、项目区各卡）都按白色模块画，块内标题和内容之间不画实线。
    头部（返回、客户名、标签行、发起点评 / 更多操作）直接放在底色上，不另套白块（首页对话区的标题栏也是直接在卡上，这里页头在卡外，放底色上最干净）。 */
-:root:root .shell:has(:is(.rec-page, .list-wmod)) { background: var(--shell-gap-bg); }
-:root:root .shell:has(:is(.rec-page, .list-wmod)) > .main { background: transparent; }
+:root:root .shell:has(:is(.rec-page, .list-wmod, .wmod-page)) { background: var(--shell-gap-bg); }
+:root:root .shell:has(:is(.rec-page, .list-wmod, .wmod-page)) > .main { background: transparent; }
 :root:root :is(.wmod, .rec-page .rec-card, .rec-page .ant-card, .proj-wrap .ant-card) { background: var(--shell-card-bg); border: 0; border-radius: var(--r-pop); box-shadow: none; }
 :root:root .rec-page .rec-rail-blocks, :root:root .rec-page .rec-col-blocks { background: transparent; }
 /* 块内标题行和内容之间：不画实线，靠留白 */
@@ -105,6 +104,36 @@
 }
 :root:root .list-wmod .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
 :root:root .list-wmod .ant-table-wrapper .ant-table-container { border-radius: 0; }
+/* 项目页、新线索页（T-0906）：看板（筛选条 + 看板）同样整块一个 .list-wmod；客户页里的看板那层不占盒子。邀请 / 申请 / 待复核卡是同款白模块，行距靠留白 */
+.pipe-bare { display: contents; }
+:root:root .list-wmod > :is(.pipe-top, .pipe-found) { margin-bottom: 0; }
+/* 「→ 还有 N 列」和筛选条同一行：放不下由筛选组自己收进「更多筛选」，不另起一行 */
+@media (min-width: 768px) { :root:root .list-wmod > .pipe-top.list-bar { flex-wrap: nowrap; } }
+/* 1280 一行正好差几像素：搜索框收一点，阶段、进程留在外面 */
+@media (min-width: 1200px) and (max-width: 1439px) { :root:root .list-wmod > .pipe-top.list-bar .ant-input-affix-wrapper.fp-search { width: 184px; } }
+/* 手机：这两页一排最多两格，留得出内边距，筛选和看板列不贴住白块的边（客户页一排三格才收到 0） */
+@media (max-width: 767px) {
+  :root:root :is(.proj-page, .leads-page, .chan-list) .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); }
+  /* 下拉的字离胶囊边和电脑一样：客户页收到 4px 也是因为一排三格 */
+  :root:root :is(.proj-page, .leads-page, .chan-list, .wmod-page) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-content { padding-inline-start: 13px; }
+  :root:root :is(.proj-page, .leads-page, .chan-list, .wmod-page) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 4px 13px; }
+}
+:root:root .wmod.proj-inbox { margin-bottom: var(--s4); }
+:root:not(#_) .wmod.ant-card > .ant-card-head { border-bottom: 0; }
+:root:root .wmod.ant-card > .ant-card-head + .ant-card-body { padding-top: 0; }
+.proj-inbox-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+/* 不是 DataList 的页（T-0919）：页面最外层 .wmod-page（只管把底换成灰）；几块上下排用 .wmod-stack（块间距 --wmod-gap 只在这里定）；
+   块 = .wmod + .wmod-pad（有内边距）或 .wmod-bar（一排筛选 / 切换）；块里再分组用 .wmod-in（浅底、不画框），别再套带边的框；
+   直接放在灰底上的一排切换加 .wmod-gapbar（分段的槽和灰底几乎同色，深一档才看得见）。
+   DataList 传 白底="分块"：筛选条一块、表格一块，中间的汇总自己是几块（渠道页） */
+.wmod-stack, .dl-parts { display: flex; flex-direction: column; gap: var(--wmod-gap); min-width: 0; }
+.wmod-stack > .cu-said { margin-bottom: 0; }
+.wmod-pad { padding: var(--card-pad); min-width: 0; }
+.wmod-bar { padding: var(--s3) var(--card-pad); min-width: 0; }
+:root:root .wmod-in { background: var(--wmod-in-bg); border: 0; border-radius: var(--r-card); box-shadow: none; }
+:root:root .wmod-gapbar .ant-segmented { background: var(--ink-a8); }
+@media (max-width: 767px) { .wmod-pad, .wmod-bar { padding: var(--s3); } }
+.proj-inbox-row + .proj-inbox-row { margin-top: var(--s2); }
 
 /* ---------- 客户详情二轮（12-07 用户）----------
    1. 横线：模块标题下面不画线，标题和内容靠留白分开。同类多条记录（沟通、联系人、待办）条与条之间统一用最浅的细线 --line-soft，不用实线。
@@ -127,7 +156,6 @@
 :root:root .cd-pj-pills.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black calc(100% - var(--edge-fade)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black calc(100% - var(--edge-fade)), transparent 100%); }
 .cd-pj-scroll { flex: none; width: 22px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--r-ctl); background: none; color: var(--text-muted); cursor: pointer; font-size: var(--fs-min); }
 .cd-pj-scroll:hover { color: var(--ink); background: var(--hover); }
-.cd-pj-scroll:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 /* 步骤条：当前步骤后面的「已停留 N 天」；最右的出口（已转商机 / 商机赢单 / 交付结清）是这排里的一格，不再是单独的框 */
 .proj-stage-stay { flex: none; color: var(--text-muted); font-size: var(--fs-min); font-weight: 400; }
 /* 1214A-ui25：当前一步（带「已停留 N 天」）最宽不超过这排扣掉右端出口后剩下的宽：再长就省略号，不被出口压（出口 ≤ 160，手机 ≤ 96） */
@@ -194,7 +222,6 @@
 .sc-bar-act { flex: none; display: inline-flex; align-items: center; gap: 6px; }
 .sc-act { border: 0; background: var(--sc-mist); color: var(--ink-soft); border-radius: 8px; padding: 3px 10px; font-size: var(--fs-note); line-height: 20px; cursor: pointer; }
 .sc-act:hover { background: var(--hover); color: var(--ink); }
-.sc-act:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .sc-chip {
   flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
   font-size: var(--fs-min); font-weight: 600; line-height: 16px; white-space: nowrap; background: var(--sc-info-bg); color: var(--sc-info-text);
@@ -280,3 +307,15 @@
 .home-share-confirm .sc-bar, .share-confirm-page .sc-bar { align-items: flex-start; }
 .home-share-confirm .sc-bar-text, .share-confirm-page .sc-bar-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 
+/* ---------- 圆角白块 · 乙包各页共用（T-0919）----------
+   .wmod-page 里的 DataList 手机留内边距（同项目页：一排最多两格，放得下）；卡片块里的表格不再自己画圆角和影子；
+   .wmod-ctl：这一页的小按钮、小下拉统一 32 高（只改高，左右内边距不动，操作列放得下） */
+@media (max-width: 767px) { :root:root .wmod-page .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); } }
+:root:root .wmod.ant-card .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
+@media (min-width: 768px) {
+  :root:root .wmod-ctl .ant-btn.ant-btn-sm, :root:root .wmod-ctl .ant-select.ant-select-sm { height: var(--ctl-h); min-height: var(--ctl-h); border-radius: var(--r-ctl); }
+}
+/* 手机卡片（DataList 手机卡）在白块里用浅底分开，不再描边 */
+:root:root .wmod-page .list-wmod .dl-card { border: 0; background: var(--wmod-in-bg); }
+/* 壳外的找不到页：整页灰底，说明在中间一个白块里 */
+.state-full { min-height: 100vh; display: grid; place-items: center; padding: var(--s5); box-sizing: border-box; background: var(--shell-gap-bg); }

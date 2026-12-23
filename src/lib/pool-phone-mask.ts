@@ -27,6 +27,7 @@ function 紧凑(s: string): string {
 export function 公海打码号(p: string, 种类?: string): string {
   const 原 = p.trim();
   if (!原 || 原.includes("*")) return p;
+  if (原.startsWith("@")) return 公海打码文字(原); // WhatsApp 用户名（T-0918）
   let 串 = 紧凑(原);
   const 座机类 = 种类 === "landline" || 种类 === "fax";
   // 前缀：+86 / 0086 / 86（后面接 11 位手机或座机）
@@ -61,8 +62,8 @@ export function 公海打码文字(p: string): string {
   return 原.length > 2 ? `${原.slice(0, 2)}${星}` : 星;
 }
 
-/** 联系方式子表的种类里哪些是号码（按 公海打码号 认形状），其余按 公海打码文字 */
-export const 号码类种类 = new Set(["phone", "landline", "whatsapp", "fax"]);
+/** 联系方式子表的种类里哪些和电话一样藏（按 公海打码号 认形状；WhatsApp 用户名照 WhatsApp 的规则，T-0918），其余按 公海打码文字 */
+export const 号码类种类 = new Set(["phone", "landline", "whatsapp", "fax", "wa_username"]);
 
 export function 公海打码行(kind: string, value: string): string {
   return 号码类种类.has(kind) ? 公海打码号(value, kind) : 公海打码文字(value);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useListKeep } from "@/lib/list-keep";
 import { useCallback, useEffect, useState } from "react";
 import { Switch } from "antd";
 import { 读我的接收月历, 设我的日例外, 加我的请假, 删我的请假, 改我的接收时段 } from "./receive-actions";
@@ -19,7 +20,7 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
   const [历, set历] = useState<月历 | null>(null);
   const [错, set错] = useState<string | null>(null);
   const [忙, set忙] = useState(false);
-  const [展开, set展开] = useState(false);
+  const [展开, set展开] = useListKeep("list-keep:settings:receive-cal", false);
   const [起, set起] = useState("");
   const [止, set止] = useState("");
   const 读 = useCallback(async (m: string) => {

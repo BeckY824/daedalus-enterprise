@@ -2,7 +2,7 @@
 
 import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Button, Card, Row, Col, Table, Tooltip, Typography } from "antd";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -12,6 +12,7 @@ import EmptyState, { 表格空态 } from "@/components/EmptyState";
 import FlipRows from "@/components/FlipRows";
 import { palette, categorical } from "@/lib/palette";
 import { 金额, 金额缩写 } from "@/lib/currency";
+import { useListKeep } from "@/lib/list-keep";
 import { 滚法 } from "@/lib/reduced-motion";
 import type { 项目现在, 项目一段, 人行现在, 人行一段 } from "./project-stats";
 import type { 按人异常 } from "@/lib/project/review-extras";
@@ -100,7 +101,7 @@ function 异常列们<T extends { id: string }>(异常?: 按人异常) {
 /** 按负责人表（R-新12）：默认摆 10 行，多了「展开全部 N 人」；排序照旧在全部人上排（多的行按序号藏，不是先截再排） */
 const 默认人数 = 10;
 function useOwnerFold(总: number) {
-  const [全开, set全开] = useState(false);
+  const [全开, set全开] = useListKeep("list-keep:overview:stats-all", false);
   const 收 = 总 > 默认人数 && !全开;
   return {
     行类: (_: unknown, i: number) => (收 && i >= 默认人数 ? "stat-row-more" : ""),

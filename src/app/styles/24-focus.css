@@ -1,0 +1,29 @@
+/* 全站焦点（T-0901，用户 12-23：「完全禁止这种框出现，影响美感」）。只在这一处定，各页不要再写 :focus-visible 的框。
+   - 可点的（按钮、链接、页签、滑块、卡片、整行、左栏导航）、能滚动的区域、程序自动聚焦的容器：怎么拿到焦点都不画框，
+     浏览器自带的和 antd 自带的也不画。原来的来路：鼠标点了左栏，再按任何键（Shift、切窗口的 ⌘ 都算），浏览器就把它当键盘焦点、画出蓝框
+   - 键盘走到的可点项叠一层浅灰（--focus-tint）。叠在 background-image 上：原来的底色、阴影都不动，主按钮的白字照样看得清
+   - 正在打字的输入框 / 下拉框不归这里管（细边在 12-antd-skin.css）
+   前面的 :not(#_) 只为抬分量，压过 antd 运行时插的样式和各页的多层 :root，不用 !important */
+:root:not(#_) :is(:focus, :focus-visible):not(input:not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), textarea, select, [contenteditable="true"]),
+:root:not(#_) :is([class^="ant-"], [class*=" ant-"]):not(input, textarea, .is-drop) { outline: none; }
+
+:root:not(#_) :is(a, button, summary, input[type="button"], input[type="submit"], [role="button"], [role="link"], [role="tab"], [role="option"], [role="switch"], [role="menuitem"], [role="checkbox"], [role="radio"], [tabindex="0"]:not([role="region"], [role="dialog"], [role="separator"], [role="combobox"], input, textarea)):focus-visible,
+:root:not(#_) :is(.ant-segmented-item-focused, .ant-checkbox-wrapper:has(:focus-visible), .ant-radio-wrapper:has(:focus-visible)) {
+  background-image: linear-gradient(var(--focus-tint), var(--focus-tint));
+}
+/* 分段里选中的白滑块保持白，不叠灰（用户 12-13「正常显示白色框即可」） */
+:root:not(#_) :is(.cd-pj-pill.on, .seg-pill-i[aria-selected="true"], .ant-segmented-item-selected):is(:focus-visible, .ant-segmented-item-focused) { background-image: none; }
+
+/* type="primary" + ghost（antd 的幽灵按钮）自带一圈品牌蓝边：全站统一成品牌浅底、透明边、深蓝字，和公海回收站按下那颗一样。
+   当选中态用（公海筛选、下一步时间）和平时用（AI 解析、重置筛选）都走这条，各页不用再写。危险类是 color-dangerous，不受影响 */
+:root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed) { border-color: transparent; background-color: var(--brand-bg); color: var(--brand-deep); box-shadow: none; }
+:root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):not(:disabled, .ant-btn-disabled):hover { background-color: color-mix(in srgb, var(--brand) 12%, var(--brand-bg)); }
+:root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):not(:disabled, .ant-btn-disabled):active { background-color: color-mix(in srgb, var(--brand) 26%, var(--brand-bg)); }
+:root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):is(:disabled, .ant-btn-disabled) { background-color: var(--hover); color: var(--text-faint); }
+/* 直接弹的 Modal.confirm 不在主题里，它的取消钮悬停、按下还是 antd 默认蓝边 */
+:root:not(#_) .ant-modal-confirm-btns .ant-btn-color-default:is(:hover, :active) { border-color: var(--field-line); }
+/* 上传框：鼠标悬停只加深灰边，真拖着文件（antd 加 -drag-hover）才变蓝虚线 */
+:root:not(#_) .ant-upload-wrapper .ant-upload-drag:hover:not(.ant-upload-drag-hover, .ant-upload-disabled) { border-color: var(--field-line-hover); }
+/* antd 的选中页码、日期面板里的「今天」自带品牌色边框 */
+:root:not(#_) .ant-pagination .ant-pagination-item-active { border-color: transparent; background-color: var(--hover); }
+:root:not(#_) .ant-picker-cell-today .ant-picker-cell-inner::before { border-color: var(--field-line); }

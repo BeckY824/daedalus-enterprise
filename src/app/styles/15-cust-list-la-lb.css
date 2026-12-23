@@ -192,7 +192,6 @@
 :root:root .rbk-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(48px, 0.8fr) 4ch; align-items: center; gap: var(--s2); width: 100%; min-height: 24px; padding: 0 var(--s1); border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink); font: inherit; font-size: var(--fs-note); text-align: start; }
 :root:root .rbk-bar-row.is-btn { cursor: pointer; border-inline-start: 2px solid transparent; }
 :root:root .rbk-bar-row.is-btn:hover { background: var(--row-hover); }
-:root:root .rbk-bar-row.is-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 :root:root .rbk-bar-row.is-on { background: var(--brand-bg); border-inline-start-color: var(--brand); }
 :root:root .rbk-bar-k { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; }
 :root:root .rbk-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

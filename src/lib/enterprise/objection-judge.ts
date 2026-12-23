@@ -23,6 +23,7 @@ import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
+import { 撤转让前查移交 } from "./transfer-recheck";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 转项目, 不跟着转的提醒 } from "@/lib/carry-over-db";
@@ -114,6 +115,9 @@ class 裁定拦 extends Error {}
 
 /** 在事务里真退：项目一个个退（待办跟着走、验证钟从头）、客户异议再退客户本身。对不上（刚被改）抛 裁定拦，整笔回滚 */
 async function 执行退回(tx: Db, org: 组织, 行: EntTransferObjection, 评估: Extract<退回评估, { 自动: true }>, 裁定人: string, 说明: string): Promise<{ 项目数: number; 退了客户: boolean; 计划数?: number; 待办数?: number }> {
+  // 客户异议：接手人自己又把这位客户发起了移交、还在等确认的，不裁（T-0926）；抛出去整笔回滚，异议仍是待裁定。项目异议不动客户负责人，不用查
+  const 移交拦 = 行.kind === "客户" ? await 撤转让前查移交(tx, [行.customerId], 行.toOwnerId) : null;
+  if (移交拦) throw new 裁定拦(移交拦);
   const 话 = `异议撤回，退回原负责人：${说明}`;
   // 接手人是市场成员（有市场角色、没销售角色）：他自己的待办、跟进计划转让时本来就没搬过，退回也不搬（P-转-10，同 原负责人在市场手里 那把尺）
   const 搬 = 原负责人在市场手里(org, 行.toOwnerId) ? undefined : true;

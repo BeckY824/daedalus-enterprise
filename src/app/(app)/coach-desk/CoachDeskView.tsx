@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Modal, Tooltip } from "antd";
 import { PageHead } from "@/components/ui";
+import { useListKeep } from "@/lib/list-keep";
 import { fmtDate } from "@/lib/utils";
 import { 主题标题上限, 主题内容上限 } from "@/lib/enterprise/coach-topic";
 import type { 教练台数据, 教练台行, 教练台项目 } from "@/lib/enterprise/coach-desk-db";
@@ -69,7 +70,7 @@ function PersonRow({ 行, 开, 点, 发 }: { 行: 教练台行; 开: boolean; �
         </span>
       </button>
       {开 && (
-        <div className="cd-detail" data-testid="coach-desk-detail">
+        <div className="cd-detail wmod-in" data-testid="coach-desk-detail">
           {行.项目们.length === 0 ? <p className="cd-muted">没有在推的项目</p> : (
             <ul className="cd-plist">
               {行.项目们.map((p) => (
@@ -81,7 +82,7 @@ function PersonRow({ 行, 开, 点, 发 }: { 行: 教练台行; 开: boolean; �
                       <ul className="cd-why">{p.命中.map((m, i) => <li key={i} className="cd-ell">{m.理由}</li>)}</ul>
                     ) : null}
                   </div>
-                  {p.能发主题 && <Button size="small" onClick={() => 发(p)}>发起教练主题</Button>}
+                  {p.能发主题 && <Button onClick={() => 发(p)}>发起教练主题</Button>}
                 </li>
               ))}
             </ul>
@@ -93,21 +94,21 @@ function PersonRow({ 行, 开, 点, 发 }: { 行: 教练台行; 开: boolean; �
 }
 
 export default function CoachDeskView({ 数据 }: { 数据: 教练台数据 }) {
-  const [开, set开] = useState<string | null>(数据.行们.find((x) => x.命中项目数 > 0)?.id ?? null);
+  const [开, set开] = useListKeep<string | null>("list-keep:coach-desk:open", 数据.行们.find((x) => x.命中项目数 > 0)?.id ?? null);
   const [发, set发] = useState<教练台项目 | null>(null);
   const 开着的规则 = Object.entries(数据.配置).filter(([, v]) => v.开).length;
   return (
-    <div className="cd-page">
+    <div className="cd-page wmod-page">
       <PageHead title="主管工作台" subtitle={`我带的人 ${数据.行们.length} 位；${开着的规则} 条触发规则开着（规则在 设置 › 业务配置 里改）`} />
-      {数据.行们.length === 0 ? <p className="cd-empty">你名下还没有直属或虚线下属</p> : (
-        <>
+      {数据.行们.length === 0 ? <p className="cd-empty wmod">你名下还没有直属或虚线下属</p> : (
+        <div className="cd-block wmod">
           <div className="cd-head" aria-hidden>
             <span>成员</span><span>在推项目</span><span>本周要教练</span><span>最新卡点</span><span>下一步</span>
           </div>
           <ul className="cd-list" aria-label="我带的人">
             {数据.行们.map((r) => <PersonRow key={r.id} 行={r} 开={开 === r.id} 点={() => set开(开 === r.id ? null : r.id)} 发={set发} />)}
           </ul>
-        </>
+        </div>
       )}
       {发 && <StartTopicModal 项目={发} 关={() => set发(null)} />}
     </div>

@@ -41,6 +41,9 @@
 :root:root :is(.ant-input-outlined, .ant-input-number-outlined, .ant-select-outlined, .ant-picker-outlined):not([class*="-status-"], [class*="-disabled"], :disabled):is(:focus, :focus-within, [class*="-focused"]) {
   background: var(--panel); border-color: var(--brand); box-shadow: var(--focus-ring);
 }
+/* 不用 antd 的原生输入框（背调、背调存客户、请假日期、搜话术）接同一道细边，不露浏览器自带的框（T-0901）。
+   新加原生输入框也往这里接，tests/ent-no-blue-ring.test.ts 要登记 */
+:root:root :is(.rs-pick, .rs-save, .receive-leave) input:focus, :root:root .cp-input:focus { outline: none; border-color: var(--brand); box-shadow: var(--focus-ring); }
 /* 报错：红框一直在，聚焦时红光晕（不是蓝的） */
 :root:root :is(.ant-input-outlined, .ant-input-number-outlined, .ant-select-outlined, .ant-picker-outlined)[class*="-status-error"]:not([class*="-disabled"], :disabled) {
   background: var(--panel); border-color: var(--danger);
@@ -159,7 +162,6 @@
   font: inherit; font-size: var(--fs-note); color: var(--brand);
 }
 .rec-field-more:hover { text-decoration: underline; }
-.rec-field-more:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 /* 联系人：原来「头像 + 姓名 + 关键 + 职位 + 号码保护」挤一行不换，姓名被压到 1px。
    改成头像挂在左上，姓名独占第一行（整行宽，十八九个字放得下；再长照 11-04 的规矩一行省略、悬停看全），标签和职位换到第二行 */
 .rec-page.ui-v2 .rec-contact-h { position: relative; flex-wrap: wrap; min-height: 26px; padding-left: 34px; row-gap: 4px; }
@@ -178,7 +180,6 @@
 }
 .rec-page.ui-v2 .rec-filters .rec-chip:hover { background: var(--row-hover); color: var(--ink); }
 .rec-page.ui-v2 .rec-filters .rec-chip.rec-chip-on, .rec-page.ui-v2 .rec-filters .rec-chip.rec-chip-on:hover { background: var(--hover); color: var(--ink); font-weight: 600; }
-.rec-page.ui-v2 .rec-filters .rec-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .rec-page.ui-v2 .rec-sum-type { border-radius: var(--r-tag); background: var(--hover); color: var(--ink); font-size: var(--fs-min); font-weight: 500; line-height: 20px; padding: 0 10px; }
 .rec-page.ui-v2 :is(.rec-field, .rec-contact, .rec-mini, .rec-chip, .proj-fold-btn) {
   transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
@@ -266,7 +267,7 @@
 /* 摆出来的那几颗能缩（最窄由 JS 按量尺写在 style 上），量尺里的不缩 */
 .cd-pj-pills > .cd-pj-pill[role=tab] { flex: 0 1 auto; }
 .cd-pj-pill.on { background: var(--brand-bg); border-color: transparent; color: var(--brand-deep); font-weight: 600; }
-/* 1214A：项目切换条的键盘焦点框不画（用户 12-13「正常显示白色框即可」，选中只留白滑块），不换灰框；别处焦点框照旧 */
+/* 1214A：项目切换条的键盘焦点框不画（用户 12-13「正常显示白色框即可」，选中只留白滑块）；全站焦点见 24-focus.css */
 .cd-pj-pill:focus, .cd-pj-pill:focus-visible { outline: none; -webkit-tap-highlight-color: transparent; }
 /* 「更多 N 个」放不下时的短样子「+N」（ProjectZone.tsx 量()） */
 .cd-pj-more.is-short { padding: 0 6px; gap: 4px; }
@@ -289,7 +290,6 @@
 .cd-add { flex: none; height: 28px; padding: 0 10px; border: 1px dashed var(--line); border-radius: var(--r-tag); background: transparent; color: var(--text-muted);
   font-size: var(--fs-note); white-space: nowrap; cursor: pointer; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .cd-add:hover { color: var(--ink); background: var(--panel); }
-.cd-add:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .cd-add-big { height: 32px; margin-top: 12px; }
 .cd-sp { flex: 1 1 0; min-width: 0; }
 .cd-zh-acts { flex: none; display: flex; align-items: center; gap: 8px; }
@@ -329,7 +329,6 @@
 .cd-seg > button { height: 24px; padding: 0 10px; border: 0; border-radius: var(--r-tag); background: transparent; color: var(--text-muted); font-size: var(--fs-min); white-space: nowrap; cursor: pointer;
   transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .cd-seg > button.on { background: var(--panel); color: var(--ink); box-shadow: var(--shadow-card); }
-.cd-seg > button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 /* 设计语言 D-1 收尾（3703 实操）：--shadow-card 改 none 后，选中钮原来那圈阴影没了，浅色下和轨道只剩约 1.18:1。
    这里单独给选中钮留一圈 1px --line、字重 500；暗黑下轨道是 --hover，选中钮的 --panel 比它还暗，改成比轨道亮一档 */
 :root:root .cd-seg > button.on { box-shadow: 0 0 0 1px var(--line); font-weight: 500; }

@@ -131,3 +131,27 @@ it("筛选摆外面：账号版写「换设备登录也一样」并存到账号�
     await page.close();
   }
 });
+
+it("旧勾选里混了坏值（T-0848）：账号版、只存本机版列表都照常打开，坏的滤掉、好的留着；带上账号的那份也是滤过的；本机旧键不改", async () => {
+  const 坏 = ["b", 1, null, "-a", { x: 1 }];
+  for (const 有 of [true, false]) {
+    const { page, errors } = await 开(有 ? {} : undefined, { [旧]: 坏, "list-filters:customers": [1, null, "level", "-owner"] });
+    expect(await 表头(page)).toEqual(["名字", "列B"]);
+    expect(await page.locator("[data-f=level]").count()).toBe(1);
+    expect(await page.locator("[data-f=owner]").count()).toBe(0);
+    if (有) await expect.poll(async () => (await 存过(page)).slice().sort()).toEqual([["cols:customers", ["b", "-a"], true], ["shown:customers", ["level", "-owner"], true]]);
+    expect(await 本机(page, 旧)).toEqual(坏);
+    expect(errors).toEqual([]);
+    await page.close();
+  }
+  // 一个好的都没有、或根本不是清单：当没存过，看默认，不带上账号
+  for (const 全坏 of [[1, null], { a: 1 }, "abc", 7]) {
+    for (const 有 of [true, false]) {
+      const { page, errors } = await 开(有 ? {} : undefined, { [旧]: 全坏 });
+      expect(await 表头(page), JSON.stringify(全坏)).toEqual(["名字", "列A", "列B"]);
+      expect(await 存过(page)).toEqual([]);
+      expect(errors).toEqual([]);
+      await page.close();
+    }
+  }
+});

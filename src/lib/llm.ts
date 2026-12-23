@@ -24,7 +24,7 @@ import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 降输出上限, type 输出封顶 } from "./llm-token-cap";
 import { 本地模式 } from "./desktop/cloud";
 import { 视图外部拦 } from "./enterprise/view-as";
-import { 备用模型名, 换备用的原因 } from "./llm-fallback";
+import { 备用给多久, 备用模型名, 到截止, 换备用的原因 } from "./llm-fallback";
 
 export * from "./llm-config";
 export { AI报错人话 };
@@ -90,6 +90,9 @@ type ChatOpts = {
    * 浏览器在等，等多久是写死的，不能叠出 60–120 秒）
    */
   不重发?: true;
+  不换备用?: true; // 设置页测试连接用：测的就是填的这个模型，备用顶上去会把坏的报成好的（T-0869）；自己的重发照旧
+  /** 一个请求里连着调好几次的（粘贴分批）：到这个时刻（毫秒）为止：每趟最多等到这里，过了不再发（重发、换备用、修 JSON、降级都算），见 llm-fallback.ts 分批截止 */
+  总截止?: number;
   /** 只有 chatTextStream 看：写满 max_tokens 时照样交回正文并叫一次它，由调用方告诉人没写完。不给、或一个字没写出来 = 抛 被截断 */
   写满了?: () => void;
   /** 实际发出的 max_tokens（含思考预算）最多多少；上游嫌大时降到 被拒退回 再试一次。不给 = 照旧（llm-token-cap.ts） */
@@ -176,14 +179,11 @@ export type 工具声明 = { type: "function"; function: { name: string; descrip
 /**
  * 第一次等多久就重发（见 chatRaw）。导出给测试改小。
  * 实测（2026-10-02）：「AI 解析」同一份请求跑 6 次，正常 9–14 秒，3 次卡了 140–235 秒；agent 决策正常 2–3 秒。
- * 非流式要等整段写完才回：短的（≤2000，agent 决策）25 秒，中等（≤4000，解析 / 简报）45 秒；流式收到响应头就算回音，20 秒（只管到响应头，正文见 llm-stream.ts 流式看门）
+ * 非流式要等整段写完才回：短的（≤2000，agent 决策）15 秒，中等（≤4000，解析 / 简报）45 秒；流式收到响应头就算回音，20 秒（正文见 llm-stream.ts 流式看门）。
+ * 短输出 25 → 15 秒（2026-10-06 G.3 实测）：同一份决策请求直打 5 次，4 次 2–4 秒回、1 次 60 秒没回音，等 25 秒才重发常常白等
  */
-/*
-  短输出 25 → 15 秒（2026-10-06 G.3 实测）：同一份 agent 决策请求直打中转站 5 次，4 次 2–4 秒回、1 次 60 秒没回音——
-  卡住的约五分之一，正常的 3 秒左右。等 25 秒才重发，每问第一步常常白等 25 秒
-*/
 export const 首字等待毫秒 = { 流式: 20_000, 短输出: 15_000, 中输出: 45_000 };
-/** 重发 / 换备用时「至少给多久」（见 chatRaw主 的 还剩）。导出给测试改小 */
+/** 重发时「至少给多久」（见 chatRaw主 的 还剩；换备用按输出长度另给，见 llm-fallback.ts 备用给多久）。导出给测试改小 */
 export const 重发时限 = { 保底: 15_000 };
 
 /** 按 Response 记「这次实际发给了哪个模型」：换了备用，用量 / 思考能力 / 明细都要记在备用头上（并发互不串） */
@@ -201,10 +201,11 @@ type 换备状态 = { 起: number; 备: string | null; 已换: boolean; 主错?:
 /**
  * 所有对话请求的出口。主模型超时 / 5xx 重发仍失败 / 429，且设了 LLM_FALLBACK_MODEL 时，换备用模型只发一次（llm-fallback.ts）；
  * 备用也失败就抛主模型那次的原错误（话术不变），人点停则照抛。不设变量时这里什么都不多做。
- * 总等待不翻倍：主、备共用一份总超时。超时路径里主模型最后一趟重发直接改发备用（用「还剩」）；429 / 5xx 换备用也只拿「还剩」。
+ * 总等待不翻倍：主、备共用一份总超时，超时路径里主模型最后一趟重发直接改发备用。备用拿「还剩」，不够写完的按输出长度补到够（T-0869，备用给多久）。
  */
 async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, useJsonFormat: boolean, stream: boolean, tools?: 工具声明[]): Promise<Response> {
-  const 备 = 备用模型名();
+  if (到截止(opts)) throw Object.assign(new Error("AI 响应超时，请稍后重试"), { name: "TimeoutError" });
+  const 备 = opts.不换备用 ? null : 备用模型名();
   const 状态: 换备状态 = { 起: Date.now(), 备: 备 && !opts.不重发 && 备 !== (opts.model ?? cfg.model) ? 备 : null, 已换: false };
   try {
     return await chatRaw主(cfg, messages, opts, useJsonFormat, stream, tools, 状态);
@@ -272,13 +273,14 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
     只对「本该很快回来」的请求这么做：流式（fetch 在收到响应头时就返回）和输出不超过 4000 的非流式；
     要长篇输出的（粘贴整理 8000 token）照旧等满。重发带着同一个问题编号，网关不会多扣次数。
   */
-  const 总超时 = opts.timeoutMs ?? 60_000;
+  const 总超时 = Math.min(opts.timeoutMs ?? 60_000, (opts.总截止 ?? Infinity) - Date.now());
   // 按调用方要的输出长度判（body.max_tokens 里可能叠了思考预算）：粘贴大名单那种 8000 的照旧等满
   const 该快 = stream || (opts.maxTokens ?? DEFAULT_MAX_TOKENS) <= 4_000;
   // agent 每一步决策（1500）正常 2–3 秒，25 秒就算卡住；解析 / 简报（默认 4000）正常 9–14 秒，给 45 秒
   const 要多长 = opts.maxTokens ?? DEFAULT_MAX_TOKENS;
   const 首轮 = opts.不重发 ? 总超时 : 该快 ? Math.min(总超时, stream ? 首字等待毫秒.流式 : 要多长 <= 2_000 ? 首字等待毫秒.短输出 : 首字等待毫秒.中输出) : 总超时;
-  const 发 = async (等: number) => {
+  const 发 = async (给: number) => {
+    const 等 = Math.min(给, (opts.总截止 ?? Infinity) - Date.now());
     const 门 = stream ? new 流式看门(等) : null; // 流式：等 只管到响应头，正文另算（T-0891）；非流式照旧一个时限管到读完
     const 时限 = 门?.signal ?? AbortSignal.timeout(等);
     const 到 = Math.max(状态.起 + 总超时, Date.now() + 等);
@@ -296,7 +298,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
   let res: Response;
   const 起 = 状态.起;
   /** 重发给多久：总共还剩多少就给多少，至少 15 秒（原来写成 总超时 − 首轮，502 秒回时长输出的重发只剩 15 秒，第四轮 B1） */
-  const 还剩 = () => Math.max(重发时限.保底, 总超时 - (Date.now() - 起));
+  const 还剩 = () => (状态.已换 ? 备用给多久(要多长, 总超时 - (Date.now() - 起), 重发时限.保底) : Math.max(重发时限.保底, 总超时 - (Date.now() - 起)));
   /*
     5xx 重发只在一次都没重发过时做（第三轮 B5：原来超时重发和 5xx 重发叠起来）。
     超时重发（2026-10-06 G.3）：中转站约五分之一的请求会卡住，只重发一次的话连卡两次（约 4%）就是「超时没回音」，
@@ -342,7 +344,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
     502 / 503 / 504：中转站或网关临时出错，原样重发一次（第二轮 AI）。原来 agent 碰到它会退回 JSON 协议「碰巧」救回来，
     现在 agent 不再为 5xx 换协议（换了只是多等），这一跳改在这里做。网关对失败的那次已经退了，重发不会多扣
   */
-  if ([502, 503, 504].includes(res.status) && !opts.signal?.aborted && !重发过 && !opts.不重发) {
+  if ([502, 503, 504].includes(res.status) && !opts.signal?.aborted && !重发过 && !opts.不重发 && !到截止(opts)) {
     console.warn(`[llm] 上游 ${res.status}，重发一次`);
     await res.body?.cancel().catch(() => {});
     res = await 发(还剩()).catch((e: unknown) => { throw 没发成(e); });
@@ -616,13 +618,13 @@ export async function testLlm(cfg: LlmConfig): Promise<{ ok: true; ms: number; r
       cfg,
       "你是连通性测试的应答方。",
       "请只回复两个字：连接正常",
-      { maxTokens: 200, timeoutMs: 20_000 },
+      { maxTokens: 200, timeoutMs: 20_000, 不换备用: true },
       false,
     );
     return { ok: true, ms: Date.now() - t0, reply: reply.slice(0, 100) || "（空回复）" };
   } catch (e) {
-    if (e instanceof Error && e.name === "TimeoutError") return { ok: false, error: "20 秒内没有响应：检查接口地址是否可达" };
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    const 话 = e instanceof Error && e.name === "TimeoutError" ? "20 秒内没有响应：检查接口地址是否可达" : e instanceof Error ? e.message : String(e);
+    return { ok: false, error: 备用模型名() ? `主模型 ${cfg.model} 没通：${话}` : 话 }; // 设了备用时点名是主模型：平时 AI 还能用是备用在顶
   }
 }
 

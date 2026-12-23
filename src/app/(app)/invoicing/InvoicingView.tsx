@@ -159,7 +159,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
     <Button type="primary" ghost onClick={reset}>重置筛选</Button>
   );
   return (
-    <>
+    <div className="wmod-page wmod-ctl">
       <PageHead
         title="开票"
         subtitle="已成交的订单，只列客户、项目 / 订单、可开票金额、开票状态"
@@ -179,6 +179,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
       />
       <DataList<开票行>
         页="invoicing"
+        白底
         回来还原
         空库={总数 === 0 && !有筛}
         列={列们}
@@ -223,6 +224,6 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
           </>
         )}
       </Modal>
-    </>
+    </div>
   );
 }

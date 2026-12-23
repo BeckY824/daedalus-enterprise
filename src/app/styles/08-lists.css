@@ -41,7 +41,6 @@
 .org-sync-why { margin-bottom: var(--s3); }
 .org-sync-why > summary { cursor: pointer; color: var(--text-muted); font-size: var(--fs-note); width: fit-content; }
 .org-sync-why > summary:hover { color: var(--ink-soft); }
-.org-sync-why > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 .org-sync-why > p { margin: var(--s2) 0 0; overflow-wrap: anywhere; }
 /* 每格一行（11-01 会议 §11，企业版客户、项目列表 DataList 单行）：表头、单元格都不折行，放不下打省略号，
    截了的格子悬停看全文（DataList 挂 title）。格子里原来「整段折行」的 .fulltext、两行截断的 .clamp、
@@ -80,11 +79,12 @@
   .list-bar > .ant-space:has(> .ant-space-item > .cf-probe:not([data-cf-ready])) { flex-wrap: nowrap !important; overflow: hidden; }
 }
 @media (min-width: 768px) and (max-width: 1199px) {
-  .list-bar > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 160px !important; }
+  /* 带「存为常用」的筛选行宽度另定（下面 .qc-save 那组），这两条不管 */
+  .list-bar:not(:has(.qc-save)) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 160px !important; }
   .list-bar > .ant-space > .ant-space-item > .ant-select { min-width: 96px; max-width: 132px; }
   /* 渠道页两层后多一个「主渠道」下拉，搜索框再收一点留余量（选了长主渠道名也不折行）；
      筛选行最左多一颗「列表 / 看板」（11-12）：搜索框同样收到 140，1024 宽（正文 752）筛选行和「列」仍一行 */
-  :is(.chan-list .list-bar, .list-bar:has(> .list-view-seg)) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 140px !important; }
+  :is(.chan-list .list-bar, .list-bar:has(> .list-view-seg)):not(:has(.qc-save)) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 140px !important; }
 }
 /* 「更多筛选」1440 以下只留图标和数字：加了这颗按钮，默认状态也不能比原来多占一行（1024 宽筛选行要一行）。
    公海多一排分段，到 1440 才放得下全尺寸；这段宽度把两个下拉和搜索也收一点 */
@@ -185,11 +185,10 @@
 .chan-dash-fun li { display: grid; grid-template-columns: minmax(0, 1fr) 76px; align-items: center; gap: var(--s2); }
 .chan-dash-fun-bar { justify-self: center; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 5px 14px; font-size: var(--fs-min); color: var(--ink); text-align: center; clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 100%, 10px 100%); }
 .chan-dash-fun-bar b { font-weight: 600; font-variant-numeric: tabular-nums; }
-/* 漏斗层 / 三层转化率卡可点（F-073）：手型 + 悬停下划线数字，键盘聚焦有环；不能点的层旁边是 ⓘ 说明 */
+/* 漏斗层 / 三层转化率卡可点（F-073）：手型 + 悬停下划线数字，键盘走到铺浅灰底；不能点的层旁边是 ⓘ 说明 */
 .chan-dash-fun-link, .chan-dash-tier-link { cursor: pointer; text-decoration: none; }
 .chan-dash-fun-link:hover b, .chan-dash-tier-link:hover b, .chan-dash-fun-link:hover, .chan-dash-tier-link:hover > span { text-decoration: underline; }
 .chan-dash-fun-val .chan-dash-fun-link { color: inherit; }
-.chan-dash-fun-link:focus-visible, .chan-dash-tier-link:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .chan-dash-fun-bar .chan-dash-q { margin-left: 6px; vertical-align: middle; }
 .chan-dash-fun-side { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; cursor: help; }
 .chan-dash-fun-pool { font-size: var(--fs-min); color: var(--brand); font-variant-numeric: tabular-nums; cursor: pointer; white-space: normal; text-decoration: none; }
@@ -284,7 +283,7 @@
 .chan-invest-remark { margin-top: 2px; overflow-wrap: anywhere; }
 .chan-invest-del { position: absolute; right: 0; top: var(--s2); }
 /* 渠道详情（U-渠道-01）：基本信息 / 统计 / 投入记录各成一块、单列排；标签列定宽，值列可折行，1024 宽抽屉里不溢出 */
-.chan-block { border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s3); min-width: 0; }
+.chan-block { padding: var(--s3); min-width: 0; }
 .chan-block + .chan-block { margin-top: var(--s3); }
 .chan-block > .section-title { margin-bottom: var(--s2); }
 .chan-desc .ant-descriptions-item-label { width: 7.5em; flex: none; }
@@ -366,6 +365,12 @@
 .plans-page { width: 100%; max-width: 880px; margin-inline: auto; min-width: 0; }
 .plans-back { display: inline-flex; align-items: center; gap: var(--s1); margin-bottom: var(--s3); color: var(--text-muted); font-size: var(--fs-note); }
 .plans-back:hover { color: var(--ink); }
+/* 整页（T-0919）：每组一个圆角白块，切换那一排直接在灰底上；抽屉里（.plans-embed）不变 */
+.plans-page .plans { gap: var(--wmod-gap); }
+.plans-page .plan-g { padding: var(--s3) var(--card-pad); border-radius: var(--r-pop); background: var(--shell-card-bg); }
+.plans-page .plan-g > .plan-row:last-child { border-bottom: 0; }
+.plans-bar { margin-bottom: var(--s4); }
+@media (max-width: 767px) { .plans-page .plan-row-s { flex-wrap: wrap; } } /* 长客户名占一行、标签落到下一行，不挤成竖排 */
 .plans-embed { min-width: 0; }
 .plans-embed-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-bottom: var(--s3); min-width: 0; }
 .plans-embed-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); }
@@ -420,8 +425,7 @@
 .plan-quick { display: inline-flex; gap: var(--s1); margin-top: var(--s1); }
 .plan-quick-b { font: inherit; font-size: var(--fs-min); padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text-muted); cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
 .plan-quick-b:hover { color: var(--ink); border-color: var(--field-line); }
-.plan-quick-b.is-on { color: var(--brand); border-color: var(--brand-line); background: var(--brand-bg); }
-.plan-quick-b:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
+.plan-quick-b.is-on { color: var(--brand); border-color: transparent; background: var(--brand-bg); }
 @keyframes plan-fresh {
   0% { background-color: var(--brand-bg); }
   55% { background-color: var(--brand-bg); }
@@ -438,3 +442,67 @@
 
 /* 更多筛选弹层：收着的项多了比屏幕高，限高（高度由 CustomFilters 点开时按按钮底量出来）、里面滚（1216A-82） */
 .cf-more-scroll { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+
+/* ---------- 常用筛选胶囊（T-0860，components/QuickChips.tsx）：筛选栏下面单独一行，电脑上放不下换行，手机上在这一行里横滑，页面不出横滚条 ----------
+   样子同筛选条的白底柔影胶囊；键盘走到用浅灰底，不画蓝框（12-23 用户定） */
+.qc-row { display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; contain: inline-size; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+  /* 影子要露出来：上下左右留 4px 再用负边距收回 */
+  padding: 4px; margin: -4px; }
+/* 列表里上下间距归 .list 的 gap；看板没有 gap，自己留 */
+.pipe-top + .qc-row { margin-bottom: var(--s2); }
+.qc-row::-webkit-scrollbar { display: none; }
+.qc-chip { flex: none; display: inline-flex; align-items: center; height: var(--ctl-h-sm); border-radius: var(--r-card); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft); }
+.qc-chip.is-on { background: var(--brand-bg); color: var(--brand-deep); font-weight: 500; }
+.qc-chip button { height: 100%; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--fs-note); cursor: pointer; border-radius: inherit; white-space: nowrap; }
+.qc-go { padding: 0 var(--s3); }
+.qc-go:not(:last-child) { padding-inline-end: var(--s1); }
+.qc-more { width: 24px; padding: 0; }
+.qc-chip .qc-more { color: var(--text-muted); }
+.qc-chip button:hover { background: var(--hover); }
+.qc-chip.is-on button:hover { background: var(--brand-a10); }
+:root:root .qc-chip button:focus-visible, :root:root .qc-save.ant-btn:focus-visible { outline: none; box-shadow: none; background: var(--hover); }
+/* 「存为常用」在筛选行里紧跟「重置」，占位和淡入淡出用 .list-reset；1440 以下只留图标（1024 宽筛选行刚好一行） */
+@media (max-width: 1439px) { .qc-save.ant-btn { width: var(--ctl-h); } :root:not(#_) .qc-save.ant-btn { padding-inline: 0; } .qc-save-t { display: none; } }
+/* 筛选行里多了这一颗的页（客户、项目），窄窗口把搜索框、格间距收一点，筛没筛都在一行、「列」不掉下去。看板的筛选行在 .pipe-top 里，同一套。格间距由 .bar-space 定（页面上不给 Space 传数字 size：传了就是行内样式，这里压不过），这里只改 --bar-gap */
+:root:not(#_) .ant-space.bar-space { column-gap: var(--bar-gap, 10px); row-gap: 10px; }
+@media (min-width: 768px) and (max-width: 1439px) { :root:root :is(.list-bar, .pipe-top):has(.qc-save) > .ant-space { --bar-gap: 6px; } }
+@media (min-width: 1200px) and (max-width: 1439px) {
+  :root:root .list-bar:has(.qc-save) .ant-input-affix-wrapper.fp-search { width: 200px; }
+  :root:root .list-bar:has(.qc-save) .ant-input-affix-wrapper.fp-search:focus-within { width: 212px; }
+  :root:not(#_) .pipe-top:has(.qc-save) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 200px; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  :root:not(#_) :is(.list-bar, .pipe-top):has(.qc-save) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 124px; }
+  :root:root :is(.list-bar, .pipe-top):has(.qc-save) [data-cf-more] { padding-inline: 10px; }
+  :root:root :is(.list-bar, .pipe-top) .qc-save.ant-btn { width: 28px; min-width: 28px; }
+}
+/* 看板的筛选行整行会折：「更多筛选」筛了以后多出「（1）」，不先留够宽，看板就上下跳。带字的宽 145、只有图标和数字的 61。宽屏也只留图标，1440 才摆得下一行 */
+@media (min-width: 768px) {
+  .pipe-top:has(.qc-save) [data-cf-more] { min-width: 62px; }
+  :root:not(#_) .pipe-top .qc-save.ant-btn { padding-inline: 0; }
+  .pipe-top .qc-save-t { display: none; }
+}
+@media (min-width: 1200px) { .cust-market .pipe-top:has(.qc-save) [data-cf-more] { min-width: 146px; } }
+/* 市场看板的筛选行本来就只差几像素满一行：选中后的标签和没选时一样宽，筛前筛后看板不动，名字多长都不撑行。
+   这点宽只够写名字：前面的「负责人 · 」只留给读屏，悬停给「负责人 · 全名」（CustomFilters 外露项的 title） */
+@media (min-width: 768px) and (max-width: 1439px) {
+  :root:not(#_) .cust-market .pipe-top .ant-select.cf-chip { min-width: 98px; max-width: 98px; }
+  :root:not(#_) .cust-market .pipe-top .ant-select.cf-chip:has([aria-label="创建人"]) { min-width: 112px; max-width: 112px; }
+  :root:root .cust-market .pipe-top .ant-select.cf-chip .ant-select-prefix { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 1200px) and (max-width: 1439px) {
+  :root:not(#_) .cust-market .pipe-top .ant-select.cf-chip { min-width: 106px; max-width: 106px; }
+  :root:not(#_) .cust-market .pipe-top .ant-select.cf-chip:has([aria-label="创建人"]) { min-width: 120px; max-width: 120px; }
+}
+@media (min-width: 1440px) {
+  :root:root .pipe-top:has(.qc-save) > .ant-space { --bar-gap: 6px; }
+  .pipe-top:has(.qc-save) [data-cf-more] { min-width: 146px; }
+  :root:root .pipe-top .qc-save.ant-btn { width: var(--ctl-h); }
+}
+@media (min-width: 768px) { .qc-row { flex-wrap: wrap; overflow: visible; } }
+.qc-err { margin-top: var(--s2); color: var(--danger-text); font-size: var(--fs-note); }
+.qc-note { margin-top: var(--s2); color: var(--text-muted); font-size: var(--fs-min); }
+@media (max-width: 767px), (pointer: coarse) {
+  .qc-chip { height: 36px; }
+  .qc-more { width: 36px; }
+}

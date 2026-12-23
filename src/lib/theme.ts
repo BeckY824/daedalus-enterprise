@@ -134,6 +134,8 @@ export const themeConfig: ThemeConfig = {
       defaultBorderColor: palette.line,
       defaultHoverBorderColor: palette.fieldLine,
       defaultHoverColor: palette.ink,
+      defaultActiveBorderColor: palette.fieldLine, /* antd 默认按下那一刻描品牌蓝边（T-0901） */
+      defaultActiveColor: palette.ink,
     },
     /* 输入框的白底 + --field-line、悬停 --field-line-hover、聚焦 --focus-ring、报错 --error-ring 都在 globals.css「输入框、搜索框」那段
        （D1 · 设计语言 11-21），这里保持 antd 原值 */

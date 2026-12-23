@@ -34,11 +34,11 @@ export const 不能删沟通话 = "沟通记录只有管理（销售管理、市
 type 谁 = { id: string; role: string };
 
 /**
- * 纯函数：是不是负责人（负责人们里有自己、有销售 / 销售管理 / 渠运角色、不是只读角色）。
+ * 纯函数：是不是负责人（负责人们里有自己、有销售 / 销售管理 / 渠运角色、不是只读角色、没设「只看某人」，T-0920）。
  * 客户事项挡（待办、计划、联系人）照这个；沟通的改、删还要再是管理（能改沟通of / 能删沟通of）
  */
 export function 负责人能改of(me: 谁, 负责人们: readonly (string | null | undefined)[], org: 组织 | null): boolean {
-  if (!org || 只读角色(me, org)) return false;
+  if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
   return 负责人们.includes(me.id) && 有业务角色(me, org, "sales", "sales_mgr", "channel_ops");
 }
 

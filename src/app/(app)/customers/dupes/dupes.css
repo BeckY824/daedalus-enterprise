@@ -3,10 +3,14 @@
  * 手机（≤767）：每组一张卡，上下三段，按钮各占半行、触控高度。全部一行省略、悬停看全（企业版全站规矩），不横滚
  */
 .dp-page { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.dp-page > .page-head { margin-bottom: 6px; } /* 加上 gap 12 = 别页页头下面的 18 */
 .dp-tabs { align-self: flex-start; max-width: 100%; }
-.dp-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+/* 页签、各组、翻页在同一个圆角白块里，一组一行、行间一道细线（T-0919） */
+.dp-block { display: flex; flex-direction: column; gap: var(--s2); }
+.dp-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; min-width: 0; }
+.dp-row + .dp-row { border-top: 1px solid var(--line-soft); }
 .dp-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: var(--s2) var(--s4); align-items: start; min-width: 0;
-  padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); }
+  padding: var(--s3) 0; }
 .dp-head { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
 .dp-name { font-weight: 600; }
 .dp-cnt { flex: none; color: var(--text-muted); font-size: var(--fs-note); }
@@ -35,7 +39,6 @@
   .dp-pager { align-self: center; }
 }
 .dp-link:hover { color: var(--brand-deep); }
-.dp-link:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 /* 返回链接：占自己一行、靠左，和页头间距由 .dp-page 的 gap 管 */
 .dp-back { align-self: flex-start; margin-bottom: 0; }
 /* 合并框里「并掉哪家」的选择框加宽，长客户名不挤成一截（UI-12 2-二-4b） */

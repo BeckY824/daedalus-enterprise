@@ -1,7 +1,7 @@
 /**
  * 客户页「新增项目」（原型 cr.old，11-15）：和「新增项目」「新建客户」同一张新建表（建档弹窗），客户定死是这一位。
  * 原来是一个单独的两步框（NewProjectModal，前 3 步假完成），删了；这里把它原来约束的几条搬到同一张表上，含义不变：
- *   11-01 §6 + cr.submit：建好不跳项目页，键里转圈 → ✓「已建好」→ 框收起、落到这位客户页上的新项目（?project=…&landed=1），不弹顶部提示
+ *   11-01 §6 + cr.submit：建好不跳项目页，键里转圈 → ✓「已建好」→ 框收起、落到这位客户页上的新项目（?project=…），不弹顶部提示
  *   X-18：客户转给销售、我看不到这位客户了：不刷新（会 404）；去向就地写在框里，点「回客户列表」才走
  *   按分配方式进了待分配：去向橙字写在框里，点「知道了」才落到新项目
  *   cr.auto：销售选自动分配——就地黄条、键写「建好并分出去」，不叠确认框
@@ -86,7 +86,7 @@ it("cr.old：客户段收成这一位、不能换、不摆号码和联系人姓�
   } finally { await page.close(); }
 });
 
-it("11-01 §6 + cr.submit：填完点建好，键里 ✓「已建好」，框收起后落到客户页上的新项目（landed），不弹顶部提示、不走新客户那条路", async () => {
+it("11-01 §6 + cr.submit：填完点建好，键里 ✓「已建好」，框收起后落到客户页上的新项目，不弹顶部提示、不走新客户那条路", async () => {
   const page = await 开();
   try {
     const 框 = page.getByRole("dialog");
@@ -100,7 +100,7 @@ it("11-01 §6 + cr.submit：填完点建好，键里 ✓「已建好」，框收
     const 记 = await 窗of(page);
     expect(记.建).toMatchObject({ customerId: "a", 联系人Id: "k1", 项目: { name: "测试客户甲", ownerId: "u2", 分配方式: 0, 业务线: "内贸" }, 跟进: { content: "第一次电话，聊了需求", 下一步: "发报价单" } });
     expect(JSON.stringify(记.建)).not.toContain("明确回复");
-    expect(记.跳).toEqual(["/customers/a?project=np1&landed=1"]);
+    expect(记.跳).toEqual(["/customers/a?project=np1"]);
     expect(记.调.some((x) => ["建档向导", "建档只建客户", "查号码", "查客户名"].includes(x[0] as string))).toBe(false);
     expect(await page.getByTestId("还在客户页").count()).toBe(1);
   } finally { await page.close(); }
@@ -137,7 +137,7 @@ it("按分配方式进了待分配（没转走）：去向用橙字写在框里�
     expect(await 话.getAttribute("data-warn")).not.toBeNull();
     expect((await 窗of(page)).跳).toEqual([]);
     await 框.getByRole("button", { name: "知道了" }).click();
-    expect((await 窗of(page)).跳).toEqual(["/customers/a?project=np3&landed=1"]);
+    expect((await 窗of(page)).跳).toEqual(["/customers/a?project=np3"]);
   } finally { await page.close(); }
 });
 

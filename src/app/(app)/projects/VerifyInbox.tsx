@@ -11,12 +11,15 @@ import { 市场复核Action, 总管理终判Action } from "./actions";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
+import InvalidProofList, { type 凭证项 } from "@/components/InvalidProofList";
 
 export type 待复核行 = {
   projectId: string; 项目: string; 负责人: string; 步: "市场复核" | "销售终验" | "总管理终判" | "销售认领";
   无效原因: string | null; 初判说明: string | null; 复核说明: string | null; 异议说明: string | null; 更新于: string;
   /** 点了去哪：项目页会跳去的最终地址（lib/project/customer-detail-direct.ts 项目链接们，跳转优化 PR-A）；没给 = /projects/<id>，项目页自己判 */
   项目去?: string;
+  /** 这条上我看得到的客户终止凭证：复核的人多半进不了客户页、项目页，在这里点开看（T-0876） */
+  无效凭证?: 凭证项[];
 };
 
 // 只写这一步要你做什么，不露内部步骤名（终验、终判这类，规则 F）
@@ -144,6 +147,7 @@ export default function VerifyInbox({ 们, 首页 = false }: {
               <span className="home-cth-todo-s home-verify-s">
                 负责人 {r.负责人 || "已不在的成员"} · <span className="home-cth-todo-time">{smartTime(r.更新于)}</span>
                 {附 ? ` · ${附}` : ""}
+                {!!r.无效凭证?.length && <span className="verify-proof"><InvalidProofList 凭证们={r.无效凭证} /></span>}
               </span>
               <span className="home-cth-todo-a home-verify-a">
                 {复核 ? (
@@ -163,25 +167,26 @@ export default function VerifyInbox({ 们, 首页 = false }: {
       </div>
     );
   return (
-    <Card title={`待复核的线索（${摆着.length}）`} size="small" style={{ marginBottom: 16 }} data-testid="verify-inbox">
+    <Card title={`待复核的线索（${摆着.length}）`} size="small" className="wmod proj-inbox" data-testid="verify-inbox">
       {摆着.map((r) => {
         const 复核 = r.步 === "市场复核" || r.步 === "总管理终判";
         const 附 = 附言of(r);
         return (
-          <div key={r.projectId} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 8 }} data-testid={`verify-row-${r.projectId}`}>
+          <div key={r.projectId} className="proj-inbox-row" data-testid={`verify-row-${r.projectId}`}>
             <span style={{ flex: "1 1 240px", minWidth: 0, overflowWrap: "anywhere" }}>
               <Link href={r.项目去 ?? `/projects/${r.projectId}`}><b>{r.项目}</b><LinkPending /></Link>
               <Tag style={{ marginLeft: 8 }} color={复核 ? "orange" : "blue"}>{步叫法[r.步]}</Tag>
               <span style={{ color: "var(--text-muted)" }}>负责人 {r.负责人 || "已不在的成员"} · {fmtDate(r.更新于)}</span>
               {附 && <div style={{ color: "var(--text-muted)", fontSize: 12 }}>{附}</div>}
+              {!!r.无效凭证?.length && <div className="verify-proof"><InvalidProofList 凭证们={r.无效凭证} /></div>}
             </span>
             {复核 ? (
               <Space>
-                <Button type="primary" size="small" disabled={忙} onClick={() => 判有效(r)}>判有效</Button>
-                <Button danger size="small" disabled={忙} onClick={() => { 记错(r.projectId, null); set说明(""); set框错(""); set框({ r, 有效: false }); }}>判无效</Button>
+                <Button type="primary" disabled={忙} onClick={() => 判有效(r)}>判有效</Button>
+                <Button danger disabled={忙} onClick={() => { 记错(r.projectId, null); set说明(""); set框错(""); set框({ r, 有效: false }); }}>判无效</Button>
               </Space>
             ) : (
-              <Link href={r.项目去 ?? `/projects/${r.projectId}`}><Button size="small">去处理</Button><LinkPending /></Link>
+              <Link href={r.项目去 ?? `/projects/${r.projectId}`}><Button>去处理</Button><LinkPending /></Link>
             )}
             {错[r.projectId] && <div role="alert" className="cd-task-err">{错[r.projectId]}</div>}
           </div>

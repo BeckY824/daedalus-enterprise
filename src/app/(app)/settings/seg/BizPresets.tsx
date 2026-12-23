@@ -13,7 +13,7 @@ export default function BizPresets({ 企业版, value, 套了, 套用, onSave, �
         <span>套用预设</span>
         {/* 教培那套不再给新用户（10-03：只有通用和外贸两个模版）；正在用它的老用户还看得到，免得「恢复」不回去 */}
         {Object.keys(BUSINESS_PRESETS).filter((名) => 名 !== "教培招生" || value.fields.school === "院校").map((名) => (
-          <Button data-set-id="business.act.businesssettingstab1" key={名} size="small" type={套了 === 名 ? "primary" : "default"} ghost={套了 === 名} onClick={() => 套用(名)}>
+          <Button data-set-id="business.act.businesssettingstab1" key={名} size="small" type={套了 === 名 ? "primary" : "default"} ghost={套了 === 名} aria-pressed={套了 === 名} onClick={() => 套用(名)}>
             {名}
           </Button>
         ))}

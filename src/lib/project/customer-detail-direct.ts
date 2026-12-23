@@ -1,5 +1,6 @@
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
+import { 看全部 } from "../team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
@@ -50,6 +51,22 @@ export async function 项目链接们(me: 谁, ids: readonly (string | null | un
     原.set(r.id, 客户页项目地址(r.customerId, r.id));
   }
   return 原;
+}
+
+/**
+ * 这几个人里谁打得开这个项目（点 /projects/<id> 不落 404、也不被转去客户列表）：口径同 项目页去向（市场没挡、能看项目）。
+ * 给钟上发通知定链接用：不在谁的请求里，按每个收件人自己算；只管没进公海的项目（公海的回避不在这里判）
+ */
+export async function 打得开项目的(人们: readonly string[], projectId: string): Promise<Set<string>> {
+  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ...权限项目选 } }));
+  const 出 = new Set<string>();
+  if (!p) return 出;
+  const org = await 权限组织();
+  for (const id of new Set(人们)) {
+    if ((await 市场进不了详情的(id, [projectId])).has(projectId)) continue;
+    if (能看项目({ id }, 带交接痕(带已加入(p), await 读离职交接批(org, id, [p])), org)) 出.add(id);
+  }
+  return 出;
 }
 
 const 查项目一段 = (ids: string[]) => prisma.project.findMany({

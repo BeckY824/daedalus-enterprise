@@ -24,6 +24,8 @@ describe("客户页交接条：始终同一棵树", () => {
   it("F-078b 看板视图：市场角色整页换成 项目页 的那一支，也在看板上面挂同一个 HandoverPending（同一份 待确认的交接 数据）", () => {
     const 支 = page.slice(page.indexOf("if ((市场角色 || 被挡转来)"), page.indexOf("// ?ownerId= 是"));
     expect(支).toContain("待确认的交接()");
+    // 点左栏回到的那条看不到了、送回这一支时也有那句话（T-0903）
+    expect(支).toContain('<LandingNote 路径="/customers" />');
     expect(支).toMatch(/<HandoverPending 等我确认=\{交接们\.等我确认\} 我发起的=\{交接们\.我发起的\}/);
     // 条作为 顶条 传进 项目页（页首由 ProjectsView 画），返回的还是那一个 ProjectsView 元素：外面不再包 Fragment（包了按 props 取页数据的用例会取不到）
     expect(支).toMatch(/return 项目页\(me, sp as 项目页参数, undefined, \{ \.\.\.落, 顶条: 条 \}\)/);

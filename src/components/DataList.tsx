@@ -11,7 +11,7 @@ import { 下一序, type 排序态 } from "@/lib/sort-cycle";
 import type { ColumnType, TableProps } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
-import Skeleton from "@/components/Skeleton";
+import { 占位行, 骨架格 } from "@/components/DataListSkeleton";
 import { useAccountPref } from "@/lib/user-pref-client";
 import { useAdminDefaultCols } from "@/lib/list-cols-client";
 import { useNarrow } from "@/lib/roster";
@@ -172,7 +172,10 @@ type Props<T> = {
    * 悬停浮层是全站的 TruncTip，被截了才出。备注列给列上的 折行；整张表不要就传 false
    */
   /** 白色模块：整块（筛选条 + 表格 + 分页）放进一个白色圆角模块，外面是页面底色（12-07 客户页起；样式 .wmod，见 globals.css）。表格自己的线照旧 */
-  白底?: boolean;
+  /** "分块"（T-0919 渠道页）：筛选条、表格各一块，中间的 汇总 直接摆在灰底上（它自己是几块） */
+  白底?: boolean | "分块";
+  /** 表格那一块最上面的一行（「渠道（N）· 统计：…」）；只在 白底="分块" 时用，别的页放 汇总 */
+  表头?: ReactNode;
   单行?: boolean;
   /** 可展开的行（antd expandable 原样传）：公海客户池一位客户多个项目，展开逐个领（11-11）。行上别用 children 字段，antd 会当成树 */
   展开?: TableProps<T>["expandable"];
@@ -205,24 +208,11 @@ function 排表头<T>(c: 列<T>, 排序: (key: string, order: SortOrder) => void
   };
 }
 
-/** 取数中、原来又一行都没有时摆的占位（骨架行要有行可摆）。id 只给 rowKey 用 */
-const 占位行 = [{ id: "skel-0" }, { id: "skel-1" }, { id: "skel-2" }] as never[];
-/** 取数中每一格换成一条灰条：td 的属性（类名、固定列的位置）照留，只换里面的东西 */
-const 骨架格 = {
-  body: {
-    cell: ({ children: _旧, ...td }: React.TdHTMLAttributes<HTMLTableCellElement> & { children?: React.ReactNode }) => (
-      <td {...td}>
-        <Skeleton 行={1} 静默 className="list-skel" />
-      </td>
-    ),
-  },
-};
-
 /** 手机宽时钉在左边的名字列最多这么宽：390 / 375 宽减去勾选列、页边，中间还能完整露出 150 宽的号码列 */
 const 手机名字宽 = 120;
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底 = false, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -683,16 +673,20 @@ export default function DataList<T extends { id: string }>({
     .reduce((s2, c) => s2 + (typeof c.width === "number" ? c.width : 120), 0);
   /** 页面 CSS 在收起宽度段里把 --dl-hide-w 设成 --dl-hide-sum（见 cust-default-cols.css），表格总宽扣掉被收的列；其他宽度 --dl-hide-w 取 0 */
   const 收的宽 = 默认态按宽收 && 默认态 ? 算宽(true) : 0;
+  const 分块 = 白底 === "分块";
+  const 单行类 = 单行 ? "list dl-one-line" : "list";
+  /** 分块时把这一段包成自己的白块；不分块原样 */
+  const 包 = (里: ReactNode) => (分块 ? <div className={`${单行类} wmod list-wmod`}>{里}</div> : 里);
   const x: number | string = 横向 ?? (收的宽 ? `calc(${算宽(false)}px - var(--dl-hide-w, 0px))` : 算宽(false));
 
   return (
-    <div className={[单行 ? "list dl-one-line" : "list", 收的宽 ? "dl-dflt" : "", 白底 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
+    <div className={[分块 ? "dl-parts" : 单行类, 收的宽 ? "dl-dflt" : "", 白底 && !分块 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
       style={收的宽 ? ({ "--dl-hide-sum": `${收的宽}px` } as CSSProperties) : undefined}>
       {加载中 && <span className="sr-only" role="status">正在加载</span>}
       {/* 工具栏只有一条：搜索 + 筛选在左，列设置顶到最右（设计稿 10-17 的六张列表页都是这个形）。
           主动作（新建 / 记录）不在这儿，它在页头右上角——那是全站找它的地方，
           列表页不该把它藏在筛选中间。 */}
-      {!空库 && (
+      {!空库 && 包(
         <div className="list-bar">
           {筛选}
           <span className="list-bar-gap" />
@@ -737,6 +731,8 @@ export default function DataList<T extends { id: string }>({
 
       {汇总}
 
+      {包(<>
+      {分块 && 表头}
       {替表格 !== undefined ? 替表格 : (<>
       {/* 批量工具条：勾了才出现，而且要说清「已选 N 条」——不说人对不上自己勾了几条 */}
       {批量 && !浮起操作条 && !能卡选 && !藏批量 && 选中.length > 0 && (
@@ -875,6 +871,7 @@ export default function DataList<T extends { id: string }>({
           这里只有最近 {取回} 条，库里一共 {截断.总数} 条{截断.说明 ? `。${截断.说明}` : "——用上面的筛选缩小范围"}
         </div>
       )}
+      </>)}
     </div>
   );
 }

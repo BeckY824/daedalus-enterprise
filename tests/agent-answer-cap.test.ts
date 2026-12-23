@@ -24,12 +24,15 @@ const 网络句 = "网络不稳";
 let 剧 = { 思考: 0, 字数: 0, 断网: false, 事件流: true };
 let 回答预算: number[] = [];
 /** 决策那一步（没查数）写的话；发给正式回答的整段对话 */
-let 决策话 = "可以回答了", 回答时对话 = "";
+let 决策话 = "可以回答了", 回答时对话 = "", 决策调: string[] = [];
 
 function 桩() {
   vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => {
     const 体 = JSON.parse(String(init.body)) as { stream?: boolean; max_tokens: number };
-    if (!体.stream) return Response.json({ choices: [{ message: { content: 决策话 }, finish_reason: "stop" }] });
+    if (!体.stream) {
+      const 调 = 决策调.shift();
+      return Response.json({ choices: [{ message: { content: 决策话, ...(调 ? { tool_calls: [{ id: "c1", type: "function", function: { name: 调, arguments: "{}" } }] } : {}) }, finish_reason: "stop" }] });
+    }
     回答预算.push(体.max_tokens);
     回答时对话 = String(init.body);
     const 能写 = Math.max(0, Math.floor((体.max_tokens - 剧.思考) / 0.7));
@@ -61,7 +64,7 @@ beforeEach(async () => {
   Object.assign(记了, { 用量: 0, 明细: 0, 失败: 0 });
   (await import("@/lib/llm")).重置模型探测();
   剧 = { 思考: 0, 字数: 0, 断网: false, 事件流: true };
-  回答预算 = []; 决策话 = "可以回答了"; 回答时对话 = "";
+  回答预算 = []; 决策话 = "可以回答了"; 回答时对话 = ""; 决策调 = [];
   vi.stubEnv("LLM_API_KEY", "test-key");
   vi.stubEnv("LLM_BASE_URL", "https://relay.example.com/v1");
   vi.stubEnv("LLM_MODEL", "main-model");
@@ -324,8 +327,8 @@ describe("让接着写时把断掉的那一答给全（实操：第四块断在�
 
   it("哪些话算让接着写；说了要写别的就不算", async () => {
     const { 要接着写 } = await import("@/lib/agent/answer-cap");
-    for (const s of ["接着写", "继续", "继续啊", "请继续写", "好，接着写完", "往下写", "还没写完，补上", "剩下的也写出来", "剩下的呢", "可以，继续吧", "嗯，继续", "好的，请继续", "那就继续", "帮我接着写", "从断的地方接着写", "把它写完", "继续第三块", "接着写。前面不要重复"]) expect(要接着写(s), s).toBe(true);
-    for (const s of ["继续跟进这位客户吗", "接着上次的沟通帮我记一条", "公海多少位", "接着写一条跟进：电话联系了", "接着写一封邮件给他", "继续说说这位客户的情况", "哪些跟进没写完", "剩下的客户帮我写一条跟进", "继续输出本月业绩"]) expect(要接着写(s), s).toBe(false);
+    for (const s of ["接着写", "继续", "继续啊", "请继续写", "好，接着写完", "往下写", "还没写完，补上", "剩下的也写出来", "剩下的呢", "可以，继续吧", "嗯，继续", "好的，请继续", "那就继续", "帮我接着写", "从断的地方接着写", "把它写完", "继续第三块", "接着写。前面不要重复", "接着写，把剩下的写完", "继续，后面两块也要", "继续写，谢谢", "接着写，写详细点", "继续，写详细点", "继续，写完整", "接着写，简短一点", "继续，一口气写完", "继续写，写完为止", "接着写。写细点"]) expect(要接着写(s), s).toBe(true);
+    for (const s of ["继续跟进这位客户吗", "接着上次的沟通帮我记一条", "公海多少位", "接着写一条跟进：电话联系了", "接着写一封邮件给他", "继续说说这位客户的情况", "哪些跟进没写完", "剩下的客户帮我写一条跟进", "继续输出本月业绩", "继续，把公海客户列出来", "继续，公海多少位", "接着写，再写一封邮件给客户", "继续。帮我翻译成英文", "还没写完，先查本月业绩", "继续，写一封邮件", "继续，详细列客户"]) expect(要接着写(s), s).toBe(false);
   });
 });
 
@@ -353,5 +356,64 @@ describe("正式回答看到的对话", () => {
     await 问({ history: [{ q: "甲", a: "乙" }] });
     expect(回答时对话).toContain("不要重复回答里面的内容");
     expect(回答时对话).not.toContain("从断的地方接着往下写");
+  });
+
+  it("边写长文边调工具：那段长文人没看过，不带进正式回答；短的照旧带", async () => {
+    剧 = { ...剧, 字数: 100 };
+    决策话 = `草稿开头${"稿".repeat(1500)}`; 决策调 = ["explain_system_usage"];
+    await 问();
+    expect(回答时对话).toContain('"tool_calls"');
+    expect(回答时对话).not.toContain("草稿开头");
+    决策话 = "先查一下"; 决策调 = ["explain_system_usage"];
+    await 问();
+    expect(回答时对话).toContain("先查一下");
+  });
+});
+
+describe("接写隔得远也接得上（T-0927）", () => {
+  const 满 = async (文: string) => `${文}\n\n${(await import("@/lib/agent/answer-cap")).写满话}`;
+
+  it("接写超过 6 轮：最早那句要求还在，一共仍只带 6 轮", async () => {
+    const { 挑上文轮, 收上文们 } = await import("@/lib/agent/answer-cap");
+    const 轮 = [{ q: "闲聊", a: "好" }, { q: `最早的要求${"要".repeat(400)}`, a: await 满("第1段") }];
+    for (let i = 2; i <= 9; i++) 轮.push({ q: "接着写", a: await 满(`第${i}段`) });
+    const 带 = 挑上文轮(轮, "接着写", 6);
+    expect(带).toHaveLength(6);
+    const 出 = 收上文们(带, "接着写", 200, 600);
+    expect(出[0].q).toBe(轮[1].q);
+    expect(出[5]).toEqual({ q: "接着写", a: "第9段", 断: true });
+    expect(挑上文轮(轮, "公海多少位", 6)).toEqual(轮.slice(-6)); // 平常还是最近 6 轮
+  });
+
+  it("中间夹了别的问题再说接着写：断掉的那一答给全、放最后；夹得多也不丢", async () => {
+    const { 挑上文轮, 收上文们 } = await import("@/lib/agent/answer-cap");
+    const 文 = `第一块${"中".repeat(3000)}断在这`;
+    const 轮 = [{ q: "写四块", a: await 满(文) }, ...Array.from({ length: 7 }, (_, i) => ({ q: `别的问题${i}`, a: `答${i}` }))];
+    const 出 = 收上文们(挑上文轮(轮, "接着写", 6), "接着写", 200, 600);
+    expect(出).toHaveLength(6);
+    expect(出[5]).toEqual({ q: "写四块", a: 文, 断: true });
+    expect(出[4].q).toBe("别的问题6");
+  });
+
+  it("已经接着写完了、或隔了别的问题只说「继续」：不翻旧的", async () => {
+    const { 收上文们 } = await import("@/lib/agent/answer-cap");
+    const 头 = { q: "写四块", a: await 满("断在这") };
+    expect(收上文们([头, { q: "接着写", a: "全部写完" }, { q: "别的", a: "答" }], "接着写", 200, 600).some((x) => x.断)).toBe(false);
+    expect(收上文们([头, { q: "别的", a: "答" }], "继续", 200, 600).some((x) => x.断)).toBe(false);
+  });
+
+  it("中间换过新的写作要求、或断处隔了超过 10 轮：不翻旧的，按最近一答处理", async () => {
+    const { 挑上文轮, 收上文们 } = await import("@/lib/agent/answer-cap");
+    const 头 = { q: "写四块", a: await 满("断在这") };
+    const 有断 = (轮: { q: string; a: string }[], 问 = "接着写") => 收上文们(挑上文轮(轮, 问, 6), 问, 200, 600).some((x) => x.断);
+    for (const q of ["写一封邮件", "起草一份通知", "拟个标题", "翻译成英文", "重写第一块", "把表格补上", "剩下的客户有谁", "剩下的三节也要", "生成一份报价邮件", "润色一下", "编一个案例", "再出一版方案"]) expect.soft(有断([头, { q, a: "好了" }]), q).toBe(false);
+    // 查数的话里带「写、拟、剩下」这些字：不是新的写作要求，照样接回断的那一答
+    for (const q of ["谁写的跟进最多", "这周写了多少跟进", "没写跟进的客户有哪些", "写了报价的客户有几个", "剩下的客户有多少", "拟签约的项目有几个", "翻译类客户有多少", "这周生成了多少报价", "本月生成多少报价"]) expect.soft(有断([头, { q, a: "答" }]), q).toBe(true);
+    const 隔 = (n: number) => [头, ...Array.from({ length: n }, (_, i) => ({ q: `别的问题${i}`, a: `答${i}` }))];
+    expect(有断(隔(10))).toBe(true);
+    expect(有断(隔(11))).toBe(false);
+    expect(有断(隔(1), "好，接着写")).toBe(true);
+    // 新的写作要求自己写满了：接的是它
+    expect(收上文们([头, { q: "写一封邮件", a: await 满("邮件断") }], "接着写", 200, 600).at(-1)).toEqual({ q: "写一封邮件", a: "邮件断", 断: true });
   });
 });

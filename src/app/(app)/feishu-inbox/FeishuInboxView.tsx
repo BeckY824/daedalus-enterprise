@@ -108,12 +108,12 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
       设本地((旧) => 旧.map((x) => (x.id === id ? (新行 ?? { ...x, 状态: "confirmed", 能挑: false }) : x)));
     });
   return (
-    <div>
+    <div className="wmod-page wmod-ctl">
       <PageHead title="飞书消息" subtitle="机器人收到的消息。认出唯一客户的已直接记成跟进；认不出或有多位候选的留在这里，只有发送人本人能挑客户写入。" />
       {本地.length === 0 ? (
-        <Empty description="暂无待确认的飞书消息" />
+        <div className="wmod wmod-pad"><Empty description="暂无待确认的飞书消息" /></div>
       ) : (
-        <div style={滚动}>
+        <div className="fi-block wmod wmod-pad"><div style={滚动}>
           <table className="org-field-perm fi-table" style={表样式}>
             <thead>
               <tr>
@@ -177,7 +177,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </div></div>
       )}
     </div>
   );

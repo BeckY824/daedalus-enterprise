@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Card, Empty, Modal, Skeleton, Space, Table, Tag } from "antd";
+import { Alert, Button, Card, Empty, Modal, Skeleton, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
 import PageBack from "@/components/PageBack";
@@ -44,19 +44,19 @@ export default function AttachView({ 我的, 待补建 = { 管: null, 我交的:
   ];
 
   return (
-    <div>
+    <div className="wmod-page wmod-ctl">
       <PageBack href="/projects" 文字="返回项目" testid="attach-back" />
       <PageHead title="重复客户处理" subtitle="重复咨询的待办和审批在这里处理" />
-      <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+      <div className="wmod-stack">
         <RepeatCards 栏={重复咨询} />
         {!!我的.length && (
-          <Card title="我的查看记录" size="small" extra={`批准起 ${只读天数} 天内可打开`}>
+          <Card title="我的查看记录" className="wmod" size="small" extra={`批准起 ${只读天数} 天内可打开`}>
             <Table rowKey="id" size="small" columns={我的列} dataSource={我的} pagination={false} tableLayout="fixed" scroll={{ x: 710 }} />
           </Card>
         )}
-        {全空 && <Card size="small"><Empty description="没有要处理的重复客户" /></Card>}
+        {全空 && <Card size="small" className="wmod"><Empty description="没有要处理的重复客户" /></Card>}
         <UnbuiltCard 栏={待补建} />
-      </Space>
+      </div>
       <Modal open={卡.开着} title="客户资料（只读）" footer={<Button onClick={() => set卡((x) => ({ ...x, 开着: false }))}>关闭</Button>} onCancel={() => set卡((x) => ({ ...x, 开着: false }))} destroyOnHidden>
         {卡.错 ? <Alert type="warning" showIcon title={卡.错} /> : 卡.卡 ? <卡内容 卡={卡.卡} 没给的说法="不在你自己的项目上，联系方式不显示" /> : <Skeleton active paragraph={{ rows: 4 }} />}
       </Modal>

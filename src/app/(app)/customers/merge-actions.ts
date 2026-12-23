@@ -100,8 +100,8 @@ const 按号最多 = 3;
  * 关键词是不是一个完整号码（手机号或邮箱，规整后能当查重键）：是就给 全公司查号 用的三样，不是给 null。
  * 方案第二批第 11 件第 3 条：看不到的同事客户只按完整号码精确命中，不按客户编号、不按片段
  */
-function 完整号码(词: string): { 类型: "手机号" | "邮箱"; 值: string; 键: string } | null {
-  const 类型 = 词.includes("@") ? "邮箱" as const : "手机号" as const;
+function 完整号码(词: string): { 类型: "手机号" | "邮箱" | "WhatsApp用户名"; 值: string; 键: string } | null {
+  const 类型 = /^[@＠]/.test(词) ? "WhatsApp用户名" as const : 词.includes("@") ? "邮箱" as const : "手机号" as const;
   const r = 验号码(类型, 词);
   return r.ok && r.键 ? { 类型, 值: r.值, 键: r.键 } : null;
 }

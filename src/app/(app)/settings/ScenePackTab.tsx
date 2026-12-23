@@ -12,6 +12,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Input, Modal, Tooltip } from "antd";
 import { 包名们, type 包名, type 场景包预览 } from "@/lib/scene-packs";
 import type { 全览行 } from "@/lib/switch-overview";
+import { 能力表 } from "@/lib/capability-data";
+import { 开关话 } from "@/lib/enterprise/switch-table";
 import { 预览场景包, 应用场景包, 预览撤回场景包, 撤回场景包, 开回功能模块, type 撤回预览 } from "./scene-pack-actions";
 import { 读开关全览 } from "./switch-overview-actions";
 import { useSettingsNote } from "./InlineNote";
@@ -19,8 +21,8 @@ import "./scene-pack.css";
 
 const 一句话: Record<包名, string> = {
   轻量: "只留基础。项目由负责人自己推。",
-  协同: "按组织看，线索不设配额。项目由负责人自己推。",
-  强管控: "按配额分，上级才能推，超时和客户都回收。",
+  协同: "按组织看，线索不设每月限额。项目由负责人自己推。",
+  强管控: "按每人每月限额分，上级才能推，超时和客户都回收。",
 };
 const 不属于三档 = "飞书推送、飞书通讯录同步、录音点评（语音转文字）、待认领提醒不在三档里，不动。";
 
@@ -147,12 +149,14 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
     return 序.map((g) => ({ g, 行们: 可见.filter((x) => x.组 === g) }));
   }, [行们, 搜]);
 
+  // 没开通每人每月限额：预览、撤回框里的名和说明也不写「配额」（T-0920）
+  const 说 = (s: string) => 开关话(s, !!行们?.some((x) => x.键 === `cap:${能力表.每人限额}` && x.值 === false));
   const 要二次 = !!预?.预览.需二次确认;
   const 条们 = (标: string, 列: { 名: string; 从: boolean | string; 到: boolean | string; 话: string }[]) =>
     列.length ? (
       <div className="scp-dlg-sec">
         <h4>{标} {列.length}</h4>
-        {列.map((x, i) => <p key={`${标}${i}`}>{x.名}：{话(x.从)} → {话(x.到)}。{x.话}</p>)}
+        {列.map((x, i) => <p key={`${标}${i}`}>{说(x.名)}：{话(x.从)} → {话(x.到)}。{说(x.话)}</p>)}
       </div>
     ) : null;
 
@@ -234,12 +238,12 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
             <p className="scp-dlg-note">只能撤最近一次应用；撤回后更早的应用不会再出现。</p>
             <div className="scp-dlg-sec">
               <h4>将还原 {撤框.还原.length}</h4>
-              {撤框.还原.map((x) => <p key={x.键}>{x.名}：{话(x.现)} → {话(x.回到)}</p>)}
+              {撤框.还原.map((x) => <p key={x.键}>{说(x.名)}：{话(x.现)} → {话(x.回到)}</p>)}
             </div>
             {撤框.不动.length > 0 && (
               <div className="scp-dlg-sec">
                 <h4>不动 {撤框.不动.length}</h4>
-                {撤框.不动.map((x, i) => <p key={i}>{x.名}：{x.原因}</p>)}
+                {撤框.不动.map((x, i) => <p key={i}>{说(x.名)}：{x.原因}</p>)}
               </div>
             )}
             {撤框.需二次确认 && (
@@ -271,7 +275,7 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
                 <h4>要注意 {预.预览.要注意.length}</h4>
                 {(预.预览.提示们 ?? 预.预览.要注意.map((话) => ({ 话 }))).map((t, i) => (
                   <p key={i} className="scp-dlg-note">
-                    {t.话}
+                    {说(t.话)}
                     {t.去 && 去卡 && <> <button type="button" className="scp-link" onClick={() => { const 去 = t.去!; set预(null); 去卡(去.tab, 去.找); }}>{t.去.名}</button></>}
                   </p>
                 ))}

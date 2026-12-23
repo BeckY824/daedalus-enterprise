@@ -76,7 +76,6 @@
 :root:root .pane-sheet .sheet-grab { background: var(--field-line); }
 :root:root .pane-sheet .pane-h { height: 52px; padding-right: 4px; }
 :root:root .pane-sheet .pane-ib { width: var(--hit-touch); height: var(--hit-touch); }
-:root:root .pane-sheet .pane-ib:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 :root:root .pane-sheet .roster-tabs .seg-pill-i { height: 36px; padding: 0 12px; }
 :root:root .pane-sheet .pane-search { height: 40px; }
 :root:root .pane-sheet .roster-row { padding-block: 10px; }
@@ -128,7 +127,6 @@
 :root:root .rec-field[role="button"] > .rec-field-pen { display: block; position: absolute; right: 8px; top: 10px; font-size: var(--fs-min); color: var(--text-muted); opacity: 0; transition: opacity var(--t-fast) var(--ease); }
 :root:root .rec-field[role="button"]:is(:hover, :focus-visible) > .rec-field-pen { opacity: 1; }
 :root:root .rec-field:not([role="button"], .rec-field-editing):hover { background: transparent; }
-:root:root .rec-field[role="button"]:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 /* 带复制键的格（电话、邮箱、号码们）整行展开：名字一行（笔摆在这一行右端），号码下面独占整格宽——232 / 260 宽的左栏里
    值那一列只有 109–137，13 位国际号会被拆开、复制键挤到第三行（PR #401 实操）。和备注（.is-multi）一个摆法，不给笔留右边 24 */
 :root:root .rec-page.ui-v2 .rec-field:has(.copy-val) { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -272,7 +270,6 @@ button.proj-miss-chip { cursor: pointer; }
 /* 缺项小块：悬停 / 按下深一档；键盘焦点同全站 */
 :root:root button.proj-miss-chip { transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
 :root:root button.proj-miss-chip:hover { background: var(--warning-bg); border-color: var(--warning); }
-:root:root button.proj-miss-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 /* 沟通条目：阶段一个小块（无边浅灰），图标次要色 */
 :root:root .proj-fu-l > .ant-tag { margin-inline-end: 0; }
 @media (max-width: 767px) { :root:root .proj-fu-l > .ant-tag { padding-inline: 5px; } }
@@ -305,6 +302,8 @@ button.proj-miss-chip { cursor: pointer; }
 /* 字段名（ProjectDetail 键）：和原来的行内样式一字不差，挪成 class 好让卡片改进改列宽 */
 :root:root .proj-info-k { flex: 0 0 4.3em; color: var(--text-muted); font-size: var(--dt-label); white-space: nowrap; }
 :root:root .proj-info-row.is-top { align-items: flex-start; }
+/* 下一步那格折行写全（T-0847）：原来一行省略，文字一长就把后面改时间的按钮挤出卡外、点不到 */
+:root:root .proj-next { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 :root:root .proj-info-row:has(> .proj-inline):hover { background: var(--row-hover); }
 :root:root .proj-info-row:has(> .proj-inline):hover .proj-inline-pen { opacity: 1; }
 :root:root :is(.proj-info, .proj-profile.is-look) .proj-inline-pen { margin-inline-start: auto; }

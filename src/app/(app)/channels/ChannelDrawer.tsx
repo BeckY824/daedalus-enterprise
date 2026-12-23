@@ -209,7 +209,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
       destroyOnHidden
     >
       {/* U-渠道-01（10-31 会议）：基本信息、统计、投入记录各成一块，块里单列排，不分两栏 */}
-      <section className="chan-block" aria-label="基本信息">
+      <section className="chan-block wmod-in" aria-label="基本信息">
       <div className="section-title chan-block-h">
         <span>基本信息</span>
         {onEdit && <Button size="small" type="text" icon={<EditOutlined />} onClick={onEdit}>编辑</Button>}
@@ -245,7 +245,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
 
       </section>
 
-      <section className="chan-block" aria-label="统计">
+      <section className="chan-block wmod-in" aria-label="统计">
       <div className="section-title chan-block-h"><span>统计 · {时段名 ?? "全部时间"}</span></div>
       <Descriptions
         className="chan-desc"
@@ -284,7 +284,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
       />
       </section>
 
-      <section className="chan-block" aria-label="投入记录">
+      <section className="chan-block wmod-in" aria-label="投入记录">
 
       <div className="section-title chan-block-h">
         <span>投入记录{投入 && 投入.length > 0 && <span className="chan-count">（{投入.length}）</span>}</span>

@@ -7,7 +7,8 @@
 .pc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-top: 1px solid var(--line-soft); min-width: 0; }
 .pc-row.is-void { color: var(--text-muted); }
 .pc-row.is-void .pc-amt { text-decoration: line-through; }
-.pc-no { flex: 1 1 96px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 合同号写全、不省略（T-0847：手机没有悬停）：长的自己占一行，再长就折行 */
+.pc-no { flex: 1 1 auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .pc-kind, .pc-st, .pc-cur { white-space: nowrap; color: var(--text-muted); }
 .pc-ops { display: flex; gap: 2px; margin-left: auto; }
 .pc-add { margin-top: 8px; }

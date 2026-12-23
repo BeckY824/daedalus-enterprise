@@ -5,7 +5,7 @@
  * 纯函数：不查库、不引 next。开关现值和角色由调用方（工具）读好传进来，判据能一条条钉在用例上。
  * 谁能看开关现值：只有总管理（系统管理员，能进设置的人）；别人只给用法，不给现值，现值要找总管理。
  */
-import { 开关表, 开关of, 改的人, type 开关键 } from "@/lib/enterprise/switch-table";
+import { 开关表, 开关of, 开关话, 改的人, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 按时段写, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 
@@ -22,6 +22,8 @@ export type 用法入参 = {
   场景包可用: boolean;
   /** 现在设的免打扰起止：说明里的钟点照它写；不给 = 按默认写 */
   免打扰时段?: 免打扰时段;
+  /** 没开通每人每月限额：名和说明不写「配额」（同设置页，T-0920） */
+  没限额?: boolean;
 };
 
 /** 字符串值（往前推权限）已是中文选项；认不得的不原样露出，说读不到 */
@@ -52,7 +54,7 @@ export function 造用法回答(a: 用法入参): 用法回答 {
   if (命中.length) {
     for (const k of 命中) {
       const d = 开关of[k];
-      行.push(`「${d.名}」：${按时段写(d.what, a.免打扰时段)}`);
+      行.push(开关话(`「${d.名}」：${按时段写(d.what, a.免打扰时段)}`, !!a.没限额));
       行.push(`影响：${d.影响.replace("{全员}", "全员")}；生效：${按时段写(d.when, a.免打扰时段)}。`);
       if (a.能看开关) 行.push(`现在：${值字(a.开关值?.[k])}。`);
       if (d.位) 行.push(`在哪改：设置 → ${d.位}。`);

@@ -28,8 +28,8 @@ beforeAll(async () => {
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
     import ContactsView from '@/app/(app)/contacts/ContactsView';
     const 壳 = (x) => <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}>{x}</BusinessProvider></App></ConfigProvider>;
-    window.__plans = (只能看, 嵌入) => createRoot(document.getElementById('root')).render(壳(
-      <PlansView meId="me" 公海事项锁={true} 只能看={只能看} 嵌入={嵌入} 全员={true} 预选客户={null} 直接新建={false} plans={[]} tasks={[]} done={[]} 项目下一步={[]} 进不了的客户={[]} 改不了的客户={[]} />));
+    window.__plans = (只能看, 嵌入, 新建挡话) => createRoot(document.getElementById('root')).render(壳(
+      <PlansView 新建挡话={新建挡话} meId="me" 公海事项锁={true} 只能看={只能看} 嵌入={嵌入} 全员={true} 预选客户={null} 直接新建={false} plans={[]} tasks={[]} done={[]} 项目下一步={[]} 进不了的客户={[]} 改不了的客户={[]} />));
     window.__contacts = (只能看) => createRoot(document.getElementById('root')).render(壳(
       <ContactsView rows={[]} 总数={0} keyword="" 学员们={[]} 有客户={true} 只能看={只能看} users={[{id:'a',name:'甲'}]} />));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
@@ -68,6 +68,15 @@ it("计划页嵌入抽屉：只读不摆「新建计划」；能写的摆", asyn
   const 写 = await 开("__plans", false, true);
   expect(await 有字钮(写.page, "新建计划")).toBe(1);
   await 写.page.close();
+});
+
+it("计划页：设了「只看某人」（T-0920），「新建计划」灰着，空态不摆「排第一条计划」；整页、抽屉都一样", async () => {
+  for (const 嵌入 of [false, true]) {
+    const 看 = await 开("__plans", false, 嵌入, "你设了「只看某人」，只能看，不能改，要改请找管理员");
+    expect(await 看.page.getByRole("button", { name: "新建计划" }).isDisabled()).toBe(true);
+    expect(await 有字钮(看.page, "排第一条计划")).toBe(0);
+    expect(看.errors).toEqual([]); await 看.page.close();
+  }
 });
 
 it("联系人页：只读不摆「添加联系人」「添加第一位联系人」；能写的摆", async () => {

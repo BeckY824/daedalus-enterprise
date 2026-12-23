@@ -1,5 +1,6 @@
 "use client";
 
+import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { useState } from "react";
 import { Button, Input, Modal, Popconfirm, Tag, Timeline } from "antd";
 import { WhyOff } from "@/components/SchemeC";
@@ -19,7 +20,7 @@ import { useFormDraft } from "@/components/FormDraft";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InvalidProofList from "@/components/InvalidProofList";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
-import { 凭证无效话, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
+import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
 
 
 // 11-01：显示客户定的六个叫法（v.叫法），颜色和项目卡那一行一样
@@ -30,9 +31,6 @@ const 等谁: Record<string, string> = {
   总管理终判: "等管理员最终确认",
   销售终验: "管理员判有效，等负责人确认",
   销售认领: "管理员判有效，等负责人认领",
-};
-const 步叫法: Record<string, string> = {
-  销售初判: "负责人初判", 市场复核: "管理员复核", 销售终验: "负责人确认", 总管理终判: "管理员最终确认", 销售认领: "负责人认领", 撤回验证: "撤回验证", 进公海清验证: "进公海清掉验证",
 };
 
 /** 一条痕在时间线上的说法 */
@@ -45,7 +43,7 @@ function 痕说法(l: 线索验证["痕"][number]): string {
 /**
  * 企业版线索有效性验证（P12）：判定 + 下一步按钮 + 小时间线。11-01 起整块放在项目卡「线索验证」那一行点开的弹窗里。
  * 项目创建人是销售（v.初判即终判）：负责人判有效、判无效都是最终结果，不交复核。
- * 四步：销售初判 → 市场复核 → 销售终验 → 总管理终判（界面上说成 负责人初判 → 管理员复核 → 负责人确认 → 管理员最终确认）；谁能做哪步服务端已经算好放在 v.我能
+ * 四步：销售初判 → 市场复核 → 销售终验 → 总管理终判（界面上说成 负责人判定 → 管理员复核 → 负责人确认 → 管理员最终确认）；谁能做哪步服务端已经算好放在 v.我能
  */
 export default function LeadVerifyPanel({
   projectId,
@@ -167,7 +165,7 @@ export default function LeadVerifyPanel({
       return {
         title: "判为无效线索",
         ok: 原因好了,
-        做: () => 跑这(() => 线索初判Action(projectId, "无效", { invalidReason: 无效原因, ...(有字典 && 无效原因 === 需附件的无效原因 && 凭证 ? { 凭证: 凭证.id } : {}), verifyNote: 说明 }), v.初判即终判 ? "已判无效线索" : v.无效交给 === "总管理终判" ? "已判无效，等管理员最终确认" : "已判无效，交给复核"),
+        做: () => 跑这(() => 线索初判Action(projectId, "无效", { invalidReason: 无效原因, ...(有字典 && 要附件佐证(无效原因) && 凭证 ? { 凭证: 凭证.id } : {}), verifyNote: 说明 }), v.初判即终判 ? "已判无效线索" : v.无效交给 === "总管理终判" ? "已判无效，等管理员最终确认" : "已判无效，交给复核"),
         身: (
           <>
             <div style={{ marginBottom: 8, color: "var(--text-muted)" }} data-testid="lead-verify-invalid-hint">
@@ -185,12 +183,12 @@ export default function LeadVerifyPanel({
               </div>
             )}
             {有字典 ? (
-              <DictSelect style={{ width: "100%", marginBottom: 8 }} placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && v !== 需附件的无效原因) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} />
+              <DictSelect style={{ width: "100%", marginBottom: 8 }} placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && !要附件佐证(v)) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} />
             ) : (
               <Input style={{ marginBottom: 8 }} maxLength={字数上限?.无效原因 ?? undefined} showCount={!!字数上限?.无效原因} placeholder="无效原因（必填）" aria-label="无效原因" value={无效原因 ?? ""} onChange={(e) => set无效原因(e.target.value)} />
             )}
-            {有字典 && 无效原因 === 需附件的无效原因 && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
-            <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="初判说明" />
+            {有字典 && 要附件佐证(无效原因) && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
+            <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="判定说明" />
           </>
         ),
       };
@@ -200,16 +198,16 @@ export default function LeadVerifyPanel({
         title: `代判：${步叫法[代判.步] ?? 代判.步}判无效`,
         ok: 原因好了,
         danger: true,
-        做: () => 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: false, invalidReason: 无效原因, ...(有字典 && 无效原因 === 需附件的无效原因 && 凭证 ? { 凭证: 凭证.id } : {}), 说明 }), "已代判为无效"),
+        做: () => 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: false, invalidReason: 无效原因, ...(有字典 && 要附件佐证(无效原因) && 凭证 ? { 凭证: 凭证.id } : {}), 说明 }), "已代判为无效"),
         身: (
           <>
             <div className="lv-repeat-hint" data-testid="lead-verify-proxy-invalid-hint">这一步已等 90 分钟，由你（{代判.称}）代判：无效必须写原因，记录会写「{代判.称}代判」。</div>
             {有字典 ? (
-              <div className="lv-proxy-field"><DictSelect placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && v !== 需附件的无效原因) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} /></div>
+              <div className="lv-proxy-field"><DictSelect placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && !要附件佐证(v)) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} /></div>
             ) : (
               <Input className="lv-proxy-field" maxLength={字数上限?.无效原因 ?? undefined} showCount={!!字数上限?.无效原因} placeholder="无效原因（必填）" aria-label="无效原因" value={无效原因 ?? ""} onChange={(e) => set无效原因(e.target.value)} />
             )}
-            {有字典 && 无效原因 === 需附件的无效原因 && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
+            {有字典 && 要附件佐证(无效原因) && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
             <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="代判说明" />
           </>
         ),
@@ -346,10 +344,10 @@ export default function LeadVerifyPanel({
           {代判缺.length > 0 && (
             <div className="lead-verify-proxy-help" data-testid="lead-verify-proxy-miss">
               {缺有效沟通还差(代判缺)}。
-              {代判.步 === "销售终验" ? "只能等销售补齐后再代判接受复核。" : "可以先代判无效，或等销售补齐后再代判有效。"}
+              {代判.步 === "销售终验" ? "只能等负责人补齐后再代判接受复核。" : "可以先代判无效，或等负责人补齐后再代判有效。"}
             </div>
           )}
-          {代判.步 === "销售终验" && <div className="lead-verify-proxy-help">销售终验只能代判「接受复核」；要提异议只能销售本人提。</div>}
+          {代判.步 === "销售终验" && <div className="lead-verify-proxy-help">负责人确认这一步只能代判「接受复核」；要提异议只能负责人本人提。</div>}
         </div>
       )}
       {v.能撤回 && (

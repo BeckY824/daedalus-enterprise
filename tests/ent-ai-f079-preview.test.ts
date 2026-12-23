@@ -71,7 +71,7 @@ describe("预告写准（服务端算好带进卡）", () => {
     await 建("甲项目", {});
     const 卡 = (await 出("propose_project_node", 终止("甲项目"), 乙))!;
     expect(["送市场复核", "送管理员最终确认"]).toContain(卡.kind === "project_node" ? 卡.判无效预告 : "");
-    expect(describeProposal(卡, "客户")).toMatch(/会送(市场复核|管理员最终确认)/);
+    expect(describeProposal(卡, "客户")).toMatch(/会送管理员(复核|最终确认)/);
     expect(describeProposal(卡, "客户")).not.toContain("当场结束");
   });
 
@@ -80,7 +80,7 @@ describe("预告写准（服务端算好带进卡）", () => {
     const 卡 = (await 出("propose_project_node", 终止("乙自建"), 乙))!;
     expect(卡).toMatchObject({ 判无效预告: "当场结束" });
     expect(describeProposal(卡, "客户")).toContain("当场结束");
-    expect(describeProposal(卡, "客户")).not.toContain("送市场复核");
+    expect(describeProposal(卡, "客户")).not.toMatch(/送市场复核|送管理员/);
   });
 
   it("市场成员负责的线索：预告照旧，卡上写定结局、不写判无效；确认后直接结束、回话不带送复核", async () => {
@@ -90,7 +90,7 @@ describe("预告写准（服务端算好带进卡）", () => {
     const 话 = describeProposal(卡, "客户");
     expect(话).toContain("定结局");
     expect(话).not.toContain("判无效");
-    expect(话).not.toContain("送市场复核");
+    expect(话).not.toMatch(/送市场复核|送管理员/);
     const r = await 确认(卡, 老板);
     expect(r).toMatchObject({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBe("线索流失");
@@ -151,7 +151,7 @@ describe("线索验证卡初判无效：确认后回话写清已送复核还是�
     const 卡 = (await 出("propose_lead_verify", 验卡("验甲"), 乙))!;
     const r = await 确认(卡, 乙);
     expect(r.ok ? "" : r.error).toBe("");
-    if (r.ok) expect(r.message).toMatch(/已送(市场复核|管理员最终确认)/);
+    if (r.ok) expect(r.message).toMatch(/已送(管理员复核|管理员最终确认)/);
     expect(await prisma.entLeadVerify.count({ where: { projectId: id, pending: { not: null } } })).toBe(1);
   });
   it("销售自己建的：回话写「已结束」，不写已送", async () => {
@@ -193,7 +193,7 @@ describe("出卡后、点确认前状态被别人改了：以服务端为准", (
       expect(r.结果话 ?? "").not.toContain("会送");
     }
     const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply" } });
-    expect(记.summary).not.toContain("会送市场复核");
+    expect(记.summary).not.toMatch(/会送市场复核|会送管理员/);
   });
 
   it("出卡后项目已被别人先推进了：服务端拒、原因写出来，项目不动、不留 ai_apply 记录", async () => {

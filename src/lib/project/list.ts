@@ -67,6 +67,7 @@ import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
 import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件 } from "@/lib/enterprise/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "./node-filter";
 import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
+import { 步叫法, 痕备注 } from "@/lib/project/lead-verify-words";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
@@ -77,14 +78,10 @@ export function 验证摘要(叫法: 验证结果叫法, 无效原因: string | 
   return 带原因的叫法.has(叫法) && 因 ? `${叫法} · ${因}` : 叫法;
 }
 
-/** 每一步的叫法，和详情页线索验证时间线一致（projects/[id]/LeadVerifyPanel.tsx 步叫法） */
-const 步叫法: Record<string, string> = {
-  销售初判: "负责人初判", 市场复核: "管理员复核", 销售终验: "负责人确认", 总管理终判: "管理员最终确认", 销售认领: "负责人认领",
-};
 /** 一步在悬停全文里的那一行：哪天 谁 · 哪步 · 判定（无效原因：…；说明） */
 export function 痕一行(l: { step: string; verdict: string; reason: string | null; note: string | null; 谁: string; at: Date }): string {
   const 头 = `${dayjs(l.at).format("YYYY-MM-DD")} ${l.谁} · ${步叫法[l.step] ?? l.step} · ${l.verdict}`;
-  const 尾 = [l.reason?.trim() ? `无效原因：${l.reason.trim()}` : null, l.note?.trim() || null].filter(Boolean).join("；");
+  const 尾 = [l.reason?.trim() ? `无效原因：${l.reason.trim()}` : null, 痕备注(l)?.trim() || null].filter(Boolean).join("；");
   return 尾 ? `${头}（${尾}）` : 头;
 }
 

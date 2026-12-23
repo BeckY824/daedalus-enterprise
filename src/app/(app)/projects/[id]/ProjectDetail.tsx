@@ -99,7 +99,7 @@ import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
-import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
+import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words"; import ReturnJudgeField, { 能退回了, 收判断选项, 是判无效, type 单条判断 } from "./ReturnJudgeField";
 import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
@@ -126,10 +126,10 @@ import type { 回款 } from "@/lib/project/payment-db";
 import ProjectRelate from "./ProjectRelate";
 import { useFormDraft, 草稿范围 } from "@/components/FormDraft";
 import { 问放弃 } from "@/lib/discard-ask";
-import { 有字 } from "@/lib/form-draft";
+import { 有字 } from "@/lib/form-draft"; import { useListKeep } from "@/lib/list-keep";
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
-import type { 项目关联 } from "@/lib/project/relate";
+import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words";
 
 export type 项目详情 = {
   id: string; name: string; remark: string | null; amount: number; currency: string;
@@ -728,7 +728,7 @@ export default function ProjectDetail({
   /** 异常框 / 没成框是「终止进程」开的（M-节点-04）：确定时走 终止项目进程 */
   const [终止中, set终止中] = useState(false);
   const [无效原因, set无效原因] = useState<string | null>(null);
-  const [放回框, set放回框] = useState(false);
+  const [放回框, set放回框] = useState(false); const [放回判, set放回判] = useState<单条判断 | null>(null); // 放回判：线索放回前必选的判断（T-0895），null = 不用问
   const [预告话, set预告话] = useState<string | null>(null);
   const [回收原因, set回收原因] = useState<string | null>(null);
   const [原因, set原因] = useState("");
@@ -765,9 +765,9 @@ export default function ProjectDetail({
   /** 企业版瀑布流（U-项目-01/04）：沟通默认展开、卡点与任务默认收起；搜索词非空时两块都摊开、只列搜得到的 */
   const [沟通开, set沟通开] = useFoldMemo("project-follow", true);
   const [卡点开, set卡点开] = useFoldMemo("project-blockers", false);
-  const [搜, set搜] = useState("");
+  const [搜, set搜] = useListKeep(`list-keep:proj:${p.id}:q`, "", "page"); // 只在手里这些沟通里筛，不重新取数；离开再回来还在，原词不落存储、刷新就没（T-0903）
   /** 嵌在客户页：沟通卡看「本项目」还是「这位客户全部」（定稿 D1：默认本项目） */
-  const [看全部沟通, set看全部沟通] = useState(false);
+  const [记看全部, set看全部沟通] = useListKeep(`list-keep:proj:${p.id}:all`, false); const 看全部沟通 = 记看全部 && !!嵌入 && !嵌入.无全部沟通; // 独立项目页、没有这颗钮时不认
   /** 负责人点了「隐藏接手前」（11-02）：只是不显示，默认显示全部 */
   const [只看接手后, set只看接手后] = useState(false);
   /** 企业版页头具名按钮开的那个框（10-31 R6），一次只开一个 */
@@ -976,7 +976,7 @@ export default function ProjectDetail({
       { 标: "会发生" as const, 话: `按判无效处理：项目停在「${叫}」，到此结束；销售自己建的，判了就结束，不用别人审核`, 级: "警" as const },
       { 标: "能改回" as const, 话: "以后可用「改回进程」捡回来" },
     ];
-    const 谁 = 给 === "市场复核" ? "市场复核" : "管理员最终确认";
+    const 谁 = 步叫法[给] ?? 给;
     return [
       { 标: "会发生" as const, 话: `送${谁}；${谁}也判无效才结束（落到「${叫}」），在这之前项目留在「${进程}」`, 级: "警" as const },
       { 标: "能改回" as const, 话: `${谁}判有效，回到「${进程}」继续跟；等的时候可以撤回验证` },
@@ -1205,7 +1205,7 @@ export default function ProjectDetail({
     else 就地.error(r.error);
   };
   /** 「终止进程」（M-节点-04）：按所在阶段落到 线索流失 / 丢单 / 异常状态；先确认，再到写原因 / 选类别的框 */
-  const 终止到 = p.企业版 && !p.result ? 终止结局(当前, 字典) : null;
+  const 终止到 = p.企业版 && !p.result ? 终止结局(当前, 字典) : null; const 判不了无效 = 终止到 ? 动不了 : "这个项目现在不能终止"; // 后一个：退回框里选「无效」时用
   const 开终止 = () => {
     if (!终止到) return;
     // 判无效一个框写清后果和原因，不再先问「终止进程？」（dt.invalid）
@@ -1872,9 +1872,9 @@ export default function ProjectDetail({
         <div {...资料行()}><span {...键}>历史</span><span className="proj-one" title={`历史负责人（把这个项目放回过公海的人）：${p.historyOwners.join("、")}`}>{p.historyOwners.join("、")}</span></div>
       )}
       {(p.nextStepText || p.nextStepAt || p.能改下一步时间) && !p.pooled && (
-        <div {...资料行()}>
+        <div {...资料行(多行行样)}>
           <span {...键}>下一步</span>
-          <span className="proj-one">
+          <span className="proj-next">
             {p.nextStepText}
             {p.nextStepText && (p.nextStepAt || p.能改下一步时间) && <span style={{ color: "var(--text-muted)" }}> · </span>}
             {p.能改下一步时间
@@ -2240,11 +2240,10 @@ export default function ProjectDetail({
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
     if (p.企业版) {
-      set回收原因(null);
-      set预告话(null);
+      set回收原因(null); set预告话(null); set放回判(null);
       set放回框(true);
       // E-612：今天放回超 20 条的，框里提前说一声会挂待上级审批；取不到不挡
-      void 项目放回额度预告().then((预) => set预告话(预.会挂起 > 0 ? 预告话of(预.已用, 预.会挂起, 预.审批人) : null)).catch(() => {});
+      void 项目放回额度预告(p.id).then((预) => { set预告话(预.会挂起 > 0 ? 预告话of(预.已用, 预.会挂起, 预.审批人) : null); set放回判(收判断选项(预.线索判断)); }).catch(() => {});
       return;
     }
     // 后果框：没退成原因写在框里、框不关；退成了框关、页面刷新成公海态，不再弹顶部提示
@@ -2470,18 +2469,19 @@ export default function ProjectDetail({
       <Modal
         open={放回框}
         title="把项目退回公海？"
-        okText="项目退回公海"
-        okButtonProps={{ loading: 忙, disabled: !!其他没写好(回收原因) }}
+        okText={是判无效(放回判) ? "去判无效" : "项目退回公海"}
+        okButtonProps={{ loading: 忙, disabled: !能退回了(放回判, 判不了无效) || (!是判无效(放回判) && !!其他没写好(回收原因)) }}
         onCancel={() => set放回框(false)}
         onOk={async () => {
-          const ok = await 跑(() => 放回项目公海(p.id, 回收原因), undefined, 框报错);
+          if (是判无效(放回判)) { set放回框(false); 开终止(); return; } // 走现有判无效：写原因、该复核的照送，不进公海
+          const ok = await 跑(() => (放回判?.选 ? 放回项目公海(p.id, 回收原因, 放回判.选) : 放回项目公海(p.id, 回收原因)), undefined, 框报错);
           // 企业版放回后原负责人看不到这个项目了（C-01，lib/project/pool-owner.ts 原负责人回避），回项目列表
           if (ok) { set放回框(false); 走开(); }
         }}
       >
         <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>只退这个项目：退回去以后同事都能领，你作为原负责人不能再领回来，也看不到它了；你会记成这个项目的历史负责人，你在这个项目上没做完的待办和跟进计划会自动关闭，之后有人领回时可以勾选带回。客户和客户负责人不动。</div>
         <DictSelect style={{ width: "100%" }} placeholder="回收原因（可不选）" aria-label="回收原因" value={回收原因} onChange={set回收原因} options={p.原因选项.回收} />
-        {放回框 && 预告话 && <div className="ls-release-warn">{预告话}</div>}
+        {放回框 && <ReturnJudgeField 判={放回判} 忙={忙} 判不了={判不了无效} on选={set放回判} 预告话={预告话} />}
         {放回框 && <框里原因 话={框错} />}
       </Modal>
 

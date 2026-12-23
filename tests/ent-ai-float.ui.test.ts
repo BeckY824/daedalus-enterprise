@@ -395,8 +395,8 @@ describe("AI 浮窗（P-界面-39）", () => {
       expect(await page.getByText("免费次数还剩 20 次 · 每问用 1 次").isVisible()).toBe(false);
       const 一条 = await 框();
       expect(一条).toBeLessThanOrEqual(120);
-      // 输入框不自带框：浮窗本身就是那条框
-      expect(await page.locator(".dock-float .cli-input").evaluate((e) => getComputedStyle(e).borderTopColor)).toBe("rgba(0, 0, 0, 0)");
+      // 输入框不自带框：浮窗本身就是那条框（光标离开后细边有一小段过渡，等它褪完再量）
+      await expect.poll(() => page.locator(".dock-float .cli-input").evaluate((e) => getComputedStyle(e).borderTopColor)).toBe("rgba(0, 0, 0, 0)");
       // 问过之后向上长，最多 60% 屏高，里面自己滚
       await page.evaluate(() => { for (let i = 0; i < 30; i++) (window as unknown as { __问: (q: string) => void }).__问(`第${i}问`); });
       await page.waitForTimeout(300);

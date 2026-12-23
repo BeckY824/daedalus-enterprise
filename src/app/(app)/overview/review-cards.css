@@ -3,35 +3,41 @@
   只放页面级覆盖，globals.css 不动（UI-00 拆分中）。选择器前缀 :root:root:root:root 是为了压过 globals.css 里
   :root:root:root 那几段（统计条、KPI 条），不用 !important。
 
-  T-0235 复盘卡：去 1px 硬边，纯白底（--panel）+ 14px 圆角（--r-pop，设计稿 16 等圆角档扩了再改） + 柔影，卡与卡之间 16
-  T-0237 KPI：任务 4 格、数据 6 + 4 格拆成各自独立的白卡（格距 12）；选中 = 2px 弱蓝环（不用 border，不加底边条）；超时预警卡里「规则未开启」那条去掉第二层框
+  T-0235 → T-0919 复盘卡：同全站白块（.wmod）——灰底上的白块、圆角 --r-pop、无描边无阴影，块与块之间都是 --wmod-gap
+  T-0237 KPI：任务 4 格、数据 6 + 4 格拆成各自独立的白卡（格距 = 块间距）；选中 = 品牌浅底（不画环，不加底边条）；超时预警卡里「规则未开启」那条去掉第二层框
   T-0238 复盘里的下拉（看谁 / 导入批次 / 卡点四个 / 沟通方式 / 主题状态）：32px 高胶囊，和列表筛选条同款（--fp-h / --fp-shadow）
-  暗色：:root[data-mode="dark"]（卡去掉亮边后用一圈很淡的内描边认出来）
 */
 
-.data-shell-body {
-  --rv-gap: 16px;
-  --rv-kpi-gap: 12px;
-  --rv-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px rgb(0 0 0 / 0.06);
-  --rv-shadow-hover: 0 1px 3px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.09);
-}
-:root[data-mode="dark"] .data-shell-body {
-  --rv-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.05);
-  --rv-shadow-hover: 0 1px 3px rgb(0 0 0 / 0.45), 0 8px 24px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.08);
-}
+.data-shell-body { --rv-gap: var(--wmod-gap); --rv-kpi-gap: var(--wmod-gap); }
 
 /* ---------- T-0235 卡：任务 / 卡点 / 沟通 / 数据四个页签 ---------- */
 :root:root:root:root .data-shell-body :is(.btodo-list, .rbk-card, .ant-card.rb-mod-card) {
-  border: 0; border-radius: var(--r-pop); background: var(--panel); box-shadow: var(--rv-shadow);
+  border: 0; border-radius: var(--r-pop); background: var(--shell-card-bg); box-shadow: none;
 }
 /* 卡与卡之间 16 */
 :root:root:root:root .data-shell-body .btodo-wrap > .btodo-list + :is(.btodo-list, .rtalk-side) { margin-top: var(--rv-gap); }
+:root:root:root:root .data-shell-body .rtalk-has-side > .btodo-list + .rtalk-side { margin-top: 0; }
 :root:root:root:root .data-shell-body .rkpi-pair { gap: var(--rv-gap); margin-top: var(--rv-gap); }
 :root:root:root:root .data-shell-body .rbk { gap: var(--rv-gap); }
 :root:root:root:root .data-shell-body .btodo-cards { margin-bottom: var(--rv-gap); }
 :root:root:root:root .data-shell-body .rkpi { margin-bottom: var(--rv-gap); }
-/* 卡头线在无框的卡里淡一点，不再和卡边抢 */
-:root:root:root:root .data-shell-body .btodo-list > .btodo-head { border-bottom-color: var(--line-soft); }
+:root:root:root:root .data-shell-body .rbk-cols { gap: var(--rv-gap); }
+/* 一排筛选 / 切换自己一块（.wmod-bar），离下面同样的空 */
+:root:root:root:root .data-shell-body > :is(.data-shell-bar, .rtalk-bar) { margin-bottom: var(--rv-gap); }
+.rbk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.rbk-bar > .rbk-filter { flex: 1 1 520px; }
+.rbk-bar > .rbk-viewbar { flex: none; margin-inline-start: auto; }
+@media (max-width: 767px) { .rbk-bar > .rbk-filter { flex-basis: 100%; } }
+/* 块内标题和内容之间不画线 */
+:root:root:root:root .data-shell-body .btodo-list > .btodo-head { margin-bottom: 0; border-bottom: 0; }
+:root:root:root:root .data-shell-body .btodo-list > .btodo-board { margin-top: 0; }
+:root:root:root:root .data-shell-body .ant-card.rb-mod-card > .ant-card-head { border-bottom: 0; }
+/* 块里的一条条（待办、沟通、主题、卡点）：浅底分组，不再套带边的框；逾期左边那道红条留着 */
+:root:root:root:root .data-shell-body :is(.btodo-k:not(.btodo-k-late), .rtalk-k, .rblk-k, .bk-card) { border: 0; background: var(--wmod-in-bg); }
+:root:root:root:root .data-shell-body .btodo-k-late { border-width: 0 0 0 3px; background: var(--wmod-in-bg); }
+:root:root:root:root .data-shell-body :is(.btodo-k, .rtalk-k, .rblk-k, .bk-card):hover { background: var(--hover); }
+/* 回收提醒没开时单独那一条：自己就是一块 */
+:root:root:root:root .data-shell-body .btodo-wrap > .btodo-notice { margin-top: var(--rv-gap); padding: var(--s3) var(--card-pad); border: 0; border-radius: var(--r-pop); background: var(--shell-card-bg); }
 
 /* ---------- T-0237 KPI：每格独立白卡 ---------- */
 /* 任务页签 4 格（统计条） */
@@ -39,24 +45,22 @@
   gap: var(--rv-kpi-gap); border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible;
 }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card {
-  border: 0; border-radius: var(--r-pop); background: var(--panel); box-shadow: var(--rv-shadow);
+  border: 0; border-radius: var(--r-pop); background: var(--shell-card-bg); box-shadow: none;
 }
-:root:root:root:root .data-shell-body .btodo-cards > .btodo-card:not(.is-on):is(:hover, :active) { background: var(--panel); box-shadow: var(--rv-shadow-hover); }
+:root:root:root:root .data-shell-body .btodo-cards > .btodo-card:not(.is-on):is(:hover, :active) { background: var(--row-hover); }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) {
-  background: var(--panel); box-shadow: 0 0 0 2px var(--brand-line), var(--rv-shadow);
+  background: var(--brand-bg); box-shadow: none;
 }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card.is-on::after { content: none; display: none; }
-:root:root:root:root .data-shell-body .btodo-cards > .btodo-card:focus-visible { border-radius: var(--r-pop); outline-offset: 2px; }
 
 /* 数据页签 6 格 / 4 格 */
 :root:root:root:root .data-shell-body .rkpi {
   gap: var(--rv-kpi-gap); border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible;
 }
 :root:root:root:root .data-shell-body .rkpi > .rkpi-i:nth-child(n) {
-  border: 0; border-radius: var(--r-pop); background: var(--panel); box-shadow: var(--rv-shadow);
+  border: 0; border-radius: var(--r-pop); background: var(--shell-card-bg); box-shadow: none;
 }
-:root:root:root:root .data-shell-body .rkpi > a.rkpi-i:hover { background: var(--panel); box-shadow: var(--rv-shadow-hover); }
-:root:root:root:root .data-shell-body .rkpi > .rkpi-i:focus-visible { outline-offset: 2px; }
+:root:root:root:root .data-shell-body .rkpi > a.rkpi-i:hover { background: var(--row-hover); }
 
 /* 超时预警卡里「规则未开启」：卡本身已是一层，里面不再套第二层框 */
 :root:root:root:root .data-shell-body .btodo-list > .btodo-notice { padding: 0; border: 0; border-radius: 0; background: transparent; }

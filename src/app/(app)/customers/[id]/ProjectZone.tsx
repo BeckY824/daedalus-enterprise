@@ -14,6 +14,7 @@ import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/Proje
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 异议页名, 异议页地址 } from "@/lib/project/profile-undo-hint";
+import { 只看进度能售后话, 只看进度记不了话 } from "@/lib/project/follow-needs-project-text";
 import type { 项目区槽 } from "./types";
 import type { 能一键 } from "./project-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
@@ -55,6 +56,8 @@ export type 项目区数据 = {
    * 能 = 摆按钮；不能但说得清 = 不摆、写原因；没有这一项 = 有在推项目，照项目自己的按钮
    */
   新建沟通?: 能一键;
+  /** T-0893：在推的只有我分出去、只能看进度的；沟通卡没有「新建沟通」时写「由项目负责人记」 */
+  只看进度在推?: boolean;
   /** 当前页签的项目：项目详情的那一份数据；没有项目可选 = null（空状态） */
   当前: 项目详情Props | null;
   /** 当前项目顶上「已并入 → 留下的项目」那一行（第二批 2a，page.tsx 递 MergedIntoLine 进来）：递给 ProjectDetail 摆在告示格最上面 */
@@ -114,31 +117,6 @@ function 胶囊身({ t }: { t: 项目页签 }) {
   );
 }
 
-/** 落地高亮多久（PR8：新建弹窗建好落到客户页 ?project=<新项目>，新项目卡亮 2 秒） */
-export const 落地亮毫秒 = 2000;
-/**
- * 打开客户页时地址带 ?project=：那个项目的卡亮 2 秒（只认进页面时那一个；页内切页签不算落地、不亮）。
- * 只动叠上去那层光圈的透明度（globals.css .cd-pj-flash），减弱动态下也只是淡入淡出
- */
-function useLandingFlash(): string | null {
-  const 参数 = useSearchParams();
-  const [亮, set亮] = useState<string | null>(() => 参数.get("project"));
-  // 页内落地（客户页「新增项目」建好后换到 ?project=<新项目>&landed=1，原型 cr.submit「新项目卡亮 2 秒」）：
-  // 组件不重挂，按 landed 那一下再亮一次；切页签的链接不带 landed，不亮
-  const 新落 = 参数.get("landed") === "1" ? 参数.get("project") : null;
-  const [上次落, set上次落] = useState(新落);
-  if (新落 !== 上次落) {
-    set上次落(新落);
-    if (新落) set亮(新落);
-  }
-  useEffect(() => {
-    if (!亮) return;
-    const t = window.setTimeout(() => set亮(null), 落地亮毫秒);
-    return () => window.clearTimeout(t);
-  }, [亮]);
-  return 亮;
-}
-
 /**
  * 进程卡卡头左边的项目切换（12-07 用户：「项目」二字和「客户资料」同样的模块标题；项目名放进可横滑的切换条，胶囊里写 项目名 + 阶段）。
  * 每个项目一颗圆角胶囊（样式同全站圆角分段：灰槽 + 白色滑块表示当前项目），名字一行、超长省略号，名字后面是小一档、次文字色的阶段（有结局写结局）；
@@ -146,8 +124,6 @@ function useLandingFlash(): string | null {
  * 同事项目照旧只给带锁的个数
  */
 export function ProjectSwitch({ 数据, 当前id, 计数 }: { 数据: 项目区数据; 当前id: string | null; 计数?: number }) {
-  const 亮id = useLandingFlash();
-  const 亮 = (id: string | undefined) => (!!id && id === 亮id ? " cd-pj-flash" : "");
   const 排 = useRef<HTMLDivElement>(null);
   const 页签们 = 数据.页签们;
   const [能滚, set能滚] = useState({ 左: false, 右: false });
@@ -188,8 +164,7 @@ export function ProjectSwitch({ 数据, 当前id, 计数 }: { 数据: 项目区�
                   key={t.id}
                   role="tab"
                   aria-selected={on}
-                  className={`cd-pj-pill${on ? " on" : ""}${亮(t.id)}`}
-                  data-flash={亮(t.id) ? "" : undefined}
+                  className={`cd-pj-pill${on ? " on" : ""}`}
                   data-long={t.name.length >= 18 ? "" : undefined}
                   href={地址(t.id)}
                   scroll={false}
@@ -240,8 +215,10 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
     router.replace(`${客户页}${查 ? `?${查}` : ""}${window.location.hash}`, { scroll: false });
   }, [参数字, 显示的, 客户页, router]);
   const 新建沟通 = 数据.新建沟通?.能 ? 槽.新建沟通 ?? null : null;
-  // 不能的三种人写原因；都是叫人用「新建项目」，没有那颗的（整页只读等）不写
-  const 沟通原因 = 数据.新建沟通?.能 === false && 数据.新建沟通.原因 && 槽.开建项目 ? <div className="rec-empty" role="note" data-testid="cust-comm-why">{数据.新建沟通.原因}</div> : null;
+  // 不能的写原因；多是叫人用「新建项目」，没有那颗的（整页只读等）不写。客户在公海的换成先领取那句（T-0846）
+  // 只看进度的人（分出去的还在推）没有那颗也写一句：由项目负责人记（T-0893）
+  const 为什么 = 新建沟通 ? null : (数据.新建沟通?.能 === false && 槽.开建项目 ? 数据.新建沟通.原因 : null) ?? (!数据.只看进度在推 ? null : 槽.记售后回访 || 数据.当前?.p.能记售后回访 ? 只看进度能售后话 : 只看进度记不了话);
+  const 沟通原因 = 为什么 ? <div className="rec-empty" role="note" data-testid="cust-comm-why">{槽.公海沟通话 ?? 为什么}</div> : null;
   if (!数据.当前) {
     const 售后钮 = 槽.记售后回访 ? { 字: "记售后回访", onClick: 槽.记售后回访, testid: "cust-after-sale-visit" } : null;
     // 纯空：没锁着的、没只看进度的、没创建人可看的、没售后回访可记的——只有这种才用「还没有项目」那套新文案（E-602 / r84 两条分支文案不动）

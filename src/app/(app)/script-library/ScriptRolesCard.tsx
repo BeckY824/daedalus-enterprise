@@ -27,7 +27,7 @@ export default function ScriptRolesCard({ 可选, 当前 }: { 可选: { 键: str
     }
   }
   return (
-    <Card title="谁能用话术库" size="small" className="slib-roles" data-testid="script-roles">
+    <Card title="谁能用话术库" size="small" className="wmod slib-roles" data-testid="script-roles">
       <Flex vertical gap={12}>
         <div><Checkbox.Group aria-label="谁能用话术库" value={选} options={可选.map((x) => ({ label: x.名, value: x.键 }))} onChange={(v) => 设选(v as string[])} /></div>
         <div><WhyOff why={!改了 ? 没改话 : 选.length === 0 && "至少选一个角色"}><SaveButton disabled={!改了 || 选.length === 0} data-testid="script-roles-save" 做={存}>保存</SaveButton></WhyOff></div>

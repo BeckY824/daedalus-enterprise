@@ -24,11 +24,12 @@ export default function ColdListView({ 行们, 总数, 当前页, 每页 }: { �
   const router = useRouter();
   const 路径 = usePathname();
   return (
-    <>
+    <div className="wmod-page">
       <PageBack href="/projects" 文字="返回项目" testid="cold-back" />
       <PageHead title="冷项目" subtitle="全部冷项目，按冷了多少天从多到少；到了三选一的在项目页选结束、放回公海或继续跟" />
       <DataList<冷项目表行>
         页="cold-projects"
+        白底
         空库={总数 === 0}
         列={列们}
         行={行们}
@@ -40,6 +41,6 @@ export default function ColdListView({ 行们, 总数, 当前页, 每页 }: { �
         }}
         手机卡={{ 名: "项目", 节点: (r) => <Tag color={r.到三选一 && r.能选 ? "gold" : undefined}>{能选字(r)}</Tag>, 负责人: "负责人", 跟进: (r) => `${r.天} 天没动静，${r.节点}` }}
       />
-    </>
+    </div>
   );
 }

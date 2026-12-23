@@ -34,6 +34,8 @@ beforeAll(async () => {
         {projectId:'v1',项目:'待复核一',负责人:'甲',步:'市场复核',无效原因:'联系方式无效',初判说明:null,复核说明:null,异议说明:null,更新于:'2026-11-14T01:00:00.000Z'},
         {projectId:'v2',项目:'待复核二',负责人:'乙',步:'总管理终判',无效原因:null,初判说明:null,复核说明:null,异议说明:'不同意',更新于:'2026-11-14T01:00:00.000Z'},
       ]}/>
+      {window.__首页 && <VerifyInbox 们={[{projectId:'v3',项目:'待复核三',负责人:'丙',步:'市场复核',无效原因:null,初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),无效凭证:[{attachmentId:'att-1',name:长+'聊天截图.png'},{attachmentId:'att-2',name:'公告.pdf'}]}]}/>}
+      {window.__首页 && <VerifyInbox 首页 们={[{projectId:'h1',项目:'首页待复核'+长,负责人:'甲',步:'市场复核',无效原因:'销售自述客户终止、无沟通佐证',初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),无效凭证:[{attachmentId:'att-h',name:'首页凭证.png'}]}]}/>}
     </VP></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -159,5 +161,32 @@ it("切换视图（只读）中拒绝邀请：直接交、不弹「已拒绝」�
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 1);
     expect(await page.getByRole("alert").filter({ hasText: "正在切换视图（只读）" }).count()).toBeGreaterThan(0);
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("待复核的线索摆着凭证：390 宽点得到、触屏够高、不撑宽，点开是附件地址；没凭证的不摆（T-0876）", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 900 } }); page.setDefaultTimeout(5000);
+  try {
+    await page.addInitScript(() => { (window as unknown as Record<string, unknown>).__首页 = true; });
+    await page.route("http://inbox.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto("http://inbox.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+    for (const [行, 份, 址] of [["v3", 2, "att-1"], ["h1", 1, "att-h"]] as const) {
+      const 钮 = page.getByTestId(`verify-row-${行}`).getByTestId("invalid-proof-btn");
+      expect(await 钮.innerText()).toContain(`凭证 ${份} 份`);
+      const 框 = (await 钮.boundingBox())!;
+      expect(框.height).toBeGreaterThanOrEqual(44);
+      expect(框.x + 框.width).toBeLessThanOrEqual(390);
+      await 钮.click();
+      const 链 = page.locator(`a[href="/api/attachments/${址}"]`);
+      await 链.waitFor();
+      // 弹层有放大动画：等它站稳再量
+      await expect.poll(async () => (await 链.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      const 链框 = (await 链.boundingBox())!;
+      expect(链框.x).toBeGreaterThanOrEqual(0);
+      expect(链框.x + 链框.width).toBeLessThanOrEqual(390);
+      await 钮.click();
+    }
+    expect(await page.getByTestId("verify-row-v2").getByTestId("invalid-proof-btn").count()).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   } finally { await page.close(); }
 });

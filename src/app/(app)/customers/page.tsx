@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import CustomersView from "./CustomersView";
 import "./cust-default-cols.css";
 import VerifyInbox from "../projects/VerifyInbox";
-import HandoverPending from "./HandoverPendingLazy";
+import HandoverPending from "./HandoverPendingLazy"; import { Fragment } from "react"; import LandingNote from "@/components/LandingNote";
 import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
@@ -211,7 +211,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // F-078b：这一支（市场角色 / 被挡转来，两样的前提都是企业版）不走 CustomersView，「等你确认 / 移交申请中」条要自己挂在看板上面（和列表视图同一个组件、同一份数据），否则停在看板视图时接手人看不到。
       // 条作为 顶条 传进项目页、由它画在页首，不在外面包一层 Fragment（返回的还是那一个 ProjectsView 元素，按 props 取页数据的用例不受影响）
       const [交接们, 候选们] = await Promise.all([待确认的交接(), 负责人候选()]);
-      const 条 = <HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} />;
+      const 条 = <Fragment><LandingNote 路径="/customers" /><HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} /></Fragment>;
       return 项目页(me, sp as 项目页参数, undefined, { ...落, 顶条: 条 });
     }
   }
@@ -443,8 +443,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   */
   // 权限组织() 就是 删权限org 那一份（企业版读组织缓存，别的版本 null），不再另 await
   const 组织 = 删权限org;
-  // 负责人框回显要按列表同一口径（规则「按组织看客户」开没开）；地址栏没带负责人就不读
-  const 按组织看开着 = !!组织 && !!sp.salesOwnerId && (await 规则开着("按组织看客户"));
+  // 负责人框回显要按列表同一口径（规则「按组织看客户」开没开）；常用筛选也按它收负责人。规则在设置缓存里，不多查库
+  const 按组织看开着 = !!组织 && (await 规则开着("按组织看客户"));
   const 带部门的人 = 组织 ? users.map((u) => {
     const 部门id = 组织.成员.get(u.id)?.deptId;
     return { ...u, 部门: 部门id ? 组织.部门.get(部门id)?.name ?? null : null };
@@ -579,7 +579,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       公海里匹配={公海里匹配}
       公海里隐藏={公海里隐藏}
       aiEnabled={aiEnabled}
-      旧职位={[...new Set(旧职位)]}
+      旧职位={[...new Set(旧职位)]} 胶囊负责人={组织 ? users.filter((u) => 回显可见(组织, me.id, u.id, 按组织看开着)).map((u) => u.id) : undefined}
       国家们={用着的国家.filter(Boolean)}
       项目概况={项目概况}
       最近一句={最近一句}

@@ -12,7 +12,7 @@ let browser: Browser, 页包: string;
 beforeAll(async () => {
   页包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import V from '@/app/(app)/settings/SettingsView';import {默认三态规则} from '@/lib/project/org-rules';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import V from '@/app/(app)/settings/SettingsView';import * as LR from '@/lib/list-return';window.__LR=LR;import {默认三态规则} from '@/lib/project/org-rules';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     window.__act=window.__act??((n)=>n==='设系统管理员'||n==='找总管理开通'?{ok:true}:(()=>{throw new Error('不测')})()); // 一页连续后别的段（开关总览、回收站、导入记录…）滚近了也会挂、会去读数据：只放行本文件要测的动作，其余抛错（各段的读取都有 catch → 读不到），别拿 {ok:true} 当列表
     window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><V business={DEFAULT_BUSINESS} {...p} 客户回收={p.客户回收===true?{三态:默认三态规则,挡:p.只读?'只有系统管理员能改':null,占位词:null}:null}/></App>);`);
   browser = await chromium.launch();
@@ -77,6 +77,29 @@ it("线索分配卡里回收上限改了没保存：切组弹离开提示；befo
     await page.locator('[data-set-group="me"] .set-nav-grp').click();
     await page.getByTestId("set-leave-stay").waitFor();
     expect(await page.getByTestId("set-leave-drop").count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("没存就点左栏被拦、再「放弃并离开」：照样报给左栏记忆点的是哪一项（T-0903），真去那页", async () => {
+  const { page, errors } = await 开页(browser, 页包, props("系统管理员"), 1280);
+  try {
+    const 名 = page.locator('[data-set-id="profile.name"]');
+    await 名.click();
+    await page.keyboard.type("改");
+    await page.evaluate(() => {
+      (window as unknown as { __LR: { 记进入: (p: string) => void } }).__LR.记进入("/settings");
+      const nav = document.createElement("nav");
+      nav.innerHTML = '<a href="/customers/b?project=pb" data-nav-key="/pool" style="position:fixed;top:0;left:0;z-index:9999">公海</a>';
+      document.body.append(nav);
+    });
+    await page.getByRole("link", { name: "公海", exact: true }).click();
+    await page.getByTestId("set-leave-drop").click();
+    expect(await page.evaluate(() => (window as unknown as { __pushed: string[] }).__pushed)).toEqual(["/customers/b?project=pb"]);
+    expect(await page.evaluate(() => {
+      const LR = (window as unknown as { __LR: { 归属: (p: string, z: object) => { 左: string }; 左栏回来的根: (p: string) => string | null } }).__LR;
+      return [LR.归属("/customers/b", { 左: "/customers", 底: "" }).左, LR.左栏回来的根("/customers/b")];
+    })).toEqual(["/pool", "/pool"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

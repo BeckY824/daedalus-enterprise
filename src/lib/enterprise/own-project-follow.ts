@@ -8,7 +8,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { 看全部 } from "@/lib/team-scope";
-import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import { 可记沟通项目们, 核沟通项目, 沟通要选项目话, 要挂项目的类型 } from "@/lib/project/follow-needs-project";
 import { 企业版 } from "./switch";
 import { 视图只读话 } from "./view-as-words";
@@ -151,12 +151,14 @@ export async function 记沟通卡的项目(me: 我, 卡: 沟通卡, 看得到: 
 
 const 项目还在 = async (id: string) => (await 看全部(() => prisma.project.count({ where: { id, deletedAt: null, customer: { deletedAt: null } } }))) > 0;
 
-/** 撤销认不上时的实话：我记的那条还在、项目也在，只是不归我负责了；别的情况回 null（照旧说不在了） */
+/** 撤销认不上时的实话：我记的那条还在、项目也在，只是进了公海（T-0849，客户跟着一起进的也说项目）或不归我负责了；别的情况回 null（照旧说不在了） */
 export async function 撤不了的话(me: 我, customerId: string, followUpId: string): Promise<string | null> {
   if (!企业版()) return null;
   if (me.视图由) return 视图只读话;
   const 挂 = await 看全部(() => prisma.followUpProject.findFirst({ where: { followUpId, followUp: { ownerId: me.id, customerId, deletedAt: null } }, select: { projectId: true } }));
-  return 挂 && (await 项目还在(挂.projectId)) && !(await 自己负责的项目(me, customerId, 挂.projectId)) ? "这个项目现在不归你负责了，没有撤销" : null;
+  if (!挂 || !(await 项目还在(挂.projectId)) || (await 自己负责的项目(me, customerId, 挂.projectId))) return null;
+  const 在公海 = (await 看全部(() => prisma.project.count({ where: { id: 挂.projectId, ...项目在公海 } }))) > 0;
+  return `${在公海 ? "这个项目已经进公海了" : "这个项目现在不归你负责了"}，没有撤销`;
 }
 
 /** 出卡时卡上写谁：写项目名，不写客户名；几个的写头一个，具体哪个在卡上选 */

@@ -30,8 +30,7 @@ import { dayjs } from "@/lib/utils";
 import { 起草, 草稿键, useCopyDraft } from "@/lib/draft-jobs";
 import UserAvatar from "@/components/UserAvatar";
 import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
-import ResearchRun, { ResearchPick } from "@/components/research/ResearchRun";
-import ResearchPerson from "@/components/research/ResearchPerson";
+import { ResearchRun, ResearchPick, ResearchPerson } from "./ResearchLazy";
 import TurnMenu, { 有表格 } from "./TurnMenu"; import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 
 // 后发照片那张「存到刚建的客户名下」卡（11-01 速度闸门）：AI 面板每一页都在，用到时才去拿

@@ -31,6 +31,7 @@ import {
   草稿到期给人看, 坏段话, 自动删头, 自动删话, 录音目录上限字节, 磁盘至少剩字节, 收片磁盘至少剩字节, 存储满了话,
 } from "./coach-rec";
 import { 录音目录, 写片, 已收片, 删片, 删段片, 拼段, 段文件, 片段格式, 删录音文件, 读段令牌, 写段令牌, 片超限, 片读超时, 录音根, 目录字节, 磁盘剩字节 } from "./coach-rec-store";
+import { 没声音话 } from "./coach-rec-sound";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { 选通道 } from "./asr/channel";
 import { 主题标题上限, 主题内容上限 } from "./coach-topic";
@@ -193,10 +194,8 @@ async function 认能传(me: 人, id: unknown, 关着也行 = false): Promise<�
 }
 
 /** 这条正在被某个请求拼合（库里占位还没过期） */
-const 拼合占着 = (r: { status: string; endedAt: Date | null }, 现在 = Date.now()) =>
-  r.status === "上传中" && !!r.endedAt && r.endedAt.getTime() > 现在 - 拼合占位毫秒;
-const 正在合成话 = "正在合成录音文件，稍等几秒再看";
-const 刚又收到话 = "刚又收到了一段，请刷新再选";
+const 拼合占着 = (r: { status: string; endedAt: Date | null }, 现在 = Date.now()) => r.status === "上传中" && !!r.endedAt && r.endedAt.getTime() > 现在 - 拼合占位毫秒;
+const 正在合成话 = "正在合成录音文件，稍等几秒再看", 刚又收到话 = "刚又收到了一段，请刷新再选";
 const 别的一次话 = "这条录音已经被另一次录音接着在用，先到草稿条接着传或保存";
 export const 没传完话 = "这条还有一段没传完，先到草稿条接着传或保存";
 
@@ -209,8 +208,7 @@ export const 没传完话 = "这条还有一段没传完，先到草稿条接着
 export async function 收一片(me: 人, id: unknown, 段: number, 片: number, 体: ReadableStream<Uint8Array> | null, 声明字节: number | null, 令牌输入?: unknown): Promise<结果<{ 字节: number; 已收字节: number }>> {
   const 认 = await 认能传(me, id);
   if (!认.ok) return 认;
-  const { r } = 认;
-  // 这一条已有幂等号：片必须带同一个号（别的入口 / 别的标签页 / 迟到的旧请求写不进来）；老录音（没号）照旧
+  const r = 认.r; // 这一条已有幂等号：片必须带同一个号（别的入口 / 别的标签页 / 迟到的旧请求写不进来）；老录音（没号）照旧
   const 令牌 = 认令牌(令牌输入);
   if (r.recToken && 令牌 !== r.recToken) return 不行(别的一次话, 409);
   if (拼合占着(r)) return 不行(正在合成话, 409);
@@ -322,6 +320,8 @@ export async function 传完(me: 人, id: unknown, 打断输入?: unknown, 令�
   const { r, p } = 认;
   // 带了号、和这一条现在的号对不上 = 别的一次录音（或迟到的旧请求）：不拼、不动片。没带号（草稿条「保存已传的」，录的人自己点）按这一条现在的号拼
   if (令牌 && r.recToken && 令牌 !== r.recToken) return 不行(别的一次话, 409);
+  const 没声 = 令牌 || r.sourceKind === "上传" ? null : await 没声音话(r); // 录的那边自己停的（带号）不拦
+  if (没声) return 不行(没声, 409);
   if (拼合中.has(r.id)) return 传完(me, id, 打断输入, 令牌输入);
   const 做 = 拼合一条(me, r, p, r.sourceKind === "上传" ? null : 认打断(打断输入));
   拼合中.set(r.id, 做);

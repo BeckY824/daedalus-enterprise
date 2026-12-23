@@ -43,18 +43,18 @@ export default function StarPending({ 场景们, 视图中 }: { 场景们: 场�
   const 撤销 = (r: 待确认行) =>
     modal.confirm({ title: "撤销这条提名？", okText: "撤销", cancelText: "取消", onOk: () => 做(() => 撤销录音提名(r.id), "已撤销") });
 
-  if (!行们) return <div data-testid="star-pending" className="muted">加载中…</div>;
+  if (!行们) return <div data-testid="star-pending" className="wmod wmod-pad muted">加载中…</div>;
   return (
-    <div data-testid="star-pending">
+    <div data-testid="star-pending" className="slib-block wmod">
       {行们.length === 0 ? <Empty description="没有待确认的录音" /> : 行们.map((r) => (
         <div className="slib-star-card" key={r.id} data-testid="star-row">
           <Tooltip title={r.录音名}><div className="slib-star-title">{r.录音名}</div></Tooltip>
           <p className="muted">{r.客户} · 提名人 {r.提名人} · {时间文(r.提名于)}{r.理由 ? ` · ${r.理由}` : ""}</p>
           <audio className="slib-star-audio" controls preload="none" src={`/api/attachments/${r.attachmentId}`} aria-label={`播放 ${r.录音名}`} />
           <div className="slib-star-actions">
-            {!视图中 && r.进度.我能确认 && <Button type="primary" size="small" disabled={忙} onClick={() => 开确认(r)} data-testid="star-confirm">确认并写话术</Button>}
-            {!视图中 && r.进度.我能确认 && <Button size="small" danger disabled={忙} onClick={() => 驳回(r)} data-testid="star-reject">驳回</Button>}
-            {!视图中 && r.能撤销 && <Button size="small" disabled={忙} onClick={() => 撤销(r)} data-testid="star-withdraw">撤销提名</Button>}
+            {!视图中 && r.进度.我能确认 && <Button type="primary" disabled={忙} onClick={() => 开确认(r)} data-testid="star-confirm">确认并写话术</Button>}
+            {!视图中 && r.进度.我能确认 && <Button danger disabled={忙} onClick={() => 驳回(r)} data-testid="star-reject">驳回</Button>}
+            {!视图中 && r.能撤销 && <Button disabled={忙} onClick={() => 撤销(r)} data-testid="star-withdraw">撤销提名</Button>}
           </div>
         </div>
       ))}
