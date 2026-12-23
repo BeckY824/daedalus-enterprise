@@ -52,6 +52,7 @@ export const 默认预估点数 = {
   "ai-research": 10,
   "ai-profile-suggest": 8,
   "ai-coach-rec": 10,
+  "ai-follow-rec": 10,
   "ai-ask": 1,
   "asr": 5,
   "ai-prebrief": 10,

@@ -54,10 +54,10 @@ export async function 录音点评状态(): Promise<"开" | "关" | "无"> {
 export async function 录音点评开着(): Promise<boolean> {
   return (await 录音点评状态()) === "开";
 }
-export const 没开放话 = "录音点评还没开放"; const 用途开着 = (用途: string) => (用途 === "沟通" ? 沟通录音开着() : 录音点评开着()); // 用途从库里那行读（T-0519）
+export const 没开放话 = "录音点评还没开放"; const 用途开着 = (用途: string) => (用途 === "沟通" ? 沟通录音开着() : 录音点评开着()); /** 后台转写、整理、清理现在该管哪几种 */ export const 开着的用途 = async () => [...((await 录音点评开着()) ? ["点评"] : []), ...((await 沟通录音开着()) ? ["沟通"] : [])]; // 用途从库里那行读（T-0519）
 /** 这条录音的用途没开放 = 拒；不是本人的按点评算，不露别人那条是什么 */
 export const 关着 = async (r: { authorId: string; purpose: string } | null, me: 谁): Promise<错 | null> => { const 用途 = r?.authorId === me.id ? r.purpose : "点评"; return (await 用途开着(用途)) ? null : 不行(用途 === "沟通" ? 沟通录音没开放话 : 没开放话, 404); };
-const 不能录话 = async (用途: string, me: 谁, p: 主题项目 & { id: string }, org: Awaited<ReturnType<typeof 读组织>>) => (用途 === "沟通" ? 不能录沟通话(me, p.id, org) : 不能开始话(me, p, org));
+export const 不能录话 = async (用途: string, me: 谁, p: 主题项目 & { id: string }, org: Awaited<ReturnType<typeof 读组织>>) => (用途 === "沟通" ? 不能录沟通话(me, p.id, org) : 不能开始话(me, p, org));
 
 /**
  * 录音点评能不能用（PR4，方案 PR4「放开条件 = 开关开 + 密钥在 + 自检过」）：开关开着、转写通道配好（密钥在，或者 3703 的假通道）、
