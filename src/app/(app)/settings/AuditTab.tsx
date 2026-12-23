@@ -27,7 +27,7 @@ export type AuditRow = {
 const ACTION_LABEL: Record<string, string> = {
   create: "新建", update: "修改", delete: "删除", assign: "转派",
   convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_call: "AI 调用明细", ai_apply: "确认 AI 建议", ai_helpful: "AI 建议反馈", ai_undo: "撤销 AI 建议", credit_leak: "AI 点数漏记", credit_member_cap: "成员月上限",
-  pool: "放回公海", "admin-release": "管理员放回公海", "release-cap-approve": "批准放回公海", "release-cap-reject": "驳回放回公海", claim: "领取", import: "导入", merge: "合并",
+  pool: "放回公海", "admin-release": "管理员退回公海", "release-cap-approve": "批准退回公海", "release-cap-reject": "驳回退回公海", claim: "领取", import: "导入", merge: "合并",
   restore: "从回收站恢复", purge: "彻底删除", sync: "同步", export: "导出", handover: "离职交接",
   // 教练主题（11-17）
   reply: "回复", close: "关闭", "pool-close": "进公海自动关闭",
@@ -65,6 +65,8 @@ const ACTION_LABEL: Record<string, string> = {
 const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
   Project: { merge: "合并项目", "merge-undo": "撤回合并项目", "merge-undo-notice": "通知原负责人" },
 };
+/** 企业版叫「退回公海」（T-0947），别的版本照原字 */
+const 企业动作叫法 = (action: string, entity: string) => (action === "pool" ? "退回公海" : 动作叫法(action, entity));
 const 动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
 const ENTITY_LABEL: Record<string, string> = {
   InboundCommunicationIngest: "飞书消息",
@@ -126,7 +128,7 @@ export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 
                 title={导出 ? "谁、什么时候导出了哪张表、多少行" : `${b.customer}等业务数据的修改会记录在这里`}
                 description={导出 ? "每导出一次记一条，展开看当时的筛选条件。只有系统管理员看得到，此处显示最近 200 条。" : 范围 ? "只显示你和你的下属的操作，只能看、不能导出；记录只增不改不删。此处显示最近 200 条。" : "记录只增不改不删，成员被停用或删除后其历史操作仍然保留。此处显示最近 200 条。"}
               />
-              {查客户 && !导出 && <AuditCustomerFilter 动作叫法={动作叫法} />}
+              {查客户 && !导出 && <AuditCustomerFilter 动作叫法={企业动作叫法} />}
               <Table<AuditRow> data-set-id={导出 ? "exports.table" : "audit.table"}
                 rowKey="id"
                 size="middle"
@@ -176,7 +178,7 @@ export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 
                     render: (v: string, r: AuditRow) => (
                       <span className="audit-act" title={r.entity === "Customer" ? b.customer : ENTITY_LABEL[r.entity] ?? r.entity}>
                         <Tag color={ACTION_COLOR[v] ?? "default"} style={{ margin: 0 }}>
-                          {动作叫法(v, r.entity)}
+                          {(查客户 ? 企业动作叫法 : 动作叫法)(v, r.entity)}
                         </Tag>
                       </span>
                     ),

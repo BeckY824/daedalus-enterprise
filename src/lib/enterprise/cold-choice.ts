@@ -187,7 +187,7 @@ export async function 冷项目继续跟(me: Parameters<typeof 能管项目>[0],
     if (冷) { const 本 = await 读本轮(projectId, 冷.天, 现在, 冷档(await 生效组织规则()), 冷.动静日); if (本.n > 0 && 冷.天 < 本.起) return 已选过; }
     return { ok: false, error: "这个项目现在不用三选一，刷新看看" };
   }
-  if (!卡.能继续跟) return { ok: false, error: "已经顺延满 3 次，不能再继续跟，请选结束项目或放回公海" };
+  if (!卡.能继续跟) return { ok: false, error: "已经顺延满 3 次，不能再继续跟，请选结束项目或退回公海" };
   const 冷日 = 卡.轮日;
   const 新 = 卡.已顺延 + 1;
   const 下次 = 顺延后起(卡.天);

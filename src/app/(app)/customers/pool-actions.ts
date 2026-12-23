@@ -308,7 +308,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
   const 代说 = [留.代放回客户 ? `${b.customer} ${留.代放回客户} 条` : "", 留.代放回项目 ? `项目 ${留.代放回项目} 条` : ""].filter(Boolean).join("、");
   await recordAudit({
     user: me, action: "pool", entity: "Customer", entityId: 放了的.length === 1 ? 放了的[0].id : null, targets: { ids: 放了的.map((c) => c.id) },
-    summary: `把 ${放了的.length} 名${b.customer}放进公海${代说 ? `（其中 ${代说} 是代放回，原负责人不是操作人）` : ""}`,
+    summary: `把 ${放了的.length} 名${b.customer}放进公海${代说 ? `（其中 ${代说} 是代${企业版() ? "退" : "放"}回，原负责人不是操作人）` : ""}`,
     detail: { ids: 放了的.map((c) => c.id), ...(选.值 ? { 原因: 选.值 } : {}), ...(判断 ? { 线索判断: 判断 } : {}), ...(留.代放回.length ? { 代放回: 留.代放回 } : {}) },
   });
   刷新(ids);
@@ -728,7 +728,7 @@ const 负责人被改过 = "负责人刚被别人改过，这次没有撤销";
 /** 撤销时出公海补的潜客培育项目已经动过了（记了沟通、换了节点、编辑过……）：这一位不撤，整笔回滚（P-撤销-01，nurture.ts 潜客培育动没动） */
 const 培育项目动过 = "刚补的潜客培育项目已经有人动过（记了沟通、换了节点或编辑过），这次没有撤销";
 /** 撤销时领到 / 分到的人自己发起的移交还没了结（T-0926）：撤了客户回公海、移交还挂着，之后谁也领不走，所以这一位不撤 */
-const 移交没了结 = (动作: "领取" | "分配") => `已经发起移交，还没了结，这次没有撤销，请先${动作 === "分配" ? "让分到的人（或总管理）撤回移交，或让接手人拒收" : "撤回移交（或让接手人拒收）"}，移交撤回后，请用「退回公海」放回去`;
+const 移交没了结 = (动作: "领取" | "分配") => `已经发起移交，还没了结，这次没有撤销，请先${动作 === "分配" ? "让分到的人（或总管理）撤回移交，或让接手人拒收" : "撤回移交（或让接手人拒收）"}，移交撤回后，请用「退回公海」退回去`;
 class 移交挂着 extends Error {}
 /**
  * 撤销公海那一句（11-26 审查）：同一位并发撤了两次（双击、两个请求同时到），先到的那次撤成了，后到的不算失败；
@@ -998,7 +998,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
   if (撤成.length) {
     await recordAudit({
       user: me, action: 动作 === "分配" ? "assign" : "claim", entity: "Customer", entityId: 撤成.length === 1 ? 撤成[0].id : null, targets: { ids: 撤成.map((x) => x.id) },
-      summary: `撤销了刚才的公海${动作 === "分配" ? "分配" : "领取"}：${撤成.length} 位客户放回公海`,
+      summary: `撤销了刚才的公海${动作 === "分配" ? "分配" : "领取"}：${撤成.length} 位客户${企业版() ? "退回" : "放回"}公海`,
       detail: { ids: 撤成.map((x) => x.id), 原负责人: 撤成.map((x) => ({ id: x.id, salesOwnerId: x.值 })) },
     });
   }
@@ -1324,13 +1324,13 @@ async function 照申请人放回(行们: { id: string; userId: string; kind: st
     try {
       await 放一条(行);
     } catch (e) {
-      console.error("[放回审批] 照申请人放回出错", e);
-      await 作废(行.id, "放回时出错，没有放回").catch(() => {});
+      console.error("[退回审批] 照申请人退回出错", e);
+      await 作废(行.id, "退回时出错，没有退回").catch(() => {});
     }
   }
   async function 放一条(行: (typeof 行们)[number]): Promise<void> {
     const u = await prisma.user.findUnique({ where: { id: 行.userId } });
-    if (!u || !u.active) { await 作废(行.id, "申请人已停用，没有放回"); return; }
+    if (!u || !u.active) { await 作废(行.id, "申请人已停用，没有退回"); return; }
     // 照申请人的身份放（可见范围、回避名单按他算，不按批准的上级）
     const 身 = u as Awaited<ReturnType<typeof requireUser>>;
     // T-0945：负责人还得是提交那一刻的那位，申请人此刻还得有权放回他的（放回那里照申请人现在的权限核）；上级代退的换个说法
@@ -1347,10 +1347,10 @@ async function 照申请人放回(行们: { id: string; userId: string; kind: st
     // 放回后负责人就清空了，先读下原负责人（留痕要）
     const 放前 = await 看全部(() => prisma.project.findUnique({ where: { id: 行.targetId }, select: { ownerId: true, customerId: true, name: true } })).catch(() => null);
     const r = await 以谁的身份(u.id, () => 放回公海(身, 行.targetId, 行.reason, { 跳过限额: true, ...(应归 ? { 应归: { id: 应归, 话: 不在话 ?? 离开名下说明 } } : {}), 判断: 申请带的判断(行.opts), ...(opts?.验证放行 ? { 验证放行: true } : {}) }));
-    if (!r.ok || "待审批" in r) { await 作废(行.id, r.ok ? "没有放回" : r.error); return; }
+    if (!r.ok || "待审批" in r) { await 作废(行.id, r.ok ? "没有退回" : r.error); return; }
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: 行.targetId }, select: { name: true, customerId: true } }));
     const 选了 = 行.reason?.trim() || null;
-    await recordAudit({ user: u as Awaited<ReturnType<typeof requireUser>>, action: "update", entity: "Project", entityId: 行.targetId, summary: `把项目「${p?.name ?? ""}」放回线索公海（上级审批后）${选了 ? `（${选了}）` : ""}`, ...(选了 || "线索判断" in r ? { detail: { ...(选了 ? { 回收原因: 选了 } : {}), ...("线索判断" in r ? { 线索判断: r.线索判断 } : {}) } } : {}) });
+    await recordAudit({ user: u as Awaited<ReturnType<typeof requireUser>>, action: "update", entity: "Project", entityId: 行.targetId, summary: `把项目「${p?.name ?? ""}」退回线索公海（上级审批后）${选了 ? `（${选了}）` : ""}`, ...(选了 || "线索判断" in r ? { detail: { ...(选了 ? { 回收原因: 选了 } : {}), ...("线索判断" in r ? { 线索判断: r.线索判断 } : {}) } } : {}) });
     if (opts?.验证放行) await 看全部(() => prisma.entLeadVerifyLog.create({ data: { projectId: 行.targetId, step: "销售认领", verdict: "退回公海", userId: u.id, at: 时 } }));
     // E-612 × E-628 四 / E-615 一：批准后才执行的放回，和直接放回一样留「放回留痕」（照申请人身份记；只标不拦，出错不影响已放回）
     if (放前) {
@@ -1367,9 +1367,9 @@ async function 照申请人放回(行们: { id: string; userId: string; kind: st
 
 async function 进门审批(ids: string[]): Promise<{ ok: true; me: Awaited<ReturnType<typeof requireUser>>; 行们: NonNullable<Awaited<ReturnType<typeof prisma.entReleaseCap.findMany>>> } | { ok: false; error: string }> {
   const me = await requireUser();
-  if (!企业版()) return { ok: false, error: "企业版才有放回公海审批" };
+  if (!企业版()) return { ok: false, error: "企业版才有退回公海审批" };
   const org = await 权限组织();
-  if (!org) return { ok: false, error: "企业版才有放回公海审批" };
+  if (!org) return { ok: false, error: "企业版才有退回公海审批" };
   if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
   const 选 = [...new Set((Array.isArray(ids) ? ids : []).filter((x): x is string => typeof x === "string" && !!x))];
   if (!选.length) return { ok: false, error: "没选要处理的申请" };
@@ -1392,7 +1392,7 @@ export async function 批准放回(ids: string[]): Promise<审批结果> {
   for (const [人, rows] of 按人) await 通知申请人批准(人, rows.length, 门.me.name, rows[0]);
   if (没成.length) await 通知没放成(门.me.name, 没成.map((x) => ({ ...要放.find((y) => y.id === x.id)!, 原因: x.原因 })));
   if (成.length) {
-    await recordAudit({ user: 门.me, action: "release-cap-approve", entity: "Customer", entityId: null, summary: `批准 ${成.length} 条放回公海`, detail: { ids: 成, 没成 }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 要放.filter((r) => 成集.has(r.id)))) } }); // 明细是申请号；清单记客户 id
+    await recordAudit({ user: 门.me, action: "release-cap-approve", entity: "Customer", entityId: null, summary: `批准 ${成.length} 条退回公海`, detail: { ids: 成, 没成 }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 要放.filter((r) => 成集.has(r.id)))) } }); // 明细是申请号；清单记客户 id
     忘掉企业版范围();
   }
   revalidatePath(审批页);
@@ -1412,7 +1412,7 @@ export async function 驳回放回(ids: string[], 理由原文: string): Promise
   if (!驳.length) return { ok: false, error: "这些申请刚被处理过了，刷新看看" };
   await 驳回后重新计时(驳);
   await 通知驳回(门.me.name, 驳, 理由);
-  await recordAudit({ user: 门.me, action: "release-cap-reject", entity: "Customer", entityId: null, summary: `驳回 ${驳.length} 条放回公海：${理由}`, detail: { ids: 驳.map((r) => r.id), 理由 }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 驳)) } });
+  await recordAudit({ user: 门.me, action: "release-cap-reject", entity: "Customer", entityId: null, summary: `驳回 ${驳.length} 条退回公海：${理由}`, detail: { ids: 驳.map((r) => r.id), 理由 }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 驳)) } });
   revalidatePath(审批页);
   return { ok: true, 批了: 0, 没成: [] };
 }

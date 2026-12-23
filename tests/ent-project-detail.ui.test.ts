@@ -1662,7 +1662,8 @@ it("项目退回公海（11-12 改名）：确认框叫「把项目退回公海�
     expect(await 窗.innerText()).toMatch(/只退这个项目/);
     expect(await 窗.innerText()).toContain("客户和客户负责人不动");
     expect(await 窗.getByRole("button", { name: /项目退回公海/ }).count()).toBe(1);
-    expect(await page.getByText("放回线索公海？").count()).toBe(0);
+    expect(await 窗.innerText()).not.toContain("放回");
+    expect(await page.getByText(/[放退]回线索公海？/).count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

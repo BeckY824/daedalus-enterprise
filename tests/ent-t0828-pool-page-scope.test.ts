@@ -92,7 +92,7 @@ it("明说看我负责的：不套公海页的筛选", async () => {
 it("认不出、用不了的筛选：不当没有，记下来由程序说明", async () => {
   const r = await 问("search_customers", {}, { attr: "没有这个池", poolTag: "1", 怪参数: "x", keyword: "华南" });
   expect.soft(r.名们).toEqual(["编造华南四"]);
-  expect.soft(r.data.没算进来的筛选).toEqual(["公海属性", "导入后未沟通即放回", "怪参数"]);
+  expect.soft(r.data.没算进来的筛选).toEqual(["公海属性", "导入后未沟通即退回", "怪参数"]);
   expect.soft((await 问("query_records", { 表: "客户", 只计数: true, 按本页: true }, { 怪参数: "x" })).ctx.没算进来的筛选).toEqual(["怪参数"]);
   expect.soft(补筛选句("一共 1 位。", ["公海属性"])).toBe("一共 1 位。\n\n页面上的「公海属性」这个筛选没算进来。");
 });

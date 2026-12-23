@@ -96,11 +96,11 @@ export async function 撤回自动分配(
   方式: string, now = Date.now(),
 ): Promise<{ ok: true; 名: string; 原: string; 现: string; 转让时刻: Date } | { ok: false; error: string }> {
   const 撤不了 = (为什么: string) => ({ ok: false as const, error: `${为什么}，要改回请手工改` });
-  if (单.公海) return 撤不了("从公海分出去的撤不了整批（客户可能一起出了客户公海），到公海里放回");
+  if (单.公海) return 撤不了("从公海分出去的撤不了整批（客户可能一起出了客户公海），到公海里退回");
   if (!单.原) return 撤不了("分之前没有负责人");
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, node: true, phase: true, result: true, ownerId: true, pooledAt: true, awaitAssignAt: true, customerId: true } });
   if (!p) return 撤不了("这条新线索已经不在了");
-  if (p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt) return 撤不了("这条新线索分完之后又被推进、放回公海或改过");
+  if (p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt) return 撤不了("这条新线索分完之后又被推进、退回公海或改过");
   const 现 = p.ownerId;
   // 分完紧跟着那行「市场分配进线索验证」不算「分完之后又动过」：跳过它找转让痕，下面推回时再删（reason 带 not null：空理由的节点变更照算，NOT 里遇 NULL 不丢行）
   const 痕 = await tx.projectNodeLog.findFirst({

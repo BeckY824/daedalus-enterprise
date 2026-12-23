@@ -321,7 +321,7 @@ const 改分种 = 简种("市场改分", "名下改分给别人", "分配", "/le
 const 公海分给你种 = 简种("公海分给你", "公海分给你", "分配", null);
 const 客户分给你种 = 简种("客户分给你", "客户分给你", "分配", "/customers");
 const 改负责人种 = 简种("改负责人", "名下客户改给别人", "交接", "/customers");
-const 放回公海种 = 简种("放回公海", "名下客户放回公海", "回收", null);
+const 放回公海种 = 简种("放回公海", "名下客户退回公海", "回收", null);
 
 /** E-496：同一轮里同一位同事收到的几次「待分配项目随客户给了别人」→ 飞书 1 条（站内逐条照旧） */
 const 同事待分配汇总种: 汇总种 = {
@@ -655,7 +655,7 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
       新离职 && 事件 === "发起" ? `${从} 离职，${me.name} 把他名下的${单条名 ? 单条名 : ` ${离职发起段}`} 交接给你，等你确认`
       : 新离职 && 事件 === "已确认" && 离职实 ? (离职实.段
         ? `${me.name} 确认接手了 ${从} 名下的 ${离职实.段}${客户名}${离职实.跳过 ? `；另有 ${离职实.跳过}在交接期间已被处理，没转` : ""}`
-        : `${me.name} 确认了交接，但这些在交接期间已放回公海、换了人或结束了，没有转到 ${me.name} 名下`)
+        : `${me.name} 确认了交接，但这些在交接期间已退回公海、换了人或结束了，没有转到 ${me.name} 名下`)
       : 新离职 && 事件 === "已拒收" ? `${me.name} 拒收了你发起的离职交接（${离职发起段}），数据留在 ${从} 名下`
       : 申请 && 事件 === "发起" ? `${me.name} 申请把${几位}${发起名 ? `${发起名} ` : ""}移交给你，等你确认`
       : 申请 && 事件 === "已拒收" ? `${me.name} 拒绝了你的移交申请，客户仍在你名下`
@@ -875,7 +875,7 @@ const 放回原因 = (原因?: string | null) => (typeof 原因 === "string" && 
  * 放回后原负责人看不到这位客户（回避），所以不给链接。公海项目 = 跟着进线索公海的项目 id（客户原负责人自己负责的）
  */
 export async function 客户放回公海通知(me: 人, 客户们: readonly { id: string; name: string; shortName?: string | null; customerNo?: number | null; salesOwnerId: string }[], 原因?: string | null, 公海项目: readonly string[] = []): Promise<void> {
-  await 稳("客户放回公海通知", async () => {
+  await 稳("客户退回公海通知", async () => {
     const 收 = await 在职的原负责人(me, 客户们.map((c) => c.salesOwnerId));
     if (!收.size) return;
     const 项目行 = 公海项目.length ? await 看全部(() => prisma.project.findMany({ where: { id: { in: [...公海项目] } }, select: { customerId: true } })) : [];
@@ -888,11 +888,11 @@ export async function 客户放回公海通知(me: 人, 客户们: readonly { id
         单条 ? "" : `客户：${名单(我的.map((c) => 叫公海(c)))}`,
         放回原因(原因),
         项目数 ? `你在${单条 ? "这位客户" : "这些客户"}上负责的 ${项目数} 个项目一起进了线索公海` : null,
-        `放回后你看不到${单条 ? "这位客户" : "这些客户"}，也不能自己领回`,
+        `退回后你看不到${单条 ? "这位客户" : "这些客户"}，也不能自己领回`,
       ].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), "");
       await 记或发([原], 放回公海种, 我的.map((c) => 叫公海(c)).join("、"), {
         kind: "回收",
-        title: 单条 ? `${me.name} 把你名下的客户放回了公海：${叫公海(我的[0])}` : `${me.name} 把你名下的 ${我的.length} 位客户放回了公海`,
+        title: 单条 ? `${me.name} 把你名下的客户退回了公海：${叫公海(我的[0])}` : `${me.name} 把你名下的 ${我的.length} 位客户退回了公海`,
         body: 正文,
         link: null,
         key: `pool-return:customer:${[...ids].sort().join(",").slice(0, 400)}:${原}:${分钟()}`,
@@ -903,7 +903,7 @@ export async function 客户放回公海通知(me: 人, 客户们: readonly { id
 
 /** 撤销了刚才的放进公海：前面那条「放回了公海」已经发出去了，再告诉原负责人客户回到他名下。现 = 撤销后的客户（负责人已还回去） */
 export async function 客户撤销放回通知(me: 人, 客户ids: readonly string[]): Promise<void> {
-  await 稳("客户撤销放回通知", async () => {
+  await 稳("客户撤销退回通知", async () => {
     if (!客户ids.length) return;
     const 现 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: [...客户ids] }, pool: { is: null } }, select: { ...显名列, salesOwnerId: true } }));
     const 收 = await 在职的原负责人(me, 现.map((c) => c.salesOwnerId));
@@ -912,7 +912,7 @@ export async function 客户撤销放回通知(me: 人, 客户ids: readonly stri
       const 单条 = 我的.length === 1;
       await notify([原], {
         kind: "回收",
-        title: 单条 ? `${me.name} 撤销了刚才的放回公海，客户回到你名下：${叫客(我的[0])}` : `${me.name} 撤销了刚才的放回公海，${我的.length} 位客户回到你名下`,
+        title: 单条 ? `${me.name} 撤销了刚才的退回公海，客户回到你名下：${叫客(我的[0])}` : `${me.name} 撤销了刚才的退回公海，${我的.length} 位客户回到你名下`,
         body: 单条 ? "" : `客户：${名单(我的.map((c) => 叫客(c)))}`,
         link: 单条 ? `/customers/${我的[0].id}` : "/customers",
         key: `pool-return-undo:${我的.map((c) => c.id).sort().join(",").slice(0, 400)}:${原}:${分钟()}`,
@@ -927,7 +927,7 @@ export async function 客户撤销放回通知(me: 人, 客户ids: readonly stri
  * 放回后他打不开这个项目（回避）：客户还归他就链客户详情，不然不给链接
  */
 export async function 项目放回公海通知(me: 人, projectId: string, 原因?: string | null): Promise<void> {
-  await 稳("项目放回公海通知", async () => {
+  await 稳("项目退回公海通知", async () => {
     const 痕 = await 看全部(() => prisma.projectNodeLog.findFirst({
       where: { projectId, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { userId: true, fromOwnerId: true },
     }));
@@ -939,8 +939,8 @@ export async function 项目放回公海通知(me: 人, projectId: string, 原�
     const 客户还归他 = p.customer.salesOwnerId === 原 && !p.customer.pool;
     await notify([原], {
       kind: "回收",
-      title: `${me.name} 把你名下的项目放回了线索公海：${公海名打码(p.name, !!p.customer.pool)}`,
-      body: [`客户：${叫客(p.customer)}`, 放回原因(原因), "放回后你看不到这个项目，也不能自己领回"].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), ""),
+      title: `${me.name} 把你名下的项目退回了线索公海：${公海名打码(p.name, !!p.customer.pool)}`,
+      body: [`客户：${叫客(p.customer)}`, 放回原因(原因), "退回后你看不到这个项目，也不能自己领回"].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), ""),
       link: 客户还归他 ? `/customers/${p.customerId}` : null,
       key: `pool-return:project:${projectId}:${原}:${分钟()}`,
     });
