@@ -8,7 +8,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 公海名打码 } from "./phone-mask";
 import { 客户显名, 显名列 } from "./customer-title";
-import { 公海分给你文案, 公海分给你键头 } from "./notice-sources";
+import { 公海分给你文案, 公海分给你键头, 拆键尾, 拼键尾 } from "./notice-pool-assign";
 
 /** 同 notice-sources.ts 的 稳：库错只记日志不抛（撤销主流程不能因为收通知失败而报错）；通知行只有企业版才有，非企业版自然查不到 */
 async function 稳收回(名: string, 做: () => Promise<unknown>): Promise<void> {
@@ -103,8 +103,9 @@ export async function 收回撤销转让的通知(退了: readonly { id: string;
 }
 
 /**
- * 撤销公海分配没整批撤成（T-0993）：接手人那条未读的「公海分给你」改成只列这批里现在还在他名下的（已转走、已撤回的不列），一个不剩就收回。
- * 键按 没撤完（再点一次只交这几个）拼，再点时 收回分给你通知 / 这里 认得出；没有要再点的，键不动。
+ * 撤销公海分配后（T-0993）：接手人那条未读的「公海分给你」改成只列这批里现在还在他名下的（已转走、已撤回的不列），一个不剩就收回。
+ * 键按 没撤完（再点一次只交这几个）拼，再点时认得出；没有要再点的，键不动。
+ * 这批里不再点、但还在他名下的（移交没了结）记在键尾（拼键尾）：再点撤完后通知留着、只列他们，不让接手人以为没有了。
  * 一起给的 = 分配时跟着过来的公海项目、整包出公海的客户，正文那句「也一起给你了」按还在他名下的数。已读的不动、不重推，从不抛
  */
 export async function 改小公海分给你通知(谁点的: { name: string }, 接手人: string, 对象: "客户" | "项目", 这批: readonly string[], 没撤完: readonly string[], 一起给的: { 项目?: readonly string[]; 客户?: readonly string[] } = {}, 现在: Date = new Date()): Promise<void> {
@@ -116,21 +117,23 @@ export async function 改小公海分给你通知(谁点的: { name: string }, �
       orderBy: { createdAt: "desc" }, select: { id: true, dedupeKey: true, readAt: true },
     });
     if (!近?.dedupeKey || 近.readAt) return;
+    const 头 = 公海分给你键头(对象, ids, 接手人);
+    const 上次 = 拆键尾(近.dedupeKey.slice(头.length));
+    const 全 = [...new Set([...ids, ...上次.这批])];
     const 客户在 = (们: readonly string[]) => 看全部(() => 分段查([...new Set(们)], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 接手人, pool: null }, select: 显名列 })));
     const 项目在 = (们: readonly string[]) => 看全部(() => 分段查([...new Set(们)], (段) => prisma.project.findMany({ where: { id: { in: 段 }, ownerId: 接手人, pooledAt: null }, select: { id: true, name: true } })));
     const 名 = new Map(对象 === "客户"
-      ? (await 客户在(ids)).map((c) => [c.id, 公海名打码(客户显名(c), false)] as const)
-      : (await 项目在(ids)).map((p) => [p.id, p.name] as const));
-    const 仍在 = ids.filter((id) => 名.has(id));
+      ? (await 客户在(全)).map((c) => [c.id, 公海名打码(客户显名(c), false)] as const)
+      : (await 项目在(全)).map((p) => [p.id, p.name] as const));
+    const 仍在 = 全.filter((id) => 名.has(id));
     if (!仍在.length) { await prisma.entNotice.deleteMany({ where: { id: 近.id, readAt: null } }); return; }
-    const 跟来 = (await 项目在(一起给的.项目 ?? [])).length;
-    const 连客户 = (await 客户在(一起给的.客户 ?? [])).length;
-    const 头 = 公海分给你键头(对象, ids, 接手人);
+    const 跟来 = (await 项目在([...(一起给的.项目 ?? []), ...上次.项目])).map((p) => p.id);
+    const 连客户 = (await 客户在([...(一起给的.客户 ?? []), ...上次.客户])).map((c) => c.id);
     await prisma.entNotice.updateMany({
       where: { id: 近.id, readAt: null },
       data: {
-        ...公海分给你文案(谁点的.name, 对象, 仍在, 仍在.map((id) => 名.get(id)!), 跟来, 连客户),
-        dedupeKey: (没撤完.length ? 公海分给你键头(对象, 没撤完, 接手人) : 头) + 近.dedupeKey.slice(头.length),
+        ...公海分给你文案(谁点的.name, 对象, 仍在, 仍在.map((id) => 名.get(id)!), 跟来.length, 连客户.length),
+        dedupeKey: (没撤完.length ? 公海分给你键头(对象, 没撤完, 接手人) : 头) + 上次.分钟 + 拼键尾({ 这批: 仍在, 项目: 跟来, 客户: 连客户 }),
       },
     });
   });

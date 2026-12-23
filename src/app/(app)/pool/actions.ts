@@ -29,7 +29,7 @@ import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
-import { 收回分给你通知, 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
+import { 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
 import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall";
 import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
 import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
@@ -359,8 +359,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
     else 随客户没撤 += 这几个.length;
   }
   const 撤了 = 撤成的.length;
-  if (动作 === "分配" && 撤了 === 们.length) await 收回分给你通知(现, 撤成的, "pool-assign:project");
-  else if (动作 === "分配") await 改小公海分给你通知(me, 现, "项目", 们, 没撤完, { 项目: 包?.公海项目, 客户: 包?.原.map((x) => x.id) });
+  if (动作 === "分配") await 改小公海分给你通知(me, 现, "项目", 们, 没撤完, { 项目: 包?.公海项目, 客户: 包?.原.map((x) => x.id) });
   const 再撤 = 没撤完.length || 客户没撤完.size ? { 没撤完: { 项目: 没撤完, 客户: [...客户没撤完] } } : {};
   const 出错话 = 出错项目 ? `${们.length === 1 ? "这个项目" : `${出错项目} 个项目`}没撤成，可以再点一次撤销` : undefined;
   // 没撤成的里，我自己刚才已经撤回的（另一个标签页撤过，小修 1126-g 第 4 条，同 #478 客户那边）：算撤成、说一句，不让界面说「有人动过」
