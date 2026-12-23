@@ -638,6 +638,9 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 :root:root .crec-k { flex: none; width: 5em; color: var(--text-muted); }
 :root:root .crec-v { flex: 1; min-width: 0; }
 :root:root .crec-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 沟通表单里录音那块的壳：自己不占格，藏的时候不卸 */
+.frec-slot { display: contents; }
+.frec-slot[hidden] { display: none; }
 :root:root .crec-hint { color: var(--text-muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
 :root:root .crec-file { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); min-width: 0; }
 :root:root .crec-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }

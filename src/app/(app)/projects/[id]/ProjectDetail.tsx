@@ -3203,7 +3203,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
             <AiRemaining />
           </div>
         )}
-        {p.企业版 && 摆过录音 && <div style={{ display: 模式 === "AI" || 录音.id ? "contents" : "none" }}><FollowRecBox projectId={p.id} 项目名={p.name} 录音id={录音.id} 选录音={录音.选} 内容={content} 填={(文, 原文) => { setContent((v) => 并内容(v, 文)); set下一步文字((v) => v.trim() ? v : 纪要下一步(文).slice(0, 下一步文字上限)); set附件们((v) => 换原文附件(v, 原文)); }} /></div>}
+        {p.企业版 && 摆过录音 && <div className="frec-slot" hidden={模式 !== "AI" && !录音.id}><FollowRecBox projectId={p.id} 项目名={p.name} 录音id={录音.id} 选录音={录音.选} 内容={content} 填={(文, 原文) => { setContent((v) => 并内容(v, 文)); set下一步文字((v) => v.trim() ? v : 纪要下一步(文).slice(0, 下一步文字上限)); set附件们((v) => 换原文附件(v, 原文)); }} /></div>}
         {/* 11-01 客户答复 #2：沟通方式、发起主体都必填，摆在表面不收进「更多」 */}
         <div className="follow-pick-row">
           <div data-fk="沟通方式">

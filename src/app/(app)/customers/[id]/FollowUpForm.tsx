@@ -970,7 +970,7 @@ export default function FollowUpForm({
       </Button>
     </div>
     {速记错 && <div role="alert" className="csq-err">{速记错}</div>}
-    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && !停下看 && <div style={{ display: type === "TASK" || type === "REMIND" ? "none" : "contents" }}><FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 录音id={录音.id} 选录音={录音.选} 内容={内容 ?? ""} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
+    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && !停下看 && <div className="frec-slot" hidden={type === "TASK" || type === "REMIND"}><FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 录音id={录音.id} 选录音={录音.选} 内容={内容 ?? ""} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
       填={(文, 原文) => { form.setFieldsValue({ content: 并内容(form.getFieldValue("content") ?? "", 文), ...(form.getFieldValue("下一步")?.trim() ? {} : { 下一步: 纪要下一步(文) }) }); set附件们((v) => 换原文附件(v, 原文)); if (录音.开完了()) 记改(); }} /></div>}</div>
   );
 
