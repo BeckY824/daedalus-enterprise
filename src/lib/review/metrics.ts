@@ -379,11 +379,7 @@ export function 看板底数(
         if (进累计成交(p)) 成交行.set(p.channelId!, [...(成交行.get(p.channelId!) ?? []), p]);
       }
     }
-    for (const [id, 行] of 成交行) {
-      表[id].成交 = 按币种合计(行);
-      const 待核 = 行.filter((p) => p.amountPending).length;
-      if (待核) 表[id].成交待核 = 待核;
-    }
+    for (const [id, 行] of 成交行) { 表[id].成交 = 按币种合计(行); const 待核 = 行.filter((p) => p.amountPending).length; if (待核) 表[id].成交待核 = 待核; }
     const 投入按渠道 = new Map<string, 看板投入[]>();
     for (const x of 消耗投入(投入们)) if (表[x.channelId] && 在(x.date)) 投入按渠道.set(x.channelId, [...(投入按渠道.get(x.channelId) ?? []), x]);
     for (const [id, 行] of 投入按渠道) 表[id].投入 = 按币种合计(行);
@@ -455,8 +451,7 @@ export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<str
   const 期 = 渠道们.map((c) => 底[c.id] ?? 空期());
   const 加 = (k: "线索" | "已流失" | "关联线索" | "已转" | "已判定" | "有效" | "商机" | "订单" | "起线索" | "起有效" | "起转商机" | "市场判过" | "市场判合格") => 期.reduce((s, d) => s + (d[k] ?? 0), 0);
   const 线索 = 加("线索"), 已流失 = 加("已流失"), 已判定数 = 加("已判定"), 有效 = 加("有效"), 商机 = 加("商机"), 订单 = 加("订单");
-  const 成交 = 合币(期.map((d) => d.成交));
-  const 成交待核 = 期.reduce((s, d) => s + (d.成交待核 ?? 0), 0);
+  const 成交 = 合币(期.map((d) => d.成交)), 成交待核 = 期.reduce((s, d) => s + (d.成交待核 ?? 0), 0);
   const 投入 = 合币(期.map((d) => d.投入));
   const 有效率 = 比(有效, 已判定数);
   const 分母 = 已判定数 > 0 && 已判定数 >= 线索 * 判够占比 ? "有效线索" : "总线索";

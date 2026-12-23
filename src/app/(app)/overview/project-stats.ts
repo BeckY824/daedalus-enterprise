@@ -356,13 +356,8 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     else if (p.phase === "订单") { r.订单 += p.n; r.订单金额 += 钱(p); }
     人.set(p.ownerId, r);
   }
-  // 待核单数（同上面 待核：只数本位币、遮着的不数），分到负责人头上
-  for (const g of 待核组) {
-    const r = g.currency === 本位币 && g._count._all ? 人.get(g.ownerId) : undefined;
-    if (!r) continue;
-    if (g.phase === "商机") r.商机待核 = (r.商机待核 ?? 0) + g._count._all;
-    else r.订单待核 = (r.订单待核 ?? 0) + g._count._all;
-  }
+  for (const g of 待核组) { // 待核单数分到负责人头上（只数本位币、遮着的不数，同合计那份）
+    const r = g.currency === 本位币 && g._count._all ? 人.get(g.ownerId) : undefined, k = g.phase === "商机" ? "商机待核" as const : "订单待核" as const; if (r) r[k] = (r[k] ?? 0) + g._count._all; }
   for (const r of 人.values()) {
     r.线索 = Math.max(0, r.线索 - (待.get(`${r.id}|线索`) ?? 0));
     r.商机 = Math.max(0, r.商机 - (待.get(`${r.id}|商机`) ?? 0));
@@ -450,8 +445,7 @@ export function 加总一段(
   };
 
   for (const p of 新) {
-    进桶(p.createdAt, "新建");
-    行(p.ownerId).新建++;
+    进桶(p.createdAt, "新建"); 行(p.ownerId).新建++;
   }
   const 数过 = new Set<string>();
   for (const l of 变) {
@@ -463,8 +457,7 @@ export function 加总一段(
   }
   const 合计 = { 新建: 新.length, 转商机: 0, 转订单: 0, 成功交付: 0, 交付金额: 0, 线索流失: 0, 丢单: 0, 异常状态: 0 };
   for (const k of 数过) 合计[k.startsWith("转商机") ? "转商机" : "转订单"]++;
-  let 外币 = 0;
-  let 交付待核 = 0;
+  let 外币 = 0, 交付待核 = 0;
   for (const p of 结) {
     const r = (是交付(p.result) ? "成功交付" : p.result) as "成功交付" | "线索流失" | "丢单" | "异常状态";
     if (!(r in 合计)) continue;

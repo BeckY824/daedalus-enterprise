@@ -882,14 +882,11 @@ async function 按名单展开(骨: Awaited<ReturnType<typeof 读公海骨架>>,
   const 客户行of = new Map(骨.行.flatMap((r) => (r.种 === "客户" ? [[r.customerId, r] as const] : [])));
   const 后售们 = await 后售项目们(们);
   return 们.flatMap((p): 公海行[] => {
-    const 项 = 项目行of.get(p.id);
-    if (项) return [项];
+    const 项 = 项目行of.get(p.id); if (项) return [项];
     const 客 = 客户行of.get(p.customerId);
     if (!客) return [];
-    const x = 进程们([p], 骨.字典, 后售们);
-    // 小标按这一个项目自己认，不照抄客户行（客户行 = 名下有一个带就带，T-0883）；客户行没带 = 都不带或没权看
-    const { 导入未沟通: 客带标, ...客余 } = 客;
-    const 带标 = 客带标 && !!p.poolTagAt && p.poolTagAt.getTime() === p.pooledAt?.getTime();
+    const x = 进程们([p], 骨.字典, 后售们); // 小标按这个项目自己认，不照抄客户行（T-0883）；客户行没带 = 都不带或没权看
+    const { 导入未沟通: 客带标, ...客余 } = 客, 带标 = 客带标 && !!p.poolTagAt && p.poolTagAt.getTime() === p.pooledAt?.getTime();
     return [{ ...客余, ...(带标 ? { 导入未沟通: true } : {}), id: `c:${p.customerId}:${p.id}`, projectId: p.id, 项目名: p.name, 进程: x.进程, 进程明细: null }];
   });
 }

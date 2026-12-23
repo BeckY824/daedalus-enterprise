@@ -24,7 +24,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
-const 今 = new Date();
+const 今 = new Date("2026-12-01T03:00:00Z"); // 注入的时钟：建数据、查数都用它
 const 前 = new Date(今.getTime() - 86400000), 后 = new Date(今.getTime() + 86400000);
 let 管: 人, 市管: 人, 下: 人, 销售: 人, 渠道id = "", 渠道乙 = "", 客户id = "";
 const 造人 = async (key: string, role: string, bizRole: string, managerId?: string): Promise<人> => {
@@ -51,7 +51,7 @@ beforeAll(async () => {
   渠道乙 = (await prisma.channel.create({ data: { name: "编造|1", attr: "公域引流", platform: "抖音", channelOwnerId: 市管.id } })).id;
   客户id = (await prisma.customer.create({ data: { name: "编造客户", phone: "13900000001", salesOwnerId: 销售.id, channelId: 渠道id } })).id;
   // 全是下级建、销售负责：市场管理看得到项目、看不到金额
-  const 建 = (name: string, o: Record<string, unknown>) => prisma.project.create({ data: { name, customerId: 客户id, ownerId: 销售.id, creatorId: 下.id, channelId: 渠道id, currency: "CNY", phase: "订单", node: "生产备货", ...o } as never });
+  const 建 = (name: string, o: Record<string, unknown>) => prisma.project.create({ data: { name, customerId: 客户id, ownerId: 销售.id, creatorId: 下.id, channelId: 渠道id, currency: "CNY", phase: "订单", node: "生产备货", createdAt: 今, ...o } as never });
   await 建("待核订单", { amount: 5000, amountPending: true });
   await 建("乙渠道待核", { amount: 70, amountPending: true, channelId: 渠道乙 });
   await 建("已核订单", { amount: 1000 });
