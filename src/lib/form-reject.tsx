@@ -28,21 +28,42 @@ export function 找字段(原因: string, 对照: 字段对照, 摆着?: (名: (
   return null;
 }
 
+/** 改动那包里有没有这一格：看键在不在，不看值——下拉清空时值就是 undefined，也算改了 */
+function 有这格(改了: unknown, 格: (string | number)[]): boolean {
+  let v = 改了;
+  for (const k of 格) {
+    if (typeof v !== "object" || v === null || !(k in v)) return false;
+    v = (v as Record<string | number, unknown>)[k];
+  }
+  return true;
+}
+
 export function useFormReject(form: 表, 对照: 字段对照) {
   const [总错, set总错] = useState<string | null>(null);
   const 落过 = useRef<string | null>(null);
   const 条 = useRef<HTMLDivElement>(null);
+  /** 上一次红字挂在哪一格：没挂规则的格再点保存时 antd 不会自己收，下一次落之前这里收 */
+  const 上一格 = useRef<(string | number)[] | null>(null);
 
-  const 清 = useCallback(() => {
+  /** 改了 = onValuesChange 给的那包：改到挂着红字的那一格就收它的红字（没挂规则的格 antd 不会自己收）；不给只收按钮上方那行 */
+  const 清 = useCallback((改了?: Record<string, unknown>) => {
+    const 格 = 上一格.current;
+    if (改了 && 格 && 有这格(改了, 格)) {
+      上一格.current = null;
+      form.setFields([{ name: 格, errors: [] }]);
+    }
     if (落过.current === null) return;
     落过.current = null;
     set总错(null);
-  }, []);
+  }, [form]);
 
-  const 落 = useCallback((原因: string | undefined | null) => {
+  /** 指定 = 表单自己认出来的那一格（如号码几行里的第几行，对照表写不出来）；不给就查对照表 */
+  const 落 = useCallback((原因: string | undefined | null, 指定?: (string | number)[] | null) => {
     if (!原因) return;
     落过.current = 原因;
-    const 名 = 找字段(原因, 对照, (n) => !!form.getFieldInstance(n));
+    if (上一格.current && form.getFieldInstance(上一格.current)) form.setFields([{ name: 上一格.current, errors: [] }]);
+    const 名 = 指定 && form.getFieldInstance(指定) ? 指定 : 找字段(原因, 对照, (n) => !!form.getFieldInstance(n));
+    上一格.current = 名;
     if (名) {
       set总错(null);
       form.setFields([{ name: 名, errors: [原因] }]);

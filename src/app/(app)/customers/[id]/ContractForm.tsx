@@ -18,6 +18,14 @@ import { StageTag } from "@/components/ui";
 import { 金额格式 } from "@/lib/money-input";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
+import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+
+/** 服务端拒绝对到哪一格：只认开头几个字；对不上的（疑似重复没录、没权限）写在按钮上方 */
+const 签约字段对照: 字段对照 = [
+  [/^签约金额/, ["amount"]],
+  [/^日期格式/, ["signedAt"]],
+  [/^不认识这个币种/, ["currency"]],
+];
 
 type 可收尾 = Awaited<ReturnType<typeof listContractLinks>>;
 
@@ -89,6 +97,7 @@ function Inner({
    */
   const 订单 = 外贸订单(b);
   const [form] = Form.useForm();
+  const 拒 = useFormReject(form, 签约字段对照);
   // DatePicker 不会把无效手输文本写入 Form；必须另存原文，不能把旧日期当成这次保存值。
   const 日期原文 = useRef<string | null>(null);
   const [日期框版本, set日期框版本] = useState(0);
@@ -167,7 +176,7 @@ function Inner({
 
   /**
    * 保存（原型 g.save）：保存中 / 已保存 / 没存上都在保存键里，不弹顶部提示。
-   * 回 { ok:false, error } = 没存上，原因浮在键上方；对勾放完（SaveButton 的 成了）才关框。
+   * 回 { ok:false, error } = 没存上，原因写在那一格下面或按钮上方（lib/form-reject）；对勾放完（SaveButton 的 成了）才关框。
    */
   const 存上了 = useRef(false);
   function 关或收尾() {
@@ -176,6 +185,12 @@ function Inner({
   }
   async function 提交(): Promise<{ ok: boolean; error?: string }> {
     if (saving) return { ok: false, error: "正在保存，请稍等" };
+    拒.清();
+    const r = await 存一次();
+    if (!r.ok && !是没填好话(r.error ?? "")) 拒.落(r.error);
+    return r;
+  }
+  async function 存一次(): Promise<{ ok: boolean; error?: string }> {
     setSaving(true);
     try {
       const res = await submit(false);
@@ -234,8 +249,9 @@ function Inner({
       title={订单 ? (editing ? "编辑订单" : 赢这一单 ? "转为订单" : "新建订单") : editing ? "编辑签约记录" : "登记签约"}
       onCancel={关或收尾}
       footer={[
+        拒.总错行,
         <Button key="取消" onClick={关或收尾}>取消</Button>,
-        <SaveButton key="存" 做={提交} 已保存={editing ? "已保存" : 订单 ? "订单已建好" : "签约已记录"} 没保存="没存上" 原因在别处={是没填好话} 成了={() => { if (存上了.current) onClose(true); }}>保存</SaveButton>,
+        <SaveButton key="存" 做={提交} 已保存={editing ? "已保存" : 订单 ? "订单已建好" : "签约已记录"} 没保存="没存上" 原因在别处={(因) => 拒.原因在别处(因) || 是没填好话(因)} 成了={() => { if (存上了.current) onClose(true); }}>保存</SaveButton>,
       ]}
       destroyOnHidden
     >
@@ -246,7 +262,7 @@ function Inner({
       <Form
         form={form}
         layout="vertical"
-        onValuesChange={守.改了}
+        onValuesChange={(改) => { 拒.清(改); 守.改了(); }}
         onInputCapture={e => {
           if (!(e.target instanceof HTMLInputElement) || e.target.id !== "signedAt") return;
           日期原文.current = e.target.value;
@@ -322,7 +338,7 @@ function Inner({
                 <div className="contract-links-t">{订单 ? "同时标为已转订单" : "同时标为赢单"}</div>
                 <Checkbox.Group
                   value={勾.赢单}
-                  onChange={(v) => { set勾({ ...勾, 赢单: v as string[] }); 带金额(v as string[]); }}
+                  onChange={(v) => { 拒.清(); set勾({ ...勾, 赢单: v as string[] }); 带金额(v as string[]); }}
                   options={可收.商机.map((o) => ({
                     value: o.id,
                     label: (
@@ -342,6 +358,7 @@ function Inner({
                 <Checkbox.Group
                   value={[...勾.完成计划, ...勾.完成待办]}
                   onChange={(v) => {
+                    拒.清();
                     const 选 = new Set(v as string[]);
                     set勾({ ...勾, 完成计划: 可收.计划.filter((x) => 选.has(x.id)).map((x) => x.id), 完成待办: 可收.待办.filter((x) => 选.has(x.id)).map((x) => x.id) });
                   }}
