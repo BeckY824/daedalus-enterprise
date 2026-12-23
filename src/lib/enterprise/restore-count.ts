@@ -38,8 +38,9 @@ export async function 重建公海时刻(tx: Pick<Prisma.TransactionClient, "cus
   if (!企业版() || !领取时刻) return undefined;
   const 记下的 = await 出公海前的入池时刻(tx, customerId, 领取时刻);
   if (记下的) return 记下的;
+  // 同上不写 entity（T-0992）：pool-restore 只有 pool/actions.ts 恢复有效客户 在写，entity 恒为 Customer
   const 恢复 = await tx.auditLog.findFirst({
-    where: { action: "pool-restore", entity: "Customer", at: { lte: 领取时刻 }, OR: [{ entityId: customerId }, { detail: { contains: customerId } }] },
+    where: { action: "pool-restore", at: { lte: 领取时刻 }, OR: [{ entityId: customerId }, { detail: { contains: customerId } }] },
     orderBy: { at: "desc" }, select: { at: true },
   });
   return 恢复?.at;

@@ -158,6 +158,7 @@ export async function 沟通挂潜客培育(
 
 /** 动过的判定里「没改过」的宽限：建项目那一笔里 createdAt、updatedAt 各取各的 now，差几毫秒 */
 const 没改过宽限毫秒 = 2000;
+const 一行 = { select: { projectId: true }, take: 1 } as const;
 
 /**
  * 撤销领取 / 分配时，出公海那一刻补的潜客培育项目还能不能整条删掉（P-撤销-01 按原样回滚）：
@@ -177,7 +178,9 @@ export async function 潜客培育动没动(
     select: {
       customerId: true, ownerId: true, creatorId: true, pooledAt: true, result: true, phase: true, node: true, createdAt: true, updatedAt: true, awaitAssignAt: true, deletedAt: true,
       entLeadVerify: { select: { projectId: true } },
-      _count: { select: { logs: true, followUps: true, members: true, blockers: true, entPayments: true, customerLinks: true, contactLinks: true, entLeadVerifyLogs: true } },
+      // 不写 _count：Prisma 会把 ProjectNodeLog 等整张表 GROUP BY 一遍再连，撤 100 位扫 100 遍（T-0992）。取一两行按 projectId 走索引，只为认有没有
+      logs: { select: { id: true }, take: 2 },
+      followUps: 一行, members: 一行, blockers: 一行, entPayments: 一行, customerLinks: 一行, contactLinks: 一行, entLeadVerifyLogs: 一行,
     },
   })));
   if (!p || p.deletedAt) return "不在了";
@@ -185,8 +188,7 @@ export async function 潜客培育动没动(
   if (p.pooledAt || p.result || p.awaitAssignAt || p.entLeadVerify) return "动过";
   // 隐藏潜客培育开着时暂不分配的补建项目落线索验证（first-node-db.ts），也算还在起点
   if (p.phase !== 第一个节点.phase || (p.node !== 第一个节点.node && p.node !== 验证起点节点)) return "动过";
-  const n = p._count;
-  if (n.logs !== 1 || n.followUps || n.members || n.blockers || n.entPayments || n.customerLinks || n.contactLinks || n.entLeadVerifyLogs) return "动过";
+  if (p.logs.length !== 1 || [p.followUps, p.members, p.blockers, p.entPayments, p.customerLinks, p.contactLinks, p.entLeadVerifyLogs].some((x) => x.length)) return "动过";
   if (p.updatedAt.getTime() - p.createdAt.getTime() > 没改过宽限毫秒) return "动过";
   // 附件挂在项目上（Attachment.projectId）：Project 上没有反向关联，另数
   if (await 看全部(() => 看已删(() => tx.attachment.count({ where: { projectId } })))) return "动过";
