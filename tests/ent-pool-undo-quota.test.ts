@@ -37,19 +37,20 @@ const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => mocks.谁在点.ru
 const 成 = <R extends { ok: boolean }>(r: R) => { if (!r.ok) throw new Error(JSON.stringify(r)); return r as Extract<R, { ok: true }>; };
 
 /** 客户公海里的客户（有进公海留痕）；有项目 = 名下一条公海项目；恢复 = 标过无效又恢复，分配要计数 */
-const 公海客户 = async ({ 恢复 = true, 有项目 = true } = {}) => {
+/** 无留痕 = 导入时就没负责人、直接进公海：只有公海那一行，没有 pool-release；分配方式 = 客户原来的分配方式 */
+const 公海客户 = async ({ 恢复 = true, 有项目 = true, 无留痕 = false, 分配方式 = null as string | null } = {}) => {
   号 += 1;
   const 占位 = await 无负责人占位Id(raw);
-  const at = new Date(Date.now() - 60_000);
-  const c = await raw.customer.create({ data: { name: `机密客户${号}`, phone: `1390000${String(号).padStart(4, "0")}`, salesOwnerId: 占位, bizLine: "外贸", addrCountry: "美国" } });
-  await raw.customerOwnerLog.create({ data: { customerId: c.id, userId: 市场.id, fromOwnerId: 市场.id, toOwnerId: 占位, kind: "pool-release", at } });
+  const at = new Date(Date.now() - (无留痕 ? 20 * 86_400_000 : 60_000));
+  const c = await raw.customer.create({ data: { name: `机密客户${号}`, phone: `1390000${String(号).padStart(4, "0")}`, salesOwnerId: 占位, bizLine: "外贸", addrCountry: "美国", assignWay: 分配方式 } });
+  if (!无留痕) await raw.customerOwnerLog.create({ data: { customerId: c.id, userId: 市场.id, fromOwnerId: 市场.id, toOwnerId: 占位, kind: "pool-release", at } });
   await raw.customerPool.create({ data: { customerId: c.id, reason: "手动", at } });
   const p = 有项目 ? (await raw.project.create({ data: { name: `项目${号}`, customerId: c.id, ownerId: "", creatorId: 市场.id, pooledAt: at, bizLine: "外贸" } })).id : "";
   if (恢复) {
     expect(await 以(总管, () => 标无效客户([c.id]))).toMatchObject({ ok: true, updated: 1 });
     expect(await 以(总管, () => 恢复有效客户([c.id]))).toMatchObject({ ok: true, updated: 1 });
   }
-  return { c: c.id, p };
+  return { c: c.id, p, at };
 };
 const 分客户 = async (cs: string[], 给 = 甲) => {
   const r = 成(await 以(总管, () => 分配公海(cs, 给.id)));
@@ -172,5 +173,47 @@ describe("撤销公海分配退回本月已分（T-0875）", () => {
     expect(await 本月已分(甲.id)).toBe(1);
     expect(await 撤()).toMatchObject({ ok: true, updated: 1 });
     expect([await 在公海(c), await 本月已分(甲.id)]).toEqual([true, 0]);
+  });
+
+  /** 分给甲 → 撤销 → 再分给同一人、再撤 → 分给别人，每次都计 1；最后满额照拦 */
+  const 反复分 = async (分: (给: 人) => Promise<() => Promise<unknown>>, 拦: (给: 人) => Promise<unknown>, 查撤后: () => Promise<void>) => {
+    for (const 给 of [甲, 甲, 乙]) {
+      const 撤 = await 分(给);
+      expect(await 本月已分(给.id)).toBe(1);
+      expect(await 撤()).toMatchObject({ ok: true, updated: 1 });
+      expect(await 本月已分(给.id)).toBe(0);
+      await 查撤后();
+    }
+    await raw.entLeadQuota.create({ data: { userId: 甲.id, quota: 1 } });
+    await raw.entLeadAssign.create({ data: { toUserId: 甲.id, byUserId: 总管.id, counted: true, month: 月份() } });
+    expect(JSON.stringify(await 拦(甲))).toContain("分满了");
+    expect(await 本月已分(甲.id)).toBe(1);
+  };
+  const 进公海于 = async (c: string) => (await raw.customerPool.findUniqueOrThrow({ where: { customerId: c } })).at;
+
+  it("没有进公海留痕（导入直接进公海）客户行：撤销后公海时刻不变，再分照计、满额照拦", async () => {
+    const { c, at } = await 公海客户({ 无留痕: true });
+    await 反复分((给) => 分客户([c], 给), (给) => 以(总管, () => 分配公海([c], 给.id)), async () => expect(await 进公海于(c)).toEqual(at));
+    expect(await 在公海(c)).toBe(true);
+  });
+
+  it("没有进公海留痕（导入直接进公海）项目行整包：撤销后公海时刻不变，再分照计、满额照拦", async () => {
+    const { c, p, at } = await 公海客户({ 无留痕: true });
+    await 反复分((给) => 分项目(p, 给), (给) => 以(总管, () => 分配公海项目([p], 给.id)), async () => expect(await 进公海于(c)).toEqual(at));
+    expect(await 在公海(c)).toBe(true);
+  });
+
+  it("没有进公海留痕、分配方式本来就是公海捞取（出公海不写历史，拿不到原时刻）：按最近一次恢复的时刻，再分照计", async () => {
+    const { c } = await 公海客户({ 无留痕: true, 分配方式: "公海捞取" });
+    const 恢复于 = (await raw.auditLog.findFirstOrThrow({ where: { action: "pool-restore" } })).at;
+    await 反复分((给) => 分客户([c], 给), (给) => 以(总管, () => 分配公海([c], 给.id)), async () => expect(await 进公海于(c)).toEqual(恢复于));
+  });
+
+  it("没有进公海留痕、没恢复过：撤销后公海时刻也不变，再分不计", async () => {
+    const { c, at } = await 公海客户({ 无留痕: true, 恢复: false });
+    expect(await (await 分客户([c]))()).toMatchObject({ ok: true, updated: 1 });
+    expect(await 进公海于(c)).toEqual(at);
+    await 分客户([c]);
+    expect(await 本月已分(甲.id)).toBe(0);
   });
 });
