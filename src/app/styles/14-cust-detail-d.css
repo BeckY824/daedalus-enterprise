@@ -318,7 +318,7 @@ button.proj-miss-chip { cursor: pointer; }
    放不下时右边的钮整组落到下一行，标题始终写全；落下去那行和标题左边对齐、标题和收起钮同一条线（T-0912，原来靠右又让着收起钮，悬在半中间）；
    放得下时照旧一行靠右 */
 :root:root:root .cd-side .proj-info > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; justify-content: space-between; padding-block: 2px; }
-:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-head-title { flex: 0 0 auto; line-height: 44px; max-width: 100%; overflow: visible; text-overflow: clip; }
+:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-head-title { flex: 0 0 auto; line-height: var(--hit-touch); max-width: 100%; overflow: visible; text-overflow: clip; }
 :root:root:root .cd-side .proj-info > .ant-card-head .ant-card-extra { margin-inline-start: 0; }
 :root:root:root .cd-side .proj-info > .ant-card-head .cd-card-acts > .ant-btn-text:first-child { margin-inline-start: -7px; } /* 字和标题对齐，不算钮自己的内边距 */
 /* M10-b 金额不截断：放不下在「 · 」处换行，每段数字不拆 */
