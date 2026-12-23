@@ -10,9 +10,10 @@ import { 读占位词, 存占位词, 存敷衍词 } from "@/lib/enterprise/tri-s
 import { 重算无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
+import { beijingDay } from "@/lib/business-clock";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 驻场暂缓没权限, type 暂缓结果 } from "@/lib/enterprise/tri-state-onsite";
+import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 暂缓概览, 驻场暂缓没权限, type 暂缓结果, type 驻场暂缓行 } from "@/lib/enterprise/tri-state-onsite";
 import type { 旧段 } from "@/lib/enterprise/tri-state-onsite-past";
 
 const 刷新 = (id: string) => {
@@ -101,30 +102,32 @@ async function 词表改了(me: { id: string; name: string }, 名: string, 旧: 
 
 /**
  * 驻场暂缓（E-671 / E-675）：设置页「客户回收」里给一位负责人暂停回收计时。权限、同一人只能一条、操作日志都在 lib/enterprise/tri-state-onsite.ts，
- * 这里只套登录、刷新，和只读被拦（切换视图、团队互看）的那一句
+ * 这里只套登录、带回最新几行，和只读被拦（切换视图、团队互看）的那一句。
+ * 不 revalidatePath（T-1005）：一写它，这次回包就得等设置整页重算完，页面随后 router.refresh 又取一次整页。改成带回卡片要的几行先摆上，
+ * 整页（含浏览器里存着的客户页）由 RecycleTab 办成后 router.refresh 一次更新
  */
-async function 暂缓接住(做: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<暂缓结果>): Promise<暂缓结果> {
+type 暂缓动作结果 = 暂缓结果 & { 概览?: 驻场暂缓行[] };
+async function 暂缓接住(做: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<暂缓结果>): Promise<暂缓动作结果> {
   const me = await requireUser();
   try {
     const r = await 做(me);
-    if (r.ok) {
-      revalidatePath("/settings");
-      revalidatePath("/customers");
-    }
-    return r;
+    if (!r.ok) return r;
+    // 已经办成了：这几行读不出来也照样回成功，等整页刷新带新的
+    const 概览 = await 读驻场暂缓().then((存) => 暂缓概览(存, beijingDay(new Date()))).catch(() => undefined);
+    return { ...r, 概览 };
   } catch (e) {
     if ((e as { code?: string } | null)?.code === "CRM_READONLY") return { ok: false, error: (e as Error).message };
     throw e;
   }
 }
-export async function 三态开驻场暂缓(userId: string, 起日: string): Promise<暂缓结果> {
+export async function 三态开驻场暂缓(userId: string, 起日: string): Promise<暂缓动作结果> {
   return 暂缓接住((me) => 开驻场暂缓(me, userId, 起日));
 }
 /**
  * 撤销（T-0857）：过了开始日的要带原因——「已回岗」= 今天起接着走；「填错了」= 整段当没设过，起日给页面上那一段的开始日。
  * 不带原因 = 当天开始的 / 还没开始的直接撤，服务端发现其实过了开始日（页面隔夜没刷新）就拒
  */
-export async function 三态撤驻场暂缓(userId: string, 原因?: "已回岗" | "填错了", 起日?: string, 已结束 = false, 旧?: 旧段): Promise<暂缓结果> {
+export async function 三态撤驻场暂缓(userId: string, 原因?: "已回岗" | "填错了", 起日?: string, 已结束 = false, 旧?: 旧段): Promise<暂缓动作结果> {
   return 暂缓接住(async (me) => {
     // 先判权限再判参数：没权限的人不管传什么都只回没权限
     if (!能改后台设置(me, await 权限组织())) return { ok: false, error: 驻场暂缓没权限 };
@@ -132,6 +135,6 @@ export async function 三态撤驻场暂缓(userId: string, 原因?: "已回岗"
     return 撤驻场暂缓(me, userId, new Date(), 原因 === "填错了" ? 起日 : undefined, 原因 === undefined, 已结束 === true, 旧 || undefined);
   });
 }
-export async function 三态续驻场暂缓(userId: string): Promise<暂缓结果> {
+export async function 三态续驻场暂缓(userId: string): Promise<暂缓动作结果> {
   return 暂缓接住((me) => 续驻场暂缓(me, userId));
 }
