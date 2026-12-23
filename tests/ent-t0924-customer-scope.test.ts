@@ -11,6 +11,7 @@ import { 统计起算key, 起算说明话 } from "@/lib/enterprise/stats-start-p
 import { TOOLS } from "@/lib/agent/tools";
 import type { ToolContext } from "@/lib/agent/tool-context";
 import { resetDb } from "./reset";
+import { 北京日期 } from "./helpers/beijing-date";
 
 const 现在 = new Date(1_700_013_600_000); // 2023-11 里的一刻
 const 我 = "t0924_me", 他 = "t0924_other";
@@ -87,7 +88,7 @@ it("名下 0 位、这段时间 0 位：照样只算自己的，rows 写 0、照
 
 it("设了数据核算起始时间、名下算出 0 位：答话带上从哪天起算；没设的不带", async () => {
   await prisma.customer.updateMany({ where: { salesOwnerId: 我 }, data: { createdAt: new Date(现在.getTime() - 90 * 86_400_000) } });
-  const 日 = new Date(现在.getTime() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const 日 = 北京日期(-30);
   await setSetting(统计起算key, 日);
   invalidateSettingsCache(); 忘掉企业版范围();
   const 查 = async (条件?: unknown[]) => (await 跑("query_records", { 表: "客户", 只计数: true, ...(条件 ? { 条件 } : {}) }, "我名下有多少客户")).data;

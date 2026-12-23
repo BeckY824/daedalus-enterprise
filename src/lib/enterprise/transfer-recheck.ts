@@ -8,12 +8,24 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
+import { defaultClient } from "@/lib/prisma";
+import { 企业版 } from "./switch";
+import { 公海先领话 } from "./follow-perm";
 import { 交接中的客户, 读ids } from "./handover-db";
 import { 等确认的申请移交, type 等确认的申请 } from "./handover-void";
 
 export const 刚进公海没转话 = "有客户刚被放进公海了，这一批都没转，请刷新后重来";
 export const 刚换人没转话 = "有客户刚被别人转走了，这一批都没转，请刷新后重来";
 export const 刚发起移交没转话 = "有客户刚发起了移交（等接手人确认），这一批都没转，请刷新后重来";
+
+/**
+ * 企业版公海里的客户不走转让（P-公海-04）：先领取或分配，不然客户有了负责人却还在公海，原负责人回避失效。
+ * 一批里混着公海客户整批拒，同 虚线只读挡、转让挡
+ */
+export async function 公海挡(ids: string[], db: Pick<Prisma.TransactionClient, "customerPool"> = defaultClient): Promise<string | null> {
+  if (!企业版()) return null;
+  return (await 看全部(() => db.customerPool.count({ where: { customerId: { in: ids } } }))) ? 公海先领话 : null;
+}
 
 /** 挂待确认的移交之前：们 = 判权限之前读到的（各归谁）。有进了公海的、换了负责人的、不在了的，整批不挂。只多一句查询 */
 async function 挂移交前复核(tx: Prisma.TransactionClient, 们: readonly { id: string; salesOwnerId: string }[]): Promise<void> {

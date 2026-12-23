@@ -19,7 +19,7 @@ import { 改项目下一步时间 } from "../../projects/actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表, 清看不到项目的金额 } from "./project-zone";
-import { 金额遮的项目ids } from "@/lib/project/amount-mask";
+import { 能看钱的页签ids } from "./tab-money";
 import { 客户页可看项目 } from "./history-data"; import { 历史入口摘要 } from "./history-pool-line";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
@@ -97,12 +97,6 @@ import OutOfCoachScope from "../../projects/[id]/OutOfCoachScope";
 import { 客户在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
 
 export const dynamic = "force-dynamic";
-
-/** 客户页项目行带不带金额：页签里的项目，去掉 E-1266 遮金额的（公海里的、下级建别人负责的） */
-async function 能看钱的页签ids(me: { id: string }, ids: string[]): Promise<Set<string>> {
-  const 遮 = await 金额遮的项目ids(me, ids);
-  return new Set(ids.filter((id) => !遮.has(id)));
-}
 
 export default async function CustomerDetailPage({
   params,

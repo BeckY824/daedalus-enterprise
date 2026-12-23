@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransiti
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Segmented, Space, Button, Tag } from "antd";
-import { PlusOutlined, ArrowLeftOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { PageHead, RowLink, UserCell } from "@/components/ui";
 import EmptyState from "@/components/EmptyState";
 import { fmtDateTime } from "@/lib/utils";
@@ -16,7 +16,8 @@ import type { 轻行 as 轻列表行 } from "@/lib/plans-page";
 import { 类型对方式 } from "@/lib/follow-method";
 import { 解轻, type 紧轻 } from "@/lib/plans-light";
 import { toggleTask, completePlan, deletePlan, deleteTask } from "../../customers/[id]/actions";
-import TaskForm from "../../customers/[id]/TaskForm"; import { WhyOff } from "@/components/SchemeC";
+import TaskForm from "../../customers/[id]/TaskForm";
+import NewPlanButton from "./NewPlanButton";
 import InlineConfirm from "@/components/InlineConfirm";
 import PlanForm from "../../customers/[id]/PlanForm";
 import { 截止说法 } from "@/lib/deadline";
@@ -442,7 +443,7 @@ export default function PlansView({
       {嵌入 ? (
         <div className="plans-embed-bar">
           <span className="plans-embed-sub">{`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}</span>
-          {!只能看 && <WhyOff why={新建挡话}><Button type="primary" size="small" icon={<PlusOutlined />} disabled={!!新建挡话} onClick={() => set新建开着(true)}>新建计划</Button></WhyOff>}
+          {!只能看 && <NewPlanButton 小 挡话={新建挡话} onClick={() => set新建开着(true)} />}
         </div>
       ) : (
         <>
@@ -450,15 +451,7 @@ export default function PlansView({
           <PageHead
             title="跟进计划"
             subtitle={`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}
-            extra={
-              只能看 ? undefined : (
-                <Space>
-                  <WhyOff why={新建挡话}><Button type="primary" icon={<PlusOutlined />} disabled={!!新建挡话} onClick={() => set新建开着(true)}>
-                    新建计划
-                  </Button></WhyOff>
-                </Space>
-              )
-            }
+            extra={只能看 ? undefined : <Space><NewPlanButton 挡话={新建挡话} onClick={() => set新建开着(true)} /></Space>}
           />
         </>
       )}

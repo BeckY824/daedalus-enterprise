@@ -22,6 +22,7 @@ import { 试跑 } from "@/lib/enterprise-import/report";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体, 原始记录 } from "@/lib/enterprise-import/types";
 
+const 固定此刻 = 1_700_013_600_000; // 注入的时钟，服务端代码读的也是它
 const 我 = { id: "tester-id", name: "测试员" };
 const 客户 = (id: string, 名称: string, 电话: string, 负责人: string, 备注 = ""): 原始记录 => ({ 实体: "customer", 外部ID: id, 字段: { 客户名称: 名称, 手机号码: 电话, 客户负责人: 负责人, 备注 } });
 const 一号 = (负责人: string, 备注 = "") => 客户("fs-1", "杭州云帆科技有限公司", "13800000001", 负责人, 备注);
@@ -44,7 +45,8 @@ const 同步 = async () => {
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
-  起 = Date.now();
+  vi.useFakeTimers({ toFake: ["Date"], now: 固定此刻 });
+  起 = 固定此刻;
   次 = 0;
   await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
   for (const [email, name] of [["zw@x", "张伟"], ["ln@x", "李娜"], ["wq@x", "王强"]]) {
@@ -57,7 +59,7 @@ beforeEach(async () => {
   expect((await 写一批(批次Id, 我)).完了).toBe(true);
   vi.stubEnv("CRM_ENTERPRISE", "1");
 });
-afterEach(() => { 换适配器("feishu", null); vi.unstubAllEnvs(); });
+afterEach(() => { 换适配器("feishu", null); vi.unstubAllEnvs(); vi.useRealTimers(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("撤回导入换的负责人", () => {

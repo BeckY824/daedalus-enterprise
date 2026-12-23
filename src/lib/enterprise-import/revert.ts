@@ -22,7 +22,9 @@ import { recordAudit, type Actor } from "../audit";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
 import { 外贸键 } from "../customer-extra";
-import { 锁定名们, 读现值, 改, 换负责人碰上移交, 引用键, 摘联系人号, 记客户号, 记联系人号, 沟通没对上项目话, 读换人带走, 换人带走键, 撤回补的子表号, 恢复补的子表号, type 改的批 } from "./apply";
+import { 锁定名们, 读现值, 改, 引用键, 摘联系人号, 记客户号, 记联系人号, 沟通没对上项目话, 读换人带走, 换人带走键, 撤回补的子表号, 恢复补的子表号, type 改的批 } from "./apply";
+import { 换负责人碰上移交 } from "./owner-blocks";
+import { 对照数据, 对照没动, 退对照 } from "./revert-ref";
 import { 带过来对不上 } from "../carry-over-db";
 import { 规, type 值表 } from "./values";
 import { 导入业务拒绝, 核对表批次话 } from "./refuse";
@@ -342,20 +344,6 @@ export async function 重算最近跟进(tx: Tx, 客户们: Set<string>): Promis
     await tx.$executeRawUnsafe(`UPDATE "Customer" SET lastFollowAt = (SELECT MAX(occurredAt) FROM "FollowUp" WHERE customerId = ? AND "deletedAt" IS NULL AND ${不是同号留痕SQL()}) WHERE id = ?`, id, id);
   }
   await 清历史隐藏标记(tx, [...客户们]);
-}
-
-const 对照数据 = (r: 引用行) => ({ targetId: r.targetId, fingerprint: r.fingerprint, written: r.written, raw: r.raw, batchId: r.batchId });
-
-/** 恢复前：对照行还是撤回时退回去的那一份（撤回之后没再同步、没再处理冲突）；当时没有的现在也得没有 */
-function 对照没动(现: 引用行 | null, 原: 引用行 | null): boolean {
-  if (!原) return !现;
-  return !!现 && 现.fingerprint === 原.fingerprint && 现.batchId === 原.batchId && 现.targetId === 原.targetId;
-}
-
-/** 撤回时对照行退回去：写之前有的退回那一份，没有的删掉 */
-async function 退对照(tx: Tx, ref: 引用行, 原对照: 引用行 | null): Promise<void> {
-  if (原对照) await tx.entExternalRef.update({ where: { id: ref.id }, data: 对照数据(原对照) });
-  else await tx.entExternalRef.delete({ where: { id: ref.id } });
 }
 
 const 叫法 = (kind: string) => (kind === "sync" ? "同步" : kind === "resolve" ? "冲突处理" : "导入");

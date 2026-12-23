@@ -11,6 +11,7 @@ import { 能恢复, 能领公海, 只读角色, 只读话of, 没设业务角色,
 import { 公海别线的, 公海领取按线拦 } from "./pool-line-guard";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 没在推的话, type 可记沟通项目们 } from "@/lib/project/follow-needs-project";
+import { 项目在公海 } from "@/lib/project/pool-cond";
 import { 拦原负责人 } from "./pool-rules";
 
 /** 这个人领这位公海客户会不会按业务线被拦：和领取时同一处判（公海领取按线拦；开关关着、没设线、判不出线 = 不拦），只要是否，不带出客户名 */
@@ -53,6 +54,6 @@ export async function 记沟通卡没项目话(me: 谁, customerId: string, 们:
 /** 这位客户在公海的项目是不是全会被「公海按业务线」拦下（同 公海领取按线拦；开关关着 = 不拦） */
 async function 公海项目全是别线(me: 谁, customerId: string): Promise<boolean> {
   if (!(await 公海按线开着())) return false;
-  const 海 = (await 看全部(() => prisma.project.findMany({ where: { customerId, pooledAt: { not: null } }, select: { id: true, result: true }, take: 200 }))).filter((p) => !p.result);
+  const 海 = (await 看全部(() => prisma.project.findMany({ where: { customerId, ...项目在公海 }, select: { id: true, result: true }, take: 200 }))).filter((p) => !p.result);
   return 海.length > 0 && (await 公海别线的(prisma, me, await 权限组织(), { 项目: 海.map((p) => p.id) })).项目.length === 海.length;
 }

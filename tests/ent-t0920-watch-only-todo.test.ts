@@ -1,7 +1,7 @@
 /**
  * T-0920：设了「只看某人」的人只能看、不能写，自己是项目负责人的客户上也建不了待办（原来 负责人能改of 没认「只看某人」，漏过去了）。
  * 每个建待办的服务端入口各走一遍：待办卡、记沟通顺手建、排计划；没设的销售照旧能建；勾自己名下的照旧（本人勾完成挡）。
- * 真库、真组织架构；时间用 Date.now() 加偏移，不写死日期。
+ * 真库、真组织架构；时间用注入的固定时钟加偏移，不写死日期。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import fs from "node:fs";
@@ -36,11 +36,12 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { AI写不了 } from "@/lib/agent/run";
 import { saveTask, savePlan, saveFollowUp, toggleTask } from "@/app/(app)/customers/[id]/actions";
 
+const 固定此刻 = 1_700_013_600_000; // 注入的时钟，服务端代码读的也是它
 const 只看 = "t0920_watch";
 const 目标 = "t0920_target";
 const 别人 = "t0920_other";
 let 客: string, 自己客: string, 公海客: string;
-const 后天 = () => new Date(Date.now() + 2 * 864e5).toISOString();
+const 后天 = () => new Date(固定此刻 + 2 * 864e5).toISOString();
 const 以 = <T,>(id: string, fn: () => Promise<T>): Promise<T> => {
   mocks.user = { id, name: id, email: `${id}@x.com`, role: "SALES", title: "", avatar: null };
   忘掉企业版范围();
@@ -52,9 +53,10 @@ const 设只看 = async (开: boolean) => {
   (await import("@/lib/settings")).invalidateSettingsCache();
   忘掉企业版范围();
 };
-const 沟通 = (customerId: string) => ({ customerId, type: "PHONE", title: "", content: "和客户聊了报价和交期安排", status: "已完成", occurredAt: new Date().toISOString() }) as unknown as Parameters<typeof saveFollowUp>[0];
+const 沟通 = (customerId: string) => ({ customerId, type: "PHONE", title: "", content: "和客户聊了报价和交期安排", status: "已完成", occurredAt: new Date(固定此刻).toISOString() }) as unknown as Parameters<typeof saveFollowUp>[0];
 
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ["Date"], now: 固定此刻 });
   process.env.CRM_ENTERPRISE = "1";
   delete process.env.DESKTOP_LOCAL;
   for (const id of [只看, 目标, 别人]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES" } });
@@ -68,6 +70,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => { process.env.CRM_ENTERPRISE = "1"; await 设只看(true); });
 afterAll(async () => {
+  vi.useRealTimers();
   delete process.env.CRM_ENTERPRISE;
   忘掉企业版范围();
   await raw.$disconnect();

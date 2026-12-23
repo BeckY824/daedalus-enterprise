@@ -988,8 +988,9 @@ export async function 联系人号码先查(号码们: { kind: string; value: st
 export async function saveContact(input: 联系人字段 & { id?: string; customerId: string; isPrimary: boolean; 版本?: string | null; 企业?: 企业联系人资料 | null }) {
   try {
     const me = await requireUser();
+    const 是企业版 = 企业版();
   // 名字只有空格不收（第二轮 r2-data：原来存出一条没有名字的）；企业版 11-17 起姓名和联系方式至少一项（联系人姓名问题）
-  const 名问题 = 联系人姓名问题(企业版(), input.name, [...(input.企业?.号码们 ?? []).map((r) => r?.value), input.phone, input.email, input.wechat]);
+  const 名问题 = 联系人姓名问题(是企业版, input.name, [...(input.企业?.号码们 ?? []).map((r) => r?.value), input.phone, input.email, input.wechat]);
   if (名问题) return { ok: false as const, error: 名问题 };
     const 原 = input.id
       ? await prisma.contact.findUnique({
@@ -1002,7 +1003,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
       企业版：挂的那位客户（编辑看主客户）要看得到、且不是只读的（项目组员、虚线上级、市场相关）。
       原来新建一路不判客户可见：随便拿一个看不到的客户 id 也建得进去（11-12 查实）。只负责项目的人另走受限详情的专门动作
     */
-    if (企业版()) {
+    if (是企业版) {
       const 挂的 = 原 ? 原.customerId : input.customerId;
       const 客 = typeof 挂的 === "string" && 挂的
         ? await prisma.customer.findUnique({ where: { id: 挂的 }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } })
@@ -1021,11 +1022,11 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
       企业版联系人挂多位客户（2026-10-29 P13 第 1 条）：编辑不换主客户——从挂靠的那位客户页上编辑时，交上来的 customerId 是那一位，
       主客户和「主要联系人」照原样（主要联系人说的是主客户那边的）。换主客户走 换主客户（contact-link-actions.ts）
     */
-    const 从挂靠编辑 = 企业版() && !!原 && 原.customerId !== input.customerId;
+    const 从挂靠编辑 = 是企业版 && !!原 && 原.customerId !== input.customerId;
     const 主客户 = 从挂靠编辑 && 原 ? 原.customerId : input.customerId;
     const 主要 = 从挂靠编辑 && 原 ? 原.isPrimary : input.isPrimary;
     // 企业版新几格和号码几行：事务外先验（号码类型要读字典）
-    const 企 = 企业版() && input.企业 ? 规整企业联系人(input.企业) : null;
+    const 企 = 是企业版 && input.企业 ? 规整企业联系人(input.企业) : null;
     if (企 && !企.ok) return 企;
     /*
       打了码给人看的号（共享试用区、字段权限里电话「看不到」的角色）原样交回来：认回原号再验（同 联系人电话 的 认回打码号）。
@@ -1034,7 +1035,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
     const 原号们 = [...(原?.contactMethods ?? []), ...(原?.phone ? [{ kind: "phone", value: 原.phone }] : [])];
     let 打码对不上 = false;
     const 用过 = new Map<string, number>();
-    const 交的号们 = 企业版() && input.企业 && Array.isArray(input.企业.号码们)
+    const 交的号们 = 是企业版 && input.企业 && Array.isArray(input.企业.号码们)
       ? input.企业.号码们.map((r) => {
           if (!(r && typeof r.value === "string" && r.value.includes("*"))) return r;
           const 认 = 认回其一(r.value, r.kind, 原号们, 用过);
@@ -1056,7 +1057,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
     const 老键 = (kind: string, v: string | null | undefined) => (v ? (kind === "phone" ? 号键(v) : v.trim().toLowerCase()) : "");
     const 查的行们 = 号
       ? 号.行们
-      : 企业版()
+      : 是企业版
         ? ([["phone", 电话.phone], ["email", input.email], ["wechat", input.wechat]] as const)
             .map(([kind, v]) => ({ kind, value: (v ?? "").trim(), numberKey: 老键(kind, v) }))
             .filter((x) => x.numberKey)
@@ -1071,7 +1072,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
         return { ok: false as const, error: 联系人撞号话(撞了, (k) => 种类叫法(表, k), 主客户, !input.id), 撞了 };
       }
       // 在用的没撞、回收站里撞了（审核 11-18 新建入口 P2-6，P-删-08，同建档入口）：拦下给捞回
-      const 回收站 = 企业版() ? await 联系人回收站撞(prisma, 新的) : null;
+      const 回收站 = 是企业版 ? await 联系人回收站撞(prisma, 新的) : null;
       if (回收站) return { ok: false as const, error: 联系人回收站撞话, 回收站 };
     }
     const data = { ...规整(input), phone: 电话.phone, ...(企?.ok ? 企.data : {}), isPrimary: 主要, customerId: 主客户 };
@@ -1084,9 +1085,9 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
       // 企业版记下谁建的（迁移 135）：受限客户详情里只负责项目的人只能改自己建的
       // 贡献人（P-挂靠-03）：首次录入的账号，只在新建时写，编辑不碰
       const savedId = input.id ?? (await tx.contact.create({ data: { ...data, createdById: me.id } })).id;
-      if (企业版()) await 事务里再查(tx, 新的, 读我, savedId, 主客户); // 上面那句已经拿到写锁，撞了整笔回滚
+      if (是企业版) await 事务里再查(tx, 新的, 读我, savedId, 主客户); // 上面那句已经拿到写锁，撞了整笔回滚
       // 企业版：新建的联系人在主客户上记一行挂靠（客户页的联系人卡片、联系人页都按挂靠表 + 主客户列出来）
-      if (!input.id && 企业版()) await tx.contactCustomer.create({ data: { contactId: savedId, customerId: 主客户 } });
+      if (!input.id && 是企业版) await tx.contactCustomer.create({ data: { contactId: savedId, customerId: 主客户 } });
       /*
         企业版交了号码几行：整组换掉，第一个手机 / 邮箱 / 微信写回联系人老三格（列表、查重、导出、老版本还读这三格）。
         老三格按号码几行算，表单上的 phone / email / wechat 这时不看
