@@ -6,7 +6,7 @@
  */
 import { 自己负责的项目 } from "@/lib/enterprise/own-project-follow";
 import { 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 额度话 } from "@/lib/enterprise/release-cap"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
+import { 额度话 } from "@/lib/enterprise/release-cap"; import { 单条退回预告 } from "@/lib/enterprise/return-judge"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
@@ -864,19 +864,19 @@ export async function 终止项目进程(projectId: string, 附?: { categoryId?:
   } catch (e) { return 不在了(e); }
 }
 
-/** E-612：放回前预告今天会不会挂待上级审批（项目详情的放回框用）；取数在 customers/pool-actions */
-export async function 项目放回额度预告() {
-  return (await import("../customers/pool-actions")).放回额度预告(1);
+/** E-612：放回前预告今天会不会挂待上级审批（项目详情的放回框用）；取数在 return-judge.ts。带项目 id 再看要不要先选线索判断、能选哪几项（T-0895） */
+export async function 项目放回额度预告(projectId?: string) {
+  return 单条退回预告(await requireUser(), projectId);
 }
 
-/** 负责人把项目放回项目公海（线索 / 商机阶段） */
-export async function 放回项目公海(projectId: string, 原因?: string | null) {
+/** 负责人把项目放回项目公海（线索 / 商机阶段）。线索判断：开关「退回前判断」开着、停在线索阶段的必带（T-0895），「无效」不收、走判无效 */
+export async function 放回项目公海(projectId: string, 原因?: string | null, 线索判断?: unknown) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     // E-628 四 / E-615 一：放回前读下原负责人（放回后负责人清空），放回后留代放回 / 2 分钟内放回的痕；只标不拦
     const 原负责人 = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, customerId: true, name: true } })).catch(() => null);
-    const r = await 放回公海(me, projectId, 原因);
+    const r = await 放回公海(me, projectId, 原因, { 判断: { 值: 线索判断 } });
     // E-612：今天已超 20 条，挂了待直属上级审批，项目还在他名下、什么都没动
     if (r.ok && "待审批" in r) return { ok: false as const, error: 额度话.项目已提交, 待审批: true as const };
     if (r.ok && 原负责人) {
@@ -888,7 +888,7 @@ export async function 放回项目公海(projectId: string, 原因?: string | nu
       // 放回之后他自己看不到这个项目了（原负责人回避，11-03），留痕要的名字绕开限定读
       const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, pooledAt: true, customer: { select: { pool: { select: { at: true } } } } } }));
       const 选了 = 企业版() && typeof 原因 === "string" && 原因.trim() ? 原因.trim() : null;
-      await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${p?.name ?? ""}」放回线索公海${选了 ? `（${选了}）` : ""}`, ...(选了 ? { detail: { 回收原因: 选了 } } : {}) });
+      await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${p?.name ?? ""}」放回线索公海${选了 ? `（${选了}）` : ""}`, ...(选了 || "线索判断" in r ? { detail: { ...(选了 ? { 回收原因: 选了 } : {}), ...("线索判断" in r ? { 线索判断: r.线索判断 } : {}) } } : {}) });
       刷新项目(projectId, p?.customerId);
       // P-公海-03：别人放的，告诉原负责人一声（自己放自己的不发）
       await 项目放回公海通知(me, projectId, 选了);

@@ -572,8 +572,8 @@ export default function CustomersView({
   /**
    * 退回公海在后果框里做（原型 cu.return）：没退成、一位都没退的，原因写在框里、框不关；退了的走 公海提示（撤销条）
    */
-  async function 退回做(ids: string[], 原因?: string | null) {
-    const res = await 放进公海(ids, 原因);
+  async function 退回做(ids: string[], 原因?: string | null, 线索判断?: string) {
+    const res = await (线索判断 ? 放进公海(ids, 原因, 线索判断) : 放进公海(ids, 原因));
     if (!res.ok) return res;
     // E-612：限额时期（上限设为正数时）全超出今日上限、都挂了待审批：不是没退成，框关、提示条说清（线索仍在自己名下，没有撤销可点）
     if (!res.updated && res.待审批) {
@@ -1733,7 +1733,7 @@ export default function CustomersView({
                     // 退回这件事在框里做：没退成原因写在框里；退了 → 清勾、撤销条（6 秒）
                     // 家数提示只数能退的行（已在公海、自己放不了的服务端会跳过，不算进「将把 N 家」）
                     const 能退数 = 选中行.filter((r) => !r.pool && !放不了.has(r.id)).length;
-                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因) => 退回做(ids, 原因), 能退数);
+                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因, 线索判断) => 退回做(ids, 原因, 线索判断), 能退数, ids);
                     if (问) 清空();
                     return;
                   }

@@ -19,7 +19,7 @@ const 桩: Plugin = { name: "cust-list-confirm", setup(b) {
   stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids,因)=>{(window.__调??=[]).push(['放',ids,因]);return{ok:true,updated:ids.length,unchanged:0}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>['联系不上','预算不足','其他'];`);
+  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(...a)=>{(window.__调??=[]).push(['放',...a]);return window.__放回??{ok:true,updated:a[0].length,unchanged:0}},放回额度预告=async(n,ids)=>{(window.__问??=[]).push(ids);return{已用:0,会挂起:0,审批人:null,...(window.__预告?{线索判断:window.__预告}:{})}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>['联系不上','预算不足','其他'];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   stub(/^\.\/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>({channels:[],建档:null});", "async()=>null"));
@@ -123,6 +123,53 @@ it("勾 11 家：取消不执行，确认才退", async () => {
     expect(await 框量(page, /^退回公海$/)).toEqual(好);
     await 框(page).getByRole("button", { name: "退回公海" }).click();
     await expect.poll(async () => ((await 调(page))[0] ?? [])[1]).toHaveLength(11);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+const 预告 = { 线索: 3, 选项: ["有效但不想跟", "需培育"] };
+it("T-0853 退多位、名下有线索：只多一问，没选确认键点不了；选了带给服务端一次；被拒原因写在框里不关框；390 宽放得下", async () => {
+  const { page, errors } = await 开(列表包, 1280, "tr.ant-table-row");
+  try {
+    await page.evaluate((预) => { Reflect.set(window, "__预告", 预); Reflect.set(window, "__放回", { ok: false, error: "线索变了，重新点一次" }); }, 预告);
+    await 勾n(page, 11);
+    await 批量钮(page, /退回公海/).click();
+    await expect.poll(() => 框(page).innerText()).toContain("名下有 3 条线索一起进公海");
+    expect(await page.evaluate(() => (Reflect.get(window, "__问") as string[][]).map((x) => x.length)), "一批只问一次").toEqual([11]);
+    expect(await 框(page).getByRole("radiogroup", { name: /线索判断/ }).count()).toBe(1);
+    expect(await 框(page).getByRole("radio", { name: "无效" }).count()).toBe(0);
+    const 确认 = 框(page).getByRole("button", { name: /^退回公海$/ });
+    await 框(page).getByRole("radio", { name: "联系不上" }).click();
+    expect(await 确认.isDisabled(), "没选线索判断").toBe(true);
+    await 框(page).getByRole("radio", { name: "需培育" }).click();
+    expect(await 确认.isDisabled()).toBe(false);
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await 框量(page, /^退回公海$/)).toEqual(好);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/T-0853-390.png` });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/T-0853-1280.png` });
+    await 确认.click();
+    await expect.poll(() => 框(page).getByRole("alert").innerText()).toContain("线索变了");
+    await page.evaluate(() => Reflect.deleteProperty(window, "__放回"));
+    await 确认.click();
+    await expect.poll(() => 框(page).isVisible()).toBe(false);
+    const 放 = await 调(page);
+    expect(放).toHaveLength(2);
+    expect(放[1].slice(2)).toEqual(["联系不上", "需培育"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("T-0853 不用问（开关关着 / 名下没线索）：框里没有线索判断，交上去的和原来一样只有客户和原因", async () => {
+  const { page, errors } = await 开(列表包, 1280, "tr.ant-table-row");
+  try {
+    await 勾n(page, 2);
+    await 批量钮(page, /退回公海/).click();
+    await 框(page).getByRole("radio", { name: "联系不上" }).click();
+    expect(await 框(page).innerText()).not.toContain("线索判断");
+    await 框(page).getByRole("button", { name: "退回公海" }).click();
+    await expect.poll(async () => (await 调(page)).length).toBe(1);
+    expect((await 调(page))[0]).toEqual(["放", ["c1", "c2"], "联系不上"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

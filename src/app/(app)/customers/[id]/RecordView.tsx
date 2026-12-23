@@ -87,7 +87,7 @@ import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import { toggleTask, deleteTask, deleteFollowUp, completePlan, saveFollowUp, 撤销记一笔 } from "./actions";
 import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";
-import { usePoolReturnConfirm, 额度后果条 } from "../usePoolReturnConfirm";
+import { usePoolReturnConfirm, 退回预告 } from "../usePoolReturnConfirm";
 import { 历史负责人们, 换负责人一句 } from "@/lib/owner-log";
 import { 导入原备注提示of } from "@/lib/enterprise/import-remark-hint";
 import { useWidth } from "@/lib/roster";
@@ -811,8 +811,8 @@ export default function RecordView({
    * 没成原因写在框里不关框。成了回列表（原负责人放进去后自己就看不到这位了，11-03），顶部撤销条跟着到列表、8 秒内可撤
    */
   async function 企业退回公海() {
-    let 选项: string[] = [];
-    try { 选项 = await 退回原因选项(); } catch { 选项 = []; }
+    const 选项 = await 退回原因选项().catch((): string[] => []);
+    const 预 = await 退回预告(1, [customer.id]);
     let 结果: Awaited<ReturnType<typeof 放进公海>> | null = null;
     const 成了 = await 问后果({
       题: `把「${叫这位}」退回公海`,
@@ -820,12 +820,12 @@ export default function RecordView({
         { 标: "一起退", 话: "名下联系人、项目一起进公海，同事领了客户就一起归他", 级: "警" },
         { 标: "看不到", 话: "你不能再领回来，也看不到它了", 级: "危" },
         { 标: "能撤销", 话: "8 秒内可以撤销" },
-        ...(await 额度后果条(1)),
+        ...预.后果,
       ],
       ...(选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
-      是: "退回公海",
-      做: async (原因) => {
-        const r = await 放进公海([customer.id], 原因 ?? null);
+      ...预.框, 是: "退回公海",
+      做: async (原因, _凭证, 线索判断) => {
+        const r = await (线索判断 ? 放进公海([customer.id], 原因 ?? null, 线索判断) : 放进公海([customer.id], 原因 ?? null));
         if (!r.ok) return r;
         if (!r.updated && !r.待审批) return { ok: false, error: "已经在公海里了，刷新看看" };
         结果 = r;

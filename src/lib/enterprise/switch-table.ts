@@ -16,7 +16,7 @@ export const 改的人 = "总管理（系统管理员）";
 export const 只有总管理能改 = "只有总管理能改";
 
 export type 开关键 =
-  | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours" | "weekend_clock" | "share_confirm"
+  | "org_scope" | "field_perm" | "lead_assign" | "no_quota" | "reply_overdue" | "lead_giveup" | "market_review" | "block_meaningless" | "quiet_hours" | "weekend_clock" | "share_confirm" | "return_judge"
   | "node_advance" | "first_two" | "push_perm" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
@@ -179,6 +179,12 @@ export const 开关表: readonly 开关定义[] = [
     影响: "全员的客户（市场成员名下的不计时）", when: "打开当下就计时，几分钟内建好状态，当天就发提醒", 默认: false,
     危: "打开当下就给全部客户计时，几分钟内建好沉睡 / 即将回收状态，当天就发提醒",
     off: "关掉后不再按客户计时，不再发沉睡、即将回收的提醒，到期的客户也不会自动进公海" },
+
+  { k: "return_judge", g: "pool", 名: "线索退回公海前先做线索判断", tab: "org", 找: "组织规则", 位: "组织架构 → 组织规则", alias: "退回公海 放回公海 线索判断 有效但不想跟 需培育 整位退回 批量退回 单条退回 项目退回公海",
+    what: "开着：把整位客户退回公海，名下有线索会一起进公海的，要先选「有效但不想跟」或「需培育」；一次退多位也只问一次，记到每条线索的验证记录里。名下没有线索的、只有「仅记录用」项目的不问，系统自动回收、从冷项目三选一放回的不问。单条线索点「项目退回公海」也要先选，多一项「无效」（选它转去判无效，不进公海）。",
+    影响: "能把客户、线索退回公海的人（负责人、直属上级、总管理、系统管理员）", when: "立即，只管打开以后的退回", 默认: false,
+    off: "关掉以后退回整位客户、退回单条线索都不再问线索判断；以前记下的判断留着",
+    开后果: "打开后，名下有线索的客户不选判断就退不了，单个退和批量退都一样；单条线索也一样；已经挂着等上级审批的退回申请不受影响。" },
 
   { k: "pool_by_line", g: "pool", 名: "公海按业务线", alias: "公海 业务线 内贸 外贸 别线 搜索 只给名字 跨线",
     what: "开着：别线公海客户在全局搜索里只显示客户名，联系人名、职位、号码都不显示；首页 AI 找人、查客户、查记录同样只给客户名；别线公海客户详情页只读、只给名。本人负责、项目组员、本线、判不出线的照旧显示。关着时和现在完全一样。",

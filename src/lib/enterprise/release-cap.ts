@@ -18,7 +18,9 @@ import { 直属上级of, 是系统管理员of, type 组织 } from "./org-core";
 import { 是系统管理员, type 谁 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 import { notify } from "./notify";
+import { 权限组织 } from "./org";
 import { getSetting } from "@/lib/settings";
+import { 申请带的判断, 认退回判断 } from "./return-judge-core";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 
@@ -62,6 +64,21 @@ export function 找审批人(org: 组织, 申请人: string): { 直属: string |
   return 管.length ? { 直属: null, 收: 管 } : null;
 }
 
+export type 放回额度 = { 已用: number; 会挂起: number; 审批人: string | null };
+/** 这位再放 N 条，会有几条挂待上级审批、找谁批（确认框里提示用；系统管理员不受限） */
+export async function 算放回额度(me: 谁, 条数: number): Promise<放回额度> {
+  const 空 = { 已用: 0, 会挂起: 0, 审批人: null };
+  if (!企业版()) return 空;
+  const org = await 权限组织();
+  if (!org || 是系统管理员(me, org)) return 空;
+  const 已用 = await 今日已用(prisma, me.id);
+  const 上限 = await 每日上限();
+  const 会挂起 = 上限 <= 0 ? 0 : Math.max(0, 已用 + Math.max(0, Math.floor(Number(条数) || 0)) - 上限);
+  const 人 = 会挂起 ? 找审批人(org, me.id) : null;
+  const 名 = 人 ? (await 分段查(人.收, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { name: true } }))).map((u) => u.name).join("、") : null;
+  return { 已用, 会挂起, 审批人: 名 };
+}
+
 export type 拆分结果 =
   | { ok: true; 直接: string[]; 挂起: string[]; 已挂着: string[]; 审批人: { 直属: string | null; 收: string[] } | null; 受限: boolean }
   | { ok: false; error: string };
@@ -73,7 +90,7 @@ export type 拆分结果 =
  */
 export async function 占额度们(
   tx: Prisma.TransactionClient, me: 谁, org: 组织 | null, kind: "customer" | "project", 目标们: string[],
-  带: { reason?: string | null; opts?: Record<string, unknown> | null; 上限?: number } = {}, 现在: Date = new Date(),
+  带: { reason?: string | null; /** 给函数 = 每个目标各存各的（整批客户退回，线索判断按客户分开） */ opts?: Record<string, unknown> | null | ((targetId: string) => Record<string, unknown> | null); 上限?: number } = {}, 现在: Date = new Date(),
 ): Promise<拆分结果> {
   if (!企业版() || !org || 是系统管理员(me, org)) return { ok: true, 直接: [...目标们], 挂起: [], 已挂着: [], 审批人: null, 受限: false };
   const 挂着 = new Set((await tx.entReleaseCap.findMany({ where: { kind, targetId: { in: 目标们 }, status: "待审批" }, select: { targetId: true } })).map((r) => r.targetId));
@@ -88,9 +105,12 @@ export async function 占额度们(
   if (挂起.length && !审批人) return { ok: false, error: 额度话.没人可批 };
   const day = beijingDay(现在);
   const 原因 = 带.reason ?? null;
-  const opts = 带.opts && Object.keys(带.opts).length ? JSON.stringify(带.opts) : null;
-  if (直接.length) await tx.entReleaseCap.createMany({ data: 直接.map((targetId) => ({ userId: me.id, day, kind, targetId, status: "已放回", reason: 原因, opts, createdAt: 现在 })) });
-  if (挂起.length) await tx.entReleaseCap.createMany({ data: 挂起.map((targetId) => ({ userId: me.id, day, kind, targetId, status: "待审批", reason: 原因, opts, approverId: 审批人!.直属, createdAt: 现在 })) });
+  const opts = (targetId: string) => {
+    const o = typeof 带.opts === "function" ? 带.opts(targetId) : 带.opts;
+    return o && Object.keys(o).length ? JSON.stringify(o) : null;
+  };
+  if (直接.length) await tx.entReleaseCap.createMany({ data: 直接.map((targetId) => ({ userId: me.id, day, kind, targetId, status: "已放回", reason: 原因, opts: opts(targetId), createdAt: 现在 })) });
+  if (挂起.length) await tx.entReleaseCap.createMany({ data: 挂起.map((targetId) => ({ userId: me.id, day, kind, targetId, status: "待审批", reason: 原因, opts: opts(targetId), approverId: 审批人!.直属, createdAt: 现在 })) });
   return { ok: true, 直接, 挂起, 已挂着, 审批人, 受限: true };
 }
 
@@ -116,7 +136,7 @@ export async function 通知待审批(申请人名: string, 审批人: { 收: st
 }
 
 export type 待批行 = {
-  id: string; userId: string; 申请人: string; kind: "customer" | "project"; targetId: string; 名称: string; reason: string | null; createdAt: Date; day: string;
+  id: string; userId: string; 申请人: string; kind: "customer" | "project"; targetId: string; 名称: string; reason: string | null; /** 申请人退回时选的线索判断（T-0853 / T-0895）；没问过 = null */ 线索判断: string | null; createdAt: Date; day: string;
 };
 
 /** 我能批的人：存的审批人本人；存的审批人已停用 / 没有审批人时，总管理；系统管理员都能批 */
@@ -144,7 +164,7 @@ export async function 待我批的放回(me: 谁, org: 组织): Promise<待批�
   const 项目名 = new Map(项目们.map((p) => [p.id, p.name]));
   return 能.map((r) => ({
     id: r.id, userId: r.userId, 申请人: 人.get(r.userId) ?? "", kind: r.kind as "customer" | "project", targetId: r.targetId,
-    名称: (r.kind === "customer" ? 客户名 : 项目名).get(r.targetId) ?? "（已不在）", reason: r.reason, createdAt: r.createdAt, day: r.day,
+    名称: (r.kind === "customer" ? 客户名 : 项目名).get(r.targetId) ?? "（已不在）", reason: r.reason, 线索判断: 认退回判断(申请带的判断(r.opts).值), createdAt: r.createdAt, day: r.day,
   }));
 }
 
