@@ -96,16 +96,16 @@ describe("T-0884 三选一点「结束项目」", () => {
   const 到 = 档.三选一;
   const 审计选 = async () => (await raw.auditLog.findMany({ where: { summary: { startsWith: "冷项目三选一：" } } })).map((x) => JSON.parse(x.detail ?? "{}").三选一);
 
-  it("市场建的线索：只送市场复核 → 记「结束项目（待市场复核）」、回的话说送复核、上级次日照实看到；卡、等你选都不再出，列表写在等复核", async () => {
+  it("市场建的线索：只送市场复核 → 记「结束项目（待管理员复核）」、回的话说送复核、上级次日照实看到；卡、等你选都不再出，列表写在等复核", async () => {
     const id = await 造项目();
     vi.setSystemTime(过(到));
     expect(await 待选数(到)).toBe(1);
     const r = await 结束(id);
     expect(r.ok, r.error).toBe(true);
-    expect(r.成了话).toContain("已送市场复核");
+    expect(r.成了话).toContain("已送管理员复核");
     expect((await raw.project.findUniqueOrThrow({ where: { id } })).result).toBeNull();
-    expect(await 审计选()).toEqual(["结束项目（待市场复核）"]);
-    expect(await 次日结果(到)).toEqual(["「客户一」冷项目：负责人 乙 选了结束项目（待市场复核）"]);
+    expect(await 审计选()).toEqual(["结束项目（待管理员复核）"]);
+    expect(await 次日结果(到)).toEqual(["「客户一」冷项目：负责人 乙 选了结束项目（待管理员复核）"]);
     expect(await 读三选一卡(id, 人们.乙.id, 过(到))).toBeNull();
     for (const n of [到, 到 + 7]) expect(await 待选数(n), `第 ${n} 天`).toBe(0);
     expect((await 列表(过(到)))[0]).toMatchObject({ 到三选一: false, 验证中: true, 节点: "已送复核，等复核结果" });
