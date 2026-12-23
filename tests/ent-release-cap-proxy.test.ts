@@ -63,7 +63,7 @@ async function 挂(谁: 人, kind: "customer" | "project", id: string) {
   const 垫 = await 客户(谁.id, "垫额度");
   expect(await 以(谁, async () => 放进公海([垫], await 原因()))).toMatchObject({ ok: true, updated: 1 });
   if (kind === "customer") expect(await 以(谁, async () => 放进公海([id], await 原因()))).toMatchObject({ ok: true, updated: 0, 待审批: 1 });
-  else expect(await 以(谁, async () => 放回项目公海(id, await 原因()))).toMatchObject({ ok: true, 待审批: true });
+  else expect(await 以(谁, async () => 放回项目公海(id, await 原因()))).toMatchObject({ ok: false, 待审批: true });
   const 行 = await 行of(id);
   expect(行).toMatchObject({ userId: 谁.id, status: "待审批" });
   await raw.entNotice.deleteMany();
@@ -167,7 +167,7 @@ describe.each(["customer", "project"] as const)("T-0945 上级代退挂审批（
   });
   const 挂二 = async (id: string) => {
     const r = await 以(上级, async () => (kind === "customer" ? 放进公海([id], await 原因()) : 放回项目公海(id, await 原因())));
-    expect(r).toMatchObject({ ok: true });
+    expect(r).toMatchObject(kind === "customer" ? { ok: true, 待审批: 1 } : { ok: false, 待审批: true });
     return (await 行of(id)).id;
   };
 
