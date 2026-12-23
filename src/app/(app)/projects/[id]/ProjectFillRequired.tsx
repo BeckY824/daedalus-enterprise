@@ -2,6 +2,7 @@
 
 import { 空显 } from "@/lib/empty-value";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
@@ -44,6 +45,25 @@ export function 定位到模块(id: string) {
     if (壳.classList.contains("is-closed")) 壳.querySelector<HTMLButtonElement>(":scope > .proj-fold-btn")?.click();
     壳.scrollIntoView({ block: "start", behavior: "smooth" });
   }, 60);
+}
+
+/**
+ * 右栏那一格就地进编辑（缺项小块点过去，T-0467）：格子在收着的卡里、或空行收在「展开没填的」里（OnlyFilled）时先展开——
+ * 藏着的格子笔点得动、输入框也会开，但看不见、拿不到焦点，等于没反应。卡有展开动画，放完再滚一次才落得准
+ */
+export function 开右栏格(格: HTMLElement) {
+  const 壳 = 格.closest<HTMLElement>(".proj-fold.is-closed");
+  const 行 = 格.closest("[data-blank]");
+  flushSync(() => {
+    壳?.querySelector<HTMLButtonElement>(":scope > .proj-fold-btn")?.click();
+    if (行) 格.closest(".proj-info-fill:not([data-open])")?.querySelector<HTMLButtonElement>(":scope > .rec-sec-more")?.click();
+  });
+  const 名 = 格.dataset.inlineField;
+  const 滚 = () => document.querySelector<HTMLElement>(`[data-inline-field="${名}"]`)?.scrollIntoView({ block: "center", behavior: 滚法() });
+  滚();
+  格.querySelector<HTMLElement>(".proj-inline-pen")?.click();
+  const 动画 = 壳?.querySelector(":scope > .ant-card > .ant-card-body")?.getAnimations() ?? [];
+  if (动画.length) void Promise.allSettled(动画.map((x) => x.finished)).then(滚);
 }
 
 /** 去提成卡的底价格：展开、滚过去、聚焦（头部「没填底价」标记和缺项小块「底价」共用）。这页没有提成卡 → false */
