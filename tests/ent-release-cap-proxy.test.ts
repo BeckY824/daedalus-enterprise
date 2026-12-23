@@ -278,4 +278,10 @@ describe("T-0978 退回确认框说的是谁：本人说「你」，直属上级
     expect(话.项目).toContain("原负责人 销售乙 不能再领回来，也看不到它了；TA 会记成这个项目的历史负责人，TA 在这个项目上");
     for (const t of [话.项目, 话.线索, 话.旧版]) { expect(t).toContain("原负责人 销售乙 不能再领回来"); expect(t).not.toContain("你"); }
   });
+
+  it("退不了的人拿编号来问，不说在不在别人名下", async () => {
+    const c = await 客户(乙.id, "乙的客户"), p = await 项目(乙.id, c, "乙的项目");
+    expect((await 以(丙, () => 放回额度预告(1, [c]))).归).toBeUndefined();
+    expect((await 以(丙, () => 项目放回额度预告(p))).归).toBeUndefined();
+  });
 });

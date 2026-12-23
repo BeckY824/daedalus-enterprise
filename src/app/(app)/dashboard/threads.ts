@@ -279,10 +279,13 @@ export async function 落一轮(input: {
   return { conversationId: id };
 }
 
+/** 浏览器传来的可能是空的：Prisma 把 undefined 当没写这个条件，会改到本人全部对话（T-0979） */
+const 是编号 = (id: unknown) => typeof id === "string" && !!id;
+
 export async function 重命名对话(id: string, 标题: string): Promise<{ ok: boolean }> {
   const me = await requireUser();
   const t = 标题.trim().slice(0, 60);
-  if (!t) return { ok: false };
+  if (!t || !是编号(id)) return { ok: false };
   const r = await prisma.aiConversation.updateMany({ where: { id, ownerId: me.id }, data: { title: t } });
   return { ok: r.count > 0 };
 }
@@ -295,6 +298,7 @@ export async function 重命名对话(id: string, 标题: string): Promise<{ ok:
  */
 export async function 删除对话(id: string): Promise<{ ok: boolean }> {
   const me = await requireUser();
+  if (!是编号(id)) return { ok: false };
   const r = await prisma.aiConversation.deleteMany({ where: { id, ownerId: me.id } });
   return { ok: r.count > 0 };
 }
