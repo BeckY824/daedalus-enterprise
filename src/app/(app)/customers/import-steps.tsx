@@ -1,6 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { Button, Checkbox, Empty, Input, Popconfirm, Radio, Select, Space, Switch, Table, Tag, Typography } from "antd";
+import { Button, Checkbox, Input, Popconfirm, Radio, Select, Space, Switch, Table, Tag, Typography } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import { DownOutlined, ThunderboltOutlined, UpOutlined } from "@ant-design/icons";
 import { SchemeAct, SchemeBar, type SchemeKind, WhyOff } from "@/components/SchemeC";
 import { 列数上限 } from "@/lib/import/parse";
@@ -467,9 +468,7 @@ export function 复核({
   粘贴?: boolean;
 }) {
   const 规格 = new Map(表.map((f) => [f.名, f]));
-  if (看.待复核.length === 0 && 看.挡下.length === 0) {
-    return <Empty description="每一格都读得懂，没有要你确认的" />;
-  }
+  if (看.待复核.length === 0 && 看.挡下.length === 0) return <EmptyBlock title="每一格都读得懂，没有要你确认的" />;
   return (
     <>
       <Typography.Paragraph type="secondary" style={{ fontSize: 13 }}>

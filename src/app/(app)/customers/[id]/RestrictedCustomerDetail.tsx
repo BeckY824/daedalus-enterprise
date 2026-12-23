@@ -5,7 +5,8 @@ import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
-import { Button, Card, Dropdown, Empty, Tag } from "antd";
+import { Button, Card, Dropdown, Tag } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import { DownOutlined } from "@ant-design/icons";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
 import { 空显 } from "@/lib/empty-value";
@@ -50,7 +51,7 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
     : [];
   const 全部沟通 = (
     <div className="proj-mod-body" data-testid="restricted-follow-all">
-      {!沟通.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="你的项目上还没有沟通记录" />}
+      {!沟通.length && <EmptyBlock title="你的项目上还没有沟通记录" />}
       {沟通.map((f) => (
         <div key={f.id} className="rcd-follow">
           <div className="rcd-follow-meta">

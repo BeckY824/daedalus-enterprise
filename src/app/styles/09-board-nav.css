@@ -277,7 +277,7 @@
 /* ---------- 空状态 ----------
    antd 默认那个「暂无数据」只说「没有」。第一次打开的人要知道的是「接下来做什么」，
    所以这里是：一句这是什么、一句为什么有用、一排能点的动作。见 components/EmptyState.tsx */
-.empty-state { padding: 52px 24px; text-align: center; }
+.empty-state { padding: 52px 24px; text-align: center; white-space: normal; } /* 单行表（.dl-one-line）的格子不折行，会传进来把说明切掉半句 */
 .empty-state-t { font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
 .empty-state-h { margin: 6px auto 0; max-width: 440px; font-size: var(--fs-note); line-height: 1.7; color: var(--text-muted); }
 .empty-state-a { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }

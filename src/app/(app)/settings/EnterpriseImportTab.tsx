@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { App, Alert, Button, Card, Empty, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload, type UploadFile } from "antd";
+import { App, Alert, Button, Card, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload, type UploadFile } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import { InboxOutlined } from "@ant-design/icons";
 import { fmtDate, smartTime } from "@/lib/utils";
 import { 来源名, 字段中文 } from "@/lib/enterprise-import/types";
@@ -14,8 +15,7 @@ import {
   正式导入一段,
   撤回一段,
   恢复一段,
-  冲突列表,
-  定这些冲突,
+  冲突列表, 定这些冲突,
   改同步,
   立即同步,
   从接口拉全量,
@@ -31,7 +31,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 切换按钮样式 } from "@/lib/ent-import-switch";
-import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写标题, 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip"; import { WhyOff } from "@/components/SchemeC";
+import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写标题, 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip"; import { SchemeAct, SchemeBar, WhyOff } from "@/components/SchemeC";
 
 /**
  * 设置 → 企业版导入（只有 CRM_ENTERPRISE=1、管理员、不在共享试用区时才摆出来）。
@@ -401,6 +401,7 @@ function ConflictPane({ 写挡, on变了 }: { 写挡: string | null; on变了: (
   const [页, set页] = useState(1);
   const [数据, set数据] = useState<冲突页 | null>(null);
   const [载, set载] = useState(false);
+  const [读错, set读错] = useState(false);
   const [选, set选] = useState<string[]>([]);
   const [定, set定] = useState<"采用原系统" | "保留我们" | null>(null);
 
@@ -408,8 +409,8 @@ function ConflictPane({ 写挡, on变了 }: { 写挡: string | null; on变了: (
   const 拉 = useCallback(
     (p: number) =>
       冲突列表({ 跳过: (p - 1) * 每页冲突, 取: 每页冲突 })
-        .then(set数据)
-        .catch((e: unknown) => 就地.error(错话(e)))
+        .then((r) => { set数据(r); set读错(false); if (!r.条目.length && r.总数) set页(Math.ceil(r.总数 / 每页冲突)); }) // 当页定空了：退到有内容的末页
+        .catch((e: unknown) => { set读错(true); 就地.error(错话(e)); })
         .finally(() => set载(false)),
     [就地],
   );
@@ -449,8 +450,7 @@ function ConflictPane({ 写挡, on变了 }: { 写挡: string | null; on变了: (
     }
   }
 
-  if (!数据) return <Spin style={{ display: "block", margin: "32px auto" }} />;
-
+  if (!数据) return 读错 ? <SchemeBar kind="warn" label="读取失败" role="alert" actions={<SchemeAct onClick={() => { set读错(false); void 拉(页); }}>重试</SchemeAct>}>没读出来，请重试</SchemeBar> : <Spin style={{ display: "block", margin: "32px auto" }} />;
   return (
     <Space orientation="vertical" size={12} style={{ display: "flex" }}>
       <Alert
@@ -472,7 +472,7 @@ function ConflictPane({ 写挡, on变了 }: { 写挡: string | null; on变了: (
         size="middle"
         loading={载}
         dataSource={数据.条目}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有待定的冲突" /> }}
+        locale={{ emptyText: <EmptyBlock title="没有待定的冲突" /> }}
         rowSelection={{
           selectedRowKeys: 选,
           onChange: (k) => set选((k as string[]).slice(0, 200)),

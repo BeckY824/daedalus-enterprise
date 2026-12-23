@@ -58,6 +58,7 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
     {加精开 && <StarTabs 当前="library" />}
     <ScriptLibraryView
       行们={行们}
+      库空={!q && !scene && 话术们.length === 0}
       场景们={场景们}
       条件={{ q, scene }}
       能写={!视图中 && 能写话术(me, org)}

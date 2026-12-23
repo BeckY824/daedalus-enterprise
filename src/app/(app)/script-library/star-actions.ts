@@ -98,11 +98,7 @@ export async function 确认录音提名(starId: string, title: string, body: st
 export async function 读待确认录音(): Promise<待确认行[]> {
   const g = await 门(false);
   if (!g.ok) return [];
-  try {
-    return await 查待确认(g.me, g.org, 可见);
-  } catch {
-    return [];
-  }
+  return 查待确认(g.me, g.org, 可见); // 读失败往外抛：页面说没读出来并给重试，不能当成没有
 }
 
 /** 设置页卡用：开关关着回 null（卡不出现） */
