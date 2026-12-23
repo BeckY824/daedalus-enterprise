@@ -40,7 +40,7 @@ import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope-data";
 import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
-import { 跳到项事件 } from "@/lib/settings-jump";
+import { 跳到项事件 } from "@/lib/settings-jump"; import { 不守了, 人动事件, 守保存位置 } from "@/lib/settings-save-scroll";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
@@ -270,7 +270,7 @@ export default function SettingsView({
   /** 自己写进地址栏的最近一个 tab：useSearchParams 跟着变时不当成「外面又指了一次」 */
   const 我写的栏 = useRef<string | null>(null);
   /** 点了目录后一小会儿内，滚动高亮听点的那个，不听 IntersectionObserver（平滑滚动路过的段不抢亮） */
-  const 锁到 = useRef(0);
+  const 锁到 = useRef(0), 补算 = useRef(() => {});
 
   /** 设置的几项。说明一句话写清这一项管什么——只有名字的话，「业务配置」是个谜 */
   // 持有上限名单每人一行：同名的带邮箱才分得清是谁（10-27）
@@ -340,7 +340,12 @@ export default function SettingsView({
   /** 左目录亮哪项：滚动时跟着变；没动过就是 ?tab= 指的那段，再没有就是本组第一段 */
   const 当前 = 高亮 && 本组段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们, 身份 === "系统管理员")?.段 && 本组段.some((x) => x.key === 落点(写明的栏, 段们, 身份 === "系统管理员")?.段) ? 落点(写明的栏, 段们, 身份 === "系统管理员")!.段! : 本组段[0]?.key);
   const 定时们 = useRef<number[]>([]);
-  useEffect(() => () => 定时们.current.forEach((t) => window.clearTimeout(t)), []);
+  useEffect(() => {
+    // 锁着时人动了：100 毫秒后放开；这期间丢掉的观察回调，真滚过就补算一次（滚一下就停也对得上）
+    const 人动了 = () => { const 放 = Date.now() + 100, y = window.scrollY; if (锁到.current > 放) { 锁到.current = 放; 定时们.current.push(window.setTimeout(() => { if (window.scrollY !== y) 补算.current(); }, 130)); } }, 放守 = 守保存位置();
+    人动事件.forEach((t) => window.addEventListener(t, 人动了, { capture: true, passive: true }));
+    return () => { 放守(); 人动事件.forEach((t) => window.removeEventListener(t, 人动了, true)); 定时们.current.forEach((t) => window.clearTimeout(t)); };
+  }, []);
 
   /**
    * 滚到某一段。点目录用平滑滚（减弱动态时瞬移）；?tab= 进页、搜索直达用瞬移。
@@ -349,10 +354,9 @@ export default function SettingsView({
    */
   function 跳到(key: string, o: { 词?: string | null; 锚?: string; 项id?: string; 闪?: boolean; 平滑?: boolean } = {}) {
     if (!段们.includes(key)) return; if (o.平滑) 记一次使用("settings-nav");
-    set强挂((m) => (m.has(key) ? m : new Set(m).add(key)));
-    set选组(段组(key));
-    set高亮(key);
-    锁到.current = Date.now() + 1000;
+    set强挂((m) => (m.has(key) ? m : new Set(m).add(key))); 不守了();
+    set选组(段组(key)); set高亮(key);
+    锁到.current = Date.now() + (o.平滑 ? 1000 : 5000); // 地址指过来的（含后退回来）：内容晚撑开、浏览器还原滚动会把页面带偏，5 秒内没人动过就不让高亮跟着跑
     我写的栏.current = key;
     // B5：保留 ?as= 等其他参数；点到具体某一项时地址带 #<set-id>，没有就清掉旧的 #
     const 参 = new URLSearchParams(window.location.search);
@@ -383,7 +387,7 @@ export default function SettingsView({
     window.requestAnimationFrame(() => {
       对齐(o.平滑 ? 滚法() : "instant");
       if (o.平滑) 隔(900, () => 对齐("instant"));
-      else [100, 400, 900].forEach((t) => 隔(t, () => 对齐("instant")));
+      else { [100, 400, 900].forEach((t) => 隔(t, () => 对齐("instant"))); if (!o.锚 && !o.词) [2000, 4000].forEach((t) => 隔(t, () => { if (Date.now() < 锁到.current) 对齐("instant"); })); }
       const 锚 = o.锚;
       if (锚 && !锚.startsWith("seg.")) {
         let 次 = 0;
@@ -424,9 +428,7 @@ export default function SettingsView({
   /** 真跳了返回 true；被离开提示拦下返回 false */
   function 去(key: string, o: Parameters<typeof 跳到>[1] = {}): boolean {
     if (段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return false; }
-    set待跳(null);
-    set待去(null);
-    跳到(key, o);
+    set待跳(null); set待去(null); 跳到(key, o);
     return true;
   }
 
@@ -444,9 +446,7 @@ export default function SettingsView({
       let u: URL;
       try { u = new URL(a.href, window.location.href); } catch { return; }
       if (u.origin !== window.location.origin || u.pathname === window.location.pathname) return;
-      e.preventDefault();
-      e.stopPropagation();
-      set待跳(null);
+      e.preventDefault(); e.stopPropagation(); set待跳(null);
       set待去(u.pathname + u.search + u.hash); 拦左栏(a);
     };
     document.addEventListener("click", 拦, true);
@@ -455,8 +455,7 @@ export default function SettingsView({
 
   /** 「去保存」：留在本组，滚到真正脏的那张卡（useDirtyMark 标的 data-dirty-key），没标到才退回第一张还能点保存的卡；并高亮 */
   function 去保存() {
-    set待跳(null);
-    set待去(null);
+    set待跳(null); set待去(null);
     let 卡: HTMLElement | undefined;
     for (const k of 脏键们()) {
       卡 = document.querySelector<HTMLElement>(`[data-dirty-key="${k}"]`) ?? undefined;
@@ -555,17 +554,17 @@ export default function SettingsView({
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const 在带里 = new Set<string>();
+    const 算 = 补算.current = () => {
+      if (Date.now() < 锁到.current) return;
+      const 第一个 = 段序.split(",").find((k) => 在带里.has(k)); if (第一个) { set高亮(第一个); 记一项("/settings", `/settings?tab=${第一个}`); }
+    };
     const io = new IntersectionObserver((es) => {
       for (const e of es) {
-        const k = (e.target as HTMLElement).dataset.setSec ?? "";
-        if (e.isIntersecting) 在带里.add(k); else 在带里.delete(k);
+        const k = (e.target as HTMLElement).dataset.setSec ?? ""; if (e.isIntersecting) 在带里.add(k); else 在带里.delete(k);
       }
-      if (Date.now() < 锁到.current) return;
-      const 第一个 = 段序.split(",").find((k) => 在带里.has(k));
-      if (第一个) { set高亮(第一个); 记一项("/settings", `/settings?tab=${第一个}`); }
+      算();
     }, { rootMargin: "-96px 0px -65% 0px" });
-    段序.split(",").forEach((k) => { const el = document.getElementById(k); if (el) io.observe(el); });
-    return () => io.disconnect();
+    段序.split(",").forEach((k) => { const el = document.getElementById(k); if (el) io.observe(el); }); return () => io.disconnect();
   }, [段序]);
 
   const 词 = 搜.trim().toLowerCase();
