@@ -115,8 +115,8 @@
 @media (max-width: 767px) {
   :root:root :is(.proj-page, .leads-page, .chan-list) .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); }
   /* 下拉的字离胶囊边和电脑一样：客户页收到 4px 也是因为一排三格 */
-  :root:root :is(.proj-page, .leads-page, .chan-list) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-content { padding-inline-start: 13px; }
-  :root:root :is(.proj-page, .leads-page, .chan-list) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 4px 13px; }
+  :root:root :is(.proj-page, .leads-page, .chan-list, .wmod-page) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-content { padding-inline-start: 13px; }
+  :root:root :is(.proj-page, .leads-page, .chan-list, .wmod-page) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 4px 13px; }
 }
 :root:root .wmod.proj-inbox { margin-bottom: var(--s4); }
 :root:root .wmod.ant-card > .ant-card-head { border-bottom: 0 !important; }
@@ -127,6 +127,7 @@
    直接放在灰底上的一排切换加 .wmod-gapbar（分段的槽和灰底几乎同色，深一档才看得见）。
    DataList 传 白底="分块"：筛选条一块、表格一块，中间的汇总自己是几块（渠道页） */
 .wmod-stack, .dl-parts { display: flex; flex-direction: column; gap: var(--wmod-gap); min-width: 0; }
+.wmod-stack > .cu-said { margin-bottom: 0; }
 .wmod-pad { padding: var(--card-pad); min-width: 0; }
 .wmod-bar { padding: var(--s3) var(--card-pad); min-width: 0; }
 :root:root .wmod-in { background: var(--wmod-in-bg); border: 0; border-radius: var(--r-card); box-shadow: none; }

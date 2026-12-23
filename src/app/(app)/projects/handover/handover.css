@@ -8,6 +8,7 @@
 /* 通知点进来那位：整块浅底，不画框（T-0919） */
 :root:root .wmod.ls-ho-card-focus { background: var(--brand-bg); }
 :root:root .wmod.ls-ho-card-focus .ant-table-wrapper :is(.ant-table, th, td) { background: transparent; }
+:root:root .wmod.ls-ho-card-focus .ant-table-wrapper :is(th, td) { border-bottom-color: var(--line); }
 .ho-summary { color: var(--text-muted); font-size: var(--fs-note); }
 .ofb-manual { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-bottom: var(--s3); }
 .ofb-manual-t { font-size: var(--fs-note); }
