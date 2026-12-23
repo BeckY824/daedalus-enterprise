@@ -896,7 +896,11 @@ async function 撤这一批(
     customerNo: true,
     pool: { select: { customerId: true } },
     updatedAt: true,
-    _count: { select: { followUps: true, contracts: true, contacts: true, tasks: true, plans: true } },
+    // 不写 _count：Prisma 会把跟进等整张表分组数一遍（T-0994）。各取一行按编号走索引，只为认有没有；联系人看下面取的两行
+    followUps: { select: { id: true }, take: 1 },
+    contracts: { select: { id: true }, take: 1 },
+    tasks: { select: { id: true }, take: 1 },
+    plans: { select: { id: true }, take: 1 },
     // 企业版导入时一起建的主要联系人（11-19）：撤销时核对名下联系人是不是恰好就是它、没改过
     contacts: { select: { id: true, updatedAt: true }, take: 2 },
     /*
@@ -924,8 +928,8 @@ async function 撤这一批(
       // 导入时一起建的主要联系人（企业版「联系人」列）不算挂件：撤销连客户一起删
       // 名下联系人恰好只有导入建的那一位、而且没人改过，才不算挂件（审查 11-19：只看个数会放过「删了导入那位、另加了一位」）
       const 带的联系人 = row.kind === "create" ? 导入建的联系人(row.before) : null;
-      const 只有导入那位 = !!带的联系人 && c._count.contacts === 1 && c.contacts.length === 1 && c.contacts[0].id === 带的联系人.id && c.contacts[0].updatedAt.toISOString() === 带的联系人.写后;
-      const 有挂件 = Object.entries(c._count).some(([k, n]) => n > (k === "contacts" && 只有导入那位 ? 1 : 0));
+      const 只有导入那位 = !!带的联系人 && c.contacts.length === 1 && c.contacts[0].id === 带的联系人.id && c.contacts[0].updatedAt.toISOString() === 带的联系人.写后;
+      const 有挂件 = [c.followUps, c.contracts, c.tasks, c.plans].some((x) => x.length) || c.contacts.length > (只有导入那位 ? 1 : 0);
       const 叫这位 = (x: { id: string; name: string | null; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null }) => 公海名打码(客户显名(x), !!x.pool);
       const 下游 = [...new Set([...c.referrals, ...c.attributedCustomers].map((x) => 叫这位(x)))];
       /*
