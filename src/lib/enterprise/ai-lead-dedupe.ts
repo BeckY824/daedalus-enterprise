@@ -25,7 +25,7 @@ import { notify } from "./notify";
 import { 同号再次录入, 我刚领取新建, type 录入信息 } from "./same-number-collab";
 import { 已批准二次新建可放行 } from "./repeat-inquiry-v1";
 import { 查重可领, 查重可领销售, 查重可恢复 } from "./dedupe-claim";
-import { 自己退回公海AI话 } from "./pool-rules";
+import { 退回公海AI话 } from "./pool-rules";
 import { 出口C按钮给不给, 撞号在推个数, type 出口C按钮 } from "./repeat-inquiry";
 
 // 认备注里的号码是纯函数，11-17 搬到 remark-numbers.ts（新线索卡的必填在浏览器里也要用）；这里照旧导出
@@ -77,7 +77,7 @@ export async function AI建档查重详(号们: 认出的号[], 我: { id: strin
     if (结论.状态 === "公海待捞" && 结论.已标无效) return { 话: 查重提示.已标无效找人, ...带上 };
     // 公海待捞且原负责人是我（撞号结论 已按 我回避的 判过，系统管理员 / 只读管理员也照样标）：回「在公海 + 是你退回的、不能领回 + 没建」整句，不说「可去公海领取」；卡片不加客户链接、不带公海直达链接。市场可领的上一行已先走
     if (结论.状态 === "公海待捞") {
-      if (结论.原负责人是我) return { 话: 自己退回公海AI话, ...带上 };
+      if (结论.原负责人是我) return { 话: 退回公海AI话(结论.代退), ...带上 };
       // 不能领公海的角色（和服务端 领取 同一把尺）：不说「可去公海领取」，说找谁
       const 能领 = 能领公海(我, await 权限组织());
       const 去 = 公海查重链接(结论.撞);

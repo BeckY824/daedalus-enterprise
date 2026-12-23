@@ -41,6 +41,7 @@ import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 分配谁能用key } from "@/lib/enterprise/assign-use";
 import { 原负责人不能领回提示, 自己退回公海AI话 } from "@/lib/enterprise/pool-rules";
+import { 操作步骤表 } from "@/lib/agent/howto";
 import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 /** pool-actions.ts 里的那句（"use server" 文件不导出常量） */
 const 无效不能领提示 = "标了无效的客户不能领取，要系统管理员先恢复";
@@ -618,6 +619,16 @@ describe("原负责人回避（用户 11-19：仅对创建人豁免，对其他�
     当(总管);
     expect((await AI建档查重详(号们(d), 总管))?.话).toBe(自己退回公海AI话);
     await 没动(c.id, 甲.id);
+  });
+
+  it("上级代退的（T-0980）：原负责人撞到自己的旧客户，说「从你名下退回」，不说是他退的、不带代退人名字", async () => {
+    const c = await 公海客户(甲.id);
+    await prisma.customerPool.update({ where: { customerId: c.id }, data: { userId: 总管.id } });
+    当(甲);
+    expect(await 以谁的身份(甲.id, () => 查号码("手机号", c.号))).toMatchObject({ 原负责人是我: true, 代退: true });
+    const 话 = (await AI建档查重详([{ 类型: "手机号", 值: c.号, 键: c.号 }], 甲))?.话;
+    expect(话).toBe("这个号码的客户在公海，是从你名下退回公海的，原负责人不能领回，本次录入已拦截");
+    expect(操作步骤表).toContain("上级、总管理代下属退的，这两处的「你」指原负责人");
   });
 
   it("发起的市场成员是原负责人、又是客户创建人：放行，照常领取 + 写沟通 + 自动分配", async () => {
