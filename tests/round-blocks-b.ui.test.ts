@@ -116,6 +116,8 @@ async function 开(名: string, w: number, o: 样 = {}): Promise<{ page: Page; e
   await page.evaluate((x) => (window as unknown as { __画: (x: string) => Promise<void> }).__画(x), 名);
   await page.locator("#root *").first().waitFor();
   await page.waitForTimeout(350);
+  // 机器忙时淡入动画会晚一点走完：等有头有尾的动画都停了再量（一直转的加载动画不等）
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
   return { page, errors };
 }
 const 存图 = async (page: Page, 名: string, 整页 = true) => { if (process.env.ROUND_SHOT) await page.screenshot({ path: `${process.env.ROUND_SHOT}/${名}.png`, fullPage: 整页 }); };

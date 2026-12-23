@@ -176,8 +176,6 @@ type Props<T> = {
   白底?: boolean | "分块";
   /** 表格那一块最上面的一行（「渠道（N）· 统计：…」）；只在 白底="分块" 时用，别的页放 汇总 */
   表头?: ReactNode;
-  /** 手机上没有卡片、直接是表格的页：不摆「列」键（T-0919 渠道页） */
-  手机藏列键?: boolean;
   单行?: boolean;
   /** 可展开的行（antd expandable 原样传）：公海客户池一位客户多个项目，展开逐个领（11-11）。行上别用 children 字段，antd 会当成树 */
   展开?: TableProps<T>["expandable"];
@@ -214,7 +212,7 @@ function 排表头<T>(c: 列<T>, 排序: (key: string, order: SortOrder) => void
 const 手机名字宽 = 120;
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 手机藏列键 = false, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -694,7 +692,7 @@ export default function DataList<T extends { id: string }>({
           <span className="list-bar-gap" />
           {排序钮}
           {/* 手机卡片没有列，「列」键收掉；排序在卡片上方那一行（DataListCardBar） */}
-          {!(手机 && (手机卡 || 手机藏列键)) && 可选的.length > 0 && 替表格 === undefined && (
+          {!(手机 && 手机卡) && 可选的.length > 0 && 替表格 === undefined && (
             /*
               勾一项**不关**这张单子：选列天然是连着点好几下的事，
               点一下关一次等于每改一列都要重新打开。

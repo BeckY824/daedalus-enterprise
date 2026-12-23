@@ -868,7 +868,7 @@ export default function ChannelsView({
           行={主行们}
           行类={(r) => (r.active ? undefined : "row-off")}
           汇总={看板块}
-          表头={列表头} 白底="分块" 手机藏列键
+          表头={列表头} 白底="分块"
           加载中={等自定义}
           空态={{ title: "还没有渠道", hint: "先建主渠道和子渠道，这里按主渠道把各子渠道的数加起来。" }}
           筛选={筛选条}
@@ -889,7 +889,7 @@ export default function ChannelsView({
         亮={亮行}
         行类={(r) => (启用着(r) ? undefined : "row-off")}
         汇总={看板块}
-          表头={列表头} 白底="分块" 手机藏列键
+          表头={列表头} 白底="分块"
         加载中={等自定义}
         空态={{
           title: "还没有渠道",
