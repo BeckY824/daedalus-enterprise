@@ -25,14 +25,14 @@ export const 要读底价 = (规则: 组织规则 | undefined, node: string): bo
 /**
  * 底价填没填、这个项目要不要底价。
  *   - 大于 0 才算填了（E-1540 第 4 条），空和旧的 0 都是没填；提成已经固定的不再要（那时底价改不了）
- *   - 不要底价：提成已线下结清（不在系统计提）、负责人此刻按结算金额提成（「每人选结算口径」没开 = 都按底价）
+ *   - 不要底价：提成已线下结清（不在系统计提）、负责人此刻按结算金额、或没用到底价的自定义公式提成（T-0699；用到底价的公式照要；「每人选结算口径」没开 = 都按底价）
  */
 export async function 读底价格(tx: Prisma.TransactionClient, projectId: string): Promise<{ 填了: boolean; 不要: boolean }> {
   // 只判填没填、不回给页面：绕开可见范围读（同 读必填数据 读客户）
   const p = await 看全部(() => tx.project.findUnique({ where: { id: projectId }, select: { ownerId: true, commissionOfflineSettledAt: true, entCommission: { select: { basePrice: true, fixedAt: true } } } }));
   if (!p) return { 填了: false, 不要: false };
   const 填了 = 有效底价(p.entCommission?.basePrice) != null || !!p.entCommission?.fixedAt;
-  return { 填了, 不要: !填了 && (!!p.commissionOfflineSettledAt || (await 事务里负责人的口径(tx, p.ownerId)).口径 === "结算金额") };
+  return { 填了, 不要: !填了 && (!!p.commissionOfflineSettledAt || (await 事务里负责人的口径(tx, p.ownerId)).底价视同 !== "底价") };
 }
 
 /** 差底价时：这个人能不能当场填，下一步该怎么办（补填框、被拦的那句话共用）。权限和 存项目底价 同一个判断（不能写底价话）；负责人口径 = 负责人此刻的结算口径 */
@@ -54,7 +54,7 @@ export function 底价谁填(me: 谁, p: 项目, org: 组织 | null, 负责人�
 /** 改节点 被「还差底价」拦下时接在后面的那句（看板、完成节点、首页 AI 都回这句） */
 export async function 底价没填话(tx: Pick<Prisma.TransactionClient, "user" | "setting">, me: 谁, p: 项目, org: 组织 | null): Promise<string> {
   const 负责人 = p.ownerId ? await tx.user.findUnique({ where: { id: p.ownerId }, select: { name: true } }) : null;
-  return 底价谁填(me, p, org, 负责人?.name, (await 事务里负责人的口径(tx, p.ownerId)).口径).话;
+  return 底价谁填(me, p, org, 负责人?.name, (await 事务里负责人的口径(tx, p.ownerId)).底价视同).话;
 }
 
 /** 缺节点必填被拦的那整句：改节点（真推）和 看板推进预检（弹确认框之前）共用，两处一字不差（T-0755） */
