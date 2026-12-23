@@ -148,7 +148,7 @@ async function 待确认一条(r: 谁 = "甲"): Promise<string> {
   await raw.entCoachRecording.update({ where: { id }, data: { status: "待确认", transcript: "编造的转写", draftBody: "编造的纪要" } });
   return id;
 }
-const 存 = (录音id: unknown, p = 项目) => 以谁的身份(String(登录.user!.id), () => 记项目沟通Action(p, { type: "PHONE", content: "编造：电话里聊了报价和交期，对方要样品", occurredAt: "2000-10-20 10:00", 阶段: "线索", 明确回复: true, 下一步: "把样品寄过去", 录音id } as never));
+const 存 = (录音id: unknown, p = 项目) => 以谁的身份(String(登录.user!.id), () => 记项目沟通Action(p, { type: "PHONE", content: "编造：电话里聊了报价和交期，对方要样品", occurredAt: new Date(Date.now() - 86_400_000).toISOString().slice(0, 16).replace("T", " "), 阶段: "线索", 明确回复: true, 下一步: "把样品寄过去", 录音id } as never));
 const 变了 = { ok: false, error: "这条录音刚变了（可能已经存过或删掉了），刷新看看" };
 
 beforeAll(async () => {
