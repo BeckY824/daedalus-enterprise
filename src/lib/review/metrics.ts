@@ -379,7 +379,11 @@ export function 看板底数(
         if (进累计成交(p)) 成交行.set(p.channelId!, [...(成交行.get(p.channelId!) ?? []), p]);
       }
     }
-    for (const [id, 行] of 成交行) 表[id].成交 = 按币种合计(行);
+    for (const [id, 行] of 成交行) {
+      表[id].成交 = 按币种合计(行);
+      const 待核 = 行.filter((p) => p.amountPending).length;
+      if (待核) 表[id].成交待核 = 待核;
+    }
     const 投入按渠道 = new Map<string, 看板投入[]>();
     for (const x of 消耗投入(投入们)) if (表[x.channelId] && 在(x.date)) 投入按渠道.set(x.channelId, [...(投入按渠道.get(x.channelId) ?? []), x]);
     for (const [id, 行] of 投入按渠道) 表[id].投入 = 按币种合计(行);
@@ -452,6 +456,7 @@ export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<str
   const 加 = (k: "线索" | "已流失" | "关联线索" | "已转" | "已判定" | "有效" | "商机" | "订单" | "起线索" | "起有效" | "起转商机" | "市场判过" | "市场判合格") => 期.reduce((s, d) => s + (d[k] ?? 0), 0);
   const 线索 = 加("线索"), 已流失 = 加("已流失"), 已判定数 = 加("已判定"), 有效 = 加("有效"), 商机 = 加("商机"), 订单 = 加("订单");
   const 成交 = 合币(期.map((d) => d.成交));
+  const 成交待核 = 期.reduce((s, d) => s + (d.成交待核 ?? 0), 0);
   const 投入 = 合币(期.map((d) => d.投入));
   const 有效率 = 比(有效, 已判定数);
   const 分母 = 已判定数 > 0 && 已判定数 >= 线索 * 判够占比 ? "有效线索" : "总线索";
@@ -461,7 +466,7 @@ export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<str
   const 名加 = (k: "列表" | "公海" | "商机公海" | "订单公海") => 期.reduce((s, d) => s + (d.名单?.[k] ?? 0), 0);
   return {
     渠道数: 渠道们.length,
-    线索, 已流失, 关联线索: 加("关联线索"), 已转: 加("已转"), 已判定: 已判定数, 有效, 商机, 订单, 成交, 投入,
+    线索, 已流失, 关联线索: 加("关联线索"), 已转: 加("已转"), 已判定: 已判定数, 有效, 商机, 订单, 成交, ...(成交待核 ? { 成交待核 } : {}), 投入,
     有效率,
     市场合格: 加("市场判合格"), 市场判过: 加("市场判过"), 市场合格率: 市场合格率({ 市场判过: 加("市场判过"), 市场判合格: 加("市场判合格") }),
     转商机: { 比例: 转商机, 分母 },
@@ -608,7 +613,7 @@ export type 一段项目 = {
   起步阶段?: string | null;
 };
 
-export type 人行 = { id: string; 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 没成: number };
+export type 人行 = { id: string; 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 没成: number; /** 交付金额里待核的单数；没有 = 不给 */ 交付金额待核?: number };
 
 export type 一段结果 = {
   新建: number;
@@ -663,8 +668,8 @@ export function 一段合计(新全: readonly 一段项目[], 留痕们: readonl
       const 算 = 钱.币种 === 本位币 ? 钱.数 : 0;
       if (钱.币种 !== 本位币 && 钱.数 > 0) 外币++;
       合计.交付金额 += 算;
-      if (钱.币种 === 本位币 && 待核算数(p)) 交付待核++;
       const x = 行(p.ownerId);
+      if (钱.币种 === 本位币 && 待核算数(p)) { 交付待核++; x.交付金额待核 = (x.交付金额待核 ?? 0) + 1; }
       x.成功交付++;
       x.交付金额 += 算;
     } else if (r === "线索流失" || r === "丢单") 行(p.ownerId).没成++;

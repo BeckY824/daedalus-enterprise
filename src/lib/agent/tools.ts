@@ -16,7 +16,7 @@ import { 换合同合计, 合同金额们of } from "@/lib/project/contracts-db";
 import { 换已开票合计 } from "@/lib/project/proof-db";
 import { 别币种们 } from "@/lib/project/contracts";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
-import { 订单展示金额含来源, 合计金额, 是无合同单, 结算金额列, 合计金额列of } from "@/lib/project/order-amount";
+import { 待核角标说明 } from "@/lib/project/amount-pending-words"; import { 订单展示金额含来源, 合计金额, 待核算数, 是无合同单, 结算金额列, 合计金额列of } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
@@ -63,7 +63,7 @@ import { 现值选取, 现值表 } from "./current-values";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 取AI项目下一步, 项目下一步合起来 } from "../project/next-step-ai";
 import { prisma, defaultClient } from "../prisma";
-import { 放得下的回答, 数没登记签订日期, 订单金额合计, 数被遮订单, 被遮前置, 合计说明按列出, 空则异常说明, 金额看不到标记, 金额看不到工具说明, 金额看不到合计说明, 签约金额看不到话 } from "./records-reply";
+import { 放得下的回答, 数没登记签订日期, 订单金额合计, 数被遮订单, 被遮前置, 合计说明按列出, 空则异常说明, 带待核话, 金额看不到标记, 金额看不到工具说明, 金额看不到合计说明, 签约金额看不到话 } from "./records-reply";
 export { 工具结果字数上限 } from "./records-reply";
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
@@ -955,7 +955,7 @@ export const TOOLS: Tool[] = [
         prisma.project.findMany({
           where: 可取, orderBy: { updatedAt: "desc" }, take: 30,
           select: {
-            id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, source: true, ...(结算开着() ? 结算金额列 : {}),
+            id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true, ...(结算开着() ? 结算金额列 : {}),
             nextStepAt: true, nextStepText: true, updatedAt: true, createdAt: true, pooledAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, exceptionCategory: { select: { name: true } },
           },
         }),
@@ -988,7 +988,7 @@ export const TOOLS: Tool[] = [
         ? (() => {
             const 合: Record<string, number> = {};
             for (const p of 计入) if (p.phase === "订单" && p.result !== "异常状态") { const m = 合计金额(p, 开); if (m.数) 合[m.币种] = Math.round(((合[m.币种] ?? 0) + m.数) * 100) / 100; if (!仅创.has(p.id) && 钱of(p).来源 === "合同") for (const 别 of p.别币 ?? []) if (别.数) 合[别.币种] = Math.round(((合[别.币种] ?? 0) + 别.数) * 100) / 100; }
-            return { 订单金额合计: 合, 订单金额合计说明: 空则异常说明(合, r === "异常状态", 合计说明按列出) };
+            return { 订单金额合计: 合, 订单金额合计说明: 带待核话(空则异常说明(合, r === "异常状态", 合计说明按列出), 计入.filter((p) => p.phase === "订单" && p.result !== "异常状态" && !仅创.has(p.id) && 待核算数(p, 开)).length) };
           })()
         : await 订单金额合计(仅创.size ? 并条件(计数where, { NOT: 仅创建人条件(me, 仅创) }) : 计数where, r === "异常状态", 开);
       const 看不到数 = !仅创.size ? 0 : 词 ? 计入.filter((p) => 仅创.has(p.id) && p.phase === "订单" && p.result !== "异常状态").length : await 数被遮订单(计数where, 仅创建人条件(me, 仅创), 开); // 和合计同口径：不带关键词按全量数、带关键词按计入的订单（非异常）数
@@ -1019,6 +1019,7 @@ export const TOOLS: Tool[] = [
             // 订单阶段以合同金额（合同币种）为准，合同金额空才用金额（lib/project/order-amount.ts）；商机、线索照旧
             // 开着「财务管理」：字段改叫「订单金额」并标来源（结算 / 合同 / 预计）；关着一字不变
             ...(仅创.has(p.id) ? { [开 ? "订单金额" : "订单金额（合同优先）"]: 金额看不到标记 } : 开 ? { 订单金额: 钱of(p).数, 币种: 钱of(p).币种, 金额来源: 钱of(p).来源 } : { "订单金额（合同优先）": 钱of(p).数, 币种: 钱of(p).币种 }),
+            ...(!仅创.has(p.id) && 待核算数(p, 开) ? { 金额待核: 待核角标说明 } : {}),
             负责人: p.pooledAt ? "在公海" : (名字.get(p.ownerId) ?? "已不在的成员"),
             归属: p.pooledAt ? 归属叫法.公海 : p.ownerId === ctx.userId ? 归属叫法.我 : 归属叫法.别人,
             下一步: 公海文字打码(p.nextStepText ?? null, !!p.customer.pool), 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,

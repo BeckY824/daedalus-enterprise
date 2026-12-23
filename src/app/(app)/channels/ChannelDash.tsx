@@ -7,6 +7,7 @@
  * 服务端按那一段多算一份。市场成员 / 市场管理多一段「进公海」（P-界面-09），只读、不跳公海。
  * 颜色都取主题变量；字一律正文色 / 次要色，不拿系列色写字。
  */
+import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { useListKeep } from "@/lib/list-keep";
 import { Fragment, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -332,6 +333,7 @@ export default function ChannelDash({
           {标签("成交额", "按进订单的时间算，每个币种分开写，不换汇", "成交额怎么数")}
           {缩写格(成交主)}
           {成交副行 && <span className="chan-dash-ks">{成交副行}</span>}
+          {!!k.成交待核 && <span className="chan-dash-ks" data-testid="chan-dash-pending">{待核旁注(k.成交待核)}</span>}
         </div>
         <div className={`chan-dash-k ch-kpi-cell${投入空 ? " chan-dash-k-empty" : ""}`}>
           {标签("投入 / ROI")}
