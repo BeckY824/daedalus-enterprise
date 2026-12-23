@@ -34,7 +34,7 @@ import { 设客户背调 } from "@/lib/research/ent-switch";
 import { 背调权限话 } from "@/lib/research/ent-store";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
 import {
-  不挂项目也能存, 沟通没项目话, 沟通没在推项目话, 沟通要选项目话, 沟通都不能记话, 沟通客户在公海话, 沟通项目已结束话, 沟通不是组员话, 待办改沟通话,
+  不挂项目也能存, 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海话, 沟通要选项目话, 沟通都不能记话, 沟通客户在公海话, 沟通项目已结束话, 沟通不是组员话, 待办改沟通话,
 } from "@/lib/project/follow-needs-project";
 
 let 我: string, 同事: string, 客户: string;
@@ -220,6 +220,20 @@ describe("完成跟进计划时顺带记的一笔", () => {
     expect(await prisma.followUp.count()).toBe(0);
     expect((await prisma.followPlan.findUniqueOrThrow({ where: { id: plan.id } })).done).toBe(false);
     expect(await 沟通可选项目(客户)).toMatchObject({ ok: true, 项目们: [], 能建项目: true });
+  });
+
+  it("沟通可选项目一个能选的都没有时的那句（T-0849）：真没项目不带；都在公海说在公海；有结束的说没有在推的；有在推的不带", async () => {
+    const 话 = async () => { const r = await 沟通可选项目(客户); return r.ok ? r.没项目话 : r.error; };
+    expect(await 话()).toBeUndefined();
+    const 海 = await 项目({ pooledAt: new Date(0) });
+    expect(await 话()).toBe(沟通项目都在公海话);
+    const 丢 = await 项目({ result: "丢单" });
+    expect(await 话()).toBe(沟通没在推项目话);
+    await prisma.project.delete({ where: { id: 海.id } });
+    expect(await 话()).toBe(沟通没在推项目话);
+    await prisma.project.delete({ where: { id: 丢.id } });
+    await 项目({ pooledAt: new Date(0) }); await 项目();
+    expect(await 话()).toBeUndefined();
   });
 
   it("沟通可选项目的「能建项目」和服务端 给客户建项目 同一把尺：自己的客户 true，虚线下属的客户（只读）false，同样的客户页入口也这么摆", async () => {

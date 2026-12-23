@@ -48,7 +48,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
-import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { saveFollowUp, 沟通可选项目 } from "@/app/(app)/customers/[id]/actions";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取 } from "@/app/api/attachments/[id]/route";
 import { TOOLS } from "@/lib/agent/tools";
@@ -529,6 +529,31 @@ describe("客户类卡出卡后客户转走（T-0822）", () => {
     await 动甲(转走, async () => {
       expect(await 撤(我, u)).toEqual({ ok: false, error: 客转 });
       expect((await raw.followUp.findUnique({ where: { id: u.id } }))!.deletedAt).toBeNull();
+    });
+  });
+  it("记沟通写完再撤（T-0849）：客户和项目一起进公海、只有项目进公海客户也看不到，都说进公海；只转走的照旧说不归你负责；库里没变", async () => {
+    const u = await 写好(await 出(我, "propose_followup", { id: 甲, type: "电话沟通", content: `聊了验货 ${++序}` }));
+    expect((await raw.followUpProject.findFirst({ where: { followUpId: u.id } }))!.projectId).toBe(甲项);
+    const 项目进客户转 = async () => {
+      await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 旁人 } });
+      await raw.project.update({ where: { id: 甲项 }, data: { pooledAt: 此刻, poolPrevOwnerId: 我 } });
+    };
+    for (const [改, 话] of [[进公海, "这个项目已经进公海了，没有撤销"], [项目进客户转, "这个项目已经进公海了，没有撤销"], [转走, 项海]] as const) {
+      await 动甲(改, async () => {
+        const 前 = await 撤时库里();
+        expect(await 撤(我, u), 话).toEqual({ ok: false, error: 话 });
+        // 飞书撤销的凭据不带签名：同一句
+        expect(await 撤(我, { ...u, 出卡负责: undefined }), 话).toEqual({ ok: false, error: 话 });
+        expect(JSON.stringify(await 撤(组员, u))).not.toContain("公海");
+        expect(await 撤时库里()).toBe(前);
+      });
+    }
+  });
+  it("只有项目在公海、客户还归我（T-0849）：照旧撤得掉；撤完卡上问可选项目，说项目在公海，不说还没有项目", async () => {
+    const u = await 写好(await 出(我, "propose_followup", { id: 甲, type: "电话沟通", content: `聊了唛头 ${++序}` }));
+    await 动甲(() => raw.project.update({ where: { id: 甲项 }, data: { pooledAt: 此刻, poolPrevOwnerId: 我 } }), async () => {
+      expect(await 撤(我, u)).toMatchObject({ ok: true });
+      expect(await 以(我, () => 沟通可选项目(甲))).toMatchObject({ ok: true, 项目们: [], 没项目话: "这位客户的项目在公海，先领取项目或新建一个，再记沟通" });
     });
   });
   it("撤销凭据没签、改过、别人拿去点、视图里、客户真删了：照旧原来那句，试不出来", async () => {

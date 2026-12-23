@@ -94,7 +94,7 @@ import { 字典of, 是交付 } from "@/lib/project/stage-dict";
 import type { 回收预演底子 } from "@/lib/enterprise/recycle-text";
 import { 读团队 } from "@/lib/sync/client";
 import { 要写原因, 改节点问题, 本套位置, 节点序号, 下一步, type 位置 } from "@/lib/project/nodes";
-import { 记必填拦截, 认入口 } from "@/lib/project/required-block";
+import { 记必填拦截, 认入口 } from "@/lib/project/required-block"; import { 计整次 } from "@/lib/project/step-timing";
 import { 存项目底价 } from "./commission-actions";
 import { 企业版推进关, 缺本节点沟通 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
@@ -678,7 +678,7 @@ function 附件钩子(projectId: string, 原因: string | null | undefined, 用�
  * 下一步 = 推之前的下一步，撤销时一起带回（推进 / 完成节点会清掉它）
  */
 export async function 改项目节点(projectId: string, 到: 位置, 异常?: { categoryId?: string | null; 备注?: string | null; 无效原因?: string | null; 凭证?: string | null } | null, 撤?: { 期望在?: 位置 | null; 下一步?: { 文字?: string | null; 时间?: string | null } | null } | null, 入口?: string | null, 签约日期?: string | null) {
-  try {
+  return 计整次({ 步名: "改项目节点", projectId, 入口: 认入口(入口), 到 }, async (记从) => { try { // 每次记一行服务日志（T-0854），不改结果
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!到 || typeof 到 !== "object") return { ok: false as const, error: "要改到哪个进程？" };
@@ -688,7 +688,7 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 异 = 异常 && typeof 异常 === "object" ? { categoryId: 异常.categoryId ?? null, 备注: 因.备注 } : undefined;
     const 期望在 = 撤 && typeof 撤 === "object" && 撤.期望在 && typeof 撤.期望在 === "object" ? 撤.期望在 : null;
-    const r = await 改节点(me, projectId, 到, 异, { 回原: true, 入口: 认入口(入口), ...(签约日期 ? { 签约日期: String(签约日期) } : {}), ...(因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 异常?.凭证) } : {}), ...(期望在 ? { 期望在, 恢复下一步: 撤?.下一步 ?? null } : {}) });
+    const r = await 改节点(me, projectId, 到, 异, { 回原: true, 看到在: 记从, 入口: 认入口(入口), ...(签约日期 ? { 签约日期: String(签约日期) } : {}), ...(因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 异常?.凭证) } : {}), ...(期望在 ? { 期望在, 恢复下一步: 撤?.下一步 ?? null } : {}) });
     if (r.ok && r.变了) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, signDate: true, exceptionCategory: { select: { name: true } } } }); const 签 = 到.phase === "订单" && p?.signDate ? beijingDay(p.signDate) : null; // 232：进订单这一步的签约日期也进日志
       const 类别 = 到.result === "异常状态" ? p?.exceptionCategory?.name ?? null : null;
@@ -701,7 +701,7 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
       刷新项目(projectId, p?.customerId);
     }
     return r;
-  } catch (e) { return 不在了(e); }
+  } catch (e) { return 不在了(e); } });
 }
 
 /**
@@ -744,12 +744,12 @@ export async function 补填项目底价(projectId: string, 底价: number | nul
 }
 
 export async function 看板推进预检(projectId: string, 到: 位置, 入口: unknown = "看板拖动"): Promise<{ ok: true; 还差: string[]; /** 项目页来问时：和 改节点 被拦同一句（看板就地补填，不用） */ 话?: string } | { ok: false; error: string }> {
-  try {
+  return 计整次({ 步名: "看板推进预检", projectId, 入口: 认入口(入口), 到 }, async (记从) => { try { // 每次记一行服务日志（T-0854），不改结果
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!到 || typeof 到 !== "object" || typeof 到.phase !== "string" || typeof 到.node !== "string") return { ok: false, error: "要改到哪个进程？" };
     const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") } });
-    if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
+    if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" }; 记从(p);
     const [规则, org] = await Promise.all([生效组织规则(), 权限组织()]);
     const 推的组织 = await 直属才推(org);
     const 自己能 = 能改节点(me, p, org);
@@ -797,7 +797,7 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
     }
     const 话 = 数据 && 差.length && 认入口(入口) !== "看板拖动" ? await 缺必填话(prisma, me, p, org, 现.node, 差, 数据) : null;
     return { ok: true, 还差: 差.map(必填叫法), ...(话 ? { 话 } : {}) };
-  } catch (e) { return 不在了(e); }
+  } catch (e) { return 不在了(e); } });
 }
 
 /**

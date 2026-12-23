@@ -34,7 +34,7 @@ import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
 import { 卡点脱离沟通 } from "@/lib/project/blocker";
 import { 在推项目条件 } from "@/lib/project/active";
-import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 沟通客户在公海话, 售后客户在公海话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/project/follow-needs-project";
+import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 没在推的话, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 沟通客户在公海话, 售后客户在公海话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/project/follow-needs-project";
 import { 记沟通标记 } from "@/lib/project/stage-gates";
 import { 版本冲突, 版本条件, 推进版本 } from "@/lib/edit-version";
 import { dayjs } from "@/lib/utils";
@@ -551,7 +551,7 @@ export async function saveFollowUp(input: FollowUpInput) {
  * 不是企业版 项目们 = null（照旧不挂项目）
  */
 export async function 沟通可选项目(customerId: string, 计划id?: string | null): Promise<{
-  ok: true; 项目们: 可记项目[] | null; 能建项目: boolean; 判定?: 沟通判定须知;
+  ok: true; 项目们: 可记项目[] | null; 能建项目: boolean; 判定?: 沟通判定须知; /** 名下有项目、只是都在公海 / 都结束了时那一句（T-0849，X³ 记沟通卡用）；没有 = 照旧「还没有项目」 */ 没项目话?: string;
   /** 售后回访（11-25）：我能记售后回访的交付结清项目，另列一组（客户在公海时为空）；选了它保存带 售后回访: true。不自动挂 */
   售后?: 可记项目[];
   /**
@@ -573,7 +573,7 @@ export async function 沟通可选项目(customerId: string, 计划id?: string |
     const 计划还能记 = !!计划项目 && 们.售后.some((x) => x.id === 计划项目);
     // 判定（F-052）：无意义沟通开关和占位词表，框里那一行提示用（首页 AI 卡不另调动作）
     return {
-      ok: true, 项目们: 们.可记, 能建项目: 能给客户建项目(me, await 权限组织(), (await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId))), 判定, 售后: 们.售后,
+      ok: true, 项目们: 们.可记, 能建项目: 能给客户建项目(me, await 权限组织(), (await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId))), 判定, 售后: 们.售后, ...(没在推的话(们) ? { 没项目话: 没在推的话(们) } : {}),
       ...(计划还能记 ? { 计划售后项目: 计划项目! } : 计划项目 ? { 售后计划失效: true as const } : {}),
     };
   } catch (e) { return 不在了(e); }
