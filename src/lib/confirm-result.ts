@@ -7,7 +7,7 @@
 import { 给人看的错 } from "@/lib/action-error";
 
 /** 提示：成了但有一句要说的；有没撤成：撤销成了一部分、有没撤成的（撤销条按出错样式留久一点、悬停停表，UndoBar） */
-export type 做的结果 = void | undefined | { ok: boolean; error?: string | null; 提示?: string | null; 有没撤成?: boolean | null };
+export type 做的结果 = void | undefined | { ok: boolean; error?: string | null; 提示?: string | null; 有没撤成?: boolean | null; /** 撤销中途出错、还有能再撤的：撤销条留着「撤销」键，再点跑这个（T-0993） */ 再撤?: (() => 做的结果 | Promise<做的结果>) | null };
 
 /** 没成的话，给人看的那句原因 */
 export const 没说原因 = "没做成，请稍后再试";
@@ -23,4 +23,13 @@ export async function 跑出原因(fn: () => 做的结果 | Promise<做的结果
     // 别的英文原文（生产构建里服务端出错那句、断网）也不给人看，换成中文、原文进日志（lib/action-error.ts，25C）
     return 给人看的错(e, 没说原因, "保存");
   }
+}
+
+/** 批量撤销中途出错的（服务端回 没撤完，T-0993）：再点一次只交剩下的那几条 */
+export function 能再撤<T extends { id: string }>(原: T[], 跑: (这些: T[]) => Promise<{ ok: boolean; error?: string; 提示?: string; 有没撤成?: boolean; 没撤完?: string[] }>): () => Promise<做的结果> {
+  return async () => {
+    const r = await 跑(原);
+    const 剩 = new Set(r.没撤完);
+    return 剩.size ? { ...r, 再撤: 能再撤(原.filter((x) => 剩.has(x.id)), 跑) } : r;
+  };
 }

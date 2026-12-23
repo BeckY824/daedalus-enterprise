@@ -47,7 +47,7 @@ import { useDeleteCustomers } from "./useDeleteCustomers";
 import { useTransferConfirm } from "./useTransferConfirm";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import ImportHeadButton from "./ImportHeadButton";
-import { showUndo } from "@/components/UndoBar";
+import { showUndo } from "@/components/UndoBar"; import { 能再撤 } from "@/lib/confirm-result";
 import { 问后果, 预取弹框 } from "@/components/dialog-host";
 import { 带走说法, 批量结果说法 } from "@/lib/carry-over";
 import { useBusiness } from "@/lib/business-client";
@@ -560,14 +560,14 @@ export default function CustomersView({
       话: 文案,
       毫秒: 8000,
       ...(限时 || (动作 === "放进" && 另.length) ? { 折行: true } : {}),
-      撤销: async () => {
-        const r = await 撤销公海(动作, 原, res.ok ? res.带过来 : undefined, res.ok ? res.给谁?.id : undefined, res.ok ? res.公海项目 : undefined);
+      撤销: 能再撤(原, async (这些) => {
+        const r = await 撤销公海(动作, 这些, res.ok ? res.带过来 : undefined, res.ok ? res.给谁?.id : undefined, res.ok ? res.公海项目 : undefined);
         router.refresh();
         if (!r.ok) return r; // 原因原样给撤销条（它自己加「撤销不了：」），不再叠「没能撤销：」（复审 11-26 M-b）
         // 批量里撤成、已撤回、没撤成混着时服务端拼好了整句（「已撤销 N 位；M 位刚才已经撤回公海了；…」），撤销条原样写；
         // 有没撤成的（有没撤成）撤销条按出错样式留久一点
-        return { ok: true, 提示: r.提示, 有没撤成: r.有没撤成 };
-      },
+        return { ok: true, 提示: r.提示, 有没撤成: r.有没撤成, 没撤完: r.没撤完 };
+      }),
     });
   }
   /**

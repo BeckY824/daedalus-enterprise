@@ -111,3 +111,24 @@ export async function 查完再写<T>(fn: (tx: Prisma.TransactionClient) => Prom
     }
   }
 }
+
+/**
+ * 一位一个事务的批量活（撤销公海分配等，T-0993）：某一位出错记下、接着做后面的；同一种错连着 3 位就停，免得库忙时硬撞。
+ * 中间做成一位、或因业务原因没做的，重新数。同一种 = 错误码一样；没有错误码的按错误名 + 第一行话认
+ */
+export function 连着出错(最多 = 3) {
+  let 上次 = "";
+  let 次 = 0;
+  return {
+    记(e: unknown, 哪里: string) {
+      const x = e as { code?: string; name?: string; message?: string } | null;
+      const 种 = x?.code || `${x?.name ?? ""}:${String(x?.message ?? e).split("\n")[0]}`;
+      次 = 种 === 上次 ? 次 + 1 : 1;
+      上次 = 种;
+      // 只记错误码 / 名：原文可能带客户名、号码
+      console.error(`${哪里}：有一位没做成`, x?.code ?? x?.name ?? "未知错误");
+    },
+    清() { 次 = 0; 上次 = ""; },
+    该停: () => 次 >= 最多,
+  };
+}
