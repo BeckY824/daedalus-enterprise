@@ -96,11 +96,15 @@ export default function QuickChips(料: 胶囊料) {
     const { 筛: 现筛, 默认: 现默认, 套 } = 新.current;
     套({ ...Object.fromEntries(Object.keys(胶囊键名[页]).filter((k) => 现筛[k]).map((k) => [k, ""])), ...现默认, ...组 });
   };
+  /** 胶囊管的那几项现在的值（搜索词、手机号、排序不在里面） */
+  const 管的 = () => { const { 筛: 现筛 } = 新.current; return Object.keys(胶囊键名[页]).map((k) => 现筛[k] ?? "").join("\n"); };
   const 点 = async (c: 胶囊) => {
+    const 点时 = 管的();
     const 号 = (序.current += 1);
     if (c.id === 亮着?.id) return 换成({});
     const 补 = await 先取?.(c.筛).catch(() => null);
-    if (号 !== 序.current) return;
+    // 等的时候重置了、改了别的筛选项：以刚做的为准，这次不套
+    if (号 !== 序.current || 管的() !== 点时) return;
     const r = 能用的(页, c.筛, { ...新.current.认, ...补 }), 话 = 跳过话(r);
     if (!Object.keys(r.筛).length) return void message.info(`「${c.名}」里的条件现在都用不了：${话}`);
     换成(r.筛);

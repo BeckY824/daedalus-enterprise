@@ -98,11 +98,11 @@ it("八颗长名：390 一行里横滑，1280 换行、八颗都看得全；页�
     await page.locator(".qc-chip").first().waitFor();
     const 量 = await page.evaluate(() => {
       const 行 = document.querySelector(".qc-row")!, r = 行.getBoundingClientRect();
-      return { 页: document.documentElement.scrollWidth - document.documentElement.clientWidth, 滑: 行.scrollWidth > 行.clientWidth, 右: r.right, 高: r.height,
+      return { 页: document.documentElement.scrollWidth - document.documentElement.clientWidth, 滑: 行.scrollWidth > 行.clientWidth, 右: r.right, 高: r.height, 上: r.top, 原下: document.querySelector("#原")!.getBoundingClientRect().bottom, 颗高: 行.querySelector(".qc-chip")!.getBoundingClientRect().height, 排: new Set([...行.querySelectorAll(".qc-chip")].map((x) => x.getBoundingClientRect().top)).size,
         看全: [...行.querySelectorAll(".qc-chip")].filter((x) => { const c = x.getBoundingClientRect(); return c.right <= r.right && c.bottom <= r.bottom; }).length };
     });
-    expect(量.页, String(宽)).toBe(0); expect(量.右).toBeLessThanOrEqual(宽);
-    if (宽 === 390) { expect(量.滑).toBe(true); expect(量.高).toBeLessThanOrEqual(48); } else { expect(量.滑).toBe(false); expect(量.看全).toBe(8); }
+    expect(量.页, String(宽)).toBe(0); expect(量.右).toBeLessThanOrEqual(宽); expect(量.上).toBeGreaterThanOrEqual(量.原下 - 4);
+    if (宽 === 390) { expect(量.滑).toBe(true); expect(量.高).toBeLessThanOrEqual(48); } else { expect(量.滑).toBe(false); expect(量.看全).toBe(8); expect(量.排).toBeLessThanOrEqual(2); expect(量.高).toBeLessThanOrEqual(量.颗高 * 2 + 16); }
     if (process.env.QC_SHOT) await page.screenshot({ path: `${process.env.QC_SHOT}/T-0860-${宽}.png`, clip: { x: 0, y: 0, width: 宽, height: 200 } });
     await page.locator(".qc-save").focus(); await page.keyboard.press("Tab");
     const 样 = await page.evaluate(() => { const s = getComputedStyle(document.activeElement!); return [document.activeElement!.className, s.outlineStyle, s.boxShadow, s.backgroundColor]; });

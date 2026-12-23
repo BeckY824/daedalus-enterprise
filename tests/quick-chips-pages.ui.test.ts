@@ -14,15 +14,16 @@ beforeAll(async () => {
     const 客=(id)=>({id,name:'客户'+id,phone:null,school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'潜在',salesOwnerId:'me',salesOwnerName:'小王',createdAt:'2020-01-01T00:00:00.000Z',updatedAt:'2020-01-01T00:00:00.000Z',lastFollowAt:null,signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:null,extra:{},customerNo:12});
     const 项=(id)=>({id,name:'项目'+id,customerId:'c'+id,customerName:'客户'+id,ownerId:id==='p1'?'me':'u2',ownerName:'小王',phase:'线索',node:'潜客培育',result:null,exceptionCategory:null,exceptionReason:null,pooled:false,amount:1,currency:'CNY',updatedAt:'2020-01-01T00:00:00.000Z'});
     const 渠道=[{value:'c1',label:'展会'},{value:'c2',label:'老渠道（已停用）'}];
+    const 板列=(i)=>({列:'列'+i,名:'第'+i+'列',色:'线索',阶段:'线索',空态:'空',数:0,合计:[],待核数:0,行:[]});
     let n=0;
     window.__render=(p)=>{
       const 键='chips:'+(p.页??'customers');window.__库=p.胶囊??[];
       window.__act=(名)=>名==='项目标签筛选项'?new Promise(r=>{window.__放=()=>r(['标签甲'])}):{ok:true};
       const 改常用=async(页,操作)=>{const r=改胶囊(页,window.__库,操作,()=>'新'+(++n));if(r.ok)window.__库=r.值;return r.ok?r:{...r,值:window.__库}};
-      createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
+      (window.__root??=createRoot(document.getElementById('root'))).render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
         <UserPrefProvider value={{人:'me',视图中:false,值:{[键]:window.__库},存:async()=>({ok:true,值:null}),改常用}}>
         {p.页==='projects'
-          ?<div className='proj-wrap'><ProjectsView 我id='me' 行={[项('p1'),项('p2')]} 列={[]} 总数={2} 页={1} 每页={20} users={users} 企业版 换回客户列表={!!p.市场} 渠道筛选项={渠道} filters={{keyword:'',ownerId:'',pool:'',recycled:'',f:'',phase:'',node:'',channelId:'',level:'',projTag:'',source:'',createdFrom:'',createdTo:'',...p.筛}}/></div>
+          ?<div className='proj-wrap'><ProjectsView 我id='me' 行={[项('p1'),项('p2')]} 列={Array.from({length:p.列数??0},(_,i)=>板列(i))} 总数={2} 页={1} 每页={20} users={users} 企业版 换回客户列表={!!p.市场} 市场={p.市场?{视角:'市场管理',创建人们:users}:null} 渠道筛选项={渠道} filters={{keyword:'',ownerId:'',pool:'',recycled:'',f:'',phase:'',node:'',channelId:'',level:'',projTag:'',source:'',createdFrom:'',createdTo:'',...p.筛}}/></div>
           :<CustomersView rows={[客('c1'),客('c2')]} total={2} page={1} requestedPage='1' pageSize={20} users={users} channels={[]} 客户数={2} 企业版 项目看板 能新建和领取 渠道筛选项={渠道} 旧职位={['老职位']} 分配方式筛选名={['指定分配','老分配']} 分配方式选项={['指定分配']} 客户状态选项={['潜在','意向']} 胶囊负责人={['me']} 等级排序={p.排}
             filters={{keyword:'',salesOwnerId:'',custStatus:'',phase:'',node:'',triState:'',grade:'',level:'',channelId:'',idleDays:'',createdFrom:'',createdTo:'',xf:'',phone:'',sort:'',scope:'visible',...p.筛}} 客户范围={{值:'visible',默认:'visible',选项:['mine','joined','visible']}}/>}
         </UserPrefProvider></我Provider></BusinessProvider></App></ConfigProvider>);
@@ -33,10 +34,10 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 const 颗 = (id: string, 名: string, 筛: Record<string, string>) => ({ id, 名, 筛 });
-const 开 = async (p: Record<string, unknown>, 宽 = 1440) => {
-  const r = await 开页(browser, 包, p, 宽, "", (page) => page.addInitScript(() => localStorage.setItem("projects-view", JSON.stringify("列表"))));
+const 开 = async (p: Record<string, unknown>, 宽 = 1440, 看法 = "列表") => {
+  const r = await 开页(browser, 包, p, 宽, "", (page) => page.addInitScript((v) => localStorage.setItem("projects-view", JSON.stringify(v)), 看法));
   await r.page.addStyleTag({ content: 宽 >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:14px 12px}" });
-  await r.page.locator(".list-bar").first().waitFor();
+  await r.page.locator(看法 === "看板" ? ".pipe" : ".list-bar").first().waitFor();
   return r;
 };
 const 地址 = async (page: Page) => {
@@ -75,6 +76,39 @@ for (const 页 of ["customers", "projects"]) for (const 宽 of [390, 1024, 1280,
     if (process.env.QC_SHOT) await 丙.page.screenshot({ path: `${process.env.QC_SHOT}/${页}-${宽}-2.png` });
     expect([满.条高, 满.列距, 满.横滚]).toEqual([前.条高, 前.列距, 0]);
     await 丙.page.close();
+  });
+
+/** 看板顶边、看板上面那一行的高、「存为常用」 */
+const 量看板 = (page: Page) => page.evaluate(() => {
+  const 行 = document.querySelector(".pipe-top")!, 存 = document.querySelector(".qc-save")!, 高 = (s: string) => Math.round(行.querySelector(s)!.getBoundingClientRect().height);
+  return { 板顶: Math.round(document.querySelector(".pipe")!.getBoundingClientRect().top * 10) / 10, 行高: Math.round(行.getBoundingClientRect().height), 组高: 高(".ant-space"), 存见: getComputedStyle(存).visibility === "visible",
+    存宽: Math.round(存.getBoundingClientRect().width), 更多宽: Math.round(行.querySelector("[data-cf-more]")!.getBoundingClientRect().width), 组宽: Math.round(行.querySelector(".ant-space")!.getBoundingClientRect().width),
+    横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+});
+// 看板的筛选行在 .pipe-top 里，不是 .list-bar。列数 0 = 没有「还有 N 列」那一句，12 = 有（真库里就是这样）
+for (const [名, 市场] of [["项目看板", false], ["市场看板", true]] as const) for (const 宽 of (process.env.QC_W?.split(',').map(Number) ?? [800, 1024, 1200, 1280, 1440, 1536]))
+  it(`${名} ${宽}：筛一项前后看板顶边不动`, async () => {
+    for (const 列数 of [0, 12]) {
+      const p = { 页: "projects", 市场, 列数 }, { page, errors } = await 开(p, 宽, "看板");
+      await page.waitForTimeout(300);
+      const 前 = await 量看板(page), 数: unknown[] = [["没筛", 前]];
+      const 筛们 = { 创建时间: { createdFrom: "2020-01-01" }, 负责人: { ownerId: "me" }, 进程: { node: "潜客培育" }, 两项: { ownerId: "me", createdFrom: "2020-01-01" } };
+      for (const [项, 筛] of Object.entries(筛们)) {
+        await page.evaluate((q) => (window as unknown as { __render: (x: unknown) => void }).__render(q), { ...p, 筛 });
+        await page.waitForTimeout(350);
+        const 后 = await 量看板(page); 数.push([项, 后]);
+        if (process.env.QC_SHOT && 项 === "创建时间") await page.screenshot({ path: `${process.env.QC_SHOT}/${名}-${宽}-${列数}列-筛后.png` });
+        expect.soft([后.板顶, 后.存见, 后.横滚], `${列数} 列 ${项}`).toEqual([前.板顶, true, 0]);
+      }
+      if (process.env.QC_LOG) console.log(名, 宽, `${列数}列`, 数.map((x) => JSON.stringify(x)).join("\n   "));
+      // 1440 和加「存为常用」之前一样是一行
+      if (宽 === 1440 && !市场 && 列数 === 0) expect.soft(前.行高).toBeLessThanOrEqual(40);
+      expect.soft(前.存宽).toBeLessThan(60);
+      expect(errors).toEqual([]);
+      if (process.env.QC_SHOT) { await page.evaluate((q) => (window as unknown as { __render: (x: unknown) => void }).__render(q), p); await page.waitForTimeout(350); await page.screenshot({ path: `${process.env.QC_SHOT}/${名}-${宽}-${列数}列-没筛.png` }); }
+      if (process.env.QC_LOG) { await page.addStyleTag({ content: ".ant-space-item:has(> .qc-save){display:none !important}" }); await page.waitForTimeout(350); console.log(名, 宽, `${列数}列 不摆存为常用`, JSON.stringify(await 量看板(page))); }
+      await page.close();
+    }
   });
 
 it("停用渠道、旧职位、停用的分配方式：下拉还能选，胶囊就能套、能存", async () => {
@@ -141,5 +175,27 @@ it("项目标签候选慢：等的时候搜的词不被冲掉；又点了别的�
   await 二.page.waitForTimeout(150);
   const 址 = await 地址(二.page);
   expect(址.level).toBe("A"); expect(址.projTag).toBeUndefined();
+  await 二.page.close();
+});
+
+it("项目标签候选慢：等的时候点了「重置」或改了别的筛选项，回来后不再套；搜的词变了不算", async () => {
+  const 胶囊 = [颗("a", "标签组", { projTag: "标签甲" })];
+  const 放 = async (page: Page) => { await page.evaluate(() => (window as unknown as { __放: () => void }).__放()); await page.waitForTimeout(200); };
+  const 一 = await 开({ 页: "projects", 胶囊, 筛: { level: "A" } });
+  await 点(一.page, "标签组");
+  await 一.page.locator(".list-reset:not(.qc-save)").click();
+  await expect.poll(() => 一.page.evaluate(() => (window as unknown as { __pushed?: string[] }).__pushed?.length ?? 0)).toBe(1);
+  await 放(一.page);
+  const 重置后 = await 地址(一.page);
+  expect([重置后.projTag, 重置后.level]).toEqual([undefined, undefined]);
+  await 一.page.close();
+  const 二 = await 开({ 页: "projects", 胶囊 });
+  await 点(二.page, "标签组");
+  await 二.page.getByRole("combobox", { name: "负责人" }).click();
+  await 二.page.locator(".ant-select-item-option", { hasText: "小李" }).click();
+  await expect.poll(async () => (await 地址(二.page)).ownerId).toBe("u2");
+  await 放(二.page);
+  const 址 = await 地址(二.page);
+  expect(址.ownerId).toBe("u2"); expect(址.projTag).toBeUndefined();
   await 二.page.close();
 });
