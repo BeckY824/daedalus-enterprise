@@ -222,17 +222,19 @@ async function 排好(方案: 导入方案, 查重: 导入查重索引 | null = 
   const 叫法 = new Map(表.map((f) => [f.名, f.label]));
   const { 行, 合掉几行 } = 并重复行(rows, 查重 ? { 叫法: (k) => 叫法.get(k) ?? k, 名键 } : undefined);
   if (查重) {
-    // 用户名全公司唯一：号不同、用户名相同的两行没合成一条，后一行跳过
+    // 用户名全公司唯一：号不同、用户名相同的两行没合成一条。只做记号：前一行真建成了，后一行才跳过（预览、落库各自判）
     const 有过 = new Set<string>();
     for (const r of 行) {
       const 名 = r.值.waUsername;
       if (!名 || r.进不了 || r.撞已有) continue;
-      if (有过.has(名)) r.撞已有 = `WhatsApp 用户名 ${名} 和表里前面的一行重复，号码不同`;
+      if (有过.has(名)) r.名同前 = true;
       else 有过.add(名);
     }
   }
   return { b, 表, 行, 合掉几行 };
 }
+
+const 名同前话 = (名: string) => `WhatsApp 用户名 ${名} 和表里前面的一行重复，号码不同`;
 
 /** 每行的 WhatsApp 用户名比在用客户和回收站（T-0950）：和手工新增同一处判（contact-dedupe 全公司查号）。本批建的 = 接着导时前几趟自己建的，不算撞 */
 async function 查用户名(rows: ReturnType<typeof 摊开>, 本批建的: ReadonlySet<string>) {
@@ -375,6 +377,8 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
     if (撞了.length < 撞已有上限) 撞了.push({ 行号, 原因 });
   };
   let 撞号名几行 = 0;
+  /** 这张表里前面会新建的行带的 WhatsApp 用户名 */
+  const 要建的名 = new Set<string>();
   const 像名 = new Map<string, { 行号: number; 名: string }>();
   const 疑似重名: NonNullable<预览["疑似重名"]> = [];
   const 记像名 = (r: (typeof 行)[number]) => {
@@ -419,8 +423,12 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
       // 企业版：认人认不到，但合并之前就撞上已有客户的号或名（#207 的次序，排好 里标的），整条跳过
       撞号名几行++;
       记撞(r.行号, r.撞已有);
+    } else if (r.名同前 && 要建的名.has(r.值.waUsername!)) {
+      撞号名几行++;
+      记撞(r.行号, 名同前话(r.值.waUsername!));
     } else {
       新建++;
+      if (r.值.waUsername) 要建的名.add(r.值.waUsername);
       // 同号的行 排好 里已经并成一条，走到这里的同表像名行号都不同
       if (查重) 记像名(r);
     }
@@ -628,6 +636,8 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
         const 名 = 企业版() && r.值.waUsername ? 验号码("WhatsApp用户名", r.值.waUsername) : null;
         const 名撞 = 名?.ok ? await 看全部(async () => 全公司查号(tx, 名.类型, 名.值, 名.键)) : [];
         if (名撞.length) {
+          // 这一行自己上一趟写过的，上面按号码已经认出来了；走到这里还撞、表里前面又有同名的，就是和那一行重复
+          if (r.名同前) return "名同前" as const;
           const 自己 = 续接 && (await tx.importRow.findFirst({ where: { batchId: 现场.batchId, kind: "create", customerId: { in: 名撞 } }, select: { id: true } }));
           return 自己 ? ("写过" as const) : null;
         }
@@ -683,6 +693,11 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
         continue;
       }
       if (c === "写过") continue;
+      if (c === "名同前") {
+        跳过++;
+        记撞(r.行号, 名同前话(r.值.waUsername!));
+        continue;
+      }
       新建++;
       // 同一份表里后面还有同号的行（并重复行已合过，这里是防御），别再建一条
       const 记 = { id: c.id, phone, school: c.school, grade: c.grade, major: c.major, expectedSignAt: c.expectedSignAt, expectedSignOn: c.expectedSignOn, remark: c.remark, createdAt: c.createdAt, updatedAt: c.updatedAt, salesOwnerId: c.salesOwnerId, channelOwnerId: c.channelOwnerId, pool: null };
@@ -755,7 +770,7 @@ export async function 执行导入(原方案: 导入方案, fileName: string): P
   const { 撞已有: 撞了, 没进, ...n } = await 落这些行({ ...准备, batchId: batch.id, 重复行: 方案.重复行, 查重 }, 行);
   await prisma.importBatch.update({ where: { id: batch.id }, data: { created: n.新建, updated: n.补空, skipped: n.跳过, failed: n.进不了 } });
   await 记一笔(me, b.customer, batch.id, fileName, n);
-  return { ok: true, batchId: batch.id, ...n, ...(查重 ? { 撞已有: 撞了 } : {}), ...(没进.length ? { 没进 } : {}) };
+  return { ok: true, batchId: batch.id, ...n, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}) };
 }
 
 /**
@@ -833,7 +848,7 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
   const 合计 = { 新建, 补空, 跳过: 批.skipped, 进不了: 批.failed };
   const 完了 = i >= 行.length;
   if (完了) await 记一笔(me, b.customer, batchId, fileName, 合计);
-  return { ok: true, batchId, ...合计, 回收站里, ...(查重 ? { 撞已有: 撞了 } : {}), ...(没进.length ? { 没进 } : {}), 下一个: 完了 ? null : i, 共: 行.length };
+  return { ok: true, batchId, ...合计, 回收站里, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}), 下一个: 完了 ? null : i, 共: 行.length };
 }
 
 /**

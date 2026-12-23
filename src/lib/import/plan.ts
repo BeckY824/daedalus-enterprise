@@ -14,7 +14,7 @@
  * 外贸模版例外：没有电话拿 WhatsApp 认，WhatsApp 也没有拿邮箱认（2026-10-07，lib/email-dedupe.ts），邮箱也没有拿微信号认（2026-10-19），
  * 微信也没有拿阿里国际站 ID 认（2026-10-21）。
  */
-import { 像WA用户名, 像WA用户名话, 去WA前缀, 拆出WA用户名, 认用户名格, 逐个WA用户名, 验WA用户名 } from "../enterprise/wa-username";
+import { 像WA用户名, 像WA用户名话, 去WA前缀, 拆出WA用户名, 认用户名格, 备注里WA用户名 } from "../enterprise/wa-username";
 import { businessDayjs, businessTimeZone } from "../business-clock";
 import { parseDateInput } from "../date-input";
 import { calendarDay } from "../schedule-date";
@@ -79,6 +79,8 @@ export type 一行 = {
   撞已有?: string;
   /** 企业版（T-0950）：WhatsApp 用户名只在回收站里撞到，不新建 */
   名在回收站?: true;
+  /** 企业版（T-0950）：表里前面有一行同一个 WhatsApp 用户名、号码不同；那一行建成了这行才跳过 */
+  名同前?: true;
 };
 
 /** 企业版合并同号行按 #207 的 带过去（lib/enterprise-import/clean.ts）：名字不同记「又名」、别的格子两行不同的记进备注 */
@@ -88,6 +90,8 @@ export type 按归档并 = { 叫法: (k: 字段名) => string; 名键: (s: strin
 const 座机表头 = /^(座机|固话|总机|公司电话|办公电话)$/;
 /** 没对上字段时也拿来查重的 WhatsApp 列 */
 const 另号表头 = /^(座机|固话|总机|公司电话|办公电话|whatsapp|whatsapp号|whatsapp号码|wa)$/;
+/** 没对上字段的 WhatsApp 列（企业版 T-0950）：里面的用户名照收 */
+const WA列表头 = /^(whatsapp|whatsapp号|whatsapp号码|whatsappnumber|whatsapp账号|whatsapp帐号|whatsappid|wa)$/;
 
 /**
  * 手机号的规整与「像个号码」挪到了 lib/phone.ts：客户表单和 saveCustomer 也要用同一条规矩
@@ -263,6 +267,21 @@ export function 摊开(p: 排布): 一行[] {
     const 子渠道列 = p.映射.indexOf("subChannel");
     const 收名 = 规格.has("waUsername");
     let 名错: string | null = null;
+    /** 一格里的 WhatsApp 用户名收进 值（企业版 T-0950）；没有回 null。没对上 = 这一列没对上字段，原文并不并备注看那个开关 */
+    const 收名格 = (列: number, 字段: 字段名, v: string, 没对上 = false) => {
+      const 名格 = 认用户名格(v, !没对上 && 字段 === "waUsername");
+      if (!名格) return null;
+      const 名们 = [...new Set([...(值.waUsername ? [值.waUsername] : []), ...名格.值们])];
+      if (名们[0]) 值.waUsername = 名们[0];
+      名错 ??= 名格.错;
+      const 有号 = (没对上 || 字段 !== "waUsername") && (号码粘着字母(名格.余) || 像手机号(规整手机号(名格.余)));
+      const 说 = [名格.错, 名们.length > 1 && `一行只收一个 WhatsApp 用户名，按 ${名们[0]} 导入`, !有号 && 名格.余 && `「${名格.余}」没有导入`].filter(Boolean);
+      if (说.length) {
+        问题.push({ 列, 字段, 原值: v, 说法: `${说.join("；")}${没对上 && p.没对上的列 && p.没对上的列 !== "并进备注" ? "" : "，原文并进备注"}`, 严重: "照收" });
+        落默认的列.add(列);
+      }
+      return { 有号, 余: 名格.余 };
+    };
     const 有主渠道 = p.映射.some((字段, 列) => 字段 === "channelName" && 格值(列) !== "");
 
     p.映射.forEach((字段, 列) => {
@@ -283,18 +302,9 @@ export function 摊开(p: 排布): 一行[] {
 
       const 原格 = v;
       // 企业版（T-0950）：WhatsApp 用户名算有效联系方式，写在电话 / WhatsApp / 用户名哪一格都收；同格的号照常往下认
-      const 名格 = 收名 && (字段 === "phone" || 字段 === "whatsapp" || 字段 === "waUsername") ? 认用户名格(v, 字段 === "waUsername") : null;
+      const 名格 = 收名 && (字段 === "phone" || 字段 === "whatsapp" || 字段 === "waUsername") ? 收名格(列, 字段, v) : null;
       if (名格) {
-        const 名们 = [...new Set([...(值.waUsername ? [值.waUsername] : []), ...名格.值们])];
-        if (名们[0]) 值.waUsername = 名们[0];
-        名错 ??= 名格.错;
-        const 有号 = 字段 !== "waUsername" && (号码粘着字母(名格.余) || 像手机号(规整手机号(名格.余)));
-        const 说 = [名格.错, 名们.length > 1 && `一行只收一个 WhatsApp 用户名，按 ${名们[0]} 导入`, !有号 && 名格.余 && `「${名格.余}」没有导入`].filter(Boolean);
-        if (说.length) {
-          问题.push({ 列, 字段, 原值: 原格, 说法: `${说.join("；")}，原文并进备注`, 严重: "照收" });
-          落默认的列.add(列);
-        }
-        if (!有号) return;
+        if (!名格.有号) return;
         v = 名格.余;
       }
 
@@ -404,6 +414,10 @@ export function 摊开(p: 排布): 一行[] {
       // text：原样收下
       值[字段] = v;
     });
+    // 没对上字段的 WhatsApp 列：有没有手机号都收，好查全公司；格里是号码的照旧（并进备注、当另号查重）
+    if (收名) p.映射.forEach((字段, 列) => {
+      if (!字段 && WA列表头.test(规整表头(p.表头[列] ?? ""))) 收名格(列, "waUsername", 格值(列), true);
+    });
     if (电话里的微信 && !值.wechat) {
       const w = 规整外贸格("wechat", 电话里的微信);
       if (w.ok && w.v) 值.wechat = w.v;
@@ -466,11 +480,8 @@ export function 摊开(p: 排布): 一行[] {
     }
     // 整理时把「WhatsApp 用户名 @xxx」放进了备注、别的联系方式都没有：从备注里认出来，备注原文留着
     if (收名 && !值.waUsername && !值.phone && !值.email && !值.wechat && !值.alibabaId && 值.remark) {
-      逐个WA用户名(值.remark, (名) => {
-        const x = 验WA用户名(名);
-        if (x.ok) 值.waUsername ??= x.值;
-        return 名;
-      });
+      const 名 = 备注里WA用户名(值.remark);
+      if (名) 值.waUsername = 名;
     }
     const 没对上 = (re: RegExp) => p.表头.flatMap((h, 列) => (!p.映射[列] && re.test(规整表头(h)) && (r[列] ?? "").trim() ? [(r[列] ?? "").trim()] : []));
     const 另号 = 没对上(另号表头);
@@ -598,6 +609,8 @@ export function 并重复行(rows: 一行[], 归档?: 按归档并): { 行: 一�
     const 后备注 = [...段, ...(r.值.remark ? r.值.remark.split("\n") : [])];
     if (后备注.length) 已有.值.remark = 添行(已有.值.remark, 后备注);
     if (r.并进备注?.length) 已有.并进备注 = [...(已有.并进备注 ?? []), ...r.并进备注];
+    // 用户名在回收站里的记号跟着用户名走，不然合并后照常新建（T-0950）
+    if (r.名在回收站 && 已有.值.waUsername === r.值.waUsername) 已有.名在回收站 = true;
     if (r.另号?.length) 已有.另号 = [...new Set([...(已有.另号 ?? []), ...r.另号])];
     已有.问题.push(...r.问题);
     合掉几行++;
