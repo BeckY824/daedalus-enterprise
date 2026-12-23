@@ -28,7 +28,7 @@ import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
 import { 开着的用途 } from "./coach-rec-db";
 import { 用途条件, 时长上限毫秒, 记坏段, 坏段话 } from "./coach-rec";
-import { 录音根, 录音相对目录, 认录音文件, 只留规整件 } from "./coach-rec-store";
+import { 录音根, 录音相对目录, 认录音文件, 只留规整件, 是规整件名 } from "./coach-rec-store";
 import { 签取文件地址 } from "./coach-rec-sign";
 import { 站点源 } from "./feishu-jsapi";
 import { 录音没整理成通知, 录音整理好了通知 } from "./notice-sources";
@@ -36,7 +36,7 @@ import { AI整理, 没听清话, 回的不对错 } from "./coach-rec-summary";
 import { AI沟通纪要, 沟通没听清话, 太长错 } from "./follow-rec-summary";
 import { 选通道, 通道错, 请求体上限字节, type 转写通道, type 转写句, type 交的音频 } from "./asr/channel";
 import { 规整, 全坏错, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "./asr/ffmpeg";
-import { 清理一轮, 清理间隔毫秒 } from "./coach-rec-housekeep";
+import { 清理一轮, 清理间隔毫秒 } from "./coach-rec-housekeep"; import { 拍压缩, 压缩让路 } from "./coach-rec-shrink";
 import { 计量调用, 取预估点数, 转写点数, 点数不足错, 本月点数用完错, 转写前判月上限, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
 
 /** 设置「大文件怎么交」（系统管理员在设置 → AI 接入 → 语音转文字里拨）：签名地址（默认）/ 切段 */
@@ -158,7 +158,7 @@ async function 交一条(r: 行, 通道: 转写通道 | null, 现在: number): P
   if (规.时长毫秒 < 最短毫秒) return 失败(r, "录音太短（不到 1 秒），没有可转的内容");
   // 重试时规整出的格式变了（比如上次 copy 成 ogg、这次重编成 m4a）：旧的 asr.* 删掉，目录里只留这一份（PR4 审查）
   for (const f of await fsp.readdir(目录).catch(() => [] as string[])) {
-    if (/^asr\.[a-z0-9]{2,4}$/.test(f) && path.join(目录, f) !== 规.文件) await fsp.rm(path.join(目录, f), { force: true }).catch(() => {});
+    if (是规整件名(f) && path.join(目录, f) !== 规.文件) await fsp.rm(path.join(目录, f), { force: true }).catch(() => {});
   }
   const 相对 = path.relative(录音根(), 规.文件);
   await 主题写(() => prisma.entCoachRecording.updateMany({
@@ -225,10 +225,10 @@ async function 交一条(r: 行, 通道: 转写通道 | null, 现在: number): P
   }
 }
 
-/** 已经规整好的 asr.*（audioPath 指着、文件在）：原始段删了以后重新转写用 */
+/** 已经规整好的 asr.*、沟通压小的 asr-s.m4a（audioPath 指着、文件在）：原始段删了以后重新转写用 */
 async function 现成规整件(r: 行): Promise<规整结果 | null> {
   const f = 认录音文件(r.audioPath);
-  if (!f || !/^asr\.[a-z0-9]{2,4}$/.test(path.basename(f)) || !r.format) return null;
+  if (!f || !是规整件名(path.basename(f)) || !r.format) return null;
   if (!(await fsp.stat(f).then((x) => x.isFile() && x.size > 0, () => false))) return null;
   const 时长毫秒 = r.durationMs ?? (await 读时长(f).catch(() => null));
   return { 文件: f, 格式: r.format as 规整结果["格式"], 采样率: r.sampleRate, 时长毫秒, 重编码: false };
@@ -429,7 +429,7 @@ export async function 转写一轮(opt: { 现在?: number; 通道?: 转写通道
   }
   const 待交 = 行们.find((x) => !x.asrSubmittedAt && (存.退避.get(x.id)?.下次 ?? 0) <= 现在);
   if (待交) {
-    数.交 += 1;
+    数.交 += 1; 压缩让路();
     await 交一条(待交, 通道, 现在).catch(async (e) => {
       console.warn(`[录音转写] ${待交.id} 交的时候出错：${e instanceof Error ? e.message.slice(0, 200) : e}`);
       await 退一步(待交, "提交转写时出错了，稍后会自动再试", 现在).catch(() => {});
@@ -438,10 +438,10 @@ export async function 转写一轮(opt: { 现在?: number; 通道?: 转写通道
   return 数;
 }
 
-/** 起钟（instrumentation.ts 跑后台任务时调）：每 5 秒一轮，转写、整理两条线各自跑，上一轮没跑完就跳过这一轮；清理（PR6）每小时一轮 */
+/** 起钟（instrumentation.ts 跑后台任务时调）：每 5 秒一轮，转写、整理两条线各自跑，上一轮没跑完就跳过这一轮；清理（PR6）每小时一轮；沟通录音压小（coach-rec-shrink.ts）自己管节拍 */
 export function 启动转写钟(间隔 = 钟间隔毫秒): void {
   if (存.钟) return;
-  存.钟 = setInterval(() => {
+  存.钟 = setInterval(() => { 拍压缩();
     if (!存.清理在跑 && Date.now() - (存.上次清理 ?? 0) >= 清理间隔毫秒) {
       存.清理在跑 = true;
       存.上次清理 = Date.now();
