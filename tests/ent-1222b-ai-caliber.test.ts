@@ -139,6 +139,8 @@ describe("T-0966 公海有多少客户", () => {
     const r = await 跑("search_customers", { scope: "pool" }, 销售, 问);
     expect(r.data.total).toBe((await 页数(销售)).分项.客户);
     expect(r.data.起算说明).toBeUndefined();
-    expect(((await 跑("query_metric", { metric: "customers_count" }, 销售, 问)).data.按归属 as Record<string, number>).公海).toBe(3);
+    const 数 = await 跑("query_metric", { metric: "customers_count" }, 销售, 问);
+    expect((数.data.按归属 as Record<string, number>).公海).toBe(3);
+    expect(数.summary).toContain("公海按公海页是 3 位，不按核算起始日截");
   });
 });
