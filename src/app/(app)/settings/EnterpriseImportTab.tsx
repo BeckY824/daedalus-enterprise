@@ -31,7 +31,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 切换按钮样式 } from "@/lib/ent-import-switch";
-import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse"; import { WhyOff } from "@/components/SchemeC";
+import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写标题, 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip"; import { WhyOff } from "@/components/SchemeC";
 
 /**
  * 设置 → 企业版导入（只有 CRM_ENTERPRISE=1、管理员、不在共享试用区时才摆出来）。
@@ -64,7 +64,7 @@ export default function EnterpriseImportTab() {
   const [出错, set出错] = useState<string | null>(null);
   const [页签, set页签] = useState("import");
   /** 正在看的试跑报告（刚上传的、批次列表里点开的、接口拉全量出来的） */
-  const [看, set看] = useState<{ 批次Id: string; 报告: 试跑报告; 只读: boolean } | null>(null);
+  const [看, set看] = useState<{ 批次Id: string; 报告: 试跑报告; 只读: boolean; 没写格?: 没写格 } | null>(null);
   /** 正在一段一段跑的批次（导入 / 撤回 / 恢复），同一时间只跑一个 */
   const [跑, set跑] = useState<{ id: string; 话: string } | null>(null);
 
@@ -96,8 +96,8 @@ export default function EnterpriseImportTab() {
   }
   if (!概况) return <Spin style={{ display: "block", margin: "48px auto" }} />;
 
-  const 打开报告 = (批次Id: string, 报告: 试跑报告, 只读 = false) => {
-    set看({ 批次Id, 报告, 只读 });
+  const 打开报告 = (批次Id: string, 报告: 试跑报告, 只读 = false, 没写格?: 没写格) => {
+    set看({ 批次Id, 报告, 只读, 没写格 });
     set页签("import");
   };
 
@@ -134,7 +134,7 @@ export default function EnterpriseImportTab() {
 
   async function 写(b: 批次行) {
     const r = await 一直跑(b, "导入中", "applying", 正式导入一段);
-    if (r) 就地.success(`导入完成：新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，冲突 ${r.冲突}` : ""}${r.失败 ? `，失败 ${r.失败}` : ""}`);
+    if (r) 就地.success(`导入完成：新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，冲突 ${r.冲突}` : ""}${r.失败 ? `，失败 ${r.失败}` : ""}${没写格话(r.没写格) && `。${没写格话(r.没写格)}`}`);
   }
   async function 撤(b: 批次行) {
     const r = await 一直跑(b, "撤回中", "reverting", 撤回一段);
@@ -149,7 +149,7 @@ export default function EnterpriseImportTab() {
     try {
       const r = await 取试跑报告(b.id);
       if (!r) return 就地.warning("这一批没有存报告");
-      打开报告(b.id, r.报告, r.状态 !== "preview");
+      打开报告(b.id, r.报告, r.状态 !== "preview", r.没写格);
     } catch (e) {
       就地.error(错话(e));
     }
@@ -184,7 +184,7 @@ export default function EnterpriseImportTab() {
       dataSource={概况.批次们}
       pagination={{ pageSize: 20, showSizeChanger: false, hideOnSinglePage: true }}
       locale={{ emptyText: "还没有导入过" }}
-      expandable={{
+      expandable={{ fixed: true, // 展开的内容按看得见的宽折行，不跟着表横滚（T-0944）
         rowExpandable: (b) => b.失败明细.length > 0 || !!b.撤回账,
         expandedRowRender: (b) => (
           <Space orientation="vertical" size={6} style={{ display: "flex" }}>
@@ -202,7 +202,7 @@ export default function EnterpriseImportTab() {
                 · {s}
               </Typography.Text>
             ))}
-            {b.失败明细.length > 0 && <Typography.Text type="danger">没写进去的：</Typography.Text>}
+            {b.失败明细.length > 0 && <Typography.Text type="danger">{没写标题(b.失败, b.没写格)}</Typography.Text>}
             {b.失败明细.map((s, i) => (
               <Typography.Text key={`f${i}`} type="secondary">
                 · {s}
@@ -302,7 +302,7 @@ export default function EnterpriseImportTab() {
                 key={看.批次Id}
                 批次Id={看.批次Id}
                 报告={看.报告}
-                只读={看.只读}
+                只读={看.只读} 没写格={看.没写格}
                 概况={概况}
                 on改了={(r) => set看((x) => (x ? { ...x, 报告: r } : x))}
                 on完了={() => {

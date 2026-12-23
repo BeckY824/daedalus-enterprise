@@ -11,9 +11,14 @@ vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { invalidateSettingsCache } from "@/lib/settings";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
-import { 正式导入一段 } from "@/app/(app)/settings/enterprise-import-actions";
+import { 企业版导入概况, 取试跑报告, 正式导入一段 } from "@/app/(app)/settings/enterprise-import-actions";
+import { 暂存导入表 } from "@/app/(app)/customers/import-actions";
+import { 能导入 } from "@/lib/enterprise/import-perm";
+import { 数没写格 } from "@/lib/enterprise-import/cell-skip";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 const 客户表 = (): 读出的表 => ({
@@ -64,4 +69,47 @@ describe("再导一份一样的表", () => {
     expect(await prisma.entImportBatch.findUnique({ where: { id: 再.批次Id } })).toBeNull();
     expect(await prisma.entImportBatch.count()).toBe(1);
   });
+});
+
+describe("有的格没写进去（T-0944）", () => {
+  it("现负责人的移交没了结：写完、批次列表、重开的报告同一个数，批次留着能展开看原因", async () => {
+    await 导完((await 跑()).批次Id);
+    const 李娜 = (await prisma.user.create({ data: { email: "ln@x", name: "李娜", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 李娜, bizRole: "sales" } });
+    const 客们 = (await prisma.customer.findMany({ select: { id: true } })).map((c) => c.id);
+    await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 张伟, toUserId: 李娜, byUserId: 张伟, customerIds: JSON.stringify(客们), counts: "{}" } });
+    const 表 = 客户表();
+    表.行 = 表.行.map((r) => [...r.slice(0, 3), "李娜"]);
+    const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: mocks.user.id, 表: [表], 建议器: null });
+    const w = await 导完(批次Id);
+    expect(w).toMatchObject({ 失败: 0, 没写格: { 数: 2, 满: false } });
+    expect(w.没留批次).toBeUndefined();
+    const 行 = (await 企业版导入概况()).批次们.find((b) => b.id === 批次Id)!;
+    expect(行.没写格).toEqual(w.没写格);
+    expect(行.失败明细).toHaveLength(2);
+    expect((await 取试跑报告(批次Id))!.没写格).toEqual(w.没写格);
+  });
+
+  it("失败的行另数；锁定合并的那条按位数算；记满了标出来", () => {
+    expect(数没写格([{}, {}, {}], 1, 200)).toEqual({ 数: 2, 满: false });
+    expect(数没写格([{ 锁位数: 37 }, {}], 0, 200)).toEqual({ 数: 38, 满: false });
+    expect(数没写格([{}, {}], 2, 200)).toEqual({ 数: 0, 满: false });
+    expect(数没写格(Array(200).fill({}), 0, 200)).toEqual({ 数: 200, 满: true });
+  });
+});
+
+it("首页问不问「要切成客户吗」认的 能导入，和抽屉导入那一步拦不拦一致：总管理能，销售、设了只看某人的总管理不能（T-0944）", async () => {
+  const 导 = async () => (await 暂存导入表("t0944", { 起: 0, 数据: [] }, { 表头: ["客户名称"], 共: 0 })) as { ok: boolean; error?: string };
+  const 总管 = mocks.user.id;
+  expect(await 能导入(mocks.user)).toBe(true);
+  expect((await 导()).error ?? "").not.toMatch(/总管理|只看某人/);
+  mocks.user.id = 张伟;
+  expect(await 能导入(mocks.user)).toBe(false);
+  expect(await 导()).toEqual({ ok: false, error: "导入、导出只有总管理能用" });
+  mocks.user.id = 总管;
+  await setSetting(只看某人键, { [总管]: 张伟 });
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  expect(await 能导入(mocks.user)).toBe(false);
+  expect(await 导()).toEqual({ ok: false, error: "你设了「只看某人」，只能看，不能改" });
 });

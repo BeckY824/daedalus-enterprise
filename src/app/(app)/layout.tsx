@@ -41,6 +41,8 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 条线范围Provider } from "@/lib/line-scope-client";
 import { 自动分配关Provider } from "@/lib/auto-assign-client";
+import { 能导入Provider } from "@/lib/can-import-client";
+import { 能导入 } from "@/lib/enterprise/import-perm";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 列表默认列Provider } from "@/lib/list-cols-client";
 import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
@@ -228,6 +230,7 @@ export default async function AppLayout({
       {/* 记沟通时客户没有在推项目：「建一个培育项目」的两个动作（T-0763） */}
       <QuickNurtureProvider value={企项目 ? { 能建: 能一键建培育, 建: 一键建培育项目 } : null}>
       <条线范围Provider value={条线名}>
+      <能导入Provider value={await 能导入(user)}>
       <自动分配关Provider value={企业版() && !自动分配能用()}>
       <列表默认列Provider value={列表默认列}>
       <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好, 改常用: 改我的常用筛选 }}>
@@ -271,6 +274,7 @@ export default async function AppLayout({
       </UserPrefProvider>
       </列表默认列Provider>
       </自动分配关Provider>
+      </能导入Provider>
       </条线范围Provider>
       {/* 浮层槽位：首屏骨架在这里什么都不画（components/SlotSkeleton.tsx） */}
       <槽位 名="modal">{modal}</槽位>
