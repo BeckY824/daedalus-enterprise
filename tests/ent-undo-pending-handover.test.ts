@@ -29,6 +29,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 自动分配不参与key, 不设配额key } from "@/lib/enterprise/lead-assign";
 import { assignSalesOwner, 撤销改负责人, 条线撤回转让 } from "@/app/(app)/customers/actions";
+import { 撤回交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 分配公海, 撤销公海, 放进公海, 退回原因选项, 领取 } from "@/app/(app)/customers/pool-actions";
 import { 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 提异议 } from "@/lib/enterprise/objection";
 import { 裁定 } from "@/lib/enterprise/objection-judge";
@@ -52,9 +54,9 @@ const 直转 = async (cs: string[]) => {
 const 移交 = (c: string) => 以(乙, () => assignSalesOwner([c], 丙.id));
 const 移交成 = async (c: string) => { expect(await 移交(c)).toMatchObject({ ok: true, 交接中: 1 }); };
 const 撤 = (r: Awaited<ReturnType<typeof 直转>>) => 以(上级, () => 撤销改负责人(r.原值 ?? [], 乙.id, r.带过来));
-/** 没撤成：说清是移交等确认、叫人刷新，不带客户名 */
+/** 没撤成：说清移交还没了结、先去撤回移交（不是叫人刷新重试），不带客户名 */
 const 拦住 = (r: { ok: boolean; error?: string }) => {
-  expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/移交.*等接手人确认.*请刷新后重来/) });
+  expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/已经发起移交，还没了结.*请先让新负责人撤回移交（或接手人拒收），再来操作$/) });
   expect(r.error).not.toContain("机密客户");
 };
 
@@ -153,6 +155,56 @@ describe("异议判还", () => {
     await raw.entHandover.updateMany({ data: { status: "已撤回" } });
     expect(await 以(总管, () => 裁定(总管, 行.id, "撤回", "退回去"))).toMatchObject({ ok: true, 结果: "撤回" });
     expect(await 主of(c)).toBe(甲.id);
+  });
+});
+
+describe("异议待裁定和移交确认不互相等", () => {
+  it("接手人确认不了、裁定也拦：新负责人撤回移交后就能裁", async () => {
+    const c = await 建客户(甲);
+    await 直转([c]);
+    await 移交成(c);
+    const 行 = await raw.entTransferObjection.findFirstOrThrow({ where: { customerId: c, kind: "客户" } });
+    expect(await 以(甲, () => 提异议(甲, 行.id, "这单我在跟"))).toMatchObject({ ok: true });
+    const h = await raw.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
+    expect(await 以(丙, () => 确认交接(h.id))).toMatchObject({ ok: false, error: expect.stringContaining("裁定后再确认") });
+    拦住(await 以(总管, () => 裁定(总管, 行.id, "撤回", "退回去")));
+    expect(await 以(乙, () => 撤回交接(h.id))).toMatchObject({ ok: true });
+    expect(await 以(总管, () => 裁定(总管, 行.id, "撤回", "退回去"))).toMatchObject({ ok: true, 结果: "撤回" });
+    expect([await 主of(c), await 挂着(c)]).toEqual([甲.id, 0]);
+  });
+});
+
+describe("撤销公海领取 / 分配", () => {
+  const 进公海 = async (n: number) => {
+    const cs: string[] = [];
+    for (let i = 0; i < n; i++) cs.push(await 建客户(甲));
+    const [原因] = await 以(甲, () => 退回原因选项());
+    expect(await 以(甲, () => 放进公海(cs, 原因))).toMatchObject({ ok: true, updated: n });
+    return cs;
+  };
+  const 在公海 = async (c: string) => !!(await raw.customerPool.findUnique({ where: { customerId: c } }));
+  const 回执 = <R extends { ok: boolean }>(r: R) => { if (!r.ok) throw new Error(JSON.stringify(r)); return r as Extract<R, { ok: true }>; };
+
+  it("领取：发起了移交的那一位不撤、写原因，其余照撤", async () => {
+    const [a, b] = await 进公海(2);
+    const r = 回执(await 以(乙, () => 领取([a, b])));
+    await 移交成(a);
+    const 撤 = await 以(乙, () => 撤销公海("领取", r.原负责人 ?? [], r.带过来, undefined, r.公海项目));
+    expect(撤).toMatchObject({ ok: true, updated: 1, unchanged: 1, 有没撤成: true, 提示: "已撤销 1 位；1 位已经发起移交，还没了结，这次没有撤销，请先撤回移交（或让接手人拒收），再来操作" });
+    expect([await 主of(a), await 挂着(a), await 在公海(a), await 在公海(b)]).toEqual([乙.id, 1, false, true]);
+  });
+
+  it("分配：分到的人发起了移交，分配人撤不了、说清原因；移交撤回后能撤", async () => {
+    const [c] = await 进公海(1);
+    const r = 回执(await 以(总管, () => 分配公海([c], 乙.id)));
+    await 移交成(c);
+    const 撤 = () => 以(总管, () => 撤销公海("分配", r.原负责人 ?? [], r.带过来, 乙.id, r.公海项目));
+    expect(await 撤()).toEqual({ ok: false, error: "这位已经发起移交，还没了结，这次没有撤销，请先让分到的人撤回移交（或接手人拒收），再来操作" });
+    expect([await 主of(c), await 挂着(c), await 在公海(c)]).toEqual([乙.id, 1, false]);
+    const h = await raw.entHandover.findFirstOrThrow({ where: { status: "待确认" } });
+    expect(await 以(乙, () => 撤回交接(h.id))).toMatchObject({ ok: true });
+    expect(await 撤()).toMatchObject({ ok: true, updated: 1 });
+    expect(await 在公海(c)).toBe(true);
   });
 });
 
