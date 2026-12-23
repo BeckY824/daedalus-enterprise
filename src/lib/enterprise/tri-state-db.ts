@@ -132,9 +132,7 @@ export type 三态预读 = {
   客户们?: readonly 客户行[];
   换人?: readonly (换人行 & { customerId: string; id: string })[];
   占位词?: 判定词表;
-  占位Id?: string | null;
-  /** 按这份驻场暂缓算，不读库里存的（T-0857：撤销前先看「去掉这一段」会怎样） */
-  暂缓存?: 驻场暂缓存档;
+  占位Id?: string | null; /** 按这份驻场暂缓算，不读库里存的（T-0857：撤销前先看「去掉这一段」会怎样） */ 暂缓存?: 驻场暂缓存档;
 };
 
 export { 待交接理由 } from "./tri-state-quota";

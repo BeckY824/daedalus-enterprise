@@ -410,8 +410,8 @@ describe("T-0856 办结后 24 小时内客户又被标无效，同一人再申�
   };
   const 待办 = () => prisma.entNotice.count({ where: { kind: "申请恢复", userId: 管 } });
   beforeEach(async () => {
-    // 客户是申请之前就标的无效
-    await prisma.customer.update({ where: { id: 客户id }, data: { poolInvalidAt: new Date(Date.now() - 3600_000) } });
+    // 客户是申请之前就标的无效：用最早的时刻，不取真实今天
+    await prisma.customer.update({ where: { id: 客户id }, data: { poolInvalidAt: new Date(0) } });
   });
 
   it("恢复过又标无效：审批人有新待办、能驳回；这一轮里再点仍只发一次", async () => {
