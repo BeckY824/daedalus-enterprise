@@ -1,5 +1,6 @@
 "use client";
 
+import { 真回车 } from "@/lib/enter-key";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Input, Modal, Spin } from "antd";
 import type { 演示组 } from "@/lib/enterprise/demo-switch";
@@ -83,7 +84,7 @@ export default function ViewAsPicker({ open, 名单, 关, 选 }: { open: boolean
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); set亮((n) => Math.min(n + 1, 平.length - 1)); }
           else if (e.key === "ArrowUp") { e.preventDefault(); set亮((n) => Math.max(n - 1, 0)); }
-          else if (e.key === "Enter" && 平[亮]) { e.preventDefault(); void 挑(平[亮].id); }
+          else if (真回车(e) && 平[亮]) { e.preventDefault(); void 挑(平[亮].id); }
         }}
       />
       <div className="view-as-list" ref={表} role="listbox" aria-label="成员">
