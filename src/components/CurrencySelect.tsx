@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
-import { Select } from "antd";
+import { useMemo, type Ref } from "react";
+import { Select, type RefSelectProps } from "antd";
 import { 币种选项, 币种名 } from "@/lib/currency";
 
 /**
@@ -35,8 +35,11 @@ export default function CurrencySelect({
   onChange,
   width = 96,
   disabled,
+  ref,
   ...rest
 }: {
+  /** 表单要能聚焦到这一格（保存被拦时，lib/form-reject） */
+  ref?: Ref<RefSelectProps>;
   value?: string;
   onChange?: (v: string) => void;
   width?: number;
@@ -47,6 +50,7 @@ export default function CurrencySelect({
   const options = useMemo(() => 币种选项(typeof window === "undefined" ? [] : 读最近()), []);
   return (
     <Select
+      ref={ref}
       value={value}
       onChange={(v: string) => {
         记最近币种(v);

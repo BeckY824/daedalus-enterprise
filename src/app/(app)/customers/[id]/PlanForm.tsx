@@ -19,6 +19,13 @@ import CustomerPick, { type 客户近况 } from "./CustomerPick";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 给人看的错 } from "@/lib/action-error";
+import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+
+/** 服务端拒绝对到哪一格：只认开头几个字；对不上的（没权限、别人改过、已删）写在按钮上方 */
+const 计划字段对照: 字段对照 = [
+  [/^请填写跟进主题/, ["subject"]],
+  [/^计划(时间|日期)/, ["plannedAt"]],
+];
 
 /**
  * 跟进计划表单。两处用：记录页（给了 customerId，已经知道是谁）和计划页页头的「新建计划」
@@ -90,7 +97,9 @@ export default function PlanForm({
     if (!record && !人改过方式.current) form.setFieldsValue({ method: v?.有WhatsApp ? "WhatsApp" : "电话沟通" });
   }
 
+  const 拒 = useFormReject(form, 计划字段对照);
   function 关() {
+    拒.清();
     set近况(null);
     onClose();
   }
@@ -124,17 +133,22 @@ export default function PlanForm({
   }
   /**
    * 保存（原型 g.save）：保存中 / 已保存 / 没保存上都显示在保存键里，不弹顶部提示。
-   * 回 { ok:false, error } = 没保存上，原因浮在键上方，框留着
+   * 回 { ok:false, error } = 没保存上，原因写在那一格下面或按钮上方（lib/form-reject），框留着
    */
   async function 保存(): Promise<{ ok: boolean; error?: string }> {
     if (存着) return { ok: false, error: "正在保存，请稍等" };
     set存着(true);
+    拒.清();
     try {
-      return await onOk();
+      const r = await onOk();
+      if (!r.ok) 拒.落(r.error);
+      return r;
     } catch (error) {
       if (isFormValidationError(error)) return { ok: false, error: 没填好话 };
       // 老版本动作说刷新、断网说网络（25C）；别的照原来那句，原文进日志
-      return { ok: false, error: 给人看的错(error, "保存失败，请刷新确认结果后重试", "计划") };
+      const 因 = 给人看的错(error, "保存失败，请刷新确认结果后重试", "计划");
+      拒.落(因);
+      return { ok: false, error: 因 };
     } finally {
       set存着(false);
     }
@@ -152,7 +166,7 @@ export default function PlanForm({
       plannedHasTime: !record || record.plannedHasTime != null || form.isFieldTouched("hasTime") || form.isFieldTouched("plannedAt") ? Boolean(v.hasTime) : undefined,
       method: v.method,
     });
-    // 这位客户在别处被删了、打开之后这条又变过了（J-105）之类：原因写在保存键上，框留着；页面数据刷成最新，关框重开就是新的那一版
+    // 这位客户在别处被删了、打开之后这条又变过了（J-105）之类：原因写在按钮上方，框留着；页面数据刷成最新，关框重开就是新的那一版
     if (!res.ok) {
       if (record) router.refresh();
       return { ok: false, error: res.error };
@@ -181,13 +195,14 @@ export default function PlanForm({
       open={open}
       title={record ? "编辑跟进计划" : 挑人 ? "新建跟进计划" : "制定跟进计划"}
       footer={[
+        拒.总错行,
         <Button key="取消" onClick={关或收尾}>取消</Button>,
-        <SaveButton key="存" 做={保存} 原因在别处={是没填好话} 成了={收尾}>保存</SaveButton>,
+        <SaveButton key="存" 做={保存} 原因在别处={(因) => 拒.原因在别处(因) || 是没填好话(因)} 成了={收尾}>保存</SaveButton>,
       ]}
       destroyOnHidden
     >
       {守.提示}
-      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(changed) => { if ("method" in changed) 人改过方式.current = true; 守.改了(); }}>
+      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(changed) => { if ("method" in changed) 人改过方式.current = true; 拒.清(); 守.改了(); }}>
         {挑人 && <CustomerPick 预选={预选客户} 近况={近况} on近况={换人} 给计划 />}
         <Form.Item name="subject" label="跟进主题" rules={[requiredText("请填写跟进主题")]}>
           <Input placeholder="如：跟进预算审批进度" />
@@ -211,6 +226,7 @@ export default function PlanForm({
                     aria-pressed={是}
                     onClick={() => {
                       form.setFieldsValue({ plannedAt: dayjs().add(n, "day").hour(9).minute(0).second(0) });
+                      拒.清();
                       守.改了();
                     }}
                   >
