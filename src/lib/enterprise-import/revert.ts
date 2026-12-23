@@ -44,6 +44,7 @@ import { 要挂项目的类型 } from "../project/follow-needs-project-text";
 import { 企业版字典, 本套名 } from "../project/stage-dict";
 import { 不是同号留痕SQL } from "../enterprise/same-number-mark";
 import { 企业版 } from "../enterprise/switch";
+import { 撤转让前查移交 } from "../enterprise/transfer-recheck";
 import { 补底价键 } from "../project/commission-db";
 import { 捞回客户号落主联系人 } from "../enterprise/restore-number-to-contact";
 import { 并入了哪 } from "../enterprise/soft-delete";
@@ -424,6 +425,9 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
     // 撤回会让项目第二次进订单、签约日期又空着（T-0219）：不半撤，整条留下并写明
     if (e === "opportunity" && (await 进订单缺签约(tx, row.targetId, 回))) throw new 不动(导入进订单缺签约话);
     if (e === "customer" && "salesOwnerId" in 回 && 回.salesOwnerId !== 现值.salesOwnerId) {
+      // 导入换上的负责人自己又发起了移交、还没了结：这一行不撤（T-0926）
+      const 移交拦 = await 撤转让前查移交(tx, [row.targetId], String(现值.salesOwnerId));
+      if (移交拦) throw new 不动(移交拦);
       const 记录 = 读换人带走(原);
       if (记录 && (await 带过来对不上(tx, 记录.带走, [row.targetId], String(现值.salesOwnerId)))) throw new 不动(带走对不上话);
       这批.撤回 = { 带走: 记录 };

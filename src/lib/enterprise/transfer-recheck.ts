@@ -49,16 +49,24 @@ export async function 直转前复核移交(tx: Prisma.TransactionClient, ids: r
   if ((await 等确认的申请移交(ids, tx)).行.some((r) => !知.has(r.id))) throw new 整批超上限(刚发起移交没转话);
 }
 
+/** 这几位里，几位的移交是 现负责人 自己发起、还没了结的（T-0926）。在写的那笔事务里、写负责人之前查 */
+export async function 名下挂着移交(tx: Prisma.TransactionClient, ids: readonly string[], 现负责人: string): Promise<number> {
+  const 要 = new Set(ids);
+  const 行 = (await 等确认的申请移交(ids, tx)).行.filter((r) => r.fromUserId === 现负责人);
+  return new Set(行.flatMap((r) => 读ids(r.customerIds)).filter((c) => 要.has(c))).size;
+}
+
+/** 导入要把负责人换走、现负责人的移交还没了结：负责人这一格不写，进「没写进去的」明细（再导入、定冲突共用） */
+export const 导入移交没了结话 = "负责人没改：现负责人已经发起移交，还没了结；请先让现负责人撤回移交（或接手人拒收），再导一次。这一行其余的格照写";
+
 /**
- * 把一次转让撤回去之前（上级撤销直接转、条线撤回转让、异议判还、撤销自动分配），在写的那笔事务里查（T-0926）：
+ * 把一次转让撤回去之前（上级撤销直接转、条线撤回转让、异议判还、撤销自动分配、撤回导入换的负责人），在写的那笔事务里查（T-0926）：
  * 现负责人（那次转让的接手人）自己又发起了移交、还在等接手人确认的，不撤——撤了负责人改回去，那笔移交还挂着，谁也确认不了。
- * 回拦话（只报几位，不带客户名：点的人不一定看得到）；没有 = null。
+ * 回拦话（只报几位，不带客户名：点的人不一定看得到）；没有 = null。话要说清先去撤回移交，不叫人等确认：异议待裁定时接手人确认不了，会互相等。
  * 只认现负责人名下的：原负责人更早发起、没来得及作废的那笔，撤回去正好还归他，不算
  */
 export async function 撤转让前查移交(tx: Prisma.TransactionClient, ids: readonly string[], 现负责人: string): Promise<string | null> {
-  const 要 = new Set(ids);
-  const 行 = (await 等确认的申请移交(ids, tx)).行.filter((r) => r.fromUserId === 现负责人);
-  const 几位 = new Set(行.flatMap((r) => 读ids(r.customerIds)).filter((c) => 要.has(c))).size;
+  const 几位 = await 名下挂着移交(tx, ids, 现负责人);
   if (!几位) return null;
-  return `${几位} 位客户的新负责人已经发起移交，还在等接手人确认，${要.size > 1 ? "为了不撤一半，这次一条都没改" : "这次没有撤"}，请刷新后重来`;
+  return `${几位} 位客户的新负责人已经发起移交，还没了结，${new Set(ids).size > 1 ? "为了不撤一半，这次一条都没改" : "这次没有撤"}；请先让新负责人撤回移交（或接手人拒收），再来操作`;
 }

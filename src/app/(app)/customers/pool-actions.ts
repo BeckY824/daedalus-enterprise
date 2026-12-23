@@ -46,6 +46,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 在事务里分公海项目们, type 分项目上下文, type 分项目们结果 } from "@/lib/enterprise/pool-assign-projects";
 import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或不做, 整批超上限, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
 import { 公海按线拦, 公海领取按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
@@ -704,12 +705,15 @@ async function 记项目分配(me: Awaited<ReturnType<typeof requireUser>>, 给:
 const 负责人被改过 = "负责人刚被别人改过，这次没有撤销";
 /** 撤销时出公海补的潜客培育项目已经动过了（记了沟通、换了节点、编辑过……）：这一位不撤，整笔回滚（P-撤销-01，nurture.ts 潜客培育动没动） */
 const 培育项目动过 = "刚补的潜客培育项目已经有人动过（记了沟通、换了节点或编辑过），这次没有撤销";
+/** 撤销时领到 / 分到的人自己发起的移交还没了结（T-0926）：撤了客户回公海、移交还挂着，之后谁也领不走，所以这一位不撤 */
+const 移交没了结 = (动作: "领取" | "分配") => `已经发起移交，还没了结，这次没有撤销，请先${动作 === "分配" ? "让分到的人撤回移交（或接手人拒收）" : "撤回移交（或让接手人拒收）"}，再来操作`;
+class 移交挂着 extends Error {}
 /**
  * 撤销公海那一句（11-26 审查）：同一位并发撤了两次（双击、两个请求同时到），先到的那次撤成了，后到的不算失败；
- * 批量里撤成、已撤回、没撤成（负责人被改过 / 培育项目动过）混着时拼成一句，失败原因不被「已撤销」盖掉。
+ * 批量里撤成、已撤回、没撤成（负责人被改过 / 培育项目动过 / 移交没了结）混着时拼成一句，失败原因不被「已撤销」盖掉。
  * 「这位」只在这次一共一位时用；批量里按「N 位」说。撤成的有几位就以「已撤销 N 位」开头（撤销条原样显示，UndoBar 撤了话）
  */
-function 撤销公海话(共: number, 撤成: number, 已撤回: number, 改过: number, 培育拦: number, 筛掉 = 0, 动作: "领取" | "分配" = "领取", 范围外 = 0): string {
+function 撤销公海话(共: number, 撤成: number, 已撤回: number, 改过: number, 培育拦: number, 筛掉 = 0, 动作: "领取" | "分配" = "领取", 范围外 = 0, 移交拦 = 0): string {
   const 位 = (n: number) => (共 === 1 ? "这位" : `${n} 位`);
   // 筛掉的里判得出是「接手的人在我管理范围外」的，只说这一条；判不出的才用总括那句
   const 其余筛掉 = 筛掉 - 范围外;
@@ -718,6 +722,7 @@ function 撤销公海话(共: number, 撤成: number, 已撤回: number, 改过:
     已撤回 && `${位(已撤回)}刚才已经撤回公海了`,
     改过 && `${位(改过)}${负责人被改过}`,
     培育拦 && `${位(培育拦)}${培育项目动过}`,
+    移交拦 && `${位(移交拦)}${移交没了结(动作)}`,
     范围外 && `${位(范围外)}${接手人在范围外}`,
     其余筛掉 && `${位(其余筛掉)}${不在撤销范围(动作)}`,
   ].filter(Boolean).join("；");
@@ -893,6 +898,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
   */
   const 撤成: typeof 退 = [];
   let 培育拦 = 0;
+  let 移交拦 = 0;
   let 改过 = 0;
   let 已撤回 = 0;
   for (const x of 退) {
@@ -902,6 +908,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       回避客户条件 把它挡掉：还负责人改到 0 行、整笔回滚，撤销没做成（main 起就这样，销售撤销领取都撤不动）
     */
     const 成 = await prisma.$transaction((tx) => 看全部(async () => {
+      if (企业版() && (await 名下挂着移交(tx, [x.id], 现))) throw new 移交挂着();
       // 先放回公海、再把负责人还回去（团队范围同步：放回公海那一刻还归我，之后人人可写；反过来还完负责人我就写不了公海那一行）
       // E-978：重建公海行沿用原进公海时刻（最近一条 pool-release 留痕），不把 90 天冷却重置；取不到再用当前
       const 原进 = await tx.customerOwnerLog.findFirst({ where: { customerId: x.id, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true } });
@@ -944,6 +951,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
     })).catch((e) => {
       if (e instanceof Error && e.message === 负责人被改过) return (改过++, false);
       if (e instanceof Error && e.message === 培育项目动过) return (培育拦++, false);
+      if (e instanceof 移交挂着) return (移交拦++, false);
       // 同一位并发撤两次（双击、两个请求同时到）：都过了上面「还归我」，后到的在 customerPool.create 撞主键（P2002）。
       // 先到的那次已经撤成，这一位不算这次撤成、也不算失败，界面只说一句（11-26 审查）；只认公海那一行的主键，别的唯一约束照旧抛。
       // 撞上的也可能不是并发撤销：上面认完「还归我」、进事务前，这位被别的路放进了公海（本人又放了一次、自动回收）。
@@ -975,12 +983,12 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
         where: { id: { in: ids.filter((id) => !退过.has(id)) }, salesOwnerId: 现, pool: null }, select: { id: true },
       }))).filter((c) => !还归我.some((x) => x.id === c.id)).length
     : 0;
-  const 没撤成 = 改过 + 培育拦 + 筛掉;
-  const 话 = () => 撤销公海话(ids.length, 撤成.length, 已撤回, 改过, 培育拦, 筛掉, 动作, 范围外);
+  const 没撤成 = 改过 + 培育拦 + 移交拦 + 筛掉;
+  const 话 = () => 撤销公海话(ids.length, 撤成.length, 已撤回, 改过, 培育拦, 筛掉, 动作, 范围外, 移交拦);
   // 一位都没撤成（撤成、已撤回都是 0）：一律 ok:false，别让界面报「已撤销」。只有一种原因（全被改走 / 全是培育动过）照旧说那一句；
   // 原因混着、或有事先筛掉的，按人拼成一句（复审 11-26 S3）。有并发里先撤回去的：那几位已经回了公海，算成了、只说一句
   if (!撤成.length && !已撤回) {
-    return { ok: false, error: 筛掉 || (改过 && 培育拦) ? 话() : 培育拦 ? 培育项目动过 : `${负责人被改过}，刷新看看` };
+    return { ok: false, error: 筛掉 || 移交拦 || (改过 && 培育拦) ? 话() : 培育拦 ? 培育项目动过 : `${负责人被改过}，刷新看看` };
   }
   // 撤成的、已撤回的、没撤成的混着：拼成一句给撤销条（只撤成、没别的话说时不带，撤销条照旧「已撤销」）；
   // 有没撤成的带 有没撤成，撤销条按出错样式留久一点、悬停停表（复审 11-26 M2）

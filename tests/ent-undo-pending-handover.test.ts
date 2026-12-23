@@ -177,9 +177,12 @@ describe("异议待裁定和移交确认不互相等", () => {
 describe("撤销公海领取 / 分配", () => {
   const 进公海 = async (n: number) => {
     const cs: string[] = [];
+    await raw.user.create({ data: { email: "no-owner@placeholder.local", name: "无负责人", role: "SALES", password: "x", active: false } });
     for (let i = 0; i < n; i++) cs.push(await 建客户(甲));
+    // 退回公海要联系人有号码（编造的号）
+    for (const [i, customerId] of cs.entries()) await raw.contact.create({ data: { customerId, name: `联系人${i}`, phone: `1380000000${i}`, isPrimary: true } });
     const [原因] = await 以(甲, () => 退回原因选项());
-    expect(await 以(甲, () => 放进公海(cs, 原因))).toMatchObject({ ok: true, updated: n });
+    expect(回执(await 以(甲, () => 放进公海(cs, 原因))).updated).toBe(n);
     return cs;
   };
   const 在公海 = async (c: string) => !!(await raw.customerPool.findUnique({ where: { customerId: c } }));
