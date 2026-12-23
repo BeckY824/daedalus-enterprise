@@ -24,7 +24,8 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   stub(/(^|\/)InlineField$/, "export default function Inline(p){return <div className='rec-field' data-field={p.field}>{p.label}: {p.value}</div>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__去=u},replace(u){window.__换=u},prefetch(){}});export const usePathname=()=>\"/customers/a\";export const useSearchParams=()=>new URLSearchParams(window.__sp||'');");
   stub(/^next\/link$/, "export default function L({prefetch,scroll,replace,href,...p}){return <a href={href} {...p} onClick={String(p.className||'').includes('cd-pj-pill')?(e=>{e.preventDefault();window.__换=href}):undefined}/>}");
-  stub(/(^|\/)(TaskForm|PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
+  stub(/(^|\/)TaskForm$/, "export default function T({open}){return open?<div data-testid='task-form-open'/>:null}");
+  stub(/(^|\/)(PlanForm|ContactForm|ContractForm|CustomerForm|OpportunityForm|AiPanel|StarButton|CustomerPick|ResearchRun|ResearchPerson|EntResearchCard)$/, "export default function Empty(){return null}");
   // 联系人组头和行经 ContactLinks 摆（D3 · 方案 A 的「⋯」在它里面）：桩照样把头和行摆出来，只是不给菜单
   // 12-02：「和另一位合成」递了什么（合成 = 能点、合成灰 = 置灰的原因）写在一只探针上；菜单本身的样子在 ent-contact-v2.ui 里钉
   stub(/(^|\/)ContactLinks$/, "export default function L(p){return <>{p.头?.(null)}{p.children}{(p.合成||p.合成灰)&&<button type='button' hidden data-testid={'synth-'+p.c.id} data-gray={p.合成灰||''} onClick={()=>p.合成&&p.合成()}/>}</>}");
@@ -816,6 +817,30 @@ it("只有 1 个项目：切换条里就一颗胶囊（项目名加粗一行省�
     expect(await 签.locator(".cd-pj-st").innerText()).toBe("商机");
     expect(await page.locator(".cd-side .ant-card-head-title").first().innerText()).toBe("项目资料");
     expect(await page.locator(".proj-stage-tabs").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("[T-0285] 整页接上了键：T 开新建待办、C 开记沟通，按钮悬停带键名", async () => {
+  const { page, errors } = await 开(1366);
+  try {
+    expect(await page.getByTestId("follow-card-new").getAttribute("title")).toBe("新建沟通（C）");
+    expect(await page.locator('button[data-detail-key="T"]').getAttribute("title")).toBe("新建待办（T）");
+    await page.keyboard.press("t");
+    await page.getByTestId("task-form-open").waitFor();
+    await page.keyboard.press("c");
+    await page.getByRole("dialog").first().waitFor();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("[T-0285] 只读的客户：C / T 按了什么都不开", async () => {
+  const { page, errors } = await 开(1366, { 只读: true });
+  try {
+    await page.keyboard.press("c"); await page.keyboard.press("t");
+    await page.waitForTimeout(200);
+    expect(await page.getByTestId("task-form-open").count()).toBe(0);
+    expect(await page.getByRole("dialog").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
