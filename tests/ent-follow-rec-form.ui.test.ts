@@ -176,7 +176,7 @@ it("换到没草稿的乙：原文清空、收起；在乙改字只存乙的，�
 it("换到有草稿的乙：带回乙自己的；点「清空」是空的，不是甲的原文", async () => {
   const page = await 甲贴好();
   try {
-    await page.evaluate(() => localStorage.setItem("daedalus:草稿:-:沟通纪要原文:p2", JSON.stringify({ at: Date.now(), v: { 原文: "乙的原文" } })));
+    await page.evaluate(() => localStorage.setItem("daedalus:草稿:-:沟通纪要原文:p2", localStorage.getItem("daedalus:草稿:-:沟通纪要原文:p1")!.replace("甲的原文", "乙的原文"))); // 时刻借甲那份的
     await 换项目(page, "p2"); await expect.poll(() => 纪要格(page).inputValue()).toBe("乙的原文");
     await page.locator(".draft-hint-clear").click(); await expect.poll(() => 纪要格(page).inputValue()).toBe("");
     expect(await 纪要稿(page, "p2")).toBeNull(); expect(await 纪要稿(page)).toBe("甲的原文");
