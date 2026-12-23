@@ -47,7 +47,7 @@ export type 签约组成 = {
   笔们: 签约组成笔[];
 };
 
-function dateWhere(field: string, spec: QuerySpec) {
+export function dateWhere(field: string, spec: QuerySpec) {
   const cond: Record<string, Date> = {};
   if (spec.from) cond.gte = dayjs(spec.from).startOf("day").toDate();
   const now = new Date();

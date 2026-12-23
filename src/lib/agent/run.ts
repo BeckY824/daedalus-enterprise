@@ -15,7 +15,7 @@ import { 合计照抄规则 } from "./answer-totals";
  * 每步与最终回答都有超时；用户按 Esc 时 signal 中断。
  * 过程通过 emit 推出去：每次工具调用一条 step（running → done + summary）。
  */
-import { 回答上限, 回答封顶, 写满话, 草稿最长 } from "./answer-cap";
+import { 回答上限, 回答封顶, 写满话, 留草稿 } from "./answer-cap";
 import { 解参数 } from "./tool-args";
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
@@ -606,7 +606,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       if (!tool.name.startsWith("propose_")) {
         const n = 查询命中数(tool.name, result.data);
         if (n !== undefined) 查询命中们.push(n); 没登记数 = 取没登记数(result.data) ?? 没登记数;
-        const 话 = n === 0 && tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : undefined;
+        const 话 = n !== 0 ? undefined : tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : (result.data as { 本人零位?: unknown }).本人零位;
         if (typeof 话 === "string" && !空查询话们.includes(话)) 空查询话们.push(话);
         const 排 = (result.data as { 已排除历史导入?: unknown } | null | undefined)?.已排除历史导入;
         if (typeof 排 === "string" && 排 && !排除历史话们.includes(排)) 排除历史话们.push(排);
@@ -678,7 +678,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
           if (查过的工具 === 0 && !顶过) {
             顶过 = true;
             messages.push(
-              { role: "assistant", content: r.text && !history?.at(-1)?.断 && r.text.length <= 草稿最长 ? r.text : "（直接作答）" }, // 长草稿没给人看过，留着会让正式回答从它后面接着写，中间漏一截
+              { role: "assistant", content: 留草稿(r.text, history?.at(-1)?.断) ?? "（直接作答）" }, // 长草稿没给人看过，留着会让正式回答从它后面接着写，中间漏一截
               {
                 role: "user",
                 content:
@@ -719,7 +719,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
           tool: c.function.name,
           args,
           thought: r.text.slice(0, 80),
-          回执: [{ role: "assistant", content: r.text || null, tool_calls: [c] }],
+          回执: [{ role: "assistant", content: 留草稿(r.text, history?.at(-1)?.断), tool_calls: [c] }],
         };
         if (!TOOL_MAP.get(c.function.name)) {
           认拒写(c.function.name);
@@ -937,7 +937,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       try {
         const r = await chatTools(messages, 工具表, { maxTokens: 1500, timeoutMs: 60_000, temperature: 0, thinking: false, model: ev.model, signal: ev.signal, requestId: 问题id, feature: "ask" });
         if (r.toolCalls.length) 调用们 = r.toolCalls;
-        说明 = r.text || null;
+        说明 = 留草稿(r.text, history?.at(-1)?.断);
       } catch (e) {
         console.warn(`[agent] 回炉那一步失败，退回标记里认出来的：${e instanceof Error ? e.message.slice(0, 120) : e}`);
       }
