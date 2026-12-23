@@ -187,6 +187,8 @@ it("换客户不重复挂、离开就卸；正在换人、内容没到时 C 不�
     const 起 = await 听着(page);
     for (const n of [3, 4]) { await page.keyboard.press("Alt+ArrowDown"); await page.waitForURL(`**/customers/c${n}`); }
     expect(await 听着(page)).toBe(起);
+    // 地址先变、内容后到：等换人的记号没了再按（没到时按了不动，下面另测）
+    await page.locator('[data-testid="rec-step"][data-moving]').waitFor({ state: "detached" });
     await page.keyboard.press("c");
     expect(await 记了(page)).toEqual(["c4"]);
     await page.evaluate(() => { (window as unknown as W).__不到站 = true; });
