@@ -15,7 +15,7 @@ import { 合计照抄规则 } from "./answer-totals";
  * 每步与最终回答都有超时；用户按 Esc 时 signal 中断。
  * 过程通过 emit 推出去：每次工具调用一条 step（running → done + summary）。
  */
-import { 回答上限, 写满话 } from "./answer-cap";
+import { 回答上限, 回答封顶, 写满话 } from "./answer-cap";
 import { 解参数 } from "./tool-args";
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
@@ -833,7 +833,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 组织回答 = async (提示: string, 静默: boolean) => {
     写满 = false;
     const 清洗 = 开头清洗器((t) => { if (!静默) 推回答(t); });
-    await chatTextStream([...messages, { role: "user", content: 提示 + 有卡时的要求(ctx.proposals.length) }], { maxTokens: 回答上限, 写满了: () => { 写满 = true; }, timeoutMs: 120_000, model: ev.model, signal: ev.signal, requestId: 问题id, feature: "ask" }, (t) => 清洗.推入(t));
+    await chatTextStream([...messages, { role: "user", content: 提示 + 有卡时的要求(ctx.proposals.length) }], { maxTokens: 回答上限, 封顶: 回答封顶, 写满了: () => { 写满 = true; }, timeoutMs: 120_000, model: ev.model, signal: ev.signal, requestId: 问题id, feature: "ask" }, (t) => 清洗.推入(t));
     清洗.收尾();
     return 清洗.文本();
   };
