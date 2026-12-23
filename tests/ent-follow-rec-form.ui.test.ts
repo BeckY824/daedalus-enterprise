@@ -245,8 +245,8 @@ it("保存已传的：另一个标签正在录，不结束、不动它的片", a
     await 钮(乙, "保存已传的").click(); await 乙.getByText("另一个标签正在录").waitFor();
     expect(环.请求).toEqual([]); expect(await 剩(乙)).toBe(1);
     await 甲.evaluate(() => (window as unknown as { __放: () => void }).__放()); // 甲录完放手，乙再点就能传完、保存
-    await 等放手(乙);
-    await 钮(乙, "保存已传的").click(); await expect.poll(() => 环.请求, { timeout: 8000 }).toEqual(["PUT chunk/1/1", "POST finish"]);
+    await 等放手(乙); // 按字找键：刚转过圈的键，antd 的转圈图标有时收不掉，键名变成「loading 保存已传的」，按名字找不到
+    await 乙.getByTestId("follow-rec").getByRole("button").filter({ hasText: "保存已传的" }).click(); await expect.poll(() => 环.请求, { timeout: 8000 }).toEqual(["PUT chunk/1/1", "POST finish"]);
   } finally { await ctx.close(); }
 }, 40_000);
 it("删掉上传中的：另一个标签正在录就不删，说同一句；它录完放手后能删", async () => {
