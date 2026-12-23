@@ -277,3 +277,19 @@ it("看得到全部的人只查在等的：直接给条件，不取编号名单�
   expect(await 圈里有验证的(null, true)).toEqual(在等判的());
   expect(await 圈里有验证的(null, false)).toBeNull();
 });
+
+it("看得到的项目里一条线索验证都没有的人：一条都查不到，不能变成不限、把同事的列出来（T-0974 审查）", async () => {
+  await setSetting("enterprise.rule.org_scope", true); invalidateSettingsCache(); 忘掉企业版范围();
+  await prisma.entLeadVerify.deleteMany({});
+  const c = await prisma.customer.findFirstOrThrow({ where: { salesOwnerId: 我, pool: { is: null } } });
+  for (let i = 0; i < 3; i++) {
+    const p = await prisma.project.create({ data: { name: `编造同事验证${i}`, customerId: c.id, ownerId: 他, creatorId: 他, phase: "线索", node: "线索验证" } });
+    await prisma.entLeadVerify.create({ data: { projectId: p.id, pending: "销售终验", verdict: "初验无效", verifiedAt: 现在 } });
+  }
+  const 条 = [{ 字段: "待谁处理", 运算: "不为空" }];
+  for (const 规格 of [{ 条件: 条 }, { 条件: [] }, { 条件: 条, 只计数: true }, { 条件: 条, 分组: "待谁处理" }]) {
+    const r = await 以谁的身份(我, () => TOOLS.find((t) => t.name === "query_records")!.run({ 表: "线索验证", ...规格 }, { userId: 我, userName: "名", b, recordOffset: 0, proposals: [] } as unknown as ToolContext));
+    expect(JSON.stringify(r)).not.toContain("编造同事验证");
+    expect((r.data as { 总数?: number }).总数 ?? 0).toBe(0);
+  }
+});

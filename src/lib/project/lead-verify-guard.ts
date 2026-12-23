@@ -120,5 +120,5 @@ export async function 圈里有验证的(ids: string[] | null | undefined, 只�
   const 有 = await 看全部(() => prisma.entLeadVerify.findMany({ where: 只在等 ? 在等判的() : {}, select: { projectId: true } }));
   const 圈 = new Set(ids), OR: Prisma.EntLeadVerifyWhereInput[] = [];
   for (const 段 of 分片(有.map((v) => v.projectId).filter((id) => 圈.has(id)))) OR.push({ projectId: { in: 段 } });
-  return { OR }; // 一个都没有 = 空的「或」，查不到任何行
+  return OR.length ? { OR } : { projectId: { in: [] } }; // 一个都没有：空的「或」套进 AND 会被 Prisma 丢掉、变成不限，要给空名单
 }
