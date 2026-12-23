@@ -627,16 +627,16 @@ export const TOOLS: Tool[] = [
       const 组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 没填签约日期: 0, 笔们: [] };
       const 交接挡 = await 离职交接不放行条件({ id: ctx.userId }); // T-0718：按组织看客户关着时，交接走的项目不算进旧上级看到的线索 / 签约数（同项目页；开着 = null，不变）
       const 口 = await 开AI口(ctx.userId); // 别线公海项目不进笔数、金额、分组，不然换着时间、负责人问就试出来（T-0803）
-      const 跟口 = 查数口径(ctx, spec.metric, spec.groupBy, spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null); const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成, undefined, 口.项目(交接挡 ?? {}), 口.沟通(跟口.条件));
-      const { shown, truncation } = 只列一部分(rows, spec.groupBy === "month");
+      const 跟口 = 查数口径(ctx, spec.metric, spec.groupBy, spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null); const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成, true, 口.项目(交接挡 ?? {}), 口.沟通(跟口.条件));
+      const { shown, truncation, 共几个, 列几个, 未分行, 行数话 } = 只列一部分(rows, spec.groupBy === "month");
       // 数据核算起始时间（228）：设了就在答话里说清「从哪天起算」，不设 = 不加这一句、逐字不变
       const 起算说明 = (await 统计起算条件()) ? 起算说明话(await 读统计起算日()) : "";
       // 指标名跟这家的叫法：外贸「签约金额」说「订单金额」（G.3 实测模型照抄成「这个月签了 2 单」）
       const 指标名 = 指标显示(spec.metric, ctx.b);
       const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名, 口 }) : {}; const 看不到 = await 看不到业绩的人(spec, 指定.负责人名);
       return {
-        summary: `${"看不到业绩的人" in 看不到 ? "【另有同事的业绩您看不到，不是 0】" : ""}${"负责人说明" in 组成列 ? "【看不到（权限）：先说「看不到」，不是 0 元 / 0 单】" : ""}${页 ? 页.话.replace("；", " · ") : ""}${指标名}${跟口.话}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${!truncation ? "" : spec.groupBy === "month" ? `（只列了有数据的最近 12 个月，共 ${new Set(rows.map((r) => r.label.slice(0, 7))).size} 个月）` : `（只看了前${shown.length}行，共${rows.length}行）`}${起算说明}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）` : ""}${页?.隐话 ?? ""}`,
-        data: { ...没按本页(ctx, 页), ...跟口.说明, metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...指标合计(spec.metric, rows, rows.length, shown.length, spec.groupBy === "month"), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...(口.收着 && spec.metric !== "customers_count" ? { 别线说明: 别线项目不算说明 } : {}), ...组成列, ...看不到 },
+        summary: `${"看不到业绩的人" in 看不到 ? "【另有同事的业绩您看不到，不是 0】" : ""}${"负责人说明" in 组成列 ? "【看不到（权限）：先说「看不到」，不是 0 元 / 0 单】" : ""}${页 ? 页.话.replace("；", " · ") : ""}${指标名}${跟口.话}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${行数话}${起算说明}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）` : ""}${页?.隐话 ?? ""}`,
+        data: { ...没按本页(ctx, 页), ...跟口.说明, metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, ...(rows.length === 共几个 ? { 总行数: rows.length } : {}), ...(truncation ? { 说明: truncation } : {}), ...指标合计(spec.metric, rows, 共几个, 列几个, spec.groupBy === "month", !!spec.groupBy, 未分行), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...(口.收着 && spec.metric !== "customers_count" ? { 别线说明: 别线项目不算说明 } : {}), ...组成列, ...看不到 },
       };
     },
   },

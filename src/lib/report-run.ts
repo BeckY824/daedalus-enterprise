@@ -146,7 +146,7 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
         const 币 = 签约币种(c);
         return { key: `${k.key}|${币}`, label: 多币 ? `${k.label}（${币}）` : k.label, value: 签约金额(c), currency: 币 };
       }),
-      { byMonth },
+      { byMonth, withKey: 带键 },
     );
   }
 
