@@ -73,7 +73,7 @@ async function 单条退回判断预告(me: 谁, projectId: unknown): Promise<{ 
 
 /** 单条「项目退回公海」的框要的预告：今天会不会挂待上级审批（E-612）+ 要不要先选线索判断 */
 export async function 单条退回预告(me: 谁, projectId: unknown): Promise<放回额度 & { 线索判断?: string[] }> {
-  return { ...(await 算放回额度(me, 1)), ...(await 单条退回判断预告(me, projectId)) };
+  return { ...(await 算放回额度(me, 1, "project", typeof projectId === "string" ? [projectId] : [])), ...(await 单条退回判断预告(me, projectId)) };
 }
 
 /**

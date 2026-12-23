@@ -88,7 +88,7 @@ async function 分申请们(客户id: string): Promise<{ 待: 申请行[]; 结: 
   // 同一人两次申请只回一条（回执、驳回通知都记在他最后一次申请上）：他更晚的申请上有回执 / 驳回通知，这次也算处理过
   const 序 = new Map<string, number>();
   申请们.forEach((a, i) => { if (回过.has(`restore-request-done:${a.id}`) || 回过.has(`restore-reject:${a.id}`)) 序.set(a.userId, Math.max(序.get(a.userId) ?? -1, i)); });
-  const 标于 = (await prisma.customer.findUnique({ where: { id: 客户id }, select: { poolInvalidAt: true } }))?.poolInvalidAt;
+  const 标于 = (await 看全部(() => prisma.customer.findUnique({ where: { id: 客户id }, select: { poolInvalidAt: true } })))?.poolInvalidAt;
   const 在等 = (a: 申请行, i: number) => !驳.has(a.id) && !(标于 && 标于 > a.at) && (序.get(a.userId) ?? -1) < i;
   return { 待: 申请们.filter(在等), 结: 申请们.filter((a, i) => !在等(a, i)) };
 }
@@ -175,7 +175,8 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
   if (!挑?.pool || !挑.poolInvalidAt) return { ok: true, 已不在: true, 提示: 申请话.不是无效 };
   // 和查重摆哪颗键同一把判断：有恢复权限、但客户是别线的，照样能申请
   if (await 查重可恢复(me, 号)) return { ok: false, error: 申请话.能自己恢复 };
-  const 客户 = await prisma.customer.findUnique({ where: { id: 挑.id }, select: { id: true, name: true, shortName: true, customerNo: true, poolInvalidAt: true } });
+  // 号码已经撞上这位客户了，申请人自己可能看不到他（原负责人回避）：按全部查，名字只写进给系统管理员的通知，不回给申请人（T-0946）
+  const 客户 = await 看全部(() => prisma.customer.findUnique({ where: { id: 挑.id }, select: { id: true, name: true, shortName: true, customerNo: true, poolInvalidAt: true } }));
   // 上面查到这里之间可能刚被别人恢复：不发申请，别说「恢复后会告诉你」（恢复已经过了，不会再有回执）
   if (!客户?.poolInvalidAt) return { ok: true, 已不在: true, 提示: 申请话.不是无效 };
   const 过 = await prisma.auditLog.findFirst({ where: { action: 申请动作, entityId: 客户.id, userId: me.id, at: { gte: new Date(Date.now() - 去重毫秒) } }, orderBy: { at: "desc" }, select: { id: true, at: true } });
@@ -235,7 +236,7 @@ export async function 恢复了回给申请人(me: 人, 客户ids: readonly stri
     const 驳 = new Set<string>();
     for (const id of new Set(申请们.map((a) => a.entityId ?? ""))) for (const x of await 被驳回的申请ids(id)) 驳.add(x);
     const 在职 = new Set((await prisma.user.findMany({ where: { id: { in: [...new Set(申请们.map((a) => a.userId))] }, active: true }, select: { id: true } })).map((u) => u.id));
-    const 客户们 = await prisma.customer.findMany({ where: { id: { in: [...new Set(申请们.map((a) => a.entityId ?? ""))] } }, select: { id: true, customerNo: true } });
+    const 客户们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: [...new Set(申请们.map((a) => a.entityId ?? ""))] } }, select: { id: true, customerNo: true } }));
     const 号 = new Map(客户们.map((c) => [c.id, 客户编号显示(c)]));
     for (const a of 每人留最后一次(申请们.filter((x) => x.entityId))) {
       if (a.userId === me.id || !在职.has(a.userId) || !a.entityId || 驳.has(a.id)) continue;

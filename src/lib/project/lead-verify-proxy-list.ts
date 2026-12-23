@@ -44,10 +44,10 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
     const [org, 创建人们] = await Promise.all([读组织(), prisma.project.findMany({ where: 在等, distinct: ["creatorId"], select: { creatorId: true } })]);
     const 我管的 = 创建人们.map((c) => c.creatorId).filter((c) => 可能是代判人(org, c, me.id));
     if (!我管的.length) return 无;
-    const 取的 = await prisma.project.findMany({
-      where: { ...在等, creatorId: { in: 我管的 } }, orderBy: { createdAt: "asc" }, take: 最多取,
-      select: { ...项目列, createdAt: true, updatedAt: true, entLeadVerify: true },
-    });
+    // 建的人分段查：每段各取最早的 最多取 条，拼起来再按同一顺序排、截到 最多取，和一句查的结果一样
+    const 列 = { ...项目列, createdAt: true, updatedAt: true, entLeadVerify: true } as const;
+    const 取的 = (await 分段查(我管的, (段) => prisma.project.findMany({ where: { ...在等, creatorId: { in: 段 } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], take: 最多取, select: 列 })))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(0, 最多取);
     // 粗筛：这一步按组织真该他代判的才留（建线索的人在岗时轮不到系统管理员，不占名额）；「待我复核的」已经列着的也不要
     const 交给 = await 无效交给(org);
     const 候选 = 取的.flatMap((r) => {
@@ -76,7 +76,7 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
     }).sort((a, b) => a.等自 - b.等自), 要核 = 都要核.slice(0, 最多核);
     if (!要核.length) return { ...无, 还有: 取的.length === 最多取 };
     const [原因选项, 规则, 人们] = await Promise.all([
-      可选项("invalid"), 生效组织规则(), prisma.user.findMany({ where: { id: { in: [...new Set(要核.map((p) => p.ownerId))] } }, select: { id: true, name: true } }),
+      可选项("invalid"), 生效组织规则(), 分段查([...new Set(要核.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
     ]);
     const 名 = new Map(人们.map((u) => [u.id, u.name]));
     const 出: 代判项[] = [];

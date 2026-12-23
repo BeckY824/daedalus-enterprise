@@ -8,13 +8,20 @@ export const 步叫法: Record<string, string> = {
   撤回验证: "撤回验证", 进公海清验证: "进公海清掉验证",
 };
 
-/** 筛「待谁处理」时把人说的步名换成存库的键：现在的叫法、旧说法都认；认不得的原样（T-0897） */
-export const 步存名们 = (v: string): string[] => {
-  const 键 = Object.keys(步叫法).filter((k) => k === v || 步叫法[k] === v);
-  return 键.length ? 键 : [v];
+/** 筛「待谁处理」时把人说的步名换成存库的键：现在的叫法、旧说法都认（T-0897） */
+const 去等 = (v: string): string => v.replace(/^.*[待等](?=.)/, ""); // 「待负责人确认」「管理员判有效，等负责人确认」只留步名
+/** 日志里才有的两步，不会是「待谁处理」 */
+const 能等的步 = Object.keys(步叫法).filter((k) => k !== "撤回验证" && k !== "进公海清验证");
+/** 「包含」用：现在的叫法或旧说法里有这几个字的键；一个都没有 = 认不出 */
+export const 步存名含 = (原: string): string[] => { const v = 去等(原.trim()); return v ? 能等的步.filter((k) => k.includes(v) || 步叫法[k].includes(v)) : []; };
+/** 整步名先认；不是整步名的（「待复核」「待确认」）按包含认（T-0965） */
+export const 步存名们 = (原: string): string[] => {
+  const v = 去等(原.trim()), 键 = 能等的步.filter((k) => k === v || 步叫法[k] === v), 含 = 键.length ? 键 : 步存名含(原);
+  return 含.length ? 含 : [原];
 };
-/** 「包含」用：现在的叫法或旧说法里有这几个字的键 */
-export const 步存名含 = (v: string): string[] => Object.keys(步叫法).filter((k) => k.includes(v) || 步叫法[k].includes(v));
+/** 认不出时给模型的话：不许静默查出 0 条 */
+export const 步认不出话 = (字段名: string, v: string): string =>
+  `「${字段名}」没有「${v}」这一步。只能是：${[...new Set(能等的步.map((k) => 步叫法[k]))].join(" / ")}；问判成有效还是无效这类结果，改查「验证结果」`;
 
 type 钟步 = "销售初判" | "市场复核" | "销售终验" | "总管理终判";
 const 等你: Record<钟步, string> = { 销售初判: "等你判定", 市场复核: "等你复核", 销售终验: "等你确认", 总管理终判: "等你最终确认" };

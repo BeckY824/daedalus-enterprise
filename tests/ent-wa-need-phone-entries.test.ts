@@ -240,7 +240,7 @@ describe("重复咨询：按真会落库的那条线判；开关关着都不拦"
   describe("负责人接不了、交上级指定", () => {
     const 留着的 = async (customerId: string) => {
       const 行 = await prisma.entDupeHit.findFirst({ where: { customerId, unbuilt: { not: null } } });
-      return 行 ? { 键: 未建键(行.id, 0), 记: 读未建线索(行.unbuilt)! } : null;
+      return 行 ? { 键: 未建键(行.id, 0), 记: 读未建线索(行.unbuilt)[0]! } : null;
     };
     const 补号提醒 = () => prisma.entNotice.findMany({ where: { userId: 市场.id, title: { startsWith: "请补手机号" } } });
 
@@ -288,7 +288,7 @@ describe("重复咨询：按真会落库的那条线判；开关关着都不拦"
       if (!开) await 关开关();
       expect(await 交()).toMatchObject({ ok: true, 没建: true });
       const 条 = (await 留着的(c.id))!;
-      expect(条.记.线 ?? null).toBeNull();
+      expect(条.记.线).toBeNull();
       expect(await 以(总管, () => 补建待补建(条.键, 乙.id))).toMatchObject({ ok: true });
       expect(await 新建的(c.id)).toMatchObject({ ownerId: 乙.id, bizLine: "外贸" });
       expect(await prisma.followUp.count({ where: { customerId: c.id, ownerId: 市场.id } })).toBe(1);

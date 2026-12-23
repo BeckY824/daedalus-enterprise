@@ -8,6 +8,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 同名们 } from "./stage-dict";
 
 /** 新一轮初判把上一轮的复核、终验、终判都清掉（项目退回去又走到线索验证会再判一次） */
@@ -27,6 +28,9 @@ type 验证格 = { [K in keyof typeof 回原样]: string | Date | null };
 type 痕行 = { step: string; verdict: string; reason: string | null; note: string | null; userId: string; at: Date };
 /** 会改验证状态的步；市场判定、退回公海前判断只留痕、不动状态，不读 */
 const 动状态的步 = ["销售初判", "市场复核", "销售终验", "总管理终判", "销售认领", "撤回验证", "进公海清验证", "项目合并", "撤回项目合并"];
+
+/** 按时间从早到晚（同一刻按 id）：分段查拼起来的痕要再排一遍，重放和「最后一条」都靠这个顺序 */
+const 先后 = (a: { at: Date; id: string }, b: { at: Date; id: string }) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** 纯函数：按痕从头重放，得出这些痕走完时的验证状态。在潜客(at) = 那一刻项目停不停在潜客培育（同一步在潜客培育里判有效不算有效线索） */
 export function 重放验证(痕们: readonly 痕行[], 在潜客: (at: Date) => boolean): 验证格 {
@@ -63,7 +67,7 @@ export async function 改回还原验证(tx: Prisma.TransactionClient, projectId
   return 看全部(async () => {
     const v = await tx.entLeadVerify.findUnique({ where: { projectId } });
     if (!v || v.pending || v.verdict !== "无效线索" || v.finalResult !== "无效线索") return false;
-    const 痕们 = await tx.entLeadVerifyLog.findMany({ where: { projectId, step: { in: 动状态的步 } }, orderBy: [{ at: "asc" }, { id: "asc" }] });
+    const 痕们 = (await 分段查(动状态的步, (段) => tx.entLeadVerifyLog.findMany({ where: { projectId, step: { in: 段 } } }))).sort(先后);
     const 末 = 痕们.at(-1);
     if (!末 || 末.step !== "销售初判" || 末.verdict !== "无效") return false;
     const 节点痕 = await tx.projectNodeLog.findMany({ where: { projectId, fromNode: { not: null } }, orderBy: { at: "asc" }, select: { at: true, fromNode: true } });
@@ -81,7 +85,7 @@ export async function 撤回导入放回无效(tx: Prisma.TransactionClient, pro
   await 看全部(async () => {
     const v = await tx.entLeadVerify.findUnique({ where: { projectId } });
     if (!v || v.pending || v.verdict === "无效线索") return;
-    const 末 = await tx.entLeadVerifyLog.findFirst({ where: { projectId, step: { in: 动状态的步 } }, orderBy: [{ at: "desc" }, { id: "desc" }] });
+    const 末 = (await 分段查(动状态的步, (段) => tx.entLeadVerifyLog.findMany({ where: { projectId, step: { in: 段 } }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 1 }))).sort(先后).at(-1);
     if (末?.step !== "销售初判" || 末.verdict !== "无效") return;
     await tx.entLeadVerify.update({ where: { projectId }, data: { ...清空, verdict: "无效线索", finalResult: "无效线索", pending: null, invalidReason: 末.reason, verifyNote: 末.note, verifiedById: 末.userId, verifiedAt: 末.at } });
   });

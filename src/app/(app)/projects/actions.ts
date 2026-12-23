@@ -878,7 +878,7 @@ export async function 放回项目公海(projectId: string, 原因?: string | nu
     const 原负责人 = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, customerId: true, name: true } })).catch(() => null);
     const r = await 放回公海(me, projectId, 原因, { 判断: { 值: 线索判断 } });
     // E-612：今天已超 20 条，挂了待直属上级审批，项目还在他名下、什么都没动
-    if (r.ok && "待审批" in r) return { ok: false as const, error: 额度话.项目已提交, 待审批: true as const };
+    if (r.ok && "待审批" in r) return { ok: false as const, error: 额度话.项目已提交(r.归), 待审批: true as const };
     if (r.ok && 原负责人) {
       // 原因像客户那条一样过字典（选的原因 / 选「其他」的前缀），不拿用户传来的原文
       const 选 = await 选的原因("recycle", 原因).catch(() => null);
