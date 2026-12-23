@@ -66,6 +66,8 @@ import { businessDayjs } from "@/lib/business-clock";
 
 const 人 = { 老板: "hk_boss", 甲: "hk_a", 教练: "hk_coach" } as const;
 const 天 = 24 * 60 * 60 * 1000;
+/** T-0871 几条用的注入时刻：任意一个过去的整天，不跟真实今天走 */
+const 定钟 = 20_000 * 天;
 let 项目: string;
 let 客户: string;
 
@@ -196,7 +198,7 @@ describe("清理一轮", () => {
 
   it("T-0871：没提醒过的不直接删——先提醒（通知写再留一天的时刻），满一天才删；差 1 毫秒不删", async () => {
     await 开关(true);
-    const 现在 = Date.now();
+    const 现在 = 定钟;
     const x = await 一条({ status: "待提交", endedAt: new Date(现在 - 9 * 天) }); // 服务停过几天：早过了 7 天，一次没提醒
     expect(await 清理一轮({ 现在 })).toMatchObject({ 提醒: 1, 到期: 0 });
     expect(fs.existsSync(x.dir)).toBe(true);
@@ -210,7 +212,7 @@ describe("清理一轮", () => {
 
   it("T-0871：在途行（提醒过、之后起点推后、remindedAt 没清）——新的第 6 天再提醒一次、只一次，第 7 天才删", async () => {
     await 开关(true);
-    const 起 = Date.now();
+    const 起 = 定钟;
     for (const [status, 时刻] of [["待提交", { endedAt: new Date(起) }], ["上传中", { updatedAt: new Date(起) }]] as const) {
       const x = await 一条({ status, ...时刻, remindedAt: new Date(起 - 60_000) }); // 旧提醒早于新起点
       expect(await 清理一轮({ 现在: 起 + 6 * 天 - 1 })).toMatchObject({ 提醒: 0, 到期: 0 });
@@ -224,7 +226,7 @@ describe("清理一轮", () => {
 
   it("T-0871：提醒过 → 接着录 → 丢掉这段回到待提交：旧提醒清掉，新的第 6 天再提醒", async () => {
     await 开关(true);
-    const 起 = Date.now();
+    const 起 = 定钟;
     const x = await 一条({ status: "待提交", endedAt: new Date(起 - 6 * 天) });
     expect(await 清理一轮({ 现在: 起 })).toMatchObject({ 提醒: 1 });
     当(人.教练);
