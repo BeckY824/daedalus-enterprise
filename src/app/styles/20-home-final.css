@@ -25,8 +25,11 @@
 /* ---------- 首页定稿 二、欢迎态（12-07）：手机抽屉选中、欢迎区位置、快捷问胶囊、输入框、指标卡 ---------- */
 /* 手机左抽屉：选中行和桌面一致——白底 + 轻柔影，不要浅蓝底 */
 :root:root .pane-drawer-phone .chat-row.on, :root:root .pane-drawer-phone .chat-row.on:hover { background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
-/* 欢迎区（问候 + 快捷问 + 输入框）垂直居中偏上：框尾加第三个 auto 外边距，剩余空隙三等分——上 1 份、下 2 份 */
-:root:root .cli-empty .cli-ck .cli-frame::after { content: ""; flex: none; margin-top: auto; }
+/* 欢迎区（问候 + 快捷问 + 输入框）垂直居中偏上：剩余空隙上 1 份（问候那块占）、下 2 份（框尾占）。
+   框尾至少留「最近看过」一行的高，有没有那一行都留（T-0907）：待办多、框里没余地时，它出来 / 收掉框也不变高，整组不重新居中 */
+:root:root .cli-empty .cli-ck .cli-frame::after { content: ""; flex: 2 0 0; min-height: var(--home-recent-h); }
+.cli-empty { --home-recent-h: calc(var(--ctl-h) + var(--s2)); }
+@media (max-width: 767px) { .cli-empty { --home-recent-h: var(--hit-touch); } }
 /* 快捷问（12-08 对稿）：浅灰雾底胶囊、无描边无影 + 前置细线图标，悬停变白底轻抬 */
 :root:root .cli-frame .cli-q { display: inline-flex; align-items: center; gap: var(--s2); border: 0; background: var(--sc-mist); box-shadow: none; border-radius: 999px; color: var(--ink-soft); font-weight: 500; }
 :root:root .cli-frame .cli-q:hover { color: var(--ink); background: var(--panel); box-shadow: var(--sc-edge), 0 2px 8px rgb(0 0 0 / 0.08); transform: translateY(-1px); }
@@ -43,18 +46,14 @@
 :root:root .cli-frame-q .cli-welcome-q { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 22px; gap: var(--s2); }
 :root:root .cli-empty .cli-frame .cli-composer { padding-top: 18px; }
 :root:root .cli-frame .cli-hints kbd { background: var(--sc-mist); border: 0; border-radius: 999px; padding: 1px 8px; color: var(--ink-soft); }
-/* 「最近看过」（T-0907）：输入框下面一行。框里剩余的空照旧上 1 份、下 2 份，这一行摆在下面那 2 份里——
-   有没有它、名字回没回来，输入框都在原处；空不够放才把框撑高 */
-:root:root .cli-empty .cli-ck .cli-frame:has(> .home-recent) > .cli-welcome { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; margin-top: 0; }
-:root:root .cli-empty .cli-ck .cli-frame:has(> .home-recent) > .cli-composer { margin-bottom: 0; }
+/* 「最近看过」（T-0907）：输入框下面一行，出来时顶替框尾那 2 份空，尺寸和它一样——有没有它、名字回没回来，输入框都在原处 */
 :root:root .cli-empty .cli-ck .cli-frame:has(> .home-recent)::after { content: none; }
-.home-recent { flex: 2 0 0; min-height: calc(var(--ctl-h) + var(--s2)); }
+.home-recent { flex: 2 0 0; min-height: var(--home-recent-h); }
 .home-recent-l { display: flex; align-items: center; gap: var(--s1); min-width: 0; padding-top: var(--s2); font-size: var(--fs-note); }
 .home-recent-k { flex: none; color: var(--text-muted); }
 .home-recent-i { flex: 0 1 auto; min-width: 0; max-width: 10em; box-sizing: border-box; height: var(--ctl-h); line-height: var(--ctl-h); padding: 0 var(--s2); border-radius: var(--r-ctl); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); text-decoration: none; }
 .home-recent-i:hover { background: var(--hover); color: var(--ink); }
 @media (max-width: 767px) {
-  .home-recent { min-height: var(--hit-touch); }
   .home-recent-l { padding-top: 0; }
   .home-recent-i { max-width: 8em; height: var(--hit-touch); line-height: var(--hit-touch); }
   .home-recent-i:nth-of-type(n+4) { display: none; }

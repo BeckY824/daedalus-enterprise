@@ -196,8 +196,8 @@
 }
 /* C5（用户 11-22 补：「对话框放到下面一点…和晚上好那一行上下整体留白间距保持一致」）：还没问时问候、快捷问题、输入框这一组在问答卡里上下居中——
    「晚上好」上方的空 = 输入框下方的空（顶部待办照旧摆在卡顶，不算在这一组里）。原来输入框贴卡底（margin-top: auto），中间空一截 */
-:root:root .cli-empty .cli-ck .cli-frame > .cli-welcome { margin-top: auto; }
-:root:root .cli-empty .cli-ck .cli-frame > .cli-composer { margin-top: 0; margin-bottom: auto; }
+:root:root .cli-empty .cli-ck .cli-frame > .cli-welcome { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; margin-top: 0; }
+:root:root .cli-empty .cli-ck .cli-frame > .cli-composer { margin-block: 0; }
 /* C5：「帮我记一条：」填进框时框亮一下（借提醒点进来那下淡底 rec-tint），人知道填到哪了 */
 :root:root .cli-input.is-filled { animation: rec-tint 0.9s var(--ease); }
 @media (prefers-reduced-motion: reduce) { :root:root .cli-input.is-filled { animation: none; } }
