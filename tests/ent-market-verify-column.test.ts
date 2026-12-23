@@ -19,6 +19,11 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 读项目列表, 验证摘要, 痕一行 } from "@/lib/project/list";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 市场成员key } from "@/lib/enterprise/market";
+import { 北京日 } from "./helpers/beijing-date";
+
+/** 第 n 天（YYYY-MM-DD）：从跑测试那刻往前 10 天起数，不写死日历日期 */
+const 起点 = Date.now() - 10 * 86400e3;
+const 日 = (n: number) => 北京日(new Date(起点 + n * 86400e3));
 
 let 主管: string, 小市: string, 小王: string;
 let 序 = 0;
@@ -67,9 +72,9 @@ describe("纯函数", () => {
   });
 
   it("痕一行：哪天 谁 · 哪步 · 判定（无效原因；说明），没原因没说明就不带括号", () => {
-    const at = new Date("2026-11-03T10:00:00+08:00");
-    expect(痕一行({ step: "销售初判", verdict: "无效", reason: "联系方式无效", note: "打了三次", 谁: "小王", at })).toBe("2026-11-03 小王 · 负责人判定 · 无效（无效原因：联系方式无效；打了三次）");
-    expect(痕一行({ step: "市场复核", verdict: "有效", reason: null, note: null, 谁: "主管", at })).toBe("2026-11-03 主管 · 管理员复核 · 有效");
+    const at = new Date(`${日(3)}T10:00:00+08:00`);
+    expect(痕一行({ step: "销售初判", verdict: "无效", reason: "联系方式无效", note: "打了三次", 谁: "小王", at })).toBe(`${日(3)} 小王 · 负责人判定 · 无效（无效原因：联系方式无效；打了三次）`);
+    expect(痕一行({ step: "市场复核", verdict: "有效", reason: null, note: null, 谁: "主管", at })).toBe(`${日(3)} 主管 · 管理员复核 · 有效`);
   });
 });
 
@@ -79,11 +84,11 @@ describe("市场视角列表的验证结果（X-09）", () => {
     await prisma.entLeadVerify.create({ data: { projectId: 甲, verdict: "初验无效", pending: "市场复核", invalidReason: "联系方式无效" } });
     await prisma.entLeadVerifyLog.createMany({
       data: [
-        { projectId: 甲, step: "销售初判", verdict: "还需培育", note: "下月再问", userId: 小王, at: new Date("2026-11-01T09:00:00+08:00") },
-        { projectId: 甲, step: "销售初判", verdict: "无效", reason: "联系方式无效", note: "打了三次", userId: 小王, at: new Date("2026-11-04T09:00:00+08:00") },
+        { projectId: 甲, step: "销售初判", verdict: "还需培育", note: "下月再问", userId: 小王, at: new Date(`${日(1)}T09:00:00+08:00`) },
+        { projectId: 甲, step: "销售初判", verdict: "无效", reason: "联系方式无效", note: "打了三次", userId: 小王, at: new Date(`${日(4)}T09:00:00+08:00`) },
       ],
     });
-    const 全文 = "2026-11-01 小王 · 负责人判定 · 还需培育（下月再问）\n2026-11-04 小王 · 负责人判定 · 无效（无效原因：联系方式无效；打了三次）";
+    const 全文 = `${日(1)} 小王 · 负责人判定 · 还需培育（下月再问）\n${日(4)} 小王 · 负责人判定 · 无效（无效原因：联系方式无效；打了三次）`;
     for (const 谁 of [小市, 主管]) {
       const r = 行of(await 看列表(谁), "甲线索");
       expect(r).toMatchObject({ 验证结果: "初验无效 · 联系方式无效", 验证全文: 全文 });
@@ -95,21 +100,21 @@ describe("市场视角列表的验证结果（X-09）", () => {
     await prisma.entLeadVerify.create({ data: { projectId: 乙, verdict: "无效线索", finalResult: "无效线索", invalidReason: "同行" } });
     await prisma.entLeadVerifyLog.createMany({
       data: [
-        { projectId: 乙, step: "销售初判", verdict: "无效", reason: "同行", userId: 小王, at: new Date("2026-11-02T09:00:00+08:00") },
-        { projectId: 乙, step: "市场复核", verdict: "无效", note: "核实是同行", userId: 主管, at: new Date("2026-11-03T09:00:00+08:00") },
+        { projectId: 乙, step: "销售初判", verdict: "无效", reason: "同行", userId: 小王, at: new Date(`${日(2)}T09:00:00+08:00`) },
+        { projectId: 乙, step: "市场复核", verdict: "无效", note: "核实是同行", userId: 主管, at: new Date(`${日(3)}T09:00:00+08:00`) },
       ],
     });
     const 丙 = await 线索("丙线索", 小王, 小市);
     await prisma.entLeadVerify.create({ data: { projectId: 丙, verdict: "有效线索", finalResult: "有效线索", invalidReason: "联系方式无效" } });
-    await prisma.entLeadVerifyLog.create({ data: { projectId: 丙, step: "总管理终判", verdict: "有效", userId: 主管, at: new Date("2026-11-05T09:00:00+08:00") } });
+    await prisma.entLeadVerifyLog.create({ data: { projectId: 丙, step: "总管理终判", verdict: "有效", userId: 主管, at: new Date(`${日(5)}T09:00:00+08:00`) } });
     await 线索("丁线索", 小王, 小市);
 
     const 列表 = await 看列表(小市);
     expect(行of(列表, "乙线索")).toMatchObject({
       验证结果: "无效线索 · 同行",
-      验证全文: "2026-11-02 小王 · 负责人判定 · 无效（无效原因：同行）\n2026-11-03 主管 · 管理员复核 · 无效（核实是同行）",
+      验证全文: `${日(2)} 小王 · 负责人判定 · 无效（无效原因：同行）\n${日(3)} 主管 · 管理员复核 · 无效（核实是同行）`,
     });
-    expect(行of(列表, "丙线索")).toMatchObject({ 验证结果: "有效线索", 验证全文: "2026-11-05 主管 · 管理员最终确认 · 有效" });
+    expect(行of(列表, "丙线索")).toMatchObject({ 验证结果: "有效线索", 验证全文: `${日(5)} 主管 · 管理员最终确认 · 有效` });
     expect(行of(列表, "丁线索")).toMatchObject({ 验证结果: "暂未验证", 验证全文: null });
   });
 

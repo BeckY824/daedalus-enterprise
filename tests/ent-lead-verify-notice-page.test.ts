@@ -26,7 +26,7 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 北京日期 } from "./helpers/beijing-date";
+import { 北京日, 北京日期 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 是工作日 } from "@/lib/enterprise/cn-workday";
@@ -42,7 +42,7 @@ import ProjectPage from "@/app/(app)/projects/[id]/page";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 读项目列表 } from "@/lib/project/list";
 
-const 日加 = (日: string, n: number) => new Date(Date.parse(`${日}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
+const 日加 = (日: string, n: number) => 北京日(new Date(Date.parse(`${日}T12:00:00+08:00`) + n * 86400e3));
 /** 从北京今天往后第一个周三，前后几天都没有法定假日 / 调休 */
 const 基准周三 = (() => {
   for (let 日 = 北京日期(0), i = 0; i < 400; i++, 日 = 日加(日, 1)) {
