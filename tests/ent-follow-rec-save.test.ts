@@ -40,7 +40,7 @@ vi.mock("@/lib/prisma", async () => {
 // 转写通道和 ffmpeg 自检当配好了：这里只核权限和状态，不真转写
 vi.mock("@/lib/enterprise/asr/channel", async (原) => ({ ...(await 原<object>()), 选通道: async () => ({}) }));
 vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => ({ ...(await 原<object>()), ffmpeg自检: async () => ({ ok: true }) }));
-vi.mock("@/lib/settings", async (原) => { const m = await 原<typeof import("@/lib/settings")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) }; });
+vi.mock("@/lib/business", async (原) => { const m = await 原<typeof import("@/lib/business")>(); return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) }; });
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
 
 import { SignJWT } from "jose";
@@ -335,7 +335,7 @@ describe("迁移", () => {
     跑("20261223180000-ent-follow-rec.sql");
     跑("20261223180100-ent-follow-rec-followup.sql");
     跑("20261223180200-ent-follow-rec-followup-idx.sql");
-    expect(库.prepare('SELECT * FROM "EntCoachRecording" ORDER BY id').all()).toEqual(前.map((x) => ({ ...x, purpose: "点评", followUpId: null })));
+    expect(库.prepare('SELECT * FROM "EntCoachRecording" ORDER BY id').all()).toEqual(前.map((x) => ({ ...(x as object), purpose: "点评", followUpId: null })));
     库.close();
   });
 });
