@@ -220,6 +220,7 @@ describe("T-0880 改上限不翻旧账（E-928 须直属上级确认才恢复）
     const 桩 = vi.spyOn(停表, "同步管理员暂停").mockImplementation(async () => {
       if (++几次 === 1) 先写完(); else 放行();
       await 都写完;
+      return 0;
     });
     try {
       const 一 = 记回收(a, "超时", "o1", 当时(先));
