@@ -278,15 +278,14 @@ it("「丢掉」先确认（和「删掉」同一写法）；续传完说「最�
   expect(草稿条).toContain("说漏了(d.id)");
 });
 
-it("面板：新的一段开始复位「存不下」；补段被拒 drop 成功后清暂存；录着占 Web Lock", () => {
+it("面板：新的一段开始复位「存不下」；录着占 Web Lock", () => {
   const i = 面板.indexOf("set存不下(false);");
   expect(i).toBeGreaterThan(0);
-  expect(i).toBeLessThan(面板.indexOf("建片队列({ 令牌, 每秒字节, 变了: set队")); // 守：先复位「存不下」，再建这一段的队列（队列现在多带幂等号，其余不变）
-  expect(面板).toMatch(/if \(d\?\.ok\) \{[\s\S]{0,200}x\.队列\.清暂存\(\)/);
+  expect(i).toBeLessThan(面板.indexOf("建片队列({ 令牌, 每秒字节, 变了: ")); // 守：先复位「存不下」，再建这一段的队列（队列现在多带幂等号，其余不变）
   expect(面板).toContain("占录音锁(x.id)");
 });
 
-// 「接着传失败后行还在 / 去掉」改成行为用例，见 tests/ent-coach-rec-1213a-r4.ui.test.ts（网关 413 后行还在、本应用明说后去掉、先接着传列表为空照样传）
+// 「接着传失败后行还在 / 去掉」改成行为用例，见 tests/ent-coach-rec-1213a-r4.ui.test.ts（网关 413、本应用明说不行后行都还在（T-0871）、先接着传列表为空照样传）
 
 it("面板的锁跟着这一次录音走：收尾真正结束才放；锁后到手、面板先关的到手即放；不再在 阶 = 空 或卸载时抢先放", () => {
   expect(面板).toContain("const 放这次锁 = (x: 一次)");

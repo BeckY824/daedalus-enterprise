@@ -238,7 +238,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
       return;
     }
     存好(r.体.录音 as 录音给界面, 合计, 打断, 式, 上限);
-  }, [前面, 上限, 式, 录, 定的来源, router, 存好]);
+  }, [前面, 上限, 式, 定的来源, router, 存好]);
 
   const 收尾 = useCallback(async (怎么: "松手" | "取消" | { 打断: 打断原因 }) => {
     const x = 这次.current;
