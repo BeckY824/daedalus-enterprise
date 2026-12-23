@@ -2,14 +2,29 @@
 /** 沟通录音（T-0519 单 3）在两个「新建沟通」表单里共用的状态 */
 import { useEffect, useRef, useState } from "react";
 import { App } from "antd";
+import { useMe } from "@/lib/me-client";
+import { 草稿全名, 清草稿 } from "@/lib/form-draft";
 
-/** 选中的录音跟着项目走：换了项目就不算选中 */
-export function useFollowRec(projectId: string | null | undefined, 初?: string | null) {
+/** 贴的会议纪要原文按项目留草稿 */
+export const 纪要稿键 = (projectId: string) => `沟通纪要原文:${projectId}`;
+/** 第几次叫清、清的是哪个项目的：录音框摆着的话，框里的字跟着清 */
+export type 清纪要 = { 次: number; 项目: string | null };
+
+/** 选中的录音跟着项目走：换了项目就不算选中。有框 = 这张表单摆录音框（改老记录、记任务的不摆，清不到别处贴的原文） */
+export function useFollowRec(projectId: string | null | undefined, 初?: string | null, 有框 = true) {
+  const 我 = useMe();
+  const [清, set清] = useState<清纪要>({ 次: 0, 项目: null });
   const [选, set选] = useState<{ projectId: string; id: string } | null>(初 && projectId ? { projectId, id: 初 } : null);
   const id = 选 && 选.projectId === projectId ? 选.id : undefined;
   // 弹窗开的动画走完了没有：选着录音关掉再开，录音那块会自己先填一次，不算人动手——算了草稿就不带回，人写的下一步会丢（T-0519）
   const 开完 = useRef(false);
-  return { id, 选: (新: string | null) => set选(新 && projectId ? { projectId, id: 新 } : null), 记开完: (开了: boolean) => { 开完.current = 开了; }, 开完了: () => 开完.current };
+  /** 沟通存好、人点放弃、清空表单草稿：同项目贴的原文一起清（框没摆出来也清得到）。只是关掉不调 */
+  const 清原文 = () => {
+    if (!有框 || !projectId) return;
+    清草稿(草稿全名(我?.id, 纪要稿键(projectId)));
+    set清((x) => ({ 次: x.次 + 1, 项目: projectId }));
+  };
+  return { 清, 清原文, id, 选: (新: string | null) => set选(新 && projectId ? { projectId, id: 新 } : null), 记开完: (开了: boolean) => { 开完.current = 开了; }, 开完了: () => 开完.current };
 }
 
 /** 录音那一块摆出来过就只藏不卸：卸了重挂会把旧纪要再填一遍。选着录音时手动也露着，看得到会带哪条 */

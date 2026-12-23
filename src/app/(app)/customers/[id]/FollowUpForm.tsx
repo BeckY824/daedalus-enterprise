@@ -373,7 +373,7 @@ export default function FollowUpForm({
     if (!record?.id && !record?.type && !人改过类型.current) form.setFieldsValue(默认方式(v?.有WhatsApp));
   }
 
-  const [aiText, setAiText] = useState(""); const 录音 = useFollowRec(projectId);
+  const [aiText, setAiText] = useState(""); const 录音 = useFollowRec(projectId, null, !record?.id && !不算沟通的类型.includes(type));
   /** 这一次解析走到哪儿了：null = 没解析过；有「起」没结果 = 跑着 */
   const [解析, set解析] = useState<{ 起: number; 结果?: string; 出错?: string } | null>(null);
   const aiLoading = Boolean(解析 && !解析.结果 && !解析.出错);
@@ -391,7 +391,7 @@ export default function FollowUpForm({
 
   // AI 面板状态在关闭/保存事件里重置、不进 effect（react-hooks/set-state-in-effect 禁止）。存成 = 刚保存成功：选的录音不带到下一条，只关框的再开还选着
   function resetAi(存成 = false) {
-    这一次.current++; if (存成) 录音.选(null);
+    这一次.current++; if (存成) { 录音.选(null); 录音.清原文(); }
     clearJob(任务键);
     setAiText("");
     setExtras(null);
@@ -432,7 +432,7 @@ export default function FollowUpForm({
       },
     },
     附件数: () => 附件们.length,
-    afterOpenChange: 录音.记开完,
+    afterOpenChange: 录音.记开完, on丢掉: 录音.清原文,
     // 带回的草稿里有方式：以草稿为准，个人习惯晚到也不盖它
     on带回: (v) => {
       if ("type" in v || "method" in v) 人改过类型.current = true;
@@ -970,7 +970,7 @@ export default function FollowUpForm({
       </Button>
     </div>
     {速记错 && <div role="alert" className="csq-err">{速记错}</div>}
-    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && !停下看 && <div className="frec-slot" hidden={type === "TASK" || type === "REMIND"}><FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 录音id={录音.id} 选录音={录音.选} 内容={内容 ?? ""} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
+    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && !停下看 && <div className="frec-slot" hidden={type === "TASK" || type === "REMIND"}><FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 清={录音.清} 录音id={录音.id} 选录音={录音.选} 内容={内容 ?? ""} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
       填={(文, 原文) => { form.setFieldsValue({ content: 并内容(form.getFieldValue("content") ?? "", 文), ...(form.getFieldValue("下一步")?.trim() ? {} : { 下一步: 纪要下一步(文) }) }); set附件们((v) => 换原文附件(v, 原文)); if (录音.开完了()) 记改(); }} /></div>}</div>
   );
 

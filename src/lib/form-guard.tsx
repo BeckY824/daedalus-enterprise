@@ -53,11 +53,13 @@ export type 守卫选项 = {
   额外?: { 取: () => Record<string, unknown>; 放: (v: Record<string, unknown>) => void };
   /** 挂着几个附件：存不进来，带回时提示要重选 */
   附件数?: () => number;
+  /** 人点了「放弃」或「清空」之后调：别处跟着这张表单留的草稿一起清 */
+  on丢掉?: () => void;
   /** 草稿带回之后调（带回的那几格）：表单自己的「人改过」记号跟着设上，免得晚到的默认值盖掉草稿 */
   on带回?: (v: Record<string, unknown>) => void;
 };
 
-export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填过, 忙 = false, afterOpenChange, 不存, 额外, 附件数, on带回 }: 守卫选项) {
+export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填过, 忙 = false, afterOpenChange, 不存, 额外, 附件数, on带回, on丢掉 }: 守卫选项) {
   const { modal } = App.useApp();
   const 我 = useMe();
   const 全名 = 草稿键 ? 草稿全名(我?.id, 草稿键) : null;
@@ -71,9 +73,9 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
   const [带回了, set带回了] = useState<{ 附件: number } | null>(null);
   /** 草稿此刻正存在本机上（输入框右上「已暂存草稿」轻标，T-0277） */
   const [暂存了, set暂存了] = useState(false);
-  const 外 = useRef({ 额外, 附件数, on带回 });
+  const 外 = useRef({ 额外, 附件数, on带回, on丢掉 });
   useLayoutEffect(() => {
-    外.current = { 额外, 附件数, on带回 };
+    外.current = { 额外, 附件数, on带回, on丢掉 };
   });
   const 取值 = useCallback(() => {
     const v = { ...(form?.getFieldsValue(true) as Record<string, unknown> | undefined) };
@@ -141,6 +143,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
       form.setFieldsValue({ ...Object.fromEntries(空着的.map((k) => [k, undefined])), ...原 });
     }
     if (起始额外.current) 外.current.额外?.放(起始额外.current);
+    外.current.on丢掉?.();
     改过.current = false;
     if (全名) 清草稿(全名);
     set带回了(null);
@@ -196,6 +199,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
         if (全名) 清草稿(全名);
         改过.current = false;
         set暂存了(false);
+        外.current.on丢掉?.();
         关();
       },
       留着: () => {

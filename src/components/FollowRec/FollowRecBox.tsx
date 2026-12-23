@@ -14,6 +14,7 @@ import { 占录音锁, 别窗在录 } from "@/components/CoachRecorder/rec-lock"
 import { 读本机片, 续传本机片 } from "@/components/CoachRecorder/stash-resume";
 import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
 import { useFormDraft } from "@/components/FormDraft";
+import { 纪要稿键, type 清纪要 } from "./use-follow-rec";
 import { 录音每片毫秒 } from "@/lib/enterprise/coach-rec";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 
@@ -100,12 +101,14 @@ async function 保存已传(d: 录音给界面, 账号: string, 项目: string, 
   } finally { 放(); }
 }
 
-export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id, 选录音, 内容, 填 }: {
+export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id, 选录音, 内容, 填, 清 }: {
   projectId: string | null; 项目名: string;
   /** 这个表单上录不了的原因（贴纪要也一起灰） */
   不能录?: string | null;
   录音id: string | undefined; 选录音: (id: string | null) => void; 内容: string;
   填: (纪要: string, 原文?: File) => void;
+  /** useFollowRec 的 清：变了就把贴的原文清掉 */
+  清?: 清纪要;
 }) {
   const [读, set读] = useState<{ 项目: string | null; 口: 沟通录音入口 | null } | null>(null);
   const [次, set次] = useState(0);
@@ -113,7 +116,20 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
   const [传, set传] = useState<{ 续: 录音给界面 | null } | null>(null);
   const [贴, set贴] = useState(false);
   const [原文, set原文] = useState("");
-  const 稿 = useFormDraft({ 键: projectId ? `沟通纪要原文:${projectId}` : null, 值: { 原文 }, 带回: (v) => { set原文(v.原文 ?? ""); if (v.原文) set贴(true); } });
+  // 换了项目：上一个项目的原文不带过来（它的草稿还在它名下）。在渲染里清，草稿钩子记起始值时已经是空的。不用 key 重挂：整理途中换项目，旧框会往新项目里填
+  const [原文属, set原文属] = useState(projectId);
+  if (原文属 !== projectId) { set原文属(projectId); set原文(""); set贴(false); }
+  const 稿 = useFormDraft({ 键: projectId ? 纪要稿键(projectId) : null, 值: { 原文 }, 带回: (v) => { set原文(v.原文 ?? ""); if (v.原文) set贴(true); } });
+  const 清空稿 = 稿.清空;
+  const 清过 = useRef(清?.次);
+  useEffect(() => {
+    if (清过.current === 清?.次) return;
+    清过.current = 清?.次;
+    if (清?.项目 !== projectId) return; // 清的同时换了项目：别把新项目的草稿也清了
+    清空稿();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 跟着表单那边的「存好 / 放弃 / 清空」收起
+    set贴(false);
+  }, [清, projectId, 清空稿]);
   const [忙, set忙] = useState<string | null>(null);
   const [话, set话] = useState<{ 坏: boolean; 文: string } | null>(null);
   const [问, set问] = useState<保存问 | null>(null);

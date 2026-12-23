@@ -56,6 +56,8 @@ export type 草稿选项<T extends Record<string, unknown>> = {
   值: T;
   /** 把草稿里的几格放回去（只给改过的那几格） */
   带回: (v: Partial<T>) => void;
+  /** 人点了「清空」之后调：别处跟着这张表单留的草稿一起清 */
+  on清空?: () => void;
   /** 挂着几个附件 / 文件：存不进来，带回时提示要重选 */
   附件数?: number;
   /** 算不算填过、值得留草稿。默认：改过的格里有打过的字 */
@@ -64,7 +66,7 @@ export type 草稿选项<T extends Record<string, unknown>> = {
   紧凑?: boolean;
 };
 
-export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = true, 值, 带回, 附件数 = 0, 算填过, 紧凑 = false }: 草稿选项<T>) {
+export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = true, 值, 带回, on清空, 附件数 = 0, 算填过, 紧凑 = false }: 草稿选项<T>) {
   const 我 = useMe();
   const 全名 = 键 ? 草稿全名(我?.id, 键) : null;
   const 起 = useRef<T | null>(null);
@@ -72,11 +74,11 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
   const [带回了, set带回了] = useState<{ 附件: number } | null>(null);
   const [暂存了, set暂存了] = useState(false);
   // 带回 / 算填过 是每次渲染新给的函数：放进 ref，免得 effect 跟着它们重跑
-  const 手 = useRef({ 带回, 算填过 });
+  const 手 = useRef({ 带回, 算填过, on清空 });
   const 现值 = useRef(值);
   // 提交后、下面两个 effect 之前更新（layout effect 先于普通 effect）
   useLayoutEffect(() => {
-    手.current = { 带回, 算填过 };
+    手.current = { 带回, 算填过, on清空 };
     现值.current = 值;
   });
 
@@ -144,6 +146,7 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
   const 清空 = useCallback(() => {
     if (全名) 清草稿(全名);
     if (起.current) 手.current.带回(起.current);
+    手.current.on清空?.();
     set带回了(null);
     set暂存了(false);
   }, [全名]);

@@ -3021,7 +3021,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     记上了、点了取消就删
   */
   const 稿 = useFormDraft({
-    键: `项目沟通:${p.id}`,
+    键: `项目沟通:${p.id}`, on清空: 录音.清原文,
     值: { type, method, 发起: 选的发起, occurredAt, content, 下一步文字, 下一步时间, 下次回访, 卡点类型, 卡点影响, 卡点原因, 原话 },
     附件数: 附件们.length,
     // 只认打的字：沟通方式的默认值是晚一步才到的（字典读回来才设），光它变了不算填过
@@ -3049,7 +3049,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     if (问着.current) return;
     if (没填) { 稿.丢掉(); 关(); return; }
     问着.current = true;
-    问放弃({ modal, 留草稿: true, 放弃: () => { 稿.丢掉(); 关(); }, 留着: 关, 结束: () => { 问着.current = false; } });
+    问放弃({ modal, 留草稿: true, 放弃: () => { 稿.丢掉(); 录音.清原文(); 关(); }, 留着: 关, 结束: () => { 问着.current = false; } });
   };
   useAnyEditClears([type, method, 选的发起, occurredAt, content, 下一步文字, 下一步时间, 下次回访, 卡点类型, 卡点影响, 卡点原因, 附件们.length], () => set交错((e) => (改格不收(e) ? e : null)));
   /*
@@ -3090,7 +3090,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
       : { 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}) }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错 });
     const r = 回.r;
     if (ok && r?.ok) {
-      稿.存好了();
+      稿.存好了(); 录音.清原文();
       // 沟通已存好：再异步请「补画像」建议卡（不堵保存、取不到静默；售后回访不补）
       if (!售后) 请画像建议(p.id, r.followUpId);
       // 本人撤销沟通去掉了（P-沟通-01，11-09），回执里不摆「撤销」。框关了，回执合成一句写在详情底部（一条盖一条，所以合起来说）：
@@ -3203,7 +3203,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
             <AiRemaining />
           </div>
         )}
-        {p.企业版 && 摆过录音 && <div className="frec-slot" hidden={模式 !== "AI" && !录音.id}><FollowRecBox projectId={p.id} 项目名={p.name} 录音id={录音.id} 选录音={录音.选} 内容={content} 填={(文, 原文) => { setContent((v) => 并内容(v, 文)); set下一步文字((v) => v.trim() ? v : 纪要下一步(文).slice(0, 下一步文字上限)); set附件们((v) => 换原文附件(v, 原文)); }} /></div>}
+        {p.企业版 && 摆过录音 && <div className="frec-slot" hidden={模式 !== "AI" && !录音.id}><FollowRecBox projectId={p.id} 项目名={p.name} 清={录音.清} 录音id={录音.id} 选录音={录音.选} 内容={content} 填={(文, 原文) => { setContent((v) => 并内容(v, 文)); set下一步文字((v) => v.trim() ? v : 纪要下一步(文).slice(0, 下一步文字上限)); set附件们((v) => 换原文附件(v, 原文)); }} /></div>}
         {/* 11-01 客户答复 #2：沟通方式、发起主体都必填，摆在表面不收进「更多」 */}
         <div className="follow-pick-row">
           <div data-fk="沟通方式">
