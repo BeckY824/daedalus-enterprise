@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 统计起算key, 起算说明话 } from "@/lib/enterprise/stats-start-pure";
 import { TOOLS } from "@/lib/agent/tools";
 import type { ToolContext } from "@/lib/agent/tool-context";
 import { resetDb } from "./reset";
@@ -84,6 +85,23 @@ it("名下 0 位、这段时间 0 位：照样只算自己的，rows 写 0、照
   expect(r.text).not.toContain("未找到");
 });
 
+it("设了数据核算起始时间、名下算出 0 位：答话带上从哪天起算；没设的不带", async () => {
+  await prisma.customer.updateMany({ where: { salesOwnerId: 我 }, data: { createdAt: new Date(现在.getTime() - 90 * 86_400_000) } });
+  const 日 = new Date(现在.getTime() - 30 * 86_400_000).toISOString().slice(0, 10);
+  await setSetting(统计起算key, 日);
+  invalidateSettingsCache(); 忘掉企业版范围();
+  const 查 = async (条件?: unknown[]) => (await 跑("query_records", { 表: "客户", 只计数: true, ...(条件 ? { 条件 } : {}) }, "我名下有多少客户")).data;
+  const 有 = await 查();
+  expect(有.总数).toBe(0);
+  expect(有.本人零位).toBe(`您负责的客户有 0 位（不含公海）${起算说明话(日)}。`);
+  expect(有.本人零位).toContain(日);
+  expect((await 查([{ 字段: "建档时间", 运算: "晚于", 值: 日 }])).本人零位).toContain(起算说明话(日));
+  await setSetting(统计起算key, "");
+  await prisma.customer.updateMany({ where: { salesOwnerId: 我 }, data: { salesOwnerId: 他 } });
+  invalidateSettingsCache(); 忘掉企业版范围();
+  expect((await 查()).本人零位).toBe("您负责的客户有 0 位（不含公海）。");
+});
+
 it("按归属里的公海和公海页同数：别线公海不数、默认隐藏的历史导入不数并写明几位", async () => {
   const 建公海 = (name: string, bizLine: string) => prisma.customer.create({ data: { name, phone: "", createdAt: 现在, bizLine, salesOwnerId: 他, pool: { create: { userId: 他, reason: "" } } } });
   await 建公海("编造别线", "内贸");
@@ -108,11 +126,12 @@ it("哪些话算问自己的", async () => {
   const { 问的是我的客户 } = await import("@/lib/agent/customer-scope");
   for (const s of [
     "我现在一共有多少位客户", "我名下几个客户", "我负责的客户有多少", "我想知道我有多少客户", "我这个月新增了多少客户", "我有多少客户", "我名下有多少客户？", "我手上有几位客户", "我手里的客户有多少", "我这边有多少客户",
-    "我的客户总数是多少", "帮我查一下我有多少客户", "请问我自己现在有多少个客户", "本人名下客户数量", "我查一下我有多少客户",
+    "我的客户总数是多少", "帮我查一下我有多少客户", "请问我自己现在有多少个客户", "本人名下客户数量", "我查一下我有多少客户", "我有几家客户", "我有多少家客户",
   ]) expect.soft(问的是我的客户(s), s).toBe(true);
   const 谁们 = ["我线上", "我这条线", "我业务线", "我区域", "我管的", "我管理的", "我带的人", "我带的销售", "我底下", "我的销售", "我徒弟", "我和张三一共", "张三和我一共", "我看张三", "我问下张三", "不是我负责的", "不归我负责的", "我不负责的", "除我以外", "除了我", "我查一下", "我看看", "我看下系统里一共", "我协作的", "我参与的", "我跟进过的", "我加的", "我上传的"];
   for (const s of [
     ...谁们.flatMap((w) => [`${w}有多少客户`, `${w}客户有多少`, `${w}现在一共有多少位客户`]),
     "帮我查一下有多少客户", "告诉我客户总数", "告诉我有多少客户", "我想知道有多少客户", "我们有多少客户", "我能看到多少客户", "公海有多少客户", "我建的客户有几个", "我下属有多少客户", "", undefined,
+    "我家有多少客户", "我家一共有多少客户", "我家客户总数", "你我一共多少客户", "你我名下客户一共多少",
   ]) expect.soft(问的是我的客户(s), String(s)).toBe(false);
 });
