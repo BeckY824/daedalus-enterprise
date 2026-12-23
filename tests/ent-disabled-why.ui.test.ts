@@ -232,6 +232,25 @@ it("390 合同卡新建：「保存」占满一行，和「取消」同宽", asy
   } finally { await 关(); }
 });
 
+it.each([390, 1280])("%i 合同卡金额认不出：原因写在金额格下面，不盖别的格、合同号点得进（T-0983）", async (屏) => {
+  const { page, 关 } = await 开("合同", 屏, 屏 === 390);
+  try {
+    await page.getByRole("button", { name: "新增合同" }).click();
+    await page.getByLabel("合同金额").fill("约5万");
+    await page.getByTestId("contract-form").locator(".fm-err").waitFor({ timeout: 3000 });
+    const 量 = await page.getByTestId("contract-form").evaluate((el) => {
+      const 框 = (e: Element) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) }; };
+      const 行 = el.querySelectorAll(".pc-form-row")[1];
+      return { 因: 框(el.querySelector(".fm-err")!), 金额: 框(el.querySelector(".amt-cell .ant-input-number")!), 邻: [...el.querySelectorAll(".ant-input, .ant-select, .ant-input-number, .ant-btn")].map(框), 币: 框(行.querySelector(".ant-select")!) };
+    });
+    console.log("T-0983", 屏, JSON.stringify(量));
+    expect(量.因.y).toBeGreaterThanOrEqual(量.金额.b);
+    for (const k of 量.邻) expect(量.因.x >= k.r || 量.因.r <= k.x || 量.因.y >= k.b || 量.因.b <= k.y, JSON.stringify(k)).toBe(true);
+    expect(await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "认不出" }).count()).toBe(0);
+    await page.getByLabel("合同号").click({ timeout: 2000 });
+  } finally { await 关(); }
+});
+
 it("说明开着时按钮变成能点，之后又变灰（存完）：不自己弹；移开再停上去才弹", async () => {
   const { page, errors, 关 } = await 开("存完");
   const 变 = () => page.locator("#变").evaluate((el) => (el as HTMLButtonElement).click()); // 不动鼠标

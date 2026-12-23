@@ -15,6 +15,10 @@
 .pc-form { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; min-width: 0; }
 .pc-form-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pc-form-row > * { min-width: 0; }
+/* 金额认不出的原因写在框下面（T-0983）：同一行的格顶对齐，长句在格里折行、不把格撑宽 */
+.pc-form-row:has(> .amt-cell) { align-items: flex-start; }
+.pc-form-row > .amt-cell { flex: 1 1 200px; }
+.amt-cell > .ant-input-number { width: 100%; }
 .pc-note { color: var(--text-muted); font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; }
 @media (max-width: 767px), (pointer: coarse) {
   .pc-ops .ant-btn, .pc-add, .pc-form .ant-btn { min-height: var(--hit-touch); }

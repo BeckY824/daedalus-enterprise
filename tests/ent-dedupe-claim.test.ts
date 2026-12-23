@@ -631,6 +631,15 @@ describe("原负责人回避（用户 11-19：仅对创建人豁免，对其他�
     expect(操作步骤表).toContain("上级、总管理代下属退的，这两处的「你」指原负责人");
   });
 
+  it("超时自动收进公海的：原负责人撞到说「超时退回」，不说是他退的", async () => {
+    const c = await 公海客户(甲.id);
+    await prisma.customerPool.update({ where: { customerId: c.id }, data: { userId: null, reason: "30 天没跟进，自动放进公海" } });
+    当(甲);
+    expect(await 以谁的身份(甲.id, () => 查号码("手机号", c.号))).toMatchObject({ 原负责人是我: true, 代退: "超时" });
+    const 话 = (await AI建档查重详([{ 类型: "手机号", 值: c.号, 键: c.号 }], 甲))?.话;
+    expect(话).toBe("这个号码的客户在公海，是超时退回公海的，原负责人不能领回，本次录入已拦截");
+  });
+
   it("发起的市场成员是原负责人、又是客户创建人：放行，照常领取 + 写沟通 + 自动分配", async () => {
     const c = await 公海客户(市场.id, 市场.id);
     当(市场);

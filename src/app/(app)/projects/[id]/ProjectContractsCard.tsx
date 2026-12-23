@@ -50,7 +50,7 @@ function 表单({ 值, 改, 能存, 做, 取消, 说明, 存字 }: { 值: 草稿
       </div>
       <div className="pc-form-row">
         {值.kind === "补充协议" && <Select aria-label="增减" value={值.减 ? "减" : "增"} options={[{ value: "增", label: "+ 增加" }, { value: "减", label: "− 减少" }]} onChange={(v: string) => 改({ ...值, 减: v === "减" })} />}
-        <AmountInput aria-label="合同金额" min={0.01} max={1e12} precision={2} placeholder="合同金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} />
+        <AmountInput 原因在格下 aria-label="合同金额" min={0.01} max={1e12} precision={2} placeholder="合同金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} />
         <Select aria-label="合同币种" showSearch value={值.币} options={币种选项()} onChange={(v: string) => 改({ ...值, 币: v })} />
       </div>
       <div className="pc-form-row">
