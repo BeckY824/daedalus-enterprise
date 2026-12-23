@@ -525,4 +525,42 @@ describe("开着按组织看客户：申请、驳回、恢复互相认得（T-08
     const 们 = await 铃铛申请们();
     expect(们.filter((r) => r.驳回客户).map((r) => r.title.startsWith("小另"))).toEqual([true]);
   });
+
+  /** 把已有的申请整个挪到 天 天前（通知、日志、驳回日志；通知键里的 24 小时段一起换），等于那天申请的 */
+  const 挪到几天前 = async (天: number) => {
+    const 时 = new Date(Date.now() - 天 * 86_400_000);
+    await prisma.auditLog.updateMany({ where: { action: { in: ["restore-request", "restore-reject"] } }, data: { at: 时 } });
+    for (const n of await prisma.entNotice.findMany({ where: { kind: "申请恢复" } })) {
+      await prisma.entNotice.update({ where: { id: n.id }, data: { createdAt: 时, dedupeKey: `restore-request:${客户id}:${销}:${Math.floor(时.getTime() / 86_400_000)}` } });
+    }
+  };
+
+  it.each([["已被驳回", true], ["一直没人办", false]])("[T-0946] 超过 30 天的旧申请（%s），同一人又申请：只有新的那条有「驳回」，点旧条驳不到新申请", async (_名, 驳过) => {
+    await 申请();
+    const [旧] = await 铃铛申请们();
+    if (驳过) expect(await 驳回恢复申请(客户id, "不予恢复")).toMatchObject({ ok: true });
+    await 挪到几天前(31);
+    expect(await 申请()).toEqual({ ok: true, 提示: 申请话.已发 });
+    const 们 = await 铃铛申请们();
+    expect(们).toHaveLength(2);
+    expect(们.filter((r) => r.驳回客户).map((r) => r.id)).toEqual(们.filter((r) => r.id !== 旧.id).map((r) => r.id));
+    expect(await 驳回恢复申请(客户id, "点了旧的", 旧.id)).toMatchObject({ ok: false });
+    expect(await 有待驳回申请(客户id)).toBe(true);
+  });
+
+  it("[T-0946] 申请人停用、恢复时没收到回执：客户再标无效后旧申请不算在等，铃铛和详情都不摆「驳回」", async () => {
+    await 申请();
+    await 挪到几天前(1);
+    expect((await 铃铛申请们())[0].驳回客户).toBe(客户id);
+    await prisma.user.update({ where: { id: 销 }, data: { active: false } });
+    expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true });
+    await 等通知推完();
+    expect(await prisma.entNotice.count({ where: { kind: "恢复回执" } })).toBe(0);
+    expect(await 标无效([客户id])).toMatchObject({ ok: true, updated: 1 });
+    expect((await 铃铛申请们())[0].驳回客户).toBeUndefined();
+    expect(await 有待驳回申请(客户id)).toBe(false);
+    // 别人在这一轮新申请的照常在等
+    await 申请(另, "小另");
+    expect((await 铃铛申请们()).filter((r) => r.驳回客户).map((r) => r.title.startsWith("小另"))).toEqual([true]);
+  });
 });
