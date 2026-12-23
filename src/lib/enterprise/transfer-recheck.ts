@@ -8,7 +8,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 交接中的客户 } from "./handover-db";
+import { 交接中的客户, 读ids } from "./handover-db";
 import { 等确认的申请移交, type 等确认的申请 } from "./handover-void";
 
 export const 刚进公海没转话 = "有客户刚被放进公海了，这一批都没转，请刷新后重来";
@@ -47,4 +47,18 @@ export function 挂移交(发起人: string, 候选: readonly { id: string; sale
 export async function 直转前复核移交(tx: Prisma.TransactionClient, ids: readonly string[], 已知: readonly 等确认的申请[]): Promise<void> {
   const 知 = new Set(已知.map((r) => r.id));
   if ((await 等确认的申请移交(ids, tx)).行.some((r) => !知.has(r.id))) throw new 整批超上限(刚发起移交没转话);
+}
+
+/**
+ * 把一次转让撤回去之前（上级撤销直接转、条线撤回转让、异议判还、撤销自动分配），在写的那笔事务里查（T-0926）：
+ * 现负责人（那次转让的接手人）自己又发起了移交、还在等接手人确认的，不撤——撤了负责人改回去，那笔移交还挂着，谁也确认不了。
+ * 回拦话（只报几位，不带客户名：点的人不一定看得到）；没有 = null。
+ * 只认现负责人名下的：原负责人更早发起、没来得及作废的那笔，撤回去正好还归他，不算
+ */
+export async function 撤转让前查移交(tx: Prisma.TransactionClient, ids: readonly string[], 现负责人: string): Promise<string | null> {
+  const 要 = new Set(ids);
+  const 行 = (await 等确认的申请移交(ids, tx)).行.filter((r) => r.fromUserId === 现负责人);
+  const 几位 = new Set(行.flatMap((r) => 读ids(r.customerIds)).filter((c) => 要.has(c))).size;
+  if (!几位) return null;
+  return `${几位} 位客户的新负责人已经发起移交，还在等接手人确认，${要.size > 1 ? "为了不撤一半，这次一条都没改" : "这次没有撤"}，请刷新后重来`;
 }

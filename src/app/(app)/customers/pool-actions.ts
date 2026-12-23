@@ -49,7 +49,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海按线拦, 公海领取按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
-import { 占额度们, 通知待审批, 作废已放回, 算放回额度, type 放回额度, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人结果, 通知没放成, 每日上限, 客户不在名下说明, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
+import { 占额度们, 通知待审批, 作废已放回, 算放回额度, type 放回额度, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人批准, 通知驳回, 通知没放成, 每日上限, 客户不在名下说明, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 有同事在推的客户, 同事在推不能放公海话, 同事在推项目说法, 订单项目说法 } from "@/lib/enterprise/colleague-projects";
@@ -1342,7 +1342,7 @@ export async function 批准放回(ids: string[]): Promise<审批结果> {
   const 成集 = new Set(成);
   const 按人 = new Map<string, string[]>();
   for (const r of 要放) if (成集.has(r.id)) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r.id]);
-  for (const [人, rows] of 按人) await 通知申请人结果(人, true, rows.length, 门.me.name, rows[0]);
+  for (const [人, rows] of 按人) await 通知申请人批准(人, rows.length, 门.me.name, rows[0]);
   if (没成.length) await 通知没放成(门.me.name, 没成.map((x) => ({ ...要放.find((y) => y.id === x.id)!, 原因: x.原因 })));
   if (成.length) {
     await recordAudit({ user: 门.me, action: "release-cap-approve", entity: "Customer", entityId: null, summary: `批准 ${成.length} 条放回公海`, detail: { ids: 成, 没成 }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 要放.filter((r) => 成集.has(r.id)))) } }); // 明细是申请号；清单记客户 id
@@ -1353,7 +1353,7 @@ export async function 批准放回(ids: string[]): Promise<审批结果> {
   return { ok: true, 批了: 成.length, 没成 };
 }
 
-/** 上级驳回放回：理由必写；线索留在申请人名下，申请人收到一条「没有批准」通知 */
+/** 上级驳回放回：理由必写；线索不动，申请人收到一条「没有批准」通知 */
 export async function 驳回放回(ids: string[], 理由原文: string): Promise<审批结果> {
   const 门 = await 进门审批(ids);
   if (!门.ok) return 门;
@@ -1364,9 +1364,7 @@ export async function 驳回放回(ids: string[], 理由原文: string): Promise
   const 驳 = 门.行们.filter((r) => 抢到.has(r.id));
   if (!驳.length) return { ok: false, error: "这些申请刚被处理过了，刷新看看" };
   await 驳回后重新计时(驳);
-  const 按人 = new Map<string, string[]>();
-  for (const r of 驳) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r.id]);
-  for (const [人, rows] of 按人) await 通知申请人结果(人, false, rows.length, 门.me.name, rows[0], 理由);
+  await 通知驳回(门.me.name, 驳, 理由);
   await recordAudit({ user: 门.me, action: "release-cap-reject", entity: "Customer", entityId: null, summary: `驳回 ${驳.length} 条放回公海：${理由}`, detail: { ids: 驳.map((r) => r.id), 理由 }, targets: { ids: await 看全部(() => 申请们的客户ids(prisma, 驳)) } });
   revalidatePath(审批页);
   return { ok: true, 批了: 0, 没成: [] };
