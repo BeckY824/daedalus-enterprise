@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { 分片 } from "@/lib/sql-chunk";
+import { 看全部 } from "@/lib/team-scope";
 import type { 页面种类 } from "@/lib/page-fresh";
 
 /**
@@ -32,6 +33,25 @@ async function 联系人附件聚合(联系人ids: readonly string[]): Promise<�
   return { _count: { _all: 数 }, _max: { createdAt: 最近 ? new Date(最近) : null } };
 }
 
+/** 挂靠（T-0873）：别家挂来的联系人、自己的联系人挂到别家。挂靠行没有 updatedAt、说明能原地改 → 逐行算；挂来的人改名 / 改号也露在这页。取法同页面（customer-v2-db 客户的联系人们） */
+async function 挂靠串(客户id: string): Promise<string> {
+  const 们 = await 看全部(() => prisma.contactCustomer.findMany({
+    where: { OR: [{ customerId: 客户id }, { contact: { customerId: 客户id } }] },
+    select: { id: true, note: true, contact: { select: { updatedAt: true, contactMethods: { select: { createdAt: true } } } } },
+    orderBy: { id: "asc" },
+  }));
+  return JSON.stringify(们.map((x) => [x.id, x.note, 时(x.contact.updatedAt), x.contact.contactMethods.length, Math.max(0, ...x.contact.contactMethods.map((m) => 时(m.createdAt)))]));
+}
+
+/** 卡点（T-0873）：再有人认领只写认领和流水、不碰卡点行 → 流水一并数 */
+async function 卡点串(项目: { projectId: string } | { project: { customerId: string } }): Promise<string> {
+  const [行, 流水] = await 看全部(() => Promise.all([
+    prisma.entBlocker.aggregate({ where: 项目, _count: { _all: true }, _max: { updatedAt: true } }),
+    prisma.entBlockerLog.aggregate({ where: { blocker: 项目 }, _count: { _all: true }, _max: { at: true } }),
+  ]));
+  return `${串(行)}|${串(流水)}`;
+}
+
 export async function 页面版本(种类: 页面种类, id: string, _查询: URLSearchParams): Promise<string | null> {
   if (种类 === "customer") {
     // 页面上露出的东西逐样纳入。ContactMethod 改号是「删了重建」（存联系人号码，customer-v2-db.ts）→ createdAt 换新；
@@ -41,7 +61,7 @@ export async function 页面版本(种类: 页面种类, id: string, _查询: UR
     if (!c) return "gone";
     const 联系人们 = await prisma.contact.findMany({ where: { customerId: id }, select: { id: true, updatedAt: true } });
     const 联系人最近 = 联系人们.reduce((m, x) => Math.max(m, x.updatedAt.getTime()), 0);
-    const [沟通, 项目, 计划, 待办, 合同, 号码, 附件, 关联, 下游, 项目客户] = await Promise.all([
+    const [沟通, 项目, 计划, 待办, 合同, 号码, 附件, 关联, 下游, 项目客户, 挂靠, 卡点] = await Promise.all([
       prisma.followUp.aggregate({ where: { customerId: id }, _count: { _all: true }, _max: { updatedAt: true } }),
       prisma.project.aggregate({ where: { customerId: id }, _count: { _all: true }, _max: { updatedAt: true } }),
       prisma.followPlan.aggregate({ where: { customerId: id }, _count: { _all: true }, _max: { updatedAt: true } }),
@@ -52,15 +72,17 @@ export async function 页面版本(种类: 页面种类, id: string, _查询: UR
       prisma.entCustomerLink.aggregate({ where: { OR: [{ customerId: id }, { otherId: id }] }, _count: { _all: true }, _max: { createdAt: true } }),
       prisma.customer.aggregate({ where: { OR: [{ referrerCustomerId: id }, { attributionCustomerId: id }] }, _count: { _all: true }, _max: { updatedAt: true } }),
       prisma.projectCustomer.aggregate({ where: { customerId: id }, _count: { _all: true }, _max: { createdAt: true } }),
+      挂靠串(id),
+      卡点串({ project: { customerId: id } }),
     ]);
     const 池 = `${时(c.pool?.at)}/${c.pool?.userId ?? ""}|${时(c.claim?.at)}/${c.claim?.userId ?? ""}`;
-    return 短(`c|${时(c.updatedAt)}|${c.salesOwnerId}|${c.channelOwnerId ?? ""}|${时(c.deletedAt)}|${池}|${联系人们.length}/${联系人最近}|${[沟通, 项目, 计划, 待办, 合同, 号码, 附件, 关联, 下游, 项目客户].map(串).join("|")}`);
+    return 短(`c|${时(c.updatedAt)}|${c.salesOwnerId}|${c.channelOwnerId ?? ""}|${时(c.deletedAt)}|${池}|${联系人们.length}/${联系人最近}|${[沟通, 项目, 计划, 待办, 合同, 号码, 附件, 关联, 下游, 项目客户].map(串).join("|")}|${挂靠}|${卡点}`);
   }
   if (种类 === "project") {
     // 顶部客户卡（load.ts）：客户转走后只读卡露哪些字段看归属 → 客户的 salesOwnerId / updatedAt / deletedAt 一并算
     const p = await prisma.project.findUnique({ where: { id }, select: { updatedAt: true, ownerId: true, node: true, pooledAt: true, customerId: true, customer: { select: { updatedAt: true, salesOwnerId: true, deletedAt: true, pool: { select: { at: true, userId: true } }, claim: { select: { at: true, userId: true } } } } } });
     if (!p) return "gone";
-    const [沟通, 日志, 成员, 计划, 附件, 联系人] = await Promise.all([
+    const [沟通, 日志, 成员, 计划, 附件, 联系人, 卡点] = await Promise.all([
       prisma.followUp.aggregate({ where: { projectNode: { is: { projectId: id } } }, _count: { _all: true }, _max: { updatedAt: true } }),
       prisma.projectNodeLog.aggregate({ where: { projectId: id }, _count: { _all: true }, _max: { at: true } }),
       prisma.projectMember.findMany({ where: { projectId: id }, select: { userId: true, roleId: true, inviteStatus: true } }),
@@ -68,10 +90,11 @@ export async function 页面版本(种类: 页面种类, id: string, _查询: UR
       prisma.attachment.aggregate({ where: { projectId: id }, _count: { _all: true }, _max: { createdAt: true } }),
       // 顶部客户卡露联系人：客户的联系人条数 + 最近更新
       p.customerId ? prisma.contact.aggregate({ where: { customerId: p.customerId }, _count: { _all: true }, _max: { updatedAt: true } }) : Promise.resolve({ _count: { _all: 0 }, _max: { updatedAt: null } }),
+      卡点串({ projectId: id }),
     ]);
     const 队 = 成员.map((m) => `${m.userId}:${m.roleId ?? ""}:${m.inviteStatus}`).sort().join(",");
     const 客 = p.customer ? `${时(p.customer.updatedAt)}/${p.customer.salesOwnerId}/${时(p.customer.deletedAt)}/${时(p.customer.pool?.at)}/${p.customer.pool?.userId ?? ""}|${时(p.customer.claim?.at)}/${p.customer.claim?.userId ?? ""}` : "";
-    return 短(`p|${时(p.updatedAt)}|${p.ownerId}|${p.node}|${时(p.pooledAt)}|${客}|${队}|${[沟通, 日志, 计划, 附件, 联系人].map(串).join("|")}`);
+    return 短(`p|${时(p.updatedAt)}|${p.ownerId}|${p.node}|${时(p.pooledAt)}|${客}|${队}|${[沟通, 日志, 计划, 附件, 联系人].map(串).join("|")}|${卡点}`);
   }
   return null;
 }
