@@ -1155,7 +1155,7 @@ it.each<[string, Record<string, unknown>, string]>([
 it.each<[string, Record<string, unknown>, string]>([
   ["别人放回、我的账号领不了（如系统管理员没设业务角色）", { 放回的是我: false, 进公海: { 方式: "手动", 谁: "销售乙" } }, "你的账号不能领公海项目，请找销售或销售管理领取"],
   ["没给放回的是我（老数据）当不是", { 进公海: { 方式: "手动", 谁: "销售乙" } }, "你的账号不能领公海项目，请找销售或销售管理领取"],
-  ["真是我放回的", { 放回的是我: true, 进公海: { 方式: "手动", 谁: "组长甲" } }, "是你放回去的，等同事领取"],
+  ["真是我放回的", { 放回的是我: true, 进公海: { 方式: "手动", 谁: "组长甲" } }, "是你退回去的，等同事领取"],
   ["我是原负责人、领不回", { 领取不给: "原负责人不能领回", 放回的是我: true }, "你是原负责人，原负责人不能领回，等同事领取"],
   ["已结束的项目：照原因说，不说「你是原负责人」", { 领取不给: "这个项目已经结束（输单），不能单独领取", 放回的是我: false }, "这个项目已经结束（输单），不能单独领取"],
   ["能领", { 能领取: true }, "领取了你就是负责人，可以接着推进程"],
@@ -1164,7 +1164,7 @@ it.each<[string, Record<string, unknown>, string]>([
   try {
     const 条 = page.locator(".ant-alert").filter({ hasText: "这个项目在线索公海里" });
     expect((await 条.locator(".ant-alert-description").innerText()).trim()).toBe(话);
-    if (!x.放回的是我) expect(await 条.innerText()).not.toContain("你放回");
+    if (!x.放回的是我) expect(await 条.innerText()).not.toMatch(/你[放退]回/);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
