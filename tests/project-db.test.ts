@@ -265,7 +265,7 @@ describe("项目公海", () => {
     const 线索 = await 项目(乙.id);
     const 商机 = await 项目(乙.id, 客户甲, { phase: "商机", node: "签约审批" });
     const 订单 = await 项目(乙.id, 客户甲, { phase: "订单", node: "合同签订" });
-    expect(await 放回公海(丙, 线索.id)).toMatchObject({ ok: false, error: expect.stringContaining("只有项目负责人、上级或总管理能放回") });
+    expect(await 放回公海(丙, 线索.id)).toMatchObject({ ok: false, error: expect.stringContaining("只有项目负责人、上级或总管理能退回") });
     expect(await 放回公海(乙, 订单.id)).toMatchObject({ ok: false, error: expect.stringContaining("订单阶段") });
     expect(await 放回公海(乙, 线索.id)).toEqual({ ok: true });
     expect(await 放回公海(乙, 商机.id)).toEqual({ ok: true });
