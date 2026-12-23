@@ -66,7 +66,7 @@ import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } 
 import { 冷项目新口径开着 } from "@/lib/enterprise/cold-days";
 import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 不能新建项目话, 只看换话 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
@@ -888,7 +888,7 @@ export async function 放回项目公海(projectId: string, 原因?: string | nu
       // 放回之后他自己看不到这个项目了（原负责人回避，11-03），留痕要的名字绕开限定读
       const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, pooledAt: true, customer: { select: { pool: { select: { at: true } } } } } }));
       const 选了 = 企业版() && typeof 原因 === "string" && 原因.trim() ? 原因.trim() : null;
-      await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${p?.name ?? ""}」${企业版() ? "退回" : "放回"}线索公海${选了 ? `（${选了}）` : ""}`, ...(选了 || "线索判断" in r ? { detail: { ...(选了 ? { 回收原因: 选了 } : {}), ...("线索判断" in r ? { 线索判断: r.线索判断 } : {}) } } : {}) });
+      await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${p?.name ?? ""}」${退放()}线索公海${选了 ? `（${选了}）` : ""}`, ...(选了 || "线索判断" in r ? { detail: { ...(选了 ? { 回收原因: 选了 } : {}), ...("线索判断" in r ? { 线索判断: r.线索判断 } : {}) } } : {}) });
       刷新项目(projectId, p?.customerId);
       // P-公海-03：别人放的，告诉原负责人一声（自己放自己的不发）
       await 项目放回公海通知(me, projectId, 选了);

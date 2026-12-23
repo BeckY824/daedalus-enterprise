@@ -17,7 +17,7 @@ import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能恢复 } from "@/lib/enterprise/permissions";
 import { getBusiness } from "@/lib/business";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 看全部, 恢复写, 只读错误 } from "@/lib/team-scope";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -371,7 +371,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
     忘掉企业版范围(); // 回到公海，原负责人回避名单变了
     await recordAudit({
       user: me, action: "update", entity: "Project", entityId: 们.length === 1 ? 们[0] : null, targets: { ids: 撤成的, 含所属客户: true }, // 记真撤成的，不记勾了但没撤成的
-      summary: `撤销${动作}：${撤了} 个项目${企业版() ? "退回" : "放回"}线索公海`,
+      summary: `撤销${动作}：${撤了} 个项目${退放()}线索公海`,
       // 撤成: 真撤回的那几个，刚撤回过的项目 按它认（ids 是这次要撤的全部，含没撤成的）
       detail: { ids: 们, 撤成: 撤成的 },
     });

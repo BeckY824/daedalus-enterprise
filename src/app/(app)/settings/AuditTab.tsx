@@ -66,8 +66,8 @@ const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
   Project: { merge: "合并项目", "merge-undo": "撤回合并项目", "merge-undo-notice": "通知原负责人" },
 };
 /** 企业版叫「退回公海」（T-0947），别的版本照原字 */
-const 企业动作叫法 = (action: string, entity: string) => (action === "pool" ? "退回公海" : 动作叫法(action, entity));
-const 动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
+const 企业动作叫法 = (action: string, entity: string) => (action === "pool" ? "退回公海" : 通用动作叫法(action, entity));
+const 通用动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
 const ENTITY_LABEL: Record<string, string> = {
   InboundCommunicationIngest: "飞书消息",
   EntRequiredBlock: "必填拦截记录", EntRepeatTodo: "重复咨询待办", EntRepeatCreateGate: "二次新建审批", EntRepeatEntry: "重复咨询录入记录",
@@ -102,7 +102,7 @@ const ACTION_COLOR: Record<string, string> = {
 
 /** 导出 = 设置 →「导出记录」：同一张表只放导出那几条，抬头换成导出的说法（11-03） */
 export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 查客户 = false }: { logs: AuditRow[]; /** 费用字段改动还有更早的：最老一条已显示的 at / id（给了才出「加载更早的」） */ 更早?: { at: string; id: string } | null; 导出?: boolean; /** 企业版操作日志页：出「客户编号」筛选（批量操作按客户查） */ 查客户?: boolean; /** 销售管理只看自己 + 下属（E-490 第 3 条），说明里写明 */ 范围?: "自己和下属" }) {
-  const b = useBusiness();
+  const b = useBusiness(), 动作叫法 = 查客户 ? 企业动作叫法 : 通用动作叫法; // 查客户 = 企业版
   const [更多, set更多] = useState<AuditRow[]>([]);
   const 已有 = useRef<Set<string> | null>(null);
   if (已有.current === null) 已有.current = new Set(logs.map((r) => r.id));
@@ -178,7 +178,7 @@ export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 
                     render: (v: string, r: AuditRow) => (
                       <span className="audit-act" title={r.entity === "Customer" ? b.customer : ENTITY_LABEL[r.entity] ?? r.entity}>
                         <Tag color={ACTION_COLOR[v] ?? "default"} style={{ margin: 0 }}>
-                          {(查客户 ? 企业动作叫法 : 动作叫法)(v, r.entity)}
+                          {动作叫法(v, r.entity)}
                         </Tag>
                       </span>
                     ),

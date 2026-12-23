@@ -7,10 +7,11 @@ import { 解析CSV带行号, 解码CSV, 成表, 文件太大, 读不出来的话
 import { 字段表, 猜列, type 字段名 } from "@/lib/import/fields";
 import { type 编造格, type 粘贴结果, type 粘贴续作 } from "@/lib/import/paste";
 import { 并进来, 样例行数 } from "@/lib/jev/columns";
-import { 预览导入, 分段导入, 暂存导入表, 撤销批次, type 预览, type 导入方案, type 分段结果, type 撞已有 } from "./import-actions";
+import { 预览导入, 分段导入, 暂存导入表, 撤销批次, type 预览, type 导入方案, type 分段结果 } from "./import-actions";
 import { 粘成表格, 猜列建议, 导入认列状态 } from "./ai";
 import { 外贸精简, type BusinessConfig } from "@/lib/business-config";
-import { 页脚, 粘贴面板, 对列, 复核, 确认, 按处置, 回收站提示, 撞已有清单, 没进清单 } from "./import-steps";
+import { 页脚, 粘贴面板, 对列, 复核, 确认, 按处置, 回收站提示, 撞已有清单 } from "./import-steps";
+import { 没进清单, type 合计 } from "./import-not-in";
 import { SchemeBar } from "@/components/SchemeC";
 import { clearJob, runJob } from "@/lib/ai-jobs";
 import { 出错原话, 是旧版本动作错, 动作出错话 } from "@/lib/stale-deploy";
@@ -205,12 +206,7 @@ export default function ImportDrawer({
       算数 = false;
     };
   }, [open, 认列状态]);
-  const [结果, set结果] = useState<{ batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里?: number; 撞已有?: 撞已有[]; 没进?: 撞已有[] } | null>(null);
-  /**
-   * 回收站里：号码撞上回收站、没新建的（企业版）。撞已有：撞上已有客户跳过的行和撞的号或名（企业版 M-导入-29，最多 20 条）。
-   * 这两样服务端每趟只报那一趟的，这里逐趟加起来
-   */
-  type 合计 = { 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里?: number; 撞已有?: 撞已有[]; 没进?: 撞已有[] };
+  const [结果, set结果] = useState<({ batchId: string } & 合计) | null>(null);
   /** 正在写：写到第几条、这一轮从哪条、什么时候开始的（估剩余时间用） */
   const [进度, set进度] = useState<({ 已: number; 共: number; 起点: number; 起时: number } & 合计) | null>(null);
   /**
@@ -408,7 +404,7 @@ export default function ImportDrawer({
   }
 
   // 外贸：电话、WhatsApp、邮箱、微信、阿里 ID 哪一列都能认人（没电话拿 WhatsApp，再没有拿邮箱，2026-10-07；再没有拿微信，2026-10-19；再没有拿阿里 ID，2026-10-21），指出一列就能往下走
-  const 认人列 = (外贸精简(b) ? ["phone", "whatsapp", "email", "wechat", "alibabaId", "waUsername"] as const : ["phone", "waUsername"] as const).map((f) => 映射.indexOf(f)).find((i) => i >= 0) ?? -1; // waUsername 只有企业版字段表有（T-0950）
+  const 认人列 = 外贸精简(b) ? (["phone", "whatsapp", "email", "wechat", "alibabaId"] as const).map((f) => 映射.indexOf(f)).find((i) => i >= 0) ?? -1 : 映射.indexOf("phone");
   // 第 4 步改「重复行」处置时当场重算的那几个数（预览只在第 2 步算一次）
   const 现看 = 看 ? 按处置(看, 重复行) : null;
 
@@ -551,7 +547,7 @@ export default function ImportDrawer({
           {...{ 步, 忙, 认人列, set步, 去预览, 落库, 撤, 重来 }}
           写入中={Boolean(进度)}
           断了={中断 ? { 写进去: 中断.新建 + 中断.补空, 有批: Boolean(中断.续.batchId) } : null}
-          认人叫法={外贸精简(b) ? "电话、WhatsApp、邮箱、微信或阿里 ID" : 企业 ? "手机号或 WhatsApp 用户名" : "手机号"}
+          认人叫法={外贸精简(b) ? "电话、WhatsApp、邮箱、微信或阿里 ID" : "手机号"}
           原文未确认={Boolean(原文核对 && !已核对原文)}
           看={现看}
           客户叫法={b.customer}

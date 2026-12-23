@@ -15,14 +15,11 @@
  */
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "../constants";
 import { 全角转半角 } from "../fullwidth";
-import { WA用户名叫法 } from "../enterprise/wa-username";
 
 export type 字段名 =
   | "name"
   // 企业版（11-19）：联系人姓名单独一列，落到主要联系人，不落客户全称（P-抬头-13）
   | "contactName"
-  // 企业版（T-0950）：WhatsApp 用户名，算有效联系方式，落到主要联系人的联系方式
-  | "waUsername"
   | "phone"
   | "school"
   | "grade"
@@ -113,7 +110,7 @@ function 企业版名称列(表: 字段规格[], 叫法: string): 字段规格[]
       continue;
     }
     出.push(f.名 === "school" ? { ...f, 别名: f.别名.filter((a) => !占了.has(规整表头(a))) } : f);
-    if (f.名 === "phone") 出.push({ 名: "contactName", label: "联系人姓名", kind: "text", 别名: [...企业联系人别名] }, { 名: "waUsername", label: WA用户名叫法, kind: "text", 别名: [WA用户名叫法, "WA 用户名", "WhatsApp username"] });
+    if (f.名 === "phone") 出.push({ 名: "contactName", label: "联系人姓名", kind: "text", 别名: [...企业联系人别名] });
   }
   return 出;
 }

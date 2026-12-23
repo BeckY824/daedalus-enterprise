@@ -39,7 +39,7 @@ import {
   FOLLOW_RECORD_STATUSES,
 } from "../constants";
 import { 同名们, 后售培育名 } from "../project/stage-dict"; import { 步存名们, 步存名含 } from "../project/lead-verify-words";
-import { 企业版 } from "../enterprise/switch";
+import { 企业版 } from "../enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 项目画像项, 字典定义 } from "../enterprise/dict-kinds";
 import { 不算补建, 不进统计, 历史分析留痕人 } from "../project/system-created";
 
@@ -73,7 +73,7 @@ const 字段们 = <T extends Record<string, 字段>>(t: T) => t;
 export const 节点记录类型叫法: Readonly<Record<string, string>> = {
   node: "改节点（node）",
   transfer: "换负责人（transfer；原 / 新节点照抄当时的，不是节点变化）",
-  get "pool-release"() { return `${企业版() ? "退回公海" : "放回公海"}（pool-release；原 / 新节点照抄当时的，不是节点变化）`; },
+  get "pool-release"() { return `${退放()}公海（pool-release；原 / 新节点照抄当时的，不是节点变化）`; },
   "pool-claim": "出线索公海换负责人（pool-claim；自己领取或管理分配，看原因开头：「从客户公海分配」「从线索公海分配」= 管理分的；原 / 新节点照抄当时的，不是节点变化）",
 };
 

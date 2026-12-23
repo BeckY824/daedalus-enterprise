@@ -52,12 +52,13 @@ import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { hasVisibleText } from "@/lib/form-validation";
-import { 全公司查号, 回收站里查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
+import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
 import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
+import { 邮箱那一批, 微信那一批, 阿里那一批 } from "./import-rows";
 
 /** 一次导入最多落多少条。和 parse.ts 的行数上限一致，服务端再收一道 */
 const 落库上限 = 10000;
@@ -126,7 +127,7 @@ function 认这行<T>(
 ): { n: number; 旧?: T; 说法?: string } {
   const { phone, email, wechat, alibabaId } = r.值;
   if (phone) return 只认长号 && !归档号键(phone) ? { n: 0 } : t.表.认(phone);
-  return email ? t.邮表.认(email) : wechat ? t.微表.认(wechat) : alibabaId ? t.阿表.认(alibabaId) : { n: 0 }; // 只有 WhatsApp 用户名的在 查用户名 里判
+  return email ? t.邮表.认(email) : wechat ? t.微表.认(wechat) : t.阿表.认(alibabaId ?? "");
 }
 
 function 撞号名(索引: 导入查重索引, r: { 值: { name?: string; phone?: string; whatsapp?: string }; 另号?: string[] }): string | null {
@@ -179,27 +180,11 @@ const 档案前缀 = "extra.";
 /** 「只补空字段」能碰的那几格。**故意不含推荐链和状态**，理由见文件头第 3 条。备注另有一条「添在后面」，见 执行导入 */
 const 补空字段名单 = ["school", "grade", "major", "expectedSignAt", "remark"] as const;
 
-
-/** 外贸按邮箱认的那些行（进得来、没有电话）的邮箱 */
-function 邮箱那一批(行: { 进不了?: string; 值: { phone?: string; email?: string } }[]): string[] {
-  return 行.filter((r) => !r.进不了 && !r.值.phone && r.值.email).map((r) => r.值.email!);
-}
-
-/** 外贸按微信认的那些行（电话、邮箱都没有，2026-10-19）的微信号 */
-function 微信那一批(行: { 进不了?: string; 值: { phone?: string; email?: string; wechat?: string } }[]): string[] {
-  return 行.filter((r) => !r.进不了 && !r.值.phone && !r.值.email && r.值.wechat).map((r) => r.值.wechat!);
-}
-
-/** 外贸按阿里国际站 ID 认的那些行（电话、邮箱、微信都没有，2026-10-21）的阿里 ID */
-function 阿里那一批(行: { 进不了?: string; 值: { phone?: string; email?: string; wechat?: string; alibabaId?: string } }[]): string[] {
-  return 行.filter((r) => !r.进不了 && !r.值.phone && !r.值.email && !r.值.wechat && r.值.alibabaId).map((r) => r.值.alibabaId!);
-}
-
 /**
  * 查重 = 企业版查重索引（M-导入-29）：给了就照 #207 归档导入的次序——先一行一行和已有客户比（撞了的记在 撞已有 上、不参与合并），
  * 剩下的同号行再按 #207 的取法并成一条（见 lib/import/plan.ts 并重复行）
  */
-async function 排好(方案: 导入方案, 查重: 导入查重索引 | null = null, 本批建的: ReadonlySet<string> = new Set()) {
+async function 排好(方案: 导入方案, 查重: 导入查重索引 | null = null) {
   const b = await getBusiness();
   // 企业版（11-19）：「联系人 / 姓名」列落主要联系人、只认明确的单位名称进全称（P-抬头-13），和抽屉同一份字段表
   const 表 = 字段表(b, 企业版());
@@ -217,41 +202,10 @@ async function 排好(方案: 导入方案, 查重: 导入查重索引 | null = 
       const 撞 = r.进不了 ? null : 撞号名(查重, r);
       if (撞) r.撞已有 = 撞;
     }
-    await 查用户名(rows, 本批建的);
   }
   const 叫法 = new Map(表.map((f) => [f.名, f.label]));
   const { 行, 合掉几行 } = 并重复行(rows, 查重 ? { 叫法: (k) => 叫法.get(k) ?? k, 名键 } : undefined);
-  if (查重) {
-    // 用户名全公司唯一：号不同、用户名相同的两行没合成一条。只做记号：前一行真建成了，后一行才跳过（预览、落库各自判）
-    const 有过 = new Set<string>();
-    for (const r of 行) {
-      const 名 = r.值.waUsername;
-      if (!名 || r.进不了 || r.撞已有) continue;
-      if (有过.has(名)) r.名同前 = true;
-      else 有过.add(名);
-    }
-  }
   return { b, 表, 行, 合掉几行 };
-}
-
-const 名同前话 = (名: string) => `WhatsApp 用户名 ${名} 和表里前面的一行重复，号码不同`;
-
-/** 每行的 WhatsApp 用户名比在用客户和回收站（T-0950）：和手工新增同一处判（contact-dedupe 全公司查号）。本批建的 = 接着导时前几趟自己建的，不算撞 */
-async function 查用户名(rows: ReturnType<typeof 摊开>, 本批建的: ReadonlySet<string>) {
-  const 查过 = new Map<string, "撞" | "回收站" | null>();
-  for (const r of rows) {
-    if (r.进不了 || r.撞已有 || !r.值.waUsername) continue;
-    const 号 = 验号码("WhatsApp用户名", r.值.waUsername);
-    if (!号.ok) continue;
-    let 果 = 查过.get(号.键);
-    if (果 === undefined) {
-      const 在用 = await 看全部(async () => 全公司查号(prisma, 号.类型, 号.值, 号.键));
-      果 = 在用.some((id) => !本批建的.has(id)) ? "撞" : 在用.length ? null : (await 看全部(async () => 回收站里查号(prisma, 号.类型, 号.值, 号.键))).length ? "回收站" : null;
-      查过.set(号.键, 果);
-    }
-    if (果 === "撞") r.撞已有 = `WhatsApp 用户名 ${号.值} 和我们这边已有的客户撞了`;
-    else if (果) r.名在回收站 = true;
-  }
 }
 
 /**
@@ -306,10 +260,8 @@ async function 导入匹配(行: ReturnType<typeof 摊开>, 查重: 导入查重
   */
   const 回收站号 = 企业版() ? await 读回收站号键() : null;
   /** 在用的认不到的这一行，号码在不在回收站里 */
-  const 在回收站 = (r: { 名在回收站?: true; 值: { phone?: string; email?: string; wechat?: string; alibabaId?: string } }): boolean => {
-    if (r.名在回收站) return true;
+  const 在回收站 = (r: { 值: { phone?: string; email?: string; wechat?: string; alibabaId?: string } }): boolean => {
     const { phone } = r.值;
-    if (!phone && !r.值.email && !r.值.wechat && !r.值.alibabaId) return false;
     if (phone && 只认长号 && !归档号键(phone)) return false;
     if (phone && 回收站号) {
       const k = 归档号键(phone);
@@ -377,8 +329,6 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
     if (撞了.length < 撞已有上限) 撞了.push({ 行号, 原因 });
   };
   let 撞号名几行 = 0;
-  /** 这张表里前面会新建的行带的 WhatsApp 用户名 */
-  const 要建的名 = new Set<string>();
   const 像名 = new Map<string, { 行号: number; 名: string }>();
   const 疑似重名: NonNullable<预览["疑似重名"]> = [];
   const 记像名 = (r: (typeof 行)[number]) => {
@@ -423,12 +373,8 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
       // 企业版：认人认不到，但合并之前就撞上已有客户的号或名（#207 的次序，排好 里标的），整条跳过
       撞号名几行++;
       记撞(r.行号, r.撞已有);
-    } else if (r.名同前 && 要建的名.has(r.值.waUsername!)) {
-      撞号名几行++;
-      记撞(r.行号, 名同前话(r.值.waUsername!));
     } else {
       新建++;
-      if (r.值.waUsername) 要建的名.add(r.值.waUsername);
       // 同号的行 排好 里已经并成一条，走到这里的同表像名行号都不同
       if (查重) 记像名(r);
     }
@@ -632,17 +578,8 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
         const 号 = phone && 企业版() ? 验号码("手机号", phone) : null;
         const 撞的 = 号 ? await 看全部(async () => 全公司查号(tx, "手机号", 号.ok ? 号.值 : phone, 号.ok ? 号.键 : "")) : [];
         if (撞的.length && 续接 && (await tx.importRow.findFirst({ where: { batchId: 现场.batchId, kind: "create", customerId: { in: 撞的 } }, select: { id: true } }))) return "写过" as const;
-        // WhatsApp 用户名（T-0950）：同一处全公司查，写之前再认一次
-        const 名 = 企业版() && r.值.waUsername ? 验号码("WhatsApp用户名", r.值.waUsername) : null;
-        const 名撞 = 名?.ok ? await 看全部(async () => 全公司查号(tx, 名.类型, 名.值, 名.键)) : [];
-        if (名撞.length) {
-          // 这一行自己上一趟写过的，上面按号码已经认出来了；走到这里还撞、表里前面又有同名的，就是和那一行重复
-          if (r.名同前) return "名同前" as const;
-          const 自己 = 续接 && (await tx.importRow.findFirst({ where: { batchId: 现场.batchId, kind: "create", customerId: { in: 名撞 } }, select: { id: true } }));
-          return 自己 ? ("写过" as const) : null;
-        }
-        // 企业版不到 10 位的号不比（M-导入-29），短号不拦；只有用户名的上面比过了
-        if (!短号 && (phone || email || wechat || alibabaId) && (号 ? 撞的.length > 0 : await 看全部(async () => tx.customer.findFirst({ where: phone ? await 同号条件(tx, phone, null) : email ? await 同邮箱条件(tx, email) : wechat ? await 同微信条件(tx, wechat) : await 同阿里条件(tx, alibabaId), select: { id: true } })))) return null;
+        // 企业版不到 10 位的号不比（M-导入-29），短号不拦
+        if (!短号 && (号 ? 撞的.length > 0 : await 看全部(async () => tx.customer.findFirst({ where: phone ? await 同号条件(tx, phone, null) : email ? await 同邮箱条件(tx, email) : wechat ? await 同微信条件(tx, wechat) : await 同阿里条件(tx, alibabaId), select: { id: true } })))) return null;
         const c = await tx.customer.create({
           data: await 带客户编号(tx, {
             // 只有空白 / 零宽字符的当没填（和 saveCustomer 同一条 hasVisibleText）
@@ -672,17 +609,16 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
         const 有名 = hasVisibleText(r.值.contactName);
         // E-698：联系人名里夹带的渠道词（「张三/微信」）去掉，原文并进这位联系人的备注
         const 清名 = 有名 ? 去联系人名渠道词(r.值.contactName!.trim()) : null;
-        const 联系人 = 企业版() && (有名 || phone || 名?.ok)
+        const 联系人 = 企业版() && (有名 || phone)
           ? await tx.contact.create({
               data: 有名
                 ? { name: (清名?.名 ?? r.值.contactName!.trim()) as string, ...(清名?.原文 ? { remark: 原名备注(清名.原文) } : {}), phone: phone || null, email: email || null, wechat: wechat || null, isPrimary: true, customerId: c.id, createdById: 现场.操作人 }
-                : { name: 客户名拆人名(r.值.name), phone: phone || null, isPrimary: true, customerId: c.id, createdById: 现场.操作人 },
+                : { name: 客户名拆人名(r.值.name), phone, isPrimary: true, customerId: c.id, createdById: 现场.操作人 },
               select: { id: true, updatedAt: true },
             })
           : null;
         if (联系人) await 记主客户挂靠(tx, 联系人.id, c.id); // 主客户挂靠行（T-0445）
         if (联系人 && 号?.ok && 号.键) await 记号码(tx, { 刚建的: c.id }, 联系人.id, { 类型: 号.类型, 值: 号.值, 键: 号.键 });
-        if (联系人 && 名?.ok) await 记号码(tx, { 刚建的: c.id }, 联系人.id, { 类型: 名.类型, 值: 名.值, 键: 名.键 });
         await tx.importRow.create({ data: { batchId: 现场.batchId, customerId: c.id, kind: "create", writtenAt: c.updatedAt, ...(联系人 ? { before: JSON.stringify({ [导入联系人键]: 联系人.id, [导入联系人写后键]: 联系人.updatedAt.toISOString() }) } : {}) } });
         return c;
       });
@@ -693,18 +629,13 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
         continue;
       }
       if (c === "写过") continue;
-      if (c === "名同前") {
-        跳过++;
-        记撞(r.行号, 名同前话(r.值.waUsername!));
-        continue;
-      }
       新建++;
       // 同一份表里后面还有同号的行（并重复行已合过，这里是防御），别再建一条
       const 记 = { id: c.id, phone, school: c.school, grade: c.grade, major: c.major, expectedSignAt: c.expectedSignAt, expectedSignOn: c.expectedSignOn, remark: c.remark, createdAt: c.createdAt, updatedAt: c.updatedAt, salesOwnerId: c.salesOwnerId, channelOwnerId: c.channelOwnerId, pool: null };
       if (phone) 表.记下(记);
       else if (email) 邮表.记下(email, 记);
       else if (wechat) 微表.记下(wechat, 记);
-      else if (alibabaId) 阿表.记下(alibabaId, 记);
+      else 阿表.记下(alibabaId, 记);
     } catch {
       // 唯一约束、非法枚举之类：这一条不进，别把整批带下水
       进不了++;
@@ -803,9 +734,12 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
   const 方案 = 补全(原方案, me.id);
   if (!方案) return 暂存过期;
   // 企业版查重索引每趟读一次；这一批前几趟自己建的不算「已有」（它们由认人表 / 本批写过认出来）。批次归属下面再核，这里只读
-  const 本批建的 = new Set(续.batchId ? (await prisma.importRow.findMany({ where: { batchId: 续.batchId, kind: "create" }, select: { customerId: true } })).map((x) => x.customerId) : []);
-  const 查重 = 企业版() ? await 读导入查重索引(本批建的) : null;
-  const { b, 行 } = await 排好(方案, 查重, 本批建的);
+  const 查重 = 企业版()
+    ? await 读导入查重索引(
+        new Set(续.batchId ? (await prisma.importRow.findMany({ where: { batchId: 续.batchId, kind: "create" }, select: { customerId: true } })).map((x) => x.customerId) : []),
+      )
+    : null;
+  const { b, 行 } = await 排好(方案, 查重);
   if (行.length > 落库上限) return { ok: false, error: `一次最多导 ${落库上限} 行，这份表有 ${行.length} 行` };
   const 起 = Math.trunc(Number(续.起));
   if (!Number.isFinite(起) || 起 < 0 || 起 > 行.length) return { ok: false, error: "接着导的位置不对，请重新开始导入" };

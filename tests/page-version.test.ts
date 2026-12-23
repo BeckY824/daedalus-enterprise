@@ -161,7 +161,7 @@ describe("页面版本", () => {
     const 版 = () => 以(销售, () => Promise.all([页面版本("customer", c.id, new URLSearchParams()), 页面版本("project", p.id, new URLSearchParams())]));
     let 前 = await 版();
     const 该变 = async (名: string) => { const 后 = await 版(); expect(后[0], `客户页 ${名}`).not.toBe(前[0]); expect(后[1], `项目页 ${名}`).not.toBe(前[1]); 前 = 后; };
-    const b = await prisma.entBlocker.create({ data: { code: "BLK-T-1", projectId: p.id, customerId: c.id, phase: "线索", type: "轻度卡点", impact: "短期不影响", obstacle: "", description: "d", dueDays: 1, dueAt: new Date(), status: "处理中", creatorId: 销售.id } });
+    const b = await prisma.entBlocker.create({ data: { code: "BLK-T-1", projectId: p.id, customerId: c.id, phase: "线索", type: "轻度卡点", impact: "短期不影响", obstacle: "", description: "d", dueDays: 1, dueAt: new Date(1_800_000_000_000), status: "处理中", creatorId: 销售.id } });
     await 该变("发卡点");
     // 已在处理中的卡点再有人认领：卡点行本身不写（lib/project/blocker.ts 认领）
     await prisma.entBlockerClaim.create({ data: { blockerId: b.id, userId: 销管.id } });

@@ -31,7 +31,7 @@ import { 持有上限of, 负责人可推, type 组织规则 } from "./org-rules"
 import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线索节点, 缺本节点沟通 } from "./stage-gates";
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
 import { 等复核拦, 复核判死拦, 验证中不能改派, 进公海清验证 } from "./lead-verify-guard";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 能力, 能力表 } from "@/lib/capability";
@@ -711,7 +711,7 @@ export async function 记放回人(tx: Pick<Prisma.TransactionClient, "project">
     // 看全部：限定层回避条件会挡住刚进公海的行（updateMany 加上公海回避，0 行不报错）。回避认列，包 2 不按留痕兜底
     for (const 段 of 分片(ids)) {
       const 改 = await 看全部(() => tx.project.updateMany({ where: { id: { in: 段 } }, data: { poolPrevOwnerId: 人 } }));
-      if (改.count !== 段.length) throw new Error(`记${企业版() ? "退回" : "放回"}人：应改 ${段.length} 行，实际 ${改.count} 行（整笔回滚）`);
+      if (改.count !== 段.length) throw new Error(`记${退放()}人：应改 ${段.length} 行，实际 ${改.count} 行（整笔回滚）`);
     }
   }
 }

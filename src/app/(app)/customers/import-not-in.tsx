@@ -1,0 +1,28 @@
+/** 导完以后「没进来」的行逐行写原因（T-0950）。从 import-steps.tsx 分出来 */
+
+import type { 撞已有 } from "./import-actions";
+import { CheckBar, 第几行 } from "./import-steps";
+import css from "./import-not-in.module.css";
+
+/**
+ * 一次导入的几个数。回收站里：号码撞上回收站、没新建的（企业版）。撞已有：撞上已有客户跳过的行和撞的号或名（企业版 M-导入-29，最多 20 条）。
+ * 没进：没进来的行和原因。这三样服务端每趟只报那一趟的，抽屉逐趟加起来
+ */
+export type 合计 = { 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里?: number; 撞已有?: 撞已有[]; 没进?: 撞已有[] };
+
+/** 没进来的行先列 200 行，其余只写总数 */
+const 没进先列 = 200;
+export function 没进明细({ 行, 粘贴 = false }: { 行: 撞已有[]; 粘贴?: boolean }) {
+  return (
+    <div className={css.list}>
+      {行.slice(0, 没进先列).map((x) => <div key={x.行号}>{第几行(x.行号, 粘贴)}：{x.原因}</div>)}
+      {行.length > 没进先列 && <div>{`只列前 ${没进先列} 行，还有 ${行.length - 没进先列} 行没列出来`}</div>}
+    </div>
+  );
+}
+
+/** 逐行写第几行、什么原因，长了在框里滚 */
+export function 没进清单({ 行, 粘贴 = false }: { 行?: 撞已有[]; 粘贴?: boolean }) {
+  if (!行?.length) return null;
+  return <CheckBar kind="warn" label="没进来" testid="import-not-in" 项={[{ key: "没进来", 标题: `有 ${行.length} 行没进来`, 详情: <没进明细 行={行} 粘贴={粘贴} /> }]} />;
+}

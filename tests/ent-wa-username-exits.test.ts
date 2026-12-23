@@ -149,15 +149,15 @@ describe("导入电话格：用户名和手机号同格，手机号不丢", () =
     const 行 = 摊(v);
     expect(行.值.phone).toBe("13900000101");
     expect(行.值.wechat).toBeUndefined();
-    expect(行.值.remark).toContain(v);
-    expect(JSON.stringify(行.问题)).toContain("选「WhatsApp 用户名」补上");
+    expect(行.值.remark ?? "").not.toContain("demo_lin01");
+    expect(JSON.stringify(行.问题)).toContain("WhatsApp 用户名不能当联系方式");
     expect(行.问题.some((x) => x.严重 === "拦行")).toBe(false);
   });
   it("表格导入：另有一段真像微信号的照旧进微信；「微信：@…」、邮箱不当用户名；只有用户名和几个字的不当号码", () => {
     expect(摊("@demo_lin01 / 13900000101 / sqin175").值).toMatchObject({ phone: "13900000101", wechat: "sqin175" });
     expect(摊("微信：@demo_lin01").值.wechat).toBe("@demo_lin01");
     expect(JSON.stringify(摊("13900000101 wa@demo.example"))).not.toContain("选「WhatsApp 用户名」");
-    expect(摊("WA @demo_lin01 周末才回").值).not.toHaveProperty("phone");
+    expect(摊("WA @demo_lin01 周末才回")).toMatchObject({ 进不了: "WhatsApp 用户名不能当联系方式，请先向客户要到手机号再填", 值: { remark: "电话：周末才回" } });
   });
   it.each(同格.flatMap((v) => [[v, ""], [v, "B"]]))("企业导入 %s %s", (v, 档) => {
     const r = 清洗([{ 实体: "customer", 外部ID: "T1", 行号: 2, 出处: "演示.xlsx", 字段: { 负责人: "演示销售", 名称: "演示甲", 电话: v, ...(档 ? { 档 } : {}) } }], {
@@ -191,7 +191,7 @@ describe("导入电话格连叫法一起写", () => {
   });
   it.each(["WhatsApp 用户名：@demo_lin01", "WA：@demo_lin01"])("表格导入 %s：不挪去微信", (v) => {
     const [行] = 摊开({ 表头: ["姓名", "电话", "邮箱"], 数据: [["演示甲", v, "demo@demo.example"]], 映射: ["name", "phone", "email"], 字段表: 字段表(DEFAULT_BUSINESS) } as never);
-    expect(JSON.stringify(行)).toContain("选「WhatsApp 用户名」补上");
+    expect(JSON.stringify(行)).toContain("WhatsApp 用户名不能当联系方式");
     expect(行.值.wechat).toBeUndefined();
     expect(行.值.phone).toBeUndefined();
   });

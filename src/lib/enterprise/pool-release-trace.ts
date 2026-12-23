@@ -13,7 +13,7 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "./switch";
+import { 企业版 } from "./switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 
 export const 快速放回毫秒 = 2 * 60 * 1000;
 export const 标记改联系人 = "改联系人后 2 分钟内退回";
@@ -86,7 +86,7 @@ export async function 记放回留痕(操作人: Actor, 们: readonly 放回对�
   const 要名 = [...new Set(们.map((o) => o.原负责人).filter((x): x is string => !!x))];
   const 名 = new Map((要名.length ? await 看全部(() => prisma.user.findMany({ where: { id: { in: 要名 } }, select: { id: true, name: true } })) : []).map((u) => [u.id, u.name]));
   const 判 = await 快速判定(们, 操作人.id, 现在).catch(() => (() => false) as (o: 放回对象) => boolean);
-  const 退 = 企业版() ? "退回" : "放回"; // 第一格字段（放回留痕字段）是查询用的键，两版都不改
+  const 退 = 退放(); // 第一格字段（放回留痕字段）是查询用的键，两版都不改
   for (const o of 们) {
     const 代 = !!o.原负责人 && o.原负责人 !== 操作人.id;
     if (代) { 代放回.push(o.id); if (o.类 === "Customer") 客户数++; else 项目数++; }
