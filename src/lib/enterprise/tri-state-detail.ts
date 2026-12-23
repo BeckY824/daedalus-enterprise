@@ -262,7 +262,8 @@ export async function 读冷项目们(projectIds: readonly string[], 现在: Dat
   const 沟通条件 = 词们.首条 ? `AND (f.content <> '' OR EXISTS (SELECT 1 FROM "Attachment" a WHERE a."followUpId" = f.id))` : "";
   type 沟通行 = { id: string; a: unknown; b: unknown; content: string | null; src: unknown; dup?: unknown; fid?: string };
   const 问 = projectIds.map(() => "?").join(", ");
-  const 合格 = `p.id IN (${问}) AND p."phase" IN ('线索', '商机') AND p."result" IS NULL AND p."pooledAt" IS NULL AND p."awaitAssignAt" IS NULL AND p."deletedAt" IS NULL`;
+  // 在等分配的线索不算（和 待分配在等 一样只认线索阶段）；列名前的 + 不许去掉：不写它 SQLite 会改用待分配索引，几乎扫全部项目
+  const 合格 = `p.id IN (${问}) AND p."phase" IN ('线索', '商机') AND p."result" IS NULL AND p."pooledAt" IS NULL AND (p."phase" <> '线索' OR +p."awaitAssignAt" IS NULL) AND p."deletedAt" IS NULL`;
   const 行们 = await prisma.$queryRawUnsafe<(沟通行 & { t: string })[]>(
     `SELECT 'p' AS t, p.id AS id, p."createdAt" AS a,
   (SELECT MAX(l."at") FROM "ProjectNodeLog" l WHERE l."projectId" = p.id AND l."kind" = 'node') AS b, NULL AS content, NULL AS src, NULL AS dup, NULL AS fid

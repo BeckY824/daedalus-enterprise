@@ -180,6 +180,12 @@ describe("T-0851 待分配的线索不算冷项目", () => {
     expect((await 分档(过(旧档.标冷))).size).toBe(1);
   });
 
+  it("已经推到商机、待分配标记没清掉的：不是在等分配，照旧算冷、照旧提醒", async () => {
+    const id = await 造项目({ phase: "商机", node: "需求确认", awaitAssignAt: 过(0) });
+    expect(await 读冷项目([id], 过(档.标冷))).toEqual({ [id]: 档.标冷 });
+    expect((await 分档(过(档.标冷))).get(人们.乙.id)?.负责).toHaveLength(1);
+  });
+
   it("分给负责人后照常算：从分的那天重新数（现有换负责人归零），满 21 天才标冷、满 43 天才出卡", async () => {
     const id = await 造项目({ awaitAssignAt: 过(0), ownerId: 人们.市场.id });
     const 分 = 50;
