@@ -106,6 +106,12 @@ describe("规则「线索分配」关着：暂停照样生效，设置块和确�
     当(小张);
     expect((await 以谁的身份(小张, () => 读回收暂停区())).暂停们).toEqual([]);
   });
+  it("已停用的人不列", async () => {
+    await 满(小王, "a"); await 满(无上级, "b");
+    await prisma.user.update({ where: { id: 无上级 }, data: { active: false } });
+    当(老板, "ADMIN");
+    expect((await 以谁的身份(老板, () => 读回收暂停区())).暂停们.map((m) => m.userId)).toEqual([小王]);
+  });
 });
 
 describe("成员行", () => {

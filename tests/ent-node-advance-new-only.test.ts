@@ -6,7 +6,7 @@
  *   - 开着：建在生效时刻之后（含同一毫秒）的项目按必填拦往前推、填齐自动推；之前建的照关着时一样手动推、不拦、不自动推
  *   - 关着：新老项目都不拦（现网默认，行为不变）
  *   - 入口：项目详情 / 节点下拉（改节点）、看板拖动（看板推进预检 + 改项目节点）、首页 AI 推进卡（做项目卡）、记沟通、客户资料齐了的连带推进、项目页的还差
- *   - 线索验证的有效沟通门槛不归这个开关管，存量项目照旧走（stage-gates.ts 企业版推进关）
+ *   - 线索验证的有效沟通门槛还在，但存量项目不用新配的必填、只看需求状态（和开关关着时一样，T-0881）
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -21,7 +21,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 默认组织规则, 合上改动, 规整组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 节点推进管, 项目按必填走 } from "@/lib/project/required";
-import { 改节点, 改项目, 记项目沟通, 客户项目按必填推进 } from "@/lib/project/db";
+import { 有效沟通差of, 改节点, 改项目, 记项目沟通, 客户项目按必填推进 } from "@/lib/project/db";
 import { 看板推进预检, 改项目节点 } from "@/app/(app)/projects/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 做项目卡 } from "@/lib/agent/apply-project";
@@ -144,6 +144,19 @@ describe("范围 = 开启之后新建的（第 25 题那版，设置项）：存
     };
     expect(await 详(老.id)).toBeNull();
     expect(await 详(新.id)).toMatchObject({ 配了: ["金额"], 还差: ["金额"] });
+  });
+
+  it("T-0881 开着 · 线索验证配了必填：老项目只看需求状态，新项目要配的那几项", async () => {
+    const 规 = 推进规则({ 线索验证: ["金额"] }, true, 一小时前());
+    await setSetting("orgRules", 规);
+    const 差 = async (p: Awaited<ReturnType<typeof 项目>>) => 有效沟通差of(prisma, p, 规)();
+    const 老 = await 老项目({ node: "线索验证", demandStatus: "明确" }), 新 = await 新项目({ node: "线索验证", demandStatus: "明确" });
+    expect(await 差(老)).toEqual([]);
+    expect(await 差(新)).toHaveLength(1);
+    expect(await 差(await 老项目({ node: "线索验证" }))).toHaveLength(1); // 需求状态那道门没松
+    const 页 = async (id: string) => { const r = await 读项目详情(mocks.user as never, id); return r.种 === "有" ? r.props.p.有效沟通差 : "没读到"; };
+    expect(await 页(老.id)).toEqual([]);
+    expect(await 页(新.id)).toHaveLength(1);
   });
 
   it("开着 · 改字段填齐：老项目不自动推，新项目自动推", async () => {
