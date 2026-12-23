@@ -113,7 +113,12 @@
 /* 1280 一行正好差几像素：搜索框收一点，阶段、进程留在外面 */
 @media (min-width: 1200px) and (max-width: 1439px) { :root:root .list-wmod > .pipe-top.list-bar .ant-input-affix-wrapper.fp-search { width: 184px; } }
 /* 手机：这两页一排最多两格，留得出内边距，筛选和看板列不贴住白块的边（客户页一排三格才收到 0） */
-@media (max-width: 767px) { :root:root :is(.proj-page, .leads-page) .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); } }
+@media (max-width: 767px) {
+  :root:root :is(.proj-page, .leads-page) .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); }
+  /* 下拉的字离胶囊边和电脑一样：客户页收到 4px 也是因为一排三格 */
+  :root:root :is(.proj-page, .leads-page) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-content { padding-inline-start: 13px; }
+  :root:root :is(.proj-page, .leads-page) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 4px 13px; }
+}
 :root:root .wmod.proj-inbox { margin-bottom: var(--s4); }
 :root:root .wmod.proj-inbox > .ant-card-head { border-bottom: 0 !important; }
 :root:root .wmod.proj-inbox > .ant-card-head + .ant-card-body { padding-top: 0; }
