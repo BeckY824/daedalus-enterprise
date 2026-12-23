@@ -22,7 +22,7 @@ vi.mock("@/lib/telemetry/store", () => ({
   写一条: (x: Record<string, unknown>) => { 行们.值.push(x); return true; },
 }));
 
-import { 盯夜扫任务, 记夜扫结果, 记夜扫没跑, 重置夜扫连败, 夜扫出错行 } from "@/lib/telemetry/job-error";
+import { 盯夜扫任务, 记夜扫结果, 记夜扫没跑, 重置夜扫连败, 夜扫出错行, 夜扫出错类, 夜扫跑成类 } from "@/lib/telemetry/job-error";
 import { 钟上到期提醒明细 } from "@/lib/enterprise/due-notice";
 import { 收拾卡住的推送 } from "@/lib/enterprise/feishu-push";
 import { 钟上定时分配 } from "@/lib/enterprise/scheduled-assign";
@@ -96,7 +96,8 @@ describe("先记节流时刻的两项：出错回滚节流，不躲着", () => {
     expect(ns("x")).toEqual([1, 2]);
     await 盯夜扫任务("x", async () => 1); // 真成功
     await 盯夜扫任务("x", async () => { 记夜扫结果("x", { e: new Error("a") }, 0); });
-    expect(ns("x")).toEqual([1, 2, 1]);
+    // 真成功那次写一条「跑成」（T-0885，不带 n），排在两次连败之后；连败数从 1 重新数
+    expect(行们.值.map((x) => [x.type, x.n])).toStrictEqual([[夜扫出错类, 1], [夜扫出错类, 2], [夜扫跑成类, undefined], [夜扫出错类, 1]]);
     expect(路由们().every((r) => r === "x")).toBe(true);
   });
 });
