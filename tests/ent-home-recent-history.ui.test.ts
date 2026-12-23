@@ -72,6 +72,7 @@ async function 开(o: 开参): Promise<{ page: Page; errors: string[]; close: ()
   const 手机 = o.宽 < 768;
   const ctx = await browser.newContext({ viewport: { width: o.宽, height: 手机 ? 844 : 900 }, reducedMotion: "reduce", hasTouch: 手机, colorScheme: o.深 ? "dark" : "light" });
   const page = await ctx.newPage();
+  await page.clock.setFixedTime(1_800_000_000_000); // 固定时钟，不读真实今天
   page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   const 正文 = "<div class='page-fade' id='root'></div>";

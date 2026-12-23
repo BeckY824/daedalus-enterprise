@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { LinkPending } from "@/components/NavProgress";
 import { 读最近客户 } from "@/lib/recent-customers";
 import type { 搜到的一条 } from "../global-search";
 
@@ -29,7 +30,7 @@ export default function RecentCustomers({ 取, 用户id }: { 取: (ids: string[]
       {们 && (
         <nav className="home-recent-l" aria-label="最近看过">
           <span className="home-recent-k">最近看过</span>
-          {们.map((x) => <Link key={x.id} href={x.去} prefetch={false} className="home-recent-i">{x.name}</Link>)}
+          {们.map((x) => <Link key={x.id} href={x.去} prefetch={false} className="home-recent-i">{x.name}<LinkPending /></Link>)}
         </nav>
       )}
     </div>
