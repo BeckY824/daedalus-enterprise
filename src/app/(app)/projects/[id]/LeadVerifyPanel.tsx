@@ -1,5 +1,6 @@
 "use client";
 
+import { 线索退回后果 } from "@/lib/enterprise/release-cap-words";
 import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { useState } from "react";
 import { Button, Input, Modal, Popconfirm, Tag, Timeline } from "antd";
@@ -46,6 +47,7 @@ function 痕说法(l: 线索验证["痕"][number]): string {
  * 四步：销售初判 → 市场复核 → 销售终验 → 总管理终判（界面上说成 负责人判定 → 管理员复核 → 负责人确认 → 管理员最终确认）；谁能做哪步服务端已经算好放在 v.我能
  */
 export default function LeadVerifyPanel({
+  代,
   projectId,
   v,
   代判,
@@ -63,6 +65,8 @@ export default function LeadVerifyPanel({
   重复线索名,
   项目名,
 }: {
+  /** 看的人不是项目负责人（上级、总管理代办）：原负责人的显示名，退回框按它说（T-0978） */
+  代?: string;
   projectId: string;
   /** 后果框标题里写的那条线索（「把「X」退回线索公海」）；没给写「这条线索」 */
   项目名?: string;
@@ -113,12 +117,7 @@ export default function LeadVerifyPanel({
   const [问后果, 后果框] = useConsequence();
   const 退回问 = () => void 问后果({
     题: <>把「{项目名 || "这条线索"}」退回线索公海</>,
-    后果: [
-      { 标: "只退它", 话: "只退这个项目，客户和客户负责人不动" },
-      { 标: "领不回", 话: "退回去以后同事都能领，你不能再领回来，也看不到这个项目了", 级: "危" },
-      { 标: "待办和计划", 话: "你在这个项目上没做完的待办和跟进计划会自动关闭，之后有人领回时可以勾选带回" },
-      { 标: "记作", 话: "算你主动退回（公海里按「主动退回」归类）" },
-    ],
+    后果: 线索退回后果(代),
     是: "退回公海",
     做: () => 跑给按钮(跑, () => 销售认领Action(projectId, false), "已退回线索公海"),
   });

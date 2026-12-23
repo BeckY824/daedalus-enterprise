@@ -75,6 +75,9 @@ describe("WhatsApp 用户名不当联系方式", () => {
     const 表头 = ["客户名称", "手机号", "WhatsApp"];
     const 看 = await 预览导入(await 方案([["示例甲", "13900000101", "@demo_one"]], 表头));
     expect(看).toMatchObject({ ok: true, 预览: { 待复核: [{ 列: 2, 严重: "留空", 说法: expect.stringContaining(要手机号话) }] } });
+    // 同一格里有号码（T-0981）：标签不能说「按原样导入」，只导号码
+    const 连 = await 预览导入(await 方案([["示例乙", "@demo_one / 13900000102"]], ["客户名称", "手机号"]));
+    expect(连).toMatchObject({ ok: true, 预览: { 待复核: [{ 列: 1, 严重: "照收", 标: "只导号码" }] } });
     await 导([["示例丙", "13900000103", "+44 7700 900123"]], 表头);
     expect((await prisma.customer.findFirstOrThrow({ where: { name: "示例丙" } })).remark).toContain("+44 7700 900123");
   });

@@ -79,7 +79,7 @@ export type 预览 = {
   /** 表里手机号重复、被合成一条的行数 */
   合掉几行: number;
   /** 有问题的格子，按「列 + 原值」归并——同一个写法改一次，整列一起生效 */
-  待复核: { 列: number; 列名: string; 字段: 字段名; 原值: string; 说法: string; 严重: string; 几行: number }[];
+  待复核: { 列: number; 列名: string; 字段: 字段名; 原值: string; 说法: string; 严重: string; 标?: string; 几行: number }[];
   /** 进不了的那些行：行号 + 原因，最多列 20 条 */
   挡下: { 行号: number; 原因: string }[];
   /**
@@ -395,6 +395,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
           原值: q.原值,
           说法: q.说法,
           严重: q.严重,
+          标: q.标,
           几行: 1,
         });
     }
