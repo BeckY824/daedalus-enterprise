@@ -283,6 +283,16 @@ describe("撤销线索公海分配（客户整包出公海，T-0931）", () => {
     expect(await 撤()).toMatchObject({ ok: true, updated: 1 });
     expect(await 在公海(x)).toEqual([true, true, true]);
   });
+
+  it("两个标签页同时撤：后到的认成刚才已经撤回，不把先到的成果算成自己的，操作日志只有一条（T-0935）", async () => {
+    const { 们: [x], 撤 } = await 整包分配(1);
+    mocks.中间 = async () => { expect(await 撤()).toMatchObject({ ok: true, updated: 1 }); };
+    const r = await 撤();
+    expect(mocks.中间).toBeNull();
+    expect(r).toMatchObject({ ok: true, updated: 0, 已撤回: 1, 提示: expect.stringContaining("刚才已经撤回公海了") });
+    expect(await 在公海(x)).toEqual([true, true, true]);
+    expect(await raw.auditLog.count({ where: { entity: "Project", summary: { startsWith: "撤销分配：" } } })).toBe(1);
+  });
 });
 
 describe("撤销自动分配", () => {

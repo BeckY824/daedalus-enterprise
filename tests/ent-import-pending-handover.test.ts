@@ -13,6 +13,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 恢复一批, 撤回一批 } from "@/lib/enterprise-import/revert";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";
@@ -245,6 +246,41 @@ describe("客户和项目在同一张表", () => {
     expect(r.留下.find((x) => x.外部ID === "C1")!.原因).toBe("撤回到一半时现负责人的移交还没了结，同一负责人的项目已经留下，客户也跟着没撤；请直接把客户和项目转回原负责人");
   });
 
+  for (const [说, 改成] of [["调到了别的业务线", { line: "外贸" }], ["不再是销售", { bizRole: "marketing_mgr" }]] as const) it(`撤回到一半新负责人发起移交、而 TA 已经${说}：项目照样改回来跟客户一起留下，不拆开（T-0935）`, async () => {
+    const 批 = await 换过的批();
+    expect((await 撤回一批(批, 我, { 段长毫秒: 0 })).完了).toBe(false);
+    await prisma.entMember.update({ where: { userId: await 人("李娜") }, data: 改成 });
+    忘掉企业版范围();
+    await 挂移交("李娜", "王强", "编造客户");
+    const r = await 撤回一批(批, 我);
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "李娜", "王强"]);
+    expect(留下的(r)).toEqual(["C1", "O1"]);
+    expect(r).toMatchObject({ 完了: true, 还原: 1 });
+    expect(r.留下.map((x) => x.原因).join()).not.toContain("出错");
+  });
+
+  it("撤回到一半项目又被人改过、客户才碰上移交：项目不硬改回，客户那条写明哪个项目没跟上、为什么（T-0935）", async () => {
+    const 批 = await 换过的批();
+    await 撤回一批(批, 我, { 段长毫秒: 0 });
+    const p = await prisma.project.findFirstOrThrow({ where: { name: "编造项目一" } });
+    await prisma.project.update({ where: { id: p.id }, data: { ownerId: await 人("张伟") } });
+    await 挂移交("李娜", "王强", "编造客户");
+    const r = await 撤回一批(批, 我);
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "张伟", "王强"]);
+    expect(留下的(r)).toEqual(["C1"]);
+    expect(r.留下[0].原因).toMatch(/^现负责人已经发起移交.*；项目「编造项目一」前面已经撤回，没能改回来跟客户一起留下：撤回之后又改过$/);
+  });
+
+  it("恢复已撤回的导入：项目和客户现在同一个人、这批要各换给不同的人，客户没恢复，项目也随客户留下（T-0935 总控定）", async () => {
+    await 导("编造客户", "张伟", "编造项目", "张伟", "王强");
+    const 批 = await 导("编造客户", "李娜", "编造项目", "王强", "王强");
+    expect((await 撤回一批(批, 我)).留下).toEqual([]);
+    await 挂移交("张伟", "王强", "编造客户");
+    const r = await 恢复一批(批, 我);
+    expect(await 归("编造客户", "编造项目")).toEqual(["张伟", "张伟", "王强"]);
+    expect(留下的(r)).toEqual(["C1", "O1"]);
+  });
+
   it("恢复到一半（客户因移交没恢复、项目还没恢复）移交收回了：项目也不恢复（T-0935）", async () => {
     const 批 = await 换过的批();
     await 撤回一批(批, 我);
@@ -282,5 +318,18 @@ describe("导入把负责人换走", () => {
     const r = await 定冲突([冲.id], "采用原系统", 我);
     expect(await 云帆()).toMatchObject({ salesOwnerId: await 人("王强"), remark: "原系统改的" });
     expect((await prisma.entImportBatch.findUniqueOrThrow({ where: { id: r.批次Id! } })).note).toContain("已经发起移交，还没了结");
+  });
+
+  it("定冲突换了负责人后有移交，再整批撤回那一批：客户没撤，冲突也不回待定（T-0935）", async () => {
+    await prisma.customer.update({ where: { id: (await 云帆()).id }, data: { salesOwnerId: await 人("王强"), remark: "我们改的" } });
+    飞书 = [一号("李娜", "原系统改的"), 二号("张伟")];
+    await 同步();
+    const 冲 = await prisma.entConflict.findFirstOrThrow({ where: { status: "待定" } });
+    const { 批次Id } = await 定冲突([冲.id], "采用原系统", 我);
+    expect((await 云帆()).salesOwnerId).toBe(await 人("李娜"));
+    await 挂移交("李娜", "张伟");
+    expect((await 撤回一批(批次Id!, 我)).留下.map((x) => x.外部ID)).toEqual(["fs-1"]);
+    expect((await 云帆()).salesOwnerId).toBe(await 人("李娜"));
+    expect((await prisma.entConflict.findUniqueOrThrow({ where: { id: 冲.id } })).status).toBe("采用原系统");
   });
 });
