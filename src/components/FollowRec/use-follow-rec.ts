@@ -17,18 +17,21 @@ export const 纪要下一步 = (文: string) => /^下一步：(.+)$/m.exec(文)?
 /** 贴的原文当附件，重新整理的换掉上一份 */
 export const 换原文附件 = (们: File[], 原文?: File) => (原文 ? [...们.filter((f) => f.name !== 原文.name), 原文] : 们);
 
-/** 「整理好了」通知 ?frec=<编号>：能填就开弹窗，不能填说一句；认完把参数去掉 */
-export function useFrec(projectId: string, 开: () => void) {
+/**
+ * 「整理好了」通知 ?frec=<编号>：能填就开弹窗，不能填说一句；认完把参数去掉。
+ * 参 = 页面 useSearchParams 里的 frec：已经停在这个项目页时点通知，页面不重挂，靠它变了再认一次
+ */
+export function useFrec(projectId: string, 参: string | null, 开: () => void) {
   const { modal } = App.useApp();
   const [号, set号] = useState<string | null>(null);
   const 开r = useRef(开);
   useEffect(() => { 开r.current = 开; });
   useEffect(() => {
-    const u = new URL(window.location.href);
-    const 来 = u.searchParams.get("frec");
+    const 来 = new URL(window.location.href).searchParams.get("frec");
     if (!来) return;
     let 作废 = false;
-    const 去参 = () => { u.searchParams.delete("frec"); window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash); };
+    // 第一个参数必须是 null：原样传 history.state，Next 不同步路由，useSearchParams 还留着 frec，再点同一条就不认（同 GiveUpBanner）
+    const 去参 = () => { const u = new URL(window.location.href); u.searchParams.delete("frec"); window.history.replaceState(null, "", u.pathname + u.search + u.hash); };
     fetch(`/api/coach-rec/follow?${new URLSearchParams({ projectId, frec: 来 })}`, { cache: "no-store" })
       .then(async (r) => { if (!r.ok) throw new Error(); return ((await r.json()) as { 话: string | null }).话; })
       .catch(() => "没读到这条录音，请刷新重试").then((话) => {
@@ -39,6 +42,6 @@ export function useFrec(projectId: string, 开: () => void) {
       开r.current();
     });
     return () => { 作废 = true; };
-  }, [projectId, modal]);
+  }, [projectId, 参, modal]);
   return { 号, 清: () => set号(null) };
 }

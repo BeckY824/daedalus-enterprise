@@ -611,6 +611,7 @@ export default function FollowUpForm({
 
   /** 保存（原型 g.save）：转圈 → 对勾在保存键里；没成原因浮在键上方，框留着可以再点 */
   async function 保存(): Promise<{ ok: boolean; error?: string }> {
+    if (收尾.current) return { ok: true }; // 已经存上、对勾还在：再点不再建一条（T-0519）
     if (存着) return { ok: false, error: "正在保存，请稍等" };
     if (不能改) return { ok: false, error: 不能改 };
     set存着(true);
@@ -970,8 +971,8 @@ export default function FollowUpForm({
       </Button>
     </div>
     {速记错 && <div role="alert" className="csq-err">{速记错}</div>}
-    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && type !== "TASK" && type !== "REMIND" && <FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 录音id={录音.id} 选录音={录音.选} 内容={内容} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
-      填={(文, 原文) => { form.setFieldsValue({ content: 并内容(form.getFieldValue("content") ?? "", 文), ...(form.getFieldValue("下一步")?.trim() ? {} : { 下一步: 纪要下一步(文) }) }); set附件们((v) => 换原文附件(v, 原文)); 记改(); }} />}</div>
+    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && <div style={{ display: type === "TASK" || type === "REMIND" ? "none" : "contents" }}><FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 录音id={录音.id} 选录音={录音.选} 内容={内容} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
+      填={(文, 原文) => { form.setFieldsValue({ content: 并内容(form.getFieldValue("content") ?? "", 文), ...(form.getFieldValue("下一步")?.trim() ? {} : { 下一步: 纪要下一步(文) }) }); set附件们((v) => 换原文附件(v, 原文)); 记改(); }} /></div>}</div>
   );
 
   return (

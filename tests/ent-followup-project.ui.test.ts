@@ -675,3 +675,16 @@ it("不能一键建但说得清原因的（T-0763）：两处都不摆按钮，�
     } finally { await page.close(); }
   }
 });
+
+it("T-0519 连点保存：同一下点两次、对勾还在时又点一次，都只建一条", async () => {
+  const { page } = await open({ 项目: "有" });
+  try {
+    await page.locator("#content").fill("聊了报价");
+    const 键 = page.locator(".ant-modal-footer .save-btn");
+    await 键.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
+    await page.locator('.save-btn[data-state="成了"]').waitFor();
+    await 键.evaluate((b: HTMLButtonElement) => b.click());
+    await page.waitForFunction(() => Reflect.get(window, "__存好"));
+    expect(await page.evaluate(() => Reflect.get(window, "__存次"))).toBe(1);
+  } finally { await page.close(); }
+});

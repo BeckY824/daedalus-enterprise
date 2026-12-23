@@ -438,7 +438,7 @@ const 归属键 = "crm:list-return-own:v1";
 const 页位键 = "crm:list-return-at:v1";
 
 /** 只在打开那一下用的参数：不记，回来不再弹窗、不重做动作。加新的一次性参数要加进这里 */
-const 一次性参数 = ["landed", "new", "import", "do", "focus", "giveup", "merged", "crec", "建项目", "hl", "highlight"];
+const 一次性参数 = ["landed", "new", "import", "do", "focus", "giveup", "merged", "crec", "frec", "建项目", "hl", "highlight"];
 /** 只在某一页是一次性的：首页 ?q= 是带来的一句问话，异议页 ?o= / ?j= 直接打开一条，计划页 ?customer= 是新建时预填谁 */
 const 页内一次性: Record<string, string[]> = { "/dashboard": ["q"], "/objections": ["o", "j"], "/follow-ups/plans": ["customer"] };
 export function 去一次性(href: string): string {
