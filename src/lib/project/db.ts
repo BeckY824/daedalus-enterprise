@@ -58,7 +58,7 @@ import { 生效组织规则 } from "./org-rules-store";
 import { 仅记录用的, 是仅记录用 } from "./system-created";
 import { 待认领条件 } from "./pending-claim";
 import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提醒头, 超时理由, 超时起点, 系统, 回收原因前缀, 算回收起点的留痕, 记沟通要下一步时间 } from "./timeout";
-import { getSetting, setSetting } from "../settings";
+import { getSetting, setSetting } from "../settings"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { recordAudit } from "../audit";
 import { 项目们撤培育计划 } from "./nurture-plan";
 import { 读团队 } from "../sync/client";
@@ -1693,14 +1693,14 @@ export const 补提醒说明 = "（服务停过，这条提醒晚了，宽限一
 
 export async function 公海超时收回明细(me: { id: string; name: string }, 今: Date = new Date()): Promise<超时收回明细> {
   // 总管理员切换视图（只读预览，M-权限-08）期间、管理员（admin，只读）打开页面时不扫：渲染时顺手写库会被拒
-  if (企业版() && ((await 视图中跳过()) || (await 只读身份中(defaultClient)))) return 没扫();
+  if (企业版() && ((await 视图中跳过()) || (await 只读身份中(defaultClient)))) { 记夜扫没跑("超时回收"); return 没扫(); }
   return 看全部(() => 按规则收回(me, 今));
 }
 
 async function 按规则收回(me: { id: string; name: string }, 今: Date): Promise<超时收回明细> {
   const 规则 = await 生效组织规则();
   // 客户三态开着时不再按项目超时回收（三态落地计划 P4：钟挂在客户身上，唯一的自动动作是待回收期满进客户公海，见 enterprise/tri-state-db.ts）
-  if (!规则.超时回收.开 || (企业版() && 规则.三态.开)) return 没扫();
+  if (!规则.超时回收.开 || (企业版() && 规则.三态.开)) { 记夜扫没跑("超时回收"); return 没扫(); }
   const 只扫 = 读团队() ? me.id : undefined;
   const 键 = 只扫 ? `${超时扫过键}:${只扫}` : 超时扫过键;
   const 今天 = dayjs(今).format("YYYY-MM-DD");

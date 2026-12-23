@@ -11,7 +11,7 @@
  *     客户可能改成「没处理就每天提醒」：「每条只提醒一次」只是 手工退回要提醒 这一处判断，改成每天提醒只动它（见该函数注释）。
  */
 import type { EntTransferObjection } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 过了早间提醒时刻 } from "./morning-notice-time";
@@ -71,7 +71,7 @@ async function 在职系统管理员们(): Promise<string[]> {
 export async function 钟上待裁提醒(现在: Date = new Date()): Promise<number> {
   if (!企业版()) return 0;
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
-  if (!北京过了早间时刻(现在)) return 0;
+  if (!北京过了早间时刻(现在)) { 记夜扫没跑("异议待裁提醒"); return 0; }
   const 今天 = 北京日(现在);
   if ((await getSetting<string>(待裁提醒水位键)) === 今天) return 0;
   const 行们 = await prisma.entTransferObjection.findMany({ where: { status: 异议待裁定 }, orderBy: [{ submittedAt: "asc" }, { id: "asc" }], take: 500 });
@@ -104,7 +104,7 @@ export async function 钟上待裁提醒(现在: Date = new Date()): Promise<num
 export async function 钟上手工退回提醒(现在: Date = new Date()): Promise<number> {
   if (!企业版()) return 0;
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
-  if (!北京过了早间时刻(现在)) return 0;
+  if (!北京过了早间时刻(现在)) { 记夜扫没跑("异议手工退回提醒"); return 0; }
   const 今天 = 北京日(现在);
   const 水位 = (await getSetting<string>(手工退回提醒水位键)) || null;
   if (水位 === 今天) return 0;
@@ -123,7 +123,7 @@ export async function 钟上手工退回提醒(现在: Date = new Date()): Promi
       });
     } else {
       // 当天没有在职系统管理员：不写水位，等有人以后这几条还能提醒
-      return 0;
+      记夜扫没跑("异议手工退回提醒"); return 0;
     }
   }
   await setSetting(手工退回提醒水位键, 今天);

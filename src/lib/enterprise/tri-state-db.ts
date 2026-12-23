@@ -29,7 +29,7 @@
  * 只在企业版、项目模式开着、组织规则里三态开着时跑；三态开着时项目超时回收不再跑（db.ts 按规则收回）。
  */
 import type { Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 企业版 } from "./switch";
 import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -701,7 +701,7 @@ export type 自动收了 = { id: string; name: string; shortName?: string | null
  */
 export async function 三态夜扫(现在: Date = new Date()): Promise<三态夜扫明细 | null> {
   const 规则 = await 生效组织规则();
-  if (!(await 三态开着(规则))) return null;
+  if (!(await 三态开着(规则))) { 记夜扫没跑("客户三态"); return null; }
   const 今天 = beijingDay(现在);
   const 旧 = await getSetting<string>(三态扫过键);
   if (typeof 旧 === "string" && 旧.slice(0, 10) === 今天) return 空明细();
@@ -717,7 +717,7 @@ export async function 三态夜扫(现在: Date = new Date()): Promise<三态夜
   // 出错超过 夜扫回海批.出错上限 位：不是个别客户的事，是整段出了问题。不写「当天已扫」记号，让下一分钟重来
   if (明细.出错.length > 夜扫回海批.出错上限) {
     if (!末次) {
-      await setSetting(夜扫重来键, { day: 今天, n: 已重 + 1 });
+      await setSetting(夜扫重来键, { day: 今天, n: 已重 + 1 }); 记夜扫没跑("客户三态"); // 出错太多、等下一分钟重来：不算跑成
       return 明细;
     }
     await recordAudit({

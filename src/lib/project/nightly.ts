@@ -78,8 +78,8 @@ export async function 夜里扫超时(现在: Date = new Date()): Promise<number
 
 /** 同上，带明细；没到点 / 没开 = null */
 async function 夜里扫超时明细(现在: Date): Promise<超时收回明细 | null> {
-  if (!企业版() || !过了夜扫时刻(现在)) return null;
-  if ((await getBusiness()).projectMode !== true) return null;
+  if (!企业版() || !过了夜扫时刻(现在)) { 记夜扫没跑("超时回收"); return null; }
+  if ((await getBusiness()).projectMode !== true) { 记夜扫没跑("超时回收"); return null; }
   return 公海超时收回明细(系统, 现在);
 }
 
@@ -88,7 +88,7 @@ export type 一遍明细 = { 超时: 超时收回明细 | null; 回收站: numbe
 
 /** 三态那一段：到了 00:05 才跑；三态没开 / 不是企业版 = null */
 export async function 夜里扫三态(现在: Date): Promise<三态夜扫明细 | null> {
-  if (!企业版() || !过了夜扫时刻(现在)) return null;
+  if (!企业版() || !过了夜扫时刻(现在)) { 记夜扫没跑("客户三态"); return null; }
   return 三态夜扫(现在);
 }
 

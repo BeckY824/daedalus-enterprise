@@ -9,7 +9,7 @@
  *   - 保留 180 天，夜里清理（钟上清使用计数，一天一次，北京 00:05 后、避开备份窗口）；时钟由参数注入
  *   - 只做不给员工看、不做排名：查数用 scripts/sql/use-count-*.sql 只读 SQL，没有页面
  */
-import { defaultClient, prisma } from "@/lib/prisma";
+import { defaultClient, prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { getCurrentUser } from "@/lib/auth";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -104,7 +104,7 @@ export async function 记当前人使用(功能: string, 现在: Date = new Date
  */
 export async function 钟上清使用计数(现在: Date = new Date()): Promise<number | null> {
   if (!企业版()) return null;
-  if (在备份窗口(现在) || beijingWallIso(现在).slice(11, 16) < "00:05") return null;
+  if (在备份窗口(现在) || beijingWallIso(现在).slice(11, 16) < "00:05") { 记夜扫没跑("使用计数清理"); return null; }
   const 今天 = beijingDay(现在);
   if ((await getSetting<string>(使用计数清水位键)) === 今天) return null;
   const n = await prisma.$executeRaw`DELETE FROM "EntUseCount" WHERE "day" < ${前几天(今天, 使用计数保留天数)}`;
