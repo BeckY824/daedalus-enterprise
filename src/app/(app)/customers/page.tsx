@@ -443,8 +443,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   */
   // 权限组织() 就是 删权限org 那一份（企业版读组织缓存，别的版本 null），不再另 await
   const 组织 = 删权限org;
-  // 负责人框回显要按列表同一口径（规则「按组织看客户」开没开）；地址栏没带负责人就不读
-  const 按组织看开着 = !!组织 && !!sp.salesOwnerId && (await 规则开着("按组织看客户"));
+  // 负责人框回显要按列表同一口径（规则「按组织看客户」开没开）；常用筛选也按它收负责人。规则在设置缓存里，不多查库
+  const 按组织看开着 = !!组织 && (await 规则开着("按组织看客户"));
   const 带部门的人 = 组织 ? users.map((u) => {
     const 部门id = 组织.成员.get(u.id)?.deptId;
     return { ...u, 部门: 部门id ? 组织.部门.get(部门id)?.name ?? null : null };
@@ -579,7 +579,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       公海里匹配={公海里匹配}
       公海里隐藏={公海里隐藏}
       aiEnabled={aiEnabled}
-      旧职位={[...new Set(旧职位)]}
+      旧职位={[...new Set(旧职位)]} 胶囊负责人={组织 ? users.filter((u) => 回显可见(组织, me.id, u.id, 按组织看开着)).map((u) => u.id) : undefined}
       国家们={用着的国家.filter(Boolean)}
       项目概况={项目概况}
       最近一句={最近一句}

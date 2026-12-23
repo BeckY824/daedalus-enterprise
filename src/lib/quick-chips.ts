@@ -58,14 +58,16 @@ const 专查: Record<string, (v: string) => boolean> = {
 export const 是胶囊页 = (v: unknown): v is 胶囊页 => v === "customers" || v === "projects";
 const 是对象 = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
+/** 这一项现在还认不认：键在这页名单里、值对得上样子 */
+const 认得项 = (页: 胶囊页, k: string, x: string) => Object.hasOwn(胶囊键名[页], k) && (Object.hasOwn(专查, k) ? 专查[k](x) : 是短词(x));
+
 /** 整组条件验一遍：至少一项、键都在这页名单里、值对得上样子；有一项不对就整组不收 */
 export function 验筛组(页: 胶囊页, v: unknown): 筛组 | null {
   if (!是对象(v)) return null;
   const 对 = Object.entries(v);
   if (!对.length) return null;
   for (const [k, x] of 对) {
-    if (!Object.hasOwn(胶囊键名[页], k) || typeof x !== "string" || !x || x.length > 值最长) return null;
-    if (!(Object.hasOwn(专查, k) ? 专查[k](x) : 是短词(x))) return null;
+    if (typeof x !== "string" || !x || x.length > 值最长 || !认得项(页, k, x)) return null;
   }
   return Object.fromEntries(对) as 筛组;
 }
@@ -77,7 +79,14 @@ export function 验胶囊名(v: unknown): string | null {
   return 名 && [...名].length <= 胶囊名最长 && !怪字.test(名) ? 名 : null;
 }
 
-/** 库里那一格读成胶囊：整格坏了 = undefined（当没存过），坏的单颗丢掉（含以后新版本多出来的写法），多出的不要 */
+/** 库里读出来的一组：形状对就原样留着。筛选项以后下线、值换了写法的，这里不丢（写回时还在库里），套用时 能用的 跳过那一项 */
+function 读筛组(v: unknown): 筛组 | null {
+  if (!是对象(v)) return null;
+  const 对 = Object.entries(v);
+  return 对.length && 对.every(([k, x]) => k !== "__proto__" && k.length <= 40 && !怪字.test(k) && typeof x === "string" && !!x && x.length <= 值最长) ? (Object.fromEntries(对) as 筛组) : null;
+}
+
+/** 库里那一格读成胶囊：整格坏了 = undefined（当没存过），坏的单颗丢掉，多出的不要 */
 export function 读胶囊文(页: 胶囊页, 文: string): 胶囊[] | undefined {
   let v: unknown;
   try { v = JSON.parse(文); } catch { return undefined; }
@@ -85,7 +94,7 @@ export function 读胶囊文(页: 胶囊页, 文: string): 胶囊[] | undefined 
   const 出: 胶囊[] = [];
   for (const x of v) {
     if (!是对象(x) || typeof x.id !== "string" || !是编号(x.id) || 出.some((y) => y.id === x.id)) continue;
-    const 名 = 验胶囊名(x.名), 筛 = 验筛组(页, x.筛);
+    const 名 = 验胶囊名(x.名), 筛 = 读筛组(x.筛);
     if (名 && 筛) 出.push({ id: x.id, 名, 筛 });
   }
   return 出.slice(0, 胶囊最多);
@@ -104,6 +113,7 @@ export function 改胶囊(页: 胶囊页, 旧: readonly 胶囊[], 操作: unknow
     if (!旧.some((x) => x.id === 操作.id)) return 错("这个常用筛选已经删掉了");
     return { ok: true, 值: 旧.map((x) => (x.id === 操作.id ? { ...x, 名 } : x)) };
   }
+  if (是对象(操作.筛) && Object.values(操作.筛).some((x) => typeof x === "string" && x.length > 值最长)) return 错("选得太多，少选几项");
   const 筛 = 验筛组(页, 操作.筛);
   if (!筛) return 错("这组筛选存不了");
   if (旧.length >= 胶囊最多) return 错(`最多存 ${胶囊最多} 个，先删一个再存`);
@@ -112,8 +122,9 @@ export function 改胶囊(页: 胶囊页, 旧: readonly 胶囊[], 操作: unknow
 
 /** 现在页面上能不能用这一项：回留下的值（空 = 整项用不了）和被跳过的名字 */
 export type 认项 = (值: string) => { 值: string; 跳过: boolean };
+export type 认表 = Partial<Record<string, 认项>>;
 export const 都认: 认项 = (值) => ({ 值, 跳过: false });
-/** 只认下拉里现有的（停用的、看不到的调用方先拿掉）；多选逐个认，剩几个用几个 */
+/** 只认下拉里现有的（看不到的调用方先拿掉）；多选逐个认，剩几个用几个 */
 export function 认选项(现有: Iterable<string>, 多选 = false): 认项 {
   const 有 = new Set(现有);
   return (值) => {
@@ -123,24 +134,39 @@ export function 认选项(现有: Iterable<string>, 多选 = false): 认项 {
   };
 }
 
-/** 套用前过一遍：没有的筛选项、停用的、看不到的值跳过。跳过 只有筛选项的名字，不带那个值是谁 */
-export function 能用的(页: 胶囊页, 筛: 筛组, 认: Partial<Record<string, 认项>>): { 筛: 筛组; 跳过: string[] } {
-  const 出: 筛组 = {}, 跳过 = new Set<string>();
+/** 套用前过一遍。跳过 = 值现在选不到或看不到；没有 = 这一页没有这一项（含已下线的）。都只有筛选项的名字，不带那个值是谁 */
+export function 能用的(页: 胶囊页, 筛: 筛组, 认: 认表): { 筛: 筛组; 跳过: string[]; 没有: string[] } {
+  const 出: 筛组 = {}, 跳过 = new Set<string>(), 没有 = new Set<string>();
   for (const [k, v] of Object.entries(筛)) {
-    const r = 认[k]?.(v) ?? { 值: "", 跳过: true };
+    const 名 = Object.hasOwn(胶囊键名[页], k) ? 胶囊键名[页][k] : "其他条件";
+    const 判 = Object.hasOwn(胶囊键名[页], k) ? 认[k] : undefined;
+    if (!判) { 没有.add(名); continue; }
+    const r = 认得项(页, k, v) ? 判(v) : { 值: "", 跳过: true };
     if (r.值) 出[k] = r.值;
-    if (r.跳过) 跳过.add(胶囊键名[页][k] ?? "其他条件");
+    if (r.跳过) 跳过.add(名);
   }
-  return { 筛: 出, 跳过: [...跳过] };
+  return { 筛: 出, 跳过: [...跳过], 没有: [...没有] };
 }
+/** 跳过了什么说成一句；没跳过 = 空串 */
+export const 跳过话 = ({ 跳过, 没有 }: { 跳过: string[]; 没有: string[] }): string =>
+  [跳过.length ? `${跳过.join("、")}里有现在选不到或看不到的` : "", 没有.length ? `这一页没有${没有.join("、")}这一项` : ""].filter(Boolean).join("；");
 
 /** 页面现在筛着的、能存的那几项；停在默认值上的不算（如「范围」的默认） */
 export function 取筛组(页: 胶囊页, f: Readonly<Record<string, string | undefined>>, 默认: 筛组 = {}): 筛组 {
   return Object.fromEntries(Object.keys(胶囊键名[页]).filter((k) => f[k] && f[k] !== 默认[k]).map((k) => [k, f[k]!]));
 }
-const 理顺 = (v: string) => (v.startsWith("~") ? 写多选([...读多选(v)].sort()) : v);
-/** 两组条件一不一样：键的先后、多选里的先后不算 */
+const 理顺 = (k: string, v: string) =>
+  k === "xf" ? v.split(";").map((段) => { const i = 段.indexOf(":") + 1; return 段.slice(0, i) + 段.slice(i).split(",").sort().join(","); }).sort().join(";")
+    : v.startsWith("~") ? 写多选([...读多选(v)].sort()) : v;
+/** 两组条件一不一样：键的先后、多选里的先后、「更多条件」里各条的先后都不算 */
 export function 同一组(a: 筛组, b: 筛组): boolean {
   const ka = Object.keys(a);
-  return ka.length === Object.keys(b).length && ka.every((k) => Object.hasOwn(b, k) && 理顺(a[k]) === 理顺(b[k]));
+  return ka.length === Object.keys(b).length && ka.every((k) => Object.hasOwn(b, k) && 理顺(k, a[k]) === 理顺(k, b[k]));
 }
+/** 现在筛着哪几项、是不是正好是存过的哪一颗（胶囊行和「存为常用」共用） */
+export function 看胶囊(页: 胶囊页, f: Readonly<Record<string, string | undefined>>, 认: 认表, 默认: 筛组, 胶囊们: readonly 胶囊[]): { 现在: 筛组; 在筛: boolean; 亮着?: 胶囊 } {
+  const 现在 = 取筛组(页, f, 默认), 在筛 = Object.keys(现在).length > 0;
+  return { 现在, 在筛, 亮着: 在筛 ? 胶囊们.find((c) => 同一组(取筛组(页, 能用的(页, c.筛, 认).筛, 默认), 现在)) : undefined };
+}
+/** 选「久未跟进」时没在按别的排，顺手按最久没跟进的在前（下拉手动选、点胶囊同一条） */
+export const 久未跟进顺带 = (idleDays: string | undefined, 现排序: string | undefined): { sort?: string } => (idleDays && !现排序 ? { sort: "follow-asc" } : {});

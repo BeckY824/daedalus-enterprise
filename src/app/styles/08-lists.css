@@ -439,7 +439,7 @@
 /* 更多筛选弹层：收着的项多了比屏幕高，限高（高度由 CustomFilters 点开时按按钮底量出来）、里面滚（1216A-82） */
 .cf-more-scroll { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 
-/* ---------- 常用筛选胶囊（T-0860，components/QuickChips.tsx）：筛选栏下面单独一行，多了在这一行里横滑，页面不出横滚条 ----------
+/* ---------- 常用筛选胶囊（T-0860，components/QuickChips.tsx）：筛选栏下面单独一行，电脑上放不下换行，手机上在这一行里横滑，页面不出横滚条 ----------
    样子同筛选条的白底柔影胶囊；键盘走到用浅灰底，不画蓝框（12-23 用户定） */
 .qc-row { display: flex; align-items: center; gap: var(--s2); min-width: 0; max-width: 100%; contain: inline-size; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none;
   /* 影子要露出来：上下左右留 4px 再用负边距收回 */
@@ -456,11 +456,23 @@
 .qc-chip button:hover { background: var(--hover); }
 .qc-chip.is-on button:hover { background: color-mix(in srgb, var(--brand) 10%, transparent); }
 :root:root .qc-chip button:focus-visible, :root:root .qc-save.ant-btn:focus-visible { outline: none; box-shadow: none; background: var(--hover); }
-.qc-save.ant-btn { flex: none; color: var(--text-muted); }
+/* 「存为常用」在筛选行里紧跟「重置」，占位和淡入淡出用 .list-reset；1440 以下只留图标（1024 宽筛选行刚好一行） */
+@media (max-width: 1439px) { .qc-save.ant-btn { width: var(--ctl-h); padding-inline: 0 !important; } .qc-save-t { display: none; } }
+/* 筛选行里多了这一颗的页（客户、项目），窄窗口把搜索框、格间距收一点，筛没筛都在一行、「列」不掉下去 */
+@media (min-width: 1200px) and (max-width: 1439px) {
+  :root:root .list-bar:has(.qc-save) .ant-input-affix-wrapper.fp-search { width: 200px; }
+  :root:root .list-bar:has(.qc-save) .ant-input-affix-wrapper.fp-search:focus-within { width: 212px; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  :root:root .list-bar:has(.qc-save) > .ant-space { column-gap: 6px !important; }
+  :root:root .list-bar:has(.qc-save) > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 124px !important; }
+  :root:root .list-bar:has(.qc-save) [data-cf-more] { padding-inline: 10px; }
+  :root:root .list-bar .qc-save.ant-btn { width: 28px; min-width: 28px; }
+}
+@media (min-width: 768px) { .qc-row { flex-wrap: wrap; overflow: visible; } }
 .qc-err { margin-top: var(--s2); color: var(--danger-text); font-size: var(--fs-note); }
 .qc-note { margin-top: var(--s2); color: var(--text-muted); font-size: var(--fs-min); }
 @media (max-width: 767px), (pointer: coarse) {
   .qc-chip { height: 36px; }
   .qc-more { width: 36px; }
-  .qc-save.ant-btn { height: 36px; }
 }

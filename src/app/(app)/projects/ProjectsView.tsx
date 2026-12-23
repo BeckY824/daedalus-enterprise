@@ -835,6 +835,7 @@ export default function ProjectsView({
       <Segmented<string> className="mkt-seg-c" aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[1]} onChange={(v) => v === 市场视图名[0] && 换市场视图("list", router, ["ownerId"])} />
     </div>
   ) : null;
+  const 常用块 = 企业版 && !新线索 && !客户页 && ((存: boolean) => <ProjectQuickChips 存={存} f={f} 套={(x) => apply(x)} 进程们={阶段们.flatMap((s) => 进程组(s).options.map((o) => o.value))} 负责人={users} 创建人={市场?.视角 === "市场管理" ? 市场.创建人们 : undefined} 摆待认领={切换进筛选} 待认领提醒开={待认领提醒开} 渠道={渠道筛选项} 标签项={标签项} 取到标签={set标签项} />); const 常用行 = 常用块 && 常用块(false);
   const 筛选 = (<>
     {换回切换}
     {切换进筛选 && <div className="list-view-seg">{看法钮}</div>}
@@ -848,11 +849,10 @@ export default function ProjectsView({
       {筛选外露}
       {卡标}{批标}{待补筛标}{渠道们标}{口径们标}
       {更多筛选按钮}
-      <ResetFilters 显示={Object.values(f).some(Boolean)} onClick={reset} />
+      <ResetFilters 显示={Object.values(f).some(Boolean)} onClick={reset} />{常用块 && 常用块(true)}
       {/* 企业版项目首页只留看板、列表（U-项目-08）：「新线索列表」「沟通记录」入口去掉：/leads 路由还在、⌘K 搜得到；沟通记录主页 11-15 删了 */}
     </Space>
   </>);
-  const 常用行 = 企业版 && !新线索 && !客户页 && <ProjectQuickChips f={f} 套={(x) => apply(x)} 进程们={阶段们.flatMap((s) => 进程组(s).options.map((o) => o.value))} 负责人={users} 创建人={市场?.视角 === "市场管理" ? 市场.创建人们 : undefined} 摆待认领={切换进筛选} 待认领提醒开={待认领提醒开} 渠道={渠道筛选项} 标签项={标签项} 取到标签={set标签项} />;
   const 有分出去钮 = (新线索 || 项目页分) && 线索分配开着;
   const 离职交接钮 = !新线索 && !客户页 && 待交接 != null && <Link key="handover" href="/projects/handover"><Button>{待交接 ? `离职交接 ${待交接}` : "离职交接"}</Button></Link>;
   /** 项目专用的几颗按钮：项目页在页头；客户页看板视图在筛选行右端（C17 / C4；11-12 起新增项目挪进客户页页头「新建 ▾」） */
