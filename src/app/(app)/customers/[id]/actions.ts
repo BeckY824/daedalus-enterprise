@@ -27,7 +27,7 @@ import { 软删开着, 撤销软删, 删除挡, 看已删 } from "@/lib/enterpri
 import { 查完再写 } from "@/lib/check-then-write";
 import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of, 能给客户建项目 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
+import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules"; import { 这人公海记沟通话, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
 import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
@@ -35,7 +35,7 @@ import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
 import { 卡点脱离沟通 } from "@/lib/project/blocker";
 import { 在推项目条件 } from "@/lib/project/active";
-import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 沟通客户在公海话, 售后客户在公海话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/project/follow-needs-project";
+import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 售后客户在公海话, 别线不能领话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/project/follow-needs-project";
 import { 记沟通标记 } from "@/lib/project/stage-gates";
 import { 版本冲突, 版本条件, 推进版本 } from "@/lib/edit-version";
 import { dayjs } from "@/lib/utils";
@@ -122,7 +122,7 @@ export type FollowUpInput = {
    * 售后回访（11-25，E-283）：新记的挂在交付结清的项目上时必须带 true（不带被拦），挂在推项目上带 true 被拦；没给项目带 true 要人选（不自动挂）。
    * 带了：这条打上 FollowUp.afterSale、不跑自动推进；顺手排的计划主题带「售后回访 · 项目名」、记下 afterSaleProjectId（下次回访）。编辑时忽略，标记不给手改
    */
-  售后回访?: boolean | null;
+  售后回访?: boolean | null; /** 从首页 AI 卡、飞书卡来的：公海客户记不了时说「先到客户页点」（T-0893），只影响这句话 */ 不在客户页?: boolean;
   participants?: string | null;
   /**
    * 速记解析时粘贴的原文（聊天记录 / 口述）。只在新建且经 AI 起草时有值，
@@ -387,7 +387,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     // 没设业务角色的领不了（11-03）：记了就等于没领到却留了条沟通，直接说清楚，不记
     if (在公海 && 企业版() && 没设业务角色(await 权限组织(), user.id)) return { ok: false as const, error: 没业务角色不能领话 };
     // 角色不领公海的（市管、渠运、项目组员，V3.5.1）同样不记
-    if (在公海 && 企业版() && !能领公海(user, await 权限组织())) return { ok: false as const, error: 只读角色(user, await 权限组织()) ? 只读话of(user, await 权限组织()) : 不能领公海话 };
+    if (在公海 && 企业版() && !能领公海(user, await 权限组织())) return { ok: false as const, error: 只读角色(user, await 权限组织()) ? 只读话of(user, await 权限组织()) : (要挂项目的类型(方式.type) && !免挂项目中() ? await 这人公海记沟通话(user, input.customerId, input.不在客户页 === true) : null) ?? 不能领公海话 };
     /*
       标了无效的（公海回收站，P-公海-09）领不了（M-权限-03）：不顺手领取。真正的沟通（不是待办 / 提醒、不在背调存档那一段）
       挂不上在推项目就整条不存、说先恢复（原来照存一条、领取悄悄没成）；挂上了自己能记的在推项目（同事名下留在原处的那种）照存，
@@ -407,10 +407,10 @@ export async function saveFollowUp(input: FollowUpInput) {
       // 组员来记：没有我能记的在推项目 = 这位客户我只能看，照旧说只读（不叫他去建项目）；几个要选、选的不行照说。
       // 有我能记售后回访的交付结清项目（组员进了那个项目的组）照原话说，让他选
       if (!定.ok && 组员来记 && !定.售后?.length && (定.没项目 || 定.error === 沟通都不能记话)) return { ok: false as const, error: await 只读话(defaultClient) };
-      // 确实没有我能记的在推项目才换成无效那句；「请选一个关联项目」、带了项目但这个项目不行的照原话说
-      if (!定.ok && 无效要拦 && !给的项目 && (定.没项目 || 定.error === 沟通都不能记话)) return { ok: false as const, error: 无效客户不能记沟通话 };
-      // 公海客户没选项目说「先领取再选」；标了无效的领不了，不叫他去领，照原话（如「请选一个关联项目」）
-      if (!定.ok) return { ok: false as const, error: 在公海 && !给的项目 && !无效公海 ? (要售后 ? 售后客户在公海话 : 沟通客户在公海话) : 定.error, ...(定.没项目 ? { 没项目: true as const } : {}), ...(定.售后?.length ? { 售后: 定.售后 } : {}) };
+      // 公海客户确实没有我能记的在推项目：换成和客户页沟通卡同一句（先领取 / 领不了怎么办 / 先恢复，T-0893）；「请选一个关联项目」、带了项目但这个项目不行的照原话说
+      const 公海话 = !定.ok && 在公海 && !给的项目 && (定.没项目 || 定.error === 沟通都不能记话) ? await 这人公海记沟通话(user, input.customerId, input.不在客户页 === true) : null;
+      if (!定.ok && 无效要拦 && 公海话) return { ok: false as const, error: 公海话 };
+      if (!定.ok) return { ok: false as const, error: 在公海 && !给的项目 && !无效公海 && 要售后 ? (await 领取会按线拦(user, input.customerId) ? 别线不能领话 : 售后客户在公海话) : 公海话 ?? 定.error, ...(定.没项目 ? { 没项目: true as const } : {}), ...(定.售后?.length ? { 售后: 定.售后 } : {}) };
       挂到 = 定.projectId;
       售后 = 定.售后回访;
     }

@@ -77,7 +77,7 @@ import LinkedCustomers from "./LinkedCustomers";
 import { FoldSplit, ProjectFold, 模块钮色, 计数题, type 连体主钮, type 连体色 } from "../../projects/[id]/ProjectFold";
 import 只显已填 from "../../projects/[id]/OnlyFilled";
 import { 客户详情左栏, 客户详情待办 } from "../../projects/[id]/card-names";
-import { 沟通都不能记话, 售后回访名 } from "@/lib/project/follow-needs-project-text";
+import { 公海记沟通话, 别线不能领话, 沟通都不能记话, 售后回访名 } from "@/lib/project/follow-needs-project-text";
 import NewProjectEntry from "./NewProjectEntry";
 import { 两行, 更多操作菜单 } from "../../projects/[id]/project-menu";
 import { 客户页摆法, 级别选项, 企业级别, 拼地址, 地址叫法, 简称上限 } from "@/lib/enterprise/customer-v2";
@@ -797,7 +797,7 @@ export default function RecordView({
   const 记售后回访 = 去项目跟进 && 售后项目.length > 0 && (!全只读 || 组员可记) ? () => openFollow(null, undefined, true) : null;
   /** 只给这几个记售后回访（项目区按页签算出没有页签的那几个，见 项目区槽.记这几个售后回访） */
   const 记这几个售后回访 = 记售后回访 ? (ids: string[]) => openFollow(null, undefined, true, ids) : null;
-  const 跟进按钮字 = "记一条沟通", 新建沟通 = 能建项目 && !全只读 ? 点跟进 : null; // 项目区沟通卡头那颗（T-0838）
+  const 跟进按钮字 = "记一条沟通", 新建沟通 = 能建项目 && !全只读 ? 点跟进 : null, 公海沟通话 = customer.pool ? 公海记沟通话({ 无效: customer.pool.无效, 能恢复: !!恢复无效, 能领, 别线: customer.pool.别线, 原负责人领不回 }) : null; // 项目区沟通卡头那颗（T-0838）、公海里为什么记不了（T-0846）
   function 点跟进() {
     // 只读的客户（虚线下属、市场成员相关）：先说只能看，别说「还没有在推的项目」——项目可能有，只是他看不到（11-03 D3-3）
     if (全只读 && !组员可记) return void 说就地(全只读话);
@@ -1593,8 +1593,8 @@ export default function RecordView({
                   </>
                 : 管理员只读 || !能领 ? null
                 : <Tooltip title={无效客户不能领短话}><Button size="small" type="link" icon={<UserAddOutlined />} disabled aria-describedby="rec-pool-why">领取</Button></Tooltip>)
-              : 管理员只读 || !能领 ? null : 原负责人领不回
-              ? <WhyOff why={原负责人不能领回提示}><Button size="small" type="link" icon={<UserAddOutlined />} disabled>领取</Button></WhyOff>
+              : 管理员只读 || !能领 ? null : customer.pool.别线 || 原负责人领不回
+              ? <WhyOff why={customer.pool.别线 ? 别线不能领话 : 原负责人不能领回提示}><Button size="small" type="link" icon={<UserAddOutlined />} disabled>领取</Button></WhyOff>
               : <Button size="small" type="link" icon={<UserAddOutlined />} onClick={() => void 公海动作("领取")}>领取</Button>}
           </span>
         )}
@@ -1872,7 +1872,7 @@ export default function RecordView({
           开建项目: 能建项目 ? 开建项目 : null,
           全只读,
           提醒: 提醒条,
-          记售后回访, 新建沟通,
+          记售后回访, 新建沟通, 公海沟通话,
           售后项目ids: 售后项目.map((x) => x.id),
           记这几个售后回访,
         })}
@@ -2042,7 +2042,7 @@ export default function RecordView({
         售后项目={只记售后 && 售后只列 ? 售后项目.filter((x) => 售后只列.includes(x.id)) : 售后项目}
         只记售后={只记售后}
         新建项目={去项目跟进 ? (能建项目 ? 开建项目 : null) : undefined}
-        没项目说法={去项目跟进 && (跟进去处 ?? []).some((p) => p.主 && !p.结束) ? 沟通都不能记话 : undefined}
+        没项目说法={去项目跟进 && (跟进去处 ?? []).some((p) => p.主 && !p.结束) ? 公海沟通话 ?? 沟通都不能记话 : undefined}
         aiEnabled={aiEnabled}
         只读={只读}
       />

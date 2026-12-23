@@ -684,6 +684,88 @@ describe("选项目卡审后改：按钮带清单版本和项目标识，旧卡�
     expect(JSON.stringify(更新们)).toContain("暂时没取到，请稍后再点");
   });
 
+  it("[T-0893] 客户在公海、同事有在推项目：卡上和写入都说到客户页领取，不说找负责人拉进组", async () => {
+    const 同 = await prisma.user.create({ data: { email: "peer", name: "peer", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 同.id, bizRole: "sales" } });
+    await 建项目("同事的", { ownerId: 同.id, creatorId: 同.id });
+    await defaultClient.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同.id } });
+    await defaultClient.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同.id } });
+    const 话 = "这位客户在公海：先到客户页点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个";
+    expect(await 判()).toEqual({ 种: "不能", 话 });
+    const { 行 } = await 选人行();
+    expect(await 以谁的身份(我, () => 挑客户写入({ id: 我 }, 行.id, 客户))).toMatchObject({ ok: false, error: 话 });
+    expect(await defaultClient.followUp.count()).toBe(0);
+  });
+
+  it("[T-0893] 公海按业务线开着、别线客户：卡上和写入都说由本线销售领取；教练、只读管理员说只能看，和保存同一句", async () => {
+    const 同 = await prisma.user.create({ data: { email: "peer", name: "peer", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 同.id, bizRole: "sales" } });
+    await 建项目("同事的", { ownerId: 同.id, creatorId: 同.id });
+    await defaultClient.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同.id, bizLine: "内贸" } });
+    await defaultClient.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同.id } });
+    const 换 = async (data: { bizRole?: string; line?: string }) => { await prisma.entMember.update({ where: { userId: 我 }, data }); 忘掉企业版范围(); };
+    const 写错 = async () => { const { 行 } = await 选人行(); return 以谁的身份(我, () => 挑客户写入({ id: 我 }, 行.id, 客户)).then((r) => (r.ok ? null : r.error), (e: Error) => e.message); }; // 只读的人在占位那步就被限定层抛出来，也是这句
+    await 换({ line: "外贸" });
+    await setSetting("enterprise.pool_by_line.on", true);
+    const 话 = "这位客户在公海：不是你业务线的，由本线销售领取后记沟通";
+    expect(await 判()).toEqual({ 种: "不能", 话 });
+    expect(await 写错()).toBe(话);
+    for (const [bizRole, 只读] of [["coach", "销售教练只能看，不能改任何数据"], ["admin", "管理员只能看，不能改任何数据"]] as const) {
+      await 换({ bizRole });
+      expect(await 判(), bizRole).toEqual({ 种: "不能", 话: 只读 });
+      expect(await 写错(), bizRole).toBe(只读);
+    }
+    // 不在公海的也不叫只读的人去找负责人拉进组
+    await defaultClient.customerPool.deleteMany({});
+    expect(await 判()).toEqual({ 种: "不能", 话: "管理员只能看，不能改任何数据" });
+    expect(await defaultClient.followUp.count()).toBe(0);
+  });
+
+  it.each([true, false])("[T-0893] 已看不到这位客户的原负责人点旧卡（公海按业务线开着 = %s）：在公海、已被领走、编号不存在回话完全一样，不写", async (按线) => {
+    const 同 = await prisma.user.create({ data: { email: "peer", name: "peer", title: "", role: "SALES", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 同.id, bizRole: "sales" } });
+    await prisma.entMember.update({ where: { userId: 我 }, data: { line: "外贸" } });
+    await setSetting("enterprise.pool_by_line.on", 按线);
+    const 看得到 = () => { 忘掉企业版范围(); return 以谁的身份(我, async () => !!(await prisma.customer.findUnique({ where: { id: 客户 } }))); };
+    const 真客户 = 客户;
+    const 卡面 = new Set<string>();
+    for (const 几个 of [1, 2]) for (const 后 of ["项目随客户进公海", "项目先丢单再进公海", "项目转给同事再进公海", "已被同事领走", "编号不存在"]) {
+      const 名 = `${几个} 个项目，${后}`;
+      客户 = (await defaultClient.customer.create({ data: { name: "编造贸易", phone: "", salesOwnerId: 我, bizLine: "内贸" } })).id;
+      for (let i = 0; i < 几个; i++) await 建项目(`项目${i}`);
+      expect(await 看得到(), 名).toBe(true);
+      const { 行, 消息号 } = await 选人行();
+      await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { customerId: 客户 } });
+      await 存态(行.id, { ...初始态({ 模式: "写前确认", 客户名: "编造贸易", 要点: "聊了报价", 附: [] }), 消息号, 项目: (await 判())! });
+      if (后 === "编号不存在") {
+        await defaultClient.project.deleteMany({ where: { customerId: 客户 } });
+        await defaultClient.customer.delete({ where: { id: 客户 } });
+        await defaultClient.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { customerId: 客户 } });
+      } else {
+        await defaultClient.project.updateMany({ where: { customerId: 客户 }, data: 后 === "项目随客户进公海" ? { pooledAt: new Date(T0) } : 后 === "项目先丢单再进公海" ? { result: "丢单" } : { ownerId: 同.id, creatorId: 同.id } });
+        await defaultClient.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同.id, poolPrevOwnerId: 我 } });
+        if (后 !== "已被同事领走") await defaultClient.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 我 } });
+      }
+      expect(await 看得到(), 名).toBe(false);
+      更新们.length = 0;
+      // 点两下：第一下的回话、卡有没有换都一样，第二下也不多说
+      for (const 次 of [1, 2]) {
+        更新们.length = 0;
+        const t = await 跑(await 点写(消息号, 几个 === 1 ? undefined : 0));
+        const 面 = JSON.stringify([t, 更新们.map((x) => x.卡)]);
+        expect(面, `${名}，第 ${次} 下`).toContain("找不到这位客户，或你没有权限");
+        expect(面, 名).not.toMatch(/公海|业务线|已不在|已经结束|有变化/);
+        // 整张卡逐字比（只抹掉每次都不同的编号和链接）
+        卡面.add(`${几个}·${次}·${面.replaceAll(客户, "客").replaceAll(行.id, "行").replace(/c[a-z0-9]{24}/g, "号")}`);
+      }
+      expect(读卡片态((await 读(行.id)).draftJson)?.项目?.种, 名).toBe(几个 === 1 ? "单个" : "多个");
+    }
+    客户 = 真客户;
+    expect([...卡面]).toHaveLength(4); // 1 / 2 个项目 × 第一 / 二下，五种情况各只有一个样子
+    expect(写过).toEqual([]);
+    expect(await defaultClient.followUp.count()).toBe(0);
+  });
+
   it("飞书消息页：交付结清 / 进公海 / 不在名下各说各的；空清单带原话；查库失败不换下拉", async () => {
     const 甲 = await 建项目("项目甲");
     const 乙 = await 建项目("项目乙");

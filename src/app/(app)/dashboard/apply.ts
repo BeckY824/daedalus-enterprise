@@ -643,7 +643,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
       title: p.title || null,
       content: p.content,
       status: "已完成",
-      occurredAt: p.occurredAt,
+      occurredAt: p.occurredAt, 不在客户页: true,
     });
     // 记上了、顺带把项目按必填推了一格：卡上落印那句带上推到哪（不悄悄推，11-20）；撤销只删这条沟通、推回不去，照实说
     const 推话 = r.ok ? 自动推进话of(r) : null;

@@ -305,6 +305,8 @@ button.proj-miss-chip { cursor: pointer; }
 /* 字段名（ProjectDetail 键）：和原来的行内样式一字不差，挪成 class 好让卡片改进改列宽 */
 :root:root .proj-info-k { flex: 0 0 4.3em; color: var(--text-muted); font-size: var(--dt-label); white-space: nowrap; }
 :root:root .proj-info-row.is-top { align-items: flex-start; }
+/* 下一步那格折行写全（T-0847）：原来一行省略，文字一长就把后面改时间的按钮挤出卡外、点不到 */
+:root:root .proj-next { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 :root:root .proj-info-row:has(> .proj-inline):hover { background: var(--row-hover); }
 :root:root .proj-info-row:has(> .proj-inline):hover .proj-inline-pen { opacity: 1; }
 :root:root :is(.proj-info, .proj-profile.is-look) .proj-inline-pen { margin-inline-start: auto; }

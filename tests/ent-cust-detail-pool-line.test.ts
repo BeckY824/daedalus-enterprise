@@ -109,6 +109,21 @@ describe("客户详情页：开关开时别线公海客户整页只读", () => {
     const 结果 = await 跑(内销, () => 渲(取())).then((e) => e.type, () => "完整页渲染中抛错（走进了完整分支）");
     expect(结果).not.toBe(PoolLineReadonly);
   });
+  it("[T-0893] 完整页带不带「领取会按线拦」：开着、别线但自己负责的带；本线、判不出线、开关关着不带", async () => {
+    const 找客户 = (x: unknown): { pool?: { 别线?: boolean } | null } | null => {
+      if (!x || typeof x !== "object") return null;
+      if (Array.isArray(x)) { for (const y of x) { const r = 找客户(y); if (r) return r; } return null; }
+      const props = (x as { props?: { customer?: { pool?: { 别线?: boolean } | null }; children?: unknown } }).props;
+      return props?.customer ?? (props ? 找客户(props.children) : null);
+    };
+    const 带 = async (c: 客) => { const 客户 = 找客户(await 跑(内销, () => 渲(c))); expect(客户?.pool).toBeTruthy(); return 客户!.pool!.别线; };
+    await 设开关(true);
+    expect(await 带(自己的)).toBe(true);
+    expect(await 带(本线)).toBeUndefined();
+    expect(await 带(判不出)).toBeUndefined();
+    await 设开关(false);
+    expect(await 带(自己的)).toBeUndefined();
+  });
   it("开：系统管理员照旧完整页", async () => {
     await 设开关(true);
     expect((await 跑(老板, () => 渲(别线), "ADMIN").then((e) => e.type, () => "完整")) ).not.toBe(PoolLineReadonly);

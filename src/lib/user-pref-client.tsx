@@ -2,11 +2,11 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocalPref } from "@/lib/local-pref";
-import { 账号键of, 验偏好, type 偏好值 } from "@/lib/user-pref";
+import { 滤坏勾选, 账号键of, 验偏好, type 偏好值 } from "@/lib/user-pref";
 
 /**
  * 列显示、哪些筛选摆外面跟账号走（T-0289）。布局把本人存过的随页面带下来（首屏就是对的，不闪），改了走 存 这个 action。
- * 没有 Provider / value 是 null（个人版、单测、读不出来时）/ 页不在白名单：useAccountPref 就是 useLocalPref，一字不差。
+ * 没有 Provider / value 是 null（个人版、单测、读不出来时）/ 页不在白名单：useAccountPref 就是 useLocalPref（读的时候滤掉坏值）。
  */
 type 存动作 = (键: string, 值: 偏好值, 仅首次?: boolean) => Promise<{ ok: true; 值: 偏好值 } | { ok: false; error: string }>;
 export type 账号偏好 = { 人: string; /** 切换视图中：看的是被看的人那份，改只在本页生效 */ 视图中: boolean; 值: Record<string, 偏好值>; 存: 存动作 };
@@ -61,7 +61,8 @@ export function UserPrefProvider({ value, children }: { value: 账号偏好 | nu
 
 /** 同 useLocalPref（默认 null），多回一格「跟账号」：这一项是不是换设备也一样 */
 export function useAccountPref(本机键: string): [偏好值, (v: 偏好值) => void, boolean] {
-  const [本机, 存本机] = useLocalPref<偏好值>(本机键, null);
+  const [本机原, 存本机] = useLocalPref<unknown>(本机键, null);
+  const 本机 = useMemo(() => 滤坏勾选(本机原) ?? null, [本机原]);
   const [带过] = useLocalPref<boolean>(带过键(本机键), false);
   const ctx = useContext(Ctx);
   const 键 = 账号键of(本机键);

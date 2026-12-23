@@ -40,11 +40,17 @@ export function 验偏好(键: unknown, 值: unknown): { ok: true; 键: string; 
   return { ok: true, 键: 键 as string, 文 };
 }
 
+/** 读出来的旧勾选里混了不是字的（如 [1,null]）：滤掉坏的、留好的，不然列表整页打不开（T-0848）。没坏的原样返回同一个数组；一个好的都没有、或不是清单回 undefined（当没存过） */
+export function 滤坏勾选(v: unknown): 偏好值 | undefined {
+  if (是列清单(v)) return v;
+  const 好 = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  return 好.length ? 好 : undefined;
+}
+
 /** 库里那一格读成值；坏的回 undefined（当没存过） */
 export function 读偏好文(文: string): 偏好值 | undefined {
   try {
-    const v: unknown = JSON.parse(文);
-    return 是列清单(v) ? v : undefined;
+    return 滤坏勾选(JSON.parse(文));
   } catch {
     return undefined;
   }
