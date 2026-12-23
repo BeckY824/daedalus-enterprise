@@ -4732,6 +4732,20 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
     return "没反应";
   }, 叫);
 
+  /** 点页面空处：独立项目页左上角是返回链接，点了会离开这页，所以沿左边找一处不是链接、按钮、就地格的 */
+  const 点空处 = async (page: import("playwright").Page) => {
+    const y = await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      for (let y = 2; y < innerHeight; y += 4) {
+        const e = document.elementFromPoint(2, y);
+        if (e && !e.closest("a, button, input, textarea, label, [role=button], [data-inline-field]")) return y;
+      }
+      return -1;
+    });
+    expect(y).toBeGreaterThan(0);
+    await page.mouse.click(2, y);
+  };
+
   const 逐个点 = async (嵌: boolean, x: object, 键们: readonly string[], 先?: (page: import("playwright").Page) => Promise<void>, 宽 = 1440) => {
     const { page, errors } = await open(true, 宽);
     const 坏: string[] = [];
@@ -4766,9 +4780,7 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
         const 格 = page.locator(`.proj-inline-edit[data-inline-field="${名}"]`);
         await 格.waitFor();
         await expect.poll(() => 格.evaluate((e) => e.contains(document.activeElement)), { timeout: 1500 }).toBe(true);
-        // 点在页面空处：焦点离开这一格
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await page.mouse.click(2, 2);
+        await 点空处(page); // 焦点离开这一格
         await 格.waitFor({ state: "detached" });
       }
       expect(errors).toEqual([]);
@@ -4781,11 +4793,10 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
       const 停用 = [{ id: "ch0", name: "停用渠道", attr: "线上", platform: "测试平台", active: false }];
       await page.evaluate(([v, e]) => (window as unknown as { __缺: (x: unknown, e: unknown) => void }).__缺(v, e), [{ ...空格们, 渠道们: 停用, 能改节点: false, 必填: { 配了: ["项目来源"], 还差: ["项目来源"] } }, 嵌] as const);
       const 格 = page.locator('.proj-inline-edit[data-inline-field="项目来源"]');
-      for (const 收 of [() => page.mouse.click(2, 2), () => page.keyboard.press("Escape")]) {
+      for (const 收 of [() => 点空处(page), () => page.keyboard.press("Escape")]) {
         await page.locator('button.proj-miss-chip[data-miss="项目来源"]').click();
         await 格.getByText("请系统管理员先添加渠道").waitFor();
         await expect.poll(() => 格.evaluate((e) => e.contains(document.activeElement)), { timeout: 1500 }).toBe(true);
-        await page.evaluate(() => window.scrollTo(0, 0));
         await 收();
         await 格.waitFor({ state: "detached" });
       }
