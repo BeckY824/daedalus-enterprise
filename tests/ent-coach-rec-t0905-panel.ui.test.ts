@@ -2,6 +2,8 @@
  * T-0905 录音面板（CoachRecorder/panel-store.ts、panel-host.tsx + HoldToTalkPanel.tsx）：
  *   - 录着时页面换成同客户的另一个项目：面板仍写原来的项目，不能再开始新的一段，停下的那段照样能另存；关掉再开才是新项目
  *   - 录着时项目进公海（入口没了）：面板和「另存」不因刷新消失，到人自己关；录音不因此中断
+ *   - 停下时保存没成、随后项目进公海：重试被拒后给「另存」；还没结束的照旧留「重试保存」
+ *   - 刚按开始就被拒而入口同时没了：面板留着说原因；换了登录人照旧收掉；面板自己出错只收面板，不波及整页
  *   - 草稿条「再录一段」开的面板同样；手上没东西的面板照旧收起；录着离开这一页照旧当作松手存下；换了登录人不留
  * 麦克风、MediaRecorder、网络都是页面里的假的。
  */
@@ -24,7 +26,9 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import CoachTopics,{StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';
     import {RecPanelHost} from '@/components/CoachRecorder/panel-host';
+    import {开录音面板} from '@/components/CoachRecorder/panel-store';
     const root=createRoot(document.getElementById('root'));
+    const 坏面板=()=>{throw new Error('面板坏了')};window.__开坏的=()=>开录音面板({面板:坏面板,projectId:'p1',项目名:'项目甲',账号:'u1'});
     window.__画=({项目,名,能发=true,草稿们=[],人='u1',路='/customers/c1'})=>{window.__路=路;
       const 数据={们:[],能发,我:'u1',填写人:能发?{id:'u1',name:'教练',身份:'销售教练'}:null,负责人:null,项目名:名,当前节点:'线索验证',待回复数:0,冻结:!能发,...(能发?{录音:{可录:true,草稿们}}:{})};
       root.render(<App><div style={{maxWidth:560,margin:'0 auto',padding:16}}>{项目&&<><StartReviewButton 数据={数据} projectId={项目}/><CoachTopics 数据={数据} projectId={项目}/></>}</div><RecPanelHost 人={人}/></App>)};
@@ -33,10 +37,10 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 窗 = { __请求: string[]; __开始体: Record<string, unknown>[]; __拒: boolean; __画: (x: unknown) => void };
+type 窗 = { __请求: string[]; __开始体: Record<string, unknown>[]; __拒: boolean; __拒开: boolean; __存: "" | "断" | "拒"; __态: string; __开坏的: () => void; __画: (x: unknown) => void };
 const 假环境 = () => {
   const w = window as unknown as 窗;
-  Object.assign(w, { __请求: [], __开始体: [], __拒: false });
+  Object.assign(w, { __请求: [], __开始体: [], __拒: false, __拒开: false, __存: "", __态: "" });
   localStorage.setItem("crec-rec-mode", "点按");
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => {
     const t = Object.assign(new EventTarget(), { kind: "audio", stop() {} });
@@ -52,6 +56,10 @@ const 假环境 = () => {
   const 条 = (x: object) => ({ id: "crec1", status: "上传中", sourceKind: "网页录", 文件名: null, 总字节: null, 已收字节: 0, 已收片: [], 格式: null, 开始于: "", 更新于: "1", 能听: false, 时长毫秒: null, 段数: 0, 打断们: [], 能补: false, 错: null, ...x });
   window.fetch = (async (url: string, init?: RequestInit) => {
     w.__请求.push(`${init?.method ?? "GET"} ${url}`);
+    if (url.endsWith("/start") && w.__拒开) { await new Promise((k) => setTimeout(k, 1200)); return 回(403, { error: "现在不能在这个项目上录" }); }
+    if (url.endsWith("/finish") && w.__存 === "断") throw new TypeError("offline");
+    if (url.endsWith("/finish") && w.__存 === "拒") return 回(409, { error: "这条录音已经放弃了" });
+    if (url.endsWith("/status") && w.__态) return 回(200, { 录音: 条({ status: w.__态 }) });
     if (url.endsWith("/start")) { w.__开始体.push(JSON.parse(String(init!.body))); return 回(200, { ok: true, 录音: 条({}) }); }
     if (url.endsWith("/resume")) return 回(200, { ok: true, 录音: 条({ 段数: 1 }) });
     if (url.includes("/chunk/")) return w.__拒 ? 回(409, { error: "这条录音已经放弃了" }) : 回(200, { ok: true });
@@ -172,5 +180,66 @@ it("手上没东西的面板：入口没了照旧收起；录着离开这一页�
     await 牌(page, "ptt-save-file").waitFor();
     await 画(page, { ...甲, 人: "u2" });
     await expect.poll(() => 牌(page, "ptt-panel").count()).toBe(0);
+  } finally { await page.close(); }
+}, 60_000);
+
+const 设 = (page: Page, x: Partial<窗>) => page.evaluate((v) => { Object.assign(window, v); }, x);
+
+it("停下时保存断网、随后项目进公海：重试被拒后给「另存」、不再给没用的重试；还没结束的照旧能重试；换了登录人不留", async () => {
+  const page = await 开页();
+  try {
+    await 画(page, 甲);
+    await 开面板(page);
+    await 开录(page);
+    await 设(page, { __存: "断" });
+    await 牌(page, "ptt-btn").click();
+    await 牌(page, "ptt-retry-finish").waitFor();
+    await 画(page, { ...甲, 能发: false });
+    await 设(page, { __存: "拒", __态: "上传中" });
+    await 牌(page, "ptt-retry-finish").click();
+    await expect.poll(() => 牌(page, "ptt-tip").innerText()).toContain("已经放弃了");
+    expect(await 牌(page, "ptt-save-file").count()).toBe(0);
+    expect(await 牌(page, "ptt-retry-finish").count()).toBe(1);
+    await 设(page, { __态: "已放弃" });
+    await 牌(page, "ptt-retry-finish").click();
+    await 牌(page, "ptt-save-file").waitFor();
+    expect(await 牌(page, "ptt-retry-finish").count()).toBe(0);
+    expect(await 牌(page, "ptt-tip").innerText()).toContain("另存这段录音");
+    await 能另存(page);
+    await 画(page, { ...甲, 能发: false, 人: "u2" });
+    await expect.poll(() => 牌(page, "ptt-panel").count()).toBe(0);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("刚按开始就被拒、入口同时没了：面板留着说原因，人自己关；换了登录人照旧收掉", async () => {
+  const page = await 开页();
+  try {
+    for (const 换人 of [false, true]) {
+      await 设(page, { __拒开: true });
+      await 画(page, 甲);
+      await 开面板(page);
+      await 牌(page, "ptt-btn").click();
+      await 牌(page, "ptt-float").waitFor();
+      await 画(page, { ...甲, 能发: false });
+      await 牌(page, "ptt-tip").waitFor();
+      await page.waitForTimeout(300);
+      expect(await 牌(page, "ptt-tip").innerText()).toContain("现在不能在这个项目上录");
+      if (换人) {
+        await 画(page, { ...甲, 能发: false, 人: "u2" });
+        await expect.poll(() => 牌(page, "ptt-panel").count()).toBe(0);
+      } else await 关面板(page);
+    }
+  } finally { await page.close(); }
+}, 60_000);
+
+it("面板自己出错：只收掉面板、说一声，页面照常，再打开能用", async () => {
+  const page = await 开页();
+  try {
+    await 画(page, 甲);
+    await page.evaluate(() => (window as unknown as 窗).__开坏的());
+    await page.getByText("录音面板出错了").waitFor();
+    expect(await 牌(page, "coach-topic-new").count()).toBe(1);
+    await 开面板(page);
+    await 开录(page);
   } finally { await page.close(); }
 }, 60_000);

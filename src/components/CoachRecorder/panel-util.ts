@@ -74,6 +74,18 @@ export async function 留住这段(q: 片队列, x: { id: string; 段: number; �
   return { 存不下: !留成 || (x.存不下了?.() ?? false), 结束 };
 }
 
+/**
+ * 保存（finish）被拒：片都传上去了，可这条在别处已经结束（项目进了公海，服务端的文件跟着删），重试没用——整段还在内存里，留进本机、给另存。
+ * 头一次保存和「重试保存」都走这里；没结束的、问不到的回 null，照旧可以重试
+ */
+export async function 存被拒(r: { ok: boolean; 状态: number; 体: Record<string, unknown> } | null, x: { id: string; 段: number; 片们: readonly Blob[]; 队列: 片队列; 存不下了?: () => boolean }): Promise<{ 存不下: boolean; 结束: true; 话: string } | null> {
+  if (!r || r.ok || !x.片们.length || !(await 别处结束了(x.id, r.状态))) return null;
+  const 留成 = await x.队列.留整段(x.段, x.片们);
+  window.dispatchEvent(new Event(暂存变了事件));
+  const 留 = { 存不下: !留成 || (x.存不下了?.() ?? false), 结束: true as const };
+  return { ...留, 话: 被拒话({ ...x.队列.状态(), 错: 话(r, "没存上"), 错码: r.状态, 错本应用: true }, { 段: x.段, ...留 }) };
+}
+
 /** 从第 0 片起连着、一片不缺的段才拼得成能放的文件（中间的片没有文件头，单独存下来放不了） */
 export function 能另存的段(片们: readonly { 段: number; 片: number; 数据: Blob }[]): { 段: number; 片们: Blob[] }[] {
   return [...new Set(片们.map((x) => x.段))].sort((a, b) => a - b)

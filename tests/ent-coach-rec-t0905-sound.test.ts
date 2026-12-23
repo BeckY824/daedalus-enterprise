@@ -48,8 +48,8 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
 import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
-import { 有声音吗 } from "@/lib/enterprise/coach-rec-sound";
-import { 录音根 } from "@/lib/enterprise/coach-rec-store";
+import { 有声音吗, 没声音话 } from "@/lib/enterprise/coach-rec-sound";
+import { 录音根, 录音目录 } from "@/lib/enterprise/coach-rec-store";
 import { 占片位, 还片位 } from "@/app/api/coach-rec/common";
 import { 签取文件地址 } from "@/lib/enterprise/coach-rec-sign";
 import { 片上限字节, 文件上限字节 } from "@/lib/enterprise/coach-rec";
@@ -201,6 +201,43 @@ describe("有没有声音：看容器里的音频数据，不看大小", () => {
     expect(有声音吗(Buffer.concat([ogg页("OpusHead12345"), ogg页("OpusTags12345"), ogg页(new Uint8Array([8, 1, 2]))]))).toBe(true);
     expect(有声音吗(字节(100))).toBeNull(); // 头后面是乱的：不拦
     expect(有声音吗(Buffer.from("#!AMR 12345"))).toBeNull();
+  });
+});
+
+describe("一片一片读着看：每段只看开头几 MB，看不出来就放行", () => {
+  /** 直接把片摆进这条录音的目录里问一次（不过接口）；判完删掉 */
+  const 问 = async (片们: Uint8Array[]) => {
+    const r = { id: "cmsound0000000000000001", createdAt: new Date(0), updatedAt: new Date(0), segCount: 0, recToken: null };
+    const dir = path.join(录音目录(r), "seg-01");
+    fs.mkdirSync(dir, { recursive: true });
+    片们.forEach((b, i) => fs.writeFileSync(path.join(dir, `${String(i).padStart(4, "0")}.part`), b));
+    try { return await 没声音话(r); } finally { fs.rmSync(录音目录(r), { recursive: true, force: true }); }
+  };
+  const 坏的 = (头: Uint8Array, 元: Uint8Array, 总: number) => { const b = Buffer.alloc(总, 元); b.set(头); return b; };
+
+  it("特制的坏录音（全是空盒子、一直没有声音）：看到上限就算说不准、不拦，不把整份读完", async () => {
+    const 片 = 3 * 1024 * 1024;
+    const mp4头 = 盒("ftyp", Buffer.from("isom0000"));
+    expect(await 问([坏的(mp4头, 盒("free"), 片), Buffer.alloc(片, 盒("free"))])).toBeNull();
+    expect(await 问([坏的(Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0xec, 0x80, 0xec]), Buffer.from([0xec, 0x80]), 片), Buffer.alloc(片, Buffer.from([0xec, 0x80]))])).toBeNull();
+  });
+
+  it("从任何一个字节切成两片，结论都和整份一样：有声音的不说没有，只有头的照样说没有", async () => {
+    const 大头 = Buffer.concat([盒("ftyp", Buffer.from("isom0000")), 盒("moov", new Uint8Array(40))]);
+    const 小webm头 = webm头.subarray(0, 27), webm空 = Buffer.concat([小webm头, new Uint8Array(0x258)]);
+    const oggs头 = Buffer.concat([ogg页("OpusHead12345"), ogg页("OpusTags12345")]);
+    for (const [名, 没, 有] of [
+      ["mp4", 大头, Buffer.concat([大头, 盒("moof", new Uint8Array(20)), 盒("mdat"), 盒("mdat", new Uint8Array(9).fill(7))])],
+      ["webm", webm空.subarray(0, 60), Buffer.concat([webm空, webm声])],
+      ["ogg", oggs头, Buffer.concat([oggs头, ogg页(new Uint8Array([8, 1, 2]))])],
+    ] as const) {
+      for (let i = 8; i < 没.length; i++) expect(await 问([没.subarray(0, i), 没.subarray(i)]), `${名} 只有头，切在 ${i}`).toContain("还没有收到声音");
+      for (let i = 8; i < 有.length; i++) expect(await 问([有.subarray(0, i), 有.subarray(i)]), `${名} 有声音，切在 ${i}`).toBeNull();
+    }
+  });
+
+  it("没声音时先叫人看录音的那台设备，不直接叫人删", async () => {
+    expect(await 问([头盒])).toContain("先看看录音的那台设备上有没有没传完的");
   });
 });
 

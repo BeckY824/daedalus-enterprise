@@ -168,7 +168,7 @@ it("finish 失败：面板留参数、给「重试保存」，重试只调同一
   expect(段).toContain("/finish`, f.体");
   expect(段).not.toContain("建片队列");
   expect(段).toContain('话(r, "没存上，请重试")');
-  expect(面板).toMatch(/set存失败\(\{ id, 体, 合计, 打断, 式, 上限 \}\)/);
+  expect(面板).toMatch(/set存失败\(\{ id, 体, 合计, 打断, 式, 上限, 次: x \}\)/);
 });
 
 it("面板建队列时带账号和本机暂存；草稿条续传走同一队列 + finish", () => {
