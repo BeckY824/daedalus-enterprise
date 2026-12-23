@@ -26,7 +26,6 @@ import {
   CalendarOutlined, CloseOutlined,
   CopyOutlined,
   DownloadOutlined,
-  UploadOutlined,
   UserSwitchOutlined,
   TagsOutlined,
   DeleteOutlined,
@@ -43,11 +42,11 @@ import { RowLink, FollowStatusTag, PageHead, UserCell, DecisionStatusTag } from 
 import DataList, { type 列 } from "@/components/DataList";
 import type { CustomerRow } from "./CustomerForm";
 import { 签约各币 } from "./export-table";
-import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, type BulkResult } from "./actions";
+import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, 转走项目预览of, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers";
 import { useTransferConfirm } from "./useTransferConfirm";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
-import { 转走项目预览of } from "./actions";
+import ImportHeadButton from "./ImportHeadButton";
 import { showUndo } from "@/components/UndoBar";
 import { 问后果, 预取弹框 } from "@/components/dialog-host";
 import { 带走说法, 批量结果说法 } from "@/lib/carry-over";
@@ -1551,11 +1550,7 @@ export default function CustomersView({
             导出中 / 导完那句不再塞在这排按钮中间（L-新13：导完那句约 40 字，把按钮往左推约 440），写在页头下一行
           */
           <Space wrap>
-            {能导入导出 && (新建挡话 && !视图中 ? <WhyOff key="import" why={新建挡话}><Button className="cust-head-io" aria-label="导入" icon={<UploadOutlined />} disabled>导入</Button></WhyOff> :
-              <Tooltip key="import" title={视图中 ? 视图外部话 : 图标收了 ? "导入" : undefined}>
-                <Button className="cust-head-io" aria-label="导入" icon={<UploadOutlined />} disabled={视图中} onClick={去导入}>导入</Button>
-              </Tooltip>
-            )}
+            {能导入导出 && <ImportHeadButton key="import" 挡话={新建挡话} 视图中={视图中} 图标收了={图标收了} 去导入={去导入} />}
             {能导入导出 && !空库 && (
               <Tooltip key="export" title={视图中 ? 视图外部话 : 导出叫.说明}>
                 <Button className={勾选的.length ? "cust-head-io cust-head-io-picked" : "cust-head-io"} aria-label={导出叫.钮} icon={<DownloadOutlined />} loading={导出中} disabled={视图中} onClick={导出做}>{导出叫.钮}</Button>

@@ -30,7 +30,9 @@ import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 限定的我, 看得到 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
-import { 导入挡话 } from "@/lib/enterprise/import-perm"; import { 只看某人话 } from "@/lib/enterprise/permissions";
+import { 导入挡话 } from "@/lib/enterprise/import-perm";
+import { 只看某人话 } from "@/lib/enterprise/permissions";
+import type { 批次 } from "./import-batch";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 在售渠道条件, 能落的主渠道入口, 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是历史渠道 } from "@/lib/enterprise/channel-main-core";
@@ -792,21 +794,6 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
   if (完了) await 记一笔(me, b.customer, batchId, fileName, 合计);
   return { ok: true, batchId, ...合计, 回收站里, ...(查重 ? { 撞已有: 撞了 } : {}), 下一个: 完了 ? null : i, 共: 行.length };
 }
-
-export type 批次 = {
-  id: string;
-  at: string;
-  userName: string;
-  fileName: string;
-  created: number;
-  updated: number;
-  recordedRows: number;
-  revertedAt: string | null;
-  /** 我能不能撤这一批（企业版虚线下属导的只能看） */
-  能撤: boolean;
-  /** 撤得了但本人设了「只看某人」（T-0929）：撤销灰着写这句 */
-  撤挡话?: string;
-};
 
 /**
  * 企业版：谁的导入批次我看得到、撤得了（Y26 10-26：原来只查登录，业务员能列出、撤掉老板导的整批）。

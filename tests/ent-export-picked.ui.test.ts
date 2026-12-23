@@ -196,7 +196,7 @@ for (const 宽 of [1440, 390]) it(`设了「只看某人」（T-0929）${宽} �
   const 话 = "你设了「只看某人」，只能看，不能改，要改请找管理员";
   const { page, errors } = await 开(宽, { 总: 60, 挡话: 话 }, {}, true, 宽 === 390);
   try {
-    for (const 钮 of [page.locator(".cust-head-io").first(), page.getByRole("button", { name: "新建", exact: true }).first()]) {
+    for (const 钮 of [page.locator(".cust-head-io").first(), page.locator("button").filter({ hasText: /^新建$/ }).first()]) {
       expect(await 钮.isDisabled()).toBe(true);
       const 壳 = page.locator(".why-off[data-off]").filter({ has: 钮 }).last();
       expect(await 壳.getAttribute("aria-description")).toBe(话);
