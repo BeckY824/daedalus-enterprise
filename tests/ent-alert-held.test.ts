@@ -4,12 +4,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { 运行 } from "../scripts/ent-alert.mjs";
+import { 北京日 } from "./helpers/beijing-date";
 
 const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-ent-alert-held-"));
 afterAll(() => fs.rmSync(根, { recursive: true, force: true }));
 const OURS = "https://ours.test/hook", EVEN = "https://even.test/hook", 分 = 60_000;
-/** 固定时钟：北京凌晨 1 点，离 09:00 心跳远 */
-const T0 = (20_000 * 24 - 7) * 60 * 分;
+/** 固定时钟：北京上午 10 点；当天的心跳记成发过了 */
+const T0 = (20_000 * 24 + 2) * 60 * 分;
 
 let 目录 = "", 序 = 0;
 let 收: { 群: string; 文: string; 时: number }[] = [];
@@ -18,11 +19,12 @@ beforeEach(() => {
   目录 = path.join(根, `d${++序}`);
   fs.mkdirSync(path.join(目录, "telemetry"), { recursive: true });
   fs.writeFileSync(path.join(目录, ".alert-env"), `ALERT_WEBHOOK_OURS=${OURS}\nALERT_WEBHOOK_EVEN=${EVEN}\n`);
+  fs.writeFileSync(path.join(目录, "alert-state.json"), JSON.stringify({ heartbeatDay: 北京日(new Date(T0)) }));
   收 = []; 坏 = {};
 });
 /** 编造路由在 T0 后第 m 分钟连错 5 次 */
 function 犯(路: string, m: number, 人 = ["a", "b"]) {
-  const t = T0 + (m - 1) * 分, 日 = new Date(t).toISOString().slice(0, 10);
+  const t = T0 + (m - 1) * 分, 日 = 北京日(new Date(t));
   const 行 = Array.from({ length: 5 }, (_, i) => JSON.stringify({ t: new Date(t + i * 1000).toISOString(), k: "err", src: "server", type: "服务端出错", name: "TypeError", route: 路, role: "sales", u: 人[i % 人.length] }));
   fs.appendFileSync(path.join(目录, "telemetry", `tel-${日}.p1.jsonl`), `${行.join("\n")}\n`);
 }
