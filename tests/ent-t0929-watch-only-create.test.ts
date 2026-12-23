@@ -123,13 +123,27 @@ for (const 策略 of [false, true]) for (const 字段 of [false, true]) {
         sales_mgr: ["自己客户下建项目_选别人"],
         marketing_mgr: ["自己客户下建项目_选别人"],
         channel_ops: ["自己客户下建项目_选别人"],
-        director: ["自己客户下建项目_选别人", "能导入"],
-        "marketing_mgr,sales": ["新建客户_指定分配别人", "只建客户_指定分配别人", "自己客户下建项目_选别人"],
+        director: ["自己客户下建项目_选别人"],
+        "marketing_mgr,sales": ["自己客户下建项目_选别人"], // 新建客户指定分配：数据层抛「只读的客户」，整笔回滚
       });
       // 拒的一条都没写进库
       for (const 行 of Object.values(表)) for (const v of Object.values(行)) if (typeof v === "string" && !v.startsWith("建成")) expect(v).toContain("[客户+0 项目+0]");
       for (const 角 of 角色们) expect(表[角].新建客户_选别人, 角).toContain(不能当);
     }, 120_000);
+
+    it("市场管理在自己名下的老客户上建项目指定给销售：客户也跟着转走（现有口子，等于绕过「不能转」）", async () => {
+      await 设角色("marketing_mgr");
+      const c = await 已有(看);
+      expect(await 建项目(c, 别人)).toMatchObject({ ok: true });
+      expect((await prisma.customer.findUniqueOrThrow({ where: { id: c } })).salesOwnerId).toBe(别人);
+      expect((await prisma.project.findFirstOrThrow({ where: { customerId: c } })).ownerId).toBe(别人);
+    });
+
+    it("系统管理员（总管理、没设业务线）设了只看某人：导入这道门照样放行（现有口子，只跑了门、没跑导入）", async () => {
+      await prisma.entMember.update({ where: { userId: 看 }, data: { bizRole: "director", line: null } });
+      重算();
+      expect(await 以看(() => 能导入导出({ id: 看, role: "SALES" }))).toBe(true);
+    });
 
     it("对照：同样的单子，没设只看某人就建得成（拒不是因为单子没填对）", async () => {
       await 设只看(false);
