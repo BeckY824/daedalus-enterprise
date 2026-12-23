@@ -47,7 +47,8 @@ describe("首页", () => {
   it("输入框聚焦一圈品牌色环；发送键可点时弹一下", () => {
     const 焦 = 规则(".cli-input:has(textarea:focus)");
     expect(焦).toMatch(/border-color:\s*var\(--brand\)/);
-    expect(焦).toMatch(/box-shadow:\s*0 0 0 3px color-mix\(in srgb, var\(--brand\)/);
+    expect(焦).toMatch(/box-shadow:\s*0 0 0 3px var\(--brand-a14\)/);
+    expect(readFileSync("src/app/styles/01-tokens.css", "utf8")).toMatch(/--brand-a14:\s*color-mix\(in srgb, var\(--brand\) 14%, transparent\)/);
     expect(规则(".cli-input")).toMatch(/box-shadow var\(--t-fast\) var\(--ease\)/);
     const 发 = 规则(".cli-send:not(:disabled)");
     expect(发).toMatch(/animation:\s*cli-send-on var\(--t\) var\(--ease-spring\) backwards/);

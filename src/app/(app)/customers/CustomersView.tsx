@@ -71,7 +71,7 @@ import { 原负责人不能领回提示, 并入无效说明 } from "@/lib/enterp
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
-import { useCustomFilters } from "@/components/CustomFilters"; import CustomerQuickChips from "./CustomerQuickChips";
+import { useCustomFilters } from "@/components/CustomFilters"; import CustomerQuickChips from "./CustomerQuickChips"; import { useQuickChips } from "@/lib/user-pref-client";
 import { 额外筛选项们 } from "@/components/extra-filter-items"; import { 多选属性 } from "@/components/multi-select"; import { 读多选 } from "@/lib/multi-value"; import { 选项个数 } from "@/lib/filter-search";
 import { 客户额外条目们 } from "./extra-filters"; import { 久未跟进顺带 } from "@/lib/quick-chips";
 import CurrencySelect from "@/components/CurrencySelect";
@@ -987,7 +987,7 @@ export default function CustomersView({
       : []),
     // 按字段类型筛（E-1095 第 3 条）：条目只给这个人看得到的字段，默认收着
     ...额外筛选项们(客户额外条目们({ 企业版: 企业, 看得到电话: 能按号码筛, 分配方式名们: 分配方式筛选名 }), f.xf ?? "", (xf) => apply({ xf })),
-  ]); const 常用筛 = 企业 && !空库 && { f, 套: (x: Record<string, string>) => apply(x), 客户范围, 进程们: 阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value)), 外贸, b, 能按号码筛, 候选: { 状态: 客户状态选项, 类型: 客户类型选项, 旧职位, 分配方式: 分配方式筛选名, 来源: 渠道筛选项, 负责人: 胶囊负责人 ?? users.map((u) => u.id), 部门: 部门选项, 国家: 国家们 } };
+  ]); const 能存常用 = !!useQuickChips("customers")?.能改; const 常用筛 = 企业 && !空库 && { f, 套: (x: Record<string, string>) => apply(x), 客户范围, 进程们: 阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value)), 外贸, b, 能按号码筛, 候选: { 状态: 客户状态选项, 类型: 客户类型选项, 旧职位, 分配方式: 分配方式筛选名, 来源: 渠道筛选项, 负责人: 胶囊负责人 ?? users.map((u) => u.id), 部门: 部门选项, 国家: 国家们 } };
   // 单格没填（含导入占位的 "-"）一律写「—」（11-01 用户定，lib/empty-value.ts）
   const 空 = <span className="muted">{空值符}</span>;
   const 外贸列: 列<CustomerRow>[] = [
@@ -1670,7 +1670,7 @@ export default function CustomersView({
             {/* 没有「搜索」按钮：下拉改了就生效，关键词回车或清空就生效。
                 一个要再点一下才算数的筛选栏，会让人以为自己已经筛了其实没有。
                 「重置」只在真筛了东西的时候看得见；位置一直留着，筛的那一下表格不往下跳（M17） */}
-            <ResetFilters 显示={筛了 > 0} onClick={重置} />{常用筛 && <CustomerQuickChips 存 {...常用筛} />}
+            <ResetFilters 显示={筛了 > 0} onClick={重置} />{常用筛 && 能存常用 ? <CustomerQuickChips 存 {...常用筛} /> : null}
           </Space>
           {看板体 !== undefined && <div className="list-bar-end" ref={set工具位} />}
           </>

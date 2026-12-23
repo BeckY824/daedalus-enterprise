@@ -450,7 +450,7 @@ it("[E-599 二] 「申请恢复」条目：有 驳回客户 才有「驳回」�
       await page.getByTestId("notice-reject-done").waitFor();
       expect(await page.getByTestId("notice-reject-restore").count()).toBe(0);
       const 调 = (await 窗<string[]>(page, "__调")).filter((x) => x.startsWith("驳回"));
-      expect(调).toEqual(["驳回:c1|其他：资料对不上", "驳回:c1|其他：资料对不上"]);
+      expect(调).toEqual(["驳回:c1|其他：资料对不上|r1", "驳回:c1|其他：资料对不上|r1"]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -465,7 +465,7 @@ it("[E-599 二] 不改理由、直接交：提交的是默认理由", async () =
     await page.getByTestId("notice-reject-restore").click();
     await page.getByRole("dialog", { name: "驳回这条恢复申请" }).getByRole("button", { name: "驳回并通知申请人" }).click();
     await page.getByTestId("notice-reject-done").waitFor();
-    expect((await 窗<string[]>(page, "__调")).filter((x) => x.startsWith("驳回"))).toEqual(["驳回:c1|该客户已核实为无效，不予恢复"]);
+    expect((await 窗<string[]>(page, "__调")).filter((x) => x.startsWith("驳回"))).toEqual(["驳回:c1|该客户已核实为无效，不予恢复|r1"]);
   } finally { await page.close(); }
 });
 
