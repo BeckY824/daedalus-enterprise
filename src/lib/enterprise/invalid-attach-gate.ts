@@ -4,7 +4,7 @@
  * （表 EntInvalidProof，文件走附件存储、不进沟通表、不算任何人的沟通），提交时同事务挂到这条无效记录上。两样都没有就不让提交。
  * 凭证一份只能挂一位客户一次（批量标无效逐位各传各的），只认本人刚上传、没被占用的。
  * 公海标无效、改项目节点判无效、终止进程、线索初判四个服务端入口共用这一处；不给任何角色放行；别的无效原因不受影响。
- * 原因值是字典里的一项（客户服务器上写入的数据，不在默认项里），所以按值认，文案只写在这里一处。
+ * 原因值是字典里的一项（客户服务器上写入的数据，不在默认项里），所以按值认；选「其他」手打、首页 AI 写的一句按 要附件佐证 归一再认（T-0878）。文案、认法只写在 invalid-attach-texts.ts 一处。
  */
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -12,9 +12,9 @@ import type { Prisma } from "@/generated/prisma";
 import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 不是同号留痕 } from "@/lib/enterprise/same-number-mark";
 
-import { 需附件的无效原因, 无效要附件话, 凭证无效话 } from "@/lib/enterprise/invalid-attach-texts";
+import { 需附件的无效原因, 要附件佐证, 无效要附件话, 凭证无效话 } from "@/lib/enterprise/invalid-attach-texts";
 
-export { 需附件的无效原因, 无效要附件话, 凭证无效话 };
+export { 需附件的无效原因, 要附件佐证, 无效要附件话, 凭证无效话 };
 
 /** 这位客户最近一条沟通（没删、不算任务提醒和系统同号留痕、不算未来时间，按发生时间倒序第一条）有没有附件 */
 export async function 最近沟通有附件(customerId: string, 库: Prisma.TransactionClient = prisma): Promise<boolean> {
@@ -31,12 +31,12 @@ export async function 最近沟通有附件(customerId: string, 库: Prisma.Tran
 export type 凭证选项 = { 凭证?: Record<string, string> | null; 用户: string; 项目?: string | null; /** 只读核对（存在、属这位客户、本人上传、未用），不占用；调用方在自己的事务里抢到这一步之后再 挂无效凭证 */ 只核?: boolean };
 
 /**
- * 选的原因是这一项时，逐个客户核：最近沟通带附件，或给了本人刚传的凭证；有一个不过就回那句提示，都过或原因不是这一项回 null。
+ * 选的原因是这一项（或手打了同一个意思，要附件佐证）时，逐个客户核：最近沟通带附件，或给了本人刚传的凭证；有一个不过就回那句提示，都过或原因不是这一项回 null。
  * 给了凭证就一定核、核过一定挂上（条件更新抢占，一份只能挂一次），哪怕最近沟通也带附件；凭证不对一律拒，不悄悄忽略。
  * 库传事务时挂凭证跟着事务走（后面失败一起回滚）
  */
 export async function 核无效原因附件(原因值: string | null | undefined, customerIds: readonly string[], 库: Prisma.TransactionClient = prisma, 选?: 凭证选项): Promise<string | null> {
-  if (原因值 !== 需附件的无效原因) return null;
+  if (!要附件佐证(原因值)) return null;
   const 们 = [...new Set(customerIds)];
   const 给的 = 选?.凭证 ?? {};
   // 给了不属于这批客户的凭证：当伪造
@@ -66,17 +66,17 @@ export async function 挂无效凭证(库: Prisma.TransactionClient, 凭证id: s
   return r.count === 1;
 }
 
-export type 无效凭证 = { id: string; attachmentId: string; name: string; mime: string; reason: string | null; createdAt: Date; createdById: string; projectId: string | null };
+export type 无效凭证 = { id: string; attachmentId: string; name: string; mime: string; reason: string | null; createdAt: Date; createdById: string; projectId: string | null; customerId: string };
 
 /** 这位客户（或这个项目）上已经挂上无效记录的凭证，新的在前。客户详情、项目详情显示无效原因处用（调用方先核过能看这位客户） */
-export async function 列无效凭证(where: { customerId?: string; projectId?: string }, 库: Prisma.TransactionClient = prisma): Promise<无效凭证[]> {
+export async function 列无效凭证(where: { customerId?: string; projectId?: string | Prisma.StringFilter }, 库: Prisma.TransactionClient = prisma): Promise<无效凭证[]> {
   const 行们 = await 库.entInvalidProof.findMany({ where: { ...where, usedAt: { not: null } }, orderBy: { usedAt: "desc" } });
   if (!行们.length) return [];
   const 件们 = await 库.attachment.findMany({ where: { id: { in: 行们.map((r) => r.attachmentId) } }, select: { id: true, name: true, mime: true } });
   const 件 = new Map(件们.map((a) => [a.id, a]));
   return 行们.flatMap((r) => {
     const a = 件.get(r.attachmentId);
-    return a ? [{ id: r.id, attachmentId: r.attachmentId, name: a.name, mime: a.mime, reason: r.reason, createdAt: r.createdAt, createdById: r.createdById, projectId: r.projectId }] : [];
+    return a ? [{ id: r.id, attachmentId: r.attachmentId, name: a.name, mime: a.mime, reason: r.reason, createdAt: r.createdAt, createdById: r.createdById, projectId: r.projectId, customerId: r.customerId }] : [];
   });
 }
 

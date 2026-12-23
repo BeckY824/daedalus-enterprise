@@ -24,7 +24,7 @@ import { Button, Checkbox, Modal } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import ReasonChips, { 原因成句, 原因缺话, 原因选齐, type 原因设定 } from "@/components/ReasonChips";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
-import { 凭证无效话 } from "@/lib/enterprise/invalid-attach-texts";
+import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
 
 export type 后果条 = {
@@ -114,7 +114,7 @@ export default function ConsequenceDialog({
 
   const 原因值 = 原因 ? 原因成句(原因, 选, 写) : undefined;
   const 原因齐 = !原因 || 原因选齐(原因, 选, 写);
-  const 要凭证 = !!凭证 && 选 === 凭证.当原因是;
+  const 要凭证 = !!凭证 && (选 === 凭证.当原因是 || 要附件佐证(原因值)); // 选「其他」手打同一个意思也要传（T-0878，服务端同一处判）
   const 能确认 = 原因齐 && (!再选 || !!再选了) && (!须知 || 勾) && !忙;
   /** 确认键为什么灰（T-0456）：和 能确认 同一组条件，正在提交不算 */
   const 灰因 = 忙 ? null : (原因 && 原因缺话(原因, 选, 写)) || (再选 && 原因缺话(再选, 再选了, "")) || (须知 && !勾 ? (typeof 须知 === "string" ? `先勾上「${须知}」` : "先勾上框里那句确认") : null);

@@ -60,7 +60,7 @@ import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, type �
 import { 清看到的 } from "@/lib/project/settle-view";
 import { 标提成已线下结清, 判待判定提成, type 判定选择 } from "@/lib/project/commission-offline";
 import { 切金额待核 } from "@/lib/project/amount-pending";
-import { 核无效原因附件, 需附件的无效原因, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
+import { 核无效原因附件, 要附件佐证, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 读必填数据, 有效沟通差of, 往前推不给, 能改节点, 上级只推, 直属才推, 只有负责人改进程, 改节点, 终止进程, 勾交付, 加角色, 改角色, 加异常类别, 改异常类别, 删项目, 交付项们, 改项目, type 编辑项目改动, 加组员, 回邀请, 申请入组, 批入组申请, 撤回入组申请, 换组员角色, 移出组员, 放回公海, 领取公海项目, 持有上限起点, 写前核上限, 整批超上限, 记项目沟通, 超时预览, 公海超时收回, 超时成员线, 超时线, 补回收起点留痕, 回收认的最近跟进, 能管项目, 能改项目下一步时间, type 交付项 } from "@/lib/project/db";
 import { 合上改动, 三态改动摘要, 负责人可推, type 规则改动 } from "@/lib/project/org-rules";
 import { 冷项目新口径开着 } from "@/lib/enterprise/cold-days";
@@ -624,17 +624,17 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
 /** 改节点。进异常状态时带上异常类别（必选）和备注（可空）；企业版点线索流失、丢单时 备注 = 原因（必填） */
 /**
  * 判无效（dt.invalid，P-界面-42）：前端交「无效原因」（字典 invalid 里点选的一项，或「其他：xxx」），服务端照公海标无效同一个 选的原因("invalid") 核
- * （停用了、不在字典里、「其他」没写的都拒），合成「无效原因：X」+ 补充说明记进节点变更的备注。没给 = 照旧只用 备注
+ * （停用了、不在字典里、「其他」没写的都拒），合成「无效原因：X」+ 补充说明记进节点变更的备注。没给 = 照旧只用 备注；线索流失时这句就是无效原因，写成「无沟通佐证」的同样要附件（T-0878）
  */
-async function 合无效原因(附: { 备注?: string | null; 无效原因?: string | null } | null | undefined): Promise<{ ok: true; 备注: string | null; 核附件原因?: string | null } | { ok: false; error: string }> {
+async function 合无效原因(附: { 备注?: string | null; 无效原因?: string | null } | null | undefined, 线索流失: () => boolean | Promise<boolean>): Promise<{ ok: true; 备注: string | null; 核附件原因?: string | null } | { ok: false; error: string }> {
   const 备注 = typeof 附?.备注 === "string" ? 附.备注 : null;
-  if (!附 || 附.无效原因 == null || 附.无效原因 === "") return { ok: true, 备注 };
+  if (!附 || 附.无效原因 == null || 附.无效原因 === "") return { ok: true, 备注, 核附件原因: 要附件佐证(备注) && (await 线索流失()) ? 备注 : null };
   const 选 = await 选的原因("invalid", 附.无效原因);
   if (!选.ok) return 选;
   if (!选.值) return { ok: true, 备注 };
   // 「销售自述客户终止、无沟通佐证」要最近一条沟通带附件（E-637）：改项目节点、终止项目进程两处共用这里
   // 附件门槛放到权限检查之后：把「要核的原因」交回去，由 改节点 的同事务钩子在能改节点之后核（没权限的人先说没权限）
-  return { ok: true, 备注: [`无效原因：${选.值}`, (备注 ?? "").trim()].filter(Boolean).join("\n"), 核附件原因: 选.值 === 需附件的无效原因 ? 选.值 : null };
+  return { ok: true, 备注: [`无效原因：${选.值}`, (备注 ?? "").trim()].filter(Boolean).join("\n"), 核附件原因: 要附件佐证(选.值) ? 选.值 : null };
 }
 
 /**
@@ -646,7 +646,7 @@ async function 先送市场复核(me: 验证谁 & Parameters<typeof recordAudit>
   if (!r) return null;
   if (!r.ok) return r;
   const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, node: true } });
-  await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: r.已结束 ? `终止进程按判无效走：项目「${p?.name ?? ""}」在 线索·${p?.node ?? ""} 判无效，线索结束（销售建的，不用别人审核）` : `终止进程改送复核：项目「${p?.name ?? ""}」在 线索·${p?.node ?? ""} 判无效，送${r.送复核 ?? "市场复核"}`, detail: { 送复核: r.送复核 ?? null, 终止进程: true, ...(await 凭证detail(附?.无效原因 === 需附件的无效原因 ? 附.无效原因 : null, 附?.凭证, me.id, projectId)) } });
+  await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: r.已结束 ? `终止进程按判无效走：项目「${p?.name ?? ""}」在 线索·${p?.node ?? ""} 判无效，线索结束（销售建的，不用别人审核）` : `终止进程改送复核：项目「${p?.name ?? ""}」在 线索·${p?.node ?? ""} 判无效，送${r.送复核 ?? "市场复核"}`, detail: { 送复核: r.送复核 ?? null, 终止进程: true, ...(await 凭证detail(要附件佐证(附?.无效原因) ? 附?.无效原因 : null, 附?.凭证, me.id, projectId)) } });
   // 和「无效」按钮（验证一步）同一条：送复核 / 终判的通知复核人，销售建的当场结束的发结果通知（同一函数按验证行判，同一步只推一遍）
   await 验证待办通知(me, projectId);
   刷新项目(projectId, p?.customerId);
@@ -684,7 +684,7 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
     if (!到 || typeof 到 !== "object") return { ok: false as const, error: "要改到哪个进程？" };
     const 送 = await 先送市场复核(me, projectId, 异常, 到.result);
     if (送) return 送;
-    const 因 = await 合无效原因(异常);
+    const 因 = await 合无效原因(异常, () => 到.result === "线索流失");
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 异 = 异常 && typeof 异常 === "object" ? { categoryId: 异常.categoryId ?? null, 备注: 因.备注 } : undefined;
     const 期望在 = 撤 && typeof 撤 === "object" && 撤.期望在 && typeof 撤.期望在 === "object" ? 撤.期望在 : null;
@@ -845,7 +845,7 @@ export async function 终止项目进程(projectId: string, 附?: { categoryId?:
     if (!(await 开着())) return 没开;
     const 送 = await 先送市场复核(me, projectId, 附, "线索流失");
     if (送) return 送;
-    const 因 = await 合无效原因(附);
+    const 因 = await 合无效原因(附, async () => (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { phase: true } }))?.phase === "线索");
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 带 = 附 && typeof 附 === "object" ? { categoryId: 附.categoryId ?? null, 备注: 因.备注 } : undefined;
     const r = await 终止进程(me, projectId, 带, 因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 附?.凭证) } : undefined);
@@ -1242,7 +1242,7 @@ export async function 线索初判Action(
   附: { invalidReason?: string | null; 凭证?: string | null; verifyNote?: string | null; 下一步时间?: string | null; 计划内容?: string | null } = {},
 ) {
   return 验证一步(projectId, (名) => `项目「${名}」线索验证：负责人判${判}${判 === "无效" ? `，无效原因：${短(附.invalidReason)}` : ""}${附.verifyNote ? `；${短(附.verifyNote)}` : ""}`,
-    (me) => 销售初判(me, projectId, 判, 附 ?? {}), 判 === "无效" && (附?.invalidReason ?? "").trim() === 需附件的无效原因 ? 附?.凭证 : undefined);
+    (me) => 销售初判(me, projectId, 判, 附 ?? {}), 判 === "无效" && 要附件佐证(附?.invalidReason) ? 附?.凭证 : undefined);
 }
 
 /** 2. 市场复核：判有效（回销售终验）/ 判无效（线索流失） */

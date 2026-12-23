@@ -15,7 +15,7 @@ import { 是导入项目 } from "@/lib/project/imported-db";
 import { 负责人候选 } from "@/lib/owners";
 import { 对象的线, 只留同线 } from "@/lib/enterprise/owner-same-line-core";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
+import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们, 审批人看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view";
 import { 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
 import { llmEnabled } from "@/lib/llm";
@@ -547,8 +547,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // E-1006 创建人代判：我是当前指定的代判人、已到 90 分钟、这步还没判才给（资格和选项全由服务端 我能代判 算；被等的人本人 我能 有值，不查）。
   // 只有验证中（暂未验证 / 有待办步）才查，免得每个项目详情多几条查询
   const 线索验证代判 = 线索验证 && !线索验证.我能 && (线索验证.待 || 线索验证.叫法 === "暂未验证") && org && 可能是代判人(org, p.creatorId, me.id, p.createdAt) ? await 我能代判(me.id, p.id) : null;
-  // 无效记录上的客户终止凭证（E-637）：客户资料给我看才给（别线公海客户的附件不给）
-  const 无效凭证们 = 企业 && 露资料 ? await 列无效凭证({ projectId: p.id }) : [];
+  // 无效记录上的客户终止凭证（E-637）：客户资料给我看才给（别线公海客户的附件不给）；看不到客户资料的审批人（建线索的渠道运营）只多给这一样
+  const 无效凭证们 = 企业 ? await 列无效凭证({ projectId: p.id }).then((们) => (露资料 ? 看得到的凭证们(me, 们) : 审批人看得到的凭证们(me, 们))) : [];
   // 线索验证面板的「判定依据」照组织规则里「线索验证」节点配的必填写（员工反馈 #7；和 有效沟通差 同一份配置）
   const 线索验证必填 = 线索验证 ? 节点必填(规则, 有效线索节点) : [];
   // 企业版项目画像、项目附件（P11）：画像和附件是客户那边的资料，公海里同事客户的项目没领之前不给（同 联系人附件）。
@@ -638,7 +638,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 在公海里 ownerName 给原负责人（界面写「原负责人 X」），企业版库里负责人已经清空，从留痕取；没这个人就是空串，界面写「暂无」
     ownerId: p.ownerId, ownerName: (公海 ? 叫(上一任) : 叫(p.ownerId)) ?? "", historyOwners: 历史负责人.map((x) => 叫(x)!), creatorName: 人名显示(p.creatorId, 名, { 创建人: true, 不在: "已不在的成员" }), createdAt: p.createdAt.toISOString(),
     phase: 现.phase, node: 现.node, result: 现.result, exceptionReason: 码(p.exceptionReason), exceptionCategory: p.exceptionCategory?.name ?? null,
-    pooled: 公海, 我是负责人: p.ownerId === me.id, 企业版: 企业, ...(只看的人(org, me.id) ? { 改不了话: 只看某人要改话 } : {}), ...(隔级遮 ? { 沟通被遮: true } : {}), 出口叫法: 企业 ? 规则.阶段.出口叫法 : {}, 有效沟通差, ...(线索验证缺沟通 ? { 线索验证缺沟通 } : {}), 来源线索, ...(线索验证 ? { 线索验证, 线索验证必填, ...(线索验证代判 ? { 线索验证代判 } : {}) } : {}), ...(企业 && 露 && 无效凭证们.length ? { 无效凭证: 附件名公海码(无效凭证们, !!p.customer.pool).map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}),
+    pooled: 公海, 我是负责人: p.ownerId === me.id, 企业版: 企业, ...(只看的人(org, me.id) ? { 改不了话: 只看某人要改话 } : {}), ...(隔级遮 ? { 沟通被遮: true } : {}), 出口叫法: 企业 ? 规则.阶段.出口叫法 : {}, 有效沟通差, ...(线索验证缺沟通 ? { 线索验证缺沟通 } : {}), 来源线索, ...(线索验证 ? { 线索验证, 线索验证必填, ...(线索验证代判 ? { 线索验证代判 } : {}) } : {}), ...(无效凭证们.length ? { 无效凭证: 附件名公海码(无效凭证们, !!p.customer.pool).map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}),
     原因选项: { 回收: 回收原因们, 无效: 无效原因们, 丢单: 丢单原因们 },
     // 培育计划、无效原因字数上限（M-节点-03）：组织规则里管理员设的，没设 = null = 不限
     ...(企业 ? { 字数上限: { 培育计划: 规则.阶段.培育计划上限, 无效原因: 规则.阶段.无效原因上限 } } : {}),

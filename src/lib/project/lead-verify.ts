@@ -15,7 +15,7 @@
 import { 额度话 } from "@/lib/enterprise/release-cap";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
-import { 看全部 } from "../team-scope";
+import { 看全部 } from "../team-scope"; import { 分段查 } from "../sql-chunk";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 管理员类别们of, 能市场复核, 市场复核要读的, type 复核看的项目, type 组织 } from "@/lib/enterprise/org";
@@ -25,9 +25,9 @@ import { 是仅记录用 } from "./system-created";
 import { 系统 } from "./timeout";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 可选项, 选的原因 } from "@/lib/enterprise/dict";
-import { 核无效原因附件, 挂无效凭证, 凭证无效话, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-gate";
-import { 占过名额 } from "@/lib/enterprise/lead-assign";
+import { 可选项, 选的原因 } from "@/lib/enterprise/dict"; import { 挡字段 } from "@/lib/enterprise/field-perm";
+import { 核无效原因附件, 挂无效凭证, 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-gate";
+import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view"; import { 占过名额 } from "@/lib/enterprise/lead-assign";
 import { 记补位 } from "@/lib/enterprise/invalid-makeup";
 import { 改项目节点 } from "./node-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -233,7 +233,7 @@ async function 凭证抢失败转话(fn: () => Promise<结果>): Promise<结果>
 }
 
 function 凭证id字段(原因: string, 凭证: unknown): { 凭证id?: string } {
-  return 原因 === 需附件的无效原因 && typeof 凭证 === "string" && 凭证 ? { 凭证id: 凭证 } : {};
+  return 要附件佐证(原因) && typeof 凭证 === "string" && 凭证 ? { 凭证id: 凭证 } : {};
 }
 
 function 选项(客户: string, 凭证: unknown, 用户: string, 项目: string) {
@@ -296,6 +296,10 @@ export async function 销售初判(
     if (!r.ok) return r;
     return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: null, verdict: "暂未判定", pending: null }, { step: "销售初判", verdict: "还需培育", note: 说明 || 字(附.计划内容, 说明上限), userId: me.id });
   }
+  // 判无效 = 把线索结局改成流失（当场结束或送复核）：和 改节点 同一格字段权限「商机阶段」（T-0870）。页面终止、判无效、首页 AI 都落到这里；
+  // 判有效 / 还需培育 经 改节点 自己查；市场复核、终判是审批，代判是替人判，不查这一格
+  const 挡 = await 挡字段(me.id, ["商机阶段"]);
+  if (挡) return { ok: false, error: 挡 };
   const 原因 = await 核无效原因(附.invalidReason, p.customerId, 附.凭证, me.id, p.id);
   if (!原因.ok) return 原因;
   const 挂: 待挂凭证 = 原因.凭证id ? { 凭证id: 原因.凭证id, 客户: p.customerId, 用户: me.id, 项目: p.id, 原因: 原因.值 } : undefined;
@@ -532,13 +536,27 @@ export type 待复核项 = {
   无效原因: string | null; 初判说明: string | null; 复核说明: string | null; 异议说明: string | null; 更新于: Date;
   /** 点了去哪：项目页会跳去的最终地址（lib/project/customer-detail-direct.ts 项目链接们，跳转优化 PR-A）；没给 = /projects/<id>，项目页自己判 */
   项目去?: string;
+  /** 复核两步：我看得到的客户终止凭证（复核人多半进不了客户页、项目页，T-0876）；没有不带 */
+  无效凭证?: { attachmentId: string; name: string }[];
 };
+
+/**
+ * 首页 AI 要不要给停在潜客培育的线索出复核卡（F-079，T-0870）：和项目页同一规则，正等着我判的才出（null）；没在等的、不归我判的不出，回一句去哪做
+ */
+export function 潜客不出卡话(项目: string, 验: Pick<线索验证, "待" | "我能"> | null): string | null {
+  if (!验?.待) return `「${项目}」在「潜客培育」，现在没有等着判的一步：要判无效，请到项目详情判，或用终止这条线索的建议卡`;
+  return 验.我能 ? null : `「${项目}」在等「${步叫法[验.待] ?? 验.待}」，这一步不归你判`;
+}
+
+/** 这几条线索里有等着判的一步的（只传本人看得到的项目 id）：首页 AI 先用它筛潜客培育的，没在等的不逐条读验证 */
+export const 有等着判的 = async (ids: string[]): Promise<Set<string>> =>
+  new Set((await 分段查(ids, (段) => prisma.entLeadVerify.findMany({ where: { projectId: { in: 段 }, pending: { not: null } }, select: { projectId: true } }))).map((v) => v.projectId));
 
 /** 列表顶上的「待复核的线索」：我能拍板的那几条（市场复核、总管理终判，以及我负责的销售终验、销售认领）。不是企业版空 */
 export async function 待我复核的(me: 谁): Promise<待复核项[]> {
   if (!企业版()) return [];
-  // 项目去在 看全部 外面算：看不看得到客户要按本人的范围判（同项目页那条跳转）
-  return 补项目去(me, await 看全部(async () => {
+  // 凭证、项目去在 看全部 外面算：看不看得到客户要按本人的范围判（同附件地址、同项目页那条跳转）
+  return 补项目去(me, await 待复核带凭证(me, await 看全部(async () => {
     const [行, org] = await Promise.all([
       prisma.entLeadVerify.findMany({
         where: { pending: { not: null }, project: { phase: "线索", OR: [有效线索节点, ...同名们("潜客培育")].map((node) => ({ node })), result: null, pooledAt: null } },
@@ -562,7 +580,7 @@ export async function 待我复核的(me: 谁): Promise<待复核项[]> {
       });
     }
     return 出;
-  }), (r) => r.projectId);
+  })), (r) => r.projectId);
 }
 
 export type 验证结果叫法 = "暂未验证" | "初验无效" | "复核有效" | "终验无效" | "有效线索" | "无效线索";
