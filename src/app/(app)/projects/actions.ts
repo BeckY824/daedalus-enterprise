@@ -624,11 +624,10 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
 /** 改节点。进异常状态时带上异常类别（必选）和备注（可空）；企业版点线索流失、丢单时 备注 = 原因（必填） */
 /**
  * 判无效（dt.invalid，P-界面-42）：前端交「无效原因」（字典 invalid 里点选的一项，或「其他：xxx」），服务端照公海标无效同一个 选的原因("invalid") 核
- * （停用了、不在字典里、「其他」没写的都拒），合成「无效原因：X」+ 补充说明记进节点变更的备注。没给 = 照旧只用 备注
+ * （停用了、不在字典里、「其他」没写的都拒），合成「无效原因：X」+ 补充说明记进节点变更的备注。没给 = 照旧只用 备注；线索流失时这句就是无效原因，写成「无沟通佐证」的同样要附件（T-0878）
  */
 async function 合无效原因(附: { 备注?: string | null; 无效原因?: string | null } | null | undefined, 线索流失: () => boolean | Promise<boolean>): Promise<{ ok: true; 备注: string | null; 核附件原因?: string | null } | { ok: false; error: string }> {
   const 备注 = typeof 附?.备注 === "string" ? 附.备注 : null;
-  // 没点选原因、只写了一句的（首页 AI 卡）：线索流失时这句就是无效原因，写成「无沟通佐证」的同样要附件（T-0878）
   if (!附 || 附.无效原因 == null || 附.无效原因 === "") return { ok: true, 备注, 核附件原因: 要附件佐证(备注) && (await 线索流失()) ? 备注 : null };
   const 选 = await 选的原因("invalid", 附.无效原因);
   if (!选.ok) return 选;

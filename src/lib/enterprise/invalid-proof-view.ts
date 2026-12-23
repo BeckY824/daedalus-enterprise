@@ -7,6 +7,7 @@
  */
 import { defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 仅创建或市管 } from "./market-built-scope";
@@ -21,7 +22,7 @@ async function 我审的(我: string, projectIds: string[]): Promise<Set<string>
   if (!projectIds.length) return new Set();
   const [等, 痕] = await Promise.all([
     读组织().then((org) => 等我复核的(我, org, projectIds)),
-    看全部(() => defaultClient.entLeadVerifyLog.findMany({ where: { projectId: { in: projectIds }, userId: 我, step: { in: ["市场复核", "总管理终判"] } }, select: { projectId: true } })),
+    看全部(() => 分段查(projectIds, (段) => defaultClient.entLeadVerifyLog.findMany({ where: { projectId: { in: 段 }, userId: 我, step: { in: ["市场复核", "总管理终判"] } }, select: { projectId: true } }))),
   ]);
   return new Set([...等, ...痕.map((x) => x.projectId)]);
 }
