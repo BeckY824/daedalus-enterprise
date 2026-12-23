@@ -886,7 +886,7 @@ model AuditLog {
   @@index([at])
   @@index([entity, entityId])
   @@index([userId])
-  // 导出记录、本月 AI 用量用两条部分索引（AuditLog_export_at_idx / AuditLog_ai_use_at_idx，见迁移 20261214000000）：schema 写不出部分索引，这里不列
+  // 导出记录、本月 AI 用量用两条部分索引（AuditLog_export_at_idx / AuditLog_ai_use_at_idx，见迁移 20261214000000），恢复有效用一条（AuditLog_pool_restore_at_idx，20261223165000）：schema 写不出部分索引，这里不列
 }
 
 /// 系统设置（键值）。AI 接入、业务术语等在界面里改的配置都放这里，

@@ -17,9 +17,10 @@ import { 本月已分, 配额of, 满了, 月份 } from "@/lib/enterprise/lead-as
 export async function 恢复过要计数(db: Pick<Prisma.TransactionClient, "customerPool" | "auditLog">, customerId: string): Promise<boolean> {
   const 池 = await db.customerPool.findUnique({ where: { customerId }, select: { at: true } });
   if (!池) return false;
+  // 不写 entity: "Customer"（这种动作只有客户行）：写了 SQLite 就改走 entity 索引、翻全部客户日志，不走 AuditLog_pool_restore_at_idx（T-0969）
   const n = await db.auditLog.count({
     where: {
-      action: "pool-restore", entity: "Customer", at: { gte: 池.at },
+      action: "pool-restore", at: { gte: 池.at },
       OR: [{ entityId: customerId }, { detail: { contains: customerId } }],
     },
   });
