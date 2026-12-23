@@ -30,6 +30,8 @@ vi.mock("@/lib/prisma", async () => {
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+const 盘 = vi.hoisted(() => ({ 剩: null as number | null }));
+vi.mock("@/lib/enterprise/coach-rec-store", async (原) => ({ ...(await 原<object>()), 磁盘剩字节: async () => 盘.剩 }));
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -45,12 +47,13 @@ import { 录音根, 录音目录 } from "@/lib/enterprise/coach-rec-store";
 const 有ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0 && spawnSync("ffprobe", ["-version"]).status === 0;
 const 天 = 86_400_000;
 const 定钟 = 20_000 * 天;
+const 半小时 = 30 * 60_000;
 const 人 = { id: "fs_a", name: "甲", email: "a@x.com", role: "SALES" };
 const 音 = (名: string) => path.join(临时.dir, 名);
 let 项目 = "";
 
 async function 一条(purpose: "点评" | "沟通" = "沟通", x: Record<string, unknown> = {}, 声 = "大.m4a") {
-  const r = await raw.entCoachRecording.create({ data: { projectId: 项目, authorId: 人.id, sourceKind: "上传", status: "待确认", purpose, format: "m4a", segCount: 1, chunks: 1, sampleRate: 48000, durationMs: 20_000, transcript: "(00:01) 编造的话", endedAt: new Date(定钟), ...x } });
+  const r = await raw.entCoachRecording.create({ data: { projectId: 项目, authorId: 人.id, sourceKind: "上传", status: "待确认", purpose, format: "m4a", segCount: 1, chunks: 1, sampleRate: 48000, durationMs: 20_000, transcript: "(00:01) 编造的话", endedAt: new Date(定钟 - 半小时), ...x } });
   const dir = 录音目录(r);
   fs.mkdirSync(dir, { recursive: true });
   fs.copyFileSync(音(声), path.join(dir, "asr.m4a"));
@@ -82,7 +85,7 @@ beforeEach(async () => {
   项目 = (await raw.project.create({ data: { name: "编造项目", customerId: c.id, ownerId: 人.id, creatorId: 人.id, bizLine: "外贸", phase: "线索", node: "线索验证" } })).id;
   for (const key of [录音点评开关键, 沟通录音开关键]) await raw.setting.create({ data: { key, value: "true" } });
   fs.rmSync(录音根(), { recursive: true, force: true });
-  invalidateSettingsCache(); 忘掉企业版范围(); 清转写内存(); 清压缩内存(); 登录.user = 人;
+  invalidateSettingsCache(); 忘掉企业版范围(); 清转写内存(); 清压缩内存(); 登录.user = 人; 盘.剩 = 50 * 1024 ** 3;
 });
 afterEach(() => { vi.restoreAllMocks(); delete process.env.FFMPEG_PATH; 清自检缓存(); });
 afterAll(async () => { vi.useRealTimers(); delete process.env.CRM_ENTERPRISE; delete process.env.CRM_DATA_DIR; 忘掉企业版范围(); await raw.$disconnect(); fs.rmSync(临时.dir, { recursive: true, force: true }); });
@@ -168,6 +171,41 @@ describe.skipIf(!有ffmpeg)("沟通录音压小", () => {
     expect(坏).toHaveBeenCalledTimes(最多压几次);
     expect([await 指(id), 件(dir)]).toEqual(["asr.m4a", ["asr-s.json", "asr.m4a"]]);
     expect(await 取原声(人 as never, id)).toMatchObject({ ok: true });
+  });
+
+  it("磁盘不够：不压、留原件、不算试过一次；腾出来了照压；读不到剩余照压", async () => {
+    const { id, dir } = await 一条();
+    const 压 = 假压();
+    盘.剩 = 3 * 1024 ** 3; // 压完就低于 3GB
+    for (let i = 0; i <= 最多压几次; i++) { 清压缩内存(); expect(await 一轮(压)).toBe("没成"); }
+    expect(压).not.toHaveBeenCalled();
+    expect([await 指(id), 件(dir)]).toEqual(["asr.m4a", ["asr.m4a"]]);
+    盘.剩 = 4 * 1024 ** 3;
+    expect(await 一轮(压, 定钟 + 11 * 60_000)).toBe("压好");
+    盘.剩 = null;
+    await 一条();
+    expect(await 一轮(压)).toBe("压好");
+  });
+
+  it("磁盘写满：不算试过一次，几回都不会把它判成不再压", async () => {
+    const { id, dir } = await 一条();
+    const 满 = vi.fn<压法>(async (_源, 出) => { fs.writeFileSync(出, "半截"); throw Object.assign(new Error("写满了"), { code: "ENOSPC" }); });
+    for (let i = 0; i <= 最多压几次; i++) { 清压缩内存(); expect(await 一轮(满)).toBe("没成"); }
+    expect(满).toHaveBeenCalledTimes(最多压几次 + 1);
+    expect([await 指(id), fs.existsSync(path.join(dir, "asr-s.part"))]).toEqual(["asr.m4a", false]);
+    清压缩内存();
+    expect(await 一轮(假压())).toBe("压好");
+  });
+
+  it("整理好、保存都满 30 分钟才换文件，正在试听的不碰", async () => {
+    for (const x of [{ status: "待确认" }, { status: "已发出", followUpId: "fs_f2" }]) {
+      const { id } = await 一条("沟通", { ...x, endedAt: new Date(定钟) });
+      const 压 = 假压();
+      expect(await 一轮(压, 定钟 + 半小时 - 1000)).toBe("没活");
+      expect(压).not.toHaveBeenCalled();
+      expect(await 指(id)).toBe("asr.m4a");
+      expect(await 一轮(压, 定钟 + 半小时)).toBe("压好");
+    }
   });
 
   it("没有 ffmpeg：什么都不动，照常能听", async () => {

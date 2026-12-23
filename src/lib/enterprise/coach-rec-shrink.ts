@@ -8,6 +8,7 @@
  *   asr-s.json  记账 {源, 次, 定}：源 = 原件的名字、大小、改动时刻；次 = 试过几次（开压前先记，压到一半进程死了也算一次）；定 = 不用再压
  * 顺序：压 → 验 → 落盘改名 → 库里 audioPath 按「旧值没变、不在转写中、没删」换过去 → 换到了才删原件。断在哪一步，下一轮都接得上：
  *   改了名没换库 → 直接接着换，不重压；换了库没删原件 → 只留规整件（清理一轮）删；原件删了但库退回旧值（断电）→ 认压好的那份
+ * 磁盘不够不压：压好的最大和原件一样大，写完会让磁盘剩不到 3GB 就留着原件，过 10 分钟再看；压到一半写满了也一样，都不算试过一次。读不出剩多少照压
  * 以删为准：不建目录；收尾总重读一遍库，行没了 / 删了 / 声音到期了就把目录再删一遍
  */
 import { execFile } from "node:child_process";
@@ -19,8 +20,8 @@ import { defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { 探, 读时长, ffmpeg自检 } from "./asr/ffmpeg";
 import { 开着的用途 } from "./coach-rec-db";
-import { 用途条件 } from "./coach-rec";
-import { 录音根, 录音目录, 认录音文件, 删录音文件, 写盘同步目录, 压缩件名 } from "./coach-rec-store";
+import { 用途条件, 磁盘至少剩字节 } from "./coach-rec";
+import { 录音根, 录音目录, 认录音文件, 删录音文件, 写盘同步目录, 磁盘剩字节, 压缩件名 } from "./coach-rec-store";
 
 const 半截名 = "asr-s.part";
 const 记账名 = "asr-s.json";
@@ -31,6 +32,8 @@ export const 最多压几次 = 3;
 const 时长差毫秒 = 1000;
 const 出错等毫秒 = 10 * 60_000;
 const 没活等毫秒 = 60_000;
+/** 整理好（草稿）、保存（已保存的）以后先放这么久再换文件：这时候最可能正在试听，换了会断。两种时刻都记在 endedAt */
+const 放多久才压毫秒 = 30 * 60_000;
 const 压超时毫秒 = 30 * 60_000;
 /** 还没转写成、或者正在转写的不碰 */
 const 不压的状态 = ["上传中", "待提交", "转写中", "已放弃"];
@@ -59,7 +62,7 @@ const 真压: 压法 = (源, 出, 采样率, 停) => new Promise((ok, 不) => {
   const 子 = execFile(process.env.FFMPEG_PATH?.trim() || "ffmpeg",
     ["-hide_banner", "-nostdin", "-y", "-threads", "1", "-i", 源, "-vn", "-map_metadata", "-1", "-ac", "1", "-ar", String(采样率), "-c:a", "aac", "-b:a", 编码码率, "-f", "mp4", "-movflags", "+faststart", 出],
     { timeout: 压超时毫秒, maxBuffer: 16 * 1024 * 1024, windowsHide: true, signal: 停 },
-    (e, _出, 错) => (e ? 不(new Error(`ffmpeg 出错：${String(错 || e.message).split("\n").filter(Boolean).slice(-2).join(" / ").slice(0, 200)}`)) : ok()));
+    (e, _出, 错) => (e ? 不(Object.assign(new Error(`ffmpeg 出错：${String(错 || e.message).split("\n").filter(Boolean).slice(-2).join(" / ").slice(0, 200)}`), /No space left on device/i.test(String(错)) ? { code: "ENOSPC" } : {})) : ok()));
   try {
     if (子.pid) os.setPriority(子.pid, 19); // 最低优先级：别人要处理器时先给别人
   } catch { /* 调不了就照常跑 */ }
@@ -120,6 +123,11 @@ async function 压一条(r: 行, 压: 压法, 停: AbortSignal, 现在: number):
     await 删(新);
   }
   if (账.定 || 账.次 >= 最多压几次) return 完("不用压");
+  const 剩 = await 磁盘剩字节();
+  if (剩 !== null && 剩 - 旧况.size < 磁盘至少剩字节) {
+    存.等到.set(r.id, 现在 + 出错等毫秒);
+    return "没成";
+  }
   const 次 = 账.次;
   await 记({ 次: 次 + 1 });
   try {
@@ -151,6 +159,7 @@ async function 压一条(r: 行, 压: 压法, 停: AbortSignal, 现在: number):
       return "停下";
     }
     存.等到.set(r.id, 现在 + 出错等毫秒);
+    if ((e as NodeJS.ErrnoException).code === "ENOSPC") await 记({ 次 }).catch(() => {}); // 磁盘写满不怪这条录音，不算一次
     console.warn(`[录音压缩] ${r.id} 第 ${次 + 1} 次没压成，留原件：${e instanceof Error ? e.message.slice(0, 200) : e}`);
     return "没成";
   }
@@ -169,7 +178,7 @@ export async function 压缩一轮(opt: { 现在?: number; 压?: 压法 } = {}):
     if (忙) return "让路";
     const 现在 = opt.现在 ?? Date.now();
     const 们 = await defaultClient.entCoachRecording.findMany({
-      where: { purpose: "沟通", deletedAt: null, audioPurgedAt: null, transcript: { not: null }, status: { notIn: 不压的状态 }, audioPath: { contains: "asr." } },
+      where: { purpose: "沟通", deletedAt: null, audioPurgedAt: null, transcript: { not: null }, status: { notIn: 不压的状态 }, audioPath: { contains: "asr." }, endedAt: { lte: new Date(现在 - 放多久才压毫秒) } },
       orderBy: { createdAt: "asc" },
       select: { id: true, createdAt: true, audioPath: true },
     });

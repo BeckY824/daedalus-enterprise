@@ -1,5 +1,5 @@
 /**
- * 沟通录音单 2d（T-0519）：沟通录音的空间上限（跟保留天数走）、到上限或磁盘不够不让新录、和点评的 5GB 分开算、80% 给系统管理员一条铃铛。
+ * 沟通录音单 2d（T-0519）：沟通录音的空间上限（跟保留天数走）、到上限或磁盘不够不让新录、和点评的 5GB 分开算、80% 和磁盘剩不到 6.5GB 各给系统管理员一条铃铛。
  * 用拷出来的一份库、单连接；用量、磁盘、时钟都是注入的。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
@@ -33,10 +33,10 @@ vi.mock("@/lib/enterprise/asr/channel", async (原) => ({ ...(await 原<object>(
 vi.mock("@/lib/enterprise/asr/ffmpeg", async (原) => ({ ...(await 原<object>()), ffmpeg自检: async () => ({ ok: true, 版本: "假" }) }));
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
 
-const 盘 = vi.hoisted(() => ({ 总: 0, 每条: new Map<string, number>(), 剩: 0 as number | null }));
+const 盘 = vi.hoisted(() => ({ 总: 0, 每条: new Map<string, number>(), 剩: 0 as number | null, 真量: false, 量过: 0 }));
 vi.mock("@/lib/enterprise/coach-rec-store", async (原) => {
   const 真 = await 原<typeof import("@/lib/enterprise/coach-rec-store")>();
-  return { ...真, 磁盘剩字节: async () => 盘.剩, 目录字节: async (d: string) => (d === 真.录音根() ? 盘.总 : 盘.每条.get(path.basename(d)) ?? 0) };
+  return { ...真, 磁盘剩字节: async () => 盘.剩, 目录字节: async (d: string) => (盘.量过++, 盘.真量 ? 真.目录字节(d) : d === 真.录音根() ? 盘.总 : 盘.每条.get(path.basename(d)) ?? 0) };
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
@@ -45,6 +45,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota } from "@/lib/ai-quota";
 import { 录音点评开关键, 开始录音, 接着录, 收一片, 读存储情况, 忘掉存储情况 } from "@/lib/enterprise/coach-rec-db";
 import { 存储满了话 } from "@/lib/enterprise/coach-rec";
+import { 不让新录话 } from "@/lib/enterprise/coach-rec-storage";
 import { 沟通录音开关键 } from "@/lib/enterprise/follow-rec";
 import { 沟通音频保留天键 } from "@/lib/enterprise/follow-rec-keep";
 import { 贴纪要整理 } from "@/lib/enterprise/follow-rec-paste";
@@ -96,7 +97,7 @@ beforeEach(async () => {
   fs.rmSync(录音根(), { recursive: true, force: true });
   await 设(录音点评开关键, "true");
   await 设(沟通录音开关键, "true");
-  盘.总 = 0; 盘.每条.clear(); 盘.剩 = 50 * GB;
+  盘.总 = 0; 盘.每条.clear(); 盘.剩 = 50 * GB; 盘.真量 = false;
   忘掉存储情况(); 忘掉企业版范围(); resetAiQuota();
   模型.值 = { 可总结: true, 谈了什么: "展厅八十平", 客户要什么: "先看案例", 客户的顾虑: "", 我方答应了什么: "明天发案例", 下一步: null };
   登录.user = 甲;
@@ -152,6 +153,32 @@ describe("不让新录", () => {
     expect(r).toMatchObject({ ok: false, 状态: 409 });
     if (!r.ok) expect(r.error).toContain("100MB");
     expect((await 传(50 * MB)).ok).toBe(true);
+  });
+
+  it("传一半放着不动满 1 小时：报的大小不再占名额；刚动过的照占", async () => {
+    for (const _ of [1, 2, 3, 4, 5]) expect((await 传(200 * MB)).ok).toBe(true);
+    await raw.entCoachRecording.updateMany({ data: { updatedAt: new Date(定钟) } }); // 库自己填的是真时钟，这里换成注入的
+    const 别人 = async () => (await 不让新录话("沟通", 100 * MB)) === null;
+    expect(await 别人()).toBe(false);
+    vi.setSystemTime(定钟 + 60 * 60_000 - 1000); 忘掉存储情况();
+    expect(await 别人()).toBe(false);
+    vi.setSystemTime(定钟 + 60 * 60_000 + 1000); 忘掉存储情况();
+    expect(await 别人()).toBe(true);
+  });
+
+  it("收片只看磁盘剩余，不去量目录；磁盘剩余读不出记一条日志，不刷屏", async () => {
+    const 开 = await 录("沟通", { 令牌: "tok_running_0002" });
+    if (!开.ok) throw new Error(开.error);
+    const 警 = vi.spyOn(console, "warn").mockImplementation(() => {});
+    盘.剩 = null; 忘掉存储情况(); 盘.量过 = 0;
+    const 片 = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, ...new Array(60).fill(0)]);
+    for (const n of [0, 1]) expect((await 收一片(甲, 开.录音.id, 1, n, new Blob([片]).stream(), 片.length, "tok_running_0002")).ok).toBe(true);
+    expect(盘.量过).toBe(0);
+    await 读存储情况(true);
+    expect(警.mock.calls.filter((x) => String(x[0]).includes("磁盘"))).toHaveLength(1);
+    警.mockRestore();
+    盘.剩 = 0.9 * GB; 忘掉存储情况();
+    expect((await 收一片(甲, 开.录音.id, 1, 2, new Blob([片]).stream(), 片.length, "tok_running_0002")).ok).toBe(false);
   });
 
   it("正在录的不掐断：录着录着到了上限、磁盘剩 5GB，片照收、同号重试照回", async () => {
@@ -210,5 +237,66 @@ describe("80% 铃铛", () => {
     await 一条("点评", 4 * GB);
     await 清理一轮({ 现在: 定钟 });
     expect(await 铃()).toHaveLength(0);
+  });
+});
+
+describe("磁盘剩不到 6.5GB 的铃铛", () => {
+  const 剩 = async (n: number | null, 现在 = 定钟) => { 盘.剩 = n; 忘掉存储情况(); await 清理一轮({ 现在 }); };
+
+  it("刚好 6.5GB 不发，再少就只给系统管理员一条；一直低着、读不到都不再发；回到线上再跌才有第二条", async () => {
+    await 剩(6.5 * GB);
+    expect(await 铃()).toHaveLength(0);
+    await 剩(6.4 * GB);
+    await 剩(5 * GB, 定钟 + 天);
+    const 一 = await 铃();
+    expect(一.map((x) => x.userId)).toEqual([老板.id]);
+    expect(一[0].title).toContain("磁盘");
+    expect(一[0].body).toContain("低于 6GB 后");
+    await 剩(null); // 读不到不当成回到线上
+    await 剩(6.4 * GB);
+    expect(await 铃()).toHaveLength(1);
+    await 剩(7 * GB);
+    expect(await 铃()).toHaveLength(1);
+    await 剩(5.9 * GB);
+    await 剩(5.9 * GB);
+    const 二 = await 铃();
+    expect(二).toHaveLength(2);
+    expect(二.some((x) => x.body?.includes("已经低于 6GB"))).toBe(true);
+  });
+
+  it("读不到剩余：不发，也不拦新录", async () => {
+    await 剩(null);
+    expect((await 录("沟通")).ok).toBe(true);
+    expect(await 铃()).toHaveLength(0);
+  });
+
+  it("沟通开关关着：清理、点评开录都不发；打开以后才发", async () => {
+    await 设(沟通录音开关键, "false");
+    await 剩(5 * GB);
+    expect((await 录("沟通")).ok).toBe(false);
+    expect((await 录("点评")).ok).toBe(true);
+    expect(await 铃()).toHaveLength(0);
+    await 设(沟通录音开关键, "true");
+    await 剩(5 * GB);
+    expect(await 铃()).toHaveLength(1);
+  });
+
+  it("几处同时算到只有一条；和 80% 那条各算各的", async () => {
+    盘.剩 = 6.2 * GB;
+    await 一条("沟通", 0.9 * GB);
+    await Promise.all([录("沟通"), 录("沟通"), 清理一轮({ 现在: 定钟 }), 清理一轮({ 现在: 定钟 })]);
+    expect((await 铃()).map((x) => x.title.includes("磁盘")).sort()).toEqual([false, true]);
+  });
+});
+
+describe("量的是目录里真有的", () => {
+  it("压小的、压到一半的、记账、切段临时件、没拼的片都算沟通的，不算到点评头上", async () => {
+    const { 件 } = await 一条("沟通", 0);
+    const dir = path.dirname(件);
+    fs.mkdirSync(path.join(dir, "seg-01"));
+    const 名们 = ["asr-s.m4a", "asr-s.part", "asr-s.json", "asr-part-001.m4a", "asr-concat.txt", "seg-01/0000.part", "seg-01/0001.part.x.tmp"];
+    for (const n of 名们) fs.writeFileSync(path.join(dir, n), Buffer.alloc(1000));
+    盘.真量 = true; 忘掉存储情况();
+    expect(await 读存储情况()).toMatchObject({ 沟通用了: fs.statSync(件).size + 1000 * 名们.length, 用了: 0 });
   });
 });

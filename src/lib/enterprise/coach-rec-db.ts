@@ -30,7 +30,7 @@ import {
   type 录音状态, type 录音来源, 是停录因, 停录因, 草稿到期给人看, 坏段话, 自动删头, 自动删话, 收片磁盘至少剩字节,
 } from "./coach-rec";
 import { 录音目录, 写片, 已收片, 删片, 删段片, 拼段, 段文件, 片段格式, 删录音文件, 读段令牌, 写段令牌, 片超限, 片读超时 } from "./coach-rec-store";
-import { 读存储情况, 不让新录话 } from "./coach-rec-storage"; export { 读存储情况, 忘掉存储情况, type 存储情况 } from "./coach-rec-storage"; // 容量闸（T-0519 拆出去）
+import { 读磁盘剩, 不让新录话 } from "./coach-rec-storage"; export { 读存储情况, 忘掉存储情况, type 存储情况 } from "./coach-rec-storage"; // 容量闸（T-0519 拆出去）
 import { 没声音话 } from "./coach-rec-sound";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { 选通道 } from "./asr/channel";
@@ -206,7 +206,7 @@ export async function 收一片(me: 人, id: unknown, 段: number, 片: number, 
   if (拼合占着(r)) return 不行(正在合成话, 409);
   if (r.sourceKind === "上传" && 段 !== 1) return 不行("传文件只有一段", 400);
   if (段 <= r.segCount) return 不行("这一段已经传完了", 409); // 补段（PR3）：已经拼好的段不能再往里传
-  const 盘 = (await 读存储情况()).剩;
+  const 盘 = await 读磁盘剩();
   if (盘 !== null && 盘 < 收片磁盘至少剩字节) return 不行("服务器磁盘快满了，这一段没存上，请联系系统管理员", 409);
   const dir = 录音目录(r);
   if (r.recToken) {
