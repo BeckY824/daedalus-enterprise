@@ -9,6 +9,8 @@ import { 项目合并验证步 } from "@/lib/enterprise/project-merge-guard";
 import { 看全部 } from "@/lib/team-scope";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 步叫法 } from "./lead-verify-words";
+import { 同名们 } from "./stage-dict";
+import { 有效线索节点 } from "./stage-gates";
 
 export const 等复核的 = ["市场复核", "总管理终判"] as const;
 
@@ -104,3 +106,6 @@ export async function 进公海清验证(tx: Pick<Prisma.TransactionClient, "ent
     await 看全部(() => tx.entLeadVerify.deleteMany({ where: { projectId: { in: 有.map((v) => v.projectId) } } }));
   }
 }
+
+/** 还在等人判的线索验证：线索阶段、没结束、没进公海。页面「待复核的线索」和 AI 查「待谁处理」共用（T-0897） */
+export const 在等判的 = () => ({ pending: { not: null }, project: { phase: "线索", OR: [有效线索节点, ...同名们("潜客培育")].map((node) => ({ node })), result: null, pooledAt: null } });

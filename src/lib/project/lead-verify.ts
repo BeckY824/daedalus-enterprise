@@ -40,7 +40,7 @@ import { 生效组织规则 } from "./org-rules-store";
 import { 原因上限 } from "./nodes";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
-import { 步叫法, 痕备注 } from "./lead-verify-words";
+import { 步叫法, 痕备注 } from "./lead-verify-words"; import { 在等判的 } from "./lead-verify-guard";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 
 export type 谁 = { id: string; role: string };
@@ -551,9 +551,6 @@ export function 潜客不出卡话(项目: string, 验: Pick<线索验证, "待"
 /** 这几条线索里有等着判的一步的（只传本人看得到的项目 id）：首页 AI 先用它筛潜客培育的，没在等的不逐条读验证 */
 export const 有等着判的 = async (ids: string[]): Promise<Set<string>> =>
   new Set((await 分段查(ids, (段) => prisma.entLeadVerify.findMany({ where: { projectId: { in: 段 }, pending: { not: null } }, select: { projectId: true } }))).map((v) => v.projectId));
-
-/** 还在等人判的线索验证：线索阶段、没结束、没进公海。页面「待复核的线索」和 AI 查「待谁处理」共用（T-0897） */
-export const 在等判的 = () => ({ pending: { not: null }, project: { phase: "线索", OR: [有效线索节点, ...同名们("潜客培育")].map((node) => ({ node })), result: null, pooledAt: null } });
 
 /** 列表顶上的「待复核的线索」：我能拍板的那几条（市场复核、总管理终判，以及我负责的销售终验、销售认领）。不是企业版空 */
 export async function 待我复核的(me: 谁): Promise<待复核项[]> {
