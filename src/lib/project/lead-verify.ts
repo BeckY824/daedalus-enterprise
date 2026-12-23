@@ -15,7 +15,7 @@
 import { 额度话 } from "@/lib/enterprise/release-cap";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
-import { 看全部 } from "../team-scope";
+import { 看全部 } from "../team-scope"; import { 分段查 } from "../sql-chunk";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 管理员类别们of, 能市场复核, 市场复核要读的, type 复核看的项目, type 组织 } from "@/lib/enterprise/org";
@@ -544,6 +544,10 @@ export function 潜客不出卡话(项目: string, 验: Pick<线索验证, "待"
   if (!验?.待) return `「${项目}」在「潜客培育」，现在没有等着判的一步：要判无效，请到项目详情判，或用终止这条线索的建议卡`;
   return 验.我能 ? null : `「${项目}」在等「${验.待}」，这一步不归你判`;
 }
+
+/** 这几条线索里有等着判的一步的（只传本人看得到的项目 id）：首页 AI 先用它筛潜客培育的，没在等的不逐条读验证 */
+export const 有等着判的 = async (ids: string[]): Promise<Set<string>> =>
+  new Set((await 分段查(ids, (段) => prisma.entLeadVerify.findMany({ where: { projectId: { in: 段 }, pending: { not: null } }, select: { projectId: true } }))).map((v) => v.projectId));
 
 /** 列表顶上的「待复核的线索」：我能拍板的那几条（市场复核、总管理终判，以及我负责的销售终验、销售认领）。不是企业版空 */
 export async function 待我复核的(me: 谁): Promise<待复核项[]> {

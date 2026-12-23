@@ -18,8 +18,8 @@ import { 本套位置, 字典of, type 阶段字典 } from "../project/nodes";
 import { 生效组织规则 } from "../project/org-rules-store";
 import { 有效线索节点 } from "../project/stage-gates";
 import { 认金额, 金额字带币 } from "../money-input";
-import { 在潜客培育, 潜客不出卡话, 读线索验证, 待我复核的 } from "../project/lead-verify";
-import { 分段查 } from "../sql-chunk"; import { 算判无效预告 } from "../project/lead-verify-terminate";
+import { 在潜客培育, 潜客不出卡话, 有等着判的, 读线索验证, 待我复核的 } from "../project/lead-verify";
+import { 算判无效预告 } from "../project/lead-verify-terminate";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
 import { buildProposal, describeProposal } from "./proposals";
@@ -381,7 +381,7 @@ export const 项目写工具: Tool[] = ([
       const 待我 = await 待我复核的(me);
       const 并 = 待我.filter((x) => !行.some((p) => p.id === x.projectId) && (x.projectId === str(a.projectId, 40) || (!!名 && x.项目.includes(名))));
       const 在验证 = (p: 项目行) => { const 位 = 本套位置(p, 典); return 位.phase === "线索" && 位.node === 有效线索节点 && !p.result && !p.pooledAt; };
-      const 等着的 = new Set((await 分段查(行.filter(在潜客培育).map((p) => p.id), (段) => prisma.entLeadVerify.findMany({ where: { projectId: { in: 段 }, pending: { not: null } }, select: { projectId: true } }))).map((v) => v.projectId));
+      const 等着的 = await 有等着判的(行.filter(在潜客培育).map((p) => p.id));
       let 潜客话 = "", 候们: { id: string; 名: string; 说明: string; 步: 验证步; 我能: boolean; 客户: { customerId: string; customerName: string } }[] = [];
       for (const p of 行.filter((x) => 在验证(x) || 在潜客培育(x))) {
         if (候们.filter((c) => c.我能).length >= 候选上限) break; const 验 = 在验证(p) || 等着的.has(p.id) ? await 读线索验证(me, { ...p, node: 本套位置(p, 典).node }) : null, 不出 = 在验证(p) ? null : 潜客不出卡话(显项目名(p), 验); if (不出) { 潜客话 ||= 不出; continue; }
