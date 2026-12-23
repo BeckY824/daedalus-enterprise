@@ -4804,6 +4804,90 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
     } finally { await page.close(); }
   }, 30_000);
 
+  /* T-1004：不经缺项小块、直接点笔。选渠道、填地址、选承接联系人的编辑器自己不抢焦点，原来点开后焦点还在页面上：打不了字、点空处和 Esc 都收不起 */
+  const 直接点笔 = async (page: import("playwright").Page, 名: string) => {
+    await page.locator(`[data-inline-field="${名}"] .proj-inline-pen`).click();
+    const 格 = page.locator(`.proj-inline-edit[data-inline-field="${名}"]`);
+    await 格.waitFor();
+    return 格;
+  };
+  const 焦点在 = (格: import("playwright").Locator) => expect.poll(() => 格.evaluate((e) => e.contains(document.activeElement)), { timeout: 1500 }).toBe(true);
+  const 交了 = (page: import("playwright").Page) => page.evaluate(() => (window as unknown as { __编辑?: [string, object][] }).__编辑 ?? []);
+  const 摆空格 = (page: import("playwright").Page, 嵌: boolean, x: object = {}) =>
+    page.evaluate(([v, e]) => (window as unknown as { __缺: (x: unknown, e: unknown) => void }).__缺(v, e), [{ ...空格们, 能改节点: false, 必填: { 配了: [], 还差: [] }, ...x }, 嵌] as const);
+  const 费用联系人 = { 结算: { 费用卡: { 字段们: [], 算式: "", 币种不同: 0, 承接联系人: { 显示: true, 当前: null, 当前有: false, 候选: [{ id: "c1", name: "联系人甲" }], 能填: true } } } };
+
+  it.each([
+    ["项目来源", false, 1440], ["项目来源", true, 1440], ["项目来源", false, 390], ["区域", false, 1440], ["区域", true, 1440], ["区域", false, 390], ["居间费承接联系人", false, 1440],
+  ] as const)("直接点笔「%s」（嵌 %s，%ipx）：焦点进格、没有蓝框，没改时点空处和 Esc 都收、不写库", async (名, 嵌, 宽) => {
+    const { page, errors } = await open(true, 宽);
+    try {
+      await 摆空格(page, 嵌, 名 === "居间费承接联系人" ? 费用联系人 : {});
+      for (const 收 of [() => 点空处(page), () => page.keyboard.press("Escape")]) {
+        const 格 = await 直接点笔(page, 名);
+        await 焦点在(格);
+        expect(await 格.evaluate((e) => [getComputedStyle(e).outlineStyle, getComputedStyle(document.activeElement!).outlineStyle])).toEqual(["none", "none"]);
+        await 收();
+        await 格.waitFor({ state: "detached" });
+      }
+      expect(await 交了(page)).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("直接点笔「项目来源」：打字就能搜、方向键能选，选中就存", async () => {
+    const { page, errors } = await open(true, 1440);
+    try {
+      await 摆空格(page, false);
+      const 格 = await 直接点笔(page, "项目来源");
+      await 焦点在(格);
+      await page.keyboard.type("测试");
+      const 项 = page.locator(".chan-picker-pop .ant-cascader-menu-item");
+      await 项.first().waitFor();
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("Enter");
+      await 格.waitFor({ state: "detached" });
+      expect(await 交了(page)).toEqual([["p1", { channelId: "ch1" }]]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it("直接点笔「区域」：打字进第一格、点下拉选项不收，改了点空处存一次", async () => {
+    const { page, errors } = await open(true, 1440);
+    try {
+      await 摆空格(page, false);
+      const 格 = await 直接点笔(page, "区域");
+      await 焦点在(格);
+      await page.keyboard.type("美国");
+      await page.locator(".ant-select-dropdown .ant-select-item-option").first().click();
+      await 格.getByLabel("市", { exact: true }).fill("测试市");
+      expect(await 交了(page)).toEqual([]);
+      await 点空处(page);
+      await 格.waitFor({ state: "detached" });
+      const 交 = await 交了(page);
+      expect(交).toHaveLength(1);
+      expect(交[0][1]).toMatchObject({ addrCountry: "美国", addrCity: "测试市" });
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it.each(["项目来源", "区域"])("触屏直接点笔「%s」：焦点放在格上，不进输入框（不弹键盘），点空处收", async (名) => {
+    const { page, errors } = await open(true, 390);
+    try {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+      expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+      await 摆空格(page, false);
+      const 格 = await 直接点笔(page, 名);
+      await expect.poll(() => 格.evaluate((e) => e === document.activeElement), { timeout: 1500 }).toBe(true);
+      expect(await 格.evaluate((e) => [getComputedStyle(e).outlineStyle, getComputedStyle(e).boxShadow])).toEqual(["none", "none"]);
+      await 点空处(page);
+      await 格.waitFor({ state: "detached" });
+      expect(await 交了(page)).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it.each([["独立项目页", false], ["嵌在客户页", true]] as const)("%s：「项目资料」卡收着，点了先展开再进那一格", async (_, 嵌) => {
     const 果 = await 逐个点(嵌, { 能改节点: false }, ["需求描述", "项目级别"], async (page) => {
       await page.getByRole("button", { name: 嵌 ? "收起项目资料" : "收起项目", exact: true }).click();
