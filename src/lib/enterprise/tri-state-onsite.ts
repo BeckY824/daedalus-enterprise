@@ -16,7 +16,7 @@
  * 历史 = 已经结束的几段（撤销、到期后又换人 / 重新打的）。旧格式（单条「当前」）读时当成只有一人的当前们，写回时改成新格式。日子都是北京日；一段 = 起（含）～ 止（不含）。
  * 算三态读它（tri-state-db.ts 收三态客户）：暂缓中 → 驻场暂缓中；已结束的段 → 驻场暂缓段们
  */
-import { randomUUID } from "node:crypto";
+import { 分段查 } from "../sql-chunk"; import { randomUUID } from "node:crypto";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
@@ -183,16 +183,20 @@ type 名表 = Map<string, string>;
 const 读名表 = async (): Promise<名表> => new Map((await prisma.user.findMany({ select: { id: true, name: true } })).map((u) => [u.id, u.name]));
 const 名字 = (表: 名表, id: string) => 表.get(id) ?? "（未知成员）";
 
-/** 这一段开始以后从他名下转走的客户：没归零的还带着这段天数，整段去掉时要一起算 */
-async function 转走的(c: 驻场暂缓当前): Promise<string[]> {
+/** 他名下不在公海的客户；给了 c = 整段去掉时用，连这一段开始以后从他名下转走的一起算（没归零的还带着这段天数） */
+async function 名下们(userId: string, c?: 驻场暂缓当前, 条件: { poolInvalidAt?: null } = {}): Promise<string[]> {
+  const 底 = { pool: { is: null }, ...条件 };
+  const 自己的 = await prisma.customer.findMany({ where: { salesOwnerId: userId, ...底 }, select: { id: true } });
+  if (!c) return 自己的.map((x) => x.id);
   const 们 = await prisma.customerOwnerLog.findMany({ where: { fromOwnerId: c.userId, at: { gte: new Date(`${c.起日}T00:00:00+08:00`) } }, select: { customerId: true }, distinct: ["customerId"] });
-  return 们.map((x) => x.customerId);
+  const 转走 = await 分段查(们.map((x) => x.customerId), (段) => prisma.customer.findMany({ where: { id: { in: 段 }, ...底 }, select: { id: true } }));
+  return [...new Set([...自己的, ...转走].map((x) => x.id))];
 }
 
 /** 重算这位名下客户的钟（撤销后马上让列表标签回到真实状态，不等夜扫）；不自动进公海、不发提醒；出错吞掉 */
-async function 重算名下(userId: string, 现在: Date, 另算: string[] = []) {
+async function 重算名下(userId: string, 现在: Date, 段?: 驻场暂缓当前) {
   try {
-    const ids = (await prisma.customer.findMany({ where: { OR: [{ salesOwnerId: userId }, { id: { in: 另算 } }], pool: { is: null } }, select: { id: true } })).map((c) => c.id);
+    const ids = await 名下们(userId, 段);
     if (ids.length) await (await import("./tri-state-db")).存沟通后重算三态(ids, 现在);
   } catch (e) {
     console.error("驻场暂缓：重算名下客户三态失败", e);
@@ -288,7 +292,7 @@ export async function 撤驻场暂缓(me: 谁, userId: string, 现在: Date = ne
   await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "update", entity: "User", entityId: c!.userId, summary: 填错的起日 !== undefined
     ? `驻场暂缓：撤销 ${名字(表, c!.userId)} 的暂缓（填错了，${c!.起日} 起${已结束 ? `、原到 ${止日of(c!)} 结束` : ""}的这一段当没设过，计时照常算）`
     : `驻场暂缓：撤销 ${名字(表, c!.userId)} 的暂缓，${今天} 起恢复计时（暂缓 ${c!.起日} ～ ${今天} 的天数不算）`, detail: { 驻场暂缓: 填错的起日 !== undefined ? "填错撤销" : "撤销", 起日: c!.起日, 撤销日: 今天, ...(填错的起日 !== undefined ? { 原止日: 止日of(c!) } : {}) } });
-  await 重算名下(c!.userId, 现在, 填错的起日 !== undefined ? await 转走的(c!) : []);
+  await 重算名下(c!.userId, 现在, 填错的起日 !== undefined ? c! : undefined);
   // 只有真的撤成的那一次走到这（重复点、两人同时撤，后到的上面就被拒了）
   const 没到 = 填错的起日 === undefined ? [] : await 通知快进公海(c!, await 填错影响of(r.存, c!, org, 现在), org, 表);
   if (没到.length) return { ok: true, 到期日: c!.到期日, 提示: `暂缓已撤销；没能通知到${没到.join("、")}，请当面说一声` };
@@ -317,7 +321,7 @@ async function 填错影响of(存: 驻场暂缓存档, c: 驻场暂缓当前, or
     const 扫日 = typeof 扫过 === "string" && 扫过.slice(0, 10) === 今天 ? 加天(今天, 1) : 今天;
     const 今天提醒过 = (await getSetting<string>(三态提醒水位键)) === 今天;
     return await 看全部(async () => {
-      const 名下 = (await prisma.customer.findMany({ where: { OR: [{ salesOwnerId: c.userId }, { id: { in: await 转走的(c) } }], pool: { is: null }, poolInvalidAt: null }, select: { id: true } })).map((x) => x.id);
+      const 名下 = await 名下们(c.userId, c, { poolInvalidAt: null });
       if (!名下.length) return [];
       const 不收 = new Set([...(await db.交接挡住的(prisma, 名下)), ...(await (await import("./release-cap")).待审批的客户ids(prisma))]);
       const ids = 名下.filter((id) => !不收.has(id));
