@@ -10,6 +10,7 @@ import { 读组织 } from "./org";
 import { 能听原声, 格式类型, 是录音格式, 是录音编号 } from "./coach-rec";
 import { 段文件, 录音根, 认录音文件, 文件大小, 删录音文件 } from "./coach-rec-store";
 import { 关着, 读录音, 读项目, 不行, 记音频已删, type 人, type 结果 } from "./coach-rec-db";
+import { 是已存沟通录音, 能听已存录音 } from "./follow-rec-saved";
 
 /**
  * 听原声（GET :id/audio）：回文件绝对路径、类型；判定在 coach-rec.ts 能听原声。
@@ -17,11 +18,12 @@ import { 关着, 读录音, 读项目, 不行, 记音频已删, type 人, type �
  */
 export async function 取原声(me: 人, id: unknown, 段号?: unknown): Promise<结果<{ 文件: string; 类型: string; 大小: number; 名: string }>> {
   const r = await 读录音(id);
-  const 关 = await 关着(r, me);
+  const 已存 = 是已存沟通录音(r) ? r : null; // 保存后的沟通录音：谁能听跟着沟通附件走，不看开关
+  const 关 = 已存 ? null : await 关着(r, me);
   if (关) return 关;
   if (!r) return 不行("找不到这条录音", 404);
-  const p = await 读项目(r.projectId);
-  if (!p || !能听原声(me, r, p, await 读组织())) return 不行("原声只有发起人和项目负责人能听", 403);
+  const p = 已存 ? null : await 读项目(r.projectId);
+  if (已存 ? !(await 能听已存录音(已存)) : !p || !能听原声(me, r, p, await 读组织())) return 不行(已存 ? "这条录音听不了：没有权限，或者已经删掉、到期了" : "原声只有发起人和项目负责人能听", 403);
   const 第 = typeof 段号 === "string" && /^\d{1,2}$/.test(段号) ? Number(段号) : null;
   const 分段 = 第 !== null && 第 >= 1 && 第 <= r.segCount && r.status === "待提交";
   const 段 = 分段 ? await 段文件(r, 第) : null; // 各段格式可以不一样（补录换了设备）

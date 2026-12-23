@@ -42,7 +42,7 @@ function 草稿输入问题(x: { title?: unknown; body?: unknown }): string | nu
   if (String(x.body ?? "").trim().length > 主题内容上限) return `要点最多 ${主题内容上限} 字`;
   return null;
 }
-import { ffmpeg自检 } from "./asr/ffmpeg"; import { 不能录沟通话, 沟通录音开着, 沟通录音没开放话 } from "./follow-rec";
+import { ffmpeg自检 } from "./asr/ffmpeg"; import { 不能录沟通话, 沟通录音开着, 沟通录音没开放话 } from "./follow-rec"; import { 是已存沟通录音, 看已存录音, 删已存录音, type 已存录音给界面 } from "./follow-rec-saved";
 
 /** 开关的 Setting 键（PR4 设置页「语音转文字」拨的就是它；没有这一行 = 关） */
 export const 录音点评开关键 = "enterprise.coachRec.on";
@@ -84,9 +84,9 @@ export async function 读项目(projectId: unknown): Promise<(主题项目 & { i
   return p ? { ...p, 已加入: p.members.map((m) => m.userId) } : null;
 }
 
-const 录音选 = { id: true, purpose: true, projectId: true, authorId: true, status: true, sourceKind: true, fileName: true, format: true, bytes: true, chunks: true, segCount: true, audioPath: true, durationMs: true, error: true, deletedAt: true, audioPurgedAt: true, startedAt: true, endedAt: true, createdAt: true, updatedAt: true, remindedAt: true, recToken: true,
+const 录音选 = { id: true, purpose: true, followUpId: true, projectId: true, authorId: true, status: true, sourceKind: true, fileName: true, format: true, bytes: true, chunks: true, segCount: true, audioPath: true, durationMs: true, error: true, deletedAt: true, audioPurgedAt: true, startedAt: true, endedAt: true, createdAt: true, updatedAt: true, remindedAt: true, recToken: true,
   transcript: true, draftTitle: true, draftBody: true, interrupts: true } as const;
-type 录音库行 = { id: string; purpose: string; projectId: string; authorId: string; status: string; sourceKind: string; fileName: string | null; format: string | null; bytes: number | null; chunks: number; segCount: number;
+type 录音库行 = { id: string; purpose: string; followUpId: string | null; projectId: string; authorId: string; status: string; sourceKind: string; fileName: string | null; format: string | null; bytes: number | null; chunks: number; segCount: number;
   audioPath: string | null; durationMs: number | null; error: string | null; deletedAt: Date | null; audioPurgedAt: Date | null; startedAt: Date; endedAt: Date | null; createdAt: Date; updatedAt: Date; remindedAt: Date | null; recToken: string | null;
   transcript: string | null; draftTitle: string | null; draftBody: string | null; interrupts: string | null };
 export async function 读录音(id: unknown): Promise<录音库行 | null> {
@@ -481,7 +481,7 @@ export async function 放弃录音(me: 人, id: unknown): Promise<结果> {
   // 开关关着也能删自己的草稿（12-08 F-071：草稿条在开关关时只留「保存 / 删掉」）
   if ((await 录音点评状态()) === "无") return 不行(没开放话, 404);
   const r = await 读录音(id);
-  if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404);
+  if (是已存沟通录音(r)) return 删已存录音(me, r); if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404);
   if (r.deletedAt || r.status === "已放弃") return { ok: true };
   const 不能 = 不能放弃话(me, r);
   if (不能) return 不行(不能, 409);
@@ -498,11 +498,11 @@ export async function 放弃录音(me: 人, id: unknown): Promise<结果> {
 }
 
 /** 看进度（GET :id/status，续传用）：只有录的人 */
-export async function 录音进度(me: 人, id: unknown): Promise<结果<{ 录音: 录音给界面 }>> {
+export async function 录音进度(me: 人, id: unknown): Promise<结果<{ 录音: 录音给界面 | 已存录音给界面 }>> {
   // 开关关着也认（和 finish / drop / abandon 一样）：自己库里还在的草稿，本机的过期片要先问「它还在不在上传中」才清得掉；能看录音进度 仍只给录的人本人
   if ((await 录音点评状态()) === "无") return 不行(没开放话, 404);
   const r = await 读录音(id);
-  if (!r || !能看录音进度(me, r)) return 不行("找不到这条录音", 404);
+  if (是已存沟通录音(r)) return 看已存录音(me, r); if (!r || !能看录音进度(me, r)) return 不行("找不到这条录音", 404);
   return { ok: true, 录音: await 给界面(me, r, await 读项目(r.projectId)) };
 }
 

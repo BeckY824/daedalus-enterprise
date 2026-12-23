@@ -10,7 +10,7 @@ import { 额度话 } from "@/lib/enterprise/release-cap"; import { 单条退回�
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
-import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 带沟通录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
+import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
 import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -1513,9 +1513,9 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
       无意义沟通不能保存（F-052，开关默认开）：判为无意义整条不存、卡点也不发（lib/enterprise/meaningless-follow.ts）。
       放在项目不在 / 在公海 / 已结束 / 我记不了之后（那几句更准，先让 记项目沟通 / 卡点预检 说）、卡点之前；记项目沟通 里核完权限再挡一次（以它为准，这里只是提前在卡点之前说）
     */
+    const 附 = await 并待存录音(规整附件摘要(附件摘要), me, projectId, input?.录音id);
     const 无意义 = input && typeof input === "object" && typeof input.content === "string"
-      ? await 沟通无意义挡(input.content.trim(), input.type, { 标题: input.额外?.title ?? null, 附件: 规整附件摘要(附件摘要) }) : null;
-    if (无意义 && await 项目能记沟通(me, projectId, input.售后回访 === true)) return { ok: false as const, error: 无意义, 无意义: true as const };
+      ? await 沟通无意义挡(input.content.trim(), input.type, { 标题: input.额外?.title ?? null, 附件: 附 }) : null; if (无意义 && await 项目能记沟通(me, projectId, input.售后回访 === true)) return { ok: false as const, error: 无意义, 无意义: true as const };
     const 要发 = 卡点 == null ? null : 沟通卡点(卡点, await 读卡点默认());
     if (要发 && "error" in 要发) return { ok: false as const, error: `卡点：${要发.error}` };
     // 11-19 先查后写：卡点会被拒（没权限、项目在公海、原因停用了）就整条拦下，沟通也不写，免得「沟通记上了、卡点没发」
@@ -1524,7 +1524,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
       const 拦 = await 发卡点预检(me, projectId, Array.isArray(原因们) ? 原因们 : []);
       if (拦) return { ok: false as const, error: `卡点：${拦}` };
     }
-    const r = await 带沟通录音(me, projectId, input?.录音id, () => 记项目沟通(me, projectId, input, new Date(), { 要下一步文字: true, 无意义, 带附件: 规整附件摘要(附件摘要) !== undefined && !不算沟通的类型.includes(input?.type) }));
+    const r = await 带沟通录音(me, projectId, input?.录音id, () => 记项目沟通(me, projectId, input, new Date(), { 要下一步文字: true, 无意义, 带附件: 附 !== undefined && !不算沟通的类型.includes(input?.type) }));
     let 卡点结果: { 卡点?: string; 卡点没发?: string } = {};
     if (r.ok && 要发 && r.followUpId) {
       const b = await 发布卡点(me, r.followUpId, 要发);

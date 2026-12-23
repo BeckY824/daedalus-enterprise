@@ -14,6 +14,7 @@ import { 企业版 } from "./switch";
 import { 是录音编号 } from "./coach-rec";
 import type { 组织 } from "./org-core";
 import type { 谁 } from "./permissions";
+import type { 沟通附件 } from "./tri-state-quota";
 
 export const 沟通录音开关键 = "enterprise.followRec.on";
 export async function 沟通录音开着(): Promise<boolean> {
@@ -48,7 +49,7 @@ export async function 带沟通录音<T extends { ok: boolean }>(me: 谁, projec
   if (!(await 沟通录音开着())) return { ok: false, error: 沟通录音没开放话 };
   if (!是录音编号(录音id)) return { ok: false, error: "找不到这条录音" };
   try {
-    return await 带钩写({
+    const 果 = await 带钩写({
       前: async () => null,
       后: async (tx, 结果) => {
         const r = 结果 as { ok?: boolean; followUpId?: string } | null;
@@ -61,8 +62,29 @@ export async function 带沟通录音<T extends { ok: boolean }>(me: 谁, projec
         if (改.count !== 1) throw new 录音没挂上();
       },
     }, 写);
+    // 写沟通那一刻录音还没挂上，短正文会先判成无效：挂上以后重判一次（同附件落库后）
+    const 号 = 果.ok ? (果 as { followUpId?: string }).followUpId : undefined;
+    if (号) await (await import("./follow-rec-saved")).沟通录音变后重判(号, false);
+    return 果;
   } catch (e) {
     if (e instanceof 录音没挂上) return { ok: false, error: 沟通录音变了话 };
     throw e;
   }
+}
+
+/** 新记沟通判「无意义」时：带了录音编号的，录音这一格只认库里那行（本人、这个项目、沟通用途、没存过），前端说有不算 */
+export async function 并待存录音(摘要: 沟通附件 | undefined, me: 谁, projectId: string, 录音id: unknown): Promise<沟通附件 | undefined> {
+  if (录音id === undefined || 录音id === null) return 摘要;
+  const { 录音通话: _前端说的, ...余 } = 摘要 ?? {};
+  const 有 = 是录音编号(录音id) && (await 沟通录音开着()) && (await defaultClient.entCoachRecording.count({
+    where: { id: 录音id, authorId: me.id, projectId, purpose: "沟通", status: { in: ["待确认", "整理失败"] }, followUpId: null, deletedAt: null },
+  })) === 1;
+  if (有) return { ...余, 录音通话: true };
+  return Object.keys(余).length ? 余 : undefined;
+}
+
+/** 改已有沟通时：这条上挂着没删的沟通录音（声音到期删了也算），就当带着录音 */
+export async function 并已存录音(摘要: 沟通附件 | undefined, followUpId: string | null | undefined): Promise<沟通附件 | undefined> {
+  if (!followUpId || !(await defaultClient.entCoachRecording.count({ where: { followUpId, purpose: "沟通", deletedAt: null } }))) return 摘要;
+  return { ...摘要, 录音通话: true };
 }

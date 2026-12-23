@@ -12,7 +12,7 @@ type 参数 = { params: Promise<{ id: string }> };
  * PR3：录了几段的待提交录音带 ?seg=N 听第 N 段
  */
 async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Response> {
-  const me = await 先过();
+  const me = await 先过(true); // 开关关了，已保存的沟通录音照常能听；别的在 取原声 里按用途核开关
   if (me instanceof Response) return me;
   const r = await 取原声(me, (await ctx.params).id, new URL(req.url).searchParams.get("seg") ?? undefined);
   if (!r.ok) return Response.json({ error: r.error }, { status: r.状态 });

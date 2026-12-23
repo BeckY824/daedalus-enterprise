@@ -319,6 +319,7 @@ describe("迁移", () => {
     for (const id of ["a", "b"]) 库.prepare(`INSERT INTO "EntCoachRecording" (id, projectId, authorId, sourceKind, status, updatedAt) VALUES (?, 'p', 'u', '上传', '已发出', 0)`).run(id);
     const 前 = 库.prepare('SELECT * FROM "EntCoachRecording" ORDER BY id').all();
     跑("20261223180000-ent-follow-rec.sql");
+    跑("20261223180100-ent-follow-rec-followup.sql");
     expect(库.prepare('SELECT * FROM "EntCoachRecording" ORDER BY id').all()).toEqual(前.map((x) => ({ ...x, purpose: "点评", followUpId: null })));
     库.close();
   });

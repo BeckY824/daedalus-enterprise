@@ -244,9 +244,10 @@ export function 不能放弃话(me: 谁, r: 录音行): string | null {
  * 项目在公海 / 回收站（冻结）里：能听的照样能听（只读，同主题冻结了照样看得到）
  */
 export function 能听原声(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): boolean {
-  if (r.deletedAt || r.audioPurgedAt || !org || !能看项目(me, p, org)) return false;
+  if (r.deletedAt || r.audioPurgedAt || !org) return false;
+  if (r.purpose === "沟通") return r.authorId === me.id && r.status !== "已放弃"; // 没保存的只有本人，看不到项目也听得了（售后回访）；保存后走 follow-rec-saved.ts
+  if (!能看项目(me, p, org)) return false;
   if (r.authorId === me.id) return r.status !== "已放弃";
-  if (r.purpose === "沟通") return false; // 保存后谁能听跟着沟通走（T-0519 单 1b），不套负责人这条
   return r.status === "已发出" && p.ownerId === me.id;
 }
 

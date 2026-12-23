@@ -12,7 +12,7 @@
  *
  * 不是企业版：这些都不开（删除照旧是真删）。
  */
-import type { Prisma } from "@/generated/prisma";
+import type { Prisma } from "@/generated/prisma"; import { 标没主的沟通录音 } from "./follow-rec-clean";
 import { prisma } from "../prisma";
 import { dayjs } from "../utils";
 import { 看全部, 恢复写 } from "../team-scope";
@@ -322,7 +322,7 @@ async function 线索退回(tx: Tx, customerIds: string[]) {
  */
 async function 清孤儿行(tx: Tx) {
   await tx.$executeRawUnsafe('DELETE FROM "EntFollowUpMark" WHERE "followUpId" NOT IN (SELECT id FROM "FollowUp")');
-  await tx.$executeRawUnsafe('DELETE FROM "EntDupeHit" WHERE "customerId" NOT IN (SELECT id FROM "Customer")');
+  await 标没主的沟通录音(tx); await tx.$executeRawUnsafe('DELETE FROM "EntDupeHit" WHERE "customerId" NOT IN (SELECT id FROM "Customer")');
 }
 
 /**
