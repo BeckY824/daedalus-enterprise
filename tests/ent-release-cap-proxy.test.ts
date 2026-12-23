@@ -111,8 +111,8 @@ describe.each(["customer", "project"] as const)("T-0945 上级代退挂审批（
     expect([await 今日已用(raw, 上级.id), await 今日已用(raw, 乙.id)]).toEqual([2, 0]);
     expect(await 以(上上级, () => 驳回放回([号], "再跟跟"))).toMatchObject({ ok: true });
     await 没动(id, 乙);
-    expect(await 通知of(上级)).toEqual(["你的 1 条退回公海没有批准｜上上级 驳回了：再跟跟。这些线索没有放进公海，仍由其他同事负责。"]);
-    expect(await 通知of(乙)).toEqual(["上级某 替你申请的 1 条退回公海未获批准｜上上级 驳回了：再跟跟。线索仍在你名下，请继续跟进。"]);
+    expect(await 通知of(上级)).toEqual(["你的 1 条退回公海申请没有批准｜上上级 驳回了：再跟跟。这些线索没有放进公海，仍由其他同事负责。"]);
+    expect(await 通知of(乙)).toEqual(["上级某 替你申请的 1 条退回公海申请未获批准｜上上级 驳回了：再跟跟。线索仍在你名下，请继续跟进。"]);
   });
 
   it("清理后批准：进公海，上级收到已批准，原负责人收到被放回", async () => {
@@ -122,7 +122,7 @@ describe.each(["customer", "project"] as const)("T-0945 上级代退挂审批（
     expect(await 以(上上级, () => 批准放回([号]))).toMatchObject({ ok: true, 批了: 1, 没成: [] });
     if (kind === "customer") expect(await 在公海(id)).toBe(true);
     else expect((await raw.project.findUniqueOrThrow({ where: { id } })).pooledAt).not.toBeNull();
-    expect(await 通知of(上级)).toEqual(["你的 1 条退回公海已获批准｜上上级 批准了，已放进公海。"]);
+    expect(await 通知of(上级)).toEqual(["你的 1 条退回公海申请已获批准｜上上级 批准了，已放进公海。"]);
     const 收 = await 通知of(乙);
     expect(收).toHaveLength(1);
     expect(收[0]).toContain(kind === "customer" ? "上级某 把你名下的客户退回了公海" : "上级某 把你名下的项目退回了线索公海");

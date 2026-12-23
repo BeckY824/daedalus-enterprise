@@ -99,7 +99,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
         </Card>
       )}
       </div>
-      <Modal open={!!驳} title={`驳回 ${驳?.length ?? 0} 条退回`} okText="驳回" okButtonProps={{ loading: 忙, disabled: !理由.trim() }} onCancel={() => { set驳(null); set理由(""); }} onOk={() => void 驳回()}>
+      <Modal open={!!驳} title={`驳回 ${驳?.length ?? 0} 条退回公海申请`} okText="驳回" okButtonProps={{ loading: 忙, disabled: !理由.trim() }} onCancel={() => { set驳(null); set理由(""); }} onOk={() => void 驳回()}>
         <div className="ls-release-ops">线索会留在申请人名下，你写的理由会发给他。</div>
         <Input.TextArea rows={3} maxLength={200} showCount value={理由} onChange={(e) => set理由(e.target.value)} placeholder="写一句驳回理由（必填）" aria-label="驳回理由" />
       </Modal>

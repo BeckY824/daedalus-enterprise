@@ -330,7 +330,7 @@ describe("历史变更：联系人号码改动逐个号码打码；放回留痕�
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const 文们 = 事件们(r.展开!.行们).map((e) => e.文);
-    expect(文们.some((x) => x.includes("退回公海「QA-戊的项目」"))).toBe(true);
+    expect(文们.some((x) => x.includes("放回公海「QA-戊的项目」"))).toBe(true);
     expect(文们.some((x) => x.includes("改了项目名"))).toBe(false);
     expect(r.项目们.find((p) => p.id === 戊项目)?.条数).toBe(1);
   });

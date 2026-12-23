@@ -149,7 +149,7 @@ export async function 作废已放回(db: 库, userId: string, kind: "customer" 
 export async function 通知待审批(申请人名: string, 审批人: { 收: string[] }, n: number, 首行id: string): Promise<void> {
   await notify(审批人.收, {
     kind: "放回审批",
-    title: `${申请人名} 有 ${n} 条退回公海等你审批`,
+    title: `${申请人名} 有 ${n} 条退回公海申请等你审批`,
     body: `${申请人名} 今天退回公海已超过限额，超出的 ${n} 条要直属上级审批后才会进公海；批准前线索仍在他名下。`,
     link: 审批页,
     key: `release-cap:${首行id}`,
@@ -220,7 +220,7 @@ async function 现在归谁(行们: readonly 申请目标[]): Promise<Map<string
 /** 批准放进公海了，通知申请人（同一批一条，key 按第一行） */
 export async function 通知申请人批准(申请人: string, n: number, 批人: string, 首行id: string): Promise<void> {
   await notify([申请人], {
-    kind: "放回审批", title: `你的 ${n} 条退回公海已获批准`, body: `${批人} 批准了，已放进公海。`,
+    kind: "放回审批", title: `你的 ${n} 条退回公海申请已获批准`, body: `${批人} 批准了，已放进公海。`,
     link: null, key: `release-cap-done:${首行id}`,
   });
 }
@@ -242,7 +242,7 @@ export async function 通知驳回(批人: string, 行们: readonly 申请目标
     const 余 = 他的.length - 本人 - 同事;
     const 话 = [本人 && `${量(本人)}仍在你名下`, 同事 && `${量(同事)}没有放进公海，仍由其他同事负责`, 余 && `${量(余)}已在公海或已不在`].filter(Boolean).join("；");
     await notify([申请人], {
-      kind: "放回审批", title: `你的 ${他的.length} 条退回公海没有批准`, body: `${批人} 驳回了：${理由}。${话}。`,
+      kind: "放回审批", title: `你的 ${他的.length} 条退回公海申请没有批准`, body: `${批人} 驳回了：${理由}。${话}。`,
       link: null, key: `release-cap-done:${他的[0].id}`,
     });
   }
@@ -255,7 +255,7 @@ export async function 通知驳回(批人: string, 行们: readonly 申请目标
   const 名 = new Map((await 分段查([...按人.keys()], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   for (const 他的 of 代退.values()) {
     await notify([行主(他的[0])], {
-      kind: "放回审批", title: `${名.get(他的[0].userId) ?? "上级"} 替你申请的 ${他的.length} 条退回公海未获批准`, body: `${批人} 驳回了：${理由}。线索仍在你名下，请继续跟进。`,
+      kind: "放回审批", title: `${名.get(他的[0].userId) ?? "上级"} 替你申请的 ${他的.length} 条退回公海申请未获批准`, body: `${批人} 驳回了：${理由}。线索仍在你名下，请继续跟进。`,
       link: null, key: `release-cap-done-owner:${他的[0].id}`,
     });
   }
