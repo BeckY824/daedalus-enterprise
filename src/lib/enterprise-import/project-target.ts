@@ -24,6 +24,7 @@ import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 节点所在阶段 } from "./project-values";
 import { 撤培育计划 } from "../project/nurture-plan";
 import { 改项目节点 } from "../project/node-write";
+import { 撤回导入放回无效 } from "../project/lead-verify-reopen";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 项目变了 } from "../enterprise/assign-write";
@@ -318,6 +319,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
       不提醒点评人: true, // F-072：导入批量改数据不是人推进
       补底价不发本人: true,
     });
+    if (撤回导入 && !原结局 && 新.result === "线索流失") await 撤回导入放回无效(tx, id); // T-0885
   }
   const 位 = { phase: 节点变了 ? 新.phase : 原.phase, node: 节点变了 ? 新.node : 原.node, result: 节点变了 ? 新.result : 原.result };
   if (进) {

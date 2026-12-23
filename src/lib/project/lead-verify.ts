@@ -40,7 +40,7 @@ import { 生效组织规则 } from "./org-rules-store";
 import { 原因上限 } from "./nodes";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
-import { 步叫法, 痕备注 } from "./lead-verify-words";
+import { 步叫法, 痕备注 } from "./lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "./lead-verify-reopen";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 
 export type 谁 = { id: string; role: string };
@@ -133,16 +133,6 @@ export async function 读当前(projectId: unknown) {
   // E-1006：初判是代判的，复核名单排除代判人（不自问自答）
   return { p: p && { ...p, 代判人: 初判代判者(v) }, v, org, 交给, 待: 实际待(v?.pending ?? null, 交给), 已并入 };
 }
-
-/** 新一轮初判把上一轮的复核、终验、终判都清掉（项目退回去又走到线索验证会再判一次） */
-export const 清空 = {
-  reviewResult: null, reviewNote: null, reviewedById: null, reviewedAt: null,
-  salesAck: null, disputeNote: null, ackedAt: null,
-  finalResult: null, finalNote: null, finalById: null, finalAt: null,
-};
-
-/** 撤回验证、潜客培育里复核有效后回到「还没验证」的原样（初判那几格都清掉，痕里照留） */
-const 回原样 = { ...清空, verdict: "暂未判定", pending: null, invalidReason: null, verifyNote: null, verifiedById: null, verifiedAt: null };
 
 /** 判的人核步骤时读到的验证状态（没有这一行 = null）。写的时候拿它当条件：这期间别人判过，pending / updatedAt 就变了 */
 type 读到 = { pending: string | null; updatedAt: Date } | null;
@@ -294,7 +284,7 @@ export async function 销售初判(
     if ((await 生效组织规则()).阶段.隐藏潜客培育 === true) return { ok: false, error: "已隐藏潜客培育，不能选「还需培育」：请建一条跟进计划或待办，之后再判" };
     const r = await 判MQL(me, p.id, false, 附.下一步时间, now, 附.计划内容);
     if (!r.ok) return r;
-    return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: null, verdict: "暂未判定", pending: null }, { step: "销售初判", verdict: "还需培育", note: 说明 || 字(附.计划内容, 说明上限), userId: me.id });
+    return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: null, verdict: "暂未判定", pending: null }, { step: "销售初判", verdict: "还需培育", note: 说明 || 字(`${培育计划头}${附.计划内容}`, 说明上限), userId: me.id });
   }
   // 判无效 = 把线索结局改成流失（当场结束或送复核）：和 改节点 同一格字段权限「商机阶段」（T-0870）。页面终止、判无效、首页 AI 都落到这里；
   // 判有效 / 还需培育 经 改节点 自己查；市场复核、终判是审批，代判是替人判，不查这一格

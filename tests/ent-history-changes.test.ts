@@ -175,6 +175,18 @@ describe("历史变更：看不到的项目不出名字也不出变更（服务�
     expect(JSON.stringify(单取)).not.toContain("B私密");
   });
 
+  it("线索验证说明：培育计划不再叠一个「说明：」，普通说明照旧带", async () => {
+    const { userId } = await raw.projectNodeLog.findFirstOrThrow({ where: { projectId: A的项目 }, select: { userId: true } });
+    const 痕们 = await Promise.all(["培育计划：下月问预算", "客户确认有预算"].map((note) => raw.entLeadVerifyLog.create({ data: { projectId: A的项目, step: "销售初判", verdict: "还需培育", note, userId } })));
+    try {
+      const 包 = JSON.stringify(await A做(() => 读项目历史(甲, A的项目)));
+      expect(包).toContain('"培育计划：下月问预算"');
+      expect(包).toContain('"说明：客户确认有预算"');
+    } finally {
+      await raw.entLeadVerifyLog.deleteMany({ where: { id: { in: 痕们.map((x) => x.id) } } });
+    }
+  });
+
   it("老板看全部：两个项目都在、看不到 0；B 不能看甲这位客户，三个动作都回「不存在或无权查看」", async () => {
     const r = await 老板做(() => 读项目历史们(甲, null));
     expect(r.ok && r.项目们.map((p) => p.名).sort()).toEqual(["QA-A的项目", "QA-B私密项目"]);

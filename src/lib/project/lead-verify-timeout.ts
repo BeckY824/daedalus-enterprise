@@ -34,7 +34,7 @@ import { 本人提醒, 上级提醒, 代判提醒, type 提醒话 } from "./lead
 import { 生效组织规则 } from "./org-rules-store";
 import { 实际待, 无效交给, 能拍板, type 待哪步 } from "./lead-verify";
 import { 打得开项目的 } from "./customer-detail-direct";
-import { 记夜扫结果 } from "@/lib/telemetry/job-error";
+import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 跨并暂停中的项目, 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
 
 export const 验证时限通知种类 = "验证时限";
@@ -123,10 +123,9 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
   const 明细: 验证时限明细 = { 提醒: 0, 落定: 0, 没落成: 0 };
   if (!企业版()) return 明细;
   await 刷新公司自定日();
-  if (不执行(现在)) return 明细;
+  if (不执行(现在)) { 记夜扫没跑("验证时限"); return 明细; }
   try {
-    if (!(await 超时自动转开着())) return 明细;
-    if (await 视图中跳过()) return 明细;
+    if (!(await 超时自动转开着()) || (await 视图中跳过())) { 记夜扫没跑("验证时限"); return 明细; }
     const 转生效 = await 超时转生效时刻(现在);
     // 超时转生效时刻存坏了会回「现在」，起钟都早于它 = 这一遍全跳过：打一行日志（同一个坏值只一次），别静默
     if (转生效.getTime() === 现在.getTime()) {

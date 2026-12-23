@@ -8,7 +8,7 @@
  *   - 内容只写谁、哪天、查了几次、撞上几次、撞号率，不带号码和客户名。站内通知，绑了飞书的 notify 自动推。
  *   - 总开关 enterprise.scan4.on 关了：不扫、不发（已写进 EntScanTrigger 的也不发）。
  */
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -132,7 +132,7 @@ export async function 钟上扫库检测(现在: Date = new Date()): Promise<扫
   const 今天 = beijingDay(现在);
   const 昨天 = 前一天(今天);
   const 明细: 扫库明细 = { 扫: null, 发: null };
-  const 避让 = 在备份窗口(现在);
+  const 避让 = 在备份窗口(现在); if (避让) 记夜扫没跑("扫库检测");
   if (!避让 && 钟点(现在) >= 扫库扫时刻 && (await getSetting<string>(扫库扫水位键)) !== 今天) {
     明细.扫 = { 日: 昨天, 达标: await 扫一天(昨天) };
     await setSetting(扫库扫水位键, 今天);
@@ -166,7 +166,7 @@ export function 前几天(day: string, n: number): string {
  */
 export async function 钟上清扫库记录(现在: Date = new Date()): Promise<{ 查询: number; 触发: number } | null> {
   if (!企业版()) return null;
-  if (在备份窗口(现在) || 钟点(现在) < 扫库扫时刻) return null; // 清理和扫一起：00:05 后、避开备份窗口（E-387）
+  if (在备份窗口(现在) || 钟点(现在) < 扫库扫时刻) { 记夜扫没跑("扫库记录清理"); return null; } // 清理和扫一起：00:05 后、避开备份窗口（E-387）
   const 今天 = beijingDay(现在);
   if ((await getSetting<string>(扫库清水位键)) === 今天) return null;
   const 线 = 前几天(今天, 扫库保留天数);
