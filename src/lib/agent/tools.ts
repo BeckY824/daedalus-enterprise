@@ -45,7 +45,7 @@ import { 客户来源线索 } from "../customer-lead-origin";
 import { 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 即将逾期天数 } from "@/lib/project/home-cards";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "../project/nodes";
-import { 后售培育名, 显示节点名 } from "../project/stage-dict"; import { 步叫法 } from "../project/lead-verify-words";
+import { 后售培育名, 显示节点名 } from "../project/stage-dict"; import { 步叫法 } from "../project/lead-verify-words"; import { 在等判的 } from "../project/lead-verify";
 import { 看得到的客户, 露客户 } from "../project/db";
 import { 仅创建人ids, 仅创建人条件 } from "../project/list";
 import { 展开金额遮 } from "../project/amount-mask";
@@ -224,7 +224,7 @@ export function query_records说明(只用项目: boolean): string {
     "以及项目、卡点、节点记录、回款、线索验证、提成、公海、组织架构、同事这些没有专门工具的表。" +
     "「客户」表不含公海里的客户，问公海查「公海」表（默认不含历史导入默认隐藏的客户，结果里会写「不含已隐藏的 N 位」，回答照写（搜具体客户名也一样，不含）；用户问历史导入或要全部公海时加 hist: true）。" +
     "「节点记录」里记录类型不是改节点（node）的行——换负责人（transfer）、放回公海、公海领取——原节点 / 新节点只是照抄当时的节点，不是节点变化；" +
-    "问项目节点怎么走的，加条件 记录类型 等于 node。" +
+    "问项目节点怎么走的，加条件 记录类型 等于 node。" + `问「待负责人确认的线索验证」这类，查「线索验证」表，条件「待谁处理」等于 ${["销售终验", "市场复核", "总管理终判", "销售认领"].map((k) => 步叫法[k]).join(" / ")} 之一。` +
     (只用项目 ? "这一家只用项目：线索、商机、订单是项目的阶段，查「项目」表、按「阶段」筛，没有单独的线索 / 商机 / 签约表。业绩按项目的「签约日期」算，还没填的暂按点进订单那天，导入的老订单没填的没算进业绩（问业绩用 query_metric）；项目表有「签约日期」（订单阶段必填，老订单可能还没补，空着不等于没签）和「预计成交时间」，订单备注里「签订日期：」只有导入的老合同才写；回答时按各自真实含义说，别混成一个。结果「总数」大于「列出」时只看了一部分，写明看了几笔、不下全部结论。" : "") +
     "规则：「表」只能填 " + 表.join("、") + " 之一；「字段」填中文字段名；" +
     "「运算」只能填 包含 / 等于 / 不等于 / 属于 / 大于 / 小于 / 不早于 / 不晚于 / 最近天数 / 为空 / 非空 之一。" +
@@ -1388,7 +1388,7 @@ export const TOOLS: Tool[] = [
       if (["项目回款", "线索验证", "提成", "提成分配"].includes(规格.表)) {
         const 圈 = await 钱表收到项目(ctx.userId, 规格.表 === "提成" || 规格.表 === "提成分配");
         没算出来 = await 没算出来的提成(ctx.userId, 圈.看得到提成, compiled.where, !!规格.关联, { AND: [...(仅创.size ? [{ NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] : []), 口.项目()] });
-        if (圈.ids) where = { AND: [where, { projectId: { in: 圈.ids } }] };
+        if (圈.ids) where = { AND: [where, { projectId: { in: 圈.ids } }] }; if (规格.表 === "线索验证" && 规格.条件.some((c) => c.运算 !== "为空" && 认字段("线索验证", c.字段, ctx.b).列 === "pending")) where = { AND: [where, 在等判的()] }; // 和页面同一把判断（T-0897）
       }
       // 回款、提成、提成分配：只因创建人看得到的项目不出（不论上面那层有没有收范围）
       if (仅创.size && 创建人钱表.has(规格.表)) where = { AND: [where, { project: { is: { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) } } }] };

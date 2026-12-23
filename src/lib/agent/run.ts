@@ -15,7 +15,7 @@ import { 合计照抄规则 } from "./answer-totals";
  * 每步与最终回答都有超时；用户按 Esc 时 signal 中断。
  * 过程通过 emit 推出去：每次工具调用一条 step（running → done + summary）。
  */
-import { 回答上限, 回答封顶, 写满话, 留草稿 } from "./answer-cap"; import { 要写东西, 查询命中数, 空写作要求, 空写作正文 } from "./empty-answer";
+import { 回答上限, 回答封顶, 写满话, 留草稿 } from "./answer-cap"; import { 要写东西, 查询命中数, 空写作要求, 空写作正文, 要写长文, 长文要求, 停在半路 } from "./empty-answer";
 import { 解参数 } from "./tool-args";
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
@@ -815,6 +815,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     最后兜售一句「想让我帮你建新渠道说一声就行」——电话号码埋在第二条要点里。
     人要的是那个号码。所以：先答问的那个东西；一条记录不画表；不起小标题；不兜售。
   */
+  const 长文 = 要写长文(input.原话 ?? input.question) || !!history?.at(-1)?.断;
   const finalPrompt = `现在直接回答用户的问题。要求：
 - **第一句就是答案**：问电话给电话，问是谁给名字，问多少给数。铺垫、背景放后面或者不放
 - 用给销售看的口语化中文，短句短段，不要空话；能用列表就用列表，但一两句话说得清的不要列
@@ -826,7 +827,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
 - 数字类问题：先一句结论，再给关键数字；不要把整张表抄一遍。${合计照抄规则}
 - 如果是"该怎么推进"这类问题，给 3~5 条具体可执行的建议，并指出风险
 - 人没问的不要主动揽活（不要以「想让我帮你……说一声就行」这类话收尾）
-- 不要再输出 JSON，不要提到"工具"这个词`;
+- 不要再输出 JSON，不要提到"工具"这个词${长文 ? 长文要求 : ""}`;
   let 写满 = false as boolean; // 最近一次回答是不是写满了上限
   /** 跑一次最终回答。静默时只把文本拿回来，不往界面推 token */
   const 组织回答 = async (提示: string, 静默: boolean) => {
@@ -1029,7 +1030,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   // 只读被拒的兜底（HC-2b）：只读的人这一轮，回答里却说「已记下 / 已改好」——库里什么都没动，照样带 拒了写，界面那一行把话说清。放在 补尾 前：被拒的不补
   if (写不了 && 声称已写入(text)) ctx.拒了写 = true;
   // 换成固定话的（没答成、没出卡片、空查询）不是没写完，不补写满那句
-  const 要说写满 = 写满 && ![没答成, 没出卡片, 点确认才会改(ctx.proposals.length), 空查询话()].includes(text);
+  const 要说写满 = (写满 || (长文 && 停在半路(text))) && ![没答成, 没出卡片, 点确认才会改(ctx.proposals.length), 空查询话()].includes(text);
   text = (头句 ?? "") + 补尾(text, 本轮范围注(范围注, 查过的工具));
   if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });

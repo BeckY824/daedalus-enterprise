@@ -565,3 +565,47 @@ describe("开着按组织看客户：申请、驳回、恢复互相认得（T-08
     expect((await 铃铛申请们()).filter((r) => r.驳回客户).map((r) => r.title.startsWith("小另"))).toEqual([true]);
   });
 });
+
+describe("[T-0946] 申请人看不到这位客户时照样能申请", () => {
+  const 本人跑 = <T,>(f: () => Promise<T>) => 以谁的身份(mocks.user.id, f);
+  const 查得到 = () => 本人跑(async () => !!(await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true } })));
+  const 申请 = () => 本人跑(() => 申请恢复无效号码的客户("手机号", 号));
+  const 核 = async () => {
+    const r = await 申请();
+    expect(r).toEqual({ ok: true, 提示: 申请话.已发 });
+    expect(JSON.stringify(r)).not.toContain("无效客户甲");
+    expect(await prisma.entNotice.count({ where: { kind: "申请恢复" } })).toBe(2);
+    expect(await 申请()).toEqual({ ok: true, 已申请过: true, 提示: 申请话.已申请过 });
+  };
+  beforeEach(async () => {
+    await prisma.customer.update({ where: { id: 客户id }, data: { poolInvalidAt: new Date(0), poolPrevOwnerId: 另, bizLine: "外贸" } });
+    await setSetting(规则.按组织看客户.key, true);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+  });
+
+  it("原负责人（退回公海后自己看不到）：能申请；被驳回后再点说已被驳回，话里不带客户名", async () => {
+    当(另, "小另", "SALES");
+    expect(await 查得到()).toBe(false);
+    await 核();
+    当(管, "老板", "ADMIN");
+    expect(await 本人跑(() => 有待驳回申请(客户id))).toBe(true);
+    expect(await 本人跑(() => 驳回恢复申请(客户id, "不予恢复"))).toMatchObject({ ok: true });
+    当(另, "小另", "SALES");
+    expect(await 申请()).toEqual({ ok: true, 已申请过: true, 提示: 申请话.已驳回 });
+  });
+
+  it("公海别线的销售：能申请", async () => {
+    await prisma.entMember.update({ where: { userId: 销 }, data: { line: "内贸" } });
+    忘掉企业版范围();
+    当(销, "小销", "SALES");
+    await 核();
+  });
+
+  it("别的销售：能申请；客户真恢复了照旧说已不是无效", async () => {
+    当(销, "小销", "SALES");
+    await 核();
+    await prisma.customer.update({ where: { id: 客户id }, data: { poolInvalidAt: null } });
+    expect(await 申请()).toEqual({ ok: true, 已不在: true, 提示: 申请话.不是无效 });
+  });
+});

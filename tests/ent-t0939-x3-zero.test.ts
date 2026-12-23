@@ -30,6 +30,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { TOOLS } from "@/lib/agent/tools";
 import type { ToolContext } from "@/lib/agent/tool-context";
 import { 要写东西, 数客户的问法 } from "@/lib/agent/empty-answer";
+import { 收上文们, 写满话 } from "@/lib/agent/answer-cap";
 import { resetDb } from "./reset";
 
 const 现在 = new Date(1_700_013_600_000);
@@ -143,4 +144,38 @@ it("哪些话算写东西、哪些算数客户", () => {
   for (const s of ["谁写的跟进最多", "哪些客户没写跟进", "有没有写过方案的客户", "编造丁的邮件是多少", "哪些客户要写方案", "写了报告的客户", "查一下编造丁"]) expect(要写东西(s), s).toBe(false);
   for (const s of ["我现在一共有多少位客户", "公海里有多少客户", "客户总数", "团队有几位客户？", "名下客户有多少"]) expect(数客户的问法(s), s).toBe(true);
   for (const s of ["编造丁这个客户有几个项目", "编造丁是我的客户吗", "帮我查一下编造丁", "编造丁客户有多少跟进"]) expect(数客户的问法(s), s).toBe(false);
+});
+
+it("要两万字二十章：叫它直接写正文；停下时补上能接着写的那句，再发「接着写」接得上", async () => {
+  const q = "先查一下我名下有多少位客户，然后写一份培训手册，至少两万字，分二十章";
+  model.answer = "您名下 2 位。\n\n第一章 开场\n正文……\n\n写到第 1 章，发「接着写」继续。";
+  const r = await 问(我, q, [{ name: "search_customers", args: { scope: "mine" } }]);
+  expect(model.收到.at(-1)).toContain("直接写正文");
+  expect(r.text).toBe(`${model.answer}\n\n${写满话}`);
+  expect(r.屏上).toBe(r.text);
+  expect(收上文们([{ q, a: r.text }], "接着写", 200, 600)[0].断).toBe(true);
+});
+
+it("查数、写短邮件：不带长文那段，也不补「接着写」", async () => {
+  model.answer = "您名下 2 位。";
+  for (const q of ["我名下有多少位客户", "帮我写一封给老客户的节日问候邮件，三句话就行"]) {
+    expect((await 问(我, q, [{ name: "search_customers", args: { scope: "mine" } }])).text).toBe(model.answer);
+    expect(model.收到.at(-1)).not.toContain("直接写正文");
+  }
+});
+
+it("问待负责人确认的线索验证：列得出自己的，同事的、已进公海的不列（T-0897）", async () => {
+  await setSetting("enterprise.rule.org_scope", true); invalidateSettingsCache(); 忘掉企业版范围();
+  const 建 = async (name: string, ownerId: string, 多: object = {}) => {
+    const c = await prisma.customer.findFirstOrThrow({ where: { salesOwnerId: ownerId, pool: { is: null } } });
+    await prisma.project.create({ data: { name, customerId: c.id, ownerId, creatorId: ownerId, phase: "线索", node: "线索验证", ...多, entLeadVerify: { create: { pending: "销售终验", verdict: "初验无效" } } } });
+  };
+  await 建("编造待确认", 我); await 建("编造已进公海", 我, { pooledAt: 现在 }); await 建("编造同事的", 他);
+  const r = await 以谁的身份(我, () => TOOLS.find((t) => t.name === "query_records")!.run(
+    { 表: "线索验证", 条件: [{ 字段: "验证状态", 运算: "等于", 值: "待负责人确认" }] }, { userId: 我, userName: "名", b, recordOffset: 0, proposals: [] } as unknown as ToolContext));
+  const 文 = JSON.stringify(r.data);
+  expect(r.data).toMatchObject({ 总数: 1 });
+  expect(文).toContain("编造待确认");
+  expect(文).toContain("负责人确认");
+  expect(文).not.toMatch(/编造已进公海|编造同事的/);
 });
