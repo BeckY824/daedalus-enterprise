@@ -266,6 +266,23 @@ it("D21：搜了没对上写「没有对得上「词」的客户」，只筛了�
   const 搜 = await 开列表(1366, { 空: true, 筛: { keyword: "某某" } });
   try {
     expect(await 搜.page.locator(".list-none").innerText()).toBe("没有对得上「某某」的客户，换个条件或点「重置」看全部");
+    // 实操 390 宽时「重置」曾拆成两行：压窄到每个宽度都只占一行
+    const 行数 = await 搜.page.locator(".list-none").evaluate((el) => {
+      const 出: number[] = [];
+      for (let w = 300; w <= 380; w += 4) {
+        (el as HTMLElement).style.width = `${w}px`;
+        const 树 = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let n = 树.nextNode(); n; n = 树.nextNode()) {
+          const i = (n.textContent ?? "").indexOf("重置");
+          if (i < 0) continue;
+          const 段 = document.createRange(); 段.setStart(n, i); 段.setEnd(n, i + 2);
+          出.push(new Set([...段.getClientRects()].map((x) => Math.round(x.top))).size);
+        }
+      }
+      return 出;
+    });
+    expect(行数.length).toBeGreaterThan(0);
+    expect(Math.max(...行数)).toBe(1);
     await 搜.page.close();
     const 筛 = await 开列表(1366, { 空: true, 筛: { custStatus: "潜在" } });
     expect(await 筛.page.locator(".list-none").innerText()).toBe("没有对得上这些筛选的客户，换个条件或点「重置」看全部");
