@@ -606,7 +606,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       if (!tool.name.startsWith("propose_")) {
         const n = 查询命中数(tool.name, result.data);
         if (n !== undefined) 查询命中们.push(n); 没登记数 = 取没登记数(result.data) ?? 没登记数;
-        const 话 = n === 0 && tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : undefined;
+        const 话 = n !== 0 ? undefined : tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : (result.data as { 本人零位?: unknown }).本人零位;
         if (typeof 话 === "string" && !空查询话们.includes(话)) 空查询话们.push(话);
         const 排 = (result.data as { 已排除历史导入?: unknown } | null | undefined)?.已排除历史导入;
         if (typeof 排 === "string" && 排 && !排除历史话们.includes(排)) 排除历史话们.push(排);
