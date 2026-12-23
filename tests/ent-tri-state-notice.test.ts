@@ -147,6 +147,28 @@ describe("找人兜底", () => {
   });
 });
 
+describe("[T-0898] 负责人已停用", () => {
+  beforeEach(async () => setSetting((await import("@/lib/enterprise/rules-table")).规则.按组织看客户.key, true));
+  it("没有直属上级：条线总管理打不开的不发给他，发系统管理员，正文请办离职交接", async () => {
+    await prisma.customer.update({ where: { id: 客户 }, data: { bizLine: "内贸" } });
+    await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
+    await prisma.user.update({ where: { id: 人.乙 }, data: { active: false } });
+    await 过(180);
+    expect(await 三态通知(人.总内)).toHaveLength(0);
+    const [发] = await 三态通知(人.系);
+    expect(发.body).toContain("「客户甲」");
+    expect(发.body).toContain("请尽快到离职交接处理");
+  });
+
+  it("有直属上级：发给他，正文请办离职交接", async () => {
+    await prisma.user.update({ where: { id: 人.乙 }, data: { active: false } });
+    await 过(180);
+    const [发] = await 三态通知(人.甲);
+    expect(发.body).toContain("「客户甲」");
+    expect(发.body).toContain("请尽快到离职交接处理");
+  });
+});
+
 describe("E-1238 已回公海抄送直属上级（每次）", () => {
   it("没有直属上级：抄条线总管理；同一上级两位客户合成一条", async () => {
     await prisma.entMember.update({ where: { userId: 人.乙 }, data: { managerId: null } });
