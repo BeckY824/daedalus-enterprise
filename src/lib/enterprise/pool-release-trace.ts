@@ -13,7 +13,7 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "./switch"; import { 退放 } from "@/lib/enterprise/pool-word";
+import { 退放 } from "@/lib/enterprise/pool-word";
 
 export const 快速放回毫秒 = 2 * 60 * 1000;
 export const 标记改联系人 = "改联系人后 2 分钟内退回";
@@ -90,7 +90,7 @@ export async function 记放回留痕(操作人: Actor, 们: readonly 放回对�
   for (const o of 们) {
     const 代 = !!o.原负责人 && o.原负责人 !== 操作人.id;
     if (代) { 代放回.push(o.id); if (o.类 === "Customer") 客户数++; else 项目数++; }
-    const 标 = 判(o) ? [企业版() ? 标记改联系人 : 标记改联系人旧] : [];
+    const 标 = 判(o) ? [退 === "退回" ? 标记改联系人 : 标记改联系人旧] : [];
     if (!代 && !标.length) continue;
     const 原名 = o.原负责人 ? 名.get(o.原负责人) ?? "已不在的成员" : "（没有）";
     const 行们 = [
