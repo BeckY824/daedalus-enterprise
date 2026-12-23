@@ -43,7 +43,7 @@ beforeAll(async () => {
       w.__离开=()=>set在(false);
       return 在?<详情 key={id} id={id} o={w.__o}/>:null;
     }
-    if(w.__o.名单){ 记地址('客户','/customers?q=x'); 记进入('/customers?q=x'); }
+    if(w.__o.名单){ 记地址('客户','/customers?q=x'); 记进入('/customers'); }
     记进入(location.pathname);
     createRoot(document.getElementById('root')).render(<App><我Provider value={{id:'qa',name:'甲'}}><页/></我Provider></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
@@ -110,6 +110,8 @@ it("打字处、选字中、按着 Cmd / Ctrl / Alt / Shift、长按、有弹窗
     });
     expect(await 记了(page)).toEqual([]);
     expect(await 待办框(page).count()).toBe(0);
+    // 选择框刚按 Esc、收起动画没完时算「有浮层」，等它真收了再按
+    await page.waitForFunction(() => [...document.querySelectorAll(".ant-select-dropdown")].every((e) => e.classList.contains("ant-select-dropdown-hidden")));
     await page.keyboard.press("t");
     await 待办框(page).waitFor();
     // 焦点不在输入框里、弹窗还开着

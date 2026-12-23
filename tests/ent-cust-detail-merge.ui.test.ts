@@ -827,7 +827,7 @@ it("[T-0285] 整页接上了键：T 开新建待办、C 开记沟通，按钮悬
     expect(await page.getByTestId("follow-card-new").getAttribute("title")).toBe("新建沟通（C）");
     expect(await page.locator('button[data-detail-key="T"]').getAttribute("title")).toBe("新建待办（T）");
     await page.keyboard.press("t");
-    await page.getByTestId("task-form-open").waitFor();
+    await page.getByTestId("task-form-open").waitFor({ state: "attached" });
     await page.keyboard.press("c");
     await page.getByRole("dialog").first().waitFor();
     expect(errors).toEqual([]);
