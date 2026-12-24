@@ -70,6 +70,11 @@
 :root:root .home-kpi-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: var(--s5); }
 :root:root .home-kpi-info { position: absolute; right: var(--s3); bottom: var(--s3); display: inline-flex; }
 
+/* 首页待复核收起（T-1092）：条数一行 + 前两条 + 展开钮 */
+.home-verify-hd { margin-bottom: var(--s2); font-size: var(--fs-note); color: var(--text-muted); }
+:root:root .home-verify-more.ant-btn { display: flex; margin: 0 0 var(--s3) auto; }
+@media (max-width: 767px) { :root:root .home-verify-more.ant-btn { min-height: var(--hit-touch); } }
+
 /* ---------- 首页定稿 三、对话展开态（12-07）：标题栏 / 气泡 / 键值块 / 执行过程胶囊 / 涉及客户胶囊 / 轻操作行 ---------- */
 /* 标题栏与正文之间不画实线（滚过顶也不画），靠留白 */
 :root:root:root .cli-head, :root:root:root .cli-frame[data-scrolled] > .cli-head, :root:root:root .cli-paper .cli-head { border-bottom-color: transparent; }
