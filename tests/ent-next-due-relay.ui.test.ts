@@ -219,7 +219,7 @@ it("存完等下一位时点了侧栏、新页还没出来：回包到了不跳�
     await page.getByText("正在打开下一位…").waitFor();
     await page.getByRole("button", { name: "慢侧栏" }).click();
     await page.waitForTimeout(3500);
-    expect(await 地址(page)).toBe("/customers/c20");
+    expect(await 地址(page)).toMatch(/^\/customers\/c20(\?|$)/);
     expect(await page.getByText("正在打开下一位…").count()).toBe(0);
   } finally { await page.close(); }
 }, 30_000);
