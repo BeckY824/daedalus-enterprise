@@ -6,6 +6,8 @@
  *   系统收回公海的保留：对象在公海、最近一条进公海留痕的操作人是 system、原负责人是申请人。人退的（本人、上级代退、离职）作废。
  * - 同意在一笔事务里：核失效 → 抢定 → 按申请人的身份重跑拦法 → 删。抢定之后任何一步不过都抛 申请拦下，整笔回滚，申请仍是待处理。
  *   系统管理员直接删的两个例外（连同事项目一起删、待分配照删）在这里都不给。
+ * - 同意、拒绝都不许处理自己提的（提交后升成系统管理员的）：撤回后直接删。
+ * - 批量的提交、同意、拒绝：某一条出错记进 没成的、接着做后面的（同一种错连着 3 条就停），通知和日志照跑。
  * - 开关只管收不收新申请；关掉后已有的照样能看、能撤回、能处理。
  * 时钟：都取 现在: Date，测试注入。
  */
@@ -16,7 +18,7 @@ import { recordAudit } from "@/lib/audit";
 import { getBusiness } from "@/lib/business";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部, 系统写 } from "@/lib/team-scope";
-import { 查完再写 } from "@/lib/check-then-write";
+import { 查完再写, 连着出错 } from "@/lib/check-then-write";
 import { 系统 } from "@/lib/project/timeout";
 import { 项目不能删提示 } from "@/lib/project/db";
 import { 删项目内, 项目删除拦 } from "@/lib/project/delete-project";
@@ -47,6 +49,9 @@ export const 申请话 = {
   刚处理过: "这条申请刚被处理过了，刷新看看",
   不能处理: "只有系统管理员能处理删除申请",
   直接删: "你可以直接删除，不用申请",
+  自己的: "不能处理自己提的，撤回后可直接删",
+  出错: "这一条系统出错没做成，请稍后再试",
+  停了: "连着出错，这一条还没处理，请稍后再试",
   客户已申请: "这位客户已经申请过删除，等系统管理员处理",
   项目已申请: "这个项目已经申请过删除，等系统管理员处理",
   项目随客户: "这个项目的客户已经申请删除，项目会跟着客户一起处理，不用另外申请",
@@ -88,10 +93,15 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
   const b = await getBusiness();
   const batchId = randomUUID();
   const 成的: { id: string; targetId: string; 名: string }[] = [], 没成的: { targetId: string; 名: string; 原因: string }[] = [];
+  const 挡 = 连着出错();
   for (const id of 要) {
-    const r = await 查完再写((tx) => 提交一条(tx, me, org, kind, id, 核.值, batchId, b.customer, 现在)).catch((e) => {
-      if ((e as { code?: string } | null)?.code !== "P2002") throw e; // 部分唯一索引撞上 = 别处刚交了一条
-      return { 原因: kind === "customer" ? 申请话.客户已申请 : 申请话.项目已申请, 名: "" };
+    if (挡.该停()) { 没成的.push({ targetId: id, 名: "", 原因: 申请话.停了 }); continue; }
+    const 记: { 名: string } = { 名: "" }; // 出错时也说得出是哪一个
+    const r = await 查完再写((tx) => 提交一条(tx, me, org, kind, id, 核.值, batchId, b.customer, 现在, 记)).then((x) => { 挡.清(); return x; }).catch((e) => {
+      // 部分唯一索引撞上 = 别处刚交了一条
+      if ((e as { code?: string } | null)?.code === "P2002") return { 原因: kind === "customer" ? 申请话.客户已申请 : 申请话.项目已申请, 名: 记.名 };
+      挡.记(e, "提交删除申请");
+      return { 原因: 申请话.出错, 名: 记.名 };
     });
     if ("id" in r) 成的.push({ id: r.id, targetId: id, 名: r.名 });
     else 没成的.push({ targetId: id, 名: r.名, 原因: r.原因 });
@@ -108,14 +118,14 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
   return { ok: true, batchId, 成的, 没成的 };
 }
 
-async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, id: string, 原因: string, batchId: string, 客户叫法: string, 现在: Date): Promise<{ id: string; 名: string } | { 原因: string; 名: string }> {
+async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, id: string, 原因: string, batchId: string, 客户叫法: string, 现在: Date, 记: { 名: string }): Promise<{ id: string; 名: string } | { 原因: string; 名: string }> {
   const 待审 = (k: 删除种类, t: string) => tx.entDeleteRequest.findFirst({ where: { kind: k, targetId: t, status: 状态.待 }, select: { id: true } });
   let 名 = "", customerId = id;
   if (kind === "customer") {
     // 按提交的人的范围查：看不到的和不是自己负责的回同一句
     const c = await tx.customer.findUnique({ where: { id }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } });
     if (!c) return { 名, 原因: 只有总管理能删话 };
-    名 = 公海名打码(客户显名(c), !!c.pool);
+    记.名 = 名 = 公海名打码(客户显名(c), !!c.pool);
     if (c.pool) return { 名, 原因: 申请话.公海里 };
     const 走 = 删除走法(me, org, c.salesOwnerId);
     if (走 !== "申请") return { 名, 原因: 走 === "直接" ? 申请话.直接删 : 只有总管理能删话 };
@@ -125,7 +135,7 @@ async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, i
   } else {
     const p = await tx.project.findUnique({ where: { id }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true, awaitAssignAt: true } });
     if (!p) return { 名, 原因: 项目不能删提示 };
-    名 = p.name; customerId = p.customerId;
+    记.名 = 名 = p.name; customerId = p.customerId;
     if (p.pooledAt) return { 名, 原因: 申请话.公海里 };
     const 走 = 删除走法(me, org, p.ownerId);
     if (走 !== "申请") return { 名, 原因: 走 === "直接" ? 申请话.直接删 : 项目不能删提示 };
@@ -247,13 +257,17 @@ export async function 同意删除申请(me: 人, org: 组织 | null, ids: reado
   if (!要.length) return { ok: false, error: "请先选要处理的申请" };
   const b = await getBusiness(), 状态开 = await 客户状态自动();
   const 成的: EntDeleteRequest[] = [], 没成的: { id: string; 名: string; 原因: string }[] = [], 作废的: 作废行[] = [];
+  const 挡 = 连着出错();
   for (const id of 要) {
+    if (挡.该停()) { 没成的.push({ id, 名: "", 原因: 申请话.停了 }); continue; }
     const r = await 同意一条(me, id, b.customer, 状态开, 现在);
+    if (!r.ok && r.错) 挡.记(r.错, "同意删除申请");
+    else 挡.清();
     if (r.作废的) 作废的.push(...r.作废的);
     if (!r.ok) { 没成的.push({ id, 名: r.名, 原因: r.原因 }); continue; }
     const 行 = r.行;
     成的.push(行);
-    const 申请人 = (await 看全部(() => prisma.user.findUnique({ where: { id: 行.byUserId }, select: { name: true } })))?.name ?? "";
+    const 申请人 = (await 看全部(() => prisma.user.findUnique({ where: { id: 行.byUserId }, select: { name: true } })).catch(() => null))?.name ?? "";
     await recordAudit({
       user: { id: me.id, name: me.name ?? "" }, action: "delete", entity: 行.kind === "customer" ? "Customer" : "Project", entityId: 行.targetId,
       summary: `同意 ${申请人} 的删除申请：删除${申请名(行)}（进回收站，${回收站保留天数} 天内可恢复）`, detail: { 申请: 行.id, 申请人: 行.byUserId, 原因: 行.reason },
@@ -265,7 +279,7 @@ export async function 同意删除申请(me: 人, org: 组织 | null, ids: reado
   return { ok: true, 成的: 成的.map((x) => ({ id: x.id, kind: x.kind as 删除种类, targetId: x.targetId, 名: 公海名打码(x.targetName, true) })), 没成的 };
 }
 
-type 一条结果 = { ok: true; 行: EntDeleteRequest; 作废的?: 作废行[] } | { ok: false; 名: string; 原因: string; 作废的?: 作废行[] };
+type 一条结果 = { ok: true; 行: EntDeleteRequest; 作废的?: 作废行[] } | { ok: false; 名: string; 原因: string; 作废的?: 作废行[]; 错?: unknown };
 async function 同意一条(me: 人, id: string, 客户叫法: string, 状态开: Awaited<ReturnType<typeof 客户状态自动>>, 现在: Date): Promise<一条结果> {
   let 名 = "";
   try {
@@ -277,6 +291,7 @@ async function 同意一条(me: 人, id: string, 客户叫法: string, 状态开
       // 组织在事务里现读（读组织于 用 tx：事务占着单连接，走全局 prisma 会卡死）：点下去到写之间处理人被撤了管理员、申请人停用了，都按现在的算
       const org = await 读组织于(tx);
       if (!能处理删除申请(me, org)) return { ok: false, 名, 原因: 申请话.不能处理 };
+      if (行.byUserId === me.id) return { ok: false, 名, 原因: 申请话.自己的 };
       const note = (await 失效原因们(tx, org, [行])).get(行.id);
       if (note) {
         const n = await tx.entDeleteRequest.updateMany({ where: { id, status: 状态.待 }, data: { status: 状态.作废, note, decidedAt: 现在 } });
@@ -300,7 +315,7 @@ async function 同意一条(me: 人, id: string, 客户叫法: string, 状态开
     }));
   } catch (e) {
     if (e instanceof 申请拦下 || e instanceof 客户删除阻塞) return { ok: false, 名, 原因: `${e.message}（没有删除，申请还在）` };
-    throw e;
+    return { ok: false, 名, 原因: 申请话.出错, 错: e };
   }
 }
 
@@ -313,12 +328,30 @@ export async function 拒绝删除申请(me: 人, org: 组织 | null, ids: reado
   const 要 = 去重(ids);
   if (!要.length) return { ok: false, error: "请先选要处理的申请" };
   const 成的: EntDeleteRequest[] = [], 没成的: { id: string; 名: string; 原因: string }[] = [];
+  const 挡 = 连着出错();
   for (const id of 要) {
-    const n = await prisma.entDeleteRequest.updateMany({ where: { id, status: 状态.待 }, data: { status: 状态.拒绝, note: 理由, decidedById: me.id, decidedAt: 现在 } });
-    const 行 = await prisma.entDeleteRequest.findUnique({ where: { id } });
-    if (!n.count || !行) { 没成的.push({ id, 名: 行 ? 公海名打码(行.targetName, true) : "", 原因: 申请话.刚处理过 }); continue; }
-    成的.push(行);
-    await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "delete-request-reject", entity: 行.kind === "customer" ? "Customer" : "Project", entityId: 行.targetId, summary: `拒绝删除申请：${申请名(行)}：${理由}`, detail: { 申请: id, 申请人: 行.byUserId, 理由 } });
+    if (挡.该停()) { 没成的.push({ id, 名: "", 原因: 申请话.停了 }); continue; }
+    let 名 = "";
+    try {
+      // 和同意一样：组织在事务里现读，点下去到写之间处理人被撤了管理员的不落库
+      const r = await 看全部(() => 查完再写(async (tx): Promise<{ 行: EntDeleteRequest } | { 原因: string }> => {
+        const 行 = await tx.entDeleteRequest.findUnique({ where: { id } });
+        名 = 行 ? 公海名打码(行.targetName, true) : "";
+        if (!行 || 行.status !== 状态.待) return { 原因: 申请话.刚处理过 };
+        if (!能处理删除申请(me, await 读组织于(tx))) return { 原因: 申请话.不能处理 };
+        if (行.byUserId === me.id) return { 原因: 申请话.自己的 };
+        const n = await tx.entDeleteRequest.updateMany({ where: { id, status: 状态.待 }, data: { status: 状态.拒绝, note: 理由, decidedById: me.id, decidedAt: 现在 } });
+        return n.count ? { 行 } : { 原因: 申请话.刚处理过 };
+      }));
+      挡.清();
+      if (!("行" in r)) { 没成的.push({ id, 名, 原因: r.原因 }); continue; }
+      const 行 = r.行;
+      成的.push(行);
+      await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "delete-request-reject", entity: 行.kind === "customer" ? "Customer" : "Project", entityId: 行.targetId, summary: `拒绝删除申请：${申请名(行)}：${理由}`, detail: { 申请: id, 申请人: 行.byUserId, 理由 } });
+    } catch (e) {
+      挡.记(e, "拒绝删除申请");
+      没成的.push({ id, 名, 原因: 申请话.出错 });
+    }
   }
   await 通知结果(成的, "拒绝", me.name ?? "", 理由);
   return { ok: true, 成的: 成的.map((x) => ({ id: x.id, kind: x.kind as 删除种类, targetId: x.targetId, 名: 公海名打码(x.targetName, true) })), 没成的 };
@@ -366,5 +399,5 @@ export async function 对象的删除申请(me: 谁, org: 组织 | null, kind: �
   if (!本版有删除申请() || !org) return null;
   const r = await prisma.entDeleteRequest.findFirst({ where: { kind, targetId, status: 状态.待 } });
   if (!r || (r.byUserId !== me.id && !能处理删除申请(me, org)) || (await 失效原因们(prisma, org, [r])).size) return null;
-  return { ...给看的(r), 能撤回: r.byUserId === me.id, 能处理: 能处理删除申请(me, org) };
+  return { ...给看的(r), 能撤回: r.byUserId === me.id, 能处理: r.byUserId !== me.id && 能处理删除申请(me, org) };
 }

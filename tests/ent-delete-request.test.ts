@@ -486,7 +486,7 @@ describe("审后修：自己提的不能处理、批量中途库出错", () => {
   it("拒绝也在写之前重读组织：点下去到写之间处理人被撤了管理员，不落库", async () => {
     const c = await 客户(乙); const [id] = await 交(乙, "customer", c.id);
     const 旧 = await 以(管, () => 权限组织());
-    await raw.user.update({ where: { id: 管.id }, data: { role: "SALES" } });
+    await raw.entMember.update({ where: { userId: 管.id }, data: { bizRole: "sales" } });
     忘掉企业版范围();
     expect(await 以(管, () => 拒绝删除申请(管, 旧, [id], "先留着", T0))).toMatchObject({ ok: true, 成的: [], 没成的: [{ id, 原因: 申请话.不能处理 }] });
     expect((await 行(id)).status).toBe("待处理");
