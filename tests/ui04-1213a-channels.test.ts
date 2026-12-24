@@ -43,9 +43,9 @@ describe("1-二-3 未填属性中性灰", () => {
 });
 
 describe("2-一-2d 底表", () => {
-  it("按子渠道表：负责人 / 数字列写了最小宽，DataList 开缩列查询（1200 以上放不下就一起收窄，负责人不被推到钉住列底下）", () => {
+  it("按子渠道表：负责人 / 数字列写了最小宽，DataList 开缩列查询（768 以上放不下就一起收窄，负责人不被推到钉住列底下）", () => {
     expect(视图).toMatch(/key: "channelOwnerName",[^\n]*最小宽: 104/);
-    expect(视图).toContain('缩列查询="(min-width: 1200px)"');
+    expect(视图).toContain('缩列查询="(min-width: 768px)"');
     expect(视图).toMatch(/title: "渠道", key: "name",[^\n]*最小宽: 判开 \? 140 : 156/);
   });
   it("页底避让 AI 浮球已有：正文底留 --ai-room，渠道页不在例外里", () => {

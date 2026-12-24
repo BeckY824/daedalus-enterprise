@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select, Space, Switch, Tag } from "antd";
 import { fmtDateTime } from "@/lib/utils";
+import { HeadBadge, LastLine } from "./SegExtras";
 import { 部门最多层数 } from "@/lib/sync/dept-policy";
 import { 通讯录概况, 飞书表概况, 设通讯录同步, 立即同步通讯录, 设职务对照, 设通讯录凭据, 设通讯录间隔, type 通讯录一栏 } from "./org-actions";
 import FeishuConnectCard from "./FeishuConnectCard";
@@ -112,9 +113,10 @@ export default function OrgSyncCard() {
                   onChange={(v) => void 跑(`on-${s.源}`, () => 设通讯录同步(s.源, v), v ? `${s.名}通讯录同步已打开，${s.间隔分钟 === 30 ? "每半小时" : "每小时"}一次` : `${s.名}通讯录同步已关掉`)} />
                 <Select data-set-id="org.sync.interval" size="small" style={{ width: 104 }} value={s.间隔分钟} options={间隔选项} disabled={!!忙} aria-label={`${s.名}同步频率`}
                   onChange={(v: 60 | 30) => void 跑(`gap-${s.源}`, () => 设通讯录间隔(s.源, v), `${s.名}通讯录改成${v === 30 ? "每半小时" : "每小时"}同步一次`)} />
-                {s.凭据.齐了 ? <Tag color="success">凭据已填</Tag> : <Tag color="warning">凭据没填</Tag>}
+                <HeadBadge 段="feishu"><Tag color={s.凭据.齐了 ? "success" : "error"}>{s.名}凭据{s.凭据.齐了 ? "已填" : "没填"}</Tag></HeadBadge>
                 <WhyOff why={视图中 ? 视图外部话 : !s.凭据.齐了 && `先在下面填好${s.名}的连接凭据`}><Button data-set-id="org.sync.now" size="small" loading={忙 === `sync-${s.源}`} disabled={!!忙 || !s.凭据.齐了 || 视图中} onClick={() => void 同步(s)}>立即同步</Button></WhyOff>
               </Space>
+              {s.源 === "feishu" && <LastLine k="sync_feishu" 值={s.开} />}
 
               {s.上次 && (
                 <div style={{ marginTop: 8 }}>
@@ -131,7 +133,7 @@ export default function OrgSyncCard() {
               <div style={{ display: "grid", gap: 8, marginTop: 12, maxWidth: 480 }}>
                 {s.凭据.字段.map((f) => {
                   const v = 草稿[f.键];
-                  const 提示 = f.来自环境变量 ? "用的是服务器环境变量" : f.密 && f.已填 ? `已填 ${f.值}，留空不改` : "";
+                  const 提示 = f.来自环境变量 ? "用的是系统预设值" : f.密 && f.已填 ? `已填 ${f.值}，留空不改` : "";
                   const 框 = {
                     value: v ?? (f.密 ? "" : f.值),
                     placeholder: 提示 || f.名,

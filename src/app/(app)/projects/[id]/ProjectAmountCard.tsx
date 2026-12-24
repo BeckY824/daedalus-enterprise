@@ -7,6 +7,7 @@
  * 每一格谁能看、谁能填、怎么存都沿用原来那一格的判断和动作（就地改框、ProjectSettle、ProjectInvoicedRow 原样复用），这里只管顺序。
  * 取数不加新查询：全是 load.ts 已经给到 项目详情 里的数。
  */
+import { 生效份数 } from "@/lib/project/contract-card";
 import ProjectSignDateRow from "./ProjectSignDateRow";
 import type { CSSProperties, ReactNode } from "react";
 import { Button, Card } from "antd";
@@ -111,7 +112,7 @@ export function 钱组行(c: 金额格上下文) {
             值={{ 数: 钱.contractAmount, 币: 钱.contractCurrency ?? 默认币种 }}
             能改={字段能改("商机金额") && !p.合同卡?.合同们.length}
             回车存
-            显示={(v) => (p.合同卡?.合同们.length ? 合同格(钱字(金额(v.数 ?? 0, v.币)), p.合同卡.合同们.length) : v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填("合同金额"))}
+            显示={(v) => (p.合同卡?.合同们.length ? 合同格(钱字(金额(v.数 ?? 0, v.币)), 生效份数(p.合同卡.合同们)) : v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填("合同金额"))}
             存={(v) => 存钱格("合同金额", v)}
             编辑器={钱编辑器("合同金额")}
           />

@@ -115,7 +115,7 @@ export type 渠道期数 = {
   /** 项目带了 名单 才有：线索（同期新建）里项目列表 / 公海页各几条；商机、订单里在公海页的几条（只写字，不链） */
   名单?: 期名单;
 };
-export type 期名单 = { 列表: number; 公海: number; 商机公海: number; 订单公海: number };
+export type 期名单 = { 列表: number; 公海: number; 商机公海: number; 订单公海: number; 商机看不到?: number; 订单看不到?: number };
 /** 自定义 只在网址带了区间时有 */
 export type 看板底数 = Record<周期, Record<string, 渠道期数>> & { 自定义?: Record<string, 渠道期数>;
   /** 市场判定开关开着（E-951）：界面据此多摆「MQL 合格率（市场判定）」、把「有效率」叫成「SQL 有效率（销售验证）」；关着 / 没给 = 界面和原来一样 */

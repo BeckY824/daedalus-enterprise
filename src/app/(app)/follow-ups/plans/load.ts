@@ -1,5 +1,7 @@
 import { scheduleValue, calendarDay } from "@/lib/schedule-date";
 import { prisma, defaultClient } from "@/lib/prisma";
+import { 取项目行 } from "./project-rows";
+import { 挑头, 压项目, type 项目轻 } from "@/lib/plans-project-light";
 import { 限定的我 } from "@/lib/team-scope";
 import { 计划页收窄 } from "./plan-scope";
 import { 缓存着 } from "@/lib/home-cache";
@@ -7,23 +9,18 @@ import { 带过来的客户 } from "@/lib/options";
 import { 取计划页 } from "@/lib/plans-page";
 import { 压轻 } from "@/lib/plans-light";
 import { 读每组 } from "@/lib/plans-groups";
-import { 下一步有效时刻, 下一步墙钟, 进行中有下一步 } from "@/lib/project/next-step-time";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 进行中有下一步 } from "@/lib/project/next-step-time";
 import { 北京今天零点 } from "@/lib/roster-week";
-import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, 只读角色, 只看的人, 只看某人要改话 } from "@/lib/enterprise/permissions";
 import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
 import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 名下事项够不着 } from "@/lib/enterprise/follow-perm";
-import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 
 import type { ComponentProps } from "react";
 import type { requireUser } from "@/lib/auth";
@@ -33,7 +30,7 @@ import type PlansView from "./PlansView";
 export type 计划页属性 = Omit<ComponentProps<typeof PlansView>, "存下一步" | "补详情">;
 export type 计划页参数 = { customer?: string; new?: string; scope?: string; n?: string };
 
-export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUser>>, sp: 计划页参数): Promise<计划页属性> {
+export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUser>>, sp: 计划页参数, 项目显?: Record<string, number>): Promise<计划页属性> {
   const 每组 = 读每组(sp.n);
   // E-1218：项目组员（不是客户负责人 / 项目负责人）在计划页只放自己名下的；别人建的他到客户页只读看
   const 组员收窄 = await 计划页收窄(me);
@@ -72,6 +69,8 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
   */
   const 项目下一步每段上限 = 600;
   let 项目总数: number | undefined;
+  let 项目轻: 项目轻 | undefined;
+  let 项目行数 = 0;
   const 项目下一步们 = async () => {
     if (!是企业版) return [];
     const 零点 = 北京今天零点(new Date());
@@ -83,24 +82,18 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
       序 * ((x.nextStepAt!.getTime() - y.nextStepAt!.getTime()) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
     const 分段 = (行: typeof 轻) => ({ 今起: 行.filter((r) => r.nextStepAt!.getTime() >= 零点.getTime()).sort(比(1)), 逾期: 行.filter((r) => r.nextStepAt!.getTime() < 零点.getTime()).sort(比(-1)) });
     const 全 = 分段(轻), 我 = 分段(轻.filter((r) => r.ownerId === me.id));
-    const 详情 = (ids: string[]) => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } } }));
-    // 「我的」排公海：轻取时带上公海标记，先在内存里选出两组各段上限（全员 / 我的），合并去重后一次分段取详情（不再把我名下全部项目详情都取出）
+    // 「我的」排公海：轻取时带上公海标记，先在内存里选出两组各段上限（全员 / 我的），合并去重
     const 我不公海 = (段: typeof 轻) => 段.filter((r) => !r.customer.pool).slice(0, 项目下一步每段上限);
     const 全选 = [...全.今起.slice(0, 项目下一步每段上限), ...全.逾期.slice(0, 项目下一步每段上限)];
     const 已有 = new Set(全选.map((r) => r.id));
     const 我选 = [...我不公海(我.今起), ...我不公海(我.逾期)].filter((r) => !已有.has(r.id));
-    const 详情们 = new Map((await 详情([...全选, ...我选].map((r) => r.id))).map((r) => [r.id, r]));
-    // 轻取与取详情之间项目被删：详情缺的行直接不出现（不抛错）
-    const rows = [...全选, ...我选].flatMap((r) => { const d = 详情们.get(r.id); return d ? [d] : []; });
+    const 清单 = [...全选, ...我选].map((r) => ({ id: r.id, 时间: calendarDay(r.nextStepAt!), ownerId: r.ownerId, 在公海: !!r.customer.pool }));
     if (全.今起.length >= 项目下一步每段上限 || 全.逾期.length >= 项目下一步每段上限) 项目总数 = 轻.length;
-    const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-    // 查询已保证没结局；在公海的带标记，页面「我的」范围滤掉、团队范围打码。一页一次问组织和切换视图，行内同步算，不按行查库
-    const [进不了, 链, 跳过, org] = await Promise.all([市场进不了详情的(me.id, rows.map((r) => r.id)), 项目链接们(me, rows.map((r) => r.id)), 视图中跳过(), 权限组织()]);
-    return rows.map((r) => ({
-      key: `project:${r.id}`, id: r.id, 项目名: 公海文字打码(r.name, !!r.customer.pool), 下一步: 公海文字打码(r.nextStepText, !!r.customer.pool), 在公海: !!r.customer.pool, 时间: calendarDay(r.nextStepAt!), 有效时刻: 下一步有效时刻(r.nextStepAt)!.toISOString(),
-      墙钟: 下一步墙钟(r.nextStepAt), 能改下一步: !跳过 && 能改项目下一步时间(me, { ownerId: r.ownerId, pooledAt: null, result: null }, org),
-      ownerId: r.ownerId, ownerName: 名.get(r.ownerId) ?? "已不在的成员", 进不了: 进不了.has(r.id), 地址: 链.get(r.id),
-    }));
+    // T-1071：详情只给页面一上来要摆的那些，别的点「再看」再取（plan-rows.ts）
+    const 头 = 挑头(清单, me.id, { 只我的: sp.scope === "mine", 显: 项目显 });
+    if (头.size < 清单.length) 项目轻 = 压项目(清单);
+    项目行数 = 清单.length;
+    return 取项目行(me, 清单.filter((r) => 头.has(r.id)).map((r) => r.id));
   };
   // T-0615：先单独读一次组织（带出已结项转手 = 轻指纹两句并写缓存），再并发其余；否则下面几路并发读者缓存没写就各算一遍指纹（冷开多花约 1 s）
   await 权限组织();
@@ -135,7 +128,8 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
     plans: 计划们,
     tasks,
     项目下一步,
-    ...(项目总数 !== undefined && 项目总数 > 项目下一步.length ? { 项目下一步总数: 项目总数 } : {}),
+    ...(项目轻 ? { 项目轻 } : {}),
+    ...(项目总数 !== undefined && 项目总数 > 项目行数 ? { 项目下一步总数: 项目总数 } : {}),
     进不了的客户: 够不着.进不了,
     改不了的客户: 够不着.改不了,
     我负责项目的客户: 够不着.我负责项目的客户,

@@ -16,5 +16,5 @@ export default async function PlansPage({
   const sp = await searchParams;
   const 属性 = await 取计划页属性(me, sp);
   // 取数在 load.ts（客户页右侧抽屉共用）；函数型 prop 在这里补
-  return <PlansView {...属性} 存下一步={改项目下一步时间} {...(属性.每组 ? { 补详情: 补计划详情 } : {})} />;
+  return <PlansView {...属性} 存下一步={改项目下一步时间} {...(属性.每组 || 属性.项目轻 ? { 补详情: 补计划详情 } : {})} />;
 }

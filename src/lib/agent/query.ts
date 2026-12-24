@@ -994,7 +994,7 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
         ...(值们.some((v) => 潜客名.includes(v)) ? [{ AND: [{ node: { in: 潜客名 } }, { NOT: 后售 }] }] : []),
         ...(值们.includes(后售培育名) ? [后售] : []),
       ];
-      const 中 = 或.length === 1 ? 或[0] : { OR: 或 };
+      const 中 = 或.length === 1 ? 或[0] : 或.length ? { OR: 或 } : { id: { in: [] } };
       return c.运算 === "不等于" ? { NOT: 中 } : 中;
     }
     const 名们 = 值们.flatMap((v) => (f.同名 !== "步名" ? 同名们(v) : c.运算 === "包含" ? 步存名含(v) : 步存名们(v)));

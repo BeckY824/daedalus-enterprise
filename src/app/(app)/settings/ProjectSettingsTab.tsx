@@ -1,7 +1,6 @@
 "use client";
 
 import { useSettingsNote } from "./InlineNote";
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { 加组员角色, 改组员角色, 加项目异常类别, 改项目异常类别 } from "@/app/(app)/projects/actions";
 import { type 组织规则 } from "@/lib/project/org-rules";
@@ -17,6 +16,7 @@ import type { 字典项, 存结果, 结果, 卡忙 } from "./seg/project-shared"
 import DictCard from "./seg/DictCard";
 import HoldCapCard from "./seg/HoldCap";
 import TimeoutCard from "./seg/Timeout";
+import { useSharedBusy } from "./seg/project-shared";
 import PoolRouteCard from "./seg/PoolRoute";
 import AdvanceCard from "./seg/Advance";
 import StageRuleCard from "./seg/StageRule";
@@ -80,7 +80,8 @@ export type 项目设置 = {
  * 设置里的「项目模式」一栏（开关开着才有）：项目组员的角色字典、异常类别字典，企业版再加组织规则（企业选项字典 E-1026 起在「业务配置」栏）；谁能改看 value.挡，别人只看。
  * 成员的上级归部门编制管，不在这里
  */
-export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设置; 成员: { id: string; name: string }[] }) {
+export default function ProjectSettingsTab({ value, 成员, 段 }: { value: 项目设置; 成员: { id: string; name: string }[]; /** 只摆这一段的卡；不给 = 全摆 */ 段?: "dicts" | "project" | "recycle" | "blockers" | "commission" }) {
+  const 在 = (s: NonNullable<typeof 段>) => !段 || 段 === s;
   const router = useRouter();
   // 就地提示（PR9：不弹顶部 message）：贴这一页签底部
   const [就地, 提示条] = useSettingsNote();
@@ -90,8 +91,7 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
     两张同时存后到的会盖掉先到的，所以共用一个键「组织规则」；提成比例、按人提成同理共用「提成」。
     记的是这一键还有几个在跑（字典卡几行同时停用 / 启用，不会一个先回来就把别的放开）
   */
-  const [忙们, set忙们] = useState<Readonly<Record<string, number>>>({});
-  const 记忙 = (键: string, d: 1 | -1) => set忙们((m) => ({ ...m, [键]: Math.max(0, (m[键] ?? 0) + d) }));
+  const [忙们, 记忙] = useSharedBusy();
 
   const 跑 = async (键: string, f: () => 结果, 成了?: string) => {
     记忙(键, 1);
@@ -136,6 +136,7 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
 
   return (
     <div style={{ display: "grid", gap: 16 }}>
+      {在("dicts") && <>
       <DictCard
         data-set-id="project.roles" title="项目组员角色" 叫法="角色" 用的说法="位组员在用" 新的提示="新角色，比如：技术负责人"
         说明="拉人进项目组时给他选一个角色。停用的角色不能再选，已经用着它的组员不受影响。"
@@ -148,17 +149,19 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
         停用说明="停用后不能再选；已经用着它的项目不变"
         项们={value.类别们} 挡={value.挡.字典} 跑={卡("类别").跑} 加={加项目异常类别} 改={改项目异常类别}
       />
-      {value.组织规则 && value.回退 && <RevertLastCard 回退={value.回退} {...卡("组织规则")} />}
-      {value.组织规则 && <HoldCapCard 规则={value.组织规则.公海} 持有={value.持有} 成员={成员} 挡={value.挡.持有上限} {...卡("组织规则")} />}
-      {value.组织规则 && <PoolRouteCard />}
-      {value.组织规则 && <TimeoutCard 规则={value.组织规则.超时回收} 挡={value.挡.节点时限} 范围={value.时限节点 ?? "全部"} {...卡("组织规则")} />}
-      {value.组织规则 && <AdvanceCard 规则={value.组织规则.节点推进} 挡={value.挡.必填字段} 导出={value.导出拦截} 试算={value.试算必填} {...卡("组织规则")} />}
-      {value.组织规则 && <StageRuleCard 规则={value.组织规则.阶段} 挡={value.挡.阶段规则} {...卡("组织规则")} />}
-      {value.卡点默认 && <BlockerDefaultsCard 默认={value.卡点默认} 挡={卡点挡} {...卡("卡点默认")} />}
-      {value.卡点开关 && <BlockerRolesCard 开关={value.卡点开关} 挡={卡点挡} {...卡("卡点开关")} />}
-      {value.卡点原因 && <BlockerReasonsCard 们={value.卡点原因} 挡={卡点挡} {...卡("卡点原因")} />}
-      {value.提成比例 && <RatesCard 比例={value.提成比例} 能改={value.能改提成比例} 底价叫={底价名(!!value.财务管理开)} {...卡("提成")} />}
-      {value.提成比例 && value.按人提成 && <PerUserRatesCard 三套={value.提成比例} {...value.按人提成} 能改={value.能配每人提成比例 ?? value.能改提成比例} {...卡("提成")} />}
+      </>}
+      {在("recycle") && value.组织规则 && <HoldCapCard 规则={value.组织规则.公海} 持有={value.持有} 成员={成员} 挡={value.挡.持有上限} {...卡("组织规则")} />}
+      {在("recycle") && value.组织规则 && <PoolRouteCard />}
+      {在("recycle") && value.组织规则 && <TimeoutCard 规则={value.组织规则.超时回收} 挡={value.挡.节点时限} 范围={value.时限节点 ?? "全部"} {...卡("组织规则")} />}
+      {在("project") && value.组织规则 && <AdvanceCard 规则={value.组织规则.节点推进} 挡={value.挡.必填字段} 导出={value.导出拦截} 试算={value.试算必填} {...卡("组织规则")} />}
+      {在("project") && value.组织规则 && <StageRuleCard 规则={value.组织规则.阶段} 挡={value.挡.阶段规则} {...卡("组织规则")} />}
+      {在("blockers") && value.卡点默认 && <BlockerDefaultsCard 默认={value.卡点默认} 挡={卡点挡} {...卡("卡点默认")} />}
+      {在("blockers") && value.卡点开关 && <BlockerRolesCard 开关={value.卡点开关} 挡={卡点挡} {...卡("卡点开关")} />}
+      {在("blockers") && value.卡点原因 && <BlockerReasonsCard 们={value.卡点原因} 挡={卡点挡} {...卡("卡点原因")} />}
+      {在("commission") && value.提成比例 && <RatesCard 比例={value.提成比例} 能改={value.能改提成比例} 底价叫={底价名(!!value.财务管理开)} {...卡("提成")} />}
+      {在("commission") && value.提成比例 && value.按人提成 && <PerUserRatesCard 三套={value.提成比例} {...value.按人提成} 能改={value.能配每人提成比例 ?? value.能改提成比例} {...卡("提成")} />}
+      {/* 改回上一版放阶段与推进段尾（2-15） */}
+      {在("project") && value.组织规则 && value.回退 && <RevertLastCard 回退={value.回退} {...卡("组织规则")} />}
       {提示条}
     </div>
   );

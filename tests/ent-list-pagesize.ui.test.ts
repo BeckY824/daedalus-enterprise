@@ -22,7 +22,7 @@ const plugin: Plugin = { name: "pagesize-boundaries", setup(b) {
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/ChannelDrawer$/, "export default function D(){return null}");
   const 空跑 = "async()=>({ok:true})";
-  stub(/^\.\/actions$/, `const f=${空跑};export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f;`);
+  stub(/^\.\/actions$/, `const f=${空跑};export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,listChannelFunnel=f;`);
   // 「我分出去的线索」：60 条
   stub(/^\.\/assign-actions$/, `const f=${空跑};
     export const 分配线索=f,批量自动分配=f,分配候选人=f,项目分配线=f,分配带走的项目=f;

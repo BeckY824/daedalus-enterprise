@@ -357,3 +357,25 @@ describe("[11-21] 从通知带 ?giveup=1 打开", () => {
     } finally { await page.close(); }
   });
 });
+
+it("登录失效时点确认豁免：写明重新登录；框里写了字的叫先复制、给复制钮（T-1076）", async () => {
+  const { page, errors } = await open(能);
+  try {
+    await page.route("**/api/page-version", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+    await page.getByTestId("proj-giveup-open").click();
+    const 抛 = () => page.evaluate(() => { const p = Promise.reject(new Error("unexpected response")); p.catch(() => {}); (window as unknown as { __回: unknown }).__回 = p; });
+    await 抛();
+    await page.getByRole("radio", { name: "外出" }).check();
+    await page.getByTestId("proj-giveup-ok").click();
+    const 错 = page.getByTestId("proj-giveup-error");
+    await expect.poll(() => 错.innerText()).toContain("登录已失效，重新登录后再点一次");
+    expect(await page.getByTestId("login-expired-copy").count()).toBe(0);
+    await page.getByRole("radio", { name: "其他" }).check();
+    await page.getByTestId("proj-giveup-note").fill("下周出差");
+    await page.getByTestId("proj-giveup-ok").click();
+    await expect.poll(() => 错.innerText()).toContain("登录已失效，先复制写好的字，再重新登录");
+    await page.getByTestId("login-expired-copy").click();
+    await expect.poll(() => page.getByTestId("login-expired-copy").innerText()).toMatch(/已复制|复制不了/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

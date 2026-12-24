@@ -76,8 +76,13 @@
 .auth-link:disabled { color: var(--text-faint); cursor: default; text-decoration: none; }
 .auth-agree { font-size: var(--fs-note); color: var(--ink-soft); }
 .auth-alert { margin-top: var(--s1); }
+/* 报错位置固定留好（T-1095）：登录两格下面各留一行；找回密码的表单项按「大号框 40 + 报错一行 22」占高。空提交时按钮不下移 */
+.auth-slot { min-height: 20px; margin-block: calc(-1 * var(--s2)); }
+.auth-slot > .auth-field-err { margin-top: 0; line-height: 20px; }
 /* 网页版注册 / 找回还是 antd Form：表单项自带 24px 下边距，叠上 .auth-form 的间距就空成两截 */
-.auth-form .ant-form-item { margin-bottom: var(--s3); }
+.auth-form .ant-form-item { margin-bottom: 0; }
+.auth-form .ant-form-item .ant-form-item-control { min-height: 62px; }
+.auth-form .ant-form-item-has-error .ant-form-item-extra { display: none; } /* 报错那行顶掉「至少 8 位」，两行不叠 */
 /* 左边压在壁纸上的字：深一档，再垫一圈很淡的白光，壁纸再花也读得出 */
 /* 窄窗口（Windows 上有人把窗口拉到很小）：只留表单那一半 */
 /* 窄屏左栏收起，表单上方补一枚小标（网页版会在手机上打开；桌面端窗口不会这么窄） */

@@ -1,5 +1,6 @@
 "use client";
 
+import { 瀑布最小柱, 千分 } from "./data-fmt";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { useMemo, type ReactNode } from "react";
@@ -91,11 +92,11 @@ const 名字列 = (去: (id: string) => string) => ({
 function 异常列们<T extends { id: string }>(异常?: 按人异常) {
   if (!异常) return [];
   return [
-    { title: "逾期任务", key: "逾期任务", width: 88, align: "right" as const,
+    { title: "逾期任务", key: "逾期任务", width: 104, align: "right" as const,
       sorter: (a: T, b: T) => (异常.逾期[a.id] ?? 0) - (异常.逾期[b.id] ?? 0),
       render: (_: unknown, r: T) => <异常数格 数={异常.逾期[r.id] ?? 0} 去={异常去处.逾期(r.id)} /> },
     // 超时回收没开：整列「—」
-    { title: "超时未跟", key: "超时未跟", width: 88, align: "right" as const,
+    { title: "超时未跟", key: "超时未跟", width: 104, align: "right" as const,
       sorter: (a: T, b: T) => (异常.超时?.[a.id] ?? 0) - (异常.超时?.[b.id] ?? 0),
       render: (_: unknown, r: T) => <异常数格 数={异常.超时 ? (异常.超时[r.id] ?? 0) : null} 去={异常去处.超时未跟(r.id)} /> },
   ];
@@ -166,8 +167,8 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
   // 线索流失拆出项目合并、重复线索（P-界面-66，同看板列）：线索流失写减掉这两样剩下的，两样紧跟在后面、是 0 也写（老返回没带 流失拆出 当 0）
   const 拆 = 数.流失拆出 ?? { 项目合并: 0, 重复线索: 0 };
   const 已结束字 = `已经结束的：${数.结局.filter((r) => r.result !== "异常状态").flatMap((r) => (r.result === "线索流失"
-    ? [`${结局叫法(r.result, 字典)} ${r.count - 拆.项目合并 - 拆.重复线索}`, `项目合并 ${拆.项目合并}`, `重复线索 ${拆.重复线索}`]
-    : [`${结局叫法(r.result, 字典)} ${r.count}`])).join(" · ")}`;
+    ? [`${结局叫法(r.result, 字典)} ${千分(r.count - 拆.项目合并 - 拆.重复线索)}`, `项目合并 ${千分(拆.项目合并)}`, `重复线索 ${千分(拆.重复线索)}`]
+    : [`${结局叫法(r.result, 字典)} ${千分(r.count)}`])).join(" · ")}`;
 
   // 横着画：14 个节点名竖着排，窄屏也放得下，不用斜着字
   const 节点option: EChartsCoreOption = useMemo(() => {
@@ -182,10 +183,10 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
           if (!n) return "";
           // 后售培育那行（从潜客培育拆出来的）：多写一句为什么单独一行
           const 注 = n.node === 后售培育名 ? `<br/>${后售悬停字}` : "";
-          return `${n.phase} · ${n.node}${注}<br/>${n.count} 个${n.phase === "线索" ? "" : ` · ${金额(n.amount, 本位币)}`}`;
+          return `${n.phase} · ${n.node}${注}<br/>${千分(n.count)} 个${n.phase === "线索" ? "" : ` · ${金额(n.amount, 本位币)}`}`;
         },
       },
-      grid: { left: 8, right: 24, top: 8, bottom: 4, containLabel: true },
+      grid: { left: 8, right: 52, top: 8, bottom: 4, containLabel: true },
       xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: palette.lineSoft } }, axisLabel: 轴字 },
       yAxis: {
         type: "category",
@@ -199,9 +200,11 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
           name: "项目数",
           type: "bar",
           barMaxWidth: 18,
-          data: 倒.map((n) => ({ value: n.count, itemStyle: { color: 阶段色[n.phase], borderRadius: [0, 4, 4, 0] }, ...(n.count ? {} : { label: { color: palette.textFaint } }) })),
+          // 值少也看得见（和瀑布同一个最小柱长）；0 个那一段透明 = 不画柱，只留浅灰的「0」
+          barMinHeight: 瀑布最小柱,
+          data: 倒.map((n) => ({ value: n.count, itemStyle: { color: n.count ? 阶段色[n.phase] : "transparent", borderRadius: 4 }, ...(n.count ? {} : { label: { color: palette.textFaint } }) })),
           // 0 个也写「0」（浅灰），别让没有的阶段看着像漏画了一行
-          label: { show: true, position: "right", color: palette.textMuted, fontSize: 12, formatter: (p: { value: number }) => String(p.value) },
+          label: { show: true, position: "right", color: palette.textMuted, fontSize: 12, formatter: (p: { value: number }) => 千分(p.value) },
         },
       ],
     };
@@ -210,10 +213,10 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
   const cols = [
     名字列((id) => 在跟链(`/projects?ownerId=${encodeURIComponent(id)}`)),
     { title: "线索", dataIndex: "线索", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.线索 - b.线索,
-      render: (v: number, r: 人行现在) => (v ? <Link href={在跟链(`/leads?ownerId=${encodeURIComponent(r.id)}`)}>{v}</Link> : 0) },
-    { title: "商机", dataIndex: "商机", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.商机 - b.商机 },
-    { title: "订单", dataIndex: "订单", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.订单 - b.订单 },
-    { title: "待认领", dataIndex: "待认领", width: 84, sorter: (a: 人行现在, b: 人行现在) => (a.待认领 ?? 0) - (b.待认领 ?? 0), render: (v: number | undefined) => v || 0 },
+      render: (v: number, r: 人行现在) => (v ? <Link href={在跟链(`/leads?ownerId=${encodeURIComponent(r.id)}`)}>{千分(v)}</Link> : 0) },
+    { title: "商机", dataIndex: "商机", width: 72, render: 千分, sorter: (a: 人行现在, b: 人行现在) => a.商机 - b.商机 },
+    { title: "订单", dataIndex: "订单", width: 72, render: 千分, sorter: (a: 人行现在, b: 人行现在) => a.订单 - b.订单 },
+    { title: "待认领", dataIndex: "待认领", width: 84, sorter: (a: 人行现在, b: 人行现在) => (a.待认领 ?? 0) - (b.待认领 ?? 0), render: (v: number | undefined) => 千分(v || 0) },
     { title: "商机金额", dataIndex: "商机金额", width: 140, align: "right" as const, sorter: (a: 人行现在, b: 人行现在) => a.商机金额 - b.商机金额, render: (v: number, r: 人行现在) => <><span className="nowrap">{money(v)}</span>{待核行(r.商机待核)}</> },
     // 服务端原来是「商机金额 + 订单金额」隐式倒序、没有一列对得上：定成「订单金额 ↓」并标箭头（前端排序，不改接口）
     { title: "订单金额", dataIndex: "订单金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const, sorter: (a: 人行现在, b: 人行现在) => a.订单金额 - b.订单金额, render: (v: number, r: 人行现在) => <><span className="nowrap">{money(v)}</span>{待核行(r.订单待核)}</> },
@@ -229,12 +232,12 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
         名="各阶段"
         列={4}
         格们={[
-          { k: "新线索", 值: String(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的；不含公海里的、仅记录用的和历史导入隐藏的，含待认领", 小: "进行中的，不含公海和仅记录用的", 去: 在跟链("/leads") },
-          { k: "商机阶段", 值: String(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}${待核旁注(数.待核.商机) && `，${待核旁注(数.待核.商机)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span>{数.待核.商机 > 0 && ` · ${待核旁注(数.待核.商机)}`}</>, 去: 在跟链("/projects?phase=商机") },
-          { k: "订单阶段", 值: String(段.订单?.count ?? 0), 数: 段.订单?.count ?? 0, 注: `进行中的订单 · ${money(段.订单?.amount ?? 0)}${待核旁注(数.待核.订单) && `，${待核旁注(数.待核.订单)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.订单?.amount ?? 0, 本位币)}</span>{数.待核.订单 > 0 && ` · ${待核旁注(数.待核.订单)}`}</>, 去: 在跟链("/projects?phase=订单") },
+          { k: "新线索", 值: 千分(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的；不含公海里的、仅记录用的和历史导入隐藏的，含待认领", 小: "进行中的，不含公海和仅记录用的", 去: 在跟链("/leads") },
+          { k: "商机阶段", 值: 千分(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}${待核旁注(数.待核.商机) && `，${待核旁注(数.待核.商机)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span>{数.待核.商机 > 0 && ` · ${待核旁注(数.待核.商机)}`}</>, 去: 在跟链("/projects?phase=商机") },
+          { k: "订单阶段", 值: 千分(段.订单?.count ?? 0), 数: 段.订单?.count ?? 0, 注: `进行中的订单 · ${money(段.订单?.amount ?? 0)}${待核旁注(数.待核.订单) && `，${待核旁注(数.待核.订单)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.订单?.amount ?? 0, 本位币)}</span>{数.待核.订单 > 0 && ` · ${待核旁注(数.待核.订单)}`}</>, 去: 在跟链("/projects?phase=订单") },
           数.公海
-            ? { k: "异常状态", 值: String(异常), 数: 异常, 注: `订单阶段停住的；公海里还有 ${数.公海} 个进行中的项目`, 小: <Link href={带批次(带统计起算("/pool?open=1", 起算), 批次)} className="link-strong">公海里还有 {数.公海} 个 ›</Link> }
-            : { k: "异常状态", 值: String(异常), 数: 异常, 注: "订单阶段停住的", 小: "订单阶段停住的", 去: 链("/projects") },
+            ? { k: "异常状态", 值: 千分(异常), 数: 异常, 注: `订单阶段停住的；公海里还有 ${千分(数.公海)} 个进行中的项目`, 小: <Link href={带批次(带统计起算("/pool?open=1", 起算), 批次)} className="link-strong">公海里还有 {千分(数.公海)} 个 ›</Link> }
+            : { k: "异常状态", 值: 千分(异常), 数: 异常, 注: "订单阶段停住的", 小: "订单阶段停住的", 去: 链("/projects") },
         ]}
       />
 
@@ -269,7 +272,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
                 pagination={false}
                 // 窄了在卡片里横滚：1024 宽 + AI 栏常驻时卡片只剩三百多，五列数字 496 就放不下，不给就伸出卡片（排版闸门 10-28）。
                 // 给数字不给 max-content：名字照旧能折行，宽的时候不会无端横滚。616 = 名字留 120 + 72×3 + 140×2
-                scroll={{ x: 616 + (异常数 ? 176 : 0) }}
+                scroll={{ x: 616 + (异常数 ? 208 : 0) }}
                 locale={表格空态({ title: "还没有人手上有项目", hint: "分了线索、建了项目之后这里按人拆。", demo: false })}
               />
               </FlipRows>
@@ -314,7 +317,7 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
   }, [数.trend]);
 
   const 数列 = (k: "新建" | "转商机" | "转订单" | "成功交付" | "没成", title: string = k) => ({
-    title, dataIndex: k, width: 76, sorter: (a: 人行一段, b: 人行一段) => a[k] - b[k],
+    title, dataIndex: k, width: 76, render: 千分, sorter: (a: 人行一段, b: 人行一段) => a[k] - b[k],
   });
   const cols = [
     名字列((id) => 带批次(带汇总标(带统计起算(`/projects?ownerId=${encodeURIComponent(id)}`, 起算)), 批次)),
@@ -333,11 +336,11 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
         名="这一段"
         列={4}
         格们={[
-          { k: "新建项目", 值: String(t.新建), 数: t.新建, 注: `${段前}新建的，含已结束`, 小: `${段前}新建的，含已结束` },
+          { k: "新建项目", 值: 千分(t.新建), 数: t.新建, 注: `${段前}新建的，含已结束`, 小: `${段前}新建的，含已结束` },
           // 注不写进小字：小字已含「来回改只数一次」，注要是它的子串，悬停就会把注拿掉（ReviewSummary KPI排）
-          { k: "转商机阶段", 值: String(t.转商机), 数: t.转商机, 注: "转订单含之后标异常的；成交不含", 小: `来回改只数一次 · 转订单 ${t.转订单}` },
-          { k: "交付结清", 值: String(t.成功交付), 数: t.成功交付, 注: `${段前}结束的`, 小: <>{段前}结束的 · <span className="nowrap">{金额缩写(t.交付金额, 本位币)}</span>{!!t.交付金额待核 && ` · ${待核旁注(t.交付金额待核)}`}</>, 全: `交付金额 ${money(t.交付金额)}${t.交付金额待核 ? `，${待核旁注(t.交付金额待核)}` : ""}` },
-          { k: "没成", 值: String(t.线索流失 + t.丢单), 数: t.线索流失 + t.丢单, 注: "异常还在处理，不算没成", 小: `${流失名} ${t.线索流失} · ${丢单名} ${t.丢单}${t.异常状态 ? `；另有异常 ${t.异常状态}，不算在没成里` : ""}` },
+          { k: "转商机阶段", 值: 千分(t.转商机), 数: t.转商机, 注: "转订单含之后标异常的；成交不含", 小: `来回改只数一次 · 转订单 ${千分(t.转订单)}` },
+          { k: "交付结清", 值: 千分(t.成功交付), 数: t.成功交付, 注: `${段前}结束的`, 小: <>{段前}结束的 · <span className="nowrap">{金额缩写(t.交付金额, 本位币)}</span>{!!t.交付金额待核 && ` · ${待核旁注(t.交付金额待核)}`}</>, 全: `交付金额 ${money(t.交付金额)}${t.交付金额待核 ? `，${待核旁注(t.交付金额待核)}` : ""}` },
+          { k: "没成", 值: 千分(t.线索流失 + t.丢单), 数: t.线索流失 + t.丢单, 注: "异常还在处理，不算没成", 小: `${流失名} ${千分(t.线索流失)} · ${丢单名} ${千分(t.丢单)}${t.异常状态 ? `；另有异常 ${千分(t.异常状态)}，不算在没成里` : ""}` },
         ]}
       />
       <UnsignedDateNote n={未填签约 ?? 0} 暂按={暂按签约 ?? 0} 链接={{ ...(只看人 ? { ownerId: 只看人 } : {}), ...(批次 ? { batch: 批次 } : {}), ...(起算 ? { ss: true } : {}) }} />
@@ -368,7 +371,7 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
             rowClassName={人表.行类}
             pagination={false}
             // 同上：窄了在卡片里横滚，不伸出。640 = 名字留 120 + 76×5 + 140
-            scroll={{ x: 640 + (异常数 ? 176 : 0) }}
+            scroll={{ x: 640 + (异常数 ? 208 : 0) }}
             locale={表格空态({ title: "这一段还没有人动过项目", hint: "换一个时间段看看。", demo: false })}
           />
           </FlipRows>

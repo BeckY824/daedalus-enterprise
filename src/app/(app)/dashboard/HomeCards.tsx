@@ -16,10 +16,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import CountUp from "@/components/CountUp";
+import { LazyFollowDots } from "@/components/FollowDots";
+import type { 点阵 } from "@/lib/project/follow-dots";
 import { InfoTip } from "@/components/SchemeC";
 import { 首页摆的卡, 首页卡口径, 首页卡色, 首页卡链接带起算, type 首页卡数 } from "@/lib/project/home-cards";
 
-export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
+export default function HomeCards({ 数, 点阵取 }: { 数: 首页卡数; 点阵取?: () => Promise<点阵 | null> }) {
   const [开着, set开着] = useState<string | null>(null);
   return (
     <aside className="home-cards" aria-label="项目指标" onKeyDown={(e) => { if (e.key === "Escape") set开着(null); }}>
@@ -68,6 +70,7 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
           </div>
         );
       })}
+      {点阵取 && <LazyFollowDots 取={点阵取} />}
     </aside>
   );
 }

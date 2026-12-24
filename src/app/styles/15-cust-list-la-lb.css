@@ -168,6 +168,27 @@
   :root:root .rbk-scope { min-width: 0; max-width: 100%; overflow-x: auto; }
 }
 
+/* 手机宽（T-1097）：四个下拉收进底部抽屉，筛选行只剩 范围 · 筛选钮 · 重置，已选条件另起一行 */
+:root:root .rbk-pick, :root:root .rbk-chips { display: none; }
+@media (max-width: 767px) {
+  :root:root .rbk-filter { display: flex; flex-wrap: wrap; width: 100%; }
+  /* 一排放下 范围 · 筛选钮 · 重置：范围吃剩下的宽（放不下在自己框里横滑），两颗钮和分段格收窄内边距 */
+  :root:root .rbk-scope { flex: 1 1 0; }
+  :root:root .rbk-scope .ant-segmented-item-label { padding-inline: var(--s1); }
+  :root:root :is(.rbk-pick, .rbk-reset).ant-btn { flex: none; padding-inline: var(--s2); }
+  :root:root .rbk-filter > .rbk-sels { display: none; }
+  :root:root .rbk-pick.ant-btn { display: inline-flex; min-height: var(--hit-touch); }
+  :root:root .rbk-chips { display: flex; flex-wrap: wrap; gap: var(--s2); order: 1; width: 100%; min-width: 0; }
+  :root:root .rbk-chip.ant-btn { max-width: 100%; min-height: var(--hit-touch); border-radius: var(--r-tag); }
+  :root:root .rbk-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.rbk-sheet .ant-drawer-content-wrapper { max-height: 80vh; border-radius: var(--r-pop) var(--r-pop) 0 0; overflow: hidden; }
+.rbk-sheet .ant-drawer-body { padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)); }
+:root:root .rbk-sheet-body { display: flex; flex-direction: column; gap: var(--s3); }
+:root:root .rbk-sheet-body .rbk-sel { width: 100%; min-height: var(--hit-touch); }
+:root:root .rbk-sheet-foot { display: flex; justify-content: space-between; gap: var(--s3); }
+:root:root .rbk-sheet-foot .ant-btn { flex: 1; min-height: var(--hit-touch); }
+
 /* 卡：客户详情那款（卡头 48、标题 15/600、左右 16） */
 :root:root .rbk-card { min-width: 0; padding: 0 var(--card-pad) var(--card-pad); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
 :root:root .rbk-card-h { display: flex; align-items: center; gap: var(--s2); min-height: var(--card-head-h); }
@@ -423,3 +444,36 @@
 :root:root .chan-th:has(> .chan-dash-q:last-child) { padding-inline-end: calc((var(--hit) - 16px) / 2); }
 :root:root .chan-list { padding-bottom: var(--ai-safe); }
 
+
+/* T-0553 客户星标列：手机卡片上的星 44 见方，好点 */
+.cust-star-head.on, .cust-star-only.on .ant-btn-icon { color: var(--warning); }
+/* 星列只有 32px：格子左右不留白，24px 的星钮和「★↓」放得下 */
+:root:root .ant-table-cell.cust-star-col { padding-inline: 2px; text-align: center; }
+.cust-star-head { padding-inline: 0; }
+/* 有勾选框时星和它挤一格（36px）：勾选框 16 + 空 2 + 星钮 18×24，各点各的、不重叠；「↓」浮在表头星的右下角，不占宽 */
+:root:root .ant-table-cell.ant-table-selection-column:has(.dl-sel-with) { padding-inline: 0; }
+.dl-sel-with { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.dl-sel-with .cust-star { display: inline-flex; }
+.dl-sel-with .rec-star.ant-btn, .dl-sel-with .cust-star-head.ant-btn { width: 18px; min-width: 18px; height: 24px; padding: 0; }
+.dl-sel-with .cust-star-head { position: relative; }
+.dl-sel-with .cust-star-down { position: absolute; right: 0; bottom: -2px; font-size: var(--fs-min); line-height: 1; pointer-events: none; }
+.dl-card-pre { display: inline-flex; flex: none; }
+.dl-card-pre .rec-star { width: 44px; height: 44px; }
+.cust-next-none { color: var(--warning-text); }
+
+/* T-1073「说清为什么到期」：「我待跟的」名单行、卡片上的原定一句（一行，只缩下一步和后面的最近跟进），接力记沟通框顶上一行 */
+.due-line { display: flex; align-items: baseline; gap: var(--s1); min-width: 0; white-space: nowrap; }
+.due-what { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.due-late, .due-more { flex: none; }
+.due-late.over { color: var(--danger-text); }
+.due-rest { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
+.dl-card-meta > span.dl-card-due { max-width: 75%; }
+.due-head { display: flex; gap: var(--s1); width: 100%; min-width: 0; min-height: 32px; align-items: center; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--fs-note); color: var(--text-muted); text-align: left; white-space: nowrap; }
+.due-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.due-head-at { flex: none; }
+.due-head-last { flex: 0 1 auto; }
+.due-head-plan { flex: 0 1 auto; max-width: 40%; }
+.due-head.open { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
+.due-head.open > span.due-head-plan { max-width: none; }
+/* 「我待跟的」后面的个数晚一步到：先按三位数留好位置，补上时页签不挪 */
+.due-count { display: inline-block; min-width: 3ch; text-align: left; font-variant-numeric: tabular-nums; }

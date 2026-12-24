@@ -23,7 +23,7 @@ import { 拼地址 } from "@/lib/enterprise/customer-v2";
 import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 有管理范围 } from "@/lib/enterprise/permissions";
+import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import { 别线沟通给看, 收起话 } from "@/lib/enterprise/pool-line-scope";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
@@ -112,10 +112,10 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
   const [非公海数, ids, 列表条件, 状态字典] = await Promise.all([看得到的非公海数(), 最近跟进的客户(50).then((x) => x ?? 不限定时最近跟进的客户(50)), 客户筛选条件({}, me.id), 企业 ? 页面字典("custStatus") : null]);
   const 排序 = [{ lastFollowAt: "desc" as const }, { createdAt: "desc" as const }];
   /*
-    和客户页「范围」对齐（客户 11-18 第 12 题）：「我的」= 我负责的。企业版里没有管理范围的（销售）默认停在「我的」，
-    「我的」那一页的总数另数一句（= 客户页「我负责的」= 设置里的客户数）；有管理范围的默认「全部」（= 我可见的）
+    和客户页「范围」对齐（客户 11-18 第 12 题）：「我的」= 我负责的。企业版里没有「我可见的」的（销售）默认停在「我的」，
+    「我的」那一页的总数另数一句（= 客户页「我负责的」= 设置里的客户数）；有「我可见的」的默认「全部」；名下一位也没有的也停「全部」（= 我参与的）
   */
-  const 管理 = 企业 ? 有管理范围(me, await 权限组织()) : true;
+  const 身份 = 企业 ? await 范围身份(me, await 权限组织()) : { 有可见项: true, 名下空: false };
   const [取, 我的, 我的总数] = await Promise.all([
     // 按编号取走主键（第四轮 11-14）：带着 deletedAt IS NULL 时 SQLite 放着主键不走、顺 deletedAt 索引扫 8.5 万位，见 按主键取没删的
     ids
@@ -142,8 +142,9 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
       mineRows: 同一份 ? 行们 : 我的.map(一行),
       ...(我的总数 !== undefined ? { mineTotal: 我的总数 } : {}),
       ...(企业 ? { weekEnabled: true as const } : {}),
+      ...(身份.名下空 ? { 默认参与: true as const } : {}),
     },
-    默认页签: 管理 ? "全部" : "我的",
+    默认页签: 身份.有可见项 || 身份.名下空 ? "全部" : "我的",
   };
 }
 

@@ -3,7 +3,7 @@ import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { 本人改公海话, 本人改沟通项目话, 本人改沟通过时话 } from "@/lib/enterprise/follow-edit-text";
 import { 北京日期 } from "./helpers/beijing-date";
@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.{1,2}\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 看板推进预检=async(...a)=>{(window.__预检||=[]).push(a);return window.__预检回??{ok:true,还差:[]}},改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=async(...a)=>{(window.__放回||=[]).push(a);return{ok:true}},项目放回额度预告=async(...a)=>window.__放回预告??{会挂起:0,已用:0,审批人:null},领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);if(window.__填结算抛)throw new Error('断网');return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));if(window.__确认结算抛)throw new Error('断网');return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);if(window.__撤销结算抛)throw new Error('断网');return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}},改项目已开票金额=async(...a)=>{(window.__改开票||=[]).push(a);return window.__改开票回??{ok:true,变了:true,状态:'已确认'}};`));
+  stub(/^\.{1,2}\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 看板推进预检=async(...a)=>{(window.__预检||=[]).push(a);return window.__预检回??{ok:true,还差:[]}},改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return window.__终止回??{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=async(...a)=>{(window.__放回||=[]).push(a);return{ok:true}},项目放回额度预告=async(...a)=>window.__放回预告??{会挂起:0,已用:0,审批人:null},领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);if(window.__填结算抛)throw new Error('断网');return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));if(window.__确认结算抛)throw new Error('断网');return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);if(window.__撤销结算抛)throw new Error('断网');return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}},改项目已开票金额=async(...a)=>{(window.__改开票||=[]).push(a);return window.__改开票回??{ok:true,变了:true,状态:'已确认'}};`));
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=async(...a)=>{(window.__存底价||=[]).push(a);if(window.__存底价抛)throw new Error('断网');return window.__存底价回??{ok:true,变了:true}},存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
@@ -2272,16 +2272,16 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
         expect(await 头(page, "project-attachments-fold").getAttribute("aria-expanded")).toBe("false");
         const 黄框 = page.getByTestId("node-required-miss");
         await 黄框.getByRole("button", { name: "项目方案" }).click();
-        await page.waitForSelector("[data-att-cell='方案'].rec-tl-item-flash");
+        await page.waitForSelector("[data-att-cell='方案'][data-flash]");
         expect(await 头(page, "project-attachments-fold").getAttribute("aria-expanded")).toBe("true");
         await expect.poll(() => 进视口(page, "[data-att-cell='方案']")).toBe(true);
         expect(await page.locator(".pd-fill-pop").count()).toBe(0);
-        expect(await 合同格.evaluate(e => e.classList.contains("rec-tl-item-flash"))).toBe(false);
-        // 闪淡底、不画圈（T-0901）：动画名是 rec-tint，不动尺寸
-        expect(await 方案格.evaluate(e => getComputedStyle(e).animationName)).toBe("rec-tint");
-        await page.waitForSelector("[data-att-cell='方案']:not(.rec-tl-item-flash)", { timeout: 3000 });
+        expect(await 合同格.evaluate(e => e.hasAttribute("data-flash"))).toBe(false);
+        // 闪淡底、不画圈（T-0901）：动画名是 hit-flash，不动尺寸
+        expect(await 方案格.evaluate(e => getComputedStyle(e).animationName)).toBe("hit-flash");
+        await page.waitForSelector("[data-att-cell='方案']:not([data-flash])", { timeout: 3000 });
         await 黄框.getByRole("button", { name: "合同附件" }).click();
-        await page.waitForSelector("[data-att-cell='合同'].rec-tl-item-flash");
+        await page.waitForSelector("[data-att-cell='合同'][data-flash]");
         await expect.poll(() => 进视口(page, "[data-att-cell='合同']")).toBe(true);
         // 非附件类照旧：开完成节点框、落到那一格
         await 黄框.getByRole("button", { name: "项目级别" }).click();
@@ -2303,7 +2303,7 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
         Element.prototype.scrollIntoView = function (this: Element, o?: boolean | ScrollIntoViewOptions) { (window as unknown as { __滚: unknown[] }).__滚 = [...((window as unknown as { __滚?: unknown[] }).__滚 ?? []), typeof o === "object" ? o.behavior : o]; return 原.call(this, o); };
       });
       await page.getByTestId("node-required-miss").getByRole("button", { name: "项目方案" }).click();
-      await page.waitForSelector("[data-att-cell='方案'].rec-tl-item-flash");
+      await page.waitForSelector("[data-att-cell='方案'][data-flash]");
       expect(await page.evaluate(() => (window as unknown as { __滚?: unknown[] }).__滚)).toEqual(["auto"]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -2729,6 +2729,42 @@ it("手机 390 / 360 宽：「完成节点」补填框不出屏（贴左右各 8
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+});
+
+/** 点一处真空白：左上角 (2,2) 是「返回」，点了会离开页面，框没了也证明不了什么 */
+async function 点空处(page: Page) {
+  const 点 = await page.evaluate(() => {
+    for (let y = innerHeight - 20; y > 60; y -= 12) for (let x = 6; x < innerWidth - 6; x += 12) {
+      const e = document.elementFromPoint(x, y);
+      if (e && !e.closest("a,button,input,textarea,label,svg,[role],[tabindex],.pd-fill-pop")) return { x, y };
+    }
+    return null;
+  });
+  if (!点) throw new Error("页面上没有空白处可点");
+  await page.mouse.click(点.x, 点.y);
+}
+
+it.each([390, 1280])("%i 宽：补填框里有没存的字，点框外不收、框里写怎么存；清空后照旧收起（T-1076）", async (w) => {
+  const { page, errors } = await open(true, w);
+  try {
+    await page.evaluate(() => (window as unknown as { __over: (x: unknown) => void }).__over({ 必填: { 配了: ["需求描述"], 还差: ["需求描述"] } }));
+    const 钮 = page.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" });
+    const 框 = page.locator(".pd-fill-pop .pd-fill-pop-body");
+    await 钮.click();
+    await 框.waitFor();
+    const 字 = 框.locator("[data-required='需求描述'] textarea");
+    await 字.fill("先写了一半");
+    await 点空处(page);
+    await page.waitForTimeout(400);
+    expect(await 框.isVisible()).toBe(true);
+    expect(await 框.locator("[data-unsaved]").innerText()).toBe("还没存，点保存并推进");
+    expect(await 字.inputValue()).toBe("先写了一半");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    await 字.fill("");
+    await 点空处(page);
+    await 框.waitFor({ state: "hidden" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });
 
 // 11-20 c2 实操：375 宽「完成节点」补填框底下那排按钮比屏幕低约 6px，要滚一下才看得到。缺得多（框长到最高）、几种手机高度都要整排在屏里；
@@ -4688,6 +4724,8 @@ describe("T-0755 财务项没齐时的提示", () => {
         await page.getByRole("button", { name: "进订单", exact: true }).click();
         const 框 = page.locator(".ant-modal-confirm").filter({ hasText: "先填签约日期" });
         const 格 = 框.getByLabel("签约日期");
+        // 确认框开场动画走完、默认按钮拿到焦点了才点日期框：动画中途点开的日期面板会被盖住或被抢焦点收掉（T-1081）
+        await expect.poll(() => page.evaluate(() => !document.querySelector(".ant-modal.ant-zoom-appear, .ant-modal.ant-zoom-enter") && !!document.activeElement?.closest(".ant-modal-confirm-btns"))).toBe(true);
         await 格.click();
         const 今 = page.locator(".ant-picker-dropdown:visible .ant-picker-cell-today").first();
         await 今.click();
@@ -4918,4 +4956,38 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 30_000);
+});
+
+it("「N 份合同」只数生效的，和合同区标题对得上；作废的照旧看得到（T-1076）", async () => {
+  const { page, errors } = await open(true, 390);
+  try {
+    const 条 = (id: string, status: string) => ({ id, contractNo: id, kind: "主合同", amount: 1000, currency: "CNY", status, createdAt: "" });
+    await 盖(page, { 成交钱: { contractAmount: 2000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null }, 合同卡: { projectId: "p1", 合同们: [条("a", "生效"), 条("b", "生效"), 条("c", "作废")], 合计: [{ 币种: "CNY", 数: 2000 }], 能写: false, 结算已确认: false, 项目格: { 数: 2000, 币: "CNY" } } });
+    const 展开 = page.getByRole("button", { name: /展开/ });
+    if (!(await page.getByTestId("contract-cell-jump").count()) && (await 展开.count())) await 展开.first().click();
+    expect(await page.getByTestId("contract-cell-jump").first().innerText()).toBe("2 份合同");
+    expect(await page.getByTestId("project-contracts-card").innerText()).toContain("（2）");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("登录失效时弹窗提交：丢单框写明先复制写好的字、给复制钮，字还在（T-1076）", async () => {
+  const { page, errors } = await open(true, 390);
+  try {
+    await page.route("**/api/page-version**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+    await 盖(page, { phase: "商机", node: "方案敲定", 原因选项: { 回收: [], 无效: [], 丢单: [] } });
+    await page.waitForFunction(() => document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("商机"));
+    await page.getByRole("button", { name: "终止进程" }).click();
+    await page.getByRole("menuitem", { name: /终止进程/ }).click();
+    await page.getByRole("dialog").filter({ hasText: "终止进程？" }).getByRole("button", { name: /^继\s*续$/ }).click();
+    const 框 = page.getByRole("dialog").filter({ hasText: /终止进程：/ });
+    await 框.getByRole("textbox").fill("客户预算砍了");
+    await page.evaluate(() => { const p = Promise.reject(new Error("unexpected response")); p.catch(() => {}); Reflect.set(window, "__终止回", p); Reflect.set(window, "__改节点回", p); });
+    await 框.getByRole("button", { name: /^确\s*定$/ }).click();
+    await expect.poll(() => 框.getByRole("alert").innerText()).toContain("登录已失效，先复制写好的字，再重新登录");
+    expect(await 框.getByTestId("login-expired-copy").count()).toBe(1);
+    expect(await 框.getByRole("textbox").inputValue()).toBe("客户预算砍了");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

@@ -55,7 +55,7 @@
  *   - 超时基准：按时 = 指定回复时间的结束，没填结束用开始（一个时间点就是它；一段时间按段尾）；
  *     按分配 = 分配基准()：最近一次「别人把这条线索分给他」的时刻。起算的只有这几种留痕（算起算()）：
  *     只有「别人把这条项目分给他」起算，靠留痕原因的开头认（carry-tasks.ts 那几句，写痕的入口各自带上），不靠时间：
- *       · 分配入口（自动分配、指定分配、定时分配到点，assign-actions.ts 分项目给；市场新增客户时指定分配，new-cust-assign.ts）：转让留痕，原因以「分配方式：」开头
+ *       · 分配入口（自动分配、指定分配、定时分配到点，assign-actions.ts 分项目给；市场新增客户时指定分配，new-cust-assign.ts；批量自动分配同一客户也勾选了的几条，market-transfer.ts）：转让留痕，原因以「分配方式：」开头
  *       · 手动转让（改项目，含改公海里项目的负责人）：转让留痕，原因是 待办痕（「原负责人没做完的待办…」），没碰待办的记「手动转让」
  *       · 管理从线索公海分项目（分配公海项目，pool-assign-projects.ts）：pool-claim，原因以「从线索公海分配」开头
  *         （客户还在市场手里、跟着市场转给他的也算，P-公海-11）
@@ -1073,11 +1073,11 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       let 失败 = 0;
       let 首错: unknown;
       // E-489：这一遍里同一位负责人的超时提醒，飞书合成 1 条（站内仍逐条）。按负责人排好，一位的几条走完就发他那条，不等整遍扫完
-      const 排好 = [...们].sort((a, b) => (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : 0));
+      const 排好 = [...们].sort((a, b) => (a.ownerId < b.ownerId ? -1 : a.ownerId > b.ownerId ? 1 : a.customerId < b.customerId ? -1 : a.customerId > b.customerId ? 1 : 0)); // 同客户挨着
       const 收齐 = new Map<string, 提醒条[]>();
       // E-493：转出那一步同理——原负责人这一轮收回的合成 1 条（跟他的超时汇总一起在他的几条走完时发），接手人这一轮分到的合成 1 条（整遍扫完发）
       const 收回齐 = new Map<string, 转出条[]>();
-      const 分到齐 = new Map<string, 转出条[]>();
+      const 分到齐 = new Map<string, 转出条[]>(), 回收账 = (await import("./overdue-follow")).攒回收记次(排好); // 同客户几条都走完才记回收：记满马上停表，先记会卡住后几条
       const 收转出: 转出收集 = {
         收回: (人, x) => void 收回齐.set(人, [...(收回齐.get(人) ?? []), x]),
         分到: (人, x) => void 分到齐.set(人, [...(分到齐.get(人) ?? []), x]),
@@ -1094,17 +1094,17 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
         for (let i = 0; i < 排好.length; i++) {
           const p = 排好[i];
           try {
-            await 走一步(p, 回了.has(p.id), 现在, 明细, org, 转满们, 转次数, (x) => 收齐.set(p.ownerId, [...(收齐.get(p.ownerId) ?? []), x]), 收转出, 待裁定们, 并等, 钟, 停起);
+            await 走一步(p, 回了.has(p.id), 现在, 明细, org, 转满们, 转次数, (x) => 收齐.set(p.ownerId, [...(收齐.get(p.ownerId) ?? []), x]), { ...收转出, 记回收: 回收账.收(p) }, 待裁定们, 并等, 钟, 停起);
           } catch (e) {
             明细.没转成++;
             失败++;
             if (失败 === 1) 首错 = e;
             console.error(`[超时自动转] ${p.id} 出错，下一遍再试`, e);
           }
-          if (i === 排好.length - 1 || 排好[i + 1].ownerId !== p.ownerId) await 发这位(p.ownerId);
+          await 回收账.走完(i); if (i === 排好.length - 1 || 排好[i + 1].ownerId !== p.ownerId) await 发这位(p.ownerId);
         }
       } finally {
-        for (const 人 of new Set([...收齐.keys(), ...收回齐.keys()])) await 发这位(人);
+        await 回收账.走完(); for (const 人 of new Set([...收齐.keys(), ...收回齐.keys()])) await 发这位(人);
         for (const [人, 条们] of [...分到齐]) await 发转出汇总("分到", 人, 条们);
         // E-493：逐条分配时没推「快轮到」，整遍扫完、「分到」汇总发完后只算一次（每位候选人最多 1 条，门槛和去重键照旧）；看这一遍转成过没有，不看站内通知记没记上
         if (明细.转出 > 0) await 分配后估算推送();
@@ -1543,7 +1543,7 @@ async function 发超时汇总(人: string, 条们: readonly 提醒条[], 现在
 
 /** E-493：一轮里转出那一步的飞书合成（站内仍逐条）。一条 = 一个转出去的项目；since = 原负责人这一位的计时起点（最早超时的排前面） */
 type 转出条 = { rowId: string; name: string; since: Date };
-type 转出收集 = { 收回: (人: string, x: 转出条) => void; 分到: (人: string, x: 转出条) => void };
+type 转出收集 = { 收回: (人: string, x: 转出条) => void; 分到: (人: string, x: 转出条) => void; 记回收?: (记: () => Promise<void>) => void };
 
 /** 转出汇总飞书的标题和正文（纯函数，测试直接比）。收回 = 给原负责人，分到 = 给接手人；N = 这一轮条数，列最早超时的 汇总列几个 个 */
 export function 转出汇总文(种: "收回" | "分到", 条们: readonly { name: string; since: Date }[]): { 标题: string; 正文: string } {
@@ -1648,12 +1648,12 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
   let 排除 = [...new Set([...本轮排除(试过, 原), ...放弃过])];
   const 新轮排除 = [...new Set([原, ...放弃过])];
   let 新一轮 = false;
-  let r = await 超时转出(超时转令牌, 系统操作人, p.id, 原, 排除, 附, 现在);
+  let r = await 超时转出(超时转令牌, 系统操作人, p.id, 原, 排除, 附, 现在, true, 收转出?.记回收);
   // 这一轮人人都超时过了：开新一轮，仍不给现负责人
   if (!r.ok && r.挑不到 && 新轮排除.length < 排除.length) {
     新一轮 = true;
     排除 = 新轮排除;
-    r = await 超时转出(超时转令牌, 系统操作人, p.id, 原, 排除, 附, 现在);
+    r = await 超时转出(超时转令牌, 系统操作人, p.id, 原, 排除, 附, 现在, true, 收转出?.记回收);
   }
   if (!r.ok) {
     记没转成(p.id, r.error);

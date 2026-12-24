@@ -310,7 +310,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
             placement="right"
             open={开着}
             onClose={() => set开着(false)}
-            rootClassName="notice-drawer"
+            rootClassName="side-drawer notice-drawer"
             title={未读 > 0 ? `通知 · 未读 ${未读}` : "通知"}
             extra={
               <Button size="small" type="text" disabled={未读 === 0 || 忙} loading={忙} onClick={() => void 全读()}>

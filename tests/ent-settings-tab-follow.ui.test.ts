@@ -34,7 +34,7 @@ it("进页后被带偏到前一栏：高亮仍是地址那一栏；人滚了再�
     const 高亮 = () => page.locator('[role="tab"][aria-selected="true"]').innerText();
     const 原 = await 高亮();
     expect(原).toContain("外观");
-    const 去前栏 = () => page.evaluate(() => document.getElementById("keymap")!.scrollIntoView({ block: "start", behavior: "instant" }));
+    const 去前栏 = () => page.evaluate(() => document.getElementById("password")!.scrollIntoView({ block: "start", behavior: "instant" }));
     await 去前栏();
     await page.waitForTimeout(300);
     expect(await 高亮()).toContain("外观");
@@ -46,7 +46,7 @@ it("进页后被带偏到前一栏：高亮仍是地址那一栏；人滚了再�
     await page.waitForTimeout(300);
     await 去前栏();
     await page.waitForTimeout(300);
-    expect(await 高亮()).toContain("快捷键");
+    expect(await 高亮()).toContain("登录与密码");
   } finally { await page.close(); }
 }, 60_000);
 
@@ -60,10 +60,10 @@ it("进页后被带偏，人只滚一下就停：高亮对上眼前这一栏", a
     // 同一刻：滚轮事件 + 位置到了前一栏，之后再没有别的滚动
     await page.evaluate(() => {
       window.dispatchEvent(new WheelEvent("wheel", { deltaY: -1 }));
-      document.getElementById("keymap")!.scrollIntoView({ block: "start", behavior: "instant" });
+      document.getElementById("password")!.scrollIntoView({ block: "start", behavior: "instant" });
     });
     await page.waitForTimeout(400);
-    expect(await page.locator('[role="tab"][aria-selected="true"]').innerText()).toContain("快捷键");
+    expect(await page.locator('[role="tab"][aria-selected="true"]').innerText()).toContain("登录与密码");
   } finally { await page.close(); }
 }, 60_000);
 

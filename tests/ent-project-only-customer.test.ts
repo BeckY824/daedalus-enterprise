@@ -174,9 +174,9 @@ describe("仅项目安全条件", () => {
   it("登记的键和客户条件对得上（客户条件新加键要在这里和 仅项目筛选口径 两边登记）", () => {
     expect(Object.keys(仅项目筛选口径).sort()).toEqual([
       "archiveTier", "batch", "channelId", "channelOwnerId", "country", "createdFrom", "createdTo", "createdWithin", "custStatus", "customerType",
-      "decisionStatus", "dept", "directOf", "followStatus", "grade", "idleDays", "keyword", "level", "node", "phase", "phone", "pool", "recycleWithin", "salesOwnerId", "scope", "source", "triState", "xf",
+      "decisionStatus", "dept", "directOf", "followStatus", "grade", "idleDays", "keyword", "level", "node", "phase", "phone", "pool", "recycleWithin", "salesOwnerId", "scope", "source", "star", "starTop", "triState", "xf",
     ].sort());
-    expect(Object.entries(仅项目筛选口径).filter(([, v]) => v === "认").map(([k]) => k).sort()).toEqual(["customerType", "keyword", "pool", "scope"]);
+    expect(Object.entries(仅项目筛选口径).filter(([, v]) => v === "认").map(([k]) => k).sort()).toEqual(["customerType", "keyword", "pool", "scope", "starTop"]);
   });
 
   it("范围（11-18 第 12 题）：我负责的 / 我可见的照常带上仅项目行；我参与的不含（仅项目是我当负责人的项目）", () => {
@@ -327,7 +327,7 @@ describe("客户页看板（提交 3）", () => {
       if (k === "phase" || k === "node" || k === "triState" || k === "recycleWithin") continue;
       // dept 是团队版（.team.json 编制）的部门筛选，企业版客户筛选条件不认 = 谁都等于没筛，看板照常（不是放宽）
       if (k === "dept") { expect((await 看板(乙, { dept: "x" })).ids).toEqual((await 看板(乙)).ids); continue; }
-      expect((await 看板(乙, { [k]: 值[k] ?? "x" })).ids, k).not.toContain(p);
+      expect((await 看板(乙, { [k]: 值[k] ?? (k === "star" ? "1" : "x") })).ids, k).not.toContain(p);
     }
   });
 

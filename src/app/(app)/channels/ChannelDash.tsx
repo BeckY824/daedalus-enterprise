@@ -24,8 +24,11 @@ import { 名单段, 总线索只计数, 总线索只计数话, 总线索三项�
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { RosterNote } from "./RosterNote";
+import FunnelList, { type 取漏斗名单 } from "./FunnelList";
+import type { 漏斗层, 漏斗名单参数 } from "@/lib/enterprise/channel-funnel-list";
 import { useSinceLink } from "./since-ctx";
 import CountUp from "@/components/CountUp";
+import { useNarrow } from "@/lib/roster";
 import Skeleton from "@/components/Skeleton";
 import FilterSelect from "@/components/FilterSelect";
 import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
@@ -106,6 +109,7 @@ export default function ChannelDash({
   能录,
   看详情,
   口径,
+  取名单,
 }: {
   渠道们: 看板子渠道[];
   底数: 看板底数;
@@ -127,6 +131,8 @@ export default function ChannelDash({
   看详情: (id: string, 录?: boolean) => void;
   /** 「按子渠道 / 按主渠道」口径切换摆进看板头（设计语言 C-A1 C-新1）；不给就不摆 */
   口径?: ReactNode;
+  /** 商机 / 订单数点开取名单（服务端动作由列表页给进来）；不给就不能点 */
+  取名单?: 取漏斗名单;
 }) {
   // 窄屏（看板宽 ≤560）：次要卡默认收成卡头一行，把列表提上来（C-新4）；宽屏不收（钮也不出，见 globals.css）
   const [展开, set展开] = useListKeep<Record<string, boolean>>("list-keep:channels:dash-open", 都收着);
@@ -234,6 +240,16 @@ export default function ChannelDash({
   /** 卡片上「含公海 M 条」：带了名单才写数，没带只写口径 */
   const 含公海 = (m: number | undefined) => (m === undefined ? "含公海" : `含公海 ${数(m)} 条`);
 
+  // 商机 / 订单的数点开是名单弹窗（T-1096）：项目列表只会按眼下的阶段、创建时间筛，凑不出这个数。名单只列看得到的，
+  // 这一档里有一个列不出（名单两边都不在）数字就不做成可点，和总线索同一条「行数 = 数」
+  const 窄屏 = useNarrow("(max-width: 767px)");
+  const [看名单, set看名单] = useState<漏斗名单参数 | null>(null);
+  const 子期底 = 期 === 自定义 ? 子底数.自定义 ?? {} : 子底数[期];
+  const 能列 = (层: 漏斗层) => !!取名单 && k[层] > 0 && 子渠道们.every((c) => {
+    const d = 子期底[c.id];
+    return !d?.[层] || (!!d.名单 && !d.名单[`${层}看不到`]);
+  });
+  const 开名单 = (层: 漏斗层) => set看名单({ channelIds: 渠道ids, 层, 期, ...(期 === 自定义 ? { from: 显段.from, to: 显段.to } : {}) });
   // 主漏斗只画 总线索 → 商机 → 订单：柱宽 = 数值 ÷ 总线索（小值给最小可见宽）；MQL 是从属行，不是漏斗一层。右侧写到这一层的转化率，流失率进悬停
   const 漏斗宽 = (n: number) => 漏斗柱宽类(n, k.线索);
   // 漏斗 / 三层转化率点开（F-073）：去项目列表，带当前页筛出来的这批渠道（主渠道 / 属性 / 负责人筛完剩下的）+ 同一段创建时间；
@@ -245,7 +261,8 @@ export default function ChannelDash({
     const href = href0 && 链起算(href0);
     return { href, 链说: href ? 说 : 渠道ids.length > 漏斗渠道上限 ? 超限说 : "当前没有渠道可看" };
   };
-  // 商机 / 订单层的数是「到过该阶段」（含已进订单、按到达时间分档），项目列表只会按「眼下在哪个阶段」筛、也不按到达时间筛，点进去条数对不上漏斗：不做成可点（F-073 审查定）
+  // 三层转化率卡不做成可点：比例的分子分母是「到过该阶段」、按到达时间分档，项目列表筛不出来（F-073 审查定）
+  const 列层 = (层: 漏斗层) => ({ href: null as string | null, 层: 能列(层) ? 层 : null, 链说: k[层] > 0 && !能列(层) ? "有的项目不在项目列表和公海页里，这个数不能点开" : "" });
   const 只看数 = { href: null as string | null, 链说: "只看数，明细在项目页按阶段筛" };
   // 总线索含公海（P-界面-09 口径、卡上写「含公海 M 条」），项目列表只列看得到的非公海项目（P-看-03）：带了名单就拆开说「列表 N 条 + 另 M 条在公海」，
   // 另 M 条单独能点去公海页（同一批渠道 + 同一段时间）；列表一条都没有、全在公海的，整条漏斗直接去公海页（不落在空列表里）
@@ -261,9 +278,9 @@ export default function ChannelDash({
   // 含公海 / 只能数到的对不上，数字不摆链接（名字那条链和「另 M 条在公海」照旧）。可见范围仍由项目列表 / 公海页自己收，这里不放宽
   const 总数可点 = k.线索 > 0 && (列表数 === 0 ? 公海数 === k.线索 : 列表数 === k.线索 && 公海数 === 0);
   const 漏斗 = [
-    { 名: "总线索", 值: 数(k.线索), 宽: 漏斗宽(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null, ...总线索链, ...(公海href && 列表数 === 0 ? { href: 公海href, 链说: 加说(`这批渠道的 ${数(公海数)} 条都在公海，直接去公海页看`) } : {}) },
-    { 名: "商机", 值: 数(k.商机), 宽: 漏斗宽(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例, ...只看数 },
-    { 名: "订单", 值: 数(k.订单), 宽: 漏斗宽(k.订单), 旁: 差(k.转订单), 说: "按 订单 ÷ 商机 算", 比: k.转订单, ...只看数 },
+    { 名: "总线索", 值: 数(k.线索), 宽: 漏斗宽(k.线索), 旁: null as string | null, 说: null as string | null, 比: null as number | null, 层: null as 漏斗层 | null, ...总线索链, ...(公海href && 列表数 === 0 ? { href: 公海href, 链说: 加说(`这批渠道的 ${数(公海数)} 条都在公海，直接去公海页看`) } : {}) },
+    { 名: "商机", 值: 数(k.商机), 宽: 漏斗宽(k.商机), 旁: 差(k.转商机.比例), 说: `按 ${转商机分母} 算，只看从线索起步的（导入时就是商机、订单的不算）`, 比: k.转商机.比例, ...列层("商机") },
+    { 名: "订单", 值: 数(k.订单), 宽: 漏斗宽(k.订单), 旁: 差(k.转订单), 说: "按 订单 ÷ 商机 算", 比: k.转订单, ...列层("订单") },
   ];
   /** 三层转化率卡：有链接的整张卡是链接（悬停下划线 + 手型），没有的还是一张静态卡 */
   const 层壳 = (c: { href: string | null; 链说: string }, 内容: ReactNode) => c.href
@@ -300,7 +317,7 @@ export default function ChannelDash({
         <Skeleton 行={5} 高={16} 说法="正在算这一段" className="ch-dash-skel" />
       ) : (
       <>
-      <div className="chan-dash-kpi">
+      <div className="chan-dash-kpi" tabIndex={窄屏 ? 0 : undefined} role={窄屏 ? "region" : undefined} aria-label={窄屏 ? "关键数字，可左右滑动" : undefined}>
         <div className="chan-dash-k ch-kpi-cell">
           {标签("总线索")}
           <span className="chan-dash-kv">{滚数(k.线索, "线索")}</span>
@@ -320,12 +337,12 @@ export default function ChannelDash({
           )}
         </div>
         <div className="chan-dash-k ch-kpi-cell">
-          {标签("商机", `按头一回到商机（或直接到订单）的时间数，${含公海(k.公海?.商机)}。项目列表只能按创建时间筛，时间口径对不上，所以不链`, "商机怎么数")}
+          {标签("商机", `按头一回到商机（或直接到订单）的时间数，${含公海(k.公海?.商机)}。要看名单，点下面漏斗里的数`, "商机怎么数")}
           <span className="chan-dash-kv">{滚数(k.商机, "商机")}</span>
           <span className="chan-dash-ks">线索→商机 {百分(k.转商机.比例)}</span>
         </div>
         <div className="chan-dash-k ch-kpi-cell">
-          {标签("订单", `按头一回进订单的时间数，${含公海(k.公海?.订单)}。项目列表只能按创建时间筛，时间口径对不上，所以不链`, "订单怎么数")}
+          {标签("订单", `按头一回进订单的时间数，${含公海(k.公海?.订单)}。要看名单，点下面漏斗里的数`, "订单怎么数")}
           <span className="chan-dash-kv">{滚数(k.订单, "订单")}</span>
           <span className="chan-dash-ks">商机→订单 {百分(k.转订单)}</span>
         </div>
@@ -370,10 +387,12 @@ export default function ChannelDash({
                 <span className="chan-dash-fun-val">
                   {x.名 === "总线索" && 总数可点 && x.href ? (
                     <Link href={x.href} className="chan-dash-fun-link" aria-label={`总线索 ${x.值} 条，点开看名单`}><b>{x.值}</b><LinkPending /></Link>
+                  ) : x.层 ? (
+                    <button type="button" className="link-plain chan-dash-fun-link" aria-label={`${x.名} ${x.值} 个，点开看名单`} onClick={() => 开名单(x.层!)}><b>{x.值}</b></button>
                   ) : (
                     <b>{x.值}</b>
                   )}
-                  {!x.href && (
+                  {!x.href && x.链说 && (
                     <Tooltip trigger={["hover", "focus"]} title={x.链说}><span className="chan-dash-q" tabIndex={0} aria-label={`${x.名}为什么不能点开`}>?</span></Tooltip>
                   )}
                   {x.旁 && (
@@ -390,6 +409,7 @@ export default function ChannelDash({
               </li>
             ))}
           </ol>
+          <FunnelList 参={看名单} 取={取名单} 关={() => set看名单(null)} />
           <p className="chan-dash-fun-sub" data-testid="chan-dash-mql">{判开 ? "SQL 有效" : "MQL 有效"} {k.已判定 ? 数(k.有效) : "—"} / 已判定 {数(k.已判定)} · {判开 ? "SQL 有效率" : "有效率"} {百分(k.有效率)}</p>
         </div>
 

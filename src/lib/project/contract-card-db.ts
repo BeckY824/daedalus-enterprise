@@ -35,5 +35,5 @@ export async function 合同卡数据of(
 export async function 合同格被占话(tx: Prisma.TransactionClient, projectId: string, 变了: readonly string[]): Promise<string | null> {
   if (!多合同开着() || !(变了.includes("contractAmount") || 变了.includes("contractCurrency"))) return null;
   const 份 = await tx.entProjectContract.count({ where: { projectId } });
-  return 份 > 0 ? 合同格有合同话(份) : null;
+  return 份 > 0 ? 合同格有合同话(await tx.entProjectContract.count({ where: { projectId, status: "生效" } })) : null;
 }

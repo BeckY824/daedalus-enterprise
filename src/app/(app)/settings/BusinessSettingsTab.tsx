@@ -1,9 +1,8 @@
 "use client";
 
-import HolidayCard from "./HolidayCard";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Form, Typography } from "antd";
+import { Button, Form } from "antd";
 import type { BusinessConfig, BusinessTemplate } from "@/lib/business-config";
 import { BUSINESS_PRESETS, RELABELABLE_STATUSES, 表单公海天数, 模版预设, 状态名问题, 阶段名问题 } from "@/lib/business-config";
 import { OPP_STAGES } from "@/lib/constants";
@@ -122,9 +121,6 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
         <SaveButton disabled={动过 ? false : undefined} 做={onSave}>保存</SaveButton>
         {!企业版 && <Button data-set-id="business.act.businesssettingstab2" type="text" style={{ marginLeft: 8 }} onClick={() => 套用("通用销售")}>恢复默认</Button>}
         {提示条}
-        <Typography.Paragraph type="secondary" style={{ marginTop: 12, fontSize: 13 }}>
-          不做的：自定义字段、自定义状态流转——那是另一个量级的功能。
-        </Typography.Paragraph>
       </Form>
 
       {/*
@@ -134,7 +130,6 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
         整栏出不出现由 DemoDataSection 自己判断——桌面端不给灌，那边连标题都不该有。
       */}
       {!企业版 && <DemoDataSection />}
-      {企业版 && <HolidayCard />}
     </div>
   );
 }

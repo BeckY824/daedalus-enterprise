@@ -60,7 +60,7 @@ beforeAll(async () => {
     };
     createRoot(document.getElementById('root')).render(<MotionTheme><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <Shell user={{id:'qa',name:'一个名字特别特别长的同事欧阳'.repeat(2),email:'qa@example.test',role:'ADMIN',title:''}} workspace={{name:'工作区'}} desktop={false} 反馈去向="none"
-        企业版项目={true} 企业版={true} pane={null} ai={null} 要跟={{逾期:3,今天:120}} 收藏={[{id:'c1',name:长公司},{id:'c2',name:'甲'}]} 项目收藏={[{id:'p1',name:长项目}]}
+        企业版项目={true} 企业版={true} pane={null} ai={null} 要跟={{逾期:3,今天:120}} 项目收藏={[{id:'p1',name:长公司},{id:'p2',name:'甲'},{id:'p3',name:长项目}]}
         全局搜索={(q)=>window.__搜(q)}><div>正文</div></Shell>
     </BusinessProvider></App></MotionTheme>);` } });
   壳包 = 壳.outputFiles[0].text;
@@ -320,7 +320,7 @@ describe("⌘K（g.cmdk）", () => {
 });
 
 describe("静态质感（g.feel）", () => {
-  it("输入框（设计 D1）：平时白底 + --field-line 框；聚焦白底 + 主色框；报错红框", async () => {
+  it("输入框（设计 D1）：平时白底 + --input-line 框；聚焦白底 + 主色框；报错红框", async () => {
     const { page } = await 开(件包);
     try {
       const 读 = (名: string) => page.getByRole(名 === "金额" ? "spinbutton" : "textbox", { name: 名 }).evaluate((el) => {
@@ -330,12 +330,12 @@ describe("静态质感（g.feel）", () => {
       });
       const 平时 = await 读("客户名称");
       expect(平时.底).toBe("rgb(255, 255, 255)");
-      expect(平时.框线, "--field-line #c7c7cc").toBe("rgb(199, 199, 204)");
+      expect(平时.框线, "--input-line #8e8e93").toBe("rgb(142, 142, 147)");
       expect(平时.宽, "框线宽度不变，尺寸一像素不动").toBe("1px");
       expect((await 读("金额")).底).toBe("rgb(255, 255, 255)");
       await page.getByRole("textbox", { name: "客户名称" }).focus();
       // antd 的框自带过渡，等它走完
-      await expect.poll(async () => (await 读("客户名称")).框线).not.toBe("rgb(199, 199, 204)");
+      await expect.poll(async () => (await 读("客户名称")).框线).not.toBe("rgb(142, 142, 147)");
       const 聚焦 = await 读("客户名称");
       expect(聚焦.底).toBe("rgb(255, 255, 255)");
       const 报错 = await 读("手机号");

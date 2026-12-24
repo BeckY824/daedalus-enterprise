@@ -168,13 +168,13 @@ describe("结算底价币种（预填、重填说明、补底价入口）", () =
 });
 
 describe("设置搜索里「可标已开票」的说明按「财务管理」开关取", () => {
-  const 取 = (开?: boolean) => 搜设置("可标已开票", new Set(["org"]), 开 === undefined ? {} : { 财务管理开: 开 }).find((h) => h.项.id === "org.invoice_markers")?.项;
+  const 取 = (开?: boolean) => 搜设置("可标已开票", new Set(["duties"]), 开 === undefined ? {} : { 财务管理开: 开 }).find((h) => h.项.id === "org.invoice_markers")?.项;
   it("关着 / 不传 = 原说明「谁能标已开票」、搜「财务名单」搜不到；开着 = 写明财务名单和能填结算", () => {
     for (const 关 of [取(), 取(false)]) expect(关?.说明).toBe("谁能标已开票");
-    expect(搜设置("财务名单", new Set(["org"]), { 财务管理开: false }).some((h) => h.项.id === "org.invoice_markers")).toBe(false);
+    expect(搜设置("财务名单", new Set(["duties"]), { 财务管理开: false }).some((h) => h.项.id === "org.invoice_markers")).toBe(false);
     expect(取(true)?.说明).toContain("财务名单");
     expect(取(true)?.说明).toContain("结算");
-    expect(搜设置("财务名单", new Set(["org"]), { 财务管理开: true }).some((h) => h.项.id === "org.invoice_markers")).toBe(true);
+    expect(搜设置("财务名单", new Set(["duties"]), { 财务管理开: true }).some((h) => h.项.id === "org.invoice_markers")).toBe(true);
   });
 });
 

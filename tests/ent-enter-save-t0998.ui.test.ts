@@ -14,7 +14,7 @@ const 桩 = "const 等=x=>new Promise(r=>{(window.__存=window.__存||[]).push(x
 const plugin: Plugin = { name: "enter-save-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});");
-  stub(/^\.\/actions$/, `${桩}export const saveMainChannel=等,toggleMainChannel=等,deleteMainChannel=等;`);
+  stub(/^\.\/actions$/, `${桩}export const saveMainChannel=等,toggleMainChannel=等,deleteMainChannel=等,listChannelFunnel=等;`);
   stub(/^\.\/unbuilt-actions$/, `${桩}export const 补建待补建=等,不补建待补建=等;`);
   stub(/^\.\.\/org-actions$/, `${桩}export const 建部门=等,改部门=等,删部门=等;`);
   stub(/projects\/blocker-actions$/, `${桩}export const 新增原因Action=等,改原因名Action=等,改原因状态Action=等,删原因Action=等,合并原因Action=等;`);

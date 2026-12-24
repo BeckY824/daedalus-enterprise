@@ -38,7 +38,7 @@ function 全部样式() {
 }
 
 async function open(主: 0 | 1) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://dash.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='width:1172px;padding:0 24px;margin-left:220px'></div>" }));
   await page.goto("http://dash.test"); await page.addStyleTag({ content: 全部样式() });

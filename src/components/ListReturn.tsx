@@ -13,7 +13,9 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useRememberedLists } from "@/components/BackToList";
 import LandingNote from "@/components/LandingNote";
 import { 底栏亮根 } from "@/lib/enterprise/mobile-tabs";
-import { 列表行已出现, 列表种of, 左栏列表种, 是详情页, 是记录页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入, 归属, 去一次性, 记导航, 导航快照, 解析导航, 订阅地址, 左栏回来的根, 改最近, 记直达, 记页位, 读页位, 内滚位, 改去, 没在加载 } from "@/lib/list-return";
+import { 列表行已出现, 列表种of, 左栏列表种, 是详情页, 是记录页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入, 归属, 去一次性, 记导航, 导航快照, 解析导航, 订阅地址, 左栏回来的根, 改最近, 记直达, 记进设置前, 记页位, 读页位, 内滚位, 改去, 没在加载 } from "@/lib/list-return";
+import { 抽屉走到 } from "@/lib/drawer-return";
+import { 等到就闪 } from "@/lib/flash";
 
 /** 当前地址（路径 + 查询串），和 记地址 存的同一个写法 */
 function useHereHref() {
@@ -42,6 +44,9 @@ export function ListMemory({ 自然 = "" }: { 自然?: string }) {
   const 上一页 = useRef<string | null>(null);
   const 后退来的 = useRef(false);
   const 滚回中 = useRef(false);
+  const 上一地址 = useRef("");
+  /** 列表上最后点的那一行（点进记录页之后回来认它：联系人、线索这类行键不是客户 / 项目 id） */
+  const 点的行 = useRef("");
 
   useEffect(() => {
     const 后退了 = () => {
@@ -56,16 +61,23 @@ export function ListMemory({ 自然 = "" }: { 自然?: string }) {
   useEffect(() => {
     const 从哪来 = 上一页.current;
     上一页.current = pathname;
+    const 从哪址 = 上一地址.current;
+    上一地址.current = href;
     const 本来 = { 左: 自然, 底: 底栏亮根(pathname) };
     记进入(pathname, 本来);
+    抽屉走到(pathname);
     const 净 = 去一次性(href);
     记导航(归属(pathname, 本来), pathname, 净);
+    记进设置前(净);
     const 回根 = 从哪来 !== pathname ? 左栏回来的根(pathname) : null;
     if (回根 && 是记录页(pathname)) 改最近(回根);
     const 后退 = 后退来的.current;
     后退来的.current = false;
     const 种 = 列表种of(pathname);
     if (种) 记地址(种, href);
+    // 从客户 / 项目详情回到列表：刚看过的那一行闪一下（T-1094）。详情里换过人的认最后看的那位
+    if (种 && 从哪来 && 从哪来 !== pathname && 是记录页(从哪来)) 等到就闪([new URLSearchParams(从哪址.split("?")[1]).get("project"), 从哪来.split("/")[2], 点的行.current]);
+    if (!种 && !是记录页(pathname)) 点的行.current = "";
     const 老 = 种 ? 读滚动(种) : null;
     const 目标 =
       回根 && !自管滚动.has(pathname) ? 读页位(净)
@@ -101,6 +113,8 @@ export function ListMemory({ 自然 = "" }: { 自然?: string }) {
       if (e.type === "keydown" && (e as KeyboardEvent).key !== "Enter") return;
       const 点的 = e.target instanceof Element ? e.target : null;
       记直达(!!点的?.closest(直达处));
+      const 行 = 点的?.closest<HTMLElement>("[data-row-key], [data-card-id]");
+      if (种) 点的行.current = 行?.dataset.rowKey ?? 行?.dataset.cardId ?? "";
       const 链 = 点的?.closest<HTMLAnchorElement>("a[href]");
       // 点左栏还没到、又点了别的站内链接：以后点的为准（左栏自己那几颗随后会再报一次）。新开窗口的不算
       if (链 && 链.origin === location.origin && 链.target !== "_blank" && !(e as MouseEvent).metaKey && !(e as MouseEvent).ctrlKey && !(e as MouseEvent).shiftKey) 改去(链.pathname);

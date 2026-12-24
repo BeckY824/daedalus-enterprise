@@ -32,6 +32,7 @@ import { useThread } from "@/lib/home-thread";
 import { useRunningKey } from "@/lib/ai-jobs";
 import { 订阅智能总结, 有智能总结, 打开智能总结 } from "@/lib/ai-float";
 import type { 快捷项 } from "./AiQuickAsks";
+import { useQuickHabit } from "@/lib/quick-habit";
 
 /** 对话本体（HomeChat 连提案卡、导入表格那一串）只在面板真打开时才挂：拆成单独一包，不压每一页的首屏 JS（12-10，速度闸门）。
  *  走 LazyChat：加载中摆「正在打开…」，分包加载失败只让面板显示「对话加载失败 + 重试」，不拖垮整页 */
@@ -186,6 +187,7 @@ export default function AiDock({
   const 能总结 = useSyncExternalStore(订阅智能总结, 有智能总结, () => false);
 
   // 首页就是宽模式的它，不在那儿再开一块
+  const 常用排 = useQuickHabit(userId);
   if (pathname === "/dashboard") return null;
 
   const 上下文 = 认页面(pathname, params, 详情名, 可见行, b, 成员名);
@@ -210,11 +212,11 @@ export default function AiDock({
   // 抽屉从右边出来，浮窗 / 铺满屏的面板先收起，不叠在一起；只是开原抽屉，扣额度、确认都在 AiPanel 里照旧
   const 开总结 = () => { if (打开智能总结()) 收起(); };
   const 快捷: 快捷项[] | undefined = 客户页
-    ? [
+    ? 常用排([
         ...(能总结 ? [{ label: "总结这位客户", 动作: 开总结 }] : []),
         { label: "起草跟进话术", 问: `给${客户页}起草一段跟进话术` },
         { label: "现在卡在哪", 问: `${客户页}现在卡在哪？` },
-      ]
+      ])
     : undefined;
 
   if (浮窗) {

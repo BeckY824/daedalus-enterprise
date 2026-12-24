@@ -181,8 +181,9 @@ jobs:
         # vitest.config.ts 里也钉了一道，这里再写一次是为了让人看 workflow 就知道。
         # 每片在自己的机器上跑，测试库 prisma/test.db 各建各的，互不干扰
         # 多挂一个 json 报告只为留逐文件耗时（dot 不带），过不过仍由 vitest 退出码定
+        # 界面用例和其他用例分两路并行（两份工作目录、各自的测试库），各路里仍逐个文件串行（T-1081）
       - if: steps.scope.outputs.run == 'true'
-        run: npx vitest run ${{ steps.files.outputs.args }} --passWithNoTests --reporter=dot --reporter=json --outputFile.json=test-results/vitest-timing-${{ matrix.shard }}.json
+        run: bash scripts/ci/unit-lanes.sh ${{ matrix.shard }} ${{ steps.files.outputs.args }}
         env:
           TZ: Asia/Shanghai
           DATE_GUARD_BASE: ${{ needs.select.outputs.date_base }}
@@ -191,15 +192,15 @@ jobs:
         if: ${{ !cancelled() && steps.scope.outputs.run == 'true' }}
         continue-on-error: true
         run: |
-          jq -r '[.testResults[] | {s: ((.endTime - .startTime) / 1000), f: (.name | sub("^.*/tests/"; "tests/"))}]
+          jq -rs '[.[].testResults[] | {s: ((.endTime - .startTime) / 1000), f: (.name | sub("^.*/tests/"; "tests/"))}]
             | sort_by(-.s) | .[:20][] | "\(.s * 10 | round / 10)s\t\(.f)"' \
-            test-results/vitest-timing-${{ matrix.shard }}.json
+            test-results/vitest-timing-${{ matrix.shard }}*.json
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.scope.outputs.run == 'true' }}
         continue-on-error: true
         with:
           name: vitest-timing-${{ matrix.shard }}
-          path: test-results/vitest-timing-${{ matrix.shard }}.json
+          path: test-results/vitest-timing-${{ matrix.shard }}*.json
           retention-days: 14
 
   # 同时最多 20 台机器，先进队的先拿。单测最长，要等「单测范围」出结果才进队，以前 E2E / 排版先把机器占满，

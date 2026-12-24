@@ -28,7 +28,8 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 建合同, 改合同, 作废合同 } from "@/lib/project/contracts-db";
 import { 合同卡数据of, 合同格被占话 } from "@/lib/project/contract-card-db";
-import { 合同排序, 合同金额字, 合计分行, 刚有人改过话, 合同格有合同话, 结算已确认提示 } from "@/lib/project/contract-card";
+import { 合同排序, 合同金额字, 合计分行, 刚有人改过话, 合同格有合同话, 结算已确认提示, 生效份数 } from "@/lib/project/contract-card";
+import { 合同格没写话 } from "@/lib/enterprise-import/contract-cell-skip";
 import { 跳过合同格 } from "@/lib/enterprise-import/contract-cell-skip";
 import { 改项目 } from "@/lib/project/db";
 import { 校验规格 } from "@/lib/agent/query";
@@ -173,6 +174,19 @@ describe("四、项目合同金额那一格", () => {
     expect(await 以(销售, () => 改项目(销售, 项目id, { remark: "备注一下" }))).toMatchObject({ ok: true });
     expect(await 合同格被占话(prisma, 项目id, ["remark"])).toBeNull();
     expect(await 合同格被占话(prisma, 项目id, ["contractCurrency"])).toBe(合同格有合同话(1));
+  });
+});
+
+describe("四之二、「N 份合同」只数生效的（T-1076）", () => {
+  it("作废一份后：服务端两句都只数生效的，项目格照旧改不了", async () => {
+    await 开(true, true);
+    const a = await 以(销售, () => 建合同(销售, 项目id, { amount: 1000, currency: "CNY" }));
+    await 以(销售, () => 建合同(销售, 项目id, { amount: 2000, currency: "CNY" }));
+    if (!a.ok) throw new Error(a.error);
+    expect(await 以(销售, () => 作废合同(销售, a.id, { 原因: "签错了" }))).toMatchObject({ ok: true });
+    expect(await 合同格被占话(prisma, 项目id, ["contractAmount"])).toBe(合同格有合同话(1));
+    expect(await 合同格没写话(prisma, 项目id)).toBe(合同格有合同话(1));
+    expect(生效份数([{ status: "生效" }, { status: "作废" }])).toBe(1);
   });
 });
 

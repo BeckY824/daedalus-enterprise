@@ -389,6 +389,7 @@
 /* 逾期那一组：红只给标题和数字，不给整块底色——整块红会让人以为出错了 */
 .plan-g-warn .plan-g-h b, .plan-g-warn .plan-g-n { color: var(--danger); }
 .plan-g-warn .plan-g-h { border-bottom-color: var(--danger-line); }
+.plan-g-calm .plan-g-h b { color: var(--text-muted); } /* 0 条逾期不标红（T-1108） */
 .plan-g-none .plan-g-h { padding-bottom: 0; border-bottom: 0; } /* 空分组一行：不留表头下的线和空话那一行（T-0261） */
 /* 手机（T-0908）：名字和数一行、说明换到第二行，都不截字；空分组照旧一行 */
 @media (max-width: 767px) {
@@ -429,11 +430,8 @@
 .plan-row.row-fresh { animation: plan-fresh 2s var(--ease) 1 both, plan-drop var(--t) var(--ease) backwards; }
 /* ls.pl.new：新排的那条从上方 4px 落进分组，再亮两秒 */
 @keyframes plan-drop { from { opacity: 0; transform: translateY(-4px); } }
-/* 排计划框里计划时间下面的快捷（ls.pl.new）：明天 / 3 天后 / 1 周后，当前那个亮着 */
-.plan-quick { display: inline-flex; gap: var(--s1); margin-top: var(--s1); }
-.plan-quick-b { font: inherit; font-size: var(--fs-min); padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--text-muted); cursor: pointer; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
-.plan-quick-b:hover { color: var(--ink); border-color: var(--field-line); }
-.plan-quick-b.is-on { color: var(--brand); border-color: transparent; background: var(--brand-bg); }
+/* 排计划框里计划时间下面的快捷（ls.pl.new）：外观走全站分段（.quick-days，19-shell-1207.css），这里只管位置 */
+.plan-quick { margin-top: var(--s1); }
 @keyframes plan-fresh {
   0% { background-color: var(--brand-bg); }
   55% { background-color: var(--brand-bg); }

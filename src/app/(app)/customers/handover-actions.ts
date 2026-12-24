@@ -6,6 +6,7 @@
  * 规矩见 lib/enterprise/handover-db.ts。
  * 不是企业版一律什么都不做：列表回空，确认 / 撤回 / 拒收回错
  */
+import type { Prisma } from "@/generated/prisma";
 import { 客户冷却问题, 项目冷却问题, 名下冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -156,13 +157,17 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
   return 看全部(async () => {
     const 作废的 = { status: 已作废, byUserId: me.id, doneAt: { gte: new Date(Date.now() - 移交作废天数 * 24 * 3_600_000) } };
     // 等我确认的单独按接手人查、不设上限（11-13 审查：全库待确认多了，接手人自己的那笔不能被前 50 条挤掉）
-    const 给我的 = await prisma.entHandover.findMany({ where: { status: 待确认, toUserId: me.id }, orderBy: { createdAt: "desc" } });
-    const 其余 = await prisma.entHandover.findMany({
-      // 管理员看全部还没确认的；别人只看自己发起的（OR 里放空对象 Prisma 不当「全部」，分开写）；给我的上面已经取了
-      where: { OR: [管 ? { status: 待确认, toUserId: { not: me.id } } : { status: 待确认, toUserId: { not: me.id }, byUserId: me.id }, 作废的] },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    });
+    // 管理员看全部还没确认的；别人只看自己发起的（OR 里放空对象 Prisma 不当「全部」，分开写）；其余最多 50 条
+    const 给我条件 = { status: 待确认, toUserId: me.id };
+    const 其余条件 = { OR: [管 ? { status: 待确认, toUserId: { not: me.id } } : { status: 待确认, toUserId: { not: me.id }, byUserId: me.id }, 作废的] };
+    const 查 = (where: Prisma.EntHandoverWhereInput, take?: number) => prisma.entHandover.findMany({ where, orderBy: { createdAt: "desc" }, ...(take ? { take } : {}) });
+    // 别人这两样都只沾自己，合成一句取回来再分；管理员那支是全库的，要在库里截 50 条，还分两句
+    const [给我的, 其余] = 管
+      ? [await 查(给我条件), await 查(其余条件, 50)]
+      : await 查({ OR: [给我条件, 其余条件] }).then((们) => {
+          const 是给我的 = (h: (typeof 们)[number]) => h.status === 待确认 && h.toUserId === me.id;
+          return [们.filter(是给我的), 们.filter((h) => !是给我的(h)).slice(0, 50)];
+        });
     // 条线总管理（P-转-59）：本线同事发起的待生效转让交接也列出来，可撤回（理由必填）
     const 线 = !管 && org ? 条线的线(org, me.id) : null;
     const 本线待生效 = 线

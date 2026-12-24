@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { 全局设置命中, 设置可进栏 } from "@/lib/enterprise/settings-global-search";
+import { 段别名 } from "@/lib/enterprise/settings-groups";
 import { 只个人可见段, 设置项们, 说明关键词, 搜设置 } from "@/lib/enterprise/settings-registry";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -45,12 +46,12 @@ describe("E-1026 顶部全局搜索的「设置」一组", () => {
       expect((h.项.newSection ?? "").split("›").slice(1).join("").includes("我的") || h.项.名.includes("我的") || h.项.别名.some((a) => a.includes("我的")) || h.项.说明.includes("我的") || h.项.id.includes("我的")).toBe(true);
     }
   });
-  it("系统管理员搜客户类型：给 dict.custType，去处带栏和锚，点了落到业务配置栏那一类", () => {
+  it("系统管理员搜客户类型：给 dict.custType，去处带栏和锚，点了落到下拉选项栏那一类", () => {
     const r = 全局设置命中("客户类型", 管理员, true);
     const h = r.find((x) => x.id === "dict.custType");
     expect(h).toBeTruthy();
-    expect(h!.去).toBe("/settings?tab=business#dict.custType");
-    expect(h!.附注).toContain("业务与 AI › 字段选项");
+    expect(h!.去).toBe("/settings?tab=dicts#dict.custType");
+    expect(h!.附注).toContain("业务与 AI › 下拉选项");
   });
 
   it("每个字典类别都能在全局搜索里搜到", () => {
@@ -64,7 +65,7 @@ describe("E-1026 顶部全局搜索的「设置」一组", () => {
     expect(全局设置命中("添加成员", 成员, true)).toEqual([]);
     expect(全局设置命中("本位币", 成员, true)).toEqual([]);
     const 栏 = new Set(设置可进栏(成员, true));
-    for (const 栏k of 栏) expect(只个人可见段, 栏k).toContain(栏k);
+    for (const 栏k of 栏) expect(只个人可见段, 栏k).toContain(段别名[栏k] ?? 栏k);
     for (const 词 of ["密码", "快捷键", "名字", "放假"]) {
       const r = 全局设置命中(词, 成员, true);
       expect(r.length, 词).toBeGreaterThan(0);
@@ -78,6 +79,7 @@ describe("E-1026 顶部全局搜索的「设置」一组", () => {
       expect(范围[k].可看, k).toBe(false);
       expect(全局设置命中("本位币", 范围[k], true), k).toEqual([]);
       expect(设置可进栏(范围[k], true), k).not.toContain("business");
+      expect(设置可进栏(范围[k], true), k).not.toContain("dicts");
     }
     expect(只读管理员.只读).toBe(true);
   });
@@ -107,7 +109,7 @@ describe("E-1026 顶部全局搜索的「设置」一组", () => {
   });
 
   it("设置组结果按设置页栏顺序排：同一个词命中多栏时，先我的、再成员与部门、再业务与 AI、最后数据与记录", () => {
-    const 组序 = (t: string) => ({ profile: 0, password: 0, keymap: 0, appearance: 0, perm: 0, rules: 0, members: 1, org: 1, project: 3, business: 4, ai: 4, audit: 5 } as Record<string, number>)[t];
+    const 组序 = (t: string) => ({ profile: 0, password: 0, keymap: 0, appearance: 0, perm: 0, rules: 0, members: 1, visibility: 1, editwho: 1, duties: 1, feishu: 1, lead: 2, project: 3, comm: 3, blockers: 3, recycle: 3, commission: 3, business: 4, dicts: 4, ai: 4, audit: 5 } as Record<string, number>)[t];
     for (const 词 of ["密码", "选项", "开关", "客户", "设置"]) {
       // T-0355：先按命中档次（名 > 别名 > 说明）、同档内才按栏顺序
       const 档 = new Map(搜设置(词, new Set(设置可进栏(管理员, true)), { 企业版: true }).map((x) => [x.项.id, x.命中]));

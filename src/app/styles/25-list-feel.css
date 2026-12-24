@@ -1,0 +1,18 @@
+/* T-1094 列表手感。一、「跳到某一条」的落点统一闪一下（lib/flash.ts 挂 data-flash）：淡底 1.2 秒退回它自己的底色。
+   浅蓝底的计划块、待办行、附件格换深一档的淡底，不然看不出来（T-0901，不画圈） */
+:where([data-flash]) { border-radius: var(--r-card); }
+[data-flash]:not(tr), tr[data-flash] > td { animation: hit-flash 1.2s var(--ease); }
+@keyframes hit-flash { 0%, 40% { background-color: var(--hit-bg, var(--brand-bg)); } }
+.rec-plan[data-flash], .rec-task[data-flash], .proj-att-sec[data-flash] { --hit-bg: var(--brand-line); }
+/* 减弱动态：只留底色、不渐变（整段停在起始色，到点 lib/flash.ts 撤掉属性）。10-feel 末尾「动画一瞬放完」那条把落点排除在外 */
+@media (prefers-reduced-motion: reduce) {
+  [data-flash]:not(tr), tr[data-flash] > td { animation-duration: 1.2s; animation-timing-function: step-end; }
+}
+
+/* 二、列表行高两档（components/list-density.tsx）：只在 768 以上生效，手机照旧。
+   只收上下内边距和行的最小高，行里的按钮、勾选框尺寸一个不动；折行的备注照样撑高 */
+@media (min-width: 768px) {
+  :root:root .dl-rows .ant-table-tbody > tr.ant-table-row > td.ant-table-cell { height: var(--row-h); padding-block: 4px; }
+  :root:root .dl-rows.dl-compact .ant-table-tbody > tr.ant-table-row > td.ant-table-cell { height: var(--row-h-compact); padding-block: 2px; }
+}
+.dl-density { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }

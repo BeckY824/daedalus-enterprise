@@ -10,6 +10,7 @@ import SaveButton from "@/components/SaveButton";
 import { 存法, 结果 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
+import { LastLine } from "../SegExtras";
 
 /**
  * 项目持有上限（企业版组织规则，默认关）：开了以后每人手上线索 / 商机阶段的项目到了上限，就领不了公海、也不能再被指派。
@@ -47,6 +48,7 @@ export default function HoldCapCard({
         </Space>
       }
     >
+      <LastLine k="hold_cap" 值={规则.持有上限开} />
       {后果框}
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
         开了以后，每人手上线索 / 商机阶段、还在跟的项目到了上限，就不能再从线索公海领、也不能再被指派新项目；自己建档的不拦。关着时不限个数。填 {上限最大} = 不限。

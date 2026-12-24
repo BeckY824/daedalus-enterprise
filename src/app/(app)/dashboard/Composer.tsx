@@ -476,6 +476,23 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
     }
   };
 
+  // 框上那一块（命令表、询盘邮件、粘贴提示）。欢迎态向下弹的命令表锚在提示行下面，不压「Enter 发送」那一行（T-1092）
+  const 命令表垫后 = 示例槽 !== undefined && empty && showCmds;
+  const 框上块 = (
+    <ComposerTop
+      客户={b.customer} 背调模式={背调模式} 邮件={邮件}
+      on去掉邮件={() => 调.set邮件(null)}
+      提示粘贴={粘.提示粘贴}
+      on切={粘.去粘贴} on不切={() => 粘.set提示粘贴(null)}
+      没这个命令={没这个命令} q={q} cmdMatches={cmdMatches} cmdIdx={cmdIdx}
+      on选命令={(c) => submit(c)}
+      // 设计语言 H-A（11-21）：命令表浮出、悬停跟着挪选中（H-新3 / H-新4）
+      浮={示例槽 !== undefined}
+      向下={示例槽 !== undefined && empty}
+      on指命令={setCmdIdx}
+    />
+  );
+
   return (
     <>
       <div ref={composerRef} className={`cli-composer${empty ? "" : " cli-composer-sticky"}`}>
@@ -547,26 +564,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
           }
           栏右={<ModelPicker options={models} value={model} />}
           上方放下面={示例槽 !== undefined && empty}
-          上方={
-            <ComposerTop
-              客户={b.customer}
-              背调模式={背调模式}
-              邮件={邮件}
-              on去掉邮件={() => 调.set邮件(null)}
-              提示粘贴={粘.提示粘贴}
-              on切={粘.去粘贴}
-              on不切={() => 粘.set提示粘贴(null)}
-              没这个命令={没这个命令}
-              q={q}
-              cmdMatches={cmdMatches}
-              cmdIdx={cmdIdx}
-              on选命令={(c) => submit(c)}
-              // 设计语言 H-A（11-21）：命令表浮出、悬停跟着挪选中（H-新3 / H-新4）
-              浮={示例槽 !== undefined}
-              向下={示例槽 !== undefined && empty}
-              on指命令={setCmdIdx}
-            />
-          }
+          上方={命令表垫后 ? undefined : 框上块}
           发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} 灰因={!q.trim() ? "先写要问的，才能发" : 背调模式 ? "背调这会儿发不了，看输入框下面那行说明" : AI用完话} 等价目={等价目} 已排队={待背调 && q.trim().length > 0} on发={(排队) => submit(q, { queue: 排队 })} />}
           onKeyDown={(e) =>
             按键(e, { q, setQ, cmdMatches, cmdIdx, setCmdIdx, showCmds, 摆建议, suggestions, suggIdx, setSuggIdx, 提示粘贴: 粘.提示粘贴, 收起提示: () => 粘.set提示粘贴(null), 在跑: running != null, stop, 问这条, submit })
@@ -590,6 +588,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
           </div>
         )}
         <ComposerFoot 摆建议={摆建议} 示例槽={示例槽} suggestions={suggestions} suggIdx={suggIdx} 空={empty} 在跑={running != null} 背调模式={背调模式} 背调价={调.背调价} AI已用完={AI已用完} on问={问这条} 只留额度={宽 && !empty} />
+        {命令表垫后 && 框上块}
       </div>
 
       <ComposerDoors 粘={粘} 调={调} aiEnabled={models.length > 0} q={q} setQ={setQ} taRef={taRef} 企业版={企业版} />

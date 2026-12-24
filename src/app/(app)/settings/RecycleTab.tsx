@@ -30,6 +30,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { 真回车 } from "@/lib/enter-key";
+import { LastLine } from "./SegExtras";
 
 export type 客户回收设置 = {
   /** 免打扰现在的起止：说明里每天几点发提醒照它写；不给 = 按默认 08:30 写 */
@@ -61,7 +62,8 @@ const 项们: { k: keyof 三态天数; 前: string; 后: string; 最小: number;
   { k: "进公海", 前: "进入即将回收后再满", 后: "天自动进客户公海", 最小: 进公海最小, 最大: 365 },
 ];
 
-export default function RecycleTab({ value }: { value: 客户回收设置 }) {
+/** 部分：回收 = 公海与回收段那几张；词 = 沟通质量段的占位词 + 敷衍词（合一张）；不给 = 全摆 */
+export default function RecycleTab({ value, 部分 }: { value: 客户回收设置; 部分?: "回收" | "词" }) {
   const router = useRouter();
   // 反馈都在原地（原型 g.save）：存成了保存键里写「✓ 已保存」，没成写在键旁边；不弹顶部提示
   const [刚存, set刚存] = useState(false);
@@ -168,6 +170,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
   return (
     <div className="tri-recycle">
       {后果框}
+      {部分 !== "词" && <>
       <Card
         title="自动回收"
         extra={
@@ -178,6 +181,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
           </Space>
         }
       >
+        <LastLine k="tri_state" 值={三态.开} />
         <div className="tri-set-note">
           沉睡待定 → 即将回收 → 自动进客户公海。{按时段写(打开后果, value.免打扰时段)}负责人是市场成员的客户不计时。默认关。
         </div>
@@ -229,12 +233,20 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
         </Card>
       )}
       {value.驻场暂缓 && <OnsiteCard 数据={value.驻场暂缓} />}
-      <WordsCard 词们={value.占位词} />
-      {value.敷衍词 !== undefined && (
-        <WordsCard
-          词们={value.敷衍词} 名="敷衍词表" 加标签="加一个敷衍词" 存动作={三态存敷衍词}
-          说明="一条沟通整条只是这些词（好的、收到、了解这类敷衍短句）时，放行能存，但不算有效沟通，也不会重置超时计时。"
-        />
+      </>}
+      {部分 !== "回收" && (
+        <Card title="不算有效沟通的词">
+          <WordsCard 词们={value.占位词} />
+          {value.敷衍词 !== undefined && (
+            <WordsCard
+              词们={value.敷衍词} 名="敷衍词表" 加标签="加一个敷衍词" 存动作={三态存敷衍词}
+              说明="一条沟通整条只是这些词（好的、收到、了解这类敷衍短句）时，放行能存，但不算有效沟通，也不会重置超时计时。"
+            />
+          )}
+          <div className="tri-set-note-top">
+            其他不算有效沟通的情况（已定，不用设置）：中文去掉空白和标点后不足 4 个字；英文不足 2 个单词；只有素材没有文字。
+          </div>
+        </Card>
       )}
       {提示条}
     </div>
@@ -254,9 +266,10 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
   const [忙, set忙] = useState(false);
   if (!词们) {
     return (
-      <Card title={名}>
+      <div className="tri-words-block">
+        <div className="tri-words-head"><b>{名}</b></div>
         <div className="tri-muted">只有系统管理员能看、能改{名}。</div>
-      </Card>
+      </div>
     );
   }
   const 存 = async (下一版: string[]): Promise<{ ok: boolean; error?: string }> => {
@@ -291,7 +304,8 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
     if ((await 存(表.filter((x) => x !== w))).ok) showUndo({ 话: `已删「${w}」`, 撤销: () => 存(原) });
   };
   return (
-    <Card title={名} extra={<span className="tri-muted">{表.length} 个</span>}>
+    <div className="tri-words-block">
+      <div className="tri-words-head"><b>{名}</b><span className="tri-muted">{表.length} 个</span></div>
       <div className="tri-set-note">{说明}</div>
       <div className="tri-words">
         {表.length ? 表.map((w) => (
@@ -305,10 +319,7 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
         <WhyOff why={!新.trim() && "先写要加的词"}><Button data-set-id="recycle.act.recycletab3" onClick={加} disabled={忙 || !新.trim()}>添加</Button></WhyOff>
       </Space.Compact>
       {提示 && <div className="tri-err" role="status">{提示}</div>}
-      <div className="tri-set-note-top">
-        其他不算有效沟通的情况（已定，不用设置）：中文去掉空白和标点后不足 4 个字；英文不足 2 个单词；只有素材没有文字。
-      </div>
-    </Card>
+    </div>
   );
 }
 

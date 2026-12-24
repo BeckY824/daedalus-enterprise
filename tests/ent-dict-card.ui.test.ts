@@ -35,8 +35,9 @@ it("切换种类、加选项、停用；375 宽不横向撑出", async () => {
   const 类别们 = await page.locator(".ant-segmented-item-label").allTextContents();
   expect(类别们.slice(0, 3)).toEqual(["客户类型", "客户属性", "分配方式"]);
   await page.getByText("分配方式", { exact: true }).first().click();
-  await page.getByText("企业选项 · 分配方式").waitFor();
-  expect(await page.getByText("个人自持", { exact: true }).count()).toBe(2);
+  // T-1090 U365：分配方式和「谁能用」是一张表，每种方式只出现一行
+  await page.getByTestId("assign-table").waitFor();
+  expect(await page.getByText("个人自持", { exact: true }).count()).toBe(1);
   // 谁能用：「公海捞取」默认销售成员没勾、其他角色勾着（10-28），勾上销售成员存，交上去的是整张表
   await page.getByText("分配方式 · 谁能用").waitFor();
   const 捞取 = page.getByRole("group", { name: "「公海捞取」谁能用" });
@@ -101,7 +102,7 @@ it("T-0725：分配方式固定五项——没有「加上」输入框、没有�
   await page.goto("http://dict.test");
   await page.addScriptTag({ content: bundle });
   await page.getByText("分配方式", { exact: true }).first().click();
-  await page.getByText("企业选项 · 分配方式").waitFor();
+  await page.getByTestId("assign-table").waitFor();
   expect(await page.getByRole("button", { name: /改\s*名/ }).count()).toBe(5);
   expect(await page.getByRole("button", { name: /停\s*用/ }).count()).toBe(0);
   expect(await page.getByRole("button", { name: /启\s*用/ }).count()).toBe(0);
@@ -142,7 +143,7 @@ it("E-1026：390 / 768 / 1024 宽，选项类别和字典卡都不横向撑出�
     await page.addScriptTag({ content: bundle });
     for (const 名 of ["客户类型", "客户属性", "分配方式"]) {
       await page.getByText(名, { exact: true }).first().click();
-      await page.getByText(`企业选项 · ${名}`).waitFor();
+      await (名 === "分配方式" ? page.getByTestId("assign-table") : page.getByText(`企业选项 · ${名}`)).waitFor();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${w} ${名}`).toBeLessThanOrEqual(w);
     }
     await page.close();

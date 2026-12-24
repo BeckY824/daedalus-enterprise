@@ -7,7 +7,8 @@
  * 方案 C（12-07）：纯白单行条 = 琥珀胶囊「新分到你」+ 名字 · 时限 + ⓘ（放弃规则）+ 右侧浅雾灰「去跟进」「放弃（豁免）」；
  *   同时多条汇总成一行「N 条新分到你 · 查看并处理 (N) ▾」，点开才逐条列（同类提示最多占一行）。手机 390 同样单行，名字省略、全文在 ⓘ
  */
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { 摘要中 } from "./HomeSummary";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { Alert } from "antd";
@@ -23,6 +24,8 @@ export default function GiveUpHomeTodo({ 们 }: { 们: readonly 我能放弃的�
   const [开, set开] = useState<string | null>(null);
   const [成, set成] = useState<string | null>(null);
   const [展, set展] = useState(false);
+  // 在首页摘要条里（点了「查看全部」）：逐条平铺，不再套一层汇总
+  const 平铺 = useContext(摘要中);
   const 剩 = (们 ?? []).filter((x) => !走了.has(x.projectId));
   // 只剩 1 条（或没了）时展开状态复位：之后又来多条，汇总回到收起
   if (展 && 剩.length <= 1) set展(false);
@@ -45,8 +48,8 @@ export default function GiveUpHomeTodo({ 们 }: { 们: readonly 我能放弃的�
         <Alert type="success" showIcon closable className="home-giveup-done" title={成} onClose={() => set成(null)} data-testid="home-giveup-done" />
       )}
       {/* 单条用 map 出（同 sc-panel 里那支）：直接摆一个带 key 的元素时，放弃成功后旧行 DOM 没被摘掉（React 19.2.8 实测），首页会留一行幽灵 */}
-      {剩.length === 1 && 剩.map((x) => 行(x))}
-      {剩.length > 1 && (
+      {(平铺 || 剩.length === 1) && 剩.map((x) => 行(x))}
+      {!平铺 && 剩.length > 1 && (
         <>
           <div className="sc-bar home-giveup-sum" data-testid="home-giveup-sum">
             <SchemeChip kind="warn">新分到你</SchemeChip>

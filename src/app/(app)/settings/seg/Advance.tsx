@@ -19,6 +19,7 @@ import { 必填项们, 必填叫法, 能配必填的节点, 建议必填, 是宽
 import { 存法, 结果, 节点们, 含后售注 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
+import { LastLine } from "../SegExtras";
 
 // 备货状态、物流状态（选了任一项就算）是旧的那一档，和「已备货」「已签收」同一列、互斥（客户 11-19 定稿，宽严互斥）
 const 必填选项 = 必填项们.map((x) => ({ value: x.key, label: 是宽的(x.key) ? `${必填叫法(x.key)}（选了任一项就算·旧）` : 必填叫法(x.key), title: x.说明 }));
@@ -76,6 +77,7 @@ export default function AdvanceCard({
         </Space>
       }
     >
+      <LastLine k="node_advance" 值={规则.开} />
       {后果框}
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
         开了以后，给进程配上必填的几样，项目在这个进程上填齐了自动推到下一个进程（一次只推一格），进程变更里记一行「必填齐了，自动推进」。没填齐也能保存，项目页上会列出还差哪几样。配了必填的进程，没填齐谁都不能往前推（导入的历史订单除外），往后退照旧；没配的进程照原来手动推。改了清单以后，项目下次保存时按新清单走。默认关。

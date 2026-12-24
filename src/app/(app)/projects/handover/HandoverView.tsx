@@ -25,6 +25,7 @@ import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-sile
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
 import { 筛人们, 分页 } from "./people-filter"; import { ManualAssign, type 人工料 } from "./HandoverManual"; import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count"; import { WhyOff, 说明脚 } from "@/components/SchemeC"; import { 选接手人话 } from "@/lib/disabled-why";
+import { 滚到并闪 } from "@/lib/flash";
 
 type 人 = { id: string; name: string; 暂停话?: string }; // 暂停话：被管理员暂停接收的原因，有 = 下拉置灰（服务端另有同一道拦）
 export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Record<线名, string[]> };
@@ -187,7 +188,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   /** 从通知点进来（?focus=<停用同事 id>）：滚到这张卡并高亮；没有这张卡（已交完）就停在看板顶 */
   const 卡Ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (定位) 卡Ref.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (定位) 滚到并闪(卡Ref.current, "start");
   }, [定位]);
   /** 1212A-70g：发起成了、但有别线项目留在原负责人名下时，卡顶写这一句（回执的 留别线），下一笔开始就清掉 */
   const [回执, set回执] = useState<string | null>(null);

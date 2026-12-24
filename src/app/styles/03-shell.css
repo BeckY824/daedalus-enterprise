@@ -43,7 +43,7 @@ html.os-win .shell-desktop .main :is(.rec-rail, .set-nav, .legal-toc) { top: cal
    这里各压深一档 */
 /* 不另拍颜色（色值只许在 :root）：拿次级正文色往面板底色里兑，约等于 #5f6774 / #838993。
    [data-mode] 服务端就挂着，只为权重 (0,2,1)：压过 dark.css 的 :root[data-mode="dark"]，暗黑下也按面板底色兑 */
-html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, var(--panel)); --text-faint: color-mix(in srgb, var(--ink-soft) 62%, var(--panel)); }
+html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 88%, var(--panel)); --text-faint: color-mix(in srgb, var(--ink-soft) 62%, var(--panel)); }
 .shell-desktop :is(a, button, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], .ant-select, .ant-input, .ant-input-affix-wrapper, .ant-btn, .ant-dropdown-trigger, .ant-segmented) { -webkit-app-region: no-drag; }
 .rail-top { display: flex; align-items: center; height: 40px; width: 100%; margin-bottom: 14px; }
 /* 左栏顶上的搜索框（AppShell，点开就是 ⌘K 那张跳转单）。样子是个输入框，其实是个按钮 */
@@ -79,6 +79,10 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, v
 .notice-item { display: flex; gap: 12px; width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--text-muted); font: inherit; text-align: left; cursor: pointer;
   transition: background var(--t-fast) var(--ease); }
 .notice-item:hover { background: var(--row-hover); }
+/* 未读整条：左侧 3px 蓝竖条 + 浅蓝底（T-1095）。画在 li 上，条下面的按钮一起算；里面的按钮悬停不铺灰，免得盖掉竖条 */
+.notice-list > li:has(> .notice-item.unread) { background: var(--brand-bg); box-shadow: inset 3px 0 0 var(--brand); }
+.notice-list > li:has(> .notice-item.unread) > .notice-item { background: transparent; }
+.notice-item.unread .notice-ic { background: var(--panel); }
 .notice-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: transparent; }
 .notice-item.unread .notice-dot { background: var(--brand); }
 .notice-main { display: grid; gap: 2px; min-width: 0; flex: 1; }

@@ -511,8 +511,11 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
    这一条放在文件最后，为的是压过上面所有的 transition / animation——
    动效是锦上添花，开了这个开关的人多半是因为它让人不舒服。 */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  /* 跳转落点那一闪（25-list-feel）在减弱动态下要停 1.2 秒，时长这一条不管它 */
+  *:not(:where([data-flash]:not(tr), tr[data-flash] > td)), *::before, *::after {
     animation-duration: 0.01ms !important;
+  }
+  *, *::before, *::after {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

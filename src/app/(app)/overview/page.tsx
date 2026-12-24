@@ -28,7 +28,8 @@ import { 读卡点看板筛, 读沟通段, 读沟通方式, 读沟通档, 读主
 import { 复盘主题of } from "@/lib/enterprise/coach-topic-db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 将回公海of, 缺沟通of, 复盘概况of, 客户分布of, 按人异常of, 超时未跟项目of } from "@/lib/project/review-extras-db";
-import { 复盘沟通of } from "@/lib/project/review-tabs-db";
+import { 复盘沟通of, 复盘点阵of } from "@/lib/project/review-tabs-db";
+import FollowDots from "@/components/FollowDots";
 import { 卡点看板, 卡点给界面 } from "@/lib/project/blocker";
 import BoardBlockers from "./BoardBlockers";
 import BoardTalks from "./BoardTalks";
@@ -96,14 +97,13 @@ export default async function DataPage({ searchParams }: { searchParams: SP }) {
  * 这一圈在服务端按负责人筛，地址栏塞别人的 id 也只回落到「全部」。
  */
 async function 项目数据({ view, user, sp }: { view: 视图; user: { id: string; role: string }; sp: Awaited<SP> }) {
-  const 人 = await 看板的人(user, sp.ownerId);
+  // 起算日：设了数据核算起始时间，名单 / 卡片页签顶上加一行小字（没设 = null，不渲染）；和看谁的互不依赖，一起查
+  const [人, 起算日] = await Promise.all([看板的人(user, sp.ownerId), 读统计起算日()]);
   const 只看 = 人.只看;
   const 范围 = 只看 ?? 人.谁;
   // 我 = 「我的 / 团队」快捷分段用（只是下拉的快捷键，范围还是 看板的人 定）
   const 选人 = 人.选项 ? { 选项: 人.选项, 当前: 只看 ?? "", 我: user.id } : undefined;
   const 页签 = 读页签(sp.tab, sp.view);
-  // 设了数据核算起始时间：名单 / 卡片页签顶上加一行小字（没设 = null，不渲染）
-  const 起算日 = await 读统计起算日();
 
   if (页签 === "todo" && sp.f === "overdue-follow") {
     // 数据页签「超时未跟」列的钻取：范围同表（看板的人 兜底，不扩大）
@@ -203,11 +203,13 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     // 自定义（t=custom）：tf= tt= 两头都算，缺 / 错 = 本月 1 号到今天
     const 区间 = 段 === "custom" ? 读日期段(sp.tf, sp.tt) : undefined;
     const 方式 = 读沟通方式(sp.m);
-    const [原, 缺] = await Promise.all([复盘沟通of(谁, { 段, 区间, 方式, 页: 读页码(sp.p), 我: user }), 缺沟通of(范围, user)]);
+    // 点阵只跟人员选择走，不跟时间段、方式（它自己固定 28 天）
+    const [原, 缺, 点阵] = await Promise.all([复盘沟通of(谁, { 段, 区间, 方式, 页: 读页码(sp.p), 我: user }), 缺沟通of(范围, user), 复盘点阵of(谁)]);
     const d = { ...原, 行: await 补项目去(user, 原.行, (r) => r.projectId) };
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">
         <起算小字 日={起算日} />
+        <FollowDots 数={点阵} />
         <BoardTalks 数={d} 段={段} 区间={区间} 方式={方式} 缺={缺} 只看自己={只看 === user.id} 有主题={企业版()} />
       </DataShell>
     );
@@ -218,7 +220,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   const 本位币 = 业务.currency;
   const 链批 = 批次参数(批) || undefined;
   // 启用了数据核算起始时间：卡片、名字点进名单带 ss=1，名单套同一个起算条件（数字 = 名单条数）
-  const 起算开 = !!(await 读统计起算日());
+  const 起算开 = !!起算日;
   if (view === "现在") {
     // 统计汇总（含概况、客户分布、按人异常）按未收窄范围算：设了名单的教练汇总数不变，点进去的名单才收窄（coach-scope-stats.ts）
     const [数, 唯一, 概况, 规则, 客户, 已排除, 异常] = await 统计按未收窄范围算(() => Promise.all([项目现在(本位币, 范围, 批, user), 唯一负责人(), 复盘概况of(范围, user, 本位币), 生效组织规则(), 客户分布of(范围), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]));
@@ -229,8 +231,11 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     );
   }
   const 一段 = 这一段(view, sp);
-  const [数, 唯一, 规则, 已排除, 异常] = await 统计按未收窄范围算(() => Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批, user), 唯一负责人(), 生效组织规则(), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]));
-  const 没填 = await 数没填签约两类(user, { 人: 范围, 批, 段: { gte: 一段.from, lte: 一段.to } });
+  // 没填签约那两个数照旧不在「未收窄范围」里算，和上面这组一起查
+  const [[数, 唯一, 规则, 已排除, 异常], 没填] = await Promise.all([
+    统计按未收窄范围算(() => Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批, user), 唯一负责人(), 生效组织规则(), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)])),
+    数没填签约两类(user, { 人: 范围, 批, 段: { gte: 一段.from, lte: 一段.to } }),
+  ]);
   return (
     <DataShell view={view} 项目 选人={选人} 页签="data" 段={一段.段} 批次={批次}>
       <ProjectPeriodView 只看人={只看 ?? undefined} 未填签约={没填.没算} 暂按签约={没填.暂按} 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 口径={一段.口径} 出口叫法={规则.阶段.出口叫法} 批次={链批} 起算={起算开} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />

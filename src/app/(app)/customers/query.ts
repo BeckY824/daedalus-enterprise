@@ -12,8 +12,7 @@ import { 项目阶段客户条件, 项目名另比 } from "@/lib/project/custome
 import { 取档案 } from "@/lib/customer-extra-db";
 import { 多选条件, 多选键们, 档案条件, 等级条件, 规整多选 } from "./multi-filters";
 import { 读多选 } from "@/lib/multi-value";
-import { 读团队 } from "@/lib/sync/client";
-import { 部门里的人 } from "@/lib/sync/dept-policy";
+import { 读团队 } from "@/lib/sync/client"; import { 部门里的人 } from "@/lib/sync/dept-policy";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户额外条目们 } from "./extra-filters";
 import { 取编号条件 } from "./extra-filter-sql";
@@ -24,12 +23,12 @@ import { 创建时间段 } from "@/lib/custom-date-range";
 import { 将回公海条件 } from "./recycle-within";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
-import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
-import { 是客户范围 } from "@/lib/enterprise/customer-scope";
+import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core"; import { 星SQL, 星筛选, type 星条件键 } from "@/lib/customer-star-filter";
+import { 是客户范围 } from "@/lib/enterprise/customer-scope"; import { 待跟客户ids } from "@/lib/enterprise/customer-due";
 import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 组员客户编号 } from "@/lib/enterprise/visibility";
+import { 组员客户编号, 并入留下客户 } from "@/lib/enterprise/visibility";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-source-filter";
@@ -39,7 +38,7 @@ import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-s
  * 原来导出拿的是当前这一页的 rows（默认 20 条），文件名却像整张表；拆出来以后导出按同样的条件取全部。
  */
 
-export type 客户条件 = {
+export type 客户条件 = 星条件键 & {
   keyword?: string;
   grade?: string;
   followStatus?: string;
@@ -97,19 +96,19 @@ export type 客户条件 = {
   scope?: string;
 };
 
-/**
- * 「范围」那一层条件：mine = 负责人是我；joined = 我是名下某个项目的组员（点了同意、项目没进回收站，同 visibility.ts 组员客户编号）或我是创建人（只读，E-602）、负责人不是我；
- * visible / 没带 = 不收窄（可见范围照旧由限定层管）
- */
+/** 「范围」那一层条件：mine = 负责人是我；joined = 负责人不是我、我是名下项目的组员（同 组员客户编号）或创建人；visible / 没带 = 不收窄（限定层照旧管） */
 export async function 客户范围条件(scope: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
   if (!企业版() || !是客户范围(scope) || scope === "visible") return null;
   const me = userId ?? (await requireUser()).id;
   if (scope === "mine") return { salesOwnerId: me };
-  // 组员客户 500 个一批拼成 OR（客户id集合，同 32C）：一句 IN 带全过 999 位时，受限身份的范围层带否定条件、Prisma 拆不了批，报 P2029、整页打不开
-  // 创建人只读（E-602 / F-058）：自己创建、现由别人负责的客户也放进「我参与的」（只读行）；名单读限定层算好的那份，过上限（null）时按关联条件，范围层照旧再收一道
+  if (scope === "due") return 客户id集合(await 待跟客户ids(me));
+  // 组员客户 500 个一批拼成 OR（客户id集合，同 32C）：一句 IN 带全过 999 位时受限身份会报 P2029。创建人只读（E-602）的客户也算「我参与的」
   const 创建 = await 现在的创建人客户(defaultClient);
-  const 创建段: Prisma.CustomerWhereInput[] = 创建 === null ? [{ creator: { userId: me }, pool: { is: null } }] : 创建?.length ? [客户id集合(创建)] : [];
-  return { AND: [{ salesOwnerId: { not: me } }, 创建段.length ? { OR: [客户id集合(await 组员客户编号(defaultClient, [me])), ...创建段] } : 客户id集合(await 组员客户编号(defaultClient, [me]))] };
+  // 没有名单的（市场成员、过上限、没开按组织看）按关联写，不写这段市场成员自己建的就不在任何一项里
+  const 创建段: Prisma.CustomerWhereInput = 创建?.length ? 客户id集合(创建) : { creator: { userId: me }, pool: { is: null } };
+  const 并入 = await 并入留下客户(defaultClient, [me]); // 自己建的被合并走后留下的也算我创建的（P-看-05）
+  const 并入段: Prisma.CustomerWhereInput[] = 并入.length ? [{ AND: [客户id集合(并入), { pool: { is: null } }] }] : [];
+  return { AND: [{ salesOwnerId: { not: me } }, { OR: [客户id集合(await 组员客户编号(defaultClient, [me])), 创建段, ...并入段] }] };
 }
 
 /** 「超过 N 天没跟进」认的天数：1–3650 的整数；别的（地址栏手改的、0、小数）当没筛 */
@@ -293,15 +292,15 @@ export async function 客户筛选条件(
   const 国家 = 企 ? 多选条件("addrCountry", sp.country) : null;
   // 客户状态只有企业版认；开关关着地址栏带了也当没带
   const 状态 = 企 ? 多选条件("custStatus", sp.custStatus) : null;
-  const 范围 = await 客户范围条件(sp.scope, userId);
+  const 全星 = sp.star === "1" && sp.pool !== "1", 范围 = await 客户范围条件(全星 ? undefined : sp.scope, userId), 带公海 = 全星 || (!!范围 && sp.scope === "due" && sp.pool !== "1"); // 只看星标（不按范围收）和「我待跟的」：公海里的也算
   // 企业版国家走 addrCountry，外贸档案那一层只剩来源
   const 档案 = 档案条件(企 ? undefined : sp.country, sp.source);
   // 客户来源只有企业版认（开关关着地址栏带了也当没带）；「未填」「触点:…」和渠道 id 三种，口径同快路径（关键词分页）
   const 来源 = 企 ? 来源筛选条件(sp.channelId) : null;
-  // 公海按业务线（1212A-64b）：公海页签（pool=1）里别线公海客户整行不出，列表、看板、导出同走这份条件。开关关着、不限线的人 = null，条件逐字不变
-  const 别线收 = sp.pool === "1" ? await 公海页签非别线条件(userId) : null;
+  // 公海按业务线（1212A-64b）：公海页签（pool=1）和只看星标（全星）里别线公海客户整行不出，列表、看板、导出同走这份条件。开关关着、不限线的人 = null，条件逐字不变
+  const 别线收 = sp.pool === "1" || 带公海 ? await 公海页签非别线条件(userId) : null;
   const 条件: Prisma.CustomerWhereInput = {
-    AND: [keyword, ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(将回公海 ? [将回公海] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : []), ...(状态 ? [状态] : []), ...(档案 ? [档案] : [])],
+    AND: [keyword, ...(await 星筛选(sp, userId)), ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(将回公海 ? [将回公海] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : []), ...(状态 ? [状态] : []), ...(档案 ? [档案] : [])],
     ...(sp.grade ? { grade: sp.grade } : {}),
     ...(sp.followStatus ? { followStatus: sp.followStatus } : {}),
     ...(sp.decisionStatus ? { decisionStatus: sp.decisionStatus } : {}),
@@ -319,7 +318,7 @@ export async function 客户筛选条件(
     ...(sp.directOf
       ? { channelId: sp.directOf, referrerCustomerId: null }
       : {}),
-    ...公海条件(sp),
+    ...(带公海 ? {} : 公海条件(sp)),
   };
   // 额外条件排在最后：SQLite 按次序判，先用便宜的（页签、负责人）把行滤少，再逐行查联系人、档案
   return 额外.length ? { AND: [条件, ...额外] } : 条件;
@@ -505,8 +504,8 @@ const 企业版才筛: readonly string[] = ["customerType", "archiveTier"];
 export async function 关键词分页(sp: 客户条件, 请求页: number, pageSize: number): Promise<{ total: number; page: number; ids: string[] } | null> {
   // 回收状态筛选只在三态开着、值认得出时才算数（关着地址栏带了 triState 照样走这条快路，11-12）
   if (sp.triState && 是三态筛选值(sp.triState) && (await 三态界面开着())) return null;
-  // 「我参与的」要按项目组员挑客户，裸 SQL 不另写一份，走老路
-  if (sp.scope === "joined" && 企业版()) return null;
+  // 「我参与的」要按项目组员挑客户、只看星标要带公海里的（客户筛选条件 的 全星），裸 SQL 不另写一份，走老路
+  if (((sp.scope === "joined" || sp.scope === "due") && 企业版()) || (sp.star === "1" && sp.pool !== "1")) return null;
   if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone) || 久未跟进天数(sp.idleDays) || sp.recycleWithin || sp.xf) return null;
   // 项目名另比同老路（客户筛选条件）：只比我能看的项目
   const kw = await 客户关键词SQL(sp.keyword, false, undefined, 项目名另比(() => 按谁算项目()));
@@ -564,17 +563,18 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
   if (来源) { 段.push(`(${来源.sql})`); 值.push(...来源.values); }
   // 「我负责的」（同 客户范围条件 的 mine）
   if (sp.scope === "mine" && 企业版()) { 段.push('c."salesOwnerId" = ?'); 值.push((await requireUser()).id); }
+  const 星 = await 星SQL(sp); 段.push(...星.段); 值.push(...星.值);
   // a 放每页条数和请求页，下面的 ? 按出现顺序绑定；页码钳在 SQL 里做（越界页回最后一页，0 条回第 1 页），和 page.tsx 原来的公式一样。
   // m 必须 MATERIALIZED：不然 SQLite 会把它内联两次，扫两遍；关键词命中一次扫完记下来，数和排序都在 m 上做
   const rows = await prisma.$queryRawUnsafe<{ total: number | bigint; id: string | null }[]>(
     `WITH a(sz, pg) AS (SELECT ?, ?),
-m AS MATERIALIZED (SELECT c.id, c."createdAt" FROM "Customer" c WHERE ${段.join(" AND ")}),
+m AS MATERIALIZED (SELECT c.id, c."createdAt"${星.列} FROM "Customer" c WHERE ${段.join(" AND ")}),
 n AS (SELECT COUNT(*) AS total FROM m)
 SELECT n.total AS total, p.id AS id FROM n LEFT JOIN (
-  SELECT id, "createdAt" FROM m ORDER BY "createdAt" DESC, id DESC
+  SELECT id, "createdAt"${星.带} FROM m ORDER BY ${星.序}"createdAt" DESC, id DESC
   LIMIT (SELECT sz FROM a) OFFSET (SELECT MAX(0, MIN(pg, (total + sz - 1) / sz) - 1) * sz FROM n, a)
-) p ON 1 ORDER BY p."createdAt" DESC, p.id DESC`,
-    pageSize, 请求页, ...值,
+) p ON 1 ORDER BY ${星.出序}p."createdAt" DESC, p.id DESC`,
+    pageSize, 请求页, ...星.列值, ...值,
   );
   const total = Number(rows[0]?.total ?? 0);
   const page = Math.min(请求页, Math.max(1, Math.ceil(total / pageSize)));

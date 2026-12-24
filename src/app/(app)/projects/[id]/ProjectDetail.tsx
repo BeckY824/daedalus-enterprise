@@ -55,7 +55,7 @@ import LeadVerifyPanel from "./LeadVerifyPanel";
 import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
-import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
+import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地回执 } from "./detail-note";
 import { useViewAs } from "@/components/ViewAsContext"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
@@ -129,7 +129,8 @@ import { 问放弃 } from "@/lib/discard-ask";
 import { 有字 } from "@/lib/form-draft"; import { useListKeep } from "@/lib/list-keep";
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
-import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words";
+import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words"; import { 滚到并闪 } from "@/lib/flash";
+import QuickDays from "@/components/QuickDays";
 
 export type 项目详情 = {
   id: string; name: string; remark: string | null; amount: number; currency: string;
@@ -772,7 +773,7 @@ export default function ProjectDetail({
   const [只看接手后, set只看接手后] = useState(false);
   /** 企业版页头具名按钮开的那个框（10-31 R6），一次只开一个 */
   const [头部框, set头部框] = useState<头部框 | null>(null);
-  const 必填草稿 = useRef<Record<string, 草稿们>>({});
+  const 必填草稿 = useRef<Record<string, 草稿们>>({}); const 补填拦关 = useRef<(() => boolean) | null>(null);
   const 当前: 位置 = { phase: p.phase, node: p.node, result: p.result };
   const 字典 = 字典of(p.企业版, p.出口叫法);
   const 节点总数 = 节点总数of(字典);
@@ -881,7 +882,7 @@ export default function ProjectDetail({
       return r.ok;
     } catch (e) {
       // 发版后老页面交的（lib/stale-deploy.ts）：换成「页面已更新，请点上方刷新」
-      报(动作出错话(e, "没改成，请稍后再试"));
+      报((await 登录失效话()) ?? 动作出错话(e, "没改成，请稍后再试"));
       return false;
     } finally {
       set忙(false);
@@ -1116,7 +1117,7 @@ export default function ProjectDetail({
       if (去 === "客户" && 客户资料格[键]) {
         const 找格 = () => document.querySelector<HTMLElement>(`.rec-rail [data-field="${客户资料格[键]}"]`);
         const 落 = (格: HTMLElement) => {
-          格.scrollIntoView({ block: "center", behavior: "smooth" });
+          滚到并闪(格);
           if (格.getAttribute("role") === "button") 格.focus({ preventScroll: true });
         };
         // 客户页项目区：资料卡就在左栏，没填的收在「展开没填的」里，先展开再找
@@ -1311,7 +1312,7 @@ export default function ProjectDetail({
         交付还差={完成到?.result && 是交付(完成到.result) ? 差 : undefined}
         忙={忙}
         on完成={(存过) => { set头部框(null); void 完成(存过); }}
-        on关={关头部框}
+        on关={关头部框} 拦关={补填拦关}
         on去={去补必填}
         读草稿={() => 必填草稿.current[p.id]}
         留草稿={(草稿) => { 必填草稿.current[p.id] = 草稿; }}
@@ -1351,7 +1352,7 @@ export default function ProjectDetail({
                   arrow={false}
                   destroyOnHidden
                   classNames={{ root: "pd-fill-pop" }}
-                  onOpenChange={(v) => {
+                  onOpenChange={(v) => { if (!v && 补填拦关.current?.()) return; // 有没存的字，点框外不收（T-1076）
                     set头部框(v ? "完成" : null);
                     // 还差必填、补填框弹出来 = 被拦一次（必填拦截记录，服务端自己再算一遍还差什么）；只留痕，不等它
                     if (v && p.企业版 && p.必填?.还差?.length) void 记完成节点被拦(p.id); else if (v && p.财务等待 && 完成到 && !(完成到.result && 差.length)) 静默问财务(p.id, 完成到, () => router.refresh());
@@ -2212,7 +2213,7 @@ export default function ProjectDetail({
     set搜("");
     set沟通开(true);
     // 等沟通块摊开、行挂上再滚过去
-    setTimeout(() => document.getElementById(`follow-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
+    setTimeout(() => 滚到并闪(document.getElementById(`follow-${id}`)), 0);
   };
   const 附件卡 = p.项目附件 && (
     <ProjectAttachmentsCard key={p.id} projectId={p.id} 起始个数={p.项目附件} 只读={p.项目附件.只读} 沟通们={沟通附件们} 去看={去看沟通} 凭证={p.凭证卡} 回款们={p.回款们} />
@@ -3285,12 +3286,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
             disabledDate={(x) => x.isBefore(dayjs(), "day")}
             onChange={(v) => set下一步时间(v ? v.format("YYYY-MM-DD HH:mm") : null)}
           />
-          <Space size={4} wrap style={{ marginTop: 6 }}>
-            {([["明天", 1], ["3 天后", 3], ["1 周后", 7]] as const).map(([名, 天]) => {
-              const 日 = 几天后默认钟点(天);
-              return <Button key={名} size="small" type={下一步时间 === 日 ? "primary" : "default"} ghost={下一步时间 === 日} aria-pressed={下一步时间 === 日} onClick={() => set下一步时间(日)}>{名}</Button>;
-            })}
-          </Space>
+          <div style={{ marginTop: 6 }}><QuickDays 选中={(天) => 下一步时间 === 几天后默认钟点(天)} 点={(天) => set下一步时间(几天后默认钟点(天))} /></div>
           {错行("下一步时间")}
           {!p.要下一步 && <div className="fm-help">可不填</div>}
           {预演 ? (

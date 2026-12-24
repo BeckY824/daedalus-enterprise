@@ -36,14 +36,13 @@ export function 时段smart(始: string | null | undefined, 终: string | null |
 /**
  * 复盘「任务」页签的到期写法（overview/BoardTodos.tsx 表格「到期」列和看板卡，设计语言 R-B，11-22 总控定）：同首页待办，带钟点的 smartTime（「3 天前 15:00」「11 月 25 日 09:30」，今天 / 明天本来带钟点）。
  * 补不补钟点和提醒同一套口径（lib/reminders.ts 定了时刻）：新记录看明确钟点；旧数据明确钟点是 null，零点当只定了日子，不写没人定过的「00:00」。
- * 跨年的 smartTime 写成「2025 年 10 月 26 日 09:30」（约 165px），表格「到期」列放不下、伸进「内容」列（R-B 审查 11-22），
- * 跨年改写短的「2025-10-26 09:30」（同悬停全时间的写法），到期列放到 148。
+ * 跨年照样是 smartTime 那一种「2025 年 10 月 26 日 09:30」（U318：同页日期一种写法，不再另写 2025-10-26）；
+ * 它约 165px，表格里有跨年的行时「到期」列放到 184（R-B 审查 11-22 的压列问题靠列宽解决）。
  * 没定钟点的，smartTime 的「今天 / 明天 HH:mm」也去掉钟点，只写「今天」「明天」（3703 实操：只定了日子的跟进计划写成「明天 00:00」）
  */
 export const 到期字 = (t: string, 明确钟点: boolean | null) => {
   const 钟点 = 定了时刻(new Date(t), 明确钟点);
   const s = smartTime(t);
-  if (s.includes("年")) return dayjs(t).format(钟点 ? "YYYY-MM-DD HH:mm" : "YYYY-MM-DD");
   return 钟点 ? 带钟点smart(t) : s.replace(/ \d{2}:\d{2}$/, "");
 };
 
