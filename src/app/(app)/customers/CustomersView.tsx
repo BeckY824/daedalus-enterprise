@@ -80,7 +80,7 @@ import dynamic from "next/dynamic";
 import type { 建档数据 } from "../projects/new/ProjectWizard";
 import type { 批量客户预看, 批量客户自动分配行 } from "../leads/assign-actions";
 import type { 自动结果 } from "./TransferDialog";
-import { useViewAs } from "@/components/ViewAsContext"; import { 星列, 下一步列, 只看星标钮, 没星标话, type 切星 } from "./CustomerStarColumn"; import type { 存下一步时间 } from "@/components/NextStepTimeButton";
+import { useViewAs } from "@/components/ViewAsContext"; import { 星列, 下一步列, 下一步附, 只看星标钮, 没星标话, type 切星 } from "./CustomerStarColumn"; import type { 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 归档档位们 } from "@/lib/enterprise/archive-tier";
 import { 三态筛选值们, 三态标字, 三态标说明, 三态显示名, 进公海理由显示, type 三态标 } from "@/lib/enterprise/tri-state-label";
@@ -1592,7 +1592,7 @@ export default function CustomersView({
         页="customers"
         // 手机宽（≤767）一行一张轻卡片（P3-4）：客户名、当前节点胶囊、负责人、最近跟进
         // 胶囊 = 电脑表格里「当前节点」那一列（projectNode，按项目才有）；没这列（非项目模式）才退回客户状态 / 跟进状态
-        手机卡={{ 前: "star", 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action",
+        手机卡={{ 前: "star", 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action", 附: 下一步附(filters.star === "1" && !!项目概况),
           批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick /><PickedReport ids={selected} 报={set勾选的} />{批量转让钮(selected, 清空, 选中行, true)}</> : undefined }}
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原

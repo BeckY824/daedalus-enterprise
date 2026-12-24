@@ -21,7 +21,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import DataList from '@/components/DataList';
     import {切换视图Provider} from '@/components/ViewAsContext';
-    import {星列,下一步列,只看星标钮,没星标话} from '@/app/(app)/customers/CustomerStarColumn';
+    import {星列,下一步列,下一步附,只看星标钮,没星标话} from '@/app/(app)/customers/CustomerStarColumn';
     const 行=[
       {id:'a',name:'示例客户甲',星:false,下一步:{projectId:'p1',at:null,墙钟:null,能改:true}},
       {id:'b',name:'示例客户乙',星:true,下一步:null},
@@ -31,7 +31,7 @@ beforeAll(async () => {
     window.__画=(视图)=>createRoot(document.getElementById('root')).render(<App><切换视图Provider value={视图}>
       <只看星标钮 开={false} 换={(v)=>{window.__只看=v}}/>
       <DataList 页="m-star" 列={[星列({切,排前:false,换排:(v)=>{window.__排=v}}),{title:'客户',key:'name',dataIndex:'name',width:200,常驻:true,fixed:'left',render:(v,r)=><a href={'/customers/'+r.id}>{v}</a>},...下一步列(true,存)]}
-        行={行} 空库={false} 空态={{title:'空'}} 行链接={(r)=>'/customers/'+r.id} 手机卡={{前:'star',名:'name'}}/>
+        行={行} 空库={false} 空态={{title:'空'}} 行链接={(r)=>'/customers/'+r.id} 手机卡={{前:'star',名:'name',附:下一步附(true)}}/>
       <没星标话 名="客户" keyword=""/>
     </切换视图Provider></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
@@ -90,6 +90,18 @@ it("390 宽：卡片上点星不进客户页，触控区 44；点卡别处照旧
     await 星.click();
     await 放(page);
     expect(await 读(page, "__调")).toEqual([["a", true]]);
+    expect(await 读(page, "__pushed")).toBeUndefined();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("390 宽：只看星标时卡片显示下一步时间，点它改时间、不进客户页", async () => {
+  const { page, errors } = await 开(390);
+  try {
+    const 钮 = page.locator(".dl-card[data-row-key=a]").getByRole("button", { name: "改下一步时间" });
+    expect(await 钮.innerText()).toBe("没排下一步");
+    await 钮.click();
+    await page.locator(".ant-picker-dropdown").waitFor();
     expect(await 读(page, "__pushed")).toBeUndefined();
     expect(errors).toEqual([]);
   } finally { await page.close(); }

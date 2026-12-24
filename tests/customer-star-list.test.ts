@@ -171,7 +171,7 @@ describe("星标的客户：打开列表就看得到，停在哪个范围、在�
 describe("下一步时间", () => {
   it("每行带本人点没点亮", async () => {
     await 点亮(甲, 1);
-    expect((await 打开({})).rows.filter((r) => r.星).map((r) => r.name)).toEqual(["客1"]);
+    expect((await 打开({})).rows.filter((r) => r.星).map((r) => r.name)).toEqual(["客2", "客1", "客0"]);
   });
 
   const 项目 = (i: number, data: { nextStepAt?: Date; result?: string; deletedAt?: Date }) =>

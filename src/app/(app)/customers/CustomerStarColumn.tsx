@@ -44,6 +44,9 @@ export function 下一步列<T extends 行>(开: boolean, 存?: 存下一步时�
   }];
 }
 
+/** 手机卡片多出的那一行，和表格那一列同一个开关、同一个格 */
+export const 下一步附 = (开: boolean) => (开 ? [{ 标: "下一步", 格: "starNextStep" }] : []);
+
 export function 只看星标钮({ 开, 换 }: { 开: boolean; 换: (开: boolean) => void }) {
   return (
     <Button className={`cust-star-only${开 ? " on" : ""}`} aria-pressed={开} icon={开 ? <StarFilled /> : <StarOutlined />} onClick={() => 换(!开)}>
