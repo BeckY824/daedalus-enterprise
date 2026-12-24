@@ -149,6 +149,11 @@ it("1366×900（T-1098）：底表默认露出商机、成交、投入产出比�
     // 夹具里没有外壳顶栏（约 56）：前两行按 900 - 56 算，第三行在 900 内
     expect(量.第二行底).toBeLessThanOrEqual(844);
     expect(量.第三行底).toBeLessThanOrEqual(900);
+    // 看板第三排默认收成卡头一行，点「展开」照看
+    const 榜卡 = page.locator(".chan-dash-cell").filter({ hasText: "线索 TOP5" });
+    expect(await page.getByTestId("chan-dash-top").isVisible()).toBe(false);
+    await 榜卡.locator(".chan-fold").click();
+    expect(await page.getByTestId("chan-dash-top").isVisible()).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
