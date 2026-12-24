@@ -1,6 +1,6 @@
 /**
  * 撤回后再恢复：写回之前查号有没有被别家占着（号码全公司唯一 P-全局-09，T-0982）。电话、邮箱、微信、客户行的 WhatsApp 都查，自己这家占着的不算。
- * 被占的那格不写回并写明；导入记录、对照行跟着实写的记，对照行指纹打「有格没写」标记，号让出来后再导能补上
+ * 被占的那格不写回并写明（客户行的邮箱例外：照写回，只写明和谁相同）；导入记录、对照行跟着实写的记，对照行指纹打「有格没写」标记，号让出来后再导能补上
  */
 import type { Prisma } from "@/generated/prisma";
 import { 记号码, 跨类键, type 验好的号 } from "../enterprise/contact-dedupe";
@@ -83,8 +83,15 @@ export async function 恢复拦号(tx: Tx, 查: 号查 | undefined, e: string, c
       if (格 in 对照值) 对照值[格] = 号;
       清过 = true;
     }
-    if (!占着的(查.表, 号, customerId).length) {
+    const 别家 = 占着的(查.表, 号, customerId);
+    if (!别家.length) {
       占上(查.表, [号], customerId);
+      continue;
+    }
+    // 客户行的邮箱本来就允许两家共用（正常导入照写）：恢复照原样写回，只写明
+    if (e === "customer" && 格 === "email") {
+      const c = await tx.customer.findUnique({ where: { id: 别家[0] }, select: 显名列 });
+      查.话.push(`邮箱「${号}」和「${c ? 客户显名(c) : 别家[0]}」同一个邮箱`);
       continue;
     }
     有 = true;

@@ -264,19 +264,59 @@ describe("客户行自己的微信：老快照、老冲突先清洗", () => {
 describe("客户行三格查占用（T-1060）", () => {
   const 三格 = { email: "a@example.com", wechat: "wx_old1", whatsapp: "8613800000155" };
 
-  it.each([true, false])("恢复建回，别家占着 = %s：占着的留空写明，没占的照写回", async (占) => {
+  it.each([true, false])("恢复建回，别家占着 = %s：微信、WhatsApp 占着的留空写明、邮箱照写回，没占的照写回", async (占) => {
     const { 批次Id } = await 导微客(带微);
     await 撤回一批(批次Id, 我);
     await 改客快照(批次Id, (d) => Object.assign(d.extra, 三格));
+    // 邮箱占着也照写回，导入记录里要有同一个值，再撤才认得是这批写的
+    if (占) for (const x of await prisma.entImportRow.findMany({ where: { batchId: 批次Id, entity: "customer" } })) await prisma.entImportRow.update({ where: { id: x.id }, data: { written: JSON.stringify({ ...JSON.parse(x.written), email: 三格.email }) } });
     await 导微客(乙);
     if (占) await 写档("示例乙", 三格);
     const r = await 恢复一批(批次Id, 我);
-    expect(await 档("示例甲")).toMatchObject(占 ? { email: null, wechat: null, whatsapp: null } : 三格);
+    expect(await 档("示例甲")).toMatchObject(占 ? { email: 三格.email, wechat: null, whatsapp: null } : 三格);
     const 话 = r.留下.map((x) => x.原因).join();
     for (const v of Object.values(三格)) expect(话.includes(v)).toBe(占);
     if (占) expect((await 上次写("C1")).wechat).toBeNull();
     // 没占那组的值是往快照里塞的、导入记录里没有，再撤本来就会说改过
     if (占) expect((await 撤回一批(批次Id, 我)).留下.map((x) => x.原因).join()).not.toContain("又改过");
+  });
+
+  const 邮头 = ["记录ID", "客户全称", "手机号码", "邮箱", "备注"];
+  async function 导邮客(...行: string[][]) {
+    const 表: 读出的表 = { 名: "customer.xlsx", 实体: "customer", 表头: 邮头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] };
+    const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [表], 建议器: null });
+    await 定这批业务线(批次Id, "外贸");
+    await 写一批(批次Id, 我);
+    return 批次Id;
+  }
+  const 邮 = "a@example.com";
+  const 记的邮箱 = async (批次Id: string) => JSON.parse((await prisma.entImportRow.findFirstOrThrow({ where: { batchId: 批次Id, externalId: "C1", entity: "customer" } })).written).email;
+
+  it("两家共用邮箱：撤回再恢复两家都还在、写明同一个邮箱；再撤、再恢复也干净", async () => {
+    const 批次Id = await 导邮客(["C1", "示例甲", "13800000101", 邮, ""], ["C2", "示例乙", "13800000102", 邮, ""]);
+    expect([(await 档("示例甲"))?.email, (await 档("示例乙"))?.email]).toEqual([邮, 邮]);
+    await 撤回一批(批次Id, 我);
+    for (let i = 0; i < 2; i++) {
+      const r = await 恢复一批(批次Id, 我);
+      expect([(await 档("示例甲"))?.email, (await 档("示例乙"))?.email]).toEqual([邮, 邮]);
+      expect(r.留下.map((x) => x.原因).join()).toMatch(/邮箱「a@example\.com」和「示例[甲乙]」同一个邮箱/);
+      expect(await 记的邮箱(批次Id)).toBe(邮);
+      expect((await 上次写("C1")).email).toBe(邮);
+      expect((await 撤回一批(批次Id, 我)).留下).toEqual([]);
+    }
+  });
+
+  it("恢复改回：导入改过的邮箱和别家相同，照写回并写明", async () => {
+    await 导邮客(["C1", "示例甲", "13800000101", "", ""]);
+    const 批次Id = await 导邮客(["C1", "示例甲", "13800000101", 邮, ""]);
+    await 撤回一批(批次Id, 我);
+    await 导邮客(["C2", "示例乙", "13800000102", 邮, ""]);
+    const r = await 恢复一批(批次Id, 我);
+    expect((await 档("示例甲"))?.email).toBe(邮);
+    expect(r.留下.map((x) => x.原因).join()).toContain("和「示例乙」同一个邮箱");
+    expect(await 记的邮箱(批次Id)).toBe(邮);
+    expect((await 上次写("C1")).email).toBe(邮);
+    expect((await 撤回一批(批次Id, 我)).留下).toEqual([]);
   });
 
   it("恢复改回：导入改过的微信被别家占着，那格不改、写明", async () => {
