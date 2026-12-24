@@ -56,6 +56,8 @@
 :root:root:root .rec-page .rec-field-k { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-info-row { min-height: 32px; padding-block: 4px; column-gap: 8px; }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-info-k { flex-basis: 68px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* E-1601：「预计成交金额」「预计成交日期」六个字要摆全，截成「预计成交…」就分不出哪个是金额；总览卡整列一起放宽，值对齐 */
+:root:root:root :is(.rec-page, .proj-wrap) :is(.proj-amount-card .proj-info-k, .proj-info-k.is-full) { flex-basis: 6em; }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-profile-row { grid-template-columns: 68px minmax(0, 1fr); column-gap: 8px; }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-profile-key { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 8 右栏多行字段改的时候（需求描述、痛点、备注）：标签一行、框占满卡宽 */

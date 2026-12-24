@@ -29,7 +29,7 @@ const 项目列: 列项[] = [
   { 键: "logisticsStatus", 名: "物流状态" },
   { 键: "trackingNo", 名: "物流单号" },
   { 键: "replyAt", 名: "指定回复" },
-  { 键: "expectedDealAt", 名: "预计成交" },
+  { 键: "expectedDealAt", 名: "预计成交日期" },
   { 键: "age", 名: "已立项" },
   { 键: "source", 名: "渠道" },
   { 键: "createdAt", 名: "创建时间" },

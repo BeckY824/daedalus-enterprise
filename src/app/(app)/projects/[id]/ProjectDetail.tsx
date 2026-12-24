@@ -565,7 +565,7 @@ function 格标签({ 名, 必填, 标 }: { 名: string; 必填?: boolean; 标?: 
   return <div className={标 ? "fm-label draft-tag-item" : "fm-label"}>{必填 && <span className="fm-req" aria-hidden>*</span>}{名}{标}</div>;
 }
 /** 必填键 → 右栏就地改那一格的名字（ProjectInlineField 名），一样的不列 */
-const 右栏格名: Record<string, string> = { 项目级别: "级别", 主联系人: "联系人", 合同已生效: "合同状态", 已备货: "备货状态", 已签收: "物流状态", 预计成交日期: "预计成交", 项目所在地: "区域" };
+const 右栏格名: Record<string, string> = { 项目级别: "级别", 主联系人: "联系人", 合同已生效: "合同状态", 已备货: "备货状态", 已签收: "物流状态", 项目所在地: "区域" };
 /** 缺项小块点「去客户」的几项落在客户资料哪一格（customers/[id] RecordView 的 data-field / #field-xxx） */
 const 客户资料格: Record<string, string> = { 国家: "addrCountry", 客户等级: "level", 来源: "source", 联系方式: "numbers", ...客户格 };
 /** 企业版「来源」缺项的就地说法：客户页上没有来源那一格，渠道 / 渠道触点是建客户时选的（CustomerForm 企业来源必填） */
@@ -1529,7 +1529,7 @@ export default function ProjectDetail({
   const 卡内包 = 嵌入 ? 只显已填 : Fragment;
   // 项目金额总览卡（1217A-179）：「财务管理」开着才摆，把金额行收到一张卡里；关着时这些行还在原位置（行函数两边共用，逻辑在 ProjectAmountCard.tsx）
   const 卡开 = 摆金额总览卡(p);
-  const 金额格 = { p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认, 忙, 问已开票, 全见入口: !!嵌入 && !嵌入.进程变更卡, 折钱, 钱展开, set钱展开, 结算请求 };
+  const 金额格 = { p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认, 忙, 问已开票, 全见入口: !!嵌入 && !嵌入.进程变更卡, 折钱: 折钱 && !卡开, 钱展开, set钱展开, 结算请求 };
   const 金额核实行 = !p.钱不给 && p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
     <div {...资料行()} data-testid="proj-amount-pending">
       <span {...键}>金额核实</span>
@@ -1543,6 +1543,8 @@ export default function ProjectDetail({
       )}
     </div>
   );
+  // E-1601：财务管理开着，金额是「项目资料」下面单独一张卡；没开还是原来夹在资料里的那几行
+  const 金额总览 = 卡开 ? <ProjectAmountCard c={金额格} 预计后={金额核实行} /> : null;
   const 项目卡 = (
     <Card
       // 设计语言 D5 · M10：行距 34、悬停整行浅底 + 行尾铅笔、改的时候标签顶对齐、卡头图标点击区 28 / 44（globals.css .proj-info）
@@ -1646,7 +1648,7 @@ export default function ProjectDetail({
           />
         </div>
       )}
-      {卡开 ? <ProjectAmountCard c={金额格} 预计后={金额核实行} /> : <>{预计成交行(金额格)}{金额核实行}</>}
+      {!卡开 && <>{预计成交行(金额格)}{金额核实行}</>}
       {p.企业版 && p.成交钱 && (
         <>
           {!卡开 && 钱组行(金额格)}
@@ -1701,15 +1703,15 @@ export default function ProjectDetail({
       {!卡开 && 已开票行(金额格)}
       {p.企业版 && (
         <div {...资料行()}>
-          <span {...键}>预计成交</span>
+          <span className="proj-info-k is-full">预计成交日期</span>
           <ProjectInlineField<string | null>
-            名="预计成交"
+            名="预计成交日期"
             值={p.expectedDealAt ?? null}
             能改={字段能改("预计签约")}
             显示={(v) => (有值(v) ? v : (p.必填?.还差.includes("预计成交日期") ? 占位确认("预计成交日期") : 待填("预计成交日期")))}
             存={(v) => 存项目项({ expectedDealAt: v })}
             编辑器={({ 草稿, 提交, 忙 }) => (
-              <DatePicker aria-label="预计成交" autoFocus disabled={忙} style={{ width: "100%" }} value={草稿 ? dayjs(草稿) : null} onChange={(d) => 提交(d ? d.format("YYYY-MM-DD") : null)} />
+              <DatePicker aria-label="预计成交日期" autoFocus disabled={忙} style={{ width: "100%" }} value={草稿 ? dayjs(草稿) : null} onChange={(d) => 提交(d ? d.format("YYYY-MM-DD") : null)} />
             )}
           />
         </div>
@@ -2572,6 +2574,7 @@ export default function ProjectDetail({
           <卡名Provider value={项目卡名}>
             <aside className="cd-side" aria-label="项目资料">
               {折("项目资料", 项目卡)}
+              {折("项目金额总览", 金额总览)}
               {折("项目画像", 画像卡, 画像落点)}
               {折("项目附件", 附件卡, "project-attachments-fold")}
               {折(卡名("合同"), 合同卡, 合同卡落点)}
@@ -2633,6 +2636,7 @@ export default function ProjectDetail({
             </div>
             <aside className="proj-side" aria-label="项目资料">
               {折("项目", 项目卡)}
+              {折("项目金额总览", 金额总览)}
               {折("项目画像", 画像卡, 画像落点)}
               {p.关联 && 折("关联客户", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={摆编辑} 只="客户" />)}
               {p.关联 && 折("关联联系人", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={摆编辑} 只="联系人" />)}

@@ -336,6 +336,67 @@ describe("项目金额总览卡", () => {
   }, 120_000);
 });
 
+/* E-1601 第 4 条：总览是「项目资料」下面单独一张卡，不夹在资料里；没填的收起 */
+describe("总览单独成卡（E-1601）", () => {
+  const 题 = (page: 页) => page.locator(".proj-side > .proj-fold > .ant-card > .ant-card-head .ant-card-head-title").allInnerTexts();
+  const 空钱 = { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: null, otherFee: null };
+  it("紧跟在项目卡后面、自己能收起；金额格只在新卡里，合同状态和预计成交日期留在项目卡；关着没有这张卡", async () => {
+    const { page, errors } = await open();
+    try {
+      const 新字段 = { 项目新字段: { contractStatus: null, painPoints: null } };
+      await 摆(page, { ...角色们.总管理.数据, ...新字段 });
+      const 卡 = page.getByTestId("proj-amount-card");
+      await 卡.waitFor();
+      expect((await 题(page)).slice(0, 2)).toEqual(["项目", "项目金额总览"]);
+      const 键们 = (c: import("playwright").Locator) => c.locator(".proj-info-k").allTextContents();
+      const 项目卡 = page.locator(".proj-side > .proj-fold").first();
+      const 资料 = await 键们(项目卡), 总览 = await 键们(卡);
+      for (const k of ["合同状态", "预计成交日期", "需求描述"]) { expect(资料, k).toContain(k); expect(总览, k).not.toContain(k); }
+      for (const k of ["提成总额", "预计成交金额", "定金金额", "合同金额", "签约日期", "可开票金额", "已开票", "当前回款"]) { expect(总览, k).toContain(k); expect(资料, k).not.toContain(k); }
+      await page.getByRole("button", { name: "收起项目金额总览" }).click();
+      await page.getByRole("button", { name: "展开项目金额总览" }).waitFor();
+      await 摆(page, { ...去结算(角色们.总管理.数据), ...新字段 });
+      expect(await 题(page)).not.toContain("项目金额总览");
+      await 摆(page, 角色们.创建人只读.数据, false);
+      expect(await 题(page)).not.toContain("项目金额总览");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+  it("空值收进「展开没填的 N 项」，没有「合同与财务」折叠行；提成没算出来不摆「提成卡」；展开后写「—」、能改", async () => {
+    const { page, errors } = await open();
+    try {
+      await 摆(page, { ...角色们.总管理.数据, amount: 0, phase: "商机", node: "方案报价", 成交钱: 空钱, 回款们: [], 提成: { ...提成基, 预估: null }, 结算: { ...结算基, 订单: false, 可开票金额: null } });
+      const 卡 = page.getByTestId("proj-amount-card");
+      const 更多 = page.getByTestId("proj-amount-more");
+      await 更多.waitFor();
+      expect(await page.getByTestId("proj-money-fold").count()).toBe(0);
+      expect(await page.getByTestId("proj-commission-jump").count()).toBe(0);
+      const 定金 = 卡.locator('[data-empty="定金金额"]');
+      expect(await 定金.isVisible()).toBe(false);
+      expect(await 卡.locator('[data-empty="提成总额"]').isVisible()).toBe(false);
+      await 更多.click();
+      expect((await 定金.innerText()).trim()).toBe("—");
+      expect(await 卡.locator('[data-empty="提成总额"]').isVisible()).toBe(true);
+      await 卡.getByRole("button", { name: "改定金金额" }).click();
+      await 卡.getByLabel("定金金额").first().waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+  it("「预计成交金额」「预计成交日期」两个名字在 1366、390 宽都摆全，不截成「预计成交…」", async () => {
+    for (const 宽 of [1366, 390]) {
+      const { page, errors } = await open(宽);
+      try {
+        await 摆(page, 角色们.总管理.数据);
+        await page.getByTestId("proj-amount-card").waitFor();
+        const 量 = await page.locator(".proj-side .proj-info-k").evaluateAll((es) => es.filter((e) => /^预计成交/.test(e.textContent ?? "")).map((e) => ({ 字: e.textContent, 截: e.scrollWidth > e.clientWidth })));
+        expect(量, String(宽)).toEqual(expect.arrayContaining([{ 字: "预计成交金额", 截: false }, { 字: "预计成交日期", 截: false }]));
+        expect(量.length).toBe(2);
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }
+  }, 120_000);
+});
+
 /* 1217A-211：「财务管理」关着，可开票金额由服务端算好给（成交钱.关着可开票），界面只摆；金额、币种、悬停文字和 196 之前页面自己算的那份一字不差 */
 const 底子 = { contractAmount: 80000 as number | null, contractCurrency: "CNY", currency: "CNY", brokerFee: 1000, otherFee: null as number | null, invoiceAmountOverride: null as number | null };
 const 关着数据 = (x: Partial<typeof 底子>) => { const 行 = { ...底子, ...x }; return { ...去结算(角色们.财务名单.数据), 可开票手改: 行.invoiceAmountOverride, 成交钱: { ...成交钱, contractAmount: 行.contractAmount, brokerFee: 行.brokerFee, otherFee: 行.otherFee, 关着可开票: 关着可开票格of(行, undefined) } }; };
@@ -359,7 +420,7 @@ const GOLDEN: string[] = [
   "当前回款｜当前回款 ¥ 50,000｜",
   "需求描述｜需求描述 —｜",
   "已开票｜已开票 未开票｜未开票",
-  "预计成交｜预计成交 2000-12-01｜",
+  "预计成交日期｜预计成交日期 2000-12-01｜",
   "已立项｜已立项 28 天｜",
   "项目来源｜项目来源 —｜",
   `区域｜区域 深圳市${"市".repeat(30)} · 广东省 南山区 科技园${串}｜`,

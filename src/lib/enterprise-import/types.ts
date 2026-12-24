@@ -110,7 +110,7 @@ export const 字段中文: Record<string, string> = {
   amount: "金额",
   stage: "阶段",
   probability: "赢率",
-  expectedDealAt: "预计成交",
+  expectedDealAt: "预计成交日期",
   closedAt: "成交 / 输单日期",
   opportunityRef: "所属商机 ID",
   opportunityName: "所属商机名称",
