@@ -17,7 +17,7 @@ import { 可标已开票键, 读组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 改价记录们 } from "@/lib/project/finance-board/price-read";
-import { 存附件, 列附件, 附件个数, 项目分类附件数 } from "@/lib/attachments";
+import { 存附件, 列附件, 附件个数, 项目分类附件数, 清孤儿 } from "@/lib/attachments";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { GET, DELETE } from "@/app/api/attachments/[id]/route";
 import { 记启用时间 } from "@/lib/project/finance-board/settings";
@@ -99,14 +99,38 @@ describe("改价记录和同意截图谁能看", () => {
     });
   });
 
-  it("开关关着：改价记录不给，附件照旧", async () => {
-    await 开(true, false);
-    expect(await 以(销售, async () => 改价记录们(项目id, 销售, await 组织now()))).toBeNull();
-    expect((await 打开(销管, 图id)).status).toBe(200);
-    await 以(销售, async () => {
-      expect((await 列附件(prisma, { projectId: 项目id })).length).toBe(2);
-      expect((await 项目分类附件数(prisma, 项目id)).其它).toBe(2);
-    });
+  it("开过又关掉：同意截图照样看不到，别的附件照旧", async () => {
+    for (const 财务管理 of [true, false]) {
+      await 开(财务管理, false);
+      expect(await 以(销售, async () => 改价记录们(项目id, 销售, await 组织now()))).toBeNull();
+      for (const u of [销管, 条线, 销售, 管]) {
+        expect((await 打开(u, 图id)).status, u.name).toBe(404);
+        expect((await 打开(u, 普通id)).status, u.name).toBe(200);
+      }
+      expect((await 以(销管, () => DELETE(new Request("http://x/a", { method: "DELETE" }), 请求(图id)))).status).toBe(404);
+      await 以(销售, async () => {
+        expect((await 列附件(prisma, { projectId: 项目id })).map((a) => a.id)).toEqual([普通id]);
+        expect((await 项目分类附件数(prisma, 项目id)).其它).toBe(1);
+      });
+    }
+    expect(await prisma.attachment.count({ where: { id: 图id } })).toBe(1);
+  });
+});
+
+describe("批次附件不当孤儿", () => {
+  it("批次还在（含作废）就留，批次没了满一天才清", async () => {
+    const s = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", batchNo: "B2", currency: "CNY", createdById: 财务.id } });
+    const { id } = await 存附件(prisma, { 挂在: { projectId: 项目id }, name: "编造结算单.png", mime: "image/png", 字节: new Uint8Array([1, 2, 3]), userId: 财务.id });
+    await prisma.attachment.update({ where: { id }, data: { projectId: null, settleId: s.id } });
+    const 天 = 86_400_000;
+    const 清 = (at: number) => 清孤儿(prisma, undefined, at, true);
+    expect((await 清(T0)).删行).toBe(0);
+    await prisma.entPlatformSettle.update({ where: { id: s.id }, data: { voidedAt: new Date(T0) } });
+    expect((await 清(T0 + 2 * 天)).删行).toBe(0);
+    await prisma.entPlatformSettle.delete({ where: { id: s.id } });
+    expect((await 清(T0 + 3 * 天)).删行).toBe(0);
+    expect((await 清(T0 + 5 * 天)).删行).toBe(1);
+    expect(await prisma.attachment.count({ where: { id } })).toBe(0);
   });
 });
 
