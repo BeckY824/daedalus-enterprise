@@ -11,7 +11,7 @@ import { 补全动作桩 } from "./helpers/action-stubs";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
-import { 打包 as 套件打包, 开页 } from "./settings-ui-kit";
+import { 打包 as 套件打包, 开页, 动作桩插件 } from "./settings-ui-kit";
 
 let browser: Browser, bundle: string, 成员包: string;
 const plugin: Plugin = { name: "org-rules-first", setup(b) {
@@ -37,7 +37,7 @@ beforeAll(async () => {
     window.__render=({能改})=>root.render(<App><OrgTab value={{
       部门:[],成员:[人('a','某某超长名字的业务员'.repeat(3),'sales_mgr'),人('b','小王','sales')],能改,是老板:能改,
       规则开着:{按组织看客户:false,线索分配:true,字段权限:false,市场复核:true,超时自动转:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:[]}}/></App>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin, 动作桩插件], logLevel: "silent" })).outputFiles[0].text;
   // 单 3 起成员在「成员与部门」的表 + 抽屉里改，那一例用设置页共用套件（动作自动换假的）打 MembersTab + OrgTab
   成员包 = await 套件打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
