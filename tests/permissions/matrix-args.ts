@@ -96,6 +96,11 @@ export const 入参表: Record<string, 入参条目> = {
   [`${R}加关联客户Action`]: [项, 关联客户夹具.加, []],
   [`${R}解除关联客户Action`]: [项, 关联客户夹具.解],
   [`${C}deleteCustomers`]: [[客]],
+  // 删除申请（T-1025）：开关默认关、矩阵里没有申请行，各角色回业务拒绝话；同意 / 拒绝只给系统管理员
+  ["动作 app/(app)/delete-requests/actions.ts#申请删除"]: ["customer", [客], "测试客户重复建了两次需要删掉一个"],
+  ["动作 app/(app)/delete-requests/actions.ts#撤回我的删除申请"]: ["没有这条"],
+  ["动作 app/(app)/delete-requests/actions.ts#同意删除"]: [["没有这条"]],
+  ["动作 app/(app)/delete-requests/actions.ts#拒绝删除"]: [["没有这条"], "测试拒绝"],
   [`${C}patchCustomer`]: [客, "name", "测试改名"],
   [`${C}patchCustomerRegion`]: [客, { province: "测试省" }],
   // 确认交接只登记申请移交这一组：离职交接那两笔接手人（销售）真放行后进「离职确认」事务，测试库单连接下事务内读库卡到 30 秒回滚，5 秒超时；权限门（只有接手人）两种交接是同一句，不另补

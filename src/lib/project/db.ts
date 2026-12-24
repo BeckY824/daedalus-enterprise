@@ -47,6 +47,7 @@ import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 软删一条 } from "@/lib/enterprise/soft-delete";
+import { 核直接删, 直接删门槛, 直接删登记, type 作废行 } from "@/lib/enterprise/delete-request-core";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 规则开着 } from "@/lib/enterprise/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
@@ -619,38 +620,59 @@ export async function 勾交付(me: 谁, projectId: string, 项: 交付项, 勾:
 /** 企业版（V3.5.1）：项目负责人本人或系统管理员能删（进回收站）；别人不再跟进就终止进程 */
 export const 项目不能删提示 = "只有项目负责人本人或系统管理员能删除；不再跟进请终止进程";
 
+type 删项目行 = { id: string; name: string; customerId: string; ownerId: string; pooledAt: Date | null; awaitAssignAt: Date | null };
+
+/** 企业版删项目的拦法（待分配、交接中、验证中、最后一个项目）；不拦 null。按谁判 = 待分配占位认谁：直接删是动手的人，删除申请是申请人 */
+export async function 项目删除拦(tx: Prisma.TransactionClient, p: 删项目行, 按谁判: 谁): Promise<string | null> {
+  // 待分配期间占着负责人一格的建的人不能删（P-转-21、X-68）；系统管理员照删
+  if (待分配占位(按谁判, p)) return 待分配不能动;
+  // 状态拦（X-74、P-删-10）：交接中客户的项目、验证中的线索不能删；客户只剩这一个项目不能单删（M-公海-14 不再有零项目客户）
+  if ((await 看全部(() => 交接中的客户([p.customerId], tx))).size) return "这个项目的客户正在转让交接中，先撤回交接或等接手人确认再删";
+  const 验 = await 看全部(() => tx.entLeadVerify.findUnique({ where: { projectId: p.id }, select: { pending: true } }));
+  if (验?.pending) return `这条线索在验证中（等${步叫法[验.pending] ?? 验.pending}），不能删；验证走完再删`;
+  if (!(await 看全部(() => tx.project.count({ where: { customerId: p.customerId, id: { not: p.id } } })))) return "这是客户名下最后一个项目，不能单删；要删就删客户";
+  return null;
+}
+
+/** 在 tx 里把一个项目放进回收站（拦法、权限调用方先查过）；回 false = 已经不在了。提交后调用方要 忘掉企业版范围 */
+export async function 删项目内(tx: Prisma.TransactionClient, 操作人: 谁, 状态开: Awaited<ReturnType<typeof 客户状态自动>>, p: { id: string; customerId: string }, 时刻 = new Date()): Promise<boolean> {
+  if (!(await 软删一条(tx, "Project", p.id, 时刻))) return false;
+  // 进回收站：判 MQL 不合格自动建、没完成的培育计划一起撤（E-396；从回收站恢复项目不重建）
+  await 项目们撤培育计划(tx, 操作人, [p.id]);
+  // 录音点评（PR6）：进回收站的项目上没发出的录音一起放弃（文件、通知清理一轮接着做）
+  await 放弃没发出的录音(tx, [p.id]);
+  // 进了回收站的项目不算进客户状态
+  await 跟着项目重算(tx, 状态开, [p.customerId]);
+  await 项目变了(tx, [p.customerId]); // 1213A-B4：项目删了，客户分配方式按剩下的项目重算（剩下没有有值的 = 保持原值）
+  return true;
+}
+
 /**
  * 删项目：负责人、老板、主管。节点变更、组员、跟进挂的节点随项目级联；跟进本身留在客户下。
  * 删客户前要先删光它的项目（customers/actions 删除依赖错误）
  * 企业版（V3.5.1，11-03）：系统管理员，或项目负责人本人（销售、销管、渠运，项目不在公海）能删，删了进回收站（软删，能恢复）；
  * 别人（条线总管理、组员、管理员 admin）一律拒，不存在的 id 对非系统管理员也回同一句（不先露「不在了」）
  */
-export async function 删项目(me: 谁, projectId: string): Promise<结果 & { name?: string; customerId?: string; ownerId?: string }> {
+export async function 删项目(me: 谁, projectId: string, 原因?: string): Promise<结果 & { name?: string; customerId?: string; ownerId?: string; 作废的?: 作废行[]; 原因?: string | null }> {
   const 状态开 = await 客户状态自动();
   const org = await 权限组织();
   if (企业版()) {
     if (!能删一些(me, org)) return { ok: false, error: 项目不能删提示 };
+    const 门槛 = await 直接删门槛();
     return 查完再写(async (tx) => {
       const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true, awaitAssignAt: true } });
       if (!p) return { ok: false as const, error: 能删除(me, org, null) ? "这个项目已经不在了，刷新看看" : 项目不能删提示 };
       if (!能删除(me, org, p.pooledAt ? null : p.ownerId)) return { ok: false as const, error: 项目不能删提示 };
-      // 待分配期间占着负责人一格的建的人不能删（P-转-21、X-68）；系统管理员照删
-      if (待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
-      // 状态拦（X-74、P-删-10）：交接中客户的项目、验证中的线索不能删；客户只剩这一个项目不能单删（M-公海-14 不再有零项目客户）
-      if ((await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接或等接手人确认再删" };
-      const 验 = await 看全部(() => tx.entLeadVerify.findUnique({ where: { projectId: p.id }, select: { pending: true } }));
-      if (验?.pending) return { ok: false as const, error: `这条线索在验证中（等${步叫法[验.pending] ?? 验.pending}），不能删；验证走完再删` };
-      if (!(await 看全部(() => tx.project.count({ where: { customerId: p.customerId, id: { not: p.id } } })))) return { ok: false as const, error: "这是客户名下最后一个项目，不能单删；要删就删客户" };
-      await 软删一条(tx, "Project", p.id);
-      // 进回收站：判 MQL 不合格自动建、没完成的培育计划一起撤（E-396；从回收站恢复项目不重建）
-      await 项目们撤培育计划(tx, me, [p.id]);
-      // 录音点评（PR6）：进回收站的项目上没发出的录音一起放弃（文件、通知清理一轮接着做）
-      await 放弃没发出的录音(tx, [p.id]);
-      // 进了回收站的项目不算进客户状态
-      await 跟着项目重算(tx, 状态开, [p.customerId]);
-      await 项目变了(tx, [p.customerId]); // 1213A-B4：项目删了，客户分配方式按剩下的项目重算（剩下没有有值的 = 保持原值）
+      // T-1025：开关开着时，要走申请的人不能直接删；系统管理员要写原因。开关关着 = 照旧
+      const 核 = 核直接删(me, org, [p.pooledAt ? null : p.ownerId], 原因, 门槛);
+      if (!核.ok) return 核;
+      const 拦 = await 项目删除拦(tx, p, me);
+      if (拦) return { ok: false as const, error: 拦 };
+      const 现在 = new Date();
+      if (!(await 删项目内(tx, me, 状态开, p, 现在))) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+      const 作废的 = await 直接删登记(tx, me, "project", [{ id: p.id, customerId: p.customerId, 名: p.name }], 核.原因, 现在);
       // P-删-10：删的时候谁负责（项目公海里的没有），删除入口据此通知负责人
-      return { ok: true as const, name: p.name, customerId: p.customerId, ownerId: p.pooledAt ? "" : p.ownerId };
+      return { ok: true as const, name: p.name, customerId: p.customerId, ownerId: p.pooledAt ? "" : p.ownerId, 作废的, 原因: 核.原因 };
     }).then((r) => { if (r.ok) 忘掉企业版范围(); return r; }); // 组员看得到的客户名单跟着项目算
   }
   return 查完再写(async (tx) => {

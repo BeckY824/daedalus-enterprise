@@ -37,6 +37,7 @@ import { 系统 } from "./timeout";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";
 import { 每天清飞书暂存 } from "@/lib/enterprise/feishu-card-flow";
 import { 钟上到期提醒明细, type 到期提醒明细 } from "@/lib/enterprise/due-notice";
+import { 作废失效申请 } from "@/lib/enterprise/delete-request";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 关闭未审完挂靠 } from "@/lib/enterprise/attach-approval";
 import { 扫重复咨询待办, 扫二次新建超时 } from "@/lib/enterprise/repeat-inquiry-v1";
@@ -205,6 +206,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => undefined, (e) => console.error("[异议待裁提醒] 出错，下一遍再试", e))
       .then(() => 盯夜扫任务("异议手工退回提醒", () => 钟上手工退回提醒(现在)))
       .then(() => undefined, (e) => console.error("[异议手工退回提醒] 出错，下一遍再试", e))
+      // 删除申请（T-1025）：对象转走、退公海、删了、申请人停用的作废并通知；没有待处理的就只多一次小查询
+      .then(() => 盯夜扫任务("删除申请作废", () => 作废失效申请(现在)))
+      .then(() => undefined, (e) => console.error("[删除申请作废] 出错，下一遍再试", e))
       .then(() => 盯夜扫任务("移交作废", () => 挂起移交作废(现在)))
       .then(() => undefined, (e) => console.error("[移交作废] 出错，下一遍再试", e))
       // 挂靠申请 24 小时没人处理往上转一级，到总管理为止（P-挂靠-02）：自己不抛，这里再兜一道

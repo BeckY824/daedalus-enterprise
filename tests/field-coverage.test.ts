@@ -886,6 +886,12 @@ const 派生: Record<string, Record<string, string>> = {
     editorId: "改类别的人，当前登录账号", editedAt: "改类别的那一刻，系统写", tries: "定时补跑过几次，系统写", triedAt: "最近一次开跑的时刻，系统写",
     at: "登记的那一刻，系统写",
   },
+  // 删除申请（T-1025）：人只写原因和拒绝理由
+  EntDeleteRequest: {
+    batchId: "同一批同号，系统写", kind: "删的是客户还是项目，按入口定", targetId: "要删的对象", targetName: "提交时的名字，系统取", customerId: "提交时所属客户，系统取",
+    byUserId: "申请人，当前登录账号", reason: "原因原文，提交时填", status: "待处理 / 已同意 / 已拒绝 / 已撤回 / 已作废 / 直接删除，系统写",
+    note: "拒绝理由（系统管理员写）/ 作废原因（系统写）", decidedById: "处理的人，当前登录账号", decidedAt: "处理的时刻，系统写", createdAt: "提交的时刻，系统写",
+  },
   // 历史留存项目划转申请（T-0219，lib/enterprise/legacy-transfer.ts 系统写；界面只点申请 / 撤回 / 批准 / 驳回）
   EntLegacyTransfer: {
     projectId: "要划转的项目，操作的对象", customerId: "项目所属客户，发起时系统取", byUserId: "申请人（项目负责人），当前登录账号",

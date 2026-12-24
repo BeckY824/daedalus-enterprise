@@ -3421,3 +3421,34 @@ model EntReasonClass {
   @@unique([source, sourceId])
   @@index([status, triedAt])
 }
+
+/// 删客户、删项目的申请（T-1025，迁移 20261224110000-ent-delete-request）：负责人提交，系统管理员同意才进回收站；系统管理员直接删也记一行（状态 = 直接删除），删除原因只有这一个来源。
+/// 不建外键（对象删了、人停用，申请照留）。规矩见 lib/enterprise/delete-request.ts；开关 delete-request 只管收不收新申请，已有的照样能处理
+model EntDeleteRequest {
+  id          String    @id @default(cuid())
+  /// 批量提交时同一批同号
+  batchId     String
+  /// customer / project
+  kind        String
+  targetId    String
+  /// 提交时的名字（客户显名 / 项目名）
+  targetName  String
+  /// 提交时所属客户，只作留痕（kind = customer 时就是它自己）
+  customerId  String
+  /// 申请人 = 提交时的负责人；直接删除的是动手的系统管理员
+  byUserId    String
+  /// 原因原文
+  reason      String
+  /// 待处理 / 已同意 / 已拒绝 / 已撤回 / 已作废 / 直接删除
+  status      String    @default("待处理")
+  /// 拒绝理由（系统管理员写）/ 作废原因（系统写）
+  note        String?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  /// 另有一条只对待处理生效的唯一索引 EntDeleteRequest_target_pending_uq(kind, targetId) WHERE status = 待处理：schema 写不出带条件的唯一索引，只在迁移里
+  @@index([status, createdAt])
+  @@index([byUserId, status])
+  @@index([kind, targetId, status])
+}
