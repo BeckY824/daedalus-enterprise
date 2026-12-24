@@ -54,9 +54,10 @@ const 装假钟 = async (page: Page) => {
   await page.addInitScript(() => { (window as unknown as { __真帧: typeof requestAnimationFrame }).__真帧 = window.requestAnimationFrame.bind(window); });
   await page.clock.install();
 };
+const 格 = 200;
 async function 走(page: Page, 毫秒: number) {
-  for (let 过 = 0; 过 < 毫秒; 过 += 100) {
-    await page.clock.runFor(Math.min(100, 毫秒 - 过));
+  for (let 过 = 0; 过 < 毫秒; 过 += 格) {
+    await page.clock.runFor(Math.min(格, 毫秒 - 过));
     await page.evaluate(() => new Promise<void>((好) => { const 帧 = (window as unknown as { __真帧: typeof requestAnimationFrame }).__真帧; 帧(() => 帧(() => 好())); }));
   }
 }
@@ -107,7 +108,7 @@ for (const w of [1280, 390]) {
         const 落 = page.locator(`[data-set-id="${项.锚}"], [id="${项.锚}"]`).first();
         // 最多走 2.5 秒假时间等落点那行露出来（原来是真等 2.5 秒，一百来项没数据的卡每项都等满）
         let 露出 = await 落.isVisible();
-        for (let 过 = 0; !露出 && 过 < 2500; 过 += 100) { await 走(page, 100); 露出 = await 落.isVisible(); }
+        for (let 过 = 0; !露出 && 过 < 2500; 过 += 250) { await 走(page, 250); 露出 = await 落.isVisible(); }
         if (!露出) { 没落点.push(项.id); continue; }
         // 跳转后补对齐最长到 1.6 秒：先走 0.8 秒看一次，不在内再走到 2 秒看第二次（假钟，见上）
         const 量 = () => 落.evaluate((el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height, vh: window.innerHeight }; });
