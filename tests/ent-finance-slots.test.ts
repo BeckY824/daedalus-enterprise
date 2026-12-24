@@ -275,7 +275,7 @@ describe("设置", () => {
     expect(await 以(管, () => 设首款结清拦法("首款到账", "乱传" as never))).toEqual({ ok: false, error: "只能选照旧拦或只提醒" });
     expect(await 以(管, () => 设首款结清拦法("乱传" as never, "提醒"))).toEqual({ ok: false, error: "要改首款还是结清？" });
     expect(await 现()).toEqual(["照旧拦", "照旧拦"]);
-    const 日志 = async () => (await prisma.auditLog.findMany({ where: { entityId: { in: Object.values(两道拦键) } }, orderBy: { createdAt: "asc" }, select: { entityId: true, summary: true } }));
+    const 日志 = async () => (await prisma.auditLog.findMany({ where: { entityId: { in: Object.values(两道拦键) } }, orderBy: { at: "asc" }, select: { entityId: true, summary: true } }));
     expect(await 日志()).toEqual([]);
     expect(await 以(管, () => 设首款结清拦法("首款到账", "提醒"))).toEqual({ ok: true });
     expect(await 现()).toEqual(["提醒", "照旧拦"]);

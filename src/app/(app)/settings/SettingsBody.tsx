@@ -327,7 +327,7 @@ export default async function SettingsBody() {
   const 免打扰时段 = { 起: 免打扰起, 止: 免打扰止 };
   const 每月豁免次数 = 认豁免次数(org && !只个人 ? await getSetting<unknown>(豁免次数key) : undefined);
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
-    ? (() => {
+    ? await (async () => {
         // 同名的带邮箱：组织架构每人一行、上级下拉都靠这个分清两个王芳
         const 名 = 同名带邮箱(users.filter((u) => org.成员.has(u.id)));
         return {
