@@ -50,7 +50,7 @@ describe("限额关着，设置里不提配额", () => {
     expect(规则名们.every((n) => 规则名话(n) === 规则[n].名 && 规则说明话(n) === 规则[n].说明)).toBe(true);
   });
   it("设置搜索：搜「配额」只剩那个付费开关自己；搜「线索分配」还找得到规则，名里没有配额", () => {
-    const 搜 = (词: string, 能力: string[]) => 搜设置(词, new Set(["org", "quota"]), { 企业版: true, 生效能力: new Set(能力) });
+    const 搜 = (词: string, 能力: string[]) => 搜设置(词, new Set(["org", "lead", "editwho", "quota"]), { 企业版: true, 生效能力: new Set(能力) });
     expect(搜("配额", []).map((h) => h.项.id)).toEqual(["org.switch.lead_quota"]);
     const 规则项 = 搜("线索分配", []).find((h) => h.项.id === "org.rule.lead_assign")!.项;
     expect(JSON.stringify(规则项)).not.toContain("配额");
