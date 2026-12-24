@@ -5,18 +5,41 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
+// 数真发出去的 SQL：企业版的查询走只读通道，挂在 prisma.entProjectContract.findMany 上的 spy 数不到
+const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));
+vi.mock("@/generated/prisma", async (原) => {
+  const m = await 原<typeof import("@/generated/prisma")>();
+  class 记数Client extends m.PrismaClient {
+    async $disconnect() {
+      记.们.delete(this as never);
+      return super.$disconnect();
+    }
+    constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
+      super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
+      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开) 记.句.push(e.query); });
+      记.们.add(this as never);
+    }
+  }
+  return { ...m, PrismaClient: 记数Client };
+});
+
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 都等齐 } from "./query-log";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { runQuery, type 签约组成 } from "@/lib/report-run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
 import { 项目一段 } from "@/app/(app)/overview/project-stats";
 import { 本位币份 } from "@/lib/project/order-amount";
+import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
+import { 订单金额合计 } from "@/lib/agent/records-reply";
+import { 签约组成回答 } from "@/lib/agent/metric-parts";
+import { 签约口径说明 } from "@/lib/report-query";
 
 const 基准 = 1_800_000_000_000;
 const 天 = 86400e3;
@@ -46,7 +69,7 @@ beforeEach(async () => {
   await 写能力开关("finance-mgmt", true);
   await 写能力开关("multi-contract", true);
   甲 = (await prisma.user.create({ data: { email: "mc@x", name: "测试甲", title: "", role: "SALES", password: "x" } })).id;
-  渠 = (await prisma.channel.create({ data: { name: "编造渠道" } as never })).id;
+  渠 = (await prisma.channel.create({ data: { name: "编造渠道", channelOwnerId: 甲 } })).id;
   客 = (await prisma.customer.create({ data: { name: "编造客户", phone: "13900000009", salesOwnerId: 甲 } })).id;
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 清能力缓存(); });
@@ -65,6 +88,18 @@ async function 三处() {
     看板: Object.fromEntries(看板.成交.map((x) => [x.币种, x.合计])), 看板单数: 看板.订单,
     数据页: { 金额: 数据页.合计.交付金额, 按人: 数据页.按人[0]?.交付金额, 个: 数据页.合计.成功交付, 外币: 数据页.外币 },
   };
+}
+
+/** 跑一段，数它发了几句查合同表的 SQL（主连接、只读通道都算） */
+async function 数合同查询<T>(做: () => Promise<T>): Promise<{ 果: T; 次: number }> {
+  记.句 = []; 记.开 = true;
+  try {
+    await 都等齐(记.们, 记.句);
+    记.句.length = 0;
+    const 果 = await 做();
+    await 都等齐(记.们, 记.句);
+    return { 果, 次: 记.句.filter((q) => q.includes("EntProjectContract")).length };
+  } finally { 记.开 = false; }
 }
 
 describe("T-1034 多份合同的合计", () => {
@@ -103,23 +138,56 @@ describe("T-1034 多份合同的合计", () => {
   it("多合同关着：仍取项目上那一格，不读合同表", async () => {
     await 建("甲单", [主(100), 补(30)], { contractAmount: 100 });
     await 写能力开关("multi-contract", false);
-    const 查 = vi.spyOn(prisma.entProjectContract, "findMany");
-    const r = await 三处();
+    const { 果: r, 次 } = await 数合同查询(三处);
     expect([r.X3, r.看板, r.数据页.金额]).toEqual([{ CNY: 100 }, { CNY: 100 }, 100]);
-    expect(查).not.toHaveBeenCalled();
-    查.mockRestore();
+    expect(次).toBe(0);
+    // 同一个数法开着时数得到，上面的 0 才算数
+    await 写能力开关("multi-contract", true);
+    expect((await 数合同查询(三处)).次).toBeGreaterThan(0);
   });
-  it("不逐行查库：项目多了，X³ 签约金额查合同表仍只一次", async () => {
+  it("不逐行查库：X³ 签约金额只查一次合同表；三处合起来，1 个项目和 13 个项目查的次数一样", async () => {
+    const X3 = () => runQuery({ metric: "contract_amount", groupBy: null } as never, DEFAULT_BUSINESS);
+    await 建("头单", [主(10), 补(1)]);
+    const 少 = await 数合同查询(三处);
     for (let i = 0; i < 12; i++) await 建(`单${i}`, [主(10), 补(1)]);
-    const 查 = vi.spyOn(prisma.entProjectContract, "findMany");
-    const r = await runQuery({ metric: "contract_amount", groupBy: null } as never, DEFAULT_BUSINESS);
-    expect(r[0].value).toBe(132);
-    expect(查).toHaveBeenCalledTimes(1);
-    查.mockRestore();
+    const 多 = await 数合同查询(三处);
+    expect(多.果.X3).toEqual({ CNY: 143 });
+    expect(少.次).toBeGreaterThan(0);
+    expect(多.次).toBe(少.次);
+    expect((await 数合同查询(X3)).次).toBe(1);
   });
   it("本位币份：没有别币时等于原来的金额", () => {
     const p = { phase: "订单", amount: 1, currency: "CNY", contractAmount: 88, contractCurrency: "CNY" };
     expect(本位币份(p, "CNY")).toEqual({ 数: 88, 有本位: true, 有外币: false });
     expect(本位币份(p, "USD")).toEqual({ 数: 0, 有本位: false, 有外币: true });
+  });
+  const 形: [string, 同[], number | null, number | undefined, Record<string, number>][] = [
+    ["全部作废", [{ ...主(100), status: "作废" }], 100, undefined, {}],
+    ["主合同作废、只剩补充协议", [{ ...主(100), status: "作废" }, 补(30)], 100, undefined, { CNY: 30 }],
+    ["只有负数补充", [补(-5)], 100, undefined, { CNY: -5 }],
+    ["美元主合同加人民币补充", [主(200, "USD"), 补(50)], null, undefined, { USD: 200, CNY: 50 }],
+    ["已确认结算", [主(200, "USD"), 补(50)], null, 1000, { CNY: 1000 }],
+    ["人民币合成负数、美元为正", [主(100), 补(-120), 补(9, "USD")], 100, undefined, { CNY: -20, USD: 9 }],
+  ];
+  it.each(形)("%s：X³ 签约金额、渠道看板、渠道列表、X³ 订单合计、数据页五处一致", async (名, 合同们, 格, 结算, 期) => {
+    await 建(名, 合同们, { contractAmount: 格, settle: 结算 });
+    const r = await 三处();
+    const 去零 = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== 0));
+    const 列 = (await 读渠道统计([{ id: 渠, endDate: null, createdAt: new Date(基准 - 10 * 天) }] as never))[渠].累计成交;
+    const 问 = (await 订单金额合计({}, false, true)).订单金额合计;
+    expect({ X3: 去零(r.X3), 看板: 去零(r.看板), 渠道列表: 去零(Object.fromEntries(列.map((x) => [x.币种, x.合计]))), X3订单: 去零(问), 数据页: r.数据页.金额 })
+      .toEqual({ X3: 期, 看板: 期, 渠道列表: 期, X3订单: 期, 数据页: 期.CNY ?? 0 });
+  });
+  it("X³ 明细：主币种都一样、只有补充协议是外币，也提示不同币种不能相加；没有外币的不提示", async () => {
+    await 建("甲单", [主(100), 补(30)]);
+    const 答 = async () => { const { 组成 } = await 三处(); return 签约组成回答(组成, true, true); };
+    expect(await 答()).not.toHaveProperty("币种说明");
+    await 建("乙单", [主(80), 补(9, "USD")]);
+    const 说 = String((await 答()).币种说明);
+    expect(说).toContain("其他币种金额");
+    expect(说).toContain("不能相加");
+  });
+  it("X³ 口径说明写明多份合同取生效合同的合计", () => {
+    expect(签约口径说明("结算优先")).toContain("多份合同取生效合同的合计");
   });
 });
