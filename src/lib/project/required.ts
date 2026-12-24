@@ -17,7 +17,7 @@
 import { 团队版字典, 企业版字典, 企业版旧名换新名, 同名们, type 阶段字典 } from "./stage-dict";
 import type { 组织规则 } from "./org-rules";
 import { 生效的合同状态, 是备货状态, 已备货的备货状态, 默认已签收 } from "./proj-fields";
-import { 财务必填项们, 财务加的齐了, 财务免了, type 财务必填数据 } from "./finance-board/required-slots";
+import { 财务必填项们, 财务加的齐了, 财务免了, 加固定必填, 有固定必填, type 财务必填数据 } from "./finance-board/required-slots";
 import { 项目算哪个渠道 } from "../enterprise/channel-stats";
 
 /**
@@ -303,6 +303,7 @@ export function 齐了(项: 必填项, d: 必填数据): boolean {
     case "验收通过": return d.项目.acceptancePassed;
     case "验收报告": return (d.验收报告数 ?? 0) > 0;
     case "合同附件": return (d.合同附件数 ?? 0) > 0;
+    case "建议成交价": return true; // 上面 财务加的齐了 已判，走不到这里
     case "回款": return (d.回款笔数 ?? 0) > 0;
     case "痛点标注": return 有(d.痛点标注);
     case "项目方案": return (d.项目方案数 ?? 0) > 0;
@@ -364,12 +365,12 @@ export function 节点必填(规则: 组织规则, node: string): 必填项[] {
   // 隐藏潜客培育（M-节点-12 ②）：原必填并到线索验证、默认选填（线索验证要不要必填由总管理自己勾），潜客培育这一格不再按必填走
   if (规则.阶段.隐藏潜客培育 === true && 同名们(node).includes("潜客培育")) return [];
   const 必填 = 规则.节点推进.必填;
-  return (必填[node] ?? 同名们(node).map((n) => 必填[n]).find(Boolean) ?? []) as 必填项[];
+  return 加固定必填(node, 必填[node] ?? 同名们(node).map((n) => 必填[n]).find(Boolean) ?? []) as 必填项[];
 }
 
 /** 开了、至少一个节点配了：才按新规矩走（读库、拦手动推进） */
 export function 节点推进生效(规则: 组织规则): boolean {
-  return 规则.节点推进.开 && Object.values(规则.节点推进.必填).some((l) => l.length > 0);
+  return 规则.节点推进.开 && (有固定必填() || Object.values(规则.节点推进.必填).some((l) => l.length > 0));
 }
 
 /**

@@ -12,12 +12,12 @@ export type 免查读库 = Pick<Prisma.TransactionClient, "entProjectFinance" | 
 export async function 读财务必填(tx: 免查读库, projectId: string): Promise<{ 财务?: 财务必填数据 }> {
   if (!财务板块开着()) return {};
   const [财务, 段们] = await Promise.all([
-    tx.entProjectFinance.findUnique({ where: { projectId }, select: { platformOrder: true, noDeposit: true, invoiceWish: true, actualSettledAt: true } }),
+    tx.entProjectFinance.findUnique({ where: { projectId }, select: { platformOrder: true, noDeposit: true, invoiceWish: true, actualSettledAt: true, suggestedPrice: true } }),
     tx.entPaymentStage.findMany({ where: { projectId, voidedAt: null } }),
   ]);
   // 全款只拿来核各段加起来够不够：没有付款阶段就不读
   const 全款 = 段们.length ? await 读全款(tx, projectId) : null;
-  return { 财务: { 财务, 段们, 全款 } };
+  return { 财务: { 财务, 段们, 全款, 有建议价: 财务?.suggestedPrice != null } };
 }
 
 /** 这一单按订单该收多少（lib/project/order-amount.ts 的口径：结算已确认认结算金额，否则合同金额，多份合同取合计）。只有预计金额、或合同有多个币种 = 不知道 */

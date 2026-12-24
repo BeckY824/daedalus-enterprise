@@ -19,6 +19,7 @@ import { 刚有人改过话, 合同金额字, 合同排序, 结算已确认提�
 import { useCardName } from "./card-names";
 import { 计数题 } from "./ProjectFold";
 import { 定位到模块 } from "./ProjectFillRequired";
+import { 去价卡 } from "./finance/PriceJump";
 import { 建合同Action, 改合同Action, 作废合同Action } from "./contract-actions";
 
 export const 合同卡落点 = "project-contracts-fold";
@@ -72,7 +73,9 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
   const 生效数 = 数据.合同们.filter((c) => c.status === "生效").length;
 
   /** 失败不丢草稿：结果原样回给保存键显示原因；「刚有人改过」顺手刷新底下的列表，草稿留着，再点一次就是按最新的覆盖 */
+  const [拦话, set拦话] = useState<string | null>(null);
   async function 收(r: { ok: boolean; error?: string }) {
+    set拦话(r.ok ? null : r.error ?? null);
     if (r.ok) { router.refresh(); return r; }
     if (r.error === 刚有人改过话) router.refresh();
     return r;
@@ -155,6 +158,7 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
           取消={() => set新(null)}
         />
       )}
+      <去价卡 话={拦话} />
       {后果框}
     </Card>
   );

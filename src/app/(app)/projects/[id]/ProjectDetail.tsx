@@ -1110,7 +1110,7 @@ export default function ProjectDetail({
         定位到模块(去 === "附件" ? "project-attachments-fold" : "project-payments-fold");
         return;
       }
-      if (去 === "线索验证" && p.线索验证) { set验证开着(true); return; }
+      if (去 === "线索验证" && p.线索验证) { set验证开着(true); return; } if (去 === "建议价" && document.getElementById("project-price")) return void 定位到模块("project-price");
       // 企业版客户页没有「来源」那一格（客户来源 = 建客户时选的渠道 / 渠道触点），就地说，不跳页（#402 复审）
       if (p.企业版 && 键 === "来源") return 说在哪(企业来源话);
       if (去 === "客户" && 客户资料格[键]) {
@@ -1286,7 +1286,7 @@ export default function ProjectDetail({
     if (去 === "沟通") 开记一条();
     else if (去 === "线索验证") set验证开着(true);
     else if (去 === "附件") { if (!项 || !定位到附件格(项)) 定位到模块("project-attachments-fold"); }
-    else if (去 === "回款") 定位到模块("project-payments-fold");
+    else if (去 === "回款") 定位到模块("project-payments-fold"); else if (去 === "建议价") 定位到模块("project-price");
   };
   /** dt.stage 补填小框（挂在「完成节点」上的 Popover 里）：M-节点-05/09 先查这个节点的必填（占位值不算填了），缺了当场填（11-03 一窗填完），
    * 齐了写能推到哪。缺着谁都推不了（客户 11-19 定稿）。Esc 收起；打开时焦点落到第一格 */

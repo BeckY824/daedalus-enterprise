@@ -1,7 +1,7 @@
 "use client";
 /** 「财务板块」开关下面两行：首款没确认、结清没齐时拦还是只提醒，各设各的（T-1056） */
 import { Radio } from "antd";
-import { 设首款结清拦法 } from "../finance-gate-actions";
+import { 设首款结清拦法, 设低价办法动作 } from "../finance-gate-actions";
 import type { OrgCtx } from "./org-shared";
 
 const 行们 = [
@@ -27,8 +27,27 @@ export default function FinanceGateMode({ ctx, 开着 }: { ctx: OrgCtx; 开着: 
       占(键, false);
     }
   };
+  const 改低价 = async (v: "附同意可继续" | "一律不能低于") => {
+    const 键 = "财务低价";
+    if (忙(键)) return;
+    占(键, true);
+    try {
+      const r = await 设低价办法动作(v);
+      if (!r.ok) 就地.error(r.error);
+      else { 就地.success(`低于建议成交价已改成${v}`); 刷新(键); }
+    } catch {
+      就地.error("没改成，请稍后再试");
+    } finally {
+      占(键, false);
+    }
+  };
   return (
     <>
+      <div className="org-rule-say" data-testid="finance-low-price">
+        <span>低于建议成交价时：</span>
+        <Radio.Group value={现.低价} disabled={!能改 || 忙("财务低价")} onChange={(e) => void 改低价(e.target.value)}
+          options={[{ value: "附同意可继续", label: "写原因、附同意截图可继续" }, { value: "一律不能低于", label: "一律不能低于" }]} aria-label="低于建议成交价时" />
+      </div>
       {行们.map((x) => (
         <div className="org-rule-say" key={x.步} data-testid={x.步 === "首款到账" ? "finance-gate-first" : "finance-gate-settle"}>
           <span>{x.话}：</span>

@@ -6,6 +6,7 @@
 import { 页面财务等待 } from "@/lib/project/finance-required-db";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 读合同变更卡 } from "@/lib/project/finance-board/contract-change-read";
+import { 读建议价 } from "@/lib/project/finance-board/price-db";
 import type { 财务步 } from "@/lib/project/finance-required";
 import type { SessionUser } from "@/lib/auth";
 
@@ -14,6 +15,11 @@ export type 卡上下文 = { me: SessionUser; 规则: Parameters<typeof 页面�
 
 const 读卡们 = {
   // —— 建议成交价 ——
+  // 看不了价、也没附过同意的人不摆卡
+  建议成交价: async (x: 卡上下文) => {
+    const r = await 读建议价(x.me, x.p.id);
+    return r && (r.能看 || r.已附同意) ? r : null;
+  },
   // —— 合同变更 ——
   合同变更: 读合同变更卡,
   // —— 付款阶段 ——
