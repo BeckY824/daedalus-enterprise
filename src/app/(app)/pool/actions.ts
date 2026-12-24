@@ -35,6 +35,7 @@ import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
 import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
+import { 回避的公海项目, 对随带, type 随带分出 } from "@/lib/enterprise/pool-assign-avoid";
 import { 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
@@ -169,7 +170,7 @@ async function 恢复有效内(me: Awaited<ReturnType<typeof requireUser>>, org:
 export type { 整包撤销 };
 
 export type 分项目结果 =
-  | { ok: true; 分到: string[]; 没分到: { id: string; 原因: string }[]; 给谁: { id: string; name: string }; 整包?: 整包撤销 }
+  | { ok: true; 分到: string[]; 没分到: { id: string; 原因: string }[]; 给谁: { id: string; name: string }; 整包?: 整包撤销; 随带?: 随带分出 }
   | { ok: false; error: string };
 
 /**
@@ -197,7 +198,8 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   const 们 = 规整ids(ids);
   const 非销售 = await 项目分出后只能销售(给.id, 们, prisma, undefined, true); // T-0226：公海项目分出去负责人只能是销售
   if (非销售) return { ok: false, error: 非销售 };
-  { const 跨线 = await 项目跨线问题(给.id, 们, prisma, org); if (跨线) return { ok: false, error: 跨线 }; } // 1212A-70：不跨业务线当负责人（公海分配）
+  const 挡 = await 回避的公海项目(me, 们); // T-1063：自己放回的不分，其余照分；下面的跨线不核它们
+  { const 跨线 = await 项目跨线问题(给.id, 们.filter((x) => !挡.has(x)), prisma, org); if (跨线) return { ok: false, error: 跨线 }; } // 1212A-70：不跨业务线当负责人（公海分配）
   // 销管、条线总管理只能分本业务线的（P-公海-07）：混了别线的整批不分
   const 别线 = await 公海按线拦(prisma, me, org, { 项目: 们 }, "分配");
   if (别线) return { ok: false, error: 别线 };
@@ -212,7 +214,7 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   // 持有上限整批核：动手前记下他名下原有几个，全部写完再数，超了整个事务回滚、一个都不分，回那句话（并发的后到那次同样整批失败）
   const 整批 = await 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
     const 起 = await 持有上限起点(tx, 规则, 给.id);
-    const 结果 = await 在事务里分公海项目们(tx, me.id, 给.id, 们, { org, way, 带: 带待办勾(带待办), 查额, 冷却 });
+    const 结果 = await 在事务里分公海项目们(tx, me.id, 给.id, 们, { org, way, 带: 带待办勾(带待办), 查额, 冷却, 挡 });
     await 整批核上限(tx, 起, "接");
     return 结果;
   })));
@@ -228,7 +230,8 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
     await 公海分配通知(me, 给.id, "项目", 分到, 跟来, 连客户);
     if (随客户.length) await 同事待分配随客户通知(me.id, 给.id, 随客户);
   }
-  return { ok: true, 分到, 没分到, 给谁: 给, ...(整包.原.length ? { 整包 } : {}) };
+  const 随带 = 对随带({ 客户: [], 项目: 们 }, { 客户: [], 项目: 分到 }, 整包); // 回避的那个可能随客户整包走了
+  return { ok: true, 分到, 没分到: 没分到.filter((x) => !随带.项目.includes(x.id)), 给谁: 给, ...(整包.原.length ? { 整包 } : {}), ...(随带.话 ? { 随带 } : {}) };
 }
 
 /** 撤销条带回来的 整包 不可信：只留形状对的，id 都是字符串 */
