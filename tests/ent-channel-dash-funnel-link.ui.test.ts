@@ -30,7 +30,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 async function open(width: number, n = 3, roster = "") {
-  const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width, height: 1100 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://dash.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${width - 268}px;padding:0 24px;margin-left:220px'></div>` }));
   await page.goto("http://dash.test"); await page.addStyleTag({ content: 读全局样式() });

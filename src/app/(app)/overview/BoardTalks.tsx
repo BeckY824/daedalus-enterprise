@@ -6,7 +6,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Pagination, Segmented, Tooltip } from "antd";
-import { dayjs } from "@/lib/utils";
+import { dayjs, fmtDateTime } from "@/lib/utils";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { 有值 } from "@/lib/empty-value";
 import EmptyState from "@/components/EmptyState";
@@ -18,7 +18,7 @@ import {
 import type { 缺沟通 } from "@/lib/project/review-extras";
 import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
-import { 沟通按天, 沟通时刻, 有字 } from "@/lib/project/talk-days";
+import { 沟通按天, 有字 } from "@/lib/project/talk-days";
 import { 项目名另写 } from "@/lib/project/board-todos";
 import { TalkKindSwitch } from "./BoardTopics";
 import FilterSelect from "@/components/FilterSelect";
@@ -76,7 +76,6 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
 
   const 方式下拉 = (
       <FilterSelect<沟通方式 | "">
-              size="small"
               className="rtalk-m"
               aria-label="沟通方式"
               value={方式}
@@ -169,7 +168,7 @@ function 沟通条({ x, 去 }: { x: 复盘沟通行; 去: () => void }) {
       >
         <div className="rtalk-k-top">
           {/* 日子在分组标题上，这里只写钟点；只记了日子的（没有钟点）写「—」不写 00:00。悬停看全 */}
-          <time className="btodo-time nowrap" dateTime={x.时间} title={沟通时刻(x.时间)}>{isCalendarDate(x.时间) ? "—" : dayjs(x.时间).format("HH:mm")}</time>
+          <time className="btodo-time nowrap" dateTime={x.时间} title={fmtDateTime(x.时间)}>{isCalendarDate(x.时间) ? "—" : dayjs(x.时间).format("HH:mm")}</time>
           <Tooltip title={提示} placement="topLeft" mouseEnterDelay={0.4}>
             <span className="rtalk-proj">
               {名}

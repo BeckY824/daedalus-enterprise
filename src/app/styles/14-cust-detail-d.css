@@ -442,6 +442,13 @@ button.proj-miss-chip { cursor: pointer; }
 .chan-pool-pct { justify-self: start; padding: 0 8px; border-radius: 999px; background: var(--warning-bg); color: var(--warning-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :root:root .chan-fold { display: none; align-items: center; margin-left: auto; padding: 0 var(--s2); border: 0; background: none; color: var(--brand); font-size: var(--fs-note); font-weight: 400; cursor: pointer; }
 :root:root .chan-dash-pool-who ~ .chan-fold { margin-left: 0; }
+/* 笔记本屏（1200–1599 宽、高不过 1000，T-1098）：看板第三排和进公海默认收成卡头一行，首屏看得到底表的表头和前几行；点「展开」照看，记得住 */
+@media (min-width: 1200px) and (max-width: 1599px) and (max-height: 1000px) {
+  :root:root :is(.chan-dash-row3, .chan-dash) > .chan-dash-cell .chan-fold { display: inline-flex; position: relative; align-self: center; }
+  :root:root :is(.chan-dash-row3 > .chan-dash-cell, .chan-dash > .chan-dash-pool).is-fold { padding-bottom: 0; }
+  :root:root :is(.chan-dash-row3 > .chan-dash-cell, .chan-dash > .chan-dash-pool).is-fold > :not(.chan-dash-h) { display: none; }
+  :root:root :is(.chan-dash-row3 > .chan-dash-cell, .chan-dash > .chan-dash-pool).is-fold > .chan-dash-h { margin-bottom: 0; border-bottom: 0; }
+}
 /* KPI 数字 26 号 + 金额缩写「¥ 129.47 亿」：一格要约 150 宽，看板窄于 1040（1280 宽 + 侧栏）就排 3×2，不截不挤（D33、D39） */
 @container (min-width: 561px) and (max-width: 1040px) {
   :root:root .chan-dash-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); }

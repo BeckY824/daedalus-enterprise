@@ -85,7 +85,7 @@ import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
-import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text"; import { WhyOff } from "@/components/SchemeC";
+import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text"; import { InfoTip, WhyOff } from "@/components/SchemeC";
 import QuickDays from "@/components/QuickDays";
 const 草稿键 = "项目建档向导";
 const 时间格式 = "YYYY-MM-DD HH:mm";
@@ -915,7 +915,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 指定分配时间晚于指定回复时间（PR3）：黄条提示，不拦
   const 定时 = 带项目 ? 定时值(d, 企业) : null;
   const 分配警 = 定时 ? 分配晚于回复(北京墙钟转时刻(定时), 北京墙钟转时刻(d.项目.指定回复开始), 北京墙钟转时刻(d.项目.指定回复结束)) : null;
-  const 一格 = (g: 格 | null, label: string, el: React.ReactNode, 必填 = false, 宽 = false, 注?: React.ReactNode, 注常显 = false) => (
+  const 一格 = (g: 格 | null, label: React.ReactNode, el: React.ReactNode, 必填 = false, 宽 = false, 注?: React.ReactNode, 注常显 = false) => (
     <label className={宽 ? "cr-field cr-wide" : "cr-field"} data-ge={g ?? undefined}>
       <span className="cr-label">{必填 && <span className="cr-req">* </span>}{label}</span>
       {el}
@@ -924,7 +924,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     </label>
   );
   const 有回复时间 = !!(d.项目.指定回复开始 || d.项目.指定回复结束);
-  const 回复格 = 企业 && 一格(null, "指定回复时间", (
+  const 回复格 = 企业 && 一格(null, <>指定回复时间<InfoTip text={带项目 ? "选填，按北京时间：指定什么时候回复客户" : "选填，按北京时间；记在项目上，填了会打开「有项目」"} /></>, (
     <ReplyWindowInput
       value={{ 开始: d.项目.指定回复开始 ?? null, 结束: d.项目.指定回复结束 ?? null }}
       onChange={(v) => {
@@ -933,7 +933,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         if (!带项目 && (v.开始 || v.结束)) set带项目(true);
       }}
     />
-  ), false, true, 带项目 ? "选填，按北京时间：指定什么时候回复客户" : 有回复时间 ? "回复时间记在项目上：没开项目不存，填了会打开「有项目」" : "选填，按北京时间；记在项目上，填了会打开「有项目」");
+  ), false, true, !带项目 && 有回复时间 ? "回复时间记在项目上：没开项目不存，填了会打开「有项目」" : undefined);
   // 市场成员选自动分配（P-转-26，11-18）：业务线换成可改的「分配方向」，默认按 客户区域 → 项目所在地 → 电话 → 本人事业部；
   // 老客户的区域、电话由服务端算好（新项目分配数据），新客户按这一屏填的号现算；人改过就按改的
   const 老的 = 老客户 && 老客户区域?.id === 老客户.id ? 老客户区域 : null;
@@ -983,7 +983,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 只建预填说明 = 只建预填中 ? (只建方向默认.线
     ? (只建方向默认.来源 === "本人" ? `没填国家地区和电话，按你的事业部（${只建方向默认.线}）预填，可改` : `${方向来源说明(只建方向默认).split("：")[0]}预填为${只建方向默认.线}，可改`)
     : "判不出内贸 / 外贸，请选业务线") : null;
-  const 业务线格 = 企业 && (区域定线中(d, 带项目, 企业) ? 一格("业务线", "分配方向", (
+  const 业务线格 = 企业 && (区域定线中(d, 带项目, 企业) ? 一格("业务线", <>分配方向<InfoTip text="中国大陆 → 内贸销售，其余（含港澳台）→ 外贸销售，可以改" /></>, (
     <Select
       className="cr-full"
       aria-label="分配方向"
@@ -993,7 +993,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       options={两条线.map((x) => ({ value: x, label: x }))}
       onChange={(v) => 改("项目", { 分配方向: v ?? null })}
     />
-  ), false, false, <span data-testid="wizard-direction-why" className={d.项目.分配方向 || 方向默认.线 ? undefined : "cr-warn"}>{d.项目.分配方向 && d.项目.分配方向 !== 方向默认.线 ? `你改成了${d.项目.分配方向}（默认${方向默认.线 ? 方向来源说明(方向默认) : "不限"}）` : 方向来源说明(方向默认)}；中国大陆 → 内贸销售，其余（含港澳台）→ 外贸销售，可以改</span>) : 一格("业务线", "业务线", (
+  ), false, false, <span data-testid="wizard-direction-why" className={d.项目.分配方向 || 方向默认.线 ? undefined : "cr-warn"}>{d.项目.分配方向 && d.项目.分配方向 !== 方向默认.线 ? `你改成了${d.项目.分配方向}（默认${方向默认.线 ? 方向来源说明(方向默认) : "不限"}）` : 方向来源说明(方向默认)}</span>) : 一格("业务线", 带项目 ? <>业务线<InfoTip text="自动分配只分给这条线的销售；暂不分配 = 留在新线索等人指派。客户没另选时也记成这条线" /></> : "业务线", (
     <Select
       className="cr-full"
       aria-label="业务线"
@@ -1005,7 +1005,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       onChange={(v) => 改("项目", { 业务线: v ?? null, 业务线手选: true })}
     />
   ), true, false, 带项目
-    ? <>{新建锁.话 && <span data-testid="wizard-bizline-lock">{新建锁.话}；</span>}{线提示 && <span data-testid="wizard-bizline-hint" className={线提示.同 ? undefined : "cr-warn"}>{线提示.话}；</span>}自动分配只分给这条线的销售；暂不分配 = 留在新线索等人指派。客户没另选时也记成这条线</>
+    ? <>{新建锁.话 && <span data-testid="wizard-bizline-lock">{新建锁.话}{线提示 ? "；" : ""}</span>}{线提示 && <span data-testid="wizard-bizline-hint" className={线提示.同 ? undefined : "cr-warn"}>{线提示.话}</span>}</>
     : 新建锁.市场 && 新建锁.话 ? <span data-testid="wizard-bizline-lock">{新建锁.话}</span>
     : 只建预填说明 ? <span data-testid="cust-bizline-prefill-why" className={只建方向默认.来源 === "区域" || 只建方向默认.来源 === "电话" ? undefined : "cr-warn"}>{只建预填说明}{只建方式 === 1 ? "；自动分配按这里选的业务线分" : ""}</span> : `${b.customer}的业务线；以后开项目时默认带上`));
   const 未完 = 显错 && 差们.length > 0;
