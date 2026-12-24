@@ -319,7 +319,7 @@ type Props = {
    * 「范围」筛选（客户 11-18 第 12 题，lib/enterprise/customer-scope.ts）：我负责的 / 我参与的 / 我可见的（只给有管理范围的）。
    * 值 = 这次按哪一项筛（服务端补过默认），默认 = 这个人的默认（选它不算「筛了」），选项 = 能选哪几项。不给 = 不摆（团队版、项目模式关着、子集）
    */
-  客户范围?: { 值: 客户范围; 默认: 客户范围; 选项: 客户范围[] };
+  客户范围?: { 值: 客户范围; 默认: 客户范围; 选项: 客户范围[]; 待跟数?: number };
   /** 客户来源筛选的选项（企业版）；含已停用的渠道 */
   /** 「客户来源」下拉：「未填」、渠道触点一组、渠道一组（lib/enterprise/customer-source-filter.ts 客户来源筛选项） */
   渠道筛选项?: 来源筛选组[];
@@ -1531,7 +1531,7 @@ export default function CustomersView({
             aria-label="范围"
             value={(f.scope as 客户范围 | undefined) || 客户范围.值}
             onChange={(v) => apply({ scope: v })}
-            options={客户范围.选项.map((k) => ({ value: k, label: <span title={客户范围说明[k]}>{客户范围名[k]}</span> }))}
+            options={客户范围.选项.map((k) => ({ value: k, label: <span title={客户范围说明[k]}>{客户范围名[k]}{k === "due" ? ` ${客户范围.待跟数 ?? 0}` : ""}</span> }))}
           />
         </>) : !统一公海 && !空库 && !子集 && (users.length > 1 || (公海数 ?? 0) > 0 || f.pool) ? (
           <Segmented

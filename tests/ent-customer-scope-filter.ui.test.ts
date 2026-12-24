@@ -1,9 +1,9 @@
 /**
  * 客户页「范围」筛选的界面（客户 11-18 第 12 题）：
- * - 销售：两项「我负责的 / 我参与的」，默认停在我负责的；有管理范围的多一项「我可见的」
+ * - 销售：「我负责的 / 我参与的 / 我待跟的」，默认停在我负责的；有管理范围的多一项「我可见的」
  * - 摆在标题旁边（企业版项目模式原来「客户 / 公海」页签的位置），不进筛选行；选中项写进地址栏 scope（换一项 = 回第一页重查）
  * - 1024 / 1280 / 1366 宽（左栏 220）、超长客户名 / 同事名：筛选行仍一行、范围每格字不溢出（scrollWidth）、
- *   每格中心点得中（elementFromPoint）、页面不横向撑出；手机宽（375）三项也在屏内、点得中、不横滚
+ *   每格中心点得中（elementFromPoint）、页面不横向撑出；手机宽（375）四项也在屏内、点得中、不横滚
  */
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { 读全局样式 } from "./css-read";
@@ -35,7 +35,7 @@ const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
   stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
   stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};
     export const saveCustomer=async x=>{window.__存=x;return{ok:true,id:'new'}},checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,
-    assignSalesOwner=f,取全部客户ids=f,bulkFollowStatus=f,撤销改负责人=f,deleteCustomers=f,删除前清点=async()=>({}),客户删除预检=async()=>({ok:true}),转走项目预览of=async()=>({项目数:0,项目:[]}),saveChannel=f,供应商候选=async()=>[];`);
+    assignSalesOwner=f,取全部客户ids=f,bulkFollowStatus=f,撤销改负责人=f,deleteCustomers=f,删除前清点=async()=>({}),客户删除预检=async()=>({ok:true}),转走项目预览of=async()=>({项目数:0,项目:[]}),saveChannel=f,供应商候选=async()=>[],savePlan=f,deletePlan=f,saveTask=f;`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -49,7 +49,7 @@ beforeAll(async () => {
     const 行=(id,owner)=>({id,name:长+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:owner,salesOwnerName:owner==='me'?'小王':users[1].name,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:'阿拉伯联合酋长国',extra:{level:'A'},customerNo:12});
     const rows=window.__空?[]:[行('c1','me'),行('c2','u2'),行('c3','me')];
     const 管=!!window.__管理;
-    const 范围={值:window.__范围||(管?'visible':'mine'),默认:管?'visible':'mine',选项:管?['mine','joined','visible']:['mine','joined']};
+    const 范围={值:window.__范围||(管?'visible':'mine'),默认:管?'visible':'mine',选项:管?['mine','joined','due','visible']:['mine','joined','due'],待跟数:128};
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
       <CustomersView rows={rows} total={rows.length} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',scope:范围.值}} 客户数={3} 企业版 项目看板 能新建和领取 客户范围={范围}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
@@ -94,7 +94,7 @@ for (const w of [1024, 1280, 1366]) {
     try {
       expect(await 量(page)).toEqual({ 字: "我负责的", 字溢出: false, 点得中: true, 页横滚: false, 右界内: true });
       expect(await page.locator(".list-bar > .ant-space").first().evaluate((el) => el.getBoundingClientRect().height), `宽 ${w} 筛选行一行`).toBeLessThanOrEqual(40);
-      expect(await 项们(page)).toEqual(["我负责的", "我参与的"]);
+      expect(await 项们(page)).toEqual(["我负责的", "我参与的", "我待跟的 128"]);
       await 选(page, "我参与的");
       await expect.poll(() => 推到(page)).toMatch(/[?&]scope=joined(&|$)/);
       expect(errors).toEqual([]);
@@ -102,12 +102,12 @@ for (const w of [1024, 1280, 1366]) {
   });
 }
 
-it("有管理范围：三项、默认我可见的；1024 宽筛选行一行", async () => {
+it("有管理范围：四项、默认我可见的；1024 宽筛选行一行", async () => {
   const { page, errors } = await 开(1024, { __管理: true });
   try {
     expect(await 量(page)).toEqual({ 字: "我可见的", 字溢出: false, 点得中: true, 页横滚: false, 右界内: true });
     expect(await page.locator(".list-bar > .ant-space").first().evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(40);
-    expect(await 项们(page)).toEqual(["我负责的", "我参与的", "我可见的"]);
+    expect(await 项们(page)).toEqual(["我负责的", "我参与的", "我待跟的 128", "我可见的"]);
     await 选(page, "我负责的");
     await expect.poll(() => 推到(page)).toMatch(/[?&]scope=mine(&|$)/);
     expect(errors).toEqual([]);
@@ -122,7 +122,7 @@ it("地址栏带着我参与的：停在这一项", async () => {
   } finally { await page.close(); }
 });
 
-it("手机宽（375）有管理范围、三项：整排在屏内、每格点得中、页面不横滚", async () => {
+it("手机宽（375）有管理范围、四项：整排在屏内、每格点得中、页面不横滚", async () => {
   const { page, errors } = await 开(375, { __管理: true });
   try {
     expect(await 量(page)).toEqual({ 字: "我可见的", 字溢出: false, 点得中: true, 页横滚: false, 右界内: true });

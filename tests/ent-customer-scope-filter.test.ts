@@ -44,6 +44,10 @@ import { 客户单, 单已合并 } from "@/lib/enterprise/merge-kinds";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 学员名单 } from "@/app/(app)/@pane/roster-panes";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
+import { 待跟客户ids } from "@/lib/enterprise/customer-due";
+import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
+import { 分组 } from "@/lib/plans-groups";
+import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 生效客户范围, 客户范围选项, 名单底句 } from "@/lib/enterprise/customer-scope";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -102,14 +106,14 @@ afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await pris
 
 describe("纯函数：默认值和选项", () => {
   it("销售：默认我负责的，只有负责 / 参与两项；地址栏带 visible 当默认", () => {
-    expect(客户范围选项(false)).toEqual(["mine", "joined"]);
+    expect(客户范围选项(false)).toEqual(["mine", "joined", "due"]);
     expect(生效客户范围(undefined, false)).toBe("mine");
     expect(生效客户范围("joined", false)).toBe("joined");
     expect(生效客户范围("visible", false)).toBe("mine");
     expect(生效客户范围("乱写", false)).toBe("mine");
   });
   it("有管理范围：默认我可见的，三项都有", () => {
-    expect(客户范围选项(true)).toEqual(["mine", "joined", "visible"]);
+    expect(客户范围选项(true)).toEqual(["mine", "joined", "due", "visible"]);
     expect(生效客户范围(undefined, true)).toBe("visible");
     expect(生效客户范围("mine", true)).toBe("mine");
   });
@@ -119,7 +123,7 @@ describe("客户页按范围筛（企业版项目模式）", () => {
   it("销售默认「我负责的」：列表总数 = 自己负责的 4 位（= 设置里的客户数），不含参与项目的客户", async () => {
     const p = await 打开(甲);
     expect(p.filters.scope).toBe("mine");
-    expect(p.客户范围).toMatchObject({ 值: "mine", 默认: "mine", 选项: ["mine", "joined"] });
+    expect(p.客户范围).toMatchObject({ 值: "mine", 默认: "mine", 选项: ["mine", "joined", "due"] });
     expect(p.total).toBe(4);
     expect(p.total).toBe(await prisma.customer.count({ where: { salesOwnerId: 甲.id, pool: { is: null } } }));
   });
@@ -141,7 +145,7 @@ describe("客户页按范围筛（企业版项目模式）", () => {
   it("销售管理默认「我可见的」（下属的都在）；切「我负责的」只剩自己的", async () => {
     const p = await 打开(经理);
     expect(p.filters.scope).toBe("visible");
-    expect(p.客户范围).toMatchObject({ 值: "visible", 默认: "visible", 选项: ["mine", "joined", "visible"] });
+    expect(p.客户范围).toMatchObject({ 值: "visible", 默认: "visible", 选项: ["mine", "joined", "due", "visible"] });
     // 下属负责的 4 位都在（下属加入的项目挂着的客户按原可见规则也可能在，不钉死）
     expect(p.total).toBeGreaterThanOrEqual(4);
     expect((await 打开(经理, { scope: "mine" })).total).toBe(0);
@@ -287,8 +291,8 @@ describe("渠道运营没下属的没有「我可见的」（E-1618）", () => {
     const 市管 = await 造人("sg", "marketing_mgr");
     const 空手 = await 造人("ks", "sales");
     忘掉企业版范围();
-    expect(await 范围格(渠运)).toMatchObject({ 选项: ["mine", "joined"], 默认: "mine" });
-    expect(await 范围格(空手)).toMatchObject({ 选项: ["mine", "joined"], 默认: "joined" });
+    expect(await 范围格(渠运)).toMatchObject({ 选项: ["mine", "joined", "due"], 默认: "mine" });
+    expect(await 范围格(空手)).toMatchObject({ 选项: ["mine", "joined", "due"], 默认: "joined" });
     expect(await 范围格(带人)).toMatchObject({ 默认: "visible" });
     expect(await 范围格(市管)).toMatchObject({ 默认: "visible" });
     expect((await 打开(渠运, { scope: "visible" })).filters.scope).toBe("mine");
@@ -309,5 +313,54 @@ describe("渠道运营没下属的没有「我可见的」（E-1618）", () => {
     const 两项 = new Set([...(await 号("mine")), ...(await 号("joined"))]);
     expect(可见.length).toBe(4);
     expect(可见.filter((i) => !两项.has(i))).toEqual([]);
+  });
+});
+
+describe("我待跟的（E-1615 / E-1618）", () => {
+  const 天 = 24 * 3600_000;
+  const 排 = (customerId: string, owner: 人, 偏: number, done = false) =>
+    prisma.followPlan.create({ data: { subject: "回访", plannedAt: new Date(Date.now() + 偏 * 天), customerId, ownerId: owner.id, done } });
+  const 列 = (谁: 人) => 以谁的身份(谁.id, async () =>
+    (await prisma.customer.findMany({ where: await 客户筛选条件({ scope: "due" }, 谁.id), select: { id: true } })).map((r) => r.id).sort());
+  /** 右上角名单「只看我的」里逾期和今天的客户 */
+  const 名单 = async (谁: 人) => {
+    mocks.user = { ...谁 };
+    const p = await 以谁的身份(谁.id, () => 取计划页属性(mocks.user as never, { scope: "mine" }));
+    const 事 = [...p.plans.map((x) => ({ c: x.customer.id, o: x.owner.id, 时间: x.plannedOn ?? new Date(x.plannedAt).toISOString() })),
+      ...p.tasks.map((x) => ({ c: x.customer.id, o: x.owner.id, 时间: x.dueOn ?? (x.dueAt ? new Date(x.dueAt).toISOString() : null) }))].filter((x) => x.o === 谁.id);
+    const 行 = await prisma.project.findMany({ where: { id: { in: (p.项目下一步 ?? []).filter((x) => x.ownerId === 谁.id && !x.在公海).map((x) => x.id) } }, select: { customerId: true, nextStepAt: true } });
+    const 组 = 分组([...事, ...行.map((x) => ({ c: x.customerId, 时间: x.nextStepAt!.toISOString() }))]);
+    return [...new Set([...组.逾期, ...组.今天].map((x) => x.c!))].sort();
+  };
+  it("和名单「只看我的」同一批客户：过期和今天的算、一位一次；以后的、做完的、别人的不算；公海页看得到的带出", async () => {
+    const [过期, 今天, 以后, 做完, 别人的事, 别人客户, 项目到期, 公海] = [await 建客户(甲), await 建客户(甲), await 建客户(甲), await 建客户(甲), await 建客户(甲), await 建客户(乙), await 建客户(甲), await 建客户(乙)];
+    await 排(过期.id, 甲, -2);
+    await 排(过期.id, 甲, -1);
+    await prisma.task.create({ data: { title: "寄样", dueAt: new Date(), customerId: 今天.id, ownerId: 甲.id } });
+    await 排(以后.id, 甲, 3);
+    await 排(做完.id, 甲, -1, true);
+    await 排(别人的事.id, 乙, -1);
+    // 别人负责、甲进了组看得到的客户上，甲自己的计划：算他的
+    await 挂项目(别人客户.id, 乙, { 人: 甲, 状态: "JOINED" });
+    await 排(别人客户.id, 甲, -1);
+    await prisma.project.update({ where: { id: (await 挂项目(项目到期.id, 甲)).id }, data: { nextStepAt: new Date(Date.now() - 天) } });
+    await prisma.customerPool.create({ data: { customerId: 公海.id, reason: "手动" } });
+    await 排(公海.id, 甲, -1);
+    忘掉企业版范围();
+    const 应 = [过期, 今天, 别人客户, 项目到期, 公海].map((c) => c.id).sort();
+    expect(await 列(甲)).toEqual(应);
+    expect(await 名单(甲)).toEqual(应);
+    expect((await 打开(甲, { scope: "due" })).total).toBe(5);
+    expect((await 打开(甲)).客户范围).toMatchObject({ 待跟数: 5 });
+    // 时钟可注入：拨到四天后，「以后」那位也到期了
+    expect(await 以谁的身份(甲.id, () => 待跟客户ids(甲.id, new Date(Date.now() + 4 * 天)))).toContain(以后.id);
+    // 别线公海不带出
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { line: "内贸" } });
+    await prisma.customer.update({ where: { id: 公海.id }, data: { bizLine: "外贸" } });
+    await prisma.entMember.update({ where: { userId: 乙.id }, data: { line: "外贸" } });
+    await setSetting(公海按线开关key, true);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    expect(await 列(甲)).toEqual(应.filter((i) => i !== 公海.id));
   });
 });
