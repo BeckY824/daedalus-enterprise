@@ -606,9 +606,8 @@ export async function 设回收站副手(ids: unknown): Promise<结果> {
 }
 
 export async function 设指定人(岗位: 指定人岗位, ids: unknown): Promise<结果> {
-  if (!企业版()) return 不能改;
+  if (!财务板块开着()) return { ok: false, error: "财务板块没开，名单改不了" }; // 非企业版恒关
   const me = await requireUser();
-  if (!财务板块开着()) return { ok: false, error: "财务板块没开，名单改不了" };
   if (!指定人岗位们.includes(岗位) || !Array.isArray(ids) || !ids.every((x) => typeof x === "string")) return { ok: false, error: "名单格式不对，刷新再试" };
   const r = await 存指定人(me, await 权限组织(), 岗位, ids);
   if (r.ok) 改完了();

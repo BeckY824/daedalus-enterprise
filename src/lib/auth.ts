@@ -99,7 +99,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   return u && (await 只当岗位(u)) ? null : u;
 }
 
-const 只当岗位 = async (u: SessionUser): Promise<boolean> => !u.accountId && 企业版() && (await import("./enterprise/finance-people")).是岗位账号(u.id);
+const 只当岗位 = async (u: SessionUser): Promise<boolean> => !u.accountId && (await import("./enterprise/finance-people")).是岗位账号(u.id);
 
 /** 登录的是岗位账号就回他，别的人回 null。只有 (app)/layout.tsx 和发货待办页用，别处用了就等于把那一处放给岗位账号 */
 export async function 岗位登录人(): Promise<SessionUser | null> {

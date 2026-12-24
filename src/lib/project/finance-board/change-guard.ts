@@ -8,6 +8,7 @@ import { 节点序号 } from "../nodes";
 import { 企业版字典 } from "../stage-dict";
 import { 取项目合同金额, type 合同金额 } from "../contracts";
 import { 财务板块开着 } from "./switch";
+import { 只取合同格, type 项目合同格 } from "../order-amount";
 import { 算一份, 分, 元, type 到账, type 币额 } from "./money";
 
 export const 要走改合同话 = "签订合同已经完成，改合同金额要走「发起变更」（财务同意、传签好件后生效）";
@@ -21,10 +22,9 @@ const 一样 = (c: 合同金额) => JSON.stringify([c.币种, c.数, c.分币种
 export const 要走改合同 = (p: { phase: string; node: string }, 原: 合同金额, 后: 合同金额): boolean =>
   财务板块开着() && 签订合同已完成(p) && 原.数 != null && 一样(原) !== 一样(后);
 
-type 项目钱 = { contractAmount: number | null; contractCurrency: string | null };
 /** 改项目上那一格合同金额 / 币种的入口用：这次没带这两格（传了 = false）不判。要拦回那句话 */
-export const 项目钱要走改合同 = (p: { phase: string; node: string; currency: string } & 项目钱, 后: 项目钱, 传了: boolean): string | null =>
-  传了 && 要走改合同(p, 取项目合同金额(p), 取项目合同金额({ ...p, contractAmount: 后.contractAmount, contractCurrency: 后.contractCurrency })) ? 要走改合同话 : null;
+export const 项目钱要走改合同 = (p: { phase: string; node: string; currency: string } & 项目合同格, 后: 项目合同格, 传了: boolean): string | null =>
+  传了 && 要走改合同(p, 取项目合同金额(p), 取项目合同金额({ ...p, ...只取合同格(后) })) ? 要走改合同话 : null;
 
 const 币额们 = (c: 合同金额): 币额[] => c.分币种.map((x) => ({ 币种: x.币种, 分: 分(x.数) }));
 const 记一笔 = (id: string, 币种: string, 金额分: number, 汇率: number | null = null): 到账 => ({ id, 币种, 金额分, 汇率, 已确认: true, 时刻: 0 });
