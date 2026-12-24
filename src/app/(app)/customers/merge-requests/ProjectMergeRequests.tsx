@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Input, Modal, Tag } from "antd";
+import { useFormDraft } from "@/components/FormDraft";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { dayjs } from "@/lib/utils";
@@ -44,12 +45,14 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
   const [开着, set开着] = useState<{ 种: "确认" | "拒绝" | "作废"; 行: 跨并申请一条 } | null>(null);
   const [原因, set原因] = useState("");
   const [框错, set框错] = useState<string | null>(null);
+  const 写原因 = 开着?.种 === "拒绝" || 开着?.种 === "作废";
+  const 稿 = useFormDraft({ 键: 开着 && 写原因 ? `${开着.种}项目合并:${开着.行.id}` : null, 开: 写原因, 值: { 原因 }, 带回: (v) => { if (v.原因 !== undefined) set原因(v.原因); } });
   if (!等我.length && !我发起.length && !可作废.length && !Object.keys(办了).length) return null;
 
   const 超了 = 原因.trim().length > 拒绝原因上限;
   const 没写 = 开着?.种 !== "确认" && !!开着 && !原因.trim();
   const 开 = (种: "确认" | "拒绝" | "作废", 行: 跨并申请一条) => { set开着({ 种, 行 }); set原因(""); set框错(null); };
-  const 关 = () => { if (!忙) set开着(null); };
+  const 关 = () => { if (!忙) { 稿.丢掉(); set开着(null); } };
   const 定 = async () => {
     if (!开着 || 忙 || 超了 || 没写) return;
     const { 种, 行 } = 开着;
@@ -60,6 +63,7 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
       : await 处理跨并(行.id, 种, 种 === "拒绝" ? 原因.trim() : undefined).catch(() => ({ ok: false as const, error: 网断话 }));
     set忙(null);
     if (!r.ok) { set框错(r.error); router.refresh(); return; }
+    稿.存好了();
     set办了((m) => ({ ...m, [行.id]: 种 === "作废"
       ? { 行, 状态: "已失效", 话: `你已作废：${原因.trim()}（已通知发起人和确认人）`, 作废: true }
       : 种 === "拒绝"
@@ -183,6 +187,7 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
               <div className="mrq-two-r"><span className="mrq-tg">留下</span>{一行(`${框行.留下.名}（${框行.留下.负责人}）`)}</div>
               <div className="mrq-two-r"><span className="mrq-tg">并走</span>{一行(`${框行.并掉.名}（${框行.并掉.负责人}）`)}</div>
             </div>
+            {稿.提示}
             {开着?.种 === "作废"
               ? (
                 <>

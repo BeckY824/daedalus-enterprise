@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Checkbox, Input, Modal, Table, Tag } from "antd";
+import { useFormDraft } from "@/components/FormDraft";
 import EmptyBlock from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
@@ -96,6 +97,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
   const [框错, set框错] = useState<string | null>(null);
   /** 管理员判的申请同意前必勾「已问过两位负责人」（E-431 ③） */
   const [问过, set问过] = useState(false);
+  const 稿 = useFormDraft({ 键: 开着?.种 === "拒绝" ? `拒绝客户合并:${开着.行.id}` : null, 开: 开着?.种 === "拒绝", 值: { 原因 }, 带回: (v) => { if (v.原因 !== undefined) set原因(v.原因); } });
 
   const 撤 = async (id: string) => {
     set忙(id);
@@ -118,6 +120,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
   };
   const 关 = () => {
     if (忙) return;
+    稿.丢掉();
     set开着(null);
   };
   const 超了 = 原因.trim().length > 拒绝原因上限;
@@ -139,6 +142,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
       router.refresh();
       return;
     }
+    稿.存好了();
     const 完: 办完 = 种 === "拒绝"
       ? { 行, 状态: "已拒绝", 话: `你已拒绝${原因.trim() ? `：${原因.trim()}` : ""}（已通知发起人和其余同意人）` }
       : r.状态 === "已合并"
@@ -313,6 +317,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
             )}
             {开着?.种 === "拒绝" && (
               <>
+                {稿.提示}
                 <label className="mrq-lbl" htmlFor="mrq-why">拒绝原因（必填，最多 {拒绝原因上限} 字）</label>
                 <Input.TextArea id="mrq-why" value={原因} onChange={(e) => set原因(e.target.value)} autoSize={{ minRows: 2, maxRows: 5 }} placeholder="写一句，发起人和其余同意人会看到" data-testid="merge-request-why" />
                 <div className="mrq-count">

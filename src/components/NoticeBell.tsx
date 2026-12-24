@@ -11,6 +11,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { 时长, 曲线, 间隔 } from "@/lib/motion";
 import { 读我的通知, 读通知动静, 标已读, 全部标已读, 驳回恢复申请, 不再提醒点评进展 } from "@/app/(app)/notice-actions";
+import { 不算提交 } from "@/lib/stale-submit";
 import type { 通知行 } from "@/lib/enterprise/notify";
 import { 去放弃参数, 放弃后要离开, 豁免成了话, type 豁免次 } from "@/lib/enterprise/lead-giveup-core";
 import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
@@ -137,7 +138,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
       // 电脑壳 / 手机壳各挂一份、另一份被样式藏起来（没有布局框）：它不问，省一半请求
       // 两份都看不见（如电脑壳铃铛藏在收起的区域里）：手机那份兜底问，别没人问
       if (!该我问(我, 挂着的铃铛们)) return;
-      读通知动静().then((r) => {
+      不算提交(读通知动静).then((r) => {
         if (!还在) return;
         // 来了新通知（分到我 / 转走 / 权限变了都走通知；看最新一条的时间，不看未读数）：缓存里的页不可信了，PageFreshness 听到后台换新（PR-D）
         // 上次见到的记在模块级，电脑壳和手机壳两份铃铛共用，同一条只发一次
@@ -161,7 +162,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
 
   const 拉 = useCallback(async () => {
     try {
-      const r = await 读我的通知();
+      const r = await 不算提交(读我的通知);
       // 库里存的 kind「挂靠」和旧文案不改，显示时过一遍（notice-display.ts，按需取：不进每页首屏）
       const { 通知显示 } = await import("@/lib/enterprise/notice-display");
       set行们(r.行们.map((x) => 通知显示(x)));
@@ -185,7 +186,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
       set点过((原) => new Set(原).add(r.id));
       set行们((原) => 原?.map((x) => (x.id === r.id ? { ...x, read: true } : x)) ?? 原);
       set未读((n) => Math.max(0, (n ?? 0) - 1));
-      标已读(r.id).then(set未读).catch(() => {});
+      不算提交(标已读, r.id).then(set未读).catch(() => {});
     }
     if (r.link) {
       set开着(false);

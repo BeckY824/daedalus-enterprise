@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { 不算提交 } from "@/lib/stale-submit";
+import { useHeldFiles } from "@/components/FormDraft";
 import { App, Alert, Button, Card, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload, type UploadFile } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
 import { InboxOutlined } from "@ant-design/icons";
@@ -32,7 +34,6 @@ import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 切换按钮样式 } from "@/lib/ent-import-switch";
 import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写标题, 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip"; import { SchemeAct, SchemeBar, WhyOff } from "@/components/SchemeC";
-
 /**
  * 设置 → 企业版导入（只有 CRM_ENTERPRISE=1、管理员、不在共享试用区时才摆出来）。
  *
@@ -70,7 +71,7 @@ export default function EnterpriseImportTab() {
 
   const 载入 = useCallback(
     () =>
-      企业版导入概况()
+      不算提交(企业版导入概况)
         .then((r) => {
           set概况(r);
           set出错(null);
@@ -341,6 +342,7 @@ function UploadPane({ 写挡, on出报告 }: { 写挡: string | null; on出报�
   const [就地, 提示条] = useSettingsNote();
   const 视图中 = useViewAs();
   const [文件们, set文件们] = useState<UploadFile[]>([]);
+  useHeldFiles(文件们.length);
   const [传, set传] = useState(false);
 
   async function 试跑() {

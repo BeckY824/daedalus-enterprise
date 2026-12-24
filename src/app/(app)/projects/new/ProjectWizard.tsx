@@ -33,6 +33,7 @@ import { 下一步文字上限 } from "@/lib/project/project-fields";
 import { checkDuplicate, 推荐人候选, type DuplicateHit } from "../../customers/actions";
 import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/enterprise/touchpoint";
 import { 向导查号码, 向导查客户名, type 查号码结果 } from "../../customers/number-actions";
+import { 不算提交 } from "@/lib/stale-submit";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
@@ -67,6 +68,7 @@ import { 详细地址上限, 详细地址提示 } from "@/lib/project/profile-ru
 import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 没业务角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { useWizardDraftRef } from "./useWizardDraftRef";
 import { 格里该聚焦的, hasVisibleText } from "@/lib/form-validation";
 import { 找字段, type 字段对照 } from "@/lib/form-reject";
 import { 滚法 } from "@/lib/reduced-motion";
@@ -526,8 +528,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   };
   const [显错, set显错] = useState(false);
   /**
-   * 首条沟通的截图 / 附件（11-18，选填）：和记沟通框同一个挑选块，先挑好；建档交 要传附件，建好凭回来的票逐个传，挂在这条首条沟通上
-   * （lib/enterprise/first-follow-ticket.ts：建好就分走了也传得上）。文件进不了本机草稿，关掉弹窗就没了（同记沟通框）
+   * 首条沟通的截图 / 附件（11-18，选填）：和记沟通框同一个挑选块，先挑好；建档交 要传附件，建好凭回来的票逐个传，挂在这条首条沟通上（lib/enterprise/first-follow-ticket.ts：建好就分走了也传得上）。文件进不了本机草稿，关掉弹窗就没了（同记沟通框）
    */
   const [附件们, set附件们] = useState<File[]>([]);
   const [已存, set已存] = useState(!!旧);
@@ -543,8 +544,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   };
 
   // 最新的稿（查号等了服务端回来后要按它拼，不能用发起时的旧稿）
-  const dRef = useRef(d);
-  useEffect(() => { dRef.current = d; });
+  const { dRef, 带回附件 } = useWizardDraftRef(d, 全名, 附件们.length);
 
   const 改 = <K extends keyof 稿>(k: K, v: Partial<稿[K]> | 稿[K]) => {
     setD((o) => {
@@ -567,7 +567,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     set查错("");
     try {
       if (企业版) {
-        const r = await 向导查号码(稿面.号码类型 ?? "", 号);
+        const r = await 不算提交(向导查号码, 稿面.号码类型 ?? "", 号);
         set企查(r);
         set领成话("");
         set已查(查过键(稿面, true));
@@ -575,7 +575,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         // 查号码等了一阵服务端，人可能已改了别的格：按当前稿并进去（见 wizard-merge-phone.ts）
         return 并进当前稿(setD, dRef, (o) => 并入企业查号(o, 号, 稿面.号码类型, r.值), (现) => 现.phone.trim() === 号 && 现.号码类型 === 稿面.号码类型, (新) => 存草稿(全名, { 稿: 新 }));
       }
-      const hit = await checkDuplicate(号);
+      const hit = await 不算提交(checkDuplicate, 号);
       set撞(hit);
       set已查(号);
       if (hit) return null;
@@ -1067,7 +1067,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       )}
       {接着填 && (
         // 全站同一句（lib/form-draft.ts 带回话）：已带回 + 清空
-        <Alert type="info" showIcon className="cr-alert" title={带回话(0)} action={<Button size="small" onClick={重来}>清空</Button>} />
+        <Alert type="info" showIcon className="cr-alert" title={带回话(带回附件)} action={<Button size="small" onClick={重来}>清空</Button>} />
       )}
       {企业?.没角色 && <Alert type="warning" showIcon className="cr-alert" title={没业务角色不能新建话} data-testid="wizard-no-role" />}
 
