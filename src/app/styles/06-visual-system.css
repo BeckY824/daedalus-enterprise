@@ -27,7 +27,6 @@
 .pfun-row:nth-child(3) .pfun-bar { --pfun-i: 2; }
 .pfun-row:nth-child(n+4) .pfun-bar { --pfun-i: 3; }
 /* 0 个：条不画实底，只留虚线框和一个 0，免得看着像少画了一条 */
-.pfun-bar-0 { background: transparent; border-style: dashed; border-color: var(--line); }
 .pfun-n { font-size: var(--fs-body); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .pfun-rate { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .pfun-rate-v { font-size: var(--fs-body); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }

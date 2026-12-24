@@ -4,7 +4,8 @@ import { useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { Pagination, Segmented, Tag } from "antd";
-import { 沟通时刻, 有字 } from "@/lib/project/talk-days";
+import { 有字 } from "@/lib/project/talk-days";
+import { fmtDateTime, smartTime } from "@/lib/utils";
 import EmptyState from "@/components/EmptyState";
 import {
   主题范围们, 主题范围叫法, 主题状态们, 复盘列表每页,
@@ -72,7 +73,6 @@ export default function BoardTopics({ 数, 范围, 状态 = "" }: { 数: 复盘�
   const 去 = (x: 复盘主题行) => 去页.push(x.项目去 ?? `/projects/${encodeURIComponent(x.projectId)}`);
   const 状态下拉 = (
             <FilterSelect<主题状态筛 | "">
-              size="small"
               className="rtalk-m"
               aria-label="主题状态"
               value={范围 === "wait" ? "待回复" : 状态}
@@ -122,7 +122,7 @@ export default function BoardTopics({ 数, 范围, 状态 = "" }: { 数: 复盘�
                   onKeyDown={(e) => { if (e.key === "Enter") 去(x); }}
                 >
                   <div className="rtalk-k-top">
-                    <time className="btodo-time nowrap" dateTime={x.时间}>{沟通时刻(x.时间)}</time>
+                    <time className="btodo-time nowrap" dateTime={x.时间} title={fmtDateTime(x.时间)}>{smartTime(x.时间)}</time>
                     <span className="rtalk-proj" title={[x.项目, x.节点].filter(有字).join(" · ")}>
                       {x.项目}
                       {有字(x.节点) && <span className="btodo-proj"> · {x.节点}</span>}

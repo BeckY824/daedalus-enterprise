@@ -1,5 +1,6 @@
 "use client";
 
+import { 瀑布最小柱 } from "./data-fmt";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { useMemo, type ReactNode } from "react";
@@ -199,7 +200,9 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
           name: "项目数",
           type: "bar",
           barMaxWidth: 18,
-          data: 倒.map((n) => ({ value: n.count, itemStyle: { color: 阶段色[n.phase], borderRadius: [0, 4, 4, 0] }, ...(n.count ? {} : { label: { color: palette.textFaint } }) })),
+          // 值少也看得见（和瀑布同一个最小柱长）；0 个那一段透明 = 不画柱，只留浅灰的「0」
+          barMinHeight: 瀑布最小柱,
+          data: 倒.map((n) => ({ value: n.count, itemStyle: { color: n.count ? 阶段色[n.phase] : "transparent", borderRadius: 4 }, ...(n.count ? {} : { label: { color: palette.textFaint } }) })),
           // 0 个也写「0」（浅灰），别让没有的阶段看着像漏画了一行
           label: { show: true, position: "right", color: palette.textMuted, fontSize: 12, formatter: (p: { value: number }) => String(p.value) },
         },

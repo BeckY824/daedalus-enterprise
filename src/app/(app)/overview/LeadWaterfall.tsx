@@ -59,7 +59,7 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
       barMaxWidth: 18,
       // 小值也要看得见：最小柱长 6px；0 当空值（echarts 的最小柱长会把 0 也撑出一截）
       barMinHeight: 瀑布最小柱,
-      itemStyle: { color: 色 },
+      itemStyle: { color: 色, borderRadius: 4 },
       emphasis: { focus: "series" },
       data: vs.map((v) => (v > 0 ? v : null)),
     });
