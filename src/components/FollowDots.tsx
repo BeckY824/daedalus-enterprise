@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Tooltip } from "antd";
 import { 周比话, 点阵天数, type 点阵 } from "@/lib/project/follow-dots";
 
-function 里面({ 数 }: { 数: 点阵 }) {
+function Body里面({ 数 }: { 数: 点阵 }) {
   /** 整块只占一次 Tab：停在这一格（默认今天），方向键移动 */
   const [停, set停] = useState(数.天.length - 1);
   const 走 = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -52,7 +52,7 @@ function 里面({ 数 }: { 数: 点阵 }) {
 export default function FollowDots({ 数 }: { 数: 点阵 }) {
   return (
     <section className="wmod fdots" aria-label="跟进节奏">
-      <div className="fdots-in"><里面 数={数} /></div>
+      <div className="fdots-in"><Body里面 数={数} /></div>
     </section>
   );
 }
@@ -74,7 +74,7 @@ export function LazyFollowDots({ 取 }: { 取: () => Promise<点阵 | null> }) {
   if (数 === null) return null;
   return (
     <section ref={盒} className="wmod fdots" aria-label="跟进节奏">
-      <div className="fdots-in">{数 && <里面 数={数} />}</div>
+      <div className="fdots-in">{数 && <Body里面 数={数} />}</div>
     </section>
   );
 }
