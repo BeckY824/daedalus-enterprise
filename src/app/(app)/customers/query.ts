@@ -12,8 +12,7 @@ import { 项目阶段客户条件, 项目名另比 } from "@/lib/project/custome
 import { 取档案 } from "@/lib/customer-extra-db";
 import { 多选条件, 多选键们, 档案条件, 等级条件, 规整多选 } from "./multi-filters";
 import { 读多选 } from "@/lib/multi-value";
-import { 读团队 } from "@/lib/sync/client";
-import { 部门里的人 } from "@/lib/sync/dept-policy";
+import { 读团队 } from "@/lib/sync/client"; import { 部门里的人 } from "@/lib/sync/dept-policy";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户额外条目们 } from "./extra-filters";
 import { 取编号条件 } from "./extra-filter-sql";
@@ -24,7 +23,7 @@ import { 创建时间段 } from "@/lib/custom-date-range";
 import { 将回公海条件 } from "./recycle-within";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
-import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
+import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core"; import { 星SQL, 星筛选, type 星条件键 } from "@/lib/customer-star-filter";
 import { 是客户范围 } from "@/lib/enterprise/customer-scope";
 import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
@@ -39,7 +38,7 @@ import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-s
  * 原来导出拿的是当前这一页的 rows（默认 20 条），文件名却像整张表；拆出来以后导出按同样的条件取全部。
  */
 
-export type 客户条件 = {
+export type 客户条件 = 星条件键 & {
   keyword?: string;
   grade?: string;
   followStatus?: string;
@@ -301,7 +300,7 @@ export async function 客户筛选条件(
   // 公海按业务线（1212A-64b）：公海页签（pool=1）里别线公海客户整行不出，列表、看板、导出同走这份条件。开关关着、不限线的人 = null，条件逐字不变
   const 别线收 = sp.pool === "1" ? await 公海页签非别线条件(userId) : null;
   const 条件: Prisma.CustomerWhereInput = {
-    AND: [keyword, ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(将回公海 ? [将回公海] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : []), ...(状态 ? [状态] : []), ...(档案 ? [档案] : [])],
+    AND: [keyword, ...(await 星筛选(sp, userId)), ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(将回公海 ? [将回公海] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : []), ...(状态 ? [状态] : []), ...(档案 ? [档案] : [])],
     ...(sp.grade ? { grade: sp.grade } : {}),
     ...(sp.followStatus ? { followStatus: sp.followStatus } : {}),
     ...(sp.decisionStatus ? { decisionStatus: sp.decisionStatus } : {}),
@@ -564,17 +563,18 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
   if (来源) { 段.push(`(${来源.sql})`); 值.push(...来源.values); }
   // 「我负责的」（同 客户范围条件 的 mine）
   if (sp.scope === "mine" && 企业版()) { 段.push('c."salesOwnerId" = ?'); 值.push((await requireUser()).id); }
+  const 星 = await 星SQL(sp); 段.push(...星.段); 值.push(...星.值);
   // a 放每页条数和请求页，下面的 ? 按出现顺序绑定；页码钳在 SQL 里做（越界页回最后一页，0 条回第 1 页），和 page.tsx 原来的公式一样。
   // m 必须 MATERIALIZED：不然 SQLite 会把它内联两次，扫两遍；关键词命中一次扫完记下来，数和排序都在 m 上做
   const rows = await prisma.$queryRawUnsafe<{ total: number | bigint; id: string | null }[]>(
     `WITH a(sz, pg) AS (SELECT ?, ?),
-m AS MATERIALIZED (SELECT c.id, c."createdAt" FROM "Customer" c WHERE ${段.join(" AND ")}),
+m AS MATERIALIZED (SELECT c.id, c."createdAt"${星.列} FROM "Customer" c WHERE ${段.join(" AND ")}),
 n AS (SELECT COUNT(*) AS total FROM m)
 SELECT n.total AS total, p.id AS id FROM n LEFT JOIN (
-  SELECT id, "createdAt" FROM m ORDER BY "createdAt" DESC, id DESC
+  SELECT id, "createdAt"${星.带} FROM m ORDER BY ${星.序}"createdAt" DESC, id DESC
   LIMIT (SELECT sz FROM a) OFFSET (SELECT MAX(0, MIN(pg, (total + sz - 1) / sz) - 1) * sz FROM n, a)
-) p ON 1 ORDER BY p."createdAt" DESC, p.id DESC`,
-    pageSize, 请求页, ...值,
+) p ON 1 ORDER BY ${星.出序}p."createdAt" DESC, p.id DESC`,
+    pageSize, 请求页, ...星.列值, ...值,
   );
   const total = Number(rows[0]?.total ?? 0);
   const page = Math.min(请求页, Math.max(1, Math.ceil(total / pageSize)));

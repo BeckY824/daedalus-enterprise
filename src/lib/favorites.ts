@@ -31,7 +31,7 @@ const 已搬键 = (userId: string) => `favorites-moved:${userId}`;
  * 数组 = 还没搬、又在切换视图看别人（只读，不替他写库），直接按老键里的编号显示。
  * 老收藏不在迁移里搬（迁移只建表）：本人第一次读或点星时搬。老键不删
  */
-async function 星的来处(userId: string): Promise<string[] | null> {
+export async function 星的来处(userId: string): Promise<string[] | null> {
   // 不走 getSetting 的缓存：另一个窗口刚搬完要立刻认得
   const 行 = await prisma.setting.findMany({ where: { key: { in: [老收藏键(userId), 已搬键(userId)] } } });
   if (行.some((r) => r.key === 已搬键(userId))) return null;
