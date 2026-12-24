@@ -13,12 +13,12 @@ import { 补全动作桩 } from "./helpers/action-stubs";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "recycle-confirm", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(){}});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
     export const 改组织规则=async(改)=>{(window.__calls??=[]).push(['改组织规则',改]);return {ok:true,收回:0}};
     export const 预览客户回收=async(改)=>{(window.__calls??=[]).push(['预览客户回收',改]);if(window.__预览==='throw')throw new Error('x');return window.__预览};`));
-  stub(/customers\/tri-state-actions$/, "export const 三态存占位词=async(词们)=>({ok:true,词们});export const 三态存敷衍词=async(词们)=>({ok:true,词们});export const 三态开驻场暂缓=async()=>({ok:true});export const 三态撤驻场暂缓=async(...a)=>{(window.__calls??=[]).push(['撤驻场暂缓',a]);return window.__撤??{ok:true}};export const 三态续驻场暂缓=async()=>({ok:true});");
-  stub(/onsite-preview-actions$/, "export const 三态预览填错撤销=async(...a)=>{(window.__calls??=[]).push(['预览填错撤销',a]);if(window.__填错==='throw')throw new Error('x');return window.__填错??{ok:true,影响:{总数:6,最早日:'2000-01-12',最早数:1}}};");
+  stub(/customers\/tri-state-actions$/, "export const 三态存占位词=async(词们)=>({ok:true,词们});export const 三态存敷衍词=async(词们)=>({ok:true,词们});export const 三态开驻场暂缓=async()=>({ok:true});export const 三态撤驻场暂缓=async(...a)=>{(window.__calls??=[]).push(['撤驻场暂缓',a]);if(window.__等撤)await new Promise(r=>{window.__放=r});return window.__撤??{ok:true}};export const 三态续驻场暂缓=async()=>({ok:true});");
+  stub(/onsite-preview-actions$/, "export const 三态预览填错撤销=async(...a)=>{(window.__calls??=[]).push(['预览填错撤销',a]);if(window.__等预览)await new Promise(r=>{window.__放=r});if(window.__填错==='throw')throw new Error('x');return window.__填错??{ok:true,影响:{总数:6,最早日:'2000-01-12',最早数:1}}};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -321,6 +321,54 @@ it("[T-0857] 填错了撤成了但没通知到负责人：框关掉，卡片里�
     await page.getByRole("dialog").getByRole("button", { name: "撤销暂缓" }).click();
     await page.getByRole("dialog").waitFor({ state: "detached" });
     await expect.poll(() => page.getByRole("alert").allInnerTexts()).toEqual(["暂缓已撤销；没能通知到这位负责人，请当面说一声"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("[T-1005] 点「填错了」撤销：马上写「正在处理」，处理中连点只发一次；没成能再点；成了那一行当场去掉、整页只取一次", async () => {
+  const { page, errors } = await open(true);
+  try {
+    const 设 = (x: Record<string, unknown>) => page.evaluate((y) => { Object.assign(window, y); }, x);
+    const 放 = () => page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    const 数 = async (名: string) => (await 调用们(page)).filter((c) => c[0] === 名).length;
+    const 刷了 = () => page.evaluate(() => (window as unknown as { __刷?: number }).__刷 ?? 0);
+    const 甲 = { 态: "已到期", userId: "u1", 起日: "2000-01-01", 到期日: "2000-01-15", 续了几次: 0 }, 乙 = { ...甲, 态: "待开始", userId: "u2", 起日: "2000-02-01", 到期日: "2000-02-15" };
+    await page.evaluate((x) => { document.getElementById("root")!.remove(); const d = document.createElement("div"); d.id = "root"; document.body.append(d); (window as unknown as { __render: (...a: unknown[]) => void }).__render(true, false, x); },
+      { 今天: "2000-01-20", 概览: [甲, 乙], 名们: { u1: "小甲", u2: "小乙" }, 候选: [] });
+    const 填错钮 = page.getByRole("button", { name: "填错了", exact: true });
+    // 同一瞬间连点两下：只数一次，等着的时候看得到「正在处理」、按钮灰着
+    await 设({ __等预览: true, __等撤: true });
+    await 填错钮.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
+    await page.getByText("正在处理…").waitFor();
+    expect(await 填错钮.isDisabled()).toBe(true);
+    expect(await 数("预览填错撤销")).toBe(1);
+    await 放();
+    const 框 = page.getByRole("dialog");
+    const 确定 = 框.getByRole("button", { name: "填错了，去掉这一段" });
+    // 没成：原因写在框里，不刷新，能再点
+    await 设({ __撤: { ok: false, error: "这一段暂缓刚被改过，请刷新后再看" } });
+    await 确定.click();
+    await expect.poll(() => 数("撤驻场暂缓")).toBe(1);
+    await 确定.click({ force: true });
+    await 放();
+    await 框.getByText("这一段暂缓刚被改过，请刷新后再看").waitFor();
+    expect(await 数("撤驻场暂缓")).toBe(1);
+    expect(await 刷了()).toBe(0);
+    await 设({ __撤: { ok: true, 到期日: "2000-01-15", 概览: [乙] } });
+    await 确定.click();
+    await expect.poll(() => 数("撤驻场暂缓")).toBe(2);
+    await 放();
+    await 框.waitFor({ state: "detached" });
+    await expect.poll(async () => (await page.getByTestId("onsite-status").allInnerTexts()).map((x) => x.slice(0, 2))).toEqual(["小乙"]);
+    expect(await 刷了()).toBe(1);
+    // 直接撤的那条路（不弹框）：同一瞬间连点两下只发一次
+    await 设({ __撤: { ok: true, 到期日: "2000-02-15", 概览: [] } });
+    await page.getByRole("button", { name: /^取\s?消$/ }).evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
+    await page.getByText("正在处理…").waitFor();
+    await 放();
+    await expect.poll(() => page.getByTestId("onsite-status").count()).toBe(0);
+    expect(await 数("撤驻场暂缓")).toBe(3);
+    expect(await 刷了()).toBe(2);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

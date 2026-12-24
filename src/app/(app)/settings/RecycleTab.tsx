@@ -9,7 +9,7 @@
  * - 占位词表走 三态存占位词（能改后台设置的人），整张换掉；服务端会去掉空白、标点、统一小写，存完按服务端回的显示
  * - 成交客户活跃段、继续持有、转让归零、冷项目这几块的数这里不摆（构想页只画了三个天数），照组织规则里存的 / 默认值
  */
-import { useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Select, Space, Switch, Tag } from "antd";
 import { 按时段写, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
@@ -324,7 +324,16 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
   const [起日, set起日] = useState("");
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
-  const 行们 = 数据.概览;
+  // 办成后先用动作带回的几行，整页在后台刷新一次（T-1005）：刷新回来、换了新数据，就照页面的
+  const [刷新中, 开始刷新] = useTransition();
+  const [新的, set新的] = useState<{ 底: 驻场暂缓行[]; 行们: 驻场暂缓行[] } | null>(null);
+  const 行们 = 新的 && (刷新中 || 新的.底 === 数据.概览) ? 新的.行们 : 数据.概览;
+  const 办成了 = (概览?: 驻场暂缓行[]) => {
+    set新的(概览 ? { 底: 数据.概览, 行们: 概览 } : null);
+    开始刷新(() => router.refresh());
+  };
+  // 灰掉要等下一次渲染，同一瞬间连点两下靠它挡
+  const 占着 = useRef(false);
   const 在暂缓数 = 行们.filter((x) => x.态 === "暂缓中").length;
   const 占用们 = new Set(行们.filter((x) => x.态 !== "已到期" && x.态 !== "已撤销").map((x) => x.userId));
   const 名 = (id: string) => 数据.名们[id] || "（未知成员）";
@@ -334,6 +343,8 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
     // 已到期 / 已回岗的那一段（T-0892）：只剩「填错了」这一种
     const 已结束 = 概.态 === "已到期" || 概.态 === "已撤销";
     if (!已结束 && (概.态 !== "暂缓中" || (概.起日 >= 数据.今天 && !概.旧段))) return void 做(() => 三态撤驻场暂缓(概.userId));
+    if (占着.current) return;
+    占着.current = true;
     set忙(true);
     set错("");
     // 先数「填错了」会让几位进公海；最多等 5 秒，数不出来就不写数字、照常弹框（同改天数那个框）
@@ -341,6 +352,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
       三态预览填错撤销(概.userId, 概.起日, 已结束).catch(() => null),
       new Promise<null>((ok) => setTimeout(() => ok(null), 5000)),
     ]);
+    占着.current = false;
     set忙(false);
     if (看 && !看.ok) return void set错(看.error);
     // 重新设置 / 续期过的（T-0971）：前一段在历史里，能选着一起去掉；到期日变成哪天没算出来就不给选
@@ -370,22 +382,25 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
         if (r.ok) {
           // 撤成了但没能通知到负责人：框关掉以后这句留在卡片里
           if (r.提示) set错(r.提示);
-          router.refresh();
+          办成了(r.概览);
         }
         return r.ok ? { ok: true } : { ok: false, error: r.error };
       },
     });
   };
-  const 做 = async (动作: () => Promise<{ ok: boolean; error?: string }>) => {
+  const 做 = async (动作: () => Promise<{ ok: boolean; error?: string; 概览?: 驻场暂缓行[] }>) => {
+    if (占着.current) return;
+    占着.current = true;
     set忙(true);
     set错("");
     try {
       const r = await 动作();
       if (!r.ok) set错(r.error ?? "没办成，请稍后再试");
-      else { set选(undefined); set起日(""); router.refresh(); }
+      else { set选(undefined); set起日(""); 办成了(r.概览); }
     } catch (出错) {
       set错(动作出错话(出错, "没办成，请稍后再试"));
     } finally {
+      占着.current = false;
       set忙(false);
     }
   };
@@ -420,6 +435,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
         <Input data-set-id="recycle.onsite_date" type="date" aria-label="驻场暂缓开始日期" className="tri-onsite-date" value={起日} onChange={(e) => set起日(e.target.value)} disabled={忙} />
         <WhyOff why={!选 ? "先选一位负责人" : !起日 && "先选开始日期"}><Button data-set-id="recycle.act.recycletab5" type="primary" disabled={忙 || !选 || !起日} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选, 起日))}>{起日 && 起日 < 数据.今天 ? "补设 14 天暂缓" : "排上 14 天暂缓"}</Button></WhyOff>
       </div>
+      {忙 && <div className="tri-muted" role="status">正在处理…</div>}
       {错 && <div className="tri-err" role="alert">{错}</div>}
       {后果框}
     </Card>
