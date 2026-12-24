@@ -145,6 +145,29 @@ describe("只看点亮的 / 点亮的排前", () => {
   });
 });
 
+describe("星标的客户：打开列表就看得到，停在哪个范围、在不在公海都数得上", () => {
+  it("没点过星的人打开客户列表，原来收藏的客户亮星，并搬进星标表", async () => {
+    await prisma.customerStar.deleteMany({ where: { userId: 甲.id } });
+    await setSetting(`favorites:${甲.id}`, [c[1], c[3]]);
+    expect((await 打开({})).rows.filter((r) => r.星).map((r) => r.name)).toEqual(["客3", "客1"]);
+    expect(await prisma.customerStar.count({ where: { userId: 甲.id, openMark: 1 } })).toBe(2);
+  });
+
+  it("star=1：别人名下的、公海里的也算，选了「我负责的」也一样；列表、关键词、全选一致", async () => {
+    await prisma.customer.update({ where: { id: c[0] }, data: { salesOwnerId: 总管.id } });
+    await prisma.customerPool.create({ data: { customerId: c[2], reason: "测试" } });
+    await prisma.customerStar.create({ data: { userId: 总管.id, customerId: c[2] } });
+    await prisma.customerStar.create({ data: { userId: 总管.id, customerId: c[0] } });
+    for (const sp of [{ star: "1" }, { star: "1", scope: "mine" }, { star: "1", keyword: "客" }, { star: "1", scope: "mine", keyword: "客" }] as Record<string, string>[]) {
+      const p = await 打开(sp, 总管);
+      expect([sp, 名们(p)]).toEqual([sp, ["客4", "客2", "客0"]]);
+      expect(p.total).toBe(3);
+    }
+    const 全 = await 当(总管, () => 取全部客户ids({ star: "1", scope: "mine" }));
+    expect(全.ok && [...全.ids].sort()).toEqual([c[0], c[2], c[4]].sort());
+  });
+});
+
 describe("下一步时间", () => {
   it("每行带本人点没点亮", async () => {
     await 点亮(甲, 1);

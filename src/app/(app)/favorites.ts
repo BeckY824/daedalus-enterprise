@@ -13,7 +13,7 @@ const 收藏拒话 = async (话 = 视图收藏话) => ((await 视图票失效())
 import { 项目收藏键 as 项目键, 点得开的项目, 备好星标 } from "@/lib/favorites";
 
 /**
- * 收藏的客户、项目（2026-10-02 客户，11-02 加项目：左栏各一栏，模式一样）。
+ * 客户星标、收藏的项目（2026-10-02 客户收藏，11-02 加项目；T-0553 客户改叫星标、不进左栏）。
  * 客户星标存 CustomerStar 表（不限数量）；项目收藏存 Setting，一人一份（键带用户 id，上限 8）。同事各收各的，不互相看见。
  * 不在客户表上加列，因为这是个人偏好，不是客户数据（不该同步、不该进导出）。
  * 只存 id；名字每次从库里现查，客户改了名左栏跟着变，删了的自然消失。
@@ -26,12 +26,12 @@ type 结果 = { ok: true; 收藏了: boolean } | { ok: false; error: string };
  * 切换视图时不替被看的人改，回一句话。只读管理员照存：收藏是他自己的偏好，不算改业务数据，
  * 所以写这一步走 系统写（不然 只读拦 抛错，整页崩成错误边界）。
  */
-async function 存(write: () => Promise<unknown>): Promise<void> {
+async function 存(write: () => Promise<unknown>, 重取 = "/"): Promise<void> {
   // 调用方已先回过话；这里再兜一道：系统写 前必须先问过切换视图（ent-view-as-scan.test.ts 静态守卫）
   if (await 正在切换视图()) throw new 视图只读错误(await 收藏拒话());
   await 系统写(write);
-  // 左栏在 layout 里，layout 客户端导航不重算：让它重新取一次
-  revalidatePath("/", "layout");
+  // 项目收藏在左栏（layout 客户端导航不重算），要从根上重新取；客户星标只在客户列表和客户页
+  revalidatePath(重取, "layout");
 }
 
 /**
@@ -50,7 +50,7 @@ export async function 切换收藏(customerId: string, 要亮?: boolean): Promis
     收藏了
       ? prisma.customerStar.upsert({ where: { userId_customerId_openMark: 键 }, create: { ...键, onAt: new Date() }, update: {} })
       : prisma.customerStar.updateMany({ where: 键, data: { openMark: null, offAt: new Date() } }),
-  );
+  "/customers");
   return { ok: true, 收藏了 };
 }
 

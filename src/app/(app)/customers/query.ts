@@ -292,7 +292,8 @@ export async function 客户筛选条件(
   const 国家 = 企 ? 多选条件("addrCountry", sp.country) : null;
   // 客户状态只有企业版认；开关关着地址栏带了也当没带
   const 状态 = 企 ? 多选条件("custStatus", sp.custStatus) : null;
-  const 范围 = await 客户范围条件(sp.scope, userId);
+  const 全星 = sp.star === "1" && sp.pool !== "1"; // 只看星标：本人点亮的全出，不按范围收、公海里的也算（可见范围限定层照管）
+  const 范围 = await 客户范围条件(全星 ? undefined : sp.scope, userId);
   // 企业版国家走 addrCountry，外贸档案那一层只剩来源
   const 档案 = 档案条件(企 ? undefined : sp.country, sp.source);
   // 客户来源只有企业版认（开关关着地址栏带了也当没带）；「未填」「触点:…」和渠道 id 三种，口径同快路径（关键词分页）
@@ -318,7 +319,7 @@ export async function 客户筛选条件(
     ...(sp.directOf
       ? { channelId: sp.directOf, referrerCustomerId: null }
       : {}),
-    ...公海条件(sp),
+    ...(全星 ? {} : 公海条件(sp)),
   };
   // 额外条件排在最后：SQLite 按次序判，先用便宜的（页签、负责人）把行滤少，再逐行查联系人、档案
   return 额外.length ? { AND: [条件, ...额外] } : 条件;
@@ -504,8 +505,8 @@ const 企业版才筛: readonly string[] = ["customerType", "archiveTier"];
 export async function 关键词分页(sp: 客户条件, 请求页: number, pageSize: number): Promise<{ total: number; page: number; ids: string[] } | null> {
   // 回收状态筛选只在三态开着、值认得出时才算数（关着地址栏带了 triState 照样走这条快路，11-12）
   if (sp.triState && 是三态筛选值(sp.triState) && (await 三态界面开着())) return null;
-  // 「我参与的」要按项目组员挑客户，裸 SQL 不另写一份，走老路
-  if (sp.scope === "joined" && 企业版()) return null;
+  // 「我参与的」要按项目组员挑客户、只看星标要带公海里的（客户筛选条件 的 全星），裸 SQL 不另写一份，走老路
+  if ((sp.scope === "joined" && 企业版()) || (sp.star === "1" && sp.pool !== "1")) return null;
   if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone) || 久未跟进天数(sp.idleDays) || sp.recycleWithin || sp.xf) return null;
   // 项目名另比同老路（客户筛选条件）：只比我能看的项目
   const kw = await 客户关键词SQL(sp.keyword, false, undefined, 项目名另比(() => 按谁算项目()));

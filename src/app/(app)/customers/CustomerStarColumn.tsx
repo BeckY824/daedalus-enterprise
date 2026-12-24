@@ -2,7 +2,7 @@
 
 import { Button } from "antd";
 import { StarFilled, StarOutlined } from "@ant-design/icons";
-import FavoriteStar from "@/components/FavoriteStar";
+import FavoriteStar, { 星标话 } from "@/components/FavoriteStar";
 import { NextStepTimeButton, type 存下一步时间 } from "@/components/NextStepTimeButton";
 import type { 列 } from "@/components/DataList";
 import type { 下一步 } from "@/lib/customer-star-list";
@@ -10,8 +10,6 @@ import type { 下一步 } from "@/lib/customer-star-list";
 /** 客户列表的星标件（T-0553）。写库的动作由页面（服务端）传进来，这里不引 server action */
 export type 切星 = (customerId: string, 要亮?: boolean) => Promise<{ ok: true; 收藏了: boolean } | { ok: false; error: string }>;
 type 行 = { id: string; 星?: boolean; 下一步?: 下一步 | null };
-
-const 话 = { 取消: "取消星标", 点: "点亮星标", 视图: "正在切换视图（只读）：不能改星标。要改请先点顶上的「退出」回到自己的身份" };
 
 /** 勾选框和客户名之间那一列。手机卡片用同一个 render（手机卡.前） */
 export function 星列<T extends 行>({ 切, 排前, 换排 }: { 切?: 切星; 排前: boolean; 换排: (开: boolean) => void }): 列<T> {
@@ -26,7 +24,7 @@ export function 星列<T extends 行>({ 切, 排前, 换排 }: { 切?: 切星; �
       切 ? (
         // 点不动的按钮（切换视图）上的点击不能冒到行 / 卡片上进客户页
         <span className="cust-star" onClick={(e) => e.stopPropagation()}>
-          <FavoriteStar 初值={!!r.星} 话={话} 切换={(要) => 切(r.id, 要)} />
+          <FavoriteStar 初值={!!r.星} 话={星标话} 切换={(要) => 切(r.id, 要)} />
         </span>
       ) : null,
   };

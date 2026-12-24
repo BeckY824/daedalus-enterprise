@@ -8,10 +8,13 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { 视图收藏话 } from "@/lib/enterprise/view-as-words";
 
 /**
- * 记录页名字旁边的星（客户、项目共用）：点了就进左栏收藏，再点就拿掉。
+ * 名字旁边的星（客户星标、项目收藏共用）：点一下亮，再点灭。不传 话 = 项目收藏（进左栏）。
  * 先改星的样子再等回话；失败了（回话说不行，或这一下根本没打通）退回去，原因浮在星的正上方（不弹顶部提示，原型 g.notice），不崩整页。
  * 切换视图是只读，星只能看：看到的是被看的人收没收藏。
  */
+/** 客户这一头叫「星标」（客户页名字旁、客户列表星列） */
+export const 星标话 = { 取消: "取消星标", 点: "点亮星标", 视图: "正在切换视图（只读）：不能改星标。要改请先点顶上的「退出」回到自己的身份" };
+
 export default function FavoriteStar({ 初值, 话, 切换 }: { 初值: boolean; 话?: { 取消: string; 点: string; 视图: string }; 切换: (想要: boolean) => Promise<{ ok: true; 收藏了: boolean } | { ok: false; error: string }> }) {
   const router = useRouter();
   const 视图中 = useViewAs();

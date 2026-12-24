@@ -49,10 +49,10 @@ it.each([true, false])("H-098 真实layout hosted=%s：业务时区跟环境走�
 
 it.each([true,false])("L-112 hosted=%s 每次布局只加载一次实际用于侧栏的计数与收藏",async hosted=>{
  state.hosted=hosted;state.queries=[];const layout=await AppLayout({children:null,pane:null,modal:null});
- expect(state.queries.sort()).toEqual(["customer","favorites"]);
+ expect(state.queries.sort()).toEqual(["customer"]);
  const props=找壳(layout)!;
  // 11-26 起 layout 不等这个数：传的是 Promise，壳先出、数到了再填（components/LateCount.tsx）
- const 计数=props.计数 as Record<string,unknown>;expect(计数["/customers"]).toBeInstanceOf(Promise);expect(await 计数["/customers"]).toBe(1);expect(props.收藏).toEqual([]);
+ const 计数=props.计数 as Record<string,unknown>;expect(计数["/customers"]).toBeInstanceOf(Promise);expect(await 计数["/customers"]).toBe(1);expect("收藏" in props).toBe(false);
  expect(props.要跟).toBeInstanceOf(Promise);expect(await props.要跟).toEqual({逾期:0,今天:0});
 });
 
@@ -60,7 +60,7 @@ it("企业版项目模式左栏不画商机，也就不数；客户总数左栏�
   state.hosted = false; state.queries = []; state.business = { projectMode: true }; vi.stubEnv("CRM_ENTERPRISE", "1");
   try {
     const layout = await AppLayout({ children: null, pane: null, modal: null });
-    expect(state.queries.sort()).toEqual(["favorites", "project-favorites"]);
+    expect(state.queries.sort()).toEqual(["project-favorites"]);
     expect(找壳(layout)?.计数).toBeUndefined();
   } finally { state.business = {}; }
 });

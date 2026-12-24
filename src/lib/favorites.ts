@@ -8,15 +8,10 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
 import { 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
-import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
-import { 分段查 } from "@/lib/sql-chunk";
 
-/** 收藏的客户、项目怎么存、怎么读（左栏那两栏，改动在 app/(app)/favorites.ts）。读的这一半不放在 "use server" 文件里：那里导出的每个函数都能被浏览器直接调，一个收 userId 的读函数放过去，就成了「传别人的 id 读别人的收藏」。 */
-/** 左栏摆最近点亮的几位（星本身不限数量） */
-const 左栏位数 = 8;
+/** 客户星标、项目收藏怎么存、怎么读（项目收藏在左栏；改动在 app/(app)/favorites.ts）。读的这一半不放在 "use server" 文件里：那里导出的每个函数都能被浏览器直接调，一个收 userId 的读函数放过去，就成了「传别人的 id 读别人的收藏」。 */
 export const 项目收藏键 = (userId: string) => `favorites-project:${userId}`;
 
 export type 收藏项 = { id: string; name: string };
@@ -73,17 +68,6 @@ async function 搬老收藏(userId: string): Promise<void> {
 /** 点星之前先把老收藏搬进来（不然点灭的那位表里还没有行，搬的时候又亮回来） */
 export async function 备好星标(userId: string): Promise<void> {
   await 星的来处(userId);
-}
-
-export async function 读收藏(userId: string): Promise<收藏项[]> {
-  // 新点的在上；老收藏没有时刻（倒序时 NULL 排最后），按原来的次序
-  const ids = (await 星的来处(userId)) ?? (await prisma.customerStar.findMany({ where: { userId, openMark: 1 }, orderBy: [{ onAt: "desc" }, { oldRank: "asc" }, { id: "desc" }], select: { customerId: true } })).map((x) => x.customerId);
-  if (!ids.length) return [];
-  // 名字现查：改名跟着变、删了的看不到（恢复了又回来）。按主键取（第四轮 11-14），见 按主键取没删的
-  const rows = await 分段查(ids, (段) => 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, deletedAt: true, pool: { select: { customerId: true } } } })));
-  // 全称选填（11-19）：左栏收藏没全称的叫显名（简称 → 客户编号）。公海里号码型名字打码。
-  const 按id = new Map(rows.map((r): [string, 收藏项] => [r.id, { id: r.id, name: 公海名打码(客户显名(r), !!r.pool) }]));
-  return ids.map((id) => 按id.get(id)).filter((x): x is 收藏项 => Boolean(x)).slice(0, 左栏位数);
 }
 
 export async function 收藏了吗(userId: string, customerId: string): Promise<boolean> {
