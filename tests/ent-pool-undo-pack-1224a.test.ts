@@ -146,7 +146,7 @@ describe("范围缓存当场清（不等 10 秒）", () => {
   it("线索分配整包带出公海客户：放回人马上看得到", async () => {
     const 客 = await 公海客户(销管), 项 = await 名下项目(客.id, 系统管理员);
     expect(await 看得到(销管, 客.id)).toBe(false);
-    expect(await 以(销管, () => 分配线索({ projectId: 项.id, toUserId: 销售.id }))).toMatchObject({ ok: true });
+    const 分 = await 以(销管, () => 分配线索({ projectId: 项.id, toUserId: 销售.id })); expect(分, JSON.stringify(分)).toMatchObject({ ok: true });
     expect(await 在公海(客.id)).toBe(false);
     expect(await 看得到(销管, 客.id)).toBe(true);
   });

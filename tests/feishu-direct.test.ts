@@ -10,7 +10,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 
 const 开关 = new Map<string, boolean>();
-vi.mock("@/lib/capability", () => ({
+vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 
   新功能开着: (k: string) => 开关.get(k) === true,
 }));
 vi.mock("@/lib/capability-store", async (原) => ({
