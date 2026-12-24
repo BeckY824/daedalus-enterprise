@@ -675,8 +675,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   const 回避 = await 回避的公海客户(me, ids);
   for (const x of 无效) 回避.delete(x);
   const 挡 = await 回避的公海项目(me, 项目们);
-  // 本来就不分的先剔掉，下面移交中、跨线、冷却三道整批拦只核剩下的
-  const 剩 = ids.filter((x) => !无效.has(x) && !回避.has(x));
+  const 剩 = ids.filter((x) => !无效.has(x) && !回避.has(x)); // 本来就不分的先剔掉，下面移交中、跨线、冷却三道整批拦只核剩下的
   const 剩项目 = 项目们.filter((x) => !挡.has(x));
   const 移交中 = await 移交中不能领(剩, "分");
   if (移交中) return { ok: false, error: 移交中 };
@@ -688,8 +687,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   const 冷却满 = await 客户冷却问题(剩, 给.id, me.id, undefined, true);
   if (冷却满) return { ok: false, error: 冷却满 };
   if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；${await 先恢复话(me)}` : `标了无效的客户不能分配，${await 先恢复话(me)}` };
-  // 项目行的回避在 在事务里分公海项目们 里各说各的原因（挡）
-  if (回避.size && !项目们.length && !剩.length) return { ok: false, error: 回避分客户话(回避.size) };
+  if (回避.size && !项目们.length && !剩.length) return { ok: false, error: 回避分客户话(回避.size) }; // 项目行的回避在 在事务里分公海项目们 里各说各的原因（挡）
   await 钉住老签约();
   // 一起勾的项目行：分配方式叫法事务外读（事务里读设置会等到超时）
   const 分项目 = 项目们.length ? { ids: 项目们, 上下文: { org, way: 企业版() ? await 分配方式叫法(0) : "", 带: 带待办勾(带待办), 查额: 企业版() && !(await 不设配额开着()), 挡 } } : undefined;
@@ -699,12 +697,10 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   const r = await 公海客户出手([...new Set(剩)], 给.id, me.id, "pool-assign", 带待办勾(带待办), undefined, 分项目, 要补潜客培育(企业版(), b.projectMode), undefined, 恢复计数);
   if (!r.ok) return { ok: false, error: r.超 };
   const { 到: 分到, 数: 带走, 记下: 带过来, 公海项目, 分项目结果 } = r.值;
-  // 回避的客户 / 项目可能跟着同一客户整包走了：按实际带走的对一遍，再拼回执
-  const 随带 = 对随带({ 客户: ids, 项目: 项目们 }, { 客户: 分到.map((x) => x.id), 项目: 分项目结果?.分到 ?? [] }, 分项目结果?.整包, 公海项目);
+  const 随带 = 对随带({ 客户: ids, 项目: 项目们 }, { 客户: 分到.map((x) => x.id), 项目: 分项目结果?.分到 ?? [] }, 分项目结果?.整包, 公海项目); // 回避的客户 / 项目可能跟着同一客户整包走了：按实际带走的对一遍，再拼回执
   for (const x of 随带.客户) 回避.delete(x);
   if (分项目结果) 分项目结果.没分到 = 分项目结果.没分到.filter((x) => !随带.项目.includes(x.id));
-  // 回执：没权限 = 标了无效的 + 回避的；几样话都走 无效说明（两个页面现成接在回执后面）
-  const 跳过回执 = async () => {
+  const 跳过回执 = async () => { // 回执：没权限 = 标了无效的 + 回避的；几样话都走 无效说明（两个页面现成接在回执后面）
     const 效 = await 无效回执(无效, ids, "分");
     const 话 = [效.无效说明, 回避.size ? 回避分客户话(回避.size) : "", 随带.话].filter(Boolean).join("；");
     return { 没权限: 无效.size + 回避.size, ...效, ...(回避.size ? { 无效: 无效.size + 回避.size, 回避: [...回避] } : {}), ...(话 ? { 无效说明: 话 } : {}), ...(随带.话 ? { 随带 } : {}) };
