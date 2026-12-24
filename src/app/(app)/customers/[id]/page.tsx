@@ -203,8 +203,7 @@ export default async function CustomerDetailPage({
   // 右栏不摆「项目进程变更」卡（11-24 挪进「历史变更」弹窗）：当前项目不取那 200 条节点记录
   const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true, 问新建沟通: true, 客户负责人: 企 && !customer.pool && customer.salesOwnerId === me.id })) : Promise.resolve(null);
   const aiP = llmEnabled();
-  // 联系人附件只数一遍：每人总数 = 名片 + 相册（分类数已把别的标签都归在相册）
-  const 分类附件P = 企 ? 全部联系人idP.then((ids) => 联系人分类附件数(defaultClient, ids)) : null;
+  const 分类附件P = 企 ? 全部联系人idP.then((ids) => 联系人分类附件数(defaultClient, ids)) : null; // 联系人附件只数一遍：每人总数 = 名片 + 相册（别的标签都归在相册）
   // 待办计划那 20 条：下面「只项目几样」和「归属人们」共用同一次查询（归属人取这 20 条的 ownerId，不另查一遍）
   const 待办计划P = 只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }) : null;
   const [
@@ -254,8 +253,7 @@ export default async function CustomerDetailPage({
     只读客户(defaultClient, customer),
     // 企业版客户状态（字典 custStatus，10-28 去遗留 A1）：标签行一枚章点了能改
     企 ? 页面可选项("custStatus") : [],
-    // 企业版联系人附件（10-28）：每位联系人挂了几张；附件表不分权限，能看到这位客户就能看到他联系人的附件
-    分类附件P,
+    分类附件P, // 企业版联系人附件（10-28）：每位联系人挂了几张；附件表不分权限，能看到这位客户就能看到他联系人的附件
     // 企业版客户改版（定稿 P5）：关联客户卡片、联系人号码类型、分配方式
     企 ? 关联客户们(customer.id) : null,
     企 ? 页面号码种类表().then((t) => t.map((x) => ({ 名: x.名, kind: x.kind, active: x.active }))) : undefined,

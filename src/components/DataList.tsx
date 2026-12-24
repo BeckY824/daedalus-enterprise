@@ -578,7 +578,7 @@ export default function DataList<T extends { id: string }>({
           ...(排序 && c.sorter === true ? 排表头(c, 排序) : {}),
           // 第一列就是「这一行是谁」（客户 / 线索 / 商机 / 渠道 / 联系人的名字），钉在左边。
           // 只钉常驻的：能被收进「列」里的列不该当名字
-          ...(i === 0 && c.常驻 && !c.fixed ? { fixed: "left" as const, ...(手机 && typeof c.width === "number" && c.width > 手机名字宽 ? { width: 手机名字宽 } : {}) } : {}),
+          ...(c.常驻 && (c.fixed === "left" || (i === 0 && !c.fixed)) ? { fixed: "left" as const, ...(手机 && typeof c.width === "number" && c.width > 手机名字宽 ? { width: 手机名字宽 } : {}) } : {}),
           ...(手机 && c.手机不钉 && (c.fixed === "right" || c.fixed === "end") ? { fixed: undefined } : {}),
           ...(补宽 && 列键(c) === 补宽列 && typeof c.width === "number" ? { width: c.width + 补宽 } : {}),
           // 带上列键做类名，挪到看得见 靠它找表头

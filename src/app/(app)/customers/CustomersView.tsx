@@ -1065,7 +1065,7 @@ export default function CustomersView({
   const 有领取 = !不问归属 && 能新建和领取 && 能领 && rows.some((r) => r.pool);
   const 企业列: 列<CustomerRow>[] = [
     {
-      title: "级别", key: "level", width: 76, 最小宽: 72, ...(企业 ? { 默认态按宽收: "窄" as const } : {}),
+      title: "级别", key: "level", width: 76, 最小宽: 68, ...(企业 ? { 默认态按宽收: "窄" as const } : {}),
       sorter: true,
       sortOrder: 等级排序 === "level-asc" ? "ascend" : 等级排序 === "level-desc" ? "descend" : null,
       render: (_: unknown, r) => <LevelLetter level={r.extra?.level} 空={空} />,

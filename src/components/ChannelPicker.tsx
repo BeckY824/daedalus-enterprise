@@ -15,6 +15,7 @@
  */
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { 可重试, 没取到 } from "./retry-lazy";
 import { Input } from "antd";
 import { 子渠道名, 渠道显示名, 主渠道显示名 } from "@/lib/enterprise/channel-main-core";
 
@@ -115,10 +116,10 @@ export function 常用的渠道(channels: 可选渠道[]): 可选渠道[] {
 }
 
 /** 级联框单独一包，不压首页首屏 JS（速度闸门）；取到之前摆一个同样高的置灰框 */
-const LazyCascader = dynamic(() => import("./ChannelCascader"), {
+const LazyCascader = 可重试(() => dynamic(() => import("./ChannelCascader").catch(() => 没取到("渠道选择")), {
   ssr: false,
   loading: () => <Input disabled aria-label="渠道选择正在载入" />,
-});
+}));
 
 export default function ChannelPicker({
   channels,
