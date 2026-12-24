@@ -1,16 +1,26 @@
 /** T-1025 删除框：按走法开框（申请 / 直接 / 开关关着），原因手填、差几个字边写边说 */
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { build } from "esbuild";
+import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 
 let browser: Browser, bundle: string;
+// 只为 useDeleteCustomers：服务端动作和路由换成假的
+const 假: Plugin = { name: "stub", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
+  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},replace(){},refresh(){}});");
+  stub(/^\.\/actions$/, "export const 客户删除预检=async()=>({ok:true});export const 删除前清点=async()=>({});export const deleteCustomers=async()=>({ok:true,deleted:1});");
+  b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "js", resolveDir: process.cwd() }));
+} };
 beforeAll(async () => {
-  bundle = (await build({ stdin: { contents: `
+  bundle = "window.process = { env: {} };\n" + (await build({ stdin: { contents: `
     import React, { useEffect } from 'react'; import { createRoot } from 'react-dom/client';
     import { useConsequence } from '@/components/ConsequenceDialog';
+    import { App } from 'antd';
+    import { DialogHost } from '@/components/dialog-host';
     import { 问删项目 } from '@/components/DeleteAsk';
+    import { useDeleteCustomers } from '@/app/(app)/customers/useDeleteCustomers';
     window.__调 = [];
     const 门槛 = { 字: 10, 词: 5 };
     const 申请 = async (...a) => { window.__调.push(['申请', ...a]); return { ok: true, batchId: 'b', 成的: [{ id: 'r1', targetId: 'p1', 名: '甲项目' }], 没成的: [{ targetId: 'p2', 名: '乙项目', 原因: '这个项目已经申请过删除，等系统管理员处理' }] }; };
@@ -19,21 +29,34 @@ beforeAll(async () => {
       useEffect(() => { 问删项目(问后果, 种 === '关' ? null : 种 === '直接' ? { 门槛 } : { 门槛, 申请 }, 'p1', '甲项目', { 题: '删除这个项目？', 后果: [{ 标: '会删掉', 话: '进程留痕' }], 是: '删除', 做: (...a) => { window.__调.push(['删', ...a]); } }); }, []);
       return <>{框}</>;
     }
+    const 批交 = async () => ({ ok: true, batchId: 'b', 成的: [{ id: 'r1', targetId: 'c1', 名: '甲公司' }], 没成的: [{ targetId: 'c2', 名: '乙公司', 原因: '这位客户已经申请过删除，等系统管理员处理', 已申请: true }] });
+    function 批() {
+      const { 问删除 } = useDeleteCustomers(undefined, { 门槛, 申请: 批交 });
+      useEffect(() => { 问删除([{ id: 'c1', name: '甲公司' }, { id: 'c2', name: '乙公司' }], () => window.__调.push(['删完']), [], () => window.__调.push(['清勾选'])); }, []);
+      return null;
+    }
+    window.__批 = () => createRoot(document.getElementById('root')).render(<App><DialogHost /><批 /></App>);
+    function 挡页() {
+      const [问后果, 框] = useConsequence();
+      useEffect(() => { 问删项目(问后果, { 门槛, 申请, 挡: '这位客户已申请删除，等系统管理员处理' }, 'p1', '甲项目', { 题: '删除这个项目？', 后果: [], 是: '删除', 做: () => {} }); }, []);
+      return <>{框}</>;
+    }
+    window.__挡 = () => createRoot(document.getElementById('root')).render(<挡页 />);
     window.__画 = (种) => createRoot(document.getElementById('root')).render(<页 种={种} />);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [假], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-async function 开(种: "关" | "直接" | "申请", width = 1280) {
+async function 开(种: "关" | "直接" | "申请" | "批" | "挡", width = 1280) {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
   page.setDefaultTimeout(5000);
   await page.route("http://kit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://kit.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate((v) => (window as any).__画(v), 种);
+  await page.evaluate((v) => (v === "批" || v === "挡" ? (window as any)[`__${v}`]() : (window as any).__画(v)), 种);
   await page.getByRole("dialog").waitFor();
   return page;
 }
@@ -75,6 +98,22 @@ describe("删除框按走法", () => {
     await page.getByText("已提交 1 条删除申请").waitFor();
     await page.getByText("「乙项目」这个项目已经申请过删除，等系统管理员处理").waitFor();
     expect(await 调过(page)).toEqual([["申请", "project", ["p1"], "建档的时候录重复了一条"]]);
+    await page.close();
+  });
+  it("客户已在途：项目的申请框不开，直接说明、不让写原因", async () => {
+    const page = await 开("挡");
+    await page.getByText("这位客户已申请删除，等系统管理员处理").waitFor();
+    expect(await page.getByRole("textbox").count()).toBe(0);
+    expect(await page.getByRole("button", { name: "提交申请" }).count()).toBe(0);
+    await page.close();
+  });
+  it("批量申请：回执说几位提交、几位申请过；清掉勾选，不走删完", async () => {
+    const page = await 开("批");
+    await page.getByRole("textbox", { name: "删除原因" }).fill("建档的时候录重复了一条");
+    await page.getByRole("button", { name: "提交申请" }).click();
+    await page.getByText("已提交 1 位，1 位已经申请过，没重复提交").waitFor();
+    expect(await page.getByText("「乙公司」").count()).toBe(0);
+    expect(await 调过(page)).toEqual([["清勾选"]]);
     await page.close();
   });
 });

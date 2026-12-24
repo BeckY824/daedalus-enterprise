@@ -356,7 +356,7 @@ describe("处理页的列、预检、X³ 删客户卡", () => {
     expect(await 以(乙, () => 客户删除预检([海.id]))).toEqual({ ok: false, error: 申请话.公海里 });
     expect(await 以(乙, () => 客户删除预检([验.id]))).toEqual({ ok: false, error: 申请话.验证中 });
     expect(await 以(乙, () => 客户删除预检([申.id]))).toEqual({ ok: false, error: 申请话.客户已申请 });
-    expect(await 以(乙, () => 客户删除预检([好.id, 申.id]))).toEqual({ ok: false, error: `「${申.name}」${申请话.客户已申请}` });
+    expect(await 以(乙, () => 客户删除预检([好.id, 申.id]))).toEqual({ ok: true }); // 批量里在途的跳过，别的照交
     expect(await 以(乙, () => 客户删除预检([好.id]))).toEqual({ ok: true });
     expect(await 以(管, () => 客户删除预检([验.id, 申.id]))).toEqual({ ok: true });
     await 开关(false);
@@ -591,6 +591,48 @@ describe("详情页头读在途申请", () => {
     await 交(乙, "customer", c.id);
     await 开关(false);
     expect(await 头(乙, c.id)).toEqual({ 删除设定: null, 在途删除: undefined, 不出删除: false });
+  });
+});
+
+describe("T-1025 建议补", () => {
+  it("批量里有在途的：只建其余的，在途那位标成已申请；全在途一条不建", async () => {
+    const 申 = await 客户(乙), 好 = await 客户(乙), 申2 = await 客户(乙);
+    await 交(乙, "customer", 申.id, 申2.id);
+    expect(await 以(乙, () => 客户删除预检([申.id, 申2.id]))).toMatchObject({ ok: false, error: expect.stringContaining(申请话.客户已申请) });
+    const r = await 以(乙, () => 申请删除("customer", [申.id, 好.id], 原因));
+    expect(r).toMatchObject({ ok: true, 成的: [{ targetId: 好.id }], 没成的: [{ targetId: 申.id, 已申请: true }] });
+    expect((await 以(乙, () => 申请删除("customer", [申.id, 申2.id], 原因))).ok).toBe(false);
+    expect(await raw.entDeleteRequest.count()).toBe(3);
+  });
+  it("客户在途时名下项目的删除框先给提示；换了负责人的旧申请、系统管理员不拦", async () => {
+    const c = await 客户(乙); await 项目(c.id, 乙); const p = await 项目(c.id, 乙);
+    const 头 = (u: 人) => 以(u, async () => 读删除头(u, await 权限组织(), "project", p.id));
+    expect((await 头(乙)).删除设定?.挡).toBeUndefined();
+    await 交(乙, "customer", c.id);
+    expect((await 头(乙)).删除设定?.挡).toBe("这位客户已申请删除，等系统管理员处理");
+    expect((await 头(管)).删除设定?.挡).toBeUndefined();
+    await raw.customer.update({ where: { id: c.id }, data: { salesOwnerId: 丙.id } });
+    await raw.project.update({ where: { id: p.id }, data: { ownerId: 丙.id } });
+    忘掉企业版范围();
+    expect((await 头(丙)).删除设定?.挡).toBeUndefined();
+  });
+  it.each(["管理员先点", "新负责人先点"])("旧申请挂着时新负责人提交和系统管理员同意同时发生（%s）：只成一边，客户不删", async (序) => {
+    const c = await 客户(乙); const [旧] = await 交(乙, "customer", c.id);
+    await raw.customer.update({ where: { id: c.id }, data: { salesOwnerId: 丙.id } });
+    忘掉企业版范围();
+    const 批 = () => 以(管, () => 同意删除([旧]));
+    const 提 = () => 以(丙, () => 申请删除("customer", [c.id], 原因));
+    const 两 = 序 === "管理员先点" ? [批(), 提()] : [提(), 批()];
+    const 全 = await Promise.all(两);
+    const [批果, 提果] = (序 === "管理员先点" ? 全 : [...全].reverse()) as [Awaited<ReturnType<typeof 批>>, Awaited<ReturnType<typeof 提>>];
+    expect(提果.ok).toBe(true);
+    const 话 = 批果.ok ? 批果.没成的.map((x) => x.原因).join() : 批果.error;
+    expect(批果.ok ? 批果.成的 : []).toEqual([]);
+    expect([申请话.刚处理过, "这条申请已作废：已经换了负责人"]).toContain(话);
+    expect(await 客删了(c.id)).toBe(false);
+    expect((await 行(旧)).status).toBe("已作废");
+    expect(await raw.entDeleteRequest.findMany({ where: { status: "待处理" }, select: { byUserId: true } })).toEqual([{ byUserId: 丙.id }]);
+    expect(await 通知们(乙)).toHaveLength(1);
   });
 });
 
