@@ -186,10 +186,11 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
         这一页**自己**有问答框就把光标给它——那才是这一页的主动作。
         「自己的」要当真：0.38 起右边那块全局 AI 面板在每一页都摆了一个同款输入框，
         不排除它的话 ⌘K 在任何页面都只会去聚焦面板，跳转单再也弹不出来。
+        光标已经在框里时再按一次，打开跳转单（T-1092：首页左栏搜索框写着 ⌘K）。
         ⌘K 和 ⌘J 是两件事：一个是「去哪儿 / 问一句」，一个是那块面板。
       */
       const 框 = [...document.querySelectorAll<HTMLTextAreaElement>(".cli-input textarea")].find((el) => !el.closest(".dock"));
-      if (框 && !open) {
+      if (框 && !open && document.activeElement !== 框) {
         框.focus();
         框.select();
         return;

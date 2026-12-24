@@ -848,7 +848,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             <button type="button" className="rail-search" data-rail-tip="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} aria-label={页内占着CmdK ? "搜索" : `搜索（${modifier}K）`}>
               <SearchOutlined />
               <span>搜索</span>
-              {/* 首页的 ⌘K 是「回问答框」、记录页是「换一位」：那两处不写，免得标签和按下去的对不上（lib/roster.ts） */}
+              {/* 记录页的 ⌘K 是「换一位」：那里不写，免得标签和按下去的对不上（lib/roster.ts） */}
               {!页内占着CmdK && <kbd><Shortcut>⌘K</Shortcut></kbd>}
             </button>
           ))}
