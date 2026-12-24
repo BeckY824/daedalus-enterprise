@@ -58,7 +58,7 @@ import { 项目页, type 项目页参数 } from "../projects/board-page";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 客户页看板首屏条件 } from "./board-query";
-import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步, 带星 } from "@/lib/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
+import { 仅项目一小块 } from "./project-only-block"; import { 星回显, type 星条件键 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步, 带星 } from "@/lib/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import type { SessionUser } from "@/lib/auth";
@@ -69,7 +69,7 @@ import { 批量客户自动分配预看, 批量客户自动分配 } from "../lea
 
 export const dynamic = "force-dynamic";
 
-type SP = Promise<{
+type SP = Promise<星条件键 & {
   keyword?: string;
   grade?: string;
   followStatus?: string;

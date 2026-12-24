@@ -31,12 +31,14 @@ vi.mock("@/app/(app)/customers/CustomersView", () => ({ default: () => null }));
 vi.mock("@/app/(app)/customers/HandoverPending", () => ({ default: () => null }));
 vi.mock("@/app/(app)/customers/HandoverPendingLazy", () => ({ default: () => null }));
 vi.mock("@/app/(app)/projects/ProjectsView", () => ({ default: () => null }));
+vi.mock("@/app/(app)/pool/PoolView", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import CustomersPage from "@/app/(app)/customers/page";
+import PoolPage from "@/app/(app)/pool/page";
 import { 关键词分页, 认得的条件 } from "@/app/(app)/customers/query";
 import { 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
@@ -178,7 +180,9 @@ describe("星标的客户：打开列表就看得到，停在哪个范围、在�
 });
 
 describe("只看星标和公海页同一套挡法", () => {
-  const 公海页 = () => 当(甲, async () => (await 打开({ pool: "1" })).rows);
+  // 项目模式下客户页 ?pool=1 转去 /pool：公海页就读那一页的行
+  type 池行 = { customerId: string; 客户名: string | null };
+  const 公海页 = () => 当(甲, async () => ((await PoolPage({ searchParams: Promise.resolve({}) } as never)) as unknown as { props: { rows: 池行[] } }).props.rows);
 
   it("公海按业务线开着：别线公海客户整行不出（列表、关键词、全选、上下位、下一步）", async () => {
     await prisma.entMember.update({ where: { userId: 甲.id }, data: { line: "内贸" } });
@@ -190,7 +194,7 @@ describe("只看星标和公海页同一套挡法", () => {
     await setSetting(公海按线开关key, true);
     invalidateSettingsCache();
     忘掉企业版范围();
-    expect((await 公海页()).map((r) => r.id)).not.toContain(k.id);
+    expect((await 公海页()).map((r) => r.customerId)).not.toContain(k.id);
     for (const sp of [{ star: "1" }, { star: "1", keyword: "客" }, { star: "1", starTop: "1" }] as Record<string, string>[]) {
       expect([sp, 名们(await 打开(sp))]).toEqual([sp, ["客2", "客0"]]);
       expect([sp, (await 当(甲, async () => (await 客户列表取页(sp))!(1))).ids]).toEqual([sp, [c[2], c[0]]]);
@@ -207,11 +211,11 @@ describe("只看星标和公海页同一套挡法", () => {
     忘掉企业版范围();
     const 池 = await 公海页();
     const 星 = (await 打开({ star: "1" })).rows;
-    expect(池.map((r) => r.id)).toEqual([c[2]]);
+    expect(池.map((r) => r.customerId)).toEqual([c[2]]);
     expect(星.map((r) => r.id)).toEqual([c[2]]);
-    const 取 = (r: 行) => [r.name, (r as 行 & { phone: string }).phone];
-    expect(取(星[0])).toEqual(取(池[0]));
+    expect(星[0].name).toBe(池[0].客户名);
     expect(星[0].name).not.toContain("13900000002");
+    expect((星[0] as 行 & { phone: string }).phone).not.toContain("13700000002");
   });
 });
 
