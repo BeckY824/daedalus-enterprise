@@ -303,6 +303,7 @@ export function 齐了(项: 必填项, d: 必填数据): boolean {
     case "验收通过": return d.项目.acceptancePassed;
     case "验收报告": return (d.验收报告数 ?? 0) > 0;
     case "合同附件": return (d.合同附件数 ?? 0) > 0;
+    case "建议成交价": return true; // 上面 财务加的齐了 已判，走不到这里
     case "回款": return (d.回款笔数 ?? 0) > 0;
     case "痛点标注": return 有(d.痛点标注);
     case "项目方案": return (d.项目方案数 ?? 0) > 0;

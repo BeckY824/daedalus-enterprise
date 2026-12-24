@@ -41,7 +41,7 @@ export async function 查低价(db: 比价库, projectId: string, 成交: { amou
   return r.结果 === "低" ? r.拦 : null;
 }
 
-type 项目钱 = { amount: number; currency: string; contractAmount: number | null; contractCurrency: string | null };
+type 项目钱 = { amount: number; currency: string; contractAmount?: number | null; contractCurrency?: string | null };
 /** 改项目那一路：这次动了预计成交金额或项目上那格合同金额才比；清成空 / 0 = 没填，不比 */
 export async function 改项目低价话(db: 比价库, projectId: string, 变了: readonly string[], 新: 项目钱): Promise<string | null> {
   if (!财务板块开着()) return null;
