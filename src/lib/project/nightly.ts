@@ -21,6 +21,7 @@
  *   - 同一个钟顺带做超时未跟进自动转（lib/enterprise/reply-overdue.ts，11-17）：指定回复时间过 1 小时没记有效沟通提醒，再 30 分钟自动转下一位；
  *     北京 22:00–08:30、周末和法定节假日整天不执行（调休上班日照常，cn-workday.ts）；停机按状态补，一遍只走一步（补发超时提醒后再等 30 分钟才转），链走到哪记在 EntReplyOverdue
  *   - 同一个钟顺带查 AI 余额（lib/enterprise/ai-balance-low.ts，T-0925）：设了提醒线才查，满 30 分钟一次；放在这一遍之后、不等它
+ *   - 同一个钟顺带补手填原因的 AI 归类（lib/enterprise/reason-class-run.ts，T-1041）：开关开着才跑，每次最多问 5 段；也放在这一遍之后、不等它
  *
  * 服务停过怎么补（10c，2026-11-10）：这些活都挂在本进程的钟上，服务停着就不跑。
  *   - 起钟时马上跑一遍（不等第一分钟），各自的时点照旧（00:05 / 09:00 没到的那几样等到点）
@@ -37,6 +38,7 @@ import { 系统 } from "./timeout";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";
 import { 每天清飞书暂存 } from "@/lib/enterprise/feishu-card-flow";
 import { 钟上到期提醒明细, type 到期提醒明细 } from "@/lib/enterprise/due-notice";
+import { 作废失效申请 } from "@/lib/enterprise/delete-request";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 关闭未审完挂靠 } from "@/lib/enterprise/attach-approval";
 import { 扫重复咨询待办, 扫二次新建超时 } from "@/lib/enterprise/repeat-inquiry-v1";
@@ -62,6 +64,7 @@ import { 钟上扫过期合并申请 } from "@/lib/enterprise/merge-request";
 import { 盯夜扫任务, 记夜扫没跑, 开夜扫一遍, 收夜扫一遍 } from "@/lib/telemetry/job-error";
 import { 钟上扫过期跨并申请 } from "@/lib/enterprise/project-merge-request";
 import { 钟上余额提醒 } from "@/lib/enterprise/ai-balance-low";
+import { 钟上归原因 } from "@/lib/enterprise/reason-class-run";
 import { dayjs } from "../utils";
 
 export const 夜扫时刻 = { 时: 0, 分: 5 } as const;
@@ -205,6 +208,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => undefined, (e) => console.error("[异议待裁提醒] 出错，下一遍再试", e))
       .then(() => 盯夜扫任务("异议手工退回提醒", () => 钟上手工退回提醒(现在)))
       .then(() => undefined, (e) => console.error("[异议手工退回提醒] 出错，下一遍再试", e))
+      // 删除申请（T-1025）：对象转走、退公海、删了、申请人停用的作废并通知；没有待处理的就只多一次小查询
+      .then(() => 盯夜扫任务("删除申请作废", () => 作废失效申请(现在)))
+      .then(() => undefined, (e) => console.error("[删除申请作废] 出错，下一遍再试", e))
       .then(() => 盯夜扫任务("移交作废", () => 挂起移交作废(现在)))
       .then(() => undefined, (e) => console.error("[移交作废] 出错，下一遍再试", e))
       // 挂靠申请 24 小时没人处理往上转一级，到总管理为止（P-挂靠-02）：自己不抛，这里再兜一道
@@ -235,7 +241,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
     g.__entNightlyRun = (启动 && 等 ? 等 : Promise.resolve())
       .then(() => 在一轮里(() => 跑一遍(启动)))
       .catch((e) => console.error("[定时补跑] 这一遍出错，下一分钟再试", e))
-      .finally(() => { g.__entNightlyRun = undefined; void 盯夜扫任务("AI 余额提醒", () => 钟上余额提醒()); });
+      .finally(() => { g.__entNightlyRun = undefined; void 盯夜扫任务("AI 余额提醒", () => 钟上余额提醒()); void 盯夜扫任务("原因归类", () => 钟上归原因()).catch(() => console.error("[原因归类] 补跑出错，下一分钟再试")); });
   };
   g.__entNightlyTimer = setInterval(() => 来一遍(false), 间隔毫秒);
   g.__entNightlyTimer.unref?.();

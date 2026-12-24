@@ -45,6 +45,8 @@ import GiveUpHomeTodo from "./GiveUpHomeTodo";
 import { 待我审的划转行 } from "../projects/legacy-transfer-slot";
 import LegacyTransferHomeTodo from "./LegacyTransferHomeTodo";
 import ShareConfirmHomeTodo from "./ShareConfirmHomeTodo";
+import DeleteRequestHomeTodo from "./DeleteRequestHomeTodo";
+import { 读删除待办 } from "../delete-requests/load";
 import { 我要处理的待确认 } from "@/lib/enterprise/share-confirm";
 import { 名下超上限的人 } from "@/lib/enterprise/cap-over-mark";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
@@ -124,7 +126,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const 共享待确认们 = await 我要处理的待确认({ id: user.id, name: user.name }).catch((e) => { console.error("[共享确认] 首页没读出来", e); return []; });
   // 历史留存项目的划转申请等我审（T-0219）：没有 = 不画
   const 划转们 = await 待我审的划转行(user, await 权限组织());
-  const 放弃条 = 企业版() ? <><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /></> : undefined;
+  // 删除申请等我处理（T-1025）：开关关着、看不到处理页 = 空、不画
+  const 删除们 = await 读删除待办(user, await 权限组织(), new Date()).catch((e) => { console.error("[删除申请] 首页待办没读出来", e); return []; });
+  const 放弃条 = 企业版() ? <><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /></> : undefined;
   // 首页一行「名下 N 人超持有上限」（客户 11-29）：能管公海的管理角色才有，只读查询，读不出来不挡首页
   const 回收暂停 = await 我的回收暂停(user.id).catch((e) => { console.error("[回收次数] 首页提示没读出来", e); return null; });
   // 首页接收状态小框（T-0423）：按人停表总开关开着、且能接收线索的人才有；回收满暂停另有红点那一行，不重复画

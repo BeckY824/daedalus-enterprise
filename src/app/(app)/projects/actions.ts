@@ -997,13 +997,13 @@ export async function 切项目金额待核(projectId: string, 待核: boolean) 
   } catch (e) { return 不在了(e); }
 }
 
-export async function 删除项目(projectId: string) {
+export async function 删除项目(projectId: string, 原因?: string) { // 原因：开关 delete-request 开着时系统管理员必填，关着不看
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    const r = await 删项目(me, projectId);
+    const r = await 删项目(me, projectId, 原因);
     if (r.ok) {
-      await recordAudit({ user: me, action: "delete", entity: "Project", entityId: projectId, summary: `删除项目「${r.name}」` });
+      await recordAudit({ user: me, action: "delete", entity: "Project", entityId: projectId, summary: `删除项目「${r.name}」`, ...(r.原因 ? { detail: { 原因: r.原因 } } : {}) });
       if (r.ownerId && r.ownerId !== me.id) await 项目被删通知(me, r.ownerId, r.name ?? "", r.customerId ?? "");
       刷新项目(undefined, r.customerId);
     }

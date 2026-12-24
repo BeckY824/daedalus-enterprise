@@ -5,6 +5,9 @@
  * 键 = 动作键（和 matrix.generated.json 一致）。参数里不写日历日期。
  */
 import { 规则 } from "@/lib/enterprise/rules";
+import { 能力键前缀 } from "@/lib/capability-store";
+import { 能力表 } from "@/lib/capability-data";
+import { 指纹 } from "@/lib/enterprise/ai-judge";
 import { 回收上限key, 回收事件key, 回收解除key } from "@/lib/enterprise/recycle-cap";
 export const 夹具 = { 客户: "c_perm", 联系人: "ct_perm", 待办: "tk_perm", 项目: "pj_perm" } as const;
 /** 关联客户用的另两家客户（不能关联项目自己的主客户）：客户2 = 没关联、给加关联用；客户3 = 已关联到 pj_perm、给解除关联用 */
@@ -43,6 +46,14 @@ export const 离职交接夹具 = {
 } as const;
 /** 分配公海要一位在客户公海里的客户（CustomerPool 行 + 原负责人销售（Customer 必填负责人）），分给销售（B2-8i）；每个入口只登记这一组入参 */
 export const 公海夹具 = { 客户: "c_perm_pool", 分给: "p_mgr" } as const;
+/** 删除申请（T-1025）：待申请 = 给「申请删除」用的干净客户；申请 = 销售（p_sales）对另一位客户交的一条待处理申请。只在删除申请、原因类别两类入口前后种 / 清 */
+export const 删除夹具 = { 待申请: "c_perm_del", 已申请: "c_perm_delreq", 申请: "dr_perm" } as const;
+/** 原因类别（T-1041）：两个判无效项目，各一条「待确认」的重复线索归类；写原因的人一个是销售、一个是管理员自己 */
+export const 类别原文 = "测试无效原因：和已有项目是同一个需求";
+export const 类别夹具 = [
+  { name: "销售写的", 项目: "pj_perm_rc", 写的人: "p_sales" },
+  { name: "管理员自己写的", 项目: "pj_perm_rc_admin", 写的人: "p_a_s" },
+] as const;
 const 项 = 夹具.项目;
 const 客 = 夹具.客户;
 const P = "动作 app/(app)/projects/actions.ts#";
@@ -54,6 +65,11 @@ const R = "动作 app/(app)/projects/relate-actions.ts#";
 const M = "动作 app/(app)/customers/merge-actions.ts#";
 const PL = "动作 app/(app)/customers/pool-actions.ts#";
 const L = "动作 app/(app)/leads/assign-actions.ts#";
+const DR = "动作 app/(app)/delete-requests/actions.ts#";
+const RC = "动作 app/(app)/reason-class-actions.ts#";
+const 删除申请开 = { [`${能力键前缀}${能力表.删除申请}`]: true };
+const 原因填写开 = { [`${能力键前缀}${能力表.原因填写}`]: true };
+const 类别用例 = (...改成: string[]) => 类别夹具.map((c) => ({ name: c.name, args: [{ 来源: "判无效", sourceId: c.项目, hash: 指纹(类别原文) }, ...改成] }));
 
 /**
  * 解除回收暂停：被暂停的人要靠设置现造（上限 1 次 + 一条已发生的超时回收事件），谁能解除按直属上级判。
@@ -96,6 +112,14 @@ export const 入参表: Record<string, 入参条目> = {
   [`${R}加关联客户Action`]: [项, 关联客户夹具.加, []],
   [`${R}解除关联客户Action`]: [项, 关联客户夹具.解],
   [`${C}deleteCustomers`]: [[客]],
+  // 删除申请（T-1025）：开关开着、库里有一条销售交的待处理申请（夹具见 删除夹具），同意 / 拒绝 / 撤回才分得出身份
+  [`${DR}申请删除`]: { args: ["customer", [删除夹具.待申请], "测试客户重复建了两次需要删掉一个"], settings: 删除申请开 },
+  [`${DR}撤回我的删除申请`]: { args: [删除夹具.申请], settings: 删除申请开 },
+  [`${DR}同意删除`]: { args: [[删除夹具.申请]], settings: 删除申请开 },
+  [`${DR}拒绝删除`]: { args: [[删除夹具.申请], "测试拒绝"], settings: 删除申请开 },
+  // 手填原因的类别（T-1041）：写的人不能定自己的，系统管理员除外
+  [`${RC}改原因类别`]: { cases: 类别用例("测试"), settings: 原因填写开 },
+  [`${RC}确认重复线索`]: { cases: 类别用例(), settings: 原因填写开 },
   [`${C}patchCustomer`]: [客, "name", "测试改名"],
   [`${C}patchCustomerRegion`]: [客, { province: "测试省" }],
   // 确认交接只登记申请移交这一组：离职交接那两笔接手人（销售）真放行后进「离职确认」事务，测试库单连接下事务内读库卡到 30 秒回滚，5 秒超时；权限门（只有接手人）两种交接是同一句，不另补

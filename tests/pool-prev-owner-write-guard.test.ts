@@ -103,6 +103,7 @@ const 读 = new Set([
   "src/lib/enterprise/channel-dash.ts",
   "src/lib/enterprise/coach-scope-closed.ts", // 教练范围：只读结束后第一条转让 / pool-release 留痕的原负责人，不写
   "src/lib/enterprise/cust-status-undo.ts",
+  "src/lib/enterprise/delete-request.ts", // 删除申请失效判定：只读最近一条 pool-release 的操作人（系统收回的保留），不写（T-1025）
   "src/lib/enterprise/line-viewer.ts",
   "src/lib/enterprise/merge-moved-logs.ts",
   "src/lib/enterprise/notice-sources.ts",

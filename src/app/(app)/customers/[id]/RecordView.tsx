@@ -116,6 +116,7 @@ import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
 import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "../pool-actions";
 import { useDeleteCustomers } from "../useDeleteCustomers";
+import DeletePendingLine from "@/components/DeletePendingLine";
 import { 释义下拉宽 } from "@/components/DictNote";
 import { 客户编号显示 } from "@/lib/customer-no"; import { useListKeep } from "@/lib/list-keep";
 import { 客户抬头, 客户显名 } from "@/lib/enterprise/customer-title";
@@ -233,7 +234,7 @@ export default function RecordView({
   能改联系人 = true, 待办挡话,
   能领 = true,
   能改沟通 = true,
-  能删沟通 = true,
+  能删沟通 = true, 删除设定, 在途删除,
   能删客户 = false,
   换负责人记录 = [],
   线撤 = null,
@@ -610,7 +611,7 @@ export default function RecordView({
   const [就地话, set就地话] = useState<{ 话: string; 错?: boolean } | null>(null);
   const 说就地 = (话: string, 错 = false) => set就地话({ 话, 错 });
   // 删除前预检被挡：原因写在页头下面那一行（不弹顶部提示）
-  const { 问删除 } = useDeleteCustomers((话) => 说就地(话, true));
+  const { 问删除 } = useDeleteCustomers((话) => 说就地(话, true), 删除设定);
   // 过几秒收（换了一句就重新计时）
   useEffect(() => {
     if (!就地话) return;
@@ -916,8 +917,8 @@ export default function RecordView({
     ...(能退回公海 ? [{ key: "cust-pool", label: <span title="客户和你自己的项目一起进公海">客户退回公海</span>, onClick: () => void 公海动作("放进") }] : []),
     // 合并客户第一批（11-25）：把另一家并进这位；能不能并（同事的项目、交接中、业务线不同……）在预览里说
     ...(合并口 && 能合并?.客户 ? [{ key: "cust-merge", label: 两行("合并客户", "把另一家重复的客户并进这位"), onClick: () => 开合并({ 种: "客户" }) }] : []),
-    // 删除客户（T-1040）：先只给系统管理员（page.tsx 判）；和列表同一个预检、确认框、删除动作。删完回列表，后退也不回到已删的这页
-    ...(能删客户 && !视图中 ? [{ key: "cust-delete", danger: true, label: `删除${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.replace("/customers")) }] : []),
+    // 删除客户（T-1040 / T-1025）：给谁由 page.tsx 判，要审的人叫「申请删除」；和列表同一个预检、确认框、删除动作。删完回列表，后退也不回到已删的这页
+    ...(能删客户 && !视图中 ? [{ key: "cust-delete", danger: true, label: 删除设定?.申请 ? "申请删除" : `删除${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.replace("/customers")) }] : []),
   ];
   /**
    * 「更多操作 ▾」里项目那一组（原「项目操作 ▾」，11-12 用户）：只在项目区（客户详情合并）里有。小标题「项目 · 名字（节点）」（D2 · M1-b），再是新建项目、当前项目的几项；
@@ -1470,6 +1471,7 @@ export default function RecordView({
               </ReadonlyPill>
             </div>
           )}
+          <DeletePendingLine 待={在途删除} />
         </div>
         <span className="rec-head-sp" style={{ flex: 1 }} />
         {/* 教练点评改版 PR1（11-21，原 11-12「AI / 项目操作 / 客户操作」三颗）：右端从左到右「发起点评 ▾」「更多操作 ▾」，「更多操作」永远在最右。
@@ -1505,7 +1507,7 @@ export default function RecordView({
                 ...(只读 || 视图中 ? [] : [
                 { type: "divider" as const },
                 { key: "edit", icon: <EditOutlined />, label: `编辑${b.customer}资料`, onClick: () => setCustOpen(true) },
-                { key: "delete", icon: <DeleteOutlined />, danger: true, label: `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
+                { key: "delete", icon: <DeleteOutlined />, danger: true, label: 删除设定?.申请 ? "申请删除" : `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
                 // 公海（第 6 块）：多人时、我是负责人或管理员、还不在公海里
                 ...(!独自一人(users) && 能放公海 && !customer.pool
                   ? [{ key: "pool", icon: <InboxOutlined />, label: 企业 ? "退回公海" : "放回公海", onClick: () => void 公海动作("放进") }]

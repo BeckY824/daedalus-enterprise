@@ -8,7 +8,7 @@
   "app/(app)/customers/[id]/project-only-contact-actions.ts": 1,
   "app/(app)/customers/[id]/project-zone.ts": 1,
   "app/(app)/customers/[id]/restricted.ts": 4,
-  "app/(app)/customers/actions.ts": 22,
+  "app/(app)/customers/actions.ts": 20,
   "app/(app)/customers/handover-actions.ts": 1,
   "app/(app)/customers/import-actions.ts": 8,
   "app/(app)/customers/merge-actions.ts": 9,

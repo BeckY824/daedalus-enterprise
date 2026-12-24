@@ -159,7 +159,7 @@ export async function 取画像建议(me: { id: string; name: string; role: stri
       },
     };
   } catch (e) {
-    console.warn("[画像建议] 取建议失败（已忽略，不影响保存）：", e instanceof Error ? e.message : e);
+    console.warn("[画像建议] 取建议失败（已忽略，不影响保存）：", (e as { status?: number } | null)?.status ?? "", (e as Error | null)?.name ?? "未知错误");
     return 无;
   }
 }

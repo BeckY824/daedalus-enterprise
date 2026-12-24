@@ -199,6 +199,7 @@ const 看门表 = new WeakMap<object, 流式看门>();
 /** 一次 chatRaw 里主 / 备两趟共用的计时与换备用状态（总超时只算一份，从 起 起算） */
 type 换备状态 = { 起: number; 备: string | null; 已换: boolean; 主错?: unknown };
 
+export class AI连不上 extends Error {} // 请求没拿到任何回包（断网、地址不通）：按类型认，别比文字
 /**
  * 所有对话请求的出口。主模型超时 / 5xx 重发仍失败 / 429，且设了 LLM_FALLBACK_MODEL 时，换备用模型只发一次（llm-fallback.ts）；
  * 备用也失败就抛主模型那次的原错误（话术不变），人点停则照抛。不设变量时这里什么都不多做。
@@ -315,7 +316,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
     // 超时、人点了停：原样抛，调用方按 name 认（TimeoutError / AbortError）
     if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) return e;
     // 断网时 fetch 抛的是一句英文「fetch failed」，原来直接摆到界面上（2026-10-02 排查 AI B1）
-    return 标已记(new Error("连不上 AI 服务，检查一下网络再试"));
+    return 标已记(new AI连不上("连不上 AI 服务，检查一下网络再试"));
   };
   try {
     for (let 第 = 1; ; 第++) {
@@ -379,13 +380,13 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
     }
     /*
       走我们网关的（桌面端）说人话；自己填 Key 的（自部署、网页设置里测连接）照旧给原文——
-      那些人要靠这串原文去查自己的接口哪里不对（Key 已抹掉）
+      那些人要靠这串原文去查自己的接口哪里不对（Key 已抹掉）。只给设置页测试连接（不换备用），别处抛的只带状态码、类型（T-1061）
     */
     // 认的是「这次打的是不是我们的网关」，不是「是不是桌面端」：桌面端也能自己填 Key（复查 R：原来 Key 填错了被叫去退出重登我们的账号）
     const 网关的 = /\/api\/gateway\/v1\/?$/.test(cfg.baseUrl) || /"type"\s*:\s*"gateway_error"/.test(errText);
-    if (!网关的) console.warn(`[llm] 接口返回 ${res.status}：${errText.slice(0, 300)}`);
+    const 简 = `接口返回 ${res.status}（${errText.match(/"type"\s*:\s*"([\w.-]{1,40})"/)?.[1] ?? "没给类型"}）`; if (!网关的) console.warn(`[llm] ${简}`);
     记调用失败({ status: res.status }, 模型, opts.feature, 起);
-    const 错 = Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : `接口返回 ${res.status}：${errText}`), { status: res.status });
+    const 错 = Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : opts.不换备用 ? `接口返回 ${res.status}：${errText}` : 简), { status: res.status });
     throw opts.不换备用 ? 错 : 记上游错(错, res.status, errText); // 余额不足等整次没成再认（chatRaw）；测试连接照给原文、不发通知（T-0925）
   }
   if (!opts.不换备用) await 记AI恢复(cfg, 起);
@@ -406,15 +407,15 @@ async function chatOnce(cfg: LlmConfig, system: string, prompt: string, opts: Ch
 /**
  * 读回模型接口的 JSON。读不出来的（酒店 / 公司网的登录页、反代回的 HTML）说人话，不摆英文的 SyntaxError（第二轮 AI）
  */
-async function 读回JSON<T>(res: Response, key: string | null | undefined): Promise<T> {
+async function 读回JSON<T>(res: Response): Promise<T> {
   const text = await res.text();
   try {
     const j = JSON.parse(text) as T;
     记结束原因(res, j);
     return j;
   } catch {
-    console.warn(`[llm] 回来的不是 JSON：${抹掉密钥(text, key).slice(0, 200)}`);
-    throw new Error("AI 服务回来的东西看不懂（可能网络被拦了，比如要先登录的 Wi-Fi），换个网络或稍后再试");
+    console.warn(`[llm] 回来的不是 JSON（${res.status}，${text.length} 字）`); // 控制台不带上游正文（T-1061）：里面可能原样带着送去的客户内容
+    throw Object.assign(new Error("AI 服务回来的东西看不懂（可能网络被拦了，比如要先登录的 Wi-Fi），换个网络或稍后再试"), { 格式不对: true });
   }
 }
 
@@ -423,7 +424,7 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
   const data = await 读回JSON<{
     choices?: { message?: { content?: string }; finish_reason?: string }[];
     usage?: { completion_tokens_details?: { reasoning_tokens?: number } };
-  }>(res, cfg.apiKey);
+  }>(res);
   const model = 实际模型(res, opts.model ?? cfg.model); // 换了备用就是备用：思考能力、用量、明细都记它头上
   const 键 = 上游键(cfg, model);
 
@@ -483,7 +484,7 @@ export async function chatMessagesJSON(messages: ToolMessage[], opts: ChatOpts =
     // 换个请求体也救不回来的（5xx 已在 chatRaw 重发过、限流、令牌 / 权限）：直接抛，别给出错的上游再加一轮（第三轮 B5）
     if (换协议也没用(e)) throw e;
     // 网关不认 response_format / thinking 时是 4xx：两个都去掉再试一次
-    console.warn(`[llm] JSON 调用失败，降级重试：${e instanceof Error ? e.message.slice(0, 160) : e}`);
+    console.warn(`[llm] JSON 调用失败，降级重试：${(e as { status?: number } | null)?.status ?? "无状态码"} ${e instanceof Error ? e.name : typeof e}`);
     content = await chatMessagesOnce(cfg, messages, { ...opts, thinking: undefined }, false).catch((e2) => { throw 超时说人话(e2); });
   }
   try {
@@ -499,7 +500,7 @@ export async function chatMessagesJSON(messages: ToolMessage[], opts: ChatOpts =
     } catch {
       // 模型原文不进错误信息：它会经 /api/ai/stream 原样摆到界面上，还可能带客户内容。日志只记字数（10-24 质量 #146 审查）
       console.warn(`[llm] JSON 修过一次仍解析不了（${retry.length} 字）`);
-      throw new Error(JSON格式不对);
+      throw Object.assign(new Error(JSON格式不对), { 格式不对: true });
     }
   }
 }
@@ -524,7 +525,7 @@ export async function chatTools(
   const res = await chatRaw(cfg, messages, opts, false, false, tools);
   const data = await 读回JSON<{
     choices?: { message?: { content?: string | null; tool_calls?: 工具调用[] }; finish_reason?: string }[];
-  }>(res, cfg.apiKey);
+  }>(res);
   const 模型 = 实际模型(res, opts.model ?? cfg.model);
   await 记托管版一次(data, 模型, opts.feature);
   const m = data.choices?.[0]?.message;

@@ -32,6 +32,7 @@ export const 项目附属登记: Record<string, "跟着挪" | { 不挪: string }
   EntRequiredBlock: { 不挪: "必填拦截记录，记的是当时的客户" },
   InboundCommunicationIngest: { 不挪: "入站消息的收件记录，留在当时的客户" },
   EntShareConfirm: { 不挪: "待确认的项目是软删态，换不了客户" },
+  EntDeleteRequest: { 不挪: "删除申请，customerId 记的是提交时的客户，只留痕；同意时按对象现在的样子判，对象没了就作废" },
   EntLegacyTransfer: { 不挪: "历史留存划转申请，记的是申请时的客户，只留痕；审核时按项目现在的客户判" },
   EntProjectMergeRequest: { 不挪: "跨负责人合并申请记发起时的客户；两个项目不在同一位客户名下时，确认会判失效" },
 };

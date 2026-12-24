@@ -3390,3 +3390,65 @@ model UserPref {
 
   @@id([userId, key])
 }
+
+/// 手填原因的类别（T-1041，迁移 20261224100000-ent-reason-class）：原文照存各处老字段，这里只存 AI / 人归的类别。没有这一行 = 老数据，照旧按名字认；不回填、迁移里不许 INSERT。
+/// 不建外键：source 决定 sourceId 指哪张表。hash = 原文指纹（ai-judge.ts 指纹），和现在的原文对不上 = 这行不算数。读这张表不受开关 reason-write 控制
+model EntReasonClass {
+  id         String    @id @default(cuid())
+  /// 哪一类操作（reason-text.ts 原因来源们）和那条东西的编号
+  source     String
+  sourceId   String
+  hash       String
+  /// 待归纳 / 已归 / 归不出 / 待确认（AI 归成「重复线索」，等上级确认，不生效）
+  status     String    @default("待归纳")
+  /// 生效的类别：名字 + 字典项 id（不是字典里的类别为空；改名后照 id 认）
+  category   String?
+  categoryId String?
+  /// AI 当时的判断和用的模型，人改了也留着
+  aiCategory String?
+  model      String?
+  /// 类别谁定的：AI / 人 / 系统
+  by         String?
+  /// 写原因的人：能改、能确认的是他的直属上级和系统管理员，按现在的组织架构现算
+  authorId   String?
+  editedById String?
+  editedAt   DateTime?
+  /// 真问过 AI 没归出来的次数（满 3 次记归不出；AI 停用、没配、额度不够不算）；triedAt = 最近一次开跑的时刻，两个进程同时补跑靠它抢
+  tries      Int       @default(0)
+  triedAt    DateTime?
+  at         DateTime  @default(now())
+
+  @@unique([source, sourceId])
+  @@index([status, triedAt])
+}
+
+/// 删客户、删项目的申请（T-1025，迁移 20261224110000-ent-delete-request）：负责人提交，系统管理员同意才进回收站；系统管理员直接删也记一行（状态 = 直接删除），删除原因只有这一个来源。
+/// 不建外键（对象删了、人停用，申请照留）。规矩见 lib/enterprise/delete-request.ts；开关 delete-request 只管收不收新申请，已有的照样能处理
+model EntDeleteRequest {
+  id          String    @id @default(cuid())
+  /// 批量提交时同一批同号
+  batchId     String
+  /// customer / project
+  kind        String
+  targetId    String
+  /// 提交时的名字（客户显名 / 项目名）
+  targetName  String
+  /// 提交时所属客户，只作留痕（kind = customer 时就是它自己）
+  customerId  String
+  /// 申请人 = 提交时的负责人；直接删除的是动手的系统管理员
+  byUserId    String
+  /// 原因原文
+  reason      String
+  /// 待处理 / 已同意 / 已拒绝 / 已撤回 / 已作废 / 直接删除
+  status      String    @default("待处理")
+  /// 拒绝理由（系统管理员写）/ 作废原因（系统写）
+  note        String?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  /// 另有一条只对待处理生效的唯一索引 EntDeleteRequest_target_pending_uq(kind, targetId) WHERE status = 待处理：schema 写不出带条件的唯一索引，只在迁移里
+  @@index([status, createdAt])
+  @@index([byUserId, status])
+  @@index([kind, targetId, status])
+}
