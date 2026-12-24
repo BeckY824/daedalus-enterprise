@@ -22,7 +22,7 @@ import { 真回车 } from "@/lib/enter-key";
  *
  * 切换视图（P-全局-01）时不给改名、删除：屏上这段是自己的，但列表那边是空的，改了删了人找不到对应。
  */
-export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 相关客户 }: {
+export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 待办到期, 相关客户 }: {
   标题: string;
   /** 落库后的对话 id；还没落库 = null */
   对话id: string | null;
@@ -32,6 +32,7 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
   待办?: ReactNode;
   /** 本人没做完的待办 + 计划几条（首页数好的） */
   待办数?: number;
+  待办到期?: { 逾期: number; 今天: number };
   /** 本会话提到过的客户 id，抽屉点开时现认 */
   相关客户?: () => string[];
 }) {
@@ -113,7 +114,7 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
         </Tooltip>
       )}
       <span className="cli-head-sp" />
-      <TodoChip 待办数={待办数} 相关客户={相关客户}>{待办}</TodoChip>
+      <TodoChip 待办数={待办数} 到期={待办到期} 相关客户={相关客户}>{待办}</TodoChip>
       {!中栏.露着 && (
         <Tooltip title="新建对话" placement="bottom">
           <button type="button" className="cli-head-ib" aria-label="新建对话" onClick={新建}>

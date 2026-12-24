@@ -2,21 +2,19 @@
 /**
  * 「待办 N」（T-1092，原来是一层浮层）：点开右侧抽屉（手机全屏）。上半是原来那几条提醒行，下半是本人没做完的待办和跟进计划（TodoList，点开才取）。
  * 提醒行一直挂着（forceRender），各自没数据时画空——N = 真画出来的行 + 待办数（首页本来就数好的，不另查）。
- * 数字颜色：有逾期用逾期红，只有今天到期的用琥珀（和左栏角标同一份数）。
+ * 数字颜色：抽屉里有逾期的用逾期红，只有今天到期的用琥珀。到期 = 本人计划和待办，和 N 同一批（左栏角标另含项目下一步，这里不算）。
  */
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Drawer } from "antd";
-import { 要跟Context } from "@/components/FollowDue";
 import { useNarrow } from "@/lib/roster";
 import TodoList from "./TodoList";
 
-export default function TodoChip({ children, 待办数 = 0, 相关客户 }: { children?: ReactNode; 待办数?: number; 相关客户?: () => string[] }) {
+export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户 }: { children?: ReactNode; 待办数?: number; 到期?: { 逾期: number; 今天: number }; 相关客户?: () => string[] }) {
   const [层, set层] = useState<HTMLDivElement | null>(null);
   const [行数, set行数] = useState(0);
   const [开, set开] = useState(false);
   const 钮 = useRef<HTMLButtonElement>(null);
   const 窄 = useNarrow("(max-width: 767px)");
-  const 要跟 = useContext(要跟Context);
   useEffect(() => {
     if (!层) return;
     const 量 = () => set行数(层.childElementCount);
@@ -41,7 +39,7 @@ export default function TodoChip({ children, 待办数 = 0, 相关客户 }: { ch
   return (
     <div className="cli-head-todo" hidden={数 === 0 && !开 ? true : undefined}>
       <button ref={钮} type="button" className="cli-head-chip" aria-expanded={开} aria-haspopup="dialog" onClick={() => set开(true)}>
-        待办 <b className={要跟.逾期 > 0 ? "is-over" : 要跟.今天 > 0 ? "is-today" : undefined}>{数}</b>
+        待办 <b className={到期?.逾期 ? "is-over" : 到期?.今天 ? "is-today" : undefined}>{数}</b>
       </button>
       <Drawer
         placement="right"
