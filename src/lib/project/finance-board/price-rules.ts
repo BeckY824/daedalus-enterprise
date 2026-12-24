@@ -2,6 +2,9 @@
 import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
+import { 币种不同话, 要附同意话, 不能低于话 } from "./price-words";
+
+export { 币种不同话, 要附同意话, 不能低于话 };
 
 /** 只有负责人（项目不在公海）、财务、系统管理员。销售管理、条线总管理、直属上级一律看不到 */
 export const 能看建议价 = (me: 谁, p: { ownerId: string; pooledAt?: Date | null }, org: 组织 | null): boolean =>
@@ -9,10 +12,6 @@ export const 能看建议价 = (me: 谁, p: { ownerId: string; pooledAt?: Date |
 
 export type 低价办法 = "附同意可继续" | "一律不能低于";
 export type 比价步 = "填预计金额" | "签合同";
-
-export const 币种不同话 = "币种不同，没有比";
-export const 要附同意话 = "低于建议成交价：先写原因、附上定价人同意的截图，才能继续";
-export const 不能低于话 = "低于建议成交价，现在的设置是一律不能低于";
 
 export type 建议价 = { price: number; currency: string; priceAt: Date | null };
 export type 同意记录 = { price: number | null; currency: string | null; dealAmount: number | null; createdAt: Date };

@@ -6,6 +6,7 @@ import Shortcut from "@/components/Shortcut";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useFormDraft, useDraftScope } from "@/components/FormDraft";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 去价卡 } from "./finance/PriceJump";
 import { 真回车 } from "@/lib/enter-key";
 
 /** 编辑器拿到的：草稿、改草稿、提交（下拉、日期选了就存，传选中的值，不等 setState）、在不在存 */
@@ -306,7 +307,7 @@ export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存
     >
       <编辑区 编辑器={编辑器} 草稿={草稿} set草稿={set草稿} 提交={(v) => void 提交(v)} 忙={忙} />
       {附言 && <div className="proj-inline-hint" role="status">{附言}</div>}
-      {错 && <div className="proj-inline-err" role="alert">{错}</div>}
+      {错 && <div className="proj-inline-err" role="alert">{错}<去价卡 话={错} /></div>}
       {稿.提示}
       <div className="proj-inline-acts" ref={按钮排}>
         <span className="proj-inline-hint" role={忙 ? "status" : undefined}>

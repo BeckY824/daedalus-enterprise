@@ -6,15 +6,21 @@
 import { 财务等待话, 财务提醒话 } from "@/lib/project/finance-required";
 import { 导入项目灰字 } from "@/lib/project/imported";
 import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { ProjectFold } from "../ProjectFold";
+import { 建议价落点 } from "./PriceJump";
 import type { 财务板块数据 } from "./load";
+
+const PriceCard = dynamic(() => import("./PriceCard"));
 
 export type 摆位 = "合同后" | "发票后";
 type 卡参 = { projectId: string; 卡: 财务板块数据["卡"] };
 
 const 摆法: Record<摆位, (x: 卡参) => ReactNode> = {
-  合同后: () => (
+  合同后: ({ projectId, 卡 }) => (
     <>
       {/* —— 建议成交价 —— */}
+      {卡.建议成交价 && <ProjectFold id={建议价落点} 名="建议成交价"><PriceCard projectId={projectId} 数据={卡.建议成交价} /></ProjectFold>}
       {/* —— 合同变更 —— */}
       {/* —— 付款阶段 —— */}
       {/* —— 平台单 —— */}

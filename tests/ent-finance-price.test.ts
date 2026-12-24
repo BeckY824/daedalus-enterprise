@@ -27,6 +27,8 @@ import { 建合同, 改合同 } from "@/lib/project/contracts-db";
 import { 写一步, 核对改项目钱 } from "@/lib/project/recon-steps";
 import { saveContract } from "@/app/(app)/customers/actions";
 import { 存建议价, 附同意, 读建议价, 查低价, type 同意图 } from "@/lib/project/finance-board/price-db";
+import { 读建议价Action, 存建议价Action, 附同意Action } from "@/app/(app)/projects/[id]/finance/price-actions";
+import { 读财务挂载 } from "@/app/(app)/projects/[id]/finance/load";
 import { 改价记录们 } from "@/lib/project/finance-board/price-read";
 import { 设低价办法 } from "@/lib/project/finance-board/settings";
 import { 设低价办法动作 } from "@/app/(app)/settings/finance-gate-actions";
@@ -220,5 +222,41 @@ describe("总开关关着 = 和以前一样", () => {
     await 设低价办法("一律不能低于");
     expect(await 以(管, () => 设低价办法动作("附同意可继续"))).toMatchObject({ ok: false });
     expect(查).not.toHaveBeenCalled();
+  });
+});
+
+const 表单 = (amount: number, 文件 = new File([图.字节 as Uint8Array<ArrayBuffer>], 图.name, { type: 图.mime })) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries({ projectId: 项目id, moment: "签合同", amount: String(amount), currency: "CNY", reason: "编造原因" })) f.set(k, v);
+  f.append("图", 文件);
+  return f;
+};
+const 挂载 = async (u: 人) => 以(u, async () => 读财务挂载({ me: u as never, 规则: 默认组织规则, org: await 权限组织(), p: await 项目() as never }));
+
+describe("页面用的动作和挂载口", () => {
+  it("负责人走动作能存、能带图附同意；看不了价的人直接调被拒", async () => {
+    await 开(true);
+    expect(await 以(销售, () => 存建议价Action(项目id, { price: 88888, currency: "CNY", quotedBy: "编造报价人" }))).toEqual({ ok: true });
+    for (const u of [销管, 条线管, 上级, 别的销售, 只读]) {
+      expect(await 以(u, () => 存建议价Action(项目id, { price: 1, currency: "CNY", quotedBy: "x" })), u.name).toMatchObject({ ok: false });
+      expect(await 以(u, () => 附同意Action(表单(1))), u.name).toMatchObject({ ok: false });
+      const 见 = await 以(u, () => 读建议价Action(项目id));
+      expect(JSON.stringify(见), u.name).not.toMatch(/88888/);
+    }
+    expect(await 以(销售, () => 附同意Action(表单(60000, new File(["x"], "a.txt", { type: "text/plain" }))))).toMatchObject({ ok: false });
+    expect(await 以(销售, () => 附同意Action(表单(60000)))).toEqual({ ok: true });
+    expect(await prisma.attachment.count({ where: { priceLogId: { not: null } } })).toBe(1);
+    const 见 = await 以(销售, () => 读建议价Action(项目id));
+    expect(见).toMatchObject({ 能看: true, 记录: [{ kind: "低价", moment: "签合同", dealAmount: 60000 }, { kind: "改价", price: 88888 }] });
+  });
+  it("挂载口：负责人有卡；看不了价的人没附过同意就没有卡；总开关关着整块没有", async () => {
+    await 开(true);
+    expect((await 挂载(销售)).财务板块?.卡.建议成交价).toMatchObject({ 能看: true });
+    expect((await 挂载(只读)).财务板块?.卡.建议成交价).toBeUndefined();
+    await 定价(); await 同意(60000);
+    expect((await 挂载(只读)).财务板块?.卡.建议成交价).toEqual({ 能看: false, 已附同意: true });
+    await 开(false);
+    expect((await 挂载(销售)).财务板块).toBeUndefined();
+    expect(await 以(销售, () => 读建议价Action(项目id))).toBeNull();
   });
 });
