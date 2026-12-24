@@ -4,6 +4,8 @@
  * 总开关关着时不读库、数据里没有「财务」：加的项一律算齐（配过也不拦），免的项照旧要。
  * 目录里加了项，设置页「节点必填」就会列出来：要在 settings/seg/Advance.tsx 按总开关藏。
  */
+import { 新功能开着 } from "@/lib/new-feature-gate";
+import { 同名们 } from "../stage-dict";
 import { 是首款节点 } from "../finance-required";
 import { 首款不要回款, type 免查数据 } from "./gate-rules";
 
@@ -24,6 +26,12 @@ const 判们: Record<财务必填项, (d: 财务必填数据) => boolean> = {
   // —— 发货 ——
 };
 const 判法: Readonly<Record<string, ((d: 财务必填数据) => boolean) | undefined>> = 判们;
+
+// 总开关现判（同 switch.ts 财务板块开着；这里界面也引，走不带库的入口，浏览器里一律算关）
+export const 有固定必填 = (): boolean => 新功能开着("finance-mgmt") && 新功能开着("finance-board");
+/** 不用在设置里配就必填的项：总开关开着时，「方案敲定」一定要有建议成交价 */
+export const 加固定必填 = (node: string, 配的: readonly string[]): readonly string[] =>
+  !有固定必填() || 配的.includes("建议成交价") || !同名们(node).includes("方案敲定") ? 配的 : [...配的, "建议成交价"];
 
 /** 是财务板块加的项 → 齐没齐；不是 → null，照 required.ts 原来的判 */
 export const 财务加的齐了 = (项: string, d: 财务必填数据 | undefined): boolean | null => {

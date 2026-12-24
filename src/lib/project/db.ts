@@ -897,8 +897,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     }
     // 企业版字段权限：动了「只能看」的金额（含合同金额、定金金额、成交需求）/ 负责人 / 预计成交日期 / 痛点标注 / 合同状态就拒（名称、备注、联系人不在表里，照旧能改）
     const 挡 = 改不了的话(级别, 变了.flatMap((k) => (项目列字段[k] ? [项目列字段[k]] : [])));
-    if (挡) return { ok: false as const, error: 挡 };
-    const 低 = await 改项目低价话(tx, p.id, 变了, 新); if (低) return { ok: false as const, error: 低 }; // 建议成交价（T-1056）
+    if (挡) return { ok: false as const, error: 挡 }; const 低 = await 改项目低价话(tx, p.id, 变了, 新); if (低) return { ok: false as const, error: 低 }; // 建议成交价（T-1056）
     // 物流状态「运输中」时物流单号必填（客户原话「当物流状态变为运输中时必填」）：这次动了物流状态或单号才判，
     // 改完是运输中（按默认项 dict-projLogistics-1 认，改了名也认）且单号空就拒；就地改、编辑框、完成节点框、ProjectTeam 都走这里
     if (企业版() && (变了.includes("logisticsStatus") || 变了.includes("trackingNo"))) {
