@@ -20,7 +20,6 @@ import { 是附件编号, 是沟通附件类型, type 附件, type 归属 } from
 import { 看待确认 } from "./enterprise/soft-delete-core";
 import { 本进程跑后台任务 } from "./jobs";
 import { 分段查 } from "./sql-chunk";
-import { 财务板块开着 } from "./project/finance-board/switch";
 
 /**
  * 附件放哪：桌面端 = 数据目录（每个账号一个，和 crm.db 放一起，自动备份跟着走）；
@@ -60,8 +59,8 @@ export function 给界面(r: 行, 目录 = 附件目录()): 附件 {
   return { id: r.id, name: r.name, mime: r.mime, size: r.size, width: r.width, height: r.height, createdAt: r.createdAt.toISOString(), 有文件: 有文件(r.id, 目录), ...(是沟通附件类型(r.tag) ? { 类型: r.tag } : {}) };
 }
 
-/** 改价的同意截图（T-1056）不算项目附件：列表、个数、分类数都不带它，只从改价记录那条路看（finance-board/price-read.ts）。开关关着不读这一列 */
-const 不带同意截图 = () => (财务板块开着() ? { priceLogId: null } : {});
+/** 改价的同意截图（T-1056）不算项目附件：列表、个数、分类数都不带它，只从改价记录那条路看（finance-board/price-read.ts）。开过又关掉一样不带 */
+const 不带同意截图 = { priceLogId: null };
 
 const 选列 = { id: true, name: true, mime: true, size: true, width: true, height: true, createdAt: true, tag: true } as const;
 
@@ -76,7 +75,7 @@ export function 分类条件(分类: string | null | undefined) {
 
 export async function 列附件(db: PrismaClient, 挂在: 归属, 目录 = 附件目录(), 分类?: string | null, /** 只要这个人传的 */ 传的人?: string): Promise<附件[]> {
   // 项目附件列表不带回款凭证 / 发票附件（它们另有鉴权，见 lib/project/proof-db.ts）；没有凭证附件时这两个条件恒真
-  const 行们 = await db.attachment.findMany({ where: { ...挂在, ...("projectId" in 挂在 ? { paymentId: null, invoiceId: null, ...不带同意截图() } : {}), ...分类条件(分类), ...(传的人 ? { userId: 传的人 } : {}) }, orderBy: { createdAt: "asc" }, select: { ...选列, sha256: true } });
+  const 行们 = await db.attachment.findMany({ where: { ...挂在, ...("projectId" in 挂在 ? { paymentId: null, invoiceId: null, ...不带同意截图 } : {}), ...分类条件(分类), ...(传的人 ? { userId: 传的人 } : {}) }, orderBy: { createdAt: "asc" }, select: { ...选列, sha256: true } });
   // T-0505：只有项目附件多带内容指纹（浏览器重试前按内容认是不是已经传上了）；别的挂法返回内容不变
   const 项目 = "projectId" in 挂在;
   return 行们.map(({ sha256, ...r }) => ({ ...给界面(r, 目录), ...(项目 ? { sha256 } : {}) }));
@@ -142,7 +141,7 @@ export async function 附件个数(
     }
   }
   if (q.projectIds?.length) {
-    for (const g of await db.attachment.groupBy({ by: ["projectId"], where: { projectId: { in: q.projectIds }, paymentId: null, invoiceId: null, ...不带同意截图() }, _count: { _all: true } })) {
+    for (const g of await db.attachment.groupBy({ by: ["projectId"], where: { projectId: { in: q.projectIds }, paymentId: null, invoiceId: null, ...不带同意截图 }, _count: { _all: true } })) {
       if (g.projectId) 项目.set(g.projectId, g._count._all);
     }
   }
@@ -167,7 +166,7 @@ export async function 联系人分类附件数(db: PrismaClient, contactIds: str
 /** 企业版项目附件分格（合同 / 方案 / 验收报告 / 其它，10-31；验收报告 11-08 M-必填-11）：这个项目每格几个。没分类的老附件算其它（同 分类条件） */
 export async function 项目分类附件数(db: PrismaClient, projectId: string, /** 只数这个人传的 */ 传的人?: string): Promise<{ 合同: number; 方案: number; 验收报告: number; 其它: number }> {
   const x = { 合同: 0, 方案: 0, 验收报告: 0, 其它: 0 };
-  for (const g of await db.attachment.groupBy({ by: ["tag"], where: { projectId, paymentId: null, invoiceId: null, ...不带同意截图(), ...(传的人 ? { userId: 传的人 } : {}) }, _count: { _all: true } })) {
+  for (const g of await db.attachment.groupBy({ by: ["tag"], where: { projectId, paymentId: null, invoiceId: null, ...不带同意截图, ...(传的人 ? { userId: 传的人 } : {}) }, _count: { _all: true } })) {
     x[g.tag === "合同" || g.tag === "方案" || g.tag === "验收报告" ? g.tag : "其它"] += g._count._all;
   }
   return x;
@@ -260,7 +259,7 @@ export async function 清孤儿(db: PrismaClient, 目录 = 附件目录(), 现�
     // 客户终止凭证（迁移 200，E-637）：上传了一天还没挂到无效记录上的作废，行删了文件就按下面的孤儿一并清
     await db.entInvalidProof.deleteMany({ where: { usedAt: null, createdAt: { lt: new Date(现在 - 一天) } } });
     const 凭证附件 = new Set((await db.entInvalidProof.findMany({ select: { attachmentId: true } })).map((x) => x.attachmentId));
-    const 行们 = await db.attachment.findMany({ select: { id: true, leadId: true, contactId: true, projectId: true, followUpId: true } });
+    const 行们 = await db.attachment.findMany({ select: { id: true, leadId: true, contactId: true, projectId: true, followUpId: true, settleId: true } });
     // 企业版联系人附件：线索、联系人。两列都有（线索转过客户）的，任一条在就留
     const 线索在 = new Set((await db.lead.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => (r.leadId ? [r.leadId] : [])))] } }, select: { id: true } })).map((x) => x.id));
     const 联系人在 = new Set((await db.contact.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => (r.contactId ? [r.contactId] : [])))] } }, select: { id: true } })).map((x) => x.id));
@@ -269,13 +268,15 @@ export async function 清孤儿(db: PrismaClient, 目录 = 附件目录(), 现�
     // 企业版沟通记录附件（迁移 103）：沟通记录在就留，进了回收站也留（能恢复）；彻底删了才算孤儿
     const 沟通ids = [...new Set(行们.flatMap((r) => (r.followUpId ? [r.followUpId] : [])))];
     const 沟通在 = new Set(沟通ids.length ? (await 看待确认(() => db.followUp.findMany({ where: { id: { in: 沟通ids } }, select: { id: true } }))).map((x) => x.id) : []);
+    // 平台结算批次的附件（T-1056，没有 projectId）：批次还在就留，作废的也留
+    const 批次在 = new Set((await db.entPlatformSettle.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => (r.settleId ? [r.settleId] : [])))] } }, select: { id: true } })).map((x) => x.id));
     const 记录文件 = path.join(目录, ".orphans.json");
     let 记: Record<string, number> = {};
     try { 记 = JSON.parse(fs.readFileSync(记录文件, "utf8")); } catch { /* 没有 / 坏了就从头记 */ }
     const 新记: Record<string, number> = {};
     for (const r of 行们) {
       const 在 = (!!r.leadId && 线索在.has(r.leadId)) || (!!r.contactId && 联系人在.has(r.contactId))
-        || (!!r.projectId && 项目在.has(r.projectId)) || (!!r.followUpId && 沟通在.has(r.followUpId));
+        || (!!r.projectId && 项目在.has(r.projectId)) || (!!r.followUpId && 沟通在.has(r.followUpId)) || (!!r.settleId && 批次在.has(r.settleId));
       if (在 || 凭证附件.has(r.id)) continue;
       const 首次 = typeof 记[r.id] === "number" ? 记[r.id] : 现在;
       if (现在 - 首次 >= 一天) {

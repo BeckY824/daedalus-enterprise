@@ -92,8 +92,8 @@ export const 规整发票号码 = (x: unknown): string => (typeof x === "string"
  * 规整一张发票。录金额口径：金额 > 0、两位小数、币种认得、开票日要选；不录金额口径：金额一律存空，币种缺省取项目币种，开票日可空。
  * 发票号码必填（E-1300①）。可选声明「含几个订单」（≥2）+ 整张票金额（录金额口径下必填、不小于本行金额）：只在这个号码第一次录时有意义，别的订单录同号时由 proof-db 按已有声明查。
  */
-export function 规整发票(x: unknown, 项目币种: string, 录金额: boolean = 发票录金额): 发票规整 | { error: string } {
-  const v = (x ?? {}) as { amount?: unknown; currency?: unknown; invoiceDate?: unknown; invoiceNo?: unknown; orderCount?: unknown; invoiceTotal?: unknown };
+export function 规整发票(x: unknown, 项目币种: string, 录金额: boolean = 发票录金额, /** 财务板块开着（T-1056）：标明红字（red）的票收负数 */ 收红字: boolean = false): 发票规整 | { error: string } {
+  const v = (x ?? {}) as { amount?: unknown; currency?: unknown; invoiceDate?: unknown; invoiceNo?: unknown; orderCount?: unknown; invoiceTotal?: unknown; red?: unknown };
   const 号 = 规整发票号码(v.invoiceNo);
   if (!号) return { error: 发票号码要填话 };
   if ([...号].length > 发票号码上限) return { error: `发票号码最多 ${发票号码上限} 个字符` };
@@ -110,8 +110,11 @@ export function 规整发票(x: unknown, 项目币种: string, 录金额: boolea
   if (!录金额) return { amount: null, currency: 币, invoiceDate: 日, invoiceNo: 号, orderCount: 单数, invoiceTotal: null };
   if (!日) return { error: "开票日期要选一天" };
   const a = typeof v.amount === "number" ? v.amount : Number.NaN;
-  if (!Number.isFinite(a) || a <= 0) return { error: "发票金额要大于 0" };
-  if (a > 发票金额上限) return { error: "发票金额太大了，看看是不是多打了几个 0" };
+  const 红 = 收红字 && v.red === true;
+  if (红 && !(Number.isFinite(a) && a < 0)) return { error: "红字发票的金额要填负数" };
+  if (红 && 单数 != null) return { error: "红字发票不能填「含几个订单」" };
+  if (!红 && (!Number.isFinite(a) || a <= 0)) return { error: "发票金额要大于 0" };
+  if (Math.abs(a) > 发票金额上限) return { error: "发票金额太大了，看看是不是多打了几个 0" };
   if (Math.abs(a * 100 - Math.round(a * 100)) > 1e-6) return { error: "发票金额最多两位小数" };
   if (单数 != null) {
     const t = typeof v.invoiceTotal === "number" ? v.invoiceTotal : Number.NaN;

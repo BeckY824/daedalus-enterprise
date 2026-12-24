@@ -10,7 +10,6 @@ import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
-import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 能看改价全部 } from "@/lib/project/finance-board/price-read";
 import { 能管项目, 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
@@ -320,7 +319,7 @@ export async function 认附件父记录(
   要改: boolean | "删",
 ): Promise<认下> {
   // 改价的同意截图（T-1056）：只有项目负责人、财务、系统管理员。看按这一条定（财务名单里的人未必打得开项目）；传、删过了这道还照项目附件的老规矩
-  if (a.priceLogId && a.projectId && 财务板块开着()) {
+  if (a.priceLogId && a.projectId) {
     const 我 = await getCurrentUser();
     if (!我) return { 错: "请先登录", 状态: 401 };
     const 在 = await 看全部(() => prisma.project.findFirst({ where: { id: a.projectId!, deletedAt: null }, select: { id: true } }));
