@@ -203,8 +203,8 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
     {
       title: "到期",
       key: "时间",
-      // 跨年写全「2025 年 10 月 26 日 09:30」（约 165，格子内边距左右各 8），有这样的行才放到 184；平时 148（R-B 审查 11-22）
-      width: (数?.行 ?? []).some((x) => x.时间 && !dayjs(x.时间).isSame(dayjs(), "year")) ? 184 : 148,
+      // 跨年写全「2025 年 10 月 26 日 09:30」（实量约 173，格子内边距左右各 8；184 会撑出 4px），有这样的行才放到 192；平时 148（R-B 审查 11-22）
+      width: (数?.行 ?? []).some((x) => x.时间 && !dayjs(x.时间).isSame(dayjs(), "year")) ? 192 : 148,
       render: (_: unknown, x: 复盘待办行) => <span className="nowrap btodo-time" title={x.时间 ? fmtDateTime(x.时间) : undefined} suppressHydrationWarning>{x.时间 ? 到期字(x.时间, x.明确钟点) : "没定日期"}</span>,
     },
     {

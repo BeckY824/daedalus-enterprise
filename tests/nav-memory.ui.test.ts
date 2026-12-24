@@ -182,9 +182,9 @@ it("一次性参数不重放；收藏点进来算客户；换人不串", async (
   await 点(page, "收藏项目");
   expect(await 在(page)).toBe("/customers/c?project=pc");
   expect(await 亮(page)).toEqual(["客户"]);
-  await expect.poll(() => 栏(page, "客户").getAttribute("href")).toBe("/customers/c?project=pc");
   await 点(page, "公海");
   expect(await 在(page)).toBe("/pool");
+  await expect.poll(() => 栏(page, "客户").getAttribute("href")).toBe("/customers/c?project=pc");
   await page.evaluate(() => (window as unknown as { __换人: (v: string) => void }).__换人("乙"));
   await expect.poll(() => 栏(page, "客户").getAttribute("href")).toBe("/customers");
   await page.context().close();
