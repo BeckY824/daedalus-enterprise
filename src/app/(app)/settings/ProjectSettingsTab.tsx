@@ -17,7 +17,7 @@ import type { 字典项, 存结果, 结果, 卡忙 } from "./seg/project-shared"
 import DictCard from "./seg/DictCard";
 import HoldCapCard from "./seg/HoldCap";
 import TimeoutCard from "./seg/Timeout";
-import { use共用忙 } from "./seg/project-shared";
+import { useSharedBusy } from "./seg/project-shared";
 import PoolRouteCard from "./seg/PoolRoute";
 import AdvanceCard from "./seg/Advance";
 import StageRuleCard from "./seg/StageRule";
@@ -93,7 +93,7 @@ export default function ProjectSettingsTab({ value, 成员, 段 }: { value: 项�
     两张同时存后到的会盖掉先到的，所以共用一个键「组织规则」；提成比例、按人提成同理共用「提成」。
     记的是这一键还有几个在跑（字典卡几行同时停用 / 启用，不会一个先回来就把别的放开）
   */
-  const [忙们, 记忙] = use共用忙();
+  const [忙们, 记忙] = useSharedBusy();
 
   const 跑 = async (键: string, f: () => 结果, 成了?: string) => {
     记忙(键, 1);

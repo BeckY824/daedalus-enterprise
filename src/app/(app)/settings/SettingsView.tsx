@@ -59,6 +59,8 @@ import { 说明表 } from "./seg-words";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
 
+const 此刻 = () => Date.now();
+
 /** 搜设置：从设置项注册表（lib/enterprise/settings-registry.ts）生成，项级结果，按在场的段过滤 */
 
 /**
@@ -341,7 +343,7 @@ export default function SettingsView({
     if (!段们.includes(key)) return; if (o.平滑) 记一次使用("settings-nav");
     set强挂((m) => (m.has(key) ? m : new Set(m).add(key))); 不守了();
     set选组(段组(key)); set高亮(key);
-    锁到.current = Date.now() + (o.平滑 ? 1000 : 5000); // 地址指过来的（含后退回来）：内容晚撑开、浏览器还原滚动会把页面带偏，5 秒内没人动过就不让高亮跟着跑
+    锁到.current = 此刻() + (o.平滑 ? 1000 : 5000); // 地址指过来的（含后退回来）：内容晚撑开、浏览器还原滚动会把页面带偏，5 秒内没人动过就不让高亮跟着跑
     我写的栏.current = key;
     // B5：保留 ?as= 等其他参数；点到具体某一项时地址带 #<set-id>，没有就清掉旧的 #
     const 参 = new URLSearchParams(window.location.search);

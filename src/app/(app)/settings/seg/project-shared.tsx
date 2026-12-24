@@ -32,6 +32,6 @@ let 忙表: Readonly<Record<string, number>> = {};
 const 听着 = new Set<() => void>();
 const 订阅忙 = (f: () => void) => { 听着.add(f); return () => { 听着.delete(f); }; };
 const 记忙 = (键: string, d: 1 | -1) => { 忙表 = { ...忙表, [键]: Math.max(0, (忙表[键] ?? 0) + d) }; 听着.forEach((f) => f()); };
-export function use共用忙() {
+export function useSharedBusy() {
   return [useSyncExternalStore(订阅忙, () => 忙表, () => 忙表), 记忙] as const;
 }
