@@ -96,6 +96,7 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
         列([...节点.map(() => 0), 转商机, 0], palette.success, "已转商机阶段"),
         列([...节点.map(() => 0), 0, 合计], palette.brand, "线索合计"),
         // 条尾的数：一段看不见的 0 长柱子，只负责把这一条一共几个写在右边
+        // 最小柱长会让很短的最后一段伸出条尾几像素（echarts 按数值起点堆叠），数要让开这一截（T-1108）
         {
           name: "共",
           type: "bar",
@@ -104,7 +105,7 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
           itemStyle: { color: "transparent" },
           data: 末.map(() => 0),
           tooltip: { show: false },
-          label: { show: true, position: "right", color: palette.textMuted, fontSize: 12, formatter: (p: { dataIndex: number }) => 千分(末[p.dataIndex]) },
+          label: { show: true, position: "right", distance: 瀑布最小柱 + 4, color: palette.textMuted, fontSize: 12, formatter: (p: { dataIndex: number }) => 千分(末[p.dataIndex]) },
         },
       ],
     };
