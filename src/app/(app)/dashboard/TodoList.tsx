@@ -22,7 +22,7 @@ export default function TodoList({ 开, 相关客户, 去了 }: { 开: boolean; 
   const [行错, set行错] = useState<Record<string, string>>({});
   // 慢的时候同一行点两下只发一次：ref 挡当下这一下，state 管置灰
   const 在存 = useRef(new Set<string>());
-  const [存着, set存着] = useState<ReadonlySet<string>>(在存.current);
+  const [存着, set存着] = useState<ReadonlySet<string>>(() => new Set());
   const 记在存 = (id: string, 在: boolean) => {
     if (在) 在存.current.add(id);
     else 在存.current.delete(id);
