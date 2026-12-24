@@ -17,6 +17,8 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "overdue-switch", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   const 空跑 = "async()=>({ok:true})";
+  // 设置页分段后组件带进了 next/link（T-1089 / T-1090），不换掉的话脚本一加载就报 process is not defined
+  stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={String(href)} {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__refresh=(window.__refresh||0)+1},push(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^\.\.?\/LeadAssignCard$/, "export default function C(){return null}");
   stub(/^\.\.?\/FeishuConnectCard$/, "export default function F(){return null}");
