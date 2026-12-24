@@ -24,7 +24,7 @@ export type 企业选项块 = {
  * 忙按卡分（同原来 ProjectSettingsTab 的写法）：一张卡在存只灰这张卡
  */
 /** 改选项、存谁能用的公共一套：忙按卡分，成没成就地提示 */
-function use卡忙() {
+function useCardBusy() {
   const router = useRouter();
   const [就地, 提示条] = useSettingsNote();
   const [忙们, set忙们] = useState<Readonly<Record<string, number>>>({});
@@ -69,7 +69,7 @@ function use卡忙() {
 
 /** 线索分配第③步里的那张表（U365）：和下拉选项同一份数据、同一批保存动作 */
 export function AssignUseSection({ value }: { value: 企业选项块 }) {
-  const { 卡, 提示条 } = use卡忙();
+  const { 卡, 提示条 } = useCardBusy();
   return (
     <>
       <AssignTable 项们={value.各类.assign ?? []} 配置={value.谁能用配置} 挡={value.挡} 卡={卡} />
@@ -80,7 +80,7 @@ export function AssignUseSection({ value }: { value: 企业选项块 }) {
 
 /** 分配在别处 = 分配方式已经摆在「线索分配」里，这里不再摆一份 */
 export default function EntDictSection({ value, 分配在别处 }: { value: 企业选项块; 分配在别处?: boolean }) {
-  const { 卡, 提示条 } = use卡忙();
+  const { 卡, 提示条 } = useCardBusy();
   return (
     <div className="ent-dict-sec" data-testid="ent-dict-section">
       <div className="ent-dict-sec-head">字段选项</div>
