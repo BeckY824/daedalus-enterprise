@@ -8,6 +8,7 @@ import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
+import { 有新版本话 } from "@/lib/stale-deploy";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { chromium, type Browser, type Page } from "playwright";
 
@@ -63,6 +64,7 @@ async function 开(怎么回: { 现: 回应; 铃旧?: boolean; 传败?: boolean 
     if (u.pathname === "/api/proof-attachments") { 数.传++; return r.fulfill({ status: 怎么回.传败 ? 500 : 200, contentType: "application/json", body: 怎么回.传败 ? '{"error":"服务器没接住"}' : '{"ok":true}' }); }
     if (u.pathname === "/act") 数.交++;
     const 没有 = (status: number) => r.fulfill({ status, contentType: "text/plain", headers: { "x-nextjs-action-not-found": "1" }, body: "Server action not found." });
+    if (u.pathname === "/bell") return 没有(409);
     switch (怎么回.现) {
       case "旧版本": return 没有(409);
       case "旧版本400": return 没有(400);
@@ -183,12 +185,11 @@ it("人点的提交撞上之后：放到后台再久也不自己刷新；后台�
   }
 }, 30_000);
 
-const 原横幅 = "系统刚更新了，刷新一下再继续";
 const 文件 = { name: "编造.png", mimeType: "image/png", buffer: Buffer.from("x") };
 async function 是原横幅(page: Page) {
   await 条(page).waitFor();
   expect(await 条(page).getAttribute("role")).toBe("status");
-  expect(await 条(page).locator(".update-bar-text").innerText()).toBe(原横幅);
+  expect(await 条(page).locator(".update-bar-text").innerText()).toBe(有新版本话);
 }
 /** 整句看得全、整条在屏内 */
 async function 看得全(page: Page, 宽: number) {
