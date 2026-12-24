@@ -7,7 +7,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可重建的语句, 切句, 许可搜索索引的文件, 许可搜索索引的表, 许可搜索索引的源表, 许可清理号键的文件, 许可清理号键的语句, 许可写设置的文件们, 许可写设置的语句 } from "./migration-allowed-drops";
+import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可重建的语句, 切句, 许可搜索索引的文件, 许可搜索索引的表, 许可搜索索引的源表, 许可清理号键的文件, 许可清理号键的语句, 许可写设置的文件们, 许可写设置的语句, 拦写触发器 } from "./migration-allowed-drops";
 
 const ROOT = path.resolve(__dirname, "..");
 
@@ -17,6 +17,7 @@ describe("迁移文件守卫（README 的规矩，跑之前就拦住）", () => 
     fs
       .readFileSync(path.join(ROOT, "migrations", f), "utf8")
       .replace(/--[^\n]*/g, "")
+      .replace(拦写触发器, "")
       .split(";")
       .map((s) => s.trim())
       .filter(Boolean);

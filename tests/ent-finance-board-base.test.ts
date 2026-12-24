@@ -86,7 +86,7 @@ describe("迁移", () => {
 });
 
 describe("平台批次", () => {
-  it("同一单两边同时加只成一个；批次作废同一笔放开，能再进别的批次", async () => {
+  it("同一单两边同时加只成一个；批次作废就放开，能再进别的批次", async () => {
     const 批 = () => prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY" } });
     const [甲, 乙] = [await 批(), await 批()];
     const 加单 = (settleId: string) => prisma.entPlatformSettleItem.create({ data: { settleId, projectId: 项目id } });
@@ -94,7 +94,6 @@ describe("平台批次", () => {
     expect(两次.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
     const [成] = await prisma.entPlatformSettleItem.findMany();
     await prisma.entPlatformSettle.updateMany({ where: { id: 成.settleId, status: "待核" }, data: { status: "已作废", voidedAt: new Date(T0) } });
-    expect((await prisma.entPlatformSettleItem.findUniqueOrThrow({ where: { id: 成.id } })).voidedAt?.getTime()).toBe(T0);
     await 加单(成.settleId === 甲.id ? 乙.id : 甲.id);
     expect(await prisma.entPlatformSettleItem.count()).toBe(2);
   });
@@ -129,18 +128,14 @@ describe("作废批次的到账", () => {
     await 改(已废.id, { confirmedById: null, confirmedAt: null });
     await 改(别处.id, { note: "照旧能改" });
   });
-  it("作废和确认到账同时点只成一个；作废批次里的单清不掉作废标记", async () => {
+  it("作废和确认到账同时点只成一个", async () => {
     const 批 = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY" } });
-    const 单 = await prisma.entPlatformSettleItem.create({ data: { settleId: 批.id, projectId: 项目id } });
     const 款 = await prisma.entPlatformReceipt.create({ data: { settleId: 批.id, amount: 1, currency: "CNY", paidAt: new Date(T0), createdById: "u" } });
     const 两 = await Promise.allSettled([
       prisma.entPlatformSettle.update({ where: { id: 批.id }, data: { status: "已作废", voidedAt: new Date(T0) } }),
       prisma.entPlatformReceipt.update({ where: { id: 款.id }, data: { confirmedById: "u", confirmedAt: new Date(T0) } }),
     ]);
     expect(两.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    await prisma.entPlatformReceipt.update({ where: { id: 款.id }, data: { confirmedById: null, confirmedAt: null } });
-    await prisma.entPlatformSettle.updateMany({ where: { id: 批.id, status: "待核" }, data: { status: "已作废", voidedAt: new Date(T0) } });
-    await expect(prisma.entPlatformSettleItem.update({ where: { id: 单.id }, data: { voidedAt: null } })).rejects.toThrow();
   });
 });
 

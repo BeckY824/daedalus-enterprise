@@ -66,3 +66,6 @@ export const 许可清理号键的文件 = "20261203200000-phone-key-dot.sql";
 export const 许可删除的索引 = ["Customer_phoneKey_idx", "Contact_phoneKey_idx", "ContactMethod_kind_valueKey_idx", "CustomerExtra_wechatPhoneKey_idx", "CustomerExtra_whatsappPhoneKey_idx"];
 export const 许可删除的触发器 = ["CustomerSearch_ai", "CustomerSearch_ad", "CustomerSearch_au", "CustomerExtraSearch_ai", "CustomerExtraSearch_ad", "CustomerExtraSearch_au"];
 export const 许可清理号键的语句 = new RegExp(`^DROP (?:INDEX IF EXISTS "(?:${许可删除的索引.join("|")})"|TRIGGER IF EXISTS "(?:${许可删除的触发器.join("|")})")$`);
+
+/** 只拦不写的触发器（体里只有一句 RAISE，不碰任何数据）：迁移里许建，两份守卫先整句拿掉再查 */
+export const 拦写触发器 = /^CREATE TRIGGER IF NOT EXISTS "\w+" BEFORE (?:INSERT|UPDATE OF "\w+"(?:, "\w+")*) ON "\w+" WHEN [^;]*?\s+BEGIN\s+SELECT RAISE\(ABORT, '[^';]*'\);\s+END;/gm;
