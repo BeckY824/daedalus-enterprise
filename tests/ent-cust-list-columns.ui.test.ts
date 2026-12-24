@@ -1513,3 +1513,30 @@ for (const 藏 of [["-customerNo"], ["-customerNo", "-lastFollowAt"]]) for (cons
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
+
+// T-1097（U399）：1024（左栏收成 64）三态开关都不横滚、列数不多于 1366；收掉的列在「列」里能勾回来
+for (const 三态 of [true, false]) it(`T-1097 1024 三态${三态 ? "开" : "关"}：列数不多于 1366、表格不内部横滚、收起的列能勾回来`, async () => {
+  const 量 = async (w: number) => {
+    const errors: string[] = [], page = await 新列表页(w, errors);
+    await page.addStyleTag({ content: `#root{margin-left:${w > 1120 ? 192 : 64}px;padding:22px 26px}` });
+    await page.evaluate(() => Object.assign(window, { __多行: 60 }));
+    await 开列表(page, { 三态 }); await 等排版定(page);
+    return { page, errors, ...(await page.evaluate(() => {
+      const 框 = document.querySelector(".ant-table-content") as HTMLElement;
+      const 头 = [...框.querySelectorAll<HTMLElement>("thead th")].filter((t) => t.getClientRects().length);
+      return { 横滚: 框.scrollWidth - 框.clientWidth, 页横滚: document.documentElement.scrollWidth - innerWidth, 框宽: 框.clientWidth, 头: 头.map((t) => `${t.innerText.trim()}:${Math.round(t.getBoundingClientRect().width)}`) };
+    })) };
+  };
+  const 大 = await 量(1366); await 大.page.close();
+  const 小 = await 量(1024);
+  try {
+    console.log("T-1097 客户", 三态, "1366", JSON.stringify([大.横滚, 大.头]), "1024", JSON.stringify([小.横滚, 小.框宽, 小.头]));
+    expect(小.头.length, "1024 列数").toBeLessThanOrEqual(大.头.length);
+    expect(小.横滚, "1024 表格内部横滚").toBeLessThanOrEqual(1);
+    expect(小.页横滚).toBeLessThanOrEqual(0);
+    await 小.page.getByRole("button", { name: "选择要显示的列" }).click();
+    await 小.page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-checkbox-wrapper", { hasText: "国家" }).click();
+    await 小.page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".ant-table-content thead th")].some((t) => t.innerText.trim() === "国家" && t.getClientRects().length));
+    expect(小.errors).toEqual([]);
+  } finally { await 小.page.close(); }
+});
