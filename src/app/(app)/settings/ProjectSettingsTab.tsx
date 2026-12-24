@@ -1,7 +1,6 @@
 "use client";
 
 import { useSettingsNote } from "./InlineNote";
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { 加组员角色, 改组员角色, 加项目异常类别, 改项目异常类别 } from "@/app/(app)/projects/actions";
 import { type 组织规则 } from "@/lib/project/org-rules";
