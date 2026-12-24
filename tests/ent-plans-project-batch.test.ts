@@ -39,7 +39,7 @@ beforeAll(async () => {
   const 造 = async (数: number, 起: number, ownerId: string) => {
     for (let i = 0; i < 数; i++) {
       序 += 1;
-      await prisma.project.create({ data: { customerId: 客, name: `项目${序}`, ownerId, nextStepAt: new Date(起 + i * 60_000), nextStepText: `下一步${序}` } });
+      await prisma.project.create({ data: { customerId: 客, name: `项目${序}`, ownerId, creatorId: ownerId, nextStepAt: new Date(起 + i * 60_000), nextStepText: `下一步${序}` } });
     }
   };
   await 造(130, 零点 - 3 * 天, me.id); // 我逾期
