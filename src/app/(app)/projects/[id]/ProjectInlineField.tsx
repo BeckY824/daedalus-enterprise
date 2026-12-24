@@ -145,8 +145,14 @@ export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存
   }, [开着]);
 
   // 打开后下面那行「怎么存」也要看得见：滚到最近的可视位置，已经在屏幕里就不动
+  // 格里没有能聚焦的（一个渠道都没有，只剩一句提示）：焦点放在格子本身，点别处、Esc 才收得起（T-0467）
   useEffect(() => {
-    if (开着) 按钮排.current?.scrollIntoView?.({ block: "nearest" });
+    if (!开着) return;
+    按钮排.current?.scrollIntoView?.({ block: "nearest" });
+    const 格 = 编辑格.current;
+    if (!格 || 格.contains(document.activeElement) || 格.querySelector("input, textarea, [role=combobox], [contenteditable=true]")) return;
+    格.tabIndex = -1;
+    格.focus({ preventScroll: true });
   }, [开着]);
 
   useEffect(() => {
