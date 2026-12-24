@@ -232,7 +232,7 @@ type Props = {
   旧职位?: string[]; /** 常用筛选里认的负责人：本人看得到的（下拉照旧是全部候选）；不给 = users */ 胶囊负责人?: string[];
   /** 库里用着的国家（外贸模版的国家筛选，2026-10-05） */
   国家们?: string[];
-  filters: {
+  filters: { star?: string; starTop?: string;
     keyword: string;
     grade: string;
     followStatus: string;
