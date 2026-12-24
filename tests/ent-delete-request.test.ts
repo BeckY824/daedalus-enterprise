@@ -15,6 +15,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 冷却过完 } from "./helpers/cooldown-elapsed";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 import { 现状放行新增, 能力表 } from "@/lib/capability";
@@ -388,13 +389,15 @@ describe("在途变化和不改的几种删除（实跑）", () => {
     await 项目(新.id, 乙);
     expect(await 以(管, () => 同意删除([i换]))).toMatchObject({ 成的: [{ id: i换 }] });
   });
-  it("系统收回后走真领取：本人领不回、申请保留；同事领走就作废；系统管理员分配回本人的保留", async () => {
+  it("系统收回后走真领取：本人领不回、申请保留；同事领走就作废；系统管理员冷却内分不回本人、冷却过了分回去的保留", async () => {
     await raw.entMember.update({ where: { userId: 乙.id }, data: { line: "内贸" } }); 忘掉企业版范围(); // 分配要求接手人和客户同一条业务线
     const [自, 同事, 分回] = [await 客户(乙), await 客户(乙), await 客户(乙)];
     const [i自, i同事, i分回] = await 交(乙, "customer", 自.id, 同事.id, 分回.id);
     for (const c of [自, 同事, 分回]) await 进公海(c, null);
     expect(await 以(乙, () => 领取([自.id]))).toEqual({ ok: false, error: 原负责人不能领回提示 });
     expect(await 以(丙, () => 领取([同事.id]))).toMatchObject({ ok: true });
+    expect(await 以(管, () => 分配公海([分回.id], 乙.id))).toMatchObject({ ok: false, error: expect.stringContaining("天内不能回到") }); // 上级分配也受公海转回冷却管
+    await 冷却过完(raw);
     const 分 = await 以(管, () => 分配公海([分回.id], 乙.id));
     expect(分.ok ? "" : 分.error).toBe("");
     const 主 = async (id: string) => { const c = await raw.customer.findUniqueOrThrow({ where: { id }, include: { pool: true } }); return [c.salesOwnerId, !!c.pool]; };
@@ -419,7 +422,7 @@ describe("在途变化和不改的几种删除（实跑）", () => {
       const 人 = await raw.contact.create({ data: { name: "测试联系人", customerId: a.id } }); await raw.contact.create({ data: { name: "测试联系人二", customerId: a.id } });
       const f = await raw.followUp.create({ data: { customerId: a.id, ownerId: 乙.id, type: "PHONE", title: "测试沟通", content: "测试沟通", status: "已完成", occurredAt: T0 } });
       const 出 = [
-        await 以(乙, () => deleteFollowUp(f.id, a.id)), await 以(乙, () => deleteContact(人.id)),
+        await 以(管, () => deleteFollowUp(f.id, a.id)) /* 沟通只有管理能删，销售本人删不了 */, await 以(乙, () => deleteContact(人.id)),
         await 以(乙, () => 项目换客户(prisma, p.id, 新.id, 乙, T0)), await 以(乙, () => 合并客户(a.id, b.id, { 已核对: true })),
       ].map((r) => (r as { ok?: boolean } | undefined)?.ok ?? r);
       const 沟 = await raw.followUp.findUnique({ where: { id: f.id } }), 联 = await raw.contact.findUnique({ where: { id: 人.id } });
