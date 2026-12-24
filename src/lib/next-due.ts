@@ -7,6 +7,11 @@ import { 带人 } from "@/lib/list-return";
 export type 接力 = { 从: string; 队: string[]; 记了: string[] };
 const 键 = () => 带人("crm:list-return-next:v1");
 
+/** 名单行上的「原定」：过期 0 = 今天到期；本人 = 这位的客户负责人就是看的人（不是才留着「负责人」那一列） */
+export type 到期 = { 下一步: string; 过期: number; 另有: number; 本人: boolean };
+/** 接力记沟通框顶上那一行（lib/enterprise/customer-due-list.ts 接力抬头） */
+export type 抬头 = { 原定: string; 上次: string };
+
 export const 接力链接 = (customerId: string) => `/customers/${customerId}?do=followup&next=1`;
 
 export function 记接力(v: 接力) {

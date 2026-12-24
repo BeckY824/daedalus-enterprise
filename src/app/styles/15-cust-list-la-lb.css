@@ -460,3 +460,20 @@
 .dl-card-pre { display: inline-flex; flex: none; }
 .dl-card-pre .rec-star { width: 44px; height: 44px; }
 .cust-next-none { color: var(--warning-text); }
+
+/* T-1073「说清为什么到期」：「我待跟的」名单行、卡片上的原定一句（一行，只缩下一步和后面的最近跟进），接力记沟通框顶上一行 */
+.due-line { display: flex; align-items: baseline; gap: var(--s1); min-width: 0; white-space: nowrap; }
+.due-what { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.due-late, .due-more { flex: none; }
+.due-late.over { color: var(--danger-text); }
+.due-rest { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
+.dl-card-meta > span.dl-card-due { max-width: 75%; }
+.due-head { display: flex; gap: var(--s1); width: 100%; min-width: 0; min-height: 32px; align-items: center; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--fs-note); color: var(--text-muted); text-align: left; white-space: nowrap; }
+.due-head > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.due-head-at { flex: none; }
+.due-head-last { flex: 0 1 auto; }
+.due-head-plan { flex: 0 1 auto; max-width: 40%; }
+.due-head.open { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
+.due-head.open > span.due-head-plan { max-width: none; }
+/* 「我待跟的」后面的个数晚一步到：先按三位数留好位置，补上时页签不挪 */
+.due-count { display: inline-block; min-width: 3ch; text-align: left; font-variant-numeric: tabular-nums; }

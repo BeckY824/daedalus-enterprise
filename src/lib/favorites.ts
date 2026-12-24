@@ -43,6 +43,21 @@ export async function 星的来处(userId: string): Promise<string[] | null> {
   }
 }
 
+/**
+ * 这几位客户里这个人点亮了哪几位（列表每行的星）：搬没搬和点亮的编号一句取回。null = 老收藏还没搬，走 星的来处 那条路。
+ * 不过限定层：传进来的是页面上已经看得到的行
+ */
+export async function 这几位里点亮的(userId: string, customerIds: string[]): Promise<Set<string> | null> {
+  const 行 = await prisma.$queryRawUnsafe<{ 记号: string | null; id: string | null }[]>(
+    `SELECT "key" AS "记号", NULL AS "id" FROM "Setting" WHERE "key" IN (?, ?)
+     UNION ALL SELECT NULL, "customerId" FROM "CustomerStar" WHERE "userId" = ? AND "openMark" = 1 AND "customerId" IN (SELECT value FROM json_each(?))`,
+    老收藏键(userId), 已搬键(userId), userId, JSON.stringify(customerIds),
+  );
+  const 记号 = new Set(行.map((r) => r.记号));
+  if (记号.has(老收藏键(userId)) && !记号.has(已搬键(userId))) return null;
+  return new Set(行.flatMap((r) => (r.id ? [r.id] : [])));
+}
+
 /** 一次请求只试搬一回：锁库时每回要等满超时，试几回页面就慢几倍 */
 const 试搬 = cache((userId: string) => 系统写(() => 搬老收藏(userId)));
 

@@ -21,7 +21,7 @@ import { 离职交接概况 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups"; import { llmEnabled } from "@/lib/llm";
 import { 金额能排 } from "@/lib/enterprise/amount-sort-gate"; import { 客户节点分页 } from "./node-sort-page"; import { 规整多选条件 } from "./multi-filters";
-import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序, 客户转入分页, 取转入时间, 认得的xf } from "./query";
+import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序, 客户转入分页, 取转入时间, 认得的xf, 按排好的ids取行 } from "./query"; import { 待跟排序ids, 带到期 } from "@/lib/enterprise/customer-due-list";
 import type { Prisma } from "@/generated/prisma";
 import { 规整币种 } from "@/lib/currency";
 import { 号码藏着 } from "@/lib/search-keyword";
@@ -322,7 +322,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // 这一页的行和页面上别的几样互不依赖，一次并起来取（10-29 提速：原来行取完以后再一个个 await，十来次往返串着）
   const [号藏, 删权限org] = await Promise.all([号码藏着P, 删权限orgP]);
   const 能按号码筛 = !号藏;
-  const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : sp.starTop === "1" ? 星前行(where!, sort || 转入排序 || 节点排序 || 等级排序 || 跟进排序 || 创建排序 || 编号排序, sortCurrency, me, page, pageSize) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : 转入排序 ? 客户转入分页(where!, 转入排序, page, pageSize) : 节点排序 ? 客户节点分页(me, where!, 节点排序, page, pageSize) : prisma.customer.findMany({
+  const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : 范围 === "due" && !慢路 ? 待跟排序ids(me.id, where!, sp).then((ids) => 按排好的ids取行(where!, ids.slice((page - 1) * pageSize, page * pageSize))) : sp.starTop === "1" ? 星前行(where!, sort || 转入排序 || 节点排序 || 等级排序 || 跟进排序 || 创建排序 || 编号排序, sortCurrency, me, page, pageSize) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : 转入排序 ? 客户转入分页(where!, 转入排序, page, pageSize) : 节点排序 ? 客户节点分页(me, where!, 节点排序, page, pageSize) : prisma.customer.findMany({
       where: where!,
       // 顺序和详情页「上一条 / 下一条」同一份（query.ts 客户排序；金额的上面另走）
       orderBy: 客户排序(等级排序 || 跟进排序 || 创建排序 || 编号排序) as Prisma.CustomerOrderByWithRelationInput[],
@@ -489,7 +489,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
       公海别线ids={公海别线ids}
       负责人只能自己={只给自己}
-      切星={切换收藏} 存下一步={改项目下一步时间} rows={await 带下一步(按项目 && sp.star === "1", me, await 带星(me.id, rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null }))))}
+      切星={切换收藏} 存下一步={改项目下一步时间} rows={await 带到期(范围 === "due", me.id, await 带下一步(按项目 && sp.star === "1", me, await 带星(me.id, rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null })))))}
       total={total}
       page={page}
       // 看板视图的 page 是看板翻项目用的（项目页自己纠正），不按客户总数改地址
@@ -587,7 +587,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       {...(仅项目行 ? { 仅项目行: 仅项目行.行们, 仅项目超了: 仅项目行.超了 } : {})}
       三态标={三态标}
       项目看板={按项目}
-      客户范围={范围 ? { 值: 范围, 默认: 默认客户范围(有可见项, 名下空), 选项: 客户范围选项(有可见项), 待跟数: await prisma.customer.count({ where: await 客户筛选条件({ scope: "due" }) }) } : undefined}
+      客户范围={范围 ? { 值: 范围, 默认: 默认客户范围(有可见项, 名下空), 选项: 客户范围选项(有可见项) } : undefined}
       市场视图={市场角色}
       // 阶段 / 进程命中的客户太多、点不了名（customer-list-projects.ts 点名上限）：和筛选同一份请求内缓存，不另查
       阶段太多={阶段太多}

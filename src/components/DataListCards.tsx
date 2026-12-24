@@ -20,6 +20,8 @@ export type 手机卡<T> = {
   附?: { 标: string; 格: 卡格<T> }[];
   /** 批量条「N 位已选」里的量词，不写 = 位 */
   单位?: string;
+  /** 「负责人」那一格放的不是负责人（我待跟的：原定那句），不带「负责人」小字 */
+  负责人无标?: boolean;
   /** 给了（且表格有 批量）：手机宽能按「选择」进入勾选，底部条摆这里给的按钮。勾选、跨页全选和电脑宽是同一份；清空 = 清掉并退出勾选。不给 = 手机上看不到任何批量入口 */
   批量?: (选中: string[], 清空: () => void, 选中行: T[]) => ReactNode;
 };
@@ -126,7 +128,7 @@ export default function DataListCards<T extends { id: string }>({ 行, 卡: 手�
               {!勾选 && 手机卡.操作 !== undefined && 格(手机卡.操作, 0) != null && <span className="dl-card-act">{格(手机卡.操作, 0)}</span>}
             </div>
             <div className="dl-card-meta">
-              {手机卡.负责人 !== undefined && <span className="dl-card-owner"><i>负责人</i>{值(手机卡.负责人)}</span>}
+              {手机卡.负责人 !== undefined && <span className={手机卡.负责人无标 ? "dl-card-owner dl-card-due" : "dl-card-owner"}>{!手机卡.负责人无标 && <i>负责人</i>}{值(手机卡.负责人)}</span>}
               {手机卡.跟进 !== undefined && <span className="dl-card-follow"><i>最近跟进</i>{值(手机卡.跟进)}</span>}
             </div>
             {手机卡.附?.map((x, i) => {

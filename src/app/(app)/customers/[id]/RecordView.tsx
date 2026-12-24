@@ -2031,7 +2031,7 @@ export default function RecordView({
       <FollowUpForm
         open={followOpen}
         onClose={() => { setFollowOpen(false); 接力.关了(); }}
-        跳过={followInit.record ? undefined : 接力.跳过}
+        跳过={followInit.record ? undefined : 接力.跳过} 跳着={接力.跳着} 抬头={followInit.record ? null : 接力.抬头}
         onSaved={(新id) => {
           setFollowOpen(false);
           速记稿.存好了();

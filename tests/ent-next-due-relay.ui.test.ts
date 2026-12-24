@@ -176,3 +176,222 @@ for (const [端, 宽, 高] of 宽们) {
     } finally { await page.close(); }
   }, 30_000);
 }
+
+/* 取名单回得晚：人已经去别处就不跳；一直不回给个超时 */
+const 慢 = async (page: Page, 是: (u: URL) => boolean, ms: number) => page.route("http://next-due.test/api/customers/due-next**", async (r) => {
+  if (是(new URL(r.request().url()))) await new Promise((k) => setTimeout(k, ms));
+  await r.fulfill({ json: { ids: ["c20", "c21", "c22", "c23"] } });
+});
+it("列表连点两位：先点的回包晚到，不把人从后点那位带走", async () => {
+  const { page } = await open(1280, 800);
+  try {
+    let n = 0; await 慢(page, (u) => u.searchParams.has("href") && n++ === 0, 2500);
+    await page.getByRole("button", { name: "记沟通 客户20", exact: true }).click();
+    await page.getByRole("button", { name: "记沟通 客户23", exact: true }).click();
+    await 开着(page, "c23");
+    await 框(page).locator("textarea").first().fill("这是客户23的内容");
+    await page.waitForTimeout(3500);
+    expect(await 地址(page)).toBe("/customers/c23");
+  } finally { await page.close(); }
+}, 30_000);
+it("存完等下一位时人已去别的客户：不被带走", async () => {
+  const { page } = await open(1280, 800);
+  try {
+    let 到 = false; await 慢(page, (u) => { const x = !u.searchParams.has("href"); if (x) 到 = true; return x; }, 4000);
+    await 从列表记(page, "c20"); await 填并存(page, "c20");
+    await expect.poll(() => 到, { timeout: 6000 }).toBe(true);
+    await page.goBack();
+    await page.getByRole("button", { name: "记沟通 客户23", exact: true }).click();
+    await 开着(page, "c23");
+    await 框(page).locator("textarea").first().fill("这是客户23的内容");
+    await page.waitForTimeout(4500);
+    expect(await 地址(page)).toBe("/customers/c23");
+  } finally { await page.close(); }
+}, 30_000);
+
+it("存完等下一位时点了侧栏、新页还没出来：回包到了不跳；等的时候写着正在打开下一位", async () => {
+  const { page } = await open(1280, 800);
+  try {
+    let 到 = false; await 慢(page, (u) => { const x = !u.searchParams.has("href"); if (x) 到 = true; return x; }, 3000);
+    await page.evaluate(() => { const b = document.createElement("button"); b.textContent = "慢侧栏"; b.style.cssText = "position:fixed;left:0;bottom:0;z-index:99999"; document.body.append(b); });
+    await 从列表记(page, "c20"); await 填并存(page, "c20");
+    await expect.poll(() => 到, { timeout: 6000 }).toBe(true);
+    await page.getByText("正在打开下一位…").waitFor();
+    await page.getByRole("button", { name: "慢侧栏" }).click();
+    await page.getByText("没有打开下一位，你点了别的地方").waitFor();
+    await page.waitForTimeout(3500);
+    expect(await 地址(page)).toMatch(/^\/customers\/c20(\?|$)/);
+    expect(await page.getByText("正在打开下一位…").count()).toBe(0);
+  } finally { await page.close(); }
+}, 30_000);
+it("名单一直不回：列表点记沟通停在原地并说一句，之后还能再点；存完取下一位超时回名单并说一句", async () => {
+  const { page, errors } = await open(1280, 800);
+  try {
+    let 卡 = true;
+    await page.route("http://next-due.test/api/customers/due-next**", async (r) => {
+      if (!卡) await r.fulfill({ json: { ids: ["c20", "c21"] } }); // 卡着的那次永远不答
+    });
+    await page.getByRole("button", { name: "记沟通 客户20", exact: true }).click();
+    await page.getByText("名单取得太慢，再点一次记沟通").waitFor({ timeout: 12_000 });
+    expect(await 地址(page)).toBe(列表址);
+    卡 = false;
+    await 从列表记(page, "c20");
+    卡 = true;
+    await 填并存(page, "c20");
+    await page.getByText("下一位取得太慢，先回到名单").waitFor({ timeout: 12_000 });
+    await expect.poll(() => 地址(page), { timeout: 5000 }).toBe(列表址);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 40_000);
+
+/* 复核必改：双击发起的那颗钮不许把自己作废；点行 / 卡片 / 页签 / 下拉算点了别处（T-1080 修4） */
+/** 在同一个屏幕位置连点两下（靠右三分之一处：钮要是没了，右邻的钮挪过来正好接住第二下） */
+async function 连点(page: Page, 钮: ReturnType<Page["getByRole"]>) {
+  await 钮.scrollIntoViewIfNeeded();
+  const b = (await 钮.boundingBox())!, x = b.x + b.width * 0.7, y = b.y + b.height / 2;
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(120);
+  await page.mouse.click(x, y);
+  return { x, y };
+}
+for (const [端, 宽, 高] of 宽们) {
+  it(`${端}：列表「记沟通」双击照样打开这位`, async () => {
+    const { page, errors } = await open(宽, 高);
+    try {
+      await 慢(page, (u) => u.searchParams.has("href"), 700);
+      await 连点(page, page.getByRole("button", { name: "记沟通 客户20", exact: true }));
+      await 开着(page, "c20");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it(`${端}：「先不填，下一位」双击：钮留在原位转圈、「取消」不挪过来，照样到下一位`, async () => {
+    const { page, errors } = await open(宽, 高);
+    try {
+      await 从列表记(page, "c20");
+      await 慢(page, (u) => !u.searchParams.has("href") && !u.searchParams.has("one"), 1500);
+      const 钮 = 框(page).getByRole("button", { name: "先不填，下一位" });
+      await page.waitForTimeout(300); // 弹框开场动画
+      const 点 = await 连点(page, 钮);
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent, 点)).toContain("先不填，下一位");
+      expect(await 框(page).locator("button.ant-btn-loading", { hasText: "先不填，下一位" }).count()).toBe(1);
+      await 开着(page, "c21");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it(`${端}：「保存」双击：只存一次，照样接到下一位`, async () => {
+    const { page, errors } = await open(宽, 高);
+    try {
+      await 从列表记(page, "c20");
+      await 框(page).locator("textarea").first().fill("电话聊了报价和交期，对方下周回复确认数量和付款方式");
+      await page.evaluate(() => (window as unknown as { __记过: string[] }).__记过.push("c20"));
+      await page.waitForTimeout(300);
+      await 连点(page, 框(page).getByRole("button", { name: /^保\s*存$/ }));
+      await 开着(page, "c21");
+      expect(await page.evaluate(() => (window as unknown as { __存: unknown[] }).__存.length)).toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 30_000);
+}
+it("列表「记沟通」上连按两下回车照样打开这位", async () => {
+  const { page } = await open(1280, 800);
+  try {
+    await 慢(page, (u) => u.searchParams.has("href"), 700);
+    await page.getByRole("button", { name: "记沟通 客户20", exact: true }).focus();
+    await page.keyboard.press("Enter"); await page.waitForTimeout(120); await page.keyboard.press("Enter");
+    await 开着(page, "c20");
+  } finally { await page.close(); }
+}, 30_000);
+
+it("点「记沟通」后改点别人那一行 / 手机卡片 / 页签 / 下拉：回包到了不打开先点那位的框，轻轻说一句", async () => {
+  const { page, errors } = await open(1280, 800);
+  try {
+    await 慢(page, (u) => u.searchParams.has("href"), 600);
+    await page.evaluate(() => {
+      const 盒 = document.createElement("div"); 盒.style.cssText = "position:fixed;left:0;bottom:0;z-index:99999;background:#fff;display:flex;gap:8px";
+      盒.innerHTML = "<ul style='display:contents'><li class='dl-card' role='link'>卡片别人</li></ul><div role='tab'>别的页签</div><div role='option'>下拉一项</div><div class='ant-select'>下拉框</div><div class='ant-picker'>日期框</div><label>勾选字</label>";
+      document.body.append(盒);
+    });
+    const 别处们 = [page.locator("tr.ant-table-row").nth(3).locator("td").first(), ...["卡片别人", "别的页签", "下拉一项", "下拉框", "日期框", "勾选字"].map((t) => page.getByText(t, { exact: true }))];
+    for (const [i, 别处] of 别处们.entries()) {
+      await page.getByRole("button", { name: "记沟通 客户20", exact: true }).click();
+      await page.waitForTimeout(50);
+      await 别处.click();
+      await page.waitForTimeout(900);
+      expect(await 地址(page), `第 ${i} 种别处`).toBe(列表址);
+    }
+    await page.getByText("没有打开记录页，你点了别的地方").first().waitFor();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 40_000);
+
+it("断网：列表点记沟通、存完接下一位、先不填都留在原页并说一句；连上后「先不填」还能再点", async () => {
+  const { page, errors } = await open(1280, 800);
+  try {
+    let 断 = true;
+    await page.route("http://next-due.test/api/customers/due-next**", async (r) => {
+      if (断) return r.abort("internetdisconnected");
+      await r.fulfill({ json: { ids: ["c20", "c21", "c22"] } });
+    });
+    await page.getByRole("button", { name: "记沟通 客户20", exact: true }).click();
+    await page.getByText("网络断了，没打开记录页").waitFor();
+    expect(await 地址(page)).toBe(列表址);
+    断 = false;
+    await 从列表记(page, "c20");
+    断 = true;
+    const 钮 = 框(page).getByRole("button", { name: "先不填，下一位" });
+    await 钮.click();
+    await page.getByText("网络断了，没打开下一位").first().waitFor();
+    await page.waitForTimeout(300);
+    expect(await 地址(page)).toBe("/customers/c20");
+    断 = false;
+    await 钮.click();
+    await 开着(page, "c21");
+    断 = true;
+    await 填并存(page, "c21");
+    await expect.poll(() => 框(page).count(), { timeout: 5000 }).toBe(0);
+    await page.waitForTimeout(600);
+    expect(await 地址(page)).toBe("/customers/c21");
+    await page.getByText("网络断了，没打开下一位").first().waitFor();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 40_000);
+
+/* 框顶那一行：第几位 · 上次 · 原定。内容由 due-next?one= 给（看不看得到在服务端判，用例在 ent-due-why.test.ts） */
+const 长话 = "上次 03-05：对方说预算要等下个季度批下来，先把阶梯报价和交期发给采购确认，再约技术负责人开一次线上会".repeat(2);
+for (const [端, 宽, 高] of 宽们) {
+  it(`${端}：框顶写第几位，长了省略、点开看全文；下一位换内容；没有沟通照实写`, async () => {
+    const { page, errors } = await open(宽, 高, ["c20", "c21", "c22"]);
+    try {
+      await page.route("http://next-due.test/api/customers/due-next?one=**", (r) => {
+        const id = new URL(r.request().url()).searchParams.get("one");
+        return r.fulfill({ json: { 抬头: id === "c20" ? { 原定: "回访报价", 上次: 长话 } : id === "c21" ? { 原定: "", 上次: "还没有沟通记录" } : { 原定: "寄样", 上次: "接手后还没有沟通" } } });
+      });
+      await 从列表记(page, "c20");
+      const 行 = 框(page).locator(".due-head");
+      await 行.getByText("第 1 / 3 位").waitFor();
+      await 行.getByText("原定：回访报价").waitFor();
+      const 截了 = () => 行.locator(".due-head-last").evaluate((e) => e.scrollWidth > e.clientWidth);
+      const 高度 = () => 行.evaluate((e) => e.getBoundingClientRect().height);
+      expect(await 截了()).toBe(true);
+      const 收着高 = await 高度();
+      expect(收着高).toBeLessThanOrEqual(34);
+      await 行.click();
+      expect(await 行.getAttribute("aria-expanded")).toBe("true");
+      expect(await 截了()).toBe(false);
+      expect(await 高度()).toBeGreaterThan(收着高);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await 框(page).getByRole("button", { name: "先不填，下一位" }).click();
+      await 开着(page, "c21");
+      await 行.getByText("还没有沟通记录").waitFor();
+      expect((await 行.innerText()).replace(/\s+/g, "")).toBe("第2/3位·还没有沟通记录");
+      expect(await 行.getAttribute("aria-expanded")).toBe("false");
+      await 框(page).getByRole("button", { name: "先不填，下一位" }).click();
+      await 开着(page, "c22");
+      await 行.getByText("接手后还没有沟通").waitFor();
+      expect((await 行.innerText()).replace(/\s+/g, "")).toBe("第3/3位·接手后还没有沟通·原定：寄样");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 30_000);
+}

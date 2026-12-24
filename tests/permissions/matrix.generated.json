@@ -338,7 +338,7 @@
       "src/lib/enterprise/view-as-menu.ts": "d8633a8ad1f32eda",
       "src/lib/enterprise/view-as.ts": "059775a6d272d393",
       "src/lib/enterprise/visibility.ts": "419a04dcd3d2ec8e",
-      "src/lib/favorites.ts": "22283336d5cc0984",
+      "src/lib/favorites.ts": "bdba5d5c7400c47d",
       "src/lib/line-scope-client.tsx": "62873966c4d3d1e9",
       "src/lib/owners.ts": "73d6b44904d765f6",
       "src/lib/project/after-create-assign.ts": "7fcc67a3278fc8a0",
