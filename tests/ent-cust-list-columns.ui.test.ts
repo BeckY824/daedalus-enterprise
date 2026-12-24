@@ -312,7 +312,7 @@ it("这一页没人填国家：「国家」一列照摆、每格「—」；三�
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
       await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/cust-default-cols.css") });
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
-      await page.evaluate((三) => { const x = window as unknown as { __无国家: boolean; __三态: boolean }; x.__无国家 = true; x.__三态 = 三; if (innerWidth === 1024) localStorage.setItem("list-cols:customers", "[]"); // T-1097：1024 默认收起「国家」，这里量自己勾过列的人 }, 三);
+      await page.evaluate((三) => { const x = window as unknown as { __无国家: boolean; __三态: boolean }; x.__无国家 = true; x.__三态 = 三; if (innerWidth === 1024) localStorage.setItem("list-cols:customers", "[]"); /* T-1097：1024 默认收起「国家」，这里量自己勾过列的人 */ }, 三);
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
       const 量 = await page.evaluate(() => {
