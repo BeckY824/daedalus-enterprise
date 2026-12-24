@@ -1,5 +1,6 @@
 /** T-0553 客户星标：列表取数（只看点亮的、点亮的排前、下一步时间），列表 / 快路 / 上下位 / 全选 / 导出一致 */
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+import { 下一步墙钟 } from "@/lib/project/next-step-time";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null },
@@ -49,7 +50,7 @@ const 造人 = async (key: string, bizRole: string): Promise<人> => {
   await prisma.entMember.create({ data: { userId: u.id, bizRole, managerId: null } });
   return { id: u.id, name: key, email, role: "SALES", title: "", avatar: null };
 };
-type 行 = { id: string; name: string; 下一步?: { projectId: string; at: string | null } | null };
+type 行 = { id: string; name: string; 下一步?: { projectId: string; at: string | null } | null; 星?: boolean };
 type 视图参数 = { rows: 行[]; total: number; filters: Record<string, string> };
 
 const 当 = async <T>(谁: 人, 做: () => Promise<T>): Promise<T> => {
@@ -145,6 +146,11 @@ describe("只看点亮的 / 点亮的排前", () => {
 });
 
 describe("下一步时间", () => {
+  it("每行带本人点没点亮", async () => {
+    await 点亮(甲, 1);
+    expect((await 打开({})).rows.filter((r) => r.星).map((r) => r.name)).toEqual(["客1"]);
+  });
+
   const 项目 = (i: number, data: { nextStepAt?: Date; result?: string; deletedAt?: Date }) =>
     prisma.project.create({ data: { name: "项", customerId: c[i], ownerId: 甲.id, creatorId: 甲.id, ...data } });
 
@@ -157,7 +163,7 @@ describe("下一步时间", () => {
     const 空 = await 项目(2, {});
     await 项目(1, { nextStepAt: 时(2), result: "丢单" });
     const 按名 = Object.fromEntries((await 打开({ star: "1" })).rows.map((r) => [r.name, r.下一步]));
-    expect(按名).toEqual({ 客0: { projectId: 早.id, at: 时(10).toISOString() }, 客2: { projectId: 空.id, at: null }, 客1: null });
+    expect(按名).toEqual({ 客0: { projectId: 早.id, at: 时(10).toISOString(), 墙钟: 下一步墙钟(时(10)), 能改: expect.any(Boolean) }, 客2: { projectId: 空.id, at: null, 墙钟: null, 能改: expect.any(Boolean) }, 客1: null });
     for (const sp of [{}, { starTop: "1" }] as Record<string, string>[]) expect((await 打开(sp)).rows.every((r) => !("下一步" in r))).toBe(true);
   });
 });
