@@ -32,8 +32,7 @@ import { 有效线索节点, 建档不能过线索验证 } from "@/lib/project/s
 import { 下一步文字上限 } from "@/lib/project/project-fields";
 import { checkDuplicate, 推荐人候选, type DuplicateHit } from "../../customers/actions";
 import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/enterprise/touchpoint";
-import { 向导查号码, 向导查客户名, type 查号码结果 } from "../../customers/number-actions";
-import { 不算提交 } from "@/lib/stale-submit";
+import { 向导查号码, 向导查客户名, type 查号码结果 } from "../../customers/number-actions"; import { 不算提交 } from "@/lib/stale-submit";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
