@@ -23,6 +23,14 @@ const 链接 = new RegExp(
 const 又一个号 = /(?<=(?:\d[\s().-]*){7})(?:\s*\(?\s*(?=\+)|\s+(?=1[3-9]\d[ -]?\d{4}[ -]?\d{4}(?!\d)|\d{11,}))/g;
 /** 占位内容当空格（比之前去掉空白、标点，转小写） */
 const 占位词 = /^(?:无|没有|暂无|未知|未填|未提供|不详|空|待补|同上|同左|na|none|null|nil|unknown|same|sameas(?:above|phone|mobile|wechat)|0+|(?:[和与跟]?(?:微信|手机|电话|whatsapp|wechat|wa)(?:号码|号)?)?(?:同号|相同|一样|一致)|同(?:微信|手机|电话|wechat)?(?:号码|号)?)$/;
+/** 号旁边这几种叫法不算「别的字」 */
+const 号的叫法 = /^(?:手机|电话|号码|号|联系方式|tel|telephone|phone|mobile|cell|whatsapp|wa)+$/i;
+/** 一段里认出号以后剩下的字（「139…（周末回）」的「周末回」）；没有、是占位词或叫法回空串 */
+function 号旁边的字(s: string): string {
+  const 余 = s.replace(/[+\d]+/g, " ").replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "").replace(/\s+/g, " ");
+  const 纯 = 余.replace(/[^\p{L}]/gu, "").toLowerCase();
+  return !纯 || 占位词.test(纯) || 号的叫法.test(纯) ? "" : 余;
+}
 const 位数 = (v: string) => v.replace(/\D/g, "").length;
 
 /** 是不是 WhatsApp 的列（表头规整后比） */
@@ -43,7 +51,7 @@ function 认一个号(s: string): string | null {
  * - 号们 = 认出的手机号，去重
  * - 待核 = 认不出、但带 5 位以上数字的原文（调用方放备注待核对，不丢）
  * - 用户名 = WhatsApp 用户名，不能当联系方式
- * - 说明 = 别的文字（「周末才回」），调用方放备注
+ * - 说明 = 别的文字（「周末才回」、写在号旁边的「Tom」），调用方放备注
  * 占位内容（-、无、N/A、同上、微信同号……）当空格，哪一栏都不进
  */
 export function 认WA格(v: string): { 号们: string[]; 待核: string[]; 用户名: string[]; 说明: string[] } {
@@ -65,7 +73,8 @@ export function 认WA格(v: string): { 号们: string[]; 待核: string[]; 用�
     if (号 && !出.号们.includes(号)) 出.号们.push(号);
     // 认出一个以后还剩一串数字的（「139…或139…」）：原文也留着待核，不悄悄丢
     if (号 ? 位数(s) - 位数(号) >= 5 : 位数(s) >= 5) 出.待核.push(s);
-    else if (!号) (/@/.test(s) || /[^\P{L}\p{Script=Han}]/u.test(s) ? 出.用户名 : 出.说明).push(s);
+    else if (号) 出.说明.push(...[号旁边的字(s)].filter(Boolean));
+    else (/@/.test(s) || /[^\P{L}\p{Script=Han}]/u.test(s) ? 出.用户名 : 出.说明).push(s);
   }
   return 出;
 }

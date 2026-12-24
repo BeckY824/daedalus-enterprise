@@ -28,7 +28,7 @@ import { 导入移交没了结话 } from "../enterprise/transfer-recheck";
 import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
 import { 分段查 } from "../sql-chunk";
-import { 号占用, 占着的, 被占, 占上, 客户的号们, 号被占没加话, 补占着的名, 建回撞号话 } from "./wa-taken";
+import { 号占用, 占着的, 被占, 占上, 客户的号们, 号被占没加话, 补占着的名, 建回撞号话, 记另号 } from "./wa-taken";
 
 export const 一次最多 = 200;
 
@@ -217,7 +217,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
             for (const 号 of w.另号 ?? []) await 号码待补(tx, 批.id, 新id, 号, true, 创建人);
             占上(号表, 号们, 新id);
           }
-          await tx.entExternalRef.update({ where: { id: ref.id }, data: { targetId: 新id, written: J(v), batchId: 批.id } });
+          await tx.entExternalRef.update({ where: { id: ref.id }, data: { targetId: 新id, written: J(e === "customer" ? 记另号(v!, w.另号) : v), batchId: 批.id } });
           await tx.entImportRow.create({ data: { batchId: 批.id, entity: e, externalId: c.externalId, targetId: 新id, kind: "create", written: J(库里样(e, v!)), refBefore: J(ref) } });
           await 说明跟进随项目(tx, 现, w, v!);
           if (e === "followup" && v!.customerId) 碰过.add(String(v!.customerId));

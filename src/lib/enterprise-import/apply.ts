@@ -40,7 +40,7 @@ import { 客户名拆人名 } from "../enterprise/contact-name-from-customer";
 import { 验号码 } from "../enterprise/contact-format";
 import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 外贸缺号话 } from "./wa-phone";
-import { 号占用, 号被占没加话, 被占, 占上, type 占用表 } from "./wa-taken";
+import { 号占用, 号被占没加话, 号删过话, 写过的号键, 记另号, 被占, 占上, type 占用表 } from "./wa-taken";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
@@ -77,11 +77,12 @@ import { 公海客户要先领取, 公海客户先领取说 } from "../enterpris
 import { 负责人口径 } from "../owners";
 import { 客户状态自动, 项目变了重算 } from "../enterprise/cust-status-auto-db";
 import { 企业版字典, 本套名 } from "../project/stage-dict";
-import { 落到渠道 } from "../enterprise/channel-main";
-import { 是主渠道入口 } from "../enterprise/channel-main-core";
 import { 记首次有效 } from "../enterprise/tri-state-db";
 import { 带客户编号 } from "@/lib/customer-no";
 import { hasVisibleText } from "../form-validation";
+import { 换人带走键, 读换人带走, type 换人带走 } from "./carry-mark";
+import { 金额没写标记, 是金额没写标记, 金额没写指纹 } from "./amount-mark";
+import { 落主渠道来源 } from "./main-channel-source";
 import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
@@ -534,22 +535,7 @@ export type 改的批 = {
   分配留下?: string;
 };
 
-/**
- * 导入改客户负责人时带走了什么（导入记录 before 里 换人带走键 那一格，JSON）：从 = 活原来在谁名下（公海客户是进公海前那位），
- * 到 = 新负责人；带走 = 带走并记下在事务里 记下的那几条（回公海那种只记换人、不带活的是空的）
- */
-export type 换人带走 = { 从: string; 到: string; 带走: 带走的 };
-/** 导入记录 before 里存 换人带走 的键（带 @ 的不是字段：撤回的 拣 只拣写过的字段，不会把它写回客户） */
-export const 换人带走键 = "@换人带走";
-export function 读换人带走(before: 值表): 换人带走 | null {
-  const v = before[换人带走键];
-  if (typeof v !== "string") return null;
-  try {
-    return JSON.parse(v) as 换人带走;
-  } catch {
-    return null;
-  }
-}
+export { 换人带走键, 读换人带走, type 换人带走 };
 const 空带走 = (): 带走的 => ({ 计划: [], 待办: [], 商机: [], 项目: [], 公海项目: [] });
 
 /**
@@ -942,7 +928,7 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   }
   const id = await 建(tx, w.实体, v, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人);
   await tx.entExternalRef.create({
-    data: { source: 现.源, entity: w.实体, externalId: w.外部ID, targetId: id, fingerprint: w.指纹, written: J(v), raw: J(w.原始), batchId: 现.批次Id },
+    data: { source: 现.源, entity: w.实体, externalId: w.外部ID, targetId: id, fingerprint: w.指纹, written: J(记另号(v, w.另号)), raw: J(w.原始), batchId: 现.批次Id },
   });
   await tx.entImportRow.create({ data: { batchId: 现.批次Id, entity: w.实体, externalId: w.外部ID, targetId: id, kind: "create", written: J(库里样(w.实体, v)) } });
   await 说明跟进随项目(tx, 现, w, v);
@@ -1145,12 +1131,7 @@ async function 并入(tx: Tx, 现: 现场, w: 待写, 目标: string): Promise<�
   return "跳过";
 }
 
-/** 订单阶段金额被跳过的那一行，对照行指纹记成它：永远对不上下次的指纹，下次同内容再导会重新比对（apply.ts 对照 / resolve.ts） */
-export const 金额没写指纹 = "amount-skipped";
-/** 跳过标记带上原指纹（`amount-skipped:<原指纹>`）：仍永远对不上下次的指纹（apply 重新比对），但冲突定时（resolve 过时了）认得出原指纹，不把同一行「金额被跳过 + 别的格冲突」判成过时 */
-export const 金额没写标记 = (原指纹: string) => `${金额没写指纹}:${原指纹}`;
-/** 对照行指纹是不是「金额被跳过」带着这个原指纹 */
-export const 是金额没写标记 = (指纹: string, 原指纹: string) => 指纹 === 金额没写标记(原指纹);
+export { 金额没写标记, 是金额没写标记, 金额没写指纹 };
 
 type 引用行 = Prisma.EntExternalRefGetPayload<object>;
 
@@ -1202,8 +1183,15 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   const 冲: Record<string, { 原系统: 标量; 我们: 标量; 上次: 标量 }> = {};
   const 新上次: 值表 = { ...上次 };
   /** 号码全公司唯一（P-全局-09）：别家占着的不加到这家，写明；别的格照写，指纹记标记（同金额没写） */
+  const 写过 = 写过的号键(上次);
   const 加号 = async (号: string): Promise<boolean> => {
-    if (企业版() && 被占(现.号占用, 号, ref.targetId)) {
+    const 键 = 跨类键(号).键;
+    // 上次写过、原系统没改：还在就不用动，人删掉了的不加回来
+    if (写过.has(键)) {
+      if (!现.号占用?.get(键)?.has(ref.targetId)) await 记没写的格(tx, 现.批次Id, w, 号删过话(号));
+      return true;
+    }
+    if (被占(现.号占用, 号, ref.targetId)) {
       await 记没写的格(tx, 现.批次Id, w, 号被占没加话(号));
       金额没写 = true;
       return false;
@@ -1254,7 +1242,8 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     } else if (同(c, n)) 新上次[k] = n; // 两边改成一样的了
     else 冲[k] = { 原系统: n, 我们: c, 上次: l };
   }
-  if (w.实体 === "customer") for (const 号 of w.另号 ?? []) await 加号(号);
+  const 写了的另号: string[] = [];
+  if (w.实体 === "customer") for (const 号 of w.另号 ?? []) if (await 加号(号)) 写了的另号.push(号);
   const 批: 改的批 = { 批次Id: 现.批次Id, 补培育: !!现.补培育, 操作人: 现.操作人 };
   // 「财务管理」开着：订单阶段项目的预计成交金额只读（金额第一刀 E-1250 回 2），导入也不改它：这一格跳过、其余格照常，原因进「没写进去的」明细。
   // 真正拦在 project-target.ts 改项目（兜底）；这里先判好才能写说明、也才能把「上次已写」留在旧值：不然关开关后同一个值再导进来会被当成没变而永远写不进
@@ -1315,7 +1304,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   if (批.换人带走) before[换人带走键] = J(批.换人带走);
   const 有冲突 = Object.keys(冲).length > 0;
   if (有冲突) await 记冲突(tx, 现, w, ref.targetId, 冲, false);
-  await 记对照(新上次);
+  await 记对照(w.实体 === "customer" ? 记另号(新上次, 写了的另号) : 新上次);
   await 记一行(before, 改动);
   return 有冲突 ? "冲突" : Object.keys(改动).length ? "更新" : "跳过";
 }
@@ -1425,29 +1414,6 @@ export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长�
 
   if (游标 >= 计划.length) await 收尾(批次Id, 用户);
   return 结果(批次Id);
-}
-
-/**
- * 来源认成「只有主渠道」的（清洗时记的占位 id main:…，report.ts 渠道索引）：正式写之前、在事务外面落成真渠道，
- * 和界面选来源、客户导入同一个 落到渠道（同一个主渠道只建一条，并发撞了回头读先到的那条，留痕记点导入 / 开同步的人）。
- * 落不成（试跑之后主渠道停用了、没了负责人、加了子渠道）：这条不挂渠道，同「试跑之后渠道被删了」，来源文字照存。
- * 续写时再调一次也没事：已经落过的按名字读回同一条
- */
-async function 落主渠道来源(计划: 待写[], 用户: Actor): Promise<void> {
-  const 占位们 = new Set(计划.flatMap((w) => (w.实体 === "customer" && 是主渠道入口(串(w.值.channelId ?? null)) ? [String(w.值.channelId)] : [])));
-  if (!占位们.size) return;
-  const 落了 = new Map<string, string | null>();
-  for (const id of 占位们) {
-    const r = await 落到渠道(id, 用户);
-    落了.set(id, r.ok ? r.id : null);
-  }
-  for (const w of 计划) {
-    const id = w.实体 === "customer" ? 串(w.值.channelId ?? null) : null;
-    if (!id || !落了.has(id)) continue;
-    const 真 = 落了.get(id);
-    if (真) w.值.channelId = 真;
-    else delete w.值.channelId;
-  }
 }
 
 /** 一个小事务写几条：游标和计数一起进，对不上（别处在写、或已撤回）就整趟让出来 */

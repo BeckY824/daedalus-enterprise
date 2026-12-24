@@ -32,12 +32,12 @@
  *     且没一个相同 → 不算重复、照常导入，问题清单里记一条「同名不同号放行」（提醒级，报告按类可数）；任一边没号仍按名字算重复跳过
  */
 import { createHash } from "node:crypto"; import { 拆出账号名, 是用户名值, 要手机号话 } from "../enterprise/at-name";
-import { CUSTOMER_SOURCES, FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY, TRADE_SOURCES } from "../constants";
-import { 国家候选, 认国家 } from "../customer-extra";
+import { FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY } from "../constants";
+import { 认国家 } from "../customer-extra";
 import { 联系人号查重键 } from "../enterprise/customer-v2";
 import { businessDayjs } from "../business-clock";
-import { parseDateInput } from "../date-input";
 import { 认日期 } from "../import/plan";
+import { 认是否, 认赢率, 认时间, 校验格式, 国家们, 来源们, 认商机状态, 认跟进记录状态, 认等级 } from "./clean-values";
 import { 去联系人名渠道词, 原名备注 } from "./contact-name";
 import { 企业版 } from "../enterprise/switch";
 import { 认WA格, 是WA列, 外贸缺号话, 号认不出话 } from "./wa-phone";
@@ -49,7 +49,7 @@ import { 旧分配方式转五值 } from "../enterprise/dict-kinds";
 import { 拆多人, 进备注, 输单, 对客户类型, 客户类型留空, 客户类型未定, 客户类型等级, 值说法 } from "./mapping";
 import { 第一个节点, 是结局 } from "../project/nodes";
 import { 结局默认节点, 节点所在阶段 } from "./project-values";
-import { 企业级别, 规整地址, 简称上限, 性别们, 爱好上限, 联系人地址上限, 认生日, 是国内, 国内叫法, type 客户地址 } from "../enterprise/customer-v2";
+import { 规整地址, 简称上限, 性别们, 爱好上限, 联系人地址上限, 认生日, 是国内, 国内叫法, type 客户地址 } from "../enterprise/customer-v2";
 import { 没国家认得出, 国内地名级别 } from "../enterprise/cn-place";
 import { 默认币种, 认币种, 币种名 } from "../currency";
 import { 认归档档位 } from "../enterprise/archive-tier";
@@ -294,93 +294,9 @@ function 拼备注(...段: (string | undefined | null)[]): string | null {
 /** 项目成交钱那五格（迁移 097），非项目模式进备注的顺序 */
 const 成交钱列 = ["dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency"] as const;
 
-/** 是 / 否：关键联系人这种格子 */
-function 认是否(v: string): boolean {
-  return /^(是|y|yes|true|1|√|✓|主|主要|关键)$/i.test(v.trim());
-}
-
 /** 金额：搬到 lib/money-input（11-17：AI 卡金额框也用它，浏览器端要能 import），这里照旧导出给导入和老用例 */
 export { 认金额 };
-
-/** 赢率：「60%」「60」「0.6」都认成 60。认不出返回 null */
-export function 认赢率(v: string): number | null {
-  const s = v.trim().replace(/[%％]$/, "");
-  if (!/^\d+(\.\d+)?$/.test(s)) return null;
-  let n = Number(s);
-  if (n > 0 && n < 1 && s.includes(".")) n *= 100;
-  return n >= 0 && n <= 100 ? Math.round(n) : null;
-}
-
-/**
- * 跟进时间要带时分（同一天几次跟进得排得出先后）。日期部分走大批导入的 认日期（同一套写法），
- * 再认后面的「14:30」「14:30:05」或 Excel 序列号的小数部分。认不出返回 null
- */
-export function 认时间(v: string): Date | null {
-  const d = 认日期(v);
-  if (!d) return null;
-  // +0800 这种不带冒号的时区也算写明了，规整成 +08:00
-  const s = v.trim().replace(/(\d:\d{2}(?::\d{2}(?:\.\d+)?)?)([+-]\d{2})(\d{2})$/, "$1$2:$3");
-  // 写明了时区的（浏览器解析 xlsx 变成的 ISO 串）本来就是一个确定的时刻，不再当墙钟
-  if (/(?:Z|[+-]\d{2}:\d{2})$/.test(s)) {
-    const 时刻 = parseDateInput(s);
-    if (时刻) return 时刻;
-  }
-  // 认日期 落的是业务时区那一天的零点，时分也要按业务时区设：原来 d.setHours 按进程时区，
-  // 本机伦敦跑导入时所有沟通时间早 16–17 小时（11-02）。没有业务时区（桌面端）businessDayjs 就是本机时区，和原来一样
-  const 设时分 = (那天: Date, h: number, m: number, sec: number) => businessDayjs(那天).hour(h).minute(m).second(sec).millisecond(0).toDate();
-  if (/^\d{4,6}\.\d+$/.test(s)) {
-    // 连日期一起取整到秒：23:59:59.9 进到第二天零点时日期跟着进，不会日期进一次、时分又进一次
-    const 总秒 = Math.round(Number(s) * 86400);
-    const 秒 = 总秒 % 86400;
-    return 设时分(认日期(String(Math.floor(总秒 / 86400))) ?? d, Math.floor(秒 / 3600), Math.floor((秒 % 3600) / 60), 秒 % 60);
-  }
-  const t = /[\sT日](\d{1,2})[:：](\d{2})(?:[:：](\d{2}))?/.exec(s);
-  if (t) {
-    const [h, m, sec] = [Number(t[1]), Number(t[2]), Number(t[3] ?? 0)];
-    if (h < 24 && m < 60 && sec < 60) return 设时分(d, h, m, sec);
-  }
-  return d;
-}
-
-export const 国家们: string[] = 国家候选.flatMap((g) => g.国家);
-export const 来源们: string[] = [...new Set<string>([...CUSTOMER_SOURCES, ...TRADE_SOURCES])];
-
-/** 一格按类再认一遍：AI 回的、人改的都要过这一关，认不出返回 null（不用） */
-export function 校验格式(类: 格式类, v: string): string | null {
-  const s = v.trim();
-  if (!s) return null;
-  if (类 === "金额") {
-    const n = 认金额(s);
-    return n === null ? null : String(n);
-  }
-  if (类 === "日期" || 类 === "时间") {
-    const d = 类 === "日期" ? 认日期(s) : 认时间(s);
-    if (!d) return null;
-    const 年 = businessDayjs(d).year();
-    return 年 >= 1990 && 年 <= 2100 ? s : null;
-  }
-  return (类 === "国家" ? 国家们 : 来源们).includes(s) ? s : null;
-}
-
-/** 商机状态列：赢 / 输 / 进行中 */
-function 认商机状态(v: string): "WON" | "LOST" | "OPEN" {
-  if (/赢|成交|签约|won/i.test(v) && !/未成交/.test(v)) return "WON";
-  if (/输|丢|失败|未成交|lost|关闭|closed/i.test(v)) return "LOST";
-  return "OPEN";
-}
-
-/** 跟进记录的状态：大多是已完成；「待办 / 未完成」算待处理 */
-function 认跟进记录状态(v: string): string {
-  if (/待|未完成|计划|todo|pending/i.test(v)) return "待处理";
-  if (/已发送|sent/i.test(v)) return "已发送";
-  return "已完成";
-}
-
-/** 客户级别只认企业版的 S / A / B / C（定稿 P5 第 23 条）：「S级」「a类」认成大写一个字母，老的 D 并进 C，别的认不出 */
-function 认等级(v: string): string | null {
-  const m = /^([a-dsA-DS])(类|級|级|档|$)/.exec(v.trim());
-  return m ? 企业级别(m[1]) : null;
-}
+export { 认赢率, 认时间, 校验格式, 国家们, 来源们 };
 
 /** 企业版客户 / 联系人的新几格（迁移 072）：只有认出来的才放进 值（逐格留空：空的不带这一格，不会清掉我们这边的） */
 type 新格 = Record<string, string>;

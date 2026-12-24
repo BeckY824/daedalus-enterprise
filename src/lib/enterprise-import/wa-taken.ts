@@ -11,6 +11,7 @@ import { 号键SQL } from "../phone-dedupe";
 import { 公海打码号, 公海名打码 } from "../pool-phone-mask";
 import { 分段查, 分片 } from "../sql-chunk";
 import type { 待写 } from "./types";
+import type { 值表 } from "./values";
 
 /** 号的 跨类键 → 占着它的在用客户 id */
 export type 占用表 = Map<string, Set<string>>;
@@ -86,6 +87,25 @@ export function 占上(表: 占用表 | undefined, 号们: readonly string[], cu
 
 /** 更新已有客户时，这个号没加的那句 */
 export const 号被占没加话 = (号: string) => `号码「${号}」已经是别的客户的号码，没加到这一家；别的格照常导入`;
+
+/**
+ * 对照行「上次已写」里记另号的那一键（值 = 号的 JSON 数组，不是字段，三方比对不看它）。
+ * 上次写过的号这次原系统没改就不再加：人在我们这边删掉的不会自己加回来。被占没加上的不记，下次再试
+ */
+export const 另号键 = "@另号";
+/** 上次写进去过的号（电话列的、另号）的 跨类键 */
+export function 写过的号键(上次: Readonly<值表>): Set<string> {
+  let 另: string[] = [];
+  try { 另 = JSON.parse(String(上次[另号键] ?? "[]")) as string[]; } catch { /* 读不出来当没记过 */ }
+  return new Set([String(上次.phone ?? ""), ...另].filter(Boolean).map((x) => 跨类键(x).键));
+}
+/** 把这次写进去的另号记进「上次已写」；一个都没有就去掉这一键 */
+export function 记另号(written: 值表, 号们: readonly string[] | undefined): 值表 {
+  const { [另号键]: _, ...余 } = written;
+  return 号们?.length ? { ...余, [另号键]: JSON.stringify(号们) } : 余;
+}
+/** 以前写过、这家现在没有了的那句 */
+export const 号删过话 = (号: string) => `号码「${号}」以前导入过，后来在系统里去掉了，没加回来；要用请到联系人卡上加`;
 
 type 占着的人 = { 名: string; 公海: boolean };
 /** 撞到的是谁：名字表里还没有的才查，一次查完 */
