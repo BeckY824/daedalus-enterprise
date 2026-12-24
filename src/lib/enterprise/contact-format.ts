@@ -15,6 +15,7 @@
  * 「无法识别」= 清掉空白和符号以后什么都不剩，或者是打了码的样子（带 *）：不是填错了位数，是根本看不出是个号码。
  * 开关关着这份不被调（没有类型可选、保存不认 企业号码），见 saveCustomer
  */
+import { 企业版 } from "./switch";
 import { 是占位号, 占位号提示 } from "../placeholder-phone";
 import { 全角数字转半角 } from "../fullwidth";
 import { 像账号名, 要手机号话 } from "./at-name";
@@ -228,6 +229,9 @@ export function 清微信(原: string | null | undefined): { 值: string; 空格
   if (r.ok) return { 值: r.值 };
   return { 值: v.trim(), ...((Object.values(微信空格提示) as string[]).includes(r.提示) ? { 空格错: r.提示.replace("⚠️", "") } : {}) };
 }
+
+/** 清微信，只在企业版收拾：别的版本原样给回（外贸格、导入、联系人老三格共用） */
+export const 企业清微信 = (原: string | null | undefined): ReturnType<typeof 清微信> => (企业版() ? 清微信(原) : { 值: String(原 ?? "") });
 
 /**
  * 旺旺 ID（B5）：先去掉空格和符号（留字母、数字、_、- 和子账号的 :），再看 4–30 位、最多一个 :。

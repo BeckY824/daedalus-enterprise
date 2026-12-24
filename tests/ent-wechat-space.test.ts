@@ -129,7 +129,7 @@ describe("保存联系人", () => {
     for (const 删 of [false, true]) for (const 子表 of [true, false]) {
       const 号 = `test_x${删 ? 1 : 2}${子表 ? 1 : 2}`, 老 = 号.replace("_", "_ ");
       const d = await 造(号);
-      if (删) await raw.contact.update({ where: { id: d.人 }, data: { deletedAt: new Date() } });
+      if (删) await raw.contact.update({ where: { id: d.人 }, data: { deletedAt: new Date(1_700_000_000_000) } });
       const x = await 造(老, 子表);
       expect(await 联系人号码先查([{ kind: "wechat", value: 老 }], x.人, x.客)).toEqual({ ok: true, 撞了: [], 老号撞: [老] });
       expect(await 存(x, 老)).toMatchObject({ ok: true });
@@ -141,7 +141,7 @@ describe("保存联系人", () => {
     for (const 删 of [false, true]) for (const 子表 of [true, false]) {
       const 号 = `test_y${删 ? 1 : 2}${子表 ? 1 : 2}`, 老 = 号.replace("_", "_ ");
       const d = await 造(号);
-      if (删) await raw.contact.update({ where: { id: d.人 }, data: { deletedAt: new Date() } });
+      if (删) await raw.contact.update({ where: { id: d.人 }, data: { deletedAt: new Date(1_700_000_000_000) } });
       const x = await 造(老, 子表);
       for (const r of [await 存(x, 号), await saveContact({ id: x.人, customerId: x.客, name: "改了名", isPrimary: true, wechat: 号 } as never)]) {
         expect(r).toMatchObject(删 ? { ok: false, 回收站: { 值: "（去掉空格后）" } } : { ok: false, 撞了: [{ value: "（去掉空格后）" }] });

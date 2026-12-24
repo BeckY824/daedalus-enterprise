@@ -9,8 +9,7 @@
  * 客户原话：「增加列：国家，Whatsapp，Wechat，邮箱」。「来源」是我们补的：外贸模版不摆渠道（推荐人 / 分佣链），
  * 客户说「线索里面已经有来源」——可直接建、Excel 导入的客户不经过线索，客户自己身上得有地方记来源。
  */
-import { 企业版 } from "./enterprise/switch";
-import { 清微信 } from "./enterprise/contact-format";
+import { 企业清微信 } from "./enterprise/contact-format";
 import { 像账号名, 要手机号话 } from "./enterprise/at-name";
 
 export const 外贸键 = ["country", "whatsapp", "wechat", "email", "source", "level", "website", "alibabaId"] as const;
@@ -106,7 +105,7 @@ export function 规整外贸格(k: 外贸键, v: unknown): { ok: true; v: string
   const s = typeof v === "string" ? v.trim().slice(0, 上限[k]) : v == null ? "" : String(v).trim().slice(0, 上限[k]);
   if (!s) return { ok: true, v: null };
   // 微信号中间的空格、不可见字符去掉（T-1042，企业版）；收拾不好的原样收，要不要拦由调用方看 清微信 的 空格错
-  if (k === "wechat" && 企业版()) return { ok: true, v: 清微信(s).值 };
+  if (k === "wechat") return { ok: true, v: 企业清微信(s).值 };
   if (k === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) return { ok: false, error: "邮箱格式不对" };
   if (k === "whatsapp" && 像账号名(s)) return { ok: false, error: 要手机号话 };
   if (k === "whatsapp" && !/^[+\d\s\-()（）]+$/.test(s)) return { ok: false, error: "WhatsApp 号只能是数字（可以带 + 和空格）" };
