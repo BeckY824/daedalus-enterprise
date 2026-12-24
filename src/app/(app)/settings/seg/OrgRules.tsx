@@ -7,6 +7,7 @@ import { 最多豁免次数, 是豁免次数, 没这项话 } from "@/lib/enterpr
 import { 设豁免次数 } from "../exempt-actions";
 import { 规则, 规则名们, 默认开的规则, 关掉后果, 规则名话, 规则说明话, type 规则名 } from "@/lib/enterprise/rules-table";
 import { 父关着打不开 } from "@/lib/enterprise/switch-table";
+import { 规则开关 } from "@/lib/enterprise/rule-switch-map";
 import { 设规则 } from "../org-actions";
 import HistoryFromRow from "../HistoryFromRow";
 import QuietHoursRow from "./QuietHoursRow";
