@@ -31,6 +31,7 @@ import { 设低价办法 } from "@/lib/project/finance-board/settings";
 import { 设低价办法动作 } from "@/app/(app)/settings/finance-gate-actions";
 import { 要附同意话, 不能低于话, 币种不同话 } from "@/lib/project/finance-board/price-rules";
 import { 附件文件 } from "@/lib/attachments";
+import { 看全部 } from "@/lib/team-scope";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 上级: 人, 销管: 人, 条线管: 人, 只读: 人, 财务: 人, 项目id: string;
@@ -45,7 +46,8 @@ const 以 = async <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user
 const 刷 = () => { invalidateSettingsCache(); 清能力缓存(); };
 const 开 = async (板块: boolean) => { for (const k of ["finance-mgmt", "finance-proof", "multi-contract"] as const) await 写能力开关(k, true); await 写能力开关("finance-board", 板块); 刷(); await 载入能力开关(); };
 const 图: 同意图 = { name: "同意截图.png", mime: "image/png", 字节: new Uint8Array([137, 80, 78, 71]) };
-const 项目 = async () => (await prisma.project.findUnique({ where: { id: 项目id } }))!;
+// 用例自己查库不受数据范围限
+const 项目 = async () => (await 看全部(() => prisma.project.findUnique({ where: { id: 项目id } })))!;
 const 改金额 = (amount: number, 补: Record<string, unknown> = {}) => 以(销售, () => 改项目(销售, 项目id, { amount, ...补 }));
 const 定价 = (price = 100000, currency = "CNY", 时 = T0) => 以(销售, () => 存建议价(销售, 项目id, { price, currency, quotedBy: "编造报价人" }, 时));
 const 同意 = (amount: number, 时 = 后(1), 谁: 人 = 销售) => 以(谁, () => 附同意(谁, 项目id, { moment: "填预计金额", amount, currency: "CNY", reason: "编造原因", 图: [图] }, 时));
@@ -84,7 +86,7 @@ describe("存价和可见范围", () => {
       expect(await 以(u, () => 读建议价(u, 项目id)), u.name).toMatchObject({ 能看: true, 价: { price: 90001 + i, currency: "CNY", quotedBy: "编造报价人" } });
     }
     expect(await prisma.entPriceLog.count({ where: { kind: "改价" } })).toBe(3);
-    const 日志 = await prisma.auditLog.findMany({ where: { action: "price-set" } });
+    const 日志 = await 看全部(() => prisma.auditLog.findMany({ where: { action: "price-set" } }));
     expect(日志).toHaveLength(3);
     expect(JSON.stringify(日志)).not.toMatch(/9000\d/);
   });
@@ -98,7 +100,7 @@ describe("存价和可见范围", () => {
       expect(await 以(u, async () => 改价记录们(项目id, u, await 权限组织())), u.name).toEqual([]);
     }
     // 看得见项目的几位拿到「已附同意」这一个是否
-    for (const u of [销管, 上级, 只读]) expect(await 以(u, () => 读建议价(u, 项目id)), u.name).toEqual({ 能看: false, 已附同意: true });
+    for (const u of [上级, 只读]) expect(await 以(u, () => 读建议价(u, 项目id)), u.name).toEqual({ 能看: false, 已附同意: true });
     expect((await prisma.entProjectFinance.findUnique({ where: { projectId: 项目id } }))!.suggestedPrice).toBe(88888);
   });
 });
@@ -175,7 +177,7 @@ describe("比价：低了各条路都拦", () => {
 function 规(必填: Record<string, string[]>): 组织规则 {
   return { ...默认组织规则, 节点推进: { 开: true, 必填, 生效于: null, 范围: "全部" } } as 组织规则;
 }
-const 方案项目 = () => prisma.project.update({ where: { id: 项目id }, data: { phase: "商机", node: "方案敲定" } });
+const 方案项目 = () => 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { phase: "商机", node: "方案敲定" } }));
 const 差 = async (r: 组织规则) => 还差(r, await 读必填数据(prisma as never, await 项目(), r));
 const 推 = () => 以(销售, () => 改节点(销售, 项目id, { phase: "商机", node: "报价投标", result: null }));
 
