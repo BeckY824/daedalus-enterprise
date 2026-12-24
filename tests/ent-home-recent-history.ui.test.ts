@@ -233,7 +233,7 @@ for (const 宽 of [1440, 1366, 390]) {
       const { page, errors, close } = await 开({ 宽, 待办行 });
       try {
         const 加号 = page.locator("button[aria-label='更多入口']");
-        const 点加号 = async (时) => {
+        const 点加号 = async (时: string) => {
           await 加号.scrollIntoViewIfNeeded();
           expect(await 加号.evaluate((el) => { const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return h === el || el.contains(h) ? "" : (h?.outerHTML.slice(0, 120) ?? "空"); }), 时).toBe("");
           await 加号.click();

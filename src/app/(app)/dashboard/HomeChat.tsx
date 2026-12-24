@@ -21,7 +21,7 @@ import HomeTodoGroup from "./HomeTodoGroup";
 import HomeSummary from "./HomeSummary";
 import { getJob } from "@/lib/ai-jobs";
 import type { StreamJob } from "@/lib/ai-stream";
-import type { AgentAnswer } from "@/lib/agent/run";
+import type { AgentAnswer } from "@/lib/thread-history";
 import { type 待回复主题数 } from "./CoachTopicTodo";
 // 只有名下有人超上限的管理角色才画：Modal 那一串（antd）不进每个首页的首屏 JS（速度闸门 A，PR #596）
 const CapOverMark = dynamic(() => import("./CapOverMark").catch(() => ({ default: () => null })));

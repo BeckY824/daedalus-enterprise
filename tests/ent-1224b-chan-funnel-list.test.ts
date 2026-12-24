@@ -21,7 +21,7 @@ import { 读漏斗名单 } from "@/lib/enterprise/channel-funnel-list";
 import { 自定义 } from "@/lib/enterprise/channel-dash";
 
 /** 固定时钟：从纪元起算的某一天 */
-const 第几天 = (偏: number): Date => new Date((10_000 + 偏) * 86_400_000 + 4 * 3_600_000);
+const 第几天 = (偏: number): Date => new Date((12_000 + 偏) * 86_400_000 + 4 * 3_600_000);
 const 今 = 第几天(100);
 
 type 人 = { id: string; name: string; role: string };
@@ -45,7 +45,7 @@ beforeEach(async () => {
   别人 = await 建人("s2", "销售乙", "SALES", "sales");
   渠道 = (await prisma.channel.create({ data: { name: "渠道甲", channelOwnerId: 老板.id } })).id;
   const 建 = async (名: string, 主: 人, 阶段: string, 节点天: [string, number][]) => {
-    const c = await prisma.customer.create({ data: { name: `${名}客户`, phone: "", ownerId: 主.id, salesOwnerId: 主.id, creatorId: 主.id } });
+    const c = await prisma.customer.create({ data: { name: `${名}客户`, phone: "", salesOwnerId: 主.id } });
     await prisma.project.create({
       data: {
         name: 名, customerId: c.id, channelId: 渠道, ownerId: 主.id, creatorId: 主.id, phase: 阶段, createdAt: 第几天(节点天[0][1]),

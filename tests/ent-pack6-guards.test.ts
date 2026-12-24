@@ -4,14 +4,14 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { 新位置of } from "@/lib/enterprise/settings-groups";
+import { 注册表按id } from "@/lib/enterprise/settings-registry";
 
 const 读 = (p: string) => readFileSync(p, "utf8");
 
 describe("UI 包 6", () => {
   it("数据统计起算日（卡在 OrgTab）落点是 成员与部门，不是线索分配", () => {
-    expect(新位置of("org", "org.stats_start")).toBe("成员与部门 › 成员与部门");
-    expect(新位置of("org", "org.act.statsstartrow1")).toBe("成员与部门 › 成员与部门");
+    expect(注册表按id.get("org.stats_start")?.newSection).toBe("成员与部门 › 成员与部门");
+    expect(注册表按id.get("org.act.statsstartrow1")?.newSection).toBe("成员与部门 › 成员与部门");
     expect(读("src/app/(app)/settings/OrgTab.tsx")).toContain("<StatsStartRow");
   });
   it("设置跳转：目标行偏离居中超过 1/4 屏高也拉回，找到后补对齐", () => {

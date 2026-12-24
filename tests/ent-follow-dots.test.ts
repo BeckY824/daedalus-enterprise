@@ -90,7 +90,7 @@ describe("取数", () => {
 
   it("和复盘「沟通」页签同一个数；按传进来的那一圈人", async () => {
     const d = await 以谁的身份(小王, () => 复盘点阵of([小王], 钟));
-    expect([d.本周, d.上周, d.天[27].条, d.天[22].条]).toEqual([2, 0, 2, 1]);
+    expect([d.本周, d.上周同期, d.天[27].条, d.天[22].条]).toEqual([2, 0, 2, 1]);
     const 列 = await 以谁的身份(小王, () => 复盘沟通of([小王], { 段: "custom", 区间: { from: 钟.subtract(27, "day").format("YYYY-MM-DD"), to: 钟.format("YYYY-MM-DD") }, now: 钟 }));
     expect(d.天.reduce((s, x) => s + x.条, 0)).toBe(列.总数);
     expect((await 以谁的身份(经理, () => 复盘点阵of([经理, 小王], 钟))).本周).toBe(3);
