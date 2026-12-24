@@ -52,6 +52,7 @@ describe("删除框按走法", () => {
     const page = await 开("直接");
     const 键 = page.getByRole("button", { name: /删\s*除/ });
     await page.getByText("进程留痕").waitFor();
+    expect(await page.getByRole("dialog").innerText()).not.toContain("不想跟了");
     expect(await 键.isDisabled()).toBe(true);
     await page.getByRole("textbox", { name: "删除原因" }).fill("建档的时候录重复了一条");
     await 键.click();
@@ -63,6 +64,7 @@ describe("删除框按走法", () => {
     const page = await 开("申请", 宽);
     await page.getByText("申请删除项目「甲项目」").waitFor();
     expect(await page.getByRole("radio").count()).toBe(0);
+    await page.getByText("不想跟了请退回公海，退回后 90 天内自己领不回来；建错、重复、测试的，或实在要不到联系方式的，才申请删除", { exact: true }).waitFor();
     const 键 = page.getByRole("button", { name: "提交申请" });
     await page.getByRole("textbox", { name: "删除原因" }).fill("录重复了");
     await page.getByText("还差 6 个字", { exact: true }).first().waitFor();

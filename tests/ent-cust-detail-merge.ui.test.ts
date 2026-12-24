@@ -118,6 +118,7 @@ beforeAll(async () => {
       const 当前=o.空?null:当前of(项目们[o.售后签?'p8':o.选||'p1'],!o.只读);
       if(当前&&o.只读) 当前.p={...当前.p,能记沟通:false,能放公海:false,能转让:false,能改节点:false,能删:false,关联:当前.p.关联};
       if(当前&&o.删) 当前.p={...当前.p,能删:true};
+      if(当前&&o.在途项目) 当前.p={...当前.p,在途删除:{id:'r2'}};
       // 11-23 项目组卡：一位已邀请没选角色的、一位进了组有角色的；在职里还有两位能邀请
       if(当前&&o.组员){当前.p={...当前.p,members:[{id:'m1',userId:'u3',name:'云舟',roleId:null,inviteStatus:'INVITED'},{id:'m2',userId:'u4',name:'欧阳超长名字某某某',roleId:'r1',inviteStatus:'JOINED'}],ownerName:'白采薇'};当前.在职=[{id:'u5',name:'赵六',email:'z@x'},{id:'u6',name:'钱七',email:'q@x'}];当前.角色们=[{id:'r1',name:'技术支持工程师',active:true},{id:'r2',name:'商务',active:true}];if(o.组员==='只看')当前.能改=false;}
       // D4 审查：缺项小块各条落点——项目上的覆盖（必填、线索验证等）+ 画像卡
@@ -138,7 +139,7 @@ beforeAll(async () => {
           {...(o.只看某人?{待办挡话:o.只看某人,能新建项目:false}:{})}
           {...(o.疑似?{疑似重复数:o.疑似.数,疑似重复只公海:o.疑似.只公海}:{})}
           {...(o.领取||{})} {...(o.能恢复?{恢复无效:async()=>({ok:true,updated:1,unchanged:0})}:{})} {...(o.公海?{customer:公海客户(o.公海)}:{})}
-          {...(o.号码?{号码种类:[{名:'手机',kind:'phone',active:true},{名:'座机',kind:'landline',active:true},{名:'WhatsApp',kind:'whatsapp',active:true}]}:{})} 能删客户={!!o.能删客户}/></QuickNurtureProvider></切换视图Provider>
+          {...(o.号码?{号码种类:[{名:'手机',kind:'phone',active:true},{名:'座机',kind:'landline',active:true},{名:'WhatsApp',kind:'whatsapp',active:true}]}:{})} 能删客户={!!o.能删客户} {...(o.在途?{在途删除:{id:'r1'}}:{})}/></QuickNurtureProvider></切换视图Provider>
       </div></main></div></BusinessProvider></App></ConfigProvider>));
     };
     // 受限客户详情（只负责项目的人）：同一套项目区 + 嵌入版 ProjectDetail，左栏客户只读卡
@@ -158,7 +159,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 视图?: boolean; 能删客户?: boolean; 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
+type 参 = { 在途?: boolean; 在途项目?: boolean; 视图?: boolean; 能删客户?: boolean; 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -2354,4 +2355,19 @@ it("[T-1040] 「更多操作 ▾」客户组最后「删除客户」：服务端
     await expect.poll(() => page.locator("body").innerText()).toContain(`已删除${叫}「客户A」，12 天内可恢复`);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("在途删除申请：客户页头、项目页签各写一行，390 不横滚；没有申请就没有这行", async () => {
+  for (const width of [1280, 390]) {
+    const { page, errors } = await 开(width, { 在途: true, 在途项目: true });
+    try {
+      const 行 = page.getByRole("link", { name: "已申请删除，等系统管理员处理" });
+      expect(await page.locator(".rec-head").getByRole("link", { name: "已申请删除，等系统管理员处理" }).count(), `宽 ${width}`).toBe(1);
+      expect(await page.locator(".rec-zone").getByRole("link", { name: "已申请删除，等系统管理员处理" }).count(), `宽 ${width}`).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `宽 ${width}`).toBe(true);
+      await 画(page, {});
+      expect(await 行.count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 });

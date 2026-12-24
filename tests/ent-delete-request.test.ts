@@ -43,6 +43,7 @@ import { 要走申请话 } from "@/lib/enterprise/delete-request-core";
 import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
 import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
 import { 读处理页, 读删除待办 } from "@/app/(app)/delete-requests/load";
+import { 读删除头 } from "@/app/(app)/delete-requests/setting";
 
 type 人 = { id: string; name: string; role: string };
 let 管: 人, 管2: 人, 销管: 人, 乙: 人, 丙: 人, 渠运: 人, 教练: 人, 只读: 人, 条线: 人;
@@ -502,7 +503,7 @@ describe("页面取数和详情删除入口（界面）", () => {
     await 开关(false);
     expect([await 摆(管), await 摆(乙), await 摆(管, true)]).toEqual([true, false, false]);
   });
-  it("处理页：系统管理员有键，只读管理员没有键，销售只看自己的；首页待办只给能处理的人；开关关着都没有", async () => {
+  it("处理页：系统管理员有键，只读管理员没有键，销售只看自己的；首页待办给看得到处理页的人；开关关着都没有", async () => {
     const c = await 客户(乙); const [id] = await 交(乙, "customer", c.id);
     const 页 = async (u: 人) => 以(u, async () => 读处理页(u, await 权限组织(), T0));
     const 办 = async (u: 人) => 以(u, async () => 读删除待办(u, await 权限组织(), T0));
@@ -513,9 +514,32 @@ describe("页面取数和详情删除入口（界面）", () => {
     expect(await 页(乙)).toMatchObject({ 能处理: false, 待处理: null, 我的: [{ id, 能撤回: true }] });
     expect(await 页(教练)).toMatchObject({ 待处理: null, 我的: [] });
     expect((await 办(管)).map((x) => x.id)).toEqual([id]);
-    for (const u of [只读, 乙, 教练]) expect(await 办(u)).toEqual([]);
+    expect(await 办(只读)).toMatchObject([{ id }]);
+    for (const u of [乙, 教练]) expect(await 办(u)).toEqual([]);
     await 开关(false);
     expect(await 页(管)).toBeNull();
     expect(await 办(管)).toEqual([]);
+  });
+});
+
+describe("详情页头读在途申请", () => {
+  const 头 = async (u: 人, id: string) => 以(u, async () => 读删除头(u, await 权限组织(), "customer", id));
+  it("本人能撤、申请中不再出「申请删除」；系统管理员看得到那行、照旧能直接删；撤回后没有", async () => {
+    const c = await 客户(乙);
+    expect(await 头(乙, c.id)).toMatchObject({ 在途删除: undefined, 不出删除: false });
+    const [id] = await 交(乙, "customer", c.id);
+    const 本人 = await 头(乙, c.id);
+    expect(本人).toMatchObject({ 在途删除: { id }, 不出删除: true });
+    expect(本人.在途删除?.撤回).toBeTypeOf("function");
+    expect(await 头(管, c.id)).toMatchObject({ 在途删除: { id }, 不出删除: false });
+    expect((await 头(管, c.id)).在途删除?.撤回).toBeUndefined();
+    await 以(乙, () => 撤回我的删除申请(id));
+    expect(await 头(乙, c.id)).toMatchObject({ 在途删除: undefined, 不出删除: false });
+  });
+  it("开关关着：不给那行，已有的申请也不读", async () => {
+    const c = await 客户(乙);
+    await 交(乙, "customer", c.id);
+    await 开关(false);
+    expect(await 头(乙, c.id)).toEqual({ 删除设定: null, 在途删除: undefined, 不出删除: false });
   });
 });
