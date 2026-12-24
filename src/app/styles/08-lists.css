@@ -389,6 +389,7 @@
 /* 逾期那一组：红只给标题和数字，不给整块底色——整块红会让人以为出错了 */
 .plan-g-warn .plan-g-h b, .plan-g-warn .plan-g-n { color: var(--danger); }
 .plan-g-warn .plan-g-h { border-bottom-color: var(--danger-line); }
+.plan-g-calm .plan-g-h b { color: var(--text-muted); } /* 0 条逾期不标红（T-1108） */
 .plan-g-none .plan-g-h { padding-bottom: 0; border-bottom: 0; } /* 空分组一行：不留表头下的线和空话那一行（T-0261） */
 /* 手机（T-0908）：名字和数一行、说明换到第二行，都不截字；空分组照旧一行 */
 @media (max-width: 767px) {
