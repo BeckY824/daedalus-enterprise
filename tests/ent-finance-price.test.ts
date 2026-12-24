@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: strin
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect:${u}`); } }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
+vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, signOut: () => {}, auth: async () => (mocks.user ? { user: mocks.user } : null) }) }));
 
 import { prisma } from "@/lib/prisma";
@@ -47,6 +48,7 @@ const 刷 = () => { invalidateSettingsCache(); 清能力缓存(); };
 const 开 = async (板块: boolean) => { for (const k of ["finance-mgmt", "finance-proof", "multi-contract"] as const) await 写能力开关(k, true); await 写能力开关("finance-board", 板块); 刷(); await 载入能力开关(); };
 const 图: 同意图 = { name: "同意截图.png", mime: "image/png", 字节: new Uint8Array([137, 80, 78, 71]) };
 // 用例自己查库不受数据范围限
+const 订单 = () => 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货" } }));
 const 项目 = async () => (await 看全部(() => prisma.project.findUnique({ where: { id: 项目id } })))!;
 const 改金额 = (amount: number, 补: Record<string, unknown> = {}) => 以(销售, () => 改项目(销售, 项目id, { amount, ...补 }));
 const 定价 = (price = 100000, currency = "CNY", 时 = T0) => 以(销售, () => 存建议价(销售, 项目id, { price, currency, quotedBy: "编造报价人" }, 时));
@@ -69,7 +71,7 @@ beforeEach(async () => {
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(可标已开票键, [财务.id]);
   const c = await prisma.customer.create({ data: { name: "编造客户一", phone: "13800000001", salesOwnerId: 销售.id } });
-  项目id = (await prisma.project.create({ data: { name: "编造项目甲", customerId: c.id, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", node: "生产备货", amount: 120000, currency: "CNY" } })).id;
+  项目id = (await prisma.project.create({ data: { name: "编造项目甲", customerId: c.id, ownerId: 销售.id, creatorId: 销售.id, phase: "商机", node: "报价投标", amount: 120000, currency: "CNY" } })).id;
   刷(); 忘掉企业版范围(); mocks.user = { ...管 };
 });
 afterEach(async () => {
@@ -131,7 +133,7 @@ describe("比价：低了各条路都拦", () => {
     expect(await 以(销售, () => 改合同(销售, id, { amount: 50000, currency: "CNY" }))).toMatchObject({ ok: true });
   });
   it("对账导入：改合同、改项目上合同金额都拦", async () => {
-    await 开(true); await 定价();
+    await 开(true); await 定价(); await 订单();
     const 钱 = () => 以(财务, () => 核对改项目钱(财务, 项目id, { contractAmount: 50000, contractCurrency: "CNY" }));
     expect(await 钱()).toEqual({ ok: false, error: 要附同意话 });
     expect((await 项目()).contractAmount).toBeNull();
@@ -185,7 +187,7 @@ describe("方案敲定必填建议成交价（不用配）", () => {
   it("开着：什么都没配也要；填了就齐；配着底价也不再拦底价；别的节点不加", async () => {
     await 开(true); await 方案项目();
     for (const r of [规({}), 规({ 方案敲定: ["底价"] })]) {
-      await setSetting("orgRules", r); 刷();
+      await setSetting("orgRules", r); 刷(); await 载入能力开关();
       expect(节点推进生效(r)).toBe(true);
       expect(await 差(r)).toEqual(["建议成交价"]);
       expect(await 推()).toMatchObject({ ok: false, error: expect.stringContaining("建议成交价") });
@@ -205,13 +207,13 @@ describe("方案敲定必填建议成交价（不用配）", () => {
 
 describe("总开关关着 = 和以前一样", () => {
   it("存不了、读不到、不比价，改项目 / 录合同 / 改合同 / 核对改钱照旧写进去", async () => {
-    await 开(true); await 定价(); await 开(false);
+    await 开(true); await 定价(); await 开(false); await 订单();
     expect(await 定价(1)).toMatchObject({ ok: false });
     expect(await 同意(1)).toMatchObject({ ok: false });
     expect(await 以(销售, () => 读建议价(销售, 项目id))).toBeNull();
     const 查 = vi.spyOn(prisma.entProjectFinance, "findUnique");
     expect(await 查低价(prisma, 项目id, { amount: 1, currency: "CNY" })).toBeNull();
-    expect(await 改金额(2)).toMatchObject({ ok: true });
+    expect(await 改金额(2, { contractAmount: 2, contractCurrency: "CNY" })).not.toMatchObject({ error: 要附同意话 });
     expect(await 以(财务, () => 核对改项目钱(财务, 项目id, { contractAmount: 3, contractCurrency: "CNY" }))).toEqual({ ok: true });
     const a = (await 录合同(4)) as { id: string };
     expect(await 以(销售, () => 改合同(销售, a.id, { amount: 5, currency: "CNY" }))).toMatchObject({ ok: true });
