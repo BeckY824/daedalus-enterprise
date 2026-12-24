@@ -35,7 +35,7 @@ import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
 import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
-import { 回避的公海项目 } from "@/lib/enterprise/pool-assign-avoid";
+import { 回避的公海项目, 对随带, type 随带分出 } from "@/lib/enterprise/pool-assign-avoid";
 import { 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
@@ -170,7 +170,7 @@ async function 恢复有效内(me: Awaited<ReturnType<typeof requireUser>>, org:
 export type { 整包撤销 };
 
 export type 分项目结果 =
-  | { ok: true; 分到: string[]; 没分到: { id: string; 原因: string }[]; 给谁: { id: string; name: string }; 整包?: 整包撤销 }
+  | { ok: true; 分到: string[]; 没分到: { id: string; 原因: string }[]; 给谁: { id: string; name: string }; 整包?: 整包撤销; 随带?: 随带分出 }
   | { ok: false; error: string };
 
 /**
@@ -230,7 +230,8 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
     await 公海分配通知(me, 给.id, "项目", 分到, 跟来, 连客户);
     if (随客户.length) await 同事待分配随客户通知(me.id, 给.id, 随客户);
   }
-  return { ok: true, 分到, 没分到, 给谁: 给, ...(整包.原.length ? { 整包 } : {}) };
+  const 随带 = 对随带({ 客户: [], 项目: 们 }, { 客户: [], 项目: 分到 }, 整包); // 回避的那个可能随客户整包走了
+  return { ok: true, 分到, 没分到: 没分到.filter((x) => !随带.项目.includes(x.id)), 给谁: 给, ...(整包.原.length ? { 整包 } : {}), ...(随带.话 ? { 随带 } : {}) };
 }
 
 /** 撤销条带回来的 整包 不可信：只留形状对的，id 都是字符串 */

@@ -432,7 +432,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     }
     if (客户res && !客户res.ok) 整批错 = 客户res.error;
     if (客户们.length && 客户res) {
-      const 到 = new Set(客户res.ok ? (客户res.原负责人 ?? []).map((x) => x.id) : []);
+      const 到 = new Set(客户res.ok ? [...(客户res.原负责人 ?? []).map((x) => x.id), ...(客户res.随带?.客户 ?? [])] : []);
       for (const r of 客户们) {
         if (到.has(r.customerId)) continue;
         没领到.push({
@@ -444,13 +444,14 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     // 分配时客户整包出了客户公海（P-公海-10）：撤销时整包退回
     let 整包: 整包撤销 | undefined = 客户res?.ok ? 客户res.项目?.整包 : undefined;
     let 给谁: { id: string; name: string } | undefined = 客户res?.ok ? 客户res.给谁 : undefined;
+    let 随带 = 客户res?.ok ? 客户res.随带 : undefined; // 跟着整包走了的勾选项：算分出去了，撤销走整包
     // 分配只勾了项目行：一次分（分配公海项目）
     if (项目们.length && 动作 === "分配" && !客户们.length) {
       const res = await 分配公海项目(项目们.map((r) => r.projectId!), 给!, 带);
       if (!res.ok) 整批错 = res.error;
       if (res.ok) {
         给谁 = res.给谁;
-        整包 = res.整包;
+        整包 = res.整包; 随带 = res.随带;
         项目到.push(...res.分到);
         for (const x of res.没分到) 没领到.push({ 名: 行名(项目们.find((r) => r.projectId === x.id)!), 原因: x.原因 });
       } else for (const r of 项目们) 没领到.push({ 名: 行名(r), 原因: res.error });
@@ -458,7 +459,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     // 刷新：一个都没到手的这里就刷；到手了的交给 报——等「已领取 ✓」停一下、行滑出去之后再刷（原型 pool.claim），不然行没滑就没了
     没领到.push(...先拦);
     const 客户到 = 客户res?.ok ? 客户res.updated : 0;
-    const 到数 = 客户到 + 项目到.length;
+    const 到数 = 客户到 + 项目到.length + (随带 ? 随带.客户.length + 随带.项目.length : 0);
     if (!到数) router.refresh();
     if (!到数) {
       if (们.length === 1) return { ok: false, error: 没领到[0]?.原因 ?? "没领到，刷新看看", 没领到 };
@@ -473,7 +474,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       ? `${限时 ? `${限时}；` : ""}${单 ? `已领取${叫(们[0])}${带走}` : 没领到.length ? `领到 ${到数} 个，${没领到.length} 个没领到` : `已领取 ${到数} 个${带走}`}`
       : (单 ? `已把${叫(们[0])}分给 ${给谁?.name ?? "同事"}${带走}` : `已分给 ${给谁?.name ?? "同事"} ${到数} 个${没领到.length ? `，${没领到.length} 个没分出去` : ""}`);
     // 混着标了无效的：服务端算好的「这几个是无效客户，没领 / 没分：名字…」原样接在后面（和客户列表页同一句）
-    const 文案 = 并入无效说明(主文案, 客户res?.ok ? 客户res.无效说明 : undefined);
+    const 文案 = 并入无效说明(主文案, 客户res?.ok ? 客户res.无效说明 : 随带?.话);
     // 撤销（顶部撤销条调）：没撤成的原因写在撤销条上（UndoBar「撤销不了：原因」），不另弹提示
     // 中途出错的（没撤完，T-0993）：再点一次只交剩下的客户、项目
     const 撤这些 = async (客户原: NonNullable<Extract<typeof 客户res, { ok: true }>["原负责人"]>, 项目到: string[], 整包: 整包撤销 | undefined, 客户到: number, 再 = false): Promise<做的结果> => {
@@ -548,8 +549,8 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     };
     const 撤销 = () => 撤这些(客户res?.ok ? (客户res.原负责人 ?? []) : [], 项目到, 整包, 客户到);
     // 真到手 / 分出去的那几行（客户池并成一行的：名下有一个项目到了就算），滑出、撤销后滑回用
-    const 到客户 = new Set(客户res?.ok ? (客户res.原负责人 ?? []).map((x) => x.id) : []);
-    const 到项目 = new Set(项目到);
+    const 到客户 = new Set(客户res?.ok ? [...(客户res.原负责人 ?? []).map((x) => x.id), ...(随带?.客户 ?? [])] : []);
+    const 到项目 = new Set([...项目到, ...(随带?.项目 ?? [])]);
     const 到行 = 选的.filter((r) => (r.子 ? r.子.some((c) => !!c.projectId && 到项目.has(c.projectId)) : r.种 === "客户" ? 到客户.has(r.customerId) : !!r.projectId && 到项目.has(r.projectId))).map((r) => r.id);
     const 字 = 动作 === "领取" ? "已领取 ✓" : `已分给 ${给谁?.name ?? "同事"} ✓`;
     return { ok: true, 文案, 没领到, 撤销, 到行, 字, ...(限时 ? { 限时: true } : {}) };

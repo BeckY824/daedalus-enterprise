@@ -26,3 +26,16 @@ export async function 回避的公海客户(me: SessionUser, ids: string[]): Pro
 
 /** 挡住的客户那一句：不带客户名（回避的人看不到这位客户） */
 export const 回避分客户话 = (几位: number) => `${几位 > 1 ? `${几位} 位客户` : "这位客户"}是从你名下进公海的，按规矩回避：请别的管理分配`;
+
+/** 勾了的里面，没直接分到、却跟着同一客户整包走了的（客户随项目、项目随客户） */
+export type 随带分出 = { 客户: string[]; 项目: string[]; 话: string };
+
+/** 事务提交后按实际带走的对一遍回执：这些不能再说成「回避没分」。撤销走 整包 / 公海项目，所以不并进 原负责人 / 分到 */
+export function 对随带(勾: { 客户: string[]; 项目: string[] }, 直接: { 客户: string[]; 项目: string[] }, 整包: { 原: { id: string }[]; 公海项目: string[] } | undefined, 带走项目: string[] = []): 随带分出 {
+  const 整包客户 = new Set(整包?.原.map((x) => x.id));
+  const 带走 = new Set([...带走项目, ...(整包?.公海项目 ?? [])]);
+  const 客户 = [...new Set(勾.客户)].filter((x) => 整包客户.has(x) && !直接.客户.includes(x));
+  const 项目 = 勾.项目.filter((x) => 带走.has(x) && !直接.项目.includes(x));
+  const 话 = [客户.length ? `${客户.length} 位客户随项目一起分出去了` : "", 项目.length ? `${项目.length} 个项目随客户一起分出去了` : ""].filter(Boolean).join("；");
+  return { 客户, 项目, 话 };
+}
