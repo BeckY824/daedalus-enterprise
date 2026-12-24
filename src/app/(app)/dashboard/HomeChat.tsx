@@ -203,26 +203,26 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   });
   const 视图中 = useViewAs();
   const 标题 = (会话 && 会话.id === 对话id ? 会话.title : null) ?? 截标题(turns[0]?.question ?? "");
-  const 暂停行 = !一张纸 && <RecyclePauseLine 提示={回收暂停} />;
-  const 轮到行 = <AssignEtaLine 轮到={轮到} />;
-  const 接收行 = !一张纸 && <ReceiveStatusLine 状态={接收状态} />;
-  const 超上限行 = 超上限们?.length ? <CapOverMark 们={超上限们} /> : null;
-  const 提醒 = (
+  // 问过之后整份进「待办 N」抽屉（原样逐条）；还没问时收成摘要条，状态胶囊留在条外
+  const 待办 = !窄 && (
     <>
-      {放弃条}
-      <HomeTodoGroup 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 汇总={!一张纸} />
-      {待复核}
+      <HomeSummary 话们={提醒话们} 原样={一张纸}>
+        {放弃条}
+        <HomeTodoGroup 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 汇总={!一张纸} />
+        {待复核}
+        {一张纸 && <AssignEtaLine 轮到={轮到} />}
+        {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
+      </HomeSummary>
+      {!一张纸 && <><RecyclePauseLine 提示={回收暂停} /><AssignEtaLine 轮到={轮到} /><ReceiveStatusLine 状态={接收状态} /></>}
     </>
   );
-  // 问过之后整份进「待办 N」抽屉；还没问时收成摘要条，状态胶囊留在条外
-  const 待办 = !窄 && (一张纸 ? <>{提醒}{轮到行}{超上限行}</> : <><HomeSummary 话们={提醒话们}>{提醒}{超上限行}</HomeSummary>{暂停行}{轮到行}{接收行}</>);
   const 相关客户 = () => turns.flatMap((t) => getJob<StreamJob<AgentAnswer>>(`home:${t.id}`)?.value?.answer?.customers?.filter((c) => !c.无权限).map((c) => c.id) ?? []);
 
   const 对话列 = (
     <div className={`cli-col${外框 ? " cli-frame" : ""}`}>
       {一张纸 ? (
         <>
-          <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办={待办} 待办数={待办数} 相关客户={相关客户} />
+          <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办数={待办数} 相关客户={相关客户} 待办={待办} />
           {/* 暂停提示走自己的位置（标题下一行、占位不浮在消息上），不进「待办 N」浮层，点待办不再弹它 */}
           <RecyclePauseLine 提示={回收暂停} />
         </>

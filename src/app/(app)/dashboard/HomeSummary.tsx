@@ -9,7 +9,8 @@ import { SchemeAct, SchemeChip } from "@/components/SchemeC";
 
 export const 摘要中 = createContext(false);
 
-export default function HomeSummary({ 话们 = [], children }: { 话们?: readonly string[]; children: ReactNode }) {
+/** 原样 = 不收、不套外层（「待办 N」抽屉按直接子元素数行） */
+export default function HomeSummary({ 话们 = [], 原样, children }: { 话们?: readonly string[]; 原样?: boolean; children: ReactNode }) {
   const 出条 = 话们.length >= 2;
   const [展, set展] = useState(false);
   // 从提醒点进来（#verify-inbox）：直接摊开再滚过去（收着时里面那块自己滚不到）
@@ -20,6 +21,7 @@ export default function HomeSummary({ 话们 = [], children }: { 话们?: readon
       requestAnimationFrame(() => document.getElementById("verify-inbox")?.scrollIntoView({ block: "center" }));
     });
   }, []);
+  if (原样) return <>{children}</>;
   const 话 = 话们.join(" · ");
   return (
     <>
