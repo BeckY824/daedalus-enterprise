@@ -62,7 +62,7 @@ export default function HolidayCard({ 去业务配置改 = false }: { 去业务�
     <Card data-set-id="business.holiday" className="set-days-card"
       title="公司自定放假日 / 补班日"
       data-testid="company-days"
-      extra={!现状.能改 && <span className="muted">只有系统管理员能改{去业务配置改 ? "，去「业务配置」修改" : ""}</span>}
+      extra={!现状.能改 && !去业务配置改 && <span className="muted">只有系统管理员能改</span>}
     >
       <p className="muted set-days-intro">
         法定节假日、调休已按国务院通知录好。公司自己另放假、另补班的日子在这里录：放假日整天不计时（开着「周末、节假日也接收」的人，按规则「周末白天计时」白天照常），补班日（含周末）照常计时。

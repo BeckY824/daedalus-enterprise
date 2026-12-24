@@ -6,7 +6,7 @@
  *    按钮原地变「已发给 xx」（不弹顶部提示）
  */
 import { useState } from "react";
-import { Button, Tag } from "antd";
+import { Button } from "antd";
 import { 锁着的规则, type 能做项 } from "@/lib/enterprise/settings-scope-data";
 import { 找总管理开通 } from "./actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -61,9 +61,7 @@ function LockRow({ k, 名, 说明, 现在 }: { k: string; 名: string; 说明: s
       <div className="set-lock-main">
         <div className="set-lock-name">{名}</div>
         <div className="set-lock-d">{说明}{现在 ? ` · 现在 ${现在}` : ""}</div>
-        <div className="set-lock-who">只有总管理能改</div>
       </div>
-      <Tag className="set-lock-tag">只能看</Tag>
       {态.发给 ? (
         <span className="set-lock-sent" role="status">已发给 {态.发给.join("、")}</span>
       ) : (

@@ -43,6 +43,7 @@ import { 落点, 组们, 段新位置, 实段 } from "@/lib/enterprise/settings-
 import { 跳到项事件 } from "@/lib/settings-jump"; import { 不守了, 人动事件, 守保存位置 } from "@/lib/settings-save-scroll";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
+import { 段头位, 开关上次提供, 设置返回, use渲段 } from "./SegExtras";
 import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import type { BusinessConfig } from "@/lib/business-config";
@@ -324,8 +325,16 @@ export default function SettingsView({
   const 组默认 = 落点(写明的栏, 段们, 身份 === "系统管理员")?.组 ?? 有的组[0]?.key ?? "me";
   const 当前组 = 选组 && 有的组.some((g) => g.key === 选组) ? 选组 : 组默认;
   const 本组段 = 组内段(当前组);
+  const 词 = 搜.trim().toLowerCase();
+  const 搜着 = !!词 || 只开关;
+  const 项命中 = 搜着 ? 搜设置(词, new Set(可搜段), { 企业版, 只读, 只开关, 财务管理开, 生效能力: 生效能力 ? new Set(生效能力) : undefined }).sort((a, b) => 段们.indexOf(实段(a.段, 段们) ?? "") - 段们.indexOf(实段(b.段, 段们) ?? "")) : [];
+  /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
+  const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}${栏别名[x.key] ?? ""}`.toLowerCase().includes(词)) : [];
+  const 搜到的 = 搜着 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => 实段(h.段, 段们) === x.key)) : 目录;
+  /** 右侧正文摆哪些段：平时是当前组（一组一页）；「只看开关」下和左栏短名单一样（没开关的段不出） */
+  const 摆段 = 只开关 ? 搜到的 : 本组段;
   /** 左目录亮哪项：滚动时跟着变；没动过就是 ?tab= 指的那段，再没有就是本组第一段 */
-  const 当前 = 高亮 && 本组段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们, 身份 === "系统管理员")?.段 && 本组段.some((x) => x.key === 落点(写明的栏, 段们, 身份 === "系统管理员")?.段) ? 落点(写明的栏, 段们, 身份 === "系统管理员")!.段! : 本组段[0]?.key);
+  const 当前 = 高亮 && 摆段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们, 身份 === "系统管理员")?.段 && 摆段.some((x) => x.key === 落点(写明的栏, 段们, 身份 === "系统管理员")?.段) ? 落点(写明的栏, 段们, 身份 === "系统管理员")!.段! : 摆段[0]?.key);
   const 定时们 = useRef<number[]>([]);
   useEffect(() => {
     // 锁着时人动了：100 毫秒后放开；这期间丢掉的观察回调，真滚过就补算一次（滚一下就停也对得上）
@@ -415,7 +424,7 @@ export default function SettingsView({
   /** 真跳了返回 true；被离开提示拦下返回 false */
   function 去(旧: string, o: Parameters<typeof 跳到>[1] = {}): boolean {
     const key = 实段(旧, 段们) ?? 旧;
-    if (段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return false; }
+    if (!只开关 && 段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return false; }
     set待跳(null); set待去(null); 跳到(key, o);
     return true;
   }
@@ -538,7 +547,7 @@ export default function SettingsView({
   }, [写明的栏]);
 
   /* 往下滚时左目录高亮跟着变：看「视口上沿往下 35%」这条带里最靠前的段 */
-  const 段序 = 本组段.map((x) => x.key).join(",");
+  const 段序 = 摆段.map((x) => x.key).join(",");
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const 在带里 = new Set<string>();
@@ -555,12 +564,6 @@ export default function SettingsView({
     段序.split(",").forEach((k) => { const el = document.getElementById(k); if (el) io.observe(el); }); return () => io.disconnect();
   }, [段序]);
 
-  const 词 = 搜.trim().toLowerCase();
-  const 搜着 = !!词 || 只开关;
-  const 项命中 = 搜着 ? 搜设置(词, new Set(可搜段), { 企业版, 只读, 只开关, 财务管理开, 生效能力: 生效能力 ? new Set(生效能力) : undefined }).sort((a, b) => 段们.indexOf(实段(a.段, 段们) ?? "") - 段们.indexOf(实段(b.段, 段们) ?? "")) : [];
-  /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
-  const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}${栏别名[x.key] ?? ""}`.toLowerCase().includes(词)) : [];
-  const 搜到的 = 搜着 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => 实段(h.段, 段们) === x.key)) : 目录;
   const 子名 = (k: string) => { const h = 项命中.find((y) => 实段(y.段, 段们) === k); return h ? (h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名) : ""; };
   const 栏名 = (k: string) => 目录.find((x) => x.key === k)?.label ?? k;
   /** 从搜索结果过去：滚到那一项（弹窗里的项滚到入口）并亮 2 秒 */
@@ -568,11 +571,11 @@ export default function SettingsView({
   const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => 去(x.key, { 闪 });
   /** 搜索时左栏只列短名单；平时列 6 组，当前组底下展开它的段 */
   const 分好组: [string, string, typeof 目录][] = 搜着 ? [["", "", 搜到的]] : 有的组.map((g) => [g.key, g.名, g.key === 当前组 ? 组内段(g.key) : []]);
-  /** 正文只摆当前组的段（一组一页），顺序同左栏 */
-  const 段序表 = 本组段;
+  const 渲段 = use渲段(摆段, 目录, 有没存);
 
   return (
     <>
+      <设置返回 />
       <PageHead title="设置" subtitle={`${企业版 ? `${身份名} · ${只个人 || 只读 ? "灰掉的只能看" : "按「我要做什么」分组"}` : "成员、AI 与业务配置"} · ${timeZone ? "业务日期按北京时间（UTC+8）" : "业务日期按本机时区"}`} />
 
       {/*
@@ -662,13 +665,16 @@ export default function SettingsView({
               <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => { set待跳(null); set待去(null); }}>留下</button>
             </div>
           )}
-          {段序表.map((x) => (
-            <section key={x.key} id={x.key} data-set-sec={x.key} data-set-id={`seg.${x.key}`} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
-              <h2 id={`set-h-${x.key}`} className="set-sec-h">{x.label}</h2>
+          <开关上次提供 开={企业版 && isAdmin}>
+          {渲段.map(({ 段: x, 藏 }) => (
+            <section key={x.key} id={x.key} hidden={藏} data-set-sec={x.key} data-set-id={`seg.${x.key}`} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
+              <div className="set-sec-top"><h2 id={`set-h-${x.key}`} className="set-sec-h">{x.label}</h2><段头位 段={x.key} /></div>
               {x.说明 && <p className="set-sec-sub">{x.说明}</p>}
               <LazySeg 强={强挂.has(x.key)}><SegBoundary 栏={x.key}>{x.children}</SegBoundary></LazySeg>
             </section>
           ))}
+          </开关上次提供>
+          {只开关 && 摆段.length === 0 && <p className="muted set-only-empty" data-testid="set-only-empty">没有匹配的开关</p>}
         </div>
       </div>
       </div>

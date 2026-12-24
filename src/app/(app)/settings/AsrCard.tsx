@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Radio, Switch } from "antd";
+import { Button, Radio, Switch, Tag } from "antd";
+import { 段头牌, 上次行 } from "./SegExtras";
 import { useSettingsNote } from "./InlineNote";
 import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败 } from "./asr-actions";
 import type { 转写设置概况 } from "@/lib/enterprise/coach-rec-asr-settings";
@@ -33,6 +34,7 @@ export default function AsrCard() {
   if (!概况) return null;
   const 齐了 = (概况.密钥 === "已配置" || 概况.密钥 === "假通道") && 概况.ffmpeg.ok;
   const 打不开 = !概况.开 && !齐了;
+  const 段头 = <段头牌 段="ai"><Tag color={齐了 ? "success" : "error"}>{齐了 ? "录音就绪" : "录音没就绪"}</Tag></段头牌>;
 
   const 包 = async <T extends { ok: true }>(哪个: "开关" | "交法" | "测" | "重试", 做: () => Promise<T | { ok: false; error: string }>, 成: (r: T) => void) => {
     set忙(哪个);
@@ -50,6 +52,7 @@ export default function AsrCard() {
   const 上次 = 概况.上次测试;
   return (
     <div className="mcp-block" data-testid="asr-card" data-set-find="录音点评 语音转文字">
+      {段头}
       {提示条}
       <h4>
         语音转文字（录音点评）
@@ -65,6 +68,7 @@ export default function AsrCard() {
           aria-label="录音点评"
         />
       </h4>
+      <上次行 k="coach_rec" 值={概况.开} />
       <p>
         录音点评传上来的录音交给<b>腾讯云录音文件识别</b>转成文字（带说话人），再整理成点评草稿给录的人确认。
         打开后客户页「发起点评」里多一项「传录音文件」。录音只在这台服务器和腾讯云之间传，不进 AI 助手、导出和搜索。

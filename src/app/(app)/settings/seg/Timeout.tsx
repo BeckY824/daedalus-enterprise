@@ -15,6 +15,7 @@ import type { 时限范围 } from "@/lib/enterprise/edit-perm-table";
 import { 结果, 节点们, 默认天数, 含后售注 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
+import { 上次行 } from "../SegExtras";
 
 /**
  * 超时回收（企业版组织规则，默认关）：线索、商机阶段按节点设最长处理天数，超过还没跟进的项目自动回到项目公海、负责人收到提醒。
@@ -90,6 +91,7 @@ export default function TimeoutCard({
         </Space>
       }
     >
+      <上次行 k="node_timeout" 值={规则.开} />
       {后果框}
       {数框}
       {提示条}

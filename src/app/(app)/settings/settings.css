@@ -77,8 +77,7 @@
 .set-lock-i { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 10px 2px; border-bottom: 1px solid var(--border, rgba(0,0,0,.06)); color: var(--text-muted); min-width: 0; }
 .set-lock-main { flex: 1 1 220px; min-width: 0; }
 .set-lock-name { color: var(--text); font-weight: 500; }
-.set-lock-d, .set-lock-who { font-size: var(--fs-min); overflow-wrap: anywhere; }
-.set-lock-tag { flex: none; margin: 0; }
+.set-lock-d { font-size: var(--fs-min); overflow-wrap: anywhere; }
 .set-lock-sent { flex: none; color: var(--success); font-size: var(--fs-note); animation: set-pop var(--t) var(--ease-spring); }
 /* D16（设计语言 E4）：13 号小字用 --success（3.30:1）不过线，换 --success-text */
 :root:root .set-lock-sent { color: var(--success-text); }
@@ -233,7 +232,6 @@
 .set .set-body .ant-collapse { border: 0; background: transparent; border-radius: 0; }
 .set .set-body .ant-collapse > .ant-collapse-item { border-bottom: 0; border-radius: 0; }
 .set .set-body .ant-collapse .ant-collapse-panel, .set .set-body .ant-collapse .ant-collapse-content { background: transparent; border-top: 0; }
-.set-days-card { margin-top: var(--s4, 16px); }
 .set-days-intro { margin: 0 0 12px; }
 .set-days-card .ant-alert { margin-bottom: 12px; }
 
@@ -299,3 +297,19 @@
 .receive-leave input { height: var(--ctl-h); padding: 0 var(--s2); border: 1px solid var(--field-line); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit; }
 .receive-cal-legend { margin-top: 8px; margin-bottom: 0; }
 .ai-balance-low-num.ant-input { width: 160px; }
+
+/* T-1100 第二栏白色圆角面板（两栏时；窄屏横排的吸顶标签照旧） */
+@media (min-width: 768px) {
+  @container (min-width: 721px) {
+    .set-nav { box-sizing: border-box; margin: 0; padding: var(--s3) var(--s2); background: var(--panel); border: 1px solid var(--card-line); border-radius: var(--r-mod); box-shadow: var(--shadow-card); }
+  }
+}
+/* T-1100 段头右侧的凭据自检状态 */
+.set-sec-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
+.set-sec-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); min-width: 0; }
+.set-sec-badges .ant-tag { margin: 0; }
+.set-sec-badges:empty { display: none; }
+.set-only-empty { padding: var(--s4) 0; }
+.org-rule .set-last { font-size: var(--fs-min); }
+/* 放假日卡和上面的规则行、卡片隔一档（antd 的重置把卡的外边距清掉了，这里要压过它） */
+.set-sec .set-days-card { margin-top: var(--s4); }
