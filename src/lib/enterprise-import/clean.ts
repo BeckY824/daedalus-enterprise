@@ -31,14 +31,17 @@
  *   - 同名不同号放行（M-导入-29 续）：名字撞上时，这一行和那家（已有客户，或本批前面同名的那条）两边都有 10 位以上的号、
  *     且没一个相同 → 不算重复、照常导入，问题清单里记一条「同名不同号放行」（提醒级，报告按类可数）；任一边没号仍按名字算重复跳过
  */
+import { 清微信 } from "../enterprise/contact-format";
 import { createHash } from "node:crypto"; import { 拆出账号名, 是用户名值, 要手机号话 } from "../enterprise/at-name";
-import { CUSTOMER_SOURCES, FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY, TRADE_SOURCES } from "../constants";
-import { 国家候选, 认国家 } from "../customer-extra";
+import { FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY } from "../constants";
+import { 认国家 } from "../customer-extra";
 import { 联系人号查重键 } from "../enterprise/customer-v2";
 import { businessDayjs } from "../business-clock";
-import { parseDateInput } from "../date-input";
 import { 认日期 } from "../import/plan";
-import { 去联系人名渠道词, 原名备注 } from "./contact-name";
+import { 认是否, 认赢率, 认时间, 校验格式, 国家们, 来源们, 认商机状态, 认跟进记录状态, 认等级 } from "./clean-values";
+import { 去联系人名渠道词, 原名备注, 别家号留空话 } from "./contact-name";
+import { 企业版 } from "../enterprise/switch";
+import { 认WA格, 是WA列, 外贸缺号话, 号认不出话 } from "./wa-phone";
 import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone";
 import { 是占位号 } from "../placeholder-phone";
 import { 无负责人占位名 } from "../pool";
@@ -47,7 +50,7 @@ import { 旧分配方式转五值 } from "../enterprise/dict-kinds";
 import { 拆多人, 进备注, 输单, 对客户类型, 客户类型留空, 客户类型未定, 客户类型等级, 值说法 } from "./mapping";
 import { 第一个节点, 是结局 } from "../project/nodes";
 import { 结局默认节点, 节点所在阶段 } from "./project-values";
-import { 企业级别, 规整地址, 简称上限, 性别们, 爱好上限, 联系人地址上限, 认生日, 是国内, 国内叫法, type 客户地址 } from "../enterprise/customer-v2";
+import { 规整地址, 简称上限, 性别们, 爱好上限, 联系人地址上限, 认生日, 是国内, 国内叫法, type 客户地址 } from "../enterprise/customer-v2";
 import { 没国家认得出, 国内地名级别 } from "../enterprise/cn-place";
 import { 默认币种, 认币种, 币种名 } from "../currency";
 import { 认归档档位 } from "../enterprise/archive-tier";
@@ -292,93 +295,9 @@ function 拼备注(...段: (string | undefined | null)[]): string | null {
 /** 项目成交钱那五格（迁移 097），非项目模式进备注的顺序 */
 const 成交钱列 = ["dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency"] as const;
 
-/** 是 / 否：关键联系人这种格子 */
-function 认是否(v: string): boolean {
-  return /^(是|y|yes|true|1|√|✓|主|主要|关键)$/i.test(v.trim());
-}
-
 /** 金额：搬到 lib/money-input（11-17：AI 卡金额框也用它，浏览器端要能 import），这里照旧导出给导入和老用例 */
 export { 认金额 };
-
-/** 赢率：「60%」「60」「0.6」都认成 60。认不出返回 null */
-export function 认赢率(v: string): number | null {
-  const s = v.trim().replace(/[%％]$/, "");
-  if (!/^\d+(\.\d+)?$/.test(s)) return null;
-  let n = Number(s);
-  if (n > 0 && n < 1 && s.includes(".")) n *= 100;
-  return n >= 0 && n <= 100 ? Math.round(n) : null;
-}
-
-/**
- * 跟进时间要带时分（同一天几次跟进得排得出先后）。日期部分走大批导入的 认日期（同一套写法），
- * 再认后面的「14:30」「14:30:05」或 Excel 序列号的小数部分。认不出返回 null
- */
-export function 认时间(v: string): Date | null {
-  const d = 认日期(v);
-  if (!d) return null;
-  // +0800 这种不带冒号的时区也算写明了，规整成 +08:00
-  const s = v.trim().replace(/(\d:\d{2}(?::\d{2}(?:\.\d+)?)?)([+-]\d{2})(\d{2})$/, "$1$2:$3");
-  // 写明了时区的（浏览器解析 xlsx 变成的 ISO 串）本来就是一个确定的时刻，不再当墙钟
-  if (/(?:Z|[+-]\d{2}:\d{2})$/.test(s)) {
-    const 时刻 = parseDateInput(s);
-    if (时刻) return 时刻;
-  }
-  // 认日期 落的是业务时区那一天的零点，时分也要按业务时区设：原来 d.setHours 按进程时区，
-  // 本机伦敦跑导入时所有沟通时间早 16–17 小时（11-02）。没有业务时区（桌面端）businessDayjs 就是本机时区，和原来一样
-  const 设时分 = (那天: Date, h: number, m: number, sec: number) => businessDayjs(那天).hour(h).minute(m).second(sec).millisecond(0).toDate();
-  if (/^\d{4,6}\.\d+$/.test(s)) {
-    // 连日期一起取整到秒：23:59:59.9 进到第二天零点时日期跟着进，不会日期进一次、时分又进一次
-    const 总秒 = Math.round(Number(s) * 86400);
-    const 秒 = 总秒 % 86400;
-    return 设时分(认日期(String(Math.floor(总秒 / 86400))) ?? d, Math.floor(秒 / 3600), Math.floor((秒 % 3600) / 60), 秒 % 60);
-  }
-  const t = /[\sT日](\d{1,2})[:：](\d{2})(?:[:：](\d{2}))?/.exec(s);
-  if (t) {
-    const [h, m, sec] = [Number(t[1]), Number(t[2]), Number(t[3] ?? 0)];
-    if (h < 24 && m < 60 && sec < 60) return 设时分(d, h, m, sec);
-  }
-  return d;
-}
-
-export const 国家们: string[] = 国家候选.flatMap((g) => g.国家);
-export const 来源们: string[] = [...new Set<string>([...CUSTOMER_SOURCES, ...TRADE_SOURCES])];
-
-/** 一格按类再认一遍：AI 回的、人改的都要过这一关，认不出返回 null（不用） */
-export function 校验格式(类: 格式类, v: string): string | null {
-  const s = v.trim();
-  if (!s) return null;
-  if (类 === "金额") {
-    const n = 认金额(s);
-    return n === null ? null : String(n);
-  }
-  if (类 === "日期" || 类 === "时间") {
-    const d = 类 === "日期" ? 认日期(s) : 认时间(s);
-    if (!d) return null;
-    const 年 = businessDayjs(d).year();
-    return 年 >= 1990 && 年 <= 2100 ? s : null;
-  }
-  return (类 === "国家" ? 国家们 : 来源们).includes(s) ? s : null;
-}
-
-/** 商机状态列：赢 / 输 / 进行中 */
-function 认商机状态(v: string): "WON" | "LOST" | "OPEN" {
-  if (/赢|成交|签约|won/i.test(v) && !/未成交/.test(v)) return "WON";
-  if (/输|丢|失败|未成交|lost|关闭|closed/i.test(v)) return "LOST";
-  return "OPEN";
-}
-
-/** 跟进记录的状态：大多是已完成；「待办 / 未完成」算待处理 */
-function 认跟进记录状态(v: string): string {
-  if (/待|未完成|计划|todo|pending/i.test(v)) return "待处理";
-  if (/已发送|sent/i.test(v)) return "已发送";
-  return "已完成";
-}
-
-/** 客户级别只认企业版的 S / A / B / C（定稿 P5 第 23 条）：「S级」「a类」认成大写一个字母，老的 D 并进 C，别的认不出 */
-function 认等级(v: string): string | null {
-  const m = /^([a-dsA-DS])(类|級|级|档|$)/.exec(v.trim());
-  return m ? 企业级别(m[1]) : null;
-}
+export { 认赢率, 认时间, 校验格式, 国家们, 来源们 };
 
 /** 企业版客户 / 联系人的新几格（迁移 072）：只有认出来的才放进 值（逐格留空：空的不带这一格，不会清掉我们这边的） */
 type 新格 = Record<string, string>;
@@ -395,8 +314,12 @@ type 号 = { phone: string; email?: string; wechat?: string; whatsapp?: string; 
 export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本地索引 = 空索引()): 清洗结果 {
   const 问题们: 问题[] = [];
   const 出问题 = (r: 原始记录, 级别: 问题["级别"], 类别: 问题["类别"], 说明: string) => 问题们.push({ 级别, 类别, 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处, 说明 });
-  const 去账号名 = (r: 原始记录, v: string | undefined) => { const 拆 = v ? 拆出账号名(v) : null; if (拆) 出问题(r, "提醒", "格式不对", `「${拆.名们.join("、")}」没写进去：${要手机号话}`); return 拆 ? 拆.余 || undefined : v; }; // 同格的手机号留着（用户 12-23）
-  const 是用户名 = (r: 原始记录, v: string): boolean => 是用户名值(v) && (出问题(r, "提醒", "格式不对", `「${v.trim()}」没写进去：${要手机号话}`), true);
+  /** 企业版：WhatsApp 列的号码按手机号导（T-0982）；见用户名 = 这一行出现过 WhatsApp 用户名；见坏号 = 出现过认不出的号 */
+  const 转手机 = 企业版();
+  let 见用户名 = false, 见坏号 = false;
+  const 缺号 = (): Partial<待写> => (见坏号 || 见用户名 ? { 外贸缺号: 见坏号 ? "认不出" : "用户名" } : {});
+  const 去账号名 = (r: 原始记录, v: string | undefined) => { const 拆 = v ? 拆出账号名(v) : null; if (拆) 见用户名 = true; if (拆) 出问题(r, "提醒", "格式不对", `「${拆.名们.join("、")}」没写进去：${要手机号话}`); return 拆 ? 拆.余 || undefined : v; }; // 同格的手机号留着（用户 12-23）
+  const 是用户名 = (r: 原始记录, v: string): boolean => 是用户名值(v) && (见用户名 = true, 出问题(r, "提醒", "格式不对", `「${v.trim()}」没写进去：${要手机号话}`), true);
   /** 1215A-06：这一行的负责人此刻不接收（手动暂停 / 禁止、回收满、本人关接收）→ 记「跳过」并返回 true，调用方整条不导 */
   const 被拦负责人 = (r: 原始记录, id: string | null | undefined, 起?: number): boolean => {
     const 种 = id ? 本地.不接收负责人?.get(id) : undefined;
@@ -423,7 +346,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   const 批号键 = new Map<string, Set<string>>();
   const 批商机 = new Map<string, 待写>();
   /** 本批联系人的号：`${kind}|${查重键}` → 先出现的那条 */
-  const 批联系人号 = new Map<string, 原始记录>();
+  const 批联系人号 = new Map<string, { r: 原始记录; 家: string }>();
 
   const 负责人 = (r: 原始记录, 写法: string | undefined): string => {
     // 跟进那一格是跟进人，不是负责人；跟进不进公海，没人可落时记在占位账号名下（11-03 完成度 D7-6）
@@ -598,6 +521,50 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     return { phone: "", 另: [] };
   };
 
+  /** WhatsApp 格：认得出的号当手机号；用户名不写；认不出但带 5 位以上数字的原文进备注待核对、别的说明文字进备注；占位内容当空格 */
+  const 收WA = (r: 原始记录, v: string | undefined, 附加: string[]): string[] => {
+    if (!v) return [];
+    const { 号们, 待核, 用户名, 说明 } = 认WA格(v);
+    for (const x of 待核) {
+      if (丢占位(r, x, "WhatsApp")) continue;
+      见坏号 = true;
+      附加.push(`WhatsApp（待核对）：${x}`);
+      出问题(r, "提醒", "格式不对", `「${x}」：${号认不出话}；照这样导入的话不当号码，原文放进备注待核对`);
+    }
+    for (const x of 用户名) {
+      见用户名 = true;
+      出问题(r, "提醒", "格式不对", `「${x}」没写进去：${要手机号话}`);
+    }
+    附加.push(...说明.map((x) => `WhatsApp：${x}`));
+    return 号们;
+  };
+  /** 没对上字段的 WhatsApp 列（「WhatsApp 号码」、联系人 / 线索表里的）：原来原样进备注，企业版按手机号认 */
+  const 收没对上的WA = (r: 原始记录, 列: Record<string, string>, 附加: string[]): string[] => {
+    if (!转手机) return [];
+    return Object.entries(r.字段).flatMap(([h, raw]) => {
+      const v = (raw ?? "").trim();
+      if (!v || 列[h] !== 进备注 || !是WA列(h)) return [];
+      const i = 附加.indexOf(`${h}：${v}`);
+      if (i >= 0) 附加.splice(i, 1);
+      return 收WA(r, v, 附加);
+    });
+  };
+  const 比号 = (v: string) => 归档号键(v) || 号键(v);
+  /** WhatsApp 认出的号并进电话：电话空着就用第一个；和电话同一个号的不重复，别的留在 另 */
+  const 并WA号 = (phone: string, 们: readonly string[]): { phone: string; 另: string[] } => {
+    const 见 = new Set(phone ? [比号(phone)] : []);
+    const 新 = 们.filter((x) => !见.has(比号(x)) && !!见.add(比号(x)));
+    return phone ? { phone, 另: 新 } : { phone: 新[0] ?? "", 另: 新.slice(1) };
+  };
+
+  /** 微信格（T-1042）：中间的空格、不可见字符去掉；收拾不好的照写原文、报告里说一句 */
+  const 清微信格 = (r: Parameters<typeof 出问题>[0], v: string | null): string | null => {
+    if (!v) return v;
+    const 清 = 清微信(v);
+    if (清.空格错) 出问题(r, "提醒", "格式不对", `${清.空格错}（本次照原文写进微信格）`);
+    return 清.值 || null;
+  };
+
   /** 字段本来有值就留着，电话格里认出的同类值放进备注；本来空着就用认出的 */
   const 补格 = (已有: string | undefined, 认出: string | undefined, 标签: string, 附加: string[]): string | null => {
     if (!认出) return 已有 ?? null;
@@ -740,23 +707,25 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
 
   /**
    * 联系人号码查重：每格算查重键，先比本批前面的（报一次就够），再比我们这边已有的（以前导过、落到同一位的不算）。
-   * 只提醒不拦：照写，说清撞了谁
+   * 这里只提醒，说清撞了谁：同一位客户的照写；别家占着的写的时候那一格留空（wa-taken.ts 拦联系人号）
    */
-  const 查联系人号 = (r: 原始记录, 值: 待写["值"], 自己?: string) => {
+  const 查联系人号 = (r: 原始记录, 值: 待写["值"], 父: NonNullable<待写["父客户"]>, 自己?: string) => {
+    // 所属客户：导过的认我们这边的 id，这批新来的认原系统编号
+    const 家 = "本地ID" in 父 ? 父.本地ID : (本地.引用.get(`customer|${父.外部ID}`) ?? 父.外部ID);
     for (const [格, kind, 叫法] of 联系人查重格) {
       const v = 值[格];
       const 键 = typeof v === "string" ? 联系人号查重键(kind, v) : "";
       if (!键) continue;
       const k = `${kind}|${键}`;
       const 前 = 批联系人号.get(k);
-      if (前) 出问题(r, "提醒", "号码重复", `${叫法} ${v} 和本批${前.行号 ? `第 ${前.行号} 行` : `「${前.外部ID}」`}的联系人一样，照写两位，请人看是不是同一个人`);
-      else 批联系人号.set(k, r);
+      if (前) 出问题(r, "提醒", "号码重复", `${叫法} ${v} 和本批${前.r.行号 ? `第 ${前.r.行号} 行` : `「${前.r.外部ID}」`}的联系人一样，${前.家 === 家 ? "照写两位，请人看是不是同一个人" : 别家号留空话}`);
+      else 批联系人号.set(k, { r, 家 });
       const 撞 = (本地.联系人号?.get(k) ?? []).filter((x) => x.id !== 自己);
       if (!撞.length) continue;
       const 头 = 撞[0];
       问题们.push({
         级别: "提醒", 类别: "号码重复", 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处,
-        说明: `${叫法} ${v} 已经记在联系人「${头.name}」（${头.customerName}）身上${撞.length > 1 ? `等 ${撞.length} 位` : ""}，照写、不合并；是不是同一个人请导完点进去核对`,
+        说明: `${叫法} ${v} 已经记在联系人「${头.name}」（${头.customerName}）身上${撞.length > 1 ? `等 ${撞.length} 位` : ""}，${撞.some((x) => x.customerId === 家) ? "照写、不合并；是不是同一个人请导完点进去核对" : 别家号留空话}`,
         链接: 撞.slice(0, 3).map((x) => ({ 名: `${x.name}（${x.customerName}）`, 客户Id: x.customerId })),
       });
     }
@@ -811,7 +780,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   };
 
   const 定指纹 = (w: 待写) => {
-    w.指纹 = 指纹([w.值, w.父客户 ?? null, w.父商机 ?? null, w.并入 ?? null]);
+    w.指纹 = 指纹([w.值, w.父客户 ?? null, w.父商机 ?? null, w.并入 ?? null, ...(w.另号?.length ? [w.另号] : [])]);
     if (w.目标?.方式 === "对照" && 本地.指纹?.get(`${w.实体}|${w.外部ID}`) === w.指纹) w.没变 = true;
     else delete w.没变;
   };
@@ -957,6 +926,12 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     // 以前 custStatus 那行插在电话的 if / else 中间，把「另一个电话」吞了（P8 修）
     if (b.phone && !a.phone) a.phone = b.phone;
     else if (b.phone && 号键(String(b.phone)) !== 号键(String(a.phone))) 段.push(`另一个电话：${b.phone}`);
+    const 另 = [...(主.另号 ?? []), ...(后.另号 ?? [])];
+    if (另.length) {
+      const 并 = 并WA号(String(a.phone ?? ""), 另);
+      a.phone = 并.phone;
+      主.另号 = 并.另;
+    }
     if (b.custStatus && !a.custStatus) a.custStatus = b.custStatus;
     else if (b.custStatus && a.custStatus !== b.custStatus) 段.push(`客户状态：${b.custStatus}`);
     // 没定的（空、老库落过的「暂不确认」）当空的看：后一条有真类型就换上，后一条没定的不进备注
@@ -974,6 +949,15 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     const 已有 = String(a.remark ?? "");
     a.remark = 拼备注(a.remark == null ? null : String(a.remark), ...段.filter((x) => !已有.includes(x)));
     定指纹(主);
+  };
+
+  /** 联系人、线索的电话：企业版连 WhatsApp 列的号一起认 */
+  const 认带WA的电话 = (r: 原始记录, v: string | undefined, 列: Record<string, string>, 附加: string[]): 号 => {
+    const 号 = 认电话(r, v, 附加);
+    if (!转手机) return 号;
+    const { whatsapp, ...余 } = 号;
+    const 并 = 并WA号(号.phone, [...收WA(r, whatsapp, 附加), ...收没对上的WA(r, 列, 附加)]);
+    return { ...余, phone: 并.phone, 另: [...号.另, ...并.另] };
   };
 
   for (const e of 实体顺序) {
@@ -998,6 +982,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
       const s = 拆(r, 列);
       if (缺必填(r, s)) continue;
       const 附加 = [...s.附加];
+      见用户名 = 见坏号 = false;
       const 对照 = 本地.引用.get(`${e}|${r.外部ID}`);
       const 目标: 待写["目标"] = 对照 ? { 本地ID: 对照, 方式: "对照" } : undefined;
 
@@ -1005,19 +990,22 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         const 起 = 问题们.length;
         // 座机（M-导入-24）：电话那格空着就当电话认；有电话就进备注
         // 占位假号（M-导入-36）：座机、WhatsApp 那格是占位号的丢掉，不写、不查重
-        const 座机原 = 去账号名(r, s.值.landline?.trim()), WA原 = 去账号名(r, s.值.whatsapp);
+        const 座机原 = 去账号名(r, s.值.landline?.trim()), WA原 = 转手机 ? undefined : 去账号名(r, s.值.whatsapp);
+        const WA号 = 转手机 ? [...收WA(r, s.值.whatsapp, 附加), ...收没对上的WA(r, 列, 附加)] : [];
         const 座机 = 座机原 && !丢占位(r, 座机原, "座机") ? 座机原 : undefined;
         const 原WhatsApp = WA原 && !丢占位(r, WA原, "WhatsApp") && !是用户名(r, WA原) ? WA原 : undefined;
         const 号 = 认电话(r, s.值.phone || 座机, 附加, 归档导入 && !!s.值.phone);
         if (座机 && s.值.phone) 附加.push(`座机：${座机}`);
-        const phone = 号.phone;
+        if (转手机 && 号.whatsapp) WA号.push(...收WA(r, 号.whatsapp, 附加));
+        const 并 = 并WA号(号.phone, WA号);
+        const phone = 并.phone;
         附加.push(...号.另.map((x) => `另一个电话：${x}`));
         // 级别那格空着、原表客户类型写的是意向客户 → B 级（10-30 对方给的对照）
         const level = s.值.level ? 认等级(s.值.level) : (客户类型等级(s.值.customerType) ?? null);
         if (s.值.level && !level) 附加.push(`客户等级：${s.值.level}`);
         const email = 补格(s.值.email, 号.email, "邮箱", 附加);
-        const wechat = 补格(s.值.wechat, 号.wechat, "微信", 附加);
-        const whatsapp = 补格(原WhatsApp, 号.whatsapp, "WhatsApp", 附加);
+        const wechat = 清微信格(r, 补格(s.值.wechat, 号.wechat, "微信", 附加));
+        const whatsapp = 转手机 ? null : 补格(原WhatsApp, 号.whatsapp, "WhatsApp", 附加);
         const custStatus = 认字典(r, s.值.custStatus, 附加, "客户状态", 本地.客户状态);
         const customerType = 认客户类型(r, s.值.customerType, 附加);
         const source = s.值.source ? (查格式("来源", s.值.source) ?? s.值.source) : null;
@@ -1037,7 +1025,8 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
           remark: 拼备注(s.值.remark, ...附加),
           email,
           wechat,
-          whatsapp,
+          // 企业版号码进手机号、用户名不写：那格有东西就不带这一格，以前导过的不拿空值清掉我们这边的
+          ...(转手机 && (s.值.whatsapp || 号.whatsapp) ? {} : { whatsapp }),
           country: s.值.country ? (查格式("国家", s.值.country) ?? s.值.country) : null,
           source,
           level,
@@ -1053,14 +1042,14 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         } // 以前导过的（目标）是更新，不算新增，不拦
         // 没导过的撞了我们这边的客户（号或名），整条不导（M-导入-24 / 29）
         if (!目标) {
-          const 论 = 查已有客户(本地, 全称, [phone, ...号.另, whatsapp, 座机]);
+          const 论 = 查已有客户(本地, 全称, [phone, ...并.另, ...号.另, whatsapp, 座机]);
           if (论 && "撞" in 论) {
             问题们.splice(起);
             出问题(r, "跳过", "重名", `${论.撞}，这一条不导${论.依据 ? `（${论.依据}）` : ""}`);
             continue;
           }
           // 在用的没撞、号码撞上回收站里的（P-删-08，同客户页旧导入抽屉 #194）：不导，提示去捞回
-          const 回收站撞 = 撞回收站(本地, [phone, ...号.另, whatsapp, 座机]);
+          const 回收站撞 = 撞回收站(本地, [phone, ...并.另, ...号.另, whatsapp, 座机]);
           if (回收站撞) {
             问题们.splice(起);
             出问题(r, "跳过", "号码重复", 回收站撞号话(回收站撞));
@@ -1068,15 +1057,17 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
           }
           if (论) 出问题(r, "提醒", "同名不同号放行", 论.放行);
         }
-        const 我键 = 行号键们([phone, ...号.另, whatsapp, 座机]);
+        const 我键 = 行号键们([phone, ...并.另, ...号.另, whatsapp, 座机]);
         const 记号键 = (外部ID: string) => {
           const a = 批号键.get(外部ID);
           if (a) for (const k of 我键) a.add(k);
           else 批号键.set(外部ID, new Set(我键));
         };
         // 同号：并进前一条（外部 ID 不同，原系统里重复建了）。和我们这边「一个号一位客户」的查重一个口径，名字不同也并，提醒人看
-        const 键 = phone ? 号键(phone) : "";
-        const 前 = 键 ? 同号.get(键) : undefined;
+        const 键们 = [phone, ...并.另].filter(Boolean).map(号键);
+        const 前 = 键们.map((k) => 同号.get(k)).find((x) => !!x);
+        const 记同号 = (w: 待写) => { for (const k of 键们) if (!同号.has(k)) 同号.set(k, w); };
+        const 附号: Partial<待写> = 并.另.length ? { 另号: 并.另 } : {};
         if (前) {
           const 哪条 = 前.行号 ? `第 ${前.行号} 行` : `「${前.外部ID}」`;
           出问题(
@@ -1089,8 +1080,9 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
                 ? `和${哪条}同名同号，认作同一家，合成一条`
                 : `和${哪条}「${前.值.name}」同号、名字不同，按同一家合成一条，请人看一眼`,
           );
-          const w = 收(r, 值, { 并入: 前.外部ID, 目标 });
+          const w = 收(r, 值, { 并入: 前.外部ID, 目标, ...附号 });
           带过去(前, w);
+          记同号(前);
           批客户.set(r.外部ID, w);
           记号键(前.外部ID);
           continue;
@@ -1099,10 +1091,10 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         const 同家 = 全称 ? 找同家(名键(全称)) : undefined;
         if (同家) {
           出问题(r, "提醒", "重名", `和${同家.行号 ? `第 ${同家.行号} 行` : `「${同家.外部ID}」`}「${同家.值.name}」认作同一家（AI 清洗或报告里定的），合成一条，请人看一眼`);
-          const w = 收(r, 值, { 并入: 同家.外部ID, 目标 });
+          const w = 收(r, 值, { 并入: 同家.外部ID, 目标, ...附号 });
           带过去(同家, w);
           批客户.set(r.外部ID, w);
-          if (键 && !同号.has(键)) 同号.set(键, 同家);
+          记同号(同家);
           记号键(同家.外部ID);
           continue;
         }
@@ -1141,8 +1133,8 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         if (!全称 && !目标) {
           出问题(r, "提醒", "没有全称", `没有客户全称，照常导入（不补名）；这家的联系人、${m.项目 ? "项目" : "商机"}、跟进只能按「所属客户 ID」挂，按客户名称挂不上`);
         }
-        const w = 收(r, 值, { 目标, 创建人: 创建人(s.值.creator) });
-        if (键) 同号.set(键, w);
+        const w = 收(r, 值, { 目标, 创建人: 创建人(s.值.creator), ...附号, ...(转手机 && !目标 && !phone ? 缺号() : {}) });
+        记同号(w);
         批客户.set(r.外部ID, w);
         记号键(r.外部ID);
         if (nk) 批客户名.set(nk, [...(批客户名.get(nk) ?? []), r.外部ID]);
@@ -1150,7 +1142,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
       }
 
       if (e === "lead") {
-        const 号 = 认电话(r, s.值.phone, 附加);
+        const 号 = 认带WA的电话(r, s.值.phone, 列, 附加);
         附加.push(...号.另.map((x) => `另一个电话：${x}`));
         const email = 补格(s.值.email, 号.email, "邮箱", 附加);
         // E-698：线索带的联系人名同样去渠道词，原名进线索备注
@@ -1174,7 +1166,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
             ownerId: 线索属主,
             remark: 拼备注(s.值.remark, ...附加),
           },
-          { 目标 },
+          { 目标, ...(转手机 && !目标 && !号.phone && !号.wechat ? 缺号() : {}) },
         );
         continue;
       }
@@ -1184,10 +1176,10 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
       if (!父客户) continue;
 
       if (e === "contact") {
-        const 号 = 认电话(r, s.值.phone, 附加);
+        const 号 = 认带WA的电话(r, s.值.phone, 列, 附加);
         附加.push(...号.另.map((x) => `另一个电话：${x}`));
         const email = 补格(s.值.email, 号.email, "邮箱", 附加);
-        const wechat = 补格(s.值.wechat, 号.wechat, "微信", 附加);
+        const wechat = 清微信格(r, 补格(s.值.wechat, 号.wechat, "微信", 附加));
         if (号.whatsapp) 附加.push(`WhatsApp：${号.whatsapp}`);
         const 新 = 联系人新格(r, s.值, 附加);
         // E-698：名字里夹带的渠道词（「/ 微信」这类）去掉，原名并进备注；已有数据不动
@@ -1203,7 +1195,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
           isPrimary: s.值.isPrimary ? 认是否(s.值.isPrimary) : false,
           remark: 拼备注(s.值.remark, ...附加),
         };
-        查联系人号(r, 值, 目标?.本地ID);
+        查联系人号(r, 值, 父客户, 目标?.本地ID);
         收(r, 值, { 父客户, 目标, 创建人: 创建人(s.值.creator) });
         continue;
       }
@@ -1355,6 +1347,14 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         { 父客户, 父商机, 目标 },
       );
     }
+  }
+  // 只有用户名、或号认不出的：并进来的那条、另一张联系人表补上了号，或有微信 / 邮箱的，照旧导；剩下的逐行写明（业务线正式导入前才选，没选时说清选哪条会怎样）
+  const 有号的客户 = new Set(待写们.flatMap((w) => (w.实体 === "contact" && w.值.phone && w.父客户 && "外部ID" in w.父客户 ? [w.父客户.外部ID] : [])));
+  for (const w of 待写们) {
+    if (!w.外贸缺号) continue;
+    if (w.值.phone || w.值.wechat || w.值.email || (w.实体 === "customer" && 有号的客户.has(w.外部ID))) delete w.外贸缺号;
+    else if (!m.业务线 || m.业务线 === "外贸")
+      问题们.push({ 级别: "提醒", 类别: "外贸缺手机号", 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 说明: `${外贸缺号话[w.外贸缺号]}${m.业务线 ? "，这一条不导" : "：这批选外贸这一条就不导；选内贸或暂不分配照旧导入，由销售补号"}` });
   }
   return { 待写: 待写们, 问题: 问题们 };
 }

@@ -15,6 +15,7 @@
  * 「无法识别」= 清掉空白和符号以后什么都不剩，或者是打了码的样子（带 *）：不是填错了位数，是根本看不出是个号码。
  * 开关关着这份不被调（没有类型可选、保存不认 企业号码），见 saveCustomer
  */
+import { 企业版 } from "./switch";
 import { 是占位号, 占位号提示 } from "../placeholder-phone";
 import { 全角数字转半角 } from "../fullwidth";
 import { 像账号名, 要手机号话 } from "./at-name";
@@ -166,22 +167,71 @@ function 验邮箱(原: string): 验号结果 {
   return 好 ? { ok: true, 类型: "邮箱", 值: s, 键: s.toLowerCase() } : 错("邮箱");
 }
 
+/** 微信号中间有空格的两句（T-1042，E-1603 第二节）：都不带号码，看不到完整号的人也会看到 */
+export const 微信空格提示 = {
+  不合格: "⚠️微信号中间有空格，去掉空格后格式还是不对，请核对后重填",
+  两个号: "⚠️微信号中间有空格，两边各像一个完整的号，请分两行填",
+} as const;
+
+/** 号前面写的标签字，后面跟着空格或冒号的才算（总控 12-24 定）；没有分隔符的（wxabc123）是号的一部分，不动 */
+const 微信标签 = /^(?:(?:(?:wechat|weixin|微信)\s*id|wechat|weixin|微信号|微信|wx|vx|qq)(?:\s*[:：]\s*|\s+)(?=\S))+/i;
+
+const 微信样 = /^[a-zA-Z][a-zA-Z0-9_-]{5,19}$/;
+const 手机样 = /^(?:\+|00)?(?:86)?(1[3-9]\d{9})$/;
+const QQ样 = /^[1-9]\d{4,10}$/;
+
+/** 按空格拆开的几段里像不像有两个完整的号：有两段各自完整，或从某个空格断开两边都完整（手机号自己带空格的也认） */
+function 像两个号(段们: readonly string[]): boolean {
+  // 手机号中间写了空格的（5 位＋6 位），合起来正好一个手机号，当一个号认
+  if (手机样.test(半角(段们.join("")))) return false;
+  const 整段 = (x: string) => 微信样.test(x) || 手机样.test(半角(x)) || QQ样.test(半角(x));
+  if (段们.filter(整段).length >= 2) return true;
+  const 一边 = (们: readonly string[]) => (们.length === 1 ? 整段(们[0]) : 手机样.test(半角(们.join(""))));
+  return 段们.some((_, i) => i > 0 && 一边(段们.slice(0, i)) && 一边(段们.slice(i)));
+}
+
 /**
- * 微信号（B4）。只去首尾空格；不分大小写比（和外贸的微信查重同一个键法）。认三种（11-17，M-导入-43 ⑤）：
+ * 微信号（B4）。不分大小写比（和外贸的微信查重同一个键法）。认三种（11-17，M-导入-43 ⑤）：
  * 字母开头 6–20 位字母、数字、_、-；拿大陆手机号当微信号的（存 11 位，+86 / 空格横杠去掉）；5–11 位纯数字、不以 0 开头（QQ 号那样的）。
- * 纯数字的是占位假号（全同、顺序）拦下
+ * 纯数字的是占位假号（全同、顺序）拦下。
+ * 前面的标签字（微信标签）、空格和不可见字符先去掉再验（T-1042）；空格两边各像一个完整号的不拼，叫人分两行填
  */
 function 验微信(原: string): 验号结果 {
-  const s = 原.trim();
+  const 净 = 原.replace(/\p{Cf}/gu, "").replace(/\p{Cc}/gu, " ").trim();
+  const 段们 = 净.replace(微信标签, "").split(/\s+/);
+  const s = 段们.join("");
   if (!s || s.includes("*")) return 认不出;
-  if (/^[a-zA-Z][a-zA-Z0-9_-]{5,19}$/.test(s)) return { ok: true, 类型: "微信", 值: s, 键: s.toLowerCase() };
-  const 数 = 半角(s).replace(/[\s\-－—–]/g, "");
-  const 手机 = /^(?:\+|00)?(?:86)?(1[3-9]\d{9})$/.exec(数);
-  const 值 = 手机 ? 手机[1] : /^[1-9]\d{4,10}$/.test(数) ? 数 : null;
-  if (!值) return 错("微信");
+  const 有空格 = /\s/.test(净);
+  if (段们.length > 1 && 像两个号(段们)) return { ok: false, 状态: "格式错误", 提示: 微信空格提示.两个号 };
+  if (微信样.test(s)) return { ok: true, 类型: "微信", 值: s, 键: s.toLowerCase() };
+  const 数 = 半角(s).replace(/[\-－—–]/g, "");
+  const 手机 = 手机样.exec(数);
+  const 值 = 手机 ? 手机[1] : QQ样.test(数) ? 数 : null;
+  if (!值) return 有空格 ? { ok: false, 状态: "格式错误", 提示: 微信空格提示.不合格 } : 错("微信");
   if (是占位号(值)) return { ok: false, 状态: "格式错误", 提示: `⚠️${占位号提示("微信号")}` };
   return { ok: true, 类型: "微信", 值, 键: 值 };
 }
+
+/** 报撞号时代替号码的字（T-1042）：操作的人可能看不到完整号 */
+export const 清过遮字 = "（去掉空格后）";
+
+/** 有空格（含首尾）或不可见字符 */
+const 带空格 = /[\s\p{Cf}\p{Cc}]/u;
+
+/**
+ * 不挡格式的几处（导入、外贸档案、老号照存）用：带标签字、空格或不可见字符，去掉后合格的给干净值；别的只去首尾空格，原样留着。
+ * 空格错 = 中间有空格又收拾不好的那句提示（不带号码）
+ */
+export function 清微信(原: string | null | undefined): { 值: string; 空格错?: string } {
+  const v = String(原 ?? "");
+  if (!带空格.test(v) && !微信标签.test(v)) return { 值: v };
+  const r = 验微信(v);
+  if (r.ok) return { 值: r.值 };
+  return { 值: v.trim(), ...((Object.values(微信空格提示) as string[]).includes(r.提示) ? { 空格错: r.提示.replace("⚠️", "") } : {}) };
+}
+
+/** 清微信，只在企业版收拾：别的版本原样给回（外贸格、导入、联系人老三格共用） */
+export const 企业清微信 = (原: string | null | undefined): ReturnType<typeof 清微信> => (企业版() ? 清微信(原) : { 值: String(原 ?? "") });
 
 /**
  * 旺旺 ID（B5）：先去掉空格和符号（留字母、数字、_、- 和子账号的 :），再看 4–30 位、最多一个 :。

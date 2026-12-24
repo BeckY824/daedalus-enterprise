@@ -108,7 +108,7 @@ export function 跨类键(原: string): { 键: string; 电话: boolean } {
 }
 
 /** 号码子表里 numberKey 不等于 跨类键 的几类（Telegram 键去了 @、自定类型键去了分隔符）：跨类型比的时候按 value 现算 */
-const 按原值比的种类SQL = `("kind" = 'telegram' OR ("kind" >= 'custom:' AND "kind" < 'custom;'))`;
+export const 按原值比的种类SQL = `("kind" = 'telegram' OR ("kind" >= 'custom:' AND "kind" < 'custom;'))`;
 
 const 占位 = (n: number) => Array.from({ length: n }, () => "?").join(", ");
 

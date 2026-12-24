@@ -8,6 +8,7 @@
  * 手机状态栏（14:03、5G、电量）、按钮（发消息、音视频通话……）都不进
  */
 import { 排好的行, type 框 } from "./parse";
+import { 清微信 } from "../enterprise/contact-format";
 import { 国家反查, 找国家 } from "./form";
 
 export type 微信资料 = {
@@ -26,6 +27,8 @@ export type 微信资料 = {
 };
 
 const 微信号行 = /^(微信号|微信號|WeChat\s*ID|Weixin\s*ID)\s*[:：]?\s*(.*)$/i;
+/** 号后面跟着的按钮字（「WeChat ID: 号 Copy」），不是号的一部分 */
+const 按钮字尾 = /(?:\s+(?:copy|edit|复制|複製|编辑|編輯))+$/i;
 const 地区行 = /^(地区|地區|Region)\s*[:：]?\s*(.*)$/i;
 const 像微信号 = /^[A-Za-z][-_A-Za-z0-9]{3,40}$/;
 const 不是名字 = /^(\d{1,2}[:：]\d{2}|[<‹←].*|[345]G|LTE|\d+%|.*(发消息|音视频通话|朋友圈|备注和标签|添加到通讯录|更多信息|视频号|个性签名|来源|Messages|Moments|Add to Contacts)$)/i;
@@ -34,7 +37,10 @@ export function 认微信截图(框们: 框[]): 微信资料 | null {
   const 行们 = 排好的行(框们);
   const i = 行们.findIndex((l) => 微信号行.test(l.text.trim()));
   if (i < 0) return null;
-  const 号 = (微信号行.exec(行们[i].text.trim())?.[2] || 行们[i + 1]?.text || "").trim().split(/\s+/)[0] ?? "";
+  // 认字常在号中间认出空格：去掉后是一个合格的号就用整串，否则照旧取第一段（T-1042）
+  const 原号 = (微信号行.exec(行们[i].text.trim())?.[2] || 行们[i + 1]?.text || "").trim().replace(按钮字尾, "");
+  const 整 = 清微信(原号).值;
+  const 号 = 像微信号.test(整) ? 整 : 原号.split(/\s+/)[0] ?? "";
   if (!像微信号.test(号)) return null;
 
   // 名字：微信号那一行上面、字最大的一行（同样大取靠近微信号的）

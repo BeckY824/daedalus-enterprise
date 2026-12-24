@@ -15,6 +15,13 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 像账号名, 要手机号话 } from "./at-name";
+import { 看全部 } from "@/lib/team-scope";
+import type { Actor } from "@/lib/audit";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 清微信 } from "./contact-format";
+import { 联系人查重 } from "./contact-dedupe";
+import { 联系人号查重键 } from "./customer-v2";
+import { 联系方式文, 记联系号码改动 } from "./contact-change-log";
 import { 验一行号码, 内置号码种类, 自定种类前缀, type 号码种类 } from "./customer-v2";
 import { 号码种类表, 种类叫法, 联系人号码们 } from "./customer-v2-db";
 
@@ -60,7 +67,8 @@ function 查联系人(表: 种类表, c: 联系人行, 另有号: boolean): [num
     const 不认识 = !号.kind.startsWith(自定种类前缀) && !内置号码种类.some((x) => x.kind === 号.kind);
     if ((不认识 && 像账号名(号.value)) || (!r.ok && r.error.includes(要手机号话)))
       return [号们.length, `联系人「${c.name || "未注明"}」的${种.名}「${号.value}」是 WhatsApp 用户名${另有号 ? 删这行尾 : 没手机号尾}`];
-    if (!r.ok) return [号们.length, `联系人「${c.name || "未注明"}」的${r.error}${退回补号尾}`];
+    // 微信这句不带号码（T-1042）：退的人不一定看得到完整号
+    if (!r.ok) return [号们.length, `联系人「${c.name || "未注明"}」的${种.kind === "wechat" ? r.error.replace(/「[\s\S]*」：/, "：") : r.error}${退回补号尾}`];
   }
   return [号们.length, null];
 }
@@ -112,4 +120,80 @@ export async function 项目退回前查联系方式(db: 库, projectId: string,
   const 们 = new Map<string, 联系人行>(p.customer.contacts.map((c) => [c.id, c]));
   并进(们, p);
   return 判([...们.values()], 表);
+}
+
+// ---------- 退回时把带空格的微信号写回干净值（T-1042） ----------
+
+export const 微信撞号尾 = "的微信号去掉空格后，和别的联系人或客户重复，核对改好再退回公海";
+/** 写回前后的联系方式，事务提交后记进客户的资料修改 */
+export type 微信写回痕 = { customerId: string; 姓名: string; 前: Parameters<typeof 联系方式文>[0]; 后: Parameters<typeof 联系方式文>[0] };
+
+type 查重库 = Parameters<typeof 联系人查重>[0] & Pick<Prisma.TransactionClient, "contact">;
+const 要清 = (v: string | null) => !!v && 清微信(v).值 !== v;
+
+/** 这几位客户名下（没删的）联系人里微信号带空格、去掉后合格的。项目上挂的别家联系人不算：那是别的客户的号 */
+async function 要清的联系人(db: 查重库, customerIds: readonly string[]) {
+  const 们 = await 分段查(customerIds, (段) => db.contact.findMany({ where: { customerId: { in: 段 }, deletedAt: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, name: true, customerId: true, phone: true, email: true, wechat: true, contactMethods: { select: { id: true, kind: true, value: true } } },
+  }));
+  return 们.filter((c) => 要清(c.wechat) || c.contactMethods.some((x) => x.kind === "wechat" && 要清(x.value)));
+}
+
+/**
+ * 去掉空格后和别的号撞了的：客户 id → 那句话（不带号码、不说撞了谁）。撞了就退不了，照号码全公司唯一。
+ * 这批里几位的净值也互相比（库里还没写回，查库比不出来）：照给的先后，前面放得了的占住那个号，后面撞上的拦，和一位一位退结果一样；
+ * 同一位客户的两位联系人撞了，这位客户拦
+ */
+export async function 退回微信撞号(db: 查重库, customerIds: readonly string[]): Promise<Map<string, string>> {
+  return 看全部(async () => {
+    const 错们 = new Map<string, string>();
+    const 们 = customerIds.length ? await 要清的联系人(db, customerIds) : [];
+    /** 净值的键 → 这批里哪位客户的哪位联系人占着 */
+    const 占 = new Map<string, { 客: string; 人: string }>();
+    const 序 = new Map(customerIds.map((id, i) => [id, i]));
+    for (const c of 们.sort((a, b) => 序.get(a.customerId)! - 序.get(b.customerId)!)) {
+      if (错们.has(c.customerId)) continue;
+      const 原们 = [c.wechat, ...c.contactMethods.filter((x) => x.kind === "wechat").map((x) => x.value)].filter(要清);
+      const 行们 = [...new Set(原们.map((v) => 清微信(v).值))].map((value) => ({ kind: "wechat", value, numberKey: 联系人号查重键("wechat", value) }));
+      if (行们.some((x) => 占.has(x.numberKey) && 占.get(x.numberKey)!.人 !== c.id) || (await 联系人查重(db, 行们, null, c.id, c.customerId)).length) {
+        错们.set(c.customerId, `联系人「${c.name || "未注明"}」${微信撞号尾}`);
+        for (const [键, x] of 占) if (x.客 === c.customerId) 占.delete(键); // 这位退不了，他前面的联系人占的号放开
+        continue;
+      }
+      for (const x of 行们) 占.set(x.numberKey, { 客: c.customerId, 人: c.id });
+    }
+    return 错们;
+  });
+}
+
+/** 真退的那一笔事务里写回（先用 退回微信撞号 核过）。同一位名下已经有干净那一行的，带空格的那行去掉，同联系人表单 */
+export async function 退回写回微信(tx: Prisma.TransactionClient, customerIds: readonly string[]): Promise<微信写回痕[]> {
+  return 看全部(async () => {
+    const 痕们: 微信写回痕[] = [];
+    for (const c of customerIds.length ? await 要清的联系人(tx, customerIds) : []) {
+      const 留: typeof c.contactMethods = [];
+      const 见 = new Set(c.contactMethods.filter((x) => x.kind === "wechat" && !要清(x.value)).map((x) => 联系人号查重键("wechat", x.value)));
+      for (const x of c.contactMethods) {
+        if (x.kind !== "wechat" || !要清(x.value)) { 留.push(x); continue; }
+        const value = 清微信(x.value).值, numberKey = 联系人号查重键("wechat", value);
+        if (见.has(numberKey)) { await tx.contactMethod.delete({ where: { id: x.id } }); continue; }
+        见.add(numberKey);
+        await tx.contactMethod.update({ where: { id: x.id }, data: { value, numberKey } });
+        留.push({ ...x, value });
+      }
+      const wechat = c.wechat ? 清微信(c.wechat).值 : c.wechat;
+      if (wechat !== c.wechat) await tx.contact.update({ where: { id: c.id }, data: { wechat } });
+      痕们.push({ customerId: c.customerId, 姓名: c.name ?? "", 前: c, 后: { ...c, wechat, contactMethods: 留 } });
+    }
+    return 痕们;
+  });
+}
+
+/** 事务提交后留痕：同联系人表单改号码那一行（客户的资料修改）。记不上不影响已经退回的 */
+export async function 记退回写回(user: Actor, 痕们: readonly 微信写回痕[]) {
+  try {
+    for (const x of 痕们) await 记联系号码改动({ user, customerId: x.customerId, 姓名: x.姓名, 前: await 联系方式文(x.前), 后: await 联系方式文(x.后), 摘要注: "退回公海时系统去掉了空格、标签字" });
+  } catch (e) {
+    console.error("[退回公海] 微信号写回的留痕没记上", e);
+  }
 }
