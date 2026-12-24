@@ -149,7 +149,8 @@ for (const w of [1024, 1280, 1366, 390]) {
       for (const x of await 点得中(page, w < 768 ? ".page-head-a button:not(.cust-head-follow):not(.sc-info)" : ".page-head-a button")) expect(x, `${w} 宽 ${x.字}`).toEqual({ 字: x.字, 中: true, 在屏: true });
       expect(await 页横滚(page)).toBe(false);
       // D35：导入、导出两颗图标不一样
-      const 图标 = await page.locator(".page-head-a button .anticon").evaluateAll((xs) => xs.slice(0, 2).map((x) => x.getAttribute("aria-label")));
+      const 图标 = await page.locator(".page-head-a button .anticon").evaluateAll((xs) => xs.slice(0, 2).map((x) => x.querySelector("svg")?.innerHTML ?? "")); // 图标改成自己画的（T-1094），没有读屏名，比图形
+      expect(图标[0]).not.toBe("");
       expect(图标[0]).not.toBe(图标[1]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -264,6 +265,10 @@ it("390：筛选行的下拉一格都不截——「全部客户状态」手机�
     expect(await 状态.locator(".ant-select-placeholder").innerText()).toBe("全部状态");
     expect(await 状态.locator(".ph-short").getAttribute("title")).toBe("全部客户状态");
     expect(await 筛选排数(page)).toBe(3);
+    // 「只看星标」只留图标、和搜索框同一排，读屏名还在；「更多筛选」照旧写字（L-新5）
+    const 星 = (await page.getByRole("button", { name: "只看星标" }).boundingBox())!; const 搜 = (await page.locator(".list-bar .ant-input-affix-wrapper").first().boundingBox())!;
+    expect(星.width).toBeLessThanOrEqual(48); expect(星.x + 星.width).toBeLessThanOrEqual(390); expect(星.x).toBeGreaterThan(搜.x + 搜.width - 1);
+    expect(Math.abs(星.y + 星.height / 2 - 搜.y - 搜.height / 2)).toBeLessThanOrEqual(2);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -281,6 +286,8 @@ it("1366：「全部客户状态」照全写", async () => {
 it("L-新6：负责人下拉里同名的两位带部门，别的照旧只写名字", async () => {
   const { page, errors } = await 开(1366);
   try {
+    // 1440 以下筛选行放不下时负责人先收进「更多筛选」（T-0553）
+    await page.getByRole("button", { name: /^更多筛选/ }).click();
     await page.getByRole("combobox", { name: "负责人" }).click();
     const 项 = await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").allInnerTexts();
     expect(项).toContain("张伟（内贸销售一部）");

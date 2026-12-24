@@ -477,3 +477,9 @@
 .due-head.open > span.due-head-plan { max-width: none; }
 /* 「我待跟的」后面的个数晚一步到：先按三位数留好位置，补上时页签不挪 */
 .due-count { display: inline-block; min-width: 3ch; text-align: left; font-variant-numeric: tabular-nums; }
+/* 手机宽：多了「只看星标」后「更多筛选」被挤到单独一排，表格首屏少一截；星标只留图标、摆到搜索框右边空着的那块，筛选行回到三排 */
+@media (max-width: 767px) {
+  :root:root .list-bar .cust-star-only > span:not(.ant-btn-icon) { display: none; }
+  :root:root .list-bar .ant-space:has(.cust-star-only) > .ant-space-item:first-child { order: -2; }
+  :root:root .list-bar .ant-space > .ant-space-item:has(> .cust-star-only) { order: -1; }
+}
