@@ -55,7 +55,7 @@ import LeadVerifyPanel from "./LeadVerifyPanel";
 import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
-import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
+import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地回执 } from "./detail-note";
 import { useViewAs } from "@/components/ViewAsContext"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
@@ -772,7 +772,7 @@ export default function ProjectDetail({
   const [只看接手后, set只看接手后] = useState(false);
   /** 企业版页头具名按钮开的那个框（10-31 R6），一次只开一个 */
   const [头部框, set头部框] = useState<头部框 | null>(null);
-  const 必填草稿 = useRef<Record<string, 草稿们>>({});
+  const 必填草稿 = useRef<Record<string, 草稿们>>({}); const 补填拦关 = useRef<(() => boolean) | null>(null);
   const 当前: 位置 = { phase: p.phase, node: p.node, result: p.result };
   const 字典 = 字典of(p.企业版, p.出口叫法);
   const 节点总数 = 节点总数of(字典);
@@ -881,7 +881,7 @@ export default function ProjectDetail({
       return r.ok;
     } catch (e) {
       // 发版后老页面交的（lib/stale-deploy.ts）：换成「页面已更新，请点上方刷新」
-      报(动作出错话(e, "没改成，请稍后再试"));
+      报((await 登录失效话()) ?? 动作出错话(e, "没改成，请稍后再试"));
       return false;
     } finally {
       set忙(false);
@@ -1311,7 +1311,7 @@ export default function ProjectDetail({
         交付还差={完成到?.result && 是交付(完成到.result) ? 差 : undefined}
         忙={忙}
         on完成={(存过) => { set头部框(null); void 完成(存过); }}
-        on关={关头部框}
+        on关={关头部框} 拦关={补填拦关}
         on去={去补必填}
         读草稿={() => 必填草稿.current[p.id]}
         留草稿={(草稿) => { 必填草稿.current[p.id] = 草稿; }}
@@ -1351,7 +1351,7 @@ export default function ProjectDetail({
                   arrow={false}
                   destroyOnHidden
                   classNames={{ root: "pd-fill-pop" }}
-                  onOpenChange={(v) => {
+                  onOpenChange={(v) => { if (!v && 补填拦关.current?.()) return; // 有没存的字，点框外不收（T-1076）
                     set头部框(v ? "完成" : null);
                     // 还差必填、补填框弹出来 = 被拦一次（必填拦截记录，服务端自己再算一遍还差什么）；只留痕，不等它
                     if (v && p.企业版 && p.必填?.还差?.length) void 记完成节点被拦(p.id); else if (v && p.财务等待 && 完成到 && !(完成到.result && 差.length)) 静默问财务(p.id, 完成到, () => router.refresh());

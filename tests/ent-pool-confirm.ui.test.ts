@@ -63,7 +63,8 @@ async function open(width = 1366, o: { 挡?: boolean } = {}) {
   await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((挡) => { const w = window as unknown as W; w.__挡 = 挡; w.__render(); }, !!o.挡);
-  await page.locator("tr[data-row-key='c1']").waitFor();
+  // 窄屏把表格藏了、换成卡片，等看得见的那一个
+  await page.locator("[data-row-key='c1']:visible").first().waitFor();
   return { page, errors };
 }
 const 调 = (page: Page, 名: string) => page.evaluate((n) => ((window as unknown as W).__调[n] ?? []).length, 名);
@@ -247,6 +248,26 @@ it("批量分配：选人框选好人后进后果框，取消不分；单个分�
     await expect.poll(() => 调(page, "分配公海")).toBe(1);
     await expect.poll(() => 撤销条(page).count()).toBe(1);
     expect(await 撤销条(page).innerText()).toContain("分给 同事");
+  } finally { await page.close(); }
+});
+
+it("分给管理范围外的同事：撤销条写清撤不了、找谁，不给撤销钮，390 不横滚（T-1076）", async () => {
+  const { page, errors } = await open(390);
+  try {
+    await page.evaluate(() => { (window as unknown as W).__回 = (a) => ({ ok: true, updated: (a[0] as string[]).length, unchanged: 0, 原负责人: (a[0] as string[]).map((id) => ({ id, 值: "" })), 项目: { 领到: [], 没领到: [] }, 给谁: { id: "u1", name: "周宁" }, 撤不了: "撤不了：周宁不在你的管理范围，要收回请让对方退回公海，或找总管理" }); });
+    await page.getByRole("button", { name: /更多操作/ }).first().click();
+    await page.getByRole("menuitem", { name: "分配给同事" }).click();
+    const 搜 = page.getByLabel("搜同事名字");
+    await 搜.fill("周");
+    await 搜.press("ArrowDown");
+    await 搜.press("Enter");
+    await expect.poll(() => 撤销条(page).count()).toBe(1);
+    expect(await 撤销条(page).innerText()).toContain("撤不了：周宁不在你的管理范围");
+    expect(await 撤销条(page).getByRole("button", { name: /^撤销/ }).count()).toBe(0);
+    await page.keyboard.press("ControlOrMeta+z");
+    expect(await 调(page, "撤销公海")).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
 

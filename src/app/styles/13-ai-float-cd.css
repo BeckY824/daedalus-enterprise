@@ -594,6 +594,7 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 .pd-fill-pop.ant-popover { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 .pd-fill-pop-body { width: min(420px, calc(100vw - 32px)); max-height: min(72vh, 640px); overflow-y: auto; overscroll-behavior: contain; }
 .pd-fill-pop-t { font-weight: 600; color: var(--ink); margin-bottom: var(--s2); overflow-wrap: anywhere; }
+.pd-fill-unsaved { color: var(--warning-text); margin-bottom: var(--s1); }
 /* 手机窄屏：框按右下对齐挂在「完成节点」右边，按钮不在屏幕最右时框从左边出屏（390 宽切掉 52px）。
    贴左右各 8px、宽跟屏走（同 .demo-switch-pop 窄屏压 left 的做法；浮层位置是浮层库写在行内的，只能 !important 盖），上下位置照旧挂在按钮下面 */
 @media (max-width: 767px) {
