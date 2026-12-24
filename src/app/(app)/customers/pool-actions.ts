@@ -50,6 +50,7 @@ import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或�
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
 import { 公海按线拦, 公海领取按线拦 } from "@/lib/enterprise/pool-line-guard";
+import { 回避的公海项目, 回避的公海客户, 回避分客户话 } from "@/lib/enterprise/pool-assign-avoid";
 import { 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 占额度们, 通知待审批, 作废已放回, 算放回额度, type 放回额度, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人批准, 通知驳回, 通知没放成, 每日上限, 客户不在名下说明, 离开名下说明, 离开原主说明, 提交时负责人, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
@@ -671,20 +672,29 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   // 企业版：标了无效的分不出去（统一公海 P7），算「没权限」那几位
   const 无效 = await 无效的(ids);
   if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；${await 先恢复话(me)}` : `标了无效的客户不能分配，${await 先恢复话(me)}` };
+  // T-1063：操作人自己放回公海的不分，其余照分（项目行在 在事务里分公海项目们 里各说各的原因）
+  const 回避 = await 回避的公海客户(me, ids);
+  if (回避.size && !项目们.length && ids.every((x) => 回避.has(x) || 无效.has(x))) return { ok: false, error: 回避分客户话(回避.size) };
   await 钉住老签约();
   // 一起勾的项目行：分配方式叫法事务外读（事务里读设置会等到超时）
-  const 分项目 = 项目们.length ? { ids: 项目们, 上下文: { org, way: 企业版() ? await 分配方式叫法(0) : "", 带: 带待办勾(带待办), 查额: 企业版() && !(await 不设配额开着()) } } : undefined;
+  const 分项目 = 项目们.length ? { ids: 项目们, 上下文: { org, way: 企业版() ? await 分配方式叫法(0) : "", 带: 带待办勾(带待办), 查额: 企业版() && !(await 不设配额开着()), 挡: await 回避的公海项目(me, 项目们) } } : undefined;
   // 一个事务分完、整批核持有上限（M-公海-18，11-10）：超了一个都不分；一起勾的项目行同一个事务、合起来核（11-11）
   // 恢复过的客户分配也计本月已分（E-666 七）：分配方式叫法、不设配额开着事务外读好（事务里读设置会等到超时）
   const 恢复计数 = 企业版() ? { way: await 分配方式叫法(0), 查额: !(await 不设配额开着()) } : undefined;
-  const r = await 公海客户出手([...new Set(ids)].filter((x) => !无效.has(x)), 给.id, me.id, "pool-assign", 带待办勾(带待办), undefined, 分项目, 要补潜客培育(企业版(), b.projectMode), undefined, 恢复计数);
+  const r = await 公海客户出手([...new Set(ids)].filter((x) => !无效.has(x) && !回避.has(x)), 给.id, me.id, "pool-assign", 带待办勾(带待办), undefined, 分项目, 要补潜客培育(企业版(), b.projectMode), undefined, 恢复计数);
   if (!r.ok) return { ok: false, error: r.超 };
+  // 回执：没权限 = 标了无效的 + 回避的；两样的话都走 无效说明（两个页面现成接在回执后面）
+  const 跳过回执 = async () => {
+    const 效 = await 无效回执(无效, ids, "分");
+    if (!回避.size) return { 没权限: 无效.size, ...效 };
+    return { 没权限: 无效.size + 回避.size, 无效: 无效.size + 回避.size, 回避: [...回避], 无效说明: [效.无效说明, 回避分客户话(回避.size)].filter(Boolean).join("；") };
+  };
   const { 到: 分到, 数: 带走, 记下: 带过来, 公海项目, 分项目结果 } = r.值;
   const 项目 = 分项目结果 ? { 领到: 分项目结果.分到, 没领到: 分项目结果.没分到, ...(分项目结果.整包.原.length ? { 整包: 分项目结果.整包 } : {}) } : undefined;
   await 记项目分配(me, 给, 分项目结果);
   if (!分到.length) {
     if (项目?.领到.length) 刷新(ids);
-    return { ok: true, updated: 0, unchanged: ids.length - 无效.size, 没权限: 无效.size, ...(await 无效回执(无效, ids, "分")), ...(项目 ? { 项目, 给谁: 给 } : {}) };
+    return { ok: true, updated: 0, unchanged: ids.length - 无效.size - 回避.size, ...(await 跳过回执()), ...(项目 ? { 项目, 给谁: 给 } : {}) };
   }
   if (公海项目.length) 带走.项目 = (带走.项目 ?? 0) + 公海项目.length;
   await recordAudit({
@@ -694,7 +704,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   });
   刷新(ids);
   await 公海分配通知(me, 给.id, "客户", 分到.map((x) => x.id), 公海项目.length);
-  return { ok: true, updated: 分到.length, unchanged: ids.length - 分到.length - 无效.size, 没权限: 无效.size, ...(await 无效回执(无效, ids, "分")), 带走, 原负责人: 分到, 带过来, 给谁: 给, 公海项目, ...(项目 ? { 项目 } : {}) };
+  return { ok: true, updated: 分到.length, unchanged: ids.length - 分到.length - 无效.size - 回避.size, ...(await 跳过回执()), 带走, 原负责人: 分到, 带过来, 给谁: 给, 公海项目, ...(项目 ? { 项目 } : {}) };
 }
 
 /** 一起分出去的项目行：事务提交了才记操作日志、发分配通知、告诉随客户换了负责人的同事（同 分配公海项目） */

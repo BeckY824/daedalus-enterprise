@@ -28,7 +28,7 @@ import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from
 export type 整包撤销 = { 原: 出公海原值[]; 带过来: 带走的; 公海项目: string[] };
 
 /** 分公海项目事务外先备好的：组织（市场转客户要认角色）、分配方式叫法、带不带待办（C-06） */
-export type 分项目上下文 = { org: 组织 | null; way: string; 带: boolean | undefined; /** 恢复过的客户整包出公海要不要查满额（不设配额没开 = true，事务外读好；E-666 七） */ 查额?: boolean; /** 冷却设置（调用方事务前读好；没传在事务里用 tx 读那一行，不走全局缓存） */ 冷却?: 冷却设置; /** 同一笔里客户行那一半用到的最后一个分配时刻（毫秒）：项目行从它往后排，不和客户行重 */ 上一刻?: number };
+export type 分项目上下文 = { org: 组织 | null; way: string; 带: boolean | undefined; /** 恢复过的客户整包出公海要不要查满额（不设配额没开 = true，事务外读好；E-666 七） */ 查额?: boolean; /** 冷却设置（调用方事务前读好；没传在事务里用 tx 读那一行，不走全局缓存） */ 冷却?: 冷却设置; /** 同一笔里客户行那一半用到的最后一个分配时刻（毫秒）：项目行从它往后排，不和客户行重 */ 上一刻?: number; /** 操作人要回避、不能分的项目：id → 原因（T-1063，pool-assign-avoid.ts） */ 挡?: Map<string, string> };
 
 export type 分项目们结果 = {
   分到: string[];
@@ -66,7 +66,7 @@ export async function 在事务里分公海项目们(
   for (const id of ids) {
     let 包: 整包出公海 | null = null;
     let 同事待分配: 同事待分配条[] = [];
-    const 原因 = await (async () => {
+    const 原因 = 上下文.挡?.get(id) ?? await (async () => {
       const p = await tx.project.findUnique({ where: { id }, select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true, pooledAt: true, customerId: true, assignMode: true } });
       if (!p) return "这个项目已经不在了";
       if (!p.pooledAt) return "已经被人领走了";
