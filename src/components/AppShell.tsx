@@ -23,7 +23,6 @@ import {
   SettingOutlined,
   DeploymentUnitOutlined,
   CalendarOutlined,
-  MenuOutlined,
   LogoutOutlined,
   DownOutlined,
   SwapOutlined,
@@ -67,6 +66,7 @@ import { 企业版根目录, 企业版亮项, 企业版页名, type 根目录图
 import { 切换视图Provider } from "@/components/ViewAsContext";
 import ViewAsPicker from "@/components/ViewAsPicker";
 import { 左栏收窄 } from "@/lib/rail-mini";
+import MobileNavDrawer from "@/components/MobileNavDrawer";
 import { ListMemory, useNavOwner, useRailHref } from "@/components/ListReturn";
 import { 设列表主人, 清列表记忆, 记左栏去 } from "@/lib/list-return";
 import { 清会话偏好 } from "@/lib/local-pref";
@@ -750,32 +750,27 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
         {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
         <Header className="m-top" style={{ display: "flex", alignItems: "center", padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: "var(--m-top-h)" }}>
-          <Dropdown
-            trigger={["click"]}
-            /* 手机没有悬停（PR-B 11-25）：菜单一打开就把要去的那几页一页一页整页取回来，只取电脑空闲预热那份名单里、菜单上真有的项
-               （菜单预热页：主组按 CRM_NAV_PREWARM 筛），不放开到菜单里的全部页——少即是多，省服务器；服务器吃不消时和电脑一起收。
-               客户、公海先取，每页隔 300ms；菜单一关、点了哪项，没发的就撤掉；名单外的项，手指按到哪一项才取哪一项 */
-            onOpenChange={(开) => {
+          {/* 手机没有悬停（PR-B 11-25）：菜单一打开就把要去的那几页一页一页整页取回来，只取电脑空闲预热那份名单里、菜单上真有的项
+              （菜单预热页：主组按 CRM_NAV_PREWARM 筛），不放开到菜单里的全部页——少即是多，省服务器；服务器吃不消时和电脑一起收。
+              客户、公海先取，每页隔 300ms；菜单一关、点了哪项，没发的就撤掉；名单外的项，手指按到哪一项才取哪一项。
+              点的那一项立刻算选中（同电脑左栏的 去向）：新页慢、人再打开菜单，亮的是刚点的那项，不是还没离开的那页 */}
+          <MobileNavDrawer
+            产品名={产品名}
+            亮项={亮项}
+            items={[...nav.map(({ key, icon, label }) => ({ key, icon, label, onTouchStart: desktop ? undefined : (e: React.TouchEvent) => 悬停预取.触(左栏地址(key), e) })), { key: "/settings", icon: <SettingOutlined />, label: "设置" }]}
+            开合={(开) => {
               菜单批.current();
               菜单批.current = 开 && !desktop ? 排预热(router, 菜单预热页, { 间隔: 菜单间隔, 解析: (k) => 左栏地址此刻.current(k, true) }) : () => {};
             }}
-            menu={{
-              /* 整行可点：label 里塞 <Link> 的话，点在图标或右边空白上只会把菜单关掉。onTouchStart 原样挂到那一行的 li 上 */
-              items: [...nav.map(({ key, icon, label }) => ({ key, icon, label, onTouchStart: desktop ? undefined : (e: React.TouchEvent) => 悬停预取.触(左栏地址(key), e) })), { key: "/settings", icon: <SettingOutlined />, label: "设置" }],
-              /* 点的那一项立刻算选中（同电脑左栏的 去向）：新页慢、人再打开菜单，亮的是刚点的那项，不是还没离开的那页 */
-              selectedKeys: [亮项],
-              onClick: ({ key }) => {
-                // 点了就要走了：菜单那一批还没发的不再发，别和真跳转挤
-                菜单批.current();
-                菜单批.current = () => {};
-                if (key !== selectedKey) set去向(key);
-                记左栏去(左栏地址(key), key);
-                跳.push(左栏地址(key));
-              },
+            点={(key) => {
+              // 点了就要走了：菜单那一批还没发的不再发，别和真跳转挤
+              菜单批.current();
+              菜单批.current = () => {};
+              if (key !== selectedKey) set去向(key);
+              记左栏去(左栏地址(key), key);
+              跳.push(左栏地址(key));
             }}
-          >
-            <Button type="text" icon={<MenuOutlined />} aria-label="打开导航菜单" />
-          </Dropdown>
+          />
           <Link href="/dashboard" aria-label={产品名} className="m-top-logo"><Logo size={20} /></Link>
           <span style={{ flex: 1 }} />
           {/* 手机上 AI 入口不悬浮：缩成顶栏里搜索左边那颗彩球（1216 总控定）；哪些页出、dock 开着时不出，判断同原来的浮标 */}

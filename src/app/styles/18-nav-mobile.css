@@ -260,3 +260,10 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
   :root:root .notice-list > li:has(.notice-more) .notice-item { padding-bottom: 0; }
   :root:root .notice-more { margin: 0; min-height: 36px; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; text-align: left; }
 }
+
+/* 手机主菜单抽屉（components/MobileNavDrawer.tsx，T-1095）：全高、从左滑出，每项 44，当前页浅蓝底深蓝字 */
+:root:root .m-nav .ant-drawer-body { padding: var(--s2) var(--s2) calc(var(--s4) + env(safe-area-inset-bottom)); }
+:root:root .m-nav .ant-menu { border-inline-end: 0; background: transparent; }
+:root:root .m-nav .ant-menu-item { height: var(--hit-touch); line-height: var(--hit-touch); margin: 0 0 var(--s1); width: 100%; border-radius: var(--r-ctl); }
+:root:root .m-nav .ant-menu-item-selected { background: var(--brand-bg); color: var(--brand-deep); font-weight: 600; }
+:root:root .m-nav .ant-drawer-close { min-width: var(--hit-touch); min-height: var(--hit-touch); }

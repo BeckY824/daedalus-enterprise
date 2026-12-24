@@ -1,3 +1,4 @@
+import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -95,4 +96,26 @@ it("真实Shell挂载和业务称谓切换向桌面菜单传递配置名，旧�
  await page.evaluate(()=>{Reflect.set(window,"desktopNav",{onGo:()=>()=>{}});Reflect.set(window,"__customer","学员");Reflect.get(window,"__render")()});
  await expect.poll(()=>page.locator(".rail").innerText()).toContain("学员");
  }finally{await page.close()}
+});
+
+it("T-1095 手机主菜单是左边的全高抽屉：每项 44 高、当前页高亮，Esc 和关闭钮收起后焦点回到菜单钮", async () => {
+  const page = await open("/channels", 390); const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.addStyleTag({ content: 读全局样式() });
+  const 钮 = page.getByRole("button", { name: "打开导航菜单" });
+  const 壳 = page.locator(".m-nav .ant-drawer-content-wrapper");
+  const 焦点在钮 = () => 钮.evaluate(e => e === document.activeElement);
+  for (const 收 of [() => page.keyboard.press("Escape"), () => page.locator(".m-nav .ant-drawer-close").click()]) {
+    await 钮.click();
+    await page.getByRole("menuitem", { name: "渠道" }).waitFor();
+    await expect.poll(() => 壳.evaluate(e => Math.round(e.getBoundingClientRect().left))).toBe(0);
+    expect(await 壳.evaluate(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height), Math.round(r.width)]; })).toEqual([0, 850, 280]);
+    const 高 = await page.locator(".m-nav .ant-menu-item").evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().height)));
+    expect(高.length).toBeGreaterThan(1); expect(new Set(高)).toEqual(new Set([44]));
+    expect(await page.locator(".m-nav .ant-menu-item-selected").innerText()).toContain("渠道");
+    await 收();
+    await expect.poll(焦点在钮).toBe(true);
+    await expect.poll(() => page.locator(".m-nav .ant-drawer-content-wrapper").isVisible()).toBe(false);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]); await page.close();
 });
