@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { App, Button, Select, Tag, Tooltip } from "antd";
@@ -24,6 +25,8 @@ const 时间文 = (iso: string) =>
   new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));
 
 export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
+  const 视图中 = useViewAs();
+  const 挑得了 = (r: 入站行) => !视图中 && r.能挑;
   const { message, modal } = App.useApp();
   const [忙, 开始] = useTransition();
   const [本地, 设本地] = useState(行们);
@@ -140,7 +143,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                     <Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.昵称 ? `${r.昵称}：` : ""}{r.总结首行 || (r.原因 ? `${r.原因}：` : "") + r.摘要}{r.文字条数 > 0 || r.附件数 > 0 ? `（${r.文字条数} 条文字 ${r.附件数} 个附件）` : ""}</span></Tooltip>
                   </td>
                   <td style={省略}>
-                    {r.能挑 ? (
+                    {挑得了(r) ? (
                       <Select
                         size="small"
                         showSearch
@@ -153,7 +156,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         options={[...new Map([...(r.候选 as { id: string; name: string; 编号?: string; 归属?: string }[]), ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: [c.name, c.编号, c.归属, c.id === r.上次选的 ? "上次选的" : ""].filter(Boolean).join(" · ") }))}
                       />
                     ) : null}
-                    {r.能挑 && 项目们[r.id] && 项目们[r.id].客户 === 选[r.id] ? (
+                    {挑得了(r) && 项目们[r.id] && 项目们[r.id].客户 === 选[r.id] ? (
                       <Select
                         size="small"
                         placeholder="选项目"
@@ -163,16 +166,18 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         options={项目们[r.id].项们.map((p) => ({ value: p.id, label: p.阶段 ? `${p.name} · ${p.阶段}` : p.name }))}
                       />
                     ) : null}
-                    {r.能挑 ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}
+                    {挑得了(r) ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}
                     {r.项目 ? <> / <Link href={`/projects/${r.项目.id}`}>{r.项目.name}<LinkPending /></Link></> : null}
                   </td>
                   <td><Tag>{入站状态名[r.状态 as 入站状态] ?? r.状态}</Tag></td>
                   <td>
+                    {视图中 ? null : <>
                     {能撤(r) ? <><Button size="small" danger disabled={忙} onClick={() => 撤(r.id)}>撤销</Button>{" "}</> : null}
-                    {r.能挑 ? <WhyOff why={!选[r.id] ? "先挑客户" : 项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id] && "先选项目"}><Button size="small" type="primary" disabled={忙 || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button></WhyOff> : null}{" "}
+                    {挑得了(r) ? <WhyOff why={!选[r.id] ? "先挑客户" : 项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id] && "先选项目"}><Button size="small" type="primary" disabled={忙 || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button></WhyOff> : null}{" "}
                     {r.能再总结 ? <><Button size="small" disabled={忙} onClick={() => 再总结(r.id)}>再总结一次</Button>{" "}</> : null}
                     <WhyOff why={r.状态 === "seen" ? "已经标过已看了" : r.状态 === "confirmed" && "已确认写入，不用再标"}><Button size="small" disabled={忙 || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button></WhyOff>{" "}
                     <WhyOff why={r.状态 === "confirmed" && "已确认写入，不能忽略"}><Button size="small" disabled={忙 || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button></WhyOff>
+                    </>}
                   </td>
                 </tr>
               ))}

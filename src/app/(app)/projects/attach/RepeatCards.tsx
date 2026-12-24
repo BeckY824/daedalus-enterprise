@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Grid, Select, Space, Table, Tag } from "antd";
@@ -19,6 +20,7 @@ const 断网 = { ok: false as const, error: "没办成，网络可能断了，�
  * 下面「二次新建待审」（同一号码 30 天内第二次新建：批准 / 拒绝）。没有内容整栏不出现。表格固定列宽、单元格省略号。
  */
 export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   // 窄屏（<768）操作列不 sticky：340px 的固定列在 375 手机上比容器还宽，会盖住客户 / 项目列；窄屏改随表格横向滚动
   const 宽屏 = !!Grid.useBreakpoint().md;
@@ -54,7 +56,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
     { title: "收到时间", dataIndex: "收到时间", width: 136, render: 时刻 },
     { title: "默认协同时间", dataIndex: "到期时间", width: 136, render: 时刻 },
     {
-      title: "", key: "op", width: 340, fixed: 固定右, render: (_, r) => (
+      title: "", key: "op", hidden: 视图中, width: 340, fixed: 固定右, render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4} wrap={false}>
             <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id} loading={忙 === r.id && 忙哪颗 === "自己"} onClick={() => void 跑(r.id, "自己", `已选：自己继续跟（${r.客户名}）`, () => 选待办(r.id))}>我自己继续跟</Button>
@@ -75,7 +77,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
     { title: "上次新建", dataIndex: "上次新建", width: 150, render: 时刻 },
     { title: "提交时间", dataIndex: "提交时间", width: 150, render: 时刻 },
     {
-      title: "", key: "op", width: 300, fixed: 固定右, render: (_, r) => (
+      title: "", key: "op", hidden: 视图中, width: 300, fixed: 固定右, render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4}>
             <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, null, null, () => 审二次新建申请(r.id, true))}>

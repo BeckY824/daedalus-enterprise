@@ -12,6 +12,7 @@
  * 10-30 交互改版：领取、分配都带 6 秒撤销（规则 B）；老板、主管行内「⋯」和批量里有「分配给同事」（11-15 P-界面-43 写全、走选人框），业务员没有；
  * 领取灰着时原因写在按钮下面（规则 A）；持有上限开着时页头写「我手上 N / 上限 M」；批量有没领到的，提示条能展开看每一条为什么
  */
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { 分页总数文案 } from "./pool-footer";
 import { AnimatePresence, motion } from "motion/react";
@@ -223,7 +224,7 @@ type 动手结果 =
   | { ok: false; error: string; 没领到: 没到[] }
   | { ok: true; 文案: string; 没领到: 没到[]; 撤销: () => Promise<做的结果>; 到行: string[]; 字: string; 限时?: boolean };
 
-export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
+function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
   const 晚 = useLateCounts(计数, 计数键);
   // 池组：四个池的数、被隐藏数；总组：总数、入池方式的数、号码不全、本线 / 别线（两组各自等 / 到 / 败，键没变的留旧数）
   const 总等 = 晚.总.态 === "等", 总败 = 晚.总.态 === "败";
@@ -1277,3 +1278,6 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     </>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(PoolView, { 只读: true, 能分配: false, 能标无效: false, 能恢复: false });

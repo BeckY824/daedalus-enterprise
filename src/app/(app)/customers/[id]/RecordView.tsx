@@ -7,7 +7,7 @@ import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
 import { useFollowHistory } from "./useFollowHistory";
 import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
-import { useViewAs } from "@/components/ViewAsContext";
+import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { CustomerResearchCard, CustomerResearchTag } from "./useCustomerResearch";
 import EntResearchCard from "./EntResearchCard";
 
@@ -193,7 +193,7 @@ type 客户头部框 = keyof typeof 客户头部框叫法;
 /** 只能看的格默认空：放模块里，免得每次渲染一个新数组让下面的格子跟着重渲 */
 const 无格: string[] = [];
 
-export default function RecordView({
+function RecordView({
   customer,
   sourceLead = null,
   contacts,
@@ -930,7 +930,7 @@ export default function RecordView({
    */
   /* 客户三态状态条（C10）：只在沉睡 / 待回收 / 暂缓回收中时服务端才给；三态关着、活跃时什么都不摆。
      有项目区时交给项目区摆（中栏宽、进程卡正上方），没有就照旧在客户名下面通栏 */
-  const 提醒条 = 三态条 ? <TriStateBar 条={三态条} customerId={customer.id} 开客户转让={能转让 && !转让灰 ? 开客户转让 : null} /> : null;
+  const 提醒条 = 三态条 && !视图中 ? <TriStateBar 条={三态条} customerId={customer.id} 开客户转让={能转让 && !转让灰 ? 开客户转让 : null} /> : null;
   // 「换客户」「并进另一个项目」的框在 合并口 里：没递 合并口（只读等）就不摆
   const 项目菜单项们 = (项目区 ? 当前项目菜单?.项们 ?? [] : []).filter((x) => (x.key !== "move" && x.key !== "merge" && x.key !== "xmerge") || !!合并口);
   const 点项目项 = (key: (typeof 项目菜单项们)[number]["key"]) => {
@@ -1018,7 +1018,7 @@ export default function RecordView({
       <span className="rec-hist-t">{fmtDateTime(r.at)}</span> {换负责人一句(r)}
       {/* 条线总管理：最近一次转让可撤的给「撤回」，不可撤的说原因（P-转-59 三）；其他角色 线撤 = null，什么都不摆 */}
       {i === 0 && 线撤 && r.kind === "assign" && (线撤.可撤
-        ? <LineWithdrawBox customerId={customer.id} />
+        ? !视图中 && <LineWithdrawBox customerId={customer.id} />
         : <Tooltip title={线撤.原因 || "—"}><div className="rec-hist-why">{线撤.原因 || "—"}</div></Tooltip>)}
     </div>
   ));
@@ -2430,3 +2430,6 @@ function FollowItem({ f, showOwner, index, onEdit, onDelete, 可改 = true, 可�
     </motion.div>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(RecordView, { 管理员只读: true, 存下一步: undefined });

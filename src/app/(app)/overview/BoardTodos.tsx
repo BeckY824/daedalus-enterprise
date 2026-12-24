@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { useLayoutEffect, useRef, useState, useTransition } from "react";
@@ -52,7 +53,7 @@ import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards
  * 右上角「看板 / 列表」切换（lay=list 回到上面那张表）；点逾期 / 今天 / 本周那几张卡照旧是筛过的表。
  * 看板下面是「回收提醒」：按节点一条，天数从组织规则读，条长 = 这一圈 3 天内要回公海的项目数。
  */
-export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = [], 只看自己, 看全员, 范围词, 只读 = false, 我id, 我是系统管理员 = false, 改不了的客户 = [], 我负责项目的客户 = [] }: {
+function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = [], 只看自己, 看全员, 范围词, 只读 = false, 我id, 我是系统管理员 = false, 改不了的客户 = [], 我负责项目的客户 = [] }: {
   /** 表格那份（列表时给） */
   数?: 复盘待办;
   /** 三列看板那份（全部待办、没选列表时给）；给了就摆看板、不摆表 */
@@ -543,3 +544,6 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
 
 /** 横滚的下限：勾 44 + 到期 132 + 负责人 96 + 状态 64 + 操作 84 + 内容、客户各留 140 */
 const 最窄 = 44 + 132 + 96 + 64 + 84 + 140 + 140;
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(BoardTodos, { 只读: true });

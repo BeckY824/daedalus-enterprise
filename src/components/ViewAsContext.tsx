@@ -1,13 +1,24 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import { createContext, createElement, useContext, type ComponentType } from "react";
 
 /**
- * 这一页是不是在切换视图（壳 AppShell 给值）：导出、上传、发飞书这些按钮据此禁用。
- * 真正的拒绝在服务端（lib/enterprise/view-as.ts 的 视图外部拦 那几个），这里只是让人别白点。没有壳的地方算没在切换。
+ * 这一页是不是在切换视图（壳 AppShell 给值）。看别人时页面上不摆点了没用的钮，全站只认这一个判断。
+ * 真正的拒绝在服务端（lib/enterprise/view-as.ts），这里只是让人别白点。没有壳的地方算没在切换。
  */
 const 切换视图Context = createContext(false);
 
 export const 切换视图Provider = 切换视图Context.Provider;
 
 export const useViewAs = () => useContext(切换视图Context);
+
+/**
+ * 页面组件套一层：看别人时把写能力的 props 换掉（多半就是只读管理员那几个旗），组件里不用每颗钮各判一遍。
+ * 没在切换时原样传，本人视角一个钮不少。新页面有写入钮而没走这里或 useViewAs，tests/view-as-write-guard.test.ts 会红。
+ */
+export function 看别人时收<P extends object>(组件: ComponentType<P>, 收: Partial<P> | ((props: P) => Partial<P>)) {
+  return function 看别人时收起(props: P) {
+    const 视图中 = useViewAs();
+    return createElement(组件, 视图中 ? { ...props, ...(typeof 收 === "function" ? 收(props) : 收) } : props);
+  };
+}

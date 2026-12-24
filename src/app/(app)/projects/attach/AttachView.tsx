@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { Alert, Button, Card, Modal, Skeleton, Table, Tag } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
@@ -26,6 +27,7 @@ const 省略 = { ellipsis: true } as const;
  * 下面接「重复咨询待补建」（UnbuiltCard，P-公海-15 后半）：不给看的人（销售等）整栏不出现
  */
 export default function AttachView({ 我的, 待补建 = { 管: null, 我交的: [] }, 重复咨询 = { 待办: [], 候选: [], 待审: [] }, 只读天数 = 90 }: { 我的: 我的挂靠[]; 待补建?: 待补建栏; 重复咨询?: 重复咨询栏; 只读天数?: number }) {
+  const 视图中 = useViewAs();
   const [卡, set卡] = useState<{ 开着: boolean; 卡: 客户只读卡 | null; 错: string | null }>({ 开着: false, 卡: null, 错: null });
 
   const 开卡 = async (id: string) => {
@@ -41,7 +43,7 @@ export default function AttachView({ 我的, 待补建 = { 管: null, 我交的:
     { title: "撞的", dataIndex: "撞的", width: 180, ...省略 },
     { title: "状态", dataIndex: "状态", width: 120, render: (v: 我的挂靠["状态"]) => <Tag color={v === "已批准" ? "green" : v === "没批准" || v === "已失效" || v === "已关闭" ? "default" : v === "客户已进公海" ? "orange" : "blue"}>{v}</Tag> },
     { title: "申请时间", dataIndex: "申请时间", width: 150, render: 时刻 },
-    { title: "", key: "op", width: 110, render: (_, r) => r.状态 === "已批准" && <Button size="small" onClick={() => void 开卡(r.id)}>打开只读卡</Button> },
+    { title: "", key: "op", width: 110, hidden: 视图中, render: (_, r) => r.状态 === "已批准" && <Button size="small" onClick={() => void 开卡(r.id)}>打开只读卡</Button> },
   ];
 
   return (

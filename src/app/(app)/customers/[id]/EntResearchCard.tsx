@@ -18,6 +18,7 @@
  * 结果是服务端跑完自动存的（EntCustomerResearch，lib/research/ent-store.ts），这里只读最新一行。
  * 谁能发起由页面算好传进来（能发起：能编辑这位客户的人，只读 / 只读管理员 / 切换视图都不行），服务端发起时再判一遍
  */
+import { useViewAs } from "@/components/ViewAsContext";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
@@ -75,6 +76,7 @@ export default function EntResearchCard({
   /** 能编辑这位客户（页面按 ent-store.ts 能发起客户背调 算的）：不能的只看历史，不摆发起按钮 */
   能发起: boolean;
 }) {
+  const 视图中 = useViewAs();
   const b = useBusiness();
   const { message } = App.useApp();
   const 拷 = useCopy();
@@ -197,7 +199,7 @@ export default function EntResearchCard({
       clearJob(键);
     }
   }, [背调关了, job, router, 键, message]);
-  const 能点 = 能发起 && !跑着 && !别人在跑;
+  const 能点 = !视图中 && 能发起 && !跑着 && !别人在跑;
   const 用完 = 框?.还剩 === 0;
 
   let 身: React.ReactNode;
@@ -258,7 +260,7 @@ export default function EntResearchCard({
         </div>
         <div className="ent-rs-acts">
           <Button size="small" type="primary" ghost onClick={() => set抽屉("报告")}>看完整报告</Button>
-          {能发起 && (
+          {!视图中 && 能发起 && (
             <Button size="small" disabled={!能点} onClick={(e) => void 开框(true, 客户公司 || 上次.公司 || "", e.currentTarget)}>重新背调</Button>
           )}
         </div>
@@ -277,7 +279,7 @@ export default function EntResearchCard({
         <div className="ent-rs-note">
           {能发起 ? `上网查这位${b.customer}的基本面、真实性、相关性和风险，几分钟出一份报告，存在这里。` : "还没有背调记录"}
         </div>
-        {能发起 && (
+        {!视图中 && 能发起 && (
           <Button size="small" type="primary" disabled={!能点} onClick={(e) => void 开框(false, 客户公司, e.currentTarget)}>开始背调</Button>
         )}
       </div>

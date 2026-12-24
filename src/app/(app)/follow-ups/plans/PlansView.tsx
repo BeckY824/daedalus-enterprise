@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { useListKeep } from "@/lib/list-keep";
 import { useBusinessTimeZone } from "@/lib/business-client";
@@ -150,7 +151,7 @@ const 待办成事项 = (t: Task): 事项 => ({
  * 点完成之后那一行**留在原地 600 毫秒**再消失（划掉、压暗）。
  * 立刻抽走的话，下面的行会跳上来顶替它的位置，眼睛得重新找一遍自己看到哪儿了。
  */
-export default function PlansView({
+function PlansView({
   plans,
   tasks,
   项目下一步: 项目头 = [], 项目轻, 项目下一步总数,
@@ -705,3 +706,6 @@ function 组块({
     </section>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(PlansView, { 只能看: true, 存下一步: undefined, 直接新建: false });

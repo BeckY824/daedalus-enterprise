@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { App, Button, Input, Modal, Popconfirm, Popover, Tag } from "antd";
@@ -26,7 +27,7 @@ import { 勾开票列表, 改开票金额, 导出核对表Action } from "./actio
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
 
 /** 财务开票列表（E-593 一；E-628 金额改成可开票金额）：只摆 客户、项目 / 订单、可开票金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
-export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显, 算式, 能导核对表 = false, 导入核对表 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean }; /** 服务端按设置写好的算式（财务管理开着才有；1217A-196），没有就按居间费 / 其他费用开关自己拼 */ 算式?: string; /** 「财务管理」开着才摆「导出核对表」（T-0575） */ 能导核对表?: boolean; /** 「导入核对表」整块（T-0611），能导入的人才有 */ 导入核对表?: ReactNode }) {
+function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显, 算式, 能导核对表 = false, 导入核对表 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean }; /** 服务端按设置写好的算式（财务管理开着才有；1217A-196），没有就按居间费 / 其他费用开关自己拼 */ 算式?: string; /** 「财务管理」开着才摆「导出核对表」（T-0575） */ 能导核对表?: boolean; /** 「导入核对表」整块（T-0611），能导入的人才有 */ 导入核对表?: ReactNode }) {
   // 去勾选（金额第二刀 D、F）：状态按已开票金额算、不给勾 / 取消；居间费 / 其他费用按开关摆（没传 = 都摆，和改前一样）
   const 居显 = 费用显?.居间费 ?? true;
   const 他显 = 费用显?.其他费用 ?? true;
@@ -180,7 +181,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         白底
         回来还原
         空库={总数 === 0 && !有筛}
-        列={列们}
+        列={视图中 ? 列们.filter((c) => c.key !== "act") : 列们}
         行={行}
         加载中={pending}
         空态={{ title: "还没有已成交的订单", hint: "有成交的订单后这里按开票状态列出，财务在这里勾已开票。" }}
@@ -219,3 +220,6 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
     </div>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(InvoicingView, { 能勾: false, 去勾选: false, 能导核对表: false, 导入核对表: undefined });

@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { 去掉汇总标 } from "@/lib/enterprise/stats-start-pure";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
@@ -121,7 +122,7 @@ function 待分配格({ r }: { r: 项目行 }) {
   return <Tag color="orange" title={`${r.ownerName} 建的，等总管理员、市场管理或销售管理分`}>待分配</Tag>;
 }
 
-export default function ProjectsView({
+function ProjectsView({
   新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 代判还有, 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
@@ -225,6 +226,7 @@ export default function ProjectsView({
    */
   每列?: Record<string, 看板卡片[]>;
 }) {
+  const 视图中 = useViewAs();
   /** 客户详情合并（11-12 第 2 批）：企业版看得到客户的，项目在客户详情的项目区里，直接去那儿停在这个项目的页签；客户看不到的照旧进项目详情 */
   const 项目地址 = (r: 看板卡片) => 项目行地址(r, 企业版);
   const router = useRouter();
@@ -487,7 +489,7 @@ export default function ProjectsView({
   const [右边还有, 滑一列, 横向溢出] = useKanbanMoreCols(看板框, 看法 === "看板" ? 显示列 : null, 还有列钮);
   // 看板拖动换进程（P-界面-45，原型 pr.drag / cu.board）：企业版进程列才有；规则全在服务端（board-drag.tsx）
   const 拖 = useBoardDrag({
-    看板: 显示列, 框: 看板框, 开: 企业版 && !新线索 && 看法 === "看板",
+    看板: 显示列, 框: 看板框, 开: !视图中 && 企业版 && !新线索 && 看法 === "看板",
     名of: (r) => r.name, 去补齐: (r) => 去页.push(项目地址(r)), 刷新: () => router.refresh(),
   });
   const 全部卡 = new Map<string, { 卡: 看板卡片; 列: string }>();
@@ -1138,3 +1140,6 @@ function 将收标({ 日 }: { 日: string }) {
   const { 短文字, 级别 } = 回公海文案(日);
   return <Tag color={级别 === "当天" || 级别 === "已过" ? "error" : "warning"} style={{ marginInlineEnd: 0, flexShrink: 0 }}>{短文字}</Tag>;
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(ProjectsView, { 能自动分配: false, 能分公海客户项目: false, 能新建: false, 能新建客户: false, 存下一步: undefined });

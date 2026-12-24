@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import ReceiveOffNotice from "@/components/ReceiveOffNotice";
 import CopyValue from "@/components/CopyValue";
 import AttachmentsPanel from "@/components/AttachmentsPanel";
@@ -61,7 +62,7 @@ type Row = {
   updatedAt: string;
 };
 
-export default function LeadsView({
+function LeadsView({
   rows,
   总数,
   users,
@@ -382,13 +383,13 @@ export default function LeadsView({
         extra={
           <Space>
             {线索分配开着 && <AssignedOutButton />}
-            <Button
+            {!视图中 && <Button
               type="primary"
               icon={<PlusOutlined />}
               onClick={新建}
             >
               新建线索
-            </Button>
+            </Button>}
           </Space>
         }
       />
@@ -405,13 +406,13 @@ export default function LeadsView({
         // 进详情再回来、刷新：勾选、横滚还原（29R 推广；筛选、页码在地址栏）
         回来还原
         空库={空库}
-        列={列表}
+        列={视图中 ? 列表.filter((c) => c.key !== "act") : 列表}
         行={rows}
         加载中={pending}
         空态={{
           title: "还没有线索",
           hint: `线索是还没确认要不要跟的人。确认要跟了就转成${b.customer}，之后的跟进、商机、${签约叫(b)}都在${b.customer}那边走。`,
-          primary: { label: "新建第一条线索", onClick: 新建 },
+          primary: 视图中 ? undefined : { label: "新建第一条线索", onClick: 新建 },
         }}
         批量={能自动分配 && !没开通自动 ? (选中, 清空, 选中行) => (
           <Button size="small" icon={<ThunderboltOutlined />} onClick={() => void 批量自动分(选中, 清空, 选中行)}>自动分配</Button>
@@ -548,3 +549,6 @@ export default function LeadsView({
     </>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(LeadsView, { 能自动分配: false });

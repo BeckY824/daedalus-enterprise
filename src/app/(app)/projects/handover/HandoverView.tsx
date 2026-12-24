@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { 没同线可选话, 批分两次交话, type 线名 } from "@/lib/enterprise/owner-same-line-core";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState } from "react";
@@ -36,6 +37,7 @@ export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Reco
  * 名字、客户名都可能很长：表格固定列宽、单元格省略号，1024 宽也不横向溢出
  */
 export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id, 人工 = null }: {
+  const 视图中 = useViewAs();
   /** 1212A-70c：服务端算好的对象线（键「c:客户id」「p:项目id」）和各线能接的人，下拉只列同线的人 */
   同线?: 同线料;
   /** 通知链接带来的 ?focus=<停用同事 id>：滚到那张卡并高亮（E-945 二） */
@@ -71,7 +73,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
         title="离职交接"
         subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人；接手人确认后才转过去`}
       />
-      <div className="wmod-stack">{下属.length > 0 && <OffboardReport 下属={下属} />}
+      <div className="wmod-stack">{!视图中 && 下属.length > 0 && <OffboardReport 下属={下属} />}
       {合计.客户数 > 0 && <div className="ho-summary" data-testid="handover-summary">{待交接说(合计)}</div>}
       {三态开 && <TriPending 人们={人们} />}
       {显示条 && (
@@ -94,7 +96,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
       {人们.length && !筛后.length ? (
         <Card className="wmod"><FilterEmpty 话="没有符合条件的离职成员" 重置={() => { set词(""); set成员(undefined); set页(1); }} /></Card>
       ) : 人们.length ? (
-        <>{本页.map((p) => <PersonCard key={p.id} p={p} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}</>
+        <>{本页.map((p) => <PersonCard key={p.id} p={p} 人工={视图中 ? null : 人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}</>
       ) : (
         <Card className="wmod"><EmptyBlock title="没有待交接的离职成员" hint="有人离职、名下还有没交走的，会列在这里" /></Card>
       )}
@@ -142,6 +144,7 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
 }
 
 function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false, 人工 = null }: { 人工?: 人工料 | null; 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
+  const 视图中 = useViewAs();
   const b = useBusiness();
   const router = useRouter();
   // 1212A-70c：候选只列和这一行 / 这一包同线的人
@@ -238,7 +241,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     return (
       <div className="ofb-wait">
         <Typography.Text type={t.久 ? "warning" : "secondary"} title={t.全} className="ofb-wait-t">{t.字}</Typography.Text>
-        {w.我能撤回 && (
+        {!视图中 && w.我能撤回 && (
           <>
             <Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙} onClick={() => { set新(undefined); set改(w); }}>改人</Button>
             {/* ls.ho.revoke：就地确认撤回，不弹框（P-界面-40 原地确认） */}
@@ -260,7 +263,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     title: "接手人",
     key: "to",
     width: 280,
-    render: (_: unknown, r: T) => r.交接中 ? 等着(r.交接中) : (
+    render: (_: unknown, r: T) => r.交接中 ? 等着(r.交接中) : 视图中 ? null : (
       <div style={{ display: "flex", gap: 8, minWidth: 0 }}>
         <PickTaker 候选={行候选(kind, r.id).人们} 无人话={行候选(kind, r.id).话} 不要={p.id} value={选了[`${kind}:${r.id}`]} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
         <WhyOff why={!p.交接中 && !选了[`${kind}:${r.id}`] && 选接手人话} placement="topRight" className="ls-ho-give-w"><Button className="ls-ho-give" disabled={p.交接中 || !选了[`${kind}:${r.id}`]} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id)}
@@ -392,7 +395,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
           TA 还有一笔离职交接在等接手人确认：先在{b.customer}页「交接中」里撤回，再在这里交。
         </Typography.Paragraph>
       ) : (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
+        {!视图中 && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
           <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
           <PickTaker 候选={整包候选.人们} 无人话={整包候选.话} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
           <WhyOff why={p.单条等确认 > 0 ? `还有 ${p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给` : !全部给 ? 选接手人话 : 筛着 && 筛出可交 === 0 && "筛出的里没有能交的"}><Button type="primary" disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button></WhyOff>
@@ -402,7 +405,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
             : 筛着
               ? (不动话 && <Typography.Text type="secondary" className="ls-ho-avg-p">{不动话}</Typography.Text>)
               : 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
-        </div>
+        </div>}
       )}
       {人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
       {p.客户.length > 0 && (

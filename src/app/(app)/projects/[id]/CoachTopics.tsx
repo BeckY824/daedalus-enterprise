@@ -7,6 +7,7 @@
  * 发起入口是「发起点评 ▾」→「写点评」（教练点评改版 PR1，11-21：客户页挪到右上角，独立项目页留在沟通卡头）。
  * 回复、发起一步完成（不弹确认）；关闭、删除在这一条下面长出确认条（同删沟通）。不是沟通记录：不碰下一步计划、三态。
  */
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Drawer, Dropdown, Grid, Input, Modal, Tag, type MenuProps } from "antd";
@@ -157,7 +158,7 @@ function NewTopicModal({ 数据, projectId, 关 }: { 数据: 项目主题们; pr
 }
 
 /** 沟通卡身最上面那一段：没有主题就什么都不画 */
-export default function CoachTopics({ 数据, projectId }: { 数据: 项目主题们 | null | undefined; projectId?: string }) {
+function CoachTopics({ 数据, projectId }: { 数据: 项目主题们 | null | undefined; projectId?: string }) {
   const [看关的, set看关的] = useState(false);
   // 录音草稿（录音点评 PR2，只有录的人自己的；开关关着没有 数据.录音）：钉在主题上面
   const 草稿 = 数据?.录音?.草稿们.length && projectId ? <CoachRecDrafts projectId={projectId} 项目名={数据.项目名} 草稿们={数据.录音.草稿们} 可提交={数据.录音.可录} 已暂停={!!数据.录音.已暂停} 数据={数据} /> : null;
@@ -275,3 +276,6 @@ function TopicItem({ t }: { t: 主题给界面 }) {
     </div>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(CoachTopics, ({ 数据 }) => ({ 数据: 数据 && { ...数据, 能发: false, 录音: undefined, 们: 数据.们.map((t) => ({ ...t, 能回: false, 能关: false, 能删: false })) } }));

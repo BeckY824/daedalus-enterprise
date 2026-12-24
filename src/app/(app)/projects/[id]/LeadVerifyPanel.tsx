@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { 线索退回后果 } from "@/lib/enterprise/release-cap-words";
 import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { useState } from "react";
@@ -46,7 +47,7 @@ function 痕说法(l: 线索验证["痕"][number]): string {
  * 项目创建人是销售（v.初判即终判）：负责人判有效、判无效都是最终结果，不交复核。
  * 四步：销售初判 → 市场复核 → 销售终验 → 总管理终判（界面上说成 负责人判定 → 管理员复核 → 负责人确认 → 管理员最终确认）；谁能做哪步服务端已经算好放在 v.我能
  */
-export default function LeadVerifyPanel({
+function LeadVerifyPanel({
   代,
   projectId,
   v,
@@ -390,3 +391,6 @@ export default function LeadVerifyPanel({
     </div>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(LeadVerifyPanel, ({ v }) => ({ v: { ...v, 我能: null, 能撤回: false }, 代判: undefined }));

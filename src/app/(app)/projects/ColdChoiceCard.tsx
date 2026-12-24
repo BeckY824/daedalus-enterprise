@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,7 +16,7 @@ import type { 三选一卡 } from "@/lib/enterprise/cold-choice";
  * 负责人本人三个按钮——结束项目（要选原因）、放回公海（直接进公海）、继续跟（显示还剩几次）；上级 / 别人只读看状态，不能代选（换人走项目转让）。
  * 文案不写天数档位（天数全走组织规则配置），只写这个项目已经几天没动静。
  */
-export default function ColdChoiceCard({ projectId, 卡, 原因选项 }: { projectId: string; 卡: 三选一卡; 原因选项: { 回收: string[]; 无效: string[] } }) {
+function ColdChoiceCard({ projectId, 卡, 原因选项 }: { projectId: string; 卡: 三选一卡; 原因选项: { 回收: string[]; 无效: string[] } }) {
   const router = useRouter();
   const [忙, 开始] = useTransition();
   const [原因, 设原因] = useState<string | null>(null);
@@ -56,3 +57,6 @@ export default function ColdChoiceCard({ projectId, 卡, 原因选项 }: { proje
     </div>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(ColdChoiceCard, ({ 卡 }) => ({ 卡: { ...卡, 能选: false } }));

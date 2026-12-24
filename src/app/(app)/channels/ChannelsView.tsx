@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { isFormValidationError, 跳到第一处 } from "@/lib/form-validation";
 
 import { useMe, 默认负责人 } from "@/lib/me-client";
@@ -159,7 +160,7 @@ function 时段字(期: 档, 时段: { createdFrom: string; createdTo?: string }
   return 时段.createdTo ? `${期} · ${时段.createdFrom} 至 ${时段.createdTo}` : `${期} · ${时段.createdFrom} 起`;
 }
 
-export default function ChannelsView({
+function ChannelsView({
   rows: 原行,
   users,
   属性选项 = [],
@@ -1065,3 +1066,6 @@ export default function ChannelsView({
     </></起算开Provider>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(ChannelsView, { 能录: false, 能管: false });

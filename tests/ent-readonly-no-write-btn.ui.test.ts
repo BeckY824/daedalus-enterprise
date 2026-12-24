@@ -27,9 +27,12 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
     import ContactsView from '@/app/(app)/contacts/ContactsView';
+    import {切换视图Provider} from '@/components/ViewAsContext';
     const 壳 = (x) => <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}>{x}</BusinessProvider></App></ConfigProvider>;
     window.__plans = (只能看, 嵌入, 新建挡话) => createRoot(document.getElementById('root')).render(壳(
       <PlansView 新建挡话={新建挡话} meId="me" 公海事项锁={true} 只能看={只能看} 嵌入={嵌入} 全员={true} 预选客户={null} 直接新建={false} plans={[]} tasks={[]} done={[]} 项目下一步={[]} 进不了的客户={[]} 改不了的客户={[]} />));
+    window.__看别人 = () => createRoot(document.getElementById('root')).render(壳(
+      <切换视图Provider value={true}><PlansView meId="me" 公海事项锁={true} 全员={true} 预选客户={null} 直接新建={false} plans={[]} tasks={[]} done={[]} 项目下一步={[]} 进不了的客户={[]} 改不了的客户={[]} /><ContactsView rows={[]} 总数={0} keyword="" 学员们={[]} 有客户={true} users={[]} /></切换视图Provider>));
     window.__contacts = (只能看) => createRoot(document.getElementById('root')).render(壳(
       <ContactsView rows={[]} 总数={0} keyword="" 学员们={[]} 有客户={true} 只能看={只能看} users={[{id:'a',name:'甲'}]} />));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
@@ -37,7 +40,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(画: "__plans" | "__contacts", ...参: unknown[]): Promise<{ page: Page; errors: string[] }> {
+async function 开(画: "__plans" | "__contacts" | "__看别人", ...参: unknown[]): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 390, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
@@ -89,4 +92,10 @@ it("联系人页：只读不摆「添加联系人」「添加第一位联系人�
   expect(await 有字钮(写.page, "添加联系人")).toBe(1);
   expect(await 有字钮(写.page, "添加第一位联系人")).toBe(1);
   expect(写.errors).toEqual([]); await 写.page.close();
+});
+
+it("看别人视角（T-1059）：页面没传只能看，计划页、联系人页也不摆新建和添加；本人视角照旧摆（上面两条）", async () => {
+  const 看 = await 开("__看别人");
+  for (const 字 of ["新建计划", "排第一条计划", "添加联系人", "添加第一位联系人"]) expect(await 有字钮(看.page, 字), 字).toBe(0);
+  expect(看.errors).toEqual([]); await 看.page.close();
 });
