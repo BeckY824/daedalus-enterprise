@@ -639,7 +639,7 @@ export default function EnterpriseImportReport({
                   <div>
                     <Typography.Text type="secondary">暂不分配的不进自动分配；已有的客户、项目不改业务线</Typography.Text>
                   </div>
-                  {线 === "外贸" && !!报告.外贸缺号 && <Typography.Text type="warning">有 {报告.外贸缺号} 条只有 WhatsApp 用户名、没有手机号，选外贸不会导入，原因逐行写在报告里</Typography.Text>}
+                  {线 === "外贸" && !!报告.外贸缺号 && <Typography.Text type="warning">有 {报告.外贸缺号} 条没有能用的手机号（只有 WhatsApp 用户名，或号码认不出），选外贸不会导入，原因逐行写在报告里</Typography.Text>}
                 </li>
               )}
               <li>

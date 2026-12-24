@@ -12,6 +12,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批 } from "@/lib/enterprise-import/revert";
+import * as 占用 from "@/lib/enterprise-import/wa-taken";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
 
@@ -114,5 +115,68 @@ describe("外贸只有用户名的行不导入", () => {
     expect(await 号们("示例甲")).toEqual(["13900000101"]);
     await 导("外贸", 表([["C1", "示例甲", "13900000101", "+44 7700 900123", "", "", "新备注"]]));
     expect(await 号们("示例甲")).toEqual(["+447700900123", "13900000101"]);
+  });
+});
+
+describe("审后修（T-0982）", () => {
+  it("必改 1：占位内容当空格，外贸照导；号码认不出的说改对再导，没写「只有用户名」", async () => {
+    const 占位们 = ["-", "无", "N/A", "同上", "微信同号"];
+    const { 批次Id, 报告, r } = await 导("外贸", 表([...占位们.map((v, i) => [`C${i}`, `示例${i}`, "", v, "", "", ""]), ["C8", "示例八", "", "4.47700900123E+11", "", "", ""]]));
+    expect(r).toMatchObject({ 新建: 5, 失败: 1 });
+    expect(报告.外贸缺号).toBe(1);
+    const 原因们 = await 没写(批次Id);
+    expect(原因们).toMatchObject([{ 行号: 7, 原因: expect.stringContaining("WhatsApp 里的号码认不出，请改对再导") }]);
+    expect(原因们[0].原因).not.toContain("用户名");
+    expect(报告.问题.some((q) => q.行号 === 7 && q.说明.includes("选外贸这一条就不导"))).toBe(true);
+  });
+
+  it("必改 1：内贸照导，认不出的号进备注待核对", async () => {
+    await 导("内贸", 表([["C1", "示例甲", "", "1390000010", "", "", ""]]));
+    expect((await prisma.customer.findFirstOrThrow({ where: { name: "示例甲" } })).remark).toContain("WhatsApp（待核对）：1390000010");
+    expect(await 号们("示例甲")).toEqual([]);
+  });
+
+  it("必改 2、3：尾巴 .0 不并进号里；空格隔开的两个号都留", async () => {
+    await 导("外贸", 表([["C1", "示例甲", "", "447700900123.0", "", "", ""], ["C2", "示例乙", "", "13900000111 13900000112", "", "", ""]]));
+    expect(await 号们("示例甲")).toEqual(["+447700900123"]);
+    expect(await 号们("示例乙")).toEqual(["13900000111", "13900000112"]);
+  });
+
+  it.each([
+    ["收尾落好的联系人号", false],
+    ["别的批次还没收尾的待补号", true],
+  ])("必改 4：试跑之后别人先占了 WhatsApp 那个号（%s），写入时整条不导", async (_, 只留待补) => {
+    const 甲 = await 跑(表([["C1", "示例甲", "13900000101", "+44 7700 900123", "", "", ""], ["C3", "示例丙", "13900000103", "+44 7700 900125", "", "", ""]]));
+    await 定这批业务线(甲.批次Id, "外贸");
+    const 乙 = await 导("外贸", 表([["C2", "示例乙", "", "+44 7700 900123", "", "", ""]]));
+    if (只留待补) {
+      const 客 = await prisma.customer.findFirstOrThrow({ where: { name: "示例乙" } });
+      await prisma.contactMethod.deleteMany({});
+      await prisma.contact.deleteMany({});
+      await prisma.entImportRow.create({ data: { batchId: 乙.批次Id, entity: "contact-number", kind: "pending", externalId: 客.id, targetId: "447700900123", written: "{}" } });
+    }
+    expect(await 写一批(甲.批次Id, 我)).toMatchObject({ 新建: 1, 跳过: 1 });
+    expect((await prisma.customer.findMany()).map((c) => c.name).sort()).toEqual(["示例乙", "示例丙"].sort());
+  });
+
+  it("必改 4：更新已有客户时，WhatsApp 的号是别家的不加到这家，写明；别的格照写", async () => {
+    await 导("外贸", 表([["C1", "示例甲", "13900000101", "", "", "", "旧备注"], ["C2", "示例乙", "", "+44 7700 900123", "", "", ""]]));
+    const { 批次Id, r } = await 导("外贸", 表([["C1", "示例甲", "13900000101", "+44 7700 900123", "", "", "新备注"]]));
+    expect(r).toMatchObject({ 更新: 1 });
+    expect(await 号们("示例甲")).toEqual(["13900000101"]);
+    expect((await prisma.customer.findFirstOrThrow({ where: { name: "示例甲" } })).remark).toBe("新备注");
+    expect(await 没写(批次Id)).toMatchObject([{ 行号: 2, 原因: expect.stringContaining("别的客户") }]);
+  });
+
+  it("必改 4：查占用按段一次查，不随行数涨", async () => {
+    const 数 = async (n: number) => {
+      const 查 = vi.spyOn(占用, "另号占用");
+      const { r } = await 导("外贸", 表(Array.from({ length: n }, (_, i) => [`N${n}-${i}`, `示例${n}-${i}`, `139${n}000${String(i).padStart(3, "0")}`, `+44 7700 9${n}${String(i).padStart(3, "0")}`, "", "", ""])));
+      expect(r).toMatchObject({ 新建: n });
+      const 次 = 查.mock.calls.length;
+      查.mockRestore();
+      return 次;
+    };
+    expect(await 数(12)).toBe(await 数(20));
   });
 });

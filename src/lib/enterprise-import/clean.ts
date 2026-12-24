@@ -40,7 +40,7 @@ import { parseDateInput } from "../date-input";
 import { 认日期 } from "../import/plan";
 import { 去联系人名渠道词, 原名备注 } from "./contact-name";
 import { 企业版 } from "../enterprise/switch";
-import { 认WA格, 是WA列, 外贸缺号话 } from "./wa-phone";
+import { 认WA格, 是WA列, 外贸缺号话, 号认不出话 } from "./wa-phone";
 import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone";
 import { 是占位号 } from "../placeholder-phone";
 import { 无负责人占位名 } from "../pool";
@@ -397,9 +397,10 @@ type 号 = { phone: string; email?: string; wechat?: string; whatsapp?: string; 
 export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本地索引 = 空索引()): 清洗结果 {
   const 问题们: 问题[] = [];
   const 出问题 = (r: 原始记录, 级别: 问题["级别"], 类别: 问题["类别"], 说明: string) => 问题们.push({ 级别, 类别, 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处, 说明 });
-  /** 企业版：WhatsApp 列的号码按手机号导（T-0982）；见用户名 = 这一行出现过 WhatsApp 用户名 */
+  /** 企业版：WhatsApp 列的号码按手机号导（T-0982）；见用户名 = 这一行出现过 WhatsApp 用户名；见坏号 = 出现过认不出的号 */
   const 转手机 = 企业版();
-  let 见用户名 = false;
+  let 见用户名 = false, 见坏号 = false;
+  const 缺号 = (): Partial<待写> => (见坏号 || 见用户名 ? { 外贸缺号: 见坏号 ? "认不出" : "用户名" } : {});
   const 去账号名 = (r: 原始记录, v: string | undefined) => { const 拆 = v ? 拆出账号名(v) : null; if (拆) 见用户名 = true; if (拆) 出问题(r, "提醒", "格式不对", `「${拆.名们.join("、")}」没写进去：${要手机号话}`); return 拆 ? 拆.余 || undefined : v; }; // 同格的手机号留着（用户 12-23）
   const 是用户名 = (r: 原始记录, v: string): boolean => 是用户名值(v) && (见用户名 = true, 出问题(r, "提醒", "格式不对", `「${v.trim()}」没写进去：${要手机号话}`), true);
   /** 1215A-06：这一行的负责人此刻不接收（手动暂停 / 禁止、回收满、本人关接收）→ 记「跳过」并返回 true，调用方整条不导 */
@@ -603,17 +604,21 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     return { phone: "", 另: [] };
   };
 
-  /** WhatsApp 格：认得出的号当手机号；认不出的算用户名，不写（带 5 位以上数字的原文进备注待核对，不丢） */
+  /** WhatsApp 格：认得出的号当手机号；用户名不写；认不出但带 5 位以上数字的原文进备注待核对、别的说明文字进备注；占位内容当空格 */
   const 收WA = (r: 原始记录, v: string | undefined, 附加: string[]): string[] => {
     if (!v) return [];
-    const { 号们, 认不出 } = 认WA格(v);
-    for (const x of 认不出) {
+    const { 号们, 待核, 用户名, 说明 } = 认WA格(v);
+    for (const x of 待核) {
       if (丢占位(r, x, "WhatsApp")) continue;
-      见用户名 = true;
-      const 待核 = x.replace(/\D/g, "").length >= 5;
-      if (待核) 附加.push(`WhatsApp（待核对）：${x}`);
-      出问题(r, "提醒", "格式不对", 待核 ? `WhatsApp「${x}」认不出是手机号，没当号码，原样放进了备注待核对` : `「${x}」没写进去：${要手机号话}`);
+      见坏号 = true;
+      附加.push(`WhatsApp（待核对）：${x}`);
+      出问题(r, "提醒", "格式不对", `「${x}」：${号认不出话}；照这样导入的话不当号码，原文放进备注待核对`);
     }
+    for (const x of 用户名) {
+      见用户名 = true;
+      出问题(r, "提醒", "格式不对", `「${x}」没写进去：${要手机号话}`);
+    }
+    附加.push(...说明.map((x) => `WhatsApp：${x}`));
     return 号们;
   };
   /** 没对上字段的 WhatsApp 列（「WhatsApp 号码」、联系人 / 线索表里的）：原来原样进备注，企业版按手机号认 */
@@ -1050,7 +1055,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
       const s = 拆(r, 列);
       if (缺必填(r, s)) continue;
       const 附加 = [...s.附加];
-      见用户名 = false;
+      见用户名 = 见坏号 = false;
       const 对照 = 本地.引用.get(`${e}|${r.外部ID}`);
       const 目标: 待写["目标"] = 对照 ? { 本地ID: 对照, 方式: "对照" } : undefined;
 
@@ -1201,7 +1206,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         if (!全称 && !目标) {
           出问题(r, "提醒", "没有全称", `没有客户全称，照常导入（不补名）；这家的联系人、${m.项目 ? "项目" : "商机"}、跟进只能按「所属客户 ID」挂，按客户名称挂不上`);
         }
-        const w = 收(r, 值, { 目标, 创建人: 创建人(s.值.creator), ...附号, ...(转手机 && !目标 && 见用户名 && !phone ? { 只有用户名: true } : {}) });
+        const w = 收(r, 值, { 目标, 创建人: 创建人(s.值.creator), ...附号, ...(转手机 && !目标 && !phone ? 缺号() : {}) });
         记同号(w);
         批客户.set(r.外部ID, w);
         记号键(r.外部ID);
@@ -1234,7 +1239,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
             ownerId: 线索属主,
             remark: 拼备注(s.值.remark, ...附加),
           },
-          { 目标, ...(转手机 && !目标 && 见用户名 && !号.phone && !号.wechat ? { 只有用户名: true } : {}) },
+          { 目标, ...(转手机 && !目标 && !号.phone && !号.wechat ? 缺号() : {}) },
         );
         continue;
       }
@@ -1416,13 +1421,13 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
       );
     }
   }
-  // 只有用户名的：并进来的那条、另一张联系人表补上了号，或有微信 / 邮箱的，照旧导；剩下的逐行写明（业务线正式导入前才选，没选时说清选哪条会怎样）
+  // 只有用户名、或号认不出的：并进来的那条、另一张联系人表补上了号，或有微信 / 邮箱的，照旧导；剩下的逐行写明（业务线正式导入前才选，没选时说清选哪条会怎样）
   const 有号的客户 = new Set(待写们.flatMap((w) => (w.实体 === "contact" && w.值.phone && w.父客户 && "外部ID" in w.父客户 ? [w.父客户.外部ID] : [])));
   for (const w of 待写们) {
-    if (!w.只有用户名) continue;
-    if (w.值.phone || w.值.wechat || w.值.email || (w.实体 === "customer" && 有号的客户.has(w.外部ID))) delete w.只有用户名;
+    if (!w.外贸缺号) continue;
+    if (w.值.phone || w.值.wechat || w.值.email || (w.实体 === "customer" && 有号的客户.has(w.外部ID))) delete w.外贸缺号;
     else if (!m.业务线 || m.业务线 === "外贸")
-      问题们.push({ 级别: "提醒", 类别: "外贸缺手机号", 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 说明: `${外贸缺号话}${m.业务线 ? "，这一条不导" : "：这批选外贸这一条就不导；选内贸或暂不分配照旧导入，由销售补号"}` });
+      问题们.push({ 级别: "提醒", 类别: "外贸缺手机号", 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 说明: `${外贸缺号话[w.外贸缺号]}${m.业务线 ? "，这一条不导" : "：这批选外贸这一条就不导；选内贸或暂不分配照旧导入，由销售补号"}` });
   }
   return { 待写: 待写们, 问题: 问题们 };
 }
