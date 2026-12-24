@@ -385,3 +385,66 @@ describe("我待跟的（E-1615 / E-1618）", () => {
     expect(挑下一位(队, 队[2], 还要, [队[0], 队[2]])).toEqual({ 下: null, 漏: 0 });
   });
 });
+
+describe("接力（due-next）：记不了沟通的跳过、拿不到别人的", () => {
+  const 排 = (customerId: string, owner: 人) =>
+    prisma.followPlan.create({ data: { subject: "回访", plannedAt: new Date(Date.now() - 24 * 3600_000), customerId, ownerId: owner.id } });
+  const 请求 = (href?: string) => 下一位路由(new NextRequest(`http://x/api/customers/due-next${href ? `?href=${encodeURIComponent(href)}` : ""}`));
+  /** 两条路都要：带列表地址（排队）和不带（现在还到期的） */
+  const 取两路 = async (谁: 人) => {
+    mocks.user = { ...谁 };
+    忘掉企业版范围();
+    return 以谁的身份(谁.id, async () => {
+      const 出: string[][] = [];
+      for (const href of ["/customers?scope=due", undefined]) 出.push(((await (await 请求(href)).json()) as { ids: string[] }).ids.sort());
+      return 出;
+    });
+  };
+
+  it("只能看、不能记沟通的跳过（公海没可记项目、虚线下属没进组）；进了组能记的照接；名单里都还在", async () => {
+    const 下属 = await 造人("xs", "sales");
+    await prisma.entMember.update({ where: { userId: 下属.id }, data: { dottedManagerId: 甲.id } }); // 虚线上级：只能看
+    const [自己的, 公海, 只看, 进组] = [await 建客户(甲), await 建客户(甲), await 建客户(下属), await 建客户(下属)];
+    await prisma.customerPool.create({ data: { customerId: 公海.id, reason: "手动" } });
+    await 挂项目(进组.id, 下属, { 人: 甲, 状态: "JOINED" });
+    for (const c of [自己的, 公海, 只看, 进组]) await 排(c.id, 甲);
+    const 应 = [自己的.id, 进组.id].sort();
+    expect(await 取两路(甲)).toEqual([应, 应]);
+    expect((await 打开(甲, { scope: "due" })).total).toBe(4);
+  });
+
+  it("别人名下：只给本人的事，别人的计划和客户一位都不给", async () => {
+    const 别人的 = await 建客户(乙);
+    await 排(别人的.id, 乙);
+    expect(await 取两路(甲)).toEqual([[], []]);
+  });
+
+  it("别线公海：公海按业务线开着时，别线公海客户两路都不给", async () => {
+    const 公海 = await 建客户(乙);
+    await prisma.customerPool.create({ data: { customerId: 公海.id, reason: "手动" } });
+    await 排(公海.id, 甲);
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { line: "内贸" } });
+    await prisma.entMember.update({ where: { userId: 乙.id }, data: { line: "外贸" } });
+    await prisma.customer.update({ where: { id: 公海.id }, data: { bizLine: "外贸" } });
+    await setSetting(公海按线开关key, true);
+    invalidateSettingsCache();
+    expect(await 取两路(甲)).toEqual([[], []]);
+  });
+
+  it("没登录：401，不回任何 id", async () => {
+    await 排((await 建客户(甲)).id, 甲);
+    mocks.user = null as never;
+    for (const href of ["/customers?scope=due", undefined]) {
+      const r = await 请求(href);
+      expect(r.status).toBe(401);
+      expect(await r.json()).not.toHaveProperty("ids");
+    }
+  });
+
+  it("岗位账号（管理员，只能看）：自己名下到期的、别人的都不进接力", async () => {
+    const 管 = await 造人("gl", "admin");
+    await 排((await 建客户(管)).id, 管);
+    await 排((await 建客户(甲)).id, 甲);
+    expect(await 取两路(管)).toEqual([[], []]);
+  });
+});

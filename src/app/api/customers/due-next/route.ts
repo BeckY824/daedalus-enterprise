@@ -1,13 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { 待跟客户ids } from "@/lib/enterprise/customer-due";
+import { prisma } from "@/lib/prisma";
+import { 记得了沟通的 } from "@/lib/enterprise/customer-due";
+import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 查询串of, 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * 「填完一位，接着填下一位」（T-1073）。只给本人的 id：
+ * 「填完一位，接着填下一位」（T-1073）。只给本人的、记得了沟通的 id：
  *   GET ?href=「我待跟的」列表地址 → { ids }：这张列表的全部客户，照列表当前排序、跨页
  *   GET（不带 href）→ { ids }：现在还到期的客户（customer-due.ts）
  */
@@ -16,7 +18,10 @@ export async function GET(req: NextRequest) {
   if (!me) return NextResponse.json({ error: "未登录" }, { status: 401 });
   const 回 = (ids: string[]) => NextResponse.json({ ids }, { headers: { "Cache-Control": "no-store" } });
   const href = req.nextUrl.searchParams.get("href");
-  if (href === null) return 回(await 待跟客户ids(me.id));
+  if (href === null) {
+    const 行 = await prisma.customer.findMany({ where: await 客户筛选条件({ scope: "due" }), select: { id: true } });
+    return 回(await 记得了沟通的(me, 行.map((c) => c.id)));
+  }
   const raw = 查询串of(href);
   if (href.length > 4000 || href.split("?")[0] !== "/customers" || raw.scope !== "due") return 回([]);
   const 取页 = await 客户列表取页({ ...raw, pageSize: "100" });
@@ -25,6 +30,6 @@ export async function GET(req: NextRequest) {
   for (let p = 1; ; p++) {
     const 页 = await 取页(p);
     ids.push(...页.ids);
-    if (!页.还有下页) return 回(ids);
+    if (!页.还有下页) return 回(await 记得了沟通的(me, ids));
   }
 }
