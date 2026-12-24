@@ -99,7 +99,7 @@ function ReviewAlertRow({ 分布, 预警, 将回公海, 不跟批次 = false }: 
       <section className="btodo-list rkpi-blk" aria-label="卡点">
         <div className="btodo-head">
           <span className="rkpi-head-l">
-            <b className="section-title">卡点<span className="card-count">（{分布.总数}）</span></b>
+            <b className="section-title">卡点<span className="card-count">（{千分(分布.总数)}）</span></b>
             {不跟批次 && <span className="muted rkpi-cap">{不跟批次话}</span>}
           </span>
           <Link href="/overview?tab=block" className="link-strong nowrap rkpi-blk-go">去卡点页签 ›</Link>
@@ -108,7 +108,7 @@ function ReviewAlertRow({ 分布, 预警, 将回公海, 不跟批次 = false }: 
           <p className="btodo-recycle-off">没有未解决的卡点</p>
         ) : (
           <p className="rkpi-blk-sum">
-            未解决卡点 <b>{分布.总数}</b> 条{前三.length > 0 && <> · 原因前{前三.length === 3 ? "三" : ` ${前三.length}`}：{前三.map((x) => `${x.主体} ${x.数}`).join("、")}</>}
+            未解决卡点 <b>{千分(分布.总数)}</b> 条{前三.length > 0 && <> · 原因前{前三.length === 3 ? "三" : ` ${前三.length}`}：{前三.map((x) => `${x.主体} ${千分(x.数)}`).join("、")}</>}
           </p>
         )}
       </section>
@@ -118,7 +118,7 @@ function ReviewAlertRow({ 分布, 预警, 将回公海, 不跟批次 = false }: 
             <b className="section-title">超时预警</b>
             {不跟批次 && <span className="muted rkpi-cap">{不跟批次话}</span>}
           </span>
-          {!!将回公海 && <Link href="/projects?f=due-soon" className="link-strong">看全部 {将回公海} 个 ›</Link>}
+          {!!将回公海 && <Link href="/projects?f=due-soon" className="link-strong">看全部 {千分(将回公海)} 个 ›</Link>}
         </div>
         {将回公海 === null ? (
           // 规则没开：一条轻条（标签 + 一句话），不占一整块
@@ -163,7 +163,7 @@ export function 客户分布排({ 分布, 不跟批次 = false }: { 分布: 客�
       <section className="btodo-list" aria-label="客户分布·按国家">
         <div className="btodo-head">
           <b className="section-title">客户分布 · 按国家</b>
-          <span className="muted rkpi-cap">共 {分布.总数} 个客户，按负责人算，不含公海和回收站{不跟批次 && `，${不跟批次话}`}</span>
+          <span className="muted rkpi-cap">共 {千分(分布.总数)} 个客户，按负责人算，不含公海和回收站{不跟批次 && `，${不跟批次话}`}</span>
         </div>
         {分布.总数 === 0 ? 空 : <CountryMapAndRank 分布={分布} />}
       </section>
@@ -186,7 +186,7 @@ function CountryMapAndRank({ 分布 }: { 分布: 客户分布 }) {
       {!地图坏 && <CustomerWorldMap 全部国家={分布.全部国家} 出错={() => set地图坏(true)} />}
       <div className="cmap-rank">
         {分布.按国家.length > 0 && <分布横条 们={分布.按国家} 单位="个" 最多={Infinity} 总={分布.总数} />}
-        {分布.未填国家 > 0 && <p className="muted cmap-unset">未填国家 {分布.未填国家} 个</p>}
+        {分布.未填国家 > 0 && <p className="muted cmap-unset">未填国家 {千分(分布.未填国家)} 个</p>}
       </div>
     </div>
   );
@@ -200,11 +200,11 @@ export function 分布横条({ 们, 单位, 最多 = 8, 总, 显占比 = false }
   return (
     <ul className="btodo-rc">
       {前.map((x, i) => (
-        <Tooltip key={`${i}-${x.名}`} title={`${x.名}：${x.数} ${单位}${总 ? ` · ${占比字(x.数, 总)}` : ""}`} placement="topLeft" mouseEnterDelay={0.2}>
+        <Tooltip key={`${i}-${x.名}`} title={`${x.名}：${千分(x.数)} ${单位}${总 ? ` · ${占比字(x.数, 总)}` : ""}`} placement="topLeft" mouseEnterDelay={0.2}>
           <li className={`btodo-rc-row${显占比 ? " has-pct" : ""}`} tabIndex={0}>
             <span className="btodo-rc-k">{x.名}</span>
             <span className="btodo-rc-bar" aria-hidden>{x.数 > 0 && <i style={{ width: `${(x.数 / 顶) * 100}%` }} />}</span>
-            <b className="btodo-rc-v">{x.数}</b>
+            <b className="btodo-rc-v">{千分(x.数)}</b>
             {显占比 && 总 ? <span className="btodo-rc-p">{占比字(x.数, 总)}</span> : null}
           </li>
         </Tooltip>

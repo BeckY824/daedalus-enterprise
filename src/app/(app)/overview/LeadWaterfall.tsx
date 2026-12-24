@@ -8,7 +8,7 @@ import EmptyState from "@/components/EmptyState";
 import { palette, categorical } from "@/lib/palette";
 import type { 线索节点格 } from "./project-stats";
 import { 后售培育名 } from "@/lib/project/stage-dict";
-import { 瀑布图例行高, 瀑布网格顶, 瀑布最小柱 } from "./data-fmt";
+import { 瀑布图例行高, 瀑布网格顶, 瀑布最小柱, 千分 } from "./data-fmt";
 
 /**
  * 复盘页 · 线索瀑布（P15；10-29 定稿：横向瀑布要看得出每个节点流出去多少）：和左边的漏斗并排。
@@ -71,16 +71,16 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
         axisPointer: { type: "shadow" },
         formatter: (ps: { dataIndex: number }[]) => {
           const i = ps[0]?.dataIndex ?? 0;
-          if (i >= 节点.length) return `${名[i]}<br/>${末[i]} 个`;
+          if (i >= 节点.length) return `${名[i]}<br/>${千分(末[i])} 个`;
           const n = 节点[i];
-          const 行 = 段们.filter((d) => d.键 === "count" || 段数(n, d.键) > 0).map((d) => `${d.名} ${段数(n, d.键)} 个`);
+          const 行 = 段们.filter((d) => d.键 === "count" || 段数(n, d.键) > 0).map((d) => `${d.名} ${千分(段数(n, d.键))} 个`);
           const 注 = n.node === 后售培育名 ? `${后售悬停字}<br/>` : "";
-          return `${名[i]} · 共 ${末[i]} 个<br/>${注}${行.join("<br/>")}`;
+          return `${名[i]} · 共 ${千分(末[i])} 个<br/>${注}${行.join("<br/>")}`;
         },
       },
       legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, itemGap: 10, textStyle: { ...轴字, lineHeight: 瀑布图例行高 }, data: [...段们.map((d) => d.名), "已转商机阶段"] },
       // 图例窄了会折行：top 按最多折行算 + 24px 间距，图例不压 Y 轴字 / 第一条柱
-      grid: { left: 8, right: 36, top: 瀑布网格顶, bottom: 4, containLabel: true },
+      grid: { left: 8, right: 52, top: 瀑布网格顶, bottom: 4, containLabel: true },
       xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: palette.lineSoft } }, axisLabel: 轴字 },
       yAxis: {
         type: "category",
@@ -104,7 +104,7 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
           itemStyle: { color: "transparent" },
           data: 末.map(() => 0),
           tooltip: { show: false },
-          label: { show: true, position: "right", color: palette.textMuted, fontSize: 12, formatter: (p: { dataIndex: number }) => String(末[p.dataIndex]) },
+          label: { show: true, position: "right", color: palette.textMuted, fontSize: 12, formatter: (p: { dataIndex: number }) => 千分(末[p.dataIndex]) },
         },
       ],
     };
