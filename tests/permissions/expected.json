@@ -384,7 +384,7 @@
     "动作 app/(app)/projects/[id]/fee-actions.ts#存费用值Action": {"未登录":"401","销售":"404","市场":"404","经理":"404","老板":"404","注":"财务管理功能开关默认关，关着时对所有登录身份一律拒；开着时谁能填、看不看得到项目金额由服务端 存项目费用值 判（用例见 ent-fee-fields*.test.ts）"},
     "动作 app/(app)/projects/[id]/finance/contract-change-actions.ts#发起变更Action": {"未登录":"401","销售":"允许","市场":"400","经理":"403","老板":"允许","注":"市场看不到这个项目，数据范围先挡，回「项目不在了」，一行不写"},
     "动作 app/(app)/projects/[id]/finance/contract-change-actions.ts#审变更Action": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
-    "动作 app/(app)/projects/[id]/finance/contract-change-actions.ts#撤回变更Action": {"未登录":"401","销售":"允许","市场":"403","经理":"403","老板":"允许"},
+    "动作 app/(app)/projects/[id]/finance/contract-change-actions.ts#撤回变更Action": {"未登录":"401","销售":"允许","市场":"403","经理":"403","老板":"允许","注":"只许发起人本人或系统管理员撤（夹具里发起人是销售）；财务撤不了别人的，用拒绝"},
     "动作 app/(app)/projects/[id]/finance/invoice-ask-actions.ts#存开票意向Action": {"未登录":"401","销售":"允许","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/projects/[id]/finance/invoice-ask-actions.ts#提开票申请Action": {"未登录":"401","销售":"允许","市场":"403","经理":"403","老板":"403"},
     "动作 app/(app)/projects/[id]/finance/invoice-ask-actions.ts#撤回开票申请Action": {"未登录":"401","销售":"允许","市场":"403","经理":"403","老板":"403"},

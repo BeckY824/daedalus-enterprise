@@ -81,7 +81,7 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
       签件们: 件.filter((a) => a.contractChangeId === c.id).map((a) => ({ id: a.id, name: a.name, 版: a.contractVersion, 谁: 人.get(a.userId ?? "") ?? "", 时间: a.createdAt.getTime() })),
       提示: 在走(status) && !停 ? await 连带提示(prisma, p.id, 现, 合计合同(改后合同们(合同们, c), p)) : [],
       能审: 开了 && 财 && c.byUserId !== me.id && (status === "待审" || status === "待重审") && !停,
-      能撤: 开了 && 在走(status) && !p.deletedAt && (me.id === c.byUserId || 是负责人(me, p, org) || 是系统管理员(me, org)),
+      能撤: 开了 && 在走(status) && !p.deletedAt && (me.id === c.byUserId || 是系统管理员(me, org)),
       能传: 开了 && status === "已同意" && !停 && p.settleStatus !== "已确认" && 能发起(me, p, org),
       新数: c.newAmount ?? undefined, 新币: c.newCurrency ?? undefined,
     });

@@ -139,7 +139,7 @@ async function 转(tx: Prisma.TransactionClient, c: { id: string; status: string
   return (await tx.entContractChange.updateMany({ where: { id: c.id, status: c.status }, data: { ...data, status: 到 } })).count === 1;
 }
 
-/** 撤回（没生效前都能撤）：发起人、项目负责人、系统管理员。看到的状态 = 界面上那一刻的状态，对不上就是别人先处理了 */
+/** 撤回（没生效前都能撤）：只有发起人本人或系统管理员（财务要挡别人的用「拒绝」）。看到的状态 = 界面上那一刻的状态，对不上就是别人先处理了 */
 export async function 撤回变更(me: 合同操作人, changeId: string, 看到的: 变更状态, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 开头();
   if ("ok" in 头) return 头;
@@ -148,7 +148,7 @@ export async function 撤回变更(me: 合同操作人, changeId: string, 看到
     const c = await 取变更(tx, changeId);
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
     const p = c.project;
-    if (!能看合同(me, org, 看项目(p)) || !(me.id === c.byUserId || 是负责人(me, p, org) || 是系统管理员(me, org))) return 拒("只有发起人、项目负责人或系统管理员能撤回");
+    if (!能看合同(me, org, 看项目(p)) || !(me.id === c.byUserId || 是系统管理员(me, org))) return 拒("只有发起人或系统管理员能撤回");
     if (c.status !== 看到的 || !(await 转(tx, c, "已撤回", { withdrawnById: me.id, withdrawnAt: 现在 }))) return 拒(被抢话);
     await 记日志(tx, me, "contract-change-withdraw", p, "撤回了合同变更", { 变更: c.id });
     return { ok: true, id: c.id, status: "已撤回" };

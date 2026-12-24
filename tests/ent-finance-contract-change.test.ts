@@ -85,6 +85,19 @@ describe("改合同", () => {
     await prisma.project.update({ where: { id: 项目id }, data: { phase: "商机", node: "签订合同" } });
     expect(await 发起(销售, 80)).toEqual({ ok: false, error: 没签完话 });
   });
+  it("撤回只认发起人和系统管理员：负责人、财务撤不了别人的", async () => {
+    const 管 = await 造人("adm", "SALES", "director"); 忘掉企业版范围();
+    const 撤 = (u: 人, id: string) => 以(u, () => 撤回变更(u, id, "待审"));
+    const 话 = { ok: false, error: "只有发起人或系统管理员能撤回" };
+    const 财发 = 成(await 改(财务, 90));
+    expect(await 撤(销售, 财发.id)).toEqual(话);
+    成(await 撤(财务, 财发.id));
+    const 销发 = 成(await 改(销售, 120));
+    expect(await 撤(财务, 销发.id)).toEqual(话);
+    成(await 撤(管, 销发.id));
+    const 管发 = 成(await 改(管, 130));
+    成(await 撤(管, 管发.id));
+  });
   it("撤回和同意撞上只能成一个", async () => {
     const r = 成(await 改(销售, 120));
     const 两 = [await 以(销售, () => 撤回变更(销售, r.id, "待审")), await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" }))];
