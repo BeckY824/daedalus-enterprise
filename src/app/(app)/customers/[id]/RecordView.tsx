@@ -128,7 +128,7 @@ import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
 import InvalidProofList from "@/components/InvalidProofList"; import { 记一次使用 } from "@/lib/use-count-client";
-import { 滚到并闪 } from "@/lib/flash";
+import { 滚到并闪, 闪一下 } from "@/lib/flash";
 
 /**
  * 记录页（v0.4）：三栏。
@@ -457,6 +457,15 @@ export default function RecordView({
   const [contactOpen, setContactOpen] = useState(false);
   // 刚加的联系人（11-03 C1-8）：这一页上排最前、底色闪一下淡掉（只动底色不位移，减弱动态下照样不晃）
   const [刚加的联系人, set刚加的联系人] = useState<string | null>(null);
+  const 闪过的联系人 = useRef<string | null>(null);
+  // 刷新回来那一行画出来了才闪，只闪一次
+  useEffect(() => {
+    if (!刚加的联系人 || 闪过的联系人.current === 刚加的联系人) return;
+    const 们 = document.querySelectorAll<HTMLElement>(`[data-contact="${CSS.escape(刚加的联系人)}"]`);
+    if (!们.length) return;
+    闪过的联系人.current = 刚加的联系人;
+    们.forEach(闪一下);
+  });
   /** 企业版左栏联系人（设计语言 D3 · M4-a 方案 A）：先摊开前 3 位，其余收在「展开其余 N 位」后面 */
   const [其余联系人开, set其余联系人开] = useListKeep(`list-keep:rec:${customer.id}:contacts`, false);
   const [我的组开, set我的组开] = useState(true);
@@ -1161,7 +1170,7 @@ export default function RecordView({
   const 一组 = (c: ContactRow) => (
     <Fragment key={c.id}>
       {c.id === 其他起点 && <div className="rec-contact-sub">这位客户的其他联系人</div>}
-      <div className={`rec-contact rec-cg${c.id === 刚加的联系人 ? " rec-tl-item-flash" : ""}`} data-contact={c.id}>
+      <div className="rec-contact rec-cg" data-contact={c.id}>
         <ContactLinks customerId={customer.id} c={c} 只读={联系人只读 || 视图中} 头={(更多) => 联系人头(c, 更多)} 合成={有合成权 && !合成灰因(c) ? () => 开合并({ 种: "联系人", 留: 合成人(c), 们: 可合成的人 }) : undefined} 合成灰={合成灰因(c)}>
           {联系人身(c)}
         </ContactLinks>
@@ -1786,7 +1795,7 @@ export default function RecordView({
             {contacts.length === 0 && <div className="rec-empty">还没有联系人</div>}
             {企业 ? 企业联系人们 : 刚加的排前(排好的联系人, 刚加的联系人).map((c) => (
               <Fragment key={c.id}>
-              <div className={`rec-mini${c.id === 刚加的联系人 ? " rec-tl-item-flash" : ""}`}>
+              <div className="rec-mini" data-contact={c.id}>
                 <Avatar size={26} style={{ background: avatarColor(c.name), color: AVATAR_TEXT, fontSize: 12 }}>{initial(c.name)}</Avatar>
                 {/* 截断成「母亲…」之后，鼠标停上去得看得到全名 */}
                 <span className="rec-mini-n" title={c.name}>

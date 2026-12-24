@@ -232,12 +232,23 @@ for (const w of [375, 390, 1024, 1280]) {
   }, 30_000);
 }
 
+it("375「我待跟的」加只看星标、客户没到期：卡片照样写负责人是谁", async () => {
+  const { page, errors } = await 开(375, { __到期: true, __无原定: true, __星: true, __范围: "due" });
+  try {
+    const 卡 = page.locator("li.dl-card").first();
+    await 卡.waitFor();
+    expect(await 卡.innerText()).toContain("小王");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 for (const [名, 设] of [["同时选了「只看星标」", { __星: true }], ["切换视图看别人", { __视图: true }]] as const) {
   it(`我待跟的、${名}：行上不出「记沟通」`, async () => {
     for (const w of [1280, 375]) {
       const { page, errors } = await 开(w, { __到期: true, __范围: "due", ...设 });
       try {
-        await page.locator(".due-late").filter({ visible: true }).first().waitFor();
+        // 只看星标的手机卡片不换原定那句，等行 / 卡片出来就行
+        await page.locator("tr.ant-table-row, li.dl-card").filter({ visible: true }).first().waitFor();
         expect(await page.getByRole("button", { name: /^记沟通 / }).count()).toBe(0);
         expect(errors).toEqual([]);
       } finally { await page.close(); }

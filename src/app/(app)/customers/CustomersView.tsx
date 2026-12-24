@@ -450,7 +450,7 @@ export default function CustomersView({
     const t = setTimeout(() => set导出话(null), 8000);
     return () => clearTimeout(t);
   }, [导出话]);
-  const 视图中 = useViewAs();
+  const 视图中 = useViewAs(), 只到期 = filters.scope === "due" && filters.star !== "1"; // 只到期 =「我待跟的」且没开只看星标（开了就列全部星标）
   /** 切换视图（看别人视角）时只能看：编辑、删除不摆（T-1040）；真正的拦在服务端 */
   const 摆删除 = 能删 && !视图中;
   const { 问删除 } = useDeleteCustomers((话) => 说(话, true), 删除设定);
@@ -1259,7 +1259,7 @@ export default function CustomersView({
       // 没点过别的排序时默认就是创建时间新的在前：箭头直接亮在降序上（一眼看得出当前序）；点一下 = 升序，再点回默认
       sorter: true,
       sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[],
-      sortOrder: 创建排序 === "created-asc" ? "ascend" : 创建排序 === "created-desc" || (!f.sort && filters.scope !== "due") ? "descend" : null,
+      sortOrder: 创建排序 === "created-asc" ? "ascend" : 创建排序 === "created-desc" || (!f.sort && !只到期) ? "descend" : null,
       render: (v: string) => <span className="muted nowrap">{fmtDate(v)}</span>,
     },
     // 转入时间（12-09）：负责人最近一次变成现在这位的时间（转让 / 移交确认、分配、公海领取都算；没换过 = 建档时间）；公海里的客户没有负责人 = 「—」
@@ -1298,7 +1298,7 @@ export default function CustomersView({
       // 一行只摆一个字按钮（领取），分配、编辑、删除收进「⋯」（交互规则 D，2026-10-30）；领不了的原因写在按钮下面，不靠悬停
       // 手机不钉（#381 实操）：只一颗「⋯」（56 宽）时手机宽不钉右，让出中间给号码列整列横滚进来（DataList 手机不钉）；
       // 这一页有公海行、多出「领取」（132 宽）时照旧钉右：领取是要一眼看得见的主按钮
-      title: "", key: "action", width: (有领取 ? 132 : 56) + (filters.scope === "due" ? 76 : 0), 判断宽: (!不问归属 && 能新建和领取 && 能领 ? 132 : 56) + (filters.scope === "due" ? 76 : 0), 常驻: true, fixed: "right", 手机不钉: !有领取, ...(企业 ? { 放不下靠前: "customerNo" } : {}), // 放不下时不钉（T-0909）：跟着「最近跟进」挪到前面，「领取」「⋯」都不用横滚就看得见
+      title: "", key: "action", width: (有领取 ? 132 : 56) + (只到期 ? 76 : 0), 判断宽: (!不问归属 && 能新建和领取 && 能领 ? 132 : 56) + (只到期 ? 76 : 0), 常驻: true, fixed: "right", 手机不钉: !有领取, ...(企业 ? { 放不下靠前: "customerNo" } : {}), // 放不下时不钉（T-0909）：跟着「最近跟进」挪到前面，「领取」「⋯」都不用横滚就看得见
       render: (_, r) => {
         // 虚线下属的客户：编辑、删除点了也会被拦，不摆按钮，直接说只能看
         if (只读的.has(r.id) || 角色只能看) {
@@ -1592,7 +1592,7 @@ export default function CustomersView({
         页="customers"
         // 手机宽（≤767）一行一张轻卡片（P3-4）：客户名、当前节点胶囊、负责人、最近跟进
         // 胶囊 = 电脑表格里「当前节点」那一列（projectNode，按项目才有）；没这列（非项目模式）才退回客户状态 / 跟进状态
-        手机卡={到期手机卡(filters.scope === "due", 列表, { 前: "star", 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action", 附: 下一步附(filters.star === "1" && !!项目概况),
+        手机卡={到期手机卡(只到期, 列表, { 前: "star", 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action", 附: 下一步附(filters.star === "1" && !!项目概况),
           批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick /><PickedReport ids={selected} 报={set勾选的} />{批量转让钮(selected, 清空, 选中行, true)}</> : undefined })}
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原
@@ -1621,7 +1621,7 @@ export default function CustomersView({
             <div className="list-none">{f.keyword ? `没有对得上「${f.keyword}」的${b.customer}` : `没有对得上这些筛选的${b.customer}`}，换个条件或点<span className="nowrap">「重置」</span>看全部</div>
           )
         }
-        列={带到期列(带记沟通(列表, filters.scope === "due" && filters.star !== "1" && !视图中 && 叫), filters.scope === "due" && rows)}
+        列={带到期列(带记沟通(列表, 只到期 && !视图中 && 叫), filters.scope === "due" && rows)}
         行={rows}
         加载中={pending}
         行链接={(r) => `/customers/${r.id}`}

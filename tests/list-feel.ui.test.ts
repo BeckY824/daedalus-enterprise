@@ -141,7 +141,7 @@ describe("落点同一个闪法、导入导出一对图标", () => {
       "app/(app)/projects/VerifyInbox.tsx", "app/(app)/objections/ObjectionsView.tsx", "components/ListReturn.tsx",
     ]) {
       expect(读(f), f).toContain('from "@/lib/flash"');
-      expect(读(f), f).not.toMatch(/classList\.(add|remove)\("rec-tl-item-flash"\)/);
+      expect(读(f), f).not.toMatch(/rec-tl-item-flash/);
     }
   });
   it("导入、导出按钮用 components/IoIcons 那一对（1.8 线性），不再用 antd 的上传 / 下载", () => {

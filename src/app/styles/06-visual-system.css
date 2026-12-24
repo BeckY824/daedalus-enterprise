@@ -405,8 +405,6 @@ button.ais-hd-b { cursor: pointer; }
   transition: background var(--t-fast) var(--ease);
 }
 .cite:hover { background: var(--brand-bg); color: var(--brand); }
-.rec-tl-item-flash { animation: rec-flash 1.6s var(--ease); border-radius: var(--r-card); }
-@keyframes rec-flash { 0% { background: var(--brand-bg); } 100% { background: transparent; } }
 /* rec-tint：速记框填进字时亮一下（16-pool.css）。跳到某一条的落点走 25-list-feel.css 的 [data-flash] */
 @keyframes rec-tint { 0%, 35% { background-color: var(--brand-line); } }
 .brief-sec { margin-bottom: 14px; }
