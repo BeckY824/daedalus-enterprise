@@ -39,7 +39,7 @@ import ScenePackTab from "./ScenePackTab";
 import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope-data";
-import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
+import { 落点, 组们, 段新位置, 实段 } from "@/lib/enterprise/settings-groups";
 import { 跳到项事件 } from "@/lib/settings-jump"; import { 不守了, 人动事件, 守保存位置 } from "@/lib/settings-save-scroll";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
@@ -60,32 +60,37 @@ import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-a
 /** 左目录里每一项底下那句话。放在组件外面，免得每次渲染重建 */
 const 说明表: Record<string, string> = {
   profile: "你的名字、职位",
-  keymap: "键盘上那几个键",
-  appearance: "浅色、深色、跟随系统",
-  members: "谁能进、谁是管理员",
   password: "改密码、看哪几台机器登录着",
-  ai: "走哪把 Key、还剩几次",
-  business: "客户 / 学员 这些叫法",
-  imports: "导进来的那几批，可撤销",
+  appearance: "浅色、深色还是跟随系统，和常用快捷键",
+  perm: "按你的身份，能做和不能做的",
+  license: "版本、启用的功能、席位、授权有效期",
+  members: "谁能进、在哪个部门、什么角色、上级是谁",
+  visibility: "按组织架构看客户、各角色能看能改哪些字段",
+  editwho: "后台每项设置哪些角色能改",
+  duties: "回收站副手、可标已开票这两份名单",
+  feishu: "飞书连接、通讯录同步、消息推送",
+  scene: "一次拨一组开关，下面看全部开关现在的值",
+  health: "夜扫跑没跑、通知失败率、近期报错",
+  lead: "线索进来怎么核、分给谁、怎么轮、没跟进怎么办",
+  quota: "给下属设每月分几条线索",
+  assign: "暂停 / 恢复销售参与自动分配",
+  project: "阶段规则、节点推进和必填",
+  comm: "哪些沟通不能保存、不算有效沟通",
+  blockers: "卡点默认值、谁能用、阻碍原因",
+  recycle: "客户回收天数、项目超时回收、持有上限",
+  commission: "底价比例、溢价比例、按人单设和结算",
+  rates: "每人的底价比例、溢价比例、结算金额比例和结算口径",
+  business: "业务简介、客户叫什么、档案字段",
+  dicts: "各处下拉里的选项，在这里加、改名、停用",
+  ai: "用哪家模型、客户背调、录音点评、本月用量",
+  imports: "首次导入、同步与切换、历次导入记录和撤销",
   exports: "谁导出了哪张表、多少行",
   merges: "项目合并一单一行，对账、导出",
   "attach-usage": "各部门、各类型、各人的附件占了多少",
   "feature-usage": "每个功能每周几个人用、用了几次",
-  enterprise: "飞书 / 钉钉 / Excel 导进来、同步、切换",
+  trash: "删了的 30 天内能恢复",
   audit: "每一次改动的记录",
   blocks: "缺必填被拦下的记录，只看不导出",
-  trash: "删了的 30 天内能恢复",
-  project: "项目组员角色、成员的上级",
-  rates: "每人的底价比例、溢价比例、结算金额比例和结算口径",
-  org: "部门、角色、直属和虚线上级",
-  recycle: "沉睡待定、即将回收、自动进公海的天数和占位词",
-  quota: "给下属设每月分几条线索",
-  assign: "暂停 / 恢复销售参与自动分配",
-  perm: "按你的身份，能做和不能做的",
-  rules: "影响全公司的规则，只能看",
-  scene: "一次拨一组开关，下面看全部开关现在的值",
-  license: "版本、启用的功能、席位、授权有效期",
-  health: "夜扫跑没跑、通知失败率、近期报错",
 };
 
 /** 搜设置：从设置项注册表（lib/enterprise/settings-registry.ts）生成，项级结果，按在场的段过滤 */
@@ -284,24 +289,36 @@ export default function SettingsView({
      * 于是销售想改自己的名字得去求管理员。
      */
     { key: "profile", label: "个人资料", children: <ProfileTab me={{ name: me.name, title: me.title, email: me.email }} 接收设置={接收设置} 接收档={接收档} AI用量={我的AI用量} /> },
-    { key: "members", label: "团队成员", children: <MembersTab users={users} me={me} isAdmin={isAdmin && !只读} 用邮箱登录={用邮箱登录} 企业版={企业版} 部门={组织架构?.部门} 组织={组织架构 ?? undefined} 成员部门={组织架构 ? Object.fromEntries(组织架构.成员.map((m) => [m.id, m.deptId ?? null])) : undefined} /> },
-    { key: "keymap", label: "快捷键", children: <KeymapTab /> },
-    { key: "appearance", label: "外观", children: <AppearanceTab /> },
+    { key: "members", label: "成员与部门", children: <><MembersTab users={users} me={me} isAdmin={isAdmin && !只读} 用邮箱登录={用邮箱登录} 企业版={企业版} 部门={组织架构?.部门} 组织={组织架构 ?? undefined} 成员部门={组织架构 ? Object.fromEntries(组织架构.成员.map((m) => [m.id, m.deptId ?? null])) : undefined} />{组织架构 && <OrgTab value={组织架构} 段="members" />}</> },
     { key: "password", label: "登录与密码", children: <PasswordTab 机器={机器} /> },
+    // 快捷键并进外观（2-21）
+    { key: "appearance", label: "外观与快捷键", children: <><AppearanceTab /><KeymapTab /></> },
+    ...(组织架构 ? [
+      { key: "visibility", label: "谁能看什么", children: <OrgTab value={组织架构} 段="visibility" /> },
+      { key: "editwho", label: "谁能改设置", children: <OrgTab value={组织架构} 段="editwho" /> },
+      { key: "duties", label: "特殊职责", children: <OrgTab value={组织架构} 段="duties" /> },
+    ] : []),
+    ...(组织架构 && (组织架构.能改 || 组织架构.功能开关) ? [{ key: "feishu", label: "飞书通讯录与推送", children: <OrgTab value={组织架构} 段="feishu" /> }] : []),
     // AI 接入、业务配置全团队一份，只有老板（企业版：总管理）改；企业版管理员只读看，控件整栏灰掉（服务端 requireAdmin 另外拦）
-    ...(isAdmin ? [{ key: "ai", label: "AI 接入", children: <ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 用量明细={用量明细} 企业版={企业版} /></ConfigProvider> }] : []),
-    ...(isAdmin ? [{ key: "business", label: "业务配置", children: <><ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <RecordingStarCard />}{企业版 && <CoachDeskCard />}{企业版 && <SkillScoreCard />}</ConfigProvider>{企业选项块 && <EntDictSection value={企业选项块} />}</> }] : []),
-    ...(组织架构 ? [{ key: "org", label: "组织架构", children: <OrgTab value={组织架构} /> }] : []),
-    ...(项目设置 ? [{ key: "project", label: "项目模式", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} /> }] : []),
-    ...(财务提成比例 ? [{ key: "rates", label: "提成比例", children: <FinanceRatesTab value={财务提成比例} /> }] : []),
-    ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线, 没限额)} /> }] : []),
-    ...(企业版 && 只个人 ? [{ key: "rules", label: "全公司规则", children: <><RulesTab /><HolidayCard 去业务配置改 /></> }] : []),
-    ...(线索配额 ? [{ key: "quota", label: 没限额 ? "线索分配" : "线索配额", children: <LeadAssignCard rows={线索配额.行} 表外暂停们={线索配额.表外暂停们} 不限额={线索配额.不限额} /> }] : []),
-    ...(仅回收暂停栏 ? [{ key: "quota", label: 没限额 ? "线索分配" : "线索配额", children: <LeadAssignCard rows={[]} 回收上限={仅回收暂停栏.回收上限 ?? null} 仅回收暂停={仅回收暂停栏.暂停们} 规则没限额={没限额} /> }] : []),
+    ...(isAdmin ? [{ key: "ai", label: "AI 与录音点评", children: <><ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 用量明细={用量明细} 企业版={企业版} />{企业版 && <RecordingStarCard />}{企业版 && <CoachDeskCard />}{企业版 && <SkillScoreCard />}</ConfigProvider>{组织架构 && <OrgTab value={组织架构} 段="ai" />}</> }] : []),
+    ...(isAdmin ? [{ key: "business", label: "业务基础", children: <ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} /></ConfigProvider> }] : []),
+    ...(项目设置 || 企业选项块 ? [{ key: "dicts", label: "下拉选项", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="dicts" />}{企业选项块 && <EntDictSection value={企业选项块} />}</> }] : []),
+    ...(组织架构 ? [{ key: "lead", label: "线索分配", children: <><OrgTab value={组织架构} 段="lead" />{企业版 && <ConfigProvider componentDisabled={只读}><HolidayCard /></ConfigProvider>}</> }] : []),
+    ...(项目设置 ? [
+      { key: "project", label: "阶段与推进", children: <>{组织架构 && <OrgTab value={组织架构} 段="project" />}<ProjectSettingsTab value={项目设置} 成员={持有成员} 段="project" /></> },
+      { key: "blockers", label: "卡点与阻碍", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="blockers" /> },
+    ] : []),
+    ...(组织架构 || 客户回收 ? [{ key: "comm", label: "沟通质量", children: <>{组织架构 && <OrgTab value={组织架构} 段="comm" />}{客户回收 && <RecycleTab value={客户回收} 部分="词" />}</> }] : []),
+    ...(项目设置 || 客户回收 ? [{ key: "recycle", label: "公海与回收", children: <>{客户回收 && <RecycleTab value={客户回收} 部分="回收" />}{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="recycle" />}{组织架构 && <OrgTab value={组织架构} 段="recycle" />}</> }] : []),
+    ...(项目设置?.提成比例 || 组织架构 ? [{ key: "commission", label: "提成", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="commission" />}{组织架构 && <OrgTab value={组织架构} 段="commission" />}</> }] : []),
+    ...(财务提成比例 ? [{ key: "rates", label: "提成", children: <FinanceRatesTab value={财务提成比例} /> }] : []),
+    // 「全公司规则」并进「我能做什么」下半（2-20）；只个人身份才摆，和原来一样
+    ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <><PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线, 没限额)} />{只个人 && <><RulesTab /><HolidayCard 去业务配置改 /></>}</> }] : []),
+    ...(线索配额 ? [{ key: "quota", label: "线索分配", children: <LeadAssignCard rows={线索配额.行} 表外暂停们={线索配额.表外暂停们} 不限额={线索配额.不限额} /> }] : []),
+    ...(仅回收暂停栏 ? [{ key: "quota", label: "线索分配", children: <LeadAssignCard rows={[]} 回收上限={仅回收暂停栏.回收上限 ?? null} 仅回收暂停={仅回收暂停栏.暂停们} 规则没限额={没限额} /> }] : []),
     ...(线索分配栏 ? [{ key: "assign", label: "线索分配", children: <LeadAssignCard rows={线索分配栏.行} 表外暂停们={线索分配栏.表外暂停们} 不限额={线索分配栏.不限额} 回收上限={线索分配栏.回收上限} 只拨暂停 /> }] : []),
-    ...(客户回收 ? [{ key: "recycle", label: "客户回收", children: <RecycleTab value={客户回收} /> }] : []),
-    ...(导入记录 ? [{ key: "imports", label: "导入记录", children: <ImportsTab /> }] : []),
-    ...(企业版导入 ? [{ key: "enterprise", label: "企业版导入", children: <EnterpriseImportTab /> }] : []),
+    // 两个导入段合一（2-19）
+    ...(导入记录 || 企业版导入 ? [{ key: "imports", label: "导入", children: <>{企业版导入 && <><h3 className="set-sub-h">导入新数据、同步与切换</h3><EnterpriseImportTab /></>}{导入记录 && <><h3 className="set-sub-h">历次导入记录</h3><ImportsTab /></>}</> }] : []),
     ...(回收站 ? [{ key: "trash", label: "回收站", children: <TrashTab /> }] : []),
     ...(导出记录 ? [{ key: "exports", label: "导出记录", children: <AuditTab logs={导出记录} 导出 /> }] : []),
     ...(合并台账 ? [{ key: "merges", label: "合并台账", children: <MergeLedgerTab 查={合并台账.查} 导出={合并台账.导出} /> }] : []),
@@ -318,7 +335,7 @@ export default function SettingsView({
   ]
     .filter((x) => !只个人 || 只个人可见段.includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))
     // 不是托管版没有「已登录的机器」这一块（机器 = null），说明别提它（D1-2）
-    .map((x) => ({ ...x, 说明: x.key === "password" && !机器 ? "改自己的登录密码" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
+    .map((x) => ({ ...x, 说明: x.key === "password" && !机器 ? "改自己的登录密码" : x.key === "quota" && 没限额 ? "给下属排线索分配" : 说明表[x.key] ?? "" })) as { key: string; label: string; 说明: string; children: React.ReactNode }[];
 
   /**
    * 6 组、一组一页（12-07 单 2a）：左栏列组，当前组底下展开它的段，正文只摆当前组的段。
@@ -331,6 +348,8 @@ export default function SettingsView({
   const 组内段 = (g: string) => 目录.filter((x) => 段组(x.key) === g).sort((a, b) => 段序号(a.key) - 段序号(b.key));
 
   const 段们 = 目录.map((x) => x.key);
+  /** 搜索和深链认的段：并进别段的旧 key 也算在场（谁搜得到不变），跳的时候按 实段 换 */
+  const 可搜段 = [...段们, "keymap", ...(企业版 && 只个人 ? ["rules"] : []), ...(企业版导入 ? ["enterprise"] : [])];
   const [高亮, set高亮] = useState<string | null>(null);
   /** 当前打开哪一组：没点过就是 ?tab= 指的那组，再没有就是第一个可见组（B3：人人落「我的 › 个人资料」） */
   const [选组, set选组] = useState<string | null>(null);
@@ -426,7 +445,8 @@ export default function SettingsView({
   const [待去, set待去] = useState<string | null>(null);
   const 导航 = useNavGo();
   /** 真跳了返回 true；被离开提示拦下返回 false */
-  function 去(key: string, o: Parameters<typeof 跳到>[1] = {}): boolean {
+  function 去(旧: string, o: Parameters<typeof 跳到>[1] = {}): boolean {
+    const key = 实段(旧, 段们) ?? 旧;
     if (段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return false; }
     set待跳(null); set待去(null); 跳到(key, o);
     return true;
@@ -505,7 +525,7 @@ export default function SettingsView({
       if (!id) return;
       const 项 = 注册表按id.get(id) ?? 设置项们.find((x) => x.锚 === id);
       if (!项) return;
-      const 栏 = [项.段, ...(项.也在段 ?? [])].find((k) => 段们.includes(k));
+      const 栏 = [项.段, ...(项.也在段 ?? [])].map((k) => 实段(k, 段们)).find(Boolean);
       // 走 去（离开提示那一道）：别组有没存的改动时先问一句；监听只挂一次，经 ref 拿最新的 去
       if (栏) 去Ref.current?.(栏, { 锚: 项.锚, 项id: id, 闪: true });
     };
@@ -522,11 +542,11 @@ export default function SettingsView({
     if (typeof window !== "undefined" && window.location.hash) {
       const hid = decodeURIComponent(window.location.hash.slice(1));
       const 项 = hid ? (注册表按id.get(hid) ?? 设置项们.find((x) => x.锚 === hid)) : undefined;
-      const 栏 = 项 ? [项.段, ...(项.也在段 ?? [])].find((k) => 段们.includes(k)) : undefined;
-      if (栏 && 栏 !== 写明的栏) { 我写的栏.current = 写明的栏; return; }
+      const 栏 = 项 ? [项.段, ...(项.也在段 ?? [])].map((k) => 实段(k, 段们)).find(Boolean) : undefined;
+      if (栏 && 栏 !== 实段(写明的栏 ?? "", 段们)) { 我写的栏.current = 写明的栏; return; }
     }
     const 点 = 落点(写明的栏, 段们, 身份 === "系统管理员");
-    const 落 = 点?.段 ?? (点?.只开关 ? 注册表按id.get("org.switch.market_judge")?.段 ?? null : null); // 旧链接 ?tab=switches 无段：落到功能开关卡所在段
+    const 落 = 点?.段 ?? (点?.只开关 ? 注册表按id.get("org.switch.market_judge")?.段 ?? null : null); // 旧链接 ?tab=switches 无段：落到第一组功能开关所在段
     我写的栏.current = 写明的栏;
     // 旧链接 ?tab=switches：开关总览已并入搜索框「只看开关」，打开筛选
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -544,8 +564,8 @@ export default function SettingsView({
     // URL 变了要切组、滚到对应段并挂载它：这是在把外部（地址栏）状态同步进页面，必须在 effect 里
     // 只写了组 key：切到那一组，停在页顶
     if (点 && !点.段) set选组(点.组);
-    // 旧链接 ?tab=switches：落点只给了组、没给段，落到成员与部门的 org 段并定位到「功能开关」卡（第一个开关），不停在页顶（T-0162）
-    const 滚到 = 落 ?? (点?.只开关 && 段们.includes("org") ? "org" : null); if (滚到) 跳到(滚到, 点?.只开关 ? { 锚: "org.switch.market_judge", 闪: true } : {});
+    // 旧链接 ?tab=switches：落点只给了组、没给段，落到线索分配段并定位到第一个功能开关，不停在页顶（T-0162）
+    if (落) 跳到(落, 点?.只开关 ? { 锚: "org.switch.market_judge", 闪: true } : {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [写明的栏]);
 
@@ -569,11 +589,11 @@ export default function SettingsView({
 
   const 词 = 搜.trim().toLowerCase();
   const 搜着 = !!词 || 只开关;
-  const 项命中 = 搜着 ? 搜设置(词, new Set(段们), { 企业版, 只读, 只开关, 财务管理开, 生效能力: 生效能力 ? new Set(生效能力) : undefined }).sort((a, b) => 段们.indexOf(a.段) - 段们.indexOf(b.段)) : [];
+  const 项命中 = 搜着 ? 搜设置(词, new Set(可搜段), { 企业版, 只读, 只开关, 财务管理开, 生效能力: 生效能力 ? new Set(生效能力) : undefined }).sort((a, b) => 段们.indexOf(实段(a.段, 段们) ?? "") - 段们.indexOf(实段(b.段, 段们) ?? "")) : [];
   /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
   const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}${栏别名[x.key] ?? ""}`.toLowerCase().includes(词)) : [];
-  const 搜到的 = 搜着 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => h.段 === x.key)) : 目录;
-  const 子名 = (k: string) => { const h = 项命中.find((y) => y.段 === k); return h ? (h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名) : ""; };
+  const 搜到的 = 搜着 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => 实段(h.段, 段们) === x.key)) : 目录;
+  const 子名 = (k: string) => { const h = 项命中.find((y) => 实段(y.段, 段们) === k); return h ? (h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名) : ""; };
   const 栏名 = (k: string) => 目录.find((x) => x.key === k)?.label ?? k;
   /** 从搜索结果过去：滚到那一项（弹窗里的项滚到入口）并亮 2 秒 */
   const 搜着去项 = (h: 搜到项) => 去(h.段, { 锚: h.项.锚, 项id: h.项.id, 闪: true });
@@ -620,7 +640,7 @@ export default function SettingsView({
           {项命中.slice(0, 60).map((h) => (
             <button key={h.项.id} type="button" className="set-nav-i set-nav-item" data-set-hit={h.项.id} onClick={() => 搜着去项(h)}>
               <b>{h.项.名}</b>
-              <span>{栏名(h.项.段)} › {h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名}{h.项.位置 ? `（${h.项.位置}）` : ""}{h.只能看 ? "（只能看）" : ""}{h.提示 ? ` · ${h.提示}` : ""}</span>
+              <span>{栏名(实段(h.段, 段们) ?? h.段)} › {h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名}{h.项.位置 ? `（${h.项.位置}）` : ""}{h.只能看 ? "（只能看）" : ""}{h.提示 ? ` · ${h.提示}` : ""}</span>
             </button>
           ))}
           {分好组.map(([组key, 组名, 项]) => (

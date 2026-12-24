@@ -1,5 +1,7 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
+
 import { type CSSProperties } from "react";
 import { 企业版字典 } from "@/lib/project/stage-dict";
 
@@ -21,3 +23,15 @@ export const 默认天数 = 企业版字典.默认超时天数;
  */
 export const 含后售注样: CSSProperties = { fontWeight: 400, marginInlineStart: 8 };
 export const 含后售注 = <span className="muted" style={含后售注样} title="客户名下已有订单阶段或交付结清的项目时，潜客培育显示成后售培育，配置同这一格">· 潜客培育含后售培育</span>;
+
+/**
+ * 项目设置的几张卡分在几段里，忙按键在各段之间共用（持有上限、超时回收、节点推进、阶段存的是同一份组织规则，
+ * 两段同时存后到的会盖掉先到的）
+ */
+let 忙表: Readonly<Record<string, number>> = {};
+const 听着 = new Set<() => void>();
+const 订阅忙 = (f: () => void) => { 听着.add(f); return () => { 听着.delete(f); }; };
+const 记忙 = (键: string, d: 1 | -1) => { 忙表 = { ...忙表, [键]: Math.max(0, (忙表[键] ?? 0) + d) }; 听着.forEach((f) => f()); };
+export function use共用忙() {
+  return [useSyncExternalStore(订阅忙, () => 忙表, () => 忙表), 记忙] as const;
+}

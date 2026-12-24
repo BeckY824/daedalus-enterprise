@@ -92,7 +92,7 @@ export default function MemberTree({
     if (!们.length) return;
     void 问后果({
       题,
-      后果: [{ 标: "范围", 话: `${们.length} 人：${们.map((m) => m.name).join("、")}` }, { 标: "说明", 话: "逐人保存，服务端不让改的人会列出原因，其余照改" }],
+      后果: [{ 标: "范围", 话: `${们.length} 人：${们.map((m) => m.name).join("、")}` }, { 标: "说明", 话: "逐人保存，不让改的人会列出原因，其余照改" }],
       是: "确定改",
       做: async () => {
         const 败: string[] = [];

@@ -131,7 +131,7 @@ export default function OrgSyncCard() {
               <div style={{ display: "grid", gap: 8, marginTop: 12, maxWidth: 480 }}>
                 {s.凭据.字段.map((f) => {
                   const v = 草稿[f.键];
-                  const 提示 = f.来自环境变量 ? "用的是服务器环境变量" : f.密 && f.已填 ? `已填 ${f.值}，留空不改` : "";
+                  const 提示 = f.来自环境变量 ? "用的是系统预设值" : f.密 && f.已填 ? `已填 ${f.值}，留空不改` : "";
                   const 框 = {
                     value: v ?? (f.密 ? "" : f.值),
                     placeholder: 提示 || f.名,

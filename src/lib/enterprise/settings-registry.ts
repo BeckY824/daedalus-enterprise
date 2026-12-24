@@ -5,7 +5,7 @@
  * 谁看得到：只按「段」判断，段在不在场由 SettingsView 的目录（来自 设置范围of 等现有能力函数）决定，这里不另写一套。
  * 不做拼音首字母：仓库里没有现成的拼音 helper。
  */
-import { 新位置of } from "./settings-groups";
+import { 新位置of, 项段 } from "./settings-groups";
 import { 字典种类们, 字典定义 } from "./dict-kinds";
 import { 规则, 规则名们, 规则名话, 规则说明话, type 规则名 } from "./rules-table";
 import { 开关表, type 开关定义 } from "./switch-table";
@@ -22,6 +22,8 @@ export type 设置项 = {
   /** 弹窗里的项：搜索结果里写「在 X 里」 */
   位置?: string;
   入口?: string;
+  /** 拆段前所在的大段（org / project / business …）：只读管理员整栏灰掉的判断用 */
+  原段?: string;
   /** 新位置「组 › 段」，由 settings-groups 生成（单 2a 已切换） */
   newSection?: string;
   /** 一项挂多段：同一个组件在别的段里也摆了一份（如 HolidayCard 在 business 和 rules）。主段不在场时按这里的顺序找第一个在场的 */
@@ -39,7 +41,7 @@ export type 设置项 = {
   别名提示?: Record<string, string>;
 };
 
-export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash", "license", "rates"];
+export const 只个人可见段: readonly string[] = ["profile", "password", "appearance", "perm", "quota", "assign", "trash", "license", "rates"];
 
 /**
  * 企业选项字典的每一类一条（E-1026）：由 字典定义 生成，不手抄；新加一类自动能搜到。
@@ -481,7 +483,8 @@ const 员工说法: Record<string, string[]> = {
 const 字典统一说法 = ["选项字典", "字段选项", "下拉选项", "自定义选项"];
 export const 设置项们: readonly 设置项[] = 原表.map((x) => {
   const 并入 = [...(开关词按项id.get(x.id) ?? []), ...(员工说法[x.id] ?? []), ...(x.id.startsWith("dict.") ? 字典统一说法 : [])].filter((w) => w !== x.名 && !x.别名.includes(w));
-  return { ...x, 别名: 并入.length ? [...x.别名, ...并入] : x.别名, newSection: 新位置of(x.段, x.id) };
+  const 段 = 项段(x.段, x.id);
+  return { ...x, 段, 原段: x.段, 别名: 并入.length ? [...x.别名, ...并入] : x.别名, newSection: 新位置of(段) };
 });
 
 export const 注册表按id = new Map(设置项们.map((x) => [x.id, x]));
@@ -545,7 +548,7 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
     if (选项.生效能力 && 项.需能力?.some((k) => !选项.生效能力!.has(k))) continue;
     const 段 = [项.段, ...(项.也在段 ?? [])].find((k) => 在场段.has(k));
     if (!段) continue;
-    const 只能看 = !!选项.只读 && (!!项.写 || 只读灰掉段.includes(段));
+    const 只能看 = !!选项.只读 && (!!项.写 || 只读灰掉段.includes(项.原段 ?? 段));
     const 别名 = 项.别名.find((a) => a.toLowerCase().includes(w));
     let 命中: 搜到项["命中"] | null = null;
     if (!w) 命中 = "名";
