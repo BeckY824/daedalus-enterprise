@@ -7,18 +7,21 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 指纹 } from "./ai-judge";
-import { 客户状态自动, 跟着项目重算, 重复线索id } from "./cust-status-auto-db";
+import { 客户状态自动, 跟着项目重算, 重复线索id, 重复线索名们 } from "./cust-status-auto-db";
 import { 离职直属上级, 直属上级of, type 组织 } from "./org-core";
 import { 只看的人, 只读角色, 是系统管理员, type 谁 } from "./permissions";
 import { 系统管理员们 } from "./tri-state-people";
 import { 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
 import { 原因来源们, type 原因来源 } from "./reason-text";
 
+/** 这一类算不算「重复线索」：固定那一项的 id，或名字在 重复线索名们 里（和客户状态同一种认法） */
+export const 是重复线索 = (项: { 名: string | null; id: string | null }, 名们: readonly string[]): boolean => 项.id === 重复线索id || (!!项.名 && 名们.includes(项.名));
+
 const 上级of = (org: 组织, 写的人: string): string | null => 直属上级of(org, 写的人) ?? 离职直属上级(org, 写的人);
-/** 待确认通知发给谁：直属上级；没有在职的上级就发系统管理员 */
+/** 待确认通知发给谁：直属上级确认得了（能定类别）才发给 TA；停用、只读角色、没有上级 = 发系统管理员 */
 export function 归类上级(org: 组织, 写的人: string | null): string[] {
   const 上 = 写的人 ? 上级of(org, 写的人) : null;
-  return 上 && org.成员.has(上) ? [上] : 系统管理员们(org);
+  return 上 && 能定类别(org, { id: 上 }, 写的人) ? [上] : 系统管理员们(org);
 }
 export function 能定类别(org: 组织 | null, me: 谁, 写的人: string | null): boolean {
   if (!org) return false;
@@ -48,7 +51,8 @@ export function 定类别(me: 谁, org: 组织 | null, 入: 类别入参, 类别
     const 先 = await prisma.entReasonClass.findUnique({ where: 键, select: { authorId: true } });
     if (!先) return 不行(类别话.没有);
     if (!能定类别(org, me, 先.authorId)) return 不行(类别话.没权限);
-    const 选 = 类别 === null ? null : (await 类别名单(来源)).find((x) => x.名 === 类别);
+    const 名单 = await 类别名单(来源);
+    const 选 = 类别 === null ? null : 名单.find((x) => x.名 === 类别);
     if (选 === undefined) return 不行(类别话.不在名单);
     const 自动 = await 客户状态自动();
     return prisma.$transaction(async (tx): Promise<回> => {
@@ -56,15 +60,17 @@ export function 定类别(me: 谁, org: 组织 | null, 入: 类别入参, 类别
       const 原 = (await 读法.读(tx, [入.sourceId])).get(入.sourceId);
       if (!行 || 行.authorId !== 先.authorId || 行.hash !== 入.hash || !原?.原文 || 指纹(原.原文) !== 行.hash) return 不行(类别话.改过);
       if (!选 && 行.status !== 类别状态.确认) return 不行(类别话.不用确认);
-      const 定: 类别项 = 选 ?? { 名: 行.aiCategory ?? "重复线索", id: 重复线索id };
+      const AI名 = 行.aiCategory ?? "重复线索";
+      const 定: 类别项 = 选 ?? { 名: AI名, id: 名单.find((x) => x.名 === AI名)?.id ?? 重复线索id };
       const 改 = await tx.entReasonClass.updateMany({
         where: { id: 行.id, hash: 行.hash, ...(选 ? {} : { status: 类别状态.确认 }) },
         data: { status: 类别状态.归, category: 定.名, categoryId: 定.id, by: "人", editedById: me.id, editedAt: 现在 },
       });
       if (!改.count) return 不行(类别话.改过);
       // 重复线索不参与客户状态：进出这一类时同一笔重算
-      const 原重复 = 行.status === 类别状态.归 && 行.categoryId === 重复线索id;
-      if (原重复 !== (定.id === 重复线索id)) await 跟着项目重算(tx, 自动, [原.客户]);
+      const 名们 = await 重复线索名们(tx);
+      const 原重复 = 行.status === 类别状态.归 && 是重复线索({ 名: 行.category, id: 行.categoryId }, 名们);
+      if (原重复 !== 是重复线索(定, 名们)) await 跟着项目重算(tx, 自动, [原.客户]);
       return { ok: true, 实体: 读法.实体, 从: 行.category ?? 行.status, 到: 定.名, 链接: 读法.链接(入.sourceId) };
     });
   });

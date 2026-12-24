@@ -2,25 +2,25 @@
  * 手填原因的 AI 归类（T-1041）。业务动作不等它，也不受它影响：
  *   - 业务事务里调 记原因待归（和原文同一笔写），提交后调 请归原因；没归上的由每分钟的钟补（钟上归原因）
  *   - 先抢再问：头一行带旧 triedAt 条件更新，改到了才算抢到，再把同一段原文的其余行一起占住；两个进程同时跑，一段原文只有一个去问
- *   - 只有真问过没归出来（超时、格式不对、名单外）才算一次，满 最多次 记「归不出」。AI 停用、没配、额度不够、接口连不上都不算，下一分钟接着补
+ *   - 只有真问过没归出来（超时、格式不对、名单外、上游拒这句内容）才算一次，满 最多次 记「归不出」。AI 停用、没配、额度不够、接口连不上都不算，下一分钟接着补
  *   - 写结果时再核：还是待归纳、指纹没变、triedAt 还是自己占的那次、原处的原文没改。人改过的状态已经不是待归纳，盖不掉
  *   - 归成「重复线索」不生效，停在待确认，通知写原因那位的直属上级
  */
 import { 分片 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { chatMessagesJSON } from "@/lib/llm";
+import { AI连不上, chatMessagesJSON } from "@/lib/llm";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 指纹 } from "./ai-judge";
 import { AI可用, 当前模型名 } from "./ai-judge-llm";
-import { 重复线索id } from "./cust-status-auto-db";
+import { 重复线索名们 } from "./cust-status-auto-db";
 import { notify } from "./notify";
 import { 读组织 } from "./org";
 import { 遮原文们 } from "./reason-mask";
 import { 原因填写开着 } from "./reason-text-db";
-import { 归类上级 } from "./reason-class-edit";
+import { 归类上级, 是重复线索 } from "./reason-class-edit";
 import { 接上的来源, 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
 import type { 原因来源 } from "./reason-text";
 
@@ -42,16 +42,44 @@ export const 真归类判官: 归类判官 = async (文, 名们, 超时) => {
   return typeof v === "string" ? v.trim() : null;
 };
 
-/** 接口明确拒了（额度、密钥、限流、上游坏，都带 status）或根本没连上：AI 没看到这段原文，不算一次 */
+/**
+ * 400 / 413 / 422 可能是这句原文被拒，也可能是型号名填错一类的配置问题。一遍里头一次碰到，用同一个判官问一句写死的话分清：
+ * 这句也没问成 = 不是原文的事，不算次数、停下；问成了 = 原文被拒，算一次（不然每分钟撞一遍没个完），接着问下一段
+ */
+const 可能拒原文 = (e: unknown): boolean => [400, 413, 422].includes((e as { status?: number } | null)?.status ?? 0);
+const 试问话 = "客户暂时没有需求";
+/** 额度、密钥、限流、上游坏、没连上：和这段原文无关，不算一次，这一遍也不再往下问 */
 const 没问到 = (e: unknown): boolean => {
   const o = e as { status?: unknown; 不降级?: unknown } | null;
-  return typeof o?.status === "number" || o?.不降级 === true || e instanceof TypeError;
+  if (o?.不降级 === true || e instanceof AI连不上 || e instanceof TypeError) return true; // TypeError = 回包读到一半断了
+  return typeof o?.status === "number" && !可能拒原文(e);
 };
 
-/** 业务事务里调：写下（或改写）原因时把类别行置成待归纳，原来的类别作废。原文 = 存进库的那句 */
+/**
+ * 业务事务里调：写下（或改写）原因时把类别行置成待归纳，原来的类别作废。原文 = 存进库的那句。
+ * 人定过类别、交上来还是同一句：保留人定的。改了字才重归，原先谁定的记进操作日志
+ */
 export async function 记原因待归(tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; 原文: string; authorId: string | null }): Promise<string> {
+  const 键 = { source_sourceId: { source: 行.来源, sourceId: 行.sourceId } };
+  const 旧 = await tx.entReasonClass.findUnique({ where: 键, select: { id: true, hash: true, by: true, category: true, editedById: true } });
+  if (旧?.by === "人") {
+    if (旧.hash === 指纹(行.原文)) {
+      await tx.entReasonClass.update({ where: { id: 旧.id }, data: { authorId: 行.authorId } });
+      return 旧.id;
+    }
+    await 记重归(tx, 行, 旧);
+  }
   const 值 = { hash: 指纹(行.原文), status: 类别状态.待, category: null, categoryId: null, aiCategory: null, model: null, by: null, authorId: 行.authorId, editedById: null, editedAt: null, tries: 0, triedAt: null };
-  return (await tx.entReasonClass.upsert({ where: { source_sourceId: { source: 行.来源, sourceId: 行.sourceId } }, create: { source: 行.来源, sourceId: 行.sourceId, ...值 }, update: 值, select: { id: true } })).id;
+  return (await tx.entReasonClass.upsert({ where: 键, create: { source: 行.来源, sourceId: 行.sourceId, ...值 }, update: 值, select: { id: true } })).id;
+}
+
+async function 记重归(tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; authorId: string | null }, 旧: { category: string | null; editedById: string | null }): Promise<void> {
+  const 名of = async (id: string | null) => (id ? (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name : null) ?? "";
+  await tx.auditLog.create({ data: {
+    userId: 行.authorId ?? "system", userName: 行.authorId ? await 名of(行.authorId) : "系统", action: "reason-class-redo", entity: 来源登记[行.来源]?.实体 ?? 行.来源, entityId: 行.sourceId,
+    summary: `原因改了字，重新归类；原先${await 名of(旧.editedById)}定的是「${旧.category ?? ""}」`,
+    detail: JSON.stringify({ 来源: 行.来源, 原类别: 旧.category, 原定的人: 旧.editedById }),
+  } });
 }
 
 type 选项 = { 现在?: Date; 判官?: 归类判官; 超时?: number };
@@ -126,6 +154,7 @@ export function 归原因(ids: readonly string[] | null, 选: 选项 = {}): Prom
     if (!(await prisma.entReasonClass.findFirst({ where: { ...范围, status: 类别状态.待 }, select: { id: true } }))) return 明细;
     if (!选.判官 && !(await AI可用())) return { ...明细, 停因: "AI没开" };
     const 看过: string[] = [];
+    let 试问过 = false;
     while (看过.length < 每次最多段) {
       const 段 = await 抢一段(范围, 看过, 现在);
       if (!段) break;
@@ -139,11 +168,16 @@ export function 归原因(ids: readonly string[] | null, 选: 选项 = {}): Prom
       if (!名单.length) continue;
       const [遮好] = await 遮原文们([先.原文]);
       let 中: 类别项 | undefined;
+      const 问 = (文: string) => 限时问(选.判官 ?? 真归类判官, 文, 名单.map((x) => x.名), 选.超时 ?? 归类超时毫秒);
       try {
-        const 答 = await 限时问(选.判官 ?? 真归类判官, 遮好, 名单.map((x) => x.名), 选.超时 ?? 归类超时毫秒);
+        const 答 = await 问(遮好);
         中 = 名单.find((x) => x.名 === 答);
       } catch (e) {
         if (没问到(e) || (!选.判官 && !(await AI可用()))) return { ...明细, 停因: "AI没问到" }; // 后面几段也一样，这一遍不再试
+        if (可能拒原文(e) && !试问过) {
+          试问过 = true;
+          if (!(await 问(试问话).then(() => true, () => false))) return { ...明细, 停因: "AI没问到" };
+        }
       }
       明细.问了++;
       const 后 = await 对得上的({ ...段, 行: 先.行 });
@@ -153,7 +187,7 @@ export function 归原因(ids: readonly string[] | null, 选: 选项 = {}): Prom
         await 写(段, 们, 现在, {}, { tries: { increment: 1 } });
         continue;
       }
-      const 重复 = 中.id === 重复线索id;
+      const 重复 = 是重复线索(中, await 重复线索名们());
       const 模型 = 选.判官 ? null : await 当前模型名();
       const 成 = await 写(段, 们, 现在, {}, { status: 重复 ? 类别状态.确认 : 类别状态.归, category: 重复 ? null : 中.名, categoryId: 重复 ? null : 中.id, aiCategory: 中.名, model: 模型, by: "AI" });
       明细.归了 += 成.length;

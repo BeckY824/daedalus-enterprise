@@ -65,7 +65,7 @@ beforeEach(async () => {
   管理员 = await 造人("a@x", "只读某某", "ADMIN", "admin");
   教练 = await 造人("c@x", "教练某某", "SALES", "coach");
 });
-afterEach(() => { 设归类调度(null); vi.unstubAllEnvs(); 忘掉企业版范围(); });
+afterEach(() => { 设归类调度(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); 忘掉企业版范围(); });
 
 describe("送出前遮掉（用例 21）", () => {
   it("号码、邮箱、别的客户的全名 / 去尾 / 简称 / 回收站里的、联系人、同事都不出去，翻页不漏", async () => {
@@ -239,5 +239,190 @@ describe("「重复线索」确认和改类别的权限", () => {
     expect(await 以(上级, () => 改原因类别({ ...a.入, hash: "旧的" }, "其他"))).toMatchObject({ ok: false });
     expect(await 以(系管, () => 改原因类别({ ...a.入, 来源: "转让" }, "其他"))).toMatchObject({ ok: false });
     expect(await 行(a.id)).toMatchObject({ status: "待确认", editedById: null });
+  });
+});
+
+const 配AI = () => { vi.stubEnv("LLM_API_KEY", "fake"); vi.stubEnv("LLM_BASE_URL", "http://127.0.0.1:9/v1"); vi.stubEnv("LLM_MODEL", "fake"); invalidateSettingsCache(); };
+const 打桩 = (f: () => Promise<Response>) => { const 发 = vi.fn(f); vi.stubGlobal("fetch", 发); return 发; };
+const 回码 = (status: number, message = "x") => async () => new Response(JSON.stringify({ error: { message } }), { status, headers: { "Content-Type": "application/json" } });
+
+describe("真判官：没问到的不算次数", () => {
+  it("断网：补跑几遍都不算次数，一遍碰到就停", async () => {
+    配AI();
+    const 发 = 打桩(async () => { throw new TypeError("fetch failed"); });
+    const a = await 判无效();
+    await 判无效("另外写的一句完全不同的原因");
+    for (let i = 0; i < 3; i++) expect(await 归原因(null, { 现在: 后(i * 2) })).toMatchObject({ 问了: 0, 停因: "AI没问到" });
+    // 两段活，每遍只撞一段就停（chatMessagesJSON 自己会去掉 response_format 再发一次，所以一遍 2 个请求）
+    expect(发).toHaveBeenCalledTimes(6);
+    expect(await 行(a.id)).toMatchObject({ status: "待归纳", tries: 0 });
+  });
+});
+
+const 试问句 = "客户暂时没有需求";
+/** 请求里带着被拒那几个字的回错误码，别的（含试问那句）正常回 */
+const 只拒 = (词: readonly string[], status = 400) => {
+  const 发 = vi.fn(async (_: unknown, o: { body: string }) => 词.some((x) => o.body.includes(x))
+    ? 回码(status, "Content Exists Risk")()
+    : new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ 类别: "客户终止" }) }, finish_reason: "stop" }] }), { status: 200, headers: { "Content-Type": "application/json" } }));
+  vi.stubGlobal("fetch", 发);
+  return 发;
+};
+const 几句 = async (n: number, 前: string) => { const o: string[] = []; for (let i = 0; i < n; i++) o.push((await 判无效(`${前}第${"甲乙丙丁戊"[i]}句原因`)).id); return o; };
+const 看 = async (ids: string[]) => { const o: string[] = []; for (const id of ids) { const r = await 行(id); o.push(`${r.status}/${r.tries}`); } return o; };
+const 跑 = async (轮: number) => { for (let i = 0; i < 轮; i++) await 归原因(null, { 现在: 后(i * 2) }); };
+
+describe("真判官：上游拒这句原文", () => {
+  it("只拒原文：算一次、接着问下一段，满 3 次停在归不出、不再调", async () => {
+    配AI();
+    const 发 = 只拒([句, "另外写的"]);
+    const a = await 判无效(), b = await 判无效("另外写的一句完全不同的原因");
+    expect(await 归原因(null, { 现在: T0 })).toEqual({ 问了: 2, 归了: 0 });
+    for (let i = 1; i < 3; i++) await 归原因(null, { 现在: 后(i * 2) });
+    for (const x of [a, b]) expect(await 行(x.id)).toMatchObject({ status: "归不出", tries: 3 });
+    const 次 = 发.mock.calls.length;
+    await 归原因(null, { 现在: 后(60) });
+    expect(发).toHaveBeenCalledTimes(次);
+  });
+  it.each([400, 413, 422])("型号填错一类（全回 %i），五段待归：试问也不成，一次都不算", async (码) => {
+    配AI();
+    打桩(回码(码));
+    const a = await 几句(5, "型号错");
+    expect(await 归原因(null, { 现在: T0 })).toEqual({ 问了: 0, 归了: 0, 停因: "AI没问到" });
+    await 跑(3);
+    expect(await 看(a)).toEqual(Array(5).fill("待归纳/0"));
+  });
+  it("型号填错、只有一段待归：也不算次数", async () => {
+    配AI();
+    打桩(回码(400, "Model Not Exist"));
+    const a = await 几句(1, "型号错");
+    await 跑(3);
+    expect(await 看(a)).toEqual(["待归纳/0"]);
+  });
+  it("三段原文真被拒、没有别的待归：照样停在归不出，每轮只试问一次", async () => {
+    配AI();
+    const 发 = 只拒(["被拒"]);
+    const a = await 几句(3, "被拒");
+    await 归原因(null, { 现在: T0 });
+    expect(发.mock.calls.filter(([, o]) => o.body.includes(试问句))).toHaveLength(1);
+    await 跑(20);
+    expect(await 看(a)).toEqual(Array(3).fill("归不出/3"));
+  });
+  it("五段里一段被拒：只有它归不出", async () => {
+    配AI();
+    只拒(["被拒"]);
+    const a = await 几句(1, "被拒"), b = await 几句(4, "正常");
+    await 跑(6);
+    expect(await 看([...a, ...b])).toEqual(["归不出/3", ...Array(4).fill("已归/0")]);
+  });
+  it("401、402、429、5xx：不算次数，这一轮停下，不逐条撞", async () => {
+    配AI();
+    const a = await 判无效();
+    await 判无效("另外写的一句完全不同的原因");
+    for (const [i, 码] of [401, 402, 429, 500, 503].entries()) {
+      const 发 = 打桩(回码(码));
+      expect(await 归原因(null, { 现在: 后(i * 2) }), String(码)).toMatchObject({ 问了: 0, 停因: "AI没问到" });
+      expect(发.mock.calls.length, String(码)).toBe(1);
+    }
+    expect(await 行(a.id)).toMatchObject({ status: "待归纳", tries: 0 });
+  });
+});
+
+describe("「重复线索」通知发给确认得了的人", () => {
+  const 收到的 = async (改: () => Promise<unknown>) => {
+    await 改();
+    忘掉企业版范围();
+    忘掉跨请求记住的();
+    await 判无效();
+    await 归原因(null, { 现在: T0, 判官: 答("重复线索") });
+    return (await raw.entNotice.findMany({ where: { kind: "重复线索确认" } })).map((x) => x.userId);
+  };
+  const 换上级 = (id: string | null) => () => raw.entMember.update({ where: { userId: 销售.id }, data: { managerId: id } });
+  it.each([
+    ["销售教练", () => 换上级(教练.id)()],
+    ["只读管理员", () => 换上级(管理员.id)()],
+    ["停用了", () => raw.user.update({ where: { id: 上级.id }, data: { active: false } })],
+    ["没设", () => 换上级(null)()],
+  ] as const)("直属上级是%s：发系统管理员", async (_, 改) => {
+    expect(await 收到的(改)).toEqual([系管.id]);
+  });
+});
+
+describe("字典里改名 / 停用 / 新建同名后，重复线索仍要确认", () => {
+  const 改固定项 = async (data: { name?: string; active?: boolean }) => {
+    await 类别名单("判无效");
+    await raw.entDictItem.update({ where: { id: 重复线索id }, data });
+  };
+  const 新建同名 = () => raw.entDictItem.create({ data: { id: "invalid-new", kind: "invalid", name: "重复线索", sort: 99 } });
+  const 归成 = async (名: string) => {
+    忘掉跨请求记住的();
+    const a = await 判无效();
+    await 归原因(null, { 现在: T0, 判官: 答(名) });
+    return { ...a, 行: await 行(a.id) };
+  };
+  const 确认 = (a: { p: string; 行: { hash: string } }) => { 桩.我 = 上级; return 以谁的身份(上级.id, () => 确认重复线索({ 来源: "判无效", sourceId: a.p, hash: a.行.hash })); };
+  it("改名：固定那一项照 id 认", async () => {
+    await 改固定项({ name: "重复录入" });
+    const a = await 归成("重复录入");
+    expect(a.行.status).toBe("待确认");
+    expect(await 确认(a)).toEqual({ ok: true });
+    expect(await 行(a.id)).toMatchObject({ category: "重复录入", categoryId: 重复线索id });
+  });
+  it("新建同名：归到新项也先确认，确认后记新项", async () => {
+    await 改固定项({ name: "重复录入" });
+    await 新建同名();
+    const a = await 归成("重复线索");
+    expect(a.行).toMatchObject({ status: "待确认", category: null });
+    expect(await 确认(a)).toEqual({ ok: true });
+    expect(await 行(a.id)).toMatchObject({ status: "已归", category: "重复线索", categoryId: "invalid-new" });
+  });
+  it("停用：停了的不在名单里归不上；改名停用后新建同名的仍先确认", async () => {
+    await 改固定项({ active: false });
+    const a = await 归成("重复线索");
+    expect(a.行).toMatchObject({ status: "待归纳", tries: 1 });
+    await 改固定项({ name: "重复录入" });
+    await 新建同名();
+    忘掉跨请求记住的();
+    await 归原因(null, { 现在: 后(2), 判官: 答("重复线索") });
+    expect(await 行(a.id)).toMatchObject({ status: "待确认", category: null });
+  });
+});
+
+describe("上级定过的类别，写的人再交一次", () => {
+  const 定过 = async () => {
+    const a = await 判无效();
+    桩.我 = 上级;
+    expect(await 以谁的身份(上级.id, async () => 改原因类别({ 来源: "判无效", sourceId: a.p, hash: (await 行(a.id)).hash }, "其他"))).toEqual({ ok: true });
+    return a;
+  };
+  const 再交 = (p: string, 原文: string) => raw.$transaction((tx) => 记原因待归(tx as never, { 来源: "判无效", sourceId: p, 原文, authorId: 销售.id }));
+  const 重归记录 = () => raw.auditLog.findMany({ where: { action: "reason-class-redo" } });
+  it("原样：保留人定的，不重归", async () => {
+    const a = await 定过();
+    expect(await 再交(a.p, 句)).toBe(a.id);
+    const 判 = 答("客户终止");
+    await 归原因(null, { 现在: T0, 判官: 判 });
+    expect(判).not.toHaveBeenCalled();
+    expect(await 行(a.id)).toMatchObject({ status: "已归", category: "其他", by: "人", editedById: 上级.id });
+    expect(await 重归记录()).toEqual([]);
+  });
+  it("改了字：重归，并记下原先谁定的", async () => {
+    const a = await 定过();
+    const 新 = "另外写的一句完全不同的原因";
+    await raw.entLeadVerify.update({ where: { projectId: a.p }, data: { invalidReason: 新 } });
+    await 再交(a.p, 新);
+    await 归原因(null, { 现在: T0, 判官: 答("客户终止") });
+    expect(await 行(a.id)).toMatchObject({ status: "已归", category: "客户终止", by: "AI", editedById: null });
+    const [记] = await 重归记录();
+    expect(记).toMatchObject({ userId: 销售.id, entity: "Project", entityId: a.p });
+    expect(记.summary).toContain("上级某某");
+    expect(记.summary).toContain("其他");
+  });
+  it("没带写的人：日志记「系统」，不记成定类别的上级改了字", async () => {
+    const a = await 定过();
+    await raw.$transaction((tx) => 记原因待归(tx as never, { 来源: "判无效", sourceId: a.p, 原文: "另外写的一句完全不同的原因", authorId: null }));
+    const [记] = await 重归记录();
+    expect(记).toMatchObject({ userId: "system", userName: "系统" });
+    expect(记.summary).toContain("上级某某");
   });
 });
