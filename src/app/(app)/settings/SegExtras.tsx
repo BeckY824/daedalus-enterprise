@@ -78,7 +78,7 @@ export function SettingsBack() {
 /**
  * 右侧实际渲哪些段：正常是 摆；有没存的改动时，之前渲过的段藏着不卸（开关「只看开关」、改搜索词不能把草稿丢掉）。
  */
-export function use渲段<T extends { key: string }>(摆: T[], 全: T[], 有没存: boolean): { 段: T; 藏: boolean }[] {
+export function useSegList<T extends { key: string }>(摆: T[], 全: T[], 有没存: boolean): { 段: T; 藏: boolean }[] {
   const 摆键 = 摆.map((x) => x.key);
   const [挂过, set挂过] = useState<string[]>(摆键);
   const 该 = 有没存 ? [...挂过, ...摆键.filter((k) => !挂过.includes(k))] : 摆键;

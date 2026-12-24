@@ -43,7 +43,7 @@ import { 落点, 组们, 段新位置, 实段 } from "@/lib/enterprise/settings-
 import { 跳到项事件 } from "@/lib/settings-jump"; import { 不守了, 人动事件, 守保存位置 } from "@/lib/settings-save-scroll";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
-import { 段头位, SwitchLastProvider, SettingsBack, use渲段 } from "./SegExtras";
+import { 段头位, SwitchLastProvider, SettingsBack, useSegList } from "./SegExtras";
 import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import type { BusinessConfig } from "@/lib/business-config";
@@ -571,7 +571,7 @@ export default function SettingsView({
   const 搜着去 = (x: (typeof 目录)[number], 闪: boolean) => 去(x.key, { 闪 });
   /** 搜索时左栏只列短名单；平时列 6 组，当前组底下展开它的段 */
   const 分好组: [string, string, typeof 目录][] = 搜着 ? [["", "", 搜到的]] : 有的组.map((g) => [g.key, g.名, g.key === 当前组 ? 组内段(g.key) : []]);
-  const 渲段 = use渲段(摆段, 目录, 有没存);
+  const 渲段 = useSegList(摆段, 目录, 有没存);
 
   return (
     <>
