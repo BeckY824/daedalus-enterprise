@@ -195,7 +195,7 @@ it("切换视图（看别人视角）：行尾和批量的编辑、删除都收�
   try {
     expect(await page.getByRole("button", { name: /^更多操作 我的一/ }).count(), "平时有「⋯」").toBe(1);
     await page.evaluate(() => (window as unknown as { __render: (v: boolean) => void }).__render(true));
-    await expect.poll(() => page.getByRole("button", { name: /^更多操作 / }).count(), "菜单里只有编辑、删除的，整颗不摆").toBe(0);
+    await expect.poll(() => page.getByRole("button", { name: /^更多操作 / }).count(), { message: "菜单里只有编辑、删除的，整颗不摆" }).toBe(0);
     await 勾(page, ["c1"]);
     await page.locator(".list-sel").waitFor();
     expect(await 批量钮(page, /删除/).count()).toBe(0);
