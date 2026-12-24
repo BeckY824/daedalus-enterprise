@@ -15,10 +15,10 @@ import { 来源登记, 类别名单, 类别状态, type 类别项 } from "./reas
 import { 原因来源们, type 原因来源 } from "./reason-text";
 
 const 上级of = (org: 组织, 写的人: string): string | null => 直属上级of(org, 写的人) ?? 离职直属上级(org, 写的人);
-/** 待确认通知发给谁：直属上级；没有在职的上级就发系统管理员 */
+/** 待确认通知发给谁：直属上级确认得了（能定类别）才发给 TA；停用、只读角色、没有上级 = 发系统管理员 */
 export function 归类上级(org: 组织, 写的人: string | null): string[] {
   const 上 = 写的人 ? 上级of(org, 写的人) : null;
-  return 上 && org.成员.has(上) ? [上] : 系统管理员们(org);
+  return 上 && 能定类别(org, { id: 上 }, 写的人) ? [上] : 系统管理员们(org);
 }
 export function 能定类别(org: 组织 | null, me: 谁, 写的人: string | null): boolean {
   if (!org) return false;

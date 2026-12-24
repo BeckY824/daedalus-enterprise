@@ -282,3 +282,23 @@ describe("真判官：上游拒这句原文", () => {
     expect(await 行(a.id)).toMatchObject({ status: "待归纳", tries: 0 });
   });
 });
+
+describe("「重复线索」通知发给确认得了的人", () => {
+  const 收到的 = async (改: () => Promise<unknown>) => {
+    await 改();
+    忘掉企业版范围();
+    忘掉跨请求记住的();
+    await 判无效();
+    await 归原因(null, { 现在: T0, 判官: 答("重复线索") });
+    return (await raw.entNotice.findMany({ where: { kind: "重复线索确认" } })).map((x) => x.userId);
+  };
+  const 换上级 = (id: string | null) => () => raw.entMember.update({ where: { userId: 销售.id }, data: { managerId: id } });
+  it.each([
+    ["销售教练", () => 换上级(教练.id)()],
+    ["只读管理员", () => 换上级(管理员.id)()],
+    ["停用了", () => raw.user.update({ where: { id: 上级.id }, data: { active: false } })],
+    ["没设", () => 换上级(null)()],
+  ] as const)("直属上级是%s：发系统管理员", async (_, 改) => {
+    expect(await 收到的(改)).toEqual([系管.id]);
+  });
+});
