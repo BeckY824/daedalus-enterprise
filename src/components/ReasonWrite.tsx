@@ -1,6 +1,6 @@
 "use client";
 /** 手填原因的那一格（T-1041）：和点选块 ReasonChips 并存，由 ConsequenceDialog 的 填写 用。差几个字边写边说，判法和服务端同一份（reason-text.ts） */
-import { useEffect, useId, type RefObject } from "react";
+import { useId, useImperativeHandle, type RefObject } from "react";
 import { Input } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import { 原因上限, 手填原因缺话, type 原因来源, type 原因门槛 } from "@/lib/enterprise/reason-text";
@@ -12,7 +12,7 @@ export default function ReasonWrite({ 填写, 写, on写, disabled, 收草稿 }:
   const 提示id = useId();
   const 叫 = 填写.叫 ?? "原因";
   const 草稿 = useFormDraft({ 键: 填写.草稿键 ?? null, 值: { 写 }, 带回: (v) => on写(v.写 ?? "") });
-  useEffect(() => { if (收草稿) 收草稿.current = () => 草稿.存好了(); });
+  useImperativeHandle(收草稿, () => () => 草稿.存好了());
   const 缺 = 手填原因缺话(写, 填写.门槛, 填写.来源);
   return (
     <div className="csq-why">
