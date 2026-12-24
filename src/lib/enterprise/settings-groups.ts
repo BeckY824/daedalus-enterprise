@@ -81,18 +81,20 @@ const 项归段: ReadonlyArray<readonly [string, string]> = [
   ...分到("lead", "org.rule", "org.history_from", "org.act.historyfromrow", "org.line_dept", "org.act.linedeptcard", "org.orphan_reviewer",
     "org.switch.market_judge", "org.switch.scan_detect", "org.switch.repeat_sleep", "org.switch.create_roles", "org.switch.dedup_trace_card",
     "org.switch.auto_assign", "org.switch.lead_quota", "org.switch.stop_clock", "org.switch.receive_calendar", "business.holiday", "business.act.holidaycard"),
-  ...分到("visibility", "org.rule.org_scope", "org.rule.field_perm", "org.rule.share_confirm", "org.switch.coach_scope", "org.coach_scope", "org.field_perm", "org.list_cols", "org.act.orgtab"),
+  ...分到("visibility", "org.rule.org_scope", "org.rule.field_perm", "org.rule.share_confirm", "org.switch.coach_scope", "org.coach_scope", "org.field_perm", "org.list_cols", "org.act.orgtab2"),
+  ...分到("members", "org.dept", "org.member", "org.act.orgtab3", "org.act.orgtab4", "org.act.orgtab5", "org.act.orgtab6"),
   ...分到("comm", "org.rule.block_meaningless", "org.rule.wa_need_phone", "recycle.label", "recycle.act.recycletab3"),
   ...分到("editwho", "org.settings_who"),
   ...分到("duties", "org.trash_helpers", "org.invoice_markers"),
   ...分到("feishu", "org.sync", "org.feishu_push", "org.act.orgsynccard", "org.act.feishuconnectcard", "org.switch.feishu_inbound", "org.switch.feishu_notice_card"),
   ...分到("ai", "org.switch.paste", "org.switch.script_library", "org.switch.recording_star", "business.star_confirmers", "business.coach_desk", "business.skill_score", "business.act.skillscorecard"),
   ...分到("recycle", "org.switch.pending_claim", "org.switch.pool_by_line", "project.limit", "project.timeout", "project.multi_pool"),
-  ...分到("commission", "org.switch.finance_mgmt", "org.switch.invoice_ocr", "org.switch.payment_fx", "org.switch.settle_pick", "org.switch.settle_base_off", "project.commission"),
+  ...分到("commission", "project.act.projectsettingstab14", "org.switch.finance_mgmt", "org.switch.invoice_ocr", "org.switch.payment_fx", "org.switch.settle_pick", "org.switch.settle_base_off", "project.commission"),
   ...分到("members", "org.switch.bulk_transfer", "org.switch.attach_usage", "org.switch.onboarding_guide", "org.stats_start", "org.act.statsstartrow"),
   ...分到("project", "org.switch.multi_contract"),
-  ...分到("dicts", "dict", "project.roles", "project.exc_types", "project.dict", "project.dict_new", "project.dict_rename", "project.dict_tabs", "project.assign_use", "business.act.businesssettingstab1"),
-  ...分到("blockers", "project.block_type", "project.block_impact", "project.block_roles", "project.reason"),
+  ...分到("dicts", "dict", "project.roles", "project.exc_types", "project.dict", "project.dict_new", "project.dict_rename", "project.dict_tabs", "project.assign_use", "project.act.projectsettingstab1", "project.act.projectsettingstab5", "project.act.projectsettingstab6"),
+  ...分到("blockers", "project.block_type", "project.block_impact", "project.block_roles", "project.reason",
+    "project.act.projectsettingstab9", "project.act.projectsettingstab10", "project.act.projectsettingstab11", "project.act.projectsettingstab12", "project.act.projectsettingstab13"),
 ];
 
 function 前缀中(id: string, 前缀: string) {
@@ -101,6 +103,15 @@ function 前缀中(id: string, 前缀: string) {
   // 前缀后面不能紧跟字母（org.dept 命中 org.dept.name、不命中 org.deptx；act 按钮项前缀后跟的是序号）
   return 下 === undefined || !/[a-z\u4e00-\u9fff]/i.test(下);
 }
+
+/** 同一个按钮 id 挂在几张卡上、这几张卡又分在不同段：第一个是主段，其余是 也在段 */
+export const 跨段按钮: Readonly<Record<string, readonly string[]>> = {
+  "org.act.orgtab1": ["duties", "visibility", "editwho", "lead"],
+  "project.act.projectsettingstab2": ["dicts", "recycle", "blockers"],
+  "project.act.projectsettingstab3": ["dicts", "blockers"],
+  "project.act.projectsettingstab4": ["dicts", "blockers"],
+  "project.act.projectsettingstab14": ["commission", "rates"],
+};
 
 /** 注册表一项现在归哪一段 */
 export function 项段(原段: string, id: string): string {

@@ -5,7 +5,7 @@
  * 谁看得到：只按「段」判断，段在不在场由 SettingsView 的目录（来自 设置范围of 等现有能力函数）决定，这里不另写一套。
  * 不做拼音首字母：仓库里没有现成的拼音 helper。
  */
-import { 新位置of, 项段 } from "./settings-groups";
+import { 新位置of, 项段, 跨段按钮 } from "./settings-groups";
 import { 字典种类们, 字典定义 } from "./dict-kinds";
 import { 规则, 规则名们, 规则名话, 规则说明话, type 规则名 } from "./rules-table";
 import { 开关表, type 开关定义 } from "./switch-table";
@@ -483,8 +483,9 @@ const 员工说法: Record<string, string[]> = {
 const 字典统一说法 = ["选项字典", "字段选项", "下拉选项", "自定义选项"];
 export const 设置项们: readonly 设置项[] = 原表.map((x) => {
   const 并入 = [...(开关词按项id.get(x.id) ?? []), ...(员工说法[x.id] ?? []), ...(x.id.startsWith("dict.") ? 字典统一说法 : [])].filter((w) => w !== x.名 && !x.别名.includes(w));
-  const 段 = 项段(x.段, x.id);
-  return { ...x, 段, 原段: x.段, 别名: 并入.length ? [...x.别名, ...并入] : x.别名, newSection: 新位置of(段) };
+  const 跨 = 跨段按钮[x.id];
+  const 段 = 跨?.[0] ?? 项段(x.段, x.id);
+  return { ...x, 段, ...(跨 ? { 也在段: 跨.slice(1) } : {}), 原段: x.段, 别名: 并入.length ? [...x.别名, ...并入] : x.别名, newSection: 新位置of(段) };
 });
 
 export const 注册表按id = new Map(设置项们.map((x) => [x.id, x]));

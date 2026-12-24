@@ -4,7 +4,7 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 落点, 组们, 段新位置, 旧深链们, 新位置of } from "@/lib/enterprise/settings-groups";
+import { 落点, 组们, 段新位置, 段别名, 旧深链们, 新位置of } from "@/lib/enterprise/settings-groups";
 import { 设置项们, 搜设置, 通用按钮名, 只个人可见段 } from "@/lib/enterprise/settings-registry";
 
 const 全部段 = Object.keys(段新位置);
@@ -18,14 +18,15 @@ function 走(dir: string, out: string[]) {
 }
 
 describe("设置页 6 组一组一页", () => {
-  it("6 组，每个旧 key 都落在某一组，落点 = 它自己那段 + 所在组", () => {
+  it("6 组，每个旧 key 都落在某一组：还在的落自己那段，并掉的落并进去的段", () => {
     expect(组们.map((g) => g.key)).toEqual(["me", "people", "lead", "project", "biz", "data"]);
     // 段数不写死：合 main 带进新段（如桌面端）会变；只认不重名、不少于单 2 拆完的 21
     expect(new Set(旧深链们).size).toBe(旧深链们.length);
     expect(旧深链们.length).toBeGreaterThanOrEqual(21);
     for (const k of 旧深链们) {
       const 点 = 落点(k, 全部段);
-      expect(点, k).toEqual({ 组: 段新位置[k].组, 段: k });
+      const 段 = 段新位置[k] ? k : 段别名[k];
+      expect(点, k).toEqual({ 组: 段新位置[段].组, 段 });
       expect(组们.some((g) => g.key === 点!.组), k).toBe(true);
     }
   });
@@ -42,8 +43,8 @@ describe("设置页 6 组一组一页", () => {
       const 点 = 落点(key, 全部段, true);
       expect(点, `${文件} ?tab=${key}`).not.toBeNull();
       // 旧 key switches（开关总览已删）落「成员与部门」组并打开只看开关，没有自己那一段
-      if (key === "switches") { expect(点!.组, 文件).toBe("people"); continue; }
-      expect(点!.段, 文件).toBe(key);
+      if (key === "switches") { expect(点!.组, 文件).toBe("lead"); continue; }
+      expect(点!.段, 文件).toBe(段新位置[key] ? key : 段别名[key]);
       if (期望[key]) expect(点!.组, `${文件} ?tab=${key}`).toBe(期望[key]);
     }
   });
@@ -51,19 +52,25 @@ describe("设置页 6 组一组一页", () => {
   it("新组 key 也能当 ?tab=；不在场的段 / 不认的 key 落 null（调用方落到第一个可见组第一段）", () => {
     expect(落点("data", 全部段)).toEqual({ 组: "data", 段: null });
     expect(落点("org", 只个人可见段)).toBeNull();
-    // 旧 ?tab=switches：系统管理员落到成员与部门组并打开「只看开关」；其他身份落回默认
-    expect(落点("switches", 全部段, true)).toEqual({ 组: "people", 段: null, 只开关: true });
+    // 旧 ?tab=switches：系统管理员落到线索分配组并打开「只看开关」；其他身份落回默认
+    expect(落点("switches", 全部段, true)).toEqual({ 组: "lead", 段: null, 只开关: true });
     expect(落点("switches", 全部段)).toBeNull();
     expect(落点("switches", 只个人可见段, true)).toBeNull();
     expect(落点("people", 只个人可见段)).toBeNull();
     expect(落点("乱写", 全部段)).toBeNull();
     expect(落点(null, 全部段)).toBeNull();
-    expect(落点("rules", 只个人可见段)).toEqual({ 组: "me", 段: "rules" });
+    expect(落点("rules", 只个人可见段)).toEqual({ 组: "me", 段: "perm" });
+    // 各身份的旧链接落点：销售管理的 quota 照旧、市场管理的 quota 落 assign、系统管理员落 lead、财务的 rates 照旧
+    expect(落点("quota", 只个人可见段)).toEqual({ 组: "lead", 段: "quota" });
+    expect(落点("quota", ["profile", "assign"])).toEqual({ 组: "lead", 段: "assign" });
+    expect(落点("assign", 全部段.filter((k) => k !== "assign" && k !== "quota"))).toEqual({ 组: "lead", 段: "lead" });
+    expect(落点("rates", 只个人可见段)).toEqual({ 组: "project", 段: "rates" });
+    for (const [旧, 新] of [["keymap", "appearance"], ["enterprise", "imports"], ["org", "members"]]) expect(落点(旧, 全部段)?.段, 旧).toBe(新);
   });
 
   it("注册表新位置：每条都有，路径 = 组 › 新段，与段表一致", () => {
     for (const x of 设置项们) {
-      expect(x.newSection, x.id).toBe(新位置of(x.段, x.id));
+      expect(x.newSection, x.id).toBe(新位置of(x.段));
       expect(x.newSection, x.id).toMatch(/ › /);
     }
     expect(设置项们.find((x) => x.id === "ai.model")!.newSection).toBe("业务与 AI › AI 与录音点评");
@@ -88,7 +95,7 @@ describe("设置页 6 组一组一页", () => {
       "org.line_dept": "线索分配 › 线索分配",
       "org.orphan_reviewer": "线索分配 › 线索分配",
       "business.holiday": "线索分配 › 线索分配",
-      "project.assign_use": "线索分配 › 线索分配",
+      "project.assign_use": "业务与 AI › 下拉选项",
       "org.sync.cred": "成员与部门 › 飞书通讯录与推送",
       "org.feishu_push": "成员与部门 › 飞书通讯录与推送",
       "org.field_perm": "成员与部门 › 谁能看什么",
@@ -98,10 +105,15 @@ describe("设置页 6 组一组一页", () => {
       "org.dept.name": "成员与部门 › 成员与部门",
       "org.member.role": "成员与部门 › 成员与部门",
       "member.table": "成员与部门 › 成员与部门",
-      "dict.custType": "业务与 AI › 字段选项",
-      "project.dict_tabs": "业务与 AI › 字段选项",
+      "dict.custType": "业务与 AI › 下拉选项",
+      "project.dict_tabs": "业务与 AI › 下拉选项",
       "project.roles": "业务与 AI › 下拉选项",
-      "business.sources": "业务与 AI › 下拉选项",
+      // 三个标签框和业务基础是同一张表单、同一个保存，没拆去下拉选项
+      "business.sources": "业务与 AI › 业务基础",
+      "org.rule.field_perm": "成员与部门 › 谁能看什么",
+      "org.rule.block_meaningless": "项目与公海 › 沟通质量",
+      "recycle.label": "项目与公海 › 沟通质量",
+      "org.stats_start": "成员与部门 › 成员与部门",
       "business.intro": "业务与 AI › 业务基础",
       "project.limit.switch": "项目与公海 › 公海与回收",
       "project.timeout.days": "项目与公海 › 公海与回收",
