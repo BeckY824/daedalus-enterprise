@@ -693,7 +693,9 @@ it("F-074：Esc 同关闭；输入框里有字、改名框开着、⋯ 菜单开
     await page.waitForTimeout(300);
     // 都没有：Esc 回初始态
     await page.locator(".cli-frame").click({ position: { x: 5, y: 200 } });
+    console.log("PROBE", await page.evaluate(() => { (window as any).__k=[]; document.addEventListener("keydown", (e) => (window as any).__k.push(["doc", e.defaultPrevented, (e.target as any).className])); return JSON.stringify({ act: (document.activeElement as any)?.className, q: [...document.querySelectorAll(".cli-stop, .cli-head-in, .ant-modal-wrap:not([style*='display: none']), .ant-drawer-open, .ant-dropdown:not(.ant-dropdown-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)")].map((x) => x.className), v: [...document.querySelectorAll("textarea")].map((x: any) => x.value) }); }));
     await page.keyboard.press("Escape");
+    console.log("PROBE2", await page.evaluate(() => JSON.stringify((window as any).__k)));
     expect(await 去()).toBe("/dashboard");
     expect(errors).toEqual([]);
   } finally { await page.close(); }

@@ -84,6 +84,7 @@ for (const w of [1440, 1280, 1024, 390]) {
         expect(m.r).toBeLessThanOrEqual(w >= 1024 ? m.vw - 8 : m.vw); // 电脑宽不贴视口边，手机宽不出视口
         expect(m.溢).toBe(false);
         if (w >= 1024) expect(Math.abs(m.r - m.钮右)).toBeLessThanOrEqual(24); // 右缘跟着 ⓘ（箭头偏移内）
+        console.log("PROBE", i, JSON.stringify(m), await page.evaluate(() => [...document.querySelectorAll(".ant-tooltip")].map((x: any) => x.className.replace(/css-\S+/g, "") + "|" + Math.round(x.getBoundingClientRect().height) + "|" + x.textContent.slice(0, 12)).join(" ;; ")));
         if (i === 2) expect(m.h).toBeGreaterThan(40); // 长口径折成多行
         await page.keyboard.press("Escape");
       }
