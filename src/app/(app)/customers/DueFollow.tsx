@@ -10,15 +10,16 @@ import { 接力链接, 记接力, 读接力, 挑下一位, type 接力, type 到
 /** 名单最多等这么久 */
 const 等名单 = 8000;
 
-/** 取不到（断网、登录过期）给 null，等太久给 "超时" */
-async function 取ids(query = ""): Promise<string[] | "超时" | null> {
+/** 连不上给 "断网"，取不到（登录过期等）给 null，等太久给 "超时" */
+async function 取ids(query = ""): Promise<string[] | "超时" | "断网" | null> {
   const 断 = new AbortController();
   const 钟 = setTimeout(() => 断.abort(), 等名单);
   try {
     const r = await fetch(`/api/customers/due-next${query}`, { cache: "no-store", signal: 断.signal });
     return r.ok ? ((await r.json()) as { ids: string[] }).ids : null;
-  } catch {
-    return 断.signal.aborted ? "超时" : null;
+  } catch (e) {
+    // fetch 连不上抛 TypeError
+    return 断.signal.aborted ? "超时" : e instanceof TypeError ? "断网" : null;
   } finally {
     clearTimeout(钟);
   }
@@ -27,10 +28,14 @@ async function 取ids(query = ""): Promise<string[] | "超时" | null> {
 /** 每次点记沟通、每次接下一位领一个号；回包时号旧了就作废 */
 let 最新号 = 0;
 
+/** 点在这些东西上算「点了别处」：链接、按钮、输入框，能点开一位客户的行 / 卡片，页签、下拉、勾选字 */
+const 别处 = "a,button,input,textarea,label,[contenteditable=true],[role=menuitem],[role=button],[role=link],[role=tab],[role=option],.ant-select,.ant-picker,tr.ant-table-row,li.dl-card";
+
 /**
  * 发一趟取数前调用，回来的函数问「这一趟还作不作数」：组件还在、人还在发起那页、之后没有更晚的一次点击，
- * 等的时候也没点过别的链接 / 按钮 / 输入框、没按过键（点了侧栏、新页还没出来时地址还没变，光认地址不够）。
- * 取名单慢的时候人可能已经去填别人了，这时再跳页会让 TA 把话记到别的客户头上
+ * 等的时候也没点过别处、没按过键（点了侧栏、新页还没出来时地址还没变，光认地址不够）。
+ * 取名单慢的时候人可能已经去填别人了，这时再跳页会让 TA 把话记到别的客户头上。
+ * 起钮 = 发起的那颗钮：在它上面接着点（双击）、按回车不算点别处。回 "别处" 的要跟人说一声
  */
 function useDue一趟() {
   const 在 = useRef(false);
@@ -38,19 +43,22 @@ function useDue一趟() {
     在.current = true;
     return () => { 在.current = false; };
   }, []);
-  return (址: () => string) => {
+  return (址: () => string, 起钮?: Element) => {
     const 号 = ++最新号;
     const 起 = 址();
     let 动了 = false;
-    const 点 = (e: Event) => { if (e.target instanceof Element && e.target.closest("a,button,input,textarea,[role=menuitem],[role=button],[contenteditable=true]")) 动了 = true; };
-    const 键 = (e: KeyboardEvent) => { if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) 动了 = true; };
+    const 是起钮 = (t: EventTarget | null) => t instanceof Node && !!起钮?.contains(t);
+    const 点 = (e: Event) => { if (!是起钮(e.target) && e.target instanceof Element && e.target.closest(别处)) 动了 = true; };
+    const 键 = (e: KeyboardEvent) => { if (!["Shift", "Control", "Alt", "Meta"].includes(e.key) && !((e.key === "Enter" || e.key === " ") && 是起钮(e.target))) 动了 = true; };
     // 发起这一下的点击 / 回车自己不算：监听从下一拍开始
     const 钟 = setTimeout(() => { window.addEventListener("pointerdown", 点, true); window.addEventListener("keydown", 键, true); }, 0);
-    return () => {
+    return (): boolean | "别处" => {
       clearTimeout(钟);
       window.removeEventListener("pointerdown", 点, true);
       window.removeEventListener("keydown", 键, true);
-      return 在.current && !动了 && 号 === 最新号 && 址() === 起;
+      // 又点了另一位的「记沟通」：后一趟接手，这一趟不用说话
+      if (号 !== 最新号) return false;
+      return 动了 ? "别处" : 在.current && 址() === 起;
     };
   };
 }
@@ -84,10 +92,13 @@ function DueButton({ id, 名 }: { id: string; 名: string }) {
         e.stopPropagation();
         set取着(true);
         const 址 = () => window.location.pathname + window.location.search;
-        const 从 = 址(), 作数 = 这一趟(址);
+        const 从 = 址(), 作数 = 这一趟(址, e.currentTarget);
         const 队 = await 取ids(`?href=${encodeURIComponent(从)}`);
         set取着(false);
-        if (!作数()) return;
+        const 果 = 作数();
+        if (果 === "别处") return void message.info("没有打开记录页，你点了别的地方");
+        if (!果) return;
+        if (队 === "断网") return void message.warning("网络断了，没打开记录页；连上后再点一次记沟通");
         if (队 === "超时") return void message.warning("名单取得太慢，再点一次记沟通");
         记接力({ 从, 队: 队 ?? [id], 记了: [] });
         去.push(接力链接(id));
@@ -178,12 +189,14 @@ function DueHeadLine({ id, 位 }: { id: string; 位: string }) {
 
 /**
  * 记录页这一头：地址上带 next=1 进来的才算在接力里。
- * 抬头 = 框顶上那一行；记完() = 存上了；跳过 = 先不填；关了() = 没存就关框，回列表。存失败不会走到这里，页面和草稿都不动
+ * 抬头 = 框顶上那一行；记完() = 存上了；跳过 = 先不填（跳着 = 正在等下一位，钮留在原位转圈）；关了() = 没存就关框，回列表。
+ * 存失败不会走到这里，页面和草稿都不动
  */
 export function useNextDue(customerId: string, 去: (href: string) => void) {
   const 趟 = useRef<接力 | null>(null);
   const [队, set队] = useState<string[] | null>(null);
   const 在接 = !!队;
+  const [跳着, set跳着] = useState(false);
   const { message } = App.useApp();
   const 这一趟 = useDue一趟();
   useEffect(() => {
@@ -198,15 +211,33 @@ export function useNextDue(customerId: string, 去: (href: string) => void) {
     set队(null);
     return r;
   };
-  const 下一位 = async (记了: boolean) => {
-    const r = 取走();
+  /** 跳钮 = 点的「先不填，下一位」那颗；存完接下一位不传 */
+  const 下一位 = async (跳钮?: Element) => {
+    const r = 趟.current;
     if (!r) return;
+    趟.current = null;
+    // 先不填：框还开着，这颗钮和框顶那一行留在原处等，不然右边的「取消」挪过来、双击第二下就点上了
+    if (跳钮) set跳着(true);
+    else set队(null);
+    const 记了 = !跳钮;
     // 只认路径：存完这一页自己会改地址栏参数
-    const 作数 = 这一趟(() => window.location.pathname);
+    const 作数 = 这一趟(() => window.location.pathname, 跳钮);
     const 收提示 = message.loading("正在打开下一位…", 0);
     const 还要 = await 取ids();
     收提示();
-    if (!作数()) return;
+    const 果 = 作数();
+    if (果 !== true) {
+      set队(null);
+      set跳着(false);
+      if (果 === "别处") void message.info("没有打开下一位，你点了别的地方");
+      return;
+    }
+    if (还要 === "断网") {
+      // 留在原页（断网时跳回名单多半只剩浏览器的断网页）。框还开着的把这一趟接回来，连上后能再点
+      if (跳钮) 趟.current = r;
+      set跳着(false);
+      return void message.warning(跳钮 ? "网络断了，没打开下一位；连上后再点一次" : "网络断了，没打开下一位；连上后回名单接着跟");
+    }
     if (!Array.isArray(还要)) {
       void message.warning(还要 === "超时" ? "下一位取得太慢，先回到名单" : "下一位没取到，先回到名单");
       return 去(r.从);
@@ -222,8 +253,9 @@ export function useNextDue(customerId: string, 去: (href: string) => void) {
     去(r.从);
   };
   return {
-    记完: () => void 下一位(true),
-    跳过: 在接 ? () => void 下一位(false) : undefined,
+    记完: () => void 下一位(),
+    跳过: 在接 ? (e: { currentTarget: Element }) => void 下一位(e.currentTarget) : undefined,
+    跳着,
     抬头: 队 ? <DueHeadLine key={customerId} id={customerId} 位={队.includes(customerId) ? `第 ${队.indexOf(customerId) + 1} / ${队.length} 位` : ""} /> : null,
     关了: () => {
       const r = 取走();

@@ -159,7 +159,7 @@ const 沟通字段对照: 字段对照 = [
 
 export default function FollowUpForm({
   open,
-  onClose, 跳过, 抬头,
+  onClose, 跳过, 跳着, 抬头,
   onSaved,
   customerId: 给定客户,
   预选客户,
@@ -179,7 +179,7 @@ export default function FollowUpForm({
   只读 = false,
 }: {
   open: boolean;
-  onClose: () => void; 跳过?: () => void; 抬头?: React.ReactNode; // 「先不填，下一位」、框顶那一行（T-1073）
+  onClose: () => void; 跳过?: React.MouseEventHandler<HTMLElement>; 跳着?: boolean; 抬头?: React.ReactNode; // 「先不填，下一位」、框顶那一行（T-1073）
   /** 新记一条保存成功时带上新沟通的 id（记录页用它就地读回这一条，沟通记录计数立即 +1；改旧的不带） */
   onSaved: (新id?: string) => void;
   /** 记录页上给定；跟进页上不给，改由表单第一格挑 */
@@ -985,7 +985,7 @@ export default function FollowUpForm({
         <Button key="知道了" type="primary" onClick={做收尾}>知道了</Button>,
       ] : [
         !是缺手机号(拒.总错) && 拒.总错行,
-        <Button key="取消" onClick={关或收尾}>取消</Button>, 跳过 && <Button key="跳过" onClick={跳过}>先不填，下一位</Button>,
+        <Button key="取消" onClick={关或收尾}>取消</Button>, 跳过 && <Button key="跳过" loading={跳着} onClick={跳过}>先不填，下一位</Button>,
         <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 是没填好话(因) || 因 === 锁话.current || 拒.原因在别处(因)}>保存</SaveButton>,
       ]}
       width={640}
