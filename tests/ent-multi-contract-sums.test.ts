@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { runQuery, type 签约组成 } from "@/lib/report-run";
-import { DEFAULT_CONFIG } from "@/lib/business-config";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
 import { 项目一段 } from "@/app/(app)/overview/project-stats";
 import { 本位币份 } from "@/lib/project/order-amount";
@@ -54,8 +54,8 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 清能力缓存(); });
 const 段 = () => [new Date(基准 - 10 * 天), new Date(基准)] as const;
 async function 三处() {
   const 组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 笔们: [] };
-  const X3 = await runQuery({ metric: "contract_amount", groupBy: null } as never, DEFAULT_CONFIG, undefined, undefined, 组成);
-  const 单数 = await runQuery({ metric: "contract_count", groupBy: null } as never, DEFAULT_CONFIG);
+  const X3 = await runQuery({ metric: "contract_amount", groupBy: null } as never, DEFAULT_BUSINESS, undefined, undefined, 组成);
+  const 单数 = await runQuery({ metric: "contract_count", groupBy: null } as never, DEFAULT_BUSINESS);
   const 看板 = (await 读看板底数([渠], new Date(基准))).全部[渠];
   const [从, 到] = 段();
   const 数据页 = await 项目一段(从, 到, "day" as never, "CNY");
@@ -112,7 +112,7 @@ describe("T-1034 多份合同的合计", () => {
   it("不逐行查库：项目多了，X³ 签约金额查合同表仍只一次", async () => {
     for (let i = 0; i < 12; i++) await 建(`单${i}`, [主(10), 补(1)]);
     const 查 = vi.spyOn(prisma.entProjectContract, "findMany");
-    const r = await runQuery({ metric: "contract_amount", groupBy: null } as never, DEFAULT_CONFIG);
+    const r = await runQuery({ metric: "contract_amount", groupBy: null } as never, DEFAULT_BUSINESS);
     expect(r[0].value).toBe(132);
     expect(查).toHaveBeenCalledTimes(1);
     查.mockRestore();
