@@ -61,6 +61,33 @@ describe("抽屉回程", () => {
     点("/follow-ups/plans?scope=mine");
     expect(读抽屉回程()).toBeNull();
   });
+  it("地址栏直接进原列表：不开，记录用掉，之后刷新、点客户再返回都不开", async () => {
+    点("/customers/c1");
+    走("/customers/c1");
+    // 输地址 = 整页重新载入：模块里的换页记忆是空的，sessionStorage 还在
+    const 新载入 = async () => {
+      vi.resetModules();
+      const 列 = await import("@/lib/list-return"), 屉 = await import("@/lib/drawer-return");
+      列.设列表主人("u1");
+      列.记进入("/customers");
+      屉.抽屉走到("/customers");
+      return 屉.要开回抽屉("/customers");
+    };
+    换地址("/customers");
+    expect(await 新载入()).toBeNull();
+    vi.stubGlobal("performance", { getEntriesByType: () => [{ type: "reload" }] });
+    expect(await 新载入()).toBeNull();
+  });
+  it("抽屉进甲没记、转到乙再回甲：之后在甲新记不送回列表；返回列表照旧开回", () => {
+    const 去过: string[] = [];
+    点(记沟通链接("c1", "plan:p1"));
+    for (const p of ["/customers/c1", "/customers/c2", "/customers/c1"]) { 换地址(p); 走(p); }
+    存完回抽屉((h) => 去过.push(h));
+    expect(去过).toEqual([]);
+    记后退();
+    走("/customers");
+    expect(要开回抽屉("/customers")?.从).toBe("/customers?q=a");
+  });
   it("换人读不到；退出清掉", () => {
     点("/customers/c1");
     设列表主人("u2");
