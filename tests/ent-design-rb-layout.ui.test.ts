@@ -431,8 +431,8 @@ it.each([1024, 1280, 390])("任务 %ipx：只定了日子没定钟点的（明�
   expect(时[0]).toMatch(/^3 天前 \d{2}:\d{2}$/);
   expect(时[1]).not.toMatch(/\d{2}:\d{2}/);
   expect(时[2]).toMatch(/ \d{2}:\d{2}$/);
-  // 跨年：短写「YYYY-MM-DD 09:30」（smartTime 的「2025 年 10 月 26 日 09:30」放不下）
-  expect(时[3]).toBe(`${new Date().getFullYear() - 1}-10-26 09:30`);
+  // 跨年：和同页别处同一种写法（T-1097-1105 收尾第 3 条 U318），到期列有这样的行时放宽到 184，下面量不撑出格子
+  expect(时[3]).toBe(`${new Date().getFullYear() - 1} 年 10 月 26 日 09:30`);
   // 旧数据（明确钟点 = null）零点 = 只定了日子：同提醒口径（lib/reminders.ts 定了时刻），不写「00:00」
   expect(时[4]).not.toMatch(/\d{2}:\d{2}/);
   // 到期字整段在格子的内容区里：量 span 的实际宽，和 td 去掉左右内边距的宽比（行内元素的 scrollWidth / clientWidth 都是 0，量不出来）

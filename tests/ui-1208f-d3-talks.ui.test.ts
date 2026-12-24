@@ -82,6 +82,8 @@ it("主题：发起人（身份）完整不截断、空身份整段省略、缺�
   expect(await 谁.nth(0).evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   expect(await 谁.nth(1).innerText()).toBe("某某");
   expect(await page.locator(".rtopic-k").nth(1).locator(".rtalk-proj").innerText()).toBe("项目1");
-  expect(await page.locator(".rtopic-k time").nth(0).innerText()).toBe("2000 年 3 月 1 日 17:00");
+  // T-1098 第 2 条：列表里走 smartTime（跨年只写日期），钟点悬停看全
+  expect(await page.locator(".rtopic-k time").nth(0).innerText()).toBe("2000 年 3 月 1 日");
+  expect(await page.locator(".rtopic-k time").nth(0).getAttribute("title")).toMatch(/17:00$/);
   expect(errors).toEqual([]); await page.close();
 });
