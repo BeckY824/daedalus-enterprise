@@ -1,7 +1,7 @@
 {
   "src/app/(app)/channels/ChannelsView.tsx": 1067,
   "src/app/(app)/customers/CustomerForm.tsx": 1274,
-  "src/app/(app)/customers/CustomersView.tsx": 1853,
+  "src/app/(app)/customers/CustomersView.tsx": 1863,
   "src/app/(app)/customers/ImportDrawer.tsx": 703,
   "src/app/(app)/customers/[id]/FollowUpForm.tsx": 1307,
   "src/app/(app)/customers/[id]/MergeHost.tsx": 951,

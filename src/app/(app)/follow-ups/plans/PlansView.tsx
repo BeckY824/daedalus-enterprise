@@ -3,7 +3,7 @@
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { useListKeep } from "@/lib/list-keep";
 import { useBusinessTimeZone } from "@/lib/business-client";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Segmented, Space, Button, Tag } from "antd";
@@ -25,6 +25,7 @@ import { type 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 滚法 } from "@/lib/reduced-motion";
 import { showUndo } from "@/components/UndoBar";
 import PlansProjectGroup from "./PlansProjectGroup";
+import { 抽屉里, 记沟通链接 } from "@/lib/drawer-return";
 
 
 /** 无空格的长客户名（AlRashidTrading…FreeZoneAuthority）曾把后面两个标签挤出这一行、压住「逾期 N 天」，1024 宽整页横滚（10-19 排版闸门）：名字可断行 */
@@ -567,6 +568,12 @@ export default function PlansView({
 /** 分批时要摆、详情还在路上的那一行 */
 type 待取 = { key: string; 待取: true };
 
+/** 抽屉里点客户名直接带开「记沟通」框（T-1071）；整页照旧进客户页 */
+function CustomerLink({ id, 事项键, children }: { id: string; 事项键: string; children: string }) {
+  const 带开 = useContext(抽屉里) !== null;
+  return <RowLink href={带开 ? 记沟通链接(id, 事项键) : `/customers/${id}`} style={客户名样式}>{children}</RowLink>;
+}
+
 function 组块({
   meId, 管理员, 公海事项锁, 进不了, 改不了, 我的项目客户, 名, 说明, 空话, 行, 项目, 存下一步, 共, 还有, 再看, 翻着, 没取到, 危险, 完成, 刚完成, 刚建, 刚建那行, scope, 只有我, 改, 删, 收起, 行错, 只能看 = false,
 }: {
@@ -667,7 +674,7 @@ function 组块({
                 <span className="plan-row-s">
                   {/* 回访计划（E-283）：去它的交付结清项目（客户页项目页签），那里有「记售后回访」 */}
                   {x.回访去 ? <RowLink href={x.回访去} style={客户名样式}>{x.customerName}</RowLink>
-                    : 进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <RowLink href={`/customers/${x.customerId}`} style={客户名样式}>{x.customerName}</RowLink>}
+                    : 进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <CustomerLink id={x.customerId} 事项键={x.key}>{x.customerName}</CustomerLink>}
                   {x.方式 && <Tag style={{ margin: 0 }}>{方式话(x.方式)}</Tag>}
                   <Tag style={{ margin: 0 }}>{x.kind === "plan" ? "跟进计划" : "待办"}</Tag>
                   {/* 搬过来的（转让、分配、超时转、交接）：新负责人别当成自己答应的（E-597 四.3）；一行省略、悬停看全 */}
@@ -691,7 +698,7 @@ function 组块({
           );
         })
       )}
-      {项目.length > 0 && <PlansProjectGroup key={scope} 项目={项目} 看全部={scope === "全部成员"} 只有我={只有我} 存下一步={存下一步} />}
+      {项目.length > 0 && <PlansProjectGroup key={scope} 名={`${scope}:${名}`} 项目={项目} 看全部={scope === "全部成员"} 只有我={只有我} 存下一步={存下一步} />}
       {还有 > 0 && (
         <Button block type="text" size="small" className="pipe-more" loading={翻着} onClick={再看}>
           {还有 > 每批 ? `再看 ${每批} 条` : `再看剩下 ${还有} 条`}

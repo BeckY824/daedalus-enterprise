@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { createElement } from "react";
+import { render, fireEvent, cleanup } from "@testing-library/react";
+import { 记进入, 记后退, 设列表主人, 清列表记忆 } from "@/lib/list-return";
+import { 抽屉里, 记沟通链接, 记抽屉去, 读抽屉回程, 抽屉走到, 要开回抽屉, 存完回抽屉 } from "@/lib/drawer-return";
+import PlansProjectGroup from "@/app/(app)/follow-ups/plans/PlansProjectGroup";
+
+/** T-1071：从抽屉点客户进去，回来抽屉开回原样 */
+const 现场 = { y: 320, n: "100,50,50,50", 项目显: { "我的:逾期": 200 } };
+function 点(href: string, 改: Record<string, unknown> = {}) {
+  const a = document.createElement("a");
+  a.setAttribute("href", href);
+  记抽屉去({ target: a, button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false, ...改 }, 现场);
+}
+/** 外壳换页：列表记忆和抽屉回程各报一声 */
+const 走 = (p: string) => { 记进入(p); 抽屉走到(p); };
+
+beforeEach(() => {
+  清列表记忆();
+  window.sessionStorage.clear();
+  设列表主人("u1");
+  window.history.replaceState(null, "", "/customers?q=a");
+  走("/settings");
+  走("/customers");
+});
+afterEach(() => cleanup());
+
+describe("抽屉回程", () => {
+  it("点客户名的地址带开记沟通框和 focus", () => {
+    expect(记沟通链接("c1", "plan:p1")).toBe("/customers/c1?do=followup&focus=plan:p1");
+  });
+  it("进详情再后退回来：要开回，带着滚动、n、项目组条数", () => {
+    点(记沟通链接("c1", "plan:p1"));
+    走("/customers/c1");
+    记后退();
+    走("/customers");
+    expect(要开回抽屉("/customers")).toEqual({ 从: "/customers?q=a", 去: "/customers/c1", ...现场 });
+  });
+  it("中途走到别的页：这一趟作废", () => {
+    点("/customers/c1");
+    走("/customers/c1");
+    走("/dashboard");
+    走("/customers");
+    expect(要开回抽屉("/customers")).toBeNull();
+  });
+  it("从别处进列表（不是从详情回来）不开", () => {
+    点("/customers/c1");
+    expect(要开回抽屉("/customers")).toBeNull();
+  });
+  it("新标签页打开、非记录页链接都不记", () => {
+    点("/customers/c1", { metaKey: true });
+    点("/customers/c1", { button: 1 });
+    点("/follow-ups/plans?scope=mine");
+    expect(读抽屉回程()).toBeNull();
+  });
+  it("换人读不到；退出清掉", () => {
+    点("/customers/c1");
+    设列表主人("u2");
+    expect(读抽屉回程()).toBeNull();
+    设列表主人("u1");
+    清列表记忆();
+    expect(读抽屉回程()).toBeNull();
+  });
+  it("存完沟通：只有抽屉点进来的那一位回原列表", () => {
+    const 去过: string[] = [];
+    点(记沟通链接("c1", "plan:p1"));
+    window.history.replaceState(null, "", "/customers/c2");
+    存完回抽屉((h) => 去过.push(h));
+    window.history.replaceState(null, "", "/customers/c1");
+    存完回抽屉((h) => 去过.push(h));
+    expect(去过).toEqual(["/customers?q=a"]);
+  });
+});
+
+describe("项目下一步「再看」条数", () => {
+  const 项目 = Array.from({ length: 250 }, (_, i) => ({ key: `project:${i}`, id: String(i), 项目名: `项目${i}`, 下一步: null, 时间: "", ownerId: "u1", ownerName: "甲", 进不了: true }));
+  it("抽屉里按记下的条数摆，再点更新记录", () => {
+    const 记: Record<string, number> = { "我的:逾期": 200 };
+    const r = render(createElement(抽屉里.Provider, { value: 记 }, createElement(PlansProjectGroup, { 名: "我的:逾期", 项目, 看全部: false, 只有我: true })));
+    expect(r.container.querySelectorAll(".plan-row")).toHaveLength(200);
+    fireEvent.click(r.getByRole("button", { name: /再看/ }));
+    expect(记["我的:逾期"]).toBe(300);
+  });
+});
