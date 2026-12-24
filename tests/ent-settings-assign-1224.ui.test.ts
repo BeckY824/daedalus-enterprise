@@ -64,7 +64,7 @@ it("线索分配一段 5 步，复核人在第①步、放假日在第⑤步，�
       expect(await page.getByRole("button", { name: "启用" }).count()).toBe(1);
       expect(await 不横滚(page), `${宽} 不横滚`).toBeLessThanOrEqual(0);
       // 保存走原动作、交整张表
-      await page.getByRole("group", { name: "「公海捞取」谁能用" }).getByText("销售成员").click();
+      await page.getByRole("group", { name: "「公海捞取」谁能用" }).getByRole("checkbox", { name: "销售成员" }).click();
       await page.locator('[data-testid="assign-table"]').getByRole("button", { name: /保\s*存/ }).click();
       await expect.poll(async () => (await 调用们(page)).filter(([n]) => n === "存分配谁能用").length).toBe(1);
       expect(Object.keys((await 调用们(page)).find(([n]) => n === "存分配谁能用")![1][0] as object)).toHaveLength(5);
