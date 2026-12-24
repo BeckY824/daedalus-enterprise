@@ -28,7 +28,7 @@ const 造人 = async (key: string, role: string, bizRole: string): Promise<人> 
   return { id: u.id, name: u.name, email: u.email, role, title: "", avatar: null };
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
-const 开 = async (板块: boolean | undefined) => { await 写能力开关("finance-mgmt", true); await 写能力开关("finance-board", 板块); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关(); };
+const 开 = async (板块: boolean | undefined) => { await 写能力开关("finance-mgmt", true); await 写能力开关("finance-board", 板块); await 写能力开关("finance-proof", true); await 写能力开关("invoice-by-amount", true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关(); };
 beforeEach(async () => {
   await resetDb(); invalidateSettingsCache(); 清能力缓存(); vi.stubEnv("CRM_ENTERPRISE", "1");
   管 = await 造人("dir", "ADMIN", "director"); 销售 = await 造人("s1", "SALES", "sales");
@@ -53,7 +53,7 @@ const 存 = (行: 阶段输入[], u: 人 = 销售, 原因?: string) => 以(u, ()
 const 段们 = () => prisma.entPaymentStage.findMany({ where: { projectId: 项目id, voidedAt: null }, orderBy: { sort: "asc" } });
 const 金额 = async () => (await 段们()).map((s) => s.amount);
 const 到账 = async (amount: number, i = 0) => (await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(T0 + i * 天), currency: "CNY", amount, userId: 销售.id } })).id;
-const 确认 = (id: string) => 以(财务, () => 确认回款(财务, id, new Date(T0), "cash"));
+const 确认 = async (id: string) => expect(await 以(财务, () => 确认回款(财务, id, new Date(T0), "cash"))).toMatchObject({ ok: true });
 const 冲 = async () => {
   const [们, 行] = [await 段们(), await prisma.entPaymentAlloc.findMany({ where: { projectId: 项目id } })];
   return 们.map((s) => 行.filter((a) => a.stageId === s.id).reduce((n, a) => n + a.amount, 0));
@@ -108,7 +108,7 @@ describe("到账冲抵", () => {
     const a = await 到账(500), b = await 到账(450, 1);
     await 确认(a); await 确认(b);
     expect(await 冲()).toEqual([300, 600, 50]);
-    await 以(管, () => 撤销回款确认(管, a, "录错了", new Date(T0)));
+    expect(await 以(管, () => 撤销回款确认(管, a, "录错了", new Date(T0)))).toMatchObject({ ok: true });
     expect(await 冲()).toEqual([300, 150, 0]);
   });
   it("同一笔重复确认、同时确认，只冲一次", async () => {
