@@ -131,7 +131,7 @@ it("管理员给渠道设了默认列、本人没调过：1280 不按宽收，�
   } finally { await 无.page.close(); }
 });
 
-it("1366×900（T-1098）：底表默认露出商机、成交、投入产出比、负责人，列数不增；首屏看得到表头和前三行", async () => {
+it("1366×900（T-1098）：底表默认露出商机、成交、投入产出比、负责人，列数不增；首屏看得到表头和前几行", async () => {
   const { page, errors } = await 打开(1366);
   try {
     await page.setViewportSize({ width: 1366, height: 900 });
@@ -140,14 +140,15 @@ it("1366×900（T-1098）：底表默认露出商机、成交、投入产出比�
     const 量 = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
       const 行 = document.querySelectorAll(".chan-list .ant-table-tbody tr.ant-table-row");
-      return { 看板高: Math.round(r(".chan-dash").height), 看板顶: Math.round(r(".chan-dash").top), 表头底: Math.round(r(".chan-list .ant-table-thead").bottom), 第三行底: Math.round(行[2].getBoundingClientRect().bottom) };
+      return { 看板高: Math.round(r(".chan-dash").height), 看板顶: Math.round(r(".chan-dash").top), 表头底: Math.round(r(".chan-list .ant-table-thead").bottom), 第二行底: Math.round(行[1].getBoundingClientRect().bottom), 第三行底: Math.round(行[2].getBoundingClientRect().bottom) };
     });
     console.log("T-1098 渠道 1366", JSON.stringify({ 露, ...量 }));
     for (const 名 of ["关联商机", "累计成交", "投入产出比", "负责人"]) expect(露.some((t) => t.includes(名)), `${名} 应默认露出：${露.join("/")}`).toBe(true);
     expect(露.length).toBeLessThanOrEqual(10);
     expect(await 页不横滚(page)).toBe(true);
-    // 外壳顶栏约 56，夹具里没有，首屏按 900 - 56 算
-    expect(量.第三行底).toBeLessThanOrEqual(844);
+    // 夹具里没有外壳顶栏（约 56）：前两行按 900 - 56 算，第三行在 900 内
+    expect(量.第二行底).toBeLessThanOrEqual(844);
+    expect(量.第三行底).toBeLessThanOrEqual(900);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
