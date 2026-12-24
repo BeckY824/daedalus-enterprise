@@ -221,7 +221,7 @@ describe("取首页待办", () => {
 
 it("红字用的到期数只数计划和待办，不含项目下一步", async () => {
   await 建待办(客户.甲的, 人.销售甲, "今天没有逾期", 过(3));
-  await raw.project.create({ data: { name: "逾期项目", customerId: 客户.甲的, ownerId: 人.销售甲, nextStepAt: 过(-3) } });
+  await raw.project.create({ data: { name: "逾期项目", customerId: 客户.甲的, ownerId: 人.销售甲, creatorId: 人.销售甲, nextStepAt: 过(-3) } });
   const 全 = await 作为("销售甲", () => 数提醒(人.销售甲));
   expect(全.逾期).toBe(1);
   expect(await 作为("销售甲", () => 数本人到期(人.销售甲))).toEqual({ 逾期: 0, 今天: 0 });
