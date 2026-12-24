@@ -49,7 +49,6 @@ const 公海客户 = async (放的人: 人, 几天前 = 1) => {
   return c;
 };
 const 项目归 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
-const 项目归 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -112,7 +111,6 @@ describe("上级把下属项目放回公海后分回给他", () => {
     const 甲 = await 造(), 乙 = await 造();
     const 线索 = await 以(操作人, () => 分配线索({ projectId: 甲.id, toUserId: 销售.id }));
     const 公海页 = await 以(操作人, () => 分配公海项目([乙.id], 销售.id));
-    console.log(谁, JSON.stringify(线索), JSON.stringify(公海页));
     expect(线索).toMatchObject({ ok: false });
     const 话 = (线索 as { error: string }).error;
     expect(公海页.ok ? 公海页.没分到[0]?.原因 : 公海页.error).toBe(话);
