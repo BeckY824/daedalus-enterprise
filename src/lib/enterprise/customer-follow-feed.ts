@@ -372,7 +372,7 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
 function 非导入条件(非导入ids: readonly string[]): Prisma.FollowUpWhereInput {
   const 是: Prisma.FollowUpWhereInput[] = [];
   for (const 段 of 分片(非导入ids, 400)) 是.push({ id: { in: 段 } });
-  return 是.length === 1 ? 是[0] : { OR: 是 };
+  return 是.length === 1 ? 是[0] : 是.length ? { OR: 是 } : { id: { in: [] } };
 }
 
 /**
