@@ -33,7 +33,6 @@ type 错 = { ok: false; error: string };
 const 拒 = (error: string): 错 => ({ ok: false, error });
 type 结果 = { ok: true; id: string; status: 变更状态; 提示?: string[] } | 错;
 const 丢了 = (p: { result: string | null }) => p.result === "丢单" || p.result === "线索流失";
-const 在走 = ["待审", "已同意", "待重审"];
 
 export { 签订合同已完成 };
 export const 丢单话 = "项目已经丢单，不能改合同";
@@ -95,7 +94,7 @@ export async function 发起变更(me: 合同操作人, projectId: string, x: �
     if (kind !== "补充协议" && (!目标 || 目标.status !== "生效")) return 拒("要选一份生效中的合同");
     if (kind === "改金额" && 目标!.kind === "主合同" && 新!.amount < 0) return 拒("主合同金额要大于 0");
     if (kind === "改金额" && 目标!.amount === 新!.amount && 目标!.currency === 新!.currency) return 拒("金额和现在一样，没有要改的");
-    if (目标 && (await tx.entContractChange.findFirst({ where: { contractId: 目标.id, status: { in: 在走 } }, select: { id: true } }))) return 拒(已有在走话);
+    if (目标 && (await tx.entContractChange.findFirst({ where: { contractId: 目标.id, status: { in: ["待审", "已同意", "待重审"] } }, select: { id: true } }))) return 拒(已有在走话);
     const r = await tx.entContractChange.create({ data: { projectId: p.id, contractId: 目标?.id ?? null, kind, oldAmount: 目标?.amount ?? null, oldCurrency: 目标?.currency ?? null, newAmount: 新?.amount ?? null, newCurrency: 新?.currency ?? null, contractNo: 新?.contractNo ?? null, reason, byUserId: me.id } });
     await 记日志(tx, me, "contract-change-start", p, `发起合同变更（${kind}）`, { 变更: r.id, 原因: reason });
     const 后 = kind === "补充协议" ? [...合同们, { ...新!, kind: "补充协议", status: "生效", id: r.id, projectId: p.id }]
