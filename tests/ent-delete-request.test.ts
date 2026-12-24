@@ -491,7 +491,7 @@ describe("审后修：自己提的不能处理、批量中途库出错", () => {
     expect(await 通知们(管)).toHaveLength(1);
   });
   it("连着出错停下：没轮到的每条带名字、写「还没处理」（提交、同意、拒绝）", async () => {
-    const 们 = [];
+    const 们: Awaited<ReturnType<typeof 客户>>[] = [];
     for (let i = 0; i < 5; i++) 们.push(await 客户(乙));
     const 尾 = (号: string[]) => [3, 4].map((i) => ({ id: 号[i], 名: 们[i].name, 原因: expect.stringContaining("还没处理") }));
     await 拦库("EntDeleteRequest", "kind", "customer", "INSERT");
