@@ -344,7 +344,7 @@
       "src/lib/project/commission-offline.ts": "730c34dab6f7273a",
       "src/lib/project/commission.ts": "2c335efbaaf1f198",
       "src/lib/project/customer-list-projects.ts": "d126880470ac9139",
-      "src/lib/project/db.ts": "0f8056297f464e29",
+      "src/lib/project/db.ts": "932aff41d4e83e52",
       "src/lib/project/eff-talk.ts": "35d322d7efad33d5",
       "src/lib/project/fee-algo.ts": "cb6c89e5febf3bd2",
       "src/lib/project/fee-fields-admin.ts": "5572a061a0d903cb",
