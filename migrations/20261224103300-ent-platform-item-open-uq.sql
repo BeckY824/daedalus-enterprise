@@ -2,5 +2,5 @@
 CREATE UNIQUE INDEX IF NOT EXISTS "EntPlatformSettleItem_project_open_uq" ON "EntPlatformSettleItem"("projectId") WHERE "voidedAt" IS NULL;
 CREATE TRIGGER IF NOT EXISTS "EntPlatformSettle_void_items" AFTER UPDATE OF "status" ON "EntPlatformSettle" WHEN NEW."status" = '已作废'
 BEGIN
-  UPDATE "EntPlatformSettleItem" SET "voidedAt" = COALESCE(NEW."voidedAt", CURRENT_TIMESTAMP) WHERE "settleId" = NEW."id" AND "voidedAt" IS NULL;
+  UPDATE "EntPlatformSettleItem" SET "voidedAt" = COALESCE(NEW."voidedAt", CAST(strftime('%s','now') AS INTEGER) * 1000) WHERE "settleId" = NEW."id" AND "voidedAt" IS NULL;
 END;
