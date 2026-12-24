@@ -40,7 +40,7 @@ import { 要走申请话 } from "@/lib/enterprise/delete-request-core";
 
 type 人 = { id: string; name: string; role: string };
 let 管: 人, 管2: 人, 销管: 人, 乙: 人, 丙: 人, 渠运: 人, 教练: 人, 只读: 人, 条线: 人;
-const T0 = new Date(Date.UTC(2001, 5, 15, 2)); // 注入给函数的固定时钟
+const T0 = new Date(992_570_400_000); // 注入给函数的固定时钟
 const 原因 = "重复建档了两次需要删掉多出来的一个";
 async function 造人(email: string, name: string, role: string, bizRole: string, 另: { managerId?: string; line?: string } = {}): Promise<人> {
   const u = await raw.user.create({ data: { email, name, title: "", role, password: "x" } });
