@@ -62,11 +62,12 @@ export function 改后合同们<T extends { id: string; kind: string; amount: nu
 }
 
 type 知会 = { projectId: string; name: string; ownerId: string | null; byUserId: string };
-/** 写完再发（事务外）。发起 → 财务；同意、拒绝、待重审 → 发起人和项目负责人。正文不带金额 */
+/** 写完再发（事务外）。发起 → 财务；同意、拒绝 → 发起人和项目负责人；待重审 → 这两位加财务（该财务再审）。正文不带金额 */
 async function 通知变更(org: 组织, id: string, 状态: 变更状态, 知: 知会, 现在: Date) {
   const 发起 = 状态 === "待审";
   const 话 = 发起 ? "合同变更等财务审" : 状态 === "已同意" ? "合同变更财务同意了，签好后请上传" : 状态 === "已拒绝" ? "合同变更财务没同意" : "签好件金额和审过的不同，回财务重审";
-  await notify(发起 ? 指定人们("财务", org) : [知.byUserId, 知.ownerId], { kind: "合同变更", title: `${话}：${知.name}`, link: `/projects/${知.projectId}`, key: `contract-change:${id}:${状态}:${现在.getTime()}` });
+  const 办的 = [知.byUserId, 知.ownerId];
+  await notify(发起 ? 指定人们("财务", org) : 状态 === "待重审" ? [...new Set([...指定人们("财务", org), ...办的])] : 办的, { kind: "合同变更", title: `${话}：${知.name}`, link: `/projects/${知.projectId}`, key: `contract-change:${id}:${状态}:${现在.getTime()}` });
 }
 const 知of = (p: 项目, byUserId: string): 知会 => ({ projectId: p.id, name: p.name, ownerId: p.ownerId, byUserId });
 
@@ -213,7 +214,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     // 版本号按这份合同累计；补充协议还没生效时没有合同号，先按这份变更数，生效时把前几版挂到新合同上
     const 版 = (await tx.attachment.count({ where: { projectId: p.id, OR: [{ contractChangeId: c.id }, ...(合同号 ? [{ contractId: 合同号, contractChangeId: { not: null } }] : [])] } })) + 1;
     if (合同号) await tx.attachment.updateMany({ where: { contractChangeId: c.id, contractId: null }, data: { contractId: 合同号 } });
-    // 签好件带 contractChangeId = 含合同金额：附件列表和按编号打开只给能看合同的人（能看合同()），那两处另单改
+    // 签好件带 contractChangeId = 含合同金额：附件列表和按编号打开只给能看合同的人（api/attachments/access.ts 签好件看不了）
     await 存附件(tx as unknown as PrismaClient, { 挂在: { projectId: p.id, contractId: 合同号, contractVersion: 版, contractChangeId: c.id } as unknown as { projectId: string }, name: 名, mime: x.文件.mime, 字节: x.文件.字节, userId: me.id });
     await 记日志(tx, me, "contract-change-signed", p, 不同 ? "传了签好件，金额和审过的不同，回财务重审" : "传了签好件，合同变更生效", { 变更: c.id, 版, 金额: 签额, 币种: x.currency ?? null, ...(提示.length ? { 提示 } : {}) });
     知 = 知of(p, c.byUserId);

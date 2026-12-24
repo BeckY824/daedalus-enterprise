@@ -6,7 +6,7 @@ import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 列附件, 存附件, 清孤儿 } from "@/lib/attachments";
 import { 附件上限字节, 每条最多, 超限说明, 规整文件名, 读大小, 不收说明, 是沟通附件类型, 收所有文件, 猜音频类型 } from "@/lib/attachment-rules";
-import { 读归属, 认父记录 } from "./access";
+import { 读归属, 认父记录, 签好件看不了 } from "./access";
 import { 读体 } from "@/lib/attachment-body";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
@@ -57,7 +57,9 @@ export async function GET(req: Request) {
   if (!(await 正在切换视图())) void 看全部(() => 清孤儿(defaultClient));
   const 分类 = 读分类(new URL(req.url).searchParams, 挂在);
   if ("错" in 分类) return NextResponse.json({ error: 分类.错 }, { status: 400 });
-  return NextResponse.json({ 附件: 附件名公海码(await 列附件(prisma, 挂在, undefined, 分类.值, 父.只本人传的), !!父.只本人传的 || (await 附件客户在公海(挂在))) }, { headers: 不存 });
+  // 项目附件里的改合同签好件：看不了合同的人列表里没有
+  const 列哪些 = "projectId" in 挂在 && (await 签好件看不了(挂在.projectId)) ? { ...挂在, contractChangeId: null } : 挂在;
+  return NextResponse.json({ 附件: 附件名公海码(await 列附件(prisma, 列哪些, undefined, 分类.值, 父.只本人传的), !!父.只本人传的 || (await 附件客户在公海(挂在))) }, { headers: 不存 });
 }
 
 const 整数 = (s: string | null) => {

@@ -16,6 +16,11 @@ import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 发起变更, 撤回变更, 审变更, 传签好件, 先撤结算话, 丢单话, 没开话, 已有在走话, 不能审自己话, 不能审话, 被抢话, 没签完话 } from "@/lib/project/finance-board/contract-change-db";
 
+import { GET as 列 } from "@/app/api/attachments/route";
+import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
+import { 项目附件入口 } from "@/app/api/attachments/access";
+import { 改项目 } from "@/lib/enterprise-import/project-target";
+
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 旁人: 人, 项目id = "";
 const 造人 = async (key: string, role: string, bizRole: string): Promise<人> => {
@@ -154,7 +159,7 @@ describe("改合同：通知、版本号、上传上限", () => {
   const 审 = (id: string, 同意: boolean, 看到的: "待审" | "待重审" = "待审") => 以(财务, () => 审变更(财务, id, { 同意, 原因: "编造原因", 看到的 }));
   const 传 = (id: string, amount: number, 字节 = 件.字节) => 以(销售, () => 传签好件(销售, id, { amount, currency: "CNY", 文件: { ...件, 字节 } }));
 
-  it("发起通知财务；同意、拒绝、待重审通知发起人和负责人", async () => {
+  it("发起通知财务；同意、拒绝通知发起人和负责人；待重审连财务一起；正文不带金额", async () => {
     const r = 成(await 改(销售, 120));
     expect(await 收到()).toEqual([财务.id]);
     await 清通知();
@@ -162,7 +167,8 @@ describe("改合同：通知、版本号、上传上限", () => {
     expect(await 收到()).toEqual([销售.id]);
     await 清通知();
     成(await 传(r.id, 110));
-    expect(await 收到()).toEqual([销售.id]);
+    expect(await 收到()).toEqual([销售.id, 财务.id].sort());
+    for (const n of await prisma.entNotice.findMany({ where: { kind: "合同变更" } })) expect(`${n.title}${JSON.stringify(n)}`).not.toMatch(/110\.00|120\.00|¥|CNY/);
     await 清通知();
     成(await 审(r.id, false, "待重审"));
     expect(await 收到()).toEqual([销售.id]);
@@ -189,5 +195,49 @@ describe("改合同：通知、版本号、上传上限", () => {
     await prisma.attachment.createMany({ data: Array.from({ length: 100 }, (_, i) => ({ projectId: 项目id, name: `f${i}`, mime: "application/pdf", size: 1, sha256: "x" })) });
     expect((await 传(r.id, 120)).ok).toBe(false);
     expect((await prisma.entContractChange.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("已同意");
+  });
+});
+
+describe("改合同：签好件按能看合同给，撤回导入不改签完的金额", () => {
+  const 请 = (id: string, q = "") => [new Request(`http://x/api/attachments/${id}${q}`), { params: Promise.resolve({ id }) }] as const;
+  const 传好 = async () => {
+    const r = 成(await 改(销售, 120));
+    成(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" })));
+    成(await 以(销售, () => 传签好件(销售, r.id, { amount: 120, currency: "CNY", 文件: 件 })));
+    return (await prisma.attachment.findFirstOrThrow({ where: { contractChangeId: r.id } })).id;
+  };
+  const 列出 = async () => {
+    const res = await 列(new Request(`http://x/api/attachments?projectId=${项目id}`));
+    const j = (await res.json()) as { 附件?: { id: string }[]; error?: string };
+    expect(j.error).toBeUndefined();
+    return j.附件!.map((a) => a.id).sort();
+  };
+
+  it("看得到项目、看不了合同的人：列表没有、按编号打开和下载和删除都 404、个数不算；能看的照给；开关拨回去也不放出来", async () => {
+    const 市管 = await 造人("mk", "SALES", "marketing_mgr");
+    await prisma.projectMember.create({ data: { projectId: 项目id, userId: 市管.id, inviteStatus: "JOINED" } });
+    忘掉企业版范围();
+    const 签 = await 传好();
+    const 普通 = (await prisma.attachment.create({ data: { projectId: 项目id, name: "plan.pdf", mime: "application/pdf", size: 1, sha256: "x", userId: 销售.id } })).id;
+    for (const 板块 of [true, false]) {
+      await 开(板块);
+      await 以(市管, async () => {
+        expect(await 列出()).toEqual([普通]);
+        expect((await 取(...请(签))).status).toBe(404);
+        expect((await 取(...请(签, "?download=1"))).status).toBe(404);
+        expect((await 删(...请(签))).status).toBe(404);
+        expect(await 项目附件入口(项目id)).toMatchObject({ 其它: 1 });
+      });
+      await 以(销售, async () => {
+        expect(await 列出()).toEqual([签, 普通].sort());
+        expect((await 取(...请(签, "?download=1"))).status).toBe(200);
+        expect(await 项目附件入口(项目id)).toMatchObject({ 其它: 2 });
+      });
+    }
+  });
+  it("撤回导入：签完单的合同金额不改回去", async () => {
+    await prisma.entProjectContract.deleteMany({});
+    await prisma.$transaction((tx) => 改项目(tx, 项目id, { contractAmount: 80 }, { contractAmount: 100, stage: "生产备货" }, new Date(1_900_000_000_000).toISOString(), undefined, true));
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).contractAmount).toBe(100);
   });
 });
