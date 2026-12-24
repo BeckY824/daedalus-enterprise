@@ -33,7 +33,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
-    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';    import ProjectDetail from '@/app/(app)/projects/[id]/ProjectDetail';import ProjectRoster from '@/components/ProjectRoster';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';
     const root=createRoot(document.getElementById('root'));
     const 长='超长项目名字'.repeat(8), 串='X'.repeat(90);
@@ -51,7 +51,8 @@ beforeAll(async () => {
     const 详情=(企业)=><ProjectDetail p={{...基,企业版:企业,能记沟通:企业,提成:企业?提成:null,...(企业?{项目来源:{name:'渠道'+串,跟客户:true},channelId:null,已立项天数:28,渠道们:[],aiEnabled:true,level:'A',所在地:{addrCountry:'中国',addrProvince:'广东省',addrCity:'深圳市'+'市'.repeat(30),addrDistrict:'南山区',location:'科技园'+串}}:{})}} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={企业?{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}:null}/>;
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>{x}</BusinessProvider></App></ConfigProvider>;
     window.__render=(企业)=>root.render(包(详情(企业)));
-    window.__over=(x,能改=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
+    /* 同步画完再返回：不然 摆 之后立刻读到的还是上一份数据的页面 */
+    window.__over=(x,能改=true)=>flushSync(()=>root.render(包(<ProjectDetail p={{...详情(true).props.p,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>)));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -362,6 +363,24 @@ describe("总览单独成卡（E-1601）", () => {
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 120_000);
+  it.each([[1440, "鼠标"], [1280, "回车"], [390, "鼠标"]] as const)("卡收着时点头部「没填底价」（%ipx，%s）：卡先展开，关掉填结算框后结算块就在眼前", async (宽, 法) => {
+    const { page, errors } = await open(宽);
+    try {
+      await 摆(page, { ...角色们.总管理.数据, 结算: { ...结算基, 能填: true, 底价: { 值: null, 币种: null, 已固定: false } }, 底价提示: { 能填: true } });
+      await page.getByRole("button", { name: "收起项目金额总览" }).click();
+      const 块 = page.locator("#proj-settle");
+      await 块.waitFor({ state: "hidden" });
+      const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
+      if (法 === "回车") await 钮.press("Enter"); else await 钮.click();
+      const 框 = page.locator(".proj-settle-modal");
+      await 框.getByText("改结算", { exact: true }).waitFor();
+      await 块.waitFor({ state: "visible" });
+      await 框.getByRole("button", { name: /取\s*消/ }).click();
+      await page.getByRole("button", { name: "收起项目金额总览" }).waitFor();
+      await expect.poll(() => 块.evaluate((e) => { const b = e.getBoundingClientRect(); return b.height > 0 && b.top >= 0 && b.top < innerHeight; }), { timeout: 3000 }).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
   it("空值收进「展开没填的 N 项」，没有「合同与财务」折叠行；提成没算出来不摆「提成卡」；展开后写「—」、能改", async () => {
     const { page, errors } = await open();
     try {

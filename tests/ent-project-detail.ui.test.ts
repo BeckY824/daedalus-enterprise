@@ -4772,7 +4772,7 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
   }, 120_000);
 
   // E-1601：财务管理开着，金额格搬到单独的「项目金额总览」卡：卡收着、格子又收在「展开没填的」里，点缺项也要展开并落到那一格
-  it.each([["独立项目页", false, 1440], ["嵌在客户页", true, 1440], ["独立项目页", false, 390], ["嵌在客户页", true, 390]] as const)("%s（嵌 %s，%ipx）：总览卡收着时点金额类缺项，展开新卡、焦点落到那一格", async (_, 嵌, 宽) => {
+  it.each([["独立项目页", false, 1440], ["嵌在客户页", true, 1440], ["独立项目页", false, 1280], ["嵌在客户页", true, 1280], ["独立项目页", false, 390], ["嵌在客户页", true, 390]] as const)("%s（嵌 %s，%ipx）：总览卡收着时点金额类缺项，展开新卡、焦点落到那一格", async (_, 嵌, 宽) => {
     const 结算 = { 订单: false, 金额: null, 币种: null, 状态: null, 确认人: null, 确认于: null, 已开票金额: null, 已开票币种: null, 可开票金额: null, 开票比: null, 底价: null, 能填: false, 能撤销: false };
     const 收 = async (page: import("playwright").Page) => {
       const 钮 = page.locator('.proj-fold-btn[aria-label="收起项目金额总览"]');
