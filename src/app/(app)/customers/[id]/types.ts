@@ -141,7 +141,7 @@ export type RecordProps = {
   /** 企业版沟通记录能不能改（M-权限-09，11-02：负责人能改；服务端 saveFollowUp 同样拦）。默认能 */
   能改沟通?: boolean;
   /** 企业版沟通记录能不能删（系统管理员或身为负责人的管理，M-权限-09 原口径 11-09；服务端 deleteFollowUp 同样拦）。默认能 */
-  能删沟通?: boolean; /** 删除走法（T-1025）：null / 不给 = 开关关着 */ 删除设定?: import("@/components/DeleteAsk").删除设定 | null;
+  能删沟通?: boolean; /** 删除走法（T-1025）：null / 不给 = 开关关着 */ 删除设定?: import("@/components/DeleteAsk").删除设定 | null; /** 在途删除申请（页头那一行） */ 在途删除?: import("@/components/DeletePendingLine").在途删除;
   /** 「更多操作 ▾」客户组最后摆不摆「删除客户」（T-1040，lib/enterprise/customer-delete-entry.ts）；不传 = 不摆 */
   能删客户?: boolean;
   /** 我能把这位放进公海吗：负责人本人或管理员（第 6 块） */

@@ -126,7 +126,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const 共享待确认们 = await 我要处理的待确认({ id: user.id, name: user.name }).catch((e) => { console.error("[共享确认] 首页没读出来", e); return []; });
   // 历史留存项目的划转申请等我审（T-0219）：没有 = 不画
   const 划转们 = await 待我审的划转行(user, await 权限组织());
-  // 删除申请等我处理（T-1025）：开关关着、不能处理 = 空、不画
+  // 删除申请等我处理（T-1025）：开关关着、看不到处理页 = 空、不画
   const 删除们 = await 读删除待办(user, await 权限组织(), new Date()).catch((e) => { console.error("[删除申请] 首页待办没读出来", e); return []; });
   const 放弃条 = 企业版() ? <><DeleteRequestHomeTodo 们={删除们} /><LegacyTransferHomeTodo 们={划转们} /><ShareConfirmHomeTodo 们={共享待确认们} /><GiveUpHomeTodo 们={能放弃们} /></> : undefined;
   // 首页一行「名下 N 人超持有上限」（客户 11-29）：能管公海的管理角色才有，只读查询，读不出来不挡首页

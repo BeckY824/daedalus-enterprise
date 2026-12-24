@@ -16,9 +16,9 @@ export async function 读处理页(me: 看的人, org: 组织 | null, 现在: Da
   return { 待处理: 待处理?.map(写时间) ?? null, 我的: 我的.map(写时间), 能处理: !me.视图由 && 能处理删除申请(me, org), 能撤: !me.视图由 };
 }
 
-/** 首页待办只给能处理的人 */
+/** 首页待办给看得到处理页的人：系统管理员、只读的「管理员」（只能看） */
 export async function 读删除待办(me: 看的人, org: 组织 | null, 现在: Date) {
-  if (!删除申请开着() || me.视图由 || !能处理删除申请(me, org)) return [];
+  if (!删除申请开着() || me.视图由 || !处理页看谁的(me, org)) return [];
   return (await 读处理页(me, org, 现在))?.待处理 ?? [];
 }
 

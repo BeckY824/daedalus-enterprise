@@ -116,6 +116,7 @@ import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
 import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "../pool-actions";
 import { useDeleteCustomers } from "../useDeleteCustomers";
+import DeletePendingLine from "@/components/DeletePendingLine";
 import { 释义下拉宽 } from "@/components/DictNote";
 import { 客户编号显示 } from "@/lib/customer-no"; import { useListKeep } from "@/lib/list-keep";
 import { 客户抬头, 客户显名 } from "@/lib/enterprise/customer-title";
@@ -233,7 +234,7 @@ export default function RecordView({
   能改联系人 = true, 待办挡话,
   能领 = true,
   能改沟通 = true,
-  能删沟通 = true, 删除设定,
+  能删沟通 = true, 删除设定, 在途删除,
   能删客户 = false,
   换负责人记录 = [],
   线撤 = null,
@@ -1470,6 +1471,7 @@ export default function RecordView({
               </ReadonlyPill>
             </div>
           )}
+          <DeletePendingLine 待={在途删除} />
         </div>
         <span className="rec-head-sp" style={{ flex: 1 }} />
         {/* 教练点评改版 PR1（11-21，原 11-12「AI / 项目操作 / 客户操作」三颗）：右端从左到右「发起点评 ▾」「更多操作 ▾」，「更多操作」永远在最右。

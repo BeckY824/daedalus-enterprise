@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { SchemeChip } from "@/components/SchemeC";
 
-/** 首页待办「删除申请 N 条」（T-1025）：能处理的人才有；没有不画。样子照历史留存划转那一行 */
+/** 首页待办「删除申请 N 条」（T-1025）：看得到处理页的人才有；没有不画。样子照历史留存划转那一行 */
 export default function DeleteRequestHomeTodo({ 们 }: { 们: readonly { 申请人: string; 名: string }[] }) {
   if (!们.length) return null;
   return (
