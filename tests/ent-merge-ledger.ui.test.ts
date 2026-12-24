@@ -255,3 +255,22 @@ for (const w of [390, 1440]) {
     } finally { await page.close(); }
   });
 }
+
+// T-1097（U381）：1366 设置弹窗里表格框约 768 宽，「被并项目」整列要落在首屏（列右沿 − 表格左沿 ≤ 768）
+it("T-1097 1366：「被并项目」整列在合并台账首屏里", async () => {
+  const { page } = await 开页(browser, bundle, props(true), 1366, "?tab=merges");
+  try {
+    await page.evaluate(装假);
+    await page.getByRole("tab", { name: /合并台账/ }).click();
+    const 搜 = page.getByRole("searchbox", { name: "按客户名、项目名、确认人或原负责人搜" });
+    await 搜.fill("x"); await 搜.fill("");
+    await page.locator("[data-testid=合并台账] .ant-table-row").first().waitFor();
+    const 右 = await page.evaluate(() => {
+      const 框 = document.querySelector("[data-testid=合并台账] .ant-table-content") as HTMLElement;
+      const 头 = [...框.querySelectorAll<HTMLElement>("thead th")].find((t) => t.innerText.trim() === "被并项目")!;
+      return Math.round(头.getBoundingClientRect().right - 框.getBoundingClientRect().left);
+    });
+    console.log("T-1097 合并台账 被并项目右沿", 右);
+    expect(右).toBeLessThanOrEqual(768);
+  } finally { await page.close(); }
+});

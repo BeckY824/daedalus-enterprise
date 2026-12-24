@@ -183,7 +183,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
         loading={行 === null}
         dataSource={行 ?? []}
         tableLayout="fixed"
-        scroll={{ x: 2100 }}
+        scroll={{ x: 2050 }}
         pagination={{ pageSize: 20, showSizeChanger: false, hideOnSinglePage: true }}
         locale={{
           emptyText: 读不到 ? (
@@ -196,13 +196,13 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
         columns={[
           { title: "类型", key: "类型", width: 130, ellipsis: true, render: (_: unknown, r) => 一行(类型名(r)) },
           { title: "合并时间", dataIndex: "at", width: 140, ellipsis: true, render: (v: string) => 一行(时(v)) },
-          { title: "发起人", dataIndex: "发起人", width: 96, ellipsis: true, render: 一行 },
+          { title: "发起人", dataIndex: "发起人", width: 76, ellipsis: true, render: 一行 },
           {
-            title: "客户", dataIndex: "客户", width: 150, ellipsis: true,
+            title: "客户", dataIndex: "客户", width: 120, ellipsis: true,
             render: (v: string, r) => (r.客户id && r.客户状态 !== "已删" ? <a href={`/customers/${r.客户id}`} target="_blank" rel="noopener" className="ml-cell" title={v}>{v}</a> : 一行(v)),
           },
-          { title: "留下项目", dataIndex: "留下项目", width: 150, ellipsis: true, render: (v: string, r) => (r.类型 === "项目合并" ? 项目格(r.留下id, v) : 一行("")) },
-          { title: "被并项目", dataIndex: "被并项目", width: 196, ellipsis: true, render: (v: string, r) => (r.类型 === "项目合并" ? 项目格(r.被并id, v) : 一行(被并名(r))) },
+          { title: "留下项目", dataIndex: "留下项目", width: 130, ellipsis: true, render: (v: string, r) => (r.类型 === "项目合并" ? 项目格(r.留下id, v) : 一行("")) },
+          { title: "被并项目", dataIndex: "被并项目", width: 160, ellipsis: true, render: (v: string, r) => (r.类型 === "项目合并" ? 项目格(r.被并id, v) : 一行(被并名(r))) },
           { title: "留下项目负责人", dataIndex: "留下负责人", width: 110, ellipsis: true, render: 一行 },
           { title: "被并项目负责人", dataIndex: "被并负责人", width: 110, ellipsis: true, render: 一行 },
           {
