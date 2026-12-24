@@ -198,7 +198,7 @@ describe("写段收窄、读发货单查范围、岗位账号全空（审查）"
 
 describe("启用时间和平台单", () => {
   it("「平台结算，已查账」只有平台单能选", async () => {
-    await 开(true, true); await 写能力开关("finance-proof", true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    await 开(true, true); for (const k of ["invoice-by-amount", "finance-proof"]) await 写能力开关(k, true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
     const 笔 = await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(T0), currency: "CNY", amount: 5 } });
     const 确认 = () => 以(财务, () => 确认回款(财务, 笔.id, new Date(T0), "platform"));
     expect(await 确认()).toMatchObject({ ok: false, error: 没凭证要选话 });

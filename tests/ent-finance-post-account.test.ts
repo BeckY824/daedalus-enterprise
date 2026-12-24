@@ -89,6 +89,7 @@ describe("岗位账号", () => {
   it("第二道拦：就算有入口漏了公共拦截，数据范围层也一条不给，公海也不给；写不进；关着照旧看公海", async () => {
     const 公 = await prisma.customer.create({ data: { name: "编的公海客户", phone: "13800000001", salesOwnerId: 管.id } });
     await prisma.project.create({ data: { name: "编的项目", customerId: 公.id, ownerId: 管.id, creatorId: 管.id } });
+    await prisma.customerPool.create({ data: { customerId: 公.id, userId: 管.id } }); // 在公海里：没业务角色的普通账号看得到，岗位账号看不到
     const 数 = (id: string) => 以谁的身份(id, async () => [await prisma.customer.count(), await prisma.project.count(), (await prisma.customer.findUnique({ where: { id: 公.id } })) ? 1 : 0]);
     expect(await 数(岗.id)).toEqual([0, 0, 0]);
     expect(await 数(管.id)).toEqual([1, 1, 1]);
@@ -120,7 +121,8 @@ describe("岗位账号改自己的密码", () => {
     await 设密(岗); await 登录(岗);
     expect(await changeMyPassword(原密, 新密)).toEqual({ ok: true });
     expect(await 核对密码串(新密, (await prisma.user.findUniqueOrThrow({ where: { id: 岗.id } })).password)).toBe(true);
-    const 志 = JSON.stringify(await prisma.auditLog.findMany({ where: { action: "password" } }));
+    // 按系统管理员身份查：岗位账号自己读日志是空的
+    const 志 = JSON.stringify(await 以谁的身份(管.id, async () => await prisma.auditLog.findMany({ where: { action: "password" } })));
     expect(志).toContain(岗.id);
     expect([志.includes(原密), 志.includes(新密)]).toEqual([false, false]);
   });

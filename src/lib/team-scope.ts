@@ -300,8 +300,11 @@ export type 限定 = {
   /** 教练名单那部分在已结束项目上的修正（按结束时的负责人认，coach-scope.ts 教练结项修正）：加 = 补进来、减 = 剔出去的项目编号 */
   教练结项?: { 加: readonly string[]; 减: readonly string[] };
 };
+/** 这张表随便一个字符串列（有的表主键不叫 id） */
+const 一个字符列 = (model: string): string => Prisma.dmmf.datamodel.models.find((m) => m.name === model)!.fields.find((f) => f.kind === "scalar" && f.type === "String" && !f.isList)!.name;
 /** 全空：平时会加限定的表、合同、回款、财务板块那几张换成查不到任何一条；别的（账号、设置、通知）照旧 */
-const 全空条件 = (model: string): Record<string, unknown> | null => (限定条件(model, "__无") || model === "EntProjectContract" || model === "EntProjectPayment" || 财务板块表.has(model) ? { OR: [] } : null);
+// 不能写 { OR: [] }：并限定 把它套进 AND，Prisma 会整个丢掉、变成不限（见 soft-delete-core.ts 写库总闸）
+const 全空条件 = (model: string): Record<string, unknown> | null => (限定条件(model, "__无") || model === "EntProjectContract" || model === "EntProjectPayment" || 财务板块表.has(model) ? { [一个字符列(model)]: { in: [] } } : null);
 const 不限定: 限定 = { 我: null, 互看: false, 别人的: new Set() };
 /** 待分配对本线管理放开（P-转-42）的新线索：只能看和分配，直接改 / 删读得到、改不到时那一句（不说成「不在了」） */
 export const 待分配只能看话 = "改不了：这一条是还在待分配的新线索，你只能看和分配（改、推进、删要先分给负责人），或者已经在别处删了，刷新看看";
