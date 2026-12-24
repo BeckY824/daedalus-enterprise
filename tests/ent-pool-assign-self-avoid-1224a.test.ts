@@ -16,6 +16,7 @@ import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
+import { 原负责人挡着 } from "@/lib/project/pool-owner";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统管理员: 人, 销管: 人, 销售: 人;
@@ -245,5 +246,41 @@ describe("回避的客户不连累整批", () => {
     await prisma.customer.update({ where: { id: 我的.id }, data: { bizLine: "外贸" } });
     expect(await 以(销管, () => 分配公海([我的.id, 别的.id], 销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("整批没有分配") });
     expect(await 在公海(别的.id)).toBe(true);
+  });
+});
+
+describe("放掉过这位客户的人：客户归了别人，名下别人放回的公海项目也回避，批量和单个一个判法", () => {
+  /** 客户现在归销售，项目也是销售放回的；销管 几天前 放掉过这位客户 */
+  const 造 = async (几天前: number) => {
+    const p = await 公海项目(销售);
+    await prisma.customerOwnerLog.create({ data: { customerId: p.customerId, userId: 销管.id, at: new Date(现在 - 几天前 * 一天), kind: "pool-release", fromOwnerId: 销管.id, toOwnerId: 销售.id } });
+    忘掉企业版范围();
+    return p;
+  };
+  const 单个挡 = async (谁: 人, id: string) => {
+    const 行 = await prisma.project.findUniqueOrThrow({ where: { id } });
+    return 以(谁, () => 原负责人挡着(prisma, 谁 as never, 行));
+  };
+  it("放掉过客户的销售管理：批量分给下属被拦、有原因，别的照分", async () => {
+    const p = await 造(5), 别的 = await 公海项目(销售);
+    expect(await 单个挡(销管, p.id)).toBe(true);
+    expect(await 以(销管, () => 分配公海项目([p.id, 别的.id], 销售.id))).toMatchObject({ ok: true, 分到: [别的.id], 没分到: [{ id: p.id, 原因: expect.stringContaining("按规矩回避") }] });
+    expect(await 项目归(p.id)).toBe("");
+  });
+  it("别的销售管理分得出去", async () => {
+    const 别的销管 = await 造人("mgr2", "SALES", "sales_mgr,sales", "内贸");
+    const p = await 造(5);
+    expect(await 单个挡(别的销管, p.id)).toBe(false);
+    expect(await 以(别的销管, () => 分配公海项目([p.id], 销售.id))).toMatchObject({ ok: true, 分到: [p.id] });
+  });
+  it("系统管理员分得出去", async () => {
+    const p = await 造(5);
+    expect(await 单个挡(系统管理员, p.id)).toBe(false);
+    expect(await 以(系统管理员, () => 分配公海项目([p.id], 销售.id))).toMatchObject({ ok: true, 分到: [p.id] });
+  });
+  it("放掉客户满 90 天分得出去", async () => {
+    const p = await 造(90);
+    expect(await 单个挡(销管, p.id)).toBe(false);
+    expect(await 以(销管, () => 分配公海项目([p.id], 销售.id))).toMatchObject({ ok: true, 分到: [p.id] });
   });
 });
