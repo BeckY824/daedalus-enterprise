@@ -50,10 +50,10 @@ async function 号们(name: string) {
 const 没写 = async (id: string) => JSON.parse((await prisma.entImportBatch.findUniqueOrThrow({ where: { id } })).note || "[]") as { 行号?: number; 原因: string }[];
 const 备注 = async (name: string) => (await prisma.customer.findFirstOrThrow({ where: { name } })).remark;
 const 几条 = async (做: () => Promise<unknown>, 要 = (_: string) => true) => {
-  await 都等齐(记);
+  await 都等齐(记.们);
   记.句.length = 0;
   记.开 = true;
-  try { await 做(); await 都等齐(记); } finally { 记.开 = false; }
+  try { await 做(); await 都等齐(记.们); } finally { 记.开 = false; }
   return 记.句.filter(要).length;
 };
 
