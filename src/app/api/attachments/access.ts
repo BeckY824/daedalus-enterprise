@@ -10,6 +10,8 @@ import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 能看改价全部 } from "@/lib/project/finance-board/price-read";
 import { 能管项目, 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -314,9 +316,17 @@ async function 别线能动沟通附件(我: { id: string; role: string }, follo
  * 联系人被删了、线索还在，线索页上照样能看能删
  */
 export async function 认附件父记录(
-  a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null; userId?: string | null; createdAt?: Date },
+  a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null; userId?: string | null; createdAt?: Date; priceLogId?: string | null },
   要改: boolean | "删",
 ): Promise<认下> {
+  // 改价的同意截图（T-1056）：只有项目负责人、财务、系统管理员。看按这一条定（财务名单里的人未必打得开项目）；传、删过了这道还照项目附件的老规矩
+  if (a.priceLogId && a.projectId && 财务板块开着()) {
+    const 我 = await getCurrentUser();
+    if (!我) return { 错: "请先登录", 状态: 401 };
+    const 在 = await 看全部(() => prisma.project.findFirst({ where: { id: a.projectId!, deletedAt: null }, select: { id: true } }));
+    if (!在 || !(await 能看改价全部(a.projectId, 我, await 权限组织()))) return { 错: "找不到这个附件", 状态: 404 };
+    if (!要改) return { 叫法: "同意截图" };
+  }
   // 项目附件只挂项目这一列（P11），沟通记录附件只挂沟通记录这一列（F-跟进-07）
   const 候选: 归属[] = a.followUpId ? [{ followUpId: a.followUpId }] : a.projectId ? [{ projectId: a.projectId }] : a.opportunityId ? [{ opportunityId: a.opportunityId }]
     : [...(a.contactId ? [{ contactId: a.contactId }] : []), ...(a.leadId ? [{ leadId: a.leadId }] : [])];
