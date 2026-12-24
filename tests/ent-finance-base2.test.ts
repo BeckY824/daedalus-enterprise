@@ -125,7 +125,7 @@ describe("批次附件不当孤儿", () => {
     const 天 = 86_400_000;
     const 清 = (at: number) => 清孤儿(prisma, undefined, at, true);
     expect((await 清(T0)).删行).toBe(0);
-    await prisma.entPlatformSettle.update({ where: { id: s.id }, data: { voidedAt: new Date(T0) } });
+    await prisma.entPlatformSettle.update({ where: { id: s.id }, data: { status: "已作废", voidedAt: new Date(T0) } });
     expect((await 清(T0 + 2 * 天)).删行).toBe(0);
     await prisma.entPlatformSettle.delete({ where: { id: s.id } });
     expect((await 清(T0 + 3 * 天)).删行).toBe(0);
@@ -158,8 +158,9 @@ describe("新老单取时刻", () => {
 
 describe("进了批次的平台单不能彻底删", () => {
   const 进批次 = async (作废 = false) => {
-    const s = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", batchNo: "B1", currency: "CNY", createdById: 财务.id, ...(作废 ? { voidedAt: new Date(T0) } : {}) } });
+    const s = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", batchNo: "B1", currency: "CNY", createdById: 财务.id, } });
     await prisma.entPlatformSettleItem.create({ data: { settleId: s.id, projectId: 项目id, orderAmount: 10 } });
+    if (作废) await prisma.entPlatformSettle.update({ where: { id: s.id }, data: { status: "已作废", voidedAt: new Date(T0) } });
   };
   const 进回收站 = async (at: number) => { await prisma.project.update({ where: { id: 项目id }, data: { deletedAt: new Date(at) } }); };
 

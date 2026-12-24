@@ -32,6 +32,7 @@ import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./types";
 import { 判死不挪位置, 判死改不了 } from "./verdict-skip"; import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住, 进订单缺签约, 导入进订单缺签约话 } from "./project-target";
 import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过结算 } from "../project/settle-words";
+import { 合同格键们, 合同格要跳过, 合同格没写话 } from "./contract-cell-skip";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
 import { 项目变了 } from "../enterprise/assign-write";
 import { 锁定类 } from "../enterprise/assign-derive";
@@ -395,6 +396,11 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
       if (记录 && (await 带过来对不上(tx, 记录.带走, [row.targetId], String(现值.salesOwnerId)))) throw new 不动(带走对不上话);
       这批.撤回 = { 带走: 记录 };
     }
+    // 改合同 / 多合同拦住的两格不写（改项目 里同一个判断）：结果里写明金额没改回，恢复时也不带它
+    if (e === "opportunity" && (await 合同格要跳过(tx, row.targetId, 回, {}))) {
+      这批.合同没改回 = await 合同格没写话(tx, row.targetId);
+      for (const k of 合同格键们) delete 回[k];
+    }
     这批.撤回导入 = true; // 1212A-70i：撤回是还原，改负责人不判跨业务线
     await 改(tx, e, row.targetId, 回, 现值, new Date().toISOString(), 这批);
     实写 = 回;
@@ -600,6 +606,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
             const r = await 撤一行(tx, 源, 批次Id, row, 碰过, 项目碰过, 批);
             if (r !== "无") 加[r]++;
             for (const 名 of 批.留下培育 ?? []) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: 名, 原因: 培育留下话 });
+            if (批.合同没改回) 留.push({ 实体: "opportunity", 外部ID: row.externalId, 名称: await 名称(tx, "opportunity", row.targetId, 解(row.written, {})), 原因: `合同金额没改回：${批.合同没改回}` });
             if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: await 名称(tx, "customer", row.targetId, 解(row.written, {})), 原因: 批.分配留下 });
           } catch (e) {
             if (!(e instanceof 不动)) throw e;

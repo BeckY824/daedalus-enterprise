@@ -15,6 +15,7 @@
  * 谁能撤：合并的人（A 仍归他、不在公海）或系统管理员；30 天内；两个项目都不在回收站；A 没再并进别的项目（先撤那次）。
  * 整单撤回客户合并时，之后单独并过的项目先撤（撤回合并 调 在事务里撤回项目合并，「先拆后撤」）。
  */
+import { 红冲清零号们 } from "@/lib/project/red-zero";
 import { 钱 } from "@/lib/project/finance-board/merge-money";
 export { 钱 };
 import type { PrismaClient, Prisma } from "@/generated/prisma";
@@ -352,12 +353,13 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
   const 线同或空: Prisma.ProjectWhereInput[] = 有值(B.bizLine) ? [{ OR: [{ bizLine: null }, { bizLine: "" }, { bizLine: B.bizLine }] }] : [];
   const 验证中: Prisma.ProjectWhereInput = { entLeadVerify: { is: { pending: { not: null } } } };
   const 没签合同: Prisma.ProjectWhereInput = { OR: [{ contractStatus: null }, { contractStatus: { not: 生效的合同状态 } }] };
-  const 没开票: Prisma.ProjectWhereInput = 开票条件.没开();
+  const 清零 = await 红冲清零号们(db);
+  const 没开票: Prisma.ProjectWhereInput = 开票条件.没开(清零);
   const 没确认结算: Prisma.ProjectWhereInput = { OR: [{ settleStatus: null }, { settleStatus: { not: "已确认" } }] };
   // 金额第二刀 B2：有发票记录（含只有作废的）真合并时会被拦（阶段和钱拦 的 钱.发票，不看开关），所以不能出现在「能选」里，和那一句对齐
   const 有发票记录: Prisma.ProjectWhereInput = { entInvoices: { some: {} } };
   const 能选的条件: Prisma.ProjectWhereInput = { ...底, AND: [没签合同, 没开票, 没确认结算, { NOT: 验证中 }, { NOT: 有发票记录 }, { phase: { in: [...能并的阶段.留下] } }, ...线同或空] };
-  const 灰的条件: Prisma.ProjectWhereInput = { ...底, OR: [验证中, { contractStatus: 生效的合同状态 }, 开票条件.已开(), 有发票记录, { settleStatus: "已确认" }, { phase: { notIn: [...能并的阶段.留下] } }, ...线不同] };
+  const 灰的条件: Prisma.ProjectWhereInput = { ...底, OR: [验证中, { contractStatus: 生效的合同状态 }, 开票条件.已开(清零), 有发票记录, { settleStatus: "已确认" }, { phase: { notIn: [...能并的阶段.留下] } }, ...线不同] };
   const 选 = { id: true, name: true, node: true, phase: true, contractStatus: true, invoiced: true, invoicedAmount: true, settleStatus: true, bizLine: true, entLeadVerify: { select: { pending: true } }, _count: { select: { entInvoices: true } } } satisfies Prisma.ProjectSelect;
   const 交给 = await 现在交给(await 权限组织());
   const [能, 灰, 灰共] = await 看全部(() => Promise.all([

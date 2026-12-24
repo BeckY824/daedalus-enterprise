@@ -667,6 +667,18 @@ describe("红字发票（财务板块，T-1056）", () => {
     expect(await 合()).toBe(340);
   });
 
+  it("全额红冲后，列表算的和库里筛的要一样", async () => {
+    await 板块(true); await 写能力开关("invoice-by-amount", true); invalidateSettingsCache();
+    const { 开票条件, 已开票了, 开票状态of } = await import("@/lib/project/invoiced-state");
+    好(await 建({ amount: -(await 合())! }));
+    const n = await 合();
+    const { 红冲清零号们 } = await import("@/lib/project/red-zero");
+    const 库说已开 = await prisma.project.count({ where: { id: "o-jia", ...开票条件.已开(await 红冲清零号们(prisma)) } });
+    expect(await prisma.project.count({ where: { id: "o-jia", ...开票条件.没开(await 红冲清零号们(prisma)) } })).toBe(1);
+    await 写能力开关("invoice-by-amount", undefined);
+    expect({ n, 库说已开: 库说已开 > 0, 档: 开票状态of(n, 400) }).toEqual({ n: 0, 库说已开: 已开票了({ invoicedAmount: n }, true), 档: "none" });
+  });
+
   it("发票卡数据：开着才带「红字」标记", async () => {
     const 卡 = () => 以谁的身份(财务.id, async () => 凭证卡数据of({ ...财务 }, await 权限组织(), { ...(await 单("o-jia")), 已加入: [] }));
     await 板块(false);

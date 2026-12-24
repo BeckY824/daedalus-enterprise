@@ -40,7 +40,8 @@ export async function 连带提示(tx: Prisma.TransactionClient, projectId: stri
     到账们: 收.map((x) => 记一笔(x.id, x.currency, 分(x.amount), x.fxRate)),
     退款们: 退.map((x) => ({ paymentId: x.paymentId, 金额分: 分(x.amount), 币种: x.currency, 已确认: true })),
   });
-  if (款.要点收齐) {
+  if (款.要点收齐 && 款.缺汇率.length) 话.push("缺汇率，没折算：改完以后多没多收，请财务核对");
+  else if (款.要点收齐) {
     if (款.人民币 && 款.人民币.预收 > 0) 话.push(`改完以后合同金额比已收的少，折人民币多收了约 ${金额(元(款.人民币.预收), "CNY")}，要走退款`);
   } else for (const r of 款.按币) if (r.预收 > 0) 话.push(`改完以后合同金额比已收的少，多收了 ${金额(元(r.预收), r.币种)}，要走退款`);
 

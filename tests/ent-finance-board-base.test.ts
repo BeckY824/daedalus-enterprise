@@ -95,6 +95,21 @@ describe("平台批次", () => {
     await 加单(成.settleId === 甲.id ? 乙.id : 甲.id);
     expect(await prisma.entPlatformSettleItem.count()).toBe(2);
   });
+
+  it("作废的批次加不进单、改不回来；状态和作废时间一起写；有确认过的到账先撤到账", async () => {
+    const 批 = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY" } });
+    const 改 = (data: object) => prisma.entPlatformSettle.update({ where: { id: 批.id }, data });
+    const 作废 = { status: "已作废", voidedAt: new Date(T0) };
+    await expect(改({ status: "已作废" })).rejects.toThrow();
+    await expect(改({ voidedAt: new Date(T0) })).rejects.toThrow();
+    const 款 = await prisma.entPlatformReceipt.create({ data: { settleId: 批.id, amount: 1, currency: "CNY", paidAt: new Date(T0), createdById: "u", confirmedById: "u", confirmedAt: new Date(T0) } });
+    await expect(改(作废)).rejects.toThrow();
+    await prisma.entPlatformReceipt.update({ where: { id: 款.id }, data: { confirmedById: null, confirmedAt: null } });
+    await 改(作废);
+    await expect(改({ status: "待核", voidedAt: null })).rejects.toThrow();
+    await expect(prisma.entPlatformSettleItem.create({ data: { settleId: 批.id, projectId: 项目id } })).rejects.toThrow();
+    expect(await prisma.entPlatformSettle.findUniqueOrThrow({ where: { id: 批.id } })).toMatchObject({ status: "已作废" });
+  });
 });
 
 describe("总开关", () => {
