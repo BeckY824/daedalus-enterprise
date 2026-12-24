@@ -325,13 +325,14 @@ export async function 认附件父记录(
   a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null; userId?: string | null; createdAt?: Date; priceLogId?: string | null; contractChangeId?: string | null },
   要改: boolean | "删",
 ): Promise<认下> {
-  // 改价的同意截图（T-1056）：只有项目负责人、财务、系统管理员。看按这一条定（财务名单里的人未必打得开项目）；传、删过了这道还照项目附件的老规矩
+  // 改价的同意截图（T-1056）：只有项目负责人、财务、系统管理员。看按这一条定（财务名单里的人未必打得开项目）；传过了这道还照项目附件的老规矩；删一律不让
   if (a.priceLogId && a.projectId) {
     const 我 = await getCurrentUser();
     if (!我) return { 错: "请先登录", 状态: 401 };
     const 在 = await 看全部(() => prisma.project.findFirst({ where: { id: a.projectId!, deletedAt: null }, select: { id: true } }));
     if (!在 || !(await 能看改价全部(a.projectId, 我, await 权限组织()))) return { 错: "找不到这个附件", 状态: 404 };
     if (!要改) return { 叫法: "同意截图" };
+    if (要改 === "删") return { 错: "这是改价的凭据，不能删；要换请重新登记一次改价", 状态: 403 }; // 谁都不行
   }
   // 项目附件只挂项目这一列（P11），沟通记录附件只挂沟通记录这一列（F-跟进-07）
   const 候选: 归属[] = a.followUpId ? [{ followUpId: a.followUpId }] : a.projectId ? [{ projectId: a.projectId }] : a.opportunityId ? [{ opportunityId: a.opportunityId }]

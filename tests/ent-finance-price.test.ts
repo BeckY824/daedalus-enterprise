@@ -38,6 +38,7 @@ import { POST as 传同意图 } from "@/app/api/finance/price-agree/route";
 import { 看全部 } from "@/lib/team-scope";
 import { 改项目附件类型 } from "@/lib/project/attach-kind-db";
 import { 改价截图不能改类型话 } from "@/lib/project/attach-kind-rules";
+import { DELETE as 删附件接口 } from "@/app/api/attachments/[id]/route";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 上级: 人, 销管: 人, 条线管: 人, 只读: 人, 财务: 人, 项目id: string;
@@ -297,6 +298,17 @@ describe("同意截图不能当项目附件用", () => {
     const r = await 以(别的销售, () => 改项目附件类型(别的销售, id, "合同"));
     expect(r.ok).toBe(false);
     expect(r).not.toEqual({ ok: false, error: 改价截图不能改类型话 });
+  });
+
+  it.each([true, false])("改价的凭据谁都删不掉（总开关=%s）", async (板块) => {
+    const id = await 截图号();
+    await 开(板块);
+    const 删 = (u: 人) => 以(u, async () => { const r = await 删附件接口(new Request("http://x"), { params: Promise.resolve({ id }) }); return [r.status, (await r.json()).error]; });
+    // 关着时改价记录整个看不到，删也照旧答「找不到」
+    const 应 = 板块 ? [403, "这是改价的凭据，不能删；要换请重新登记一次改价"] : [404, "找不到这个附件"];
+    for (const u of [销售, 财务, 管]) expect(await 删(u), u.name).toEqual(应);
+    expect((await 删(别的销售))[0]).toBe(404);
+    expect(await 看全部(() => prisma.attachment.count({ where: { id } }))).toBe(1);
   });
 
   it.each(["合同", "方案", "验收报告"])("以前已经改成「%s」的截图也不算数", async (类) => {
