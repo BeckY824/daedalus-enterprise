@@ -21,7 +21,7 @@ const 规则锚: Record<规则名, string> = { 按组织看客户: "org.rule.org
 const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless", WhatsApp要手机号: "org-rule-wa-need-phone", 免打扰: "org-rule-quiet-hours", 周末白天计时: "org-rule-weekend-clock", 共享确认: "org-rule-share-confirm", 退回前判断: "org-rule-return-judge" };
 /** 「线索分配」下的子项「不设配额」：默认跟在父开关下面；线索分配一段里单摆在第③步（T-1090） */
 export function 不设配额行({ ctx, 子 = false }: { ctx: OrgCtx; 子?: boolean }) {
-  const { value, 能改, 忙, 不设配额, 拨不设 } = ctx;
+  const { 能改, 忙, 不设配额, 拨不设 } = ctx;
   return (
     <div className={子 ? "org-rule org-rule-sub" : "org-rule"}>
       <Switch data-set-id="org.rule.no_quota" size="small" checked={不设配额} disabled={!能改 || 忙("不设配额")} aria-label="不设配额（人人参与、不限额）"
