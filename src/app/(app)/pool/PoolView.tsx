@@ -437,7 +437,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         if (到.has(r.customerId)) continue;
         没领到.push({
           名: 行名(r),
-          原因: !客户res.ok ? 客户res.error : 客户res.回避?.includes(r.customerId) ? "从你名下进公海的，按规矩回避" : r.类 === "无效" ? 无效原因 : 动作 === "领取" && r.原负责人是我 ? 原负责人不能领回提示 : "已经被别人领走了",
+          原因: !客户res.ok ? 客户res.error : 客户res.回避?.includes(r.customerId) ? 客户res.回避话?.[r.customerId] ?? "从你名下进公海的，按规矩回避" : r.类 === "无效" ? 无效原因 : 动作 === "领取" && r.原负责人是我 ? 原负责人不能领回提示 : "已经被别人领走了",
         });
       }
     }

@@ -311,7 +311,7 @@
       "src/lib/enterprise/pool-line-guard.ts": "c19065d74fde2e46",
       "src/lib/enterprise/pool-line-scope.ts": "13f86fccf5c0b47d",
       "src/lib/enterprise/pool-rules.ts": "face5f66579eb929",
-      "src/lib/enterprise/pool-say.ts": "f827a7940a73ef86",
+      "src/lib/enterprise/pool-say.ts": "66b4e18a094b8fd1",
       "src/lib/enterprise/post-handover-core.ts": "cabf28af4f3ae070",
       "src/lib/enterprise/project-merge-guard.ts": "f55cc6be7c14c65d",
       "src/lib/enterprise/receive-self.ts": "c5f20b32ec7cab50",

@@ -50,7 +50,7 @@ import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或�
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
 import { 公海按线拦, 公海领取按线拦 } from "@/lib/enterprise/pool-line-guard";
-import { 回避的公海项目, 回避的公海客户, 回避分客户话, 对随带 } from "@/lib/enterprise/pool-assign-avoid";
+import { 回避的公海项目, 回避的公海客户, 回避分客户话, 对随带, 领回避话们, 领回避回执 } from "@/lib/enterprise/pool-assign-avoid";
 import { 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 占额度们, 通知待审批, 作废已放回, 算放回额度, type 放回额度, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人批准, 通知驳回, 通知没放成, 每日上限, 客户不在名下说明, 离开名下说明, 离开原主说明, 提交时负责人, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
@@ -450,7 +450,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   }
   // 企业版：标了无效的不能领（统一公海 P7），和原负责人领不回一样算「没权限」那几位
   const 无效 = await 无效的(ids);
-  const 原负责人的 = 不能领.size;
+  const 原负责人的 = 不能领.size, 回避话 = await 领回避话们([...不能领].filter((x) => !无效.has(x)), me.id); // T-1085：放回过的那几位各自那一句带回页面
   for (const id of 无效) 不能领.add(id);
   if (不能领.size && 不能领.size === new Set(ids).size) return { ok: false, error: 原负责人的 ? 原负责人不能领回提示 : 无效.size === 不能领.size && 无效.size > 1 ? `${((await 无效回执(无效, ids, "领")).无效说明 ?? "")}；${await 先恢复话(me)}` : `标了无效的客户不能领取，${await 先恢复话(me)}` };
   // E-926 二：领取也挡公海转回冷却（P-公海-04 只认最近一次放进公海的人，A 收回→B 领→B 放回→A 就领得回；冷却按名单挡）。
@@ -461,7 +461,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
     if (待核.length && (await 客户冷却问题(待核, me.id, me.id, undefined, false))) {
       for (const cid of 待核) {
         const 话 = await 客户冷却问题([cid], me.id, me.id, undefined, false);
-        if (话) { 不能领.add(cid); 冷却话 ??= 话; }
+        if (话) { 不能领.add(cid); 冷却话 ??= 话; 回避话[cid] = 话; }
       }
     }
   }
@@ -484,7 +484,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
   const 限时 = 话 ? { 沟通限时: 话 } : {};
   if (!领到.length) {
     if (项目?.领到.length) 刷新(ids);
-    return { ok: true, updated: 0, unchanged: ids.length - 不能领.size, 没权限: 不能领.size, ...(await 无效回执(无效, ids, "领")), ...(项目 ? { 项目 } : {}), ...限时 };
+    return { ok: true, updated: 0, unchanged: ids.length - 不能领.size, 没权限: 不能领.size, ...领回避回执(回避话), ...(await 无效回执(无效, ids, "领")), ...(项目 ? { 项目 } : {}), ...限时 };
   }
   if (公海项目.length) 带走.项目 = (带走.项目 ?? 0) + 公海项目.length;
   await recordAudit({
@@ -493,7 +493,7 @@ export async function 领取(ids: string[], 带待办?: boolean, 项目ids: stri
     detail: { ids: 领到.map((x) => x.id), 原负责人: 领到.map((x) => ({ id: x.id, salesOwnerId: x.值 })) },
   });
   刷新(ids);
-  return { ok: true, updated: 领到.length, unchanged: ids.length - 领到.length - 不能领.size, 没权限: 不能领.size, ...(await 无效回执(无效, ids, "领")), 带走, 原负责人: 领到, 带过来, 公海项目, ...(项目 ? { 项目 } : {}), ...限时 };
+  return { ok: true, updated: 领到.length, unchanged: ids.length - 领到.length - 不能领.size, 没权限: 不能领.size, ...领回避回执(回避话), ...(await 无效回执(无效, ids, "领")), 带走, 原负责人: 领到, 带过来, 公海项目, ...(项目 ? { 项目 } : {}), ...限时 };
 }
 
 /** 一起领到的项目行：操作日志一条、刷新项目页（单个领 领取项目 那边按个记，这里一批一条） */
