@@ -315,6 +315,17 @@ export async function 本人勾完成挡(me: 谁, customerId: string | null | un
   return 同事名下事项挡(me, customerId, ownerId);
 }
 
+/**
+ * 本人勾完成挡 的批量版，只给「事项负责人就是我」的用（首页待办抽屉）：公海标记调用方查好带来，不逐个客户查库。
+ * 是我自己的事项，「不是客户负责人 / 项目负责人」那一条本来就放开，同事名下那一道也不沾：只剩我这个人能不能写、客户在不在公海，各问一次。回能勾的客户 id
+ */
+export async function 本人能勾的客户(me: 谁, 客户们: readonly { customerId: string; 在公海: boolean }[]): Promise<Set<string>> {
+  if (await 客户事项挡(me, null)) return new Set();
+  const 公海 = 客户们.find((c) => c.在公海);
+  const 公海挡 = 公海 ? await 客户事项挡(me, 公海.customerId, undefined, { salesOwnerId: null, 在公海: true }) : null;
+  return new Set(客户们.filter((c) => !(c.在公海 && 公海挡)).map((c) => c.customerId));
+}
+
 export const 只能动自己的话 = "这条是同事名下的，你只能看，不能勾选、编辑或删除";
 
 /**

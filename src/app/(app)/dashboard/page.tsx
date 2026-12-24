@@ -18,7 +18,7 @@ import { 读对话 } from "./threads";
 import { 最近客户 } from "../global-search";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";
-import { 数提醒 } from "@/lib/reminders-db";
+import { 数提醒, 数本人到期 } from "@/lib/reminders-db";
 import { 今天要跟句 } from "@/lib/follow-sentence";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -164,7 +164,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     */
     // 企业版：卡上分配方式、项目负责人和「新建项目」同一套（11-04 用户：首页录入要和新建项目 / 新建客户一致）
     const 企 = 企业版();
-    const [models, 学员数, 线索数, myPlans, 没做完的待办, 卡, 渠道, 规则, 候选, 分配] = await Promise.all([
+    const [models, 学员数, 线索数, myPlans, 没做完的待办, 卡, 渠道, 规则, 候选, 分配, 待办到期] = await Promise.all([
       listModelOptions(),
       客户总数(),
       数新线索(),
@@ -177,6 +177,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       生效组织规则(),
       企 ? 负责人候选() : null,
       企 ? 新建分配方式数据(user) : null,
+      数本人到期(user.id),
     ]);
     const 新建组织 = await 权限组织();
     const 不能新建话 = 只看的人(新建组织, user.id) ? 只看某人话 : 被新建限角色拦(user, 新建组织) ? 角色不能新建话 : null;
@@ -225,6 +226,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         接收状态={接收状态}
         提醒话们={话}
         待办数={myPlans + 没做完的待办}
+        待办到期={待办到期}
         渠道名们={[...渠道.map((c) => c.name), /* 渠道触点（P-渠道-08）也能选：主渠道留空、记触点（apply.ts） */ ...渠道触点们.filter((x) => !渠道.some((c) => c.name === x))]}
         要下一步={规则.超时回收.开}
         新线索企业={新线索企业格}
@@ -239,7 +241,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const b = await getBusiness();
   const now = dayjs();
-  const [要跟, 没做完的待办, myPlans, myLast, mine, models, 逾期, 高意向, 本月签约, 学员数, 线索数] = await Promise.all([
+  const [要跟, 没做完的待办, myPlans, myLast, mine, models, 逾期, 高意向, 本月签约, 学员数, 线索数, 待办到期] = await Promise.all([
     // 欢迎句「今天要跟 N 条」和左栏角标、Dock 同一个函数（lib/reminders-db 数提醒）：计划 + 待办、逾期 + 今天（排查 C5）
     数提醒(user.id),
     prisma.task.count({ where: { ownerId: user.id, done: false } }),
@@ -261,6 +263,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     prisma.contract.findMany({ select: { amount: true, ...带币种.签约 }, where: { signedAt: { gte: now.startOf("month").toDate(), lt: now.add(1, "month").startOf("month").toDate(), lte: now.toDate() } } }),
     客户总数(),
     数线索(只用项目),
+    数本人到期(user.id),
   ]);
 
   const 就我一个人 = (await 唯一负责人()) !== null;
@@ -336,6 +339,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       产品名={自定产品名() ?? undefined}
       空库={学员数 === 0 && 线索数 === 0 && mine.total === 0 && myPlans === 0 && 没做完的待办 === 0}
       待办数={没做完}
+      待办到期={待办到期}
       信号={{
         逾期,
         高意向,

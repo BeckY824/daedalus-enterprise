@@ -1,6 +1,6 @@
 "use client";
 /** 抽屉里的本人待办（T-1092）：每次点开现取；本会话提到的客户单独一组（认不出就不分组，不猜）；能勾的直接标完成、可撤销 */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
@@ -20,16 +20,31 @@ export default function TodoList({ 开, 相关客户, 去了 }: { 开: boolean; 
   const [数据, set数据] = useState<Awaited<ReturnType<typeof 取首页待办>> | null>(null);
   const [错, set错] = useState(false);
   const [行错, set行错] = useState<Record<string, string>>({});
+  // 慢的时候同一行点两下只发一次：ref 挡当下这一下，state 管置灰
+  const 在存 = useRef(new Set<string>());
+  const [存着, set存着] = useState<ReadonlySet<string>>(() => new Set());
+  const 记在存 = (id: string, 在: boolean) => {
+    if (在) 在存.current.add(id);
+    else 在存.current.delete(id);
+    set存着(new Set(在存.current));
+  };
+  const 相关取 = useRef(相关客户);
+  useEffect(() => { 相关取.current = 相关客户; });
   const 取 = useCallback(() => {
-    取首页待办().then((r) => { set数据(r); set错(false); }).catch(() => set错(true));
+    取首页待办(相关取.current?.()).then((r) => { set数据(r); set错(false); }).catch(() => set错(true));
   }, []);
   useEffect(() => { if (开) 取(); }, [开, 取]);
 
   async function 完成(x: 首页待办项) {
+    if (在存.current.has(x.id)) return;
+    记在存(x.id, true);
     set行错((m) => ({ ...m, [x.id]: "" }));
     const r = await 勾(x, true);
+    记在存(x.id, false);
     if (!r.ok) return set行错((m) => ({ ...m, [x.id]: r.error || "没完成成，刷新看看" }));
-    set数据((d) => d && { ...d, 项: d.项.filter((y) => y.id !== x.id) });
+    set数据((d) => d && { ...d, 项: d.项.filter((y) => y.id !== x.id), 总数: d.总数 - 1 });
+    // 还有没列出来的：重取一次，后面的补进来
+    if (数据 && 数据.总数 > 数据.项.length) 取();
     showUndo({
       话: `已完成「${x.标题}」`,
       撤销: async () => {
@@ -58,7 +73,7 @@ export default function TodoList({ 开, 相关客户, 去了 }: { 开: boolean; 
         </span>
         {行错[x.id] && <span role="alert" className="cd-task-err">{行错[x.id]}</span>}
       </div>
-      {x.能勾 && !视图中 && <Button type="link" size="small" className="home-todo-done" aria-label={`标完成：${x.标题}`} onClick={() => void 完成(x)}>标完成</Button>}
+      {x.能勾 && !视图中 && <Button type="link" size="small" className="home-todo-done" aria-label={`标完成：${x.标题}`} disabled={存着.has(x.id)} onClick={() => void 完成(x)}>标完成</Button>}
     </li>
   );
   const 组 = (名: string, 们: 首页待办项[], testid: string) => !!们.length && (
@@ -71,7 +86,8 @@ export default function TodoList({ 开, 相关客户, 去了 }: { 开: boolean; 
     <>
       {组("和这次对话相关的", 相关, "home-todo-related")}
       {组(相关.length ? "其余待办" : "我的待办", 其余, "home-todo-rest")}
-      {!数据.项.length && <div className="home-todo-empty">没有没做完的待办和计划</div>}
+      {数据.总数 > 数据.项.length && <Link className="link-strong home-todo-proj" data-testid="home-todo-more" href="/follow-ups/plans?scope=mine" onClick={去了}>这里只列最早到期的，共 {数据.总数} 条，去跟进页看全部 ›</Link>}
+      {!数据.项.length && !数据.总数 && <div className="home-todo-empty">没有没做完的待办和计划</div>}
       {数据.项目 > 0 && <Link className="link-strong home-todo-proj" href="/follow-ups/plans?scope=mine" onClick={去了}>项目下一步今天到期或逾期 {数据.项目} 个 ›</Link>}
     </>
   );
