@@ -29,7 +29,7 @@ import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 启用时间, 记启用时间, 两道拦怎么拦, 设两道拦 } from "@/lib/project/finance-board/settings";
 import { 变更走向, 发货走向, 能走 } from "@/lib/project/finance-board/states";
-import { 是无凭证原因 } from "@/lib/project/proof-rules";
+import { 是无凭证原因, 没凭证要选话 } from "@/lib/project/proof-rules";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -200,8 +200,8 @@ describe("启用时间和平台单", () => {
   it("「平台结算，已查账」只有平台单能选", async () => {
     await 开(true, true); await 写能力开关("finance-proof", true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
     const 笔 = await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(T0), currency: "CNY", amount: 5 } });
-    const 确认 = () => 以(管, () => 确认回款(管, 笔.id, new Date(T0), "platform"));
-    expect((await 确认()).ok).toBe(false);
+    const 确认 = () => 以(财务, () => 确认回款(财务, 笔.id, new Date(T0), "platform"));
+    expect(await 确认()).toMatchObject({ ok: false, error: 没凭证要选话 });
     await prisma.entProjectFinance.create({ data: { projectId: 项目id, platformOrder: true } });
     expect((await 确认()).ok).toBe(true);
   });
