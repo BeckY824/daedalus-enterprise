@@ -342,3 +342,35 @@ describe("字典里改名 / 停用 / 新建同名后，重复线索仍要确认"
     expect(await 行(a.id)).toMatchObject({ status: "待确认", category: null });
   });
 });
+
+describe("上级定过的类别，写的人再交一次", () => {
+  const 定过 = async () => {
+    const a = await 判无效();
+    桩.我 = 上级;
+    expect(await 以谁的身份(上级.id, async () => 改原因类别({ 来源: "判无效", sourceId: a.p, hash: (await 行(a.id)).hash }, "其他"))).toEqual({ ok: true });
+    return a;
+  };
+  const 再交 = (p: string, 原文: string) => raw.$transaction((tx) => 记原因待归(tx as never, { 来源: "判无效", sourceId: p, 原文, authorId: 销售.id }));
+  const 重归记录 = () => raw.auditLog.findMany({ where: { action: "reason-class-redo" } });
+  it("原样：保留人定的，不重归", async () => {
+    const a = await 定过();
+    expect(await 再交(a.p, 句)).toBe(a.id);
+    const 判 = 答("客户终止");
+    await 归原因(null, { 现在: T0, 判官: 判 });
+    expect(判).not.toHaveBeenCalled();
+    expect(await 行(a.id)).toMatchObject({ status: "已归", category: "其他", by: "人", editedById: 上级.id });
+    expect(await 重归记录()).toEqual([]);
+  });
+  it("改了字：重归，并记下原先谁定的", async () => {
+    const a = await 定过();
+    const 新 = "另外写的一句完全不同的原因";
+    await raw.entLeadVerify.update({ where: { projectId: a.p }, data: { invalidReason: 新 } });
+    await 再交(a.p, 新);
+    await 归原因(null, { 现在: T0, 判官: 答("客户终止") });
+    expect(await 行(a.id)).toMatchObject({ status: "已归", category: "客户终止", by: "AI", editedById: null });
+    const [记] = await 重归记录();
+    expect(记).toMatchObject({ userId: 销售.id, entity: "Project", entityId: a.p });
+    expect(记.summary).toContain("上级某某");
+    expect(记.summary).toContain("其他");
+  });
+});

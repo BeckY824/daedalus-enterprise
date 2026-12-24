@@ -53,10 +53,32 @@ const 没问到 = (e: unknown): boolean => {
   return typeof o?.status === "number" && ![400, 413, 422].includes(o.status);
 };
 
-/** 业务事务里调：写下（或改写）原因时把类别行置成待归纳，原来的类别作废。原文 = 存进库的那句 */
+/**
+ * 业务事务里调：写下（或改写）原因时把类别行置成待归纳，原来的类别作废。原文 = 存进库的那句。
+ * 人定过类别、交上来还是同一句：保留人定的。改了字才重归，原先谁定的记进操作日志
+ */
 export async function 记原因待归(tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; 原文: string; authorId: string | null }): Promise<string> {
+  const 键 = { source_sourceId: { source: 行.来源, sourceId: 行.sourceId } };
+  const 旧 = await tx.entReasonClass.findUnique({ where: 键, select: { id: true, hash: true, by: true, category: true, editedById: true } });
+  if (旧?.by === "人") {
+    if (旧.hash === 指纹(行.原文)) {
+      await tx.entReasonClass.update({ where: { id: 旧.id }, data: { authorId: 行.authorId } });
+      return 旧.id;
+    }
+    await 记重归(tx, 行, 旧);
+  }
   const 值 = { hash: 指纹(行.原文), status: 类别状态.待, category: null, categoryId: null, aiCategory: null, model: null, by: null, authorId: 行.authorId, editedById: null, editedAt: null, tries: 0, triedAt: null };
-  return (await tx.entReasonClass.upsert({ where: { source_sourceId: { source: 行.来源, sourceId: 行.sourceId } }, create: { source: 行.来源, sourceId: 行.sourceId, ...值 }, update: 值, select: { id: true } })).id;
+  return (await tx.entReasonClass.upsert({ where: 键, create: { source: 行.来源, sourceId: 行.sourceId, ...值 }, update: 值, select: { id: true } })).id;
+}
+
+async function 记重归(tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; authorId: string | null }, 旧: { category: string | null; editedById: string | null }): Promise<void> {
+  const 名of = async (id: string | null) => (id ? (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name : null) ?? "";
+  const 写的人 = 行.authorId ?? 旧.editedById ?? "";
+  await tx.auditLog.create({ data: {
+    userId: 写的人, userName: await 名of(写的人), action: "reason-class-redo", entity: 来源登记[行.来源]?.实体 ?? 行.来源, entityId: 行.sourceId,
+    summary: `原因改了字，重新归类；原先${await 名of(旧.editedById)}定的是「${旧.category ?? ""}」`,
+    detail: JSON.stringify({ 来源: 行.来源, 原类别: 旧.category, 原定的人: 旧.editedById }),
+  } });
 }
 
 type 选项 = { 现在?: Date; 判官?: 归类判官; 超时?: number };
