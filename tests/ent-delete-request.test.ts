@@ -26,7 +26,7 @@ import { 删除走法 } from "@/lib/enterprise/permissions-delete";
 import { 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
-import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { DELETE as 删附件接口 } from "@/app/api/attachments/[id]/route";
 import { 合并客户, 合并项目 } from "@/app/(app)/customers/merge-actions";
 import { deleteContact, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
@@ -39,6 +39,7 @@ import { 删除项目 } from "@/app/(app)/projects/actions";
 import { 申请删除, 同意删除, 拒绝删除, 撤回我的删除申请 } from "@/app/(app)/delete-requests/actions";
 import { 作废失效申请, 待处理的删除申请, 我提交的删除申请, 对象的删除申请, 申请话, 提交删除申请 } from "@/lib/enterprise/delete-request";
 import { 要走申请话 } from "@/lib/enterprise/delete-request-core";
+import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
 
 type 人 = { id: string; name: string; role: string };
 let 管: 人, 管2: 人, 销管: 人, 乙: 人, 丙: 人, 渠运: 人, 教练: 人, 只读: 人, 条线: 人;
@@ -158,7 +159,7 @@ describe("提交", () => {
     await 不收("customer", 海.id, "公海");
     const 同 = await 客户(乙); await 项目(同.id, 丙);
     await 不收("customer", 同.id, "先转走或让负责人删");
-    const 荐 = await 客户(乙); await raw.customer.update({ where: { id: (await 客户(丙)).id }, data: { referrerId: 荐.id } });
+    const 荐 = await 客户(乙); await raw.customer.update({ where: { id: (await 客户(丙)).id }, data: { referrerCustomerId: 荐.id } });
     await 不收("customer", 荐.id, "推荐来源");
     const 验 = await 客户(乙); const 验p = await 项目(验.id, 乙); await raw.entLeadVerify.create({ data: { projectId: 验p.id, pending: "市场复核" } });
     await 不收("customer", 验.id, "验证");
@@ -378,7 +379,7 @@ describe("在途变化和不改的几种删除（实跑）", () => {
   it("项目被并：作废；项目换客户：保留，同意时按新客户重查最后一个项目", async () => {
     const c = await 客户(乙), 新 = await 客户(乙); const [留, 并, 换] = [await 项目(c.id, 乙), await 项目(c.id, 乙), await 项目(c.id, 乙)];
     const [i并, i换] = await 交(乙, "project", 并.id, 换.id);
-    expect(await 以(乙, () => 合并项目(留.id, 并.id))).toMatchObject({ ok: true });
+    expect(await 以(乙, () => 合并项目(留.id, 并.id, true))).toMatchObject({ ok: true });
     expect(await 以(乙, () => 项目换客户(prisma, 换.id, 新.id, 乙, T0))).toMatchObject({ ok: true });
     expect(await 作废失效申请(T0)).toBe(1);
     expect(await 行(i并)).toMatchObject({ status: "已作废", note: `已并入「${留.name}」` });
@@ -387,14 +388,18 @@ describe("在途变化和不改的几种删除（实跑）", () => {
     await 项目(新.id, 乙);
     expect(await 以(管, () => 同意删除([i换]))).toMatchObject({ 成的: [{ id: i换 }] });
   });
-  it("系统收回后本人领回：保留", async () => {
-    const c = await 客户(乙); const [id] = await 交(乙, "customer", c.id);
-    await 进公海(c, null);
-    expect(await 作废失效申请(T0)).toBe(0);
-    expect(await 以(乙, () => 领取([c.id]))).toMatchObject({ ok: true });
-    expect(await raw.customer.findUniqueOrThrow({ where: { id: c.id }, include: { pool: true } })).toMatchObject({ salesOwnerId: 乙.id, pool: null });
-    expect(await 作废失效申请(T0)).toBe(0);
-    expect((await 行(id)).status).toBe("待处理");
+  it("系统收回后走真领取：本人领不回、申请保留；同事领走就作废；系统管理员分配回本人的保留", async () => {
+    const [自, 同事, 分回] = [await 客户(乙), await 客户(乙), await 客户(乙)];
+    const [i自, i同事, i分回] = await 交(乙, "customer", 自.id, 同事.id, 分回.id);
+    for (const c of [自, 同事, 分回]) await 进公海(c, null);
+    expect(await 以(乙, () => 领取([自.id]))).toEqual({ ok: false, error: 原负责人不能领回提示 });
+    expect(await 以(丙, () => 领取([同事.id]))).toMatchObject({ ok: true });
+    expect(await 以(管, () => 分配公海([分回.id], 乙.id))).toMatchObject({ ok: true });
+    const 主 = async (id: string) => { const c = await raw.customer.findUniqueOrThrow({ where: { id }, include: { pool: true } }); return [c.salesOwnerId, !!c.pool]; };
+    expect([await 主(同事.id), await 主(分回.id)]).toEqual([[丙.id, false], [乙.id, false]]);
+    expect(await 作废失效申请(T0)).toBe(1);
+    expect(await 行(i同事)).toMatchObject({ status: "已作废", note: "已经换了负责人" });
+    for (const id of [i自, i分回]) expect((await 行(id)).status).toBe("待处理");
   });
   it.each([true, false])("删附件不走申请（开关开 = %s）：负责人本人直接删掉，不记申请；别的销售删不了", async (开) => {
     await 开关(开);
@@ -410,7 +415,7 @@ describe("在途变化和不改的几种删除（实跑）", () => {
     const 跑 = async () => {
       const a = await 客户(乙), b = await 客户(乙), 新 = await 客户(乙); await 项目(a.id, 乙); const p = await 项目(a.id, 乙);
       const 人 = await raw.contact.create({ data: { name: "测试联系人", customerId: a.id } }); await raw.contact.create({ data: { name: "测试联系人二", customerId: a.id } });
-      const f = await raw.followUp.create({ data: { customerId: a.id, projectId: p.id, userId: 乙.id, type: "PHONE", content: "测试沟通", status: "已完成", occurredAt: T0 } });
+      const f = await raw.followUp.create({ data: { customerId: a.id, projectId: p.id, userId: 乙.id, type: "PHONE", title: "测试沟通", content: "测试沟通", status: "已完成", occurredAt: T0 } });
       const 出 = [
         await 以(乙, () => deleteFollowUp(f.id, a.id)), await 以(乙, () => deleteContact(人.id)),
         await 以(乙, () => 项目换客户(prisma, p.id, 新.id, 乙, T0)), await 以(乙, () => 合并客户(a.id, b.id, { 已核对: true })),
