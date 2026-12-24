@@ -398,7 +398,7 @@ type Props = {
 /** 只用来认「水合完了没有」（见 已水合） */
 const 无订阅 = () => () => {};
 
-function CustomersView({
+export default 看别人时收(function CustomersView({
   切星, 存下一步, rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 删除设定, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
@@ -1850,7 +1850,4 @@ function CustomersView({
       />}
     </>
   );
-}
-
-/** 看别人视角时收起写入钮（只读管理员同一套收法） */
-export default 看别人时收(CustomersView, { 只能看: true, 能删: false, 能新建和领取: false, 能新建: false, 能领公海: false, 能分配公海: false, 能转出自己的: false, 没开通批量转让: true, 切星: undefined, 存下一步: undefined, 直接新建: false, 直接粘贴: false });
+}, { 只能看: true, 能删: false, 能新建和领取: false, 能新建: false, 能领公海: false, 能分配公海: false, 能转出自己的: false, 没开通批量转让: true, 切星: undefined, 存下一步: undefined, 直接新建: false, 直接粘贴: false });

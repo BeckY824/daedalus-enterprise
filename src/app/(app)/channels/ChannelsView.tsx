@@ -31,7 +31,7 @@ import OptionInput from "@/components/OptionInput";
 import { 子渠道名, 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, 是历史渠道, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
 import MainChannels, { MainChannelEdit, 主渠道编辑初值, type 主渠道编辑中 } from "./MainChannels";
 import ChannelDrawer from "./ChannelDrawer";
-import ChannelDash, { 百分 } from "./ChannelDash";
+import ChannelDash, { 百分, 时段字 } from "./ChannelDash";
 import SaveButton from "@/components/SaveButton";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 筛渠道, 看板时段, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
@@ -152,12 +152,6 @@ function FullNamePreview({ 原名, 两层 }: { 原名: string | null; 两层: bo
       )}
     </Form.Item>
   );
-}
-
-/** 列表和看板说同一段时间：本月 · 11-01 起 / 自定义 · 10-01 至 10-31 / 全部 */
-function 时段字(期: 档, 时段: { createdFrom: string; createdTo?: string } | null): string {
-  if (!时段) return 期;
-  return 时段.createdTo ? `${期} · ${时段.createdFrom} 至 ${时段.createdTo}` : `${期} · ${时段.createdFrom} 起`;
 }
 
 function ChannelsView({

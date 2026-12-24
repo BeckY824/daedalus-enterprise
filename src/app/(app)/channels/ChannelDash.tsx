@@ -33,6 +33,12 @@ import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
 /** 零值漏斗层的柱宽 0：样式表里漏斗柱没有 chan-w0 这一档（globals.css 随 UI-04 补），先用这个常量，不新增行内样式字面量 */
 const 零宽 = { width: 0 } as const;
 
+/** 列表和看板说同一段时间：本月 · 11-01 起 / 自定义 · 10-01 至 10-31 / 全部 */
+export function 时段字(期: 档, 时段: { createdFrom: string; createdTo?: string } | null): string {
+  if (!时段) return 期;
+  return 时段.createdTo ? `${期} · ${时段.createdFrom} 至 ${时段.createdTo}` : `${期} · ${时段.createdFrom} 起`;
+}
+
 /** 一位小数的百分比；算不了是「—」 */
 export function 百分(r: number | null): string {
   if (r == null) return "—";

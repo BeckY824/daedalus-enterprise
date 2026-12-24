@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, createElement, useContext, type ComponentType } from "react";
+import { createContext, createElement, useContext, type ComponentType, type ReactNode } from "react";
 
 /**
  * 这一页是不是在切换视图（壳 AppShell 给值）。看别人时页面上不摆点了没用的钮，全站只认这一个判断。
@@ -11,6 +11,11 @@ const 切换视图Context = createContext(false);
 export const 切换视图Provider = 切换视图Context.Provider;
 
 export const useViewAs = () => useContext(切换视图Context);
+
+/** 整块只给本人看时套它，组件里不用另取 useViewAs */
+export function Self才摆({ children }: { children: ReactNode }) {
+  return useViewAs() ? null : children;
+}
 
 /**
  * 页面组件套一层：看别人时把写能力的 props 换掉（多半就是只读管理员那几个旗），组件里不用每颗钮各判一遍。

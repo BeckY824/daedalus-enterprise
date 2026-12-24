@@ -1,6 +1,6 @@
 "use client";
 
-import { useViewAs } from "@/components/ViewAsContext";
+import { useViewAs, Self才摆 } from "@/components/ViewAsContext";
 import { 没同线可选话, 批分两次交话, type 线名 } from "@/lib/enterprise/owner-same-line-core";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState } from "react";
@@ -53,7 +53,6 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
   /** 客户三态开着：上面多一张「待交接」表（M-公海-52）；关着不出，页面和原来一样 */
   三态开?: boolean;
 }) {
-  const 视图中 = useViewAs();
   const b = useBusiness();
   const [词, set词] = useState("");
   const [成员, set成员] = useState<string | undefined>();
@@ -73,7 +72,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
         title="离职交接"
         subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人；接手人确认后才转过去`}
       />
-      <div className="wmod-stack">{!视图中 && 下属.length > 0 && <OffboardReport 下属={下属} />}
+      <div className="wmod-stack">{下属.length > 0 && <Self才摆><OffboardReport 下属={下属} /></Self才摆>}
       {合计.客户数 > 0 && <div className="ho-summary" data-testid="handover-summary">{待交接说(合计)}</div>}
       {三态开 && <TriPending 人们={人们} />}
       {显示条 && (
@@ -96,7 +95,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
       {人们.length && !筛后.length ? (
         <Card className="wmod"><FilterEmpty 话="没有符合条件的离职成员" 重置={() => { set词(""); set成员(undefined); set页(1); }} /></Card>
       ) : 人们.length ? (
-        <>{本页.map((p) => <PersonCard key={p.id} p={p} 人工={视图中 ? null : 人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}</>
+        <>{本页.map((p) => <PersonCard key={p.id} p={p} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}</>
       ) : (
         <Card className="wmod"><EmptyBlock title="没有待交接的离职成员" hint="有人离职、名下还有没交走的，会列在这里" /></Card>
       )}
@@ -407,7 +406,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
               : 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
         </div>
       )}
-      {人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
+      {!视图中 && 人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
       {p.客户.length > 0 && (
         <div className="ls-ho-filter list-bar" role="group" aria-label={`筛选${b.customer}`}>
           {(["国家", "省", "市", "区", "级别"] as const).map((k) => (

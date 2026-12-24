@@ -193,7 +193,7 @@ type 客户头部框 = keyof typeof 客户头部框叫法;
 /** 只能看的格默认空：放模块里，免得每次渲染一个新数组让下面的格子跟着重渲 */
 const 无格: string[] = [];
 
-function RecordView({
+export default 看别人时收(function RecordView({
   customer,
   sourceLead = null,
   contacts,
@@ -2253,7 +2253,7 @@ function RecordView({
       },
     });
   }
-}
+}, { 管理员只读: true, 存下一步: undefined });
 
 /** 状态标签：点一下弹出下拉直接改，改完 Tag 过渡到新颜色 */
 function StatusPicker({
@@ -2430,6 +2430,3 @@ function FollowItem({ f, showOwner, index, onEdit, onDelete, 可改 = true, 可�
     </motion.div>
   );
 }
-
-/** 看别人视角时收起写入钮（只读管理员同一套收法） */
-export default 看别人时收(RecordView, { 管理员只读: true, 存下一步: undefined });
