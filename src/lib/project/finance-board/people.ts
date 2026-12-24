@@ -1,5 +1,6 @@
 /** 财务名单和「可标已开票」的人（T-1056）。纯函数；老调用方照旧从 lib/enterprise/permissions.ts 引 */
-import { 新功能开着 } from "@/lib/capability";
+// 走轻量入口：permissions.ts 会进浏览器包，不能直接引 @/lib/capability
+import { 新功能开着 } from "@/lib/new-feature-gate";
 import type { 组织 } from "@/lib/enterprise/org-core";
 
 /** 开票列表能进的财务（客户 E-618 定：按人写死，加人须客户点头后改这里） */
