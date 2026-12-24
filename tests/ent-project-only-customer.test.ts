@@ -315,9 +315,8 @@ describe("客户页看板（提交 3）", () => {
     }
     const 列 = (await 看板(乙)).列!;
     const 再 = async (q: string) => { const r = await 以(乙, () => 再看一列(q, 列, 0)); return r.ok ? r.行.map((x) => x.id) : []; };
-    // 没有「我可见的」的人默认只看自己负责的（E-1618），别人客户下自己的项目在「我参与的」里看
-    expect(await 再(`scope=joined&keyword=${encodeURIComponent(手机)}`)).not.toContain(p);
-    expect(await 再("scope=joined&keyword=%E7%9C%8B%E6%9D%BF%E7%AE%80%E7%A7%B0")).toContain(p);
+    expect(await 再(`keyword=${encodeURIComponent(手机)}`)).not.toContain(p);
+    expect(await 再("keyword=%E7%9C%8B%E6%9D%BF%E7%AE%80%E7%A7%B0")).toContain(p);
   });
 
   it("逐个挡的键（和客户列表块同一份名单）：卡消失；阶段 / 进程 / 回收状态是看板按项目的筛选（或看板不认）、dept 企业版不认，不算客户筛选", async () => {
