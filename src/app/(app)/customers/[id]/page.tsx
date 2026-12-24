@@ -76,7 +76,7 @@ import { 驳回恢复申请 } from "@/app/(app)/notice-actions";
 import { 要按方向指定, 指定方向候选表, 指定方向暂停灰显表 } from "@/lib/enterprise/assign-direction-pick";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 客户自动分配 } from "../../leads/assign-actions";
-import { 附件个数, 联系人分类附件数 } from "@/lib/attachments";
+import { 联系人分类附件数 } from "@/lib/attachments";
 import { 关联客户们, 页面号码种类表, 联系人号码们, 客户的联系人们, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 页面分配方式五值, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";
@@ -203,6 +203,8 @@ export default async function CustomerDetailPage({
   // 右栏不摆「项目进程变更」卡（11-24 挪进「历史变更」弹窗）：当前项目不取那 200 条节点记录
   const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true, 问新建沟通: true, 客户负责人: 企 && !customer.pool && customer.salesOwnerId === me.id })) : Promise.resolve(null);
   const aiP = llmEnabled();
+  // 联系人附件只数一遍：每人总数 = 名片 + 相册（分类数已把别的标签都归在相册）
+  const 分类附件P = 企 ? 全部联系人idP.then((ids) => 联系人分类附件数(defaultClient, ids)) : null;
   // 待办计划那 20 条：下面「只项目几样」和「归属人们」共用同一次查询（归属人取这 20 条的 ownerId，不另查一遍）
   const 待办计划P = 只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }) : null;
   const [
@@ -253,14 +255,14 @@ export default async function CustomerDetailPage({
     // 企业版客户状态（字典 custStatus，10-28 去遗留 A1）：标签行一枚章点了能改
     企 ? 页面可选项("custStatus") : [],
     // 企业版联系人附件（10-28）：每位联系人挂了几张；附件表不分权限，能看到这位客户就能看到他联系人的附件
-    企 ? 全部联系人idP.then((ids) => 联系人分类附件数(defaultClient, ids)) : null,
+    分类附件P,
     // 企业版客户改版（定稿 P5）：关联客户卡片、联系人号码类型、分配方式
     企 ? 关联客户们(customer.id) : null,
     企 ? 页面号码种类表().then((t) => t.map((x) => ({ 名: x.名, kind: x.kind, active: x.active }))) : undefined,
     企 ? 页面分配方式五值() : undefined,
     企 ? 页面可选项("custType") : undefined,
     规则P,
-    企 ? 全部联系人idP.then(async (ids) => Object.fromEntries((await 附件个数(defaultClient, { contactIds: ids })).联系人)) : null,
+    分类附件P?.then((各) => Object.fromEntries(Object.entries(各).map(([人, x]) => [人, x.名片 + x.相册]))) ?? null,
     // 下面这几样原来在 JSX 里一个个 await，各等一轮库（11-01 速度闸门：按组织看那组客户详情超 300ms），并进来一起取
     // 沟通（11-09 M-权限-09 原口径）：改 = 身为负责人的管理，删 = 系统管理员或身为负责人的管理（lib/enterprise/follow-perm.ts，服务端 saveFollowUp / deleteFollowUp 同样拦）
     企 ? 页面能改沟通(me, customer.id, 已取客户行) : true,
