@@ -225,8 +225,21 @@ it.each([1024, 1366, 1440])("%ipx：横滚停在最左，表头字不被钉住�
     }, 渐隐尾);
     await expect.poll(量).toEqual([]);
     // 真横滚着（不是表格刚好放得下）；12-08 默认 9 列后 1366 起放得下、不出横滚（ff003af94 / 9e32ec3f3，ent-channel-h2-layout 守 1440），放得下时渐隐不出现
-    const 横滚 = await 框.evaluate((e) => e.scrollWidth > e.clientWidth);
-    expect(横滚).toBe(w < 1366);
+    const 横滚 = () => 框.evaluate((e) => e.scrollWidth > e.clientWidth);
+    // T-1096 / T-1097：1024 默认把次要列收进「列」里，不再横滚
+    expect(await 横滚()).toBe(false);
+    if (w === 1024) {
+      // 「真横滚时表头字不被压」照守：把收掉的列勾回来，横滚起来再量一遍
+      for (const 名 of ["渠道属性", "当前投入", "投入产出比"]) {
+        await page.getByRole("button", { name: "选择要显示的列" }).click();
+        await page.locator(".ant-dropdown:not(.ant-dropdown-hidden)").getByText(名, { exact: true }).click();
+        await page.keyboard.press("Escape");
+        await expect.poll(async () => (await 表头(page)).includes(名)).toBe(true);
+      }
+      await 框.evaluate((e) => { e.scrollLeft = 0; });
+      expect(await 横滚()).toBe(true);
+      await expect.poll(量).toEqual([]);
+    }
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
