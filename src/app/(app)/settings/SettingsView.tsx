@@ -32,7 +32,7 @@ import KeymapTab from "./KeymapTab";
 import AppearanceTab from "./AppearanceTab";
 import ProjectSettingsTab, { type 项目设置 } from "./ProjectSettingsTab";
 import FinanceRatesTab, { type 财务提成比例 } from "./FinanceRatesTab";
-import EntDictSection, { type 企业选项块 } from "./EntDictSection";
+import EntDictSection, { AssignUseSection, type 企业选项块 } from "./EntDictSection";
 import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
 import ScenePackTab from "./ScenePackTab";
@@ -271,8 +271,8 @@ export default function SettingsView({
     // AI 接入、业务配置全团队一份，只有老板（企业版：总管理）改；企业版管理员只读看，控件整栏灰掉（服务端 requireAdmin 另外拦）
     ...(isAdmin ? [{ key: "ai", label: "AI 与录音点评", children: <><ConfigProvider componentDisabled={只读}><AiSettingsTab llm={llm} usage={aiUsage} 用量明细={用量明细} 企业版={企业版} />{企业版 && <RecordingStarCard />}{企业版 && <CoachDeskCard />}{企业版 && <SkillScoreCard />}</ConfigProvider>{组织架构 && <OrgTab value={组织架构} 段="ai" />}</> }] : []),
     ...(isAdmin ? [{ key: "business", label: "业务基础", children: <ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} /></ConfigProvider> }] : []),
-    ...(项目设置 || 企业选项块 ? [{ key: "dicts", label: "下拉选项", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="dicts" />}{企业选项块 && <EntDictSection value={企业选项块} />}</> }] : []),
-    ...(组织架构 ? [{ key: "lead", label: "线索分配", children: <><OrgTab value={组织架构} 段="lead" />{企业版 && <ConfigProvider componentDisabled={只读}><HolidayCard /></ConfigProvider>}</> }] : []),
+    ...(项目设置 || 企业选项块 ? [{ key: "dicts", label: "下拉选项", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="dicts" />}{企业选项块 && <EntDictSection value={企业选项块} 分配在别处={!!组织架构} />}</> }] : []),
+    ...(组织架构 ? [{ key: "lead", label: "线索分配", children: <OrgTab value={组织架构} 段="lead" 插槽={{ 分配方式: 企业选项块 && <AssignUseSection value={企业选项块} />, 节假日: 企业版 && <ConfigProvider componentDisabled={只读}><HolidayCard /></ConfigProvider> }} /> }] : []),
     ...(项目设置 ? [
       { key: "project", label: "阶段与推进", children: <>{组织架构 && <OrgTab value={组织架构} 段="project" />}<ProjectSettingsTab value={项目设置} 成员={持有成员} 段="project" /></> },
       { key: "blockers", label: "卡点与阻碍", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="blockers" /> },

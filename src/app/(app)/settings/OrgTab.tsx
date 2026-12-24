@@ -13,7 +13,8 @@ import { Card } from "antd";
 import StatsStartRow from "./StatsStartRow";
 import OrgRulesCard from "./seg/OrgRules";
 import FeatureSwitchesCard, { type 功能开关键 } from "./seg/FeatureSwitches";
-import LeadAssignSeg from "./seg/LeadAssignSeg";
+import LeadAssignSeg, { 市场成员说明 } from "./seg/LeadAssignSeg";
+import LeadSteps, { type 线索插槽 } from "./seg/LeadSteps";
 import OrgSyncSeg from "./seg/OrgSyncSeg";
 import FieldPermCard from "./seg/FieldPerm";
 import ListColsCard from "./seg/ListCols";
@@ -110,9 +111,10 @@ export type 组织架构 = {
 /** 组织架构这份数据拆在几段里摆（整合方案-1207c 2-2）；不给 段 = 全摆（老用例） */
 export type 组织段 = "members" | "visibility" | "editwho" | "duties" | "feishu" | "lead" | "project" | "comm" | "recycle" | "commission" | "ai";
 
+/** 「线索分配」一段另走 LeadSteps（5 步，T-1090） */
 /** 每段摆哪几条组织规则（卡名）、哪几个功能开关 */
 const 分段: Record<组织段, { 规则?: [string, 规则名[]]; 开关?: 功能开关键[] }> = {
-  lead: { 规则: ["分配规则", ["线索分配", "市场复核", "超时自动转", "免打扰", "周末白天计时", "退回前判断", "主动放弃"]], 开关: ["market_judge", "scan_detect", "repeat_sleep_assign", "create_roles", "dedup_trace_card", "auto_assign", "lead_quota", "stop_clock", "receive_calendar"] },
+  lead: {},
   visibility: { 规则: ["看客户的规则", ["按组织看客户", "字段权限", "共享确认"]], 开关: ["coach_scope"] },
   comm: { 规则: ["沟通规则", ["无意义沟通拦", "WhatsApp要手机号"]] },
   feishu: { 开关: ["feishu_inbound", "feishu_notice_card"] },
@@ -125,11 +127,18 @@ const 分段: Record<组织段, { 规则?: [string, 规则名[]]; 开关?: 功�
   duties: {},
 };
 
-export default function OrgTab({ value, 段 }: { value: 组织架构; 段?: 组织段 }) {
+export default function OrgTab({ value, 段, 插槽 }: { value: 组织架构; 段?: 组织段; 插槽?: 线索插槽 }) {
   const ctx = useOrgShared(value);
   const { 后果框, 提示条 } = ctx;
   const 在 = (s: 组织段) => !段 || 段 === s;
   const 分 = 段 ? 分段[段] : undefined;
+  if (段 === "lead") return (
+    <div className="org-tab">
+      {后果框}
+      {提示条}
+      <LeadSteps ctx={ctx} {...插槽} />
+    </div>
+  );
   return (
     // minmax(0, 1fr)：不让 nowrap 的表格把整页撑宽，表格在各自卡片里横向滚动
     <div className="org-tab">
@@ -142,7 +151,7 @@ export default function OrgTab({ value, 段 }: { value: 组织架构; 段?: 组�
           <StatsStartRow 日期={value.统计起算} 能改={ctx.能改} />
         </Card>
       )}
-      {在("lead") && <LeadAssignSeg ctx={ctx} />}
+      {在("lead") && <><LeadAssignSeg ctx={ctx} /><市场成员说明 ctx={ctx} /></>}
       {在("feishu") && <OrgSyncSeg ctx={ctx} />}
       {在("visibility") && <FieldPermCard ctx={ctx} />}
       {在("visibility") && <ListColsCard ctx={ctx} />}

@@ -49,9 +49,11 @@ describe("E-1026 设置搜索覆盖企业选项字典的每一类", () => {
   });
 
   it("E-1026 第 2 项：企业选项卡归「下拉选项」段（T-1089）；旧锚（#project.dict_tabs 等）认路到下拉选项；项目模式那几段不摆它", () => {
-    for (const id of ["project.dict_tabs", "project.assign_use", "project.act.projectsettingstab1"]) expect(注册表按id.get(id)!.段, id).toBe("dicts");
+    expect(注册表按id.get("project.dict_tabs")!.段).toBe("dicts");
+    // T-1090：分配方式·谁能用挪进线索分配第③步
+    for (const id of ["dict.assign", "project.assign_use", "project.act.projectsettingstab1"]) expect(注册表按id.get(id)!.段, id).toBe("lead");
     for (const id of ["project.dict_new", "project.dict_rename"]) expect(注册表按id.get(id)!.段, id).toBe("dicts");
-    for (const k of 字典种类们) expect(注册表按id.get(`dict.${k}`)!.段).toBe("dicts");
+    for (const k of 字典种类们.filter((k) => k !== "assign")) expect(注册表按id.get(`dict.${k}`)!.段).toBe("dicts");
     const 视 = fs.readFileSync(path.join(根, "SettingsView.tsx"), "utf8");
     expect(视).toMatch(/key: "dicts"[^\n]*EntDictSection value=\{企业选项块\}/);
     const 项目栏 = fs.readFileSync(path.join(根, "ProjectSettingsTab.tsx"), "utf8");

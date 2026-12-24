@@ -92,7 +92,9 @@ const 项归段: ReadonlyArray<readonly [string, string]> = [
   ...分到("commission", "project.act.projectsettingstab14", "org.switch.finance_mgmt", "org.switch.invoice_ocr", "org.switch.payment_fx", "org.switch.settle_pick", "org.switch.settle_base_off", "project.commission"),
   ...分到("members", "org.switch.bulk_transfer", "org.switch.attach_usage", "org.switch.onboarding_guide", "org.stats_start", "org.act.statsstartrow"),
   ...分到("project", "org.switch.multi_contract"),
-  ...分到("dicts", "dict", "project.roles", "project.exc_types", "project.dict", "project.dict_new", "project.dict_rename", "project.dict_tabs", "project.assign_use", "project.act.projectsettingstab1", "project.act.projectsettingstab5", "project.act.projectsettingstab6"),
+  // 分配方式·谁能用挪进线索分配第③步（T-1090 U365）
+  ...分到("lead", "dict.assign", "project.assign_use", "project.act.projectsettingstab1"),
+  ...分到("dicts", "dict", "project.roles", "project.exc_types", "project.dict", "project.dict_new", "project.dict_rename", "project.dict_tabs", "project.act.projectsettingstab5", "project.act.projectsettingstab6"),
   ...分到("blockers", "project.block_type", "project.block_impact", "project.block_roles", "project.reason",
     "project.act.projectsettingstab9", "project.act.projectsettingstab10", "project.act.projectsettingstab11", "project.act.projectsettingstab12", "project.act.projectsettingstab13"),
 ];
