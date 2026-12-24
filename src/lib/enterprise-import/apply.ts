@@ -1048,17 +1048,6 @@ export async function 撤回补的子表号(tx: Tx, 批次Id: string): Promise<v
   }
 }
 
-/** 撤回后恢复：那几个号再记回那位联系人身上（联系人、客户还在才记） */
-export async function 恢复补的子表号(tx: Tx, 批次Id: string): Promise<void> {
-  const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: 号码行, kind: "create", undo: "撤了" } });
-  for (const r of 行们) {
-    const 号 = 解<验好的号 | null>(r.written, null);
-    const 人 = await tx.contact.findFirst({ where: { id: r.targetId, customerId: r.externalId, deletedAt: null }, select: { id: true } });
-    if (号?.键 && 人) await 看全部(() => 记号码(tx, { 已有: r.externalId }, r.targetId, 号));
-    await tx.entImportRow.update({ where: { id: r.id }, data: { undo: null } });
-  }
-}
-
 /** 线索顺手建出来的那几条在导入记录里的 externalId：加前缀，和原系统真的客户 / 联系人 / 商机行的对照键不撞 */
 export const 线索带出 = (外部ID: string) => `线索:${外部ID}`;
 
