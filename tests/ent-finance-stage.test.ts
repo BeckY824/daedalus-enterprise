@@ -11,6 +11,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京日, 北京时刻 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
@@ -56,6 +57,8 @@ const 三段: 阶段输入[] = [
   { name: "发货款", percent: 60, triggerEvent: "发货", days: 3, dayKind: "自然日", beforeShip: true },
   { name: "质保金", percent: 10, triggerEvent: "验收", days: 365, dayKind: "自然日", retention: true },
 ];
+/** 相对 T0 第 n 天（北京日历）；T0 当天是周一，日(4) 是周五 */
+const 日 = (n: number) => 北京日(new Date(T0 + n * 天));
 const 存 = (行: 阶段输入[], u: 人 = 销售, 原因?: string) => 以(u, () => 存付款阶段(u, 项目id, 行, { 原因, 现在: new Date(T0) }));
 const 段们 = () => prisma.entPaymentStage.findMany({ where: { projectId: 项目id, voidedAt: null }, orderBy: { sort: "asc" } });
 const 金额 = async () => (await 段们()).map((s) => s.amount);
@@ -80,13 +83,13 @@ describe("存付款阶段", () => {
     expect(await 段们()).toHaveLength(0);
   });
   it("签订合同没完成随便改日期；完成后改日期要写原因，带原因和日志", async () => {
-    await 存([{ name: "一", amount: 1000, dueDate: "2031-01-02" }]);
+    await 存([{ name: "一", amount: 1000, dueDate: 日(100) }]);
     const id = (await 段们())[0].id;
-    expect(await 存([{ id, name: "一", amount: 1000, dueDate: "2031-02-02" }])).toEqual({ ok: true });
+    expect(await 存([{ id, name: "一", amount: 1000, dueDate: 日(130) }])).toEqual({ ok: true });
     await prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货" } });
-    expect(await 存([{ id, name: "一", amount: 1000, dueDate: "2031-03-02" }])).toEqual({ ok: false, error: 阶段话.要原因 });
-    expect(await 存([{ id, name: "一", amount: 1000, dueDate: "2031-03-02" }], 销售, "客户延期")).toEqual({ ok: true });
-    expect((await 段们())[0]).toMatchObject({ delayReason: "客户延期", delayedFrom: new Date("2031-02-02T00:00:00+08:00") });
+    expect(await 存([{ id, name: "一", amount: 1000, dueDate: 日(160) }])).toEqual({ ok: false, error: 阶段话.要原因 });
+    expect(await 存([{ id, name: "一", amount: 1000, dueDate: 日(160) }], 销售, "客户延期")).toEqual({ ok: true });
+    expect((await 段们())[0]).toMatchObject({ delayReason: "客户延期", delayedFrom: 北京时刻(日(130)) });
     expect(await prisma.auditLog.count({ where: { action: "payment-stage-save", summary: { contains: "客户延期" } } })).toBe(1);
   });
 });
@@ -153,13 +156,13 @@ describe("到账冲抵", () => {
 
 describe("事件算应收日", () => {
   it("自然日按自然日、工作日跳过周末；事件发生时写上", async () => {
-    const 周五 = new Date("2031-03-07T10:00:00+08:00");
-    expect(算应收日(周五, 1, "自然日")).toEqual(new Date("2031-03-08T00:00:00+08:00"));
-    expect(算应收日(周五, 1, "工作日")).toEqual(new Date("2031-03-10T00:00:00+08:00"));
+    const 周五 = 北京时刻(`${日(4)} 10:00`);
+    expect(算应收日(周五, 1, "自然日")).toEqual(北京时刻(日(5)));
+    expect(算应收日(周五, 1, "工作日")).toEqual(北京时刻(日(7)));
     await 存(三段);
     expect((await 段们())[1].dueAt).toBeNull();
     await 以(销售, () => 记阶段事件(销售, 项目id, "发货", 周五));
-    expect((await 段们())[1]).toMatchObject({ eventAt: 周五, dueAt: new Date("2031-03-10T00:00:00+08:00") });
+    expect((await 段们())[1]).toMatchObject({ eventAt: 周五, dueAt: 北京时刻(日(7)) });
   });
 });
 
@@ -217,7 +220,7 @@ describe("动作接上", () => {
   });
   it("改签约日期后，签约那段有应收日", async () => {
     await 存(三段);
-    expect(await 以(销售, () => 存签约日期(销售, 项目id, new Date(T0 - 30 * 天).toISOString().slice(0, 10), new Date(T0)))).toMatchObject({ ok: true });
+    expect(await 以(销售, () => 存签约日期(销售, 项目id, 日(-30), new Date(T0)))).toMatchObject({ ok: true });
     expect((await 段们())[0].eventAt).not.toBeNull();
     expect((await 段们())[0].dueAt).not.toBeNull();
   });

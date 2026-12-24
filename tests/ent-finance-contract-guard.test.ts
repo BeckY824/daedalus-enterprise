@@ -13,7 +13,7 @@ import { 比对核对表, 读核对表 } from "@/lib/project/recon-import";
 import { 导出核对表 } from "@/lib/project/recon-export";
 import { 写xlsx } from "@/lib/xlsx-write";
 import { 要走改合同话, AI改合同提示 } from "@/lib/project/finance-board/change-guard";
-import { 造核对数据, 填表, type 人, type 填 } from "./helpers/recon-seed";
+import { 造核对数据, 填表, 北京, type 人, type 填 } from "./helpers/recon-seed";
 
 const 原开票财务 = [...开票列表财务];
 let 管: 人, 财务: 人, 销售: 人;
@@ -67,11 +67,11 @@ describe("堵旁路", () => {
 
 describe("核对表预检", () => {
   const 比 = async (改: 填) => {
-    const r = await 以(管, () => 导出核对表(管, new Date()));
+    const r = await 以(管, () => 导出核对表(管, 北京(30, 9)));
     if (!r.ok) throw new Error(r.error);
     const 表 = 读核对表(填表(写xlsx(r.表们), 改));
     if (!表.ok) throw new Error(表.error);
-    const p = await 以(财务, () => 比对核对表(财务, 表, new Date()));
+    const p = await 以(财务, () => 比对核对表(财务, 表, 北京(30, 9)));
     if (!p.ok) throw new Error(p.error);
     return Object.fromEntries(p.格们.map((g) => [`${g.行编号} ${g.字段}`, g.结果 === "要写" ? "要写" : g.因]));
   };

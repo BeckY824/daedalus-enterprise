@@ -17,7 +17,8 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 签订合同已完成, 连带提示 } from "./change-guard";
 import { 多合同开着 } from "../contracts-switch";
 import { 能看合同, type 合同操作人 } from "../contracts-db";
-import { 规整合同, 合计合同, 两位 } from "../contracts";
+import { 规整合同, 合计合同, 取项目合同金额, 两位 } from "../contracts";
+import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "./switch";
 import { 调平付款阶段 } from "./stage-db";
 import { 按身份写 } from "./write";
@@ -40,7 +41,7 @@ export const 丢了 = (p: { result: string | null }) => p.result === "丢单" ||
 export { 签订合同已完成 };
 export const 丢单话 = "项目已经丢单，不能改合同";
 
-export const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, result: true, phase: true, node: true, settleStatus: true, contractAmount: true, contractCurrency: true, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } satisfies Prisma.ProjectSelect;
+export const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, result: true, phase: true, node: true, settleStatus: true, ...合同格列, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } satisfies Prisma.ProjectSelect;
 export type 项目 = Prisma.ProjectGetPayload<{ select: typeof 项目选 }>;
 export const 看项目 = (p: 项目) => ({ ...p, 已加入: p.members.map((m) => m.userId) });
 
@@ -111,8 +112,9 @@ export async function 发起变更(me: 合同操作人, projectId: string, x: �
     let 合同们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     let 目标 = kind === "补充协议" ? null : (x.contractId ? 合同们.find((c) => c.id === x.contractId) : undefined);
     if (!合同们.length) {
-      if (p.contractAmount == null || p.contractAmount <= 0) return 拒("这一单还没录过合同金额，直接录合同就行");
-      const 补 = await tx.entProjectContract.create({ data: { projectId: p.id, kind: "主合同", amount: 两位(p.contractAmount), currency: p.contractCurrency || p.currency, createdById: me.id } });
+      const 格 = 取项目合同金额(p).数;
+      if (格 == null || 格 <= 0) return 拒("这一单还没录过合同金额，直接录合同就行");
+      const 补 = await tx.entProjectContract.create({ data: { projectId: p.id, kind: "主合同", amount: 两位(格), currency: 合同格币种(p), createdById: me.id } });
       await 记日志(tx, me, "contract-create", p, "发起变更前把项目上的合同金额补成一份主合同", { 合同: 补.id, amount: 补.amount, currency: 补.currency });
       合同们 = [补];
       if (kind !== "补充协议") 目标 = 补;

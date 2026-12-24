@@ -19,6 +19,8 @@ import { 是老单 } from "./order-age";
 import { 取新老单时刻 } from "./order-age-db";
 import { 按身份写, 看不到项目话 } from "./write";
 import { 阶段触发们, 天数算法们 } from "./states";
+import { 取项目合同金额 } from "../contracts";
+import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 分, 元, 应收of, 冲抵, 款齐of, 阶段调到应收, 拆老单, type 币额, type 阶段, type 到账, type 退款 } from "./money";
 
 export type 阶段操作人 = 谁 & { name: string };
@@ -39,24 +41,25 @@ export const 阶段话 = {
   段不对: "选的付款阶段不在这一单里，或币种和回款不一样",
 } as const;
 
-const 项目列 = { id: true, name: true, ownerId: true, pooledAt: true, deletedAt: true, phase: true, node: true, signDate: true, currency: true, contractAmount: true, contractCurrency: true } as const;
+const 项目列 = { id: true, name: true, ownerId: true, pooledAt: true, deletedAt: true, phase: true, node: true, signDate: true, currency: true, ...合同格列 } as const;
 
 /** 这一单现在该收多少（按币种）和取自哪；行们 null = 没填；"平台单" = 不分阶段 */
 async function 读应收(tx: Tx, projectId: string) {
   const 结算开 = 结算开着();
   const [p, f, 合同们] = await Promise.all([
-    tx.project.findUnique({ where: { id: projectId }, select: { currency: true, contractAmount: true, contractCurrency: true, ...(结算开 ? { settleAmount: true, settleCurrency: true, settleStatus: true } : {}) } }),
+    tx.project.findUnique({ where: { id: projectId }, select: { currency: true, ...合同格列, ...(结算开 ? { settleAmount: true, settleCurrency: true, settleStatus: true } : {}) } }),
     tx.entProjectFinance.findUnique({ where: { projectId } }),
     多合同开着() ? tx.entProjectContract.findMany({ where: { projectId, status: "生效" }, select: { amount: true, currency: true } }) : Promise.resolve([]),
   ]);
   if (!p) return null;
   if (f?.platformOrder) return "平台单";
   const s = p as { settleAmount?: number | null; settleCurrency?: string | null; settleStatus?: string | null };
+  const 格 = 取项目合同金额(p).数;
   return 应收of({
-    取消: f?.cancelStatus ? { 已核: f.cancelStatus === "已核", 留下分: f.cancelKeepAmount == null ? null : 分(f.cancelKeepAmount), 币种: f.cancelKeepCurrency || p.contractCurrency || p.currency } : null,
+    取消: f?.cancelStatus ? { 已核: f.cancelStatus === "已核", 留下分: f.cancelKeepAmount == null ? null : 分(f.cancelKeepAmount), 币种: f.cancelKeepCurrency || 合同格币种(p) } : null,
     结算: s.settleStatus === "已确认" ? { 已确认: true, 金额分: s.settleAmount == null ? null : 分(s.settleAmount), 币种: s.settleCurrency || p.currency } : null,
     合同们: 合同们.map((c) => ({ 金额分: 分(c.amount), 币种: c.currency })),
-    项目合同金额: p.contractAmount == null ? null : { 金额分: 分(p.contractAmount), 币种: p.contractCurrency || p.currency },
+    项目合同金额: 格 == null ? null : { 金额分: 分(格), 币种: 合同格币种(p) },
     订单确认: f?.orderConfirmAt && f.orderAmount != null ? { 金额分: 分(f.orderAmount), 币种: f.orderCurrency || p.currency } : null,
   });
 }

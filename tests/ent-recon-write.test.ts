@@ -644,7 +644,7 @@ describe("脚本", () => {
 describe("红字发票（财务板块，T-1056）", () => {
   const 板块 = async (开: boolean | undefined) => { await 写能力开关("finance-board", 开); invalidateSettingsCache(); 忘掉企业版范围(); };
   afterEach(() => 板块(undefined));
-  const 票 = (x: object) => ({ currency: "CNY", invoiceDate: 北京(20).toISOString().slice(0, 10), invoiceNo: "RED-1", amount: -50, red: true, ...x });
+  const 票 = (x: object) => ({ currency: "CNY", invoiceDate: 北京日(北京(20)), invoiceNo: "RED-1", amount: -50, red: true, ...x });
   const 建 = (x: object = {}, 单号 = "o-jia") => 以谁的身份(财务.id, () => 建发票(财务, 单号, 票(x)));
   const 合 = async () => (await 发票已开票合计(prisma, await 单("o-jia")))!.数;
 

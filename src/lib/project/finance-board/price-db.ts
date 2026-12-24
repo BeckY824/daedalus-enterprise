@@ -20,6 +20,8 @@ import { 财务板块开着 } from "./switch";
 import { 按身份写 } from "./write";
 import { 打得开项目 } from "./visible";
 import { 改价记录们 } from "./price-read";
+import { 取项目合同金额 } from "../contracts";
+import { 合同格字段, 合同格币种, 订单金额列, type 项目合同格 } from "@/lib/project/order-amount";
 import { 能看建议价, 比价, 币种不同话, 不能低于话, type 低价办法, type 比价步 } from "./price-rules";
 
 export const 不能看建议价话 = "只有项目负责人、财务和系统管理员能看、能改建议成交价";
@@ -43,16 +45,17 @@ export async function 查低价(db: 比价库, projectId: string, 成交: { amou
   return r.结果 === "低" ? r.拦 : null;
 }
 
-type 项目钱 = { amount: number; currency: string; contractAmount?: number | null; contractCurrency?: string | null };
+type 项目钱 = { amount: number; currency: string } & 项目合同格;
 /** 改项目那一路：这次动了预计成交金额或项目上那格合同金额才比；清成空 / 0 = 没填，不比 */
 export async function 改项目低价话(db: 比价库, projectId: string, 变了: readonly string[], 新: 项目钱): Promise<string | null> {
   if (!财务板块开着()) return null;
+  const 格 = 取项目合同金额(新).数;
   if ((变了.includes("amount") || 变了.includes("currency")) && 新.amount > 0) {
     const 话 = await 查低价(db, projectId, 新);
     if (话) return 话;
   }
-  if ((变了.includes("contractAmount") || 变了.includes("contractCurrency")) && 新.contractAmount != null && 新.contractAmount > 0) {
-    return 查低价(db, projectId, { amount: 新.contractAmount, currency: 新.contractCurrency || 新.currency });
+  if (变了.some((k) => 合同格字段.includes(k)) && 格 != null && 格 > 0) {
+    return 查低价(db, projectId, { amount: 格, currency: 合同格币种(新) });
   }
   return null;
 }
@@ -70,7 +73,7 @@ export async function 读建议价(me: 谁, projectId: string): Promise<建议�
   if (!财务板块开着()) return null;
   const org = await 读组织();
   const 看得见 = await 打得开项目(me, org, projectId);
-  const p = await 看全部(() => prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { ownerId: true, pooledAt: true, amount: true, currency: true } }));
+  const p = await 看全部(() => prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { ownerId: true, pooledAt: true, ...订单金额列 } }));
   if (!p || (!看得见 && !能办("财务", me, org))) return null;
   const 读出 = await 改价记录们(projectId, me, org);
   if (!能看建议价(me, p, org) || !读出?.全) return { 能看: false, 已附同意: !!读出?.已附同意 };
