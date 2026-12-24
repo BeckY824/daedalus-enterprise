@@ -144,7 +144,7 @@ async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, i
  */
 export async function 申请预检(me: 谁, org: 组织 | null, ids: readonly string[]): Promise<string | null> {
   if (!删除申请开着()) return null;
-  const 们 = await 分段查([...new Set(ids)], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } }));
+  const 们 = await 分段查([...new Set(ids)], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } }));
   const 错: { 名: string; 话: string }[] = [];
   for (const c of 们) {
     if (删除走法(me, org, c.salesOwnerId) !== "申请") continue;
