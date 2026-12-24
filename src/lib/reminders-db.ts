@@ -1,4 +1,6 @@
 import { prisma, defaultClient } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 读的我 } from "@/lib/team-scope";
 import { 今天界线, type 提醒项 } from "@/lib/reminders";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -38,8 +40,8 @@ export async function 取提醒项(ownerId: string): Promise<提醒项[]> {
  */
 export async function 取首页提醒项(ownerId: string, limit: number, 相关客户: string[] = []): Promise<(提醒项 & { 在公海: boolean })[]> {
   const 客 = { select: { ...显名列, pool: { select: { customerId: true } } } } as const;
-  const 取 = async (customerId?: { in: string[] }) => {
-    const where = { done: false, ownerId, ...(customerId ? { customerId } : {}) };
+  const 取 = async (限: { customerId?: Prisma.StringFilter } = {}) => {
+    const where = { done: false, ownerId, ...限 };
     const [plans, tasks] = await Promise.all([
       prisma.followPlan.findMany({ where, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: limit, select: { id: true, subject: true, plannedAt: true, plannedOn: true, plannedHasTime: true, customer: 客 } }),
       prisma.task.findMany({ where, orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }], take: limit, select: { id: true, title: true, dueAt: true, dueOn: true, dueHasTime: true, customer: 客 } }),
@@ -50,7 +52,7 @@ export async function 取首页提醒项(ownerId: string, limit: number, 相关�
       ...tasks.map((t) => ({ id: t.id, kind: "task" as const, 标题: t.title, 时间: t.dueAt, 日历日: t.dueOn, 明确钟点: t.dueHasTime, ...项(t.customer) })),
     ].sort((a, b) => (a.时间?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.时间?.getTime() ?? Number.MAX_SAFE_INTEGER)).slice(0, limit);
   };
-  const [前, 相关] = await Promise.all([取(), 相关客户.length ? 取({ in: 相关客户 }) : []]);
+  const [前, 相关] = await Promise.all([取(), 分段查(相关客户, (段) => 取({ customerId: { in: 段 } }))]);
   const 有 = new Set(前.map((x) => x.id));
   return [...前, ...相关.filter((x) => !有.has(x.id))];
 }

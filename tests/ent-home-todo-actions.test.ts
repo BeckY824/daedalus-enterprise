@@ -60,6 +60,9 @@ type 谁 = keyof typeof 人;
 
 const 客户 = { 甲的: "", 乙的: "", 丙的: "", 公海: "" };
 
+/** 固定时钟：从纪元起算的某一天，北京中午 */
+const 此刻 = 12_000 * 86_400_000 + 4 * 3_600_000;
+vi.useFakeTimers({ toFake: ["Date"], now: 此刻 });
 const 签票 = (sub: string) => new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(sub).setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(readSecret()));
 async function 作为<R>(r: 谁, f: () => Promise<R>): Promise<R> {
   临时.票 = await 签票(人[r]);
@@ -132,7 +135,7 @@ afterAll(async () => {
 
 const 天 = 86_400_000;
 /** 相对现在往后 n 天（负 = 逾期） */
-const 过 = (n: number) => new Date(Date.now() + n * 天);
+const 过 = (n: number) => new Date(此刻 + n * 天);
 const 建待办 = (customerId: string, ownerId: string, title = "寄样", dueAt: Date | null = 过(1)) => raw.task.create({ data: { title, customerId, ownerId, dueAt } });
 const 建计划 = (customerId: string, ownerId: string, subject = "回访", plannedAt = 过(1)) => raw.followPlan.create({ data: { subject, plannedAt, method: "电话", customerId, ownerId } });
 const 审计数 = (entityId: string) => raw.auditLog.count({ where: { entity: "Task", entityId } });
