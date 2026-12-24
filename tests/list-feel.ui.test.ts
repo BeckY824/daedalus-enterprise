@@ -66,6 +66,7 @@ describe("行高两档", () => {
   it("1366：默认标准 40；「列」里点紧凑 = 34，两张表一起变、记在本机，再点标准回 40", async () => {
     const { page, errors, 关 } = await 开(1366);
     expect(await 行高(page, "#one")).toBe(40);
+    const 原钮高 = await page.locator("#one tr.ant-table-row .ant-btn").first().evaluate(e => Math.round(e.getBoundingClientRect().height));
     await page.locator("#one").getByRole("button", { name: "选择要显示的列" }).click();
     const 单 = page.locator(".ant-dropdown:visible");
     await 单.getByText("紧凑", { exact: true }).click();
@@ -73,7 +74,7 @@ describe("行高两档", () => {
     expect(await 行高(page, "#two")).toBe(34);
     expect(await page.evaluate(() => localStorage.getItem("list-cols:density"))).toBe('["compact"]');
     // 整行可点照旧：行尾按钮没被压扁，行上是手形
-    expect(await page.locator("#one tr.ant-table-row .ant-btn").first().evaluate(e => Math.round(e.getBoundingClientRect().height))).toBeGreaterThanOrEqual(28);
+    expect(await page.locator("#one tr.ant-table-row .ant-btn").first().evaluate(e => Math.round(e.getBoundingClientRect().height))).toBe(原钮高);
     expect(await page.locator("#one tr.ant-table-row").first().evaluate(e => getComputedStyle(e).cursor)).toBe("pointer");
     await 单.getByText("标准", { exact: true }).click();
     await expect.poll(() => 行高(page, "#one")).toBe(40);
@@ -83,7 +84,11 @@ describe("行高两档", () => {
 
   it("390：「列」里没有行高两项，存过紧凑也不压手机的行", async () => {
     const 紧 = await 开(390, { 紧凑: true });
-    expect(await 行高(紧.page, "#one")).toBeGreaterThan(40);
+    const 平 = await 开(390);
+    const 平高 = await 行高(平.page, "#one");
+    await 平.关();
+    expect(平高).toBeGreaterThanOrEqual(40);
+    expect(await 行高(紧.page, "#one")).toBe(平高);
     await 紧.page.locator("#one").getByRole("button", { name: "选择要显示的列" }).click();
     await 紧.page.locator(".ant-dropdown:visible").getByText("阶段").waitFor();
     expect(await 紧.page.locator(".ant-dropdown:visible").getByText("紧凑", { exact: true }).count()).toBe(0);
@@ -122,6 +127,7 @@ describe("从详情回列表，刚看过的那行闪一下", () => {
   it("开了减弱动态：只留底色、不渐变，到点撤掉", async () => {
     const { page, 关 } = await 开(1366, { 少动: true });
     await 去了又回(page, "c9");
+    await page.mouse.move(0, 0); // 挪开鼠标：不然量到的是悬停底色
     const 早 = await 底色(page, "c9");
     await page.waitForTimeout(800);
     expect(await 底色(page, "c9")).toBe(早);

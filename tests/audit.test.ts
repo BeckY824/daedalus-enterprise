@@ -218,6 +218,15 @@ describe("商机、跟进、待办、计划、联系人的写操作也要记", (
     expect(await prisma.followPlan.count({ where: { done: true } })).toBe(0);
   });
 
+  it("待办标完成编号是空的：一条都不改（T-1092）", async () => {
+    const cid = await 建一个("待办空编号的客户", "13800000106");
+    await saveTask({ customerId: cid, title: "回电话" });
+    expect(await prisma.task.count()).toBe(1);
+    expect((await toggleTask(undefined as unknown as string, true)).ok).toBe(false);
+    expect((await toggleTask("", true)).ok).toBe(false);
+    expect(await prisma.task.count({ where: { done: true } })).toBe(0);
+  });
+
   it("排计划、完成计划都留痕", async () => {
     const cid = await 建一个("计划的客户", "13800000104");
     await savePlan({ customerId: cid, subject: "谈合同", plannedAt: new Date(2026, 8, 20, 9, 0, 0).toISOString(), method: "电话沟通" });

@@ -721,6 +721,8 @@ async function 勾完成挡(me: Awaited<ReturnType<typeof requireUser>>, 哪种:
 export async function toggleTask(id: string, done: boolean) {
   try {
     const me = await requireUser();
+    // 空编号会改到全部待办（updateMany 丢掉 undefined 条件），同 completePlan（T-0979）
+    if (typeof id !== "string" || !id) return { ok: false as const, error: "没找到这条待办" };
     const 挡 = await 勾完成挡(me, "task", id);
     if (挡) return { ok: false as const, error: 挡 };
     // 同状态重复提交（慢时点了两下）不重写首次完成时间、不再记操作记录，同 completePlan
