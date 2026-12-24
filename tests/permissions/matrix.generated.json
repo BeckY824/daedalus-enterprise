@@ -266,7 +266,7 @@
       "src/lib/enterprise/field-perm-table.ts": "a4f86a6417242c54",
       "src/lib/enterprise/field-perm.ts": "ce4dac65eda95978",
       "src/lib/enterprise/flow-line-core.ts": "eed4a722e025164c",
-      "src/lib/enterprise/follow-perm.ts": "94ae9d9a7f7554b1",
+      "src/lib/enterprise/follow-perm.ts": "ec46d97084332b0f",
       "src/lib/enterprise/guide-core.ts": "e9843f3601f6e20b",
       "src/lib/enterprise/guide-who.ts": "d1216733c9c8f51f",
       "src/lib/enterprise/guide.ts": "fba48af9dcd9f2a1",
