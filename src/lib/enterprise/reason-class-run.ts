@@ -44,13 +44,16 @@ export const 真归类判官: 归类判官 = async (文, 名们, 超时) => {
 };
 
 /**
- * 额度、密钥、限流、上游坏、没连上：和这段原文无关，不算一次，这一遍也不再往下问。
- * 400 / 413 / 422 是这句内容本身被拒：算一次（不然每分钟撞一遍没个完），接着问下一段
+ * 400 / 413 / 422 可能是这句原文被拒，也可能是型号名填错一类的配置问题。一遍里头一次碰到，用同一个判官问一句写死的话分清：
+ * 这句也没问成 = 不是原文的事，不算次数、停下；问成了 = 原文被拒，算一次（不然每分钟撞一遍没个完），接着问下一段
  */
+const 可能拒原文 = (e: unknown): boolean => [400, 413, 422].includes((e as { status?: number } | null)?.status ?? 0);
+const 试问话 = "客户暂时没有需求";
+/** 额度、密钥、限流、上游坏、没连上：和这段原文无关，不算一次，这一遍也不再往下问 */
 const 没问到 = (e: unknown): boolean => {
   const o = e as { status?: unknown; 不降级?: unknown } | null;
   if (o?.不降级 === true || e instanceof AI连不上 || e instanceof TypeError) return true; // TypeError = 回包读到一半断了
-  return typeof o?.status === "number" && ![400, 413, 422].includes(o.status);
+  return typeof o?.status === "number" && !可能拒原文(e);
 };
 
 /**
@@ -73,9 +76,8 @@ export async function 记原因待归(tx: Prisma.TransactionClient, 行: { 来�
 
 async function 记重归(tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; authorId: string | null }, 旧: { category: string | null; editedById: string | null }): Promise<void> {
   const 名of = async (id: string | null) => (id ? (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name : null) ?? "";
-  const 写的人 = 行.authorId ?? 旧.editedById ?? "";
   await tx.auditLog.create({ data: {
-    userId: 写的人, userName: await 名of(写的人), action: "reason-class-redo", entity: 来源登记[行.来源]?.实体 ?? 行.来源, entityId: 行.sourceId,
+    userId: 行.authorId ?? "system", userName: 行.authorId ? await 名of(行.authorId) : "系统", action: "reason-class-redo", entity: 来源登记[行.来源]?.实体 ?? 行.来源, entityId: 行.sourceId,
     summary: `原因改了字，重新归类；原先${await 名of(旧.editedById)}定的是「${旧.category ?? ""}」`,
     detail: JSON.stringify({ 来源: 行.来源, 原类别: 旧.category, 原定的人: 旧.editedById }),
   } });
@@ -153,6 +155,7 @@ export function 归原因(ids: readonly string[] | null, 选: 选项 = {}): Prom
     if (!(await prisma.entReasonClass.findFirst({ where: { ...范围, status: 类别状态.待 }, select: { id: true } }))) return 明细;
     if (!选.判官 && !(await AI可用())) return { ...明细, 停因: "AI没开" };
     const 看过: string[] = [];
+    let 试问过 = false;
     while (看过.length < 每次最多段) {
       const 段 = await 抢一段(范围, 看过, 现在);
       if (!段) break;
@@ -166,11 +169,16 @@ export function 归原因(ids: readonly string[] | null, 选: 选项 = {}): Prom
       if (!名单.length) continue;
       const [遮好] = await 遮原文们([先.原文]);
       let 中: 类别项 | undefined;
+      const 问 = (文: string) => 限时问(选.判官 ?? 真归类判官, 文, 名单.map((x) => x.名), 选.超时 ?? 归类超时毫秒);
       try {
-        const 答 = await 限时问(选.判官 ?? 真归类判官, 遮好, 名单.map((x) => x.名), 选.超时 ?? 归类超时毫秒);
+        const 答 = await 问(遮好);
         中 = 名单.find((x) => x.名 === 答);
       } catch (e) {
         if (没问到(e) || (!选.判官 && !(await AI可用()))) return { ...明细, 停因: "AI没问到" }; // 后面几段也一样，这一遍不再试
+        if (可能拒原文(e) && !试问过) {
+          试问过 = true;
+          if (!(await 问(试问话).then(() => true, () => false))) return { ...明细, 停因: "AI没问到" };
+        }
       }
       明细.问了++;
       const 后 = await 对得上的({ ...段, 行: 先.行 });

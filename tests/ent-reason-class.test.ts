@@ -259,10 +259,23 @@ describe("真判官：没问到的不算次数", () => {
   });
 });
 
+const 试问句 = "客户暂时没有需求";
+/** 请求里带着被拒那几个字的回错误码，别的（含试问那句）正常回 */
+const 只拒 = (词: readonly string[], status = 400) => {
+  const 发 = vi.fn(async (_: unknown, o: { body: string }) => 词.some((x) => o.body.includes(x))
+    ? 回码(status, "Content Exists Risk")()
+    : new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ 类别: "客户终止" }) }, finish_reason: "stop" }] }), { status: 200, headers: { "Content-Type": "application/json" } }));
+  vi.stubGlobal("fetch", 发);
+  return 发;
+};
+const 几句 = async (n: number, 前: string) => { const o: string[] = []; for (let i = 0; i < n; i++) o.push((await 判无效(`${前}第${"甲乙丙丁戊"[i]}句原因`)).id); return o; };
+const 看 = async (ids: string[]) => { const o: string[] = []; for (const id of ids) { const r = await 行(id); o.push(`${r.status}/${r.tries}`); } return o; };
+const 跑 = async (轮: number) => { for (let i = 0; i < 轮; i++) await 归原因(null, { 现在: 后(i * 2) }); };
+
 describe("真判官：上游拒这句原文", () => {
-  it("固定回 400：算一次、接着问下一段，满 3 次停在归不出、不再调", async () => {
+  it("只拒原文：算一次、接着问下一段，满 3 次停在归不出、不再调", async () => {
     配AI();
-    const 发 = 打桩(回码(400, "Content Exists Risk"));
+    const 发 = 只拒([句, "另外写的"]);
     const a = await 判无效(), b = await 判无效("另外写的一句完全不同的原因");
     expect(await 归原因(null, { 现在: T0 })).toEqual({ 问了: 2, 归了: 0 });
     for (let i = 1; i < 3; i++) await 归原因(null, { 现在: 后(i * 2) });
@@ -270,6 +283,37 @@ describe("真判官：上游拒这句原文", () => {
     const 次 = 发.mock.calls.length;
     await 归原因(null, { 现在: 后(60) });
     expect(发).toHaveBeenCalledTimes(次);
+  });
+  it.each([400, 413, 422])("型号填错一类（全回 %i），五段待归：试问也不成，一次都不算", async (码) => {
+    配AI();
+    打桩(回码(码));
+    const a = await 几句(5, "型号错");
+    expect(await 归原因(null, { 现在: T0 })).toEqual({ 问了: 0, 归了: 0, 停因: "AI没问到" });
+    await 跑(3);
+    expect(await 看(a)).toEqual(Array(5).fill("待归纳/0"));
+  });
+  it("型号填错、只有一段待归：也不算次数", async () => {
+    配AI();
+    打桩(回码(400, "Model Not Exist"));
+    const a = await 几句(1, "型号错");
+    await 跑(3);
+    expect(await 看(a)).toEqual(["待归纳/0"]);
+  });
+  it("三段原文真被拒、没有别的待归：照样停在归不出，每轮只试问一次", async () => {
+    配AI();
+    const 发 = 只拒(["被拒"]);
+    const a = await 几句(3, "被拒");
+    await 归原因(null, { 现在: T0 });
+    expect(发.mock.calls.filter(([, o]) => o.body.includes(试问句))).toHaveLength(1);
+    await 跑(20);
+    expect(await 看(a)).toEqual(Array(3).fill("归不出/3"));
+  });
+  it("五段里一段被拒：只有它归不出", async () => {
+    配AI();
+    只拒(["被拒"]);
+    const a = await 几句(1, "被拒"), b = await 几句(4, "正常");
+    await 跑(6);
+    expect(await 看([...a, ...b])).toEqual(["归不出/3", ...Array(4).fill("已归/0")]);
   });
   it("401、402、429、5xx：不算次数，这一轮停下，不逐条撞", async () => {
     配AI();
@@ -373,5 +417,12 @@ describe("上级定过的类别，写的人再交一次", () => {
     expect(记).toMatchObject({ userId: 销售.id, entity: "Project", entityId: a.p });
     expect(记.summary).toContain("上级某某");
     expect(记.summary).toContain("其他");
+  });
+  it("没带写的人：日志记「系统」，不记成定类别的上级改了字", async () => {
+    const a = await 定过();
+    await raw.$transaction((tx) => 记原因待归(tx as never, { 来源: "判无效", sourceId: a.p, 原文: "另外写的一句完全不同的原因", authorId: null }));
+    const [记] = await 重归记录();
+    expect(记).toMatchObject({ userId: "system", userName: "系统" });
+    expect(记.summary).toContain("上级某某");
   });
 });
