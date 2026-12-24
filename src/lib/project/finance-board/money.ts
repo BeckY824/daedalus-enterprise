@@ -98,7 +98,7 @@ export function 合计们(份们: readonly Pick<一份结果, "人民币">[]): �
 }
 
 /**
- * 到账冲到各段（一个币种的阶段）：财务手改过的那几笔按手改的冲，剩下的先冲最早没结清的；冲不完的是预收。
+ * 到账冲到各段（一个币种的阶段）：财务手改过的那几笔先按手改的冲，剩下的钱（含手改那笔没用完的）先冲最早没结清的；冲不完的是预收。
  * 退款先冲预收，不够的从最后一段往前扣。币种和阶段不同的到账不冲（要财务自己看）
  */
 export function 冲抵(阶段们: readonly 阶段[], 到账们: readonly 到账[], 退款们: readonly 退款[], 手改们: readonly { paymentId: string; stageId: string; 金额分: number }[] = []): { 每段: Map<string, number>; 预收: number } {
@@ -116,7 +116,7 @@ export function 冲抵(阶段们: readonly 阶段[], 到账们: readonly 到账[
       const 数 = s ? Math.max(0, Math.min(m.金额分, 剩, s.金额分 - (每段.get(s.id) ?? 0))) : 0;
       if (s && 数) { 冲(s.id, 数); 剩 -= 数; }
     }
-    if (手.length) 预收 += 剩; else 自动.push(剩);
+    自动.push(剩);
   }
   for (let 剩 of 自动) {
     for (const s of 段) { const 数 = Math.max(0, Math.min(剩, s.金额分 - (每段.get(s.id) ?? 0))); if (数) { 冲(s.id, 数); 剩 -= 数; } }
