@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowUpOutlined } from "@ant-design/icons";
 import { 粘的图 } from "@/lib/ask-image";
 import { 真回车 } from "@/lib/enter-key";
