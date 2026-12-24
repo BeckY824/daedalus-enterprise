@@ -89,7 +89,7 @@ export function 到期手机卡<R extends 到期行>(开: boolean, 列们: 列<R
 }
 
 /** 接力记沟通框顶上一行灰字：第几位、上次说到哪、原定做什么。一行放不下省略，点开看全文 */
-function 接力抬头行({ id, 位 }: { id: string; 位: string }) {
+function DueHeadLine({ id, 位 }: { id: string; 位: string }) {
   const [话, set话] = useState<抬头 | null>(null);
   const [开, set开] = useState(false);
   useEffect(() => {
@@ -152,7 +152,7 @@ export function useNextDue(customerId: string, 去: (href: string) => void) {
   return {
     记完: () => void 下一位(true),
     跳过: 在接 ? () => void 下一位(false) : undefined,
-    抬头: 队 ? <接力抬头行 key={customerId} id={customerId} 位={队.includes(customerId) ? `第 ${队.indexOf(customerId) + 1} / ${队.length} 位` : ""} /> : null,
+    抬头: 队 ? <DueHeadLine key={customerId} id={customerId} 位={队.includes(customerId) ? `第 ${队.indexOf(customerId) + 1} / ${队.length} 位` : ""} /> : null,
     关了: () => {
       const r = 取走();
       if (r) 去(r.从);
