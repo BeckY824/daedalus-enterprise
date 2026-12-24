@@ -25,6 +25,8 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "ent-hc1", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  // T-1092：抽屉下半的本人待办另有用例（ent-home-todo-drawer），这里只量框头和提醒行
+  stub(/(^|\/)TodoList$/, "export default function T(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(u){window.__去=u},prefetch(){}});export const usePathname=()=>'/dashboard';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/\/threads$/, 补全动作桩("src/app/(app)/dashboard/threads.ts", "export const 重命名对话=async(id,t)=>{window.__改名=[id,t];if(window.__改名抛)throw new TypeError('Failed to fetch');return window.__改名失败?{ok:false,error:'x'}:{ok:true}};"));
@@ -291,7 +293,7 @@ it("C1（改名失败）：「改不了这条对话」不一直挂着——鼠�
   } finally { await page.close(); }
 });
 
-it("C3：顶部待办收成「待办 N」（N = 真画出来的行），点开浮层每行原样，Esc / 点外面收；没有待办不出钮", async () => {
+it("C3：顶部待办收成「待办 N」（N = 真画出来的行），点开抽屉每行原样，Esc / 点外面收；没有待办不出钮", async () => {
   const { page, errors } = await 开({ 宽: 1366, 待办: 3 });
   try {
     // 待办行不再挂在对话上面
@@ -305,11 +307,13 @@ it("C3：顶部待办收成「待办 N」（N = 真画出来的行），点开�
     // 浮层在框里、不出视口右边
     const 层 = await 盒(page, ".cli-head-pop");
     expect(层.r).toBeLessThanOrEqual(1366);
+    await page.locator(".home-todo-drawer .ant-drawer-close").focus();
     await page.keyboard.press("Escape");
-    expect(await page.locator(".cli-head-pop").isVisible()).toBe(false);
+    await expect.poll(() => page.locator(".cli-head-pop").isVisible()).toBe(false);
     await 钮.click();
-    await page.locator(".cli-log").click({ position: { x: 10, y: 10 } });
-    expect(await page.locator(".cli-head-pop").isVisible()).toBe(false);
+    // 点外面 = 点抽屉的蒙层
+    await page.locator(".home-todo-drawer .ant-drawer-mask").click({ position: { x: 10, y: 10 } });
+    await expect.poll(() => page.locator(".cli-head-pop").isVisible()).toBe(false);
     // 没有待办：钮不出
     await page.evaluate(() => (window as unknown as { __重画: (s: string, o: unknown) => void }).__重画("问过", { 轮数: 12, 待办: 0 }));
     await page.waitForTimeout(50);
@@ -318,10 +322,11 @@ it("C3：顶部待办收成「待办 N」（N = 真画出来的行），点开�
   } finally { await page.close(); }
 });
 
-it("C3（390）：点「待办 N」，浮层对着整条对话栏、左右各留 16，不出屏", async () => {
+it("C3（390）：点「待办 N」，抽屉全屏、内容左右各留 16，不出屏", async () => {
   const { page, errors } = await 开({ 宽: 390, 高: 844, 待办: 2 });
   try {
     await page.locator(".cli-head-chip").click();
+    await expect.poll(async () => Math.round((await 盒(page, ".cli-head-pop")).l)).toBe(16);
     const 层 = await 盒(page, ".cli-head-pop");
     expect(层.l, JSON.stringify(层)).toBeGreaterThanOrEqual(0);
     expect(层.r, JSON.stringify(层)).toBeLessThanOrEqual(390);

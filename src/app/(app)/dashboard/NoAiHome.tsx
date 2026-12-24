@@ -6,6 +6,7 @@ import { Button } from "antd";
 import { ApiOutlined } from "@ant-design/icons";
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
 import HomeTodoGroup from "./HomeTodoGroup";
+import HomeSummary from "./HomeSummary";
 import { type 待回复主题数 } from "./CoachTopicTodo";
 // 只有名下有人超上限的管理角色才画：Modal 那一串（antd）不进每个首页的首屏 JS（速度闸门 A，PR #596）
 const CapOverMark = dynamic(() => import("./CapOverMark").catch(() => ({ default: () => null })));
@@ -31,17 +32,19 @@ import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
  * 找谁：企业版能配 AI 的是总管理（能改后台设置），业务角色「管理员」是只读的、配不了（11-03 C5-2）。
  * 原来一律写「请找管理员」，只读管理员自己打开首页看到「请找管理员」，不知道该找谁
  */
-export default function NoAiHome({ 管理员, 能新建 = true, 找谁 = "管理员", 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null }: { 管理员: boolean; /** 摆不摆「新线索」（服务端 能新建，1212A-71） */ 能新建?: boolean; 找谁?: string; /** 首页待办「待分配新线索 N 条」（11-21） */ 待分配?: 待分配数 | null; 待回复主题?: 待回复主题数 | null; 待回复客户?: 待回复客户数 | null; 轮到?: 轮到 | null; /** 待我复核（审核 11-18 节点 P2-3）：页面画好 <VerifyInbox> 递进来，这里不引 projects/actions */ 待复核?: ReactNode; /** 置顶「新分到你的线索，可以放弃（豁免）」（11-21）：页面画好 <GiveUpHomeTodo> 递进来 */ 放弃条?: ReactNode; /** 首页一行「名下 N 人超持有上限」（客户 11-29） */ 超上限们?: readonly 超上限的人[]; /** 被回收次数暂停的本人才有（E-926） */ 回收暂停?: 回收暂停提示 | null; 接收状态?: 接收状态型 | null }) {
+export default function NoAiHome({ 管理员, 能新建 = true, 找谁 = "管理员", 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 提醒话们 }: { 管理员: boolean; /** 摆不摆「新线索」（服务端 能新建，1212A-71） */ 能新建?: boolean; 找谁?: string; /** 首页待办「待分配新线索 N 条」（11-21） */ 待分配?: 待分配数 | null; 待回复主题?: 待回复主题数 | null; 待回复客户?: 待回复客户数 | null; 轮到?: 轮到 | null; /** 待我复核（审核 11-18 节点 P2-3）：页面画好 <VerifyInbox> 递进来，这里不引 projects/actions */ 待复核?: ReactNode; /** 置顶「新分到你的线索，可以放弃（豁免）」（11-21）：页面画好 <GiveUpHomeTodo> 递进来 */ 放弃条?: ReactNode; /** 首页一行「名下 N 人超持有上限」（客户 11-29） */ 超上限们?: readonly 超上限的人[]; /** 被回收次数暂停的本人才有（E-926） */ 回收暂停?: 回收暂停提示 | null; 接收状态?: 接收状态型 | null; 提醒话们?: readonly string[] }) {
   const router = useRouter();
   return (
     <>
-      {放弃条}
-      <HomeTodoGroup 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} />
-      {待复核}
+      <HomeSummary 话们={提醒话们}>
+        {放弃条}
+        <HomeTodoGroup 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} />
+        {待复核}
+        {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
+      </HomeSummary>
       <RecyclePauseLine 提示={回收暂停} />
       <ReceiveStatusLine 状态={接收状态} />
       <AssignEtaLine 轮到={轮到} />
-      {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
       <h1 className="start-h">首页</h1>
       <div className="start">
         <span className="start-badge">AI 未配置</span>

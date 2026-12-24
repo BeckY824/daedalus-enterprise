@@ -18,6 +18,10 @@ import TurnLog, { type 一轮的动作 } from "./TurnLog";
 import Composer, { type ComposerHandle } from "./Composer";
 import { useHomeTurns } from "./useHomeTurns";
 import HomeTodoGroup from "./HomeTodoGroup";
+import HomeSummary from "./HomeSummary";
+import { getJob } from "@/lib/ai-jobs";
+import type { StreamJob } from "@/lib/ai-stream";
+import type { AgentAnswer } from "@/lib/agent/run";
 import { type 待回复主题数 } from "./CoachTopicTodo";
 // 只有名下有人超上限的管理角色才画：Modal 那一串（antd）不进每个首页的首屏 JS（速度闸门 A，PR #596）
 const CapOverMark = dynamic(() => import("./CapOverMark").catch(() => ({ default: () => null })));
@@ -58,7 +62,7 @@ export type 首页信号 = {
   逾期: number; 高意向: number; 本月签约: { 币种: string; 合计: number }[]; 高意向标签: string;
 };
 
-export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 只看挡话, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡, 最近客户, 用户id }: {
+export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 只看挡话, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 提醒话们, 待办数 = 0, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡, 最近客户, 用户id }: {
   /** 地址上 ?c= 指的那条对话，服务端读好传进来。null = 一屏新对话 */
   会话: { id: string; title: string; messages: 历史消息[] } | null;
   userName: string;
@@ -120,6 +124,10 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   回收暂停?: 回收暂停提示 | null;
   /** 首页接收状态小框（T-0423）：按人停表总开关开着才有；别的 = null 不画 */
   接收状态?: 接收状态型 | null;
+  /** 提醒摘要条的各段话（T-1092，home-todo-text.ts 提醒话们） */
+  提醒话们?: readonly string[];
+  /** 本人没做完的待办 + 计划几条：问过之后「待办 N」算上它 */
+  待办数?: number;
   /** 首页才给：企业版只用项目时启用中的渠道名。给了就摆「名片」键，新建线索卡的来源从这里选 */
   渠道名们?: string[];
   /** 企业版开了超时回收：新线索卡的下一步时间必填 */
@@ -195,23 +203,26 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   });
   const 视图中 = useViewAs();
   const 标题 = (会话 && 会话.id === 对话id ? 会话.title : null) ?? 截标题(turns[0]?.question ?? "");
-  const 待办 = !窄 && (
+  const 暂停行 = !一张纸 && <RecyclePauseLine 提示={回收暂停} />;
+  const 轮到行 = <AssignEtaLine 轮到={轮到} />;
+  const 接收行 = !一张纸 && <ReceiveStatusLine 状态={接收状态} />;
+  const 超上限行 = 超上限们?.length ? <CapOverMark 们={超上限们} /> : null;
+  const 提醒 = (
     <>
       {放弃条}
       <HomeTodoGroup 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 汇总={!一张纸} />
       {待复核}
-      {!一张纸 && <RecyclePauseLine 提示={回收暂停} />}
-      <AssignEtaLine 轮到={轮到} />
-      {!一张纸 && <ReceiveStatusLine 状态={接收状态} />}
-      {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
     </>
   );
+  // 问过之后整份进「待办 N」抽屉；还没问时收成摘要条，状态胶囊留在条外
+  const 待办 = !窄 && (一张纸 ? <>{提醒}{轮到行}{超上限行}</> : <><HomeSummary 话们={提醒话们}>{提醒}{超上限行}</HomeSummary>{暂停行}{轮到行}{接收行}</>);
+  const 相关客户 = () => turns.flatMap((t) => getJob<StreamJob<AgentAnswer>>(`home:${t.id}`)?.value?.answer?.customers.filter((c) => !c.无权限).map((c) => c.id) ?? []);
 
   const 对话列 = (
     <div className={`cli-col${外框 ? " cli-frame" : ""}`}>
       {一张纸 ? (
         <>
-          <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办={待办} />
+          <ChatHead 标题={标题} 对话id={对话id} 能改={!视图中} 待办={待办} 待办数={待办数} 相关客户={相关客户} />
           {/* 暂停提示走自己的位置（标题下一行、占位不浮在消息上），不进「待办 N」浮层，点待办不再弹它 */}
           <RecyclePauseLine 提示={回收暂停} />
         </>

@@ -119,7 +119,7 @@ it("② 抽屉：N、逾期红、分组、标完成、只读没按钮、Esc 关�
   try {
     await 问(page);
     const 钮 = page.locator(".cli-head-chip");
-    await expect.poll(() => 钮.innerText()).toBe("待办 5");
+    await expect.poll(() => 钮.textContent()).toBe("待办 5");
     const 色 = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).color);
     expect(await 色(".cli-head-chip b")).toBe("rgb(185, 28, 28)");
     expect(await page.evaluate(() => (window as unknown as { __取?: number }).__取 ?? 0), "点开才取").toBe(0);
