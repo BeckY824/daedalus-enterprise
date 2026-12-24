@@ -1205,7 +1205,7 @@ it("UI-08 全宽扫描：390 / 768 / 1024 / 1199 / 1200 / 1240 / 1280 / 1366 / 1
     try {
       const 量 = await page.evaluate(() => ({ 页宽: document.documentElement.scrollWidth, 视宽: window.innerWidth, 头: [...document.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none").map((t) => (t as HTMLElement).innerText.trim()) }));
       expect(量.页宽, `宽 ${w} 页面不横撑`).toBeLessThanOrEqual(量.视宽);
-      if (w >= 768) expect(量.头.includes("项目数"), `宽 ${w} 项目数默认${w >= 1200 ? "收起" : "显示"}`).toBe(w < 1200);
+      if (w >= 768) expect(量.头.includes("项目数"), `宽 ${w} 项目数默认收起（T-1097）`).toBe(w >= 1600);
     } finally { await page.close(); }
   }
 });
@@ -1434,8 +1434,8 @@ for (const w of [1024, 1280, 1366, 1440, 1536]) for (const 三态 of [true, fals
       await 换(true); const 中 = await 列序(page);
       await 换(false); const 后 = await 列序(page);
       const 中段 = ["联系电话", "当前节点", ...(三态 ? ["回收状态"] : []), "客户状态", ...(w === 1024 ? [] : ["级别", "国家"]), "负责人"];
-      const 挪 = (w > 1024 && w < 1440) || (w === 1440 && 三态); // 1024 收了次要列放得下（T-1097）；1440 三态开挪、关不挪；1536 都不挪
-      expect(前, 挪 ? "挪到编号后面" : "照旧排最后").toEqual(挪 ? ["客户", "编号", "最近跟进", "操作", ...中段] : ["客户", ...(w === 1024 ? [] : ["编号"]), ...中段, "最近跟进", "操作"]);
+      const 挪 = (w < 1440 && !(w === 1024 && !三态)) || (w === 1440 && 三态); // 1024 收了次要列（T-1097）：三态关放得下不挪，三态开按判断宽仍挪；1440 三态开挪、关不挪；1536 都不挪
+      expect(前, 挪 ? "挪到编号后面" : "照旧排最后").toEqual(挪 ? ["客户", ...(w === 1024 ? [] : ["编号"]), "最近跟进", "操作", ...中段] : ["客户", ...(w === 1024 ? [] : ["编号"]), ...中段, "最近跟进", "操作"]);
       expect(中, "有公海行").toEqual(前);
       expect(后, "又没有公海行").toEqual(前);
       expect(errors).toEqual([]);

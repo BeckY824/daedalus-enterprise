@@ -285,7 +285,7 @@ it("T-1097 390：客户页点击区都 ≥40，行高和字号不变", async () 
         .filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right <= 391 && r.left >= 0 && !e.closest(".ant-table") && getComputedStyle(e).visibility !== "hidden"; });
       const 小: Record<string, number> = {};
       for (const e of L) {
-        const r = e.getBoundingClientRect(), a = getComputedStyle(e, "::after"), 有 = a.content !== "none" && a.position === "absolute" && a.pointerEvents !== "none";
+        const r = e.getBoundingClientRect(), a = getComputedStyle(e, "::after"), 有 = a.content !== "none" && a.position === "absolute" && a.pointerEvents !== "none" && getComputedStyle(e).overflow === "visible"; // 自己裁掉的 ::after 点不到，不算
         const w = Math.max(r.width, 有 ? parseFloat(a.width) || 0 : 0), h = Math.max(r.height, 有 ? parseFloat(a.height) || 0 : 0);
         if (h < 39.5 || w < 39.5) { const k = `${e.tagName} ${String(e.className).split(" ").filter((c) => !c.startsWith("css")).slice(0, 4).join(".")} <${e.parentElement?.className.toString().split(" ")[0]}> ${Math.round(w)}x${Math.round(h)} ${(e.getAttribute("aria-label") ?? e.textContent ?? "").slice(0, 8)}`; 小[k] = (小[k] ?? 0) + 1; }
       }
