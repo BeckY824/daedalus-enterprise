@@ -147,7 +147,8 @@ describe("范围缓存当场清（不等 10 秒）", () => {
     const 客 = await 公海客户(销管), 项 = await 名下项目(客.id, 系统管理员);
     await setSetting(规则.线索分配.key, true); invalidateSettingsCache(); // 本文件每条都 resetDb，不影响别的用例
     expect(await 看得到(销管, 客.id)).toBe(false);
-    const 分 = await 以(销管, () => 分配线索({ projectId: 项.id, toUserId: 销售.id })); expect(分, JSON.stringify(分)).toMatchObject({ ok: true });
+    // 放回人自己看不到公海客户名下的项目（11-03 回避），项目页这个入口换总管理来分；要验的是放回人的范围缓存当场清
+    const 分 = await 以(系统管理员, () => 分配线索({ projectId: 项.id, toUserId: 销售.id })); expect(分, JSON.stringify(分)).toMatchObject({ ok: true });
     expect(await 在公海(客.id)).toBe(false);
     expect(await 看得到(销管, 客.id)).toBe(true);
   });
