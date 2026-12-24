@@ -9,7 +9,7 @@ import type { 卡上下文 } from "@/app/(app)/projects/[id]/finance/load";
 import { 多合同开着 } from "../contracts-switch";
 import { 能看合同 } from "../contracts-db";
 import { 合计合同, 取项目合同金额 } from "../contracts";
-import { 合同格币种 } from "../order-amount";
+import { 合同格币种 } from "@/lib/project/order-amount";
 import { 打得开项目 } from "./visible";
 import { 签订合同已完成, 连带提示 } from "./change-guard";
 import { 项目选, 看项目, 是负责人, 能发起, 丢了, 改后合同们 } from "./contract-change-db";

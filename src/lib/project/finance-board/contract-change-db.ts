@@ -18,7 +18,7 @@ import { 签订合同已完成, 连带提示 } from "./change-guard";
 import { 多合同开着 } from "../contracts-switch";
 import { 能看合同, type 合同操作人 } from "../contracts-db";
 import { 规整合同, 合计合同, 取项目合同金额, 两位 } from "../contracts";
-import { 合同格列, 合同格币种 } from "../order-amount";
+import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "./switch";
 import { 调平付款阶段 } from "./stage-db";
 import { 按身份写 } from "./write";

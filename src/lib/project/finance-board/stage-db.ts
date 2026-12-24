@@ -20,7 +20,7 @@ import { 取新老单时刻 } from "./order-age-db";
 import { 按身份写, 看不到项目话 } from "./write";
 import { 阶段触发们, 天数算法们 } from "./states";
 import { 取项目合同金额 } from "../contracts";
-import { 合同格列, 合同格币种 } from "../order-amount";
+import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 分, 元, 应收of, 冲抵, 款齐of, 阶段调到应收, 拆老单, type 币额, type 阶段, type 到账, type 退款 } from "./money";
 
 export type 阶段操作人 = 谁 & { name: string };

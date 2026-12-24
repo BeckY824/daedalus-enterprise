@@ -21,7 +21,7 @@ import { 按身份写 } from "./write";
 import { 打得开项目 } from "./visible";
 import { 改价记录们 } from "./price-read";
 import { 取项目合同金额 } from "../contracts";
-import { 合同格字段, 合同格币种, 订单金额列, type 项目合同格 } from "../order-amount";
+import { 合同格字段, 合同格币种, 订单金额列, type 项目合同格 } from "@/lib/project/order-amount";
 import { 能看建议价, 比价, 币种不同话, 不能低于话, type 低价办法, type 比价步 } from "./price-rules";
 
 export const 不能看建议价话 = "只有项目负责人、财务和系统管理员能看、能改建议成交价";

@@ -8,7 +8,7 @@ import { 节点序号 } from "../nodes";
 import { 企业版字典 } from "../stage-dict";
 import { 取项目合同金额, type 合同金额 } from "../contracts";
 import { 财务板块开着 } from "./switch";
-import { 只取合同格, type 项目合同格 } from "../order-amount";
+import { 只取合同格, type 项目合同格 } from "@/lib/project/order-amount";
 import { 算一份, 分, 元, type 到账, type 币额 } from "./money";
 
 export const 要走改合同话 = "签订合同已经完成，改合同金额要走「发起变更」（财务同意、传签好件后生效）";
