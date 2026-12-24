@@ -199,9 +199,7 @@ const 看门表 = new WeakMap<object, 流式看门>();
 /** 一次 chatRaw 里主 / 备两趟共用的计时与换备用状态（总超时只算一份，从 起 起算） */
 type 换备状态 = { 起: number; 备: string | null; 已换: boolean; 主错?: unknown };
 
-/** 请求没拿到任何回包（断网、地址不通）：按类型认，别比文字 */
-export class AI连不上 extends Error {}
-
+export class AI连不上 extends Error {} // 请求没拿到任何回包（断网、地址不通）：按类型认，别比文字
 /**
  * 所有对话请求的出口。主模型超时 / 5xx 重发仍失败 / 429，且设了 LLM_FALLBACK_MODEL 时，换备用模型只发一次（llm-fallback.ts）；
  * 备用也失败就抛主模型那次的原错误（话术不变），人点停则照抛。不设变量时这里什么都不多做。
