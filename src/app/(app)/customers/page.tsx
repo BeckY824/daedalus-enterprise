@@ -58,7 +58,7 @@ import { 项目页, type 项目页参数 } from "../projects/board-page";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 客户页看板首屏条件 } from "./board-query";
-import { 仅项目一小块 } from "./project-only-block";
+import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步, 带星 } from "@/lib/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import type { SessionUser } from "@/lib/auth";
@@ -143,7 +143,7 @@ type SP = Promise<{
 }>;
 
 /** 公海兜底（「公海里有 N 位匹配」）不当筛选条件看的参数：范围、页签、翻页、排序、一次性入口 */
-const 不算兜底条件 = new Set(["pool", "scope", "page", "pageSize", "sort", "sortCurrency", "new", "import", "hl", "q"]);
+const 不算兜底条件 = new Set(["pool", "scope", "page", "pageSize", "sort", "sortCurrency", "starTop", "new", "import", "hl", "q"]);
 
 /** 客户页记的「列表 / 看板」（cookie）；不在请求里（测试直接调页面函数）读不到 = 没记 */
 async function 记的看法(): Promise<string | undefined> {
@@ -322,7 +322,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   // 这一页的行和页面上别的几样互不依赖，一次并起来取（10-29 提速：原来行取完以后再一个个 await，十来次往返串着）
   const [号藏, 删权限org] = await Promise.all([号码藏着P, 删权限orgP]);
   const 能按号码筛 = !号藏;
-  const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : 转入排序 ? 客户转入分页(where!, 转入排序, page, pageSize) : 节点排序 ? 客户节点分页(me, where!, 节点排序, page, pageSize) : prisma.customer.findMany({
+  const 行P = 看板视图 ? Promise.resolve([]) : 快 ? 按序取客户行(快.ids) : sp.starTop === "1" ? 星前行(where!, sort || 转入排序 || 节点排序 || 等级排序 || 跟进排序 || 创建排序 || 编号排序, sortCurrency, me, page, pageSize) : sort ? 客户金额分页(where!, sort, sortCurrency, page, pageSize) : 转入排序 ? 客户转入分页(where!, 转入排序, page, pageSize) : 节点排序 ? 客户节点分页(me, where!, 节点排序, page, pageSize) : prisma.customer.findMany({
       where: where!,
       // 顺序和详情页「上一条 / 下一条」同一份（query.ts 客户排序；金额的上面另走）
       orderBy: 客户排序(等级排序 || 跟进排序 || 创建排序 || 编号排序) as Prisma.CustomerOrderByWithRelationInput[],
@@ -489,7 +489,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
       公海别线ids={公海别线ids}
       负责人只能自己={只给自己}
-      rows={rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null }))}
+      切星={切换收藏} 存下一步={改项目下一步时间} rows={await 带下一步(按项目 && sp.star === "1", me, await 带星(me.id, rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null }))))}
       total={total}
       page={page}
       // 看板视图的 page 是看板翻项目用的（项目页自己纠正），不按客户总数改地址
@@ -534,7 +534,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
         createdFrom: sp.createdFrom ?? "",
         createdTo: sp.createdTo ?? "",
         // 电话藏着的人（字段权限 Y27）不按号码筛：服务端不认，这里也不回显，页面不摆这一项
-        phone: 能按号码筛 ? sp.phone ?? "" : "", xf: await 认得的xf(sp.xf, me.id), // 只回显认得的项：全选按它取，见 actions.ts 取全部客户ids
+        phone: 能按号码筛 ? sp.phone ?? "" : "", xf: await 认得的xf(sp.xf, me.id), ...星回显(sp), // 只回显认得的项：全选按它取，见 actions.ts 取全部客户ids
         ...(按项目 ? { phase: sp.phase ?? "", node: sp.node ?? "" } : {}),
         // 「范围」：补过默认的值（导出、AI 读页面筛选都拿这一份）；不按范围筛时没有这一格
         ...(范围 ? { scope: 范围 } : {}),

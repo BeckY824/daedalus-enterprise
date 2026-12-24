@@ -60,7 +60,7 @@ beforeAll(async () => {
     };
     createRoot(document.getElementById('root')).render(<MotionTheme><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <Shell user={{id:'qa',name:'一个名字特别特别长的同事欧阳'.repeat(2),email:'qa@example.test',role:'ADMIN',title:''}} workspace={{name:'工作区'}} desktop={false} 反馈去向="none"
-        企业版项目={true} 企业版={true} pane={null} ai={null} 要跟={{逾期:3,今天:120}} 收藏={[{id:'c1',name:长公司},{id:'c2',name:'甲'}]} 项目收藏={[{id:'p1',name:长项目}]}
+        企业版项目={true} 企业版={true} pane={null} ai={null} 要跟={{逾期:3,今天:120}} 项目收藏={[{id:'p1',name:长公司},{id:'p2',name:'甲'},{id:'p3',name:长项目}]}
         全局搜索={(q)=>window.__搜(q)}><div>正文</div></Shell>
     </BusinessProvider></App></MotionTheme>);` } });
   壳包 = 壳.outputFiles[0].text;

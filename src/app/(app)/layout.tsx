@@ -1,7 +1,7 @@
 // 客户三态的小标（列表状态列、看板色点、公海号码不全、交接看板超期行）：放在应用壳上引，组件里引会让 *.ui.test 的 esbuild 打包失败
 import "./tri-state-ui.css";
 import { redirect, unstable_rethrow } from "next/navigation";
-import { 读收藏, 读项目收藏 } from "@/lib/favorites";
+import { 读项目收藏 } from "@/lib/favorites";
 import { 客户总数 } from "@/lib/pool-db";
 import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
@@ -140,10 +140,10 @@ export default async function AppLayout({
   const 业务 = getBusiness();
   const 有AIP = llmEnabled();
   /*
-    剩下这些决定壳长什么样（菜单、账号菜单里的名单、收藏两栏），照旧等，但一起起、不再一样等完再起下一样：
-    记下分机留存起、业务术语、UA、AI 面板要的模型清单和计次、收藏、切换视图、演示名单、工作区
+    剩下这些决定壳长什么样（菜单、账号菜单里的名单、项目收藏），照旧等，但一起起、不再一样等完再起下一样：
+    记下分机留存起、业务术语、UA、AI 面板要的模型清单和计次、项目收藏、切换视图、演示名单、工作区
   */
-  const [, business, ua, 有AI, models, 收藏, 项目收藏, 视图, AI计次, 演示名单, workspaces, 成员名, 偏好] = await Promise.all([
+  const [, business, ua, 有AI, models, 项目收藏, 视图, AI计次, 演示名单, workspaces, 成员名, 偏好] = await Promise.all([
     // 升级后第一次进来：记下「号码从这一刻起留着分机」，查重据此只拿主号认这之前的老记录（lib/phone-dedupe）。只写一次
     记下分机留存起(),
     // 业务术语（学员/客户、院校/年级/专业…）：全站客户端组件从这里拿
@@ -156,9 +156,7 @@ export default async function AppLayout({
     */
     有AIP,
     listModelOptions(),
-    // 左栏下半截（2026-10-02 照毛玻璃原型）：收藏的客户
-    读收藏(user.id),
-    // 收藏的项目（11-02）：只有项目模式才有项目可收
+    // 左栏下半截：收藏的项目（11-02）：只有项目模式才有项目可收
     业务.then((b) => (b.projectMode === true ? 读项目收藏(user) : [])),
     /*
       切换视图（M-权限-08）：总管理员账号菜单里的名单；正在看别人时顶上一条「正在以 X 的视图查看 · 退出」。
@@ -254,7 +252,6 @@ export default async function AppLayout({
         pane={pane}
         ai={有AI ? { models } : null}
         成员名={成员名}
-        收藏={收藏}
         项目收藏={项目收藏}
         演示名单={演示名单}
         演示换人={演示登录}

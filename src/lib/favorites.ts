@@ -1,38 +1,80 @@
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
+import { 系统写 } from "@/lib/team-scope";
+import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { getSetting } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
 import { 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
-import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
-import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
-/** 收藏的客户、项目怎么存、怎么读（左栏那两栏，改动在 app/(app)/favorites.ts）。读的这一半不放在 "use server" 文件里：那里导出的每个函数都能被浏览器直接调，一个收 userId 的读函数放过去，就成了「传别人的 id 读别人的收藏」。 */
-export const 收藏键 = (userId: string) => `favorites:${userId}`;
+/** 客户星标、项目收藏怎么存、怎么读（项目收藏在左栏；改动在 app/(app)/favorites.ts）。读的这一半不放在 "use server" 文件里：那里导出的每个函数都能被浏览器直接调，一个收 userId 的读函数放过去，就成了「传别人的 id 读别人的收藏」。 */
 export const 项目收藏键 = (userId: string) => `favorites-project:${userId}`;
 
 export type 收藏项 = { id: string; name: string };
 /** 左栏收藏的项目一行：去 = 点了去哪（项目页会跳去的客户页地址，同 项目链接们；拿不准的是 /projects/<id>，项目页自己判） */
 export type 项目收藏项 = 收藏项 & { 去: string };
 
-export async function 读收藏(userId: string): Promise<收藏项[]> {
-  const ids = (await getSetting<string[]>(收藏键(userId))) ?? [];
-  if (!Array.isArray(ids) || ids.length === 0) return [];
-  // 名字现查：改名跟着变、删了的自然消失。按收藏顺序排，新收的在上
-  // 按主键取（第四轮 11-14）：带着 deletedAt IS NULL 时 SQLite 放着主键不走、顺 deletedAt 索引扫 8.5 万位，见 按主键取没删的
-  const rows = await 按主键取没删的(() => prisma.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, deletedAt: true, pool: { select: { customerId: true } } } }));
-  // 全称选填（11-19）：左栏收藏没全称的叫显名（简称 → 客户编号）。公海里号码型名字打码。
-  const 按id = new Map(rows.map((r): [string, 收藏项] => [r.id, { id: r.id, name: 公海名打码(客户显名(r), !!r.pool) }]));
-  return ids.map((id) => 按id.get(id)).filter((x): x is 收藏项 => Boolean(x));
+const 老收藏键 = (userId: string) => `favorites:${userId}`;
+const 已搬键 = (userId: string) => `favorites-moved:${userId}`;
+
+/**
+ * 这个人的星现在在哪。null = 在星标表里（没有老收藏、搬过了、或这一下刚搬完）；
+ * 数组 = 还没搬：切换视图看别人（只读，不替他写库），或这一下没搬成（库忙等，下次再搬），直接按老键里的编号显示。
+ * 老收藏不在迁移里搬（迁移只建表）：本人第一次读或点星时搬。老键不删
+ */
+export async function 星的来处(userId: string): Promise<string[] | null> {
+  // 不走 getSetting 的缓存：另一个窗口刚搬完要立刻认得
+  const 行 = await prisma.setting.findMany({ where: { key: { in: [老收藏键(userId), 已搬键(userId)] } } });
+  if (行.some((r) => r.key === 已搬键(userId))) return null;
+  const 老 = 行.find((r) => r.key === 老收藏键(userId));
+  if (!老) return null;
+  // 收藏是本人的偏好，只读角色也照搬（同点星，见 app/(app)/favorites.ts 存）
+  if (!(await 正在切换视图()) && (await 系统写(() => 搬老收藏(userId)))) return null;
+  try {
+    const ids: unknown = JSON.parse(老.value);
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 同一事务里先占「已搬」标记、再插星：两个窗口同时进来，后到的那个撞主键整个回滚（不重）；插失败标记一起回滚（不丢）。
+ * 没有时刻的留空不编；这人对这位客户已经有过任何一行（含点灭的）就不插。
+ * 回 false = 没搬成（库忙等）：只记日志不往外抛，客户页照常打开
+ */
+async function 搬老收藏(userId: string): Promise<boolean> {
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.setting.create({ data: { key: 已搬键(userId), value: "true" } });
+      await tx.$executeRaw`INSERT OR IGNORE INTO "CustomerStar" ("userId", "customerId", "oldRank")
+        SELECT ${userId}, j.value, j.key FROM "Setting" s, json_each(CASE WHEN json_valid(s."value") THEN s."value" ELSE '[]' END) j
+        WHERE s."key" = ${老收藏键(userId)} AND j.type = 'text'
+          AND EXISTS (SELECT 1 FROM "Customer" c WHERE c."id" = j.value)
+          AND NOT EXISTS (SELECT 1 FROM "CustomerStar" x WHERE x."userId" = ${userId} AND x."customerId" = j.value)`;
+    });
+  } catch (e) {
+    if ((e as { code?: unknown } | null)?.code !== "P2002") {
+      console.error("[客户星标] 老收藏没搬成，下次再搬", e instanceof Error ? e.message : e);
+      return false;
+    }
+  }
+  return true;
+}
+
+/** 点星之前先把老收藏搬进来（不然点灭的那位表里还没有行，搬的时候又亮回来）。false = 没搬成，这一下别写 */
+export async function 备好星标(userId: string): Promise<boolean> {
+  return (await 星的来处(userId)) === null;
 }
 
 export async function 收藏了吗(userId: string, customerId: string): Promise<boolean> {
-  const ids = (await getSetting<string[]>(收藏键(userId))) ?? [];
-  return Array.isArray(ids) && ids.includes(customerId);
+  const 老 = await 星的来处(userId);
+  if (老) return 老.includes(customerId);
+  return !!(await prisma.customerStar.findFirst({ where: { userId, customerId, openMark: 1 }, select: { id: true } }));
 }
 
 /**
