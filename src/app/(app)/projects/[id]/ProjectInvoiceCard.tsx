@@ -207,8 +207,11 @@ export function ProjectInvoiceCard({ 数据, 开票 }: { 数据: 发票卡数据
     const 号 = new URLSearchParams(window.location.search).get("askId");
     const a = 号 ? 可对?.find((x) => x.id === 号) : undefined;
     if (!a || !数据.能写) return;
-    set新(带申请(新草稿(数据.默认币), a));
-    document.getElementById(发票卡落点)?.querySelector<HTMLButtonElement>('.proj-fold-btn[aria-expanded="false"]')?.click();
+    const t = setTimeout(() => {
+      set新(带申请(新草稿(数据.默认币), a));
+      document.getElementById(发票卡落点)?.querySelector<HTMLButtonElement>('.proj-fold-btn[aria-expanded="false"]')?.click();
+    }, 0);
+    return () => clearTimeout(t);
     // 只在进页面时带一次
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
