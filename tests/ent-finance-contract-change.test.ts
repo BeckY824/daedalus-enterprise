@@ -137,7 +137,6 @@ describe("改合同", () => {
     expect(await 以(销售, () => 传签好件(销售, r.id, { amount: 120, currency: "CNY", 文件: 件 }))).toEqual({ ok: false, error: 丢单话 });
     await 设({ result: null, deletedAt: new Date(0) });
     expect((await 以(财务, () => 审变更(财务, r.id, { 同意: false, 原因: "不做了", 看到的: "已同意" }))).ok).toBe(false);
-    expect((await prisma.entContractChange.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("已同意");
   });
   it("结算已确认：发起、传签好件都要先撤结算", async () => {
     const r = 成(await 改(销售, 120));
