@@ -610,10 +610,13 @@ function CustomerFormInner({
             {/* 企业版客户是单位：这一格叫「客户全称」，旁边另有一格简称（定稿 P5 第 22 条） */}
             {/* 企业版：新建时客户全称必填（E-1033，12-08）：摆红星、点保存在格子下报红；编辑老空名客户不强制补（11-19 起可留空，列表按抬头显示） */}
             <Form.Item
-              label={企业 ? <>客户全称<InfoTip text={客户名写单位话} testid="name-unit-hint" /></> : `${b.customer}姓名`}
+              label={企业 ? "客户全称" : `${b.customer}姓名`}
               name="name"
               rules={企业 ? (editing && !editing.name?.trim() ? undefined : [requiredText(新建客户名必填话)]) : [requiredText("请输入姓名")]}
-              extra={企业 && 全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : undefined}
+              extra={企业 ? <>
+                <div className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</div>
+                {全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : null}
+              </> : undefined}
             >
               <Input placeholder={企业 ? (editing ? "单位名称" : 名称框提示) : "如：张三"} maxLength={企业 ? 200 : undefined} />
             </Form.Item>

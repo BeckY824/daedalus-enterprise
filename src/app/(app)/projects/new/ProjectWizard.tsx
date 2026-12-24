@@ -1165,7 +1165,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             </div>
           )}
           {企业版 && 更多号码格}
-          {一格("客户名", 企业版 ? <>{b.customer}名称<InfoTip text={客户名写单位话} testid="name-unit-hint" /></> : `${b.customer}名称`, 能挑老客户 ? (
+          {一格("客户名", `${b.customer}名称`, 能挑老客户 ? (
             <AutoComplete
               className="cr-full"
               value={d.客户.name}
@@ -1190,6 +1190,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               onBlur={() => { const 名 = d.客户.name.trim(); if (企业版 && 名 && !名对上) void 查名(名); }}
             />
           ), true, false, 企业版 ? <>
+            {企业版 && <span className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</span>}
             {企业版 && 名对上 && !名查?.撞 && !错("客户名")
             // 灰字（PR-7 摘来）：没填 → 列表上怎么显示；像人名 → 提醒写单位名称，都不拦（P-抬头-13 / 16）
             ? 全称像人名(d.客户.name)
