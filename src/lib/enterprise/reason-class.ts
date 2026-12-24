@@ -2,6 +2,7 @@
  * 手填原因的类别（T-1041）：每种来源的类别名单，和按来源回原处读原文的登记处。原文不进 EntReasonClass，那张表只存指纹。
  * 接一种新来源：在 来源登记 加一条。没登记的来源不问 AI，也不能改类别。
  */
+import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { 放弃原因们 } from "./lead-giveup-core";
 import { 企业字典, 可选项 } from "./dict";
@@ -42,7 +43,7 @@ export type 来源读法 = {
 export const 来源登记: Partial<Record<原因来源, 来源读法>> = {
   // sourceId = 项目编号
   判无效: {
-    读: async (db, ids) => new Map((await db.entLeadVerify.findMany({ where: { projectId: { in: ids } }, select: { projectId: true, invalidReason: true, project: { select: { customerId: true } } } })).map((r) => [r.projectId, { 原文: r.invalidReason, 客户: r.project.customerId }])),
+    读: async (db, ids) => new Map((await 分段查(ids, (段) => db.entLeadVerify.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, invalidReason: true, project: { select: { customerId: true } } } }))).map((r) => [r.projectId, { 原文: r.invalidReason, 客户: r.project.customerId }])),
     实体: "Project",
     链接: (id) => `/projects/${id}`,
   },
