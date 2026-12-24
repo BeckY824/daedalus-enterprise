@@ -1,6 +1,6 @@
 "use client";
 /**
- * 跟进活跃点阵（T-1093）：最近 28 天每天一格，颜色深浅按当天条数分 4 档，旁边一句本周对上周。悬停 / 手机点一下说哪天几条。
+ * 跟进活跃点阵（T-1093）：最近 28 天每天一格，颜色深浅按当天条数分 4 档，旁边一句本周对上周同期。悬停 / 手机点一下说哪天几条。
  * 数由服务端算好（lib/project/follow-dots.ts），这里只画。
  */
 import { useEffect, useRef, useState } from "react";
@@ -12,7 +12,7 @@ function 里面({ 数 }: { 数: 点阵 }) {
     <>
       <div>
         <div className="fdots-t">近 {点阵天数} 天跟进节奏</div>
-        <div className="fdots-s">{周比话(数.本周, 数.上周)}</div>
+        <div className="fdots-s">{周比话(数.本周, 数.上周同期)}</div>
       </div>
       <div className="fdots-grid">
         {数.天.map((d) => {

@@ -1,5 +1,5 @@
 /**
- * 跟进活跃点阵（T-1093）：最近 28 天每天一格 + 「本周 N 条，较上周多 / 少 M 条」。首页只算本人、复盘「沟通」页签跟着选的人。
+ * 跟进活跃点阵（T-1093）：最近 28 天每天一格 + 「本周 N 条，比上周同期多 / 少 M 条」。首页只算本人、复盘「沟通」页签跟着选的人。
  * 条数和复盘「沟通」页签同一份条件（review-tabs.ts 沟通条件拆）。钟是固定注入的。
  */
 import path from "node:path";
@@ -27,14 +27,14 @@ const 次 = (n: number, 天前: number) => Array.from({ length: n }, () => 前(�
 const 叫 = (天前: number) => 钟.subtract(天前, "day").format("M 月 D 日");
 
 describe("纯函数", () => {
-  it("28 天每天一格，最后一格是今天；分 4 档；本周从周一起、上周是整个上一周；更早的不算", () => {
-    // 钟是周三：本周 = 0、1、2 天前；上周 = 3..9 天前
-    const d = 算点阵([...次(8, 0), ...次(1, 2), ...次(2, 3), ...次(4, 9), ...次(6, 10), ...次(3, 27), ...次(5, 28)], 钟);
+  it("28 天每天一格，最后一格是今天；分 4 档；本周从周一起、上周只算到 7 天前的这一刻；更早的不算", () => {
+    // 钟是周三：本周 = 0、1、2 天前；上周同期 = 7..9 天前（3 天前是上周日，不算；7 天前正好这一刻算，晚一秒不算）
+    const d = 算点阵([...次(8, 0), ...次(1, 2), ...次(2, 3), ...次(4, 9), 钟.subtract(7, "day").toDate(), 钟.subtract(7, "day").add(1, "second").toDate(), ...次(6, 10), ...次(3, 27), ...次(5, 28)], 钟);
     expect(d.天).toHaveLength(28);
     expect(d.天[27]).toEqual({ 日: 叫(0), 条: 8, 档: 4 });
     expect(d.天[0]).toEqual({ 日: 叫(27), 条: 3, 档: 2 });
     expect([d.天[25].档, d.天[24].档, d.天[18].档, d.天[17].档, d.天[26].档]).toEqual([1, 1, 2, 3, 0]);
-    expect([d.本周, d.上周]).toEqual([9, 6]);
+    expect([d.本周, d.上周同期]).toEqual([9, 5]);
   });
 
   it("条数少时 1 条就是最浅档，不因为当天最多就涂最深", () => {
@@ -48,9 +48,9 @@ describe("纯函数", () => {
   });
 
   it("一句话：多 / 少 / 一样", () => {
-    expect(周比话(9, 6)).toBe("本周 9 条，较上周多 3 条");
-    expect(周比话(1, 6)).toBe("本周 1 条，较上周少 5 条");
-    expect(周比话(0, 0)).toBe("本周 0 条，和上周一样");
+    expect(周比话(9, 6)).toBe("本周 9 条，比上周同期多 3 条");
+    expect(周比话(1, 6)).toBe("本周 1 条，比上周同期少 5 条");
+    expect(周比话(0, 0)).toBe("本周 0 条，和上周同期一样");
   });
 });
 
@@ -90,7 +90,7 @@ describe("取数", () => {
 
   it("和复盘「沟通」页签同一个数；按传进来的那一圈人", async () => {
     const d = await 以谁的身份(小王, () => 复盘点阵of([小王], 钟));
-    expect([d.本周, d.上周, d.天[27].条, d.天[22].条]).toEqual([2, 1, 2, 1]);
+    expect([d.本周, d.上周, d.天[27].条, d.天[22].条]).toEqual([2, 0, 2, 1]);
     const 列 = await 以谁的身份(小王, () => 复盘沟通of([小王], { 段: "custom", 区间: { from: 钟.subtract(27, "day").format("YYYY-MM-DD"), to: 钟.format("YYYY-MM-DD") }, now: 钟 }));
     expect(d.天.reduce((s, x) => s + x.条, 0)).toBe(列.总数);
     expect((await 以谁的身份(经理, () => 复盘点阵of([经理, 小王], 钟))).本周).toBe(3);
@@ -142,7 +142,7 @@ describe("界面", () => {
   it("1366 宽栏一行 28 格；悬停说「几月几日 · N 条」", async () => {
     const page = await 开({ 数, 宽: 1000 }, 1366);
     await page.locator(".fdots").waitFor();
-    expect(await page.locator(".fdots").innerText()).toContain("本周 3 条，较上周多 2 条");
+    expect(await page.locator(".fdots").innerText()).toContain("本周 3 条，比上周同期多 3 条");
     const m = await 量(page);
     expect(m).toEqual({ 格数: 28, 行数: 1, 格宽: 16, 格高: 16, 出: false, 横滚: false, 色: 3 });
     await page.locator(".fdots-cell").last().hover();
