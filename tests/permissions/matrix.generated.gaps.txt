@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 26 个，库函数 / 动作辅助文件 145 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 27 个，库函数 / 动作辅助文件 148 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -24,6 +24,7 @@
     src/app/(app)/projects/handover/page.tsx
     src/app/(app)/projects/page.tsx
     src/app/(app)/script-library/page.tsx
+    src/app/(app)/shipping/page.tsx
     src/app/(app)/skill-score/page.tsx
     src/app/page.tsx
   库函数文件：
@@ -66,6 +67,9 @@
     src/lib/enterprise/edit-perm.ts
     src/lib/enterprise/field-perm-table.ts
     src/lib/enterprise/field-perm.ts
+    src/lib/enterprise/finance-people-core.ts
+    src/lib/enterprise/finance-people-fill.ts
+    src/lib/enterprise/finance-people.ts
     src/lib/enterprise/flow-line-core.ts
     src/lib/enterprise/follow-perm.ts
     src/lib/enterprise/guide-core.ts
