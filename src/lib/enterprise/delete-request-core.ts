@@ -17,6 +17,7 @@ import { 核手填原因, type 原因门槛 } from "./reason-text";
 import { 读原因门槛 } from "./reason-text-db";
 import { 公海名打码 } from "./phone-mask";
 import { notify } from "./notify";
+import { 记原因待归 } from "./reason-class-run";
 
 export const 删除申请状态 = { 待: "待处理", 同意: "已同意", 拒绝: "已拒绝", 撤回: "已撤回", 作废: "已作废", 直接: "直接删除" } as const;
 export type 删除种类 = "customer" | "project";
@@ -65,18 +66,20 @@ export async function 随删作废(tx: Prisma.TransactionClient, kind: 删除种
   return 出;
 }
 
-/** 直接删的登记：有原因（开关开着）才记「直接删除」行；旧申请不论开关都收掉 */
-export async function 直接删登记(tx: Prisma.TransactionClient, me: { id: string; name?: string }, kind: 删除种类, 们: { id: string; customerId: string; 名: string }[], 原因: string | null, 现在: Date): Promise<作废行[]> {
-  if (!本版有删除申请()) return [];
+/** 直接删的登记：有原因（开关开着）才记「直接删除」行、记原因待归（待归 = 类别行 id，提交后交给 请归原因）；旧申请不论开关都收掉 */
+export async function 直接删登记(tx: Prisma.TransactionClient, me: { id: string; name?: string }, kind: 删除种类, 们: { id: string; customerId: string; 名: string }[], 原因: string | null, 现在: Date): Promise<{ 作废的: 作废行[]; 待归: string[] }> {
+  const 待归: string[] = [];
+  if (!本版有删除申请()) return { 作废的: [], 待归 };
   if (原因 !== null) {
     const batchId = randomUUID();
     for (const x of 们) {
-      await tx.entDeleteRequest.create({
+      const 行 = await tx.entDeleteRequest.create({
         data: { batchId, kind, targetId: x.id, targetName: x.名, customerId: x.customerId, byUserId: me.id, reason: 原因, status: 删除申请状态.直接, decidedById: me.id, decidedAt: 现在, createdAt: 现在 },
       });
+      待归.push(await 记原因待归(tx, { 来源: "删除", sourceId: 行.id, 原文: 原因, authorId: me.id }));
     }
   }
-  return 随删作废(tx, kind, 们.map((x) => x.id), me.name ?? "", 现在);
+  return { 作废的: await 随删作废(tx, kind, 们.map((x) => x.id), me.name ?? "", 现在), 待归 };
 }
 
 /** 通知里的名字：对象可能已不在他名下 / 在公海，名字里带号码的一律打码 */

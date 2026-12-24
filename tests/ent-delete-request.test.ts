@@ -44,6 +44,8 @@ import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
 import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
 import { 读处理页, 读删除待办 } from "@/app/(app)/delete-requests/load";
 import { 读删除头 } from "@/app/(app)/delete-requests/setting";
+import { 归原因, 设归类调度 } from "@/lib/enterprise/reason-class-run";
+import { 指纹 } from "@/lib/enterprise/ai-judge";
 
 type 人 = { id: string; name: string; role: string };
 let 管: 人, 管2: 人, 销管: 人, 乙: 人, 丙: 人, 渠运: 人, 教练: 人, 只读: 人, 条线: 人;
@@ -541,5 +543,50 @@ describe("详情页头读在途申请", () => {
     await 交(乙, "customer", c.id);
     await 开关(false);
     expect(await 头(乙, c.id)).toEqual({ 删除设定: null, 在途删除: undefined, 不出删除: false });
+  });
+});
+
+describe("接上归类（T-1041）", () => {
+  const 类行们 = () => raw.entReasonClass.findMany({ where: { source: "删除" }, orderBy: { at: "asc" } });
+  const 页类别 = async () => (await 以(管, async () => 待处理的删除申请(管, await 权限组织(), T0)))!.map((x) => x.类别);
+  let 请过: string[][] = [];
+  beforeEach(async () => {
+    请过 = [];
+    设归类调度((ids) => { 请过.push([...ids]); });
+    await 写能力开关(能力表.原因填写, true);
+    await 载入能力开关();
+  });
+  afterEach(() => 设归类调度(null));
+
+  it("提交：每条申请记一行待归，提交后请归一次；归上后处理页出类别，原因对不上的、没归上的是 null", async () => {
+    const 交的 = await 交(乙, "customer", (await 客户(乙)).id, (await 客户(乙)).id);
+    const 类 = await 类行们();
+    expect(类.map((r) => r.sourceId).sort()).toEqual([...交的].sort());
+    for (const r of 类) expect(r).toMatchObject({ status: "待归纳", hash: 指纹(原因), authorId: 乙.id });
+    expect(请过).toEqual([类.map((r) => r.id)]);
+    expect(await 页类别()).toEqual([null, null]);
+    expect(await 归原因(null, { 现在: T0, 判官: async () => "重复了" })).toEqual({ 问了: 1, 归了: 2 });
+    expect(await 页类别()).toEqual(["重复了", "重复了"]);
+    await raw.entReasonClass.update({ where: { source_sourceId: { source: "删除", sourceId: 交的[0] } }, data: { hash: "旧的" } });
+    expect((await 页类别()).sort()).toEqual([null, "重复了"].sort());
+  });
+  it("系统管理员直接删客户、删项目：同样记一行、提交后请归；归类出错不挡删除", async () => {
+    设归类调度((ids) => { 请过.push([...ids]); throw new Error("归类坏了"); });
+    const c = await 客户(乙), c2 = await 客户(乙), p = await 项目(c2.id, 乙);
+    await 项目(c2.id, 乙); // 最后一个项目不能单删
+    expect(await 以(管, () => deleteCustomers([c.id], 原因))).toMatchObject({ ok: true });
+    expect(await 以(管, () => 删除项目(p.id, 原因))).toMatchObject({ ok: true });
+    const 直 = await raw.entDeleteRequest.findMany({ where: { status: "直接删除" }, orderBy: { kind: "asc" } });
+    const 类 = await 类行们();
+    expect(类.map((r) => r.sourceId).sort()).toEqual(直.map((r) => r.id).sort());
+    expect(请过.flat().sort()).toEqual(类.map((r) => r.id).sort());
+    expect([await 客删了(c.id), await 项删了(p.id)]).toEqual([true, true]);
+    // AI 没开：一次不算，删除已经生效
+    expect(await 归原因(null, { 现在: T0 })).toMatchObject({ 问了: 0, 停因: "AI没开" });
+  });
+  it("删除申请开关关着的直接删不记行", async () => {
+    await 开关(false);
+    expect(await 以(管, async () => deleteCustomers([(await 客户(乙)).id]))).toMatchObject({ ok: true });
+    expect([await 类行们(), 请过]).toEqual([[], []]);
   });
 });

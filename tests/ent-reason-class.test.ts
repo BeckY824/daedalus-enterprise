@@ -21,6 +21,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 重复线索id } from "@/lib/enterprise/cust-status-auto-db";
+import { chatMessagesJSON } from "@/lib/llm";
 import { 遮原文们 } from "@/lib/enterprise/reason-mask";
 import { 归原因, 钟上归原因, 请归原因, 记原因待归, 设归类调度, 占用毫秒, type 归类判官 } from "@/lib/enterprise/reason-class-run";
 import { 能定类别, 读类别现状 } from "@/lib/enterprise/reason-class-edit";
@@ -291,6 +292,28 @@ describe("真判官：上游拒这句原文", () => {
     expect(await 归原因(null, { 现在: T0 })).toEqual({ 问了: 0, 归了: 0, 停因: "AI没问到" });
     await 跑(3);
     expect(await 看(a)).toEqual(Array(5).fill("待归纳/0"));
+  });
+  it("试问回 200 但不是 JSON 算问成了：原文被拒照样算次数", async () => {
+    配AI();
+    vi.stubGlobal("fetch", vi.fn(async (_: unknown, o: { body: string }) => (o.body.includes(试问句) ? new Response("<html>登录</html>", { status: 200 }) : 回码(400, "Content Exists Risk")())));
+    const a = await 几句(1, "坏回包");
+    await 跑(3);
+    expect(await 看(a)).toEqual(["归不出/3"]);
+  });
+  it("控制台只记状态码和错误类型，不带上游正文", async () => {
+    配AI();
+    const 记: string[] = [];
+    const 盯 = vi.spyOn(console, "warn").mockImplementation((...x: unknown[]) => { 记.push(x.map(String).join(" ")); });
+    const 问 = () => chatMessagesJSON([{ role: "user", content: "x" }], { 不重发: true }).catch(() => null);
+    打桩(async () => new Response(JSON.stringify({ error: { message: "编造原文甲", type: "invalid_request_error" } }), { status: 400 }));
+    await 问();
+    expect(记.join("\n")).toContain("400");
+    expect(记.join("\n")).toContain("invalid_request_error");
+    打桩(async () => new Response("<html>编造原文乙</html>", { status: 200 }));
+    await 问();
+    expect(记.join("\n")).toContain("不是 JSON");
+    expect(记.join("\n")).not.toContain("编造原文");
+    盯.mockRestore();
   });
   it("型号填错、只有一段待归：也不算次数", async () => {
     配AI();

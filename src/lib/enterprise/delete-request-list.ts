@@ -2,7 +2,7 @@
  * 处理页每行带的几列（T-1025）：回款、合同、名下项目数、公海标记、「提交后并入过客户」。
  * - 读一律看全部（申请人的客户、同事的项目不受打开页面的人的范围影响），金额再按看的人逐个项目判：
  *   有一个项目的金额他看不到，这一行的 金额 就是 null（页面写打码），不给少算一截的合计。
- * - 类别（AI 归类）等 T-1041 那一单接，先留 null。
+ * - 类别读归类结果（EntReasonClass，T-1041）：指纹对得上的类别行才算；待归纳、归不出、没有类别行 = null。
  */
 import type { EntDeleteRequest } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -12,6 +12,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 别币种们 } from "@/lib/project/contracts";
 import { 合同金额们of, 能看合同 } from "@/lib/project/contracts-db";
 import { 订单金额列 } from "@/lib/project/order-amount";
+import { 指纹 } from "./ai-judge";
 import type { 组织 } from "./org-core";
 import { 带已加入, 能看项目, 权限项目选, type 谁 } from "./permissions";
 
@@ -24,7 +25,7 @@ export type 处理页列 = {
   公海: boolean;
   /** 提交以后有别的客户并进来过（没撤回的）：同意会连并进来的资料一起删 */
   并入过客户: boolean;
-  /** AI 归的类别：T-1041 接 */
+  /** 归出来的类别（AI 或人定的），没有 = null */
   类别: string | null;
 };
 
@@ -42,7 +43,9 @@ export async function 处理页列们(me: 谁, org: 组织 | null, 行们: reado
     const 看得到钱 = new Set(项目们.filter((p) => { const x = 带已加入(p); return 能看项目(me, x, org) && 能看合同(me, org, x); }).map((p) => p.id));
     const 合同 = await 合同金额们of(项目们);
     const 回款 = await 分段查(项目们.map((p) => p.id), (段) => prisma.entProjectPayment.findMany({ where: { projectId: { in: 段 } } }));
+    const 类 = new Map((await 分段查(行们.map((r) => r.id), (段) => prisma.entReasonClass.findMany({ where: { source: "删除", sourceId: { in: 段 } }, select: { sourceId: true, hash: true, category: true } }))).map((x) => [x.sourceId, x]));
     return new Map(行们.map((r) => {
+      const 归 = 类.get(r.id);
       const 是客户 = r.kind === "customer";
       const 们 = 项目们.filter((p) => (是客户 ? p.customerId : p.id) === r.targetId);
       const 内 = new Set(们.map((p) => p.id));
@@ -54,7 +57,7 @@ export async function 处理页列们(me: 谁, org: 组织 | null, 行们: reado
         名下项目数: 是客户 ? 们.length : null,
         公海: 是客户 ? 公海客.has(r.targetId) : !!们[0]?.pooledAt,
         并入过客户: 是客户 && 并.some((m) => m.intoId === r.targetId && m.at >= r.createdAt),
-        类别: null,
+        类别: 归 && 归.hash === 指纹(r.reason) ? 归.category : null,
       }];
     }));
   });
