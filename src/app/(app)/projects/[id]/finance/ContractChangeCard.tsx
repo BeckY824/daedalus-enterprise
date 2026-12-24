@@ -2,7 +2,7 @@
 
 /**
  * 项目页「合同变更」卡（T-1056）。数据和能点什么都由服务端给（contract-change-read.ts）。
- * 写一半不丢：发起表单接草稿；没交成内容都留着。
+ * 写一半不丢：ChangeForm接草稿；没交成内容都留着。
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -20,7 +20,7 @@ const 状态字: Record<string, string> = { 待审: "等财务审", 已同意: "
 
 const 提示们 = ({ 话 }: { 话: string[] }) => <>{话.map((h) => <div key={h} role="status" className="pc-note" data-testid="change-hint">{h}</div>)}</>;
 
-function 发起表单({ projectId, 数据, 完 }: { projectId: string; 数据: 变更卡数据; 完: (提示: string[]) => void }) {
+function ChangeForm({ projectId, 数据, 完 }: { projectId: string; 数据: 变更卡数据; 完: (提示: string[]) => void }) {
   const [kind, setKind] = useState("改金额");
   const [合同, set合同] = useState(数据.合同们[0]?.id ?? "");
   const [减, set减] = useState(false);
@@ -68,7 +68,7 @@ function 发起表单({ projectId, 数据, 完 }: { projectId: string; 数据: �
   );
 }
 
-function 一条({ projectId, c, 完 }: { projectId: string; c: 变更条; 完: (提示: string[]) => void }) {
+function ChangeRow({ projectId, c, 完 }: { projectId: string; c: 变更条; 完: (提示: string[]) => void }) {
   const [原因, set原因] = useState("");
   const [数, set数] = useState<number | null>(null);
   const [币, set币] = useState(c.新币 ?? "CNY");
@@ -128,9 +128,9 @@ export default function ContractChangeCard({ projectId, 数据 }: { projectId: s
       {数据.缺多合同 && <div role="status" className="pc-note">要先在设置里打开「多合同」，才能走改合同</div>}
       {数据.不能发起话 && <div role="status" className="pc-note">{数据.不能发起话}</div>}
       <提示们 话={[...new Set([...刚提示, ...数据.提示])]} />
-      {数据.变更们.map((c) => <一条 key={`${c.id}:${c.status}`} projectId={projectId} c={c} 完={完} />)}
+      {数据.变更们.map((c) => <ChangeRow key={`${c.id}:${c.status}`} projectId={projectId} c={c} 完={完} />)}
       {数据.可发起 && (开
-        ? <发起表单 projectId={projectId} 数据={数据} 完={完} />
+        ? <ChangeForm projectId={projectId} 数据={数据} 完={完} />
         : <Button size="small" onClick={() => set开(true)}>发起变更</Button>)}
     </Card>
   );
