@@ -357,9 +357,9 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
       const 余 = await 查号(tx, i.invoiceNo, i.id);
       if (余.length) await tx.entProjectInvoice.update({ where: { id: 余[0].id }, data: { noHead: 1 } });
     }
-    if (赢.count && 财务板块开着()) await 退回待开(tx, p.id, i.id);
+    const 申请话 = 赢.count && 财务板块开着() ? await 退回待开(tx, p.id, i.id) : null;
     if (赢.count) await 记日志(tx, me, "invoice-void", p, "作废了一张发票", { 发票: i.id, 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null, 原因: 判.值 }, 现在);
-    return { ok: true as const, id: i.id, projectId: p.id, 合计: await 发票合计们(tx, (await 改写合同列([p], tx))[0]) };
+    return { ok: true as const, id: i.id, projectId: p.id, 合计: await 发票合计们(tx, (await 改写合同列([p], tx))[0]), ...(申请话 ? { 提醒: 申请话 } : {}) };
   }));
   // 只读管理员身份的财务要在财务写段里才改得动开票申请
   if (!财务板块开着() || !能办("财务", me, h.org)) return 写();

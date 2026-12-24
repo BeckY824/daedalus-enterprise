@@ -21,7 +21,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 建发票, 作废发票 } from "@/lib/project/proof-db";
-import { 存开票意向, 提开票申请, 撤回开票申请, 退回开票申请, 读开票卡, 只要票话, 已有在途话, 处理过话 } from "@/lib/project/finance-board/invoice-ask-db";
+import { 存开票意向, 提开票申请, 撤回开票申请, 退回开票申请, 读开票卡, 读待开申请们, 已有新申请话, 只要票话, 已有在途话, 处理过话 } from "@/lib/project/finance-board/invoice-ask-db";
 import { 读财务挂载 } from "@/app/(app)/projects/[id]/finance/load";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -139,6 +139,49 @@ describe("财务处理", () => {
     expect((await 通知(销售)).map((x) => x.body).join()).toContain("税号不对");
     expect(await 录票(一)).toEqual({ ok: false, error: 处理过话 });
     await 提好();
+  });
+});
+
+describe("第三方付款方和旧票作废", () => {
+  it("申请行自己记付款方，这次没填就是空，不带上客户下记过的", async () => {
+    await 开(true); await 意向("要票");
+    const 一 = await 提好({ payerName: "编造付款方" });
+    expect(await 申请(一)).toMatchObject({ payerName: "编造付款方" });
+    await 以(销售, () => 撤回开票申请(销售, 一));
+    const 二 = await 提好();
+    expect(await 申请(二)).toMatchObject({ payerName: null });
+    const 卡 = await 以(财务, () => 读开票卡(财务, 项目id));
+    expect(Object.fromEntries(卡!.申请们.map((x) => [x.id, x.payerName]))).toEqual({ [一]: "编造付款方", [二]: null });
+  });
+  it("旧票作废时已有在途申请：旧申请不退回待开，告诉财务；在途只有一张", async () => {
+    await 开(true); await 意向("要票");
+    const 一 = await 提好();
+    const 票 = await 录票(一) as { ok: true; id: string };
+    // 作废时刻走系统钟，这张在途申请要记在它前面
+    const 二单 = await 以(销售, () => 提开票申请(销售, 项目id, 表单({ amount: 6000 }), new Date(1_000_000_000_000)));
+    const 二 = (二单 as { id: string }).id;
+    expect(await 以(财务, () => 作废发票(财务, 票.id, "开错了"))).toMatchObject({ ok: true, 提醒: 已有新申请话 });
+    expect(await 申请(一)).toMatchObject({ status: "已开", invoiceId: 票.id });
+    expect(await 看全部(() => prisma.entInvoiceRequest.count({ where: { projectId: 项目id, status: "待开" } }))).toBe(1);
+    const 卡 = await 以(财务, () => 读开票卡(财务, 项目id));
+    expect(卡!.申请们.find((x) => x.id === 一)!.票已作废).toBe(true);
+    expect((await 以(财务, () => 读待开申请们(财务)))!.map((x) => [x.id, x.提示])).toEqual([[二, 已有新申请话]]);
+  });
+});
+
+describe("财务的开票处理列表", () => {
+  it("财务看得到客户、项目、抬头、金额、付款方、申请人、提交时间；处理过的不在；别人和关着拿不到", async () => {
+    await 开(true); await 意向("要票");
+    const 一 = await 提好({ payerName: "编造付款方" });
+    expect(await 以(财务, () => 读待开申请们(财务))).toEqual([{
+      id: 一, projectId: 项目id, 客户: "编造客户一", 项目: "编造项目甲", title: "编造抬头公司", taxNo: "91000000TEST", amount: 5000, currency: "CNY",
+      invoiceKind: "专票", taxRate: 13, payerName: "编造付款方", note: "编造备注", 申请人: "测试销售甲", createdAt: T0.toISOString(), 提示: null,
+    }]);
+    expect(await 以(销售, () => 读待开申请们(销售))).toBeNull();
+    await 以(财务, () => 退回开票申请(财务, 一, "税号不对", T0));
+    expect(await 以(财务, () => 读待开申请们(财务))).toEqual([]);
+    await 开(false);
+    expect(await 以(财务, () => 读待开申请们(财务))).toBeNull();
   });
 });
 

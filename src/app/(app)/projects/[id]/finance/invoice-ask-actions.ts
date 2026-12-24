@@ -8,7 +8,7 @@ import { 存开票意向, 提开票申请, 撤回开票申请, 退回开票申�
 async function 做<T extends { ok: boolean }>(projectId: string, fn: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<T>) {
   try {
     const r = await fn(await requireUser());
-    if (r.ok) revalidatePath(`/projects/${projectId}`);
+    if (r.ok) { revalidatePath(`/projects/${projectId}`); revalidatePath("/invoicing"); }
     return r;
   } catch (e) { return 不在了(e); }
 }

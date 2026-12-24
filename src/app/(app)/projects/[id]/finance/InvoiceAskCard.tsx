@@ -37,6 +37,8 @@ export default function InvoiceAskCard({ projectId, 数据 }: { projectId: strin
       {数据.申请们.map((x) => (
         <div key={x.id} data-testid="invoice-ask-row">
           <b>{x.status}</b> {x.title} · {x.invoiceKind}{x.taxRate != null ? ` ${x.taxRate}%` : ""} · {金额(x.amount, x.currency)}
+          {x.payerName && <div className="muted">付款方：{x.payerName}</div>}
+          {x.票已作废 && <div className="muted">对应的发票已作废{数据.申请们.some((o) => o.status === "待开") ? "，已有新申请在途" : ""}</div>}
           {x.提醒.length > 0 && <span className="muted">（{x.提醒.join("、")}）</span>}
           {x.returnReason && <div className="muted">退回原因：{x.returnReason}</div>}
           {x.status === "待开" && 数据.能撤 && <Button type="link" size="small" onClick={async () => { await 收(await 撤回开票申请Action(projectId, x.id)); }}>撤回</Button>}

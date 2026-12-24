@@ -2363,6 +2363,8 @@ model EntInvoiceRequest {
   amount       Float
   currency     String
   note         String?
+  /// 这次谁付（第三方付款方名称）；空 = 客户自己付。迁移 20261224103700
+  payerName    String?
   /// 待开 | 已开 | 已退回 | 已撤回
   status       String    @default("待开")
   byUserId     String

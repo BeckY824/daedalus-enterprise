@@ -24,6 +24,7 @@ export const 只要票话 = "这一单还没标「要票」，先改开票状态
 export const 已有在途话 = "这一单已经有一张在途的开票申请，要改先撤回";
 export const 先撤回话 = "有一张在途的开票申请，先撤回，再改开票状态";
 export const 处理过话 = "这张开票申请已经处理过了，刷新看看";
+export const 已有新申请话 = "这一单已有新申请在途，原来那张申请不退回待开";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 const 拒 = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -99,7 +100,7 @@ export async function 提开票申请(me: 操作人, projectId: string, x: 申�
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true } });
     if (f?.invoiceWish !== "要票") return 拒(只要票话);
     if (await tx.entInvoiceRequest.count({ where: { projectId: p.id, status: "待开" } })) return 拒(已有在途话);
-    const 单 = await tx.entInvoiceRequest.create({ data: { projectId: p.id, ...值, byUserId: me.id, createdAt: 现在 } });
+    const 单 = await tx.entInvoiceRequest.create({ data: { projectId: p.id, ...值, payerName: 付款方 || null, byUserId: me.id, createdAt: 现在 } });
     await 记客户资料(tx, me, p.customerId, "抬头", 值.title, { taxNo: 值.taxNo, billingInfo: 值.billingInfo, invoiceKind: 值.invoiceKind, taxRate: 值.taxRate }, 现在);
     if (付款方) await 记客户资料(tx, me, p.customerId, "付款方", 付款方, {}, 现在);
     await 记日志(tx, me, p, "invoice-ask", "提了开票申请");
@@ -171,10 +172,12 @@ export async function 对上申请(tx: 事务, askId: string, projectId: string,
   await tx.entProjectInvoice.update({ where: { id: invoiceId }, data: { invoiceKind: 单.invoiceKind, taxRate: 单.taxRate } });
 }
 
-/** 发票作废：对着它的申请回到待开。调用方判过总开关 */
-export async function 退回待开(tx: 事务, projectId: string, invoiceId: string) {
-  if (!(await tx.entInvoiceRequest.count({ where: { invoiceId, status: "已开" } }))) return;
+/** 发票作废：对着它的申请回到待开；这一单已有在途的就不退（在途只有一张），回给财务看的话。调用方判过总开关 */
+export async function 退回待开(tx: 事务, projectId: string, invoiceId: string): Promise<string | null> {
+  if (!(await tx.entInvoiceRequest.count({ where: { invoiceId, status: "已开" } }))) return null;
+  if (await tx.entInvoiceRequest.count({ where: { projectId, status: "待开" } })) return 已有新申请话;
   await tx.entInvoiceRequest.updateMany({ where: { projectId, invoiceId, status: "已开" }, data: { status: "待开", invoiceId: null, handledById: null, handledAt: null } });
+  return null;
 }
 
 export async function 通知开好了(askId: string) {
@@ -238,9 +241,42 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
       付款方们: 去重.filter((x) => x.kind === "付款方").map((x) => x.name),
       申请们: 单们.map((x) => ({
         id: x.id, status: x.status as 开票申请状态, title: x.title, taxNo: x.taxNo, billingInfo: x.billingInfo, invoiceKind: x.invoiceKind, taxRate: x.taxRate,
-        amount: x.amount, currency: x.currency, note: x.note, returnReason: x.returnReason, createdAt: x.createdAt.toISOString(),
+        amount: x.amount, currency: x.currency, note: x.note, payerName: x.payerName, returnReason: x.returnReason, createdAt: x.createdAt.toISOString(),
+        票已作废: x.status === "已开" && !!x.invoiceId && !票.some((i) => i.id === x.invoiceId),
         提醒: x.status !== "待开" ? [] : [...(应 && 超(应, x) ? ["超过合同金额"] : []), ...(超(收了, x) ? ["超过到账金额"] : [])],
       })),
     };
+  });
+}
+
+// ---------------------------------------------------------------- 财务的处理列表
+
+export type 待开行 = {
+  id: string; projectId: string; 客户: string; 项目: string; title: string; taxNo: string | null; amount: number; currency: string; invoiceKind: string; taxRate: number | null;
+  payerName: string | null; note: string | null; 申请人: string | null; createdAt: string; 提示: string | null;
+};
+
+/** 所有在途申请，等得久的在前。关着、不是财务 = null */
+export async function 读待开申请们(me: 谁): Promise<待开行[] | null> {
+  if (!财务板块开着() || !能办("财务", me, await 读组织())) return null;
+  return 看全部(async () => {
+    const 单们 = await prisma.entInvoiceRequest.findMany({
+      where: { status: "待开", project: { deletedAt: null } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      include: { project: { select: { name: true, customer: { select: { name: true } } } } },
+    });
+    const [人们, 已开们] = await Promise.all([
+      prisma.user.findMany({ where: { id: { in: 单们.map((x) => x.byUserId) } }, select: { id: true, name: true } }),
+      prisma.entInvoiceRequest.findMany({ where: { projectId: { in: 单们.map((x) => x.projectId) }, status: "已开", invoiceId: { not: null } }, select: { projectId: true, invoiceId: true } }),
+    ]);
+    const 废票 = await prisma.entProjectInvoice.findMany({ where: { id: { in: 已开们.map((x) => x.invoiceId!) }, voidedAt: { not: null } }, select: { id: true, voidedAt: true } });
+    const 名 = new Map(人们.map((u) => [u.id, u.name]));
+    // 这张在途的时候，原来那张票被作废了
+    const 撞上 = (单: { projectId: string; createdAt: Date }) =>
+      已开们.some((o) => o.projectId === 单.projectId && 废票.some((i) => i.id === o.invoiceId && i.voidedAt! >= 单.createdAt));
+    return 单们.map((x) => ({
+      id: x.id, projectId: x.projectId, 客户: x.project.customer.name, 项目: x.project.name, title: x.title, taxNo: x.taxNo, amount: x.amount, currency: x.currency,
+      invoiceKind: x.invoiceKind, taxRate: x.taxRate, payerName: x.payerName, note: x.note, 申请人: 名.get(x.byUserId) ?? null, createdAt: x.createdAt.toISOString(),
+      提示: 撞上(x) ? 已有新申请话 : null,
+    }));
   });
 }
