@@ -359,7 +359,9 @@ describe("我待跟的（E-1615 / E-1618）", () => {
     expect(await 列(甲)).toEqual(应);
     expect(await 名单(甲)).toEqual(应);
     expect((await 打开(甲, { scope: "due" })).total).toBe(5);
-    expect((await 打开(甲)).客户范围).toMatchObject({ 待跟数: 5 });
+    expect((await 打开(甲, { scope: "due" })).客户范围).toMatchObject({ 待跟数: 5 });
+    // 别的页签不查这个数（客户页一次打开的查询条数上限）
+    expect((await 打开(甲)).客户范围?.待跟数).toBeUndefined();
     // 时钟可注入：拨到四天后，「以后」那位也到期了
     expect(await 以谁的身份(甲.id, () => 待跟客户ids(甲.id, new Date(基 + 4 * 天)))).toContain(以后.id);
     // 别线公海不带出

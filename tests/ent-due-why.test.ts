@@ -21,6 +21,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 客户沟通汇总 } from "@/lib/enterprise/customer-follow-feed";
 import CustomersPage from "@/app/(app)/customers/page";
 import { GET as 下一位路由 } from "@/app/api/customers/due-next/route";
 import type { 到期, 抬头 } from "@/lib/next-due";
@@ -60,6 +61,8 @@ const 问 = <T>(谁: 人, q: string): Promise<T> => {
   mocks.user = { ...谁 };
   return 以谁的身份(谁.id, async () => (await 下一位路由(new NextRequest(`http://x/api/customers/due-next${q}`))).json() as Promise<T>);
 };
+/** 客户页「沟通记录」给这个人看的正文（接力抬头要和它一个口径） */
+const 客户页沟通 = (谁: 人, id: string) => { mocks.user = { ...谁 }; return 以谁的身份(谁.id, async () => (await 客户沟通汇总(谁, id)).rows.map((f) => f.content).join()); };
 const 看抬头 = async (谁: 人, id: string) => (await 问<{ 抬头: 抬头 | null }>(谁, `?one=${id}`)).抬头;
 
 let 经理: 人, 甲: 人, 乙: 人, 市管: 人, 渠运: 人;
@@ -103,7 +106,8 @@ describe("默认次序和行上原定", () => {
     await prisma.task.create({ data: { title: "寄样", dueAt: new Date(基 - 4 * 天), customerId: 多.id, ownerId: 甲.id } });
     await 建项目(多.id, 甲, { 偏: -2, 话: "回个价" });
     await 建项目(今.id, 甲, { 偏: 0, 话: "约拜访" });
-    await 建项目(别.id, 甲, { 偏: -3 });
+    // 客户归别人、本人负责项目到期：看得到这位客户要进了项目组（P-看-19），进了才在名单里
+    await prisma.projectMember.create({ data: { projectId: (await 建项目(别.id, 甲, { 偏: -3 })).id, userId: 甲.id, inviteStatus: "JOINED" } });
     忘掉企业版范围();
     const 行 = new Map((await 打开(甲, { scope: "due" })).map((r) => [r.id, r.到期]));
     expect(行.get(多.id)).toEqual({ 下一步: "寄样", 过期: 4, 另有: 2, 本人: true });
@@ -142,16 +146,20 @@ describe("接力框顶那一行", () => {
     expect(await 看抬头(经理, c.id)).toMatchObject({ 原定: "陪访", 上次: expect.stringContaining("下属聊到交期") });
     expect(await 看抬头(乙, c.id)).toBeNull();
   });
-  it("渠道运营、市场管理：分给销售后的沟通不给内容", async () => {
+  it("渠道运营、市场管理：自己建的客户照客户页给（E-745），导入带进来的旧沟通不给", async () => {
     for (const 谁 of [渠运, 市管]) {
       const c = await 建客户(甲, 谁.id); // 自己建、已分给销售，没进项目组
       const p = await 建项目(c.id, 甲);
-      await 记(c.id, 甲, -2, "销售记的底价", p.id);
+      await 记(c.id, 甲, -3, "销售记的底价", p.id);
       await 计划(c.id, 谁, -1);
       忘掉企业版范围();
-      const 话 = await 看抬头(谁, c.id);
-      expect(话?.上次 ?? "", 谁.name).not.toContain("底价");
-      expect(话, 谁.name).not.toBeNull();
+      expect(await 客户页沟通(谁, c.id), 谁.name).toContain("底价");
+      expect((await 看抬头(谁, c.id))!.上次, 谁.name).toContain("底价");
+      const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: c.id } });
+      await prisma.entExternalRef.create({ data: { source: "old", entity: "followup", externalId: f.id, targetId: f.id, fingerprint: "", written: "{}", raw: "{}" } });
+      忘掉企业版范围();
+      expect(await 客户页沟通(谁, c.id), 谁.name).not.toContain("底价");
+      expect((await 看抬头(谁, c.id))!.上次, 谁.name).not.toContain("底价");
     }
   });
 });

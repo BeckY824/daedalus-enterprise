@@ -9,6 +9,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 星的条件, type 星条件键 } from "./customer-star-filter";
+import { 这几位里点亮的 } from "./favorites";
 
 /** 改下一步时间的权限判定要有角色 */
 type 谁 = { id: string; role: string };
@@ -56,9 +57,13 @@ export type 下一步 = { projectId: string; at: string | null; 墙钟: string |
 /** 这一页每行本人点没点亮 */
 export async function 带星<T extends { id: string }>(userId: string, rows: T[]): Promise<(T & { 星: boolean })[]> {
   if (!rows.length) return [];
-  const w = await 星的条件(userId);
-  const 亮 = new Set((await 分段查(rows.map((r) => r.id), (段) => prisma.customer.findMany({ where: { AND: [{ id: { in: 段 } }, w] }, select: { id: true } }))).map((x) => x.id));
-  return rows.map((r) => ({ ...r, 星: 亮.has(r.id) }));
+  const ids = rows.map((r) => r.id);
+  let 亮 = await 这几位里点亮的(userId, ids);
+  if (!亮) {
+    const w = await 星的条件(userId);
+    亮 = new Set((await 分段查(ids, (段) => prisma.customer.findMany({ where: { AND: [{ id: { in: 段 } }, w] }, select: { id: true } }))).map((x) => x.id));
+  }
+  return rows.map((r) => ({ ...r, 星: 亮!.has(r.id) }));
 }
 
 /**

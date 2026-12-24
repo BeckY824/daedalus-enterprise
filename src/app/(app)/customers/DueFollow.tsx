@@ -108,17 +108,17 @@ type 到期行 = { id: string; 到期?: 到期 };
 export function 带到期列<R extends 到期行>(列们: 列<R>[], 开: false | readonly R[]): 列<R>[] {
   if (!开) return 列们;
   const 负责人列 = 开.length > 0 && 开.every((r) => r.到期?.本人) ? 列们.find((c) => c.key === "salesOwnerName") : undefined;
-  return 列们.filter((c) => c !== 负责人列).map((c) => {
+  return 列们.filter((c) => c !== 负责人列).map((c): 列<R> => {
     const 原 = c.render;
     if (c.key !== "lastFollowAt" || !原) return c;
     const 并 = (a: unknown, b: unknown) => (typeof a === "number" ? a + (typeof b === "number" ? b : 0) : undefined);
     const 带 = c as 列<R> & { 最小宽?: number };
     return {
-      ...c, title: <span className="clamp-1">原定 · 最近跟进</span>,
+      ...c, title: <span className="clamp-1">原定 · 最近跟进</span>, 列名: "原定 · 最近跟进",
       // 原定那句只在这一列：「列」里藏过它的人，这一页签照样显示（常驻 + 锁定 = 菜单里灰着勾上），TA 存的列设置不改
       常驻: true, 锁定: true,
       ...(负责人列 ? { width: 并(c.width, 负责人列.width), 最小宽: 并(带.最小宽, (负责人列 as typeof 带).最小宽) } : {}),
-      render: (v: never, r: R, i: number) => (r.到期 ? <span className="due-line"><原定句 x={r.到期} /><span className="due-rest">{原(v, r, i) as ReactNode}</span></span> : (原(v, r, i) as ReactNode)),
+      render: (v, r, i) => (r.到期 ? <span className="due-line"><原定句 x={r.到期} /><span className="due-rest">{原(v, r, i) as ReactNode}</span></span> : (原(v, r, i) as ReactNode)),
     };
   });
 }

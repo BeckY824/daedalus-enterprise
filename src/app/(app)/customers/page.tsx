@@ -587,7 +587,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       {...(仅项目行 ? { 仅项目行: 仅项目行.行们, 仅项目超了: 仅项目行.超了 } : {})}
       三态标={三态标}
       项目看板={按项目}
-      客户范围={范围 ? { 值: 范围, 默认: 默认客户范围(有可见项, 名下空), 选项: 客户范围选项(有可见项), 待跟数: await prisma.customer.count({ where: await 客户筛选条件({ scope: "due" }) }) } : undefined}
+      客户范围={范围 ? { 值: 范围, 默认: 默认客户范围(有可见项, 名下空), 选项: 客户范围选项(有可见项), 待跟数: 范围 === "due" ? await prisma.customer.count({ where: await 客户筛选条件({ scope: "due" }) }) : undefined } : undefined}
       市场视图={市场角色}
       // 阶段 / 进程命中的客户太多、点不了名（customer-list-projects.ts 点名上限）：和筛选同一份请求内缓存，不另查
       阶段太多={阶段太多}

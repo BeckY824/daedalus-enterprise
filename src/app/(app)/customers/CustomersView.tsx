@@ -1531,7 +1531,7 @@ export default function CustomersView({
             aria-label="范围"
             value={(f.scope as 客户范围 | undefined) || 客户范围.值}
             onChange={(v) => apply({ scope: v })}
-            options={客户范围.选项.map((k) => ({ value: k, label: <span title={客户范围说明[k]}>{客户范围名[k]}{k === "due" ? ` ${客户范围.待跟数 ?? 0}` : ""}</span> }))}
+            options={客户范围.选项.map((k) => ({ value: k, label: <span title={客户范围说明[k]}>{客户范围名[k]}{k === "due" && 客户范围.待跟数 !== undefined ? ` ${客户范围.待跟数}` : ""}</span> }))}
           />
         </>) : !统一公海 && !空库 && !子集 && (users.length > 1 || (公海数 ?? 0) > 0 || f.pool) ? (
           <Segmented
