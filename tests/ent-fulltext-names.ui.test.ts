@@ -48,7 +48,7 @@ for (const width of [1024, 1280, 1366]) {
       if (width < 1200) {
         const 有属性 = () => page.locator(".chan-list .ant-table-thead th").filter({ hasText: "渠道属性" }).count();
         expect(await 有属性()).toBe(0);
-        await page.getByRole("button", { name: /^列/ }).first().click();
+        await page.getByRole("button", { name: "选择要显示的列" }).click();
         await page.locator(".ant-dropdown, .ant-popover").getByText("渠道属性", { exact: true }).click();
         await expect.poll(有属性).toBe(1);
         await page.keyboard.press("Escape");
