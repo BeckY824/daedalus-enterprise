@@ -4891,7 +4891,8 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
     try {
       await 摆空格(page, false);
       const 格 = await 直接点笔(page, "项目来源");
-      await 焦点在(格);
+      // 框是用到才取的：来了光标要自己进搜索框（不用再点一下）
+      await expect.poll(() => 格.evaluate((e) => { const a = document.activeElement; return e.contains(a) && a?.tagName === "INPUT" && !(a as HTMLInputElement).disabled; }), { timeout: 5000 }).toBe(true);
       await page.keyboard.type("测试");
       const 项 = page.locator(".chan-picker-pop .ant-cascader-menu-item");
       await 项.first().waitFor();

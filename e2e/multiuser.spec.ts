@@ -187,7 +187,7 @@ test.describe("D 组：批量操作交叉", () => {
     await expect(乙.page.getByRole("status").filter({ hasText: "已转给 李四" }).or(乙.page.getByText(/待「李四」确认/))).toBeVisible();
 
     // 甲改的是公司，不是负责人，应当自动合并
-    await 甲.page.getByRole("dialog").getByLabel("公司").fill("星辰科技");
+    await 甲.page.getByRole("dialog").getByLabel("公司", { exact: true }).fill("星辰科技");
     await 甲.page.getByRole("dialog").getByRole("button", { name: /保\s*存/ }).click();
     await expect(甲.page.getByRole("button", { name: "已保存" })).toBeVisible(); // 11-15 起存好写在保存键里（SaveButton 对勾 +「已保存」，读屏另有一句同样的话）
 

@@ -223,7 +223,7 @@ test("8. 两个人同时改同一条客户：改不同字段自动合并，改�
   async function 改动都在(page: Page, 期望: Record<string, string>) {
     if (企业版) {
       await 打开编辑框(page);
-      for (const [字段, 值] of Object.entries(期望)) await expect(page.getByRole("dialog").getByLabel(字段)).toHaveValue(值);
+      for (const [字段, 值] of Object.entries(期望)) await expect(page.getByRole("dialog").getByLabel(字段, { exact: true })).toHaveValue(值);
       await page.keyboard.press("Escape");
       return;
     }

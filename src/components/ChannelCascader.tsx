@@ -1,5 +1,6 @@
 "use client";
 /** ChannelPicker 的级联框本体（点到渠道选择才取）；渠道树和取值规矩都在 ChannelPicker.tsx */
+import { useEffect, useRef } from "react";
 import { Cascader } from "antd";
 import { 渠道显示名 } from "@/lib/enterprise/channel-main-core";
 import { 选中的渠道, type 可选渠道, type 节点 } from "./ChannelPicker";
@@ -17,8 +18,15 @@ export default function ChannelCascader({ 树, 当前, 常用们, 开, set开, s
   onChange?: (id: string | null) => void;
   "aria-label"?: string;
 }) {
+  // 就地改点笔时框还没取到，光标先落在格子上；框来了接过来，点笔后直接打字照旧能搜。触屏不接（不弹键盘，同 ProjectInlineField），别处不抢光标
+  const 框 = useRef<React.ComponentRef<typeof Cascader>>(null);
+  useEffect(() => {
+    const 格 = (框.current as { nativeElement?: HTMLElement } | null)?.nativeElement?.closest(".proj-inline-edit");
+    if (格 && 格 === document.activeElement && !window.matchMedia("(pointer: coarse)").matches) 框.current?.focus();
+  }, []);
   return (
     <Cascader<节点>
+      ref={框}
       aria-label={ariaLabel}
       style={style}
       options={树}

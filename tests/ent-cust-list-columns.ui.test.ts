@@ -1494,14 +1494,17 @@ for (const 藏 of [["-customerNo"], ["-customerNo", "-lastFollowAt"]]) for (cons
       await 等排版定(page);
       const 量 = await page.evaluate((键) => {
         const 格们 = [...document.querySelectorAll<HTMLElement>(`.ant-table-content :is(th, td).dl-col-${键}`)];
-        return { 头: [...document.querySelectorAll(".ant-table-content thead th")].map((t) => /dl-col-(\S+)/.exec(t.className)?.[1]).filter(Boolean), 差: 格们.map((c) => {
+        const 表 = document.querySelector(".ant-table-content") as HTMLElement;
+        return { 横滚: 表.scrollWidth - 表.clientWidth, 头: [...document.querySelectorAll(".ant-table-content thead th")].map((t) => /dl-col-(\S+)/.exec(t.className)?.[1]).filter(Boolean), 差: 格们.map((c) => {
           const 格右 = c.getBoundingClientRect().right, 钮 = [...c.querySelectorAll("button")].map((b) => b.getBoundingClientRect().right - 格右);
           const 截 = [c, ...c.querySelectorAll<HTMLElement>("*")].some((e) => getComputedStyle(e).display !== "inline" && !e.closest(".sr-only, svg, button") && e.scrollWidth > e.clientWidth + 1);
           return { 钮: Math.round(Math.max(-99, ...钮)), 截, 宽: Math.round(c.getBoundingClientRect().width), 左: getComputedStyle(c).paddingLeft, 文: c.innerText };
         }) };
       }, 藏.length > 1 ? "action" : "lastFollowAt");
       console.log("T-0909 藏", w, 公海, 藏.length, JSON.stringify(量.差.slice(0, 2)));
-      expect(量.头[1]).toBe(藏.length > 1 ? "action" : "lastFollowAt");
+      // 1280 藏了两列后全放得下（级别列最窄 68）：不用挪，操作照旧钉在右边，不许横滚
+      if (藏.length > 1 && w === 1280) { expect(量.头[1]).toBe("phone"); expect(量.头.at(-1)).toBe("action"); expect(量.横滚).toBeLessThanOrEqual(1); }
+      else expect(量.头[1]).toBe(藏.length > 1 ? "action" : "lastFollowAt");
       expect(量.差.filter((x) => x.钮 > 0 || (藏.length === 1 && x.截))).toEqual([]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
