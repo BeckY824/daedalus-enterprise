@@ -619,8 +619,7 @@ export default function DataList<T extends { id: string }>({
     const 余 = (c: (typeof 显示的列0)[number]) => (typeof c.最小宽 === "number" && typeof c.width === "number" ? Math.max(0, c.width - c.最小宽) : 0);
     const 总余 = 在的.reduce((a, c) => a + 余(c), 0);
     if (总余 <= 0) return 列们;
-    const 比 = Math.min(1, 缺 / 总余);
-    // 收到底也放不下（要横滚）时，补宽列不收：收了就把补给它的宽吃掉，表头字又压到钉住列底下（C-新6）
+    const 比 = Math.min(1, 缺 / 总余); // 收到底也放不下（要横滚）时补宽列不收：收了就把补给它的宽吃掉，表头字又压到钉住列底下（C-新6）
     return 列们.map((c) => (!收的(c) && 余(c) > 0 && !(缺 > 总余 && 列键(c) === 补宽列) ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
   }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 收窄, 批量, 并, 屏, 收档, 补宽列]);
   /*

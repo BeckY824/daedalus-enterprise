@@ -10,6 +10,8 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
+/** 固定时钟：从纪元起算的某一天，北京中午（页面里的 Date 也定在这一刻） */
+const 此刻 = 12_000 * 86_400_000 + 4 * 3_600_000;
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "review-details", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
@@ -31,7 +33,7 @@ beforeAll(async () => {
     import BoardTopics from '@/app/(app)/overview/BoardTopics';
     import BoardTodos from '@/app/(app)/overview/BoardTodos';
     import ProjectFunnel from '@/app/(app)/overview/ProjectFunnel';
-    const 天前=(n)=>new Date(Date.now()-n*86400000).toISOString();
+    const 天前=(n)=>new Date(${此刻}-n*86400000).toISOString();
     const 沟通=[{id:'f1',时间:天前(3),projectId:'p1',项目:'项目一',节点:'潜客培育',客户:'某某',方式:'线下拜访',标题:'回访',内容:'回访',负责人:'记录人',发起:null,编号:null,附件:0}];
     const 主题=[{id:'t1',时间:天前(3),projectId:'p1',项目:'项目一',节点:'潜客培育',状态:'待回复',标题:'想请教',发起人:'小王',身份:'销售',回复数:0}];
     const 空看板={计数:{overdue:0,today:0,week:0,all:1},列:{overdue:{总数:0,行:[]},today:{总数:0,行:[]},later:{总数:0,行:[]}}};
@@ -48,7 +50,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 async function 开(k: string, width = 1366): Promise<Page> {
-  const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width, height: 900 } }); await page.clock.setFixedTime(此刻); page.setDefaultTimeout(5000);
   await page.route("http://rv.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='padding:0 24px'></div>" }));
   await page.goto("http://rv.test/overview");
   await page.addStyleTag({ content: 读全局样式() });
