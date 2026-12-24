@@ -15,7 +15,7 @@ beforeAll(async () => {
     import HolidayCard from '@/app/(app)/settings/HolidayCard';
     import EntDictSection, {AssignUseSection} from '@/app/(app)/settings/EntDictSection';
     import {字典种类们,字典定义} from '@/lib/enterprise/dict-kinds';
-    window.__act=(n)=>n==='读公司自定日'?{ok:true,列表:[],最近:[],缺表年:[],能改:true}:n.startsWith('读')||n.includes('概况')?{ok:false,error:'不测'}:{ok:true};
+    window.__act=(n)=>n==='读线部门设置'?null:n==='读公司自定日'?{ok:true,列表:[],最近:[],缺表年:[],能改:true}:n.startsWith('读')||n.includes('概况')?{ok:false,error:'不测'}:{ok:true};
     const 各类=Object.fromEntries(字典种类们.map(k=>[k,字典定义[k].默认.map((name,i)=>({id:'dict-'+k+'-'+i,name,active:!(k==='assign'&&i===2),用的人:0}))]));
     const 选项块={各类,谁能用配置:{},挡:null};
     window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><div className="set"><div/><div className="set-body"><div className="set-sec">{x.页==='dicts'
