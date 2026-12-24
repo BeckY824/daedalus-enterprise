@@ -44,7 +44,7 @@ async function 判无效(原文 = 句, 写的人 = 销售) {
   const c = await raw.customer.create({ data: { name: `编造展具${++序}号店`, phone: "", salesOwnerId: 写的人.id } });
   const p = await raw.project.create({ data: { name: `编造项目${序}`, customerId: c.id, ownerId: 写的人.id, creatorId: 写的人.id } });
   await raw.entLeadVerify.create({ data: { projectId: p.id, invalidReason: 原文 } });
-  const id = await raw.$transaction((tx) => 记原因待归(tx as never, { 来源: "判无效", sourceId: p.id, 原文, writerId: 写的人.id }));
+  const id = await raw.$transaction((tx) => 记原因待归(tx as never, { 来源: "判无效", sourceId: p.id, 原文, authorId: 写的人.id }));
   return { id, p: p.id };
 }
 const 行 = (id: string) => raw.entReasonClass.findUniqueOrThrow({ where: { id } });
@@ -153,7 +153,7 @@ describe("归类和补跑（用例 16、17）", () => {
     await 归原因(null, { 现在: T0, 判官: async (文) => {
       问过.push(文);
       if (文 === 句) expect(await 改原因类别({ 来源: "判无效", sourceId: a.p, hash: (await 行(a.id)).hash }, "客户终止")).toEqual({ ok: true });
-      else if (文.startsWith("另外")) await raw.$transaction((tx) => 记原因待归(tx as never, { 来源: "判无效", sourceId: b.p, 原文: "另外写的一句完全不同的原因", writerId: 销售.id }));
+      else if (文.startsWith("另外")) await raw.$transaction((tx) => 记原因待归(tx as never, { 来源: "判无效", sourceId: b.p, 原文: "另外写的一句完全不同的原因", authorId: 销售.id }));
       else await raw.entLeadVerify.update({ where: { projectId: c.p }, data: { invalidReason: null } });
       return "其他";
     } });
