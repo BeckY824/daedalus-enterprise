@@ -30,7 +30,7 @@ let 序号 = 0;
 /** 固定时钟（毫秒），回避按北京自然日、冷却按满 90×24 小时，都从它往前推 */
 const 现在 = 1_800_000_000_000;
 const 一天 = 86_400_000;
-const 公海项目 = async (放的人: 人, 几天前 = 0) => {
+const 公海项目 = async (放的人: 人, 几天前 = 1) => {
   序号 += 1;
   const c = await prisma.customer.create({ data: { name: `客户${序号}`, phone: `138${String(序号).padStart(8, "0")}`, salesOwnerId: 销售.id } });
   const at = new Date(Date.now() - 几天前 * 一天);
@@ -38,7 +38,7 @@ const 公海项目 = async (放的人: 人, 几天前 = 0) => {
   await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 放的人.id, at, kind: "pool-release", fromOwnerId: 放的人.id, toPhase: p.phase, toNode: p.node } });
   return p;
 };
-const 公海客户 = async (放的人: 人, 几天前 = 0) => {
+const 公海客户 = async (放的人: 人, 几天前 = 1) => {
   序号 += 1;
   const c = await prisma.customer.create({ data: { name: `公海客户${序号}`, phone: `139${String(序号).padStart(8, "0")}`, salesOwnerId: await 无负责人占位Id(prisma), poolPrevOwnerId: 放的人.id } });
   const at = new Date(Date.now() - 几天前 * 一天);
