@@ -11,13 +11,13 @@ export const 财务板块键 = "finance-board";
  */
 export const 财务板块开着 = (): boolean => 结算开着() && 新功能开着(财务板块键);
 
-type 设置库 = { setting: { findMany(a: { where: { key: { in: string[] } }; select: { key: true; value: true } }): PromiseLike<{ key: string; value: string }[]> } };
+type 设置库 = { setting: { findMany(a: { where: { OR: { key: string }[] }; select: { key: true; value: true } }): PromiseLike<{ key: string; value: string }[]> } };
 /**
  * 同 财务板块开着，直接读库、不走进程缓存（缓存最多旧 3 秒，进程刚起时是空的）。只给「认岗位账号」用：那一刻认不出就等于放他看公海。
  * db 由调用方给：数据范围层里要用不带限定的那个，不然算范围又等自己
  */
 export async function 财务板块库里开着(db: 设置库): Promise<boolean> {
-  const 行 = await db.setting.findMany({ where: { key: { in: [能力键前缀 + "finance-mgmt", 能力键前缀 + 财务板块键] } }, select: { key: true, value: true } });
+  const 行 = await db.setting.findMany({ where: { OR: [{ key: 能力键前缀 + "finance-mgmt" }, { key: 能力键前缀 + 财务板块键 }] }, select: { key: true, value: true } });
   const 值 = (k: string) => { const r = 行.find((x) => x.key === 能力键前缀 + k); return r && 解析能力值(r.value); };
   return 能力有效("finance-mgmt", 值("finance-mgmt"), true) && 能力有效(财务板块键, 值(财务板块键), true);
 }
