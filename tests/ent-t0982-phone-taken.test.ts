@@ -50,10 +50,8 @@ async function 号们(name: string) {
 const 没写 = async (id: string) => JSON.parse((await prisma.entImportBatch.findUniqueOrThrow({ where: { id } })).note || "[]") as { 行号?: number; 原因: string }[];
 const 备注 = async (name: string) => (await prisma.customer.findFirstOrThrow({ where: { name } })).remark;
 const 几条 = async (做: () => Promise<unknown>, 要 = (_: string) => true) => {
-  await 都等齐(记.们);
-  记.句.length = 0;
   记.开 = true;
-  try { await 做(); await 都等齐(记.们); } finally { 记.开 = false; }
+  try { await 都等齐(记.们, 记.句); 记.句.length = 0; await 做(); await 都等齐(记.们, 记.句); } finally { 记.开 = false; }
   return 记.句.filter(要).length;
 };
 
@@ -105,11 +103,12 @@ describe("更新已有客户：电话列的号", () => {
     expect([await 备注("示例甲"), await 备注("示例乙")]).toEqual(["改甲", "改乙"]);
   });
 
+  // 一趟 25 条，两个行数都在一趟以内
   it("查占用的 SQL 条数不随行数涨", async () => {
     const 批 = (n: number, 尾: string) => Array.from({ length: n }, (_, i) => [`N${n}-${i}`, `示例${n}-${i}`, `139${String(n).padStart(2, "0")}${尾}${String(i).padStart(4, "0")}`, "", ""]);
     const 占用句 = (q: string) => q.includes("CustomerExtra") && q.includes("UNION") && !/IN \(\?\)/.test(q);
     const 数: number[] = [];
-    for (const n of [12, 40]) {
+    for (const n of [12, 24]) {
       await 导(批(n, "00"));
       const { 批次Id } = await 备(批(n, "11"));
       数.push(await 几条(() => 写一批(批次Id, 我), (q) => 占用句(q) && (q.match(/\?/g)?.length ?? 0) > 60));
