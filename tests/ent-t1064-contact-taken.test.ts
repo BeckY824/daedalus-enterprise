@@ -40,6 +40,9 @@ const 编辑 = (extra: Record<string, string>) => saveCustomer({
   salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra,
 } as Parameters<typeof saveCustomer>[0]);
 
+/** 成了回空串，没成回那句话（红了看得见是哪句） */
+const 结 = async (p: Promise<{ ok: boolean; error?: string }>) => { const r = await p; return r.ok ? "" : r.error; };
+
 const 别家号 = [["wechat", "微信", "TEST_OTHER01"], ["email", "邮箱", "Other@example.com"], ["whatsapp", "WhatsApp", "+86 138 0000 2222"]] as const;
 
 describe.each([
@@ -54,7 +57,7 @@ describe.each([
   it("别家联系人身上的号也算；没人占的照改", async () => {
     await raw.contact.create({ data: { name: "联系人乙", customerId: 对方, wechat: "test_contact01" } });
     expect(await 改("wechat", "test_contact01")).toMatchObject({ ok: false });
-    expect(await 改("wechat", "test_free01")).toMatchObject({ ok: true });
+    expect(await 结(改("wechat", "test_free01"))).toBe("");
     expect((await 档()).wechat).toBe("test_free01");
   });
   it("撞公海客户：说公海那句，不露客户名和负责人", async () => {
@@ -70,9 +73,9 @@ describe("老号不挡", () => {
     await raw.customerExtra.update({ where: { customerId: 对方 }, data: 原档 });
   });
   it("没动过的重号不挡；只改格式不挡", async () => {
-    expect(await 编辑({ ...原档 })).toMatchObject({ ok: true });
-    expect(await 编辑({ wechat: "TEST_MINE01", email: "Mine@example.com", whatsapp: "138 0000 1111" })).toMatchObject({ ok: true });
-    expect(await patchCustomer(自己, "wechat", "test_mine01")).toMatchObject({ ok: true });
-    expect(await patchCustomer(自己, "whatsapp", "+86 138-0000-1111")).toMatchObject({ ok: true });
+    expect(await 结(编辑({ ...原档 }))).toBe("");
+    expect(await 结(编辑({ wechat: "TEST_MINE01", email: "Mine@example.com", whatsapp: "138 0000 1111" }))).toBe("");
+    expect(await 结(patchCustomer(自己, "wechat", "test_mine01"))).toBe("");
+    expect(await 结(patchCustomer(自己, "whatsapp", "+86 138-0000-1111"))).toBe("");
   });
 });
