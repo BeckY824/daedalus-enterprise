@@ -14,7 +14,7 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 发起变更, 撤回变更, 审变更, 传签好件, 没开话, 已有在走话, 不能审自己话, 不能审话, 被抢话, 没签完话 } from "@/lib/project/finance-board/contract-change-db";
+import { 发起变更, 撤回变更, 审变更, 传签好件, 先撤结算话, 丢单话, 没开话, 已有在走话, 不能审自己话, 不能审话, 被抢话, 没签完话 } from "@/lib/project/finance-board/contract-change-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 旁人: 人, 项目id = "";
@@ -91,5 +91,60 @@ describe("改合同", () => {
     await prisma.entProjectContract.deleteMany({ where: { projectId: 项目id } });
     成(await 发起(销售, 150));
     expect(await 现额()).toEqual([100]);
+  });
+  it("系统管理员代审财务发起的；补充协议生效多一行；生效时清掉点收齐", async () => {
+    const 管 = await 造人("adm", "SALES", "director"); 忘掉企业版范围();
+    await prisma.entProjectFinance.create({ data: { projectId: 项目id, actualSettledById: 财务.id, actualSettledAt: new Date(0), actualSettledNote: "收齐" } });
+    const r = 成(await 以(财务, () => 发起变更(财务, 项目id, { kind: "补充协议", amount: 30, currency: "CNY", reason: "加配件" })));
+    成(await 以(管, () => 审变更(管, r.id, { 同意: true, 看到的: "待审" })));
+    expect((await prisma.entProjectFinance.findUniqueOrThrow({ where: { projectId: 项目id } })).actualSettledAt).not.toBeNull();
+    成(await 以(销售, () => 传签好件(销售, r.id, { amount: 30, currency: "CNY", 文件: 件 })));
+    expect((await 现额()).sort()).toEqual([100, 30].sort());
+    expect(await prisma.entProjectFinance.findUniqueOrThrow({ where: { projectId: 项目id } })).toMatchObject({ actualSettledById: null, actualSettledAt: null, actualSettledNote: null });
+  });
+  it("作废生效：合同行作废，已收的提示退款", async () => {
+    await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(0), currency: "CNY", amount: 40, confirmedAt: new Date(0), confirmedById: 财务.id } });
+    const r = 成(await 以(销售, () => 发起变更(销售, 项目id, { kind: "作废", contractId: 合同id, reason: "客户取消" })));
+    成(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" })));
+    const 出 = 成(await 以(销售, () => 传签好件(销售, r.id, { 文件: 件 })));
+    expect(出.status).toBe("已生效");
+    expect(await 现额()).toEqual([]);
+    expect((出 as { 提示?: string[] }).提示?.join()).toContain("退款");
+  });
+  it("改少了：提示退款、作废重开、提成差额；提成不动", async () => {
+    await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(0), currency: "CNY", amount: 80, confirmedAt: new Date(0), confirmedById: 财务.id } });
+    await prisma.entProjectInvoice.create({ data: { projectId: 项目id, amount: 90, currency: "CNY" } });
+    await prisma.entCommission.create({ data: { projectId: 项目id, fixedAt: new Date(0), fixedTotal: 5 } });
+    const r = 成(await 改(销售, 60)) as { id: string; 提示?: string[] };
+    成(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" })));
+    const 出 = 成(await 以(销售, () => 传签好件(销售, r.id, { amount: 60, currency: "CNY", 文件: 件 }))) as { 提示?: string[] };
+    for (const 话 of [r.提示, 出.提示]) {
+      expect(话).toHaveLength(3);
+      expect(话![0]).toContain("20"); expect(话![0]).toContain("退款");
+      expect(话![1]).toContain("30"); expect(话![1]).toContain("作废重开");
+      expect(话![2]).toContain("40"); expect(话![2]).toContain("提成");
+    }
+    expect((await prisma.entCommission.findUniqueOrThrow({ where: { projectId: 项目id } })).fixedTotal).toBe(5);
+  });
+  it("丢单以后审不了、传不了签好件；进回收站的不能审", async () => {
+    const r = 成(await 改(销售, 120));
+    const 设 = (data: object) => prisma.project.update({ where: { id: 项目id }, data });
+    await 设({ result: "丢单" });
+    expect(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" }))).toEqual({ ok: false, error: 丢单话 });
+    await 设({ result: null });
+    成(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" })));
+    await 设({ result: "丢单" });
+    expect(await 以(销售, () => 传签好件(销售, r.id, { amount: 120, currency: "CNY", 文件: 件 }))).toEqual({ ok: false, error: 丢单话 });
+    await 设({ result: null, deletedAt: new Date(0) });
+    expect((await 以(财务, () => 审变更(财务, r.id, { 同意: false, 原因: "不做了", 看到的: "已同意" }))).ok).toBe(false);
+    expect(await 现额()).toEqual([100]);
+  });
+  it("结算已确认：发起、传签好件都要先撤结算", async () => {
+    const r = 成(await 改(销售, 120));
+    成(await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" })));
+    await prisma.project.update({ where: { id: 项目id }, data: { settleStatus: "已确认" } });
+    expect(await 以(销售, () => 传签好件(销售, r.id, { amount: 120, currency: "CNY", 文件: 件 }))).toEqual({ ok: false, error: 先撤结算话 });
+    await prisma.entContractChange.deleteMany({});
+    expect(await 改(销售, 130)).toEqual({ ok: false, error: 先撤结算话 });
   });
 });
