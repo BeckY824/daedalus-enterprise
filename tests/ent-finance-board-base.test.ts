@@ -105,6 +105,7 @@ describe("总开关", () => {
 
 describe("名单和写入放行", () => {
   it("财务没设过 = 写死的两位；存过按存的；至少留一位；只有系统管理员能改", async () => {
+    await prisma.user.update({ where: { id: 只读.id }, data: { title: "财务" } }); // 财务名单只收财务身份的人
     await 开(true, true);
     let org = await 读组织();
     expect((await 读指定人原文()).财务).toEqual([...开票列表财务]);
