@@ -4971,6 +4971,19 @@ it("「N 份合同」只数生效的，和合同区标题对得上；作废的�
   } finally { await page.close(); }
 });
 
+it("合同全作废：金额卡和编辑框写法一致（T-1113）", async () => {
+  const { page, errors } = await open(true, 390);
+  try {
+    const 条 = { id: "a", contractNo: "a", kind: "主合同", amount: 1000, currency: "CNY", status: "作废", createdAt: "" };
+    await 盖(page, { 成交钱: { contractAmount: 0, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null }, 合同卡: { projectId: "p1", 合同们: [条], 合计: [], 能写: false, 结算已确认: false, 项目格: { 数: 0, 币: "CNY" } } });
+    const 展开 = page.getByRole("button", { name: /展开/ });
+    if (!(await page.getByTestId("contract-cell-jump").count()) && (await 展开.count())) await 展开.first().click();
+    expect(await page.getByTestId("contract-cell-jump").first().innerText()).toBe("这个项目的合同都作废了");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("登录失效时弹窗提交：丢单框写明先复制写好的字、给复制钮，字还在（T-1076）", async () => {
   const { page, errors } = await open(true, 390);
   try {

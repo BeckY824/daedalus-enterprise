@@ -32,6 +32,8 @@ import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
 import { 滚到并闪 } from "@/lib/flash";
+import 失效复制钮 from "@/components/LoginExpiredCopy";
+import { 失效带字话, 失效话 } from "@/lib/login-expired";
 
 const 去处按钮: Record<窗外去处, string> = { 沟通: "新增沟通", 附件: "去项目附件", 回款: "去回款", 线索验证: "打开线索验证", 客户: "去客户页" };
 const 灰字: CSSProperties = { color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)", overflowWrap: "anywhere" };
@@ -308,7 +310,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     }
     if (框没了.current && 想 === "推") 报没推.current?.(点时在.current, 失败几项 ? `${失败几项} 项没存上，没推进；填的还在，点「完成节点」接着填` : undefined);
     else if (接着 === "推") 刷完要.current = true;
-    开始刷新(async () => { if (刷新) await 刷新(); else router.refresh(); });
+    // 登录失效时不刷新：一刷就跳去登录页，格里的字就丢了（T-1113）
+    if (!Object.values(果.失败).some((x) => x === 失效带字话 || x === 失效话)) 开始刷新(async () => { if (刷新) await 刷新(); else router.refresh(); });
   };
 
   /** 下拉、文本、数字、日期…和项目卡 / 编辑项目框里同一套控件 */
@@ -436,7 +439,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
                 {项 === "底价" && 类.类 === "填" && !存上了 && (底价填时的币(值(项), 环.底价币)
                   ? <div><Button size="small" disabled={占着} onClick={() => 改(项, { 数: (值(项) as 钱格值).数, 币: 底价币 })}>{`按 ${底价币} 确认`}</Button></div>
                   : <div style={灰字}>{`按 ${底价币} 记`}</div>)}
-                {失败[k] && <div className="proj-inline-err" role="alert">{失败[k]}</div>}
+                {失败[k] && <div className="proj-inline-err" role="alert">{失败[k]}<失效复制钮 话={失败[k]!} /></div>}
               </li>
             );
           })}

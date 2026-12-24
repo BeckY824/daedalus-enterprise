@@ -11,7 +11,7 @@ const plugin: Plugin = { name: "fill-required-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}});");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
-    const 记=(名,项,改)=>{(window.__存||=[]).push([名,改]);const 错=(window.__错||{})[项];if(错)return{ok:false,error:错};return{ok:true,...(window.__自动推到?{自动推到:window.__自动推到}:{})}};
+    const 记=(名,项,改)=>{(window.__存||=[]).push([名,改]);if(window.__抛)throw new Error('unexpected response');const 错=(window.__错||{})[项];if(错)return{ok:false,error:错};return{ok:true,...(window.__自动推到?{自动推到:window.__自动推到}:{})}};
     export const 编辑项目=async(id,改)=>记('项目',Object.keys(改)[0],改),改项目画像Action=async(id,改)=>记('画像',Object.keys(改)[0],改),勾项目交付=async(id,项)=>记('交付',项,项),补填项目底价=async(id,数,币,看到的)=>{(window.__底价币||=[]).push(币);(window.__底价看到的||=[]).push(看到的??null);return 记('底价','底价',数)};`));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -404,6 +404,20 @@ describe("完成节点框：一窗填完", () => {
     await page.locator("#关了").waitFor();
     expect(await 窗口变量(page, "__存")).toEqual([["项目", { amount: 999, currency: "USD" }]]);
     expect(await 窗口变量(page, "__推")).toBe(1);
+    await page.close();
+  }, 60_000);
+
+  it("登录失效：写明先复制写好的字、给复制钮，不刷新页面、格里的字不丢（T-1113）", async () => {
+    const { page } = await 开({ 还差: ["需求描述"] });
+    await page.route("**/api/page-version**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+    await page.evaluate(() => { const w = window as unknown as Record<string, unknown>; w.__抛 = true; w.__刷新后还差 = []; });
+    const 格 = page.getByRole("textbox", { name: "需求描述" });
+    await 格.fill("要两套滑梯");
+    await 主按钮(page).click();
+    await expect.poll(() => page.locator('[data-required="需求描述"]').getByRole("alert").innerText()).toContain("登录已失效，先复制写好的字，再重新登录");
+    expect(await page.getByTestId("login-expired-copy").count()).toBe(1);
+    expect(await 格.inputValue()).toBe("要两套滑梯");
+    expect(await 窗口变量(page, "__推")).toBeUndefined();
     await page.close();
   }, 60_000);
 
