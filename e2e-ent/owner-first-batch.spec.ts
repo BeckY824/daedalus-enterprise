@@ -474,8 +474,10 @@ test("A5 批量自动分配同客户多线索：结果行写已随客户，归�
     expect(主人.size).toBe(1);
     const A = [...主人][0];
     expect((await db.customer.findUniqueOrThrow({ where: { id: 客户 } })).salesOwnerId).toBe(A);
-    expect(await db.entLeadAssign.count({ where: { projectId: { in: ids } } })).toBe(1);
-    expect(await db.entLeadAssign.count({ where: { projectId: 另一条 } })).toBe(1);
+    // 三条各有一行分配记录，占名额的只有一行：名额按客户算一份（T-0837、P-转-29）
+    expect(await db.entLeadAssign.count({ where: { projectId: { in: ids } } })).toBe(3);
+    expect(await db.entLeadAssign.count({ where: { projectId: { in: ids }, counted: true } })).toBe(1);
+    expect(await db.entLeadAssign.count({ where: { projectId: 另一条, counted: true } })).toBe(1);
     await page.setViewportSize({ width: 1280, height: 800 });
   }
 });

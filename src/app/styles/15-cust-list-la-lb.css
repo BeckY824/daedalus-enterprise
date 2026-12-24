@@ -477,9 +477,11 @@
 .due-head.open > span.due-head-plan { max-width: none; }
 /* 「我待跟的」后面的个数晚一步到：先按三位数留好位置，补上时页签不挪 */
 .due-count { display: inline-block; min-width: 3ch; text-align: left; font-variant-numeric: tabular-nums; }
-/* 手机宽：多了「只看星标」后「更多筛选」被挤到单独一排，表格首屏少一截；星标只留图标、摆到搜索框右边空着的那块，筛选行回到三排 */
+/* 手机宽：多了「只看星标」后「更多筛选」被挤到单独一排，表格首屏少一截；星标只留图标、和搜索框 / 重置 / 存为常用同一排，搜索框让一点 */
 @media (max-width: 767px) {
   :root:root .list-bar .cust-star-only > span:not(.ant-btn-icon) { display: none; }
-  :root:root .list-bar .ant-space:has(.cust-star-only) > .ant-space-item:first-child { order: -2; }
-  :root:root .list-bar .ant-space > .ant-space-item:has(> .cust-star-only) { order: -1; }
+  :root:root .cu-morph-wrap .list-bar > .ant-space > .ant-space-item:has(> .cust-star-only) { order: 1; flex: none; }
+  :root:root .cu-morph-wrap .list-bar > .ant-space:has(.cust-star-only) > .ant-space-item:has(> .ant-input-affix-wrapper) { flex-basis: 140px; }
 }
+/* 1440 起：多了「只看星标」，点进搜索框少展开一点，不把后面的挤下去 */
+@media (min-width: 1440px) { :root:root .list-bar:has(.cust-star-only) .ant-input-affix-wrapper.fp-search:focus-within { width: 244px; } }
