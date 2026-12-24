@@ -6,11 +6,11 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import Drawer from "@/components/LazyDrawer";
+import { Drawer } from "antd";
 import { useNarrow } from "@/lib/roster";
 
 /** 本人待办点开才取（首页首屏用不着） */
-const TodoList = dynamic(() => import("./TodoList"), { ssr: false, loading: () => <p className="muted" style={{ padding: "0 16px" }}>正在读取…</p> });
+const TodoList = dynamic(() => import("./TodoList"), { ssr: false, loading: () => <p className="notice-empty muted">正在读取…</p> });
 
 export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户 }: { children?: ReactNode; 待办数?: number; 到期?: { 逾期: number; 今天: number }; 相关客户?: () => string[] }) {
   const [层, set层] = useState<HTMLDivElement | null>(null);
