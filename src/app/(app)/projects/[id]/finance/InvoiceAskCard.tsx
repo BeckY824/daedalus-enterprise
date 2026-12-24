@@ -8,6 +8,7 @@ import { 币种选项, 金额 } from "@/lib/currency";
 import { 开票意向们 } from "@/lib/project/finance-board/states";
 import type { 开票卡数据 } from "@/lib/project/finance-board/invoice-ask-db";
 import { 存开票意向Action, 提开票申请Action, 撤回开票申请Action } from "./invoice-ask-actions";
+import "./finance.css";
 
 type 草稿 = { title: string; taxNo: string; billingInfo: string; invoiceKind: string; taxRate: number | null; amount: number | null; currency: string; note: string; payerName: string };
 
@@ -46,14 +47,14 @@ export default function InvoiceAskCard({ projectId, 数据 }: { projectId: strin
       ))}
       {数据.能提 && !草 && <div><Button onClick={开表}>申请开票</Button></div>}
       {数据.能提 && 草 && (
-        <div style={{ display: "grid", gap: 8, marginTop: 8 }} data-testid="invoice-ask-form">
+        <div className="fin-ask-form" data-testid="invoice-ask-form">
           <AutoComplete aria-label="开票抬头" placeholder="开票抬头（必填）" value={草.title} options={数据.抬头们.map((x) => ({ value: x.name }))} onChange={选抬头} />
           <Input aria-label="税号" placeholder={草.invoiceKind === "专票" ? "税号（必填）" : "税号"} value={草.taxNo} onChange={(e) => 改({ taxNo: e.target.value })} />
           <Input aria-label="开票资料" placeholder="地址电话、开户行和账号" value={草.billingInfo} onChange={(e) => 改({ billingInfo: e.target.value })} />
           <Segmented aria-label="票种" options={["普票", "专票"]} value={草.invoiceKind} onChange={(v) => 改({ invoiceKind: String(v) })} />
           <InputNumber aria-label="税点" placeholder="税点" addonAfter="%" min={0} max={99} value={草.taxRate} onChange={(v) => 改({ taxRate: typeof v === "number" ? v : null })} />
           <Select aria-label="币种" showSearch value={草.currency} options={币种选项()} onChange={(v: string) => 改({ currency: v })} />
-          <InputNumber aria-label="开票金额" placeholder="开票金额（必填）" min={0.01} precision={2} style={{ width: "100%" }} value={草.amount} onChange={(v) => 改({ amount: typeof v === "number" ? v : null })} />
+          <InputNumber aria-label="开票金额" placeholder="开票金额（必填）" min={0.01} precision={2} className="fin-wide" value={草.amount} onChange={(v) => 改({ amount: typeof v === "number" ? v : null })} />
           <AutoComplete aria-label="第三方付款方" placeholder="第三方付款方（别人代付才填）" value={草.payerName} options={数据.付款方们.map((x) => ({ value: x }))} onChange={(v: string) => 改({ payerName: v })} />
           <Input.TextArea aria-label="备注" placeholder="备注" autoSize value={草.note} onChange={(e) => 改({ note: e.target.value })} />
           <div>
@@ -62,7 +63,7 @@ export default function InvoiceAskCard({ projectId, 数据 }: { projectId: strin
           </div>
         </div>
       )}
-      {错 && <div role="alert" style={{ color: "var(--ant-color-error, #cf1322)" }}>{错}</div>}
+      {错 && <div role="alert" className="fin-err">{错}</div>}
     </Card>
   );
 }

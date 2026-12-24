@@ -28,6 +28,7 @@ import { 超限说明 } from "@/lib/attachment-rules";
 import { 凭证不收说明 } from "@/lib/project/proof-card";
 import { useInvoiceQueue, 取下一张发票, 清发票队 } from "./invoice-handoff";
 import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "./proof-actions";
+import "./finance/finance.css";
 
 export { 发票卡落点 };
 
@@ -101,7 +102,7 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
   return (
     <div className="pi-form" data-testid="invoice-form">
       {识别用 && <OcrBar 识别={识} />}
-      {!!申请们?.length && !值.红 && <Select aria-label="对应开票申请" allowClear placeholder="对应哪张开票申请（可不选）" style={{ gridColumn: "1 / -1" }} value={值.askId} options={申请们.map((a) => ({ value: a.id, label: `${a.title} · ${金额(a.amount, a.currency)}` }))} onChange={(v?: string) => 改(带申请(值, 申请们.find((a) => a.id === v)))} />}
+      {!!申请们?.length && !值.红 && <Select aria-label="对应开票申请" allowClear placeholder="对应哪张开票申请（可不选）" className="fin-row" value={值.askId} options={申请们.map((a) => ({ value: a.id, label: `${a.title} · ${金额(a.amount, a.currency)}` }))} onChange={(v?: string) => 改(带申请(值, 申请们.find((a) => a.id === v)))} />}
       <格子 格="号" 识别={识别用 ? 识 : null} 类="pi-fld-no"><Input className="pi-no-input" addonBefore="发票号码" aria-label="发票号码" placeholder="必填" maxLength={40} value={值.号} onChange={(e) => 改({ ...值, 号: e.target.value })} />{值.币 === "CNY" && /^\d{8}$/.test(值.号.trim()) ? <span className="pi-ocr-tag pi-no-hint" data-testid="invoice-no-soft">{发票号码软提示}</span> : <span className="pi-ocr-tag pi-no-hint" data-testid="invoice-no-hint">{发票号码提示}</span>}</格子>
       {录金额 && <格子 格="数" 识别={识别用 ? 识 : null}><AmountInput aria-label="发票金额" addonBefore="金额" 收负数={红} min={能红 ? undefined : 0.01} max={1e12} precision={2} placeholder="发票金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} /></格子>}
       <格子 格="币" 识别={识别用 ? 识 : null}><Select aria-label="发票币种" showSearch value={值.币} options={币种选项()} onChange={(v: string) => 改({ ...值, 币: v })} /></格子>

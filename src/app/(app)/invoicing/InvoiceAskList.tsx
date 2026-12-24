@@ -8,6 +8,7 @@ import { 金额 } from "@/lib/currency";
 import { fmtDateTime } from "@/lib/utils";
 import type { 待开行 } from "@/lib/project/finance-board/invoice-ask-db";
 import { 退回开票申请Action } from "../projects/[id]/finance/invoice-ask-actions";
+import "../projects/[id]/finance/finance.css";
 
 const 空 = (v: string | null) => v || <span className="muted">—</span>;
 
@@ -58,7 +59,7 @@ export default function InvoiceAskList({ 行 }: { 行: 待开行[] }) {
       <Modal open={!!退} title="退回开票申请" okText="退回" cancelText="取消" confirmLoading={着} okButtonProps={{ disabled: !原因.trim() }} onOk={() => void 退回()} onCancel={关}>
         {退 && <p>{退.客户} · {退.项目}</p>}
         <Input.TextArea aria-label="退回原因" rows={3} maxLength={200} placeholder="退回原因（必填），负责人会看到" value={原因} onChange={(e) => { set原因(e.target.value); set错(null); }} />
-        {错 && <p role="alert" style={{ color: "var(--ant-color-error, #cf1322)" }}>{错}</p>}
+        {错 && <p role="alert" className="fin-err">{错}</p>}
       </Modal>
     </section>
   );

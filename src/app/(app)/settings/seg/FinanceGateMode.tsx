@@ -45,7 +45,7 @@ export default function FinanceGateMode({ ctx, 开着 }: { ctx: OrgCtx; 开着: 
     <>
       <div className="org-rule-say" data-testid="finance-low-price">
         <span>低于建议成交价时：</span>
-        <Radio.Group value={现.低价} disabled={!能改 || 忙("财务低价")} onChange={(e) => void 改低价(e.target.value)}
+        <Radio.Group data-set-id="org.finance_low_price" value={现.低价} disabled={!能改 || 忙("财务低价")} onChange={(e) => void 改低价(e.target.value)}
           options={[{ value: "附同意可继续", label: "写原因、附同意截图可继续" }, { value: "一律不能低于", label: "一律不能低于" }]} aria-label="低于建议成交价时" />
       </div>
       {行们.map((x) => (

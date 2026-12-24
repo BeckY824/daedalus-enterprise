@@ -19,6 +19,7 @@ import { 是老单 } from "./order-age";
 import { 取新老单时刻 } from "./order-age-db";
 import { 按身份写, 看不到项目话 } from "./write";
 import { 阶段触发们, 天数算法们 } from "./states";
+import { 分段写 } from "@/lib/sql-chunk";
 import { 取项目合同金额 } from "../contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 分, 元, 应收of, 冲抵, 款齐of, 阶段调到应收, 拆老单, type 币额, type 阶段, type 到账, type 退款 } from "./money";
@@ -124,7 +125,7 @@ async function 重算冲抵(tx: Tx, projectId: string): Promise<void> {
     新.push(...行.filter((r) => r.分 > 0 && !手的.has(r.paymentId)));
   }
   const 删 = 原.filter((a) => !手.includes(a)).map((a) => a.id);
-  if (删.length) await tx.entPaymentAlloc.deleteMany({ where: { id: { in: 删 }, projectId } });
+  if (删.length) await 分段写(删, (段) => tx.entPaymentAlloc.deleteMany({ where: { id: { in: 段 }, projectId } }));
   for (const r of 新) await tx.entPaymentAlloc.create({ data: { projectId, paymentId: r.paymentId, stageId: r.stageId, amount: 元(r.分) } });
 }
 
@@ -277,7 +278,7 @@ export async function 存付款阶段(me: 阶段操作人, projectId: string, �
     }
     const 留 = new Set(写.flatMap((w) => (w.id ? [w.id] : [])));
     const 去 = 旧.filter((s) => !留.has(s.id)).map((s) => s.id);
-    if (去.length) await tx.entPaymentStage.updateMany({ where: { id: { in: 去 }, projectId: p.id }, data: { voidedAt: 现在, updatedById: me.id } });
+    if (去.length) await 分段写(去, (段) => tx.entPaymentStage.updateMany({ where: { id: { in: 段 }, projectId: p.id }, data: { voidedAt: 现在, updatedById: me.id } }));
     for (const w of 写) {
       if (w.id) await tx.entPaymentStage.updateMany({ where: { id: w.id, projectId: p.id }, data: { ...w.data, ...w.延 } });
       else await tx.entPaymentStage.create({ data: { ...w.data, projectId: p.id, createdById: me.id } });

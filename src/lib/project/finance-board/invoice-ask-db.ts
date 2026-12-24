@@ -12,6 +12,7 @@ import type { 谁 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 财务名单们 } from "../finance-required-db";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 取项目合同金额 } from "../contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "./switch";
@@ -267,10 +268,10 @@ export async function 读待开申请们(me: 谁): Promise<待开行[] | null> {
       include: { project: { select: { name: true, customer: { select: { name: true } } } } },
     });
     const [人们, 已开们] = await Promise.all([
-      prisma.user.findMany({ where: { id: { in: 单们.map((x) => x.byUserId) } }, select: { id: true, name: true } }),
-      prisma.entInvoiceRequest.findMany({ where: { projectId: { in: 单们.map((x) => x.projectId) }, status: "已开", invoiceId: { not: null } }, select: { projectId: true, invoiceId: true } }),
+      分段查(单们.map((x) => x.byUserId), (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })),
+      分段查(单们.map((x) => x.projectId), (段) => prisma.entInvoiceRequest.findMany({ where: { projectId: { in: 段 }, status: "已开", invoiceId: { not: null } }, select: { projectId: true, invoiceId: true } })),
     ]);
-    const 废票 = await prisma.entProjectInvoice.findMany({ where: { id: { in: 已开们.map((x) => x.invoiceId!) }, voidedAt: { not: null } }, select: { id: true, voidedAt: true } });
+    const 废票 = await 分段查(已开们.map((x) => x.invoiceId!), (段) => prisma.entProjectInvoice.findMany({ where: { id: { in: 段 }, voidedAt: { not: null } }, select: { id: true, voidedAt: true } }));
     const 名 = new Map(人们.map((u) => [u.id, u.name]));
     // 这张在途的时候，原来那张票被作废了
     const 撞上 = (单: { projectId: string; createdAt: Date }) =>

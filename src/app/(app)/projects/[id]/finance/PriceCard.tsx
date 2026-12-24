@@ -16,6 +16,7 @@ import { fmtDateTime } from "@/lib/utils";
 import type { 建议价页 } from "@/lib/project/finance-board/price-db";
 import { 超限说明, 每条最多, 收的类型, 是图片 } from "@/lib/attachment-rules";
 import { 存建议价Action } from "./price-actions";
+import "./finance.css";
 
 type 全页 = Extract<建议价页, { 能看: true }>;
 
@@ -151,7 +152,7 @@ export default function PriceCard({ projectId, 数据 }: { projectId: string; �
               {r.图.length > 0 && (
                 <Image.PreviewGroup>
                   <div className="pc-form-row">
-                    {r.图.map((id) => <Image key={id} src={`/api/attachments/${id}`} alt="同意截图" width={64} height={64} style={{ objectFit: "cover" }} />)}
+                    {r.图.map((id) => <Image key={id} src={`/api/attachments/${id}`} alt="同意截图" width={64} height={64} className="fin-proof" />)}
                   </div>
                 </Image.PreviewGroup>
               )}
