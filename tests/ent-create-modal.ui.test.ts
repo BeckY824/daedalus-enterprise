@@ -197,13 +197,14 @@ it("客户名称必填（E-1033，12-08 取代 11-19 选填）：名称空着点
   }
 });
 
-it("客户名框下常驻一行灰字「客户名写单位，不要写联系人姓名」（E-1035）：空着、填了都在，不挡保存；1280 和手机 390 不横向溢出", async () => {
+it("客户名称旁 ⓘ 里是「客户名写单位，不要写联系人姓名」（E-1035；T-1098 起不平铺）：空着、填了都在，不挡保存；1280 和手机 390 不横向溢出", async () => {
   for (const w of [1280, 390]) {
     const page = await 开(w);
     try {
       const 框 = page.getByRole("dialog");
       const 灰字 = 框.locator("[data-ge='客户名'] [data-testid=name-unit-hint]");
-      expect(await 灰字.innerText()).toBe("客户名写单位，不要写联系人姓名");
+      expect(await 灰字.getAttribute("aria-label")).toBe("说明：客户名写单位，不要写联系人姓名");
+      expect(await 框.locator("[data-ge='客户名']").innerText()).not.toContain("客户名写单位");
       await 框.getByLabel("客户名称").fill("华东展具");
       expect(await 灰字.count()).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

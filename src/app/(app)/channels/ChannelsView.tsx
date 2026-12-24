@@ -579,7 +579,7 @@ export default function ChannelsView({
       },
     },
     {
-      title: "渠道属性", key: "attr", dataIndex: "attr", width: 属性列宽, 最小宽: (属性列宽 > 100 ? 120 : 84) - (判开 ? 12 : 0),
+      title: "渠道属性", key: "attr", 默认态按宽收: true, dataIndex: "attr", width: 属性列宽, 最小宽: (属性列宽 > 100 ? 120 : 84) - (判开 ? 12 : 0),
       render: (v: string, r) => (v || !启用着(r) ? (
         <span className="chan-tags">
           {v && <Tag>{v}</Tag>}
@@ -600,7 +600,7 @@ export default function ChannelsView({
     钱列<Row>("累计成交", "订单阶段、不是异常状态的项目金额；按币种分开写，不换汇"),
     { ...钱列<Row>("当前投入", "在渠道详情里录的投入合计"), 默认态按宽收: true },
     {
-      title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", 默认态按宽收: true, width: 100, 最小宽: 92, align: "right",
+      title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 100, 最小宽: 92, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),
       render: (_: unknown, r: Row) => {
         if (无统计(r)) return 无;
@@ -728,7 +728,7 @@ export default function ChannelsView({
     },
     // 主渠道自己的渠道属性（= 获客方式）、负责人（迁移 118）：和按子渠道那张表同名同位——属性紧跟名字、负责人靠后
     {
-      title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", dataIndex: "属性", width: 96, 最小宽: 84, ellipsis: true,
+      title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", 默认态按宽收: true, dataIndex: "属性", width: 96, 最小宽: 84, ellipsis: true,
       render: (v: string | null) => (v ? <Tag className="chan-attr" title={v}>{v}</Tag> : 无),
     },
     { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, 最小宽: 84, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{千分(v)}</span> },
@@ -743,7 +743,7 @@ export default function ChannelsView({
     钱列<主渠道汇总>("累计成交", "各子渠道加起来；按币种分开写，不换汇"),
     { ...钱列<主渠道汇总>("当前投入", "各子渠道录的投入加起来"), 默认态按宽收: true },
     {
-      title: <Tooltip title="合起来的累计成交 ÷ 合起来的当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", 默认态按宽收: true, width: 100, align: "right",
+      title: <Tooltip title="合起来的累计成交 ÷ 合起来的当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 100, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),
       render: (_: unknown, r) => {
         if (无统计(r)) return 无;
@@ -871,7 +871,7 @@ export default function ChannelsView({
           // 横滚停在最左时表头不被钉住的操作列压成半截（C-新6），多出来的宽给「渠道属性」
           补宽列={窄 ? undefined : "属性"}
           替表格={没筛到(主行们.length)}
-          // 开关开着多了两列：1200–1599 宽默认态把「当前投入」「投入产出比」收起（页面级 CSS chan-mid-hide），放得下；关着不传 = 和原来一样
+          // 开关开着多了两列：1200–1599 宽默认态把「渠道属性」「当前投入」收起（页面级 CSS chan-mid-hide），放得下；关着不传 = 和原来一样
           默认态按宽收={判开 ? { 类: "chan-mid-hide", 查询: 收列查询 } : undefined}
           缩列查询={判开 || 窄 ? "(min-width: 768px)" : undefined}
           // 进详情再回来、刷新：第几页、横滚还原（29R 推广）

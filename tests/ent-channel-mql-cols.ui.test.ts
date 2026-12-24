@@ -126,7 +126,8 @@ it("管理员给渠道设了默认列、本人没调过：1280 不按宽收，�
   const 无 = await 打开(1280);
   try {
     expect(await 无.page.locator(".chan-list .dl-dflt").count()).toBe(1);
-    expect(await 无.page.locator(".chan-list th.dl-col-产出比").isVisible()).toBe(false);
+    expect(await 无.page.locator(".chan-list th.dl-col-attr").isVisible()).toBe(false);
+    expect(await 无.page.locator(".chan-list th.dl-col-产出比").isVisible()).toBe(true);
   } finally { await 无.page.close(); }
 });
 

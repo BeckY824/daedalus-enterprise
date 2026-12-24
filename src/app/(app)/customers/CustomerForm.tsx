@@ -35,6 +35,7 @@ import { 客户业务线必填, 建议业务线, 所在地提示, 线下拉选�
 import { useCreateLineLock, useLineLock } from "./use-line-lock";
 import { useSameLineOwner } from "./use-same-line-owner";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
+import { InfoTip } from "@/components/SchemeC";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -609,13 +610,10 @@ function CustomerFormInner({
             {/* 企业版客户是单位：这一格叫「客户全称」，旁边另有一格简称（定稿 P5 第 22 条） */}
             {/* 企业版：新建时客户全称必填（E-1033，12-08）：摆红星、点保存在格子下报红；编辑老空名客户不强制补（11-19 起可留空，列表按抬头显示） */}
             <Form.Item
-              label={企业 ? "客户全称" : `${b.customer}姓名`}
+              label={企业 ? <>客户全称<InfoTip text={客户名写单位话} testid="name-unit-hint" /></> : `${b.customer}姓名`}
               name="name"
               rules={企业 ? (editing && !editing.name?.trim() ? undefined : [requiredText(新建客户名必填话)]) : [requiredText("请输入姓名")]}
-              extra={企业 ? <>
-                <div className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</div>
-                {全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : null}
-              </> : undefined}
+              extra={企业 && 全称灰字 ? <span className="fullname-hint" data-testid="fullname-hint" title={全称灰字}>{全称灰字}</span> : undefined}
             >
               <Input placeholder={企业 ? (editing ? "单位名称" : 名称框提示) : "如：张三"} maxLength={企业 ? 200 : undefined} />
             </Form.Item>
@@ -935,11 +933,10 @@ function CustomerFormInner({
         {企业 && (
           /* 客户来源只记第一次带来的渠道（定稿 P5 第 22 条）：建好之后锁住，服务端 saveCustomer 同一条 */
           <Form.Item
-            label="客户来源"
+            label={来源锁着 ? <>客户来源<InfoTip text={"客户来源记的是第一次带来的渠道，建好之后不改；后来又从别的渠道来的，记在项目上"} /></> : "客户来源"}
             name="channelId"
             dependencies={["touchpoint"]}
             rules={[{ required: 企业来源必填, message: "请选择渠道或渠道触点" }]}
-            extra={来源锁着 ? "客户来源记的是第一次带来的渠道，建好之后不改；后来又从别的渠道来的，记在项目上" : undefined}
           >
             {/* A2-8：一个渠道都没有，不摆空下拉（ChannelPicker 自己写「请系统管理员先添加渠道」）；先选主渠道再选子渠道，也能打字搜全称 */}
             <ChannelPicker aria-label="客户来源" channels={企业渠道们} disabled={来源锁着} placeholder="先选主渠道，再选子渠道" />
@@ -948,9 +945,8 @@ function CustomerFormInner({
         {/* 渠道触点（P-渠道-08）：公司资源 / 客户介绍来的客户主渠道留空、选这里；渠道和触点至少填一个 */}
         {企业 && (
           <Form.Item
-            label="渠道触点"
+            label={<>渠道触点<InfoTip text={触点锁着 ? "渠道触点记的是第一次的来源，建好之后不改" : "公司分配的资源、客户介绍来的客户不选主渠道，在这里标"} /></>}
             name="touchpoint"
-            extra={触点锁着 ? "渠道触点记的是第一次的来源，建好之后不改" : "公司分配的资源、客户介绍来的客户不选主渠道，在这里标"}
           >
             <Select
               aria-label="渠道触点"
@@ -1057,9 +1053,8 @@ function CustomerFormInner({
         {editing && !独自一人(users, editing.channelOwnerId) && (
           <Form.Item
             name="channelOwnerId"
-            label="渠道负责人"
+            label={<>渠道负责人<InfoTip text={"留空则按推荐链自动确定。只改这一位，不影响同渠道的其他人"} /></>}
             style={{ marginBottom: 12 }}
-            extra="留空则按推荐链自动确定。只改这一位，不影响同渠道的其他人"
           >
             <Select allowClear placeholder={editing.channelOwnerName ? `${editing.channelOwnerName}（按推荐链）` : "按推荐链自动确定"} options={渠道负责人选项} />
           </Form.Item>
@@ -1216,10 +1211,9 @@ function QuickChannelModal({
         {/* 一个人用时不问：不传，服务端填成那唯一的人（saveChannel 的 唯一负责人） */}
         {!独自一人(users) && (
           <Form.Item
-            label="渠道负责人"
+            label={<>渠道负责人<InfoTip text={`该渠道带来的${b.customer}及其下游转介绍，渠道负责人都归此人`} /></>}
             name="channelOwnerId"
             rules={[{ required: true, message: "请选择渠道负责人" }]}
-            extra={`该渠道带来的${b.customer}及其下游转介绍，渠道负责人都归此人`}
           >
             <Select placeholder="请选择" options={成员选项(users)} />
           </Form.Item>
