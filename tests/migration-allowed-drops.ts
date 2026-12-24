@@ -66,7 +66,3 @@ export const 许可清理号键的文件 = "20261203200000-phone-key-dot.sql";
 export const 许可删除的索引 = ["Customer_phoneKey_idx", "Contact_phoneKey_idx", "ContactMethod_kind_valueKey_idx", "CustomerExtra_wechatPhoneKey_idx", "CustomerExtra_whatsappPhoneKey_idx"];
 export const 许可删除的触发器 = ["CustomerSearch_ai", "CustomerSearch_ad", "CustomerSearch_au", "CustomerExtraSearch_ai", "CustomerExtraSearch_ad", "CustomerExtraSearch_au"];
 export const 许可清理号键的语句 = new RegExp(`^DROP (?:INDEX IF EXISTS "(?:${许可删除的索引.join("|")})"|TRIGGER IF EXISTS "(?:${许可删除的触发器.join("|")})")$`);
-
-// 第八个例外（T-0553）：老收藏搬进星标表。只许这一句：只往 CustomerStar 插、这人对这位客户已有任何一行就不插（重跑不重、点灭的不回来）
-export const 许可搬星标的文件 = "20261224100000-customer-star.sql";
-export const 许可搬星标的语句 = /^INSERT OR IGNORE INTO "CustomerStar" \("userId", "customerId", "oldRank"\) SELECT substr\(s\."key", 11\), j\.value, j\.key FROM "Setting" s, json_each\(CASE WHEN json_valid\(s\."value"\) THEN s\."value" ELSE '\[\]' END\) j WHERE s\."key" LIKE 'favorites:%' AND j\.type = 'text' AND EXISTS \(SELECT 1 FROM "Customer" c WHERE c\."id" = j\.value\) AND NOT EXISTS \(SELECT 1 FROM "CustomerStar" x WHERE x\."userId" = substr\(s\."key", 11\) AND x\."customerId" = j\.value\)$/;

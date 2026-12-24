@@ -10,7 +10,7 @@ import { 视图收藏话, 视图失效话 } from "@/lib/enterprise/view-as-words
 
 /** 切换视图时不让改收藏的那一句；票失效了提示刷新 */
 const 收藏拒话 = async () => ((await 视图票失效()) ? 视图失效话 : 视图收藏话);
-import { 项目收藏键 as 项目键, 点得开的项目 } from "@/lib/favorites";
+import { 项目收藏键 as 项目键, 点得开的项目, 备好星标 } from "@/lib/favorites";
 
 /**
  * 收藏的客户、项目（2026-10-02 客户，11-02 加项目：左栏各一栏，模式一样）。
@@ -43,6 +43,7 @@ export async function 切换收藏(customerId: string, 要亮?: boolean): Promis
   if (await 正在切换视图()) return { ok: false, error: await 收藏拒话() };
   const 有 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } });
   if (!有) return { ok: false, error: "这位客户已经不在了" };
+  await 备好星标(user.id);
   const 键 = { userId: user.id, customerId, openMark: 1 };
   const 收藏了 = 要亮 ?? !(await prisma.customerStar.findFirst({ where: 键, select: { id: true } }));
   await 存(() =>

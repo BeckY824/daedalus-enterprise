@@ -1,6 +1,5 @@
 /** T-0553 客户星标：不限数量、带时刻、点灭留痕、重复点不互相翻掉、老收藏迁移不丢不重 */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
-import { readFileSync } from "node:fs";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
@@ -8,10 +7,13 @@ import { 切换收藏 } from "@/app/(app)/favorites";
 import { 读收藏, 收藏了吗 } from "@/lib/favorites";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+const 视图 = { 中: false };
+vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 正在切换视图: async () => 视图.中 }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ id: "u1", name: "测试员", email: "t", role: "ADMIN", title: "" }) }));
 
 beforeEach(async () => {
   await resetDb();
+  视图.中 = false;
   await prisma.user.create({ data: { id: "u1", email: "t", name: "测试员", title: "", role: "ADMIN", password: "x" } });
 });
 afterEach(() => vi.useRealTimers());
@@ -24,11 +26,6 @@ const 造 = async (n: number) => {
   for (let i = 0; i < n; i++) ids.push((await prisma.customer.create({ data: { name: `客户${i}`, phone: "", salesOwnerId: "u1" } })).id);
   return ids;
 };
-const 搬 = async () => {
-  const sql = readFileSync("migrations/20261224100000-customer-star.sql", "utf8");
-  await prisma.$executeRawUnsafe(sql.slice(sql.indexOf("INSERT OR IGNORE")));
-};
-
 describe("客户星标", () => {
   it("不限数量；左栏只给最近点亮的 8 位", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -58,17 +55,43 @@ describe("客户星标", () => {
     ]);
   });
 
-  it("老收藏迁移：次序不变、时刻留空、重跑不重、点灭的不回来", async () => {
+  it("老收藏在本人第一次读时搬进来：次序不变、时刻留空、重读不重、点灭的不再从老键补", async () => {
     const ids = await 造(3);
     await setSetting("favorites:u1", [ids[2], ids[0], "没有这位", ids[1]]);
-    await 搬();
-    await 搬();
-    expect(await prisma.customerStar.count()).toBe(3);
     expect((await 读收藏("u1")).map((x) => x.id)).toEqual([ids[2], ids[0], ids[1]]);
+    await 读收藏("u1");
+    expect(await prisma.customerStar.count()).toBe(3);
     expect((await prisma.customerStar.findMany()).every((r) => r.onAt === null)).toBe(true);
     await 切换收藏(ids[0], false);
-    await 搬();
     expect((await 读收藏("u1")).map((x) => x.id)).toEqual([ids[2], ids[1]]);
+    expect(await prisma.setting.findUnique({ where: { key: "favorites:u1" } })).not.toBeNull();
+    expect(await prisma.setting.findUnique({ where: { key: "favorites-moved:u1" } })).not.toBeNull();
+  });
+
+  it("还没搬就先点星：老收藏先搬进来，点灭的那位不亮回来", async () => {
+    const ids = await 造(2);
+    await setSetting("favorites:u1", ids);
+    expect(await 切换收藏(ids[0], false)).toEqual({ ok: true, 收藏了: false });
+    expect((await 读收藏("u1")).map((x) => x.id)).toEqual([ids[1]]);
+  });
+
+  it("两个窗口同时第一次读：不重不丢", async () => {
+    const ids = await 造(3);
+    await setSetting("favorites:u1", ids);
+    const [甲, 乙] = await Promise.all([读收藏("u1"), 读收藏("u1")]);
+    expect(甲.map((x) => x.id)).toEqual(ids);
+    expect(乙.map((x) => x.id)).toEqual(ids);
+    expect(await prisma.customerStar.count()).toBe(3);
+  });
+
+  it("切换视图看别人：没搬过的直接读老键，不替他写库", async () => {
+    const ids = await 造(2);
+    await setSetting("favorites:u1", [ids[1], ids[0]]);
+    视图.中 = true;
+    expect((await 读收藏("u1")).map((x) => x.id)).toEqual([ids[1], ids[0]]);
+    expect(await 收藏了吗("u1", ids[0])).toBe(true);
+    expect(await prisma.customerStar.count()).toBe(0);
+    expect(await prisma.setting.findUnique({ where: { key: "favorites-moved:u1" } })).toBeNull();
   });
 
   it("删除的看不到、恢复后星还在", async () => {
