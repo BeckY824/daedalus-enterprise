@@ -4692,6 +4692,8 @@ describe("T-0755 财务项没齐时的提示", () => {
         await page.getByRole("button", { name: "进订单", exact: true }).click();
         const 框 = page.locator(".ant-modal-confirm").filter({ hasText: "先填签约日期" });
         const 格 = 框.getByLabel("签约日期");
+        // 确认框开场动画走完、默认按钮拿到焦点了才点日期框：动画中途点开的日期面板会被盖住或被抢焦点收掉（T-1081）
+        await expect.poll(() => page.evaluate(() => !document.querySelector(".ant-modal.ant-zoom-appear, .ant-modal.ant-zoom-enter") && !!document.activeElement?.closest(".ant-modal-confirm-btns"))).toBe(true);
         await 格.click();
         const 今 = page.locator(".ant-picker-dropdown:visible .ant-picker-cell-today").first();
         await 今.click();

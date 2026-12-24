@@ -74,9 +74,12 @@ it("② 回 500：写失败文案，点重试再请求一次；拉好了且真�
 it("③ 先开「本周」再切走，旧请求晚到时不写入", async () => {
   const t = await 打开();
   await t.画({ 开: true });
+  await expect.poll(() => t.拉了()).toBe(1); // 旧请求确实发出去了才切走
   await t.画({ 开: false });
-  expect(await t.状态()).toBe("未拉");
+  await expect.poll(() => t.状态()).toBe("未拉");
+  const 到了 = t.page.waitForEvent("requestfinished");
   await t.回(200, { weekRows: [{ id: "x" }], weekTotal: 1 });
+  await 到了;
   expect(await t.状态()).toBe("未拉");
   await t.close();
 });

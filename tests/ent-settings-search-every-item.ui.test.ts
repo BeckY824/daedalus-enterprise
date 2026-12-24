@@ -6,7 +6,7 @@
  * 组织规则、功能开关、数据统计起算日、个人资料这几组用假数据能撑起来，必须落得到（下面「必须落」）。
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
 import { 设置项们, 搜设置 } from "@/lib/enterprise/settings-registry";
 
@@ -36,7 +36,7 @@ const props = {
 };
 
 /** 页面上摆着的段（左目录 tab 的 id = set-tab-<段>） */
-async function 在场段们(page: import("playwright").Page) {
+async function 在场段们(page: Page) {
   const 全 = new Set<string>();
   const 组们 = await page.locator("[id^='set-grp-']").evaluateAll((els) => els.map((e) => e.id));
   for (const id of 组们) {
@@ -44,6 +44,22 @@ async function 在场段们(page: import("playwright").Page) {
     for (const t of await page.locator("[id^='set-tab-']").evaluateAll((els) => els.map((e) => e.id.replace("set-tab-", "")))) 全.add(t);
   }
   return 全;
+}
+
+/**
+ * 页面的 setTimeout / rAF / Date 换成假钟（T-1081）：产品「跳过去再对齐」的定时（0.1 / 0.4 / 0.9 / 1.6 秒、找锚 10×0.15 秒）照原时长走完，但不真等。
+ * 每推一格让浏览器画两帧真帧（装假钟前先存下原生 rAF），懒挂载的观察器和排版才跟得上。
+ */
+const 装假钟 = async (page: Page) => {
+  await page.addInitScript(() => { (window as unknown as { __真帧: typeof requestAnimationFrame }).__真帧 = window.requestAnimationFrame.bind(window); });
+  await page.clock.install();
+};
+const 格 = 200;
+async function 走(page: Page, 毫秒: number) {
+  for (let 过 = 0; 过 < 毫秒; 过 += 格) {
+    await page.clock.runFor(Math.min(格, 毫秒 - 过));
+    await page.evaluate(() => new Promise<void>((好) => { const 帧 = (window as unknown as { __真帧: typeof requestAnimationFrame }).__真帧; 帧(() => 帧(() => 好())); }));
+  }
 }
 
 it("1280 / 1440 / 390：目录和内容不横向滚，目录里同时只有一项亮", async () => {
@@ -71,7 +87,7 @@ it("1280 / 1440 / 390：目录和内容不横向滚，目录里同时只有一�
 
 for (const w of [1280, 390]) {
   it(`${w} 宽：每一项都搜得到、点得过去、落点那行在视口内`, async () => {
-    const { page, errors } = await 开页(browser, 页包, props, w);
+    const { page, errors } = await 开页(browser, 页包, props, w, "", 装假钟);
     try {
       const 栏出错 = new Set<string>();
       page.on("console", (m) => { const t = m.text(); const g = t.match(/设置页「(\w+)」这一栏出错/); if (m.type() === "error" && g) 栏出错.add(g[1]); });
@@ -90,14 +106,17 @@ for (const w of [1280, 390]) {
         if (!(await 钮.count())) { 搜不到.push(`${项.id}（页面结果里没有）`); continue; }
         await 钮.first().click();
         const 落 = page.locator(`[data-set-id="${项.锚}"], [id="${项.锚}"]`).first();
-        try { await 落.waitFor({ timeout: 2500 }); } catch { 没落点.push(项.id); continue; }
-        // 跳转后补对齐最长到 1.6 秒：先等 0.8 秒看一次，不在内再等到 2 秒看第二次（省总时长）
+        // 最多走 2.5 秒假时间等落点那行露出来（原来是真等 2.5 秒，一百来项没数据的卡每项都等满）
+        let 露出 = await 落.isVisible();
+        for (let 过 = 0; !露出 && 过 < 2500; 过 += 250) { await 走(page, 250); 露出 = await 落.isVisible(); }
+        if (!露出) { 没落点.push(项.id); continue; }
+        // 跳转后补对齐最长到 1.6 秒：先走 0.8 秒看一次，不在内再走到 2 秒看第二次（假钟，见上）
         const 量 = () => 落.evaluate((el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height, vh: window.innerHeight }; });
         // 行比视口还高的（整块卡）只要求顶边在视口内
         const 在 = (r: Awaited<ReturnType<typeof 量>>) => (r.h > r.vh ? r.top >= 0 && r.top < r.vh : r.top >= 0 && r.bottom <= r.vh);
-        await page.waitForTimeout(800);
+        await 走(page, 800);
         let r = await 量();
-        if (!在(r)) { await page.waitForTimeout(1200); r = await 量(); }
+        if (!在(r)) { await 走(page, 1200); r = await 量(); }
         const 在内 = 在(r);
         if (!在内) 屏外.push(`${项.id}(top ${Math.round(r.top)} bottom ${Math.round(r.bottom)} / ${r.vh})`);
         await 框.fill("");
