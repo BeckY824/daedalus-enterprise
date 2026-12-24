@@ -1,6 +1,6 @@
 "use server";
 
-import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 客户筛选条件, 认得的条件, type 客户条件 } from "./query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
@@ -1343,7 +1343,8 @@ async function 搬走并删(ids: string[], ownerId: string, 客户叫法: string
   return prisma.$transaction(async (tx) => {
     const dependencyError = await 删除依赖错误(tx, ids, 客户叫法);
     if (dependencyError) throw new 客户删除阻塞(dependencyError);
-    if ((await 有已确认回款的客户(tx, ids)).size) throw new 客户删除阻塞(有已确认回款话);
+    const 挡 = await 不能彻底删话(tx, "客户", ids);
+    if (挡) throw new 客户删除阻塞(挡);
     const 联系人 = await tx.contact.findMany({
       where: { customerId: { in: ids } },
       include: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },

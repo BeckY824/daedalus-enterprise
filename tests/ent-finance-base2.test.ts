@@ -20,6 +20,11 @@ import { 改价记录们 } from "@/lib/project/finance-board/price-read";
 import { 存附件, 列附件, 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { 认附件父记录 } from "@/app/api/attachments/access";
 import { GET, DELETE } from "@/app/api/attachments/[id]/route";
+import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 取新老单时刻 } from "@/lib/project/finance-board/order-age-db";
+import { 是老单 } from "@/lib/project/finance-board/order-age";
+import { 彻底删除, 清过期 } from "@/lib/enterprise/soft-delete";
+import { 不能彻底删话, 进了批次话 } from "@/lib/enterprise/confirmed-payment-guard";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 只读: 人, 生产: 人, 项目id = "", 客户id = "";
@@ -102,5 +107,52 @@ describe("改价记录和同意截图谁能看", () => {
       expect((await 列附件(prisma, { projectId: 项目id })).length).toBe(2);
       expect((await 项目分类附件数(prisma, 项目id)).其它).toBe(2);
     });
+  });
+});
+
+describe("新老单取时刻", () => {
+  const 建 = (name: string, data: object = {}) => prisma.project.create({ data: { name, customerId: 客户id, ownerId: 销售.id, creatorId: 销售.id, phase: "线索", node: "潜客培育", ...data } });
+  const 记 = (projectId: string, at: number, fromPhase: string) => prisma.projectNodeLog.create({ data: { projectId, userId: 销售.id, at: new Date(at), fromPhase, toPhase: "订单", toNode: "生产备货" } });
+  it("合同取最早（含作废）、进订单取最早；没记到时刻的在订单阶段 / 已签约当老单", async () => {
+    await 开(true, true);
+    await 记启用时间(new Date(T0));
+    const 合同 = await 建("编造合同单"), 订单 = await 建("编造订单新", { phase: "订单" }), 老订单 = await 建("编造老订单", { phase: "订单" }), 老签 = await 建("编造老签约", { contractStatus: "已生效" }), 里挪 = await 建("编造里挪", { phase: "订单" });
+    for (const [at, status] of [[T0 + 9, "生效"], [T0 - 9, "作废"]] as const) await prisma.entProjectContract.create({ data: { projectId: 合同.id, amount: 1, currency: "CNY", status, createdAt: new Date(at) } });
+    await 记(订单.id, T0 + 5, "商机"); await 记(里挪.id, T0 + 5, "订单");
+    const m = await 取新老单时刻([合同.id, 订单.id, 老订单.id, 老签.id, 里挪.id, 项目id]);
+    expect(m.get(合同.id)!.首次签约!.getTime()).toBe(T0 - 9);
+    expect(m.get(订单.id)!.首次进订单!.getTime()).toBe(T0 + 5);
+    expect([合同.id, 订单.id, 老订单.id, 老签.id, 里挪.id, 项目id].map((id) => 是老单(m.get(id)!))).toEqual([true, false, true, true, true, false]);
+  });
+  it("开关关着：不取时刻，全当老单", async () => {
+    await 开(true, false);
+    const m = await 取新老单时刻([项目id]);
+    expect(m.get(项目id)).toEqual({ 启用时间: null, 首次签约: null, 首次进订单: null });
+    expect(是老单(m.get(项目id)!)).toBe(true);
+  });
+});
+
+describe("进了批次的平台单不能彻底删", () => {
+  const 进批次 = async (作废 = false) => {
+    const s = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", batchNo: "B1", currency: "CNY", createdById: 财务.id, ...(作废 ? { voidedAt: new Date(T0) } : {}) } });
+    await prisma.entPlatformSettleItem.create({ data: { settleId: s.id, projectId: 项目id, orderAmount: 10 } });
+  };
+  const 进回收站 = async (at: number) => { await prisma.project.update({ where: { id: 项目id }, data: { deletedAt: new Date(at) } }); };
+
+  it("手动删项目、删客户、到期清理都留住；回收站照进", async () => {
+    await 进批次();
+    await 进回收站(T0);
+    expect(await 以(管, () => 彻底删除(管, "Project", 项目id))).toEqual({ ok: false, error: 进了批次话 });
+    await prisma.customer.update({ where: { id: 客户id }, data: { deletedAt: new Date(T0) } });
+    expect(await 以(管, () => 彻底删除(管, "Customer", 客户id))).toEqual({ ok: false, error: 进了批次话 });
+    expect(await 不能彻底删话(prisma as never, "客户", [客户id])).toBe(进了批次话);
+    await 清过期(new Date(T0 + 40 * 86_400_000));
+    expect(await prisma.$queryRawUnsafe(`SELECT "id" FROM "Project" WHERE "id" = '${项目id}'`)).toHaveLength(1);
+  });
+
+  it("批次作废了、或从没进过批次（开关关着的实例）照旧能删", async () => {
+    await 进批次(true);
+    await 进回收站(T0);
+    expect(await 以(管, () => 彻底删除(管, "Project", 项目id))).toMatchObject({ ok: true });
   });
 });
