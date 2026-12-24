@@ -14,6 +14,8 @@ import {
   type 沟通段, type 沟通方式, type 复盘沟通,
 } from "./review-tabs";
 import type { 日期段 } from "@/lib/custom-date-range";
+import { beijingDay } from "@/lib/business-clock";
+import { 算点阵, 点阵起日, type 点阵 } from "./follow-dots";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 /**
@@ -32,7 +34,26 @@ export async function 复盘沟通of(
   谁: readonly string[] | undefined,
   q: { 段: 沟通段; 区间?: 日期段; 方式?: 沟通方式 | ""; 页?: number; 每页?: number; now?: ReturnType<typeof dayjs>; 我?: 看的人 },
 ): Promise<复盘沟通> {
-  return 企业版() ? 看全部(() => 取沟通(谁, q)) : 取沟通(谁, q);
+  return 按圈取(() => 取沟通(谁, q));
+}
+
+/** 企业版按项目认、不按客户认：绕开客户那层限定（见上）；不是企业版照旧走带限定的 prisma */
+const 按圈取 = <T>(取: () => Promise<T>): Promise<T> => (企业版() ? 看全部(取) : 取());
+
+/**
+ * 跟进活跃点阵（T-1093，首页和「沟通」页签）：最近 28 天这一圈负责的项目上每天几条。
+ * 条件和上面列表的计数同一份（沟通条件拆 + 数据核算起始时间），只多取了时刻来按天归。
+ */
+export async function 复盘点阵of(谁: readonly string[] | undefined, now = dayjs()): Promise<点阵> {
+  return 按圈取(async () => {
+    const 起算 = await 统计起算条件();
+    const 拆 = 沟通条件拆(谁, "custom", now, "", { from: 点阵起日(now.toDate()), to: beijingDay(now.toDate()) });
+    const 们 = await prisma.followUpProject.findMany({
+      where: { project: 起算 ? { AND: [拆.项目, 起算] } : 拆.项目, followUp: 拆.沟通 },
+      select: { followUp: { select: { occurredAt: true } } },
+    });
+    return 算点阵(们.map((x) => x.followUp.occurredAt), now);
+  });
 }
 
 async function 取沟通(

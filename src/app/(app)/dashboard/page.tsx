@@ -36,6 +36,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 数新线索, 数待分配 } from "@/lib/project/list";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
+import { 我的跟进点阵 } from "./dots-actions";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
@@ -229,6 +230,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         新线索企业={新线索企业格}
         空库={学员数 === 0 && 线索数 === 0 && myPlans === 0 && 没做完的待办 === 0}
         指标卡={卡}
+        点阵取={我的跟进点阵}
         最近客户={最近客户}
         用户id={user.id}
       />
