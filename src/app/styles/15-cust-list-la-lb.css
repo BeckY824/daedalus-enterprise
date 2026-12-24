@@ -429,6 +429,11 @@
 /* 星列只有 32px：格子左右不留白，24px 的星钮和「★↓」放得下 */
 :root:root .ant-table-cell.cust-star-col { padding-inline: 2px; text-align: center; }
 .cust-star-head { padding-inline: 0; }
+/* 有勾选框时星和它挤一格（48px）：勾选框 16 + 星 24，各点各的 */
+:root:root .ant-table-cell.ant-table-selection-column:has(.dl-sel-with) { padding-inline: 2px; }
+.dl-sel-with { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.dl-sel-with .cust-star { display: inline-flex; }
+.dl-sel-with .rec-star, .dl-sel-with .cust-star-head { min-width: 24px; height: 24px; }
 .dl-card-pre { display: inline-flex; flex: none; }
 .dl-card-pre .rec-star { width: 44px; height: 44px; }
 .cust-next-none { color: var(--warning-text); }

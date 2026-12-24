@@ -19,7 +19,7 @@ import { useNarrow } from "@/lib/roster";
 import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
 import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清勾选, 进来可还原 } from "@/lib/list-return";
 import { 列显示名 } from "@/lib/col-label";
-import DataListCards, { DataListCardBar, 列键, 行名, type 手机卡 } from "./DataListCards";
+import DataListCards, { DataListCardBar, 列键, 行名, type 手机卡 } from "./DataListCards"; import { 并勾选框 } from "./DataListSelectExtra";
 import { 横滚回 } from "@/lib/hscroll-restore";
 import { 放不下重排 } from "./datalist-fit";
 import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
@@ -58,7 +58,7 @@ export type 列<T> = ColumnType<T> & {
    */
   存键?: string;
   /** true = 不进列设置，永远跟着（操作列） */
-  常驻?: boolean;
+  常驻?: boolean; /** 有勾选框时并进勾选那一格，值 = 合并后的宽（DataListSelectExtra） */ 并勾选?: number;
   /**
    * true = 这一列由页面级 CSS 在某个宽度段、且用户没动过「列」设置（默认态）时收起（DataList 的 默认态按宽收 给了类名和查询才生效）。
    * 列始终在服务端那一份里（首帧与稳定后一致，不靠 JS 判宽）；CSS 隐藏时表头、单元格、colgroup 里的 col 一起 display:none，宽度也从表格总宽里扣掉
@@ -568,10 +568,11 @@ export default function DataList<T extends { id: string }>({
   /** 补宽列多给的宽（见 补宽列）；量的时候要减掉它才是「不补时」的位置。没给补宽列、手机宽时不算 */
   const [量得补宽, set补宽] = useState(0);
   const 补宽 = 补宽列 && !手机 ? 量得补宽 : 0;
+  const 并 = 批量 ? 全部列.find((c) => c.并勾选) : undefined; // 并进勾选格的那一列
   const 显示的列0 = useMemo(
     () =>
       全部列
-        .filter((c) => c.常驻 || 可见.includes(列键(c)))
+        .filter((c) => c !== 并 && (c.常驻 || 可见.includes(列键(c))))
         .map((c, i) => ({
           ...c,
           ...(排序 && c.sorter === true ? 排表头(c, 排序) : {}),
@@ -588,7 +589,7 @@ export default function DataList<T extends { id: string }>({
           // colgroup 里对应的 col 也带上类：th / td 被 CSS 收起时 col 一起收，不然后面各列的宽度对错位
           ...(c.默认态按宽收 && 默认态按宽收 ? { RC_TABLE_INTERNAL_COL_DEFINE: { className: 默认态按宽收.类 } } : {}),
         })),
-    [全部列, 可见, 手机, 补宽, 补宽列, 排序, 默认态按宽收],
+    [全部列, 并, 可见, 手机, 补宽, 补宽列, 排序, 默认态按宽收],
   );
   /*
     缩列：框（.ant-table）实量宽放不下各列时，写了 最小宽 的列按「宽 − 最小宽」比例一起收到刚好放下（CSS 收起的那几列不算、也不动）。
@@ -613,14 +614,14 @@ export default function DataList<T extends { id: string }>({
     if (!缩着查询 || 框宽 === null || 手机) return 列们;
     const 宽的 = (c: (typeof 显示的列0)[number]) => (typeof c.width === "number" ? c.width : 120);
     const 在的 = 列们.filter(在);
-    const 缺 = 在的.reduce((a, c) => a + 宽的(c), 0) + (批量 ? 32 : 0) - 框宽;
+    const 缺 = 在的.reduce((a, c) => a + 宽的(c), 0) + (批量 ? 并?.并勾选 ?? 32 : 0) - 框宽;
     if (缺 <= 0) return 列们;
     const 余 = (c: (typeof 显示的列0)[number]) => (typeof c.最小宽 === "number" && typeof c.width === "number" ? Math.max(0, c.width - c.最小宽) : 0);
     const 总余 = 在的.reduce((a, c) => a + 余(c), 0);
     if (总余 <= 0) return 列们;
     const 比 = Math.min(1, 缺 / 总余);
     return 列们.map((c) => (!收的(c) && 余(c) > 0 ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
-  }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 批量, 屏]);
+  }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 批量, 并, 屏]);
   /*
     补宽列：量表头。表格坐标 = 相对 <table> 左沿（横滚了也一样）；钉住的操作列左沿 = 框宽 − 右钉住各格宽。
     框变宽变窄（拖窗口、左栏收起）重量一次；列变了（勾列、名字列跟数据变宽）也重量。
@@ -797,7 +798,7 @@ export default function DataList<T extends { id: string }>({
         locale={{ emptyText: 空库 ? <EmptyState {...空态} /> : (没对上 ?? <FilterEmpty />) }}
         scroll={{ x }}
         expandable={展开}
-        rowSelection={批量 ? { selectedRowKeys: 选中, onChange: (k) => set选中(跨 ? [...选中.filter((id) => !行.some((r) => r.id === id)), ...(k as string[]).filter((id) => 行.some((r) => r.id === id))] : (k as string[])), fixed: true, ...勾选框标签 } : undefined}
+        rowSelection={批量 ? { selectedRowKeys: 选中, onChange: (k) => set选中(跨 ? [...选中.filter((id) => !行.some((r) => r.id === id)), ...(k as string[]).filter((id) => 行.some((r) => r.id === id))] : (k as string[])), fixed: true, ...勾选框标签, ...并勾选框<T>(并) } : undefined}
         rowClassName={(r) => [新来的.includes(r.id) || 亮?.includes(r.id) ? "row-fresh" : "", 去页.pending && 去的行 === r.id ? "row-going" : "", 行类?.(r) ?? ""].filter(Boolean).join(" ")}
         onRow={
           行链接 || 行点击
