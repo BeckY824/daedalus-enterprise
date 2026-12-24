@@ -24,7 +24,6 @@ import { 项目钱要走改合同, 签订合同已完成, 要走改合同话 } f
 import { 财务板块开着 } from "./finance-board/switch";
 import { 已成交条件 } from "./invoice-list";
 import { 开票按金额开着 } from "./invoiced-state";
-import { 财务板块开着 } from "./finance-board/switch";
 import { 规整回款 } from "./payment-db";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 项目成交钱改成 } from "./profile-rules";

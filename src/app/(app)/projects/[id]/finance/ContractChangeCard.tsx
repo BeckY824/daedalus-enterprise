@@ -60,13 +60,16 @@ function ChangeForm({ projectId, 数据, 完 }: { projectId: string; 数据: 变
         <SaveButton disabled={缺} 做={async () => {
           const r = await 发起变更Action(projectId, { kind, contractId: kind === "补充协议" ? null : 合同 || null, amount: 数 == null ? undefined : kind === "补充协议" && 减 ? -数 : 数, currency: 币, reason: 原因 });
           if (r.ok) { 稿.存好了(); 完(r.提示 ?? []); }
-          return r;
+          return 回(r);
         }} 已保存="已发起">发起变更</SaveButton>
         <Button onClick={() => { 稿.丢掉(); 完([]); }}>取消</Button>
       </div>
     </div>
   );
 }
+
+/** 动作结果里的 提示 是一串连带事项（卡上另画），确认键只要成没成和原因 */
+const 回 = (r: { ok: boolean; error?: string }) => ({ ok: r.ok, error: r.error });
 
 function ChangeRow({ projectId, c, 完 }: { projectId: string; c: 变更条; 完: (提示: string[]) => void }) {
   const [原因, set原因] = useState("");
@@ -77,7 +80,7 @@ function ChangeRow({ projectId, c, 完 }: { projectId: string; c: 变更条; 完
   const 审 = (同意: boolean) => async () => {
     const r = await 审变更Action(projectId, c.id, { 同意, 原因, 看到的: c.status });
     if (r.ok) 完([]);
-    return r;
+    return 回(r);
   };
   const 传 = async () => {
     const f = 文件!;
@@ -113,7 +116,7 @@ function ChangeRow({ projectId, c, 完 }: { projectId: string; c: 变更条; 完
           <SaveButton disabled={!文件 || !!超 || (要钱 && (数 == null || 金额认不出(数)))} 做={传} 已保存="已上传">传签好件</SaveButton>
         </div>
       )}
-      {c.能撤 && <SaveButton 做={async () => { const r = await 撤回变更Action(projectId, c.id, c.status); if (r.ok) 完([]); return r; }} 已保存="已撤回">撤回</SaveButton>}
+      {c.能撤 && <SaveButton 做={async () => { const r = await 撤回变更Action(projectId, c.id, c.status); if (r.ok) 完([]); return 回(r); }} 已保存="已撤回">撤回</SaveButton>}
     </div>
   );
 }

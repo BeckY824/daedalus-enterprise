@@ -63,8 +63,8 @@ async function 写新表<T>(me: 合同操作人, org: 组织, 项目id: string |
 const 变更的项目 = async (id: string) => (await prisma.entContractChange.findUnique({ where: { id: String(id ?? "") }, select: { projectId: true } }))?.projectId;
 
 /** 这份变更通过、生效以后的合同行长什么样（算连带提示、差多少用） */
-export function 改后合同们<T extends { id: string; kind: string; amount: number; currency: string; status: string; projectId: string }>(合同们: T[], c: { id: string; kind: string; contractId: string | null; projectId: string; newAmount: number | null; newCurrency: string | null }) {
-  if (c.kind === "补充协议") return [...合同们, { id: c.id, kind: "补充协议", status: "生效", projectId: c.projectId, amount: c.newAmount!, currency: c.newCurrency! }];
+export function 改后合同们<T extends { id: string; contractNo: string | null; kind: string; amount: number; currency: string; status: string; projectId: string }>(合同们: T[], c: { id: string; kind: string; contractId: string | null; projectId: string; newAmount: number | null; newCurrency: string | null }) {
+  if (c.kind === "补充协议") return [...合同们, { id: c.id, contractNo: null, kind: "补充协议", status: "生效", projectId: c.projectId, amount: c.newAmount!, currency: c.newCurrency! }];
   return 合同们.map((x) => (x.id !== c.contractId ? x : c.kind === "作废" ? { ...x, status: "作废" } : { ...x, amount: c.newAmount!, currency: c.newCurrency! }));
 }
 
