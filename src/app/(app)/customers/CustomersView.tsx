@@ -831,7 +831,7 @@ export default function CustomersView({
     // 公海原来是这个下拉的第一项，2026-10-13 起由页签代替。「公海」页签上不摆（除非地址上正筛着某人，不然看不见自己筛了什么）
     ...(!不问归属 && (!f.pool || 子集 || f.salesOwnerId)
       ? [{
-          键: "salesOwnerId", 名: "负责人", 宽: 150, 默认外露: true, 挤: 图标收了 && "先", 有值: !!f.salesOwnerId, // 1024 一档放不下时先收负责人，还放不下再收阶段 / 进程（T-0553）
+          键: "salesOwnerId", 名: "负责人", 宽: 150, 默认外露: true, 挤: 图标收了 && ("先" as const), 有值: !!f.salesOwnerId, // 1024 一档放不下时先收负责人，还放不下再收阶段 / 进程（T-0553）
           渲染: (style: CSSProperties) => (
             <FilterSelect style={style} placeholder="全部负责人" allowClear aria-label="负责人"
               value={f.salesOwnerId || undefined}
