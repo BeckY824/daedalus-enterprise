@@ -24,6 +24,7 @@ import { 金额能排 } from "@/lib/enterprise/amount-sort-gate";
 import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
 import { 客户筛选条件, 客户排序, 金额排序ids, 转入排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
 import { 星前分页, 星靠前 } from "@/lib/customer-star-list";
+import { 待跟排序ids } from "@/lib/enterprise/customer-due-list";
 
 export type 相邻一位 = { id: string; page: number };
 export type 相邻 = { 上: 相邻一位 | null; 下: 相邻一位 | null };
@@ -121,6 +122,16 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
     let 全部: Promise<string[]> | null = null;
     return async (p) => {
       全部 ??= 条件().then((where) => 客户节点排序ids(me, where, 向)).then((ids) => 星靠前(sp, ids));
+      const ids = await 全部;
+      const page = 钳(p, ids.length);
+      return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
+    };
+  }
+  // 「我待跟的」没点列头：到期最久的在前（同 page.tsx），上下位和接力次序跟列表一样
+  if (sp.scope === "due" && !(sp.sort && (列表认的排序.has(sp.sort) || 转入排序们.has(sp.sort)))) {
+    let 全部: Promise<string[]> | null = null;
+    return async (p) => {
+      全部 ??= 条件().then((where) => 待跟排序ids(me.id, where, sp));
       const ids = await 全部;
       const page = 钳(p, ids.length);
       return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };

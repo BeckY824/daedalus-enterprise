@@ -47,7 +47,8 @@ beforeAll(async () => {
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'一个名字特别特别长的同事'.repeat(2),email:'s2',role:'SALES',active:true}];
     const 行=(id,owner)=>({id,name:长+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:owner,salesOwnerName:owner==='me'?'小王':users[1].name,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:'阿拉伯联合酋长国',extra:{level:'A'},customerNo:12});
-    const rows=window.__空?[]:[行('c1','me'),行('c2','u2'),行('c3','me')];
+    const 到期=[{下一步:'回访',过期:3,另有:2,本人:true},{下一步:'把上次说的阶梯报价和交期重新发一版给对方采购确认'.repeat(2),过期:12,另有:0,本人:true},{下一步:'',过期:0,另有:0,本人:true}];
+    const rows=window.__空?[]:window.__到期?[0,1,2].map(i=>({...行('c'+(i+1),'me'),到期:window.__无原定?undefined:到期[i]})):[行('c1','me'),行('c2','u2'),行('c3','me')];
     const 管=!!window.__管理;
     const 范围={值:window.__范围||(管?'visible':'mine'),默认:管?'visible':'mine',选项:管?['mine','joined','due','visible']:['mine','joined','due'],待跟数:128};
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
@@ -178,3 +179,30 @@ it("换到非默认范围筛出 0 条：不算空库，筛选栏留着、写「�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+/* T-1073「说清为什么到期」：名单行上写原定和过期几天；电脑放进「最近跟进」那一列（负责人全是本人时收掉「负责人」，整表不加宽），手机换掉「负责人」那一格 */
+const 量行 = (page: Page) => page.evaluate(() => ({
+  行高: [...document.querySelectorAll<HTMLElement>("tr.ant-table-row, li.dl-card")].filter((e) => e.offsetParent).map((e) => Math.round(e.getBoundingClientRect().height)),
+  表宽: document.querySelector<HTMLElement>(".ant-table-content table, .ant-table-body table")?.offsetWidth ?? 0,
+  页溢出: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  过期露全: [...document.querySelectorAll<HTMLElement>(".due-late")].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().right <= e.closest<HTMLElement>("td, .dl-card")!.getBoundingClientRect().right + 0.5),
+}));
+for (const w of [375, 390, 1024, 1280]) {
+  it(`${w} 宽「我待跟的」：行上有原定和过期几天，行高不变、不溢出、不加宽`, async () => {
+    const 前 = await 开(w, { __到期: true, __无原定: true, __范围: "due" });
+    const { page, errors } = await 开(w, { __到期: true, __范围: "due" });
+    try {
+      const [旧, 新] = [await 量行(前.page), await 量行(page)];
+      expect(新.页溢出).toBeLessThanOrEqual(0);
+      expect(新.行高).toEqual(旧.行高);
+      expect(新.表宽).toBeLessThanOrEqual(旧.表宽);
+      expect(新.过期露全).toEqual([true, true, true]);
+      const 字 = (await page.locator(w < 768 ? "[data-testid=dl-cards]" : ".ant-table-content table, .ant-table-body table").first().innerText()).replace(/\s+/g, " ");
+      expect(字).toMatch(/原定：回访 ?· 过期 3 天 ?· 另有 2 条/);
+      expect(字).toContain("今天到期");
+      expect(字).not.toContain("负责人");
+      expect(字).toContain(w < 768 ? "最近跟进" : "原定 · 最近跟进");
+      expect([...errors, ...前.errors]).toEqual([]);
+    } finally { await page.close(); await 前.page.close(); }
+  }, 30_000);
+}

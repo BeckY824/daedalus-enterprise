@@ -77,7 +77,7 @@ export type CustomerRow = {
   colEmail?: string | null;
   colWechat?: string | null;
   colBizLine?: string | null;
-  colReferrerName?: string | null;
+  colReferrerName?: string | null; /** 「我待跟的」这一页才有（T-1073） */ 到期?: import("@/lib/next-due").到期;
   colArchiveTier?: string | null;
   /** 渠道触点（企业版，迁移 116，P-渠道-08）：公司资源 / 客户介绍，这两类主渠道留空；列表行没带 = undefined，不交、不清 */
   touchpoint?: string | null;

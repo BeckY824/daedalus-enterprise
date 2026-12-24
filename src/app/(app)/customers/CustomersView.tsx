@@ -63,7 +63,7 @@ import LocalTime from "@/components/LocalTime";
 import { 未分级, 久未跟进天数们 } from "./query-shared";
 import IdleDaysFilter from "@/components/IdleDaysFilter";
 import { useUrlFilters } from "@/lib/url-filters";
-import { 客户范围名, 客户范围说明, type 客户范围 } from "@/lib/enterprise/customer-scope"; import { 带记沟通 } from "./DueFollow";
+import { 客户范围名, 客户范围说明, type 客户范围 } from "@/lib/enterprise/customer-scope"; import { 带记沟通, 带到期列, 到期手机卡 } from "./DueFollow";
 import { 列表不问归属 } from "@/lib/solo";
 import { 公海标签, type 客户页签归属 } from "@/lib/pool";
 import { 放进公海, 领取, 分配公海, 撤销公海, type 公海结果 } from "./pool-actions";
@@ -1259,7 +1259,7 @@ export default function CustomersView({
       // 没点过别的排序时默认就是创建时间新的在前：箭头直接亮在降序上（一眼看得出当前序）；点一下 = 升序，再点回默认
       sorter: true,
       sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[],
-      sortOrder: 创建排序 === "created-asc" ? "ascend" : 创建排序 === "created-desc" || !(f.sort || "") ? "descend" : null,
+      sortOrder: 创建排序 === "created-asc" ? "ascend" : 创建排序 === "created-desc" || (!f.sort && filters.scope !== "due") ? "descend" : null,
       render: (v: string) => <span className="muted nowrap">{fmtDate(v)}</span>,
     },
     // 转入时间（12-09）：负责人最近一次变成现在这位的时间（转让 / 移交确认、分配、公海领取都算；没换过 = 建档时间）；公海里的客户没有负责人 = 「—」
@@ -1592,8 +1592,8 @@ export default function CustomersView({
         页="customers"
         // 手机宽（≤767）一行一张轻卡片（P3-4）：客户名、当前节点胶囊、负责人、最近跟进
         // 胶囊 = 电脑表格里「当前节点」那一列（projectNode，按项目才有）；没这列（非项目模式）才退回客户状态 / 跟进状态
-        手机卡={{ 前: "star", 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action", 附: 下一步附(filters.star === "1" && !!项目概况),
-          批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick /><PickedReport ids={selected} 报={set勾选的} />{批量转让钮(selected, 清空, 选中行, true)}</> : undefined }}
+        手机卡={到期手机卡(filters.scope === "due", 列表, { 前: "star", 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action", 附: 下一步附(filters.star === "1" && !!项目概况),
+          批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick /><PickedReport ids={selected} 报={set勾选的} />{批量转让钮(selected, 清空, 选中行, true)}</> : undefined })}
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原
         // 企业版每格一行、放不下省略号悬停看全（11-01 会议 §11）
@@ -1621,7 +1621,7 @@ export default function CustomersView({
             <div className="list-none">{f.keyword ? `没有对得上「${f.keyword}」的${b.customer}` : `没有对得上这些筛选的${b.customer}`}，换个条件或点<span className="nowrap">「重置」</span>看全部</div>
           )
         }
-        列={带记沟通(列表, filters.scope === "due" && 叫)}
+        列={带到期列(带记沟通(列表, filters.scope === "due" && 叫), filters.scope === "due" && rows)}
         行={rows}
         加载中={pending}
         行链接={(r) => `/customers/${r.id}`}

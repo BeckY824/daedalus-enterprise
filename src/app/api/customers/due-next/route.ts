@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 记得了沟通的 } from "@/lib/enterprise/customer-due";
+import { 接力抬头 } from "@/lib/enterprise/customer-due-list";
+import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 查询串of, 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 
@@ -12,11 +14,14 @@ export const runtime = "nodejs";
  * 「填完一位，接着填下一位」（T-1073）。只给本人的、记得了沟通的 id：
  *   GET ?href=「我待跟的」列表地址 → { ids }：这张列表的全部客户，照列表当前排序、跨页
  *   GET（不带 href）→ { ids }：现在还到期的客户（customer-due.ts）
+ *   GET ?one=客户id → { 抬头 }：这一位原定做什么、上次说到哪（customer-due-list.ts 接力抬头），看不到这位给 null
  */
 export async function GET(req: NextRequest) {
   const me = await getCurrentUser();
   if (!me) return NextResponse.json({ error: "未登录" }, { status: 401 });
   const 回 = (ids: string[]) => NextResponse.json({ ids }, { headers: { "Cache-Control": "no-store" } });
+  const one = req.nextUrl.searchParams.get("one");
+  if (one !== null) return NextResponse.json({ 抬头: 企业版() ? await 接力抬头(me, one) : null }, { headers: { "Cache-Control": "no-store" } });
   const href = req.nextUrl.searchParams.get("href");
   if (href === null) {
     const 行 = await prisma.customer.findMany({ where: await 客户筛选条件({ scope: "due" }), select: { id: true } });

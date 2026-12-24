@@ -159,7 +159,7 @@ const 沟通字段对照: 字段对照 = [
 
 export default function FollowUpForm({
   open,
-  onClose, 跳过,
+  onClose, 跳过, 抬头,
   onSaved,
   customerId: 给定客户,
   预选客户,
@@ -179,7 +179,7 @@ export default function FollowUpForm({
   只读 = false,
 }: {
   open: boolean;
-  onClose: () => void; 跳过?: () => void; // 「先不填，下一位」（T-1073）
+  onClose: () => void; 跳过?: () => void; 抬头?: React.ReactNode; // 「先不填，下一位」、框顶那一行（T-1073）
   /** 新记一条保存成功时带上新沟通的 id（记录页用它就地读回这一条，沟通记录计数立即 +1；改旧的不带） */
   onSaved: (新id?: string) => void;
   /** 记录页上给定；跟进页上不给，改由表单第一格挑 */
@@ -992,7 +992,7 @@ export default function FollowUpForm({
       destroyOnHidden
     >
       {/* AI 速记块放在 Form 里面（它不是字段）：挑人那一格是 Form.Item，得在它上面、仍是第一格 */}
-      {守.提示}
+      {抬头}{守.提示}
       <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(changed) => { if ("type" in changed) 人改过类型.current = true; 改了收错(); 记改(); }}>
         {挑人 && <CustomerPick 预选={预选客户} 近况={近况} on近况={换人} 不提计划={Boolean(收口计划)} />}
         {!收起 && AI块}
