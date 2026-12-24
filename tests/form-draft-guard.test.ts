@@ -20,7 +20,6 @@ const 不留草稿: Record<string, string> = {
   "src/app/(app)/projects/[id]/ProjectSettle.tsx": "撤销结算确认的原因框：一次性的短原因，写错了重打一句；不该把一句操作原因留在浏览器里",
   "src/app/(app)/customers/[id]/LineWithdrawBox.tsx": "条线总管理撤回转让的理由框：一句话、点撤回就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/customers/HandoverLineWithdrawDialog.tsx": "条线总管理撤回交接的理由框：一句话、点撤回就发出去；丢了重写一句，不值得留草稿",
-  "src/app/(app)/pool/approvals/ReleaseApprovalView.tsx": "驳回理由框：一句话、点驳回就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/projects/LegacyTransfer.tsx": "历史留存划转的一句申请理由、驳回理由（200 字以内）；没交成不关框，丢了重写一句，不值得留草稿",
   "src/components/AskBox.tsx": "只是首页问答的输入框外壳，唯一调用方 dashboard/Composer.tsx 已按对话接了草稿",
   "src/app/(app)/projects/ProxyInvalidBody.tsx": "只是「代判无效」框里的内容，字由外层持有：两个调用方 ProxyJudgeRow、LeadVerifyPanel 已按项目接了草稿",
@@ -32,8 +31,6 @@ const 不留草稿: Record<string, string> = {
   "src/app/(app)/customers/TransferItemized.tsx": "转让框里的必填原因（200 字以内的一句客户原话摘要），框关了丢了重写一句；转让不成不关框，不值得为它留草稿",
   "src/app/(app)/projects/[id]/GiveUpDialog.tsx": "豁免框里选「其他」时补一句原因（100 字以内、一月一次），丢了重写一句；不值得为它留草稿",
   "src/app/(app)/invoicing/InvoicingView.tsx": "手改可开票金额框里必填的一句原因（200 字以内），丢了重写一句；不值得为它留草稿",
-  "src/app/(app)/customers/merge-requests/MergeRequestsView.tsx": "拒绝合并申请时选填一句原因（100 字以内），丢了重写一句；不值得为它留草稿",
-  "src/app/(app)/customers/merge-requests/ProjectMergeRequests.tsx": "拒绝 / 作废项目合并申请时必填一句原因（100 字以内），丢了重写一句；不值得为它留草稿",
 };
 
 /** 交出去时框本来就清空、草稿跟着删（useFormDraft：改回空就删），不另调 存好了 */

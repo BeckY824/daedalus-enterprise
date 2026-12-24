@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { WhyOff } from "@/components/SchemeC";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Input, Modal, Space, Table } from "antd";
+import { useFormDraft } from "@/components/FormDraft";
 import EmptyBlock from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
@@ -27,6 +28,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
   const [话, set话] = useState<{ 型: "success" | "error" | "warning"; 字: string } | null>(null);
   const [驳, set驳] = useState<string[] | null>(null);
   const [理由, set理由] = useState("");
+  const 稿 = useFormDraft({ 键: 驳 ? `驳回放回:${[...驳].sort().join(",")}` : null, 开: !!驳, 值: { 理由 }, 带回: (v) => { if (v.理由 !== undefined) set理由(v.理由); } });
 
   /** 这几条里有上级代退的：线索在原负责人名下，不在申请人名下（T-0965） */
   const 有代退 = (ids: string[]) => 行们.some((r) => r.代退 && ids.includes(r.id));
@@ -49,6 +51,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
     set忙(false);
     if (!r.ok) return set话({ 型: "error", 字: r.error });
     set话({ 型: "success", 字: 有代退(驳) ? "已驳回，线索仍在原负责人名下，已通知申请人和原负责人" : "已驳回，线索仍在申请人名下，已通知他" });
+    稿.存好了();
     set驳(null);
     set理由("");
     set选([]);
@@ -104,8 +107,9 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
         </Card>
       )}
       </div>
-      <Modal open={!!驳} title={`驳回 ${驳?.length ?? 0} 条退回公海申请`} okText="驳回" okButtonProps={{ loading: 忙, disabled: !理由.trim() }} onCancel={() => { set驳(null); set理由(""); }} onOk={() => void 驳回()}>
+      <Modal open={!!驳} title={`驳回 ${驳?.length ?? 0} 条退回公海申请`} okText="驳回" okButtonProps={{ loading: 忙, disabled: !理由.trim() }} onCancel={() => { 稿.丢掉(); set驳(null); set理由(""); }} onOk={() => void 驳回()}>
         <div className="ls-release-ops">{驳 && 有代退(驳) ? "线索会留在原负责人名下，你写的理由会发给申请人和原负责人。" : "线索会留在申请人名下，你写的理由会发给他。"}</div>
+        {稿.提示}
         <Input.TextArea rows={3} maxLength={200} showCount value={理由} onChange={(e) => set理由(e.target.value)} placeholder="写一句驳回理由（必填）" aria-label="驳回理由" />
       </Modal>
     </div>

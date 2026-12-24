@@ -68,6 +68,18 @@ export function 读一份(全名: string): 一份草稿 | null {
   return { v: r.v as Record<string, unknown>, 附件: typeof r.附件 === "number" ? r.附件 : 0, 额外: r.额外 };
 }
 
+/** 这台电脑上没过期的草稿全部（旧页面提交时核对「刷新后带不带得回」用，lib/stale-submit.ts） */
+export function 本机草稿们(): { at: number; v: unknown; 额外?: unknown }[] {
+  try {
+    return Object.keys(localStorage)
+      .filter((k) => k.startsWith(前缀))
+      .map((k) => 读回来(localStorage.getItem(k) ?? ""))
+      .filter((r): r is 存的 => !!r && Date.now() - r.at <= 草稿放几天 * 86400_000);
+  } catch {
+    return [];
+  }
+}
+
 /** 只要表单值（老用法） */
 export function 读草稿(全名: string): Record<string, unknown> | null {
   return 读一份(全名)?.v ?? null;
