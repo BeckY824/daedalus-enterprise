@@ -216,6 +216,7 @@ function 判号(他们: 号行[], projectId: string, 好: { invoiceNo: string; c
   const 本项目的 = 他们.filter((o) => o.projectId === projectId);
   if (本项目的.length) return { error: 本项目同号话 + 已录说明(按订单清单(本项目的)) };
   const 说 = 已录说明(按订单清单(他们));
+  if (是红字(好)) return { error: 红字同号话 + 说 };
   const 首 = 组首(他们);
   if ((首.orderCount ?? 0) < 2) return { error: 同号没声明话 + 说 };
   if (声明不一致(好, 首)) return { error: 同号声明不能改话 + 说 };
@@ -227,6 +228,10 @@ function 判号(他们: 号行[], projectId: string, 好: { invoiceNo: string; c
   if (核对标记 !== 指纹) return { error: 同号要核对话 + 说, 需核对: 按订单清单(他们), 核对指纹: 指纹 };
   return { noHead: null, orderCount: 首.orderCount, invoiceTotal: 首.invoiceTotal };
 }
+
+/** 红字票不和别的订单合用一个号码（合用就等于填了「含几个订单」） */
+const 是红字 = (好: { amount: number | null }) => (好.amount ?? 0) < 0;
+const 红字同号话 = "红字发票要用它自己的号码，这个号码别的订单录过了";
 
 /** 库层唯一索引挡下的（两人同时录同号，后到的被库挡住）：认出来说「先到的为准」 */
 const 撞同号 = (e: unknown) => (e as { code?: string } | null)?.code === "P2002" || /UNIQUE constraint failed/i.test(e instanceof Error ? e.message : "");
@@ -248,7 +253,7 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
     if (!p) return 拒(项目不在话);
     const 挡 = 发票权限(me, h.org, p);
     if (挡) return 拒(挡);
-    const 好 = 规整发票(x, p.contractCurrency || p.currency, 口径.发票录金额);
+    const 好 = 规整发票(x, p.contractCurrency || p.currency, 口径.发票录金额, 财务板块开着());
     if ("error" in 好) return 拒(好.error);
     const 号 = 判号(await 查号(tx, 好.invoiceNo, null), p.id, 好, 核对标记of(x));
     if ("error" in 号) return 拒(号.error, 号.需核对, 号.核对指纹);
@@ -277,13 +282,14 @@ export async function 改发票(me: 凭证操作人, invoiceId: string, x: unkno
     if (p.settleStatus === "已确认") return 拒(确认后不能改话);
     const 过期 = 旧金额过期(i, x);
     if (过期) return 拒(过期);
-    const 好 = 规整发票(x, p.contractCurrency || p.currency, 口径.发票录金额);
+    const 好 = 规整发票(x, p.contractCurrency || p.currency, 口径.发票录金额, 财务板块开着());
     if ("error" in 好) return 拒(好.error);
     const 他们 = await 查号(tx, 好.invoiceNo, i.id);
     let 号列: Partial<号三列> = {};
     if (好.invoiceNo === i.invoiceNo) {
       // 号码没变：同号的别的订单行存在时，声明不能在这里改；只验币种和金额合计
       if (他们.length) {
+        if (是红字(好)) return 拒(红字同号话);
         const 我是首 = i.noHead === 1;
         // 声明（含几单 / 整张金额）归首张管、各订单共用：这里提交的和首张不一样就拒，不假装成功
         if (声明不一致(好, 我是首 ? i : 组首(他们))) return 拒(同号声明不能改话 + 已录说明(按订单清单(他们)));

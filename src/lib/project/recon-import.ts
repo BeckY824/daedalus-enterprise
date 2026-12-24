@@ -22,6 +22,7 @@ import { 规整合同 } from "./contracts";
 import { 多合同开着 } from "./contracts-switch";
 import { 已成交条件 } from "./invoice-list";
 import { 开票按金额开着 } from "./invoiced-state";
+import { 财务板块开着 } from "./finance-board/switch";
 import { 规整回款 } from "./payment-db";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 项目成交钱改成 } from "./profile-rules";
@@ -265,7 +266,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
         continue;
       }
       if (已确认) { 全停(确认后不能改话); continue; }
-      const 查 = 规整发票({ amount: 后("发票金额"), currency: 后("发票币种"), invoiceDate: 后("开票日期"), invoiceNo: 后("发票号码"), orderCount: 票.orderCount, invoiceTotal: 票.invoiceTotal }, p.contractCurrency || p.currency, 口径.发票录金额);
+      const 查 = 规整发票({ amount: 后("发票金额"), currency: 后("发票币种"), invoiceDate: 后("开票日期"), invoiceNo: 后("发票号码"), orderCount: 票.orderCount, invoiceTotal: 票.invoiceTotal, red: (票.amount ?? 0) < 0 }, p.contractCurrency || p.currency, 口径.发票录金额, 财务板块开着());
       if ("error" in 查) 全停(查.error);
     } else {
       if (现.状态 === 作废字) { 全停("作废的合同不能改"); continue; }

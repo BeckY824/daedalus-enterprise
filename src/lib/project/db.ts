@@ -5,7 +5,7 @@
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 改节点计时 } from "./step-timing";
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
-import { 有已确认回款的项目, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟通项目已结束话, 沟通不是组员话, 售后只在交付结清话 } from "./follow-needs-project";
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "./follow-needs-project-text";
@@ -658,7 +658,8 @@ export async function 删项目(me: 谁, projectId: string): Promise<结果 & { 
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (!能管项目(me, p, org)) return { ok: false as const, error: "只有项目负责人、老板或主管能删项目" };
     // 有已确认回款的项目不能彻底删（E-1309 2；这条是不走回收站的直接删，企业版开着软删时走上面那条进回收站）
-    if ((await 有已确认回款的项目(tx, [p.id])).size) return { ok: false as const, error: 有已确认回款话 };
+    const 挡 = await 不能彻底删话(tx, "项目", [p.id]);
+    if (挡) return { ok: false as const, error: 挡 };
     await tx.project.delete({ where: { id: p.id } });
     // 删掉的项目不算进客户状态（删光了 = 清空）
     await 跟着项目重算(tx, 状态开, [p.customerId]);
