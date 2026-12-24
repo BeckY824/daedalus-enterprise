@@ -14,6 +14,7 @@ import { 角色名 } from "@/lib/sync/dept-policy";
 import { 能加进教练名单, 有销售角色们, 名单展开后人数 } from "@/lib/enterprise/coach-scope";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
 import type { OrgCtx } from "./org-shared";
+import { LastLine } from "../SegExtras";
 
 /**
  * 功能开关：市场判定、扫库检测、重复咨询沉睡分配、待认领提醒这几个单键开关（含首页粘贴聊天 4 项、飞书消息直写）（原只在「开关总览」里有入口，
@@ -120,6 +121,7 @@ export default function FeatureSwitchesCard({ ctx, 只: 只摆 }: { ctx: OrgCtx;
                 onChange: (v) => void 拨(p, v), "data-testid": p.testid })}
               <b className="org-rule-name">{s.名}</b>
               <p className="muted org-rule-say">{s.what}</p>
+              <LastLine k={p.键} 值={开着(p.键)} />
               {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}，现在打不开</p>}
               {p.键 === "create_roles" && <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />}
               {p.键 === "coach_scope" && <CoachScopeList ctx={ctx} 开着={开着(p.键)} />}
