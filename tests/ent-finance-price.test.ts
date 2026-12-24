@@ -36,6 +36,8 @@ import { 要附同意话, 不能低于话, 币种不同话 } from "@/lib/project
 import { 附件文件 } from "@/lib/attachments";
 import { POST as 传同意图 } from "@/app/api/finance/price-agree/route";
 import { 看全部 } from "@/lib/team-scope";
+import { 改项目附件类型 } from "@/lib/project/attach-kind-db";
+import { 改价截图不能改类型话 } from "@/lib/project/attach-kind-rules";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 上级: 人, 销管: 人, 条线管: 人, 只读: 人, 财务: 人, 项目id: string;
@@ -275,5 +277,31 @@ describe("页面用的动作和挂载口", () => {
     await 开(false);
     expect((await 挂载(销售)).财务板块).toBeUndefined();
     expect(await 以(销售, () => 读建议价Action(项目id))).toBeNull();
+  });
+});
+
+describe("同意截图不能当项目附件用", () => {
+  const 截图号 = async () => { await 开(true); await 定价(); await 同意(90000); return (await 看全部(() => prisma.attachment.findFirstOrThrow({ where: { priceLogId: { not: null } } }))).id; };
+  const 数 = async () => { const d = await 读必填数据(prisma, await 项目()); return [d.合同附件数, d.项目方案数, d.验收报告数]; };
+
+  it.each([true, false])("负责人拿编号改类型：拒掉、不算合同附件（总开关=%s）", async (板块) => {
+    const id = await 截图号();
+    await 开(板块);
+    for (const 类 of ["合同", "方案", "验收", "其它"]) expect(await 以(销售, () => 改项目附件类型(销售, id, 类))).toEqual({ ok: false, error: 板块 ? 改价截图不能改类型话 : expect.any(String) });
+    expect((await 看全部(() => prisma.attachment.findUniqueOrThrow({ where: { id } }))).tag).toBeNull();
+    expect(await 以(销售, 数)).toEqual([0, 0, 0]);
+  });
+
+  it("没权限的人拿编号改类型：不告诉他这是什么", async () => {
+    const id = await 截图号();
+    const r = await 以(别的销售, () => 改项目附件类型(别的销售, id, "合同"));
+    expect(r.ok).toBe(false);
+    expect(r).not.toEqual({ ok: false, error: 改价截图不能改类型话 });
+  });
+
+  it.each(["合同", "方案", "验收报告"])("以前已经改成「%s」的截图也不算数", async (类) => {
+    const id = await 截图号();
+    await 看全部(() => prisma.attachment.update({ where: { id }, data: { tag: 类 } }));
+    expect(await 以(销售, 数)).toEqual([0, 0, 0]);
   });
 });

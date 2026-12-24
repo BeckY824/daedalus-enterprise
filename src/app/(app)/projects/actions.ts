@@ -768,7 +768,7 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
     if (!往前 && !点交付结清) return { ok: true, 还差: [] };
     // 点交付结清：和 改节点 同样先看进程对不对（没到尾款结算、勾没齐），有问题直接回，不提醒财务、不记拦截（T-0755）
     if (点交付结清 && !待分配占位(me, p)) {
-      const 有验收报告 = 是企业版 && !p.acceptancePassed && (await prisma.attachment.count({ where: { projectId: p.id, tag: "验收报告" } })) > 0;
+      const 有验收报告 = 是企业版 && !p.acceptancePassed && (await prisma.attachment.count({ where: { projectId: p.id, tag: "验收报告", priceLogId: null } })) > 0;
       const 问题 = 改节点问题(本套位置(到, 字典), { ...p, 有验收报告 }, undefined, 是企业版, 字典, 是企业版 && 节点推进管(规则, p));
       if (问题) return { ok: false, error: 问题 };
     }

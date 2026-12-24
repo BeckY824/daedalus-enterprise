@@ -446,7 +446,7 @@ export async function 改节点(
     }
     // 企业版点交付结清：验收认「验收通过」勾或项目附件「验收报告」里有一份（M-必填-11），数一下那一格
     const 有验收报告 = 企业版() && !!result && 是交付(result) && !p.acceptancePassed
-      ? (await 步("数验收报告", () => tx.attachment.count({ where: { projectId: p.id, tag: "验收报告" } }))) > 0
+      ? (await 步("数验收报告", () => tx.attachment.count({ where: { projectId: p.id, tag: "验收报告", priceLogId: null } }))) > 0
       : false;
     // 交付结清只在尾款结算（客户 11-19 定稿）：跟「节点推进」开关一起生效（11-19 定；节点推进管 = 开着、且这个项目在管的范围里）；
     // 项目页 load.ts 交付只在尾款 用同一个判断
@@ -2349,13 +2349,13 @@ export async function 读必填数据(tx: Prisma.TransactionClient, p: 必填项
     })),
     看全部(() => tx.contact.findMany({ where: { customerId: p.customerId }, select: { id: true, name: true, phone: true, email: true, wechat: true, contactMethods: { select: { kind: true, value: true } } } })),
     tx.followUpProject.findMany({ where: { projectId: p.id, followUp: { deletedAt: null } }, select: { node: true, followUp: { select: { initiator: true, content: true, method: true } } } }),
-    tx.attachment.count({ where: { projectId: p.id, tag: "合同" } }),
+    tx.attachment.count({ where: { projectId: p.id, tag: "合同", priceLogId: null } }),
     tx.entProjectPayment.count({ where: { projectId: p.id } }),
-    tx.attachment.count({ where: { projectId: p.id, tag: "方案" } }),
+    tx.attachment.count({ where: { projectId: p.id, tag: "方案", priceLogId: null } }),
     tx.entLeadAssign.findFirst({ where: { projectId: p.id, way: { not: null } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { way: true } }),
     tx.entLeadVerify.findUnique({ where: { projectId: p.id }, select: { verdict: true, finalResult: true, pending: true } }),
     // 验收报告（M-必填-11）：「项目附件」里验收报告那一格传了几份
-    tx.attachment.count({ where: { projectId: p.id, tag: "验收报告" } }),
+    tx.attachment.count({ where: { projectId: p.id, tag: "验收报告", priceLogId: null } }),
     // 物流状态里算「已签收」的名字（客户 11-19 定稿）：按字典默认项 id 认，改了名也认
     签收已读 ?? 已签收物流状态(tx),
   ]);
