@@ -12,13 +12,14 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permissions";
-import { 合同写, 凭证写, 财务板块写 } from "@/lib/team-scope";
+import { 合同写, 凭证写 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 签订合同已完成, 连带提示 } from "./change-guard";
 import { 多合同开着 } from "../contracts-switch";
 import { 能看合同, type 合同操作人 } from "../contracts-db";
 import { 规整合同, 合计合同, 两位 } from "../contracts";
 import { 财务板块开着 } from "./switch";
+import { 按身份写 } from "./write";
 import { 能走, 变更走向, 变更种类们, type 变更状态 } from "./states";
 
 export const 没开话 = "改合同还没打开";
@@ -53,7 +54,13 @@ async function 开头(): Promise<错 | { org: 组织 }> {
 /** 负责人走自己的写权限；财务、系统管理员写新表要放行 */
 export const 是负责人 = (me: 合同操作人, p: 项目, org: 组织) => me.id === p.ownerId && 能编辑项目(me, p, org);
 export const 能发起 = (me: 合同操作人, p: 项目, org: 组织) => 能看合同(me, org, 看项目(p)) && (是负责人(me, p, org) || 能办("财务", me, org) || 是系统管理员(me, org));
-const 写新表 = <T,>(me: 合同操作人, org: 组织, fn: () => Promise<T>): Promise<T> => (能办("财务", me, org) ? 财务板块写(fn) : fn());
+async function 写新表<T>(me: 合同操作人, org: 组织, 项目id: string | null | undefined, fn: () => Promise<T>): Promise<T> {
+  // 项目不在了的不包：里面自己回大白话，一行不写
+  const 在 = 项目id && 能办("财务", me, org) && (await prisma.project.findFirst({ where: { id: 项目id, deletedAt: null }, select: { id: true } }));
+  return 在 ? 按身份写("财务", me, org, fn, [在.id]) : fn();
+}
+/** 只带变更编号的入口：先认出是哪个项目 */
+const 变更的项目 = async (id: string) => (await prisma.entContractChange.findUnique({ where: { id: String(id ?? "") }, select: { projectId: true } }))?.projectId;
 
 /** 这份变更通过、生效以后的合同行长什么样（算连带提示、差多少用） */
 export function 改后合同们<T extends { id: string; kind: string; amount: number; currency: string; status: string; projectId: string }>(合同们: T[], c: { id: string; kind: string; contractId: string | null; projectId: string; newAmount: number | null; newCurrency: string | null }) {
@@ -93,7 +100,7 @@ export async function 发起变更(me: 合同操作人, projectId: string, x: �
   }
   const org = 头.org;
   let 知: 知会 | undefined;
-  const 结 = await 写新表(me, org, () => 合同写(() => 查完再写(async (tx): Promise<结果> => {
+  const 结 = await 写新表(me, org, String(projectId ?? ""), () => 合同写(() => 查完再写(async (tx): Promise<结果> => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p || p.deletedAt) return 拒("这个项目已经不在了，刷新看看");
     if (!能发起(me, p, org)) return 拒(不能发起话);
@@ -134,7 +141,7 @@ export async function 撤回变更(me: 合同操作人, changeId: string, 看到
   const 头 = await 开头();
   if ("ok" in 头) return 头;
   const org = 头.org;
-  return 写新表(me, org, () => 查完再写(async (tx): Promise<结果> => {
+  return 写新表(me, org, await 变更的项目(changeId), () => 查完再写(async (tx): Promise<结果> => {
     const c = await 取变更(tx, changeId);
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
     const p = c.project;
@@ -154,7 +161,7 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
   if (!x.同意 && !原因) return 拒("不同意要写原因");
   const 到: 变更状态 = x.同意 ? "已同意" : "已拒绝";
   let 知: 知会 | undefined;
-  const 结 = await 写新表(me, org, () => 查完再写(async (tx): Promise<结果> => {
+  const 结 = await 写新表(me, org, await 变更的项目(changeId), () => 查完再写(async (tx): Promise<结果> => {
     const c = await 取变更(tx, changeId);
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
     if (!(能办("财务", me, org) || 是系统管理员(me, org)) || !能看合同(me, org, 看项目(c.project))) return 拒(不能审话);
@@ -179,7 +186,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
   const 超 = 超限说明(名, x.文件.字节.byteLength);
   if (超) return 拒(超);
   let 知: 知会 | undefined;
-  const 结 = await 写新表(me, org, () => 合同写(() => 凭证写(() => 查完再写(async (tx): Promise<结果> => {
+  const 结 = await 写新表(me, org, await 变更的项目(changeId), () => 合同写(() => 凭证写(() => 查完再写(async (tx): Promise<结果> => {
     const c = await 取变更(tx, changeId);
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
     const p = c.project;

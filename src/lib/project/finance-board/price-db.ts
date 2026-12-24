@@ -18,6 +18,7 @@ import fs from "node:fs";
 import { 财务名单们 } from "../finance-required-db";
 import { 财务板块开着 } from "./switch";
 import { 按身份写 } from "./write";
+import { 打得开项目 } from "./visible";
 import { 改价记录们 } from "./price-read";
 import { 能看建议价, 比价, 币种不同话, 不能低于话, type 低价办法, type 比价步 } from "./price-rules";
 
@@ -68,7 +69,7 @@ export type 建议价页 =
 export async function 读建议价(me: 谁, projectId: string): Promise<建议价页 | null> {
   if (!财务板块开着()) return null;
   const org = await 读组织();
-  const 看得见 = await prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { id: true } });
+  const 看得见 = await 打得开项目(me, org, projectId);
   const p = await 看全部(() => prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { ownerId: true, pooledAt: true, amount: true, currency: true } }));
   if (!p || (!看得见 && !能办("财务", me, org))) return null;
   const 读出 = await 改价记录们(projectId, me, org);

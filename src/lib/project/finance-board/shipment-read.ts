@@ -10,6 +10,7 @@ import { 能看合同 } from "@/lib/project/contracts-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
+import { 打得开项目 } from "./visible";
 
 const 岗位列 = {
   id: true, seq: true, content: true, status: true, readyAt: true, requestedAt: true, expectedAt: true, method: true, address: true, receiverName: true, receiverPhone: true,
@@ -32,7 +33,7 @@ export async function 项目发货单们(me: 谁, org: 组织 | null, projectId:
   const p = await 照限定(() => db.project.findFirst({
     where: { id: projectId, deletedAt: null }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } },
   }));
-  if (!p) return [];
+  if (!p || !(await 打得开项目(me, org, projectId))) return [];
   const 行们 = await db.entShipment.findMany({ where: { projectId }, orderBy: { seq: "asc" } });
   if (能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 行们;
   return 行们.map((r) => ({ ...r, owedAmount: null, owedCurrency: null, promisedPayAt: null, chasedById: null, verdictReason: null }));

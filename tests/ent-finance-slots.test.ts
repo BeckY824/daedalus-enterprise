@@ -99,7 +99,7 @@ describe("开着、照旧拦（默认）", () => {
     const p = await 首款项目(); await 记回款(p.id);
     expect(await 推首款(p.id)).toMatchObject({ ok: false });
     expect((await 挂(p.id)).财务等待?.缺).toEqual(["首款回款财务确认"]);
-    expect((await 挂(p.id)).财务板块).toEqual({ 卡: { 建议成交价: expect.objectContaining({ 能看: true, 价: null }) } });
+    expect((await 挂(p.id)).财务板块).toEqual({ 卡: { 建议成交价: expect.objectContaining({ 能看: true, 价: null }), 合同变更: expect.objectContaining({ 缺多合同: true, 可发起: false, 变更们: [] }) } });
     expect(await 点结清((await 结清项目()).id)).toMatchObject({ ok: false });
   });
   it.each([["平台单", { platformOrder: true }], ["无定金", { noDeposit: true }]])("%s：一笔回款都没有也能过首款，必填里的回款也不要", async (_, 标) => {

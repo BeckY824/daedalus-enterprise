@@ -9,6 +9,7 @@ import type { 卡上下文 } from "@/app/(app)/projects/[id]/finance/load";
 import { 多合同开着 } from "../contracts-switch";
 import { 能看合同 } from "../contracts-db";
 import { 合计合同 } from "../contracts";
+import { 打得开项目 } from "./visible";
 import { 签订合同已完成, 连带提示 } from "./change-guard";
 import { 项目选, 看项目, 是负责人, 能发起, 丢了, 改后合同们 } from "./contract-change-db";
 import { 算一份, 分, 元 } from "./money";
@@ -45,7 +46,7 @@ function 差话(c: { kind: string; oldAmount: number | null; oldCurrency: string
 export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Promise<变更卡数据 | null> {
   if (!org) return null;
   const p = await prisma.project.findUnique({ where: { id: 行.id }, select: 项目选 });
-  if (!p || !能看合同(me, org, 看项目(p))) return null;
+  if (!p || !(await 打得开项目(me, org, p.id)) || !能看合同(me, org, 看项目(p))) return null;
   const 变更 = await prisma.entContractChange.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
   const 开了 = 多合同开着();
   const 有权发起 = 签订合同已完成(p) && 能发起(me, p, org) && !p.deletedAt;
