@@ -359,7 +359,7 @@
       "src/lib/project/new-cust-assign.ts": "91e8d875073b48bd",
       "src/lib/project/nightly.ts": "b27d2a912e657197",
       "src/lib/project/other-fee-migrate.ts": "d25c9c4c2100714a",
-      "src/lib/project/pool-owner.ts": "669556a14dc1a3c0",
+      "src/lib/project/pool-owner.ts": "ae3b08e7d3e9fbb4",
       "src/lib/project/profile-receipts.ts": "1d1abfcafe83a19e",
       "src/lib/project/proof-db.ts": "83d81e2dab0037bf",
       "src/lib/project/recon-scope.ts": "5ef19940ca16cf0d",
