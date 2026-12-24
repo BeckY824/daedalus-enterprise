@@ -91,9 +91,12 @@ export async function 备好星标(userId: string): Promise<boolean> {
 }
 
 export async function 收藏了吗(userId: string, customerId: string): Promise<boolean> {
+  // 平常一句（同列表那一路）；老收藏还没搬的才走 星的来处。不过限定层：调用方传的是已经看得到的客户
+  const 亮 = await 这几位里点亮的(userId, [customerId]);
+  if (亮) return 亮.has(customerId);
   const 老 = await 星的来处(userId);
   if (老) return 老.includes(customerId);
-  return !!(await prisma.customerStar.findFirst({ where: { userId, customerId, openMark: 1 }, select: { id: true } }));
+  return !!(await 这几位里点亮的(userId, [customerId]))?.has(customerId);
 }
 
 /**
