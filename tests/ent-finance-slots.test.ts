@@ -19,7 +19,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
-import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 按必填推进, 改节点, 勾交付, 记项目沟通, 读必填数据 } from "@/lib/project/db";
@@ -45,9 +45,11 @@ const 造人 = async (key: string, name: string, role: string, bizRole: string):
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
 const 刷 = () => { invalidateSettingsCache(); 清能力缓存(); };
-const 开 = async (板块: boolean) => { for (const k of ["finance-mgmt", "finance-proof", "invoice-by-amount"] as const) await 写能力开关(k, true); await 写能力开关("finance-board", 板块); 刷(); };
+/** 清完要重新载入：开关是同步读进程缓存的，空缓存 = 全关 */
+const 载 = async () => { 刷(); await 载入能力开关(); };
+const 开 = async (板块: boolean) => { for (const k of ["finance-mgmt", "finance-proof", "invoice-by-amount"] as const) await 写能力开关(k, true); await 写能力开关("finance-board", 板块); await 载(); };
 type 拦 = "照旧拦" | "提醒";
-const 设 = async (首: 拦, 清: 拦) => { await 设两道拦("首款到账", 首); await 设两道拦("交付结清", 清); 刷(); };
+const 设 = async (首: 拦, 清: 拦) => { await 设两道拦("首款到账", 首); await 设两道拦("交付结清", 清); await 载(); };
 const 提醒 = () => 设("提醒", "提醒");
 const 推进规则: 组织规则 = { ...默认组织规则, 节点推进: { 开: true, 必填: { 首款到账: ["回款"], 生产备货: ["备货状态"] }, 生效于: null, 范围: "全部" } };
 const 建 = (补: Record<string, unknown>) => prisma.project.create({ data: { name: "编造项目甲", customerId: 客户, ownerId: 销售.id, creatorId: 销售.id, amount: 100000, currency: "CNY", contractAmount: 120000, contractCurrency: "CNY", ...补 } as never });
