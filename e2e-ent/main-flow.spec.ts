@@ -93,7 +93,7 @@ test("设置：老板有企业版导入和组织架构；销售只剩个人几�
   // 直开别人的段也不该给：正文里没有这一段
   await page.goto("/settings?tab=org");
   await page.waitForSelector("main .set-nav-i");
-  await expect(page.getByRole("main").locator("section#org, section#members, section#perm")).toHaveCount(0);
+  await expect(page.getByRole("main").locator("section#org, section#members, section#visibility")).toHaveCount(0);
 });
 
 test("设置 → 组织架构：飞书没填凭据时，「立即同步」灰着，「飞书连接」摆着等填", async ({ page }) => {
