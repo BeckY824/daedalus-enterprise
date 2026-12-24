@@ -79,6 +79,10 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 80%, v
 .notice-item { display: flex; gap: 12px; width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--text-muted); font: inherit; text-align: left; cursor: pointer;
   transition: background var(--t-fast) var(--ease); }
 .notice-item:hover { background: var(--row-hover); }
+/* 未读整条：左侧 3px 蓝竖条 + 浅蓝底（T-1095）。画在 li 上，条下面的按钮一起算；里面的按钮悬停不铺灰，免得盖掉竖条 */
+.notice-list > li:has(> .notice-item.unread) { background: var(--brand-bg); box-shadow: inset 3px 0 0 var(--brand); }
+.notice-list > li:has(> .notice-item.unread) > .notice-item { background: transparent; }
+.notice-item.unread .notice-ic { background: var(--panel); }
 .notice-dot { flex: none; width: 8px; height: 8px; margin-top: 6px; border-radius: 50%; background: transparent; }
 .notice-item.unread .notice-dot { background: var(--brand); }
 .notice-main { display: grid; gap: 2px; min-width: 0; flex: 1; }
