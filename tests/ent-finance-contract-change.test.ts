@@ -147,3 +147,47 @@ describe("改合同", () => {
     expect(await 改(销售, 130)).toEqual({ ok: false, error: 先撤结算话 });
   });
 });
+
+describe("改合同：通知、版本号、上传上限", () => {
+  const 收到 = async () => (await prisma.entNotice.findMany({ where: { kind: "合同变更" } })).map((n) => n.userId).sort();
+  const 清通知 = () => prisma.entNotice.deleteMany({});
+  const 审 = (id: string, 同意: boolean, 看到的: "待审" | "待重审" = "待审") => 以(财务, () => 审变更(财务, id, { 同意, 原因: "编造原因", 看到的 }));
+  const 传 = (id: string, amount: number, 字节 = 件.字节) => 以(销售, () => 传签好件(销售, id, { amount, currency: "CNY", 文件: { ...件, 字节 } }));
+
+  it("发起通知财务；同意、拒绝、待重审通知发起人和负责人", async () => {
+    const r = 成(await 改(销售, 120));
+    expect(await 收到()).toEqual([财务.id]);
+    await 清通知();
+    成(await 审(r.id, true));
+    expect(await 收到()).toEqual([销售.id]);
+    await 清通知();
+    成(await 传(r.id, 110));
+    expect(await 收到()).toEqual([销售.id]);
+    await 清通知();
+    成(await 审(r.id, false, "待重审"));
+    expect(await 收到()).toEqual([销售.id]);
+  });
+  it("关着：不发通知", async () => {
+    await 开(false);
+    await 改(销售, 120);
+    expect(await prisma.entNotice.count()).toBe(0);
+  });
+  it("版本号按这份合同累计，不按整个项目", async () => {
+    const 二 = (await prisma.entProjectContract.create({ data: { projectId: 项目id, kind: "补充协议", amount: 10, currency: "CNY" } })).id;
+    const 走 = async (contractId: string, amount: number) => {
+      const r = 成(await 以(销售, () => 发起变更(销售, 项目id, { kind: "改金额", contractId, amount, currency: "CNY", reason: "客户加量" })));
+      成(await 审(r.id, true));
+      成(await 传(r.id, amount));
+      return (await prisma.attachment.findFirstOrThrow({ where: { contractChangeId: r.id } })).contractVersion;
+    };
+    expect([await 走(合同id, 120), await 走(二, 20), await 走(合同id, 130)]).toEqual([1, 1, 2]);
+  });
+  it("签好件超过附件大小上限、个数上限都不收，变更停在已同意", async () => {
+    const r = 成(await 改(销售, 120));
+    成(await 审(r.id, true));
+    expect((await 传(r.id, 120, new Uint8Array(20 * 1024 * 1024 + 1))).ok).toBe(false);
+    await prisma.attachment.createMany({ data: Array.from({ length: 100 }, (_, i) => ({ projectId: 项目id, name: `f${i}`, mime: "application/pdf", size: 1, sha256: "x" })) });
+    expect((await 传(r.id, 120)).ok).toBe(false);
+    expect((await prisma.entContractChange.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("已同意");
+  });
+});
