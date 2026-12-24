@@ -14,7 +14,8 @@ vi.mock("@/lib/tenant/context", () => ({ multiTenant: () => state.hosted }));
 vi.mock("@/lib/tenant/workspace-access", () => ({ accessibleWorkspacesFor: async () => state.workspaces }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false, listModelOptions: async () => [] }));
 vi.mock("@/lib/ai-meter", () => ({ 读AI计次: async () => ({}), 不计次: {} }));
-vi.mock("@/lib/phone-dedupe", () => ({ 记下分机留存起: async () => {} }));
+// 只换这一个，其余用真的：查重 SQL 从这里取函数，整份换空壳会在引入时就报错（第 9 趟全套红过）
+vi.mock("@/lib/phone-dedupe", async (原) => ({ ...(await 原<object>()), 记下分机留存起: async () => {} }));
 // 左栏「开票」入口按 能用开票列表 算（E-593），要读组织名单；这条测试只管计数，桩掉它
 vi.mock("@/lib/project/invoice-list", () => ({ 能用开票列表: async () => false }));
 // 企业版首页背调入口要读组织权限（layout 11-12 起），这条只数左栏的查询，不管它
