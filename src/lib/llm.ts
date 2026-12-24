@@ -199,6 +199,9 @@ const 看门表 = new WeakMap<object, 流式看门>();
 /** 一次 chatRaw 里主 / 备两趟共用的计时与换备用状态（总超时只算一份，从 起 起算） */
 type 换备状态 = { 起: number; 备: string | null; 已换: boolean; 主错?: unknown };
 
+/** 请求没拿到任何回包（断网、地址不通）：按类型认，别比文字 */
+export class AI连不上 extends Error {}
+
 /**
  * 所有对话请求的出口。主模型超时 / 5xx 重发仍失败 / 429，且设了 LLM_FALLBACK_MODEL 时，换备用模型只发一次（llm-fallback.ts）；
  * 备用也失败就抛主模型那次的原错误（话术不变），人点停则照抛。不设变量时这里什么都不多做。
@@ -315,7 +318,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
     // 超时、人点了停：原样抛，调用方按 name 认（TimeoutError / AbortError）
     if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) return e;
     // 断网时 fetch 抛的是一句英文「fetch failed」，原来直接摆到界面上（2026-10-02 排查 AI B1）
-    return 标已记(new Error("连不上 AI 服务，检查一下网络再试"));
+    return 标已记(new AI连不上("连不上 AI 服务，检查一下网络再试"));
   };
   try {
     for (let 第 = 1; ; 第++) {

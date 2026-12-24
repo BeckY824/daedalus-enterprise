@@ -9,7 +9,7 @@
 import { 分片 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { chatMessagesJSON } from "@/lib/llm";
+import { AI连不上, chatMessagesJSON } from "@/lib/llm";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
@@ -46,7 +46,7 @@ export const 真归类判官: 归类判官 = async (文, 名们, 超时) => {
 /** 接口明确拒了（额度、密钥、限流、上游坏，都带 status）或根本没连上：AI 没看到这段原文，不算一次 */
 const 没问到 = (e: unknown): boolean => {
   const o = e as { status?: unknown; 不降级?: unknown } | null;
-  return typeof o?.status === "number" || o?.不降级 === true || e instanceof TypeError;
+  return typeof o?.status === "number" || o?.不降级 === true || e instanceof AI连不上 || e instanceof TypeError; // TypeError = 回包读到一半断了
 };
 
 /** 业务事务里调：写下（或改写）原因时把类别行置成待归纳，原来的类别作废。原文 = 存进库的那句 */

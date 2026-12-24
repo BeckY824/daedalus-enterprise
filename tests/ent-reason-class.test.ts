@@ -65,7 +65,7 @@ beforeEach(async () => {
   管理员 = await 造人("a@x", "只读某某", "ADMIN", "admin");
   教练 = await 造人("c@x", "教练某某", "SALES", "coach");
 });
-afterEach(() => { 设归类调度(null); vi.unstubAllEnvs(); 忘掉企业版范围(); });
+afterEach(() => { 设归类调度(null); vi.unstubAllEnvs(); vi.unstubAllGlobals(); 忘掉企业版范围(); });
 
 describe("送出前遮掉（用例 21）", () => {
   it("号码、邮箱、别的客户的全名 / 去尾 / 简称 / 回收站里的、联系人、同事都不出去，翻页不漏", async () => {
@@ -239,5 +239,21 @@ describe("「重复线索」确认和改类别的权限", () => {
     expect(await 以(上级, () => 改原因类别({ ...a.入, hash: "旧的" }, "其他"))).toMatchObject({ ok: false });
     expect(await 以(系管, () => 改原因类别({ ...a.入, 来源: "转让" }, "其他"))).toMatchObject({ ok: false });
     expect(await 行(a.id)).toMatchObject({ status: "待确认", editedById: null });
+  });
+});
+
+const 配AI = () => { vi.stubEnv("LLM_API_KEY", "fake"); vi.stubEnv("LLM_BASE_URL", "http://127.0.0.1:9/v1"); vi.stubEnv("LLM_MODEL", "fake"); invalidateSettingsCache(); };
+const 打桩 = (f: () => Promise<Response>) => { const 发 = vi.fn(f); vi.stubGlobal("fetch", 发); return 发; };
+const 回码 = (status: number, message = "x") => async () => new Response(JSON.stringify({ error: { message } }), { status, headers: { "Content-Type": "application/json" } });
+
+describe("真判官：没问到的不算次数", () => {
+  it("断网：补跑几遍都不算次数，一遍碰到就停", async () => {
+    配AI();
+    const 发 = 打桩(async () => { throw new TypeError("fetch failed"); });
+    const a = await 判无效();
+    await 判无效("另外写的一句完全不同的原因");
+    for (let i = 0; i < 3; i++) expect(await 归原因(null, { 现在: 后(i * 2) })).toMatchObject({ 问了: 0, 停因: "AI没问到" });
+    expect(发).toHaveBeenCalledTimes(3);
+    expect(await 行(a.id)).toMatchObject({ status: "待归纳", tries: 0 });
   });
 });
