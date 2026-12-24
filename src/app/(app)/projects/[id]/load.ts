@@ -625,8 +625,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     带着范围层的回避子查询，再按 id 接回来」，和取的是哪一个项目无关——8.6 万客户库拷贝上每次 270–300 ms（销售、销售管理进客户详情的大头，11-22 切页卡顿调研）。
     logs 是同一个关系、同一个范围，取回不到上限条就是全部，直接用条数；到了上限才另数一句（只数这一个项目）
   */
-  const 留痕数 = 概况 ? 概况.条数 : p.logs.length < 留痕取几条 ? p.logs.length : await prisma.projectNodeLog.count({ where: { projectId: p.id } });
-  const 删除头 = 企业 ? await 读删除头(me, org, "project", p.id) : { 删除设定: null, 在途删除: undefined, 不出删除: false };
+  const 留痕数 = 概况 ? 概况.条数 : p.logs.length < 留痕取几条 ? p.logs.length : await prisma.projectNodeLog.count({ where: { projectId: p.id } }); const 删除头 = 企业 ? await 读删除头(me, org, "project", p.id) : { 删除设定: null, 在途删除: undefined, 不出删除: false };
   const 详情: 项目详情 = {
     收藏了: await 项目收藏了吗(me.id, id),
     id: p.id, name: 公海名打码(p.name, !!p.customer.pool), remark: 码(p.remark), amount: 钱遮 ? 0 : p.amount, currency: p.currency,

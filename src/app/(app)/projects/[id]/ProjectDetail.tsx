@@ -2559,8 +2559,7 @@ export default function ProjectDetail({
           {嵌入.转走回执}
           {嵌入.同事项目}
           {/* 「已并入」那一行自己套 .cd-notice（撤回后结果还要写在原处，没并入时画空、不留空格子） */}
-          <DeletePendingLine 待={p.在途删除} />
-          {已并入口}
+          <DeletePendingLine 待={p.在途删除} />{已并入口}
           {(p.pooled || 异常 || p.客户在谁名下 || p.放弃 || p.历史待补) && <div className="cd-notice">{告示}</div>}
           <div className="cd-mid">
             {节点卡}
@@ -2614,8 +2613,7 @@ export default function ProjectDetail({
         页头
       )}
 
-      <DeletePendingLine 待={p.在途删除} />
-      {已并入口}
+      <DeletePendingLine 待={p.在途删除} />{已并入口}
       {告示}
 
       {p.企业版 ? (
