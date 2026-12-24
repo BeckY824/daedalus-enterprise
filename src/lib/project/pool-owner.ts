@@ -178,17 +178,23 @@ export async function 公海里历史负责人是(db: 读项目, 人们: readonl
   return 行.map((r) => r.id);
 }
 
+/** 所在客户还在他 90 天冷却里的公海项目（T-0975，判定在 return-cooldown-db.ts）；动态引：那边引着本文件 */
+async function 冷却客户的(meId: string, 只看?: readonly string[]): Promise<{ id: string; creatorId: string }[]> {
+  const [{ 冷却客户的公海项目 }, { prisma }] = await Promise.all([import("@/lib/enterprise/return-cooldown-db"), import("@/lib/prisma")]);
+  return 冷却客户的公海项目(prisma, meId, 只看);
+}
+
 /**
- * 现在在公海里、我是历史负责人的项目 id（原负责人回避开着才算，不然空）。列表、统一公海页用来把这些行剔掉
+ * 现在在公海里、我是历史负责人的项目 id（含所在客户还在我冷却里的，T-0975；原负责人回避开着才算，不然空）。列表、统一公海页用来把这些行剔掉
  */
 export async function 我回避的公海项目(db: 读项目, meId: string): Promise<string[]> {
   if (!原负责人回避()) return [];
   // 市场成员创建人自己建的、自己放回的：回避只拦领、不拦看（E-855 / E-857，创建人算市场成员 一处判），不进这份「看不到」的名单
   if (创建人算市场成员(await 权限组织(), meId)) {
     const 行 = await 看全部(() => db.project.findMany({ where: { pooledAt: { gte: 冷却起点() }, deletedAt: null, poolPrevOwnerId: meId, creatorId: { not: meId } }, select: { id: true } }));
-    return 行.map((r) => r.id);
+    return [...new Set([...行.map((r) => r.id), ...(await 冷却客户的(meId)).filter((p) => p.creatorId !== meId).map((p) => p.id)])];
   }
-  return 公海里历史负责人是(db, [meId]);
+  return [...new Set([...(await 公海里历史负责人是(db, [meId])), ...(await 冷却客户的(meId)).map((p) => p.id)])];
 }
 
 /**
@@ -285,7 +291,7 @@ export async function 回避豁免(me: 谁): Promise<boolean> {
  */
 export async function 原负责人挡着(db: 读项目, me: 谁, p: { id: string; pooledAt?: Date | null }): Promise<boolean> {
   if (!p.pooledAt || !原负责人回避() || (await 回避豁免(me))) return false;
-  return (await 项目回避人(db, p.id)) === me.id;
+  return (await 项目回避人(db, p.id)) === me.id || (await 冷却客户的(me.id, [p.id])).length > 0;
 }
 
 /** 一个项目的原负责人（Project.poolPrevOwnerId，E-417 包 2）：只读原列、不判冷却，留痕 / 交接 / 卡点交接用；没记（空列）返回 null。不看在不在公海，调用方自己先判 pooledAt。包 看全部 */
