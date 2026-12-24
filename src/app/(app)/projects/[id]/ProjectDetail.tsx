@@ -1543,8 +1543,7 @@ export default function ProjectDetail({
       )}
     </div>
   );
-  // E-1601：财务管理开着，金额是「项目资料」下面单独一张卡；没开还是原来夹在资料里的那几行
-  const 金额总览 = 卡开 ? <ProjectAmountCard c={金额格} 预计后={金额核实行} /> : null;
+  const 金额总览 = 卡开 ? <ProjectAmountCard c={金额格} 预计后={金额核实行} /> : null; // E-1601：财务管理开着是单独一张卡，没开还夹在资料里
   const 项目卡 = (
     <Card
       // 设计语言 D5 · M10：行距 34、悬停整行浅底 + 行尾铅笔、改的时候标签顶对齐、卡头图标点击区 28 / 44（globals.css .proj-info）
