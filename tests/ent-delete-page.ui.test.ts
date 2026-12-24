@@ -32,7 +32,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const 底 = { batchId: "b", 原因: "建档的时候录重复了一条", 状态: "待处理", 说明: null, 提交时间: "2001-06-15 10:00", 处理时间: null, 已失效: null, 类别: null, 公海: false, 并入过客户: false };
+const 底 = { batchId: "b", 原因: "建档的时候录重复了一条", 状态: "待处理", 说明: null, 提交时间: "提交时刻甲", 处理时间: null, 已失效: null, 类别: null, 公海: false, 并入过客户: false };
 const 甲 = { ...底, id: "r1", kind: "customer", targetId: "c1", customerId: "c1", 名: "某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售中心", 申请人: "销售甲", 名下项目数: 2, 金额: { 回款: [{ 币种: "CNY", 合计: 1200 }], 合同: [{ 币种: "CNY", 合计: 5000 }] } };
 const 乙 = { ...底, id: "r2", kind: "project", targetId: "p2", customerId: "c2", 名: "乙项目", 申请人: "销售乙", 名下项目数: null, 金额: null };
 const 废 = { ...甲, id: "r3", targetId: "c3", customerId: "c3", 名: "丙公司", 已失效: "已并入「丁公司」", 公海: true };
@@ -57,7 +57,7 @@ describe("删除申请处理页", () => {
     const page = await 开("__页", 管页);
     await page.getByText("待处理的删除申请").waitFor();
     const 甲行 = await 一行(page, "r1").innerText();
-    for (const 字 of ["销售甲", "建档的时候录重复了一条", "名下 2 个项目", "回款", "1,200", "合同", "5,000", "2001-06-15 10:00"]) expect(甲行).toContain(字);
+    for (const 字 of ["销售甲", "建档的时候录重复了一条", "名下 2 个项目", "回款", "1,200", "合同", "5,000", "提交时刻甲"]) expect(甲行).toContain(字);
     expect(await 一行(page, "r1").getByRole("link", { name: 甲.名 }).getAttribute("href")).toBe("/customers/c1");
     expect(await 一行(page, "r2").getByRole("link", { name: "乙项目" }).getAttribute("href")).toBe("/projects/p2");
     expect(await 一行(page, "r2").innerText()).not.toMatch(/回款|合同|名下/);
