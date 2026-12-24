@@ -176,7 +176,12 @@ const 撤客户页 = async (r: 成) => {
 };
 
 describe("回避的跟着分出去了：回执按实际带走的算", () => {
-  beforeEach(() => { vi.useRealTimers(); }); // 撤销时限拿库里默认的留痕时刻比，不能钉时钟
+  beforeEach(async () => {
+    vi.useRealTimers(); // 撤销时限拿库里默认的留痕时刻比，不能钉时钟
+    // 接手人直属操作人：分给管理范围外的人，撤销本来就不让
+    await prisma.entMember.update({ where: { userId: 销售.id }, data: { managerId: 销管.id } });
+    忘掉企业版范围();
+  });
 
   it.each([0, 1])("客户该回避、勾了名下别人放回的项目（另有 %i 位正常客户）", async (另) => {
     const 我的 = await 公海客户(销管), 项 = await 名下项目(我的.id, 系统管理员);
