@@ -24,14 +24,16 @@ const 占位 = (n: number) => Array.from({ length: n }, () => "?").join(", ");
 
 /** 联系人主表上放号的三格和叫法 */
 const 联系人号格名 = [["phone", "电话"], ["email", "邮箱"], ["wechat", "微信"]] as const;
+/** 导入时要查占用的格：客户行只有电话和自己的微信（T-1060；邮箱只在恢复时查，见 revert-taken.ts） */
+const 客户号格名 = [["wechat", "微信"]] as const;
 /** 联系人这一格的号：清洗上线前导的批次、记下的冲突里微信号是原文，比号、写回之前先清（同 clean.ts 的 清微信） */
 export const 清号 = (格: string, 号: unknown): string => {
   const s = String(号 ?? "");
   return (格 === "wechat" && s ? 清微信(s).值 : s).trim();
 };
-/** 这条客户 / 联系人要写的号：电话列（含从 WhatsApp 列放进电话的）在前，另号在后；联系人的邮箱、微信也算（导入入口只有企业版开，这里不再判版本） */
+/** 这条客户 / 联系人要写的号：电话列（含从 WhatsApp 列放进电话的）在前，另号在后；联系人的邮箱、微信，客户行的微信也算（导入入口只有企业版开，这里不再判版本） */
 export const 客户的号们 = (w: Pick<待写, "实体" | "值" | "另号">): string[] => {
-  const 格们: readonly string[] = w.实体 === "customer" ? ["phone"] : w.实体 === "contact" ? 联系人号格名.map(([格]) => 格) : [];
+  const 格们: readonly string[] = w.实体 === "customer" ? ["phone", "wechat"] : w.实体 === "contact" ? 联系人号格名.map(([格]) => 格) : [];
   return 格们.length ? [...格们.map((格) => 清号(格, w.值[格])), ...(w.另号 ?? [])].filter(Boolean) : [];
 };
 
@@ -108,24 +110,32 @@ export const 号被占没加话 = (号: string) => `号码「${号}」已经是�
 
 /** 联系人的这一格没写的那句 */
 export const 联系人号被占话 = (叫法: string, 号: string) => `${叫法}「${号}」已经是别的客户的号码，没写到这位联系人身上；别的格照常导入`;
+/** 客户行自己的微信没写的那句 */
+export const 客户号被占话 = (叫法: string, 号: string) => `${叫法}「${号}」已经是别的客户的号码，没写到这家客户身上；别的格照常导入`;
+type 写现场 = { 号占用?: 占用表; 刚占?: { 号: string; id: string }[] };
 /**
- * 联系人要写的三格（电话 / 邮箱 / 微信）里被别家占着的：逐格 去掉、说一句，返回有没有；没被占的记成这家的。
- * 自己这家（customerId）占着的不算。现 = 写的现场：有 刚占 的整行写成了才算占上，没有的当场占上（定冲突，一个事务到底）
+ * 要写的号格里被别家占着的：逐格 去掉、说一句，返回有没有；没被占的记成这家的。
+ * 自己这家（customerId，还没建出来的给空串）占着的不算。现 = 写的现场：有 刚占 的整行写成了才算占上，没有的当场占上（定冲突，一个事务到底）
  */
-export async function 拦联系人号(现: { 号占用?: 占用表; 刚占?: { 号: string; id: string }[] }, 值: Readonly<值表>, customerId: string, 去掉: (格: string) => void, 说: (话: string) => Promise<void>): Promise<boolean> {
+async function 拦号格(格们: readonly (readonly [string, string])[], 话: (叫法: string, 号: string) => string, 现: 写现场, 值: Readonly<值表>, customerId: string, 去掉: (格: string) => void, 说: (话: string) => Promise<void>): Promise<boolean> {
   let 有 = false;
-  for (const [格, 叫法] of 联系人号格名) {
+  for (const [格, 叫法] of 格们) {
     const 号 = String(值[格] ?? "").trim();
     if (!号) continue;
     if (被占(现.号占用, 号, customerId)) {
       去掉(格);
-      await 说(联系人号被占话(叫法, 号));
+      await 说(话(叫法, 号));
       有 = true;
     } else if (现.刚占) 现.刚占.push({ 号, id: customerId });
     else 占上(现.号占用, [号], customerId);
   }
   return 有;
 }
+type 拦参 = [现: 写现场, 值: Readonly<值表>, customerId: string, 去掉: (格: string) => void, 说: (话: string) => Promise<void>];
+/** 联系人要写的三格（电话 / 邮箱 / 微信） */
+export const 拦联系人号 = (...参: 拦参) => 拦号格(联系人号格名, 联系人号被占话, ...参);
+/** 客户行自己的微信（外贸档案那格） */
+export const 拦客户号 = (...参: 拦参) => 拦号格(客户号格名, 客户号被占话, ...参);
 
 /**
  * 对照行「上次已写」里记另号的那一键（值 = 号的 JSON 数组，不是字段，三方比对不看它）。

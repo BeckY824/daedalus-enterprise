@@ -40,7 +40,7 @@ import { 客户名拆人名 } from "../enterprise/contact-name-from-customer";
 import { 验号码 } from "../enterprise/contact-format";
 import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 外贸缺号话 } from "./wa-phone";
-import { 号占用, 号被占没加话, 号删过话, 写过的号键, 记另号, 被占, 占上, 拦联系人号, type 占用表 } from "./wa-taken";
+import { 号占用, 号被占没加话, 号删过话, 写过的号键, 记另号, 被占, 占上, 拦联系人号, 拦客户号, type 占用表 } from "./wa-taken";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
@@ -927,7 +927,10 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
     if (别线) throw new 写不进(别线);
   }
   // 联系人的号被别家占着：那格留空、写明，指纹记标记，让出来后同一份表再导能补上
-  const 号没写 = w.实体 === "contact" && (await 拦联系人号(现, v, String(v.customerId), (格) => { v[格] = null; }, (话) => 记没写的格(tx, 现.批次Id, w, 话)));
+  const 去掉格 = (格: string) => { v[格] = null; };
+  const 说 = (话: string) => 记没写的格(tx, 现.批次Id, w, 话);
+  // 客户还没建出来：占上的号等建完和电话一起记
+  const 号没写 = w.实体 === "contact" ? await 拦联系人号(现, v, String(v.customerId), 去掉格, 说) : w.实体 === "customer" && (await 拦客户号({ 号占用: 现.号占用, 刚占: [] }, v, "", 去掉格, 说));
   const id = await 建(tx, w.实体, v, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人);
   await tx.entExternalRef.create({
     data: { source: 现.源, entity: w.实体, externalId: w.外部ID, targetId: id, fingerprint: 号没写 ? 金额没写标记(w.指纹) : w.指纹, written: J(记另号(v, w.另号)), raw: J(w.原始), batchId: 现.批次Id },
@@ -938,7 +941,7 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
     await 无主客户进公海(tx, 现, id, v);
     await 号码待补(tx, 现.批次Id, id, v.phone, true, 创建人);
     for (const 号 of w.另号 ?? []) await 号码待补(tx, 现.批次Id, id, 号, true, 创建人);
-    现.刚占?.push(...[串(v.phone ?? null) ?? "", ...(w.另号 ?? [])].map((号) => ({ 号, id })));
+    现.刚占?.push(...[串(v.phone ?? null) ?? "", 串(v.wechat ?? null) ?? "", ...(w.另号 ?? [])].map((号) => ({ 号, id })));
   }
   if (w.实体 === "lead" && 现.项目) await 线索落项目(tx, 现, w, id, v);
   return "新建";
@@ -1235,6 +1238,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   }
   // 联系人改成的号被别家占着：那格不动，「上次已写」留旧值（同客户的号）
   if (w.实体 === "contact" && (await 拦联系人号(现, 改动, String(现值.customerId), (格) => { delete 改动[格]; delete before[格]; 新上次[格] = 上次[格] ?? null; }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
+  if (w.实体 === "customer" && (await 拦客户号(现, 改动, ref.targetId, (格) => { delete 改动[格]; delete before[格]; 新上次[格] = 上次[格] ?? null; }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
   const 写了的另号: string[] = [];
   if (w.实体 === "customer") for (const 号 of w.另号 ?? []) if (await 加号(号)) 写了的另号.push(号);
   const 批: 改的批 = { 批次Id: 现.批次Id, 补培育: !!现.补培育, 操作人: 现.操作人 };

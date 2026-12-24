@@ -1,5 +1,5 @@
 /**
- * 撤回后再恢复：写回之前查号有没有被别家占着（号码全公司唯一 P-全局-09，T-0982）。电话、邮箱、微信都查，自己这家占着的不算。
+ * 撤回后再恢复：写回之前查号有没有被别家占着（号码全公司唯一 P-全局-09，T-0982）。电话、邮箱、微信、客户行的 WhatsApp 都查，自己这家占着的不算。
  * 被占的那格不写回并写明；导入记录、对照行跟着实写的记，对照行指纹打「有格没写」标记，号让出来后再导能补上
  */
 import type { Prisma } from "@/generated/prisma";
@@ -21,7 +21,8 @@ type 引用行 = Prisma.EntExternalRefGetPayload<object>;
 /** 表 = 这一段要写回的号被谁占着；话 = 正在恢复的这一条哪几格没写回 */
 export type 号查 = { 表: 占用表; 话: string[] };
 
-const 号格 = { customer: [["phone", "号码"]], contact: [["phone", "电话"], ["email", "邮箱"], ["wechat", "微信"]] } as const;
+/** 客户的后三格在外贸档案那一行（T-1060）：建回时在快照的 extra 里，改回时和电话平铺 */
+const 号格 = { customer: [["phone", "号码"], ["email", "邮箱"], ["wechat", "微信"], ["whatsapp", "WhatsApp"]], contact: [["phone", "电话"], ["email", "邮箱"], ["wechat", "微信"]] } as const;
 const 没写回话 = (叫法: string, 号: string) => `${叫法}「${号}」已经是别的客户的号码，恢复时没写回；别的照常恢复`;
 
 /** 这一段回收区要写回的号一次查完：建回的取快照，改回的取当时写进去的 */
@@ -31,7 +32,10 @@ export async function 段占用(tx: Tx, 段: readonly 回收行[]): Promise<占�
   return 号占用(tx, 段.flatMap((t) => {
     const r = t.rowId ? 行表.get(t.rowId) : null;
     if (!r || (t.entity !== "customer" && t.entity !== "contact")) return [];
-    return [{ 实体: t.entity, 值: 解<值表>(r.kind === "create" ? t.data : r.written, {}) }];
+    const 值 = 解<值表>(r.kind === "create" ? t.data : r.written, {});
+    const 档 = r.kind === "create" ? (值 as { extra?: 值表 | null }).extra : 值;
+    const 另号 = t.entity === "customer" ? 号格.customer.flatMap(([格]) => (格 === "phone" ? [] : [清号(格, 档?.[格])])).filter(Boolean) : [];
+    return [{ 实体: t.entity, 值, 另号 }];
   }), 待补行);
 }
 
@@ -69,10 +73,12 @@ export async function 恢复拦号(tx: Tx, 查: 号查 | undefined, e: string, c
   let 有 = false;
   let 清过 = false;
   for (const [格, 叫法] of 号格[e]) {
-    const 号 = 清号(格, 值[格]);
+    const 装 = e === "customer" && 格 !== "phone" && !改回 ? (值.extra as Record<string, unknown> | null | undefined) : 值;
+    if (!装) continue;
+    const 号 = 清号(格, 装[格]);
     if (!号) continue;
-    if (格 === "wechat" && 号 !== 值[格]) {
-      值[格] = 号;
+    if (格 === "wechat" && 号 !== 装[格]) {
+      装[格] = 号;
       if (格 in 实写) 实写[格] = 号;
       if (格 in 对照值) 对照值[格] = 号;
       清过 = true;
@@ -90,7 +96,7 @@ export async function 恢复拦号(tx: Tx, 查: 号查 | undefined, e: string, c
       if (格 in 旧) 对照值[格] = 旧[格];
       else delete 对照值[格];
     } else {
-      值[格] = e === "customer" ? "" : null;
+      装[格] = e === "customer" && 格 === "phone" ? "" : null;
       实写[格] = null;
       对照值[格] = null;
     }

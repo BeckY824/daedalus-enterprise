@@ -12,6 +12,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
+import { 定冲突 } from "@/lib/enterprise-import/resolve";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 const 我 = { id: "tester-id", name: "测试员" };
@@ -201,4 +202,147 @@ describe("恢复时微信号先清洗再比、再写", () => {
     expect(await 人("示例丙")).toMatchObject({ 格: [null, null, null], 子: [] });
     expect(await 人("示例丁")).toMatchObject({ 格: [null, null, "wx_old2"], 子: ["wx_old2"] });
   });
+});
+
+// T-0982 合 2、T-1060：客户行自己的邮箱、微信、WhatsApp（外贸档案那几格）
+const 微头 = ["记录ID", "客户全称", "手机号码", "微信", "备注"];
+async function 导微客(...行: string[][]) {
+  const 表: 读出的表 = { 名: "customer.xlsx", 实体: "customer", 表头: 微头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] };
+  const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [表], 建议器: null });
+  await 定这批业务线(批次Id, "外贸");
+  return { 批次Id, r: await 写一批(批次Id, 我) };
+}
+const 档 = async (name: string) => (await prisma.customer.findFirstOrThrow({ where: { name }, include: { extra: true } })).extra;
+const 客id = async (name: string) => (await prisma.customer.findFirstOrThrow({ where: { name } })).id;
+const 写档 = async (name: string, v: { email?: string; wechat?: string; whatsapp?: string }) => {
+  const customerId = await 客id(name);
+  await prisma.customerExtra.upsert({ where: { customerId }, create: { customerId, ...v }, update: v });
+};
+const 老 = (x: string) => x.replaceAll('"wx_old1"', '"微信：wx_old1"');
+const 没写 = async (id: string) => (JSON.parse((await prisma.entImportBatch.findUniqueOrThrow({ where: { id } })).note || "[]") as { 原因: string }[]).map((x) => x.原因).join("\n");
+const 带微 = ["C1", "示例甲", "13800000101", "wx_old1", ""];
+async function 改客快照(批次Id: string, 改: (d: { extra: Record<string, unknown> }) => void) {
+  const t = (await prisma.entTrash.findMany({ where: { batchId: 批次Id, entity: "customer" } })).find((x) => x.data.includes("示例甲"))!;
+  const d = JSON.parse(t.data);
+  改(d);
+  await prisma.entTrash.update({ where: { id: t.id }, data: { data: JSON.stringify(d) } });
+}
+
+describe("客户行自己的微信：老快照、老冲突先清洗", () => {
+  it("正常导入就是干净值", async () => {
+    await 导微客(["C1", "示例甲", "13800000101", "微信：wx_old1", ""]);
+    expect((await 档("示例甲"))?.wechat).toBe("wx_old1");
+  });
+
+  it("老快照恢复后是干净值，导入记录、对照行同值，别家联系人录不进同一个号，再撤不说又改过", async () => {
+    const { 批次Id } = await 导微客(带微, 乙);
+    await 撤回一批(批次Id, 我);
+    await 改客快照(批次Id, (d) => { d.extra.wechat = "微信：wx_old1"; });
+    for (const r of await prisma.entImportRow.findMany({ where: { batchId: 批次Id, entity: "customer" } })) await prisma.entImportRow.update({ where: { id: r.id }, data: { written: 老(r.written) } });
+    expect((await 恢复一批(批次Id, 我)).留下).toEqual([]);
+    expect((await 档("示例甲"))?.wechat).toBe("wx_old1");
+    expect((await 上次写("C1")).wechat).toBe("wx_old1");
+    expect(JSON.parse((await prisma.entImportRow.findFirstOrThrow({ where: { batchId: 批次Id, externalId: "C1", entity: "customer" } })).written).wechat).toBe("wx_old1");
+    await 导人(["K9", "别人", "C2", "", "", "wx_old1", ""]);
+    expect((await 人("别人")).格[2]).toBeNull();
+    expect((await 撤回一批(批次Id, 我)).留下.map((x) => x.原因).join()).not.toContain("又改过");
+  });
+
+  it.each([false, true])("老冲突采用原系统是干净值（本地已删 = %s）", async (删了) => {
+    await 导微客(甲);
+    if (删了) await 删客户("示例甲");
+    else await 写档("示例甲", { wechat: "wx_mine" });
+    await 导微客(["C1", "示例甲", "13800000101", "wx_old1", "新"]);
+    const c = await prisma.entConflict.findFirstOrThrow({ where: { status: "待定", entity: "customer" } });
+    await prisma.entConflict.update({ where: { id: c.id }, data: { incoming: 老(c.incoming), fields: 老(c.fields) } });
+    expect((await 定冲突([c.id], "采用原系统", 我)).定了).toBe(1);
+    expect((await 档("示例甲"))?.wechat).toBe("wx_old1");
+    expect((await 上次写("C1")).wechat).toBe("wx_old1");
+  });
+});
+
+describe("客户行三格查占用（T-1060）", () => {
+  const 三格 = { email: "a@example.com", wechat: "wx_old1", whatsapp: "8613800000155" };
+
+  it.each([true, false])("恢复建回，别家占着 = %s：占着的留空写明，没占的照写回", async (占) => {
+    const { 批次Id } = await 导微客(带微);
+    await 撤回一批(批次Id, 我);
+    await 改客快照(批次Id, (d) => Object.assign(d.extra, 三格));
+    await 导微客(乙);
+    if (占) await 写档("示例乙", 三格);
+    const r = await 恢复一批(批次Id, 我);
+    expect(await 档("示例甲")).toMatchObject(占 ? { email: null, wechat: null, whatsapp: null } : 三格);
+    const 话 = r.留下.map((x) => x.原因).join();
+    for (const v of Object.values(三格)) expect(话.includes(v)).toBe(占);
+    if (占) expect((await 上次写("C1")).wechat).toBeNull();
+    // 没占那组的值是往快照里塞的、导入记录里没有，再撤本来就会说改过
+    if (占) expect((await 撤回一批(批次Id, 我)).留下.map((x) => x.原因).join()).not.toContain("又改过");
+  });
+
+  it("恢复改回：导入改过的微信被别家占着，那格不改、写明", async () => {
+    await 导微客(甲);
+    const { 批次Id } = await 导微客(带微);
+    expect((await 档("示例甲"))?.wechat).toBe("wx_old1");
+    await 撤回一批(批次Id, 我);
+    await 导微客(["C2", "示例乙", "13800000102", "wx_old1", ""]);
+    const r = await 恢复一批(批次Id, 我);
+    expect((await 档("示例甲"))?.wechat ?? null).toBeNull();
+    expect(r.留下.map((x) => x.原因).join()).toContain("wx_old1");
+  });
+
+  it("正常导入新建：客户行微信别家占着就留空写明；让出来后同一份表再导补上", async () => {
+    await 导微客(["C2", "示例乙", "13800000102", "wx_old1", ""]);
+    const { 批次Id } = await 导微客(带微);
+    expect((await 档("示例甲"))?.wechat ?? null).toBeNull();
+    expect(await 没写(批次Id)).toContain("wx_old1");
+    await 删客户("示例乙");
+    await 导微客(带微);
+    expect((await 档("示例甲"))?.wechat).toBe("wx_old1");
+  });
+
+  it("同一份表两家同一个微信：只有前一家拿到", async () => {
+    await 导微客(带微, ["C2", "示例乙", "13800000102", "wx_old1", ""]);
+    expect([(await 档("示例甲"))?.wechat ?? null, (await 档("示例乙"))?.wechat ?? null]).toEqual(["wx_old1", null]);
+  });
+
+  it("再导入改微信撞了别家：原来的老号原样留、写明，别的格照写", async () => {
+    await 导微客(甲, ["C2", "示例乙", "13800000102", "wx_old1", ""]);
+    await 写档("示例甲", { wechat: "微信：wx_mine" });
+    const ref = await prisma.entExternalRef.findFirstOrThrow({ where: { externalId: "C1" } });
+    await prisma.entExternalRef.update({ where: { id: ref.id }, data: { written: JSON.stringify({ ...JSON.parse(ref.written!), wechat: "微信：wx_mine" }) } });
+    const { 批次Id } = await 导微客(["C1", "示例甲", "13800000101", "wx_old1", "新"]);
+    expect((await 档("示例甲"))?.wechat).toBe("微信：wx_mine");
+    expect((await prisma.customer.findFirstOrThrow({ where: { name: "示例甲" } })).remark).toBe("新");
+    expect(await 没写(批次Id)).toContain("wx_old1");
+  });
+
+  it.each([false, true])("老冲突采用原系统撞了别家（本地已删 = %s）：客户照建 / 照改，微信不写、写明", async (删了) => {
+    await 导微客(甲);
+    if (删了) await 删客户("示例甲");
+    else await 写档("示例甲", { wechat: "wx_mine" });
+    await 导微客(["C1", "示例甲", "13800000101", "wx_old1", "新"]);
+    await 导微客(["C2", "示例乙", "13800000102", "wx_old1", ""]);
+    const c = await prisma.entConflict.findFirstOrThrow({ where: { status: "待定", entity: "customer" } });
+    const r = await 定冲突([c.id], "采用原系统", 我);
+    expect(r.定了).toBe(1);
+    expect((await 档("示例甲"))?.wechat ?? null).toBe(删了 ? null : "wx_mine");
+    expect(await 没写(r.批次Id!)).toContain("wx_old1");
+  });
+});
+
+it("改回一支：干净值写回后，再撤、再恢复两个来回都不留下，三处同值", async () => {
+  await 导客户(甲);
+  await 导人(["K1", "丙", "C1", "", "", "", ""]);
+  const { 批次Id } = await 导人(["K1", "丙", "C1", "", "", "wx_old1", ""]);
+  await 撤回一批(批次Id, 我);
+  for (const r of await prisma.entImportRow.findMany({ where: { batchId: 批次Id, entity: "contact" } })) await prisma.entImportRow.update({ where: { id: r.id }, data: { written: 老(r.written) } });
+  for (const t of await prisma.entTrash.findMany({ where: { batchId: 批次Id } })) await prisma.entTrash.update({ where: { id: t.id }, data: { ref: 老(t.ref ?? "") } });
+  for (let i = 0; i < 2; i++) {
+    expect((await 恢复一批(批次Id, 我)).留下).toEqual([]);
+    expect((await 人("丙")).格[2]).toBe("wx_old1");
+    expect((await 人("丙")).子).toEqual(["wx_old1"]);
+    expect((await 上次写("K1")).wechat).toBe("wx_old1");
+    expect(JSON.parse((await prisma.entImportRow.findFirstOrThrow({ where: { batchId: 批次Id, entity: "contact" } })).written).wechat).toBe("wx_old1");
+    expect((await 撤回一批(批次Id, 我)).留下).toEqual([]);
+  }
 });

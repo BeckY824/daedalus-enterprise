@@ -12,6 +12,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";
+import { 撤回一批 } from "@/lib/enterprise-import/revert";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 const 我 = { id: "tester-id", name: "测试员" };
@@ -158,4 +159,20 @@ describe("联系人表", () => {
       expect((await 上次写("K1")).phone).toBe(得);
     });
   });
+});
+
+it.each([false, true])("带标签的老号，老冲突清洗后撞号：原样留、写明、别的格照写；没撞写干净（撞 = %s）", async (撞) => {
+  const 老 = (x: string) => x.replaceAll('"wx_old1"', '"微信：wx_old1"');
+  await 导客户(甲, 乙);
+  if (撞) await 导人(["K9", "别人", "C2", "", "", "wx_old1", ""]);
+  await 导人(["K1", "丙", "C1", "", "", "", "旧"]);
+  await prisma.contact.updateMany({ where: { name: "丙" }, data: { wechat: "微信：wx_old1", remark: "人改" } });
+  await 导人(["K1", "丙", "C1", "", "", "wx_old1", "新"]);
+  const c = await prisma.entConflict.findFirstOrThrow({ where: { status: "待定", entity: "contact" } });
+  await prisma.entConflict.update({ where: { id: c.id }, data: { incoming: 老(c.incoming), fields: 老(c.fields) } });
+  const r = await 定冲突([c.id], "采用原系统", 我);
+  expect(r.定了).toBe(1);
+  expect(await prisma.contact.findFirst({ where: { name: "丙" }, select: { wechat: true, remark: true } })).toEqual({ wechat: 撞 ? "微信：wx_old1" : "wx_old1", remark: "新" });
+  expect(await 没写(r.批次Id!)).toHaveLength(撞 ? 1 : 0);
+  expect((await 撤回一批(r.批次Id!, 我)).留下).toEqual([]);
 });
