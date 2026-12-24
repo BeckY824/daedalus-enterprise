@@ -71,13 +71,17 @@ export const 开票条件 = {
     const 手 = { OR: [{ invoicedAmount: null }, { invoicedAmount: { lte: 0 } }] };
     if (!发票合计生效()) return 手;
     const 没发票 = { AND: [{ entInvoices: { none: { voidedAt: null } } }, { OR: [{ entInvoices: { some: {} } }, ...手.OR] }] };
-    return 清零们.length ? { OR: [没发票, ...分片(清零们).map((段) => ({ id: { in: 段 } }))] } : 没发票;
+    const 清零 = [];
+    for (const 段 of 分片(清零们)) 清零.push({ id: { in: 段 } });
+    return 清零.length ? { OR: [没发票, ...清零] } : 没发票;
   },
   已开: (清零们: readonly string[] = []) => {
     if (!开票按金额开着()) return { invoiced: true };
     if (!发票合计生效()) return { invoicedAmount: { gt: 0 } };
     const 开过 = { OR: [{ entInvoices: { some: { voidedAt: null } } }, { AND: [{ entInvoices: { none: {} } }, { invoicedAmount: { gt: 0 } }] }] };
-    return 清零们.length ? { AND: [开过, ...分片(清零们).map((段) => ({ id: { notIn: 段 } }))] } : 开过;
+    const 清零 = [];
+    for (const 段 of 分片(清零们)) 清零.push({ id: { notIn: 段 } });
+    return 清零.length ? { AND: [开过, ...清零] } : 开过;
   },
 };
 

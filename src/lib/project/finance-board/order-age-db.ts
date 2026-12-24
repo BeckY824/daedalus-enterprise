@@ -22,18 +22,18 @@ export async function 取新老单时刻(projectIds: readonly string[]): Promise
   const 开 = 财务板块开着() ? await 启用时间() : null;
   const 出 = new Map<string, 新老单时刻>(ids.map((id) => [id, { 启用时间: 开, 首次签约: null, 首次进订单: null }]));
   if (!开) return 出;
-  const 取 = <T,>(fn: (段: string[]) => Promise<T[]>) => 分段查(ids, (段) => 看全部(() => 看已删(() => fn(段))));
-  for (const r of await 取((s) => prisma.entProjectContract.findMany({ where: { projectId: { in: s } }, select: { projectId: true, createdAt: true } }))) {
+  const 全 = <T,>(fn: () => Promise<T>) => 看全部(() => 看已删(fn));
+  for (const r of await 分段查(ids, (s) => 全(() => prisma.entProjectContract.findMany({ where: { projectId: { in: s } }, select: { projectId: true, createdAt: true } })))) {
     const x = 出.get(r.projectId)!;
     if (!x.首次签约 || r.createdAt < x.首次签约) x.首次签约 = r.createdAt;
   }
   const 记过 = new Set<string>();
-  for (const r of await 取((s) => prisma.projectNodeLog.findMany({ where: { projectId: { in: s }, kind: "node", toPhase: "订单" }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { projectId: true, at: true, fromPhase: true } }))) {
+  for (const r of await 分段查(ids, (s) => 全(() => prisma.projectNodeLog.findMany({ where: { projectId: { in: s }, kind: "node", toPhase: "订单" }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { projectId: true, at: true, fromPhase: true } })))) {
     if (记过.has(r.projectId)) continue;
     记过.add(r.projectId);
     出.get(r.projectId)!.首次进订单 = r.fromPhase === "订单" ? 很早 : r.at;
   }
-  for (const p of await 取((s) => prisma.project.findMany({ where: { id: { in: s } }, select: { id: true, phase: true, result: true, contractStatus: true, signDate: true } }))) {
+  for (const p of await 分段查(ids, (s) => 全(() => prisma.project.findMany({ where: { id: { in: s } }, select: { id: true, phase: true, result: true, contractStatus: true, signDate: true } })))) {
     const x = 出.get(p.id)!;
     if (!x.首次进订单 && (p.phase === "订单" || 是交付(p.result))) x.首次进订单 = 很早;
     if (!x.首次签约 && !x.首次进订单 && (p.signDate || 签了合同(p))) x.首次签约 = 很早;

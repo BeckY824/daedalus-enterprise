@@ -55,6 +55,7 @@ import { 标导入未沟通放回 } from "./import-history-db";
 import { 选的原因, 认跟进方式, 已签收物流状态, 运输中物流状态, type 已签收认法结果 } from "@/lib/enterprise/dict";
 import { 去不填 } from "@/lib/enterprise/dict-kinds";
 import { 生效组织规则 } from "./org-rules-store";
+import { 拼备注 } from "./note-join";
 import { 仅记录用的, 是仅记录用 } from "./system-created";
 import { 待认领条件 } from "./pending-claim";
 import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提醒头, 超时理由, 超时起点, 系统, 回收原因前缀, 算回收起点的留痕, 记沟通要下一步时间 } from "./timeout";
@@ -2412,11 +2413,6 @@ export function 原下一步备注(p: { nextStepText?: string | null; nextStepAt
   const 时 = p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD HH:mm") : "";
   if (!字 && !时) return null;
   return 原下一步头 + [字, 时].filter(Boolean).join(" · ");
-}
-
-/** 节点变更备注：原因、自动推进理由、原下一步，按行拼；都空 = null */
-function 拼备注(...段: (string | null | undefined)[]): string | null {
-  return 段.filter(Boolean).join("\n") || null;
 }
 
 /**

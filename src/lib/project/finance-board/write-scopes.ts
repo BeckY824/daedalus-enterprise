@@ -3,6 +3,7 @@
  * 放这里只为 team-scope.ts 不再变长（T-1056）
  */
 import { 全进程上下文 } from "@/lib/process-als";
+import { 分片 } from "@/lib/sql-chunk";
 
 const 回款汇率写这段 = 全进程上下文<true>("回款汇率写");
 /**
@@ -58,7 +59,9 @@ export function 核财务板块写段<T>(段: 财务段, model: string, operatio
   } else if (段.岗位 !== "财务") return 拒();
   if (段.岗位 !== "财务" || 不挂项目的表.has(model)) return args;
   if (新建.some((d) => !段.项目.includes(d.projectId as string)) || 改的.some((d) => d.projectId !== undefined && !段.项目.includes(d.projectId as string))) return 拒();
-  return (operation.startsWith("create") ? args : { ...a, where: 并限定(a.where, { projectId: { in: [...段.项目] } }) }) as T;
+  const 限: object[] = [];
+  for (const 批 of 分片(段.项目)) 限.push({ projectId: { in: 批 } });
+  return (operation.startsWith("create") ? args : { ...a, where: 并限定(a.where, 限.length > 1 ? { OR: 限 } : 限[0] ?? { projectId: { in: [] } }) }) as T; // 不能给 { OR: [] }：套进 AND 会被整个丢掉
 }
 /**
  * 这一段里写财务板块的新表：财务名单、生产管理、发运里业务角色是只读管理员的人也要写得进去。

@@ -39,12 +39,10 @@ import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 汇率待补 } from "./payment-fx";
 import { 凭证不收说明, 发票作废原因选项, 退回原因选项 } from "./proof-card";
-import { 开票分母含算法 } from "./fee-algo";
-import { 费用口径of } from "./invoiced-state";
-import { 开票超可开票话 } from "./settle-view";
+import { 发票合计们, 超开提醒 } from "./proof-invoice-sum";
 import { 钱同, 旧金额过期, 判改金额 } from "./invoice-change";
 import {
-  规整发票, 已开票合计of, 超可开票, 回款已确认, 能传凭证口径, 确认后能改发票, 撤销原因上限,
+  规整发票, 已开票合计of, 回款已确认, 能传凭证口径, 确认后能改发票, 撤销原因上限,
   规整原因, 其他原因前缀, 外币没汇率不能确认话, 凭证关着话, 不能看凭证话, 不能传凭证话, 只有财务传凭证话, 不能写发票话, 不能确认回款话, 不能撤销回款确认话, 撤销要原因话, 原因太长话, 作废要原因话, 发票已作废话,
   发票号码要填话, 同号声明不能改话, 同号要核对话, 已录说明, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 同号先到话, 确认后不能改话, 确认后发票附件不能删话,
   已确认锁住话, 没确认不能撤销话, 确认后还能补凭证, 还欠凭证, 是无凭证原因, 没凭证要选话, 退回要原因话, 凭证已退回话, 已确认不能退回话, 不能退回凭证话, 退回的不能删话, 结算确认后不能改发票话, 回款不在话, 发票不在话, 项目不在话, 公海里不能写话, 附件不在话,
@@ -149,17 +147,6 @@ export async function 列发票(me: 谁, projectId: string): Promise<发票列�
 }
 
 type 发票写结果 = { ok: true; id: string; projectId: string; 合计: 已开票合计结果; /** 已开票合计超过可开票金额时的一句提醒（只提醒不拦） */ 提醒?: string } | 错;
-
-async function 发票合计们(tx: { entProjectInvoice: typeof prisma.entProjectInvoice }, p: 项目行): Promise<已开票合计结果> {
-  const 全 = await tx.entProjectInvoice.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, voidedAt: true } });
-  return 已开票合计of(p.invoicedAmount, 全.filter((i) => !i.voidedAt), p.contractCurrency || p.currency, 口径.发票录金额, 全.filter((i) => i.voidedAt).length);
-}
-
-/** 录 / 改发票后的超开提醒：已开票合计（同币种）超过可开票金额 = 一句话，只提醒、不拦（超开、预开票是有的）；币种对不上、算不出 = 不提 */
-async function 超开提醒(tx: Prisma.TransactionClient, p: 项目行, 合: 已开票合计结果): Promise<{ 提醒?: string }> {
-  if (合.来源 !== "发票") return {};
-  return 超可开票(合.数, await 开票分母含算法(tx, p, 费用口径of()), 合.币种, p.contractCurrency || p.currency) ? { 提醒: 开票超可开票话 } : {};
-}
 
 type 号行 = { id: string; projectId: string; amount: number | null; currency: string; orderCount: number | null; invoiceTotal: number | null; noHead: number | null; 说: 已录项 };
 /**

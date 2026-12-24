@@ -9,7 +9,7 @@ import { 停用成员录音, 没发出的录音数 } from "@/lib/enterprise/coac
 import { beijingDay } from "@/lib/business-clock";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 解绑飞书 } from "@/lib/enterprise/feishu-login";
-import { 读组织, 直属上级of, 权限组织, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 拆角色, 合角色 } from "@/lib/enterprise/org";
+import { 读组织, 直属上级of, 权限组织, 是系统管理员of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 拆角色, 合角色 } from "@/lib/enterprise/org";
 import { 是业务角色, 角色名, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 能改后台设置, 是总管理, 只读角色 } from "@/lib/enterprise/permissions";
@@ -28,6 +28,7 @@ import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 存本人接收, 读本人接收, 记新成员待提示 } from "@/lib/enterprise/receive-self";
 import { requireUser, 岗位登录人 } from "@/lib/auth";
 import { ROLES } from "@/lib/constants";
+import { wouldLoseLastAdmin } from "./last-admin";
 import { recordAudit } from "@/lib/audit";
 import { 读令牌, 生成令牌, 撤销令牌 } from "@/lib/mcp/token";
 import { MCP地址 } from "@/lib/mcp/address";
@@ -90,28 +91,6 @@ async function 能办离职(id: string) {
   const 有人 = typeof id === "string" && id ? await prisma.user.count({ where: { id } }) : 0;
   if (有人 && org && !是总管理({ id, role: "" }, org) && !只读角色(me, org) && 直属上级of(await 读组织(), id) === me.id) return me;
   throw new Error("FORBIDDEN");
-}
-
-/**
- * 拦住「把最后一个管理员弄没」的操作。
- *
- * 停用自己、或把自己降成销售，在只剩一个管理员时会让整个系统再也没人能管成员、
- * 改角色、做数据转交——只能改库才能救回来。这类操作界面上完全允许，
- * 而且做完当场看不出问题，下次要加人时才发现。
- */
-async function wouldLoseLastAdmin(targetId: string): Promise<boolean> {
-  // 企业版只认业务角色（11-03 C4-6）：看的是能管设置的系统管理员（在职、是系统管理员——含设了线带标记的，P-判定-06——没勾「不管设置」），
-  // 同组织架构页 org-actions.ts 的「还有总管」；账号 ADMIN 在企业版不多出权限，原来只看它，种子总管理是 SALES 就拦不住
-  if (企业版()) {
-    const org = await 读组织();
-    return 能管设置of(org, targetId) && !有人能管设置(org, targetId);
-  }
-  const target = await prisma.user.findUnique({ where: { id: targetId }, select: { role: true, active: true } });
-  if (!target || target.role !== "ADMIN" || !target.active) return false;
-  const others = await prisma.user.count({
-    where: { id: { not: targetId }, role: "ADMIN", active: true },
-  });
-  return others === 0;
 }
 
 export async function saveUser(input: {

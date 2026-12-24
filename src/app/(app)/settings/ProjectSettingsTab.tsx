@@ -55,6 +55,8 @@ export type 项目设置 = {
   提成比例: 三套提成比例 | null;
   /** 「财务管理」开着：提成比例说明里底价叫结算底价；关着 / 不传仍叫项目底价 */
   财务管理开?: boolean;
+  /** 「财务板块」开着才带（不是上面的财务管理）：节点必填目录列它加的项 */
+  财务板块开?: boolean;
   /** 老板、总管理员能改提成比例 */
   能改提成比例: boolean;
   /** 能配每人的比例（总管理 + 两位财务；T-0697）：按人那张卡用这个，业务线三套仍用上一项 */
@@ -152,7 +154,7 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
       {value.组织规则 && <HoldCapCard 规则={value.组织规则.公海} 持有={value.持有} 成员={成员} 挡={value.挡.持有上限} {...卡("组织规则")} />}
       {value.组织规则 && <PoolRouteCard />}
       {value.组织规则 && <TimeoutCard 规则={value.组织规则.超时回收} 挡={value.挡.节点时限} 范围={value.时限节点 ?? "全部"} {...卡("组织规则")} />}
-      {value.组织规则 && <AdvanceCard 规则={value.组织规则.节点推进} 挡={value.挡.必填字段} 导出={value.导出拦截} 试算={value.试算必填} 财务={!!value.财务两道拦} {...卡("组织规则")} />}
+      {value.组织规则 && <AdvanceCard 规则={value.组织规则.节点推进} 挡={value.挡.必填字段} 导出={value.导出拦截} 试算={value.试算必填} 财务={!!value.财务板块开} {...卡("组织规则")} />}
       {value.组织规则 && <StageRuleCard 规则={value.组织规则.阶段} 挡={value.挡.阶段规则} {...卡("组织规则")} />}
       {value.卡点默认 && <BlockerDefaultsCard 默认={value.卡点默认} 挡={卡点挡} {...卡("卡点默认")} />}
       {value.卡点开关 && <BlockerRolesCard 开关={value.卡点开关} 挡={卡点挡} {...卡("卡点开关")} />}
