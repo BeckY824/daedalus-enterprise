@@ -14,6 +14,7 @@ vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, 
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -130,6 +131,15 @@ describe("开着、照旧拦（默认）", () => {
     await 改({ amount: 120000, currency: "USD" }); expect(await 推首款(p.id)).toMatchObject({ ok: false });
     await 改({ currency: "CNY" }); expect(await 推首款(p.id)).toMatchObject({ ok: true });
   });
+  it("结算确认过的单，全款认结算金额：各段够结算金额才放，没确认仍认合同金额", async () => {
+    await 开(true);
+    const p = await 首款项目(); await 记回款(p.id);
+    await prisma.entPaymentStage.create({ data: { projectId: p.id, name: "款", amount: 90000, currency: "CNY", triggerEvent: "发货" } });
+    await prisma.project.update({ where: { id: p.id }, data: { settleStatus: "待确认", settleAmount: 90000, settleCurrency: "CNY" } });
+    expect(await 推首款(p.id)).toMatchObject({ ok: false });
+    await prisma.project.update({ where: { id: p.id }, data: { settleStatus: "已确认" } });
+    expect(await 推首款(p.id)).toMatchObject({ ok: true });
+  });
   it("够不够全款的判法", () => {
     const 段 = (percent: number | null, amount: number | null = null, 补 = {}) => ({ triggerEvent: "发货", retention: false, percent, amount, currency: "CNY", ...补 });
     const 全款 = { 数: 100, 币种: "CNY" }, 判 = (...段们: ReturnType<typeof 段>[]) => 发货后才付({ 段们, 全款 });
@@ -240,7 +250,7 @@ describe("停在这两步时的别的入口", () => {
     await 开(true); await 设(v, v);
     const p = await 首款项目(), q = await 结清项目(); await 记回款(p.id);
     for (const x of [p, q]) {
-      const r = await 以(销售, () => 记项目沟通(销售, x.id, { type: "PHONE", content: "电话里说了付款安排", occurredAt: new Date(T0).toISOString(), 下一步时间: new Date(T0 + 172_800_000).toISOString().slice(0, 10), 阶段: x.phase, 明确回复: false } as never, new Date(T0)));
+      const r = await 以(销售, () => 记项目沟通(销售, x.id, { type: "PHONE", content: "电话里说了付款安排", occurredAt: new Date(T0).toISOString(), 下一步时间: 北京日(new Date(T0 + 172_800_000)), 阶段: x.phase, 明确回复: false } as never, new Date(T0)));
       expect(r).toMatchObject({ ok: true }); expect((r as { 自动推到?: string[] }).自动推到 ?? []).toEqual([]);
       await 停着(x.id, x.node);
     }

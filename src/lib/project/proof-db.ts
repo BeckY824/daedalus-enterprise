@@ -16,7 +16,6 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
-import { 财务板块开着 } from "./finance-board/switch";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@/generated/prisma";
@@ -35,7 +34,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 给界面, 存附件, 删附件 } from "@/lib/attachments";
 import { 不收说明, 每条最多, 规整文件名 } from "@/lib/attachment-rules";
 import { 能看合同, 改写合同列, type 合同项目 } from "./contracts-db";
-import { 凭证开着, 口径, 发票合计生效 } from "./proof-switch";
+import { 凭证开着, 口径, 发票合计生效, 财务板块开着 } from "./proof-switch";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 汇率待补 } from "./payment-fx";

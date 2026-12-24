@@ -69,6 +69,7 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.switch.repeat_sleep", { 组: "lead", 新段: "线索分配" }],
   ["org.switch.pending_claim", { 组: "project", 新段: "公海与回收" }],
   ["org.switch.coach_scope", { 组: "people", 新段: "成员与部门" }],
+  ["org.finance_gate", { 组: "people", 新段: "成员与部门" }],
   ["org.coach_scope.list", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.create_roles", { 组: "lead", 新段: "线索分配" }],
   ["org.switch.pool_by_line", { 组: "project", 新段: "公海与回收" }],

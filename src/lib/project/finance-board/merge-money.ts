@@ -1,0 +1,18 @@
+/** 项目合并前数一数两边挂着哪些钱的记录（lib/enterprise/project-merge.ts 用，从那里照旧导出） */
+import type { Prisma } from "@/generated/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 有财务记录 } from "./has-records";
+
+type Tx = Prisma.TransactionClient;
+
+export async function 钱(db: Pick<Tx, "entProjectPayment" | "entCommission" | "entCommissionSplit" | "entProjectContract" | "entProjectInvoice" | "entProjectFeeValue" | "project">, projectId: string) {
+  const [回款, 提成, 分配, 合同, 发票, 费用, 财务] = await 看全部(() => Promise.all([
+    db.entProjectPayment.count({ where: { projectId } }),
+    db.entCommission.count({ where: { projectId } }),
+    db.entCommissionSplit.count({ where: { projectId } }),
+    db.entProjectContract.count({ where: { projectId } }),
+    db.entProjectInvoice.count({ where: { projectId } }), db.entProjectFeeValue.count({ where: { projectId, amount: { not: null } } }), // 后一个：自定义费用（1217A-187），填过金额的算
+    db.project.count({ where: { id: projectId, ...有财务记录 } }),
+  ]));
+  return { 回款, 提成: 提成 + 分配, 合同, 发票, 费用, 财务 };
+}

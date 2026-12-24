@@ -35,7 +35,7 @@ const 造 = async (key: string, bizRole: string, title = ""): Promise<人> => {
   await prisma.entMember.create({ data: { userId: u.id, bizRole } });
   return { id: u.id, name: u.name, role: "SALES" };
 };
-const 登录 = async (u: 人) => { 罐.票 = await new SignJWT({ sub: u.id, ims: Date.now() }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(readSecret())); };
+const 登录 = async (u: 人) => { 罐.票 = await new SignJWT({ sub: u.id, ims: T0 }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(readSecret())); };
 const 清 = () => { invalidateSettingsCache(); 忘掉企业版范围(); };
 const 开 = async (v: boolean) => { await 写能力开关("finance-mgmt", true); await 写能力开关("finance-board", v); 清(); };
 const 名单 = async (v: object) => { await setSetting(指定人键, v); 清(); };

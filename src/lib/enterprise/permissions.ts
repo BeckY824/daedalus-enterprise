@@ -29,6 +29,7 @@
  *
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
+import { 开票列表财务, 在财务名单, 可标已开票的人 } from "@/lib/project/finance-board/people";
 import { 创建人算市场成员 } from "./creator-market";
 import { 教练范围人们, 教练名单内项目 } from "./coach-scope";
 import { 销售角色们, 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
@@ -553,13 +554,7 @@ export function 财务的(org: 组织 | null, id: string): boolean {
   return false;
 }
 
-/** 开票列表能进的财务（客户 E-618 定：按人写死，加人须客户点头后改这里） */
-export const 开票列表财务 = new Set(["cd4eh1t1dxiqop5iqcxxrhn83", "cac5a486e2a309fe20889da44"]);
-/** 在不在财务名单（T-1056）：设置里存过就按存的（finance-board 开着才认），没存过 = 上面写死的两位。判财务一律用这个，别直接查 开票列表财务 */
-const 财务板块开 = (): boolean => 新功能开着("finance-mgmt") && 新功能开着("finance-board"); // 开关同 finance-board/switch.ts，现判
-export const 在财务名单 = (id: string, org: 组织 | null): boolean => ((财务板块开() ? org?.指定人?.财务 : undefined) ?? 开票列表财务).has(id);
-/** 可标已开票的人（T-1056）：财务板块开着 = 财务名单里在职的，两份合一；关着 = 设置「可标已开票」存的那份。读名单一律用这个，别直接读 org.可标已开票 */
-export const 可标已开票的人 = (org: 组织 | null): string[] => (!org ? [] : 财务板块开() ? [...org.成员.keys()].filter((id) => 在财务名单(id, org)) : [...(org.可标已开票 ?? [])]);
+export { 开票列表财务, 在财务名单, 可标已开票的人 };
 
 /**
  * 开票这一项对只读角色的唯一放开（客户 E-373 原话只限「系统管理员和财务」，E-593 点名两位财务实操，她们的业务角色是只读管理员）：

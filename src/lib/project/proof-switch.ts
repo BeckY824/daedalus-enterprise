@@ -2,6 +2,8 @@ import { 新功能开着 } from "@/lib/capability";
 import { 开票按金额开着 } from "./invoice-by-amount-switch";
 import { 发票录金额, 凭证谁能传, 确认后财务能改已开票, type 凭证上传口径 } from "./proof-rules";
 
+export { 财务板块开着 } from "./finance-board/switch";
+
 export const 凭证键 = "finance-proof";
 
 /** 三处答案：服务端调用时从这里取；用例传别的口径时改这个对象（只在用例里写，生产代码不动）。proof-db 重新导出，老用例照 import */

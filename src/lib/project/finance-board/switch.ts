@@ -17,7 +17,7 @@ type 设置库 = { setting: { findMany(a: { where: { key: { in: string[] } }; se
  * db 由调用方给：数据范围层里要用不带限定的那个，不然算范围又等自己
  */
 export async function 财务板块库里开着(db: 设置库): Promise<boolean> {
-  const 行 = await db.setting.findMany({ where: { key: { in: ["finance-mgmt", 财务板块键].map((k) => 能力键前缀 + k) } }, select: { key: true, value: true } });
+  const 行 = await db.setting.findMany({ where: { key: { in: [能力键前缀 + "finance-mgmt", 能力键前缀 + 财务板块键] } }, select: { key: true, value: true } });
   const 值 = (k: string) => { const r = 行.find((x) => x.key === 能力键前缀 + k); return r && 解析能力值(r.value); };
   return 能力有效("finance-mgmt", 值("finance-mgmt"), true) && 能力有效(财务板块键, 值(财务板块键), true);
 }
