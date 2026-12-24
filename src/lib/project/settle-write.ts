@@ -27,8 +27,7 @@ import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 补底价键, 固定实际提成, 财务能写底价 } from "./commission-db";
 import { 固定行算式合计, 清固定列 } from "./commission-tiers-db";
 import { 没固定的原因 } from "./settle-unfixed";
-import { 预告没变, 预告只看得到 } from "./settle-confirm-preview";
-import { 每人选口径开着 } from "./settle-pick-switch";
+import { 预告变了话, 预告只看得到 } from "./settle-confirm-preview";
 import { 有效底价, 显示底价 } from "./commission";
 import { 结算开着 } from "./settle-switch";
 import { 发票已开票合计 } from "./proof-db";
@@ -41,7 +40,7 @@ import {
   填结算动作, 确认结算动作, 撤销结算动作, 改已开票动作, 结算来源,
   结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话,
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
-  提成已固定不能改底价话, 本人填过底价话, 填数对不上话, 上线前已固定不能撤话, 确认数对不上话, 提成设置刚改过话, 撤销确认对不上话, 退回已更正提成动作,
+  提成已固定不能改底价话, 本人填过底价话, 填数对不上话, 上线前已固定不能撤话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "./settle-words";
 
 /** 谁在操作：id、角色、名字（名字写进留痕） */
@@ -354,8 +353,8 @@ export type 确认看到的 = { 结算金额: number; 币种: string; 底价: nu
 /**
  * 确认结算（待确认 → 已确认）。财务可确认自己填的（填和确认可以是同一个人，两步都留痕）；
  * 选项.自动取汇率（核对表导入传，T-0807）：外币没有赢单日汇率时，先在事务外按进订单那天取，同一事务里先落汇率、再确认、再固定；取不到 / 不知道哪天照拒，别人刚填的不盖。不传 = 没有就拒（页面）。
- * 选项.核对码（页面必传，没有就传空串，T-0882）：打开页面时服务端给的（settle-confirm-preview.ts）。费用、公式、比例、口径在那之后变过 = 对不上，拒，不照新数固定。
- *   不传 = 不比（核对表导入、脚本：没有弹框可看）；「每人选结算口径」关着、页面也没带 = 不比，和原来一样。
+ * 选项.核对码（页面必传，没有就传空串，T-0882）：打开页面时服务端给的（settle-confirm-preview.ts）。费用、公式、比例、口径、外币单结算币种的汇率在那之后变过 = 对不上，拒，不照新数固定。
+ *   不传 = 不比（核对表导入、脚本：没有弹框可看）；「每人选结算口径」关着只比外币单的汇率（T-0890），人民币单和原来一样。
  * 底价已有 → 同一事务当场固定提成；没有底价 → 先不固定，补了底价当场固定。并发两次确认只成一笔：条件更新 + 写事务串行，后到的看到已确认回「没变」。
  */
 export async function 确认结算(me: 结算操作人, projectId: string, 看到的: 确认看到的, 现在: Date = new Date(), 选项: { 自动取汇率?: Partial<FxDeps>; 核对码?: string } = {}): Promise<结算结果<确认结算成功>> {
@@ -386,8 +385,8 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     const 汇率错 = (预取 && p.settleCurrency ? await 结算汇率门(tx, me, p, p.settleCurrency, 预取, undefined, 现在) : null) ?? (await 确认汇率门(tx, p.id, p.settleCurrency));
     if (汇率错) return 拒(汇率错);
     // 人看到的弹框和现在算出来的不是一回事（别人刚改过费用、公式、比例、口径，或页面是旧的没带）：拒，页面刷新后看了新的再点
-    const 码 = 选项.核对码;
-    if (码 !== undefined && (码 || 每人选口径开着()) && !(await 预告没变(tx, me, p.id, 只看得到, 码))) return 拒(提成设置刚改过话);
+    const 变话 = 选项.核对码 === undefined ? null : await 预告变了话(tx, me, p.id, 只看得到, 选项.核对码);
+    if (变话) return 拒(变话);
     // 条件更新：写事务独占，到这里没人能插进来；改到 0 行（别处刚确认）按「没变」回、不重复固定、不重复记日志
     const 改 = await tx.project.updateMany({
       where: { id: p.id, settleStatus: 结算状态值.待确认 },
