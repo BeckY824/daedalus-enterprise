@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfigProvider } from "antd";
 import { createContext, createElement, useContext, type ComponentType, type ReactNode } from "react";
 
 /**
@@ -19,7 +20,9 @@ export function Self才摆({ children }: { children: ReactNode }) {
 
 /** 整块改动区（设置各段）：看别人时里面的原生钮和输入框整块禁用；本人视角原样不套壳 */
 export function ViewOnlyArea({ children }: { children: ReactNode }) {
-  return useViewAs() ? createElement("fieldset", { disabled: true, style: { display: "contents" } }, children) : children;
+  const 视图中 = useViewAs();
+  if (!视图中) return children;
+  return createElement(ConfigProvider, { componentDisabled: true }, createElement("fieldset", { disabled: true, style: { display: "contents" } }, children));
 }
 
 /**
