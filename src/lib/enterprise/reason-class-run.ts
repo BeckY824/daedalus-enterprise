@@ -18,7 +18,6 @@ import { AI可用, 当前模型名 } from "./ai-judge-llm";
 import { 重复线索id } from "./cust-status-auto-db";
 import { notify } from "./notify";
 import { 读组织 } from "./org";
-import { 企业版 } from "./switch";
 import { 遮原文们 } from "./reason-mask";
 import { 原因填写开着 } from "./reason-text-db";
 import { 归类上级 } from "./reason-class-edit";
@@ -181,7 +180,7 @@ export function 请归原因(ids: readonly string[]): void {
 let 在补: Promise<归类明细> | null = null;
 /** 挂在每分钟的钟上（nightly.ts）：开关关着一次库都不查；上一遍没完不叠。出错往外抛，由 盯夜扫任务 记 */
 export async function 钟上归原因(选: 选项 = {}): Promise<归类明细 | null> {
-  if (!企业版() || !原因填写开着() || 在补) { 记夜扫没跑("原因归类"); return null; }
+  if (!原因填写开着() || 在补) { 记夜扫没跑("原因归类"); return null; }
   在补 = 归原因(null, 选);
   try { return await 在补; } finally { 在补 = null; }
 }

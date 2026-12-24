@@ -11,6 +11,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 别币种们 } from "@/lib/project/contracts";
 import { 合同金额们of, 能看合同 } from "@/lib/project/contracts-db";
+import { 订单金额列 } from "@/lib/project/order-amount";
 import type { 组织 } from "./org-core";
 import { 带已加入, 能看项目, 权限项目选, type 谁 } from "./permissions";
 
@@ -30,7 +31,7 @@ export type 处理页列 = {
 export async function 处理页列们(me: 谁, org: 组织 | null, 行们: readonly EntDeleteRequest[]): Promise<Map<string, 处理页列>> {
   const 号 = (k: string) => [...new Set(行们.filter((r) => r.kind === k).map((r) => r.targetId))];
   const 客ids = 号("customer"), 项ids = 号("project");
-  const 选 = { id: true, customerId: true, contractAmount: true, contractCurrency: true, currency: true, ...权限项目选 } as const;
+  const 选 = { id: true, customerId: true, ...订单金额列, ...权限项目选 } as const;
   return 看全部(async () => {
     const 项目们 = [...new Map([
       ...(await 分段查(客ids, (段) => prisma.project.findMany({ where: { customerId: { in: 段 } }, select: 选 }))),
@@ -40,7 +41,7 @@ export async function 处理页列们(me: 谁, org: 组织 | null, 行们: reado
     const 并 = await 分段查(客ids, (段) => prisma.entCustomerMerge.findMany({ where: { intoId: { in: 段 }, kind: "客户", status: "已合并" }, select: { intoId: true, at: true } }));
     const 看得到钱 = new Set(项目们.filter((p) => { const x = 带已加入(p); return 能看项目(me, x, org) && 能看合同(me, org, x); }).map((p) => p.id));
     const 合同 = await 合同金额们of(项目们);
-    const 回款 = await 分段查(项目们.map((p) => p.id), (段) => prisma.entProjectPayment.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, amount: true, currency: true } }));
+    const 回款 = await 分段查(项目们.map((p) => p.id), (段) => prisma.entProjectPayment.findMany({ where: { projectId: { in: 段 } } }));
     return new Map(行们.map((r) => {
       const 是客户 = r.kind === "customer";
       const 们 = 项目们.filter((p) => (是客户 ? p.customerId : p.id) === r.targetId);

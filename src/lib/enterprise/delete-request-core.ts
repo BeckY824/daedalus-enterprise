@@ -24,7 +24,9 @@ export const 种类叫法: Record<删除种类, string> = { customer: "客户", 
 export const 要走申请话 = "删除要系统管理员同意：请刷新页面，用「申请删除」重新发起";
 export const 删除申请页 = "/delete-requests";
 
-export const 删除申请开着 = (): boolean => 企业版() && 新功能开着(能力表.删除申请);
+/** 只判版本、不看开关：开关关了以后旧申请照样要收、要能处理。删除申请这一块的版本判断只在这一处 */
+export const 本版有删除申请 = (): boolean => 企业版();
+export const 删除申请开着 = (): boolean => 本版有删除申请() && 新功能开着(能力表.删除申请);
 /** 直接删要核的原因门槛；开关关着 = null（不核、也不多读一次设置）。在事务外读 */
 export const 直接删门槛 = async (): Promise<原因门槛 | null> => (删除申请开着() ? 读原因门槛() : null);
 
@@ -65,7 +67,7 @@ export async function 随删作废(tx: Prisma.TransactionClient, kind: 删除种
 
 /** 直接删的登记：有原因（开关开着）才记「直接删除」行；旧申请不论开关都收掉 */
 export async function 直接删登记(tx: Prisma.TransactionClient, me: { id: string; name?: string }, kind: 删除种类, 们: { id: string; customerId: string; 名: string }[], 原因: string | null, 现在: Date): Promise<作废行[]> {
-  if (!企业版()) return [];
+  if (!本版有删除申请()) return [];
   if (原因 !== null) {
     const batchId = randomUUID();
     for (const x of 们) {

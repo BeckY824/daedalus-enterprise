@@ -21,7 +21,6 @@ import { 系统 } from "@/lib/project/timeout";
 import { 项目不能删提示 } from "@/lib/project/db";
 import { 删项目内, 项目删除拦 } from "@/lib/project/delete-project";
 import { 看已删 } from "./soft-delete-core";
-import { 企业版 } from "./switch";
 import { 读组织, 读组织于 } from "./org";
 import type { 组织 } from "./org-core";
 import { 是教练, 是系统管理员, 只读角色, 只看的人, type 谁 } from "./permissions";
@@ -38,7 +37,7 @@ import { 忘掉企业版范围 } from "./visibility";
 import { 处理页列们 } from "./delete-request-list";
 import { 公海名打码 } from "./phone-mask";
 import { notify } from "./notify";
-import { 删除申请开着, 删除申请状态 as 状态, 删除申请页, 申请名, 申请名单, 随删作废, 通知申请作废, 种类叫法, type 作废行, type 删除种类 } from "./delete-request-core";
+import { 本版有删除申请, 删除申请开着, 删除申请状态 as 状态, 删除申请页, 申请名, 申请名单, 随删作废, 通知申请作废, 种类叫法, type 作废行, type 删除种类 } from "./delete-request-core";
 
 type 库 = Prisma.TransactionClient;
 type 人 = 谁 & { name?: string };
@@ -62,11 +61,11 @@ const 客户验证中 = async (tx: 库, customerId: string): Promise<boolean> =>
   !!(await 看全部(() => tx.entLeadVerify.findFirst({ where: { pending: { not: null }, project: { customerId, deletedAt: null } }, select: { projectId: true } })));
 
 export const 能处理删除申请 = (me: 谁, org: 组织 | null): boolean =>
-  企业版() && !!org && 是系统管理员(me, org) && !只读角色(me, org) && !只看的人(org, me.id);
+  本版有删除申请() && !!org && 是系统管理员(me, org) && !只读角色(me, org) && !只看的人(org, me.id);
 
 /** 处理页看得到谁的申请：系统管理员、没设业务线的只读管理员 = 全部；设了业务线的只读管理员 = 本线的人提交的；其余（含销售教练）null = 看不到 */
 export function 处理页看谁的(me: 谁, org: 组织 | null): "全部" | readonly string[] | null {
-  if (!企业版() || !org) return null;
+  if (!本版有删除申请() || !org) return null;
   if (能处理删除申请(me, org)) return "全部";
   if (!只读角色(me, org) || 是教练(me, org)) return null;
   return 按线的线(org, me.id) ? 按线范围of(org, me.id)?.人们 ?? [] : "全部";
@@ -220,7 +219,7 @@ export async function 失效原因们(db: 库, org: 组织, 行们: readonly 申
  * 只读的人打开页面也清得动（系统写）；切换视角里不写库，跳过（页面显示按现状现算，不靠这一步）
  */
 export async function 作废失效申请(现在: Date): Promise<number> {
-  if (!企业版() || (await 视图中跳过())) return 0;
+  if (!本版有删除申请() || (await 视图中跳过())) return 0;
   const 行们 = await prisma.entDeleteRequest.findMany({ where: { status: 状态.待 } });
   if (!行们.length) return 0;
   const org = await 读组织();
@@ -356,7 +355,7 @@ const 给看的 = (r: EntDeleteRequest) => ({ id: r.id, batchId: r.batchId, kind
 
 /** 我提交的（申请人看），新的在前；名字是提交时的样子 */
 export async function 我提交的删除申请(me: 谁) {
-  if (!企业版()) return [];
+  if (!本版有删除申请()) return [];
   const 行们 = await prisma.entDeleteRequest.findMany({ where: { byUserId: me.id, status: { not: 状态.直接 } }, orderBy: { createdAt: "desc" }, take: 200 });
   const 因 = await 失效原因们(prisma, await 读组织(), 行们.filter((r) => r.status === 状态.待));
   return 行们.map((r) => ({ ...给看的(r), 已失效: 因.get(r.id) ?? null, 能撤回: r.status === 状态.待 }));
@@ -364,7 +363,7 @@ export async function 我提交的删除申请(me: 谁) {
 
 /** 详情页头「已申请删除，等系统管理员处理」：只给申请人和能处理的人看，别人回 null */
 export async function 对象的删除申请(me: 谁, org: 组织 | null, kind: 删除种类, targetId: string) {
-  if (!企业版() || !org) return null;
+  if (!本版有删除申请() || !org) return null;
   const r = await prisma.entDeleteRequest.findFirst({ where: { kind, targetId, status: 状态.待 } });
   if (!r || (r.byUserId !== me.id && !能处理删除申请(me, org)) || (await 失效原因们(prisma, org, [r])).size) return null;
   return { ...给看的(r), 能撤回: r.byUserId === me.id, 能处理: 能处理删除申请(me, org) };
