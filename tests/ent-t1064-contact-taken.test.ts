@@ -106,7 +106,7 @@ describe("两人同时改成同一个没人占的号：只成一个", () => {
     expect(remark === "编辑框改过").toBe(框成了);
   });
   it("新建客户带的微信被占：整笔不建", async () => {
-    const 建 = () => saveCustomer({ name: "测试客户丁", phone: "13800004444", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra: { wechat: "test_other01" } } as Parameters<typeof saveCustomer>[0]);
+    const 建 = () => saveCustomer({ name: "测试客户丁", phone: "13800004444", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra: { wechat: "test_other01" }, 企业资料: { bizLine: "外贸" } } as Parameters<typeof saveCustomer>[0]);
     expect(await 建()).toMatchObject({ ok: false, error: expect.stringContaining("微信 ") });
     expect(await raw.customer.count({ where: { name: "测试客户丁" } })).toBe(0);
   });
