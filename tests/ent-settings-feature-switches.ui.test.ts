@@ -108,11 +108,14 @@ it("不能改的身份四个开关都灰；没给功能开关整张卡不出", a
   try { expect(await b.page.getByTestId("org-feature-switches").count()).toBe(0); } finally { await b.page.close(); }
 });
 
+/** 搜索按页面上在场的段过滤；T-1089 / T-1090 起开关和组织规则分在「线索分配」「回收」两段（settings-groups.ts），不再是 org */
+const 在场 = new Set(["lead", "recycle"]);
+
 it("搜「市场判定」搜得到功能开关，且跳到的锚在页面上", async () => {
-  const 项们 = 搜设置("市场判定", new Set(["org"]), { 企业版: true });
+  const 项们 = 搜设置("市场判定", 在场, { 企业版: true });
   const 中 = 项们.find((x) => x.项.id === "org.switch.market_judge");
   expect(中).toBeTruthy();
-  for (const 词 of ["扫库", "重复咨询", "待认领"]) expect(搜设置(词, new Set(["org"]), { 企业版: true }).some((x) => x.项.id.startsWith("org.switch.")), 词).toBe(true);
+  for (const 词 of ["扫库", "重复咨询", "待认领"]) expect(搜设置(词, 在场, { 企业版: true }).some((x) => x.项.id.startsWith("org.switch.")), 词).toBe(true);
   const { page } = await 开页(browser, 包, {});
   try {
     for (const 锚 of ["market_judge", "scan_detect", "repeat_sleep", "pending_claim", "pool_by_line"]) expect(await page.locator(`[data-set-id="org.switch.${锚}"]`).count(), 锚).toBe(1);
@@ -120,7 +123,7 @@ it("搜「市场判定」搜得到功能开关，且跳到的锚在页面上", a
 });
 
 it("12-09 3703：开关行外层带与搜索结果一致的 id；每条组织规则（含「免打扰」）搜得到、锚在页面上", async () => {
-  expect(搜设置("免打扰", new Set(["org"]), { 企业版: true }).some((x) => x.项.id === "org.rule.quiet_hours")).toBe(true);
+  expect(搜设置("免打扰", 在场, { 企业版: true }).some((x) => x.项.id === "org.rule.quiet_hours")).toBe(true);
   const { page } = await 开页(browser, 包, {});
   try {
     for (const 锚 of ["market_judge", "scan_detect", "repeat_sleep", "pending_claim"]) {
