@@ -42,9 +42,9 @@ export default function PlansDrawer({ open, onClose, 回 }: { open: boolean; onC
   useEffect(() => {
     if (!open) return;
     let 停 = false;
-    取抽屉计划(n).then((r) => { if (!停) { set数据(r); set错(false); } }).catch(() => { if (!停) set错(true); });
+    取抽屉计划(n, 项目显).then((r) => { if (!停) { set数据(r); set错(false); } }).catch(() => { if (!停) set错(true); });
     return () => { 停 = true; };
-  }, [open, n, 第几次]);
+  }, [open, n, 第几次, 项目显]);
   return (
     <Drawer
       placement="right"
@@ -65,7 +65,7 @@ export default function PlansDrawer({ open, onClose, 回 }: { open: boolean; onC
       ) : (
         <div ref={内容} onClickCapture={(e) => 记抽屉去(e, { y: 滚框()?.scrollTop ?? 0, n, 项目显 })}>
           <抽屉里.Provider value={项目显}>
-            <PlansView {...数据} 嵌入 刷新={(新n) => { if (新n && 新n !== n) setN(新n); else set第几次((v) => v + 1); }} 存下一步={改项目下一步时间} {...(数据.每组 ? { 补详情: 补计划详情 } : {})} />
+            <PlansView {...数据} 嵌入 刷新={(新n) => { if (新n && 新n !== n) setN(新n); else set第几次((v) => v + 1); }} 存下一步={改项目下一步时间} {...(数据.每组 || 数据.项目轻 ? { 补详情: 补计划详情 } : {})} />
           </抽屉里.Provider>
         </div>
       )}

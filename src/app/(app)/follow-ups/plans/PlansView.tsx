@@ -3,7 +3,7 @@
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { useListKeep } from "@/lib/list-keep";
 import { useBusinessTimeZone } from "@/lib/business-client";
-import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Segmented, Space, Button, Tag } from "antd";
@@ -25,7 +25,8 @@ import { type 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 滚法 } from "@/lib/reduced-motion";
 import { showUndo } from "@/components/UndoBar";
 import PlansProjectGroup from "./PlansProjectGroup";
-import { 抽屉里, 记沟通链接 } from "@/lib/drawer-return";
+import CustomerLink from "./CustomerLink";
+import { 合项目, type 项目轻 } from "@/lib/plans-project-light";
 
 
 /** 无空格的长客户名（AlRashidTrading…FreeZoneAuthority）曾把后面两个标签挤出这一行、压住「逾期 N 天」，1024 宽整页横滚（10-19 排版闸门）：名字可断行 */
@@ -121,8 +122,8 @@ type 事项 = {
   接手自?: string;
 };
 
-/** 企业版：项目上填的下一步时间（page.tsx 只读取来），和计划按同一套时间分组。能改时点时刻直接改，否则纯文字 */
-export type 项目下一步 = { key: string; id: string; 项目名: string; 下一步: string | null; 时间: string; /** F-062：下一步有效时刻（ISO；老 00:00 = 当天 08:30），显示用；分组仍按 时间（日） */ 有效时刻?: string; /** 北京墙钟，选择器初值 */ 墙钟?: string | null; /** 服务端算好的能不能改这一格 */ 能改下一步?: boolean; ownerId: string; ownerName: string; /** 市场视角进不了这个项目详情：只写名字，不给链接 */ 进不了?: boolean; /** 客户在公海：「我的」范围不摆，团队 / 全部范围摆但已打码 */ 在公海?: boolean; /** 点项目名去哪：进得了客户详情的是客户页项目页签，别的 /projects/<id> */ 地址?: string };
+/** 企业版：项目上填的下一步时间（page.tsx 只读取来；待取 = 分批时还没取详情），和计划按同一套时间分组。能改时点时刻直接改，否则纯文字 */
+export type 项目下一步 = { 待取?: true; key: string; id: string; 项目名: string; 下一步: string | null; 时间: string; /** F-062：下一步有效时刻（ISO；老 00:00 = 当天 08:30），显示用；分组仍按 时间（日） */ 有效时刻?: string; /** 北京墙钟，选择器初值 */ 墙钟?: string | null; /** 服务端算好的能不能改这一格 */ 能改下一步?: boolean; ownerId: string; ownerName: string; /** 市场视角进不了这个项目详情：只写名字，不给链接 */ 进不了?: boolean; /** 客户在公海：「我的」范围不摆，团队 / 全部范围摆但已打码 */ 在公海?: boolean; /** 点项目名去哪：进得了客户详情的是客户页项目页签，别的 /projects/<id> */ 地址?: string };
 
 /** 分组只要这三样：分批时页面手里只有「全部」的这三样，详情只有要摆出来的那些（lib/plans-page.ts） */
 type 轻事项 = { key: string; 时间: string | null; ownerId: string };
@@ -152,7 +153,7 @@ const 待办成事项 = (t: Task): 事项 => ({
 export default function PlansView({
   plans,
   tasks,
-  项目下一步 = [], 项目下一步总数,
+  项目下一步: 项目头 = [], 项目轻, 项目下一步总数,
   done,
   meId,
   我是系统管理员 = false,
@@ -177,6 +178,7 @@ export default function PlansView({
   plans: Plan[];
   tasks: Task[];
   项目下一步?: 项目下一步[];
+  项目轻?: 项目轻; // T-1071：分批时全部行的清单，项目下一步 只带头一批详情
   项目下一步总数?: number; // 超出服务端每段上限时的总数（T-0615），没超出不给
   done: 已完成[];
   meId: string;
@@ -229,6 +231,7 @@ export default function PlansView({
   const 改不了 = useMemo(() => new Set(改不了的客户), [改不了的客户]);
   const 我的项目客户 = useMemo(() => new Set(我负责项目的客户), [我负责项目的客户]);
   const timeZone = useBusinessTimeZone();
+  const 项目下一步 = useMemo<项目下一步[]>(() => 合项目(项目头, 项目轻), [项目头, 项目轻]);
   const router = useRouter();
   /** 嵌入（客户页右侧抽屉）时刷新 = 重新取抽屉那份数据，不动底下客户页；整页照旧 router.refresh */
   const 刷新页 = () => { if (刷新) 刷新(); else router.refresh(); };
@@ -516,11 +519,11 @@ export default function PlansView({
           <div className="plans">
             {/* 三组的空文案各不相同：全写「这一组是空的」，人分不出
                 「今天没排」和「已经全做完了」——那是两件完全不同的事 */}
-            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="逾期" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明={`${scope === "我的" ? "我名下" : "全部成员"}，计划时间已经过去了，先处理这些`} 空话="没有逾期的，都跟上了" 行={摆.逾期.行} 项目={项目组.逾期} 存下一步={存下一步} 共={组.逾期.length} 还有={摆.逾期.还有} 再看={() => 再看(0)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 危险 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
-            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="今天" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="今天之内要做的" 空话="今天没有排计划" 行={摆.今天.行} 项目={项目组.今天} 存下一步={存下一步} 共={组.今天.length} 还有={摆.今天.还有} 再看={() => 再看(1)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
-            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="本周" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="这周剩下的几天" 空话="这周剩下的几天还没排" 行={摆.本周.行} 项目={项目组.本周} 存下一步={存下一步} 共={组.本周.length} 还有={摆.本周.还有} 再看={() => 再看(2)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
+            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="逾期" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明={`${scope === "我的" ? "我名下" : "全部成员"}，计划时间已经过去了，先处理这些`} 空话="没有逾期的，都跟上了" 行={摆.逾期.行} 项目={项目组.逾期} 存下一步={存下一步} 共={组.逾期.length} 还有={摆.逾期.还有} 再看={() => 再看(0)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 危险 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} 补详情={补详情} />
+            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="今天" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="今天之内要做的" 空话="今天没有排计划" 行={摆.今天.行} 项目={项目组.今天} 存下一步={存下一步} 共={组.今天.length} 还有={摆.今天.还有} 再看={() => 再看(1)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} 补详情={补详情} />
+            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="本周" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="这周剩下的几天" 空话="这周剩下的几天还没排" 行={摆.本周.行} 项目={项目组.本周} 存下一步={存下一步} 共={组.本周.length} 还有={摆.本周.还有} 再看={() => 再看(2)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} 补详情={补详情} />
             {组.以后.length + 项目组.以后.length > 0 && (
-              <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="以后" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="更远的，和还没定时间的" 空话="没有更远的" 行={摆.以后.行} 项目={项目组.以后} 存下一步={存下一步} 共={组.以后.length} 还有={摆.以后.还有} 再看={() => 再看(3)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
+              <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="以后" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="更远的，和还没定时间的" 空话="没有更远的" 行={摆.以后.行} 项目={项目组.以后} 存下一步={存下一步} 共={组.以后.length} 还有={摆.以后.还有} 再看={() => 再看(3)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} 补详情={补详情} />
             )}
           </div>
           )}
@@ -568,14 +571,8 @@ export default function PlansView({
 /** 分批时要摆、详情还在路上的那一行 */
 type 待取 = { key: string; 待取: true };
 
-/** 抽屉里点客户名直接带开「记沟通」框（T-1071）；整页照旧进客户页 */
-function CustomerLink({ id, 事项键, children }: { id: string; 事项键: string; children: string }) {
-  const 带开 = useContext(抽屉里) !== null;
-  return <RowLink href={带开 ? 记沟通链接(id, 事项键) : `/customers/${id}`} style={客户名样式}>{children}</RowLink>;
-}
-
 function 组块({
-  meId, 管理员, 公海事项锁, 进不了, 改不了, 我的项目客户, 名, 说明, 空话, 行, 项目, 存下一步, 共, 还有, 再看, 翻着, 没取到, 危险, 完成, 刚完成, 刚建, 刚建那行, scope, 只有我, 改, 删, 收起, 行错, 只能看 = false,
+  meId, 管理员, 公海事项锁, 进不了, 改不了, 我的项目客户, 名, 说明, 空话, 行, 项目, 存下一步, 共, 还有, 再看, 翻着, 没取到, 危险, 完成, 补详情, 刚完成, 刚建, 刚建那行, scope, 只有我, 改, 删, 收起, 行错, 只能看 = false,
 }: {
   /** 改这一条：计划开计划表单，待办开待办表单（2026-10-02 排查 3-4：原来计划页上只能「完成」） */
   改: (x: 事项) => void;
@@ -698,7 +695,7 @@ function 组块({
           );
         })
       )}
-      {项目.length > 0 && <PlansProjectGroup key={scope} 名={`${scope}:${名}`} 项目={项目} 看全部={scope === "全部成员"} 只有我={只有我} 存下一步={存下一步} />}
+      {项目.length > 0 && <PlansProjectGroup key={scope} 名={`${scope}:${名}`} 项目={项目} 看全部={scope === "全部成员"} 只有我={只有我} 存下一步={存下一步} 补详情={补详情} />}
       {还有 > 0 && (
         <Button block type="text" size="small" className="pipe-more" loading={翻着} onClick={再看}>
           {还有 > 每批 ? `再看 ${每批} 条` : `再看剩下 ${还有} 条`}
