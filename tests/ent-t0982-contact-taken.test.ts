@@ -127,6 +127,24 @@ describe("联系人表", () => {
       expect(await 没写(r.批次Id!)).toEqual([]);
       expect((await 人("丙")).格[0]).toBe("13800000101");
     });
+    it.each([["改", false, "C2"], ["改", false, "C1"], ["建回", true, "C2"], ["建回", true, "C1"]])("老冲突里没清过的微信号（%s），%s，号在 %s 身上：先清再比、再写", async (_名, 删了, 占的家) => {
+      await 导客户(甲, 乙);
+      await 导人(["K9", "别人", 占的家, "", "", "wx_old1", ""]);
+      await 导人(["K1", "丙", "C1", "13800000103", "", "", ""]);
+      if (删了) await prisma.contact.deleteMany({ where: { name: "丙" } });
+      else await prisma.contact.updateMany({ where: { name: "丙" }, data: { wechat: "wx_mine" } });
+      await 导人(["K1", "丙", "C1", "13800000103", "", "wx_old1", "新"]);
+      const c = await prisma.entConflict.findFirstOrThrow({ where: { status: "待定", entity: "contact" } });
+      // 清洗上线前记下的冲突：incoming、fields 里是原文
+      const 老 = (x: string) => x.replaceAll('"wx_old1"', '"微信：wx_old1"');
+      await prisma.entConflict.update({ where: { id: c.id }, data: { incoming: 老(c.incoming), fields: 老(c.fields) } });
+      const r = await 定冲突([c.id], "采用原系统", 我);
+      expect(r.定了).toBe(1);
+      const 得 = 占的家 === "C1" ? "wx_old1" : 删了 ? null : "wx_mine";
+      expect((await 人("丙")).格[2]).toBe(得);
+      expect(await 没写(r.批次Id!)).toHaveLength(占的家 === "C1" ? 0 : 1);
+      if (占的家 === "C1") expect((await 上次写("K1")).wechat).toBe("wx_old1");
+    });
     it.each([["13800000102", null], ["13800000101", "13800000101"]])("建回已删的联系人，号是 %s → 电话格 %s", async (号, 得) => {
       await 导客户(甲, 乙);
       await 导人(["K1", "丙", "C1", "13800000103", "", "", ""]);
