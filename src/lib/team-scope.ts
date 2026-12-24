@@ -178,15 +178,52 @@ const 凭证表 = new Set(["EntProjectInvoice", "EntProjectPayment", "Attachment
 export function 凭证写<T>(fn: () => Promise<T>): Promise<T> {
   return 凭证写这段.run(true, async () => await fn());
 }
-const 财务板块写这段 = 全进程上下文<true>("财务板块写");
+type 财务段 = { 岗位: "财务" | "生产" | "发运"; 项目: readonly string[] };
+const 财务板块写这段 = 全进程上下文<财务段>("财务板块写");
 /** 财务板块的新表（T-1056）。回款、发票、附件、合同仍走 凭证写 / 合同写，不在这里 */
 const 财务板块表 = new Set(["EntProjectFinance", "EntPriceLog", "EntRefund", "EntContractChange", "EntPaymentStage", "EntPaymentAlloc", "EntInvoiceRequest", "EntCustomerBilling", "EntPlatformSettle", "EntPlatformSettleItem", "EntPlatformReceipt", "EntShipment"]);
+/** 发货单上各岗位只改自己那几步：能改的列、能改成的状态。发货申请是负责人建的，谁在这一段里都不能新建、不能删 */
+const 发货段: Record<财务段["岗位"], { 列: readonly string[]; 状态: readonly string[] }> = {
+  财务: { 列: ["status", "verdict", "verdictById", "verdictAt", "verdictReason", "owedAmount", "owedCurrency", "promisedPayAt", "chasedById", "adminDoneById"], 状态: ["已放行", "不同意"] },
+  生产: { 列: ["status", "readyById", "readyAt", "adminDoneById"], 状态: ["已备好"] },
+  发运: { 列: ["status", "arrangedById", "arrangedAt", "pickupAt", "arrangeNote", "trackingNo", "shippedById", "shippedAt", "adminDoneById"], 状态: ["已安排", "已发货"] },
+};
+/** 这几张不挂项目（挂客户 / 结算批次）；别的都有 projectId */
+const 不挂项目的表 = new Set(["EntCustomerBilling", "EntPlatformSettle", "EntPlatformReceipt"]);
+const 改数操作 = new Set(["update", "updateMany", "updateManyAndReturn"]);
+const 数运算 = new Set(["set", "increment", "decrement", "multiply", "divide"]);
+/** data 里带关联写法（connect / create / update 关联表）：嵌套写不过限定钩子，看表名拦不住 */
+const 带嵌套 = (d: Record<string, unknown>) => Object.values(d).some((v) => !!v && typeof v === "object" && !(v instanceof Date) && Object.keys(v).some((k) => !数运算.has(k)));
+const 段外话 = "这一步只能改财务板块里自己管的那几项";
+/**
+ * 财务板块写段里的每一笔写都在这里认（不管业务角色是不是只读）：岗位能写哪张表、哪几列。
+ * 财务写挂项目的表只限 按身份写 报上来（并核过看得到）的项目：新建看 projectId，改删把条件并进 where。回传要用的参数。
+ */
+function 核财务板块写段<T>(段: 财务段, model: string, operation: string, args: T): T {
+  const 拒 = () => { throw new 只读错误(段外话); };
+  if (!财务板块表.has(model)) {
+    // 只读也能写的（日志、通知）和同时包着的凭证写 / 合同写照它们自己的规矩
+    if (只读也能写.has(model) || 系统写这段.getStore() || (凭证表.has(model) && 凭证写这段.getStore()) || (model === "EntProjectContract" && 合同写这段.getStore()) || ((model === "EntProjectPayment" || model === "EntFxRate" || model === "EntProjectFx") && 回款汇率写这段.getStore())) return args;
+    return 拒();
+  }
+  const a = (args ?? {}) as { where?: Record<string, unknown>; data?: unknown; create?: Record<string, unknown>; update?: Record<string, unknown> };
+  const 新建 = (operation === "upsert" ? [a.create] : operation.startsWith("create") ? [a.data].flat() : []) as Record<string, unknown>[];
+  const 改的 = (operation === "upsert" ? [a.update] : 改数操作.has(operation) ? [a.data] : []) as Record<string, unknown>[];
+  if ([...新建, ...改的].some(带嵌套)) return 拒();
+  if (model === "EntShipment") {
+    const 许 = 发货段[段.岗位];
+    if (!改数操作.has(operation) || 改的.some((d) => Object.entries(d).some(([k, v]) => v !== undefined && (!许.列.includes(k) || (k === "status" && !许.状态.includes(v as string)))))) return 拒();
+  } else if (段.岗位 !== "财务") return 拒();
+  if (段.岗位 !== "财务" || 不挂项目的表.has(model)) return args;
+  if (新建.some((d) => !段.项目.includes(d.projectId as string)) || 改的.some((d) => d.projectId !== undefined && !段.项目.includes(d.projectId as string))) return 拒();
+  return (operation.startsWith("create") ? args : { ...a, where: 并限定(a.where, { projectId: { in: [...段.项目] } }) }) as T;
+}
 /**
  * 这一段里写财务板块的新表：财务名单、生产管理、发运里业务角色是只读管理员的人也要写得进去。
- * 别直接调，走 lib/project/finance-board/write.ts 的 按身份写（先判身份再包）；只放 财务板块表 那几张，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ * 别直接调，走 lib/project/finance-board/write.ts 的 按身份写（先判身份、核项目再包）；切换视图照样拦（视图拦 在前、不看这里）
  */
-export function 财务板块写<T>(fn: () => Promise<T>): Promise<T> {
-  return 财务板块写这段.run(true, async () => await fn());
+export function 财务板块写<T>(岗位: 财务段["岗位"], 项目: readonly string[], fn: () => Promise<T>): Promise<T> {
+  return 财务板块写这段.run({ 岗位, 项目 }, async () => await fn());
 }
 const 加精写这段 = 全进程上下文<true>("加精确认写");
 /** 录音加精确认写的三张表：提名、投票、进话术库的那条话术（只读的销售教练勾了「销售教练」确认人后，确认时写这三张） */
@@ -222,6 +259,7 @@ function 是按人提成比例的写(args: unknown): boolean {
 }
 async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Promise<void> {
   if (系统写这段.getStore() || (model && 只读也能写.has(model))) return;
+  if (!model && 财务板块写这段.getStore()) throw new 只读错误(段外话); // 裸 SQL 认不出写哪张表
   if (恢复写这段.getStore() || 核对账放行(model)) return;
   if (model === "Project" && 开票写这段.getStore()) return;
   if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
@@ -325,8 +363,8 @@ export type 限定 = {
   /** 教练名单那部分在已结束项目上的修正（按结束时的负责人认，coach-scope.ts 教练结项修正）：加 = 补进来、减 = 剔出去的项目编号 */
   教练结项?: { 加: readonly string[]; 减: readonly string[] };
 };
-/** 全空：平时会加限定的表换成查不到任何一条，不加限定的（账号、设置、通知）照旧 */
-const 全空条件 = (model: string): Record<string, unknown> | null => (限定条件(model, "__无") ? { OR: [] } : null);
+/** 全空：平时会加限定的表、合同、回款、财务板块那几张换成查不到任何一条；别的（账号、设置、通知）照旧 */
+const 全空条件 = (model: string): Record<string, unknown> | null => (限定条件(model, "__无") || model === "EntProjectContract" || model === "EntProjectPayment" || 财务板块表.has(model) ? { OR: [] } : null);
 const 不限定: 限定 = { 我: null, 互看: false, 别人的: new Set() };
 /** 待分配对本线管理放开（P-转-42）的新线索：只能看和分配，直接改 / 删读得到、改不到时那一句（不说成「不在了」） */
 export const 待分配只能看话 = "改不了：这一条是还在待分配的新线索，你只能看和分配（改、推进、删要先分给负责人），或者已经在别处删了，刷新看看";
@@ -1076,6 +1114,8 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           if (写操作.has(operation) && 企业版()) await 视图拦(`${model}.${operation}`);
           // 企业版管理员（admin，11-01）：看全部、任何写都拒——客户、项目、线索、沟通、待办、卡点、设置、分配、删除、导入都走这里
           if (写操作.has(operation) && 企业版()) await 只读拦(db, model, 原参数);
+          const 财务段中 = 写操作.has(operation) && 企业版() ? 财务板块写这段.getStore() : undefined;
+          if (财务段中) 原参数 = 核财务板块写段(财务段中, model, operation, 原参数);
           if (写操作.has(operation)) { const 教练状态 = 教练建这笔.getStore(); if (教练状态) 核教练建事务的写(model, operation, 原参数, 教练状态); }
           if (写操作.has(operation)) 改完推一下();
           // 写库版本前后各加一次（公海分组计数的短时缓存认它作废，enterprise/pool-count-cache.ts）：写着的时候开始读、读到旧数的那份也作废
@@ -1085,7 +1125,8 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           const { 我, 互看, 别人的, 虚线客户, 教练, 教练已入组客户, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 停用建, 创建人客户, 创建人读, 教练名单, 教练结项, 全空 } = await 现在的限定(db);
           if (全空) {
             const a = 限定关联(model, (args ?? {}) as 查询参数, 全空条件);
-            const 条件 = 限定的操作.has(operation) ? 全空条件(model) : null;
+            // 岗位账号过了 按身份写 的更新要改得到自己那一步，不能被全空条件挡成 0 行
+            const 条件 = 限定的操作.has(operation) && !(财务段中 && 财务板块表.has(model)) ? 全空条件(model) : null;
             const q0 = query((条件 ? { ...a, where: 并限定(a.where, 条件) } : a) as typeof args);
             return 写操作.has(operation) ? q0.finally(() => 记一次写库(model)) : q0;
           }

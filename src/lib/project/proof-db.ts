@@ -616,7 +616,9 @@ export async function 确认回款(me: 凭证操作人, paymentId: string, 现�
     if (!回款已确认(r)) {
       const 有效 = await tx.attachment.count({ where: { paymentId: r.id, returnedAt: null } });
       if (有效 === 0) {
-        if (!是无凭证原因(无凭证选, 财务板块开着())) return 拒(没凭证要选话);
+        // 「平台结算，已查账」只有平台单能选
+        const 平台单 = 财务板块开着() && !!(await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true } }))?.platformOrder;
+        if (!是无凭证原因(无凭证选, 平台单)) return 拒(没凭证要选话);
         无凭证 = 无凭证选;
       }
     }
