@@ -28,7 +28,7 @@ import { 是客户范围 } from "@/lib/enterprise/customer-scope";
 import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 组员客户编号 } from "@/lib/enterprise/visibility";
+import { 组员客户编号, 并入留下客户 } from "@/lib/enterprise/visibility";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 来源筛选条件, 来源筛选SQL } from "@/lib/enterprise/customer-source-filter";
@@ -107,8 +107,12 @@ export async function 客户范围条件(scope: string | undefined, userId?: str
   // 组员客户 500 个一批拼成 OR（客户id集合，同 32C）：一句 IN 带全过 999 位时，受限身份的范围层带否定条件、Prisma 拆不了批，报 P2029、整页打不开
   // 创建人只读（E-602 / F-058）：自己创建、现由别人负责的客户也放进「我参与的」（只读行）；名单读限定层算好的那份，过上限（null）时按关联条件，范围层照旧再收一道
   const 创建 = await 现在的创建人客户(defaultClient);
-  const 创建段: Prisma.CustomerWhereInput[] = 创建 === null ? [{ creator: { userId: me }, pool: { is: null } }] : 创建?.length ? [客户id集合(创建)] : [];
-  return { AND: [{ salesOwnerId: { not: me } }, 创建段.length ? { OR: [客户id集合(await 组员客户编号(defaultClient, [me])), ...创建段] } : 客户id集合(await 组员客户编号(defaultClient, [me]))] };
+  // 没有名单的（市场成员、过上限、没开按组织看）按关联写：市场成员限定层不给名单（走 市场相关客户），不写这段他自己建的就不在任何一项里
+  const 创建段: Prisma.CustomerWhereInput = 创建?.length ? 客户id集合(创建) : { creator: { userId: me }, pool: { is: null } };
+  // 自己建的被销售合并走后留下的那一位（P-看-05 跟着合并走）也算我创建的
+  const 并入 = await 并入留下客户(defaultClient, [me]);
+  const 并入段: Prisma.CustomerWhereInput[] = 并入.length ? [{ AND: [客户id集合(并入), { pool: { is: null } }] }] : [];
+  return { AND: [{ salesOwnerId: { not: me } }, { OR: [客户id集合(await 组员客户编号(defaultClient, [me])), 创建段, ...并入段] }] };
 }
 
 /** 「超过 N 天没跟进」认的天数：1–3650 的整数；别的（地址栏手改的、0、小数）当没筛 */

@@ -39,6 +39,8 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户单, 单已合并 } from "@/lib/enterprise/merge-kinds";
 import CustomersPage from "@/app/(app)/customers/page";
 import { 学员名单 } from "@/app/(app)/@pane/roster-panes";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
@@ -272,5 +274,40 @@ describe("市场视图下「重置」留着默认范围（#395 审查必修）",
     const { readFile } = await import("node:fs/promises");
     const v = await readFile("src/app/(app)/customers/CustomersView.tsx", "utf8");
     expect(v).toMatch(/市场视图 \? apply\(\{ \.\.\.\(Object\.fromEntries[^\n]*scope: 客户范围\?\.默认 \|\| "visible" \}\)/);
+  });
+});
+
+describe("渠道运营没下属的没有「我可见的」（E-1618）", () => {
+  const 范围格 = async (谁: 人) => (await 打开(谁)).客户范围!;
+  it("各角色能选哪几项和默认", async () => {
+    const 渠运 = await 造人("qy", "channel_ops");
+    await 建客户(渠运);
+    const 带人 = await 造人("qyd", "channel_ops");
+    await 造人("qydx", "sales", 带人.id);
+    const 市管 = await 造人("sg", "marketing_mgr");
+    const 空手 = await 造人("ks", "sales");
+    忘掉企业版范围();
+    expect(await 范围格(渠运)).toMatchObject({ 选项: ["mine", "joined"], 默认: "mine" });
+    expect(await 范围格(空手)).toMatchObject({ 选项: ["mine", "joined"], 默认: "joined" });
+    expect(await 范围格(带人)).toMatchObject({ 默认: "visible" });
+    expect(await 范围格(市管)).toMatchObject({ 默认: "visible" });
+    expect((await 打开(渠运, { scope: "visible" })).filters.scope).toBe("mine");
+  });
+  it("原来「我可见的」里的客户逐位都在 我负责的 ∪ 我参与的 里（含自己建的、合并后留下的）", async () => {
+    const 渠运 = await 造人("qy2", "channel_ops");
+    await 建客户(渠运, "自己负责");
+    const 建的 = await 建客户(乙, "我建给别人的");
+    await prisma.customerCreator.create({ data: { customerId: 建的.id, userId: 渠运.id } });
+    const 留下 = await 建客户(乙, "合并后留下的");
+    await prisma.entCustomerMerge.create({ data: { kind: 客户单, status: 单已合并, fromId: "gone", intoId: 留下.id, fromCreatorId: 渠运.id, byUserId: 乙.id, fromName: "被并走的", detail: "{}" } });
+    const 组 = await 建客户(乙, "进组的");
+    await 挂项目(组.id, 乙, { 人: 渠运, 状态: "JOINED" });
+    忘掉企业版范围();
+    const 号 = (scope: string) => 以谁的身份(渠运.id, async () =>
+      (await prisma.customer.findMany({ where: await 客户筛选条件({ scope }, 渠运.id), select: { id: true } })).map((r) => r.id));
+    const 可见 = await 号("visible");
+    const 两项 = new Set([...(await 号("mine")), ...(await 号("joined"))]);
+    expect(可见.length).toBe(4);
+    expect(可见.filter((i) => !两项.has(i))).toEqual([]);
   });
 });

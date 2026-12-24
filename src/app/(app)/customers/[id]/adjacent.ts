@@ -15,7 +15,7 @@ import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 有管理范围 } from "@/lib/enterprise/permissions";
+import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import { 电话筛选失效 } from "@/lib/enterprise/stale-phone-filter";
@@ -94,9 +94,9 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
     if (!市场角色 && 记 === "board") return null;
   }
   const 范围组织 = 企 && b.projectMode ? await 权限组织() : null;
-  const 管理范围 = !!范围组织 && 有管理范围(me, 范围组织);
+  const { 有可见项, 名下空 } = await 范围身份(me, 范围组织);
   const sp: 客户条件 & { sort?: string; sortCurrency?: string } = { ...raw };
-  sp.scope = 范围组织 && !在看子集(sp) ? 生效客户范围(sp.scope, 管理范围) : undefined;
+  sp.scope = 范围组织 && !在看子集(sp) ? 生效客户范围(sp.scope, 有可见项, 名下空) : undefined;
   const pageSize = 每页条数(raw.pageSize);
   /** 地址上的页码钳到末页（同 page.tsx 的 Math.min(page, ceil(total / pageSize))，0 条回第 1 页） */
   const 钳 = (p: number, total: number) => Math.min(p, Math.max(1, Math.ceil(total / pageSize)));

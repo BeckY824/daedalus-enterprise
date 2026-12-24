@@ -33,8 +33,8 @@ import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海, 只读角色, 只看的人 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why"; import { 读删除设定 } from "../delete-requests/setting";
-import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
+import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 能领公海, 只读角色, 只看的人 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why"; import { 读删除设定 } from "../delete-requests/setting";
+import { 范围身份 } from "@/lib/enterprise/customer-scope-server"; import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
@@ -222,12 +222,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   }
 
   /*
-    「范围」（客户 11-18 第 12 题）：我负责的 / 我参与的 / 我可见的（只给有管理范围的）。销售默认我负责的（列表总数 = 设置里他的客户数），
-    有管理范围的默认我可见的；补好的值写回 sp，列表、看板、导出（filters.scope）都按它。子集（导入这一批、本月新增、直接推荐）不按范围筛
+    「范围」（客户 11-18 第 12 题）：我负责的 / 我参与的 / 我可见的（有可见范围项 的人）。有这一项的默认它；
+    别人默认我负责的（列表总数 = 设置里他的客户数），名下 0 位的默认我参与的；补好的值写回 sp，列表、看板、导出（filters.scope）都按它。子集（导入这一批、本月新增、直接推荐）不按范围筛
   */
   const 范围组织 = 企业版() && b.projectMode ? await 权限组织() : null;
-  const 管理范围 = !!范围组织 && 有管理范围(me, 范围组织);
-  const 范围 = 范围组织 && !在看子集(sp) ? 生效客户范围(sp.scope, 管理范围) : undefined;
+  const { 有可见项, 名下空 } = await 范围身份(me, 范围组织);
+  const 范围 = 范围组织 && !在看子集(sp) ? 生效客户范围(sp.scope, 有可见项, 名下空) : undefined;
   sp = 规整多选条件({ ...sp, scope: 范围 }); // 可多选的几项只留认得的值：列表、回显、全选同一份（T-0795）
 
   /*
@@ -587,7 +587,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       {...(仅项目行 ? { 仅项目行: 仅项目行.行们, 仅项目超了: 仅项目行.超了 } : {})}
       三态标={三态标}
       项目看板={按项目}
-      客户范围={范围 ? { 值: 范围, 默认: 默认客户范围(管理范围), 选项: 客户范围选项(管理范围) } : undefined}
+      客户范围={范围 ? { 值: 范围, 默认: 默认客户范围(有可见项, 名下空), 选项: 客户范围选项(有可见项) } : undefined}
       市场视图={市场角色}
       // 阶段 / 进程命中的客户太多、点不了名（customer-list-projects.ts 点名上限）：和筛选同一份请求内缓存，不另查
       阶段太多={阶段太多}

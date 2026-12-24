@@ -10,6 +10,7 @@ import { 读市场身份, 市场进不了详情的, 隔级才看得到 } from "@
 import { 项目页关键词落地条件 } from "@/lib/project/list";
 import { 客户范围条件 } from "./customers/query";
 import { 默认客户范围 } from "@/lib/enterprise/customer-scope";
+import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
@@ -17,7 +18,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能看项目, 有管理范围, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
 import { 全局设置命中, type 设置命中 } from "@/lib/enterprise/settings-global-search";
@@ -147,9 +148,10 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
       .filter(([id]) => !客户们.some((x) => x.id === id))
       .map(([id, c]) => ({ id, name: 客名(c, id), 附注: null, 去: `/customers/${id}` })),
   ];
-  // 客户组「看全部」落地的客户页：不含公海客户，且按客户页给这个人的默认范围收窄（销售默认「我负责的」，不含组员客户、创建人只读客户；有管理范围的默认「我可见的」不收窄，customers/page.tsx）；
+  // 客户组「看全部」落地的客户页：不含公海客户，且按客户页给这个人的默认范围收窄（销售默认「我负责的」，不含组员客户、创建人只读客户；名下 0 位的默认「我参与的」，有「我可见的」的默认它、不收窄，customers/page.tsx）；
   // 计数照这个口径，不然销售的「超」比落地列表多。主命中不足 每组上限 + 1 条时落地更不会超，不多查
-  const 客户范围 = org ? await 客户范围条件(默认客户范围(有管理范围(me, org)), me.id) : null;
+  const 身份 = org ? await 范围身份(me, org) : null;
+  const 客户范围 = 身份 ? await 客户范围条件(默认客户范围(身份.有可见项, 身份.名下空), me.id) : null;
   const 客户非公海超 = 客户们.length > 每组上限 && (await prisma.customer.findMany({ where: { AND: [客户条件, { pool: { is: null } }, ...(客户范围 ? [客户范围] : [])] }, take: 每组上限 + 1, select: { id: true } })).length > 每组上限;
   // 别线按项目判（T-0759）：自己在别线公海的只给客户名；客户在别线公海、项目不在公海的照给阶段
   const 只名项目 = await 别线公海项目只给名(me.id, 能开项目.map((p) => p.id));
