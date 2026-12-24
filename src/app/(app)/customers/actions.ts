@@ -95,7 +95,7 @@ import { 旧分配方式转五值 } from "@/lib/enterprise/dict-kinds";
 import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assign-way";
 import { 人工改分配方式的锁, 带锁 } from "@/lib/enterprise/assign-lock";
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
-import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
+import { 客户电话撞号, 档案号撞号 } from "@/lib/enterprise/customer-phone-db";
 import { 撞的都点过否, 点过不是的客户, 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 公海话按角色 } from "@/lib/enterprise/pool-say";
 import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
@@ -699,6 +699,11 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   const 档案原 = 规整外贸档案(交的档案 ? { ...交的档案, ...(交的档案.country !== undefined ? { country: 认国家(交的档案.country) } : {}) } : null);
   if (!档案原.ok) return { ok: false, error: 档案原.error };
   const 档案 = 企级别 !== undefined ? { ...档案原, data: { ...档案原.data, level: 企级别 } } : 档案原;
+  // T-1064：编辑时改了微信 / WhatsApp / 邮箱的查占用（和单格同一处），有没有电话都查
+  if (改前 && 企业版()) {
+    const 占 = await 档案号撞号(prisma, 改前.id, await prisma.customerExtra.findUnique({ where: { customerId: 改前.id } }), 档案.data, me.id, await 读的我(defaultClient));
+    if (占) return { ok: false, error: 占 };
+  }
 
   const 企资料结果 = 企业版() && input.企业资料 ? await 规整企业资料(input.企业资料, 改前) : null;
   if (企资料结果 && !企资料结果.ok) return { ok: false, error: 企资料结果.error };
@@ -2430,6 +2435,8 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (!人) return { ok: false, error: `这条${b.customer}已被删除` };
     const 原 = 人.extra?.[k] ?? null;
     if (原 === r.v) return { ok: true, 值: 原 };
+    const 占 = 企业版() ? await 档案号撞号(prisma, id, 人.extra, { [k]: r.v }, me.id, await 读的我(defaultClient)) : null;
+    if (占) return { ok: false, error: 占 };
     await 写外贸档案(prisma, id, { [k]: r.v });
     await recordAudit({
       user: me, action: "update", entity: "Customer", entityId: id,
