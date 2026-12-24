@@ -456,7 +456,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       {话 && <div role="status" style={{ overflowWrap: "anywhere" }}>{话}</div>}
       {/* 按钮这一排贴在框底（11-03 A6-5）：缺得多、窗口矮时不用先滚到底才看得到 */}
       <div className="proj-fill-foot">
-      {拦过 && <div role="status" data-unsaved="" style={{ color: "var(--warning-text)", marginBottom: 4 }}>还没存，点{!能推进 ? "先保存已填的" : 态.能一键完成 ? 主钮字 : 态.待存.length ? "先保存已填的" : `${主钮字}（先把这一项填对）`}</div>}
+      {拦过 && <div role="status" data-unsaved="" className="pd-fill-unsaved">还没存，点{!能推进 ? "先保存已填的" : 态.能一键完成 ? 主钮字 : 态.待存.length ? "先保存已填的" : `${主钮字}（先把这一项填对）`}</div>}
       <Space wrap>
         {!!缺.length && 有格子 && 能推进 && (
           <Button type="primary" disabled={占着 || !态.能一键完成} loading={存着} onClick={() => 走("推")}>{主钮字}</Button>
