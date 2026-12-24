@@ -384,7 +384,7 @@ it("g.notice：浮起的面板——离窗口边 8px、四角圆、不压暗页�
     const 位 = await 壳.evaluate((e) => { const r = e.getBoundingClientRect(); return { 右: Math.round(innerWidth - r.right), 下: Math.round(innerHeight - r.bottom), 圆: parseFloat(getComputedStyle(e).borderTopLeftRadius) }; });
     expect(位).toMatchObject({ 右: 8, 下: 8 });
     expect(位.圆).toBeGreaterThan(0);
-    // 遮罩透明（不压暗），但还在：点页面别处照样收
+    // 遮罩极轻（T-1095），点页面别处照样收
     expect(await page.locator(".notice-drawer .ant-drawer-mask").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0.12)"); // T-1095：三个右侧抽屉同一个极轻遮罩
     // 第一条落位后不再有位移；减弱动态从头到尾没有 transform
     const 第一条 = page.getByRole("list", { name: "通知列表" }).locator("li").first();
