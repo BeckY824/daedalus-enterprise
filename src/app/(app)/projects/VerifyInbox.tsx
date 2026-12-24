@@ -74,7 +74,7 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
   const 一打开就空 = useRef(!们.length);
   useEffect(() => {
     if (window.location.hash !== "#verify-inbox") return;
-    set摊开(true);
+    queueMicrotask(() => set摊开(true));
     if (一打开就空.current) set旧提醒来(true);
     块.current?.scrollIntoView({ block: "center" });
   }, [旧提醒来]);
