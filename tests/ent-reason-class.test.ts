@@ -257,3 +257,28 @@ describe("真判官：没问到的不算次数", () => {
     expect(await 行(a.id)).toMatchObject({ status: "待归纳", tries: 0 });
   });
 });
+
+describe("真判官：上游拒这句原文", () => {
+  it("固定回 400：算一次、接着问下一段，满 3 次停在归不出、不再调", async () => {
+    配AI();
+    const 发 = 打桩(回码(400, "Content Exists Risk"));
+    const a = await 判无效(), b = await 判无效("另外写的一句完全不同的原因");
+    expect(await 归原因(null, { 现在: T0 })).toEqual({ 问了: 2, 归了: 0 });
+    for (let i = 1; i < 3; i++) await 归原因(null, { 现在: 后(i * 2) });
+    for (const x of [a, b]) expect(await 行(x.id)).toMatchObject({ status: "归不出", tries: 3 });
+    const 次 = 发.mock.calls.length;
+    await 归原因(null, { 现在: 后(60) });
+    expect(发).toHaveBeenCalledTimes(次);
+  });
+  it("401、402、429、5xx：不算次数，这一轮停下，不逐条撞", async () => {
+    配AI();
+    const a = await 判无效();
+    await 判无效("另外写的一句完全不同的原因");
+    for (const [i, 码] of [401, 402, 429, 500, 503].entries()) {
+      const 发 = 打桩(回码(码));
+      expect(await 归原因(null, { 现在: 后(i * 2) }), String(码)).toMatchObject({ 问了: 0, 停因: "AI没问到" });
+      expect(发.mock.calls.length, String(码)).toBe(1);
+    }
+    expect(await 行(a.id)).toMatchObject({ status: "待归纳", tries: 0 });
+  });
+});
