@@ -40,7 +40,8 @@ import { 看全部 } from "@/lib/team-scope";
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 别的销售: 人, 上级: 人, 销管: 人, 条线管: 人, 只读: 人, 财务: 人, 项目id: string;
 const T0 = new Date(1_900_000_000_000);
-const 后 = (分: number) => new Date(T0.getTime() + 分 * 60_000);
+const 后 = (分: number) => new Date(T0.getTime() + 分 * 60_000);import { 要走改合同话 } from "@/lib/project/finance-board/change-guard";
+
 const 造人 = async (key: string, name: string, role: string, bizRole: string, 补: Record<string, unknown> = {}): Promise<人> => {
   const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role, password: "x" } });
   await prisma.entMember.create({ data: { userId: u.id, bizRole, ...补 } });
@@ -142,6 +143,9 @@ describe("比价：低了各条路都拦", () => {
     expect((await 项目()).contractAmount).toBeNull();
     const a = (await 录合同(120000)) as { id: string };
     const 步 = { 类: "合同", 行编号: a.id, 值: { amount: 50000, currency: "CNY" } } as never;
+    // 订单阶段：改合同的拦在前；退回签订合同之前，低价那道照样拦
+    expect(await 以(财务, () => 写一步(财务, 步, "编造依据"))).toEqual({ ok: false, error: 要走改合同话 });
+    await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { phase: "商机", node: "成交推进" } }));
     expect(await 以(财务, () => 写一步(财务, 步, "编造依据"))).toEqual({ ok: false, error: 要附同意话 });
     expect((await prisma.entProjectContract.findUnique({ where: { id: a.id } }))!.amount).toBe(120000);
   });

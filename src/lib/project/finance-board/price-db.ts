@@ -97,7 +97,7 @@ async function 开头(me: 操作人, projectId: unknown) {
   const org = await 读组织();
   const p = await 看全部(() => prisma.project.findFirst({ where: { id: String(projectId ?? ""), deletedAt: null }, select: { id: true, name: true, ownerId: true, pooledAt: true } }));
   if (!p || !能看建议价(me, p, org)) return 拒(不能看建议价话);
-  const 写 = <T,>(fn: () => Promise<T>) => (能办("财务", me, org) ? 按身份写("财务", me, org, fn) : fn());
+  const 写 = <T,>(fn: () => Promise<T>) => (能办("财务", me, org) ? 按身份写("财务", me, org, fn, [p.id]) : fn());
   return { p, org, 写 };
 }
 
