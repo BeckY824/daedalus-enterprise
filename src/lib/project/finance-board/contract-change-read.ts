@@ -58,9 +58,9 @@ export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Pro
     ? 合同们.filter((c) => c.status === "生效").map((c) => ({ id: c.id, 名: 名of(c), 币: c.currency }))
     : p.contractAmount != null && p.contractAmount > 0 ? [{ id: "", 名: `项目上的合同金额（${金额(p.contractAmount, p.contractCurrency || p.currency)}）`, 币: p.contractCurrency || p.currency }] : [];
 
-  const 件 = 变更.length ? await prisma.attachment.findMany({ where: { projectId: p.id, contractChangeId: { in: 变更.map((c) => c.id) } }, select: { id: true, name: true, userId: true, createdAt: true, contractChangeId: true, contractVersion: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : [];
+  const 件 = 变更.length ? await prisma.attachment.findMany({ where: { projectId: p.id, contractChangeId: { not: null } }, select: { id: true, name: true, userId: true, createdAt: true, contractChangeId: true, contractVersion: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : [];
   const 人号 = [...new Set([...变更.flatMap((c) => [c.byUserId, c.reviewedById]), ...件.map((a) => a.userId)].filter((x): x is string => !!x))];
-  const 人 = new Map((await prisma.user.findMany({ where: { id: { in: 人号 } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 人 = new Map((await Promise.all(人号.map((id) => prisma.user.findUnique({ where: { id }, select: { name: true } })))).map((u, i) => [人号[i], u?.name ?? ""]));
   const 现 = 合计合同(合同们, p);
   const 财 = 能办("财务", me, org) || 是系统管理员(me, org);
 
