@@ -14,5 +14,7 @@
 @media (min-width: 768px) {
   :root:root .dl-rows .ant-table-tbody > tr.ant-table-row > td.ant-table-cell { height: var(--row-h); padding-block: 4px; }
   :root:root .dl-rows.dl-compact .ant-table-tbody > tr.ant-table-row > td.ant-table-cell { height: var(--row-h-compact); padding-block: 2px; }
+  /* 取数中按取数前那一屏的行高撑住（DataList 量的 --list-row-h）：上面两档把它盖掉了，内容高过一档的行一换骨架就缩回去 */
+  :root:root .dl-rows.list-skel-on .ant-table-tbody > tr.ant-table-row > td.ant-table-cell { height: var(--list-row-h, var(--row-h)); }
 }
 .dl-density { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
