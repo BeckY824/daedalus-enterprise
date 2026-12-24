@@ -15,7 +15,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
-import { 分配公海项目 } from "@/app/(app)/pool/actions";
+import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统管理员: 人, 销管: 人, 销售: 人;
@@ -153,5 +153,91 @@ describe("分配公海（客户行、带项目行）：原负责人回避", () =
   it("系统管理员不拦", async () => {
     const 客 = await 公海客户(系统管理员);
     expect(await 以(系统管理员, () => 分配公海([客.id], 销售.id))).toMatchObject({ ok: true, updated: 1 });
+  });
+});
+
+/** 挂在一位公海客户名下的公海项目 */
+const 名下项目 = async (customerId: string, 放的人: 人) => {
+  序号 += 1;
+  const at = new Date(Date.now() - 一天);
+  const p = await prisma.project.create({ data: { name: `名下项目${序号}`, customerId, ownerId: "", creatorId: 销售.id, pooledAt: at, poolPrevOwnerId: 放的人.id } });
+  await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 放的人.id, at, kind: "pool-release", fromOwnerId: 放的人.id, toPhase: p.phase, toNode: p.node } });
+  return p;
+};
+type 成 = Extract<Awaited<ReturnType<typeof 分配公海>>, { ok: true }>;
+/** 照公海页的撤销条：客户那一半走 撤销公海，项目那一半走 撤销公海项目 */
+const 撤客户页 = async (r: 成) => {
+  if (r.updated) expect(await 以(销管, () => 撤销公海("分配", r.原负责人!, r.带过来, r.给谁!.id, r.公海项目))).toMatchObject({ ok: true, updated: r.updated });
+  if (r.项目?.领到.length) {
+    const 撤 = await 以(销管, () => 撤销公海项目("分配", r.项目!.领到, r.给谁!.id, r.项目!.整包));
+    expect(撤).toMatchObject({ ok: true, updated: r.项目.领到.length });
+    expect(撤).not.toHaveProperty("有没撤成");
+  }
+};
+
+describe("回避的跟着分出去了：回执按实际带走的算", () => {
+  beforeEach(() => { vi.useRealTimers(); }); // 撤销时限拿库里默认的留痕时刻比，不能钉时钟
+
+  it.each([0, 1])("客户该回避、勾了名下别人放回的项目（另有 %i 位正常客户）", async (另) => {
+    const 我的 = await 公海客户(销管), 项 = await 名下项目(我的.id, 系统管理员);
+    const 别人们 = 另 ? [await 公海客户(系统管理员)] : [];
+    const r = await 以(销管, () => 分配公海([我的.id, ...别人们.map((c) => c.id)], 销售.id, undefined, [项.id])) as 成;
+    expect(r).toMatchObject({ ok: true, updated: 另, unchanged: 0, 没权限: 0, 项目: { 领到: [项.id], 没领到: [] }, 随带: { 客户: [我的.id], 项目: [] } });
+    expect(r.回避).toBeUndefined();
+    expect(r.无效说明).toContain("1 位客户随项目一起分出去了");
+    expect(r.无效说明).not.toContain("回避");
+    expect((r.原负责人 ?? []).map((x) => x.id)).not.toContain(我的.id);
+    expect(r.updated + r.unchanged + r.没权限 + r.随带!.客户.length + r.项目!.领到.length).toBe(另 + 2);
+    expect(await 在公海(我的.id)).toBe(false);
+    expect(await 项目归(项.id)).toBe(销售.id);
+    await 撤客户页(r);
+    for (const c of [我的, ...别人们]) expect(await 在公海(c.id)).toBe(true);
+    expect(await 项目归(项.id)).toBe("");
+  });
+
+  it("客户正常、勾了名下我放回的项目", async () => {
+    const 客 = await 公海客户(系统管理员), 我的 = await 名下项目(客.id, 销管);
+    const r = await 以(销管, () => 分配公海([客.id], 销售.id, undefined, [我的.id])) as 成;
+    expect(r).toMatchObject({ ok: true, updated: 1, unchanged: 0, 没权限: 0, 项目: { 领到: [], 没领到: [] }, 随带: { 客户: [], 项目: [我的.id] } });
+    expect(r.公海项目).toContain(我的.id);
+    expect(r.无效说明).toContain("1 个项目随客户一起分出去了");
+    expect(await 项目归(我的.id)).toBe(销售.id);
+    await 撤客户页(r);
+    expect(await 在公海(客.id)).toBe(true);
+    expect(await 项目归(我的.id)).toBe("");
+  });
+
+  it.each([false, true])("同一客户两个项目只勾项目、一个是我放回的（倒序 %s）", async (倒) => {
+    const 客 = await 公海客户(系统管理员), 我的 = await 名下项目(客.id, 销管), 别的 = await 名下项目(客.id, 系统管理员);
+    const 勾 = 倒 ? [别的.id, 我的.id] : [我的.id, 别的.id];
+    const r = await 以(销管, () => 分配公海项目(勾, 销售.id));
+    if (!r.ok) throw new Error(r.error);
+    expect(r).toMatchObject({ 分到: [别的.id], 没分到: [], 随带: { 客户: [], 项目: [我的.id], 话: "1 个项目随客户一起分出去了" } });
+    expect(r.整包!.公海项目).toContain(我的.id);
+    expect(await 项目归(我的.id)).toBe(销售.id);
+    expect(await 以(销管, () => 撤销公海项目("分配", r.分到, r.给谁.id, r.整包))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 在公海(客.id)).toBe(true);
+    for (const id of 勾) expect(await 项目归(id)).toBe("");
+  });
+});
+
+describe("回避的客户不连累整批", () => {
+  it("要回避的客户跨线，其余照分", async () => {
+    const 总销管 = await 造人("mgr2", "SALES", "sales_mgr,sales", null);
+    忘掉企业版范围();
+    const 我的 = await 公海客户(总销管), 别的 = await 公海客户(系统管理员);
+    await prisma.customer.update({ where: { id: 我的.id }, data: { bizLine: "外贸" } });
+    expect(await 以(总销管, () => 分配公海([我的.id, 别的.id], 销售.id))).toMatchObject({ ok: true, updated: 1, 回避: [我的.id] });
+  });
+  it("要回避的客户正在移交，其余照分", async () => {
+    const 我的 = await 公海客户(销管), 别的 = await 公海客户(系统管理员);
+    await prisma.entHandover.create({ data: { kind: "转让", status: "待确认", fromUserId: 销管.id, toUserId: 销售.id, byUserId: 销管.id, customerIds: JSON.stringify([我的.id]) } });
+    expect(await 以(销管, () => 分配公海([我的.id, 别的.id], 销售.id))).toMatchObject({ ok: true, updated: 1, 回避: [我的.id] });
+  });
+  it("限线销售管理混勾自己放回的别线客户和本线别人的：整批不分", async () => {
+    const 我的 = await 公海客户(销管), 别的 = await 公海客户(系统管理员);
+    await prisma.customer.update({ where: { id: 我的.id }, data: { bizLine: "外贸" } });
+    expect(await 以(销管, () => 分配公海([我的.id, 别的.id], 销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("整批没有分配") });
+    expect(await 在公海(别的.id)).toBe(true);
   });
 });
