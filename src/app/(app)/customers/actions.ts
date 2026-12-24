@@ -77,6 +77,7 @@ import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-
 import { 能转让客户, 是系统管理员, 转自己客户要申请, 被新建限角色拦, 角色不能新建话, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 改客户挡, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 客户删除阻塞, 删客户内, 删除依赖错误 } from "@/lib/enterprise/customer-delete";
+import { 申请预检 } from "@/lib/enterprise/delete-request";
 import { 直接删核原因, 直接删登记, 通知申请作废, type 作废行 } from "@/lib/enterprise/delete-request-core";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
@@ -1200,7 +1201,7 @@ export async function 客户删除预检(ids: string[]): Promise<{ ok: true } | 
   // 虚线下属的客户：在「确认删除…不能恢复」之前就说清楚，不等删完报「已经在别处删掉了」
   const 虚线 = await 虚线只读挡(defaultClient, ids);
   if (虚线) return { ok: false, error: 虚线 };
-  const error = await 删除依赖错误(prisma, ids, b.customer, await 删同事项目也行(me));
+  const error = (await 删除依赖错误(prisma, ids, b.customer, await 删同事项目也行(me))) ?? (await 申请预检(me, await 权限组织(), ids));
   return error ? { ok: false, error } : { ok: true };
 }
 

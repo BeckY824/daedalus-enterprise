@@ -131,7 +131,7 @@ export type 项目卡 =
   | (项目Base & { kind: "payment_delete" })
   | (项目Base & { kind: "lead_verify"; 步: 验证步 | ""; 判: string; 说明: string; 无效原因: string; 无效原因们?: string[]; 隐藏培育?: boolean; 下一步时间: string; 计划内容: string })
   | (项目Base & { kind: "contact_update"; 改: { field: 联系人可改字段; value: string }[] })
-  | (项目Base & { kind: "customer_delete" })
+  | (项目Base & { kind: "customer_delete"; /** 人说的删除原因原话（T-1025，开关 delete-request 开着才有）；和 reason（AI 写的理由）分开 */ 原因?: string })
   | (项目Base & { kind: "project_profile"; /** 这条建议是从哪条沟通来的（忽略记在这条上，同一条不再提醒） */ followUpId: string; 条们: 画像条[] });
 
 export type 项目卡结果 = { ok: true; proposal: 项目卡 } | { ok: false; error: string };
@@ -283,7 +283,8 @@ export function buildProjectProposal(
     return { ok: true, proposal: { ...共, kind, paidAt, currency, amount } };
   }
 
-  if (kind === "payment_delete" || kind === "customer_delete") return { ok: true, proposal: { ...共, kind } };
+  if (kind === "payment_delete") return { ok: true, proposal: { ...共, kind } };
+  if (kind === "customer_delete") return { ok: true, proposal: { ...共, kind, ...(str(args.原因, 原因上限) ? { 原因: str(args.原因, 原因上限) } : {}) } };
 
   if (kind === "lead_verify") {
     const 步 = str(args.步, 10);
@@ -454,7 +455,7 @@ export function 描述项目卡(p: 项目卡, 成了话?: string, 已落库 = fa
     case "payment_delete": return `删除项目回款「${名(p)}」`;
     case "lead_verify": return `线索「${名(p)}」${步叫法[p.步] ?? "验证"}：${p.判 || "…"}`;
     case "contact_update": return `改联系人「${名(p)}」的${p.改.map((c) => 联系人可改[c.field]).join("、")}`;
-    case "customer_delete": return `删除客户「${名(p)}」`;
+    case "customer_delete": return 成了话 || `删除客户「${名(p)}」`;
     case "project_profile": return `AI 建议 · 本人确认：补项目「${名(p)}」的画像（${p.条们.filter((c) => c.勾).map((c) => c.名).join("、") || "…"}）`;
   }
 }

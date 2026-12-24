@@ -13,7 +13,7 @@ vi.mock("@/lib/enterprise/view-as", async (原) => {
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
-import { defaultClient as raw } from "@/lib/prisma";
+import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
@@ -25,7 +25,14 @@ import { 能删除 } from "@/lib/enterprise/permissions";
 import { 删除走法 } from "@/lib/enterprise/permissions-delete";
 import { 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
-import { deleteCustomers } from "@/app/(app)/customers/actions";
+import { deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
+import { 合并客户, 合并项目 } from "@/app/(app)/customers/merge-actions";
+import { deleteContact, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { 项目换客户 } from "@/lib/enterprise/project-move-customer";
+import { 处理页列们 } from "@/lib/enterprise/delete-request-list";
+import { TOOL_MAP } from "@/lib/agent/tools";
+import { 做项目卡 } from "@/lib/agent/apply-project";
+import { getBusiness } from "@/lib/business";
 import { 删除项目 } from "@/app/(app)/projects/actions";
 import { 申请删除, 同意删除, 拒绝删除, 撤回我的删除申请 } from "@/app/(app)/delete-requests/actions";
 import { 作废失效申请, 待处理的删除申请, 我提交的删除申请, 对象的删除申请, 申请话, 提交删除申请 } from "@/lib/enterprise/delete-request";
@@ -241,7 +248,8 @@ describe("同意和拒绝", () => {
     视图.中 = true;
     expect(await 以(管, () => 同意删除([id]))).toMatchObject({ ok: false });
     expect(await 以(管, () => 拒绝删除([id], "不行"))).toMatchObject({ ok: false });
-    expect(await 以(乙, () => 申请删除("customer", [(await 客户(乙)).id], 原因))).toMatchObject({ ok: false });
+    const 另 = await 客户(乙);
+    expect(await 以(乙, () => 申请删除("customer", [另.id], 原因))).toMatchObject({ ok: false });
     expect((await 行(id)).status).toBe("待处理");
     expect(await raw.entDeleteRequest.count()).toBe(1);
   });
@@ -292,5 +300,114 @@ describe("同意和拒绝", () => {
     expect((await 通知们(乙))[0].body).toContain("先留着");
     expect(await 客删了(c.id)).toBe(false);
     await 交(乙, "customer", c.id);
+  });
+});
+
+describe("处理页的列、预检、X³ 删客户卡", () => {
+  const 列表 = (u: 人) => 以(u, async () => (await 待处理的删除申请(u, await 权限组织(), T0))!);
+  const 问题 = `把测试客户删了，${原因}`;
+  const 出卡 = async (u: 人, c: { id: string }, reason: string, 话 = 问题) => {
+    const ctx = { userId: u.id, userName: u.name, 问题: 话, b: await getBusiness(), recordOffset: 0, proposals: [] as unknown[] };
+    const r = await 以(u, () => TOOL_MAP.get("propose_customer_delete")!.run({ id: c.id, reason }, ctx as never));
+    return { r, 卡: ctx.proposals[0] as never };
+  };
+  const 确认 = async (u: 人, 卡: never) => { const b = await getBusiness(); return 以(u, () => 做项目卡(卡, u, b)); };
+  it("列表带回款、合同、名下项目数、公海；并入过客户的标出来，A 的申请不作废", async () => {
+    const a = await 客户(乙), 海 = await 客户(乙), 旧并 = await 客户(乙);
+    const p = await 项目(a.id, 乙), q = await 项目(a.id, 乙);
+    await raw.project.update({ where: { id: p.id }, data: { contractAmount: 300, contractCurrency: "USD" } });
+    await raw.entProjectPayment.createMany({ data: [{ projectId: p.id, paidAt: T0, currency: "USD", amount: 100 }, { projectId: q.id, paidAt: T0, currency: "USD", amount: 50 }] });
+    const 并单 = { kind: "客户", byUserId: 乙.id, fromName: "测试", detail: "{}" };
+    await raw.entCustomerMerge.create({ data: { ...并单, fromId: "早并的", intoId: 旧并.id, at: T0 } });
+    const [ia, ih, io] = await 交(乙, "customer", a.id, 海.id, 旧并.id), [ip] = await 交(乙, "project", q.id).catch(() => [""]);
+    await 进公海(海, null);
+    const b = await 客户(乙);
+    expect(await 以(乙, () => 合并客户(a.id, b.id, { 已核对: true }))).toMatchObject({ ok: true });
+    expect(await 客删了(b.id)).toBe(true);
+    for (const u of [管, 只读]) {
+      const 表 = new Map((await 列表(u)).map((r) => [r.id, r]));
+      expect(表.get(ia), u.name).toMatchObject({ 已失效: null, 名下项目数: 2, 公海: false, 并入过客户: true, 类别: null, 金额: { 回款: [{ 币种: "USD", 合计: 150 }], 合同: [{ 币种: "USD", 合计: 300 }] } });
+      expect(表.get(ih), u.name).toMatchObject({ 已失效: null, 公海: true, 并入过客户: false });
+      expect(表.get(io), u.name).toMatchObject({ 并入过客户: false });
+    }
+    expect(ip).toBe(""); // 客户已申请，名下项目不另收
+  });
+  it("看不到其中一个项目金额的人：金额整格不给", async () => {
+    const c = await 客户(乙); await 项目(c.id, 乙); const [id] = await 交(乙, "customer", c.id);
+    const org = await 以(管, () => 权限组织()); const r = await 行(id);
+    expect((await 处理页列们(丙, org, [r])).get(id)).toMatchObject({ 金额: null, 名下项目数: 1 });
+    expect((await 处理页列们(管, org, [r])).get(id)!.金额).toEqual({ 回款: [], 合同: [] });
+  });
+  it("预检：验证中、已申请过先拦；系统管理员和开关关着不多拦", async () => {
+    const 验 = await 客户(乙), 申 = await 客户(乙), 好 = await 客户(乙); const vp = await 项目(验.id, 乙);
+    await raw.entLeadVerify.create({ data: { projectId: vp.id, pending: "市场复核" } });
+    await 交(乙, "customer", 申.id);
+    expect(await 以(乙, () => 客户删除预检([验.id]))).toEqual({ ok: false, error: 申请话.验证中 });
+    expect(await 以(乙, () => 客户删除预检([申.id]))).toEqual({ ok: false, error: 申请话.客户已申请 });
+    expect(await 以(乙, () => 客户删除预检([好.id, 申.id]))).toEqual({ ok: false, error: `「${申.name}」${申请话.客户已申请}` });
+    expect(await 以(乙, () => 客户删除预检([好.id]))).toEqual({ ok: true });
+    expect(await 以(管, () => 客户删除预检([验.id, 申.id]))).toEqual({ ok: true });
+    await 开关(false);
+    expect(await 以(乙, () => 客户删除预检([验.id, 申.id]))).toEqual({ ok: true });
+  });
+  it("X³ 开：原因必须是人的原话；销售确认变成申请、管理员带原因直接删；老卡请重新发起", async () => {
+    const c = await 客户(乙), d = await 客户(乙);
+    expect((await 出卡(乙, c, "这位客户长期没有跟进价值不大建议删除")).卡).toBeUndefined();
+    const { 卡 } = await 出卡(乙, c, 原因);
+    expect(卡).toMatchObject({ kind: "customer_delete", 原因 });
+    expect(await 确认(乙, 卡)).toMatchObject({ ok: true, message: expect.stringContaining("等系统管理员同意") });
+    expect(await 客删了(c.id)).toBe(false);
+    expect(await raw.entDeleteRequest.findFirstOrThrow()).toMatchObject({ targetId: c.id, reason: 原因, status: "待处理" });
+    const 管卡 = (await 出卡(管, d, 原因)).卡;
+    expect(await 确认(管, { ...(管卡 as object), 原因: undefined } as never)).toMatchObject({ ok: false, error: expect.stringContaining("重新说一遍") });
+    expect(await 确认(管, 管卡)).toMatchObject({ ok: true });
+    expect(await 客删了(d.id)).toBe(true);
+  });
+  it("X³ 关：AI 写的理由照旧能出卡、卡上不带原因，确认就删", async () => {
+    await 开关(false);
+    const c = await 客户(乙); const { 卡 } = await 出卡(乙, c, "没价值", "");
+    expect(卡).not.toHaveProperty("原因");
+    expect(await 确认(乙, 卡)).toEqual({ ok: true, message: `已删除客户「${c.name}」（进了回收站，30 天内能恢复）` });
+    expect(await 客删了(c.id)).toBe(true);
+  });
+});
+
+describe("在途变化和不改的几种删除（实跑）", () => {
+  it("项目被并：作废；项目换客户：保留，同意时按新客户重查最后一个项目", async () => {
+    const c = await 客户(乙), 新 = await 客户(乙); const [留, 并, 换] = [await 项目(c.id, 乙), await 项目(c.id, 乙), await 项目(c.id, 乙)];
+    const [i并, i换] = await 交(乙, "project", 并.id, 换.id);
+    expect(await 以(乙, () => 合并项目(留.id, 并.id))).toMatchObject({ ok: true });
+    expect(await 以(乙, () => 项目换客户(prisma, 换.id, 新.id, 乙, T0))).toMatchObject({ ok: true });
+    expect(await 作废失效申请(T0)).toBe(1);
+    expect(await 行(i并)).toMatchObject({ status: "已作废", note: `已并入「${留.name}」` });
+    expect(await 以(管, () => 同意删除([i换]))).toMatchObject({ 成的: [], 没成的: [{ 原因: expect.stringContaining("最后一个项目") }] });
+    expect((await 行(i换)).status).toBe("待处理");
+    await 项目(新.id, 乙);
+    expect(await 以(管, () => 同意删除([i换]))).toMatchObject({ 成的: [{ id: i换 }] });
+  });
+  it("系统收回后本人领回：保留", async () => {
+    const c = await 客户(乙); const [id] = await 交(乙, "customer", c.id);
+    await 进公海(c, null);
+    expect(await 作废失效申请(T0)).toBe(0);
+    await raw.customerPool.delete({ where: { customerId: c.id } });
+    await raw.customer.update({ where: { id: c.id }, data: { salesOwnerId: 乙.id } });
+    expect(await 作废失效申请(T0)).toBe(0);
+    expect((await 行(id)).status).toBe("待处理");
+  });
+  it("合并客户、换客户、删沟通、删联系人：开关开着关着结果一样，都不走申请", async () => {
+    const 跑 = async () => {
+      const a = await 客户(乙), b = await 客户(乙), 新 = await 客户(乙); await 项目(a.id, 乙); const p = await 项目(a.id, 乙);
+      const 人 = await raw.contact.create({ data: { name: "测试联系人", customerId: a.id } }); await raw.contact.create({ data: { name: "测试联系人二", customerId: a.id } });
+      const f = await raw.followUp.create({ data: { customerId: a.id, projectId: p.id, userId: 乙.id, type: "PHONE", content: "测试沟通", status: "已完成", occurredAt: T0 } });
+      const 出 = [
+        await 以(乙, () => deleteFollowUp(f.id, a.id)), await 以(乙, () => deleteContact(人.id)),
+        await 以(乙, () => 项目换客户(prisma, p.id, 新.id, 乙, T0)), await 以(乙, () => 合并客户(a.id, b.id, { 已核对: true })),
+      ].map((r) => (r as { ok?: boolean } | undefined)?.ok ?? r);
+      const 沟 = await raw.followUp.findUnique({ where: { id: f.id } }), 联 = await raw.contact.findUnique({ where: { id: 人.id } });
+      return { 出, 沟没了: !沟 || !!沟.deletedAt, 联没了: !联 || !!联.deletedAt, 换了: (await raw.project.findUniqueOrThrow({ where: { id: p.id } })).customerId === 新.id, 并了: await 客删了(b.id), 申请: await raw.entDeleteRequest.count() };
+    };
+    const 开着 = await 跑(); await 开关(false); const 关着 = await 跑();
+    expect(开着).toEqual(关着);
+    expect(关着).toMatchObject({ 沟没了: true, 联没了: true, 换了: true, 并了: true, 申请: 0 });
   });
 });

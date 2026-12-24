@@ -34,6 +34,7 @@ import { 核手填原因 } from "./reason-text";
 import { 读原因门槛 } from "./reason-text-db";
 import { 只有总管理能删话, 回收站保留天数 } from "./soft-delete";
 import { 忘掉企业版范围 } from "./visibility";
+import { 处理页列们 } from "./delete-request-list";
 import { 公海名打码 } from "./phone-mask";
 import { notify } from "./notify";
 import { 删除申请开着, 删除申请状态 as 状态, 删除申请页, 申请名, 申请名单, 随删作废, 通知申请作废, 种类叫法, type 作废行, type 删除种类 } from "./delete-request-core";
@@ -135,6 +136,24 @@ async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, i
   }
   const 行 = await tx.entDeleteRequest.create({ data: { batchId, kind, targetId: id, targetName: 名, customerId, byUserId: me.id, reason: 原因, status: 状态.待, createdAt: 现在 } });
   return { id: 行.id, 名 };
+}
+
+/**
+ * 打开确认框之前先拦（客户删除预检）：走法是「申请」的客户里，在公海、已申请过、有验证中线索的先说，不等写完原因提交才拦。
+ * 开关关着、系统管理员直接删 = 不多拦；提交时事务里仍会再查一遍
+ */
+export async function 申请预检(me: 谁, org: 组织 | null, ids: readonly string[]): Promise<string | null> {
+  if (!删除申请开着()) return null;
+  const 们 = await 分段查([...new Set(ids)], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } }));
+  const 错: { 名: string; 话: string }[] = [];
+  for (const c of 们) {
+    if (删除走法(me, org, c.salesOwnerId) !== "申请") continue;
+    const 话 = c.pool ? 申请话.公海里
+      : (await prisma.entDeleteRequest.findFirst({ where: { kind: "customer", targetId: c.id, status: 状态.待 }, select: { id: true } })) ? 申请话.客户已申请
+        : (await 客户验证中(prisma, c.id)) ? 申请话.验证中 : null;
+    if (话) 错.push({ 名: 公海名打码(客户显名(c), !!c.pool), 话 });
+  }
+  return 错.length ? (们.length === 1 ? 错[0].话 : 错.map((x) => `「${x.名}」${x.话}`).join("；")) : null;
 }
 
 /** 申请人撤回自己的待处理申请 */
@@ -326,7 +345,8 @@ export async function 待处理的删除申请(me: 谁, org: 组织 | null, 现�
   const 行们 = 看 === "全部" ? 全 : 全.filter((r) => 看.includes(r.byUserId));
   const 因 = await 失效原因们(prisma, org, 行们);
   const 人名 = new Map((await 看全部(() => 分段查([...new Set(行们.map((r) => r.byUserId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })))).map((u) => [u.id, u.name]));
-  return 行们.map((r) => ({ ...给看的(r), 申请人: 人名.get(r.byUserId) ?? "", 已失效: 因.get(r.id) ?? null }));
+  const 列 = await 处理页列们(me, org, 行们);
+  return 行们.map((r) => ({ ...给看的(r), ...列.get(r.id)!, 申请人: 人名.get(r.byUserId) ?? "", 已失效: 因.get(r.id) ?? null }));
 }
 
 const 给看的 = (r: EntDeleteRequest) => ({ id: r.id, batchId: r.batchId, kind: r.kind as 删除种类, targetId: r.targetId, customerId: r.customerId, 名: 公海名打码(r.targetName, true), 原因: r.reason, 状态: r.status, 说明: r.note, 提交时间: r.createdAt, 处理时间: r.decidedAt });

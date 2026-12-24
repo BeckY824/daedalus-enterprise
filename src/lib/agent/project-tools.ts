@@ -7,6 +7,9 @@
  * 找人找项目都走带团队范围的 prisma（看不到的找不到）；公海里同事客户的项目不露客户名（和 list_projects 一个规矩）。
  * 找到不止一个不猜：全放进 候选，人在卡上挑。
  */
+import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
+import { 核手填原因 } from "@/lib/enterprise/reason-text";
+import { 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 金额遮的项目ids } from "@/lib/project/amount-mask";
 import type { Tool, ToolContext, ToolResult } from "./tools";
 import { 认英文键 } from "./arg-keys";
@@ -456,6 +459,8 @@ export const 项目写工具: Tool[] = ([
       const id = str(a.id, 40);
       const 名 = str(a.customer, 60);
       if (!id && !名) return { summary: "没说删哪位", data: { error: "给 customer（客户名）或 id" } };
+      const 因 = await 删除原因原话(a.reason, ctx.问题);
+      if (!因.ok) return { summary: "还缺删除原因", data: { error: 因.error } };
       // 客户名称选填（11-19）：按全称、简称、客户编号都找得到；卡上叫客户显名（落库日志在 deleteCustomers 里写全称或显名）
       const 选 = { ...显名列, pool: { select: { customerId: true } }, _count: { select: { projects: true } } } as const;
       let 们 = id
@@ -467,15 +472,27 @@ export const 项目写工具: Tool[] = ([
       const 前 = 们.slice(0, 候选上限);
       if (前.length === 1) {
         const 叫 = 叫of(前[0]);
-        return 出卡(ctx, "customer_delete", { id: 前[0].id, name: 叫 }, { targetId: 前[0].id, targetName: 叫, reason: a.reason });
+        return 出卡(ctx, "customer_delete", { id: 前[0].id, name: 叫 }, { targetId: 前[0].id, targetName: 叫, reason: a.reason, ...因.带 });
       }
       return 出卡(ctx, "customer_delete", { id: "", name: "" }, {
-        targetId: "", targetName: "", reason: a.reason,
+        targetId: "", targetName: "", reason: a.reason, ...因.带,
         候选: 前.map((c): 候选 => ({ id: c.id, 名: 叫of(c), 说明: `${c._count.projects} 个项目`, 补: { customerId: c.id, customerName: 叫of(c) } })),
       });
     },
   },
 ] as Tool[]).map(认英文键);
+
+/**
+ * 删客户的原因（T-1025，开关 delete-request 开着才核）：字数同填写框，而且必须是人这一轮自己说的话，AI 编的理由不算。
+ * 关着 = 照旧，不核、卡上不带
+ */
+async function 删除原因原话(写: unknown, 原话: string | undefined): Promise<{ ok: true; 带: { 原因?: string } } | { ok: false; error: string }> {
+  if (!删除申请开着()) return { ok: true, 带: {} };
+  const 净 = (s: string) => s.replace(/[\s\p{P}]/gu, "");
+  const 核 = 核手填原因(写, await 读原因门槛(), "删除");
+  if (核.ok && 净(核.值) && 净(原话 ?? "").includes(净(核.值))) return { ok: true, 带: { 原因: 核.值 } };
+  return { ok: false, error: `删除客户要写原因，由人自己说：先问他为什么要删，再把他这一轮的原话照抄进 reason，不要替他写或改写${核.ok ? "" : `（现在的：${核.error}）`}` };
+}
 
 /**
  * 让人挑的候选（T-0668，先筛过权限再进来、截断之前排）：在推的整组排在交付结清的前面，组内最近在跟的在前（按最近在跟排，同 可记沟通项目们）
