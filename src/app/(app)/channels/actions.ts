@@ -19,6 +19,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 拼全称, 全称上限, 能录投入, 不能录投入, 能管渠道, 不能管渠道 } from "@/lib/enterprise/channel-stats";
 import { 看全部 } from "@/lib/team-scope";
 import { 找或建主渠道, 建渠道挂主 } from "@/lib/enterprise/channel-main";
+import { 读漏斗名单, type 漏斗名单参数, type 漏斗名单行 } from "@/lib/enterprise/channel-funnel-list";
 import { 主渠道名上限, 写策略, 读策略, 子渠道名, 拆主子 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 规整币种, 是币种 } from "@/lib/currency";
@@ -509,4 +510,9 @@ export async function deleteChannelInvest(id: string): Promise<{ ok: true } | { 
 function 撞的是名字(e: unknown): boolean {
   const t = (e as { meta?: { target?: unknown } } | null)?.meta?.target;
   return Array.isArray(t) ? t.some((x) => String(x).includes("name")) : typeof t === "string" ? t.includes("name") : true;
+}
+
+/** 漏斗「商机」「订单」点开的名单（T-1096）；进渠道页就能看，列谁按看的人收（channel-funnel-list.ts） */
+export async function listChannelFunnel(input: 漏斗名单参数): Promise<漏斗名单行[]> {
+  return 读漏斗名单(await requireUser(), input);
 }

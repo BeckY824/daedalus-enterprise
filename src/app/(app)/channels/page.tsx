@@ -2,6 +2,7 @@ import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import ChannelsView from "./ChannelsView";
+import { listChannelFunnel } from "./actions";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 负责人候选 } from "@/lib/owners";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -108,6 +109,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
   const 起算开 = !!(await 读统计起算日());
   return (
     <ChannelsView
+      取名单={listChannelFunnel}
       起算开={起算开}
       users={users}
       属性选项={属性选项}

@@ -19,6 +19,7 @@ import { 合计文字 } from "@/lib/currency";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { dayjs, fmtDate, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
 import { saveChannel, toggleChannel, deleteChannel } from "./actions";
+import type { 取漏斗名单 } from "./FunnelList";
 import { useBusiness } from "@/lib/business-client";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
@@ -37,6 +38,8 @@ import { 筛渠道, 看板时段, 自定义, 档自地址, type 档, type 看板
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import FilterSelect from "@/components/FilterSelect";
+import { useNarrow } from "@/lib/roster";
+import { FilterEmpty } from "@/components/EmptyBlock";
 
 export type 渠道行 = {
   id: string;
@@ -83,6 +86,9 @@ export type 渠道行 = {
 };
 type Row = 渠道行;
 
+/** 768–1199 默认不摆的次要列（子渠道表、主渠道表的键）：收进「列」里要看再勾（T-1096） */
+const 次要列收查询 = "(min-width: 768px) and (max-width: 1199px)";
+const 次要列 = new Set(["attr", "属性", "市场合格率", "当前投入", "产出比"]);
 const 空转化: 转化 = { 分子: 0, 分母: 0, 比例: null };
 const 空统计: 渠道统计 = { 关联线索: 0, 有效线索: 0, 已判定: 0, 关联商机: 0, 关联订单: 0, 关联项目: 0, 累计成交: [], 当前投入: [], 产出比: null, 产出比说明: "还没录投入", 累计运营天数: 0, 线索转商机: 空转化, 商机转订单: 空转化 };
 type 有统计 = { 统计?: 渠道统计 };
@@ -170,8 +176,10 @@ export default function ChannelsView({
   公海 = null,
   主渠道们 = [],
   策略选项 = [],
-  两层: 开两层 = false, 起算开 = false,
+  两层: 开两层 = false, 起算开 = false, 取名单,
 }: {
+  /** 漏斗「商机」「订单」点开取名单的服务端动作，由 page.tsx 给；不给就不能点 */
+  取名单?: 取漏斗名单;
   rows: Row[];
   users: 可选成员[];
   /** 字典里启用着的渠道属性（设置 → 字典 → 渠道属性） */
@@ -787,13 +795,17 @@ export default function ChannelsView({
   const 列表时段说明 = 有期 ? "项目、线索按这段时间新建的算；商机、订单、成交按到达该阶段的时间算（同看板），点开商机、订单看全部时间的；投入按投入日期；累计运营天数不分时段。在上方看板切换" : "全部时间；在上方看板切换时段";
   /* 设计语言 C-A1 C-新1：口径切换和时段一样改的是下面所有数，挪进看板头；没看板（筛空了）时留在标题旁，免得切不回来 */
   const 口径进看板 = 有看板;
+  /* 768–1199（T-1096）：默认摆的列不多过 1366，次要列收进「列」里要看再勾；筛不出东西时不铺空表头，只留一句话 */
+  const 窄 = useNarrow(次要列收查询);
+  const 收次要 = <C extends { key?: unknown }>(列们: C[]) => (窄 ? 列们.map((c) => (次要列.has(String(c.key)) ? { ...c, 默认: false } : c)) : 列们);
+  const 没筛到 = (行数: number) => (全部行.length > 0 && 行数 === 0 && !等自定义 ? <FilterEmpty /> : undefined);
   /* 总第 2 份 2-一-1：口径切换同时换看板和下面的表，看板头不再写「看板按子渠道算」 */
   const 看板口径 = 口径钮;
   // 待认领（E-564）不进任何一格统计，在这一行说一句有多少没算；按筛过的行加
   const 待认领合计 = rows.reduce((n, r) => n + (统计(r).待认领 ?? 0), 0);
   /* 看板 + 下面一行写明列表按哪一段算（2D）：看板可能很高，滚到列表时看不到看板上的档，这一行贴着表格说 */
   const 看板块 = 看板底数 && rows.length > 0 ? (
-      <ChannelDash 渠道们={rows.filter((r) => !r.历史专用)} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} />
+      <ChannelDash 渠道们={rows.filter((r) => !r.历史专用)} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} 取名单={取名单} />
   ) : undefined;
   /* 设计语言 C-A2 · C3：统计说明在表格那一块最上面「渠道（N）· 统计：本月 · …」，时段换了跟着写；按哪种时间算那句长话进「?」悬停（触屏点开） */
   const 列表头 = 看板块 ? (
@@ -857,14 +869,15 @@ export default function ChannelsView({
         <DataList<主渠道汇总>
           页="channels-main"
           // 横滚停在最左时表头不被钉住的操作列压成半截（C-新6），多出来的宽给「渠道属性」
-          补宽列="属性"
+          补宽列={窄 ? undefined : "属性"}
+          替表格={没筛到(主行们.length)}
           // 开关开着多了两列：1200–1599 宽默认态把「当前投入」「投入产出比」收起（页面级 CSS chan-mid-hide），放得下；关着不传 = 和原来一样
           默认态按宽收={判开 ? { 类: "chan-mid-hide", 查询: 收列查询 } : undefined}
-          缩列查询={判开 ? "(min-width: 1200px)" : undefined}
+          缩列查询={判开 || 窄 ? "(min-width: 768px)" : undefined}
           // 进详情再回来、刷新：第几页、横滚还原（29R 推广）
           回来还原
           空库={全部行.length === 0 && 主渠道们.length === 0}
-          列={主列表}
+          列={收次要(主列表)}
           行={主行们}
           行类={(r) => (r.active ? undefined : "row-off")}
           汇总={看板块}
@@ -877,14 +890,15 @@ export default function ChannelsView({
       <DataList<Row>
         页="channels"
         // 横滚停在最左时「关联订单」这类表头不被钉住的操作列和渐隐压成半截（C-新6），多出来的宽给「渠道属性」
-        补宽列="attr"
+        补宽列={窄 ? undefined : "attr"}
+        替表格={没筛到(rows.length)}
         默认态按宽收={判开 ? { 类: "chan-mid-hide", 查询: 收列查询 } : undefined}
         // UI-04（2-一-2d）：1200 以上框放不下各列时，写了 最小宽 的列一起收窄到刚好放下，负责人不被推到钉住的操作列底下
-        缩列查询="(min-width: 1200px)"
+        缩列查询="(min-width: 768px)"
         // 进详情再回来、刷新：第几页、勾选、横滚还原（29R 推广）
         回来还原
         空库={全部行.length === 0}
-        列={列表}
+        列={收次要(列表)}
         行={rows}
         亮={亮行}
         行类={(r) => (启用着(r) ? undefined : "row-off")}
