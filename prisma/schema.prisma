@@ -2453,6 +2453,8 @@ model EntPlatformSettleItem {
   returnById          String?
   returnConfirmedById String?
   returnConfirmedAt   DateTime?
+  /// 批次作废标记：批次改成已作废时库里触发器同一笔写上。一个项目只能有一行没作废的（部分唯一索引，见迁移 20261224103300）
+  voidedAt    DateTime?
   createdAt   DateTime          @default(now())
 
   @@unique([settleId, projectId])

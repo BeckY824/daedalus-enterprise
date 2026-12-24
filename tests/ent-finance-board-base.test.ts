@@ -79,6 +79,21 @@ describe("迁移", () => {
   });
 });
 
+describe("平台批次", () => {
+  it("同一单两边同时加只成一个；批次作废同一笔放开，能再进别的批次", async () => {
+    const 批 = () => prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY" } });
+    const [甲, 乙] = [await 批(), await 批()];
+    const 加单 = (settleId: string) => prisma.entPlatformSettleItem.create({ data: { settleId, projectId: 项目id } });
+    const 两次 = await Promise.allSettled([加单(甲.id), 加单(乙.id)]);
+    expect(两次.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const [成] = await prisma.entPlatformSettleItem.findMany();
+    await prisma.entPlatformSettle.updateMany({ where: { id: 成.settleId, status: "待核" }, data: { status: "已作废", voidedAt: new Date(T0) } });
+    expect((await prisma.entPlatformSettleItem.findUniqueOrThrow({ where: { id: 成.id } })).voidedAt?.getTime()).toBe(T0);
+    await 加单(成.settleId === 甲.id ? 乙.id : 甲.id);
+    expect(await prisma.entPlatformSettleItem.count()).toBe(2);
+  });
+});
+
 describe("总开关", () => {
   it("没设 = 关；要财务管理也开着；关着时名单、平台已查账、两道拦都是老样子", async () => {
     expect(财务板块开着()).toBe(false);
