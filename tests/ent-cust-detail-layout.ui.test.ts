@@ -61,7 +61,7 @@ async function open(width: number, height = 800, ai = false, 触 = false) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: 触, isMobile: 触 }); page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.route("http://cust-modules.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+  await page.route("http://cust-modules.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://cust-modules.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(a => (window as unknown as { __render: (ai: boolean) => void }).__render(a), ai);
   await page.locator(".rec-contact").first().waitFor();
