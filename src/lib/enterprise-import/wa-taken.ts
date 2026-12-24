@@ -8,7 +8,6 @@ import { 按原值比的种类SQL, 跨类SQL, 跨类键 } from "../enterprise/co
 import { 有邮箱SQL } from "../enterprise/contact-dedupe-contact";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 号键变体 } from "../enterprise/customer-v2";
-import { 企业版 } from "../enterprise/switch";
 import { 号键SQL } from "../phone-dedupe";
 import { 公海打码号, 公海名打码 } from "../pool-phone-mask";
 import { 分段查, 分片 } from "../sql-chunk";
@@ -24,9 +23,9 @@ const 占位 = (n: number) => Array.from({ length: n }, () => "?").join(", ");
 
 /** 联系人主表上放号的三格和叫法 */
 const 联系人号格名 = [["phone", "电话"], ["email", "邮箱"], ["wechat", "微信"]] as const;
-/** 这条客户 / 联系人要写的号：电话列（含从 WhatsApp 列放进电话的）在前，另号在后；联系人的邮箱、微信也算（企业版） */
+/** 这条客户 / 联系人要写的号：电话列（含从 WhatsApp 列放进电话的）在前，另号在后；联系人的邮箱、微信也算（导入入口只有企业版开，这里不再判版本） */
 export const 客户的号们 = (w: Pick<待写, "实体" | "值" | "另号">): string[] => {
-  const 格们: readonly string[] = w.实体 === "customer" ? ["phone"] : w.实体 === "contact" && 企业版() ? 联系人号格名.map(([格]) => 格) : [];
+  const 格们: readonly string[] = w.实体 === "customer" ? ["phone"] : w.实体 === "contact" ? 联系人号格名.map(([格]) => 格) : [];
   return 格们.length ? [...格们.map((格) => String(w.值[格] ?? "").trim()), ...(w.另号 ?? [])].filter(Boolean) : [];
 };
 
@@ -109,7 +108,7 @@ export const 联系人号被占话 = (叫法: string, 号: string) => `${叫法}
  */
 export async function 拦联系人号(现: { 号占用?: 占用表; 刚占?: { 号: string; id: string }[] }, 值: Readonly<值表>, customerId: string, 去掉: (格: string) => void, 说: (话: string) => Promise<void>): Promise<boolean> {
   let 有 = false;
-  if (企业版()) for (const [格, 叫法] of 联系人号格名) {
+  for (const [格, 叫法] of 联系人号格名) {
     const 号 = String(值[格] ?? "").trim();
     if (!号) continue;
     if (被占(现.号占用, 号, customerId)) {

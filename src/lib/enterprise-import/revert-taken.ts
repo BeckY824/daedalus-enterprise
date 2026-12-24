@@ -5,7 +5,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 记号码, 跨类键, type 验好的号 } from "../enterprise/contact-dedupe";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
-import { 企业版 } from "../enterprise/switch";
 import { 看全部 } from "../team-scope";
 import { 分段查 } from "../sql-chunk";
 import { 号码行, 待补行 } from "./apply";
@@ -27,7 +26,6 @@ const 没写回话 = (叫法: string, 号: string) => `${叫法}「${号}」已�
 
 /** 这一段回收区要写回的号一次查完：建回的取快照，改回的取当时写进去的 */
 export async function 段占用(tx: Tx, 段: readonly 回收行[]): Promise<占用表> {
-  if (!企业版()) return new Map();
   const 行们 = await 分段查(段.flatMap((t) => (t.rowId ? [t.rowId] : [])), (批) => tx.entImportRow.findMany({ where: { id: { in: 批 } }, select: { id: true, kind: true, written: true } }));
   const 行表 = new Map(行们.map((r) => [r.id, r]));
   return 号占用(tx, 段.flatMap((t) => {
@@ -103,7 +101,7 @@ export async function 恢复拦号(tx: Tx, 查: 号查 | undefined, e: string, c
  */
 export async function 恢复补的子表号(tx: Tx, 批次Id: string) {
   const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: 号码行, kind: "create", undo: "撤了" } });
-  const 表 = 企业版() ? await 号占用(tx, 行们.map((r) => ({ 实体: "customer" as const, 值: { phone: 解<验好的号 | null>(r.written, null)?.值 ?? "" } })), 待补行) : undefined;
+  const 表 = await 号占用(tx, 行们.map((r) => ({ 实体: "customer" as const, 值: { phone: 解<验好的号 | null>(r.written, null)?.值 ?? "" } })), 待补行);
   const 留: { 实体: "customer"; 外部ID: string; 名称: string; 原因: string }[] = [];
   for (const r of 行们) {
     const 号 = 解<验好的号 | null>(r.written, null);
