@@ -70,6 +70,7 @@ import { 项目号们, 客户默认分配方向 } from "@/lib/enterprise/assign-
 import { 要按方向指定, 指定方向候选表, 指定方向暂停灰显表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
 import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾, type 搬走的 } from "@/lib/project/carry-tasks";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
 import {
   企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 查满额, 接手问题, 岗位问题, 管这条线的人, 能分配, 能设配额, 能设配额同线, 能改参与, 线索种类, 计不计数, 挑接手人, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
@@ -475,9 +476,10 @@ async function 分项目给(
     };
     // 分之前真在某人名下（不在公海、不是待分配、有负责人）才带原名下（11-19 市场管理改分通知）
     const 原名下 = !p.pooledAt && !p.awaitAssignAt && p.ownerId ? p.ownerId : undefined;
-    return { ok: true, fromUserId: 原, ...(原名下 ? { 原名下 } : {}), 留下: 转?.留下, 同事待分配: 转?.同事待分配, 还原, 算数: 这条算数, 补发: !!补位id };
+    return { ok: true, fromUserId: 原, 整包, ...(原名下 ? { 原名下 } : {}), 留下: 转?.留下, 同事待分配: 转?.同事待分配, 还原, 算数: 这条算数, 补发: !!补位id };
   }));
   if (!落库.ok) return 落库;
+  if (落库.整包) 忘掉企业版范围(); // 客户整包出了公海，回避名单变了（范围缓存 10 秒）
   if (落库.同事待分配?.length) await 同事待分配随客户通知(me.id, input.toUserId, 落库.同事待分配);
 
   const { line } = input;

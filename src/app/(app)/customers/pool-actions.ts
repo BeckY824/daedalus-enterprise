@@ -988,6 +988,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
   // 撤销老板分配：接手人还没读的「公海分给你」改成只列还在他名下的，一个不剩就收回；再点一次认得出（T-0993）
   if (动作 === "分配" && 给谁) await 改小公海分给你通知(me, 给谁, "客户", ids, 没撤完, { 项目: 公海项目 });
   if (撤成.length) {
+    忘掉企业版范围(); // 又回公海了，放回人的回避名单变了
     await recordAudit({
       user: me, action: 动作 === "分配" ? "assign" : "claim", entity: "Customer", entityId: 撤成.length === 1 ? 撤成[0].id : null, targets: { ids: 撤成.map((x) => x.id) },
       summary: `撤销了刚才的公海${动作 === "分配" ? "分配" : "领取"}：${撤成.length} 位客户${退放()}公海`,
