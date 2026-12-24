@@ -11,7 +11,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
 import { 全公司查号 } from "./contact-dedupe";
-import { 验号码 } from "./customer-v2";
+import { 验号码 } from "./contact-format";
 import { 是默认号, 默认号种类 } from "./default-number";
 
 type Tx = Prisma.TransactionClient;

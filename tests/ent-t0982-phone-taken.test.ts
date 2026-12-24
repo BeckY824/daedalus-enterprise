@@ -30,6 +30,7 @@ import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";
 import { 合成一对, 拆开一对 } from "@/lib/enterprise/contact-merge";
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 const 我 = { id: "tester-id", name: "测试员" };
@@ -220,7 +221,7 @@ describe("撤回合并联系人：被并那位的老号码格写回之前查占�
     const 留 = await 人(甲.id, "留的", "13900000111", true);
     const 并 = await 人(甲.id, "并的", "13900000112");
     const 明 = JSON.stringify(await prisma.$transaction((tx) => 合成一对(tx, 留, 并, 此刻)));
-    return { 甲, 留, 并, 拆: () => prisma.$transaction((tx) => 拆开一对(tx, 明, 留.id, 并.id)) };
+    return { 甲, 留, 并, 拆: () => 看已删(() => prisma.$transaction((tx) => 拆开一对(tx, 明, 留.id, 并.id))) };
   }
   const 电话 = async (id: string) => (await prisma.contact.findUniqueOrThrow({ where: { id } })).phone;
 
