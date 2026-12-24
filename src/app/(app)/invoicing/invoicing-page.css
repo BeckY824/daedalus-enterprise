@@ -41,4 +41,4 @@
 
 /* 开票申请处理列表（T-1056） */
 .inv-asks { margin-bottom: 20px; }
-.inv-asks-h { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.inv-asks-h { margin: 0 0 8px; font-size: var(--fs-body); font-weight: 600; }

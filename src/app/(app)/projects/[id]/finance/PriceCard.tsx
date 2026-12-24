@@ -16,7 +16,6 @@ import { fmtDateTime } from "@/lib/utils";
 import type { 建议价页 } from "@/lib/project/finance-board/price-db";
 import { 超限说明, 每条最多, 收的类型, 是图片 } from "@/lib/attachment-rules";
 import { 存建议价Action } from "./price-actions";
-import "./finance.css";
 
 type 全页 = Extract<建议价页, { 能看: true }>;
 

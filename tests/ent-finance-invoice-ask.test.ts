@@ -40,7 +40,7 @@ const 表单 = (补: Record<string, unknown> = {}) => ({ title: "编造抬头公
 const 意向 = (v: string, u: 人 = 销售) => 以(u, () => 存开票意向(u, 项目id, v, T0));
 const 提 = (补: Record<string, unknown> = {}, u: 人 = 销售) => 以(u, () => 提开票申请(u, 项目id, 表单(补), T0));
 const 提好 = async (补: Record<string, unknown> = {}) => { const r = await 提(补); if (!r.ok) throw new Error(r.error); return r.id; };
-const 录票 = (askId: string | undefined, no = "A0001", amount = 5000) => 以(财务, () => 建发票(财务, 项目id, { amount, currency: "CNY", invoiceDate: "2030-03-01", invoiceNo: no, askId }));
+const 录票 = (askId: string | undefined, no = "A0001", amount = 5000) => 以(财务, () => 建发票(财务, 项目id, { amount, currency: "CNY", invoiceDate: T0.toISOString().slice(0, 10), invoiceNo: no, askId }));
 const 申请 = (id: string) => 看全部(() => prisma.entInvoiceRequest.findUnique({ where: { id } }));
 const 通知 = (u: 人) => prisma.entNotice.findMany({ where: { userId: u.id }, orderBy: { createdAt: "asc" } });
 

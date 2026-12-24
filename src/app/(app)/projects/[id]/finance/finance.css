@@ -1,5 +1,5 @@
 /* 财务卡片（T-1056） */
-.fin-err { color: var(--ant-color-error, #cf1322); }
+.fin-err { color: var(--danger); }
 .fin-ask-form { display: grid; gap: 8px; margin-top: 8px; }
 .fin-ask-form .ant-input-number.fin-wide { width: 100%; }
 .fin-proof { object-fit: cover; }

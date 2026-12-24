@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import { Button, Input, Modal, Table } from "antd";
 import { 金额 } from "@/lib/currency";
 import { fmtDateTime } from "@/lib/utils";
+import { LinkPending } from "@/components/NavProgress";
+import { useFormDraft } from "@/components/FormDraft";
 import type { 待开行 } from "@/lib/project/finance-board/invoice-ask-db";
 import { 退回开票申请Action } from "../projects/[id]/finance/invoice-ask-actions";
-import "../projects/[id]/finance/finance.css";
 
 const 空 = (v: string | null) => v || <span className="muted">—</span>;
 
@@ -18,6 +19,7 @@ export default function InvoiceAskList({ 行 }: { 行: 待开行[] }) {
   const [原因, set原因] = useState("");
   const [错, set错] = useState<string | null>(null);
   const [着, set着] = useState(false);
+  const 稿 = useFormDraft({ 键: 退 ? `开票退回:${退.id}` : null, 开: !!退, 值: { 原因 }, 带回: (v) => set原因(v.原因 ?? "") });
   const 关 = () => { set退(null); set原因(""); set错(null); };
   const 退回 = async () => {
     if (!退) return;
@@ -25,7 +27,7 @@ export default function InvoiceAskList({ 行 }: { 行: 待开行[] }) {
     try {
       const r = await 退回开票申请Action(退.projectId, 退.id, 原因) as { ok: boolean; error?: string };
       if (!r.ok) { set错(r.error ?? "没退成"); return; }
-      关();
+      稿.存好了(); 关();
       router.refresh();
     } finally { set着(false); }
   };
@@ -37,7 +39,7 @@ export default function InvoiceAskList({ 行 }: { 行: 待开行[] }) {
           size="small" rowKey="id" dataSource={行} pagination={行.length > 10 ? { pageSize: 10 } : false} scroll={{ x: "max-content" }}
           columns={[
             { title: "客户", dataIndex: "客户", ellipsis: true, width: 140 },
-            { title: "项目", dataIndex: "项目", width: 160, ellipsis: true, render: (v: string, r) => <><Link href={`/projects/${r.projectId}`}>{v}</Link>{r.提示 && <div className="muted">{r.提示}</div>}</> },
+            { title: "项目", dataIndex: "项目", width: 160, ellipsis: true, render: (v: string, r) => <><Link href={`/projects/${r.projectId}`}>{v}<LinkPending /></Link>{r.提示 && <div className="muted">{r.提示}</div>}</> },
             { title: "抬头", dataIndex: "title", ellipsis: true, width: 180 },
             { title: "金额", align: "right", width: 130, render: (_, r) => 金额(r.amount, r.currency) },
             { title: "票种税点", width: 100, render: (_, r) => `${r.invoiceKind}${r.taxRate != null ? ` ${r.taxRate}%` : ""}` },
@@ -48,7 +50,7 @@ export default function InvoiceAskList({ 行 }: { 行: 待开行[] }) {
             {
               title: "操作", fixed: "right", width: 150, render: (_, r) => (
                 <>
-                  <Link href={`/projects/${r.projectId}?askId=${r.id}`}>录发票</Link>
+                  <Link href={`/projects/${r.projectId}?askId=${r.id}`}>录发票<LinkPending /></Link>
                   <Button type="link" size="small" onClick={() => { 关(); set退(r); }}>退回</Button>
                 </>
               ),
@@ -56,8 +58,9 @@ export default function InvoiceAskList({ 行 }: { 行: 待开行[] }) {
           ]}
         />
       )}
-      <Modal open={!!退} title="退回开票申请" okText="退回" cancelText="取消" confirmLoading={着} okButtonProps={{ disabled: !原因.trim() }} onOk={() => void 退回()} onCancel={关}>
+      <Modal open={!!退} title="退回开票申请" okText="退回" cancelText="取消" confirmLoading={着} okButtonProps={{ disabled: !原因.trim() }} onOk={() => void 退回()} onCancel={() => { 稿.丢掉(); 关(); }}>
         {退 && <p>{退.客户} · {退.项目}</p>}
+        {稿.提示}
         <Input.TextArea aria-label="退回原因" rows={3} maxLength={200} placeholder="退回原因（必填），负责人会看到" value={原因} onChange={(e) => { set原因(e.target.value); set错(null); }} />
         {错 && <p role="alert" className="fin-err">{错}</p>}
       </Modal>

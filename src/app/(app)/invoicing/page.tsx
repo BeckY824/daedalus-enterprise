@@ -11,6 +11,7 @@ import InvoicingView from "./InvoicingView";
 import InvoiceAskList from "./InvoiceAskList";
 import ReconImport from "./ReconImport";
 import "./invoicing-page.css";
+import "../projects/[id]/finance/finance.css";
 
 export const dynamic = "force-dynamic";
 

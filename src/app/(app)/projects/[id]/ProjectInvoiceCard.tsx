@@ -28,7 +28,6 @@ import { 超限说明 } from "@/lib/attachment-rules";
 import { 凭证不收说明 } from "@/lib/project/proof-card";
 import { useInvoiceQueue, 取下一张发票, 清发票队 } from "./invoice-handoff";
 import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "./proof-actions";
-import "./finance/finance.css";
 
 export { 发票卡落点 };
 

@@ -2,6 +2,7 @@ import "../../customers/[id]/detail-1210.css";
 import "./contract-card.css";
 import "./proof-card.css";
 import "./fee-card.css";
+import "./finance/finance.css";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
