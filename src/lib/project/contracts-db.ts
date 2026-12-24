@@ -18,6 +18,7 @@ import { 创建人只读看, 能编辑项目, 能填结算, 是系统管理员, 
 import { 金额遮角色, 项目金额遮 } from "./amount-mask";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 合同写 } from "@/lib/team-scope";
+import { 查低价 } from "./finance-board/price-db";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 多合同开着 } from "./contracts-switch";
 import { 刚有人改过话 } from "./contract-card";
@@ -166,6 +167,9 @@ export async function 建合同(me: 合同操作人, projectId: string, x: unkno
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p || p.deletedAt) return 拒(项目不在话);
     if (!能写合同(me, 头.org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能写合同话);
+    // 首份合同和建议成交价比一次（T-1056，关着时 查低价 直接放行）
+    const 低 = (await tx.entProjectContract.count({ where: { projectId: p.id, status: "生效" } })) ? null : await 查低价(tx, p.id, 好);
+    if (低) return 拒(低);
     const c = await tx.entProjectContract.create({ data: { projectId: p.id, ...好, createdById: me.id } });
     await 记日志(tx, me, "contract-create", p.id, p.name, `录了一份${好.kind}`, { 合同: c.id, ...好 });
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
@@ -187,6 +191,11 @@ export async function 改合同(me: 合同操作人, contractId: string, x: unkn
     if (!能写合同(me, 头.org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能写合同话);
     if (对不上(c, 期望)) return 拒(刚有人改过话);
     if (c.status !== "生效") return 拒("作废的合同不能改");
+    // 只有这一份时改金额 = 还是首份合同的金额，同样比（不然先录高的再改低）
+    if ((好.amount !== c.amount || 好.currency !== c.currency) && !(await tx.entProjectContract.count({ where: { projectId: p.id, status: "生效", id: { not: c.id } } }))) {
+      const 低 = await 查低价(tx, p.id, 好);
+      if (低) return 拒(低);
+    }
     await tx.entProjectContract.update({ where: { id: c.id }, data: 好 });
     await 记日志(tx, me, "contract-update", p.id, p.name, "改了一份合同", { 合同: c.id, 改前: { contractNo: c.contractNo, kind: c.kind, amount: c.amount, currency: c.currency }, 改后: 好 });
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });

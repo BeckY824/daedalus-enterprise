@@ -7,10 +7,11 @@
 import { 是首款节点 } from "../finance-required";
 import { 首款不要回款, type 免查数据 } from "./gate-rules";
 
-export type 财务必填数据 = 免查数据;
+export type 财务必填数据 = 免查数据 & { 有建议价?: boolean };
 
 export const 财务必填项们 = [
   // —— 建议成交价 ——
+  { key: "建议成交价", 说明: "项目负责人填了建议成交价和是谁报的价" },
   // —— 平台单 ——
   // —— 发货 ——
 ] as const satisfies readonly { key: string; 叫法?: string; 说明: string }[];
@@ -18,6 +19,7 @@ export type 财务必填项 = (typeof 财务必填项们)[number]["key"];
 
 const 判们: Record<财务必填项, (d: 财务必填数据) => boolean> = {
   // —— 建议成交价 ——
+  建议成交价: (d) => !!d.有建议价,
   // —— 平台单 ——
   // —— 发货 ——
 };
@@ -32,6 +34,8 @@ export const 财务加的齐了 = (项: string, d: 财务必填数据 | undefine
 /** 这种单在这个节点上不要这一项 */
 export function 财务免了(项: string, node: string, d: 财务必填数据 | undefined): boolean {
   if (!d) return false;
+  // 有了建议成交价这套，底价改成可填可不填（配过「底价」也不拦）
+  if (项 === "底价") return true;
   // 平台单、无定金、合同写发货后付款：「首款到账」不要求回款（别的节点配了「回款」照旧要）
   if (项 === "回款" && 是首款节点(node)) return 首款不要回款(d);
   return false;

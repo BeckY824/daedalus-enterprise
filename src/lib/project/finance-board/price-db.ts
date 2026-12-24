@@ -4,7 +4,7 @@
  */
 import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { setSetting } from "@/lib/settings";
+import { 读低价办法 } from "./settings";
 import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { 是币种 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -20,16 +20,7 @@ import { 按身份写 } from "./write";
 import { 改价记录们 } from "./price-read";
 import { 能看建议价, 比价, 币种不同话, 不能低于话, type 低价办法, type 比价步 } from "./price-rules";
 
-export const 低价办法键 = "enterprise.finance_low_price";
 export const 不能看建议价话 = "只有项目负责人、财务和系统管理员能看、能改建议成交价";
-
-/** 事务里调要把 tx 传进来：事务占着库的唯一连接，走全局读设置会等自己 */
-export async function 读低价办法(db: Pick<Prisma.TransactionClient, "setting"> = prisma): Promise<低价办法> {
-  const v = (await db.setting.findUnique({ where: { key: 低价办法键 }, select: { value: true } }))?.value;
-  return v === JSON.stringify("一律不能低于") ? "一律不能低于" : "附同意可继续";
-}
-/** 权限（只给系统管理员）和操作日志由调用方做 */
-export const 设低价办法 = (v: 低价办法): Promise<void> => setSetting(低价办法键, v === "一律不能低于" ? v : "附同意可继续");
 
 type 比价库 = Pick<Prisma.TransactionClient, "entProjectFinance" | "entPriceLog" | "setting">;
 
@@ -48,6 +39,20 @@ export async function 查低价(db: 比价库, projectId: string, 成交: { amou
   if (!财务板块开着()) return null;
   const r = await 比一下(db, projectId, 成交);
   return r.结果 === "低" ? r.拦 : null;
+}
+
+type 项目钱 = { amount: number; currency: string; contractAmount: number | null; contractCurrency: string | null };
+/** 改项目那一路：这次动了预计成交金额或项目上那格合同金额才比；清成空 / 0 = 没填，不比 */
+export async function 改项目低价话(db: 比价库, projectId: string, 变了: readonly string[], 新: 项目钱): Promise<string | null> {
+  if (!财务板块开着()) return null;
+  if ((变了.includes("amount") || 变了.includes("currency")) && 新.amount > 0) {
+    const 话 = await 查低价(db, projectId, 新);
+    if (话) return 话;
+  }
+  if ((变了.includes("contractAmount") || 变了.includes("contractCurrency")) && 新.contractAmount != null && 新.contractAmount > 0) {
+    return 查低价(db, projectId, { amount: 新.contractAmount, currency: 新.contractCurrency || 新.currency });
+  }
+  return null;
 }
 
 export type 建议价页 =
