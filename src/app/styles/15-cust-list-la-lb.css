@@ -179,7 +179,7 @@
   :root:root .rbk-filter > .rbk-sels { display: none; }
   :root:root .rbk-pick.ant-btn { display: inline-flex; min-height: var(--hit-touch); }
   :root:root .rbk-chips { display: flex; flex-wrap: wrap; gap: var(--s2); order: 1; width: 100%; min-width: 0; }
-  :root:root .rbk-chip.ant-btn { max-width: 100%; min-height: var(--hit-touch); border-radius: 999px; }
+  :root:root .rbk-chip.ant-btn { max-width: 100%; min-height: var(--hit-touch); border-radius: var(--r-tag); }
   :root:root .rbk-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 .rbk-sheet .ant-drawer-content-wrapper { max-height: 80vh; border-radius: var(--r-pop) var(--r-pop) 0 0; overflow: hidden; }
