@@ -82,6 +82,36 @@ describe("迁移", () => {
   });
 });
 
+describe("平台批次", () => {
+  it("同一单两边同时加只成一个；批次作废同一笔放开，能再进别的批次", async () => {
+    const 批 = () => prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY" } });
+    const [甲, 乙] = [await 批(), await 批()];
+    const 加单 = (settleId: string) => prisma.entPlatformSettleItem.create({ data: { settleId, projectId: 项目id } });
+    const 两次 = await Promise.allSettled([加单(甲.id), 加单(乙.id)]);
+    expect(两次.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const [成] = await prisma.entPlatformSettleItem.findMany();
+    await prisma.entPlatformSettle.updateMany({ where: { id: 成.settleId, status: "待核" }, data: { status: "已作废", voidedAt: new Date(T0) } });
+    expect((await prisma.entPlatformSettleItem.findUniqueOrThrow({ where: { id: 成.id } })).voidedAt?.getTime()).toBe(T0);
+    await 加单(成.settleId === 甲.id ? 乙.id : 甲.id);
+    expect(await prisma.entPlatformSettleItem.count()).toBe(2);
+  });
+
+  it("作废的批次加不进单、改不回来；状态和作废时间一起写；有确认过的到账先撤到账", async () => {
+    const 批 = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY" } });
+    const 改 = (data: object) => prisma.entPlatformSettle.update({ where: { id: 批.id }, data });
+    const 作废 = { status: "已作废", voidedAt: new Date(T0) };
+    await expect(改({ status: "已作废" })).rejects.toThrow();
+    await expect(改({ voidedAt: new Date(T0) })).rejects.toThrow();
+    const 款 = await prisma.entPlatformReceipt.create({ data: { settleId: 批.id, amount: 1, currency: "CNY", paidAt: new Date(T0), createdById: "u", confirmedById: "u", confirmedAt: new Date(T0) } });
+    await expect(改(作废)).rejects.toThrow();
+    await prisma.entPlatformReceipt.update({ where: { id: 款.id }, data: { confirmedById: null, confirmedAt: null } });
+    await 改(作废);
+    await expect(改({ status: "待核", voidedAt: null })).rejects.toThrow();
+    await expect(prisma.entPlatformSettleItem.create({ data: { settleId: 批.id, projectId: 项目id } })).rejects.toThrow();
+    expect(await prisma.entPlatformSettle.findUniqueOrThrow({ where: { id: 批.id } })).toMatchObject({ status: "已作废" });
+  });
+});
+
 describe("总开关", () => {
   it("没设 = 关；要财务管理也开着；关着时名单、平台已查账、两道拦都是老样子", async () => {
     expect(财务板块开着()).toBe(false);

@@ -7,6 +7,7 @@
  *   - 撤回倒着来，只还「现在仍是当时写进去的」那几组；后来被改过、被确认、提成已固定的留着并列出。
  *   - 批次表里只有编号和值：plan = 步骤，note = 没写成的，report = 数目和没打算写的格、行，finishedAt = 最近一次进度（写完后就是写完时刻），mapping = 执行号。没有客户名、订单名、备注。
  */
+import { 红冲清零号们 } from "./red-zero";
 import { randomUUID } from "node:crypto";
 import type { EntImportBatch, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -333,7 +334,7 @@ async function 撤一步(me: 操作人, s: 步, i: number, 照: 快照, 说: str
 async function 整步不能撤(tx: Prisma.TransactionClient, s: 步, 照: 快照, 现: 现状): Promise<string | null> {
   if (照.组.includes("固定的提成")) return "补底价那一刻固定了提成，由系统管理员撤销确认后再改";
   if (["结算", "补底价", "已开票"].includes(s.类) && ((现.项.已确认 && !照.已确认) || (现.项.固定 && !照.固定))) return 先撤确认话;
-  if (s.类 === "可开票" && (await tx.project.count({ where: { AND: [{ id: s.行编号 }, 开票条件.已开()] } }))) return "写入后这一单已经开过票，可开票金额留着现在的";
+  if (s.类 === "可开票" && (await tx.project.count({ where: { AND: [{ id: s.行编号 }, 开票条件.已开(await 红冲清零号们(tx))] } }))) return "写入后这一单已经开过票，可开票金额留着现在的";
   if (s.实体 === "回款" && 现.列.confirmedAt !== null) return "写入后这笔回款已确认，先由系统管理员撤销回款确认";
   if (s.类 === "合同" && 现.列.status !== "生效") return "这份合同后来作废了";
   if (s.实体 !== "发票") return null;

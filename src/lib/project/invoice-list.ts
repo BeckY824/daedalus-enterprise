@@ -8,6 +8,7 @@
  *   - 勾 / 取消：走 勾已开票（lib/project/invoiced.ts，全部订单=true 越过读范围），身份、30 天、操作日志（谁、何时、哪张订单、勾 / 取消）都在那里
  *   - 订单号：库里项目没有单独的订单号列，用项目名；列头写「项目 / 订单」（Even E-599 三.1）
  */
+import { 红冲清零号们 } from "./red-zero";
 import { 改写合同列 } from "./contracts-db";
 import { 改写已开票列 } from "./proof-db";
 import { prisma } from "@/lib/prisma";
@@ -167,9 +168,10 @@ export async function 读开票页(
     : {};
   // 去勾选开着：yes / no / 四态都按已开票合计算（有有效发票按发票、没有按手填金额；金额大于 0 才算开过，口径全在 开票条件）；
   // 部分 / 已开满 / 币种不同要拿可开票金额比，库里不好算：先按「已开」条件缩小（整批取出、不 take），内存里分档后再分页，总数和页数同一批算出来
+  const 清零 = 状态 ? await 红冲清零号们(prisma) : [];
   const 金额与: Prisma.ProjectWhereInput[] = !按 ? [] : 状态 === "no" || 状态 === "none"
-    ? [开票条件.没开()]
-    : 状态 ? [开票条件.已开()] : [];
+    ? [开票条件.没开(清零)]
+    : 状态 ? [开票条件.已开(清零)] : [];
   const where = {
     ...已成交条件,
     ...词条件,

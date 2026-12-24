@@ -17,7 +17,9 @@ import { 存项目底价 } from "./commission-db";
 import { 刚有人改过话 } from "./contract-card";
 import { 合计合同 } from "./contracts";
 import { 作废合同, 改合同, 改写合同列 } from "./contracts-db";
+import { 查低价 } from "./finance-board/price-db";
 import { 多合同开着 } from "./contracts-switch";
+import { 项目钱要走改合同 } from "./finance-board/change-guard";
 import { 可开票币种 } from "./invoice-amount";
 import { 改可开票金额 } from "./invoice-adjust";
 import { 已成交条件 } from "./invoice-list";
@@ -226,13 +228,18 @@ export async function 核对改项目钱(me: 操作人, projectId: string, 改: 
   await 视图写拦("Project.settle");
   if (!能填结算(me, await 权限组织())) return { ok: false, error: 不能导入话 };
   return 结算写(() => 查完再写((tx) => 看全部(async () => {
-    const p = await tx.project.findFirst({ where: { AND: [已成交条件, { id: projectId }] }, select: { id: true, name: true, currency: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true } });
+    const p = await tx.project.findFirst({ where: { AND: [已成交条件, { id: projectId }] }, select: { id: true, name: true, phase: true, node: true, currency: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true } });
     if (!p) return { ok: false as const, error: 不在范围话 };
     if ((改.contractAmount !== undefined || 改.contractCurrency !== undefined) && 多合同开着() && (await tx.entProjectContract.count({ where: { projectId: p.id } }))) return { ok: false as const, error: 去合同明细话 };
     const 好 = 项目成交钱改成(改, p);
     if (!好.ok) return 好;
+    const 挡改 = 项目钱要走改合同(p, 好.值, 改.contractAmount !== undefined || 改.contractCurrency !== undefined);
+    if (挡改) return { ok: false as const, error: 挡改 };
     const 列 = (x: { contractAmount: number | null; contractCurrency: string | null; brokerFee: number | null }) => ({ contractAmount: x.contractAmount, contractCurrency: x.contractCurrency, brokerFee: x.brokerFee });
     const 前 = 列(p), 后 = 列(好.值);
+    // 改合同金额同样和建议成交价比（T-1056，关着时 查低价 直接放行）
+    const 低 = 后.contractAmount != null && 后.contractAmount > 0 && (前.contractAmount !== 后.contractAmount || 前.contractCurrency !== 后.contractCurrency) ? await 查低价(tx, p.id, { amount: 后.contractAmount, currency: 后.contractCurrency || p.currency }) : null;
+    if (低) return { ok: false as const, error: 低 };
     const 赢 = await tx.project.updateMany({ where: { id: p.id, ...前 }, data: { contractAmount: 后.contractAmount, contractCurrency: 后.contractCurrency, brokerFee: 后.brokerFee } });
     if (赢.count !== 1) return { ok: false as const, error: 刚有人改过话 };
     const 字 = (n: number | null, 币: string | null) => (n === null ? "空" : 金额(n, 币 || p.currency));

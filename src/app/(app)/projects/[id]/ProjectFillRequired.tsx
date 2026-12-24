@@ -1,5 +1,6 @@
 "use client";
 
+import { 去价卡 } from "./finance/PriceJump";
 import { 空显 } from "@/lib/empty-value";
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
@@ -32,7 +33,7 @@ import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
 
-const 去处按钮: Record<窗外去处, string> = { 沟通: "新增沟通", 附件: "去项目附件", 回款: "去回款", 线索验证: "打开线索验证", 客户: "去客户页" };
+const 去处按钮: Record<窗外去处, string> = { 沟通: "新增沟通", 附件: "去项目附件", 回款: "去回款", 线索验证: "打开线索验证", 客户: "去客户页", 建议价: "去建议成交价卡" };
 const 灰字: CSSProperties = { color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)", overflowWrap: "anywhere" };
 const 满宽: CSSProperties = { width: "100%" };
 
@@ -364,7 +365,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     if (类.类 === "去" && 类.去 && !已存.includes(k) && !首个去处.has(类.去)) 首个去处.set(类.去, k);
   }
   const 窗外行 = (项: 必填项, 去: 窗外去处 | null, 原因: string) => {
-    const 能去 = 去 === "沟通" ? p.能记沟通 : 去 === "附件" ? !!p.项目附件 : 去 === "回款" ? !!p.回款们 : 去 === "线索验证" ? !!p.线索验证 : 去 === "客户" ? !!p.customer && (p.客户入口 ?? "详情") === "详情" : false;
+    const 能去 = 去 === "沟通" ? p.能记沟通 : 去 === "附件" ? !!p.项目附件 : 去 === "回款" ? !!p.回款们 : 去 === "线索验证" ? !!p.线索验证 : 去 === "建议价" ? !!p.财务板块?.卡.建议成交价 : 去 === "客户" ? !!p.customer && (p.客户入口 ?? "详情") === "详情" : false;
     return (
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 8px", minWidth: 0 }}>
         <span style={{ ...灰字, flex: "1 1 200px", minWidth: 0 }}>{原因}</span>
@@ -426,7 +427,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
                 {项 === "底价" && 类.类 === "填" && !存上了 && (底价填时的币(值(项), 环.底价币)
                   ? <div><Button size="small" disabled={占着} onClick={() => 改(项, { 数: (值(项) as 钱格值).数, 币: 底价币 })}>{`按 ${底价币} 确认`}</Button></div>
                   : <div style={灰字}>{`按 ${底价币} 记`}</div>)}
-                {失败[k] && <div className="proj-inline-err" role="alert">{失败[k]}</div>}
+                {失败[k] && <div className="proj-inline-err" role="alert">{失败[k]}<去价卡 话={失败[k]} /></div>}
               </li>
             );
           })}
