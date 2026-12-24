@@ -7,6 +7,7 @@ import { 页面财务等待 } from "@/lib/project/finance-required-db";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 读合同变更卡 } from "@/lib/project/finance-board/contract-change-read";
 import { 读建议价 } from "@/lib/project/finance-board/price-db";
+import { 读开票卡 } from "@/lib/project/finance-board/invoice-ask-db";
 import type { 财务步 } from "@/lib/project/finance-required";
 import type { SessionUser } from "@/lib/auth";
 
@@ -24,6 +25,7 @@ const 读卡们 = {
   合同变更: 读合同变更卡,
   // —— 付款阶段 ——
   // —— 开票申请 ——
+  开票申请: (x: 卡上下文) => 读开票卡(x.me, x.p.id),
   // —— 平台单 ——
   // —— 退款 ——
   // —— 发货 ——

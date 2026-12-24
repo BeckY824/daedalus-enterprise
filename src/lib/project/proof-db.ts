@@ -43,6 +43,9 @@ import { 开票分母含算法 } from "./fee-algo";
 import { 费用口径of } from "./invoiced-state";
 import { 开票超可开票话 } from "./settle-view";
 import { 钱同, 旧金额过期, 判改金额 } from "./invoice-change";
+import { 按身份写 } from "./finance-board/write";
+import { 对申请话, 对上申请, 退回待开, 通知开好了 } from "./finance-board/invoice-ask-db";
+import { 能办 } from "@/lib/enterprise/finance-people";
 import {
   规整发票, 已开票合计of, 超可开票, 回款已确认, 能传凭证口径, 确认后能改发票, 撤销原因上限,
   规整原因, 其他原因前缀, 外币没汇率不能确认话, 凭证关着话, 不能看凭证话, 不能传凭证话, 只有财务传凭证话, 不能写发票话, 不能确认回款话, 不能撤销回款确认话, 撤销要原因话, 原因太长话, 作废要原因话, 发票已作废话,
@@ -244,11 +247,15 @@ function 发票权限(me: 谁, org: 组织 | null, p: 项目行): string | null 
   return null;
 }
 
+const 只财务对话 = "对开票申请要财务来录";
+
 /** 建一张发票。接口签名：(me, projectId, { amount, currency, invoiceDate, invoiceNo, orderCount?, invoiceTotal? }) => { ok, id, projectId, 合计 } | { ok: false, error } */
 export async function 建发票(me: 凭证操作人, projectId: string, x: unknown): Promise<发票写结果> {
   const h = await 头("EntProjectInvoice");
   if ("ok" in h) return h;
-  return 凭证写(() => 查完再写(async (tx) => {
+  // 对开票申请（T-1056）：总开关关着不认
+  const 申请号 = 财务板块开着() ? String((x as { askId?: unknown } | null)?.askId ?? "") : "";
+  const 写 = () => 凭证写(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p) return 拒(项目不在话);
     const 挡 = 发票权限(me, h.org, p);
@@ -257,7 +264,13 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
     if ("error" in 好) return 拒(好.error);
     const 号 = 判号(await 查号(tx, 好.invoiceNo, null), p.id, 好, 核对标记of(x));
     if ("error" in 号) return 拒(号.error, 号.需核对, 号.核对指纹);
+    if (申请号) {
+      if (是红字(好)) return 拒("红字发票不对开票申请");
+      const 话 = await 对申请话(tx, 申请号, p.id);
+      if (话) return 拒(话);
+    }
     const i = await tx.entProjectInvoice.create({ data: { projectId: p.id, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate, invoiceNo: 好.invoiceNo, ...号, createdById: me.id } });
+    if (申请号) await 对上申请(tx, 申请号, p.id, i.id, me.id, new Date());
     // 第一张发票：手填数不动（已开票合计里带着原值，标「手填 X，请财务核对」），留痕里记一笔手填原值
     await 记日志(tx, me, "invoice-create", p, "录了一张发票", { 发票: i.id, 号码: 好.invoiceNo, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate?.toISOString() ?? null, 含订单数: 号.orderCount, 整张票金额: 号.invoiceTotal, 手填: p.invoicedAmount });
     // 合同金额 / 币种按合同合计算（多合同开着；关着原样），和开票页、结算卡同一把尺
@@ -265,6 +278,11 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
     const 合 = await 发票合计们(tx, 项);
     return { ok: true as const, id: i.id, projectId: p.id, 合计: 合, ...(await 超开提醒(tx, 项, 合)) };
   })).catch((e) => { if (撞同号(e)) return 拒(同号先到话); throw e; });
+  if (!申请号) return 写();
+  if (!能办("财务", me, h.org)) return 拒(只财务对话);
+  const r = await 按身份写("财务", me, h.org, 写, [String(projectId ?? "")]);
+  if (r.ok) await 通知开好了(申请号);
+  return r;
 }
 
 /** 改一张发票（金额 / 币种 / 开票日）。签名同 建发票，第二个参数换成 invoiceId；金额、币种或整张票金额变了要带 amountReason（T-0751），prevAmount / prevCurrency / prevInvoiceTotal = 打开表单时看到的旧金额 */
@@ -327,7 +345,7 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(作废要原因话);
   const 判 = 规整原因(说, 发票作废原因选项); if (!判.ok) return 拒(判.error);
-  return 凭证写(() => 查完再写(async (tx) => {
+  const 写 = () => 凭证写(() => 查完再写(async (tx) => {
     const i = await tx.entProjectInvoice.findUnique({ where: { id: String(invoiceId ?? "") }, include: { project: { select: 项目选 } } });
     if (!i) return 拒(发票不在话);
     const p = i.project;
@@ -339,9 +357,15 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
       const 余 = await 查号(tx, i.invoiceNo, i.id);
       if (余.length) await tx.entProjectInvoice.update({ where: { id: 余[0].id }, data: { noHead: 1 } });
     }
+    if (赢.count && 财务板块开着()) await 退回待开(tx, p.id, i.id);
     if (赢.count) await 记日志(tx, me, "invoice-void", p, "作废了一张发票", { 发票: i.id, 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null, 原因: 判.值 }, 现在);
     return { ok: true as const, id: i.id, projectId: p.id, 合计: await 发票合计们(tx, (await 改写合同列([p], tx))[0]) };
   }));
+  // 只读管理员身份的财务要在财务写段里才改得动开票申请
+  if (!财务板块开着() || !能办("财务", me, h.org)) return 写();
+  // 财务写段里改删只认报上来的项目
+  const 票 = await 看全部(() => prisma.entProjectInvoice.findUnique({ where: { id: String(invoiceId ?? "") }, select: { projectId: true } }));
+  return 票 ? 按身份写("财务", me, h.org, 写, [票.projectId]) : 写();
 }
 
 // ---------------------------------------------------------------- 读已开票合计（给开票页 / 项目详情等读已开票金额的入口）

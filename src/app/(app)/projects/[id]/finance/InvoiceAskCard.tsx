@@ -1,0 +1,66 @@
+"use client";
+/** 项目页「开票申请」卡（T-1056）：改开票状态、负责人提交和撤回申请。财务处理列表另做；能不能点只认服务端给的旗 */
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { AutoComplete, Button, Card, Input, InputNumber, Segmented, Select } from "antd";
+import SaveButton from "@/components/SaveButton";
+import { 币种选项, 金额 } from "@/lib/currency";
+import { 开票意向们 } from "@/lib/project/finance-board/states";
+import type { 开票卡数据 } from "@/lib/project/finance-board/invoice-ask-db";
+import { 存开票意向Action, 提开票申请Action, 撤回开票申请Action } from "./invoice-ask-actions";
+
+type 草稿 = { title: string; taxNo: string; billingInfo: string; invoiceKind: string; taxRate: number | null; amount: number | null; currency: string; note: string; payerName: string };
+
+export default function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开票卡数据 }) {
+  const router = useRouter();
+  const [草, set草] = useState<草稿 | null>(null);
+  const [错, set错] = useState<string | null>(null);
+  const 收 = async (r: { ok: boolean; error?: string }) => {
+    set错(r.ok ? null : r.error ?? null);
+    if (r.ok) router.refresh();
+    return r;
+  };
+  const 开表 = () => {
+    const 上 = 数据.抬头们[0];
+    set错(null);
+    set草({ title: 上?.name ?? "", taxNo: 上?.taxNo ?? "", billingInfo: 上?.billingInfo ?? "", invoiceKind: 上?.invoiceKind ?? "普票", taxRate: 上?.taxRate ?? null, amount: null, currency: 数据.默认币, note: "", payerName: "" });
+  };
+  const 改 = (补: Partial<草稿>) => { set错(null); set草((d) => d && { ...d, ...补 }); };
+  const 选抬头 = (name: string) => {
+    const 记 = 数据.抬头们.find((x) => x.name === name);
+    改({ title: name, ...(记 ? { taxNo: 记.taxNo ?? "", billingInfo: 记.billingInfo ?? "", invoiceKind: 记.invoiceKind ?? "普票", taxRate: 记.taxRate } : {}) });
+  };
+  return (
+    <Card size="small" title="开票申请" data-testid="invoice-ask-card">
+      <Segmented aria-label="开票状态" disabled={!数据.能改意向} value={数据.意向} options={[...开票意向们]} onChange={async (v) => { await 收(await 存开票意向Action(projectId, String(v))); }} />
+      {数据.没合同 && <div className="muted">这一单还没有合同金额</div>}
+      {数据.申请们.map((x) => (
+        <div key={x.id} data-testid="invoice-ask-row">
+          <b>{x.status}</b> {x.title} · {x.invoiceKind}{x.taxRate != null ? ` ${x.taxRate}%` : ""} · {金额(x.amount, x.currency)}
+          {x.提醒.length > 0 && <span className="muted">（{x.提醒.join("、")}）</span>}
+          {x.returnReason && <div className="muted">退回原因：{x.returnReason}</div>}
+          {x.status === "待开" && 数据.能撤 && <Button type="link" size="small" onClick={async () => { await 收(await 撤回开票申请Action(projectId, x.id)); }}>撤回</Button>}
+        </div>
+      ))}
+      {数据.能提 && !草 && <div><Button onClick={开表}>申请开票</Button></div>}
+      {数据.能提 && 草 && (
+        <div style={{ display: "grid", gap: 8, marginTop: 8 }} data-testid="invoice-ask-form">
+          <AutoComplete aria-label="开票抬头" placeholder="开票抬头（必填）" value={草.title} options={数据.抬头们.map((x) => ({ value: x.name }))} onChange={选抬头} />
+          <Input aria-label="税号" placeholder={草.invoiceKind === "专票" ? "税号（必填）" : "税号"} value={草.taxNo} onChange={(e) => 改({ taxNo: e.target.value })} />
+          <Input aria-label="开票资料" placeholder="地址电话、开户行和账号" value={草.billingInfo} onChange={(e) => 改({ billingInfo: e.target.value })} />
+          <Segmented aria-label="票种" options={["普票", "专票"]} value={草.invoiceKind} onChange={(v) => 改({ invoiceKind: String(v) })} />
+          <InputNumber aria-label="税点" placeholder="税点" addonAfter="%" min={0} max={99} value={草.taxRate} onChange={(v) => 改({ taxRate: typeof v === "number" ? v : null })} />
+          <Select aria-label="币种" showSearch value={草.currency} options={币种选项()} onChange={(v: string) => 改({ currency: v })} />
+          <InputNumber aria-label="开票金额" placeholder="开票金额（必填）" min={0.01} precision={2} style={{ width: "100%" }} value={草.amount} onChange={(v) => 改({ amount: typeof v === "number" ? v : null })} />
+          <AutoComplete aria-label="第三方付款方" placeholder="第三方付款方（别人代付才填）" value={草.payerName} options={数据.付款方们.map((x) => ({ value: x }))} onChange={(v: string) => 改({ payerName: v })} />
+          <Input.TextArea aria-label="备注" placeholder="备注" autoSize value={草.note} onChange={(e) => 改({ note: e.target.value })} />
+          <div>
+            <SaveButton 做={async () => { const r = await 收(await 提开票申请Action(projectId, 草)); if (r.ok) set草(null); return r; }} 已保存="已提交">提交</SaveButton>
+            <Button onClick={() => { set草(null); set错(null); }}>取消</Button>
+          </div>
+        </div>
+      )}
+      {错 && <div role="alert" style={{ color: "var(--ant-color-error, #cf1322)" }}>{错}</div>}
+    </Card>
+  );
+}

@@ -13,6 +13,7 @@ import type { 财务板块数据 } from "./load";
 
 const ContractChangeCard = dynamic(() => import("./ContractChangeCard"));
 const PriceCard = dynamic(() => import("./PriceCard"));
+const InvoiceAskCard = dynamic(() => import("./InvoiceAskCard"));
 
 export type 摆位 = "合同后" | "发票后";
 type 卡参 = { projectId: string; 卡: 财务板块数据["卡"] };
@@ -28,9 +29,10 @@ const 摆法: Record<摆位, (x: 卡参) => ReactNode> = {
       {/* —— 平台单 —— */}
     </>
   ),
-  发票后: () => (
+  发票后: ({ projectId, 卡 }) => (
     <>
       {/* —— 开票申请 —— */}
+      {卡.开票申请 && <InvoiceAskCard projectId={projectId} 数据={卡.开票申请} />}
       {/* —— 退款 —— */}
       {/* —— 发货 —— */}
     </>
