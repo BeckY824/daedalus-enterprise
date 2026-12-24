@@ -130,6 +130,14 @@ it("名单行数 = 总线索：数字是链接，和名字同一个去处；对�
     await 藏.page.getByLabel("订单为什么不能点开").hover();
     await 藏.page.getByRole("tooltip").waitFor();
     expect(await 藏.page.getByRole("tooltip").innerText()).not.toMatch(/\d/);
+    // 卡片 ⓘ 不再叫人去点点不开的数；点得开的照说
+    for (const [问, 说] of [["订单怎么数", false], ["商机怎么数", true]] as const) {
+      await 藏.page.mouse.move(0, 0);
+      await 藏.page.getByRole("tooltip").waitFor({ state: "hidden" });
+      await 藏.page.getByLabel(问).hover();
+      await 藏.page.getByRole("tooltip").waitFor();
+      expect((await 藏.page.getByRole("tooltip").innerText()).includes("要看名单"), 问).toBe(说);
+    }
   } finally { await 藏.page.close(); }
   const 无 = await open(1366, 3);
   try { expect(await 无.page.locator(".chan-dash-fun li").nth(0).locator(".chan-dash-fun-val a").count()).toBe(0); } finally { await 无.page.close(); }

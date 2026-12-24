@@ -1,6 +1,7 @@
 "use client";
 
 import PlansProjectGroup from "../follow-ups/plans/PlansProjectGroup";
+import { 千分 } from "./data-fmt";
 import type { 项目下一步 } from "../follow-ups/plans/PlansView";
 
 /**
@@ -12,9 +13,9 @@ export default function BoardProjectNext({ 行, 总数, 范围词, 只有我 }: 
   return (
     <section className="btodo-list" data-testid="board-project-next" aria-label={`${范围词}项目下一步逾期`}>
       <div className="btodo-head">
-        <b className="section-title">{范围词}项目下一步逾期<span className="card-count" data-testid="board-project-next-n">（{行.length}）</span></b>
+        <b className="section-title">{范围词}项目下一步逾期<span className="card-count" data-testid="board-project-next-n">（{千分(行.length)}）</span></b>
       </div>
-      {总数 > 行.length && <div className="plans-embed-sub" data-testid="board-project-next-total">{`共 ${总数} 个，这里列最近逾期的 ${行.length} 个`}</div>}
+      {总数 > 行.length && <div className="plans-embed-sub" data-testid="board-project-next-total">{`共 ${千分(总数)} 个，这里列最近逾期的 ${千分(行.length)} 个`}</div>}
       <PlansProjectGroup 项目={行} 看全部 只有我={只有我} />
     </section>
   );

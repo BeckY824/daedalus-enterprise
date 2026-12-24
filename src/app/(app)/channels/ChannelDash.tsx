@@ -249,6 +249,8 @@ export default function ChannelDash({
     const d = 子期底[c.id];
     return !d?.[层] || (!!d.名单 && !d.名单[`${层}看不到`]);
   });
+  // 卡片 ⓘ 的指路：漏斗里那个数点得开才说
+  const 名单话 = (层: 漏斗层) => (能列(层) ? "。要看名单，点下面漏斗里的数" : "");
   const 开名单 = (层: 漏斗层) => set看名单({ channelIds: 渠道ids, 层, 期, ...(期 === 自定义 ? { from: 显段.from, to: 显段.to } : {}) });
   // 主漏斗只画 总线索 → 商机 → 订单：柱宽 = 数值 ÷ 总线索（小值给最小可见宽）；MQL 是从属行，不是漏斗一层。右侧写到这一层的转化率，流失率进悬停
   const 漏斗宽 = (n: number) => 漏斗柱宽类(n, k.线索);
@@ -337,12 +339,12 @@ export default function ChannelDash({
           )}
         </div>
         <div className="chan-dash-k ch-kpi-cell">
-          {标签("商机", `按头一回到商机（或直接到订单）的时间数，${含公海(k.公海?.商机)}。要看名单，点下面漏斗里的数`, "商机怎么数")}
+          {标签("商机", `按头一回到商机（或直接到订单）的时间数，${含公海(k.公海?.商机)}${名单话("商机")}`, "商机怎么数")}
           <span className="chan-dash-kv">{滚数(k.商机, "商机")}</span>
           <span className="chan-dash-ks">线索→商机 {百分(k.转商机.比例)}</span>
         </div>
         <div className="chan-dash-k ch-kpi-cell">
-          {标签("订单", `按头一回进订单的时间数，${含公海(k.公海?.订单)}。要看名单，点下面漏斗里的数`, "订单怎么数")}
+          {标签("订单", `按头一回进订单的时间数，${含公海(k.公海?.订单)}${名单话("订单")}`, "订单怎么数")}
           <span className="chan-dash-kv">{滚数(k.订单, "订单")}</span>
           <span className="chan-dash-ks">商机→订单 {百分(k.转订单)}</span>
         </div>
