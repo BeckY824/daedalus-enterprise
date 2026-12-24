@@ -6,7 +6,7 @@ import { 多合同开着 } from "../project/contracts-switch";
 import { 合同格有合同话 } from "../project/contract-card";
 
 export const 合同格键们 = ["contractAmount", "contractCurrency"] as const;
-type 库 = { entProjectContract: { count: (a: { where: { projectId: string } }) => Promise<number> }; project: { findUnique: (a: { where: { id: string }; select: { id: true } }) => Promise<{ id: string } | null> } };
+type 库 = { entProjectContract: { count: (a: { where: { projectId: string; status?: string } }) => Promise<number> }; project: { findUnique: (a: { where: { id: string }; select: { id: true } }) => Promise<{ id: string } | null> } };
 
 export async function 合同格要跳过(tx: unknown, id: string, 改动: Record<string, unknown>, 冲: Record<string, unknown>): Promise<boolean> {
   if (!多合同开着()) return false;
@@ -15,7 +15,7 @@ export async function 合同格要跳过(tx: unknown, id: string, 改动: Record
 }
 
 export async function 合同格没写话(tx: unknown, id: string): Promise<string> {
-  return 合同格有合同话(await (tx as 库).entProjectContract.count({ where: { projectId: id } }));
+  return 合同格有合同话(await (tx as 库).entProjectContract.count({ where: { projectId: id, status: "生效" } }));
 }
 
 type 格们 = Record<string, unknown>;

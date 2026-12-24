@@ -93,8 +93,9 @@ describe("批量分配：同客户三条，第一条占额度，后两条随客�
     const [L1, L2, L3] = [await 线索(C, 市场.id), await 线索(C, 市场.id), await 线索(C, 市场.id)];
     const r = await 以(市场, () => 批量自动分配([L1, L2, L3], { 项目: true }));
     expect(r.ok).toBe(true);
-    // 前提：只有 L1 写了分配记录
-    expect((await prisma.entLeadAssign.findMany({ select: { projectId: true } })).map((x) => x.projectId)).toEqual([L1]);
+    // 前提：只有 L1 的分配记录计数（L2、L3 各一条不计数的，T-0837）
+    expect(await prisma.entLeadAssign.count()).toBe(3);
+    expect((await prisma.entLeadAssign.findMany({ where: { counted: true }, select: { projectId: true } })).map((x) => x.projectId)).toEqual([L1]);
     for (const id of [L1, L2, L3]) expect((await 项目of(id)).ownerId).toBe(甲.id);
     return [L1, L2, L3];
   };

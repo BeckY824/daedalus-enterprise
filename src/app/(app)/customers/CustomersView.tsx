@@ -559,10 +559,10 @@ export default function CustomersView({
     const 原 = 动作 === "放进" ? (res.放了 ?? ids).map((id) => ({ id, 值: "" })) : (res.原负责人 ?? []);
     // 顶部撤销条跟着走（换页也在，原型 cu.return「撤销条跟着」）：已经做了，撤销 = 撤销公海 反着做
     showUndo({
-      话: 文案,
+      话: res.撤不了 ? `${文案}；${res.撤不了}` : 文案,
       毫秒: 8000,
-      ...(限时 || (动作 === "放进" && 另.length) ? { 折行: true } : {}),
-      撤销: 能再撤(原, async (这些) => {
+      ...(限时 || res.撤不了 || (动作 === "放进" && 另.length) ? { 折行: true } : {}),
+      撤销: res.撤不了 ? undefined : 能再撤(原, async (这些) => {
         const r = await 撤销公海(动作, 这些, res.ok ? res.带过来 : undefined, res.ok ? res.给谁?.id : undefined, res.ok ? res.公海项目 : undefined);
         router.refresh();
         if (!r.ok) return r; // 原因原样给撤销条（它自己加「撤销不了：」），不再叠「没能撤销：」（复审 11-26 M-b）

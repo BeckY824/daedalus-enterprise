@@ -8,7 +8,7 @@ import { 金额重填话 } from "@/lib/disabled-why";
 import InlineConfirm from "@/components/InlineConfirm";
 import DatePicker from "@/components/BusinessDatePicker";
 import { 币种选项, 金额, 默认币种 } from "@/lib/currency";
-import { 合同格有合同话 } from "@/lib/project/contract-card";
+import { 合同格有合同话, 生效份数 } from "@/lib/project/contract-card";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
 import { dayjs, 成员选项, 独自一人, type 可选成员 } from "@/lib/utils";
@@ -256,7 +256,7 @@ export function ProjectEditModal({
           <AmountInput style={{ width: "100%" }} aria-label="定金金额" min={0} placeholder="待填写定金金额" currency={钱.depositCurrency} value={钱.depositAmount} onChange={(v) => 改钱({ depositAmount: v })} />
         </Space.Compact>
       ))}
-      {钱 && 有合同行 && 行("合同金额", <span className="pc-cell"><span className="num">{金额(钱.contractAmount ?? 0, 钱.contractCurrency)}</span> <span className="pc-k">{合同格有合同话(p.合同卡!.合同们.length)}</span></span>)}
+      {钱 && 有合同行 && 行("合同金额", <span className="pc-cell"><span className="num">{金额(钱.contractAmount ?? 0, 钱.contractCurrency)}</span> <span className="pc-k">{合同格有合同话(生效份数(p.合同卡!.合同们))}</span></span>)}
       {钱 && !有合同行 && 行("合同金额", (
         <Space.Compact style={{ width: "100%" }}>
           <Select style={{ width: 140 }} aria-label="合同金额币种" value={钱.contractCurrency} options={币种选项()} onChange={(v) => 改钱({ contractCurrency: v })} showSearch optionFilterProp="label" />
