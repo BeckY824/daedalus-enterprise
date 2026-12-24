@@ -6,7 +6,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 删除设定 } from "@/components/DeleteAsk";
 import type { 在途删除 } from "@/components/DeletePendingLine";
-import { 对象的删除申请, 在途删除申请号 } from "@/lib/enterprise/delete-request";
+import { 对象的删除申请 } from "@/lib/enterprise/delete-request";
 import type { 删除种类 } from "@/lib/enterprise/delete-request-core";
 import { 申请删除, 撤回我的删除申请 } from "./actions";
 
@@ -18,14 +18,13 @@ export async function 读删除设定(me: 谁, org: 组织 | null): Promise<删�
   return { 门槛: await 读原因门槛(), ...(法 === "申请" ? { 申请: 申请删除 } : {}) };
 }
 
-/** 详情页头一次读齐：删除设定、在途申请那一行。本人和系统管理员看得到链接那行；别人只有 有入口（本来会摆「申请删除」）时给一行纯字。要走申请的人在途时不再出「申请删除」 */
-export async function 读删除头(me: 谁 & { 视图由?: unknown }, org: 组织 | null, kind: 删除种类, id: string, 有入口 = false): Promise<{ 删除设定: 删除设定 | null; 在途删除?: 在途删除; 不出删除: boolean }> {
+/** 详情页头一次读齐：删除设定、在途申请那一行，只给本人和系统管理员。要走申请的人自己的申请在途时不再出「申请删除」；换了负责人后旧申请不挡新负责人（点申请时作废） */
+export async function 读删除头(me: 谁 & { 视图由?: unknown }, org: 组织 | null, kind: 删除种类, id: string): Promise<{ 删除设定: 删除设定 | null; 在途删除?: 在途删除; 不出删除: boolean }> {
   const 删除设定 = await 读删除设定(me, org);
   const r = 删除申请开着() ? await 对象的删除申请(me, org, kind, id) : null;
-  const 旁号 = !r && 有入口 && 删除设定?.申请 ? await 在途删除申请号(kind, id) : null;
   return {
     删除设定,
-    在途删除: r ? { id: r.id, ...(r.能撤回 && !me.视图由 ? { 撤回: 撤回我的删除申请 } : {}) } : 旁号 ? { id: 旁号, 旁人: true } : undefined,
-    不出删除: (!!r && !!删除设定?.申请) || !!旁号,
+    在途删除: r ? { id: r.id, ...(r.能撤回 && !me.视图由 ? { 撤回: 撤回我的删除申请 } : {}) } : undefined,
+    不出删除: !!r && !!删除设定?.申请,
   };
 }

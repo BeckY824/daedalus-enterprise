@@ -47,7 +47,7 @@ import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 项目删除拦, 删项目内 } from "./delete-project";
-import { 核直接删, 直接删门槛, 直接删登记, type 作废行 } from "@/lib/enterprise/delete-request-core";
+import { 核直接删, 直接删门槛, 直接删登记, 通知申请作废, type 作废行 } from "@/lib/enterprise/delete-request-core";
 import { 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 规则开着 } from "@/lib/enterprise/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
@@ -646,7 +646,7 @@ export async function 删项目(me: 谁, projectId: string, 原因?: string): Pr
       const { 作废的, 待归 } = await 直接删登记(tx, me, "project", [{ id: p.id, customerId: p.customerId, 名: p.name }], 核.原因, 现在);
       // P-删-10：删的时候谁负责（项目公海里的没有），删除入口据此通知负责人
       return { ok: true as const, name: p.name, customerId: p.customerId, ownerId: p.pooledAt ? "" : p.ownerId, 作废的, 原因: 核.原因, 待归 };
-    }).then((r) => { if (r.ok) { 忘掉企业版范围(); 请归原因(r.待归 ?? []); } return r; }); // 组员看得到的客户名单跟着项目算
+    }).then(async (r) => { if (r.ok) { 忘掉企业版范围(); 请归原因(r.待归 ?? []); await 通知申请作废(r.作废的 ?? []); } return r; }); // 组员看得到的客户名单跟着项目算
   }
   return 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true } });

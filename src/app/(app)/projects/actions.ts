@@ -84,7 +84,6 @@ import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
-import { 通知申请作废 } from "@/lib/enterprise/delete-request-core";
 import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 入组申请结果通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
@@ -1005,7 +1004,6 @@ export async function 删除项目(projectId: string, 原因?: string) { // 原�
     const r = await 删项目(me, projectId, 原因);
     if (r.ok) {
       await recordAudit({ user: me, action: "delete", entity: "Project", entityId: projectId, summary: `删除项目「${r.name}」`, ...(r.原因 ? { detail: { 原因: r.原因 } } : {}) });
-      await 通知申请作废(r.作废的 ?? []);
       if (r.ownerId && r.ownerId !== me.id) await 项目被删通知(me, r.ownerId, r.name ?? "", r.customerId ?? "");
       刷新项目(undefined, r.customerId);
     }

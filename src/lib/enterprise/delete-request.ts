@@ -94,7 +94,7 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
   const b = await getBusiness();
   const batchId = randomUUID();
   const 成的: { id: string; targetId: string; 名: string; 类别行: string }[] = [], 没成的: { targetId: string; 名: string; 原因: string }[] = [];
-  const 挡 = 连着出错();
+  const 挡 = 连着出错(), 废: 作废行[] = [];
   for (const id of 要) {
     if (挡.该停()) { 没成的.push({ targetId: id, 名: await 对象名(kind, id), 原因: 申请话.停了 }); continue; }
     const 记: { 名: string } = { 名: "" }; // 出错时也说得出是哪一个
@@ -104,9 +104,10 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
       挡.记(e, "提交删除申请");
       return { 原因: 申请话.出错, 名: 记.名 };
     });
-    if ("id" in r) 成的.push({ id: r.id, targetId: id, 名: r.名, 类别行: r.类别行 });
+    if ("id" in r) { 成的.push({ id: r.id, targetId: id, 名: r.名, 类别行: r.类别行 }); 废.push(...r.废); }
     else 没成的.push({ targetId: id, 名: r.名, 原因: r.原因 });
   }
+  await 通知申请作废(废);
   if (!成的.length) return { ok: false, error: 没成的.length === 1 ? 没成的[0].原因 : 没成的.map((x) => `${x.名 ? `「${x.名}」` : ""}${x.原因}`).join("；") };
   请归原因(成的.map((x) => x.类别行));
   const 名单 = 申请名单(成的.map((x) => ({ kind, targetName: x.名 })));
@@ -131,8 +132,10 @@ async function 申请对象名(id: string): Promise<string> {
   return r ? 公海名打码(r.targetName, true) : "";
 }
 
-async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, id: string, 原因: string, batchId: string, 客户叫法: string, 现在: Date, 记: { 名: string }): Promise<{ id: string; 名: string; 类别行: string } | { 原因: string; 名: string }> {
-  const 待审 = (k: 删除种类, t: string) => tx.entDeleteRequest.findFirst({ where: { kind: k, targetId: t, status: 状态.待 }, select: { id: true } });
+async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, id: string, 原因: string, batchId: string, 客户叫法: string, 现在: Date, 记: { 名: string }): Promise<{ id: string; 名: string; 类别行: string; 废: 作废行[] } | { 原因: string; 名: string }> {
+  const 待审 = (k: 删除种类, t: string) => tx.entDeleteRequest.findFirst({ where: { kind: k, targetId: t, status: 状态.待 } });
+  // 换了负责人还挂着的旧申请：查完各项拦法、要建新的那一刻才作废
+  const 旧们: EntDeleteRequest[] = [];
   let 名 = "", customerId = id;
   if (kind === "customer") {
     // 按提交的人的范围查：看不到的和不是自己负责的回同一句
@@ -142,7 +145,9 @@ async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, i
     if (c.pool) return { 名, 原因: 申请话.公海里 };
     const 走 = 删除走法(me, org, c.salesOwnerId);
     if (走 !== "申请") return { 名, 原因: 走 === "直接" ? 申请话.直接删 : 只有总管理能删话 };
-    if (await 待审("customer", id)) return { 名, 原因: 申请话.客户已申请 };
+    const 旧 = await 待审("customer", id);
+    if (旧?.byUserId === me.id) return { 名, 原因: 申请话.客户已申请 };
+    if (旧) 旧们.push(旧);
     const 错 = (await 删除依赖错误(tx, [id], 客户叫法)) ?? ((await 客户验证中(tx, id)) ? 申请话.验证中 : null);
     if (错) return { 名, 原因: 错 };
   } else {
@@ -152,13 +157,23 @@ async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, i
     if (p.pooledAt) return { 名, 原因: 申请话.公海里 };
     const 走 = 删除走法(me, org, p.ownerId);
     if (走 !== "申请") return { 名, 原因: 走 === "直接" ? 申请话.直接删 : 项目不能删提示 };
-    if (await 待审("project", id)) return { 名, 原因: 申请话.项目已申请 };
-    if (await 待审("customer", customerId)) return { 名, 原因: 申请话.项目随客户 };
+    const 旧 = await 待审("project", id), 随 = await 待审("customer", customerId);
+    if (旧?.byUserId === me.id) return { 名, 原因: 申请话.项目已申请 };
+    if (旧) 旧们.push(旧);
+    if (随) {
+      if ((await 失效原因们(tx, org, [随])).get(随.id) !== "已经换了负责人") return { 名, 原因: 申请话.项目随客户 };
+      旧们.push(随);
+    }
     const 错 = await 项目删除拦(tx, p, me);
     if (错) return { 名, 原因: 错 };
   }
+  const 废: 作废行[] = [], note = "负责人已换，自动作废";
+  for (const r of 旧们) {
+    const n = await tx.entDeleteRequest.updateMany({ where: { id: r.id, status: 状态.待 }, data: { status: 状态.作废, note, decidedAt: 现在 } });
+    if (n.count) 废.push({ ...r, note });
+  }
   const 行 = await tx.entDeleteRequest.create({ data: { batchId, kind, targetId: id, targetName: 名, customerId, byUserId: me.id, reason: 原因, status: 状态.待, createdAt: 现在 } });
-  return { id: 行.id, 名, 类别行: await 记原因待归(tx, { 来源: "删除", sourceId: 行.id, 原文: 原因, authorId: me.id }) };
+  return { id: 行.id, 名, 废, 类别行: await 记原因待归(tx, { 来源: "删除", sourceId: 行.id, 原文: 原因, authorId: me.id }) };
 }
 
 /**
@@ -172,7 +187,7 @@ export async function 申请预检(me: 谁, org: 组织 | null, ids: readonly st
   for (const c of 们) {
     if (删除走法(me, org, c.salesOwnerId) !== "申请") continue;
     const 话 = c.pool ? 申请话.公海里
-      : (await prisma.entDeleteRequest.findFirst({ where: { kind: "customer", targetId: c.id, status: 状态.待 }, select: { id: true } })) ? 申请话.客户已申请
+      : (await prisma.entDeleteRequest.findFirst({ where: { kind: "customer", targetId: c.id, byUserId: me.id, status: 状态.待 }, select: { id: true } })) ? 申请话.客户已申请
         : (await 客户验证中(prisma, c.id)) ? 申请话.验证中 : null;
     if (话) 错.push({ 名: 公海名打码(客户显名(c), !!c.pool), 话 });
   }
@@ -405,11 +420,6 @@ export async function 我提交的删除申请(me: 谁) {
   const 行们 = await prisma.entDeleteRequest.findMany({ where: { byUserId: me.id, status: { not: 状态.直接 } }, orderBy: { createdAt: "desc" }, take: 200 });
   const 因 = await 失效原因们(prisma, await 读组织(), 行们.filter((r) => r.status === 状态.待));
   return 行们.map((r) => ({ ...给看的(r), 已失效: 因.get(r.id) ?? null, 能撤回: r.status === 状态.待 }));
-}
-
-/** 这个对象待处理的申请号，不带内容：给「本来有删除入口」的旁人收掉入口用。和 提交一条 的 待审 同一把尺（失效了还没作废的也算，点了照样被挡） */
-export async function 在途删除申请号(kind: 删除种类, targetId: string): Promise<string | null> {
-  return (await prisma.entDeleteRequest.findFirst({ where: { kind, targetId, status: 状态.待 }, select: { id: true } }))?.id ?? null;
 }
 
 /** 详情页头「已申请删除，等系统管理员处理」：只给申请人和能处理的人看，别人回 null */

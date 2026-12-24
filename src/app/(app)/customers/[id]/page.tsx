@@ -405,7 +405,7 @@ export default async function CustomerDetailPage({
   const 教练建项目 = 企 && !!只读 && (await 教练可建项目(defaultClient, customer.id));
   const 仅创建 = 只读 === "全" ? (await 仅创建人看得到的(defaultClient, [customer.id])).size > 0 : false;
   // 1213A：条线总管理名下本线非下属的客户整页只读但能转让（只算一次：入口、只读话、横幅共用）
-  const 只读能转 = 企 && 只读 === "全" && (await 本线能转的(me, [customer.id])).has(customer.id); const 删入口 = 企 && !只读 && 详情能删客户(me, 组织, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }); const { 不出删除, ...删除头 } = 企 ? await 读删除头(me, 组织, "customer", customer.id, 删入口) : { 删除设定: null, 不出删除: false };
+  const 只读能转 = 企 && 只读 === "全" && (await 本线能转的(me, [customer.id])).has(customer.id); const 删入口 = 企 && !只读 && 详情能删客户(me, 组织, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }); const { 不出删除, ...删除头 } = 企 ? await 读删除头(me, 组织, "customer", customer.id) : { 删除设定: null, 不出删除: false };
   return (
     <CustomerDetail
       key={customer.id}

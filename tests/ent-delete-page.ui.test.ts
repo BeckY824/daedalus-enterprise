@@ -26,7 +26,6 @@ beforeAll(async () => {
     };
     let 根; const 画 = (el) => (根 ||= createRoot(document.getElementById('root'))).render(<App>{el}</App>);
     window.__页 = (p) => 画(<DeleteRequestsView {...p} 动作={动作} />);
-    window.__旁 = () => 画(<DeletePendingLine 待={{ id: 'r9', 旁人: true }} />);
     window.__行 = (能撤) => 画(<DeletePendingLine 待={{ id: 'r9', ...(能撤 ? { 撤回: 能撤 === '成' ? async (id) => { window.__调.push(['撤回', id]); return { ok: true }; } : 动作.撤回 } : {}) }} />);
     window.__办 = (们) => 画(<><DeleteRequestHomeTodo 们={们} /><p>完</p></>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -41,7 +40,7 @@ const 乙 = { ...底, id: "r2", kind: "project", targetId: "p2", customerId: "c2
 const 废 = { ...甲, id: "r3", targetId: "c3", customerId: "c3", 名: "丙公司", 已失效: "已并入「丁公司」", 公海: true };
 const 己 = { ...甲, id: "r4", targetId: "c4", customerId: "c4", 名: "戊公司", 申请人: "管理甲" };
 
-async function 开(画: "__页" | "__办" | "__行" | "__旁", 参: unknown, width = 1280): Promise<Page> {
+async function 开(画: "__页" | "__办" | "__行", 参: unknown, width = 1280): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
   page.setDefaultTimeout(5000);
   await page.route("http://kit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
@@ -155,13 +154,6 @@ describe("详情页头「已申请删除」那一行", () => {
     await page.getByText("已撤回").waitFor();
     expect(await 调过(page)).toEqual([["撤回", "r9"]]);
     expect(await page.evaluate(() => (window as any).__刷)).toBe(1);
-    await page.close();
-  });
-  it("只是有删除入口的旁人：一行纯文字，不点进处理页、没有撤回", async () => {
-    const page = await 开("__旁", null);
-    await page.getByText("已申请删除，等管理员处理").waitFor();
-    expect(await page.getByRole("link").count()).toBe(0);
-    expect(await page.getByRole("button").count()).toBe(0);
     await page.close();
   });
   it("不是本人：只有那行；撤不成照服务端的话说", async () => {

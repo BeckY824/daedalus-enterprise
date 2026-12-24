@@ -38,7 +38,7 @@ import { 做项目卡 } from "@/lib/agent/apply-project";
 import { getBusiness } from "@/lib/business";
 import { 删除项目 } from "@/app/(app)/projects/actions";
 import { 申请删除, 同意删除, 拒绝删除, 撤回我的删除申请 } from "@/app/(app)/delete-requests/actions";
-import { 作废失效申请, 待处理的删除申请, 我提交的删除申请, 对象的删除申请, 申请话, 提交删除申请, 拒绝删除申请 } from "@/lib/enterprise/delete-request";
+import { 作废失效申请, 待处理的删除申请, 我提交的删除申请, 对象的删除申请, 申请话, 提交删除申请, 拒绝删除申请, 申请预检 } from "@/lib/enterprise/delete-request";
 import { 要走申请话 } from "@/lib/enterprise/delete-request-core";
 import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
 import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
@@ -555,18 +555,36 @@ describe("详情页头读在途申请", () => {
     await 以(乙, () => 撤回我的删除申请(id));
     expect(await 头(乙, c.id)).toMatchObject({ 在途删除: undefined, 不出删除: false });
   });
-  it("换了负责人、旧申请还没作废：新负责人的入口收掉只给一行，不带原因、没有撤回；没有入口的人什么都不给", async () => {
-    const c = await 客户(乙); const [id] = await 交(乙, "customer", c.id);
-    let 主 = 乙.id;
-    const 看 = async (u: 人) => 以(u, async () => { const 组 = await 权限组织(); return 读删除头(u, 组, "customer", c.id, 详情能删客户(u, 组, { salesOwnerId: 主, 在公海: false })); });
-    expect(await 看(销管)).toMatchObject({ 在途删除: undefined, 不出删除: false });
+  it("换了负责人、旧申请还挂着：新负责人看不到在途那行、入口和预检照常；点申请时旧的当场作废、原申请人收一条，两次同时点只成一条", async () => {
+    const c = await 客户(乙); const [旧] = await 交(乙, "customer", c.id);
     await raw.customer.update({ where: { id: c.id }, data: { salesOwnerId: 丙.id } });
-    主 = 丙.id;
-    const 新 = await 看(丙);
-    expect(新.不出删除).toBe(true);
-    expect(新.在途删除).toEqual({ id, 旁人: true });
-    await raw.entDeleteRequest.update({ where: { id }, data: { status: "已作废" } });
-    expect(await 看(丙)).toMatchObject({ 在途删除: undefined, 不出删除: false });
+    忘掉企业版范围();
+    expect(await 以(丙, async () => 读删除头(丙, await 权限组织(), "customer", c.id))).toMatchObject({ 在途删除: undefined, 不出删除: false });
+    expect(await 以(丙, async () => 申请预检(丙, await 权限组织(), [c.id]))).toBeNull();
+    const 两次 = await Promise.all([1, 2].map(() => 以(丙, () => 申请删除("customer", [c.id], 原因))));
+    expect(两次.filter((r) => r.ok)).toHaveLength(1);
+    expect(两次.find((r) => !r.ok)).toEqual({ ok: false, error: 申请话.客户已申请 });
+    expect(await 行(旧)).toMatchObject({ status: "已作废", note: "负责人已换，自动作废" });
+    expect(await raw.entDeleteRequest.findMany({ where: { status: "待处理" }, select: { byUserId: true } })).toEqual([{ byUserId: 丙.id }]);
+    expect((await 通知们(乙)).map((n) => n.body)).toEqual([expect.stringContaining("负责人已换，自动作废")]);
+  });
+  it("项目同样：换了项目负责人、连客户一起换了，旧的项目申请、客户申请都不挡新负责人", async () => {
+    const c = await 客户(乙); await 项目(c.id, 乙); const p = await 项目(c.id, 乙);
+    const [旧项] = await 交(乙, "project", p.id);
+    await raw.project.update({ where: { id: p.id }, data: { ownerId: 丙.id } });
+    忘掉企业版范围();
+    const [新项] = await 交(丙, "project", p.id);
+    expect((await 行(旧项)).note).toBe("负责人已换，自动作废");
+    await 以(丙, () => 撤回我的删除申请(新项));
+    const c2 = await 客户(乙); await 项目(c2.id, 乙); const p2 = await 项目(c2.id, 乙);
+    const [旧客] = await 交(乙, "customer", c2.id);
+    await raw.project.update({ where: { id: p2.id }, data: { ownerId: 丙.id } });
+    忘掉企业版范围();
+    expect(await 以(丙, () => 申请删除("project", [p2.id], 原因))).toEqual({ ok: false, error: 申请话.项目随客户 });
+    await raw.customer.update({ where: { id: c2.id }, data: { salesOwnerId: 丙.id } });
+    忘掉企业版范围();
+    await 交(丙, "project", p2.id);
+    expect((await 行(旧客)).note).toBe("负责人已换，自动作废");
   });
   it("开关关着：不给那行，已有的申请也不读", async () => {
     const c = await 客户(乙);

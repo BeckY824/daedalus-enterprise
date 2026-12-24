@@ -3,10 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, App, Button, Card, Checkbox, Input, Modal, Tag } from "antd";
+import { App, Button, Card, Checkbox, Input, Modal, Tag } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
 import { PageHead } from "@/components/ui";
 import { useConsequence } from "@/components/ConsequenceDialog";
+import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import { 合计文字 } from "@/lib/currency";
 import type { 处理结果 } from "@/lib/enterprise/delete-request";
 import type { 处理页数据 } from "./load";
@@ -21,7 +22,7 @@ export type 处理动作 = {
 
 const 种 = (k: string) => (k === "customer" ? "客户" : "项目");
 const 名链 = (r: { kind: string; targetId: string; 名: string }, 链: boolean) => (
-  <span className="obj-ell" title={r.名}>
+  <span className="obj-ell" data-tip={r.名}>
     <Tag>{种(r.kind)}</Tag>
     {链 ? <Link className="link-strong" href={`/${r.kind === "customer" ? "customers" : "projects"}/${r.targetId}`}>{r.名}</Link> : r.名}
   </span>
@@ -109,8 +110,12 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
       {框}
       <PageHead title="删除申请" />
       {没成.length > 0 && (
-        <Alert type="warning" showIcon closable onClose={() => set没成([])} message={`${没成.length} 条没处理成`}
-          description={没成.map((x) => <div key={x.id} className="obj-full">{x.话}</div>)} />
+        <div className="sc-bar-multi">
+          <SchemeBar kind="warn" label="没处理成" role="alert" actions={<SchemeAct onClick={() => set没成([])}>知道了</SchemeAct>}>
+            {`${没成.length} 条没处理成`}
+            {没成.map((x) => <div key={x.id} className="sc-bar-sub sc-bar-sub-flush">{x.话}</div>)}
+          </SchemeBar>
+        </div>
       )}
       {待处理 && (
         <Card className="obj-card" title="待处理的删除申请" extra={勾中.length > 0 && (
