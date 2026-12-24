@@ -58,6 +58,8 @@ export async function 存话术修改(id: string, title: string, body: string, s
     if (!条) return { ok: false, error: "这条话术已经不在了，刷新看看" };
     if (!能改话术(g.me, g.org, 条, g.设)) return { ok: false, error: "你不能改这条话术（销售只能改自己写的，也不能动自己看不到的业务线）" };
     if (!能看这条话术(g.me, g.org, { bizLine: 场景值(bizLine) }, g.设)) return { ok: false, error: "你不能把话术改到自己看不到的业务线" };
+    const 线 = 场景值(bizLine);
+    if (线 && 线 !== 条.bizLine && !新建可选业务线(g.me, g.org, g.设).includes(线)) return { ok: false, error: "业务线只能改成你自己的业务线或通用" };
     const r = await 改话术(条.id, { title: 文(title), body: 文(body), sceneId: 场景值(sceneId), bizLine: 场景值(bizLine) });
     if (!r.ok) return r;
     // 业务线每次改都留痕（谁、从什么改成什么、何时 = 审计里的人、摘要、时间）

@@ -126,7 +126,7 @@ export default function ScriptLibraryView({
           {稿.提示}
           <label className="slib-form-field">标题<Input value={编.title} maxLength={40} onChange={(e) => 设编({ ...编, title: e.target.value })} data-testid="slib-title" /></label>
           <label className="slib-form-field">场景<Select className="slib-select-full" value={编.sceneId ?? ""} onChange={(v) => 设编({ ...编, sceneId: v || null })} options={[{ value: "", label: "未分类" }, ...场景们.map((s) => ({ value: s.id, label: s.name }))]} /></label>
-          <label className="slib-form-field">业务线<Select className="slib-select-full" value={编.bizLine ?? undefined} placeholder="请选业务线" onChange={(x) => 设编({ ...编, bizLine: x })} options={(编.id ? 全部业务线 : 可选业务线).map((x) => ({ value: x, label: x }))} /></label>
+          <label className="slib-form-field">业务线<Select className="slib-select-full" value={编.bizLine ?? undefined} placeholder="请选业务线" onChange={(x) => 设编({ ...编, bizLine: x })} options={全部业务线.filter((x) => 可选业务线.includes(x) || (!!编.id && x === 行们.find((r) => r.id === 编.id)?.bizLine)).map((x) => ({ value: x, label: x }))} /></label>
           <label className="slib-form-field">话术正文<Input.TextArea rows={7} maxLength={2000} showCount value={编.body} onChange={(e) => 设编({ ...编, body: e.target.value })} data-testid="slib-text" /></label>
           <p className="muted">不要写客户名、联系人和电话。</p>
         </>)}

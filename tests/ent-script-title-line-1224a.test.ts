@@ -82,3 +82,17 @@ describe("销售新建话术的业务线", () => {
     expect(await 作为("director", () => 存新话术("丙", "内容", null, "内贸"))).toEqual({ ok: true });
   });
 });
+
+describe("销售改话术的业务线（T-1018）", () => {
+  const 线 = async () => (await raw.entScript.findFirstOrThrow()).bizLine;
+  it("兼教练的销售只能改成本线或通用；没动业务线照旧能存；总管理照旧", async () => {
+    await 作为("coachSales", () => 存新话术("甲", "内容", null, "外贸"));
+    const { id } = await raw.entScript.findFirstOrThrow();
+    expect(await 作为("coachSales", () => 存话术修改(id, "甲", "内容", null, "内贸"))).toMatchObject({ ok: false });
+    expect(await 线()).toBe("外贸");
+    expect(await 作为("coachSales", () => 存话术修改(id, "甲", "内容", null, "通用"))).toEqual({ ok: true });
+    expect(await 作为("director", () => 存话术修改(id, "甲", "内容", null, "内贸"))).toEqual({ ok: true });
+    expect(await 作为("coachSales", () => 存话术修改(id, "甲", "内容二", null, "内贸"))).toEqual({ ok: true });
+    expect(await 线()).toBe("内贸");
+  });
+});
