@@ -9,6 +9,9 @@
  * 撤回同合并客户：只比合成写过的那几格，还是合成写下的才改回，对不上的记进 没还原。
  */
 import type { Prisma } from "@/generated/prisma";
+import { 看全部 } from "../team-scope";
+import { 全公司查号 } from "./contact-dedupe";
+import { 验号码 } from "./customer-v2";
 import { 是默认号, 默认号种类 } from "./default-number";
 
 type Tx = Prisma.TransactionClient;
@@ -106,11 +109,22 @@ export async function 合成一对(tx: Tx, 留: 联系人一位, 并: 联系人�
   return 明;
 }
 
+const 格类型 = { phone: "手机号", email: "邮箱", wechat: "微信" } as const;
+/** 号码全公司唯一（P-全局-09）：这个号现在记在别的在用客户那里（自己这家有不算；回收站里的客户不算） */
+async function 别家占着(tx: Tx, 格: keyof typeof 格类型, 号: string, 自家: string): Promise<boolean> {
+  const r = 验号码(格类型[格], 号);
+  return 看全部(async () => {
+    const ids = await 全公司查号(tx, 格类型[格], r.ok ? r.值 : 号, r.ok ? r.键 : "", 自家);
+    for (const id of ids) if (await tx.customer.findFirst({ where: { id, deletedAt: null }, select: { id: true } })) return true;
+    return false;
+  });
+}
+
 /** 拆开一对（撤回）：「并」从回收站回来，合成挪过去的还在「留」身上的挪回「并」 */
 export async function 拆开一对(tx: Tx, 原文: string, 留id: string, 并id: string): Promise<没还原[]> {
   const 明 = JSON.parse(原文) as 合成明细;
   const 留: 没还原[] = [];
-  const 并 = await tx.contact.findUnique({ where: { id: 并id }, select: { id: true, phone: true, email: true, wechat: true } });
+  const 并 = await tx.contact.findUnique({ where: { id: 并id }, select: { id: true, customerId: true, phone: true, email: true, wechat: true } });
   if (!并) return [{ 类: "联系人", id: 并id, 原因: "合成掉的那位已清出回收站，拆不回来" }];
   const 改过话 = "合成之后被改过（换了人或删了）";
   for (const [键, ids] of Object.entries(明.改指)) {
@@ -159,7 +173,12 @@ export async function 拆开一对(tx: Tx, 原文: string, 留id: string, 并id:
     await tx.contact.update({ where: { id: 留id }, data: { ...(电话回 ?? {}), ...清, ...(明.关键.留 && 现留.isPrimary ? { isPrimary: false } : {}) } });
   }
   const 号回: Record<string, string> = {};
-  for (const [k, v] of Object.entries(明.并原号)) if (!有值(并[k as keyof typeof 并])) 号回[k] = v;
+  for (const k of 号码格) {
+    const v = 明.并原号[k];
+    if (!有值(v) || 有值(并[k])) continue;
+    if (await 别家占着(tx, k, v, 并.customerId)) 留.push({ 类: "联系人资料", id: 类叫(k), 原因: "这个号现在是别的客户的号码，没放回去，留空了" });
+    else 号回[k] = v;
+  }
   await tx.contact.update({ where: { id: 并id }, data: { ...号回, deletedAt: null, ...(明.关键.并 ? { isPrimary: true } : {}) } });
   // 「并」拿回关键标后，同一位客户只留一个关键：留那位让出来（关键是它合成时接过来的已在上面让了；原本就是关键的留着，并的不标）
   if (明.关键.并) {
