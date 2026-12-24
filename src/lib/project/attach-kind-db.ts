@@ -19,7 +19,7 @@ export async function 改项目附件类型(me: 操作人, attachmentId: string,
   const a = await prisma.attachment.findFirst({ where: { id: String(attachmentId ?? "") } });
   if (!a) return { ok: false, error: "这份附件已经被删了，刷新看看" };
   if (!a.projectId || a.followUpId || a.paymentId || a.invoiceId) return { ok: false, error: 改类型不行话 };
-  const 父 = await 认附件父记录(a, "删");
+  const 父 = await 认附件父记录(a, a.priceLogId ? true : "删"); // 改价截图谁都删不了，按能不能改认人
   if ("错" in 父) return { ok: false, error: 父.错 };
   // 改价的同意截图（T-1056）改成「合同」等就能顶节点必填。放在认权限后面：没权限的人不告诉他这是什么
   if (a.priceLogId) return { ok: false, error: 改价截图不能改类型话 };
