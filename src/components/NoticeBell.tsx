@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { 数据失效事件, 来了新通知, 该我问, type 铃铛位 } from "@/lib/page-fresh";
 import { useRouter } from "next/navigation";
@@ -97,6 +98,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   const [提示靠右, set提示靠右] = useState(false);
   const [挂过, set挂过] = useState(false);
   /** 第几次打开：列表按它换 key，每次打开条目都依次落位一遍（原型 g.notice「改后」） */
+  const 视图中 = useViewAs();
   const [开次, set开次] = useState(0);
   const [行们, set行们] = useState<通知行[] | null>(null);
   const [忙, set忙] = useState(false);
@@ -182,7 +184,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   };
 
   const 点 = (r: 通知行) => {
-    if (!r.read) {
+    if (!r.read && !视图中) {
       set点过((原) => new Set(原).add(r.id));
       set行们((原) => 原?.map((x) => (x.id === r.id ? { ...x, read: true } : x)) ?? 原);
       set未读((n) => Math.max(0, (n ?? 0) - 1));
@@ -256,7 +258,8 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     }
   };
 
-  const 显示行 = (行们 ?? []).filter((r) => !只看未读 || !r.read || 点过.has(r.id));
+  const 显示行 = (行们 ?? []).filter((r) => !只看未读 || !r.read || 点过.has(r.id))
+    .map((r) => (视图中 ? { ...r, 放弃项目: undefined, 驳回客户: undefined, 静音项目: undefined } : r)); // 看别人时只看不动手
   // 量一遍列表里没展开的正文：被截断（高或宽放不下）、或摘要已经砍过字（超 120 字）才算要展开；
   // 列表出现、条目变、宽度变（ResizeObserver）、字体加载完都重量，绘制前量完，不闪
   useLayoutEffect(() => {
@@ -312,7 +315,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
             onClose={() => set开着(false)}
             rootClassName="notice-drawer"
             title={未读 > 0 ? `通知 · 未读 ${未读}` : "通知"}
-            extra={
+            extra={视图中 ? null :
               <Button size="small" type="text" disabled={未读 === 0 || 忙} loading={忙} onClick={() => void 全读()}>
                 全部已读
               </Button>

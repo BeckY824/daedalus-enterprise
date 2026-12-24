@@ -192,7 +192,7 @@ export default async function AppLayout({
   const desktop = /Electron\//.test(ua);
   const workspace = workspaces.find(w => w.id === user.workspaceId);
   // 场景引导（7.1）：开关开着 && 这个账号没有「已看过」标记才查；会话里已带 guideSeen，老账号 / 已看过 / 开关关 = 一次查询都不加
-  const 引导 = 带通知 ? await 读引导状态(user.id, user.guideSeen) : null;
+  const 引导 = 带通知 && !user.视图由 ? await 读引导状态(user.id, user.guideSeen) : null;
   const 引导props = 引导?.弹
     ? await (async () => {
         const 身份 = await 引导身份of(user.id).catch((e: unknown) => {
@@ -205,7 +205,7 @@ export default async function AppLayout({
       })()
     : null;
   // 新成员首次登录提示「周末、节假日也接收」已打开（E-1240）：只给记过「待提示」且能接收线索的人；先查待提示格（读设置缓存），没格就不再查别的
-  const 弹接收提示 = 带通知 && (await 要弹接收提示(user.id).catch(() => false));
+  const 弹接收提示 = 带通知 && !user.视图由 && (await 要弹接收提示(user.id).catch(() => false));
   // 网页版不再有试用期：只有一个长期运行的共享工作区，横条整条去掉了（2026-09-16）。
   // 到期只读那套机制还在 computeWritable 里，共享工作区靠 paidUntil 设在很远来绕过它——
   // 机制留着是因为运营台还要用它停用工作区，不是因为网页版还在计时。

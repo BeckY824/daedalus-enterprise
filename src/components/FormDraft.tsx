@@ -10,6 +10,7 @@
  * - 之后每次值变了：和起始值比，打过字（算填过 默认 = 改过的格里有字）就把**改过的那几格**存下来；改回原样 / 全删了就把草稿删掉
  * - 清空 = 各格回到打开时的样子、草稿删掉；存好了 / 丢掉 = 删草稿、这一回不再存
  */
+import { useViewAs } from "@/components/ViewAsContext";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMe } from "@/lib/me-client";
 import { 刷新前事件 } from "@/lib/stale-deploy";
@@ -71,7 +72,8 @@ export type 草稿选项<T extends Record<string, unknown>> = {
 
 export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = true, 值, 带回, 附件数 = 0, 算填过, 紧凑 = false }: 草稿选项<T>) {
   const 我 = useMe();
-  const 全名 = 键 ? 草稿全名(我?.id, 键) : null;
+  const 视图中 = useViewAs();
+  const 全名 = 键 && !视图中 ? 草稿全名(我?.id, 键) : null; // 看别人时 我 是被看的人，他名下的草稿不读不写
   const 起 = useRef<T | null>(null);
   const 停 = useRef(false);
   const [带回了, set带回了] = useState<{ 附件: number } | null>(null);

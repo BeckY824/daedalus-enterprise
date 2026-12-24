@@ -17,6 +17,11 @@ export function Self才摆({ children }: { children: ReactNode }) {
   return useViewAs() ? null : children;
 }
 
+/** 整块改动区（设置各段）：看别人时里面的原生钮和输入框整块禁用；本人视角原样不套壳 */
+export function ViewOnlyArea({ children }: { children: ReactNode }) {
+  return useViewAs() ? createElement("fieldset", { disabled: true, style: { display: "contents" } }, children) : children;
+}
+
 /**
  * 页面组件套一层：看别人时把写能力的 props 换掉（多半就是只读管理员那几个旗），组件里不用每颗钮各判一遍。
  * 没在切换时原样传，本人视角一个钮不少。新页面有写入钮而没走这里或 useViewAs，tests/view-as-write-guard.test.ts 会红。

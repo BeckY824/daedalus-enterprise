@@ -14,6 +14,7 @@
  * 编辑弹窗（11-17 起也存，键里带记录编号）：只存人改过的那几格（和打开那一刻比），带回时不拿旧值盖掉没动的格子。
  * 带回不再用底部撤销条：框里一行「已带回上次没提交的内容 · 清空」（守.提示，各弹窗摆在表单顶上）。
  */
+import { useViewAs } from "@/components/ViewAsContext";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { App } from "antd";
 import type { FormInstance } from "antd";
@@ -60,7 +61,8 @@ export type 守卫选项 = {
 export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填过, 忙 = false, afterOpenChange, 不存, 额外, 附件数, on带回 }: 守卫选项) {
   const { modal } = App.useApp();
   const 我 = useMe();
-  const 全名 = 草稿键 ? 草稿全名(我?.id, 草稿键) : null;
+  const 视图中 = useViewAs();
+  const 全名 = 草稿键 && !视图中 ? 草稿全名(我?.id, 草稿键) : null; // 看别人时 我 是被看的人，他名下的草稿不读不写
   const 改过 = useRef(false);
   const 登记号 = useId();
   const 问着 = useRef(false);

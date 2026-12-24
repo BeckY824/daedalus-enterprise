@@ -278,4 +278,4 @@ function TopicItem({ t }: { t: 主题给界面 }) {
 }
 
 /** 看别人视角时收起写入钮（只读管理员同一套收法） */
-export default 看别人时收(CoachTopics, ({ 数据 }) => ({ 数据: 数据 && { ...数据, 能发: false, 录音: undefined, 们: 数据.们.map((t) => ({ ...t, 能回: false, 能关: false, 能删: false })) } }));
+export default 看别人时收(CoachTopics, ({ 数据 }) => ({ 数据: 数据 && { ...数据, 能发: false, 录音: undefined, 我: undefined, 们: 数据.们.map((t) => ({ ...t, 能回: false, 能关: false, 能删: false })) } }));
