@@ -137,7 +137,7 @@ describe("设置页 6 组一组一页", () => {
   });
   it("B4 守门：一组一页卸载会丢草稿，这些卡都登记未保存；跳转不绕过 去；有未保存挂 beforeunload；离开提示三个按钮", () => {
     const 根 = path.join(__dirname, "../src/app/(app)/settings");
-    const 卡们 = ["Timeout", "StageRule", "Advance", "HoldCap", "Rates", "PerUserRates", "BlockerDefaults", "BlockerRoles", "EntDictSeg", "BlockerReasons", "DeptSeg"];
+    const 卡们 = ["Timeout", "StageRule", "Advance", "HoldCap", "Rates", "PerUserRates", "BlockerDefaults", "BlockerRoles", "AssignTable", "BlockerReasons", "DeptSeg"];
     const keys: string[] = [];
     for (const n of 卡们) {
       const src = fs.readFileSync(path.join(根, "seg", `${n}.tsx`), "utf8");

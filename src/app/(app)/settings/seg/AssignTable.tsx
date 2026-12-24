@@ -56,7 +56,7 @@ export default function AssignTable({ 项们, 配置, 挡, 卡 }: {
               </Space.Compact>
             ) : (
               <span className="assign-name">
-                <span className={x.active ? "assign-word" : "assign-word muted"} title={x.name}>{x.name}</span>
+                <span className={x.active ? "assign-word" : "assign-word muted"}>{x.name}</span>
                 {!挡 && <Button data-set-id="project.act.projectsettingstab4" size="small" type="text" onClick={() => set改名中({ id: x.id, name: x.name })}>改名</Button>}
               </span>
             )}
@@ -66,7 +66,7 @@ export default function AssignTable({ 项们, 配置, 挡, 卡 }: {
             </span>
             <Checkbox.Group data-set-id="project.assign_use" className="assign-cols" aria-label={`「${x.name}」谁能用`} disabled={!!挡 || 忙}
               value={勾[x.id] ?? []} onChange={(v) => set勾({ ...勾, [x.id]: v as string[] })}>
-              {分配可选角色.map((r) => <Checkbox key={r} value={r}><span className="assign-lab">{角色名[r]}</span></Checkbox>)}
+              {分配可选角色.map((r) => <Checkbox data-set-id="project.assign_use" key={r} value={r}><span className="assign-lab">{角色名[r]}</span></Checkbox>)}
             </Checkbox.Group>
           </div>
         ))}

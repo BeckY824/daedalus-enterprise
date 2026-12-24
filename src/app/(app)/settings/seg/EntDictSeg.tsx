@@ -36,19 +36,19 @@ export default function EntDictCard({ 各类, 谁能用配置, 挡, 卡, 分配�
     // 左右两栏（U363）：左边选哪一类，右边改这一类；窄屏先列后进（settings.css 按 data-in 切）
     <div className="ent-dict" data-in={进了 ? "1" : "0"} data-set-find={分配在别处 ? "字典 回收原因" : "字典 分配方式 回收原因"}>
       <div className="ent-dict-cols">
-        <div className="ent-dict-nav">
+        {/* 窄屏回到列表后再点当前这一类也要能进去：值没变不触发 onChange，单选钮本身的点击会冒上来（键盘空格也算） */}
+        <div className="ent-dict-nav" onClickCapture={(e) => { if ((e.target as HTMLElement).closest(".ant-segmented-item")) set进了(true); }}>
           <Segmented data-set-id="project.dict_tabs"
             vertical
             block
             aria-label="选项类别"
             value={种类}
             onChange={(v) => { set种类(v as 字典种类); set进了(true); }}
-            /* 窄屏回到列表后再点当前这一类也要能进去（值没变不触发 onChange） */
-            options={类们.map((k) => ({ value: k, label: <span onClick={() => set进了(true)}>{字典定义[k].名}</span> }))}
+            options={类们.map((k) => ({ value: k, label: 字典定义[k].名 }))}
           />
         </div>
         <div className="ent-dict-main">
-          <Button className="ent-dict-back" type="link" onClick={() => set进了(false)}>‹ 全部分类</Button>
+          <Button data-set-id="project.dict_tabs" className="ent-dict-back" type="link" onClick={() => set进了(false)}>‹ 全部分类</Button>
           <div data-set-id={`dict.${种类}`} className="ent-dict-anchor">
             {种类 === "assign" ? <AssignTable 项们={各类.assign ?? []} 配置={谁能用配置} 挡={挡} 卡={卡} /> : (
               <DictCard
