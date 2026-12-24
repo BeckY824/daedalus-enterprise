@@ -70,7 +70,8 @@ export function 部门含下级(org: 组织 | null, 根们: readonly string[]): 
 function 按ids(列: string, ids: readonly string[]): Record<string, unknown> {
   const 或: Record<string, unknown>[] = [];
   for (const 段 of 分片(ids)) 或.push({ [列]: { in: 段 } });
-  return { OR: 或 };
+  // 空「或」套进 AND 会被 Prisma 丢掉、变成不限（T-1062）；组织成员没有 id 列，按本列给空名单
+  return 或.length ? { OR: 或 } : { [列]: { in: [] } };
 }
 
 /** 同事表 / 组织成员表上叠的条件；别的表 null */
