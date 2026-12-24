@@ -36,6 +36,7 @@
   --card-raise-a: 0.3;
   --shadow-card: 0 1px 2px rgb(0 0 0 / var(--card-raise-a));
   --card-line: var(--field-line);
+  --scrim-light: rgb(0 0 0 / 0.4);
   /* 浮层（弹窗、下拉、气泡、Select 面板、⌘K）：页面底就是 --panel，浮层同色没边认不出来——抬亮一档并加一圈 1px --line；手机顶栏底线用浅的那档 */
   --pop-bg: #1d2026;
   --mod-line: var(--line-soft);

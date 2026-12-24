@@ -2025,7 +2025,7 @@ export default function RecordView({
       {/* 1180 以下 AI 收进抽屉。面板本身一个字都不用改——它的状态挂在
           进程内任务表上（lib/ai-jobs），不在组件 state 里，关掉再开还在那儿 */}
       {aiEnabled && (!!项目区 || !量到 || AI在抽屉里) && (
-        <Drawer placement="right" styles={{ wrapper: { width: 380 } }} open={AI抽屉开着} afterOpenChange={(o) => { if (o) 记一次使用("cust-ai-drawer"); }} onClose={() => setAI抽屉开着(false)} title={`AI · ${叫这位}`}>
+        <Drawer placement="right" rootClassName="side-drawer ai-drawer" styles={{ wrapper: { width: "min(380px, calc(100vw - 16px))" } }} open={AI抽屉开着} afterOpenChange={(o) => { if (o) 记一次使用("cust-ai-drawer"); }} onClose={() => setAI抽屉开着(false)} title={`AI · ${叫这位}`}>
           <AiPanel customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} />
         </Drawer>
       )}

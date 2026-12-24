@@ -51,7 +51,7 @@ export default function PlansDrawer({ open, onClose, 回 }: { open: boolean; onC
       open={open}
       onClose={onClose}
       size={窄 ? "100%" : 抽屉宽}
-      rootClassName="plans-drawer"
+      rootClassName="side-drawer plans-drawer"
       destroyOnHidden
       title="跟进计划"
       extra={

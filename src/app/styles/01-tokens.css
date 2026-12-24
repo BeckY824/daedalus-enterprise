@@ -189,6 +189,7 @@
      全站卡片外框（antd Card、16a 那几类自家卡、列表表格卡、看板卡、状态条、设置开关卡）一律四边 --field-line（浅 #c7c7cc / 深 #3a3f48）
      + 一层很淡的影（0 1px 2px 黑，透明度 --card-raise-a：浅 .04 / 深 .30）。表格行线、卡头线、分隔线仍是 --line / --line-soft，不跟着深 */
   --card-raise-a: 0.04;
+  --scrim-light: rgb(0 0 0 / 0.12);   /* 右侧抽屉的遮罩：极轻，看得出后面还是刚才那页（T-1095）；暗黑在 dark.css 换 */
   --shadow-card: 0 1px 2px rgb(0 0 0 / var(--card-raise-a));
   --card-line: var(--field-line);      /* 卡片外框：明暗都是 --field-line */
   --shadow-pop: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.10);
