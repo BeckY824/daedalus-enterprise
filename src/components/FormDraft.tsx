@@ -13,7 +13,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMe } from "@/lib/me-client";
 import { 刷新前事件 } from "@/lib/stale-deploy";
-import { 草稿全名, 读一份, 存草稿, 清草稿, 改过的格, 有字, 带回话 } from "@/lib/form-draft";
+import { 草稿全名, 读一份, 存草稿, 清草稿, 改过的格, 有字, 带回话, 登记附件 } from "@/lib/form-draft";
 
 /**
  * 就地改的格子在哪条记录上（项目详情包一层 `项目:<id>`）：格子自己不知道记录编号，从这里拿；没包 = 不存草稿
@@ -79,6 +79,9 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
     手.current = { 带回, 算填过 };
     现值.current = 值;
   });
+
+  // 只挂了附件没写字的没有草稿，也要算进「刷新后要重新选」
+  useEffect(() => (开 ? 登记附件(() => 附件数) : undefined), [开, 附件数]);
 
   // 打开那一刻：记起始值，有草稿就带回
   useEffect(() => {

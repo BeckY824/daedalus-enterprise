@@ -12,7 +12,7 @@
  * 认出换了版本之后不再问（多进程升级途中别来回闪）。
  *
  * 人点的提交撞上了（T-1024，lib/stale-submit.ts）：这条换成「系统刚更新过，刷新后再提交，填的内容会留着」；
- * 有字没进草稿的，改说「有 N 格刷新后带不回」并给「复制」。撞上之后这一页不再静默换版，等人自己刷新。
+ * 有字没进草稿的，改说「有 N 格刷新后带不回」并给「复制」；挂着附件的说要重新选；认不准是不是提交的只叫人先看一眼。撞上之后这一页不再静默换版，等人自己刷新。
  *
  * 顺带做服务器动作报错的全局兜底（25C，lib/action-error.ts）：哪处调动作没接住报错（unhandledrejection），
  * 认得出的（断网、超时、服务端出错）同一个位置亮一条中文「刚才的操作没成功…」，8 秒后自己收；老版本动作照旧亮刷新那条。
@@ -21,7 +21,7 @@
 import { useEffect, useRef, useState } from "react";
 import { 有新版本话, 旧版本事件, 存好再刷新, 版本变了, 最短间隔毫秒, 定时毫秒 } from "@/lib/stale-deploy";
 import { 取现场, 听记位, 恢复滚动, 悄悄换, 未提交数, 装请求计数, 装输入监听, 能静默换 } from "@/lib/swap-guard";
-import { 先复制话, 刷新后再提交话, 带不回的, 装提交监听, 要重填话, type 旧版本详情 } from "@/lib/stale-submit";
+import { 带不回的, 撞上话, 装提交监听, type 带不回, type 旧版本详情 } from "@/lib/stale-submit";
 import { 复制文字 } from "@/lib/clipboard";
 import { 全局兜底话, 认动作错 } from "@/lib/action-error";
 
@@ -36,8 +36,8 @@ export default function UpdateBanner({ 载入时 }: { 载入时: string | null }
   const 起 = useRef(载入时);
   const [亮, set亮] = useState(false);
   const [收起, set收起] = useState(false);
-  /** 人点的提交撞上了旧版本：刷新后带不回的有哪些；null = 没撞上 */
-  const [撞上, set撞上] = useState<{ 字: string[]; 要重填: boolean } | null>(null);
+  /** 人点的撞上了旧版本：是不是提交、刷新后带不回的有哪些；null = 没撞上（后台读的撞上也算没有） */
+  const [撞上, set撞上] = useState<(带不回 & { 哪: "提交" | "不准" }) | null>(null);
   const [复制了, set复制了] = useState<"" | "已复制" | "没复制成">("");
   const [兜底, set兜底] = useState<string | null>(null);
 
@@ -103,7 +103,7 @@ export default function UpdateBanner({ 载入时 }: { 载入时: string | null }
     const 重算 = () => {
       window.clearTimeout(钟);
       钟 = window.setTimeout(() => {
-        set撞上(带不回的(未提交数()));
+        set撞上((原) => 原 && { 哪: 原.哪, ...带不回的(未提交数()) });
         set复制了("");
       }, 重算等毫秒);
     };
@@ -118,8 +118,9 @@ export default function UpdateBanner({ 载入时 }: { 载入时: string | null }
     const 点亮 = (ev?: Event) => {
       set亮(true);
       set收起(false);
-      if ((ev as CustomEvent<旧版本详情 | null> | undefined)?.detail?.人) {
-        set撞上(带不回的(未提交数()));
+      const 哪 = (ev as CustomEvent<旧版本详情 | null> | undefined)?.detail?.哪种;
+      if (哪 === "提交" || 哪 === "不准") {
+        set撞上({ 哪, ...带不回的(未提交数()) });
         set复制了("");
       }
     };
@@ -177,7 +178,7 @@ export default function UpdateBanner({ 载入时 }: { 载入时: string | null }
   const 复制 = async () => {
     set复制了((await 复制文字((撞上?.字 ?? []).join("\n\n"))) ? "已复制" : "没复制成");
   };
-  const 话 = !撞上 ? 有新版本话 : 撞上.字.length ? 先复制话(撞上.字.length) : 撞上.要重填 ? 要重填话 : 刷新后再提交话;
+  const 话 = 撞上 ? 撞上话(撞上.哪, 撞上) : 有新版本话;
   return (
     <div className="update-bar" role={撞上 ? "alert" : "status"} data-testid="update-bar">
       <span className="update-bar-text">{话}</span>

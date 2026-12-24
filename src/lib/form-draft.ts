@@ -80,6 +80,18 @@ export function 本机草稿们(): { at: number; v: unknown; 额外?: unknown }[
   }
 }
 
+/** 开着的表单各自挂着几个附件（存不进草稿，刷新就没）：旧页面提交时要说「附件要重新选」。返回摘掉的函数 */
+const 附件们 = new Set<() => number>();
+export function 登记附件(取: () => number): () => void {
+  附件们.add(取);
+  return () => void 附件们.delete(取);
+}
+export function 挂着附件数(): number {
+  let n = 0;
+  for (const 取 of 附件们) n += 取();
+  return n;
+}
+
 /** 只要表单值（老用法） */
 export function 读草稿(全名: string): Record<string, unknown> | null {
   return 读一份(全名)?.v ?? null;

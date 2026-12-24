@@ -33,6 +33,7 @@ import { 下一步文字上限 } from "@/lib/project/project-fields";
 import { checkDuplicate, 推荐人候选, type DuplicateHit } from "../../customers/actions";
 import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/enterprise/touchpoint";
 import { 向导查号码, 向导查客户名, type 查号码结果 } from "../../customers/number-actions";
+import { 不算提交 } from "@/lib/stale-submit";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
@@ -567,7 +568,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     set查错("");
     try {
       if (企业版) {
-        const r = await 向导查号码(稿面.号码类型 ?? "", 号);
+        const r = await 不算提交(向导查号码, 稿面.号码类型 ?? "", 号);
         set企查(r);
         set领成话("");
         set已查(查过键(稿面, true));
@@ -575,7 +576,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         // 查号码等了一阵服务端，人可能已改了别的格：按当前稿并进去（见 wizard-merge-phone.ts）
         return 并进当前稿(setD, dRef, (o) => 并入企业查号(o, 号, 稿面.号码类型, r.值), (现) => 现.phone.trim() === 号 && 现.号码类型 === 稿面.号码类型, (新) => 存草稿(全名, { 稿: 新 }));
       }
-      const hit = await checkDuplicate(号);
+      const hit = await 不算提交(checkDuplicate, 号);
       set撞(hit);
       set已查(号);
       if (hit) return null;

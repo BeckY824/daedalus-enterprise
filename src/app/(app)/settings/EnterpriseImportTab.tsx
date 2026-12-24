@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { 不算提交 } from "@/lib/stale-submit";
 import { App, Alert, Button, Card, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload, type UploadFile } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
 import { InboxOutlined } from "@ant-design/icons";
@@ -70,7 +71,7 @@ export default function EnterpriseImportTab() {
 
   const 载入 = useCallback(
     () =>
-      企业版导入概况()
+      不算提交(企业版导入概况)
         .then((r) => {
           set概况(r);
           set出错(null);

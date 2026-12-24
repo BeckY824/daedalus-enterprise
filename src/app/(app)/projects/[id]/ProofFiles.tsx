@@ -9,6 +9,7 @@ import { useRef, useState } from "react";
 import { Button, Tooltip } from "antd";
 import { useRouter } from "next/navigation";
 import { 超限说明 } from "@/lib/attachment-rules";
+import { 不算提交 } from "@/lib/stale-submit";
 import { 凭证accept, 凭证不收说明, 传凭证失败话, 按扩展认 } from "@/lib/project/proof-card";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 退回原因选项, 原因其他设定 } from "@/lib/project/proof-card";
@@ -37,7 +38,7 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
   const [问后果, 后果框] = useConsequence();
 
   async function 取() {
-    const r = await 列凭证Action(挂);
+    const r = await 不算提交(列凭证Action, 挂);
     if (!r.ok) { set错(r.error); return; }
     set列(r.附件们 as 文[]);
     set能退回(!!r.能退回);

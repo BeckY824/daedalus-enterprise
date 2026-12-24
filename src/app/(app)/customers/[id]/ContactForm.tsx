@@ -13,6 +13,7 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { dayjs } from "@/lib/utils";
 import { 性别们, 爱好上限, 联系人地址上限, 号码上限, 每人最多号码, 联系人姓名问题, 姓名号码至少一项, 撞号怎么办, 回收站话, 联系人显名 } from "@/lib/enterprise/customer-v2";
 import { saveContact, saveUnassignedContact, 联系人号码先查 } from "./actions";
+import { 不算提交 } from "@/lib/stale-submit";
 import { 挂到客户 } from "./contact-link-actions";
 import RescueKey from "../RescueKey";
 import type { 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
@@ -221,7 +222,7 @@ export default function ContactForm({
       联系人页挑了客户再填它本身的电话，失焦报撞号、保存却照存；填它自己联系人的号只给通用话术）
     */
     const 归属 = customerId ?? (form.getFieldValue("customerId") as string | undefined) ?? null;
-    const r = await 联系人号码先查(们, record?.id ?? null, 归属).catch(() => null);
+    const r = await 不算提交(联系人号码先查, 们, record?.id ?? null, 归属).catch(() => null);
     if (序 !== 查序.current || !r?.ok) return;
     // 两条黄条只摆一条（复审 #384）：撞了收起回收站那条，回收站有收起撞号那条
     if (r.撞了.length) { set回收站号(null); set撞号(r.撞了); set先查的(true); }

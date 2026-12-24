@@ -26,6 +26,7 @@ import { 超限说明 } from "@/lib/attachment-rules";
 import { 凭证不收说明 } from "@/lib/project/proof-card";
 import { useInvoiceQueue, 取下一张发票, 清发票队 } from "./invoice-handoff";
 import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "./proof-actions";
+import { 不算提交 } from "@/lib/stale-submit";
 
 export { 发票卡落点 };
 
@@ -162,7 +163,7 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
     // 重试前先问一下这张票上有没有同名同大小的附件：上次其实传上了、只是回包丢了，就算传成，不再传第二份
     if (重试) {
       try {
-        const 列 = await 列凭证Action({ invoiceId: 项.id });
+        const 列 = await 不算提交(列凭证Action, { invoiceId: 项.id });
         if (列.ok && 列.附件们.some((a) => a.name === 项.file.name && a.size === 项.file.size)) {
           传中.current.delete(项.k);
           改待传(项.k, () => null);
