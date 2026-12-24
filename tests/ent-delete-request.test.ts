@@ -342,10 +342,12 @@ describe("处理页的列、预检、X³ 删客户卡", () => {
     expect((await 处理页列们(丙, org, [r])).get(id)).toMatchObject({ 金额: null, 名下项目数: 1 });
     expect((await 处理页列们(管, org, [r])).get(id)!.金额).toEqual({ 回款: [], 合同: [] });
   });
-  it("预检：验证中、已申请过先拦；系统管理员和开关关着不多拦", async () => {
+  it("预检：公海、验证中、已申请过先拦；系统管理员和开关关着不多拦", async () => {
     const 验 = await 客户(乙), 申 = await 客户(乙), 好 = await 客户(乙); const vp = await 项目(验.id, 乙);
     await raw.entLeadVerify.create({ data: { projectId: vp.id, pending: "市场复核" } });
     await 交(乙, "customer", 申.id);
+    const 海 = await 客户(乙); await raw.customerPool.create({ data: { customerId: 海.id } }); // 进公海不清负责人的设置下，负责人还是他
+    expect(await 以(乙, () => 客户删除预检([海.id]))).toEqual({ ok: false, error: 申请话.公海里 });
     expect(await 以(乙, () => 客户删除预检([验.id]))).toEqual({ ok: false, error: 申请话.验证中 });
     expect(await 以(乙, () => 客户删除预检([申.id]))).toEqual({ ok: false, error: 申请话.客户已申请 });
     expect(await 以(乙, () => 客户删除预检([好.id, 申.id]))).toEqual({ ok: false, error: `「${申.name}」${申请话.客户已申请}` });
