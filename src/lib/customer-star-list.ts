@@ -8,8 +8,10 @@ import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 下一步墙钟 } from "@/lib/project/next-step-time";
-import type { 谁 } from "@/lib/enterprise/permissions";
 import { 星的条件, type 星条件键 } from "./customer-star-filter";
+
+/** 改下一步时间的权限判定要有角色 */
+type 谁 = { id: string; role: string };
 
 /** 客户列表「点亮的排前」和每行下一步时间（T-0553）。列表页 page.tsx 和详情页上下位 adjacent.ts 共用 */
 

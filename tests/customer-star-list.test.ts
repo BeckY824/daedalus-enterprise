@@ -37,7 +37,8 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import CustomersPage from "@/app/(app)/customers/page";
-import { 关键词分页, 认得的条件 } from "@/app/(app)/customers/query";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 关键词分页, 认得的条件, 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
@@ -178,7 +179,8 @@ describe("星标的客户：打开列表就看得到，停在哪个范围、在�
 });
 
 describe("只看星标和公海页同一套挡法", () => {
-  const 公海页 = () => 当(甲, async () => (await 打开({ pool: "1" })).rows);
+  // 项目模式下客户页 ?pool=1 会转去 /pool，这里直接按公海页签那份筛选条件取
+  const 公海页 = () => 当(甲, async () => prisma.customer.findMany({ where: await 客户筛选条件({ pool: "1" }), select: { id: true } }));
 
   it("公海按业务线开着：别线公海客户整行不出（列表、关键词、全选、上下位、下一步）", async () => {
     await prisma.entMember.update({ where: { userId: 甲.id }, data: { line: "内贸" } });
@@ -209,9 +211,9 @@ describe("只看星标和公海页同一套挡法", () => {
     const 星 = (await 打开({ star: "1" })).rows;
     expect(池.map((r) => r.id)).toEqual([c[2]]);
     expect(星.map((r) => r.id)).toEqual([c[2]]);
-    const 取 = (r: 行) => [r.name, (r as 行 & { phone: string }).phone];
-    expect(取(星[0])).toEqual(取(池[0]));
+    expect(星[0].name).toBe(公海名打码("13900000002", true));
     expect(星[0].name).not.toContain("13900000002");
+    expect((星[0] as 行 & { phone: string }).phone).not.toContain("13700000002");
   });
 });
 
@@ -220,7 +222,8 @@ describe("老收藏搬家遇到库忙", () => {
     await prisma.customerStar.deleteMany({ where: { userId: 甲.id } });
     await setSetting(`favorites:${甲.id}`, [c[1], c[3]]);
     const 记 = vi.spyOn(console, "error").mockImplementation(() => {});
-    const 忙 = vi.spyOn(prisma, "$transaction").mockRejectedValue(Object.assign(new Error("database is locked"), { code: "P1008" }));
+    // 真库挡写：插星这一句报错，整个搬家事务回滚
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER "挡星" BEFORE INSERT ON "CustomerStar" BEGIN SELECT RAISE(ABORT, 'database is locked'); END`);
     try {
       expect((await 打开({})).rows.filter((r) => r.星).map((r) => r.name)).toEqual(["客3", "客1"]);
       expect(名们(await 打开({ star: "1" }))).toEqual(["客3", "客1"]);
@@ -228,7 +231,7 @@ describe("老收藏搬家遇到库忙", () => {
       expect(记).toHaveBeenCalled();
       expect(await prisma.customerStar.count({ where: { userId: 甲.id } })).toBe(0);
     } finally {
-      忙.mockRestore();
+      await prisma.$executeRawUnsafe(`DROP TRIGGER "挡星"`);
       记.mockRestore();
     }
     expect(名们(await 打开({ star: "1" }))).toEqual(["客3", "客1"]);
