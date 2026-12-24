@@ -407,11 +407,9 @@ export async function 我提交的删除申请(me: 谁) {
   return 行们.map((r) => ({ ...给看的(r), 已失效: 因.get(r.id) ?? null, 能撤回: r.status === 状态.待 }));
 }
 
-/** 这个对象在途（没失效）的申请号，不带内容：给「本来有删除入口」的旁人收掉入口用 */
-export async function 在途删除申请号(org: 组织 | null, kind: 删除种类, targetId: string): Promise<string | null> {
-  if (!本版有删除申请() || !org) return null;
-  const r = await prisma.entDeleteRequest.findFirst({ where: { kind, targetId, status: 状态.待 } });
-  return !r || (await 失效原因们(prisma, org, [r])).size ? null : r.id;
+/** 这个对象待处理的申请号，不带内容：给「本来有删除入口」的旁人收掉入口用。和 提交一条 的 待审 同一把尺（失效了还没作废的也算，点了照样被挡） */
+export async function 在途删除申请号(kind: 删除种类, targetId: string): Promise<string | null> {
+  return (await prisma.entDeleteRequest.findFirst({ where: { kind, targetId, status: 状态.待 }, select: { id: true } }))?.id ?? null;
 }
 
 /** 详情页头「已申请删除，等系统管理员处理」：只给申请人和能处理的人看，别人回 null */

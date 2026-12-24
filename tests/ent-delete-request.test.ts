@@ -555,16 +555,18 @@ describe("详情页头读在途申请", () => {
     await 以(乙, () => 撤回我的删除申请(id));
     expect(await 头(乙, c.id)).toMatchObject({ 在途删除: undefined, 不出删除: false });
   });
-  it("不是申请人、但有删除入口的人：在途时入口收掉只给一行，不带原因、没有撤回；没有入口的人什么都不给", async () => {
+  it("换了负责人、旧申请还没作废：新负责人的入口收掉只给一行，不带原因、没有撤回；没有入口的人什么都不给", async () => {
     const c = await 客户(乙); const [id] = await 交(乙, "customer", c.id);
-    const 看 = async (u: 人) => 以(u, async () => { const 组 = await 权限组织(); return 读删除头(u, 组, "customer", c.id, 详情能删客户(u, 组, { salesOwnerId: 乙.id, 在公海: false })); });
-    const 旁 = await 看(销管);
-    expect(旁.不出删除).toBe(true);
-    expect(旁.在途删除).toEqual({ id, 旁人: true });
-    expect(await 看(丙)).toMatchObject({ 在途删除: undefined, 不出删除: false });
-    expect((await 看(乙)).在途删除?.旁人).toBeUndefined();
-    await 以(乙, () => 撤回我的删除申请(id));
+    let 主 = 乙.id;
+    const 看 = async (u: 人) => 以(u, async () => { const 组 = await 权限组织(); return 读删除头(u, 组, "customer", c.id, 详情能删客户(u, 组, { salesOwnerId: 主, 在公海: false })); });
     expect(await 看(销管)).toMatchObject({ 在途删除: undefined, 不出删除: false });
+    await raw.customer.update({ where: { id: c.id }, data: { salesOwnerId: 丙.id } });
+    主 = 丙.id;
+    const 新 = await 看(丙);
+    expect(新.不出删除).toBe(true);
+    expect(新.在途删除).toEqual({ id, 旁人: true });
+    await raw.entDeleteRequest.update({ where: { id }, data: { status: "已作废" } });
+    expect(await 看(丙)).toMatchObject({ 在途删除: undefined, 不出删除: false });
   });
   it("开关关着：不给那行，已有的申请也不读", async () => {
     const c = await 客户(乙);

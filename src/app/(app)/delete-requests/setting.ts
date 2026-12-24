@@ -22,7 +22,7 @@ export async function 读删除设定(me: 谁, org: 组织 | null): Promise<删�
 export async function 读删除头(me: 谁 & { 视图由?: unknown }, org: 组织 | null, kind: 删除种类, id: string, 有入口 = false): Promise<{ 删除设定: 删除设定 | null; 在途删除?: 在途删除; 不出删除: boolean }> {
   const 删除设定 = await 读删除设定(me, org);
   const r = 删除申请开着() ? await 对象的删除申请(me, org, kind, id) : null;
-  const 旁号 = !r && 有入口 && 删除设定?.申请 ? await 在途删除申请号(org, kind, id) : null;
+  const 旁号 = !r && 有入口 && 删除设定?.申请 ? await 在途删除申请号(kind, id) : null;
   return {
     删除设定,
     在途删除: r ? { id: r.id, ...(r.能撤回 && !me.视图由 ? { 撤回: 撤回我的删除申请 } : {}) } : 旁号 ? { id: 旁号, 旁人: true } : undefined,
