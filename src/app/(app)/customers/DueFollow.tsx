@@ -32,12 +32,14 @@ function DueButton({ id, 名 }: { id: string; 名: string }) {
   );
 }
 
-/** 「我待跟的」时给操作列前面添一颗「记沟通」；叫 = false 原样 */
-export function 带记沟通<R extends { id: string }>(叫: false | ((r: R) => string), 原: (v: unknown, r: R) => ReactNode): (v: unknown, r: R) => ReactNode {
-  if (!叫) return 原;
-  return function 行操作(v, r) {
-    return <Space size={2}><DueButton id={r.id} 名={叫(r)} />{原(v, r)}</Space>;
-  };
+/** 「我待跟的」时给操作列（key = action）前面添一颗「记沟通」；叫 = false 原样 */
+export function 带记沟通<R extends { id: string }, C extends { key?: unknown; render?: (v: never, r: R, i: number) => unknown }>(列们: C[], 叫: false | ((r: R) => string)): C[] {
+  if (!叫) return 列们;
+  return 列们.map((列) => {
+    const 原 = 列.render;
+    if (列.key !== "action" || !原) return 列;
+    return { ...列, render: (v: never, r: R, i: number) => <Space size={2}><DueButton id={r.id} 名={叫(r)} />{原(v, r, i) as ReactNode}</Space> };
+  });
 }
 
 /**

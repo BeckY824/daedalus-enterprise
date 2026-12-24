@@ -1298,7 +1298,7 @@ export default function CustomersView({
       // 手机不钉（#381 实操）：只一颗「⋯」（56 宽）时手机宽不钉右，让出中间给号码列整列横滚进来（DataList 手机不钉）；
       // 这一页有公海行、多出「领取」（132 宽）时照旧钉右：领取是要一眼看得见的主按钮
       title: "", key: "action", width: (有领取 ? 132 : 56) + (filters.scope === "due" ? 76 : 0), 判断宽: (!不问归属 && 能新建和领取 && 能领 ? 132 : 56) + (filters.scope === "due" ? 76 : 0), 常驻: true, fixed: "right", 手机不钉: !有领取, ...(企业 ? { 放不下靠前: "customerNo" } : {}), // 放不下时不钉（T-0909）：跟着「最近跟进」挪到前面，「领取」「⋯」都不用横滚就看得见
-      render: 带记沟通(filters.scope === "due" && 叫, (_, r) => {
+      render: (_, r) => {
         // 虚线下属的客户：编辑、删除点了也会被拦，不摆按钮，直接说只能看
         if (只读的.has(r.id) || 角色只能看) {
           // 条线总管理名下本线非下属的客户：照旧只能看、不给编辑 / 删除，只多一个「转让」（服务端 assignSalesOwner 放行同一批）
@@ -1347,7 +1347,7 @@ export default function CustomersView({
             {公海里 && 能新建和领取 && 能领 && 领不回.has(r.id) && <div className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{原负责人不能领回提示}</div>}
           </div>
         );
-      }),
+      },
     },
   ];
 
@@ -1621,7 +1621,7 @@ export default function CustomersView({
             <div className="list-none">{f.keyword ? `没有对得上「${f.keyword}」的${b.customer}` : `没有对得上这些筛选的${b.customer}`}，换个条件或点<span className="nowrap">「重置」</span>看全部</div>
           )
         }
-        列={列表}
+        列={带记沟通(列表, filters.scope === "due" && 叫)}
         行={rows}
         加载中={pending}
         行链接={(r) => `/customers/${r.id}`}
