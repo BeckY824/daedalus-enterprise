@@ -35,12 +35,12 @@ export default function FinancePeopleCard({ ctx, 数据 }: { ctx: OrgCtx; 数据
   return (
     <Card title="财务、生产管理、发运名单" extra={ctx.只看} data-testid="org-finance-people" data-set-find="财务名单 财务 生产管理 发运 发货待办 已开票 开票 结算">
       <p className="muted">这三份名单只有系统管理员能改。</p>
-      {指定人岗位们.map((k) => <名单行 key={k} 岗位={k} ctx={ctx} 数据={数据} />)}
+      {指定人岗位们.map((k) => <Row名单 key={k} 岗位={k} ctx={ctx} 数据={数据} />)}
     </Card>
   );
 }
 
-function 名单行({ 岗位, ctx, 数据 }: { 岗位: 指定人岗位; ctx: OrgCtx; 数据: 指定人卡数据 }) {
+function Row名单({ 岗位, ctx, 数据 }: { 岗位: 指定人岗位; ctx: OrgCtx; 数据: 指定人卡数据 }) {
   const { value, 忙, 存 } = ctx;
   const 能改 = ctx.能改 && 数据.能改;
   const 页面 = JSON.stringify(数据.名单[岗位]);
