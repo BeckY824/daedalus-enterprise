@@ -197,7 +197,7 @@ export default function DataShell({
             items={复盘页签们.map((k) => ({ key: k, label: <span onMouseEnter={() => 预取(读页签(k))}>{复盘页签叫法[k]}</span> }))}
           />
           {选人 && (
-            <Drawer open={看谁开} placement="bottom" height="auto" title="看谁" className="data-shell-who-sheet" onClose={() => set看谁开(false)}>
+            <Drawer open={看谁开} placement="bottom" height="auto" title="看谁" className="data-shell-who-sheet" focusable={{ trap: false }} onClose={() => set看谁开(false)}>
               <div className="data-shell-who-sheet-body">{我的团队(() => set看谁开(false))}{人下拉(() => set看谁开(false))}</div>
             </Drawer>
           )}

@@ -192,6 +192,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
 
       <Drawer
         open={筛开} placement="bottom" height="auto" title="筛选" rootClassName="rbk-sheet" onClose={() => set筛开(false)} destroyOnHidden
+        focusable={{ trap: false }} // 下拉的搜索框弹在抽屉外面，抽屉锁焦点会把它抢回来、下拉一闪就关
         footer={<div className="rbk-sheet-foot"><Button disabled={!下拉数} onClick={() => 改多({ 原因: undefined, 类型: undefined, 影响: undefined, 项目: undefined })}>清除</Button><Button type="primary" onClick={() => set筛开(false)}>完成</Button></div>}
       >
         <div className="rbk-sheet-body">{下拉们}</div>
