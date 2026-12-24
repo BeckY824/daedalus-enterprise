@@ -46,6 +46,8 @@ import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } fr
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 原负责人冷却天数 } from "@/lib/enterprise/pool-cooldown";
+import { 公海客户放回人们 } from "@/lib/owner-log-db";
 import { 软删一条 } from "@/lib/enterprise/soft-delete";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
@@ -1425,10 +1427,12 @@ export async function 领一个公海项目(
   // 两人同时领：先进来的领走了，项目就落到后进来那位的范围外（业务员只看自己的 + 公海），带限定查是空的；
   // 不带限定再看一眼，还在就是被人领走了，不是删了（D-35）
   if (!p) {
-    const 真 = await 看全部(() => tx.project.findUnique({ where: { id }, select: { id: true, pooledAt: true } }));
+    const 真 = await 看全部(() => tx.project.findUnique({ where: { id }, select: { id: true, pooledAt: true, customerId: true } }));
     if (!真) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 还在公海、只是我看不到：是我放回的（原负责人回避），话说准（11-03 完成度 B4-3）
     if (真.pooledAt && 企业版() && !公海规则.原负责人能领回 && (await 项目回避人(tx, id)) === me.id) return { ok: false as const, error: 原负责人不能领回提示 };
+    // 项目不是我放的、客户是我放的：一样看不到（回避按客户算），别说成被人领走了
+    if (真.pooledAt && 企业版() && !公海规则.原负责人能领回 && (await 公海客户放回人们(tx, [me.id], [真.customerId])).size) return { ok: false as const, error: `这个项目的客户是你放回公海的，${原负责人冷却天数} 天内领不回来` };
     return 领走了;
   }
   if (!p.pooledAt) return 领走了;
