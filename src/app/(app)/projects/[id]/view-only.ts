@@ -1,5 +1,7 @@
 import type { 项目详情Props } from "./ProjectDetail";
 
+export { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
+
 /**
  * 看别人视角时的项目页：能动手的旗全关（能改 = false 就是「只能看」那套收法），数据一样不少。
  * 项目详情里新加「能××」旗且会摆出写入钮的，在这里一并关掉。

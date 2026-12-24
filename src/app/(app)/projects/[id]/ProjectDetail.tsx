@@ -56,8 +56,7 @@ import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
-import { useViewAs, 看别人时收 } from "@/components/ViewAsContext"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
-import { 项目只看 } from "./view-only";
+import { useViewAs, 看别人时收, 项目只看 } from "./view-only"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格, 去提成卡填底价, 开右栏格 } from "./ProjectFillRequired";
@@ -685,7 +684,7 @@ export type 嵌在客户页 = {
   页签外售后回访?: (() => void) | null; /** T-0838：客户没有在推项目时开客户页记沟通框（占主按钮，售后那几颗进下拉）；沟通原因 = 不能时那一句 */ 新建沟通?: (() => void) | null; 沟通原因?: ReactNode;
 };
 
-function ProjectDetail({
+export default 看别人时收(function ProjectDetail({
   p, 能改, 候选, 在职, 联系人们, 角色们, 类别们, 卡点 = null, 教练主题 = null, 嵌入, 合并口 = null, 已并入口 = null, AI卡钮 = null,
 }: 项目详情Props & {
   嵌入?: 嵌在客户页;
@@ -2674,7 +2673,7 @@ function ProjectDetail({
   );
   // 就地改的格子（ProjectInlineField）打了没存的字按这个项目留草稿（components/FormDraft.tsx）
   return <草稿范围 value={`项目:${p.id}`}>{正文}</草稿范围>;
-}
+}, 项目只看);
 
 /**
  * 记录人本人限时改（11-19）：给每条的「能改到几点」，返回判一条现在还能不能改，和 钟差（服务器钟 − 本机钟，毫秒）。
@@ -3403,6 +3402,3 @@ function FollowDeleteBand({ 忙, 取消, 删 }: { 忙: boolean; 取消: () => vo
   );
 }
 const 删沟通条 = FollowDeleteBand;
-
-/** 看别人视角时收起写入钮（只读管理员同一套收法） */
-export default 看别人时收(ProjectDetail, 项目只看);

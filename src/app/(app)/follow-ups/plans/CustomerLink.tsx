@@ -11,3 +11,6 @@ export default function CustomerLink({ id, 事项键, children }: { id: string; 
   const 带开 = useContext(抽屉里) !== null;
   return <RowLink href={带开 ? 记沟通链接(id, 事项键) : `/customers/${id}`} style={客户名样式}>{children}</RowLink>;
 }
+
+/** 无空格的长客户名（AlRashidTrading…FreeZoneAuthority）曾把后面两个标签挤出这一行、压住「逾期 N 天」，1024 宽整页横滚（10-19 排版闸门）：名字可断行 */
+export const 客户名样式 = { minWidth: 0, overflowWrap: "anywhere" } as const;

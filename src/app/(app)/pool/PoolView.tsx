@@ -14,7 +14,7 @@
  */
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { 分页总数文案 } from "./pool-footer";
+import { 分页总数文案, 行名, 叫 } from "./pool-footer";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -215,16 +215,12 @@ const 无效原因 = 无效客户不能领短话;
 /** 回收站里没有恢复权限的人看到的一句（口径 P-删-02：能恢复的是系统管理员和回收站副手） */
 const 回收站只读提示 = "以下客户已标为无效，不能直接领取；需要重新跟进请联系系统管理员或回收站副手恢复";
 
-const 行名 = (r: 公海行) => (r.种 === "项目" ? r.项目名 ?? r.客户名 : r.客户名 ?? r.项目名) ?? "这一行";
-/** 提示条里叫这一行：项目行写明是项目，别读成客户被领走 / 分走（11-03 B2-6：只动了项目，提示写的是客户名） */
-const 叫 = (r: 公海行) => (r.种 === "项目" && r.项目名 ? `项目「${r.项目名}」` : `「${行名(r)}」`);
-
 /** 领取 / 分配做完的结果：调用方决定写在哪（行下、批量条里、表格上方），不弹顶部提示 */
 type 动手结果 =
   | { ok: false; error: string; 没领到: 没到[] }
   | { ok: true; 文案: string; 没领到: 没到[]; 撤销: () => Promise<做的结果>; 到行: string[]; 字: string; 限时?: boolean };
 
-function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
+export default 看别人时收(function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
   const 晚 = useLateCounts(计数, 计数键);
   // 池组：四个池的数、被隐藏数；总组：总数、入池方式的数、号码不全、本线 / 别线（两组各自等 / 到 / 败，键没变的留旧数）
   const 总等 = 晚.总.态 === "等", 总败 = 晚.总.态 === "败";
@@ -1277,7 +1273,4 @@ function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, �
       />
     </>
   );
-}
-
-/** 看别人视角时收起写入钮（只读管理员同一套收法） */
-export default 看别人时收(PoolView, { 只读: true, 能分配: false, 能标无效: false, 能恢复: false });
+}, { 只读: true, 能分配: false, 能标无效: false, 能恢复: false });

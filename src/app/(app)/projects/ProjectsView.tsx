@@ -122,7 +122,7 @@ function 待分配格({ r }: { r: 项目行 }) {
   return <Tag color="orange" title={`${r.ownerName} 建的，等总管理员、市场管理或销售管理分`}>待分配</Tag>;
 }
 
-function ProjectsView({
+export default 看别人时收(function ProjectsView({
   新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 代判还有, 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
@@ -1133,13 +1133,10 @@ function ProjectsView({
         分好了={(名) => { if (分配中) 记果({ [分配中.id]: { ok: true, 接手人: 名 } }); }} />}
     </div>
   );
-}
+}, { 能自动分配: false, 能分公海客户项目: false, 能新建: false, 能新建客户: false, 存下一步: undefined });
 
 /** 企业版超时回收：快到回收日的项目标一下（10-27）。标签直接写哪天，不用悬停；文字和项目详情同一套（recycle-text.ts） */
 function 将收标({ 日 }: { 日: string }) {
   const { 短文字, 级别 } = 回公海文案(日);
   return <Tag color={级别 === "当天" || 级别 === "已过" ? "error" : "warning"} style={{ marginInlineEnd: 0, flexShrink: 0 }}>{短文字}</Tag>;
 }
-
-/** 看别人视角时收起写入钮（只读管理员同一套收法） */
-export default 看别人时收(ProjectsView, { 能自动分配: false, 能分公海客户项目: false, 能新建: false, 能新建客户: false, 存下一步: undefined });
