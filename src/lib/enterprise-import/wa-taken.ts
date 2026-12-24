@@ -8,6 +8,7 @@ import { 按原值比的种类SQL, 跨类SQL, 跨类键 } from "../enterprise/co
 import { 有邮箱SQL } from "../enterprise/contact-dedupe-contact";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 号键变体 } from "../enterprise/customer-v2";
+import { 清微信 } from "../enterprise/contact-format";
 import { 号键SQL } from "../phone-dedupe";
 import { 公海打码号, 公海名打码 } from "../pool-phone-mask";
 import { 分段查, 分片 } from "../sql-chunk";
@@ -23,13 +24,18 @@ const 占位 = (n: number) => Array.from({ length: n }, () => "?").join(", ");
 
 /** 联系人主表上放号的三格和叫法 */
 const 联系人号格名 = [["phone", "电话"], ["email", "邮箱"], ["wechat", "微信"]] as const;
+/** 联系人这一格的号：清洗上线前导的批次、记下的冲突里微信号是原文，比号、写回之前先清（同 clean.ts 的 清微信） */
+export const 清号 = (格: string, 号: unknown): string => {
+  const s = String(号 ?? "");
+  return (格 === "wechat" && s ? 清微信(s).值 : s).trim();
+};
 /** 这条客户 / 联系人要写的号：电话列（含从 WhatsApp 列放进电话的）在前，另号在后；联系人的邮箱、微信也算（导入入口只有企业版开，这里不再判版本） */
 export const 客户的号们 = (w: Pick<待写, "实体" | "值" | "另号">): string[] => {
   const 格们: readonly string[] = w.实体 === "customer" ? ["phone"] : w.实体 === "contact" ? 联系人号格名.map(([格]) => 格) : [];
-  return 格们.length ? [...格们.map((格) => String(w.值[格] ?? "").trim()), ...(w.另号 ?? [])].filter(Boolean) : [];
+  return 格们.length ? [...格们.map((格) => 清号(格, w.值[格])), ...(w.另号 ?? [])].filter(Boolean) : [];
 };
 
-export async function 号占用(tx: Prisma.TransactionClient, 段: readonly 待写[], 待补: { entity: string; kind: string }): Promise<占用表> {
+export async function 号占用(tx: Prisma.TransactionClient, 段: readonly Pick<待写, "实体" | "值" | "另号" | "没变">[], 待补: { entity: string; kind: string }): Promise<占用表> {
   const 键们 = [...new Set(段.flatMap((w) => (w.没变 ? [] : 客户的号们(w))).map((x) => 跨类键(x).键).filter(Boolean))];
   const 出 = new Map<string, Set<string>>();
   if (!键们.length) return 出;

@@ -10,7 +10,7 @@ import { 分段查 } from "../sql-chunk";
 import { 号码行, 待补行 } from "./apply";
 import { 金额没写标记, 金额没写指纹 } from "./amount-mark";
 import { 解 } from "./revert-parts";
-import { 号占用, 占着的, 占上, 另号键, 记另号, type 占用表 } from "./wa-taken";
+import { 号占用, 占着的, 占上, 清号, 另号键, 记另号, type 占用表 } from "./wa-taken";
 import type { 值表 } from "./values";
 
 type Tx = Prisma.TransactionClient;
@@ -59,16 +59,24 @@ async function 客户对照去号(tx: Tx, customerId: string, 号: string): Prom
 
 /**
  * 写回之前拦：被别家占着的格，建回的从快照置空（值 = 快照），改回的从要写的里去掉（值 = 写回）。
- * 原对照 只有改回那一支传（对照行那格退回写之前的值）。row、存的对照 就地改，调用方照着往下写
+ * 原对照 只有改回那一支传（对照行那格退回写之前的值）。row、存的对照 就地改，调用方照着往下写。
+ * 没清过的老微信号先清：要写回的、导入记录、对照行一起换成干净的（只换一处，再撤会说「又改过」）
  */
 export async function 恢复拦号(tx: Tx, 查: 号查 | undefined, e: string, customerId: string, 值: Record<string, unknown>, row: 记的行, 存的对照: 引用行 | null, 改回?: { 原对照: 引用行 | null }): Promise<void> {
   if (!查 || (e !== "customer" && e !== "contact")) return;
   const 实写 = 解<值表>(row.written, {});
   let 对照值 = 解<值表>(存的对照?.written ?? null, {});
   let 有 = false;
+  let 清过 = false;
   for (const [格, 叫法] of 号格[e]) {
-    const 号 = String(值[格] ?? "").trim();
+    const 号 = 清号(格, 值[格]);
     if (!号) continue;
+    if (格 === "wechat" && 号 !== 值[格]) {
+      值[格] = 号;
+      if (格 in 实写) 实写[格] = 号;
+      if (格 in 对照值) 对照值[格] = 号;
+      清过 = true;
+    }
     if (!占着的(查.表, 号, customerId).length) {
       占上(查.表, [号], customerId);
       continue;
@@ -89,10 +97,10 @@ export async function 恢复拦号(tx: Tx, 查: 号查 | undefined, e: string, c
     if (e === "customer") 对照值 = 去号(对照值, 号).值;
     else await 客户对照去号(tx, customerId, 号);
   }
-  if (!有) return;
+  if (!有 && !清过) return;
   row.written = JSON.stringify(实写);
   await tx.entImportRow.update({ where: { id: row.id }, data: { written: row.written } });
-  if (存的对照) Object.assign(存的对照, { written: JSON.stringify(对照值), fingerprint: 打标记(存的对照.fingerprint) });
+  if (存的对照) Object.assign(存的对照, { written: JSON.stringify(对照值), fingerprint: 有 ? 打标记(存的对照.fingerprint) : 存的对照.fingerprint });
 }
 
 /**

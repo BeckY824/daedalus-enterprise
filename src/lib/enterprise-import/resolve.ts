@@ -28,7 +28,7 @@ import { 导入移交没了结话 } from "../enterprise/transfer-recheck";
 import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
 import { 分段查 } from "../sql-chunk";
-import { 号占用, 占着的, 被占, 占上, 客户的号们, 号被占没加话, 补占着的名, 建回撞号话, 记另号, 拦联系人号 } from "./wa-taken";
+import { 号占用, 占着的, 被占, 占上, 客户的号们, 号被占没加话, 补占着的名, 建回撞号话, 记另号, 拦联系人号, 清号 } from "./wa-taken";
 
 export const 一次最多 = 200;
 
@@ -117,7 +117,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
       // 号码全公司唯一（P-全局-09）：这一组客户、联系人冲突的号一次查完被谁占着（wa-taken.ts），不一笔一查
       const 号表 = 选 === "采用原系统" && 企业版()
         ? await 号占用(tx, (await 分段查(ids, (段) => tx.entConflict.findMany({ where: { id: { in: 段 }, status: "待定", entity: { in: ["customer", "contact"] } }, select: { incoming: true, fields: true } })))
-          .flatMap((c) => { const w = 解<待写 | null>(c.incoming, null); const 格 = 拆说明(c.fields).字段; const 改号 = [格.phone, 格.email, 格.wechat].flatMap((x) => (x?.原系统 ? [String(x.原系统)] : [])); return w ? [{ ...w, 没变: undefined, 另号: [...(w.另号 ?? []), ...改号] }] : []; }), 待补行)
+          .flatMap((c) => { const w = 解<待写 | null>(c.incoming, null); const 格 = 拆说明(c.fields).字段; const 改号 = (["phone", "email", "wechat"] as const).flatMap((k) => (格[k]?.原系统 ? [清号(k, 格[k].原系统)] : [])); return w ? [{ ...w, 没变: undefined, 另号: [...(w.另号 ?? []), ...改号] }] : []; }), 待补行)
         : undefined;
       const 名表: Parameters<typeof 补占着的名>[1] = new Map();
       if (号表) await 补占着的名(tx, 名表, [...号表.values()].flatMap((s) => [...s]));
@@ -167,6 +167,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
         let v: 值表 | null = null;
         try {
           v = await 落值(tx, 现, w, 上次, 现值);
+          if (e === "contact" && v?.wechat) v.wechat = 清号("wechat", v.wechat); // 清洗上线前记下的冲突是原文
         } catch (err) {
           if (!(err instanceof 写不进)) throw err;
           if (选 === "采用原系统") {
@@ -228,7 +229,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
         }
 
         // 原系统这次的值：重新算出来的（负责人离职这类照今天的情况退）；算不出来就用记冲突时的那份
-        const 原系统 = (k: string) => (v && k in v ? 规(v[k]) : 规(字段[k].原系统));
+        const 原系统 = (k: string) => (v && k in v ? 规(v[k]) : 规(e === "contact" && k === "wechat" && 字段[k].原系统 ? 清号(k, 字段[k].原系统) : 字段[k].原系统));
         const 新上次: 值表 = { ...上次 };
         const 改动: 值表 = {};
         const before: 值表 = {};
