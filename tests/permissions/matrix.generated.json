@@ -373,7 +373,7 @@
       "src/lib/project/recon-scope.ts": "5ef19940ca16cf0d",
       "src/lib/project/self-assign-mode.ts": "331dbd7dd2ee9110",
       "src/lib/project/settle-history.ts": "c619a9d1b40d95a9",
-      "src/lib/project/settle-write.ts": "ff9a95dec5c331c5",
+      "src/lib/project/settle-write.ts": "10375363487ee080",
       "src/lib/research/actions.ts": "7fdf006516ad960d",
       "src/lib/research/ent-store.ts": "7ed9663c02548a76",
       "src/lib/research/stream.ts": "804876c1784816ef",
