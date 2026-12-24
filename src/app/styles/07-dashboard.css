@@ -465,4 +465,4 @@
 .fdots-cell > i.l2 { background-color: var(--brand-line); }
 .fdots-cell > i.l3 { background-color: var(--brand); }
 .fdots-cell > i.l4 { background-color: var(--brand-deep); }
-@container (min-width: 640px) { .fdots-grid { grid-template-columns: repeat(28, 16px); width: auto; } }
+@container not (max-width: 639px) { .fdots-grid { grid-template-columns: repeat(28, 16px); width: auto; } }

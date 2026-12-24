@@ -85,7 +85,9 @@ const 假麦 = (抛: boolean) => {
     start() {
       if (抛) throw new Error("开不起来");
       this.state = "recording";
-      this.钟 = window.setInterval(() => this.ondataavailable?.({ data: new Blob([new Uint8Array(3000)]) }), 300);
+      // __单片：定时片只交一片。传片被拒的用例要数停下时留了哪几片，一直按 300 毫秒出片的话，机器忙时「被拒 → 停」之间会多出一片
+      const 定时 = (window as unknown as { __单片?: boolean }).__单片 ? window.setTimeout : window.setInterval;
+      this.钟 = 定时(() => this.ondataavailable?.({ data: new Blob([new Uint8Array(3000)]) }), 300);
     }
     stop() { clearInterval(this.钟); this.state = "inactive"; this.ondataavailable?.({ data: new Blob([new Uint8Array(500)]) }); queueMicrotask(() => this.onstop?.()); }
   };
@@ -226,6 +228,7 @@ it("补段录着时片被拒（本应用 400 / 403）：不用点停就当场停
     const 环 = 新环境({ chunk });
     const page = await 开页(ctx, 环);
     await page.evaluate((r) => (window as unknown as { __渲染面板: (x: unknown) => void }).__渲染面板(r), { ...录("待提交", 1), 能补: true });
+    await page.evaluate(() => Object.assign(window, { __单片: true }));
     await page.getByTestId("ptt-btn").click();
     await page.getByTestId("ptt-tip").waitFor(); // 第一片 300 毫秒就被拒，没点停
     expect(await page.getByTestId("ptt-float").count()).toBe(0);

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { App, Button, Dropdown, Input, Modal, Tooltip } from "antd";
-import { MoreOutlined, StarOutlined } from "@ant-design/icons";
+import { MoreOutlined, TagOutlined } from "@ant-design/icons";
 import { useQuickChips } from "@/lib/user-pref-client";
 import { 能用的, 看胶囊, 跳过话, 胶囊最多, 胶囊名最长, 胶囊键名, type 筛组, type 胶囊, type 胶囊页, type 认表 } from "@/lib/quick-chips";
 import { 真回车 } from "@/lib/enter-key";
@@ -69,7 +69,7 @@ export function SaveChip({ 页, 筛, 认, 默认 = {} }: 胶囊料) {
   return (
     <>
       <Tooltip title="把现在的筛选存成常用">
-        <Button icon={<StarOutlined />} aria-label="存为常用" className={`qc-save list-reset${能存 ? "" : " is-off"}`} aria-hidden={!能存} tabIndex={能存 ? 0 : -1} onClick={开存}>
+        <Button icon={<TagOutlined />} aria-label="存为常用" className={`qc-save list-reset${能存 ? "" : " is-off"}`} aria-hidden={!能存} tabIndex={能存 ? 0 : -1} onClick={开存}>
           <span className="qc-save-t">存为常用</span>
         </Button>
       </Tooltip>

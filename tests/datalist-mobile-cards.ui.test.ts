@@ -106,6 +106,6 @@ it("1280 宽：不画卡片，表格照旧", async () => {
 it("客户卡胶囊指向「当前节点」列（projectNode），且该列真存在；没这列才退回客户状态 / 跟进状态", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync(path.resolve("src/app/(app)/customers/CustomersView.tsx"), "utf8");
-  expect(src).toMatch(/手机卡=\{\{[^}]*节点: 项目概况 \? "projectNode" : 企业 \? "custStatus" : "followStatus"/);
+  expect(src).toMatch(/手机卡=\{到期手机卡\(只到期, 列表, \{[^}]*节点: 项目概况 \? "projectNode" : 企业 \? "custStatus" : "followStatus"/);
   expect(src).toMatch(/title: "当前节点", key: "projectNode"/);
 });

@@ -27,6 +27,7 @@ import ReasonChips, { 原因成句, 原因缺话, 原因选齐, type 原因设�
 import ReasonWrite, { type 填写设定 } from "@/components/ReasonWrite";
 import { 手填原因缺话, 规整手填原因 } from "@/lib/enterprise/reason-text";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
+import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
 
@@ -214,7 +215,7 @@ export default function ConsequenceDialog({
       )}
       {错 && (
         <div className="csq-err" role="alert">
-          {错}
+          {错}<失效复制钮 话={错} />
         </div>
       )}
     </Modal>

@@ -8,6 +8,7 @@
  *     退回来的节点不自动推，那时才手动推（画像项 11-19 起和项目字段一样会自动推）
  */
 import { 必填项们, 是占位值, type 必填项 } from "./required";
+import { 登录失效话 } from "@/lib/login-expired";
 import { 生效的合同状态, 已备货的备货状态, 默认已签收, 默认运输中, type 状态下拉行 } from "./proj-fields";
 import { 钱格改动, 文字格改动, type 钱格值 } from "./inline-edit";
 import { 订单展示金额 } from "./order-amount";
@@ -432,7 +433,7 @@ export async function 依次保存(项们: readonly 必填项[], 存一项: (k: 
         if (r.自动推到?.length) 果.自动推到.push(...r.自动推到);
       } else 果.失败[k] = r.error ?? 没存上;
     } catch {
-      果.失败[k] = 没存上;
+      果.失败[k] = (await 登录失效话()) ?? 没存上;
     }
   }
   return 果;

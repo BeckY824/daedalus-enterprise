@@ -187,8 +187,11 @@ const 手机页们 = (种子 = 企业版种子()): 手机页[] => [
     名: "手机-导航菜单", 址: "/dashboard",
     点开: async (page) => {
       await page.getByRole("button", { name: "打开导航菜单" }).click();
-      await expect(page.locator(`${开着的下拉} .ant-dropdown-menu`)).toBeVisible();
-      return 开着的下拉;
+      // 主菜单改成左侧整屏高的抽屉（T-1095）；等滑进来停稳再量
+      const 抽屉 = page.locator(".m-nav .ant-drawer-content-wrapper");
+      await expect(抽屉.locator(".ant-menu")).toBeVisible();
+      await expect.poll(async () => (await 抽屉.boundingBox())?.x).toBe(0);
+      return ".m-nav .ant-drawer-content-wrapper";
     },
   },
   {

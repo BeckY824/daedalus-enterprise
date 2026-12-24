@@ -76,6 +76,8 @@ it("首页定稿（T-1092）：独立冰雾底卡（不描边，悬停白底柔�
   await expect.poll(() => 卡.count()).toBe(4);
   const 色 = (sel: string, 属: string) => page.evaluate(([s, a]) => { const d = document.createElement("div"); d.style.cssText = `${a === "color" ? "color" : "background"}:var(${s})`; document.body.appendChild(d); const c = a === "color" ? getComputedStyle(d).color : getComputedStyle(d).backgroundColor; d.remove(); return c; }, [sel, 属]);
   // T-1092 首页微调⑥（改掉 12-08 的描边白卡）：不描边、无影、冰雾底圆角独立卡；白底正文上靠底色看得出卡；悬停变白 + 柔影
+  // 静止态：指针先挪到卡列外面（卡宽 320，这里在右下空白处），全套并跑时出现过量到悬停那条影子
+  await page.mouse.move(800, 700);
   const 雾 = await 色("--sc-mist", "background");
   expect(雾).not.toBe(await 色("--shell-card-bg", "background"));
   for (let i = 0; i < 4; i++) {

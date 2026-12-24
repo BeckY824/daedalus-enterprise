@@ -36,7 +36,7 @@ beforeAll(async () => {
     const 画 = (x) => { if (!root) root = createRoot(document.getElementById('root')); flushSync(() => root.render(<ConfigProvider locale={zhCN} button={{ autoInsertSpace: false }}><MotionTheme><div style={{ padding: 24 }}>{x}</div></MotionTheme></ConfigProvider>)); };
     W.__卸 = () => { root?.unmount(); root = null; };
     /** 做：记一笔；按 W.__慢 等一会；按 W.__坏 回失败 */
-    const 记 = (k) => async (...a) => { (W[k] ||= []).push(a); if (W.__慢) await 睡(W.__慢); if (W.__坏) return { ok: false, error: W.__坏 }; };
+    const 记 = (k) => async (...a) => { (W[k] ||= []).push(a); if (W.__慢) await 睡(W.__慢); if (W.__抛) throw new Error('unexpected response'); if (W.__坏) return { ok: false, error: W.__坏 }; };
 
     W.__inline = (p = {}) => { W.__做 = []; 画(<div className="row-end"><InlineConfirm 问={p.问 || '删除这条？'} 是={p.是} 毫秒={p.毫秒} 中性={p.中性} 做={记('__做')}><button type="button">删除计划</button></InlineConfirm></div>); };
     function 受控() { const [开, set开] = useState(false); return <><button type="button" onClick={() => set开(true)}>从菜单删</button><InlineConfirm 问="删了进回收站，30 天内可恢复" 开={开} set开={set开} 做={记('__做')}><span>一整排别的按钮</span></InlineConfirm></>; }
@@ -142,6 +142,22 @@ describe("后果框", () => {
     await 框.waitFor({ state: "hidden" });
     expect((await 取<unknown[]>(page, "__做")).length).toBe(2);
     await page.close();
+  });
+
+  it("登录失效：原因框里写了字（单行框也算）就写明先复制、给复制钮，字还在（T-1113）", async () => {
+    const { page } = await open();
+    try {
+      await page.route("**/api/page-version**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+      await page.evaluate(() => { const w = window as unknown as Record<string, unknown> & { __dialog: () => void }; w.__dialog(); w.__抛 = true; });
+      const 框 = page.getByRole("dialog");
+      await 框.getByRole("radio", { name: "其他" }).click();
+      const 写 = 框.getByRole("textbox", { name: "退回原因：其他的具体内容" });
+      await 写.fill("客户搬走了");
+      await 框.getByRole("button", { name: "退回公海" }).click();
+      await expect.poll(() => 框.getByRole("alert").innerText()).toContain("登录已失效，先复制写好的字，再重新登录");
+      expect(await 框.getByTestId("login-expired-copy").count()).toBe(1);
+      expect(await 写.inputValue()).toBe("客户搬走了");
+    } finally { await page.close(); }
   });
 
   it("须知没勾不让确认", async () => {
