@@ -188,7 +188,7 @@ it("T-0257 转让弹窗打开后（鼠标 / 键盘打开）：焦点留在弹窗
   for (const w of [1440, 390]) for (const 键盘 of [false, true]) {
     const { page, errors } = await 开(转让包, w);
     try {
-      if (键盘) { await page.keyboard.press("Tab"); await page.keyboard.press("Enter"); } else await page.locator("#go").click();
+      if (键盘) { await page.locator("#go").waitFor(); await page.keyboard.press("Tab"); await page.waitForFunction(() => document.activeElement?.id === "go"); await page.keyboard.press("Enter"); } else await page.locator("#go").click();
       await page.locator(".ant-modal").waitFor();
       await page.waitForTimeout(300);
       const r = await page.evaluate(() => {

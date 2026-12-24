@@ -85,6 +85,7 @@ it("关掉再点一次：前一次晚到的名单不盖掉这一次的", async (
     await 放(1, ["u3"]);
     await 放(0, ["u4"]);
     await page.locator(".ant-modal .ant-select").click();
+    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").first().waitFor(); // 下拉展开要时间，等选项出来再读
     expect((await page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).map((x) => x.trim())).toEqual(["丙内贸"]);
   } finally { await page.close(); }
 });
