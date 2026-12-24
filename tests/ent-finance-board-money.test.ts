@@ -177,3 +177,15 @@ describe("边角", () => {
     expect(是老单({ 启用时间: null, 首次签约: d(9), 首次进订单: null })).toBe(true);
   });
 });
+
+const c = (元数: number, 币种 = "CNY") => ({ 币种, 分: 分(元数) });
+const 拆两份 = (x: Partial<Parameters<typeof 拆老单>[0]> & Pick<Parameters<typeof 拆老单>[0], "应收">) => {
+  const r = 拆老单({ 变更们: [c(20)], 到账们: [], 退款们: [], 已取消: false, ...x });
+  return [r.启用后.应收, r.历史未核.应收];
+};
+
+describe("审后修", () => {
+  it("老单 100 加 20，取消留下 3：归历史未核，启用后 0", () => {
+    expect(拆两份({ 应收: [c(3)], 已取消: true })).toEqual([[c(0)], [c(3)]]);
+  });
+});
