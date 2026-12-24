@@ -58,7 +58,8 @@ const 项们: readonly 项[] = [
   { 键: "receive_calendar", 锚: "org.switch.receive_calendar", 渲: (p) => <Switch data-set-id="org.switch.receive_calendar" {...p} />, testid: "feat-switch-receive-calendar", 动作: (v) => 设粘贴开关("receive_calendar", v) },
 ];
 
-export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
+export type 功能开关键 = 开关键;
+export default function FeatureSwitchesCard({ ctx, 只: 只摆 }: { ctx: OrgCtx; 只?: readonly 开关键[] }) {
   const { value, 能改, 忙, 占, 刷新, 问后果, 就地, 只看 } = ctx;
   const 值 = value.功能开关 as Partial<Record<开关键, boolean>> | null | undefined;
   // 刚拨的先按拨的显示；「基于」是拨时页面上的值，页面数据一变就听页面的（同 OrgRules）
@@ -102,9 +103,9 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
   };
   return (
     <Card title="功能开关" extra={只看} data-testid="org-feature-switches">
-      <p className="muted">下面几个功能各有一个开关，单独拨，不属于上面的「组织规则」。打开前会先说清后果。</p>
+      <p className="muted">每个功能单独拨，打开前会先说清后果。</p>
       <div className="org-rules">
-        {项们.map((p) => {
+        {项们.filter((p) => !只摆 || 只摆.includes(p.键)).map((p) => {
           const s = 开关of[p.键];
           // 子开关：父关着只拦「打开」，开着的照样能关
           // 父开关：lead_assign 看组织规则「线索分配」；粘贴直写（自动填入 / 自动推进的父）看它实际生效的值（含刚拨的）

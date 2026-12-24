@@ -14,28 +14,35 @@ export const 组们: readonly 组[] = [
   { key: "data", 名: "数据与记录", 说明: "导入导出、台账、回收站、日志" },
 ];
 
-/** 现有各段（渲染单元）落在哪一组、在新结构里叫什么（项落点没覆盖到的项用它） */
+/** 各段（渲染单元）落在哪一组、叫什么名；书写顺序就是组内段序（整合方案-1207c §1.1） */
 export const 段新位置: Record<string, { 组: string; 新段: string }> = {
   profile: { 组: "me", 新段: "个人资料" },
   password: { 组: "me", 新段: "登录与密码" },
-  keymap: { 组: "me", 新段: "外观与快捷键" },
   appearance: { 组: "me", 新段: "外观与快捷键" },
   perm: { 组: "me", 新段: "我能做什么" },
-  rules: { 组: "me", 新段: "我能做什么" },
   license: { 组: "me", 新段: "授权信息" },
   members: { 组: "people", 新段: "成员与部门" },
-  org: { 组: "people", 新段: "成员与部门" },
+  visibility: { 组: "people", 新段: "谁能看什么" },
+  editwho: { 组: "people", 新段: "谁能改设置" },
+  duties: { 组: "people", 新段: "特殊职责" },
+  feishu: { 组: "people", 新段: "飞书通讯录与推送" },
   scene: { 组: "people", 新段: "场景包" },
   health: { 组: "people", 新段: "系统自检" },
+  // 线索分配一段三种摆法：系统管理员 lead、销售管理 quota、市场管理 assign（各自只摆自己能改的）
+  lead: { 组: "lead", 新段: "线索分配" },
   quota: { 组: "lead", 新段: "线索分配" },
   assign: { 组: "lead", 新段: "线索分配" },
   project: { 组: "project", 新段: "阶段与推进" },
-  rates: { 组: "project", 新段: "提成比例" },
+  comm: { 组: "project", 新段: "沟通质量" },
+  blockers: { 组: "project", 新段: "卡点与阻碍" },
   recycle: { 组: "project", 新段: "公海与回收" },
+  // 提成：系统管理员 commission（三套比例 + 按人 + 结算开关），财务 rates（只有按人那一张）
+  commission: { 组: "project", 新段: "提成" },
+  rates: { 组: "project", 新段: "提成" },
   business: { 组: "biz", 新段: "业务基础" },
+  dicts: { 组: "biz", 新段: "下拉选项" },
   ai: { 组: "biz", 新段: "AI 与录音点评" },
   imports: { 组: "data", 新段: "导入" },
-  enterprise: { 组: "data", 新段: "导入" },
   exports: { 组: "data", 新段: "导出记录" },
   merges: { 组: "data", 新段: "合并台账" },
   "attach-usage": { 组: "data", 新段: "附件占比" },
@@ -45,133 +52,93 @@ export const 段新位置: Record<string, { 组: string; 新段: string }> = {
   blocks: { 组: "data", 新段: "必填拦截记录" },
 };
 
+/**
+ * 旧段 key → 新段 key（旧链接永久保留，终审 B1 / B2）。本身份看得到原 key 时（财务的 rates、销售管理的 quota）不换。
+ * keymap、rules、enterprise 已并进别的段：注册表里这几项仍记原 key（谁搜得到不变），跳转时按这里换
+ */
+export const 段别名: Record<string, string> = {
+  keymap: "appearance", rules: "perm", enterprise: "imports", org: "members", quota: "lead", assign: "lead", rates: "commission",
+};
+
+/** 这个身份看得到的段里，key（新旧都认）实际落在哪一段；没有 = null */
+export function 实段(key: string, 在场段: readonly string[]): string | null {
+  if (在场段.includes(key)) return key;
+  // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边只有「线索分配」（assign）
+  if (key === "quota" && 在场段.includes("assign")) return "assign";
+  const 新 = 段别名[key];
+  return 新 && 在场段.includes(新) ? 新 : null;
+}
+
 export const 组名of = (组key: string) => 组们.find((g) => g.key === 组key)?.名 ?? 组key;
 
 /**
- * 按设置项 id 前缀改写落点（单 2 拆段，方案第 6 节）：先按「最长前缀」找，没有就用所在段的落点。
- * 前缀后面不能紧跟字母（org.dept 命中 org.dept.name、org.act.orgtab3，不命中 org.deptx）。
- * 搬家后每个段文件（S/seg/*.tsx）对应这里的一个新段名。
+ * 组织架构 / 项目模式 / 业务配置 / 客户回收这几个老大段拆开以后，每一项归到哪个新段：按设置项 id 前缀（最长优先）。
+ * 只对 原段 是这几个的项生效；改了段里摆什么，这里跟着改（页面和搜索用同一份段 key）
  */
-const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
-  // 组织规则卡（开关们）：线索分配、市场复核、超时自动转、主动放弃都落线索分配；不设配额、历史起算同
-  ["org.rule", { 组: "lead", 新段: "线索分配" }],
-  ["org.history_from", { 组: "lead", 新段: "线索分配" }],
-  ["org.act.historyfromrow", { 组: "lead", 新段: "线索分配" }],
-  // 「数据统计」卡实际在 OrgTab（成员与部门），不在线索分配段：落点照实际所在（常-5 r3，搜「数据统计」跳不到）
-  ["org.stats_start", { 组: "people", 新段: "成员与部门" }],
-  ["org.act.statsstartrow", { 组: "people", 新段: "成员与部门" }],
-  ["org.line_dept", { 组: "lead", 新段: "线索分配" }],
-  ["org.act.linedeptcard", { 组: "lead", 新段: "线索分配" }],
-  ["org.orphan_reviewer", { 组: "lead", 新段: "线索分配" }],
-  // 功能开关（FeatureSwitches）：市场判定、扫库检测、重复咨询沉睡分配落线索分配；待认领提醒落公海与回收
-  ["org.switch.market_judge", { 组: "lead", 新段: "线索分配" }],
-  ["org.switch.scan_detect", { 组: "lead", 新段: "线索分配" }],
-  ["org.switch.repeat_sleep", { 组: "lead", 新段: "线索分配" }],
-  ["org.switch.pending_claim", { 组: "project", 新段: "公海与回收" }],
-  ["org.switch.coach_scope", { 组: "people", 新段: "成员与部门" }],
-  ["org.coach_scope.list", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.create_roles", { 组: "lead", 新段: "线索分配" }],
-  ["org.switch.pool_by_line", { 组: "project", 新段: "公海与回收" }],
-  // 首页粘贴聊天 4 项 + 飞书消息直写总入口（E-1084，12-08；功能开关里的第 5–9 个）：卡实际在 OrgTab（成员与部门），落点照实际所在
-  ["org.switch.paste", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.feishu_inbound", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.feishu_notice_card", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.script_library", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.recording_star", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.finance_mgmt", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.multi_contract", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.invoice_ocr", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.payment_fx", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.settle_pick", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.settle_base_off", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.attach_usage", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.onboarding_guide", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.dedup_trace_card", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.stop_clock", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.receive_calendar", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.auto_assign", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.bulk_transfer", { 组: "people", 新段: "成员与部门" }],
-  ["org.switch.lead_quota", { 组: "people", 新段: "成员与部门" }],
-  ["org.sync", { 组: "people", 新段: "飞书通讯录与推送" }],
-  ["org.feishu_push", { 组: "people", 新段: "飞书通讯录与推送" }],
-  ["org.act.orgsynccard", { 组: "people", 新段: "飞书通讯录与推送" }],
-  ["org.act.feishuconnectcard", { 组: "people", 新段: "飞书通讯录与推送" }],
-  ["org.field_perm", { 组: "people", 新段: "谁能看什么" }],
-  ["org.list_cols", { 组: "people", 新段: "谁能看什么" }],
-  ["org.act.orgtab1", { 组: "people", 新段: "谁能看什么" }],
-  ["org.act.orgtab2", { 组: "people", 新段: "谁能看什么" }],
-  ["org.settings_who", { 组: "people", 新段: "谁能改设置" }],
-  ["org.trash_helpers", { 组: "people", 新段: "特殊职责" }],
-  ["org.invoice_markers", { 组: "people", 新段: "特殊职责" }],
-  ["org.dept", { 组: "people", 新段: "成员与部门" }],
-  ["org.member", { 组: "people", 新段: "成员与部门" }],
-  ["org.act.orgtab", { 组: "people", 新段: "成员与部门" }],
-  ["dict", { 组: "biz", 新段: "字段选项" }],
-  ["project.roles", { 组: "biz", 新段: "下拉选项" }],
-  ["project.exc_types", { 组: "biz", 新段: "下拉选项" }],
-  ["project.dict", { 组: "biz", 新段: "字段选项" }],
-  ["project.assign_use", { 组: "lead", 新段: "线索分配" }],
-  ["project.limit", { 组: "project", 新段: "公海与回收" }],
-  ["project.timeout", { 组: "project", 新段: "公海与回收" }],
-  ["project.multi_pool", { 组: "project", 新段: "公海与回收" }],
-  ["project.advance", { 组: "project", 新段: "阶段与推进" }],
-  ["project.block_export", { 组: "project", 新段: "阶段与推进" }],
-  ["project.stage", { 组: "project", 新段: "阶段与推进" }],
-  ["project.act.reverttrial", { 组: "project", 新段: "阶段与推进" }],
-  ["project.block_type", { 组: "project", 新段: "卡点与阻碍" }],
-  ["project.block_impact", { 组: "project", 新段: "卡点与阻碍" }],
-  ["project.block_roles", { 组: "project", 新段: "卡点与阻碍" }],
-  ["project.reason", { 组: "project", 新段: "卡点与阻碍" }],
-  ["project.commission", { 组: "project", 新段: "提成" }],
-  ["business.grades", { 组: "biz", 新段: "下拉选项" }],
-  ["business.sources", { 组: "biz", 新段: "下拉选项" }],
-  ["business.industries", { 组: "biz", 新段: "下拉选项" }],
-  ["business.holiday", { 组: "lead", 新段: "线索分配" }],
-  ["business.star_confirmers", { 组: "biz", 新段: "AI 与录音点评" }],
-  ["business.coach_desk", { 组: "biz", 新段: "AI 与录音点评" }],
-  ["business.skill_score", { 组: "biz", 新段: "AI 与录音点评" }],
-  ["business.skill_score_weights", { 组: "biz", 新段: "AI 与录音点评" }],
-  ["business.skill_score_person", { 组: "biz", 新段: "AI 与录音点评" }],
-  ["business.skill_score_parties", { 组: "biz", 新段: "AI 与录音点评" }],
-  ["quota", { 组: "lead", 新段: "线索分配" }],
-  ["assign", { 组: "lead", 新段: "线索分配" }],
+const 拆开的原段: readonly string[] = ["org", "project", "business", "recycle"];
+const 分到 = (段: string, ...前缀: string[]) => 前缀.map((p) => [p, 段] as const);
+const 项归段: ReadonlyArray<readonly [string, string]> = [
+  ...分到("lead", "org.rule", "org.history_from", "org.act.historyfromrow", "org.line_dept", "org.act.linedeptcard", "org.orphan_reviewer",
+    "org.switch.market_judge", "org.switch.scan_detect", "org.switch.repeat_sleep", "org.switch.create_roles", "org.switch.dedup_trace_card",
+    "org.switch.auto_assign", "org.switch.lead_quota", "org.switch.stop_clock", "org.switch.receive_calendar", "business.holiday", "business.act.holidaycard"),
+  ...分到("visibility", "org.rule.org_scope", "org.rule.field_perm", "org.rule.share_confirm", "org.switch.coach_scope", "org.coach_scope", "org.field_perm", "org.list_cols", "org.act.orgtab2"),
+  ...分到("members", "org.dept", "org.member", "org.act.orgtab3", "org.act.orgtab4", "org.act.orgtab5", "org.act.orgtab6"),
+  ...分到("comm", "org.rule.block_meaningless", "org.rule.wa_need_phone", "recycle.label", "recycle.act.recycletab3"),
+  ...分到("editwho", "org.settings_who"),
+  ...分到("duties", "org.trash_helpers", "org.invoice_markers"),
+  ...分到("feishu", "org.sync", "org.feishu_push", "org.act.orgsynccard", "org.act.feishuconnectcard", "org.switch.feishu_inbound", "org.switch.feishu_notice_card"),
+  ...分到("ai", "org.switch.paste", "org.switch.script_library", "org.switch.recording_star", "business.star_confirmers", "business.coach_desk", "business.skill_score", "business.act.skillscorecard"),
+  ...分到("recycle", "org.switch.pending_claim", "org.switch.pool_by_line", "project.limit", "project.timeout", "project.multi_pool"),
+  ...分到("commission", "project.act.projectsettingstab14", "org.switch.finance_mgmt", "org.switch.invoice_ocr", "org.switch.payment_fx", "org.switch.settle_pick", "org.switch.settle_base_off", "project.commission"),
+  ...分到("members", "org.switch.bulk_transfer", "org.switch.attach_usage", "org.switch.onboarding_guide", "org.stats_start", "org.act.statsstartrow"),
+  ...分到("project", "org.switch.multi_contract"),
+  ...分到("dicts", "dict", "project.roles", "project.exc_types", "project.dict", "project.dict_new", "project.dict_rename", "project.dict_tabs", "project.assign_use", "project.act.projectsettingstab1", "project.act.projectsettingstab5", "project.act.projectsettingstab6"),
+  ...分到("blockers", "project.block_type", "project.block_impact", "project.block_roles", "project.reason",
+    "project.act.projectsettingstab9", "project.act.projectsettingstab10", "project.act.projectsettingstab11", "project.act.projectsettingstab12", "project.act.projectsettingstab13"),
 ];
 
 function 前缀中(id: string, 前缀: string) {
   if (!id.startsWith(前缀)) return false;
   const 下 = id[前缀.length];
+  // 前缀后面不能紧跟字母（org.dept 命中 org.dept.name、不命中 org.deptx；act 按钮项前缀后跟的是序号）
   return 下 === undefined || !/[a-z\u4e00-\u9fff]/i.test(下);
 }
 
-/** 一项的落点：先按 id 前缀（最长优先），没有就用所在段的落点 */
-export function 项落点(段: string, id?: string): { 组: string; 新段: string } | undefined {
-  if (id) {
-    let best: { 组: string; 新段: string } | undefined;
-    let 长 = -1;
-    for (const [前缀, 点] of 项新位置) if (前缀.length > 长 && 前缀中(id, 前缀)) { best = 点; 长 = 前缀.length; }
-    if (best) return best;
-  }
-  return 段新位置[段];
+/** 同一个按钮 id 挂在几张卡上、这几张卡又分在不同段：第一个是主段，其余是 也在段 */
+export const 跨段按钮: Readonly<Record<string, readonly string[]>> = {
+  "org.act.orgtab1": ["duties", "visibility", "editwho", "lead"],
+  "project.act.projectsettingstab2": ["dicts", "recycle", "blockers"],
+  "project.act.projectsettingstab3": ["dicts", "blockers"],
+  "project.act.projectsettingstab4": ["dicts", "blockers"],
+  "project.act.projectsettingstab14": ["commission", "rates"],
+};
+
+/** 注册表一项现在归哪一段 */
+export function 项段(原段: string, id: string): string {
+  if (!拆开的原段.includes(原段)) return 原段;
+  let best = 原段;
+  let 长 = -1;
+  for (const [前缀, 段] of 项归段) if (前缀.length > 长 && 前缀中(id, 前缀)) { best = 段; 长 = 前缀.length; }
+  return best;
 }
 
-/** 注册表「新位置」：组 › 新段（给了 id 就按 id 前缀逐项映射） */
-export function 新位置of(段: string, id?: string): string | undefined {
-  const p = 项落点(段, id);
+/** 注册表「新位置」：组 › 段名（原段 keymap、rules、enterprise 按并进去的段说） */
+export function 新位置of(段: string): string | undefined {
+  const p = 段新位置[段] ?? 段新位置[段别名[段] ?? ""];
   return p ? `${组名of(p.组)} › ${p.新段}` : undefined;
 }
 
 /**
  * 旧 / 新 ?tab= 值 → 落点（组 + 要滚到的段）。
  * 认三种：旧段 key（永久保留）、新组 key、都不认或没权限（不在场）→ null，由调用方落到第一个可见组的第一段。
- * 旧 key「switches」（开关总览，12-07 已并入「只看开关」筛选）：只有能看开关的身份（系统管理员，传 可看开关）落到「成员与部门」组并带 只开关；其他身份照旧 null。
+ * 旧 key「switches」（开关总览，12-07 已并入「只看开关」筛选）：只有能看开关的身份（系统管理员，传 可看开关）落到「线索分配」组并带 只开关；其他身份照旧 null。
  * 在场段 = 这个身份看得到的段 key。
  */
 export function 落点(tab: string | null | undefined, 在场段: readonly string[], 可看开关 = false): { 组: string; 段: string | null; 只开关?: true } | null {
   if (!tab) return null;
-  if (tab === "switches") return 可看开关 && 在场段.some((k) => 段新位置[k]?.组 === "people") ? { 组: "people", 段: null, 只开关: true } : null;
-  // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边没有「线索配额」段、只有「线索分配」（assign），落到那里
-  if (tab === "quota" && !在场段.includes("quota") && 在场段.includes("assign")) return { 组: 段新位置.assign?.组 ?? "lead", 段: "assign" };
-  if (在场段.includes(tab)) return { 组: 段新位置[tab]?.组 ?? "me", 段: tab };
+  if (tab === "switches") return 可看开关 && 在场段.includes("lead") ? { 组: "lead", 段: null, 只开关: true } : null;
+  const 段 = 实段(tab, 在场段);
+  if (段) return { 组: 段新位置[段]?.组 ?? "me", 段 };
   if (组们.some((g) => g.key === tab)) {
     const 首 = 在场段.find((k) => 段新位置[k]?.组 === tab);
     return 首 ? { 组: tab, 段: null } : null;
@@ -180,4 +147,4 @@ export function 落点(tab: string | null | undefined, 在场段: readonly strin
 }
 
 /** 每个旧 key 的落点，给用例逐条断言（含不在场时的落点） */
-export const 旧深链们: readonly string[] = Object.keys(段新位置);
+export const 旧深链们: readonly string[] = [...new Set([...Object.keys(段新位置), ...Object.keys(段别名)])];

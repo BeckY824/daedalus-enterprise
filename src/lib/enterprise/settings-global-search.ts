@@ -10,12 +10,12 @@
  */
 import { 搜设置 } from "./settings-registry";
 import type { 设置范围 } from "./settings-scope";
-import { 组们, 段新位置 } from "./settings-groups";
+import { 组们, 段别名, 段新位置 } from "./settings-groups";
 
 /** 设置页目录里各栏的先后（SettingsView 目录顺序） */
-const 目录序 = ["profile", "members", "keymap", "appearance", "password", "ai", "business", "org", "project", "perm", "rules", "audit"];
+const 目录序 = ["profile", "password", "keymap", "appearance", "perm", "rules", "members", "visibility", "editwho", "duties", "feishu", "lead", "project", "comm", "blockers", "recycle", "commission", "business", "dicts", "ai", "audit"];
 const 栏序 = (段: string) => {
-  const 组 = 组们.findIndex((g) => g.key === 段新位置[段]?.组);
+  const 组 = 组们.findIndex((g) => g.key === (段新位置[段] ?? 段新位置[段别名[段] ?? ""])?.组);
   const 目 = 目录序.indexOf(段);
   return (组 < 0 ? 99 : 组) * 100 + (目 < 0 ? 99 : 目);
 };
@@ -25,10 +25,11 @@ const 档次: Record<string, number> = { 名: 0, 别名: 1, 说明: 2 };
 export type 设置命中 = { id: string; name: string; 附注: string | null; 去: string };
 
 export function 设置可进栏(范围: Pick<设置范围, "可看" | "只个人">, 项目模式: boolean): string[] {
+  // keymap、rules 是并进别段的旧 key：这里照列，注册表里这几项仍记原 key
   const 个人 = ["profile", "password", "keymap", "appearance", "perm"];
   if (范围.只个人) return [...个人, "rules"];
   if (!范围.可看) return 个人;
-  return [...个人, "members", "ai", "business", "org", "audit", ...(项目模式 ? ["project"] : [])];
+  return [...个人, "members", "visibility", "editwho", "duties", "feishu", "lead", "comm", "commission", "business", "dicts", "ai", "audit", ...(项目模式 ? ["project", "blockers", "recycle"] : [])];
 }
 
 /** 每组最多几条（同客户 / 项目 / 联系人三组） */

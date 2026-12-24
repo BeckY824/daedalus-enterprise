@@ -25,6 +25,13 @@
 .set-sec:first-of-type { padding-top: 0; }
 .set-sec + .set-sec { border-top: 0; }
 .set-sec-h { margin: 0; font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+/* 段里的小标题（导入段的两块）；组织架构拆到各段后，一段里的几张卡之间留缝 */
+.set-sub-h { margin: var(--s4, 16px) 0 var(--s2, 8px); font-size: var(--fs-body); font-weight: 600; color: var(--ink); }
+.org-tab { display: grid; gap: var(--s4, 16px); grid-template-columns: minmax(0, 1fr); }
+.org-tab:not(:has(> *)) { display: none; }
+.set-sec .org-tab + *, .set-sec * + .org-tab { margin-top: var(--s4, 16px); }
+.tri-words-block + .tri-words-block { border-top: 1px solid var(--line); margin-top: var(--s4, 16px); padding-top: var(--s4, 16px); }
+.tri-words-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2, 8px); }
 .set-sec-sub { margin: 2px 0 var(--s3, 12px); font-size: var(--fs-note); color: var(--text-muted); }
 .set-sec-ph { display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: var(--fs-note); }
 .org-dept-group + .org-dept-group { margin-top: var(--s3, 12px); }

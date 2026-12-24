@@ -38,7 +38,7 @@ export default function FeishuPushSwitch({ 凭据齐了 }: { 凭据齐了?: bool
   // 上面的凭据刚保存时用卡片传来的，不用等这里重读（D9-1：凭据没填时开关灰着）
   const 缺凭据 = !(凭据齐了 ?? 概况.配了应用);
   const 打不开 = !概况.开 && 缺凭据;
-  const 缺 = [缺凭据 && "还没填 App ID / Secret", !概况.配了地址 && "服务器没配 ENT_PUBLIC_URL，消息里不带链接"].filter(Boolean);
+  const 缺 = [缺凭据 && "还没填 App ID / Secret", !概况.配了地址 && "系统网址还没配好，消息里不带链接，请联系我们"].filter(Boolean);
 
   return (
     <div style={{ marginTop: 12, display: "grid", gap: 4 }}>
