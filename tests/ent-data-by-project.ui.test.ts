@@ -79,6 +79,9 @@ it("现在：项目的卡片、节点图、按负责人表，外币另说一句"
   expect(t).toContain("项目现状与复盘");
   for (const s of ["新线索", "商机", "订单", "异常状态", "各进程的项目", "按负责人", "公海里还有 2 个", "全周期漏斗", "含 1 单外币未换汇"]) expect(t).toContain(s);
   expect(t).toContain("交付结清 5");
+  // T-1034：混币种的单本位币那份已算进来，整句只说外币部分没算
+  await page.getByTestId("excluded-history-note").hover();
+  await page.getByText("有 1 个进行中的项目带 CNY 以外的外币，外币部分没算进来（不换汇）").waitFor();
   // 结局分布线索流失拆出项目合并、重复线索（P-界面-66）：线索流失写减掉两样剩下的
   expect(t).toContain("线索流失 1 · 项目合并 1 · 重复线索 0 · ");
   expect(await page.locator("canvas").count()).toBeGreaterThan(0);
@@ -94,7 +97,7 @@ it("本月：新建 / 转商机 / 成功交付 / 没成，走势图，按负责�
   // 企业版 10-31 成功交付改叫交付结清
   expect(t).not.toContain("成功交付");
   for (const s of ["新建项目", "转商机", "交付结清", "没成", "项目走势", "全周期漏斗", "按负责人", "线索流失 1 · 商机丢单 1"]) expect(t).toContain(s);
-  expect(t).not.toContain("不是 CNY");
+  expect(t).not.toContain("外币");
   // 走势图 + 线索瀑布（P15）
   expect(await page.locator("canvas").count()).toBe(2);
   expect(errors).toEqual([]); await page.close();

@@ -18,8 +18,9 @@ import { 企业版只用项目 } from "./enterprise/project-only";
 import { 项目算哪个渠道 } from "./enterprise/channel-stats";
 import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
-import { 合计金额, 合计金额列of, 待核算数, type 带金额的项目 } from "@/lib/project/order-amount";
+import { 合计金额, 合计金额列of, 计入别币, 待核算数, type 带别币金额, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
+import { 换合同合计 } from "@/lib/project/contracts-db";
 import { beijingDay } from "@/lib/business-clock";
 import { 订单落段, 还在订单, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
 import { 统计起算条件, 统计起算客户条件, 统计起算沟通条件 } from "./enterprise/stats-start";
@@ -27,7 +28,7 @@ import { 统计起算条件, 统计起算客户条件, 统计起算沟通条件 
 /** 签约单数 / 金额的组成明细（E-1302/E-1303）：企业版按项目取数时顺手填，给「这个数怎么来的」用 */
 export type 签约组成笔 = {
   projectId: string; 项目名: string; customerId: string; ownerId: string; pooledAt: Date | null;
-  进订单日: string; /** 填了签约日期 = 它（北京日），没填 = null（那时「进订单日」就是第一次进订单那天） */ 签约日期: string | null; /** 不给钱的（只因创建人看得到）为 null */ 金额: number | null; 币种: string | null;
+  进订单日: string; /** 填了签约日期 = 它（北京日），没填 = null（那时「进订单日」就是第一次进订单那天） */ 签约日期: string | null; /** 不给钱的（只因创建人看得到）为 null */ 金额: number | null; 币种: string | null; /** 多份合同里别的币种（金额 / 币种 是主币种那份）；没有不给 */ 别币?: { 币种: string; 数: number }[];
   预计成交: string | null; 签订日期: string | null; /** 金额待核（T-0955）：只有金额指标、给钱的才标 */ 待核?: true;
 };
 export type 签约组成 = {
@@ -256,8 +257,12 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   const 单们 = 全单们.filter((l) => !(spec.metric === "contract_amount" && (金额遮们?.has(l.project.id) || l.project.result === "异常状态")));
   const 名 = await 名们(单们.map((l) => l.project.ownerId));
   const 金额 = spec.metric === "contract_amount";
-  const 钱of = (p: (typeof 单们)[number]["project"]) => (开 ? 合计金额(p as unknown as 带金额的项目, true) : { 数: p.amount, 币种: p.currency });
-  const 多币 = 金额 && new Set(单们.map((l) => 钱of(l.project).币种)).size > 1;
+  // T-1034：多合同开着，合同金额取生效合同的合计（一句，不逐行），别的币种各进各的；关着原样、不查库
+  const 换过 = new Map(金额 && 开 ? (await 换合同合计(单们.map((l) => l.project as unknown as 带金额的项目 & { id: string }))).map((p) => [p.id, p as 带别币金额] as const) : []);
+  const 钱行of = (p: (typeof 单们)[number]["project"]) => 换过.get(p.id) ?? (p as unknown as 带别币金额);
+  const 钱of = (p: (typeof 单们)[number]["project"]) => (开 ? 合计金额(钱行of(p), true) : { 数: p.amount, 币种: p.currency });
+  const 别币of = (p: (typeof 单们)[number]["project"]) => (开 ? 计入别币(钱行of(p), true) : []);
+  const 多币 = 金额 && new Set(单们.flatMap((l) => [钱of(l.project), ...别币of(l.project)].map((x) => x.币种))).size > 1;
   if (组成) {
     组成.按项目 = true;
     组成.金额口径 = 开 ? "结算优先" : "预计成交金额";
@@ -270,7 +275,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
       const 钱 = 给钱 ? 钱of(p) : null;
       return {
         projectId: p.id, 项目名: p.name, customerId: p.customerId, ownerId: p.ownerId, pooledAt: p.pooledAt,
-        进订单日: dayjs(l.at).format("YYYY-MM-DD"), 签约日期: p.signDate ? beijingDay(p.signDate) : null, 金额: 钱 ? 钱.数 : null, 币种: 钱 ? 钱.币种 : null,
+        进订单日: dayjs(l.at).format("YYYY-MM-DD"), 签约日期: p.signDate ? beijingDay(p.signDate) : null, 金额: 钱 ? 钱.数 : null, 币种: 钱 ? 钱.币种 : null, ...(给钱 && 别币of(p).length ? { 别币: 别币of(p) } : {}),
         预计成交: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 签订日期: 备注签订日期(p.remark), ...(给钱 && 待核算数(p as unknown as 带金额的项目 & { amountPending?: boolean }, 开) ? { 待核: true as const } : {}),
       };
     });
@@ -278,12 +283,10 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
     组成.没填签约日期 = 组成.笔们.filter((x) => !x.签约日期).length;
   }
   return sumRows(
-    单们.map((l) => {
+    单们.flatMap((l) => {
       const k = keyOf(spec.groupBy, l.at, 维度(l.project, 名));
-      if (!金额) return { ...k, value: 1 };
-      const 钱 = 钱of(l.project);
-      const 币 = 钱.币种;
-      return { key: `${k.key}|${币}`, label: 多币 ? `${k.label}（${币}）` : k.label, value: 钱.数, currency: 币 };
+      if (!金额) return [{ ...k, value: 1 }];
+      return [钱of(l.project), ...别币of(l.project)].map(({ 数, 币种: 币 }) => ({ key: `${k.key}|${币}`, label: 多币 ? `${k.label}（${币}）` : k.label, value: 数, currency: 币 }));
     }),
     { byMonth, withKey: 带键 },
   );

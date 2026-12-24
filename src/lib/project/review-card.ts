@@ -27,7 +27,8 @@ import { 创建人只读看带豁免, 露沟通判, 原负责人回避, 回避�
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
-import { 订单展示金额含来源, 订单金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
+import { 计入别币, 订单展示金额含来源, 订单金额列of, type 带别币金额 } from "@/lib/project/order-amount";
+import { 换合同合计 } from "./contracts-db";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 节点理由显示 } from "@/lib/project/lead-verify-words";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
@@ -123,7 +124,7 @@ export function 脱敏(文: string, 已知值: readonly string[] = []): string {
 type 记录 = { 号: string; id: string; 行: string };
 
 export type 复盘材料 = {
-  项目: { 名: string; 阶段: string; 节点: string; 结局: string | null; 金额: number | null; 金额币种?: string; 金额来源?: string; 下一步: string | null; 立项: string };
+  项目: { 名: string; 阶段: string; 节点: string; 结局: string | null; 金额: number | null; 金额币种?: string; 金额来源?: string; 金额别币?: { 币种: string; 数: number }[]; 下一步: string | null; 立项: string };
   记录们: 记录[];
 };
 
@@ -160,12 +161,13 @@ async function 取已知联系方式(projectId: string, customerId: string, cont
 
 /** 调用方须先通过项目详情权限与 露客户 校验；内部从 FollowUpProject 按项目索引取沟通（避免仅负责项目或跨客户沟通被客户级范围漏掉） */
 /** 开着「财务管理」时，复盘材料里的金额 = 订单展示金额（结算 / 合同 / 预计），并标来源；关着不走这里（仍是项目的预计成交金额） */
-function 展示金额项(p: { amount: number; phase: string; currency?: string } & Partial<带金额的项目>): { 金额: number; 金额币种: string; 金额来源: string } {
-  const 钱 = 订单展示金额含来源({ ...p, phase: p.phase, amount: p.amount, currency: p.currency ?? "" } as 带金额的项目, true);
-  return { 金额: 钱.数, 金额币种: 钱.币种, 金额来源: 钱.来源 };
+function 展示金额项(p: { amount: number; phase: string; currency?: string } & Partial<带别币金额>): { 金额: number; 金额币种: string; 金额来源: string; 金额别币?: { 币种: string; 数: number }[] } {
+  const 钱 = 订单展示金额含来源({ ...p, phase: p.phase, amount: p.amount, currency: p.currency ?? "" } as 带别币金额, true);
+  const 别 = 计入别币({ ...p, currency: p.currency ?? "" } as 带别币金额, true);
+  return { 金额: 钱.数, 金额币种: 钱.币种, 金额来源: 钱.来源, ...(别.length ? { 金额别币: 别 } : {}) };
 }
 
-export async function 读复盘材料(projectId: string, 已知值: string[], p: { name: string; phase: string; node: string; result: string | null; amount: number; 创建只读?: boolean; nextStepText: string | null; createdAt: Date } & Partial<带金额的项目>, 看的人?: 谁): Promise<复盘材料> {
+export async function 读复盘材料(projectId: string, 已知值: string[], p: { name: string; phase: string; node: string; result: string | null; amount: number; 创建只读?: boolean; nextStepText: string | null; createdAt: Date } & Partial<带别币金额>, 看的人?: 谁): Promise<复盘材料> {
   // 金额被遮的人（创建人只读 / 公海里的、下级建别人负责的，市场管理、渠道运营）：沟通原文里的钱数先抹掉再送模型；没被遮的不变
   const 洗 = (s: string) => (p.创建只读 ? 抹金额(脱敏(s, 已知值)) : 脱敏(s, 已知值));
   const [最近日志, 全挂行, 最近卡点] = await 看全部(() => Promise.all([
@@ -211,7 +213,7 @@ export function 提示词(m: 复盘材料): string {
     "你是 CRM 里的销售复盘助手。下面是一个项目从立项到现在的全部记录，请写一张复盘卡，帮销售看清这一单怎么走到这里、卡在哪、下次怎么做得更好。",
     "只依据下面的记录，禁止编造；记录里没有的事不要写。联系方式已被抹掉，不要猜、不要补。不要复述沟通记录里出现的任何钱数（报价、定金、合同额等）。",
     ...(p.金额 === null ? ["不要写金额（含报价、合同额、定金等任何钱数）。"] : []),
-    `项目：${p.名}（立项 ${p.立项}）；现在在 ${p.阶段} / ${p.节点}${p.结局 ? `，结局：${p.结局}` : "，进行中"}${p.金额 === null ? "" : `；金额 ${p.金额}${p.金额币种 ? ` ${p.金额币种}` : ""}${p.金额来源 ? `（${p.金额来源}）` : ""}`}${p.下一步 ? `；下一步：${p.下一步}` : ""}`,
+    `项目：${p.名}（立项 ${p.立项}）；现在在 ${p.阶段} / ${p.节点}${p.结局 ? `，结局：${p.结局}` : "，进行中"}${p.金额 === null ? "" : `；金额 ${p.金额}${p.金额币种 ? ` ${p.金额币种}` : ""}${p.金额别币?.length ? `，另有 ${p.金额别币.map((x) => `${x.数} ${x.币种}`).join("、")}` : ""}${p.金额来源 ? `（${p.金额来源}）` : ""}`}${p.下一步 ? `；下一步：${p.下一步}` : ""}`,
     "记录（编号 | 内容），编号 N=节点变更、F=沟通、B=卡点：",
     ...(m.记录们.length ? m.记录们.map((r) => `${r.号} | ${r.行}`) : ["（没有记录）"]),
     "",
@@ -283,7 +285,7 @@ async function 生成(projectId: string, userId: string, 现在?: Date): Promise
     const 已知值 = await 取已知联系方式(项目.id, 项目.customerId, 项目.contactId);
     // E-1266：金额遮（公海里的 / 下级建别人负责的，市场管理、渠道运营）：复盘材料里的金额同创建人只读一样不给
     const 金额遮 = 企业 && 项目金额遮(我, await 权限组织(), { ownerId: 项目.ownerId, creatorId: 项目.creatorId, pooledAt: 项目.pooledAt, 已加入: 带已加入(项目).已加入 });
-    const 材料 = await 读复盘材料(项目.id, 已知值, { ...项目, 创建只读: 创建只读 || 金额遮 }, 会话人);
+    const 材料 = await 读复盘材料(项目.id, 已知值, { ...(await 换合同合计([项目]))[0], 创建只读: 创建只读 || 金额遮 }, 会话人);
     if (!材料.记录们.length) return { ok: false, error: 资料不够话.复盘 };
     // AI 没配置：在占次数之前拒（不扣每日次数、不留在途占位）；连不上网络 / 模型报错是配了之后的失败，请求已发出，照扣一次
     if (!(await llmEnabled())) return { ok: false, error: AI没配置话 };

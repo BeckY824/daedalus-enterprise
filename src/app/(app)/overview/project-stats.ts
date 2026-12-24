@@ -12,7 +12,7 @@ import { 项目漏斗of, type 漏斗格 } from "./funnel";
 import { 不算补建, 不进统计, 历史分析来源, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
 import { 批次条件, 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project/import-batch";
 import { 后售客户片段 } from "@/lib/project/after-sale";
-import { 合计金额, 待核算数, 合计金额列of, 按展示金额分组, 展示外币条件, 带合同行的外币个数, 订单展示金额含来源, 无合同单条件of, 结算金额列, 订单取结算条件, type 带金额的项目 } from "@/lib/project/order-amount";
+import { 合计金额, 本位币份, 待核算数, 合计金额列of, 按展示金额分组, 展示外币条件, 带合同行的外币个数, 订单展示金额含来源, 无合同单条件of, 结算金额列, 订单取结算条件, type 带别币金额 } from "@/lib/project/order-amount";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 结算开着 } from "@/lib/project/settle-switch";
@@ -422,7 +422,7 @@ export type 项目一段 = {
 
 /** 一段里转商机 / 转订单的留痕行（只用到这几列） */
 export type 一段留痕行 = { projectId: string; fromPhase: string | null; at: Date; project: { ownerId: string; result?: string | null } };
-export type 一段结局行 = 带金额的项目 & { id: string; ownerId: string; result: string | null; closedAt: Date | null; amountPending?: boolean };
+export type 一段结局行 = 带别币金额 & { id: string; ownerId: string; result: string | null; closedAt: Date | null; amountPending?: boolean };
 
 /**
  * 项目一段 里内存加总的那一段（纯函数，不查库；P2-L4d-r1 从 项目一段 原样抽出，页面输出不变）。
@@ -464,12 +464,12 @@ export function 加总一段(
     合计[r]++;
     if (r === "成功交付") {
       进桶(p.closedAt!, "成功交付");
-      const 钱 = 合计金额(p);
-      const 算 = 钱.币种 === 本位币 ? 钱.数 : 0;
-      if (钱.币种 !== 本位币 && 钱.数 > 0) 外币++;
+      const 钱 = 本位币份(p, 本位币);
+      const 算 = 钱.数;
+      if (钱.有外币) 外币++;
       合计.交付金额 += 算;
       const x = 行(p.ownerId);
-      if (钱.币种 === 本位币 && 待核算数(p)) { 交付待核++; x.交付金额待核 = (x.交付金额待核 ?? 0) + 1; }
+      if (钱.有本位 && 待核算数(p)) { 交付待核++; x.交付金额待核 = (x.交付金额待核 ?? 0) + 1; }
       x.成功交付++;
       x.交付金额 += 算;
     } else if (r === "线索流失" || r === "丢单") 行(p.ownerId).没成++;
@@ -523,7 +523,7 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
       orderBy: { at: "asc" },
     }).then((rs) => rs.map(按签约日落)).then((rs) => 并入老订单(rs, from, to, 并条件(只看 === undefined ? undefined : 谁, 批, 起算))), // 193：老订单补了签约日期也进转订单
     // 结局按 closedAt 落段：历史分析回填的 closedAt 是当年的时间，不算（不然 2022–25 年各月凭空多出流失、丢单）
-    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批, 起算), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列of(开) } }),
+    prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批, 起算), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列of(开) } }).then((rs) => 换合同合计(rs)), // T-1034：多合同开着取合同合计（一句，不逐行）；关着原样
     // 线索瀑布的后售培育那行（后售行名）：这一段新建的里落在 后售那片 的（线索 · 潜客培育这一格、有没有结局都算，同 项目现在），条件版一句取 id、不按行查
     后售那片().then((后) => prisma.project.findMany({ where: 并条件(新条件, 后), select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
     // 线索瀑布的流失拆项目合并 / 重复线索 / 判无效（P-界面-66，同 项目现在）
@@ -532,7 +532,7 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
   // E-1266：市场管理 / 渠道运营看的人：这一段结了的里公海的、下级建别人负责的，个数照算、交付金额记 0
   const 遮名单 = 看的人 ? await 新增金额遮名单(看的人) : null;
   const 遮们 = 遮名单 ? await 展开金额遮(遮名单, 结原.map((r) => r.id)) : null;
-  const 结 = 遮们 ? 结原.map((r) => (遮们.has(r.id) ? { ...r, ...清订单展示钱 } : r)) : 结原;
+  const 结 = 遮们 ? 结原.map((r) => (遮们.has(r.id) ? { ...r, ...清订单展示钱, 别币: [] } : r)) : 结原;
   const 新 = 只看 === undefined ? 新全 : 新全.filter((p) => !p.pooledAt);
 
   const 桶 = new Map<string, 段桶>(刻度们(from, to, 粒).map((label) => [label, { label, 新建: 0, 转商机: 0, 转订单: 0, 成功交付: 0 }]));

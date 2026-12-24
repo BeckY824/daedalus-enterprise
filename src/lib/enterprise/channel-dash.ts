@@ -73,6 +73,8 @@ export type 看板项目 = {
   result: string | null;
   amount: number;
   currency: string;
+  /** 多合同开着：合同合计里别的币种（主币种在 amount / currency），各进各的成交额；没有不给 */
+  别币?: { 币种: string; 数: number }[];
   /** 金额待核（待核算数 判过、遮着的不给）：照旧计入成交额，只数单数 */
   amountPending?: boolean;
   createdAt: Date;
