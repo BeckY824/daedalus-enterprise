@@ -44,7 +44,7 @@ export default function TodoList({ 开, 相关客户, 去了 }: { 开: boolean; 
   if (错) return <div className="home-todo-empty" role="alert">待办没读出来 <Button type="link" size="small" onClick={取}>重试</Button></div>;
   if (!开 && !数据) return null;
   if (!数据) return <Skeleton active title={false} paragraph={{ rows: 3 }} />;
-  const ids = new Set(开 ? 相关客户?.() : []);
+  const ids = new Set(相关客户?.());
   const 相关 = 数据.项.filter((x) => ids.has(x.customerId));
   const 其余 = 数据.项.filter((x) => !ids.has(x.customerId));
   const 行 = (x: 首页待办项) => (

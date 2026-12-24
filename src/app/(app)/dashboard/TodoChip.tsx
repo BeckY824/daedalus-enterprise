@@ -26,6 +26,18 @@ export default function TodoChip({ children, 待办数 = 0, 相关客户 }: { ch
     return () => mo.disconnect();
   }, [层]);
   const 数 = 行数 + 待办数;
+  // 标完成后那颗按钮没了、焦点落到 body，抽屉自己收不到 Esc：这里补上，焦点照样回钮
+  useEffect(() => {
+    if (!开) return;
+    const 键 = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || document.activeElement !== document.body) return;
+      e.preventDefault();
+      set开(false);
+      requestAnimationFrame(() => 钮.current?.focus());
+    };
+    document.addEventListener("keydown", 键);
+    return () => document.removeEventListener("keydown", 键);
+  }, [开]);
   return (
     <div className="cli-head-todo" hidden={数 === 0 && !开 ? true : undefined}>
       <button ref={钮} type="button" className="cli-head-chip" aria-expanded={开} aria-haspopup="dialog" onClick={() => set开(true)}>

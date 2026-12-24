@@ -137,7 +137,7 @@ it("② 抽屉：N、逾期红、分组、标完成、只读没按钮、Esc 关�
     await page.getByRole("button", { name: "标完成：寄样品" }).click();
     await expect.poll(() => page.locator("[data-testid=home-todo-item]").count()).toBe(2);
     expect(await page.evaluate(() => (window as unknown as { __勾: unknown[] }).__勾)).toEqual([["task", "t1", true]]);
-    await page.locator(".home-todo-drawer .ant-drawer-close").focus();
+    // 标完成后焦点落在 body 上，Esc 照样关
     await page.keyboard.press("Escape");
     await expect.poll(() => 抽.isVisible()).toBe(false);
     await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains("cli-head-chip"))).toBe(true);

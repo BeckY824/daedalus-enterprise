@@ -216,7 +216,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   );
   // 问过之后整份进「待办 N」抽屉；还没问时收成摘要条，状态胶囊留在条外
   const 待办 = !窄 && (一张纸 ? <>{提醒}{轮到行}{超上限行}</> : <><HomeSummary 话们={提醒话们}>{提醒}{超上限行}</HomeSummary>{暂停行}{轮到行}{接收行}</>);
-  const 相关客户 = () => turns.flatMap((t) => getJob<StreamJob<AgentAnswer>>(`home:${t.id}`)?.value?.answer?.customers.filter((c) => !c.无权限).map((c) => c.id) ?? []);
+  const 相关客户 = () => turns.flatMap((t) => getJob<StreamJob<AgentAnswer>>(`home:${t.id}`)?.value?.answer?.customers?.filter((c) => !c.无权限).map((c) => c.id) ?? []);
 
   const 对话列 = (
     <div className={`cli-col${外框 ? " cli-frame" : ""}`}>
