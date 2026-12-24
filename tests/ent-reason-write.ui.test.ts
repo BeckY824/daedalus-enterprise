@@ -11,7 +11,7 @@ beforeAll(async () => {
     import React, { useState } from 'react'; import { createRoot } from 'react-dom/client';
     import ConsequenceDialog from '@/components/ConsequenceDialog';
     window.__做 = [];
-    const 填写 = { 叫: '无效原因', 来源: '判无效', 门槛: { 字: 10, 词: 5 } };
+    const 填写 = { 叫: '无效原因', 来源: '判无效', 门槛: { 字: 10, 词: 5 }, 草稿键: '判无效:p1' };
     const 点选 = { 叫: '无效原因', 选项: ['需求不存在', '其他'] };
     function 框({ 填 }) { const [开, set开] = useState(true); return <><button type="button" onClick={() => set开(true)}>再打开</button><ConsequenceDialog open={开} onClose={() => set开(false)} 题="判为无效" 后果={[{ 标: '之后', 话: '不再跟进' }]} 是="判无效" {...(填 ? { 填写 } : { 原因: 点选 })} 做={async (...a) => { window.__做.push(a); return window.__坏 ? { ok: false, error: window.__坏 } : { ok: true }; }} /></>; }
     window.__画 = (填) => createRoot(document.getElementById('root')).render(<框 填={填} />);
@@ -54,6 +54,23 @@ describe("后果框 · 填写", () => {
     await 键.click();
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     expect(await page.evaluate(() => (window as any).__做.map((a: unknown[]) => a[0]))).toEqual(Array(2).fill("对方今年没有预算了，明年再说"));
+    await page.getByRole("button", { name: "再打开" }).click();
+    expect(await 格.inputValue()).toBe("");
+    await page.close();
+  });
+  it("没交就关掉、刷新：再打开字还在；交成了不再带回", async () => {
+    const page = await 开框(true);
+    await page.getByRole("textbox", { name: "无效原因" }).fill("对方今年没有预算了，明年再说");
+    await page.getByRole("button", { name: "取消" }).click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await page.reload();
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate(() => (window as any).__画(true));
+    const 格 = page.getByRole("textbox", { name: "无效原因" });
+    await page.getByRole("dialog").waitFor();
+    await expect.poll(() => 格.inputValue()).toBe("对方今年没有预算了，明年再说");
+    await page.getByRole("button", { name: "判无效" }).click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
     await page.getByRole("button", { name: "再打开" }).click();
     expect(await 格.inputValue()).toBe("");
     await page.close();

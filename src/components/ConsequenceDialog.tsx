@@ -98,6 +98,7 @@ export default function ConsequenceDialog({
   const 原因 = 填写 ? undefined : 点选原因;
   const [选, set选] = useState<string | null>(open ? 原因?.默认选 ?? null : null);
   const [写, set写] = useState("");
+  const 收草稿 = useRef<(() => void) | null>(null);
   const [再选了, set再选了] = useState<string | null>(null);
   const [勾, set勾] = useState(false);
   const [传的, set传的] = useState<已传凭证 | null>(null);
@@ -137,7 +138,7 @@ export default function ConsequenceDialog({
       set错(因);
       // 服务端说凭证已失效（被占用 / 被清掉）：清掉本地凭证状态，要重新上传才能再提交
       if (因 === 凭证无效话) { 丢弃凭证(传的); set传的(null); }
-    } else onClose(true);
+    } else { 收草稿.current?.(); onClose(true); }
   }
 
   const 取消 = () => {
@@ -203,7 +204,7 @@ export default function ConsequenceDialog({
           on回车={() => void 确认()}
         />
       )}
-      {填写 && <ReasonWrite 填写={填写} 写={写} disabled={忙} on写={(s) => { set写(s); set错(""); }} />}
+      {填写 && <ReasonWrite 收草稿={收草稿} 填写={填写} 写={写} disabled={忙} on写={(s) => { set写(s); set错(""); }} />}
       {要凭证 && 凭证 && <InvalidProofUpload 查询={凭证.查询} 值={传的} on改={set传的} disabled={忙} />}
       {再选 && <ReasonChips 原因={再选} 选={再选了} 写="" disabled={忙} on选={(o) => { set再选了(o); set错(""); }} on写={() => {}} on回车={() => void 确认()} />}
       {须知 && (
