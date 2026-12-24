@@ -47,6 +47,18 @@ export type 自动分配还原 = {
   项目带过来?: 搬走的;
 };
 
+/** 分配成了那一刻拼还原单（assign-actions.ts 分项目给 用）：p = 分之前读到的项目行；客户带 = 市场转销售连客户一起转时客户原负责人和一起带过去的 */
+export function 拼还原单({ p, 原, 改方式, 改线, 客户带, 搬走 }: {
+  p: { customerId: string; awaitAssignAt: Date | null; pooledAt: Date | null; bizLine: string | null };
+  原: string | null; 改方式: boolean; 改线: boolean; 客户带?: { 原: string; 带过来: 带走的 }; 搬走: 搬走的;
+}): 自动分配还原 {
+  return {
+    原, 待分配: p.awaitAssignAt?.toISOString() ?? null, 公海: p.pooledAt?.toISOString() ?? null, ...(改方式 ? { 暂不分配: true } : {}), ...(改线 ? { 原线: p.bizLine as "内贸" | "外贸" } : {}),
+    ...(客户带 ? { 客户: { customerId: p.customerId, ...客户带 } } : {}),
+    ...(搬走.待办.length || 搬走.计划.length ? { 项目带过来: 搬走 } : {}),
+  };
+}
+
 const ids = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string").slice(0, 500) : []);
 const 原标们 = (x: unknown): Record<string, string | null> => {
   const r: Record<string, string | null> = {};
