@@ -71,7 +71,7 @@ beforeEach(async () => {
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(可标已开票键, [财务.id]);
   const c = await prisma.customer.create({ data: { name: "编造客户一", phone: "13800000001", salesOwnerId: 销售.id } });
-  项目id = (await prisma.project.create({ data: { name: "编造项目甲", customerId: c.id, ownerId: 销售.id, creatorId: 销售.id, phase: "商机", node: "报价投标", amount: 120000, currency: "CNY" } })).id;
+  项目id = (await prisma.project.create({ data: { name: "编造项目甲", customerId: c.id, ownerId: 销售.id, creatorId: 销售.id, phase: "商机", node: "成交推进", amount: 120000, currency: "CNY" } })).id;
   刷(); 忘掉企业版范围(); mocks.user = { ...管 };
 });
 afterEach(async () => {
@@ -181,7 +181,7 @@ function 规(必填: Record<string, string[]>): 组织规则 {
 }
 const 方案项目 = () => 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { phase: "商机", node: "方案敲定" } }));
 const 差 = async (r: 组织规则) => 还差(r, await 读必填数据(prisma as never, await 项目(), r));
-const 推 = () => 以(销售, () => 改节点(销售, 项目id, { phase: "商机", node: "报价投标", result: null }));
+const 推 = () => 以(销售, () => 改节点(销售, 项目id, { phase: "商机", node: "成交推进", result: null }));
 
 describe("方案敲定必填建议成交价（不用配）", () => {
   it("开着：什么都没配也要；填了就齐；配着底价也不再拦底价；别的节点不加", async () => {
@@ -192,7 +192,7 @@ describe("方案敲定必填建议成交价（不用配）", () => {
       expect(await 差(r)).toEqual(["建议成交价"]);
       expect(await 推()).toMatchObject({ ok: false, error: expect.stringContaining("建议成交价") });
     }
-    expect(节点必填(规({}), "报价投标")).toEqual([]);
+    expect(节点必填(规({}), "成交推进")).toEqual([]);
     expect(节点必填(规({ 方案敲定: ["建议成交价"] }), "方案敲定")).toEqual(["建议成交价"]);
     await 定价();
     expect(await 差(规({ 方案敲定: ["底价"] }))).toEqual([]);
