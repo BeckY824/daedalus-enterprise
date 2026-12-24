@@ -49,7 +49,7 @@ import { 记一次写库 } from "./enterprise/pool-count-cache";
 import { 核对账放行 } from "./project/recon-scope";
 import { 为空或不是我, 创建人客户条件 } from "./enterprise/pool-prev-owner-where";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
-import { 按人提成比例键, 提成公式键 } from "@/lib/project/commission";
+import { 按人提成比例键 } from "@/lib/project/commission";
 import type { 公海回避 } from "./enterprise/pool-avoid";
 
 const 不限 = 全进程上下文<true>("看全部");
@@ -148,7 +148,7 @@ export function 结算写<T>(fn: () => Promise<T>): Promise<T> {
 const 比例写这段 = 全进程上下文<true>("比例写");
 /**
  * 这一段里写 Setting（提成比例那一格）：财务（业务角色是只读管理员）配每人提成比例（T-0697，E-1486 第 4 点 B）。
- * 身份已在 lib/project/commission-db.ts 改按人提成比例 里按 能配每人提成比例 判过；只放 Setting 表里 按人提成比例键、提成公式键（T-0699，commission-formula-db.ts 存提成公式）两个键（按键放行，写别的键照样拦），
+ * 身份已在 lib/project/commission-db.ts 改按人提成比例 里按 能配每人提成比例 判过；只放 Setting 表里 key = 按人提成比例键 那一个键（按键放行，写别的键照样拦），
  * 包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
  */
 export function 比例写<T>(fn: () => Promise<T>): Promise<T> {
@@ -206,10 +206,10 @@ const 恢复写这段 = 全进程上下文<true>("恢复写");
 export function 恢复写<T>(fn: () => Promise<T>): Promise<T> {
   return 恢复写这段.run(true, async () => await fn());
 }
-/** 比例写 只放这两个键：where.key（和 upsert 的 create.key）都得是 按人提成比例键 或都是 提成公式键；没带键、带的是条件对象（in / startsWith 等）的写一律不放 */
+/** 比例写 只放这一个键：where.key（和 upsert 的 create.key）都得是 按人提成比例键；没带键、带的是条件对象（in / startsWith 等）的写一律不放 */
 function 是按人提成比例的写(args: unknown): boolean {
   const a = (args ?? {}) as { where?: { key?: unknown }; create?: { key?: unknown } };
-  return (a.where?.key === 按人提成比例键 || a.where?.key === 提成公式键) && (a.create === undefined || a.create.key === a.where.key);
+  return a.where?.key === 按人提成比例键 && (a.create === undefined || a.create.key === 按人提成比例键);
 }
 async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Promise<void> {
   if (系统写这段.getStore() || (model && 只读也能写.has(model))) return;

@@ -313,11 +313,5 @@
 .pu-calc { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .pu-calc-ln { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 4px; }
 .pu-calc-tot { font-weight: 600; }
-/* 按公式（T-0699）：加减框窄一点、长费用名自己折行 */
-.pu-f-op { width: 64px; }
-.pu-f-item { gap: 4px; }
-.pu-f-any { min-width: 0; overflow-wrap: anywhere; }
-.pu-f-proj { width: 240px; max-width: 100%; }
-.pu-f-act { margin-top: 8px; }
 .pu-prob { color: var(--text-muted); margin-bottom: 8px; }
 .pu-prob.is-err { color: var(--danger-text); }

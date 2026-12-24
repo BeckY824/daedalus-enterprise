@@ -483,8 +483,6 @@
     "动作 app/(app)/projects/commission-actions.ts#改按人提成比例": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/projects/commission-actions.ts#改提成比例": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
     "动作 app/(app)/projects/commission-actions.ts#更正实际提成": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"允许"},
-    "动作 app/(app)/projects/commission-formula-actions.ts#存提成公式": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"404","注":"老板过了权限门；「每人选结算口径」默认关着，所以回没开（开着的放行见 tests/ent-t0699-formula-save.test.ts）"},
-    "动作 app/(app)/projects/commission-formula-actions.ts#读公式试算": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"404","注":"老板过了权限门；「每人选结算口径」默认关着，所以回没开（开着的放行和销售、组员、销售管理被拒见 tests/ent-t0699-formula-save.test.ts）"},
     "动作 app/(app)/projects/handover/actions.ts#交接人工指定": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"403","注":"只有系统管理员（能改后台设置）；探测传的 fromId 不是离职成员，一律拦；放行路径（找不到别人时才可用、原因必填、回避不绕、两人同时指定只成一次）在 tests/ent-leave-manual-assign.test.ts 测"},
     "动作 app/(app)/projects/handover/actions.ts#交接全部": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"403","注":"老板也 403：探测传的 fromId 不是离职成员，只交离职的人名下的（offboard-handover.ts 能交接）；放行路径在离职交接的读库用例里测"},
     "动作 app/(app)/projects/handover/actions.ts#交接前留别线": {"未登录":"401","销售":"403","市场":"403","经理":"403","老板":"403","注":"同交接平均：探测传的 fromId 不是离职成员，只有能交接的人才取得到（offboard-handover.ts 能交接）；只读，不写库"},

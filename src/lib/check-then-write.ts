@@ -80,8 +80,6 @@ export class 事务超时错误 extends 库忙错误 {
 export type 事务钩 = { 前: (tx: Prisma.TransactionClient) => Promise<string | null>; 后: (tx: Prisma.TransactionClient, 结果: unknown) => Promise<void> };
 const 钩这段 = 全进程上下文<事务钩>("查完再写的钩");
 export const 带钩写 = <T>(钩: 事务钩, fn: () => Promise<T>): Promise<T> => 钩这段.run(钩, async () => await fn());
-/** 正在核对表导入 / 撤回的某一步里（写函数顺带做的事要不要让开，用它判） */
-export const 在带钩写里 = (): boolean => !!钩这段.getStore();
 
 /** 选项.timeout：一笔要转很多位客户的（确认交接、离职交接一键全部）放宽到 30 秒，同它们原来的事务 */
 export async function 查完再写<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, 选项: { timeout?: number } = {}): Promise<T> {

@@ -13,7 +13,6 @@ import { Button, Card, Input, Modal, Popconfirm, Space, Tag } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import { 金额重填话 } from "@/lib/disabled-why";
 import { 金额 } from "@/lib/currency";
-import { 公式口径行, 公式明细行 } from "./ProjectCommissionFormula";
 import RateInput from "@/app/(app)/settings/seg/RateInput";
 import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
@@ -67,14 +66,10 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   // 每人选结算口径（T-0497）：结算金额口径整单一个比例、不用底价；隐藏结算底价开着时卡上不摆底价、溢价
   const 金额口径 = t.口径 === "结算金额";
   const 隐底价 = !!t.隐底价;
-  // 按公式（T-0699）：只有公式用到底价才摆底价那一格；溢价是两段算法的，不摆
-  const 公式口径 = t.口径 === "公式", 公式实际 = t.公式?.实际;
-  const 不摆溢价 = 金额口径 || 公式口径 || 隐底价;
-  const 不摆底价 = 不摆溢价 && !(公式口径 && !隐底价 && t.公式?.用底价);
-  const 缺底价 = !隐底价 && (!公式口径 || !!t.公式?.用底价) && 有效底价(t.项目底价) == null;
+  const 不摆底价 = 金额口径 || 隐底价;
   const 实际金额 = t.结算金额实际;
-  const 固定了 = !!t.实际 || !!实际金额 || !!公式实际;
-  const 固定成交 = t.实际?.成交金额 ?? 实际金额?.成交金额 ?? 公式实际?.成交金额;
+  const 固定了 = !!t.实际 || !!实际金额;
+  const 固定成交 = t.实际?.成交金额 ?? 实际金额?.成交金额;
   // 开着且订单阶段：底价只在结算卡写（带「看到的」核对），提成卡不摆可编辑框，系统管理员也一样；负责人本人在这里填（E-1540 第 5 条）
   const 底价归结算 = 结算开 && 订单阶段 && !t.本人填;
   const 填币 = t.本人填?.币 ?? t.币种;
@@ -92,7 +87,6 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
     <Card title={t.待判定 ? 卡名("提成") : 计数题(卡名("提成"), t.每人.length)} extra={t.异常不计 ? <Tag color="red">异常状态不计</Tag> : t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
       <div className="pd-cm-row"><span className="pd-cm-k">成交金额</span>{钱(固定成交 ?? t.成交金额)}{固定了 && 固定成交 !== t.成交金额 && <span style={淡}>（现在项目金额 {n成交(t.成交金额)}）</span>}</div>
       {金额口径 && <div className="pd-cm-row" data-testid="commission-basis"><span className="pd-cm-k">结算口径</span>按结算金额{t.结算金额比例 != null ? <span style={淡}>（比例 {t.结算金额比例}%）</span> : t.比例隐 ? null : <span style={淡}>（{待配比例话}）</span>}</div>}
-      {公式口径 && <公式口径行 t={t} />}
       {!不摆底价 && <div className="pd-cm-row">
         <span className="pd-cm-k">{底价叫}</span>
         {底价能改 ? (
@@ -142,18 +136,15 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       {!t.线下结清 && !t.待判定 && !t.异常不计 && (
         <>
       {/* 没填底价的提示挪到项目头部常驻（E-560，ProjectDetail 底价标）：卡里不再重复一条 */}
-      {!不摆溢价 && <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>}
+      {!不摆底价 && <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>}
       <div className="pd-cm-row">
         <span className="pd-cm-k">预估提成</span>
-        {公式口径 ? (t.公式?.预估 ? <span>{钱(t.公式.预估.合计)} <span style={淡}>按公式</span></span> : <span style={淡}>{(!隐底价 && (t.提示 ?? t.公式?.没数 ?? t.分档没数?.话)) || "暂时算不出来"}</span>) : 金额口径 ? (t.结算金额预估 ? <span>{钱(t.结算金额预估.合计)} {t.结算金额预估.结算金额比例 != null && <span style={淡}>= 成交金额 × {t.结算金额预估.结算金额比例}%（结算金额口径）</span>}</span> : <span style={淡}>{t.比例隐 ? "暂时算不出来" : "待配比例，不出数"}</span>) : 隐底价 ? (t.预估合计 != null ? 钱(t.预估合计) : <span style={淡}>暂时算不出来</span>) : t.预估 && t.比例 ? <span>{钱(t.预估.合计)} <span style={淡}>= {低于底价(t.预估.成交金额, t.预估.项目底价) ? "成交金额（低于底价，按比例折算）" : "底价"} × {t.比例.底价比例}%（{钱(t.预估.底价提成)}）+ {t.比例.溢价分档 ? "溢价" : "溢价 ×"}{溢价比例话(t.比例)}（{钱(t.预估.溢价提成)}），{t.单设 === "全部" ? "按负责人单设的比例" : t.单设 === "部分" ? `按负责人单设的比例（没设的那项按${t.范围}）` : `按${t.范围}比例`}</span></span> : <span style={淡}>{t.提示 ?? t.分档没数?.话 ?? (t.本人填 && t.项目底价 != null ? `确认结算后按 ${填币} 算` : `填了${底价叫}才算得出来`)}</span>}
+        {金额口径 ? (t.结算金额预估 ? <span>{钱(t.结算金额预估.合计)} {t.结算金额预估.结算金额比例 != null && <span style={淡}>= 成交金额 × {t.结算金额预估.结算金额比例}%（结算金额口径）</span>}</span> : <span style={淡}>{t.比例隐 ? "暂时算不出来" : "待配比例，不出数"}</span>) : 隐底价 ? (t.预估合计 != null ? 钱(t.预估合计) : <span style={淡}>暂时算不出来</span>) : t.预估 && t.比例 ? <span>{钱(t.预估.合计)} <span style={淡}>= {低于底价(t.预估.成交金额, t.预估.项目底价) ? "成交金额（低于底价，按比例折算）" : "底价"} × {t.比例.底价比例}%（{钱(t.预估.底价提成)}）+ {t.比例.溢价分档 ? "溢价" : "溢价 ×"}{溢价比例话(t.比例)}（{钱(t.预估.溢价提成)}），{t.单设 === "全部" ? "按负责人单设的比例" : t.单设 === "部分" ? `按负责人单设的比例（没设的那项按${t.范围}）` : `按${t.范围}比例`}</span></span> : <span style={淡}>{t.提示 ?? t.分档没数?.话 ?? (t.本人填 && t.项目底价 != null ? `确认结算后按 ${填币} 算` : `填了${底价叫}才算得出来`)}</span>}
       </div>
-      {公式口径 && !隐底价 && !固定了 && <公式明细行 快照={t.公式?.预估?.快照} 钱={钱} />}
-      {!不摆溢价 && !固定了 && <分档明细行 算={t.预估} 钱={钱} 币种={t.币种} />}
+      {!不摆底价 && !固定了 && <分档明细行 算={t.预估} 钱={钱} 币种={t.币种} />}
       <div className="pd-cm-row">
         <span className="pd-cm-k">实际提成</span>
-        {公式实际
-          ? <span>{钱(公式实际.合计)} <span style={淡}>{公式实际.按算式 != null ? `（总管理员已更正；按公式是 ${钱(公式实际.按算式)}）` : `（${固定行说明(t)}）`}</span></span>
-          : 实际金额
+        {实际金额
           ? <span>{钱(实际金额.合计)} <span style={淡}>{实际金额.按算式 != null
               ? `（总管理员已更正；按算式是 ${钱(实际金额.按算式)}）`
               : `（${固定行说明(t)}）`}</span></span>
@@ -163,20 +154,17 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
               : `（${固定行说明(t)}）`}</span></span>
           : 金额口径
             ? <span style={淡}>{t.结算金额比例 == null && !t.比例隐 ? "待配比例，配好后才固定" : 结算开 ? "由财务确认结算后固定" : "赢单（进到订单阶段）时固定"}</span>
-          : !隐底价 && t.提示
+          : t.提示
             ? <span style={淡}>重填底价后固定</span>
-          : !隐底价 && t.分档没数?.后
+          : t.分档没数?.后
             ? <span style={淡}>{t.分档没数.后}</span>
-          : t.公式?.后
-            ? <span style={淡}>{t.公式.后}</span>
             : t.待补底价
               ? <span style={淡}>—</span>
               : !结算开
-                ? <span style={淡}>赢单（进到订单阶段）时固定{缺底价 ? "；底价要先填" : ""}</span>
-                : <span style={淡}>由财务确认结算后固定{缺底价 ? `；${底价叫}要先填` : ""}</span>}
+                ? <span style={淡}>赢单（进到订单阶段）时固定{有效底价(t.项目底价) == null && !隐底价 ? "；底价要先填" : ""}</span>
+                : <span style={淡}>由财务确认结算后固定{有效底价(t.项目底价) == null && !隐底价 ? `；${底价叫}要先填` : ""}</span>}
         {t.能更正 && <Button type="link" size="small" disabled={忙} onClick={() => set更正开着(true)}>更正</Button>}
       </div>
-      {!隐底价 && <公式明细行 快照={公式实际?.快照} 钱={钱} />}
       {t.实际 && <分档明细行 算={t.实际} 钱={钱} 币种={t.币种} />}
 
       <div style={{ marginTop: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
@@ -203,7 +191,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       )}
 
       {分开着 && <SplitModal projectId={projectId} t={t} onClose={() => set分开着(false)} />}
-      {更正开着 && (t.实际 || 实际金额 || 公式实际) && <FixModal projectId={projectId} 现在={(t.实际 ?? 实际金额 ?? 公式实际)!.合计} 钱={钱} 币种={t.币种} 跑={跑} onClose={() => set更正开着(false)} />}
+      {更正开着 && (t.实际 || 实际金额) && <FixModal projectId={projectId} 现在={(t.实际 ?? 实际金额)!.合计} 钱={钱} 币种={t.币种} 跑={跑} onClose={() => set更正开着(false)} />}
     </Card>
   );
 }

@@ -44,7 +44,7 @@ export function 可开票金额(p: 可开票底子, 扣?: 费用扣口径, 算�
     const 合币 = p.contractCurrency || p.currency;
     for (const f of p.自定义费用) {
       if (!算法.字段Ids.has(f.字段Id)) continue; // 停用的、没勾的：不减
-      if (f.金额 == null || f.金额 === 0) continue; // 没填 = 按 0；填 0 不比币种
+      if (f.金额 == null) continue; // 没填 = 按 0
       if (合币 && f.币种 !== 合币) { 币不同 += 1; continue; } // 币种不同：不减、不按 1:1 混，数一下告诉界面
       自 += f.金额;
     }

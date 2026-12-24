@@ -19,7 +19,6 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 开票条件 } from "./invoiced-state";
 import { 取回款汇率 } from "./payment-fx-db";
 import { 撤销回款确认 } from "./proof-db";
-import { 带确认拒话, 接着写拒话 } from "./recon-formula-note";
 import { 导入拒, 比对带原行, 没写的, 退没看过, 外币缺汇率话, 没取到汇率不固定话, 要汇率的格, type 核对计划 } from "./recon-import";
 import type { 读到的表 } from "./recon-read";
 import { 核对写 } from "./recon-scope";
@@ -38,7 +37,7 @@ export const 让位话 = "这一批已经由另一处接着做了，刷新看看
 export type 没成 = { 页: 数据页; 行号: number; 行编号: string; 订单编号: string; 字段: string[]; 因: string };
 /** 开批时就没打算写的（没写成的步骤不在内）：只有页、行号、列名和原因，不带金额、名字，也不带表里的编号（可能被人改成别的字） */
 export type 另没写 = { 格: number; 行: number; 格们: { 页: 数据页; 行号: number; 字段: string; 因: string }[]; 行们: { 页: 数据页; 行号: number; 因: string }[] };
-type 批报告 = { 依据: string; /** 早先的批次没记 */ 带确认?: boolean; 预演: { 单: number; 格: number; 会固定: number }; 固定了: number; /** 预演会固定的那几单、其中写完没固定的（编号）；早先的批次没有这两项 */ 会固定单?: string[]; 没固定?: string[]; 另没写?: Pick<另没写, "格们" | "行们"> };
+type 批报告 = { 依据: string; 预演: { 单: number; 格: number; 会固定: number }; 固定了: number; /** 预演会固定的那几单、其中写完没固定的（编号）；早先的批次没有这两项 */ 会固定单?: string[]; 没固定?: string[]; 另没写?: Pick<另没写, "格们" | "行们"> };
 const 解 = <T,>(s: string | null, 空: T): T => (s ? (JSON.parse(s) as T) : 空);
 const 列出 = (步们: 步[], 记: { i: number; 因: string; 字段?: string[] }[]): 没成[] => 记.map(({ i, 因, 字段 }) => ({ 页: 步们[i].页, 行号: 步们[i].行号, 行编号: 步们[i].行编号, 订单编号: 步们[i].单, 字段: 字段 ?? 步们[i].字段, 因 }));
 
@@ -78,8 +77,6 @@ export const 固定变多话 = "预览之后，会当场固定提成的单变多
 export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开批选项): Promise<{ ok: true; 批次Id: string | null; 计划: 核对计划 } | 错> {
   const 依据 = 选.依据.trim();
   if (!依据 || [...依据].length > 20) return 拒("要写依据，最多 20 个字");
-  const 不带 = 选.带确认 ? 带确认拒话("页面") : null; // 脚本在备份之前已经用自己的话拒过
-  if (不带) return 拒(不带);
   const r = await 比对带原行(me, 表, new Date(), { 带确认: 选.带确认 });
   if (!r.ok) return r;
   const { 计划, 原行 } = r;
@@ -108,7 +105,7 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
   const 固定单 = new Set(计划.会固定);
   const 会固定单 = [...new Set(步们.filter((s) => (s.类 === "结算确认" || (s.类 === "补底价" && 原行.项目.get(s.单)?.settleStatus === "已确认")) && 固定单.has(s.单)).map((s) => s.单))];
   const 没 = 没写的(计划);
-  const 报告: 批报告 = { 依据, 带确认: !!选.带确认, 预演: { 单: 计划.计数.单, 格: 要.length, 会固定: 会固定单.length }, 固定了: 0, 会固定单,
+  const 报告: 批报告 = { 依据, 预演: { 单: 计划.计数.单, 格: 要.length, 会固定: 会固定单.length }, 固定了: 0, 会固定单,
     另没写: { 格们: 没.格们.map((g) => ({ 页: g.页, 行号: g.行号, 字段: g.字段, 因: g.因 ?? "" })), 行们: 没.行们.map((x) => ({ 页: x.页, 行号: x.行号, 因: x.因 })) } };
   return 核对写(() => 查完再写((tx) => 看全部(async () => {
     const 忙 = await 占住(tx);
@@ -120,7 +117,7 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
 
 // ---------------------------------------------------------------- 写
 
-export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步: number; 总步: number; 没写: 没成[]; 固定了: number; 预演会固定: number; /** 预演说会固定、写完没固定的单（没写完 = 空）；原因看 没写 */ 没固定: string[]; 另没写: 另没写 } | (错 & { /** 这一批现在不许接着写，再点也一样（接着写拒话） */ 不能写?: true });
+export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步: number; 总步: number; 没写: 没成[]; 固定了: number; 预演会固定: number; /** 预演说会固定、写完没固定的单（没写完 = 空）；原因看 没写 */ 没固定: string[]; 另没写: 另没写 } | 错;
 
 /** 能不能接着做这一批：导入的人本人或系统管理员 */
 async function 找批(me: 操作人, id: string): Promise<{ b: EntImportBatch; 管: boolean } | 错> {
@@ -153,8 +150,6 @@ export async function 写核对批次(me: 操作人, 批次Id: string, 选: { �
   if ("ok" in 找) return 找;
   if (找.b.status === "done") return 写的结果(批次Id);
   if (找.b.status !== "applying") return 拒("这一批已经撤回，或正在撤回");
-  const 不许 = await 接着写拒话(批次Id);
-  if (不许) return { ok: false, error: 不许, 不能写: true };
   return 核对写(async () => {
     const 接 = await 接上(批次Id, ["applying"], "applying");
     if ("ok" in 接) return 接;
@@ -174,10 +169,7 @@ export async function 写核对批次(me: 操作人, 批次Id: string, 选: { �
           for (; i < 步们.length && 步们[i].单 === s.单; i++) 记.push({ i, 因: "这一单前面一步没写成" });
           await 查完再写((tx) => 走(tx, 批次Id, 执行, "applying", { 从 }, { cursor: i, failed: 记.length, note: JSON.stringify(记) }));
         }
-        if (步们[i]?.单 !== s.单) {
-          await 让一下();
-          if (报告.带确认 && 带确认拒话()) break; // 写到一半开了「每人选」：这一单写完就停，下一段开头会拒（T-0836）
-        }
+        if (步们[i]?.单 !== s.单) await 让一下();
       }
       if (i >= 步们.length) await 收尾(me, 批次Id, 执行, 报告);
       else await 放开(批次Id, 执行);

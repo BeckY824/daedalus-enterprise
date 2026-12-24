@@ -17,7 +17,7 @@ export async function 汇率补上补固定(tx: Prisma.TransactionClient, 谁: {
     if (!p || p.deletedAt || p.phase !== "订单" || p.settleStatus !== 结算状态值.已确认) return false;
     if (!(await 固定实际提成(tx, projectId, 现在))) return false;
     const c = await tx.entCommission.findUniqueOrThrow({ where: { projectId }, select: { fixedAt: true, fixedDeal: true, fixedTotal: true, fixedMode: true, fixedCurrency: true, basePriceCurrency: true } });
-    const 币 = (c.fixedMode ? c.fixedCurrency : c.basePriceCurrency) ?? undefined;
+    const 币 = (c.fixedMode === "结算金额" ? c.fixedCurrency : c.basePriceCurrency) ?? undefined;
     await tx.auditLog.create({
       data: {
         userId: 谁?.id ?? "", userName: 谁?.name || "系统", action: 补固定动作, entity: "Project", entityId: projectId, at: 现在,

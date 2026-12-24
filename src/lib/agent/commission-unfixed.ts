@@ -6,23 +6,18 @@ import { 企业版 } from "../enterprise/switch";
 import { 读组织 } from "../enterprise/org";
 import { 公海名打码 } from "../enterprise/phone-mask";
 import { 分段查 } from "../sql-chunk";
-import { 一律看得到底价, 能看提成, 底价对我隐藏们, 事务里负责人的口径, 读项目提成 } from "../project/commission-db";
-import { 没固定的原因 } from "../project/settle-unfixed";
-import { 公式没算出来话, 没固定原因 } from "../project/settle-words";
-import { 每人选口径开着 } from "../project/settle-pick-switch";
-import { 视图外部拒 } from "../enterprise/view-as";
+import { 能看提成, 底价对我隐藏们 } from "../project/commission-db";
+import { 没固定的原因 } from "../project/settle-write";
+import { 没固定原因 } from "../project/settle-words";
 import { 结算开着 } from "../project/settle-switch";
-import { 结算状态值, 订单金额列of } from "../project/order-amount";
+import { 结算状态值 } from "../project/order-amount";
 
 /** 说明里最多列几个项目（按原因的计数是全的） */
 const 最多列 = 20;
 /** 逐个细查原因（要读底价、口径）时一批几个 */
 const 一批 = 20;
 
-type 圈 = { /** 表的行收到这些项目上；null = 不收 */ ids: string[] | null; /** 看得到提成的全部项目（含不列行的线下结清 / 待判定 / 异常）；不是提成表 = 空 */ 看得到提成: string[]; /** 提成表在切换视图里一个数都不给：回这句 */ 拒?: string };
-
-/** 「每人选结算口径」关着：按公式固定过的单 X³ 不给数（T-0699） */
-const 口径关着话 = "提成是按公式固定的，「每人选结算口径」关着，这里不给数，请到项目页的提成卡看";
+type 圈 = { /** 表的行收到这些项目上；null = 不收 */ ids: string[] | null; /** 看得到提成的全部项目（含不列行的线下结清 / 待判定 / 异常）；不是提成表 = 空 */ 看得到提成: string[] };
 
 /**
  * 回款、线索验证、提成这几张表不在团队限定层里（lib/team-scope.ts 只管客户、项目那一串），
@@ -30,14 +25,12 @@ const 口径关着话 = "提成是按公式固定的，「每人选结算口径�
  * 范围用底层 defaultClient：传带钩子的 prisma 时，缓存冷着算范围的查询会走回钩子、等自己。
  */
 export async function 钱表收到项目(userId: string, 提成表: boolean): Promise<圈> {
-  const 视 = 提成表 ? await 视图外部拒() : null;
-  if (视) return { ids: [], 看得到提成: [], 拒: 视.error };
   const 我 = await 限定的我(defaultClient);
   const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : null;
   // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
   if (我 === null && !(提成表 && (企业版() || 本人?.role !== "ADMIN"))) return { ids: null, 看得到提成: [] };
   const 口 = await 开AI口(userId); // 别线公海项目的钱不给（T-0803）
-  const 项目们 = await prisma.project.findMany({ where: 口.项目(), select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true, entCommission: { select: { fixedMode: true } } } });
+  const 项目们 = await prisma.project.findMany({ where: 口.项目(), select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true } });
   if (!提成表) return { ids: 项目们.map((p) => p.id), 看得到提成: [] };
   let 看得到 = 项目们;
   if (本人) {
@@ -49,10 +42,8 @@ export async function 钱表收到项目(userId: string, 提成表: boolean): Pr
   }
   // 标了「提成已线下结清」或「待判定」（E-566）的项目不在系统计提（E-564），提成 / 提成分配两张表都不列；结局「异常状态」（E-789）同样不列，改回进程后再出现。
   // 不列的这三类由下面 没算出来的提成 说明原因（T-0756），不让模型答「没有提成记录」
-  return { ids: 看得到.filter((p) => !不计提原因(p) && !口径关着(p)).map((p) => p.id), 看得到提成: 看得到.map((p) => p.id) };
+  return { ids: 看得到.filter((p) => !不计提原因(p)).map((p) => p.id), 看得到提成: 看得到.map((p) => p.id) };
 }
-
-const 口径关着 = (p: { entCommission: { fixedMode: string | null } | null }) => p.entCommission?.fixedMode === "公式" && !每人选口径开着();
 
 function 不计提原因(p: { result: string | null; commissionOfflineSettledAt: Date | null; commissionOfflinePendingAt: Date | null }): string | null {
   if (p.result === "异常状态") return 没固定原因.异常;
@@ -84,32 +75,23 @@ export async function 没算出来的提成(userId: string, 看得到提成: str
   const 范围: Prisma.ProjectWhereInput[] = [
     ...问到的项目(where), ...(另排 ? [另排] : []),
     点了项目 ? { OR: [{ phase: "订单" }, { result: null }] } : { phase: "订单" },
-    { OR: [{ entCommission: { is: null } }, { entCommission: { is: { fixedAt: null } } }, ...(每人选口径开着() ? [] : [{ entCommission: { is: { fixedMode: "公式" } } }]), { commissionOfflineSettledAt: { not: null } }, { commissionOfflinePendingAt: { not: null } }, { result: "异常状态" }] },
+    { OR: [{ entCommission: { is: null } }, { entCommission: { is: { fixedAt: null } } }, { commissionOfflineSettledAt: { not: null } }, { commissionOfflinePendingAt: { not: null } }, { result: "异常状态" }] },
   ];
   const 口 = await 开AI口(userId);
   const 们 = (await 分段查(看得到提成, (段) => prisma.project.findMany({ where: 口.项目({ AND: [{ id: { in: 段 } }, ...范围] }),
-    select: { id: true, name: true, result: true, ownerId: true, pooledAt: true, settleCurrency: true, settleStatus: true, settleAmount: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, updatedAt: true, ...订单金额列of(结算开着()), members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, entCommission: { select: { basePrice: true, fixedMode: true } } },
+    select: { id: true, name: true, phase: true, result: true, ownerId: true, pooledAt: true, currency: true, settleCurrency: true, settleStatus: true, settleAmount: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, updatedAt: true, entCommission: { select: { basePrice: true } } },
   }))).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   if (!们.length) return null;
   const 开 = 结算开着();
   const 我 = await defaultClient.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
-  const 问的人 = 我 ?? { id: userId, role: "" }, org = await 读组织();
-  const 藏 = await 底价对我隐藏们(问的人, 们.map((p) => p.ownerId), org, defaultClient), 藏公式 = !一律看得到底价(问的人, org);
-  const 按公式的 = new Set<string>();
-  for (const id of new Set(们.map((p) => p.ownerId))) if ((await 事务里负责人的口径(defaultClient, id)).口径 === "公式") 按公式的.add(id);
+  const 藏 = await 底价对我隐藏们(我 ?? { id: userId, role: "" }, 们.map((p) => p.ownerId), await 读组织(), defaultClient);
   const 原因of = async (p: (typeof 们)[number]): Promise<string> => {
     const 不计 = 不计提原因(p);
     if (不计) return 不计;
     if (p.phase !== "订单") return 没固定原因.没进订单;
     if (开 && !(p.settleStatus === 结算状态值.已确认 && p.settleAmount != null)) return 没固定原因.没确认;
-    if (口径关着(p)) return 口径关着话;
-    // 按公式提成：缺什么、谁能看到缺的是哪一项，都照提成卡那一份（T-0699）
-    if (按公式的.has(p.ownerId)) {
-      const t = await 读项目提成(问的人, p, p.members.map((m) => m.userId), org, () => "", defaultClient);
-      return 公式没算出来话(t?.提示 ?? t?.公式?.没数, t?.公式?.后);
-    }
     // 旧的底价 0 当没填：没固定的原因 判不出来时按没底价说
-    return (await 没固定的原因(defaultClient, p, 藏.get(p.ownerId) ?? true, 藏公式)) ?? (p.entCommission?.basePrice === 0 ? 没固定原因.没底价 : 没固定原因.说不准);
+    return (await 没固定的原因(defaultClient, p, 藏.get(p.ownerId) ?? true)) ?? (p.entCommission?.basePrice === 0 ? 没固定原因.没底价 : 没固定原因.说不准);
   };
   const 行: { 项目: string; 原因: string }[] = [];
   for (let i = 0; i < 们.length; i += 一批)
@@ -117,7 +99,7 @@ export async function 没算出来的提成(userId: string, 看得到提成: str
   const 按原因: Record<string, number> = {};
   for (const x of 行) 按原因[x.原因] = (按原因[x.原因] ?? 0) + 1;
   return {
-    说明: "这些项目用户看得到，只是提成还没算出来（或不在系统计提），没进上面的结果和总数；回答时照「原因」说清卡在哪（原因里说要撤销确认的照说，别说成会自动固定），不要说「没有提成记录」，也不要说成 0。只按问到的项目 / 成员收，没按时间、金额条件筛",
+    说明: "这些项目用户看得到，只是提成还没算出来（或不在系统计提），没进上面的结果和总数；回答时照「原因」说清卡在哪，不要说「没有提成记录」，也不要说成 0。只按问到的项目 / 成员收，没按时间、金额条件筛",
     按原因,
     项目: 行.slice(0, 最多列),
     ...(行.length > 最多列 ? { 没列出: 行.length - 最多列 } : {}),

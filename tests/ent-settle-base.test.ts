@@ -324,7 +324,6 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise/channel-stats-db.ts": { 处: 2, 因: "取渠道底 select（随开关带结算三列，合计走 合计金额）；渠道投入表 amount 不是项目金额" },
     "src/lib/agent/tools.ts": { 处: 11, 因: "签约记录 / 回款表 amount 不是项目金额（6 处）；创建人遮钱列名单；list_projects select 随开关带结算三列；创建人只读遮钱（含结算三列）" },
     "src/lib/project/commission-db.ts": { 处: 3, 因: "固定实际提成的 select 与参数类型、固定实际提成函数的项目参数类型（67C 第三轮带币种）：固定时的成交金额口径归 C 单（加「已确认」门），读卡已走 订单展示金额含来源" },
-    "src/lib/project/commission-formula-calc.ts": { 处: 4, 因: "提成公式的「合同金额」「可开票金额」两项要的就是合同金额本身（T-0699），走 合同金额们of / 可开票金额()；成交金额由调用方走 订单展示金额 传进来" },
     "src/lib/project/contract-seed.ts": { 处: 10, 因: "T-0399 带入现有订单合同的脚本逻辑：读项目上的合同金额 / 币种做范围判断和写合同行，前后对比里再走唯一函数算展示金额；一次性数据脚本，不是各处金额的取数入口" },
     "src/lib/project/settle-history.ts": { 处: 8, 因: "67E 历史迁移脚本：按 amount / 合同金额分档写结算列（只读旧列、不做展示），只在迁移时跑一次，不是各处金额的取数入口" },
     "src/lib/project/list.ts": { 处: 5, 因: "后筛候选 / 取全 select（随开关带结算三列）、流失拆列（线索阶段，不是订单展示）、创建人遮钱、行映射（开着才带结算三列、创建人只读置空）" },

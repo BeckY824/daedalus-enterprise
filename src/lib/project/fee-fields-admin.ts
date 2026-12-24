@@ -12,7 +12,6 @@ import { 业务角色, 角色名 } from "@/lib/sync/dept-policy";
 import { 结算开着 } from "./settle-switch";
 import { 算法设置键, 规整算法设置, 默认算法设置, 可填角色键们, 费用不可填角色, 财务名单键, type 算法设置 } from "./fee-algo";
 import { 停用影响 } from "./fee-impact";
-import { 费用项启用补固定 } from "./commission-formula-autofix";
 
 export const 字段名上限 = 20;
 export const 关着话 = "财务管理还没开，不能设置可开票算法";
@@ -129,7 +128,6 @@ export async function 停启费用字段(me: 操作人, id: string, 启用: bool
     const 影响 = (await 停用影响(旧.id, tx)).影响;
     await tx.entCustomFeeField.update({ where: { id: 旧.id }, data: { enabled: 启用 } });
     await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: `feeField:${旧.id}`, at: 现在, summary: `${启用 ? "启用" : "停用"}费用字段「${旧.name}」${影响 ? `（会改变 ${影响} 个项目的可开票金额）` : ""}`, detail: JSON.stringify({ enabled: 启用, 影响项目数: 影响 }) } });
-    if (启用) await 费用项启用补固定(tx, me, 旧.id, 现在);
     return { ok: true as const, 影响项目数: 影响 };
   });
 }
