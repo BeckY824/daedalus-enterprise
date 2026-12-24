@@ -44,11 +44,11 @@ import { 是逾期 } from "@/lib/overdue";
 import { parseDateInput } from "@/lib/date-input";
 import { 联系人电话, 未归属联系人电话, 规整, 规整企业联系人, type 联系人字段, type 企业联系人资料 } from "./contact-input";
 export type { 企业联系人资料 } from "./contact-input";
-import { 验联系人号码们, 存联系人号码, 种类叫法, 号码种类表, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
+import { 验联系人号码们, 清过标, 存联系人号码, 种类叫法, 号码种类表, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
 import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人回收站撞话, type 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
-import { 事务里再查, 新出现的号, 遮清过的, 联系人事务里撞了 } from "@/lib/enterprise/contact-dedupe-tx";
+import { 事务里再查, 新出现的号, 遮清过的, 遮清过的回收站, 老号撞了留原样, 联系人事务里撞了 } from "@/lib/enterprise/contact-dedupe-tx";
 import { 企业版字典, 本套名, 同名们 } from "@/lib/project/stage-dict";
 import { AI复核中带, 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
@@ -954,33 +954,29 @@ function 刷新联系人(customerId?: string | null) {
  * 号码不合规的不在这里说（保存时照旧说），查不了也不挡——保存那一步还会再查一遍。
  * 除了 = 编辑时排除这位自己
  */
-export async function 联系人号码先查(号码们: { kind: string; value: string }[], 除了?: string | null, 客户?: string | null): Promise<{ ok: true; 撞了: 撞到的联系人[]; 回收站?: { 类型: string; 值: string } } | { ok: false; error: string }> {
+export async function 联系人号码先查(号码们: { kind: string; value: string }[], 除了?: string | null, 客户?: string | null): Promise<{ ok: true; 撞了: 撞到的联系人[]; 回收站?: { 类型: string; 值: string }; /** 没改过的老微信号去掉空格后撞了：先照原样留着，格旁提示 */ 老号撞?: string[] } | { ok: false; error: string }> {
   // 认人放在 try 外：没登录照常抛（按未登录处理），不被下面「号码没查成」那句盖住
   await requireUser();
   try {
     if (!企业版() || !Array.isArray(号码们)) return { ok: true, 撞了: [] };
     const 行们 = 号码们.filter((x) => x && typeof x.kind === "string" && typeof x.value === "string" && x.value.trim() && !x.value.includes("*")).slice(0, 20);
     if (!行们.length) return { ok: true, 撞了: [] };
-    const 号 = await 验联系人号码们(行们, []);
-    if (!号.ok) return { ok: true, 撞了: [] };
-    const 撞了 = 号.行们.length ? await 联系人查重(defaultClient, 号.行们, await 读的我(defaultClient), 除了 ?? undefined, 客户 ?? undefined) : [];
-    if (撞了.length) return { ok: true, 撞了 };
+    // 读原有号包 看全部：只负责项目的人看不到客户，带限定读回 null，原有号会被当新号误报回收站（受限详情保存那边用 看全部 能存）；读到的只拿来排除，不回前端
+    const 原 = 除了 ? await 看全部(() => prisma.contact.findUnique({ where: { id: 除了 }, select: { phone: true, email: true, wechat: true, contactMethods: { select: { kind: true, value: true, numberKey: true } } } })) : null;
+    const 老微信 = 原 ? (原.contactMethods.length ? 原.contactMethods : 联系人号码们(原, [])).filter((x) => x.kind === "wechat") : [];
+    const 验 = await 验联系人号码们(行们, [], 老微信);
+    if (!验.ok) return { ok: true, 撞了: [] };
+    const 全 = await 老号撞了留原样(验.行们, 除了 ?? undefined, 客户 ?? undefined), 号行 = 全.filter((x) => !x.留原样);
+    const 老号撞 = 全.flatMap((x) => (x.留原样 ? [x.value.trim()] : []));
+    const 撞了 = 号行.length ? 遮清过的(await 联系人查重(defaultClient, 号行, await 读的我(defaultClient), 除了 ?? undefined, 客户 ?? undefined), 号行) : [];
+    if (撞了.length) return { ok: true, 撞了, 老号撞 };
     /*
       在用的没撞、回收站里撞了（11-20 3703 实操）：失焦就说、给捞回，同建档向导（原来要点保存才拦）。
-      同 saveContact：编辑时这位原来就有的号不算（原来就记着的号不因回收站里有而叫人捞）。
-      读原有号包 看全部：只负责项目的人看不到客户，带限定读回 null，原有号会被当新号误报回收站（受限详情保存那边用 看全部 能存）；
-      读到的只拿来排除，不回前端
+      同 saveContact：编辑时这位原来就有的号不算（原来就记着的号不因回收站里有而叫人捞）
     */
-    const 原有 = new Set<string>();
-    if (除了) {
-      const 原 = await 看全部(() => prisma.contact.findUnique({ where: { id: 除了 }, select: { phone: true, email: true, wechat: true, contactMethods: { select: { kind: true, numberKey: true } } } }));
-      for (const x of 原?.contactMethods ?? []) 原有.add(`${x.kind}|${x.numberKey}`);
-      if (原?.phone) 原有.add(`phone|${号键(原.phone)}`);
-      for (const [kind, v] of [["email", 原?.email], ["wechat", 原?.wechat]] as const) if (v?.trim()) 原有.add(`${kind}|${v.trim().toLowerCase()}`);
-    }
-    const 新的 = 号.行们.filter((x) => !原有.has(`${x.kind}|${x.numberKey}`));
+    const 新的 = 原 ? 新出现的号(号行, 原, (kind, v) => (v ? (kind === "phone" ? 号键(v) : v.trim().toLowerCase()) : "")) : 号行;
     const 回收站 = 新的.length ? await 联系人回收站撞(prisma, 新的) : null;
-    return { ok: true, 撞了, ...(回收站 ? { 回收站 } : {}) };
+    return { ok: true, 撞了, 老号撞, ...(回收站 ? { 回收站: 遮清过的回收站(回收站, 新的) } : {}) };
   } catch {
     return { ok: false, error: "号码没查成，保存时会再查一遍" };
   }
@@ -1048,6 +1044,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
     // 只验新加的、改过的行（11-17）：原来就有、一字没动的老号（导入进来的、改规矩之前存的）照原样留着，不挡改别的格
     const 号 = 交的号们 ? await 验联系人号码们(交的号们, 原?.contactMethods.map((x) => x.kind) ?? [], 原 ? (原.contactMethods.length ? 原.contactMethods : 联系人号码们(原, [])) : []) : null;
     if (号 && !号.ok) return 号;
+    if (号) 号.行们 = await 老号撞了留原样(号.行们, input.id, 主客户);
     const 电话 = 号 ? ({ ok: true, phone: null } as const) : 联系人电话(input.phone, 原?.phone);
     if (!电话.ok) return 电话;
     /*
@@ -1059,8 +1056,8 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
     const 查的行们 = 号
       ? 号.行们
       : 是企业版
-        ? ([["phone", 电话.phone], ["email", input.email], ["wechat", 规整(input).wechat]] as const)
-            .map(([kind, v]) => ({ kind, value: (v ?? "").trim(), numberKey: 老键(kind, v) }))
+        ? ([["phone", 电话.phone], ["email", input.email], ["wechat", 规整(input, 原?.wechat).wechat]] as const)
+            .map(([kind, v]) => ({ kind, value: (v ?? "").trim(), numberKey: 老键(kind, v), ...(kind === "wechat" && 原 ? 清过标([...原.contactMethods, ...联系人号码们(原, [])], v ?? "") : {}) }))
             .filter((x) => x.numberKey)
         : [];
     /** 这次新出现的号：事务里写之前再查一遍，两个人同时存同一个号只成一个 */
@@ -1074,9 +1071,9 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
       }
       // 在用的没撞、回收站里撞了（审核 11-18 新建入口 P2-6，P-删-08，同建档入口）：拦下给捞回
       const 回收站 = 是企业版 ? await 联系人回收站撞(prisma, 新的) : null;
-      if (回收站) return { ok: false as const, error: 联系人回收站撞话, 回收站 };
+      if (回收站) return { ok: false as const, error: 联系人回收站撞话, 回收站: 遮清过的回收站(回收站, 新的) };
     }
-    const data = { ...规整(input), phone: 电话.phone, ...(企?.ok ? 企.data : {}), isPrimary: 主要, customerId: 主客户 };
+    const data = { ...规整(input, 原?.wechat), phone: 电话.phone, ...(企?.ok ? 企.data : {}), isPrimary: 主要, customerId: 主客户 };
     const 落库id = await prisma.$transaction(async (tx) => {
       // 编辑走版本闸门（排查 D3）：期间有人改过就一行不写
       if (input.id) {

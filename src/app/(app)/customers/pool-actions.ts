@@ -178,9 +178,11 @@ async function 退回拦截<T extends { id: string; salesOwnerId: string }>(有�
   const 同事在推 = 查 ? await 有同事在推的客户(prisma, 有权限) : new Set<string>();
   // M-公海-15（11-05 用户）：客户电话、联系人、项目联系人的号码要有、而且全对才能放（谁放都一样）
   const 号码错 = 查 ? await 看全部(async () => 客户退回前查联系方式(prisma, 有权限.map((c) => c.id), await 退回号码种类表())) : new Map<string, string>();
-  if (查) for (const [id, 话] of await 退回微信撞号(prisma, 有权限.map((c) => c.id).filter((id) => !号码错.has(id)))) 号码错.set(id, 话); // T-1042
   const 验证中 = 查 ? await 客户验证中不能放公海(prisma, 有权限.map((c) => c.id)) : new Map<string, string>(); // X-77「推进和放公海都拦」（审核 11-18 P0）：放了验证状态被清、市场复核这一步就没了
-  return { 订单们, 有订单, 交接中, 同事在推, 号码错, 验证中, 能放: 有权限.filter((c) => !有订单.has(c.id) && !交接中.has(c.id) && !同事在推.has(c.id) && !号码错.has(c.id) && !验证中.has(c.id)) };
+  // T-1042：放在最后，别的原因退不了的不参加这批互相比
+  const 拦着 = (id: string) => [有订单, 交接中, 同事在推, 号码错, 验证中].some((x) => x.has(id));
+  if (查) for (const [id, 话] of await 退回微信撞号(prisma, 有权限.map((c) => c.id).filter((id) => !拦着(id)))) 号码错.set(id, 话);
+  return { 订单们, 有订单, 交接中, 同事在推, 号码错, 验证中, 能放: 有权限.filter((c) => !拦着(c.id)) };
 }
 
 /** 放进公海的实际工作（不导出：导出的 server action 谁都能调、me 不能由前端传）。跳过限额 = 批准后照申请人再放，不再占当日额度（E-612）；应归 = 提交申请时的负责人，现在不是他就不放（T-0945） */

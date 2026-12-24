@@ -172,6 +172,9 @@ export const 微信空格提示 = {
   两个号: "⚠️微信号中间有空格，两边各像一个完整的号，请分两行填",
 } as const;
 
+/** 号前面写的标签字，后面跟着空格或冒号的才算（总控 12-24 定）；没有分隔符的（wxabc123）是号的一部分，不动 */
+const 微信标签 = /^(?:(?:(?:wechat|weixin|微信)\s*id|wechat|weixin|微信号|微信|wx|vx|qq)(?:\s*[:：]\s*|\s+)(?=\S))+/i;
+
 const 微信样 = /^[a-zA-Z][a-zA-Z0-9_-]{5,19}$/;
 const 手机样 = /^(?:\+|00)?(?:86)?(1[3-9]\d{9})$/;
 const QQ样 = /^[1-9]\d{4,10}$/;
@@ -190,14 +193,15 @@ function 像两个号(段们: readonly string[]): boolean {
  * 微信号（B4）。不分大小写比（和外贸的微信查重同一个键法）。认三种（11-17，M-导入-43 ⑤）：
  * 字母开头 6–20 位字母、数字、_、-；拿大陆手机号当微信号的（存 11 位，+86 / 空格横杠去掉）；5–11 位纯数字、不以 0 开头（QQ 号那样的）。
  * 纯数字的是占位假号（全同、顺序）拦下。
- * 空格和不可见字符先去掉再验（T-1042）；空格两边各像一个完整号的不拼，叫人分两行填
+ * 前面的标签字（微信标签）、空格和不可见字符先去掉再验（T-1042）；空格两边各像一个完整号的不拼，叫人分两行填
  */
 function 验微信(原: string): 验号结果 {
-  const 段们 = 原.replace(/\p{Cf}/gu, "").replace(/\p{Cc}/gu, " ").trim().split(/\s+/);
+  const 净 = 原.replace(/\p{Cf}/gu, "").replace(/\p{Cc}/gu, " ").trim();
+  const 段们 = 净.replace(微信标签, "").split(/\s+/);
   const s = 段们.join("");
   if (!s || s.includes("*")) return 认不出;
-  const 有空格 = 段们.length > 1;
-  if (有空格 && 像两个号(段们)) return { ok: false, 状态: "格式错误", 提示: 微信空格提示.两个号 };
+  const 有空格 = /\s/.test(净);
+  if (段们.length > 1 && 像两个号(段们)) return { ok: false, 状态: "格式错误", 提示: 微信空格提示.两个号 };
   if (微信样.test(s)) return { ok: true, 类型: "微信", 值: s, 键: s.toLowerCase() };
   const 数 = 半角(s).replace(/[\-－—–]/g, "");
   const 手机 = 手机样.exec(数);
@@ -207,16 +211,19 @@ function 验微信(原: string): 验号结果 {
   return { ok: true, 类型: "微信", 值, 键: 值 };
 }
 
+/** 报撞号时代替号码的字（T-1042）：操作的人可能看不到完整号 */
+export const 清过遮字 = "（去掉空格后）";
+
 /** 有空格（含首尾）或不可见字符 */
 const 带空格 = /[\s\p{Cf}\p{Cc}]/u;
 
 /**
- * 不挡格式的几处（导入、外贸档案、老号照存）用：带空格或不可见字符、去掉后合格的给干净值；别的只去首尾空格，原样留着。
+ * 不挡格式的几处（导入、外贸档案、老号照存）用：带标签字、空格或不可见字符，去掉后合格的给干净值；别的只去首尾空格，原样留着。
  * 空格错 = 中间有空格又收拾不好的那句提示（不带号码）
  */
 export function 清微信(原: string | null | undefined): { 值: string; 空格错?: string } {
   const v = String(原 ?? "");
-  if (!带空格.test(v)) return { 值: v };
+  if (!带空格.test(v) && !微信标签.test(v)) return { 值: v };
   const r = 验微信(v);
   if (r.ok) return { 值: r.值 };
   return { 值: v.trim(), ...((Object.values(微信空格提示) as string[]).includes(r.提示) ? { 空格错: r.提示.replace("⚠️", "") } : {}) };

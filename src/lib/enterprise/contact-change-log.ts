@@ -32,12 +32,12 @@ export function 前后明细(前: 联系人快照, 后: 联系人快照): { 改�
 const 取快照 = (s: 联系人快照) => ({ 姓名: s.姓名 ?? "", 职位: s.职位 ?? "", 联系方式: s.联系方式 });
 
 /** 号码变了：在客户上记一行资料修改，历史变更页「资料修改」里显示「联系人「X」联系号码：旧 → 新」。没变不记 */
-export async function 记联系号码改动(a: { user: Actor; customerId: string; 姓名: string; 前: string; 后: string }) {
+export async function 记联系号码改动(a: { user: Actor; customerId: string; 姓名: string; 前: string; 后: string; /** 不是人手改的，摘要里写明 */ 摘要注?: string }) {
   if (a.前 === a.后) return;
   const 名 = a.姓名 || "—";
   await recordAudit({
     user: a.user, action: "update", entity: "Customer", entityId: a.customerId,
-    summary: `修改联系人「${名}」的联系号码`,
+    summary: `修改联系人「${名}」的联系号码${a.摘要注 ? `（${a.摘要注}）` : ""}`,
     detail: [{ 字段: `联系人「${名}」联系号码`, 原值: a.前, 新值: a.后 }],
   });
 }

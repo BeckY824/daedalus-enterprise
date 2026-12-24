@@ -97,7 +97,15 @@ export function 种类叫法(表: readonly 号码种类[], kind: string): string
 }
 
 export type 交上来的号 = { kind: string; value: string };
-export type 验好的行 = { kind: string; value: string; numberKey: string; region: string | null; /** 微信号是从这位原来带空格的老号收拾出来的（T-1042）：查重键没变也要再查一遍，报撞号时不带号码 */ 清过?: true };
+export type 验好的行 = { kind: string; value: string; numberKey: string; region: string | null; /** 微信号是从这位原来带空格的老号收拾出来的（T-1042）：查重键没变也要再查一遍，报撞号时不带号码 */ 清过?: true;
+  /** 这一行人没改、是系统收拾出来的：原来那一行。撞了别处就退回它（老号撞了留原样） */ 原样?: { value: string; numberKey: string }; /** 已经退回原样：不再查重 */ 留原样?: true };
+
+/** 原来那行带着空格、现在存干净值（人手改掉空格的也算）；原来另有一行就是干净值的不算 */
+export function 清过标(原有行: readonly { kind: string; value: string }[], v: string): { 清过?: true } {
+  const 键 = v.toLowerCase();
+  const 同键 = 原有行.filter((o) => o.kind === "wechat" && 联系人号查重键("wechat", 清微信(o.value).值) === 键);
+  return 键 && 同键.length && !同键.some((o) => o.value.trim().toLowerCase() === 键) ? { 清过: true } : {};
+}
 
 /**
  * 联系人表单交上来的几行号码（事务外调：要读字典）。kind 必须是字典里的一类（停用的也认：老号原样交回来），
@@ -112,11 +120,6 @@ export async function 验联系人号码们(
 ): Promise<{ ok: true; 行们: 验好的行[] } | { ok: false; error: string }> {
   const 表 = await 号码种类表();
   const 们: 验好的行[] = [];
-  /** 原来那行带着空格、现在存干净值（人手改掉空格的也算）；原来另有一行就是干净值的不算 */
-  const 清过标 = (v: string): { 清过?: true } => {
-    const 同键 = 原有行.filter((o) => o.kind === "wechat" && 联系人号查重键("wechat", 清微信(o.value).值) === v.toLowerCase());
-    return 同键.length && !同键.some((o) => o.value.trim().toLowerCase() === v.toLowerCase()) ? { 清过: true } : {};
-  };
   for (const 行 of 行们 ?? []) {
     if (!行 || typeof 行.value !== "string" || !行.value.trim()) continue;
     const kind = typeof 行.kind === "string" ? 行.kind : "";
@@ -124,7 +127,7 @@ export async function 验联系人号码们(
     const 净 = 老 && kind === "wechat" ? 清微信(老.value).值 : null;
     if (老 && 净 !== null && 净 !== 老.value.trim()) {
       const numberKey = 联系人号查重键(kind, 净);
-      if (!们.some((x) => x.kind === kind && x.numberKey === numberKey)) 们.push({ kind, value: 净, numberKey, region: null, ...清过标(净) });
+      if (!们.some((x) => x.kind === kind && x.numberKey === numberKey)) 们.push({ kind, value: 净, numberKey, region: null, ...清过标(原有行, 净), 原样: { value: 老.value, numberKey: 老.numberKey || 联系人号查重键(kind, 老.value) } });
       continue;
     }
     if (老) {
@@ -139,7 +142,7 @@ export async function 验联系人号码们(
     const r = 验一行号码(种, 行.value);
     if (!r.ok) return r;
     if (们.some((x) => x.kind === kind && x.numberKey === r.键)) continue;
-    们.push({ kind, value: r.值, numberKey: r.键, region: kind === "phone" ? 号码归属地("手机号", r.值)?.文字 ?? null : null, ...(kind === "wechat" ? 清过标(r.值) : {}) });
+    们.push({ kind, value: r.值, numberKey: r.键, region: kind === "phone" ? 号码归属地("手机号", r.值)?.文字 ?? null : null, ...(kind === "wechat" ? 清过标(原有行, r.值) : {}) });
   }
   if (们.length > 每人最多号码) return { ok: false, error: `一位联系人最多记 ${每人最多号码} 个号码` };
   return { ok: true, 行们: 们 };
