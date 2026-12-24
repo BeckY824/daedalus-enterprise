@@ -342,7 +342,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
 
     // T-1064：有电话的线索，邮箱被别的客户占着就照转、不带过去（线索上原样留着）。上面的闸门已经写过一行、拿到写锁，
     // 两人同时转同一个邮箱只有先提交的那家带上。没电话靠邮箱认人的上面查重过了，不在这里
-    const 邮箱占着 = 邮箱 === null && (await 线索邮箱占着(tx, lead.email, user.id));
+    const 邮箱占着 = 邮箱 === null && (await 线索邮箱占着(tx, lead.email, user.id, 读我));
     const 带的 = 邮箱占着 ? { ...lead, email: null } : lead;
 
     // 线索名 → 公司、联系人 → 姓名、行业和来源一起带过去（审查 M13），规则在 lib/lead-convert.ts

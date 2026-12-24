@@ -361,7 +361,7 @@ async function 分项目给(
   // 流转线（32G）要的线部门设置：事务外读好（事务占着唯一连接）
   const 线设 = input.定线 === "不改" ? null : await 读线部门();
   // 同老线索：入口查过能分配、看得到，事务里看全部（11-03 A3-4 市场管理分别人名下的假报「已被分配」）
-  const 落库 = await 看全部(() => 查完再写(async (tx): Promise<{ ok: true; fromUserId: string | null; 原名下?: string; 留下?: 留下的活; 同事待分配?: 同事待分配条[]; 还原: 自动分配还原; 算数: boolean; 补发: boolean } | Exclude<分给结果, { ok: true }>> => {
+  const 落库 = await 看全部(() => 查完再写(async (tx): Promise<{ ok: true; fromUserId: string | null; 整包?: boolean; 原名下?: string; 留下?: 留下的活; 同事待分配?: 同事待分配条[]; 还原: 自动分配还原; 算数: boolean; 补发: boolean } | Exclude<分给结果, { ok: true }>> => {
     // 付费开关（T-0577）：自动分配以写入这一刻库里的为准；超时自动转是标准版，不看
     if (input.自动 && !input.标准版转 && !(await 自动分配写时能用(tx))) return { ok: false, error: 自动分配没开通话 };
     const p = await tx.project.findUnique({ where: { id: p0.id } });

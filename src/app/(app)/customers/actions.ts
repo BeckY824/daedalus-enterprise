@@ -1043,7 +1043,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (first.count === 1) {
     const 改前行 = 改前 as unknown as Record<string, unknown>;
     await 记一笔(diffKeys(改前行, data as Record<string, unknown>), 改前行);
-    await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer, first.档);
+    const 档错 = await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer, first.档);
     const 带 = first.带;
     await 带走后通知(带);
     if (改前 && 改前.salesOwnerId !== data.salesOwnerId && !first.带?.数?.没转成) {
@@ -1058,7 +1058,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     }
     revalidateCustomer(input.id);
     await 客户存了推项目(me, input.id);
-    return { ok: true, id: input.id, 带走, ...(await 发起交接()) };
+    const 交接 = await 发起交接();
+    return 档错 ? { ok: false, error: `${b.customer}其他改动已保存；${档错}` } : { ok: true, id: input.id, 带走, ...交接 };
   }
 
   /**
@@ -1141,7 +1142,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (merged.错) return { ok: false, error: merged.错 };
     if (merged.count === 1) {
       await 记一笔(mine, currentRow, true);
-      await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer, merged.档);
+      const 档错 = await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer, merged.档);
       const 带 = merged.带;
       await 带走后通知(带);
       if (mine.includes("salesOwnerId") && current.salesOwnerId !== data.salesOwnerId && !merged.带?.数?.没转成) {
@@ -1155,7 +1156,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       }
       revalidateCustomer(input.id);
       await 客户存了推项目(me, input.id);
-      return { ok: true, id: input.id, 带走, ...(await 发起交接()) };
+      const 交接 = await 发起交接();
+      return 档错 ? { ok: false, error: `${b.customer}其他改动已保存；${档错}` } : { ok: true, id: input.id, 带走, ...交接 };
     }
   }
 
