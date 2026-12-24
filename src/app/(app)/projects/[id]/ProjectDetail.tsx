@@ -56,6 +56,7 @@ import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
+import { useViewAs } from "@/components/ViewAsContext";
 import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
@@ -789,6 +790,7 @@ export default function ProjectDetail({
   const 交付不在尾款 = p.企业版 && p.交付只在尾款 && !交付了 ? 交付不在尾款话(当前, null, 字典) : null;
   const 异常 = p.result === "异常状态";
   const 可改 = 能改 && !p.pooled;
+  const 摆编辑 = !useViewAs() && 可改; // 切换视图时不摆编辑笔（T-1040）
   // 企业版 11-01：只有负责人能改内容，总管理、上级、组员都只能看
   const 改不了话 = p.改不了话 ? p.改不了话 : p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改";
   const 不能改 = p.pooled ? (p.能领取 || p.领取不给 ? "这个项目在线索公海里，领取了才能改" : "这个项目在线索公海里，请找销售或销售管理领取后才能改") : 能改 ? undefined : 改不了话;
@@ -1559,15 +1561,15 @@ export default function ProjectDetail({
           {底价标}
           {AI卡钮}
           <ProjectStarButton projectId={p.id} 初值={p.收藏了 ?? false} />
-          {可改 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
+          {摆编辑 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
         </span>
       ) : AI卡钮 ? (
         // 独立项目页（没嵌在客户页）有 AI 按钮时才包一层；没有就保持下面原样，不动现有 DOM
         <span className="cd-card-acts">
           {AI卡钮}
-          {可改 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
+          {摆编辑 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
         </span>
-      ) : 可改 && (p.企业版
+      ) : 摆编辑 && (p.企业版
         ? <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>
         : <Button type="link" size="small" disabled={忙} onClick={() => set编辑开着(true)}>编辑</Button>)}
     >

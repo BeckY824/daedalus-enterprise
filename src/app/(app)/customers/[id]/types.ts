@@ -142,6 +142,8 @@ export type RecordProps = {
   能改沟通?: boolean;
   /** 企业版沟通记录能不能删（系统管理员或身为负责人的管理，M-权限-09 原口径 11-09；服务端 deleteFollowUp 同样拦）。默认能 */
   能删沟通?: boolean;
+  /** 「更多操作 ▾」客户组最后摆不摆「删除客户」（T-1040，lib/enterprise/customer-delete-entry.ts）；不传 = 不摆 */
+  能删客户?: boolean;
   /** 我能把这位放进公海吗：负责人本人或管理员（第 6 块） */
   能放公海?: boolean;
   /** 企业版转让客户：管理、总管理，负责人转自己的（11-02；服务端 assignSalesOwner 同样拦）。默认能 */
