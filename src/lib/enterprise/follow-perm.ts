@@ -358,8 +358,9 @@ async function 同事名下事项挡于(me: 谁, 取: () => Promise<{ customerId
  */
 export async function 名下事项够不着(me: 谁): Promise<{ 进不了: string[]; 改不了: string[]; 我负责项目的客户: string[] }> {
   if (!企业版()) return { 进不了: [], 改不了: [], 我负责项目的客户: [] };
+  // T-1071：只给名下有计划 / 待办的（页面只拿它判事项行的按钮；长名单账号整批下发 2–5 万字符）
   // E-1011：我名下有没进公海的项目的客户（页面判「只是项目负责人也只能动自己名下的」的 我是项目负责人，同 同事名下事项挡 服务端）；不限定的人也要给
-  const 我负责项目的客户 = (await defaultClient.project.findMany({ where: { ownerId: me.id, ...项目不在公海 }, distinct: ["customerId"], select: { customerId: true } })).map((x) => x.customerId);
+  const 我负责项目的客户 = (await defaultClient.project.findMany({ where: { ownerId: me.id, ...项目不在公海, customer: { OR: [{ plans: { some: {} } }, { tasks: { some: {} } }] } }, distinct: ["customerId"], select: { customerId: true } })).map((x) => x.customerId);
   if (!(await 限定的我(defaultClient))) return { 进不了: [], 改不了: [], 我负责项目的客户 };
   const [计划们, 待办们] = await Promise.all([
     prisma.followPlan.findMany({ distinct: ["customerId"], select: { customerId: true } }),

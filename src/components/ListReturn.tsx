@@ -14,6 +14,7 @@ import { useRememberedLists } from "@/components/BackToList";
 import LandingNote from "@/components/LandingNote";
 import { 底栏亮根 } from "@/lib/enterprise/mobile-tabs";
 import { 列表行已出现, 列表种of, 左栏列表种, 是详情页, 是记录页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入, 归属, 去一次性, 记导航, 导航快照, 解析导航, 订阅地址, 左栏回来的根, 改最近, 记直达, 记页位, 读页位, 内滚位, 改去, 没在加载 } from "@/lib/list-return";
+import { 抽屉走到 } from "@/lib/drawer-return";
 
 /** 当前地址（路径 + 查询串），和 记地址 存的同一个写法 */
 function useHereHref() {
@@ -58,6 +59,7 @@ export function ListMemory({ 自然 = "" }: { 自然?: string }) {
     上一页.current = pathname;
     const 本来 = { 左: 自然, 底: 底栏亮根(pathname) };
     记进入(pathname, 本来);
+    抽屉走到(pathname);
     const 净 = 去一次性(href);
     记导航(归属(pathname, 本来), pathname, 净);
     const 回根 = 从哪来 !== pathname ? 左栏回来的根(pathname) : null;

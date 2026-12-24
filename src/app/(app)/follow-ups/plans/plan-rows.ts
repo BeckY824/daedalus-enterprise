@@ -7,6 +7,8 @@ import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { requireUser } from "@/lib/auth";
 import { 取详情 } from "@/lib/plans-page";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 取项目行 } from "./project-rows";
 
 /**
  * 跟进计划页分批时，页面上要摆、手里却没有详情的那几条（2026-10-24）：
@@ -16,11 +18,13 @@ import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
  */
 export async function 补计划详情(keys: string[]) {
   const me = await requireUser();
-  if (!Array.isArray(keys) || keys.length > 500 || !keys.every((k) => typeof k === "string" && /^(plan|task):[\w-]+$/.test(k))) {
+  if (!Array.isArray(keys) || keys.length > 500 || !keys.every((k) => typeof k === "string" && /^(plan|task|project):[\w-]+$/.test(k))) {
     return { plans: [], tasks: [] };
   }
   const r = await 取详情(prisma, keys, undefined, await 计划页收窄(me));
   // 回访计划的去处同整页（E-283 第 3 条）
   const 别线计划 = await 别线计划们(me, r.plans); // 同整页（T-0803）
-  return { ...r, plans: (await 带回访去处(me, r.plans)).map((p) => (别线计划.has(p.id) ? { ...p, subject: 别线内容不显示 } : p)) };
+  // 项目下一步点「再看」缺的行（T-1071）
+  const 项目ids = 企业版() ? keys.filter((k) => k.startsWith("project:")).map((k) => k.slice("project:".length)) : [];
+  return { ...r, plans: (await 带回访去处(me, r.plans)).map((p) => (别线计划.has(p.id) ? { ...p, subject: 别线内容不显示 } : p)), ...(项目ids.length ? { 项目下一步: await 取项目行(me, 项目ids) } : {}) };
 }

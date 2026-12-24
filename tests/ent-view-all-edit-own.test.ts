@@ -270,6 +270,11 @@ describe("E-1011 P-看-22 只是项目负责人（不是客户负责人）也只
     expect(可勾({ 我是项目负责人: false })).toBe(true); // 既不是客户负责人也不是项目负责人：不进这一道
   });
   it("计划页 / 复盘页拿到的「我负责项目的客户」：项目负责人 = 有她的客户；客户负责人没项目的客户不在里面", async () => {
+    await 排(甲, "名单用计划甲", 销售B);
+    await 排(戊, "名单用计划戊", 销售A);
+    // T-1071：只下发名下有计划 / 待办的那些（页面只拿它判事项行的按钮）；长名单账号原来整批下发
+    const 无事项 = (await raw.customer.create({ data: { name: "QA-全看客户辛", phone: "13800005108", salesOwnerId: 销售A } })).id;
+    await raw.project.create({ data: { name: "QA-A的无事项项目", customerId: 无事项, ownerId: 销售A, creatorId: 销售A } });
     expect((await 以(销售B, () => 名下事项够不着({ id: 销售B, role: 角色[销售B] }))).我负责项目的客户).toEqual([甲]);
     expect((await 以(销售A, () => 名下事项够不着({ id: 销售A, role: 角色[销售A] }))).我负责项目的客户).toEqual([戊]);
   });
