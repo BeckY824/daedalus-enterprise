@@ -34,7 +34,7 @@ export async function 星的来处(userId: string): Promise<string[] | null> {
   const 老 = 行.find((r) => r.key === 老收藏键(userId));
   if (!老) return null;
   // 收藏是本人的偏好，只读角色也照搬（同点星，见 app/(app)/favorites.ts 存）
-  if (!(await 正在切换视图()) && (await 试搬(userId))) return null;
+  if (await 试搬(userId)) return null;
   try {
     const ids: unknown = JSON.parse(老.value);
     return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
@@ -58,8 +58,8 @@ export async function 这几位里点亮的(userId: string, customerIds: string[
   return new Set(行.flatMap((r) => (r.id ? [r.id] : [])));
 }
 
-/** 一次请求只试搬一回：锁库时每回要等满超时，试几回页面就慢几倍 */
-const 试搬 = cache((userId: string) => 系统写(() => 搬老收藏(userId)));
+/** 切换视图里不搬（看别人时不写库）；一次请求只试搬一回：锁库时每回要等满超时，试几回页面就慢几倍 */
+const 试搬 = cache(async (userId: string) => ((await 正在切换视图()) ? false : 系统写(() => 搬老收藏(userId))));
 
 /**
  * 同一事务里先占「已搬」标记、再插星：两个窗口同时进来，后到的那个撞主键整个回滚（不重）；插失败标记一起回滚（不丢）。
