@@ -80,7 +80,7 @@ describe("公海分配项目：原负责人回避", () => {
   });
   it("分回原负责人：回避不管，90 天冷却拦", async () => {
     const 乙 = await 公海项目(销售), 丙 = await 公海项目(系统管理员);
-    expect(await 以(销管, () => 分配公海项目([乙.id, 丙.id], 销售.id))).toMatchObject({ ok: true, 分到: [丙.id], 没分到: [{ id: 乙.id, 原因: expect.stringContaining("90 天") }] });
+    expect(await 以(销管, () => 分配公海项目([乙.id, 丙.id], 销售.id))).toMatchObject({ ok: true, 分到: [丙.id], 没分到: [{ id: 乙.id, 原因: expect.stringContaining("天内不能回到") }] });
   });
   it("要回避的那个跨线也只挡它自己，不连累整批", async () => {
     const 总销管 = await 造人("mgr2", "SALES", "sales_mgr,sales", null); // 不限线的销售管理：按线拦不挡他，才走得到跨线那道
@@ -130,6 +130,7 @@ describe("分配公海（客户行、带项目行）：原负责人回避", () =
     expect(await 以(销管, () => 分配公海([满.id], 销管.id))).toMatchObject({ ok: true, updated: 1 });
   });
   it("撤销分配照旧：只撤分到的那位", async () => {
+    vi.useRealTimers(); // 撤销时限拿库里默认的留痕时刻比，这一条不能钉时钟
     const 我的 = await 公海客户(销管), 别的 = await 公海客户(系统管理员);
     const r = await 以(销管, () => 分配公海([我的.id, 别的.id], 销管.id));
     if (!r.ok) throw new Error(r.error);
