@@ -2278,7 +2278,7 @@ it("[T-1040] 切换视图：沟通的修改 / 删除、待办删除、解除关�
   const 项目改 = { 可改沟通: true, 可删沟通: true };
   const { page, errors } = await 开(1280, { 项目改, 视图: true, 进来: "?补手机号=1" });
   const 沟通钮 = page.getByRole("button", { name: "这条沟通的更多操作" }), 删待办 = page.getByRole("button", { name: "删除待办" });
-  const 解除 = page.getByRole("button", { name: /^解除和 .* 的关联$/ });
+  const 解除 = page.locator('button[aria-label^="解除和 "]'); // 关联卡默认收着，按属性数
   try {
     await expect.poll(() => new URL(page.url()).searchParams.has("补手机号"), "参数用掉了").toBe(false);
     expect(await page.getByRole("dialog").count(), "不开联系人表单").toBe(0);
