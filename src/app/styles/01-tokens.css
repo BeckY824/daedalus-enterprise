@@ -32,6 +32,7 @@
   --field-line-hover: #86868b;
   --toggle-off: var(--field-line); /* 开关关着的底（冷灰，复用 --field-line，不另加色值）。暗黑在 dark.css 换 */
   --ctl-line: #86868b;
+  --input-line: #8e8e93;       /* 输入框、搜索框的框（对白 3.3:1，T-1095）。只在输入控件上顶替 --field-line（12-antd-skin.css），卡片、胶囊、分隔的浅框不跟着变深 */
   --panel: #ffffff;          /* 面板底 */
   --workbench: #f5f5f7;      /* 工作台底 */
   --hover: #ececee;          /* 悬停灰 */
