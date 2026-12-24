@@ -3,6 +3,7 @@
  * 仅项目联系人动作（project-only-contact-actions.ts）共用一份，校验口径一处改。"use server" 文件只能导出异步函数，所以放这里
  */
 import { 认回打码号 } from "@/lib/phone";
+import { 企业清微信 } from "@/lib/enterprise/contact-format";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
 import { 性别们, 爱好上限, 联系人地址上限, 认生日, 验一行号码, type 号码种类 } from "@/lib/enterprise/customer-v2";
 import type { 交上来的号 } from "@/lib/enterprise/customer-v2-db";
@@ -46,13 +47,14 @@ export function 未归属联系人电话(交回: string | null | undefined, 原:
   return r.ok ? { ok: true, phone: r.值 } : { ok: false, error: r.error.replace("⚠️", "") };
 }
 
-export function 规整(input: 联系人字段) {
+/** 原微信 = 编辑前那格：一字没动的照原样留着（只交老三格的入口不写号码子表，单收拾这一格两边会对不上） */
+export function 规整(input: 联系人字段, 原微信?: string | null) {
   return {
     name: (input.name ?? "").trim(),
     position: input.position || null,
     phone: input.phone || null,
     email: input.email || null,
-    wechat: input.wechat || null,
+    wechat: (input.wechat?.trim() !== 原微信?.trim() ? 企业清微信(input.wechat).值 : input.wechat) || null,
     remark: input.remark || null,
   };
 }

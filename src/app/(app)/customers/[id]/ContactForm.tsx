@@ -24,6 +24,7 @@ import { useFormGuard } from "@/lib/form-guard";
 import InlineConfirm from "@/components/InlineConfirm"; import { WhyOff } from "@/components/SchemeC";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 清微信, 清过遮字 } from "@/lib/enterprise/contact-format";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 
 /** 服务端拒绝对到哪一格：只认开头几个字；号码几行另由 号码哪一行 认；对不上的（撞号、没权限、别人改过）写在按钮上方 */
@@ -207,6 +208,15 @@ export default function ContactForm({
   const [回收站号, set回收站号] = useState<{ 类型: string; 值: string } | null>(null);
   /** 撞号 / 回收站是失焦先查出来的（还没点保存）：黄条标题换一句；点保存撞了的照旧 */
   const [先查的, set先查的] = useState(false);
+  /** 没改过的老微信号，去掉空格后撞了别处：存的时候照原样留着，那一格下面提示（T-1042） */
+  const [老号撞, set老号撞] = useState<string[]>([]);
+  useEffect(() => {
+    const 老 = open && 企业 && record ? (record.号码们 ?? []).filter((x) => x.kind === "wechat" && 清微信(x.value).值 !== x.value.trim()) : [];
+    if (!老.length) return;
+    let 在 = true;
+    联系人号码先查(老.map((x) => ({ kind: x.kind, value: x.value })), record!.id, customerId ?? null).then((r) => { if (在 && r.ok) set老号撞(r.老号撞 ?? []); }).catch(() => {});
+    return () => { 在 = false; };
+  }, [open, 企业, record, customerId]);
   const 查序 = useRef(0);
   /** dt.contact：号码那格失焦就查一遍撞没撞（企业版），撞了把黄条摆出来，给「挂到本客户」 */
   async function 失焦查号() {
@@ -223,6 +233,7 @@ export default function ContactForm({
     const 归属 = customerId ?? (form.getFieldValue("customerId") as string | undefined) ?? null;
     const r = await 联系人号码先查(们, record?.id ?? null, 归属).catch(() => null);
     if (序 !== 查序.current || !r?.ok) return;
+    set老号撞(r.老号撞 ?? []);
     // 两条黄条只摆一条（复审 #384）：撞了收起回收站那条，回收站有收起撞号那条
     if (r.撞了.length) { set回收站号(null); set撞号(r.撞了); set先查的(true); }
     // 回收站里有（11-20 3703 实操）：失焦就摆「从回收站捞回」，同建档向导，不等点保存
@@ -232,7 +243,7 @@ export default function ContactForm({
   const [上次开着, set上次开着] = useState(open);
   if (上次开着 !== open) {
     set上次开着(open);
-    if (open) { set撞号(null); set回收站号(null); }
+    if (open) { set撞号(null); set回收站号(null); set老号撞([]); }
   }
   /** 黄条里「挂到本客户」没成的原因：就地写在框顶上（不弹顶部提示，原型 g.notice） */
   const [就地错, set就地错] = useState<string | null>(null);
@@ -355,7 +366,7 @@ export default function ContactForm({
           data-testid="contact-trash-hit"
           // 号码全公司唯一：捞回后号码记在捞回的那位客户身上，这位联系人照样存不下，所以不说「捞回就能存」（复审 #384）
           message={回收站话(先查的)}
-          description={<RescueKey 类型={回收站号.类型} 值={回收站号.值} 捞回了={() => {}} />}
+          description={回收站号.值 === 清过遮字 ? "要捞回请找系统管理员" : <RescueKey 类型={回收站号.类型} 值={回收站号.值} 捞回了={() => {}} />}
         />
       )}
       {撞号 && (
@@ -485,6 +496,13 @@ export default function ContactForm({
                           </Form.Item>
                           <Button icon={<MinusCircleOutlined />} onClick={() => { 收号码红字(); remove(行.name); }} aria-label="去掉这一行" />
                         </Space.Compact>
+                        {老号撞.length > 0 && (
+                          <Form.Item noStyle shouldUpdate>
+                            {() => 老号撞.includes(String(form.getFieldValue(["号码们", 行.name, "value"]) ?? "").trim()) && (
+                              <div className="ant-form-item-extra" role="status">这个微信号去掉空格后和别处的号重复，先照原样留着，请核对</div>
+                            )}
+                          </Form.Item>
+                        )}
                         </Form.Item>
                       ))}
                       {两格红 && <div className="ant-form-item-explain-error cf-two-err" role="alert">{姓名号码至少一项}</div>}

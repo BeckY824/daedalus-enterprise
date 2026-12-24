@@ -62,7 +62,7 @@ import { 客户验证中不能放公海 } from "@/lib/project/lead-verify-guard"
 import { Prisma } from "@/generated/prisma";
 import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
-import { 客户退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check";
+import { 客户退回前查联系方式, 退回号码种类表, 退回微信撞号, 退回写回微信, 记退回写回, type 微信写回痕 } from "@/lib/enterprise/return-contact-check";
 import { 还负责人 } from "@/lib/project/owner-write";
 import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育 } from "@/lib/project/nurture";
 import { 系统分配方式 } from "@/lib/project/proj-fields";
@@ -179,7 +179,10 @@ async function 退回拦截<T extends { id: string; salesOwnerId: string }>(有�
   // M-公海-15（11-05 用户）：客户电话、联系人、项目联系人的号码要有、而且全对才能放（谁放都一样）
   const 号码错 = 查 ? await 看全部(async () => 客户退回前查联系方式(prisma, 有权限.map((c) => c.id), await 退回号码种类表())) : new Map<string, string>();
   const 验证中 = 查 ? await 客户验证中不能放公海(prisma, 有权限.map((c) => c.id)) : new Map<string, string>(); // X-77「推进和放公海都拦」（审核 11-18 P0）：放了验证状态被清、市场复核这一步就没了
-  return { 订单们, 有订单, 交接中, 同事在推, 号码错, 验证中, 能放: 有权限.filter((c) => !有订单.has(c.id) && !交接中.has(c.id) && !同事在推.has(c.id) && !号码错.has(c.id) && !验证中.has(c.id)) };
+  // T-1042：放在最后，别的原因退不了的不参加这批互相比
+  const 拦着 = (id: string) => [有订单, 交接中, 同事在推, 号码错, 验证中].some((x) => x.has(id));
+  if (查) for (const [id, 话] of await 退回微信撞号(prisma, 有权限.map((c) => c.id).filter((id) => !拦着(id)))) 号码错.set(id, 话);
+  return { 订单们, 有订单, 交接中, 同事在推, 号码错, 验证中, 能放: 有权限.filter((c) => !拦着(c.id)) };
 }
 
 /** 放进公海的实际工作（不导出：导出的 server action 谁都能调、me 不能由前端传）。跳过限额 = 批准后照申请人再放，不再占当日额度（E-612）；应归 = 提交申请时的负责人，现在不是他就不放（T-0945） */
@@ -238,14 +241,18 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
   const 额度上限 = !跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置（非企业版时 占额度们 自己放行，不看这个数）
   // T-0902：负责人和拦截都是事务外读的，写之前在同一笔事务里再核一遍，对不上的整位不动（不占额度、不挂审批）
   let 变了 = new Map<string, 变动>();
+  let 写回痕: 微信写回痕[] = [];
   const 公海项目 = 企
     ? await 查完再写(async (tx) => {
         拆 = null;
         额错 = null;
         判断 = null;
+        写回痕 = [];
         变了 = await 进公海前复核(tx, 能放);
         const 没变 = 能放.filter((c) => !变了.has(c.id));
         if (!没变.length) return [];
+        const 撞号 = [...(await 退回微信撞号(tx, 没变.map((c) => c.id))).values()][0]; // 拦截之后才撞上的
+        if (撞号) { 额错 = 撞号; return []; }
         const 核 = await 判断闸(tx, 没变);
         if (!核.ok) { 额错 = 核.error; return []; }
         const 额 = 跳过限额 ? null : await 占额度们(tx, me, 组织, "customer", 没变.map((c) => c.id), { reason: 选.值 ?? null, 上限: 额度上限, opts: 核.存 });
@@ -253,11 +260,13 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
         if (额 && 额.ok) 拆 = 额;
         const 直 = new Set(额 && 额.ok ? 额.直接 : 没变.map((c) => c.id));
         const 放 = 没变.filter((c) => 直.has(c.id));
+        写回痕 = await 退回写回微信(tx, 放.map((c) => c.id));
         判断 = 放.some((c) => 核.线索?.has(c.id)) ? 核.判断 : null; // 有线索的那几位都挂了审批，这次直接放的就没有判断
         return 放.length ? 放进公海连项目(tx, 放, me.id, reason, 判断) : [];
       })
     : (await prisma.customerPool.createMany({ data: 能放.map((c) => ({ customerId: c.id, userId: me.id, reason })) }), []);
   if (额错) return { ok: false, error: 额错 };
+  await 记退回写回(me, 写回痕);
   if (变了.size === 能放.length) {
     // 批准后照申请人放的：已经不归他了，说法和「点批准之前就转走了」同一句（release-cap.ts 认它不重新计时）
     return { ok: false, error: 跳过限额 && [...变了.values()].every(离开原主了) ? 客户不在名下说明 : 都变了话([...变了.values()], b.customer, 跳过限额) };

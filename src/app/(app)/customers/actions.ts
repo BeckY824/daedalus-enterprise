@@ -1,5 +1,6 @@
 "use server";
 
+import { 企业清微信 } from "@/lib/enterprise/contact-format";
 import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 客户筛选条件, 认得的条件, type 客户条件 } from "./query";
@@ -2447,10 +2448,13 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   if ((外贸键 as readonly string[]).includes(key)) {
     const k = key as keyof 外贸档案;
     // 企业版客户级别只有 S / A / B / C（定稿 P5 第 23 条），不走外贸那套 A–D
-    const 企级 = 企业版() && k === "level" ? 认企业级别(v) : null;
-    if (企业版() && k === "level" && 企级 === undefined) return { ok: false, error: "客户级别只能是 S / A / B / C" };
-    const r: { ok: true; v: string | null } | { ok: false; error: string } = 企业版() && k === "level" ? { ok: true, v: 企级 ?? null } : 规整外贸格(k, k === "country" ? 认国家(v) : v);
+    const 企业级 = 企业版() && k === "level";
+    const 企级 = 企业级 ? 认企业级别(v) : null;
+    if (企业级 && 企级 === undefined) return { ok: false, error: "客户级别只能是 S / A / B / C" };
+    const r: { ok: true; v: string | null } | { ok: false; error: string } = 企业级 ? { ok: true, v: 企级 ?? null } : 规整外贸格(k, k === "country" ? 认国家(v) : v);
     if (!r.ok) return r;
+    const 空格错 = k === "wechat" ? 企业清微信(v).空格错 : undefined;
+    if (空格错) return { ok: false, error: 空格错 };
     const 人 = await prisma.customer.findUnique({ where: { id }, select: { ...显名列, extra: true } });
     if (!人) return { ok: false, error: `这条${b.customer}已被删除` };
     const 原 = 人.extra?.[k] ?? null;
