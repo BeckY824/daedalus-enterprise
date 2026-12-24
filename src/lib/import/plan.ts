@@ -15,6 +15,7 @@
  * 微信也没有拿阿里国际站 ID 认（2026-10-21）。
  */
 import { WA列, 号在WA列话, 拆出账号名, 拆没对上的列, 要手机号话 } from "./at-name";
+import { 认WA格, 是WA列, 号认不出话 } from "../enterprise-import/wa-phone";
 import { businessDayjs, businessTimeZone } from "../business-clock";
 import { parseDateInput } from "../date-input";
 import { calendarDay } from "../schedule-date";
@@ -420,6 +421,21 @@ export function 摊开(p: 排布): 一行[] {
       去名后.set(列, 拆.余);
       if (并备注) 问题.push({ 列, 字段: "whatsapp", 原值: 原, 说法: `「${拆.名们.join("、")}」没写进去：${要手机号话}`, 严重: 拆.余 ? "照收" : "留空", ...(像手机号(规整手机号(拆.余)) ? { 标: "只导号码" } : {}) });
     });
+    /*
+      企业版：电话空着、没对上字段的 WhatsApp 列里认得出号的，第一个直接当电话（T-1008，Even E-1107 第 06 条；和设置里的企业版导入同一个 认WA格）。
+      放进电话的号不再进备注；同一格还有别的号、别的字的，剩下的照旧进备注。电话那格写了却看不懂的不替他换，照旧叫他改
+    */
+    const WA余 = new Map<number, string>();
+    let WA认不出 = false;
+    const WA多的号: string[] = [];
+    if (规格.has("contactName") && !问题.some((q) => q.字段 === "phone" && q.严重 === "拦行")) p.表头.forEach((h, 列) => {
+      if (值.phone || p.映射[列] || !是WA列(h ?? "")) return;
+      const { 号们, 待核, 说明 } = 认WA格(去名后.get(列) ?? 格值(列));
+      if (!号们.length) return void (WA认不出 ||= 待核.length > 0);
+      值.phone = 号们[0];
+      WA多的号.push(...号们.slice(1));
+      WA余.set(列, [...号们.slice(1), ...待核, ...说明].join(" / "));
+    });
     p.映射.forEach((字段, 列) => {
       if (字段 ? !落默认的列.has(列) : !并备注) return;
       // 自家导出带的只读列（金额、渠道归属）：导回来不并进备注——那是算出来的，下次金额一变再导又多一行（2026-10-05 复查）
@@ -433,7 +449,7 @@ export function 摊开(p: 排布): 一行[] {
         写成「第 3 列：北京」，人照着列号回 Excel 里一眼对得上（2026-10-04 J-056）
       */
       const 头 = (p.表头[列] ?? "").trim() || (字段 ? 规格.get(字段)?.label ?? "" : `第 ${列 + 1} 列`);
-      const v = 去名后.get(列) ?? (r[列] ?? "").trim();
+      const v = WA余.get(列) ?? 去名后.get(列) ?? (r[列] ?? "").trim();
       if (!头 || !v) return;
       /*
         表头看着是日期、格子是 Excel 序列号（46284）的：写成日期再并进去。原来备注里是「最近联系：46284」，
@@ -457,7 +473,7 @@ export function 摊开(p: 排布): 一行[] {
       if (像手机号(n)) 值.phone = n;
     }
     const 没对上 = (re: RegExp) => p.表头.flatMap((h, 列) => (!p.映射[列] && re.test(规整表头(h)) && (去名后.get(列) ?? r[列] ?? "").trim() ? [(去名后.get(列) ?? r[列] ?? "").trim()] : []));
-    const 另号 = 没对上(另号表头);
+    const 另号 = [...new Set([...没对上(另号表头), ...WA多的号])];
     // 认人那两格。顺序要紧：先说没有手机号，再说姓名——手机号是认人的那一列
     let 进不了: string | undefined;
     const 外贸表 = p.字段表.some((f) => f.名 === "whatsapp");
@@ -475,7 +491,8 @@ export function 摊开(p: 排布): 一行[] {
       const 有座机 = 没对上(座机表头).length > 0;
       进不了 = 有格问题
         ? "手机号看不出是个号码"
-        : !外贸表 && 没对上(WA列).some((v) => 像手机号(规整手机号(v))) ? 号在WA列话 : 去名后.size ? 要手机号话
+        : WA认不出 ? 号认不出话
+        : !外贸表 && !规格.has("contactName") && 没对上(WA列).some((v) => 像手机号(规整手机号(v))) ? 号在WA列话 : 去名后.size ? 要手机号话
         : 有座机
           ? `这一行只有座机（公司总机），不拿它认人；在表里补上联系人电话${外贸表 ? "、WhatsApp、邮箱、微信或阿里 ID" : ""}再导`
           : 外贸表 ? "这一行没有电话、WhatsApp、邮箱、微信，也没有阿里 ID" : "这一行没有手机号";

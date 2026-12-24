@@ -78,9 +78,34 @@ describe("号和用户名连写：号取出来", () => {
   });
   it.each(["13900000101@example.com", "demo13900000101@example.com", "demo@example.com"])("邮箱不受影响 %s", (v) => expect(拆出账号名(v)).toBeNull());
 });
-describe("非外贸表：号写在没对上的 WhatsApp 列", () => {
-  const 摊 = (电话: string, wa: string) => 摊开({ 表头: ["姓名", "电话", "WhatsApp"], 数据: [["演示甲", 电话, wa]], 映射: ["name", "phone", null], 字段表: [...字段表(DEFAULT_BUSINESS).filter((f) => f.名 !== "whatsapp"), { 名: "contactName", label: "联系人", 别名: [] }] } as never)[0];
-  it.each([["", "@demo / 13900000101"], ["", "13900000101"], ["@demo", "+447700900101"]])("原因说号在 WhatsApp 列 %s %s", (电话, wa) => expect(摊(电话, wa).进不了).toBe("号码写在 WhatsApp 列，请放到电话列再导"));
+describe("企业版粘贴 / 表格导入：号写在没对上的 WhatsApp 列，电话空着就直接当电话（T-1008）", () => {
+  const 摊 = (电话: string, wa: string, 头 = "WhatsApp") => 摊开({ 表头: ["姓名", "电话", 头], 数据: [["演示甲", 电话, wa]], 映射: ["name", "phone", null], 字段表: [...字段表(DEFAULT_BUSINESS).filter((f) => f.名 !== "whatsapp"), { 名: "contactName", label: "联系人", 别名: [] }] } as never)[0];
+  it.each([
+    ["", "@demo / 13900000101", "13900000101"],
+    ["", "13900000101", "13900000101"],
+    ["@demo", "+447700900101", "+447700900101"],
+    ["", "https://wa.me/447700900101", "+447700900101"],
+    ["", "447700900101.0", "+447700900101"],
+  ])("放进电话、不再进备注 %s %s", (电话, wa, 号) => {
+    const 行 = 摊(电话, wa);
+    expect(行.进不了).toBeUndefined();
+    expect(行.值.phone).toBe(号);
+    expect(行.值.remark).toBeUndefined();
+    expect(行.并进备注).toBeUndefined();
+  });
+  it("一格两个号：第一个当电话，第二个留在备注、也拿去查重", () => {
+    const 行 = 摊("", "+447700900101 +447700900102", "WhatsApp 号码");
+    expect(行.值).toMatchObject({ phone: "+447700900101", remark: "WhatsApp 号码：+447700900102" });
+    expect(行.另号).toContain("+447700900102");
+  });
+  it("电话有号的、电话写了却看不懂的：WhatsApp 列照旧进备注，不替他换", () => {
+    expect(摊("13900000101", "+447700900101").值).toMatchObject({ phone: "13900000101", remark: "WhatsApp：+447700900101" });
+    expect(摊("一二三", "+447700900101").进不了).toBe("手机号看不出是个号码");
+  });
+  it("号认不出的说改对再导，不猜国家码", () => {
+    expect(摊("", "4155550123").进不了).toBe("WhatsApp 里的号码认不出，请改对再导");
+    expect(摊("", "4155550123").值.phone).toBeUndefined();
+  });
   it("没有号的照旧说先要手机号", () => expect(摊("", "@demo").进不了).toBe(要手机号话));
 });
 describe("企业批量导入", () => {
