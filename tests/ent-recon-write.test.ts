@@ -661,7 +661,7 @@ describe("红字发票（财务板块，T-1056）", () => {
     expect(await 建({ invoiceNo: "GROUP-1" })).toEqual({ ok: false, error: expect.stringContaining("红字发票要用它自己的号码") });
     const r = 好(await 建());
     expect(await 合()).toBe(350);
-    好(await 以谁的身份(财务.id, () => 改发票(财务, r.id, 票({ amount: -60, prevAmount: -50, prevCurrency: "CNY", amountReason: "其他：编造原因" }))));
+    好(await 以谁的身份(财务.id, () => 改发票(财务, r.id, 票({ amount: -60, prevAmount: -50, prevCurrency: "CNY", amountReason: "其他原因：编造原因" }))));
     expect(await 合()).toBe(340);
   });
 

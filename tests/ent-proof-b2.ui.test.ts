@@ -141,6 +141,48 @@ it("发票卡：只能看的人不摆任何按钮；口径 ③ B（确认后不�
   } finally { await 只看.page.close(); }
 });
 
+it("红字发票（财务板块，T-1056）：总开关关着不出现勾选；开着勾上后金额收负数、「含几个订单」收起，带 red 提交", async () => {
+  const 关 = await open(1280, "inv", { 数据: 发票卡() });
+  try {
+    await 关.page.getByTestId("invoice-add").click();
+    await 关.page.getByTestId("invoice-form").waitFor();
+    expect(await 关.page.getByLabel("红字发票", { exact: true }).count()).toBe(0);
+  } finally { await 关.page.close(); }
+  const { page, errors } = await open(1280, "inv", { 数据: 发票卡({ 红字: true }) });
+  try {
+    await page.getByTestId("invoice-add").click();
+    await page.getByLabel("发票号码").fill("RED-001");
+    await page.getByLabel("开票日期").fill(日(4)); await page.keyboard.press("Enter");
+    await page.getByLabel("这张票含多个订单").check();
+    await page.getByLabel("红字发票", { exact: true }).check();
+    expect(await page.getByLabel("这张票含多个订单").count()).toBe(0);
+    await page.getByLabel("发票金额").fill("50");
+    expect(await page.getByTestId("invoice-missing").innerText()).toContain("红字发票的金额要填负数");
+    await page.getByLabel("发票金额").fill("-50");
+    await page.getByLabel("发票号码").click();
+    expect(await page.getByLabel("发票金额").inputValue()).toBe("-50");
+    expect(await page.getByTestId("invoice-missing").count()).toBe(0);
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => ((window as unknown as W).__calls ?? []).length > 0);
+    expect((await 调用(page))[0]).toEqual(["建", "p1", { amount: -50, currency: "CNY", invoiceDate: 日(4), invoiceNo: "RED-001", red: true }]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("红字发票：改一张已有的红字票，勾着、金额是负数，改完带 red", async () => {
+  const { page, errors } = await open(1280, "inv", { 数据: 发票卡({ 红字: true, 发票们: [票("r1", { amount: -50 })] }) });
+  try {
+    await page.getByTestId("invoice-edit").click();
+    expect(await page.getByLabel("红字发票", { exact: true }).isChecked()).toBe(true);
+    expect(await page.getByLabel("发票金额").inputValue()).toBe("-50");
+    await page.getByLabel("发票号码").fill("RED-002");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => ((window as unknown as W).__calls ?? []).length > 0);
+    expect((await 调用(page))[0]).toEqual(["改", "r1", expect.objectContaining({ amount: -50, red: true, invoiceNo: "RED-002" })]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it.each([390, 1280])("%ipx 回款卡：已确认的写确认人和时刻、没有删除 / 传凭证 / 撤销；没确认的有确认、传凭证、删除；确认调服务端", async (w) => {
   const { page, errors } = await open(w, "pay", 回款卡(凭证()));
   try {
