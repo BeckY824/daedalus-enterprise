@@ -27,7 +27,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 算AI卡入口 } from "@/lib/ai-card-entry";
 import { 清空项目钱, 项目金额遮 } from "@/lib/project/amount-mask";
-import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 能领公海, 转让为什么不给, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 能填结算, 只读角色, 只看的人, 只看某人要改话, type 权限项目 } from "@/lib/enterprise/permissions";
+import { 读删除设定 } from "../../delete-requests/setting"; import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 能领公海, 转让为什么不给, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 能填结算, 只读角色, 只看的人, 只看某人要改话, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 项目来历 } from "@/lib/enterprise/customer-merge";
 import { 合并异议of } from "@/lib/enterprise/objection";
 import { 线索流失细分 } from "@/lib/enterprise/lost-split";
@@ -669,7 +669,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(企业版() && 能转 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id)) ? { 转后还能看: 候选.filter((c) => 能看项目(me, { ...p, ...换负责人(c.id), 已加入 }, org)).map((c) => c.id) } : {}),
     能放公海: !公海 && 能放回公海(me, p, org) && (能进公海的阶段 as readonly string[]).includes(p.phase) && !(企业 && p.result), // 已结束的不能单独放回（X-70）
     // 企业版删项目：项目负责人本人或系统管理员（V3.5.1，进回收站）；别的版本照旧按 能改
-    能删: 企业 ? !占位 && 能删除(me, org, 公海 ? null : p.ownerId) : 能改,
+    能删: 企业 ? !占位 && 能删除(me, org, 公海 ? null : p.ownerId) : 能改, 删除设定: 企业 ? await 读删除设定(me, org) : null,
     // 项目组员（V3.5.1）：进了组就能往组里拉人
     能加组员: 能加组员(me, p, org, 已加入.includes(me.id)),
     // 公海里的项目系统管理员能改组员（X-72）

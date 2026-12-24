@@ -141,7 +141,7 @@ export type RecordProps = {
   /** 企业版沟通记录能不能改（M-权限-09，11-02：负责人能改；服务端 saveFollowUp 同样拦）。默认能 */
   能改沟通?: boolean;
   /** 企业版沟通记录能不能删（系统管理员或身为负责人的管理，M-权限-09 原口径 11-09；服务端 deleteFollowUp 同样拦）。默认能 */
-  能删沟通?: boolean;
+  能删沟通?: boolean; /** 删除走法（T-1025）：null / 不给 = 开关关着 */ 删除设定?: import("@/components/DeleteAsk").删除设定 | null;
   /** 我能把这位放进公海吗：负责人本人或管理员（第 6 块） */
   能放公海?: boolean;
   /** 企业版转让客户：管理、总管理，负责人转自己的（11-02；服务端 assignSalesOwner 同样拦）。默认能 */

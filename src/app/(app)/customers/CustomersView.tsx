@@ -43,7 +43,7 @@ import DataList, { type 列 } from "@/components/DataList";
 import type { CustomerRow } from "./CustomerForm";
 import { 签约各币 } from "./export-table";
 import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, 转走项目预览of, type BulkResult } from "./actions";
-import { useDeleteCustomers } from "./useDeleteCustomers";
+import { useDeleteCustomers } from "./useDeleteCustomers"; import type { 删除设定 } from "@/components/DeleteAsk";
 import { useTransferConfirm } from "./useTransferConfirm";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import ImportHeadButton from "./ImportHeadButton";
@@ -326,7 +326,7 @@ type Props = {
   /** 团队有两个以上一级部门时的部门下拉（带缩进）；空 = 不摆 */
   部门选项?: { value: string; label: string }[];
   /** 能删客户：企业版有能删的角色（系统管理员；销售、销管、渠运删自己负责的，V3.5.1）；别的版本 true。false 时行菜单、批量工具条都不摆删除 */
-  能删?: boolean;
+  能删?: boolean; /** 删除走法（T-1025） */ 删除设定?: 删除设定 | null;
   /** 企业版这一页里我删不了的（不是我负责的、在公海的；系统管理员一律空）：行菜单不摆删除，批量勾到了先说清 */
   删不了ids?: string[];
   /** 这一页里我放不回公海的（P-公海-05，同服务端 能放回客户公海：不是能转让这位的、已在公海的）：勾的里一位都放不了时批量条不摆「放回公海」；
@@ -399,7 +399,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 删除设定, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -451,7 +451,7 @@ export default function CustomersView({
     return () => clearTimeout(t);
   }, [导出话]);
   const 视图中 = useViewAs();
-  const { 问删除 } = useDeleteCustomers((话) => 说(话, true));
+  const { 问删除 } = useDeleteCustomers((话) => 说(话, true), 删除设定);
   /** 确认框、按钮读屏名里叫这一行（11-19 企业版全称选填：空着兜简称 / 客户编号） */
   const 叫 = (r: CustomerRow) => (企业 ? 客户显名(r) : r.name);
   const { 先问转走的项目 } = useTransferConfirm(转让原因);
@@ -1317,7 +1317,7 @@ export default function CustomersView({
           // L-新2：删除是危险项——红字、上面一道分隔线，和编辑隔开
           ...(能删 && !删不了.has(r.id) ? [
             { type: "divider" as const, key: "delete-sep" },
-            { key: "delete", label: "删除", danger: true, onClick: () => void 问删除([{ id: r.id, name: 叫(r) }]) },
+            { key: "delete", label: 删除设定?.申请 ? "申请删除" : "删除", danger: true, onClick: () => void 问删除([{ id: r.id, name: 叫(r) }]) },
           ] : []),
         ];
         return (
@@ -1776,7 +1776,7 @@ export default function CustomersView({
                 void 问删除(selected.filter((id) => !删不了.has(id)).map(名), 清空, selected.filter((id) => 删不了.has(id)).map(名));
               }}
             >
-              删除
+              {删除设定?.申请 ? "申请删除" : "删除"}
             </Button></WhyOff>}
             {/* 其他按钮没了要说为什么（窄宽度：文字自己换行、不挤按钮）；跨页全选数不出 N 就不写数 */}
             {含只读能转 && <span className="muted list-sel-note" data-testid="只能转让提示">{含页外 ? "含只能转让的客户，其他操作先去掉这几位" : `含 ${只读能转数} 位只能转让的客户，其他操作先去掉这几位`}</span>}

@@ -10,7 +10,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
-import { 页面能改沟通, 页面能删沟通, 改客户挡of, 客户事项挡of } from "@/lib/enterprise/follow-perm";
+import { 读删除设定 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 客户事项挡of } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { requireUser } from "@/lib/auth";
@@ -509,7 +509,7 @@ export default async function CustomerDetailPage({
       // 兼教练已入组的同事客户：页面只读，但「新建项目」入口要有（1212A）；只读管理员、纯教练、未入组在 能给客户建项目 / 教练可建项目 两头已挡
       仅看可建项目={企 && !!只读 && 教练建项目 && 能给客户建项目(me, 组织, false)}
       能改沟通={可改沟通}
-      能删沟通={可删沟通}
+      能删沟通={可删沟通} 删除设定={企 ? await 读删除设定(me, 组织) : null}
       客户状态选项={客户状态选项}
       // 客户状态按字典项上色；项目模式开着按项目自动算（10-30，lib/enterprise/cust-status-auto-db.ts），章只读
       客户状态色={客户状态字典 ? 客户状态色表(客户状态字典) : undefined}

@@ -233,7 +233,7 @@ export default function RecordView({
   能改联系人 = true, 待办挡话,
   能领 = true,
   能改沟通 = true,
-  能删沟通 = true,
+  能删沟通 = true, 删除设定,
   换负责人记录 = [],
   线撤 = null,
   客户状态选项 = [],
@@ -607,7 +607,7 @@ export default function RecordView({
   const [就地话, set就地话] = useState<{ 话: string; 错?: boolean } | null>(null);
   const 说就地 = (话: string, 错 = false) => set就地话({ 话, 错 });
   // 删除前预检被挡：原因写在页头下面那一行（不弹顶部提示）
-  const { 问删除 } = useDeleteCustomers((话) => 说就地(话, true));
+  const { 问删除 } = useDeleteCustomers((话) => 说就地(话, true), 删除设定);
   // 过几秒收（换了一句就重新计时）
   useEffect(() => {
     if (!就地话) return;
@@ -1500,7 +1500,7 @@ export default function RecordView({
                 ...(只读 ? [] : [
                 { type: "divider" as const },
                 { key: "edit", icon: <EditOutlined />, label: `编辑${b.customer}资料`, onClick: () => setCustOpen(true) },
-                { key: "delete", icon: <DeleteOutlined />, danger: true, label: `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
+                { key: "delete", icon: <DeleteOutlined />, danger: true, label: 删除设定?.申请 ? "申请删除" : `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
                 // 公海（第 6 块）：多人时、我是负责人或管理员、还不在公海里
                 ...(!独自一人(users) && 能放公海 && !customer.pool
                   ? [{ key: "pool", icon: <InboxOutlined />, label: 企业 ? "退回公海" : "放回公海", onClick: () => void 公海动作("放进") }]

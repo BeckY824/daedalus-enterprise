@@ -6,6 +6,7 @@ import { useBusiness } from "@/lib/business-client";
 import { 签约叫 } from "@/lib/business-config";
 import { 问后果 } from "@/components/dialog-host";
 import type { 后果条 } from "@/components/ConsequenceDialog";
+import { 删除原因格, 问申请删除, type 删除设定 } from "@/components/DeleteAsk";
 import { deleteCustomers, 删除前清点, 客户删除预检, type 删除清点 } from "./actions";
 
 /** 框的标题：动作 + 那几位（后果框口径，不写「确认……？」）。名字太长由框自己折行 */
@@ -32,7 +33,7 @@ const 名单 = (名字: string[], 叫法: string) =>
  * 框还没开就挡住的（预检：名下有同事在推的项目、交接中…… / 没数清楚）：交给调用方 报错 就地写（列表顶上那行、详情页头下那行），
  * 调用方没给 报错 的：开一个只说原因的框（不弹顶部提示，原因不吞）。
  */
-export function useDeleteCustomers(报错?: (话: string) => void) {
+export function useDeleteCustomers(报错?: (话: string) => void, 设定?: 删除设定 | null) {
   const router = useRouter();
   const b = useBusiness();
 
@@ -49,7 +50,7 @@ export function useDeleteCustomers(报错?: (话: string) => void) {
       const preflight = await 客户删除预检(ids);
       // 预检挡住（名下有同事在推的项目、交接中……）：框还没开，原因交给调用方就地写
       if (!preflight.ok) return void 挡住(preflight.error);
-      数 = await 删除前清点(ids);
+      数 = 设定?.申请 ? (undefined as never) : await 删除前清点(ids);
     } catch {
       return void 挡住("没数清楚会一起删掉什么，先别删，刷新再试");
     }
@@ -57,8 +58,13 @@ export function useDeleteCustomers(报错?: (话: string) => void) {
     const 跳过条: 后果条[] = 跳过.length
       ? [{ 标: "跳过", 话: `${名单(跳过.map((r) => r.name), b.customer)} · 不是你负责的，留在原处` }]
       : [];
-    const 做 = async () => {
-      const res = await deleteCustomers(ids);
+    // 要系统管理员同意的人（T-1025）：不清点、不直接删，写原因提交申请
+    if (设定?.申请) {
+      return void (await 问申请删除(问后果, { 题: `申请${题}`, 设定, kind: "customer", ids, 跳过条, 交了: () => router.refresh() }));
+    }
+    const 填 = 设定 ? { 填写: 删除原因格(设定, "customer", ids) } : {};
+    const 做 = async (原因?: string) => {
+      const res = await (原因 === undefined ? deleteCustomers(ids) : deleteCustomers(ids, 原因));
       if (!res.ok) return res;
       删完?.();
       router.refresh();
@@ -82,6 +88,7 @@ export function useDeleteCustomers(报错?: (话: string) => void) {
         ],
         是: rows.length > 1 ? `删除 ${rows.length} 位` : "删除",
         做,
+        ...填,
       });
       return;
     }
@@ -108,6 +115,7 @@ export function useDeleteCustomers(报错?: (话: string) => void) {
       须知: 有签约 ? `我知道${签}也会删掉` : undefined,
       是: rows.length > 1 ? `删除 ${rows.length} 位` : "删除",
       做,
+      ...填,
     });
   }
 
