@@ -22,6 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { 有新版本话, 旧版本事件, 存好再刷新, 版本变了, 最短间隔毫秒, 定时毫秒 } from "@/lib/stale-deploy";
 import { 取现场, 听记位, 恢复滚动, 悄悄换, 未提交数, 装请求计数, 装输入监听, 能静默换 } from "@/lib/swap-guard";
 import { 先复制话, 刷新后再提交话, 带不回的, 装提交监听, 要重填话, type 旧版本详情 } from "@/lib/stale-submit";
+import { 复制文字 } from "@/lib/clipboard";
 import { 全局兜底话, 认动作错 } from "@/lib/action-error";
 
 /** 兜底那条亮多久 */
@@ -174,12 +175,7 @@ export default function UpdateBanner({ 载入时 }: { 载入时: string | null }
     );
   }
   const 复制 = async () => {
-    try {
-      await navigator.clipboard.writeText((撞上?.字 ?? []).join("\n\n"));
-      set复制了("已复制");
-    } catch {
-      set复制了("没复制成");
-    }
+    set复制了((await 复制文字((撞上?.字 ?? []).join("\n\n"))) ? "已复制" : "没复制成");
   };
   const 话 = !撞上 ? 有新版本话 : 撞上.字.length ? 先复制话(撞上.字.length) : 撞上.要重填 ? 要重填话 : 刷新后再提交话;
   return (
