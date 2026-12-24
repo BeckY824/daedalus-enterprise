@@ -1,0 +1,63 @@
+name: 两进程试验
+
+# 临时：只在试验分支 push 时跑，不进主干。做法见 scripts/ci/exp-two-proc.mjs，算分用 scripts/ci/exp-two-proc-summary.mjs。
+# 装依赖 / 浏览器 / 时区的写法照抄 ci.yml 的 unit，两种方式只差跑测试那一步。
+on:
+  push:
+    branches: [exp/two-proc-unit]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: exp-two-proc
+  cancel-in-progress: true
+
+jobs:
+  try:
+    name: 第 ${{ matrix.round }} 轮 片 ${{ matrix.shard }} ${{ matrix.mode }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # 一轮 6 台；三轮依次排，最多占 6 台，给别的 CI 留机器
+      max-parallel: 6
+      matrix:
+        round: [1, 2, 3]
+        # 基线提交 de3409ef 在 main 全套（run 51475508398）里测试那步最慢的 3 片：4、7、3（1596 / 1565 / 1558 秒）
+        shard: [4, 7, 3]
+        mode: [single, two]
+    env:
+      # 日期守卫的基线：试验分支的起点，两种方式用同一个
+      BASE: de3409ef031a387c83bb2f883ffad2df8701f92c
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch -q --depth=1 origin "$BASE"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
+      - run: npx prisma generate
+      - run: npx prisma generate --schema=prisma/control.prisma
+        env:
+          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: |
+          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
+          npx playwright install --with-deps chromium
+      - name: 跑测试
+        run: node scripts/ci/exp-two-proc.mjs run ${{ matrix.mode }} ${{ matrix.shard }} 12 ${{ matrix.round }}
+        env:
+          TZ: Asia/Shanghai
+          DATE_GUARD_BASE: ${{ env.BASE }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: exp2p-r${{ matrix.round }}-s${{ matrix.shard }}-${{ matrix.mode }}
+          path: test-results/exp2p-*
+          retention-days: 7

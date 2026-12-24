@@ -1,0 +1,39 @@
+# 两进程试验（exp/two-proc-unit）：两个进程都跑完后再单独串行跑的文件。一行一个路径，# 开头为注释。
+# 入选条件：用真实时钟量耗时、并断言「不超过多少」的，机器一忙就可能红。只看尺寸 / 条数、或用假时钟的不进。
+# 试验里红过的文件只许加进来一次，再重跑 3 轮。
+tests/big-perf.test.ts
+tests/card-scan-ai.test.ts
+tests/card-scan-server.test.ts
+tests/check-then-write.test.ts
+tests/desktop-dedicated-server.test.ts
+tests/direct-write-recognize.test.ts
+tests/eff-talk-db.test.ts
+tests/ent-audit-targets.test.ts
+tests/ent-await-assign-open-detail.test.ts
+tests/ent-coach-scope-long-list.test.ts
+tests/ent-creator-visible.test.ts
+tests/ent-e805-s4.test.ts
+tests/ent-import-rehearsal.test.ts
+tests/ent-pool-history-bench.test.ts
+tests/ent-required-block.test.ts
+tests/ent-scope-cold-cache.test.ts
+tests/feishu-bot-review-fix.test.ts
+tests/home-confirm-candidates.test.ts
+tests/import-10k-timing.test.ts
+tests/import-file-size.test.ts
+tests/invoice-ocr-fields.test.ts
+tests/invoice-ocr-pdf-worker.test.ts
+tests/llm-fallback-model.test.ts
+tests/notice-mask-variants.test.ts
+tests/offboard.test.ts
+tests/owner-log.test.ts
+tests/password-reset.test.ts
+tests/perf-85k-data-page.test.ts
+tests/perf-85k-market-follow-hide.test.ts
+tests/perf-85k-transfer-in-sort.test.ts
+tests/perf-85k-xf-filters.test.ts
+tests/prisma-log-mask-guard.test.ts
+tests/r2-ai-desktop-config.test.ts
+tests/r2-data-export.test.ts
+tests/r2-data-import.test.ts
+tests/sync-scoped-local.test.ts
