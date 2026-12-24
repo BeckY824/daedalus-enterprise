@@ -57,7 +57,7 @@ export type 一份结果 = {
   /** 折成人民币；没填金额或缺汇率 = null */
   人民币: 五数 | null;
   缺汇率: string[];
-  /** 合同和到账币种不同：折人民币比，由财务点是否收齐 */
+  /** 到账币种合同里没有、合同几种币而客户拿一种多付去顶另一种、或一种币的补充协议减另一种币：折人民币比，由财务点是否收齐 */
   要点收齐: boolean;
 };
 /** 一单（老单是其中一份）的应收、已收、余额、预收 / 待退、汇率差。平台单不走这里，走 平台合计 */
@@ -73,7 +73,10 @@ export function 算一份(x: { 应收: readonly 币额[] | null; 到账们: read
     const 应收 = 取(收, 币种), 已收 = 取(已, 币种);
     return { 币种, 应收, 已收, 余额: Math.max(0, 应收 - 已收), 预收: 没填 ? 0 : Math.max(0, 已收 - 应收), 待确认: 加(x.到账们.filter((p) => !p.已确认 && p.币种 === 币种).map((p) => p.金额分)) };
   });
-  const 要点收齐 = 收.some((r) => r.分 !== 0) && 已.some((r) => r.分 !== 0 && !收.some((s) => s.币种 === r.币种));
+  // 应收几种币有正有负（补充协议用另一种币减钱）：分币种看会又欠又多收，一样折人民币比
+  const 有减 = 收.some((r) => r.分 > 0) && 收.some((r) => r.分 < 0);
+  const 要点收齐 = 有减 || 收.some((r) => r.分 !== 0) && (已.some((r) => r.分 !== 0 && !收.some((s) => s.币种 === r.币种))
+    || (按币.some((r) => r.应收 > 0 && r.已收 > r.应收) && 按币.some((r) => r.应收 > r.已收)));
 
   const 缺 = new Set<string>();
   const 折算 = (数: number, 币: string, 汇率: number | null | undefined): number => {
@@ -83,7 +86,7 @@ export function 算一份(x: { 应收: readonly 币额[] | null; 到账们: read
     return 折(数, 汇率);
   };
   const 赢 = (数: number, 币: string) => 折算(数, 币, x.赢单汇率[币]);
-  const 应收 = 加(收.map((r) => 赢(r.分, r.币种))), 已收 = 加(净.map((r) => 折算(r.分, r.币种, r.汇率)));
+  const 合 = 加(收.map((r) => 赢(r.分, r.币种))), 应收 = 要点收齐 ? Math.max(0, 合) : 合, 已收 = 加(净.map((r) => 折算(r.分, r.币种, r.汇率)));
   const 差 = 应收 - 已收;
   const 余额 = 要点收齐 ? (x.点收齐 ? 0 : Math.max(0, 差)) : 加(按币.map((r) => 赢(r.余额, r.币种)));
   const 预收 = 要点收齐 ? (x.点收齐 ? 0 : Math.max(0, -差)) : 加(按币.map((r) => 赢(r.预收, r.币种)));
@@ -98,10 +101,10 @@ export function 合计们(份们: readonly Pick<一份结果, "人民币">[]): �
 }
 
 /**
- * 到账冲到各段（一个币种的阶段）：财务手改过的那几笔按手改的冲，剩下的先冲最早没结清的；冲不完的是预收。
+ * 到账冲到各段（一个币种的阶段；整单 = 同一单 算一份 的结果，传了预收才和它一致）：财务手改过的那几笔先按手改的冲，剩下的钱（含手改那笔没用完的）先冲最早没结清的；冲不完的是预收。
  * 退款先冲预收，不够的从最后一段往前扣。币种和阶段不同的到账不冲（要财务自己看）
  */
-export function 冲抵(阶段们: readonly 阶段[], 到账们: readonly 到账[], 退款们: readonly 退款[], 手改们: readonly { paymentId: string; stageId: string; 金额分: number }[] = []): { 每段: Map<string, number>; 预收: number } {
+export function 冲抵(阶段们: readonly 阶段[], 到账们: readonly 到账[], 退款们: readonly 退款[], 手改们: readonly { paymentId: string; stageId: string; 金额分: number }[] = [], 整单?: Pick<一份结果, "要点收齐" | "人民币">): { 每段: Map<string, number>; 预收: number } {
   const 段 = [...阶段们].sort((a, b) => a.序 - b.序), 币 = 段[0]?.币种;
   const 每段 = new Map(段.map((s) => [s.id, 0]));
   const 冲 = (id: string, 数: number) => 每段.set(id, (每段.get(id) ?? 0) + 数);
@@ -116,7 +119,7 @@ export function 冲抵(阶段们: readonly 阶段[], 到账们: readonly 到账[
       const 数 = s ? Math.max(0, Math.min(m.金额分, 剩, s.金额分 - (每段.get(s.id) ?? 0))) : 0;
       if (s && 数) { 冲(s.id, 数); 剩 -= 数; }
     }
-    if (手.length) 预收 += 剩; else 自动.push(剩);
+    自动.push(剩);
   }
   for (let 剩 of 自动) {
     for (const s of 段) { const 数 = Math.max(0, Math.min(剩, s.金额分 - (每段.get(s.id) ?? 0))); if (数) { 冲(s.id, 数); 剩 -= 数; } }
@@ -125,6 +128,8 @@ export function 冲抵(阶段们: readonly 阶段[], 到账们: readonly 到账[
   let 要扣 = 加(退款们.filter((r) => r.已确认 && 款.some((p) => p.id === r.paymentId)).map((r) => r.金额分));
   const 先 = Math.min(要扣, 预收); 预收 -= 先; 要扣 -= 先;
   for (const s of [...段].reverse()) { const 数 = Math.min(要扣, 每段.get(s.id) ?? 0); if (数) { 冲(s.id, -数); 要扣 -= 数; } }
+  // 要财务点收齐的单，别的币种欠的钱这里看不见：多出来多少以 算一份 为准（人民币段取它的数，别的币种的段不单报）
+  if (整单?.要点收齐) 预收 = 币 === 人民币 ? 整单.人民币?.预收 ?? 0 : 0;
   return { 每段, 预收 };
 }
 
@@ -170,20 +175,21 @@ export function 批到账of(币种: string, 到账们: readonly 批次到账[]):
 const 批已收 = (b: 平台批): number => (b.到账已确认 ? b.到账分 ?? 0 : 0);
 /**
  * 每批：应收 = 各单订单金额减确认的退货，再减确认的优惠；开票差 = 订单金额 - 开票，只供核对。
+ * 没结清的：到得比应收多的那部分单列 多到待结转，待结算最低 0。
  * 财务点了结清才有 差额 = 应收 - 到账、累计 = 上批累计 + 期初差额 + 差额（同平台同币种，按到账先后）；没结清的两个都是 null，应收减已确认的到账算 待结算
  */
-export function 平台结转(批们: readonly 平台批[]): (平台批 & { 应收: number; 待结算: number; 差额: number | null; 累计: number | null; 开票差: number | null })[] {
+export function 平台结转(批们: readonly 平台批[]): (平台批 & { 应收: number; 待结算: number; 多到待结转: number; 差额: number | null; 累计: number | null; 开票差: number | null })[] {
   const 累 = new Map<string, number>(), 到了 = (b: 平台批) => b.已结清, 排 = (b: 平台批) => (到了(b) ? b.时刻 ?? 0 : Infinity);
   return 批们.filter((b) => !b.作废).sort((a, b) => (排(a) === 排(b) ? (a.id < b.id ? -1 : 1) : 排(a) - 排(b))).map((b) => {
     const 应收 = 加(b.单们.map(单应收)) - (b.优惠已确认 ? b.优惠分 : 0);
     const 开票差 = b.开票分 === null ? null : 加(b.单们.map(单订单额)) - b.开票分;
-    if (!到了(b)) return { ...b, 应收, 待结算: 应收 - 批已收(b), 差额: null, 累计: null, 开票差 };
+    if (!到了(b)) return { ...b, 应收, 待结算: Math.max(0, 应收 - 批已收(b)), 多到待结转: Math.max(0, 批已收(b) - 应收), 差额: null, 累计: null, 开票差 };
     const 差额 = 应收 - 批已收(b), 键 = JSON.stringify([b.平台, b.币种]), 累计 = (累.get(键) ?? 0) + (b.期初差额分 ?? 0) + 差额;
     累.set(键, 累计);
-    return { ...b, 应收, 待结算: 0, 差额, 累计, 开票差 };
+    return { ...b, 应收, 待结算: 0, 多到待结转: 0, 差额, 累计, 开票差 };
   });
 }
-export type 平台合计行 = { 平台: string | null; 币种: string; 应收: number; 已收: number; 余额: 0; 待结算: number; 待结转: number };
+export type 平台合计行 = { 平台: string | null; 币种: string; 应收: number; 已收: number; 余额: 0; 待结算: number; 待结转: number; 多到待结转: number };
 /**
  * 同平台同币种一行，总数里平台单只从这里来。余额一直是 0：待结算（没进批次的、进了没到账的）和待结转都不算欠款、不催、不算预收。
  * 没进批的 = 没有挂在任何没作废批次上的平台单，只传新单（老单进批次前算在 拆老单 的历史未核，进了批次才从那边拿掉）；还不知道哪个平台时 平台 = null
@@ -191,13 +197,13 @@ export type 平台合计行 = { 平台: string | null; 币种: string; 应收: n
 export function 平台合计(批们: readonly 平台批[], 没进批的: readonly (平台单 & { 平台: string | null; 币种: string })[] = []): 平台合计行[] {
   const m = new Map<string, 平台合计行>();
   const 行 = (平台: string | null, 币种: string): 平台合计行 => {
-    const 键 = JSON.stringify([平台, 币种]), v = m.get(键) ?? { 平台, 币种, 应收: 0, 已收: 0, 余额: 0 as const, 待结算: 0, 待结转: 0 };
+    const 键 = JSON.stringify([平台, 币种]), v = m.get(键) ?? { 平台, 币种, 应收: 0, 已收: 0, 余额: 0 as const, 待结算: 0, 待结转: 0, 多到待结转: 0 };
     m.set(键, v);
     return v;
   };
   for (const b of 平台结转(批们)) {
     const v = 行(b.平台, b.币种);
-    v.应收 += b.应收; v.待结算 += b.待结算; v.已收 += 批已收(b);
+    v.应收 += b.应收; v.待结算 += b.待结算; v.多到待结转 += b.多到待结转; v.已收 += 批已收(b);
     if (b.累计 !== null) v.待结转 = b.累计;
   }
   for (const d of 没进批的) { const v = 行(d.平台, d.币种), n = 单应收(d); v.应收 += n; v.待结算 += n; }
@@ -206,24 +212,44 @@ export function 平台合计(批们: readonly 平台批[], 没进批的: readonl
 
 /**
  * 老单拆两份，各自再过 算一份。应收 = 应收of 的结果（整单）；变更们 = 打开以后各次生效变更的增减额（作废重签 = 新旧金额的差）。
- *   - 启用后 = 变更加起来，最低 0；历史未核 = 整单应收 - 启用后，所以净减少、结算差额都落在历史未核，两份相加恒等于整单
- *   - 已取消（财务核过）：启用后不超过留下的金额
- *   - 原来没填 = 打开前合同和项目上那格都没有金额：历史未核的应收回 null（没填金额），不当 0。那格有金额的，发起第一次变更时先补成主合同再算
+ *   - 启用后 = 变更加起来，最低 0、不超过整单应收（结算金额可能比加的还少）；历史未核 = 整单应收 - 启用后、最低 0，所以净减少、结算差额都落在历史未核
+ *   - 结算把整单定成一种币、变更里有别的币：按赢单汇率把变更净增加折成结算币种再卡上限；缺汇率不折，各币种照原样算，回 缺汇率
+ *   - 已取消（财务核过）：启用后 0，留下的钱全归历史未核
+ *   - 老平台单（来源 = 平台单）加过钱也不分：应收、到账、退款全归历史未核
+ *   - 原来没填 = 打开前合同和项目上那格都没有金额。后来有了结算金额、平台单金额（来源 = 应收of 的来源），或整单数超出打开后加的那部分（补录了合同），按数算；
+ *     都没有才把历史未核的应收回 null（没填金额），不当 0。那格有金额的，发起第一次变更时先补成主合同再算
  *   - 老单标成平台单、还没进批次的照样拆（落在历史未核）；进了批次就别再传进来，只在 平台合计 算
  *   - 退款跟着原来那笔到账；到账没选过归哪份的算原来的
  */
-export function 拆老单(x: { 应收: readonly 币额[] | null; 原来没填?: boolean; 变更们: readonly 币额[]; 到账们: readonly 到账[]; 退款们: readonly 退款[]; 已取消: boolean }) {
-  const 没填 = x.应收 === null || !!x.原来没填, 总 = 按币种加(x.应收 ?? []), 变 = 按币种加(x.变更们);
+export function 拆老单(x: { 应收: readonly 币额[] | null; 来源?: ReturnType<typeof 应收of>["来源"]; 原来没填?: boolean; 变更们: readonly 币额[]; 到账们: readonly 到账[]; 退款们: readonly 退款[]; 已取消: boolean; 赢单汇率?: Readonly<Record<string, number | null | undefined>> }) {
+  const 总 = 按币种加(x.应收 ?? []), 变 = 按币种加(x.变更们);
   const 币们 = [...new Set([...总, ...变].map((r) => r.币种))];
   const 总of = (币: string) => 总.find((r) => r.币种 === 币)?.分 ?? 0;
-  const 新 = 币们.map((币种) => {
+  const 平台 = x.来源 === "平台单";
+  let 新 = 币们.map((币种) => {
     const 增 = Math.max(0, 变.find((r) => r.币种 === 币种)?.分 ?? 0);
-    return { 币种, 分: x.已取消 ? Math.min(增, 总of(币种)) : 增 };
+    return { 币种, 分: x.已取消 || 平台 ? 0 : x.应收 === null ? 增 : Math.max(0, Math.min(增, 总of(币种))) };
   });
-  const 新款 = x.到账们.filter((p) => p.归 === "新加的"), 是新 = (id: string) => 新款.some((p) => p.id === id);
+  const 新款 = 平台 ? [] : x.到账们.filter((p) => p.归 === "新加的"), 是新 = (id: string) => 新款.some((p) => p.id === id);
+  // 别的币种有正数时，负的行留着给 算一份 折着抵
+  const 有正 = 总.some((r) => r.分 > 0);
+  let 史 = 币们.map((币种) => { const 剩 = 总of(币种) - (新.find((r) => r.币种 === 币种)?.分 ?? 0); return { 币种, 分: 有正 ? 剩 : Math.max(0, 剩) }; });
+  const 结 = x.来源 === "结算" && !x.已取消 && 总.length === 1 ? 总[0] : null;
+  const 异 = 结 ? 变.filter((r) => r.分 && r.币种 !== 结.币种) : [];
+  const 率 = (币: string): number => (币 === 人民币 ? 1 : x.赢单汇率?.[币] || 0);
+  const 缺汇率 = 结 && 异.length ? [结, ...异].map((r) => r.币种).filter((币) => !率(币)) : [];
+  if (结 && 异.length && !缺汇率.length) {
+    const 净 = 整(加(变.map((r) => r.分 * 率(r.币种))) / 率(结.币种)), 增 = Math.max(0, Math.min(净, 结.分));
+    // 没卡到、也没有减项：启用后保留原币种
+    新 = 净 <= 结.分 && 变.every((r) => r.分 >= 0) ? 变 : [{ 币种: 结.币种, 分: 增 }];
+    史 = [{ 币种: 结.币种, 分: Math.max(0, 结.分 - 增) }];
+  }
+  const 有确定数 = x.来源 === "结算" || x.来源 === "平台单" || 史.some((r) => r.分 !== 0);
+  const 没填 = !x.已取消 && (x.应收 === null || (!!x.原来没填 && !有确定数));
   return {
+    缺汇率,
     启用后: { 应收: 新, 到账们: 新款, 退款们: x.退款们.filter((r) => 是新(r.paymentId)) },
-    历史未核: { 应收: 没填 && !x.已取消 ? null : 新.map((r) => ({ 币种: r.币种, 分: 总of(r.币种) - r.分 })), 到账们: x.到账们.filter((p) => p.归 !== "新加的"), 退款们: x.退款们.filter((r) => !是新(r.paymentId)) },
+    历史未核: { 应收: 没填 ? null : 史, 到账们: x.到账们.filter((p) => !是新(p.id)), 退款们: x.退款们.filter((r) => !是新(r.paymentId)) },
   };
 }
 /** 登记到账时默认选哪份：启用后有增加 = 新加的 */
