@@ -27,6 +27,8 @@ import { 存指定人, 能办, 指定人们 } from "@/lib/enterprise/finance-peo
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 读成员 } from "@/lib/enterprise/feishu-identity";
 import { 能被看 } from "@/lib/enterprise/view-as";
+import { changeMyPassword } from "@/app/(app)/settings/actions";
+import { 哈希密码, 核对密码串 } from "@/lib/password";
 
 type 人 = { id: string; name: string; role: string };
 let 管: 人, 岗: 人, 兼: 人, 无角色: 人, 财: 人;
@@ -83,13 +85,13 @@ describe("岗位账号", () => {
     expect(能办("生产", { id: 岗.id, role: "SALES" }, await 读组织())).toBe(true);
   });
   it("第二道拦：就算有入口漏了公共拦截，数据范围层也一条不给，公海也不给；写不进；关着照旧看公海", async () => {
-    const 公 = await prisma.customer.create({ data: { name: "编的公海客户" } });
+    const 公 = await prisma.customer.create({ data: { name: "编的公海客户", phone: "13800000001", salesOwnerId: 管.id } });
     await prisma.project.create({ data: { name: "编的项目", customerId: 公.id, ownerId: 管.id, creatorId: 管.id } });
     const 数 = (id: string) => 以谁的身份(id, async () => [await prisma.customer.count(), await prisma.project.count(), (await prisma.customer.findUnique({ where: { id: 公.id } })) ? 1 : 0]);
     expect(await 数(岗.id)).toEqual([0, 0, 0]);
     expect(await 数(管.id)).toEqual([1, 1, 1]);
     expect((await 数(无角色.id))[0]).toBe(1);
-    await expect(以谁的身份(岗.id, () => prisma.customer.create({ data: { name: "写不进" } }))).rejects.toThrow("只能办发货待办");
+    await expect(以谁的身份(岗.id, () => prisma.customer.create({ data: { name: "写不进", phone: "13800000002", salesOwnerId: 管.id } }))).rejects.toThrow("只能办发货待办");
     await 开(false);
     expect((await 数(岗.id))[0]).toBe(1);
   });
@@ -97,13 +99,40 @@ describe("岗位账号", () => {
     expect(await 存指定人(管, await 读组织(), "生产", [])).toEqual({ ok: true }); 清();
     await 登录(岗);
     expect(await getCurrentUser()).toBeNull();
+    罐.票 = undefined;
     await prisma.entMember.update({ where: { userId: 岗.id }, data: { bizRole: "sales" } }); 清();
+    await 登录(岗);
     expect((await getCurrentUser())?.id).toBe(岗.id);
   });
   it("飞书里也不认；系统管理员不能以他的视图查看", async () => {
     expect(await 读成员("ou_mfg")).toBeNull();
     expect((await 读成员("ou_s1"))?.id).toBe(兼.id);
     expect(能被看(await 读组织(), 岗.id)).toBe(false);
+  });
+});
+
+describe("岗位账号改自己的密码", () => {
+  const 原密 = "old-pass-123", 新密 = "new-pass-456";
+  const 设密 = async (u: 人) => prisma.user.update({ where: { id: u.id }, data: { password: await 哈希密码(原密) } });
+  it("能改：改完新密码对得上，日志里没有口令", async () => {
+    await 设密(岗); await 登录(岗);
+    expect(await changeMyPassword(原密, 新密)).toEqual({ ok: true });
+    expect(await 核对密码串(新密, (await prisma.user.findUniqueOrThrow({ where: { id: 岗.id } })).password)).toBe(true);
+    const 志 = JSON.stringify(await prisma.auditLog.findMany({ where: { action: "password" } }));
+    expect(志).toContain(岗.id);
+    expect([志.includes(原密), 志.includes(新密)]).toEqual([false, false]);
+  });
+  it("原密码错照旧拒；总开关关着：照旧当普通账号改", async () => {
+    await 设密(岗); await 登录(岗);
+    expect((await changeMyPassword("wrong-pass", 新密)).ok).toBe(false);
+    罐.票 = undefined; await 开(false); await 登录(岗);
+    expect(await changeMyPassword(原密, 新密)).toEqual({ ok: true });
+  });
+  it("壳上有改密码的入口", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { default: PostShell } = await import("@/app/(app)/shipping/PostShell");
+    expect(renderToStaticMarkup(createElement(PostShell, { 名: "测试", children: null }))).toContain("改密码");
   });
 });
 

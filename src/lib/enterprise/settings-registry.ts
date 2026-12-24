@@ -209,6 +209,8 @@ const 原表: readonly 设置项[] = [
   {"id":"org.coach_scope.list","段":"org","名":"销售教练带哪些人","别名":["教练","销售教练","带哪些人","名单","范围","收窄"],"说明":"给每位销售教练选他带的人；没选人的教练看不到任何人的客户和项目，只剩公海、看板和自己入组的（话术库按它自己的名单走）","类型":"下拉","锚":"org.coach_scope.list","企业版专属":true},
   {"id":"org.trash_helpers","段":"org","名":"回收站副手","别名":["副手","回收站"],"说明":"谁能进回收站","类型":"下拉","锚":"org.trash_helpers"},
   {"id":"org.invoice_markers","段":"org","名":"可标已开票","别名":["开票","已开票","财务名单"],"说明":"谁能标已开票（「财务管理」开着时叫财务名单，也是能填结算、确认的人）","类型":"下拉","锚":"org.invoice_markers"},
+  {"id":"org.finance_gate","段":"org","名":"首款、结清没齐时拦不拦","别名":["首款","结清","拦","只提醒"],"说明":"财务板块开着时，首款和结清各选照旧拦还是只提醒","类型":"选项","锚":"org.finance_gate","需能力":["finance-board","finance-mgmt"]},
+  {"id":"org.finance_people","段":"org","名":"财务、生产管理、发运名单","别名":["财务名单","生产管理","发运","发货待办","已开票"],"说明":"谁是财务、谁排生产、谁发运（财务板块开着时）","类型":"下拉","锚":"org.finance_people","需能力":["finance-board","finance-mgmt"]},
   {"id":"org.orphan_reviewer","段":"org","名":"无主线索复核人","别名":["复核","无主线索"],"说明":"无主线索谁复核","类型":"下拉","锚":"org.orphan_reviewer"},
   {"id":"org.member.dept","段":"members","名":"成员的部门","别名":["每个人的部门","部门"],"说明":"改某个人的部门","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"org.member.role","段":"members","名":"成员的业务角色","别名":["角色","业务角色"],"说明":"改某个人的业务角色","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
@@ -529,6 +531,8 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
   if (!w && !选项.只开关) return [];
   const 结果: 搜到项[] = [];
   for (const 原项 of 设置项们) {
+    // 财务板块开着时「可标已开票」那张卡换成三份名单，这一项搜了也没处去
+    if (原项.id === "org.invoice_markers" && 选项.生效能力?.has("finance-board") && 选项.生效能力.has("finance-mgmt")) continue;
     const 项 = 按限额取(按开关取(原项, 选项.财务管理开), 选项.生效能力);
     if (项.企业版专属 && 选项.企业版 === false) continue;
     if (通用按钮名.includes(项.名.trim())) continue;

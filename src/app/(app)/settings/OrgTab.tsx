@@ -21,6 +21,7 @@ import type { 列表默认列配置 } from "@/lib/enterprise/list-cols-table";
 import EditPermCard from "./seg/EditPerm";
 import TrashHelpersCard from "./seg/TrashHelpers";
 import InvoiceMarkersCard from "./seg/InvoiceMarkers";
+import FinancePeopleCard, { type 指定人卡数据 } from "./seg/FinancePeople";
 import FeeAlgoCard from "@/components/FeeAlgoCard";
 import type { 费用设置数据 } from "@/lib/project/fee-settings";
 import OrphanReviewerCard from "./seg/OrphanReviewer";
@@ -98,6 +99,8 @@ export type 组织架构 = {
   /** 无主线索复核人（11-18）：市场复核找不到建的人、客户创建人那两条链时由他复核；null = 没设，交系统管理员 */
   无主线索复核人?: string | null;
   /** 可标已开票（12-15 第三批）：系统管理员之外能勾项目「已开票」的人；取消：30 天内财务和系统管理员都能，过 30 天只有系统管理员 */
+  /** 财务板块开着才有（T-1056）：三份名单的卡替掉下面「可标已开票」那张 */
+  财务指定人?: 指定人卡数据;
   可标已开票?: string[];
   /** 能进「可标已开票」名单的人（E-373 ②：系统管理员和开票列表财务（E-618 按人写死），服务端 permissions.ts 能进开票名单 算好）；不在里面的不出现在下拉，已在名单里的标「不能标，请去掉」 */
   可标已开票候选?: string[];
@@ -130,7 +133,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
       <ListColsCard ctx={ctx} />
       <EditPermCard ctx={ctx} />
       <TrashHelpersCard ctx={ctx} />
-      <InvoiceMarkersCard ctx={ctx} />
+      {value.财务指定人 ? <FinancePeopleCard ctx={ctx} 数据={value.财务指定人} /> : <InvoiceMarkersCard ctx={ctx} />}
       {value.费用设置 && <FeeAlgoCard 数据={value.费用设置} 能改={ctx.能改} />}
       <OrphanReviewerCard ctx={ctx} />
     </div>
