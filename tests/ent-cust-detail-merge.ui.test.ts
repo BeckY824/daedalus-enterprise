@@ -2315,6 +2315,16 @@ it("[T-1040] 切换视图：沟通的修改 / 删除、待办删除、解除关�
   } finally { await page.close(); }
 });
 
+it("[T-1025] 删除申请开着、要走申请的人：同一个位置写「申请删除」", async () => {
+  const { page, errors } = await 开(1280);
+  try {
+    await 画(page, { 能删客户: true, 删除设定: { 门槛: { 字: 10, 词: 5 }, 申请: 1 } });
+    const 项们 = await 菜单项们(await 开菜单(page, "更多操作"));
+    expect(项们.some((x) => x.includes("申请删除"))).toBe(true);
+    expect(项们.some((x) => x.includes(`删除${DEFAULT_BUSINESS.customer}`))).toBe(false);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
 it("[T-1040] 「更多操作 ▾」客户组最后「删除客户」：服务端说能才摆；走列表同一个确认框和删除动作，删完说一句；切换视图时编辑、删除都收起", async () => {
   const { page, errors } = await 开(1280);
   const 叫 = DEFAULT_BUSINESS.customer;

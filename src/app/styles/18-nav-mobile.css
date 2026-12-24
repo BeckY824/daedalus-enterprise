@@ -104,6 +104,8 @@
 .obj-form { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .obj-err { color: var(--danger); }
 .obj-btns { display: flex; gap: 8px; flex: none; }
+/* 删除申请（T-1025）沿用上面的行；窄屏按钮另起一行靠右 */
+@media (max-width: 767px) { .delreq-row { flex-wrap: wrap; } .delreq-row .obj-btns { width: 100%; justify-content: flex-end; } }
 .obj-full { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
 
 /* 离职交接页筛选行（E-805 第二阶段，projects/handover/HandoverView.tsx）：五个多选 + 清空；窄屏折行不横滚。级别小标签只在 ≤767 出（≥768 有级别列） */

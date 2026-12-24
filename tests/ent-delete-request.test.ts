@@ -41,6 +41,8 @@ import { 申请删除, 同意删除, 拒绝删除, 撤回我的删除申请 } fr
 import { 作废失效申请, 待处理的删除申请, 我提交的删除申请, 对象的删除申请, 申请话, 提交删除申请, 拒绝删除申请 } from "@/lib/enterprise/delete-request";
 import { 要走申请话 } from "@/lib/enterprise/delete-request-core";
 import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
+import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
+import { 读处理页, 读删除待办 } from "@/app/(app)/delete-requests/load";
 
 type 人 = { id: string; name: string; role: string };
 let 管: 人, 管2: 人, 销管: 人, 乙: 人, 丙: 人, 渠运: 人, 教练: 人, 只读: 人, 条线: 人;
@@ -490,5 +492,30 @@ describe("审后修：自己提的不能处理、批量中途库出错", () => {
     忘掉企业版范围();
     expect(await 以(管, () => 拒绝删除申请(管, 旧, [id], "先留着", T0))).toMatchObject({ ok: true, 成的: [], 没成的: [{ id, 原因: 申请话.不能处理 }] });
     expect((await 行(id)).status).toBe("待处理");
+  });
+});
+
+describe("页面取数和详情删除入口（界面）", () => {
+  it("详情页摆不摆删除：开关关着只给系统管理员；开着负责人也摆（申请）；切换视角都收", async () => {
+    const 摆 = async (u: 人, 视?: boolean) => 详情能删客户(视 ? { ...u, 视图由: {} } : u, await 以(u, () => 权限组织()), { salesOwnerId: 乙.id, 在公海: false });
+    expect([await 摆(管), await 摆(乙), await 摆(丙), await 摆(只读), await 摆(管, true), await 摆(乙, true)]).toEqual([true, true, false, false, false, false]);
+    await 开关(false);
+    expect([await 摆(管), await 摆(乙), await 摆(管, true)]).toEqual([true, false, false]);
+  });
+  it("处理页：系统管理员有键，只读管理员没有键，销售只看自己的；首页待办只给能处理的人；开关关着都没有", async () => {
+    const c = await 客户(乙); const [id] = await 交(乙, "customer", c.id);
+    const 页 = async (u: 人) => 以(u, async () => 读处理页(u, await 权限组织(), T0));
+    const 办 = async (u: 人) => 以(u, async () => 读删除待办(u, await 权限组织(), T0));
+    const 管页 = await 页(管);
+    expect(管页).toMatchObject({ 能处理: true, 能撤: true, 待处理: [{ id, 申请人: "销售乙", 名: c.name }] });
+    expect(typeof 管页!.待处理![0].提交时间).toBe("string");
+    expect(await 页(只读)).toMatchObject({ 能处理: false, 待处理: [{ id }] });
+    expect(await 页(乙)).toMatchObject({ 能处理: false, 待处理: null, 我的: [{ id, 能撤回: true }] });
+    expect(await 页(教练)).toMatchObject({ 待处理: null, 我的: [] });
+    expect((await 办(管)).map((x) => x.id)).toEqual([id]);
+    for (const u of [只读, 乙, 教练]) expect(await 办(u)).toEqual([]);
+    await 开关(false);
+    expect(await 页(管)).toBeNull();
+    expect(await 办(管)).toEqual([]);
   });
 });
