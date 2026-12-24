@@ -36,6 +36,7 @@ beforeAll(async () => {
       ]}/>
       {window.__首页 && <VerifyInbox 们={[{projectId:'v3',项目:'待复核三',负责人:'丙',步:'市场复核',无效原因:null,初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),无效凭证:[{attachmentId:'att-1',name:长+'聊天截图.png'},{attachmentId:'att-2',name:'公告.pdf'}]}]}/>}
       {window.__首页 && <VerifyInbox 首页 们={[{projectId:'h1',项目:'首页待复核'+长,负责人:'甲',步:'市场复核',无效原因:'销售自述客户终止、无沟通佐证',初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),无效凭证:[{attachmentId:'att-h',name:'首页凭证.png'}]}]}/>}
+      {window.__多 && <VerifyInbox 首页 们={[1,2,3,4].map((i)=>({projectId:'k'+i,项目:'多条'+i+长,负责人:'甲',步:'市场复核',无效原因:null,初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString()}))}/>}
       {window.__空 && <VerifyInbox 们={[]} 还有={window.__空==='还有'}/>}
       {window.__代判 && <VerifyInbox 还有 首页={window.__代判==='首页'} 们={[
         {projectId:'d1',项目:'代判缺项'+长,负责人:'甲',步:'销售初判',打不开:true,无效原因:null,初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),
@@ -224,6 +225,7 @@ for (const [宽, 摆] of [[1280, "卡"], [390, "首页"]] as const)
       await page.goto("http://inbox.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
       const 行 = (id: string) => page.getByTestId(`verify-row-${id}`);
       await 行("d1").waitFor();
+      if (摆 === "首页") await page.getByRole("button", { name: "展开其余 1 条" }).click();
       expect(await 行("d1").getByRole("button", { name: "代判有效" }).isDisabled()).toBe(true);
       expect(await 行("d1").getByTestId("lead-verify-proxy-miss").textContent()).toContain("需求状态");
       expect(await 行("d1").locator("a").count()).toBe(0);
@@ -263,5 +265,30 @@ for (const [宽, 摆] of [[1280, "卡"], [390, "首页"]] as const)
         ["代判", "d3", "销售终验", { 接受: true }],
       ]);
       expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+// T-1092 ④：首页超过两条默认收起，只露数字和前 2 条；从提醒点进来（锚点）直接摊开
+for (const [宽, 锚] of [[1366, ""], [390, ""], [390, "#verify-inbox"]] as const)
+  it(`首页待复核超过两条默认收起（${宽}${锚}）`, async () => {
+    const page = await browser.newPage({ viewport: { width: 宽, height: 900 } }); page.setDefaultTimeout(5000);
+    try {
+      await page.addInitScript(() => { (window as unknown as Record<string, unknown>).__多 = true; });
+      await page.route("http://inbox.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'><div id='root'></div>" }));
+      await page.goto(`http://inbox.test/${锚}`); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+      const 块 = page.locator(".home-verify");
+      await 块.locator("[data-testid^=verify-row-]").first().waitFor();
+      const 行数 = () => 块.locator("[data-testid^=verify-row-]:visible").count();
+      expect(await 块.locator(".home-verify-hd").textContent()).toContain("待复核的线索 4");
+      if (!锚) {
+        expect(await 行数()).toBe(2);
+        const 钮 = 块.getByRole("button", { name: "展开其余 2 条" });
+        if (宽 === 390) expect((await 钮.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        await 钮.click();
+        expect(await 行数()).toBe(4);
+        await 块.getByRole("button", { name: "收起" }).click();
+        expect(await 行数()).toBe(2);
+      } else await expect.poll(行数).toBe(4);
+      expect(await 块.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     } finally { await page.close(); }
   });

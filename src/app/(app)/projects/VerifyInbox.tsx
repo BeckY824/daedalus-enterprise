@@ -68,11 +68,14 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
   const 稿 = useFormDraft({ 键: 框 ? `复核说明:${框.r.projectId}:${框.有效 ? "有效" : "无效"}` : null, 开: !!框, 值: { 说明 }, 带回: (v) => { if (v.说明 !== undefined) set说明(v.说明); } });
   // 从提醒点进来（/projects#verify-inbox）：列表是后画上来的，浏览器自己找锚点时多半还没有这块
   const 块 = useRef<HTMLDivElement>(null);
+  // 首页超过两条默认收起（T-1092）：只露条数和前两条；从提醒点进来的直接摊开
+  const [摊开, set摊开] = useState(false);
   // 点旧提醒进来、一条待判的都没有：这一块写一句为什么（只看打开那一刻，自己刚判完最后一条不出）
   const [旧提醒来, set旧提醒来] = useState(false);
   const 一打开就空 = useRef(!们.length);
   useEffect(() => {
     if (window.location.hash !== "#verify-inbox") return;
+    queueMicrotask(() => set摊开(true));
     if (一打开就空.current) set旧提醒来(true);
     滚到并闪(块.current);
   }, [旧提醒来]);
@@ -160,10 +163,14 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
       {框错 && <div role="alert" className="csq-err">{框错}</div>}
     </Modal>
   );
-  if (首页)
+  if (首页) {
+    const 可收 = 摆着.length > 2;
+    // 没判成、原因写在行下面的那条，收起时也照露
+    const 露着 = 可收 && !摊开 ? 摆着.filter((r, i) => i < 2 || 错[r.projectId]) : 摆着;
     return (
       <div id="verify-inbox" ref={块} className="home-verify" role="group" aria-label={`待复核的线索（${摆着.length}）`} data-testid="verify-inbox">
-        {摆着.map((r) => {
+        {可收 && <div className="home-verify-hd">待复核的线索 {摆着.length}</div>}
+        {露着.map((r) => {
           const 复核 = !r.代判 && (r.步 === "市场复核" || r.步 === "总管理终判");
           const 附 = 附言of(r);
           return (
@@ -191,10 +198,16 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
             </div>
           );
         })}
-        {还有话}
+        {可收 && (
+          <Button type="link" size="small" className="home-verify-more" aria-expanded={摊开} onClick={() => set摊开(!摊开)}>
+            {摊开 ? "收起" : `展开其余 ${摆着.length - 露着.length} 条`}
+          </Button>
+        )}
+        {(!可收 || 摊开) && 还有话}
         {判框}
       </div>
     );
+  }
   return (
     <Card id="verify-inbox" ref={块} title={`待复核的线索（${摆着.length}）`} size="small" className="wmod proj-inbox" data-testid="verify-inbox">
       {摆着.map((r) => {
