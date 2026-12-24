@@ -17,7 +17,8 @@ const plugin: Plugin = { name: "k1-home", setup(b) {
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/dashboard';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
-  stub(/^next\/dynamic$/, "export default ()=>()=>null;");
+  // 本人待办点开才取（next/dynamic）：按懒加载照画
+  stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
   stub(/(^|\/)ProposalCard$/, "import {createContext} from 'react';export default function C(){return null};export const 新线索来源=createContext(null),新线索要下一步=createContext(false),新线索企业=createContext(null);");
   stub(/(^|\/)ProposalBatch$/, "export default function B(){return null}");
   stub(/(^|\/)(ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");
