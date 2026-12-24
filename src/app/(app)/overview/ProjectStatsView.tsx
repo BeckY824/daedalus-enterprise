@@ -54,7 +54,7 @@ function 口径胶囊({ 外币, 本位币, 说, 已排除 }: { 外币: number; �
   const 币 = 外币 > 0 ? `含 ${外币} 单外币未换汇` : null;
   if (!排 && !币) return null;
   const 短 = [排?.replace(/ 个项目$/, " 个"), 币].filter(Boolean).join(" · ");
-  const 长 = [排, 外币 > 0 ? `另有 ${外币} 个${说}不是 ${本位币}，金额没算进来（不换汇）` : null].filter(Boolean).join("；");
+  const 长 = [排, 外币 > 0 ? `有 ${外币} 个${说}带 ${本位币} 以外的外币，外币部分没算进来（不换汇）` : null].filter(Boolean).join("；");
   return (
     <Tooltip title={长} placement="bottomLeft" mouseEnterDelay={0.2}>
       <p className="rb-note-pill" tabIndex={0} data-testid="excluded-history-note">

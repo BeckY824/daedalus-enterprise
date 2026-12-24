@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
-import { 能写话术, 能改话术, 能管场景, 能看这条话术, 我的业务线 } from "@/lib/enterprise/script-perm";
+import { 能写话术, 能改话术, 能管场景, 能看这条话术, 我的业务线, 新建可选业务线 } from "@/lib/enterprise/script-perm";
 import { 查话术, 读场景 } from "@/lib/enterprise/script-lib";
 import { 角色名 } from "@/lib/sync/dept-policy";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
@@ -63,6 +63,7 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
       条件={{ q, scene }}
       能写={!视图中 && 能写话术(me, org)}
       默认业务线={我的业务线(me, org)}
+      可选业务线={新建可选业务线(me, org, 设)}
       能管场景={!视图中 && 能管场景(me, org)}
     />
     </div>

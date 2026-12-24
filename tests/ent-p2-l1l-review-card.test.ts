@@ -99,6 +99,13 @@ afterEach(async () => {
 });
 
 describe("新功能开关", () => {
+  it("T-1034：项目有多份合同时，送模型的金额是生效合同的合计，另一币种另写", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货", contractAmount: 100, contractCurrency: "USD" } });
+    for (const [i, c] of [[100, "USD"], [30, "USD"], [50, "CNY"]].entries()) await prisma.entProjectContract.create({ data: { projectId: 项目id, kind: i ? "补充协议" : "主合同", amount: c[0] as number, currency: c[1] as string, createdAt: new Date(基准 + i * 1000) } });
+    expect((await 生成项目复盘卡(项目id, 甲)).ok).toBe(true);
+    expect(mocks.提示们[0]).toContain("金额 130 USD，另有 50 CNY（合同）");
+  });
+
   it("开关没设 = 关：不调模型、不写账；写 true 才开", async () => {
     mocks.授权 = 有效(); await 入账({ 点数: 100, 来源: "月额" });
     还原开关(); 还原开关 = 注入开关读取(() => undefined);

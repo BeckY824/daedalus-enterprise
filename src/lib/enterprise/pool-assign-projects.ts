@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 重算客户分配 } from "./assign-write";
-import { 客户冷却问题, 项目冷却问题, 读冷却设置, 项目收回事件们 } from "./return-cooldown-db";
+import { 客户冷却问题, 项目冷却问题, 读冷却设置, 读项目冷却底 } from "./return-cooldown-db";
 import type { 冷却设置 } from "./return-cooldown";
 import { 企业版 } from "@/lib/enterprise/switch";
 import type { 组织 } from "@/lib/enterprise/org";
@@ -28,7 +28,7 @@ import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from
 export type 整包撤销 = { 原: 出公海原值[]; 带过来: 带走的; 公海项目: string[] };
 
 /** 分公海项目事务外先备好的：组织（市场转客户要认角色）、分配方式叫法、带不带待办（C-06） */
-export type 分项目上下文 = { org: 组织 | null; way: string; 带: boolean | undefined; /** 恢复过的客户整包出公海要不要查满额（不设配额没开 = true，事务外读好；E-666 七） */ 查额?: boolean; /** 冷却设置（调用方事务前读好；没传在事务里用 tx 读那一行，不走全局缓存） */ 冷却?: 冷却设置; /** 同一笔里客户行那一半用到的最后一个分配时刻（毫秒）：项目行从它往后排，不和客户行重 */ 上一刻?: number };
+export type 分项目上下文 = { org: 组织 | null; way: string; 带: boolean | undefined; /** 恢复过的客户整包出公海要不要查满额（不设配额没开 = true，事务外读好；E-666 七） */ 查额?: boolean; /** 冷却设置（调用方事务前读好；没传在事务里用 tx 读那一行，不走全局缓存） */ 冷却?: 冷却设置; /** 同一笔里客户行那一半用到的最后一个分配时刻（毫秒）：项目行从它往后排，不和客户行重 */ 上一刻?: number; /** 操作人要回避、不能分的项目：id → 原因（T-1063，pool-assign-avoid.ts） */ 挡?: Map<string, string> };
 
 export type 分项目们结果 = {
   分到: string[];
@@ -59,14 +59,14 @@ export async function 在事务里分公海项目们(
   // 动手前记下这几位客户存的客户状态，分完记到这一下的 pool-claim / 整包出公海的领取行上，撤销时原样还回（cust-status-undo.ts）
   const 动手时 = new Date();
   const 原状态 = await 读客户状态(tx, await 项目的客户们(tx, ids));
-  // E-926 二：冷却设置和这批项目的收回事件循环前各读一次（设置走事务自己的连接；事务里不走全局缓存读）
+  // E-926 二：冷却设置和这批项目、所在客户的收回事件循环前各读一次（设置走事务自己的连接；事务里不走全局缓存读）
   const 冷设置 = ids.length ? (上下文.冷却 ?? (await 读冷却设置(tx))) : undefined;
-  const 项目事件们 = 冷设置 ? await 项目收回事件们(tx, ids) : undefined;
+  const 冷却底 = 冷设置 ? await 读项目冷却底(tx, ids) : undefined;
   let 上一刻 = 上下文.上一刻 ?? 0;
   for (const id of ids) {
     let 包: 整包出公海 | null = null;
     let 同事待分配: 同事待分配条[] = [];
-    const 原因 = await (async () => {
+    const 原因 = 上下文.挡?.get(id) ?? await (async () => {
       const p = await tx.project.findUnique({ where: { id }, select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true, pooledAt: true, customerId: true, assignMode: true } });
       if (!p) return "这个项目已经不在了";
       if (!p.pooledAt) return "已经被人领走了";
@@ -79,7 +79,7 @@ export async function 在事务里分公海项目们(
       if (c?.pool && c.poolInvalidAt) return "客户标了无效，要系统管理员先恢复";
       const 出整包 = 企业版() && !!c?.pool;
       // E-926 二：公海转回冷却（先回收暂停——调用方已查——再冷却；分配是上级操作，经上级 = true）。整包出公海时客户一并按客户名单挡
-      const 冷却满 = (await 项目冷却问题([id], 给, 操作人, undefined, true, tx, 冷设置, 项目事件们)) ?? (出整包 ? await 客户冷却问题([p.customerId], 给, 操作人, undefined, true, tx, 冷设置) : null);
+      const 冷却满 = (await 项目冷却问题([id], 给, 操作人, undefined, true, tx, 冷设置, 冷却底)) ?? (出整包 ? await 客户冷却问题([p.customerId], 给, 操作人, undefined, true, tx, 冷设置) : null);
       if (冷却满) return 冷却满;
       // 客户还在市场手里、分给销售 = 市场第一次分给销售，客户整体给他，记「分配」（P-公海-11；不看客户创建人），同事待分配的随客户进手
       const 转 = 出整包 || !org ? null : await 公海项目市场转(tx, org, p, 给, false);

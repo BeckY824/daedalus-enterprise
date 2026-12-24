@@ -12,6 +12,7 @@
  */
 import { 浮层选择器 } from "@/lib/esc";
 import { 存好再刷新, 记位事件 } from "@/lib/stale-deploy";
+import { 看回应, 记请求 } from "@/lib/stale-submit";
 
 /** 页面在后台（标签页切走 / 窗口最小化）满多久可以换 */
 export const 后台满毫秒 = 45_000;
@@ -198,9 +199,16 @@ export function 装请求计数(): void {
     const 地址 = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (方法 === "GET" || 方法 === "HEAD" || 不算忙.test(地址)) return 原(input, init);
     const 放 = 登记忙(`${方法} ${地址.slice(0, 60)}`);
+    const 判 = 记请求(init?.body);
     const p = 原(input, init);
     p.then(
       (r) => {
+        // 旧页面提交、服务端认不出这个动作（T-1024）：全站只在这里认，只提示，不重发
+        try {
+          看回应(r, 判);
+        } catch {
+          /* 提示没出来不能连累请求本身 */
+        }
         // 流式回答：头回来了、正文还在流，等读完。回调里任何一步抛错都要放，不然永久忙
         // （停止流必须用 AbortController：abort 后 read 会 reject，走 catch 放掉；不要只丢掉 reader）
         try {

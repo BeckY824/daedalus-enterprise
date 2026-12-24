@@ -3,7 +3,7 @@ import { it, vi, expect } from "vitest";
 import net from "node:net";
 import readline from "node:readline";
 const 开关 = new Map<string, boolean>([["feishu-inbound", true]]);
-vi.mock("@/lib/capability", () => ({ 新功能开着: (k: string) => 开关.get(k) === true }));
+vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));

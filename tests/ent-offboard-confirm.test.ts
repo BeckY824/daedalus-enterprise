@@ -52,7 +52,7 @@ vi.mock("@/lib/enterprise/notice-sources", async (原) => {
  */
 vi.mock("@/lib/prisma", async (原) => {
   const m = await 原<typeof import("@/lib/prisma")>();
-  const 名单 = (a: unknown) => { const sel = (a as { select?: object } | undefined)?.select; return !!sel && !("bizLine" in sel) && ("pool" in sel || "customer" in sel); }; // 1212A-70h：同线判定（owner-same-line）那条查询也选了 pool，带 bizLine，不是取落点名单，放过
+  const 名单 = (a: unknown) => { const sel = (a as { select?: object } | undefined)?.select; return !!sel && !("bizLine" in sel) && !("customerId" in sel) && ("pool" in sel || "customer" in sel); }; // 1212A-70h：同线判定（owner-same-line）那条查询也选了 pool，带 bizLine，不是取落点名单，放过
   const 包 = (模型: object, 方法: string, 炸: (a: unknown) => boolean, 话: string) => new Proxy(模型, {
     get(t, q) {
       const v = Reflect.get(t, q);

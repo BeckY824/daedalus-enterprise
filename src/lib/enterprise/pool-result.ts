@@ -4,6 +4,7 @@ import type { 带走的 } from "@/lib/carry-over-db";
 import type { 归谁 } from "./release-cap-words";
 import type { 出公海原值 } from "./customer-assign-way";
 import type { 整包撤销 } from "./pool-assign-projects";
+import type { 随带分出 } from "./pool-assign-avoid";
 
 export type 公海结果 =
   | {
@@ -20,6 +21,10 @@ export type 公海结果 =
       无效?: number;
       /** 同上的现成一句话（部分跳过时回执明说，原来静默只分有效的；整批都是无效的走 error） */
       无效说明?: string;
+      /** 分配：操作人自己放回、按规矩回避没分的几位（T-1063；已含在 没权限、无效 里，话接在 无效说明 上） */
+      回避?: string[];
+      /** 分配：勾了、跟着同一客户整包走了的（不在 原负责人 / 项目.领到 里，撤销走整包） */
+      随带?: 随带分出;
       /** 放进公海：名下有没结束的订单阶段项目、没放的几位（企业版，B1-4） */
       有订单?: number;
       /** 拦住那几位的订单项目：自己负责的写名字，同事的写项目名和负责人（E-1016，原来只给个数） */

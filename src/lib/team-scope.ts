@@ -50,6 +50,7 @@ import { 核对账放行 } from "./project/recon-scope";
 import { 为空或不是我, 创建人客户条件 } from "./enterprise/pool-prev-owner-where";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import { 按人提成比例键 } from "@/lib/project/commission";
+import type { 公海回避 } from "./enterprise/pool-avoid";
 
 const 不限 = 全进程上下文<true>("看全部");
 
@@ -262,13 +263,7 @@ export type 按线读 = { 本人: string; 项目: Record<string, unknown>; 客�
  */
 export type 创建人客户读 = { 名单: string[] | null; 本人: string; /** 名单过上限时带：本人还在 90 天回避期的那几位，退回的条件里要去掉（T-0796） */ 冷却?: readonly string[]; /** 只因创建人身份看得到的客户（不含组员客户、本线建的）；名单过上限时仍是全的 */ 仅: ReadonlySet<string> };
 export type 条线建的读 = { 项目: Record<string, unknown>; 客户: string[] | null; 客户条件: Record<string, unknown> };
-/**
- * 原负责人回避（11-03 用户定：原负责人退到公海，他就看不到客户和项目）。范围里算好带下来，钩子里不现查（enterprise/visibility.ts 公海回避of）。
- * E-417 包 2 起认 Customer / Project 的 poolPrevOwnerId 两列（放进公海时写的最近一次放进公海的人）：
- * 客户 = 他放走的公海客户 + 他放回项目所在的公海客户；项目 = 他放回的公海项目 + 他放走的公海客户下面的项目。
- * 名单过上限是 null：退回按列写的条件（和名单同一口径，不再多挡、没有例外），裸 SQL 快路走回 Prisma。没东西要回避的人没有这一项，查询不多任何条件。
- */
-export type 公海回避 = { 本人: string; /** E-978 原负责人 90 天冷却的起点：进公海时刻 >= 它的才回避，更早的（满 90 天）放行；名单过上限退回按列写的条件时用 */ 冷却起点?: Date; 客户: string[] | null; 项目: string[] | null; /** 市场成员创建人：自己建的项目不被回避挡（E-855 / E-857） */ 创建人豁免?: boolean };
+export type { 公海回避 };
 export type 限定 = {
   我: 谁 | null; 互看: boolean; 别人的: ReadonlySet<string>; /** P-看-01：别人的 里只因「虚线下属（含其实线下属）负责」只读的那几位；只用来拦 Project 新建，其余只读来源不并入 */ 虚线客户?: ReadonlySet<string>; 教练?: boolean; 读?: 谁; 全拦?: boolean; 话?: string; 线索全看?: boolean; 线索圈?: readonly string[]; 市场?: readonly string[]; 按线?: 按线读; 市场全看?: readonly string[];
   /** 市场成员创建的客户被合并走后留下的那家客户编号（E-575，visibility.ts 并入留下客户）：并进 市场相关客户，只读、不在公海 */
@@ -821,6 +816,7 @@ function 回避项目条件原(避: 公海回避): Record<string, unknown> {
       AND: [
         { OR: [项目不在公海, 为空或不是我(避.本人), ...(避.冷却起点 ? [{ pooledAt: { lt: 避.冷却起点 } }] : [])] },
         { customer: { OR: [{ pool: { is: null } }, { deletedAt: { not: null } }, 为空或不是我(避.本人), ...(避.冷却起点 ? [{ pool: { is: { at: { lt: 避.冷却起点 } } } }] : [])] } },
+        ...(避.冷却客户项目 ? [{ NOT: 避.冷却客户项目 }] : []),
       ],
     };
   }

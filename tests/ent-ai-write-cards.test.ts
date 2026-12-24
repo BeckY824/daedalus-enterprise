@@ -739,7 +739,7 @@ describe("删客户", () => {
     // V3.5.1：删除给负责人本人或系统管理员
     const r = await 确认(卡!, 乙);
     expect(r).toMatchObject({ ok: true });
-    expect(客户动作.deleteCustomers).toHaveBeenCalledWith([客户id]);
+    expect(客户动作.deleteCustomers).toHaveBeenCalledWith([客户id], undefined);
     expect(await prisma.customer.count()).toBe(0);
   });
 });

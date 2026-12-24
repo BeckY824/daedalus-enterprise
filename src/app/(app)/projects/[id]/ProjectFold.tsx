@@ -98,8 +98,11 @@ export const 连体箭头 = (
 export type 连体色 = "success" | "brand" | "plain";
 export const 模块钮色: Record<"沟通" | "待办" | "卡点", 连体色> = { 沟通: "brand", 待办: "plain", 卡点: "plain" };
 
-/** 左半主动作：灰着时写原因（悬停看），点不了但右半照样能收起 */
-export type 连体主钮 = { 字: string; onClick: () => void; disabled?: boolean; 原因?: string; testid?: string; 主快捷?: boolean };
+/** 左半主动作：灰着时写原因（悬停看），点不了但右半照样能收起；键 = 客户详情按哪个键等于点它（useDetailKeys），悬停带上键名 */
+export type 连体主钮 = { 字: string; onClick: () => void; disabled?: boolean; 原因?: string; testid?: string; 主快捷?: boolean; 键?: "C" | "T" };
+
+/** 客户详情里能用键点的按钮挂这几个属性（C 记沟通、T 建待办，useDetailKeys 认 data-detail-key）；灰着、另有原因提示的不给字 */
+export const 键属性 = (键: "C" | "T", 字?: string) => ({ "data-detail-key": 键, "aria-keyshortcuts": 键, title: 字 && `${字}（${键}）` });
 
 /**
  * 模块卡头的连体按钮（外形照「完成节点」：左半主动作 + 右半一个小箭头），右半是这个模块的收起 / 展开（ProjectFold 连体）。
@@ -120,6 +123,7 @@ export function FoldSplit({ 主, 色 = "plain", 更多 }: { 主?: 连体主钮 |
       onClick={主.onClick}
       data-testid={主.testid}
       {...(主.主快捷 ? { "data-cmd-new": "" } : {})}
+      {...(主.键 ? 键属性(主.键, 主.原因 ? undefined : 主.字) : {})}
     >
       {主.字}
     </Button>

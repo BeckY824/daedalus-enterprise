@@ -10,7 +10,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
-import { 页面能改沟通, 页面能删沟通, 改客户挡of, 客户事项挡of } from "@/lib/enterprise/follow-perm";
+import { 读删除头 } from "../../delete-requests/setting"; import { 页面能改沟通, 页面能删沟通, 改客户挡of, 客户事项挡of } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { requireUser } from "@/lib/auth";
@@ -405,7 +405,7 @@ export default async function CustomerDetailPage({
   const 教练建项目 = 企 && !!只读 && (await 教练可建项目(defaultClient, customer.id));
   const 仅创建 = 只读 === "全" ? (await 仅创建人看得到的(defaultClient, [customer.id])).size > 0 : false;
   // 1213A：条线总管理名下本线非下属的客户整页只读但能转让（只算一次：入口、只读话、横幅共用）
-  const 只读能转 = 企 && 只读 === "全" && (await 本线能转的(me, [customer.id])).has(customer.id);
+  const 只读能转 = 企 && 只读 === "全" && (await 本线能转的(me, [customer.id])).has(customer.id); const 删入口 = 企 && !只读 && 详情能删客户(me, 组织, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }); const { 不出删除, ...删除头 } = 企 ? await 读删除头(me, 组织, "customer", customer.id) : { 删除设定: null, 不出删除: false };
   return (
     <CustomerDetail
       key={customer.id}
@@ -513,8 +513,8 @@ export default async function CustomerDetailPage({
       // 兼教练已入组的同事客户：页面只读，但「新建项目」入口要有（1212A）；只读管理员、纯教练、未入组在 能给客户建项目 / 教练可建项目 两头已挡
       仅看可建项目={企 && !!只读 && 教练建项目 && 能给客户建项目(me, 组织, false)}
       能改沟通={可改沟通}
-      能删沟通={可删沟通}
-      能删客户={企 && !只读 && 详情能删客户(me, 组织, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool })}
+      能删沟通={可删沟通} {...删除头}
+      能删客户={删入口 && !不出删除}
       客户状态选项={客户状态选项}
       // 客户状态按字典项上色；项目模式开着按项目自动算（10-30，lib/enterprise/cust-status-auto-db.ts），章只读
       客户状态色={客户状态字典 ? 客户状态色表(客户状态字典) : undefined}

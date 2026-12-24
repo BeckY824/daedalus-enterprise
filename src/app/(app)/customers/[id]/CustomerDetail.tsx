@@ -6,6 +6,7 @@ import { 项目菜单项们, type 项目动作键 } from "../../projects/[id]/pr
 import ProjectZone, { type 项目区数据 } from "./ProjectZone";
 import { StartReviewButton } from "../../projects/[id]/CoachTopics";
 import type { RecordProps, 项目联系人 } from "./types";
+import { useDetailKeys } from "./useDetailKeys";
 import { FollowOptionsProvider, type 沟通下拉们 } from "@/components/FollowMethodSelect";
 
 /**
@@ -14,6 +15,7 @@ import { FollowOptionsProvider, type 沟通下拉们 } from "@/components/Follow
  * 两边要互相递东西（客户全部沟通、待办卡给项目区；当前项目的联系人主次给左栏），在这一层接起来
  */
 export default function CustomerDetail({ 沟通选项, ...其余 }: RecordProps & { 项目数据: 项目区数据 | null; 沟通选项?: 沟通下拉们 }) {
+  useDetailKeys();
   // 记沟通表单的两样下拉页面带下来了（11-22 C3）：整页包一层，客户层和项目区的表单都直接用，不再各调 server action
   const 页 = <CustomerDetailBody {...其余} />;
   return 沟通选项 ? <FollowOptionsProvider value={沟通选项}>{页}</FollowOptionsProvider> : 页;

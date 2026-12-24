@@ -22,7 +22,7 @@ import { recordAudit, type Actor } from "../audit";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
 import { 外贸键 } from "../customer-extra";
-import { 锁定名们, 读现值, 改, 引用键, 摘联系人号, 记客户号, 记联系人号, 沟通没对上项目话, 读换人带走, 换人带走键, 撤回补的子表号, 恢复补的子表号, type 改的批 } from "./apply";
+import { 锁定名们, 读现值, 改, 引用键, 摘联系人号, 记客户号, 记联系人号, 沟通没对上项目话, 读换人带走, 换人带走键, 撤回补的子表号, type 改的批 } from "./apply";
 import { 换负责人碰上移交 } from "./owner-blocks";
 import { 对照数据, 对照没动, 退对照 } from "./revert-ref";
 import { 带过来对不上 } from "../carry-over-db";
@@ -54,6 +54,7 @@ import { 并入了哪 } from "../enterprise/soft-delete";
 import { 项目单 } from "../enterprise/project-merge-guard";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 建回挂靠 } from "../enterprise/contact-main-link";
+import { 段占用, 恢复拦号, 恢复补的子表号, type 号查 } from "./revert-taken";
 
 type Tx = Prisma.TransactionClient;
 type 引用行 = Prisma.EntExternalRefGetPayload<object>;
@@ -428,7 +429,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
 
 type 回收行 = Prisma.EntTrashGetPayload<object>;
 
-async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过: Set<string>, 项目碰过: Set<string>, 批?: 改的批): Promise<boolean> {
+async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过: Set<string>, 项目碰过: Set<string>, 批?: 改的批, 查?: 号查): Promise<boolean> {
   if (!row) throw new 不动("对应的导入记录不在了");
   const e = t.entity as 实体;
   const 存的对照 = 解<引用行 | null>(t.ref, null);
@@ -443,6 +444,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
     if (e !== "customer" && e !== "lead" && !(await 还在(tx, "customer", String(data.customerId)))) throw new 不动("所属客户不在了");
     if (e === "followup" && data.opportunityId && !(await tx.opportunity.findUnique({ where: { id: String(data.opportunityId) }, select: { id: true } }))) data.opportunityId = null;
     const 快照分配 = data.assignWay;
+    await 恢复拦号(tx, 查, e, e === "customer" ? t.targetId : String(data.customerId), data, row, 存的对照);
     await 建回(tx, e, data, 批);
     const 写过 = 解<值表>(row.written, {});
     if (e === "customer" && "assignWay" in 写过 && 规(写过.assignWay) === 规(快照分配) && 规(快照分配) !== 规(data.assignWay)) {
@@ -480,6 +482,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
       if (e === "opportunity" && "ownerId" in 写回 && (await 项目该随客户不恢复(tx, row.batchId, t.targetId, 写回.ownerId))) throw new 移交留(恢复导入项目随客户没恢复话);
       const 这批: 改的批 = 批 ?? { 批次Id: row.batchId, 补培育: false };
       这批.还原写 = true; // 1213A-B4：恢复照原样写回，不看分配方式的锁
+      await 恢复拦号(tx, 查, e, e === "customer" ? t.targetId : String(现值.customerId), 写回, row, 存的对照, { 原对照 });
       await 改(tx, e, t.targetId, e === "opportunity" && 批?.撤回导入 ? await 判死不挪位置(tx, t.targetId, 写回, row) : 写回, 现值, new Date().toISOString(), 这批);
       const 写过 = 解<值表>(row.written, {});
       if (键.includes("assignWay") && 规(写过.assignWay) !== 规(写回.assignWay)) await tx.entImportRow.update({ where: { id: row.id }, data: { written: J(跟实写(写过, 写回)) } });
@@ -697,13 +700,16 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
         const 项目碰过 = new Set<string>();
         let 恢复 = 0;
         const 留: 留下明细[] = [];
+        const 表 = await 段占用(tx, 段);
         for (const t of 段) {
           const n = await tx.entTrash.updateMany({ where: { id: t.id, restoredAt: null }, data: { restoredAt: new Date() } });
           if (n.count !== 1) throw new 让位();
           const row = t.rowId ? await tx.entImportRow.findUnique({ where: { id: t.rowId } }) : null;
           try {
             const 批: 改的批 = { 批次Id, 补培育, 操作人: 用户.id };
-            if (await 恢复一条(tx, t, row, 碰过, 项目碰过, 批)) 恢复++;
+            const 查: 号查 = { 表, 话: [] };
+            if (await 恢复一条(tx, t, row, 碰过, 项目碰过, 批, 查)) 恢复++;
+            if (查.话.length) 留.push({ 实体: t.entity as 实体, 外部ID: row?.externalId ?? "", 名称: await 名称(tx, t.entity as 实体, t.targetId, 解(t.data, {})), 原因: 查.话.join("；") });
             for (const 名 of 批.留下培育 ?? []) 留.push({ 实体: "customer", 外部ID: row?.externalId ?? "", 名称: 名, 原因: 培育留下话 });
             if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row?.externalId ?? "", 名称: await 名称(tx, "customer", t.targetId, 解(t.data, {})), 原因: 批.分配留下 });
             if (row) await tx.entImportRow.update({ where: { id: row.id }, data: { undo: null } });
@@ -750,7 +756,8 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
     // 撤回 / 恢复让无主客户出了公海的：整批行都处理完、同一个事务末尾再补潜客培育（nurture-rows.ts）
     await 补待补的(tx, 批次Id, 用户.id);
     // 客户电话落主联系人时记进子表的号（E-260）：联系人、客户都建回了再记回去
-    await 恢复补的子表号(tx, 批次Id);
+    const 没记回 = await 恢复补的子表号(tx, 批次Id);
+    if (没记回.length) await 入账(tx, 批次Id, "done", "恢复", {}, 没记回);
     // 撤回时留下没动的那几行：恢复完又是这一批的了，下次撤回照常处理
     await tx.entImportRow.updateMany({ where: { batchId: 批次Id, undo: { in: ["留下", 移交留下] } }, data: { undo: null } });
     // 冲突回到待定；同一条原系统记录之后又有一笔待定的，就不再翻出这一笔

@@ -33,11 +33,12 @@ export function SchemeAct({ children, onClick, disabled, testid, ariaLabel }: { 
   return <button type="button" className="sc-act" onClick={onClick} disabled={disabled} data-testid={testid} aria-label={ariaLabel}>{children}</button>;
 }
 
-/** ⓘ：悬停 / 聚焦 / 点击出浅色磨砂浮层，aria-label 带上说明文字（读屏、测试都读得到） */
+/** ⓘ：悬停 / 聚焦 / 手指点一下出浅色磨砂浮层，aria-label 带上说明文字（读屏、测试都读得到）。
+ *  trigger 不写 "click"：手指一下先聚焦打开、紧接着的 click 又关掉；只写 hover + focus 时 antd 自己按 touchstart 开合 */
 export function InfoTip({ text, label = "说明", testid, placement = "top", 最宽 = 360, suppressHydrationWarning }: { text: ReactNode; label?: string; testid?: string; /** 浮层朝哪边出（靠右边缘的 ⓘ 用 topRight：浮层右缘对齐 ⓘ，不贴视口边） */ placement?: "top" | "topRight" | "topLeft"; /** 浮层最宽多少 px，超了折行 */ 最宽?: number; /** 说明里带随时间变的字（「还剩 X 分」）时传：服务端与浏览器渲染的 aria-label 可能差一分钟 */ suppressHydrationWarning?: boolean }) {
   const 读屏 = typeof text === "string" ? `${label}：${text}` : label;
   return (
-    <Tooltip title={text} trigger={["hover", "focus", "click"]} placement={placement} styles={{ root: { maxWidth: 最宽 } }}>
+    <Tooltip title={text} trigger={["hover", "focus"]} placement={placement} styles={{ root: { maxWidth: 最宽 } }}>
       <button type="button" className="sc-info" aria-label={读屏} data-testid={testid} suppressHydrationWarning={suppressHydrationWarning}><InfoCircleOutlined aria-hidden /></button>
     </Tooltip>
   );

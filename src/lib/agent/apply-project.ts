@@ -31,6 +31,10 @@ import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { deleteCustomers } from "@/app/(app)/customers/actions";
+import { 申请删除 } from "@/app/(app)/delete-requests/actions";
+import { 删除申请开着 } from "@/lib/enterprise/delete-request-core";
+import { 删除走法 } from "@/lib/enterprise/permissions-delete";
+import { 权限组织 as 删除组织 } from "@/lib/enterprise/org";
 
 type 我 = { id: string; name: string; role: string };
 /** 项目类卡确认后能撤的两种凭据：新记的回款（删回去）、补画像（把各项改回旧值，旧值在 ai_apply 留痕里，凭据只带号） */
@@ -260,7 +264,14 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const c = await prisma.customer.findUnique({ where: { id: p.targetId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: true } });
       if (!c) return { ok: false, error: "这位客户已经不在了，或者你看不到" };
       if (await 只读客户(defaultClient, c)) return { ok: false, error: await 只读话(defaultClient) };
-      const 结 = await deleteCustomers([c.id]);
+      // T-1025 开关开着：原因取卡上的 原因（出卡时核过是人这一轮的原话）；开关打开前出的老卡没有它，请人重新发起
+      const 要原因 = 删除申请开着();
+      if (要原因 && !p.原因) return { ok: false, error: "现在删除客户要写原因：这张卡是之前出的，请重新说一遍要删哪位客户、为什么删" };
+      if (要原因 && 删除走法(me, await 删除组织(), c.salesOwnerId) === "申请") {
+        const 申 = await 申请删除("customer", [c.id], p.原因 ?? "");
+        return 申.ok ? { ok: true, 成了话: `已申请删除客户「${p.targetName}」`, 补话: "（还没有删，等系统管理员同意）" } : { ok: false, error: 申.error };
+      }
+      const 结 = await deleteCustomers([c.id], 要原因 ? p.原因 : undefined);
       if (!结.ok) return { ok: false, error: 结.error };
       return { ok: true, 补话: "（进了回收站，30 天内能恢复）" };
     }

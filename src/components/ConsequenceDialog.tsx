@@ -9,6 +9,7 @@
  *   标题写「动作 + 那条东西」：「把「华东展具」退回公海」，不写「确定吗？」
  *   后果**分条**，每条一个小标签打头（领不回 / 一起退 / 之后），红 = 回不来，橙 = 连带，灰 = 之后会怎样
  *   要原因的（P-界面-42）：字典常用项是可点的小块，点「其他」原地变输入框、必填；没选好确认键点不了
+ *   要手填原因的（T-1041）：传 填写 代替 原因，一格文字，差几个字边写边说；字数不够确认键点不了
  *   要勾「我知道…」的（比如删客户连签约一起删）：勾上之前确认键点不了
  *   确认键写那件事本身（「退回公海」），危险的事是红的实心键；取消在左
  * 确认之后：键里转圈、不收第二下；没成就把原因写在框里（不弹顶部提示、不关框），可以再点；成了才关。
@@ -23,6 +24,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Modal } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import ReasonChips, { 原因成句, 原因缺话, 原因选齐, type 原因设定 } from "@/components/ReasonChips";
+import ReasonWrite, { type 填写设定 } from "@/components/ReasonWrite";
+import { 手填原因缺话, 规整手填原因 } from "@/lib/enterprise/reason-text";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
@@ -53,6 +56,8 @@ export type 后果框参数 = {
   危?: boolean;
   /** 要原因：字典常用项（设置里的字典）。选「其他」要再写，提交给 做 的是「其他：xxx」（同 DictSelect） */
   原因?: 原因设定;
+  /** 要手填原因（T-1041）：和 原因 二选一，两个都给时用 填写。提交给 做 的第一个参数是规整好的那句 */
+  填写?: 填写设定;
   /**
    * 选中「当原因是」那一项时，原因框下出现「上传客户终止凭证」（E-637）；传好的凭证 id 作为 做 的第二个参数。
    * 查询 = 「customerId=…」（公海）或「projectId=…」（项目），给 POST /api/invalid-proof。没给 = 不出现
@@ -78,7 +83,8 @@ export default function ConsequenceDialog({
   是,
   危 = true,
   默认否,
-  原因,
+  原因: 点选原因,
+  填写,
   凭证,
   再选,
   须知,
@@ -89,8 +95,10 @@ export default function ConsequenceDialog({
   /** 取消、点遮罩、Esc、做成了之后都调它；做成了时 成了 = true */
   onClose: (成了: boolean) => void;
 }) {
+  const 原因 = 填写 ? undefined : 点选原因;
   const [选, set选] = useState<string | null>(open ? 原因?.默认选 ?? null : null);
   const [写, set写] = useState("");
+  const 收草稿 = useRef<(() => void) | null>(null);
   const [再选了, set再选了] = useState<string | null>(null);
   const [勾, set勾] = useState(false);
   const [传的, set传的] = useState<已传凭证 | null>(null);
@@ -112,12 +120,13 @@ export default function ConsequenceDialog({
     }
   }
 
-  const 原因值 = 原因 ? 原因成句(原因, 选, 写) : undefined;
-  const 原因齐 = !原因 || 原因选齐(原因, 选, 写);
+  const 原因值 = 填写 ? 规整手填原因(写) : 原因 ? 原因成句(原因, 选, 写) : undefined;
+  const 填写缺 = 填写 ? 手填原因缺话(写, 填写.门槛, 填写.来源) : null;
+  const 原因齐 = 填写 ? !填写缺 : !原因 || 原因选齐(原因, 选, 写);
   const 要凭证 = !!凭证 && (选 === 凭证.当原因是 || 要附件佐证(原因值)); // 选「其他」手打同一个意思也要传（T-0878，服务端同一处判）
   const 能确认 = 原因齐 && (!再选 || !!再选了) && (!须知 || 勾) && !忙;
   /** 确认键为什么灰（T-0456）：和 能确认 同一组条件，正在提交不算 */
-  const 灰因 = 忙 ? null : (原因 && 原因缺话(原因, 选, 写)) || (再选 && 原因缺话(再选, 再选了, "")) || (须知 && !勾 ? (typeof 须知 === "string" ? `先勾上「${须知}」` : "先勾上框里那句确认") : null);
+  const 灰因 = 忙 ? null : 填写缺 || (原因 && 原因缺话(原因, 选, 写)) || (再选 && 原因缺话(再选, 再选了, "")) || (须知 && !勾 ? (typeof 须知 === "string" ? `先勾上「${须知}」` : "先勾上框里那句确认") : null);
 
   async function 确认() {
     if (!能确认) return;
@@ -129,7 +138,7 @@ export default function ConsequenceDialog({
       set错(因);
       // 服务端说凭证已失效（被占用 / 被清掉）：清掉本地凭证状态，要重新上传才能再提交
       if (因 === 凭证无效话) { 丢弃凭证(传的); set传的(null); }
-    } else onClose(true);
+    } else { 收草稿.current?.(); onClose(true); }
   }
 
   const 取消 = () => {
@@ -195,6 +204,7 @@ export default function ConsequenceDialog({
           on回车={() => void 确认()}
         />
       )}
+      {填写 && <ReasonWrite 收草稿={收草稿} 填写={填写} 写={写} disabled={忙} on写={(s) => { set写(s); set错(""); }} />}
       {要凭证 && 凭证 && <InvalidProofUpload 查询={凭证.查询} 值={传的} on改={set传的} disabled={忙} />}
       {再选 && <ReasonChips 原因={再选} 选={再选了} 写="" disabled={忙} on选={(o) => { set再选了(o); set错(""); }} on写={() => {}} on回车={() => void 确认()} />}
       {须知 && (

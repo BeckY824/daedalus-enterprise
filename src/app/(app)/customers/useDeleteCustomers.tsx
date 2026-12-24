@@ -7,6 +7,7 @@ import { useBusiness } from "@/lib/business-client";
 import { 签约叫 } from "@/lib/business-config";
 import { 问后果 } from "@/components/dialog-host";
 import type { 后果条 } from "@/components/ConsequenceDialog";
+import { 删除原因格, 问申请删除, type 删除设定 } from "@/components/DeleteAsk";
 import { deleteCustomers, 删除前清点, 客户删除预检, type 删除清点 } from "./actions";
 
 /** 框的标题：动作 + 那几位（后果框口径，不写「确认……？」）。名字太长由框自己折行 */
@@ -40,12 +41,12 @@ const 名单 = (名字: string[], 叫法: string) =>
  * 删成了在顶部说一句（T-1040）：从详情页删的人已经回到列表，写在原页面上的就看不到了。
  * 调用方没给 报错 的：开一个只说原因的框（不弹顶部提示，原因不吞）。
  */
-export function useDeleteCustomers(报错?: (话: string) => void) {
+export function useDeleteCustomers(报错?: (话: string) => void, 设定?: 删除设定 | null) {
   const router = useRouter();
   const b = useBusiness();
   const { message } = App.useApp();
 
-  async function 问删除(rows: { id: string; name: string }[], 删完?: () => void, 跳过: { id: string; name: string }[] = []) {
+  async function 问删除(rows: { id: string; name: string }[], 删完?: () => void, 跳过: { id: string; name: string }[] = [], /** 申请交成后清勾选（详情页的 删完 会离开页面，申请时对象还在，不走它） */ 清勾选?: () => void) {
     const ids = rows.map((r) => r.id);
     if (!ids.length) return;
     const 题 = 删除框标题(rows.map((r) => r.name), rows.length, b.customer);
@@ -58,7 +59,7 @@ export function useDeleteCustomers(报错?: (话: string) => void) {
       const preflight = await 客户删除预检(ids);
       // 预检挡住（名下有同事在推的项目、交接中……）：框还没开，原因交给调用方就地写
       if (!preflight.ok) return void 挡住(preflight.error);
-      数 = await 删除前清点(ids);
+      数 = 设定?.申请 ? (undefined as never) : await 删除前清点(ids);
     } catch {
       return void 挡住("没数清楚会一起删掉什么，先别删，刷新再试");
     }
@@ -66,8 +67,13 @@ export function useDeleteCustomers(报错?: (话: string) => void) {
     const 跳过条: 后果条[] = 跳过.length
       ? [{ 标: "跳过", 话: `${名单(跳过.map((r) => r.name), b.customer)} · 不是你负责的，留在原处` }]
       : [];
-    const 做 = async () => {
-      const res = await deleteCustomers(ids);
+    // 要系统管理员同意的人（T-1025）：不清点、不直接删，写原因提交申请
+    if (设定?.申请) {
+      return void (await 问申请删除(问后果, { 题: `申请${题}`, 设定, kind: "customer", ids, 跳过条, 交了: () => { 清勾选?.(); router.refresh(); } }));
+    }
+    const 填 = 设定 ? { 填写: 删除原因格(设定, "customer", ids) } : {};
+    const 做 = async (原因?: string) => {
+      const res = await (原因 === undefined ? deleteCustomers(ids) : deleteCustomers(ids, 原因));
       if (!res.ok) return res;
       删完?.();
       if (数.进回收站) message.success(删完说法(rows.map((r) => r.name), res.deleted, b.customer, 数.保留天数));
@@ -92,6 +98,7 @@ export function useDeleteCustomers(报错?: (话: string) => void) {
         ],
         是: rows.length > 1 ? `删除 ${rows.length} 位` : "删除",
         做,
+        ...填,
       });
       return;
     }
@@ -118,6 +125,7 @@ export function useDeleteCustomers(报错?: (话: string) => void) {
       须知: 有签约 ? `我知道${签}也会删掉` : undefined,
       是: rows.length > 1 ? `删除 ${rows.length} 位` : "删除",
       做,
+      ...填,
     });
   }
 

@@ -11,7 +11,7 @@ import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟�
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "./follow-needs-project-text";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedule-date";
-import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check"; import { 进订单补取 } from "./order-fx-db";
+import { 项目退回前查联系方式, 退回号码种类表, 退回微信撞号, 退回写回微信, 记退回写回, type 微信写回痕 } from "@/lib/enterprise/return-contact-check"; import { 进订单补取 } from "./order-fx-db";
 import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
@@ -20,7 +20,7 @@ import { 项目分出后只能销售 } from "./../enterprise/owner-sales-only";
 import { 项目跨线问题, 改成别线问题 } from "./../enterprise/owner-same-line";
 import { 换成本人话 } from "./../enterprise/owner-same-line-core";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
-import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
+import { 项目冷却问题, 项目冷却问题们 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
 import { 被并项目拦, 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
@@ -46,8 +46,11 @@ import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } fr
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 软删一条 } from "@/lib/enterprise/soft-delete";
-import { 项目变了 } from "@/lib/enterprise/assign-write";
+import { 项目删除拦, 删项目内 } from "./delete-project";
+import { 核直接删, 直接删门槛, 直接删登记, 通知申请作废, type 作废行 } from "@/lib/enterprise/delete-request-core";
+import { 请归原因 } from "@/lib/enterprise/reason-class-run";
+import { 原负责人冷却天数 } from "@/lib/enterprise/pool-cooldown";
+import { 公海客户放回人们 } from "@/lib/owner-log-db";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 规则开着 } from "@/lib/enterprise/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
@@ -87,7 +90,7 @@ import { notify } from "@/lib/enterprise/notify";
 import { 财务步还差, 财务拦下 } from "./finance-required-db";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line";
-import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题, 放弃没发出的录音 } from "./pool-owner";
+import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题 } from "./pool-owner";
 import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
 import { 项目有未裁定异议, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
@@ -99,7 +102,7 @@ import { 合同格被占话 } from "./contract-card-db";
 import { 改写合同列 } from "./contracts-db";
 import { 订单预计金额只读话 } from "./settle-words";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
-import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields"; import { 步叫法 } from "@/lib/project/lead-verify-words";
+import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 
@@ -625,33 +628,27 @@ export const 项目不能删提示 = "只有项目负责人本人或系统管理
  * 企业版（V3.5.1，11-03）：系统管理员，或项目负责人本人（销售、销管、渠运，项目不在公海）能删，删了进回收站（软删，能恢复）；
  * 别人（条线总管理、组员、管理员 admin）一律拒，不存在的 id 对非系统管理员也回同一句（不先露「不在了」）
  */
-export async function 删项目(me: 谁, projectId: string): Promise<结果 & { name?: string; customerId?: string; ownerId?: string }> {
+export async function 删项目(me: 谁, projectId: string, 原因?: string): Promise<结果 & { name?: string; customerId?: string; ownerId?: string; 作废的?: 作废行[]; 原因?: string | null; 待归?: string[] }> {
   const 状态开 = await 客户状态自动();
   const org = await 权限组织();
   if (企业版()) {
     if (!能删一些(me, org)) return { ok: false, error: 项目不能删提示 };
+    const 门槛 = await 直接删门槛();
     return 查完再写(async (tx) => {
       const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true, awaitAssignAt: true } });
       if (!p) return { ok: false as const, error: 能删除(me, org, null) ? "这个项目已经不在了，刷新看看" : 项目不能删提示 };
       if (!能删除(me, org, p.pooledAt ? null : p.ownerId)) return { ok: false as const, error: 项目不能删提示 };
-      // 待分配期间占着负责人一格的建的人不能删（P-转-21、X-68）；系统管理员照删
-      if (待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
-      // 状态拦（X-74、P-删-10）：交接中客户的项目、验证中的线索不能删；客户只剩这一个项目不能单删（M-公海-14 不再有零项目客户）
-      if ((await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接或等接手人确认再删" };
-      const 验 = await 看全部(() => tx.entLeadVerify.findUnique({ where: { projectId: p.id }, select: { pending: true } }));
-      if (验?.pending) return { ok: false as const, error: `这条线索在验证中（等${步叫法[验.pending] ?? 验.pending}），不能删；验证走完再删` };
-      if (!(await 看全部(() => tx.project.count({ where: { customerId: p.customerId, id: { not: p.id } } })))) return { ok: false as const, error: "这是客户名下最后一个项目，不能单删；要删就删客户" };
-      await 软删一条(tx, "Project", p.id);
-      // 进回收站：判 MQL 不合格自动建、没完成的培育计划一起撤（E-396；从回收站恢复项目不重建）
-      await 项目们撤培育计划(tx, me, [p.id]);
-      // 录音点评（PR6）：进回收站的项目上没发出的录音一起放弃（文件、通知清理一轮接着做）
-      await 放弃没发出的录音(tx, [p.id]);
-      // 进了回收站的项目不算进客户状态
-      await 跟着项目重算(tx, 状态开, [p.customerId]);
-      await 项目变了(tx, [p.customerId]); // 1213A-B4：项目删了，客户分配方式按剩下的项目重算（剩下没有有值的 = 保持原值）
+      // T-1025：开关开着时，要走申请的人不能直接删；系统管理员要写原因。开关关着 = 照旧
+      const 核 = 核直接删(me, org, [p.pooledAt ? null : p.ownerId], 原因, 门槛);
+      if (!核.ok) return 核;
+      const 拦 = await 项目删除拦(tx, p, me);
+      if (拦) return { ok: false as const, error: 拦 };
+      const 现在 = new Date();
+      if (!(await 删项目内(tx, me, 状态开, p, 现在))) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+      const { 作废的, 待归 } = await 直接删登记(tx, me, "project", [{ id: p.id, customerId: p.customerId, 名: p.name }], 核.原因, 现在);
       // P-删-10：删的时候谁负责（项目公海里的没有），删除入口据此通知负责人
-      return { ok: true as const, name: p.name, customerId: p.customerId, ownerId: p.pooledAt ? "" : p.ownerId };
-    }).then((r) => { if (r.ok) 忘掉企业版范围(); return r; }); // 组员看得到的客户名单跟着项目算
+      return { ok: true as const, name: p.name, customerId: p.customerId, ownerId: p.pooledAt ? "" : p.ownerId, 作废的, 原因: 核.原因, 待归 };
+    }).then(async (r) => { if (r.ok) { 忘掉企业版范围(); 请归原因(r.待归 ?? []); await 通知申请作废(r.作废的 ?? []); } return r; }); // 组员看得到的客户名单跟着项目算
   }
   return 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true } });
@@ -1217,9 +1214,9 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   const 号码表 = 企业版() && !选项?.分配放行 ? await 退回号码种类表() : null;
   const 额度上限 = !选项?.分配放行 && !选项?.跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置（非企业版时 占额度们 自己放行，不看这个数）
   const 判断闸 = await 备单条判断(选项?.分配放行 || 选项?.验证放行 || 选项?.三选一 ? { 没问过: true } : 选项?.判断); // 不问的三处见 备单条判断
-  let 客户也进了: string | null = null, 挂起: { 审批人: string[]; 行id: string } | null = null;
+  let 写回痕: 微信写回痕[] = [], 客户也进了: string | null = null, 挂起: { 审批人: string[]; 行id: string } | null = null;
   const r: Awaited<ReturnType<typeof 放回公海>> = await 查完再写(async (tx) => {
-    客户也进了 = null; 挂起 = null;
+    客户也进了 = null; 挂起 = null; 写回痕 = [];
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (p.pooledAt) return { ok: false as const, error: "这个项目已经在公海里了" }; if (选项?.应归 && p.ownerId !== 选项.应归.id) return { ok: false as const, error: 选项.应归.话 };
@@ -1231,7 +1228,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     // 客户正在转让交接中（11-03 完成度 C3-2）：项目跟着客户走，这时放了，接手人确认后拿不到。别人发起的交接也算
     if (企业版() && (await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接再退回公海" };
     if (号码表) {
-      const 错 = await 看全部(() => 项目退回前查联系方式(tx, p.id, 号码表));
+      const 错 = await 看全部(() => 项目退回前查联系方式(tx, p.id, 号码表)) ?? (await 退回微信撞号(tx, [p.customerId])).get(p.customerId);
       if (错) return { ok: false as const, error: 错 };
     }
     const 等着 = 选项?.验证放行 ? null : await 等复核拦(tx, p.id);
@@ -1249,7 +1246,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
         return { ok: true as const, 待审批: true as const, 审批人: 额.审批人?.收 ?? [], 归: 归谁of([p.ownerId], me.id) };
       }
     }
-    const 现在 = new Date();
+    const 现在 = new Date(); if (号码表) 写回痕 = await 退回写回微信(tx, [p.customerId]);
     // 企业版进公海清空负责人（pool-owner.ts），原负责人记在这行 pool-release 的 from 上
     await tx.project.update({ where: { id: p.id }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 现在, nextStepAt: null, nextStepText: null } });
     await 进公海清组员(tx, [p.id], me.id);
@@ -1276,7 +1273,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     await 通知待审批(名, { 收: (挂起 as { 审批人: string[] }).审批人 }, 1, (挂起 as { 行id: string }).行id, r.归);
     return r;
   }
-  // E-615：系统管理员不受限但留痕
+  if (r.ok && 写回痕.length) await 记退回写回({ id: me.id, name: (await prisma.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "" }, 写回痕); // T-1042；下面 E-615：系统管理员不受限但留痕
   if (r.ok && !(选项?.分配放行)) await 记管理员放回(me, org, "project", [String(projectId ?? "")]);
   // 原负责人回避名单变了（11-03），这一下就要看不到，不等范围缓存的 10 秒
   if (r.ok) 忘掉企业版范围();
@@ -1400,17 +1397,8 @@ export async function 领公海项目准备(me: 谁, projectIds: string[], 带�
     if (钉) await (await import("@/lib/contract-owner")).钉住老签约();
   }
   const way = 市场 ? await (await import("@/lib/enterprise/dict")).分配方式叫法(2) : "";
-  // E-926 二：领取也挡公海转回冷却（本人领，经上级明确 false；先回收暂停、再冷却）。事务外逐项目查好，事务里只查表
-  const 冷却话 = new Map<string, string>();
-  if (能力("customer-pool")) {
-    const 全 = [...new Set(projectIds.map((x) => String(x ?? "")).filter(Boolean))];
-    if (全.length && (await 项目冷却问题(全, me.id, me.id, undefined, false))) {
-      for (const id of 全) {
-        const 话 = await 项目冷却问题([id], me.id, me.id, undefined, false);
-        if (话) 冷却话.set(id, 话);
-      }
-    }
-  }
+  // E-926 二：领取也挡公海转回冷却（本人领，经上级明确 false；先回收暂停、再冷却）。事务外一批查好（项目自己的 + 所在客户的，T-0975），事务里只查表
+  const 冷却话 = await 项目冷却问题们(projectIds.map((x) => String(x ?? "")).filter(Boolean), me.id, me.id, undefined, false);
   return { ok: true, 上下文: { 规则, 市场, org, way, 带待办, 冷却话 } };
 }
 
@@ -1425,10 +1413,15 @@ export async function 领一个公海项目(
   // 两人同时领：先进来的领走了，项目就落到后进来那位的范围外（业务员只看自己的 + 公海），带限定查是空的；
   // 不带限定再看一眼，还在就是被人领走了，不是删了（D-35）
   if (!p) {
-    const 真 = await 看全部(() => tx.project.findUnique({ where: { id }, select: { id: true, pooledAt: true } }));
+    const 真 = await 看全部(() => tx.project.findUnique({ where: { id }, select: { id: true, pooledAt: true, customerId: true } }));
     if (!真) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 还在公海、只是我看不到：是我放回的（原负责人回避），话说准（11-03 完成度 B4-3）
     if (真.pooledAt && 企业版() && !公海规则.原负责人能领回 && (await 项目回避人(tx, id)) === me.id) return { ok: false as const, error: 原负责人不能领回提示 };
+    // 所在客户还在我的冷却里，这个项目我看不到（T-0975）：说还差几天，不说成被人领走
+    const 冷 = 真.pooledAt ? 上下文.冷却话?.get(id) : undefined;
+    if (冷) return { ok: false as const, error: 冷 };
+    // 客户还在公海、是我放回的（冷却话只管已经离开公海的客户）：一样看不到，别说成被人领走了
+    if (真.pooledAt && 企业版() && !公海规则.原负责人能领回 && (await 公海客户放回人们(tx, [me.id], [真.customerId])).size) return { ok: false as const, error: `这个项目的客户是你放回公海的，${原负责人冷却天数} 天内领不回来` };
     return 领走了;
   }
   if (!p.pooledAt) return 领走了;

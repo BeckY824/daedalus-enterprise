@@ -31,6 +31,7 @@ import AiWait from "@/components/AiWait";
 import ResearchCard from "@/components/research/ResearchCard";
 import ResearchRun, { type 背调答案 } from "@/components/research/ResearchRun";
 import { 企业客户背调, 背调价目 } from "@/lib/research/actions";
+import { 不算提交 } from "@/lib/stale-submit";
 import { patchCustomer } from "../actions";
 import type { 客户档案 } from "@/lib/research/subject";
 import { 报告文本 } from "@/lib/research/report";
@@ -96,7 +97,7 @@ export default function EntResearchCard({
   // 上次背调、有没有人在跑：挂上取一次，自己的任务跑完 / 出错再取（跑完服务端已经存好了）
   useEffect(() => {
     let 活 = true;
-    企业客户背调(customerId).then((r) => 活 && set数据(r)).catch(() => {});
+    不算提交(企业客户背调, customerId).then((r) => 活 && set数据(r)).catch(() => {});
     return () => {
       活 = false;
     };
@@ -105,7 +106,7 @@ export default function EntResearchCard({
   const 别人在跑 = !跑着 && !!数据?.在跑;
   useEffect(() => {
     if (!别人在跑) return;
-    const id = window.setInterval(() => void 企业客户背调(customerId).then(set数据).catch(() => {}), 15_000);
+    const id = window.setInterval(() => void 不算提交(企业客户背调, customerId).then(set数据).catch(() => {}), 15_000);
     return () => window.clearInterval(id);
   }, [别人在跑, customerId]);
 

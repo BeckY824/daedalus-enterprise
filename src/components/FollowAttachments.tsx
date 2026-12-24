@@ -12,6 +12,7 @@ import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";
 import RecordingStarButton from "@/components/RecordingStarButton";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { useHeldFiles } from "@/components/FormDraft";
 
 /**
  * 企业版沟通记录上的截图、录音（F-跟进-07）：挂在一条沟通上（Attachment.followUpId），上传、存放、下载、上限和项目附件同一套。
@@ -162,6 +163,7 @@ function PickFollowAttachments({ 文件们, on改, disabled = false }: { 文件�
   const 视图中 = useViewAs();
   // 粘贴截图（11-17）：焦点在这个弹窗里（含沟通内容等文本框，剪贴板里没文字时）Ctrl+V / ⌘V，和点选一样先挑上、记下后再传
   const 根 = useRef<HTMLDivElement>(null);
+  useHeldFiles(文件们.length);
   // disabled：外面在交着 / 交完了（如查重领取框），挑了也交不上，按钮、粘贴、删都停
   usePasteUpload(根, !视图中 && !disabled, (们) => on改([...文件们, ...们]));
   return (

@@ -14,7 +14,7 @@ import { getBusiness } from "@/lib/business";
 import { 负责人候选 } from "@/lib/owners";
 import { 看全部 } from "@/lib/team-scope";
 import { 号键 } from "@/lib/phone";
-import { 不掉公海的状态, 公海截止 } from "@/lib/pool";
+import { 会掉公海 } from "./pool-drop-count";
 import { 在用量里 } from "@/lib/ai-call-log";
 import { AI补清洗, 去掉AI清洗, 格式说明键, 同一家说明键, type 清洗器 } from "./ai-clean";
 import { 预演, type 失败明细, type 预演计数 } from "./apply"; import { 判死没写提醒, 没查判死话 } from "./verdict-skip";
@@ -65,6 +65,8 @@ export type 试跑报告 = {
     /** 这批新建的客户、项目落哪条业务线（映射.业务线）；没选 = null，正式导入前要选 */
     业务线?: string | null;
   };
+  /** 新建里没有能用的手机号（只有 WhatsApp 用户名、或号认不出）的有几条：这批选外贸就不导（T-0982） */
+  外贸缺号?: number;
   /** AI 清洗补认的（和人在报告里改的）：格式 = 规则认不出的格子认成了什么；同一家 = 名字很像的两家是不是同一家 */
   清洗?: {
     /** 认作 空 = 不认，原值照样进备注 */
@@ -487,29 +489,6 @@ function 记录成概要(记录: readonly 原始记录[]): 表概要[] {
   return out;
 }
 
-/**
- * 新建的客户里，按导进来的跟进记录算最后一次跟进已经早于公海截止的有几个（跟进状态是已签约 / 已流失的不算）。
- * 没有跟进记录的不算：导进来那天就是创建时间，要 N 天后才轮得到。连上已有客户的也不算：
- * 正式导入只会把最近跟进往后推，不会往前拉，那些客户掉不掉和这次导入无关
- */
-function 会掉公海(结果: 清洗结果, 天数: number): number {
-  const 截止 = 公海截止(天数).getTime();
-  const 最近 = new Map<string, number>();
-  for (const w of 结果.待写) {
-    if (w.实体 !== "followup" || !w.父客户 || !("外部ID" in w.父客户) || typeof w.值.occurredAt !== "string") continue;
-    const t = Date.parse(w.值.occurredAt);
-    if (Number.isFinite(t) && t > (最近.get(w.父客户.外部ID) ?? -Infinity)) 最近.set(w.父客户.外部ID, t);
-  }
-  let n = 0;
-  for (const w of 结果.待写) {
-    if (w.实体 !== "customer" || w.并入 || w.目标) continue;
-    if (不掉公海的状态.includes(String(w.值.followStatus ?? ""))) continue;
-    const t = 最近.get(w.外部ID);
-    if (t !== undefined && t < 截止) n++;
-  }
-  return n;
-}
-
 function 成报告(p: {
   来源: 来源;
   表们: 读出的表[];
@@ -603,6 +582,7 @@ function 成报告(p: {
     问题总数: 结果.问题.length,
     问题分类,
     映射: { 列, 值, 负责人, 默认负责人: { id: m.默认负责人Id, 名: 名字.get(m.默认负责人Id) ?? "" }, 项目: !!m.项目, 业务线: m.业务线 ?? null },
+    外贸缺号: 结果.待写.filter((w) => w.外贸缺号).length,
     清洗,
     样例,
     公海: p.公海,

@@ -11,7 +11,7 @@ import { 不在了 } from "@/lib/not-there";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 读线部门 } from "@/lib/enterprise/assign-eta";
-import { 能写话术, 能改话术, 能管场景, 能看这条话术 } from "@/lib/enterprise/script-perm";
+import { 能写话术, 能改话术, 能管场景, 能看这条话术, 新建可选业务线 } from "@/lib/enterprise/script-perm";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 角色名 } from "@/lib/sync/dept-policy";
 import { 读话术库角色, 存话术库角色, 能进话术库, 话术库可选角色 } from "@/lib/enterprise/script-roles";
@@ -38,6 +38,8 @@ export async function 存新话术(title: string, body: string, sceneId: string 
     if (!g.ok) return { ok: false, error: g.错 };
     if (!能写话术(g.me, g.org)) return { ok: false, error: "你的角色不能写话术" };
     if (!能看这条话术(g.me, g.org, { bizLine: 场景值(bizLine) }, g.设)) return { ok: false, error: "你不能把话术放到自己看不到的业务线" };
+    const 线 = 场景值(bizLine);
+    if (线 && !新建可选业务线(g.me, g.org, g.设).includes(线)) return { ok: false, error: "新建话术只能选你自己的业务线或通用" };
     const r = await 新建话术(g.me.id, { title: 文(title), body: 文(body), sceneId: 场景值(sceneId), bizLine: 场景值(bizLine) });
     if (!r.ok) return r;
     await recordAudit({ user: g.me, action: "create", entity: "EntScript", entityId: r.id, summary: `新建话术「${文(title).trim()}」，业务线 ${文(bizLine)}` });
@@ -56,13 +58,15 @@ export async function 存话术修改(id: string, title: string, body: string, s
     if (!条) return { ok: false, error: "这条话术已经不在了，刷新看看" };
     if (!能改话术(g.me, g.org, 条, g.设)) return { ok: false, error: "你不能改这条话术（销售只能改自己写的，也不能动自己看不到的业务线）" };
     if (!能看这条话术(g.me, g.org, { bizLine: 场景值(bizLine) }, g.设)) return { ok: false, error: "你不能把话术改到自己看不到的业务线" };
+    const 线 = 场景值(bizLine);
+    if (线 && 线 !== 条.bizLine && !新建可选业务线(g.me, g.org, g.设).includes(线)) return { ok: false, error: "业务线只能改成你自己的业务线或通用" };
     const r = await 改话术(条.id, { title: 文(title), body: 文(body), sceneId: 场景值(sceneId), bizLine: 场景值(bizLine) });
     if (!r.ok) return r;
     // 业务线每次改都留痕（谁、从什么改成什么、何时 = 审计里的人、摘要、时间）
     if ((条.bizLine ?? "") !== 文(bizLine)) {
       await recordAudit({ user: g.me, action: "update", entity: "EntScript", entityId: 条.id, summary: `话术「${条.title}」业务线 ${条.bizLine ?? "（空）"} → ${文(bizLine)}` });
     }
-    await recordAudit({ user: g.me, action: "update", entity: "EntScript", entityId: 条.id, summary: `修改话术「${文(title).trim()}」` });
+    await recordAudit({ user: g.me, action: "update", entity: "EntScript", entityId: 条.id, summary: `修改话术「${条.title === 文(title).trim() ? 条.title : `${条.title}→${文(title).trim()}`}」` });
     revalidatePath("/script-library");
     return { ok: true };
   } catch (e) {

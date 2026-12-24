@@ -1,11 +1,12 @@
 "use server";
 
+import { 企业清微信 } from "@/lib/enterprise/contact-format";
 import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 客户筛选条件, 认得的条件, type 客户条件 } from "./query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
-import { 软删开着, 软删客户, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete";
+import { 软删开着, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete";
 import { businessDayjs } from "@/lib/business-clock";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
@@ -76,7 +77,10 @@ import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 能转让客户, 是系统管理员, 转自己客户要申请, 被新建限角色拦, 角色不能新建话, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 改客户挡, 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
-import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "@/lib/enterprise/colleague-projects";
+import { 客户删除阻塞, 删客户内, 删除依赖错误 } from "@/lib/enterprise/customer-delete";
+import { 申请预检 } from "@/lib/enterprise/delete-request";
+import { 直接删核原因, 直接删登记, 通知申请作废, type 作废行 } from "@/lib/enterprise/delete-request-core";
+import { 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
@@ -102,7 +106,7 @@ import { setOppStatus } from "../opportunities/actions";
 import { 认得, 已判负责人, 记过会分出去, 联系人带号, 接着号们, 接着联系人名们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
-import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
+import { 看得到的客户, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
@@ -1179,47 +1183,6 @@ function revalidateCustomer(id?: string) {
   revalidatePath("/dashboard");
 }
 
-/** 管 = 企业版系统管理员（P-判定-03）：同事负责的项目也一起删，不挡 */
-async function 删除依赖错误(db: Prisma.TransactionClient, ids: string[], 客户叫法: string, 管 = false): Promise<string | null> {
-  // 提示里叫显名（全称选填，11-19）：name 换成显名，下面只拿来拼话
-  const visible = (await db.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } })).map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId, name: 公海名打码(客户显名(c), !!c.pool) }));
-  if (!visible.length) return null;
-  // 企业版 P-删-10：转让交接等接手人确认的客户不能删（不然接手人确认时客户已在回收站）；系统管理员也一样，先撤回交接
-  if (软删开着()) {
-    const 中 = await 交接中的客户(visible.map((c) => c.id), db);
-    if (中.size) {
-      const 名 = visible.filter((c) => 中.has(c.id)).map((c) => `「${c.name}」`).join("、");
-      return `${名}正在转让交接中（等接手人确认），不能删；要删先撤回交接${visible.length > 1 ? "，整批已阻止" : ""}`;
-    }
-  }
-  // 企业版 P-删-05（11-05）：名下有同事负责、还没结束的项目先挡；结束了的跟着客户进回收站
-  if (软删开着() && !管) {
-    const 有 = await 有同事在推的客户(db, visible);
-    if (有.size) {
-      // E-1016：被拦的同事项目写项目名和负责人（Even 12-08 选 A；原来只写「有同事负责…的项目」）
-      const 被拦 = visible.filter((c) => 有.has(c.id));
-      return 同事在推不能删话(被拦.map((c) => c.name), 客户叫法, await 同事在推项目说法(db, 被拦, 被拦.length > 1));
-    }
-  }
-  // 项目模式（2026-10-23）：级联会把项目连同节点变更一起删掉，挂着项目的客户先拦；没开过项目模式的工作区这里查出来永远是空。
-  // 企业版删客户是进回收站（P9）：项目跟着客户一起进、一起回来，不拦
-  const 项目数 = 软删开着() ? new Map<string, number>() : await 看全部(() => 客户的项目数(visible.map((c) => c.id), db));
-  if (项目数.size) {
-    const 说 = visible.filter((c) => 项目数.has(c.id)).map((c) => `「${c.name}」名下还有 ${项目数.get(c.id)} 个项目`);
-    return 说.length === 1 && visible.length === 1
-      ? `${说[0]}，先删项目再删${客户叫法}`
-      : `${说.join("；")}，整批已阻止。先删项目再删${客户叫法}`;
-  }
-  // 已授权的父档案可能被不可见的下游引用；检查依赖但只返回所选父档案姓名。
-  const blocked = await 看全部(() => db.customer.findMany({
-    where: { id: { in: visible.map(c => c.id) }, OR: [{ referrals: { some: {} } }, { attributedCustomers: { some: {} } }] },
-    select: { id: true },
-  }));
-  if (!blocked.length) return null;
-  const idsBlocked = new Set(blocked.map(c => c.id));
-  return `以下${客户叫法}仍是其他档案的推荐来源或业绩归属，删除会断开推荐链，整批已阻止：${visible.filter(c => idsBlocked.has(c.id)).map(c => c.name).join("、")}。请先调整下游档案的推荐人或业绩归属，再删除。`;
-}
-
 /** 企业版系统管理员删客户不看同事的项目（P-删-05 例外，P-判定-03） */
 async function 删同事项目也行(me: { id: string; role?: string | null }): Promise<boolean> {
   return 企业版() && 是系统管理员(me, await 权限组织());
@@ -1240,19 +1203,23 @@ export async function 客户删除预检(ids: string[]): Promise<{ ok: true } | 
   // 虚线下属的客户：在「确认删除…不能恢复」之前就说清楚，不等删完报「已经在别处删掉了」
   const 虚线 = await 虚线只读挡(defaultClient, ids);
   if (虚线) return { ok: false, error: 虚线 };
-  const error = await 删除依赖错误(prisma, ids, b.customer, await 删同事项目也行(me));
+  const error = (await 删除依赖错误(prisma, ids, b.customer, await 删同事项目也行(me))) ?? (await 申请预检(me, await 权限组织(), ids));
   return error ? { ok: false, error } : { ok: true };
 }
 
-class 客户删除阻塞 extends Error {}
-
 export async function deleteCustomers(
   ids: string[],
+  /** 开关 delete-request 开着时，系统管理员直接删必填；关着不看 */
+  原因?: string,
 ): Promise<{ ok: true; deleted: number; 留下联系人: number } | { ok: false; error: string }> {
   const me = await requireUser();
   // 企业版：系统管理员；销售、销管、渠运删自己负责的（V3.5.1）
-  const 挡 = await 删除挡(me, await 客户负责人们(ids));
+  const 主们 = await 客户负责人们(ids);
+  const 挡 = await 删除挡(me, 主们);
   if (挡) return { ok: false, error: 挡 };
+  // T-1025：开关开着时，要走申请的人不能直接删；系统管理员要写原因。开关关着 = 照旧
+  const 核 = await 直接删核原因(me, 主们, 原因);
+  if (!核.ok) return 核;
   const b = await getBusiness();
   if (!ids.length) return { ok: true, deleted: 0, 留下联系人: 0 };
   const 虚线 = await 虚线只读挡(defaultClient, ids);
@@ -1282,10 +1249,12 @@ export async function deleteCustomers(
   const 清点 = await 删除前清点(待删.map((c) => c.id));
   // 企业版（P9）：进回收站。联系人、项目、沟通记录记同一个时刻一起进，线索不动；30 天内能恢复
   if (软删开着()) {
-    const 删了 = await prisma.$transaction(async (tx) => {
-      const dependencyError = await 删除依赖错误(tx, 待删.map((c) => c.id), b.customer, 管);
-      if (dependencyError) throw new 客户删除阻塞(dependencyError);
-      return 软删客户(tx, 待删.map((c) => c.id), new Date(), me);
+    const 现在 = new Date();
+    let 作废的: 作废行[] = [], 待归: string[] = [];
+    const 删了 = await 查完再写(async (tx) => {
+      const n = await 删客户内(tx, 待删.map((c) => c.id), { 客户叫法: b.customer, 操作人: me, 管, 时刻: 现在 });
+      ({ 作废的, 待归 } = n ? await 直接删登记(tx, me, "customer", 待删.map((c) => ({ id: c.id, customerId: c.id, 名: 客户显名(c) })), 核.原因, 现在) : { 作废的: [], 待归: [] });
+      return n;
     }).catch((e) => {
       if (e instanceof 客户删除阻塞) return e;
       throw e;
@@ -1297,8 +1266,9 @@ export async function deleteCustomers(
       entityId: 待删.length === 1 ? 待删[0].id : null,
       targets: { ids: 待删.map((c) => c.id) },
       summary: `删除 ${删了} 名${b.customer}（进回收站，${回收站保留天数} 天内可恢复）：${删名单}`,
-      detail: { 客户: 待删, 一起进回收站的: 清点 },
+      detail: { 客户: 待删, 一起进回收站的: 清点, ...(核.原因 ? { 原因: 核.原因 } : {}) },
     });
+    请归原因(待归); await 通知申请作废(作废的);
     revalidateCustomer();
     revalidatePath("/contacts");
     revalidatePath("/projects");
@@ -2449,10 +2419,13 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   if ((外贸键 as readonly string[]).includes(key)) {
     const k = key as keyof 外贸档案;
     // 企业版客户级别只有 S / A / B / C（定稿 P5 第 23 条），不走外贸那套 A–D
-    const 企级 = 企业版() && k === "level" ? 认企业级别(v) : null;
-    if (企业版() && k === "level" && 企级 === undefined) return { ok: false, error: "客户级别只能是 S / A / B / C" };
-    const r: { ok: true; v: string | null } | { ok: false; error: string } = 企业版() && k === "level" ? { ok: true, v: 企级 ?? null } : 规整外贸格(k, k === "country" ? 认国家(v) : v);
+    const 企业级 = 企业版() && k === "level";
+    const 企级 = 企业级 ? 认企业级别(v) : null;
+    if (企业级 && 企级 === undefined) return { ok: false, error: "客户级别只能是 S / A / B / C" };
+    const r: { ok: true; v: string | null } | { ok: false; error: string } = 企业级 ? { ok: true, v: 企级 ?? null } : 规整外贸格(k, k === "country" ? 认国家(v) : v);
     if (!r.ok) return r;
+    const 空格错 = k === "wechat" ? 企业清微信(v).空格错 : undefined;
+    if (空格错) return { ok: false, error: 空格错 };
     const 人 = await prisma.customer.findUnique({ where: { id }, select: { ...显名列, extra: true } });
     if (!人) return { ok: false, error: `这条${b.customer}已被删除` };
     const 原 = 人.extra?.[k] ?? null;

@@ -15,6 +15,7 @@ import { 没进清单, 名称待核清单, type 合计 } from "./import-not-in";
 import { SchemeBar } from "@/components/SchemeC";
 import { clearJob, runJob } from "@/lib/ai-jobs";
 import { 出错原话, 是旧版本动作错, 动作出错话 } from "@/lib/stale-deploy";
+import { useHeldFiles } from "@/components/FormDraft";
 
 /**
  * 一块送多少字给服务端暂存（2026-10-21）。server action 一次最多收 1 MB；汉字在 JSON 里一个占 3 字节，
@@ -148,6 +149,7 @@ export default function ImportDrawer({
   const [已核对原文, set已核对原文] = useState(false);
   const [续作, set续作] = useState<粘贴续作 | undefined>();
   const [文件名, set文件名] = useState("");
+  useHeldFiles(文件名 ? 1 : 0);
 
   /**
    * 开门时按调用方说的停在哪一栏、填好哪段文本。

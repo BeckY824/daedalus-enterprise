@@ -63,6 +63,12 @@ export function 我的业务线(me: 谁, org: 组织 | null): "内贸" | "外贸
   return org?.成员.get(me.id)?.line ?? null;
 }
 
+/** 新建话术、改业务线的新值能选的业务线（没动业务线不判）：销售只有本线和通用（兼了教练看得到别的线也一样）；系统管理员、销售管理、总管理照旧全列 */
+export function 新建可选业务线(me: 谁, org: 组织 | null, 设: 线部门 | null = null): string[] {
+  const 全 = 是系统管理员(me, org) || 有业务角色(me, org, ...话术口径.管全部话术角色);
+  return [...(全 ? 两条线 : 可看的线(me, org, 设)), "通用"];
+}
+
 /** 看话术库：在名单角色里的成员（默认总管理、销售管理；设置里可加，见 script-roles.ts）；页面入口另看功能开关 */
 export function 能看话术库(me: 谁, org: 组织 | null, 名单?: readonly 业务角色[]): boolean {
   return 在话术库名单(me, org, 名单);

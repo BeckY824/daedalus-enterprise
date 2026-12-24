@@ -7,10 +7,12 @@ import { ConfigProvider, message } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import { themeConfig } from "@/lib/theme";
 import { 软提示合并 } from "@/lib/message-soft";
+import { 触屏提示自己收 } from "@/lib/touch-tip";
 
 /* 不经 App.useApp、直接 import { message } 的静态调用（NotCountedTag 等）也走同一套：顶部居中、同一时刻一条（12-08） */
 message.config({ top: "calc(var(--fb-top) + var(--undo-h, 0px))", duration: 4, maxCount: 3 });
 软提示合并(message);
+if (typeof document !== "undefined") 触屏提示自己收(document);
 
 /* 点按钮时往外扩的那圈品牌色水波也是蓝框，全站关掉（T-0901）。直接调的 Modal.confirm 渲染在组件树外，读不到下面的 ConfigProvider，单独包一层 */
 const 关水波 = { disabled: true };

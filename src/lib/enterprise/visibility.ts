@@ -26,7 +26,7 @@ import { 全进程上下文 } from "@/lib/process-als";
 import { jwtVerify } from "jose";
 import type { PrismaClient } from "@/generated/prisma";
 import { readSecret } from "@/lib/secret";
-import { 看得到, type 限定, type 公海回避, type 条线建的读, type 创建人客户读 } from "@/lib/team-scope";
+import { 看得到, type 限定, type 条线建的读, type 创建人客户读 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 创建人算市场成员 } from "./creator-market";
 import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 全部下级, 实线隔级下属, 管理员类别们of, type 组织 } from "./org-core";
@@ -45,7 +45,8 @@ import { 市管建仅带 } from "./market-built-scope";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
 import { 读通道不限定 } from "@/lib/read-pool";
-import { 冷却起点 } from "./pool-cooldown";
+import { 回避名单上限, 公海回避of } from "./pool-avoid";
+export { 回避名单上限 };
 
 /** lib/auth.ts 的 COOKIE */
 const 会话票 = "crm_session";
@@ -592,51 +593,6 @@ export async function 组员客户编号(db: PrismaClient, 人们: string[]): Pr
     select: { project: { select: { customerId: true } } },
   });
   return [...new Set(行.map((r) => r.project.customerId))];
-}
-
-/** 回避名单的上限：再多 NOT IN 又长又慢、也怕碰 SQLite 参数上限（否定条件不能拆批），退回按关联写的条件 */
-export const 回避名单上限 = 100;
-
-/**
- * 这个人要回避哪些公海客户和项目（11-03 用户定：原负责人退到公海，他就看不到客户和项目）。
- * E-417 包 2 起只认 Customer.poolPrevOwnerId / Project.poolPrevOwnerId 两列（放进公海时写的「最近一次放进公海的人」，
- * 曾负责、后来转走的不是它；不再从留痕、负责人推算）：
- *   - 客户：在公海、没删、客户列是他（只认客户列，11-27：他只放回了客户名下的某个项目、客户是别人放回的，客户不回避，他能看到、领得到；
- *     领客户整包带走公海项目时不看回避，含他自己放出的项目，X-36；项目照旧藏）
- *   - 项目：没删、项目在公海且项目列是他；或所在客户在公海、没删，客户列是他（客户在公海，下面的项目都算回避）
- * 别人领走客户、项目后自然从名单出来（不在公海就不算）。什么都没有的人回 undefined，查询不多任何条件。
- * 名单（客户 / 项目 id）不超上限就带下来，裸 SQL 快路 NOT IN；过上限是 null，team-scope 退回按列写的条件（回避客户条件 / 回避项目条件，
- * 和这里同一口径，不再有「多挡」和例外）。db 是底层 defaultClient（不过软删扩展），自己带 deletedAt
- */
-async function 公海回避of(db: PrismaClient, id: string, 创建人豁免 = false): Promise<公海回避 | undefined> {
-  const { 原负责人回避, 一批id数 } = await import("@/lib/project/pool-owner");
-  if (!原负责人回避()) return undefined;
-  const 起点 = 冷却起点(); // E-978：进公海满 90 天的不回避（名单和按列写的条件同一个起点）
-  const 他的客户 = (await db.customer.findMany({ where: { poolPrevOwnerId: id, pool: { is: { at: { gte: 起点 } } }, deletedAt: null }, select: { id: true }, take: 回避名单上限 + 1 })).map((c) => c.id);
-  // 他放回的公海项目（只进项目回避，不连带回避所在客户）
-  const 他的项目 = await db.project.findMany({
-    where: { poolPrevOwnerId: id, pooledAt: { gte: 起点 }, deletedAt: null },
-    select: { id: true },
-    take: 回避名单上限 + 1,
-  });
-  const 客户们 = new Set<string>(他的客户);
-  const 项目们 = new Set<string>(他的项目.map((p) => p.id));
-  // 客户在公海，下面的项目都算回避。名单超上限就退回按列写的条件，不用数全
-  // 客户本身超上限（take 只取了前 101 位）时项目名单不完整，不扫、直接 null，走按列写的条件
-  const 客户超 = 他的客户.length > 回避名单上限;
-  for (let i = 0; !客户超 && i < 他的客户.length && 项目们.size <= 回避名单上限; i += 一批id数) {
-    const 行 = await db.project.findMany({ where: { customerId: { in: 他的客户.slice(i, i + 一批id数) }, deletedAt: null }, select: { id: true }, take: 回避名单上限 + 1 });
-    for (const r of 行) 项目们.add(r.id);
-  }
-  if (!客户们.size && !项目们.size) return undefined;
-  return {
-    本人: id,
-    冷却起点: 起点,
-    客户: 客户超 ? null : [...客户们],
-    项目: 客户超 || 项目们.size > 回避名单上限 ? null : [...项目们],
-    // 市场成员创建人自己建的项目：回避只拦领、不拦看（E-855 / E-857），项目那一段（回避项目条件）放过他建的
-    ...(创建人豁免 ? { 创建人豁免: true } : {}),
-  };
 }
 
 /**

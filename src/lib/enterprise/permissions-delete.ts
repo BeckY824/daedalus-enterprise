@@ -5,6 +5,7 @@
 import { 是系统管理员, 只读角色, 只看的人, 有, 老, 老板, 查表, 负责人角色, type 谁 } from "./permissions";
 import { 策略表开关 } from "./policy-table";
 import { 新功能开着 } from "@/lib/new-feature-gate";
+import { 能力表 } from "@/lib/capability-data";
 import type { 组织 } from "./org-core";
 
 /**
@@ -19,6 +20,21 @@ export function 能删除(me: 谁, org: 组织 | null, 负责人: string | null 
   if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
   if (是系统管理员(me, org)) return true;
   return !!负责人 && 负责人 === me.id && 有(org, me.id, 负责人角色);
+}
+
+/**
+ * 删客户、删项目走哪条路（T-1025）：直接 / 申请 / 不能。只给这两件事用，合并、换客户、删沟通、删附件、删联系人照旧问 能删除。
+ * 开关 delete-request 关着 = 能删的都直接删；开着 = 只有系统管理员直接删，其余能删的人提交申请。只在服务端算（客户端里 新功能开着 恒为假）
+ */
+export type 删除走法结果 = "直接" | "申请" | "不能";
+export function 删除走法(me: 谁, org: 组织 | null, 负责人: string | null | undefined): 删除走法结果 {
+  if (!能删除(me, org, 负责人)) return "不能";
+  return 老() || 是系统管理员(me, org) || !新功能开着(能力表.删除申请) ? "直接" : "申请";
+}
+
+/** 还能不能当删除申请的申请人：在职、仍是销售 / 销管 / 渠运、没变成只读或只看某人 */
+export function 能当删除申请人(org: 组织, id: string): boolean {
+  return !只读角色({ id }, org) && !只看的人(org, id) && 有(org, id, 负责人角色);
 }
 
 /** 列表上摆不摆删除按钮（批量删）：有可能删得了任何一行的人。每行删不删得了，服务端再按 能删除 逐行判 */

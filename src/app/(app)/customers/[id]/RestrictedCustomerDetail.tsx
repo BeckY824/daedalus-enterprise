@@ -18,6 +18,7 @@ import { ProjectFold } from "../../projects/[id]/ProjectFold";
 import { 更多操作菜单, 项目菜单项们, type 项目动作键 } from "../../projects/[id]/project-menu";
 import { 客户详情左栏 } from "../../projects/[id]/card-names";
 import ProjectZone from "./ProjectZone";
+import { useDetailKeys } from "./useDetailKeys";
 import ContactForm from "./ContactForm";
 import { 新增仅项目联系人Action, 改仅项目联系人Action } from "./project-only-contact-actions";
 import type { 受限客户详情 } from "./restricted";
@@ -35,6 +36,7 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
   const { 客户, 卡, 项目区, 沟通, 待办, 可改联系人 } = 数据;
   const 头名 = 受限页头名(客户.name, 客户.在公海 === true);
   const router = useRouter();
+  useDetailKeys();
   // 联系人编辑框：null = 关着；"新" = 新增（挂到当前页签的项目上）；一行 = 改自己新增的那位
   const [框, set框] = useState<"新" | ContactRow | null>(null);
   const 当前项目 = 项目区.当前?.p.id ?? null;

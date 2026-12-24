@@ -16,7 +16,7 @@ import { businessTimeZone } from "@/lib/business-clock";
 import type { 币种合计, 转化, 渠道统计, 统计用投入, 统计用渠道, 统计用项目 } from "@/lib/enterprise/channel-stats";
 import type { 看板, 看板区间, 看板投入, 看板底数, 看板渠道, 看板项目, 周期, 档, 渠道期数 } from "@/lib/enterprise/channel-dash";
 import { 是历史未分店 } from "@/lib/enterprise/channel-main-core";
-import { 合计金额, 待核算数, type 带金额的项目 } from "@/lib/project/order-amount";
+import { 本位币份, 待核算数, type 带别币金额 } from "@/lib/project/order-amount";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 本套位置 } from "@/lib/project/nodes";
 import { 是补建, 是历史分析, 是仅记录用 } from "@/lib/project/system-created";
@@ -517,7 +517,7 @@ export function 留痕转化数(留痕们: readonly Pick<留痕, "projectId" | "
   return { 转商机, 转订单 };
 }
 
-export type 结局项目 = 带金额的项目 & { id: string; ownerId: string; result: string | null; closedAt: Date | null; amountPending?: boolean };
+export type 结局项目 = 带别币金额 & { id: string; ownerId: string; result: string | null; closedAt: Date | null; amountPending?: boolean };
 
 /**
  * 赢单额 = 这一段结束、结局是成功交付 / 交付结清的，只合本位币。同项目一段的交付金额。
@@ -528,11 +528,10 @@ export function 赢单额(结们: readonly 结局项目[], 本位币: string): {
   for (const p of 结们) {
     if (!是交付(p.result)) continue;
     笔数++;
-    const 钱 = 合计金额(p);
-    if (钱.币种 === 本位币) {
-      金额 += 钱.数;
-      if (待核算数(p)) 待核++;
-    } else if (钱.数 > 0) 外币++;
+    const 钱 = 本位币份(p, 本位币);
+    金额 += 钱.数;
+    if (钱.有本位 && 待核算数(p)) 待核++;
+    if (钱.有外币) 外币++;
   }
   return { 笔数, 金额, 外币, 待核 };
 }
@@ -659,12 +658,12 @@ export function 一段合计(新全: readonly 一段项目[], 留痕们: readonl
     if (r !== "成功交付" && r !== "线索流失" && r !== "丢单" && r !== "异常状态") continue;
     合计[r]++;
     if (r === "成功交付") {
-      const 钱 = 合计金额(p);
-      const 算 = 钱.币种 === 本位币 ? 钱.数 : 0;
-      if (钱.币种 !== 本位币 && 钱.数 > 0) 外币++;
+      const 钱 = 本位币份(p, 本位币);
+      const 算 = 钱.数;
+      if (钱.有外币) 外币++;
       合计.交付金额 += 算;
       const x = 行(p.ownerId);
-      if (钱.币种 === 本位币 && 待核算数(p)) { 交付待核++; x.交付金额待核 = (x.交付金额待核 ?? 0) + 1; }
+      if (钱.有本位 && 待核算数(p)) { 交付待核++; x.交付金额待核 = (x.交付金额待核 ?? 0) + 1; }
       x.成功交付++;
       x.交付金额 += 算;
     } else if (r === "线索流失" || r === "丢单") 行(p.ownerId).没成++;
