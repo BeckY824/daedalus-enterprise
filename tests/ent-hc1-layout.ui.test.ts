@@ -681,6 +681,9 @@ it("F-074：Esc 同关闭；输入框里有字、改名框开着、⋯ 菜单开
     // 输入框有字：Esc 不关
     await page.locator(".cli-input textarea").fill("先写一半");
     await page.locator(".cli-input textarea").press("Escape");
+    // 收着的待办抽屉不接这一下：焦点还在输入框里，没被「待办 N」抢走（T-1098）
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("TEXTAREA");
     await page.locator(".cli-frame").click({ position: { x: 5, y: 200 } });
     await page.keyboard.press("Escape");
     expect(await 去()).toBeNull();
@@ -690,12 +693,11 @@ it("F-074：Esc 同关闭；输入框里有字、改名框开着、⋯ 菜单开
     await page.getByRole("menuitem", { name: /重命名/ }).waitFor();
     await page.keyboard.press("Escape");
     expect(await 去()).toBeNull();
-    await page.waitForTimeout(300);
+    // 菜单收完（收起动画跑完）再按下一下：机器忙时固定等 300 毫秒不够
+    await page.locator(".ant-dropdown:not(.ant-dropdown-hidden)").waitFor({ state: "detached" });
     // 都没有：Esc 回初始态
     await page.locator(".cli-frame").click({ position: { x: 5, y: 200 } });
-    console.log("PROBE", await page.evaluate(() => { (window as any).__k=[]; document.addEventListener("keydown", (e) => (window as any).__k.push(["doc", e.defaultPrevented, (e.target as any).className])); return JSON.stringify({ act: (document.activeElement as any)?.className, q: [...document.querySelectorAll(".cli-stop, .cli-head-in, .ant-modal-wrap:not([style*='display: none']), .ant-drawer-open, .ant-dropdown:not(.ant-dropdown-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)")].map((x) => x.className), v: [...document.querySelectorAll("textarea")].map((x: any) => x.value) }); }));
     await page.keyboard.press("Escape");
-    console.log("PROBE2", await page.evaluate(() => JSON.stringify((window as any).__k)));
     expect(await 去()).toBe("/dashboard");
     expect(errors).toEqual([]);
   } finally { await page.close(); }

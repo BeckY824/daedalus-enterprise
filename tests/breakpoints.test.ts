@@ -31,6 +31,7 @@ const 版面门槛: Record<string, string> = {
   "app/(app)/channels/ChannelsView.tsx (max-width: 1599px)": "T-0098：市场判定开关开着，渠道表多了 MQL / SQL 两列，1200–1599 宽默认态收「当前投入」「投入产出比」（同客户表那条线）；1600 起各列放得下",
   "app/(app)/channels/chan-default-cols.css (max-width: 1599px)": "T-0098 首帧：与上一条同一条线——1200–1599 且没动过「列」设置时由 CSS 收起这两列（服务端始终出列，首帧与稳定后一致）",
   "app/(app)/customers/CustomersView.tsx (max-width: 1599px)": "UI-08 1e：客户表 1200–1599 宽用紧凑列宽、项目数 / 预计签约默认收进「列」；1600 起各列放得下（同 AppShell 面板放不下的那条线）",
+  "app/styles/14-cust-detail-d.css (max-width: 1599px)": "T-1098 渠道看板笔记本屏收起第三排和进公海：和客户表同一条线（面板放不下 = 笔记本屏），1600 起的大屏照常全展开；另要高不过 1000（见高度门槛）",
   "app/(app)/customers/cust-default-cols.css (max-width: 1599px)": "UI-08 1e 首帧：与上一条同一条线——1200–1599 且没动过「列」设置时，项目数 / 预计签约由 CSS 收起（服务端始终出这两列，首帧与稳定后一致、不藏表格区）"
 };
 
@@ -123,6 +124,7 @@ const 容器门槛: Record<string, string> = {
 };
 const 高度门槛: Record<string, string> = {
   "(max-height: 820px)": "矮窗口（13 寸不全屏）弹框表单项间距 24 → 14",
+  "(max-height: 1000px)": "T-1098 渠道看板第三排 / 进公海默认收成卡头：笔记本屏高 768–1000（1366×768、1440×900），首屏要看得到底表表头和前几行；820 盖不住 900 高，1080 高的屏不收",
 };
 
 function 条件查询(规则: "@container" | "@media", 量: "width" | "height"): { rel: string; 行: number; 查询: string }[] {

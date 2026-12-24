@@ -76,7 +76,8 @@ for (const w of [1440, 1280, 1024, 390]) {
       expect(n).toBeGreaterThan(0);
       for (let i = 0; i < n; i++) {
         await 钮们.nth(i).click();
-        const 盒 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-container").last();
+        // 等出场动画走完再量（动画起头整块缩成 0，量到的高是 0）；上一个正在收的不算
+        const 盒 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden):not([class*='-appear']):not([class*='-enter']):not([class*='-leave']) .ant-tooltip-container").last();
         await 盒.waitFor();
         const 钮右 = await 钮们.nth(i).evaluate((el) => el.getBoundingClientRect().right);
         const m = await 盒.evaluate((el, 钮右) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return { l: r.left, r: r.right, 钮右, vw: innerWidth, ws: cs.whiteSpace, h: r.height, 溢: el.scrollWidth > el.clientWidth + 1 }; }, 钮右);
@@ -84,7 +85,6 @@ for (const w of [1440, 1280, 1024, 390]) {
         expect(m.r).toBeLessThanOrEqual(w >= 1024 ? m.vw - 8 : m.vw); // 电脑宽不贴视口边，手机宽不出视口
         expect(m.溢).toBe(false);
         if (w >= 1024) expect(Math.abs(m.r - m.钮右)).toBeLessThanOrEqual(24); // 右缘跟着 ⓘ（箭头偏移内）
-        console.log("PROBE", i, JSON.stringify(m), await page.evaluate(() => [...document.querySelectorAll(".ant-tooltip")].map((x: any) => x.className.replace(/css-\S+/g, "") + "|" + Math.round(x.getBoundingClientRect().height) + "|" + x.textContent.slice(0, 12)).join(" ;; ")));
         if (i === 2) expect(m.h).toBeGreaterThan(40); // 长口径折成多行
         await page.keyboard.press("Escape");
       }
