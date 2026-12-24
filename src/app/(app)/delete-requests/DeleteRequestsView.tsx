@@ -106,7 +106,7 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
   }
 
   return (
-    <>
+    <div className="wmod-page">
       {框}
       <PageHead title="删除申请" />
       {没成.length > 0 && (
@@ -118,7 +118,7 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
         </div>
       )}
       {待处理 && (
-        <Card className="obj-card" title="待处理的删除申请" extra={勾中.length > 0 && (
+        <Card className="obj-card wmod" title="待处理的删除申请" extra={勾中.length > 0 && (
           <div className="obj-btns">
             <Button danger disabled={!勾能同意.length} onClick={() => 问同意(勾能同意)}>同意删除（{勾能同意.length}）</Button>
             <Button onClick={() => 开拒(勾中.map((r) => r.id))}>拒绝（{勾中.length}）</Button>
@@ -149,7 +149,7 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
         </Card>
       )}
       {(!待处理 || 我的.length > 0) && (
-        <Card className="obj-card" title="我提交的">
+        <Card className="obj-card wmod" title="我提交的">
           {!我的.length ? <EmptyBlock title="你没有提交过删除申请" /> : 我的.map((r) => (
             // 处理人自己提的会同时在上面那段，行号只标一处
             <div key={r.id} className="obj-row delreq-row" data-req={待处理?.some((x) => x.id === r.id) ? undefined : r.id}>
@@ -170,6 +170,6 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
         <Input.TextArea aria-label="拒绝理由" placeholder="写给申请人看" rows={3} maxLength={200} showCount value={理由} onChange={(e) => { set理由(e.target.value); set拒错(""); }} />
         {拒错 && <div className="obj-err" role="alert">{拒错}</div>}
       </Modal>
-    </>
+    </div>
   );
 }

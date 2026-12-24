@@ -250,9 +250,9 @@ describe("回避的客户不连累整批", () => {
 });
 
 describe("放掉过这位客户的人：客户归了别人，名下别人放回的公海项目也回避，批量和单个一个判法", () => {
-  /** 客户现在归销售，项目也是销售放回的；销管 几天前 放掉过这位客户 */
+  /** 客户现在归销售，项目是系统管理员放回的（分给销售才不撞 E-928「放回的人 90 天内不能接回」）；销管 几天前 放掉过这位客户 */
   const 造 = async (几天前: number) => {
-    const p = await 公海项目(销售);
+    const p = await 公海项目(系统管理员);
     await prisma.customerOwnerLog.create({ data: { customerId: p.customerId, userId: 销管.id, at: new Date(现在 - 几天前 * 一天), kind: "pool-release", fromOwnerId: 销管.id, toOwnerId: 销售.id } });
     忘掉企业版范围();
     return p;
@@ -262,7 +262,7 @@ describe("放掉过这位客户的人：客户归了别人，名下别人放回�
     return 以(谁, () => 原负责人挡着(prisma, 谁 as never, 行));
   };
   it("放掉过客户的销售管理：批量分给下属被拦、有原因，别的照分", async () => {
-    const p = await 造(5), 别的 = await 公海项目(销售);
+    const p = await 造(5), 别的 = await 公海项目(系统管理员);
     expect(await 单个挡(销管, p.id)).toBe(true);
     expect(await 以(销管, () => 分配公海项目([p.id, 别的.id], 销售.id))).toMatchObject({ ok: true, 分到: [别的.id], 没分到: [{ id: p.id, 原因: expect.stringContaining("按规矩回避") }] });
     expect(await 项目归(p.id)).toBe("");

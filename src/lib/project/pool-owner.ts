@@ -7,6 +7,7 @@
  */
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import type { Prisma } from "@/generated/prisma";
+import { 请求内记住 } from "@/lib/request-memo";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 看全部, 主题写 } from "@/lib/team-scope";
@@ -189,6 +190,10 @@ export async function 冷却客户的(meId: string, 只看?: readonly string[]):
  */
 export async function 我回避的公海项目(db: 读项目, meId: string): Promise<string[]> {
   if (!原负责人回避()) return [];
+  // 客户页一次请求里项目区、沟通历史各要一次：请求内只读一遍（库一写过就现读）
+  return 请求内记住(`回避公海项目:${meId}`, () => 读我回避的公海项目(db, meId));
+}
+async function 读我回避的公海项目(db: 读项目, meId: string): Promise<string[]> {
   // 市场成员创建人自己建的、自己放回的：回避只拦领、不拦看（E-855 / E-857，创建人算市场成员 一处判），不进这份「看不到」的名单
   if (创建人算市场成员(await 权限组织(), meId)) {
     const 行 = await 看全部(() => db.project.findMany({ where: { pooledAt: { gte: 冷却起点() }, deletedAt: null, poolPrevOwnerId: meId, creatorId: { not: meId } }, select: { id: true } }));

@@ -22,6 +22,7 @@ export const 页面表: readonly (readonly [键: string, 页: string, 名: strin
   ["page-channels", "/channels", "打开渠道"],
   ["page-invoicing", "/invoicing", "打开开票"],
   ["page-settings", "/settings", "打开设置"],
+  ["page-delete-requests", "/delete-requests", "打开删除申请页"],
   ["page-contacts", "/contacts", "打开联系人"],
   ["page-coach-desk", "/coach-desk", "打开教练台"],
   ["page-coach-preview", "/coach-preview", "打开教练预览"],

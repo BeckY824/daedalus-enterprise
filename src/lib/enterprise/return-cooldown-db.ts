@@ -229,10 +229,10 @@ export async function 项目冷却问题(...参: Parameters<typeof 项目冷却�
 type 冷客库 = Pick<Prisma.TransactionClient, "$queryRawUnsafe" | "customerOwnerLog" | "entImportRow" | "setting">;
 type 冷客行 = { id: string; creatorId: string; customerId: string };
 
-async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly string[]): Promise<{ 冷: 冷客行[]; 误圈客户: string[]; 起点: Date; 超时也记: boolean }> {
+async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly string[], 缓存设置 = false): Promise<{ 冷: 冷客行[]; 误圈客户: string[]; 起点: Date; 超时也记: boolean }> {
   const 现在 = new Date();
   const 起点 = 冷却起点(现在);
-  const 设置 = await 读冷却设置(db);
+  const 设置 = await 读冷却设置(缓存设置 ? undefined : db);
   const 超时也记 = 设置.超时转走也记;
   const 种类 = ["pool-release", ...(超时也记 ? ["overdue-assign"] : [])];
   const 查 = (段?: string[]) => {
@@ -255,7 +255,7 @@ async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly str
 
 export async function 冷却客户的公海项目(db: 冷客库, 人: string, 只看?: readonly string[]): Promise<{ id: string; creatorId: string }[]> {
   if (!能力("customer-pool") || !原负责人回避()) return [];
-  return (await 圈冷客项目(db, 人, 只看)).冷.map((p) => ({ id: p.id, creatorId: p.creatorId }));
+  return (await 圈冷客项目(db, 人, 只看, true)).冷.map((p) => ({ id: p.id, creatorId: p.creatorId }));
 }
 
 /**
