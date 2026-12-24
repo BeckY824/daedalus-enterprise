@@ -10,6 +10,7 @@ import { 冷却起点 } from "./pool-cooldown";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 回避分配话们 } from "./pool-say";
 import type { SessionUser } from "@/lib/auth";
+import { 忘掉企业版范围 } from "./visibility";
 
 /** 这批线索公海项目里要挡的：id → 原因。和 原负责人挡着 同一判法（poolPrevOwnerId 是我、进公海没满 90 天），整批一次查 */
 export async function 回避的公海项目(me: SessionUser, ids: string[]): Promise<Map<string, string>> {
@@ -37,5 +38,6 @@ export function 对随带(勾: { 客户: string[]; 项目: string[] }, 直接: {
   const 客户 = [...new Set(勾.客户)].filter((x) => 整包客户.has(x) && !直接.客户.includes(x));
   const 项目 = 勾.项目.filter((x) => 带走.has(x) && !直接.项目.includes(x));
   const 话 = [客户.length ? `${客户.length} 位客户随项目一起分出去了` : "", 项目.length ? `${项目.length} 个项目随客户一起分出去了` : ""].filter(Boolean).join("；");
+  if (话) 忘掉企业版范围(); // 回避名单变了（范围缓存 10 秒）：不清的话紧接着撤销会查不到刚带走的那位，说成接手人在管理范围外
   return { 客户, 项目, 话 };
 }

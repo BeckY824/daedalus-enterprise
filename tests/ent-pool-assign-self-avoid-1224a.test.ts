@@ -171,6 +171,7 @@ const 撤客户页 = async (r: 成) => {
   if (r.项目?.领到.length) {
     const 撤 = await 以(销管, () => 撤销公海项目("分配", r.项目!.领到, r.给谁!.id, r.项目!.整包));
     expect(撤).toMatchObject({ ok: true, updated: r.项目.领到.length });
+    expect((撤 as { 提示?: string }).提示 ?? "").toBe("");
     expect(撤).not.toHaveProperty("有没撤成");
   }
 };
