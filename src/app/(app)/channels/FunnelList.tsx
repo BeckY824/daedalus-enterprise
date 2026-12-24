@@ -36,7 +36,7 @@ export default function FunnelList({ 参, 取, 关 }: { 参: 漏斗名单参数 
         <ul className="chan-fun-list" data-testid="chan-fun-list">
           {到.行.map((r) => (
             <li key={r.id}>
-              <Link href={`/projects/${r.id}`} className="link-strong chan-dash-ell" title={r.项目名}>{r.项目名}<LinkPending /></Link>
+              <Link href={`/projects/${r.id}`} className="link-strong chan-dash-ell">{r.项目名}<LinkPending /></Link>
               <span className="chan-fun-list-time">{smartTime(r.到达)}</span>
               <span className="chan-dash-ell chan-fun-list-sub">{r.客户名 ?? "—"} · {r.阶段}{r.公海 ? " · 公海" : ""}</span>
             </li>

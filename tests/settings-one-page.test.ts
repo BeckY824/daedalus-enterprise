@@ -12,11 +12,12 @@ import { 段新位置 } from "@/lib/enterprise/settings-groups";
 import { 按部门分组, 落到哪一段, 部门路径 } from "@/lib/enterprise/settings-page";
 
 const 源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/SettingsView.tsx"), "utf8");
+const 说明源 = fs.readFileSync(path.resolve(__dirname, "../src/app/(app)/settings/seg-words.ts"), "utf8");
 
 describe("目录 = 段集合", () => {
   // 同一个 key 在互斥分支里可能写两行（如 quota），按集合去重
   const 目录键 = [...new Set([...源.matchAll(/\{ key: "([a-z-]+)", label:/g)].map((m) => m[1]))];
-  const 说明键 = [...源.slice(源.indexOf("const 说明表"), 源.indexOf("/** 搜设置：从设置项注册表")).matchAll(/^ {2}"?([a-z-]+)"?:/gm)].map((m) => m[1]);
+  const 说明键 = [...说明源.slice(说明源.indexOf("const 说明表")).matchAll(/^ {2}"?([a-z-]+)"?:/gm)].map((m) => m[1]);
   // 12-07 单 2a：段 → 组的表挪到 lib/enterprise/settings-groups.ts（段新位置），不再是 SettingsView 里的分组表
   const 分组键 = Object.keys(段新位置);
 
@@ -28,10 +29,10 @@ describe("目录 = 段集合", () => {
   });
 
   it("正文按目录出段：id=栏 key、带标题、可被 IntersectionObserver 认出", () => {
-    expect(源).toMatch(/<section key=\{x\.key\} id=\{x\.key\} data-set-sec=\{x\.key\}/);
+    expect(源).toMatch(/<section key=\{x\.key\} id=\{x\.key\} hidden=\{藏\} data-set-sec=\{x\.key\}/);
     expect(源).toMatch(/<h2 id=\{`set-h-\$\{x\.key\}`\} className="set-sec-h">\{x\.label\}<\/h2>/);
     // 一组一页：正文只摆当前组的段（本组段），不跟搜索走
-    expect(源).toMatch(/const 段序表 = 本组段;/);
+    expect(源).toMatch(/const 摆段 = 只开关 \? 搜到的 : 本组段;/);
     // 目录按钮点了滚到段，不换路由
     expect(源).toMatch(/去\(x\.key, \{ 平滑: true \}\)/);
     // 注释里讲 router.replace 为什么不用，不算；「放弃并离开」放行待跳地址那一处（单 2b）是真的 router.push，单列

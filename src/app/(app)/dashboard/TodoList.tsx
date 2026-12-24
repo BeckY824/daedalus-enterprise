@@ -2,6 +2,7 @@
 /** 抽屉里的本人待办（T-1092）：每次点开现取；本会话提到的客户单独一组（认不出就不分组，不猜）；能勾的直接标完成、可撤销 */
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
 import { Button, Skeleton } from "antd";
 import { showUndo } from "@/components/UndoBar";
@@ -52,7 +53,7 @@ export default function TodoList({ 开, 相关客户, 去了 }: { 开: boolean; 
       <div className="home-todo-main">
         <span className="home-todo-title">{x.标题}</span>
         <span className="home-todo-meta">
-          <Link href={`/customers/${x.customerId}`} onClick={去了}>{x.客户}</Link>
+          <Link href={`/customers/${x.customerId}`} onClick={去了}>{x.客户}<LinkPending /></Link>
           <span className="home-todo-when">{x.时间 ? 到期字(new Date(x.时间).toISOString(), x.明确钟点) : "—"}{x.状态 === "逾期" ? " · 逾期" : ""}</span>
         </span>
         {行错[x.id] && <span role="alert" className="cd-task-err">{行错[x.id]}</span>}

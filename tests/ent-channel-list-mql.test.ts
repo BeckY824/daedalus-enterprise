@@ -100,12 +100,12 @@ describe("读库与登记守卫", () => {
     expect(db).toMatch(/判们[^\n]*读市场判定们\(行\.filter/);
     expect(读("src/lib/enterprise/channel-dash-db.ts")).not.toContain("读市场判定们(");
   });
-  it("收列：只在开关开着传 默认态按宽收 / 缩列查询，关着不传；1200–1599 收「当前投入」「投入产出比」，样式文件和页面引入对得上", () => {
+  it("收列：默认态按宽收只在开关开着传；缩列查询开关开着或窄屏时传；1200–1599 收「渠道属性」「当前投入」，样式文件和页面引入对得上", () => {
     const v = 读("src/app/(app)/channels/ChannelsView.tsx");
     expect(v.match(/默认态按宽收=\{判开 \? \{ 类: "chan-mid-hide", 查询: 收列查询 \} : undefined\}/g)?.length).toBe(2);
-    expect(v).toContain('缩列查询={判开 ? "(min-width: 1200px)" : undefined}');
+    expect(v).toContain('缩列查询={判开 || 窄 ? "(min-width: 768px)" : undefined}');
     expect(v).toContain('const 收列查询 = "(min-width: 1200px) and (max-width: 1599px)"');
-    expect(v.match(/默认态按宽收: true/g)?.length).toBe(4); // 两张表各：当前投入、投入产出比
+    expect(v.match(/默认态按宽收: true/g)?.length).toBe(4); // 渠道属性、当前投入两类列
     expect(v).toContain("最小宽: 判开 ? 140 : 156"); // 关着名字列最小宽不变
     const css = 读("src/app/(app)/channels/chan-default-cols.css");
     expect(css).toContain("(min-width: 1200px) and (max-width: 1599px)");

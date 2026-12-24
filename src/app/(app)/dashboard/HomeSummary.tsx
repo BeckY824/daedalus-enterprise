@@ -28,7 +28,7 @@ export default function HomeSummary({ 话们 = [], 原样, children }: { 话们?
       {出条 && (
         <div className="sc-bar home-todo-sum home-remind-sum" role="status" data-testid="home-remind-sum">
           <SchemeChip kind="warn">提醒</SchemeChip>
-          <span className="sc-bar-text" title={话}>{话}</span>
+          <span className="sc-bar-text">{话}</span>
           <span className="sc-bar-act"><SchemeAct onClick={() => set展((v) => !v)} testid="home-remind-toggle">{展 ? "收起" : "查看全部"}</SchemeAct></span>
         </div>
       )}

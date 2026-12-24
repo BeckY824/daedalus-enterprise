@@ -19,7 +19,7 @@ import { 是历史未分店 } from "@/lib/enterprise/channel-main-core";
 import { 本位币份, 待核算数, type 带别币金额 } from "@/lib/project/order-amount";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 本套位置 } from "@/lib/project/nodes";
-import { 是补建, 是历史分析, 是仅记录用 } from "@/lib/project/system-created";
+import { 不算新建, 新建项目数 } from "./new-projects";
 import { 节点超时天数 } from "@/lib/project/timeout";
 import {
   字典of, 是交付, 项目在阶段, 本套名, 后售培育名,
@@ -487,18 +487,7 @@ export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<str
 
 /* ───────── 个人 / 团队（复盘数据页，按项目）───────── */
 
-/** 「新建」要排掉的：补建、历史分析、还停在潜客培育的仅记录用。同 system-created.ts 不算补建 在内存里的样子 */
-export function 不算新建(p: { creatorId?: string | null; importBatch?: string | null; source?: string | null; phase?: string | null; node?: string | null }): boolean {
-  return 是补建(p) || 是历史分析(p) || 是仅记录用(p);
-}
-
-/**
- * 一段时间里新建的项目数。同 project-stats.ts 项目一段 的「新建」：
- * 先排 不算新建；只看某一个人时再丢掉公海里的（退回公海只进线索瀑布，不进新建）。
- */
-export function 新建项目数(项目们: readonly (Parameters<typeof 不算新建>[0] & { pooledAt?: Date | null })[], 只看某人: boolean): number {
-  return 项目们.filter((p) => !不算新建(p) && !(只看某人 && p.pooledAt)).length;
-}
+export { 不算新建, 新建项目数 };
 
 /** ownerId = 项目「现在」的负责人（页面用 project.ownerId），不是留痕当时的操作人（userId）；调用方别传成 userId */
 export type 留痕 = { projectId: string; fromPhase: string; toPhase: string; at: Date; ownerId: string; 现结局?: string | null; /** 项目现在在哪个阶段（T-0219）：划出订单的不再算转订单；不给 = 调用方已按 订单落段 筛过 */ 现阶段?: string };

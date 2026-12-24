@@ -6,12 +6,21 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { 段别名 } from "@/lib/enterprise/settings-groups";
 
 const 白名单: Record<string, string> = {
-  org: "组织架构：企业版 + 开关 + 字段权限 + 改权限，系统管理员恒有（SettingsBody 组织架构）",
+  visibility: "组织架构各段：企业版 + 开关 + 字段权限 + 改权限，系统管理员恒有（SettingsBody 组织架构）",
+  editwho: "同 visibility",
+  duties: "同 visibility",
+  feishu: "同 visibility；另看 能改 / 功能开关，系统管理员恒有其一",
+  lead: "同 visibility",
+  comm: "组织架构或客户回收有一个就摆，系统管理员恒有组织架构",
+  commission: "项目模式提成比例或组织架构有一个就摆，系统管理员恒有组织架构",
+  dicts: "项目设置或企业选项块有一个就摆，企业版进得了设置的人有企业选项块",
   perm: "我能做什么：企业版才摆，全局搜索本来只在企业版开",
-  rules: "全公司规则：全局搜索只在 只个人 范围才收 rules，和 SettingsView 的 企业版 && 只个人 同一条件",
   project: "项目模式：全局搜索只在 项目模式 开着时才收 project，和 SettingsBody 项目设置底 同一条件",
+  blockers: "同 project",
+  recycle: "同 project",
 };
 
 describe("全局设置搜索的栏清单 vs SettingsView 目录", () => {
@@ -22,7 +31,9 @@ describe("全局设置搜索的栏清单 vs SettingsView 目录", () => {
     const 体 = 搜.slice(搜.indexOf("export function 设置可进栏"), 搜.indexOf("设置组上限"));
     const 全部 = [...new Set([...体.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]))];
     expect(全部.length).toBeGreaterThanOrEqual(10);
-    for (const k of 全部) {
+    for (const 原 of 全部) {
+      // 并进别段的旧 key（keymap、rules）：目录里看它并到的那一段
+      const k = 段别名[原] ?? 原;
       const 行 = 视图.split("\n").find((l) => l.includes(`key: "${k}"`));
       expect(行, `目录里没有 ${k}`).toBeTruthy();
       const 前 = 行!.slice(0, 行!.indexOf(`key: "${k}"`));

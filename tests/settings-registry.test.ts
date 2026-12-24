@@ -4,6 +4,7 @@ import path from "node:path";
 import { 设置项们, 搜设置, 只个人可见段 } from "@/lib/enterprise/settings-registry";
 import { 规则, 规则名们 } from "@/lib/enterprise/rules-table";
 import { 开关of } from "@/lib/enterprise/switch-table";
+import { 旧深链们 } from "@/lib/enterprise/settings-groups";
 
 const 目录 = path.join(__dirname, "../src/app/(app)/settings");
 /** 递归读：段文件在 settings/seg/*.tsx（单 2 拆段），键是相对 settings/ 的路径 */
@@ -12,7 +13,8 @@ const 源文件 = 读树("");
 const 源码 = Object.fromEntries(源文件.map((f) => [f, fs.readFileSync(path.join(目录, f), "utf8")]));
 const 全部源码 = Object.values(源码).join("\n");
 
-const 全部段 = ["profile", "members", "keymap", "appearance", "password", "ai", "business", "org", "project", "perm", "rules", "quota", "assign", "recycle", "imports", "enterprise", "trash", "exports", "merges", "attach-usage", "feature-usage", "audit", "blocks", "license"];
+/** 现行段 + 并进别段的旧 key（settings-groups） */
+const 全部段 = 旧深链们;
 
 describe("设置项注册表 守门", () => {
   it("id 唯一，段都认得", () => {
@@ -86,7 +88,8 @@ describe("设置项注册表 守门", () => {
   });
 
   const 系统管理员段 = new Set(全部段);
-  const 成员段 = new Set(只个人可见段);
+  // 同 SettingsView 可搜段：并进别段的旧 key 对只个人身份也算在场
+  const 成员段 = new Set([...只个人可见段, "keymap", "rules"]);
 
   it("③ 10 个词都有结果或明确的空提示", () => {
     const 词们 = ["角色", "上级", "部门", "回收", "线索", "免打扰", "导入", "回收站", "密码", "飞书"];
@@ -109,7 +112,7 @@ describe("设置项注册表 守门", () => {
       const a = 搜设置(w, 系统管理员段).length;
       const b = 搜设置(w, 成员段).length;
       expect(b, w).toBeLessThanOrEqual(a);
-      for (const h of 搜设置(w, 成员段)) expect(只个人可见段, h.项.id).toContain(h.项.段);
+      for (const h of 搜设置(w, 成员段)) expect([...成员段], h.项.id).toContain(h.段);
     }
     expect(搜设置("角色", 系统管理员段).length).toBeGreaterThan(搜设置("角色", 成员段).length);
     expect(搜设置("部门", 成员段).every((h) => h.项.段 === "rules")).toBe(true);
@@ -122,9 +125,9 @@ describe("设置项注册表 守门", () => {
       expect(h, w).toBeTruthy();
       expect(h!.段, w).toBe("rules");
       const 管 = 搜设置(w, 系统管理员段).find((x) => x.项.id === "business.holiday");
-      expect(管!.段, w).toBe("business");
+      expect(管!.段, w).toBe("lead");
     }
-    // 个人在场段里没有 business 也没有 rules（比如不是企业版的成员）：搜不到
+    // 个人在场段里没有 lead 也没有 rules（比如不是企业版的成员）：搜不到
     expect(搜设置("放假", new Set(["profile"])).length).toBe(0);
   });
 

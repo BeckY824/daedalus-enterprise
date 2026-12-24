@@ -2,6 +2,7 @@
  * T-1096 渠道漏斗的商机数、订单数点开看名单：名单和看板数的是同一批项目，行数 = 数（全都看得到时）；
  * 只列看的人在项目列表 / 公海页看得到的；时间段、待认领同看板。
  */
+import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -90,8 +91,7 @@ describe("漏斗名单", () => {
   });
 
   it("时间段按到达时间（不按创建时间）；认不得的层、空渠道给空", async () => {
-    const 日 = (d: Date) => d.toISOString().slice(0, 10);
-    const 商 = await 看(老板, "商机", { from: 日(第几天(5)), to: 日(第几天(5)) });
+        const 商 = await 看(老板, "商机", { from: 北京日(第几天(5)), to: 北京日(第几天(5)) });
     expect(商.行.map((r) => r.项目名)).toEqual(["乙的商机"]);
     expect(await 读漏斗名单(老板, { channelIds: [], 层: "商机", 期: "全部" }, 今)).toEqual([]);
     expect(await 读漏斗名单(老板, { channelIds: [渠道], 层: "线索" as never, 期: "全部" }, 今)).toEqual([]);

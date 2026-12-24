@@ -4,9 +4,9 @@
 [data-flash]:not(tr), tr[data-flash] > td { animation: hit-flash 1.2s var(--ease); }
 @keyframes hit-flash { 0%, 40% { background-color: var(--hit-bg, var(--brand-bg)); } }
 .rec-plan[data-flash], .rec-task[data-flash], .proj-att-sec[data-flash] { --hit-bg: var(--brand-line); }
-/* 减弱动态：只留底色、不渐变（整段停在起始色，到点 lib/flash.ts 撤掉属性）。要压过 10-feel 末尾那条「动画一瞬放完」 */
+/* 减弱动态：只留底色、不渐变（整段停在起始色，到点 lib/flash.ts 撤掉属性）。10-feel 末尾「动画一瞬放完」那条把落点排除在外 */
 @media (prefers-reduced-motion: reduce) {
-  [data-flash]:not(tr), tr[data-flash] > td { animation-duration: 1.2s !important; animation-timing-function: step-end !important; }
+  [data-flash]:not(tr), tr[data-flash] > td { animation-duration: 1.2s; animation-timing-function: step-end; }
 }
 
 /* 二、列表行高两档（components/list-density.tsx）：只在 768 以上生效，手机照旧。

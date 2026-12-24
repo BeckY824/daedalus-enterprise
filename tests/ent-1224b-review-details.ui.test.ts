@@ -31,7 +31,7 @@ beforeAll(async () => {
     import BoardTopics from '@/app/(app)/overview/BoardTopics';
     import BoardTodos from '@/app/(app)/overview/BoardTodos';
     import ProjectFunnel from '@/app/(app)/overview/ProjectFunnel';
-    const 天前=(n)=>new Date(Date.now()-n*86400000).toISOString();
+    const 天前=(n)=>new Date(1800000000000-n*86400000).toISOString();
     const 沟通=[{id:'f1',时间:天前(3),projectId:'p1',项目:'项目一',节点:'潜客培育',客户:'某某',方式:'线下拜访',标题:'回访',内容:'回访',负责人:'记录人',发起:null,编号:null,附件:0}];
     const 主题=[{id:'t1',时间:天前(3),projectId:'p1',项目:'项目一',节点:'潜客培育',状态:'待回复',标题:'想请教',发起人:'小王',身份:'销售',回复数:0}];
     const 空看板={计数:{overdue:0,today:0,week:0,all:1},列:{overdue:{总数:0,行:[]},today:{总数:0,行:[]},later:{总数:0,行:[]}}};

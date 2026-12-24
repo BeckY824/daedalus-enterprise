@@ -34,8 +34,7 @@ export async function 读漏斗名单(me: { id: string }, 参: 漏斗名单参�
     if (p.名单 && p.channelId && ids.has(p.channelId) && t !== undefined && t >= 起 && t <= 止) 中.set(p.id, { 到达: t, 公海: p.名单 === "公海" });
   }
   // 能列谁上面已经按看的人定好了，这里只按这些 id 取名字
-  const 行 = await 看全部(() => 分段查([...中.keys()], (段) => prisma.project.findMany({
-    where: { id: { in: 段 } },
+  const 行 = await 看全部(() => 分段查([...中.keys()], (段) => prisma.project.findMany({ where: { id: { in: 段 } },
     select: { id: true, name: true, phase: true, ownerId: true, pooledAt: true, customerId: true, customer: { select: { name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } } } },
   })));
   const 可见 = await 看得到的客户(行.map((p) => p.customerId));

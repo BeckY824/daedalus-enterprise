@@ -6,6 +6,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
+import { LinkPending } from "@/components/NavProgress";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { fmtDateTime } from "@/lib/utils";
 import { 进设置前 } from "@/lib/list-return";
@@ -71,6 +72,7 @@ export function SettingsBack() {
     <Link href={href} className="back-to-list" data-testid="set-back">
       <ArrowLeftOutlined aria-hidden />
       <span className="back-to-list-t">返回</span>
+      <LinkPending />
     </Link>
   );
 }
