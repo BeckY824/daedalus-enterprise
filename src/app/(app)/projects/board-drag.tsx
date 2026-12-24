@@ -272,6 +272,7 @@ export function useBoardDrag({ 看板, 开, 名of, 去补齐, 刷新, 框 }: {
   });
 
   const 关补 = () => set补(null);
+  const 补填拦关 = useRef<(() => boolean) | null>(null);
   /** 小框里填了一半关掉，再拖同一张卡回来草稿还在 */
   const 草稿 = useRef(new Map<string, 草稿们>());
   const 补新料 = async (id: string) => {
@@ -293,7 +294,7 @@ export function useBoardDrag({ 看板, 开, 名of, 去补齐, 刷新, 框 }: {
       )}
       {补?.料 && (
         <Modal open title={`推到「${补.到.名}」前还差 ${补.还差.length} 项`} footer={null} width={560} destroyOnHidden
-          onCancel={关补} className="board-fill">
+          onCancel={(e) => { if ((e.target as HTMLElement).classList?.contains("ant-modal-wrap") && 补填拦关.current?.()) return; 关补(); }} className="board-fill">
           <div className="board-gate-name" title={补.卡名}>{补.卡名}</div>
           <ProjectFillRequired
             p={补.料.p}
@@ -305,7 +306,7 @@ export function useBoardDrag({ 看板, 开, 名of, 去补齐, 刷新, 框 }: {
             完成到字={`推到「${补.到.名}」`}
             忙={false}
             on完成={() => { const x = 补, c = 看板.find((y) => y.列 === x.到.列); 关补(); void (c && x.到.phase !== x.原.phase ? 推(x.原, x.从列, c, null) : 真推(x.原, x.到)); /* 跨阶段要弹确认框的，补齐后再预检一次：财务项没齐先说原因、不弹框（T-0755） */ }}
-            on关={关补}
+            on关={关补} 拦关={补填拦关}
             on去={() => { const x = 补; 关补(); 去补齐(x.原); }}
             读草稿={() => 草稿.current.get(补.id)}
             留草稿={(d) => { 草稿.current.set(补.id, d); }}

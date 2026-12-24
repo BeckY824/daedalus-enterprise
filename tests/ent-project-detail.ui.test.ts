@@ -2731,6 +2731,29 @@ it("手机 390 / 360 宽：「完成节点」补填框不出屏（贴左右各 8
   }
 });
 
+it.each([390, 1280])("%i 宽：补填框里有没存的字，点框外不收、框里写怎么存；清空后照旧收起（T-1076）", async (w) => {
+  const { page, errors } = await open(true, w);
+  try {
+    await page.evaluate(() => (window as unknown as { __over: (x: unknown) => void }).__over({ 必填: { 配了: ["需求描述"], 还差: ["需求描述"] } }));
+    const 钮 = page.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" });
+    const 框 = page.locator(".pd-fill-pop .pd-fill-pop-body");
+    await 钮.click();
+    await 框.waitFor();
+    const 字 = 框.locator("[data-required='需求描述'] textarea");
+    await 字.fill("先写了一半");
+    await page.mouse.click(2, 2);
+    await page.waitForTimeout(400);
+    expect(await 框.isVisible()).toBe(true);
+    expect(await 框.locator("[data-unsaved]").innerText()).toBe("还没存，点保存并推进");
+    expect(await 字.inputValue()).toBe("先写了一半");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    await 字.fill("");
+    await page.mouse.click(2, 2);
+    await 框.waitFor({ state: "hidden" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 // 11-20 c2 实操：375 宽「完成节点」补填框底下那排按钮比屏幕低约 6px，要滚一下才看得到。缺得多（框长到最高）、几种手机高度都要整排在屏里；
 // 飞书 / 微信内置浏览器去掉标题栏后更矮（375×623），iPhone SE（375×667），常见全面屏（375×812、390×844）
 it.each([[375, 623], [375, 667], [375, 812], [390, 844], [360, 640], [1024, 680], [1366, 680]])("%i×%i：补填框缺得多时底下按钮整排在屏里，不用滚页面", async (w, h) => {

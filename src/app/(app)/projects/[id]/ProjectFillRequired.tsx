@@ -124,7 +124,7 @@ export function 定位到附件格(项: string): boolean {
  * 「完成节点」框（M-节点-05/09，11-03 一窗填完）：还差的必填直接摆输入，控件和页面上编辑这一项时一样；
  * 点一个按钮存齐并推进。存的逻辑在 lib/project/required-fill.ts，校验、权限都在原来的 action 里
  */
-export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 刷新, 主钮字 = "保存并完成节点", on没推 }: {
+export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 刷新, 主钮字 = "保存并完成节点", on没推, 拦关 }: {
   p: 项目详情;
   联系人们: 联系人[];
   能就地改: boolean;
@@ -151,6 +151,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   主钮字?: string;
   /** 存完还没推、框先没了（别人推走、自己关了框）：在 = 点的时候停在哪；整句 = 直接说这句 */
   on没推?: (在: string, 整句?: string) => void;
+  /** 外层点框外要收时先问一声（T-1076）：回 true = 有没存的字，别收（框里写一句怎么存）。Esc、「取消」不问 */
+  拦关?: { current: (() => boolean) | null };
 }) {
   const router = useRouter();
   const [草稿, set草稿] = useState<草稿们>(() => 读草稿() ?? {});
@@ -227,7 +229,18 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   const 占着 = 忙 || 存着 || 刷新中;
   const 有格子 = 态.待存.length + 态.没填好.length > 0;
 
+  const [拦过, set拦过] = useState(false);
+  useEffect(() => {
+    if (!拦关) return;
+    拦关.current = () => {
+      const 没存 = 缺.some((k) => !已存.includes(k) && k in 草稿 && !草稿是空的(k as 必填项, 草稿[k]));
+      set拦过(没存);
+      return 没存;
+    };
+    return () => { 拦关.current = null; };
+  });
   const 改 = (k: 必填项, v: 草稿值) => {
+    set拦过(false);
     const 新 = { ...草稿, [k]: v };
     留草稿(新);
     set草稿(新);
@@ -258,6 +271,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     if (锁.current) return;
     if (!态.待存.length) return;
     锁.current = true;
+    set拦过(false);
     点时在.current = 现在在;
     set存着(true);
     set话(null);
@@ -446,6 +460,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       {话 && <div role="status" style={{ overflowWrap: "anywhere" }}>{话}</div>}
       {/* 按钮这一排贴在框底（11-03 A6-5）：缺得多、窗口矮时不用先滚到底才看得到 */}
       <div className="proj-fill-foot">
+      {拦过 && <div role="status" data-unsaved="" style={{ color: "var(--warning-text)", marginBottom: 4 }}>还没存，点{!能推进 ? "先保存已填的" : 态.能一键完成 ? 主钮字 : 态.待存.length ? "先保存已填的" : `${主钮字}（先把这一项填对）`}</div>}
       <Space wrap>
         {!!缺.length && 有格子 && 能推进 && (
           <Button type="primary" disabled={占着 || !态.能一键完成} loading={存着} onClick={() => 走("推")}>{主钮字}</Button>
