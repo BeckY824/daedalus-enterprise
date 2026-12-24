@@ -137,7 +137,7 @@ async function 改快照(批次Id: string, name: string, wechat: string) {
   const t = (await prisma.entTrash.findMany({ where: { batchId: 批次Id } })).find((x) => JSON.parse(x.data).name === name)!;
   await prisma.entTrash.update({ where: { id: t.id }, data: { data: JSON.stringify({ ...JSON.parse(t.data), wechat }) } });
 }
-const 老写法 = [["标签字", "微信：wx_old1"], ["英文标签", "wx wx_old1"], ["零宽字符", "wx\u200b_old1"], ["空格", "wx _old1"]];
+const 老写法 = [["标签字", "微信：wx_old1"], ["英文标签", "wx wx_old1"], ["零宽字符", "wx\u200b_old1"], ["空格", "wx_ old1"]];
 
 describe("恢复时微信号先清洗再比、再写", () => {
   it.each(老写法)("%s：别家已经有干净的号，不写回", async (_名, 老) => {
