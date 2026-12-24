@@ -125,6 +125,12 @@ describe("裁判 · 对账", () => {
     ]);
   });
 
+  it("说明.md 写的已有客户电话，就是 客户.xlsx 里那一家的（只改一边，「重名」那条会白白跑不出来）", () => {
+    const [, 名, 电话] = readFileSync(join(目录, "说明.md"), "utf8").match(/已有客户：「(.+?)」，电话 (\d+)/)!;
+    const [名们, 电话们] = ["客户名称", "联系电话"].map((h) => 列(表们[0], h));
+    expect(名们.filter((_, i) => 数字(电话们[i]) === 电话), "样例由 scripts/make-ent-import-sample.py 一起生成，换号要改脚本重出").toEqual([名]);
+  });
+
   it("跳过的正好是说明里放的那几种脏数据，一条不多一条不少", () => {
     for (const e of 实体顺序) {
       const 实际: Record<string, number> = {};
