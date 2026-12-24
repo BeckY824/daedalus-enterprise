@@ -29,6 +29,7 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";
+import { 合成一对, 拆开一对 } from "@/lib/enterprise/contact-merge";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 
 const 我 = { id: "tester-id", name: "测试员" };
@@ -206,5 +207,47 @@ describe("冲突「采用原系统」建回已删客户", () => {
     await prisma.entConflict.update({ where: { id: 二.id }, data: { incoming: JSON.stringify({ ...w, 另号: ["13900000101"] }) } });
     const r = await 定冲突(ids, "采用原系统", 我);
     expect(r).toMatchObject({ 定了: 1, 没定: [{ 原因: expect.stringContaining("撞了") }] });
+  });
+});
+
+describe("撤回合并联系人：被并那位的老号码格写回之前查占用", () => {
+  const 人 = (customerId: string, name: string, phone: string, isPrimary = false) =>
+    prisma.contact.create({ data: { customerId, name, phone, isPrimary, contactMethods: { create: { customerId, kind: "phone", value: phone, numberKey: phone } } } });
+  const 客 = (name: string) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 我.id } });
+  async function 合好() {
+    const 甲 = await 客("示例甲");
+    const 留 = await 人(甲.id, "留的", "13900000111", true);
+    const 并 = await 人(甲.id, "并的", "13900000112");
+    const 明 = JSON.stringify(await prisma.$transaction((tx) => 合成一对(tx, 留, 并, new Date())));
+    return { 甲, 留, 并, 拆: () => prisma.$transaction((tx) => 拆开一对(tx, 明, 留.id, 并.id)) };
+  }
+  const 电话 = async (id: string) => (await prisma.contact.findUniqueOrThrow({ where: { id } })).phone;
+
+  it("合并后号从这家去掉、别家录了：电话格留空并写明，人照样回来", async () => {
+    const { 留, 并, 拆 } = await 合好();
+    await prisma.contactMethod.deleteMany({ where: { contactId: 留.id, numberKey: "13900000112" } });
+    const 乙人 = await 人((await 客("示例乙")).id, "乙的人", "13900000112");
+    const 没还原 = await 拆();
+    expect(await 电话(并.id)).toBeNull();
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id: 并.id } })).deletedAt).toBeNull();
+    expect(没还原).toContainEqual({ 类: "联系人资料", id: "电话", 原因: "这个号现在是别的客户的号码，没放回去，留空了" });
+    expect(await 电话(乙人.id)).toBe("13900000112");
+  });
+
+  it("号一直在这家（自己占着自己的号）：照写回，不说没还原", async () => {
+    const a = await 合好();
+    expect(await a.拆()).toEqual([]);
+    expect(await 电话(a.并.id)).toBe("13900000112");
+    expect(await 电话(a.留.id)).toBe("13900000111");
+  });
+
+  it("占着号的那家在回收站里：不算占，照写回", async () => {
+    const { 留, 并, 拆 } = await 合好();
+    await prisma.contactMethod.deleteMany({ where: { contactId: 留.id, numberKey: "13900000112" } });
+    const 乙 = await 客("示例乙");
+    await 人(乙.id, "乙的人", "13900000112");
+    await prisma.customer.update({ where: { id: 乙.id }, data: { deletedAt: new Date() } });
+    await 拆();
+    expect(await 电话(并.id)).toBe("13900000112");
   });
 });
