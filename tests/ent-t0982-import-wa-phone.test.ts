@@ -170,7 +170,7 @@ describe("审后修（T-0982）", () => {
 
   it("必改 4：查占用按段一次查，不随行数涨", async () => {
     const 数 = async (n: number) => {
-      const 查 = vi.spyOn(占用, "另号占用");
+      const 查 = vi.spyOn(占用, "号占用");
       const { r } = await 导("外贸", 表(Array.from({ length: n }, (_, i) => [`N${n}-${i}`, `示例${n}-${i}`, `139${n}000${String(i).padStart(3, "0")}`, `+44 7700 9${n}${String(i).padStart(3, "0")}`, "", "", ""])));
       expect(r).toMatchObject({ 新建: n });
       const 次 = 查.mock.calls.length;

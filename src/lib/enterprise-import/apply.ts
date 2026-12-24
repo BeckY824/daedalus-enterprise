@@ -40,7 +40,7 @@ import { 客户名拆人名 } from "../enterprise/contact-name-from-customer";
 import { 验号码 } from "../enterprise/contact-format";
 import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 外贸缺号话 } from "./wa-phone";
-import { 另号占用, 被占, type 占用表 } from "./wa-taken";
+import { 号占用, 号被占没加话, 被占, 占上, type 占用表 } from "./wa-taken";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
@@ -136,8 +136,10 @@ class 让位 extends Error {}
 export type 现场 = {
   /** 1215A-06：这一段写之前读到的「此刻不接收的负责人」；新建行落到他们名下 = 这一行写不进（记进失败明细），以写的这一刻为准 */
   不接收?: ReadonlyMap<string, 导入不接收种>;
-  /** 这一段里 WhatsApp 列多认出的号，写之前在事务里查到被谁占着（wa-taken.ts，一段一次） */
-  另号占用?: 占用表;
+  /** 这一段里客户的号（电话列、WhatsApp 列多认出的），写之前在事务里查到被谁占着（wa-taken.ts，一段一次） */
+  号占用?: 占用表;
+  /** 正在写的这一行刚占上的号：整行写成了才并进 号占用（预演里写不进的行会单独退掉） */
+  刚占?: { 号: string; id: string }[];
   批次Id: string;
   源: 来源;
   m: 映射;
@@ -853,6 +855,13 @@ export async function 落值(tx: Tx, 现: 现场, w: 待写, 上次: 值表 | nu
 }
 
 async function 写一条(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
+  现.刚占 = [];
+  const r = await 写这一条(tx, 现, w);
+  for (const x of 现.刚占) 占上(现.号占用, [x.号], x.id);
+  return r;
+}
+
+async function 写这一条(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   const ref = await tx.entExternalRef.findUnique({ where: 引用键(现.源, w.实体, w.外部ID) });
   if (!ref && !w.并入 && 现.不接收 && w.实体 !== "contact" && w.实体 !== "followup") {
     // 1215A-06 归档导入接「接收关」：新增的客户 / 线索 / 项目落到此刻不接收的人名下 = 写不进（试跑后、写之前才暂停的也拦在这里）
@@ -872,7 +881,7 @@ async function 写一条(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   if (ref) return 对照(tx, 现, w, ref);
   // 没导过的客户撞了我们这边的号：不连、不补空，这一条不导（M-导入-24 / 29）。
   // 试跑时撞的清洗已经跳过了，这里管试跑之后才冒出来的同号客户；老批次里还记着「同号」目标的也一样不导
-  if (w.实体 === "customer" && (w.目标?.方式 === "同号" || (w.另号 ?? []).some((x) => 被占(现.另号占用, x)) || (await 有同号客户(tx, 现, String(w.值.phone ?? ""))))) return "跳过";
+  if (w.实体 === "customer" && (w.目标?.方式 === "同号" || (w.另号 ?? []).some((x) => 被占(现.号占用, x)) || (await 有同号客户(tx, 现, String(w.值.phone ?? ""))))) return "跳过";
   return 新建(tx, 现, w);
 }
 
@@ -941,6 +950,7 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
     await 无主客户进公海(tx, 现, id, v);
     await 号码待补(tx, 现.批次Id, id, v.phone, true, 创建人);
     for (const 号 of w.另号 ?? []) await 号码待补(tx, 现.批次Id, id, 号, true, 创建人);
+    现.刚占?.push(...[串(v.phone ?? null) ?? "", ...(w.另号 ?? [])].map((号) => ({ 号, id })));
   }
   if (w.实体 === "lead" && 现.项目) await 线索落项目(tx, 现, w, id, v);
   return "新建";
@@ -962,7 +972,7 @@ export function 库里样(e: 实体, v: 值表): 值表 {
  */
 export const 号码行 = "contact-number";
 const 号码待补种 = "pending";
-const 待补行 = { entity: 号码行, kind: 号码待补种 };
+export const 待补行 = { entity: 号码行, kind: 号码待补种 };
 export const 号码带出 = (customerId: string) => `号码:${customerId}`;
 
 /**
@@ -1191,6 +1201,17 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   const before: 值表 = {};
   const 冲: Record<string, { 原系统: 标量; 我们: 标量; 上次: 标量 }> = {};
   const 新上次: 值表 = { ...上次 };
+  /** 号码全公司唯一（P-全局-09）：别家占着的不加到这家，写明；别的格照写，指纹记标记（同金额没写） */
+  const 加号 = async (号: string): Promise<boolean> => {
+    if (企业版() && 被占(现.号占用, 号, ref.targetId)) {
+      await 记没写的格(tx, 现.批次Id, w, 号被占没加话(号));
+      金额没写 = true;
+      return false;
+    }
+    await 号码待补(tx, 现.批次Id, ref.targetId, 号);
+    现.刚占?.push({ 号, id: ref.targetId });
+    return true;
+  };
   for (const k of 比对字段[w.实体]) {
     // 新几格 / 渠道：原系统这次没带就不碰（逐格留空，空值不算冲突）
     if (只补的格.has(k) && !(k in v)) continue;
@@ -1207,8 +1228,8 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     if (w.实体 === "customer" && k === "phone" && 企业版()) {
       // 企业版客户没有电话（E-260）：原系统改了号 / 新给了号，记成待补、整批写完落到主联系人（只补空、同号不重复），客户主表不写、不记冲突；
       // 原系统清空了号，联系人身上的号不动（号码归联系人了，由人管）
-      if (n !== null) await 号码待补(tx, 现.批次Id, ref.targetId, n);
-      新上次[k] = n;
+      // 号被别家占着的不加：「上次已写」留旧值，那家让出来以后同一份表再导能写进去
+      if (n === null || (await 加号(String(n)))) 新上次[k] = n;
       continue;
     }
     if (k === "channelId") {
@@ -1233,11 +1254,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     } else if (同(c, n)) 新上次[k] = n; // 两边改成一样的了
     else 冲[k] = { 原系统: n, 我们: c, 上次: l };
   }
-  if (w.实体 === "customer") for (const 号 of w.另号 ?? []) {
-    // 号码全公司唯一（P-全局-09）：别家占着的不加到这家，写明；别的格照写
-    if (被占(现.另号占用, 号, ref.targetId)) await 记没写的格(tx, 现.批次Id, w, `WhatsApp 列的「${号}」已经是别的客户的号码，没加到这一家；别的格照常导入`);
-    else await 号码待补(tx, 现.批次Id, ref.targetId, 号);
-  }
+  if (w.实体 === "customer") for (const 号 of w.另号 ?? []) await 加号(号);
   const 批: 改的批 = { 批次Id: 现.批次Id, 补培育: !!现.补培育, 操作人: 现.操作人 };
   // 「财务管理」开着：订单阶段项目的预计成交金额只读（金额第一刀 E-1250 回 2），导入也不改它：这一格跳过、其余格照常，原因进「没写进去的」明细。
   // 真正拦在 project-target.ts 改项目（兜底）；这里先判好才能写说明、也才能把「上次已写」留在旧值：不然关开关后同一个值再导进来会被当成没变而永远写不进
@@ -1438,7 +1455,7 @@ async function 一趟(现: 现场, 段: 待写[], 起: number): Promise<void> {
   await 查完再写((tx) =>
     看全部(async () => {
       const 数 = 计数();
-      现.另号占用 = await 另号占用(tx, 段, 待补行);
+      现.号占用 = await 号占用(tx, 段, 待补行);
       await 收集后重算(tx, async () => { for (const w of 段) 数[await 写一条(tx, 现, w)]++; }); // 1213A-B4：一趟里碰过的客户统一重算一次
       const data: Prisma.EntImportBatchUpdateManyMutationInput = { cursor: { increment: 段.length } };
       for (const k of Object.keys(数) as 结果[]) if (数[k]) data[计数列[k]] = { increment: 数[k] };
@@ -1487,7 +1504,7 @@ export async function 预演(
       (tx) =>
         看全部(async () => {
           const 批 = await tx.entImportBatch.create({ data: { source: 源, status: "applying", userId: 用户.id }, select: { id: true } });
-          const 现: 现场 = { ...底, 批次Id: 批.id, 另号占用: await 另号占用(tx, 计划, 待补行) };
+          const 现: 现场 = { ...底, 批次Id: 批.id, 号占用: await 号占用(tx, 计划, 待补行) };
           const 数 = {} as Record<实体, 预演计数>;
           for (const [i, w] of 计划.entries()) {
             if (Date.now() - 起 > 限时) throw new 演太久(限时 / 1000, i, 计划.length);

@@ -1,0 +1,166 @@
+/**
+ * 号码全公司唯一（T-0982 补两处）：导入更新已有客户时电话列的号、冲突「采用原系统」建回已删客户时的每个号，写入前都查有没有被别家占着。
+ * 公司名、号码都是编造的
+ */
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+const 记 = vi.hoisted(() => ({ 开: false, 句: [] as string[], 们: new Set<{ $queryRawUnsafe: (sql: string) => Promise<unknown> }>() }));
+vi.mock("@/generated/prisma", async (原) => {
+  const m = await 原<typeof import("@/generated/prisma")>();
+  class 记数Client extends m.PrismaClient {
+    async $disconnect() {
+      记.们.delete(this as never);
+      return super.$disconnect();
+    }
+    constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
+      super({ ...o, log: [{ emit: "event", level: "query" }] } as never);
+      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开 && !是连接探测(e.query)) 记.句.push(e.query); });
+      记.们.add(this as never);
+    }
+  }
+  return { ...m, PrismaClient: 记数Client };
+});
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { 都等齐, 是连接探测 } from "./query-log";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { 试跑 } from "@/lib/enterprise-import/report";
+import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
+import { 定冲突 } from "@/lib/enterprise-import/resolve";
+import type { 读出的表 } from "@/lib/enterprise-import/excel";
+
+const 我 = { id: "tester-id", name: "测试员" };
+const 头 = ["记录ID", "客户全称", "手机号码", "WhatsApp", "备注"];
+const 表 = (行: string[][]): 读出的表 => ({ 名: "客户.xlsx", 实体: "customer", 表头: 头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] });
+async function 备(行: string[][]) {
+  const { 批次Id, 报告 } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [表(行)], 建议器: null });
+  await 定这批业务线(批次Id, "外贸");
+  return { 批次Id, 报告 };
+}
+async function 导(行: string[][]) {
+  const x = await 备(行);
+  return { ...x, r: await 写一批(x.批次Id, 我) };
+}
+async function 号们(name: string) {
+  const c = await prisma.customer.findFirstOrThrow({ where: { name }, include: { contacts: { include: { contactMethods: true } } } });
+  return [...new Set(c.contacts.flatMap((x) => [x.phone ?? "", ...x.contactMethods.filter((m) => m.kind === "phone").map((m) => m.value)]).filter(Boolean))].sort();
+}
+const 没写 = async (id: string) => JSON.parse((await prisma.entImportBatch.findUniqueOrThrow({ where: { id } })).note || "[]") as { 行号?: number; 原因: string }[];
+const 备注 = async (name: string) => (await prisma.customer.findFirstOrThrow({ where: { name } })).remark;
+const 几条 = async (做: () => Promise<unknown>, 要 = (_: string) => true) => {
+  await 都等齐(记);
+  记.句.length = 0;
+  记.开 = true;
+  try { await 做(); await 都等齐(记); } finally { 记.开 = false; }
+  return 记.句.filter(要).length;
+};
+
+beforeEach(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await resetDb();
+  invalidateSettingsCache();
+  await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
+});
+afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
+
+describe("更新已有客户：电话列的号", () => {
+  const 底 = [["C1", "示例甲", "13900000101", "", "旧"], ["C2", "示例乙", "13900000102", "", ""]];
+
+  it.each([
+    ["电话列", "13900000102", ""],
+    ["WhatsApp 列放进电话的", "", "+86 139 0000 0102"],
+  ])("%s：别家占着的不加，写明；别的格照写；那家让出来后同一份表再导能加上", async (_, 电话, wa) => {
+    await 导(底);
+    const 行 = [["C1", "示例甲", 电话, wa, "新"]];
+    const { 批次Id, r } = await 导(行);
+    expect(r).toMatchObject({ 更新: 1, 失败: 0 });
+    expect(await 号们("示例甲")).toEqual(["13900000101"]);
+    expect(await 备注("示例甲")).toBe("新");
+    expect(await 没写(批次Id)).toMatchObject([{ 行号: 2, 原因: expect.stringContaining("别的客户") }]);
+    await prisma.customer.delete({ where: { id: (await prisma.customer.findFirstOrThrow({ where: { name: "示例乙" } })).id } });
+    await 导(行);
+    expect(await 号们("示例甲")).toEqual(["13900000101", "13900000102"]);
+  });
+
+  it("没人占的照加；自己本来就有的不说撞", async () => {
+    await 导(底);
+    const { 批次Id } = await 导([["C1", "示例甲", "13900000109", "+86 13900000101", "旧"]]);
+    expect(await 号们("示例甲")).toEqual(["13900000101", "13900000109"]);
+    expect(await 没写(批次Id)).toEqual([]);
+  });
+
+  it("同一份表两家都改成同一个号、两个人同时导同一个号：都只有一家拿到", async () => {
+    await 导(底);
+    await 导([["C1", "示例甲", "13900000103", "", ""], ["C2", "示例乙", "13900000103", "", ""]]);
+    const 有 = async (号: string) => (await Promise.all(["示例甲", "示例乙"].map(号们))).filter((x) => x.includes(号)).length;
+    expect(await 有("13900000103")).toBe(1);
+    const a = await 备([["C1", "示例甲", "13900000104", "", "改甲"]]);
+    const b = await 备([["C2", "示例乙", "13900000104", "", "改乙"]]);
+    // 同一来源同时只写一批：被挡回来的那份等前一份写完再写
+    const 出 = await Promise.allSettled([写一批(a.批次Id, 我), 写一批(b.批次Id, 我)]);
+    for (const [i, x] of 出.entries()) if (x.status === "rejected") await 写一批([a, b][i].批次Id, 我);
+    expect(await 有("13900000104")).toBe(1);
+    expect([await 备注("示例甲"), await 备注("示例乙")]).toEqual(["改甲", "改乙"]);
+  });
+
+  it("查占用的 SQL 条数不随行数涨", async () => {
+    const 批 = (n: number, 尾: string) => Array.from({ length: n }, (_, i) => [`N${n}-${i}`, `示例${n}-${i}`, `139${String(n).padStart(2, "0")}${尾}${String(i).padStart(4, "0")}`, "", ""]);
+    const 占用句 = (q: string) => q.includes("CustomerExtra") && q.includes("UNION") && !/IN \(\?\)/.test(q);
+    const 数: number[] = [];
+    for (const n of [12, 40]) {
+      await 导(批(n, "00"));
+      const { 批次Id } = await 备(批(n, "11"));
+      数.push(await 几条(() => 写一批(批次Id, 我), (q) => 占用句(q) && (q.match(/\?/g)?.length ?? 0) > 60));
+    }
+    expect(数[0]).toBeGreaterThan(0);
+    expect(数[1]).toBe(数[0]);
+  });
+});
+
+describe("冲突「采用原系统」建回已删客户", () => {
+  /** C1..Cn 建好又删掉、原系统再改备注：记下 n 笔「我们这边已删」 */
+  async function 删了的(行: string[][]) {
+    await 导(行);
+    for (const r of 行) await prisma.customer.delete({ where: { id: (await prisma.customer.findFirstOrThrow({ where: { name: r[1] } })).id } });
+    await 导(行.map((r) => [...r.slice(0, 4), "原系统补的"]));
+    return (await prisma.entConflict.findMany({ where: { status: "待定" }, orderBy: { externalId: "asc" } })).map((c) => c.id);
+  }
+
+  it.each([
+    ["主号", "13900000101"],
+    ["WhatsApp 多出的号", "+447700900123"],
+  ])("%s被别家占着：不建，写明和谁撞，冲突留着待定；让出来后能建", async (_, 号) => {
+    const ids = await 删了的([["C1", "示例甲", "13900000101", "+44 7700 900123", ""]]);
+    await 导([["C9", "示例乙", 号, "", ""]]);
+    const 乙 = await prisma.customer.findFirstOrThrow({ where: { name: "示例乙" }, include: { pool: true } });
+    await prisma.customerPool.deleteMany({ where: { customerId: 乙.id } });
+    const r = await 定冲突(ids, "采用原系统", 我);
+    expect(r).toMatchObject({ 定了: 0, 没定: [{ 原因: expect.stringContaining(`号码 ${号} 和客户「示例乙」撞了`) }] });
+    expect(await prisma.customer.count({ where: { name: "示例甲" } })).toBe(0);
+    expect((await prisma.entConflict.findUniqueOrThrow({ where: { id: ids[0] } })).status).toBe("待定");
+    await prisma.customer.delete({ where: { id: 乙.id } });
+    expect(await 定冲突(ids, "采用原系统", 我)).toMatchObject({ 定了: 1, 没定: [] });
+    expect(await 号们("示例甲")).toEqual(["+447700900123", "13900000101"]);
+  });
+
+  it("撞的是公海客户：号码打码", async () => {
+    const ids = await 删了的([["C1", "示例甲", "13900000101", "", ""]]);
+    await 导([["C9", "示例乙", "13900000101", "", ""]]);
+    const 乙 = await prisma.customer.findFirstOrThrow({ where: { name: "示例乙" }, include: { pool: true } });
+    if (!乙.pool) await prisma.customerPool.create({ data: { customerId: 乙.id } as never });
+    const { 没定 } = await 定冲突(ids, "采用原系统", 我);
+    expect(没定[0].原因).toContain("139****0101");
+    expect(没定[0].原因).not.toContain("13900000101");
+  });
+
+  it("一次定两笔、同一个号：只建回一家", async () => {
+    const ids = await 删了的([["C1", "示例甲", "13900000101", "", ""], ["C2", "示例乙", "13900000102", "", ""]]);
+    const 二 = await prisma.entConflict.findUniqueOrThrow({ where: { id: ids[1] } });
+    const w = JSON.parse(二.incoming);
+    await prisma.entConflict.update({ where: { id: 二.id }, data: { incoming: JSON.stringify({ ...w, 另号: ["13900000101"] }) } });
+    const r = await 定冲突(ids, "采用原系统", 我);
+    expect(r).toMatchObject({ 定了: 1, 没定: [{ 原因: expect.stringContaining("撞了") }] });
+  });
+});

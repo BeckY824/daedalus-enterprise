@@ -1,22 +1,30 @@
 /**
- * 企业版导入：WhatsApp 列多认出的号（待写.另号）写之前再查一次有没有别的客户占着（T-0982 审后修；号码全公司唯一 P-全局-09）。
- * 和主号那一路（contact-dedupe.ts 全公司查号 / 跨类查 + 还没收尾的待补行）同一个比法，但一段只查一组，不逐行查库
+ * 企业版导入：客户那几个号（电话列、WhatsApp 列多认出的 待写.另号）写之前再查一次有没有别的客户占着（T-0982 审后修；号码全公司唯一 P-全局-09）。
+ * 和手工录入那一路（contact-dedupe.ts 全公司查号 / 跨类查 + 还没收尾的待补行）同一个比法，但一段只查一组，不逐行查库。
+ * 同一段里前面几行刚占上的号，由调用方写完一行就 占上，后面的行也看得见
  */
 import type { Prisma } from "@/generated/prisma";
 import { 按原值比的种类SQL, 跨类SQL, 跨类键 } from "../enterprise/contact-dedupe";
+import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 号键变体 } from "../enterprise/customer-v2";
 import { 号键SQL } from "../phone-dedupe";
+import { 公海打码号, 公海名打码 } from "../pool-phone-mask";
+import { 分段查, 分片 } from "../sql-chunk";
 import type { 待写 } from "./types";
 
 /** 号的 跨类键 → 占着它的在用客户 id */
-export type 占用表 = ReadonlyMap<string, ReadonlySet<string>>;
+export type 占用表 = Map<string, Set<string>>;
 
 /** 一次查几个号：参数个数压在 SQLite 上限以内 */
 const 每组 = 200;
 const 占位 = (n: number) => Array.from({ length: n }, () => "?").join(", ");
 
-export async function 另号占用(tx: Prisma.TransactionClient, 段: readonly 待写[], 待补: { entity: string; kind: string }): Promise<占用表> {
-  const 键们 = [...new Set(段.flatMap((w) => (w.实体 === "customer" && !w.没变 ? (w.另号 ?? []) : [])).map((x) => 跨类键(x).键).filter(Boolean))];
+/** 这条客户要写的号：电话列（含从 WhatsApp 列放进电话的）在前，另号在后 */
+export const 客户的号们 = (w: Pick<待写, "实体" | "值" | "另号">): string[] =>
+  w.实体 === "customer" ? [String(w.值.phone ?? "").trim(), ...(w.另号 ?? [])].filter(Boolean) : [];
+
+export async function 号占用(tx: Prisma.TransactionClient, 段: readonly 待写[], 待补: { entity: string; kind: string }): Promise<占用表> {
+  const 键们 = [...new Set(段.flatMap((w) => (w.没变 ? [] : 客户的号们(w))).map((x) => 跨类键(x).键).filter(Boolean))];
   const 出 = new Map<string, Set<string>>();
   if (!键们.length) return 出;
   const 要 = new Set(键们);
@@ -27,19 +35,16 @@ export async function 另号占用(tx: Prisma.TransactionClient, 段: readonly �
     if (有) 有.add(customerId);
     else 出.set(键, new Set([customerId]));
   };
-  for (let i = 0; i < 键们.length; i += 每组) {
-    const 组 = 键们.slice(i, i + 每组);
+  for (const 组 of 分片(键们, 每组)) {
     const 变体 = 组.flatMap(号键变体);
     const 号键们 = [...变体, ...变体.map((x) => `00${x}`)];
     const 原样们 = [...号键们, ...变体.map((x) => `+${x}`)];
-    for (const r of await tx.contactMethod.findMany({
-      where: { numberKey: { in: 原样们 }, kind: { not: "telegram" }, NOT: { kind: { startsWith: "custom:" } } },
-      select: { customerId: true, numberKey: true },
-    })) 记(r.numberKey, r.customerId);
+    const 子表 = await 分段查(原样们, (批) => tx.contactMethod.findMany({ where: { numberKey: { in: 批 }, kind: { not: "telegram" }, NOT: { kind: { startsWith: "custom:" } } }, select: { customerId: true, numberKey: true } }));
+    for (const r of 子表) 记(r.numberKey, r.customerId);
     for (const r of await tx.$queryRawUnsafe<{ customerId: string; value: string }[]>(
       `SELECT "customerId", "value" FROM "ContactMethod" WHERE ${按原值比的种类SQL} AND ${号键SQL('"value"')} IN (${占位(号键们.length)})`, ...号键们)) 记(r.value, r.customerId);
     const 人 = await tx.$queryRawUnsafe<{ id: string }[]>(跨类SQL.联系人号键(号键们.length, 原样们.length), ...号键们, ...原样们, ...号键们);
-    if (人.length) for (const r of await tx.contact.findMany({ where: { id: { in: 人.map((x) => x.id) }, deletedAt: null }, select: { customerId: true, phone: true, wechat: true } })) {
+    for (const r of await 分段查(人.map((x) => x.id), (批) => tx.contact.findMany({ where: { id: { in: 批 }, deletedAt: null }, select: { customerId: true, phone: true, wechat: true } }))) {
       记(r.phone, r.customerId);
       记(r.wechat, r.customerId);
     }
@@ -47,13 +52,13 @@ export async function 另号占用(tx: Prisma.TransactionClient, 段: readonly �
       ...(await tx.$queryRawUnsafe<{ id: string }[]>(跨类SQL.档案原样(原样们.length), ...原样们, ...原样们, ...原样们)),
       ...(await tx.$queryRawUnsafe<{ id: string }[]>(跨类SQL.档案号键(号键们.length), ...号键们, ...号键们)),
     ];
-    if (档.length) for (const r of await tx.customerExtra.findMany({ where: { customerId: { in: 档.map((x) => x.id) } }, select: { customerId: true, email: true, wechat: true, whatsapp: true, alibabaId: true } }))
+    for (const r of await 分段查(档.map((x) => x.id), (批) => tx.customerExtra.findMany({ where: { customerId: { in: 批 } }, select: { customerId: true, email: true, wechat: true, whatsapp: true, alibabaId: true } })))
       for (const v of [r.email, r.wechat, r.whatsapp, r.alibabaId]) 记(v, r.customerId);
     // 别的行、别的批次刚建的客户，号还没落到联系人（targetId = 跨类键）
     for (const r of await tx.entImportRow.findMany({ where: { ...待补, targetId: { in: 组 } }, select: { externalId: true, targetId: true } })) 记(r.targetId, r.externalId);
   }
   // 回收站里的不算（同主号那一路）
-  const 在用 = new Set((await tx.customer.findMany({ where: { id: { in: [...new Set([...出.values()].flatMap((s) => [...s]))] }, deletedAt: null }, select: { id: true } })).map((c) => c.id));
+  const 在用 = new Set((await 分段查([...new Set([...出.values()].flatMap((s) => [...s]))], (批) => tx.customer.findMany({ where: { id: { in: 批 }, deletedAt: null }, select: { id: true } }))).map((c) => c.id));
   for (const [键, ids] of 出) {
     for (const id of ids) if (!在用.has(id)) ids.delete(id);
     if (!ids.size) 出.delete(键);
@@ -61,7 +66,36 @@ export async function 另号占用(tx: Prisma.TransactionClient, 段: readonly �
   return 出;
 }
 
-/** 这个号被别的客户占着吗（除了 = 更新时排除自己） */
-export function 被占(表: 占用表 | undefined, 号: string, 除了?: string): boolean {
-  return [...(表?.get(跨类键(号).键) ?? [])].some((id) => id !== 除了);
+/** 占着这个号的别家；自己（除了）本来就有这个号的不算被占（写进去也是「已有」，不会多出来） */
+export function 占着的(表: 占用表 | undefined, 号: string, 除了?: string): string[] {
+  const ids = 表?.get(跨类键(号).键);
+  return !ids || (除了 && ids.has(除了)) ? [] : [...ids];
+}
+export const 被占 = (表: 占用表 | undefined, 号: string, 除了?: string): boolean => 占着的(表, 号, 除了).length > 0;
+
+/** 这几个号刚写到这家：后面的行再要同一个号就算撞 */
+export function 占上(表: 占用表 | undefined, 号们: readonly string[], customerId: string): void {
+  for (const 号 of 号们) {
+    const 键 = 跨类键(号).键;
+    if (!表 || !键) continue;
+    const 有 = 表.get(键);
+    if (有) 有.add(customerId);
+    else 表.set(键, new Set([customerId]));
+  }
+}
+
+/** 更新已有客户时，这个号没加的那句 */
+export const 号被占没加话 = (号: string) => `号码「${号}」已经是别的客户的号码，没加到这一家；别的格照常导入`;
+
+type 占着的人 = { 名: string; 公海: boolean };
+/** 撞到的是谁：名字表里还没有的才查，一次查完 */
+export async function 补占着的名(tx: Prisma.TransactionClient, 名表: Map<string, 占着的人>, ids: readonly string[]): Promise<void> {
+  const 缺 = [...new Set(ids)].filter((id) => !名表.has(id));
+  for (const c of await 分段查(缺, (批) => tx.customer.findMany({ where: { id: { in: 批 } }, select: { ...显名列, pool: { select: { customerId: true } } } }))) 名表.set(c.id, { 名: 客户显名(c), 公海: !!c.pool });
+}
+/** 建回已删客户时撞了号的那句：公海客户的名字、号码照公海那套打码 */
+export function 建回撞号话(号: string, 人们: readonly (占着的人 | undefined)[]): string {
+  const 公海 = 人们.some((x) => x?.公海);
+  const 名们 = 人们.flatMap((x) => (x ? [`「${公海名打码(x.名, x.公海)}」`] : []));
+  return `号码 ${公海 ? 公海打码号(号) : 号} 和客户${名们.join("、")}撞了，没建回来`;
 }
