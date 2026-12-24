@@ -188,6 +188,7 @@ describe("提交", () => {
 describe("作废", () => {
   it("系统收回公海的保留、仍能同意；本人退、上级代退的作废", async () => {
     const [系, 本, 代] = [await 客户(乙), await 客户(乙), await 客户(乙)];
+    const 系p = await 项目(系.id, 乙); // 客户收回后负责人一格是占位账号，申请人自己的项目不能算成「同事在推」
     const [a, b, d] = await 交(乙, "customer", 系.id, 本.id, 代.id);
     await 进公海(系, null); await 进公海(本, 乙.id); await 进公海(代, 销管.id);
     expect(await 作废失效申请(T0)).toBe(2);
@@ -195,7 +196,7 @@ describe("作废", () => {
     for (const id of [b, d]) expect(await 行(id)).toMatchObject({ status: "已作废", note: "已经退回公海", decidedAt: T0 });
     expect(await 通知们(乙)).toHaveLength(1);
     expect(await 以(管, () => 同意删除([a]))).toMatchObject({ 成的: [{ id: a }], 没成的: [] });
-    expect(await 客删了(系.id)).toBe(true);
+    expect([await 客删了(系.id), await 项删了(系p.id)]).toEqual([true, true]);
   });
   it("转走、并掉、已删、申请人停用、改成只读都作废，理由分得清", async () => {
     const 们 = [await 客户(乙), await 客户(乙), await 客户(乙)]; const 停 = await 客户(丙), 改 = await 客户(渠运), 留 = await 客户(乙);
