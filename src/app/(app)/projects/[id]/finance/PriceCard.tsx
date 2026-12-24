@@ -34,7 +34,7 @@ async function 缩图(f: File): Promise<File> {
   return 块 && 块.size < f.size ? new File([块], f.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : f;
 }
 
-function 存价表单({ projectId, 价 }: { projectId: string; 价: 全页["价"] }) {
+function SetPrice表单({ projectId, 价 }: { projectId: string; 价: 全页["价"] }) {
   const router = useRouter();
   const 起 = { price: 价?.price ?? null, currency: 价?.currency ?? 默认币种, quotedBy: 价?.quotedBy ?? "" };
   const [值, set值] = useState<{ price: number | null; currency: string; quotedBy: string }>(起);
@@ -67,7 +67,7 @@ function 存价表单({ projectId, 价 }: { projectId: string; 价: 全页["价"
   );
 }
 
-function 同意表单({ projectId, 币 }: { projectId: string; 币: string }) {
+function Agree表单({ projectId, 币 }: { projectId: string; 币: string }) {
   const router = useRouter();
   const 空 = { moment: "填预计金额", amount: null as number | null, reason: "" };
   const [值, set值] = useState(空);
@@ -144,8 +144,8 @@ export default function PriceCard({ projectId, 数据 }: { projectId: string; �
         </div>
       ) : <div className="muted">还没填</div>}
       {提示 && <div role="status" className="pc-note" data-testid="price-note">{提示}</div>}
-      <存价表单 projectId={projectId} 价={价} />
-      {价 && 办法 === "附同意可继续" && <同意表单 projectId={projectId} 币={价.currency} />}
+      <SetPrice表单 projectId={projectId} 价={价} />
+      {价 && 办法 === "附同意可继续" && <Agree表单 projectId={projectId} 币={价.currency} />}
       {记录.length > 0 && (
         <div data-testid="price-logs">
           <div className="muted">改价记录</div>
