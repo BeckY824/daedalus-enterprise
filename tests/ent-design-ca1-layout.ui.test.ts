@@ -129,7 +129,7 @@ it.each([1024, 1280, 1366, 390])("%ipx：50 个长名渠道、成交过亿不横
     // 「去补录 ›」点击区 28 高：中心上下 13.5px 还点得到它（字只有 19 高）
     expect(await 偏点中(补, [[0, -13.5], [0, 13.5]])).toBe(true);
     expect(await page.locator(".chan-dash-empty").count()).toBe(0);
-    console.log("诊断q", w, JSON.stringify(await page.locator(".chan-dash-q").first().evaluate((e) => { e.scrollIntoView({ block: "center", inline: "nearest" }); const b = e.getBoundingClientRect(), k = document.querySelector(".chan-dash-kpi")!, c = e.closest(".chan-dash-k")!.getBoundingClientRect(); return { b: [b.x, b.y, b.width, b.height], c: [c.x, c.y, c.width], 滚: k.scrollLeft, 点: [[13.5, 0], [-13.5, 0], [0, 13.5], [0, -13.5]].map(([x, y]) => String((document.elementFromPoint(b.x + b.width / 2 + x, b.y + b.height / 2 + y) as HTMLElement | null)?.getAttribute("class"))) }; })));
+    await page.locator(".chan-dash-kpi").evaluate((e) => { e.scrollLeft = 0; }); // 390 横滑（T-1105）：上面滚到最后一格去点「去补录」了，回到起点再量（停在框边上的钮，热区伸出框的那半边本来就点不到）
     // 「?」点击区 ≥28：中心往外 13.5px（上下左右）还点得到它
     expect(await 偏点中(page.locator(".chan-dash-q").first(), [[13.5, 0], [-13.5, 0], [0, 13.5], [0, -13.5]])).toBe(true);
     expect(errors).toEqual([]);
