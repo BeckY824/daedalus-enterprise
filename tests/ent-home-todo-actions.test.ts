@@ -174,9 +174,10 @@ describe("取首页待办", () => {
   it("名下几千条：只回最早到期的 50 条、总数另查，查库次数不随条数涨", async () => {
     await 建待办(客户.甲的, 人.销售甲, "少量待办");
     await 建计划(客户.甲的, 人.销售甲, "少量计划");
+    await 建待办(客户.公海, 人.销售甲, "公海里的"); // 两边都带公海的条目，查库次数才可比
     const 少 = await 量("销售甲");
-    expect(少.回.项).toHaveLength(2);
-    expect(少.回.总数).toBe(2);
+    expect(少.回.项).toHaveLength(3);
+    expect(少.回.总数).toBe(3);
 
     const 客户们 = [客户.甲的, 客户.乙的, 客户.丙的, 客户.公海];
     await raw.task.createMany({ data: Array.from({ length: 2000 }, (_, i) => ({ title: `待办${i}`, customerId: 客户们[i % 4], ownerId: 人.销售甲, dueAt: i % 5 ? 过(2 + i / 1000) : null })) });
@@ -185,7 +186,7 @@ describe("取首页待办", () => {
     await 建计划(客户.丙的, 人.销售甲, "次早那条", 过(-20));
     const 多 = await 量("销售甲");
     expect(多.回.项).toHaveLength(50);
-    expect(多.回.总数).toBe(3004);
+    expect(多.回.总数).toBe(3005);
     expect(多.回.项.slice(0, 2).map((x) => x.标题)).toEqual(["最早那条", "次早那条"]);
     expect(多.回.项[0].状态).toBe("逾期");
     expect(多.回.项.some((x) => x.时间 === null), "没排时间的排最后，挤不进前 50").toBe(false);

@@ -34,17 +34,17 @@ export async function 取提醒项(ownerId: string): Promise<提醒项[]> {
 /**
  * 首页待办抽屉要列的那几条（T-1092 审后修）：本人没做完的计划和待办各按到期先后取前 limit 条、合起来再取前 limit 条（没排时间的排最后），
  * 不整份拉回来。相关客户 = 本次对话提到的客户，他们名下本人的另取一遍，排在后面也带回来。
- * 带上客户负责人和公海标记，能不能勾由调用方批量判
+ * 带上公海标记，能不能勾由调用方批量判
  */
-export async function 取首页提醒项(ownerId: string, limit: number, 相关客户: string[] = []): Promise<(提醒项 & { salesOwnerId: string | null; 在公海: boolean })[]> {
-  const 客 = { select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } } as const;
+export async function 取首页提醒项(ownerId: string, limit: number, 相关客户: string[] = []): Promise<(提醒项 & { 在公海: boolean })[]> {
+  const 客 = { select: { ...显名列, pool: { select: { customerId: true } } } } as const;
   const 取 = async (customerId?: { in: string[] }) => {
     const where = { done: false, ownerId, ...(customerId ? { customerId } : {}) };
     const [plans, tasks] = await Promise.all([
       prisma.followPlan.findMany({ where, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: limit, select: { id: true, subject: true, plannedAt: true, plannedOn: true, plannedHasTime: true, customer: 客 } }),
       prisma.task.findMany({ where, orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }], take: limit, select: { id: true, title: true, dueAt: true, dueOn: true, dueHasTime: true, customer: 客 } }),
     ]);
-    const 项 = (c: (typeof plans)[number]["customer"]) => ({ customerId: c.id, 客户: 公海名打码(客户显名(c), !!c.pool), salesOwnerId: c.salesOwnerId, 在公海: !!c.pool });
+    const 项 = (c: (typeof plans)[number]["customer"]) => ({ customerId: c.id, 客户: 公海名打码(客户显名(c), !!c.pool), 在公海: !!c.pool });
     return [
       ...plans.map((p) => ({ id: p.id, kind: "plan" as const, 标题: p.subject, 时间: p.plannedAt as Date | null, 日历日: p.plannedOn, 明确钟点: p.plannedHasTime, ...项(p.customer) })),
       ...tasks.map((t) => ({ id: t.id, kind: "task" as const, 标题: t.title, 时间: t.dueAt, 日历日: t.dueOn, 明确钟点: t.dueHasTime, ...项(t.customer) })),
