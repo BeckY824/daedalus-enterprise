@@ -48,12 +48,13 @@ beforeAll(async () => {
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'一个名字特别特别长的同事'.repeat(2),email:'s2',role:'SALES',active:true}];
     const 行=(id,owner)=>({id,name:长+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:owner,salesOwnerName:owner==='me'?'小王':users[1].name,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:'阿拉伯联合酋长国',extra:{level:'A'},customerNo:12});
     const 到期=[{下一步:'回访',过期:3,另有:2,本人:true},{下一步:'把上次说的阶梯报价和交期重新发一版给对方采购确认'.repeat(2),过期:12,另有:0,本人:true},{下一步:'',过期:0,另有:0,本人:true}];
-    const rows=window.__空?[]:window.__到期?[0,1,2].map(i=>({...行('c'+(i+1),'me'),到期:window.__无原定?undefined:到期[i]})):[行('c1','me'),行('c2','u2'),行('c3','me')];
+    const 画=()=>{const rows=window.__空?[]:window.__到期?[0,1,2].map(i=>({...行('c'+(i+1),'me'),到期:window.__无原定?undefined:到期[i]})):[行('c1','me'),行('c2','u2'),行('c3','me')];
     const 管=!!window.__管理;
-    const 范围={值:window.__范围||(管?'visible':'mine'),默认:管?'visible':'mine',选项:管?['mine','joined','due','visible']:['mine','joined','due'],待跟数:128};
-    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}><切换视图Provider value={!!window.__视图}>
+    const 范围={值:window.__范围||(管?'visible':'mine'),默认:管?'visible':'mine',选项:管?['mine','joined','due','visible']:['mine','joined','due']};
+    根.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}><切换视图Provider value={!!window.__视图}>
       <CustomersView rows={rows} total={rows.length} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',scope:范围.值,star:window.__星?'1':''}} 客户数={3} 企业版 项目看板 能新建和领取 客户范围={范围}/>
-    </切换视图Provider></我Provider></BusinessProvider></App></ConfigProvider>);
+    </切换视图Provider></我Provider></BusinessProvider></App></ConfigProvider>);};
+    const 根=createRoot(document.getElementById('root'));window.__重画=画;画();
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [列表桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -63,6 +64,8 @@ async function 开(w: number, 设: Record<string, unknown> = {}): Promise<{ page
   const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://cust-scope.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+  // 个数的小请求：默认回 128；__数 = null 当取不到，__慢 = 先扣着、调 放数 才回
+  await page.route("**/api/customers/due-next?count=1", (r) => (设.__数 === null ? r.fulfill({ status: 500, body: "x" }) : r.fulfill({ json: { 数: 128 } })));
   await page.goto("http://cust-scope.test");
   await page.addStyleTag({ content: 读全局样式() });
   // 桌面宽左边留出 220 的左栏（壳里正文就这么宽）；手机宽左栏收起
@@ -95,7 +98,7 @@ for (const w of [1024, 1280, 1366]) {
     try {
       expect(await 量(page)).toEqual({ 字: "我负责的", 字溢出: false, 点得中: true, 页横滚: false, 右界内: true });
       expect(await page.locator(".list-bar > .ant-space").first().evaluate((el) => el.getBoundingClientRect().height), `宽 ${w} 筛选行一行`).toBeLessThanOrEqual(40);
-      expect(await 项们(page)).toEqual(["我负责的", "我参与的", "我待跟的 128"]);
+      await expect.poll(() => 项们(page)).toEqual(["我负责的", "我参与的", "我待跟的 128"]);
       await 选(page, "我参与的");
       await expect.poll(() => 推到(page)).toMatch(/[?&]scope=joined(&|$)/);
       expect(errors).toEqual([]);
@@ -108,7 +111,7 @@ it("有管理范围：四项、默认我可见的；1024 宽筛选行一行", as
   try {
     expect(await 量(page)).toEqual({ 字: "我可见的", 字溢出: false, 点得中: true, 页横滚: false, 右界内: true });
     expect(await page.locator(".list-bar > .ant-space").first().evaluate((el) => el.getBoundingClientRect().height)).toBeLessThanOrEqual(40);
-    expect(await 项们(page)).toEqual(["我负责的", "我参与的", "我待跟的 128", "我可见的"]);
+    await expect.poll(() => 项们(page)).toEqual(["我负责的", "我参与的", "我待跟的 128", "我可见的"]);
     await 选(page, "我负责的");
     await expect.poll(() => 推到(page)).toMatch(/[?&]scope=mine(&|$)/);
     expect(errors).toEqual([]);
@@ -127,6 +130,28 @@ for (const w of [1280, 375]) {
     } finally { await page.close(); }
   });
 }
+
+it("个数后补：四个页签都有；补上时页签不挪；换了一批行重取；取不到不显示也不报错", async () => {
+  for (const 范围 of ["mine", "joined", "due", "visible"]) {
+    const { page, errors } = await 开(1280, { __范围: 范围, __管理: true });
+    try {
+      await expect.poll(() => 项们(page)).toEqual(["我负责的", "我参与的", "我待跟的 128", "我可见的"]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+  const { page, errors } = await 开(1280, { __数: null });
+  try {
+    const 宽们 = () => 范围格(page).locator(".ant-segmented-item").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+    await page.waitForLoadState("networkidle");
+    expect((await 项们(page)).map((s) => s.trim())).toEqual(["我负责的", "我参与的", "我待跟的"]);
+    const 空时 = await 宽们();
+    await page.route("**/api/customers/due-next?count=1", (r) => r.fulfill({ json: { 数: 127 } }));
+    await page.evaluate(() => (window as unknown as { __重画: () => void }).__重画());
+    await expect.poll(() => 项们(page)).toEqual(["我负责的", "我参与的", "我待跟的 127"]);
+    expect(await 宽们()).toEqual(空时);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
 
 it("地址栏带着我参与的：停在这一项", async () => {
   const { page, errors } = await 开(1280, { __范围: "joined" });

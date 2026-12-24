@@ -55,6 +55,23 @@ function useDue一趟() {
   };
 }
 
+/**
+ * 「我待跟的」后面的个数：页面先出，另发一个只读小请求补上（打开页面不多查）。换了 = 列表这一批行，换一批就重取
+ * （填完一位回来、改了下一步时间）；取新数时旧数先留着。位置先按三位数留好，补上时页签不挪；取不到就空着不报错
+ */
+export function 待跟个数({ 换了 }: { 换了: unknown }) {
+  const [数, set数] = useState<number>();
+  useEffect(() => {
+    let 旧了 = false;
+    fetch("/api/customers/due-next?count=1", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<{ 数?: number }>) : null))
+      .catch(() => null)
+      .then((x) => { if (!旧了) set数(x?.数); });
+    return () => { 旧了 = true; };
+  }, [换了]);
+  return <> <span className="due-count">{数}</span></>;
+}
+
 /** 列表行上的「记沟通」：记下这一趟的次序再进记录页 */
 function DueButton({ id, 名 }: { id: string; 名: string }) {
   const 去 = useNavGo();

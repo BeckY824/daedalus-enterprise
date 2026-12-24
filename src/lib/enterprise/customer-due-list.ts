@@ -9,7 +9,8 @@ import type { 星条件键 } from "@/lib/customer-star-filter";
 import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
 import { 是同号留痕 } from "./same-number-mark";
 import { 客户沟通汇总 } from "./customer-follow-feed";
-import { 待跟们 } from "./customer-due";
+import { 待跟们, 待跟客户ids } from "./customer-due";
+import { 仅项目客户们 } from "./project-only-customers";
 import type { 到期, 抬头 } from "@/lib/next-due";
 
 /** 「我待跟的」默认次序：到期最久的在前（用户自己点了列头就不走这里）。列表页和详情页上下位、接力次序共用；星标排前照旧叠 */
@@ -20,6 +21,15 @@ export async function 待跟排序ids(me: string, where: Prisma.CustomerWhereInp
 }
 
 const 到期of = (x: { 日: string; 下一步: string; 另有: number }, 今: string): Omit<到期, "本人"> => ({ 下一步: x.下一步, 过期: Math.max(0, calendarDaysBetween(x.日, 今)), 另有: x.另有 });
+
+/**
+ * 只看得到项目、看不到客户的那几位（仅项目）里今天到期或过期的，到期最久在前：客户页「我待跟的」的「仅项目」小列表和个数用。
+ * 到期判断同一份 待跟们；不放开客户可见范围，也不进接力。一位「仅项目」客户都没有的人不多查
+ */
+export async function 仅项目待跟ids(me: { id: string; role?: string | null }): Promise<string[]> {
+  const 表 = await 仅项目客户们(me);
+  return 表.size ? (await 待跟客户ids(me.id)).filter((id) => 表.has(id)) : [];
+}
 
 /** 「我待跟的」这一页每行补「原定」那句。开 = false 原样返回；不另查库（待跟们 请求内同一份），这一页有公海客户时话里的号码打码 */
 export async function 带到期<T extends { id: string; salesOwnerId: string; pool?: unknown }>(开: boolean, me: string, 行们: T[], 此刻: Date = new Date()): Promise<(T & { 到期?: 到期 })[]> {

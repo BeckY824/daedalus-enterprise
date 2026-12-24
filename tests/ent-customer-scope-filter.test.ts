@@ -70,7 +70,13 @@ const 挂项目 = async (customerId: string, owner: 人, 组员?: { 人: 人; �
   return p;
 };
 
-type 页属性 = { total: number; filters: Record<string, string>; 客户范围?: { 值: string; 默认: string; 选项: string[] } };
+type 页属性 = { total: number; filters: Record<string, string>; rows: { id: string }[]; 仅项目行?: { id: string }[]; 客户范围?: { 值: string; 默认: string; 选项: string[] } };
+/** 「我待跟的」后面的个数：页面出来后另取的那个小请求 */
+const 问个数 = (谁: 人) => {
+  mocks.user = { ...谁 };
+  忘掉企业版范围();
+  return 以谁的身份(谁.id, async () => ((await (await 下一位路由(new NextRequest("http://x/api/customers/due-next?count=1"))).json()) as { 数: number }).数);
+};
 const 打开 = async (谁: 人, sp: Record<string, string> = {}): Promise<页属性> => {
   mocks.user = { ...谁 };
   mocks.在请求 = true;
@@ -359,9 +365,9 @@ describe("我待跟的（E-1615 / E-1618）", () => {
     expect(await 列(甲)).toEqual(应);
     expect(await 名单(甲)).toEqual(应);
     expect((await 打开(甲, { scope: "due" })).total).toBe(5);
-    expect((await 打开(甲, { scope: "due" })).客户范围).toMatchObject({ 待跟数: 5 });
-    // 别的页签不查这个数（客户页一次打开的查询条数上限）
-    expect((await 打开(甲)).客户范围?.待跟数).toBeUndefined();
+    expect(await 问个数(甲)).toBe(5);
+    // 页面不带这个数（客户页一次打开的查询条数上限），四个页签都靠上面那个小请求
+    for (const scope of ["due", "mine"]) expect((await 打开(甲, { scope })).客户范围).not.toHaveProperty("待跟数");
     // 时钟可注入：拨到四天后，「以后」那位也到期了
     expect(await 以谁的身份(甲.id, () => 待跟客户ids(甲.id, new Date(基 + 4 * 天)))).toContain(以后.id);
     // 别线公海不带出
@@ -372,6 +378,36 @@ describe("我待跟的（E-1615 / E-1618）", () => {
     invalidateSettingsCache();
     忘掉企业版范围();
     expect(await 列(甲)).toEqual(应.filter((i) => i !== 公海.id));
+  });
+
+  it("只看得到项目、看不到客户的到期：「我待跟的」用仅项目小列表摆出、到期最久在前，个数按客户算、和名单对得上；不进接力", async () => {
+    const [自己的, 旧, 新, 没到] = [await 建客户(甲), await 建客户(乙, "别家"), await 建客户(乙, "别家"), await 建客户(乙, "别家")];
+    await 排(自己的.id, 甲, -1);
+    const 到期项目 = async (customerId: string, 偏: number) =>
+      prisma.project.update({ where: { id: (await 挂项目(customerId, 甲)).id }, data: { nextStepAt: new Date(基 + 偏 * 天), nextStepText: "回个价" } });
+    await 到期项目(新.id, -1);
+    await 到期项目(旧.id, -5);
+    await 到期项目(旧.id, -2); // 一位两条到期：只算一次
+    const 以后的 = await 到期项目(没到.id, 3);
+    忘掉企业版范围();
+    const 页 = await 打开(甲, { scope: "due" });
+    expect(页.rows.map((r) => r.id)).toEqual([自己的.id]); // 客户可见范围不放开
+    expect(页.仅项目行!.map((r) => r.id)).toEqual([旧.id, 新.id]);
+    for (const 不带 of ["回个价", "1370000"]) expect(JSON.stringify(页.仅项目行)).not.toContain(不带);
+    expect(await 问个数(甲)).toBe(3);
+    expect(await 名单(甲)).toEqual([自己的.id, 旧.id, 新.id].sort());
+    // 别的页签：仅项目照旧全摆（不按到期收）；「我参与的」照旧不摆
+    expect((await 打开(甲, { scope: "mine" })).仅项目行!.map((r) => r.id).sort()).toEqual([旧.id, 新.id, 没到.id].sort());
+    expect((await 打开(甲, { scope: "joined" })).仅项目行).toBeUndefined();
+    // 筛了别的（不在白名单里）：仅项目这块照旧不参与
+    expect((await 打开(甲, { scope: "due", grade: "A" })).仅项目行).toBeUndefined();
+    mocks.user = { ...甲 };
+    const 队 = await 以谁的身份(甲.id, async () => ((await (await 下一位路由(new NextRequest("http://x/api/customers/due-next?href=%2Fcustomers%3Fscope%3Ddue"))).json()) as { ids: string[] }).ids);
+    expect(队).toEqual([自己的.id]);
+    // 改了下一步时间，个数跟着变；别人拿不到我的数
+    expect(await 问个数(乙)).toBe(0);
+    await prisma.project.update({ where: { id: 以后的.id }, data: { nextStepAt: new Date(基) } });
+    expect(await 问个数(甲)).toBe(4);
   });
 
   it("接着填下一位：次序照列表当前排序、跨页；跳过刚填的和不再到期的；走到头算跳过没记的", async () => {
@@ -439,9 +475,11 @@ describe("接力（due-next）：记不了沟通的跳过、拿不到别人的",
     expect(await 取两路(甲)).toEqual([[], []]);
   });
 
-  it("没登录：401，不回任何 id", async () => {
+  it("没登录：401，不回任何 id、不回个数", async () => {
     await 排((await 建客户(甲)).id, 甲);
     mocks.user = null as never;
+    const 数 = await 下一位路由(new NextRequest("http://x/api/customers/due-next?count=1"));
+    expect([数.status, await 数.json()]).toEqual([401, { error: "未登录" }]);
     for (const href of ["/customers?scope=due", undefined]) {
       const r = await 请求(href);
       expect(r.status).toBe(401);

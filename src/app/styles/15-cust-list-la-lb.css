@@ -454,3 +454,5 @@
 .due-head-plan { flex: 0 1 auto; max-width: 40%; }
 .due-head.open { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
 .due-head.open > span.due-head-plan { max-width: none; }
+/* 「我待跟的」后面的个数晚一步到：先按三位数留好位置，补上时页签不挪 */
+.due-count { display: inline-block; min-width: 3ch; text-align: left; font-variant-numeric: tabular-nums; }
