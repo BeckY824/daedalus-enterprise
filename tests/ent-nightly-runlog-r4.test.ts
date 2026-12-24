@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const 态 = vi.hoisted(() => ({
-  行: [] as Record<string, unknown>[], 坏: false, 坏方法: "", 表: {} as Record<string, unknown[]>, 单: {} as Record<string, unknown>, 视图: false, 开: true,
+  行: [] as Record<string, unknown>[], 坏: false, 坏方法: "", 表: {} as Record<string, unknown[]>, 单: {} as Record<string, unknown>, 视图: false, 开: true, 源: "https://api.b.ai/v1",
 }));
 vi.mock("@/lib/prisma", () => {
   const 做 = (名: string, 法: string) => async () => {
@@ -32,7 +32,7 @@ vi.mock("@/lib/enterprise/repeat-inquiry", async (原) => ({ ...(await 原<objec
 vi.mock("@/lib/enterprise/notify", async (原) => ({ ...(await 原<object>()), notify: async () => {} }));
 vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => 态.视图 }));
 vi.mock("@/lib/enterprise/reply-overdue", async (原) => ({ ...(await 原<object>()), 超时自动转开着: async () => 态.开 }));
-vi.mock("@/lib/llm-config", () => ({ getLlmConfig: async () => ({ baseUrl: "https://api.b.ai/v1", apiKey: "k" }) }));
+vi.mock("@/lib/llm-config", () => ({ getLlmConfig: async () => ({ baseUrl: 态.源, apiKey: "k" }) }));
 vi.mock("@/lib/telemetry/store", () => ({ 遥测开着: () => true, 写一条: (x: Record<string, unknown>) => { 态.行.push(x); return true; } }));
 
 import { 盯夜扫任务, 记夜扫没跑, 重置夜扫连败 } from "@/lib/telemetry/job-error";
@@ -131,6 +131,15 @@ describe("T-0990 AI 余额提醒", () => {
     vi.stubGlobal("fetch", async () => ({ ok: true, status: 200, json: async () => ({ success: true, data: { api_key_type: "personal", personal_balance: 99 } }) }));
     await 跑("AI 余额提醒", 查);
     expect(种("AI 余额提醒")).toEqual([1, 2, "跑成"]);
+  });
+  it("域名不认识：运行记录写明没查到，不发请求（T-1036）", async () => {
+    const 发 = vi.fn(); vi.stubGlobal("fetch", 发);
+    态.单 = { setting: { value: JSON.stringify({ 线: 10 }) } }; 态.源 = "https://relay.example.com/v1";
+    try {
+      await 跑("AI 余额提醒", 查);
+      expect(态.行.filter((x) => x.route === "夜扫/AI 余额提醒")).toMatchObject([{ type: "夜扫任务出错", name: "AiBalanceHostUnknown", n: 1 }]);
+      expect(发).not.toHaveBeenCalled();
+    } finally { 态.源 = "https://api.b.ai/v1"; }
   });
 });
 
