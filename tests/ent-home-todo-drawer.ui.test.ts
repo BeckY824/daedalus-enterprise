@@ -1,0 +1,159 @@
+/**
+ * T-1092 第二单：
+ *   ① 首页提醒 ≥2 条收成一条摘要条，「查看全部」点开原来每一条都在、去处不变
+ *   ② 问过之后「待办 N」点开右侧抽屉：列本人待办（本会话提到的客户单独一组）、标完成、逾期红 / 今天琥珀、Esc 关并把焦点还给钮、390 全屏
+ * 真 HomeChat，桩法同 ui-1208k1-home。
+ */
+import { 读全局样式 } from "./css-read";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { build, type Plugin } from "esbuild";
+import path from "node:path";
+import { readFileSync } from "node:fs";
+import { chromium, type Browser, type Page } from "playwright";
+
+let browser: Browser, bundle: string;
+const plugin: Plugin = { name: "k1-home", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
+  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/dashboard';export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
+  stub(/^next\/dynamic$/, "export default ()=>()=>null;");
+  stub(/(^|\/)ProposalCard$/, "import {createContext} from 'react';export default function C(){return null};export const 新线索来源=createContext(null),新线索要下一步=createContext(false),新线索企业=createContext(null);");
+  stub(/(^|\/)ProposalBatch$/, "export default function B(){return null}");
+  stub(/(^|\/)(ResearchRun|ResearchPerson)$/, "export default function View(){return null};export function ResearchPick(){return null}");
+  stub(/(^|\/)AiCost$/, "export default function Cost(){return null};export const useAiOutOfCredits=()=>false;export function AiRemaining(){return null};export function AiMeterBar(){return null}");
+  stub(/^@\/lib\/ai-stream$/, `import {runJob} from '@/lib/ai-jobs';
+    window.__发了=[];window.__完={};
+    export const cancelStream=()=>{};
+    export function runStream(key,body,meta,标签){window.__发了.push(body.question);runJob(key,()=>new Promise((r)=>{window.__完[key]=()=>r({ok:true,value:{ms:10,text:'答：'+body.question,steps:[],answer:{text:'答：'+body.question,records:[],customers:[{id:'cu-1',name:'测试客户甲',followStatus:'跟进中'}],proposals:[]}}})}),meta,标签);}`);
+  stub(/(^|\/)threads$/, "export async function 落一轮(){return {conversationId:'c1'}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(){return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
+  stub(/^@\/lib\/research\/actions$/, "export async function 背调价目(){return {可用:false,原因:'x'}};export async function 认号码动作(){return null}");
+  stub(/(^|\/)(AwaitAssignTodo|CoachTopicTodo|ReplyDueTodo|AssignEtaLine|HomeCards)$/, "export default function E(){return null}");
+  stub(/(^|\/)todo-actions$/, `export async function 取首页待办(){window.__取=(window.__取||0)+1;return {项:window.__项,项目:2}}`);
+  stub(/customers\/\[id\]\/actions$/, `export async function toggleTask(id,done){window.__勾=[...(window.__勾||[]),['task',id,done]];return {ok:true}};export async function completePlan(id,done=true){window.__勾=[...(window.__勾||[]),['plan',id,done]];return {ok:true}}`);
+  // 服务端动作（"use server" 打头的文件）：浏览器里画不了，一律换成什么都不做的异步函数
+  b.onLoad({ filter: /[\\/]src[\\/].*\.tsx?$/ }, (a) => {
+    const src = readFileSync(a.path, "utf8");
+    if (!/^\s*(\/\/[^\n]*\n|\/\*[\s\S]*?\*\/\s*)*["']use server["']/.test(src)) return undefined;
+    const 名们 = [...src.matchAll(/export\s+(?:async\s+)?(?:function|const)\s+([\p{L}\p{N}_$]+)/gu)].map((m) => m[1]);
+    return { contents: 名们.map((n) => `export async function ${n}(){return null}`).join("\n"), loader: "js" };
+  });
+  b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
+} };
+
+beforeAll(async () => {
+  const r = await build({ stdin: { contents: `
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import HomeChat from '@/app/(app)/dashboard/HomeChat';
+    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import {要跟Context} from '@/components/FollowDue';
+    const 行 = <><div className="home-cth-todo">删除申请 1 条<a className="home-cth-todo-a" href="/delete-requests">去处理</a></div><div className="home-cth-todo">历史留存划转 2 条<a className="home-cth-todo-a" href="/pool/approvals">去审核</a></div></>;
+    window.__画 = (el) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><要跟Context.Provider value={window.__要跟}>
+      <HomeChat userName="测试" suggestions={[]} context="" models={[]} 空库={false} 企业版 指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }}
+        渠道名们={[]} 放弃条={行} 提醒话们={window.__话} 待办数={3} />
+    </要跟Context.Provider></BusinessProvider></App></ConfigProvider>);
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
+  bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+const 项 = [
+  { id: "t1", kind: "task", 标题: "寄样品", 时间: null, 明确钟点: false, 状态: "逾期", customerId: "cu-9", 客户: "测试客户乙", 能勾: true },
+  { id: "p1", kind: "plan", 标题: "回电确认", 时间: null, 明确钟点: false, 状态: "今天", customerId: "cu-1", 客户: "测试客户甲", 能勾: true },
+  { id: "t2", kind: "task", 标题: "只能看的一条", 时间: null, 明确钟点: false, 状态: "", customerId: "cu-8", 客户: "测试客户丙", 能勾: false },
+];
+
+async function 开(宽: number, 高: number, 话: string[] = ["删除申请 1 条", "历史留存划转 2 条"]): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
+  const ctx = await browser.newContext({ viewport: { width: 宽, height: 高 }, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  const 壳 = `<div class='shell'><main class='main app-content' style='padding:${宽 < 768 ? 0 : "22px 26px"}'><div class='page-fade' id='root' style='max-width:1720px;margin:0 auto'></div></main></div>`;
+  await page.route("http://t1092.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
+  await page.goto("http://t1092.test/dashboard");
+  await page.addStyleTag({ content: 读全局样式() });
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate(([项, 话]) => { Object.assign(window, { __项: 项, __话: 话, __要跟: { 逾期: 1, 今天: 1 } }); }, [项, 话] as const);
+  await page.evaluate(() => (window as unknown as { __画: (el: Element) => void }).__画(document.getElementById("root")!));
+  await page.locator("textarea").first().waitFor().catch((e) => { throw new Error(errors.join("\n") || String(e)); });
+  return { page, errors, close: () => ctx.close() };
+}
+const 问 = async (page: Page) => {
+  const 框 = page.locator(".cli-composer textarea").first();
+  await 框.fill("今天该跟谁");
+  await 框.press("Enter");
+  await page.locator(".cli-head-chip").waitFor();
+  await page.evaluate(() => Object.values((window as unknown as { __完: Record<string, () => void> }).__完).forEach((f) => f()));
+};
+
+for (const [宽, 高] of [[1366, 900], [390, 760]] as const) {
+  it(`① 提醒收成一条摘要条，「查看全部」点开每条都在、去处不变（${宽}）`, async () => {
+    const { page, errors, close } = await 开(宽, 高);
+    try {
+      const 条 = page.locator("[data-testid=home-remind-sum]");
+      expect(await 条.innerText()).toContain("删除申请 1 条");
+      expect(await 条.innerText()).toContain("历史留存划转 2 条");
+      expect(await page.locator(".home-cth-todo").first().isVisible()).toBe(false);
+      expect((await 条.boundingBox())!.height, "只占一行").toBeLessThanOrEqual(宽 < 768 ? 60 : 52);
+      await page.getByRole("button", { name: "查看全部" }).click();
+      expect(await page.locator(".home-cth-todo:visible").count()).toBe(2);
+      expect(await page.locator(".home-cth-todo-a").evaluateAll((a) => a.map((x) => x.getAttribute("href")))).toEqual(["/delete-requests", "/pool/approvals"]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await close(); }
+  });
+}
+
+it("① 只有一段话：不出摘要条，那一条照旧摆着", async () => {
+  const { page, errors, close } = await 开(1366, 900, ["删除申请 1 条"]);
+  try {
+    expect(await page.locator("[data-testid=home-remind-sum]").count()).toBe(0);
+    expect(await page.locator(".home-cth-todo").first().isVisible()).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("② 抽屉：N、逾期红、分组、标完成、只读没按钮、Esc 关回焦点（1366）", async () => {
+  const { page, errors, close } = await 开(1366, 900);
+  try {
+    await 问(page);
+    const 钮 = page.locator(".cli-head-chip");
+    await expect.poll(() => 钮.innerText()).toBe("待办 5");
+    const 色 = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).color);
+    expect(await 色(".cli-head-chip b")).toBe("rgb(185, 28, 28)");
+    expect(await page.evaluate(() => (window as unknown as { __取?: number }).__取 ?? 0), "点开才取").toBe(0);
+    await 钮.click();
+    const 抽 = page.locator(".home-todo-drawer .ant-drawer-content-wrapper");
+    await page.locator("[data-testid=home-todo-item]").first().waitFor();
+    expect(await page.locator(".cli-head-pop .home-cth-todo:visible").count()).toBe(2);
+    const 关组 = page.locator("[data-testid=home-todo-related]");
+    expect(await 关组.innerText()).toContain("回电确认");
+    expect(await 关组.innerText()).not.toContain("寄样品");
+    expect(await 色("[data-state=逾期] .home-todo-when")).toBe("rgb(185, 28, 28)");
+    expect(await 色("[data-state=今天] .home-todo-when")).toBe("rgb(146, 64, 14)");
+    expect(await 抽.innerText()).toContain("项目下一步");
+    expect(await page.locator("[data-testid=home-todo-item]", { hasText: "只能看的一条" }).getByRole("button").count()).toBe(0);
+    await page.getByRole("button", { name: "标完成：寄样品" }).click();
+    await expect.poll(() => page.locator("[data-testid=home-todo-item]").count()).toBe(2);
+    expect(await page.evaluate(() => (window as unknown as { __勾: unknown[] }).__勾)).toEqual([["task", "t1", true]]);
+    await page.locator(".home-todo-drawer .ant-drawer-close").focus();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => 抽.isVisible()).toBe(false);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains("cli-head-chip"))).toBe(true);
+    expect(await page.locator(".cli-head-chip").count(), "Esc 只关抽屉、对话还在").toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("② 抽屉在 390 全屏", async () => {
+  const { page, errors, close } = await 开(390, 760);
+  try {
+    await 问(page);
+    await page.locator(".cli-head-chip").click();
+    await page.locator("[data-testid=home-todo-item]").first().waitFor();
+    await expect.poll(async () => Math.round((await page.locator(".home-todo-drawer .ant-drawer-content-wrapper").boundingBox())!.width)).toBe(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
