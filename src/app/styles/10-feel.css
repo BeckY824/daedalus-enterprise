@@ -241,6 +241,9 @@
 .csq-tag[data-level="警"] { background: var(--warning-bg); color: var(--warning-text); }
 .csq-more { margin-top: 10px; font-size: var(--fs-note); line-height: 1.7; color: var(--ink-soft); overflow-wrap: anywhere; }
 .csq-why { margin-top: 14px; }
+.reason-class { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-note); color: var(--text-muted); }
+.reason-class-pick { min-width: 120px; }
+.reason-class-err { color: var(--danger-text); }
 .csq-why-tip { margin-top: 4px; min-height: 20px; font-size: var(--fs-note); color: var(--text-muted); }
 .csq-why-h { margin-bottom: 6px; font-size: var(--fs-note); color: var(--text-muted); }
 .csq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
