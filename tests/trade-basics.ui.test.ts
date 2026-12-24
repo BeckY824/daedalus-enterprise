@@ -222,7 +222,10 @@ it("小框按个人习惯（11-18）：计划自己写了方式以计划为准�
   await page.getByRole("button", { name: "完成 随访" }).click();
   await 框.waitFor();
   await expect.poll(() => 框.getByLabel("跟进方式").locator("..").innerText()).toContain("邮件沟通");
+  // 弹框开场动画走完、光标落进第一格了才填：动画中途填字，机器忙时偶发「已记一笔」一直不出来（T-1081）
+  await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("这次聊了什么");
   await 框.getByLabel("这次聊了什么").fill("发了邮件问近况");
+  expect(await 框.getByLabel("这次聊了什么").inputValue()).toBe("发了邮件问近况");
   await page.getByRole("button", { name: "保存并完成" }).click();
   await page.getByText(/已记一笔，「随访」完成/).waitFor({ timeout: 15_000 });
   const [c] = (await 调用们()).filter((x) => x.名 === "saveFollowUp");
