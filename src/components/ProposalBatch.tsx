@@ -14,6 +14,7 @@ import { describeProposal, 可改字段表, type Proposal } from "@/lib/agent/pr
 import { useBusiness } from "@/lib/business-client";
 import { 建议结果 } from "@/lib/ai-jobs";
 import { useMotionTheme } from "@/components/MotionTheme";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 合并确认（2026-11-15）：同一轮回答出了 ≥2 张建议卡，收成一张「待确认 N 项」清单。
@@ -153,7 +154,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 时长.base, ease: 曲线.ease }}
       onKeyDown={(e) => {
-        if (有待 && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        if (有待 && (e.metaKey || e.ctrlKey) && 真回车(e)) {
           e.preventDefault();
           void 确认();
         }

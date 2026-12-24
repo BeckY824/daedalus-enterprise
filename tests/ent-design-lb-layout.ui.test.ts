@@ -135,10 +135,10 @@ it("L-新2：行菜单「删除」是红色危险项、上面一道分隔线和�
     const 菜单 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu");
     await 菜单.waitFor();
     const 项 = await 菜单.locator(":scope > li").evaluateAll((xs) => xs.map((x) => x.classList.contains("ant-dropdown-menu-item-divider") ? "—" : `${(x.textContent ?? "").trim()}${x.classList.contains("ant-dropdown-menu-item-danger") ? "!" : ""}`));
-    expect(项).toEqual(["编辑", "—", "删除!"]);
-    const 色 = await 菜单.getByText("删除", { exact: true }).evaluate((el) => getComputedStyle(el.closest("li")!).color);
+    expect(项).toEqual(["编辑", "—", "删除客户!"]);
+    const 色 = await 菜单.getByText("删除客户", { exact: true }).evaluate((el) => getComputedStyle(el.closest("li")!).color);
     expect(色).not.toBe(await 菜单.getByText("编辑", { exact: true }).evaluate((el) => getComputedStyle(el.closest("li")!).color));
-    await 菜单.getByText("删除", { exact: true }).click();
+    await 菜单.getByText("删除客户", { exact: true }).click();
     const 框 = page.locator(".ant-modal-confirm, .ant-modal").filter({ hasText: "删除" }).first();
     await 框.waitFor();
     await 框.getByRole("button", { name: /取\s*消/ }).click();

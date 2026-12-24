@@ -18,6 +18,7 @@ import { 搜客户, type 可挑客户 } from "./pick";
 import { 关联客户, 改关联说明, 取消关联 } from "./link-actions";
 import { 客户详情左栏 } from "../../projects/[id]/card-names";
 import { 计数题 } from "../../projects/[id]/ProjectFold";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 起手：页头「关联客户」开的框里挂上时直接打开挑人那一行（10-31 R6）。
@@ -103,7 +104,7 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
               maxLength={关联说明上限}
               placeholder="一句话说明关系，如 同一集团"
               onChange={(e) => set改的({ id: x.id, note: e.target.value })}
-              onPressEnter={() => void 跑(() => 改关联说明(x.id, customerId, 改的.note), "说明改好了").then((ok) => ok && set改的(null))}
+              onPressEnter={(e) => 真回车(e) && void 跑(() => 改关联说明(x.id, customerId, 改的.note), "说明改好了").then((ok) => ok && set改的(null))}
               aria-label="关系说明"
             />
             <Button size="small" type="primary" loading={存着} onClick={() => void 跑(() => 改关联说明(x.id, customerId, 改的.note), "说明改好了").then((ok) => ok && set改的(null))}>存</Button>

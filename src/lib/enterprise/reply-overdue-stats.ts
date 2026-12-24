@@ -8,7 +8,7 @@
  * 触发：启动后第一遍扫描一次；扫描里发现行数涨到上次分析时的 2 倍以上（且 ≥ 500 行）；夜间每天一次。
  * 行数和上次值存在内存里，多进程各自跑无害。失败只记日志，不影响扫描。
  */
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { 换读通道 } from "@/lib/read-pool";
 
 export const 分析最少行数 = 500;
@@ -28,7 +28,7 @@ export function 该分析链表吗(现行数: number, 上次: number | null): bo
   return 现行数 >= 分析最少行数 && 现行数 >= Math.max(上次, 1) * 分析涨几倍;
 }
 
-async function 分析一次(): Promise<number | null> {
+async function 分析一次(出错了?: (e: unknown) => void): Promise<number | null> {
   try {
     await prisma.$executeRawUnsafe(`ANALYZE "EntReplyOverdue"`);
     // ANALYZE 只刷新主连接的统计；只读通道的连接在建好时读了旧统计（链表 1 行），之后慢语句都跑在它上面 → 换新通道（旧的延后断开）
@@ -36,7 +36,7 @@ async function 分析一次(): Promise<number | null> {
     const r = await prisma.$queryRawUnsafe<{ n: bigint | number }[]>(`SELECT COUNT(*) AS n FROM "EntReplyOverdue"`);
     return Number(r[0]?.n ?? 0);
   } catch (e) {
-    console.error("[超时自动转] 链表统计分析失败（不影响扫描）", e);
+    console.error("[超时自动转] 链表统计分析失败（不影响扫描）", e); 出错了?.(e);
     return null;
   }
 }
@@ -61,7 +61,7 @@ export async function 链表统计保鲜(): Promise<boolean> {
 export async function 夜里分析链表(现在: Date): Promise<boolean> {
   const 天 = `${现在.getFullYear()}-${现在.getMonth() + 1}-${现在.getDate()}`;
   if (记.夜里那天 === 天) return false;
-  const 行数 = await 分析一次();
+  const 行数 = await 分析一次((e) => 记夜扫结果("链表统计", { e }, 0)); // 里面吞了错，自己记一条
   if (行数 === null) return false;
   记.夜里那天 = 天;
   记.上次行数 = 行数;

@@ -5,6 +5,7 @@ import { Input, Select, type InputRef, type SelectProps } from "antd";
 import { CheckOutlined, CloseOutlined, SearchOutlined } from "@ant-design/icons";
 import type { BaseOptionType, DefaultOptionType } from "antd/es/select";
 import { 少选项上限, 没有匹配, 节点文字, 选项个数, 选项匹配 } from "@/lib/filter-search";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 列表页筛选下拉（F-050；12-08 UI-1208e A1 改版）：各列表页、复盘页的筛选行统一用它，不在各页各写一套 showSearch。
@@ -209,11 +210,12 @@ export default function FilterSelect<V = any, O extends BaseOptionType | Default
   }, [弹, 开, 列表号]);
 
   // 上下键、回车、Esc；弹层里和（焦点还没来得及移走的）选择框上共用。返回是否已处理
-  const 按键 = (e: { key: string; isComposing?: boolean; ctrlKey: boolean; metaKey: boolean; altKey: boolean; preventDefault: () => void; nativeEvent?: { isComposing?: boolean } }): boolean => {
+  const 按键 = (e: { key: string; isComposing?: boolean; keyCode?: number; ctrlKey: boolean; metaKey: boolean; altKey: boolean; preventDefault: () => void; nativeEvent?: { isComposing?: boolean } }): boolean => {
     if (e.nativeEvent?.isComposing || (e as { isComposing?: boolean }).isComposing || e.key === "Process") return false;
     if (e.key === "Tab") { 设开(false); 回选择框(); return true; } // 不 preventDefault：焦点已回胶囊，浏览器接着从胶囊往后跳
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); set高(Math.max(0, Math.min(可选.length - 1, 高亮 + (e.key === "ArrowDown" ? 1 : -1)))); return true; }
     if (e.key === "Escape") { e.preventDefault(); 设开(false); 回选择框(); return true; }
+    if (e.key === "Enter" && !真回车(e)) return false;
     if (e.key === "Enter") { e.preventDefault(); const o = 可选[高亮]; if (o) 选中(o); return true; }
     // 点开后焦点还没到搜索框就敲的字：落在选择框上会丢，这里接住、放进搜索框
     if (带搜索框 && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement !== 搜框.current?.input) {

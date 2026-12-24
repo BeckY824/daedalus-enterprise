@@ -22,7 +22,7 @@ import { 视图中跳过 } from "./view-as";
 import { 待确认, 已作废, 读ids } from "./handover-db";
 
 import { 移交作废天数 } from "./handover-expire-days";
-import { 记夜扫结果 } from "@/lib/telemetry/job-error";
+import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 export { 移交作废天数, 移交作废说法 } from "./handover-expire-days";
 const 一天毫秒 = 24 * 60 * 60_000;
@@ -55,7 +55,7 @@ const 作废汇总种: 汇总种 = {
 export async function 挂起移交作废(现在: Date = new Date()): Promise<number> {
   if (!企业版()) return 0;
   try {
-    if (await 视图中跳过()) return 0;
+    if (await 视图中跳过()) { 记夜扫没跑("移交作废"); return 0; }
     return await 在一轮里(async (轮) => {
     const 预告线 = new Date(现在.getTime() - (移交作废天数 - 1) * 一天毫秒);
     const 截止 = new Date(现在.getTime() - 移交作废天数 * 一天毫秒);

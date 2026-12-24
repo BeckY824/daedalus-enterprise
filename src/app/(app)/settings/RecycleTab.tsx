@@ -17,8 +17,11 @@ import { 改组织规则, 预览客户回收 } from "@/app/(app)/projects/action
 import { 三态存占位词, 三态存敷衍词, 三态开驻场暂缓, 三态撤驻场暂缓, 三态续驻场暂缓 } from "@/app/(app)/customers/tri-state-actions";
 import { 三态预览填错撤销 } from "./onsite-preview-actions";
 import type { 驻场暂缓行 } from "@/lib/enterprise/tri-state-onsite";
+import type { 填错影响 } from "@/lib/enterprise/tri-state-onsite-past";
 import { 进公海最小, type 三态规则, type 三态天数 } from "@/lib/project/org-rules";
 import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
+import { dayjs } from "@/lib/utils";
+import { 月日 } from "@/lib/project/payment-fx";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { showUndo } from "@/components/UndoBar";
 import { useDirtyMark } from "@/lib/settings-dirty";
@@ -26,6 +29,7 @@ import { useSettingsNote } from "./InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
+import { 真回车 } from "@/lib/enter-key";
 
 export type 客户回收设置 = {
   /** 免打扰现在的起止：说明里每天几点发提醒照它写；不给 = 按默认 08:30 写 */
@@ -297,7 +301,7 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
         )) : <span className="tri-muted">一个都没有：只按下面那几条判</span>}
       </div>
       <Space.Compact className="tri-word-add">
-        <Input data-set-id="recycle.label" aria-label={加标签} placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={加} disabled={忙} />
+        <Input data-set-id="recycle.label" aria-label={加标签} placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={(e) => 真回车(e) && 加()} disabled={忙} />
         <WhyOff why={!新.trim() && "先写要加的词"}><Button data-set-id="recycle.act.recycletab3" onClick={加} disabled={忙 || !新.trim()}>添加</Button></WhyOff>
       </Space.Compact>
       {提示 && <div className="tri-err" role="status">{提示}</div>}
@@ -329,7 +333,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
   const 点撤 = async (概: 驻场暂缓行) => {
     // 已到期 / 已回岗的那一段（T-0892）：只剩「填错了」这一种
     const 已结束 = 概.态 === "已到期" || 概.态 === "已撤销";
-    if (!已结束 && (概.态 !== "暂缓中" || 概.起日 >= 数据.今天)) return void 做(() => 三态撤驻场暂缓(概.userId));
+    if (!已结束 && (概.态 !== "暂缓中" || (概.起日 >= 数据.今天 && !概.旧段))) return void 做(() => 三态撤驻场暂缓(概.userId));
     set忙(true);
     set错("");
     // 先数「填错了」会让几位进公海；最多等 5 秒，数不出来就不写数字、照常弹框（同改天数那个框）
@@ -339,22 +343,30 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
     ]);
     set忙(false);
     if (看 && !看.ok) return void set错(看.error);
-    const 影 = 看?.影响 ?? null;
-    const 会进 = 影 && !影.总数 ? "按现在的数据，没有客户因此马上要进公海；有的客户以后可能更早到期"
+    // 重新设置 / 续期过的（T-0971）：前一段在历史里，能选着一起去掉；到期日变成哪天没算出来就不给选
+    const 旧 = 看?.连旧段 ?? null;
+    const 会进of = (影: 填错影响 | null) => 影 && !影.总数 ? "按现在的数据，没有客户因此马上要进公海；有的客户以后可能更早到期"
       : `冻结期间本该到期的客户，今晚起就可能进公海${影 ? `（按现在的数据 ${影.总数} 位，最早 ${影.最早日} 凌晨 ${影.最早数} 位，撤销后会通知负责人）` : ""}`;
+    const 会进 = 会进of(看?.影响 ?? null);
+    const 变话 = 旧 && (旧.变化.length ? `客户的到期日：${旧.变化.slice(0, 3).map((x) => `${x.数} 位从 ${x.原} 变成 ${x.新}`).join("，")}${旧.变化.length > 3 ? `，另有 ${旧.变化.slice(3).reduce((n, x) => n + x.数, 0)} 位也提前` : ""}` : "客户的到期日没有变化");
+    const 段of = (x: { 起日: string; 止日: string }) => `${月日(x.起日)} – ${月日(x.止日)}（离这段 ${dayjs(概.起日).diff(x.止日, "day")} 天）`;
+    const 连选 = 旧 ? [`${已结束 ? "" : "填错了，"}前一段也去掉。前一段：${段of(旧)}`] : [];
+    const 选项 = [...(已结束 ? ["只去掉这一段"] : ["已回岗", "填错了"]), ...连选];
     void 问后果({
       题: `${已结束 ? "去掉" : "撤销"} ${名(概.userId)} 从 ${概.起日} 起的驻场暂缓`,
       后果: [
         ...(已结束 ? [] : [{ 标: "已回岗", 话: `${概.起日} 到今天的天数算暂缓，今天起接着原来的天数走` }]),
         { 标: "填错了", 话: `人或日期填错：这一段当没设过，${已结束 ? "暂缓过的天数" : "这几天"}补算回来；${会进}`, 级: "警" },
+        ...(旧 ? [{ 标: "前一段", 话: `${段of(旧)}，选「前一段也去掉」就和这一段都当没设过。${变话}；${会进of(旧.影响)}`, 级: "警" as const }]
+          : 概.旧段 ? [{ 标: "前一段", 话: `${段of(概.旧段)}，这次没算出客户的到期日会变成哪天，先不能一起去掉；要去掉请先取消，再点一次` }] : []),
         { 标: "改日期", 话: 已结束 ? "去掉后当天就重新设置，别隔夜" : "选「填错了」，撤销后当天就重新设置，别隔夜" },
         { 标: "注意", 话: 已结束 ? "去掉以后不能恢复；真的驻过场的别点" : "选了以后不能改", 级: "警" },
       ],
-      是: 已结束 ? "填错了，去掉这一段" : "撤销暂缓",
+      是: 已结束 ? (旧 ? "填错了，去掉" : "填错了，去掉这一段") : "撤销暂缓",
       危: false,
-      ...(已结束 ? {} : { 原因: { 叫: "撤销原因", 选项: ["已回岗", "填错了"] } }),
+      ...(已结束 && !旧 ? {} : { 原因: { 叫: 已结束 ? "去掉哪些" : "撤销原因", 选项, 折行: true } }),
       做: async (因) => {
-        const r = await 三态撤驻场暂缓(概.userId, 已结束 || 因 === "填错了" ? "填错了" : "已回岗", 概.起日, 已结束);
+        const r = await 三态撤驻场暂缓(概.userId, 已结束 || 因 !== "已回岗" ? "填错了" : "已回岗", 概.起日, 已结束, ...(旧 && 因 === 连选[0] ? [{ 起日: 旧.起日, 止日: 旧.止日 }] : []));
         if (r.ok) {
           // 撤成了但没能通知到负责人：框关掉以后这句留在卡片里
           if (r.提示) set错(r.提示);
@@ -384,7 +396,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
         <summary>开始日、撤销和到期怎么算</summary>
         <p>可以同时设多位，同一个人同一时间只能一条。开始日手填，不填不生效，上线后不会自动给任何人打。暂缓期间不进沉睡待定、即将回收；开始那天已经到期的客户不受影响。</p>
         <p>开始日可以补设过去的日子：从那天起算暂缓，到期 = 开始 + 14 天，到期日已过的不用补设；补设不会补发提醒。</p>
-        <p>回岗（撤销）后接着冻结时的位置走；冻结期间有有效沟通的，计时归零，但冻结期内仍不走，冻结结束后从 0 开始。人或日期填错了，撤销时选「填错了」：那一段当没设过，过去的天数补算回来，名下客户可能撤销当天夜里就进公海。已经到期或已选「已回岗」的，点那一行的「填错了」，算法一样；要赶在给他重新设置或续期之前点。</p>
+        <p>回岗（撤销）后接着冻结时的位置走；冻结期间有有效沟通的，计时归零，但冻结期内仍不走，冻结结束后从 0 开始。人或日期填错了，撤销时选「填错了」：那一段当没设过，过去的天数补算回来，名下客户可能撤销当天夜里就进公海。已经到期或已选「已回岗」的，点那一行的「填错了」，算法一样。已经重新设置或续期过的，点「填错了」时可以选把前一段也去掉。</p>
         <p>到期前 2 天和到期当天会提醒系统管理员，并写清恢复后会放掉多少位客户；要继续请再点一次「续 14 天」。</p>
       </details>
       {行们.map((概) => (
@@ -395,7 +407,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
               ? <><span className="nowrap">{概.起日}</span> 开始，<span className="nowrap">{概.到期日}</span> 到期</>
               : <><span className="nowrap">{概.起日}</span> 起{概.态 === "暂缓中" ? <>，<span className="nowrap">{概.到期日}</span> 到期自动恢复计时</> : 概.态 === "已撤销" ? <>，<span className="nowrap">{概.撤销日}</span> 已回岗，已恢复计时</> : <>，已于 <span className="nowrap">{概.到期日}</span> 到期，已恢复计时</>}</>}
           </span>
-          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => void 点撤(概)}>{概.态 === "待开始" ? "取消" : 概.起日 < 数据.今天 ? "撤销" : "撤销（回岗）"}</Button>}
+          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => void 点撤(概)}>{概.态 === "待开始" ? "取消" : 概.起日 < 数据.今天 || 概.旧段 ? "撤销" : "撤销（回岗）"}</Button>}
           {(概.态 === "已到期" || 概.态 === "已撤销") && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => void 点撤(概)}>填错了</Button>}
           {概.态 !== "待开始" && 概.态 !== "已撤销" && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => void 做(() => 三态续驻场暂缓(概.userId))}>续 14 天</Button>}
         </div>

@@ -27,7 +27,7 @@ import { 填项目结算, 确认项目结算, 撤销项目结算确认, 改项�
 import { 存项目底价 } from "../commission-actions";
 
 const 满宽: React.CSSProperties = { width: "100%" };
-const 空 = <span className="proj-one proj-settle-empty">{空值符}</span>;
+const 空 = <span className="proj-one proj-settle-empty" data-empty="">{空值符}</span>;
 /** 一行放不下「…」，悬停（data-tip）看全文 */
 const 一行 = (字: string) => <span className="proj-one" data-tip={字}>{字}</span>;
 const 钱格 = (n: number | null, 币: string | null) => (n == null ? 空 : 一行(金额(n, 币 ?? undefined)));

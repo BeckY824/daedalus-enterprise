@@ -27,6 +27,7 @@ import { 报告文本 } from "@/lib/research/report";
 import { 背调要先判话 } from "@/lib/enterprise/market-judge-core";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 背调价目, 存背调到客户, 新建客户并存背调, 找同名客户, 认联系方式 } from "@/lib/research/actions";
+import { 真回车 } from "@/lib/enter-key";
 
 /** 存了 = 企业版客户页发起的跑完已经自动存进这位客户的背调（lib/research/stream.ts），不用再点「存进客户」 */
 export type 背调答案 = { text: string; research: 背调状态; customers: { id: string; name: string; followStatus: string }[]; 存了?: { id: string; customerId: string } };
@@ -177,7 +178,7 @@ export function ResearchPick({ 待选, onPick, onCancel }: { 待选: { 种类: "
           value={补}
           placeholder={待选.种类 === "要补充" ? `补一个国家或官网，比如「${待选.公司} 德国」或官网网址` : "公司名或官网，比如 Rexel / rexel.com"}
           onChange={(e) => set补(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && 交()}
+          onKeyDown={(e) => 真回车(e) && 交()}
         />
         <button type="button" className="rs-btn rs-btn-primary" disabled={补.trim().length < 2} onClick={交}>
           开始背调

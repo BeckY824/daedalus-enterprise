@@ -6,6 +6,7 @@ import Shortcut from "@/components/Shortcut";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useFormDraft, useDraftScope } from "@/components/FormDraft";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 真回车 } from "@/lib/enter-key";
 
 /** 编辑器拿到的：草稿、改草稿、提交（下拉、日期选了就存，传选中的值，不等 setState）、在不在存 */
 export type 编辑器参数<T> = { 草稿: T; set草稿: (v: T) => void; 提交: (v?: T) => void; 忙: boolean };
@@ -144,8 +145,14 @@ export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存
   }, [开着]);
 
   // 打开后下面那行「怎么存」也要看得见：滚到最近的可视位置，已经在屏幕里就不动
+  // 格里没有能聚焦的（一个渠道都没有，只剩一句提示）：焦点放在格子本身，点别处、Esc 才收得起（T-0467）
   useEffect(() => {
-    if (开着) 按钮排.current?.scrollIntoView?.({ block: "nearest" });
+    if (!开着) return;
+    按钮排.current?.scrollIntoView?.({ block: "nearest" });
+    const 格 = 编辑格.current;
+    if (!格 || 格.contains(document.activeElement) || 格.querySelector("input, textarea, [role=combobox], [contenteditable=true]")) return;
+    格.tabIndex = -1;
+    格.focus({ preventScroll: true });
   }, [开着]);
 
   useEffect(() => {
@@ -267,7 +274,7 @@ export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存
       稿.丢掉();
       return 关(true);
     }
-    if (e.key !== "Enter") return;
+    if (!真回车(e)) return;
     // 下拉框里的回车是选项用的，这里不抢
     if ((e.target as HTMLElement).getAttribute("role") === "combobox") return;
     if (多行 ? e.metaKey || e.ctrlKey : 回车存) {

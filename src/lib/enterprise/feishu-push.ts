@@ -15,6 +15,7 @@
  * - 发送排队（11-21 批次 33 · B01，feishu-queue.ts）：每个进程每秒最多 本进程每秒() 条（默认 4，ENT_FEISHU_RATE 可改，不按进程数折算），
  *   同一收件人两条之间至少隔 1 秒，超时未跟进 > 指定回复 > 跟进到期 / 逾期 > 知会类 先后出队；排着的行保持「待推」，
  *   轮到了才抢成「推送中」；排了超过 推送积压上限分钟 还没轮到的记失败不发（比「收拾卡住的推送」的 10 分钟短）
+ * - 开了「飞书提醒带按钮」（T-0468，feishu-notice-card.ts，默认关 + 名单）的人，本人的跟进计划到期 / 逾期改发卡片；关着、不在名单、没有本人计划的和以前一字不差
  * - 发出去之前标题、正文再过一遍号码打码（notice-mask.ts）：notify 写库时已经打过，这里防着别处直接写进表的行
  */
 import { createHash } from "node:crypto";
@@ -28,6 +29,7 @@ import { 通知显示 } from "./notice-display";
 import { 推送队列, 本进程每秒, type 排队条, type 队列设置 } from "./feishu-queue";
 import { 读机器人配置 } from "./feishu-bot";
 import { 推送先后 } from "./notice-kinds";
+import { 发前拼卡, 汇总记号 } from "./feishu-notice-card";
 import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
@@ -215,6 +217,19 @@ export async function 更新飞书卡(消息号: string, 卡: Record<string, unk
   await 调卡(c, "PATCH", `/open-apis/im/v1/messages/${encodeURIComponent(消息号)}`, { content: JSON.stringify(卡) });
 }
 
+/** 有卡先发卡（通知应用甲）；卡没发成退回原来的文字消息，提醒不丢。两次同一个 uuid：卡其实已送到（只是没等到回应）时飞书按 uuid 去重，不会收到两条 */
+async function 发卡或文(c: 推送凭据, openId: string, m: 飞书消息, 卡: Record<string, unknown> | null): Promise<void> {
+  if (卡) {
+    try {
+      await 调卡(c, "POST", "/open-apis/im/v1/messages?receive_id_type=open_id", { receive_id: openId, msg_type: "interactive", content: JSON.stringify(卡), uuid: m.uuid.slice(0, 50) });
+      return;
+    } catch (e) {
+      console.warn("[飞书推送] 带按钮的提醒没发成，改发文字：", e instanceof 推送出错 ? e.message : e instanceof Error ? e.name : "未知错误");
+    }
+  }
+  await 发(c, openId, m);
+}
+
 /* ───────────────────────── 发送队列 ───────────────────────── */
 
 /** 排了这么久还没轮到就不发了（< 推送卡住分钟，留 2 分钟余量） */
@@ -242,7 +257,7 @@ export async function 等推送队列空(): Promise<void> {
 
 const 截 = (s: string) => (s.length > 500 ? `${s.slice(0, 500)}…` : s);
 
-type 行 = { id: string; kind: string; title: string; body: string; link: string | null };
+type 行 = { id: string; userId: string; kind: string; title: string; body: string; link: string | null };
 
 /** 轮到这一条：先抢成「推送中」（抢不到 = 别人在推 / 已被收拾），发一次，结果写回。从不抛 */
 async function 推一条(c: 推送凭据, 收: string, r: 行): Promise<void> {
@@ -250,7 +265,8 @@ async function 推一条(c: 推送凭据, 收: string, r: 行): Promise<void> {
   if (抢.count !== 1) return;
   try {
     const 显 = 通知显示(r); // 只有挂靠类 kind 才换文字，别的种类原样
-    await 发(c, 收, { 标题: 通知文字打码(显.title), 正文: 通知文字打码(显.body), 链接: 完整链接(r.link), uuid: r.id });
+    const m = { 标题: 通知文字打码(显.title), 正文: 通知文字打码(显.body), 链接: 完整链接(r.link), uuid: r.id };
+    await 发卡或文(c, 收, m, await 发前拼卡(r.userId, [r.id], m, false));
     await prisma.entNotice.update({ where: { id: r.id }, data: { feishuStatus: "已推", feishuError: null, feishuAt: new Date() } });
   } catch (e) {
     const 原因 = e instanceof 推送出错 ? e.message : `发消息失败：${e instanceof Error ? e.message : String(e)}`;
@@ -335,8 +351,9 @@ export async function 推汇总(userId: string, ids: readonly string[], m: { 标
         const 抢 = await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "待推" }, data: { feishuStatus: "推送中" } });
         if (抢.count < 1) return;
         try {
-          await 发(c, 收, { 标题: 通知文字打码(m.标题), 正文: 通知文字打码(m.正文), 链接: 完整链接(m.链接), uuid });
-          await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "推送中" }, data: { feishuStatus: "已推", feishuError: `合并进 1 条汇总（共 ${待.length} 条）`, feishuAt: new Date() } });
+          const 文 = { 标题: 通知文字打码(m.标题), 正文: 通知文字打码(m.正文), 链接: 完整链接(m.链接), uuid };
+          await 发卡或文(c, 收, 文, await 发前拼卡(userId, 待, 文, true));
+          await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "推送中" }, data: { feishuStatus: "已推", feishuError: `${汇总记号}（共 ${待.length} 条）`, feishuAt: new Date() } });
         } catch (e) {
           const 原因 = e instanceof 推送出错 ? e.message : `发消息失败：${e instanceof Error ? e.message : String(e)}`;
           await prisma.entNotice.updateMany({ where: { id: { in: 待 }, feishuStatus: "推送中" }, data: { feishuStatus: "失败", feishuError: 截(原因), feishuAt: new Date() } }).catch(() => {});

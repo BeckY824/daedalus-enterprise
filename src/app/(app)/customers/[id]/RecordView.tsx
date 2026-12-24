@@ -47,7 +47,7 @@ import LineWithdrawBox from "./LineWithdrawBox";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import TransferBox, { type 转让结果 } from "./TransferBox";
-import { showUndo } from "@/components/UndoBar";
+import { showUndo } from "@/components/UndoBar"; import { 能再撤 } from "@/lib/confirm-result";
 import { 跟进类型们, FOLLOW_TYPE_MAP, FOLLOW_STATUSES, DECISION_STATUSES, FOLLOW_RECORD_STATUS_COLOR } from "@/lib/constants";
 import { 跟进方式名, 筛选方式名 } from "@/lib/follow-method";
 import { 成员选项, 带暂停, dayjs, duration, fmtDate, fmtDateTime, initial, avatarColor, AVATAR_TEXT, 独自一人 } from "@/lib/utils";
@@ -234,6 +234,7 @@ export default function RecordView({
   能领 = true,
   能改沟通 = true,
   能删沟通 = true,
+  能删客户 = false,
   换负责人记录 = [],
   线撤 = null,
   客户状态选项 = [],
@@ -277,6 +278,8 @@ export default function RecordView({
 }: RecordProps) {
   // 「加跟进」= 团队版互看同事的客户；「全」= 企业版虚线下属的客户，跟进也不能记
   const 只读 = !!只读档 || 管理员只读;
+  /** 切换视图（看别人视角）：编辑、删除不摆（T-1040），服务端照旧拦 */
+  const 视图中 = useViewAs();
   const 全只读 = 只读档 === "全" || 管理员只读;
   // 市场成员相关的客户（10-31）也是「全」只读，但不是虚线下属：黄条、提示照服务端那句说（11-03 D3-5）
   const 虚线的 = !全只读话.includes("市场成员") && !全只读话.includes("创建");
@@ -692,11 +695,11 @@ export default function RecordView({
       话: 动作 === "放进" ? (企业 ? "已退回公海，谁都能领" : "已放回公海，谁都能领") : `${res.沟通限时 ? `${res.沟通限时}；` : ""}已领取，负责人改成你${带走说法(res.带走)}`,
       毫秒: 8000,
       ...(动作 === "领取" && res.沟通限时 ? { 折行: true } : {}),
-      撤销: async () => {
-        const r = await 撤销公海(动作, 原, res.ok ? res.带过来 : undefined, undefined, res.ok ? res.公海项目 : undefined);
+      撤销: 能再撤(原, async (这些) => {
+        const r = await 撤销公海(动作, 这些, res.ok ? res.带过来 : undefined, undefined, res.ok ? res.公海项目 : undefined);
         router.refresh();
         return r;
-      },
+      }),
     });
   }
 
@@ -913,6 +916,8 @@ export default function RecordView({
     ...(能退回公海 ? [{ key: "cust-pool", label: <span title="客户和你自己的项目一起进公海">客户退回公海</span>, onClick: () => void 公海动作("放进") }] : []),
     // 合并客户第一批（11-25）：把另一家并进这位；能不能并（同事的项目、交接中、业务线不同……）在预览里说
     ...(合并口 && 能合并?.客户 ? [{ key: "cust-merge", label: 两行("合并客户", "把另一家重复的客户并进这位"), onClick: () => 开合并({ 种: "客户" }) }] : []),
+    // 删除客户（T-1040）：先只给系统管理员（page.tsx 判）；和列表同一个预检、确认框、删除动作。删完回列表，后退也不回到已删的这页
+    ...(能删客户 && !视图中 ? [{ key: "cust-delete", danger: true, label: `删除${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.replace("/customers")) }] : []),
   ];
   /**
    * 「更多操作 ▾」里项目那一组（原「项目操作 ▾」，11-12 用户）：只在项目区（客户详情合并）里有。小标题「项目 · 名字（节点）」（D2 · M1-b），再是新建项目、当前项目的几项；
@@ -950,7 +955,7 @@ export default function RecordView({
   /** 右上角「发起点评 ▾」（教练点评改版 PR1，11-21）：只在项目区（客户详情合并）里、对当前页签的项目能发才摆 */
   const 摆发起点评 = !!(项目区 && 发起点评钮);
   /** 「管理联系人」框里列谁：和联系人卡上露编辑 / 删除的是同一拨（见 联系人操作） */
-  const 可管联系人 = 只读 ? [] : contacts.filter((c) => !c.挂靠 || c.挂靠.能改);
+  const 可管联系人 = 只读 || 视图中 ? [] : contacts.filter((c) => !c.挂靠 || c.挂靠.能改);
   /** 先关框、再开下一个（表单、确认框），不叠两层（同项目详情） */
   const 换框 = (f: () => void) => () => { set头部框(null); f(); };
 
@@ -1022,8 +1027,8 @@ export default function RecordView({
   const 联系人只读 = 只读 || !!资料改挡?.公海;
   // D-52：新增、挂到本客户跟服务端 客户事项挡 同一口径。编辑笔、删除不收进来（删走删除挡，公海另走 公海删）
   const 能新增联系人 = !联系人只读 && 能改联系人;
-  const 公海删 = !只读 && 资料改挡?.公海 ? 资料改挡.公海删 : undefined;
-  const 能编联系人 = (c: ContactRow) => !联系人只读 && (!c.挂靠 || c.挂靠.能改); useNeedPhoneOpen(() => { const c = contacts.find(能编联系人) ?? null; if (c || 能新增联系人) { setEditingContact(c); setContactOpen(true); } });
+  const 公海删 = !只读 && !视图中 && 资料改挡?.公海 ? 资料改挡.公海删 : undefined;
+  const 能编联系人 = (c: ContactRow) => !联系人只读 && !视图中 && (!c.挂靠 || c.挂靠.能改); useNeedPhoneOpen(() => { if (视图中) return; const c = contacts.find(能编联系人) ?? null; if (c || 能新增联系人) { setEditingContact(c); setContactOpen(true); } });
   /** 摆不摆「移出 / 删除」：能编的照旧两颗都给；公海里只按删除挡给「删除」一颗（移出走 客户事项挡，公海里拒） */
   const 能删联系人 = (c: ContactRow) => !c.挂靠 && !去项目跟进 && (能编联系人(c) || !!公海删?.联系人);
   const 编辑联系人钮 = (c: ContactRow) => (
@@ -1155,7 +1160,7 @@ export default function RecordView({
     <Fragment key={c.id}>
       {c.id === 其他起点 && <div className="rec-contact-sub">这位客户的其他联系人</div>}
       <div className={`rec-contact rec-cg${c.id === 刚加的联系人 ? " rec-tl-item-flash" : ""}`} data-contact={c.id}>
-        <ContactLinks customerId={customer.id} c={c} 只读={联系人只读} 头={(更多) => 联系人头(c, 更多)} 合成={有合成权 && !合成灰因(c) ? () => 开合并({ 种: "联系人", 留: 合成人(c), 们: 可合成的人 }) : undefined} 合成灰={合成灰因(c)}>
+        <ContactLinks customerId={customer.id} c={c} 只读={联系人只读 || 视图中} 头={(更多) => 联系人头(c, 更多)} 合成={有合成权 && !合成灰因(c) ? () => 开合并({ 种: "联系人", 留: 合成人(c), 们: 可合成的人 }) : undefined} 合成灰={合成灰因(c)}>
           {联系人身(c)}
         </ContactLinks>
       </div>
@@ -1220,7 +1225,7 @@ export default function RecordView({
               {t.dueAt ? 截止说法(t.dueAt) : ""}
             </span>
             {/* 就地确认：一条待办删了还能再建，一句话说得完，不值得弹框（见 components/InlineConfirm.tsx） */}
-            {!只读 && !待办挡话 && t.可操作 !== false && (
+            {!只读 && !视图中 && !待办挡话 && t.可操作 !== false && (
               <InlineConfirm
                 问="删除这条？"
                 做={async () => {
@@ -1374,7 +1379,7 @@ export default function RecordView({
               </div>
             </motion.div>
           ) : (
-            <FollowItem key={e.f.id} f={e.f} 不挂商机={!!项目们} showOwner={!e.f.ownerId || !独自一人(users, e.f.ownerId)} index={i} onEdit={() => openFollow(e.f)} onDelete={() => deleteFollow(e.f)} 可改={!只读 && !摆法.沟通汇总 && 能改沟通} 可删={!只读 && !摆法.沟通汇总 && 能删沟通} 汇总={摆法.沟通汇总} 项目地址={时间线项目地址} />
+            <FollowItem key={e.f.id} f={e.f} 不挂商机={!!项目们} showOwner={!e.f.ownerId || !独自一人(users, e.f.ownerId)} index={i} onEdit={() => openFollow(e.f)} onDelete={() => deleteFollow(e.f)} 可改={!只读 && !摆法.沟通汇总 && !视图中 && 能改沟通} 可删={!只读 && !摆法.沟通汇总 && !视图中 && 能删沟通} 汇总={摆法.沟通汇总} 项目地址={时间线项目地址} />
           ),
         )}
       </AnimatePresence>
@@ -1497,7 +1502,7 @@ export default function RecordView({
               items: [
                 ...跟进类型们(外贸).filter((t) => !只读 || (t.value !== "TASK" && t.value !== "REMIND")).map((t) => ({ key: t.value, label: t.label, onClick: () => openFollow({ type: t.value } as FollowUpRow) })),
                 // 同事的客户（互看）：只能记跟进，编辑、删除、放公海都不摆
-                ...(只读 ? [] : [
+                ...(只读 || 视图中 ? [] : [
                 { type: "divider" as const },
                 { key: "edit", icon: <EditOutlined />, label: `编辑${b.customer}资料`, onClick: () => setCustOpen(true) },
                 { key: "delete", icon: <DeleteOutlined />, danger: true, label: `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
@@ -1523,7 +1528,7 @@ export default function RecordView({
         客户名这一行右端只留「AI」「项目操作 ▾」「客户操作 ▾」，原来的客户转让 / 退回公海、项目转让 / 退回公海 / 删除、「＋ 新建项目」都收进两个菜单。
         → 11-21 教练点评改版 PR1：改成「发起点评 ▾」「更多操作 ▾」（两个菜单合成一个），AI 按钮去掉，见上面页头那段。
         编辑资料、添加 / 管理联系人、删除客户、新建待办都不摆在这排：资料就地改（没权限的人改不了，M-权限-10），
-        「新建沟通」在沟通记录卡头，「新建待办」在待办卡头，删除客户属权限限制不再给入口。原来名字下面单独那一排（.rec-acts）去掉
+        「新建沟通」在沟通记录卡头，「新建待办」在待办卡头，删除客户在「更多操作 ▾」客户组最后，只给系统管理员（T-1040）。原来名字下面单独那一排（.rec-acts）去掉
       */}
 
       {/*
@@ -1832,9 +1837,9 @@ export default function RecordView({
             </>)}
           {摆法.关联客户 && 关联们 && (去项目跟进 ? (
             <ProjectFold 名={客户详情左栏.关联}>
-              <LinkedCustomers customerId={customer.id} 关联们={关联们} 只读={只读} 卡 组织 />
+              <LinkedCustomers customerId={customer.id} 关联们={关联们} 只读={只读 || 视图中} 卡 组织 />
             </ProjectFold>
-          ) : <LinkedCustomers customerId={customer.id} 关联们={关联们} 只读={只读} />)}
+          ) : <LinkedCustomers customerId={customer.id} 关联们={关联们} 只读={只读 || 视图中} />)}
           {/* 企业版项目模式：客户背调挪到左栏，只摆状态标签，点开弹详情（U-客户-03；AI 改进后再挪显眼处） */}
           {去项目跟进 && 摆法.背调卡 && aiEnabled && !(企业背调 && !企业背调.开) && (
             <ProjectFold 名="客户背调">
@@ -1858,7 +1863,7 @@ export default function RecordView({
                 <DollarOutlined style={{ color: "var(--success)" }} />
                 <span className="rec-mini-n rec-mini-amt">{金额(c.amount, c.currency)}</span>
                 <span className="rec-mini-m">{fmtDate(c.signedAt)}</span>
-                {!只读 && <span className="rec-mini-acts">
+                {!只读 && !视图中 && <span className="rec-mini-acts">
                   <Button type="text" size="small" icon={<EditOutlined />} aria-label={是订单 ? "编辑这张订单" : "编辑这笔签约"} onClick={() => { setEditingContract(c); setContractOpen(true); }} />
                   <Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label={是订单 ? "删除这张订单" : "删除这笔签约"} onClick={() => void confirmDeleteContract(c)} />
                 </span>}
@@ -2163,7 +2168,7 @@ export default function RecordView({
             </div>
           )}
           {(头部框 === "关联客户" || 头部框 === "管理关联") && 关联们 && (
-            <LinkedCustomers customerId={customer.id} 关联们={关联们} 只读={只读} 起手={头部框 === "关联客户"} 组织={去项目跟进} />
+            <LinkedCustomers customerId={customer.id} 关联们={关联们} 只读={只读 || 视图中} 起手={头部框 === "关联客户"} 组织={去项目跟进} />
           )}
         </Modal>
       )}

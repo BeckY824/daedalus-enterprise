@@ -20,7 +20,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -244,6 +244,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，飞书机器人收到的消息会落进「待挑」页，等人挑客户确认；认客户直写还要看「粘贴聊天自动写跟进」。",
     影响: "飞书里给机器人发消息的人，和在待挑页处理的人（只看得到自己有权限的客户）", when: "立即，只管打开之后收到的", 默认: false, 关不问: true,
     off: "关掉以后飞书消息不再进待挑页、页面打不开；已落表的消息留着" },
+  // T-0468：库里是能力开关键 enterprise.cap.feishu-notice-card，没设 = 关；名单在 Setting enterprise.feishu-notice-card.accounts
+  { k: "feishu_notice_card", g: "link", 名: "飞书提醒带按钮", alias: "飞书 提醒 按钮 卡片 完成 顺延 跟进计划 到期 逾期 feishu-notice-card",
+    what: "开着：名单里的人收到自己的跟进计划到期、逾期的飞书提醒时，能直接点「完成」「顺延到下一工作日」「顺延到下周一」；关着：和以前一样只发文字和链接。",
+    开后果: "打开后，名单里的人的跟进计划到期 / 逾期提醒改成带按钮的卡片；名单由实施人员配，没配名单时谁都不变。飞书应用的按钮回调没配好时照旧发文字。",
+    影响: "名单里、绑了飞书的跟进计划负责人；别人和别的提醒不变", when: "立即，只管打开之后发的提醒", 默认: false, 关不问: true,
+    off: "关掉以后照旧发文字提醒；已经发出去的卡片点操作按钮会提示到系统里办" },
   // 话术库（6.3 组织内教练·话术库，12-11）：库里是能力开关键 enterprise.cap.script-library，没设 = 关
   { k: "script_library", g: "coach", 名: "话术库", alias: "话术 话术库 场景 首次联系 价格异议 催回复 复购 教练 script-library",
     what: "开着：左栏出现「话术库」，名单里的角色能看（默认总管理、销售管理、系统管理员，系统管理员在话术库页里调名单，销售要另外勾进名单），按角色增改话术；关着：入口不出现、页面和动作都不可用（404 / 拒绝），已写的话术留着。",
@@ -259,7 +265,7 @@ export const 开关表: readonly 开关定义[] = [
   // 财务管理（1212A-67A 金额第一刀）：库里是能力开关键 enterprise.cap.finance-mgmt，没设 = 关
   { k: "finance_mgmt", g: "flow", 名: "财务管理", alias: "财务 结算 结算金额 结算底价 确认 已开票金额 开票 金额 finance-mgmt",
     what: "开着：订单阶段的项目多一格由财务填的「结算金额」，财务确认后看板、数据页、渠道统计按它算；关着：一切照旧，按合同金额、预计成交金额算，已填的结算数据留着不动。",
-    开后果: `打开后立即生效，订单阶段的项目会这样变：一、项目详情「合同与财务」多一块「结算」（结算金额、币种、${结算底价名}、状态、已开票金额、开票%），只有财务名单里的人和系统管理员能填、确认，其他人只能看（${结算底价名}例外，见第四条）；二、销售填的「预计成交金额」保留，但订单阶段置灰、只能看；三、财务确认以后，看板、数据页、渠道统计、首页 AI 的金额按结算金额算，没确认的仍按合同金额；提成按确认后的结算金额固定，确认后财务不能直接改，要改请系统管理员撤销确认（这次固定的提成一起退回，重新确认后再算）；四、「${原底价名}」改叫「${结算底价名}」，由项目负责人本人填（要大于 0），订单阶段没填时财务可以补，本人填过的财务不能改；五、财务「开票」页多「已开票金额」「开票%」两列；六、设置里的「可标已开票」名单改叫「财务名单」。关掉后以上全部回到现状，已填的结算数据留着。`,
+    开后果: `打开后立即生效，订单阶段的项目会这样变：一、项目详情多一张「项目金额总览」卡，里面有「结算」（结算金额、币种、${结算底价名}、状态、已开票金额、开票%），只有财务名单里的人和系统管理员能填、确认，其他人只能看（${结算底价名}例外，见第四条）；二、销售填的「预计成交金额」保留，但订单阶段置灰、只能看；三、财务确认以后，看板、数据页、渠道统计、首页 AI 的金额按结算金额算，没确认的仍按合同金额；提成按确认后的结算金额固定，确认后财务不能直接改，要改请系统管理员撤销确认（这次固定的提成一起退回，重新确认后再算）；四、「${原底价名}」改叫「${结算底价名}」，由项目负责人本人填（要大于 0），订单阶段没填时财务可以补，本人填过的财务不能改；五、财务「开票」页多「已开票金额」「开票%」两列；六、设置里的「可标已开票」名单改叫「财务名单」。关掉后以上全部回到现状，已填的结算数据留着。`,
     影响: "全员（看）；财务名单里的人（填、确认）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后各处金额回到按合同金额、预计成交金额算；库里已填的结算金额和确认状态留着，再打开就恢复" },
   // 多合同（金额第二刀 A 单）：库里是能力开关键 enterprise.cap.multi-contract，没设 = 关；「财务管理」也开着才生效

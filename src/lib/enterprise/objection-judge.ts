@@ -18,7 +18,7 @@
 import { 过了早间提醒时刻 } from "./morning-notice-time";
 import { 刷新公司自定日 } from "./cn-workday";
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingWallIso } from "@/lib/business-clock";
@@ -323,7 +323,7 @@ export async function 钟上特殊裁定月通知(现在: Date = new Date()): Pr
   if (!企业版()) return 0;
   const 墙 = beijingWallIso(现在);
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
-  if (!过了早间提醒时刻(现在)) return 0; // 每天都卡 08:30（1 日、错过后 2 日起补发都一样，不落夜间免打扰）
+  if (!过了早间提醒时刻(现在)) { 记夜扫没跑("特殊裁定月通知"); return 0; } // 每天都卡 08:30（1 日、错过后 2 日起补发都一样，不落夜间免打扰）
   const 本月 = 墙.slice(0, 7);
   if ((await getSetting<string>(特殊裁定月通知水位键)) === 本月) return 0;
   const [y, mo] = 本月.split("-").map(Number);

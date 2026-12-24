@@ -14,6 +14,7 @@ import type { 回收次数 } from "@/lib/enterprise/recycle-cap";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
+import { 真回车 } from "@/lib/enter-key";
 
 const 参与选项: 参与状态[] = ["允许", "暂停", "禁止"];
 /** 和 assign-eta.ts 估算说明 同一句（那边连着库，这里不 import 值） */
@@ -226,7 +227,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
                           title={不限额 ? "现在不设配额，配额不起作用" : undefined}
                           value={r.userId in 草稿 ? 草稿[r.userId] : r.设的配额}
                           onChange={(v) => set草稿((d) => ({ ...d, [r.userId]: typeof v === "number" ? v : null }))}
-                          onBlur={() => 存配额(r)} onPressEnter={() => 存配额(r)} />
+                          onBlur={() => 存配额(r)} onPressEnter={(e) => 真回车(e) && 存配额(r)} />
                       ) : (
                         <span className={不限额 ? "muted" : undefined}>{r.设的配额 ?? 空值符}</span>
                       )}

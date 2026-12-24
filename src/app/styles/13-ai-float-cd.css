@@ -598,6 +598,11 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 @media (max-width: 767px) {
   .pd-fill-pop.ant-popover { left: 8px !important; right: auto !important; }
   .pd-fill-pop-body { width: calc(100vw - 16px - 2 * var(--s3)); }
+  /* 软键盘弹出（--kb-lift，lib/useKeyboardLift.ts）：框贴到屏幕顶、高度让出键盘，「保存并推进」那排留在键盘上面。
+     外框的位置是浮层库写在行内的，不去盖它，改钉里面那张卡（行内没写位置）；外框的 filter 会让 fixed 变成按外框定位，所以关掉，阴影挪到卡上 */
+  :root[style*="--kb-lift"] .pd-fill-pop.ant-popover { filter: none; }
+  :root[style*="--kb-lift"] .pd-fill-pop.ant-popover .ant-popover-container { position: fixed; top: 8px; left: 8px; box-shadow: var(--shadow-pop); }
+  :root[style*="--kb-lift"] .pd-fill-pop-body { max-height: calc(100dvh - var(--kb-lift) - 56px); }
 }
 /* 项目详情 · 删沟通（dt.talkdel）：确认条长在这一条下面，写清进回收站、谁能恢复；删成了这一条原地收起 */
 .pd-del-band { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); padding: var(--s2) var(--s3);

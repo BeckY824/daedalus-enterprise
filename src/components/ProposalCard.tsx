@@ -73,7 +73,7 @@ import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } f
 import ReplyWindowInput from "@/components/ReplyWindowInput";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 给人看的错 } from "@/lib/action-error";
-import { useFormDraft } from "@/components/FormDraft";
+import { useFormDraft } from "@/components/FormDraft"; import { 真回车 } from "@/lib/enter-key";
 
 // 项目类卡的格子（11-01 速度闸门）：AI 面板每一页都在，这块只有项目卡用到，出卡时才去拿，不进每页首屏
 const ProjectProposalFields = dynamic(() => import("@/components/ProjectProposalFields").catch(() => ({ default: () => null })), { ssr: false });
@@ -711,7 +711,7 @@ export default function ProposalCard({
          改完最后一个字段还要伸手去点按钮，是这张卡最烦的一下 */
       onKeyDown={(e) => {
         // 在合并清单里：⌘↵ 冒泡给清单，确认的是勾上的那几张
-        if (!批 && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        if (!批 && (e.metaKey || e.ctrlKey) && 真回车(e)) {
           e.preventDefault();
           confirm();
         }

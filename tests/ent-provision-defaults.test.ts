@@ -35,7 +35,7 @@ const 清单 = (...值: string[]) => {
   return f;
 };
 const 开关 = async (k: string) => (await prisma.setting.findUnique({ where: { key: `enterprise.cap.${k}` } }))?.value;
-const 账号变量 = ["ENT_TENCENT_ASR_SECRET_ID", "ENT_TENCENT_ASR_SECRET_KEY", "ENT_TENCENT_ASR_SECRET_ID_ENC", "ENT_TENCENT_ASR_SECRET_KEY_ENC", "ENT_DINGTALK_APP_KEY", "ENT_DINGTALK_APP_SECRET", "ENT_FEISHU_APP_ID", "ENT_FEISHU_APP_SECRET", "ENT_FEISHU_BOT_APP_ID", "ENT_FEISHU_BOT_APP_SECRET", "ENT_FEISHU_BOT_ENCRYPT_KEY", "ENT_FEISHU_BOT_VERIFICATION_TOKEN", "ENT_ASR_FAKE"];
+const 账号变量 = ["ENT_TENCENT_ASR_SECRET_ID", "ENT_TENCENT_ASR_SECRET_KEY", "ENT_TENCENT_ASR_SECRET_ID_ENC", "ENT_TENCENT_ASR_SECRET_KEY_ENC", "ENT_DINGTALK_APP_KEY", "ENT_DINGTALK_APP_SECRET", "ENT_FEISHU_APP_ID", "ENT_FEISHU_APP_SECRET", "ENT_FEISHU_APP_ENCRYPT_KEY", "ENT_FEISHU_APP_VERIFICATION_TOKEN", "ENT_FEISHU_BOT_APP_ID", "ENT_FEISHU_BOT_APP_SECRET", "ENT_FEISHU_BOT_ENCRYPT_KEY", "ENT_FEISHU_BOT_VERIFICATION_TOKEN", "ENT_ASR_FAKE"];
 
 beforeAll(() => {
   const sql = execFileSync(path.join(根, "node_modules/.bin/prisma"), ["migrate", "diff", "--from-empty", "--to-schema-datamodel", "prisma/schema.prisma", "--script"], { cwd: 根, encoding: "utf8", env: { ...process.env, CHECKPOINT_DISABLE: "1" }, stdio: ["ignore", "pipe", "ignore"] });

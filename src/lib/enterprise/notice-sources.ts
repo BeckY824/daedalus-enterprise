@@ -29,6 +29,7 @@ import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-m
 import { 草稿保留天 } from "./coach-rec";
 import { businessDayjs } from "@/lib/business-clock";
 import { 离职交接链接 } from "./offboard-notice-link";
+import { 名单, 公海分给你文案, 公海分给你键头 } from "./notice-pool-assign";
 
 type 人 = { id: string; name: string };
 const 带池 = { ...显名列, pool: { select: { customerId: true } } };
@@ -45,7 +46,6 @@ async function 稳(名: string, 做: () => Promise<unknown>): Promise<void> {
   }
 }
 
-const 名单 = (名们: string[], 最多 = 10) => (名们.length > 最多 ? `${名们.slice(0, 最多).join("、")} 等 ${名们.length} 条` : 名们.join("、"));
 const 分钟 = () => Math.floor(Date.now() / 60_000);
 
 /* ───────────────────────── 分配线索 ───────────────────────── */
@@ -259,17 +259,11 @@ export async function 公海分配通知(谁点的: 人, toUserId: string, 对�
       : prisma.project.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } })));
     const 名 = new Map(行们.map((x) => [x.id, x.name]));
     const 名们 = ids.map((id) => 名.get(id) ?? `（一个${对象}）`);
-    const n = ids.length;
-    const 页 = 对象 === "客户" ? "/customers" : "/projects";
-    const 跟来话 = (连客户 ? (n === 1 && 连客户 === 1 ? "客户也一起给你了。" : `${连客户} 位客户也一起给你了。`) : "")
-      + (跟来 ? `名下 ${跟来} 个公海里的项目也一起给你了。` : "");
     await 记或发([toUserId], 公海分给你种, 名们.join("、"), {
       kind: "分配",
-      title: n === 1 ? `${谁点的.name} 把公海里的${对象}分给你：${名们[0]}` : `${谁点的.name} 把公海里 ${n} 个${对象}分给你`,
-      body: n === 1 ? 跟来话 : `${名单(名们)}${跟来话 ? `。${跟来话}` : ""}`,
-      link: n === 1 ? `${页}/${ids[0]}` : 页,
-      key: `pool-assign:${对象 === "客户" ? "customer" : "project"}:${[...ids].sort().join(",").slice(0, 400)}:${toUserId}:${分钟()}`,
-    }, n);
+      ...公海分给你文案(谁点的.name, 对象, ids, 名们, 跟来, 连客户),
+      key: `${公海分给你键头(对象, ids, toUserId)}${分钟()}`,
+    }, ids.length);
   });
 }
 

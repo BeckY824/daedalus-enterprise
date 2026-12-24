@@ -396,8 +396,8 @@ function main() {
     process.exit(2);
   }
   const 改 = [
-    ...git(["diff", "--no-renames", "--name-only", base], root).split("\n"),
-    ...git(["ls-files", "--others", "--exclude-standard"], root).split("\n"),
+    ...git(["diff", "--no-renames", "--name-only", "-z", base], root).split("\0"),
+    ...git(["ls-files", "-z", "--others", "--exclude-standard"], root).split("\0"),
   ];
   差异.push(...外部改动(改, [orig, ...新, ...豁免]));
   // --new 不能当豁免口子：基线里已存在的文件不算「新文件」

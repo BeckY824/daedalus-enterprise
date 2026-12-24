@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Card, Input, Space, Tag, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 字典项, 结果 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
+import { 真回车 } from "@/lib/enter-key";
 
 /** 一张字典卡：列出每一项，能改的人（看卡片右上角）改名、停用 / 启用、加新的；只停用不删，用过的照样认 */
 export default function DictCard({
@@ -31,8 +32,19 @@ export default function DictCard({
       set行忙((m) => { const n = new Set(m); n.delete(键); return n; });
     }
   };
-  const 加上 = async () => 新的.trim() && !忙("加") && (await 跑("加", () => 加(新的), "已加上")) && set新的("");
-  const 改名 = async () => 改名中 && !忙(改名中.id) && (await 跑(改名中.id, () => 改(改名中.id, { name: 改名中.name }), "已改名")) && set改名中(null);
+  /** 回车连按两下时 忙 还是旧的，用 ref 按行拦（T-1001） */
+  const 存着 = useRef(new Set<string>());
+  const 只一次 = async (键: string, f: () => 结果, 成了: string) => {
+    if (忙(键) || 存着.current.has(键)) return false;
+    存着.current.add(键);
+    try {
+      return await 跑(键, f, 成了);
+    } finally {
+      存着.current.delete(键);
+    }
+  };
+  const 加上 = async () => 新的.trim() && (await 只一次("加", () => 加(新的), "已加上")) && set新的("");
+  const 改名 = async () => 改名中 && (await 只一次(改名中.id, () => 改(改名中.id, { name: 改名中.name }), "已改名")) && set改名中(null);
 
   return (
     <Card title={title} extra={挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}>
@@ -48,7 +60,7 @@ export default function DictCard({
                 aria-label={`「${r.name}」的新名字`}
                 value={改名中.name}
                 onChange={(e) => set改名中({ id: r.id, name: e.target.value })}
-                onPressEnter={() => void 改名()}
+                onPressEnter={(e) => 真回车(e) && void 改名()}
               />
               <WhyOff why={!改名中.name.trim() && "名字不能空着"}><Button data-set-id="project.act.projectsettingstab2" type="primary" disabled={忙(r.id) || !改名中.name.trim()} onClick={() => void 改名()}>保存</Button></WhyOff>
               <Button data-set-id="project.act.projectsettingstab3" onClick={() => set改名中(null)}>取消</Button>
@@ -78,7 +90,7 @@ export default function DictCard({
       ))}
       {!挡 && !锁死 && (
         <div className="set-dict-add">
-          <Input data-set-id="project.dict_new" placeholder={新的提示} aria-label={`新${叫法}名`} maxLength={20} value={新的} onChange={(e) => set新的(e.target.value)} onPressEnter={() => void 加上()} />
+          <Input data-set-id="project.dict_new" placeholder={新的提示} aria-label={`新${叫法}名`} maxLength={20} value={新的} onChange={(e) => set新的(e.target.value)} onPressEnter={(e) => 真回车(e) && void 加上()} />
           <WhyOff why={!新的.trim() && `先写新${叫法}名`}><Button data-set-id="project.act.projectsettingstab6" disabled={忙("加") || !新的.trim()} onClick={() => void 加上()}>加上</Button></WhyOff>
         </div>
       )}

@@ -3,13 +3,14 @@
  *
  * - 设置存 Setting「aiBalanceLow」：提醒线（积分，null = 关）和上次查的情况放同一行，改提醒线和钟上写结果靠比对旧值，谁也不盖谁
  * - 挂每分钟的钟（lib/project/nightly.ts），满 查间隔 才查；先占住这一次再发请求，多进程同时到点也只一个查
- * - 只认 b.ai 的 GET /v1/balance（docs.b.ai 的 Balance API 页）：个人 Key 看 personal_balance，团队 Key 只有团队管理员的带 team_balance
+ * - 只认 可查主机 里的 GET /v1/balance（docs.b.ai 的 Balance API 页；api.bairouter.io 是同一账户的另一个域名，T-1036）：个人 Key 看 personal_balance，团队 Key 只有团队管理员的带 team_balance
+ * - 域名不认识：不发请求（不把密钥给别家），每 查间隔 记一次出错，不悄悄不响
  * - 查不到、格式不对、没权限都是「不知道」：不当 0、不提醒、不清「已经低了」的记号；一次没查到就在设置项下写明，查到了就清
  * - 低于提醒线发一条，回到线上（含正好等于）才清，再低再发。通知键和「已断供」的分开
  * - 日志只记状态码，不记余额和密钥
  */
 import { randomUUID } from "node:crypto";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { getLlmConfig } from "@/lib/llm-config";
 import { recordAudit } from "@/lib/audit";
@@ -37,21 +38,25 @@ export function 规整提醒线(v: unknown): number | null | "非法" {
   return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : "非法";
 }
 
-/** b.ai 的查余额地址；别家返回 null */
+/** 查得到余额的主机名，一字不差才算；密钥只发给它们 */
+const 可查主机 = new Set(["b.ai", "api.b.ai", "api.bairouter.io"]);
+
+/** 查余额地址；不认识的域名返回 null */
 export function 查余额地址(baseUrl: string): string | null {
   try {
     const u = new URL(baseUrl);
-    return u.protocol === "https:" && /(^|\.)b\.ai$/.test(u.hostname) ? `${u.origin}/v1/balance` : null;
+    return u.protocol === "https:" && 可查主机.has(u.hostname) ? `${u.origin}/v1/balance` : null;
   } catch {
     return null;
   }
 }
 
-/** 从回包里取余额；认不出 = null（不知道） */
+/** 从回包里取余额（积分，不换算）；没写 Key 种类的按个人的取；认不出 = null（不知道） */
 export function 取余额(j: unknown): number | null {
   const r = j as { success?: unknown; data?: { api_key_type?: unknown; personal_balance?: unknown; team?: { team_balance?: unknown } | null } | null } | null;
-  if (r?.success !== true || !r.data) return null;
-  const n = r.data.api_key_type === "personal" ? r.data.personal_balance : r.data.api_key_type === "team" ? r.data.team?.team_balance : null;
+  if (!r?.data || (r.success ?? true) !== true) return null;
+  const 种 = r.data.api_key_type ?? "personal";
+  const n = 种 === "personal" ? r.data.personal_balance : 种 === "team" ? r.data.team?.team_balance : null;
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
 
@@ -74,13 +79,13 @@ async function 比对写(旧值: string, 新: 存档): Promise<string | null> {
 }
 
 /** 查一遍（到点才查；钟只在企业版起，nightly.ts 启动夜扫）。返回做了什么，给测试看 */
-export async function 查余额提醒(now: number): Promise<"没开" | "没到点" | "查不了" | "不知道" | "够" | "低"> {
+export async function 查余额提醒(now: number): Promise<"没开" | "没到点" | "没配 AI" | "域名不认识" | "不知道" | "够" | "低"> {
   const 行 = await prisma.setting.findUnique({ where: { key: 余额提醒键 } });
   const 旧 = 认存档(行?.value);
   if (!行 || 旧.线 === null) return "没开";
   const c = await getLlmConfig();
-  const 地址 = c && 查余额地址(c.baseUrl);
-  if (!c || !地址) return "查不了";
+  if (!c) return "没配 AI";
+  const 地址 = 查余额地址(c.baseUrl);
   const 户 = 断供键(c);
   // 换了账户：上个账户的「低了」「查不到」都不作数，马上查
   const 底: 存档 = 旧.户 === 户 ? 旧 : { 线: 旧.线, 户 };
@@ -88,6 +93,10 @@ export async function 查余额提醒(now: number): Promise<"没开" | "没到�
   const 占: 存档 = { ...底, 上次查: now };
   const 占值 = await 比对写(行.value, 占);
   if (!占值) return "没到点";
+  if (!地址) {
+    console.warn("[AI 余额] 没查到余额：AI 地址的域名不认识，没发请求，余额低了提醒不了");
+    return "域名不认识";
+  }
   const 余额 = await 查余额(地址, c.apiKey);
   if (余额 === null) {
     await 比对写(占值, { ...占, 失败起: 占.失败起 ?? now });
@@ -113,12 +122,15 @@ export async function 查余额提醒(now: number): Promise<"没开" | "没到�
 let 在查 = false;
 /** 钟上调：不用等它，从不抛；上一次还没查完不叠 */
 export async function 钟上余额提醒(now = Date.now()): Promise<void> {
-  if (在查) return;
+  if (在查) return 记夜扫没跑("AI 余额提醒");
   在查 = true;
   try {
-    await 查余额提醒(now);
+    const 果 = await 查余额提醒(now);
+    if (果 === "不知道") 记夜扫结果("AI 余额提醒", { e: new Error("没查到余额") }, 0); // 每 30 分钟才查一次，连着 3 次查不到才告警
+    else if (果 === "域名不认识") 记夜扫结果("AI 余额提醒", { e: Object.assign(new Error("域名不认识，没查余额"), { name: "AiBalanceHostUnknown" }) }, 0); // 记录里只留错误名，靠它认是哪种没查到
+    else if (果 !== "够" && 果 !== "低") 记夜扫没跑("AI 余额提醒"); // 没开 / 没到点 / 没配 AI
   } catch (e) {
-    console.warn("[AI 余额] 余额提醒出错，下一分钟再试：", e instanceof Error ? e.name : "未知");
+    console.warn("[AI 余额] 余额提醒出错，下一分钟再试：", e instanceof Error ? e.name : "未知"); 记夜扫结果("AI 余额提醒", { e }, 0);
   } finally {
     在查 = false;
   }

@@ -1,4 +1,5 @@
 "use client";
+import { 真回车 } from "@/lib/enter-key";
 import { dayjs } from "@/lib/utils";
 import Shortcut from "./Shortcut";
 
@@ -280,7 +281,7 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
           aria-label={`搜索${b.customer}`}
           onKeyDown={(e) => {
             // 回车：搜出来的第一位直接进（11-03 C1-2）；名单里一位都没有的，去全量表格里搜（lib/cmdk.ts）
-            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            if (!真回车(e)) return;
             const 去 = 名单回车去处(q, 页签里, rows.length, "/customers");
             if (!去) return;
             e.preventDefault();

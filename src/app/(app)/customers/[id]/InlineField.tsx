@@ -18,6 +18,7 @@ import { 释义下拉 } from "@/components/DictNote";
 import { 不填项, 去不填 } from "@/lib/enterprise/dict-kinds";
 import { useFormDraft } from "@/components/FormDraft";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 真回车 } from "@/lib/enter-key";
 
 type Option = { value: string; label: string };
 
@@ -264,7 +265,7 @@ export default function InlineField({
           }}
           onBlur={() => setTimeout(() => void commit(最新.current), 0)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") setTimeout(() => void commit(最新.current), 0);
+            if (真回车(e)) setTimeout(() => void commit(最新.current), 0);
             if (e.key === "Escape") 放弃();
           }}
         />
@@ -292,7 +293,7 @@ export default function InlineField({
             onBlur={() => void commit(draft)}
             onKeyDown={(e) => {
               if (e.key === "Escape") 放弃();
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+              if (真回车(e) && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault();
                 void commit(draft);
               }
@@ -307,7 +308,7 @@ export default function InlineField({
           value={draft ?? ""}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => void commit(draft)}
-          onPressEnter={() => void commit(draft)}
+          onPressEnter={(e) => 真回车(e) && void commit(draft)}
           onKeyDown={(e) => {
             if (e.key === "Escape") 放弃();
           }}

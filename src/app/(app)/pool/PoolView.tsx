@@ -475,7 +475,10 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     // 混着标了无效的：服务端算好的「这几个是无效客户，没领 / 没分：名字…」原样接在后面（和客户列表页同一句）
     const 文案 = 并入无效说明(主文案, 客户res?.ok ? 客户res.无效说明 : undefined);
     // 撤销（顶部撤销条调）：没撤成的原因写在撤销条上（UndoBar「撤销不了：原因」），不另弹提示
-    const 撤销 = async (): Promise<做的结果> => {
+    // 中途出错的（没撤完，T-0993）：再点一次只交剩下的客户、项目
+    const 撤这些 = async (客户原: NonNullable<Extract<typeof 客户res, { ok: true }>["原负责人"]>, 项目到: string[], 整包: 整包撤销 | undefined, 客户到: number, 再 = false): Promise<做的结果> => {
+      let 客户剩: string[] = [];
+      let 项目剩: { 项目: string[]; 客户: string[] } = { 项目: [], 客户: [] };
       let 撤了 = 0;
       // 客户、项目两部分各说各的（复审 11-26 S2）：一边撤成、另一边 ok:false 时，不让后者盖掉整条成「撤销不了」
       let 客户撤了 = 0;
@@ -487,7 +490,8 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       let 随客户没撤 = 0; // 客户移交没了结、跟着没撤的项目：服务端已在 提示 里说了，下面不再算进「有人动过」（T-0931）
       let 有没撤成 = false;
       if (客户res?.ok && 客户到) {
-        const r = await 撤销公海(动作, 客户res.原负责人 ?? [], 客户res.带过来, 客户res.给谁?.id, 客户res.公海项目);
+        const r = await 撤销公海(动作, 客户原, 客户res.带过来, 客户res.给谁?.id, 客户res.公海项目);
+        客户剩 = r.没撤完 ?? [];
         // 并发里先撤回去的（已撤回）也已经回了公海：算撤了，撤销条上说一句，不报错（11-26 审查）。
         // 撤成、已撤回、没撤成（负责人被改过 / 培育项目动过）混着时，服务端拼好了整句（「已撤销 N 位；…」），原样交给撤销条
         if (r.ok) {
@@ -496,8 +500,9 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
           if (r.有没撤成) 有没撤成 = true;
         } else 客户错 = r.error;
       }
-      if (项目到.length) {
+      if (项目到.length || (再 && 整包?.原.length)) {
         const r = await 撤销公海项目(动作, 项目到, 给谁?.id, 整包);
+        if (r.没撤完) 项目剩 = r.没撤完;
         // 只勾项目行的分配走整包：客户那一半的话（已撤回 / 没撤成）在 提示 里带回来（S1）
         // 另一个标签页先撤回了的（已撤回）也算撤了，服务端在 提示 里说「刚才已经撤回公海了」，不按「有人动过」算（小修 1126-g 第 4 条）
         if (r.ok) {
@@ -509,10 +514,13 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       }
       撤了 = 客户撤了 + 项目撤了;
       router.refresh();
+      const 再撤 = 客户剩.length || 项目剩.项目.length || 项目剩.客户.length
+        ? { 再撤: () => 撤这些(客户原.filter((x) => 客户剩.includes(x.id)), 项目剩.项目, 整包 && { ...整包, 原: 整包.原.filter((x) => 项目剩.客户.includes(x.id)) }, 客户剩.length, true) }
+        : {};
       // 回了 ok、但比到手的少、服务端又没带话的（项目逐个撤，撤不动的只少算、不说）：撤销条上按客户 / 项目各说一句，
       // 不再在表格上方另冒一条「已撤销 N 个，其余已经有人动过了」（位、个混着数，跟撤销条那句重复）
       const 客户没撤 = 客户res?.ok && 客户到 && !客户错 && !客户话 ? Math.max(0, 客户到 - 客户撤了) : 0;
-      const 项目没撤 = 项目到.length && !项目错 ? Math.max(0, 项目到.length - 项目撤了 - 随客户没撤) : 0;
+      const 项目没撤 = 项目到.length && !项目错 ? Math.max(0, 项目到.length - 项目撤了 - 随客户没撤 - 项目剩.项目.length) : 0;
       const 错们 = [
         客户错 && `客户没撤销：${客户错}`,
         项目错 && `项目没撤销：${项目错}`,
@@ -521,7 +529,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       ].filter((x): x is string => !!x);
       // 一个都没撤成：只有一边出错照旧说那一句，两边都出错各说各的。
       // 只勾项目行的整包撤销：项目 0 个撤成、客户那一半撤成了，服务端把客户那句放在 项目话 里带回来，算撤成一部分（小修 1126-g 第 1 条）
-      if (!撤了 && !项目话) return { ok: false, error: 错们.length > 1 ? 错们.join("；") : (客户错 ?? 项目错 ?? 错们[0] ?? "已经有人动过了") };
+      if (!撤了 && !项目话) return { ok: false, error: 错们.length > 1 ? 错们.join("；") : (客户错 ?? 项目错 ?? 错们[0] ?? "已经有人动过了"), ...再撤 };
       if (错们.length) 有没撤成 = true;
       // 一句话：撤成的那部分在前（客户那句只数客户，一起撤回的项目接在后面，不然像是只撤了那几位），没撤成的那部分接在后面。
       // 客户那句以「已撤销 N 位」开头、后面还有话（没撤成的原因、已撤回）时，「另撤销 N 个项目」插在开头那段后面、原因前面（复审 S-f）。
@@ -536,8 +544,9 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       const 话们 = 段.filter((x): x is string => !!x);
       // 只撤成了、没别的话说：照旧「已撤销」（客户那边没提示、项目这边没出错时不拼「另撤销 N 个项目」）
       const 提示 = 客户话 || 项目话 || 错们.length ? 话们.join("；") : undefined;
-      return { ok: true, 提示, ...(有没撤成 ? { 有没撤成: true } : {}) };
+      return { ok: true, 提示, ...(有没撤成 ? { 有没撤成: true } : {}), ...再撤 };
     };
+    const 撤销 = () => 撤这些(客户res?.ok ? (客户res.原负责人 ?? []) : [], 项目到, 整包, 客户到);
     // 真到手 / 分出去的那几行（客户池并成一行的：名下有一个项目到了就算），滑出、撤销后滑回用
     const 到客户 = new Set(客户res?.ok ? (客户res.原负责人 ?? []).map((x) => x.id) : []);
     const 到项目 = new Set(项目到);
@@ -557,17 +566,20 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       话: r.文案,
       ...(r.限时 ? { 折行: true } : {}),
       // 撤成了：那几行滑回原位、淡亮一下（撤销条自己写「已撤销」，不另弹提示）
-      撤销: async () => {
-        const x = await r.撤销();
+      撤销: 滑回(r.撤销),
+    });
+    function 滑回(撤: () => 做的结果 | Promise<做的结果>): () => Promise<做的结果> {
+      return async () => {
+        const x = await 撤();
         if (!x || x.ok) {
           set走的({});
           set回来的(r.到行);
           if (回来计时.current) clearTimeout(回来计时.current);
           回来计时.current = setTimeout(() => set回来的([]), 2400);
         }
-        return x;
-      },
-    });
+        return x?.再撤 ? { ...x, 再撤: 滑回(x.再撤) } : x;
+      };
+    }
   }
 
   /**
@@ -661,7 +673,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     const res = await 恢复有效客户([r.customerId]);
     if (!res.ok) return res;
     if (!res.updated) return { ok: false, error: "已经恢复过了" };
-    showUndo({
+    if (res.能撤) showUndo({
       话: `已恢复「${行名(r)}」，现在能领了`,
       撤销: async () => {
         const x = await 标无效客户([r.customerId]);
@@ -669,7 +681,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         if (x.ok && !x.updated) return { ok: false, error: "已经有人动过了" };
         return x;
       },
-    });
+    }); else set结果({ 文案: `已恢复「${行名(r)}」，现在能领了`, 没领到: [] }); // 能恢复、不能标无效的人撤不了，不摆撤销（T-0991）
     router.refresh();
   }
 

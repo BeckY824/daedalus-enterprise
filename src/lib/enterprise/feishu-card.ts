@@ -49,11 +49,11 @@ export function 项目钮字(p: { id: string; 名: string; 辅: string; 建?: nu
   const 名 = [...p.名].length > 留 ? `${[...p.名].slice(0, 留 - 1).join("")}…` : p.名;
   return `${名}${尾}`;
 }
-const 纯 = (content: string) => ({ tag: "plain_text", content });
+export const 纯 = (content: string) => ({ tag: "plain_text", content });
 /** 说明小字：内容含不可信文字（客户名、文件名）的也走 plain_text，不会被当 markdown / @ 解析 */
-const 说明 = (content: string) => ({ tag: "div", text: { tag: "plain_text", text_size: "notation", content } });
+export const 说明 = (content: string) => ({ tag: "div", text: { tag: "plain_text", text_size: "notation", content } });
 /** 不可信内容（客户名、AI 要点、文件名、识出的字）一律 plain_text，不进 markdown：<at id=all> / 链接 / 加粗都不会生效 */
-const 文本 = (content: string) => ({ tag: "div", text: { tag: "plain_text", content } });
+export const 文本 = (content: string) => ({ tag: "div", text: { tag: "plain_text", content } });
 const 回调 = (value: Record<string, unknown>) => [{ type: "callback", value }];
 
 /** 勾选项的键：text / img-序号 / video-序号 / file-序号（序号 = 暂存清单里的序号） */
@@ -120,8 +120,8 @@ function 控长(造: (要点上限: number) => 卡片): 卡片 {
   return 卡;
 }
 
-const 头 = (template: string, title: string) => ({ template, title: 纯(title) });
-const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", config: { update_multi: true }, header, body: { elements } });
+export const 头 = (template: string, title: string) => ({ template, title: 纯(title) });
+export const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", config: { update_multi: true }, header, body: { elements } });
 
 export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 未计入话?: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[]; /** 挂附件那一步整个抛错：有几个附件没挂上 */ 没挂数?: number; /** 聊天原文.txt 已存附件 */ 原文已存?: boolean; /** 正文是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean }): 卡片 {
   return 控长((上限) => 造已写入(x, 上限));

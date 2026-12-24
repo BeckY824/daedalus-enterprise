@@ -5,6 +5,7 @@ import { App, Button, Dropdown, Input, Modal, Tooltip } from "antd";
 import { MoreOutlined, StarOutlined } from "@ant-design/icons";
 import { useQuickChips } from "@/lib/user-pref-client";
 import { 能用的, 看胶囊, 跳过话, 胶囊最多, 胶囊名最长, 胶囊键名, type 筛组, type 胶囊, type 胶囊页, type 认表 } from "@/lib/quick-chips";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 常用筛选（T-0860）两块，读的是同一份账号偏好，存完那一行自己出来：
@@ -43,7 +44,7 @@ function useNameModal() {
   const 元素 = (
     <Modal open={!!框} title={框?.题} okText="保存" cancelText="取消" width={360} confirmLoading={忙} onOk={() => void 定()} onCancel={() => set框(null)} destroyOnHidden>
       <Input autoFocus value={名} maxLength={胶囊名最长} showCount placeholder="起个名字，如「重点客户」" aria-label="常用筛选的名字" status={错 ? "error" : undefined}
-        onChange={(e) => { set名(e.target.value); set错(""); }} onPressEnter={(e) => { if (!e.nativeEvent.isComposing) void 定(); }} />
+        onChange={(e) => { set名(e.target.value); set错(""); }} onPressEnter={(e) => { if (真回车(e)) void 定(); }} />
       {错 && <div className="qc-err" role="alert">{错}</div>}
       {框?.注 && <div className="qc-note">{框.注}</div>}
     </Modal>

@@ -11,7 +11,7 @@
  * 开关（组织规则「共享确认」）只管新建：关着也让已有的待确认项走完。时间一律从参数进来，不读真实今天。
  */
 import { 带出下一步 } from "./follow-next-step";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑, 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { recordAudit } from "@/lib/audit";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 系统 } from "@/lib/project/timeout";
@@ -262,9 +262,9 @@ export type 钟明细 = { 提醒: number; 作废: number; 夜里留到早上: nu
  * 周末、节假日不停表；开关关着也走完已有的。自己不抛，现在从参数进来（测试注入固定时钟）
  */
 export async function 钟上共享确认(现在: Date = new Date()): Promise<钟明细> {
-  const 明细: 钟明细 = { 提醒: 0, 作废: 0, 夜里留到早上: 0 };
+  const 明细: 钟明细 = { 提醒: 0, 作废: 0, 夜里留到早上: 0 }; let 错: { e: unknown } | null = null, 成 = 0;
   try {
-    if (await 视图中跳过()) return 明细;
+    if (await 视图中跳过()) { 记夜扫没跑("共享确认"); return 明细; }
     await 刷新公司自定日();
     const 行们 = await 看待确认(() => prisma.entShareConfirm.findMany({
       where: { state: "待确认" },
@@ -285,7 +285,7 @@ export async function 钟上共享确认(现在: Date = new Date()): Promise<钟
           if (占.count !== 1) continue;
           明细.作废++;
           await 作废收尾(行, 不, 不 ? [] : 确认们, 夜里);
-          continue;
+          成++; continue;
         }
         if (!该提醒(行.createdAt, 行.remindedAt, 现在)) continue;
         if (夜里) { 明细.夜里留到早上++; continue; }
@@ -297,13 +297,14 @@ export async function 钟上共享确认(现在: Date = new Date()): Promise<钟
           kind: 共享确认通知种类, title: `项目「${行.project.name}」等客户负责人确认已满 90 分钟`,
           body: `还没处理。${剩余话(行.createdAt, 现在)}（满 24 小时自动作废）；请客户负责人在首页待办或项目页点同意 / 拒绝。`,
           link: 链接(行.projectId), key: `share-confirm:remind:${行.projectId}`,
-        });
+        }); 成++;
       } catch (e) {
-        console.error("[共享确认] 一条没处理成，下一遍再试", e);
+        console.error("[共享确认] 一条没处理成，下一遍再试", e); 错 ??= { e };
       }
     }
+    if (错 && !成) 记夜扫结果("共享确认", 错, 0); else if (明细.夜里留到早上 && !成) 记夜扫没跑("共享确认"); // 该办的一条都没办成才算这一遍出错；夜里留着没发的不算跑成
   } catch (e) {
-    console.error("[共享确认] 这一遍没扫成，下一遍再试", e);
+    console.error("[共享确认] 这一遍没扫成，下一遍再试", e); 记夜扫结果("共享确认", { e }, 0); // 这里吞了错，外层看到的是成功，自己记一条
   }
   return 明细;
 }

@@ -18,7 +18,7 @@
  *   - 第 2 次被三态自动收回起，「已回公海」抄原负责人的直属上级（原负责人停用了按他停用前填的上级，M-公海-28）
  */
 import { 刷新公司自定日 } from "./cn-workday";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -142,9 +142,9 @@ export type 三态提醒明细 = { 客户: number; 人: number };
  */
 export async function 钟上三态提醒(现在: Date = new Date()): Promise<三态提醒明细 | null> {
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
-  if (!过了三态提醒时刻(现在)) return null;
+  if (!过了三态提醒时刻(现在)) { 记夜扫没跑("三态提醒"); return null; }
   const 规则 = await 生效组织规则();
-  if (!(await 三态开着(规则))) return null;
+  if (!(await 三态开着(规则))) { 记夜扫没跑("三态提醒"); return null; }
   const 今天 = beijingDay(现在);
   if ((await getSetting<string>(三态提醒水位键)) === 今天) return null;
   // 今天 00:05 那遍没跑过（停机补跑）：先补跑一遍状态。补跑用现在的规则——停机期间没有更早的、当晚生效的规则可用
@@ -171,8 +171,8 @@ export const 交接兜底水位键 = "entHandoverStuckDay";
  */
 export async function 钟上交接挂起兜底(现在: Date = new Date()): Promise<number | null> {
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
-  if (!过了三态提醒时刻(现在)) return null;
-  if (!企业版() || (await getBusiness()).projectMode !== true) return null;
+  if (!过了三态提醒时刻(现在)) { 记夜扫没跑("交接兜底"); return null; }
+  if (!企业版() || (await getBusiness()).projectMode !== true) { 记夜扫没跑("交接兜底"); return null; }
   const 今天 = beijingDay(现在);
   if ((await getSetting<string>(交接兜底水位键)) === 今天) return null;
   const n = await 看全部(async () => 交接挂起兜底(await 读组织(), 今天));

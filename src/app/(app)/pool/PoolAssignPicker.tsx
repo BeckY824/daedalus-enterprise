@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Input, Modal } from "antd";
 import { CheckOutlined, SearchOutlined } from "@ant-design/icons";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
+import { 真回车 } from "@/lib/enter-key";
 
 const 最近键 = "pool-assign-recent";
 const 最近几位 = 4;
@@ -181,7 +182,7 @@ export default function PoolAssignPicker({
           if (e.key === "ArrowDown" || e.key === "ArrowUp") {
             e.preventDefault();
             挪(e.key === "ArrowDown" ? 1 : -1);
-          } else if (e.key === "Enter") {
+          } else if (真回车(e)) {
             e.preventDefault();
             void 交(选中);
           }

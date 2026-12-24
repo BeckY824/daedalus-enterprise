@@ -7,9 +7,11 @@ import { useRef } from "react";
 import { Input } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
 import { hasVisibleText } from "@/lib/form-validation";
+import { 真回车 } from "@/lib/enter-key";
 
 export type 原因设定 = {
   选项: readonly string[]; 叫?: string; /** 打开时已选好的那一项（预填，点别的或「其他」可改，E-599 二驳回理由） */ 默认选?: string;
+  /** 选项里带日期、天数的长句：放不下就折行，不截断 */ 折行?: boolean;
   /** 末尾那项不叫「其他」时指明（发票作废 / 凭证退回叫「其他原因」，前缀「其他原因：」，最多 50 字）；不写 = 字典的「其他」 */
   其他?: { 项: string; 前缀: string; 上限: number };
 };
@@ -36,7 +38,7 @@ export default function ReasonChips({ 原因, 选, 写, on选, on写, disabled, 
             type="button"
             role="radio"
             aria-checked={选 === o}
-            className="csq-chip"
+            className={原因.折行 ? "csq-chip csq-chip-wrap" : "csq-chip"}
             disabled={disabled}
             onClick={() => {
               on选(o);
@@ -60,7 +62,7 @@ export default function ReasonChips({ 原因, 选, 写, on选, on写, disabled, 
           aria-label={`${原因.叫 ?? "原因"}：其他的具体内容`}
           value={写}
           onChange={(e) => on写(e.target.value)}
-          onPressEnter={on回车}
+          onPressEnter={(e) => 真回车(e) && on回车?.()}
         />
       )}
     </div>

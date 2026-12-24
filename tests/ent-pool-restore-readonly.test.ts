@@ -19,7 +19,7 @@ import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 回收站副手键 } from "@/lib/enterprise/org";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
-import { 恢复有效客户 } from "@/app/(app)/pool/actions";
+import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";
 import { 看已删 } from "@/lib/enterprise/soft-delete";
 import { 恢复回收站, 彻底删除回收站 } from "@/app/(app)/settings/trash-actions";
 
@@ -77,6 +77,18 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
 describe("恢复无效客户（公海回收站）", () => {
+  // T-0991：恢复认 能恢复、撤销（再标无效）认 能管公海，回的 能撤 要和真点撤销一致
+  it.each([
+    ["系统管理员", () => 系统管理员, true],
+    ["销管副手", () => 销管副手, true],
+    ["只读管理员兼副手", () => 只读副手, false],
+    ["销售教练兼副手", () => 教练副手, false],
+  ] as const)("%s：恢复后能撤 = %s，和真撤一致", async (_n, 谁, 能) => {
+    const c = await 无效公海客户();
+    expect(await 以(谁(), () => 恢复有效客户([c.id]))).toMatchObject({ ok: true, updated: 1, 能撤: 能 });
+    expect((await 以(谁(), () => 标无效客户([c.id]))).ok).toBe(能);
+    expect(await 无效了(c.id)).toBe(能);
+  });
   it.each([
     ["系统管理员", () => 系统管理员, true],
     ["销管副手", () => 销管副手, true],

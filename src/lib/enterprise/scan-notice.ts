@@ -128,11 +128,11 @@ async function 发一轮(轮: 一轮, 条们: Awaited<ReturnType<typeof prisma.e
  * 开关关了 / 不是企业版 = 都不做（返回 null）。自己出错由调用方兜；扫和发各管各的水位，发失败不记水位、下一遍再试
  */
 export async function 钟上扫库检测(现在: Date = new Date()): Promise<扫库明细 | null> {
-  if (!企业版() || !(await 扫库检测开着())) return null;
+  if (!企业版() || !(await 扫库检测开着())) { 记夜扫没跑("扫库检测"); return null; }
   const 今天 = beijingDay(现在);
   const 昨天 = 前一天(今天);
   const 明细: 扫库明细 = { 扫: null, 发: null };
-  const 避让 = 在备份窗口(现在); if (避让) 记夜扫没跑("扫库检测");
+  const 避让 = 在备份窗口(现在); if (避让 || 钟点(现在) < 扫库扫时刻) 记夜扫没跑("扫库检测");
   if (!避让 && 钟点(现在) >= 扫库扫时刻 && (await getSetting<string>(扫库扫水位键)) !== 今天) {
     明细.扫 = { 日: 昨天, 达标: await 扫一天(昨天) };
     await setSetting(扫库扫水位键, 今天);

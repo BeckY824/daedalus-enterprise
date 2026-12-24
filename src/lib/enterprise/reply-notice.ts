@@ -38,7 +38,7 @@ import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { 北京墙钟转时刻, 时刻转北京墙钟, 指定回复文字, 短时刻, 截止钟点话 } from "@/lib/project/time-fields";
 import { 空值符 } from "@/lib/empty-value";
 import { 我超时未跟进的, 超时自动转开着, 首条步分钟, 起链截止们 } from "./reply-overdue";
-import { 记夜扫结果 } from "@/lib/telemetry/job-error";
+import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 
 /** 待客户方确认：问题 1。true = 到点提醒（建议答案 B）；客户选 A（只存不提醒）改 false */
 export const 回复提醒开 = true;
@@ -146,9 +146,9 @@ const 待分配汇总种: 汇总种 = {
 
 /** 扫一遍，回新记了几条通知。从不抛 */
 export async function 指定回复提醒扫一遍(现在: Date = new Date()): Promise<number> {
-  if (!企业版() || !回复提醒开) return 0;
+  if (!企业版() || !回复提醒开) { 记夜扫没跑("指定回复提醒"); return 0; }
   try {
-    if (await 视图中跳过()) return 0;
+    if (await 视图中跳过()) { 记夜扫没跑("指定回复提醒"); return 0; }
     const 发了 = await 在一轮里((轮) => 看全部(async () => {
       const 们 = await 窗口里的(现在);
       if (!们.length) return 0;

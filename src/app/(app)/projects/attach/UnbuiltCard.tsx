@@ -9,6 +9,7 @@ import { dayjs } from "@/lib/utils";
 import type { 待补建栏, 待补建行, 我交的待补建, 处理结果 } from "@/lib/enterprise/repeat-unbuilt";
 import type { 未建状态 } from "@/lib/enterprise/unbuilt-record";
 import { 补建待补建, 不补建待补建 } from "./unbuilt-actions";
+import { 真回车 } from "@/lib/enter-key";
 
 /** 同 repeat-unbuilt.ts 待补建栏id（那个文件连库，客户端不引） */
 const 栏id = "repeat-unbuilt";
@@ -124,11 +125,15 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
     set手选(null);
     收(手选.键, r);
   };
+  /** 连按两下回车时 忙 还是旧的，用 ref 拦（T-1001）：第二下回错会把关掉的框又弹出来 */
+  const 关着 = useRef(false);
   const 关交 = async () => {
-    if (!关) return;
+    if (!关 || 关着.current) return;
     if (!关.原因.trim()) { set关({ ...关, 错: "请写不补建的原因（会告诉交的同事）" }); return; }
+    关着.current = true;
     set忙(关.键);
     const r = await 不补建待补建(关.键, 关.原因).catch(() => 网断);
+    关着.current = false;
     set忙(null);
     if (!r.ok) { set关({ ...关, 错: r.error }); if (r.刷新) router.refresh(); return; }
     set关(null);
@@ -211,7 +216,7 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
           <Space orientation="vertical" size={8} className="ls-ub-full">
             <div>原因必填，会通知交的同事；这条标「已关闭」</div>
             <Input autoFocus maxLength={原因上限} showCount placeholder="比如：客户只是问问价，已电话回过" value={关.原因}
-              onChange={(e) => set关({ ...关, 原因: e.target.value, 错: null })} onPressEnter={() => void 关交()} />
+              onChange={(e) => set关({ ...关, 原因: e.target.value, 错: null })} onPressEnter={(e) => 真回车(e) && void 关交()} />
             {关.错 && <div className="ls-row-err" role="alert" title={关.错}>{关.错}</div>}
           </Space>
         )}

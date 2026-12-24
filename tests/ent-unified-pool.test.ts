@@ -405,7 +405,7 @@ describe("无效客户", () => {
     当(经理);
     expect(await 恢复有效客户([c])).toEqual({ ok: false, error: "只有系统管理员或回收站副手能恢复无效客户" });
     当(老板);
-    expect(await 恢复有效客户([c])).toEqual({ ok: true, updated: 1, unchanged: 0 });
+    expect(await 恢复有效客户([c])).toEqual({ ok: true, updated: 1, unchanged: 0, 能撤: true });
     当(丙);
     expect(await 领取([c])).toMatchObject({ ok: true, updated: 1 });
     expect(await 负责人(c)).toBe(丙.id);

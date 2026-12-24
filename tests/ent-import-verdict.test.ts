@@ -155,6 +155,40 @@ describe("导入不改回终局判死的线索", () => {
     expect(await 留下(r.批)).not.toContain("终局");
   });
 
+  it("撤回到一半项目真被复核判死、再有人发起移交：项目跟客户改回来，新判决（结局、结束时间、验证）不被冲掉（T-0984）", async () => {
+    await 导([带人客户(丙.name), 带人商机("潜客培育", 甲.name)]);
+    const r = await 导([带人客户(乙.name), 带人商机("线索推进", 乙.name)]);
+    expect((await 撤回一批(r.批, 管, { 段长毫秒: 0 })).完了).toBe(false);
+    expect(await 项目()).toMatchObject({ node: "潜客培育", result: null, ownerId: 甲.id });
+    await 判死("市场复核");
+    const { phase, node, result, closedAt, 验 } = await 样(), { customerId } = await 项目();
+    await raw.entHandover.create({ data: { kind: "转让", fromUserId: 乙.id, toUserId: 甲.id, byUserId: 乙.id, customerIds: JSON.stringify([customerId]), counts: JSON.stringify({ 客户: 1 }) } });
+    expect((await 撤回一批(r.批, 管)).完了).toBe(true);
+    expect((await raw.customer.findFirstOrThrow()).salesOwnerId).toBe(乙.id);
+    expect(result).toBe("线索流失");
+    expect(node).toBe("潜客培育");
+    expect(await 样()).toEqual({ phase, node, result, closedAt, 验 }); // 判死的不挪位置（T-0985）
+    expect(await 项目()).toMatchObject({ ownerId: 乙.id });
+  });
+
+  it.each([["没判死过的", false], ["判死的", true]] as const)("%s：跟客户改回来之后恢复这批、再撤一次，项目负责人照样跟客户退，判死的位置不动（T-0986）", async (_, 判) => {
+    await 导([带人客户(丙.name), 带人商机("潜客培育", 甲.name)]);
+    const r = await 导([带人客户(乙.name), 带人商机("线索推进", 乙.name)]);
+    expect((await 撤回一批(r.批, 管, { 段长毫秒: 0 })).完了).toBe(false);
+    if (判) await 判死("市场复核");
+    const 前 = await 样();
+    const 交 = await raw.entHandover.create({ data: { kind: "转让", fromUserId: 乙.id, toUserId: 甲.id, byUserId: 乙.id, customerIds: JSON.stringify([(await 项目()).customerId]), counts: JSON.stringify({ 客户: 1 }) } });
+    expect((await 撤回一批(r.批, 管)).完了).toBe(true);
+    expect(await 项目()).toMatchObject({ ownerId: 乙.id, node: 判 ? "潜客培育" : "线索推进" });
+    await raw.entHandover.delete({ where: { id: 交.id } }); // 移交收回了
+    expect((await 恢复一批(r.批, 管)).完了).toBe(true);
+    expect((await 撤回一批(r.批, 管)).完了).toBe(true);
+    expect((await raw.customer.findFirstOrThrow()).salesOwnerId).toBe(丙.id);
+    expect(await 留下(r.批)).not.toContain("导入之后又改过");
+    expect(await 项目()).toMatchObject({ ownerId: 甲.id });
+    expect(await 样()).toEqual(前);
+  });
+
   it("判死的行别的列照写：金额、负责人，同一批的客户和联系人；试跑和写入的计数对得上", async () => {
     await 导([带人客户(甲.name), 带人商机("潜客培育", 甲.name)]);
     await 判死("市场复核");

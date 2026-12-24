@@ -7,6 +7,7 @@ import AuthShell from "../login/AuthShell";
 import { 发送重置码, 重置密码 } from "./actions";
 import { useCountdown } from "@/lib/use-countdown";
 import {记找回邮箱,usePrefilledEmail} from "@/lib/auth-email-prefill";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 找回密码。两步，形状照着注册页来——同一件事在两个页面上长得一样，
@@ -118,7 +119,7 @@ export default function ForgotForm() {
                 autoComplete="email"
                 onPressEnter={(e) => {
                   e.preventDefault();
-                  下一步();
+                  if (真回车(e)) 下一步();
                 }}
               />
             </Form.Item>

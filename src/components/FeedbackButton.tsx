@@ -25,6 +25,7 @@ import { useBusiness } from "@/lib/business-client";
 import { useMyFeedback, 刷新我的反馈 } from "./feedback/store";
 import { useFormDraft } from "@/components/FormDraft";
 import { 给人看的错 } from "@/lib/action-error";
+import { 真回车 } from "@/lib/enter-key";
 
 const ISSUES = "https://github.com/BeckY824/daedalus-crm/issues/new";
 
@@ -154,7 +155,7 @@ export default function FeedbackButton({ 去向 }: { 去向: "cloud" | "github" 
           maxLength={4000}
           /* ⌘/Ctrl+Enter 发送：这是个只有一个输入框的框，手不必离开键盘 */
           onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") 发送键.current?.querySelector("button")?.click();
+            if ((e.metaKey || e.ctrlKey) && 真回车(e)) 发送键.current?.querySelector("button")?.click();
           }}
         />
         {/* 承诺写在人看得见的地方，不写在隐私政策的第七条里 */}

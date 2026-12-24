@@ -4,7 +4,7 @@ import { useListKeep } from "@/lib/list-keep";
 import { 空显 } from "@/lib/empty-value";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Space, Avatar, Tag, Tooltip } from "antd";
+import { App, Button, Space, Avatar, Tag, Tooltip } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import CopyValue from "@/components/CopyValue";
 import ResetFilters from "@/components/ResetFilters";
@@ -15,7 +15,7 @@ import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
 import ContactForm from "../customers/[id]/ContactForm";
 import { deleteUnassignedContact, restoreContact } from "../customers/[id]/actions";
-import { showUndo } from "@/components/UndoBar";
+import { 删完提示 } from "../customers/[id]/useContactRemoval";
 import FlipRows from "@/components/FlipRows";
 import { WhyOff } from "@/components/SchemeC";
 import OrphanSidePanel from "./OrphanSidePanel";
@@ -88,21 +88,19 @@ export default function ContactsView({
   /** 点开的那位未归属联系人（编辑、挂回某位客户、彻底删除都在这个框里） */
   const [在改, set在改] = useState<Row | null>(null);
   /**
-   * ls.ct.orphan：未归属的人在编辑框里「彻底删除」，就地确认一次；删成了关框、顶部撤销条可撤（撤销 = 照快照恢复）。
+   * ls.ct.orphan：未归属的人在编辑框里「彻底删除」，就地确认一次；删成了关框、能恢复的顶部撤销条可撤（撤销 = 照快照恢复），不能的写明不能找回（未归属是真删，不进回收站）。
    * 没删成：问句留着，原因由框里就地确认那一行带回（不弹顶部提示）
    */
+  const { message } = App.useApp();
   async function 彻底删(r: Row) {
     const res = await deleteUnassignedContact(r.id);
     if (!res.ok) return res;
     set在改(null);
     router.refresh();
-    showUndo({
-      话: `已删除「${空显(r.name)}」`,
-      撤销: async () => {
-        const u = await restoreContact(res.快照);
-        if (u.ok) router.refresh();
-        return u;
-      },
+    删完提示(message, res, `已删除「${空显(r.name)}」`, async () => {
+      const u = await restoreContact(res.快照);
+      if (u.ok) router.refresh();
+      return u;
     });
     return { ok: true };
   }
