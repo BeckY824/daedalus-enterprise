@@ -322,7 +322,7 @@ it("H-新4 / 新3 / 新5（1366 高 900）：整块上下居中；开命令表�
   } finally { await page.close(); }
 });
 
-it("H-新1 / 新2 / 新4（1366）：指标卡悬停只换底色、不上浮、橙数不变蓝；右上 ›；展开一张整块顶边不动", async () => {
+it("H-新1 / 新2 / 新4（1366）：指标卡悬停冰雾底换白底出柔影、不上浮、橙数不变蓝；右上 ›；展开一张整块顶边不动", async () => {
   const { page } = await 开({ 宽: 1366, 待办: false });
   try {
     const 卡 = page.locator(".home-kpi-card").nth(2);
@@ -333,10 +333,11 @@ it("H-新1 / 新2 / 新4（1366）：指标卡悬停只换底色、不上浮、�
     await page.waitForTimeout(300);
     const 后 = await 卡.evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor, top: e.getBoundingClientRect().top, 影: getComputedStyle(e).boxShadow, 数: getComputedStyle(e.querySelector(".home-card-v")!).color }));
     expect(后.bg).not.toBe(前.bg);
-    expect(后.bg).toBe("rgb(245, 245, 247)");
+    // T-1092 ③：平时冰雾底、不描边无影；悬停白底 + 一层柔影（顶边仍不动）
+    expect(前.影).toBe("none");
+    expect(后.bg).toBe("rgb(255, 255, 255)");
     expect(后.top).toBeCloseTo(前.top, 0);
-    // 卡片改进（11-23）：白卡平时带一层很淡的影（--card-raise-a），悬停不加深、不换——还是「不浮起」
-    expect(后.影).toBe(前.影);
+    expect(后.影).not.toBe("none");
     expect(后.数).toBe("rgb(217, 119, 6)");
     // 没着色的卡悬停数字也不变蓝
     await page.locator(".home-kpi-card").first().locator(".home-kpi-head").hover();

@@ -304,9 +304,8 @@ it("C3：顶部待办收成「待办 N」（N = 真画出来的行），点开�
     await 钮.click();
     expect(await page.locator(".cli-head-pop").isVisible()).toBe(true);
     expect(await page.locator(".cli-head-pop .home-cth-todo, .cli-head-pop .sc-status").count()).toBe(3);
-    // 浮层在框里、不出视口右边
-    const 层 = await 盒(page, ".cli-head-pop");
-    expect(层.r).toBeLessThanOrEqual(1366);
+    // 浮层在框里、不出视口右边（T-1092 改成右侧抽屉：先等滑完再量）
+    await expect.poll(async () => (await 盒(page, ".cli-head-pop")).r).toBeLessThanOrEqual(1366);
     await page.locator(".home-todo-drawer .ant-drawer-close").focus();
     await page.keyboard.press("Escape");
     await expect.poll(() => page.locator(".cli-head-pop").isVisible()).toBe(false);
