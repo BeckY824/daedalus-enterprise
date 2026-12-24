@@ -6,7 +6,7 @@
  * - 带关键词（快路径）同样按范围筛；导出、看板拿到的条件里带着同一个范围
  * - 客户详情左侧名单：销售默认停在「我的」，「我的」的总数 = 我负责的
  */
-import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import type { ReactElement } from "react";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 在请求: false, 看法: undefined as string | undefined }));
@@ -319,10 +319,15 @@ describe("渠道运营没下属的没有「我可见的」（E-1618）", () => {
   });
 });
 
+/** 待跟按「今天」算：两组用固定时钟，不跟着跑测试那天走 */
+const 基 = new Date("2000-03-15T10:00:00+08:00").getTime();
+const 拨钟 = () => { beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(基); }); afterEach(() => { vi.useRealTimers(); }); };
+
 describe("我待跟的（E-1615 / E-1618）", () => {
+  拨钟();
   const 天 = 24 * 3600_000;
   const 排 = (customerId: string, owner: 人, 偏: number, done = false) =>
-    prisma.followPlan.create({ data: { subject: "回访", plannedAt: new Date(Date.now() + 偏 * 天), customerId, ownerId: owner.id, done } });
+    prisma.followPlan.create({ data: { subject: "回访", plannedAt: new Date(基 + 偏 * 天), customerId, ownerId: owner.id, done } });
   const 列 = (谁: 人) => 以谁的身份(谁.id, async () =>
     (await prisma.customer.findMany({ where: await 客户筛选条件({ scope: "due" }, 谁.id), select: { id: true } })).map((r) => r.id).sort());
   /** 右上角名单「只看我的」里逾期和今天的客户 */
@@ -339,14 +344,14 @@ describe("我待跟的（E-1615 / E-1618）", () => {
     const [过期, 今天, 以后, 做完, 别人的事, 别人客户, 项目到期, 公海] = [await 建客户(甲), await 建客户(甲), await 建客户(甲), await 建客户(甲), await 建客户(甲), await 建客户(乙), await 建客户(甲), await 建客户(乙)];
     await 排(过期.id, 甲, -2);
     await 排(过期.id, 甲, -1);
-    await prisma.task.create({ data: { title: "寄样", dueAt: new Date(), customerId: 今天.id, ownerId: 甲.id } });
+    await prisma.task.create({ data: { title: "寄样", dueAt: new Date(基), customerId: 今天.id, ownerId: 甲.id } });
     await 排(以后.id, 甲, 3);
     await 排(做完.id, 甲, -1, true);
     await 排(别人的事.id, 乙, -1);
     // 别人负责、甲进了组看得到的客户上，甲自己的计划：算他的
     await 挂项目(别人客户.id, 乙, { 人: 甲, 状态: "JOINED" });
     await 排(别人客户.id, 甲, -1);
-    await prisma.project.update({ where: { id: (await 挂项目(项目到期.id, 甲)).id }, data: { nextStepAt: new Date(Date.now() - 天) } });
+    await prisma.project.update({ where: { id: (await 挂项目(项目到期.id, 甲)).id }, data: { nextStepAt: new Date(基 - 天) } });
     await prisma.customerPool.create({ data: { customerId: 公海.id, reason: "手动" } });
     await 排(公海.id, 甲, -1);
     忘掉企业版范围();
@@ -356,7 +361,7 @@ describe("我待跟的（E-1615 / E-1618）", () => {
     expect((await 打开(甲, { scope: "due" })).total).toBe(5);
     expect((await 打开(甲)).客户范围).toMatchObject({ 待跟数: 5 });
     // 时钟可注入：拨到四天后，「以后」那位也到期了
-    expect(await 以谁的身份(甲.id, () => 待跟客户ids(甲.id, new Date(Date.now() + 4 * 天)))).toContain(以后.id);
+    expect(await 以谁的身份(甲.id, () => 待跟客户ids(甲.id, new Date(基 + 4 * 天)))).toContain(以后.id);
     // 别线公海不带出
     await prisma.entMember.update({ where: { userId: 甲.id }, data: { line: "内贸" } });
     await prisma.customer.update({ where: { id: 公海.id }, data: { bizLine: "外贸" } });
@@ -387,8 +392,9 @@ describe("我待跟的（E-1615 / E-1618）", () => {
 });
 
 describe("接力（due-next）：记不了沟通的跳过、拿不到别人的", () => {
+  拨钟();
   const 排 = (customerId: string, owner: 人) =>
-    prisma.followPlan.create({ data: { subject: "回访", plannedAt: new Date(Date.now() - 24 * 3600_000), customerId, ownerId: owner.id } });
+    prisma.followPlan.create({ data: { subject: "回访", plannedAt: new Date(基 - 24 * 3600_000), customerId, ownerId: owner.id } });
   const 请求 = (href?: string) => 下一位路由(new NextRequest(`http://x/api/customers/due-next${href ? `?href=${encodeURIComponent(href)}` : ""}`));
   /** 两条路都要：带列表地址（排队）和不带（现在还到期的） */
   const 取两路 = async (谁: 人) => {

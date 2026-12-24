@@ -3381,7 +3381,7 @@ model EntReceiveVersion {
   @@index([userId, effectiveAt])
 }
 
-/// 客户星标（T-0553，迁移 20261224100000）：一次点亮一行，只有本人看得到。openMark = 1 亮着、null 已点灭（NULL 不占唯一键，历次都留着供以后分析）。
+/// 客户星标（T-0553，迁移 20261224120000-customer-star）：一次点亮一行，只有本人看得到。openMark = 1 亮着、null 已点灭（NULL 不占唯一键，历次都留着供以后分析）。
 /// onAt 空 = 从老收藏搬来的，没有点亮时刻；oldRank = 老收藏里的次序（新收的在前）
 model CustomerStar {
   id         Int       @id @default(autoincrement())
