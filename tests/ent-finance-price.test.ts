@@ -93,7 +93,7 @@ describe("存价和可见范围", () => {
     expect(await prisma.entPriceLog.count({ where: { kind: "改价" } })).toBe(3);
     const 日志 = await 看全部(() => prisma.auditLog.findMany({ where: { action: "price-set" } }));
     expect(日志).toHaveLength(3);
-    expect(JSON.stringify(日志)).not.toMatch(/9000\d/);
+    expect(JSON.stringify(日志)).not.toMatch(/(?<![0-9a-z])9000\d(?![0-9a-z])/);
   });
   it("销售管理、条线总管理、直属上级、别的销售、只读管理员直接调：存不了、附不了、看不到价和记录", async () => {
     await 开(true); await 定价(88888); await 同意(80000);

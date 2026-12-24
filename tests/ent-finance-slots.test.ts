@@ -96,7 +96,7 @@ describe("开着、照旧拦（默认）", () => {
     const p = await 首款项目(); await 记回款(p.id);
     expect(await 推首款(p.id)).toMatchObject({ ok: false });
     expect((await 挂(p.id)).财务等待?.缺).toEqual(["首款回款财务确认"]);
-    expect((await 挂(p.id)).财务板块).toEqual({ 卡: {} });
+    expect((await 挂(p.id)).财务板块).toEqual({ 卡: { 建议成交价: expect.objectContaining({ 能看: true, 价: null }) } });
     expect(await 点结清((await 结清项目()).id)).toMatchObject({ ok: false });
   });
   it.each([["平台单", { platformOrder: true }], ["无定金", { noDeposit: true }]])("%s：一笔回款都没有也能过首款，必填里的回款也不要", async (_, 标) => {
@@ -281,7 +281,7 @@ describe("设置", () => {
     await 提醒(); await 开(false);
     expect(await 设置页两道拦()).toEqual({}); expect(await 画()).toBe("");
     await 开(true); await 设("提醒", "照旧拦");
-    expect(await 设置页两道拦()).toEqual({ 财务两道拦: { 起作用: true, 拦法: { 首款到账: "提醒", 交付结清: "照旧拦" } } });
+    expect(await 设置页两道拦()).toEqual({ 财务两道拦: { 起作用: true, 拦法: { 首款到账: "提醒", 交付结清: "照旧拦" }, 低价: "附同意可继续" } });
     const h = await 画(); expect(h).toContain("首款没经财务确认时"); expect(h).toContain("结清时财务项没齐"); expect(h).not.toContain("现在不拦");
   });
   it("财务确认关着：真的不拦，设置页两行都写明「现在不拦」，不写照旧拦", async () => {
