@@ -19,9 +19,11 @@ const 时间文 = (iso: string) =>
   new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));
 const 空 = (s: string) => (s ? s : "—");
 
+const 全部业务线 = ["内贸", "外贸", "通用"];
+
 export default function ScriptLibraryView({
-  行们, 场景们, 条件, 能写, 默认业务线, 能管场景, 库空 = false,
-}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean; 库空?: boolean }) {
+  行们, 场景们, 条件, 能写, 默认业务线, 能管场景, 库空 = false, 可选业务线 = 全部业务线,
+}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean; 库空?: boolean; 可选业务线?: string[] }) {
   const { message, modal } = App.useApp();
   const router = useRouter();
   const [忙, 开始] = useTransition();
@@ -124,7 +126,7 @@ export default function ScriptLibraryView({
           {稿.提示}
           <label className="slib-form-field">标题<Input value={编.title} maxLength={40} onChange={(e) => 设编({ ...编, title: e.target.value })} data-testid="slib-title" /></label>
           <label className="slib-form-field">场景<Select className="slib-select-full" value={编.sceneId ?? ""} onChange={(v) => 设编({ ...编, sceneId: v || null })} options={[{ value: "", label: "未分类" }, ...场景们.map((s) => ({ value: s.id, label: s.name }))]} /></label>
-          <label className="slib-form-field">业务线<Select className="slib-select-full" value={编.bizLine ?? undefined} placeholder="请选业务线" onChange={(x) => 设编({ ...编, bizLine: x })} options={[{ value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }, { value: "通用", label: "通用" }]} /></label>
+          <label className="slib-form-field">业务线<Select className="slib-select-full" value={编.bizLine ?? undefined} placeholder="请选业务线" onChange={(x) => 设编({ ...编, bizLine: x })} options={(编.id ? 全部业务线 : 可选业务线).map((x) => ({ value: x, label: x }))} /></label>
           <label className="slib-form-field">话术正文<Input.TextArea rows={7} maxLength={2000} showCount value={编.body} onChange={(e) => 设编({ ...编, body: e.target.value })} data-testid="slib-text" /></label>
           <p className="muted">不要写客户名、联系人和电话。</p>
         </>)}
