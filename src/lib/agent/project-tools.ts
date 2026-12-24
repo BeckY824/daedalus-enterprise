@@ -7,10 +7,9 @@
  * 找人找项目都走带团队范围的 prisma（看不到的找不到）；公海里同事客户的项目不露客户名（和 list_projects 一个规矩）。
  * 找到不止一个不猜：全放进 候选，人在卡上挑。
  */
-import { 删除原因原话 } from "./delete-reason";
 import { 金额遮的项目ids } from "@/lib/project/amount-mask";
 import type { Tool, ToolContext, ToolResult } from "./tools";
-import { 认英文键 } from "./arg-keys";
+import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason";
 import { prisma } from "../prisma";
 import { 露客户, 看得到的客户, 异常类别字典, 能管项目 } from "../project/db";
 import { 记沟通要下一步时间 } from "../project/timeout";
@@ -454,11 +453,9 @@ export const 项目写工具: Tool[] = ([
     description: "建议删除一位客户（进回收站，联系人、项目、沟通记录一起进，30 天内能在回收站恢复）。只在人明确要删时用。只出建议卡，人确认后才删。",
     args: `{"customer": "客户名", "id": "客户 id，知道就给，可空", "reason": "一句话理由"}`,
     async run(a, ctx) {
-      const id = str(a.id, 40);
-      const 名 = str(a.customer, 60);
+      const id = str(a.id, 40), 名 = str(a.customer, 60);
       if (!id && !名) return { summary: "没说删哪位", data: { error: "给 customer（客户名）或 id" } };
-      const 因 = await 删除原因原话(a.reason, ctx.问题);
-      if (!因.ok) return { summary: "还缺删除原因", data: { error: 因.error } };
+      const 因 = await 删除原因原话(a.reason, ctx.问题); if (!因.ok) return { summary: "还缺删除原因", data: { error: 因.error } };
       // 客户名称选填（11-19）：按全称、简称、客户编号都找得到；卡上叫客户显名（落库日志在 deleteCustomers 里写全称或显名）
       const 选 = { ...显名列, pool: { select: { customerId: true } }, _count: { select: { projects: true } } } as const;
       let 们 = id

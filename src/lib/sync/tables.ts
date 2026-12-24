@@ -380,8 +380,8 @@ export const 指向人的列: [string, string][] = [
   ["EntLegacyTransfer", "approverId"],
   ["EntLegacyTransfer", "decidedById"],
   // 手填原因的类别（T-1041）：写原因的人、改类别的人；不建外键
-  ["EntReasonClass", "writerId"],
-  ["EntReasonClass", "editorId"],
+  ["EntReasonClass", "authorId"],
+  ["EntReasonClass", "editedById"],
   // 删除申请（T-1025）：申请人、处理的人；不建外键
   ["EntDeleteRequest", "byUserId"],
   ["EntDeleteRequest", "decidedById"],

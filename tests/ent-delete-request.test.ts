@@ -26,6 +26,8 @@ import { 删除走法 } from "@/lib/enterprise/permissions-delete";
 import { 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
 import { deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
+import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { DELETE as 删附件接口 } from "@/app/api/attachments/[id]/route";
 import { 合并客户, 合并项目 } from "@/app/(app)/customers/merge-actions";
 import { deleteContact, deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 项目换客户 } from "@/lib/enterprise/project-move-customer";
@@ -389,10 +391,20 @@ describe("在途变化和不改的几种删除（实跑）", () => {
     const c = await 客户(乙); const [id] = await 交(乙, "customer", c.id);
     await 进公海(c, null);
     expect(await 作废失效申请(T0)).toBe(0);
-    await raw.customerPool.delete({ where: { customerId: c.id } });
-    await raw.customer.update({ where: { id: c.id }, data: { salesOwnerId: 乙.id } });
+    expect(await 以(乙, () => 领取([c.id]))).toMatchObject({ ok: true });
+    expect(await raw.customer.findUniqueOrThrow({ where: { id: c.id }, include: { pool: true } })).toMatchObject({ salesOwnerId: 乙.id, pool: null });
     expect(await 作废失效申请(T0)).toBe(0);
     expect((await 行(id)).status).toBe("待处理");
+  });
+  it.each([true, false])("删附件不走申请（开关开 = %s）：负责人本人直接删掉，不记申请；别的销售删不了", async (开) => {
+    await 开关(开);
+    const c = await 客户(乙); const 联 = await raw.contact.create({ data: { name: "测试联系人", customerId: c.id } });
+    const a = await raw.attachment.create({ data: { contactId: 联.id, userId: 乙.id, name: "测试.pdf", mime: "application/pdf", size: 1, sha256: "ab12" } });
+    const 删它 = (u: 人) => 以(u, () => 删附件接口(new Request("http://x", { method: "DELETE" }), { params: Promise.resolve({ id: a.id }) }));
+    expect((await 删它(丙)).ok).toBe(false);
+    expect(await raw.attachment.count({ where: { id: a.id } })).toBe(1);
+    expect((await 删它(乙)).status).toBe(200);
+    expect([await raw.attachment.count({ where: { id: a.id } }), await raw.entDeleteRequest.count()]).toEqual([0, 0]);
   });
   it("合并客户、换客户、删沟通、删联系人：开关开着关着结果一样，都不走申请", async () => {
     const 跑 = async () => {

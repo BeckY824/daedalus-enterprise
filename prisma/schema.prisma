@@ -3410,10 +3410,10 @@ model EntReasonClass {
   /// 类别谁定的：AI / 人 / 系统
   by         String?
   /// 写原因的人：能改、能确认的是他的直属上级和系统管理员，按现在的组织架构现算
-  writerId   String?
-  editorId   String?
+  authorId   String?
+  editedById String?
   editedAt   DateTime?
-  /// 定时补跑过几次（最多 3 次）；triedAt = 最近一次开跑的时刻，两个进程同时补跑靠它抢
+  /// 真问过 AI 没归出来的次数（满 3 次记归不出；AI 停用、没配、额度不够不算）；triedAt = 最近一次开跑的时刻，两个进程同时补跑靠它抢
   tries      Int       @default(0)
   triedAt    DateTime?
   at         DateTime  @default(now())
