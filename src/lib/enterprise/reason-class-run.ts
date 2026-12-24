@@ -15,13 +15,13 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 指纹 } from "./ai-judge";
 import { AI可用, 当前模型名 } from "./ai-judge-llm";
-import { 重复线索id } from "./cust-status-auto-db";
+import { 重复线索名们 } from "./cust-status-auto-db";
 import { notify } from "./notify";
 import { 读组织 } from "./org";
 import { 企业版 } from "./switch";
 import { 遮原文们 } from "./reason-mask";
 import { 原因填写开着 } from "./reason-text-db";
-import { 归类上级 } from "./reason-class-edit";
+import { 归类上级, 是重复线索 } from "./reason-class-edit";
 import { 接上的来源, 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
 import type { 原因来源 } from "./reason-text";
 
@@ -158,7 +158,7 @@ export function 归原因(ids: readonly string[] | null, 选: 选项 = {}): Prom
         await 写(段, 们, 现在, {}, { tries: { increment: 1 } });
         continue;
       }
-      const 重复 = 中.id === 重复线索id;
+      const 重复 = 是重复线索(中, await 重复线索名们());
       const 模型 = 选.判官 ? null : await 当前模型名();
       const 成 = await 写(段, 们, 现在, {}, { status: 重复 ? 类别状态.确认 : 类别状态.归, category: 重复 ? null : 中.名, categoryId: 重复 ? null : 中.id, aiCategory: 中.名, model: 模型, by: "AI" });
       明细.归了 += 成.length;

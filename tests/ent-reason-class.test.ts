@@ -302,3 +302,43 @@ describe("「重复线索」通知发给确认得了的人", () => {
     expect(await 收到的(改)).toEqual([系管.id]);
   });
 });
+
+describe("字典里改名 / 停用 / 新建同名后，重复线索仍要确认", () => {
+  const 改固定项 = async (data: { name?: string; active?: boolean }) => {
+    await 类别名单("判无效");
+    await raw.entDictItem.update({ where: { id: 重复线索id }, data });
+  };
+  const 新建同名 = () => raw.entDictItem.create({ data: { id: "invalid-new", kind: "invalid", name: "重复线索", sort: 99 } });
+  const 归成 = async (名: string) => {
+    忘掉跨请求记住的();
+    const a = await 判无效();
+    await 归原因(null, { 现在: T0, 判官: 答(名) });
+    return { ...a, 行: await 行(a.id) };
+  };
+  const 确认 = (a: { p: string; 行: { hash: string } }) => { 桩.我 = 上级; return 以谁的身份(上级.id, () => 确认重复线索({ 来源: "判无效", sourceId: a.p, hash: a.行.hash })); };
+  it("改名：固定那一项照 id 认", async () => {
+    await 改固定项({ name: "重复录入" });
+    const a = await 归成("重复录入");
+    expect(a.行.status).toBe("待确认");
+    expect(await 确认(a)).toEqual({ ok: true });
+    expect(await 行(a.id)).toMatchObject({ category: "重复录入", categoryId: 重复线索id });
+  });
+  it("新建同名：归到新项也先确认，确认后记新项", async () => {
+    await 改固定项({ name: "重复录入" });
+    await 新建同名();
+    const a = await 归成("重复线索");
+    expect(a.行).toMatchObject({ status: "待确认", category: null });
+    expect(await 确认(a)).toEqual({ ok: true });
+    expect(await 行(a.id)).toMatchObject({ status: "已归", category: "重复线索", categoryId: "invalid-new" });
+  });
+  it("停用：停了的不在名单里归不上；改名停用后新建同名的仍先确认", async () => {
+    await 改固定项({ active: false });
+    const a = await 归成("重复线索");
+    expect(a.行).toMatchObject({ status: "待归纳", tries: 1 });
+    await 改固定项({ name: "重复录入" });
+    await 新建同名();
+    忘掉跨请求记住的();
+    await 归原因(null, { 现在: 后(2), 判官: 答("重复线索") });
+    expect(await 行(a.id)).toMatchObject({ status: "待确认", category: null });
+  });
+});
