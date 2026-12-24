@@ -166,8 +166,14 @@ describe("星标的客户：打开列表就看得到，停在哪个范围、在�
       expect(p.total).toBe(3);
     }
     const 全 = await 当(总管, () => 取全部客户ids({ star: "1", scope: "mine" }));
-    console.log("全选探针", JSON.stringify(全));
-    expect(全.ok && [...全.ids].sort()).toEqual([c[0], c[2], c[4]].sort());
+    // 这里的 总管 是 bizRole=admin（管理员，只读，lib/sync/dept-policy.ts 是只读角色们）：全选是给批量操作挑人的，无权转让的照旧全剔
+    expect(全.ok && [全.ids, 全.只读 + 全.无权]).toEqual([[], 3]);
+    // 系统管理员（director、不设线）能转：三位都全选得到，不受「我负责的」限
+    const 系 = await 造人("xi", "director");
+    忘掉企业版范围();
+    for (const i of [0, 2, 4]) await 点亮(系, i);
+    const 全2 = await 当(系, () => 取全部客户ids({ star: "1", scope: "mine" }));
+    expect(全2.ok && [...全2.ids].sort()).toEqual([c[0], c[2], c[4]].sort());
   });
 });
 
