@@ -188,7 +188,8 @@ export async function 失效原因们(db: 库, org: 组织, 行们: readonly 申
   const 痕 = new Map<string, { userId: string; fromOwnerId: string | null }>();
   for (const l of await 全看(() => 分段查(公海的("customer"), (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" }, orderBy: 序, select: { customerId: true, userId: true, fromOwnerId: true } })))) if (!痕.has(`customer:${l.customerId}`)) 痕.set(`customer:${l.customerId}`, l);
   for (const l of await 全看(() => 分段查(公海的("project"), (段) => db.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "pool-release" }, orderBy: 序, select: { projectId: true, userId: true, fromOwnerId: true } })))) if (!痕.has(`project:${l.projectId}`)) 痕.set(`project:${l.projectId}`, l);
-  const 没了 = [...new Set(行们.filter((r) => !现(r) || 现(r)!.删了).map((r) => r.targetId))];
+  // 被并掉的项目不进回收站（结束为重复线索，行还在），所以项目一律查合并单；撤回了的合并不算
+  const 没了 = [...new Set(行们.filter((r) => r.kind === "project" || !现(r) || 现(r)!.删了).map((r) => r.targetId))];
   const 并 = new Map((await 全看(() => 分段查(没了, (段) => db.entCustomerMerge.findMany({ where: { fromId: { in: 段 }, status: "已合并" }, orderBy: { at: "asc" }, select: { fromId: true, intoId: true } })))).map((m) => [m.fromId, m.intoId]));
   const 留下 = [...new Set(并.values())];
   const 名 = new Map<string, string>([
@@ -198,7 +199,8 @@ export async function 失效原因们(db: 库, org: 组织, 行们: readonly 申
   for (const r of 行们) {
     const x = 现(r);
     const 因 = ((): string | null => {
-      if (!x || x.删了) return 并.has(r.targetId) ? `已并入「${名.get(并.get(r.targetId)!) ?? ""}」` : "已经删除了";
+      if (并.has(r.targetId)) return `已并入「${名.get(并.get(r.targetId)!) ?? ""}」`;
+      if (!x || x.删了) return "已经删除了";
       if (!org.成员.has(r.byUserId)) return "申请人已停用";
       if (!能当删除申请人(org, r.byUserId)) return "申请人现在的角色不能删除";
       if (x.公海) {

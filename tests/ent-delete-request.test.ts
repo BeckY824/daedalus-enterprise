@@ -394,7 +394,8 @@ describe("在途变化和不改的几种删除（实跑）", () => {
     for (const c of [自, 同事, 分回]) await 进公海(c, null);
     expect(await 以(乙, () => 领取([自.id]))).toEqual({ ok: false, error: 原负责人不能领回提示 });
     expect(await 以(丙, () => 领取([同事.id]))).toMatchObject({ ok: true });
-    expect(await 以(管, () => 分配公海([分回.id], 乙.id))).toMatchObject({ ok: true });
+    const 分 = await 以(管, () => 分配公海([分回.id], 乙.id));
+    expect(分.ok ? "" : 分.error).toBe("");
     const 主 = async (id: string) => { const c = await raw.customer.findUniqueOrThrow({ where: { id }, include: { pool: true } }); return [c.salesOwnerId, !!c.pool]; };
     expect([await 主(同事.id), await 主(分回.id)]).toEqual([[丙.id, false], [乙.id, false]]);
     expect(await 作废失效申请(T0)).toBe(1);
@@ -415,7 +416,7 @@ describe("在途变化和不改的几种删除（实跑）", () => {
     const 跑 = async () => {
       const a = await 客户(乙), b = await 客户(乙), 新 = await 客户(乙); await 项目(a.id, 乙); const p = await 项目(a.id, 乙);
       const 人 = await raw.contact.create({ data: { name: "测试联系人", customerId: a.id } }); await raw.contact.create({ data: { name: "测试联系人二", customerId: a.id } });
-      const f = await raw.followUp.create({ data: { customerId: a.id, projectId: p.id, userId: 乙.id, type: "PHONE", title: "测试沟通", content: "测试沟通", status: "已完成", occurredAt: T0 } });
+      const f = await raw.followUp.create({ data: { customerId: a.id, projectId: p.id, ownerId: 乙.id, type: "PHONE", title: "测试沟通", content: "测试沟通", status: "已完成", occurredAt: T0 } });
       const 出 = [
         await 以(乙, () => deleteFollowUp(f.id, a.id)), await 以(乙, () => deleteContact(人.id)),
         await 以(乙, () => 项目换客户(prisma, p.id, 新.id, 乙, T0)), await 以(乙, () => 合并客户(a.id, b.id, { 已核对: true })),
