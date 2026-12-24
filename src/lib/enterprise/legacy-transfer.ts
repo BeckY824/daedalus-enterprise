@@ -15,6 +15,7 @@
  *   以前进过订单的再申请划到订单，签约日期必填，不自动还原：是原来那单还是重新成交只有申请人知道，替他还原会把重新成交算回老月份；提示和界面带上原日期供照填。批准时再核一次。
  * 时钟：所有函数取 现在: Date 参数，测试注入固定时钟。
  */
+import { 记签约事件 } from "@/lib/project/finance-board/stage-db";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "./switch";
@@ -411,5 +412,9 @@ export function 审核人说明(org: 组织, 申请人: string): string {
 
 // 审核人通常不是项目的负责人 / 创建人：读写项目要看得见全部（同放回审批）。下面三个是对外入口，内部实现在 …内
 export const 清理失效申请 = (...a: Parameters<typeof 清理失效申请内>) => 看全部(() => 清理失效申请内(...a));
-export const 批准划转 = (...a: Parameters<typeof 批准划转内>) => 看全部(() => 批准划转内(...a));
+export const 批准划转 = async (...a: Parameters<typeof 批准划转内>) => {
+  const r = await 看全部(() => 批准划转内(...a));
+  if (r.ok) await 记签约事件(a[0], r.projectId); // 划进订单带上签约日期时，付款阶段算应收日（T-1056）
+  return r;
+};
 export const 驳回划转 = (...a: Parameters<typeof 驳回划转内>) => 看全部(() => 驳回划转内(...a));

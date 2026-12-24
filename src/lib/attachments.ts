@@ -269,7 +269,7 @@ export async function 清孤儿(db: PrismaClient, 目录 = 附件目录(), 现�
     const 沟通ids = [...new Set(行们.flatMap((r) => (r.followUpId ? [r.followUpId] : [])))];
     const 沟通在 = new Set(沟通ids.length ? (await 看待确认(() => db.followUp.findMany({ where: { id: { in: 沟通ids } }, select: { id: true } }))).map((x) => x.id) : []);
     // 平台结算批次的附件（T-1056，没有 projectId）：批次还在就留，作废的也留
-    const 批次在 = new Set((await db.entPlatformSettle.findMany({ where: { id: { in: [...new Set(行们.flatMap((r) => (r.settleId ? [r.settleId] : [])))] } }, select: { id: true } })).map((x) => x.id));
+    const 批次在 = new Set((await 分段查([...new Set(行们.flatMap((r) => (r.settleId ? [r.settleId] : [])))], (段) => db.entPlatformSettle.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((x) => x.id));
     const 记录文件 = path.join(目录, ".orphans.json");
     let 记: Record<string, number> = {};
     try { 记 = JSON.parse(fs.readFileSync(记录文件, "utf8")); } catch { /* 没有 / 坏了就从头记 */ }

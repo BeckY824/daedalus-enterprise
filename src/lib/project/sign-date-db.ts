@@ -11,6 +11,7 @@ import { 挡字段 } from "@/lib/enterprise/field-perm";
 import { 能管项目 } from "./db";
 import type { Prisma } from "@/generated/prisma";
 import { 认签约日期, 签约日显示, 老订单落段, 老订单当留痕, 订单清空话 } from "./sign-date";
+import { 记签约事件 } from "./finance-board/stage-db";
 export { 订单落段, 按签约日落 } from "./sign-date"; // 取数口径只认这一个入口
 
 type 谁 = { id: string; name: string; role: string };
@@ -28,6 +29,7 @@ export async function 存签约日期(me: 谁, projectId: string, 输入: unknow
   if (挡) return { ok: false, error: 挡 };
   if ((认.值?.getTime() ?? null) === (p.signDate?.getTime() ?? null)) return { ok: true, 变了: false, customerId: p.customerId };
   await prisma.project.update({ where: { id: p.id }, data: { signDate: 认.值 } });
+  await 记签约事件(me, p.id); // 付款阶段里「签约后几天」的段算应收日（T-1056，关着不查）
   const 前 = 签约日显示(p.signDate), 后 = 签约日显示(认.值);
   await recordAudit({
     user: me, action: "update", entity: "Project", entityId: p.id,

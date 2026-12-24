@@ -4,6 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 财务板块开着, 财务板块库里开着 } from "@/lib/project/finance-board/switch";
 import { 开票列表财务, 在财务名单, 财务的, 能填结算, 是系统管理员, 是教练, 只看的人, type 谁 } from "./permissions";
 import { 指定人键, 指定人原文of, type 指定人原文, type 指定人岗位 } from "./finance-people-core";
@@ -49,7 +50,7 @@ export async function 存指定人(me: 谁 & { name: string }, org: 组织 | nul
     await tx.setting.upsert({ where: { key: 指定人键 }, create: { key: 指定人键, value }, update: { value } });
   });
   // 日志写清加了谁、减了谁（含停用的人；账号已经删掉的只能写编号）
-  const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...新加, ...去掉] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 分段查([...新加, ...去掉], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 列 = (xs: string[]) => xs.map((id) => 名.get(id) ?? id).join("、") || "无";
   await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 指定人键, summary: `改${岗位}名单：加上 ${列(新加)}；去掉 ${列(去掉)}`, detail: { 岗位, 名单: 设, 加上: 新加, 去掉 } });
   return { ok: true };

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { 分片 } from "@/lib/sql-chunk";
 import { 照限定, 财务板块写 } from "@/lib/team-scope";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 指定人岗位 } from "@/lib/enterprise/finance-people-core";
@@ -16,6 +17,8 @@ export const 看不到项目话 = "项目不在了，或者你看不到它";
 export async function 按身份写<T>(岗位: 指定人岗位, me: 谁, org: 组织 | null, fn: () => Promise<T>, 项目们: readonly string[] = []): Promise<T> {
   if (!能办(岗位, me, org)) throw new Error(不能办话);
   const 要核 = [...new Set(项目们)];
-  if (要核.length && (await 照限定(() => prisma.project.count({ where: { id: { in: 要核 }, deletedAt: null } }))) !== 要核.length) throw new Error(看不到项目话);
+  let 看得到 = 0;
+  for (const 段 of 分片(要核)) 看得到 += await 照限定(() => prisma.project.count({ where: { id: { in: 段 }, deletedAt: null } }));
+  if (看得到 !== 要核.length) throw new Error(看不到项目话);
   return 财务板块写(岗位, 要核, fn);
 }

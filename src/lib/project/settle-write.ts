@@ -17,6 +17,7 @@
  *   - 撤销确认只退回「因这次确认才固定」的提成：固定时刻 >= 这次的确认时刻（确认和补底价都算）；固定时刻早于确认时刻的是上线前（或确认之前）已固定的，
  *     不许撤销确认（走「更正实际提成」）。判断全在这一个文件（提成因确认固定），Even 回 A / B 变了只改这里。
  */
+import { 调平付款阶段 } from "./finance-board/stage-db";
 import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 是币种, 金额 } from "@/lib/currency";
@@ -365,6 +366,13 @@ export async function 没固定的原因(tx: Pick<Prisma.TransactionClient, "ent
   return undefined;
 }
 
+/** 结算确认 / 撤销落库后应收跟着变，付款阶段合计调过去（T-1056） */
+async function 调完<T>(me: 结算操作人, projectId: string, 做: Promise<结算结果<T>>): Promise<结算结果<T>> {
+  const r = await 做;
+  if (r.ok) await 调平付款阶段(me, String(projectId ?? ""));
+  return r;
+}
+
 /**
  * 确认结算（待确认 → 已确认）。财务可确认自己填的（填和确认可以是同一个人，两步都留痕）；
  * 选项.自动取汇率（核对表导入传，T-0807）：外币没有赢单日汇率时，先在事务外按进订单那天取，同一事务里先落汇率、再确认、再固定；取不到 / 不知道哪天照拒，别人刚填的不盖。不传 = 没有就拒（页面）。
@@ -379,7 +387,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     ? { 结算金额: 两位(看到的.结算金额), 币种: 看到的.币种.trim().toUpperCase(), 底价: 看到的.底价 === null ? null : 两位(看到的.底价), 底价币种: typeof 看到的.底价币种 === "string" ? 看到的.底价币种.trim().toUpperCase() : null } : null;
   if (!看) return 拒(确认数对不上话);
   const 预取 = 选项.自动取汇率 ? await 结算汇率预取(String(projectId ?? ""), 看.币种, 选项.自动取汇率) : null;
-  return 结算写(() => 查完再写((tx) => 看全部(async () => {
+  return 调完(me, projectId, 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
@@ -413,7 +421,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
       },
     });
     return { ok: true as const, ...信息, 变了: true, 状态: "已确认" as const, 固定了提成: 固定了, ...(原因 ? { 没固定原因: 原因 } : {}) };
-  })));
+  }))));
 }
 
 /**
@@ -426,7 +434,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(撤销要原因话);
   if ([...说].length > 原因上限) return 拒(原因太长话);
-  return 结算写(() => 查完再写((tx) => 看全部(async () => {
+  return 调完(me, projectId, 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
@@ -471,7 +479,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       },
     });
     return { ok: true as const, name: p.name, customerId: p.customerId, 变了: true, 状态: "待确认" as const, 退回提成: 本次固定 ? 1 : 0 };
-  })));
+  }))));
 }
 
 /**

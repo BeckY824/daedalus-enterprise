@@ -10,6 +10,7 @@
  */
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 存指定人 } from "@/lib/enterprise/finance-people";
+import { 标记名单, 存标记 } from "./org-marks";
 import { 指定人岗位们, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -72,21 +73,6 @@ async function 读原(tx: 库) {
   const 只看 = (await tx.setting.findUnique({ where: { key: 只看某人键 }, select: { value: true } }))?.value ?? null;
   const 标记原文 = (await tx.setting.findUnique({ where: { key: 系统管理员标记键 }, select: { value: true } }))?.value ?? null;
   return { users, members, depts, 只看, 标记原文, 原: 填组织设置(建组织(users, members, depts), null, 只看, 标记原文) };
-}
-
-/** 标记原文里的 userId（不按在职滤：停用的人复职回来标记还在）；存坏了当空 */
-function 标记名单(原文: string | null): Set<string> {
-  let v: unknown = null;
-  try { v = 原文 ? JSON.parse(原文) : null; } catch { v = 原文; }
-  const 们 = Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [];
-  return new Set(们.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean));
-}
-/** 事务里存标记：空了存 null（同 setSetting 的存法）。提交后调用方清设置缓存 */
-async function 存标记(tx: 库, 们: ReadonlySet<string>): Promise<string[] | null> {
-  const 存 = 们.size ? [...们].sort() : null;
-  const value = JSON.stringify(存);
-  await tx.setting.upsert({ where: { key: 系统管理员标记键 }, update: { value }, create: { key: 系统管理员标记键, value } });
-  return 存;
 }
 
 /** 事务里一律走到底再回结果；守卫没过就抛这个，事务回滚，外面换成一句话 */

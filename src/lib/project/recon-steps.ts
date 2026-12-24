@@ -20,6 +20,7 @@ import { 作废合同, 改合同, 改写合同列 } from "./contracts-db";
 import { 查低价 } from "./finance-board/price-db";
 import { 多合同开着 } from "./contracts-switch";
 import { 项目钱要走改合同 } from "./finance-board/change-guard";
+import { 调平付款阶段 } from "./finance-board/stage-db";
 import { 可开票币种 } from "./invoice-amount";
 import { 改可开票金额 } from "./invoice-adjust";
 import { 已成交条件 } from "./invoice-list";
@@ -258,7 +259,11 @@ export async function 写一步(me: 操作人, s: 步, 依据: string, deps?: Pa
   switch (s.类) {
     case "合同": return 改合同(me, 号, v);
     case "合同作废": return 作废合同(me, 号, { 原因: String(v.原因) });
-    case "项目钱": return 核对改项目钱(me, 号, v);
+    case "项目钱": {
+      const r = await 核对改项目钱(me, 号, v);
+      if (r.ok) await 调平付款阶段(me, 号); // 合同金额改了，付款阶段跟着调（T-1056）
+      return r;
+    }
     case "回款": { const { 另填汇率, ...改 } = v; return 核对改回款(me, 号, 改, { 另填汇率: 另填汇率 === true, deps }); }
     case "汇率": return 手填回款汇率(me, 号, { rate: v.rate, reason: 依据 });
     case "发票": return 改发票(me, 号, { ...v, red: Number(s.期.amount) < 0, prevAmount: s.期.amount, prevCurrency: s.期.currency, prevInvoiceTotal: s.期.invoiceTotal, amountReason: `${其他原因前缀}${依据}` });

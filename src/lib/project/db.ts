@@ -42,7 +42,7 @@ import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
 import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 归谁of, type 归谁 } from "@/lib/enterprise/release-cap-words";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release"; import { 备单条判断, 记退回判断, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";
-import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date";
+import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date"; import { 记签约事件 } from "./finance-board/stage-db";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -55,6 +55,7 @@ import { 标导入未沟通放回 } from "./import-history-db";
 import { 选的原因, 认跟进方式, 已签收物流状态, 运输中物流状态, type 已签收认法结果 } from "@/lib/enterprise/dict";
 import { 去不填 } from "@/lib/enterprise/dict-kinds";
 import { 生效组织规则 } from "./org-rules-store";
+import { 拼备注 } from "./note-join";
 import { 仅记录用的, 是仅记录用 } from "./system-created";
 import { 待认领条件 } from "./pending-claim";
 import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提醒头, 超时理由, 超时起点, 系统, 回收原因前缀, 算回收起点的留痕, 记沟通要下一步时间 } from "./timeout";
@@ -568,7 +569,7 @@ export async function 改节点(
   if (!结.ok && 发财务提醒) await 步("发财务提醒", 发财务提醒); else if (结.ok && 结.变了 && 推成提醒) await 步("发财务提醒", 推成提醒 as () => Promise<number>);
   const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string; pendingAt: Date } | null;
   if (结.ok && 结.变了 && 要提醒) await 步("发待判定提醒", () => 待判定结清提醒(要提醒));
-  if (结.ok && 结.变了 && 刚进订单) void 进订单补取(projectId); return 结; // 补取不等结果，不拖慢推进
+  if (结.ok && 结.变了 && 刚进订单) void 进订单补取(projectId); if (结.ok && 刚进订单) await 记签约事件(me, projectId); return 结; // 补取不等结果，不拖慢推进
 }
 
 /**
@@ -2412,11 +2413,6 @@ export function 原下一步备注(p: { nextStepText?: string | null; nextStepAt
   const 时 = p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD HH:mm") : "";
   if (!字 && !时) return null;
   return 原下一步头 + [字, 时].filter(Boolean).join(" · ");
-}
-
-/** 节点变更备注：原因、自动推进理由、原下一步，按行拼；都空 = null */
-function 拼备注(...段: (string | null | undefined)[]): string | null {
-  return 段.filter(Boolean).join("\n") || null;
 }
 
 /**
