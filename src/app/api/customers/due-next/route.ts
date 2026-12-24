@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 记得了沟通的 } from "@/lib/enterprise/customer-due";
 import { 接力抬头 } from "@/lib/enterprise/customer-due-list";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 能力 } from "@/lib/capability";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 查询串of, 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   if (!me) return NextResponse.json({ error: "未登录" }, { status: 401 });
   const 回 = (ids: string[]) => NextResponse.json({ ids }, { headers: { "Cache-Control": "no-store" } });
   const one = req.nextUrl.searchParams.get("one");
-  if (one !== null) return NextResponse.json({ 抬头: 企业版() ? await 接力抬头(me, one) : null }, { headers: { "Cache-Control": "no-store" } });
+  if (one !== null) return NextResponse.json({ 抬头: 能力("follow-perm") ? await 接力抬头(me, one) : null }, { headers: { "Cache-Control": "no-store" } });
   const href = req.nextUrl.searchParams.get("href");
   if (href === null) {
     const 行 = await prisma.customer.findMany({ where: await 客户筛选条件({ scope: "due" }), select: { id: true } });

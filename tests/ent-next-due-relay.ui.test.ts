@@ -209,6 +209,20 @@ it("存完等下一位时人已去别的客户：不被带走", async () => {
   } finally { await page.close(); }
 }, 30_000);
 
+it("存完等下一位时点了侧栏、新页还没出来：回包到了不跳；等的时候写着正在打开下一位", async () => {
+  const { page } = await open(1280, 800);
+  try {
+    let 到 = false; await 慢(page, (u) => { const x = !u.searchParams.has("href"); if (x) 到 = true; return x; }, 3000);
+    await page.evaluate(() => { const b = document.createElement("button"); b.textContent = "慢侧栏"; b.style.cssText = "position:fixed;left:0;bottom:0;z-index:99999"; document.body.append(b); });
+    await 从列表记(page, "c20"); await 填并存(page, "c20");
+    await expect.poll(() => 到, { timeout: 6000 }).toBe(true);
+    await page.getByText("正在打开下一位…").waitFor();
+    await page.getByRole("button", { name: "慢侧栏" }).click();
+    await page.waitForTimeout(3500);
+    expect(await 地址(page)).toBe("/customers/c20");
+    expect(await page.getByText("正在打开下一位…").count()).toBe(0);
+  } finally { await page.close(); }
+}, 30_000);
 it("名单一直不回：列表点记沟通停在原地并说一句，之后还能再点；存完取下一位超时回名单并说一句", async () => {
   const { page, errors } = await open(1280, 800);
   try {

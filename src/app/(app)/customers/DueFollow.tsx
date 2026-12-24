@@ -28,7 +28,8 @@ async function 取ids(query = ""): Promise<string[] | "超时" | null> {
 let 最新号 = 0;
 
 /**
- * 发一趟取数前调用，回来的函数问「这一趟还作不作数」：组件还在、人还在发起那页、之后没有更晚的一次点击。
+ * 发一趟取数前调用，回来的函数问「这一趟还作不作数」：组件还在、人还在发起那页、之后没有更晚的一次点击，
+ * 等的时候也没点过别的链接 / 按钮 / 输入框、没按过键（点了侧栏、新页还没出来时地址还没变，光认地址不够）。
  * 取名单慢的时候人可能已经去填别人了，这时再跳页会让 TA 把话记到别的客户头上
  */
 function useDue一趟() {
@@ -40,7 +41,17 @@ function useDue一趟() {
   return (址: () => string) => {
     const 号 = ++最新号;
     const 起 = 址();
-    return () => 在.current && 号 === 最新号 && 址() === 起;
+    let 动了 = false;
+    const 点 = (e: Event) => { if (e.target instanceof Element && e.target.closest("a,button,input,textarea,[role=menuitem],[role=button],[contenteditable=true]")) 动了 = true; };
+    const 键 = (e: KeyboardEvent) => { if (!["Shift", "Control", "Alt", "Meta"].includes(e.key)) 动了 = true; };
+    // 发起这一下的点击 / 回车自己不算：监听从下一拍开始
+    const 钟 = setTimeout(() => { window.addEventListener("pointerdown", 点, true); window.addEventListener("keydown", 键, true); }, 0);
+    return () => {
+      clearTimeout(钟);
+      window.removeEventListener("pointerdown", 点, true);
+      window.removeEventListener("keydown", 键, true);
+      return 在.current && !动了 && 号 === 最新号 && 址() === 起;
+    };
   };
 }
 
@@ -175,7 +186,9 @@ export function useNextDue(customerId: string, 去: (href: string) => void) {
     if (!r) return;
     // 只认路径：存完这一页自己会改地址栏参数
     const 作数 = 这一趟(() => window.location.pathname);
+    const 收提示 = message.loading("正在打开下一位…", 0);
     const 还要 = await 取ids();
+    收提示();
     if (!作数()) return;
     if (!Array.isArray(还要)) {
       void message.warning(还要 === "超时" ? "下一位取得太慢，先回到名单" : "下一位没取到，先回到名单");
