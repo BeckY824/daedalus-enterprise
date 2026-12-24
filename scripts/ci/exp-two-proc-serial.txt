@@ -17,6 +17,7 @@ tests/ent-import-rehearsal.test.ts
 tests/ent-pool-history-bench.test.ts
 tests/ent-required-block.test.ts
 tests/ent-scope-cold-cache.test.ts
+tests/export-worker-ui.test.ts
 tests/feishu-bot-review-fix.test.ts
 tests/home-confirm-candidates.test.ts
 tests/import-10k-timing.test.ts
@@ -37,3 +38,4 @@ tests/r2-ai-desktop-config.test.ts
 tests/r2-data-export.test.ts
 tests/r2-data-import.test.ts
 tests/sync-scoped-local.test.ts
+tests/team-scope-tx.test.ts

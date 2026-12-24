@@ -96,6 +96,14 @@ function 已用内存MB() {
   return { 用: Math.round((m.MemTotal - m.MemAvailable) / 1024), 换: Math.round((m.SwapTotal - m.SwapFree) / 1024) };
 }
 
+/** 哪次跑、哪种机器：同一对只认同一次里的；GitHub 会混着给不同型号的处理器，算分要按型号分开看 */
+export function 机器(cpus = os.cpus()) {
+  return {
+    跑次: `${process.env.GITHUB_RUN_ID ?? ""}#${process.env.GITHUB_RUN_ATTEMPT ?? ""}`,
+    处理器型号: cpus[0]?.model?.trim() || "未知",
+  };
+}
+
 function 拷一份() {
   // 末级目录名和原来一样，免得有用例看目录名
   const 新 = path.join(path.dirname(ROOT), "exp2p-second", path.basename(ROOT));
@@ -142,6 +150,7 @@ async function 跑(方式, 片, 共, 轮) {
   const 跑了 = 果.flatMap((r) => r.跑了).sort();
   const 记录 = {
     提交: process.env.GITHUB_SHA ?? "",
+    ...机器(),
     轮: Number(轮),
     片: Number(片),
     方式,
@@ -159,7 +168,7 @@ async function 跑(方式, 片, 共, 轮) {
     没报告: 份们.filter((_, i) => 果[i].没报告).map((x) => x.名),
     两库分开,
     核数: os.availableParallelism(),
-    总内存MB: Math.round(os.totalmem() / 1048576),
+    总内存MB: Math.round(os.totalmem() / 1024 / 1024),
     内存峰值MB: 峰.用,
     交换峰值MB: 峰.换,
   };
@@ -169,7 +178,7 @@ async function 跑(方式, 片, 共, 轮) {
     console.log(`---- ${x.名} 退出码 ${x.退出码}，日志末尾 ----`);
     console.log(fs.readFileSync(x.日志, "utf8").split("\n").slice(-200).join("\n"));
   }
-  console.log(`第 ${轮} 轮 片 ${片} ${方式}：文件 ${记录.文件数}，通过 ${记录.通过}，跳过 ${记录.跳过}，失败 ${记录.失败}；墙钟 ${记录.墙钟秒} 秒（拷目录 ${记录.拷目录秒}）；${记录.核数} 核；内存峰值 ${峰.用} / ${记录.总内存MB} MB`);
+  console.log(`第 ${轮} 轮 片 ${片} ${方式}：文件 ${记录.文件数}，通过 ${记录.通过}，跳过 ${记录.跳过}，失败 ${记录.失败}；墙钟 ${记录.墙钟秒} 秒（拷目录 ${记录.拷目录秒}）；${记录.核数} 核 ${记录.处理器型号}；内存峰值 ${峰.用} / ${记录.总内存MB} MB`);
   console.log(`失败名单：${记录.红文件.join(" ") || "无"}`);
   console.log(`EXP2P ${JSON.stringify(记录)}`);
   process.exitCode = 全绿 ? 0 : 1;
@@ -195,6 +204,7 @@ function 自测(共) {
     try { 核对(原, 坏); } catch { 拦了 = true; }
     if (!拦了) throw new Error("核对拦不住坏的分法");
   }
+  if (机器([{ model: " 甲型 " }, { model: "乙型" }]).处理器型号 !== "甲型" || 机器([]).处理器型号 !== "未知") throw new Error("处理器型号没记对");
   console.log(`自测过：${共} 片合计 ${见过.length} 个文件，串行名单 ${串行名单.length} 份都在`);
 }
 
