@@ -36,3 +36,6 @@ export const 发货走向: Record<发货状态, readonly 发货状态[]> = {
   已放行: ["已安排", "已发货", "已备好", "已取消"], 已安排: ["已发货", "已备好", "已取消"], 已发货: ["已签收"], 已签收: [], 已取消: [],
 };
 export const 能走 = <T extends string>(走向: Record<T, readonly T[]>, 从: string, 到: T): boolean => ((走向 as Record<string, readonly T[] | undefined>)[从] ?? []).includes(到);
+
+/** 作废批次上确认到账被库里拦下（迁移 20261224103500）时页面说的话；Prisma 读不到触发器原文，页面要自己判批次状态后说这句 */
+export const 批次作废不能确认话 = "这一批已经作废，不能再确认到账";

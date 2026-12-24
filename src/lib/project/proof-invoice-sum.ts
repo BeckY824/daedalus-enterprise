@@ -7,7 +7,7 @@ import { 费用口径of } from "./invoiced-state";
 import { 开票超可开票话 } from "./settle-view";
 import { 已开票合计of, 超可开票, type 已开票合计结果 } from "./proof-rules";
 
-type 项目行 = { id: string; invoicedAmount: number | null; currency: string | null; contractCurrency: string | null };
+type 项目行 = Parameters<typeof 开票分母含算法>[1] & { invoicedAmount: number | null; currency: string; contractCurrency: string | null };
 
 export async function 发票合计们(tx: { entProjectInvoice: typeof prisma.entProjectInvoice }, p: 项目行): Promise<已开票合计结果> {
   const 全 = await tx.entProjectInvoice.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, voidedAt: true } });

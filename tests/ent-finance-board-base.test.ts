@@ -32,6 +32,9 @@ import { 变更走向, 发货走向, 能走 } from "@/lib/project/finance-board/
 import { 是无凭证原因, 没凭证要选话 } from "@/lib/project/proof-rules";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 
+import { 开票条件 } from "@/lib/project/invoiced-state";
+import { 发票合计生效 } from "@/lib/project/proof-switch";
+
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 只读: 人, 生产: 人, 项目id = "", 客户id = "";
 const T0 = 1_900_000_000_000;
@@ -109,6 +112,62 @@ describe("平台批次", () => {
     await expect(改({ status: "待核", voidedAt: null })).rejects.toThrow();
     await expect(prisma.entPlatformSettleItem.create({ data: { settleId: 批.id, projectId: 项目id } })).rejects.toThrow();
     expect(await prisma.entPlatformSettle.findUniqueOrThrow({ where: { id: 批.id } })).toMatchObject({ status: "已作废" });
+  });
+});
+
+describe("作废批次的到账", () => {
+  it("作废的批次不许再确认到账：新登记即确认、改成确认、挪进来、撤销作废都拦；撤确认和作废到账照旧", async () => {
+    const 批 = () => prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY" } });
+    const [废, 活] = [await 批(), await 批()];
+    const 认 = { confirmedById: "u", confirmedAt: new Date(T0) };
+    const 款 = (settleId: string, 多 = {}) => prisma.entPlatformReceipt.create({ data: { settleId, amount: 1, currency: "CNY", paidAt: new Date(T0), createdById: "u", ...多 } });
+    const 改 = (id: string, data: object) => prisma.entPlatformReceipt.update({ where: { id }, data });
+    const 待 = await 款(废.id), 已废 = await 款(废.id, { ...认, voidedAt: new Date(T0) }), 别处 = await 款(活.id, 认);
+    await prisma.entPlatformSettle.update({ where: { id: 废.id }, data: { status: "已作废", voidedAt: new Date(T0) } });
+    for (const 做 of [() => 款(废.id, 认), () => 改(待.id, 认), () => 改(别处.id, { settleId: 废.id }), () => 改(已废.id, { voidedAt: null })]) await expect(做()).rejects.toThrow(); // Prisma 把触发器报错换成它自己的话，页面照 批次作废不能确认话 说
+    await 改(待.id, { voidedAt: new Date(T0) });
+    await 改(已废.id, { confirmedById: null, confirmedAt: null });
+    await 改(别处.id, { note: "照旧能改" });
+  });
+  it("作废和确认到账同时点只成一个；作废批次里的单清不掉作废标记", async () => {
+    const 批 = await prisma.entPlatformSettle.create({ data: { platform: "编造平台", currency: "CNY" } });
+    const 单 = await prisma.entPlatformSettleItem.create({ data: { settleId: 批.id, projectId: 项目id } });
+    const 款 = await prisma.entPlatformReceipt.create({ data: { settleId: 批.id, amount: 1, currency: "CNY", paidAt: new Date(T0), createdById: "u" } });
+    const 两 = await Promise.allSettled([
+      prisma.entPlatformSettle.update({ where: { id: 批.id }, data: { status: "已作废", voidedAt: new Date(T0) } }),
+      prisma.entPlatformReceipt.update({ where: { id: 款.id }, data: { confirmedById: "u", confirmedAt: new Date(T0) } }),
+    ]);
+    expect(两.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    await prisma.entPlatformReceipt.update({ where: { id: 款.id }, data: { confirmedById: null, confirmedAt: null } });
+    await prisma.entPlatformSettle.updateMany({ where: { id: 批.id, status: "待核" }, data: { status: "已作废", voidedAt: new Date(T0) } });
+    await expect(prisma.entPlatformSettleItem.update({ where: { id: 单.id }, data: { voidedAt: null } })).rejects.toThrow();
+  });
+});
+
+describe("一千二百个号：分批查、分批写", () => {
+  const 号们 = (有: string) => [...Array.from({ length: 1200 }, (_, i) => `编造号${i}`), 有];
+  it("开票筛带 1200 个清零号：不报错，数和列表都对", async () => {
+    await 开(true, undefined); await 写能力开关("invoice-by-amount", true); await 写能力开关("finance-proof", true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    expect(发票合计生效()).toBe(true);
+    await prisma.project.update({ where: { id: 项目id }, data: { invoicedAmount: 5 } });
+    const 数 = async (where: object) => [await prisma.project.count({ where: { id: 项目id, AND: [where] } }), (await prisma.project.findMany({ where: { AND: [where] }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], skip: 0, take: 20 })).length];
+    expect(await 数(开票条件.已开(号们("别的")))).toEqual([1, 1]);
+    expect(await 数(开票条件.已开(号们(项目id)))).toEqual([0, 0]);
+    expect(await 数(开票条件.没开(号们("别的")))).toEqual([0, 0]);
+    expect(await 数(开票条件.没开(号们(项目id)))).toEqual([1, 1]);
+    await 写能力开关("invoice-by-amount", undefined); await 写能力开关("finance-proof", undefined);
+  });
+  it("财务写段报了 1200 个项目：改、删照样只限这些项目", async () => {
+    await 开(true, true);
+    const 别的 = (await prisma.project.create({ data: { name: "编造订单二", customerId: 客户id, ownerId: 销售.id, creatorId: 销售.id, phase: "线索", node: "潜客培育" } })).id;
+    const 甲 = await 申请();
+    const 乙 = await prisma.entInvoiceRequest.create({ data: { projectId: 别的, title: "编造抬头二", invoiceKind: "专票", amount: 1, currency: "CNY", byUserId: 销售.id } });
+    const 写 = <T,>(fn: () => Promise<T>) => 以(财务, () => 财务板块写("财务", 号们(项目id), fn));
+    expect(await 写(async () => await prisma.entInvoiceRequest.updateMany({ data: { title: "改过" } }))).toEqual({ count: 1 });
+    expect((await 写(async () => await prisma.entInvoiceRequest.update({ where: { id: 甲.id }, data: { title: "又改" } }))).title).toBe("又改");
+    await expect(写(async () => await prisma.entInvoiceRequest.update({ where: { id: 乙.id }, data: { title: "越界" } }))).rejects.toThrow();
+    expect(await 写(async () => await prisma.entInvoiceRequest.deleteMany({}))).toEqual({ count: 1 });
+    expect((await prisma.entInvoiceRequest.findMany()).map((x) => x.title)).toEqual(["编造抬头二"]);
   });
 });
 
