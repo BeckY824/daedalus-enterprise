@@ -259,7 +259,12 @@ test("多角色：老板给销售甲加上市场管理，他就能分配线索�
   await page.context().clearCookies();
   await 登录(page, "老板");
   抽屉 = await 开抽屉();
-  await 抽屉.locator(".ant-select-selection-item", { hasText: "市场管理" }).locator(".ant-select-selection-item-remove").click();
+  // 抽屉刚滑出来时点叉可能没落上（光标进了框、标签还在）：没去掉就再点
+  const 市场标签 = 抽屉.locator(".ant-select-selection-item", { hasText: "市场管理" });
+  await expect(async () => {
+    if (await 市场标签.count()) await 市场标签.locator(".ant-select-selection-item-remove").click({ timeout: 2_000 });
+    await expect(市场标签).toHaveCount(0, { timeout: 2_000 });
+  }).toPass();
   await 抽屉保存(抽屉);
   await expect.poll(角色).toBe("sales");
   await 看分配(false);

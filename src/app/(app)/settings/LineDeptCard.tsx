@@ -98,7 +98,7 @@ export default function LineDeptCard({
               <Select data-set-id="org.line_dept"
                 mode="multiple"
                 allowClear
-                style={{ width: "100%", maxWidth: 480, display: "block", marginTop: 4 }}
+                style={{ width: "100%", maxWidth: 480, display: "flex", marginTop: 4 }}
                 aria-label={`${l}参与自动分配的部门`}
                 data-testid={`org-line-depts-${l}`}
                 disabled={!设置.能改 || 忙}

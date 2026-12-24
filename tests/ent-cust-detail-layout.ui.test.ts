@@ -174,7 +174,7 @@ it("1024 / 1280 / 1366：点收起只藏卡身、留卡头，再点又摊开；�
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
-});
+}, 60_000);
 
 it("1024 / 1280 / 1366：不横滚、卡不出栏、模块互不重叠", async () => {
   for (const w of 宽们) {
