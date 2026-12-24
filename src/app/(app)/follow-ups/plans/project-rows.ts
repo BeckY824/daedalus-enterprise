@@ -20,7 +20,7 @@ export async function 取项目行(me: Awaited<ReturnType<typeof requireUser>>, 
   const 详情们 = new Map((await 分段查(ids, (段) => prisma.project.findMany({ where: { ...进行中有下一步, id: { in: 段 } }, select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } } }))).map((r) => [r.id, r]));
   // 轻取与取详情之间项目被删：详情缺的行直接不出现（不抛错）
   const rows = ids.flatMap((id) => { const d = 详情们.get(id); return d ? [d] : []; });
-  const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 名 = new Map((await 分段查([...new Set(rows.map((r) => r.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   // 查询已保证没结局；在公海的带标记，页面「我的」范围滤掉、团队范围打码。一页一次问组织和切换视图，行内同步算，不按行查库
   const [进不了, 链, 跳过, org] = await Promise.all([市场进不了详情的(me.id, rows.map((r) => r.id)), 项目链接们(me, rows.map((r) => r.id)), 视图中跳过(), 权限组织()]);
   return rows.map((r) => ({
