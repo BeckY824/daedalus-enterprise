@@ -43,7 +43,7 @@ export async function 切换收藏(customerId: string, 要亮?: boolean): Promis
   if (await 正在切换视图()) return { ok: false, error: await 收藏拒话(视图星标话) };
   const 有 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } });
   if (!有) return { ok: false, error: "这位客户已经不在了" };
-  await 备好星标(user.id);
+  if (!(await 备好星标(user.id))) return { ok: false, error: "没存上，再点一次试试" };
   const 键 = { userId: user.id, customerId, openMark: 1 };
   const 收藏了 = 要亮 ?? !(await prisma.customerStar.findFirst({ where: 键, select: { id: true } }));
   await 存(() =>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "antd";
+import { Button, Tooltip } from "antd";
 import { StarFilled, StarOutlined } from "@ant-design/icons";
 import FavoriteStar, { 星标话 } from "@/components/FavoriteStar";
 import { NextStepTimeButton, type 存下一步时间 } from "@/components/NextStepTimeButton";
@@ -14,11 +14,13 @@ type 行 = { id: string; 星?: boolean; 下一步?: 下一步 | null };
 /** 勾选框和客户名之间那一列。手机卡片用同一个 render（手机卡.前） */
 export function 星列<T extends 行>({ 切, 排前, 换排 }: { 切?: 切星; 排前: boolean; 换排: (开: boolean) => void }): 列<T> {
   return {
-    key: "star", width: 44, 常驻: true, fixed: "left", className: "cust-star-col",
+    key: "star", width: 32, 常驻: true, fixed: "left", className: "cust-star-col",
     title: (
-      <Button type="text" size="small" className={`cust-star-head${排前 ? " on" : ""}`} aria-label="星标排前" aria-pressed={排前} title={排前 ? "恢复原来的排序" : "星标排最前"} onClick={() => 换排(!排前)}>
-        {排前 ? <><StarFilled />↓</> : <StarOutlined />}
-      </Button>
+      <Tooltip title={排前 ? "恢复原来的排序" : "星标排最前"}>
+        <Button type="text" size="small" className={`cust-star-head${排前 ? " on" : ""}`} aria-label="星标排前" aria-pressed={排前} onClick={() => 换排(!排前)}>
+          {排前 ? <><StarFilled />↓</> : <StarOutlined />}
+        </Button>
+      </Tooltip>
     ),
     render: (_, r) =>
       切 ? (
@@ -47,11 +49,14 @@ export function 下一步列<T extends 行>(开: boolean, 存?: 存下一步时�
 /** 手机卡片多出的那一行，和表格那一列同一个开关、同一个格 */
 export const 下一步附 = (开: boolean) => (开 ? [{ 标: "下一步", 格: "starNextStep" }] : []);
 
-export function 只看星标钮({ 开, 换 }: { 开: boolean; 换: (开: boolean) => void }) {
+/** 收 = 窄屏只留星形图标 */
+export function 只看星标钮({ 开, 换, 收 }: { 开: boolean; 换: (开: boolean) => void; 收?: boolean }) {
   return (
-    <Button className={`cust-star-only${开 ? " on" : ""}`} aria-pressed={开} icon={开 ? <StarFilled /> : <StarOutlined />} onClick={() => 换(!开)}>
-      只看星标
-    </Button>
+    <Tooltip title={收 ? "只看星标" : undefined}>
+      <Button className={`cust-star-only${开 ? " on" : ""}`} aria-label="只看星标" aria-pressed={开} icon={开 ? <StarFilled /> : <StarOutlined />} onClick={() => 换(!开)}>
+        {收 ? null : "只看星标"}
+      </Button>
+    </Tooltip>
   );
 }
 

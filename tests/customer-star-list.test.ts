@@ -42,6 +42,8 @@ import { 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { 星前分页 } from "@/lib/customer-star-list";
+import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 切换收藏 } from "@/app/(app)/favorites";
 
 type 人 = typeof mocks.user;
 const 造人 = async (key: string, bizRole: string): Promise<人> => {
@@ -164,7 +166,67 @@ describe("星标的客户：打开列表就看得到，停在哪个范围、在�
       expect(p.total).toBe(3);
     }
     const 全 = await 当(总管, () => 取全部客户ids({ star: "1", scope: "mine" }));
+    console.log("全选探针", JSON.stringify(全));
     expect(全.ok && [...全.ids].sort()).toEqual([c[0], c[2], c[4]].sort());
+  });
+});
+
+describe("只看星标和公海页同一套挡法", () => {
+  const 公海页 = () => 当(甲, async () => (await 打开({ pool: "1" })).rows);
+
+  it("公海按业务线开着：别线公海客户整行不出（列表、关键词、全选、上下位、下一步）", async () => {
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { line: "内贸" } });
+    const 外 = await 造人("wai", "sales");
+    await prisma.entMember.update({ where: { userId: 外.id }, data: { line: "外贸" } });
+    const k = await prisma.customer.create({ data: { name: "别线客", salesOwnerId: 外.id, phone: "13900000001", bizLine: "外贸", remark: "别线备注" } });
+    await prisma.customerPool.create({ data: { customerId: k.id, reason: "手动" } });
+    await prisma.customerStar.create({ data: { userId: 甲.id, customerId: k.id } });
+    await setSetting(公海按线开关key, true);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    expect((await 公海页()).map((r) => r.id)).not.toContain(k.id);
+    for (const sp of [{ star: "1" }, { star: "1", keyword: "客" }, { star: "1", starTop: "1" }] as Record<string, string>[]) {
+      expect([sp, 名们(await 打开(sp))]).toEqual([sp, ["客2", "客0"]]);
+      expect([sp, (await 当(甲, async () => (await 客户列表取页(sp))!(1))).ids]).toEqual([sp, [c[2], c[0]]]);
+      const 全 = await 当(甲, () => 取全部客户ids(sp));
+      expect(全.ok && 全.ids).not.toContain(k.id);
+    }
+  });
+
+  it("90 天回避期里自己放掉的客户不出；公海客户名、号码打码和公海页一致", async () => {
+    await prisma.customer.update({ where: { id: c[0] }, data: { poolPrevOwnerId: 甲.id } });
+    await prisma.customerPool.create({ data: { customerId: c[0], reason: "手动" } });
+    await prisma.customer.update({ where: { id: c[2] }, data: { name: "13900000002" } });
+    await prisma.customerPool.create({ data: { customerId: c[2], reason: "手动" } });
+    忘掉企业版范围();
+    const 池 = await 公海页();
+    const 星 = (await 打开({ star: "1" })).rows;
+    expect(池.map((r) => r.id)).toEqual([c[2]]);
+    expect(星.map((r) => r.id)).toEqual([c[2]]);
+    const 取 = (r: 行) => [r.name, (r as 行 & { phone: string }).phone];
+    expect(取(星[0])).toEqual(取(池[0]));
+    expect(星[0].name).not.toContain("13900000002");
+  });
+});
+
+describe("老收藏搬家遇到库忙", () => {
+  it("客户页照常打开（按老收藏亮星）、记日志、点星不写；下次再搬", async () => {
+    await prisma.customerStar.deleteMany({ where: { userId: 甲.id } });
+    await setSetting(`favorites:${甲.id}`, [c[1], c[3]]);
+    const 记 = vi.spyOn(console, "error").mockImplementation(() => {});
+    const 忙 = vi.spyOn(prisma, "$transaction").mockRejectedValue(Object.assign(new Error("database is locked"), { code: "P1008" }));
+    try {
+      expect((await 打开({})).rows.filter((r) => r.星).map((r) => r.name)).toEqual(["客3", "客1"]);
+      expect(名们(await 打开({ star: "1" }))).toEqual(["客3", "客1"]);
+      expect((await 当(甲, () => 切换收藏(c[1], false))).ok).toBe(false);
+      expect(记).toHaveBeenCalled();
+      expect(await prisma.customerStar.count({ where: { userId: 甲.id } })).toBe(0);
+    } finally {
+      忙.mockRestore();
+      记.mockRestore();
+    }
+    expect(名们(await 打开({ star: "1" }))).toEqual(["客3", "客1"]);
+    expect(await prisma.customerStar.count({ where: { userId: 甲.id, openMark: 1 } })).toBe(2);
   });
 });
 

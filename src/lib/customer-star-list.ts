@@ -67,7 +67,7 @@ export async function 带下一步<T extends { id: string }>(开: boolean, me: �
   if (!开 || !rows.length) return rows;
   const 们 = await 分段查(rows.map((r) => r.id), (段) => 我能看的项目们(me, { customerId: { in: 段 }, result: null, deletedAt: null }));
   const 详 = new Map(
-    (await 分段查(们.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, nextStepAt: true, ownerId: true } })))
+    (await 分段查(们.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, nextStepAt: true, ownerId: true, pooledAt: true } })))
       .map((p) => [p.id, p]),
   );
   const [跳过, org] = await Promise.all([视图中跳过(), 权限组织()]);
@@ -77,7 +77,7 @@ export async function 带下一步<T extends { id: string }>(开: boolean, me: �
     const x = 详.get(p.id);
     const at = x?.nextStepAt?.toISOString() ?? null;
     const 现 = 出.get(p.customerId);
-    if (!现 || (at && (!现.at || at < 现.at))) 出.set(p.customerId, { projectId: p.id, at, 墙钟: 下一步墙钟(x?.nextStepAt), 能改: !跳过 && !!x && 能改项目下一步时间(me, { ownerId: x.ownerId, pooledAt: null, result: null }, org) });
+    if (!现 || (at && (!现.at || at < 现.at))) 出.set(p.customerId, { projectId: p.id, at, 墙钟: 下一步墙钟(x?.nextStepAt), 能改: !跳过 && !!x && 能改项目下一步时间(me, { ownerId: x.ownerId, pooledAt: x.pooledAt, result: null }, org) });
   }
   return rows.map((r) => ({ ...r, 下一步: 出.get(r.id) ?? null }));
 }

@@ -23,7 +23,7 @@ const 已搬键 = (userId: string) => `favorites-moved:${userId}`;
 
 /**
  * 这个人的星现在在哪。null = 在星标表里（没有老收藏、搬过了、或这一下刚搬完）；
- * 数组 = 还没搬、又在切换视图看别人（只读，不替他写库），直接按老键里的编号显示。
+ * 数组 = 还没搬：切换视图看别人（只读，不替他写库），或这一下没搬成（库忙等，下次再搬），直接按老键里的编号显示。
  * 老收藏不在迁移里搬（迁移只建表）：本人第一次读或点星时搬。老键不删
  */
 export async function 星的来处(userId: string): Promise<string[] | null> {
@@ -32,24 +32,22 @@ export async function 星的来处(userId: string): Promise<string[] | null> {
   if (行.some((r) => r.key === 已搬键(userId))) return null;
   const 老 = 行.find((r) => r.key === 老收藏键(userId));
   if (!老) return null;
-  if (await 正在切换视图()) {
-    try {
-      const ids: unknown = JSON.parse(老.value);
-      return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
-    } catch {
-      return [];
-    }
-  }
   // 收藏是本人的偏好，只读角色也照搬（同点星，见 app/(app)/favorites.ts 存）
-  await 系统写(() => 搬老收藏(userId));
-  return null;
+  if (!(await 正在切换视图()) && (await 系统写(() => 搬老收藏(userId)))) return null;
+  try {
+    const ids: unknown = JSON.parse(老.value);
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
  * 同一事务里先占「已搬」标记、再插星：两个窗口同时进来，后到的那个撞主键整个回滚（不重）；插失败标记一起回滚（不丢）。
- * 没有时刻的留空不编；这人对这位客户已经有过任何一行（含点灭的）就不插
+ * 没有时刻的留空不编；这人对这位客户已经有过任何一行（含点灭的）就不插。
+ * 回 false = 没搬成（库忙等）：只记日志不往外抛，客户页照常打开
  */
-async function 搬老收藏(userId: string): Promise<void> {
+async function 搬老收藏(userId: string): Promise<boolean> {
   try {
     await prisma.$transaction(async (tx) => {
       await tx.setting.create({ data: { key: 已搬键(userId), value: "true" } });
@@ -60,14 +58,17 @@ async function 搬老收藏(userId: string): Promise<void> {
           AND NOT EXISTS (SELECT 1 FROM "CustomerStar" x WHERE x."userId" = ${userId} AND x."customerId" = j.value)`;
     });
   } catch (e) {
-    if ((e as { code?: unknown } | null)?.code === "P2002") return;
-    throw e;
+    if ((e as { code?: unknown } | null)?.code !== "P2002") {
+      console.error("[客户星标] 老收藏没搬成，下次再搬", e instanceof Error ? e.message : e);
+      return false;
+    }
   }
+  return true;
 }
 
-/** 点星之前先把老收藏搬进来（不然点灭的那位表里还没有行，搬的时候又亮回来） */
-export async function 备好星标(userId: string): Promise<void> {
-  await 星的来处(userId);
+/** 点星之前先把老收藏搬进来（不然点灭的那位表里还没有行，搬的时候又亮回来）。false = 没搬成，这一下别写 */
+export async function 备好星标(userId: string): Promise<boolean> {
+  return (await 星的来处(userId)) === null;
 }
 
 export async function 收藏了吗(userId: string, customerId: string): Promise<boolean> {
