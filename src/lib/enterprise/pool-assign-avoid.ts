@@ -5,18 +5,19 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 公海客户放回人们 } from "@/lib/owner-log-db";
-import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
+import { 原负责人回避, 回避豁免, 冷却客户的 } from "@/lib/project/pool-owner";
 import { 冷却起点 } from "./pool-cooldown";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 回避分配话们 } from "./pool-say";
 import type { SessionUser } from "@/lib/auth";
 import { 忘掉企业版范围 } from "./visibility";
 
-/** 这批线索公海项目里要挡的：id → 原因。和 原负责人挡着 同一判法（poolPrevOwnerId 是我、进公海没满 90 天），整批一次查 */
+/** 这批线索公海项目里要挡的：id → 原因。和 原负责人挡着 同一判法（poolPrevOwnerId 是我、进公海没满 90 天，或客户是我放掉的还在冷却），整批查 */
 export async function 回避的公海项目(me: SessionUser, ids: string[]): Promise<Map<string, string>> {
   if (!原负责人回避() || !ids.length || (await 回避豁免(me))) return new Map();
   const 中 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 }, poolPrevOwnerId: me.id, pooledAt: { gte: 冷却起点() } }, select: { id: true } })));
-  return 中.length ? 回避分配话们(中.map((p) => p.id), me.id) : new Map();
+  const 挡 = [...new Set([...中, ...(await 冷却客户的(me.id, ids))].map((p) => p.id))];
+  return 挡.length ? 回避分配话们(挡, me.id) : new Map();
 }
 
 /** 这批公海客户里要挡的 */

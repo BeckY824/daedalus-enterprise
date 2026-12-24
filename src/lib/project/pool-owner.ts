@@ -179,7 +179,7 @@ export async function 公海里历史负责人是(db: 读项目, 人们: readonl
 }
 
 /** 所在客户还在他 90 天冷却里的公海项目（T-0975，判定在 return-cooldown-db.ts）；动态引：那边引着本文件 */
-async function 冷却客户的(meId: string, 只看?: readonly string[]): Promise<{ id: string; creatorId: string }[]> {
+export async function 冷却客户的(meId: string, 只看?: readonly string[]): Promise<{ id: string; creatorId: string }[]> {
   const [{ 冷却客户的公海项目 }, { prisma }] = await Promise.all([import("@/lib/enterprise/return-cooldown-db"), import("@/lib/prisma")]);
   return 冷却客户的公海项目(prisma, meId, 只看);
 }
