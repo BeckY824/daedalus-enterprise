@@ -155,7 +155,10 @@ it("全公司规则：灰着写只有总管理能改；「找总管理开通」�
   try {
     await page.evaluate(() => { (window as unknown as { __act: unknown }).__act = (n: string) => (n === "找总管理开通" ? { ok: true, 发给: ["周宁"] } : { ok: true }); });
     const 行 = page.getByRole("listitem").filter({ hasText: "客户回收天数" });
-    await 行.getByText("只有总管理能改").waitFor();
+    // 「只有总管理能改」整块只写一条，不再每行重复（T-1100）
+    const 块 = page.getByRole("region", { name: "全公司规则" });
+    await 块.getByText("只有总管理能改").waitFor();
+    expect(await 块.getByText("只有总管理能改").count()).toBe(1);
     await 行.getByRole("button", { name: "找总管理开通" }).click();
     await 行.getByRole("status").filter({ hasText: "已发给 周宁" }).waitFor();
     expect((await 调用们(page)).filter(([n]) => n === "找总管理开通").map(([, a]) => a)).toEqual([["recycle"]]);
@@ -186,7 +189,7 @@ it("搜一项：「分配」搜到线索配额（写明在哪个页签），回�
     await page.getByRole("tab", { name: /我能做什么/ }).filter({ hasText: "我能做什么 › 持有上限" }).waitFor();
     await 搜.press("Enter");
     await page.getByRole("tab", { name: /我能做什么/, selected: true }).waitFor();
-    // 一页连续（12-07）：整段 section#rules（aria-labelledby 段标题）是唯一的同名 region，里面的卡片不再重复 aria-label
+    // 「全公司规则」并在「我能做什么」段下半（T-1089）：是带自己小标题的唯一同名 region
     await page.getByRole("region", { name: "全公司规则" }).waitFor();
   } finally { await page.close(); }
 });
@@ -248,17 +251,21 @@ it("Windows 1024 / 1280 / 1366 + 超长名字：页面不横滚，页签名、�
       const { page } = await 开页(browser, 页包, props("成员", { me: { id: "u1", name: 长名, email: "u1", role: "SALES", title: "" }, 我的角色: ["sales_mgr", "marketing_mgr", "channel_ops"], 线索配额: { 行, 不限额: false } }), w, `?tab=${tab}`);
       try {
         // 一页连续（12-07）：没有 tabpanel，每栏是 section#<key>；?tab= 进页会强挂并滚到那段
-        await page.locator(`#${tab} .set-sec-ph`).waitFor({ state: "detached" });
-        expect(await page.locator(`#${tab} :is(li, table, .ant-card)`).count(), `${w} ${tab} 有内容`).toBeGreaterThan(0);
+        // 旧链接 ?tab=rules 落在「我能做什么」段（T-1089），量的是段里「全公司规则」那一块
+        const 段 = tab === "rules" ? "perm" : tab;
+        const 框 = tab === "rules" ? '#perm [aria-labelledby="set-rules-h"]' : `#${tab}`;
+        await page.locator(`#${段} .set-sec-ph`).waitFor({ state: "detached" });
+        expect(await page.locator(`${框} :is(li, table, .ant-card)`).count(), `${w} ${tab} 有内容`).toBeGreaterThan(0);
+        await page.locator(`${框} li`).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
         await page.waitForTimeout(500);
         const r = await page.evaluate((k) => {
-          const 体 = document.querySelector(`#${k}`)!.getBoundingClientRect();
-          const 超 = [...document.querySelectorAll(`#${k} li, #${k} section`)].filter((el) => el.getBoundingClientRect().right > 体.right + 1).length;
-          const 第一项 = document.querySelector(`#${k} li`);
+          const 体 = document.querySelector(k)!.getBoundingClientRect();
+          const 超 = [...document.querySelectorAll(`${k} li, ${k} section`)].filter((el) => el.getBoundingClientRect().right > 体.right + 1).length;
+          const 第一项 = document.querySelector(`${k} li`);
           let 盖住 = false;
           if (第一项) { const b = 第一项.getBoundingClientRect(); const hit = document.elementFromPoint(b.left + 8, b.top + b.height / 2); 盖住 = !!hit && !第一项.contains(hit); }
           return { 横滚: document.documentElement.scrollWidth > window.innerWidth + 1, 超, 盖住 };
-        }, tab);
+        }, 框);
         expect(r, `${w} ${tab}`).toEqual({ 横滚: false, 超: 0, 盖住: false });
       } finally { await page.close(); }
     }
@@ -356,7 +363,8 @@ it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，�
     expect(全).not.toContain("org.rule.switch"); // 不可见段（没给组织架构数据）的开关不列出
     await page.getByRole("searchbox", { name: "搜索设置" }).fill("教练");
     const 词后 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
-    expect(词后).toEqual(["ai.coach_review", "asr.switch", "business.coach_desk", "business.coach_desk_no_contact_on", "business.coach_desk_next_overdue_on", "business.coach_desk_node_stuck_on", "business.coach_desk_topic_no_reply_on", "business.coach_desk_blocker_over_on"]); // 02 主管工作台开关别名含「教练」，搜「教练」会多命中这六项；另有「录音点评（语音转文字）」开关，别名含「教练 销售教练」（开关表 coach_rec → asr.switch，设置页搜索认开关表登记的词），也命中
+    // 话术库开关（别名带「教练」）归「AI 与录音点评」段，系统管理员看得见（T-1089）
+    expect(词后).toEqual(["ai.coach_review", "asr.switch", "business.coach_desk", "business.coach_desk_no_contact_on", "business.coach_desk_next_overdue_on", "business.coach_desk_node_stuck_on", "business.coach_desk_topic_no_reply_on", "business.coach_desk_blocker_over_on", "org.switch.script_library"]); // 02 主管工作台开关别名含「教练」，搜「教练」会多命中这六项；另有「录音点评（语音转文字）」开关，别名含「教练 销售教练」（开关表 coach_rec → asr.switch，设置页搜索认开关表登记的词），也命中
     await page.getByTestId("set-only-switch").click();
     expect(await page.getByRole("tab", { name: /开关总览/ }).count()).toBe(0);
   } finally { await page.close(); }
@@ -373,7 +381,8 @@ it("隐藏潜客培育（10.1 审后）：写「潜客培育」，「只看开�
 }, 60_000);
 
 it("旧链接 ?tab=switches（单 2b 审后）：系统管理员打开「只看开关」按下；销售落回默认不按下", async () => {
-  const 管 = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280, "?tab=switches");
+  // 旧链接落在「线索分配」组（T-1089、T-1090），系统管理员在企业版里一定带组织架构数据
+  const 管 = await 开页(browser, 页包, props("系统管理员", { 客户回收: true, 组织架构: 组织架构带开关 }), 1280, "?tab=switches");
   try {
     expect(await 管.page.getByTestId("set-only-switch").getAttribute("aria-checked")).toBe("true");
   } finally { await 管.page.close(); }
@@ -416,7 +425,10 @@ it("U-15：「我能做什么」段里标题只出现一次（外层 h2），不
     const 段 = page.locator('[data-set-sec="perm"]');
     await 段.waitFor();
     expect(await 段.getByText("我能做什么", { exact: true }).count()).toBe(1);
-    expect(await 段.locator(".set-id-who").count()).toBe(1);
+    // 下半并进了「全公司规则」（T-1089）：它的小标题也只写一次；两块各一条副说明，卡里不再写加粗标题
+    expect(await 段.getByText("全公司规则", { exact: true }).count()).toBe(1);
+    expect(await 段.locator(".set-id-who").count()).toBe(2);
+    expect(await 段.locator(".set-id-h b").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

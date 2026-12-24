@@ -33,8 +33,9 @@ export function PermTab({ 身份名, 项们 }: { 身份名: string; 项们: 能�
 
 export function RulesTab({ 当前值 = {} }: { 当前值?: Partial<Record<string, string>> }) {
   return (
-    <section className="set-id">
-      {/* 标题「全公司规则」由外层段标题写（U-15⑥）；这里只留副说明 */}
+    <section className="set-id" aria-labelledby="set-rules-h">
+      {/* 这块并在「我能做什么」段下半（T-1089），外层段标题不再是它的名字，自己带一个小标题 */}
+      <h3 id="set-rules-h" className="set-sub-h">全公司规则</h3>
       <div className="set-id-h">
         <span className="set-id-who">影响全公司，只有总管理能改；灰掉的只能看</span>
       </div>
