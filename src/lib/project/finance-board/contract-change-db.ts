@@ -19,6 +19,7 @@ import { 多合同开着 } from "../contracts-switch";
 import { 能看合同, type 合同操作人 } from "../contracts-db";
 import { 规整合同, 合计合同, 两位 } from "../contracts";
 import { 财务板块开着 } from "./switch";
+import { 调平付款阶段 } from "./stage-db";
 import { 按身份写 } from "./write";
 import { 能走, 变更走向, 变更种类们, type 变更状态 } from "./states";
 
@@ -185,11 +186,12 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
   const 名 = 规整文件名(x.文件.name);
   const 超 = 超限说明(名, x.文件.字节.byteLength);
   if (超) return 拒(超);
-  let 知: 知会 | undefined;
+  let 知: 知会 | undefined, 项目号 = "";
   const 结 = await 写新表(me, org, await 变更的项目(changeId), () => 合同写(() => 凭证写(() => 查完再写(async (tx): Promise<结果> => {
     const c = await 取变更(tx, changeId);
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
     const p = c.project;
+    项目号 = p.id;
     if (!能发起(me, p, org)) return 拒("只有项目负责人或财务能上传签好件");
     if (丢了(p)) return 拒(丢单话);
     if (c.status !== "已同意") return 拒(c.status === "待审" || c.status === "待重审" ? "财务还没同意，同意以后再传" : 被抢话);
@@ -227,6 +229,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     知 = 知of(p, c.byUserId);
     return { ok: true, id: c.id, status: 到, 提示 };
   }))));
+  if (结.ok && 结.status === "已生效") await 调平付款阶段(me, 项目号);
   if (结.ok && 结.status === "待重审") await 通知变更(org, 结.id, 结.status, 知!, 现在);
   return 结;
 }

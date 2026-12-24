@@ -15,9 +15,11 @@ import { 是首款节点 } from "../finance-required";
 import { 结算开着 } from "../settle-switch";
 import { 多合同开着 } from "../contracts-switch";
 import { 财务板块开着 } from "./switch";
+import { 是老单 } from "./order-age";
+import { 取新老单时刻 } from "./order-age-db";
 import { 按身份写, 看不到项目话 } from "./write";
 import { 阶段触发们, 天数算法们 } from "./states";
-import { 分, 元, 应收of, 冲抵, 款齐of, 阶段调到应收, type 币额, type 阶段, type 到账, type 退款 } from "./money";
+import { 分, 元, 应收of, 冲抵, 款齐of, 阶段调到应收, 拆老单, type 币额, type 阶段, type 到账, type 退款 } from "./money";
 
 export type 阶段操作人 = 谁 & { name: string };
 type 错 = { ok: false; error: string };
@@ -39,8 +41,8 @@ export const 阶段话 = {
 
 const 项目列 = { id: true, name: true, ownerId: true, pooledAt: true, deletedAt: true, phase: true, node: true, signDate: true, currency: true, contractAmount: true, contractCurrency: true } as const;
 
-/** 这一单现在该收多少（按币种）；null = 没填；"平台单" = 不分阶段 */
-async function 读应收(tx: Tx, projectId: string): Promise<币额[] | null | "平台单"> {
+/** 这一单现在该收多少（按币种）和取自哪；行们 null = 没填；"平台单" = 不分阶段 */
+async function 读应收(tx: Tx, projectId: string) {
   const 结算开 = 结算开着();
   const [p, f, 合同们] = await Promise.all([
     tx.project.findUnique({ where: { id: projectId }, select: { currency: true, contractAmount: true, contractCurrency: true, ...(结算开 ? { settleAmount: true, settleCurrency: true, settleStatus: true } : {}) } }),
@@ -56,7 +58,21 @@ async function 读应收(tx: Tx, projectId: string): Promise<币额[] | null | "
     合同们: 合同们.map((c) => ({ 金额分: 分(c.amount), 币种: c.currency })),
     项目合同金额: p.contractAmount == null ? null : { 金额分: 分(p.contractAmount), 币种: p.contractCurrency || p.currency },
     订单确认: f?.orderConfirmAt && f.orderAmount != null ? { 金额分: 分(f.orderAmount), 币种: f.orderCurrency || p.currency } : null,
-  }).行们;
+  });
+}
+
+/** 老单（开通前赢单）。一单定了就不再变，进事务前取 */
+const 老单吗 = async (projectId: string) => 是老单((await 取新老单时刻([projectId])).get(projectId)!);
+
+/** 老单的付款阶段只管「启用后」那一份：行们 = 这一份的应收；加过 = 启用后有过加钱的变更（减没了也要把阶段减下来） */
+async function 启用后(tx: Tx, projectId: string, 应收: Exclude<Awaited<ReturnType<typeof 读应收>>, null | "平台单">) {
+  const 变 = await tx.entContractChange.findMany({ where: { projectId, status: "已生效" }, select: { oldAmount: true, oldCurrency: true, newAmount: true, newCurrency: true } });
+  const 变更们 = 变.flatMap((c) => [
+    ...(c.newAmount == null ? [] : [{ 币种: c.newCurrency!, 分: 分(c.newAmount) }]),
+    ...(c.oldAmount == null ? [] : [{ 币种: c.oldCurrency!, 分: -分(c.oldAmount) }]),
+  ]);
+  const 份 = 拆老单({ 应收: 应收.行们, 来源: 应收.来源, 变更们, 到账们: [], 退款们: [], 已取消: 应收.来源 === "取消" });
+  return { 行们: 份.启用后.应收.filter((r) => r.分 > 0), 加过: 变.some((c) => (c.newAmount ?? 0) > (c.oldAmount ?? 0)) };
 }
 
 const 段查 = (tx: Tx, projectId: string) => tx.entPaymentStage.findMany({ where: { projectId, voidedAt: null }, orderBy: [{ sort: "asc" }, { id: "asc" }] });
@@ -151,14 +167,19 @@ export async function 重冲付款阶段(me: 谁, projectId: string): Promise<vo
  */
 export async function 调平付款阶段(me: 谁, projectId: string): Promise<void> {
   if (!财务板块开着()) return;
+  const 老 = await 老单吗(projectId);
   await 不连累(() => 带写(me, projectId, async (tx) => {
-    let 段们 = await 段查(tx, projectId);
+    const 段们 = await 段查(tx, projectId);
     if (!段们.length) return;
-    const 应收 = await 读应收(tx, projectId);
-    if (!应收 || 应收 === "平台单") return;
+    const r = await 读应收(tx, projectId);
+    if (r === "平台单" || !r?.行们) return;
+    // 老单没有启用后部分：阶段是补录历史的，只在比整单应收还多时往下减
+    const 后 = 老 ? await 启用后(tx, projectId, r) : null, 只减 = !!后 && !后.行们.length && !后.加过;
+    const 应收 = 后 && !只减 ? 后.行们 : r.行们;
     for (const 币 of new Set([...段们.map((s) => s.currency), ...应收.map((r) => r.币种)])) {
       const 本 = 段们.filter((s) => s.currency === 币), 目 = 应收.find((r) => r.币种 === 币)?.分 ?? 0;
-      if (本.reduce((n, s) => n + 分(s.amount ?? 0), 0) === 目) continue;
+      const 现 = 本.reduce((n, s) => n + 分(s.amount ?? 0), 0);
+      if (只减 ? 现 <= 目 : 现 === 目) continue;
       const { 段们: 调后, 还要加 } = 阶段调到应收(本.map(换段), 目);
       const 改 = new Map(调后.map((s) => [s.id, s.金额分]));
       if (还要加) {
@@ -171,7 +192,6 @@ export async function 调平付款阶段(me: 谁, projectId: string): Promise<vo
       // 金额动过，原来的比例就对不上了，这个币种的比例一起清掉
       for (const s of 本) await tx.entPaymentStage.updateMany({ where: { id: s.id, projectId }, data: { amount: 元(改.get(s.id)!), percent: null, updatedById: me.id } });
     }
-    段们 = await 段查(tx, projectId);
     await 重算冲抵(tx, projectId);
   }));
 }
@@ -187,6 +207,13 @@ export async function 记阶段事件(me: 谁, projectId: string, 事件: (typeo
   }));
 }
 
+/** 项目上的签约日期写过以后调；没填就什么都不做 */
+export async function 记签约事件(me: 谁, projectId: string): Promise<void> {
+  if (!财务板块开着()) return;
+  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { signDate: true } });
+  if (p?.signDate) await 记阶段事件(me, projectId, "签约", p.signDate);
+}
+
 // ---------------------------------------------------------------- 存
 
 /** 一行 = 一段。dueDate 是手填的应收日（YYYY-MM-DD），不填就按事件算 */
@@ -199,26 +226,30 @@ export type 阶段输入 = {
 const 能改 = (me: 谁, org: 组织 | null, p: { ownerId: string; pooledAt: Date | null }) => 能办("财务", me, org) || (!p.pooledAt && p.ownerId === me.id);
 const 钱话 = (n: number, 币: string) => `${元(n).toLocaleString("zh-CN", { maximumFractionDigits: 2 })} ${币}`;
 
-/** 整单一起存（行的顺序就是先后）；没传回来的旧段打作废记号。各段合计必须等于应收 */
+/** 整单一起存（行的顺序就是先后）；没传回来的旧段打作废记号。各段合计必须等于应收；老单只对「启用后」那一份校验，没有这部分的不校验 */
 export async function 存付款阶段(me: 阶段操作人, projectId: string, 行们: readonly 阶段输入[], 选: { 原因?: string; 现在?: Date } = {}): Promise<{ ok: true } | 错> {
   if (!财务板块开着()) return 拒(阶段话.关着);
   const org = await 权限组织(), 现在 = 选.现在 ?? new Date(), 原因 = (选.原因 ?? "").trim().slice(0, 200);
+  const 老 = await 老单吗(String(projectId ?? ""));
   const 跑 = () => 查完再写(async (tx): Promise<{ ok: true } | 错> => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
     if (!p || p.deletedAt) return 拒(看不到项目话);
     if (!能改(me, org, p)) return 拒(阶段话.不能改);
-    const 应收 = await 读应收(tx, p.id);
-    if (应收 === "平台单") return 拒(阶段话.平台单);
-    if (!应收) return 拒(阶段话.没应收);
+    const r = await 读应收(tx, p.id);
+    if (r === "平台单") return 拒(阶段话.平台单);
+    const 后 = 老 && r ? await 启用后(tx, p.id, r) : null;
+    if (!r?.行们 && !(老 && !行们.length)) return 拒(阶段话.没应收);
+    const 校验 = !老 || !!后?.行们.length;
+    const 应收 = (后?.行们.length ? 后.行们 : r?.行们) ?? [];
     const 旧 = await 段查(tx, p.id), 旧表 = new Map(旧.map((s) => [s.id, s]));
     const 好: { 币: string; 分: number; 行: 阶段输入 }[] = [];
     for (const x of 行们) {
-      const 币 = x.currency || 应收[0].币种, 全 = 应收.find((r) => r.币种 === 币)?.分 ?? 0;
+      const 币 = x.currency || 应收[0]?.币种 || p.currency, 全 = 应收.find((r) => r.币种 === 币)?.分 ?? 0;
       const 数 = x.amount != null ? 分(x.amount) : x.percent != null ? Math.round((全 * x.percent) / 100) : NaN;
       if (!x.name?.trim() || !Number.isFinite(数) || 数 < 0 || (x.id && !旧表.has(x.id)) || (x.triggerEvent && !(阶段触发们 as readonly string[]).includes(x.triggerEvent)) || (x.dayKind && !(天数算法们 as readonly string[]).includes(x.dayKind)) || (x.days != null && (!Number.isInteger(x.days) || x.days < 0 || x.days > 3650)) || (x.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(x.dueDate))) return 拒(阶段话.每段);
       好.push({ 币, 分: 数, 行: x });
     }
-    for (const 币 of new Set([...应收.map((r) => r.币种), ...好.map((h) => h.币)])) {
+    for (const 币 of 校验 ? new Set([...应收.map((r) => r.币种), ...好.map((h) => h.币)]) : []) {
       const 本 = 好.filter((h) => h.币 === 币), 全 = 应收.find((r) => r.币种 === 币)?.分 ?? 0;
       // 全按比例且合计 100%：四舍五入的零头归最后一段
       if (本.length && 本.every((h) => h.行.amount == null) && Math.round(本.reduce((n, h) => n + h.行.percent!, 0) * 100) === 100_00) 本[本.length - 1].分 += 全 - 本.reduce((n, h) => n + h.分, 0);
@@ -300,7 +331,7 @@ export async function 付款情况(me: 谁, projectId: string) {
   if (!p || p.deletedAt || !能改(me, org, p)) return null;
   const tx = prisma as unknown as Tx;
   const [段们, 应收, 钱, 手] = await Promise.all([段查(tx, p.id), 读应收(tx, p.id), 读钱(tx, p.id), prisma.entPaymentAlloc.findMany({ where: { projectId: p.id, manual: true } })]);
-  const 总 = 应收 && 应收 !== "平台单" ? 应收 : [];
+  const 总 = 应收 && 应收 !== "平台单" ? 应收.行们 ?? [] : [];
   const 币们 = [...new Set([...总.map((r) => r.币种), ...段们.map((s) => s.currency)])];
   const 按币 = 币们.map((币种) => {
     const 阶 = 段们.filter((s) => s.currency === 币种).map(换段);

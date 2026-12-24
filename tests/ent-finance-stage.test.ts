@@ -17,6 +17,11 @@ import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 确认回款, 撤销回款确认 } from "@/lib/project/proof-db";
+import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { 能力表 } from "@/lib/capability";
+import { 发起变更, 审变更, 传签好件 } from "@/lib/project/finance-board/contract-change-db";
+import { 写一步 } from "@/lib/project/recon-steps";
+import { 存签约日期 } from "@/lib/project/sign-date-db";
 import { 存付款阶段, 改冲抵, 付款情况, 记阶段事件, 调平付款阶段, 重冲付款阶段, 算应收日, 阶段话, type 阶段输入 } from "@/lib/project/finance-board/stage-db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -40,6 +45,8 @@ beforeEach(async () => {
   项目id = (await prisma.project.create({ data: { name: "编造订单一", customerId: 客户id, ownerId: 销售.id, creatorId: 销售.id, phase: "商机", node: "签订合同", contractAmount: 1000, contractCurrency: "CNY" } })).id;
   忘掉企业版范围();
   await 开(true);
+  await 记启用时间(new Date(T0 - 天)); // 默认是开通后的新单
+  invalidateSettingsCache();
 });
 afterEach(() => { 开票列表财务.delete(财务.id); vi.unstubAllEnvs(); invalidateSettingsCache(); 清能力缓存(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -153,6 +160,66 @@ describe("事件算应收日", () => {
     expect((await 段们())[1].dueAt).toBeNull();
     await 以(销售, () => 记阶段事件(销售, 项目id, "发货", 周五));
     expect((await 段们())[1]).toMatchObject({ eventAt: 周五, dueAt: new Date("2031-03-10T00:00:00+08:00") });
+  });
+});
+
+const 变老单 = () => prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: "生产备货" } });
+/** 开通后生效过一次补充协议 = 启用后有 200 */
+const 加补充 = async () => {
+  await prisma.entContractChange.create({ data: { projectId: 项目id, kind: "补充协议", status: "已生效", newAmount: 200, newCurrency: "CNY", reason: "客户加量", byUserId: 销售.id } });
+  await prisma.project.update({ where: { id: 项目id }, data: { contractAmount: 1200 } });
+};
+
+describe("老单只对启用后那一份校验", () => {
+  beforeEach(async () => { await 变老单(); });
+  it("没有启用后部分：可以不填，填了也不拦合计", async () => {
+    expect(await 存([])).toEqual({ ok: true });
+    expect(await 存([{ name: "原来的尾款", amount: 300 }])).toEqual({ ok: true });
+    expect(await 金额()).toEqual([300]);
+    await 以(销售, () => 调平付款阶段(销售, 项目id));
+    expect(await 金额()).toEqual([300]);
+    await prisma.project.update({ where: { id: 项目id }, data: { contractAmount: 250 } });
+    await 以(销售, () => 调平付款阶段(销售, 项目id));
+    expect(await 金额()).toEqual([250]);
+  });
+  it("有启用后部分：合计、比例、调平都按这一份", async () => {
+    await 加补充();
+    expect(await 存([{ name: "整单", amount: 1200 }])).toMatchObject({ error: expect.stringContaining("应收 200 CNY") });
+    expect(await 存([])).toMatchObject({ ok: false });
+    expect(await 存([{ name: "首", percent: 50 }, { name: "尾", percent: 50 }])).toEqual({ ok: true });
+    expect(await 金额()).toEqual([100, 100]);
+    await 加补充(); // 再加 200
+    await 以(销售, () => 调平付款阶段(销售, 项目id));
+    expect(await 金额()).toEqual([100, 300]);
+  });
+});
+
+describe("动作接上", () => {
+  it("改合同签好件生效后，各段跟着调", async () => {
+    await 写能力开关(能力表.多合同, true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    const c = await prisma.entProjectContract.create({ data: { projectId: 项目id, kind: "主合同", amount: 1000, currency: "CNY" } });
+    await 变老单();
+    expect(await 存([{ name: "原来的尾款", amount: 300 }])).toEqual({ ok: true });
+    const r = await 以(销售, () => 发起变更(销售, 项目id, { kind: "改金额", contractId: c.id, amount: 250, currency: "CNY", reason: "客户减量" })) as { ok: true; id: string };
+    expect(r).toMatchObject({ ok: true });
+    await 以(财务, () => 审变更(财务, r.id, { 同意: true, 看到的: "待审" }));
+    expect(await 以(销售, () => 传签好件(销售, r.id, { amount: 250, currency: "CNY", 文件: { name: "signed.pdf", mime: "application/pdf", 字节: new Uint8Array([1]) } }))).toMatchObject({ ok: true, status: "已生效" });
+    expect(await 金额()).toEqual([250]);
+  });
+  it("对账导入改合同金额后，各段跟着调", async () => {
+    // 合同金额那格空着、阶段按订单确认金额填的单；导入补上金额（已有金额的单签完合同后改不了，走发起变更）
+    await prisma.project.update({ where: { id: 项目id }, data: { contractAmount: null } });
+    await prisma.entProjectFinance.create({ data: { projectId: 项目id, orderAmount: 1000, orderCurrency: "CNY", orderConfirmAt: new Date(T0) } });
+    expect(await 存(三段)).toEqual({ ok: true });
+    await 变老单();
+    expect(await 以(管, () => 写一步(管, { 类: "项目钱", 行编号: 项目id, 值: { contractAmount: 850 } } as never, "编造依据"))).toMatchObject({ ok: true });
+    expect(await 金额()).toEqual([300, 550, 0]);
+  });
+  it("改签约日期后，签约那段有应收日", async () => {
+    await 存(三段);
+    expect(await 以(销售, () => 存签约日期(销售, 项目id, new Date(T0 - 30 * 天).toISOString().slice(0, 10), new Date(T0)))).toMatchObject({ ok: true });
+    expect((await 段们())[0].eventAt).not.toBeNull();
+    expect((await 段们())[0].dueAt).not.toBeNull();
   });
 });
 
