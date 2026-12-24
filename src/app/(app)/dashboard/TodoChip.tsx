@@ -5,14 +5,18 @@
  * 数字颜色：抽屉里有逾期的用逾期红，只有今天到期的用琥珀。到期 = 本人计划和待办，和 N 同一批（左栏角标另含项目下一步，这里不算）。
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Drawer } from "antd";
+import dynamic from "next/dynamic";
+import Drawer from "@/components/LazyDrawer";
 import { useNarrow } from "@/lib/roster";
-import TodoList from "./TodoList";
+
+/** 本人待办点开才取（首页首屏用不着） */
+const TodoList = dynamic(() => import("./TodoList"), { ssr: false, loading: () => <p className="muted" style={{ padding: "0 16px" }}>正在读取…</p> });
 
 export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户 }: { children?: ReactNode; 待办数?: number; 到期?: { 逾期: number; 今天: number }; 相关客户?: () => string[] }) {
   const [层, set层] = useState<HTMLDivElement | null>(null);
   const [行数, set行数] = useState(0);
   const [开, set开] = useState(false);
+  const [开过, set开过] = useState(false);
   const 钮 = useRef<HTMLButtonElement>(null);
   const 窄 = useNarrow("(max-width: 767px)");
   useEffect(() => {
@@ -38,7 +42,7 @@ export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户
   }, [开]);
   return (
     <div className="cli-head-todo" hidden={数 === 0 && !开 ? true : undefined}>
-      <button ref={钮} type="button" className="cli-head-chip" aria-expanded={开} aria-haspopup="dialog" onClick={() => set开(true)}>
+      <button ref={钮} type="button" className="cli-head-chip" aria-expanded={开} aria-haspopup="dialog" onClick={() => { set开过(true); set开(true); }}>
         待办 <b className={到期?.逾期 ? "is-over" : 到期?.今天 ? "is-today" : undefined}>{数}</b>
       </button>
       <Drawer
@@ -58,7 +62,7 @@ export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户
         {/* 点了行里的去处就收起抽屉：首页可能还垫在详情底下挂着，不收会盖住要去的页 */}
         <div className="cli-head-pop" onClickCapture={(e) => { if ((e.target as Element).closest("a[href], [data-testid=home-giveup-go]")) set开(false); }}>
           <div className="cli-head-pop-l" ref={set层}>{children}</div>
-          <TodoList 开={开} 相关客户={相关客户} 去了={() => set开(false)} />
+          {开过 && <TodoList 开={开} 相关客户={相关客户} 去了={() => set开(false)} />}
         </div>
       </Drawer>
     </div>

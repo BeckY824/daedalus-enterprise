@@ -14,12 +14,13 @@
  * 「历史渠道」组的渠道由服务端清单（channel-options.ts）挡在外面，同样只带现在选着的那个。
  */
 import { useMemo, useState } from "react";
-import { Cascader } from "antd";
+import dynamic from "next/dynamic";
+import { Input } from "antd";
 import { 子渠道名, 渠道显示名, 主渠道显示名 } from "@/lib/enterprise/channel-main-core";
 
 export type 可选渠道 = { id: string; name: string; attr: string | null; platform: string | null; active: boolean; /** 本人最近用过的前 3（1 起），只新建客户 / 新建项目时带 */ 常用序?: number };
 
-type 节点 = { value: string; label: string; 全称?: string; children?: 节点[]; disabled?: boolean };
+export type 节点 = { value: string; label: string; 全称?: string; children?: 节点[]; disabled?: boolean };
 
 export const 未分属性 = "未分属性";
 const 前缀 = { 属性: "attr:", 名称: "plat:" } as const;
@@ -113,6 +114,12 @@ export function 常用的渠道(channels: 可选渠道[]): 可选渠道[] {
   return channels.filter((c) => c.常用序 && c.active).sort((a, b) => a.常用序! - b.常用序!).slice(0, 3);
 }
 
+/** 级联框单独一包，不压首页首屏 JS（速度闸门）；取到之前摆一个同样高的置灰框 */
+const LazyCascader = dynamic(() => import("./ChannelCascader"), {
+  ssr: false,
+  loading: () => <Input disabled aria-label="渠道选择正在载入" />,
+});
+
 export default function ChannelPicker({
   channels,
   value,
@@ -142,50 +149,9 @@ export default function ChannelPicker({
     return <div aria-label={ariaLabel} style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: "32px", ...style }}>{没渠道提示}</div>;
   }
   return (
-    <Cascader<节点>
-      aria-label={ariaLabel}
-      style={{ width: "100%", ...style }}
-      options={树}
-      value={当前}
-      allowClear={allowClear}
-      disabled={disabled}
-      placeholder={placeholder}
-      expandTrigger="hover"
-      notFoundContent="没有对得上的渠道"
-      onChange={(v) => onChange?.(选中的渠道(v))}
-      // 点开先显本人最近用过的前 3（T-0252 / T-0280）：没有常用就是原样
-      {...(常用们.length ? {
-        open: 开,
-        onOpenChange: set开,
-        popupRender: (menu: React.ReactElement) => (
-          <div>
-            <div className="chan-recent" role="group" aria-label="常用渠道">
-              <span className="chan-recent-t">常用</span>
-              {常用们.map((c) => (
-                <button key={c.id} type="button" className="chan-recent-i" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange?.(c.id); set开(false); }}>{渠道显示名(c.name)}</button>
-              ))}
-            </div>
-            {menu}
-          </div>
-        ),
-      } : {})}
-      // 每列收窄、长名字一行省略、悬停看全（globals.css .chan-picker-pop；格子上也有 title）
-      classNames={{ popup: { root: "chan-picker-pop" } }}
-      // 框里只写全称：三级都写出来太长，全称里本来就带着渠道名称和来源
-      displayRender={(labels, sel) => {
-        const 叶 = sel?.[sel.length - 1] as 节点 | undefined;
-        return <span title={叶?.全称}>{叶?.全称 ?? labels[labels.length - 1]}</span>;
-      }}
-      showSearch={{
-        filter: (输入, path) => {
-          const k = 输入.trim().toLowerCase();
-          if (!k) return true;
-          return path.some((n) => (n as 节点).label.toLowerCase().includes(k) || ((n as 节点).全称 ?? "").toLowerCase().includes(k));
-        },
-        // 搜出来的那一行写全称，比「属性 / 名称 / 来源」三段好认
-        render: (_输入, path) => (path[path.length - 1] as 节点).全称 ?? path.map((n) => (n as 节点).label).join(" / "),
-        limit: 50,
-      }}
+    <LazyCascader
+      aria-label={ariaLabel} style={style} 树={树} 当前={当前} 常用们={常用们} 开={开} set开={set开}
+      allowClear={allowClear} disabled={disabled} placeholder={placeholder} onChange={onChange}
     />
   );
 }

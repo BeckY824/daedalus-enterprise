@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { 数据失效事件, 来了新通知, 该我问, type 铃铛位 } from "@/lib/page-fresh";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
-import { Badge, Button, ConfigProvider, Drawer, Tooltip } from "antd";
+import { Badge, Button, ConfigProvider, Tooltip } from "antd";
 import { BellOutlined } from "@ant-design/icons";
 import { AnimatePresence, motion } from "motion/react";
 import { businessDayjs } from "@/lib/business-clock";
@@ -19,6 +19,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import { 晚到, type 或晚到 } from "@/components/LateCount";
 import SegTabs from "@/components/SegTabs";
+import Drawer from "@/components/LazyDrawer";
 import { 记一次使用 } from "@/lib/use-count-client";
 
 /**
