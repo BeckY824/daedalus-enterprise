@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { 摘要中 } from "../dashboard/HomeSummary";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
@@ -70,6 +71,7 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
   const 块 = useRef<HTMLDivElement>(null);
   // 首页超过两条默认收起（T-1092）：只露条数和前两条；从提醒点进来的直接摊开
   const [摊开, set摊开] = useState(false);
+  const 平铺 = useContext(摘要中);
   // 点旧提醒进来、一条待判的都没有：这一块写一句为什么（只看打开那一刻，自己刚判完最后一条不出）
   const [旧提醒来, set旧提醒来] = useState(false);
   const 一打开就空 = useRef(!们.length);
@@ -164,7 +166,7 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
     </Modal>
   );
   if (首页) {
-    const 可收 = 摆着.length > 2;
+    const 可收 = !平铺 && 摆着.length > 2;
     // 没判成、原因写在行下面的那条，收起时也照露
     const 露着 = 可收 && !摊开 ? 摆着.filter((r, i) => i < 2 || 错[r.projectId]) : 摆着;
     return (
