@@ -689,11 +689,10 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   if (无效.size && 无效.size === new Set(ids).size) return { ok: false, error: 无效.size > 1 ? `${((await 无效回执(无效, ids, "分")).无效说明 ?? "")}；${await 先恢复话(me)}` : `标了无效的客户不能分配，${await 先恢复话(me)}` };
   if (回避.size && !项目们.length && !剩.length) return { ok: false, error: 回避分客户话(回避.size) }; // 项目行的回避在 在事务里分公海项目们 里各说各的原因（挡）
   await 钉住老签约();
-  // 一起勾的项目行：分配方式叫法事务外读（事务里读设置会等到超时）
-  const 分项目 = 项目们.length ? { ids: 项目们, 上下文: { org, way: 企业版() ? await 分配方式叫法(0) : "", 带: 带待办勾(带待办), 查额: 企业版() && !(await 不设配额开着()), 挡 } } : undefined;
-  // 一个事务分完、整批核持有上限（M-公海-18，11-10）：超了一个都不分；一起勾的项目行同一个事务、合起来核（11-11）
-  // 恢复过的客户分配也计本月已分（E-666 七）：分配方式叫法、不设配额开着事务外读好（事务里读设置会等到超时）
+  // 恢复过的客户分配也计本月已分（E-666 七）：分配方式叫法、不设配额开着事务外读好（事务里读设置会等到超时），一起勾的项目行用同一份
   const 恢复计数 = 企业版() ? { way: await 分配方式叫法(0), 查额: !(await 不设配额开着()) } : undefined;
+  const 分项目 = 项目们.length ? { ids: 项目们, 上下文: { org, way: 恢复计数?.way ?? "", 带: 带待办勾(带待办), 查额: 恢复计数?.查额 ?? false, 挡 } } : undefined;
+  // 一个事务分完、整批核持有上限（M-公海-18，11-10）：超了一个都不分；一起勾的项目行同一个事务、合起来核（11-11）
   const r = await 公海客户出手([...new Set(剩)], 给.id, me.id, "pool-assign", 带待办勾(带待办), undefined, 分项目, 要补潜客培育(企业版(), b.projectMode), undefined, 恢复计数);
   if (!r.ok) return { ok: false, error: r.超 };
   const { 到: 分到, 数: 带走, 记下: 带过来, 公海项目, 分项目结果 } = r.值;

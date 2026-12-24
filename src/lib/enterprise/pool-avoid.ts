@@ -2,6 +2,7 @@
  * 原负责人回避名单（公海回避）：类型和取名单。原在 visibility.ts / team-scope.ts，超行数基线挪到这里，那两处照旧转出
  */
 import type { PrismaClient } from "@/generated/prisma";
+import { 分片 } from "@/lib/sql-chunk";
 import { 冷却起点 } from "./pool-cooldown";
 
 /**
@@ -42,8 +43,9 @@ export async function 公海回避of(db: PrismaClient, id: string, 创建人豁�
   // 客户在公海，下面的项目都算回避。名单超上限就退回按列写的条件，不用数全
   // 客户本身超上限（take 只取了前 101 位）时项目名单不完整，不扫、直接 null，走按列写的条件
   const 客户超 = 他的客户.length > 回避名单上限;
-  for (let i = 0; !客户超 && i < 他的客户.length && 项目们.size <= 回避名单上限; i += 一批id数) {
-    const 行 = await db.project.findMany({ where: { customerId: { in: 他的客户.slice(i, i + 一批id数) }, deletedAt: null }, select: { id: true }, take: 回避名单上限 + 1 });
+  for (const 段 of 分片(客户超 ? [] : 他的客户, 一批id数)) {
+    if (项目们.size > 回避名单上限) break;
+    const 行 = await db.project.findMany({ where: { customerId: { in: 段 }, deletedAt: null }, select: { id: true }, take: 回避名单上限 + 1 });
     for (const r of 行) 项目们.add(r.id);
   }
   const { 冷却客户的公海项目带条件 } = await import("./return-cooldown-db");

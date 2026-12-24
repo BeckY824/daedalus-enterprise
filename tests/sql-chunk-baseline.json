@@ -117,7 +117,7 @@
   "lib/enterprise/tri-state-transfer.ts": 4,
   "lib/enterprise/unbuilt-record.ts": 1,
   "lib/enterprise/unified-pool-db.ts": 7,
-  "lib/enterprise/visibility.ts": 10,
+  "lib/enterprise/visibility.ts": 9,
   "lib/favorites.ts": 1,
   "lib/offboard-db.ts": 4,
   "lib/owner-log-db.ts": 9,

@@ -71,7 +71,7 @@ import { 要按方向指定, 指定方向候选表, 指定方向暂停灰显表,
 import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾, type 搬走的 } from "@/lib/project/carry-tasks";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
+import { 拼还原单, 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
 import {
   企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 查满额, 接手问题, 岗位问题, 管这条线的人, 能分配, 能设配额, 能设配额同线, 能改参与, 线索种类, 计不计数, 挑接手人, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
   认参与状态, 参与状态of, 是参与状态, type 参与状态, 不设配额key, 自动候选人们, 起算时刻key,
@@ -361,7 +361,7 @@ async function 分项目给(
   // 流转线（32G）要的线部门设置：事务外读好（事务占着唯一连接）
   const 线设 = input.定线 === "不改" ? null : await 读线部门();
   // 同老线索：入口查过能分配、看得到，事务里看全部（11-03 A3-4 市场管理分别人名下的假报「已被分配」）
-  const 落库 = await 看全部(() => 查完再写(async (tx): Promise<{ ok: true; fromUserId: string | null; 原名下?: string; 留下?: 留下的活; 同事待分配?: 同事待分配条[]; 还原: 自动分配还原; 算数: boolean; 补发: boolean } | Exclude<分给结果, { ok: true }>> => {
+  const 落库 = await 看全部(() => 查完再写(async (tx): Promise<{ ok: true; fromUserId: string | null; 整包: boolean; 原名下?: string; 留下?: 留下的活; 同事待分配?: 同事待分配条[]; 还原: 自动分配还原; 算数: boolean; 补发: boolean } | Exclude<分给结果, { ok: true }>> => {
     // 付费开关（T-0577）：自动分配以写入这一刻库里的为准；超时自动转是标准版，不看
     if (input.自动 && !input.标准版转 && !(await 自动分配写时能用(tx))) return { ok: false, error: 自动分配没开通话 };
     const p = await tx.project.findUnique({ where: { id: p0.id } });
@@ -469,11 +469,7 @@ async function 分项目给(
     // 判无效补发：标这个待补用在这条分配上（撤销自动分配时退回）。没标上（事务排着队，按说不会）= 抛错整笔回滚，不留没扣待补的补发
     if (补位id && !(await 用掉补位(tx, 补位id, 记.id, p.id))) throw new Error("待补刚被别的分配用掉了，这条没分出去，请再点一次自动分配");
     // 还原单（撤销自动分配整批还原用，auto-assign-undo.ts）：分之前的负责人、待分配 / 入池时刻、市场转销售连带过去的客户和活
-    const 还原: 自动分配还原 = {
-      原, 待分配: p.awaitAssignAt?.toISOString() ?? null, 公海: p.pooledAt?.toISOString() ?? null, ...(改方式 ? { 暂不分配: true } : {}), ...(改线 ? { 原线: p.bizLine as 线 } : {}),
-      ...(转 && 客户 ? { 客户: { customerId: p.customerId, 原: 客户.salesOwnerId, 带过来: 转.带过来 } } : {}),
-      ...(搬走.待办.length || 搬走.计划.length ? { 项目带过来: 搬走 } : {}),
-    };
+    const 还原 = 拼还原单({ p, 原, 改方式, 改线: !!改线, 客户带: 转 && 客户 ? { 原: 客户.salesOwnerId, 带过来: 转.带过来 } : undefined, 搬走 });
     // 分之前真在某人名下（不在公海、不是待分配、有负责人）才带原名下（11-19 市场管理改分通知）
     const 原名下 = !p.pooledAt && !p.awaitAssignAt && p.ownerId ? p.ownerId : undefined;
     return { ok: true, fromUserId: 原, 整包, ...(原名下 ? { 原名下 } : {}), 留下: 转?.留下, 同事待分配: 转?.同事待分配, 还原, 算数: 这条算数, 补发: !!补位id };
