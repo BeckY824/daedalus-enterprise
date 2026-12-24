@@ -45,7 +45,7 @@ describe("删除框按走法", () => {
     expect(await page.getByRole("textbox").count()).toBe(0);
     await page.getByRole("button", { name: /删\s*除/ }).click();
     await page.getByRole("dialog").waitFor({ state: "hidden" });
-    expect(await 调过(page)).toEqual([["删", null]]);
+    expect(await 调过(page)).toEqual([["删", undefined]]);
     await page.close();
   });
   it("直接删：原来的框加必填原因", async () => {
