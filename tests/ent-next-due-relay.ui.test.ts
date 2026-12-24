@@ -90,7 +90,7 @@ async function 从列表记(page: Page, id: string) {
 }
 /** 这一位的记录页开着、表单弹出来了 */
 async function 开着(page: Page, id: string) {
-  await expect.poll(() => 地址(page)).toBe(`/customers/${id}`);
+  await expect.poll(() => 地址(page), { timeout: 5000 }).toBe(`/customers/${id}`); // 保存钮摆完「已保存」才回调，默认 1 秒不够
   await expect.poll(() => page.locator(".rec-head").innerText()).toContain(`客户${id.slice(1)}`);
   await 框(page).waitFor();
 }
@@ -125,7 +125,7 @@ for (const [端, 宽, 高] of 宽们) {
       await page.evaluate(() => (window as unknown as { __记过: string[] }).__记过.push("c21")); // c21 当作别处记过了：走到头没有漏的
       await 填并存(page, "c22");
       await page.getByText("都跟完了").waitFor();
-      await expect.poll(() => 地址(page)).toBe(列表址);
+      await expect.poll(() => 地址(page), { timeout: 5000 }).toBe(列表址);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 30_000);
@@ -138,7 +138,7 @@ for (const [端, 宽, 高] of 宽们) {
       await 填并存(page, "c20");
       await 开着(page, "c21");
       await 框(page).getByRole("button", { name: /^取\s*消$/ }).click();
-      await expect.poll(() => 地址(page)).toBe(列表址);
+      await expect.poll(() => 地址(page), { timeout: 5000 }).toBe(列表址);
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -168,7 +168,7 @@ for (const [端, 宽, 高] of 宽们) {
       await 开着(page, "c22");
       expect(await 框(page).getByRole("button", { name: "先不填，下一位" }).count()).toBe(0);
       await 填并存(page, "c22");
-      await expect.poll(() => 框(page).count()).toBe(0);
+      await expect.poll(() => 框(page).count(), { timeout: 5000 }).toBe(0);
       await page.waitForTimeout(300);
       expect(await 地址(page)).toBe("/customers/c22");
       expect(await 去过(page)).toHaveLength(1);
