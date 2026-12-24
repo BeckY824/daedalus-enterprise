@@ -21,7 +21,7 @@ import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清�
 import { 列显示名 } from "@/lib/col-label";
 import DataListCards, { DataListCardBar, 列键, 行名, type 手机卡 } from "./DataListCards"; import { 并勾选框 } from "./DataListSelectExtra";
 import { 横滚回 } from "@/lib/hscroll-restore";
-import { 放不下重排 } from "./datalist-fit";
+import { 放不下重排 } from "./datalist-fit"; import { useListDensity } from "./list-density";
 import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
 
 /**
@@ -550,7 +550,7 @@ export default function DataList<T extends { id: string }>({
     名字列收到 手机名字宽（一行省略、悬停看全照旧）；右边固定的列写了 手机不钉 的才不钉、跟着横滚到最后（要用滚到最右；点行进详情照旧）。
     没写的照钉：PR #384 第一版一律不钉，线索列表的操作列（分配按钮、批量自动分配的结果格）在 375 宽被推到 930–1068px，看不见
   */
-  const 手机 = 屏.md === false;
+  const 手机 = 屏.md === false; const 行高 = useListDensity(手机);
   const 卡行 = 手机 && 手机卡 && !加载中 && 行.length > 0
     ? (分页 === false || 分页 ? 行 : 行.slice((本地页.当前 - 1) * 本地页.每页, 本地页.当前 * 本地页.每页))
     : null;
@@ -685,7 +685,7 @@ export default function DataList<T extends { id: string }>({
   const x: number | string = 横向 ?? (收的宽 ? `calc(${算宽(false)}px - var(--dl-hide-w, 0px))` : 算宽(false));
 
   return (
-    <div className={[分块 ? "dl-parts" : 单行类, 收的宽 ? "dl-dflt" : "", 白底 && !分块 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
+    <div className={[分块 ? "dl-parts" : 单行类, 行高.类, 收的宽 ? "dl-dflt" : "", 白底 && !分块 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
       style={收的宽 ? ({ "--dl-hide-sum": `${收的宽}px` } as CSSProperties) : undefined}>
       {加载中 && <span className="sr-only" role="status">正在加载</span>}
       {/* 工具栏只有一条：搜索 + 筛选在左，列设置顶到最右（设计稿 10-17 的六张列表页都是这个形）。
@@ -725,7 +725,7 @@ export default function DataList<T extends { id: string }>({
                   };
                 }),
                 // 管理员给这一页设过默认列、这个人又自己调过：多一项「恢复默认」回到管理员那一套（没设过的页不多这一项）
-                ...(管理员列 && 存的 !== null ? [{ type: "divider" as const, key: "reset-sep" }, { key: "reset-default", label: <Button type="text" size="small" data-testid="list-cols-reset" onClick={() => 存列(null)}>恢复默认</Button> }] : [])],
+                ...(管理员列 && 存的 !== null ? [{ type: "divider" as const, key: "reset-sep" }, { key: "reset-default", label: <Button type="text" size="small" data-testid="list-cols-reset" onClick={() => 存列(null)}>恢复默认</Button> }] : []), ...行高.菜单项],
               }}
             >
               <Button icon={<SettingOutlined />} aria-label="选择要显示的列">列</Button>

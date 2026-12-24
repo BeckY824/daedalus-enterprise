@@ -31,6 +31,7 @@ import type { 项目详情 } from "./ProjectDetail";
 import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
+import { 滚到并闪 } from "@/lib/flash";
 
 const 去处按钮: Record<窗外去处, string> = { 沟通: "新增沟通", 附件: "去项目附件", 回款: "去回款", 线索验证: "打开线索验证", 客户: "去客户页" };
 const 灰字: CSSProperties = { color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)", overflowWrap: "anywhere" };
@@ -91,8 +92,7 @@ export const 附件必填格: Partial<Record<string, string>> = { 项目方案: 
  * 滚到「项目附件」里那一格并闪一下淡底（F-042，借提醒点进来那一下 rec-tint，不动尺寸）：卡收着先展开、等卡身长出来再滚；
  * 开了「减弱动态」直接跳过去不滑。这页上没有那一格（看不到附件、不在项目页）= false，外面照原来的走
  */
-/** 连点保护：上一次高亮的摘除定时器、卡正在展开 */
-let 亮计时 = 0;
+/** 连点保护：卡正在展开 */
 let 正在展开 = false;
 export function 定位到附件格(项: string): boolean {
   const 格名 = 附件必填格[项];
@@ -108,13 +108,7 @@ export function 定位到附件格(项: string): boolean {
     window.setTimeout(() => {
       const 格 = 找();
       if (!格) return;
-      格.scrollIntoView({ block: "center", behavior: 滚法() });
-      // 连点两下也要重新亮：先摘掉、强制重排再挂上
-      格.classList.remove("rec-tl-item-flash");
-      void 格.offsetWidth;
-      格.classList.add("rec-tl-item-flash");
-      window.clearTimeout(亮计时);
-      亮计时 = window.setTimeout(() => 格.classList.remove("rec-tl-item-flash"), 1600);
+      滚到并闪(格);
     }, (收着 || 正在展开) && !少动() ? 320 : 0);
   }, 60);
   return true;

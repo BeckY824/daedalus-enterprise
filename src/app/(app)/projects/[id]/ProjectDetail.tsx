@@ -129,7 +129,7 @@ import { 问放弃 } from "@/lib/discard-ask";
 import { 有字 } from "@/lib/form-draft"; import { useListKeep } from "@/lib/list-keep";
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
-import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words";
+import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words"; import { 滚到并闪 } from "@/lib/flash";
 
 export type 项目详情 = {
   id: string; name: string; remark: string | null; amount: number; currency: string;
@@ -1116,7 +1116,7 @@ export default function ProjectDetail({
       if (去 === "客户" && 客户资料格[键]) {
         const 找格 = () => document.querySelector<HTMLElement>(`.rec-rail [data-field="${客户资料格[键]}"]`);
         const 落 = (格: HTMLElement) => {
-          格.scrollIntoView({ block: "center", behavior: "smooth" });
+          滚到并闪(格);
           if (格.getAttribute("role") === "button") 格.focus({ preventScroll: true });
         };
         // 客户页项目区：资料卡就在左栏，没填的收在「展开没填的」里，先展开再找
@@ -2212,7 +2212,7 @@ export default function ProjectDetail({
     set搜("");
     set沟通开(true);
     // 等沟通块摊开、行挂上再滚过去
-    setTimeout(() => document.getElementById(`follow-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
+    setTimeout(() => 滚到并闪(document.getElementById(`follow-${id}`)), 0);
   };
   const 附件卡 = p.项目附件 && (
     <ProjectAttachmentsCard key={p.id} projectId={p.id} 起始个数={p.项目附件} 只读={p.项目附件.只读} 沟通们={沟通附件们} 去看={去看沟通} 凭证={p.凭证卡} 回款们={p.回款们} />

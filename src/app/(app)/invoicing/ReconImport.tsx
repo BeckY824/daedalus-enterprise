@@ -9,6 +9,7 @@ import type { 批次行, 核对预览, 确认结果, 预览格 } from "@/lib/pro
 import type { 写结果, 撤结果 } from "@/lib/project/recon-batch";
 import { 写核对表一段, 撤核对表一段 } from "./recon-actions";
 import { useHeldFiles } from "@/components/FormDraft";
+import { 导入图标 } from "@/components/IoIcons";
 
 /**
  * 开票页「导入核对表」（T-0611）：选表 → 看这次改哪些 → 财务点确认才写 → 能整批撤回。
@@ -148,7 +149,7 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
 
   return (
     <>
-      <Button className={没完.length ? "recon-open recon-open-left" : "recon-open"} onClick={() => set开(true)}>{没完.length ? "核对表没做完" : "导入核对表"}</Button>
+      <Button icon={<导入图标 />} className={没完.length ? "recon-open recon-open-left" : "recon-open"} onClick={() => set开(true)}>{没完.length ? "核对表没做完" : "导入核对表"}</Button>
       <Modal rootClassName="recon-modal" open={开} title="导入核对表" width={820} footer={页脚} mask={{ closable: false }} onCancel={关}>
         {错 && <div className="recon-bars sc-bar-multi"><SchemeBar kind="err" label="没做成" role="alert">{错}</SchemeBar></div>}
         {步.在 === "选表" && (

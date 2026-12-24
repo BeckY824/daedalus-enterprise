@@ -116,7 +116,7 @@ import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 公海标签 } from "@/lib/pool";
 import { 带走说法 } from "@/lib/carry-over";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
-import { 少动, 滚法 } from "@/lib/reduced-motion";
+import { 少动 } from "@/lib/reduced-motion";
 import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "../pool-actions";
 import { useDeleteCustomers } from "../useDeleteCustomers";
 import DeletePendingLine from "@/components/DeletePendingLine";
@@ -128,6 +128,7 @@ import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
 import InvalidProofList from "@/components/InvalidProofList"; import { 记一次使用 } from "@/lib/use-count-client";
+import { 滚到并闪 } from "@/lib/flash";
 
 /**
  * 记录页（v0.4）：三栏。
@@ -446,11 +447,7 @@ export default function RecordView({
     // 只改地址、不重新取页面：router.replace 会让服务端按「没有 focus」重画，计划条随即换回最早那条，
     // 人刚看到叫他的那条闪一下就被换走了（整套 e2e 抓到过新旧两份同在页面上）。原生 replaceState 接进 Next 路由，不重画
     window.history.replaceState(null, "", window.location.pathname);
-    if (!el) return;
-    el.scrollIntoView({ block: "center", behavior: 滚法() });
-    el.classList.add("rec-tl-item-flash");
-    const t = setTimeout(() => el.classList.remove("rec-tl-item-flash"), 1600);
-    return () => clearTimeout(t);
+    滚到并闪(el);
     // 只在进来那一下看
   }, []);
   /** 进来那一下用的「点跟进」（?do=followup）：只在第一次画完时调，拿第一次的就够 */
@@ -632,7 +629,7 @@ export default function RecordView({
     const t = window.setTimeout(() => {
       const 格 = document.querySelector<HTMLElement>(`[data-field="${m[1]}"]`);
       if (!格) return void set就地话({ 话: "这一页上没有要补的那一格，回项目页看缺项上写的在哪里填" });
-      格.scrollIntoView({ block: "center", behavior: "smooth" });
+      滚到并闪(格);
       格.focus();
     }, 80);
     return () => window.clearTimeout(t);
