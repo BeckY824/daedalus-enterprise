@@ -20,7 +20,7 @@ export default function ChannelCascader({ 树, 当前, 常用们, 开, set开, s
   return (
     <Cascader<节点>
       aria-label={ariaLabel}
-      style={{ width: "100%", ...style }}
+      style={style}
       options={树}
       value={当前}
       allowClear={allowClear}

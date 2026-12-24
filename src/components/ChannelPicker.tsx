@@ -150,7 +150,7 @@ export default function ChannelPicker({
   }
   return (
     <LazyCascader
-      aria-label={ariaLabel} style={style} 树={树} 当前={当前} 常用们={常用们} 开={开} set开={set开}
+      aria-label={ariaLabel} style={{ width: "100%", ...style }} 树={树} 当前={当前} 常用们={常用们} 开={开} set开={set开}
       allowClear={allowClear} disabled={disabled} placeholder={placeholder} onChange={onChange}
     />
   );
