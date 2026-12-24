@@ -103,6 +103,48 @@ describe("更新已有客户：电话列的号", () => {
     expect([await 备注("示例甲"), await 备注("示例乙")]).toEqual(["改甲", "改乙"]);
   });
 
+  it("人删掉的 WhatsApp 第二个号：同一行再导不加回，写明；原系统换成新号照加；没删的不说", async () => {
+    const 行 = (wa: string, 注: string, 电话 = "13900000101") => [["C1", "示例甲", 电话, wa, 注]];
+    await 导(行("+44 7700 900123", "一"));
+    expect(await 没写((await 导(行("+44 7700 900123", "二"))).批次Id)).toEqual([]);
+    expect((await prisma.contactMethod.deleteMany({ where: { value: "+447700900123" } })).count).toBe(1);
+    const { 批次Id } = await 导(行("+44 7700 900123", "三"));
+    expect(await 号们("示例甲")).toEqual(["13900000101"]);
+    expect(await 备注("示例甲")).toBe("三");
+    expect(await 没写(批次Id)).toMatchObject([{ 行号: 2, 原因: expect.stringMatching(/\+447700900123.*没加回/) }]);
+    // 挪到电话列也还是人删过的那个号
+    await 导(行("", "四", "+44 7700 900123"));
+    expect(await 号们("示例甲")).toEqual(["13900000101"]);
+    await 导(行("+44 7700 900124", "五"));
+    expect(await 号们("示例甲")).toEqual(["+447700900124", "13900000101"]);
+  });
+
+  it("第二个号当时被别家占着没加上的，不算写过：让出来后再导能加上", async () => {
+    await 导(底);
+    const 行 = [["C1", "示例甲", "13900000101", "+86 139 0000 0102", "新"]];
+    await 导(行);
+    expect(await 号们("示例甲")).toEqual(["13900000101"]);
+    await prisma.customer.delete({ where: { id: (await prisma.customer.findFirstOrThrow({ where: { name: "示例乙" } })).id } });
+    await 导(行);
+    expect(await 号们("示例甲")).toEqual(["13900000101", "13900000102"]);
+  });
+
+  it("老冲突里的客户电话「采用原系统」、号被别家占着：不加、写明，别的格照写，「上次已写」留旧号", async () => {
+    await 导(底);
+    await prisma.customer.update({ where: { id: (await prisma.customer.findFirstOrThrow({ where: { name: "示例甲" } })).id }, data: { remark: "我们改的" } });
+    await 导([["C1", "示例甲", "13900000101", "", "原系统改的"]]);
+    const c = await prisma.entConflict.findFirstOrThrow({ where: { status: "待定" } });
+    const w = JSON.parse(c.incoming);
+    w.值.phone = "13900000102";
+    await prisma.entConflict.update({ where: { id: c.id }, data: { incoming: JSON.stringify(w), fields: JSON.stringify({ ...JSON.parse(c.fields), phone: { 原系统: "13900000102", 我们: "13900000101", 上次: "13900000101" } }) } });
+    const r = await 定冲突([c.id], "采用原系统", 我);
+    expect(r).toMatchObject({ 定了: 1, 没定: [] });
+    expect(await 号们("示例甲")).toEqual(["13900000101"]);
+    expect(await 备注("示例甲")).toBe("原系统改的");
+    expect(await 没写(r.批次Id!)).toMatchObject([{ 原因: expect.stringContaining("别的客户") }]);
+    expect(JSON.parse((await prisma.entExternalRef.findFirstOrThrow({ where: { externalId: "C1" } })).written).phone).toBe("13900000101");
+  });
+
   // 一趟 25 条，两个行数都在一趟以内
   it("查占用的 SQL 条数不随行数涨", async () => {
     const 批 = (n: number, 尾: string) => Array.from({ length: n }, (_, i) => [`N${n}-${i}`, `示例${n}-${i}`, `139${String(n).padStart(2, "0")}${尾}${String(i).padStart(4, "0")}`, "", ""]);
@@ -144,14 +186,17 @@ describe("冲突「采用原系统」建回已删客户", () => {
     expect(await 号们("示例甲")).toEqual(["+447700900123", "13900000101"]);
   });
 
-  it("撞的是公海客户：号码打码", async () => {
+  it("撞的是公海客户：号码、名字都打码", async () => {
     const ids = await 删了的([["C1", "示例甲", "13900000101", "", ""]]);
     await 导([["C9", "示例乙", "13900000101", "", ""]]);
     const 乙 = await prisma.customer.findFirstOrThrow({ where: { name: "示例乙" }, include: { pool: true } });
     if (!乙.pool) await prisma.customerPool.create({ data: { customerId: 乙.id } as never });
+    // 公海只打号码型的名字（pool-phone-mask.ts 公海名打码），所以名字用号码
+    await prisma.customer.update({ where: { id: 乙.id }, data: { name: "13900000101" } });
     const { 没定 } = await 定冲突(ids, "采用原系统", 我);
     expect(没定[0].原因).toContain("139****0101");
     expect(没定[0].原因).not.toContain("13900000101");
+    expect(没定[0].原因).toMatch(/客户「[^」]*\*[^」]*」/);
   });
 
   it("一次定两笔、同一个号：只建回一家", async () => {

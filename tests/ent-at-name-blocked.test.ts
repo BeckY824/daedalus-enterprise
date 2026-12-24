@@ -93,6 +93,18 @@ describe("企业版粘贴 / 表格导入：号写在没对上的 WhatsApp 列，
     expect(行.值.remark).toBeUndefined();
     expect(行.并进备注).toBeUndefined();
   });
+  it.each([
+    ["13900000101, Tom", undefined, "Tom"],
+    ["13900000101 / demo_user", undefined, "demo_user"],
+    ["13900000101 Tom", "WhatsApp：Tom", undefined],
+    ["13900000101（周末回）", "WhatsApp：周末回", undefined],
+  ])("号旁边的别的字不悄悄丢：用户名提示没写进去，其余进备注 %s", (wa, 备注, 提示) => {
+    const 行 = 摊("", wa);
+    expect(行.值.phone).toBe("13900000101");
+    expect(行.值.remark).toBe(备注);
+    if (提示) expect(行.问题).toMatchObject([{ 说法: `「${提示}」没写进去：${要手机号话}`, 严重: "照收" }]);
+    else expect(行.问题).toEqual([]);
+  });
   it("一格两个号：第一个当电话，第二个留在备注、也拿去查重", () => {
     const 行 = 摊("", "+447700900101 +447700900102", "WhatsApp 号码");
     expect(行.值).toMatchObject({ phone: "+447700900101", remark: "WhatsApp 号码：+447700900102" });
