@@ -100,6 +100,12 @@ describe("默认次序和行上原定", () => {
     忘掉企业版范围();
     expect(await 次序(甲, { starTop: "1" })).toEqual([一.id, 五.id, 二.id, 今.id]);
   });
+  it("停在这一页又点了只看星标：列的是全部星标，没到期的也在，不只剩到期的那几位", async () => {
+    const 到 = await 建客户(甲), 没到 = await 建客户(甲), 没星 = await 建客户(甲);
+    await 计划(到.id, 甲, -2); await 计划(没星.id, 甲, -3);
+    await prisma.customerStar.createMany({ data: [到.id, 没到.id].map((customerId) => ({ customerId, userId: 甲.id })) });
+    expect((await 次序(甲, { star: "1" })).sort()).toEqual([到.id, 没到.id].sort());
+  });
   it("三处来源取最久一条、其余记数；今天记 0；客户不归我照实说", async () => {
     const [多, 今, 别] = [await 建客户(甲), await 建客户(甲), await 建客户(乙)];
     await 计划(多.id, 甲, -1);

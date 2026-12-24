@@ -127,8 +127,8 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
       return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
     };
   }
-  // 「我待跟的」没点列头：到期最久的在前（同 page.tsx），上下位和接力次序跟列表一样
-  if (sp.scope === "due" && !(sp.sort && (列表认的排序.has(sp.sort) || 转入排序们.has(sp.sort)))) {
+  // 「我待跟的」没点列头：到期最久的在前（同 page.tsx；只看星标时列的是全部星标，照默认排），上下位和接力次序跟列表一样
+  if (sp.scope === "due" && sp.star !== "1" && !(sp.sort && (列表认的排序.has(sp.sort) || 转入排序们.has(sp.sort)))) {
     let 全部: Promise<string[]> | null = null;
     return async (p) => {
       全部 ??= 条件().then((where) => 待跟排序ids(me.id, where, sp));
