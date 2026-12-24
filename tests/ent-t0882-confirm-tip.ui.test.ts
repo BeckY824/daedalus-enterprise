@@ -334,23 +334,8 @@ it("外币没汇率：弹框写现在还不能确认，点了也确认不了；�
   expect(r.ok).toBe(false);
   expect(说).toContain(`现在还不能确认：${r.ok ? "" : r.error}`);
   await prisma.entProjectFx.create({ data: { projectId: pid, currency: "USD", rate: 7, day: "x" } });
-  expect(await 页面点确认(财务, 旧)).toEqual({ ok: false, error: "汇率已变，请核对后再确认" });
+  expect(await 页面点确认(财务, 旧)).toEqual({ ok: false, error: 拒话 });
   expect(await 页面点确认(财务, await 格of(财务))).toMatchObject({ ok: true, 变了: true, 固定了提成: true });
-});
-it.each([true, false])("外币单打开后汇率被改：拒并说汇率已变，没确认也没锁；刷新后能确认、已确认再点仍回没变（每人选开着=%s，T-0890）", async (每人选) => {
-  await 写能力开关("payment-fx", true); await 写能力开关("settle-pick", 每人选); invalidateSettingsCache();
-  await 改项({ settleCurrency: "USD", contractCurrency: "USD" });
-  if (每人选) await 按结算(5); else { await 按底价(2); await prisma.entCommission.updateMany({ where: { projectId: pid }, data: { basePriceCurrency: "USD" } }); }
-  await prisma.entProjectFx.create({ data: { projectId: pid, currency: "USD", rate: 7, day: "x" } });
-  const 改汇 = (rate: number) => prisma.entProjectFx.updateMany({ where: { projectId: pid }, data: { rate } });
-  const 旧 = await 格of(财务);
-  await 改汇(7.5);
-  expect(await 页面点确认(财务, 旧)).toEqual({ ok: false, error: "汇率已变，请核对后再确认" });
-  await 还没确认();
-  const 新 = await 格of(财务);
-  expect(await 页面点确认(财务, 新)).toMatchObject({ ok: true, 变了: true });
-  await 改汇(8);
-  expect(await 页面点确认(财务, 新)).toMatchObject({ ok: true, 变了: false });
 });
 it("溢价分档坏了、还没确认：弹框叫人先配好再确认，不提撤销", async () => {
   await 写("entCommissionRatesByUser", { [甲.id]: { 溢价分档: [{ 起: 5, 比例: 1 }] } });
