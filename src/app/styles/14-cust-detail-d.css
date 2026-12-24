@@ -418,7 +418,8 @@ button.proj-miss-chip { cursor: pointer; }
 /* 切到「按主渠道」时开关旁的灰字「看板按子渠道算」 */
 :root:root .chan-dash-basis { color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }
 :root:root .chan-dash-fun li { grid-template-columns: 56px minmax(0, 1fr) auto; }
-:root:root .chan-dash-fun-bar { clip-path: none; padding: 0; height: 10px; border-radius: var(--r-tag); text-align: left; }
+:root:root .chan-dash-fun-bar { justify-self: start; min-width: 4px; clip-path: none; padding: 0; height: 10px; border-radius: var(--r-tag); text-align: left; }
+:root:root .chan-dash-fun-bar.chan-w0 { min-width: 0; }
 :root:root .chan-dash-fun-track { display: block; min-width: 0; height: 10px; border-radius: var(--r-tag); background: var(--funnel-track); overflow: hidden; }
 :root:root .chan-dash-fun-name { font-size: var(--fs-min); color: var(--text-muted); white-space: nowrap; }
 :root:root .chan-dash-fun-val { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: var(--s2); white-space: nowrap; font-size: var(--fs-min); color: var(--ink); font-variant-numeric: tabular-nums; }

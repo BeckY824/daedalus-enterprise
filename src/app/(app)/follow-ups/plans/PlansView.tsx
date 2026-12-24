@@ -617,7 +617,7 @@ function 组块({
   只有我: boolean;
 }) {
   return (
-    <section className={`plan-g${危险 ? " plan-g-warn" : ""}${共 + 项目.length === 0 ? " plan-g-none" : ""}`}>
+    <section className={`plan-g${危险 ? (共 + 项目.length === 0 ? " plan-g-calm" : " plan-g-warn") : ""}${共 + 项目.length === 0 ? " plan-g-none" : ""}`}>
       <div className="plan-g-h">
         <b>{名}</b>
         {/* F-056：两类分开数。「计划和待办」= 页头「跟进计划 N」；左栏红点 = 计划和待办 + 「我的」范围的项目下一步（逾期 + 今天），项目下一步是项目上填的下一步时间，另列，为 0 不写。
