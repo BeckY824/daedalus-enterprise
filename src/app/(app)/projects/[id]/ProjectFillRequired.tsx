@@ -231,7 +231,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
 
   const [拦过, set拦过] = useState(false);
   useImperativeHandle(拦关, () => () => {
-    const 没存 = 缺.some((k) => !已存.includes(k) && k in 草稿 && !草稿是空的(k as 必填项, 草稿[k]));
+    const 没存 = 缺.some((k) => !已存.includes(k) && k in 草稿 && !草稿是空的(k as 必填项, 草稿[k as 必填项]));
     set拦过(没存);
     return 没存;
   });

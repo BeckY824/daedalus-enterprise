@@ -16,7 +16,7 @@ import { 还负责人 } from "@/lib/project/owner-write";
 import { 进出公海重算 } from "./cust-status-auto-db";
 import { 还项目公海捞取 } from "./pool-way";
 import { prisma } from "@/lib/prisma";
-import { 看全部 } from "./visibility";
+import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /**

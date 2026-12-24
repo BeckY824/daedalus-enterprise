@@ -7,6 +7,7 @@
  * 每一格谁能看、谁能填、怎么存都沿用原来那一格的判断和动作（就地改框、ProjectSettle、ProjectInvoicedRow 原样复用），这里只管顺序。
  * 取数不加新查询：全是 load.ts 已经给到 项目详情 里的数。
  */
+import { 生效份数 } from "@/lib/project/contract-card";
 import ProjectSignDateRow from "./ProjectSignDateRow";
 import type { CSSProperties, ReactNode } from "react";
 import { Button, Card } from "antd";
