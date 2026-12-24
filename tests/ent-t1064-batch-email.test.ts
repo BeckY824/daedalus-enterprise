@@ -33,5 +33,7 @@ describe("批量转", () => {
     expect(await raw.contact.count({ where: { email: "other@example.com" } })).toBe(0);
     expect(await raw.contact.count({ where: { email: "same@example.com" } })).toBe(1);
     expect(await raw.lead.count({ where: { email: { not: null } } })).toBe(3);
+    // 没带过去的两位，客户备注里说一声（用的人看得到），不写是哪家
+    expect((await raw.customer.findMany({ where: { remark: "邮箱已被别的客户使用，没有带过去" } })).length).toBe(2);
   });
 });

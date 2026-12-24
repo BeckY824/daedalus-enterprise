@@ -4,7 +4,19 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "tester-id", name: "测试员", email: "t", role: "SALES", title: "" } }));
+const mocks = vi.hoisted(() => ({
+  user: { id: "tester-id", name: "测试员", email: "t", role: "SALES", title: "" },
+  漏过预查: false, // 编辑框事务外那一遍当没撞（等于查完之后别人才占上），让事务里那一遍去撞
+  留痕时: null as null | (() => Promise<unknown>), // 主表写完、写档案之前插进来的别人的改动
+}));
+vi.mock("@/lib/enterprise/customer-phone-db", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/customer-phone-db")>();
+  return { ...m, 档案号撞着: (...a: Parameters<typeof m.档案号撞着>) => (mocks.漏过预查 ? ((mocks.漏过预查 = false), Promise.resolve(null)) : m.档案号撞着(...a)) };
+});
+vi.mock("@/lib/audit", async (原) => {
+  const m = await 原<typeof import("@/lib/audit")>();
+  return { ...m, recordAudit: async (...a: Parameters<typeof m.recordAudit>) => { const 插 = mocks.留痕时; mocks.留痕时 = null; await 插?.(); return m.recordAudit(...a); } };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
@@ -23,6 +35,8 @@ const 原档 = { wechat: "test_mine01", email: "mine@example.com", whatsapp: "+8
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
+  mocks.漏过预查 = false;
+  mocks.留痕时 = null;
   vi.stubEnv("CRM_ENTERPRISE", "1");
   忘掉企业版范围();
   await raw.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "SALES", password: "x" } });
@@ -114,5 +128,52 @@ describe("两人同时改成同一个没人占的号：只成一个", () => {
     const 建 = () => saveCustomer({ name: "测试客户丁", phone: "13800004444", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra: { wechat: "test_other01" }, 企业资料: { bizLine: "外贸" } } as Parameters<typeof saveCustomer>[0]);
     expect(await 建()).toMatchObject({ ok: false, error: expect.stringContaining("微信 ") });
     expect(await raw.customer.count({ where: { name: "测试客户丁" } })).toBe(0);
+  });
+});
+
+describe("只读通道关着（CRM_READ_POOL=0）、撞到的那位负责人已离职：事务里读离职负责人走 tx，不卡死", () => {
+  const 限时回 = async (p: Promise<unknown>) => {
+    const 先到 = await Promise.race([p, new Promise((ok) => setTimeout(() => ok("超时"), 3000))]);
+    // 卡住的那笔要等它自己超时放掉连接，别拖累后面的用例
+    if (先到 === "超时") await p.catch(() => null);
+    return 先到;
+  };
+  beforeEach(async () => {
+    await raw.user.update({ where: { id: 别人 }, data: { active: false } });
+    vi.stubEnv("CRM_READ_POOL", "0");
+  });
+  const 离职话 = { ok: false, error: expect.stringContaining("负责人已离职") };
+  it("编辑框", async () => {
+    mocks.漏过预查 = true;
+    expect(await 限时回(编辑({ ...原档, wechat: "test_other01" }))).toMatchObject(离职话);
+  }, 60_000);
+  it("新建", async () => {
+    const 建 = saveCustomer({ name: "测试客户丁", phone: "13800004444", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra: { wechat: "test_other01" }, 企业资料: { bizLine: "外贸" } } as Parameters<typeof saveCustomer>[0]);
+    expect(await 限时回(建)).toMatchObject(离职话);
+  }, 60_000);
+});
+
+describe("编辑框没动号、保存途中别人改了这位的号又被第三家占了旧号：照实说哪格没存", () => {
+  const 别人插一脚 = () => {
+    mocks.留痕时 = async () => {
+      await raw.customerExtra.update({ where: { customerId: 自己 }, data: { wechat: "test_moved01" } });
+      await raw.customerExtra.update({ where: { customerId: 对方 }, data: { wechat: 原档.wechat } });
+    };
+  };
+  const 没存话 = { ok: false, error: expect.stringMatching(/其他改动已保存.*微信.*没存/) };
+  const 主表备注 = async () => (await raw.customer.findUniqueOrThrow({ where: { id: 自己 } })).remark;
+  it("版本号对得上那一支", async () => {
+    别人插一脚();
+    expect(await 编辑({ ...原档 }, "改过备注")).toMatchObject(没存话);
+    expect(await 主表备注()).toBe("改过备注");
+  });
+  it("版本号旧了、自动合并那一支", async () => {
+    const 开框时 = await raw.customer.findUniqueOrThrow({ where: { id: 自己 } });
+    await raw.customer.update({ where: { id: 自己 }, data: { school: "同事改的", updatedAt: new Date(开框时.updatedAt.getTime() + 1000) } });
+    const 原值 = { name: "测试客户甲", phone: "", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null };
+    别人插一脚();
+    const r = await saveCustomer({ ...原值, id: 自己, updatedAt: 开框时.updatedAt.toISOString(), base: 原值, remark: "改过备注", extra: { ...原档 } } as Parameters<typeof saveCustomer>[0]);
+    expect(r).toMatchObject(没存话);
+    expect(await 主表备注()).toBe("改过备注");
   });
 });

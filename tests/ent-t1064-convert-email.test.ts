@@ -92,6 +92,16 @@ describe("有电话的线索，邮箱被别家占着：照转、邮箱留空、�
     expect((await raw.contact.findMany({ where: { customerId: 我的.id } })).map((x) => x.email)).toEqual(["keep@example.com"]);
   });
 
+  it("只读通道关着（CRM_READ_POOL=0）、占邮箱那家负责人已离职：照转不卡死", async () => {
+    await raw.user.update({ where: { email: "o@t" }, data: { active: false } });
+    const l = await 线索("测试线索公司", "13800005555", "other@example.com");
+    vi.stubEnv("CRM_READ_POOL", "0");
+    const 转 = 转后(l.id);
+    const 先到 = await Promise.race([转, new Promise((ok) => setTimeout(() => ok("超时"), 3000))]);
+    if (先到 === "超时") await 转.catch(() => null); // 等卡住那笔放掉连接
+    expect(先到).toMatchObject({ r: { 提示: 提示话 }, 邮箱们: [] });
+  }, 60_000);
+
   it("外贸版没电话、只靠邮箱的线索照旧按查重挡下", async () => {
     vi.stubEnv("CRM_ENTERPRISE", "");
     忘掉企业版范围();
