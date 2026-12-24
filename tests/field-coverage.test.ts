@@ -878,6 +878,14 @@ const 派生: Record<string, Record<string, string>> = {
     approverId: "审批人（直属上级），发起时系统按组织架构算；没有 / 停用 = 空交总管理", decidedById: "批准 / 驳回的人，当前登录账号", decidedAt: "批准 / 驳回 / 作废的时刻，系统写",
     note: "驳回理由（上级写）/ 作废原因（系统写）",
   },
+  // 手填原因的类别（T-1041）：系统写，人只改类别
+  EntReasonClass: {
+    source: "哪一类操作的原因，提交时系统写", sourceId: "那条东西的编号，系统写", hash: "原文指纹，系统写",
+    status: "待归纳 / 已归 / 归不出 / 待确认，系统写", category: "生效的类别，AI 归或上级改", categoryId: "类别对应的字典项，系统写",
+    aiCategory: "AI 当时归的类别，系统写", model: "用的模型，系统写", by: "AI / 人 / 系统，系统写", writerId: "写原因的人，当前登录账号",
+    editorId: "改类别的人，当前登录账号", editedAt: "改类别的那一刻，系统写", tries: "定时补跑过几次，系统写", triedAt: "最近一次开跑的时刻，系统写",
+    at: "登记的那一刻，系统写",
+  },
   // 历史留存项目划转申请（T-0219，lib/enterprise/legacy-transfer.ts 系统写；界面只点申请 / 撤回 / 批准 / 驳回）
   EntLegacyTransfer: {
     projectId: "要划转的项目，操作的对象", customerId: "项目所属客户，发起时系统取", byUserId: "申请人（项目负责人），当前登录账号",

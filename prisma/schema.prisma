@@ -3390,3 +3390,34 @@ model UserPref {
 
   @@id([userId, key])
 }
+
+/// 手填原因的类别（T-1041，迁移 20261224100000-ent-reason-class）：原文照存各处老字段，这里只存 AI / 人归的类别。没有这一行 = 老数据，照旧按名字认；不回填、迁移里不许 INSERT。
+/// 不建外键：source 决定 sourceId 指哪张表。hash = 原文指纹（ai-judge.ts 指纹），和现在的原文对不上 = 这行不算数。读这张表不受开关 reason-write 控制
+model EntReasonClass {
+  id         String    @id @default(cuid())
+  /// 哪一类操作（reason-text.ts 原因来源们）和那条东西的编号
+  source     String
+  sourceId   String
+  hash       String
+  /// 待归纳 / 已归 / 归不出 / 待确认（AI 归成「重复线索」，等上级确认，不生效）
+  status     String    @default("待归纳")
+  /// 生效的类别：名字 + 字典项 id（不是字典里的类别为空；改名后照 id 认）
+  category   String?
+  categoryId String?
+  /// AI 当时的判断和用的模型，人改了也留着
+  aiCategory String?
+  model      String?
+  /// 类别谁定的：AI / 人 / 系统
+  by         String?
+  /// 写原因的人：能改、能确认的是他的直属上级和系统管理员，按现在的组织架构现算
+  writerId   String?
+  editorId   String?
+  editedAt   DateTime?
+  /// 定时补跑过几次（最多 3 次）；triedAt = 最近一次开跑的时刻，两个进程同时补跑靠它抢
+  tries      Int       @default(0)
+  triedAt    DateTime?
+  at         DateTime  @default(now())
+
+  @@unique([source, sourceId])
+  @@index([status, triedAt])
+}
