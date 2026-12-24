@@ -145,7 +145,7 @@ describe("后果框", () => {
   });
 
   it("登录失效：原因框里写了字（单行框也算）就写明先复制、给复制钮，字还在（T-1113）", async () => {
-    const page = await open();
+    const { page } = await open();
     try {
       await page.route("**/api/page-version**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
       await page.evaluate(() => { const w = window as unknown as Record<string, unknown> & { __dialog: () => void }; w.__dialog(); w.__抛 = true; });
