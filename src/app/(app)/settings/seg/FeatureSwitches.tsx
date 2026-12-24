@@ -60,7 +60,8 @@ const 项们: readonly 项[] = [
 ];
 
 export type 功能开关键 = 开关键;
-export default function FeatureSwitchesCard({ ctx, 只: 只摆 }: { ctx: OrgCtx; 只?: readonly 开关键[] }) {
+/** 裸 = 只出开关行、不带卡片标题（线索分配 5 步里用） */
+export default function FeatureSwitchesCard({ ctx, 只: 只摆, 裸 }: { ctx: OrgCtx; 只?: readonly 开关键[]; 裸?: boolean }) {
   const { value, 能改, 忙, 占, 刷新, 问后果, 就地, 只看 } = ctx;
   const 值 = value.功能开关 as Partial<Record<开关键, boolean>> | null | undefined;
   // 刚拨的先按拨的显示；「基于」是拨时页面上的值，页面数据一变就听页面的（同 OrgRules）
@@ -102,9 +103,7 @@ export default function FeatureSwitchesCard({ ctx, 只: 只摆 }: { ctx: OrgCtx;
       占(键, false);
     }
   };
-  return (
-    <Card title="功能开关" extra={只看} data-testid="org-feature-switches">
-      <p className="muted">每个功能单独拨，打开前会先说清后果。</p>
+  const 行们 = (
       <div className="org-rules">
         {项们.filter((p) => !只摆 || 只摆.includes(p.键)).map((p) => {
           const s = 开关of[p.键];
@@ -131,6 +130,12 @@ export default function FeatureSwitchesCard({ ctx, 只: 只摆 }: { ctx: OrgCtx;
           );
         })}
       </div>
+  );
+  if (裸) return 行们;
+  return (
+    <Card title="功能开关" extra={只看} data-testid="org-feature-switches">
+      <p className="muted">每个功能单独拨，打开前会先说清后果。</p>
+      {行们}
     </Card>
   );
 }

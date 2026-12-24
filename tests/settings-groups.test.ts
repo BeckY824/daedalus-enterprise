@@ -95,7 +95,7 @@ describe("设置页 6 组一组一页", () => {
       "org.line_dept": "线索分配 › 线索分配",
       "org.orphan_reviewer": "线索分配 › 线索分配",
       "business.holiday": "线索分配 › 线索分配",
-      "project.assign_use": "业务与 AI › 下拉选项",
+      "project.assign_use": "线索分配 › 线索分配",
       "org.sync.cred": "成员与部门 › 飞书通讯录与推送",
       "org.feishu_push": "成员与部门 › 飞书通讯录与推送",
       "org.field_perm": "成员与部门 › 谁能看什么",

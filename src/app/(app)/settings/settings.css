@@ -313,3 +313,35 @@
 .org-rule .set-last { font-size: var(--fs-min); }
 /* 放假日卡和上面的规则行、卡片隔一档（antd 的重置把卡的外边距清掉了，这里要压过它） */
 .set-sec .set-days-card { margin-top: var(--s4); }
+
+/* 线索分配一条线 5 步（T-1090）：步与步之间一条细线，步里不套框 */
+.lead-steps { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4, 16px); min-width: 0; }
+.lead-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3, 12px); min-width: 0; border-top: 1px solid var(--line-soft); padding-top: var(--s4, 16px); }
+.lead-step > .set-sub-h { margin: 0; font-size: var(--fs-section); }
+.set .set-body .lead-step .ant-card + .ant-card, .set .set-body .lead-step .ant-card { margin-top: 0; }
+.set .set-body .lead-step .ant-card .ant-card-head-title { font-size: var(--fs-body); }
+.lead-step > p { margin: 0; }
+/* 分配方式一张表（U365）：名字 | 开没开 | 五个角色一列一个；窄了一种方式折成两三行、角色名写在勾旁边 */
+.assign-table { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2, 8px); min-width: 0; }
+.assign-table > p, .assign-grid { flex: 0 0 100%; min-width: 0; margin: 0; }
+.assign-head, .assign-row { display: grid; grid-template-columns: minmax(0, 11em) 7em minmax(0, 1fr); align-items: center; gap: var(--s2, 8px); padding: var(--s2, 8px) 0; border-bottom: 1px solid var(--line-soft); }
+.assign-cols.assign-cols { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s1, 4px); min-width: 0; }
+.assign-name { display: flex; align-items: center; gap: var(--s1, 4px); min-width: 0; }
+.assign-word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assign-state { white-space: nowrap; }
+@container (min-width: 601px) { .assign-row .assign-lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@container (max-width: 600px) {
+  .assign-head { display: none; }
+  .assign-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .assign-row > .assign-cols { grid-column: 1 / -1; display: flex; flex-wrap: wrap; }
+}
+/* 企业选项左右两栏（U363）；窄了先列后进 */
+.ent-dict { container-type: inline-size; min-width: 0; }
+.ent-dict-cols { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: var(--s4, 16px); align-items: start; }
+.ent-dict-main { min-width: 0; }
+.ent-dict-back.ant-btn { display: none; padding: 0; margin-bottom: var(--s2, 8px); }
+@container (max-width: 520px) {
+  .ent-dict-cols { grid-template-columns: minmax(0, 1fr); }
+  .ent-dict[data-in="0"] .ent-dict-main, .ent-dict[data-in="1"] .ent-dict-nav { display: none; }
+  .ent-dict-back.ant-btn { display: inline-flex; }
+}
