@@ -118,6 +118,7 @@ describe("名单和写入放行", () => {
     expect(指定人们("生产", org)).toEqual([生产.id]);
   });
   it("开关缓存还没跟上时读出来的组织表，开关跟上后名单照样认；关了马上不认", async () => {
+    await prisma.user.update({ where: { id: 只读.id }, data: { title: "财务" } }); // 名单里的人要仍是财务身份才算
     await 开(true, true); await setSetting(指定人键, { 财务: [只读.id], 生产: [生产.id] }); invalidateSettingsCache();
     清能力缓存(); const org = await 读组织(); await 载入能力开关();
     expect([能办("生产", 生产, org), 在财务名单(只读.id, org), 在财务名单(财务.id, org)]).toEqual([true, true, false]);
