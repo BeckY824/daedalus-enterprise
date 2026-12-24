@@ -16,6 +16,7 @@ vi.mock("@/lib/enterprise/view-as", async (原) => {
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 忘掉跨请求记住的 } from "@/lib/request-memo";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -52,6 +53,7 @@ beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
+  忘掉跨请求记住的();
   vi.stubEnv("CRM_ENTERPRISE", "1");
   vi.stubEnv("LLM_API_KEY", "");
   桩.开 = true; 桩.视图 = false;
@@ -223,6 +225,7 @@ describe("「重复线索」确认和改类别的权限", () => {
     expect(await 以(上级, () => 确认重复线索(b.入))).toMatchObject({ ok: false });
     await raw.entMember.update({ where: { userId: 销售.id }, data: { managerId: 教练.id } });
     忘掉企业版范围();
+    忘掉跨请求记住的();
     expect(能定类别(await 以(教练, () => 权限组织()), 教练, 销售.id)).toBe(false);
   });
   it("切换视角、开关关着、名单外、指纹不对、没接的来源：都拒，库不变", async () => {

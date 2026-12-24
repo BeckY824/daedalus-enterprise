@@ -61,7 +61,7 @@ describe("后果框 · 填写", () => {
   it("没交就关掉、刷新：再打开字还在；交成了不再带回", async () => {
     const page = await 开框(true);
     await page.getByRole("textbox", { name: "无效原因" }).fill("对方今年没有预算了，明年再说");
-    await page.getByRole("button", { name: "取消" }).click();
+    await page.getByRole("button", { name: /取\s*消/ }).click();
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     await page.reload();
     await page.addScriptTag({ content: bundle });
