@@ -1,7 +1,5 @@
 "use client";
 
-import { 登记附件 } from "@/lib/form-draft";
-
 /**
  * 名片原图暂存（企业版联系人附件，2026-10-28）：首页「名片」键选的那几张照片，按建议卡 id 记在这台电脑的内存里，
  * 卡确认、新线索 / 联系人真建出来以后由建议卡（components/ProposalCard.tsx）取走、逐张传成附件。
@@ -11,8 +9,6 @@ import { 登记附件 } from "@/lib/form-draft";
 export const 名片最多张 = 10;
 
 const 原图 = new Map<string, File[]>();
-// 还没传成附件的原图：旧页面确认建卡撞上时要说「附件要重新选」（lib/stale-submit.ts）
-登记附件(() => [...原图.values()].reduce((n, 们) => n + 们.length, 0));
 
 export function 记下名片原图(卡id: string, 图们: File[]) {
   if (!图们.length) return;
