@@ -49,7 +49,7 @@ it("线索分配一段 5 步，复核人在第①步、放假日在第⑤步，�
       // 表：一行一种方式，名字、开没开、谁能用
       const 行们 = page.locator('[data-testid="assign-table"] .assign-row');
       expect(await 行们.count()).toBe(5);
-      const 名 = await 框(page, ".assign-row:nth-of-type(1) .assign-name"), 态 = await 框(page, ".assign-row:nth-of-type(1) .assign-state");
+      const 名 = await 框(page, ".assign-row .assign-name"), 态 = await 框(page, ".assign-row .assign-state");
       const 勾们 = await page.locator(".assign-row").first().locator(".ant-checkbox").evaluateAll((es) => es.map((e) => { const r = e.getBoundingClientRect(); return { y: r.y + r.height / 2, x: r.x }; }));
       expect(勾们).toHaveLength(5);
       const 中 = (b: { y: number; height: number }) => b.y + b.height / 2;
