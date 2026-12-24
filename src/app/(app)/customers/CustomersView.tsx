@@ -599,7 +599,7 @@ export default function CustomersView({
     公海提示(res, "放进", ids);
   }
   const b = useBusiness();
-  const 图标收了 = useNarrow("(min-width: 768px) and (max-width: 1199px)");
+  const 图标收了 = useNarrow("(min-width: 768px) and (max-width: 1199px)"); const 负责人可收 = useNarrow("(min-width: 768px) and (max-width: 1439px)");
   // 项目模式开着：新建一律走建档向导（客户、联系人、项目、首条沟通一次建好）
   /**
    * 企业版项目模式（统一公海 P7，2026-10-29）：公海挪去 /pool 一页看，这里不摆「客户 / 公海」页签。
@@ -831,7 +831,7 @@ export default function CustomersView({
     // 公海原来是这个下拉的第一项，2026-10-13 起由页签代替。「公海」页签上不摆（除非地址上正筛着某人，不然看不见自己筛了什么）
     ...(!不问归属 && (!f.pool || 子集 || f.salesOwnerId)
       ? [{
-          键: "salesOwnerId", 名: "负责人", 宽: 150, 默认外露: true, 挤: 图标收了 && ("先" as const), 有值: !!f.salesOwnerId, // 1024 一档放不下时先收负责人，还放不下再收阶段 / 进程（T-0553）
+          键: "salesOwnerId", 名: "负责人", 宽: 150, 默认外露: true, 挤: 负责人可收 && ("先" as const), 有值: !!f.salesOwnerId, // 1440 以下放不下时先收负责人，还放不下再收阶段 / 进程（T-0553）
           渲染: (style: CSSProperties) => (
             <FilterSelect style={style} placeholder="全部负责人" allowClear aria-label="负责人"
               value={f.salesOwnerId || undefined}
