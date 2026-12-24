@@ -70,6 +70,15 @@ describe("删除申请处理页", () => {
     expect(await 一行(page, "r4").innerText()).toContain("不能处理自己提的，撤回后可直接删");
     await page.close();
   });
+  it("服务端给了 自己提的：不靠「我提交的」对号，这行不出处理键、不能勾", async () => {
+    const page = await 开("__页", { ...管页, 待处理: [甲, { ...己, 自己提的: true }], 我的: [] });
+    await 一行(page, "r4").waitFor();
+    expect(await 一行(page, "r4").getByRole("button").count()).toBe(0);
+    expect(await 一行(page, "r4").getByRole("checkbox").count()).toBe(0);
+    expect(await 一行(page, "r4").innerText()).toContain("不能处理自己提的，撤回后可直接删");
+    expect(await 一行(page, "r1").getByRole("button").count()).toBe(2);
+    await page.close();
+  });
   it("批量同意：失效的不算进去，先确认，没成的逐条列出来", async () => {
     const page = await 开("__页", 管页);
     for (const id of ["r1", "r2", "r3"]) await 一行(page, id).getByRole("checkbox").check();
