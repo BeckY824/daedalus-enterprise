@@ -273,7 +273,7 @@ export async function 冷却客户的公海项目带条件(db: 冷客库, 人: s
   }
   const 且: Prisma.ProjectWhereInput[] = [{
     pooledAt: { not: null },
-    customer: { is: { pool: { is: null }, salesOwnerId: { not: 人 }, ownerLogs: { some: { fromOwnerId: 人, kind: { in: ["pool-release", ...(超时也记 ? ["overdue-assign"] : [])] }, at: { gte: 起点 }, OR: [{ reason: null }, { reason: { not: 导入入池理由 } }] } } } },
+    customer: { is: { pool: { is: null }, salesOwnerId: { not: 人 }, ownerLogs: { some: { fromOwnerId: 人, kind: 超时也记 ? { in: ["pool-release", "overdue-assign"] } : "pool-release", at: { gte: 起点 }, OR: [{ reason: null }, { reason: { not: 导入入池理由 } }] } } } },
   }];
   for (const 段 of 分片(误圈客户.slice(0, 400))) 且.push({ customerId: { notIn: 段 } });
   return { ids, 条件: { AND: 且 } };
