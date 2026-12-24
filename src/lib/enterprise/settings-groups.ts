@@ -104,6 +104,8 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.settings_who", { 组: "people", 新段: "谁能改设置" }],
   ["org.trash_helpers", { 组: "people", 新段: "特殊职责" }],
   ["org.invoice_markers", { 组: "people", 新段: "特殊职责" }],
+  ["org.finance_gate", { 组: "people", 新段: "成员与部门" }],
+  ["org.finance_people", { 组: "people", 新段: "特殊职责" }],
   ["org.dept", { 组: "people", 新段: "成员与部门" }],
   ["org.member", { 组: "people", 新段: "成员与部门" }],
   ["org.act.orgtab", { 组: "people", 新段: "成员与部门" }],

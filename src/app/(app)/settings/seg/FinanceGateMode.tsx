@@ -33,7 +33,7 @@ export default function FinanceGateMode({ ctx, 开着 }: { ctx: OrgCtx; 开着: 
         <div className="org-rule-say" key={x.步} data-testid={x.步 === "首款到账" ? "finance-gate-first" : "finance-gate-settle"}>
           <span>{x.话}：</span>
           {现.起作用
-            ? <Radio.Group value={现.拦法[x.步]} disabled={!能改 || 忙(`财务拦-${x.步}`)} onChange={(e) => void 改(x, e.target.value)}
+            ? <Radio.Group data-set-id="org.finance_gate" value={现.拦法[x.步]} disabled={!能改 || 忙(`财务拦-${x.步}`)} onChange={(e) => void 改(x, e.target.value)}
                 options={[{ value: "照旧拦", label: "照旧拦" }, { value: "提醒", label: "只提醒，能往下走" }]} aria-label={x.话} />
             : <span>财务确认没打开，现在不拦</span>}
         </div>
