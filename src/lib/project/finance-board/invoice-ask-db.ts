@@ -12,6 +12,8 @@ import type { 谁 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 财务名单们 } from "../finance-required-db";
+import { 取项目合同金额 } from "../contracts";
+import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "./switch";
 import { 按身份写 } from "./write";
 import { 应收of, 算一份, 分, type 币额, type 到账 } from "./money";
@@ -211,17 +213,17 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
   return 看全部(async () => {
     const [f, 项, 合同们, 单们, 资料, 票, 收] = await Promise.all([
       prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true } }),
-      prisma.project.findUnique({ where: { id: p.id }, select: { currency: true, contractAmount: true, contractCurrency: true } }),
+      prisma.project.findUnique({ where: { id: p.id }, select: { currency: true, ...合同格列 } }),
       prisma.entProjectContract.findMany({ where: { projectId: p.id, voidedAt: null }, select: { amount: true, currency: true } }),
       prisma.entInvoiceRequest.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
       prisma.entCustomerBilling.findMany({ where: { customerId: p.customerId }, orderBy: [{ lastUsedAt: "desc" }] }),
       prisma.entProjectInvoice.findMany({ where: { projectId: p.id, voidedAt: null }, select: { id: true, amount: true, currency: true } }),
       prisma.entProjectPayment.findMany({ where: { projectId: p.id, confirmedAt: { not: null } }, select: { amount: true, currency: true } }),
     ]);
-    const 币 = 项!.contractCurrency || 项!.currency;
+    const 币 = 合同格币种(项!), 格 = 取项目合同金额(项!).数;
     const 应 = 应收of({
       合同们: 合同们.flatMap((c) => (c.amount == null ? [] : [{ 金额分: 分(c.amount), 币种: c.currency }])),
-      项目合同金额: 项!.contractAmount ? { 金额分: 分(项!.contractAmount), 币种: 币 } : null,
+      项目合同金额: 格 ? { 金额分: 分(格), 币种: 币 } : null,
     }).行们;
     const 记 = (id: string, 币种: string, 元数: number): 到账 => ({ id, 币种, 金额分: 分(元数), 汇率: null, 已确认: true, 时刻: 0 });
     const 开了 = 票.flatMap((i) => (i.amount == null ? [] : [记(i.id, i.currency, i.amount)]));
