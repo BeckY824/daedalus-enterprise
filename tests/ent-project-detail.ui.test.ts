@@ -4168,7 +4168,7 @@ describe("结算块（财务管理）", () => {
     }
   }, 90_000);
 
-  it("确认框列出结算金额 + 币种、结算底价（没填写「没填，提成先不固定」）", async () => {
+  it("确认框列出结算金额 + 币种、结算底价（没填只写「没填」）；提成会怎样照服务端给的原句写，前端不另判（T-0882）", async () => {
     const { page, errors } = await 打开页();
     try {
       await 摆(page, { 结算: 结算基 });
@@ -4177,9 +4177,11 @@ describe("结算块（财务管理）", () => {
       expect(说).toMatch(/结算金额：¥\s*1,341,200（CNY）/);
       expect(说).toMatch(/结算底价：¥\s*1,000,000/);
       await page.keyboard.press("Escape");
-      await 摆(page, { 结算: { ...结算基, 底价: { 值: null, 币种: null, 已固定: false } } });
+      await 摆(page, { 结算: { ...结算基, 底价: { 值: null, 币种: null, 已固定: false }, 确认后提成: { 会固定: true, 话: "编造的服务端原句" } } });
       await page.getByTestId("proj-settle-confirm").click();
-      expect(await page.getByTestId("proj-settle-confirm-tip").innerText()).toContain("结算底价：没填，提成先不固定");
+      const 没填说 = await page.getByTestId("proj-settle-confirm-tip").innerText();
+      expect(没填说).toMatch(/结算底价：没填\n编造的服务端原句\n/);
+      expect(没填说).not.toContain("不固定");
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);
@@ -4395,12 +4397,14 @@ describe("结算块（财务管理）", () => {
     } finally { await page.close(); }
   }, 60_000);
 
-  it("确认框：底价币种和结算币种不同加一句「底价币种不同，提成先不固定」；相同不加", async () => {
+  it("确认框：底价币种和结算币种不同时前端不自己下结论，只写服务端给的那句（按公式、按结算金额提成的不看底价币种，T-0882）", async () => {
     const { page, errors } = await 打开页();
     try {
-      await 摆(page, { 结算: { ...结算基, 底价: { 值: 1000, 币种: "USD", 已固定: false } } });
+      await 摆(page, { 结算: { ...结算基, 底价: { 值: 1000, 币种: "USD", 已固定: false }, 确认后提成: { 会固定: false, 话: "编造的不固定原句" } } });
       await page.getByTestId("proj-settle-confirm").click();
-      expect(await page.getByTestId("proj-settle-confirm-tip").innerText()).toContain("底价币种不同，提成先不固定");
+      const 不同说 = await page.getByTestId("proj-settle-confirm-tip").innerText();
+      expect(不同说).toContain("编造的不固定原句");
+      expect(不同说).not.toContain("底价币种不同");
       await page.keyboard.press("Escape");
       await 摆(page, { 结算: 结算基 });
       await page.getByTestId("proj-settle-confirm").click();

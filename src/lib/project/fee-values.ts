@@ -16,6 +16,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 创建人只读看带豁免 } from "./pool-owner";
 import { 停用下属的项目原上级可看, 是停用直属上级 } from "@/lib/enterprise/offboard-scope";
 import { 项目金额遮 } from "./amount-mask";
+import { 公式补齐补固定 } from "./commission-formula-autofix";
 import { 业务角色 } from "@/lib/sync/dept-policy";
 import { 认币种, 默认币种, 金额 } from "@/lib/currency";
 import { 结算开着 } from "./settle-switch";
@@ -46,7 +47,7 @@ const 能填字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.enab
  * 看 = 谁能看允许 / 没设 / 能填的人（能填的人必能看，238 甲 3：谁能看只选销售管理时系统管理员、财务名单仍填得了）；
  * 停用字段的历史值再给系统管理员和财务名单照看（停用后没人能填，但历史值他们要对账）
  */
-const 能看字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.viewRoles == null || 有角色(me, org, f.viewRoles) || 能填字段(me, org, f) || (!f.enabled && (是系统管理员(me, org) || 能填结算(me, org)));
+export const 能看字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.viewRoles == null || 有角色(me, org, f.viewRoles) || 能填字段(me, org, f) || (!f.enabled && (是系统管理员(me, org) || 能填结算(me, org)));
 
 export type 项目费用格 = { 字段Id: string; 名称: string; 启用: boolean; 金额: number | null; 币种: string; 能填: boolean };
 
@@ -83,6 +84,7 @@ export async function 存项目费用值(me: 谁 & { name: string }, projectId: 
     await tx.entProjectFeeValue.upsert({ where: { fieldId_projectId: { fieldId: f.id, projectId } }, update: { amount: 数, currency: 新币, updatedById: me.id }, create: { fieldId: f.id, projectId, amount: 数, currency: 新币, updatedById: me.id } });
     const 字 = (v: number | null, c: string) => (v === null ? "—" : 金额(v, c));
     await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 费用值动作, entity: "Project", entityId: projectId, at: 现在, summary: `项目「${项目.name}」${f.name}：${字(旧?.amount ?? null, 旧?.currency ?? 新币)} → ${字(数, 新币)}`, detail: JSON.stringify({ 字段Id: f.id, 字段名: f.name, 改前: 旧?.amount ?? null, 改后: 数, 改前币种: 旧?.currency ?? null, 币种: 新币, 负责人: 项目.ownerId }) } });
+    await 公式补齐补固定(tx, me, projectId, "改费用", 现在);
     return { ok: true as const, 变了: true };
   });
 }
@@ -100,6 +102,12 @@ export async function 我看得到的费用字段集(me: 谁): Promise<ReadonlyS
   if (!结算开着()) return new Set();
   const org = await 权限组织();
   return new Set((await 读费用字段们()).filter((f) => 能看字段(me, org, f)).map((f) => f.id));
+}
+
+/** 不看具体项目：每一个费用字段这个人都看得到（T-0836） */
+export async function 全部费用看得到(me: 谁): Promise<boolean> {
+  const org = await 权限组织();
+  return (await 读费用字段们()).every((f) => 能看字段(me, org, f));
 }
 
 /** 项目操作日志里的费用字段改动：先看得到项目金额，再按字段的谁能看筛；看不到的字段那几条整条不回 */

@@ -1871,13 +1871,13 @@ export async function 改项目已开票金额(projectId: string, 新值: number
   } catch (e) { return 不在了(e); }
 }
 
-/** 确认结算：并发第二次点回 变了 = false（不是错误），界面不弹成功 */
-export async function 确认项目结算(projectId: string, 看到的: { 结算金额: number; 币种: string; 底价: number | null; 底价币种?: string | null }) {
+/** 确认结算：并发第二次点回 变了 = false（不是错误），界面不弹成功。核对码 = 页面数据里 确认后提成.核对码 原样带回；没带（旧页面）按空串交，由 确认结算 判要不要拒 */
+export async function 确认项目结算(projectId: string, 看到的: { 结算金额: number; 币种: string; 底价: number | null; 底价币种?: string | null; 核对码?: string }) {
   try {
     const me = await requireUser();
     // 页面上看到的结算金额和币种：入参来自客户端，服务端先校验类型和有限数；不合格按没传，由 确认结算 回「数对不上」
     const 看 = 清看到的(看到的);
-    const r = await 确认结算({ ...me, name: me.name }, String(projectId ?? ""), 看 ?? ({} as { 结算金额: number; 币种: string; 底价: number | null }));
+    const r = await 确认结算({ ...me, name: me.name }, String(projectId ?? ""), 看 ?? ({} as { 结算金额: number; 币种: string; 底价: number | null }), undefined, { 核对码: typeof 看到的?.核对码 === "string" ? 看到的.核对码 : "" });
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
     return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 固定了提成: r.固定了提成, 没固定原因: r.没固定原因 } : r;
   } catch (e) { return 不在了(e); }

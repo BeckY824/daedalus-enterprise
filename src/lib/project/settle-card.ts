@@ -13,11 +13,13 @@ import { 隐底价开着 } from "./settle-pick-switch";
 import { 读结算底价 } from "./settle-write";
 import { 财务能写底价 } from "./commission-db";
 import { 开票百分比, type 结算格 } from "./settle-view";
+import { 预告没算出来话 } from "./settle-words";
 import { 读赢单汇率 } from "./order-fx-db";
 import { 开票比分母, type 可开票底子 } from "./invoice-amount";
 import { 带自定义费用, type 算法包 } from "./fee-algo";
 import type { 费用卡 } from "./fee-card";
 export { 费用卡取 } from "./fee-card";
+export { 确认后提成取 } from "./settle-confirm-preview";
 
 export type 结算源行 = {
   id: string; phase: string; /** 不传 = 不知道负责人是谁（老用例） */ ownerId?: string; currency: string; contractCurrency: string | null;
@@ -46,6 +48,8 @@ export async function 结算格of(
   费用卡取?: (行: 结算源行, 包?: 算法包) => Promise<费用卡>,
   /** 隐藏结算底价开着、且这位在藏的范围里（= 提成卡 隐底价，T-0696）：底价这一格不给；不传 = 除了财务、系统管理员都藏 */
   底价隐?: boolean,
+  /** 确认弹框里「提成会怎样」（settle-confirm-preview.ts 确认后提成取(me)）：不传 = 不带 */
+  确认后提成取?: (projectId: string) => Promise<结算格["确认后提成"]>,
 ): Promise<结算格 | undefined> {
   // 结算开着() 已含企业版（新功能开着 = 企业版 + 授权 + 开关显式 true）
   if (!结算开着()) return undefined;
@@ -64,6 +68,12 @@ export async function 结算格of(
   } : null;
   const 异常 = p.result === 异常结局;
   const 分母 = 开票比分母(带自定义费用(p as typeof p & { id: string }, 包), 费用口径of(), 包?.算法);
+  const 可填 = 订单 && 能填 && !异常;
+  let 确认后提成: 结算格["确认后提成"], 确认不了: string | undefined;
+  if (可填 && 状态 === "待确认") {
+    // 这一句算不出来不能连累整个项目页：按没有这句显示，「确认」灰着写原因。日志只记错误的种类，原文可能带数
+    try { 确认后提成 = await 确认后提成取?.(p.id); } catch (e) { console.error("[确认结算预告] 没算出来", p.id, e instanceof Error ? e.name : "未知错误"); 确认不了 = 预告没算出来话; }
+  }
   const 赢单汇率 = await 读赢单汇率(db, me, org, p.id, 叫);
   return {
     订单,
@@ -79,9 +89,11 @@ export async function 结算格of(
     开票比: 开票百分比(p.invoicedAmount, 分母, 已开票币种, 可开票币种),
     底价,
     // 异常状态的项目不摆填结算 / 确认 / 补底价
-    能填: 订单 && 能填 && !异常,
+    能填: 可填,
     // 异常状态的项目也不摆撤销确认（服务端本来就拒，不摆一个点了必失败的按钮）
     能撤销: 订单 && 能撤销结算确认(me, org) && !异常,
+    ...(确认后提成 ? { 确认后提成 } : {}),
+    ...(确认不了 ? { 确认不了 } : {}),
     ...(赢单汇率 ? { 赢单汇率 } : {}),
     ...(费用卡取 ? { 费用卡: await 费用卡取(p, 包) } : {}),
   };

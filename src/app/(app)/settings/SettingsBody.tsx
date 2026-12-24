@@ -72,11 +72,9 @@ import { 我的AI用量 } from "@/lib/enterprise/my-ai-usage";
 import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
-import { 读提成比例, 读按人提成比例, 能改提成比例, 能配每人提成比例 } from "@/lib/project/commission-db";
-import { 提成项目数 } from "@/lib/project/commission-tiers-db";
-import { 结算口径开关 } from "@/lib/project/settle-pick-switch";
+import { 读提成比例, 能改提成比例, 能配每人提成比例 } from "@/lib/project/commission-db";
+import { 读按人提成数据 } from "@/lib/project/commission-formula-settings";
 import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
-import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
 import { 成员表有效沟通, 只算无效, 沟通没删 } from "@/lib/enterprise/meaningless-dup";
@@ -272,19 +270,7 @@ export default async function SettingsBody() {
    * 按人单设提成比例（10-28）：列组织里（在职）的销售管理、销售，再加上已经单设过但现在不是销售的人（不列出来就改不掉了）；
    * 名字同名带邮箱，业务线给界面显示「留空跟哪一套」
    */
-  const 按人提成数据 = async (o: NonNullable<typeof org>) => {
-    const [比例, 项目数] = await Promise.all([读按人提成比例(o), 提成项目数()]);
-    const 在内 = users.filter((u) => o.成员.has(u.id));
-    const 名 = 同名带邮箱(在内);
-    return {
-      比例,
-      开关: 结算口径开关(),
-      项目数,
-      人们: 在内
-        .filter((u) => Object.hasOwn(比例, u.id) || o.成员.get(u.id)!.角色们.some((r) => r === "sales_mgr" || r === "sales"))
-        .map((u) => ({ id: u.id, name: 名.get(u.id)!, 范围: 提成范围of(o.成员.get(u.id)!.line) })),
-    };
-  };
+  const 按人提成数据 = (o: NonNullable<typeof org>) => 读按人提成数据(me, o, users);
   // 企业版选项字典（分配方式、回收原因……）也放在项目模式这一栏。分配 / 回收 / 转让 / 判无效的记录里存的是当时的叫法（文字），
   // 改名、停用、删都不动旧记录，所以用的人记 0
   const 企业选项块 = 企业选项
