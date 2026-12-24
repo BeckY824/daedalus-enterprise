@@ -79,6 +79,7 @@ import { 改客户挡, 同事名下事项挡 } from "@/lib/enterprise/follow-per
 import { 客户删除阻塞, 删客户内, 删除依赖错误 } from "@/lib/enterprise/customer-delete";
 import { 申请预检 } from "@/lib/enterprise/delete-request";
 import { 直接删核原因, 直接删登记, 通知申请作废, type 作废行 } from "@/lib/enterprise/delete-request-core";
+import { 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
@@ -1248,10 +1249,10 @@ export async function deleteCustomers(
   // 企业版（P9）：进回收站。联系人、项目、沟通记录记同一个时刻一起进，线索不动；30 天内能恢复
   if (软删开着()) {
     const 现在 = new Date();
-    let 作废的: 作废行[] = [];
+    let 作废的: 作废行[] = [], 待归: string[] = [];
     const 删了 = await 查完再写(async (tx) => {
       const n = await 删客户内(tx, 待删.map((c) => c.id), { 客户叫法: b.customer, 操作人: me, 管, 时刻: 现在 });
-      作废的 = n ? await 直接删登记(tx, me, "customer", 待删.map((c) => ({ id: c.id, customerId: c.id, 名: 客户显名(c) })), 核.原因, 现在) : [];
+      ({ 作废的, 待归 } = n ? await 直接删登记(tx, me, "customer", 待删.map((c) => ({ id: c.id, customerId: c.id, 名: 客户显名(c) })), 核.原因, 现在) : { 作废的: [], 待归: [] });
       return n;
     }).catch((e) => {
       if (e instanceof 客户删除阻塞) return e;
@@ -1266,7 +1267,7 @@ export async function deleteCustomers(
       summary: `删除 ${删了} 名${b.customer}（进回收站，${回收站保留天数} 天内可恢复）：${删名单}`,
       detail: { 客户: 待删, 一起进回收站的: 清点, ...(核.原因 ? { 原因: 核.原因 } : {}) },
     });
-    await 通知申请作废(作废的);
+    请归原因(待归); await 通知申请作废(作废的);
     revalidateCustomer();
     revalidatePath("/contacts");
     revalidatePath("/projects");

@@ -48,6 +48,7 @@ import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 项目删除拦, 删项目内 } from "./delete-project";
 import { 核直接删, 直接删门槛, 直接删登记, type 作废行 } from "@/lib/enterprise/delete-request-core";
+import { 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 规则开着 } from "@/lib/enterprise/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
@@ -625,7 +626,7 @@ export const 项目不能删提示 = "只有项目负责人本人或系统管理
  * 企业版（V3.5.1，11-03）：系统管理员，或项目负责人本人（销售、销管、渠运，项目不在公海）能删，删了进回收站（软删，能恢复）；
  * 别人（条线总管理、组员、管理员 admin）一律拒，不存在的 id 对非系统管理员也回同一句（不先露「不在了」）
  */
-export async function 删项目(me: 谁, projectId: string, 原因?: string): Promise<结果 & { name?: string; customerId?: string; ownerId?: string; 作废的?: 作废行[]; 原因?: string | null }> {
+export async function 删项目(me: 谁, projectId: string, 原因?: string): Promise<结果 & { name?: string; customerId?: string; ownerId?: string; 作废的?: 作废行[]; 原因?: string | null; 待归?: string[] }> {
   const 状态开 = await 客户状态自动();
   const org = await 权限组织();
   if (企业版()) {
@@ -642,10 +643,10 @@ export async function 删项目(me: 谁, projectId: string, 原因?: string): Pr
       if (拦) return { ok: false as const, error: 拦 };
       const 现在 = new Date();
       if (!(await 删项目内(tx, me, 状态开, p, 现在))) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
-      const 作废的 = await 直接删登记(tx, me, "project", [{ id: p.id, customerId: p.customerId, 名: p.name }], 核.原因, 现在);
+      const { 作废的, 待归 } = await 直接删登记(tx, me, "project", [{ id: p.id, customerId: p.customerId, 名: p.name }], 核.原因, 现在);
       // P-删-10：删的时候谁负责（项目公海里的没有），删除入口据此通知负责人
-      return { ok: true as const, name: p.name, customerId: p.customerId, ownerId: p.pooledAt ? "" : p.ownerId, 作废的, 原因: 核.原因 };
-    }).then((r) => { if (r.ok) 忘掉企业版范围(); return r; }); // 组员看得到的客户名单跟着项目算
+      return { ok: true as const, name: p.name, customerId: p.customerId, ownerId: p.pooledAt ? "" : p.ownerId, 作废的, 原因: 核.原因, 待归 };
+    }).then((r) => { if (r.ok) { 忘掉企业版范围(); 请归原因(r.待归 ?? []); } return r; }); // 组员看得到的客户名单跟着项目算
   }
   return 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true } });

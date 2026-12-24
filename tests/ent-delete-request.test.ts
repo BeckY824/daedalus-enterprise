@@ -522,6 +522,7 @@ describe("接上归类（T-1041）", () => {
   it("系统管理员直接删客户、删项目：同样记一行、提交后请归；归类出错不挡删除", async () => {
     设归类调度((ids) => { 请过.push([...ids]); throw new Error("归类坏了"); });
     const c = await 客户(乙), c2 = await 客户(乙), p = await 项目(c2.id, 乙);
+    await 项目(c2.id, 乙); // 最后一个项目不能单删
     expect(await 以(管, () => deleteCustomers([c.id], 原因))).toMatchObject({ ok: true });
     expect(await 以(管, () => 删除项目(p.id, 原因))).toMatchObject({ ok: true });
     const 直 = await raw.entDeleteRequest.findMany({ where: { status: "直接删除" }, orderBy: { kind: "asc" } });

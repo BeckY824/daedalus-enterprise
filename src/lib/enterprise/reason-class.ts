@@ -41,6 +41,12 @@ export type 来源读法 = {
   链接: (sourceId: string) => string;
 };
 export const 来源登记: Partial<Record<原因来源, 来源读法>> = {
+  // sourceId = 删除申请行的 id（直接删也记一行）
+  删除: {
+    读: async (db, ids) => new Map((await 分段查(ids, (段) => db.entDeleteRequest.findMany({ where: { id: { in: 段 } }, select: { id: true, reason: true, customerId: true } }))).map((r) => [r.id, { 原文: r.reason, 客户: r.customerId }])),
+    实体: "EntDeleteRequest",
+    链接: () => "/delete-requests", // delete-request-core 的 删除申请页；那边引着本文件，这里不反引
+  },
   // sourceId = 项目编号
   判无效: {
     读: async (db, ids) => new Map((await 分段查(ids, (段) => db.entLeadVerify.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, invalidReason: true, project: { select: { customerId: true } } } }))).map((r) => [r.projectId, { 原文: r.invalidReason, 客户: r.project.customerId }])),

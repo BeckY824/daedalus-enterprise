@@ -34,6 +34,7 @@ import { 客户状态自动 } from "./cust-status-auto-db";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 核手填原因 } from "./reason-text";
 import { 读原因门槛 } from "./reason-text-db";
+import { 记原因待归, 请归原因 } from "./reason-class-run";
 import { 只有总管理能删话, 回收站保留天数 } from "./soft-delete";
 import { 忘掉企业版范围 } from "./visibility";
 import { 处理页列们 } from "./delete-request-list";
@@ -92,7 +93,7 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
   if (!核.ok) return 核;
   const b = await getBusiness();
   const batchId = randomUUID();
-  const 成的: { id: string; targetId: string; 名: string }[] = [], 没成的: { targetId: string; 名: string; 原因: string }[] = [];
+  const 成的: { id: string; targetId: string; 名: string; 类别行: string }[] = [], 没成的: { targetId: string; 名: string; 原因: string }[] = [];
   const 挡 = 连着出错();
   for (const id of 要) {
     if (挡.该停()) { 没成的.push({ targetId: id, 名: "", 原因: 申请话.停了 }); continue; }
@@ -103,10 +104,11 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
       挡.记(e, "提交删除申请");
       return { 原因: 申请话.出错, 名: 记.名 };
     });
-    if ("id" in r) 成的.push({ id: r.id, targetId: id, 名: r.名 });
+    if ("id" in r) 成的.push({ id: r.id, targetId: id, 名: r.名, 类别行: r.类别行 });
     else 没成的.push({ targetId: id, 名: r.名, 原因: r.原因 });
   }
   if (!成的.length) return { ok: false, error: 没成的.length === 1 ? 没成的[0].原因 : 没成的.map((x) => `${x.名 ? `「${x.名}」` : ""}${x.原因}`).join("；") };
+  请归原因(成的.map((x) => x.类别行));
   const 名单 = 申请名单(成的.map((x) => ({ kind, targetName: x.名 })));
   await recordAudit({
     user: { id: me.id, name: me.name ?? "" }, action: "delete-request", entity: kind === "customer" ? "Customer" : "Project", entityId: 成的.length === 1 ? 成的[0].targetId : null,
@@ -115,10 +117,10 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
   await notify([...org.成员.keys()].filter((x) => 能处理删除申请({ id: x }, org)), {
     kind: "删除申请", title: `${me.name ?? ""} 申请删除 ${成的.length} ${kind === "customer" ? "位客户" : "个项目"}`, body: `${名单}。原因：${核.值}`, link: 删除申请页, key: `delete-request:${batchId}`,
   });
-  return { ok: true, batchId, 成的, 没成的 };
+  return { ok: true, batchId, 成的: 成的.map(({ id, targetId, 名 }) => ({ id, targetId, 名 })), 没成的 };
 }
 
-async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, id: string, 原因: string, batchId: string, 客户叫法: string, 现在: Date, 记: { 名: string }): Promise<{ id: string; 名: string } | { 原因: string; 名: string }> {
+async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, id: string, 原因: string, batchId: string, 客户叫法: string, 现在: Date, 记: { 名: string }): Promise<{ id: string; 名: string; 类别行: string } | { 原因: string; 名: string }> {
   const 待审 = (k: 删除种类, t: string) => tx.entDeleteRequest.findFirst({ where: { kind: k, targetId: t, status: 状态.待 }, select: { id: true } });
   let 名 = "", customerId = id;
   if (kind === "customer") {
@@ -145,7 +147,7 @@ async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, i
     if (错) return { 名, 原因: 错 };
   }
   const 行 = await tx.entDeleteRequest.create({ data: { batchId, kind, targetId: id, targetName: 名, customerId, byUserId: me.id, reason: 原因, status: 状态.待, createdAt: 现在 } });
-  return { id: 行.id, 名 };
+  return { id: 行.id, 名, 类别行: await 记原因待归(tx, { 来源: "删除", sourceId: 行.id, 原文: 原因, authorId: me.id }) };
 }
 
 /**
