@@ -325,7 +325,7 @@ describe("项目金额总览卡", () => {
       const 宽 = await page.evaluate(() => ({ 文档: document.documentElement.scrollWidth, 窗: window.innerWidth}));
       expect(宽.文档).toBeLessThanOrEqual(宽.窗);
       expect(await page.locator('[data-testid="proj-amount-card"] .proj-info-row').evaluateAll((rs) => rs.filter((r) => r.scrollWidth > r.clientWidth + 1).length)).toBe(0);
-      const 行框们 = await page.locator('[data-testid="proj-amount-card"] .proj-info-row').evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect()).map((b) => ({ 左: Math.round(b.left), 右: Math.round(b.right) })));
+      const 行框们 = await page.locator('[data-testid="proj-amount-card"] .proj-info-row').evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect()).filter((b) => b.width > 0 /* 没填的收着，不算 */).map((b) => ({ 左: Math.round(b.left), 右: Math.round(b.right) })));
       expect(new Set(行框们.map((b) => b.左)).size).toBe(1); // 一列
       expect(Math.max(...行框们.map((b) => b.右))).toBeLessThanOrEqual(宽.窗);
       // 点得到：定金金额的笔点开出框
