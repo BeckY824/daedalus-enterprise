@@ -380,13 +380,15 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
     }
     /*
       走我们网关的（桌面端）说人话；自己填 Key 的（自部署、网页设置里测连接）照旧给原文——
-      那些人要靠这串原文去查自己的接口哪里不对（Key 已抹掉）
+      那些人要靠这串原文去查自己的接口哪里不对（Key 已抹掉）。原文只给设置页测试连接（不换备用）；
+      别处抛的错只带状态码、错误类型，免得调用方打进控制台、存进库（T-1061）
     */
     // 认的是「这次打的是不是我们的网关」，不是「是不是桌面端」：桌面端也能自己填 Key（复查 R：原来 Key 填错了被叫去退出重登我们的账号）
     const 网关的 = /\/api\/gateway\/v1\/?$/.test(cfg.baseUrl) || /"type"\s*:\s*"gateway_error"/.test(errText);
-    if (!网关的) console.warn(`[llm] 接口返回 ${res.status}（${errText.match(/"type"\s*:\s*"([\w.-]{1,40})"/)?.[1] ?? "没给类型"}）`);
+    const 简 = `接口返回 ${res.status}（${errText.match(/"type"\s*:\s*"([\w.-]{1,40})"/)?.[1] ?? "没给类型"}）`;
+    if (!网关的) console.warn(`[llm] ${简}`);
     记调用失败({ status: res.status }, 模型, opts.feature, 起);
-    const 错 = Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : `接口返回 ${res.status}：${errText}`), { status: res.status });
+    const 错 = Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : opts.不换备用 ? `接口返回 ${res.status}：${errText}` : 简), { status: res.status });
     throw opts.不换备用 ? 错 : 记上游错(错, res.status, errText); // 余额不足等整次没成再认（chatRaw）；测试连接照给原文、不发通知（T-0925）
   }
   if (!opts.不换备用) await 记AI恢复(cfg, 起);

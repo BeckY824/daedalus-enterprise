@@ -89,7 +89,7 @@ export const 申请名单 = (们: readonly { kind: string; targetName: string }[
 /** 作废了告诉申请人：一人一条，停用的不发。提交之后调，从不抛 */
 export async function 通知申请作废(们: readonly 作废行[]): Promise<void> {
   if (!们.length) return;
-  const org = await 权限组织();
+  const org = await 权限组织().catch((e) => { console.error("[删除申请] 作废通知没发出", (e as Error | null)?.name); return null; });
   for (const 人 of new Set(们.map((r) => r.byUserId))) {
     if (!org?.成员.has(人)) continue;
     const 他的 = 们.filter((r) => r.byUserId === 人);

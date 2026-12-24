@@ -371,7 +371,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
   } catch (e) {
     // 模型回了但内容认不出（回的不对错）：调过模型，照记用量（PR5 审查）
     if (e instanceof 回的不对错) await 记整理用量(r);
-    console.warn(`[录音整理] ${r.id} 整理出错：${e instanceof Error ? e.message.slice(0, 200) : e}`); // 模型名只进日志，不给员工看
+    console.warn(`[录音整理] ${r.id} 整理出错`, (e as { status?: number } | null)?.status ?? "", (e as Error | null)?.name ?? "未知错误"); // 不打原文：里面可能带上游正文（T-1061）
     const 原话 = e instanceof Error && /[\u4e00-\u9fa5]/.test(e.message) ? e.message.replace(/（模型 [^）]*）/g, "").replace(/[，。]?请?稍后(再)?重试。?$/, "").replace(/[，。]?请再试一次。?$/, "").slice(0, 80) : "AI 没回话";
     await 失败(r, `AI 没整理成（${原话}），可以点「重试整理」，或者打开确认框自己写主题和要点发出`, "整理中");
     return 1;
