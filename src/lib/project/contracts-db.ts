@@ -20,6 +20,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 合同写 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 多合同开着 } from "./contracts-switch";
+import { 调平付款阶段 } from "./finance-board/stage-db";
 import { 刚有人改过话 } from "./contract-card";
 import { 别币种们, 合计合同, 取项目合同金额, 规整合同, 两位, type 合同行, type 合同金额 } from "./contracts";
 
@@ -156,13 +157,20 @@ async function 记日志(tx: { auditLog: typeof prisma.auditLog }, me: 合同操
   await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: projectId, summary: `${摘要}（${name}）`, detail: JSON.stringify(detail) } });
 }
 
+/** 合同落库后把付款阶段合计调到新应收（T-1056） */
+async function 调完(me: 合同操作人, 做: Promise<写结果>): Promise<写结果> {
+  const r = await 做;
+  if (r.ok) await 调平付款阶段(me, r.projectId);
+  return r;
+}
+
 /** 建一份合同（主合同 / 补充协议） */
 export async function 建合同(me: 合同操作人, projectId: string, x: unknown): Promise<写结果> {
   const 头 = await 开头();
   if ("ok" in 头) return 头;
   const 好 = 规整合同(x);
   if ("error" in 好) return 拒(好.error);
-  return 合同写(() => 查完再写(async (tx) => {
+  return 调完(me, 合同写(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p || p.deletedAt) return 拒(项目不在话);
     if (!能写合同(me, 头.org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能写合同话);
@@ -170,7 +178,7 @@ export async function 建合同(me: 合同操作人, projectId: string, x: unkno
     await 记日志(tx, me, "contract-create", p.id, p.name, `录了一份${好.kind}`, { 合同: c.id, ...好 });
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     return { ok: true as const, id: c.id, projectId: p.id, 合计: 合计合同(们, p) };
-  }));
+  })));
 }
 
 /** 改一份合同（合同号 / 类型 / 金额 / 币种）；作废的不能改 */
@@ -179,7 +187,7 @@ export async function 改合同(me: 合同操作人, contractId: string, x: unkn
   if ("ok" in 头) return 头;
   const 好 = 规整合同(x);
   if ("error" in 好) return 拒(好.error);
-  return 合同写(() => 查完再写(async (tx) => {
+  return 调完(me, 合同写(() => 查完再写(async (tx) => {
     const c = await tx.entProjectContract.findUnique({ where: { id: String(contractId ?? "") }, include: { project: { select: 项目选 } } });
     if (!c) return 拒(合同不在话);
     const p = c.project;
@@ -191,14 +199,14 @@ export async function 改合同(me: 合同操作人, contractId: string, x: unkn
     await 记日志(tx, me, "contract-update", p.id, p.name, "改了一份合同", { 合同: c.id, 改前: { contractNo: c.contractNo, kind: c.kind, amount: c.amount, currency: c.currency }, 改后: 好 });
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     return { ok: true as const, id: c.id, projectId: p.id, 合计: 合计合同(们, p) };
-  }));
+  })));
 }
 
 /** 作废一份合同（不删行；作废不计入合计）。已经作废的再作废 = 当作成功、不重复记日志 */
 export async function 作废合同(me: 合同操作人, contractId: string, 选项?: { 原因?: string; 期望?: 合同期望 }): Promise<写结果> {
   const 头 = await 开头();
   if ("ok" in 头) return 头;
-  return 合同写(() => 查完再写(async (tx) => {
+  return 调完(me, 合同写(() => 查完再写(async (tx) => {
     const c = await tx.entProjectContract.findUnique({ where: { id: String(contractId ?? "") }, include: { project: { select: 项目选 } } });
     if (!c) return 拒(合同不在话);
     const p = c.project;
@@ -211,7 +219,7 @@ export async function 作废合同(me: 合同操作人, contractId: string, 选�
     }
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     return { ok: true as const, id: c.id, projectId: p.id, 合计: 合计合同(们, p) };
-  }));
+  })));
 }
 
 // ---------------------------------------------------------------- 开关第一次打开：带入现有单合同金额

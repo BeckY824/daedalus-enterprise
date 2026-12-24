@@ -35,6 +35,7 @@ import { 给界面, 存附件, 删附件 } from "@/lib/attachments";
 import { 不收说明, 每条最多, 规整文件名 } from "@/lib/attachment-rules";
 import { 能看合同, 改写合同列, type 合同项目 } from "./contracts-db";
 import { 凭证开着, 口径, 发票合计生效, 财务板块开着 } from "./proof-switch";
+import { 重冲付款阶段, 记阶段事件 } from "./finance-board/stage-db";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 汇率待补 } from "./payment-fx";
@@ -248,7 +249,7 @@ function 发票权限(me: 谁, org: 组织 | null, p: 项目行): string | null 
 export async function 建发票(me: 凭证操作人, projectId: string, x: unknown): Promise<发票写结果> {
   const h = await 头("EntProjectInvoice");
   if ("ok" in h) return h;
-  return 凭证写(() => 查完再写(async (tx) => {
+  const 结果: 发票写结果 = await 凭证写(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p) return 拒(项目不在话);
     const 挡 = 发票权限(me, h.org, p);
@@ -265,7 +266,12 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
     const 合 = await 发票合计们(tx, 项);
     return { ok: true as const, id: i.id, projectId: p.id, 合计: 合, ...(await 超开提醒(tx, 项, 合)) };
   })).catch((e) => { if (撞同号(e)) return 拒(同号先到话); throw e; });
+  if (结果.ok) await 记阶段事件(me, 结果.projectId, "开票", 规整开票日(x) ?? new Date());
+  return 结果;
 }
+
+/** 记开票事件用的那一天：表单填的开票日，没填或不成日期就用当下 */
+const 规整开票日 = (x: unknown): Date | null => { const d = (x as { invoiceDate?: unknown } | null)?.invoiceDate; const t = typeof d === "string" && d ? new Date(d) : null; return t && !Number.isNaN(t.getTime()) ? t : null; };
 
 /** 改一张发票（金额 / 币种 / 开票日）。签名同 建发票，第二个参数换成 invoiceId；金额、币种或整张票金额变了要带 amountReason（T-0751），prevAmount / prevCurrency / prevInvoiceTotal = 打开表单时看到的旧金额 */
 export async function 改发票(me: 凭证操作人, invoiceId: string, x: unknown): Promise<发票写结果> {
@@ -589,6 +595,13 @@ export async function 退回凭证(me: 凭证操作人, attachmentId: string, �
 
 // ---------------------------------------------------------------- 财务确认回款
 
+/** 确认 / 撤销落库后重算冲到各付款阶段（T-1056）；重复确认重算结果一样，不会重复冲 */
+async function 冲完(me: 谁, 做: Promise<回款确认结果>): Promise<回款确认结果> {
+  const r = await 做;
+  if (r.ok) await 重冲付款阶段(me, r.projectId);
+  return r;
+}
+
 /** 确认的原子一步：只有「还没确认」的行会被改，同时来两个只有一个 count = 1。db 可以是另开的连接（用例就这么测） */
 export async function 条件确认(db: Pick<PrismaClient, "entProjectPayment">, paymentId: string, 确认人: string, 时刻: Date, 无凭证: 无凭证原因 | null = null): Promise<boolean> {
   return (await db.entProjectPayment.updateMany({ where: { id: paymentId, confirmedAt: null }, data: { confirmedById: 确认人, confirmedAt: 时刻, noProofKind: 无凭证 } })).count === 1;
@@ -607,7 +620,7 @@ export type 回款确认结果 = { ok: true; paymentId: string; projectId: strin
 export async function 确认回款(me: 凭证操作人, paymentId: string, 现在: Date = new Date(), 无凭证选: unknown = undefined): Promise<回款确认结果> {
   const h = await 头("EntProjectPayment");
   if ("ok" in h) return h;
-  return 凭证写(() => 查完再写(async (tx) => {
+  return 冲完(me, 凭证写(() => 查完再写(async (tx) => {
     const r = await tx.entProjectPayment.findUnique({ where: { id: String(paymentId ?? "") }, include: { project: { select: 项目选 } } });
     if (!r) return 拒(回款不在话);
     const p = r.project;
@@ -631,7 +644,7 @@ export async function 确认回款(me: 凭证操作人, paymentId: string, 现�
     if (赢) await 记日志(tx, me, "payment-confirm", p, "确认了一笔回款", { 回款: r.id, amount: r.amount, currency: r.currency, paidAt: r.paidAt.toISOString(), 确认人: me.id, 确认时刻: 现在.toISOString(), ...(无凭证 ? { 没凭证: 无凭证 } : {}) }, 现在);
     const 现 = await tx.entProjectPayment.findUnique({ where: { id: r.id }, select: { confirmedById: true, confirmedAt: true } });
     return { ok: true as const, paymentId: r.id, projectId: p.id, 变了: 赢, 确认人: 现?.confirmedById ?? null, 确认时刻: 现?.confirmedAt?.toISOString() ?? null };
-  }));
+  })));
 }
 
 /** 撤销回款确认：只有系统管理员，原因必填（≤ 200 字）；清掉确认人和确认时刻，旧的确认人 / 时刻 / 原因写进留痕。签名：(me, paymentId, 原因, 现在?) => 回款确认结果 */
@@ -641,7 +654,7 @@ export async function 撤销回款确认(me: 凭证操作人, paymentId: string,
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(撤销要原因话);
   if ([...说].length > 撤销原因上限) return 拒(原因太长话);
-  return 凭证写(() => 查完再写(async (tx) => {
+  return 冲完(me, 凭证写(() => 查完再写(async (tx) => {
     const r = await tx.entProjectPayment.findUnique({ where: { id: String(paymentId ?? "") }, include: { project: { select: 项目选 } } });
     if (!r) return 拒(回款不在话);
     const p = r.project;
@@ -653,7 +666,7 @@ export async function 撤销回款确认(me: 凭证操作人, paymentId: string,
     if (!赢) return 拒(没确认不能撤销话);
     await 记日志(tx, me, "payment-revoke", p, "撤销了一笔回款确认", { 回款: r.id, 原因: 说, 改前: { 确认人: r.confirmedById, 确认时刻: r.confirmedAt?.toISOString() ?? null, 没凭证: r.noProofKind } }, 现在);
     return { ok: true as const, paymentId: r.id, projectId: p.id, 变了: true, 确认人: null, 确认时刻: null };
-  }));
+  })));
 }
 
 export type 回款确认项 = { paymentId: string; 已确认: boolean; 确认人: string | null; 确认时刻: string | null; 凭证数: number; 有效凭证数?: number; 没凭证?: string | null; 欠凭证?: boolean };
