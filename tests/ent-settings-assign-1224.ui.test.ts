@@ -18,7 +18,7 @@ beforeAll(async () => {
     window.__act=(n)=>n==='读公司自定日'?{ok:true,列表:[],最近:[],缺表年:[],能改:true}:n.startsWith('读')||n.includes('概况')?{ok:false,error:'不测'}:{ok:true};
     const 各类=Object.fromEntries(字典种类们.map(k=>[k,字典定义[k].默认.map((name,i)=>({id:'dict-'+k+'-'+i,name,active:!(k==='assign'&&i===2),用的人:0}))]));
     const 选项块={各类,谁能用配置:{},挡:null};
-    window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><div className="set"><div className="set-body"><div className="set-sec">{x.页==='dicts'
+    window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><div className="set"><div/><div className="set-body"><div className="set-sec">{x.页==='dicts'
       ?<EntDictSection value={选项块} 分配在别处 />
       :<OrgTab 段="lead" 插槽={{分配方式:<AssignUseSection value={选项块}/>,节假日:<HolidayCard/>}} value={{部门:[],成员:[],能改:true,是老板:true,线索不设配额:false,线索分配:[],
         规则开着:{线索分配:true,市场复核:true,超时自动转:true},功能开关:{scan_detect:true,auto_assign:true,stop_clock:false},字段权限:{},字段权限挡:null,改权限:{}}}/>}</div></div></div></App>);`);
@@ -33,6 +33,8 @@ it("线索分配一段 5 步，复核人在第①步、放假日在第⑤步，�
   for (const 宽 of [1366, 390]) {
     const { page, errors } = await 开页(browser, 包, { 页: "lead" }, 宽);
     try {
+      await page.waitForTimeout(500);
+      expect(errors).toEqual([]);
       await page.getByTestId("company-days").waitFor();
       expect(await page.locator(".lead-step > h3").allInnerTexts()).toEqual(["① 线索进来", "② 分给谁", "③ 怎么轮", "④ 没跟进怎么收回", "⑤ 夜里和节假日"]);
       const 在步 = (步: number, sel: string) => page.locator(`.lead-step[data-step="${步}"]`).locator(sel).count();
