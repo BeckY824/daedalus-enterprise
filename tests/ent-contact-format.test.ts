@@ -69,7 +69,7 @@ describe("微信（B4）", () => {
     expect(过("微信", " WangLi_88 ")).toMatchObject({ 值: "WangLi_88", 键: "wangli_88" });
   });
   it("格式错误：数字开头、太短、太长、带别的符号或汉字", () => {
-    for (const s of ["1abcdef", "abc12", "a12345678901234567890", "abc.def", "abc 123", "王力abc123"]) {
+    for (const s of ["1abcdef", "abc12", "a12345678901234567890", "abc.def", "王力abc123"]) {
       expect(验号码("微信", s)).toMatchObject({ ok: false, 状态: "格式错误", 提示: 号码提示.格式错误.微信 });
     }
   });

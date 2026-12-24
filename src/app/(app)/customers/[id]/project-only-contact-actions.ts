@@ -21,7 +21,7 @@ import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { 验联系人号码们, 存联系人号码, 号码种类表, 种类叫法, 联系人号码们 } from "@/lib/enterprise/customer-v2-db";
 import { 联系人查重, 联系人回收站撞, 联系人回收站撞话, type 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
-import { 事务里再查, 联系人事务里撞了, type 号行 } from "@/lib/enterprise/contact-dedupe-tx";
+import { 事务里再查, 遮清过的, 联系人事务里撞了, type 号行 } from "@/lib/enterprise/contact-dedupe-tx";
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
 import { 联系人电话, 规整, 规整企业联系人, type 联系人字段, type 企业联系人资料 } from "./contact-input";
 
@@ -69,7 +69,7 @@ async function 准备(input: 交来的, 原: 原联系人 | null, 跳过的联�
   const 老键 = (kind: string, v: string | null | undefined) => (v ? (kind === "phone" ? 号键(v) : v.trim().toLowerCase()) : "");
   const 查的行们: 号行[] = 号
     ? 号.行们
-    : ([["phone", 电话.phone], ["email", input.email], ["wechat", input.wechat]] as const)
+    : ([["phone", 电话.phone], ["email", input.email], ["wechat", 规整(input).wechat]] as const)
         .map(([kind, v]) => ({ kind, value: (v ?? "").trim(), numberKey: 老键(kind, v) }))
         .filter((x) => x.numberKey);
   let 新行们: 号行[] = [];
@@ -79,10 +79,10 @@ async function 准备(input: 交来的, 原: 原联系人 | null, 跳过的联�
       const 键 = 老键(kind, v);
       if (键) 原有.add(`${kind}|${键}`);
     }
-    const 新的 = 查的行们.filter((x) => !原有.has(`${x.kind}|${x.numberKey}`));
+    const 新的 = 查的行们.filter((x) => x.清过 || !原有.has(`${x.kind}|${x.numberKey}`));
     新行们 = 新的;
     // 号码全公司唯一（11-20）：撞了一律拦，没有「仍然保存」
-    const 撞了 = 新的.length ? await 联系人查重(defaultClient, 新的, await 读的我(defaultClient), 跳过的联系人, 客户) : [];
+    const 撞了 = 新的.length ? 遮清过的(await 联系人查重(defaultClient, 新的, await 读的我(defaultClient), 跳过的联系人, 客户), 新的) : [];
     if (撞了.length) {
       return {
         ok: false as const,

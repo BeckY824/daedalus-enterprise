@@ -4,6 +4,7 @@
  * 先把交上来的规整好、该拦的先拦，再给 saveCustomer 一个「接着建」，在建客户的同一个事务里写下去。
  * 中途哪一步失败整笔回滚：客户、联系人、项目、跟进一行不留（tests/project-wizard.test.ts）。
  */
+import { 清微信 } from "../enterprise/contact-format";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import type { Prisma } from "@/generated/prisma";
 import { hasVisibleText } from "../form-validation";
@@ -211,7 +212,7 @@ function 规整联系人(c: 向导联系人, 企业: boolean): 规整好的["联
   const 电话 = 企业 && 原电话 ? 规整手机号(原电话) || 原电话 : 原电话;
   const 联系人地址 = 可空(c.address);
   if (联系人地址 && 联系人地址.length > 联系人地址上限) return { error: `联系人地址最多 ${联系人地址上限} 个字` };
-  return { name: 文字(c.name), position: 可空(c.position), phone: 电话, email: 可空(c.email), wechat: 可空(c.wechat), ...(联系人地址 ? { address: 联系人地址 } : {}) };
+  return { name: 文字(c.name), position: 可空(c.position), phone: 电话, email: 可空(c.email), wechat: 企业 ? 清微信(可空(c.wechat)).值 || null : 可空(c.wechat), ...(联系人地址 ? { address: 联系人地址 } : {}) };
 }
 
 /** 后四步交上来的规整一遍。负责人没选 = 自己；在不在职由调用方查库。要下一步 = 开了超时回收（项目建在线索阶段） */

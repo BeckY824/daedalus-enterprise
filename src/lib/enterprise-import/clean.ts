@@ -31,6 +31,7 @@
  *   - 同名不同号放行（M-导入-29 续）：名字撞上时，这一行和那家（已有客户，或本批前面同名的那条）两边都有 10 位以上的号、
  *     且没一个相同 → 不算重复、照常导入，问题清单里记一条「同名不同号放行」（提醒级，报告按类可数）；任一边没号仍按名字算重复跳过
  */
+import { 清微信 } from "../enterprise/contact-format";
 import { createHash } from "node:crypto"; import { 拆出账号名, 是用户名值, 要手机号话 } from "../enterprise/at-name";
 import { CUSTOMER_SOURCES, FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY, TRADE_SOURCES } from "../constants";
 import { 国家候选, 认国家 } from "../customer-extra";
@@ -640,6 +641,14 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     return phone ? { phone, 另: 新 } : { phone: 新[0] ?? "", 另: 新.slice(1) };
   };
 
+  /** 微信格（T-1042）：中间的空格、不可见字符去掉；收拾不好的照写原文、报告里说一句 */
+  const 清微信格 = (r: Parameters<typeof 出问题>[0], v: string | null): string | null => {
+    if (!v) return v;
+    const 清 = 清微信(v);
+    if (清.空格错) 出问题(r, "提醒", "格式不对", `${清.空格错}（本次照原文写进微信格）`);
+    return 清.值 || null;
+  };
+
   /** 字段本来有值就留着，电话格里认出的同类值放进备注；本来空着就用认出的 */
   const 补格 = (已有: string | undefined, 认出: string | undefined, 标签: string, 附加: string[]): string | null => {
     if (!认出) return 已有 ?? null;
@@ -1077,7 +1086,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         const level = s.值.level ? 认等级(s.值.level) : (客户类型等级(s.值.customerType) ?? null);
         if (s.值.level && !level) 附加.push(`客户等级：${s.值.level}`);
         const email = 补格(s.值.email, 号.email, "邮箱", 附加);
-        const wechat = 补格(s.值.wechat, 号.wechat, "微信", 附加);
+        const wechat = 清微信格(r, 补格(s.值.wechat, 号.wechat, "微信", 附加));
         const whatsapp = 转手机 ? null : 补格(原WhatsApp, 号.whatsapp, "WhatsApp", 附加);
         const custStatus = 认字典(r, s.值.custStatus, 附加, "客户状态", 本地.客户状态);
         const customerType = 认客户类型(r, s.值.customerType, 附加);
@@ -1252,7 +1261,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         const 号 = 认带WA的电话(r, s.值.phone, 列, 附加);
         附加.push(...号.另.map((x) => `另一个电话：${x}`));
         const email = 补格(s.值.email, 号.email, "邮箱", 附加);
-        const wechat = 补格(s.值.wechat, 号.wechat, "微信", 附加);
+        const wechat = 清微信格(r, 补格(s.值.wechat, 号.wechat, "微信", 附加));
         if (号.whatsapp) 附加.push(`WhatsApp：${号.whatsapp}`);
         const 新 = 联系人新格(r, s.值, 附加);
         // E-698：名字里夹带的渠道词（「/ 微信」这类）去掉，原名并进备注；已有数据不动

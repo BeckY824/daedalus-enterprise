@@ -21,6 +21,8 @@ import { parseDateInput } from "../date-input";
 import { calendarDay } from "../schedule-date";
 import type { 字段名, 字段规格 } from "./fields";
 import { 规整外贸格, 认国家 } from "../customer-extra";
+import { 清微信 } from "../enterprise/contact-format";
+import { 企业版 } from "../enterprise/switch";
 import { 规整表头 } from "./fields";
 import { 拼全称 } from "../enterprise/channel-stats";
 import { 历史渠道报错 } from "../enterprise/channel-main-core";
@@ -378,7 +380,8 @@ export function 摊开(p: 排布): 一行[] {
       */
       if (字段 === "email" || 字段 === "whatsapp" || 字段 === "country" || 字段 === "wechat" || 字段 === "source" || 字段 === "level" || 字段 === "website" || 字段 === "alibabaId") {
         // 和表单同一套规整（截长度、格式），国家先认成统一叫法
-        const r = 规整外贸格(字段, 字段 === "country" ? 认国家(v) ?? v : v);
+        const 空格错 = 企业版() && 字段 === "wechat" ? 清微信(v).空格错 : undefined;
+        const r = 空格错 ? { ok: false as const, error: 空格错 } : 规整外贸格(字段, 字段 === "country" ? 认国家(v) ?? v : v);
         if (!r.ok) {
           问题.push({ 列, 字段, 原值: v, 说法: `${r.error}，这一格留空，原文并进备注`, 严重: "用默认" });
           落默认的列.add(列);

@@ -48,7 +48,7 @@ import { 验联系人号码们, 存联系人号码, 种类叫法, 号码种类�
 import { 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
 import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人回收站撞话, type 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
-import { 事务里再查, 新出现的号, 联系人事务里撞了 } from "@/lib/enterprise/contact-dedupe-tx";
+import { 事务里再查, 新出现的号, 遮清过的, 联系人事务里撞了 } from "@/lib/enterprise/contact-dedupe-tx";
 import { 企业版字典, 本套名, 同名们 } from "@/lib/project/stage-dict";
 import { AI复核中带, 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
@@ -1059,7 +1059,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
     const 查的行们 = 号
       ? 号.行们
       : 是企业版
-        ? ([["phone", 电话.phone], ["email", input.email], ["wechat", input.wechat]] as const)
+        ? ([["phone", 电话.phone], ["email", input.email], ["wechat", 规整(input).wechat]] as const)
             .map(([kind, v]) => ({ kind, value: (v ?? "").trim(), numberKey: 老键(kind, v) }))
             .filter((x) => x.numberKey)
         : [];
@@ -1067,7 +1067,7 @@ export async function saveContact(input: 联系人字段 & { id?: string; custom
     const 新的 = 新出现的号(查的行们, 原, 老键);
     const 读我 = 新的.length ? await 读的我(defaultClient) : null;
     if (新的.length) {
-      const 撞了 = await 联系人查重(defaultClient, 新的, 读我, input.id, 主客户);
+      const 撞了 = 遮清过的(await 联系人查重(defaultClient, 新的, 读我, input.id, 主客户), 新的);
       if (撞了.length) {
         const 表 = await 号码种类表();
         return { ok: false as const, error: 联系人撞号话(撞了, (k) => 种类叫法(表, k), 主客户, !input.id), 撞了 };

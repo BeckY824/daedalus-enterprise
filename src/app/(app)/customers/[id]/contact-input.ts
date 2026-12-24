@@ -3,6 +3,8 @@
  * 仅项目联系人动作（project-only-contact-actions.ts）共用一份，校验口径一处改。"use server" 文件只能导出异步函数，所以放这里
  */
 import { 认回打码号 } from "@/lib/phone";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 清微信 } from "@/lib/enterprise/contact-format";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
 import { 性别们, 爱好上限, 联系人地址上限, 认生日, 验一行号码, type 号码种类 } from "@/lib/enterprise/customer-v2";
 import type { 交上来的号 } from "@/lib/enterprise/customer-v2-db";
@@ -52,7 +54,7 @@ export function 规整(input: 联系人字段) {
     position: input.position || null,
     phone: input.phone || null,
     email: input.email || null,
-    wechat: input.wechat || null,
+    wechat: (企业版() ? 清微信(input.wechat).值 : input.wechat) || null,
     remark: input.remark || null,
   };
 }

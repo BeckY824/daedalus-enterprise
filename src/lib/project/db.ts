@@ -11,7 +11,7 @@ import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟�
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "./follow-needs-project-text";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedule-date";
-import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check"; import { 进订单补取 } from "./order-fx-db";
+import { 项目退回前查联系方式, 退回号码种类表, 退回微信撞号, 退回写回微信, 记退回写回, type 微信写回痕 } from "@/lib/enterprise/return-contact-check"; import { 进订单补取 } from "./order-fx-db";
 import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
@@ -1217,9 +1217,9 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   const 号码表 = 企业版() && !选项?.分配放行 ? await 退回号码种类表() : null;
   const 额度上限 = !选项?.分配放行 && !选项?.跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置（非企业版时 占额度们 自己放行，不看这个数）
   const 判断闸 = await 备单条判断(选项?.分配放行 || 选项?.验证放行 || 选项?.三选一 ? { 没问过: true } : 选项?.判断); // 不问的三处见 备单条判断
-  let 客户也进了: string | null = null, 挂起: { 审批人: string[]; 行id: string } | null = null;
+  let 写回痕: 微信写回痕[] = [], 客户也进了: string | null = null, 挂起: { 审批人: string[]; 行id: string } | null = null;
   const r: Awaited<ReturnType<typeof 放回公海>> = await 查完再写(async (tx) => {
-    客户也进了 = null; 挂起 = null;
+    客户也进了 = null; 挂起 = null; 写回痕 = [];
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (p.pooledAt) return { ok: false as const, error: "这个项目已经在公海里了" }; if (选项?.应归 && p.ownerId !== 选项.应归.id) return { ok: false as const, error: 选项.应归.话 };
@@ -1231,7 +1231,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     // 客户正在转让交接中（11-03 完成度 C3-2）：项目跟着客户走，这时放了，接手人确认后拿不到。别人发起的交接也算
     if (企业版() && (await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接再退回公海" };
     if (号码表) {
-      const 错 = await 看全部(() => 项目退回前查联系方式(tx, p.id, 号码表));
+      const 错 = await 看全部(() => 项目退回前查联系方式(tx, p.id, 号码表)) ?? (await 退回微信撞号(tx, [p.customerId])).get(p.customerId);
       if (错) return { ok: false as const, error: 错 };
     }
     const 等着 = 选项?.验证放行 ? null : await 等复核拦(tx, p.id);
@@ -1249,7 +1249,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
         return { ok: true as const, 待审批: true as const, 审批人: 额.审批人?.收 ?? [], 归: 归谁of([p.ownerId], me.id) };
       }
     }
-    const 现在 = new Date();
+    const 现在 = new Date(); if (号码表) 写回痕 = await 退回写回微信(tx, [p.customerId]);
     // 企业版进公海清空负责人（pool-owner.ts），原负责人记在这行 pool-release 的 from 上
     await tx.project.update({ where: { id: p.id }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 现在, nextStepAt: null, nextStepText: null } });
     await 进公海清组员(tx, [p.id], me.id);
@@ -1276,7 +1276,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     await 通知待审批(名, { 收: (挂起 as { 审批人: string[] }).审批人 }, 1, (挂起 as { 行id: string }).行id, r.归);
     return r;
   }
-  // E-615：系统管理员不受限但留痕
+  if (r.ok && 写回痕.length) await 记退回写回({ id: me.id, name: (await prisma.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "" }, 写回痕); // T-1042；下面 E-615：系统管理员不受限但留痕
   if (r.ok && !(选项?.分配放行)) await 记管理员放回(me, org, "project", [String(projectId ?? "")]);
   // 原负责人回避名单变了（11-03），这一下就要看不到，不等范围缓存的 10 秒
   if (r.ok) 忘掉企业版范围();
