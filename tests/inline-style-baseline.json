@@ -79,7 +79,6 @@
   "app/(app)/settings/seg/BlockerRoles.tsx": 3,
   "app/(app)/settings/seg/DictCard.tsx": 7,
   "app/(app)/settings/seg/EditPerm.tsx": 2,
-  "app/(app)/settings/seg/EntDictSeg.tsx": 6,
   "app/(app)/settings/seg/FieldPerm.tsx": 4,
   "app/(app)/settings/seg/HoldCap.tsx": 10,
   "app/(app)/settings/seg/PerUserRates.tsx": 9,
