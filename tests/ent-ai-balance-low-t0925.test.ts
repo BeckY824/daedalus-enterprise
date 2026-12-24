@@ -58,11 +58,16 @@ afterEach(async () => {
 describe("认地址和回包", () => {
   it.each([
     ["https://api.b.ai/v1", "https://api.b.ai/v1/balance"], ["https://b.ai/v1/", "https://b.ai/v1/balance"],
+   
+    ["https://api.bairouter.io/v1", "https://api.bairouter.io/v1/balance"], ["https://API.BAIROUTER.IO/v1/", "https://api.bairouter.io/v1/balance"],
+    ["http://api.bairouter.io/v1", null], ["https://evil-bairouter.io/v1", null], ["https://api.bairouter.io.example.com/v1", null], ["https://x.api.bairouter.io/v1", null], ["https://x.b.ai/v1", null],
+    ["https://example.com/api.bairouter.io/v1", null], ["https://api.bairouter.io@example.com/v1", null],
     ["http://api.b.ai/v1", null], ["https://evil-b.ai/v1", null], ["https://api.b.ai.example.com/v1", null], ["https://api.deepseek.com", null], ["", null],
   ])("%s → %s", (base, 要) => expect(查余额地址(base)).toBe(要));
 
   it.each([
     [个人(0), 0], [个人(5), 5], [个人("5"), null], [个人(undefined), null], [{ ...个人(5), success: false }, null], [null, null], ["x", null], [{ success: true }, null],
+    [{ data: { personal_balance: 6 } }, 6], [{ success: true, data: { personal_balance: "6" } }, null], [{ success: true, data: { balance: 6 } }, null], [{ success: true, data: { api_key_type: "org", personal_balance: 6 } }, null],
     [{ success: true, data: { api_key_type: "team", team: { team_role: "admin", team_balance: 7, member_quota_limit: 1 } } }, 7],
     [{ success: true, data: { api_key_type: "team", team: { team_role: "member", member_quota_used: 3 } } }, null],
   ])("%j → %s", (j, 要) => expect(取余额(j)).toBe(要));
@@ -77,9 +82,10 @@ describe("查和提醒", () => {
     expect(上游).not.toHaveBeenCalled();
   });
 
-  it("正好等于不提醒，低 1 才提醒；一直低只一条；回到线上再低才有第二条；只发能管设置的人", async () => {
+  it.each(["https://api.b.ai", "https://api.bairouter.io"])("%s：高于、正好等于不提醒，低 1 才提醒；一直低只一条；回到线上再低才有第二条；只发能管设置的人", async (源) => {
+    vi.stubEnv("LLM_BASE_URL", `${源}/v1`);
     await 改提醒线(改的人, 100);
-    const 序 = [[100, "够", 0], [99, "低", 1], [1, "低", 1], [100, "够", 1], [99, "低", 2]] as const;
+    const 序 = [[101, "够", 0], [100, "够", 0], [99, "低", 1], [1, "低", 1], [100, "够", 1], [99, "低", 2]] as const;
     for (const [i, [余, 果, 条]] of 序.entries()) {
       回(个人(余));
       expect(await 查余额提醒(T + i * 查间隔), `第 ${i} 次余额 ${余}`).toBe(果);
@@ -87,7 +93,7 @@ describe("查和提醒", () => {
     }
     expect((await 通知()).every((n) => n.userId === 管)).toBe(true);
     const [地址, 请求] = 上游.mock.calls[0];
-    expect(地址).toBe("https://api.b.ai/v1/balance");
+    expect(地址).toBe(`${源}/v1/balance`);
     expect(请求.headers).toEqual({ authorization: "Bearer test-key" });
   });
 
@@ -103,7 +109,8 @@ describe("查和提醒", () => {
     expect(await 通知()).toHaveLength(1);
   });
 
-  it("查不到：不提醒、不清「低了」的记号；第一次没查到就写明，查到了就清；日志不带余额和密钥", async () => {
+  it.each(["https://api.b.ai", "https://api.bairouter.io"])("%s 查不到（报错、格式变了、连不上）：不提醒、不清「低了」的记号；第一次没查到就写明，查到了就清；日志不带余额和密钥", async (源) => {
+    vi.stubEnv("LLM_BASE_URL", `${源}/v1`);
     await 改提醒线(改的人, 100);
     回(个人(98));
     await 查余额提醒(T);
@@ -112,8 +119,11 @@ describe("查和提醒", () => {
     expect((await 读余额提醒()).查不到).toBe(false);
     expect(await 查余额提醒(起)).toBe("不知道");
     expect((await 读余额提醒()).查不到).toBe(true);
-    回("<html>");
-    expect(await 查余额提醒(起 + 查间隔)).toBe("不知道");
+    for (const 坏 of ["<html>", { success: true, data: { api_key_type: "personal", balance: 98 } }]) {
+      回(坏);
+      await prisma.setting.update({ where: { key: 余额提醒键 }, data: { value: JSON.stringify({ ...JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: 余额提醒键 } })).value), 上次查: 起 }) } });
+      expect(await 查余额提醒(起 + 查间隔)).toBe("不知道");
+    }
     上游.mockRejectedValue(new Error("test-key"));
     await 查余额提醒(起 + 2 * 查间隔);
     expect((await 读余额提醒()).查不到).toBe(true);
@@ -135,12 +145,20 @@ describe("查和提醒", () => {
     expect(await 查余额提醒(T + 60_000)).toBe("够");
   });
 
-  it("服务商不是 b.ai：不查，设置页说查不到；钟上调从不抛", async () => {
+  it("域名不认识：不发请求，日志写明没查到，满 30 分钟才再写一次；设置页说查不到；换成认识的马上查；钟上调从不抛", async () => {
     await 改提醒线(改的人, 100);
     vi.stubEnv("LLM_BASE_URL", "https://relay.example.com/v1");
-    expect(await 查余额提醒(T)).toBe("查不了");
+    expect(await 查余额提醒(T)).toBe("域名不认识");
+    expect(await 查余额提醒(T + 查间隔 - 1)).toBe("没到点");
+    expect(await 查余额提醒(T + 查间隔)).toBe("域名不认识");
+    expect(警告).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(警告.mock.calls)).toContain("域名不认识");
+    expect(JSON.stringify(警告.mock.calls)).not.toContain("test-key");
     expect(await 读余额提醒()).toEqual({ 线: 100, 能查: false, 查不到: false });
     expect(上游).not.toHaveBeenCalled();
+    vi.stubEnv("LLM_BASE_URL", "https://api.bairouter.io/v1");
+    回(个人(1));
+    expect(await 查余额提醒(T + 查间隔 + 60_000)).toBe("低");
     mocks.库坏 = () => Promise.reject(new Error("库锁住了"));
     await expect(钟上余额提醒(T)).resolves.toBeUndefined();
     mocks.库坏 = null;

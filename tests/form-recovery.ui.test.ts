@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, it, expect } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 
 declare global { interface Window { __refFail?: number; __kind: string; __calls: unknown[]; __fail: boolean; __saved: number; __reminderRefreshes: number; __wasPrimary: boolean | null } }
 
@@ -188,9 +188,44 @@ it("旧记录仅改标题不把未知时间强制改为明确钟点，显式修�
   await expect.poll(() => page.evaluate(() => window.__calls.length)).toBe(1);
   const first = await page.evaluate(() => window.__calls[0]) as { plannedAt: string; plannedHasTime?: boolean };
   expect(first.plannedAt).toBe("2026-10-08T04:00:00.000Z"); expect(first.plannedHasTime).toBeUndefined();
+  // 真页面存成后对勾放完就关框（全部传了「成了」的保存键都这样），对勾停留时不收第二下（T-0996）；这里的 onSaved 是桩、框不关，等对勾放完再存第二次
+  await page.locator('button.save-btn[data-state="闲"]').waitFor();
   await page.getByRole("checkbox", { name: "指定钟点并到点提醒" }).click(); await page.getByRole("button", { name: /保\s*存/ }).click();
   await expect.poll(() => page.evaluate(() => window.__calls.length)).toBe(2);
   expect(await page.evaluate(() => window.__calls[1])).toMatchObject({ plannedAt: "2026-10-08", plannedHasTime: false }); await page.close();
+});
+
+/** 对勾停留时在页面里直接点：不等 playwright 的稳定判断，免得慢机器上点到对勾放完之后。回点的那一刻按钮是什么态 */
+const 对勾时点 = (page: Page, 次: number) => page.evaluate(次 => {
+  const b = document.querySelector<HTMLButtonElement>("button.save-btn")!; const 态 = b.dataset.state;
+  for (let i = 0; i < 次; i++) b.click();
+  return 态;
+}, 次);
+it("存完停着的表单（我的资料）：存成功后改了内容马上再存，第二次照样发出去", async () => {
+  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  await page.route("http://forms.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://forms.test"); await page.evaluate(() => Object.assign(window, { __kind: "profile", __calls: [], __fail: false, __saved: 0 }));
+  await page.addScriptTag({ content: bundle });
+  await page.locator("#name").fill("第一次"); await page.getByRole("button", { name: /保\s*存/ }).click();
+  await page.locator('button.save-btn[data-state="成了"]').waitFor();
+  await page.locator("#name").fill("第二次");
+  expect(await 对勾时点(page, 1)).toBe("成了");
+  await expect.poll(() => page.evaluate(() => window.__calls.length)).toBe(2);
+  expect(await page.evaluate(() => window.__calls)).toMatchObject([{ name: "第一次" }, { name: "第二次" }]);
+  await page.close();
+});
+it("存完就关的表单（跟进计划）：存成功后没改内容连点，只发一次、只交回一次（T-0996）", async () => {
+  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  await page.route("http://forms.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://forms.test"); await page.evaluate(() => Object.assign(window, { __kind: "plan", __calls: [], __fail: false, __saved: 0 }));
+  await page.addScriptTag({ content: bundle });
+  await page.locator("#subject").fill("只排一条"); await page.getByRole("button", { name: /保\s*存/ }).click();
+  await page.locator('button.save-btn[data-state="成了"]').waitFor();
+  expect(await 对勾时点(page, 2)).toBe("成了");
+  await expect.poll(() => page.evaluate(() => window.__saved), { timeout: 4000 }).toBe(1);
+  await page.locator('button.save-btn[data-state="闲"]').waitFor();
+  expect(await page.evaluate(() => [window.__calls.length, window.__saved])).toEqual([1, 1]);
+  await page.close();
 });
 
 it("预计签约表单在纽约保留原日历日，旧记录只改姓名继续交原ISO", async () => {

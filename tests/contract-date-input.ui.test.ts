@@ -63,8 +63,12 @@ it("托管北京日期在纽约浏览器手输与日历选择都能保存，不�
     const input = page.getByLabel('签约时间', { exact: true });
     await input.fill('2026-03-08'); await save(page);
     await expect.poll(() => signedAt(page)).toBe('2026-03-07T16:00:00.000Z');
+    const 手输值 = await input.inputValue();
     await input.click();
     await page.locator('.ant-picker-cell[title="2026-03-09"] .ant-picker-cell-inner').last().click();
+    await expect.poll(() => input.inputValue()).not.toBe(手输值);
+    // 这个夹具里框不会关：上一次存成后的对勾停留期间不收第二下（T-0996），等按钮变回「保存」再点
+    await page.getByRole('dialog').getByRole('button', { name: /^保\s*存$/ }).waitFor();
     await save(page);
     await expect.poll(() => signedAt(page)).toBe('2026-03-08T16:00:00.000Z');
   } finally { await page.close(); }

@@ -4771,6 +4771,18 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
     for (const 键 of ["需求描述", "痛点标注", "合同已生效", "需求", "项目来源", "项目所在地"]) expect([键, 果[键]]).toEqual([键, "焦点"]);
   }, 120_000);
 
+  // E-1601：财务管理开着，金额格搬到单独的「项目金额总览」卡：卡收着、格子又收在「展开没填的」里，点缺项也要展开并落到那一格
+  it.each([["独立项目页", false, 1440], ["嵌在客户页", true, 1440], ["独立项目页", false, 1280], ["嵌在客户页", true, 1280], ["独立项目页", false, 390], ["嵌在客户页", true, 390]] as const)("%s（嵌 %s，%ipx）：总览卡收着时点金额类缺项，展开新卡、焦点落到那一格", async (_, 嵌, 宽) => {
+    const 结算 = { 订单: false, 金额: null, 币种: null, 状态: null, 确认人: null, 确认于: null, 已开票金额: null, 已开票币种: null, 可开票金额: null, 开票比: null, 底价: null, 能填: false, 能撤销: false };
+    const 收 = async (page: import("playwright").Page) => {
+      const 钮 = page.locator('.proj-fold-btn[aria-label="收起项目金额总览"]');
+      if (await 钮.count()) await 钮.click();
+      await page.locator('.proj-fold.is-closed [data-testid="proj-amount-card"]').waitFor({ state: "attached" });
+    };
+    const 果 = await 逐个点(嵌, { 能改节点: false, phase: "商机", node: "方案报价", 结算 }, ["金额", "定金金额", "合同金额"], 收, 宽);
+    expect(果).toEqual({ 金额: "焦点", 定金金额: "焦点", 合同金额: "焦点" });
+  }, 120_000);
+
   it.each([["独立项目页", false, 1440], ["嵌在客户页", true, 1440], ["独立项目页", false, 390], ["嵌在客户页", true, 390]] as const)("%s（嵌 %s，%ipx）：项目来源、项目所在地点开后焦点在格里，点别处就收起（失焦即存）", async (_, 嵌, 宽) => {
     const { page, errors } = await open(true, 宽);
     try {
