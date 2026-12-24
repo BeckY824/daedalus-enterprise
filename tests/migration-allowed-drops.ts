@@ -67,5 +67,22 @@ export const 许可删除的索引 = ["Customer_phoneKey_idx", "Contact_phoneKey
 export const 许可删除的触发器 = ["CustomerSearch_ai", "CustomerSearch_ad", "CustomerSearch_au", "CustomerExtraSearch_ai", "CustomerExtraSearch_ad", "CustomerExtraSearch_au"];
 export const 许可清理号键的语句 = new RegExp(`^DROP (?:INDEX IF EXISTS "(?:${许可删除的索引.join("|")})"|TRIGGER IF EXISTS "(?:${许可删除的触发器.join("|")})")$`);
 
-/** 只拦不写的触发器（体里只有一句 RAISE，不碰任何数据）：迁移里许建，两份守卫先整句拿掉再查 */
-export const 拦写触发器 = /^CREATE TRIGGER IF NOT EXISTS "\w+" BEFORE (?:INSERT|UPDATE OF "\w+"(?:, "\w+")*) ON "\w+" WHEN [^;]*?\s+BEGIN\s+SELECT RAISE\(ABORT, '[^';]*'\);\s+END;/gm;
+/**
+ * 只拦不写的触发器（体里只有一句 RAISE，不碰任何数据）：只许下面这几份财务迁移里的这几个名字（T-1056）。
+ * 两份守卫先把它们整句拿掉再查；别的文件、别的名字、体里多一句，照旧红。名单按文件逐个点名，要和文件里的正好相等。
+ */
+export const 许可拦写触发器: Record<string, string[]> = {
+  "20261224103300-ent-platform-item-open-uq.sql": ["EntPlatformSettleItem_one_open_ins", "EntPlatformSettleItem_one_open"],
+  "20261224103400-ent-platform-void-guard.sql": [
+    "EntPlatformSettle_void_same_write_ins",
+    "EntPlatformSettle_void_same_write",
+    "EntPlatformSettle_no_unvoid",
+    "EntPlatformSettle_void_after_receipt",
+    "EntPlatformSettleItem_not_into_void",
+    "EntPlatformSettleItem_not_move_into_void",
+  ],
+  "20261224103500-ent-platform-void-confirm-guard.sql": ["EntPlatformReceipt_no_confirm_void_ins", "EntPlatformReceipt_no_confirm_void"],
+};
+export const 拦写触发器 = /^CREATE TRIGGER IF NOT EXISTS "(\w+)" BEFORE (?:INSERT|UPDATE OF "\w+"(?:, "\w+")*) ON "\w+" WHEN [^;]*?\s+BEGIN\s+SELECT RAISE\(ABORT, '[^';]*'\);\s+END;/gm;
+/** 把这份文件里点了名的拦写触发器整句拿掉（sql 是去掉注释的原文） */
+export const 去拦写触发器 = (f: string, sql: string) => sql.replace(拦写触发器, (句, 名: string) => (许可拦写触发器[f]?.includes(名) ? "" : 句));
