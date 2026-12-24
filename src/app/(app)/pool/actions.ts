@@ -24,7 +24,7 @@ import { 查完再写, 连着出错 } from "@/lib/check-then-write";
 import { 持有上限起点, 整批核上限, 整批或不做 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
+import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo";
 import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
@@ -170,7 +170,7 @@ async function 恢复有效内(me: Awaited<ReturnType<typeof requireUser>>, org:
 export type { 整包撤销 };
 
 export type 分项目结果 =
-  | { ok: true; 分到: string[]; 没分到: { id: string; 原因: string }[]; 给谁: { id: string; name: string }; 整包?: 整包撤销; 随带?: 随带分出 }
+  | { ok: true; 分到: string[]; 没分到: { id: string; 原因: string }[]; 给谁: { id: string; name: string }; 整包?: 整包撤销; 随带?: 随带分出; 撤不了?: string }
   | { ok: false; error: string };
 
 /**
@@ -231,7 +231,7 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
     if (随客户.length) await 同事待分配随客户通知(me.id, 给.id, 随客户);
   }
   const 随带 = 对随带({ 客户: [], 项目: 们 }, { 客户: [], 项目: 分到 }, 整包); // 回避的那个可能随客户整包走了
-  return { ok: true, 分到, 没分到: 没分到.filter((x) => !随带.项目.includes(x.id)), 给谁: 给, ...(整包.原.length ? { 整包 } : {}), ...(随带.话 ? { 随带 } : {}) };
+  return { ok: true, 分到, 没分到: 没分到.filter((x) => !随带.项目.includes(x.id)), 给谁: 给, ...(整包.原.length ? { 整包 } : {}), ...(随带.话 ? { 随带 } : {}), ...(await 撤不了标记(给, 整包.原.map((x) => x.id), 分到)) };
 }
 
 /** 撤销条带回来的 整包 不可信：只留形状对的，id 都是字符串 */

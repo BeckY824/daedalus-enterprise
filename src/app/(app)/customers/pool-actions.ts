@@ -31,7 +31,7 @@ import { 拦原负责人, 原负责人不能领回提示, 公海规则, 无效�
 import { 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 进公海前复核, 变动话, 都变了话, 离开原主了, type 变动 } from "@/lib/enterprise/pool-recheck";
 import { 带待办勾, 跟着客户痕, 公海分配痕 } from "@/lib/project/carry-tasks";
-import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
+import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 记退回计数 } from "@/lib/enterprise/pool-returns";
@@ -708,7 +708,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   await 记项目分配(me, 给, 分项目结果);
   if (!分到.length) {
     if (项目?.领到.length) 刷新(ids);
-    return { ok: true, updated: 0, unchanged: ids.length - 无效.size - 回避.size - 随带.客户.length, ...(await 跳过回执()), ...(项目 ? { 项目, 给谁: 给 } : {}) };
+    return { ok: true, updated: 0, unchanged: ids.length - 无效.size - 回避.size - 随带.客户.length, ...(await 跳过回执()), ...(项目 ? { 项目, 给谁: 给, ...(await 撤不了标记(给, 项目.整包?.原.map((x) => x.id) ?? [], 项目.领到)) } : {}) };
   }
   if (公海项目.length) 带走.项目 = (带走.项目 ?? 0) + 公海项目.length;
   await recordAudit({
@@ -718,7 +718,7 @@ async function 分配公海内(ids: string[], userId: string, 带待办?: boolea
   });
   刷新(ids);
   await 公海分配通知(me, 给.id, "客户", 分到.map((x) => x.id), 公海项目.length);
-  return { ok: true, updated: 分到.length, unchanged: ids.length - 分到.length - 无效.size - 回避.size - 随带.客户.length, ...(await 跳过回执()), 带走, 原负责人: 分到, 带过来, 给谁: 给, 公海项目, ...(项目 ? { 项目 } : {}) };
+  return { ok: true, updated: 分到.length, unchanged: ids.length - 分到.length - 无效.size - 回避.size - 随带.客户.length, ...(await 跳过回执()), 带走, 原负责人: 分到, 带过来, 给谁: 给, 公海项目, ...(项目 ? { 项目 } : {}), ...(await 撤不了标记(给, [...分到, ...(项目?.整包?.原 ?? [])].map((x) => x.id), 项目?.领到)) };
 }
 
 /** 一起分出去的项目行：事务提交了才记操作日志、发分配通知、告诉随客户换了负责人的同事（同 分配公海项目） */

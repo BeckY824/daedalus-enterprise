@@ -55,7 +55,7 @@ import LeadVerifyPanel from "./LeadVerifyPanel";
 import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
-import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
+import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地回执 } from "./detail-note";
 import { useViewAs } from "@/components/ViewAsContext"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
@@ -881,7 +881,7 @@ export default function ProjectDetail({
       return r.ok;
     } catch (e) {
       // 发版后老页面交的（lib/stale-deploy.ts）：换成「页面已更新，请点上方刷新」
-      报(动作出错话(e, "没改成，请稍后再试"));
+      报((await 登录失效话()) ?? 动作出错话(e, "没改成，请稍后再试"));
       return false;
     } finally {
       set忙(false);

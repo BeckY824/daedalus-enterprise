@@ -5,6 +5,8 @@
  * 弹框里做的事不走这里：原因写在框里（跑 的 报错），框不关。能按钮内反馈（SaveButton）、能撤销（showUndo）的优先用那两个。
  * 同设置页的 useSettingsNote（settings/InlineNote.tsx），样式类名换成 pd-note（settings.css 只在设置页加载）
  */
+import 失效复制钮 from "@/components/LoginExpiredCopy";
+export { 登录失效话 } from "@/lib/login-expired";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -45,7 +47,7 @@ export function useDetailNote(): [就地回执, ReactNode] {
 
 /** 弹框里的原因：写在框底、确定键上面（role=alert） */
 export function 框里原因({ 话 }: { 话: string | null }) {
-  return 话 ? <div className="pd-modal-err" role="alert">{话}</div> : null;
+  return 话 ? <div className="pd-modal-err" role="alert">{话}<失效复制钮 话={话} /></div> : null;
 }
 
 /**

@@ -15,6 +15,23 @@ import { 进公海清负责人, 公海无负责人 } from "@/lib/project/pool-ow
 import { 还负责人 } from "@/lib/project/owner-write";
 import { 进出公海重算 } from "./cust-status-auto-db";
 import { 还项目公海捞取 } from "./pool-way";
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "./visibility";
+import { 分段查 } from "@/lib/sql-chunk";
+
+/**
+ * 分配成功当场认一次：撤销认「还归我」用的是带可见范围的查询（pool-actions 撤销公海），分给了自己管理范围外的同事就一位也查不到，
+ * 撤销条上那个钮点了也撤不了（T-1076）。这里用同一个查询，回给撤销条一句话、不给钮；撤销规则不改。
+ * 还有别的项目能单独撤（所属客户不在这几位里）照旧给钮。
+ */
+export async function 撤不了标记(给: { id: string; name: string }, 客户们: string[], 项目们: string[] = []): Promise<{ 撤不了?: string }> {
+  const 客 = [...new Set(客户们)];
+  if (!客.length) return {};
+  const 项 = await 看全部(() => 分段查(项目们, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { customerId: true } })));
+  if (项.some((p) => !客.includes(p.customerId))) return {};
+  const 见 = await 分段查(客, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 给.id, pool: null }, select: { id: true } }));
+  return 见.length ? {} : { 撤不了: `撤不了：${给.name}不在你的管理范围，要收回请让对方退回公海，或找总管理` };
+}
 
 export async function 撤回项目公海(tx: Prisma.TransactionClient, projectId: string, 现: string, 操作人: string): Promise<boolean> {
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { ownerId: true, pooledAt: true, customerId: true } });

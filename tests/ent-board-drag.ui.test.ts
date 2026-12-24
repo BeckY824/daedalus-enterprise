@@ -244,6 +244,26 @@ it("必填没填齐、读得到项目料：弹小框就地补填（和完成节�
   }
 }, 90_000);
 
+it("看板补填框里有没存的字：点框外不收、写明怎么存；清空后照旧收起（T-1076）", async () => {
+  const { page, errors } = await 打开(1280, { 预检: { ok: true, 还差: ["金额"] } });
+  try {
+    await page.evaluate(() => {
+      (window as unknown as Record<string, unknown>).__补必填料 = () => ({ ok: true, 联系人们: [], 能就地改: true, 改不了话: "", p: { id: "p1", name: "项目一", amount: 0, currency: "USD", customer: { id: "c1" }, contact: null, 渠道们: [], 只能看字段: [], 企业版: true, 必填: { 配了: ["金额"], 还差: ["金额"] } } });
+    });
+    await 拖到(page, 1);
+    const 框 = page.getByRole("dialog", { name: "推到「线索验证」前还差 1 项" });
+    const 钱 = 框.getByRole("spinbutton", { name: "金额" });
+    await 钱.fill("100");
+    await page.mouse.click(2, 2);
+    await page.waitForTimeout(400);
+    expect(await 框.isVisible()).toBe(true);
+    expect(await 框.locator("[data-unsaved]").innerText()).toBe("还没存，点保存并推进");
+    await 钱.fill("");
+    await page.mouse.click(2, 2);
+    await expect.poll(() => 框.count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
 it("跨阶段、必填和财务项都缺：就地补齐必填后再预检一次，财务没齐就说原因，不弹「回不了上一阶段」、不改节点（T-0755）", async () => {
   const { page, errors } = await 打开(1280, { 跨: true });
   try {

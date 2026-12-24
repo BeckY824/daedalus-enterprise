@@ -12,6 +12,8 @@ import { Alert, Button, Input, Modal, Radio, Space } from "antd";
 import { 放弃原因们, 其他原因, 放弃补充上限, 走判无效话, 次数话, type 豁免次, type 放弃后客户 } from "@/lib/enterprise/lead-giveup-core";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 放弃线索Action } from "./giveup-actions";
+import { 登录失效话 } from "@/lib/login-expired";
+import 失效复制钮 from "@/components/LoginExpiredCopy";
 
 export default function GiveUpDialog({ projectId, 开, 次, 关, 成, 打开判无效, 判无效去 }: {
   projectId: string;
@@ -41,7 +43,7 @@ export default function GiveUpDialog({ projectId, 开, 次, 关, 成, 打开判�
       if (!r.ok) { set错(r.error); return; }
       成(r.接手人, { customerId: r.customerId, 客户去向: r.客户去向, ...(r.退待分配 ? { 退待分配: true } : {}) });
     } catch {
-      set错("网络没连上，这次没豁免，稍后再点");
+      set错((await 登录失效话()) ?? "网络没连上，这次没豁免，稍后再点");
     } finally {
       set忙(false);
     }
@@ -73,7 +75,7 @@ export default function GiveUpDialog({ projectId, 开, 次, 关, 成, 打开判�
           else set错(`这条还没走到「线索·${有效线索节点}」：先把进程推到那一步，再在「线索验证」里判无效`);
         }}>去判无效</Button>
       </div>
-      {错 && <Alert type="error" showIcon className="giveup-error" title={错} data-testid="proj-giveup-error" />}
+      {错 && <Alert type="error" showIcon className="giveup-error" title={<>{错}<失效复制钮 话={错} /></>} data-testid="proj-giveup-error" />}
     </Modal>
   );
 }
