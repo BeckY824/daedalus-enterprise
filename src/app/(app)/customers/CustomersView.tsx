@@ -770,7 +770,7 @@ export default function CustomersView({
   });
   const 进程选项: SelectProps["options"] = f.phase && (阶段们 as readonly string[]).includes(f.phase) ? 进程组(f.phase as 阶段).options : 阶段们.map(进程组);
   /** 筛选项（11-06 可自定义）：默认外露 = 系统原来摆在外面的；顺序也是原来的顺序 */
-  const { 外露: 筛选外露, 更多按钮: 更多筛选按钮 } = useCustomFilters("customers", [
+  const { 外露: 筛选外露, 更多按钮: 更多筛选按钮, 紧: 筛选紧 } = useCustomFilters("customers", [
     ...(企业
       ? [{
           键: "custStatus", 名: "客户状态", 宽: 140, 默认外露: true, 有值: !!f.custStatus,
@@ -831,7 +831,7 @@ export default function CustomersView({
     // 公海原来是这个下拉的第一项，2026-10-13 起由页签代替。「公海」页签上不摆（除非地址上正筛着某人，不然看不见自己筛了什么）
     ...(!不问归属 && (!f.pool || 子集 || f.salesOwnerId)
       ? [{
-          键: "salesOwnerId", 名: "负责人", 宽: 150, 默认外露: true, 挤: 图标收了, 有值: !!f.salesOwnerId, // 1024 一档星标钮只留图标还折行：负责人也跟着阶段 / 进程收进「更多筛选」（T-0553）
+          键: "salesOwnerId", 名: "负责人", 宽: 150, 默认外露: true, 挤: 图标收了 && "先", 有值: !!f.salesOwnerId, // 1024 一档放不下时先收负责人，还放不下再收阶段 / 进程（T-0553）
           渲染: (style: CSSProperties) => (
             <FilterSelect style={style} placeholder="全部负责人" allowClear aria-label="负责人"
               value={f.salesOwnerId || undefined}
@@ -1669,7 +1669,7 @@ export default function CustomersView({
               onSearch={(v) => apply({ keyword: v })}
             />
             {筛选外露}
-            <只看星标钮 开={f.star === "1"} 换={(开) => apply({ star: 开 ? "1" : "" })} 收={图标收了} />{更多筛选按钮}
+            <只看星标钮 开={f.star === "1"} 换={(开) => apply({ star: 开 ? "1" : "" })} 收={图标收了 || 筛选紧} />{更多筛选按钮}
             {/* 没有「搜索」按钮：下拉改了就生效，关键词回车或清空就生效。
                 一个要再点一下才算数的筛选栏，会让人以为自己已经筛了其实没有。
                 「重置」只在真筛了东西的时候看得见；位置一直留着，筛的那一下表格不往下跳（M17） */}
