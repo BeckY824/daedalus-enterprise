@@ -323,7 +323,7 @@ beforeAll(async () => {
         预选={{项目名:'测试客户甲',默认负责人:'u2',联系人们:[{id:'k0',name:'王次要',isPrimary:false},{id:'k1',name:'李主要',isPrimary:true}]}}/></>;
     }
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'u1',name:'我自己'}}><UpdateBanner 载入时="build-A"/><页/></我Provider></BusinessProvider></App></ConfigProvider>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env.CRM_ENTERPRISE": '"1"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env.CRM_ENTERPRISE": '"1"' }, plugins: [真表单桩], logLevel: "silent" })).outputFiles[0].text;
 }, 120_000);
 async function 开真(设: Record<string, unknown> = {}, w = 1024): Promise<Page> {
   const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);

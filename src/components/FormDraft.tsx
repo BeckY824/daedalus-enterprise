@@ -85,6 +85,9 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
     现值.current = 值;
   });
 
+  // 只挂了附件没写字的没有草稿，也要算进「刷新后要重新选」（话里只看有没有，和挑选块重复计无妨）
+  useHeldFiles(开 ? 附件数 : 0);
+
   // 打开那一刻：记起始值，有草稿就带回
   useEffect(() => {
     let 新: { 附件: number } | null = null;
