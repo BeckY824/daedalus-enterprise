@@ -96,21 +96,16 @@ export type 客户条件 = 星条件键 & {
   scope?: string;
 };
 
-/**
- * 「范围」那一层条件：mine = 负责人是我；joined = 我是名下某个项目的组员（点了同意、项目没进回收站，同 visibility.ts 组员客户编号）或我是创建人（只读，E-602）、负责人不是我；
- * visible / 没带 = 不收窄（可见范围照旧由限定层管）
- */
+/** 「范围」那一层条件：mine = 负责人是我；joined = 负责人不是我、我是名下项目的组员（同 组员客户编号）或创建人；visible / 没带 = 不收窄（限定层照旧管） */
 export async function 客户范围条件(scope: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput | null> {
   if (!企业版() || !是客户范围(scope) || scope === "visible") return null;
   const me = userId ?? (await requireUser()).id;
   if (scope === "mine") return { salesOwnerId: me };
-  // 组员客户 500 个一批拼成 OR（客户id集合，同 32C）：一句 IN 带全过 999 位时，受限身份的范围层带否定条件、Prisma 拆不了批，报 P2029、整页打不开
-  // 创建人只读（E-602 / F-058）：自己创建、现由别人负责的客户也放进「我参与的」（只读行）；名单读限定层算好的那份，过上限（null）时按关联条件，范围层照旧再收一道
+  // 组员客户 500 个一批拼成 OR（客户id集合，同 32C）：一句 IN 带全过 999 位时受限身份会报 P2029。创建人只读（E-602）的客户也算「我参与的」
   const 创建 = await 现在的创建人客户(defaultClient);
-  // 没有名单的（市场成员、过上限、没开按组织看）按关联写：市场成员限定层不给名单（走 市场相关客户），不写这段他自己建的就不在任何一项里
+  // 没有名单的（市场成员、过上限、没开按组织看）按关联写，不写这段市场成员自己建的就不在任何一项里
   const 创建段: Prisma.CustomerWhereInput = 创建?.length ? 客户id集合(创建) : { creator: { userId: me }, pool: { is: null } };
-  // 自己建的被销售合并走后留下的那一位（P-看-05 跟着合并走）也算我创建的
-  const 并入 = await 并入留下客户(defaultClient, [me]);
+  const 并入 = await 并入留下客户(defaultClient, [me]); // 自己建的被合并走后留下的也算我创建的（P-看-05）
   const 并入段: Prisma.CustomerWhereInput[] = 并入.length ? [{ AND: [客户id集合(并入), { pool: { is: null } }] }] : [];
   return { AND: [{ salesOwnerId: { not: me } }, { OR: [客户id集合(await 组员客户编号(defaultClient, [me])), 创建段, ...并入段] }] };
 }

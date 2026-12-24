@@ -720,16 +720,6 @@ export function 有管理范围(me: 谁, org: 组织 | null): boolean {
 }
 
 /**
- * 客户页「范围」这一格有没有「我可见的」（Even E-1618：「非管理（无下属的用户）就不用显示」）：在 有管理范围 里去掉只靠渠道运营角色进来的、又没有下属的。
- * 停用前直属上级是他的人还在他可见范围里（visibility.ts 离职上级），有这种人的保留，不然那些客户他就找不到了。只管这一格，别的地方照旧认 有管理范围
- */
-export function 有可见范围项(me: 谁, org: 组织 | null): boolean {
-  if (!org || !有管理范围(me, org)) return false;
-  if (!有(org, me.id, ["channel_ops"])) return true;
-  return 是管理层(me, org) || 能看全部(me, org) || 只读角色(me, org) || 是兼管理员(me, org) || 教练看全部(me, org) || 有(org, me.id, ["marketing_mgr"]) || !!只看的人(org, me.id) || !!按线范围of(org, me.id) || [...(org.离职上级?.values() ?? [])].includes(me.id);
-}
-
-/**
  * 「管理层」：总管理、销售管理、市场管理，或手下有人（直属 / 虚线上级）；设了「只看某人」的不算（11-03）。
  * 首页、复盘按人看、给下属推必填这类「管人」的入口用；不等于能编辑别人的项目
  */
