@@ -1,0 +1,92 @@
+/**
+ * 项目页「合同变更」卡的读（T-1056）。服务端专用：看不了合同的人回 null，金额在这里排好字再下发。
+ */
+import { prisma } from "@/lib/prisma";
+import { 能办 } from "@/lib/enterprise/finance-people";
+import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 金额 } from "@/lib/currency";
+import type { 卡上下文 } from "@/app/(app)/projects/[id]/finance/load";
+import { 多合同开着 } from "../contracts-switch";
+import { 能看合同 } from "../contracts-db";
+import { 合计合同 } from "../contracts";
+import { 签订合同已完成, 连带提示 } from "./change-guard";
+import { 项目选, 看项目, 是负责人, 能发起, 丢了, 改后合同们 } from "./contract-change-db";
+import { 算一份, 分, 元 } from "./money";
+import type { 变更状态 } from "./states";
+
+export type 变更条 = {
+  id: string; kind: string; status: 变更状态; 合同名: string; 旧?: string; 新?: string; 差: string; 原因: string;
+  发起人: string; 发起时间: number; 审人?: string; 审备注?: string;
+  签件们: { id: string; name: string; 版: number | null; 谁: string; 时间: number }[];
+  提示: string[]; 停?: string; 能审: boolean; 能撤: boolean; 能传: boolean; 新数?: number; 新币?: string;
+};
+export type 变更卡数据 = {
+  缺多合同?: true; 可发起: boolean; 不能发起话?: string; 币: string;
+  /** 建议成交价：定价那一单接上以后在这里给排好的字 */
+  建议价?: string;
+  合同们: { id: string; 名: string; 币: string }[];
+  变更们: 变更条[];
+  /** 没有在走的变更时，生效过的变更留下要跟着办的事 */
+  提示: string[];
+};
+
+const 在走 = (s: string) => s === "待审" || s === "已同意" || s === "待重审";
+const 钱 = (n: number | null, 币: string | null) => (n == null || !币 ? undefined : 金额(n, 币));
+
+/** 差多少：加减只走 money.ts */
+function 差话(c: { kind: string; oldAmount: number | null; oldCurrency: string | null; newAmount: number | null; newCurrency: string | null }): string {
+  if (c.kind === "作废") return `减少 ${钱(c.oldAmount, c.oldCurrency) ?? ""}`;
+  if (c.kind === "补充协议") return `${c.newAmount! < 0 ? "减少" : "增加"} ${金额(Math.abs(c.newAmount!), c.newCurrency!)}`;
+  if (c.oldAmount == null || c.newAmount == null || c.oldCurrency !== c.newCurrency) return "币种变了";
+  const r = 算一份({ 应收: [{ 币种: c.newCurrency!, 分: 分(c.newAmount) }], 到账们: [{ id: "旧", 币种: c.newCurrency!, 金额分: 分(c.oldAmount), 汇率: null, 已确认: true, 时刻: 0 }], 退款们: [], 赢单汇率: {} }).按币[0];
+  return r.预收 > 0 ? `减少 ${金额(元(r.预收), c.newCurrency!)}` : `增加 ${金额(元(r.余额), c.newCurrency!)}`;
+}
+
+export async function 读合同变更卡({ me, org, p: 行 }: 卡上下文): Promise<变更卡数据 | null> {
+  if (!org) return null;
+  const p = await prisma.project.findUnique({ where: { id: 行.id }, select: 项目选 });
+  if (!p || !能看合同(me, org, 看项目(p))) return null;
+  const 变更 = await prisma.entContractChange.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+  const 开了 = 多合同开着();
+  const 有权发起 = 签订合同已完成(p) && 能发起(me, p, org) && !p.deletedAt;
+  if (!变更.length && !有权发起) return null;
+  const 不能话 = 丢了(p) ? "项目已经丢单，不能改合同" : p.settleStatus === "已确认" ? "这一单结算已经确认了，先请系统管理员撤销结算确认，再发起变更" : undefined;
+
+  const 合同们 = await prisma.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const 名of = (c: { kind: string; contractNo: string | null; amount: number; currency: string }) => `${c.kind}${c.contractNo ? ` ${c.contractNo}` : ""}（${金额(c.amount, c.currency)}）`;
+  const 可选 = 合同们.length
+    ? 合同们.filter((c) => c.status === "生效").map((c) => ({ id: c.id, 名: 名of(c), 币: c.currency }))
+    : p.contractAmount != null && p.contractAmount > 0 ? [{ id: "", 名: `项目上的合同金额（${金额(p.contractAmount, p.contractCurrency || p.currency)}）`, 币: p.contractCurrency || p.currency }] : [];
+
+  const 件 = 变更.length ? await prisma.attachment.findMany({ where: { projectId: p.id, contractChangeId: { in: 变更.map((c) => c.id) } }, select: { id: true, name: true, userId: true, createdAt: true, contractChangeId: true, contractVersion: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }) : [];
+  const 人号 = [...new Set([...变更.flatMap((c) => [c.byUserId, c.reviewedById]), ...件.map((a) => a.userId)].filter((x): x is string => !!x))];
+  const 人 = new Map((await prisma.user.findMany({ where: { id: { in: 人号 } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 现 = 合计合同(合同们, p);
+  const 财 = 能办("财务", me, org) || 是系统管理员(me, org);
+
+  const 条: 变更条[] = [];
+  for (const c of 变更) {
+    const status = c.status as 变更状态;
+    const 停 = !在走(status) ? undefined : p.deletedAt ? "项目已删，先不处理" : 丢了(p) ? "项目已丢单，先不处理" : undefined;
+    const 合同 = 合同们.find((x) => x.id === c.contractId);
+    条.push({
+      id: c.id, kind: c.kind, status, 停,
+      合同名: 合同 ? `${合同.kind}${合同.contractNo ? ` ${合同.contractNo}` : ""}` : c.kind,
+      旧: 钱(c.oldAmount, c.oldCurrency), 新: 钱(c.newAmount, c.newCurrency), 差: 差话(c), 原因: c.reason,
+      发起人: 人.get(c.byUserId) ?? "", 发起时间: c.createdAt.getTime(),
+      审人: c.reviewedById ? 人.get(c.reviewedById) : undefined, 审备注: c.reviewNote ?? undefined,
+      签件们: 件.filter((a) => a.contractChangeId === c.id).map((a) => ({ id: a.id, name: a.name, 版: a.contractVersion, 谁: 人.get(a.userId ?? "") ?? "", 时间: a.createdAt.getTime() })),
+      提示: 在走(status) && !停 ? await 连带提示(prisma, p.id, 现, 合计合同(改后合同们(合同们, c), p)) : [],
+      能审: 开了 && 财 && c.byUserId !== me.id && (status === "待审" || status === "待重审") && !停,
+      能撤: 开了 && 在走(status) && !p.deletedAt && (me.id === c.byUserId || 是负责人(me, p, org) || 是系统管理员(me, org)),
+      能传: 开了 && status === "已同意" && !停 && p.settleStatus !== "已确认" && 能发起(me, p, org),
+      新数: c.newAmount ?? undefined, 新币: c.newCurrency ?? undefined,
+    });
+  }
+  const 提示 = !条.some((c) => 在走(c.status)) && 条.some((c) => c.status === "已生效") ? await 连带提示(prisma, p.id, 现, 现) : [];
+  return {
+    ...(开了 ? {} : { 缺多合同: true as const }),
+    可发起: 开了 && 有权发起 && !不能话, 不能发起话: 有权发起 ? 不能话 : undefined,
+    币: p.contractCurrency || p.currency, 合同们: 可选, 变更们: 条, 提示,
+  };
+}

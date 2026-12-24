@@ -6,10 +6,11 @@ import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 存附件 } from "@/lib/attachments";
-import { 不收说明, 规整文件名 } from "@/lib/attachment-rules";
+import { 不收说明, 规整文件名, 超限说明, 每条最多 } from "@/lib/attachment-rules";
+import { notify } from "@/lib/enterprise/notify";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能办 } from "@/lib/enterprise/finance-people";
+import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 能编辑项目, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 合同写, 凭证写, 财务板块写 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -32,14 +33,14 @@ export const 被抢话 = "刚有人处理过这一份，刷新看看";
 type 错 = { ok: false; error: string };
 const 拒 = (error: string): 错 => ({ ok: false, error });
 type 结果 = { ok: true; id: string; status: 变更状态; 提示?: string[] } | 错;
-const 丢了 = (p: { result: string | null }) => p.result === "丢单" || p.result === "线索流失";
+export const 丢了 = (p: { result: string | null }) => p.result === "丢单" || p.result === "线索流失";
 
 export { 签订合同已完成 };
 export const 丢单话 = "项目已经丢单，不能改合同";
 
-const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, result: true, phase: true, node: true, settleStatus: true, contractAmount: true, contractCurrency: true, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } satisfies Prisma.ProjectSelect;
-type 项目 = Prisma.ProjectGetPayload<{ select: typeof 项目选 }>;
-const 看项目 = (p: 项目) => ({ ...p, 已加入: p.members.map((m) => m.userId) });
+export const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, result: true, phase: true, node: true, settleStatus: true, contractAmount: true, contractCurrency: true, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } satisfies Prisma.ProjectSelect;
+export type 项目 = Prisma.ProjectGetPayload<{ select: typeof 项目选 }>;
+export const 看项目 = (p: 项目) => ({ ...p, 已加入: p.members.map((m) => m.userId) });
 
 async function 开头(): Promise<错 | { org: 组织 }> {
   if (!财务板块开着()) return 拒(没开话);
@@ -50,9 +51,24 @@ async function 开头(): Promise<错 | { org: 组织 }> {
   return org ? { org } : 拒(没开话);
 }
 /** 负责人走自己的写权限；财务、系统管理员写新表要放行 */
-const 是负责人 = (me: 合同操作人, p: 项目, org: 组织) => me.id === p.ownerId && 能编辑项目(me, p, org);
-const 能发起 = (me: 合同操作人, p: 项目, org: 组织) => 能看合同(me, org, 看项目(p)) && (是负责人(me, p, org) || 能办("财务", me, org) || 是系统管理员(me, org));
+export const 是负责人 = (me: 合同操作人, p: 项目, org: 组织) => me.id === p.ownerId && 能编辑项目(me, p, org);
+export const 能发起 = (me: 合同操作人, p: 项目, org: 组织) => 能看合同(me, org, 看项目(p)) && (是负责人(me, p, org) || 能办("财务", me, org) || 是系统管理员(me, org));
 const 写新表 = <T,>(me: 合同操作人, org: 组织, fn: () => Promise<T>): Promise<T> => (能办("财务", me, org) ? 财务板块写(fn) : fn());
+
+/** 这份变更通过、生效以后的合同行长什么样（算连带提示、差多少用） */
+export function 改后合同们<T extends { id: string; kind: string; amount: number; currency: string; status: string; projectId: string }>(合同们: T[], c: { id: string; kind: string; contractId: string | null; projectId: string; newAmount: number | null; newCurrency: string | null }) {
+  if (c.kind === "补充协议") return [...合同们, { id: c.id, kind: "补充协议", status: "生效", projectId: c.projectId, amount: c.newAmount!, currency: c.newCurrency! }];
+  return 合同们.map((x) => (x.id !== c.contractId ? x : c.kind === "作废" ? { ...x, status: "作废" } : { ...x, amount: c.newAmount!, currency: c.newCurrency! }));
+}
+
+type 知会 = { projectId: string; name: string; ownerId: string | null; byUserId: string };
+/** 写完再发（事务外）。发起 → 财务；同意、拒绝、待重审 → 发起人和项目负责人。正文不带金额 */
+async function 通知变更(org: 组织, id: string, 状态: 变更状态, 知: 知会, 现在: Date) {
+  const 发起 = 状态 === "待审";
+  const 话 = 发起 ? "合同变更等财务审" : 状态 === "已同意" ? "合同变更财务同意了，签好后请上传" : 状态 === "已拒绝" ? "合同变更财务没同意" : "签好件金额和审过的不同，回财务重审";
+  await notify(发起 ? 指定人们("财务", org) : [知.byUserId, 知.ownerId], { kind: "合同变更", title: `${话}：${知.name}`, link: `/projects/${知.projectId}`, key: `contract-change:${id}:${状态}:${现在.getTime()}` });
+}
+const 知of = (p: 项目, byUserId: string): 知会 => ({ projectId: p.id, name: p.name, ownerId: p.ownerId, byUserId });
 
 async function 记日志(tx: Prisma.TransactionClient, me: 合同操作人, action: string, p: { id: string; name: string }, 摘要: string, detail: unknown) {
   await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify(detail) } });
@@ -61,7 +77,7 @@ async function 记日志(tx: Prisma.TransactionClient, me: 合同操作人, acti
 export type 发起提交 = { kind?: string; contractId?: string | null; amount?: number; currency?: string; contractNo?: string | null; reason?: string };
 
 /** 发起：改金额（可增可减）、补充协议（增减额）、作废。老单只在项目上填过金额的，先把那格补成一份主合同 */
-export async function 发起变更(me: 合同操作人, projectId: string, x: 发起提交): Promise<结果> {
+export async function 发起变更(me: 合同操作人, projectId: string, x: 发起提交, 现在: Date = new Date()): Promise<结果> {
   const 头 = await 开头();
   if ("ok" in 头) return 头;
   const kind = String(x?.kind ?? "");
@@ -75,7 +91,8 @@ export async function 发起变更(me: 合同操作人, projectId: string, x: �
     新 = 好;
   }
   const org = 头.org;
-  return 写新表(me, org, () => 合同写(() => 查完再写(async (tx): Promise<结果> => {
+  let 知: 知会 | undefined;
+  const 结 = await 写新表(me, org, () => 合同写(() => 查完再写(async (tx): Promise<结果> => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p || p.deletedAt) return 拒("这个项目已经不在了，刷新看看");
     if (!能发起(me, p, org)) return 拒(不能发起话);
@@ -97,10 +114,11 @@ export async function 发起变更(me: 合同操作人, projectId: string, x: �
     if (目标 && (await tx.entContractChange.findFirst({ where: { contractId: 目标.id, status: { in: ["待审", "已同意", "待重审"] } }, select: { id: true } }))) return 拒(已有在走话);
     const r = await tx.entContractChange.create({ data: { projectId: p.id, contractId: 目标?.id ?? null, kind, oldAmount: 目标?.amount ?? null, oldCurrency: 目标?.currency ?? null, newAmount: 新?.amount ?? null, newCurrency: 新?.currency ?? null, contractNo: 新?.contractNo ?? null, reason, byUserId: me.id } });
     await 记日志(tx, me, "contract-change-start", p, `发起合同变更（${kind}）`, { 变更: r.id, 原因: reason });
-    const 后 = kind === "补充协议" ? [...合同们, { ...新!, kind: "补充协议", status: "生效", id: r.id, projectId: p.id }]
-      : 合同们.map((c) => (c.id !== 目标!.id ? c : kind === "作废" ? { ...c, status: "作废" } : { ...c, amount: 新!.amount, currency: 新!.currency }));
-    return { ok: true, id: r.id, status: "待审", 提示: await 连带提示(tx, p.id, 合计合同(合同们, p), 合计合同(后, p)) };
+    知 = 知of(p, me.id);
+    return { ok: true, id: r.id, status: "待审", 提示: await 连带提示(tx, p.id, 合计合同(合同们, p), 合计合同(改后合同们(合同们, r), p)) };
   })));
+  if (结.ok) await 通知变更(org, 结.id, 结.status, 知!, 现在);
+  return 结;
 }
 
 const 取变更 = (tx: Prisma.TransactionClient, id: string) => tx.entContractChange.findUnique({ where: { id: String(id ?? "") }, include: { project: { select: 项目选 } } });
@@ -134,7 +152,8 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
   const 原因 = String(x?.原因 ?? "").trim().slice(0, 500);
   if (!x.同意 && !原因) return 拒("不同意要写原因");
   const 到: 变更状态 = x.同意 ? "已同意" : "已拒绝";
-  return 写新表(me, org, () => 查完再写(async (tx): Promise<结果> => {
+  let 知: 知会 | undefined;
+  const 结 = await 写新表(me, org, () => 查完再写(async (tx): Promise<结果> => {
     const c = await 取变更(tx, changeId);
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
     if (!(能办("财务", me, org) || 是系统管理员(me, org)) || !能看合同(me, org, 看项目(c.project))) return 拒(不能审话);
@@ -143,8 +162,11 @@ export async function 审变更(me: 合同操作人, changeId: string, x: { 同�
     // 已同意的不能再审（已同意 → 已拒绝 不在走向表里）
     if (c.status !== x.看到的 || !(await 转(tx, c, 到, { reviewedById: me.id, reviewedAt: 现在, reviewNote: 原因 || null }))) return 拒(被抢话);
     await 记日志(tx, me, "contract-change-review", c.project, x.同意 ? "同意了合同变更" : "没同意合同变更", { 变更: c.id, 原因 });
+    知 = 知of(c.project, c.byUserId);
     return { ok: true, id: c.id, status: 到 };
   }));
+  if (结.ok) await 通知变更(org, 结.id, 结.status, 知!, 现在);
+  return 结;
 }
 
 /** 上传签好件：签回的金额、币种和审过的一样就生效；不一样转待重审（签好件留着）。作废不用填金额 */
@@ -153,7 +175,10 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
   if ("ok" in 头) return 头;
   const org = 头.org;
   const 名 = 规整文件名(x.文件.name);
-  return 写新表(me, org, () => 合同写(() => 凭证写(() => 查完再写(async (tx): Promise<结果> => {
+  const 超 = 超限说明(名, x.文件.字节.byteLength);
+  if (超) return 拒(超);
+  let 知: 知会 | undefined;
+  const 结 = await 写新表(me, org, () => 合同写(() => 凭证写(() => 查完再写(async (tx): Promise<结果> => {
     const c = await 取变更(tx, changeId);
     if (!c || c.project.deletedAt) return 拒("这份变更已经不在了，刷新看看");
     const p = c.project;
@@ -163,6 +188,7 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
     if (p.settleStatus === "已确认") return 拒(先撤结算话);
     const 说明 = 不收说明(名, x.文件.mime, { projectId: p.id });
     if (说明) return 拒(说明);
+    if ((await tx.attachment.count({ where: { projectId: p.id } })) >= 每条最多) return 拒(`一条最多挂 ${每条最多} 个附件，先删掉几个不要的`);
     const 签额 = c.kind === "作废" ? null : typeof x.amount === "number" && Number.isFinite(x.amount) ? 两位(x.amount) : Number.NaN;
     if (Number.isNaN(签额) || (签额 !== null && !x.currency)) return 拒("要填签好件上的金额和币种");
     const 目标 = c.contractId ? await tx.entProjectContract.findUnique({ where: { id: c.contractId } }) : null;
@@ -184,10 +210,15 @@ export async function 传签好件(me: 合同操作人, changeId: string, x: { a
       await tx.entProjectFinance.updateMany({ where: { projectId: p.id }, data: { actualSettledById: null, actualSettledAt: null, actualSettledNote: null } });
       提示 = await 连带提示(tx, p.id, 原, 合计合同(await 合同们of(), p));
     }
-    const 版 = (await tx.attachment.count({ where: { contractChangeId: { not: null }, projectId: p.id } })) + 1;
+    // 版本号按这份合同累计；补充协议还没生效时没有合同号，先按这份变更数，生效时把前几版挂到新合同上
+    const 版 = (await tx.attachment.count({ where: { projectId: p.id, OR: [{ contractChangeId: c.id }, ...(合同号 ? [{ contractId: 合同号, contractChangeId: { not: null } }] : [])] } })) + 1;
+    if (合同号) await tx.attachment.updateMany({ where: { contractChangeId: c.id, contractId: null }, data: { contractId: 合同号 } });
     // 签好件带 contractChangeId = 含合同金额：附件列表和按编号打开只给能看合同的人（能看合同()），那两处另单改
     await 存附件(tx as unknown as PrismaClient, { 挂在: { projectId: p.id, contractId: 合同号, contractVersion: 版, contractChangeId: c.id } as unknown as { projectId: string }, name: 名, mime: x.文件.mime, 字节: x.文件.字节, userId: me.id });
     await 记日志(tx, me, "contract-change-signed", p, 不同 ? "传了签好件，金额和审过的不同，回财务重审" : "传了签好件，合同变更生效", { 变更: c.id, 版, 金额: 签额, 币种: x.currency ?? null, ...(提示.length ? { 提示 } : {}) });
+    知 = 知of(p, c.byUserId);
     return { ok: true, id: c.id, status: 到, 提示 };
   }))));
+  if (结.ok && 结.status === "待重审") await 通知变更(org, 结.id, 结.status, 知!, 现在);
+  return 结;
 }
