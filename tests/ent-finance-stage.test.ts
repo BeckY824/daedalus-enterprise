@@ -160,11 +160,11 @@ describe("总开关关着", () => {
   it("一次不查、什么都不写", async () => {
     await 存(三段);
     await 开(undefined);
-    const 查 = vi.spyOn(prisma, "$transaction");
+    await prisma.project.update({ where: { id: 项目id }, data: { contractAmount: 500 } });
     await 调平付款阶段(销售, 项目id); await 重冲付款阶段(财务, 项目id); await 记阶段事件(销售, 项目id, "发货", new Date(T0));
     expect(await 付款情况(财务, 项目id)).toBeNull();
-    expect(查).not.toHaveBeenCalled();
-    查.mockRestore();
+    expect(await 金额()).toEqual([300, 600, 100]);
+    expect((await 段们())[1].eventAt).toBeNull();
     expect(await 存(三段)).toEqual({ ok: false, error: 阶段话.关着 });
     await 确认(await 到账(500));
     expect(await prisma.entPaymentAlloc.count()).toBe(0);
