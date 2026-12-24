@@ -2731,6 +2731,19 @@ it("手机 390 / 360 宽：「完成节点」补填框不出屏（贴左右各 8
   }
 });
 
+/** 点一处真空白：左上角 (2,2) 是「返回」，点了会离开页面，框没了也证明不了什么 */
+async function 点空处(page: Page) {
+  const 点 = await page.evaluate(() => {
+    for (let y = innerHeight - 20; y > 60; y -= 12) for (let x = 6; x < innerWidth - 6; x += 12) {
+      const e = document.elementFromPoint(x, y);
+      if (e && !e.closest("a,button,input,textarea,label,svg,[role],[tabindex],.pd-fill-pop")) return { x, y };
+    }
+    return null;
+  });
+  if (!点) throw new Error("页面上没有空白处可点");
+  await page.mouse.click(点.x, 点.y);
+}
+
 it.each([390, 1280])("%i 宽：补填框里有没存的字，点框外不收、框里写怎么存；清空后照旧收起（T-1076）", async (w) => {
   const { page, errors } = await open(true, w);
   try {
@@ -2741,14 +2754,14 @@ it.each([390, 1280])("%i 宽：补填框里有没存的字，点框外不收、�
     await 框.waitFor();
     const 字 = 框.locator("[data-required='需求描述'] textarea");
     await 字.fill("先写了一半");
-    await page.mouse.click(2, 2);
+    await 点空处(page);
     await page.waitForTimeout(400);
     expect(await 框.isVisible()).toBe(true);
     expect(await 框.locator("[data-unsaved]").innerText()).toBe("还没存，点保存并推进");
     expect(await 字.inputValue()).toBe("先写了一半");
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await 字.fill("");
-    await page.mouse.click(2, 2);
+    await 点空处(page);
     await 框.waitFor({ state: "hidden" });
     expect(errors).toEqual([]);
   } finally { await page.close(); }

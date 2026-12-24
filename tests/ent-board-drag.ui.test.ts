@@ -257,7 +257,7 @@ it("看板补填框里有没存的字：点框外不收、写明怎么存；清�
     await page.mouse.click(2, 2);
     await page.waitForTimeout(400);
     expect(await 框.isVisible()).toBe(true);
-    expect(await 框.locator("[data-unsaved]").innerText()).toBe("还没存，点保存并推进");
+    expect(await 框.locator("[data-unsaved]").innerText()).toBe("还没存，点保存并完成节点");
     await 钱.fill("");
     await page.mouse.click(2, 2);
     await expect.poll(() => 框.count()).toBe(0);

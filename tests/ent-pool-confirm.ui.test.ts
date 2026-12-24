@@ -63,7 +63,8 @@ async function open(width = 1366, o: { 挡?: boolean } = {}) {
   await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((挡) => { const w = window as unknown as W; w.__挡 = 挡; w.__render(); }, !!o.挡);
-  await page.locator("tr[data-row-key='c1']").waitFor();
+  // 窄屏把表格藏了、换成卡片，等看得见的那一个
+  await page.locator("[data-row-key='c1']:visible").first().waitFor();
   return { page, errors };
 }
 const 调 = (page: Page, 名: string) => page.evaluate((n) => ((window as unknown as W).__调[n] ?? []).length, 名);
@@ -254,7 +255,6 @@ it("分给管理范围外的同事：撤销条写清撤不了、找谁，不给�
   const { page, errors } = await open(390);
   try {
     await page.evaluate(() => { (window as unknown as W).__回 = (a) => ({ ok: true, updated: (a[0] as string[]).length, unchanged: 0, 原负责人: (a[0] as string[]).map((id) => ({ id, 值: "" })), 项目: { 领到: [], 没领到: [] }, 给谁: { id: "u1", name: "周宁" }, 撤不了: "撤不了：周宁不在你的管理范围，要收回请让对方退回公海，或找总管理" }); });
-    await page.locator("[data-row-key='c1'], [data-id='c1']").first().waitFor();
     await page.getByRole("button", { name: /更多操作/ }).first().click();
     await page.getByRole("menuitem", { name: "分配给同事" }).click();
     const 搜 = page.getByLabel("搜同事名字");
