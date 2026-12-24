@@ -298,10 +298,10 @@
 .receive-cal-legend { margin-top: 8px; margin-bottom: 0; }
 .ai-balance-low-num.ant-input { width: 160px; }
 
-/* T-1100 第二栏白色圆角面板（两栏时；窄屏横排的吸顶标签照旧） */
+/* T-1100 第二栏白色圆角面板，不描边，靠页面灰底和圆角分开（两栏时；窄屏横排的吸顶标签照旧） */
 @media (min-width: 768px) {
   @container (min-width: 721px) {
-    .set-nav { box-sizing: border-box; margin: 0; padding: var(--s3) var(--s2); background: var(--panel); border: 1px solid var(--card-line); border-radius: var(--r-mod); box-shadow: var(--shadow-card); }
+    .set-nav { box-sizing: border-box; margin: 0; padding: var(--s3) var(--s2); background: var(--panel); border-radius: var(--r-mod); box-shadow: var(--shadow-card); }
   }
 }
 /* T-1100 段头右侧的凭据自检状态 */
