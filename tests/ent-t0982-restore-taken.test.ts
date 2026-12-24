@@ -1,0 +1,133 @@
+/**
+ * 号码全公司唯一（T-0982 最后一处）：撤回导入后再恢复，写回之前查有没有被别家占着；自己这家占着的不算。
+ * 公司名、号码都是编造的
+ */
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { 试跑 } from "@/lib/enterprise-import/report";
+import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
+import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
+import type { 读出的表 } from "@/lib/enterprise-import/excel";
+
+const 我 = { id: "tester-id", name: "测试员" };
+const 客头 = ["记录ID", "客户全称", "手机号码", "WhatsApp", "备注"];
+const 人头 = ["记录ID", "姓名", "所属客户ID", "手机", "邮箱", "微信", "备注"];
+async function 导(实体: "customer" | "contact", 行: string[][]) {
+  const 表: 读出的表 = { 名: `${实体}.xlsx`, 实体, 表头: 实体 === "customer" ? 客头 : 人头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] };
+  const { 批次Id, 报告 } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [表], 建议器: null });
+  await 定这批业务线(批次Id, "外贸");
+  return { 批次Id, 报告, r: await 写一批(批次Id, 我) };
+}
+const 导客户 = (...行: string[][]) => 导("customer", 行);
+const 导人 = (...行: string[][]) => 导("contact", 行);
+const 人 = async (name: string) => {
+  const c = await prisma.contact.findFirstOrThrow({ where: { name, deletedAt: null }, include: { contactMethods: true } });
+  return { id: c.id, 格: [c.phone, c.email, c.wechat], 子: c.contactMethods.map((m) => m.value).sort(), 备注: c.remark };
+};
+/** 这家身上所有的号（联系人电话格 + 子表） */
+async function 号们(name: string) {
+  const c = await prisma.customer.findFirstOrThrow({ where: { name }, include: { contacts: { where: { deletedAt: null } }, contactMethods: true } });
+  return [...new Set([c.phone, ...c.contacts.map((x) => x.phone), ...c.contactMethods.map((m) => m.value)].filter(Boolean))].sort();
+}
+const 删客户 = async (name: string) => { await prisma.customer.delete({ where: { id: (await prisma.customer.findFirstOrThrow({ where: { name } })).id } }); };
+const 上次写 = async (externalId: string) => JSON.parse((await prisma.entExternalRef.findFirstOrThrow({ where: { externalId } })).written ?? "{}") as Record<string, unknown>;
+
+beforeEach(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await resetDb();
+  invalidateSettingsCache();
+  await prisma.user.create({ data: { id: 我.id, email: "t@x", name: 我.name, title: "管理员", role: "ADMIN", password: "x" } });
+});
+afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
+
+const 甲 = ["C1", "示例甲", "13800000101", "", ""];
+const 乙 = ["C2", "示例乙", "13800000102", "", ""];
+
+describe("撤回导入后再恢复", () => {
+  it("客户的两个号撤回后被别家录了：人和客户照样回来，号不加回、列进留下；让出来后再导能补上", async () => {
+    const 行 = ["C1", "示例甲", "13800000101", "+86 138 0000 0111", ""];
+    const { 批次Id } = await 导客户(行);
+    expect(await 号们("示例甲")).toEqual(["13800000101", "13800000111"]);
+    await 撤回一批(批次Id, 我);
+    await 导客户(["C9", "示例乙", "13800000101", "+86 138 0000 0111", ""]);
+    const r = await 恢复一批(批次Id, 我);
+    expect(r.完了).toBe(true);
+    expect(await 号们("示例甲")).toEqual([]);
+    expect(await 号们("示例乙")).toEqual(["13800000101", "13800000111"]);
+    const 话 = r.留下.map((x) => x.原因).join("\n");
+    expect(话).toContain("13800000101");
+    expect(话).toContain("13800000111");
+    await 删客户("示例乙");
+    await 导客户(行);
+    expect(await 号们("示例甲")).toEqual(["13800000101", "13800000111"]);
+  });
+
+  it("没人占：两个号都照记回，不说留下", async () => {
+    const { 批次Id } = await 导客户(["C1", "示例甲", "13800000101", "+86 138 0000 0111", ""]);
+    await 撤回一批(批次Id, 我);
+    const r = await 恢复一批(批次Id, 我);
+    expect(r.留下).toEqual([]);
+    expect(await 号们("示例甲")).toEqual(["13800000101", "13800000111"]);
+  });
+
+  it("联系人建回：被占的格留空，记录和对照行同步；再撤回不说「又改过」；自己这家占着的照写回", async () => {
+    await 导客户(甲, 乙);
+    const 行 = ["K1", "丙", "C1", "13800000103", "c@example.com", "", ""];
+    const { 批次Id } = await 导人(行);
+    await 撤回一批(批次Id, 我);
+    // 邮箱被自家另一位占着、电话被别家占着
+    await 导人(["K7", "庚", "C2", "13800000103", "", "", ""], ["K8", "辛", "C1", "", "c@example.com", "", ""]);
+    const r = await 恢复一批(批次Id, 我);
+    expect((await 人("丙")).格).toEqual([null, "c@example.com", null]);
+    expect(r.留下).toEqual([expect.objectContaining({ 实体: "contact", 原因: expect.stringContaining("13800000103") })]);
+    expect((await 上次写("K1")).phone).toBeNull();
+    const 再撤 = await 撤回一批(批次Id, 我);
+    expect(再撤.留下).toEqual([]);
+    expect(await prisma.contact.count({ where: { name: "丙", deletedAt: null } })).toBe(0);
+  });
+
+  it("联系人改过的格：号被别家占着的那格不改、别的照恢复；让出来后再导能改；再撤回照退", async () => {
+    await 导客户(甲, 乙);
+    await 导人(["K1", "丙", "C1", "13800000103", "", "", "旧"]);
+    const 行 = ["K1", "丙", "C1", "13800000106", "", "", "新"];
+    const { 批次Id } = await 导人(行);
+    await 撤回一批(批次Id, 我);
+    await 导人(["K7", "庚", "C2", "13800000106", "", "", ""]);
+    const r = await 恢复一批(批次Id, 我);
+    expect(await 人("丙")).toMatchObject({ 格: ["13800000103", null, null], 备注: "新" });
+    expect(r.留下).toHaveLength(1);
+    expect((await 上次写("K1")).phone).toBe("13800000103");
+    expect((await 撤回一批(批次Id, 我)).留下).toEqual([]);
+    expect(await 人("丙")).toMatchObject({ 格: ["13800000103", null, null], 备注: "旧" });
+    await 恢复一批(批次Id, 我);
+    await 删客户("示例乙");
+    await 导人(行);
+    expect((await 人("丙")).格[0]).toBe("13800000106");
+  });
+
+  it("联系人改过的格：自己这家占着的照恢复", async () => {
+    await 导客户(甲, 乙);
+    await 导人(["K1", "丙", "C1", "13800000103", "", "", ""]);
+    const { 批次Id } = await 导人(["K1", "丙", "C1", "13800000101", "", "", ""]);
+    await 撤回一批(批次Id, 我);
+    expect((await 恢复一批(批次Id, 我)).留下).toEqual([]);
+    expect((await 人("丙")).格[0]).toBe("13800000101");
+  });
+
+  it.each([[true, []], [false, ["13800000107"]]])("老批次：快照里客户电话格非空，被别家占着 = %s", async (占, 得) => {
+    const { 批次Id } = await 导客户(["C1", "示例甲", "", "", ""].map((x, i) => (i === 2 ? "13800000101" : x)));
+    await 撤回一批(批次Id, 我);
+    const t = await prisma.entTrash.findFirstOrThrow({ where: { batchId: 批次Id, entity: "customer" } });
+    await prisma.entTrash.update({ where: { id: t.id }, data: { data: JSON.stringify({ ...JSON.parse(t.data), phone: "13800000107" }) } });
+    await prisma.entTrash.deleteMany({ where: { batchId: 批次Id, entity: "contact" } });
+    if (占) await 导客户(["C9", "示例乙", "13800000107", "", ""]);
+    const r = await 恢复一批(批次Id, 我);
+    expect(await 号们("示例甲")).toEqual(得);
+    expect(r.留下).toHaveLength(占 ? 1 : 0);
+  });
+});
