@@ -38,7 +38,7 @@ import { 联系人号查重键 } from "../enterprise/customer-v2";
 import { businessDayjs } from "../business-clock";
 import { 认日期 } from "../import/plan";
 import { 认是否, 认赢率, 认时间, 校验格式, 国家们, 来源们, 认商机状态, 认跟进记录状态, 认等级 } from "./clean-values";
-import { 去联系人名渠道词, 原名备注 } from "./contact-name";
+import { 去联系人名渠道词, 原名备注, 别家号留空话 } from "./contact-name";
 import { 企业版 } from "../enterprise/switch";
 import { 认WA格, 是WA列, 外贸缺号话, 号认不出话 } from "./wa-phone";
 import { 查电话, 号键, 号码带着字, 号码粘着字母 } from "../phone";
@@ -345,7 +345,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
   const 批号键 = new Map<string, Set<string>>();
   const 批商机 = new Map<string, 待写>();
   /** 本批联系人的号：`${kind}|${查重键}` → 先出现的那条 */
-  const 批联系人号 = new Map<string, 原始记录>();
+  const 批联系人号 = new Map<string, { r: 原始记录; 家: string }>();
 
   const 负责人 = (r: 原始记录, 写法: string | undefined): string => {
     // 跟进那一格是跟进人，不是负责人；跟进不进公海，没人可落时记在占位账号名下（11-03 完成度 D7-6）
@@ -698,23 +698,25 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
 
   /**
    * 联系人号码查重：每格算查重键，先比本批前面的（报一次就够），再比我们这边已有的（以前导过、落到同一位的不算）。
-   * 只提醒不拦：照写，说清撞了谁
+   * 这里只提醒，说清撞了谁：同一位客户的照写；别家占着的写的时候那一格留空（wa-taken.ts 拦联系人号）
    */
-  const 查联系人号 = (r: 原始记录, 值: 待写["值"], 自己?: string) => {
+  const 查联系人号 = (r: 原始记录, 值: 待写["值"], 父: NonNullable<待写["父客户"]>, 自己?: string) => {
+    // 所属客户：导过的认我们这边的 id，这批新来的认原系统编号
+    const 家 = "本地ID" in 父 ? 父.本地ID : (本地.引用.get(`customer|${父.外部ID}`) ?? 父.外部ID);
     for (const [格, kind, 叫法] of 联系人查重格) {
       const v = 值[格];
       const 键 = typeof v === "string" ? 联系人号查重键(kind, v) : "";
       if (!键) continue;
       const k = `${kind}|${键}`;
       const 前 = 批联系人号.get(k);
-      if (前) 出问题(r, "提醒", "号码重复", `${叫法} ${v} 和本批${前.行号 ? `第 ${前.行号} 行` : `「${前.外部ID}」`}的联系人一样，照写两位，请人看是不是同一个人`);
-      else 批联系人号.set(k, r);
+      if (前) 出问题(r, "提醒", "号码重复", `${叫法} ${v} 和本批${前.r.行号 ? `第 ${前.r.行号} 行` : `「${前.r.外部ID}」`}的联系人一样，${前.家 === 家 ? "照写两位，请人看是不是同一个人" : 别家号留空话}`);
+      else 批联系人号.set(k, { r, 家 });
       const 撞 = (本地.联系人号?.get(k) ?? []).filter((x) => x.id !== 自己);
       if (!撞.length) continue;
       const 头 = 撞[0];
       问题们.push({
         级别: "提醒", 类别: "号码重复", 实体: r.实体, 外部ID: r.外部ID, 行号: r.行号, 出处: r.出处,
-        说明: `${叫法} ${v} 已经记在联系人「${头.name}」（${头.customerName}）身上${撞.length > 1 ? `等 ${撞.length} 位` : ""}，照写、不合并；是不是同一个人请导完点进去核对`,
+        说明: `${叫法} ${v} 已经记在联系人「${头.name}」（${头.customerName}）身上${撞.length > 1 ? `等 ${撞.length} 位` : ""}，${撞.some((x) => x.customerId === 家) ? "照写、不合并；是不是同一个人请导完点进去核对" : 别家号留空话}`,
         链接: 撞.slice(0, 3).map((x) => ({ 名: `${x.name}（${x.customerName}）`, 客户Id: x.customerId })),
       });
     }
@@ -1184,7 +1186,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
           isPrimary: s.值.isPrimary ? 认是否(s.值.isPrimary) : false,
           remark: 拼备注(s.值.remark, ...附加),
         };
-        查联系人号(r, 值, 目标?.本地ID);
+        查联系人号(r, 值, 父客户, 目标?.本地ID);
         收(r, 值, { 父客户, 目标, 创建人: 创建人(s.值.creator) });
         continue;
       }

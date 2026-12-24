@@ -5,8 +5,10 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 按原值比的种类SQL, 跨类SQL, 跨类键 } from "../enterprise/contact-dedupe";
+import { 有邮箱SQL } from "../enterprise/contact-dedupe-contact";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 号键变体 } from "../enterprise/customer-v2";
+import { 企业版 } from "../enterprise/switch";
 import { 号键SQL } from "../phone-dedupe";
 import { 公海打码号, 公海名打码 } from "../pool-phone-mask";
 import { 分段查, 分片 } from "../sql-chunk";
@@ -20,9 +22,13 @@ export type 占用表 = Map<string, Set<string>>;
 const 每组 = 200;
 const 占位 = (n: number) => Array.from({ length: n }, () => "?").join(", ");
 
-/** 这条客户要写的号：电话列（含从 WhatsApp 列放进电话的）在前，另号在后 */
-export const 客户的号们 = (w: Pick<待写, "实体" | "值" | "另号">): string[] =>
-  w.实体 === "customer" ? [String(w.值.phone ?? "").trim(), ...(w.另号 ?? [])].filter(Boolean) : [];
+/** 联系人主表上放号的三格和叫法 */
+const 联系人号格名 = [["phone", "电话"], ["email", "邮箱"], ["wechat", "微信"]] as const;
+/** 这条客户 / 联系人要写的号：电话列（含从 WhatsApp 列放进电话的）在前，另号在后；联系人的邮箱、微信也算（企业版） */
+export const 客户的号们 = (w: Pick<待写, "实体" | "值" | "另号">): string[] => {
+  const 格们: readonly string[] = w.实体 === "customer" ? ["phone"] : w.实体 === "contact" && 企业版() ? 联系人号格名.map(([格]) => 格) : [];
+  return 格们.length ? [...格们.map((格) => String(w.值[格] ?? "").trim()), ...(w.另号 ?? [])].filter(Boolean) : [];
+};
 
 export async function 号占用(tx: Prisma.TransactionClient, 段: readonly 待写[], 待补: { entity: string; kind: string }): Promise<占用表> {
   const 键们 = [...new Set(段.flatMap((w) => (w.没变 ? [] : 客户的号们(w))).map((x) => 跨类键(x).键).filter(Boolean))];
@@ -48,6 +54,13 @@ export async function 号占用(tx: Prisma.TransactionClient, 段: readonly 待�
     for (const r of await 分段查(人.map((x) => x.id), (批) => tx.contact.findMany({ where: { id: { in: 批 }, deletedAt: null }, select: { customerId: true, phone: true, wechat: true } }))) {
       记(r.phone, r.customerId);
       记(r.wechat, r.customerId);
+    }
+    // 联系人邮箱格（子表没有那一行的老数据也认，同手工录入）：只有带 @ 的键才查
+    const 邮箱们 = 组.filter((x) => x.includes("@"));
+    if (邮箱们.length) {
+      const 有 = await tx.$queryRawUnsafe<{ customerId: string; email: string }[]>(
+        `SELECT "customerId", "email" FROM "Contact" WHERE ${有邮箱SQL}lower(trim("email")) IN (${占位(邮箱们.length)}) AND "deletedAt" IS NULL`, ...邮箱们);
+      for (const r of 有) 记(r.email, r.customerId);
     }
     const 档 = [
       ...(await tx.$queryRawUnsafe<{ id: string }[]>(跨类SQL.档案原样(原样们.length), ...原样们, ...原样们, ...原样们)),
@@ -87,6 +100,27 @@ export function 占上(表: 占用表 | undefined, 号们: readonly string[], cu
 
 /** 更新已有客户时，这个号没加的那句 */
 export const 号被占没加话 = (号: string) => `号码「${号}」已经是别的客户的号码，没加到这一家；别的格照常导入`;
+
+/** 联系人的这一格没写的那句 */
+export const 联系人号被占话 = (叫法: string, 号: string) => `${叫法}「${号}」已经是别的客户的号码，没写到这位联系人身上；别的格照常导入`;
+/**
+ * 联系人要写的三格（电话 / 邮箱 / 微信）里被别家占着的：逐格 去掉、说一句，返回有没有；没被占的记成这家的。
+ * 自己这家（customerId）占着的不算。现 = 写的现场：有 刚占 的整行写成了才算占上，没有的当场占上（定冲突，一个事务到底）
+ */
+export async function 拦联系人号(现: { 号占用?: 占用表; 刚占?: { 号: string; id: string }[] }, 值: Readonly<值表>, customerId: string, 去掉: (格: string) => void, 说: (话: string) => Promise<void>): Promise<boolean> {
+  let 有 = false;
+  if (企业版()) for (const [格, 叫法] of 联系人号格名) {
+    const 号 = String(值[格] ?? "").trim();
+    if (!号) continue;
+    if (被占(现.号占用, 号, customerId)) {
+      去掉(格);
+      await 说(联系人号被占话(叫法, 号));
+      有 = true;
+    } else if (现.刚占) 现.刚占.push({ 号, id: customerId });
+    else 占上(现.号占用, [号], customerId);
+  }
+  return 有;
+}
 
 /**
  * 对照行「上次已写」里记另号的那一键（值 = 号的 JSON 数组，不是字段，三方比对不看它）。

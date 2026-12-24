@@ -40,7 +40,7 @@ import { 客户名拆人名 } from "../enterprise/contact-name-from-customer";
 import { 验号码 } from "../enterprise/contact-format";
 import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 外贸缺号话 } from "./wa-phone";
-import { 号占用, 号被占没加话, 号删过话, 写过的号键, 记另号, 被占, 占上, type 占用表 } from "./wa-taken";
+import { 号占用, 号被占没加话, 号删过话, 写过的号键, 记另号, 被占, 占上, 拦联系人号, type 占用表 } from "./wa-taken";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
@@ -926,9 +926,11 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
     const 别线 = 负责 ? await 导入新建别线问题(负责, 现.业务线, w.实体 === "customer" ? "客户" : "项目") : null;
     if (别线) throw new 写不进(别线);
   }
+  // 联系人的号被别家占着：那格留空、写明，指纹记标记，让出来后同一份表再导能补上
+  const 号没写 = w.实体 === "contact" && (await 拦联系人号(现, v, String(v.customerId), (格) => { v[格] = null; }, (话) => 记没写的格(tx, 现.批次Id, w, 话)));
   const id = await 建(tx, w.实体, v, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人);
   await tx.entExternalRef.create({
-    data: { source: 现.源, entity: w.实体, externalId: w.外部ID, targetId: id, fingerprint: w.指纹, written: J(记另号(v, w.另号)), raw: J(w.原始), batchId: 现.批次Id },
+    data: { source: 现.源, entity: w.实体, externalId: w.外部ID, targetId: id, fingerprint: 号没写 ? 金额没写标记(w.指纹) : w.指纹, written: J(记另号(v, w.另号)), raw: J(w.原始), batchId: 现.批次Id },
   });
   await tx.entImportRow.create({ data: { batchId: 现.批次Id, entity: w.实体, externalId: w.外部ID, targetId: id, kind: "create", written: J(库里样(w.实体, v)) } });
   await 说明跟进随项目(tx, 现, w, v);
@@ -1242,6 +1244,8 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     } else if (同(c, n)) 新上次[k] = n; // 两边改成一样的了
     else 冲[k] = { 原系统: n, 我们: c, 上次: l };
   }
+  // 联系人改成的号被别家占着：那格不动，「上次已写」留旧值（同客户的号）
+  if (w.实体 === "contact" && (await 拦联系人号(现, 改动, String(现值.customerId), (格) => { delete 改动[格]; delete before[格]; 新上次[格] = 上次[格] ?? null; }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
   const 写了的另号: string[] = [];
   if (w.实体 === "customer") for (const 号 of w.另号 ?? []) if (await 加号(号)) 写了的另号.push(号);
   const 批: 改的批 = { 批次Id: 现.批次Id, 补培育: !!现.补培育, 操作人: 现.操作人 };

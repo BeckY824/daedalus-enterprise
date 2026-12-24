@@ -28,7 +28,7 @@ import { 导入移交没了结话 } from "../enterprise/transfer-recheck";
 import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
 import { 分段查 } from "../sql-chunk";
-import { 号占用, 占着的, 被占, 占上, 客户的号们, 号被占没加话, 补占着的名, 建回撞号话, 记另号 } from "./wa-taken";
+import { 号占用, 占着的, 被占, 占上, 客户的号们, 号被占没加话, 补占着的名, 建回撞号话, 记另号, 拦联系人号 } from "./wa-taken";
 
 export const 一次最多 = 200;
 
@@ -114,10 +114,10 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
       const 碰过 = new Set<string>();
       let 改了 = 0;
       let 建了 = 0;
-      // 号码全公司唯一（P-全局-09）：这一组客户冲突的号一次查完被谁占着（wa-taken.ts），不一笔一查
+      // 号码全公司唯一（P-全局-09）：这一组客户、联系人冲突的号一次查完被谁占着（wa-taken.ts），不一笔一查
       const 号表 = 选 === "采用原系统" && 企业版()
-        ? await 号占用(tx, (await 分段查(ids, (段) => tx.entConflict.findMany({ where: { id: { in: 段 }, status: "待定", entity: "customer" }, select: { incoming: true, fields: true } })))
-          .flatMap((c) => { const w = 解<待写 | null>(c.incoming, null); const 改号 = 拆说明(c.fields).字段.phone?.原系统; return w ? [{ ...w, 没变: undefined, 另号: [...(w.另号 ?? []), ...(改号 ? [String(改号)] : [])] }] : []; }), 待补行)
+        ? await 号占用(tx, (await 分段查(ids, (段) => tx.entConflict.findMany({ where: { id: { in: 段 }, status: "待定", entity: { in: ["customer", "contact"] } }, select: { incoming: true, fields: true } })))
+          .flatMap((c) => { const w = 解<待写 | null>(c.incoming, null); const 格 = 拆说明(c.fields).字段; const 改号 = [格.phone, 格.email, 格.wechat].flatMap((x) => (x?.原系统 ? [String(x.原系统)] : [])); return w ? [{ ...w, 没变: undefined, 另号: [...(w.另号 ?? []), ...改号] }] : []; }), 待补行)
         : undefined;
       const 名表: Parameters<typeof 补占着的名>[1] = new Map();
       if (号表) await 补占着的名(tx, 名表, [...号表.values()].flatMap((s) => [...s]));
@@ -209,6 +209,8 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
         if (c.localDeleted) {
           if (选 === "保留我们") continue; // 删了就是删了：不建、对照行不动，原系统再改时还会问
           const 创建人 = w.创建人 && 现.可任.has(w.创建人) ? w.创建人 : undefined;
+          // 联系人的号被别家占着：人照建回，那格留空、写明，指纹记标记（同再导入）
+          const 号没写 = e === "contact" && (await 拦联系人号({ 号占用: 号表 }, v!, String(v!.customerId), (格) => { v![格] = null; }, (话) => 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 话)));
           const 新id = await 建(tx, e, v!, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人);
           if (e === "customer") {
             await 无主客户进公海(tx, 现, 新id, v!);
@@ -217,7 +219,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
             for (const 号 of w.另号 ?? []) await 号码待补(tx, 批.id, 新id, 号, true, 创建人);
             占上(号表, 号们, 新id);
           }
-          await tx.entExternalRef.update({ where: { id: ref.id }, data: { targetId: 新id, written: J(e === "customer" ? 记另号(v!, w.另号) : v), batchId: 批.id } });
+          await tx.entExternalRef.update({ where: { id: ref.id }, data: { targetId: 新id, written: J(e === "customer" ? 记另号(v!, w.另号) : v), batchId: 批.id, ...(号没写 ? { fingerprint: 金额没写标记(w.指纹) } : {}) } });
           await tx.entImportRow.create({ data: { batchId: 批.id, entity: e, externalId: c.externalId, targetId: 新id, kind: "create", written: J(库里样(e, v!)), refBefore: J(ref) } });
           await 说明跟进随项目(tx, 现, w, v!);
           if (e === "followup" && v!.customerId) 碰过.add(String(v!.customerId));
@@ -251,6 +253,8 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
             before[k] = 现值![k];
           }
         }
+        // 联系人改成的号被别家占着：那格不动、写明，「上次已写」留旧值（同再导入）
+        if (选 === "采用原系统" && e === "contact" && (await 拦联系人号({ 号占用: 号表 }, 改动, String(现值!.customerId), (格) => { delete 改动[格]; delete before[格]; 新上次[格] = 上次[格] ?? null; }, (话) => 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 话)))) 金额没写 = true;
         // 「财务管理」开着、项目在订单阶段：预计成交金额只读，采用原系统也不写这一格（真正拦在 project-target.ts 改项目）；
         // 说明进「没写进去的」，「上次已写」留旧值（关开关后同值再导 / 再定还能写进去）
         if (选 === "采用原系统" && e === "opportunity" && "amount" in 改动 && (await 订单金额锁住(tx, c.targetId))) {
