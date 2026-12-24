@@ -3,6 +3,8 @@
  */
 import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { 凭证卡数据of } from "@/lib/project/proof-card-db";
+import { 权限组织 } from "@/lib/enterprise/org";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -663,6 +665,16 @@ describe("红字发票（财务板块，T-1056）", () => {
     expect(await 合()).toBe(350);
     好(await 以谁的身份(财务.id, () => 改发票(财务, r.id, 票({ amount: -60, prevAmount: -50, prevCurrency: "CNY", amountReason: "其他原因：编造原因" }))));
     expect(await 合()).toBe(340);
+  });
+
+  it("发票卡数据：开着才带「红字」标记", async () => {
+    const 卡 = () => 以谁的身份(财务.id, async () => 凭证卡数据of({ ...财务 }, await 权限组织(), { ...(await 单("o-jia")), 已加入: [] }));
+    await 板块(false);
+    const 关 = await 卡();
+    expect(关?.发票卡).toBeTruthy();
+    expect(关!.发票卡).not.toHaveProperty("红字");
+    await 板块(true);
+    expect((await 卡())!.发票卡.红字).toBe(true);
   });
 
   it("对账导入一份表里正负都有：合计对；蓝字改成负数照样拦；整批撤能还原", async () => {
