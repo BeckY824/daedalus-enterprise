@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { dayjs } from "@/lib/utils";
 import { 看全部 } from "@/lib/team-scope";
 import { calendarDay, calendarDaysBetween } from "@/lib/schedule-date";
@@ -41,7 +42,7 @@ export async function 接力抬头(me: { id: string; role: string }, customerId:
   const [序, 页, 公海] = await Promise.all([待跟们(me.id, 此刻), 客户沟通汇总(me, customerId), 在公海的客户们([customerId])]);
   const 行 = 页.rows.filter((f) => f.type !== "TASK" && f.type !== "REMIND" && !是同号留痕(f.title) && new Date(f.occurredAt) <= 此刻);
   // 只读项目负责人这一格，判藏不藏
-  const 挂 = 行.length ? await 看全部(() => prisma.followUp.findMany({ where: { id: { in: 行.map((f) => f.id) } }, select: { id: true, projectNode: { select: { project: { select: { ownerId: true, pooledAt: true } } } } } })) : [];
+  const 挂 = await 看全部(() => 分段查(行.map((f) => f.id), (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, projectNode: { select: { project: { select: { ownerId: true, pooledAt: true } } } } } })));
   const 接手前 = new Set(挂.filter((f) => f.projectNode && !f.projectNode.project.pooledAt && f.projectNode.project.ownerId === me.id).map((f) => f.id));
   const 上 = 行.find((f) => !(接手前.has(f.id) && f.ownerId !== me.id));
   const 今 = calendarDay(此刻);
