@@ -5,7 +5,8 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 看全部 } from "@/lib/team-scope";
+import { 照限定, 看全部 } from "@/lib/team-scope";
+import { 能看合同 } from "@/lib/project/contracts-db";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -13,7 +14,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 const 岗位列 = {
   id: true, seq: true, content: true, status: true, readyAt: true, requestedAt: true, expectedAt: true, method: true, address: true, receiverName: true, receiverPhone: true,
   arrangedAt: true, pickupAt: true, arrangeNote: true, trackingNo: true, shippedAt: true, signedAt: true,
-  project: { select: { name: true, customer: { select: { name: true } } } },
+  project: { select: { customer: { select: { name: true } } } },
 } satisfies Prisma.EntShipmentSelect;
 type 库 = Pick<Prisma.TransactionClient, "entShipment">;
 
@@ -23,8 +24,16 @@ export async function 岗位发货单们(岗位: "生产" | "发运", me: 谁, o
   const 行们 = await 看全部(() => db.entShipment.findMany({
     where: { status: { notIn: ["已取消", "已签收"] }, project: { deletedAt: null } }, select: 岗位列, orderBy: [{ expectedAt: "asc" }, { id: "asc" }],
   }));
-  return 行们.map(({ project, status, ...r }) => ({ ...r, status: status === "不同意" ? "待放行" : status, 项目: project.name, 客户: project.customer?.name ?? null }));
+  return 行们.map(({ project, status, ...r }) => ({ ...r, status: status === "不同意" ? "待放行" : status, 客户: project.customer?.name ?? null }));
 }
 
-/** 一个项目的全套发货单：按调用人的平时读范围，不越权；调用方先判能看金额 */
-export const 项目发货单们 = (projectId: string, db: 库 = prisma) => db.entShipment.findMany({ where: { projectId }, orderBy: { seq: "asc" } });
+/** 一个项目的全套发货单：按调用人的读范围查得到项目才给；不能看金额的不给欠款那几项和放行原因 */
+export async function 项目发货单们(me: 谁, org: 组织 | null, projectId: string, db: Pick<Prisma.TransactionClient, "entShipment" | "project"> = prisma) {
+  const p = await 照限定(() => db.project.findFirst({
+    where: { id: projectId, deletedAt: null }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } },
+  }));
+  if (!p) return [];
+  const 行们 = await db.entShipment.findMany({ where: { projectId }, orderBy: { seq: "asc" } });
+  if (能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 行们;
+  return 行们.map((r) => ({ ...r, owedAmount: null, owedCurrency: null, promisedPayAt: null, chasedById: null, verdictReason: null }));
+}

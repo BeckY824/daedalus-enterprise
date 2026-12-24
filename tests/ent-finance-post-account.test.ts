@@ -21,12 +21,14 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
-import { 能标已开票, 能填结算 } from "@/lib/enterprise/permissions";
+import { 能标已开票, 能填结算, 在财务名单, 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
-import { 存指定人, 能办 } from "@/lib/enterprise/finance-people";
+import { 存指定人, 能办, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 读成员 } from "@/lib/enterprise/feishu-identity";
 import { 能被看 } from "@/lib/enterprise/view-as";
+import { changeMyPassword } from "@/app/(app)/settings/actions";
+import { 哈希密码, 核对密码串 } from "@/lib/password";
 
 type 人 = { id: string; name: string; role: string };
 let 管: 人, 岗: 人, 兼: 人, 无角色: 人, 财: 人;
@@ -111,6 +113,31 @@ describe("岗位账号", () => {
   });
 });
 
+describe("岗位账号改自己的密码", () => {
+  const 原密 = "old-pass-123", 新密 = "new-pass-456";
+  const 设密 = async (u: 人) => prisma.user.update({ where: { id: u.id }, data: { password: await 哈希密码(原密) } });
+  it("能改：改完新密码对得上，日志里没有口令", async () => {
+    await 设密(岗); await 登录(岗);
+    expect(await changeMyPassword(原密, 新密)).toEqual({ ok: true });
+    expect(await 核对密码串(新密, (await prisma.user.findUniqueOrThrow({ where: { id: 岗.id } })).password)).toBe(true);
+    const 志 = JSON.stringify(await prisma.auditLog.findMany({ where: { action: "password" } }));
+    expect(志).toContain(岗.id);
+    expect([志.includes(原密), 志.includes(新密)]).toEqual([false, false]);
+  });
+  it("原密码错照旧拒；总开关关着：照旧当普通账号改", async () => {
+    await 设密(岗); await 登录(岗);
+    expect((await changeMyPassword("wrong-pass", 新密)).ok).toBe(false);
+    罐.票 = undefined; await 开(false); await 登录(岗);
+    expect(await changeMyPassword(原密, 新密)).toEqual({ ok: true });
+  });
+  it("壳上有改密码的入口", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { default: PostShell } = await import("@/app/(app)/shipping/PostShell");
+    expect(renderToStaticMarkup(createElement(PostShell, { 名: "测试", children: null }))).toContain("改密码");
+  });
+});
+
 describe("财务名单合成一份", () => {
   it("开着：进了财务名单就能标已开票、填结算，不用再进「可标已开票」；关着：照旧看「可标已开票」", async () => {
     await 名单({ 财务: [财.id] });
@@ -118,6 +145,24 @@ describe("财务名单合成一份", () => {
     expect([能标已开票(财, org), 能填结算(财, org)]).toEqual([true, true]);
     await 开(false);
     expect(能标已开票(财, await 读组织())).toBe(false);
+  });
+  it("名单里的人后来转成销售（不是财务身份了）：不能再标已开票、填结算；写死的两位照旧", async () => {
+    await 名单({ 财务: [兼.id, 财.id] });
+    const org = await 读组织();
+    expect([能标已开票(兼, org), 能填结算(兼, org), 在财务名单(兼.id, org), 能标已开票(财, org)]).toEqual([false, false, false, true]);
+    开票列表财务.add(兼.id);
+    try { expect(在财务名单(兼.id, org)).toBe(true); } finally { 开票列表财务.delete(兼.id); }
+  });
+  it("名单设过以后只认名单：人都走了也不回到写死的两位，系统管理员代办；从没设过才用写死的两位", async () => {
+    开票列表财务.add(无角色.id);
+    try {
+      expect(在财务名单(无角色.id, await 读组织())).toBe(true);
+      await 名单({ 财务: ["已经走了的人"] });
+      const org = await 读组织();
+      expect([在财务名单(无角色.id, org), 指定人们("财务", org), 能办("财务", 管, org)]).toEqual([false, [], true]);
+      await 开(false);
+      expect(在财务名单(无角色.id, await 读组织())).toBe(true);
+    } finally { 开票列表财务.delete(无角色.id); }
   });
   it("财务名单只能加财务身份的人", async () => {
     expect((await 存指定人(管, await 读组织(), "财务", [财.id, 兼.id])).ok).toBe(false);

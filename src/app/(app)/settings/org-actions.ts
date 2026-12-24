@@ -9,6 +9,8 @@
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 存指定人 } from "@/lib/enterprise/finance-people";
+import { 指定人岗位们, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
@@ -615,6 +617,16 @@ export async function 设回收站副手(ids: unknown): Promise<结果> {
   } catch (e) {
     return 不在了(e);
   }
+}
+
+export async function 设指定人(岗位: 指定人岗位, ids: unknown): Promise<结果> {
+  if (!企业版()) return 不能改;
+  const me = await requireUser();
+  if (!财务板块开着()) return { ok: false, error: "财务板块没开，名单改不了" };
+  if (!指定人岗位们.includes(岗位) || !Array.isArray(ids) || !ids.every((x) => typeof x === "string")) return { ok: false, error: "名单格式不对，刷新再试" };
+  const r = await 存指定人(me, await 权限组织(), 岗位, ids);
+  if (r.ok) 改完了();
+  return r;
 }
 
 /**

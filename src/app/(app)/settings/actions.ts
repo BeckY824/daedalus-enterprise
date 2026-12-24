@@ -26,7 +26,7 @@ import { 不能当负责人 } from "@/lib/owners";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 存本人接收, 读本人接收, 记新成员待提示 } from "@/lib/enterprise/receive-self";
-import { requireUser } from "@/lib/auth";
+import { requireUser, 岗位登录人 } from "@/lib/auth";
 import { ROLES } from "@/lib/constants";
 import { recordAudit } from "@/lib/audit";
 import { 读令牌, 生成令牌, 撤销令牌 } from "@/lib/mcp/token";
@@ -706,7 +706,8 @@ export async function 改我的接收设置(input: { 接收?: boolean; 周末假
  * 我们发给试用公司的初始密码，他们自己换不掉。
  */
 export async function changeMyPassword(oldPwd: string, newPwd: string) {
-  const me = await requireUser();
+  // 岗位账号（T-1056）进不了别的页，改自己的密码单独认他
+  const me = (await 岗位登录人()) ?? (await requireUser());
   // 切换视图（只读）：写库会抛只读错，冒到界面只剩「保存失败」，这里直说
   if (await 正在切换视图()) return { ok: false as const, error: new 视图只读错误().message };
   const user = await prisma.user.findUnique({ where: { id: me.id } });

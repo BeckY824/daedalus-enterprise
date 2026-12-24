@@ -29,7 +29,7 @@
  *
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
-import { 开票列表财务, 在财务名单, 可标已开票的人 } from "@/lib/project/finance-board/people";
+import { 开票列表财务, 在财务名单, 可标已开票的人, 财务的 } from "@/lib/project/finance-board/people";
 import { 创建人算市场成员 } from "./creator-market";
 import { 教练范围人们, 教练名单内项目 } from "./coach-scope";
 import { 销售角色们, 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
@@ -538,23 +538,7 @@ export function 能管公海(me: 谁, org: 组织 | null): boolean {
   return !!org && !只读角色(me, org) && !只看的人(org, me.id) && 有(org, me.id, ["director", "sales_mgr"]);
 }
 
-/**
- * 财务的人（客户 E-373「开这个权限的人只限系统管理员和财务，别摊到销售」；E-375 定认法）：按成员资料认，占一样就算——
- * 账号的职位（User.title，去首尾空格）含「财务」（如「财务」「财务主管」），或所在部门 / 往上任一级部门名含「财务」。
- * 职位空着的以部门为准；部门不在财务部但职位写「财务」的也算
- */
-export function 财务的(org: 组织 | null, id: string): boolean {
-  if (!org) return false;
-  if (org.成员.get(id)?.职位?.includes("财务")) return true;
-  const 走过 = new Set<string>();
-  for (let d = org.成员.get(id)?.deptId ?? null; d && !走过.has(d); d = org.部门.get(d)?.parentId ?? null) {
-    走过.add(d);
-    if (org.部门.get(d)?.name.includes("财务")) return true;
-  }
-  return false;
-}
-
-export { 开票列表财务, 在财务名单, 可标已开票的人 };
+export { 开票列表财务, 在财务名单, 可标已开票的人, 财务的 };
 
 /**
  * 开票这一项对只读角色的唯一放开（客户 E-373 原话只限「系统管理员和财务」，E-593 点名两位财务实操，她们的业务角色是只读管理员）：

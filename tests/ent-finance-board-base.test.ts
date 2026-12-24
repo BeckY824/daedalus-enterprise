@@ -21,12 +21,15 @@ import { 开票列表财务, 在财务名单 } from "@/lib/enterprise/permission
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
 import { 存指定人, 能办, 读指定人原文, 指定人们 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
-import { 按身份写, 不能办话 } from "@/lib/project/finance-board/write";
+import { 按身份写, 不能办话, 看不到项目话 } from "@/lib/project/finance-board/write";
 import { 财务板块写 } from "@/lib/team-scope";
-import { 岗位发货单们 } from "@/lib/project/finance-board/shipment-read";
+import { 岗位发货单们, 项目发货单们 } from "@/lib/project/finance-board/shipment-read";
+import { 确认回款 } from "@/lib/project/proof-db";
+import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
+import { 规则 } from "@/lib/enterprise/rules";
 import { 启用时间, 记启用时间, 两道拦怎么拦, 设两道拦 } from "@/lib/project/finance-board/settings";
 import { 变更走向, 发货走向, 能走 } from "@/lib/project/finance-board/states";
-import { 是无凭证原因 } from "@/lib/project/proof-rules";
+import { 是无凭证原因, 没凭证要选话 } from "@/lib/project/proof-rules";
 import { 阶段和钱拦, 钱 } from "@/lib/enterprise/project-merge";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -105,6 +108,7 @@ describe("总开关", () => {
 
 describe("名单和写入放行", () => {
   it("财务没设过 = 写死的两位；存过按存的；至少留一位；只有系统管理员能改", async () => {
+    await prisma.user.update({ where: { id: 只读.id }, data: { title: "财务" } }); // 财务名单只收财务身份的人
     await 开(true, true);
     let org = await 读组织();
     expect((await 读指定人原文()).财务).toEqual([...开票列表财务]);
@@ -118,6 +122,7 @@ describe("名单和写入放行", () => {
     expect(指定人们("生产", org)).toEqual([生产.id]);
   });
   it("开关缓存还没跟上时读出来的组织表，开关跟上后名单照样认；关了马上不认", async () => {
+    await prisma.user.update({ where: { id: 只读.id }, data: { title: "财务" } }); // 名单里的人要仍是财务身份才算
     await 开(true, true); await setSetting(指定人键, { 财务: [只读.id], 生产: [生产.id] }); invalidateSettingsCache();
     清能力缓存(); const org = await 读组织(); await 载入能力开关();
     expect([能办("生产", 生产, org), 在财务名单(只读.id, org), 在财务名单(财务.id, org)]).toEqual([true, true, false]);
@@ -128,12 +133,84 @@ describe("名单和写入放行", () => {
     await 开(true, true);
     const org = await 读组织();
     await expect(以(财务, () => 申请())).rejects.toThrow();
-    await 以(财务, () => 按身份写("财务", 财务, org, () => 申请()));
+    await 以(财务, () => 按身份写("财务", 财务, org, () => 申请(), [项目id]));
     expect(await prisma.entInvoiceRequest.count()).toBe(1);
     await expect(以(只读, () => 按身份写("财务", 只读, org, () => 申请()))).rejects.toThrow(不能办话);
     await expect(以(只读, () => 申请())).rejects.toThrow();
-    await expect(以(财务, () => 财务板块写(() => prisma.project.update({ where: { id: 项目id }, data: { name: "改了" } })))).rejects.toThrow();
+    await expect(以(财务, () => 财务板块写("财务", [项目id], () => prisma.project.update({ where: { id: 项目id }, data: { name: "改了" } })))).rejects.toThrow();
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).name).toBe("编造订单一");
+  });
+});
+
+describe("写段收窄、读发货单查范围、岗位账号全空（审查）", () => {
+  const 造单 = () => prisma.entShipment.create({ data: { projectId: 项目id, status: "待备货", verdictReason: "机密原因", owedAmount: 7777 } });
+  const 备货 = () => prisma.entShipment.updateMany({ where: { projectId: 项目id, status: "待备货" }, data: { status: "已备好", readyById: 生产.id, readyAt: new Date(T0) } });
+  const 设名单 = async () => { await 开(true, true); await setSetting(指定人键, { 财务: [财务.id], 生产: [生产.id], 发运: [生产.id] }); await prisma.user.update({ where: { id: 财务.id }, data: { title: "财务" } }); invalidateSettingsCache(); return 读组织(); };
+  it("生产只能更新发货单上自己那几步：别的表、别的列、别的状态、新建、删除、嵌套写都拒", async () => {
+    const org = await 设名单(); const 单 = await 造单();
+    await prisma.entProjectFinance.create({ data: { projectId: 项目id } });
+    const 写 = (fn: () => Promise<unknown>) => 以(生产, () => 按身份写("生产", 生产, org, fn));
+    for (const fn of [
+      () => prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { suggestedPrice: 1 } }),
+      () => prisma.entShipment.update({ where: { id: 单.id }, data: { owedAmount: 1 } }),
+      () => prisma.entShipment.update({ where: { id: 单.id }, data: { status: "已放行" } }),
+      () => prisma.entShipment.create({ data: { projectId: 项目id, seq: 2, status: "已取消" } }),
+      () => prisma.entShipment.delete({ where: { id: 单.id } }),
+      () => prisma.entShipment.update({ where: { id: 单.id }, data: { project: { update: { name: "被改了" } } } }),
+      () => prisma.entShipment.update({ where: { id: 单.id }, data: { project: { connect: { id: 项目id } } } }),
+    ]) await expect(写(fn)).rejects.toThrow();
+    expect(await 写(备货)).toEqual({ count: 1 });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).name).toBe("编造订单一");
+    expect(await prisma.entShipment.count()).toBe(1);
+  });
+  it("财务不要求项目先有记录；没报项目、报的项目不在、写别的项目的行都拒", async () => {
+    const org = await 设名单();
+    const 另 = (await prisma.project.create({ data: { name: "编造订单二", customerId: 客户id, ownerId: 销售.id, creatorId: 销售.id } })).id;
+    const 原 = await prisma.entInvoiceRequest.create({ data: { projectId: 另, title: "编造抬头", invoiceKind: "专票", amount: 1, currency: "CNY", byUserId: 销售.id } });
+    const 写 = (项目们: string[], fn: () => Promise<unknown>) => 以(财务, () => 按身份写("财务", 财务, org, fn, 项目们));
+    await expect(写([], 申请)).rejects.toThrow();
+    await expect(写(["没有这个"], 申请)).rejects.toThrow(看不到项目话);
+    await expect(写([项目id], () => prisma.entInvoiceRequest.update({ where: { id: 原.id }, data: { amount: 9 } }))).rejects.toThrow();
+    expect((await prisma.entInvoiceRequest.findUniqueOrThrow({ where: { id: 原.id } })).amount).toBe(1);
+    await 写([另], () => prisma.entInvoiceRequest.update({ where: { id: 原.id }, data: { amount: 9 } }));
+    await 写([项目id], 申请);
+    expect(await prisma.entInvoiceRequest.count()).toBe(2);
+  });
+  it("岗位账号：合同、回款、发货单都查不到；按身份写的更新照样改得到", async () => {
+    const org = await 设名单(); await 造单();
+    await prisma.entMember.update({ where: { userId: 生产.id }, data: { bizRole: "" } }); 忘掉企业版范围();
+    await prisma.entProjectContract.create({ data: { projectId: 项目id, amount: 1, currency: "CNY" } });
+    await prisma.entProjectPayment.create({ data: { projectId: 项目id, amount: 1, currency: "CNY", paidAt: new Date(T0) } });
+    expect(await 以(生产, async () => [await prisma.entProjectContract.count(), await prisma.entProjectPayment.count(), await prisma.entShipment.count()])).toEqual([0, 0, 0]);
+    expect(await 以(生产, () => 按身份写("生产", 生产, org, 备货))).toEqual({ count: 1 });
+  });
+  it("项目发货单们：看不到项目回空；看得到金额的给全，看不到的不给欠款和放行原因", async () => {
+    const org = await 设名单(); await 造单();
+    const 读 = (u: 人) => 以(u, () => 项目发货单们(u, org, 项目id));
+    expect((await 读(销售))[0]).toMatchObject({ owedAmount: 7777, verdictReason: "机密原因" });
+    await setSetting(规则.按组织看客户.key, true); invalidateSettingsCache(); 忘掉企业版范围();
+    const 外人 = await 造人("s2", "SALES", "sales"); 忘掉企业版范围();
+    expect(await 读(外人)).toEqual([]);
+    const 市场 = await 造人("mk", "SALES", "marketing_manager"); 忘掉企业版范围();
+    for (const r of await 读(市场)) expect([r.owedAmount, r.verdictReason]).toEqual([null, null]);
+  });
+});
+
+describe("启用时间和平台单", () => {
+  it("「平台结算，已查账」只有平台单能选", async () => {
+    await 开(true, true); await 写能力开关("finance-proof", true); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关();
+    const 笔 = await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(T0), currency: "CNY", amount: 5 } });
+    const 确认 = () => 以(财务, () => 确认回款(财务, 笔.id, new Date(T0), "platform"));
+    expect(await 确认()).toMatchObject({ ok: false, error: 没凭证要选话 });
+    await prisma.entProjectFinance.create({ data: { projectId: 项目id, platformOrder: true } });
+    expect((await 确认()).ok).toBe(true);
+  });
+  it("只开财务板块没开财务管理不记启用时间；两个都开才记", async () => {
+    await 开(false, false);
+    await 以(管, () => 设粘贴开关("finance_board", true));
+    expect(await 启用时间()).toBeNull();
+    await 以(管, () => 设粘贴开关("finance_mgmt", true)); invalidateSettingsCache();
+    expect(await 启用时间()).not.toBeNull();
   });
 });
 
@@ -144,7 +221,8 @@ describe("跟着项目、客户走", () => {
     await prisma.entShipment.create({ data: { projectId: 项目id, status: "不同意", content: "编造货 2 台", verdict: "不同意", verdictReason: "机密原因", owedAmount: 7777, owedCurrency: "CNY", promisedPayAt: new Date(T0) } });
     const 行 = await 以(生产, () => 岗位发货单们("生产", 生产, org));
     expect(行).toHaveLength(1);
-    expect(行[0]).toMatchObject({ status: "待放行", 项目: "编造订单一", 客户: "编造客户一" });
+    expect(行[0]).toMatchObject({ status: "待放行", 客户: "编造客户一" });
+    expect(JSON.stringify(行)).not.toContain("编造订单一");
     expect(JSON.stringify(行)).not.toMatch(/7777|机密|verdict|owed|promised/);
     expect(await 以(只读, () => 岗位发货单们("生产", 只读, org))).toEqual([]);
   });

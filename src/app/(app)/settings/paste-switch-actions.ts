@@ -6,6 +6,8 @@
  * 所以这里一律写显式的 true / false，不删键：默认开的两项关掉写 false，再打开写 true，都不会被读成误关。
  */
 import { 记启用时间 } from "@/lib/project/finance-board/settings";
+import { prisma } from "@/lib/prisma";
+import { 财务板块库里开着 } from "@/lib/project/finance-board/switch";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -30,7 +32,8 @@ export async function 设粘贴开关(k: 粘贴开关键, on: boolean): Promise<
     // 默认开的两项：库里没设时显示的是开，点「打开」不用写
     if (现 === on) return { ok: true };
     await 写能力开关(项.键, on);
-    if (项.k === "finance_board" && on) await 记启用时间(); // 只记第一次（T-1056）
+    // 财务管理、财务板块两个都开着才算启用，只记第一次（T-1056）
+    if (on && (项.k === "finance_board" || 项.k === "finance_mgmt") && (await 财务板块库里开着(prisma))) await 记启用时间();
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 能力键前缀 + 项.键,
       summary: `${on ? "打开" : "关掉"}${项.名}`,

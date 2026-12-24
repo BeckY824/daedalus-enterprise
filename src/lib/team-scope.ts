@@ -35,7 +35,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { 全进程上下文 } from "@/lib/process-als";
-import { 钱写放行 } from "@/lib/project/finance-board/write-scopes";
+import { 钱写放行, 财务板块表, 财务段中, 核财务板块写段 } from "@/lib/project/finance-board/write-scopes";
 export { 回款汇率写, 凭证写, 财务板块写 } from "@/lib/project/finance-board/write-scopes";
 import { Prisma, type PrismaClient } from "@/generated/prisma";
 import { 读 as 读云端凭据 } from "./desktop/cloud";
@@ -163,6 +163,7 @@ const 合同写这段 = 全进程上下文<true>("合同写");
 export function 合同写<T>(fn: () => Promise<T>): Promise<T> {
   return 合同写这段.run(true, async () => await fn());
 }
+const 段外话 = "这一步只能改财务板块里自己管的那几项";
 const 加精写这段 = 全进程上下文<true>("加精确认写");
 /** 录音加精确认写的三张表：提名、投票、进话术库的那条话术（只读的销售教练勾了「销售教练」确认人后，确认时写这三张） */
 const 加精表 = new Set(["EntRecordingStar", "EntRecordingStarVote", "EntScript"]);
@@ -197,6 +198,7 @@ function 是按人提成比例的写(args: unknown): boolean {
 }
 async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Promise<void> {
   if (系统写这段.getStore() || (model && 只读也能写.has(model))) return;
+  if (!model && 财务段中()) throw new 只读错误(段外话); // 裸 SQL 认不出写哪张表
   if (恢复写这段.getStore() || 核对账放行(model)) return;
   if (model === "Project" && 开票写这段.getStore()) return;
   if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
@@ -298,8 +300,8 @@ export type 限定 = {
   /** 教练名单那部分在已结束项目上的修正（按结束时的负责人认，coach-scope.ts 教练结项修正）：加 = 补进来、减 = 剔出去的项目编号 */
   教练结项?: { 加: readonly string[]; 减: readonly string[] };
 };
-/** 全空：平时会加限定的表换成查不到任何一条，不加限定的（账号、设置、通知）照旧 */
-const 全空条件 = (model: string): Record<string, unknown> | null => (限定条件(model, "__无") ? { OR: [] } : null);
+/** 全空：平时会加限定的表、合同、回款、财务板块那几张换成查不到任何一条；别的（账号、设置、通知）照旧 */
+const 全空条件 = (model: string): Record<string, unknown> | null => (限定条件(model, "__无") || model === "EntProjectContract" || model === "EntProjectPayment" || 财务板块表.has(model) ? { OR: [] } : null);
 const 不限定: 限定 = { 我: null, 互看: false, 别人的: new Set() };
 /** 待分配对本线管理放开（P-转-42）的新线索：只能看和分配，直接改 / 删读得到、改不到时那一句（不说成「不在了」） */
 export const 待分配只能看话 = "改不了：这一条是还在待分配的新线索，你只能看和分配（改、推进、删要先分给负责人），或者已经在别处删了，刷新看看";
@@ -1049,6 +1051,8 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           if (写操作.has(operation) && 企业版()) await 视图拦(`${model}.${operation}`);
           // 企业版管理员（admin，11-01）：看全部、任何写都拒——客户、项目、线索、沟通、待办、卡点、设置、分配、删除、导入都走这里
           if (写操作.has(operation) && 企业版()) await 只读拦(db, model, 原参数);
+          const 财务段 = 写操作.has(operation) && 企业版() ? 财务段中() : undefined;
+          if (财务段) 原参数 = 核财务板块写段(财务段, model, operation, 原参数, { 别的放行: 只读也能写.has(model) || !!系统写这段.getStore() || 钱写放行(model) || (model === "EntProjectContract" && !!合同写这段.getStore()), 拒: () => { throw new 只读错误(段外话); }, 并限定 });
           if (写操作.has(operation)) { const 教练状态 = 教练建这笔.getStore(); if (教练状态) 核教练建事务的写(model, operation, 原参数, 教练状态); }
           if (写操作.has(operation)) 改完推一下();
           // 写库版本前后各加一次（公海分组计数的短时缓存认它作废，enterprise/pool-count-cache.ts）：写着的时候开始读、读到旧数的那份也作废
@@ -1058,7 +1062,8 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           const { 我, 互看, 别人的, 虚线客户, 教练, 教练已入组客户, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 停用建, 创建人客户, 创建人读, 教练名单, 教练结项, 全空 } = await 现在的限定(db);
           if (全空) {
             const a = 限定关联(model, (args ?? {}) as 查询参数, 全空条件);
-            const 条件 = 限定的操作.has(operation) ? 全空条件(model) : null;
+            // 岗位账号过了 按身份写 的更新要改得到自己那一步，不能被全空条件挡成 0 行
+            const 条件 = 限定的操作.has(operation) && !(财务段 && 财务板块表.has(model)) ? 全空条件(model) : null;
             const q0 = query((条件 ? { ...a, where: 并限定(a.where, 条件) } : a) as typeof args);
             return 写操作.has(operation) ? q0.finally(() => 记一次写库(model)) : q0;
           }

@@ -1,0 +1,15 @@
+"use client";
+/** 岗位账号改自己的密码（T-1056）：进不了设置页，在发货待办页上开 */
+import { useState } from "react";
+import { Button } from "antd";
+import PasswordTab from "../settings/PasswordTab";
+
+export default function PostPassword() {
+  const [开, set开] = useState(false);
+  return (
+    <>
+      <Button type="link" size="small" data-testid="post-password-open" aria-expanded={开} onClick={() => set开(!开)}>{开 ? "收起" : "改密码"}</Button>
+      {开 && <PasswordTab 机器={null} />}
+    </>
+  );
+}

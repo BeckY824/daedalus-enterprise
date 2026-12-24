@@ -21,15 +21,14 @@ export function 指定人原文of(v: string | null | undefined): 指定人原文
   return 出;
 }
 
-/** 只留在职的。财务那份存了但一个在职的都不剩 = 当没设（回到写死的两位），不让财务整个没人 */
+/** 只留在职的。存过就算设过：一个在职的都不剩也是空名单（财务的事由系统管理员代办），不回到写死的两位 */
 export function 解指定人(v: string | null | undefined, org: 组织): NonNullable<组织["指定人"]> {
   const 出: NonNullable<组织["指定人"]> = {};
   const 原 = 指定人原文of(v);
   for (const k of 指定人岗位们) {
     const xs = 原[k];
     if (!xs) continue;
-    const 在 = new Set(xs.filter((x) => org.成员.has(x)));
-    if (k !== "财务" || 在.size) 出[k] = 在;
+    出[k] = new Set(xs.filter((x) => org.成员.has(x)));
   }
   return 出;
 }
