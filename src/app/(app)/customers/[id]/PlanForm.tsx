@@ -20,6 +20,7 @@ import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 给人看的错 } from "@/lib/action-error";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
+import QuickDays from "@/components/QuickDays";
 
 /** 服务端拒绝对到哪一格：只认开头几个字；对不上的（没权限、别人改过、已删）写在按钮上方 */
 const 计划字段对照: 字段对照 = [
@@ -33,7 +34,6 @@ const 计划字段对照: 字段对照 = [
  * 两份表单迟早长出不同的字段和校验，而差别只有「是谁的」这一格。
  */
 /** 计划时间下面的快捷（ls.pl.new） */
-const 快捷天 = [["明天", 1], ["3 天后", 3], ["1 周后", 7]] as const;
 
 export default function PlanForm({
   open,
@@ -217,26 +217,11 @@ export default function PlanForm({
           rules={[{ required: true }]}
           // ls.pl.new：三个快捷，点了换到那天 9:00（不指定钟点时只取日子）；当前那个亮着
           extra={
-            <span className="plan-quick" role="group" aria-label="快捷时间">
-              {快捷天.map(([叫法, n]) => {
-                const 是 = 计划时间 ? dayjs(计划时间).startOf("day").diff(dayjs().startOf("day"), "day") === n : false;
-                return (
-                  <button
-                    key={n}
-                    type="button"
-                    className={`plan-quick-b${是 ? " is-on" : ""}`}
-                    aria-pressed={是}
-                    onClick={() => {
-                      form.setFieldsValue({ plannedAt: dayjs().add(n, "day").hour(9).minute(0).second(0) });
-                      拒.清();
-                      守.改了();
-                    }}
-                  >
-                    {叫法}
-                  </button>
-                );
-              })}
-            </span>
+            <QuickDays
+              className="plan-quick"
+              选中={(n) => !!计划时间 && dayjs(计划时间).startOf("day").diff(dayjs().startOf("day"), "day") === n}
+              点={(n) => { form.setFieldsValue({ plannedAt: dayjs().add(n, "day").hour(9).minute(0).second(0) }); 拒.清(); 守.改了(); }}
+            />
           }
         >
           <DatePicker showTime={hasTime} format={hasTime ? "YYYY-MM-DD HH:mm" : "YYYY-MM-DD"} style={{ width: "100%" }} />

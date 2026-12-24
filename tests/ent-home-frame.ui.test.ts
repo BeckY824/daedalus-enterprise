@@ -204,7 +204,7 @@ it("手机宽：框在上、卡在下，框里问候 → 欢迎语 → 示例 �
   await 问过.page.close();
 });
 
-it("首页定稿（12-07）欢迎态：问候语距页面顶 ≤ 可视高 40%；快捷问是带图标的浅灰底胶囊；指标卡是带细描边和柔影的独立白卡；输入框无硬边；键帽雾灰小胶囊；390 不溢出", async () => {
+it("首页定稿（12-07）欢迎态：问候语距页面顶 ≤ 可视高 40%；快捷问是带图标的浅灰底胶囊；指标卡是不描边、冰雾底的独立卡；输入框无硬边；键帽雾灰小胶囊；390 不溢出", async () => {
   for (const w of [1280, 390]) {
     const { page, errors } = await 打开(false, w);
     const 视高 = await page.evaluate(() => window.innerHeight);
@@ -219,11 +219,12 @@ it("首页定稿（12-07）欢迎态：问候语距页面顶 ≤ 可视高 40%�
       expect(样.b).toBe("0px"); expect(样.sh).toBe("none"); expect(样.r).toBeGreaterThanOrEqual(16);
       expect(样.bg).not.toBe("rgb(255, 255, 255)"); expect(样.bg).not.toBe("rgba(0, 0, 0, 0)");
     }
-    // 指标卡（12-08 对稿）：四张各自独立——1px 细描边 + 柔影 + 圆角，卡间有间距
-    const 卡样 = await page.locator(".home-card").evaluateAll((els) => els.map((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return { b: parseFloat(s.borderTopWidth), sh: s.boxShadow, r: parseFloat(s.borderTopLeftRadius), t: r.top, bt: r.bottom }; }));
+    // 指标卡（T-1092 ③ 首页微调）：四张各自独立——不描边、无影、冰雾底（不是白底）+ 圆角，卡间有间距
+    const 卡样 = await page.locator(".home-card").evaluateAll((els) => els.map((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return { b: parseFloat(s.borderTopWidth), sh: s.boxShadow, bg: s.backgroundColor, r: parseFloat(s.borderTopLeftRadius), t: r.top, bt: r.bottom }; }));
     expect(卡样.length).toBe(4);
     for (let i = 0; i < 4; i++) {
-      expect(卡样[i].b).toBe(1); expect(卡样[i].sh).not.toBe("none"); expect(卡样[i].r).toBeGreaterThanOrEqual(12);
+      expect(卡样[i].b).toBe(0); expect(卡样[i].sh).toBe("none"); expect(卡样[i].r).toBeGreaterThanOrEqual(12);
+      expect(卡样[i].bg).not.toBe("rgb(255, 255, 255)"); expect(卡样[i].bg).not.toBe("rgba(0, 0, 0, 0)");
       if (i && w > 700) expect(卡样[i].t - 卡样[i - 1].bt).toBeGreaterThanOrEqual(8); // 手机 2×2 并排，只量宽屏竖排的卡间距
     }
     // 输入框：无硬边、有柔影、大圆角；「+」圆钮；空输入发送钮也是品牌蓝但半透明

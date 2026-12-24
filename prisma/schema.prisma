@@ -263,6 +263,7 @@ model Customer {
   /// 企业版客户背调（迁移 183）：每跑完一次一行，取最新为「上次背调」。见 EntCustomerResearch
   entResearch    EntCustomerResearch[]
 
+  stars CustomerStar[]
   @@index([phone])
   @@index([salesOwnerId])
   @@index([poolPrevOwnerId])
@@ -3378,6 +3379,22 @@ model EntReceiveVersion {
   createdAt   DateTime @default(now())
 
   @@index([userId, effectiveAt])
+}
+
+/// 客户星标（T-0553，迁移 20261224120000-customer-star）：一次点亮一行，只有本人看得到。openMark = 1 亮着、null 已点灭（NULL 不占唯一键，历次都留着供以后分析）。
+/// onAt 空 = 从老收藏搬来的，没有点亮时刻；oldRank = 老收藏里的次序（新收的在前）
+model CustomerStar {
+  id         Int       @id @default(autoincrement())
+  userId     String
+  customerId String
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  openMark   Int?      @default(1)
+  onAt       DateTime?
+  offAt      DateTime?
+  oldRank    Int?
+
+  @@unique([userId, customerId, openMark])
+  @@index([customerId])
 }
 
 /// 每个人自己的界面偏好（T-0289，迁移 20261222120000）：列显示、哪些筛选摆外面，换设备登录也一样。键白名单、上限在 lib/user-pref.ts，不存业务数据。

@@ -52,7 +52,7 @@ afterAll(async () => { await browser?.close(); });
 
 /** 内容区按真实页面算：≥768 左边留 232 侧栏 + 24 页边距；390 没侧栏、16 边距 */
 async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = false): Promise<{ page: Page; errors: string[] }> {
-  const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: 触屏, isMobile: 触屏 }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width, height: width === 1366 ? 1100 : 900 }, hasTouch: 触屏, isMobile: 触屏 }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   const 窄 = width < 768;
   const 壳 = 窄 ? "padding:0 16px" : "margin-left:232px;padding:0 24px";
@@ -129,6 +129,7 @@ it.each([1024, 1280, 1366, 390])("%ipx：50 个长名渠道、成交过亿不横
     // 「去补录 ›」点击区 28 高：中心上下 13.5px 还点得到它（字只有 19 高）
     expect(await 偏点中(补, [[0, -13.5], [0, 13.5]])).toBe(true);
     expect(await page.locator(".chan-dash-empty").count()).toBe(0);
+    await page.locator(".chan-dash-kpi").evaluate((e) => { e.scrollLeft = 0; }); // 390 横滑（T-1105）：上面滚到最后一格去点「去补录」了，回到起点再量（停在框边上的钮，热区伸出框的那半边本来就点不到）
     // 「?」点击区 ≥28：中心往外 13.5px（上下左右）还点得到它
     expect(await 偏点中(page.locator(".chan-dash-q").first(), [[13.5, 0], [-13.5, 0], [0, 13.5], [0, -13.5]])).toBe(true);
     expect(errors).toEqual([]);
@@ -186,12 +187,22 @@ it("漏斗写转化率「→ x%」不写流失率；三层转化率卡留着、�
   } finally { await page.close(); }
 });
 
-it("390：KPI 照旧 2×3（不横滑）；分布 / 三层 / TOP5 / 进公海默认收成卡头一行，卡头都是 48，「展开」点击区 44 点得中；漏斗、低效渠道照开", async () => {
+it("390：KPI 一行左右滑（T-1105）；分布 / 三层 / TOP5 / 进公海默认收成卡头一行，卡头都是 48，「展开」点击区 44 点得中；漏斗、低效渠道照开", async () => {
   const { page, errors } = await 打开(390);
   try {
-    const 列 = await page.locator(".chan-dash-k").evaluateAll((ks) => new Set(ks.map((k) => Math.round(k.getBoundingClientRect().left))).size);
-    expect(列).toBe(2);
-    expect(await page.locator(".chan-dash-kpi").evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    const 量 = await page.locator(".chan-dash-kpi").evaluate((e) => {
+      const 框 = e.getBoundingClientRect(), 卡 = [...e.children].map((k) => k.getBoundingClientRect());
+      return { 行: new Set(卡.map((r) => Math.round(r.top))).size, 可滑: e.scrollWidth - e.clientWidth, 露边: Math.round(框.right - 卡[2].left), 页横滚: document.documentElement.scrollWidth - innerWidth, 宽: 卡.map((r) => Math.round(r.width)), 焦: (e as HTMLElement).tabIndex };
+    });
+    console.log("T-1105 渠道 390", JSON.stringify(量));
+    expect(量.行).toBe(1);
+    expect(量.可滑).toBeGreaterThan(100);
+    expect(量.露边, "第三张露出一条边").toBeGreaterThanOrEqual(8);
+    expect(量.页横滚).toBeLessThanOrEqual(0);
+    expect(量.焦).toBe(0);
+    await page.locator(".chan-dash-kpi").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => page.locator(".chan-dash-kpi").evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
     expect(await page.locator(".chan-dash-fun").isVisible()).toBe(true);
     expect(await page.locator(".chan-dash-warn").isVisible()).toBe(true);
     for (const 名 of ["三层转化率", "线索 TOP5", "进公海"]) {

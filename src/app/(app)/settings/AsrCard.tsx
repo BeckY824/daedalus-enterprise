@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Radio, Switch } from "antd";
+import { Button, Radio, Switch, Tag } from "antd";
+import { HeadBadge, LastLine } from "./SegExtras";
 import { useSettingsNote } from "./InlineNote";
 import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败 } from "./asr-actions";
 import type { 转写设置概况 } from "@/lib/enterprise/coach-rec-asr-settings";
@@ -10,12 +11,6 @@ import { WhyOff } from "@/components/SchemeC";
 
 const 读GB = (字节: number) => (字节 >= 1024 ** 3 ? `${(字节 / 1024 ** 3).toFixed(1)}GB` : `${Math.round(字节 / 1024 ** 2)}MB`);
 
-const 密钥话: Record<转写设置概况["密钥"], string> = {
-  已配置: "已配置（服务器环境）",
-  未配置: "未配置：要在服务器上写好腾讯云密钥再重启",
-  解不开: "解不开：服务器换过 auth-secret，要重新写一次密钥",
-  假通道: "假通道（测试用，不连腾讯云）",
-};
 
 /**
  * 设置 → AI 接入 →「语音转文字」（企业版，11-22 录音点评 PR4）：录音点评把录音交给腾讯云录音文件识别转成文字。
@@ -39,6 +34,7 @@ export default function AsrCard() {
   if (!概况) return null;
   const 齐了 = (概况.密钥 === "已配置" || 概况.密钥 === "假通道") && 概况.ffmpeg.ok;
   const 打不开 = !概况.开 && !齐了;
+  const 段头 = <HeadBadge 段="ai"><Tag color={齐了 ? "success" : "error"}>{齐了 ? "录音就绪" : "录音没就绪"}</Tag></HeadBadge>;
 
   const 包 = async <T extends { ok: true }>(哪个: "开关" | "交法" | "测" | "重试", 做: () => Promise<T | { ok: false; error: string }>, 成: (r: T) => void) => {
     set忙(哪个);
@@ -56,6 +52,7 @@ export default function AsrCard() {
   const 上次 = 概况.上次测试;
   return (
     <div className="mcp-block" data-testid="asr-card" data-set-find="录音点评 语音转文字">
+      {段头}
       {提示条}
       <h4>
         语音转文字（录音点评）
@@ -63,7 +60,7 @@ export default function AsrCard() {
           checked={概况.开}
           loading={忙 === "开关"}
           disabled={!概况.能改 || 打不开}
-          title={打不开 ? "密钥、ffmpeg 都好了才能打开" : undefined}
+          title={打不开 ? "录音转写就绪才能打开" : undefined}
           onChange={(开) => void 包("开关", () => 设录音点评开关(开), (r) => { set概况(r.概况); 就地.success(开 ? "录音点评已打开" : "录音点评已关掉"); })}
           className="asr-switch"
           checkedChildren="开"
@@ -71,17 +68,13 @@ export default function AsrCard() {
           aria-label="录音点评"
         />
       </h4>
+      <LastLine k="coach_rec" 值={概况.开} />
       <p>
         录音点评传上来的录音交给<b>腾讯云录音文件识别</b>转成文字（带说话人），再整理成点评草稿给录的人确认。
         打开后客户页「发起点评」里多一项「传录音文件」。录音只在这台服务器和腾讯云之间传，不进 AI 助手、导出和搜索。
       </p>
+      {!齐了 && <p className="asr-missing" data-testid="asr-key">录音转写没就绪：缺 {[!(概况.密钥 === "已配置" || 概况.密钥 === "假通道") && "语音识别的接入信息", !概况.ffmpeg.ok && "录音处理组件"].filter(Boolean).join("、")}，请联系我们。</p>}
       <dl className="asr-status">
-        <dt className="muted">腾讯云密钥</dt>
-        <dd data-testid="asr-key">{密钥话[概况.密钥]}</dd>
-        <dt className="muted">录音处理（ffmpeg）</dt>
-        <dd>{概况.ffmpeg.话}</dd>
-        <dt className="muted">站点地址</dt>
-        <dd>{概况.配了地址 ? "已配置（大文件可以给腾讯云签名下载地址）" : "没配 ENT_PUBLIC_URL：大文件只能切段提交"}</dd>
         <dt className="muted">录音存储</dt>
         <dd data-testid="asr-storage" className={概况.存储.满了 ? "asr-full" : undefined}>
           录音占 {读GB(概况.存储.用了)}（上限 {读GB(录音目录上限字节)}）{概况.存储.剩 !== null ? `，磁盘还剩 ${读GB(概况.存储.剩)}` : ""}
@@ -91,7 +84,7 @@ export default function AsrCard() {
         <dd data-testid="asr-failed">
           {概况.转写失败} 条
           {概况.转写失败 > 0 && 概况.能改 && (
-            <WhyOff why={!概况.开 ? "录音点评还没打开" : !齐了 && "密钥、ffmpeg 都好了才能重试"}><Button data-set-id="asr.retry"
+            <WhyOff why={!概况.开 ? "录音点评还没打开" : !齐了 && "录音转写就绪才能重试"}><Button data-set-id="asr.retry"
               size="small"
               className="asr-retry"
               loading={忙 === "重试"}
@@ -116,7 +109,7 @@ export default function AsrCard() {
         />
         <span className="mcp-hint">「测试连接」里签名地址那条不通时（腾讯云取不了这台服务器的地址），改成切段提交。</span>
       </div>
-      <WhyOff why={!概况.能改 ? "只有系统管理员能测" : !齐了 && "密钥、ffmpeg 都好了才能测"}><Button data-set-id="asr.test"
+      <WhyOff why={!概况.能改 ? "只有系统管理员能测" : !齐了 && "录音转写就绪才能测"}><Button data-set-id="asr.test"
         onClick={() => void 包("测", () => 测转写连接(), (r) => { set概况(r.概况); 就地.success("测完了，结果在下面"); })}
         loading={忙 === "测"}
         disabled={!概况.能改 || !齐了}

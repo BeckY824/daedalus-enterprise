@@ -15,7 +15,7 @@ import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 有管理范围 } from "@/lib/enterprise/permissions";
+import { 范围身份 } from "@/lib/enterprise/customer-scope-server";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import { 电话筛选失效 } from "@/lib/enterprise/stale-phone-filter";
@@ -23,6 +23,8 @@ import { 规整币种 } from "@/lib/currency";
 import { 金额能排 } from "@/lib/enterprise/amount-sort-gate";
 import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
 import { 客户筛选条件, 客户排序, 金额排序ids, 转入排序ids, 在看子集, 关键词分页, type 客户条件 } from "../query";
+import { 星前分页, 星靠前 } from "@/lib/customer-star-list";
+import { 待跟排序ids } from "@/lib/enterprise/customer-due-list";
 
 export type 相邻一位 = { id: string; page: number };
 export type 相邻 = { 上: 相邻一位 | null; 下: 相邻一位 | null };
@@ -93,9 +95,9 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
     if (!市场角色 && 记 === "board") return null;
   }
   const 范围组织 = 企 && b.projectMode ? await 权限组织() : null;
-  const 管理范围 = !!范围组织 && 有管理范围(me, 范围组织);
+  const { 有可见项, 名下空 } = await 范围身份(me, 范围组织);
   const sp: 客户条件 & { sort?: string; sortCurrency?: string } = { ...raw };
-  sp.scope = 范围组织 && !在看子集(sp) ? 生效客户范围(sp.scope, 管理范围) : undefined;
+  sp.scope = 范围组织 && !在看子集(sp) ? 生效客户范围(sp.scope, 有可见项, 名下空) : undefined;
   const pageSize = 每页条数(raw.pageSize);
   /** 地址上的页码钳到末页（同 page.tsx 的 Math.min(page, ceil(total / pageSize))，0 条回第 1 页） */
   const 钳 = (p: number, total: number) => Math.min(p, Math.max(1, Math.ceil(total / pageSize)));
@@ -108,7 +110,7 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
   if ("转入" in 序) {
     let 全部: Promise<string[]> | null = null;
     return async (p) => {
-      全部 ??= 条件().then((where) => 转入排序ids(where, 序.转入));
+      全部 ??= 条件().then((where) => 转入排序ids(where, 序.转入)).then((ids) => 星靠前(sp, ids));
       const ids = await 全部;
       const page = 钳(p, ids.length);
       return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
@@ -119,7 +121,17 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
     const 向 = sp.sort;
     let 全部: Promise<string[]> | null = null;
     return async (p) => {
-      全部 ??= 条件().then((where) => 客户节点排序ids(me, where, 向));
+      全部 ??= 条件().then((where) => 客户节点排序ids(me, where, 向)).then((ids) => 星靠前(sp, ids));
+      const ids = await 全部;
+      const page = 钳(p, ids.length);
+      return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
+    };
+  }
+  // 「我待跟的」没点列头：到期最久的在前（同 page.tsx；只看星标时列的是全部星标，照默认排），上下位和接力次序跟列表一样
+  if (sp.scope === "due" && sp.star !== "1" && !(sp.sort && (列表认的排序.has(sp.sort) || 转入排序们.has(sp.sort)))) {
+    let 全部: Promise<string[]> | null = null;
+    return async (p) => {
+      全部 ??= 条件().then((where) => 待跟排序ids(me.id, where, sp));
       const ids = await 全部;
       const page = 钳(p, ids.length);
       return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
@@ -128,7 +140,7 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
   if ("金额" in 序) {
     let 全部: Promise<string[]> | null = null;
     return async (p) => {
-      全部 ??= 条件().then((where) => 金额排序ids(where, 序.金额, 规整币种(sp.sortCurrency, b.currency)));
+      全部 ??= 条件().then((where) => 金额排序ids(where, 序.金额, 规整币种(sp.sortCurrency, b.currency))).then((ids) => 星靠前(sp, ids));
       const ids = await 全部;
       const page = 钳(p, ids.length);
       return { ids: ids.slice((page - 1) * pageSize, page * pageSize), 还有下页: ids.length > page * pageSize, page };
@@ -136,6 +148,10 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
   }
   const 慢取 = async (p: number): Promise<一页> => {
     const where = await 条件();
+    if (sp.starTop === "1") {
+      const r = await 星前分页(where, 列表认的排序.has(sp.sort ?? "") ? sp.sort : undefined, "", me, p, pageSize);
+      return { ids: r.ids, 还有下页: r.page * pageSize < r.total, page: r.page };
+    }
     const 取 = (q: number) => prisma.customer.findMany({ where, orderBy: 序, skip: (q - 1) * pageSize, take: pageSize + 1, select: { id: true } });
     let page = p;
     let rows = await 取(page);

@@ -19,6 +19,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { saveUser, saveBusinessSettings } from "@/app/(app)/settings/actions";
 import { getBusiness } from "@/lib/business";
+import { 实段 } from "@/lib/enterprise/settings-groups";
 
 let 系统: string, 条线总管: string, 销管: string, 只读: string, 销售: string;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role }; };
@@ -75,17 +76,21 @@ describe("页面", () => {
     expect(body).toContain("只个人={只个人}");
   });
 
-  it("只个人时目录只留个人资料、登录与密码、快捷键、外观、我能做什么、线索配额（PR10b ③）、线索分配（市场管理才有，11-21）、全公司规则（PR9）、回收站", async () => {
+  it("只个人时目录只留个人资料、登录与密码、外观与快捷键、我能做什么与全公司规则（PR9）、线索分配（销售管理设配额 PR10b ③；市场管理拨暂停 11-21）、回收站", async () => {
     const view = await readFile("src/app/(app)/settings/SettingsView.tsx", "utf8");
     // 授权信息（2.2 审后必改 5b8a1cffd）：目录放行 license，但数据只给系统管理员、只读管理员（SettingsBody 其余身份传 null，栏目不出现）
     expect(view).toContain('.filter((x) => !只个人 || 只个人可见段.includes(x.key) || (销管看日志 && (x.key === "audit" || x.key === "blocks")))');
     // 只个人可见的段清单在设置项注册表里（单 1），这里认那一份
     const reg = await readFile("src/lib/enterprise/settings-registry.ts", "utf8");
-    expect(reg).toContain('只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash", "license", "rates"]');
+    // T-1089 合段：keymap 并进 appearance、rules 并进 perm，只个人照旧看得到这两块内容
+    expect(reg).toContain('只个人可见段: readonly string[] = ["profile", "password", "appearance", "perm", "quota", "assign", "trash", "license", "rates"]');
+    expect(view).toContain('{ key: "appearance", label: "外观与快捷键", children: <><AppearanceTab /><KeymapTab /></> }');
+    expect(view).toContain("{只个人 && <><RulesTab />");
     // 一页连续下拉：没带 ?tab= 或指到目录里没有的栏（如 members），落回第一个可见组（个人资料所在组）
     expect(view).toContain("落点(写明的栏, 段们, 身份 === \"系统管理员\")?.组 ?? 有的组[0]?.key");
-    // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边没有线索配额栏时落到「线索分配」（assign），逻辑在 落点()
-    const grp = await readFile("src/lib/enterprise/settings-groups.ts", "utf8");
-    expect(grp).toContain('tab === "quota" && !在场段.includes("quota") && 在场段.includes("assign")');
+    // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边只有 assign 栏时落到它；有 quota 栏的落自己那栏（T-1089 这段判断挪进了 实段()，直接问行为）
+    expect(实段("quota", ["profile", "assign"])).toBe("assign");
+    expect(实段("quota", ["profile", "quota"])).toBe("quota");
+    expect(实段("quota", ["profile"])).toBeNull();
   });
 });

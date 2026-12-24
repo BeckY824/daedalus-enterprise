@@ -62,13 +62,18 @@
   .home-recent-i > span { max-width: calc(8em - 2 * var(--s1)); }
   .home-recent-i:nth-of-type(n+4) { display: none; }
 }
-/* 右侧 4 张指标卡（12-08 对稿）：各自独立的白卡——细描边 + 柔影，白底正文上也看得出卡；标题次文字色 + 右上 ›；0 值数字次文字色；说明一行，完整口径在右下 ⓘ */
+/* 右侧 4 张指标卡（T-1092，首页微调⑥）：不描边、冰雾底；悬停白底 + 柔影轻抬。数字等宽大号（.home-card-v）；标题次文字色 + 右上 ›；0 值数字次文字色；说明一行，完整口径在右下 ⓘ */
 .home-kpi-top { position: relative; }
-:root:root:root .home-cards > .home-kpi-card.wmod { border: 1px solid var(--line-soft); box-shadow: var(--sc-bar-shadow); background: var(--shell-card-bg); border-radius: var(--r-pop); }
-:root:root:root .home-cards > .home-kpi-card.wmod:is(:hover, :active) { border-color: var(--line-soft); box-shadow: var(--sc-bar-shadow); background: var(--row-hover); }
+:root:root:root .home-cards > .home-kpi-card.wmod { border: 0; box-shadow: none; background: var(--sc-mist); border-radius: var(--r-pop); }
+:root:root:root .home-cards > .home-kpi-card.wmod:is(:hover, :active) { box-shadow: var(--sc-bar-shadow); background: var(--shell-card-bg); }
 :root:root:root .home-kpi-card.is-zero .home-card-v { color: var(--text-muted); }
 :root:root .home-kpi-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: var(--s5); }
 :root:root .home-kpi-info { position: absolute; right: var(--s3); bottom: var(--s3); display: inline-flex; }
+
+/* 首页待复核收起（T-1092）：条数一行 + 前两条 + 展开钮 */
+.home-verify-hd { margin-bottom: var(--s2); font-size: var(--fs-note); color: var(--text-muted); }
+:root:root .home-verify-more.ant-btn { display: flex; margin: 0 0 var(--s3) auto; }
+@media (max-width: 767px) { :root:root .home-verify-more.ant-btn { min-height: var(--hit-touch); } }
 
 /* ---------- 首页定稿 三、对话展开态（12-07）：标题栏 / 气泡 / 键值块 / 执行过程胶囊 / 涉及客户胶囊 / 轻操作行 ---------- */
 /* 标题栏与正文之间不画实线（滚过顶也不画），靠留白 */

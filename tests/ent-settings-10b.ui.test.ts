@@ -1,6 +1,6 @@
 /**
  * PR10b 设置页三处毛病（先复现再修）：
- *   ③ 线索配额：销售管理按「后台设置谁能改」能给下属设配额，可入口只在系统管理员的「组织架构」里——补一栏「线索配额」，搜「配额」能搜到
+ *   ③ 线索配额：销售管理按「后台设置谁能改」能给下属设配额，可入口只在系统管理员的「组织架构」里——补一栏（T-1089 起段名叫「线索分配」），搜「配额」能搜到
  *   ⑤ 旧「超时回收」卡关开关：原来一点就关；按 P-界面-40「组织规则开关」先弹后果框，不确认不生效
  * ④（只读恒为 false）是服务端判断，见 tests/ent-settings-by-identity.test.ts
  */
@@ -51,11 +51,11 @@ const 基本props = (extra: Record<string, unknown> = {}) => ({
 });
 const 配额行 = [{ userId: "u2", name: "李想", line: "内贸", 已分: 3, 配额: 30, 设的配额: 30, 加额: 0, 持有: 2, 参与: true, 参与状态: "允许", 能设配额: true, 能改参与: false, 参与可选: [] }];
 
-it("③ 销售管理（只个人）手下有能设配额的人：有「线索配额」一栏，搜「配额」搜得到，进去能改", async () => {
+it("③ 销售管理（只个人）手下有能设配额的人：有「线索分配」一栏，搜「配额」搜得到，进去能改", async () => {
   const { page, errors } = await 开页(browser, 页包, 基本props({ 线索配额: { 行: 配额行, 不限额: false } }));
   try {
     await page.getByRole("searchbox", { name: "搜索设置" }).fill("配额");
-    await page.getByRole("tab", { name: /线索配额/ }).click();
+    await page.getByRole("tab", { name: /线索分配/ }).click();
     await page.getByTestId("org-lead-assign").waitFor();
     expect(await page.getByText("李想").count()).toBeGreaterThan(0);
     expect(errors).toEqual([]);
@@ -64,6 +64,6 @@ it("③ 销售管理（只个人）手下有能设配额的人：有「线索配
   const b = await 开页(browser, 页包, 基本props());
   try {
     await b.page.getByRole("tab", { name: /个人资料/ }).waitFor();
-    expect(await b.page.getByRole("tab", { name: /线索配额/ }).count()).toBe(0);
+    expect(await b.page.getByRole("tab", { name: /线索分配/ }).count()).toBe(0);
   } finally { await b.page.close(); }
 });

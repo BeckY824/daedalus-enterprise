@@ -95,7 +95,8 @@ import { 旧分配方式转五值 } from "@/lib/enterprise/dict-kinds";
 import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assign-way";
 import { 人工改分配方式的锁, 带锁 } from "@/lib/enterprise/assign-lock";
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
-import { 客户电话撞号 } from "@/lib/enterprise/customer-phone-db";
+import { 客户电话撞号, 档案号撞着, 撞着话, 档案号动了 } from "@/lib/enterprise/customer-phone-db";
+import { 备写档案, 查占写档案, 改外贸档案, 撞号话, type 档改 } from "@/lib/customer-extra-save";
 import { 撞的都点过否, 点过不是的客户, 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 公海话按角色 } from "@/lib/enterprise/pool-say";
 import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
@@ -111,7 +112,6 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
 import { 外贸键, 外贸字段名, 外贸至少一种, 规整外贸格, 规整外贸档案, 规整阿里ID, 认国家, type 外贸档案 } from "@/lib/customer-extra";
-import { 写外贸档案 } from "@/lib/customer-extra-db";
 import { 挡字段, 客户列字段, type 字段名 } from "@/lib/enterprise/field-perm";
 import { 认企业级别, 规整地址, 规整详细地址, 简称上限, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 认业务线, 业务线不认得, 客户业务线必填 } from "@/lib/enterprise/assign-line";
@@ -693,12 +693,16 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     企业版客户级别只剩 S / A / B / C（定稿 P5 第 23 条）：还是存 CustomerExtra.level，但不走外贸那套 A–D 的校验，
     先在这里按企业版的四档认好，再并回档案
   */
-  const 企级别 = 企业版() && 交的档案原 && 交的档案原.level !== undefined ? 认企业级别(交的档案原.level) : undefined;
-  if (企业版() && 交的档案原 && 交的档案原.level !== undefined && 企级别 === undefined) return { ok: false, error: "客户级别只能是 S / A / B / C" };
-  const 交的档案 = 企业版() && 交的档案原 && 交的档案原.level !== undefined ? { ...交的档案原, level: undefined } : 交的档案原;
+  const 企 = 企业版(), 企级别 = 企 && 交的档案原 && 交的档案原.level !== undefined ? 认企业级别(交的档案原.level) : undefined;
+  if (企 && 交的档案原 && 交的档案原.level !== undefined && 企级别 === undefined) return { ok: false, error: "客户级别只能是 S / A / B / C" };
+  const 交的档案 = 企 && 交的档案原 && 交的档案原.level !== undefined ? { ...交的档案原, level: undefined } : 交的档案原;
   const 档案原 = 规整外贸档案(交的档案 ? { ...交的档案, ...(交的档案.country !== undefined ? { country: 认国家(交的档案.country) } : {}) } : null);
   if (!档案原.ok) return { ok: false, error: 档案原.error };
   const 档案 = 企级别 !== undefined ? { ...档案原, data: { ...档案原.data, level: 企级别 } } : 档案原;
+  // T-1064：编辑时改了微信 / WhatsApp / 邮箱的查占用，有没有电话都查。这一遍先挡住不写半截；写的事务里拿了写锁再查一次
+  const 档原 = 改前 && 企 ? await prisma.customerExtra.findUnique({ where: { customerId: 改前.id } }) : null;
+  const 占 = 改前 && 企 ? await 档案号撞着(prisma, 改前.id, 档原, 档案.data, me.id, await 读的我(defaultClient)) : null;
+  if (占) return { ok: false, error: await 撞着话(占, me.id) };
 
   const 企资料结果 = 企业版() && input.企业资料 ? await 规整企业资料(input.企业资料, 改前) : null;
   if (企资料结果 && !企资料结果.ok) return { ok: false, error: 企资料结果.error };
@@ -883,6 +887,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     // 指定给销售算市场转客户：事务里核接手人的持有上限（同建档向导）
     const 分配规则 = 新分配?.转客户 ? await 生效组织规则() : null;
     const 企验号 = 企电话?.ok && 企电话.值 ? 企电话 : null;
+    const 写新档 = await 备写档案(档案.data, me.id);
     const 建了 = await 查完再写(async (tx) => {
       // 事务里的同号比对也认「确认卡点过不是」（E-850）：上面按号放行了，这里不能又拦回（拦回会再出一张已选过的卡，点「不是」只得「已确认过了」，永远建不成）
       // 撞的人 = 全公司查号 ∪ 客户电话格带同号的（全公司查号不比电话格）：并集里每位都点过（或已批准二次新建）才放行同号条件，否则照旧拦第一个
@@ -912,7 +917,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       const created = await tx.customer.create({ data: await 带客户编号(tx, data) }); // 客户编号（11-17 PR-1）：同一个事务里取号，建不成号跟着回滚
       if (记自持) await 补客户分配(tx, created.id, 客户分配序号.个人自持);
       // 企业版选了邮箱 / 微信类型的号不再写进客户档案（E-260：客户本身没有号码，记到主联系人）
-      await 写外贸档案(tx, created.id, 档案.data, false);
+      await 写新档(tx, created.id, false); // T-1064：带的微信 / WhatsApp / 邮箱被别家占着整笔回滚
       if (认得(接着)) await 接着(tx, created.id);
       /*
         企业版交来的号（选了类型的企业号码，或没选类型填的电话格）记到主联系人（E-260）：建档向导 / 只建客户的 接着 已经建好主联系人，
@@ -936,7 +941,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       // 指定给销售超了持有上限：整笔回滚，回那句话（只有选了项目分配方式才会在这里核）
       if (新分配 && e instanceof 整批超上限) return { 超: e.话 } as const;
       throw e;
-    });
+    }).catch(async (e) => ({ 档撞: await 撞号话(e, me.id) }));
+    if ("档撞" in 建了) return { ok: false, error: 建了.档撞 };
     if ("超" in 建了) return { ok: false, error: 建了.超 };
     if ("同名撞" in 建了 && 建了.同名撞) {
       const 后撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口);
@@ -1011,30 +1017,33 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 换负责人的记录、名下的活跟着走，和改负责人写在同一个事务里（11-18 复盘第 5 类：原来改完另开事务带活，中间断了就有负责人换了、记录没写的）。
   // 市场转客户要的组织在事务外读（事务里读组织会等到超时）
   const 换人org = 换人 && !交接给 && 企业版() ? await 权限组织() : null;
-  const 写主表 = async (where: Prisma.CustomerWhereInput & { id: string }, 改原: Record<string, unknown>, 旧负责人: string | null) => {
+  const 写档 = 企 && 档案号动了(档原, 档案.data) ? await 备写档案(档案.data, me.id) : null; // 动了号的：档案和主表同一笔事务，撞了整笔回滚
+  type 写结果 = { count: number; 带?: Awaited<ReturnType<typeof 带走并记下在事务里>>; 档?: 档改; 错?: string };
+  const 写主表 = async (where: Prisma.CustomerWhereInput & { id: string }, 改原: Record<string, unknown>, 旧负责人: string | null): Promise<写结果> => {
     const 改 = 带锁(改前?.assignWay, 改原); // 1213A-B3：页面上改了分配方式 = 人工锁定，同一条语句写
     const 换负责人 = 旧负责人 !== null && "salesOwnerId" in 改 && 改.salesOwnerId !== 旧负责人;
     const 查同名 = !!核名?.名动了 && "name" in 改;
-    if (!换负责人 && !查同名) return { count: (await prisma.customer.updateMany({ where, data: 改 })).count, 带: undefined };
+    if (!换负责人 && !查同名 && !写档) return { count: (await prisma.customer.updateMany({ where, data: 改 })).count, 带: undefined };
     return 查完再写(async (tx) => {
       // 改名和别人同时建 / 改成同名（T-0724）：事务里再查一次，先提交的那位算数
-      if (查同名 && (await 改名撞同名(tx, where.id, 改前?.name, String(改.name)))) return { count: 0, 带: undefined, 同名: true };
+      if (查同名 && (await 改名撞同名(tx, where.id, 改前?.name, String(改.name)))) return { count: 0, 带: undefined, 错: 改名同名话 };
       const r = await tx.customer.updateMany({ where, data: 改 });
       if (r.count !== 1) return { count: r.count, 带: undefined };
+      const 档 = await 写档?.(tx, where.id);
       const 带 = 换负责人 && 旧负责人 !== null ? await 带走并记下在事务里(tx, [{ customerId: where.id, 旧: 旧负责人 }], String(改.salesOwnerId), me.id, "assign", 换人org) : undefined;
-      return { count: r.count, 带 };
-    }, { timeout: 30_000 });
+      return { count: r.count, 带, 档 };
+    }, { timeout: 30_000 }).catch(async (e) => ({ count: 0, 带: undefined, 错: await 撞号话(e, me.id) }));
   };
   /** 事务提交了才发：随客户带走了同事的项目，告诉那位同事（P-转-19，同批量转让） */
   const 带走后通知 = async (带: { 同事待分配: Parameters<typeof 同事待分配随客户通知>[2] } | undefined) => {
     if (带?.同事待分配.length) await 同事待分配随客户通知(me.id, data.salesOwnerId, 带.同事待分配);
   };
   const first = await 写主表({ id: input.id, updatedAt: expected }, { ...data, updatedAt: bump(expected) }, 改前?.salesOwnerId ?? null);
-  if ("同名" in first) return { ok: false, error: 改名同名话 };
+  if (first.错) return { ok: false, error: first.错 };
   if (first.count === 1) {
     const 改前行 = 改前 as unknown as Record<string, unknown>;
     await 记一笔(diffKeys(改前行, data as Record<string, unknown>), 改前行);
-    await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer);
+    const 档错 = await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer, first.档);
     const 带 = first.带;
     await 带走后通知(带);
     if (改前 && 改前.salesOwnerId !== data.salesOwnerId && !first.带?.数?.没转成) {
@@ -1049,7 +1058,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     }
     revalidateCustomer(input.id);
     await 客户存了推项目(me, input.id);
-    return { ok: true, id: input.id, 带走, ...(await 发起交接()) };
+    const 交接 = await 发起交接();
+    return 档错 ? { ok: false, error: `${b.customer}其他改动已保存；${档错}` } : { ok: true, id: input.id, 带走, ...交接 };
   }
 
   /**
@@ -1111,7 +1121,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
 
     // 我什么都没改，写下去也是原样，直接当成功（外贸档案在旁表，不过这道闸，照改）
     if (!mine.length) {
-      await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer);
+      const 档错 = await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer);
+      if (档错) return { ok: false, error: 档错 };
       await 客户存了推项目(me, input.id);
       return { ok: true, id: input.id, ...(await 发起交接()) };
     }
@@ -1128,10 +1139,10 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (input.channelOwnerId !== undefined) patch.channelOwnerId = data.channelOwnerId;
 
     const merged = await 写主表({ id: input.id, updatedAt: current.updatedAt }, { ...patch, updatedAt: bump(current.updatedAt) }, mine.includes("salesOwnerId") ? current.salesOwnerId : null);
-    if ("同名" in merged) return { ok: false, error: 改名同名话 };
+    if (merged.错) return { ok: false, error: merged.错 };
     if (merged.count === 1) {
       await 记一笔(mine, currentRow, true);
-      await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer);
+      const 档错 = await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer, merged.档);
       const 带 = merged.带;
       await 带走后通知(带);
       if (mine.includes("salesOwnerId") && current.salesOwnerId !== data.salesOwnerId && !merged.带?.数?.没转成) {
@@ -1145,7 +1156,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       }
       revalidateCustomer(input.id);
       await 客户存了推项目(me, input.id);
-      return { ok: true, id: input.id, 带走, ...(await 发起交接()) };
+      const 交接 = await 发起交接();
+      return 档错 ? { ok: false, error: `${b.customer}其他改动已保存；${档错}` } : { ok: true, id: input.id, 带走, ...交接 };
     }
   }
 
@@ -1153,28 +1165,6 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     ok: false,
     error: `这条${b.customer}正在被频繁修改，本次保存已取消，请刷新后重试`,
   };
-}
-
-/**
- * 编辑客户时外贸档案那几格：和库里现值比，只写变了的、留一条痕。
- * 在旁表里，不进客户那道版本号闸门——五格各自独立，两个人同时改不同的格互不影响；改同一格后写的为准
- */
-async function 改外贸档案(me: { id: string; name: string }, id: string, 名: string, 改: Partial<外贸档案>, 叫: string) {
-  if (!Object.keys(改).length) return;
-  /*
-    看全部（二审）：这一步在客户主表存完之后——业务员同一次把负责人改成了同事，这时他已经看不到这位客户，
-    限定层下读档案拿到空、再按空补齐写回去，其余几格就被清掉了；推 updatedAt 也会因为看不到而报错。
-    能走到这里说明保存前他看得到这位、这次改动是他做的
-  */
-  const 原 = await 看全部(() => prisma.customerExtra.findUnique({ where: { customerId: id } }));
-  const 变了 = (Object.keys(改) as (keyof 外贸档案)[]).filter((k) => (原?.[k] ?? null) !== (改[k] ?? null));
-  if (!变了.length) return;
-  await 看全部(() => 写外贸档案(prisma, id, Object.fromEntries(变了.map((k) => [k, 改[k] ?? null]))));
-  await recordAudit({
-    user: me, action: "update", entity: "Customer", entityId: id,
-    summary: `修改${叫}「${名}」：${变了.map((k) => 外贸字段名[k]).join("、")}`,
-    detail: 变了.map((k) => ({ 字段: 外贸字段名[k], 原值: 原?.[k] ?? "（空）", 新值: 改[k] ?? "（空）" })),
-  });
 }
 
 function revalidateCustomer(id?: string) {
@@ -2430,7 +2420,8 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (!人) return { ok: false, error: `这条${b.customer}已被删除` };
     const 原 = 人.extra?.[k] ?? null;
     if (原 === r.v) return { ok: true, 值: 原 };
-    await 写外贸档案(prisma, id, { [k]: r.v });
+    const 写 = await 查占写档案(id, { [k]: r.v }, me.id);
+    if (写.错) return { ok: false, error: 写.错 };
     await recordAudit({
       user: me, action: "update", entity: "Customer", entityId: id,
       summary: `修改${b.customer}${客户引(人)}：${外贸字段名[k]}`,

@@ -17,6 +17,7 @@ export type 偏好类 = "cols" | "shown" | "chips";
 
 const 白名单 = new Map<string, 偏好类>([
   ...列页.map((p): [string, 偏好类] => [`cols:${p}`, "cols"]),
+  ["cols:density", "cols"], // 列表行高两档（T-1094），不是哪一页的列：全站一个选择
   ...外露页.map((p): [string, 偏好类] => [`shown:${p}`, "shown"]),
   ...常用筛选页.map((p): [string, 偏好类] => [`chips:${p}`, "chips"]),
 ]);

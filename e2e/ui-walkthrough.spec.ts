@@ -185,7 +185,7 @@ test("超长文本不能把列表撑出横向滚动条", async ({ page }) => {
   const 弹窗 = page.getByRole("dialog");
   await 弹窗.getByLabel("客户姓名").fill("超长" + "名".repeat(48));
   await 弹窗.getByLabel("联系电话").fill(`1360${戳}`.slice(0, 11).padEnd(11, "8"));
-  await 弹窗.getByLabel("公司").fill("很长的公司名称".repeat(8));
+  await 弹窗.getByLabel("公司", { exact: true }).fill("很长的公司名称".repeat(8));
   await 弹窗.getByLabel("行业").fill("很长的行业名称".repeat(8));
   await 弹窗.getByLabel("备注").fill("第一行\n第二行\n" + "很长的备注".repeat(40));
   if (企业版) await 负责人锁给自己(弹窗);

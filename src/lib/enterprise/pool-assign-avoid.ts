@@ -12,6 +12,8 @@ import { 回避分配话们 } from "./pool-say";
 import type { SessionUser } from "@/lib/auth";
 import { 忘掉企业版范围 } from "./visibility";
 
+export { 领回避话们, 领回避回执 } from "./pool-say";
+
 /** 这批线索公海项目里要挡的：id → 原因。和 原负责人挡着 同一判法（poolPrevOwnerId 是我、进公海没满 90 天，或客户是我放掉的还在冷却），整批查 */
 export async function 回避的公海项目(me: SessionUser, ids: string[]): Promise<Map<string, string>> {
   if (!原负责人回避() || !ids.length || (await 回避豁免(me))) return new Map();

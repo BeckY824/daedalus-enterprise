@@ -14,6 +14,7 @@ import { 角色名 } from "@/lib/sync/dept-policy";
 import { 能加进教练名单, 有销售角色们, 名单展开后人数 } from "@/lib/enterprise/coach-scope";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
 import type { OrgCtx } from "./org-shared";
+import { LastLine } from "../SegExtras";
 
 /**
  * 功能开关：市场判定、扫库检测、重复咨询沉睡分配、待认领提醒这几个单键开关（含首页粘贴聊天 4 项、飞书消息直写）（原只在「开关总览」里有入口，
@@ -58,7 +59,9 @@ const 项们: readonly 项[] = [
   { 键: "receive_calendar", 锚: "org.switch.receive_calendar", 渲: (p) => <Switch data-set-id="org.switch.receive_calendar" {...p} />, testid: "feat-switch-receive-calendar", 动作: (v) => 设粘贴开关("receive_calendar", v) },
 ];
 
-export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
+export type 功能开关键 = 开关键;
+/** 裸 = 只出开关行、不带卡片标题（线索分配 5 步里用） */
+export default function FeatureSwitchesCard({ ctx, 只: 只摆, 裸 }: { ctx: OrgCtx; 只?: readonly 开关键[]; 裸?: boolean }) {
   const { value, 能改, 忙, 占, 刷新, 问后果, 就地, 只看 } = ctx;
   const 值 = value.功能开关 as Partial<Record<开关键, boolean>> | null | undefined;
   // 刚拨的先按拨的显示；「基于」是拨时页面上的值，页面数据一变就听页面的（同 OrgRules）
@@ -100,11 +103,9 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
       占(键, false);
     }
   };
-  return (
-    <Card title="功能开关" extra={只看} data-testid="org-feature-switches">
-      <p className="muted">下面几个功能各有一个开关，单独拨，不属于上面的「组织规则」。打开前会先说清后果。</p>
+  const 行们 = (
       <div className="org-rules">
-        {项们.map((p) => {
+        {项们.filter((p) => !只摆 || 只摆.includes(p.键)).map((p) => {
           const s = 开关of[p.键];
           // 子开关：父关着只拦「打开」，开着的照样能关
           // 父开关：lead_assign 看组织规则「线索分配」；粘贴直写（自动填入 / 自动推进的父）看它实际生效的值（含刚拨的）
@@ -119,6 +120,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
                 onChange: (v) => void 拨(p, v), "data-testid": p.testid })}
               <b className="org-rule-name">{s.名}</b>
               <p className="muted org-rule-say">{s.what}</p>
+              <LastLine k={p.键} 值={开着(p.键)} />
               {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}，现在打不开</p>}
               {p.键 === "create_roles" && <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />}
               {p.键 === "coach_scope" && <CoachScopeList ctx={ctx} 开着={开着(p.键)} />}
@@ -128,6 +130,12 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
           );
         })}
       </div>
+  );
+  if (裸) return 行们;
+  return (
+    <Card title="功能开关" extra={只看} data-testid="org-feature-switches">
+      <p className="muted">每个功能单独拨，打开前会先说清后果。</p>
+      {行们}
     </Card>
   );
 }

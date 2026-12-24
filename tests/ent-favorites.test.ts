@@ -25,7 +25,7 @@ import { setSetting, getSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
 import { 切换收藏, 切换项目收藏 } from "@/app/(app)/favorites";
-import { 读收藏, 收藏键, 读项目收藏, 项目收藏键, 项目收藏了吗 } from "@/lib/favorites";
+import { 收藏了吗, 读项目收藏, 项目收藏键, 项目收藏了吗 } from "@/lib/favorites";
 import { 放回公海 } from "@/lib/project/db";
 
 const 签会话 = (sub: string) =>
@@ -73,12 +73,12 @@ afterAll(async () => {
 });
 
 describe("客户收藏", () => {
-  it("普通账号：能收、左栏读得到；再点拿掉", async () => {
+  it("普通账号：能点亮；再点拿掉", async () => {
     await 登录成(人.甲);
     expect(await 切换收藏(甲的客户)).toEqual({ ok: true, 收藏了: true });
-    expect((await 读收藏(人.甲)).map((c) => c.name)).toEqual(["甲的客户"]);
+    expect(await 收藏了吗(人.甲, 甲的客户)).toBe(true);
     expect(await 切换收藏(甲的客户)).toEqual({ ok: true, 收藏了: false });
-    expect(await 读收藏(人.甲)).toEqual([]);
+    expect(await 收藏了吗(人.甲, 甲的客户)).toBe(false);
   });
 
   it("切换视图：回一句话、不抛错，被看的人的收藏不动", async () => {
@@ -89,14 +89,14 @@ describe("客户收藏", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toContain("切换视图");
     await 退出视图();
-    expect((await getSetting<string[]>(收藏键(人.甲))) ?? []).toEqual([]);
-    expect((await getSetting<string[]>(收藏键(人.总管))) ?? []).toEqual([]);
+    expect(await prisma.customerStar.count({ where: { userId: 人.甲 } })).toBe(0);
+    expect(await prisma.customerStar.count({ where: { userId: 人.总管 } })).toBe(0);
   });
 
   it("只读管理员：收藏是自己的偏好，照收", async () => {
     await 登录成(人.只读管);
     expect(await 切换收藏(甲的客户)).toEqual({ ok: true, 收藏了: true });
-    expect((await 读收藏(人.只读管)).map((c) => c.name)).toEqual(["甲的客户"]);
+    expect(await 收藏了吗(人.只读管, 甲的客户)).toBe(true);
   });
 });
 

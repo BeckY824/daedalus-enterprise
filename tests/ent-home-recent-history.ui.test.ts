@@ -225,3 +225,34 @@ it("1440：对话列表整栏摆着，不出现手机入口；深色下「最近
     expect(errors).toEqual([]);
   } finally { await close(); }
 });
+
+// T-1092 ⑥：欢迎态「/」命令表不压提示行和额度行；「+」在有快捷提问、开着命令表、待办很多时都点得动
+for (const 宽 of [1440, 1366, 390]) {
+  it(`T-1092「/」菜单不压提示行，「+」点得动（${宽}）`, async () => {
+    for (const 待办行 of [0, 6]) {
+      const { page, errors, close } = await 开({ 宽, 待办行 });
+      try {
+        const 加号 = page.locator("button[aria-label='更多入口']");
+        const 点加号 = async (时: string) => {
+          await 加号.scrollIntoViewIfNeeded();
+          expect(await 加号.evaluate((el) => { const r = el.getBoundingClientRect(); const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return h === el || el.contains(h) ? "" : (h?.outerHTML.slice(0, 120) ?? "空"); }), 时).toBe("");
+          await 加号.click();
+          await page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item").first().waitFor();
+          await 加号.click();
+          await page.locator(".ant-dropdown:not(.ant-dropdown-hidden)").waitFor({ state: "hidden" });
+        };
+        await 点加号("刚进来");
+        await page.locator(".cli-composer textarea").fill("/");
+        await page.locator(".cli-cmds").waitFor();
+        const 压 = await page.evaluate(() => {
+          const m = document.querySelector(".cli-cmds")!.getBoundingClientRect();
+          return [...document.querySelectorAll(".cli-composer :is(.cli-hints, .cli-input)")].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top < m.bottom - 1 && r.bottom > m.top + 1; }).map((e) => e.className);
+        });
+        expect(压).toEqual([]);
+        await 点加号("开着命令表");
+        await 不横滚(page);
+        expect(errors).toEqual([]);
+      } finally { await close(); }
+    }
+  });
+}

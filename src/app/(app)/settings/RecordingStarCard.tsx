@@ -14,12 +14,15 @@ import { 没改话 } from "@/lib/disabled-why";
 
 const 角色们 = ["销售管理", "总管理", "销售教练", "系统管理员"];
 
+/** 读回来的形状不对（没读到 / 报错对象）按没读到：这张卡不出，不把整栏带崩（开关也在这一栏） */
+const 好 = (x: unknown): { 角色: string[] } | null => Array.isArray((x as { 角色?: unknown } | null)?.角色) ? (x as { 角色: string[] }) : null;
+
 export default function RecordingStarCard() {
   const [现, set现] = useState<{ 角色: string[] } | null>(null);
   const [角色, set角色] = useState<string[] | null>(null);
   useEffect(() => {
     let 在 = true;
-    void 读加精设置().then((x) => { if (在) set现(x); }, () => {});
+    void 读加精设置().then((x) => { if (在) set现(好(x)); }, () => {});
     return () => { 在 = false; };
   }, []);
   if (!现) return null;

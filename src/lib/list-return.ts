@@ -116,6 +116,16 @@ function 写(键: string, v: string) {
   }
 }
 
+/* 进设置前最后停的那一页（设置页顶部返回用，T-1100）；设置页自己不记 */
+const 设置前键 = "crm:list-return-before:v1";
+export function 记进设置前(href: string) {
+  if (站内(href) && !/^\/settings([/?#]|$)/.test(href)) 写(设置前键, href);
+}
+export const 进设置前 = (): string => {
+  const v = 读(设置前键);
+  return v && 站内(v) ? v : "";
+};
+
 /** 退出时清掉列表记的东西（这个标签页里所有人的：地址、滚动、勾选、横滚、筛选），内存兜底一起清；local-pref 那边的缓存另清（清会话偏好） */
 export function 清列表记忆() {
   for (const k of Object.keys(内存)) delete 内存[k];

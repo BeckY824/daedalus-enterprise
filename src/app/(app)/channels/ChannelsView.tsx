@@ -19,6 +19,8 @@ import { 合计文字 } from "@/lib/currency";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { dayjs, fmtDate, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
 import { saveChannel, toggleChannel, deleteChannel } from "./actions";
+import type { 取漏斗名单 } from "./FunnelList";
+import type { 渠道行 } from "./channel-row";
 import { useBusiness } from "@/lib/business-client";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
@@ -37,52 +39,15 @@ import { 筛渠道, 看板时段, 自定义, 档自地址, type 档, type 看板
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import FilterSelect from "@/components/FilterSelect";
+import { useNarrow } from "@/lib/roster";
+import { FilterEmpty } from "@/components/EmptyBlock";
 
-export type 渠道行 = {
-  id: string;
-  /** 渠道全称（库里唯一） */
-  name: string;
-  /** 表单里不问了，编辑时原样交回（打码号由服务端认回） */
-  phone: string | null;
-  remark: string | null;
-  active: boolean;
-  /** 渠道属性；老渠道可能没有 */
-  attr: string | null;
-  /** 渠道名称（企业版两层后 = 主渠道名）；老渠道可能没有 */
-  platform: string | null;
-  /** 挂在哪个主渠道下（企业版渠道两层，11-08）；11-17 前建、没挂上的老渠道是 null */
-  mainId?: string | null;
-  /** 运营策略（字典 channelStrategy 多选） */
-  strategies?: string[];
-  endDate: string | null;
-  createdAt: string;
-  /** 编辑框的版本号（排查 D3） */
-  updatedAt: string;
-  createdByName: string | null;
-  channelOwnerId: string;
-  channelOwnerName: string;
-  统计?: 渠道统计;
-  /**
-   * 看板其余几档的统计（2D：列表统计跟看板时间段）：本月 / 本季，地址栏带了自定义再加那一段；「全部」就是 统计。
-   * 只有企业版（有看板）才带；切到哪一档列表、抽屉就用哪一份，自定义那一段还在路上时是空的（显示「—」）
-   */
-  期统计?: Partial<Record<档, 渠道统计>>;
-  /** 名下客户数（来源或归属落在这个渠道），删除项变不变灰看它；口径同 deleteChannel */
-  客户数?: number;
-  /** 录过几笔投入，同上 */
-  投入数?: number;
-  /** 项目来源是这个渠道的项目数，同上（11-03 A1-1） */
-  项目数?: number;
-  /**
-   * 挂着的主渠道停用了（P-渠道-13，界面上算出来、不进库）。主渠道停用，下面的子渠道在来源选择里一起选不到，
-   * 列表、筛选、详情也一起算「已停用」——原来只看子渠道自己的开关，同一个渠道列表写启用、「主渠道」里写已停用（11-17 客户报）
-   */
-  主停用?: boolean;
-  /** 挂在「历史渠道」主渠道下（E-1186）：不进按渠道分组的统计，列表里标「历史专用」、统计列「—」、看板不摆 */
-  历史专用?: boolean;
-};
+export type { 渠道行 };
 type Row = 渠道行;
 
+/** 768–1199 默认不摆的次要列（子渠道表、主渠道表的键）：收进「列」里要看再勾（T-1096） */
+const 次要列收查询 = "(min-width: 768px) and (max-width: 1199px)";
+const 次要列 = new Set(["attr", "属性", "市场合格率", "当前投入", "产出比"]);
 const 空转化: 转化 = { 分子: 0, 分母: 0, 比例: null };
 const 空统计: 渠道统计 = { 关联线索: 0, 有效线索: 0, 已判定: 0, 关联商机: 0, 关联订单: 0, 关联项目: 0, 累计成交: [], 当前投入: [], 产出比: null, 产出比说明: "还没录投入", 累计运营天数: 0, 线索转商机: 空转化, 商机转订单: 空转化 };
 type 有统计 = { 统计?: 渠道统计 };
@@ -170,8 +135,10 @@ export default function ChannelsView({
   公海 = null,
   主渠道们 = [],
   策略选项 = [],
-  两层: 开两层 = false, 起算开 = false,
+  两层: 开两层 = false, 起算开 = false, 取名单,
 }: {
+  /** 漏斗「商机」「订单」点开取名单的服务端动作，由 page.tsx 给；不给就不能点 */
+  取名单?: 取漏斗名单;
   rows: Row[];
   users: 可选成员[];
   /** 字典里启用着的渠道属性（设置 → 字典 → 渠道属性） */
@@ -571,7 +538,7 @@ export default function ChannelsView({
       },
     },
     {
-      title: "渠道属性", key: "attr", dataIndex: "attr", width: 属性列宽, 最小宽: (属性列宽 > 100 ? 120 : 84) - (判开 ? 12 : 0),
+      title: "渠道属性", key: "attr", 默认态按宽收: true, dataIndex: "attr", width: 属性列宽, 最小宽: (属性列宽 > 100 ? 120 : 84) - (判开 ? 12 : 0),
       render: (v: string, r) => (v || !启用着(r) ? (
         <span className="chan-tags">
           {v && <Tag>{v}</Tag>}
@@ -592,7 +559,7 @@ export default function ChannelsView({
     钱列<Row>("累计成交", "订单阶段、不是异常状态的项目金额；按币种分开写，不换汇"),
     { ...钱列<Row>("当前投入", "在渠道详情里录的投入合计"), 默认态按宽收: true },
     {
-      title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", 默认态按宽收: true, width: 100, 最小宽: 92, align: "right",
+      title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 100, 最小宽: 92, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),
       render: (_: unknown, r: Row) => {
         if (无统计(r)) return 无;
@@ -720,7 +687,7 @@ export default function ChannelsView({
     },
     // 主渠道自己的渠道属性（= 获客方式）、负责人（迁移 118）：和按子渠道那张表同名同位——属性紧跟名字、负责人靠后
     {
-      title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", dataIndex: "属性", width: 96, 最小宽: 84, ellipsis: true,
+      title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", 默认态按宽收: true, dataIndex: "属性", width: 96, 最小宽: 84, ellipsis: true,
       render: (v: string | null) => (v ? <Tag className="chan-attr" title={v}>{v}</Tag> : 无),
     },
     { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, 最小宽: 84, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{千分(v)}</span> },
@@ -735,7 +702,7 @@ export default function ChannelsView({
     钱列<主渠道汇总>("累计成交", "各子渠道加起来；按币种分开写，不换汇"),
     { ...钱列<主渠道汇总>("当前投入", "各子渠道录的投入加起来"), 默认态按宽收: true },
     {
-      title: <Tooltip title="合起来的累计成交 ÷ 合起来的当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", 默认态按宽收: true, width: 100, align: "right",
+      title: <Tooltip title="合起来的累计成交 ÷ 合起来的当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 100, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),
       render: (_: unknown, r) => {
         if (无统计(r)) return 无;
@@ -787,13 +754,17 @@ export default function ChannelsView({
   const 列表时段说明 = 有期 ? "项目、线索按这段时间新建的算；商机、订单、成交按到达该阶段的时间算（同看板），点开商机、订单看全部时间的；投入按投入日期；累计运营天数不分时段。在上方看板切换" : "全部时间；在上方看板切换时段";
   /* 设计语言 C-A1 C-新1：口径切换和时段一样改的是下面所有数，挪进看板头；没看板（筛空了）时留在标题旁，免得切不回来 */
   const 口径进看板 = 有看板;
+  /* 768–1199（T-1096）：默认摆的列不多过 1366，次要列收进「列」里要看再勾；筛不出东西时不铺空表头，只留一句话 */
+  const 窄 = useNarrow(次要列收查询);
+  const 收次要 = <C extends { key?: unknown }>(列们: C[]) => (窄 ? 列们.map((c) => (次要列.has(String(c.key)) ? { ...c, 默认: false } : c)) : 列们);
+  const 没筛到 = (行数: number) => (全部行.length > 0 && 行数 === 0 && !等自定义 ? <FilterEmpty /> : undefined);
   /* 总第 2 份 2-一-1：口径切换同时换看板和下面的表，看板头不再写「看板按子渠道算」 */
   const 看板口径 = 口径钮;
   // 待认领（E-564）不进任何一格统计，在这一行说一句有多少没算；按筛过的行加
   const 待认领合计 = rows.reduce((n, r) => n + (统计(r).待认领 ?? 0), 0);
   /* 看板 + 下面一行写明列表按哪一段算（2D）：看板可能很高，滚到列表时看不到看板上的档，这一行贴着表格说 */
   const 看板块 = 看板底数 && rows.length > 0 ? (
-      <ChannelDash 渠道们={rows.filter((r) => !r.历史专用)} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} />
+      <ChannelDash 渠道们={rows.filter((r) => !r.历史专用)} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} 取名单={取名单} />
   ) : undefined;
   /* 设计语言 C-A2 · C3：统计说明在表格那一块最上面「渠道（N）· 统计：本月 · …」，时段换了跟着写；按哪种时间算那句长话进「?」悬停（触屏点开） */
   const 列表头 = 看板块 ? (
@@ -858,13 +829,14 @@ export default function ChannelsView({
           页="channels-main"
           // 横滚停在最左时表头不被钉住的操作列压成半截（C-新6），多出来的宽给「渠道属性」
           补宽列="属性"
-          // 开关开着多了两列：1200–1599 宽默认态把「当前投入」「投入产出比」收起（页面级 CSS chan-mid-hide），放得下；关着不传 = 和原来一样
+          替表格={没筛到(主行们.length)}
+          // 开关开着多了两列：1200–1599 宽默认态把「渠道属性」「当前投入」收起（页面级 CSS chan-mid-hide），放得下；关着不传 = 和原来一样
           默认态按宽收={判开 ? { 类: "chan-mid-hide", 查询: 收列查询 } : undefined}
-          缩列查询={判开 ? "(min-width: 1200px)" : undefined}
+          缩列查询={判开 || 窄 ? "(min-width: 768px)" : undefined}
           // 进详情再回来、刷新：第几页、横滚还原（29R 推广）
           回来还原
           空库={全部行.length === 0 && 主渠道们.length === 0}
-          列={主列表}
+          列={收次要(主列表)}
           行={主行们}
           行类={(r) => (r.active ? undefined : "row-off")}
           汇总={看板块}
@@ -878,13 +850,14 @@ export default function ChannelsView({
         页="channels"
         // 横滚停在最左时「关联订单」这类表头不被钉住的操作列和渐隐压成半截（C-新6），多出来的宽给「渠道属性」
         补宽列="attr"
+        替表格={没筛到(rows.length)}
         默认态按宽收={判开 ? { 类: "chan-mid-hide", 查询: 收列查询 } : undefined}
         // UI-04（2-一-2d）：1200 以上框放不下各列时，写了 最小宽 的列一起收窄到刚好放下，负责人不被推到钉住的操作列底下
-        缩列查询="(min-width: 1200px)"
+        缩列查询="(min-width: 768px)"
         // 进详情再回来、刷新：第几页、勾选、横滚还原（29R 推广）
         回来还原
         空库={全部行.length === 0}
-        列={列表}
+        列={收次要(列表)}
         行={rows}
         亮={亮行}
         行类={(r) => (启用着(r) ? undefined : "row-off")}

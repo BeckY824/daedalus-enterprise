@@ -315,6 +315,17 @@ export async function 本人勾完成挡(me: 谁, customerId: string | null | un
   return 同事名下事项挡(me, customerId, ownerId);
 }
 
+/**
+ * 本人勾完成挡 的批量版，只给「事项负责人就是我」的用（首页待办抽屉）：公海标记调用方查好带来，不逐个客户查库。
+ * 是我自己的事项，「不是客户负责人 / 项目负责人」那一条本来就放开，同事名下那一道也不沾：只剩我这个人能不能写、客户在不在公海，各问一次。回能勾的客户 id
+ */
+export async function 本人能勾的客户(me: 谁, 客户们: readonly { customerId: string; 在公海: boolean }[]): Promise<Set<string>> {
+  if (await 客户事项挡(me, null)) return new Set();
+  const 公海 = 客户们.find((c) => c.在公海);
+  const 公海挡 = 公海 ? await 客户事项挡(me, 公海.customerId, undefined, { salesOwnerId: null, 在公海: true }) : null;
+  return new Set(客户们.filter((c) => !(c.在公海 && 公海挡)).map((c) => c.customerId));
+}
+
 export const 只能动自己的话 = "这条是同事名下的，你只能看，不能勾选、编辑或删除";
 
 /**
@@ -358,8 +369,9 @@ async function 同事名下事项挡于(me: 谁, 取: () => Promise<{ customerId
  */
 export async function 名下事项够不着(me: 谁): Promise<{ 进不了: string[]; 改不了: string[]; 我负责项目的客户: string[] }> {
   if (!企业版()) return { 进不了: [], 改不了: [], 我负责项目的客户: [] };
+  // T-1071：只给名下有计划 / 待办的（页面只拿它判事项行的按钮；长名单账号整批下发 2–5 万字符）
   // E-1011：我名下有没进公海的项目的客户（页面判「只是项目负责人也只能动自己名下的」的 我是项目负责人，同 同事名下事项挡 服务端）；不限定的人也要给
-  const 我负责项目的客户 = (await defaultClient.project.findMany({ where: { ownerId: me.id, ...项目不在公海 }, distinct: ["customerId"], select: { customerId: true } })).map((x) => x.customerId);
+  const 我负责项目的客户 = (await defaultClient.project.findMany({ where: { ownerId: me.id, ...项目不在公海, customer: { OR: [{ plans: { some: {} } }, { tasks: { some: {} } }] } }, distinct: ["customerId"], select: { customerId: true } })).map((x) => x.customerId);
   if (!(await 限定的我(defaultClient))) return { 进不了: [], 改不了: [], 我负责项目的客户 };
   const [计划们, 待办们] = await Promise.all([
     prisma.followPlan.findMany({ distinct: ["customerId"], select: { customerId: true } }),

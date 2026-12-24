@@ -20,7 +20,7 @@
 
   --ink: #1d1d1f;            /* 正文 */
   --ink-soft: #424245;       /* 次一级正文：长段落、时间线内容 */
-  --text-muted: #6e6e73;     /* 说明、元数据。字色最浅到此为止 */
+  --text-muted: #636368;     /* 说明、元数据。字色最浅到此为止；压在页底、灰块（最深 --line）上都 ≥4.6 */
   --text-faint: #aeaeb2;     /* 只给弱提示：placeholder、禁用、装饰点。不许当正文 */
 
   --line: #e3e3e8;           /* 主分隔线 */
@@ -32,6 +32,7 @@
   --field-line-hover: #86868b;
   --toggle-off: var(--field-line); /* 开关关着的底（冷灰，复用 --field-line，不另加色值）。暗黑在 dark.css 换 */
   --ctl-line: #86868b;
+  --input-line: #8e8e93;       /* 输入框、搜索框的框（对白 3.3:1，T-1095）。只在输入控件上顶替 --field-line（12-antd-skin.css），卡片、胶囊、分隔的浅框不跟着变深 */
   --panel: #ffffff;          /* 面板底 */
   --workbench: #f5f5f7;      /* 工作台底 */
   --hover: #ececee;          /* 悬停灰 */
@@ -132,7 +133,8 @@
   --pane-w: 312px;           /* 中栏 */
   --caption-h: 36px;         /* Windows：系统画的最小化 / 最大化 / 关闭那条的高度，和 desktop/main.js 的 titleBarOverlay.height 一致 */
   --drag-h: 52px;            /* 顶部拖动区，任何页头都从它下面开始 */
-  --row-h: 40px;             /* 表格行高 */
+  --row-h: 40px;             /* 表格行高：标准 */
+  --row-h-compact: 34px;     /* 表格行高：紧凑（列菜单里选，T-1094） */
   --th-h: 36px;              /* 表头 */
   --field-h: 48px;           /* 主输入框下限 */
   --roster-w: 220px;         /* 记录页的窄名单 */
@@ -189,6 +191,7 @@
      全站卡片外框（antd Card、16a 那几类自家卡、列表表格卡、看板卡、状态条、设置开关卡）一律四边 --field-line（浅 #c7c7cc / 深 #3a3f48）
      + 一层很淡的影（0 1px 2px 黑，透明度 --card-raise-a：浅 .04 / 深 .30）。表格行线、卡头线、分隔线仍是 --line / --line-soft，不跟着深 */
   --card-raise-a: 0.04;
+  --scrim-light: rgb(0 0 0 / 0.12);   /* 右侧抽屉的遮罩：极轻，看得出后面还是刚才那页（T-1095）；暗黑在 dark.css 换 */
   --shadow-card: 0 1px 2px rgb(0 0 0 / var(--card-raise-a));
   --card-line: var(--field-line);      /* 卡片外框：明暗都是 --field-line */
   --shadow-pop: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.10);

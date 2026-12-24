@@ -36,6 +36,8 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
+import { 补计划详情 } from "@/app/(app)/follow-ups/plans/plan-rows";
+import { 合项目 } from "@/lib/plans-project-light";
 import { 数角标, 数提醒, 照数 } from "@/lib/reminders-db";
 import { 今天要跟句 } from "@/lib/follow-sentence";
 import { 北京今天零点 } from "@/lib/roster-week";
@@ -189,9 +191,21 @@ describe("T-0615 日程页项目下一步：同排序、有上限、超出写总
     await raw.project.createMany({ data: Array.from({ length: 650 }, (_, i) => 行(i, -(i + 1) * 60_000)) });
     await raw.project.createMany({ data: Array.from({ length: 620 }, (_, i) => 行(1000 + i, i * 60_000)) });
     const r = await 以("lka_admin", () => 取计划页属性(mocks.user as never, {}));
-    const 项目们 = r.项目下一步 ?? [];
-    expect(项目们.length).toBe(1200);
+    // T-1071 分批下发：第一批只带页面一上来要摆的（今天组、逾期组各 100），清单是全部 1200 行
+    const 头 = r.项目下一步 ?? [];
+    expect(头.length).toBe(200);
     expect(r.项目下一步总数).toBe(1270);
+    // 页面「再看」走的同一个补取（一次最多 500）：接着取到齐，一行不少
+    const 全单 = 合项目(头, r.项目轻);
+    const 缺 = 全单.filter((x) => "待取" in x).map((x) => x.key);
+    expect(缺.length).toBe(1000);
+    const 补到 = new Map(头.map((x) => [x.key, x]));
+    for (let i = 0; i < 缺.length; i += 500) {
+      const 批 = await 以("lka_admin", () => 补计划详情(缺.slice(i, i + 500)));
+      for (const x of 批.项目下一步 ?? []) 补到.set(x.key, x);
+    }
+    const 项目们 = 全单.map((x) => 补到.get(`project:${x.id}`)!);
+    expect(项目们.filter(Boolean).length).toBe(1200);
     const 时们 = 项目们.map((x) => new Date(x.有效时刻!).getTime());
     // 前 600 = 今天零点起：时间升序，第一个是零点那条（老数据 00:00 → 08:30 有效时刻）
     expect(项目们[0].项目名).toBe("P1000");

@@ -51,6 +51,8 @@ export type CustomerRosterData = {
    * 不给就照旧从 rows 里筛 mine
    */
   mineRows?: CustomerRosterData["rows"];
+  /** 没有「我可见的」、名下也一位没有：底句指向「我参与的」 */
+  默认参与?: true;
   /** 「我的」一共几位（= 客户页「范围：我负责的」那个数，企业版给）：停在「我的」时底下那句写它、链到 /customers?scope=mine */
   mineTotal?: number;
   /** 企业版：「本周」页签点开时再向 /api/roster/customers?week=1 拉本周要跟（F-085），有这个标记才拉 */
@@ -141,7 +143,7 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
     当前页签 === "本周" && !q.trim() && !(data.weekEnabled && 周状态 !== "好了") // 没拉到之前不下「就这 N 位」的结论
       ? 本周说明({ 条数: 页签里.length, 周总数: 周?.weekTotal, 周条数: 周?.weekRows.length, 总数: data.total, 全部条数: data.rows.length, 有周数据: 周状态 === "好了" })
       : null;
-  const 底句 = 当前页签 === "本周" ? null : 名单底句({ 页签: 当前页签, 默认页签, 全部总数: data.total, 全部条数: data.rows.length, 我负责总数: data.mineTotal, 我的条数: 我的rows?.length });
+  const 底句 = 当前页签 === "本周" ? null : 名单底句({ 页签: 当前页签, 默认页签, 全部总数: data.total, 全部条数: data.rows.length, 我负责总数: data.mineTotal, 我的条数: 我的rows?.length, 默认参与: data.默认参与 });
   const 分组 = !q.trim();
   // 分组规则在 lib/roster-groups.ts：预设外的单独成组、空串归「未填写」，一个人都不能消失（2026-10-04 L-072）
   const 按客户状态 = data.客户状态 ?? null;

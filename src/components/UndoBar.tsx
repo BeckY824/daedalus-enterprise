@@ -34,7 +34,7 @@ export type 撤销参数 = {
   /** 刚做了什么。一句话，带上那条东西的名字：「已退回「华东展具」」 */
   话: string;
   /** 撤销。已经做了的：反着做一遍（发请求）；到点才做的：把界面放回去 */
-  撤销: () => 做的结果 | Promise<做的结果>;
+  撤销?: () => 做的结果 | Promise<做的结果>;
   /** 给了 = 到点才真做（撤销了就不做）；不给 = 事情已经做完，倒计时只是撤销的窗口 */
   到点?: () => 做的结果 | Promise<做的结果>;
   /** 倒计时，毫秒。默认 8000（带撤销的不短于 8 秒）；后果重的给更长 */
@@ -50,7 +50,7 @@ export type 撤销参数 = {
 
 /** 半 = 撤成了一部分、有没撤成的（按出错样式） */
 type 态 = "数" | "撤着" | "撤了" | "半" | "挡了" | "没成";
-type 条 = { id: number; 话: string; 态: 态; 毫秒: number; 停: boolean; 出: boolean; 另?: string; 折?: boolean; 再?: boolean };
+type 条 = { id: number; 话: string; 态: 态; 毫秒: number; 停: boolean; 出: boolean; 另?: string; 折?: boolean; 再?: boolean; 无撤?: boolean };
 
 /** 带撤销的至少停 8 秒（12-08）：读得完、够得着；鼠标停在条上还会再停 */
 const 默认毫秒 = 8000;
@@ -160,7 +160,7 @@ function 撤了话(提示: string | null): string {
 
 async function 撤(id: number) {
   // 在收的那条（已经到点做过了）不能再撤：撤销键还在动画里看得见，点了也不算
-  if (当前?.id !== id || !(当前.态 === "数" || 当前.再) || 当前.出 || !手) return;
+  if (当前?.id !== id || !(当前.态 === "数" || 当前.再) || 当前.出 || !手?.撤销) return;
   清计时();
   const 撤销 = 手.撤销;
   改(id, { 态: "撤着", 再: false });
@@ -248,7 +248,7 @@ export function showUndo(p: 撤销参数): { 收: () => void } {
   const 毫秒 = p.毫秒 ?? 默认毫秒;
   手 = { 撤销: p.撤销, 到点: p.到点, 另: p.另一个动作?.做, 计时: null, 剩: 毫秒, 起: Date.now() };
   手.计时 = setTimeout(() => 到点了(id), 毫秒);
-  设({ id, 话: p.话, 态: "数", 毫秒, 停: false, 出: false, 另: p.另一个动作?.话, ...(p.折行 ? { 折: true } : {}) });
+  设({ id, 话: p.话, 态: "数", 毫秒, 停: false, 出: false, 另: p.另一个动作?.话, ...(p.折行 ? { 折: true } : {}), ...(p.撤销 ? {} : { 无撤: true }) });
   return { 收: () => 到点了(id) };
 }
 
@@ -345,7 +345,7 @@ function UndoBarView() {
               {条.另}
             </button>
           )}
-          <button
+          {!条.无撤 && <button
             type="button"
             className="undo-btn"
             aria-keyshortcuts="Meta+Z Control+Z"
@@ -355,8 +355,8 @@ function UndoBarView() {
           >
             {条.态 === "撤着" ? <span className="undo-spin" aria-hidden /> : null}
             撤销
-          </button>
-          {!条.再 && <svg className="undo-ring" style={环} width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+          </button>}
+          {!条.再 && !条.无撤 && <svg className="undo-ring" style={环} width="16" height="16" viewBox="0 0 16 16" aria-hidden>
             <circle className="undo-ring-bg" cx="8" cy="8" r="6" />
             <circle className="undo-ring-fg" cx="8" cy="8" r="6" transform="rotate(-90 8 8)" />
           </svg>}

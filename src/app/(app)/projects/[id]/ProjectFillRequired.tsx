@@ -1,7 +1,7 @@
 "use client";
 
 import { 空显 } from "@/lib/empty-value";
-import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, useTransition, type CSSProperties, type Ref } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -31,6 +31,9 @@ import type { 项目详情 } from "./ProjectDetail";
 import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
+import { 滚到并闪 } from "@/lib/flash";
+import 失效复制钮 from "@/components/LoginExpiredCopy";
+import { 失效带字话, 失效话 } from "@/lib/login-expired";
 
 const 去处按钮: Record<窗外去处, string> = { 沟通: "新增沟通", 附件: "去项目附件", 回款: "去回款", 线索验证: "打开线索验证", 客户: "去客户页" };
 const 灰字: CSSProperties = { color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)", overflowWrap: "anywhere" };
@@ -91,8 +94,7 @@ export const 附件必填格: Partial<Record<string, string>> = { 项目方案: 
  * 滚到「项目附件」里那一格并闪一下淡底（F-042，借提醒点进来那一下 rec-tint，不动尺寸）：卡收着先展开、等卡身长出来再滚；
  * 开了「减弱动态」直接跳过去不滑。这页上没有那一格（看不到附件、不在项目页）= false，外面照原来的走
  */
-/** 连点保护：上一次高亮的摘除定时器、卡正在展开 */
-let 亮计时 = 0;
+/** 连点保护：卡正在展开 */
 let 正在展开 = false;
 export function 定位到附件格(项: string): boolean {
   const 格名 = 附件必填格[项];
@@ -108,13 +110,7 @@ export function 定位到附件格(项: string): boolean {
     window.setTimeout(() => {
       const 格 = 找();
       if (!格) return;
-      格.scrollIntoView({ block: "center", behavior: 滚法() });
-      // 连点两下也要重新亮：先摘掉、强制重排再挂上
-      格.classList.remove("rec-tl-item-flash");
-      void 格.offsetWidth;
-      格.classList.add("rec-tl-item-flash");
-      window.clearTimeout(亮计时);
-      亮计时 = window.setTimeout(() => 格.classList.remove("rec-tl-item-flash"), 1600);
+      滚到并闪(格);
     }, (收着 || 正在展开) && !少动() ? 320 : 0);
   }, 60);
   return true;
@@ -124,7 +120,7 @@ export function 定位到附件格(项: string): boolean {
  * 「完成节点」框（M-节点-05/09，11-03 一窗填完）：还差的必填直接摆输入，控件和页面上编辑这一项时一样；
  * 点一个按钮存齐并推进。存的逻辑在 lib/project/required-fill.ts，校验、权限都在原来的 action 里
  */
-export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 刷新, 主钮字 = "保存并完成节点", on没推 }: {
+export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 刷新, 主钮字 = "保存并完成节点", on没推, 拦关 }: {
   p: 项目详情;
   联系人们: 联系人[];
   能就地改: boolean;
@@ -151,6 +147,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   主钮字?: string;
   /** 存完还没推、框先没了（别人推走、自己关了框）：在 = 点的时候停在哪；整句 = 直接说这句 */
   on没推?: (在: string, 整句?: string) => void;
+  /** 外层点框外要收时先问一声（T-1076）：回 true = 有没存的字，别收（框里写一句怎么存）。Esc、「取消」不问 */
+  拦关?: Ref<(() => boolean) | null>;
 }) {
   const router = useRouter();
   const [草稿, set草稿] = useState<草稿们>(() => 读草稿() ?? {});
@@ -227,7 +225,14 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   const 占着 = 忙 || 存着 || 刷新中;
   const 有格子 = 态.待存.length + 态.没填好.length > 0;
 
+  const [拦过, set拦过] = useState(false);
+  useImperativeHandle(拦关, () => () => {
+    const 没存 = 缺.some((k) => !已存.includes(k) && k in 草稿 && !草稿是空的(k as 必填项, 草稿[k as 必填项]));
+    set拦过(没存);
+    return 没存;
+  });
   const 改 = (k: 必填项, v: 草稿值) => {
+    set拦过(false);
     const 新 = { ...草稿, [k]: v };
     留草稿(新);
     set草稿(新);
@@ -258,6 +263,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     if (锁.current) return;
     if (!态.待存.length) return;
     锁.current = true;
+    set拦过(false);
     点时在.current = 现在在;
     set存着(true);
     set话(null);
@@ -304,7 +310,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     }
     if (框没了.current && 想 === "推") 报没推.current?.(点时在.current, 失败几项 ? `${失败几项} 项没存上，没推进；填的还在，点「完成节点」接着填` : undefined);
     else if (接着 === "推") 刷完要.current = true;
-    开始刷新(async () => { if (刷新) await 刷新(); else router.refresh(); });
+    // 登录失效时不刷新：一刷就跳去登录页，格里的字就丢了（T-1113）
+    if (!Object.values(果.失败).some((x) => x === 失效带字话 || x === 失效话)) 开始刷新(async () => { if (刷新) await 刷新(); else router.refresh(); });
   };
 
   /** 下拉、文本、数字、日期…和项目卡 / 编辑项目框里同一套控件 */
@@ -432,7 +439,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
                 {项 === "底价" && 类.类 === "填" && !存上了 && (底价填时的币(值(项), 环.底价币)
                   ? <div><Button size="small" disabled={占着} onClick={() => 改(项, { 数: (值(项) as 钱格值).数, 币: 底价币 })}>{`按 ${底价币} 确认`}</Button></div>
                   : <div style={灰字}>{`按 ${底价币} 记`}</div>)}
-                {失败[k] && <div className="proj-inline-err" role="alert">{失败[k]}</div>}
+                {失败[k] && <div className="proj-inline-err" role="alert">{失败[k]}<失效复制钮 话={失败[k]!} /></div>}
               </li>
             );
           })}
@@ -446,6 +453,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       {话 && <div role="status" style={{ overflowWrap: "anywhere" }}>{话}</div>}
       {/* 按钮这一排贴在框底（11-03 A6-5）：缺得多、窗口矮时不用先滚到底才看得到 */}
       <div className="proj-fill-foot">
+      {拦过 && <div role="status" data-unsaved="" className="pd-fill-unsaved">还没存，点{!能推进 ? "先保存已填的" : 态.能一键完成 ? 主钮字 : 态.待存.length ? "先保存已填的" : `${主钮字}（先把这一项填对）`}</div>}
       <Space wrap>
         {!!缺.length && 有格子 && 能推进 && (
           <Button type="primary" disabled={占着 || !态.能一键完成} loading={存着} onClick={() => 走("推")}>{主钮字}</Button>

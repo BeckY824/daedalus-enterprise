@@ -31,7 +31,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 async function open(width: number) {
-  const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width, height: 1100 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   const 主栏 = width - 220 - 48;
   await page.route("http://dash.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${主栏}px;padding:0 24px;margin-left:220px'></div>` }));

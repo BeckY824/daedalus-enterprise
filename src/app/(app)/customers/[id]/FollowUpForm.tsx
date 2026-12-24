@@ -53,6 +53,7 @@ import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, �
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { 本人改沟通过时话, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import QuickDays from "@/components/QuickDays";
 
 /**
  * 记沟通时顺手标的卡点（F-跟进-08）：类型「暂无卡点」= 不生成（11-01 答复 #5；服务端 沟通卡点 同一条规则）。
@@ -159,7 +160,7 @@ const 沟通字段对照: 字段对照 = [
 
 export default function FollowUpForm({
   open,
-  onClose,
+  onClose, 跳过, 跳着, 抬头,
   onSaved,
   customerId: 给定客户,
   预选客户,
@@ -179,7 +180,7 @@ export default function FollowUpForm({
   只读 = false,
 }: {
   open: boolean;
-  onClose: () => void;
+  onClose: () => void; 跳过?: React.MouseEventHandler<HTMLElement>; 跳着?: boolean; 抬头?: React.ReactNode; // 「先不填，下一位」、框顶那一行（T-1073）
   /** 新记一条保存成功时带上新沟通的 id（记录页用它就地读回这一条，沟通记录计数立即 +1；改旧的不带） */
   onSaved: (新id?: string) => void;
   /** 记录页上给定；跟进页上不给，改由表单第一格挑 */
@@ -985,14 +986,14 @@ export default function FollowUpForm({
         <Button key="知道了" type="primary" onClick={做收尾}>知道了</Button>,
       ] : [
         !是缺手机号(拒.总错) && 拒.总错行,
-        <Button key="取消" onClick={关或收尾}>取消</Button>,
+        <Button key="取消" onClick={关或收尾}>取消</Button>, 跳过 && <Button key="跳过" loading={跳着} onClick={跳过}>先不填，下一位</Button>,
         <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 是没填好话(因) || 因 === 锁话.current || 拒.原因在别处(因)}>保存</SaveButton>,
       ]}
       width={640}
       destroyOnHidden
     >
       {/* AI 速记块放在 Form 里面（它不是字段）：挑人那一格是 Form.Item，得在它上面、仍是第一格 */}
-      {守.提示}
+      {抬头}{守.提示}
       <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(changed) => { if ("type" in changed) 人改过类型.current = true; 改了收错(); 记改(); }}>
         {挑人 && <CustomerPick 预选={预选客户} 近况={近况} on近况={换人} 不提计划={Boolean(收口计划)} />}
         {!收起 && AI块}
@@ -1065,28 +1066,12 @@ export default function FollowUpForm({
                 <Form.Item name="下一步时间" preserve={false} noStyle rules={须知.要下一步 ? [{ required: true, message: "请填下一步时间" }] : []}>
                   <DatePicker aria-label="下一步时间" style={{ width: 200 }} format="YYYY-MM-DD HH:mm" disabledTime={禁已过钟点} showTime={{ format: "HH:mm", minuteStep: 5, showSecond: false, defaultValue: 默认钟点的(dayjs()) }} disabledDate={(x) => x.isBefore(dayjs(), "day")} />
                 </Form.Item>
-                <Space size={4} wrap style={{ marginLeft: 8 }}>
-                  {([["明天", 1], ["3 天后", 3], ["1 周后", 7]] as const).map(([名, 天]) => {
-                    const 日 = 默认钟点的(dayjs().add(天, "day"));
-                    const 选着 = 下一步时刻?.isSame(日, "day") ?? false;
-                    return (
-                      <Button
-                        key={名}
-                        size="small"
-                        type={选着 ? "primary" : "default"}
-                        ghost={选着} aria-pressed={选着}
-                        onClick={() => {
-                          form.setFieldsValue({ 下一步时间: 日 });
-                          void form.validateFields(["下一步时间"]).catch(() => {});
-                          改了收错();
-                          记改();
-                        }}
-                      >
-                        {名}
-                      </Button>
-                    );
-                  })}
-                </Space>
+                <span style={{ marginLeft: 8 }}>
+                  <QuickDays
+                    选中={(天) => 下一步时刻?.isSame(默认钟点的(dayjs().add(天, "day")), "day") ?? false}
+                    点={(天) => { form.setFieldsValue({ 下一步时间: 默认钟点的(dayjs().add(天, "day")) }); void form.validateFields(["下一步时间"]).catch(() => {}); 改了收错(); 记改(); }}
+                  />
+                </span>
               </Form.Item>
             </Col>
             </>)}

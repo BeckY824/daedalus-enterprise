@@ -116,6 +116,14 @@ for (const width of [1024, 1280, 1366]) {
     try {
       await page.getByText("按主渠道", { exact: true }).click();
       await 主行(page, "百度").waitFor();
+      // T-1096：768–1199 宽次要列默认收进「列」里，勾回来照样看得到；1200 起默认就摆着
+      if (width < 1200) {
+        expect(await page.locator(".ant-table-thead th", { hasText: "渠道属性" }).count()).toBe(0);
+        await page.getByRole("button", { name: "选择要显示的列" }).click();
+        await page.locator(".ant-dropdown").getByText("渠道属性", { exact: true }).click();
+        await page.keyboard.press("Escape");
+        await page.locator(".ant-table-thead th", { hasText: "渠道属性" }).waitFor();
+      }
       expect(await 行名们(page)).toEqual(["抖音", "百度", 长主, "没人管的主渠道", "停了的空主渠道"]);
       const 表头 = (await page.locator(".ant-table-thead th").allInnerTexts()).map((t) => t.trim());
       const [属性列, 数列, 人列] = [表头.indexOf("渠道属性"), 表头.indexOf("子渠道数"), 表头.indexOf("负责人")];

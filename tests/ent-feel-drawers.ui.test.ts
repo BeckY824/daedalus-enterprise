@@ -1,0 +1,58 @@
+/**
+ * T-1095：右侧三个抽屉（通知、AI、跟进计划）一个样——圆角 14（--r-pop）、离窗口边 8px、遮罩极轻；手机上占满宽的跟进计划抽屉不套。
+ * 用真 antd Drawer + 真样式表量；三个组件挂没挂上类名另用源码断言。
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { build } from "esbuild";
+import { chromium, type Browser } from "playwright";
+import { 读全局样式 } from "./css-read";
+
+let browser: Browser; let bundle: string;
+beforeAll(async () => {
+  const r = await build({ stdin: { contents: `
+    import React from 'react';import {createRoot} from 'react-dom/client';import {Drawer} from 'antd';
+    window.__画=(cls,w)=>createRoot(document.getElementById('root')).render(
+      <Drawer open placement="right" rootClassName={cls} size={w} title="抽屉">内容</Drawer>);
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" });
+  bundle = r.outputFiles[0].text; browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+async function 量(cls: string, width: number, w: number | string) {
+  const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: "reduce" });
+  try {
+    await page.setContent("<!doctype html><meta charset='utf-8'><div id='root'></div>");
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate(([c, s]) => (window as unknown as { __画: (c: string, w: unknown) => void }).__画(c as string, s), [cls, w] as const);
+    const 壳 = page.locator(".ant-drawer-content-wrapper");
+    await 壳.waitFor();
+    await page.waitForFunction(() => { const r = document.querySelector(".ant-drawer-content-wrapper")!.getBoundingClientRect(); return Math.round(r.right) <= window.innerWidth; });
+    const 框 = (await 壳.boundingBox())!;
+    return {
+      遮罩: await page.locator(".ant-drawer-mask").evaluate((e) => getComputedStyle(e).backgroundColor),
+      圆角: await 壳.evaluate((e) => getComputedStyle(e).borderTopLeftRadius),
+      上: Math.round(框.y), 右: Math.round(width - 框.x - 框.width), 下: Math.round(800 - 框.y - 框.height), 宽: Math.round(框.width),
+    };
+  } finally { await page.close(); }
+}
+
+it("1366：三个抽屉圆角 14、离边 8、遮罩 12% 黑", async () => {
+  for (const [cls, w] of [["side-drawer notice-drawer", 380], ["side-drawer ai-drawer", 380], ["side-drawer plans-drawer", 560]] as const) {
+    expect(await 量(cls, 1366, w), cls).toEqual({ 遮罩: "rgba(0, 0, 0, 0.12)", 圆角: "14px", 上: 8, 右: 8, 下: 8, 宽: w });
+  }
+}, 90_000);
+
+it("390：占满宽的跟进计划抽屉贴边无圆角；通知、AI 仍浮起 14", async () => {
+  expect(await 量("side-drawer plans-drawer", 390, "100%")).toMatchObject({ 圆角: "0px", 上: 0, 右: 0, 下: 0, 宽: 390 });
+  expect(await 量("side-drawer ai-drawer", 390, "min(380px, calc(100vw - 16px))")).toMatchObject({ 圆角: "14px", 上: 8, 右: 8, 下: 8, 宽: 374 });
+}, 60_000);
+
+it("三个组件都挂了 side-drawer", () => {
+  const 读 = (p: string) => fs.readFileSync(path.resolve("src", p), "utf8");
+  expect(读("components/NoticeBell.tsx")).toContain('rootClassName="side-drawer notice-drawer"');
+  expect(读("app/(app)/follow-ups/plans/PlansDrawer.tsx")).toContain('rootClassName="side-drawer plans-drawer"');
+  expect(读("app/(app)/customers/[id]/RecordView.tsx")).toContain('rootClassName="side-drawer ai-drawer"');
+});

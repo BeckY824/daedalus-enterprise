@@ -40,6 +40,7 @@ import { 企业级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
 import { useListKeep } from "@/lib/list-keep";
 import type { 回收提醒 } from "@/lib/project/review-extras";
 import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
+import { 千分 } from "./data-fmt";
 
 /**
  * 复盘页「待办」页签（P15，10-29 用户定）：没做完的跟进计划（FollowPlan）+ 待办事项（Task）。
@@ -202,8 +203,8 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
     {
       title: "到期",
       key: "时间",
-      // 148：最长的写法是跨年短写「2025-10-26 09:30」（实量约 125，格子内边距左右各 8），132 只剩 116 放不下（R-B 审查 11-22）
-      width: 148,
+      // 跨年写全「2025 年 10 月 26 日 09:30」（实量约 173，格子内边距左右各 8；184 会撑出 4px），有这样的行才放到 192；平时 148（R-B 审查 11-22）
+      width: (数?.行 ?? []).some((x) => x.时间 && !dayjs(x.时间).isSame(dayjs(), "year")) ? 192 : 148,
       render: (_: unknown, x: 复盘待办行) => <span className="nowrap btodo-time" title={x.时间 ? fmtDateTime(x.时间) : undefined} suppressHydrationWarning>{x.时间 ? 到期字(x.时间, x.明确钟点) : "没定日期"}</span>,
     },
     {
@@ -305,11 +306,11 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
             {看板列们.map((c) => {
               const 列 = 看板.列[c];
               return (
-                <section key={c} className={`btodo-col btodo-col-${c}`} aria-label={`${看板列叫法[c]}，${列.总数} 条`}>
+                <section key={c} className={`btodo-col btodo-col-${c}`} aria-label={`${看板列叫法[c]}，${千分(列.总数)} 条`}>
                   <header className="btodo-col-h">
                     <i className="btodo-col-dot" aria-hidden />
                     <b>{看板列叫法[c]}</b>
-                    <span className="btodo-col-n">{列.总数}</span>
+                    <span className="btodo-col-n">{千分(列.总数)}</span>
                   </header>
                   {列.行.length ? (
                     <ul className="btodo-col-list">
@@ -324,7 +325,7 @@ export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 
                   )}
                   {列.总数 > 列.行.length && (
                     <button type="button" className="btodo-col-more" onClick={() => 改({ f: 看板列的卡[c], lay: "list" })}>
-                      看全部 {列.总数} 条 ›
+                      看全部 {千分(列.总数)} 条 ›
                     </button>
                   )}
                 </section>
@@ -429,7 +430,7 @@ function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒
       <div className="btodo-head">
         <b className="section-title">回收提醒</b>
         <div className="btodo-head-r">
-          {回收.开 && <span className="btodo-recycle-sum nowrap">{项目页回收筛.名} <b>{回收.总数}</b> 个</span>}
+          {回收.开 && <span className="btodo-recycle-sum nowrap">{项目页回收筛.名} <b>{千分(回收.总数)}</b> 个</span>}
           <Link href="/projects?f=due-soon" className="link-strong nowrap">去看 ›</Link>
         </div>
       </div>
@@ -440,11 +441,11 @@ function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒
           const 这节点 = 项目.filter((p) => p.节点 === c.节点);
           return (
             <li key={键} className={`ov-rc-item${开 ? " is-open" : ""}`}>
-              <Tooltip title={`${c.阶段} · ${c.节点}：${c.天数} 天没跟进收回公海，${即将逾期天数} 天内要收回 ${c.数} 个`} placement="topLeft" mouseEnterDelay={0.2}>
+              <Tooltip title={`${c.阶段} · ${c.节点}：${c.天数} 天没跟进收回公海，${即将逾期天数} 天内要收回 ${千分(c.数)} 个`} placement="topLeft" mouseEnterDelay={0.2}>
                 <button type="button" className="btodo-rc-row ov-rc-head" aria-expanded={开} disabled={c.数 === 0} onClick={() => set开着(开 ? null : 键)}>
                   <span className="btodo-rc-k">{c.节点} · {c.天数} 天没跟进收回</span>
                   <span className="btodo-rc-bar" aria-hidden><i style={{ width: `${(c.数 / 最多) * 100}%` }} /></span>
-                  <b className="btodo-rc-v">{c.数}</b>
+                  <b className="btodo-rc-v">{千分(c.数)}</b>
                   <span className="ov-rc-ar" aria-hidden>›</span>
                 </button>
               </Tooltip>
@@ -453,7 +454,7 @@ function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒
                   {这节点.map((p) => <RecycleProjectRow key={p.id} p={p} 只读={只读} />)}
                   {c.数 > 这节点.length && (
                     <li className="ov-rc-more">
-                      <Link href="/projects?f=due-soon" className="link-strong">还有 {c.数 - 这节点.length} 个 · 去项目页看 ›</Link>
+                      <Link href="/projects?f=due-soon" className="link-strong">还有 {千分(c.数 - 这节点.length)} 个 · 去项目页看 ›</Link>
                     </li>
                   )}
                 </ul>

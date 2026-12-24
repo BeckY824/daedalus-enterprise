@@ -18,7 +18,7 @@ export const palette = {
 
   ink: "#1d1d1f",
   inkSoft: "#424245",
-  textMuted: "#6e6e73",
+  textMuted: "#636368",
   textFaint: "#aeaeb2",
   /** 压在深色底上的字 */
   onInk: "#ffffff",

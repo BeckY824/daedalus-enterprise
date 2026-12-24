@@ -223,7 +223,7 @@ test("8. 两个人同时改同一条客户：改不同字段自动合并，改�
   async function 改动都在(page: Page, 期望: Record<string, string>) {
     if (企业版) {
       await 打开编辑框(page);
-      for (const [字段, 值] of Object.entries(期望)) await expect(page.getByRole("dialog").getByLabel(字段)).toHaveValue(值);
+      for (const [字段, 值] of Object.entries(期望)) await expect(page.getByRole("dialog").getByLabel(字段, { exact: true })).toHaveValue(值);
       await page.keyboard.press("Escape");
       return;
     }
@@ -237,7 +237,7 @@ test("8. 两个人同时改同一条客户：改不同字段自动合并，改�
 
   // 甲改公司，乙改行业——不是同一项，都该存下。企业版不摆行业（定稿 P5 第 22 条），乙改简称
   const 乙改 = 企业版 ? "简称" : "行业";
-  await 甲.getByRole("dialog").getByLabel("公司").fill("星辰科技");
+  await 甲.getByRole("dialog").getByLabel("公司", { exact: true }).fill("星辰科技");
   await 甲.getByRole("dialog").getByRole("button", { name: /保\s*存/ }).click();
   await expect(甲.getByRole("button", { name: "已保存" })).toBeVisible(); // 11-15 起存好写在保存键里（SaveButton 对勾 +「已保存」，读屏另有一句同样的话）
 
@@ -251,11 +251,11 @@ test("8. 两个人同时改同一条客户：改不同字段自动合并，改�
   // 这次两人改同一项，后提交的必须被拦下
   await 打开编辑框(甲);
   await 打开编辑框(乙);
-  await 甲.getByRole("dialog").getByLabel("公司").fill("远望信息");
+  await 甲.getByRole("dialog").getByLabel("公司", { exact: true }).fill("远望信息");
   await 甲.getByRole("dialog").getByRole("button", { name: /保\s*存/ }).click();
   await expect(甲.getByRole("button", { name: "已保存" })).toBeVisible(); // 11-15 起存好写在保存键里（SaveButton 对勾 +「已保存」，读屏另有一句同样的话）
 
-  await 乙.getByRole("dialog").getByLabel("公司").fill("合德智造");
+  await 乙.getByRole("dialog").getByLabel("公司", { exact: true }).fill("合德智造");
   await 乙.getByRole("dialog").getByRole("button", { name: /保\s*存/ }).click();
   await expect(乙.getByText("这一项在你编辑期间也被改过，你的改动没有保存")).toBeVisible();
   await expect(乙.getByRole("dialog")).toContainText("公司");

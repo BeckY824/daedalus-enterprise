@@ -21,6 +21,7 @@ import { WhyOff } from "@/components/SchemeC";
 import { 转让缺话 } from "@/lib/disabled-why";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
+import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
 import { 同事项目列表, 转走项目列表 } from "./useCarryConfirm";
 import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项选择 } from "./TransferItemized";
@@ -496,7 +497,7 @@ export default function TransferDialog({
           )}
           {错 && (
             <div ref={错条} className="csq-err" role="alert">
-              {错}
+              {错}<失效复制钮 话={错} />
             </div>
           )}
         </>

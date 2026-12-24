@@ -39,7 +39,7 @@ export default function ProjectFunnel({ 漏斗, 说明, 空, 矮 = false, 脚 }:
               >
                 <span className="pfun-name" aria-hidden="true">{g.段}</span>
                 <span className="pfun-track" aria-hidden="true">
-                  <span className={`pfun-bar${g.count ? "" : " pfun-bar-0"}`} style={{ width: `${(g.count / 头) * 100}%` }} />
+                  {g.count > 0 && <span className="pfun-bar" style={{ width: `${(g.count / 头) * 100}%` }} />}
                 </span>
                 <b className="pfun-n pfun-n-out" aria-hidden="true">{g.count.toLocaleString("zh-CN")}</b>
                 <span className="pfun-rate" aria-hidden="true">

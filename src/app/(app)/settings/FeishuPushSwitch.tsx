@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Switch } from "antd";
+import { Switch, Tag } from "antd";
+import { HeadBadge, LastLine } from "./SegExtras";
 import { 读飞书推送, 设飞书推送, type 飞书推送概况 } from "../notice-actions";
 import { useSettingsNote } from "./InlineNote";
 
@@ -38,14 +39,16 @@ export default function FeishuPushSwitch({ 凭据齐了 }: { 凭据齐了?: bool
   // 上面的凭据刚保存时用卡片传来的，不用等这里重读（D9-1：凭据没填时开关灰着）
   const 缺凭据 = !(凭据齐了 ?? 概况.配了应用);
   const 打不开 = !概况.开 && 缺凭据;
-  const 缺 = [缺凭据 && "还没填 App ID / Secret", !概况.配了地址 && "服务器没配 ENT_PUBLIC_URL，消息里不带链接"].filter(Boolean);
+  const 缺 = [缺凭据 && "还没填 App ID / Secret", !概况.配了地址 && "系统网址还没配好，消息里不带链接，请联系我们"].filter(Boolean);
 
   return (
     <div style={{ marginTop: 12, display: "grid", gap: 4 }}>
+      <HeadBadge 段="feishu"><Tag color={缺.length ? "error" : "success"}>{缺.length ? "飞书推送没就绪" : "飞书推送就绪"}</Tag></HeadBadge>
       <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <Switch data-set-id="org.feishu_push" size="small" checked={概况.开} loading={忙} disabled={!概况.能改 || 打不开} title={打不开 ? "先在上面填好飞书的 App ID 和 App Secret 再打开" : undefined} onChange={(v) => void 改(v)} aria-label="飞书推送" />
         <span>飞书推送</span>
       </label>
+      <LastLine k="feishu_push" 值={概况.开} />
       <span className="muted">
         打开后，铃铛里的每条通知也会通过飞书应用机器人发给本人（要先用飞书登录或同步过通讯录）。
         {!概况.能改 ? "只有总管理员能改。" : 打不开 && "先在上面填好飞书的 App ID 和 App Secret 才能打开。"}

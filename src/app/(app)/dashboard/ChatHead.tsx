@@ -9,6 +9,7 @@ import { useMiddlePane } from "@/lib/middle-pane";
 import { 新起一屏, 首页屏 } from "@/lib/home-thread";
 import { 重命名对话 } from "./threads";
 import { useDeleteChat } from "./use-delete-chat";
+import TodoChip from "./TodoChip";
 import { 真回车 } from "@/lib/enter-key";
 
 /**
@@ -16,12 +17,12 @@ import { 真回车 } from "@/lib/enter-key";
  *
  *   左：对话列表收起（或窗口太窄、手机）时一颗「显示对话列表」——和中栏页头那颗同一个（PaneToggle），手机上开左抽屉
  *   标题：这段对话叫什么，点了就地改名（回车存、Esc 不改、点外面存，走现有 重命名对话）；还没落库（没 id）时不能改
- *   右：「待办 N」（顶部待办提示行问过之后收到这里，点开看）· 列表不在时的「新建对话」· ⋯（重命名 / 删除这段对话）· 关闭 ×（回到首页初始态，F-074）
+ *   右：「待办 N」（顶部待办提示行问过之后收到这里，点开右侧抽屉，TodoChip）· 列表不在时的「新建对话」· ⋯（重命名 / 删除这段对话）· 关闭 ×（回到首页初始态，F-074）
  *   手机：最左多一颗「返回」（同关闭）；键盘 Esc 同关闭——输入框有字、正在回答（Esc 是打断）、有浮层 / 菜单开着时不触发
  *
  * 切换视图（P-全局-01）时不给改名、删除：屏上这段是自己的，但列表那边是空的，改了删了人找不到对应。
  */
-export default function ChatHead({ 标题, 对话id, 能改, 待办 }: {
+export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 待办到期, 相关客户 }: {
   标题: string;
   /** 落库后的对话 id；还没落库 = null */
   对话id: string | null;
@@ -29,6 +30,11 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办 }: {
   能改: boolean;
   /** 顶部待办那几行（AwaitAssignTodo 等），原样递进来；它们各自没数据时画空，这里数真画出来几行 */
   待办?: ReactNode;
+  /** 本人没做完的待办 + 计划几条（首页数好的） */
+  待办数?: number;
+  待办到期?: { 逾期: number; 今天: number };
+  /** 本会话提到过的客户 id，抽屉点开时现认 */
+  相关客户?: () => string[];
 }) {
   const router = useRouter();
   const 中栏 = useMiddlePane("chat");
@@ -76,9 +82,9 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办 }: {
       const t = e.target as HTMLElement | null;
       if (t?.closest("input, textarea, [contenteditable='true']") && ((t as HTMLInputElement).value ?? t.textContent ?? "") !== "") return;
       if (t?.closest(".cli-head-in")) return;
-      // 输入框里有字（哪怕焦点不在它上面）、正在回答（Esc 是打断）、改名框 / 待办浮层 / 弹窗 / 下拉菜单开着：都不关
+      // 输入框里有字（哪怕焦点不在它上面）、正在回答（Esc 是打断）、改名框 / 待办抽屉 / 弹窗 / 下拉菜单开着：都不关
       if ([...document.querySelectorAll<HTMLTextAreaElement>(".cli-composer textarea")].some((x) => x.value !== "")) return;
-      if (document.querySelector(".cli-stop, .cli-head-in, .cli-head-pop:not([hidden]), .ant-modal-wrap:not([style*='display: none']), .ant-drawer-open, .ant-dropdown:not(.ant-dropdown-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)")) return;
+      if (document.querySelector(".cli-stop, .cli-head-in, .ant-modal-wrap:not([style*='display: none']), .ant-drawer-open, .ant-dropdown:not(.ant-dropdown-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)")) return;
       e.preventDefault();
       新建();
     };
@@ -108,7 +114,7 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办 }: {
         </Tooltip>
       )}
       <span className="cli-head-sp" />
-      <TodoChip>{待办}</TodoChip>
+      <TodoChip 待办数={待办数} 到期={待办到期} 相关客户={相关客户}>{待办}</TodoChip>
       {!中栏.露着 && (
         <Tooltip title="新建对话" placement="bottom">
           <button type="button" className="cli-head-ib" aria-label="新建对话" onClick={新建}>
@@ -179,53 +185,5 @@ function RenameBox({ 初, on存, on不改 }: { 初: string; on存: (v: string) =
       }}
       onBlur={() => 收(true)}
     />
-  );
-}
-
-/**
- * 「待办 N」：顶部待办提示行问过之后收到标题行右边（用户 11-22 选 C3-A）。
- * 那几行一直挂在这里（关着时 hidden），各自没数据时画空——N 数的是真画出来的行；0 行不出钮。
- * 点开一层浮层，每行原样（带「去回复 ›」这些动作）；点外面、Esc 收起。
- */
-function TodoChip({ children }: { children?: ReactNode }) {
-  const 层 = useRef<HTMLDivElement>(null);
-  const 根 = useRef<HTMLDivElement>(null);
-  const [数, set数] = useState(0);
-  const [开, set开] = useState(false);
-  useEffect(() => {
-    const el = 层.current;
-    if (!el) return;
-    const 量 = () => set数(el.childElementCount);
-    量();
-    const mo = new MutationObserver(量);
-    mo.observe(el, { childList: true });
-    return () => mo.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!开) return;
-    const 外 = (e: PointerEvent) => {
-      if (!根.current?.contains(e.target as Node)) set开(false);
-    };
-    const 键 = (e: KeyboardEvent) => {
-      if (e.key === "Escape") set开(false);
-    };
-    document.addEventListener("pointerdown", 外);
-    document.addEventListener("keydown", 键);
-    return () => {
-      document.removeEventListener("pointerdown", 外);
-      document.removeEventListener("keydown", 键);
-    };
-  }, [开]);
-  return (
-    <div className="cli-head-todo" ref={根} hidden={数 === 0 ? true : undefined}>
-      <button type="button" className="cli-head-chip" aria-expanded={开} aria-haspopup="dialog" onClick={() => set开((v) => !v)}>
-        待办 <b>{数}</b>
-      </button>
-      <div className="cli-head-pop" role="dialog" aria-label="待办" hidden={!开}>
-        <div className="cli-head-pop-l" ref={层}>
-          {children}
-        </div>
-      </div>
-    </div>
   );
 }

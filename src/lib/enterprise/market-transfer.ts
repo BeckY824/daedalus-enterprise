@@ -3,6 +3,7 @@ import { 五种分配方式 } from "./assign-five";
 import { 带走一位, 数进手的持有项目, type 带走的 } from "@/lib/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
+import { 同客户一起分记号 } from "@/lib/project/transfer-log-text";
 import type { 留下的活, 同事待分配条 } from "./notice-sources";
 import type { 组织 } from "./org-core";
 import { 是市场角色, 是销售角色 } from "./permissions";
@@ -12,7 +13,7 @@ import { 分配方式叫法 } from "./dict";
 import { 分配方式认名 } from "./assign-five-db";
 import { 市场分配进线索验证, 推回潜客培育 } from "./market-assign-node";
 import { 是重复咨询 } from "@/lib/project/system-created";
-import { 分段写 } from "@/lib/sql-chunk";
+import { 分段写, 分段查 } from "@/lib/sql-chunk";
 import { 算持有的项目 } from "@/lib/project/db";
 import { 持有上限of, 规整组织规则 } from "@/lib/project/org-rules";
 import { 字典of } from "@/lib/project/stage-dict";
@@ -214,6 +215,35 @@ export async function 转客户给销售(tx: Prisma.TransactionClient, customerI
   // 带过来：撤销自动分配（auto-assign-undo.ts）整批还原用，同客户层撤销的 带过来
   const { 计划, 待办, 商机, 项目, 公海项目, 清待分配, 补方式, 转方式, 补分配, 原标 } = 带走;
   return { 留下: { customerId, 原 }, 同事待分配: 带走.同事待分配, 带过来: { 计划, 待办, 商机, 项目, 公海项目, 清待分配, 补方式, 转方式, 补分配, 推节点: 带走.推节点, 原标 } };
+}
+
+/** 批量自动分配这一次勾选的、同一位客户不止一条的项目（分配人看得到的） */
+export type 同批勾选 = { has(id: string): boolean };
+
+/**
+ * T-0837（P-转-41）：批量自动分配时，同一位客户被一起带走的项目里，用户也勾选了的那几条是这次分给他的，不是跟着客户过去的。
+ * 把刚写的那行「随客户转走」改成「分配方式：…」（不另加一行），首次跟进从这一刻起算（reply-overdue.ts 算起算）；各补一条分配记录，
+ * counted = false：名额仍按客户算一份（P-转-29），本月已分、轮转、判无效补发都不变。没勾选的、已转商机或有结局的不动。
+ * 和 转客户给销售 同一笔事务里、紧跟着它调
+ */
+export async function 同批勾选记成分配(
+  tx: Prisma.TransactionClient, 同批: 同批勾选, 带走的项目: readonly string[],
+  记: { toUserId: string; byUserId: string; line: string | null; kind: string; month: string; way: string; slot: string },
+): Promise<string[]> {
+  const 勾了 = [...new Set(带走的项目)].filter((id) => 同批.has(id));
+  if (!勾了.length) return [];
+  const 们 = await 分段查(勾了, (段) => tx.project.findMany({ where: { id: { in: 段 }, ownerId: 记.toUserId, phase: "线索", result: null }, select: { id: true } }));
+  const 痕们 = await 分段查(们.map((p) => p.id), (段) => tx.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: { in: ["transfer", "pool-claim"] }, userId: 记.byUserId, toOwnerId: 记.toUserId, reason: { startsWith: 随客户痕 } },
+    select: { id: true, projectId: true, fromOwnerId: true, reason: true, at: true },
+  }));
+  // 以前也这样转过的老行不碰：每个项目只认最近一行
+  const 最近 = new Map<string, (typeof 痕们)[number]>();
+  for (const l of 痕们) { const 前 = 最近.get(l.projectId); if (!前 || l.at > 前.at || (+l.at === +前.at && l.id > 前.id)) 最近.set(l.projectId, l); }
+  for (const l of 最近.values()) {
+    await tx.projectNodeLog.update({ where: { id: l.id }, data: { reason: `分配方式：${记.way}；${同客户一起分记号}${l.reason!.slice(随客户痕.length)}` } });
+    await tx.entLeadAssign.create({ data: { ...记, projectId: l.projectId, fromUserId: l.fromOwnerId, counted: false } });
+  }
+  return [...最近.keys()]; // 调用方和第一条一起写流转线
 }
 
 /**

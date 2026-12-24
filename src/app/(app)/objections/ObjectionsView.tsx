@@ -12,6 +12,7 @@ import type { 异议行 } from "@/lib/enterprise/objection";
 import type { 待裁定行, 特殊裁定行 } from "@/lib/enterprise/objection-judge";
 import { 提异议, 裁定异议, 已手工退回 } from "./actions";
 import { 地址月份, 换页签地址, 看哪个页签, type 页签键 } from "./tab";
+import { 滚到并闪 } from "@/lib/flash";
 
 /**
  * 转让异议（12-22 第 2 阶段，原型 ④）：
@@ -118,7 +119,7 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
     const 名 = `${r.对象}${(r.类别 === "项目" || 合并(r.类别)) && r.客户名 ? `（${r.客户名}）` : ""}`;
     const 事 = 事of(r.类别);
     return (
-      <div key={r.id} className="obj-row" data-testid={手工 ? "obj-hand-row" : 全 ? "obj-all-row" : "obj-judge-row"} data-hit={r.id === 打开裁定 ? "1" : undefined}>
+      <div key={r.id} className="obj-row" data-testid={手工 ? "obj-hand-row" : 全 ? "obj-all-row" : "obj-judge-row"} data-hit={r.id === 打开裁定 ? "1" : undefined} ref={r.id === 打开裁定 ? 滚到并闪 : undefined}>
         <div className="obj-main">
           <span className="obj-ell" title={`${标签(r.类别)}：${名}`}><Tag>{标签(r.类别)}</Tag>{名}</span>
           <span className="obj-ell obj-mut" title={`${r.异议人} 的理由：${r.理由}`}>{r.异议人} 的理由：{r.理由}</span>

@@ -42,12 +42,12 @@ const 摘标记 = (key: string) => document.querySelectorAll(`[${标记属性}="
  */
 export function useDirtyMark(key: string, 数: number): void {
   useEffect(() => {
-    if (数 > 0) {
-      表.set(key, 数);
-      const 焦 = document.activeElement;
-      const 卡 = 焦 instanceof Element ? (焦.closest(".ant-card") ?? 焦.closest("[data-set-sec]")) : null;
-      if (卡 && !卡.hasAttribute(标记属性)) { 摘标记(key); 卡.setAttribute(标记属性, key); }
-    } else { 表.delete(key); 摘标记(key); }
+    // 没草稿的不碰这张表：同一页签拆成几段各挂一份时，没草稿的那份不能清掉别人登记的（第四趟审后修）
+    if (数 <= 0) return;
+    表.set(key, 数);
+    const 焦 = document.activeElement;
+    const 卡 = 焦 instanceof Element ? (焦.closest(".ant-card") ?? 焦.closest("[data-set-sec]")) : null;
+    if (卡 && !卡.hasAttribute(标记属性)) { 摘标记(key); 卡.setAttribute(标记属性, key); }
     通知();
     return () => { 表.delete(key); 摘标记(key); 通知(); };
   }, [key, 数]);

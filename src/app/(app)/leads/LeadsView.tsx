@@ -105,7 +105,7 @@ export default function LeadsView({
   const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
-  const { modal } = App.useApp();
+  const { modal, message } = App.useApp();
   const [问后果, 后果框] = useConsequence();
   const b = useBusiness();
   /**
@@ -239,6 +239,7 @@ export default function LeadsView({
       做: async () => {
         const res = await 问单位名再存((确认) => convertLead(r.id, undefined, 确认));
         if (res.ok) {
+          if (res.提示) message.warning(res.提示, 8);
           去页.push(res.projectId ? `/projects/${res.projectId}` : `/customers/${res.customerId}`);
           return { ok: true };
         }
@@ -532,6 +533,7 @@ export default function LeadsView({
             const res = await 问单位名再存((确认) => convertLead(r.id, 跟进, 确认));
             if (res.ok) {
               set转项目(null);
+              if (res.提示) message.warning(res.提示, 8);
               去页.push(res.projectId ? `/projects/${res.projectId}` : `/customers/${res.customerId}`);
               return true;
             }

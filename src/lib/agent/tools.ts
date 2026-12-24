@@ -1173,7 +1173,7 @@ export const TOOLS: Tool[] = [
       */
       const 词们 = 扩同义词(q);
       const where: Prisma.FollowUpWhereInput = {
-        OR: 词们.flatMap((w) => [{ content: { contains: w } }, { title: { contains: w } }]),
+        ...(词们.length ? { OR: 词们.flatMap((w) => [{ content: { contains: w } }, { title: { contains: w } }]) } : { id: { in: [] } }),
         // 公海客户身上的沟通不跨人搜出来（P-看-03：公海只在公海页签；要看去公海页点那一位）
         ...(企业版() ? { customer: { pool: { is: null } } } : {}),
         // 「最近 N 天」从 N 天前的零点起算，和 my_recap、query_records 一个口径（排查 C7）

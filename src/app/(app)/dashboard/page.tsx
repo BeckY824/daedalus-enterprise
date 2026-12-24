@@ -18,7 +18,7 @@ import { 读对话 } from "./threads";
 import { 最近客户 } from "../global-search";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";
-import { 数提醒 } from "@/lib/reminders-db";
+import { 数提醒, 数本人到期 } from "@/lib/reminders-db";
 import { 今天要跟句 } from "@/lib/follow-sentence";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -36,12 +36,14 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 数新线索, 数待分配 } from "@/lib/project/list";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
+import { 我的跟进点阵 } from "./dots-actions";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 角色不能新建话, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 我能放弃的 } from "@/lib/enterprise/lead-giveup";
 import GiveUpHomeTodo from "./GiveUpHomeTodo";
+import { 提醒话们 } from "./home-todo-text";
 import { 待我审的划转行 } from "../projects/legacy-transfer-slot";
 import LegacyTransferHomeTodo from "./LegacyTransferHomeTodo";
 import ShareConfirmHomeTodo from "./ShareConfirmHomeTodo";
@@ -134,6 +136,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // 首页接收状态小框（T-0423）：按人停表总开关开着、且能接收线索的人才有；回收满暂停另有红点那一行，不重复画
   const 接收状态 = !回收暂停 && !(await 不能当负责人(user.id)) ? await 我的接收状态(user.id, new Date()).catch((e) => { console.error("[接收状态] 首页没读出来", e); return null; }) : null;
   const 超上限们 = 企业版() ? await 名下超上限的人(user).catch((e) => { console.error("[超上限标记] 首页没读出来", e); return []; }) : [];
+  // 提醒 ≥ 2 段收成一条摘要条（T-1092）
+  const 话 = 提醒话们({ 删除: 删除们.length, 划转: 划转们.length, 共享: 共享待确认们.length, 放弃: 能放弃们.length, 待分配, 主题: 待回复主题, 客户: 待回复客户, 复核: 待复核们.length, 超上限: 超上限们.length });
   // 企业版项目：首页是对话 + 右侧四张指标卡（10-29 首页改版），其余数据在「复盘」页
   const 只用项目 = await 企业版只用项目();
   if (!(await llmEnabled())) {
@@ -149,7 +153,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     }
     // 老的数据看板（Board / DashboardView）10-28 删了：企业版只用项目，没配 AI 的首页一律是这一屏
     // 「去设置里配 AI」那个按钮：能改后台设置的人才摆（企业版 = 总管理，11-01 只认业务角色）
-    return <NoAiHome 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 能新建={!新建拦(user, await 权限组织())} 找谁={企业版() ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} 回收暂停={回收暂停} 接收状态={接收状态} />;
+    return <NoAiHome 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 能新建={!新建拦(user, await 权限组织())} 找谁={企业版() ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} 回收暂停={回收暂停} 接收状态={接收状态} 提醒话们={话} />;
   }
 
   if (只用项目) {
@@ -160,7 +164,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     */
     // 企业版：卡上分配方式、项目负责人和「新建项目」同一套（11-04 用户：首页录入要和新建项目 / 新建客户一致）
     const 企 = 企业版();
-    const [models, 学员数, 线索数, myPlans, 没做完的待办, 卡, 渠道, 规则, 候选, 分配] = await Promise.all([
+    const [models, 学员数, 线索数, myPlans, 没做完的待办, 卡, 渠道, 规则, 候选, 分配, 待办到期] = await Promise.all([
       listModelOptions(),
       客户总数(),
       数新线索(),
@@ -173,6 +177,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       生效组织规则(),
       企 ? 负责人候选() : null,
       企 ? 新建分配方式数据(user) : null,
+      数本人到期(user.id),
     ]);
     const 新建组织 = await 权限组织();
     const 不能新建话 = 只看的人(新建组织, user.id) ? 只看某人话 : 被新建限角色拦(user, 新建组织) ? 角色不能新建话 : null;
@@ -219,11 +224,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         超上限们={超上限们}
         回收暂停={回收暂停}
         接收状态={接收状态}
+        提醒话们={话}
+        待办数={myPlans + 没做完的待办}
+        待办到期={待办到期}
         渠道名们={[...渠道.map((c) => c.name), /* 渠道触点（P-渠道-08）也能选：主渠道留空、记触点（apply.ts） */ ...渠道触点们.filter((x) => !渠道.some((c) => c.name === x))]}
         要下一步={规则.超时回收.开}
         新线索企业={新线索企业格}
         空库={学员数 === 0 && 线索数 === 0 && myPlans === 0 && 没做完的待办 === 0}
         指标卡={卡}
+        点阵取={我的跟进点阵}
         最近客户={最近客户}
         用户id={user.id}
       />
@@ -232,7 +241,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const b = await getBusiness();
   const now = dayjs();
-  const [要跟, 没做完的待办, myPlans, myLast, mine, models, 逾期, 高意向, 本月签约, 学员数, 线索数] = await Promise.all([
+  const [要跟, 没做完的待办, myPlans, myLast, mine, models, 逾期, 高意向, 本月签约, 学员数, 线索数, 待办到期] = await Promise.all([
     // 欢迎句「今天要跟 N 条」和左栏角标、Dock 同一个函数（lib/reminders-db 数提醒）：计划 + 待办、逾期 + 今天（排查 C5）
     数提醒(user.id),
     prisma.task.count({ where: { ownerId: user.id, done: false } }),
@@ -254,6 +263,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     prisma.contract.findMany({ select: { amount: true, ...带币种.签约 }, where: { signedAt: { gte: now.startOf("month").toDate(), lt: now.add(1, "month").startOf("month").toDate(), lte: now.toDate() } } }),
     客户总数(),
     数线索(只用项目),
+    数本人到期(user.id),
   ]);
 
   const 就我一个人 = (await 唯一负责人()) !== null;
@@ -328,6 +338,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       能新建={!新建拦(user, await 权限组织())}
       产品名={自定产品名() ?? undefined}
       空库={学员数 === 0 && 线索数 === 0 && mine.total === 0 && myPlans === 0 && 没做完的待办 === 0}
+      待办数={没做完}
+      待办到期={待办到期}
       信号={{
         逾期,
         高意向,

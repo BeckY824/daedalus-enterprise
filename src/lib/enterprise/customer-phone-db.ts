@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
 import type { 谁 } from "@/lib/team-scope";
 import { 全公司查号, 回收站里查号, 回收站里有提示, 撞号结论 } from "./contact-dedupe";
 import { 公海话按角色 } from "./pool-say";
+import { 跨类键 } from "./contact-dedupe";
+import { 清微信 } from "./contact-format";
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 
@@ -18,11 +20,49 @@ type 库 = Prisma.TransactionClient | typeof prisma;
  * 在用的撞了说首条那位（同建档向导的提示）；在用的没撞再看回收站。都没撞回 null（团队版同事那边调用方另问）
  */
 export async function 客户电话撞号(db: 库, customerId: string | undefined, 号: { 值: string; 键: string }, 我: string, 读的我: 谁 | null): Promise<string | null> {
+  return 这类撞号(db, customerId, "手机号", "手机号", 号, 我, 读的我);
+}
+
+export type 撞着 = { 叫法: string; 类型: "手机号" | "邮箱" | "微信"; 值: string; 键: string; 提示: string };
+
+/** 只查不组话（写事务里能用：组话要另外读库）。回收站那句过 公海话按角色 原样不变 */
+async function 这类撞着(db: 库, customerId: string | undefined, 类型: 撞着["类型"], 叫法: string, 号: { 值: string; 键: string }, 我: string, 读的我: 谁 | null): Promise<撞着 | null> {
   if (!号.值 || !号.键) return null;
-  const ids = await 全公司查号(db, "手机号", 号.值, 号.键, customerId);
+  const ids = await 全公司查号(db, 类型, 号.值, 号.键, customerId);
   // 子表里挂在回收站客户上的行也会查出 id，首条认不出（看不到删了的）= 在用的没撞，往下看回收站
   const 论 = ids.length ? await 撞号结论(db, ids, 我, 读的我, 号.值) : null;
-  if (论 && 论.状态 !== "首次录入") return `手机号 ${号.值}：${await 公海话按角色(论.提示, { id: 我 }, { 类型: "手机号", 值: 号.值, 键: 号.键 })}`;
-  if ((await 回收站里查号(db, "手机号", 号.值, 号.键, customerId)).length) return `手机号 ${号.值}：${回收站里有提示}`;
+  if (论 && 论.状态 !== "首次录入") return { 叫法, 类型, 值: 号.值, 键: 号.键, 提示: 论.提示 };
+  if ((await 回收站里查号(db, 类型, 号.值, 号.键, customerId)).length) return { 叫法, 类型, 值: 号.值, 键: 号.键, 提示: 回收站里有提示 };
   return null;
 }
+
+/** 给人看的那句；在事务外调 */
+export const 撞着话 = async ({ 叫法, 类型, 值, 键, 提示 }: 撞着, 我: string): Promise<string> => `${叫法} ${值}：${await 公海话按角色(提示, { id: 我 }, { 类型, 值, 键 })}`;
+
+async function 这类撞号(db: 库, customerId: string | undefined, 类型: 撞着["类型"], 叫法: string, 号: { 值: string; 键: string }, 我: string, 读的我: 谁 | null): Promise<string | null> {
+  const 撞 = await 这类撞着(db, customerId, 类型, 叫法, 号, 我, 读的我);
+  return 撞 ? 撞着话(撞, 我) : null;
+}
+
+const 档案号格 = [["wechat", "微信", "微信"], ["whatsapp", "手机号", "WhatsApp"], ["email", "邮箱", "邮箱"]] as const;
+type 档案号 = { wechat?: string | null; email?: string | null; whatsapp?: string | null };
+
+/**
+ * 客户外贸档案里手动改的微信 / WhatsApp / 邮箱（T-1064）：改成别家占着的就回撞到的那个。
+ * 按 跨类键 比：没动、只改格式（大小写、空格、横杠、+86、老号带的标签字）的老号不查
+ */
+export async function 档案号撞着(db: 库, customerId: string, 原: 档案号 | null | undefined, 改: 档案号, 我: string, 读的我: 谁 | null): Promise<撞着 | null> {
+  for (const [格, 类型, 叫法] of 档案号格) {
+    const 值 = String(改[格] ?? "").trim();
+    let 旧 = String(原?.[格] ?? "");
+    if (格 === "wechat" && 旧) 旧 = 清微信(旧).值;
+    const 键 = 跨类键(值).键;
+    if (!键 || 键 === 跨类键(旧).键) continue;
+    const 撞 = await 这类撞着(db, customerId, 类型, 叫法, { 值, 键 }, 我, 读的我);
+    if (撞) return 撞;
+  }
+  return null;
+}
+
+/** 这三格交的和现值一字不差 = 没动号 */
+export const 档案号动了 = (原: 档案号 | null | undefined, 改: 档案号): boolean => 档案号格.some(([格]) => 改[格] !== undefined && (改[格] ?? null) !== (原?.[格] ?? null));

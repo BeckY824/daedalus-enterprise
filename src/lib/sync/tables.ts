@@ -51,6 +51,8 @@ export const 不同步表 = [
   "CustomerNoSeq",
   // 每个人的界面偏好（T-0289）：企业版一台服务器，别的版本照旧存本机
   "UserPref",
+  // 客户星标（T-0553）：个人偏好，原来的收藏（Setting）也不同步
+  "CustomerStar",
   // 团队版项目模式 1a（2026-10-23）先只在本机；1b 接同步时挪进 同步表，路由按 Project.ownerId + customerId
   "Project", "ProjectMember", "ProjectRole", "ProjectExceptionCategory", "ProjectNodeLog", "FollowUpProject", "CustomerCreator",
   // 客户换负责人的记录（2026-10-24 企业版 D-36）：同项目模式一起先只在本机
@@ -223,6 +225,7 @@ export const 指向人的列: [string, string][] = [
   ["AiProject", "ownerId"],
   // 界面偏好（T-0289）：不建外键
   ["UserPref", "userId"],
+  ["CustomerStar", "userId"],
   ["ImportBatch", "userId"],
   ["WorkspaceAccount", "userId"],
   ["Attachment", "userId"],

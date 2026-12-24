@@ -12,6 +12,7 @@ import { 读页签, 换页签查询, 复盘页签们, 复盘页签叫法, type �
 import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import FilterSelect from "@/components/FilterSelect";
+import Skeleton from "@/components/Skeleton";
 
 /**
  * 「数据」页的壳：标题 + 三视图切换；企业版按项目时是「复盘」页：人员选择 + 「任务 | 卡点 | 沟通 | 数据」四个页签（P15 → P7）。
@@ -64,6 +65,7 @@ export default function DataShell({
   // 页签、人点了先亮起来（乐观），服务端那一屏回来之前旧内容淡一点，不挪位置
   const [切着, start] = useTransition();
   const [显签, set显签] = useOptimistic(页签);
+  const 换着页签 = 显签 !== 页签;
   const [显人, set显人] = useOptimistic(选人?.当前 ?? "");
   // 点了「自定义」先亮起来、日期段先摆出来（默认本月 1 号到今天，同服务端），不等那一屏回来
   const [显视图, set显视图] = useOptimistic(view);
@@ -195,14 +197,21 @@ export default function DataShell({
             items={复盘页签们.map((k) => ({ key: k, label: <span onMouseEnter={() => 预取(读页签(k))}>{复盘页签叫法[k]}</span> }))}
           />
           {选人 && (
-            <Drawer open={看谁开} placement="bottom" height="auto" title="看谁" className="data-shell-who-sheet" onClose={() => set看谁开(false)}>
+            <Drawer open={看谁开} placement="bottom" height="auto" title="看谁" className="data-shell-who-sheet" focusable={{ trap: false }} onClose={() => set看谁开(false)}>
               <div className="data-shell-who-sheet-body">{我的团队(() => set看谁开(false))}{人下拉(() => set看谁开(false))}</div>
             </Drawer>
           )}
-          {/* K2-5：换页签 / 换筛选 / 换人一样处理——旧内容留在原地变淡（opacity 过渡用 --t），数据到了再替换，不出骨架、不闪白 */}
-          <div className={`data-shell-body wmod-page${切着 ? " data-shell-pending" : ""}`} aria-busy={切着 || undefined}>
-            {页签 === "data" && 视图条}
-            {children}
+          {/* K2-5：换筛选 / 换人——旧内容留在原地变淡（opacity 过渡用 --t），数据到了再替换，不出骨架、不闪白。
+              换页签（T-1108，数据 / 沟通要等 2～3.5 秒）：旧页签的内容不再留着，内容区出局部占位，页头、页签照旧 */}
+          <div className={`data-shell-body wmod-page${切着 && !换着页签 ? " data-shell-pending" : ""}`} aria-busy={切着 || undefined}>
+            {换着页签 ? (
+              <div className="wmod"><Skeleton 行={6} /></div>
+            ) : (
+              <>
+                {页签 === "data" && 视图条}
+                {children}
+              </>
+            )}
           </div>
         </>
       ) : (

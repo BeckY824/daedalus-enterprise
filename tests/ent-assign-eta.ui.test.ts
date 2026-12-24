@@ -1,7 +1,7 @@
 /**
  * 自动分配「快轮到我」的两处界面（11-18 客户定第 1、2 题 A）：
  *   - 首页一行「自动分配：按现在的数，前面约 N 条轮到你」+ 旁边的估算说明；0 条写「下一条就轮到你」；没记录写「暂无法估算」；不参加（null）不画
- *   - 设置 → 线索分配（销售管理那一栏「线索配额」同一张卡）多一列「前面约几条」：约 N 条 / 下一条就轮到 / 暂无法估算 / 看不到的写「—」；卡上一句估算说明
+ *   - 设置 → 线索分配（销售管理只看到自己能改的那一块，同一张卡）多一列「前面约几条」：约 N 条 / 下一条就轮到 / 暂无法估算 / 看不到的写「—」；卡上一句估算说明
  *   - Windows 1024 / 1280 / 1366：首页那一行、线索分配表都不横向撑出（表外那层不出横向滚动条），估算说明不被截掉
  */
 import { 读全局样式 } from "./css-read";
@@ -83,9 +83,9 @@ const 设置props = {
 };
 async function 开线索分配(width: number, props: Record<string, unknown> = 设置props) {
   const { page, errors } = await 开页(browser, 设置包, props, width);
-  // 12-07 单 2a：6 组一组一页，「线索配额」段在「线索分配」组里，先切组
+  // 12-07 单 2a：6 组一组一页，销售管理那一栏在「线索分配」组里，先切组；段名按角色不分，都叫「线索分配」（T-1089 按新名分段）
   await page.locator('[data-set-group="lead"] .set-nav-grp').click();
-  await page.getByRole("tab", { name: /线索配额/ }).click();
+  await page.getByRole("tab", { name: /线索分配/ }).click();
   await page.getByTestId("org-lead-assign").waitFor();
   return { page, errors };
 }

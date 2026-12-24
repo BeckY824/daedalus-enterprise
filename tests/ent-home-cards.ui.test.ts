@@ -70,17 +70,26 @@ it("暂未跟进、3 天内回公海有数才标橙色（红色只留给已过�
   await page.close();
 });
 
-it("首页定稿（12-07）：独立白卡（细描边 + 柔影）；0 值数字次文字色；说明一行短句；完整口径在 ⓘ 浅色浮层；窄宽度不溢出", async () => {
+it("首页定稿（T-1092）：独立冰雾底卡（不描边，悬停白底柔影）；0 值数字次文字色；说明一行短句；完整口径在 ⓘ 浅色浮层；窄宽度不溢出", async () => {
   const { page, errors } = await 打开({ "month-new": 0, key: 2, "no-follow": 0, "due-soon": 4 });
   const 卡 = page.locator(".home-cards .home-card");
   await expect.poll(() => 卡.count()).toBe(4);
   const 色 = (sel: string, 属: string) => page.evaluate(([s, a]) => { const d = document.createElement("div"); d.style.cssText = `${a === "color" ? "color" : "background"}:var(${s})`; document.body.appendChild(d); const c = a === "color" ? getComputedStyle(d).color : getComputedStyle(d).backgroundColor; d.remove(); return c; }, [sel, 属]);
-  // 12-08 对稿：白底 + 1px 细描边 + 柔影的独立卡（白底正文上也看得出卡）
+  // T-1092 首页微调⑥（改掉 12-08 的描边白卡）：不描边、无影、冰雾底圆角独立卡；白底正文上靠底色看得出卡；悬停变白 + 柔影
+  // 静止态：指针先挪到卡列外面（卡宽 320，这里在右下空白处），全套并跑时出现过量到悬停那条影子
+  await page.mouse.move(800, 700);
+  const 雾 = await 色("--sc-mist", "background");
+  expect(雾).not.toBe(await 色("--shell-card-bg", "background"));
   for (let i = 0; i < 4; i++) {
-    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("1px");
-    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe("none");
-    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await 色("--shell-card-bg", "background"));
+    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
+    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).boxShadow)).toBe("none");
+    expect(await 卡.nth(i).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(雾);
+    expect(await 卡.nth(i).evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThan(0);
   }
+  await 卡.nth(1).hover();
+  await expect.poll(() => 卡.nth(1).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(await 色("--shell-card-bg", "background"));
+  await expect.poll(() => 卡.nth(1).evaluate((e) => getComputedStyle(e).boxShadow)).not.toBe("none");
+  await page.mouse.move(0, 0);
   // 0 值次文字色；有数的不是
   const 数色 = (i: number) => 卡.nth(i).locator(".home-card-v").evaluate((e) => getComputedStyle(e).color);
   expect(await 数色(0)).toBe(await 色("--text-muted", "color"));

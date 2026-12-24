@@ -180,6 +180,28 @@ describe("备用模型 LLM_FALLBACK_MODEL", () => {
 });
 
 describe("T-0705 审修：总等待不翻倍", () => {
+  // 时间走假钟：定时器一个接一个拨到请求结束，量的是假钟走了多少，机器忙不忙不影响
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    // AbortSignal.timeout 是原生计时，假钟管不到，换成走假钟的
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const c = new AbortController();
+      setTimeout(() => c.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError")), ms);
+      return c.signal;
+    });
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** 拨到这次请求有结果为止，返回结果和假钟走过的毫秒 */
+  async function 走到完<T>(起一次: () => Promise<T>) {
+    let 完 = false;
+    const t0 = Date.now();
+    const p = 起一次().finally(() => { 完 = true; });
+    p.catch(() => {});
+    while (!完) await vi.advanceTimersToNextTimerAsync();
+    return { p, 用时: Date.now() - t0 };
+  }
+
   /** 一个只认 signal 的 fetch：模型 → 多久后回（null = 一直不回，等超时） */
   function 慢桩(延: (模型: string) => number | null | "429") {
     请求 = [];
@@ -204,9 +226,8 @@ describe("T-0705 审修：总等待不翻倍", () => {
     首字等待毫秒.短输出 = 300;
     重发时限.保底 = 20;
     慢桩((m) => (m === 主 ? null : 250));
-    const t0 = performance.now();
-    expect(await 问({ timeoutMs: 1000, maxTokens: 1500 })).toEqual({ ok: true });
-    const 用时 = performance.now() - t0;
+    const { p, 用时 } = await 走到完(() => 问({ timeoutMs: 1000, maxTokens: 1500 }));
+    expect(await p).toEqual({ ok: true });
     expect(请求.at(-1)?.model).toBe(备);
     expect(用时).toBeLessThan(1100); // 原来 主 1000（用满）+ 备 250 ≈ 1250
   });
@@ -215,9 +236,8 @@ describe("T-0705 审修：总等待不翻倍", () => {
     const { 重发时限 } = await import("@/lib/llm");
     重发时限.保底 = 20;
     慢桩((m) => (m === 主 ? "429" : null));
-    const t0 = performance.now();
-    await expect(问({ timeoutMs: 1000, maxTokens: 1500 })).rejects.toThrow();
-    const 用时 = performance.now() - t0;
+    const { p, 用时 } = await 走到完(() => 问({ timeoutMs: 1000, maxTokens: 1500 }));
+    await expect(p).rejects.toThrow();
     expect(用时).toBeLessThan(1150); // 原来 400 + 1000 = 1400
   });
 });

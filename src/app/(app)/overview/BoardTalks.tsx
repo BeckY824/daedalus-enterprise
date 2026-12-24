@@ -6,7 +6,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Pagination, Segmented, Tooltip } from "antd";
-import { dayjs } from "@/lib/utils";
+import { dayjs, fmtDateTime } from "@/lib/utils";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { 有值 } from "@/lib/empty-value";
 import EmptyState from "@/components/EmptyState";
@@ -18,10 +18,11 @@ import {
 import type { 缺沟通 } from "@/lib/project/review-extras";
 import CustomRangePicker from "@/components/CustomRangePicker";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
-import { 沟通按天, 沟通时刻, 有字 } from "@/lib/project/talk-days";
+import { 沟通按天, 有字 } from "@/lib/project/talk-days";
 import { 项目名另写 } from "@/lib/project/board-todos";
 import { TalkKindSwitch } from "./BoardTopics";
 import FilterSelect from "@/components/FilterSelect";
+import { 千分 } from "./data-fmt";
 
 /**
  * 复盘页「沟通」页签（P7 U-复盘-01；11-01 参考复盘稿融合改成时间线）：这一圈负责人的项目上记的跟进（谁记的都算：11-03 C6-2 推翻了 11-02「别人记的不算」，换负责人后前任记的跟着项目走；首页 AI 的「跟进次数」只数本人记的，口径不同），时间倒序。
@@ -76,7 +77,6 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
 
   const 方式下拉 = (
       <FilterSelect<沟通方式 | "">
-              size="small"
               className="rtalk-m"
               aria-label="沟通方式"
               value={方式}
@@ -169,7 +169,7 @@ function 沟通条({ x, 去 }: { x: 复盘沟通行; 去: () => void }) {
       >
         <div className="rtalk-k-top">
           {/* 日子在分组标题上，这里只写钟点；只记了日子的（没有钟点）写「—」不写 00:00。悬停看全 */}
-          <time className="btodo-time nowrap" dateTime={x.时间} title={沟通时刻(x.时间)}>{isCalendarDate(x.时间) ? "—" : dayjs(x.时间).format("HH:mm")}</time>
+          <time className="btodo-time nowrap" dateTime={x.时间} title={fmtDateTime(x.时间)}>{isCalendarDate(x.时间) ? "—" : dayjs(x.时间).format("HH:mm")}</time>
           <Tooltip title={提示} placement="topLeft" mouseEnterDelay={0.4}>
             <span className="rtalk-proj">
               {名}
@@ -196,10 +196,10 @@ function 缺沟通块({ 缺 }: { 缺: 缺沟通 }) {
     <aside className="btodo-list rtalk-side is-now" aria-label="还没沟通过的项目">
       {/* 390：整块收成一行「还有 N 个项目没沟通过 ›」（R-新10） */}
       {缺.总数 > 0 && (
-        <Link href="/projects?f=no-follow" className="rtalk-side-line">还有 {缺.总数.toLocaleString("zh-CN")} 个项目没沟通过 ›</Link>
+        <Link href="/projects?f=no-follow" className="rtalk-side-line">还有 {千分(缺.总数)} 个项目没沟通过 ›</Link>
       )}
       <div className="btodo-head">
-        <b className="section-title">还没沟通过的项目<span className="card-count">（{缺.总数.toLocaleString("zh-CN")}）</span></b>
+        <b className="section-title">还没沟通过的项目<span className="card-count">（{千分(缺.总数)}）</span></b>
       </div>
       {缺.行.length === 0 ? (
         <p className="btodo-recycle-off">在推的项目都记过沟通了。</p>
@@ -218,7 +218,7 @@ function 缺沟通块({ 缺 }: { 缺: 缺沟通 }) {
           ))}
         </ul>
       )}
-      {缺.总数 > 0 && <Link href="/projects?f=no-follow" className="link-strong rtalk-side-more">看全部 {缺.总数} 个 ›</Link>}
+      {缺.总数 > 0 && <Link href="/projects?f=no-follow" className="link-strong rtalk-side-more">看全部 {千分(缺.总数)} 个 ›</Link>}
     </aside>
   );
 }

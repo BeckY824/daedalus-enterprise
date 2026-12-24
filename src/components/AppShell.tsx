@@ -23,7 +23,6 @@ import {
   SettingOutlined,
   DeploymentUnitOutlined,
   CalendarOutlined,
-  MenuOutlined,
   LogoutOutlined,
   DownOutlined,
   SwapOutlined,
@@ -67,6 +66,7 @@ import { 企业版根目录, 企业版亮项, 企业版页名, type 根目录图
 import { 切换视图Provider } from "@/components/ViewAsContext";
 import ViewAsPicker from "@/components/ViewAsPicker";
 import { 左栏收窄 } from "@/lib/rail-mini";
+import MobileNavDrawer from "@/components/MobileNavDrawer";
 import { ListMemory, useNavOwner, useRailHref } from "@/components/ListReturn";
 import { 设列表主人, 清列表记忆, 记左栏去 } from "@/lib/list-return";
 import { 清会话偏好 } from "@/lib/local-pref";
@@ -84,9 +84,7 @@ declare global {
 type Props = {
   user: SessionUser;
   workspace?: { name: string };
-  /** 左栏「收藏的客户」（lib/favorites.ts）。没收藏过就整栏不出现 */
-  收藏?: { id: string; name: string }[];
-  /** 左栏「收藏的项目」（11-02）。同上，没收藏过就没有这一栏。去 = 点了去哪（lib/favorites.ts 读项目收藏：项目页会跳去的客户页地址；没给 = /projects/<id>） */
+  /** 左栏「收藏的项目」（11-02）。没收藏过就整栏不出现。去 = 点了去哪（lib/favorites.ts 读项目收藏：项目页会跳去的客户页地址；没给 = /projects/<id>） */
   项目收藏?: { id: string; name: string; 去?: string }[];
   /** 导航项右边的数（2026-10-02 照毛玻璃原型）：客户总数、在谈的商机。只给有意义的那几项 */
   计数?: Partial<Record<string, 或晚到<number>>>;
@@ -219,7 +217,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   useKeyboardLift();
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
   // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串
@@ -752,32 +750,27 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
         <Header className="m-top" style={{ display: "flex", alignItems: "center", padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: "var(--m-top-h)" }}>
-          <Dropdown
-            trigger={["click"]}
-            /* 手机没有悬停（PR-B 11-25）：菜单一打开就把要去的那几页一页一页整页取回来，只取电脑空闲预热那份名单里、菜单上真有的项
-               （菜单预热页：主组按 CRM_NAV_PREWARM 筛），不放开到菜单里的全部页——少即是多，省服务器；服务器吃不消时和电脑一起收。
-               客户、公海先取，每页隔 300ms；菜单一关、点了哪项，没发的就撤掉；名单外的项，手指按到哪一项才取哪一项 */
-            onOpenChange={(开) => {
+          {/* 手机没有悬停（PR-B 11-25）：菜单一打开就把要去的那几页一页一页整页取回来，只取电脑空闲预热那份名单里、菜单上真有的项
+              （菜单预热页：主组按 CRM_NAV_PREWARM 筛），不放开到菜单里的全部页——少即是多，省服务器；服务器吃不消时和电脑一起收。
+              客户、公海先取，每页隔 300ms；菜单一关、点了哪项，没发的就撤掉；名单外的项，手指按到哪一项才取哪一项。
+              点的那一项立刻算选中（同电脑左栏的 去向）：新页慢、人再打开菜单，亮的是刚点的那项，不是还没离开的那页 */}
+          <MobileNavDrawer
+            产品名={产品名}
+            亮项={亮项}
+            items={[...nav.map(({ key, icon, label }) => ({ key, icon, label, onTouchStart: desktop ? undefined : (e: React.TouchEvent) => 悬停预取.触(左栏地址(key), e) })), { key: "/settings", icon: <SettingOutlined />, label: "设置" }]}
+            开合={(开) => {
               菜单批.current();
               菜单批.current = 开 && !desktop ? 排预热(router, 菜单预热页, { 间隔: 菜单间隔, 解析: (k) => 左栏地址此刻.current(k, true) }) : () => {};
             }}
-            menu={{
-              /* 整行可点：label 里塞 <Link> 的话，点在图标或右边空白上只会把菜单关掉。onTouchStart 原样挂到那一行的 li 上 */
-              items: [...nav.map(({ key, icon, label }) => ({ key, icon, label, onTouchStart: desktop ? undefined : (e: React.TouchEvent) => 悬停预取.触(左栏地址(key), e) })), { key: "/settings", icon: <SettingOutlined />, label: "设置" }],
-              /* 点的那一项立刻算选中（同电脑左栏的 去向）：新页慢、人再打开菜单，亮的是刚点的那项，不是还没离开的那页 */
-              selectedKeys: [亮项],
-              onClick: ({ key }) => {
-                // 点了就要走了：菜单那一批还没发的不再发，别和真跳转挤
-                菜单批.current();
-                菜单批.current = () => {};
-                if (key !== selectedKey) set去向(key);
-                记左栏去(左栏地址(key), key);
-                跳.push(左栏地址(key));
-              },
+            点={(key) => {
+              // 点了就要走了：菜单那一批还没发的不再发，别和真跳转挤
+              菜单批.current();
+              菜单批.current = () => {};
+              if (key !== selectedKey) set去向(key);
+              记左栏去(左栏地址(key), key);
+              跳.push(左栏地址(key));
             }}
-          >
-            <Button type="text" icon={<MenuOutlined />} aria-label="打开导航菜单" />
-          </Dropdown>
+          />
           <Link href="/dashboard" aria-label={产品名} className="m-top-logo"><Logo size={20} /></Link>
           <span style={{ flex: 1 }} />
           {/* 手机上 AI 入口不悬浮：缩成顶栏里搜索左边那颗彩球（1216 总控定）；哪些页出、dock 开着时不出，判断同原来的浮标 */}
@@ -850,7 +843,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             <button type="button" className="rail-search" data-rail-tip="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} aria-label={页内占着CmdK ? "搜索" : `搜索（${modifier}K）`}>
               <SearchOutlined />
               <span>搜索</span>
-              {/* 首页的 ⌘K 是「回问答框」、记录页是「换一位」：那两处不写，免得标签和按下去的对不上（lib/roster.ts） */}
+              {/* 记录页的 ⌘K 是「换一位」：那里不写，免得标签和按下去的对不上（lib/roster.ts） */}
               {!页内占着CmdK && <kbd><Shortcut>⌘K</Shortcut></kbd>}
             </button>
           ))}
@@ -868,10 +861,9 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             {nav.filter((n) => n.组 === "更多").map((n) => 一项(n))}
           </div>
         )}
-        {(收藏.length > 0 || 项目收藏.length > 0) && (
+        {项目收藏.length > 0 && (
           <div className="rail-favs">
             {[
-              { 名: `收藏的${b.customer}`, 标: "收藏的客户", 路: "/customers", 项: 收藏 },
               { 名: "收藏的项目", 标: "收藏的项目", 路: "/projects", 项: 项目收藏 },
             ].filter((栏) => 栏.项.length > 0).map((栏) => (
               <div key={栏.路} className="rail-fav" aria-label={栏.标}>

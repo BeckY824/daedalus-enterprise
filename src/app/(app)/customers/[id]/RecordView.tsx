@@ -16,6 +16,9 @@ import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo,
 import { useOwnEditUntil } from "./useOwnEditUntil";
 import { 只读上下文, 只能看的格上下文, 资料改挡上下文 } from "./read-only";
 import { useRouter } from "next/navigation";
+import { 存完回抽屉 } from "@/lib/drawer-return";
+import { useNextDue } from "../DueFollow";
+import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { 疑似重复页, 疑似重复公海页 } from "../dupe-words";
 import { LinkPending } from "@/components/NavProgress";
@@ -113,7 +116,7 @@ import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 公海标签 } from "@/lib/pool";
 import { 带走说法 } from "@/lib/carry-over";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
-import { 少动, 滚法 } from "@/lib/reduced-motion";
+import { 少动 } from "@/lib/reduced-motion";
 import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "../pool-actions";
 import { useDeleteCustomers } from "../useDeleteCustomers";
 import DeletePendingLine from "@/components/DeletePendingLine";
@@ -125,6 +128,7 @@ import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
 import InvalidProofList from "@/components/InvalidProofList"; import { 记一次使用 } from "@/lib/use-count-client";
+import { 滚到并闪 } from "@/lib/flash"; import { useFlashNew } from "@/lib/use-flash-new";
 
 /**
  * 记录页（v0.4）：三栏。
@@ -286,6 +290,7 @@ export default function RecordView({
   const 虚线的 = !全只读话.includes("市场成员") && !全只读话.includes("创建");
   const { 曲线, 时长, 间隔 } = useMotionTheme();
   const router = useRouter();
+  const 回列表 = useNavGo(); const 接力 = useNextDue(customer.id, 回列表.push); // T-1073：「我待跟的」里点记沟通进来的，记完接下一位
   const AI已用完 = useAiOutOfCredits();
   const b = useBusiness();
   // 企业版只用项目（P14 第 6 条）：时间线是各项目沟通记录的汇总，翻页走汇总那条查询
@@ -442,11 +447,7 @@ export default function RecordView({
     // 只改地址、不重新取页面：router.replace 会让服务端按「没有 focus」重画，计划条随即换回最早那条，
     // 人刚看到叫他的那条闪一下就被换走了（整套 e2e 抓到过新旧两份同在页面上）。原生 replaceState 接进 Next 路由，不重画
     window.history.replaceState(null, "", window.location.pathname);
-    if (!el) return;
-    el.scrollIntoView({ block: "center", behavior: 滚法() });
-    el.classList.add("rec-tl-item-flash");
-    const t = setTimeout(() => el.classList.remove("rec-tl-item-flash"), 1600);
-    return () => clearTimeout(t);
+    滚到并闪(el);
     // 只在进来那一下看
   }, []);
   /** 进来那一下用的「点跟进」（?do=followup）：只在第一次画完时调，拿第一次的就够 */
@@ -456,6 +457,7 @@ export default function RecordView({
   const [contactOpen, setContactOpen] = useState(false);
   // 刚加的联系人（11-03 C1-8）：这一页上排最前、底色闪一下淡掉（只动底色不位移，减弱动态下照样不晃）
   const [刚加的联系人, set刚加的联系人] = useState<string | null>(null);
+  useFlashNew(刚加的联系人);
   /** 企业版左栏联系人（设计语言 D3 · M4-a 方案 A）：先摊开前 3 位，其余收在「展开其余 N 位」后面 */
   const [其余联系人开, set其余联系人开] = useListKeep(`list-keep:rec:${customer.id}:contacts`, false);
   const [我的组开, set我的组开] = useState(true);
@@ -628,7 +630,7 @@ export default function RecordView({
     const t = window.setTimeout(() => {
       const 格 = document.querySelector<HTMLElement>(`[data-field="${m[1]}"]`);
       if (!格) return void set就地话({ 话: "这一页上没有要补的那一格，回项目页看缺项上写的在哪里填" });
-      格.scrollIntoView({ block: "center", behavior: "smooth" });
+      滚到并闪(格);
       格.focus();
     }, 80);
     return () => window.clearTimeout(t);
@@ -1160,7 +1162,7 @@ export default function RecordView({
   const 一组 = (c: ContactRow) => (
     <Fragment key={c.id}>
       {c.id === 其他起点 && <div className="rec-contact-sub">这位客户的其他联系人</div>}
-      <div className={`rec-contact rec-cg${c.id === 刚加的联系人 ? " rec-tl-item-flash" : ""}`} data-contact={c.id}>
+      <div className="rec-contact rec-cg" data-contact={c.id}>
         <ContactLinks customerId={customer.id} c={c} 只读={联系人只读 || 视图中} 头={(更多) => 联系人头(c, 更多)} 合成={有合成权 && !合成灰因(c) ? () => 开合并({ 种: "联系人", 留: 合成人(c), 们: 可合成的人 }) : undefined} 合成灰={合成灰因(c)}>
           {联系人身(c)}
         </ContactLinks>
@@ -1785,7 +1787,7 @@ export default function RecordView({
             {contacts.length === 0 && <div className="rec-empty">还没有联系人</div>}
             {企业 ? 企业联系人们 : 刚加的排前(排好的联系人, 刚加的联系人).map((c) => (
               <Fragment key={c.id}>
-              <div className={`rec-mini${c.id === 刚加的联系人 ? " rec-tl-item-flash" : ""}`}>
+              <div className="rec-mini" data-contact={c.id}>
                 <Avatar size={26} style={{ background: avatarColor(c.name), color: AVATAR_TEXT, fontSize: 12 }}>{initial(c.name)}</Avatar>
                 {/* 截断成「母亲…」之后，鼠标停上去得看得到全名 */}
                 <span className="rec-mini-n" title={c.name}>
@@ -2021,7 +2023,7 @@ export default function RecordView({
       {/* 1180 以下 AI 收进抽屉。面板本身一个字都不用改——它的状态挂在
           进程内任务表上（lib/ai-jobs），不在组件 state 里，关掉再开还在那儿 */}
       {aiEnabled && (!!项目区 || !量到 || AI在抽屉里) && (
-        <Drawer placement="right" styles={{ wrapper: { width: 380 } }} open={AI抽屉开着} afterOpenChange={(o) => { if (o) 记一次使用("cust-ai-drawer"); }} onClose={() => setAI抽屉开着(false)} title={`AI · ${叫这位}`}>
+        <Drawer placement="right" rootClassName="side-drawer ai-drawer" styles={{ wrapper: { width: "min(380px, calc(100vw - 16px))" } }} open={AI抽屉开着} afterOpenChange={(o) => { if (o) 记一次使用("cust-ai-drawer"); }} onClose={() => setAI抽屉开着(false)} title={`AI · ${叫这位}`}>
           <AiPanel customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} />
         </Drawer>
       )}
@@ -2029,7 +2031,8 @@ export default function RecordView({
       {/* 弹窗：新建/编辑跟进仍用完整表单（字段多），其余小表单也保留 */}
       <FollowUpForm
         open={followOpen}
-        onClose={() => setFollowOpen(false)}
+        onClose={() => { setFollowOpen(false); 接力.关了(); }}
+        跳过={followInit.record ? undefined : 接力.跳过} 跳着={接力.跳着} 抬头={followInit.record ? null : 接力.抬头}
         onSaved={(新id) => {
           setFollowOpen(false);
           速记稿.存好了();
@@ -2037,6 +2040,7 @@ export default function RecordView({
           if (followInit.record?.id) void history.refreshRow(followInit.record.id).catch(() => 说就地("跟进已保存，请刷新页面核对最新内容"));
           // 2-二-2d：新记一条也就地读回这一条，「沟通记录」的数立刻 +1，不等整页重渲染回来（同 id 合并，重渲染回来不会重复）
           else if (新id) void history.refreshRow(新id).catch(() => undefined);
+          if (!followInit.record) { 接力.记完(); 存完回抽屉(回列表.push); } // T-1071：抽屉点进来的，记完回列表
           // 已 revalidatePath 的保存不再 router.refresh（跳转优化 PR-B 11-25）：动作里 revalidatePath 了，Next 在同一个回包里就把这页重新渲染好带回来；再 refresh 是让服务器把整页再算一遍，还会把预取缓存再清一次（saveFollowUp 存成了都 刷新待办 → revalidatePath 这位客户）
         }}
         customerId={customer.id}

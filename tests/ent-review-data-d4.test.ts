@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { 占比字, 瀑布图例行高, 瀑布图例最多行, 瀑布图例间距, 瀑布网格顶, 瀑布最小柱 } from "@/app/(app)/overview/data-fmt";
+import { 占比字, 瀑布图例行高, 瀑布图例最多行, 瀑布图例间距, 瀑布网格顶, 瀑布最小柱, 千分 } from "@/app/(app)/overview/data-fmt";
 
 const 读 = (f: string) => readFileSync(join(process.cwd(), "src/app/(app)/overview", f), "utf8");
 
@@ -18,7 +18,9 @@ describe("复盘数据页 D4 守卫", () => {
   it("15 阶段柱图：0 个的阶段也写「0」标签（含「签订合同 0」）", () => {
     const src = 读("ProjectStatsView.tsx");
     expect(src).not.toMatch(/p\.value \? String\(p\.value\) : ""/);
-    expect(src).toMatch(/formatter: \(p: \{ value: number \}\) => String\(p\.value\)/);
+    // T-1108：图上的数统一带千分位；0 照样写出「0」
+    expect(src).toMatch(/formatter: \(p: \{ value: number \}\) => 千分\(p\.value\)/);
+    expect(千分(0)).toBe("0");
   });
 
   it("按负责人（现在）表有且只有一列定了默认排序箭头：订单金额 ↓", () => {

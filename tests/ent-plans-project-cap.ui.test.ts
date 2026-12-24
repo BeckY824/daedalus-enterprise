@@ -23,29 +23,34 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import { 压项目 } from '@/lib/plans-project-light';
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
     const 现在 = new Date(1_700_000_000_000); // 注入时钟，日期都从它往前 / 往后推
     const 日 = (d) => new Date(现在.getTime() + d * 86400000).toISOString();
     const 造 = (前缀, 数, 天, ownerId) => Array.from({ length: 数 }, (_, i) => ({ key: 'project:' + 前缀 + i, id: 前缀 + i, 项目名: 前缀 + '项目' + i, 下一步: '跟进' + i, 时间: 日(天).slice(0, 10), 有效时刻: 日(天), ownerId, ownerName: '同事' }));
     const 项目们 = [...造('p', 250, -3, 'u1'), ...造('t', 130, 30, 'u1'), ...造('m', 120, -2, 'me')];
-    window.__画 = () => createRoot(document.getElementById('root')).render(
+    window.__画 = (分批) => { const 轻 = 分批 ? 压项目(项目们.map((x) => ({ id: x.id, 时间: x.时间, ownerId: x.ownerId, 在公海: false }))) : undefined;
+    const 头 = 分批 ? 项目们.filter((x) => Number(x.id.slice(1)) < 100) : 项目们;
+    window.__取过 = [];
+    const 补 = async (keys) => { window.__取过.push(keys.length); if (window.__取过.length === 1) throw new Error('断网'); return { plans: [], tasks: [], 项目下一步: 项目们.filter((x) => keys.includes(x.key)) }; };
+    createRoot(document.getElementById('root')).render(
       <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}>
-        <PlansView meId="me" 公海事项锁={true} 我是系统管理员={true} 全员={true} 预选客户={null} 直接新建={false} plans={[]} tasks={[]} done={[]} 项目下一步={项目们} 项目下一步总数={900} 进不了的客户={[]} 改不了的客户={[]} />
+        <PlansView meId="me" 公海事项锁={true} 我是系统管理员={true} 全员={true} 预选客户={null} 直接新建={false} plans={[]} tasks={[]} done={[]} 项目下一步={头} 项目轻={轻} 补详情={补} 项目下一步总数={900} 进不了的客户={[]} 改不了的客户={[]} />
       </BusinessProvider></App></ConfigProvider>
-    );
+    ); };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-const 开 = async () => {
+const 开 = async (分批 = false) => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.clock.setFixedTime(new Date(1_700_000_000_000)); // 分组用页面里的 dayjs()，钉在注入时钟上
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/follow-ups/plans");
   await page.addScriptTag({ content: bundle });
-  await page.evaluate(() => { (window as unknown as { __画: () => void }).__画(); });
+  await page.evaluate((v) => { (window as unknown as { __画: (v: boolean) => void }).__画(v); }, 分批);
   await page.locator(".plan-row").first().waitFor();
   return { page, errors };
 };
@@ -75,6 +80,19 @@ it("各组计数各自的：点「逾期」组再看，「以后」组仍是 100
   await page.getByText("我的", { exact: true }).first().click(); // 切到「我的」：只剩 me 名下的 120 条逾期，计数复位后先摆 100
   await page.getByText("我名下，计划时间已经过去了").waitFor();
   expect(await 组行数(page, "逾期")).toBe(100);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("分批下发（T-1071）：组头条数照全部，再看才去取；没取到能重试，取回来照原顺序摆", async () => {
+  const { page, errors } = await 开(true);
+  expect(await page.locator(".plan-g-p").first().innerText()).toBe("370");
+  const 逾期 = page.locator(".plan-g", { has: page.locator('.plan-g-h b:text-is("逾期")') });
+  await 逾期.getByRole("button", { name: /再看 100 个项目下一步/ }).click();
+  await 逾期.getByRole("button", { name: /重\s*试/ }).first().click();
+  await 逾期.getByText("p项目199", { exact: true }).waitFor();
+  expect(await 组行数(page, "逾期")).toBe(200);
+  expect(await 逾期.locator(".plan-row-wait").count()).toBe(0);
   expect(errors).toEqual([]);
   await page.close();
 });

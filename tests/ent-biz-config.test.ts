@@ -151,7 +151,10 @@ describe("导入入口跟导入权限走", () => {
     expect(body).toContain("导入记录={能导入 && (!企业版() || 可进)}");
     const view = await readFile("src/app/(app)/settings/SettingsView.tsx", "utf8");
     expect(view).toContain("导入记录 = true,");
-    expect(view).toMatch(/\.\.\.\(导入记录 \? \[\{ key: "imports"/);
+    // 两个导入段合成一段「导入」（T-1089）：有其一才摆这段，历次导入记录那一块仍只跟 导入记录 走
+    expect(view).toMatch(/\.\.\.\(导入记录 \|\| 企业版导入 \? \[\{ key: "imports"/);
+    expect(view).toMatch(/\{导入记录 && <><h3 [^>]*>历次导入记录<\/h3><ImportsTab \/><\/>\}/);
+    expect(view.match(/<ImportsTab \/>/g)).toHaveLength(1);
   });
 
   it("空库「去导入」用 能导入导出，不只认老板", async () => {

@@ -721,13 +721,15 @@ async function 勾完成挡(me: Awaited<ReturnType<typeof requireUser>>, 哪种:
 export async function toggleTask(id: string, done: boolean) {
   try {
     const me = await requireUser();
+    // 空编号会改到全部待办（updateMany 丢掉 undefined 条件），同 completePlan（T-0979）
+    if (typeof id !== "string" || !id) return { ok: false as const, error: "没找到这条待办" };
     const 挡 = await 勾完成挡(me, "task", id);
     if (挡) return { ok: false as const, error: 挡 };
-    const t = await prisma.task.update({
-      where: { id },
-      data: { done, doneAt: done ? new Date() : null },
-    });
-    await recordAudit({
+    // 同状态重复提交（慢时点了两下）不重写首次完成时间、不再记操作记录，同 completePlan
+    const 变 = await prisma.task.updateMany({ where: { id, done: !done }, data: { done, doneAt: done ? new Date() : null } });
+    // 一条没改到：状态本来就是这样，或改不了、不在了——空写一次，后两种照原样报
+    const t = 变.count ? await prisma.task.findUniqueOrThrow({ where: { id } }) : await prisma.task.update({ where: { id }, data: {} });
+    if (变.count) await recordAudit({
       user: me, action: "update", entity: "Task", entityId: id,
       summary: `待办「${t.title}」标记为${done ? "已完成" : "未完成"}`,
     });

@@ -11,7 +11,8 @@ import type { Browser, Page } from "playwright";
 
 const 服务端动作 = (src: string) => /^\s*(\/\*[\s\S]*?\*\/\s*|\/\/.*\n\s*)*["']use server["']/.test(src);
 
-const plugin: Plugin = { name: "settings-stub", setup(b) {
+/** 自己打包的用例也能挂：server action 一律换假的，新增的动作文件不用逐个补 */
+export const 动作桩插件: Plugin = { name: "settings-stub", setup(b) {
   b.onResolve({ filter: /^next\/navigation$/ }, () => ({ path: "next-nav", namespace: "fixture" }));
   // 文件开头写着 "use server" 的（server action 文件）：每个 export 换成假的
   b.onLoad({ filter: /\/src\/.*\.tsx?$/ }, (a) => {
@@ -34,7 +35,7 @@ const plugin: Plugin = { name: "settings-stub", setup(b) {
 /** 打包：entry 是一段 tsx，里面自己挂 window.__render */
 export async function 打包(entry: string): Promise<string> {
   return (await build({ stdin: { contents: entry, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic",
-    alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, banner: { js: "var process=globalThis.process??{env:{}};" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+    alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, banner: { js: "var process=globalThis.process??{env:{}};" }, plugins: [动作桩插件], logLevel: "silent" })).outputFiles[0].text;
 }
 
 /** 开一页：挂好 globals.css 和设置页的样式、打好的包，调 window.__render(props) */

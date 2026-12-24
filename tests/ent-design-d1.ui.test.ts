@@ -63,11 +63,12 @@ const 亮 = (rgb: string) => {
 };
 const 对比 = (a: string, b: string) => { const [x, y] = [亮(a), 亮(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
-it("输入框：白底 + --field-line；悬停 --field-line-hover；聚焦主色框 + 光晕；报错红框（D17）", async () => {
+it("输入框：白底 + --input-line（对白 ≥3:1）；悬停 --text-muted；聚焦主色框 + 光晕；报错红框（D17）", async () => {
   const { page, errors, 色, 底, 样 } = await open(1366);
   try {
-    const [线, 线深, 主, 红, 白] = [await 色("--field-line"), await 色("--field-line-hover"), await 色("--brand"), await 色("--danger"), await 底("--panel")];
-    expect(线).toBe("rgb(199, 199, 204)");
+    const [线, 线深, 主, 红, 白] = [await 色("--input-line"), await 色("--text-muted"), await 色("--brand"), await 色("--danger"), await 底("--panel")];
+    expect(线).toBe("rgb(142, 142, 147)");
+    expect(对比(线, 白)).toBeGreaterThanOrEqual(3);
     const 静 = await 样("#in");
     expect(静.框).toBe(线);
     expect(静.底).toBe(白);

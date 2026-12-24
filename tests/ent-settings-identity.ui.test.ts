@@ -59,8 +59,8 @@ it("各身份看到的页签：系统管理员全有、按「我要做什么」�
   try {
     await a.page.getByRole("tab", { name: /个人资料/ }).waitFor();
     const 有 = await 全页签(a.page);
-    expect(有).toEqual(expect.arrayContaining(["个人资料", "我能做什么", "团队成员", "客户回收", "操作日志"]));
-    expect(有).not.toContain("全公司规则");
+    expect(有).toEqual(expect.arrayContaining(["个人资料", "我能做什么", "成员与部门", "公海与回收", "操作日志"]));
+    expect(有).not.toContain("全公司规则"); // 并进「我能做什么」
     // 「线索分配」组的两段（线索配额、线索分配栏）要传各自的数据才挂，这份 props 没传，组就不列；其余 5 组都在
     for (const [, g] of 组们表.filter(([k]) => k !== "lead")) await a.page.getByRole("button", { name: g, exact: true }).waitFor();
     expect(a.errors).toEqual([]);
@@ -69,7 +69,7 @@ it("各身份看到的页签：系统管理员全有、按「我要做什么」�
   const b = await 开页(browser, 页包, props("成员"));
   try {
     await b.page.getByRole("tab", { name: /个人资料/ }).waitFor();
-    expect(await 页签们(b.page)).toEqual(["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "全公司规则"]);
+    expect(await 页签们(b.page)).toEqual(["个人资料", "登录与密码", "外观与快捷键", "我能做什么"]);
     await b.page.getByText("销售管理 · 灰掉的只能看", { exact: false }).waitFor();
     // 我能做什么：按身份列，进后台设置是「不能」
     await b.page.getByRole("tab", { name: /我能做什么/ }).click();
@@ -89,7 +89,7 @@ it("销售管理看日志（E-490 B）：只个人身份多「操作日志」「
     // ?tab=audit 落在「数据与记录」组，这一组只有这两栏；其余个人栏、全公司规则在「我的」组
     expect(await 页签们(page)).toEqual(["操作日志", "必填拦截记录"]);
     await 切到组(page, "me");
-    expect(await 页签们(page)).toEqual(["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "全公司规则"]);
+    expect(await 页签们(page)).toEqual(["个人资料", "登录与密码", "外观与快捷键", "我能做什么"]);
     await 切到组(page, "data");
     await page.getByText("只显示你和你的下属的操作", { exact: false }).waitFor();
     await page.getByRole("tab", { name: /必填拦截记录/ }).click();
@@ -136,7 +136,7 @@ it("市场管理单有一栏「线索分配」（客户 11-21 选 A）：只能�
     await page.getByTestId("org-lead-pause-only").waitFor();
     const 有 = await 页签们(page);
     expect(有).toContain("线索分配");
-    for (const 没 of ["团队成员", "组织架构", "项目模式", "客户回收", "操作日志", "导入记录", "AI 接入", "业务配置"]) expect(有).not.toContain(没);
+    for (const 没 of ["成员与部门", "谁能看什么", "阶段与推进", "公海与回收", "操作日志", "导入", "AI 与录音点评", "业务基础"]) expect(有).not.toContain(没);
     // 允许那一行只有允许 / 暂停两态，点暂停就调 设自动分配参与
     const 段 = page.getByTestId("org-lead-auto-u9");
     expect((await 段.locator(".ant-segmented-item").allInnerTexts()).map((t) => t.trim())).toEqual(["允许", "暂停"]);
@@ -155,7 +155,10 @@ it("全公司规则：灰着写只有总管理能改；「找总管理开通」�
   try {
     await page.evaluate(() => { (window as unknown as { __act: unknown }).__act = (n: string) => (n === "找总管理开通" ? { ok: true, 发给: ["周宁"] } : { ok: true }); });
     const 行 = page.getByRole("listitem").filter({ hasText: "客户回收天数" });
-    await 行.getByText("只有总管理能改").waitFor();
+    // 「只有总管理能改」整块只写一条，不再每行重复（T-1100）
+    const 块 = page.getByRole("region", { name: "全公司规则" });
+    await 块.getByText("只有总管理能改").waitFor();
+    expect(await 块.getByText("只有总管理能改").count()).toBe(1);
     await 行.getByRole("button", { name: "找总管理开通" }).click();
     await 行.getByRole("status").filter({ hasText: "已发给 周宁" }).waitFor();
     expect((await 调用们(page)).filter(([n]) => n === "找总管理开通").map(([, a]) => a)).toEqual([["recycle"]]);
@@ -167,7 +170,7 @@ it("只读管理员：仍只有个人页签（不扩大可见范围），顶上�
   const { page } = await 开页(browser, 页包, props("只读管理员"));
   try {
     await page.getByRole("note").filter({ hasText: "只读管理员" }).waitFor();
-    expect(await 页签们(page)).toEqual(["个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "全公司规则"]);
+    expect(await 页签们(page)).toEqual(["个人资料", "登录与密码", "外观与快捷键", "我能做什么"]);
     await page.getByRole("tab", { name: /我能做什么/ }).click();
     expect(await page.getByRole("region", { name: "我能做什么" }).getByRole("listitem").filter({ hasText: "改任何数据" }).getByLabel("不能").count()).toBe(1);
   } finally { await page.close(); }
@@ -179,14 +182,14 @@ it("搜一项：「分配」搜到线索配额（写明在哪个页签），回�
   try {
     const 搜 = page.getByRole("searchbox", { name: "搜索设置" });
     await 搜.fill("分配");
-    await page.getByRole("tab", { name: /线索配额/ }).waitFor();
+    await page.getByRole("tab", { name: /线索分配/ }).waitFor();
     expect(await page.getByRole("tab", { name: /个人资料/ }).count()).toBe(0);
     // 说明里没「分配」的（全公司规则）不该出来；说明里有的照常
     await 搜.fill("持有上限");
-    await page.getByRole("tab", { name: /全公司规则/ }).filter({ hasText: "全公司规则 › 持有上限" }).waitFor();
+    await page.getByRole("tab", { name: /我能做什么/ }).filter({ hasText: "我能做什么 › 持有上限" }).waitFor();
     await 搜.press("Enter");
-    await page.getByRole("tab", { name: /全公司规则/, selected: true }).waitFor();
-    // 一页连续（12-07）：整段 section#rules（aria-labelledby 段标题）是唯一的同名 region，里面的卡片不再重复 aria-label
+    await page.getByRole("tab", { name: /我能做什么/, selected: true }).waitFor();
+    // 「全公司规则」并在「我能做什么」段下半（T-1089）：是带自己小标题的唯一同名 region
     await page.getByRole("region", { name: "全公司规则" }).waitFor();
   } finally { await page.close(); }
 });
@@ -196,14 +199,14 @@ it("搜「教练」（系统管理员）：命中团队成员、AI 接入、业�
   try {
     const 搜 = page.getByRole("searchbox", { name: "搜索设置" });
     await 搜.fill("教练");
-    await page.getByRole("tab", { name: /团队成员/ }).filter({ hasText: "团队成员 › 销售教练" }).waitFor();
+    await page.getByRole("tab", { name: /成员与部门/ }).filter({ hasText: "成员与部门 › 销售教练" }).waitFor();
     expect(await page.getByText("没有匹配的设置项").count()).toBe(0);
     const 命中们 = (await page.getByRole("tab").allInnerTexts()).map((t) => t.replace("\n", " "));
-    expect(命中们).toEqual(["团队成员 团队成员 › 销售教练", "AI 接入 AI 接入 › 教练点评", "业务配置 业务配置 › 教练台", "操作日志 操作日志 › 教练主题"]);
+    expect(命中们).toEqual(["成员与部门 成员与部门 › 销售教练", "AI 与录音点评 AI 与录音点评 › 教练点评", "操作日志 操作日志 › 教练主题"]);
     await 搜.fill("销售教练");
-    await page.getByRole("tab", { name: /团队成员/ }).waitFor();
+    await page.getByRole("tab", { name: /成员与部门/ }).waitFor();
     await 搜.press("Enter");
-    await page.getByRole("tab", { selected: true }).filter({ hasText: "团队成员" }).waitFor();
+    await page.getByRole("tab", { selected: true }).filter({ hasText: "成员与部门" }).waitFor();
   } finally { await page.close(); }
 });
 
@@ -212,7 +215,7 @@ it("设系统管理员：先弹后果框；取消不提交，确认了才提交"
   try {
     // 一页连续、段懒挂载（12-07）：团队成员段离页顶远，点左栏「团队成员」滚过去并挂上它才有开关
     await 切到组(page, "people");
-    await page.getByRole("tab", { name: /团队成员/ }).click();
+    await page.getByRole("tab", { name: /成员与部门/ }).click();
     await page.getByRole("switch", { name: "李想 系统管理员" }).waitFor();
     await page.getByRole("switch", { name: "李想 系统管理员" }).click();
     const 框 = page.getByRole("dialog", { name: "把「李想」设为系统管理员" });
@@ -248,17 +251,22 @@ it("Windows 1024 / 1280 / 1366 + 超长名字：页面不横滚，页签名、�
       const { page } = await 开页(browser, 页包, props("成员", { me: { id: "u1", name: 长名, email: "u1", role: "SALES", title: "" }, 我的角色: ["sales_mgr", "marketing_mgr", "channel_ops"], 线索配额: { 行, 不限额: false } }), w, `?tab=${tab}`);
       try {
         // 一页连续（12-07）：没有 tabpanel，每栏是 section#<key>；?tab= 进页会强挂并滚到那段
-        await page.locator(`#${tab} .set-sec-ph`).waitFor({ state: "detached" });
-        expect(await page.locator(`#${tab} :is(li, table, .ant-card)`).count(), `${w} ${tab} 有内容`).toBeGreaterThan(0);
+        // 旧链接 ?tab=rules 落在「我能做什么」段（T-1089），量的是段里「全公司规则」那一块
+        const 段 = tab === "rules" ? "perm" : tab;
+        const 框 = tab === "rules" ? '#perm [aria-labelledby="set-rules-h"]' : `#${tab}`;
+        await page.locator(`#${段} .set-sec-ph`).waitFor({ state: "detached" });
+        expect(await page.locator(`${框} :is(li, table, .ant-card)`).count(), `${w} ${tab} 有内容`).toBeGreaterThan(0);
+        // 线索配额那段是表格，不是列表
+        await page.locator(`${框} :is(li, tr)`).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
         await page.waitForTimeout(500);
         const r = await page.evaluate((k) => {
-          const 体 = document.querySelector(`#${k}`)!.getBoundingClientRect();
-          const 超 = [...document.querySelectorAll(`#${k} li, #${k} section`)].filter((el) => el.getBoundingClientRect().right > 体.right + 1).length;
-          const 第一项 = document.querySelector(`#${k} li`);
+          const 体 = document.querySelector(k)!.getBoundingClientRect();
+          const 超 = [...document.querySelectorAll(`${k} li, ${k} section, ${k} .ant-card`)].filter((el) => el.getBoundingClientRect().right > 体.right + 1).length;
+          const 第一项 = document.querySelector(`${k} li, ${k} tr`);
           let 盖住 = false;
           if (第一项) { const b = 第一项.getBoundingClientRect(); const hit = document.elementFromPoint(b.left + 8, b.top + b.height / 2); 盖住 = !!hit && !第一项.contains(hit); }
           return { 横滚: document.documentElement.scrollWidth > window.innerWidth + 1, 超, 盖住 };
-        }, tab);
+        }, 框);
         expect(r, `${w} ${tab}`).toEqual({ 横滚: false, 超: 0, 盖住: false });
       } finally { await page.close(); }
     }
@@ -356,7 +364,8 @@ it("搜索框「只看开关」（单 2b）：没写词列出全部开关项，�
     expect(全).not.toContain("org.rule.switch"); // 不可见段（没给组织架构数据）的开关不列出
     await page.getByRole("searchbox", { name: "搜索设置" }).fill("教练");
     const 词后 = await page.locator("[data-set-hit]").evaluateAll((els) => els.map((e) => e.getAttribute("data-set-hit")));
-    expect(词后).toEqual(["ai.coach_review", "asr.switch", "business.coach_desk", "business.coach_desk_no_contact_on", "business.coach_desk_next_overdue_on", "business.coach_desk_node_stuck_on", "business.coach_desk_topic_no_reply_on", "business.coach_desk_blocker_over_on"]); // 02 主管工作台开关别名含「教练」，搜「教练」会多命中这六项；另有「录音点评（语音转文字）」开关，别名含「教练 销售教练」（开关表 coach_rec → asr.switch，设置页搜索认开关表登记的词），也命中
+    // 话术库开关（别名带「教练」）归「AI 与录音点评」段，系统管理员看得见（T-1089）
+    expect(词后).toEqual(["ai.coach_review", "asr.switch", "business.coach_desk", "business.coach_desk_no_contact_on", "business.coach_desk_next_overdue_on", "business.coach_desk_node_stuck_on", "business.coach_desk_topic_no_reply_on", "business.coach_desk_blocker_over_on", "org.switch.script_library"]); // 02 主管工作台开关别名含「教练」，搜「教练」会多命中这六项；另有「录音点评（语音转文字）」开关，别名含「教练 销售教练」（开关表 coach_rec → asr.switch，设置页搜索认开关表登记的词），也命中
     await page.getByTestId("set-only-switch").click();
     expect(await page.getByRole("tab", { name: /开关总览/ }).count()).toBe(0);
   } finally { await page.close(); }
@@ -373,7 +382,8 @@ it("隐藏潜客培育（10.1 审后）：写「潜客培育」，「只看开�
 }, 60_000);
 
 it("旧链接 ?tab=switches（单 2b 审后）：系统管理员打开「只看开关」按下；销售落回默认不按下", async () => {
-  const 管 = await 开页(browser, 页包, props("系统管理员", { 客户回收: true }), 1280, "?tab=switches");
+  // 旧链接落在「线索分配」组（T-1089、T-1090），系统管理员在企业版里一定带组织架构数据
+  const 管 = await 开页(browser, 页包, props("系统管理员", { 客户回收: true, 组织架构: 组织架构带开关 }), 1280, "?tab=switches");
   try {
     expect(await 管.page.getByTestId("set-only-switch").getAttribute("aria-checked")).toBe("true");
   } finally { await 管.page.close(); }
@@ -416,7 +426,10 @@ it("U-15：「我能做什么」段里标题只出现一次（外层 h2），不
     const 段 = page.locator('[data-set-sec="perm"]');
     await 段.waitFor();
     expect(await 段.getByText("我能做什么", { exact: true }).count()).toBe(1);
-    expect(await 段.locator(".set-id-who").count()).toBe(1);
+    // 下半并进了「全公司规则」（T-1089）：它的小标题也只写一次；两块各一条副说明，卡里不再写加粗标题
+    expect(await 段.getByText("全公司规则", { exact: true }).count()).toBe(1);
+    expect(await 段.locator(".set-id-who").count()).toBe(2);
+    expect(await 段.locator(".set-id-h b").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

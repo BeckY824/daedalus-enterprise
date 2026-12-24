@@ -171,17 +171,31 @@
 }
 :root:root .cli-head-chip b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 :root:root .cli-head-chip:is(:hover, [aria-expanded="true"]) { background: var(--row-hover); }
-:root:root .cli-head-pop {
-  position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: min(440px, calc(100vw - 32px)); max-height: min(60vh, 420px); overflow-y: auto;
-  padding: var(--s2); background: var(--pop-bg); border-radius: var(--r-pop); box-shadow: var(--shadow-pop);
-  animation: cli-drop-in var(--t-pop) var(--ease) backwards;
-}
-:root:root .cli-head-pop[hidden] { display: none; }
+:root:root .cli-head-chip b.is-over { color: var(--danger-text); }
+:root:root .cli-head-chip b.is-today { color: var(--warning-text); }
+/* T-1092：「待办 N」点开是右侧抽屉（手机全屏），上面提醒行、下面本人待办，一行一条分隔线、不框套框 */
+:root:root .home-todo-drawer .ant-drawer-body { padding: var(--s3) var(--s4); }
+:root:root .cli-head-pop { display: flex; flex-direction: column; gap: var(--s4); }
+:root:root .cli-head-pop-l:empty { display: none; }
 :root:root .cli-head-pop-l { display: flex; flex-direction: column; gap: var(--s2); }
 :root:root .cli-head-pop-l > * { margin: 0; }
 /* 浮层里每条的说明独占一行（3703 补点：390 浮层行宽 342，说明按 flex-basis 200 只剩约 200，「指定回复 3 天前 21:00 – 11 月 25 日 22:00」不折行的时间串 249 宽，顶出浮层横滚） */
 :root:root .cli-head-pop .home-cth-todo-s { flex-basis: 100%; }
-@media (prefers-reduced-motion: reduce) { :root:root .cli-head-pop { animation: none; } }
+:root:root .home-todo-h { margin: 0 0 var(--s1); font-size: var(--fs-note); font-weight: 600; color: var(--text-muted); }
+:root:root .home-todo-ul { margin: 0; padding: 0; list-style: none; }
+:root:root .home-todo-item { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); }
+:root:root .home-todo-main { display: grid; flex: 1; min-width: 0; }
+:root:root .home-todo-title { color: var(--ink); overflow-wrap: anywhere; }
+:root:root .home-todo-meta { display: flex; flex-wrap: wrap; column-gap: var(--s2); font-size: var(--fs-note); color: var(--text-muted); }
+:root:root .home-todo-when { font-variant-numeric: tabular-nums; }
+:root:root [data-state="逾期"] .home-todo-when { color: var(--danger-text); }
+:root:root [data-state="今天"] .home-todo-when { color: var(--warning-text); }
+:root:root .home-todo-done { flex: none; }
+:root:root .home-todo-empty { color: var(--text-muted); font-size: var(--fs-note); }
+@media (max-width: 767px) { :root:root .home-todo-done.ant-btn { min-height: var(--hit-touch); } }
+/* 首页提醒摘要条里的原各行（T-1092）：不多套一层盒子 */
+.home-remind-panel { display: contents; }
+.home-remind-panel[hidden] { display: none; }
 /* C12-A：往上翻时输入框上方一颗「↓ 回到最新」，下面有新字带蓝点 */
 :root:root .cli-latest { position: relative; z-index: 3; flex: none; height: 0; }
 :root:root .cli-latest-b {
@@ -225,9 +239,6 @@
   :root:root .cli-paper :is(.cli-head-chip, .cli-latest-b)::before {
     content: ""; position: absolute; inset: min(0px, calc((100% - var(--hit-touch)) / 2));
   }
-  /* 「待办 N」浮层：右边还有新建、⋯ 两颗 44 的钮，对着待办钮右对齐会从左边出屏（#410：left −60）。手机上对着整条对话栏，左右各留 16 */
-  :root:root .cli-paper .cli-head-todo { position: static; }
-  :root:root .cli-paper .cli-head-pop { left: var(--s4); right: var(--s4); width: auto; }
   :root:root .cli-paper .cli-log { padding: 0 var(--s4) var(--s3); }
   :root:root .cli-paper .cli-composer-sticky { padding: var(--s2) var(--s3) calc(var(--s3) + env(safe-area-inset-bottom)); }
 }

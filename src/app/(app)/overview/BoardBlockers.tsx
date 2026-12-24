@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button, Segmented } from "antd";
+import { Button, Drawer, Segmented } from "antd";
+import { CloseOutlined, FilterOutlined } from "@ant-design/icons";
 import { 卡点类型们, 影响等级们, type 卡点状态 } from "@/lib/project/blocker-rules";
 import type { 看板筛选, 看板统计 } from "@/lib/project/blocker";
 import { BlockerList, BlockerTable, type 卡点卡 } from "../projects/BlockerPanel";
 import { useListKeep } from "@/lib/list-keep";
 import FilterSelect from "@/components/FilterSelect";
+import { 千分 } from "./data-fmt";
 
 /**
  * 复盘页「卡点」页签（11-01 定稿 B15）：三栏看板（待接受 / 处理中 / 已解决）+ 筛选 + 统计。
@@ -20,7 +22,7 @@ import FilterSelect from "@/components/FilterSelect";
  *
  * 设计语言 R-A（11-22，落地计划-三页设计）：拆成四块，各做一件事——
  *   ① 筛选条（卡外）：范围「全部｜只看自己｜我认领的」一个分段（地址栏 bo / bm 照旧）+ 四个下拉（写选中值「全部原因」，不靠占位字）+ 有筛才出「重置」；
- *      1366 一行，1024 固定两行，390 同客户列表（L-A）：范围 + 重置一排、四个下拉两两一排摆在外面（不收进底部面板）。不用 CustomFilters（P-界面-12 只给四个列表）
+ *      1366 一行，1024 固定两行，手机宽（T-1097）：范围 + 筛选钮 + 重置一排，四个下拉收进底部抽屉，已选的在下面列成小块、点一下去掉。不用 CustomFilters（P-界面-12 只给四个列表）
  *   ② 概况卡：未解决 / 已解决、按影响、按阻碍原因三格，横条行「名称｜条｜数」对齐；原因行可点 = 筛；待审核挂小橙标，系统管理员多「去审核 ›」
  *   ③ 三栏：每栏一张卡，卡头圆点 + 「待接受（13）」；空栏收成窄栏，有内容的栏分剩下的宽、栏里卡片自动排多列
  *   ④ 卡片：BlockerList 在分栏（不重复状态）
@@ -59,7 +61,7 @@ function BarRow({ 名, 数, 底, 标, 选中, 点, 说 }: { 名: string; 数: nu
     <>
       <span className="rbk-bar-k"><span className="rbk-bar-name">{名}</span>{标}</span>
       <span className="rbk-bar-track" aria-hidden><i className={`rbk-w${Math.round(比 * 20) * 5}`} /></span>
-      <b className="rbk-bar-v">{数}</b>
+      <b className="rbk-bar-v">{千分(数)}</b>
     </>
   );
   return 点 ? (
@@ -73,21 +75,29 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
   const router = useRouter();
   const sp = useSearchParams();
   const [换着, start] = useTransition();
+  const [筛开, set筛开] = useState(false);
   const [原因全开, set原因全开] = useListKeep("list-keep:overview:blk-reasons", false);
   const [待接受全开, set待接受全开] = useListKeep("list-keep:overview:blk-wait", false);
+  /** 上一次改过、还没回来的查询串：连着选两项时从它往上加，不从还没变的当前地址起算 */
+  const 在路上 = useRef("");
+  const 起点 = () => new URLSearchParams(换着 ? 在路上.current : sp.toString());
+  const 去 = (q: URLSearchParams) => {
+    const t = q.toString();
+    在路上.current = t;
+    start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
+  };
   // 看板 | 列表：地址栏 bv=list（刷新、深链保留），默认看板
   const 列表视图 = sp.get("bv") === "list";
   const 换视图 = (v: string) => {
-    const q = new URLSearchParams(sp.toString());
+    const q = 起点();
     if (v === "list") q.set("bv", "list");
     else q.delete("bv");
-    const t = q.toString();
-    start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
+    去(q);
   };
 
   /** 一次改几个键（换范围要同时清掉另一个） */
   const 改多 = (kv: Partial<Record<keyof typeof 键, string | boolean | undefined>>) => {
-    const q = new URLSearchParams(sp.toString());
+    const q = 起点();
     for (const [k, v] of Object.entries(kv)) {
       const n = 键[k as keyof typeof 键];
       if (v === true) q.set(n, "1");
@@ -95,8 +105,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
       else q.delete(n);
     }
     q.delete("p");
-    const t = q.toString();
-    start(() => router.replace(`/overview${t ? `?${t}` : ""}`, { scroll: false }));
+    去(q);
   };
 
   if (!开) {
@@ -124,34 +133,22 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
   const 原因行们 = 原因全开 ? 统计.按原因 : 统计.按原因.slice(0, 原因先列);
   const 其余 = 统计.按原因.length - 原因先列;
 
-  const 下拉们 = (
-    <>
-      <FilterSelect
-        aria-label="阻碍原因" className="rbk-sel" popupMatchSelectWidth={false}
-        value={筛.原因 ?? ""}
-        onChange={(v: string) => 改多({ 原因: v || undefined })}
-        options={[{ value: "", label: "全部原因" }, ...原因们.map((r) => ({ value: r.id, label: r.status === "启用" || r.status === "未分类" ? r.name : `${r.name}（${r.status}）` }))]}
-      />
-      <FilterSelect
-        aria-label="卡点类型" className="rbk-sel"
-        value={筛.类型 ?? ""}
-        onChange={(v: string) => 改多({ 类型: v || undefined })}
-        options={[{ value: "", label: "全部类型" }, ...卡点类型们.filter((t) => t !== "暂无卡点").map((t) => ({ value: t, label: t }))]}
-      />
-      <FilterSelect
-        aria-label="卡点影响" className="rbk-sel"
-        value={筛.影响 ?? ""}
-        onChange={(v: string) => 改多({ 影响: v || undefined })}
-        options={[{ value: "", label: "全部影响" }, ...影响等级们.map((t) => ({ value: t, label: t }))]}
-      />
-      <FilterSelect
-        aria-label="项目" className="rbk-sel" popupMatchSelectWidth={false}
-        value={筛.项目 ?? ""}
-        onChange={(v: string) => 改多({ 项目: v || undefined })}
-        options={[{ value: "", label: "全部项目" }, ...项目们.map((p) => ({ value: p.id, label: p.name }))]}
-      />
-    </>
-  );
+  // 四个下拉：电脑上摆在筛选行里，手机上（≤767）收进底部抽屉；已选的在抽屉外面列成可去掉的小块
+  const 下拉项 = [
+    { 名: "阻碍原因", k: "原因" as const, 值: 筛.原因, 宽随: false, options: [{ value: "", label: "全部原因" }, ...原因们.map((r) => ({ value: r.id, label: r.status === "启用" || r.status === "未分类" ? r.name : `${r.name}（${r.status}）` }))] },
+    { 名: "卡点类型", k: "类型" as const, 值: 筛.类型, 宽随: true, options: [{ value: "", label: "全部类型" }, ...卡点类型们.filter((t) => t !== "暂无卡点").map((t) => ({ value: t, label: t }))] },
+    { 名: "卡点影响", k: "影响" as const, 值: 筛.影响, 宽随: true, options: [{ value: "", label: "全部影响" }, ...影响等级们.map((t) => ({ value: t, label: t }))] },
+    { 名: "项目", k: "项目" as const, 值: 筛.项目, 宽随: false, options: [{ value: "", label: "全部项目" }, ...项目们.map((p) => ({ value: p.id, label: p.name }))] },
+  ];
+  const 下拉们 = 下拉项.map((x) => (
+    <FilterSelect
+      key={x.k} aria-label={x.名} className="rbk-sel" popupMatchSelectWidth={x.宽随}
+      value={x.值 ?? ""}
+      onChange={(v: string) => 改多({ [x.k]: v || undefined })}
+      options={x.options}
+    />
+  ));
+  const 已选 = 下拉项.filter((x) => x.值);
 
   return (
     <div className={`rbk${换着 ? " is-pending" : ""}`} aria-busy={换着 || undefined}>
@@ -165,6 +162,19 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
           options={范围项}
         />
         <div className="rbk-sels">{下拉们}</div>
+        <Button className="rbk-pick" icon={<FilterOutlined />} aria-haspopup="dialog" onClick={() => set筛开(true)}>{下拉数 ? `筛选 ${下拉数}` : "筛选"}</Button>
+        {已选.length > 0 && (
+          <div className="rbk-chips" aria-label="已选条件">
+            {已选.map((x) => {
+              const 字 = x.options.find((o) => o.value === x.值)?.label ?? x.值;
+              return (
+                <Button key={x.k} className="rbk-chip" aria-label={`去掉${x.名}：${字}`} onClick={() => 改多({ [x.k]: undefined })}>
+                  <span className="rbk-chip-t">{字}</span><CloseOutlined aria-hidden />
+                </Button>
+              );
+            })}
+          </div>
+        )}
         {有筛 && <Button type="text" className="rbk-reset" onClick={重置}>重置</Button>}
       </div>
       {!(一条没有 && !有筛) && (
@@ -180,6 +190,14 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
       )}
       </div>
 
+      <Drawer
+        open={筛开} placement="bottom" height="auto" title="筛选" rootClassName="rbk-sheet" onClose={() => set筛开(false)} destroyOnHidden
+        focusable={{ trap: false }} // 下拉的搜索框弹在抽屉外面，抽屉锁焦点会把它抢回来、下拉一闪就关
+        footer={<div className="rbk-sheet-foot"><Button disabled={!下拉数} onClick={() => 改多({ 原因: undefined, 类型: undefined, 影响: undefined, 项目: undefined })}>清除</Button><Button type="primary" onClick={() => set筛开(false)}>完成</Button></div>}
+      >
+        <div className="rbk-sheet-body">{下拉们}</div>
+      </Drawer>
+
       {一条没有 && !有筛 ? (
         <section className="rbk-card rbk-empty" aria-label="卡点">
           <b className="rbk-empty-t">还没有卡点</b>
@@ -194,8 +212,8 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
             </div>
             <div className="rbk-sum-body">
               <div className="rbk-cell rbk-cell-n">
-                <div className="rbk-num"><b>{统计.未解决}</b><span>未解决</span></div>
-                <div className="rbk-num"><b>{统计.已解决}</b><span>已解决</span></div>
+                <div className="rbk-num"><b>{千分(统计.未解决)}</b><span>未解决</span></div>
+                <div className="rbk-num"><b>{千分(统计.已解决)}</b><span>已解决</span></div>
               </div>
               <div className="rbk-cell" aria-label="按影响">
                 <div className="rbk-cell-h">按影响</div>
@@ -222,7 +240,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
                     ))}
                     {其余 > 0 && (
                       <button type="button" className="rbk-more-rows" onClick={() => set原因全开(!原因全开)}>
-                        {原因全开 ? "收起" : `其余 ${其余} 个`}
+                        {原因全开 ? "收起" : `其余 ${千分(其余)} 个`}
                       </button>
                     )}
                   </>
@@ -250,7 +268,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
               const 折 = s === "待接受" && !待接受全开 && 全们.length > 待接受首屏;
               const 们 = 折 ? 全们.slice(0, 待接受首屏) : 全们;
               const n = s === "已解决" ? 已解决共 : 全们.length;
-              const 计 = s === "已解决" && 已解决共 > 全们.length ? `最近 ${全们.length} / 共 ${已解决共}` : String(n);
+              const 计 = s === "已解决" && 已解决共 > 全们.length ? `最近 ${千分(全们.length)} / 共 ${千分(已解决共)}` : 千分(n);
               return (
                 <section key={s} className={`rbk-card rbk-col${全们.length ? "" : " is-empty"}`} aria-label={`${s}的卡点`}>
                   <div className="rbk-card-h">
@@ -261,7 +279,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
                       <BlockerList 们={们} 带项目 在分栏 />
                       {s === "待接受" && 全们.length > 待接受首屏 && (
                         <button type="button" className="rbk-more-rows rbk-col-more" aria-expanded={待接受全开} onClick={() => set待接受全开(!待接受全开)}>
-                          {待接受全开 ? "收起 ‹" : `展开其余 ${全们.length - 待接受首屏} 条 ›`}
+                          {待接受全开 ? "收起 ‹" : `展开其余 ${千分(全们.length - 待接受首屏)} 条 ›`}
                         </button>
                       )}
                     </div>

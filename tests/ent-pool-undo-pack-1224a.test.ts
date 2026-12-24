@@ -169,3 +169,22 @@ describe("自己放回的客户，领它下面的项目", () => {
     expect(await 项目归(项.id)).toBe("");
   });
 });
+
+describe("分给自己管理范围外的同事：当场回「撤不了」（T-1076）", () => {
+  const 外人 = () => 造人("other", "SALES", "sales", "内贸");
+  it("客户、项目整包都带标记，且撤销确实撤不动；分给自己下属不带", async () => {
+    const 外 = await 外人();
+    忘掉企业版范围();
+    const 客 = await 公海客户(系统管理员);
+    const r = await 以(销管, () => 分配公海([客.id], 外.id)) as 成;
+    expect(r.撤不了).toContain(`${外.name}不在你的管理范围`);
+    expect(await 以(销管, () => 撤销公海("分配", r.原负责人!, r.带过来, r.给谁!.id, r.公海项目))).toMatchObject({ ok: false });
+    const 客2 = await 公海客户(系统管理员), 项 = await 名下项目(客2.id, 系统管理员);
+    const p = await 以(销管, () => 分配公海项目([项.id], 外.id));
+    if (!p.ok) throw new Error(p.error);
+    expect(p.撤不了).toContain("找总管理");
+    const 客3 = await 公海客户(系统管理员);
+    const 内 = await 以(销管, () => 分配公海([客3.id], 销售.id)) as 成;
+    expect(内.撤不了).toBeUndefined();
+  });
+});

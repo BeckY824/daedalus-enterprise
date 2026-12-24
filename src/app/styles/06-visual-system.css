@@ -27,7 +27,6 @@
 .pfun-row:nth-child(3) .pfun-bar { --pfun-i: 2; }
 .pfun-row:nth-child(n+4) .pfun-bar { --pfun-i: 3; }
 /* 0 个：条不画实底，只留虚线框和一个 0，免得看着像少画了一条 */
-.pfun-bar-0 { background: transparent; border-style: dashed; border-color: var(--line); }
 .pfun-n { font-size: var(--fs-body); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .pfun-rate { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
 .pfun-rate-v { font-size: var(--fs-body); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -134,7 +133,7 @@
 .btodo-col-more:hover { text-decoration: underline; }
 .btodo-k { display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); transition: border-color var(--t-fast) var(--ease), opacity var(--t) var(--ease); }
 .btodo-k:hover { border-color: var(--field-line); }
-.btodo-k-late { border-left: 3px solid var(--danger); }
+.btodo-k-late, .btodo-k-late:hover { border-left: 3px solid var(--danger); }
 .btodo-k-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .btodo-k-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .btodo-k-proj { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink); }
@@ -406,11 +405,7 @@ button.ais-hd-b { cursor: pointer; }
   transition: background var(--t-fast) var(--ease);
 }
 .cite:hover { background: var(--brand-bg); color: var(--brand); }
-.rec-tl-item-flash { animation: rec-flash 1.6s var(--ease); border-radius: var(--r-card); }
-@keyframes rec-flash { 0% { background: var(--brand-bg); } 100% { background: transparent; } }
-/* 到点提醒点进来要指出的那一条（计划块 / 待办行）：它们自己就带浅蓝底，再闪一层同样的浅蓝看不出来——换深一档的淡底闪一下，收回自己的底色；不画圈（T-0901）。
-   项目附件那一格（F-042，黄框里点「项目方案」等定位过来）同样闪淡底 */
-.rec-plan.rec-tl-item-flash, .rec-task.rec-tl-item-flash, .proj-att-sec.rec-tl-item-flash { animation: rec-tint 1.6s var(--ease); }
+/* rec-tint：速记框填进字时亮一下（16-pool.css）。跳到某一条的落点走 25-list-feel.css 的 [data-flash] */
 @keyframes rec-tint { 0%, 35% { background-color: var(--brand-line); } }
 .brief-sec { margin-bottom: 14px; }
 

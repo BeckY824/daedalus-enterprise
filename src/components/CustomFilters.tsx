@@ -7,7 +7,9 @@ import { useAccountPref } from "@/lib/user-pref-client";
 import { 切换外露, 拆筛选项, 筛选偏好键, type 筛选项元 } from "@/lib/custom-filters";
 import FilterSelect from "@/components/FilterSelect";
 
-export type 筛选项 = 筛选项元 & {
+export type 筛选项 = Omit<筛选项元, "挤"> & {
+  /** 同 筛选项元.挤；"先" = 放不下时比别的「挤」项先收（客户页 1024 一档的负责人：收它一个就够时阶段 / 进程还摆在外面） */
+  挤?: boolean | "先";
   /** 勾选清单里写的名字 */
   名: string;
   /** 摆在外面时的宽度；收进「更多筛选」时占满 */
@@ -148,16 +150,19 @@ function 外露项(x: 筛选项): ReactElement {
  * 每个下拉仍是 `.ant-space-item` 的直接子元素，窄屏收缩规则（globals.css .list-bar）照常命中。
  * `停用`：这一页不给自定义（共用视图的线索页），只摆默认项、不要按钮。
  */
-export function useCustomFilters(页: string, 项: 筛选项[], { 停用 = false }: { 停用?: boolean } = {}): { 外露: ReactNode[]; 更多按钮: ReactNode } {
+export function useCustomFilters(页: string, 项: 筛选项[], { 停用 = false }: { 停用?: boolean } = {}): { 外露: ReactNode[]; 更多按钮: ReactNode; 紧: boolean } {
   const [存的, 存, 跟账号] = useAccountPref(筛选偏好键(页));
   const 能挤 = 项.some((x) => x.挤);
   /*
     手机宽也收（设计语言 L-A · L-新5 / D06）：带「挤」的项（客户页阶段 / 进程 / 回收状态）原来 1366 收进「更多筛选」、390 摆外面，
     同一组筛选两种摆法；手机上还多占一整行、表格首屏少几行。现在两边一样：外面只摆搜索、客户状态、负责人
   */
-  const [挤掉, 探针] = useSqueezeRow(能挤);
-  const { 可见, 外露, 收着, 筛了几个 } = 拆筛选项(项, 停用 ? null : 存的, 挤掉);
+  const [挤级, 探针] = useSqueezeRow(能挤);
+  const 这一级 = 项.map((x) => ({ ...x, 挤: !!x.挤 && 挤级 >= (x.挤 === "先" ? 1 : 2) }));
+  const { 可见, 外露, 收着, 筛了几个 } = 拆筛选项(这一级, 停用 ? null : 存的, 挤级 > 0);
   return {
+    /** 收完「挤」项还是放不下：页面自己摆的按钮这时只留图标（客户页「只看星标」） */
+    紧: 挤级 >= 最紧,
     外露: [
       ...外露.map(外露项),
       // 量「筛选行折没折」用的探针：不占位（globals.css .cf-probe 那一格不显示），只为从它找到所在的筛选组
@@ -184,17 +189,21 @@ export function useCustomFilters(页: string, 项: 筛选项[], { 停用 = false
 /** 一行的高度上限：筛选控件 32 高，超过就是在组里折成两行了 */
 const 一行高 = 40;
 
+/** 挤到第几级：1 收 "先" 的项，2 收全部「挤」项，3 页面自己的按钮只留图标 */
+const 最紧 = 3;
+
 /**
- * 筛选组（.list-bar 里的 Space）折成两行了没有：折了就把带「挤」的项收进「更多筛选」，记下摆开时一行要多宽。
+ * 筛选组（.list-bar 里的 Space）折成两行了没有：折了就挤紧一级，记下退回上一级一行要多宽；一级一级挤、一级一级放。
  * 「留给筛选组的可用宽」= 行宽减去行里别的格（最左的「列表 / 看板」、右端那一格、「列」……弹性空格不算宽）和格间距；
  * 可用宽够摆开了才放回来（F-043：原来记的是收起那一刻的可用宽、宽了就放回来，竖滚动条一来一去就来回收放到 React #185）。只看行宽不够：
  * 客户页看板往右端那一格放「分配」「我分出去的」、后来又拿走时行宽不变，原来收进去就放不回来（11-12 复审）。
  * 所以行、组、行里别的格都盯着。在画之前量（layout effect），人看不到跳一下。手机宽（< 768）筛选行本来就折，不量：一律收
  */
-function useSqueezeRow(能挤: boolean): [boolean, (el: HTMLSpanElement | null) => void] {
-  const [挤掉, set挤掉] = useState(false);
+function useSqueezeRow(能挤: boolean): [number, (el: HTMLSpanElement | null) => void] {
+  const [挤级, set挤级] = useState(0);
   const [探针, set探针] = useState<HTMLSpanElement | null>(null);
-  const 挤时要宽 = useRef(0);
+  /** 下标 = 级：那一级的上一级摆开时一行要多宽 */
+  const 挤时要宽 = useRef<number[]>([]);
   /** 刚放回来那一刻的可用宽：紧接着又折了，下次至少要比它宽才再放（同一个宽度只试放一次，测量带小数也一定收敛） */
   const 刚放宽 = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -223,20 +232,20 @@ function useSqueezeRow(能挤: boolean): [boolean, (el: HTMLSpanElement | null) 
       return 格.reduce((n, x) => n + x.getBoundingClientRect().width, 0) + 间距 * Math.max(0, 格.length - 1);
     };
     const 量 = () => {
-      if (!window.matchMedia("(min-width: 768px)").matches) return set挤掉(true);
+      // 手机宽：「挤」项全收，页面自己的按钮不动
+      if (!window.matchMedia("(min-width: 768px)").matches) return set挤级(最紧 - 1);
       const 宽 = 可用宽();
-      if (!挤掉) {
-        // 记的是「摆开要多宽」，至少比这一刻的可用宽多 1（这一刻确实折了）：可用宽到了它才放回来，滚动条来去不算
-        // 刚放回来又折了：要宽再至少比放回那一刻多 1（防反弹）。取整到 1/64px，差不到 1px 就能放下的不至于收了放不回
-        const 放时 = 刚放宽.current;
-        刚放宽.current = null;
-        if (组.getBoundingClientRect().height > 一行高) {
-          挤时要宽.current = Math.max(Math.ceil(摆开要宽() * 64) / 64, 宽 + 1, 放时 === null ? 0 : 放时 + 1);
-          set挤掉(true);
-        }
-      } else if (宽 >= 挤时要宽.current) {
+      // 记的是「上一级摆开要多宽」，至少比这一刻的可用宽多 1（这一刻确实折了）：可用宽到了它才放回来，滚动条来去不算
+      // 刚放回来又折了：要宽再至少比放回那一刻多 1（防反弹）。取整到 1/64px，差不到 1px 就能放下的不至于收了放不回
+      const 放时 = 刚放宽.current;
+      刚放宽.current = null;
+      if (组.getBoundingClientRect().height > 一行高) {
+        if (挤级 >= 最紧) return;
+        挤时要宽.current[挤级 + 1] = Math.max(Math.ceil(摆开要宽() * 64) / 64, 宽 + 1, 放时 === null ? 0 : 放时 + 1);
+        set挤级(挤级 + 1);
+      } else if (挤级 > 0 && 宽 >= (挤时要宽.current[挤级] ?? 0)) {
         刚放宽.current = 宽;
-        set挤掉(false);
+        set挤级(挤级 - 1);
       }
     };
     // 接管之前（服务端出的 HTML）组是不折、放不下藏在行尾的（globals.css .cf-probe:not([data-cf-ready])），
@@ -254,6 +263,6 @@ function useSqueezeRow(能挤: boolean): [boolean, (el: HTMLSpanElement | null) 
       ro.disconnect();
       mo.disconnect();
     };
-  }, [能挤, 探针, 挤掉]);
-  return [挤掉, set探针];
+  }, [能挤, 探针, 挤级]);
+  return [挤级, set探针];
 }

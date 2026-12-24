@@ -11,6 +11,7 @@ import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { build, type Plugin } from "esbuild";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
@@ -52,11 +53,14 @@ const plugin = (导航 = 简导航): Plugin => ({ name: "giveup", setup(b) {
   stub(/^\.\.?\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=f,设规则=f;`));
   stub(/^\.\.\/paste-switch-actions$/, `export const 设粘贴开关=${空跑};`);
   stub(/^(\.\.\/)+leads\/assign-actions$/, `export const 设不设配额=${空跑};export const 设扫库检测=${空跑};export const 设重复咨询自动落定=${空跑};export const 读线部门设置=async()=>({设的:{内贸:[],外贸:[]},还没勾:[],能改:true});export const 设线部门=${空跑};export const 设重复咨询沉睡自动分配=${空跑};export const 设待认领提醒=${空跑};export const 设市场判定=${空跑};export const 设公海按业务线=${空跑};`);
+  // 组织架构拆段后（T-1089、T-1090）引进的其余 "use server" 文件一律换空跑桩，上面手写的照旧优先
+  b.onLoad({ filter: /\/src\/.*\.tsx?$/ }, a => /^\s*(\/\*[\s\S]*?\*\/\s*|\/\/.*\n\s*)*["']use server["']/.test(readFileSync(a.path, "utf8"))
+    ? { contents: 补全动作桩(path.relative(process.cwd(), a.path)), loader: "js" } : undefined);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } });
 const 打包 = async (contents: string, 导航?: string) => (await build({
   stdin: { contents, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic",
-  alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin(导航)], logLevel: "silent",
+  alias: { "@": path.resolve("src") }, banner: { js: "var process=globalThis.process??{env:{}};" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin(导航)], logLevel: "silent",
 })).outputFiles[0].text;
 beforeAll(async () => {
   bundle = await 打包(`
@@ -356,4 +360,26 @@ describe("[11-21] 从通知带 ?giveup=1 打开", () => {
       expect(await page.getByRole("dialog", { name: "豁免这条线索" }).count()).toBe(0);
     } finally { await page.close(); }
   });
+});
+
+it("登录失效时点确认豁免：写明重新登录；框里写了字的叫先复制、给复制钮（T-1076）", async () => {
+  const { page, errors } = await open(能);
+  try {
+    await page.route("**/api/page-version", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+    await page.getByTestId("proj-giveup-open").click();
+    const 抛 = () => page.evaluate(() => { const p = Promise.reject(new Error("unexpected response")); p.catch(() => {}); (window as unknown as { __回: unknown }).__回 = p; });
+    await 抛();
+    await page.getByRole("radio", { name: "外出" }).check();
+    await page.getByTestId("proj-giveup-ok").click();
+    const 错 = page.getByTestId("proj-giveup-error");
+    await expect.poll(() => 错.innerText()).toContain("登录已失效，重新登录后再点一次");
+    expect(await page.getByTestId("login-expired-copy").count()).toBe(0);
+    await page.getByRole("radio", { name: "其他" }).check();
+    await page.getByTestId("proj-giveup-note").fill("下周出差");
+    await page.getByTestId("proj-giveup-ok").click();
+    await expect.poll(() => 错.innerText()).toContain("登录已失效，先复制写好的字，再重新登录");
+    await page.getByTestId("login-expired-copy").click();
+    await expect.poll(() => page.getByTestId("login-expired-copy").innerText()).toMatch(/已复制|复制不了/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

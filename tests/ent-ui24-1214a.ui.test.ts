@@ -31,12 +31,12 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {themeConfig} from '@/lib/theme';import MotionTheme from '@/components/MotionTheme';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import Shell from '@/components/AppShell';import HomeCards from '@/app/(app)/dashboard/HomeCards';import {登记页内占用} from '@/lib/roster';
+    import Shell from '@/components/AppShell';import HomeCards from '@/app/(app)/dashboard/HomeCards';import {登记换一位} from '@/lib/roster';
     import {首页摆的卡} from '@/lib/project/home-cards';import LoginForm from '@/app/login/LoginForm';
     window.__route='';window.desktopNav={onGo:()=>()=>{},setCustomerLabel:async()=>true};
     window.__render=(m)=>{
       if(m==='login'){ createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><LoginForm 可找回密码={false} 用邮箱={false} 居中={true} 产品名='测试产品'/></App></ConfigProvider>); return; }
-      if(m==='shell'){ if(window.__占) 登记页内占用();
+      if(m==='shell'){ if(window.__占) 登记换一位(()=>{});
         createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig}><MotionTheme><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
           <Shell user={{id:'qa',name:'测试同事',email:'qa@example.test',role:'ADMIN',title:''}} workspace={{name:'工作区'}} desktop={false} 反馈去向="none" 企业版项目={true} 企业版={true} pane={null} ai={null} 通知未读={120} 要跟={{逾期:120,今天:30}}
             全局搜索={(q)=>window.__搜(q)}><div>正文</div></Shell></BusinessProvider></App></MotionTheme></ConfigProvider>);
@@ -76,7 +76,8 @@ for (const w of [1440, 1280, 1024, 390]) {
       expect(n).toBeGreaterThan(0);
       for (let i = 0; i < n; i++) {
         await 钮们.nth(i).click();
-        const 盒 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-container").last();
+        // 等出场动画走完再量（动画起头整块缩成 0，量到的高是 0）；上一个正在收的不算
+        const 盒 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden):not([class*='-appear']):not([class*='-enter']):not([class*='-leave']) .ant-tooltip-container").last();
         await 盒.waitFor();
         const 钮右 = await 钮们.nth(i).evaluate((el) => el.getBoundingClientRect().right);
         const m = await 盒.evaluate((el, 钮右) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return { l: r.left, r: r.right, 钮右, vw: innerWidth, ws: cs.whiteSpace, h: r.height, 溢: el.scrollWidth > el.clientWidth + 1 }; }, 钮右);
@@ -94,7 +95,7 @@ for (const w of [1440, 1280, 1024, 390]) {
 
 const 壳宽们 = [1440, 1200, 1100, 800];
 for (const w of 壳宽们) {
-  it(`T-0274 / T-0292 左栏：首页（问答框占着 ⌘K）搜索不写 ⌘K（在首页按它是回问答框，写了就对不上）；搜索与铃铛有间距、红点不压搜索框；99+ 角标不溢出（${w} 宽）`, async () => {
+  it(`T-0274 / T-0292 左栏：记录页（⌘K 是「换一位」）搜索不写 ⌘K；搜索与铃铛有间距、红点不压搜索框；99+ 角标不溢出（${w} 宽）`, async () => {
     const { page, errors } = await 开(w, "shell", "window.__占=1;");
     try {
       await page.locator(".rail-search").waitFor();
@@ -144,6 +145,49 @@ for (const w of [1440, 1280, 1024, 390]) {
       expect(await page.locator(".notice-drawer .ant-drawer-title").isVisible()).toBe(true); // 抽屉还在
       await page.keyboard.press("Escape");
       await page.locator(".notice-drawer .ant-drawer-content").waitFor({ state: "hidden" });
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
+
+// T-1092 ⑤：首页的问答框不再藏掉搜索入口上的 ⌘K——框外按 = 回问答框，框里再按 = 打开搜索
+for (const w of [1366, 1200]) {
+  it(`T-1092 首页搜索入口写 ⌘K；框外按一次回问答框，框里再按一次打开搜索（${w} 宽）`, async () => {
+    const { page, errors } = await 开(w, "shell");
+    try {
+      await page.locator(".rail-search").waitFor();
+      expect(await page.locator(".rail-search kbd").isVisible()).toBe(true);
+      await page.evaluate(() => { document.body.insertAdjacentHTML("beforeend", "<div class='cli-input'><textarea aria-label='问答框'></textarea></div>"); });
+      await page.keyboard.press("Meta+k");
+      expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("问答框");
+      expect(await page.locator(".cmdk").count()).toBe(0);
+      await page.keyboard.press("Meta+k");
+      await page.locator(".cmdk").waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
+
+// T-1092 ③：指标卡不描边、冰雾底、等宽数字；悬停才抬起来
+for (const w of [1366, 390]) {
+  it(`T-1092 指标卡：无描边无影、冰雾底、等宽数字（${w} 宽）`, async () => {
+    const { page, errors } = await 开(w, "cards");
+    try {
+      const 样 = () => page.locator(".home-kpi-card").first().evaluate((el) => {
+        const c = getComputedStyle(el), 探 = document.body.appendChild(document.createElement("i"));
+        探.style.background = "var(--sc-mist)";
+        const 雾 = getComputedStyle(探).backgroundColor; 探.remove();
+        return { 边: ["top", "right", "bottom", "left"].map((x) => parseFloat(c.getPropertyValue(`border-${x}-width`))), 影: c.boxShadow, 雾底: c.backgroundColor === 雾, 字: getComputedStyle(el.querySelector(".home-card-v")!).fontVariantNumeric };
+      });
+      expect(await 样()).toEqual({ 边: [0, 0, 0, 0], 影: "none", 雾底: true, 字: "tabular-nums" });
+      if (w > 767) {
+        await page.locator(".home-kpi-card").first().hover();
+        await page.waitForTimeout(400);
+        const 悬 = await 样();
+        expect(悬.影).not.toBe("none");
+        expect(悬.雾底).toBe(false);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });

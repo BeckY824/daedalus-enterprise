@@ -42,7 +42,8 @@ const plugin: Plugin = { name: "import-perm-boundaries", setup(b) {
   stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
   stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};
     export const saveCustomer=async x=>{window.__存=x;return{ok:true,id:'new'}},checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,
-    assignSalesOwner=f,取全部客户ids=f,bulkFollowStatus=f,撤销改负责人=f,deleteCustomers=f,删除前清点=async()=>({}),客户删除预检=async()=>({ok:true}),转走项目预览of=async()=>({项目数:0,项目:[]}),saveChannel=f,供应商候选=async()=>[];`);
+    assignSalesOwner=f,取全部客户ids=f,bulkFollowStatus=f,撤销改负责人=f,deleteCustomers=f,删除前清点=async()=>({}),客户删除预检=async()=>({ok:true}),转走项目预览of=async()=>({项目数:0,项目:[]}),saveChannel=f,供应商候选=async()=>[];
+    export const savePlan=f,deletePlan=f,saveTask=f;`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -201,8 +202,8 @@ it("1024 宽默认状态：加了「更多筛选」也不折行，按钮只留�
   const { page, errors } = await open({ what: "list", 企: true, 渠道 }, 1024);
   try {
     expect(await page.locator(".list-bar .cf-more-t").evaluate((el) => getComputedStyle(el).display)).toBe("none");
-    const 顶 = await page.locator(".list-bar").evaluate((b) => [...b.querySelectorAll(":scope > .ant-space > .ant-space-item, :scope > .ant-btn, :scope > .ant-dropdown-trigger")].map((e) => Math.round(e.getBoundingClientRect().top)));
-    expect(new Set(顶).size).toBe(1);
+    const 顶 = await page.locator(".list-bar").evaluate((b) => [...b.querySelectorAll(":scope > .ant-space > .ant-space-item, :scope > .ant-btn, :scope > .ant-dropdown-trigger")].map((e) => { const r = e.getBoundingClientRect(); return { 顶: Math.round(r.top), 左: Math.round(r.left), 宽: Math.round(r.width), 字: (e.textContent || e.querySelector("[aria-label]")?.getAttribute("aria-label") || "").slice(0, 12) }; }).filter((x) => x.宽 > 0)); // 收着的那几格不占地方，不算
+    expect(new Set(顶.map((x) => x.顶)).size, JSON.stringify(顶)).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }

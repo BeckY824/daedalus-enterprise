@@ -219,6 +219,15 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
     inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
     inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));
   }
+  /* 客户页（T-1097，U395）：小钮、页签、分段只撑可点区域到 44，不撑行高、不改字号。零权重 :where 给定位，本来就 absolute / sticky 的不受影响；
+     里面还套着链接 / 按钮的 role=button 不盖（会挡住里面的点）。分段那一格的 ::after 是 antd 的悬停底，用 ::before */
+  :where(.rec-page) :where(button, a.ant-btn, [role="button"], .ant-segmented-item, .proj-tab) { position: relative; }
+  .rec-page :where(button, a.ant-btn, [role="button"]:not(:has(a, button)), .proj-tab)::after,
+  .rec-page :where(.ant-segmented-item)::before {
+    content: ""; position: absolute;
+    inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
+    inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));
+  }
 }
 
 /* ---------- 手机 AI 入口进顶栏（1216 总控定，取代悬浮球 + 让路）----------
@@ -260,3 +269,10 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
   :root:root .notice-list > li:has(.notice-more) .notice-item { padding-bottom: 0; }
   :root:root .notice-more { margin: 0; min-height: 36px; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; text-align: left; }
 }
+
+/* 手机主菜单抽屉（components/MobileNavDrawer.tsx，T-1095）：全高、从左滑出，每项 44，当前页浅蓝底深蓝字 */
+:root:root .m-nav .ant-drawer-body { padding: var(--s2) var(--s2) calc(var(--s4) + env(safe-area-inset-bottom)); }
+:root:root .m-nav .ant-menu { border-inline-end: 0; background: transparent; }
+:root:root .m-nav .ant-menu-item { height: var(--hit-touch); line-height: var(--hit-touch); margin: 0 0 var(--s1); width: 100%; border-radius: var(--r-ctl); }
+:root:root .m-nav .ant-menu-item-selected { background: var(--brand-bg); color: var(--brand-deep); font-weight: 600; }
+:root:root .m-nav .ant-drawer-close { min-width: var(--hit-touch); min-height: var(--hit-touch); }

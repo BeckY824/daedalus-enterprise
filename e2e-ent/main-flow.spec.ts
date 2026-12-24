@@ -75,9 +75,9 @@ test("设置：老板有企业版导入和组织架构；销售只剩个人几�
   // 12-07 起设置页一组一页：左栏先列「组」（成员与部门 / 项目与公海 / 业务与 AI / 数据与记录…），组内的段只在选中那一组时才列
   const 组们 = ["成员与部门", "项目与公海", "业务与 AI", "数据与记录"];
   expect(await 目录()).toEqual(expect.arrayContaining(组们));
-  // 组织架构、企业版导入在组里，直开 ?tab= 能落到正文
-  for (const 段 of ["org", "enterprise"]) {
-    await page.goto(`/settings?tab=${段}`);
+  // 组织架构、企业版导入改分了段（T-1089）：旧地址 ?tab= 照旧能落到正文的新段
+  for (const [旧, 段] of [["org", "members"], ["enterprise", "imports"]]) {
+    await page.goto(`/settings?tab=${旧}`);
     await expect(page.getByRole("main").locator(`section#${段}`)).toBeVisible();
   }
   await page.goto("/settings");
@@ -93,14 +93,15 @@ test("设置：老板有企业版导入和组织架构；销售只剩个人几�
   // 直开别人的段也不该给：正文里没有这一段
   await page.goto("/settings?tab=org");
   await page.waitForSelector("main .set-nav-i");
-  await expect(page.getByRole("main").locator("section#org")).toHaveCount(0);
+  await expect(page.getByRole("main").locator("section#org, section#members, section#visibility")).toHaveCount(0);
 });
 
 test("设置 → 组织架构：飞书没填凭据时，「立即同步」灰着，「飞书连接」摆着等填", async ({ page }) => {
   await 登录(page, "老板");
-  await page.goto("/settings?tab=org");
+  await page.goto("/settings?tab=feishu");
   const 飞书 = page.getByRole("main").getByTestId("org-sync-feishu");
-  await expect(飞书.getByText("凭据没填")).toBeVisible();
+  // T-1100 起「凭据没填」挂在这一段的段头右侧，带上是哪一家
+  await expect(page.getByRole("main").locator('[data-seg-head="feishu"]').getByText("飞书凭据没填", { exact: true })).toBeVisible();
   await expect(飞书.getByRole("button", { name: "立即同步" })).toBeDisabled();
   await expect(飞书.getByText("飞书连接", { exact: true })).toBeVisible();
   await expect(飞书.getByTestId("feishu-test")).toBeEnabled();
@@ -258,7 +259,12 @@ test("多角色：老板给销售甲加上市场管理，他就能分配线索�
   await page.context().clearCookies();
   await 登录(page, "老板");
   抽屉 = await 开抽屉();
-  await 抽屉.locator(".ant-select-selection-item", { hasText: "市场管理" }).locator(".ant-select-selection-item-remove").click();
+  // 抽屉刚滑出来时点叉可能没落上（光标进了框、标签还在）：没去掉就再点
+  const 市场标签 = 抽屉.locator(".ant-select-selection-item", { hasText: "市场管理" });
+  await expect(async () => {
+    if (await 市场标签.count()) await 市场标签.locator(".ant-select-selection-item-remove").click({ timeout: 2_000 });
+    await expect(市场标签).toHaveCount(0, { timeout: 2_000 });
+  }).toPass();
   await 抽屉保存(抽屉);
   await expect.poll(角色).toBe("sales");
   await 看分配(false);
@@ -291,7 +297,7 @@ test("字段权限：销售的备注只能看就改不了；电话看不到就�
   };
 
   await 登录(page, "老板");
-  await page.goto("/settings?tab=org");
+  await page.goto("/settings?tab=visibility");
   await 选(page, "销售成员 对「备注」", "只能看");
   await 存表();
 
@@ -303,7 +309,7 @@ test("字段权限：销售的备注只能看就改不了；电话看不到就�
   expect((await db.customer.findUniqueOrThrow({ where: { id: 种.自己客户 } })).remark).toBe("原备注");
 
   await 换人("老板");
-  await page.goto("/settings?tab=org");
+  await page.goto("/settings?tab=visibility");
   await 选(page, "销售成员 对「电话 / WhatsApp」", "看不到");
   await 存表();
   await page.goto(`/customers/${种.自己客户}`);

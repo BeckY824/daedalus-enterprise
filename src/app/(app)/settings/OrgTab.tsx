@@ -12,8 +12,9 @@ import { type 历史起算 } from "./HistoryFromRow";
 import { Card } from "antd";
 import StatsStartRow from "./StatsStartRow";
 import OrgRulesCard from "./seg/OrgRules";
-import FeatureSwitchesCard from "./seg/FeatureSwitches";
-import LeadAssignSeg from "./seg/LeadAssignSeg";
+import FeatureSwitchesCard, { type 功能开关键 } from "./seg/FeatureSwitches";
+import LeadAssignSeg, { 市场成员说明 } from "./seg/LeadAssignSeg";
+import LeadSteps, { type 线索插槽 } from "./seg/LeadSteps";
 import OrgSyncSeg from "./seg/OrgSyncSeg";
 import FieldPermCard from "./seg/FieldPerm";
 import ListColsCard from "./seg/ListCols";
@@ -107,30 +108,58 @@ export type 组织架构 = {
   费用设置?: 费用设置数据;
 };
 
-export default function OrgTab({ value }: { value: 组织架构 }) {
+/** 组织架构这份数据拆在几段里摆（整合方案-1207c 2-2）；不给 段 = 全摆（老用例） */
+export type 组织段 = "members" | "visibility" | "editwho" | "duties" | "feishu" | "lead" | "project" | "comm" | "recycle" | "commission" | "ai";
+
+/** 「线索分配」一段另走 LeadSteps（5 步，T-1090） */
+/** 每段摆哪几条组织规则（卡名）、哪几个功能开关 */
+const 分段: Record<组织段, { 规则?: [string, 规则名[]]; 开关?: 功能开关键[] }> = {
+  lead: {},
+  visibility: { 规则: ["看客户的规则", ["按组织看客户", "字段权限", "共享确认"]], 开关: ["coach_scope"] },
+  comm: { 规则: ["沟通规则", ["无意义沟通拦", "WhatsApp要手机号"]] },
+  feishu: { 开关: ["feishu_inbound", "feishu_notice_card"] },
+  ai: { 开关: ["paste_direct_write", "paste_confirm_first", "paste_autofill", "paste_autoadvance", "script_library", "recording_star"] },
+  recycle: { 开关: ["pending_claim_remind", "pool_by_line"] },
+  project: { 开关: ["multi_contract"] },
+  commission: { 开关: ["finance_mgmt", "invoice_ocr", "payment_fx", "settle_pick", "settle_base_off"] },
+  members: { 开关: ["bulk_transfer", "attach_usage", "onboarding_guide"] },
+  editwho: {},
+  duties: {},
+};
+
+export default function OrgTab({ value, 段, 插槽 }: { value: 组织架构; 段?: 组织段; 插槽?: 线索插槽 }) {
   const ctx = useOrgShared(value);
   const { 后果框, 提示条 } = ctx;
-  return (
-    // minmax(0, 1fr)：不让 nowrap 的表格把整页撑宽，表格在各自卡片里横向滚动
-    <div style={{ display: "grid", gap: 16, gridTemplateColumns: "minmax(0, 1fr)" }}>
+  const 在 = (s: 组织段) => !段 || 段 === s;
+  const 分 = 段 ? 分段[段] : undefined;
+  if (段 === "lead") return (
+    <div className="org-tab">
       {后果框}
       {提示条}
-      <OrgRulesCard ctx={ctx} />
-      <FeatureSwitchesCard ctx={ctx} />
-      {value.统计起算 !== undefined && (
+      <LeadSteps ctx={ctx} {...插槽} />
+    </div>
+  );
+  return (
+    // minmax(0, 1fr)：不让 nowrap 的表格把整页撑宽，表格在各自卡片里横向滚动
+    <div className="org-tab">
+      {后果框}
+      {提示条}
+      {(!段 || 分?.规则) && <OrgRulesCard ctx={ctx} 题={分?.规则?.[0]} 只={分?.规则?.[1]} />}
+      {(!段 || 分?.开关) && <FeatureSwitchesCard ctx={ctx} 只={分?.开关} />}
+      {在("members") && value.统计起算 !== undefined && (
         <Card title="数据统计" data-testid="org-stats-card">
           <StatsStartRow 日期={value.统计起算} 能改={ctx.能改} />
         </Card>
       )}
-      <LeadAssignSeg ctx={ctx} />
-      <OrgSyncSeg ctx={ctx} />
-      <FieldPermCard ctx={ctx} />
-      <ListColsCard ctx={ctx} />
-      <EditPermCard ctx={ctx} />
-      <TrashHelpersCard ctx={ctx} />
-      <InvoiceMarkersCard ctx={ctx} />
-      {value.费用设置 && <FeeAlgoCard 数据={value.费用设置} 能改={ctx.能改} />}
-      <OrphanReviewerCard ctx={ctx} />
+      {在("lead") && <><LeadAssignSeg ctx={ctx} /><市场成员说明 ctx={ctx} /></>}
+      {在("feishu") && <OrgSyncSeg ctx={ctx} />}
+      {在("visibility") && <FieldPermCard ctx={ctx} />}
+      {在("visibility") && <ListColsCard ctx={ctx} />}
+      {在("editwho") && <EditPermCard ctx={ctx} />}
+      {在("duties") && <TrashHelpersCard ctx={ctx} />}
+      {在("duties") && <InvoiceMarkersCard ctx={ctx} />}
+      {在("commission") && value.费用设置 && <FeeAlgoCard 数据={value.费用设置} 能改={ctx.能改} />}
+      {在("lead") && <OrphanReviewerCard ctx={ctx} />}
     </div>
   );
 }
