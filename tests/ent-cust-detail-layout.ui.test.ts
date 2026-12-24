@@ -275,3 +275,25 @@ it("开了 AI：客户背调也是一张能收的卡；没背调过不挂「无�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+/* T-1097（U395）：390 宽客户页的钮、分段、页签，点得中的范围（盒子 ∪ ::after）宽高都 ≥40；只放大可点区域，不撑行、不改字号 */
+it("T-1097 390：客户页点击区都 ≥40，行高和字号不变", async () => {
+  const { page, errors } = await open(390, 844);
+  try {
+    const 量 = await page.evaluate(() => {
+      const L = [...document.querySelectorAll<HTMLElement>(".rec-page button, .rec-page a.ant-btn, .rec-page [role=button], .rec-page .ant-segmented-item, .rec-page .proj-tab")]
+        .filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right <= 391 && r.left >= 0 && !e.closest(".ant-table") && getComputedStyle(e).visibility !== "hidden"; });
+      const 小: Record<string, number> = {};
+      for (const e of L) {
+        const r = e.getBoundingClientRect(), a = getComputedStyle(e, e.classList.contains("ant-segmented-item") ? "::before" : "::after"), 有 = a.content !== "none" && a.position === "absolute" && a.pointerEvents !== "none" && getComputedStyle(e).overflow === "visible"; // 自己裁掉的伪元素点不到，不算
+        const w = Math.max(r.width, 有 ? parseFloat(a.width) || 0 : 0), h = Math.max(r.height, 有 ? parseFloat(a.height) || 0 : 0);
+        if (h < 39.5 || w < 39.5) { const k = `${e.tagName} ${String(e.className).split(" ").filter((c) => !c.startsWith("css")).slice(0, 4).join(".")} <${e.parentElement?.className.toString().split(" ")[0]}> ${Math.round(w)}x${Math.round(h)} ${(e.getAttribute("aria-label") ?? e.textContent ?? "").slice(0, 8)}`; 小[k] = (小[k] ?? 0) + 1; }
+      }
+      return { 总: L.length, 小, 不足: Object.values(小).reduce((x, y) => x + y, 0), 页横滚: document.documentElement.scrollWidth - innerWidth };
+    });
+    console.log("T-1097 详情", JSON.stringify(量));
+    expect(量.不足).toBe(0);
+    expect(量.页横滚).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

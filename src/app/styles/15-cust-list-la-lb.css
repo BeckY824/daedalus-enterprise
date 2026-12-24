@@ -168,6 +168,24 @@
   :root:root .rbk-scope { min-width: 0; max-width: 100%; overflow-x: auto; }
 }
 
+/* 手机宽（T-1097）：四个下拉收进底部抽屉，筛选行只剩 范围 · 筛选钮 · 重置，已选条件另起一行 */
+:root:root .rbk-pick, :root:root .rbk-chips { display: none; }
+@media (max-width: 767px) {
+  :root:root .rbk-filter { display: flex; flex-wrap: wrap; width: 100%; }
+  :root:root .rbk-scope { flex: 0 1 auto; }
+  :root:root .rbk-filter > .rbk-sels { display: none; }
+  :root:root .rbk-pick.ant-btn { display: inline-flex; min-height: var(--hit-touch); }
+  :root:root .rbk-chips { display: flex; flex-wrap: wrap; gap: var(--s2); order: 1; width: 100%; min-width: 0; }
+  :root:root .rbk-chip.ant-btn { max-width: 100%; min-height: var(--hit-touch); border-radius: 999px; }
+  :root:root .rbk-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+.rbk-sheet .ant-drawer-content-wrapper { max-height: 80vh; border-radius: var(--r-pop) var(--r-pop) 0 0; overflow: hidden; }
+.rbk-sheet .ant-drawer-body { padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)); }
+:root:root .rbk-sheet-body { display: flex; flex-direction: column; gap: var(--s3); }
+:root:root .rbk-sheet-body .rbk-sel { width: 100%; min-height: var(--hit-touch); }
+:root:root .rbk-sheet-foot { display: flex; justify-content: space-between; gap: var(--s3); }
+:root:root .rbk-sheet-foot .ant-btn { flex: 1; min-height: var(--hit-touch); }
+
 /* 卡：客户详情那款（卡头 48、标题 15/600、左右 16） */
 :root:root .rbk-card { min-width: 0; padding: 0 var(--card-pad) var(--card-pad); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
 :root:root .rbk-card-h { display: flex; align-items: center; gap: var(--s2); min-height: var(--card-head-h); }

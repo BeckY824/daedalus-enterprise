@@ -219,6 +219,15 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
     inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
     inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));
   }
+  /* 客户页（T-1097，U395）：小钮、页签、分段只撑可点区域到 44，不撑行高、不改字号。零权重 :where 给定位，本来就 absolute / sticky 的不受影响；
+     里面还套着链接 / 按钮的 role=button 不盖（会挡住里面的点）。分段那一格的 ::after 是 antd 的悬停底，用 ::before */
+  :where(.rec-page) :where(button, a.ant-btn, [role="button"], .ant-segmented-item, .proj-tab) { position: relative; }
+  .rec-page :where(button, a.ant-btn, [role="button"]:not(:has(a, button)), .proj-tab)::after,
+  .rec-page :where(.ant-segmented-item)::before {
+    content: ""; position: absolute;
+    inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
+    inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));
+  }
 }
 
 /* ---------- 手机 AI 入口进顶栏（1216 总控定，取代悬浮球 + 让路）----------
