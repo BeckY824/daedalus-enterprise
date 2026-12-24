@@ -6,6 +6,7 @@
  *   - 写结果时再核：还是待归纳、指纹没变、triedAt 还是自己占的那次、原处的原文没改。人改过的状态已经不是待归纳，盖不掉
  *   - 归成「重复线索」不生效，停在待确认，通知写原因那位的直属上级
  */
+import { 分片 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { chatMessagesJSON } from "@/lib/llm";
@@ -69,7 +70,7 @@ async function 限时问(判官: 归类判官, 文: string, 名们: string[], �
 /** 抢下一段：没有了回 null；被别人抢走回它的指纹 */
 async function 抢一段(范围: Prisma.EntReasonClassWhereInput, 跳过: string[], 现在: Date) {
   const 可抢: Prisma.EntReasonClassWhereInput = { status: 类别状态.待, tries: { lt: 最多次 }, OR: [{ triedAt: null }, { triedAt: { lt: new Date(现在.getTime() - 占用毫秒) } }] };
-  const 头 = await prisma.entReasonClass.findFirst({ where: { AND: [可抢, 范围, { hash: { notIn: 跳过 } }] }, orderBy: [{ triedAt: { sort: "asc", nulls: "first" } }, { at: "asc" }, { id: "asc" }] });
+  const 头 = await prisma.entReasonClass.findFirst({ where: { AND: [可抢, 范围, { NOT: 跳过.map((hash) => ({ hash })) }] }, orderBy: [{ triedAt: { sort: "asc", nulls: "first" } }, { at: "asc" }, { id: "asc" }] });
   if (!头) return null;
   const 组 = { source: 头.source, hash: 头.hash };
   const 行 = await prisma.$transaction(async (tx) => {
@@ -118,7 +119,10 @@ export function 归原因(ids: readonly string[] | null, 选: 选项 = {}): Prom
   return 看全部(async () => {
     const 现在 = 选.现在 ?? new Date();
     const 明细: 归类明细 = { 问了: 0, 归了: 0 };
-    const 范围: Prisma.EntReasonClassWhereInput = { source: { in: 接上的来源() }, ...(ids ? { id: { in: ids.slice(0, 500) } } : {}) };
+    const 几段: Prisma.EntReasonClassWhereInput[] = [];
+    for (const 段 of 分片(ids ?? [])) 几段.push({ id: { in: 段 } });
+    // 提交后那次只管头 500 行，多出来的归补跑
+    const 范围: Prisma.EntReasonClassWhereInput = { OR: 接上的来源().map((source) => ({ source })), ...(ids ? 几段[0] ?? { id: "" } : {}) };
     // 先看有没有活，再看 AI 配没配：平时每分钟只多这一次查询
     if (!(await prisma.entReasonClass.findFirst({ where: { ...范围, status: 类别状态.待 }, select: { id: true } }))) return 明细;
     if (!选.判官 && !(await AI可用())) return { ...明细, 停因: "AI没开" };

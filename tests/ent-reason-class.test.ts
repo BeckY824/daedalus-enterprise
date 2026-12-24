@@ -29,7 +29,7 @@ import { 改原因类别, 确认重复线索 } from "@/app/(app)/reason-class-ac
 
 type 人 = { id: string; name: string; role: string };
 let 系管: 人, 上级: 人, 别的上级: 人, 销售: 人, 同事: 人, 管理员: 人, 教练: 人;
-const T0 = new Date(Date.UTC(2001, 5, 15, 2));
+const T0 = new Date(992_570_400_000);
 const 后 = (分: number) => new Date(T0.getTime() + 分 * 60_000);
 const 句 = "客户那边说这个需求今年已经不做了";
 const 答 = (名: string | null) => vi.fn<归类判官>(async () => 名);
