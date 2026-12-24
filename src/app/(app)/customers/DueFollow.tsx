@@ -59,7 +59,7 @@ function useDue一趟() {
  * 「我待跟的」后面的个数：页面先出，另发一个只读小请求补上（打开页面不多查）。换了 = 列表这一批行，换一批就重取
  * （填完一位回来、改了下一步时间）；取新数时旧数先留着。位置先按三位数留好，补上时页签不挪；取不到就空着不报错
  */
-export function 待跟个数({ 换了 }: { 换了: unknown }) {
+export function Due个数({ 换了 }: { 换了: unknown }) {
   const [数, set数] = useState<number>();
   useEffect(() => {
     let 旧了 = false;
