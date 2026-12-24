@@ -620,8 +620,9 @@ export default function DataList<T extends { id: string }>({
     const 总余 = 在的.reduce((a, c) => a + 余(c), 0);
     if (总余 <= 0) return 列们;
     const 比 = Math.min(1, 缺 / 总余);
-    return 列们.map((c) => (!收的(c) && 余(c) > 0 ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
-  }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 收窄, 批量, 并, 屏, 收档]);
+    // 收到底也放不下（要横滚）时，补宽列不收：收了就把补给它的宽吃掉，表头字又压到钉住列底下（C-新6）
+    return 列们.map((c) => (!收的(c) && 余(c) > 0 && !(缺 > 总余 && 列键(c) === 补宽列) ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
+  }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 收窄, 批量, 并, 屏, 收档, 补宽列]);
   /*
     补宽列：量表头。表格坐标 = 相对 <table> 左沿（横滚了也一样）；钉住的操作列左沿 = 框宽 − 右钉住各格宽。
     框变宽变窄（拖窗口、左栏收起）重量一次；列变了（勾列、名字列跟数据变宽）也重量。

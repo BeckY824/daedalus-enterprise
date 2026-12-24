@@ -828,7 +828,7 @@ export default function ChannelsView({
         <DataList<主渠道汇总>
           页="channels-main"
           // 横滚停在最左时表头不被钉住的操作列压成半截（C-新6），多出来的宽给「渠道属性」
-          补宽列={窄 ? undefined : "属性"}
+          补宽列="属性"
           替表格={没筛到(主行们.length)}
           // 开关开着多了两列：1200–1599 宽默认态把「渠道属性」「当前投入」收起（页面级 CSS chan-mid-hide），放得下；关着不传 = 和原来一样
           默认态按宽收={判开 ? { 类: "chan-mid-hide", 查询: 收列查询 } : undefined}
@@ -849,7 +849,7 @@ export default function ChannelsView({
       <DataList<Row>
         页="channels"
         // 横滚停在最左时「关联订单」这类表头不被钉住的操作列和渐隐压成半截（C-新6），多出来的宽给「渠道属性」
-        补宽列={窄 ? undefined : "attr"}
+        补宽列="attr"
         替表格={没筛到(rows.length)}
         默认态按宽收={判开 ? { 类: "chan-mid-hide", 查询: 收列查询 } : undefined}
         // UI-04（2-一-2d）：1200 以上框放不下各列时，写了 最小宽 的列一起收窄到刚好放下，负责人不被推到钉住的操作列底下

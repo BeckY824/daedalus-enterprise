@@ -73,7 +73,7 @@ for (const 判开 of [false, true]) {
       for (const 名 of ["当前投入", "投入产出比", "渠道属性", "MQL合格率"]) expect(小).not.toContain(名);
       for (const 名 of ["渠道", "关联线索", "关联商机", "关联订单", "累计成交", "负责人"]) expect(小.some((x) => x.startsWith(名)), 名).toBe(true);
       expect(await 横滚(窄.page)).toBeLessThanOrEqual(1);
-      await 窄.page.getByRole("button", { name: /^列/ }).first().click();
+      await 窄.page.getByRole("button", { name: "选择要显示的列" }).click();
       const 项 = 窄.page.locator(".ant-dropdown, .ant-popover").getByText("当前投入", { exact: true });
       await 项.click();
       await expect.poll(async () => (await 表头(窄.page)).includes("当前投入")).toBe(true);

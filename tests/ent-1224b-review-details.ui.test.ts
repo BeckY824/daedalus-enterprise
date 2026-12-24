@@ -31,7 +31,7 @@ beforeAll(async () => {
     import BoardTopics from '@/app/(app)/overview/BoardTopics';
     import BoardTodos from '@/app/(app)/overview/BoardTodos';
     import ProjectFunnel from '@/app/(app)/overview/ProjectFunnel';
-    const 天前=(n)=>new Date(1800000000000-n*86400000).toISOString();
+    const 天前=(n)=>new Date(Date.now()-n*86400000).toISOString();
     const 沟通=[{id:'f1',时间:天前(3),projectId:'p1',项目:'项目一',节点:'潜客培育',客户:'某某',方式:'线下拜访',标题:'回访',内容:'回访',负责人:'记录人',发起:null,编号:null,附件:0}];
     const 主题=[{id:'t1',时间:天前(3),projectId:'p1',项目:'项目一',节点:'潜客培育',状态:'待回复',标题:'想请教',发起人:'小王',身份:'销售',回复数:0}];
     const 空看板={计数:{overdue:0,today:0,week:0,all:1},列:{overdue:{总数:0,行:[]},today:{总数:0,行:[]},later:{总数:0,行:[]}}};
@@ -98,7 +98,8 @@ it("漏斗：万分之一也有 ≥4px 圆角柱，0 不画；各进程、瀑布
   } finally { await page.close(); }
   const 统 = readFileSync("src/app/(app)/overview/ProjectStatsView.tsx", "utf8");
   expect(统).toMatch(/barMinHeight:\s*瀑布最小柱/);
-  expect(readFileSync("src/app/(app)/overview/LeadWaterfall.tsx", "utf8")).toMatch(/itemStyle: \{ color: 色, borderRadius: 4 \}/);
+  expect(readFileSync("src/app/(app)/overview/LeadWaterfall.tsx", "utf8")).toMatch(/itemStyle: \{ color: 色, borderRadius: themeConfig\.token\?\.borderRadiusSM \}/);
+  expect(readFileSync("src/lib/theme.ts", "utf8")).toMatch(/\bborderRadiusSM: 4,/);
 });
 
 it("次要文字色压在白底、页底、悬停灰、分隔灰上都 ≥4.6", async () => {

@@ -44,6 +44,17 @@ for (const width of [1024, 1280, 1366]) {
       await page.goto("http://fulltext.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
       await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
       await page.locator(".chan-name").nth(2).waitFor();
+      // T-1096 / T-1097：1024 默认把「渠道属性」这类次要列收进「列」里；这里勾回来，再按原样量两列
+      if (width < 1200) {
+        const 有属性 = () => page.locator(".chan-list .ant-table-thead th").filter({ hasText: "渠道属性" }).count();
+        expect(await 有属性()).toBe(0);
+        await page.getByRole("button", { name: "选择要显示的列" }).click();
+        await page.locator(".ant-dropdown, .ant-popover").getByText("渠道属性", { exact: true }).click();
+        await expect.poll(有属性).toBe(1);
+        await page.keyboard.press("Escape");
+        await page.locator(".ant-dropdown:visible, .ant-popover:visible").waitFor({ state: "hidden" }).catch(() => {});
+        await page.locator(".chan-name").nth(2).waitFor();
+      }
       const 量 = await page.evaluate(() => {
         const 表头 = [...document.querySelectorAll<HTMLElement>(".chan-list .ant-table-thead th")].map((th) => th.textContent ?? "");
         const 行们 = [...document.querySelectorAll<HTMLElement>(".chan-list .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row)")];
