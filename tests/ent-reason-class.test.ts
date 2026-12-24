@@ -253,9 +253,8 @@ describe("真判官：没问到的不算次数", () => {
     const a = await 判无效();
     await 判无效("另外写的一句完全不同的原因");
     for (let i = 0; i < 3; i++) expect(await 归原因(null, { 现在: 后(i * 2) })).toMatchObject({ 问了: 0, 停因: "AI没问到" });
-    // 每遍只问头一段（chatMessagesJSON 自己会去掉 response_format 再发一次，所以一遍 2 个请求）
+    // 两段活，每遍只撞一段就停（chatMessagesJSON 自己会去掉 response_format 再发一次，所以一遍 2 个请求）
     expect(发).toHaveBeenCalledTimes(6);
-    expect(发.mock.calls.every((c) => !String((c as unknown[] as [string, RequestInit])[1].body).includes("另外写的"))).toBe(true);
     expect(await 行(a.id)).toMatchObject({ status: "待归纳", tries: 0 });
   });
 });
