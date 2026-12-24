@@ -193,7 +193,9 @@ export async function 通知开好了(askId: string) {
 
 export type 申请条 = {
   id: string; status: 开票申请状态; title: string; taxNo: string | null; billingInfo: string | null; invoiceKind: string; taxRate: number | null;
-  amount: number; currency: string; note: string | null; returnReason: string | null; createdAt: string;
+  amount: number; currency: string; note: string | null; payerName: string | null; returnReason: string | null; createdAt: string;
+  /** 已开的那张发票作废了、又没能退回待开 */
+  票已作废: boolean;
   /** 只有待开的有：超过合同金额 / 超过到账金额。只提醒 */
   提醒: string[];
 };

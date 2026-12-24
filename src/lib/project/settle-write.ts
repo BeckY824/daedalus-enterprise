@@ -387,7 +387,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     ? { 结算金额: 两位(看到的.结算金额), 币种: 看到的.币种.trim().toUpperCase(), 底价: 看到的.底价 === null ? null : 两位(看到的.底价), 底价币种: typeof 看到的.底价币种 === "string" ? 看到的.底价币种.trim().toUpperCase() : null } : null;
   if (!看) return 拒(确认数对不上话);
   const 预取 = 选项.自动取汇率 ? await 结算汇率预取(String(projectId ?? ""), 看.币种, 选项.自动取汇率) : null;
-  return 调完(me, projectId, 结算写(() => 查完再写((tx) => 看全部(async () => {
+  return 调完<确认结算成功>(me, projectId, 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
@@ -434,7 +434,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(撤销要原因话);
   if ([...说].length > 原因上限) return 拒(原因太长话);
-  return 调完(me, projectId, 结算写(() => 查完再写((tx) => 看全部(async () => {
+  return 调完<撤销结算成功>(me, projectId, 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;

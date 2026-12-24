@@ -20,6 +20,7 @@ export const 退款状态们 = ["待确认", "已确认", "已退回", "已撤�
 export const 发货状态们 = ["待备货", "已备好", "待放行", "已放行", "不同意", "已安排", "已发货", "已签收", "已取消"] as const;
 export const 提货方式们 = ["自提", "叫车"] as const;
 export const 放行结论们 = ["同意", "先发", "不同意"] as const;
+export type 开票意向 = (typeof 开票意向们)[number];
 export type 变更状态 = (typeof 变更状态们)[number];
 export type 开票申请状态 = (typeof 开票申请状态们)[number];
 export type 退款状态 = (typeof 退款状态们)[number];
