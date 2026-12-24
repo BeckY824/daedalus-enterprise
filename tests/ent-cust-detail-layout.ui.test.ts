@@ -57,8 +57,8 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function open(width: number, height = 800, ai = false) {
-  const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
+async function open(width: number, height = 800, ai = false, 触 = false) {
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: 触, isMobile: 触 }); page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-modules.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
@@ -278,7 +278,7 @@ it("开了 AI：客户背调也是一张能收的卡；没背调过不挂「无�
 
 /* T-1097（U395）：390 宽客户页的钮、分段、页签，点得中的范围（盒子 ∪ ::after）宽高都 ≥40；只放大可点区域，不撑行、不改字号 */
 it("T-1097 390：客户页点击区都 ≥40，行高和字号不变", async () => {
-  const { page, errors } = await open(390, 844);
+  const { page, errors } = await open(390, 844, false, true); // 规则只对手指（pointer: coarse）生效
   try {
     const 量 = await page.evaluate(() => {
       const L = [...document.querySelectorAll<HTMLElement>(".rec-page button, .rec-page a.ant-btn, .rec-page [role=button], .rec-page .ant-segmented-item, .rec-page .proj-tab")]

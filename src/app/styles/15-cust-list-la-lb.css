@@ -172,7 +172,10 @@
 :root:root .rbk-pick, :root:root .rbk-chips { display: none; }
 @media (max-width: 767px) {
   :root:root .rbk-filter { display: flex; flex-wrap: wrap; width: 100%; }
-  :root:root .rbk-scope { flex: 0 1 auto; }
+  /* 一排放下 范围 · 筛选钮 · 重置：范围吃剩下的宽（放不下在自己框里横滑），两颗钮和分段格收窄内边距 */
+  :root:root .rbk-scope { flex: 1 1 0; }
+  :root:root .rbk-scope .ant-segmented-item-label { padding-inline: var(--s1); }
+  :root:root :is(.rbk-pick, .rbk-reset).ant-btn { flex: none; padding-inline: var(--s2); }
   :root:root .rbk-filter > .rbk-sels { display: none; }
   :root:root .rbk-pick.ant-btn { display: inline-flex; min-height: var(--hit-touch); }
   :root:root .rbk-chips { display: flex; flex-wrap: wrap; gap: var(--s2); order: 1; width: 100%; min-width: 0; }
