@@ -43,7 +43,7 @@ beforeAll(async () => {
   包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import CustomersView from '@/app/(app)/customers/CustomersView';
+    import CustomersView from '@/app/(app)/customers/CustomersView';import {切换视图Provider} from '@/components/ViewAsContext';
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'一个名字特别特别长的同事'.repeat(2),email:'s2',role:'SALES',active:true}];
     const 行=(id,owner)=>({id,name:长+id,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',custStatus:'跟进中',salesOwnerId:owner,salesOwnerName:owner==='me'?'小王':users[1].name,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:'2026-11-01T00:00:00.000Z',signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null,addrCountry:'阿拉伯联合酋长国',extra:{level:'A'},customerNo:12});
@@ -51,9 +51,9 @@ beforeAll(async () => {
     const rows=window.__空?[]:window.__到期?[0,1,2].map(i=>({...行('c'+(i+1),'me'),到期:window.__无原定?undefined:到期[i]})):[行('c1','me'),行('c2','u2'),行('c3','me')];
     const 管=!!window.__管理;
     const 范围={值:window.__范围||(管?'visible':'mine'),默认:管?'visible':'mine',选项:管?['mine','joined','due','visible']:['mine','joined','due'],待跟数:128};
-    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} total={rows.length} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',scope:范围.值}} 客户数={3} 企业版 项目看板 能新建和领取 客户范围={范围}/>
-    </我Provider></BusinessProvider></App></ConfigProvider>);
+    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}><切换视图Provider value={!!window.__视图}>
+      <CustomersView rows={rows} total={rows.length} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{phase:'',node:'',scope:范围.值,star:window.__星?'1':''}} 客户数={3} 企业版 项目看板 能新建和领取 客户范围={范围}/>
+    </切换视图Provider></我Provider></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [列表桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -206,3 +206,49 @@ for (const w of [375, 390, 1024, 1280]) {
     } finally { await page.close(); await 前.page.close(); }
   }, 30_000);
 }
+
+for (const [名, 设] of [["同时选了「只看星标」", { __星: true }], ["切换视图看别人", { __视图: true }]] as const) {
+  it(`我待跟的、${名}：行上不出「记沟通」`, async () => {
+    for (const w of [1280, 375]) {
+      const { page, errors } = await 开(w, { __到期: true, __范围: "due", ...设 });
+      try {
+        await page.locator(".due-late").filter({ visible: true }).first().waitFor();
+        expect(await page.getByRole("button", { name: /^记沟通 / }).count()).toBe(0);
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }
+  }, 30_000);
+}
+
+it("「列」里藏过「最近跟进」：我待跟的照样看得到原定，菜单里灰着勾上，存的设置不改；别的页签照旧藏着", async () => {
+  const 存 = JSON.stringify(["phone", "-lastFollowAt"]);
+  const 藏着开 = async (范围: string) => {
+    const x = await 开(1280, { __到期: true, __范围: 范围 });
+    // 先存设置再重挂一遍
+    await x.page.evaluate((v) => localStorage.setItem("list-cols:customers", v), 存);
+    await x.page.reload();
+    await x.page.addStyleTag({ content: 读全局样式() });
+    await x.page.evaluate((r) => Object.assign(window, { __到期: true, __范围: r }), 范围);
+    await x.page.addScriptTag({ content: 包 });
+    await x.page.locator("tr.ant-table-row").first().waitFor();
+    return x;
+  };
+  const 存的 = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("list-cols:customers")!) as string[]);
+  const 别页 = await 藏着开("mine");
+  const { page, errors } = await 藏着开("due");
+  try {
+    expect(await 别页.page.locator(".ant-table-thead").innerText()).not.toContain("最近跟进");
+    await page.locator(".due-late").filter({ visible: true }).first().waitFor();
+    expect(await page.locator(".ant-table-thead").innerText()).toContain("原定 · 最近跟进");
+    expect(await 存的(page)).toEqual(JSON.parse(存));
+    await page.getByRole("button", { name: "选择要显示的列" }).click();
+    const 项 = page.getByRole("checkbox", { name: "原定 · 最近跟进" });
+    expect([await 项.isChecked(), await 项.isDisabled()]).toEqual([true, true]);
+    // 在这一页签动别的列，藏着「最近跟进」那一条照旧带着
+    await page.locator(".ant-dropdown-menu").getByRole("checkbox", { disabled: false }).first().click();
+    await expect.poll(async () => (await 存的(page)).join()).not.toBe(JSON.parse(存).join());
+    expect(await 存的(page)).toContain("-lastFollowAt");
+    expect(await 存的(page)).not.toContain("lastFollowAt");
+    expect([...errors, ...别页.errors]).toEqual([]);
+  } finally { await page.close(); await 别页.page.close(); }
+}, 30_000);

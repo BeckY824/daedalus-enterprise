@@ -1621,7 +1621,7 @@ export default function CustomersView({
             <div className="list-none">{f.keyword ? `没有对得上「${f.keyword}」的${b.customer}` : `没有对得上这些筛选的${b.customer}`}，换个条件或点<span className="nowrap">「重置」</span>看全部</div>
           )
         }
-        列={带到期列(带记沟通(列表, filters.scope === "due" && 叫), filters.scope === "due" && rows)}
+        列={带到期列(带记沟通(列表, filters.scope === "due" && filters.star !== "1" && !视图中 && 叫), filters.scope === "due" && rows)}
         行={rows}
         加载中={pending}
         行链接={(r) => `/customers/${r.id}`}

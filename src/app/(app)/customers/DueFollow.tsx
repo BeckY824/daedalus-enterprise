@@ -7,28 +7,61 @@ import type { 列 } from "@/components/DataList";
 import type { 手机卡 } from "@/components/DataListCards";
 import { 接力链接, 记接力, 读接力, 挑下一位, type 接力, type 到期, type 抬头 } from "@/lib/next-due";
 
-/** 取不到（断网、登录过期）给 null */
-async function 取ids(query = ""): Promise<string[] | null> {
+/** 名单最多等这么久 */
+const 等名单 = 8000;
+
+/** 取不到（断网、登录过期）给 null，等太久给 "超时" */
+async function 取ids(query = ""): Promise<string[] | "超时" | null> {
+  const 断 = new AbortController();
+  const 钟 = setTimeout(() => 断.abort(), 等名单);
   try {
-    const r = await fetch(`/api/customers/due-next${query}`, { cache: "no-store" });
+    const r = await fetch(`/api/customers/due-next${query}`, { cache: "no-store", signal: 断.signal });
     return r.ok ? ((await r.json()) as { ids: string[] }).ids : null;
   } catch {
-    return null;
+    return 断.signal.aborted ? "超时" : null;
+  } finally {
+    clearTimeout(钟);
   }
+}
+
+/** 每次点记沟通、每次接下一位领一个号；回包时号旧了就作废 */
+let 最新号 = 0;
+
+/**
+ * 发一趟取数前调用，回来的函数问「这一趟还作不作数」：组件还在、人还在发起那页、之后没有更晚的一次点击。
+ * 取名单慢的时候人可能已经去填别人了，这时再跳页会让 TA 把话记到别的客户头上
+ */
+function useDue一趟() {
+  const 在 = useRef(false);
+  useEffect(() => {
+    在.current = true;
+    return () => { 在.current = false; };
+  }, []);
+  return (址: () => string) => {
+    const 号 = ++最新号;
+    const 起 = 址();
+    return () => 在.current && 号 === 最新号 && 址() === 起;
+  };
 }
 
 /** 列表行上的「记沟通」：记下这一趟的次序再进记录页 */
 function DueButton({ id, 名 }: { id: string; 名: string }) {
   const 去 = useNavGo();
   const [取着, set取着] = useState(false);
+  const 这一趟 = useDue一趟();
+  const { message } = App.useApp();
   return (
     <Button className="row-act" type="link" size="small" aria-label={`记沟通 ${名}`} loading={取着 || 去.pending}
       onClick={async (e) => {
         e.stopPropagation();
         set取着(true);
-        const 从 = window.location.pathname + window.location.search;
-        记接力({ 从, 队: (await 取ids(`?href=${encodeURIComponent(从)}`)) ?? [id], 记了: [] });
+        const 址 = () => window.location.pathname + window.location.search;
+        const 从 = 址(), 作数 = 这一趟(址);
+        const 队 = await 取ids(`?href=${encodeURIComponent(从)}`);
         set取着(false);
+        if (!作数()) return;
+        if (队 === "超时") return void message.warning("名单取得太慢，再点一次记沟通");
+        记接力({ 从, 队: 队 ?? [id], 记了: [] });
         去.push(接力链接(id));
       }}>记沟通</Button>
   );
@@ -71,6 +104,8 @@ export function 带到期列<R extends 到期行>(列们: 列<R>[], 开: false |
     const 带 = c as 列<R> & { 最小宽?: number };
     return {
       ...c, title: <span className="clamp-1">原定 · 最近跟进</span>,
+      // 原定那句只在这一列：「列」里藏过它的人，这一页签照样显示（常驻 + 锁定 = 菜单里灰着勾上），TA 存的列设置不改
+      常驻: true, 锁定: true,
       ...(负责人列 ? { width: 并(c.width, 负责人列.width), 最小宽: 并(带.最小宽, (负责人列 as typeof 带).最小宽) } : {}),
       render: (v: never, r: R, i: number) => (r.到期 ? <span className="due-line"><原定句 x={r.到期} /><span className="due-rest">{原(v, r, i) as ReactNode}</span></span> : (原(v, r, i) as ReactNode)),
     };
@@ -122,6 +157,7 @@ export function useNextDue(customerId: string, 去: (href: string) => void) {
   const [队, set队] = useState<string[] | null>(null);
   const 在接 = !!队;
   const { message } = App.useApp();
+  const 这一趟 = useDue一趟();
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("next") !== "1") return;
     趟.current = 读接力();
@@ -137,8 +173,14 @@ export function useNextDue(customerId: string, 去: (href: string) => void) {
   const 下一位 = async (记了: boolean) => {
     const r = 取走();
     if (!r) return;
+    // 只认路径：存完这一页自己会改地址栏参数
+    const 作数 = 这一趟(() => window.location.pathname);
     const 还要 = await 取ids();
-    if (!还要) return 去(r.从);
+    if (!作数()) return;
+    if (!Array.isArray(还要)) {
+      void message.warning(还要 === "超时" ? "下一位取得太慢，先回到名单" : "下一位没取到，先回到名单");
+      return 去(r.从);
+    }
     const 记过 = 记了 ? [...r.记了, customerId] : r.记了;
     const { 下, 漏 } = 挑下一位(r.队, customerId, new Set(还要), 记过);
     if (下) {
