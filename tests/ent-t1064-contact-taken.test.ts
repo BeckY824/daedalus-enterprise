@@ -105,6 +105,11 @@ describe("两人同时改成同一个没人占的号：只成一个", () => {
     const { remark } = await raw.customer.findUniqueOrThrow({ where: { id: 自己 }, select: { remark: true } });
     expect(remark === "编辑框改过").toBe(框成了);
   });
+  it("两人同时新建带同一个没人占的微信：只建成一位", async () => {
+    const 建 = (name: string, phone: string) => saveCustomer({ name, phone, school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra: { wechat: "test_new02" }, 企业资料: { bizLine: "外贸" } } as Parameters<typeof saveCustomer>[0]);
+    await 只成一个("微信", [建("测试客户戊", "13800004445"), 建("测试客户己", "13800004446")]);
+    expect(await 有这号的("wechat", "test_new02")).toBe(1);
+  });
   it("新建客户带的微信被占：整笔不建", async () => {
     const 建 = () => saveCustomer({ name: "测试客户丁", phone: "13800004444", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra: { wechat: "test_other01" }, 企业资料: { bizLine: "外贸" } } as Parameters<typeof saveCustomer>[0]);
     expect(await 建()).toMatchObject({ ok: false, error: expect.stringContaining("微信 ") });
