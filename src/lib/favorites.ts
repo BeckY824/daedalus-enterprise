@@ -1,5 +1,4 @@
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
-import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { 系统写 } from "@/lib/team-scope";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
@@ -66,7 +65,7 @@ async function 搬老收藏(userId: string): Promise<void> {
           AND NOT EXISTS (SELECT 1 FROM "CustomerStar" x WHERE x."userId" = ${userId} AND x."customerId" = j.value)`;
     });
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return;
+    if ((e as { code?: unknown } | null)?.code === "P2002") return;
     throw e;
   }
 }
