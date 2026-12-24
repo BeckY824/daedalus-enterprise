@@ -13,7 +13,8 @@ import "./dupes.css";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { App, Button, Empty, Pagination, Segmented } from "antd";
+import { App, Button, Pagination, Segmented } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
@@ -214,10 +215,10 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
               <Pagination className="dp-pager" size="small" current={清单.页} pageSize={清单.每页} total={清单.共} showSizeChanger={false} onChange={(p) => 去({ tab: 栏 === "公海" ? "pool" : undefined, page: p })} />
             )}
           </>
-        : <Empty description={栏 === "公海" ? "公海里没有同名的客户" : "没有疑似重复的客户"} />)}
+        : <EmptyBlock title={栏 === "公海" ? "公海里没有同名的客户" : "没有疑似重复的客户"} />)}
       {看已标 && (已标!.length
         ? <ul className="dp-list" data-testid="dupe-marked-list">{已标!.map(已标行)}</ul>
-        : <Empty description="还没有标过「不是同一个人」的" />)}
+        : <EmptyBlock title="还没有标过「不是同一个人」的" hint="在「待处理」里点「不是同一个人」，标过的列在这里" />)}
       </div>
       {合 && (
         <MergePairDialog

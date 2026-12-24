@@ -271,6 +271,19 @@ describe("跨类型全局查重（11-20：号码不分类型，全公司唯一�
     const 人 = await 计划(跨类SQL.联系人号键(2, 2), 6);
     for (const 名 of ["Contact_phoneKey2_idx", "Contact_wechatKey_idx", "Contact_wechatPhoneKey2_idx"]) expect(人).toContain(名);
     expect(人).not.toMatch(/SCAN Contact\b/);
+    const 文 = await 计划(跨类SQL.联系人文字号, 4);
+    for (const 名 of ["Contact_emailKey_idx", "Contact_wechatKey_idx", "Contact_phoneKey2_idx", "Contact_phoneKeyLower_idx"]) expect(文).toContain(名);
+    expect(文).not.toMatch(/SCAN Contact\b/);
+    // 按邮箱查联系人的两句（全公司查号、联系人查重）写在函数里：记下真发出去的句子再看计划
+    const 发过: string[] = [];
+    const 记句 = new Proxy(prisma, { get: (t, k) => k === "$queryRawUnsafe"
+      ? (sql: string, ...参: unknown[]) => { 发过.push(sql); return t.$queryRawUnsafe(sql, ...参); }
+      : Reflect.get(t, k) });
+    await 全公司查号(记句, "邮箱", "a@corp.com", "a@corp.com");
+    await 联系人查重(记句, [{ kind: "email", value: "a@corp.com", numberKey: "a@corp.com" }], null);
+    const 邮 = [...new Set(发过)].filter((q) => /FROM "Contact" WHERE .*lower\(trim\("email"\)\) = \?$/.test(q));
+    expect(邮).toHaveLength(2);
+    for (const q of 邮) expect(await 计划(q, 1)).toContain("Contact_emailKey_idx");
     // 156 的索引式子和 号键SQL 原样一致（不一致查询计划就不认）
     const 迁移 = fs.readFileSync(path.resolve(__dirname, "../migrations/156-cross-kind-phone-keys.sql"), "utf8");
     expect(迁移).toContain(`ON "CustomerExtra"(${号键SQL('"wechat"')});`);
@@ -349,6 +362,13 @@ describe("跨类型全局查重（11-20：号码不分类型，全公司唯一�
     expect(await 查号码("邮箱", "old@corp.COM")).toMatchObject({ 状态: "重复" });
     expect(await 查号码("微信", "oldwx_88")).toMatchObject({ 状态: "重复" });
     expect(await 查号码("旺旺ID", "OLDWX_88")).toMatchObject({ 状态: "重复" });
+  });
+
+  it("文字号四半都比得出：联系人电话格里填的字母号（大写、小写、带空格横杠）、短号、邮箱、微信", async () => {
+    const c = await 建("乙的客户", 乙);
+    for (const x of [{ phone: "AbC-01 xY" }, { phone: "tel02z" }, { phone: "1 23" }, { email: " Wang@Corp.com " }, { wechat: "WangLi_88" }]) await prisma.contact.create({ data: { customerId: c.id, name: "某", ...x } });
+    for (const v of ["abc01xy", "ABC01XY", "TEL02Z", "123", "wang@corp.com", "wangli_88"]) expect(await 全公司查号(prisma, "旺旺ID", v, v.toLowerCase())).toEqual([c.id]);
+    for (const v of ["abc01x", "124", "ang@corp.com"]) expect(await 全公司查号(prisma, "旺旺ID", v, v)).toEqual([]);
   });
 
   it("不同号不误拦：差一位、别的串、短号", async () => {

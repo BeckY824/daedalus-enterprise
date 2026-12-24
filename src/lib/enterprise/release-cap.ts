@@ -87,15 +87,17 @@ export async function 算放回额度(me: 谁, 条数: number, kind: "customer" 
   const 空 = { 已用: 0, 会挂起: 0, 审批人: null };
   if (!企业版()) return 空;
   const org = await 权限组织();
-  if (!org || 是系统管理员(me, org)) return 空;
+  // 归 不看超没超限额、是不是系统管理员：确认框按它说「你」还是「原负责人」（T-0978）。退不了的不算进来，免得拿编号试出是不是同事的
+  const 主们 = ids.length ? [...(await 现在归谁(ids.map((targetId) => ({ kind, targetId })))).values()] : [];
+  const 能退 = (主: string | null) => (kind === "customer" ? 能放回客户公海(me, { salesOwnerId: 主, 在公海: false }, org) : !!主 && 能放回公海(me, { ownerId: 主 }, org));
+  const 归 = 归谁of(主们.filter(能退), me.id), 带归 = 归 === "你" ? {} : { 归 };
+  if (!org || 是系统管理员(me, org)) return { ...空, ...带归 };
   const 已用 = await 今日已用(prisma, me.id);
   const 上限 = await 每日上限();
   const 会挂起 = 上限 <= 0 ? 0 : Math.max(0, 已用 + Math.max(0, Math.floor(Number(条数) || 0)) - 上限);
   const 人 = 会挂起 ? 找审批人(org, me.id) : null;
   const 名 = 人 ? (await 分段查(人.收, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { name: true } }))).map((u) => u.name).join("、") : null;
-  const 主们 = 会挂起 && ids.length ? [...(await 现在归谁(ids.map((targetId) => ({ kind, targetId })))).values()] : [];
-  const 归 = 归谁of(主们, me.id);
-  return { 已用, 会挂起, 审批人: 名, ...(归 === "你" ? {} : { 归 }) };
+  return { 已用, 会挂起, 审批人: 名, ...带归 };
 }
 
 export type 拆分结果 =

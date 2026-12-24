@@ -11,6 +11,7 @@ import { 下一序, type 排序态 } from "@/lib/sort-cycle";
 import type { ColumnType, TableProps } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
+import { FilterEmpty } from "@/components/EmptyBlock";
 import { 占位行, 骨架格 } from "@/components/DataListSkeleton";
 import { useAccountPref } from "@/lib/user-pref-client";
 import { useAdminDefaultCols } from "@/lib/list-cols-client";
@@ -793,9 +794,7 @@ export default function DataList<T extends { id: string }>({
           筛出 0 条 ≠ 空库（2026-10-02 排查 H5）：原来一律画空库引导「还没有… / 新建第一位 / 从 Excel 导入 / 演示数据」，
           人筛了一下就以为数据没了。在筛的时候只说没对上，指一条回去的路（筛选栏上的「重置」）
         */
-        locale={{
-          emptyText: 空库 ? <EmptyState {...空态} /> : (没对上 ?? <div className="list-none">没有符合条件的，换个条件或点「重置」看全部</div>),
-        }}
+        locale={{ emptyText: 空库 ? <EmptyState {...空态} /> : (没对上 ?? <FilterEmpty />) }}
         scroll={{ x }}
         expandable={展开}
         rowSelection={批量 ? { selectedRowKeys: 选中, onChange: (k) => set选中(跨 ? [...选中.filter((id) => !行.some((r) => r.id === id)), ...(k as string[]).filter((id) => 行.some((r) => r.id === id))] : (k as string[])), fixed: true, ...勾选框标签 } : undefined}

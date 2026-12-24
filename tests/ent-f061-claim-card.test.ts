@@ -172,6 +172,7 @@ describe("F-061 r2：撞公海按角色分卡", () => {
   it("销售既是原负责人又是创建人、客户是自己退回公海的：不给销售可领，给原负责人是我和「是你退回公海的」", async () => {
     const 占位 = await prisma.user.create({ data: { email: 无负责人占位邮箱, name: "无负责人", role: "SALES", password: "x", active: false } });
     const c = await 公海客户(占位.id, 甲.id);
+    await prisma.customerPool.update({ where: { customerId: c.id }, data: { userId: 甲.id } }); // 本人退的：放进公海那一行记的是他
     await prisma.customerOwnerLog.create({ data: { customerId: c.id, userId: 甲.id, fromOwnerId: 甲.id, toOwnerId: 占位.id, kind: "pool-release" } });
     await prisma.customer.update({ where: { id: c.id }, data: { poolPrevOwnerId: 甲.id } }); // 回避只认列（E-417 包 2），直塞留痕要补列
     当(甲);

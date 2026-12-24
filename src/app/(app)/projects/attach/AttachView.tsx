@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Alert, Button, Card, Empty, Modal, Skeleton, Table, Tag } from "antd";
+import { Alert, Button, Card, Modal, Skeleton, Table, Tag } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
 import PageBack from "@/components/PageBack";
@@ -54,7 +55,7 @@ export default function AttachView({ 我的, 待补建 = { 管: null, 我交的:
             <Table rowKey="id" size="small" columns={我的列} dataSource={我的} pagination={false} tableLayout="fixed" scroll={{ x: 710 }} />
           </Card>
         )}
-        {全空 && <Card size="small" className="wmod"><Empty description="没有要处理的重复客户" /></Card>}
+        {全空 && <Card size="small" className="wmod"><EmptyBlock title="没有要处理的重复客户" /></Card>}
         <UnbuiltCard 栏={待补建} />
       </div>
       <Modal open={卡.开着} title="客户资料（只读）" footer={<Button onClick={() => set卡((x) => ({ ...x, 开着: false }))}>关闭</Button>} onCancel={() => set卡((x) => ({ ...x, 开着: false }))} destroyOnHidden>

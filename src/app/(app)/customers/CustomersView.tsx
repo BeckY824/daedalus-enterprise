@@ -1616,7 +1616,7 @@ export default function CustomersView({
             <div className="list-none">公海里现在没有{b.customer}</div>
           ) : (
             // D21 空态句式：搜索时「没有对得上「词」的客户」，只是筛了写「没有对得上这些筛选的客户」，后面指回「重置」；13 muted、不带句号
-            <div className="list-none">{f.keyword ? `没有对得上「${f.keyword}」的${b.customer}` : `没有对得上这些筛选的${b.customer}`}，换个条件或点「重置」看全部</div>
+            <div className="list-none">{f.keyword ? `没有对得上「${f.keyword}」的${b.customer}` : `没有对得上这些筛选的${b.customer}`}，换个条件或点<span className="nowrap">「重置」</span>看全部</div>
           )
         }
         列={列表}
@@ -1731,7 +1731,7 @@ export default function CustomersView({
                     // 退回这件事在框里做：没退成原因写在框里；退了 → 清勾、撤销条（6 秒）
                     // 家数提示只数能退的行（已在公海、自己放不了的服务端会跳过，不算进「将把 N 家」）
                     const 能退数 = 选中行.filter((r) => !r.pool && !放不了.has(r.id)).length;
-                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因, 线索判断) => 退回做(ids, 原因, 线索判断), 能退数, ids);
+                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因, 线索判断) => 退回做(ids, 原因, 线索判断), 能退数, ids.filter((id) => !放不了.has(id)));
                     if (问) 清空();
                     return;
                   }

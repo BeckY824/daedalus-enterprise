@@ -5,7 +5,7 @@
  * 3. 写邮件 / 手册前顺手查了个空，正文整篇被「未找到」顶掉。写作要求照给正文。
  * 名字是编的，时刻是注入的。
  */
-import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const model = vi.hoisted(() => ({ calls: [] as { name: string; args: unknown }[], answer: "", 收到: [] as string[] }));
 vi.mock("@/lib/llm", () => ({
@@ -30,6 +30,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { TOOLS } from "@/lib/agent/tools";
 import type { ToolContext } from "@/lib/agent/tool-context";
 import { 要写东西, 数客户的问法, 要写长文, 停在半路 } from "@/lib/agent/empty-answer";
+import { 圈里有验证的, 在等判的 } from "@/lib/project/lead-verify-guard";
 import { 收上文们, 写满话 } from "@/lib/agent/answer-cap";
 import { resetDb } from "./reset";
 
@@ -194,6 +195,32 @@ it("停下的那句：后面多几个字、换行也认；写到最后一章、�
   for (const s of ["把样品照片和检测报告一起发给对方，并且约好下次通话。", "## 第二章 报价之前要问清楚的几件事", "| 阶段 | 要做的动作 | 完成的标准 |", "参考资料见 https://example.com/guide/quotation", "祝工作顺利"]) expect(停在半路(s, 问), s).toBe(false);
 });
 
+it("断在半句：列表项、落款、说了写完的不算断；逗号、「的」「和」「下一」收尾，或列表项冒号后没说完的照认（T-0974）", () => {
+  const 问 = "写一份手册，分二十章";
+  for (const s of [
+    "- 客户说没有尺寸表。动作：先问用途和数量，再确认下一",
+    "- 样品寄出前要核对的三件事是尺寸、颜色、",
+    "1. 报价单里必须写清楚交货时间、付款方式和",
+    "2、给客户回信时，先说明这批货的",
+    "- 动作：先问清楚用途和数量。再把样品照片发给客",
+    "- 报价时要写明的内容（交货时间、付款方式",
+    "把样品照片和检测报告一起发给对方并且说明这批货的",
+  ]) expect(停在半路(`第二章 报价\n${s}`, 问), s).toBe(true);
+  for (const s of [
+    "- 负责人：把样品照片和检测报告发给客户，约好通话时间",
+    "- 报价之前先核对尺寸、颜色和数量",
+    "3. 每周五复盘一次，把没回复的客户重新排进计划",
+    "- 写清楚这次报价的目的，以及对方参与",
+    "（2）寄样之后第三天回访，记下客户的反馈",
+    "编造科技有限公司 外贸部 编造人",
+    "编造科技有限公司，外贸部 编造人",
+    "祝您工作顺利，生意兴隆，期待早日合作",
+    "以上二十章全部写完，可以直接打印出来使用",
+    "全文完，需要调整哪一章可以直接告诉我",
+  ]) expect(停在半路(`第二章 报价\n${s}`, 问), s).toBe(false);
+  expect(停在半路("这份手册还没全部写完，后面要讲的是怎么跟客", 问)).toBe(true);
+});
+
 it("问待负责人确认的线索验证：列得出自己的，同事的、已进公海的不列（T-0897）", async () => {
   await setSetting("enterprise.rule.org_scope", true); invalidateSettingsCache(); 忘掉企业版范围();
   const 建 = async (name: string, ownerId: string, 多: object = {}) => {
@@ -219,4 +246,50 @@ it("名下项目上千位时，问待负责人确认的线索验证照样列得�
   const r = await 以谁的身份(我, () => TOOLS.find((t) => t.name === "query_records")!.run(
     { 表: "线索验证", 条件: [{ 字段: "验证状态", 运算: "等于", 值: "待负责人确认" }] }, { userId: 我, userName: "名", b, recordOffset: 0, proposals: [] } as unknown as ToolContext));
   expect(JSON.stringify(r.data)).toContain("编造多1100");
+});
+
+describe("待判的线索验证有 1200 条：总数、分组、排序取行都对，不报查询超限（T-0974）", () => {
+  const 查 = async (多: object) => (await 以谁的身份(我, () => TOOLS.find((t) => t.name === "query_records")!.run(
+    { 表: "线索验证", 条件: [{ 字段: "待谁处理", 运算: "不为空" }], ...多 }, { userId: 我, userName: "名", b, recordOffset: 0, proposals: [] } as unknown as ToolContext))).data as Record<string, unknown>;
+  beforeEach(async () => {
+    await setSetting("enterprise.rule.org_scope", true); invalidateSettingsCache(); 忘掉企业版范围();
+    const c = await prisma.customer.findFirstOrThrow({ where: { salesOwnerId: 我, pool: { is: null } } });
+    const 项 = (i: number, ownerId = 我) => ({ id: `t0974_${ownerId}_${i}`, name: `编造待判${ownerId === 我 ? "" : "同事"}${i}`, customerId: c.id, ownerId, creatorId: ownerId, phase: "线索", node: "线索验证" });
+    const 们 = [...Array.from({ length: 1200 }, (_, i) => 项(i)), ...Array.from({ length: 3 }, (_, i) => 项(i, 他))];
+    await prisma.project.createMany({ data: 们 });
+    await prisma.entLeadVerify.createMany({ data: 们.map((p, i) => ({ projectId: p.id, pending: i % 3 ? "市场复核" : "销售终验", verdict: "初验无效", verifiedAt: new Date(现在.getTime() - ((i * 7) % 1201) * 60_000) })) });
+  });
+  it("只计数", async () => { expect(await 查({ 只计数: true })).toMatchObject({ 总数: 1200 }); });
+  it("分组", async () => {
+    const d = await 查({ 分组: "待谁处理" });
+    expect(d.总数).toBe(1200);
+    expect((d.分组 as { 条数: number }[]).map((x) => x.条数)).toEqual([800, 400]);
+  });
+  it("按初验时间倒序取前 5 条", async () => {
+    const d = await 查({ 排序: { 字段: "初验时间", 降序: true }, 取: 5 });
+    expect(d.总数).toBe(1200);
+    const 序 = Array.from({ length: 1200 }, (_, i) => i).sort((x, y) => (x * 7) % 1201 - (y * 7) % 1201).slice(0, 5);
+    expect([...JSON.stringify(d).matchAll(/编造待判(\d+)/g)].map((m) => Number(m[1]))).toEqual(序);
+  });
+});
+
+it("看得到全部的人只查在等的：直接给条件，不取编号名单（T-0974）", async () => {
+  expect(await 圈里有验证的(null, true)).toEqual(在等判的());
+  expect(await 圈里有验证的(null, false)).toBeNull();
+});
+
+it("看得到的项目里一条线索验证都没有的人：一条都查不到，不能变成不限、把同事的列出来（T-0974 审查）", async () => {
+  await setSetting("enterprise.rule.org_scope", true); invalidateSettingsCache(); 忘掉企业版范围();
+  await prisma.entLeadVerify.deleteMany({});
+  const c = await prisma.customer.findFirstOrThrow({ where: { salesOwnerId: 我, pool: { is: null } } });
+  for (let i = 0; i < 3; i++) {
+    const p = await prisma.project.create({ data: { name: `编造同事验证${i}`, customerId: c.id, ownerId: 他, creatorId: 他, phase: "线索", node: "线索验证" } });
+    await prisma.entLeadVerify.create({ data: { projectId: p.id, pending: "销售终验", verdict: "初验无效", verifiedAt: 现在 } });
+  }
+  const 条 = [{ 字段: "待谁处理", 运算: "不为空" }];
+  for (const 规格 of [{ 条件: 条 }, { 条件: [] }, { 条件: 条, 只计数: true }, { 条件: 条, 分组: "待谁处理" }]) {
+    const r = await 以谁的身份(我, () => TOOLS.find((t) => t.name === "query_records")!.run({ 表: "线索验证", ...规格 }, { userId: 我, userName: "名", b, recordOffset: 0, proposals: [] } as unknown as ToolContext));
+    expect(JSON.stringify(r)).not.toContain("编造同事验证");
+    expect((r.data as { 总数?: number }).总数 ?? 0).toBe(0);
+  }
 });

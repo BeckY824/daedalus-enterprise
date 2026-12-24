@@ -1132,7 +1132,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
   /** G7 / D21：筛了没对上时那一句；只选了某一池、别的都没筛时说「X 池里还没有」 */
   const 只筛了池 = !!filters.attr && !filters.keyword && !filters.quick && !filters.channelId && !filters.projChannel && !filters.createdFrom && !filters.createdTo && !filters.batch && !(三态开 && filters.phoneIncomplete) && !(能看小标 && filters.poolTag) && !filters.follow && !filters.followFrom && !filters.followTo;
   const 没对上话 = 只筛了池 ? `${filters.attr}里还没有`
-    : `${filters.keyword ? `没有对得上「${filters.keyword}」的客户或项目` : "没有对得上这些筛选的客户或项目"}，换个条件或点「重置」看全部`;
+    : filters.keyword ? `没有对得上「${filters.keyword}」的客户或项目` : "没有对得上这些筛选的客户或项目";
   /** 行下确认条 / 没领到的原因（K4）：表格展开行；客户池并成一行的照旧展开子列表 */
   const 顶行 = new Set(行.filter((r) => !r.子).map((r) => r.id));
   const 条行 = 确认条行们({ 问着, 行错, 走的, 顶行 });
@@ -1166,10 +1166,10 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         空态={别线有 ? { title: "本业务线公海里没有", hint: "别的业务线的不在这里显示", demo: false } : { title: "公海里还没有客户和项目", hint: "超时没跟进、被退回的客户和项目会出现在这里", demo: false }}
         没对上={filters.keyword && f.hist !== "1" && (隐藏历史数 ?? 0) > 0
           ? <div className="list-none" data-testid="pool-hist-empty">
-              {没对上话.split("，")[0]}；{不含已隐藏句(隐藏历史数, 数)}，勾「显示历史导入」可看{" "}
+              {没对上话}；{不含已隐藏句(隐藏历史数, 数)}，勾「显示历史导入」可看{" "}
               <Button type="link" size="small" onClick={() => apply({ hist: "1" })}>显示历史导入</Button>
             </div>
-          : <div className="list-none">{没对上话}</div>}
+          : <div className="list-none">{没对上话}{!只筛了池 && <>，换个条件或点<span className="nowrap">「重置」</span>看全部</>}</div>}
         筛选={筛选}
         汇总={结果 || 截断 || 回收站只读 || 分线 ? (
           <>

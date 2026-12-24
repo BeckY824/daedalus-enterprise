@@ -34,8 +34,8 @@ export const themeConfig: ThemeConfig = {
     colorSuccess: palette.success,
     colorWarning: palette.warning,
     colorError: palette.danger,
-    /* 16a：控件 8（--r-ctl）、卡片 10（--r-card）；浮层另在组件里给 14（--r-pop）。卡片外壳 D-1（11-22）起也是 10 */
-    borderRadius: 8,
+    /* T-0454：控件 10（--r-ctl；小号按键、输入框、下拉在 12-antd-skin.css 接同一档，4 只剩勾选框这类小件）、卡片 10（--r-card）；浮层另在组件里给 14（--r-pop）。卡片外壳 D-1（11-22）起也是 10 */
+    borderRadius: 10,
     borderRadiusLG: 10,
     borderRadiusSM: 4,
     fontSize: 14,
@@ -91,7 +91,7 @@ export const themeConfig: ThemeConfig = {
       itemMarginInline: 10,
       itemMarginBlock: 2,
       itemHeight: 34,
-      itemBorderRadius: 8,
+      itemBorderRadius: 10,
       iconSize: 15,
       fontSize: 14,
       collapsedIconSize: 16,

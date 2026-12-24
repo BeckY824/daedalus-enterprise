@@ -2,7 +2,7 @@
 
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { 认标签线 } from "@/lib/enterprise/direction-label";
-import { 待审批话 } from "@/lib/enterprise/release-cap-words";
+import { 待审批话, 领不回话 } from "@/lib/enterprise/release-cap-words";
 import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
 import { useFollowHistory } from "./useFollowHistory";
@@ -821,7 +821,7 @@ export default function RecordView({
       题: `把「${叫这位}」退回公海`,
       后果: [
         { 标: "一起退", 话: "名下联系人、项目一起进公海，同事领了客户就一起归他", 级: "警" },
-        { 标: "看不到", 话: "你不能再领回来，也看不到它了", 级: "危" },
+        { 标: "看不到", 话: 领不回话(预.归, customer.salesOwnerName ?? ""), 级: "危" },
         { 标: "能撤销", 话: "8 秒内可以撤销" },
         ...预.后果,
       ],

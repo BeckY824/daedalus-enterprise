@@ -111,12 +111,14 @@ export async function 进公海清验证(tx: Pick<Prisma.TransactionClient, "ent
 /** 还在等人判的线索验证：线索阶段、没结束、没进公海。页面「待复核的线索」和 AI 查「待谁处理」共用（T-0897） */
 export const 在等判的 = () => ({ pending: { not: null }, project: { phase: "线索", OR: [有效线索节点, ...同名们("潜客培育")].map((node) => ({ node })), result: null, pooledAt: null } });
 /**
- * X³ 查「线索验证」表：看得到的项目（null = 不限）里真有验证记录的那些；只在等 = 只要在等判的。
- * 名下项目上千位时，长名单和「不为空 / 不等于」写在同一句里 Prisma 拆不了批会报错，所以先在内存里取交集（T-0965）。
+ * X³ 查「线索验证」表要再加的条件：看得到的项目（null = 不限）里真有验证记录的那些；只在等 = 只要在等判的。null = 不用加。
+ * 不限范围的直接给条件，不取名单。有范围的先在内存里取交集（T-0965），名单再分段写成「或」：
+ * 一段 in 超过 999 个又带「不为空 / 不等于」，Prisma 拆不了批会报 P2029；每段都短就不用拆，总数、分组、排序、取前几条仍由一句 SQL 算（T-0974）。
  */
-export async function 圈里有验证的(ids: string[] | null | undefined, 只在等: boolean): Promise<string[] | null> {
-  if (!ids && !只在等) return null;
+export async function 圈里有验证的(ids: string[] | null | undefined, 只在等: boolean): Promise<Prisma.EntLeadVerifyWhereInput | null> {
+  if (!ids) return 只在等 ? 在等判的() : null;
   const 有 = await 看全部(() => prisma.entLeadVerify.findMany({ where: 只在等 ? 在等判的() : {}, select: { projectId: true } }));
-  const 圈 = ids ? new Set(ids) : null;
-  return 有.map((v) => v.projectId).filter((id) => !圈 || 圈.has(id));
+  const 圈 = new Set(ids), OR: Prisma.EntLeadVerifyWhereInput[] = [];
+  for (const 段 of 分片(有.map((v) => v.projectId).filter((id) => 圈.has(id)))) OR.push({ projectId: { in: 段 } });
+  return OR.length ? { OR } : { projectId: { in: [] } }; // 一个都没有：空的「或」套进 AND 会被 Prisma 丢掉、变成不限，要给空名单
 }

@@ -2,7 +2,8 @@
 
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Alert, Button, Card, Empty, Input, Modal, Segmented, Spin, Tabs, Tag } from "antd";
+import { Alert, Button, Card, Input, Modal, Segmented, Spin, Tabs, Tag } from "antd";
+import EmptyBlock, { FilterEmpty } from "@/components/EmptyBlock";
 import { PageHead } from "@/components/ui";
 import DatePicker from "@/components/BusinessDatePicker";
 import { dayjs } from "@/lib/utils";
@@ -145,6 +146,8 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
   const 已提话 = (r: 异议行) => r.状态 === "待裁定" ? `等 ${r.裁定人 ?? ""}（${r.裁定角色 ?? ""}）裁定`
     : r.状态 === "因撤回终止" ? "这次合并已撤回，这条异议不用再裁"
     : `${r.状态}${r.裁定说明 ? `：${r.裁定说明}` : ""}`;
+  /** 有数据、只是被上面的类别筛没了：给「重置筛选」；真没有才写为什么空 */
+  const 空了 = (原: unknown[], 话: string, hint?: string) => 原.length ? <FilterEmpty 话={筛 === "全部" ? 话 : `没有符合「${筛}」的记录`} 重置={() => set筛("全部")} /> : <EmptyBlock title={话} hint={hint} />;
   const 我的页 = (
     <>
       <Card title={`能提异议的通知（${天数} 天内）`} className="obj-card wmod" data-testid="obj-open">
@@ -156,7 +159,7 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
             </div>
             <Button disabled={r.过期} onClick={() => set选(r)}>提异议</Button>
           </div>
-        )) : <Empty description={筛 === "合并异议" ? "没有能提异议的合并" : "没有能提异议的转让"} />}
+        )) : 空了(能提, 筛 === "合并异议" ? "没有能提异议的合并" : "没有能提异议的转让")}
       </Card>
       {过(已提, 筛).length > 0 && (
         <Card title="我提的异议" className="obj-card wmod" data-testid="obj-sent">
@@ -185,15 +188,15 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
           { key: "mine", label: "我的异议", children: 我的页 },
           ...(有裁定页 ? [{
             key: "judge", label: `待我裁定${数(过(待裁, 筛).length)}`,
-            children: <Card title="待我裁定（你是这条异议的裁定人）" className="obj-card wmod" data-testid="obj-judge">{过(待裁, 筛).length ? 过(待裁, 筛).map((r) => 裁定行(r, false)) : <Empty description="没有等你裁定的异议" />}</Card>,
+            children: <Card title="待我裁定（你是这条异议的裁定人）" className="obj-card wmod" data-testid="obj-judge">{过(待裁, 筛).length ? 过(待裁, 筛).map((r) => 裁定行(r, false)) : 空了(待裁, "没有等你裁定的异议")}</Card>,
           }] : []),
           ...(管理员 ? [{
             key: "all", label: `全部待裁定${数(过(全部, 筛).length)}`,
-            children: <Card title="全部待裁定（系统管理员兜底，谁的都能裁）" className="obj-card wmod" data-testid="obj-all">{过(全部, 筛).length ? 过(全部, 筛).map((r) => 裁定行(r, false, true)) : <Empty description="没有待裁定的异议" />}</Card>,
+            children: <Card title="全部待裁定（系统管理员兜底，谁的都能裁）" className="obj-card wmod" data-testid="obj-all">{过(全部, 筛).length ? 过(全部, 筛).map((r) => 裁定行(r, false, true)) : 空了(全部, "没有待裁定的异议")}</Card>,
           }] : []),
           ...(管理员 ? [{
             key: "hand", label: `待手工退回${数(过(待手工, 筛).length)}`,
-            children: <Card title="待手工退回（裁定撤回、但不满足自动退回的条件）" className="obj-card wmod" data-testid="obj-hand">{过(待手工, 筛).length ? 过(待手工, 筛).map((r) => 裁定行(r, true)) : <Empty description="没有等手工退回的" />}</Card>,
+            children: <Card title="待手工退回（裁定撤回、但不满足自动退回的条件）" className="obj-card wmod" data-testid="obj-hand">{过(待手工, 筛).length ? 过(待手工, 筛).map((r) => 裁定行(r, true)) : 空了(待手工, "没有等手工退回的")}</Card>,
           }] : []),
           ...(管理员 ? [{
             key: "special", label: `特殊裁定${台账已查 ? 数(过(台账, 筛).length, 台账条数上限) : ""}`,
@@ -217,7 +220,7 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
                       <Tag>{r.结果}</Tag>
                     </div>
                   );
-                }) : <Empty description="这个月没有本人发起 / 本人接手、本人裁定的记录" />}
+                }) : 空了(台账, "这个月没有本人发起 / 本人接手、本人裁定的记录", "换个月份看看")}
               </Card>
             ),
           }] : []),

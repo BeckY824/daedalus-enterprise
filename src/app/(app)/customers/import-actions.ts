@@ -57,7 +57,7 @@ import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
 import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
-import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
+import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link"; import { 判导入行, 名称待核结果, type 待核行 } from "@/lib/enterprise-import/name-list";
 import { 邮箱那一批, 微信那一批, 阿里那一批 } from "./import-rows";
 
 /** 一次导入最多落多少条。和 parse.ts 的行数上限一致，服务端再收一道 */
@@ -79,7 +79,7 @@ export type 预览 = {
   /** 表里手机号重复、被合成一条的行数 */
   合掉几行: number;
   /** 有问题的格子，按「列 + 原值」归并——同一个写法改一次，整列一起生效 */
-  待复核: { 列: number; 列名: string; 字段: 字段名; 原值: string; 说法: string; 严重: string; 几行: number }[];
+  待复核: { 列: number; 列名: string; 字段: 字段名; 原值: string; 说法: string; 严重: string; 标?: string; 几行: number }[];
   /** 进不了的那些行：行号 + 原因，最多列 20 条 */
   挡下: { 行号: number; 原因: string }[];
   /**
@@ -395,6 +395,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
           原值: q.原值,
           说法: q.说法,
           严重: q.严重,
+          标: q.标,
           几行: 1,
         });
     }
@@ -430,12 +431,12 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
 }
 
 /** 回收站里 = 号码撞上回收站里那位、没新建的几条（已算在 跳过 里） */
-export type 导入结果 = { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有?: 撞已有[]; 没进?: 撞已有[] } | { ok: false; error: string };
+export type 导入结果 = { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有?: 撞已有[]; 没进?: 撞已有[]; /** 照常导进来、名字要看一眼的行（企业版 T-0850） */ 名称待核?: 撞已有[] } | { ok: false; error: string };
 
 type 排好的行 = Awaited<ReturnType<typeof 排好>>["行"];
 /** 查重：企业版的查重索引（M-导入-29），不是企业版 null */
 type 落库现场 = { batchId: string; 重复行: 导入方案["重复行"]; salesOwnerId: string; 渠道: Map<string, string>; 操作人: string; 查重: 导入查重索引 | null; 新建被拦?: string | null };
-type 几条 = { 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有: 撞已有[]; /** 没进来的行和原因（T-0950），完成页逐行列 */ 没进: 撞已有[] };
+type 几条 = { 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有: 撞已有[]; /** 没进来的行和原因（T-0950），完成页逐行列 */ 没进: 撞已有[]; 名核: 待核行[] };
 
 async function 落库准备(行: 排好的行, me: Awaited<ReturnType<typeof requireUser>>) {
   const salesOwnerId = await 唯一负责人() ?? me.id;
@@ -473,7 +474,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
   const 记撞 = (行号: number, 原因: string) => {
     if (撞了.length < 撞已有上限) 撞了.push({ 行号, 原因 });
   };
-
+  const 名核: 待核行[] = [], 判名 = (r: 排好的行[number]) => void (现场.查重 && 名核.push(...判导入行(r))); // T-0850：只记不拦；接着导时上一趟写过、回话丢了的也补记
   for (const r of 行) {
     if (r.进不了) {
       进不了++;
@@ -517,10 +518,10 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
     // 企业版短号不拿来认已有客户；但接着导时，这一批自己上一趟写过的那位照样认出来，不重复建
     if (短号 && 续接) {
       const 自己 = 表.认(phone).旧;
-      if (自己 && 本批写过.has(自己.id)) continue;
+      if (自己 && 本批写过.has(自己.id)) { 判名(r); continue; }
     }
     // 接着导（分段导入断了又续上）：上一趟这一批自己已经写过这位，算过了，不再记一次跳过
-    if (旧 && 本批写过.has(旧.id)) continue;
+    if (旧 && 本批写过.has(旧.id)) { 判名(r); continue; }
 
     /*
       企业版：认人认到已有客户，整条跳过——不导、不改已有客户，不补空，也不再给它的项目记「同号只记备注」
@@ -628,7 +629,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
         if (现场.查重) 记撞(r.行号, "导入这会儿，同一个联系方式刚被别人建过");
         continue;
       }
-      if (c === "写过") continue;
+      判名(r); if (c === "写过") continue;
       新建++;
       // 同一份表里后面还有同号的行（并重复行已合过，这里是防御），别再建一条
       const 记 = { id: c.id, phone, school: c.school, grade: c.grade, major: c.major, expectedSignAt: c.expectedSignAt, expectedSignOn: c.expectedSignOn, remark: c.remark, createdAt: c.createdAt, updatedAt: c.updatedAt, salesOwnerId: c.salesOwnerId, channelOwnerId: c.channelOwnerId, pool: null };
@@ -643,7 +644,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
     }
   }
 
-  return { 新建, 补空, 跳过, 进不了, 回收站里, 撞已有: 撞了, 没进 };
+  return { 新建, 补空, 跳过, 进不了, 回收站里, 撞已有: 撞了, 没进, 名核 };
 }
 
 /** 企业版导入时一起建的主要联系人 id 记在 create 行的 before 里（11-19）。老批次、桌面端没有 */
@@ -660,7 +661,7 @@ function 导入建的联系人(before: string | null): { id: string; 写后: str
   }
 }
 
-async function 记一笔(me: Awaited<ReturnType<typeof requireUser>>, 客户叫法: string, batchId: string, fileName: string, n: Omit<几条, "回收站里" | "撞已有" | "没进"> & { 回收站里?: number }) {
+async function 记一笔(me: Awaited<ReturnType<typeof requireUser>>, 客户叫法: string, batchId: string, fileName: string, n: Omit<几条, "回收站里" | "撞已有" | "没进" | "名核"> & { 回收站里?: number }) {
   await recordAudit({
     user: me,
     action: "import",
@@ -698,10 +699,10 @@ export async function 执行导入(原方案: 导入方案, fileName: string): P
   const batch = await prisma.importBatch.create({
     data: { userId: me.id, userName: me.name, fileName: fileName.slice(0, 200), created: 0, updated: 0, skipped: 0, failed: 0 },
   });
-  const { 撞已有: 撞了, 没进, ...n } = await 落这些行({ ...准备, batchId: batch.id, 重复行: 方案.重复行, 查重 }, 行);
+  const { 撞已有: 撞了, 没进, 名核, ...n } = await 落这些行({ ...准备, batchId: batch.id, 重复行: 方案.重复行, 查重 }, 行);
   await prisma.importBatch.update({ where: { id: batch.id }, data: { created: n.新建, updated: n.补空, skipped: n.跳过, failed: n.进不了 } });
   await 记一笔(me, b.customer, batch.id, fileName, n);
-  return { ok: true, batchId: batch.id, ...n, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}) };
+  return { ok: true, batchId: batch.id, ...n, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}), ...(await 名称待核结果(名核)) };
 }
 
 /**
@@ -713,7 +714,7 @@ const 每片 = 200;
 
 export type 分段结果 =
   /** 回收站里只数这一趟的（批次上不存这个数），抽屉逐趟加起来；其余几项是整批累计 */
-  | { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 下一个: number | null; 共: number; 撞已有?: 撞已有[]; 没进?: 撞已有[] }
+  | { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 下一个: number | null; 共: number; 撞已有?: 撞已有[]; 没进?: 撞已有[]; 名称待核?: 撞已有[] }
   | { ok: false; error: string; 重送?: true };
 
 /**
@@ -760,7 +761,7 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
   let 跳过 = 0;
   let 进不了 = 0;
   let 回收站里 = 0;
-  const 撞了: 撞已有[] = [], 没进: 撞已有[] = [];
+  const 撞了: 撞已有[] = [], 没进: 撞已有[] = [], 名核: 待核行[] = [];
   // 至少写一片再看钟：排好整张表本身就可能超过一趟的时长（大表、慢机器），先看钟就永远走不动
   while (i < 行.length) {
     const 片 = 行.slice(i, i + 每片);
@@ -769,7 +770,7 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
     进不了 += n.进不了;
     回收站里 += n.回收站里;
     撞了.push(...n.撞已有.slice(0, 撞已有上限 - 撞了.length));
-    没进.push(...n.没进);
+    没进.push(...n.没进); 名核.push(...n.名核);
     i += 片.length;
     if (Date.now() - 开始 >= 每趟最长()) break;
   }
@@ -782,7 +783,7 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
   const 合计 = { 新建, 补空, 跳过: 批.skipped, 进不了: 批.failed };
   const 完了 = i >= 行.length;
   if (完了) await 记一笔(me, b.customer, batchId, fileName, 合计);
-  return { ok: true, batchId, ...合计, 回收站里, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}), 下一个: 完了 ? null : i, 共: 行.length };
+  return { ok: true, batchId, ...合计, 回收站里, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}), ...(await 名称待核结果(名核)), 下一个: 完了 ? null : i, 共: 行.length };
 }
 
 /**

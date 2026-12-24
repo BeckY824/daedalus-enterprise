@@ -97,7 +97,11 @@ async function 登录(page: Page, 名: string) {
 async function 量(page: Page, 根: string, 标签: string) {
   // 根里还在转圈就先等它转完：量到的是加载态，不是要量的内容（main CI 红过一次：项目详情 375 宽「文字溢出」10 条全是 .ant-spin-spinning 本身）
   await expect(page.locator(`${根} .ant-spin-spinning`), `${标签} 还在加载`).toHaveCount(0, { timeout: 15_000 });
-  await page.waitForTimeout(450); // 弹窗开场动画缩放时量出来的宽度不准
+  // 弹窗开场动画缩放时量出来的宽度不准：等进场动画（antd 的 -appear / -enter 类、有限次的 CSS 动画和过渡）走完
+  await expect.poll(() => page.evaluate(() =>
+    [...document.querySelectorAll("*")].some((e) => [...e.classList].some((c) => /^ant-[\w-]*-(appear|enter)(-prepare|-start|-active)?$/.test(c))) ||
+    document.getAnimations().some((a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity),
+  ), { message: `${标签} 动画还没走完` }).toBe(false);
   const r = await page.evaluate((根选择器) => {
     const 根元素 = document.querySelector(根选择器);
     const 视口 = document.documentElement.clientWidth;

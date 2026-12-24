@@ -1,6 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { Button, Checkbox, Empty, Input, Popconfirm, Radio, Select, Space, Switch, Table, Tag, Typography } from "antd";
+import { Button, Checkbox, Input, Popconfirm, Radio, Select, Space, Switch, Table, Tag, Typography } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import { DownOutlined, ThunderboltOutlined, UpOutlined } from "@ant-design/icons";
 import { SchemeAct, SchemeBar, type SchemeKind, WhyOff } from "@/components/SchemeC";
 import { 列数上限 } from "@/lib/import/parse";
@@ -467,9 +468,7 @@ export function 复核({
   粘贴?: boolean;
 }) {
   const 规格 = new Map(表.map((f) => [f.名, f]));
-  if (看.待复核.length === 0 && 看.挡下.length === 0) {
-    return <Empty description="每一格都读得懂，没有要你确认的" />;
-  }
+  if (看.待复核.length === 0 && 看.挡下.length === 0) return <EmptyBlock title="每一格都读得懂，没有要你确认的" />;
   return (
     <>
       <Typography.Paragraph type="secondary" style={{ fontSize: 13 }}>
@@ -520,7 +519,7 @@ export function 复核({
                   {/* 「照收」不是问题是提示：值不在选项里，但这个字段开放，原样写进去。
                       漏了这一档的话它会掉进兜底，显示成「用默认值」——正好说反 */}
                   <Tag color={r.严重 === "拦行" ? "error" : r.严重 === "留空" ? "warning" : r.严重 === "照收" ? "blue" : "default"}>
-                    {r.严重 === "拦行" ? "这一行进不来" : r.严重 === "留空" ? "这一格留空" : r.严重 === "照收" ? "按原样导入" : "用默认值 · 原文进备注"}
+                    {r.标 ?? (r.严重 === "拦行" ? "这一行进不来" : r.严重 === "留空" ? "这一格留空" : r.严重 === "照收" ? "按原样导入" : "用默认值 · 原文进备注")}
                   </Tag>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.说法}</Typography.Text>
                 </span>

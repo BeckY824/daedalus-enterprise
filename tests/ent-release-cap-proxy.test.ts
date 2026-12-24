@@ -20,7 +20,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
 import { 放回项目公海, 项目放回额度预告 } from "@/app/(app)/projects/actions";
-import { 待审批话, 待审批另, 预告话 } from "@/lib/enterprise/release-cap-words";
+import { 待审批话, 待审批另, 预告话, 领不回话, 项目退回说明, 线索退回后果, 领回话 } from "@/lib/enterprise/release-cap-words";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 每日上限设置键, 今日已用, 清理离开名下的待审批, 待审批的项目ids, 待审批的客户ids, 重计时刻们, 待我批的放回 } from "@/lib/enterprise/release-cap";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -250,5 +250,38 @@ describe("T-0965 挂审批的话：本人退的说「你名下」，上级代退
     expect(看.通知).not.toContain("他名下");
     expect(看.代退).toEqual([true]);
     for (const 话 of await 退客户们(上级, [await 客户(上级.id, "混一"), await 客户(乙.id, "混二")])) expect(话).toContain("批准前仍在各自负责人名下");
+  });
+});
+
+describe("T-0978 退回确认框说的是谁：本人说「你」，直属上级、总管理代退说原负责人", () => {
+  const 框话 = async (看的人: 人) => {
+    const c = await 客户(乙.id, "乙的客户"), p = await 项目(乙.id, c, "乙的项目");
+    const 归们 = [(await 以(看的人, () => 放回额度预告(1, [c]))).归, (await 以(看的人, () => 项目放回额度预告(p))).归];
+    const 代 = 看的人.id === 乙.id ? undefined : 乙.name;
+    return { 归们, 客户: 领不回话(归们[0], 乙.name), 项目: 项目退回说明(代), 线索: 线索退回后果(代).map((x) => x.话).join(), 旧版: 领回话(代) };
+  };
+
+  it("本人退", async () => {
+    const 话 = await 框话(乙);
+    expect(话.归们).toEqual([undefined, undefined]);
+    expect(话.客户).toBe("你不能再领回来，也看不到它了");
+    expect(话.项目).toContain("你作为原负责人不能再领回来");
+    expect(话.项目).toContain("你在这个项目上没做完的待办");
+    expect(话.线索).toContain("你不能再领回来");
+    expect(话.旧版).toContain("你自己不能再领回来");
+  });
+
+  it.each([["直属上级", () => 上级], ["总管理", () => 总管]] as const)("%s代退", async (_名, 谁) => {
+    const 话 = await 框话(谁());
+    expect(话.归们).toEqual(["原负责人", "原负责人"]);
+    expect(话.客户).toBe("原负责人 销售乙 不能再领回来，也看不到它了");
+    expect(话.项目).toContain("原负责人 销售乙 不能再领回来，也看不到它了；TA 会记成这个项目的历史负责人，TA 在这个项目上");
+    for (const t of [话.项目, 话.线索, 话.旧版]) { expect(t).toContain("原负责人 销售乙 不能再领回来"); expect(t).not.toContain("你"); }
+  });
+
+  it("退不了的人拿编号来问，不说在不在别人名下", async () => {
+    const c = await 客户(乙.id, "乙的客户"), p = await 项目(乙.id, c, "乙的项目");
+    expect((await 以(丙, () => 放回额度预告(1, [c]))).归).toBeUndefined();
+    expect((await 以(丙, () => 项目放回额度预告(p))).归).toBeUndefined();
   });
 });

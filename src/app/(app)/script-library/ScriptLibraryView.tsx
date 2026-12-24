@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useListKeep } from "@/lib/list-keep";
-import { App, Button, Empty, Input, Modal, Select, Tag } from "antd";
+import { App, Button, Input, Modal, Select, Tag } from "antd";
+import EmptyBlock, { FilterEmpty } from "@/components/EmptyBlock";
 import { PageHead } from "@/components/ui";
 import { 复制文字, 复制失败文案 } from "@/lib/clipboard";
 import ListSearch from "@/components/ListSearch";
@@ -19,8 +20,8 @@ const 时间文 = (iso: string) =>
 const 空 = (s: string) => (s ? s : "—");
 
 export default function ScriptLibraryView({
-  行们, 场景们, 条件, 能写, 默认业务线, 能管场景,
-}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean }) {
+  行们, 场景们, 条件, 能写, 默认业务线, 能管场景, 库空 = false,
+}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean; 库空?: boolean }) {
   const { message, modal } = App.useApp();
   const router = useRouter();
   const [忙, 开始] = useTransition();
@@ -53,6 +54,7 @@ export default function ScriptLibraryView({
       完?.();
       router.refresh();
     });
+  const 新建 = () => 设编({ id: null, title: "", body: "", sceneId: null, bizLine: 默认业务线 });
   const 存 = () => {
     if (!编) return;
     if (!编.bizLine) return void message.error("请选业务线（内贸 / 外贸 / 通用）");
@@ -69,7 +71,7 @@ export default function ScriptLibraryView({
       <PageHead
         title="话术库"
         subtitle="按场景查好用的话术，新人也能直接照着说"
-        extra={能写 ? <Button type="primary" onClick={() => 设编({ id: null, title: "", body: "", sceneId: null, bizLine: 默认业务线 })} data-testid="slib-new">新建话术</Button> : undefined}
+        extra={能写 ? <Button type="primary" onClick={新建} data-testid="slib-new">新建话术</Button> : undefined}
       />
       <div className="slib-block wmod">
       <div className="slib-tools list-bar">
@@ -82,7 +84,11 @@ export default function ScriptLibraryView({
         {能管场景 && <Button onClick={() => 设管场景开(true)} data-testid="slib-manage-scenes">管理场景</Button>}
       </div>
       {行们.length === 0 ? (
-        <Empty description={条件.q || 条件.scene ? "没有符合条件的话术" : "还没有话术"} />
+        条件.q || 条件.scene ? <FilterEmpty 话="没有符合条件的话术" 重置={() => { 设搜(""); 去("", ""); }} /> : (
+          <EmptyBlock title={库空 ? "还没有话术" : "没有你能看的话术"} hint="写好的话术会按场景列在这里">
+            {能写 && <Button type="primary" onClick={新建}>新建话术</Button>}
+          </EmptyBlock>
+        )
       ) : (
         <div role="table" aria-label="话术列表">
           <div className="slib-head" role="row"><span>标题</span><span className="slib-hide-m">场景</span><span className="slib-hide-m">来源</span><span className="slib-hide-m">创建人</span><span className="slib-hide-m">更新时间</span></div>

@@ -7,7 +7,8 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
 import { ArrowLeftOutlined } from "@ant-design/icons";
-import { Button, Card, Checkbox, Collapse, Empty, Input, Modal, Pagination, Select, Table, Tag, Typography } from "antd";
+import { Button, Card, Checkbox, Collapse, Input, Modal, Pagination, Select, Table, Tag, Typography } from "antd";
+import EmptyBlock, { FilterEmpty } from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead, UserCell } from "@/components/ui";
 import InlineConfirm from "@/components/InlineConfirm";
@@ -91,11 +92,11 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
         </div>
       )}
       {人们.length && !筛后.length ? (
-        <Card className="wmod"><Empty description="没有符合条件的离职成员" /></Card>
+        <Card className="wmod"><FilterEmpty 话="没有符合条件的离职成员" 重置={() => { set词(""); set成员(undefined); set页(1); }} /></Card>
       ) : 人们.length ? (
         <>{本页.map((p) => <PersonCard key={p.id} p={p} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}</>
       ) : (
-        <Card className="wmod"><Empty description="没有待交接的离职成员" /></Card>
+        <Card className="wmod"><EmptyBlock title="没有待交接的离职成员" hint="有人离职、名下还有没交走的，会列在这里" /></Card>
       )}
       {筛后.length > 20 && (
         <div className="ho-pager"><Pagination size="small" current={当前页} pageSize={20} total={筛后.length} showSizeChanger={false} onChange={set页} /></div>

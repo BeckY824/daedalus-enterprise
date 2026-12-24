@@ -61,6 +61,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目业务线, 线部门key, 规整线部门, 线勾了部门, 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 是业务线, type 线部门, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 历史负责人, 原负责人回避, 原负责人挡着, 项目回避人 } from "@/lib/project/pool-owner";
+import { 回避分配话 } from "@/lib/enterprise/pool-say";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 超时转的线 } from "@/lib/enterprise/flow-line-core";
 import { 换人定线 } from "@/lib/enterprise/flow-line";
@@ -313,7 +314,6 @@ const 留下字段 = (留下: 留下的活 | undefined): { 留下?: 留下的活
 const 通知字段 = (r: { 留下?: 留下的活; 原名下?: string }): { 留下?: 留下的活; 原名下?: string } => ({ ...留下字段(r.留下), ...(r.原名下 ? { 原名下: r.原名下 } : {}) });
 
 const 公海只给管的话 = "线索公海里的项目只有总管理和销售管理能分配：请找销售管理";
-const 自己放的回避话 = "这个项目是你退回公海的，按规矩回避：请别的管理分配";
 
 /**
  * 线索公海里的项目（11-18 审核「分配与归属」P0-3）：项目列表上的「分配 / 自动分配」也是在分公海，
@@ -331,7 +331,7 @@ async function 线索公海挡(me: SessionUser, org: 组织, projectId: string):
   if (!能管公海(me, org)) return 公海只给管的话;
   const 别线 = await 公海按线拦(prisma, me, org, { 项目: [p.id] }, "分配");
   if (别线) return 别线;
-  return (await 原负责人挡着(prisma, me, p)) ? 自己放的回避话 : null;
+  return (await 原负责人挡着(prisma, me, p)) ? 回避分配话(p.id, me.id) : null;
 }
 
 /**

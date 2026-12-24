@@ -18,7 +18,7 @@ import RestoreInvalidKey from "../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../customers/RepeatInquiryKey";
 import { 向导能选类型, 号码类型叫法, 查重提示, 二次新建放行, type 号码类型 } from "@/lib/enterprise/contact-format";
-import { 自己退回公海提示, 在公海短话 } from "@/lib/enterprise/pool-rules";
+import { 退回公海提示, 在公海短话 } from "@/lib/enterprise/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
@@ -112,7 +112,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
                 {结果.状态 === "公海待捞" && (
                   <div className="home-dedupe-act">
                     {结果.原负责人是我
-                      ? <span className="muted">{自己退回公海提示}</span>
+                      ? <span className="muted">{退回公海提示(结果.代退)}</span>
                       : 结果.不能领
                       ? <span className="muted" data-testid="claim-ask-others">{查重提示.请找领取}</span>
                       : (() => {

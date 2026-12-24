@@ -67,6 +67,15 @@ function 读这一页(ctx: 页上, 几行: number, 连历史: boolean): Promise<
   有.set(键, 新);
   return 新;
 }
+/** 「另有 M 个只有项目在公海的」（T-0966）：M = 0 不写。公海页的总数 = 客户几位 + 这种项目几个 */
+const 只项目句 = (分项: { 客户: number; 项目: number }): string => (分项.项目 > 0 ? `另有 ${分项.项目} 个只有项目在公海的，合计 ${分项.客户 + 分项.项目}，和公海页一致` : "");
+
+/** 不带条件问公海有几位（T-0966）：两个数都是公海页（没筛时）那一份。话以「；」开头，没有只有项目的 = 空。只在企业版项目模式有公海页，由调用处判 */
+export async function 公海页位数(ctx: Pick<ToolContext, "userId">, 连历史 = false): Promise<{ 客户: number; 项目: number; 隐藏数: number; 话: string }> {
+  const d = await 现读这一页({ userId: ctx.userId }, 1, 连历史);
+  const 句 = 只项目句(d.分项);
+  return { ...d.分项, 隐藏数: "隐藏历史数" in d ? d.隐藏历史数 : 0, 话: 句 && `；${句}` };
+}
 const 隐藏话of = (d: 页读出): string => ("隐藏历史数" in d ? 不含已隐藏句(d.隐藏历史数) : "");
 
 const 问别的范围 = (args: Record<string, unknown>) => args.mine === true || args.scope === "mine" || args.scope === "team";
@@ -90,17 +99,22 @@ export async function 公海页名单(args: Record<string, unknown>, ctx: ToolCo
     归属: r.种 === "客户" ? "公海" : "客户归同事，项目在公海",
     公海属性: r.属性, 项目: r.项目名, 当前进程: r.进程, 入池时间: 日(r.入池时间), 入池原因: r.入池原因, 最后跟进: 日(r.最后跟进),
   }));
+  // 渠道名单按项目一条一行，那时分项数的是行、不是几位客户，不写
+  const 只项目 = 公海页读参(读公海页筛(ctx.公海筛选), false).名单 ? "" : 只项目句(d.分项), 分项话 = 只项目 && `客户 ${d.分项.客户} 位；${只项目}`;
   const 名们 = d.行.map((r) => r.客户名 ?? r.项目名 ?? "").filter(Boolean);
   return {
-    summary: `公海页这一页的范围：${d.总数} 条${d.总数 > customers.length ? `，列出前 ${customers.length}` : ""}${名们.length ? `——${名们.slice(0, 6).join("、")}${名们.length > 6 ? "…" : ""}` : ""}${隐藏 ? `；${隐藏}` : ""}`,
+    summary: `公海页这一页的范围：${d.总数} 条${分项话 && `（${分项话}）`}${d.总数 > customers.length ? `，列出前 ${customers.length}` : ""}${名们.length ? `——${名们.slice(0, 6).join("、")}${名们.length > 6 ? "…" : ""}` : ""}${隐藏 ? `；${隐藏}` : ""}`,
     data: {
-      total: d.总数, shown: customers.length, 范围: "用户正在看的公海页（页面上的筛选已经算进来）",
+      total: d.总数, ...(分项话 ? { 总数说明: `${分项话}。问有多少客户时照这句答，不要把 total 说成客户数` } : {}), shown: customers.length, 范围: "用户正在看的公海页（页面上的筛选已经算进来）",
       ...(隐藏 ? { 已隐藏说明: `${隐藏}（历史导入默认隐藏，回答里要写明；用户问历史导入或要全部公海时带 hist=true 再查）` } : {}),
       ...(没算.length ? { 没算进来的筛选: 没算 } : {}),
       customers,
     },
   };
 }
+
+/** 一段都没有 = 查不到任何行。空的「或」套进 AND 会被 Prisma 丢掉、变成不限（T-0976） */
+const 或 = <T>(段们: T[]) => (段们.length ? { OR: 段们 } : { id: { in: [] as string[] } });
 
 export type 页面条件们 = { 客户: Prisma.CustomerWhereInput; 项目: Prisma.ProjectWhereInput; 话: string;
   /** 公海页默认藏起了几位历史导入的（以「；」开头，接在回答摘要后面）；没藏 = 空 */
@@ -124,8 +138,8 @@ export async function 页面范围条件(ctx: ToolContext, args: Record<string, 
   const 整位 = [...new Set(平.flatMap((r) => (r.种 === "客户" ? [r.customerId] : [])))];
   const 名单拆的 = 平.flatMap((r) => (r.种 === "客户" && r.id.split(":").length > 2 && r.projectId ? [r.projectId] : [])); // 渠道名单按项目一条一行：只认那几个项目
   return {
-    客户: { OR: 并入id们([...new Set(平.map((r) => r.customerId))]) },
-    项目: { OR: 名单拆的.length ? 并入id们([...项目ids, ...名单拆的]) : [...并入id们(项目ids), ...并入id们(整位, "customerId")] },
+    客户: 或(并入id们([...new Set(平.map((r) => r.customerId))])),
+    项目: 或(名单拆的.length ? 并入id们([...项目ids, ...名单拆的]) : [...并入id们(项目ids), ...并入id们(整位, "customerId")]),
     话: "当前公海页范围；",
     隐话: 隐藏 ? `；这一页${隐藏}（历史导入默认隐藏，回答里要写明；用户问历史导入或要全部公海时带 hist=true 再查）` : "",
   };

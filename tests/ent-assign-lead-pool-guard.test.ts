@@ -133,6 +133,13 @@ describe("线索公海里的项目：原负责人回避（P-公海-04）", () =>
     expect((await 项目(P)).pooledAt).not.toBeNull();
   });
 
+  it.each([["上级代退", "是从你名下退回公海的"], ["超时收的", "是超时退回公海的"], ["自己退的", "是你退回公海的"]])("回避那句按谁动的手说（%s，T-0983 余项）", async (谁, 话) => {
+    const P = await 公海项目(`回避话-${谁}`, 外贸管);
+    if (谁 !== "自己退的") await prisma.projectNodeLog.updateMany({ where: { projectId: P, kind: "pool-release" }, data: { userId: 谁 === "超时收的" ? "system" : 外二 } });
+    当(外贸管, "外贸销管");
+    expect(await 分配线索({ projectId: P, toUserId: 外二, 原负责人: null })).toMatchObject({ ok: false, error: `这个项目${话}，按规矩回避：请别的管理分配` });
+  });
+
   it("自动分配不挑把它放回公海的人", async () => {
     当(老板, "老板");
     // 先让外一本月有 1 条：不回避时按「本月已分最少、并列最早建号」会挑到外二（放的人）
