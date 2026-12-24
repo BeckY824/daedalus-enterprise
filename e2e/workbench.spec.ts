@@ -741,14 +741,12 @@ test("设置：左目录分组（一组一页）、带搜索，一页上只有�
   await 登录(page, 管理员);
   await page.goto("/settings");
   await page.waitForSelector(".set-nav");
-  // 12-07 起设置页「一组一页」：左栏先列「组」按钮（我的 / 成员与部门 / 项目与公海 / 业务与 AI / 数据与记录；线索分配组要有配额才出现），
+  // 12-07 起设置页「一组一页」：左栏先列「组」按钮（我的 / 成员与部门 / 线索分配 / 项目与公海 / 业务与 AI / 数据与记录），
   // 当前组（默认「我的」）底下才列它的段。限定在正文里：流式渲染时 Next 会先把新内容放进 body 下一块隐藏的容器再挪过来，
   // allInnerTexts 连隐藏的也读，赶上那一瞬间就是两份
-  // 前提：这个账号没有线索分配配额，「线索分配」组不出现；出现了就先看是不是种子数据变了，别直接改下面的全等
-  expect(await page.locator("main .set-nav-grp b").allInnerTexts()).not.toContain("线索分配");
-  expect(await page.locator("main .set-nav-grp b").allInnerTexts()).toEqual(["我的", "成员与部门", "项目与公海", "业务与 AI", "数据与记录"]);
+  expect(await page.locator("main .set-nav-grp b").allInnerTexts()).toEqual(["我的", "成员与部门", "线索分配", "项目与公海", "业务与 AI", "数据与记录"]);
   expect(await page.locator("main .set-nav-i b").allInnerTexts()).toEqual([
-    "我的", "个人资料", "登录与密码", "快捷键", "外观", "我能做什么", "授权信息", "成员与部门", "项目与公海", "业务与 AI", "数据与记录",
+    "我的", "个人资料", "登录与密码", "外观与快捷键", "我能做什么", "授权信息", "成员与部门", "线索分配", "项目与公海", "业务与 AI", "数据与记录",
   ]);
   // 中栏撤了：一页上摆两列目录，人得先弄清它们有什么区别
   await expect(page.locator("aside.pane")).toHaveCount(0);

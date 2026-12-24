@@ -545,7 +545,7 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 /* 右侧抽屉一个样（通知、AI、跟进计划，T-1095）：浮起的面板——离窗口边 8px、四角 --r-pop、遮罩极轻；点页面别处照样收。
    手机全屏的那种（跟进计划在 ≤767 占满宽）不套浮起和圆角；底部抽屉（名单、录音）是另一套，不走这个类。
    前面垫 :root:root：antd 的遮罩色是运行时插进来的同权重规则 */
-:root:root .side-drawer .ant-drawer-mask { background: var(--scrim-light); backdrop-filter: none; }
+:root:root .side-drawer .ant-drawer-mask { background: var(--scrim-light); }
 :root:root .side-drawer:is(.notice-drawer, .ai-drawer).ant-drawer-right .ant-drawer-content-wrapper { top: 8px; bottom: 8px; right: 8px; border-radius: var(--r-pop); overflow: hidden; }
 @media (min-width: 768px) { :root:root .side-drawer.plans-drawer.ant-drawer-right .ant-drawer-content-wrapper { top: 8px; bottom: 8px; right: 8px; border-radius: var(--r-pop); overflow: hidden; } }
 .cli-file.cli-file-bad .cli-file-n { white-space: normal; }
