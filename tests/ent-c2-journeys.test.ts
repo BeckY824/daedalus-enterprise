@@ -66,7 +66,7 @@ type 名 = keyof typeof 人们;
 const 名们 = Object.keys(人们) as 名[];
 const id = (n: 名) => `cj_${名们.indexOf(n)}`;
 const 当 = <T,>(n: 名, fn: () => Promise<T>): Promise<T> => {
-  const x: { role?: string } = 人们[n];
+  const x = 人们[n] as { role?: string };
   mocks.user = { ...mocks.user, id: id(n), name: n, email: id(n), role: x.role ?? "SALES" };
   忘掉企业版范围();
   return 以谁的身份(id(n), fn);
