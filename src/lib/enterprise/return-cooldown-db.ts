@@ -32,10 +32,10 @@ import { getSetting } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { 能力 } from "@/lib/capability";
 import { 原负责人回避 } from "@/lib/project/pool-owner";
+import { 项目在公海 } from "@/lib/project/pool-cond";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import { 冷却起点, 还在冷却 } from "./pool-cooldown";
 import {
-import { 项目在公海 } from "@/lib/project/pool-cond";
   导入入池理由,
   冷却设置键, 解析冷却设置, 冷却挡, 客户留痕转事件, 项目留痕转事件, 补认导入入池,
   type 冷却设置, type 冷却结果, type 收回事件,
