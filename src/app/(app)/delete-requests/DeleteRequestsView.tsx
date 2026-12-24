@@ -11,7 +11,7 @@ import { 合计文字 } from "@/lib/currency";
 import type { 处理结果 } from "@/lib/enterprise/delete-request";
 import type { 处理页数据 } from "./load";
 
-type 待行 = NonNullable<处理页数据["待处理"]>[number];
+type 待行 = NonNullable<处理页数据["待处理"]>[number] & { 自己提的?: boolean };
 type 我行 = 处理页数据["我的"][number];
 export type 处理动作 = {
   同意: (ids: string[]) => Promise<处理结果>;
@@ -46,9 +46,10 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
   const [拒错, set拒错] = useState("");
   const [忙, set忙] = useState(false);
   const [没成, set没成] = useState<{ id: string; 话: string }[]>([]);
-  // 自己提的：待处理那一段不带提交人，拿「我提交的」对
+  // 自己提的：认服务端那一列；还没给这一列时拿「我提交的」对
   const 我提的 = new Set(我的.map((r) => r.id));
-  const 可处理 = (r: 待行) => 能处理 && !我提的.has(r.id);
+  const 自己提的 = (r: 待行) => r.自己提的 ?? 我提的.has(r.id);
+  const 可处理 = (r: 待行) => 能处理 && !自己提的(r);
   const 勾中 = (待处理 ?? []).filter((r) => 勾.includes(r.id) && 可处理(r));
   const 勾能同意 = 勾中.filter((r) => !r.已失效);
 
@@ -130,7 +131,7 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
                 {r.公海 && <span className="obj-full obj-mut">已被系统收回公海</span>}
                 {r.并入过客户 && <span className="obj-full obj-mut">提交后有别的客户并进来过</span>}
                 {r.已失效 && <span className="obj-full obj-err">{r.已失效}</span>}
-                {能处理 && 我提的.has(r.id) && <span className="obj-full obj-mut">不能处理自己提的，撤回后可直接删</span>}
+                {能处理 && 自己提的(r) && <span className="obj-full obj-mut">不能处理自己提的，撤回后可直接删</span>}
               </div>
               {可处理(r) && (
                 <div className="obj-btns">
