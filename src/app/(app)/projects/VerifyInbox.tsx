@@ -14,6 +14,7 @@ import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
 import InvalidProofList, { type 凭证项 } from "@/components/InvalidProofList";
+import { 滚到并闪 } from "@/lib/flash";
 
 export type 待复核行 = {
   projectId: string; 项目: string; 负责人: string; 步: "销售初判" | "市场复核" | "销售终验" | "总管理终判" | "销售认领";
@@ -73,7 +74,7 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
   useEffect(() => {
     if (window.location.hash !== "#verify-inbox") return;
     if (一打开就空.current) set旧提醒来(true);
-    块.current?.scrollIntoView({ block: "center" });
+    滚到并闪(块.current);
   }, [旧提醒来]);
   const 摆着 = 们.filter((r) => !收起的.has(r.projectId));
   if (!摆着.length && !框) {

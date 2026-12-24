@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Drawer, Progress, Segmented, Steps, Typography, Upload } from "antd";
-import { InboxOutlined } from "@ant-design/icons";
+import { 导入图标 } from "@/components/IoIcons";
 import { 解析CSV带行号, 解码CSV, 成表, 文件太大, 读不出来的话, 只导了前面的话, 行数上限, 列数上限 } from "@/lib/import/parse";
 import { 字段表, 猜列, type 字段名 } from "@/lib/import/fields";
 import { type 编造格, type 粘贴结果, type 粘贴续作 } from "@/lib/import/paste";
@@ -594,7 +594,7 @@ export default function ImportDrawer({
               return false;
             }}
           >
-            <p className="ant-upload-drag-icon"><InboxOutlined /></p>
+            <p className="ant-upload-drag-icon"><导入图标 /></p>
             <p className="ant-upload-text">把 Excel 或 CSV 拖到这里</p>
             <p className="ant-upload-hint">
               收 .xlsx 和 .csv，最多 {行数上限.toLocaleString()} 行、{列数上限} 列。第一行是表头。

@@ -408,9 +408,7 @@ button.ais-hd-b { cursor: pointer; }
 .cite:hover { background: var(--brand-bg); color: var(--brand); }
 .rec-tl-item-flash { animation: rec-flash 1.6s var(--ease); border-radius: var(--r-card); }
 @keyframes rec-flash { 0% { background: var(--brand-bg); } 100% { background: transparent; } }
-/* 到点提醒点进来要指出的那一条（计划块 / 待办行）：它们自己就带浅蓝底，再闪一层同样的浅蓝看不出来——换深一档的淡底闪一下，收回自己的底色；不画圈（T-0901）。
-   项目附件那一格（F-042，黄框里点「项目方案」等定位过来）同样闪淡底 */
-.rec-plan.rec-tl-item-flash, .rec-task.rec-tl-item-flash, .proj-att-sec.rec-tl-item-flash { animation: rec-tint 1.6s var(--ease); }
+/* rec-tint：速记框填进字时亮一下（16-pool.css）。跳到某一条的落点走 25-list-feel.css 的 [data-flash] */
 @keyframes rec-tint { 0%, 35% { background-color: var(--brand-line); } }
 .brief-sec { margin-bottom: 14px; }
 

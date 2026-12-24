@@ -70,6 +70,7 @@ import BatchFilterTag from "@/components/BatchFilterTag";
 import FilterSelect from "@/components/FilterSelect";
 import { 待认领筛名, 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
 import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project/import-history"; import { 记一次使用 } from "@/lib/use-count-client";
+import { 等到就闪 } from "@/lib/flash";
 
 
 /** 老客户重复咨询（重复咨询第一步）的小标签：列表项目名前、看板卡片第二行，紫色（globals.css .proj-repeat-tag） */
@@ -197,7 +198,7 @@ export default function ProjectsView({
   市场?: { 视角: "市场成员" | "市场管理"; 创建人们: { id: string; name: string }[] } | null;
   /**
    * 地址栏 hl：从进不了的详情页转过来时要指出的那一行（projects/[id]/page.tsx 市场挡，客户 11-05）。
-   * 这一屏临时按列表看、那一行亮一下（row-fresh）并滚到它；减弱动态时不滚动画、也不闪
+   * 这一屏临时按列表看、那一行闪一下（lib/flash）并滚到它；减弱动态时不滚动画、只留底色
    */
   高亮?: string;
   /**
@@ -285,7 +286,7 @@ export default function ProjectsView({
   // 要指出的那一行滚到视口中间（减弱动态时直接跳过去）；只在进来时滚一次，之后翻页、筛选不追着滚
   useEffect(() => {
     if (!高亮) return;
-    const 帧 = requestAnimationFrame(() => document.querySelector(`tr[data-row-key="${CSS.escape(高亮)}"]`)?.scrollIntoView({ block: "center", behavior: 滚法() }));
+    const 帧 = requestAnimationFrame(() => { document.querySelector(`tr[data-row-key="${CSS.escape(高亮)}"]`)?.scrollIntoView({ block: "center", behavior: 滚法() }); 等到就闪([高亮]); });
     return () => cancelAnimationFrame(帧);
   }, [高亮]);
   // 排序跟筛选一起记在地址栏（sort），翻页、改筛选都带着；每页条数（pageSize）由 翻页 记
@@ -960,7 +961,6 @@ export default function ProjectsView({
           // 只看进度（已分给圈外的人）：行在、点不进详情（服务端详情页另挡，P-看-06）
           行链接={(r) => (r.只看进度 ? "" : 项目地址(r))}
           行类={(r) => (r.只看进度 ? "row-readonly" : "")}
-          亮={高亮 ? [高亮] : undefined}
           分页={{ 当前页: 页, 每页, 总数, 翻页 }}
           排序={点排序}
           空态={

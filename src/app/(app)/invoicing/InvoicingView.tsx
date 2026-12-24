@@ -22,6 +22,7 @@ import { 已开票撤回天数 } from "@/lib/project/invoiced-words";
 import { 开票比字 } from "@/lib/project/settle-view";
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 勾开票列表, 改开票金额, 导出核对表Action } from "./actions";
+import { 导出图标 } from "@/components/IoIcons";
 
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
 
@@ -161,7 +162,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
       <PageHead
         title="开票"
         subtitle="已成交的订单，只列客户、项目 / 订单、可开票金额、开票状态"
-        extra={能导核对表 ? <>{导入核对表}<Button loading={导着} onClick={() => void 导核对表()}>导出核对表</Button></> : undefined}
+        extra={能导核对表 ? <>{导入核对表}<Button icon={<导出图标 />} loading={导着} onClick={() => void 导核对表()}>导出核对表</Button></> : undefined}
         titleAside={(
           <>
             <span className="inv-total">{总数.toLocaleString("en-US")} 笔订单</span>

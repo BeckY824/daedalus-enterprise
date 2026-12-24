@@ -2272,16 +2272,16 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
         expect(await 头(page, "project-attachments-fold").getAttribute("aria-expanded")).toBe("false");
         const 黄框 = page.getByTestId("node-required-miss");
         await 黄框.getByRole("button", { name: "项目方案" }).click();
-        await page.waitForSelector("[data-att-cell='方案'].rec-tl-item-flash");
+        await page.waitForSelector("[data-att-cell='方案'][data-flash]");
         expect(await 头(page, "project-attachments-fold").getAttribute("aria-expanded")).toBe("true");
         await expect.poll(() => 进视口(page, "[data-att-cell='方案']")).toBe(true);
         expect(await page.locator(".pd-fill-pop").count()).toBe(0);
-        expect(await 合同格.evaluate(e => e.classList.contains("rec-tl-item-flash"))).toBe(false);
-        // 闪淡底、不画圈（T-0901）：动画名是 rec-tint，不动尺寸
-        expect(await 方案格.evaluate(e => getComputedStyle(e).animationName)).toBe("rec-tint");
-        await page.waitForSelector("[data-att-cell='方案']:not(.rec-tl-item-flash)", { timeout: 3000 });
+        expect(await 合同格.evaluate(e => e.hasAttribute("data-flash"))).toBe(false);
+        // 闪淡底、不画圈（T-0901）：动画名是 hit-flash，不动尺寸
+        expect(await 方案格.evaluate(e => getComputedStyle(e).animationName)).toBe("hit-flash");
+        await page.waitForSelector("[data-att-cell='方案']:not([data-flash])", { timeout: 3000 });
         await 黄框.getByRole("button", { name: "合同附件" }).click();
-        await page.waitForSelector("[data-att-cell='合同'].rec-tl-item-flash");
+        await page.waitForSelector("[data-att-cell='合同'][data-flash]");
         await expect.poll(() => 进视口(page, "[data-att-cell='合同']")).toBe(true);
         // 非附件类照旧：开完成节点框、落到那一格
         await 黄框.getByRole("button", { name: "项目级别" }).click();
@@ -2303,7 +2303,7 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
         Element.prototype.scrollIntoView = function (this: Element, o?: boolean | ScrollIntoViewOptions) { (window as unknown as { __滚: unknown[] }).__滚 = [...((window as unknown as { __滚?: unknown[] }).__滚 ?? []), typeof o === "object" ? o.behavior : o]; return 原.call(this, o); };
       });
       await page.getByTestId("node-required-miss").getByRole("button", { name: "项目方案" }).click();
-      await page.waitForSelector("[data-att-cell='方案'].rec-tl-item-flash");
+      await page.waitForSelector("[data-att-cell='方案'][data-flash]");
       expect(await page.evaluate(() => (window as unknown as { __滚?: unknown[] }).__滚)).toEqual(["auto"]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }

@@ -25,7 +25,6 @@ import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import {
   CalendarOutlined, CloseOutlined,
   CopyOutlined,
-  DownloadOutlined,
   UserSwitchOutlined,
   TagsOutlined,
   DeleteOutlined,
@@ -116,6 +115,7 @@ const 新建项目流程 = dynamic(取新建项目流程, { ssr: false });
 const 取客户表单 = () => import("./CustomerForm");
 const CustomerForm = dynamic(取客户表单, { ssr: false });
 import { PlansDrawer, usePlansDrawer } from "../follow-ups/plans/plans-drawer-host";
+import { 导出图标 } from "@/components/IoIcons";
 const ImportDrawer = dynamic(() => import("./ImportDrawer"), { ssr: false });
 const 取转让框 = () => import("./TransferDialog");
 const TransferDialog = dynamic(取转让框, { ssr: false });
@@ -1556,7 +1556,7 @@ export default function CustomersView({
             {能导入导出 && <ImportHeadButton key="import" 挡话={新建挡话} 视图中={视图中} 图标收了={图标收了} 去导入={去导入} />}
             {能导入导出 && !空库 && (
               <Tooltip key="export" title={视图中 ? 视图外部话 : 导出叫.说明}>
-                <Button className={勾选的.length ? "cust-head-io cust-head-io-picked" : "cust-head-io"} aria-label={导出叫.钮} icon={<DownloadOutlined />} loading={导出中} disabled={视图中} onClick={导出做}>{导出叫.钮}</Button>
+                <Button className={勾选的.length ? "cust-head-io cust-head-io-picked" : "cust-head-io"} aria-label={导出叫.钮} icon={<导出图标 />} loading={导出中} disabled={视图中} onClick={导出做}>{导出叫.钮}</Button>
               </Tooltip>
             )}
             {跟进计划钮}

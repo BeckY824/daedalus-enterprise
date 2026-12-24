@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import type { CustomerBrief, BriefRecord } from "@/lib/ai-draft";
 import { splitCitations } from "@/lib/ai-draft";
 import { useMotionTheme } from "@/components/MotionTheme";
+import { 滚到并闪 } from "@/lib/flash";
 
 
 /**
@@ -98,11 +99,7 @@ function Cite({ r, n }: { r?: BriefRecord; n: number }) {
         aria-label={`引用 ${n}：${r.date} ${r.label}，点了跳到这条记录`}
         onClick={() => {
           const el = document.getElementById(`fu-${r.id}`);
-          if (el) {
-            el.scrollIntoView({ behavior: "smooth", block: "center" });
-            el.classList.add("rec-tl-item-flash");
-            setTimeout(() => el.classList.remove("rec-tl-item-flash"), 1600);
-          }
+          滚到并闪(el);
         }}
       >
         {n}

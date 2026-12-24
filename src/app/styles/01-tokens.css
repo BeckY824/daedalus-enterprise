@@ -132,7 +132,8 @@
   --pane-w: 312px;           /* 中栏 */
   --caption-h: 36px;         /* Windows：系统画的最小化 / 最大化 / 关闭那条的高度，和 desktop/main.js 的 titleBarOverlay.height 一致 */
   --drag-h: 52px;            /* 顶部拖动区，任何页头都从它下面开始 */
-  --row-h: 40px;             /* 表格行高 */
+  --row-h: 40px;             /* 表格行高：标准 */
+  --row-h-compact: 34px;     /* 表格行高：紧凑（列菜单里选，T-1094） */
   --th-h: 36px;              /* 表头 */
   --field-h: 48px;           /* 主输入框下限 */
   --roster-w: 220px;         /* 记录页的窄名单 */
