@@ -1,0 +1,78 @@
+/**
+ * T-1064：客户页单格、编辑框改微信 / WhatsApp / 邮箱（外贸档案格）成别家已占用的号要挡（号码全公司唯一）；
+ * 没动过的老号、只改格式不挡；撞公海客户按公海那句话说
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "tester-id", name: "测试员", email: "t", role: "SALES", title: "" } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
+
+import { defaultClient as raw } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { saveCustomer, patchCustomer } from "@/app/(app)/customers/actions";
+
+let 别人: string;
+let 自己: string;
+let 对方: string;
+const 原档 = { wechat: "test_mine01", email: "mine@example.com", whatsapp: "+8613800001111" };
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  忘掉企业版范围();
+  await raw.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "SALES", password: "x" } });
+  别人 = (await raw.user.create({ data: { email: "o@t", name: "别人", role: "SALES", password: "x" } })).id;
+  await raw.entMember.createMany({ data: [{ userId: "tester-id", bizRole: "sales" }, { userId: 别人, bizRole: "sales" }] });
+  自己 = (await raw.customer.create({ data: { name: "测试客户甲", phone: "", salesOwnerId: "tester-id", extra: { create: 原档 } } })).id;
+  对方 = (await raw.customer.create({ data: { name: "测试客户乙", phone: "", salesOwnerId: 别人, extra: { create: { wechat: "test_other01", email: "other@example.com", whatsapp: "+8613800002222" } } } })).id;
+});
+afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
+
+const 档 = () => raw.customerExtra.findUniqueOrThrow({ where: { customerId: 自己 }, select: { wechat: true, email: true, whatsapp: true } });
+const 编辑 = (extra: Record<string, string>) => saveCustomer({
+  id: 自己, name: "测试客户甲", phone: "", school: null, grade: null, major: null,
+  followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
+  salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra,
+} as Parameters<typeof saveCustomer>[0]);
+
+const 别家号 = [["wechat", "微信", "TEST_OTHER01"], ["email", "邮箱", "Other@example.com"], ["whatsapp", "WhatsApp", "+86 138 0000 2222"]] as const;
+
+describe.each([
+  ["单格", (k: string, v: string) => patchCustomer(自己, k as "wechat", v)],
+  ["编辑框", (k: string, v: string) => 编辑({ ...原档, [k]: v })],
+])("%s改成别家占着的号", (_, 改) => {
+  it.each(别家号)("%s 挡下、库里不动", async (k, 叫法, v) => {
+    const r = await 改(k, v);
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining(`${叫法} `) });
+    expect(await 档()).toEqual(原档);
+  });
+  it("别家联系人身上的号也算；没人占的照改", async () => {
+    await raw.contact.create({ data: { name: "联系人乙", customerId: 对方, wechat: "test_contact01" } });
+    expect(await 改("wechat", "test_contact01")).toMatchObject({ ok: false });
+    expect(await 改("wechat", "test_free01")).toMatchObject({ ok: true });
+    expect((await 档()).wechat).toBe("test_free01");
+  });
+  it("撞公海客户：说公海那句，不露客户名和负责人", async () => {
+    await raw.customerPool.create({ data: { customerId: 对方 } });
+    const r = await 改("wechat", "test_other01");
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("公海") });
+    expect(JSON.stringify(r)).not.toMatch(/测试客户乙|别人/);
+  });
+});
+
+describe("老号不挡", () => {
+  beforeEach(async () => {
+    await raw.customerExtra.update({ where: { customerId: 对方 }, data: 原档 });
+  });
+  it("没动过的重号不挡；只改格式不挡", async () => {
+    expect(await 编辑({ ...原档 })).toMatchObject({ ok: true });
+    expect(await 编辑({ wechat: "TEST_MINE01", email: "Mine@example.com", whatsapp: "138 0000 1111" })).toMatchObject({ ok: true });
+    expect(await patchCustomer(自己, "wechat", "test_mine01")).toMatchObject({ ok: true });
+    expect(await patchCustomer(自己, "whatsapp", "+86 138-0000-1111")).toMatchObject({ ok: true });
+  });
+});

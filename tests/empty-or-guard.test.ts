@@ -8,6 +8,8 @@ import path from "node:path";
 import ts from "typescript";
 import 基线 from "./empty-or-baseline.json";
 import { 人员收窄where } from "@/lib/agent/coach-people";
+import { defaultClient } from "@/lib/prisma";
+import { resetDb } from "./reset";
 
 const 源 = path.join(__dirname, "..", "src");
 
@@ -80,5 +82,13 @@ describe("空「或」守卫（T-1062）", () => {
   it("名单空时人员收窄一个都不给，不是一个空「或」", () => {
     expect(人员收窄where("同事", [])).toEqual({ id: { in: [] } });
     expect(人员收窄where("组织成员", [])).toEqual({ userId: { in: [] } });
+  });
+});
+
+describe("空「或」行为（T-1062）", () => {
+  it("名单空时收窄套进 AND 查同事：一个都查不到，不是全给", async () => {
+    await resetDb();
+    await defaultClient.user.create({ data: { email: "e@t", name: "测试员", password: "x" } });
+    expect(await defaultClient.user.findMany({ where: { AND: [人员收窄where("同事", []) as object] } })).toEqual([]);
   });
 });
