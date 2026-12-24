@@ -1775,7 +1775,7 @@ export default function CustomersView({
               disabled={selected.every((id) => 删不了.has(id))}
               onClick={() => {
                 const 名 = (id: string) => { const r = 选中行.find((x) => x.id === id); return { id, name: r ? 叫(r) : "" }; };
-                void 问删除(selected.filter((id) => !删不了.has(id)).map(名), 清空, selected.filter((id) => 删不了.has(id)).map(名));
+                void 问删除(selected.filter((id) => !删不了.has(id)).map(名), 清空, selected.filter((id) => 删不了.has(id)).map(名), 清空);
               }}
             >
               {删除设定?.申请 ? "申请删除" : `删除${b.customer}`}

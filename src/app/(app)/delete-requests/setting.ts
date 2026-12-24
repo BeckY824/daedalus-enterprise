@@ -6,7 +6,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 删除设定 } from "@/components/DeleteAsk";
 import type { 在途删除 } from "@/components/DeletePendingLine";
-import { 对象的删除申请 } from "@/lib/enterprise/delete-request";
+import { 对象的删除申请, 客户在途挡项目, 申请话 } from "@/lib/enterprise/delete-request";
 import type { 删除种类 } from "@/lib/enterprise/delete-request-core";
 import { 申请删除, 撤回我的删除申请 } from "./actions";
 
@@ -20,7 +20,8 @@ export async function 读删除设定(me: 谁, org: 组织 | null): Promise<删�
 
 /** 详情页头一次读齐：删除设定、在途申请那一行，只给本人和系统管理员。要走申请的人自己的申请在途时不再出「申请删除」；换了负责人后旧申请不挡新负责人（点申请时作废） */
 export async function 读删除头(me: 谁 & { 视图由?: unknown }, org: 组织 | null, kind: 删除种类, id: string): Promise<{ 删除设定: 删除设定 | null; 在途删除?: 在途删除; 不出删除: boolean }> {
-  const 删除设定 = await 读删除设定(me, org);
+  let 删除设定 = await 读删除设定(me, org);
+  if (kind === "project" && org && 删除设定?.申请 && (await 客户在途挡项目(org, id))) 删除设定 = { ...删除设定, 挡: 申请话.客户在途 };
   const r = 删除申请开着() ? await 对象的删除申请(me, org, kind, id) : null;
   return {
     删除设定,

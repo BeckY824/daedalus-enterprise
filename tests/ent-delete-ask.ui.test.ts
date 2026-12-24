@@ -18,7 +18,6 @@ beforeAll(async () => {
     import React, { useEffect } from 'react'; import { createRoot } from 'react-dom/client';
     import { useConsequence } from '@/components/ConsequenceDialog';
     import { App } from 'antd';
-    import { DialogHost } from '@/components/dialog-host';
     import { 问删项目 } from '@/components/DeleteAsk';
     import { useDeleteCustomers } from '@/app/(app)/customers/useDeleteCustomers';
     window.__调 = [];
@@ -35,7 +34,7 @@ beforeAll(async () => {
       useEffect(() => { 问删除([{ id: 'c1', name: '甲公司' }, { id: 'c2', name: '乙公司' }], () => window.__调.push(['删完']), [], () => window.__调.push(['清勾选'])); }, []);
       return null;
     }
-    window.__批 = () => createRoot(document.getElementById('root')).render(<App><DialogHost /><批 /></App>);
+    window.__批 = () => createRoot(document.getElementById('root')).render(<App><批 /></App>);
     function 挡页() {
       const [问后果, 框] = useConsequence();
       useEffect(() => { 问删项目(问后果, { 门槛, 申请, 挡: '这位客户已申请删除，等系统管理员处理' }, 'p1', '甲项目', { 题: '删除这个项目？', 后果: [], 是: '删除', 做: () => {} }); }, []);

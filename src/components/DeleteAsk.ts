@@ -8,7 +8,7 @@ import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import type { 删除种类 } from "@/lib/enterprise/delete-request-core";
 import type { 提交结果 } from "@/lib/enterprise/delete-request";
 
-export type 删除设定 = { 门槛: 原因门槛; 申请?: (kind: 删除种类, ids: string[], 原因: string) => Promise<提交结果> };
+export type 删除设定 = { 门槛: 原因门槛; /** 要走申请、但现在交了也收不了：开框前只说这句 */ 挡?: string; 申请?: (kind: 删除种类, ids: string[], 原因: string) => Promise<提交结果> };
 type 问 = (p: 后果框参数) => Promise<boolean>;
 
 export const 删除原因格 = (设定: 删除设定, kind: 删除种类, ids: string[]): NonNullable<后果框参数["填写"]> =>
@@ -37,11 +37,12 @@ export async function 问申请删除(问后果: 问, p: { 题: string; 设定: 
     },
   });
   if (!成了 || !结果) return;
+  const 重 = 结果.没成的.filter((x) => x.已申请).length;
   void 问后果({
-    题: `已提交 ${结果.成的.length} 条删除申请`,
+    题: 重 ? `已提交 ${结果.成的.length} 位，${重} 位已经申请过，没重复提交` : `已提交 ${结果.成的.length} 条删除申请`,
     后果: [
       { 标: "之后", 话: "等系统管理员处理，结果会发通知给你" },
-      ...结果.没成的.map((x): 后果条 => ({ 标: "没提交", 级: "警", 话: `${x.名 ? `「${x.名}」` : ""}${x.原因}` })),
+      ...结果.没成的.filter((x) => !x.已申请).map((x): 后果条 => ({ 标: "没提交", 级: "警", 话: `${x.名 ? `「${x.名}」` : ""}${x.原因}` })),
     ],
     是: "知道了",
     危: false,
@@ -51,6 +52,7 @@ export async function 问申请删除(问后果: 问, p: { 题: string; 设定: 
 
 /** 删项目：原框 是开关关着时的那只框（做 收原因） */
 export function 问删项目(问后果: 问, 设定: 删除设定 | null | undefined, id: string, 名: string, 原框: 后果框参数, 交了?: () => void): void {
-  if (设定?.申请) void 问申请删除(问后果, { 题: `申请删除项目「${名}」`, 设定, kind: "project", ids: [id], 交了 });
+  if (设定?.申请 && 设定.挡) void 问后果({ 题: `申请删除项目「${名}」`, 后果: [{ 标: "删不了", 级: "危", 话: 设定.挡 }], 是: "知道了", 危: false, 做: () => undefined });
+  else if (设定?.申请) void 问申请删除(问后果, { 题: `申请删除项目「${名}」`, 设定, kind: "project", ids: [id], 交了 });
   else void 问后果(设定 ? { ...原框, 填写: 删除原因格(设定, "project", [id]) } : 原框);
 }

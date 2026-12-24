@@ -46,7 +46,7 @@ export function useDeleteCustomers(报错?: (话: string) => void, 设定?: 删�
   const b = useBusiness();
   const { message } = App.useApp();
 
-  async function 问删除(rows: { id: string; name: string }[], 删完?: () => void, 跳过: { id: string; name: string }[] = []) {
+  async function 问删除(rows: { id: string; name: string }[], 删完?: () => void, 跳过: { id: string; name: string }[] = [], /** 申请交成后清勾选（详情页的 删完 会离开页面，申请时对象还在，不走它） */ 清勾选?: () => void) {
     const ids = rows.map((r) => r.id);
     if (!ids.length) return;
     const 题 = 删除框标题(rows.map((r) => r.name), rows.length, b.customer);
@@ -69,7 +69,7 @@ export function useDeleteCustomers(报错?: (话: string) => void, 设定?: 删�
       : [];
     // 要系统管理员同意的人（T-1025）：不清点、不直接删，写原因提交申请
     if (设定?.申请) {
-      return void (await 问申请删除(问后果, { 题: `申请${题}`, 设定, kind: "customer", ids, 跳过条, 交了: () => router.refresh() }));
+      return void (await 问申请删除(问后果, { 题: `申请${题}`, 设定, kind: "customer", ids, 跳过条, 交了: () => { 清勾选?.(); router.refresh(); } }));
     }
     const 填 = 设定 ? { 填写: 删除原因格(设定, "customer", ids) } : {};
     const 做 = async (原因?: string) => {

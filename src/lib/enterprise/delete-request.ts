@@ -8,7 +8,7 @@
  *   系统管理员直接删的两个例外（连同事项目一起删、待分配照删）在这里都不给。
  * - 同意、拒绝都不许处理自己提的（提交后升成系统管理员的）：撤回后直接删。
  * - 批量的提交、同意、拒绝：某一条出错记进 没成的、接着做后面的（同一种错连着 3 条就停），通知和日志照跑。
- * - 开关只管收不收新申请；关掉后已有的照样能看、能撤回、能处理。
+ * - 开关只管收不收新申请。关掉后已有的申请还在库里、服务端撤回和处理仍认，但没有页面能看（处理页、首页、详情页头都不给，旧通知点进去 404）：关掉前请先处理完待处理的申请。
  * 时钟：都取 现在: Date，测试注入。
  */
 import { randomUUID } from "node:crypto";
@@ -56,6 +56,7 @@ export const 申请话 = {
   客户已申请: "这位客户已经申请过删除，等系统管理员处理",
   项目已申请: "这个项目已经申请过删除，等系统管理员处理",
   项目随客户: "这个项目的客户已经申请删除，项目会跟着客户一起处理，不用另外申请",
+  客户在途: "这位客户已申请删除，等系统管理员处理",
   公海里: "已经在公海里，不能申请删除",
   验证中: "名下有线索正在验证，等验证走完再删",
 } as const;
@@ -80,7 +81,7 @@ export function 处理页看谁的(me: 谁, org: 组织 | null): "全部" | read
 /* ───────────── 提交 / 撤回 ───────────── */
 
 export type 提交结果 =
-  | { ok: true; batchId: string; 成的: { id: string; targetId: string; 名: string }[]; 没成的: { targetId: string; 名: string; 原因: string }[] }
+  | { ok: true; batchId: string; 成的: { id: string; targetId: string; 名: string }[]; 没成的: { targetId: string; 名: string; 原因: string; /** 这位客户自己已经申请过（回执单独计数） */ 已申请?: true }[] }
   | { ok: false; error: string };
 
 /** 提交（单个、批量同一个入口）：一条原因管这一批，每个对象各一笔事务，一个不成不影响别的；一个都没成回 ok: false */
@@ -93,7 +94,7 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
   if (!核.ok) return 核;
   const b = await getBusiness();
   const batchId = randomUUID();
-  const 成的: { id: string; targetId: string; 名: string; 类别行: string }[] = [], 没成的: { targetId: string; 名: string; 原因: string }[] = [];
+  const 成的: { id: string; targetId: string; 名: string; 类别行: string }[] = [], 没成的: { targetId: string; 名: string; 原因: string; 已申请?: true }[] = [];
   const 挡 = 连着出错(), 废: 作废行[] = [];
   for (const id of 要) {
     if (挡.该停()) { 没成的.push({ targetId: id, 名: await 对象名(kind, id), 原因: 申请话.停了 }); continue; }
@@ -105,7 +106,7 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
       return { 原因: 申请话.出错, 名: 记.名 };
     });
     if ("id" in r) { 成的.push({ id: r.id, targetId: id, 名: r.名, 类别行: r.类别行 }); 废.push(...r.废); }
-    else 没成的.push({ targetId: id, 名: r.名, 原因: r.原因 });
+    else 没成的.push({ targetId: id, 名: r.名, 原因: r.原因, ...(r.原因 === 申请话.客户已申请 ? { 已申请: true as const } : {}) });
   }
   await 通知申请作废(废);
   if (!成的.length) return { ok: false, error: 没成的.length === 1 ? 没成的[0].原因 : 没成的.map((x) => `${x.名 ? `「${x.名}」` : ""}${x.原因}`).join("；") };
@@ -178,6 +179,7 @@ async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, i
 
 /**
  * 打开确认框之前先拦（客户删除预检）：走法是「申请」的客户里，在公海、已申请过、有验证中线索的先说，不等写完原因提交才拦。
+ * 批量里只有几位是「已申请过」、其余没问题：放行，提交时那几位自然跳过；全都申请过才只说明
  * 开关关着、系统管理员直接删 = 不多拦；提交时事务里仍会再查一遍
  */
 export async function 申请预检(me: 谁, org: 组织 | null, ids: readonly string[]): Promise<string | null> {
@@ -191,7 +193,16 @@ export async function 申请预检(me: 谁, org: 组织 | null, ids: readonly st
         : (await 客户验证中(prisma, c.id)) ? 申请话.验证中 : null;
     if (话) 错.push({ 名: 公海名打码(客户显名(c), !!c.pool), 话 });
   }
-  return 错.length ? (们.length === 1 ? 错[0].话 : 错.map((x) => `「${x.名}」${x.话}`).join("；")) : null;
+  const 别的 = 错.filter((x) => x.话 !== 申请话.客户已申请);
+  if (!别的.length && 错.length < 们.length) return null;
+  return 错.length ? (们.length === 1 ? 错[0].话 : (别的.length ? 别的 : 错).map((x) => `「${x.名}」${x.话}`).join("；")) : null;
+}
+
+/** 项目页开「申请删除」框之前问：它的客户有没有在途申请（提交一条 同样会拦，这里只为不让人白写原因）。换了负责人的旧申请不算 */
+export async function 客户在途挡项目(org: 组织, projectId: string): Promise<boolean> {
+  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
+  const 随 = p && (await prisma.entDeleteRequest.findFirst({ where: { kind: "customer", targetId: p.customerId, status: 状态.待 } }));
+  return !!随 && (await 失效原因们(prisma, org, [随])).get(随.id) !== "已经换了负责人";
 }
 
 /** 申请人撤回自己的待处理申请 */

@@ -63,7 +63,7 @@ export const 能力表 = {
   开票按金额: "invoice-by-amount", // project/invoice-by-amount-switch.ts（还要财务管理开着）
   财务确认: "finance-proof", // project/proof-switch.ts（还要财务管理、开票按金额开着）
   原因填写: "reason-write", // T-1041 原因改手填 + AI 归类（enterprise/reason-text-db.ts）
-  删除申请: "delete-request", // T-1025 删客户、删项目改成申请（enterprise/delete-request.ts）；关着 = 照旧直接删，已有的申请仍能处理
+  删除申请: "delete-request", // T-1025 删客户、删项目改成申请（enterprise/delete-request.ts）；关着 = 照旧直接删。关掉前请先处理完待处理的申请，关掉后没有页面能看
 
   豁免: "lead-exempt", // T-0737 豁免付费档（新增，E-1412 第 9 条、E-1413）：只当授权层用；开关仍是组织规则 enterprise.rule.lead_giveup 一个，enterprise.cap.lead-exempt 判断时不看（lead-giveup.ts 主动放弃开着）
   接收日历: "receive-calendar", // T-0423 接收设置付费档（E-1414 / E-1416 选 A）：接收日历、单日点亮、请假起止、夜间 / 周末 / 节假日三个时段开关；标准版只留「接收新线索」一个开关（新增，用 新功能开着()：没设 = 关；拓普付费功能都上，上线时写开关）
