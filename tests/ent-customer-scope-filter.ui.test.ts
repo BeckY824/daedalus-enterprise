@@ -114,6 +114,19 @@ it("有管理范围：四项、默认我可见的；1024 宽筛选行一行", as
   } finally { await page.close(); }
 });
 
+for (const w of [1280, 375]) {
+  it(`我待跟的（${w} 宽）：行上有「记沟通」，点了带着接力进记录页`, async () => {
+    const { page, errors } = await 开(w, { __范围: "due" });
+    try {
+      await page.route("**/api/customers/due-next*", (r) => r.fulfill({ json: { ids: ["c1", "c2", "c3"] } }));
+      await page.getByRole("button", { name: /^记沟通 .*c2$/ }).click();
+      await expect.poll(() => 推到(page)).toBe("/customers/c2?do=followup&next=1");
+      expect(await page.evaluate(() => Object.entries(sessionStorage).find(([k]) => k.includes("list-return-next"))?.[1])).toContain('"队":["c1","c2","c3"]');
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
+
 it("地址栏带着我参与的：停在这一项", async () => {
   const { page, errors } = await 开(1280, { __范围: "joined" });
   try {

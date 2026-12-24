@@ -17,6 +17,7 @@ import { useOwnEditUntil } from "./useOwnEditUntil";
 import { 只读上下文, 只能看的格上下文, 资料改挡上下文 } from "./read-only";
 import { useRouter } from "next/navigation";
 import { 存完回抽屉 } from "@/lib/drawer-return";
+import { useNextDue } from "../DueFollow";
 import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { 疑似重复页, 疑似重复公海页 } from "../dupe-words";
@@ -288,7 +289,7 @@ export default function RecordView({
   const 虚线的 = !全只读话.includes("市场成员") && !全只读话.includes("创建");
   const { 曲线, 时长, 间隔 } = useMotionTheme();
   const router = useRouter();
-  const 回列表 = useNavGo();
+  const 回列表 = useNavGo(); const 接力 = useNextDue(customer.id, 回列表.push); // T-1073：「我待跟的」里点记沟通进来的，记完接下一位
   const AI已用完 = useAiOutOfCredits();
   const b = useBusiness();
   // 企业版只用项目（P14 第 6 条）：时间线是各项目沟通记录的汇总，翻页走汇总那条查询
@@ -2032,7 +2033,8 @@ export default function RecordView({
       {/* 弹窗：新建/编辑跟进仍用完整表单（字段多），其余小表单也保留 */}
       <FollowUpForm
         open={followOpen}
-        onClose={() => setFollowOpen(false)}
+        onClose={() => { setFollowOpen(false); 接力.关了(); }}
+        跳过={followInit.record ? undefined : 接力.跳过}
         onSaved={(新id) => {
           setFollowOpen(false);
           速记稿.存好了();
@@ -2040,7 +2042,7 @@ export default function RecordView({
           if (followInit.record?.id) void history.refreshRow(followInit.record.id).catch(() => 说就地("跟进已保存，请刷新页面核对最新内容"));
           // 2-二-2d：新记一条也就地读回这一条，「沟通记录」的数立刻 +1，不等整页重渲染回来（同 id 合并，重渲染回来不会重复）
           else if (新id) void history.refreshRow(新id).catch(() => undefined);
-          if (!followInit.record) 存完回抽屉(回列表.push); // T-1071：抽屉点进来的，记完回列表
+          if (!followInit.record) { 接力.记完(); 存完回抽屉(回列表.push); } // T-1071：抽屉点进来的，记完回列表
           // 已 revalidatePath 的保存不再 router.refresh（跳转优化 PR-B 11-25）：动作里 revalidatePath 了，Next 在同一个回包里就把这页重新渲染好带回来；再 refresh 是让服务器把整页再算一遍，还会把预取缓存再清一次（saveFollowUp 存成了都 刷新待办 → revalidatePath 这位客户）
         }}
         customerId={customer.id}

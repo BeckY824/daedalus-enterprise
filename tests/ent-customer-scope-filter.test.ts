@@ -47,6 +47,9 @@ import type { CustomerRosterData } from "@/components/CustomerRoster";
 import { 待跟客户ids } from "@/lib/enterprise/customer-due";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
 import { 分组 } from "@/lib/plans-groups";
+import { GET as 下一位路由 } from "@/app/api/customers/due-next/route";
+import { 挑下一位 } from "@/lib/next-due";
+import { NextRequest } from "next/server";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 生效客户范围, 客户范围选项, 名单底句 } from "@/lib/enterprise/customer-scope";
 
@@ -326,8 +329,8 @@ describe("我待跟的（E-1615 / E-1618）", () => {
   const 名单 = async (谁: 人) => {
     mocks.user = { ...谁 };
     const p = await 以谁的身份(谁.id, () => 取计划页属性(mocks.user as never, { scope: "mine" }));
-    const 事 = [...p.plans.map((x) => ({ c: x.customer.id, o: x.owner.id, 时间: x.plannedOn ?? new Date(x.plannedAt).toISOString() })),
-      ...p.tasks.map((x) => ({ c: x.customer.id, o: x.owner.id, 时间: x.dueOn ?? (x.dueAt ? new Date(x.dueAt).toISOString() : null) }))].filter((x) => x.o === 谁.id);
+    const 事 = [...p.plans.map((x) => ({ c: x.customerId, o: x.ownerId, 时间: x.plannedAt })),
+      ...p.tasks.map((x) => ({ c: x.customerId, o: x.ownerId, 时间: x.dueAt }))].filter((x) => x.o === 谁.id);
     const 行 = await prisma.project.findMany({ where: { id: { in: (p.项目下一步 ?? []).filter((x) => x.ownerId === 谁.id && !x.在公海).map((x) => x.id) } }, select: { customerId: true, nextStepAt: true } });
     const 组 = 分组([...事, ...行.map((x) => ({ c: x.customerId, 时间: x.nextStepAt!.toISOString() }))]);
     return [...new Set([...组.逾期, ...组.今天].map((x) => x.c!))].sort();
@@ -362,5 +365,23 @@ describe("我待跟的（E-1615 / E-1618）", () => {
     invalidateSettingsCache();
     忘掉企业版范围();
     expect(await 列(甲)).toEqual(应.filter((i) => i !== 公海.id));
+  });
+
+  it("接着填下一位：次序照列表当前排序、跨页；跳过刚填的和不再到期的；走到头算跳过没记的", async () => {
+    const 们 = [await 建客户(甲, "丙"), await 建客户(甲, "甲"), await 建客户(甲, "乙")];
+    for (const c of 们) await 排(c.id, 甲, -1);
+    忘掉企业版范围();
+    mocks.user = { ...甲 };
+    const 取 = (href?: string) => 以谁的身份(甲.id, async () =>
+      ((await (await 下一位路由(new NextRequest(`http://x/api/customers/due-next${href ? `?href=${encodeURIComponent(href)}` : ""}`))).json()) as { ids: string[] }).ids);
+    const 队 = await 取("/customers?scope=due&sort=no-desc&page=9");
+    expect(队).toEqual([...们].reverse().map((c) => c.id));
+    expect(await 取("/customers?scope=due&sort=no-asc")).toEqual(们.map((c) => c.id));
+    expect(await 取("/customers?scope=mine")).toEqual([]);
+    await prisma.followPlan.updateMany({ where: { customerId: 队[1] }, data: { done: true } });
+    const 还要 = new Set(await 取());
+    expect(挑下一位(队, 队[0], 还要, [队[0]])).toEqual({ 下: 队[2], 漏: 0 });
+    expect(挑下一位(队, 队[2], 还要, [队[2]])).toEqual({ 下: null, 漏: 1 });
+    expect(挑下一位(队, 队[2], 还要, [队[0], 队[2]])).toEqual({ 下: null, 漏: 0 });
   });
 });
