@@ -733,6 +733,10 @@ const 派生: Record<string, Record<string, string>> = {
     key: "哪一项偏好，点列勾选、筛选外露时由界面定，不给人填",
     value: "点列勾选、筛选外露时存（存我的偏好），不是业务字段，没有编辑框",
   },
+  CustomerStar: {
+    id: "自增编号", userId: "点星的人，按会话记（T-0553）", customerId: "点哪位客户的星", openMark: "点亮 / 点灭时系统写",
+    onAt: "点亮时刻，系统写", offAt: "点灭时刻，系统写", oldRank: "老收藏迁移时带过来的次序",
+  },
   EntNotice: {
     userId: "收通知的人，事件发生时系统定", kind: "来源（自动分配 / 分配 / 卡点 / 交接……），系统写",
     title: "通知标题，按事件系统拼", body: "通知正文，按事件系统拼", link: "点开去哪，按事件系统写",

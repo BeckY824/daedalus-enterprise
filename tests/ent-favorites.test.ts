@@ -25,7 +25,7 @@ import { setSetting, getSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
 import { 切换收藏, 切换项目收藏 } from "@/app/(app)/favorites";
-import { 读收藏, 收藏键, 读项目收藏, 项目收藏键, 项目收藏了吗 } from "@/lib/favorites";
+import { 读收藏, 读项目收藏, 项目收藏键, 项目收藏了吗 } from "@/lib/favorites";
 import { 放回公海 } from "@/lib/project/db";
 
 const 签会话 = (sub: string) =>
@@ -89,8 +89,8 @@ describe("客户收藏", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toContain("切换视图");
     await 退出视图();
-    expect((await getSetting<string[]>(收藏键(人.甲))) ?? []).toEqual([]);
-    expect((await getSetting<string[]>(收藏键(人.总管))) ?? []).toEqual([]);
+    expect(await prisma.customerStar.count({ where: { userId: 人.甲 } })).toBe(0);
+    expect(await prisma.customerStar.count({ where: { userId: 人.总管 } })).toBe(0);
   });
 
   it("只读管理员：收藏是自己的偏好，照收", async () => {

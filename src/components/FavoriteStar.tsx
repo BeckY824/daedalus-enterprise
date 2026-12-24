@@ -12,7 +12,7 @@ import { 视图收藏话 } from "@/lib/enterprise/view-as-words";
  * 先改星的样子再等回话；失败了（回话说不行，或这一下根本没打通）退回去，原因浮在星的正上方（不弹顶部提示，原型 g.notice），不崩整页。
  * 切换视图是只读，星只能看：看到的是被看的人收没收藏。
  */
-export default function FavoriteStar({ 初值, 切换 }: { 初值: boolean; 切换: () => Promise<{ ok: true; 收藏了: boolean } | { ok: false; error: string }> }) {
+export default function FavoriteStar({ 初值, 切换 }: { 初值: boolean; 切换: (想要: boolean) => Promise<{ ok: true; 收藏了: boolean } | { ok: false; error: string }> }) {
   const router = useRouter();
   const 视图中 = useViewAs();
   const [收藏了, set收藏了] = useState(初值);
@@ -42,7 +42,7 @@ export default function FavoriteStar({ 初值, 切换 }: { 初值: boolean; 切�
           set错("");
           start(async () => {
             try {
-              const r = await 切换();
+              const r = await 切换(想要);
               if (!r.ok) {
                 set收藏了(!想要);
                 set错(r.error);
