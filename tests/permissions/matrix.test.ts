@@ -85,7 +85,9 @@ import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
-import { 入参表, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具, 交接夹具, 离职交接夹具, 公海夹具 } from "./matrix-args";
+import { 入参表, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具, 交接夹具, 离职交接夹具, 公海夹具, 删除夹具, 类别夹具, 类别原文 } from "./matrix-args";
+import { 能力键前缀, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
+import { 指纹 } from "@/lib/enterprise/ai-judge";
 
 vi.stubGlobal("fetch", async (u: unknown) => {
   throw new Error(`测试里不许连网：fetch ${String(u).slice(0, 80)}`);
@@ -262,6 +264,7 @@ async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[numbe
   await 恢复基线();
   const 要夹具 = t.键 in 入参表;
   if (要夹具) await 种夹具();
+  if (/\/(delete-requests|reason-class-actions)/.test(t.键)) await 种删除和归类();
   // undoDetachContact：先按 detachContact 真写入的形状造一条未归属行（拆出人 = 销售 p_sales），调用才走到「客户事项挡」；清夹具时按 id 删
   if (t.键.endsWith("#undoDetachContact")) {
     await raw.contact.deleteMany({ where: { id: 夹具.联系人 } });
@@ -273,6 +276,7 @@ async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[numbe
     for (const [k, v] of Object.entries(组.设置)) await 存设置(k, v);
     invalidateSettingsCache();
     忘掉企业版范围();
+    await 重载能力开关(组.设置);
   }
   临时.票 = 票们.get(谁);
   let 计时: ReturnType<typeof setTimeout> | undefined;
@@ -286,8 +290,17 @@ async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[numbe
     clearTimeout(计时);
     临时.票 = undefined;
     if (要夹具) await 清夹具();
-    if (有设置) await 基线设置();
+    if (有设置) {
+      await 基线设置();
+      await 重载能力开关(组.设置);
+    }
   }
+}
+/** 能力开关有自己的进程内缓存：这组设置动了能力键，写完、还原完都要重读一遍 */
+async function 重载能力开关(设置: Record<string, unknown>) {
+  if (!Object.keys(设置).some((k) => k.startsWith(能力键前缀))) return;
+  清能力缓存();
+  await 载入能力开关();
 }
 /** 实际结果符不符合表里这一格 */
 const 符合 = (期: 格 | undefined, 实: 实际) => (期 === "允许" ? 实 === "放行" || 实 === "400" : 期 === 实);
@@ -355,17 +368,30 @@ async function 种夹具() {
   }
   for (const d of 字典夹具) await raw.entDictItem.create({ data: { kind: d.kind, name: d.name } });
 }
+/** 删除申请、原因类别两类入口的夹具（清夹具 一并清） */
+async function 种删除和归类() {
+  await raw.customer.create({ data: { id: 删除夹具.待申请, name: "夹具客户待申请删除", phone: "13800000005", salesOwnerId: "p_sales" } });
+  await raw.customer.create({ data: { id: 删除夹具.已申请, name: "夹具客户已申请删除", phone: "13800000006", salesOwnerId: "p_sales" } });
+  await raw.entDeleteRequest.create({ data: { id: 删除夹具.申请, batchId: "perm", kind: "customer", targetId: 删除夹具.已申请, targetName: "夹具客户已申请删除", customerId: 删除夹具.已申请, byUserId: "p_sales", reason: "测试客户重复建了两次需要删掉一个" } });
+  for (const c of 类别夹具) {
+    await raw.project.create({ data: { id: c.项目, name: `夹具项目${c.项目}`, customerId: 夹具.客户, ownerId: "p_sales", creatorId: "p_sales" } });
+    await raw.entLeadVerify.create({ data: { projectId: c.项目, invalidReason: 类别原文 } });
+    await raw.entReasonClass.create({ data: { source: "判无效", sourceId: c.项目, hash: 指纹(类别原文), status: "待确认", aiCategory: "重复线索", authorId: c.写的人 } });
+  }
+}
 async function 清夹具() {
+  await raw.entDeleteRequest.deleteMany();
+  await raw.entReasonClass.deleteMany();
   await raw.unassignedContact.deleteMany({ where: { id: { in: [夹具.联系人, 放回夹具.联系人] } } });
   await raw.entHandover.deleteMany({ where: { id: { in: [交接夹具.id, ...Object.values(离职交接夹具).map((o) => o.id)] } } });
   await raw.entMember.deleteMany({ where: { userId: { in: Object.values(离职交接夹具).map((o) => o.离职人) } } });
   await raw.user.deleteMany({ where: { id: { in: Object.values(离职交接夹具).map((o) => o.离职人) } } });
   await raw.projectCustomer.deleteMany({ where: { projectId: 夹具.项目 } });
-  await raw.project.deleteMany({ where: { id: { in: [夹具.项目, 放回夹具.项目, ...验证夹具.map((v) => v.id)] } } });
+  await raw.project.deleteMany({ where: { id: { in: [夹具.项目, 放回夹具.项目, ...验证夹具.map((v) => v.id), ...类别夹具.map((c) => c.项目)] } } });
   await raw.entDictItem.deleteMany({ where: { OR: 字典夹具.map((d) => ({ kind: d.kind, name: d.name })) } });
   await raw.task.deleteMany({ where: { id: 夹具.待办 } });
   await raw.contact.deleteMany({ where: { customerId: 夹具.客户 } });
-  await raw.customer.deleteMany({ where: { id: { in: [公海夹具.客户, 交接夹具.客户, 夹具.客户, 关联客户夹具.加, 关联客户夹具.解] } } });
+  await raw.customer.deleteMany({ where: { id: { in: [删除夹具.待申请, 删除夹具.已申请, 公海夹具.客户, 交接夹具.客户, 夹具.客户, 关联客户夹具.加, 关联客户夹具.解] } } });
 }
 
 // ---------- 表 ----------
