@@ -42,6 +42,9 @@ const 桩插件: Plugin = {
     `);
     // 语音转文字那一块（录音点评 PR4，企业版才渲染）：服务器动作换成一直等着的
     桩(/^\.\/asr-actions$/, `const 等=()=>new Promise(()=>{});export const 读转写设置=等,设录音点评开关=等,设大文件交法=等,测转写连接=等,重试转写失败=等;`);
+    // AsrCard 的段头从 SegExtras 拿（T-1089 起）：它带进 next/link（浏览器里没有 process）和读开关改动的服务器动作
+    桩(/^next\/link$/, `export default function Link({ href, prefetch, ...p }) { return <a href={href} {...p} />; }`);
+    桩(/^\.\/switch-actions$/, `export const 读开关改动 = () => new Promise(() => {});`);
     桩(/^next\/navigation$/, `export const useRouter = () => ({ refresh() {}, push() {}, replace() {} });`);
     b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));
   },
