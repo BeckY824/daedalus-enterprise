@@ -13,7 +13,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 
 const 障 = vi.hoisted(() => ({ 第几次: 0, 中了: false, 我: "" }));
-vi.mock("@/lib/capability", () => ({ 新功能开着: (k: string) => k === "feishu-inbound" }));
+vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => k === "feishu-inbound" }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => k === "feishu-inbound" }));
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
