@@ -1281,7 +1281,7 @@ it("UI-08 1e：1440 默认态「列」菜单里项目数 / 预计签约显示未
         const 头 = await page.evaluate(() => [...document.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none").map((t) => (t as HTMLElement).innerText.trim()));
         expect(头, "勾上项目数后").toContain("项目数");
         expect(头, "预计签约仍收").not.toContain("预计签约");
-        expect(await page.evaluate(() => document.querySelector(".list")?.classList.contains("dl-dflt")), "动过「列」后不再是默认态").toBe(false);
+        expect(await page.evaluate(() => document.querySelector(".list")?.classList.contains("dl-dflt")), "没勾过的列还是默认态（T-1097：只记手选的那列）").toBe(true);
       }
     } finally { await page.close(); }
   }
@@ -1555,7 +1555,7 @@ for (const 勾上 of [false, true]) it(`T-1097 1024 勾${勾上 ? "回" : "掉"}
     await 点(); await expect.poll(() => 列头(page)).toContain(键);
     if (!勾上) { await 点(); await expect.poll(() => 列头(page)).not.toContain(键); }
     const 动后 = await 列头(page);
-    expect(动后.filter((k) => k !== 键), "别的列照窄屏默认，不因为动过一次就冒出来").toEqual(窄默认);
+    expect(动后.filter((k) => k !== 键).sort(), "别的列照窄屏默认，不因为动过一次就冒出来（次序可因放不下而重排）").toEqual([...窄默认].sort());
     await 开(1024); expect(await 列头(page), "刷新后一样").toEqual(动后);
     await 开(1440);
     expect(await 列头(page)).toEqual(勾上 ? 宽默认 : 宽默认.filter((k) => k !== 键));

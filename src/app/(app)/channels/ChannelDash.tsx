@@ -28,6 +28,7 @@ import FunnelList, { type 取漏斗名单 } from "./FunnelList";
 import type { 漏斗层, 漏斗名单参数 } from "@/lib/enterprise/channel-funnel-list";
 import { useSinceLink } from "./since-ctx";
 import CountUp from "@/components/CountUp";
+import { useNarrow } from "@/lib/roster";
 import Skeleton from "@/components/Skeleton";
 import FilterSelect from "@/components/FilterSelect";
 import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
@@ -241,6 +242,7 @@ export default function ChannelDash({
 
   // 商机 / 订单的数点开是名单弹窗（T-1096）：项目列表只会按眼下的阶段、创建时间筛，凑不出这个数。名单只列看得到的，
   // 这一档里有一个列不出（名单两边都不在）数字就不做成可点，和总线索同一条「行数 = 数」
+  const 窄屏 = useNarrow("(max-width: 767px)");
   const [看名单, set看名单] = useState<漏斗名单参数 | null>(null);
   const 子期底 = 期 === 自定义 ? 子底数.自定义 ?? {} : 子底数[期];
   const 能列 = (层: 漏斗层) => !!取名单 && k[层] > 0 && 子渠道们.every((c) => {
@@ -315,7 +317,7 @@ export default function ChannelDash({
         <Skeleton 行={5} 高={16} 说法="正在算这一段" className="ch-dash-skel" />
       ) : (
       <>
-      <div className="chan-dash-kpi">
+      <div className="chan-dash-kpi" tabIndex={窄屏 ? 0 : undefined} role={窄屏 ? "region" : undefined} aria-label={窄屏 ? "关键数字，可左右滑动" : undefined}>
         <div className="chan-dash-k ch-kpi-cell">
           {标签("总线索")}
           <span className="chan-dash-kv">{滚数(k.线索, "线索")}</span>

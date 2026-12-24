@@ -186,12 +186,22 @@ it("漏斗写转化率「→ x%」不写流失率；三层转化率卡留着、�
   } finally { await page.close(); }
 });
 
-it("390：KPI 照旧 2×3（不横滑）；分布 / 三层 / TOP5 / 进公海默认收成卡头一行，卡头都是 48，「展开」点击区 44 点得中；漏斗、低效渠道照开", async () => {
+it("390：KPI 一行左右滑（T-1105）；分布 / 三层 / TOP5 / 进公海默认收成卡头一行，卡头都是 48，「展开」点击区 44 点得中；漏斗、低效渠道照开", async () => {
   const { page, errors } = await 打开(390);
   try {
-    const 列 = await page.locator(".chan-dash-k").evaluateAll((ks) => new Set(ks.map((k) => Math.round(k.getBoundingClientRect().left))).size);
-    expect(列).toBe(2);
-    expect(await page.locator(".chan-dash-kpi").evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+    const 量 = await page.locator(".chan-dash-kpi").evaluate((e) => {
+      const 框 = e.getBoundingClientRect(), 卡 = [...e.children].map((k) => k.getBoundingClientRect());
+      return { 行: new Set(卡.map((r) => Math.round(r.top))).size, 可滑: e.scrollWidth - e.clientWidth, 露边: Math.round(框.right - 卡[2].left), 页横滚: document.documentElement.scrollWidth - innerWidth, 宽: 卡.map((r) => Math.round(r.width)), 焦: (e as HTMLElement).tabIndex };
+    });
+    console.log("T-1105 渠道 390", JSON.stringify(量));
+    expect(量.行).toBe(1);
+    expect(量.可滑).toBeGreaterThan(100);
+    expect(量.露边, "第三张露出一条边").toBeGreaterThanOrEqual(8);
+    expect(量.页横滚).toBeLessThanOrEqual(0);
+    expect(量.焦).toBe(0);
+    await page.locator(".chan-dash-kpi").focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => page.locator(".chan-dash-kpi").evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
     expect(await page.locator(".chan-dash-fun").isVisible()).toBe(true);
     expect(await page.locator(".chan-dash-warn").isVisible()).toBe(true);
     for (const 名 of ["三层转化率", "线索 TOP5", "进公海"]) {

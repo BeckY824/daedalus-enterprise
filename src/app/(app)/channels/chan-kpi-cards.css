@@ -18,6 +18,12 @@
 :root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-kk > .chan-dash-q { flex: none; margin: 0; }
 :root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-ks { overflow-wrap: break-word; text-wrap: pretty; }
 
+/* 手机（T-1105 U272）：六个大数字排成可左右滑的一行，每张 44% 宽、第三张露出一条边提示还有；容器可聚焦，方向键能滑 */
+@media (max-width: 767px) {
+  :root:root:root:root .chan-dash > .chan-dash-kpi { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; }
+  :root:root:root:root .chan-dash > .chan-dash-kpi > .chan-dash-k:nth-child(n) { flex: 0 0 44%; scroll-snap-align: start; padding-inline: var(--s3); }
+}
+
 /* 漏斗数字点开的名单（T-1096）：一项两行，项目名 + 到达时间 / 客户 · 阶段 */
 .chan-fun-list { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; }
 .chan-fun-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 8px 0; }

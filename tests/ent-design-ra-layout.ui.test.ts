@@ -254,3 +254,17 @@ it("「去审核 ›」只在 能管 + 有待审核 时出：能管无待审核�
   expect(await 有({ 能管: true, 无待审: true })).toBe(0);
   expect(await 有({ 能管: false })).toBe(0);
 });
+
+it("任务看板：悬停逾期卡，左侧红条仍是红的（U318）", async () => {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 700 } });
+  try {
+    await page.setContent(`<div class="data-shell-body" style="padding:24px"><article class="btodo-k btodo-k-late">逾期卡</article><article class="btodo-k">普通卡</article></div>`);
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") });
+    await page.addStyleTag({ content: "*{transition:none!important}" });
+    const 卡 = page.locator(".btodo-k-late"), 左色 = () => 卡.evaluate((e) => getComputedStyle(e).borderLeftColor);
+    const 前 = await 左色();
+    await 卡.hover();
+    expect(await 左色()).toBe(前);
+  } finally { await page.close(); }
+});
