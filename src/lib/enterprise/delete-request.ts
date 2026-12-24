@@ -96,7 +96,7 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
   const 成的: { id: string; targetId: string; 名: string; 类别行: string }[] = [], 没成的: { targetId: string; 名: string; 原因: string }[] = [];
   const 挡 = 连着出错();
   for (const id of 要) {
-    if (挡.该停()) { 没成的.push({ targetId: id, 名: "", 原因: 申请话.停了 }); continue; }
+    if (挡.该停()) { 没成的.push({ targetId: id, 名: await 对象名(kind, id), 原因: 申请话.停了 }); continue; }
     const 记: { 名: string } = { 名: "" }; // 出错时也说得出是哪一个
     const r = await 查完再写((tx) => 提交一条(tx, me, org, kind, id, 核.值, batchId, b.customer, 现在, 记)).then((x) => { 挡.清(); return x; }).catch((e) => {
       // 部分唯一索引撞上 = 别处刚交了一条
@@ -118,6 +118,17 @@ export async function 提交删除申请(me: 人, org: 组织 | null, kind: 删�
     kind: "删除申请", title: `${me.name ?? ""} 申请删除 ${成的.length} ${kind === "customer" ? "位客户" : "个项目"}`, body: `${名单}。原因：${核.值}`, link: 删除申请页, key: `delete-request:${batchId}`,
   });
   return { ok: true, batchId, 成的: 成的.map(({ id, targetId, 名 }) => ({ id, targetId, 名 })), 没成的 };
+}
+
+/** 连着出错停下后没轮到的那些：名字照样带上，让人知道是哪几位没处理；读不出来就空着 */
+async function 对象名(kind: 删除种类, id: string): Promise<string> {
+  if (kind === "project") return (await prisma.project.findUnique({ where: { id }, select: { name: true } }).catch(() => null))?.name ?? "";
+  const c = await prisma.customer.findUnique({ where: { id }, select: { ...显名列, pool: { select: { customerId: true } } } }).catch(() => null);
+  return c ? 公海名打码(客户显名(c), !!c.pool) : "";
+}
+async function 申请对象名(id: string): Promise<string> {
+  const r = await prisma.entDeleteRequest.findUnique({ where: { id }, select: { targetName: true } }).catch(() => null);
+  return r ? 公海名打码(r.targetName, true) : "";
 }
 
 async function 提交一条(tx: 库, me: 人, org: 组织, kind: 删除种类, id: string, 原因: string, batchId: string, 客户叫法: string, 现在: Date, 记: { 名: string }): Promise<{ id: string; 名: string; 类别行: string } | { 原因: string; 名: string }> {
@@ -261,7 +272,7 @@ export async function 同意删除申请(me: 人, org: 组织 | null, ids: reado
   const 成的: EntDeleteRequest[] = [], 没成的: { id: string; 名: string; 原因: string }[] = [], 作废的: 作废行[] = [];
   const 挡 = 连着出错();
   for (const id of 要) {
-    if (挡.该停()) { 没成的.push({ id, 名: "", 原因: 申请话.停了 }); continue; }
+    if (挡.该停()) { 没成的.push({ id, 名: await 申请对象名(id), 原因: 申请话.停了 }); continue; }
     const r = await 同意一条(me, id, b.customer, 状态开, 现在);
     if (!r.ok && r.错) 挡.记(r.错, "同意删除申请");
     else 挡.清();
@@ -332,7 +343,7 @@ export async function 拒绝删除申请(me: 人, org: 组织 | null, ids: reado
   const 成的: EntDeleteRequest[] = [], 没成的: { id: string; 名: string; 原因: string }[] = [];
   const 挡 = 连着出错();
   for (const id of 要) {
-    if (挡.该停()) { 没成的.push({ id, 名: "", 原因: 申请话.停了 }); continue; }
+    if (挡.该停()) { 没成的.push({ id, 名: await 申请对象名(id), 原因: 申请话.停了 }); continue; }
     let 名 = "";
     try {
       // 和同意一样：组织在事务里现读，点下去到写之间处理人被撤了管理员的不落库
@@ -383,7 +394,7 @@ export async function 待处理的删除申请(me: 谁, org: 组织 | null, 现�
   const 因 = await 失效原因们(prisma, org, 行们);
   const 人名 = new Map((await 看全部(() => 分段查([...new Set(行们.map((r) => r.byUserId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })))).map((u) => [u.id, u.name]));
   const 列 = await 处理页列们(me, org, 行们);
-  return 行们.map((r) => ({ ...给看的(r), ...列.get(r.id)!, 申请人: 人名.get(r.byUserId) ?? "", 已失效: 因.get(r.id) ?? null }));
+  return 行们.map((r) => ({ ...给看的(r), ...列.get(r.id)!, 申请人: 人名.get(r.byUserId) ?? "", 自己提的: r.byUserId === me.id, 已失效: 因.get(r.id) ?? null }));
 }
 
 const 给看的 = (r: EntDeleteRequest) => ({ id: r.id, batchId: r.batchId, kind: r.kind as 删除种类, targetId: r.targetId, customerId: r.customerId, 名: 公海名打码(r.targetName, true), 原因: r.reason, 状态: r.status, 说明: r.note, 提交时间: r.createdAt, 处理时间: r.decidedAt });

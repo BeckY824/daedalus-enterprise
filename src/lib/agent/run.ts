@@ -729,7 +729,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
         if (换协议也没用) throw e;
         用原生 = false;
         messages[0] = { role: "system", content: 系统提示(false) };
-        console.warn(`[agent] 原生 function calling 不可用，退回 JSON 协议：${e instanceof Error ? e.message.slice(0, 160) : e}`);
+        console.warn(`[agent] 原生 function calling 不可用，退回 JSON 协议`, (e as { status?: number } | null)?.status ?? "", (e as Error | null)?.name ?? "未知错误");
       }
     }
 
@@ -929,7 +929,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
         if (r.toolCalls.length) 调用们 = r.toolCalls;
         说明 = 留草稿(r.text, history?.at(-1)?.断);
       } catch (e) {
-        console.warn(`[agent] 回炉那一步失败，退回标记里认出来的：${e instanceof Error ? e.message.slice(0, 120) : e}`);
+        console.warn(`[agent] 回炉那一步失败，退回标记里认出来的`, (e as { status?: number } | null)?.status ?? "", (e as Error | null)?.name ?? "未知错误");
       }
     }
     for (const c of 调用们) if (!TOOL_MAP.get(c.function.name)) 认拒写(c.function.name);

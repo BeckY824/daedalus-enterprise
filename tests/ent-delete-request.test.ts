@@ -460,6 +460,8 @@ describe("审后修：自己提的不能处理、批量中途库出错", () => {
     expect([(await 行(mine)).status, await 客删了(a.id)]).toEqual(["待处理", false]);
     expect(await 以(升, async () => 对象的删除申请(升, await 权限组织(), "customer", a.id))).toMatchObject({ 能撤回: true, 能处理: false });
     expect(await 以(升, async () => 对象的删除申请(升, await 权限组织(), "customer", b.id))).toMatchObject({ 能处理: true });
+    const 页 = (await 以(升, async () => 待处理的删除申请(升, await 权限组织(), T0)))!;
+    expect(Object.fromEntries(页.map((x) => [x.id, x.自己提的]))).toEqual({ [mine]: true, [theirs]: false });
     expect(await 以(升, () => 同意删除([mine, theirs]))).toMatchObject({ ok: true, 成的: [{ id: theirs }], 没成的: [不许] });
     expect(await 以(升, () => 撤回我的删除申请(mine))).toEqual({ ok: true });
     expect(await 以(升, () => deleteCustomers([a.id], 原因))).toMatchObject({ ok: true, deleted: 1 });
@@ -487,6 +489,21 @@ describe("审后修：自己提的不能处理、批量中途库出错", () => {
     expect(await raw.entDeleteRequest.count()).toBe(2);
     expect(await raw.auditLog.count({ where: { action: "delete-request" } })).toBe(1);
     expect(await 通知们(管)).toHaveLength(1);
+  });
+  it("连着出错停下：没轮到的每条带名字、写「还没处理」（提交、同意、拒绝）", async () => {
+    const 们 = [];
+    for (let i = 0; i < 5; i++) 们.push(await 客户(乙));
+    const 尾 = (号: string[]) => [3, 4].map((i) => ({ id: 号[i], 名: 们[i].name, 原因: expect.stringContaining("还没处理") }));
+    await 拦库("EntDeleteRequest", "kind", "customer", "INSERT");
+    const r = await 以(乙, () => 申请删除("customer", 们.map((c) => c.id), 原因));
+    for (const i of [3, 4]) expect(r.ok ? "" : r.error).toContain(`「${们[i].name}」连着出错，这一条还没处理`);
+    await raw.$executeRawUnsafe("DROP TRIGGER zz_probe");
+    const ids = await 交(乙, "customer", ...们.map((c) => c.id));
+    await 拦库("EntDeleteRequest", "status", "已拒绝", "UPDATE");
+    expect(await 以(管, () => 拒绝删除(ids, "先留着"))).toMatchObject({ ok: true, 成的: [], 没成的: [{}, {}, {}, ...尾(ids)] });
+    await raw.$executeRawUnsafe("DROP TRIGGER zz_probe");
+    await 拦库("EntDeleteRequest", "status", "已同意", "UPDATE");
+    expect(await 以(管, () => 同意删除(ids))).toMatchObject({ ok: true, 成的: [], 没成的: [{}, {}, {}, ...尾(ids)] });
   });
   it("拒绝也在写之前重读组织：点下去到写之间处理人被撤了管理员，不落库", async () => {
     const c = await 客户(乙); const [id] = await 交(乙, "customer", c.id);

@@ -315,6 +315,15 @@ describe("真判官：上游拒这句原文", () => {
     expect(记.join("\n")).not.toContain("编造原文");
     盯.mockRestore();
   });
+  it("抛出的错只带状态码和错误类型，不带上游正文", async () => {
+    配AI();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    打桩(async () => new Response(JSON.stringify({ error: { message: "编造原文丙", type: "invalid_request_error" } }), { status: 400 }));
+    const e = (await chatMessagesJSON([{ role: "user", content: "x" }], { 不重发: true }).catch((x: unknown) => x)) as Error & { status?: number };
+    expect(e.message).toBe("接口返回 400（invalid_request_error）");
+    expect(e.status).toBe(400);
+    vi.mocked(console.warn).mockRestore();
+  });
   it("型号填错、只有一段待归：也不算次数", async () => {
     配AI();
     打桩(回码(400, "Model Not Exist"));
