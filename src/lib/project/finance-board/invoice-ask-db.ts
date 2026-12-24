@@ -21,7 +21,7 @@ import { 应收of, 算一份, 分, type 币额, type 到账 } from "./money";
 import { 开票意向们, type 开票意向, type 开票申请状态 } from "./states";
 
 export const 不能改意向话 = "只有项目负责人和财务能改要不要开票";
-export const 只负责人话 = "开票申请由项目负责人提、撤回";
+export const 只负责人话 = "只有项目负责人能提、撤回开票申请";
 export const 只财务话 = "只有财务能退回开票申请";
 export const 只要票话 = "这一单还没标「要票」，先改开票状态再申请";
 export const 已有在途话 = "这一单已经有一张在途的开票申请，要改先撤回";
@@ -215,7 +215,7 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
     const [f, 项, 合同们, 单们, 资料, 票, 收] = await Promise.all([
       prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true } }),
       prisma.project.findUnique({ where: { id: p.id }, select: { currency: true, ...合同格列 } }),
-      prisma.entProjectContract.findMany({ where: { projectId: p.id, voidedAt: null }, select: { amount: true, currency: true } }),
+      prisma.entProjectContract.findMany({ where: { projectId: p.id, status: "生效" }, select: { amount: true, currency: true } }),
       prisma.entInvoiceRequest.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
       prisma.entCustomerBilling.findMany({ where: { customerId: p.customerId }, orderBy: [{ lastUsedAt: "desc" }] }),
       prisma.entProjectInvoice.findMany({ where: { projectId: p.id, voidedAt: null }, select: { id: true, amount: true, currency: true } }),

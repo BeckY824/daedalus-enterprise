@@ -114,6 +114,16 @@ describe("开票申请", () => {
   });
 });
 
+describe("合同按状态认", () => {
+  it("状态是作废的合同行不算数（哪怕没记作废时间），和付款阶段同一套", async () => {
+    await 开(true); await 意向("要票");
+    await 提好();
+    await 看全部(() => prisma.entProjectContract.create({ data: { projectId: 项目id, amount: 100, currency: "CNY", status: "作废", createdById: 财务.id } }));
+    const 卡 = await 以(销售, () => 读开票卡(销售, 项目id));
+    expect(卡!.没合同).toBe(true);
+  });
+});
+
 describe("财务处理", () => {
   it("录发票时对上申请：变已开、抄票种税点、通知申请人；对过的不能再对；作废后回到待开", async () => {
     await 开(true); await 意向("要票");

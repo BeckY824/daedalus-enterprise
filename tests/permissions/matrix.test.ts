@@ -83,9 +83,10 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
-import { 入参表, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具, 交接夹具, 离职交接夹具, 公海夹具 } from "./matrix-args";
+import { 入参表, 财务夹具, 夹具, 验证夹具, 字典夹具, 放回夹具, 关联客户夹具, 交接夹具, 离职交接夹具, 公海夹具 } from "./matrix-args";
 
 vi.stubGlobal("fetch", async (u: unknown) => {
   throw new Error(`测试里不许连网：fetch ${String(u).slice(0, 80)}`);
@@ -262,6 +263,8 @@ async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[numbe
   await 恢复基线();
   const 要夹具 = t.键 in 入参表;
   if (要夹具) await 种夹具();
+  // 财务入口另种一份待审变更、一张待开申请（只给它们：别的入口见了财务记录会被拦）。项目删掉时一起级联删
+  if (要夹具 && t.键.includes("/finance/")) await 种财务夹具();
   // undoDetachContact：先按 detachContact 真写入的形状造一条未归属行（拆出人 = 销售 p_sales），调用才走到「客户事项挡」；清夹具时按 id 删
   if (t.键.endsWith("#undoDetachContact")) {
     await raw.contact.deleteMany({ where: { id: 夹具.联系人 } });
@@ -273,6 +276,7 @@ async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[numbe
     for (const [k, v] of Object.entries(组.设置)) await 存设置(k, v);
     invalidateSettingsCache();
     忘掉企业版范围();
+    await 重读能力(); // 能力开关另有 3 秒缓存，不重读这一组的开关不生效
   }
   临时.票 = 票们.get(谁);
   let 计时: ReturnType<typeof setTimeout> | undefined;
@@ -286,13 +290,20 @@ async function 调一次(t: 被测, 谁: 身份 | (typeof 扩展身份们)[numbe
     clearTimeout(计时);
     临时.票 = undefined;
     if (要夹具) await 清夹具();
-    if (有设置) await 基线设置();
+    if (有设置) {
+      await 基线设置();
+      await 重读能力();
+    }
   }
 }
 /** 实际结果符不符合表里这一格 */
 const 符合 = (期: 格 | undefined, 实: 实际) => (期 === "允许" ? 实 === "放行" || 实 === "400" : 期 === 实);
 
 // ---------- 库 ----------
+const 重读能力 = async () => {
+  清能力缓存();
+  await 载入能力开关();
+};
 const 存设置 = (key: string, v: unknown) => raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } });
 /** 每一次调用前都把人、组织、设置拉回原样：前一个身份真放行了改了什么，也影响不到后一个 */
 async function 恢复基线() {
@@ -354,6 +365,10 @@ async function 种夹具() {
     if (v.待) await raw.entLeadVerify.create({ data: { projectId: v.id, pending: v.待, verdict: "初验无效", verifiedById: "p_sales" } });
   }
   for (const d of 字典夹具) await raw.entDictItem.create({ data: { kind: d.kind, name: d.name } });
+}
+async function 种财务夹具() {
+  await raw.entContractChange.create({ data: { id: 财务夹具.变更, projectId: 夹具.项目, kind: "补充协议", newAmount: 1, newCurrency: "CNY", reason: "测试", byUserId: "p_sales" } });
+  await raw.entInvoiceRequest.create({ data: { id: 财务夹具.申请, projectId: 夹具.项目, title: "测试抬头", invoiceKind: "普票", amount: 1, currency: "CNY", byUserId: "p_sales" } });
 }
 async function 清夹具() {
   await raw.unassignedContact.deleteMany({ where: { id: { in: [夹具.联系人, 放回夹具.联系人] } } });
