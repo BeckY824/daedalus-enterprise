@@ -66,7 +66,8 @@ import AddressInput, { 空地址 } from "@/components/AddressInput";
 import { 详细地址上限, 详细地址提示 } from "@/lib/project/profile-rules";
 import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 没业务角色不能新建话 } from "@/lib/enterprise/permissions";
-import { 刷新前事件, 动作出错话 } from "@/lib/stale-deploy";
+import { 动作出错话 } from "@/lib/stale-deploy";
+import { useWizardDraftRef } from "./useWizardDraftRef";
 import { 格里该聚焦的, hasVisibleText } from "@/lib/form-validation";
 import { 找字段, type 字段对照 } from "@/lib/form-reject";
 import { 滚法 } from "@/lib/reduced-motion";
@@ -543,14 +544,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   };
 
   // 最新的稿（查号等了服务端回来后要按它拼，不能用发起时的旧稿）
-  const dRef = useRef(d);
-  useEffect(() => { dRef.current = d; });
-  // 刷新前 / 旧页面提交时再落一次（同 FormDraft）：带回来没再改的稿也算这一页存过的（T-1024）
-  useEffect(() => {
-    const 落 = () => { if (读草稿(全名)) 存草稿(全名, { 稿: dRef.current }); };
-    window.addEventListener(刷新前事件, 落);
-    return () => window.removeEventListener(刷新前事件, 落);
-  }, [全名]);
+  const dRef = useWizardDraftRef(d, 全名);
 
   const 改 = <K extends keyof 稿>(k: K, v: Partial<稿[K]> | 稿[K]) => {
     setD((o) => {
