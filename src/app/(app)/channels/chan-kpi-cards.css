@@ -17,3 +17,10 @@
 :root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-kk-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-kk > .chan-dash-q { flex: none; margin: 0; }
 :root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-ks { overflow-wrap: break-word; text-wrap: pretty; }
+
+/* 漏斗数字点开的名单（T-1096）：一项两行，项目名 + 到达时间 / 客户 · 阶段 */
+.chan-fun-list { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; }
+.chan-fun-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; padding: 8px 0; }
+.chan-fun-list li + li { border-top: 1px solid var(--line-soft); }
+.chan-fun-list-time, .chan-fun-list-sub { color: var(--text-muted); font-size: var(--fs-note); }
+.chan-fun-list-sub { grid-column: 1 / -1; }

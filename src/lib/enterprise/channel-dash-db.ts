@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { 统计起算条件 } from "./stats-start";
 import { 项目算哪个渠道 } from "./channel-stats";
 import { 渠道项目条件, 取渠道底, type 渠道底 } from "./channel-stats-db";
-import { 算看板底数, 算公海底数, type 看板底数, type 看板区间, type 看板入池, type 公海底数, type 入池方式 } from "./channel-dash";
+import { 算看板底数, 算公海底数, type 看板底数, type 看板区间, type 看板入池, type 公海底数, type 入池方式, type 看板项目 } from "./channel-dash";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
 import { 离职理由们, 系统操作人, 拆退回原因 } from "./unified-pool";
@@ -23,32 +23,31 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 export async function 读看板底数(渠道ids: string[], 今: Date = new Date(), 区间?: 看板区间 | null, 看的人?: { id: string }, 底?: Promise<渠道底>): Promise<看板底数> {
   if (渠道ids.length === 0) return 算看板底数([], [], [], 今, 区间);
   // 底：渠道页和列表统计共用的那一份（channel-stats-db.ts 取渠道底，11-18 提速），给了就不再读库；渠道要是同一批
-  const { 行: 全行, 落点, 投入们, 待认领们, 判开, 判们 } = await (底 ?? 取渠道底(渠道ids, 看的人));
+  const d = await (底 ?? 取渠道底(渠道ids, 看的人));
+  // 市场判定（E-951）：判开 / 判们 由 取渠道底 一趟读好，和渠道列表是同一份（开关关着 = 空表、界面不变）
+  return 算看板底数(渠道ids, 看板项目们(d), d.投入们, 今, 区间, d.判开);
+}
+
+/** 看板数的那批项目（带 id）：底数和点开的名单（channel-funnel-list.ts）共用，两边数的是同一批 */
+export function 看板项目们({ 行: 全行, 落点, 待认领们, 判开, 判们 }: 渠道底): (看板项目 & { id: string })[] {
   // 待认领（E-564）不进看板的数，同列表统计
   const 行 = 全行.filter((p) => !待认领们.has(p.id));
   const 开 = 结算开着();
-  // 市场判定（E-951）：判开 / 判们 由 取渠道底 一趟读好，和渠道列表是同一份（开关关着 = 空表、界面不变）
-  return 算看板底数(
-    渠道ids,
-    行.map((p) => ({
-      channelId: 项目算哪个渠道(p.channelId, p.customer.channelId),
-      phase: p.phase, result: p.result, amount: 合计金额(p, 开).数, currency: 合计金额(p, 开).币种, ...(待核算数(p, 开) ? { amountPending: true } : {}), createdAt: p.createdAt,
-      // T-1034：合同合计里别的币种各进各的成交额，和渠道列表的累计成交同一份
-      ...((别) => (别.length ? { 别币: 别 } : {}))(计入别币(p, 开)),
-      ...(是补建(p) ? { 补建: true } : {}),
-      判定: p.entLeadVerify?.verdict ?? null,
-      ...(判开 ? { 市场判: 判们.get(p.id) ?? null } : {}),
-      // 节点日志 取渠道底 已按时间排好：起步取头一条建项目的（同列表）
-      起步: p.logs.find((l) => l.fromPhase === null)?.toPhase ?? "线索",
-      节点们: p.logs.map((l) => ({ toPhase: l.toPhase, at: l.at })),
-      signDate: p.signDate ?? null,
-      ...(落点 ? { 名单: 落点.列表里.has(p.id) ? ("列表" as const) : 落点.公海里.has(p.id) ? ("公海" as const) : null } : {}),
-    })),
-    投入们,
-    今,
-    区间,
-    判开,
-  );
+  return 行.map((p) => ({
+    id: p.id,
+    channelId: 项目算哪个渠道(p.channelId, p.customer.channelId),
+    phase: p.phase, result: p.result, amount: 合计金额(p, 开).数, currency: 合计金额(p, 开).币种, ...(待核算数(p, 开) ? { amountPending: true } : {}), createdAt: p.createdAt,
+    // T-1034：合同合计里别的币种各进各的成交额，和渠道列表的累计成交同一份
+    ...((别) => (别.length ? { 别币: 别 } : {}))(计入别币(p, 开)),
+    ...(是补建(p) ? { 补建: true } : {}),
+    判定: p.entLeadVerify?.verdict ?? null,
+    ...(判开 ? { 市场判: 判们.get(p.id) ?? null } : {}),
+    // 节点日志 取渠道底 已按时间排好：起步取头一条建项目的（同列表）
+    起步: p.logs.find((l) => l.fromPhase === null)?.toPhase ?? "线索",
+    节点们: p.logs.map((l) => ({ toPhase: l.toPhase, at: l.at })),
+    signDate: p.signDate ?? null,
+    ...(落点 ? { 名单: 落点.列表里.has(p.id) ? ("列表" as const) : 落点.公海里.has(p.id) ? ("公海" as const) : null } : {}),
+  }));
 }
 
 /**

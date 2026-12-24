@@ -18,7 +18,7 @@ import DataList, { type 列 } from "@/components/DataList";
 import { 合计文字 } from "@/lib/currency";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { dayjs, fmtDate, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
-import { saveChannel, toggleChannel, deleteChannel } from "./actions";
+import { saveChannel, toggleChannel, deleteChannel, listChannelFunnel } from "./actions";
 import { useBusiness } from "@/lib/business-client";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
@@ -793,7 +793,7 @@ export default function ChannelsView({
   const 待认领合计 = rows.reduce((n, r) => n + (统计(r).待认领 ?? 0), 0);
   /* 看板 + 下面一行写明列表按哪一段算（2D）：看板可能很高，滚到列表时看不到看板上的档，这一行贴着表格说 */
   const 看板块 = 看板底数 && rows.length > 0 ? (
-      <ChannelDash 渠道们={rows.filter((r) => !r.历史专用)} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} />
+      <ChannelDash 渠道们={rows.filter((r) => !r.历史专用)} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} 取名单={listChannelFunnel} />
   ) : undefined;
   /* 设计语言 C-A2 · C3：统计说明在表格那一块最上面「渠道（N）· 统计：本月 · …」，时段换了跟着写；按哪种时间算那句长话进「?」悬停（触屏点开） */
   const 列表头 = 看板块 ? (

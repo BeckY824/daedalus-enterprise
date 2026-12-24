@@ -17,12 +17,12 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ChannelDash from '@/app/(app)/channels/ChannelDash';
     const 空={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
-    const 实={...空,线索:10,已判定:5,有效:3,商机:4,订单:2,起线索:10,起有效:3,起转商机:4,...(window.__roster?{名单:{列表:window.__roster==='all'?10:4,公海:0,商机公海:0,订单公海:0}}:{})};
+    const 实={...空,线索:10,已判定:5,有效:3,商机:4,订单:2,起线索:10,起有效:3,起转商机:4,...(window.__roster?{名单:{列表:window.__roster==='all'?10:4,公海:0,商机公海:0,订单公海:0,...(window.__roster==='hidden'?{订单看不到:1}:{})}}:{})};
     const 渠道们=(window.__n===1?['c0']:['c0','c1','c2']).map((id)=>({id,name:'渠道'+id,attr:null,channelOwnerName:'—',投入数:1}));
     const 份=Object.fromEntries(渠道们.map((c)=>[c.id,实]));
     const 底数={本月:份,本季:份,全部:份};
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App>
-      <ChannelDash 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={()=>{}}/>
+      <ChannelDash 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={()=>{}} 取名单={async(参)=>{window.__ask=参;return Array.from({length:12},(_,i)=>({id:'p'+i,项目名:'项目'+i,客户名:i?'客户'+i:null,阶段:'商机',到达:new Date(0).toISOString(),公海:i===1}))}}/>
     </App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -94,7 +94,7 @@ it("切到本月：总线索带创建时间段；只剩一个渠道走 channelId
 });
 
 /* 1213A UI-01 / 2-一-2a：漏斗「总线索」的数字本身可点——点进名单的行数 = 这个数才摆链接；对不上（含公海 / 只能数到的）数字不摆，沿用旁边名字那条链 */
-it("名单行数 = 总线索：数字是链接，和名字同一个去处；对不上就不是链接；商机 / 订单数字永远不是链接", async () => {
+it("名单行数 = 总线索：数字是链接，和名字同一个去处；对不上就不是链接；商机 / 订单数字点开是名单弹窗", async () => {
   const 全 = await open(1366, 3, "all");
   try {
     const li = 全.page.locator(".chan-dash-fun li").nth(0);
@@ -103,7 +103,18 @@ it("名单行数 = 总线索：数字是链接，和名字同一个去处；对�
     expect(await 数链.innerText()).toBe("30");
     expect(await 数链.getAttribute("href")).toBe(await li.locator("a.chan-dash-fun-name").getAttribute("href"));
     expect(await 数链.evaluate((e) => getComputedStyle(e).cursor)).toBe("pointer");
-    for (const i of [1, 2]) expect(await 全.page.locator(".chan-dash-fun li").nth(i).locator(".chan-dash-fun-val a").count()).toBe(0);
+    // T-1096：商机 / 订单点开是名单弹窗，行数 = 漏斗上的数，带的是当前这批渠道和这一档
+    for (const [i, 层, 值] of [[1, "商机", "12"], [2, "订单", "6"]] as const) {
+      const 钮 = 全.page.locator(".chan-dash-fun li").nth(i).locator("button.chan-dash-fun-link");
+      expect(await 钮.innerText()).toBe(值);
+      expect(await 全.page.getByLabel(`${层}为什么不能点开`).count()).toBe(0);
+    }
+    await 全.page.locator(".chan-dash-fun li").nth(1).locator("button.chan-dash-fun-link").click();
+    await 全.page.getByTestId("chan-fun-list").waitFor();
+    expect(await 全.page.locator(".chan-fun-list li").count()).toBe(12);
+    expect(await 全.page.locator(".ant-modal-title").innerText()).toBe("商机名单（12）");
+    expect(await 全.page.locator(".chan-fun-list li a").first().getAttribute("href")).toBe("/projects/p0");
+    expect(await 全.page.evaluate(() => (window as unknown as { __ask: unknown }).__ask)).toEqual({ channelIds: ["c0", "c1", "c2"], 层: "商机", 期: "全部" });
     expect(全.errors).toEqual([]);
   } finally { await 全.page.close(); }
   const 缺 = await open(1366, 3, "part");
@@ -111,6 +122,15 @@ it("名单行数 = 总线索：数字是链接，和名字同一个去处；对�
     expect(await 缺.page.locator(".chan-dash-fun li").nth(0).locator(".chan-dash-fun-val a").count()).toBe(0);
     expect(await 缺.page.locator(".chan-dash-fun li").nth(0).locator("a.chan-dash-fun-name").count()).toBe(1);
   } finally { await 缺.page.close(); }
+  // 有列不出的（项目列表、公海页都没有）：那一层不能点，也不说有几个
+  const 藏 = await open(1366, 3, "hidden");
+  try {
+    expect(await 藏.page.locator(".chan-dash-fun li").nth(1).locator("button.chan-dash-fun-link").count()).toBe(1);
+    expect(await 藏.page.locator(".chan-dash-fun li").nth(2).locator("button, a").count()).toBe(0);
+    await 藏.page.getByLabel("订单为什么不能点开").hover();
+    await 藏.page.getByRole("tooltip").waitFor();
+    expect(await 藏.page.getByRole("tooltip").innerText()).not.toMatch(/\d/);
+  } finally { await 藏.page.close(); }
   const 无 = await open(1366, 3);
   try { expect(await 无.page.locator(".chan-dash-fun li").nth(0).locator(".chan-dash-fun-val a").count()).toBe(0); } finally { await 无.page.close(); }
 });
