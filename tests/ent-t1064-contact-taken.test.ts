@@ -34,8 +34,8 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 
 const 档 = () => raw.customerExtra.findUniqueOrThrow({ where: { customerId: 自己 }, select: { wechat: true, email: true, whatsapp: true } });
-const 编辑 = (extra: Record<string, string>) => saveCustomer({
-  id: 自己, name: "测试客户甲", phone: "", school: null, grade: null, major: null,
+const 编辑 = async (extra: Record<string, string>) => saveCustomer({
+  id: 自己, updatedAt: (await raw.customer.findUniqueOrThrow({ where: { id: 自己 } })).updatedAt.toISOString(), name: "测试客户甲", phone: "", school: null, grade: null, major: null,
   followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
   salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra,
 } as Parameters<typeof saveCustomer>[0]);
