@@ -1,7 +1,7 @@
 "use client";
 
 import { 空显 } from "@/lib/empty-value";
-import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, useTransition, type CSSProperties, type Ref } from "react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -152,7 +152,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   /** 存完还没推、框先没了（别人推走、自己关了框）：在 = 点的时候停在哪；整句 = 直接说这句 */
   on没推?: (在: string, 整句?: string) => void;
   /** 外层点框外要收时先问一声（T-1076）：回 true = 有没存的字，别收（框里写一句怎么存）。Esc、「取消」不问 */
-  拦关?: { current: (() => boolean) | null };
+  拦关?: Ref<(() => boolean) | null>;
 }) {
   const router = useRouter();
   const [草稿, set草稿] = useState<草稿们>(() => 读草稿() ?? {});
@@ -230,14 +230,10 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   const 有格子 = 态.待存.length + 态.没填好.length > 0;
 
   const [拦过, set拦过] = useState(false);
-  useEffect(() => {
-    if (!拦关) return;
-    拦关.current = () => {
-      const 没存 = 缺.some((k) => !已存.includes(k) && k in 草稿 && !草稿是空的(k as 必填项, 草稿[k]));
-      set拦过(没存);
-      return 没存;
-    };
-    return () => { 拦关.current = null; };
+  useImperativeHandle(拦关, () => () => {
+    const 没存 = 缺.some((k) => !已存.includes(k) && k in 草稿 && !草稿是空的(k as 必填项, 草稿[k]));
+    set拦过(没存);
+    return 没存;
   });
   const 改 = (k: 必填项, v: 草稿值) => {
     set拦过(false);
