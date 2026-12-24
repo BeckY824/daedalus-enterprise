@@ -27,6 +27,8 @@ import { 凭证不收说明 } from "@/lib/project/proof-card";
 import { useInvoiceQueue, 取下一张发票, 清发票队 } from "./invoice-handoff";
 import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "./proof-actions";
 import { 不算提交 } from "@/lib/stale-submit";
+import { useHeldFiles } from "@/components/FormDraft";
+import { 登记附件 } from "@/lib/form-draft";
 
 export { 发票卡落点 };
 
@@ -189,6 +191,9 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
   const 关新 = () => { if (带入) set没录话(`「${带入.name}」这张发票没录，文件也没存`); 选的文件.current = null; set带入(null); set新(null); };
   // 「上传附件」里选了「发票」的文件排在这里：卡空着（没开新增 / 改）就取下一张，打开新增表单、送去识别（T-0498）
   const 待录数 = useInvoiceQueue(数据.projectId);
+  // 旧页面提交时提「附件要重新选」：新增里选着的发票文件（ref，撞上那刻现取）、排队待录和没传上的
+  useEffect(() => 登记附件(() => (选的文件.current ? 1 : 0)), []);
+  useHeldFiles(待录数 + 待传们.length);
   useEffect(() => {
     if (!待录数 || 新 || 改中 || !数据.能写) return;
     // 下一拍再取（不在 effect 本体里 setState）；卸载 / 状态又变了就作废

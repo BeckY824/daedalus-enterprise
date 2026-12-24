@@ -8,6 +8,7 @@ import { 出错原话 } from "@/lib/stale-deploy";
 import type { 批次行, 核对预览, 确认结果, 预览格 } from "@/lib/project/recon-page";
 import type { 写结果, 撤结果 } from "@/lib/project/recon-batch";
 import { 写核对表一段, 撤核对表一段 } from "./recon-actions";
+import { useHeldFiles } from "@/components/FormDraft";
 
 /**
  * 开票页「导入核对表」（T-0611）：选表 → 看这次改哪些 → 财务点确认才写 → 能整批撤回。
@@ -92,6 +93,7 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
   const router = useRouter();
   const [开, set开] = useState(false);
   const [步, set步] = useState<步骤>({ 在: "选表" });
+  useHeldFiles(步.在 === "预览" ? 1 : 0);
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
   const [撤谁, set撤谁] = useState<string | null>(null);

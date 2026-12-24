@@ -120,7 +120,8 @@ export default function UpdateBanner({ 载入时 }: { 载入时: string | null }
       set收起(false);
       const 哪 = (ev as CustomEvent<旧版本详情 | null> | undefined)?.detail?.哪种;
       if (哪 === "提交" || 哪 === "不准") {
-        set撞上({ 哪, ...带不回的(未提交数()) });
+        // 提交优先：紧跟着的读请求不能把「再提交」盖成「先看一眼」
+        set撞上((原) => ({ 哪: 原?.哪 === "提交" ? "提交" : 哪, ...带不回的(未提交数()) }));
         set复制了("");
       }
     };

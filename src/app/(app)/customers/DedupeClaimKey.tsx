@@ -179,6 +179,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
   const 稿 = useFormDraft({
     键: `查重领取:${客户id ?? 号哈希(`${类型}:${值}`)}`,
     值: { content: f.content },
+    附件数: 附件们.length,
     带回: (v) => setF((o) => ({ ...o, ...(v.content !== undefined ? { content: v.content } : {}) })),
     算填过: (改过) => !!改过.content?.trim(),
   });

@@ -42,6 +42,11 @@ export function DraftHint({ 附件 = 0, on清空, 紧凑 = false }: { 附件?: n
   );
 }
 
+/** 手上拿着几个还没交上去的文件（刷新就没）：旧页面提交时要说「附件要重新选」（lib/stale-submit.ts）。挑附件、存文件的地方各调一次 */
+export function useHeldFiles(n: number): void {
+  useEffect(() => (n > 0 ? 登记附件(() => n) : undefined), [n]);
+}
+
 /** 输入框右上的轻标「已暂存草稿」（T-0277）：草稿正存在这台电脑上时摆，提交成功 / 清空 / 放弃后消失。样式 .draft-tag 在 02-base-auth.css */
 export function DraftTag() {
   return <span className="draft-tag" role="status">已暂存草稿</span>;
@@ -79,9 +84,6 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
     手.current = { 带回, 算填过 };
     现值.current = 值;
   });
-
-  // 只挂了附件没写字的没有草稿，也要算进「刷新后要重新选」
-  useEffect(() => (开 ? 登记附件(() => 附件数) : undefined), [开, 附件数]);
 
   // 打开那一刻：记起始值，有草稿就带回
   useEffect(() => {

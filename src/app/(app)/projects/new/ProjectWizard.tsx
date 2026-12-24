@@ -32,7 +32,8 @@ import { 有效线索节点, 建档不能过线索验证 } from "@/lib/project/s
 import { 下一步文字上限 } from "@/lib/project/project-fields";
 import { checkDuplicate, 推荐人候选, type DuplicateHit } from "../../customers/actions";
 import { 渠道触点们, 客户介绍触点, 新建来源还差 } from "@/lib/enterprise/touchpoint";
-import { 向导查号码, 向导查客户名, type 查号码结果 } from "../../customers/number-actions"; import { 不算提交 } from "@/lib/stale-submit";
+import { 向导查号码, 向导查客户名, type 查号码结果 } from "../../customers/number-actions";
+import { 不算提交 } from "@/lib/stale-submit";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
@@ -527,8 +528,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   };
   const [显错, set显错] = useState(false);
   /**
-   * 首条沟通的截图 / 附件（11-18，选填）：和记沟通框同一个挑选块，先挑好；建档交 要传附件，建好凭回来的票逐个传，挂在这条首条沟通上
-   * （lib/enterprise/first-follow-ticket.ts：建好就分走了也传得上）。文件进不了本机草稿，关掉弹窗就没了（同记沟通框）
+   * 首条沟通的截图 / 附件（11-18，选填）：和记沟通框同一个挑选块，先挑好；建档交 要传附件，建好凭回来的票逐个传，挂在这条首条沟通上（lib/enterprise/first-follow-ticket.ts：建好就分走了也传得上）。文件进不了本机草稿，关掉弹窗就没了（同记沟通框）
    */
   const [附件们, set附件们] = useState<File[]>([]);
   const [已存, set已存] = useState(!!旧);
@@ -544,7 +544,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   };
 
   // 最新的稿（查号等了服务端回来后要按它拼，不能用发起时的旧稿）
-  const dRef = useWizardDraftRef(d, 全名);
+  const { dRef, 带回附件 } = useWizardDraftRef(d, 全名, 附件们.length);
 
   const 改 = <K extends keyof 稿>(k: K, v: Partial<稿[K]> | 稿[K]) => {
     setD((o) => {
@@ -1067,7 +1067,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       )}
       {接着填 && (
         // 全站同一句（lib/form-draft.ts 带回话）：已带回 + 清空
-        <Alert type="info" showIcon className="cr-alert" title={带回话(0)} action={<Button size="small" onClick={重来}>清空</Button>} />
+        <Alert type="info" showIcon className="cr-alert" title={带回话(带回附件)} action={<Button size="small" onClick={重来}>清空</Button>} />
       )}
       {企业?.没角色 && <Alert type="warning" showIcon className="cr-alert" title={没业务角色不能新建话} data-testid="wizard-no-role" />}
 

@@ -22,7 +22,7 @@ import { DraftHint, DraftTag } from "@/components/FormDraft";
 import { 刷新前事件 } from "@/lib/stale-deploy";
 import { 撤未提交, 登记未提交 } from "@/lib/swap-guard";
 import { 问放弃 } from "@/lib/discard-ask";
-import { 草稿全名, 读一份, 存草稿, 清草稿, 有内容, 改过的格, 登记附件 } from "@/lib/form-draft";
+import { 草稿全名, 读一份, 存草稿, 清草稿, 有内容, 改过的格 } from "@/lib/form-draft";
 
 /** 存取挪到 lib/form-draft.ts（11-17 全站一份）；老地方照样能引 */
 export { 草稿全名, 读草稿, 存草稿, 清草稿, 有内容 } from "@/lib/form-draft";
@@ -75,7 +75,6 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
   useLayoutEffect(() => {
     外.current = { 额外, 附件数, on带回 };
   });
-  useEffect(() => (open ? 登记附件(() => 外.current.附件数?.() ?? 0) : undefined), [open]);
   const 取值 = useCallback(() => {
     const v = { ...(form?.getFieldsValue(true) as Record<string, unknown> | undefined) };
     for (const k of 不存键 ? 不存键.split("|") : []) delete v[k];

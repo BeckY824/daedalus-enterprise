@@ -6,7 +6,7 @@
  * 原来和整列对话放在同一个组件里，打一个字整屏都跟着重渲。现在它们只让这一块重渲。
  */
 import { 点快捷提问 } from "@/lib/home-suggest";
-import { useFormDraft } from "@/components/FormDraft";
+import { useFormDraft, useHeldFiles } from "@/components/FormDraft";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -42,7 +42,6 @@ import { useNarrow } from "@/lib/roster";
 import { 加引用, 引用事件 } from "./TurnMenu";
 import type { Suggestion } from "./HomeChat";
 import type { 这一屏 } from "./useHomeTurns"; import { AI用完话 } from "@/lib/disabled-why"; import { useCanImport } from "@/lib/can-import-client"; import { 真回车 } from "@/lib/enter-key";
-
 /*
   导入抽屉不进首页的包：它连着切分、核对、撤销一整套，大多数人打开首页并不粘东西。
   第一次要打开时才去拿，拿到以后一直挂着（关上再开和原来一样，不重新加载）。
@@ -208,6 +207,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   const 地址栏 = useSearchParams();
   /** 这一问要带的文件。发出去就清空——它属于那一问，不属于这个输入框 */
   const [files, setFiles] = useState<附件[]>([]);
+  useHeldFiles(files.length);
   const 能导入 = useCanImport(), 粘 = usePaste(能导入);
   const 调 = useResearchMode(runningKey);
   const { 背调模式, 邮件 } = 调;

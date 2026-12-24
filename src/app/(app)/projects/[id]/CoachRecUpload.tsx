@@ -33,7 +33,7 @@ import { 忙原因数 } from "@/lib/swap-guard";
 import { 建浏览器片存储, 按录音分组, 清死暂存, 有存不下记号, 清存不下记号, 尾丢话, type 片存储 } from "@/components/CoachRecorder/chunk-store";
 import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
 import { 别窗在录, 占录音锁 } from "@/components/CoachRecorder/rec-lock";
-
+import { useHeldFiles } from "@/components/FormDraft";
 /** 字节数没有（空、0）写「—」，不写成 1KB */
 const 读大小 = (n: number | null | undefined) => (!n ? "—" : n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)}MB` : `${Math.max(1, Math.round(n / 1024))}KB`);
 const 读时长 = (秒: number) => `${Math.floor(秒 / 60)}:${String(Math.floor(秒 % 60)).padStart(2, "0")}`;
@@ -88,6 +88,7 @@ export function CoachRecUploadModal({ projectId, 项目名, 续, 可提交 = fal
   const [文件, set文件] = useState<File | null>(null);
   const [时长, set时长] = useState<number | null>(null);
   const [阶, set阶] = useState<阶段>({ k: "选" });
+  useHeldFiles(文件 && 阶.k !== "完" ? 1 : 0);
   const [错, set错] = useState<string | null>(null);
   /** 最近几片的上行速度（字节 / 秒）：估还要多久，太慢提示连 Wi-Fi */
   const [速度, set速度] = useState<number | null>(null);

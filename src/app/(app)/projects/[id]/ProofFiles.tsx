@@ -14,6 +14,7 @@ import { 凭证accept, 凭证不收说明, 传凭证失败话, 按扩展认 } fr
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 退回原因选项, 原因其他设定 } from "@/lib/project/proof-card";
 import { 列凭证Action, 删凭证Action, 退回凭证Action } from "./proof-actions";
+import { useHeldFiles } from "@/components/FormDraft";
 
 type 挂 = { paymentId: string } | { invoiceId: string };
 type 文 = { id: string; name: string; mime: string; size: number; 删得了: boolean; 已退回?: boolean; 退回原因?: string | null };
@@ -87,6 +88,7 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
     } finally { 锁.current = false; set忙(false); }
   }
   const 能重试的 = 失败们.filter((f) => f.可重试);
+  useHeldFiles(能重试的.length);
   const 重试 = () => void 传批(能重试的.map((f) => f.file), 失败们.filter((f) => !f.可重试), 本批多张);
   const 问退回 = (f: 文) => 问后果({
     题: "退回这个凭证",

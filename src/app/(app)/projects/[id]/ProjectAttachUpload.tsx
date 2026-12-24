@@ -19,6 +19,7 @@ import { 在别处话, 查不了话, 重试前查, type 对比项, type 试过 }
 import { 排进发票录入 } from "./invoice-handoff";
 import { 列凭证Action } from "./proof-actions";
 import { 不算提交 } from "@/lib/stale-submit";
+import { useHeldFiles } from "@/components/FormDraft";
 
 export type 回款选项 = { id: string; 字: string };
 type 行 = { key: number; file: File; 类型: 附件类型 | null; 回款: string | null; 态: "待" | "传中" | "错"; 错?: string };
@@ -74,6 +75,7 @@ export function ProjectAttachUpload({ projectId, 类型们, 回款们, 完成 }:
   const 备们 = useRef(new Map<number, 备好的>());
   const 试过们 = useRef(new Map<number, 试过[]>());
   const [行们, set行们] = useState<行[]>([]);
+  useHeldFiles(行们.length);
   const [忙, set忙] = useState(false);
   const [话, set话] = useState<string | null>(null);
   if (视图中) return null;
