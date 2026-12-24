@@ -180,14 +180,14 @@ it("三态开着：回收状态列紧跟当前节点（项目数默认收起）�
   1024 允许内部横滚：滚到最右时最后一个数据列不被操作列盖住，滚到最左时第一个数据列不被勾选列盖住。
   表头都不截（scrollWidth ≤ clientWidth），「项目数」三个字放得下。三态关着列宽照旧（只有项目数 64 → 72）
 */
-it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全；1024 横滚时固定列不盖内容；表头不截", async () => {
+it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全；1024（左栏收成 64）也不横滚（T-1097）；表头不截", async () => {
   for (const [w, 三] of [[1024, true], [1280, true], [1366, true], [1024, false]] as const) {
     const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
       await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/cust-default-cols.css") });
-      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.addStyleTag({ content: `#root{margin-left:${w === 1024 ? 64 : 220}px;padding:22px 26px}` });
       if (三) await page.evaluate(() => { (window as unknown as { __三态: boolean }).__三态 = true; });
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
@@ -218,23 +218,16 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
       const 右 = await 量("右");
       expect(右.截了的头, `宽 ${w} 表头不截`).toEqual([]);
       const 放不下 = 右.头.at(-1) !== "最近跟进"; // 按列定义判断放不下时「最近跟进」和操作挪到编号后面、操作不钉右（T-0909）
-      if (w === 1024) expect(放不下).toBe(true);
+      if (w === 1024) expect(右.内宽 - 右.框宽, "1024 表格不内部横滚").toBeLessThanOrEqual(1);
       if (!放不下) expect(右.末右, `宽 ${w} 最后一列不被操作列盖住`).toBeLessThanOrEqual(右.操作左 + 0.5);
       // 11-17 PR-1：多了默认显示的「编号」；「预计签约」三态开着默认收进「列」（腾位置给编号）；
       // PR #384：「联系电话」默认显示、紧跟编号，三态开着「项目数」默认收进「列」（用户定方案 A）
-      if (三) expect(右.头, `宽 ${w}`).toEqual(["客户", "编号", ...(放不下 ? ["最近跟进"] : []), "联系电话", "当前节点", "回收状态", "客户状态", "级别", "国家", "负责人", ...(放不下 ? [] : ["最近跟进"])]);
+      if (三 && w !== 1024) expect(右.头, `宽 ${w}`).toEqual(["客户", "编号", ...(放不下 ? ["最近跟进"] : []), "联系电话", "当前节点", "回收状态", "客户状态", "级别", "国家", "负责人", ...(放不下 ? [] : ["最近跟进"])]);
       // 12-08 UI-1208e A1：各列给合理最小宽，放不下就表内横滚；1280 内部横滚不超过 300，1366 不超过 210，滚到最左时客户 / 编号 / 联系电话整列看得见
       if (三 && w === 1366) expect(右.内宽 - 右.框宽, `宽 ${w} 内部横滚不超过 210`).toBeLessThanOrEqual(210);
       if (三 && w === 1280) {
         expect(右.内宽 - 右.框宽, `宽 ${w} 内部横滚不超过 300`).toBeLessThanOrEqual(300);
         expect((await 量("左")).前三整列, `宽 ${w} 滚到最左`).toEqual(["客户:全", "编号:全", "联系电话:全"]);
-      }
-      if (w === 1024) {
-        const 左 = await 量("左");
-        expect(左.首左, `宽 ${w} 第一列不被勾选列盖住`).toBeGreaterThanOrEqual(左.勾右 - 0.5);
-        // 1024 宽表格本来就横滚，列宽 = 设的宽：三态关着照旧（项目数 64 → 72）；三态开着按 12-08 UI-1208e A1 的合理最小宽
-        // （客户 148、当前节点 108、客户状态 96、级别 76、国家 84、负责人 140、最近跟进 148），放不下就表内横滚，不再压窄列
-        expect(左.宽们, `宽 ${w} 三态${三 ? "开" : "关"}`).toEqual(三 ? [148, 128, 148, 150, 108, 136, 96, 76, 84, 140] : [200, 128, 180, 150, 112, 72, 110, 116, 76, 96, 140]);
       }
       if (!三) {
         // 大一号的表头字（换皮肤 / 系统字体更宽时）：「项目数」三个字照样放得下（三态开着它默认收着，在三态关着的这一轮、量完列宽之后量）
@@ -319,7 +312,7 @@ it("这一页没人填国家：「国家」一列照摆、每格「—」；三�
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
       await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") }); await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/cust-default-cols.css") });
       await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
-      await page.evaluate((三) => { const x = window as unknown as { __无国家: boolean; __三态: boolean }; x.__无国家 = true; x.__三态 = 三; }, 三);
+      await page.evaluate((三) => { const x = window as unknown as { __无国家: boolean; __三态: boolean }; x.__无国家 = true; x.__三态 = 三; if (innerWidth === 1024) localStorage.setItem("list-cols:customers", "[]"); /* T-1097：1024 默认收起「国家」，这里量自己勾过列的人 */ }, 三);
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor();
       const 量 = await page.evaluate(() => {
@@ -1178,7 +1171,7 @@ it("UI-08 1b：三态开着、某行没有回收状态标签 → 格里写「—
     expect(格.slice(0, 2).every((t) => t !== "" && t !== "—")).toBe(true);
   } finally { await page.close(); }
 });
-it("UI-08 1e：1440 / 1280 三态没开：项目数 / 预计签约默认不摆，负责人 / 最近跟进 / 国家在；1440 表格不内部横滚、页面不横撑；1024 照旧摆项目数", async () => {
+it("UI-08 1e：1440 / 1280 三态没开：项目数 / 预计签约默认不摆，负责人 / 最近跟进 / 国家在；1440 表格不内部横滚、页面不横撑；1024 也收（T-1097）", async () => {
   for (const w of [1440, 1280, 1024] as const) {
     const page = await 开页(w, () => { localStorage.setItem("list-cols:customers", JSON.stringify([])); localStorage.removeItem("list-cols:customers"); });
     try {
@@ -1187,7 +1180,7 @@ it("UI-08 1e：1440 / 1280 三态没开：项目数 / 预计签约默认不摆�
         return { 头: [...document.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none").map((t) => (t as HTMLElement).innerText.trim()), 框宽: 框.clientWidth, 内宽: 框.scrollWidth, 页宽: document.documentElement.scrollWidth, 视宽: window.innerWidth };
       });
       expect(量.页宽, `宽 ${w} 页面不横撑`).toBeLessThanOrEqual(量.视宽);
-      if (w === 1024) { expect(量.头, "1024").toContain("项目数"); continue; }
+      if (w === 1024) { for (const 名 of ["项目数", "预计签约", "国家", "级别", "编号"]) expect(量.头, "1024").not.toContain(名); continue; }
       for (const 名 of ["负责人", "最近跟进", "国家"]) expect(量.头, `宽 ${w}`).toContain(名);
       expect(量.头, `宽 ${w}`).not.toContain("项目数");
       expect(量.头, `宽 ${w}`).not.toContain("预计签约");
@@ -1206,13 +1199,13 @@ it("UI-08 1f：底部「条/页」下拉点开后再点一次触发框就收起�
     expect(await 开着()).toBe(0);
   } finally { await page.close(); }
 });
-it("UI-08 全宽扫描：390 / 768 / 1024 / 1199 / 1200 / 1240 / 1280 / 1366 / 1440 / 1536 页面都不横向撑出；1200–1599 项目数默认收起、其余宽照旧", async () => {
+it("UI-08 全宽扫描：390 / 768 / 1024 / 1199 / 1200 / 1240 / 1280 / 1366 / 1440 / 1536 页面都不横向撑出；768–1599 项目数默认收起、其余宽照旧", async () => {
   for (const w of [390, 768, 1024, 1199, 1200, 1240, 1280, 1366, 1440, 1536] as const) {
     const page = await 开页(w);
     try {
       const 量 = await page.evaluate(() => ({ 页宽: document.documentElement.scrollWidth, 视宽: window.innerWidth, 头: [...document.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none").map((t) => (t as HTMLElement).innerText.trim()) }));
       expect(量.页宽, `宽 ${w} 页面不横撑`).toBeLessThanOrEqual(量.视宽);
-      if (w >= 768) expect(量.头.includes("项目数"), `宽 ${w} 项目数默认${w >= 1200 ? "收起" : "显示"}`).toBe(w < 1200);
+      if (w >= 768) expect(量.头.includes("项目数"), `宽 ${w} 项目数默认收起（T-1097）`).toBe(w >= 1600);
     } finally { await page.close(); }
   }
 });
@@ -1255,7 +1248,7 @@ it("UI-08 1e 首帧：1100 / 1280 / 1440 / 1680 四宽，首帧与稳定后项�
       await page.waitForFunction(() => document.querySelectorAll("tbody tr.ant-table-row").length > 0);
       const 稳定 = await 量();
       对照.push(`${w}: 首帧 项目数=${首帧.项目数} 预计签约=${首帧.预计签约}（表格区${首帧.见 ? "可见" : "不可见"}） / 稳定 项目数=${稳定.项目数} 预计签约=${稳定.预计签约}（表格区${稳定.见 ? "可见" : "不可见"}），表宽 首帧 ${Math.round(首帧.表宽)} → 稳定 ${Math.round(稳定.表宽)}`);
-      const 中 = w >= 1200 && w <= 1599;
+      const 中 = w >= 768 && w <= 1599;
       for (const [名, 量果] of [["首帧", 首帧], ["稳定", 稳定]] as const) {
         expect(量果.见, `宽 ${w} ${名}表格区可见`).toBe(true);
         expect(量果.在DOM, `宽 ${w} ${名}项目数始终在渲染出的 HTML 里`).toBe(true);
@@ -1288,7 +1281,7 @@ it("UI-08 1e：1440 默认态「列」菜单里项目数 / 预计签约显示未
         const 头 = await page.evaluate(() => [...document.querySelectorAll("thead th")].filter((t) => getComputedStyle(t).display !== "none").map((t) => (t as HTMLElement).innerText.trim()));
         expect(头, "勾上项目数后").toContain("项目数");
         expect(头, "预计签约仍收").not.toContain("预计签约");
-        expect(await page.evaluate(() => document.querySelector(".list")?.classList.contains("dl-dflt")), "动过「列」后不再是默认态").toBe(false);
+        expect(await page.evaluate(() => document.querySelector(".list")?.classList.contains("dl-dflt")), "没勾过的列还是默认态（T-1097：只记手选的那列）").toBe(true);
       }
     } finally { await page.close(); }
   }
@@ -1299,9 +1292,9 @@ it("UI-08 1e：1440 默认态「列」菜单里项目数 / 预计签约显示未
   两条根因：① 默认列加起来（含勾选 32）本就比 1200–1599 的框宽，CSS 收两列只是少了一部分——DataList 现在在宽 ≥1200 时按框实量宽，
   把写了 最小宽 的列按比例收窄到刚好放下（只改宽窄、不增减列）；② 三态开着时项目数 / 预计签约本来就按「方案 A」默认收（不看宽），1680 不显示是这条，不是断点。
   量法：左栏 220 + 正文左右各 26（框 = .ant-table-content 的 clientWidth：1280 → 1008，1440 → 1168，1680 → 1408）。
-  1100 照旧内部横滚（≤1199 的口径没动）。
+  1100 原来照旧内部横滚，T-1097 起 768–1199 也收次要列、不横滚。
 */
-it("UI-08 1e 修：真实规模四宽——1280 / 1440 不内部横滚（差 ≤1），1680 非三态两列显示且不横滚，首帧与稳定两列显隐一致，1100 照旧横滚", async () => {
+it("UI-08 1e 修：真实规模四宽——1280 / 1440 不内部横滚（差 ≤1），1680 非三态两列显示且不横滚，首帧与稳定两列显隐一致，1100 不横滚（T-1097）", async () => {
   const 对照: string[] = [];
   for (const 三 of [false, true]) for (const w of [1100, 1280, 1440, 1680] as const) {
     const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(8000);
@@ -1312,7 +1305,7 @@ it("UI-08 1e 修：真实规模四宽——1280 / 1440 不内部横滚（差 ≤
       await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
       await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
       await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/cust-default-cols.css") });
-      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.addStyleTag({ content: `#root{margin-left:${w === 1100 ? 64 : 220}px;padding:22px 26px}` });
       await page.evaluate((t) => { localStorage.removeItem("list-cols:customers"); Object.assign(window, { __静态: true, __多行: 60, __三态: t }); }, 三);
       await page.addScriptTag({ content: 包 });
       await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" });
@@ -1328,15 +1321,15 @@ it("UI-08 1e 修：真实规模四宽——1280 / 1440 不内部横滚（差 ≤
       对照.push(`三态=${三} ${w}: 横滚差 首帧 ${首帧.差} / 稳定 ${稳定.差}；项目数 ${稳定.项目数} 预计签约 ${稳定.预计签约}`);
       expect(稳定.行数, "真实规模 ≥50 行").toBeGreaterThanOrEqual(50);
       expect([首帧.项目数, 首帧.预计签约], `三态 ${三} 宽 ${w} 首帧与稳定两列显隐一致`).toEqual([稳定.项目数, 稳定.预计签约]);
-      expect([稳定.国家, 稳定.最近跟进], `宽 ${w} 国家 / 最近跟进在表里`).toEqual([true, true]);
+      expect([稳定.国家, 稳定.最近跟进], `宽 ${w} 国家（1100 默认收起）/ 最近跟进在表里`).toEqual([w !== 1100, true]);
       // 联系电话列 13 位号码必须放全（最小宽 = 号码宽，不再压到它以下）后，1280 三态开着的默认列（多一列回收状态）放不下的那一小截允许表内横滚（≤80，12-11 UI-08 重上取舍）；其余档仍不横滚
       if (w === 1440 || (w === 1280 && !三)) expect(稳定.差, `三态 ${三} 宽 ${w} 内部横滚差`).toBeLessThanOrEqual(1);
       // 88：联系电话列宽补足格内边距 + 复制键后（号码不截是规矩）比原先多 4，三态 1280 内部横滚从 ≤80 放到 ≤88
       if (w === 1280 && 三) expect(稳定.差, `三态 ${三} 宽 ${w} 内部横滚差`).toBeLessThanOrEqual(88);
-      if (w === 1100) expect(稳定.差, "1100 照旧内部横滚").toBeGreaterThan(1);
+      if (w === 1100) expect(稳定.差, "1100 不内部横滚（T-1097）").toBeLessThanOrEqual(1);
       if (w === 1680 && !三) { expect([稳定.项目数, 稳定.预计签约], "1680 非三态两列显示").toEqual([true, true]); expect(稳定.差, "1680 不横滚").toBeLessThanOrEqual(1); }
       if (三) expect([稳定.项目数, 稳定.预计签约], `三态 ${w} 方案 A 默认收`).toEqual([false, false]);
-      if (!三 && w >= 1200 && w <= 1599) expect([稳定.项目数, 稳定.预计签约], `${w} 默认态两列收起`).toEqual([false, false]);
+      if (!三 && w >= 768 && w <= 1599) expect([稳定.项目数, 稳定.预计签约], `${w} 默认态两列收起`).toEqual([false, false]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
@@ -1429,7 +1422,7 @@ for (const w of [1024, 1280, 1366, 1440, 1536]) for (const 三态 of [true, fals
   it(`T-0909 ${w} 三态${三态 ? "开" : "关"}：无公海行 → 有公海行和长号码 → 无公海行，列序不变`, async () => {
     const errors: string[] = [], page = await 新列表页(w, errors);
     try {
-      await page.addStyleTag({ content: "#root{margin-left:220px;padding:22px 26px}" });
+      await page.addStyleTag({ content: `#root{margin-left:${w === 1024 ? 64 : 220}px;padding:22px 26px}` });
       await 开列表(page, { 三态 });
       const 换 = async (公海: boolean) => {
         await page.evaluate((有) => (window as unknown as { __换行: (f: (r: Record<string, unknown>) => unknown) => void }).__换行((r) => (有 ? { ...r, pool: { reason: "超时回收" }, phone: "+000 0000 000 000" } : { ...r })), 公海);
@@ -1440,9 +1433,9 @@ for (const w of [1024, 1280, 1366, 1440, 1536]) for (const 三态 of [true, fals
       const 前 = await 列序(page);
       await 换(true); const 中 = await 列序(page);
       await 换(false); const 后 = await 列序(page);
-      const 中段 = ["联系电话", "当前节点", ...(三态 ? ["回收状态"] : w === 1024 ? ["项目数"] : []), "客户状态", ...(!三态 && w === 1024 ? ["预计签约"] : []), "级别", "国家", "负责人"];
-      const 挪 = w < 1440 || (w === 1440 && 三态); // 1440 三态开挪、关不挪；1536 都不挪
-      expect(前, 挪 ? "挪到编号后面" : "照旧排最后").toEqual(挪 ? ["客户", "编号", "最近跟进", "操作", ...中段] : ["客户", "编号", ...中段, "最近跟进", "操作"]);
+      const 中段 = ["联系电话", "当前节点", ...(三态 ? ["回收状态"] : []), "客户状态", ...(w === 1024 ? [] : ["级别", "国家"]), "负责人"];
+      const 挪 = (w < 1440 && !(w === 1024 && !三态)) || (w === 1440 && 三态); // 1024 收了次要列（T-1097）：三态关放得下不挪，三态开按判断宽仍挪；1440 三态开挪、关不挪；1536 都不挪
+      expect(前, 挪 ? "挪到编号后面" : "照旧排最后").toEqual(挪 ? ["客户", ...(w === 1024 ? [] : ["编号"]), "最近跟进", "操作", ...中段] : ["客户", ...(w === 1024 ? [] : ["编号"]), ...中段, "最近跟进", "操作"]);
       expect(中, "有公海行").toEqual(前);
       expect(后, "又没有公海行").toEqual(前);
       expect(errors).toEqual([]);
@@ -1513,3 +1506,60 @@ for (const 藏 of [["-customerNo"], ["-customerNo", "-lastFollowAt"]]) for (cons
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
+
+// T-1097（U399）：1024（左栏收成 64）三态开关都不横滚、列数不多于 1366；收掉的列在「列」里能勾回来
+for (const 三态 of [true, false]) it(`T-1097 1024 三态${三态 ? "开" : "关"}：列数不多于 1366、表格不内部横滚、收起的列能勾回来`, async () => {
+  const 量 = async (w: number) => {
+    const errors: string[] = [], page = await 新列表页(w, errors);
+    await page.addStyleTag({ content: `#root{margin-left:${w > 1120 ? 192 : 64}px;padding:22px 26px}` });
+    await page.evaluate(() => Object.assign(window, { __多行: 60 }));
+    await 开列表(page, { 三态 }); await 等排版定(page);
+    return { page, errors, ...(await page.evaluate(() => {
+      const 框 = document.querySelector(".ant-table-content") as HTMLElement;
+      const 头 = [...框.querySelectorAll<HTMLElement>("thead th")].filter((t) => t.getClientRects().length);
+      return { 横滚: 框.scrollWidth - 框.clientWidth, 页横滚: document.documentElement.scrollWidth - innerWidth, 框宽: 框.clientWidth, 头: 头.map((t) => `${t.innerText.trim()}:${Math.round(t.getBoundingClientRect().width)}`) };
+    })) };
+  };
+  const 大 = await 量(1366); await 大.page.close();
+  const 小 = await 量(1024);
+  try {
+    console.log("T-1097 客户", 三态, "1366", JSON.stringify([大.横滚, 大.头]), "1024", JSON.stringify([小.横滚, 小.框宽, 小.头]));
+    expect(小.头.length, "1024 列数").toBeLessThanOrEqual(大.头.length);
+    expect(小.横滚, "1024 表格内部横滚").toBeLessThanOrEqual(1);
+    expect(小.页横滚).toBeLessThanOrEqual(0);
+    await 小.page.getByRole("button", { name: "选择要显示的列" }).click();
+    await 小.page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-checkbox-wrapper", { hasText: "国家" }).click();
+    await 小.page.waitForFunction(() => [...document.querySelectorAll<HTMLElement>(".ant-table-content thead th")].some((t) => t.innerText.trim() === "国家" && t.getClientRects().length));
+    expect(小.errors).toEqual([]);
+  } finally { await 小.page.close(); }
+});
+
+// T-1097 收尾：窄屏自动收起的列不写进存档——只存人自己勾掉 / 勾回的那几列，换到宽屏照宽屏默认出
+const 列头 = (page: import("playwright").Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".ant-table-content thead th")]
+  .filter((t) => t.getClientRects().length).map((t) => [...t.classList].find((c) => c.startsWith("dl-col-"))?.slice(7) ?? "").filter(Boolean));
+for (const 勾上 of [false, true]) it(`T-1097 1024 勾${勾上 ? "回" : "掉"}一列 → 1440 ${勾上 ? "仍在，其余照宽屏默认" : "只少这一列"}`, async () => {
+  const errors: string[] = [], 名 = 勾上 ? "级别" : "国家", 键 = 勾上 ? "level" : "addrCountry";
+  const page = await 新列表页(1440, errors);
+  const 开 = async (w: number) => { await page.setViewportSize({ width: w, height: 900 }); await page.reload(); await 开列表(page, { 三态: true }); await 等排版定(page); };
+  const 点 = async () => {
+    await page.getByRole("button", { name: "选择要显示的列" }).click();
+    await page.locator(".ant-dropdown:not(.ant-dropdown-hidden)").getByRole("checkbox", { name: 名, exact: true }).click();
+    await page.getByRole("button", { name: "选择要显示的列" }).click();
+  };
+  try {
+    await 开(1440); const 宽默认 = await 列头(page);
+    await 开(1024); const 窄默认 = await 列头(page);
+    expect(窄默认).not.toContain("level");
+    expect(窄默认).not.toContain("addrCountry");
+    // 勾回：点一次级别；勾掉：国家在 1024 默认收着，先勾回来再勾掉
+    await 点(); await expect.poll(() => 列头(page)).toContain(键);
+    if (!勾上) { await 点(); await expect.poll(() => 列头(page)).not.toContain(键); }
+    const 动后 = await 列头(page);
+    expect(动后.filter((k) => k !== 键).sort(), "别的列照窄屏默认，不因为动过一次就冒出来（次序可因放不下而重排）").toEqual([...窄默认].sort());
+    await 开(1024); expect(await 列头(page), "刷新后一样").toEqual(动后);
+    await 开(1440);
+    expect(await 列头(page)).toEqual(勾上 ? 宽默认 : 宽默认.filter((k) => k !== 键));
+    expect(await 存的列(page)).toEqual(["~手选", 勾上 ? 键 : `-${键}`]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

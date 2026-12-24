@@ -1044,7 +1044,7 @@ export default function CustomersView({
     三态关着列宽照旧（只有「项目数」放宽到表头三个字放得下）。这一页有公海里的客户时「负责人」不收（「公海（原 X）」要放得下）
   */
   const 三态挤 = 企业 && !!三态标;
-  // UI-08 2-二-1e：1200–1599 宽（1440 / 1280）三态没开也用紧凑列宽、项目数 / 预计签约默认收进「列」（同三态开着的做法），负责人 / 最近跟进 / 国家不再被推出可视区；1024 及以下照旧内部横滚、不动
+  // UI-08 2-二-1e：1200–1599 宽（1440 / 1280）三态没开也用紧凑列宽、项目数 / 预计签约默认收进「列」（同三态开着的做法），负责人 / 最近跟进 / 国家不再被推出可视区；768–1199（T-1097）：另收级别、编号、国家，不内部横滚
   const 中宽 = useNarrow("(min-width: 1200px) and (max-width: 1599px)", true);
   const 紧凑 = 三态挤 || (企业 && 中宽);
   // 首帧不闪：「项目数」「预计签约」始终在服务端那一份列定义里（不靠 JS 判宽决定在不在）；1200–1599 且用户没动过「列」设置（默认态）时，由页面级 CSS（cust-default-cols.css）把这两列
@@ -1065,7 +1065,7 @@ export default function CustomersView({
   const 有领取 = !不问归属 && 能新建和领取 && 能领 && rows.some((r) => r.pool);
   const 企业列: 列<CustomerRow>[] = [
     {
-      title: "级别", key: "level", width: 76, 最小宽: 72,
+      title: "级别", key: "level", width: 76, 最小宽: 72, ...(企业 ? { 默认态按宽收: "窄" as const } : {}),
       sorter: true,
       sortOrder: 等级排序 === "level-asc" ? "ascend" : 等级排序 === "level-desc" ? "descend" : null,
       render: (_: unknown, r) => <LevelLetter level={r.extra?.level} 空={空} />,
@@ -1083,7 +1083,7 @@ export default function CustomersView({
       改成固定摆，没填的写「—」（X-08 空值都采用「—」）。客户名里带的「｜国家」（M-导入-54 补名字）不拆，另问业务方
     */
     {
-      title: "国家", key: "addrCountry", width: 宽(96, 84), 最小宽: 60, // 60 = 格内边距 6×2（cust-default-cols.css）+ 3 个汉字 48（正文 16px），正好：真实数据国家 2 字占 75%、3 字 5%、4 字 3.6%；3 字内放全，更长的省略号 + 悬停（1280 再宽就多出表内横滚，客户名列下限 100 是 UI-08 定的）（T-0255）
+      title: "国家", key: "addrCountry", ...(企业 ? { 默认态按宽收: "窄" as const } : {}), width: 宽(96, 84), 最小宽: 60, // 60 = 格内边距 6×2（cust-default-cols.css）+ 3 个汉字 48（正文 16px），正好：真实数据国家 2 字占 75%、3 字 5%、4 字 3.6%；3 字内放全，更长的省略号 + 悬停（1280 再宽就多出表内横滚，客户名列下限 100 是 UI-08 定的）（T-0255）
       render: (_: unknown, r: CustomerRow) => (有值(r.addrCountry) ? <span className="clamp-1" style={{ display: "block" }} title={r.addrCountry ?? ""}>{r.addrCountry}</span> : 空),
     },
     { title: "地址", key: "address", width: 180, 默认: false, render: (_: unknown, r) => { const t = 拼地址(r); return t ? <span title={t}>{t}</span> : 空; } },
@@ -1145,7 +1145,7 @@ export default function CustomersView({
       128 宽（含钉住列后一格的渐隐左内边距）：过了 99999 的「NO.123456」16px 字也一行放全（三态开着也不收）；存量回填前没有编号的写短号（#+ id 末 6 位，lib/customer-no.ts 客户编号显示）
     */
     ...(企业 ? [{
-      title: "编号", 列名: "客户编号", key: "customerNo", width: 128,
+      title: "编号", 列名: "客户编号", key: "customerNo", width: 128, ...(企业 ? { 默认态按宽收: "窄" as const } : {}),
       sorter: true, sortOrder: 编号排序 === "no-asc" ? "ascend" as const : 编号排序 === "no-desc" ? "descend" as const : null,
       render: (_: unknown, r: CustomerRow) => <span className="cust-no">{客户编号显示(r)}</span>,
     }] satisfies 列<CustomerRow>[] : []),
@@ -1599,8 +1599,8 @@ export default function CustomersView({
         // 企业版每格一行、放不下省略号悬停看全（11-01 会议 §11）
         单行={企业}
         不可勾={只读的.size ? (r) => 只读的.has(r.id) && !只读能转.has(r.id) : undefined}
-        缩列查询={企业 ? "(min-width: 1200px)" : undefined}
-        默认态按宽收={企业 ? { 类: "cust-mid-hide", 查询: "(min-width: 1200px) and (max-width: 1599px)" } : undefined}
+        缩列查询={企业 ? "(min-width: 768px)" : undefined}
+        默认态按宽收={企业 ? { 类: "cust-mid-hide", 查询: "(min-width: 768px) and (max-width: 1599px)", 窄: { 类: "cust-narrow-hide", 查询: "(min-width: 768px) and (max-width: 1199px)" } } : undefined}
         空库={空库}
         没对上={
           f.star === "1" ? <没星标话 名={b.customer} keyword={f.keyword} 别的筛选={筛了 > 1} /> : 公海里匹配 > 0 || 公海里隐藏 > 0 ? (

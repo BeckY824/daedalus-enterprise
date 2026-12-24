@@ -78,3 +78,13 @@ export function 切换后存(可见: readonly string[], 存的: readonly string[
   const 藏了 = (存的 ?? []).filter((x) => x.startsWith("-") && x !== `-${k}`);
   return 显示 ? [...可见.filter((x) => x !== k), k, ...藏了] : [...可见.filter((x) => x !== k), ...藏了, `-${k}`];
 }
+
+/**
+ * 按宽收列的页（T-1097）：只记人自己勾掉 / 勾回的那几列——开头一个 手选记号，后面是「键」（勾回）/「-键」（勾掉）。
+ * 没提到的列照默认出、照按宽收：窄屏自动收起的不写进存档。没有记号的老设置照旧认（整份可见列）
+ */
+export const 手选记号 = "~手选";
+
+export function 记手选(存的: readonly string[] | null, k: string, 显示: boolean): string[] {
+  return [手选记号, ...(存的 ?? []).filter((x) => x !== 手选记号 && x !== k && x !== `-${k}`), 显示 ? k : `-${k}`];
+}

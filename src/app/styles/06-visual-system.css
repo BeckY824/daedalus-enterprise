@@ -133,7 +133,7 @@
 .btodo-col-more:hover { text-decoration: underline; }
 .btodo-k { display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); transition: border-color var(--t-fast) var(--ease), opacity var(--t) var(--ease); }
 .btodo-k:hover { border-color: var(--field-line); }
-.btodo-k-late { border-left: 3px solid var(--danger); }
+.btodo-k-late, .btodo-k-late:hover { border-left: 3px solid var(--danger); }
 .btodo-k-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .btodo-k-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .btodo-k-proj { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink); }

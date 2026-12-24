@@ -16,7 +16,8 @@ import { 占位行, 骨架格 } from "@/components/DataListSkeleton";
 import { useAccountPref } from "@/lib/user-pref-client";
 import { useAdminDefaultCols } from "@/lib/list-cols-client";
 import { useNarrow } from "@/lib/roster";
-import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
+import { 只留当前行, 露出这一列, 算可见列, 手选记号 } from "@/lib/list-select";
+import { useWidthCols } from "./datalist-width-cols";
 import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清勾选, 进来可还原 } from "@/lib/list-return";
 import { 列显示名 } from "@/lib/col-label";
 import DataListCards, { DataListCardBar, 列键, 行名, type 手机卡 } from "./DataListCards"; import { 并勾选框 } from "./DataListSelectExtra";
@@ -63,7 +64,7 @@ export type 列<T> = ColumnType<T> & {
    * true = 这一列由页面级 CSS 在某个宽度段、且用户没动过「列」设置（默认态）时收起（DataList 的 默认态按宽收 给了类名和查询才生效）。
    * 列始终在服务端那一份里（首帧与稳定后一致，不靠 JS 判宽）；CSS 隐藏时表头、单元格、colgroup 里的 col 一起 display:none，宽度也从表格总宽里扣掉
    */
-  默认态按宽收?: boolean;
+  默认态按宽收?: boolean | "窄";
   /** 框放不下时这一列最多收到多少宽（DataList 的 缩列查询 命中时，各列按「宽 − 最小宽」的比例一起收，收到刚好放下；不写 = 不收）。电话、操作这类要看全的不写 */
   最小宽?: number;
   /**
@@ -122,7 +123,7 @@ type Props<T> = {
    */
   补宽列?: string;
   /** 配合 列.默认态按宽收：类 = 页面级 CSS 里用的类名（DataList 把它加在被收的列和默认态的外框上），查询 = 同一条媒体查询（只用来让「列」菜单的勾和实际一致） */
-  默认态按宽收?: { 类: string; 查询: string };
+  默认态按宽收?: { 类: string; 查询: string; 窄?: { 类: string; 查询: string } }; // 窄 = 更窄那一档：列上写 默认态按宽收: "窄" 的只在这一档收，写 true 的两档都收
   /** 媒体查询命中时（如 "(min-width: 1200px)"）框宽放不下各列，就把写了 最小宽 的列按比例收窄到刚好放下（不出表格内部横滚）；放不下到最小宽也不够的才横滚。不给 = 不收 */
   缩列查询?: string;
   /**
@@ -213,6 +214,9 @@ function 排表头<T>(c: 列<T>, 排序: (key: string, order: SortOrder) => void
 
 /** 手机宽时钉在左边的名字列最多这么宽：390 / 375 宽减去勾选列、页边，中间还能完整露出 150 宽的号码列 */
 const 手机名字宽 = 120;
+
+/** 这一列由哪个类收起（见 默认态按宽收） */
+const 收类 = (档: boolean | "窄" | undefined, 收: { 类: string; 窄?: { 类: string } }) => (档 === true ? 收.类 : 档 === "窄" ? 收.窄?.类 ?? "" : "");
 
 export default function DataList<T extends { id: string }>({
   页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
@@ -378,7 +382,8 @@ export default function DataList<T extends { id: string }>({
   const 锁定的 = useMemo(() => 可选的.filter((c) => c.锁定).map((c) => c.存键 ?? 列键(c)), [可选的]);
   /** 按存键算的可见（存的里认不出的老键原样带着，切列时照旧存回去）；可见 = 换回列键、只留眼下有的列 */
   const 可见存 = useMemo(() => {
-    const 算 = 存的 ? 算可见列(可选的.map((c) => ({ 键: c.存键 ?? 列键(c), 默认显示: c.默认 !== false })), 存的) : 默认可见;
+    // 只记手选的那种（T-1097）：没提到的列照当下的默认（管理员设过的按管理员那套）
+    const 算 = 存的 ? 算可见列(可选的.map((c) => ({ 键: c.存键 ?? 列键(c), 默认显示: 存的.includes(手选记号) ? 默认可见.includes(c.存键 ?? 列键(c)) : c.默认 !== false })), 存的) : 默认可见;
     return 锁定的.length ? [...new Set([...算, ...锁定的])] : 算;
   }, [存的, 默认可见, 可选的, 锁定的]);
   const 可见 = useMemo(() => {
@@ -386,23 +391,18 @@ export default function DataList<T extends { id: string }>({
     return 可选的.filter((c) => 显示.has(c.存键 ?? 列键(c))).map(列键);
   }, [可见存, 可选的]);
 
-  /*
-    默认态按宽收：用户没动过「列」设置、又在页面 CSS 收起这几列的宽度段里 = 这几列实际看不见。
-    「列」菜单的勾按看得见的显示；第一次勾 / 取消任何一列时，把这几列当成「藏着」存下来（记成「-键」），不然读回来时它们按默认又冒出来
-  */
-  const 收中 = useNarrow(默认态按宽收?.查询 ?? "not all");
-  const 默认态 = 存的 === null && !管理员列; // 管理员设过默认列、本人没调过：显示的就是管理员那一套，不按宽收（类名、宽度扣减、「列」菜单的勾同一个条件）
-  const 被收中 = !!默认态按宽收 && 默认态 && 收中;
-  const 被收键 = useMemo(() => (默认态按宽收 ? 可选的.filter((c) => c.默认态按宽收).map((c) => c.存键 ?? 列键(c)) : []), [可选的, 默认态按宽收]);
+  /* 默认态按宽收：「列」菜单的勾按看得见的显示（见 datalist-width-cols） */
+  const { 被收中, 收窄, 默认态, 收档, 切后 } = useWidthCols({ 按宽收: 默认态按宽收, 存的, 管理员设过: !!管理员列 });
+  const 被收键 = useMemo(() => (默认态按宽收 ? 可选的.filter((c) => { const 档 = 收档(c.存键 ?? 列键(c), c.默认态按宽收); return 档 === true || (收窄 && 档 === "窄"); }).map((c) => c.存键 ?? 列键(c)) : []), [可选的, 默认态按宽收, 收窄, 收档]);
   const 看得见存 = 被收中 ? 可见存.filter((k) => !被收键.includes(k)) : 可见存;
   const 看得见 = useMemo(() => (被收中 ? 可见.filter((k) => !(存键们.get(k) !== undefined && 被收键.includes(存键们.get(k) as string))) : 可见), [被收中, 可见, 被收键, 存键们]);
 
   function 切列(k: string, 显示: boolean) {
     const 键 = 存键们.get(k) ?? k;
     if (锁定的.includes(键)) return;
-    const 结果 = 切换后存(看得见存, 存的, 键, 显示);
     // 管理员设了默认列、个人第一次调：管理员没选的默认列也记成「-键」，不然读回来按各列自己的默认又一起冒出来
-    存列([...结果, ...[...new Set([...(被收中 ? 被收键 : []), ...(存的 === null && 管理员列 ? 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c)) : [])])].filter((x) => !结果.includes(x) && !结果.includes(`-${x}`)).map((x) => `-${x}`)]);  if (显示) 待露.current = k;
+    存列(切后(看得见存, 键, 显示, 存的 === null && 管理员列 ? 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c)) : []));
+    if (显示) 待露.current = k;
   }
 
   /**
@@ -583,13 +583,13 @@ export default function DataList<T extends { id: string }>({
           ...(补宽 && 列键(c) === 补宽列 && typeof c.width === "number" ? { width: c.width + 补宽 } : {}),
           // 带上列键做类名，挪到看得见 靠它找表头
           // 折行：备注这类长文照旧折行；操作列（表头空）按钮不截
-          className: [c.className, c.默认态按宽收 && 默认态按宽收 ? 默认态按宽收.类 : "", `dl-col-${列键(c)}`, c.折行 ? "dl-wrap" : "", c.title === "" ? "dl-act" : ""].filter(Boolean).join(" "),
+          className: [c.className, 默认态按宽收 ? 收类(收档(c.存键 ?? 列键(c), c.默认态按宽收), 默认态按宽收) : "", `dl-col-${列键(c)}`, c.折行 ? "dl-wrap" : "", c.title === "" ? "dl-act" : ""].filter(Boolean).join(" "),
           // 操作列表头是空的，读屏念到这一格只有「列标题」；看不见的「操作」两个字给读屏用（10-27 整合第 8 条）
           ...(c.title === "" ? { title: <span className="sr-only">操作</span> } : {}),
           // colgroup 里对应的 col 也带上类：th / td 被 CSS 收起时 col 一起收，不然后面各列的宽度对错位
-          ...(c.默认态按宽收 && 默认态按宽收 ? { RC_TABLE_INTERNAL_COL_DEFINE: { className: 默认态按宽收.类 } } : {}),
+          ...(默认态按宽收 && 收类(收档(c.存键 ?? 列键(c), c.默认态按宽收), 默认态按宽收) ? { RC_TABLE_INTERNAL_COL_DEFINE: { className: 收类(收档(c.存键 ?? 列键(c), c.默认态按宽收), 默认态按宽收) } } : {}),
         })),
-    [全部列, 并, 可见, 手机, 补宽, 补宽列, 排序, 默认态按宽收],
+    [全部列, 并, 可见, 手机, 补宽, 补宽列, 排序, 默认态按宽收, 收档],
   );
   /*
     缩列：框（.ant-table）实量宽放不下各列时，写了 最小宽 的列按「宽 − 最小宽」比例一起收到刚好放下（CSS 收起的那几列不算、也不动）。
@@ -608,7 +608,7 @@ export default function DataList<T extends { id: string }>({
     return () => 看.disconnect();
   }, [缩着查询, 有靠前, 手机, 空库, 加载中]);
   const 显示的列 = useMemo(() => {
-    const 收的 = (c: (typeof 显示的列0)[number]) => 被收中 && !!c.默认态按宽收;
+    const 收的 = (c: (typeof 显示的列0)[number]) => 被收中 && (收档(c.存键 ?? 列键(c), c.默认态按宽收) === true || (收窄 && 收档(c.存键 ?? 列键(c), c.默认态按宽收) === "窄"));
     const 在 = (c: (typeof 显示的列0)[number]) => !收的(c) && (!c.responsive || c.responsive.some((bp) => 屏[bp]));
     const 列们 = 放不下重排(显示的列0, 手机 ? null : 框宽, 缩着查询, 在); // 先重排再收窄：挪来的列加宽的那一截也算进去
     if (!缩着查询 || 框宽 === null || 手机) return 列们;
@@ -621,7 +621,7 @@ export default function DataList<T extends { id: string }>({
     if (总余 <= 0) return 列们;
     const 比 = Math.min(1, 缺 / 总余);
     return 列们.map((c) => (!收的(c) && 余(c) > 0 ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
-  }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 批量, 并, 屏]);
+  }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 收窄, 批量, 并, 屏, 收档]);
   /*
     补宽列：量表头。表格坐标 = 相对 <table> 左沿（横滚了也一样）；钉住的操作列左沿 = 框宽 − 右钉住各格宽。
     框变宽变窄（拖窗口、左栏收起）重量一次；列变了（勾列、名字列跟数据变宽）也重量。
@@ -673,20 +673,20 @@ export default function DataList<T extends { id: string }>({
    * 有了它，超出的部分在表格自己的框里横滚，页面不动。
    * 带 responsive 的列在窄窗口下 antd 不画，这里也不算它的宽（10-27），不然收了列照样要左右拖
    */
-  const 算宽 = (只收的: boolean) => 显示的列
-    .filter((c) => (!c.responsive || c.responsive.some((bp) => 屏[bp])) && (!只收的 || c.默认态按宽收))
+  const 算宽 = (只收的: false | "宽" | "窄") => 显示的列
+    .filter((c) => (!c.responsive || c.responsive.some((bp) => 屏[bp])) && (!只收的 || 收档(c.存键 ?? 列键(c), c.默认态按宽收) === true || (只收的 === "窄" && 收档(c.存键 ?? 列键(c), c.默认态按宽收) === "窄")))
     .reduce((s2, c) => s2 + (typeof c.width === "number" ? c.width : 120), 0);
   /** 页面 CSS 在收起宽度段里把 --dl-hide-w 设成 --dl-hide-sum（见 cust-default-cols.css），表格总宽扣掉被收的列；其他宽度 --dl-hide-w 取 0 */
-  const 收的宽 = 默认态按宽收 && 默认态 ? 算宽(true) : 0;
+  const 收的宽 = 默认态按宽收 && 默认态 ? 算宽("宽") : 0, 窄收的宽 = 默认态按宽收?.窄 && 默认态 ? 算宽("窄") : 0;
   const 分块 = 白底 === "分块";
   const 单行类 = 单行 ? "list dl-one-line" : "list";
   /** 分块时把这一段包成自己的白块；不分块原样 */
   const 包 = (里: ReactNode) => (分块 ? <div className={`${单行类} wmod list-wmod`}>{里}</div> : 里);
-  const x: number | string = 横向 ?? (收的宽 ? `calc(${算宽(false)}px - var(--dl-hide-w, 0px))` : 算宽(false));
+  const x: number | string = 横向 ?? (收的宽 || 窄收的宽 ? `calc(${算宽(false)}px - var(--dl-hide-w, 0px))` : 算宽(false));
 
   return (
-    <div className={[分块 ? "dl-parts" : 单行类, 行高.类, 收的宽 ? "dl-dflt" : "", 白底 && !分块 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
-      style={收的宽 ? ({ "--dl-hide-sum": `${收的宽}px` } as CSSProperties) : undefined}>
+    <div className={[分块 ? "dl-parts" : 单行类, 行高.类, 收的宽 || 窄收的宽 ? "dl-dflt" : "", 白底 && !分块 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
+      style={收的宽 || 窄收的宽 ? ({ "--dl-hide-sum": `${收的宽}px`, ...(窄收的宽 ? { "--dl-hide-narrow-sum": `${窄收的宽}px` } : {}) } as CSSProperties) : undefined}>
       {加载中 && <span className="sr-only" role="status">正在加载</span>}
       {/* 工具栏只有一条：搜索 + 筛选在左，列设置顶到最右（设计稿 10-17 的六张列表页都是这个形）。
           主动作（新建 / 记录）不在这儿，它在页头右上角——那是全站找它的地方，
