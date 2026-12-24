@@ -177,6 +177,19 @@ it("批量删两位：标题和删完那句写几位", async () => {
   } finally { await page.close(); }
 });
 
+it("勾两位、只删成一位（另一位已在别处删掉）：删完那句写 1 位，不写是哪位", async () => {
+  const { page, errors } = await 开(列表包, 1280, "tr.ant-table-row");
+  try {
+    await page.evaluate(() => Object.assign(window, { __删回: { ok: true, deleted: 1 } }));
+    await 勾(page, ["c1", "c2"]);
+    await 批量钮(page, new RegExp(`删除${DEFAULT_BUSINESS.customer}$`)).click();
+    await 框(page).getByRole("button", { name: "删除 2 位" }).click();
+    await expect.poll(() => page.locator("body").innerText()).toMatch(/已删除[^\n]*天内可恢复/);
+    expect(await page.locator("body").innerText()).toContain(`已删除 1 位${DEFAULT_BUSINESS.customer}，30 天内可恢复`);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("切换视图（看别人视角）：行尾和批量的编辑、删除都收起", async () => {
   const { page, errors } = await 开(列表包, 1280, "tr.ant-table-row");
   try {

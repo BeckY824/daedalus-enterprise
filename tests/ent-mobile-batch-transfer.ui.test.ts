@@ -211,18 +211,18 @@ it("1280：不出手机那排「选择」钮，表格勾选和批量条照旧", 
   } finally { await page.close(); }
 });
 
-it("T-0456 1280：批量条「删除」「转让给同事」灰着时，键盘也读得到为什么；换勾能动的就不出", async () => {
+it("T-0456 1280：批量条「删除客户」「转让给同事」灰着时，键盘也读得到为什么；换勾能动的就不出", async () => {
   const { page, errors } = await 开(1280, { 放不了: ["c2"], 删不了: ["c2"] });
   try {
     await page.locator('tr[data-row-key="c2"] .ant-checkbox-input').check();
-    for (const [钮, 话] of [[/删除$/, "勾的都不是你负责的，删不了；换勾你负责的客户再删"], [/转让给同事$/, "不能由你转让"]] as const) {
+    for (const [钮, 话] of [[/删除客户$/, "勾的都不是你负责的，删不了；换勾你负责的客户再删"], [/转让给同事$/, "不能由你转让"]] as const) {
       const 灰 = 批量条(page).getByRole("button", { name: 钮 });
       expect(await 灰.isDisabled()).toBe(true);
       await 灰.locator("xpath=..").focus();
       await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").filter({ hasText: 话 }).waitFor();
     }
     await page.locator('tr[data-row-key="c3"] .ant-checkbox-input').check();
-    const 删 = 批量条(page).getByRole("button", { name: /删除$/ });
+    const 删 = 批量条(page).getByRole("button", { name: /删除客户$/ });
     expect(await 删.isEnabled()).toBe(true);
     expect(await 删.locator("xpath=..").getAttribute("tabindex")).toBeNull();
     expect(errors).toEqual([]);

@@ -2274,6 +2274,22 @@ it("右栏「项目资料」卡头带「战前速览」（T-0912）：标题和�
   }
 }, 30_000);
 
+it("[T-1040] 切换视图：沟通的修改 / 删除、待办删除、解除关联都不摆，「补手机号」进来不开空表单；不切换照旧", async () => {
+  const 项目改 = { 可改沟通: true, 可删沟通: true };
+  const { page, errors } = await 开(1280, { 项目改, 视图: true, 进来: "?补手机号=1" });
+  const 沟通钮 = page.getByRole("button", { name: "这条沟通的更多操作" }), 删待办 = page.getByRole("button", { name: "删除待办" });
+  const 解除 = page.getByRole("button", { name: /^解除和 .* 的关联$/ });
+  try {
+    await expect.poll(() => new URL(page.url()).searchParams.has("补手机号"), "参数用掉了").toBe(false);
+    expect(await page.getByRole("dialog").count(), "不开联系人表单").toBe(0);
+    expect([await 沟通钮.count(), await 删待办.count(), await 解除.count()]).toEqual([0, 0, 0]);
+    await 画(page, { 项目改 });
+    await expect.poll(async () => [await 沟通钮.count(), await 删待办.count()]).toEqual([1, 1]);
+    expect(await 解除.count()).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("[T-1040] 「更多操作 ▾」客户组最后「删除客户」：服务端说能才摆；走列表同一个确认框和删除动作，删完说一句；切换视图时编辑、删除都收起", async () => {
   const { page, errors } = await 开(1280);
   const 叫 = DEFAULT_BUSINESS.customer;
