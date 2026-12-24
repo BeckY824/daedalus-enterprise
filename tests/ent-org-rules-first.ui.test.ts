@@ -37,7 +37,7 @@ beforeAll(async () => {
     window.__render=({能改})=>root.render(<App><OrgTab value={{
       部门:[],成员:[人('a','某某超长名字的业务员'.repeat(3),'sales_mgr'),人('b','小王','sales')],能改,是老板:能改,
       规则开着:{按组织看客户:false,线索分配:true,字段权限:false,市场复核:true,超时自动转:true},字段权限:{},字段权限挡:null,改权限:{},线索分配:[]}}/></App>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin, 动作桩插件], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, banner: { js: "var process=globalThis.process??{env:{}};" }, plugins: [plugin, 动作桩插件], logLevel: "silent" })).outputFiles[0].text;
   // 单 3 起成员在「成员与部门」的表 + 抽屉里改，那一例用设置页共用套件（动作自动换假的）打 MembersTab + OrgTab
   成员包 = await 套件打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
@@ -62,8 +62,9 @@ async function open(能改: boolean, width = 1366) {
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://org.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://org.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+  if (errors.length) throw new Error(`打包脚本加载报错：${errors.join(" | ")}`);
   await page.evaluate(x => (window as unknown as { __render: (x: { 能改: boolean }) => void }).__render(x), { 能改 });
-  await page.getByTestId("org-rules").waitFor();
+  await page.getByTestId("org-rules").waitFor().catch(e => { throw new Error(`组织规则没出来；页面报错：${errors.join(" | ")}\n${e.message}`); });
   return { page, errors };
 }
 /** 这一屏每块卡片的标题，按页面上的先后 */
