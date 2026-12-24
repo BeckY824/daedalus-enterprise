@@ -38,6 +38,7 @@ WITH reg("feature", "switch") AS (VALUES
   ('page-channels', NULL),
   ('page-invoicing', NULL),
   ('page-settings', NULL),
+  ('page-delete-requests', NULL),
   ('page-contacts', NULL),
   ('page-coach-desk', 'coach-desk'),
   ('page-coach-preview', NULL),
