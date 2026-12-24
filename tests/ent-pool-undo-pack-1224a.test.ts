@@ -16,6 +16,7 @@ import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 领取, 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
+import { 分配线索 } from "@/app/(app)/leads/assign-actions";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统管理员: 人, 销管: 人, 销售: 人;
@@ -136,5 +137,33 @@ describe("领取后马上撤销：客户和项目都回公海", () => {
     if (r.updated) 干净(await 以(销售, () => 撤销公海("领取", r.原负责人!, r.带过来, undefined, r.公海项目)), r.updated);
     if (r.项目?.领到.length) 干净(await 以(销售, () => 撤销公海项目("领取", r.项目!.领到)), r.项目.领到.length);
     await 都回去了([客, ...另], [项]);
+  });
+});
+
+const 看得到 = (u: 人, id: string) => 以(u, async () => !!(await prisma.customer.findUnique({ where: { id }, select: { id: true } })));
+
+describe("范围缓存当场清（不等 10 秒）", () => {
+  it("线索分配整包带出公海客户：放回人马上看得到", async () => {
+    const 客 = await 公海客户(销管), 项 = await 名下项目(客.id, 系统管理员);
+    expect(await 看得到(销管, 客.id)).toBe(false);
+    expect(await 以(销管, () => 分配线索({ projectId: 项.id, toUserId: 销售.id }))).toMatchObject({ ok: true });
+    expect(await 在公海(客.id)).toBe(false);
+    expect(await 看得到(销管, 客.id)).toBe(true);
+  });
+  it("撤销领取把客户放回公海：原放回人马上看不到", async () => {
+    const 客 = await 公海客户(销管);
+    const r = await 以(销售, () => 领取([客.id])) as 成;
+    expect(await 看得到(销管, 客.id)).toBe(true);
+    干净(await 以(销售, () => 撤销公海("领取", r.原负责人!, r.带过来, undefined, r.公海项目)), 1);
+    expect(await 看得到(销管, 客.id)).toBe(false);
+  });
+});
+
+describe("自己放回的客户，领它下面的项目", () => {
+  it("说清是自己放回的，不说被人领走了", async () => {
+    const 客 = await 公海客户(销售), 项 = await 名下项目(客.id, 系统管理员);
+    const r = await 以(销售, () => 领取([], true, [项.id])) as 成;
+    expect(r.项目!.没领到).toEqual([{ id: 项.id, 原因: "这个项目的客户是你放回公海的，90 天内领不回来" }]);
+    expect(await 项目归(项.id)).toBe("");
   });
 });
