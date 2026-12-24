@@ -33,7 +33,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
-    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';    import ProjectDetail from '@/app/(app)/projects/[id]/ProjectDetail';import ProjectRoster from '@/components/ProjectRoster';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';
     const root=createRoot(document.getElementById('root'));
     const 长='超长项目名字'.repeat(8), 串='X'.repeat(90);
@@ -51,7 +51,8 @@ beforeAll(async () => {
     const 详情=(企业)=><ProjectDetail p={{...基,企业版:企业,能记沟通:企业,提成:企业?提成:null,...(企业?{项目来源:{name:'渠道'+串,跟客户:true},channelId:null,已立项天数:28,渠道们:[],aiEnabled:true,level:'A',所在地:{addrCountry:'中国',addrProvince:'广东省',addrCity:'深圳市'+'市'.repeat(30),addrDistrict:'南山区',location:'科技园'+串}}:{})}} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={企业?{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}:null}/>;
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>{x}</BusinessProvider></App></ConfigProvider>;
     window.__render=(企业)=>root.render(包(详情(企业)));
-    window.__over=(x,能改=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
+    /* 同步画完再返回：不然 摆 之后立刻读到的还是上一份数据的页面 */
+    window.__over=(x,能改=true)=>flushSync(()=>root.render(包(<ProjectDetail p={{...详情(true).props.p,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>)));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -325,7 +326,7 @@ describe("项目金额总览卡", () => {
       const 宽 = await page.evaluate(() => ({ 文档: document.documentElement.scrollWidth, 窗: window.innerWidth}));
       expect(宽.文档).toBeLessThanOrEqual(宽.窗);
       expect(await page.locator('[data-testid="proj-amount-card"] .proj-info-row').evaluateAll((rs) => rs.filter((r) => r.scrollWidth > r.clientWidth + 1).length)).toBe(0);
-      const 行框们 = await page.locator('[data-testid="proj-amount-card"] .proj-info-row').evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect()).map((b) => ({ 左: Math.round(b.left), 右: Math.round(b.right) })));
+      const 行框们 = await page.locator('[data-testid="proj-amount-card"] .proj-info-row').evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect()).filter((b) => b.width > 0 /* 没填的收着，不算 */).map((b) => ({ 左: Math.round(b.left), 右: Math.round(b.right) })));
       expect(new Set(行框们.map((b) => b.左)).size).toBe(1); // 一列
       expect(Math.max(...行框们.map((b) => b.右))).toBeLessThanOrEqual(宽.窗);
       // 点得到：定金金额的笔点开出框
@@ -333,6 +334,85 @@ describe("项目金额总览卡", () => {
       await page.locator('[data-testid="proj-amount-card"]').getByLabel("定金金额").first().waitFor();
       expect(errors).toEqual([]);
     } finally { await page.close(); }
+  }, 120_000);
+});
+
+/* E-1601 第 4 条：总览是「项目资料」下面单独一张卡，不夹在资料里；没填的收起 */
+describe("总览单独成卡（E-1601）", () => {
+  const 题 = (page: 页) => page.locator(".proj-side > .proj-fold > .ant-card > .ant-card-head .ant-card-head-title").allInnerTexts();
+  const 空钱 = { contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: null, otherFee: null };
+  it("紧跟在项目卡后面、自己能收起；金额格只在新卡里，合同状态和预计成交日期留在项目卡；关着没有这张卡", async () => {
+    const { page, errors } = await open();
+    try {
+      const 新字段 = { 项目新字段: { contractStatus: null, painPoints: null } };
+      await 摆(page, { ...角色们.总管理.数据, ...新字段 });
+      const 卡 = page.getByTestId("proj-amount-card");
+      await 卡.waitFor();
+      expect((await 题(page)).slice(0, 2)).toEqual(["项目", "项目金额总览"]);
+      const 键们 = (c: import("playwright").Locator) => c.locator(".proj-info-k").allTextContents();
+      const 项目卡 = page.locator(".proj-side > .proj-fold").first();
+      const 资料 = await 键们(项目卡), 总览 = await 键们(卡);
+      for (const k of ["合同状态", "预计成交日期", "需求描述"]) { expect(资料, k).toContain(k); expect(总览, k).not.toContain(k); }
+      for (const k of ["提成总额", "预计成交金额", "定金金额", "合同金额", "签约日期", "可开票金额", "已开票", "当前回款"]) { expect(总览, k).toContain(k); expect(资料, k).not.toContain(k); }
+      await page.getByRole("button", { name: "收起项目金额总览" }).click();
+      await page.getByRole("button", { name: "展开项目金额总览" }).waitFor();
+      await 摆(page, { ...去结算(角色们.总管理.数据), ...新字段 });
+      expect(await 题(page)).not.toContain("项目金额总览");
+      await 摆(page, 角色们.创建人只读.数据, false);
+      expect(await 题(page)).not.toContain("项目金额总览");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+  it.each([[1440, "鼠标"], [1280, "回车"], [390, "鼠标"]] as const)("卡收着时点头部「没填底价」（%ipx，%s）：卡先展开，关掉填结算框后结算块就在眼前", async (宽, 法) => {
+    const { page, errors } = await open(宽);
+    try {
+      await 摆(page, { ...角色们.总管理.数据, 结算: { ...结算基, 能填: true, 底价: { 值: null, 币种: null, 已固定: false } }, 底价提示: { 能填: true } });
+      await page.getByRole("button", { name: "收起项目金额总览" }).click();
+      const 块 = page.locator("#proj-settle");
+      await 块.waitFor({ state: "hidden" });
+      const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
+      if (法 === "回车") await 钮.press("Enter"); else await 钮.click();
+      const 框 = page.locator(".proj-settle-modal");
+      await 框.getByText("改结算", { exact: true }).waitFor();
+      await 块.waitFor({ state: "visible" });
+      await 框.getByRole("button", { name: /取\s*消/ }).click();
+      await page.getByRole("button", { name: "收起项目金额总览" }).waitFor();
+      await expect.poll(() => 块.evaluate((e) => { const b = e.getBoundingClientRect(); return b.height > 0 && b.top >= 0 && b.top < innerHeight; }), { timeout: 3000 }).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+  it("空值收进「展开没填的 N 项」，没有「合同与财务」折叠行；提成没算出来不摆「提成卡」；展开后写「—」、能改", async () => {
+    const { page, errors } = await open();
+    try {
+      await 摆(page, { ...角色们.总管理.数据, amount: 0, phase: "商机", node: "方案报价", 成交钱: 空钱, 回款们: [], 提成: { ...提成基, 预估: null }, 结算: { ...结算基, 订单: false, 可开票金额: null } });
+      const 卡 = page.getByTestId("proj-amount-card");
+      const 更多 = page.getByTestId("proj-amount-more");
+      await 更多.waitFor();
+      expect(await page.getByTestId("proj-money-fold").count()).toBe(0);
+      expect(await page.getByTestId("proj-commission-jump").count()).toBe(0);
+      const 定金 = 卡.locator('[data-empty="定金金额"]');
+      expect(await 定金.isVisible()).toBe(false);
+      expect(await 卡.locator('[data-empty="提成总额"]').isVisible()).toBe(false);
+      await 更多.click();
+      expect((await 定金.innerText()).trim()).toBe("—");
+      expect(await 卡.locator('[data-empty="提成总额"]').isVisible()).toBe(true);
+      await 卡.getByRole("button", { name: "改定金金额" }).click();
+      await 卡.getByLabel("定金金额").first().waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+  it("「预计成交金额」「预计成交日期」两个名字在 1366、390 宽都摆全，不截成「预计成交…」", async () => {
+    for (const 宽 of [1366, 390]) {
+      const { page, errors } = await open(宽);
+      try {
+        await 摆(page, 角色们.总管理.数据);
+        await page.getByTestId("proj-amount-card").waitFor();
+        const 量 = await page.locator(".proj-side .proj-info-k").evaluateAll((es) => es.filter((e) => /^预计成交/.test(e.textContent ?? "")).map((e) => ({ 字: e.textContent, 截: e.scrollWidth > e.clientWidth })));
+        expect(量, String(宽)).toEqual(expect.arrayContaining([{ 字: "预计成交金额", 截: false }, { 字: "预计成交日期", 截: false }]));
+        expect(量.length).toBe(2);
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }
   }, 120_000);
 });
 
@@ -359,7 +439,7 @@ const GOLDEN: string[] = [
   "当前回款｜当前回款 ¥ 50,000｜",
   "需求描述｜需求描述 —｜",
   "已开票｜已开票 未开票｜未开票",
-  "预计成交｜预计成交 2000-12-01｜",
+  "预计成交日期｜预计成交日期 2000-12-01｜",
   "已立项｜已立项 28 天｜",
   "项目来源｜项目来源 —｜",
   `区域｜区域 深圳市${"市".repeat(30)} · 广东省 南山区 科技园${串}｜`,

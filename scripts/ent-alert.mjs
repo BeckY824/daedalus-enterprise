@@ -22,6 +22,8 @@
  *   R4 探活连续 2 次不通 → 只发我方（「服务挂了」不在客户群那 3 类里）
  * 去重 / 静默：同一条 60 分钟内只报一次；还在发生每满 60 分钟补一条；连续 30 分钟为 0 发「已恢复」（探活通了立即恢复）；
  * 全局每小时最多 6 条（心跳、肯定没送到的不算），超出的存进状态「留」：还在报的下次照发，报错停了的下一小时合并补发一条（T-0985）；每天北京 09:00 起第一次运行发一条心跳（只发我方，带 24 小时摘要）。
+ * 状态写不了（磁盘满）：只发「状态写不了」和 R4；系统临时目录也写不了时，只在整点发一条、带探活结果（T-1016）。
+ * 说不清收没收到的（超时）：R4、心跳、配置提醒满 60 分钟才再试。
  * 发送失败只写 stderr，不重试，退出码 0（不影响任何业务）。--dry：不发、不写状态，只把「将发什么」打印出来。
  * 消息里没有姓名、客户数据、号码（运行记录本来就没有，见 lib/telemetry/fields.ts）；时间：我方群北京 + 伦敦，客户群只写北京。
  * 读运行记录复用 scripts/telemetry-daily.mjs 的 读记录 / 汇总，部署时两个文件放同一目录。只用 node 自带模块。
@@ -188,12 +190,48 @@ function 取锁(目录, 现在) {
   return null;
 }
 
-function 写状态(目录, 状态) {
-  const 文件 = path.join(目录, "alert-state.json");
+/** 先写临时文件再改名换上；没写成就把临时文件删掉再抛（磁盘满时会先建出一个空的，T-1016） */
+function 换上(文件, 文本) {
   const 临时 = `${文件}.tmp${process.pid}`;
-  fs.writeFileSync(临时, JSON.stringify(状态));
-  fs.renameSync(临时, 文件);
+  try {
+    fs.writeFileSync(临时, 文本);
+    fs.renameSync(临时, 文件);
+  } catch (e) {
+    try {
+      fs.unlinkSync(临时);
+    } catch {
+      /* 没建出来 */
+    }
+    throw e;
+  }
 }
+const 写状态 = (目录, 状态) => 换上(path.join(目录, "alert-state.json"), JSON.stringify(状态));
+
+/**
+ * 状态写不了时的退路：系统临时目录里按数据目录区分的小文件，{ 上次, 探活? }。
+ * 上次 = 「状态写不了」上次发的时刻；探活 = { health, alerts }：这期间探活连败几次、「服务挂了」发没发过（T-1016），状态又写得了就并回去、从这里去掉
+ */
+const 退路文件 = (目录) => path.join(os.tmpdir(), `ent-alert-unwritable-${process.getuid?.() ?? "u"}-${crypto.createHash("sha1").update(path.resolve(目录)).digest("hex").slice(0, 12)}`);
+function 读退路(目录) {
+  try {
+    const j = JSON.parse(fs.readFileSync(退路文件(目录), "utf8"));
+    if (typeof j === "number") return { 上次: j }; // 旧版只写一个时刻
+    const 对象 = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+    const 干净 = (x) => Object.fromEntries(Object.entries(x).filter(([, v]) => 对象(v)));
+    return { 上次: Number(j?.上次) || 0, ...(对象(j?.探活?.health) && 对象(j.探活.alerts) ? { 探活: { health: 干净(j.探活.health), alerts: 干净(j.探活.alerts) } } : {}) };
+  } catch {
+    return { 上次: 0 }; // 没有：当没发过
+  }
+}
+function 写退路(目录, 退) {
+  try {
+    换上(退路文件(目录), JSON.stringify(退));
+    return true;
+  } catch {
+    return false;
+  }
+}
+const 探活条们 = (alerts) => Object.fromEntries(Object.entries(alerts).filter(([键]) => 键.startsWith("R4:")));
 
 /* ---------------- 时间 ---------------- */
 
@@ -396,6 +434,12 @@ async function 运行内(选项) {
   const 配置 = 读配置(目录);
   const 实例 = 配置.ALERT_INSTANCE || "企业版";
   const 状态 = 读状态(目录, dry, 现在);
+  const 退 = 读退路(目录);
+  if (退.探活) {
+    // 上几轮状态写不了：探活以退路里记的为准
+    状态.health = 退.探活.health;
+    状态.alerts = { ...Object.fromEntries(Object.entries(状态.alerts).filter(([键]) => !键.startsWith("R4:"))), ...探活条们(退.探活.alerts) };
+  }
   const 艾特 = 解析艾特(配置.ALERT_AT_EVEN);
   const 发出提醒 = [];
   const 待发 = []; // { 优先, 内容, 客户, 应用() }
@@ -439,14 +483,17 @@ async function 运行内(选项) {
   };
   for (const u of 地址们) {
     const 键 = `R4:${u}`;
-    const 条 = 状态.alerts[键];
     const 败 = 新健康[u].fails;
+    // 「已恢复」说不清收没收到、还没再试就又挂了：当新告警
+    if (败 >= 阈值.探活连败 && 状态.alerts[键]?.恢复试) delete 状态.alerts[键];
+    const 条 = 状态.alerts[键];
+    // 应用(不清)：说不清收没收到的也记发送时刻，满 60 分钟再试（挂了的走「仍在发生」），不每轮发（T-1016）
     if (败 >= 阈值.探活连败 && !条) {
-      待发.push({ 探活: true, 优先: 0, 内容: `[告警] ${实例} 服务挂了\n探活连续 ${败} 次不通：${端口(u)}\n时间：${双时区(现在)}`, 客户: false, 应用: () => (状态.alerts[键] = { 客户: false, 首次: 现在, 上次发: 现在 }) });
+      待发.push({ 键, 探活: true, 优先: 0, 内容: `[告警] ${实例} 服务挂了\n探活连续 ${败} 次不通：${端口(u)}\n时间：${双时区(现在)}`, 客户: false, 应用: () => (状态.alerts[键] = { 客户: false, 首次: 现在, 上次发: 现在 }) });
     } else if (败 >= 阈值.探活连败 && 条 && 现在 - 条.上次发 >= 重报毫秒) {
-      待发.push({ 探活: true, 优先: 0, 内容: `[告警·仍在发生] ${实例} 服务仍然不通\n${端口(u)} 已连续 ${败} 次探活不通，首次 ${双时区(条.首次)}\n时间：${双时区(现在)}`, 客户: false, 应用: () => (条.上次发 = 现在) });
-    } else if (败 === 0 && 条) {
-      待发.push({ 探活: true, 优先: 2, 内容: `[已恢复] ${实例} 服务探活恢复\n${端口(u)}，首次不通 ${双时区(条.首次)}\n时间：${双时区(现在)}`, 客户: false, 应用: () => delete 状态.alerts[键] });
+      待发.push({ 键, 探活: true, 优先: 0, 内容: `[告警·仍在发生] ${实例} 服务仍然不通\n${端口(u)} 已连续 ${败} 次探活不通，首次 ${双时区(条.首次)}\n时间：${双时区(现在)}`, 客户: false, 应用: () => (条.上次发 = 现在) });
+    } else if (败 === 0 && 条 && !(现在 - 条.恢复试 < 重报毫秒)) {
+      待发.push({ 键, 探活: true, 优先: 2, 内容: `[已恢复] ${实例} 服务探活恢复\n${端口(u)}，首次不通 ${双时区(条.首次)}\n时间：${双时区(现在)}`, 客户: false, 应用: (不清) => (不清 ? (条.恢复试 = 现在) : delete 状态.alerts[键]) });
     }
   }
 
@@ -516,42 +563,58 @@ async function 运行内(选项) {
     } catch (e) {
       const 码 = e && e.code ? e.code : "Error";
       console.error(`[ent-alert] 状态写不了：${码}`);
-      // 本轮不发客户群、不发常规告警，也不发心跳；只往我方群发一条「状态写不了」。
-      // 这条自己的限频不能靠状态文件，退路用系统临时目录里按数据目录区分的小文件，记上次发的时刻，满 60 分钟才再发。
-      // 选临时目录而不是「只在整点那次发」：timer 间隔不一定踩中整点，整点法可能一整小时一条都发不出，也可能同一整点发两次。
-      // 临时目录也写不了时宁可不发（只写 stderr），也不每 2 分钟刷我方群。
-      const 退路 = path.join(os.tmpdir(), `ent-alert-unwritable-${process.getuid?.() ?? "u"}-${crypto.createHash("sha1").update(path.resolve(目录)).digest("hex").slice(0, 12)}`);
-      let 上次 = 0;
-      try {
-        上次 = Number(fs.readFileSync(退路, "utf8")) || 0;
-      } catch {
-        /* 没有：当没发过 */
-      }
-      if (现在 - 上次 >= 重报毫秒 || 现在 < 上次) {
-        let 记上 = false;
-        try {
-          fs.writeFileSync(退路, String(现在));
-          记上 = true;
-        } catch {
-          /* 退路也写不了：不发 */
+      // 本轮不发客户群、不发常规告警，也不发心跳；往我方群只发「状态写不了」和探活类（服务挂了 / 仍不通 / 恢复，T-1016）。
+      // 限频和探活连败不能靠状态文件，记在 退路文件；「状态写不了」满 60 分钟才再发。
+      const 送 = (内容) => 发(取, 配置.ALERT_WEBHOOK_OURS, 配置.ALERT_SECRET_OURS, 内容, 现在, "我方群");
+      const 头 = `[告警] ${实例} 告警状态写不了（${码}）\n数据目录磁盘满或无写权限；去重和限频失效，已暂停常规告警和客户群通知`;
+      const 发出 = [];
+      const 新退 = { 上次: 退.上次, 探活: { health: 地址们.length ? 新健康 : 状态.health, alerts: 探活条们(状态.alerts) } };
+      const 记 = () => 写退路(目录, 新退);
+      if (!记()) {
+        // 退路也写不了：什么都记不住，只在每个整点头 3 分钟里发一条，带上这次探活通不通（每 2 分钟一轮，一小时 1 到 2 条）
+        console.error("[ent-alert] 系统临时目录也写不了，只在整点发一条");
+        if (配置.ALERT_WEBHOOK_OURS && 现在 % 3600_000 < 3 * 60_000) {
+          const 内容 = `${头}；系统临时目录也写不了，只在每个整点提醒，请尽快处理。${地址们.length ? `\n探活：${地址们.map((u) => `${端口(u)} ${新健康[u].fails ? "不通" : "正常"}`).join("；")}` : ""}\n时间：${双时区(现在)}`;
+          if (await 送(内容)) 发出.push({ 内容, 客户: false });
         }
-        if (记上 && 配置.ALERT_WEBHOOK_OURS) {
-          const 内容 = `[告警] ${实例} 告警状态写不了（${码}）\n数据目录磁盘满或无写权限；去重和限频失效，已暂停常规告警和客户群通知，每小时提醒一次，请尽快处理。\n时间：${双时区(现在)}`;
-          // 没发出去：把限频时刻退回去，下一轮再发
-          if (!(await 发(取, 配置.ALERT_WEBHOOK_OURS, 配置.ALERT_SECRET_OURS, 内容, 现在, "我方群"))) {
-            fs.writeFileSync(退路, String(上次));
-            return { 发出: [] };
-          }
-          return { 发出: [{ 内容, 客户: false }] };
+        return { 发出 };
+      }
+      if (!配置.ALERT_WEBHOOK_OURS) return { 发出 };
+      // 都是先记上再发，肯定没送到的退回去、下一轮再发
+      for (const 项 of 待发.filter((x) => x.探活)) {
+        const 原 = structuredClone(状态.alerts[项.键]);
+        项.应用(true);
+        新退.探活.alerts = 探活条们(状态.alerts);
+        if (!记()) continue;
+        const 果 = await 送(项.内容);
+        if (果) {
+          项.应用(false);
+          发出.push({ 内容: 项.内容, 客户: false });
+        } else if (果 === false) {
+          if (原) 状态.alerts[项.键] = 原;
+          else delete 状态.alerts[项.键];
+        }
+        新退.探活.alerts = 探活条们(状态.alerts);
+        记();
+      }
+      if (现在 - 退.上次 >= 重报毫秒 || 现在 < 退.上次) {
+        新退.上次 = 现在;
+        const 内容 = `${头}，每小时提醒一次，请尽快处理。\n时间：${双时区(现在)}`;
+        const 果 = 记() ? await 送(内容) : null;
+        if (果) 发出.push({ 内容, 客户: false });
+        else if (果 === false) {
+          新退.上次 = 退.上次;
+          记();
         }
       }
-      return { 发出: [] };
+      return { 发出 };
     }
   }
 
   // @ 配置里有不合法的 open_id：只发我方、不计每小时上限；同一组不合法值只提醒一次（记在状态里），配置改对后清掉
   const 无效串 = 艾特.无效.join(",");
-  if (无效串 && 状态.cfgWarnAt !== 无效串) {
+  const 刚试过 = (t) => Number.isFinite(t) && 现在 >= t && 现在 - t < 重报毫秒; // 说不清收没收到的：满 60 分钟再试（T-1016）
+  if (无效串 && 状态.cfgWarnAt !== 无效串 && !(状态.cfgWarn试?.串 === 无效串 && 刚试过(状态.cfgWarn试.t))) {
     const 内容 = `[告警] ${实例} 配置提醒：ALERT_AT_EVEN 有 ${艾特.无效.length} 个 open_id 格式不对（应为 ou_ 开头的小写字母数字），已跳过，客户群这几位不会被 @\n时间：${双时区(现在)}`;
     if (dry) {
       发出提醒.push({ 内容, 客户: false });
@@ -563,6 +626,8 @@ async function 运行内(选项) {
         发出提醒.push({ 内容, 客户: false });
         状态.cfgWarnAt = 无效串;
       }
+      if (成功 === null) 状态.cfgWarn试 = { 串: 无效串, t: 现在 };
+      else delete 状态.cfgWarn试;
     }
   } else if (!无效串 && 状态.cfgWarnAt && !dry) delete 状态.cfgWarnAt;
 
@@ -676,9 +741,11 @@ async function 运行内(选项) {
     }
     const 欠 = 群们.filter((g) => !要发.includes(g)).map((g) => g.名);
     const 说不清 = [];
+    let 探活不清 = false;
     for (const g of 要发) {
       const 果 = await g.送();
-      if (!果) 欠.push(g.名);
+      if (项.探活 && 果 === null) 探活不清 = true;
+      else if (!果) 欠.push(g.名);
       else if (!项.恢复) 销留(项.键, g.名);
       if (项.探活) continue; if (果 !== false) 状态.到.push({ t: 现在, 名: g.名 });
       if (果 === null) {
@@ -694,8 +761,8 @@ async function 运行内(选项) {
     // 一个群都没发出去：不记已报 / 已恢复，下一轮再发；只差一个群的记着，下一轮只补那个群
     if (群们.length && 欠.length === 群们.length) continue;
     const 旧条 = 状态.alerts[项.键];
-    发出.push({ 内容: 项.内容, 客户: 项.客户 });
-    项.应用();
+    if (!探活不清) 发出.push({ 内容: 项.内容, 客户: 项.客户 });
+    项.应用(探活不清);
     if (项.恢复 && 状态.留[项.键]) 状态.留[项.键].恢复过 = true; // 另一个群还留着没收到的那条：补发时写明现已不再报
     if (项.恢复 && 欠.length) 状态.alerts[项.键] = { ...旧条, 恢复欠: 欠 };
     else if (状态.alerts[项.键]) {
@@ -710,7 +777,7 @@ async function 运行内(选项) {
 
   // 心跳：北京 09:00 起当天第一次，只发我方
   const 今天 = 北京日(现在);
-  if (北京时(现在) >= 9 && 状态.heartbeatDay !== 今天) {
+  if (北京时(现在) >= 9 && 状态.heartbeatDay !== 今天 && !刚试过(状态.心跳试)) {
     let 摘要 = "";
     try {
       const 起 = 现在 - 24 * 3600_000;
@@ -724,12 +791,15 @@ async function 运行内(选项) {
     const 成功 = dry || !配置.ALERT_WEBHOOK_OURS || (await 发(取, 配置.ALERT_WEBHOOK_OURS, 配置.ALERT_SECRET_OURS, 内容, 现在, "我方群"));
     if (成功) 发出.push({ 内容, 客户: false });
     if (成功 && !dry) 状态.heartbeatDay = 今天;
+    if (成功 === null) 状态.心跳试 = 现在;
+    else if (!dry) delete 状态.心跳试;
   }
 
   if (!dry) {
     if (地址们.length) 状态.health = 新健康;
     try {
       写状态(目录, 状态);
+      if (退.探活 && !写退路(目录, { 上次: 退.上次 })) fs.rmSync(退路文件(目录), { force: true }); // 已经并进状态，不能再盖回来
     } catch (e) {
       console.error(`[ent-alert] 状态写不了：${e && e.code ? e.code : "Error"}`);
     }

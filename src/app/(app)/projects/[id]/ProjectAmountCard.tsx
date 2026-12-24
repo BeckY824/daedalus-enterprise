@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 项目详情「项目金额总览」卡（1217A-179，Even E-1133 / E-1135 §7）：把原来散在资料区各处的金额行收到一处，固定顺序摆：
+ * 项目详情「项目金额总览」卡（1217A-179，Even E-1133 / E-1135 §7；E-1601 起是「项目资料」下面单独一张卡，没填的收进「展开没填的」）：把原来散在资料区各处的金额行收到一处，固定顺序摆：
  * 提成总额 → 预计成交金额 → 结算金额 / 币种 / 结算底价 / 状态 → 定金 → 合同金额 → 居间费 → 可开票金额 → 已开票金额 · 开票% → 已开票 → 当前回款 · 回款%。
  * 只在「财务管理」开着（服务端给了 结算）且不是创建人只读 / 金额遮挡视图时摆；关着时这些行回到原来的位置、一个字不变（行函数两边共用）。
  * 每一格谁能看、谁能填、怎么存都沿用原来那一格的判断和动作（就地改框、ProjectSettle、ProjectInvoicedRow 原样复用），这里只管顺序。
@@ -9,7 +9,7 @@
  */
 import ProjectSignDateRow from "./ProjectSignDateRow";
 import type { CSSProperties, ReactNode } from "react";
-import { Button } from "antd";
+import { Button, Card } from "antd";
 import { 金额, 合计文字, 按币种合计, 默认币种 } from "@/lib/currency";
 import { 空值符 } from "@/lib/empty-value";
 import { 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
@@ -22,6 +22,7 @@ import type { 项目详情 } from "./ProjectDetail";
 import ProjectInlineField from "./ProjectInlineField";
 import ProjectInvoicedRow from "./ProjectInvoicedRow";
 import ProjectSettle from "./ProjectSettle";
+import 只显已填 from "./OnlyFilled";
 import { 币种不同提示, FeeRows } from "./ProjectFeeRows";
 import { 合同格 } from "./ProjectContractsCard";
 import { 发票卡落点 } from "./ProjectInvoiceCard";
@@ -191,8 +192,8 @@ function 提成总额行({ p, 资料行, 键 }: 金额格上下文) {
   return (
     <div {...资料行()} data-testid="proj-amount-commission">
       <span {...键} data-tip="提成总额">提成总额</span>
-      {数 == null ? <span className="proj-one">{空值符}</span> : 钱字(金额(数, t.币种))}
-      <Button type="link" size="small" className="pi-jump" data-testid="proj-commission-jump" aria-label="去提成卡" onClick={() => 定位到模块(提成落点)}>提成卡</Button>
+      {数 == null ? <span className="proj-one" data-empty="提成总额">{空值符}</span> : 钱字(金额(数, t.币种))}
+      {数 != null && <Button type="link" size="small" className="pi-jump" data-testid="proj-commission-jump" aria-label="去提成卡" onClick={() => 定位到模块(提成落点)}>提成卡</Button>}
     </div>
   );
 }
@@ -202,8 +203,8 @@ export default function ProjectAmountCard({ c, 预计后 }: { c: 金额格上下
   const 钱组 = 钱组行(c);
   const 结算 = 结算块行(c, 钱组);
   return (
-    <div className="proj-amount-card" data-testid="proj-amount-card">
-      <div className="proj-one"><strong>项目金额总览</strong></div>
+    <Card className="proj-info proj-amount-card" title="项目金额总览" data-testid="proj-amount-card">
+      <只显已填 钮测试id="proj-amount-more">
       {提成总额行(c)}
       {预计成交行(c)}
       {预计后}
@@ -211,6 +212,7 @@ export default function ProjectAmountCard({ c, 预计后 }: { c: 金额格上下
       {c.p.结算?.赢单汇率 && <OrderFxDetail projectId={c.p.id} 汇率={c.p.结算.赢单汇率} />}
       {已开票行(c)}
       {回款行(c, true)}
-    </div>
+      </只显已填>
+    </Card>
   );
 }

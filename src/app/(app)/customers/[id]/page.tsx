@@ -92,6 +92,8 @@ import { 读客户三态, 读冷项目, 客户页要标冷 } from "@/lib/enterpr
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import CustomerStep from "./CustomerStep";
+import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
+import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { 别线客户页 } from "./pool-line-gate"; import { 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
 import OutOfCoachScope from "../../projects/[id]/OutOfCoachScope";
 import { 客户在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
@@ -489,7 +491,9 @@ export default async function CustomerDetailPage({
       企业背调={企 ? { 开: await 客户背调开着(), 能发起: !只读 && !(await 正在切换视图()) && 能发起客户背调(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织) } : undefined}
       // 资料格给不给点、摆不摆笔：和 patchCustomer / patchCustomerRegion 的 改客户挡 同一口径（PR #401 实操：总管理看别人的、公海客户原来有笔存不了）
       // 公海里改的入口不摆，删按删除挡另判（#403 审查）：删联系人 = deleteContact 的 删除挡（负责人本人或系统管理员）；删联系人附件 = access.ts 公海里只按系统管理员
+      // 切换视图（看别人视角）：资料格的笔也收起（T-1040），公海里的「删除」不给
       资料改挡={企 && !只读 ? await (async () => {
+        if (me.视图由) return { 话: 视图只读话, 公海: !!customer.pool };
         const org = 组织;
         const 话 = 改客户挡of(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, org);
         if (!话) return null;
@@ -510,6 +514,7 @@ export default async function CustomerDetailPage({
       仅看可建项目={企 && !!只读 && 教练建项目 && 能给客户建项目(me, 组织, false)}
       能改沟通={可改沟通}
       能删沟通={可删沟通} 删除设定={企 ? await 读删除设定(me, 组织) : null}
+      能删客户={企 && !只读 && 详情能删客户(me, 组织, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool })}
       客户状态选项={客户状态选项}
       // 客户状态按字典项上色；项目模式开着按项目自动算（10-30，lib/enterprise/cust-status-auto-db.ts），章只读
       客户状态色={客户状态字典 ? 客户状态色表(客户状态字典) : undefined}

@@ -56,7 +56,7 @@ import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
-import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
+import { useViewAs } from "@/components/ViewAsContext"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格, 去提成卡填底价, 开右栏格 } from "./ProjectFillRequired";
@@ -565,7 +565,7 @@ function 格标签({ 名, 必填, 标 }: { 名: string; 必填?: boolean; 标?: 
   return <div className={标 ? "fm-label draft-tag-item" : "fm-label"}>{必填 && <span className="fm-req" aria-hidden>*</span>}{名}{标}</div>;
 }
 /** 必填键 → 右栏就地改那一格的名字（ProjectInlineField 名），一样的不列 */
-const 右栏格名: Record<string, string> = { 项目级别: "级别", 主联系人: "联系人", 合同已生效: "合同状态", 已备货: "备货状态", 已签收: "物流状态", 预计成交日期: "预计成交", 项目所在地: "区域" };
+const 右栏格名: Record<string, string> = { 项目级别: "级别", 主联系人: "联系人", 合同已生效: "合同状态", 已备货: "备货状态", 已签收: "物流状态", 项目所在地: "区域" };
 /** 缺项小块点「去客户」的几项落在客户资料哪一格（customers/[id] RecordView 的 data-field / #field-xxx） */
 const 客户资料格: Record<string, string> = { 国家: "addrCountry", 客户等级: "level", 来源: "source", 联系方式: "numbers", ...客户格 };
 /** 企业版「来源」缺项的就地说法：客户页上没有来源那一格，渠道 / 渠道触点是建客户时选的（CustomerForm 企业来源必填） */
@@ -752,7 +752,7 @@ export default function ProjectDetail({
   const [删问于, set删问于] = useState<string | null>(null);
   /** 记录人本人 30 分钟内能改（11-19）：到点就收起「修改」，服务端照样拒 */
   const { 能改: 本人能改, 钟差 } = useOwnEditWindow(p.followUps.map((f) => f.本人可改到), p.服务器现在);
-  const 能改这条 = (f: 项目详情["followUps"][number]) => !f.正文收起 && (!!p.可改沟通 || 本人能改(f.本人可改到));
+  const 视图中 = useViewAs(), 可删沟通 = !视图中 && !!p.可删沟通, /* 切换视图时编辑、删除都不摆（T-1040） */ 能改这条 = (f: 项目详情["followUps"][number]) => !视图中 && !f.正文收起 && (!!p.可改沟通 || 本人能改(f.本人可改到));
   /** 转让项目（10-30，原名「转给…」；U-项目-07 起点了确认就转、不再等 6 秒撤销）：弹窗开着、选了谁 */
   const [转给框, set转给框] = useState(false);
   const [转给谁, set转给谁] = useState<string | null>(null);
@@ -788,7 +788,7 @@ export default function ProjectDetail({
   // 企业版交付结清只能在尾款结算点（客户 11-19 定稿）：不在那一步 = 那句话（交付卡按钮不摆），服务端 改节点问题 同一条
   const 交付不在尾款 = p.企业版 && p.交付只在尾款 && !交付了 ? 交付不在尾款话(当前, null, 字典) : null;
   const 异常 = p.result === "异常状态";
-  const 可改 = 能改 && !p.pooled;
+  const 可改 = 能改 && !p.pooled, 摆编辑 = 可改 && !视图中;
   // 企业版 11-01：只有负责人能改内容，总管理、上级、组员都只能看
   const 改不了话 = p.改不了话 ? p.改不了话 : p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改";
   const 不能改 = p.pooled ? (p.能领取 || p.领取不给 ? "这个项目在线索公海里，领取了才能改" : "这个项目在线索公海里，请找销售或销售管理领取后才能改") : 能改 ? undefined : 改不了话;
@@ -1529,7 +1529,7 @@ export default function ProjectDetail({
   const 卡内包 = 嵌入 ? 只显已填 : Fragment;
   // 项目金额总览卡（1217A-179）：「财务管理」开着才摆，把金额行收到一张卡里；关着时这些行还在原位置（行函数两边共用，逻辑在 ProjectAmountCard.tsx）
   const 卡开 = 摆金额总览卡(p);
-  const 金额格 = { p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认, 忙, 问已开票, 全见入口: !!嵌入 && !嵌入.进程变更卡, 折钱, 钱展开, set钱展开, 结算请求 };
+  const 金额格 = { p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认, 忙, 问已开票, 全见入口: !!嵌入 && !嵌入.进程变更卡, 折钱: 折钱 && !卡开, 钱展开, set钱展开, 结算请求 };
   const 金额核实行 = !p.钱不给 && p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
     <div {...资料行()} data-testid="proj-amount-pending">
       <span {...键}>金额核实</span>
@@ -1543,6 +1543,7 @@ export default function ProjectDetail({
       )}
     </div>
   );
+  const 金额总览 = 卡开 ? <ProjectAmountCard c={金额格} 预计后={金额核实行} /> : null; // E-1601：财务管理开着是单独一张卡，没开还夹在资料里
   const 项目卡 = (
     <Card
       // 设计语言 D5 · M10：行距 34、悬停整行浅底 + 行尾铅笔、改的时候标签顶对齐、卡头图标点击区 28 / 44（globals.css .proj-info）
@@ -1556,15 +1557,15 @@ export default function ProjectDetail({
           {底价标}
           {AI卡钮}
           <ProjectStarButton projectId={p.id} 初值={p.收藏了 ?? false} />
-          {可改 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
+          {摆编辑 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
         </span>
       ) : AI卡钮 ? (
         // 独立项目页（没嵌在客户页）有 AI 按钮时才包一层；没有就保持下面原样，不动现有 DOM
         <span className="cd-card-acts">
           {AI卡钮}
-          {可改 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
+          {摆编辑 && <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>}
         </span>
-      ) : 可改 && (p.企业版
+      ) : 摆编辑 && (p.企业版
         ? <Tooltip title="编辑项目"><Button type="text" size="small" icon={<EditOutlined />} aria-label="编辑项目" disabled={忙} onClick={() => set编辑开着(true)} /></Tooltip>
         : <Button type="link" size="small" disabled={忙} onClick={() => set编辑开着(true)}>编辑</Button>)}
     >
@@ -1646,7 +1647,7 @@ export default function ProjectDetail({
           />
         </div>
       )}
-      {卡开 ? <ProjectAmountCard c={金额格} 预计后={金额核实行} /> : <>{预计成交行(金额格)}{金额核实行}</>}
+      {!卡开 && <>{预计成交行(金额格)}{金额核实行}</>}
       {p.企业版 && p.成交钱 && (
         <>
           {!卡开 && 钱组行(金额格)}
@@ -1701,15 +1702,15 @@ export default function ProjectDetail({
       {!卡开 && 已开票行(金额格)}
       {p.企业版 && (
         <div {...资料行()}>
-          <span {...键}>预计成交</span>
+          <span className="proj-info-k is-full">预计成交日期</span>
           <ProjectInlineField<string | null>
-            名="预计成交"
+            名="预计成交日期"
             值={p.expectedDealAt ?? null}
             能改={字段能改("预计签约")}
             显示={(v) => (有值(v) ? v : (p.必填?.还差.includes("预计成交日期") ? 占位确认("预计成交日期") : 待填("预计成交日期")))}
             存={(v) => 存项目项({ expectedDealAt: v })}
             编辑器={({ 草稿, 提交, 忙 }) => (
-              <DatePicker aria-label="预计成交" autoFocus disabled={忙} style={{ width: "100%" }} value={草稿 ? dayjs(草稿) : null} onChange={(d) => 提交(d ? d.format("YYYY-MM-DD") : null)} />
+              <DatePicker aria-label="预计成交日期" autoFocus disabled={忙} style={{ width: "100%" }} value={草稿 ? dayjs(草稿) : null} onChange={(d) => 提交(d ? d.format("YYYY-MM-DD") : null)} />
             )}
           />
         </div>
@@ -2074,7 +2075,7 @@ export default function ProjectDetail({
               <span className="proj-fu-t" title={fmtDateTime(f.occurredAt)}>{smartTime(f.occurredAt)}</span>
               {f.已修改 && <span data-testid="follow-edited" title="这条沟通提交后改过，改了什么见操作日志" className="proj-fu-edited">已修改</span>}
               <沟通判定标 未计入={f.未计入} AI算有效={f.AI算有效} testId="follow-not-counted" />
-              {(能改这条(f) || p.可删沟通 || 卡点?.能发) && (
+              {(能改这条(f) || 可删沟通 || 卡点?.能发) && (
                 // 「…」放在这一行最右（时间已经靠右顶过来，这里不再 auto）：发卡点、修改、删除（10-30 发卡点从行上收进来）；删除 = 这一条下面长出确认条（dt.talkdel），见 删沟通条
                 <span className="proj-fu-kb">
                     <Dropdown
@@ -2087,7 +2088,7 @@ export default function ProjectDetail({
                           // 本人限时改的写清改到几点（原本就能改的不写）
                           ...(能改这条(f) ? [{ key: "edit", label: !p.可改沟通 && f.本人可改到 ? `修改（${dayjs(f.本人可改到).format("HH:mm")} 前可改）` : "修改" }] : []),
                           // ⋮ 里「删除」前一道分隔线（D4 · M7-c），和上面的常用动作隔开
-                          ...(p.可删沟通 ? [...(卡点?.能发 || 能改这条(f) ? [{ type: "divider" as const }] : []), { key: "delete", label: "删除", danger: true }] : []),
+                          ...(可删沟通 ? [...(卡点?.能发 || 能改这条(f) ? [{ type: "divider" as const }] : []), { key: "delete", label: "删除", danger: true }] : []),
                         ],
                         // 键盘回车选中菜单项时 rc-menu 不拦回车的默认动作：不拦的话这一下回车会落到刚弹出来的确认条按钮上，直接删掉（#402 复审）
                         onClick: ({ key, domEvent }) => {
@@ -2572,6 +2573,7 @@ export default function ProjectDetail({
           <卡名Provider value={项目卡名}>
             <aside className="cd-side" aria-label="项目资料">
               {折("项目资料", 项目卡)}
+              {折("项目金额总览", 金额总览)}
               {折("项目画像", 画像卡, 画像落点)}
               {折("项目附件", 附件卡, "project-attachments-fold")}
               {折(卡名("合同"), 合同卡, 合同卡落点)}
@@ -2582,8 +2584,8 @@ export default function ProjectDetail({
               {/* 待补底价时默认展开：负责人要在卡里填（提示挪到头部标记了，E-560） */}
               {折(卡名("提成"), 提成区, 提成落点, !!(p.提成?.待补底价 && !p.提成.实际))}
               {嵌入.进程变更卡 && 折(卡名("进程变更"), 变更卡, undefined, false)}
-              {p.关联 && 折(卡名("关联客户"), <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="客户" />, undefined, false)}
-              {p.关联 && 折(卡名("关联联系人"), <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="联系人" />, undefined, false)}
+              {p.关联 && 折(卡名("关联客户"), <ProjectRelate projectId={p.id} 关联={p.关联} 能改={摆编辑} 只="客户" />, undefined, false)}
+              {p.关联 && 折(卡名("关联联系人"), <ProjectRelate projectId={p.id} 关联={p.关联} 能改={摆编辑} 只="联系人" />, undefined, false)}
             </aside>
           </卡名Provider>
         </div>
@@ -2633,9 +2635,10 @@ export default function ProjectDetail({
             </div>
             <aside className="proj-side" aria-label="项目资料">
               {折("项目", 项目卡)}
+              {折("项目金额总览", 金额总览)}
               {折("项目画像", 画像卡, 画像落点)}
-              {p.关联 && 折("关联客户", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="客户" />)}
-              {p.关联 && 折("关联联系人", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={可改} 只="联系人" />)}
+              {p.关联 && 折("关联客户", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={摆编辑} 只="客户" />)}
+              {p.关联 && 折("关联联系人", <ProjectRelate projectId={p.id} 关联={p.关联} 能改={摆编辑} 只="联系人" />)}
               {折("交付", 交付卡)}
               {折("项目组", 项目组卡)}
               {折("提成", 提成区, 提成落点)}

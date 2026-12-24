@@ -81,7 +81,7 @@ const 详情 = async (page: Page, x: object = {}, 能改 = true) => {
 const 格 = (page: Page, 名: string) => page.locator(`[data-inline-field="${名}"]`);
 const 笔 = (page: Page, 名: string) => page.getByRole("button", { name: `改${名}`, exact: true });
 const 编辑记录 = (page: Page) => page.evaluate(() => (window as unknown as 窗).__编辑 as unknown[][] | undefined);
-const 全部入口 = ["级别", "金额", "定金金额", "合同金额", "合同状态", "需求描述", "痛点标注", "预计成交", "备注", "沟通内容"];
+const 全部入口 = ["级别", "金额", "定金金额", "合同金额", "合同状态", "需求描述", "痛点标注", "预计成交日期", "备注", "沟通内容"];
 
 it("能改的人：项目卡各格、沟通正文都有入口；项目卡右上那颗编辑项目还在", async () => {
   const { page, errors } = await 开();
@@ -124,7 +124,7 @@ it("字段权限只能看的格没入口，别的格还在", async () => {
   try {
     await 详情(page, { 只能看字段: ["商机金额", "痛点标注"] });
     for (const 名 of ["金额", "定金金额", "合同金额", "需求描述", "痛点标注"]) expect(await 笔(page, 名).count(), 名).toBe(0);
-    for (const 名 of ["级别", "合同状态", "预计成交", "备注", "沟通内容"]) expect(await 笔(page, 名).count(), 名).toBe(1);
+    for (const 名 of ["级别", "合同状态", "预计成交日期", "备注", "沟通内容"]) expect(await 笔(page, 名).count(), 名).toBe(1);
   } finally { await page.close(); }
 });
 

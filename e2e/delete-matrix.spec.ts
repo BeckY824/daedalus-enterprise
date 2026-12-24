@@ -87,7 +87,8 @@ test("删客户（批量 3 位）+ 撤销导入批次：叫「学员」时确认
   try {
     await page.goto("/customers");
     for (const n of 名) await page.locator("tr.ant-table-row", { hasText: n }).getByRole("checkbox").check();
-    await page.getByRole("button", { name: /^delete 删\s*除$|^删\s*除$/ }).click();
+    // 列表批量条上的钮跟工作区叫法（T-1040「删除学员」）
+    await page.getByRole("button", { name: /^(delete )?删除学员$/ }).click();
 
     const 框 = page.getByRole("dialog");
     if (企业版) {

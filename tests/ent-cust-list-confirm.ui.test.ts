@@ -8,6 +8,7 @@
  *   1024 / 1280 / 1366 宽、超长客户名：框不撑出页面、确认键点得到。
  * 认元素用 role / 文字，不认 antd 内部类名。
  */
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -41,7 +42,7 @@ const 桩: Plugin = { name: "cust-list-confirm", setup(b) {
     export const assignSalesOwner=async(ids,to,因)=>{(window.__调??=[]).push(['转',ids,to,因]);return window.__转回??{ok:true,updated:ids.length,unchanged:0,原值:ids.map(id=>({id,值:'me'}))}};
     export const 取全部客户ids=async(条件)=>{(window.__调??=[]).push(['全',条件]);return window.__全回??{ok:true,ids:[],只读:0}};
     export const deleteCustomers=async(ids)=>{(window.__调??=[]).push(['删',ids]);return window.__删回??{ok:true,deleted:ids.length}};
-    export const 删除前清点=async()=>({跟进:6,计划和待办:0,签约:0,签约金额:[],联系人:2,线索:0,进回收站:true,项目:1});
+    export const 删除前清点=async()=>({跟进:6,计划和待办:0,签约:0,签约金额:[],联系人:2,线索:0,进回收站:true,保留天数:30,项目:1});
     export const 客户删除预检=async()=>({ok:true});
     export const 转走项目预览of=async(ids,to)=>{if(window.__慢预览)await window.__慢预览;return({项目数:1,项目:[{name:'VR 乐园二期'+名,客户:名,负责人:null}],...(window.__要说明?{要说明:true,同事在推:[],最近跟进:null,重复咨询:0}:{}),...(window.__要确认===undefined?{}:{要确认:typeof window.__要确认==='function'?window.__要确认(to):window.__要确认})})};`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -52,15 +53,15 @@ beforeAll(async () => {
   列表包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import CustomersView from '@/app/(app)/customers/CustomersView';
+    import CustomersView from '@/app/(app)/customers/CustomersView';import {切换视图Provider} from '@/components/ViewAsContext';
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张'+'超长名字'.repeat(8),email:'s2',role:'SALES',active:true},{id:'u3',name:'小李',email:'s3',role:'SALES',active:true}];
     const 行=(id,owner,名)=>({id,name:名+长,phone:'1380000000'+id.slice(1),school:长,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',salesOwnerId:owner,salesOwnerName:owner==='me'?'小王':'小张',createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:null,signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null});
     const rows=[行('c1','me','我的一'),行('c2','me','我的二'),行('c3','u2','别人的')];
-    window.__render=()=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}>
+    window.__render=(视图)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><切换视图Provider value={!!视图}><我Provider value={{id:'me',name:'小王'}}>
       <CustomersView rows={rows} total={3} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{}} 客户数={3} 企业版 能转出自己的 删不了ids={['c3']} 转让原因={{选项:['工作调整','其他'],自己:'me'}}/>
-    </我Provider></BusinessProvider></App></ConfigProvider>);
+    </我Provider></切换视图Provider></BusinessProvider></App></ConfigProvider>);
   `);
   交接包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
@@ -135,7 +136,7 @@ it("批量删除：勾到别人的不整批拦，框里写跳过谁、只删自�
   try {
     await 勾(page, ["c1", "c3"]);
     await 批量钮(page, /删除/).click();
-    await expect.poll(() => 框(page).innerText()).toMatch(/删除「我的一[\s\S]*跳过[\s\S]*别人的[\s\S]*不是你负责的，留在原处[\s\S]*能恢复/);
+    await expect.poll(() => 框(page).innerText()).toMatch(/删除[^「\n]+「我的一[\s\S]*跳过[\s\S]*别人的[\s\S]*不是你负责的，留在原处[\s\S]*能恢复/);
     expect(await 框量(page, /^删除$/)).toEqual(好);
     await 框(page).getByRole("button", { name: /^取\s?消$/ }).click();
     await expect.poll(() => 框(page).isVisible()).toBe(false);
@@ -143,6 +144,8 @@ it("批量删除：勾到别人的不整批拦，框里写跳过谁、只删自�
     await 批量钮(page, /删除/).click();
     await 框(page).getByRole("button", { name: /^删除$/ }).click();
     await expect.poll(() => 调(page)).toEqual([["删", ["c1"]]]);
+    // 删完说一句：哪位、几天内能恢复（天数是清点回来的那个数，不写死）
+    await expect.poll(() => page.locator("body").innerText()).toMatch(new RegExp(`已删除${DEFAULT_BUSINESS.customer}「我的一[^」]*」，30 天内可恢复`));
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -162,6 +165,44 @@ it("批量删除被服务端挡：原因写在框里、框不关，没有成功�
   } finally { await page.close(); }
 });
 
+it("批量删两位：标题和删完那句写几位", async () => {
+  const { page, errors } = await 开(列表包, 1280, "tr.ant-table-row");
+  try {
+    await 勾(page, ["c1", "c2"]);
+    await 批量钮(page, new RegExp(`^delete 删除${DEFAULT_BUSINESS.customer}$|^删除${DEFAULT_BUSINESS.customer}$`)).click();
+    await expect.poll(() => 框(page).innerText()).toContain(`删除 2 位${DEFAULT_BUSINESS.customer}`);
+    await 框(page).getByRole("button", { name: "删除 2 位" }).click();
+    await expect.poll(() => page.locator("body").innerText()).toContain(`已删除 2 位${DEFAULT_BUSINESS.customer}，30 天内可恢复`);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("勾两位、只删成一位（另一位已在别处删掉）：删完那句写 1 位，不写是哪位", async () => {
+  const { page, errors } = await 开(列表包, 1280, "tr.ant-table-row");
+  try {
+    await page.evaluate(() => Object.assign(window, { __删回: { ok: true, deleted: 1 } }));
+    await 勾(page, ["c1", "c2"]);
+    await 批量钮(page, new RegExp(`删除${DEFAULT_BUSINESS.customer}$`)).click();
+    await 框(page).getByRole("button", { name: "删除 2 位" }).click();
+    await expect.poll(() => page.locator("body").innerText()).toMatch(/已删除[^\n]*天内可恢复/);
+    expect(await page.locator("body").innerText()).toContain(`已删除 1 位${DEFAULT_BUSINESS.customer}，30 天内可恢复`);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("切换视图（看别人视角）：行尾和批量的编辑、删除都收起", async () => {
+  const { page, errors } = await 开(列表包, 1280, "tr.ant-table-row");
+  try {
+    expect(await page.getByRole("button", { name: /^更多操作 我的一/ }).count(), "平时有「⋯」").toBe(1);
+    await page.evaluate(() => (window as unknown as { __render: (v: boolean) => void }).__render(true));
+    await expect.poll(() => page.getByRole("button", { name: /^更多操作 / }).count(), { message: "菜单里只有编辑、删除的，整颗不摆" }).toBe(0);
+    await 勾(page, ["c1"]);
+    await page.locator(".list-sel").waitFor();
+    expect(await 批量钮(page, /删除/).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("勾的全是别人的：删除键灰着", async () => {
   const { page } = await 开(列表包, 1280, "tr.ant-table-row");
   try {
@@ -174,7 +215,7 @@ it("行菜单删除：后果框，取消不生效", async () => {
   const { page } = await 开(列表包, 1366, "tr.ant-table-row");
   try {
     await page.getByRole("button", { name: /^更多操作 我的一/ }).click();
-    await page.getByRole("menuitem", { name: "删除" }).click();
+    await page.getByRole("menuitem", { name: `删除${DEFAULT_BUSINESS.customer}`, exact: true }).click();
     await expect.poll(() => 框(page).innerText()).toMatch(/一起走[\s\S]*2 位联系人、1 个项目、6 条沟通记录进回收站/);
     await page.keyboard.press("Escape");
     await expect.poll(() => 框(page).isVisible()).toBe(false);

@@ -451,6 +451,8 @@ export default function CustomersView({
     return () => clearTimeout(t);
   }, [导出话]);
   const 视图中 = useViewAs();
+  /** 切换视图（看别人视角）时只能看：编辑、删除不摆（T-1040）；真正的拦在服务端 */
+  const 摆删除 = 能删 && !视图中;
   const { 问删除 } = useDeleteCustomers((话) => 说(话, true), 删除设定);
   /** 确认框、按钮读屏名里叫这一行（11-19 企业版全称选填：空着兜简称 / 客户编号） */
   const 叫 = (r: CustomerRow) => (企业 ? 客户显名(r) : r.name);
@@ -1312,12 +1314,12 @@ export default function CustomersView({
             key: "assign", label: "分配给同事",
             children: 成员选项(分给们).map((o) => ({ key: `assign:${o.value}`, label: o.label, disabled: o.disabled, onClick: async () => 公海提示(await 分配公海([r.id], o.value), "分配", [r.id]) })),
           }] : []),
-          { key: "edit", label: "编辑", onClick: () => 去编辑(r) },
+          ...(视图中 ? [] : [{ key: "edit", label: "编辑", onClick: () => 去编辑(r) }]),
           // 先数清会一起删掉什么再问（排查 B1，见 useDeleteCustomers）；点了照旧弹后果确认框（P-界面-40）
           // L-新2：删除是危险项——红字、上面一道分隔线，和编辑隔开
-          ...(能删 && !删不了.has(r.id) ? [
+          ...(摆删除 && !删不了.has(r.id) ? [
             { type: "divider" as const, key: "delete-sep" },
-            { key: "delete", label: 删除设定?.申请 ? "申请删除" : "删除", danger: true, onClick: () => void 问删除([{ id: r.id, name: 叫(r) }]) },
+            { key: "delete", label: 删除设定?.申请 ? "申请删除" : `删除${b.customer}`, danger: true, onClick: () => void 问删除([{ id: r.id, name: 叫(r) }]) },
           ] : []),
         ];
         return (
@@ -1338,9 +1340,9 @@ export default function CustomersView({
               )}
               {/* 菜单画在 body 上，但 React 事件照组件树冒泡到这一行：不拦住，点完就跟着进了记录页 */}
               {/* 展开时先把表单料拿起来（同「新建 ▾」），点「编辑」多半不用再等；还在取时这一行的按钮转圈、各行菜单都点不了（防连点） */}
-              <Dropdown trigger={["click"]} disabled={!!编辑取中} onOpenChange={(开) => { 取领取闸().菜单动了(); if (开) { void 要表单料(false); 预取弹框(); } }} menu={{ items: 菜单, onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
+              {菜单.length > 0 && <Dropdown trigger={["click"]} disabled={!!编辑取中} onOpenChange={(开) => { 取领取闸().菜单动了(); if (开) { void 要表单料(false); 预取弹框(); } }} menu={{ items: 菜单, onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
                 <Button className="row-act" aria-label={`更多操作 ${叫(r)}`} type="text" size="small" icon={<MoreOutlined />} loading={编辑取中 === r.id} />
-              </Dropdown>
+              </Dropdown>}
             </Space>
             {公海里 && 能新建和领取 && 能领 && 领不回.has(r.id) && <div className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{原负责人不能领回提示}</div>}
           </div>
@@ -1678,7 +1680,7 @@ export default function CustomersView({
         }
         // 跨页全选只客户页开、且能批量转让才给（页外的只能转让，不能转就没事可做，T-0813）（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
         跨页选={能跨页选 ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
-        批量={/* 这一页一样批量操作都做不了 = 不给勾选列，条件同下面各个钮（T-0813） */ !(摆批量转让 || !企业 || 能删 || (!不问归属 && (公海页 ? 能分配公海 || (能新建和领取 && 能领) : rows.some((r) => (r.pool ? 子集 && 能新建和领取 && 能领 : !放不了.has(r.id)))))) ? undefined : (selected, 清空, 选中行) => {
+        批量={/* 这一页一样批量操作都做不了 = 不给勾选列，条件同下面各个钮（T-0813） */ !(摆批量转让 || !企业 || 摆删除 || (!不问归属 && (公海页 ? 能分配公海 || (能新建和领取 && 能领) : rows.some((r) => (r.pool ? 子集 && 能新建和领取 && 能领 : !放不了.has(r.id)))))) ? undefined : (selected, 清空, 选中行) => {
           const 全领不回 = 选中行.some((r) => r.pool) && 选中行.filter((r) => r.pool).every((r) => 领不回.has(r.id));
           // 跨页全选（选择全部 M 位）后勾的含页外的客户：页上看不见他们，退回公海 / 删除 / 批量状态这些不摆，只留「转让给同事」（服务端逐条照旧判）
           const 含页外 = selected.length > 选中行.length;
@@ -1765,7 +1767,7 @@ export default function CustomersView({
             >
               <Button size="small" icon={<TagsOutlined />}>批量状态</Button>
             </Dropdown>}
-            {!含页外 && !含只读能转 && 能删 && <WhyOff why={selected.every((id) => 删不了.has(id)) && 批量删灰话(选中行.length > 0 && 选中行.every((r) => !!r.pool))}><Button
+            {!含页外 && !含只读能转 && 摆删除 && <WhyOff why={selected.every((id) => 删不了.has(id)) && 批量删灰话(选中行.length > 0 && 选中行.every((r) => !!r.pool))}><Button
               size="small"
               icon={<DeleteOutlined />}
               // 写出是谁、会一起删掉什么（排查 B1）：人得对得上自己勾的是哪几位
@@ -1776,7 +1778,7 @@ export default function CustomersView({
                 void 问删除(selected.filter((id) => !删不了.has(id)).map(名), 清空, selected.filter((id) => 删不了.has(id)).map(名));
               }}
             >
-              {删除设定?.申请 ? "申请删除" : "删除"}
+              {删除设定?.申请 ? "申请删除" : `删除${b.customer}`}
             </Button></WhyOff>}
             {/* 其他按钮没了要说为什么（窄宽度：文字自己换行、不挤按钮）；跨页全选数不出 N 就不写数 */}
             {含只读能转 && <span className="muted list-sel-note" data-testid="只能转让提示">{含页外 ? "含只能转让的客户，其他操作先去掉这几位" : `含 ${只读能转数} 位只能转让的客户，其他操作先去掉这几位`}</span>}

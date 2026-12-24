@@ -393,7 +393,7 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
             `- 项目「${净(p.name)}」：${p.phase} / ${p.节点显示}${p.result ? `（结局：${p.result}）` : "（进行中）"}`,
             p.pooledAt ? "  在公海" : null,
             `  上次承诺 / 下一步：${p.nextStepText ? 净(p.nextStepText) : "（没记）"}${p.nextStepAt ? `，约定 ${dayjs(p.nextStepAt).format("YYYY-MM-DD")}` : ""}`,
-            p.expectedDealAt ? `  预计成交：${dayjs(p.expectedDealAt).format("YYYY-MM-DD")}` : null,
+            p.expectedDealAt ? `  预计成交日期：${dayjs(p.expectedDealAt).format("YYYY-MM-DD")}` : null,
             p.painPoints && !痛点藏 ? `  痛点：${净(p.painPoints).slice(0, 200)}` : null,
             主 ? `  主联系人：${人名(主)}` : null,
             角.length ? `  关键联系人角色：${角.join("；")}` : null,

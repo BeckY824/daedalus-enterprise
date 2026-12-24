@@ -16,6 +16,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 设C2可见范围 } from "./helpers/c2-switches";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -23,7 +24,6 @@ import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
-import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 看得到, 读的我, 现在的组员客户, 现在的创建人客户, 现在的条线建的客户, 现在的公海回避 } from "@/lib/team-scope";
 import { 看得到的客户数, 看得到的非公海数 } from "@/lib/scope-sql";
 import { 读客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
@@ -141,8 +141,8 @@ afterAll(() => {
 /**
  * c2 现值里动可见范围的开关（按组织看客户、教练范围、只看某人上面已经开了）。字段权限表 c2 没改过任何一格，开了不限任何人。
  * 公海按线（P-公海-21）：别线的公海客户 / 项目，列表里照有，项目页只给名字，X³ 不数。
+ * 开关键在 helpers/c2-switches.ts，和旅程用例共用。
  */
-const C2开关 = [公海按线开关key, 规则.字段权限.key, 规则.线索分配.key];
 /** 三条线的公海客户，各带一个公海项目（业务线跟客户）；空 = 没线、也没进过公海的留痕，说不清线、对谁都放行 */
 const 线公海 = [["外", "外贸"], ["内", "内贸"], ["空", null]] as const;
 const 公海客户id = ["公海客", ...线公海.map(([k]) => `公海客${k}`)];
@@ -156,16 +156,12 @@ async function 开C2() {
     await raw.customer.create({ data: { id: `公海客${k}`, name: `公海客${k}`, phone: 哨兵电话(100 + i), salesOwnerId: id("总管"), bizLine: 线, createdAt: 前(5), pool: { create: { at: 前(1) } } } });
     await raw.project.create({ data: { id: `公海项${k}`, name: `公海项${k}`, customerId: `公海客${k}`, bizLine: 线, ownerId: id("总管"), creatorId: id("总管"), createdAt: 前(4), pooledAt: 前(1) } });
   }
-  for (const k of C2开关) await setSetting(k, true);
-  invalidateSettingsCache();
-  忘掉企业版范围();
+  await 设C2可见范围(true);
 }
 async function 关C2() {
-  for (const k of C2开关) await setSetting(k, false);
   await raw.project.deleteMany({ where: { id: { in: 线公海.map(([k]) => `公海项${k}`) } } });
   await raw.customer.deleteMany({ where: { id: { in: 线公海.map(([k]) => `公海客${k}`) } } });
-  invalidateSettingsCache();
-  忘掉企业版范围();
+  await 设C2可见范围(false);
 }
 
 /** 逐个客户判：负责人 / 公海认 看得到，另加范围里算好的三份名单（组员、创建人、本线建的），公海回避的除外 */
