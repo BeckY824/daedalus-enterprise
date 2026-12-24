@@ -4,7 +4,7 @@ import path from "node:path";
 import { 设置项们, 搜设置, 只个人可见段 } from "@/lib/enterprise/settings-registry";
 import { 规则, 规则名们 } from "@/lib/enterprise/rules-table";
 import { 开关of } from "@/lib/enterprise/switch-table";
-import { 旧深链们 } from "@/lib/enterprise/settings-groups";
+import { 旧深链们, 段别名 } from "@/lib/enterprise/settings-groups";
 
 const 目录 = path.join(__dirname, "../src/app/(app)/settings");
 /** 递归读：段文件在 settings/seg/*.tsx（单 2 拆段），键是相对 settings/ 的路径 */
@@ -112,7 +112,7 @@ describe("设置项注册表 守门", () => {
       const a = 搜设置(w, 系统管理员段).length;
       const b = 搜设置(w, 成员段).length;
       expect(b, w).toBeLessThanOrEqual(a);
-      for (const h of 搜设置(w, 成员段)) expect([...成员段], h.项.id).toContain(h.段);
+      for (const h of 搜设置(w, 成员段)) expect(只个人可见段, h.项.id).toContain(段别名[h.段] ?? h.段);
     }
     expect(搜设置("角色", 系统管理员段).length).toBeGreaterThan(搜设置("角色", 成员段).length);
     expect(搜设置("部门", 成员段).every((h) => h.项.段 === "rules")).toBe(true);
