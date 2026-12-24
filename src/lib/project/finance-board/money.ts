@@ -170,20 +170,21 @@ export function 批到账of(币种: string, 到账们: readonly 批次到账[]):
 const 批已收 = (b: 平台批): number => (b.到账已确认 ? b.到账分 ?? 0 : 0);
 /**
  * 每批：应收 = 各单订单金额减确认的退货，再减确认的优惠；开票差 = 订单金额 - 开票，只供核对。
+ * 没结清的：到得比应收多的那部分单列 多到待结转，待结算最低 0。
  * 财务点了结清才有 差额 = 应收 - 到账、累计 = 上批累计 + 期初差额 + 差额（同平台同币种，按到账先后）；没结清的两个都是 null，应收减已确认的到账算 待结算
  */
-export function 平台结转(批们: readonly 平台批[]): (平台批 & { 应收: number; 待结算: number; 差额: number | null; 累计: number | null; 开票差: number | null })[] {
+export function 平台结转(批们: readonly 平台批[]): (平台批 & { 应收: number; 待结算: number; 多到待结转: number; 差额: number | null; 累计: number | null; 开票差: number | null })[] {
   const 累 = new Map<string, number>(), 到了 = (b: 平台批) => b.已结清, 排 = (b: 平台批) => (到了(b) ? b.时刻 ?? 0 : Infinity);
   return 批们.filter((b) => !b.作废).sort((a, b) => (排(a) === 排(b) ? (a.id < b.id ? -1 : 1) : 排(a) - 排(b))).map((b) => {
     const 应收 = 加(b.单们.map(单应收)) - (b.优惠已确认 ? b.优惠分 : 0);
     const 开票差 = b.开票分 === null ? null : 加(b.单们.map(单订单额)) - b.开票分;
-    if (!到了(b)) return { ...b, 应收, 待结算: 应收 - 批已收(b), 差额: null, 累计: null, 开票差 };
+    if (!到了(b)) return { ...b, 应收, 待结算: Math.max(0, 应收 - 批已收(b)), 多到待结转: Math.max(0, 批已收(b) - 应收), 差额: null, 累计: null, 开票差 };
     const 差额 = 应收 - 批已收(b), 键 = JSON.stringify([b.平台, b.币种]), 累计 = (累.get(键) ?? 0) + (b.期初差额分 ?? 0) + 差额;
     累.set(键, 累计);
-    return { ...b, 应收, 待结算: 0, 差额, 累计, 开票差 };
+    return { ...b, 应收, 待结算: 0, 多到待结转: 0, 差额, 累计, 开票差 };
   });
 }
-export type 平台合计行 = { 平台: string | null; 币种: string; 应收: number; 已收: number; 余额: 0; 待结算: number; 待结转: number };
+export type 平台合计行 = { 平台: string | null; 币种: string; 应收: number; 已收: number; 余额: 0; 待结算: number; 待结转: number; 多到待结转: number };
 /**
  * 同平台同币种一行，总数里平台单只从这里来。余额一直是 0：待结算（没进批次的、进了没到账的）和待结转都不算欠款、不催、不算预收。
  * 没进批的 = 没有挂在任何没作废批次上的平台单，只传新单（老单进批次前算在 拆老单 的历史未核，进了批次才从那边拿掉）；还不知道哪个平台时 平台 = null
@@ -191,13 +192,13 @@ export type 平台合计行 = { 平台: string | null; 币种: string; 应收: n
 export function 平台合计(批们: readonly 平台批[], 没进批的: readonly (平台单 & { 平台: string | null; 币种: string })[] = []): 平台合计行[] {
   const m = new Map<string, 平台合计行>();
   const 行 = (平台: string | null, 币种: string): 平台合计行 => {
-    const 键 = JSON.stringify([平台, 币种]), v = m.get(键) ?? { 平台, 币种, 应收: 0, 已收: 0, 余额: 0 as const, 待结算: 0, 待结转: 0 };
+    const 键 = JSON.stringify([平台, 币种]), v = m.get(键) ?? { 平台, 币种, 应收: 0, 已收: 0, 余额: 0 as const, 待结算: 0, 待结转: 0, 多到待结转: 0 };
     m.set(键, v);
     return v;
   };
   for (const b of 平台结转(批们)) {
     const v = 行(b.平台, b.币种);
-    v.应收 += b.应收; v.待结算 += b.待结算; v.已收 += 批已收(b);
+    v.应收 += b.应收; v.待结算 += b.待结算; v.多到待结转 += b.多到待结转; v.已收 += 批已收(b);
     if (b.累计 !== null) v.待结转 = b.累计;
   }
   for (const d of 没进批的) { const v = 行(d.平台, d.币种), n = 单应收(d); v.应收 += n; v.待结算 += n; }
