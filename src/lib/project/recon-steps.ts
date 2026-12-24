@@ -258,7 +258,7 @@ export async function 写一步(me: 操作人, s: 步, 依据: string, deps?: Pa
     case "项目钱": return 核对改项目钱(me, 号, v);
     case "回款": { const { 另填汇率, ...改 } = v; return 核对改回款(me, 号, 改, { 另填汇率: 另填汇率 === true, deps }); }
     case "汇率": return 手填回款汇率(me, 号, { rate: v.rate, reason: 依据 });
-    case "发票": return 改发票(me, 号, { ...v, prevAmount: s.期.amount, prevCurrency: s.期.currency, prevInvoiceTotal: s.期.invoiceTotal, amountReason: `${其他原因前缀}${依据}` });
+    case "发票": return 改发票(me, 号, { ...v, red: Number(s.期.amount) < 0, prevAmount: s.期.amount, prevCurrency: s.期.currency, prevInvoiceTotal: s.期.invoiceTotal, amountReason: `${其他原因前缀}${依据}` });
     case "发票作废": return 作废发票(me, 号, String(v.原因), 现在);
     case "结算": return 填结算(me, 号, { 结算金额: v.结算金额 as number, 币种: v.币种 as string, ...(v.底价 !== undefined ? { 底价: v.底价 as number } : {}), ...(v.已开票金额 !== undefined ? { 已开票金额: v.已开票金额 as number } : {}) }, 现在, deps);
     case "补底价": return 存项目底价(me, 号, v.底价 as number, 现在);

@@ -99,7 +99,7 @@ describe("存价和可见范围", () => {
       expect(await 同意(1, 后(5), u), u.name).toMatchObject({ ok: false });
       const 见 = await 以(u, () => 读建议价(u, 项目id));
       if (见) expect(见, u.name).toEqual({ 能看: false, 已附同意: true });
-      expect(await 以(u, async () => 改价记录们(项目id, u, await 权限组织())), u.name).toEqual([]);
+      expect((await 以(u, async () => 改价记录们(项目id, u, await 权限组织())))?.全 ?? false, u.name).toBe(false);
     }
     // 看得见项目的几位拿到「已附同意」这一个是否
     for (const u of [上级, 只读]) expect(await 以(u, () => 读建议价(u, 项目id)), u.name).toEqual({ 能看: false, 已附同意: true });

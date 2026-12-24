@@ -55,7 +55,7 @@ import { hasVisibleText } from "@/lib/form-validation";
 import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
-import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
+import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link"; import { 判导入行, 名称待核结果, type 待核行 } from "@/lib/enterprise-import/name-list";
 import { 邮箱那一批, 微信那一批, 阿里那一批 } from "./import-rows";
@@ -954,8 +954,9 @@ async function 撤这一批(
           continue;
         }
         // 名下项目有已确认的回款（删客户连带删项目）：不删、留下并写明（金额第二刀；关着开关查不到行 = 照旧）
-        if ((await 有已确认回款的客户(prisma as never, [c.id])).size) {
-          没动.push({ name: 叫这位(c), 原因: 有已确认回款话 });
+        const 挡 = await 不能彻底删话(prisma as never, "客户", [c.id]);
+        if (挡) {
+          没动.push({ name: 叫这位(c), 原因: 挡 });
           continue;
         }
         // 这一批末尾一起删；查完到删之间被手工删了也算撤到了（deleteMany 不抛）

@@ -70,25 +70,18 @@ export async function 读建议价(me: 谁, projectId: string): Promise<建议�
   const 看得见 = await prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { id: true } });
   const p = await 看全部(() => prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { ownerId: true, pooledAt: true, amount: true, currency: true } }));
   if (!p || (!看得见 && !能办("财务", me, org))) return null;
-  if (!能看建议价(me, p, org)) {
-    const n = await 看全部(() => prisma.entPriceLog.count({ where: { projectId, kind: "低价" } }));
-    return { 能看: false, 已附同意: n > 0 };
-  }
-  const [f, 记录, 办法] = await Promise.all([
+  const 读出 = await 改价记录们(projectId, me, org);
+  if (!能看建议价(me, p, org) || !读出?.全) return { 能看: false, 已附同意: !!读出?.已附同意 };
+  const [f, 办法] = await Promise.all([
     看全部(() => prisma.entProjectFinance.findUnique({ where: { projectId }, select: { suggestedPrice: true, suggestedCurrency: true, quotedBy: true } })),
-    改价记录们(projectId, me, org),
     读低价办法(),
   ]);
   const 价 = f?.suggestedPrice != null && f.suggestedCurrency ? { price: f.suggestedPrice, currency: f.suggestedCurrency, quotedBy: f.quotedBy ?? "" } : null;
-  const 图们 = 记录.length ? await 看全部(() => prisma.attachment.findMany({ where: { projectId, priceLogId: { not: null } }, select: { id: true, priceLogId: true } })) : [];
   const r = 价 && p.amount > 0 ? await 看全部(() => 比一下(prisma, projectId, p)) : null;
   return {
     能看: true, 价, 成交: { amount: p.amount, currency: p.currency }, 办法,
     提示: r?.结果 === "币种不同" ? 币种不同话 : r?.结果 === "低" ? r.拦 : null,
-    记录: 记录.map((x) => ({
-      id: x.id, kind: x.kind, moment: x.moment, price: x.price, currency: x.currency, quotedBy: x.quotedBy, dealAmount: x.dealAmount, reason: x.reason,
-      createdAt: x.createdAt.toISOString(), 图: 图们.filter((a) => a.priceLogId === x.id).map((a) => a.id),
-    })),
+    记录: 读出.记录们.map(({ byUserId: _, createdAt, 截图, ...x }) => ({ ...x, createdAt: createdAt.toISOString(), 图: 截图 })).reverse(),
   };
 }
 
