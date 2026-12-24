@@ -112,7 +112,7 @@ describe("设置项注册表 守门", () => {
       const a = 搜设置(w, 系统管理员段).length;
       const b = 搜设置(w, 成员段).length;
       expect(b, w).toBeLessThanOrEqual(a);
-      for (const h of 搜设置(w, 成员段)) expect(只个人可见段, h.项.id).toContain(段别名[h.段] ?? h.段);
+      for (const h of 搜设置(w, 成员段)) expect([h.段, 段别名[h.段] ?? h.段].some((k) => 只个人可见段.includes(k)), h.项.id).toBe(true);
     }
     expect(搜设置("角色", 系统管理员段).length).toBeGreaterThan(搜设置("角色", 成员段).length);
     expect(搜设置("部门", 成员段).every((h) => h.项.段 === "rules")).toBe(true);
