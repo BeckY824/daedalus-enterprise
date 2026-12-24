@@ -34,9 +34,9 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 
 const 档 = () => raw.customerExtra.findUniqueOrThrow({ where: { customerId: 自己 }, select: { wechat: true, email: true, whatsapp: true } });
-const 编辑 = async (extra: Record<string, string>) => saveCustomer({
+const 编辑 = async (extra: Record<string, string>, remark: string | null = null) => saveCustomer({
   id: 自己, updatedAt: (await raw.customer.findUniqueOrThrow({ where: { id: 自己 } })).updatedAt.toISOString(), name: "测试客户甲", phone: "", school: null, grade: null, major: null,
-  followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
+  followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark,
   salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra,
 } as Parameters<typeof saveCustomer>[0]);
 
@@ -77,5 +77,37 @@ describe("老号不挡", () => {
     expect(await 结(编辑({ wechat: "TEST_MINE01", email: "Mine@example.com", whatsapp: "138 0000 1111" }))).toBe("");
     expect(await 结(patchCustomer(自己, "wechat", "test_mine01"))).toBe("");
     expect(await 结(patchCustomer(自己, "whatsapp", "+86 138-0000-1111"))).toBe("");
+  });
+});
+
+describe("两人同时改成同一个没人占的号：只成一个", () => {
+  let 另一位: string;
+  beforeEach(async () => {
+    另一位 = (await raw.customer.create({ data: { name: "测试客户丙", phone: "", salesOwnerId: "tester-id" } })).id;
+  });
+  const 新号 = [["wechat", "微信", "test_new01"], ["email", "邮箱", "new01@example.com"], ["whatsapp", "WhatsApp", "+8613800003333"]] as const;
+  const 单 = (id: string, k: string, v: string) => patchCustomer(id, k as "wechat", v);
+  const 有这号的 = (k: string, v: string) => raw.customerExtra.count({ where: { [k]: v } });
+  const 只成一个 = async (叫法: string, 两个: Promise<{ ok: boolean; error?: string }>[]) => {
+    const rs = await Promise.all(两个);
+    expect(rs.filter((r) => r.ok)).toHaveLength(1);
+    expect(rs.find((r) => !r.ok)?.error).toContain(`${叫法} `);
+  };
+  it.each(新号)("单格对单格：%s", async (k, 叫法, v) => {
+    await 只成一个(叫法, [单(自己, k, v), 单(另一位, k, v)]);
+    expect(await 有这号的(k, v)).toBe(1);
+  });
+  it.each(新号)("单格对编辑框：%s；编辑框没成时别的改动也不落库", async (k, 叫法, v) => {
+    const 框 = 编辑({ ...原档, [k]: v }, "编辑框改过");
+    await 只成一个(叫法, [框, 单(另一位, k, v)]);
+    expect(await 有这号的(k, v)).toBe(1);
+    const 框成了 = (await 框).ok;
+    const { remark } = await raw.customer.findUniqueOrThrow({ where: { id: 自己 }, select: { remark: true } });
+    expect(remark === "编辑框改过").toBe(框成了);
+  });
+  it("新建客户带的微信被占：整笔不建", async () => {
+    const 建 = () => saveCustomer({ name: "测试客户丁", phone: "13800004444", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: "tester-id", channelId: null, referrerCustomerId: null, extra: { wechat: "test_other01" } } as Parameters<typeof saveCustomer>[0]);
+    expect(await 建()).toMatchObject({ ok: false, error: expect.stringContaining("微信 ") });
+    expect(await raw.customer.count({ where: { name: "测试客户丁" } })).toBe(0);
   });
 });
