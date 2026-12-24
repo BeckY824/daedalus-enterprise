@@ -389,6 +389,7 @@ describe("在途变化和不改的几种删除（实跑）", () => {
     expect(await 以(管, () => 同意删除([i换]))).toMatchObject({ 成的: [{ id: i换 }] });
   });
   it("系统收回后走真领取：本人领不回、申请保留；同事领走就作废；系统管理员分配回本人的保留", async () => {
+    await raw.entMember.update({ where: { userId: 乙.id }, data: { line: "内贸" } }); 忘掉企业版范围(); // 分配要求接手人和客户同一条业务线
     const [自, 同事, 分回] = [await 客户(乙), await 客户(乙), await 客户(乙)];
     const [i自, i同事, i分回] = await 交(乙, "customer", 自.id, 同事.id, 分回.id);
     for (const c of [自, 同事, 分回]) await 进公海(c, null);
@@ -416,7 +417,7 @@ describe("在途变化和不改的几种删除（实跑）", () => {
     const 跑 = async () => {
       const a = await 客户(乙), b = await 客户(乙), 新 = await 客户(乙); await 项目(a.id, 乙); const p = await 项目(a.id, 乙);
       const 人 = await raw.contact.create({ data: { name: "测试联系人", customerId: a.id } }); await raw.contact.create({ data: { name: "测试联系人二", customerId: a.id } });
-      const f = await raw.followUp.create({ data: { customerId: a.id, projectId: p.id, ownerId: 乙.id, type: "PHONE", title: "测试沟通", content: "测试沟通", status: "已完成", occurredAt: T0 } });
+      const f = await raw.followUp.create({ data: { customerId: a.id, ownerId: 乙.id, type: "PHONE", title: "测试沟通", content: "测试沟通", status: "已完成", occurredAt: T0 } });
       const 出 = [
         await 以(乙, () => deleteFollowUp(f.id, a.id)), await 以(乙, () => deleteContact(人.id)),
         await 以(乙, () => 项目换客户(prisma, p.id, 新.id, 乙, T0)), await 以(乙, () => 合并客户(a.id, b.id, { 已核对: true })),
