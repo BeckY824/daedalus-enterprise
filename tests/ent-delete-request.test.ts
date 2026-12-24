@@ -38,7 +38,7 @@ import { 做项目卡 } from "@/lib/agent/apply-project";
 import { getBusiness } from "@/lib/business";
 import { 删除项目 } from "@/app/(app)/projects/actions";
 import { 申请删除, 同意删除, 拒绝删除, 撤回我的删除申请 } from "@/app/(app)/delete-requests/actions";
-import { 作废失效申请, 待处理的删除申请, 我提交的删除申请, 对象的删除申请, 申请话, 提交删除申请 } from "@/lib/enterprise/delete-request";
+import { 作废失效申请, 待处理的删除申请, 我提交的删除申请, 对象的删除申请, 申请话, 提交删除申请, 拒绝删除申请 } from "@/lib/enterprise/delete-request";
 import { 要走申请话 } from "@/lib/enterprise/delete-request-core";
 import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
 
@@ -434,5 +434,61 @@ describe("在途变化和不改的几种删除（实跑）", () => {
     const 开着 = await 跑(); await 开关(false); const 关着 = await 跑();
     expect(开着).toEqual(关着);
     expect(关着).toMatchObject({ 沟没了: true, 联没了: true, 换了: true, 并了: true, 申请: 0 });
+  });
+});
+
+describe("审后修：自己提的不能处理、批量中途库出错", () => {
+  // 用触发器造「某一条写库就出错」
+  const 拦库 = (表: string, 列: string, 值: string, 事: string) => raw.$executeRawUnsafe(`CREATE TRIGGER zz_probe BEFORE ${事} ON "${表}" WHEN NEW."${列}" = '${值}' BEGIN SELECT RAISE(ABORT, 'probe boom'); END`);
+  afterEach(async () => { await raw.$executeRawUnsafe("DROP TRIGGER IF EXISTS zz_probe"); });
+
+  it("提交后升成系统管理员（兼销售）：同意、拒绝自己提的都不许（单条、批量），别人提的照常；撤回后直接删", async () => {
+    const a = await 客户(乙), b = await 客户(丙);
+    const [mine] = await 交(乙, "customer", a.id), [theirs] = await 交(丙, "customer", b.id);
+    await raw.user.update({ where: { id: 乙.id }, data: { role: "ADMIN" } });
+    await raw.entMember.update({ where: { userId: 乙.id }, data: { bizRole: "director,sales" } });
+    忘掉企业版范围();
+    const 升 = { ...乙, role: "ADMIN" };
+    const 不许 = { id: mine, 原因: "不能处理自己提的，撤回后可直接删" };
+    expect(await 以(升, () => 同意删除([mine]))).toMatchObject({ ok: true, 成的: [], 没成的: [不许] });
+    expect(await 以(升, () => 拒绝删除([mine], "不删了"))).toMatchObject({ ok: true, 成的: [], 没成的: [不许] });
+    expect([(await 行(mine)).status, await 客删了(a.id)]).toEqual(["待处理", false]);
+    expect(await 以(升, async () => 对象的删除申请(升, await 权限组织(), "customer", a.id))).toMatchObject({ 能撤回: true, 能处理: false });
+    expect(await 以(升, async () => 对象的删除申请(升, await 权限组织(), "customer", b.id))).toMatchObject({ 能处理: true });
+    expect(await 以(升, () => 同意删除([mine, theirs]))).toMatchObject({ ok: true, 成的: [{ id: theirs }], 没成的: [不许] });
+    expect(await 以(升, () => 撤回我的删除申请(mine))).toEqual({ ok: true });
+    expect(await 以(升, () => deleteCustomers([a.id], 原因))).toMatchObject({ ok: true, deleted: 1 });
+  });
+  it("批量同意中途库出错：其余照做，申请人收到通知，逐条说明", async () => {
+    const a = await 客户(乙), b = await 客户(乙), c = await 客户(乙); const ids = await 交(乙, "customer", a.id, b.id, c.id);
+    await 拦库("Customer", "id", b.id, "UPDATE");
+    const r = await 以(管, () => 同意删除(ids));
+    expect(r).toMatchObject({ ok: true, 成的: [{ id: ids[0] }, { id: ids[2] }], 没成的: [{ id: ids[1], 原因: expect.stringContaining("出错") }] });
+    expect([await 客删了(a.id), await 客删了(b.id), await 客删了(c.id)]).toEqual([true, false, true]);
+    expect((await 行(ids[1])).status).toBe("待处理");
+    expect(await 通知们(乙)).toHaveLength(1);
+  });
+  it("批量拒绝中途库出错：其余照做，申请人收到通知", async () => {
+    const a = await 客户(乙), b = await 客户(乙); const ids = await 交(乙, "customer", a.id, b.id);
+    await 拦库("EntDeleteRequest", "id", ids[0], "UPDATE");
+    expect(await 以(管, () => 拒绝删除(ids, "先留着"))).toMatchObject({ ok: true, 成的: [{ id: ids[1] }], 没成的: [{ id: ids[0], 原因: expect.stringContaining("出错") }] });
+    expect(await 通知们(乙)).toHaveLength(1);
+  });
+  it("批量提交中途库出错：其余照交，有操作日志和管理员通知", async () => {
+    const a = await 客户(乙), b = await 客户(乙), c = await 客户(乙);
+    await 拦库("EntDeleteRequest", "targetId", b.id, "INSERT");
+    const r = await 以(乙, () => 申请删除("customer", [a.id, b.id, c.id], 原因));
+    expect(r).toMatchObject({ ok: true, 成的: [{ targetId: a.id }, { targetId: c.id }], 没成的: [{ targetId: b.id, 名: b.name, 原因: expect.stringContaining("出错") }] });
+    expect(await raw.entDeleteRequest.count()).toBe(2);
+    expect(await raw.auditLog.count({ where: { action: "delete-request" } })).toBe(1);
+    expect(await 通知们(管)).toHaveLength(1);
+  });
+  it("拒绝也在写之前重读组织：点下去到写之间处理人被撤了管理员，不落库", async () => {
+    const c = await 客户(乙); const [id] = await 交(乙, "customer", c.id);
+    const 旧 = await 以(管, () => 权限组织());
+    await raw.user.update({ where: { id: 管.id }, data: { role: "SALES" } });
+    忘掉企业版范围();
+    expect(await 以(管, () => 拒绝删除申请(管, 旧, [id], "先留着", T0))).toMatchObject({ ok: true, 成的: [], 没成的: [{ id, 原因: 申请话.不能处理 }] });
+    expect((await 行(id)).status).toBe("待处理");
   });
 });
