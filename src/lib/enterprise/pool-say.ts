@@ -12,6 +12,7 @@ import { 能领公海, type 谁 } from "./permissions";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 按进公海记录定来由, 退回叫法 } from "./pool-rules";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /** 已经知道能不能领（调用方自己算过）时用：不能领 + 是公海待捞那一句 → 换说法 */
 export function 公海提示按能领(提示: string, 能领: boolean): string {
@@ -33,8 +34,14 @@ export async function 公海话按角色(提示: string, me: 谁, 号?: 撞的�
   return 公海提示按能领(提示, 能);
 }
 
-/** 线索公海分配时原负责人回避那一句（T-0983 余项）：按这个项目最近一次进公海是谁动的手说，上级代退、超时收的不说成他退的 */
-export async function 回避分配话(projectId: string, 我id: string): Promise<string> {
-  const 痕 = await 看全部(() => prisma.projectNodeLog.findFirst({ where: { projectId, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { userId: true, reason: true } }));
-  return `这个项目${退回叫法(痕 ? 按进公海记录定来由(痕.userId, 痕.reason, 我id) : false)}，按规矩回避：请别的管理分配`;
+/** 线索公海分配时原负责人回避那一句（T-0983 余项）：按这个项目最近一次进公海是谁动的手说，上级代退、超时收的不说成他退的。一批一次查 */
+export async function 回避分配话们(projectIds: readonly string[], 我id: string): Promise<Map<string, string>> {
+  const 痕们 = await 看全部(() => 分段查(projectIds, (段) => prisma.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { projectId: true, userId: true, reason: true } })));
+  const 最近 = new Map<string, (typeof 痕们)[number]>();
+  for (const 痕 of 痕们) if (!最近.has(痕.projectId)) 最近.set(痕.projectId, 痕);
+  return new Map(projectIds.map((id) => {
+    const 痕 = 最近.get(id);
+    return [id, `这个项目${退回叫法(痕 ? 按进公海记录定来由(痕.userId, 痕.reason, 我id) : false)}，按规矩回避：请别的管理分配`];
+  }));
 }
+export const 回避分配话 = async (projectId: string, 我id: string): Promise<string> => (await 回避分配话们([projectId], 我id)).get(projectId)!;

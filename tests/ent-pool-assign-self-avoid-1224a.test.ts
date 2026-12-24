@@ -79,8 +79,8 @@ describe("公海分配项目：原负责人回避", () => {
     expect(await 以(系统管理员, () => 分配公海项目([甲.id], 销售.id))).toMatchObject({ ok: true, 分到: [甲.id] });
   });
   it("分回原负责人：回避不管，90 天冷却拦", async () => {
-    const 乙 = await 公海项目(销售);
-    expect(await 以(销管, () => 分配公海项目([乙.id], 销售.id))).toMatchObject({ ok: true, 分到: [], 没分到: [{ id: 乙.id, 原因: expect.stringContaining("90 天") }] });
+    const 乙 = await 公海项目(销售), 丙 = await 公海项目(系统管理员);
+    expect(await 以(销管, () => 分配公海项目([乙.id, 丙.id], 销售.id))).toMatchObject({ ok: true, 分到: [丙.id], 没分到: [{ id: 乙.id, 原因: expect.stringContaining("90 天") }] });
   });
   it("要回避的那个跨线也只挡它自己，不连累整批", async () => {
     const 我的 = await 公海项目(销管), 别的 = await 公海项目(系统管理员);

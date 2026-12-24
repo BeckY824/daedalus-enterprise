@@ -170,7 +170,8 @@ export async function 项目冷却问题(项目ids: readonly string[], 新负责
   if (!能力("customer-pool") || !新负责人id || !项目ids.length) return null;
   const 设置 = 传入设置 ?? (await 读冷却设置());
   const 事件们 = 预读事件们 ?? (await 项目收回事件们(db, 项目ids));
-  const 有 = [...事件们.keys()].filter((id) => 事件们.get(id)!.some((e) => e.人 === 新负责人id));
+  // 预读事件们是整批的（分公海项目逐个调这里）：只认本次点到的项目，批里别的项目不连累它
+  const 有 = [...new Set(项目ids)].filter((id) => 事件们.get(id)?.some((e) => e.人 === 新负责人id));
   if (!有.length) return null;
   const 现 = new Map((await 分段查(有, (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true } }), { 每段: 400 })).map((p) => [p.id, p.ownerId]));
   for (const id of 有) {
