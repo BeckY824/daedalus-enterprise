@@ -46,9 +46,8 @@ import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } fr
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 软删一条 } from "@/lib/enterprise/soft-delete";
+import { 项目删除拦, 删项目内 } from "./delete-project";
 import { 核直接删, 直接删门槛, 直接删登记, type 作废行 } from "@/lib/enterprise/delete-request-core";
-import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 规则开着 } from "@/lib/enterprise/rules"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 挡改设置 } from "@/lib/enterprise/edit-perm";
@@ -88,7 +87,7 @@ import { notify } from "@/lib/enterprise/notify";
 import { 财务步还差, 财务拦下 } from "./finance-required-db";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line";
-import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题, 放弃没发出的录音 } from "./pool-owner";
+import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题 } from "./pool-owner";
 import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
 import { 项目有未裁定异议, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
@@ -100,7 +99,7 @@ import { 合同格被占话 } from "./contract-card-db";
 import { 改写合同列 } from "./contracts-db";
 import { 订单预计金额只读话 } from "./settle-words";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
-import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields"; import { 步叫法 } from "@/lib/project/lead-verify-words";
+import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 
@@ -619,33 +618,6 @@ export async function 勾交付(me: 谁, projectId: string, 项: 交付项, 勾:
 
 /** 企业版（V3.5.1）：项目负责人本人或系统管理员能删（进回收站）；别人不再跟进就终止进程 */
 export const 项目不能删提示 = "只有项目负责人本人或系统管理员能删除；不再跟进请终止进程";
-
-type 删项目行 = { id: string; name: string; customerId: string; ownerId: string; pooledAt: Date | null; awaitAssignAt: Date | null };
-
-/** 企业版删项目的拦法（待分配、交接中、验证中、最后一个项目）；不拦 null。按谁判 = 待分配占位认谁：直接删是动手的人，删除申请是申请人 */
-export async function 项目删除拦(tx: Prisma.TransactionClient, p: 删项目行, 按谁判: 谁): Promise<string | null> {
-  // 待分配期间占着负责人一格的建的人不能删（P-转-21、X-68）；系统管理员照删
-  if (待分配占位(按谁判, p)) return 待分配不能动;
-  // 状态拦（X-74、P-删-10）：交接中客户的项目、验证中的线索不能删；客户只剩这一个项目不能单删（M-公海-14 不再有零项目客户）
-  if ((await 看全部(() => 交接中的客户([p.customerId], tx))).size) return "这个项目的客户正在转让交接中，先撤回交接或等接手人确认再删";
-  const 验 = await 看全部(() => tx.entLeadVerify.findUnique({ where: { projectId: p.id }, select: { pending: true } }));
-  if (验?.pending) return `这条线索在验证中（等${步叫法[验.pending] ?? 验.pending}），不能删；验证走完再删`;
-  if (!(await 看全部(() => tx.project.count({ where: { customerId: p.customerId, id: { not: p.id } } })))) return "这是客户名下最后一个项目，不能单删；要删就删客户";
-  return null;
-}
-
-/** 在 tx 里把一个项目放进回收站（拦法、权限调用方先查过）；回 false = 已经不在了。提交后调用方要 忘掉企业版范围 */
-export async function 删项目内(tx: Prisma.TransactionClient, 操作人: 谁, 状态开: Awaited<ReturnType<typeof 客户状态自动>>, p: { id: string; customerId: string }, 时刻 = new Date()): Promise<boolean> {
-  if (!(await 软删一条(tx, "Project", p.id, 时刻))) return false;
-  // 进回收站：判 MQL 不合格自动建、没完成的培育计划一起撤（E-396；从回收站恢复项目不重建）
-  await 项目们撤培育计划(tx, 操作人, [p.id]);
-  // 录音点评（PR6）：进回收站的项目上没发出的录音一起放弃（文件、通知清理一轮接着做）
-  await 放弃没发出的录音(tx, [p.id]);
-  // 进了回收站的项目不算进客户状态
-  await 跟着项目重算(tx, 状态开, [p.customerId]);
-  await 项目变了(tx, [p.customerId]); // 1213A-B4：项目删了，客户分配方式按剩下的项目重算（剩下没有有值的 = 保持原值）
-  return true;
-}
 
 /**
  * 删项目：负责人、老板、主管。节点变更、组员、跟进挂的节点随项目级联；跟进本身留在客户下。

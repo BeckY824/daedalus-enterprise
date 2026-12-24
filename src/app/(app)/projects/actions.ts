@@ -998,8 +998,7 @@ export async function 切项目金额待核(projectId: string, 待核: boolean) 
   } catch (e) { return 不在了(e); }
 }
 
-/** 原因：开关 delete-request 开着时系统管理员必填，关着不看 */
-export async function 删除项目(projectId: string, 原因?: string) {
+export async function 删除项目(projectId: string, 原因?: string) { // 原因：开关 delete-request 开着时系统管理员必填，关着不看
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;

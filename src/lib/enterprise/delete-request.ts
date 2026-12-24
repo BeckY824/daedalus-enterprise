@@ -18,13 +18,14 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 系统 } from "@/lib/project/timeout";
-import { 删项目内, 项目不能删提示, 项目删除拦 } from "@/lib/project/db";
+import { 项目不能删提示 } from "@/lib/project/db";
+import { 删项目内, 项目删除拦 } from "@/lib/project/delete-project";
 import { 看已删 } from "./soft-delete-core";
 import { 企业版 } from "./switch";
 import { 读组织, 读组织于 } from "./org";
 import type { 组织 } from "./org-core";
-import { 是教练, 是系统管理员, 只读角色, 只看的人, 删除走法, type 谁 } from "./permissions";
-import { 能当删除申请人 } from "./permissions-delete";
+import { 是教练, 是系统管理员, 只读角色, 只看的人, type 谁 } from "./permissions";
+import { 删除走法, 能当删除申请人 } from "./permissions-delete";
 import { 按线的线, 按线范围of } from "./line-viewer";
 import { 视图中跳过 } from "./view-as";
 import { 客户删除阻塞, 删客户内, 删除依赖错误 } from "./customer-delete";
@@ -176,23 +177,23 @@ type 申请行 = Pick<EntDeleteRequest, "id" | "kind" | "targetId" | "byUserId">
 export async function 失效原因们(db: 库, org: 组织, 行们: readonly 申请行[]): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
   if (!行们.length) return 出;
-  const 号 = (k: 删除种类) => 行们.filter((r) => r.kind === k).map((r) => r.targetId);
-  const 查 = <T,>(ids: string[], fn: (段: string[]) => Promise<T[]>) => 看全部(() => 看已删(() => 分段查([...new Set(ids)], fn)));
-  const 客户 = new Map((await 查(号("customer"), (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, deletedAt: true, salesOwnerId: true, pool: { select: { customerId: true } } } }))).map((c) => [c.id, { 删了: !!c.deletedAt, 主: c.salesOwnerId, 公海: !!c.pool }]));
-  const 项目 = new Map((await 查(号("project"), (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, deletedAt: true, ownerId: true, pooledAt: true } }))).map((p) => [p.id, { 删了: !!p.deletedAt, 主: p.ownerId, 公海: !!p.pooledAt }]));
+  const 号 = (k: 删除种类) => [...new Set(行们.filter((r) => r.kind === k).map((r) => r.targetId))];
+  const 全看 = <T,>(fn: () => Promise<T>) => 看全部(() => 看已删(fn));
+  const 客户 = new Map((await 全看(() => 分段查(号("customer"), (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, deletedAt: true, salesOwnerId: true, pool: { select: { customerId: true } } } })))).map((c) => [c.id, { 删了: !!c.deletedAt, 主: c.salesOwnerId, 公海: !!c.pool }]));
+  const 项目 = new Map((await 全看(() => 分段查(号("project"), (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, deletedAt: true, ownerId: true, pooledAt: true } })))).map((p) => [p.id, { 删了: !!p.deletedAt, 主: p.ownerId, 公海: !!p.pooledAt }]));
   const 现 = (r: 申请行) => (r.kind === "customer" ? 客户 : 项目).get(r.targetId);
-  const 公海的 = (k: 删除种类) => 行们.filter((r) => r.kind === k && 现(r)?.公海 && !现(r)?.删了).map((r) => r.targetId);
+  const 公海的 = (k: 删除种类) => [...new Set(行们.filter((r) => r.kind === k && 现(r)?.公海 && !现(r)?.删了).map((r) => r.targetId))];
   const 序 = [{ at: "desc" as const }, { id: "desc" as const }];
   // 最近一条进公海的留痕：谁放的、从谁手里
   const 痕 = new Map<string, { userId: string; fromOwnerId: string | null }>();
-  for (const l of await 查(公海的("customer"), (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" }, orderBy: 序, select: { customerId: true, userId: true, fromOwnerId: true } }))) if (!痕.has(`customer:${l.customerId}`)) 痕.set(`customer:${l.customerId}`, l);
-  for (const l of await 查(公海的("project"), (段) => db.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "pool-release" }, orderBy: 序, select: { projectId: true, userId: true, fromOwnerId: true } }))) if (!痕.has(`project:${l.projectId}`)) 痕.set(`project:${l.projectId}`, l);
-  const 没了 = 行们.filter((r) => !现(r) || 现(r)!.删了).map((r) => r.targetId);
-  const 并 = new Map((await 查(没了, (段) => db.entCustomerMerge.findMany({ where: { fromId: { in: 段 }, status: "已合并" }, orderBy: { at: "asc" }, select: { fromId: true, intoId: true } }))).map((m) => [m.fromId, m.intoId]));
-  const 留下 = [...并.values()];
+  for (const l of await 全看(() => 分段查(公海的("customer"), (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" }, orderBy: 序, select: { customerId: true, userId: true, fromOwnerId: true } })))) if (!痕.has(`customer:${l.customerId}`)) 痕.set(`customer:${l.customerId}`, l);
+  for (const l of await 全看(() => 分段查(公海的("project"), (段) => db.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "pool-release" }, orderBy: 序, select: { projectId: true, userId: true, fromOwnerId: true } })))) if (!痕.has(`project:${l.projectId}`)) 痕.set(`project:${l.projectId}`, l);
+  const 没了 = [...new Set(行们.filter((r) => !现(r) || 现(r)!.删了).map((r) => r.targetId))];
+  const 并 = new Map((await 全看(() => 分段查(没了, (段) => db.entCustomerMerge.findMany({ where: { fromId: { in: 段 }, status: "已合并" }, orderBy: { at: "asc" }, select: { fromId: true, intoId: true } })))).map((m) => [m.fromId, m.intoId]));
+  const 留下 = [...new Set(并.values())];
   const 名 = new Map<string, string>([
-    ...(await 查(留下, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 }))).map((c) => [c.id, 公海名打码(客户显名(c), true)] as const),
-    ...(await 查(留下, (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((p) => [p.id, 公海名打码(p.name, true)] as const),
+    ...(await 全看(() => 分段查(留下, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 })))).map((c) => [c.id, 公海名打码(客户显名(c), true)] as const),
+    ...(await 全看(() => 分段查(留下, (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })))).map((p) => [p.id, 公海名打码(p.name, true)] as const),
   ]);
   for (const r of 行们) {
     const x = 现(r);

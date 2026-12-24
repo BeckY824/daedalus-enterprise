@@ -3,6 +3,7 @@
  * 权限、操作日志、通知、刷新都在调用方；这里只查拦法、进回收站。
  */
 import type { Prisma } from "@/generated/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 软删开着, 软删客户 } from "./soft-delete";
 import { 有同事在推的客户, 同事在推不能删话, 同事在推项目说法 } from "./colleague-projects";
@@ -20,7 +21,7 @@ export class 客户删除阻塞 extends Error {}
  */
 export async function 删除依赖错误(db: Prisma.TransactionClient, ids: string[], 客户叫法: string, 管 = false, 当负责人?: string): Promise<string | null> {
   // 提示里叫显名（全称选填，11-19）：name 换成显名，下面只拿来拼话
-  const visible = (await db.customer.findMany({ where: { id: { in: ids } }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } })).map((c) => ({ id: c.id, salesOwnerId: 当负责人 ?? c.salesOwnerId, name: 公海名打码(客户显名(c), !!c.pool) }));
+  const visible = (await 分段查(ids, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } }))).map((c) => ({ id: c.id, salesOwnerId: 当负责人 ?? c.salesOwnerId, name: 公海名打码(客户显名(c), !!c.pool) }));
   if (!visible.length) return null;
   // 企业版 P-删-10：转让交接等接手人确认的客户不能删（不然接手人确认时客户已在回收站）；系统管理员也一样，先撤回交接
   if (软删开着()) {
@@ -49,10 +50,7 @@ export async function 删除依赖错误(db: Prisma.TransactionClient, ids: stri
       : `${说.join("；")}，整批已阻止。先删项目再删${客户叫法}`;
   }
   // 已授权的父档案可能被不可见的下游引用；检查依赖但只返回所选父档案姓名。
-  const blocked = await 看全部(() => db.customer.findMany({
-    where: { id: { in: visible.map(c => c.id) }, OR: [{ referrals: { some: {} } }, { attributedCustomers: { some: {} } }] },
-    select: { id: true },
-  }));
+  const blocked = await 看全部(() => 分段查(visible.map((c) => c.id), (段) => db.customer.findMany({ where: { id: { in: 段 }, OR: [{ referrals: { some: {} } }, { attributedCustomers: { some: {} } }] }, select: { id: true } })));
   if (!blocked.length) return null;
   const idsBlocked = new Set(blocked.map(c => c.id));
   return `以下${客户叫法}仍是其他档案的推荐来源或业绩归属，删除会断开推荐链，整批已阻止：${visible.filter(c => idsBlocked.has(c.id)).map(c => c.name).join("、")}。请先调整下游档案的推荐人或业绩归属，再删除。`;
