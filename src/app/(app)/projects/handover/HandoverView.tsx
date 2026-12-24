@@ -37,7 +37,6 @@ export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Reco
  * 名字、客户名都可能很长：表格固定列宽、单元格省略号，1024 宽也不横向溢出
  */
 export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id, 人工 = null }: {
-  const 视图中 = useViewAs();
   /** 1212A-70c：服务端算好的对象线（键「c:客户id」「p:项目id」）和各线能接的人，下拉只列同线的人 */
   同线?: 同线料;
   /** 通知链接带来的 ?focus=<停用同事 id>：滚到那张卡并高亮（E-945 二） */
@@ -54,6 +53,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
   /** 客户三态开着：上面多一张「待交接」表（M-公海-52）；关着不出，页面和原来一样 */
   三态开?: boolean;
 }) {
+  const 视图中 = useViewAs();
   const b = useBusiness();
   const [词, set词] = useState("");
   const [成员, set成员] = useState<string | undefined>();
@@ -394,8 +394,8 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         <Typography.Paragraph type="warning" style={{ fontSize: 13 }}>
           TA 还有一笔离职交接在等接手人确认：先在{b.customer}页「交接中」里撤回，再在这里交。
         </Typography.Paragraph>
-      ) : (
-        {!视图中 && <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
+      ) : 视图中 ? null : (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
           <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
           <PickTaker 候选={整包候选.人们} 无人话={整包候选.话} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
           <WhyOff why={p.单条等确认 > 0 ? `还有 ${p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给` : !全部给 ? 选接手人话 : 筛着 && 筛出可交 === 0 && "筛出的里没有能交的"}><Button type="primary" disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button></WhyOff>
@@ -405,7 +405,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
             : 筛着
               ? (不动话 && <Typography.Text type="secondary" className="ls-ho-avg-p">{不动话}</Typography.Text>)
               : 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
-        </div>}
+        </div>
       )}
       {人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
       {p.客户.length > 0 && (

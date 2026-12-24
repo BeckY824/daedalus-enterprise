@@ -17,7 +17,7 @@ export const useViewAs = () => useContext(切换视图Context);
  * 没在切换时原样传，本人视角一个钮不少。新页面有写入钮而没走这里或 useViewAs，tests/view-as-write-guard.test.ts 会红。
  */
 export function 看别人时收<P extends object>(组件: ComponentType<P>, 收: Partial<P> | ((props: P) => Partial<P>)) {
-  return function 看别人时收起(props: P) {
+  return function ViewAsGate(props: P) {
     const 视图中 = useViewAs();
     return createElement(组件, 视图中 ? { ...props, ...(typeof 收 === "function" ? 收(props) : 收) } : props);
   };
