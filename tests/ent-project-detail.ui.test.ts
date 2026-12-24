@@ -4877,6 +4877,7 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
     const { page, errors } = await open(true, 宽);
     try {
       await 摆空格(page, 嵌, 名 === "居间费承接联系人" ? 费用联系人 : {});
+      if (名 === "居间费承接联系人") await page.getByTestId("proj-amount-more").click(); // 没填的行收在金额总览卡「展开没填的」里
       for (const 收 of [() => 点空处(page), () => page.keyboard.press("Escape")]) {
         const 格 = await 直接点笔(page, 名);
         await 焦点在(格);

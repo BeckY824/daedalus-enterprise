@@ -8,7 +8,7 @@ import { 使用功能表 } from "./use-count-registry";
 
 const 操作日志名: Record<string, string> = {
   "audit-create-customer": "新建客户", "audit-update-customer": "修改客户", "audit-assign-customer": "分配客户", "audit-pool-customer": "客户退回公海",
-  "audit-claim-customer": "领取公海客户", "audit-pool-restore-customer": "从公海恢复客户", "audit-pool-invalid-customer": "客户判无效进公海", "audit-delete-customer": "删除客户",
+  "audit-claim-customer": "领取公海客户", "audit-pool-restore-customer": "从公海恢复客户", "audit-pool-invalid-customer": "客户判无效进公海", "audit-delete-customer": "删除客户", "audit-delete-request": "删除申请",
   "audit-merge-customer": "合并客户", "audit-merge-undo-customer": "撤回客户合并", "audit-merge-request-customer": "申请合并客户", "audit-handover-customer": "转让客户 / 项目",
   "audit-create-project": "新建项目", "audit-update-project": "修改项目", "audit-delete-project": "删除项目", "audit-assign-project": "分配项目", "audit-pool-project": "项目退回公海",
   "audit-pool-assign-project": "从公海分配项目", "audit-merge-project": "合并项目", "audit-merge-request-project": "申请合并项目", "audit-merge-undo-project": "撤回项目合并",

@@ -162,7 +162,7 @@ export async function 客户冷却问题(客户ids: readonly string[], 新负责
   const 现 = new Map((await 分段查(有, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }), { 每段: 400 })).map((c) => [c.id, c.salesOwnerId]));
   for (const id of 有) {
     if (现.get(id) === 新负责人id) continue; // 没换人（还是他自己）不算
-    const r = 冷却挡({ 类: "客户", 事件: 事件们.get(id)!, 经上级: 经上级 ?? 现.get(id) !== 操作人id }, 新负责人id, 现在, 设置, await 名字of(db, 新负责人id));
+    const r = 冷却挡({ 类: "客户", 事件: 事件们.get(id)!, 经上级: 经上级 ?? 现.get(id) !== 操作人id, 本人: 操作人id === 新负责人id }, 新负责人id, 现在, 设置, await 名字of(db, 新负责人id));
     if (r) return r.原因;
   }
   return null;
@@ -207,7 +207,8 @@ export async function 项目冷却问题们(项目ids: readonly string[], 新负
     if (!有他(项) && !有他(客)) continue;
     if (名 === undefined) 名 = await 名字of(db, 新负责人id);
     const 上 = 经上级 ?? p?.ownerId !== 操作人id;
-    const r = 冷却挡({ 类: "项目", 事件: 项 ?? [], 经上级: 上 }, 新负责人id, 现在, 设置, 名) ?? 冷却挡({ 类: p?.客户在公海 ? "客户" : "项目的客户", 事件: 客 ?? [], 经上级: 上 }, 新负责人id, 现在, 设置, 名);
+    const 本人 = 操作人id === 新负责人id;
+    const r = 冷却挡({ 类: "项目", 事件: 项 ?? [], 经上级: 上, 本人 }, 新负责人id, 现在, 设置, 名) ?? 冷却挡({ 类: p?.客户在公海 ? "客户" : "项目的客户", 事件: 客 ?? [], 经上级: 上, 本人 }, 新负责人id, 现在, 设置, 名);
     if (r) 出.set(id, r.原因);
   }
   return 出;
@@ -229,10 +230,10 @@ export async function 项目冷却问题(...参: Parameters<typeof 项目冷却�
 type 冷客库 = Pick<Prisma.TransactionClient, "$queryRawUnsafe" | "customerOwnerLog" | "entImportRow" | "setting">;
 type 冷客行 = { id: string; creatorId: string; customerId: string };
 
-async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly string[]): Promise<{ 冷: 冷客行[]; 误圈客户: string[]; 起点: Date; 超时也记: boolean }> {
+async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly string[], 缓存设置 = false): Promise<{ 冷: 冷客行[]; 误圈客户: string[]; 起点: Date; 超时也记: boolean }> {
   const 现在 = new Date();
   const 起点 = 冷却起点(现在);
-  const 设置 = await 读冷却设置(db);
+  const 设置 = await 读冷却设置(缓存设置 ? undefined : db);
   const 超时也记 = 设置.超时转走也记;
   const 种类 = ["pool-release", ...(超时也记 ? ["overdue-assign"] : [])];
   const 查 = (段?: string[]) => {
@@ -255,7 +256,7 @@ async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly str
 
 export async function 冷却客户的公海项目(db: 冷客库, 人: string, 只看?: readonly string[]): Promise<{ id: string; creatorId: string }[]> {
   if (!能力("customer-pool") || !原负责人回避()) return [];
-  return (await 圈冷客项目(db, 人, 只看)).冷.map((p) => ({ id: p.id, creatorId: p.creatorId }));
+  return (await 圈冷客项目(db, 人, 只看, true)).冷.map((p) => ({ id: p.id, creatorId: p.creatorId }));
 }
 
 /**

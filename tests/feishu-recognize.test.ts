@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 
 const 开关 = new Map<string, boolean>();
-vi.mock("@/lib/capability", () => ({ 新功能开着: (k: string) => 开关.get(k) === true }));
+vi.mock("@/lib/capability", async (原) => ({ ...(await 原<object>()), 新功能开着: (k: string) => 开关.get(k) === true }));
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({
   ...(await 原<object>()),

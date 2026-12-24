@@ -95,7 +95,7 @@ describe("甲放客户 → 乙领（补培育项目）→ 乙只放回项目", (
     const r = await 以(甲, () => 领取公海项目(甲 as never, p));
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      expect(r.error).toMatch(/(79|80) 天内不能回到/); // 第 0 天放、第 11 天领；留痕时刻由库取，比起点晚几秒会多算一天
+      expect(r.error).toMatch(/是你放回公海的，(79|80) 天内领不回来/); // 第 0 天放、第 11 天领；留痕时刻由库取，比起点晚几秒会多算一天
       expect(r.error).toContain("其他同事");
       expect(r.error).not.toContain(客户名);
     }
@@ -121,7 +121,7 @@ describe("甲放客户 → 乙领（补培育项目）→ 乙只放回项目", (
     const 别的 = await 造项目(await 造客户(乙.id), 乙.id);
     成(await 以(乙, () => 放回公海(乙 as never, 别的, 原因)));
     const r = await 以(甲, () => 领取公海项目们(甲 as never, [p, 别的]));
-    expect(r).toMatchObject({ ok: true, 领到: [别的], 没领到: [{ id: p, 原因: expect.stringContaining("天内不能回到") }] });
+    expect(r).toMatchObject({ ok: true, 领到: [别的], 没领到: [{ id: p, 原因: expect.stringContaining("天内领不回来") }] });
   });
   it("转让、上级分配同一个判定：给甲挡，给丙放行；客户已归甲的不挡", async () => {
     const { c, p } = await 走到乙放回项目();
@@ -268,7 +268,7 @@ describe("对照：写清了的口径，都应拦", () => {
     到第(11);
     const r = await 以(甲, () => 领取公海项目(甲 as never, p));
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.error).toContain("天内不能回到");
+    if (!r.ok) expect(r.error).toMatch(/这个项目是你放回公海的，\d+ 天内领不回来/);
     expect((await 项目of(p)).pooledAt).not.toBeNull();
   });
 });

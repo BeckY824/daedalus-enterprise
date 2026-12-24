@@ -94,7 +94,7 @@ describe("领取客户（本人领，经上级 = false）", () => {
     await 回填放回人列(raw);
     const r = await 以(甲, () => 领取([c]));
     expect(r.ok).toBe(false);
-    if (!r.ok) { expect(r.error).toBe("这家客户 70 天内不能回到「销售甲某」手里"); expect(/\d+月\d+日/.test(r.error)).toBe(false); }
+    if (!r.ok) { expect(r.error).toBe("这家客户是从你名下收回的，70 天内领不回来"); expect(/\d+月\d+日/.test(r.error)).toBe(false); }
     expect(await raw.customerPool.count({ where: { customerId: c } })).toBe(1);
     expect(await 负责人of(c)).toBe(乙.id);
     const 丙领 = await 以(丙, () => 领取([c]));
@@ -131,11 +131,11 @@ describe("领取公海项目 / 们", () => {
     await 收回项目(p1, 乙.id, 2, 乙.id);
     await 回填放回人列(raw);
     const 单 = await 以(甲, () => 领取公海项目(甲 as never, p1));
-    expect(单).toEqual({ ok: false, error: "这个项目 80 天内不能回到「销售甲某」手里" });
+    expect(单).toEqual({ ok: false, error: "这个项目是从你名下收回的，80 天内领不回来" });
     const 们 = await 以(甲, () => 领取公海项目们(甲 as never, [p1, p2]));
     if (!们.ok) throw new Error(们.error);
     expect(们.领到).toEqual([p2]);
-    expect(们.没领到).toEqual([{ id: p1, 原因: "这个项目 80 天内不能回到「销售甲某」手里" }]);
+    expect(们.没领到).toEqual([{ id: p1, 原因: "这个项目是从你名下收回的，80 天内领不回来" }]);
     expect((await 项目of(p1)).pooledAt).not.toBeNull();
     expect((await 项目of(p2)).ownerId).toBe(甲.id);
   });

@@ -145,8 +145,10 @@ const 看得到 = (u: 人, id: string) => 以(u, async () => !!(await prisma.cus
 describe("范围缓存当场清（不等 10 秒）", () => {
   it("线索分配整包带出公海客户：放回人马上看得到", async () => {
     const 客 = await 公海客户(销管), 项 = await 名下项目(客.id, 系统管理员);
+    await setSetting(规则.线索分配.key, true); invalidateSettingsCache(); // 本文件每条都 resetDb，不影响别的用例
     expect(await 看得到(销管, 客.id)).toBe(false);
-    expect(await 以(销管, () => 分配线索({ projectId: 项.id, toUserId: 销售.id }))).toMatchObject({ ok: true });
+    // 放回人自己看不到公海客户名下的项目（11-03 回避），项目页这个入口换总管理来分；要验的是放回人的范围缓存当场清
+    const 分 = await 以(系统管理员, () => 分配线索({ projectId: 项.id, toUserId: 销售.id })); expect(分, JSON.stringify(分)).toMatchObject({ ok: true });
     expect(await 在公海(客.id)).toBe(false);
     expect(await 看得到(销管, 客.id)).toBe(true);
   });
@@ -163,7 +165,7 @@ describe("自己放回的客户，领它下面的项目", () => {
   it("说清是自己放回的，不说被人领走了", async () => {
     const 客 = await 公海客户(销售), 项 = await 名下项目(客.id, 系统管理员);
     const r = await 以(销售, () => 领取([], true, [项.id])) as 成;
-    expect(r.项目!.没领到).toEqual([{ id: 项.id, 原因: "这个项目的客户是你放回公海的，90 天内领不回来" }]);
+    expect(r.项目!.没领到).toEqual([{ id: 项.id, 原因: "这家客户是你放回公海的，89 天内领不回来" }]);
     expect(await 项目归(项.id)).toBe("");
   });
 });

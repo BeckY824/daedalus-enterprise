@@ -112,8 +112,9 @@ for (const w of [1280, 390]) {
         if (!露出) { 没落点.push(项.id); continue; }
         // 跳转后补对齐最长到 1.6 秒：先走 0.8 秒看一次，不在内再走到 2 秒看第二次（假钟，见上）
         const 量 = () => 落.evaluate((el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height, vh: window.innerHeight }; });
-        // 行比视口还高的（整块卡）只要求顶边在视口内
-        const 在 = (r: Awaited<ReturnType<typeof 量>>) => (r.h > r.vh ? r.top >= 0 && r.top < r.vh : r.top >= 0 && r.bottom <= r.vh);
+        // 整块卡比标题栏（高 顶栏）以下能露出的还高：放不进整块，要求顶边紧贴标题栏下面，从头看起
+        const 顶栏 = 74;
+        const 在 = (r: Awaited<ReturnType<typeof 量>>) => (r.h > r.vh - 顶栏 ? r.top >= 0 && r.top <= 顶栏 + 40 : r.top >= 0 && r.bottom <= r.vh);
         await 走(page, 800);
         let r = await 量();
         if (!在(r)) { await 走(page, 1200); r = await 量(); }
