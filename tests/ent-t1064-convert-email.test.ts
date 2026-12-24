@@ -1,12 +1,17 @@
 /**
  * T-1064：有电话的线索转客户，邮箱已被别的客户（含联系人、公海）占着时照样转，新客户的邮箱留空并提示；
- * 线索上的原邮箱保留。没电话、只靠邮箱的线索照旧按查重走
+ * 线索上的原邮箱保留。没电话、只靠邮箱的线索照旧按查重走。
+ * 企业版项目模式是锁定开着的，单条转客户这条老路要关着才走得到（同 contact-attachments.test.ts）
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "tester-id", name: "测试员", email: "t", role: "SALES", title: "" } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+vi.mock("@/lib/business", async (原) => {
+  const m = await 原<typeof import("@/lib/business")>();
+  return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: false }) };
+});
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 
 import { defaultClient as raw } from "@/lib/prisma";
@@ -14,7 +19,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { convertLead } from "@/app/(app)/leads/actions";
+import { convertLead, mergeLeadInto } from "@/app/(app)/leads/actions";
 
 const 提示话 = "邮箱已被别的客户使用，没有带过去";
 let 对方: string;
@@ -24,7 +29,6 @@ beforeEach(async () => {
   invalidateSettingsCache();
   vi.stubEnv("CRM_ENTERPRISE", "1");
   忘掉企业版范围();
-  await setSetting("business", BUSINESS_PRESETS["外贸出口"]);
   await raw.user.create({ data: { id: "tester-id", email: "t@t", name: "测试员", role: "SALES", password: "x" } });
   const 别人 = (await raw.user.create({ data: { email: "o@t", name: "别人", role: "SALES", password: "x" } })).id;
   await raw.entMember.createMany({ data: [{ userId: "tester-id", bizRole: "sales" }, { userId: 别人, bizRole: "sales" }] });
@@ -55,7 +59,7 @@ describe("有电话的线索，邮箱被别家占着：照转、邮箱留空、�
     }],
   ])("%s", async (_, 备) => {
     const 邮箱 = await 备();
-    const l = await 线索("测试线索公司", "13800005555", 邮箱, "联系人甲");
+    const l = await 线索("测试线索公司", "13800005555", 邮箱);
     const { r, c, 邮箱们 } = await 转后(l.id);
     expect(r.提示).toBe(提示话);
     expect(邮箱们).toEqual([]);
@@ -68,7 +72,7 @@ describe("有电话的线索，邮箱被别家占着：照转、邮箱留空、�
     const l = await 线索("测试线索公司", "13800005555", "free@example.com", "联系人甲");
     const { r, 邮箱们 } = await 转后(l.id);
     expect(r.提示).toBeUndefined();
-    expect(邮箱们).toEqual(["free@example.com", "free@example.com"]);
+    expect(邮箱们).toEqual(["free@example.com"]);
   });
 
   it("两人同时转同一个邮箱：只有一家带上", async () => {
@@ -76,11 +80,22 @@ describe("有电话的线索，邮箱被别家占着：照转、邮箱留空、�
     const b = await 线索("测试线索公司丙", "13800005552", "same@example.com");
     const rs = await Promise.all([转后(a.id), 转后(b.id)]);
     expect(rs.filter((x) => x.r.提示 === 提示话)).toHaveLength(1);
-    expect(await raw.customerExtra.count({ where: { email: "same@example.com", customerId: { not: 对方 } } })).toBe(1);
     expect(await raw.contact.count({ where: { email: "same@example.com" } })).toBe(1);
   });
 
-  it("没电话、只靠邮箱的线索照旧按查重挡下", async () => {
+  it("并进已有客户：不覆盖客户原邮箱", async () => {
+    const 我的 = await raw.customer.create({
+      data: { name: "测试客户甲", phone: "", salesOwnerId: "tester-id", contacts: { create: { name: "联系人丁", phone: "13800007777", email: "keep@example.com" } } },
+    });
+    const l = await 线索("测试线索公司", "13800007777", "other@example.com");
+    expect(await mergeLeadInto(l.id, 我的.id)).toMatchObject({ ok: true });
+    expect((await raw.contact.findMany({ where: { customerId: 我的.id } })).map((x) => x.email)).toEqual(["keep@example.com"]);
+  });
+
+  it("外贸版没电话、只靠邮箱的线索照旧按查重挡下", async () => {
+    vi.stubEnv("CRM_ENTERPRISE", "");
+    忘掉企业版范围();
+    await setSetting("business", BUSINESS_PRESETS["外贸出口"]);
     const l = await 线索("测试线索公司", "", "other@example.com");
     const r = await convertLead(l.id);
     expect(r).toMatchObject({ ok: false, 撞号: expect.anything() });

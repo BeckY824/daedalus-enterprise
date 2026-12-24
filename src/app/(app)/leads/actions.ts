@@ -15,6 +15,7 @@ import { 看全部, 看得到, 限定的我, 读的我 } from "@/lib/team-scope"
 import { 认回打码号, 查电话, 录入电话, 号键 } from "@/lib/phone";
 import { 同号条件, 分机留存起 } from "@/lib/phone-dedupe";
 import { 同邮箱条件 } from "@/lib/email-dedupe";
+import { 线索邮箱占着, 邮箱没带话 } from "@/lib/enterprise/lead-email";
 
 /** 外贸线索没有电话时拿来认人的邮箱（格式对才算）；有电话、或不是外贸，返回 null */
 function 线索认人邮箱(lead: { phone: string | null; email: string | null }, 外贸: boolean): string | null {
@@ -254,7 +255,7 @@ async function 企业线索撞的(db: Parameters<typeof 全公司查号>[0], pho
 export type 线索撞号 = { 客户名: string | null; 负责人: string; customerId: string | null; 能并: boolean; 在公海?: boolean; 先领取?: boolean };
 
 export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: 确认单位名): Promise<
-  { ok: true; customerId: string; projectId?: string } | { ok: false; error: string; 撞号?: 线索撞号; 名称确认?: string }
+  { ok: true; customerId: string; projectId?: string; 提示?: string } | { ok: false; error: string; 撞号?: 线索撞号; 名称确认?: string }
 > {
   const user = await requireUser();
   // 1212A-71：线索转化 = 新建客户，同一道拦（开着才判；放在 只用项目挡老入口 前面，理由同 saveLead）
@@ -339,9 +340,14 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
       return { ok: false as const, error: "这条线索刚刚已经转化过了，刷新看看" };
     }
 
+    // T-1064：有电话的线索，邮箱被别的客户占着就照转、不带过去（线索上原样留着）。上面的闸门已经写过一行、拿到写锁，
+    // 两人同时转同一个邮箱只有先提交的那家带上。没电话靠邮箱认人的上面查重过了，不在这里
+    const 邮箱占着 = 邮箱 === null && (await 线索邮箱占着(tx, lead.email, user.id));
+    const 带的 = 邮箱占着 ? { ...lead, email: null } : lead;
+
     // 线索名 → 公司、联系人 → 姓名、行业和来源一起带过去（审查 M13），规则在 lib/lead-convert.ts
     // 企业版客户名是单位（T-0724）：用线索名，不拿联系人姓名当客户名
-    const 转 = 线索转档案(lead, b.fields, b.template === "trade");
+    const 转 = 线索转档案(带的, b.fields, b.template === "trade");
     const 档案 = 是企业版 ? { ...转, name: lead.name.trim() } : 转;
     /*
       企业版客户没有电话（E-260，客户「客户没有电话这一说法」）：客户主表电话存空串，号记在主要联系人上；
@@ -369,7 +375,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
                 // 联系人就是客户本人时写明「本人」，联系人表里一眼看得出这条是谁
                 position: lead.contact?.trim() && 档案.name === lead.contact.trim() && 档案.school ? "本人" : null,
                 phone: phone || null,
-                email: lead.email,
+                email: 带的.email,
                 isPrimary: true,
               },
             }
@@ -388,7 +394,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
     }
     await tx.lead.update({ where: { id }, data: { customerId: customer.id } });
     const projectId = 项目 ? await 线索建项目(tx, { 线索名: lead.name, leadId: id, customerId: customer.id, ownerId: lead.ownerId ?? user.id, creatorId: user.id, 跟进: 项目.跟进, 分配方式: await 系统建项目分配方式(tx, lead.ownerId ?? user.id, user.id) }) : undefined;
-    return { ok: true as const, customerId: customer.id, projectId };
+    return { ok: true as const, customerId: customer.id, projectId, ...(邮箱占着 ? { 提示: 邮箱没带话 } : {}) };
   });
 
   if (!outcome.ok) return outcome;

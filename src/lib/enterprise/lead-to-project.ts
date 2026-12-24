@@ -23,6 +23,7 @@ import { 公海客户要先领取, 公海客户先领取说 } from "./pool-custo
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户名拆人名 } from "./contact-name-from-customer";
 import { 记主客户挂靠 } from "./contact-main-link";
+import { 线索邮箱占着, 邮箱没带话 } from "./lead-email";
 
 export const 转项目记号键 = "entLeadToProject.v1";
 
@@ -74,9 +75,12 @@ export async function 老线索转项目(): Promise<转项目计数 | null> {
           联系人Id = null;
           // 有联系人名字、或带着号（电话 / 邮箱）就建主要联系人；没写名字的按线索名拆人名，拆不出留空（contact-name-from-customer.ts）
           if (l.contact?.trim() || l.phone?.trim() || l.email?.trim()) {
+            // T-1064：有电话的线索邮箱被别的客户占着就不带（上面建客户已拿到写锁）；没电话的照旧
+            const 邮箱占着 = Boolean(l.phone?.trim()) && (await 线索邮箱占着(tx, l.email, 负责人, customerId));
+            if (邮箱占着) console.log(`[老线索转项目] 线索 ${l.id}：${邮箱没带话}`);
             联系人Id = (
               await tx.contact.create({
-                data: { name: l.contact?.trim() || 客户名拆人名(l.name), phone: l.phone?.trim() || null, email: l.email, isPrimary: true, customerId, createdById: 负责人 },
+                data: { name: l.contact?.trim() || 客户名拆人名(l.name), phone: l.phone?.trim() || null, email: 邮箱占着 ? null : l.email, isPrimary: true, customerId, createdById: 负责人 },
                 select: { id: true },
               })
             ).id;

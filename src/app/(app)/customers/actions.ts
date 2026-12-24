@@ -96,7 +96,7 @@ import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assi
 import { 人工改分配方式的锁, 带锁 } from "@/lib/enterprise/assign-lock";
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
 import { 客户电话撞号, 档案号撞着, 撞着话, 档案号动了 } from "@/lib/enterprise/customer-phone-db";
-import { 备写档案, 查占写档案, 改外贸档案, 撞号话 } from "@/lib/customer-extra-save";
+import { 备写档案, 查占写档案, 改外贸档案, 撞号话, type 档改 } from "@/lib/customer-extra-save";
 import { 撞的都点过否, 点过不是的客户, 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 公海话按角色 } from "@/lib/enterprise/pool-say";
 import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
@@ -1018,7 +1018,8 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 市场转客户要的组织在事务外读（事务里读组织会等到超时）
   const 换人org = 换人 && !交接给 && 企业版() ? await 权限组织() : null;
   const 写档 = 企业版() && 档案号动了(档原, 档案.data) ? await 备写档案(档案.data, me.id) : null; // 动了号的：档案和主表同一笔事务，撞了整笔回滚
-  const 写主表 = async (where: Prisma.CustomerWhereInput & { id: string }, 改原: Record<string, unknown>, 旧负责人: string | null) => {
+  type 写结果 = { count: number; 带?: Awaited<ReturnType<typeof 带走并记下在事务里>>; 档?: 档改; 错?: string };
+  const 写主表 = async (where: Prisma.CustomerWhereInput & { id: string }, 改原: Record<string, unknown>, 旧负责人: string | null): Promise<写结果> => {
     const 改 = 带锁(改前?.assignWay, 改原); // 1213A-B3：页面上改了分配方式 = 人工锁定，同一条语句写
     const 换负责人 = 旧负责人 !== null && "salesOwnerId" in 改 && 改.salesOwnerId !== 旧负责人;
     const 查同名 = !!核名?.名动了 && "name" in 改;
@@ -1038,7 +1039,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (带?.同事待分配.length) await 同事待分配随客户通知(me.id, data.salesOwnerId, 带.同事待分配);
   };
   const first = await 写主表({ id: input.id, updatedAt: expected }, { ...data, updatedAt: bump(expected) }, 改前?.salesOwnerId ?? null);
-  if ("错" in first) return { ok: false, error: first.错 };
+  if (first.错) return { ok: false, error: first.错 };
   if (first.count === 1) {
     const 改前行 = 改前 as unknown as Record<string, unknown>;
     await 记一笔(diffKeys(改前行, data as Record<string, unknown>), 改前行);
@@ -1137,7 +1138,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (input.channelOwnerId !== undefined) patch.channelOwnerId = data.channelOwnerId;
 
     const merged = await 写主表({ id: input.id, updatedAt: current.updatedAt }, { ...patch, updatedAt: bump(current.updatedAt) }, mine.includes("salesOwnerId") ? current.salesOwnerId : null);
-    if ("错" in merged) return { ok: false, error: merged.错 };
+    if (merged.错) return { ok: false, error: merged.错 };
     if (merged.count === 1) {
       await 记一笔(mine, currentRow, true);
       await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer, merged.档);
