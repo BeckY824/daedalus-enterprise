@@ -15,16 +15,16 @@ beforeAll(async () => {
     window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><div className='shell'><main className='main app-content'><V business={DEFAULT_BUSINESS} {...p}/></main></div></App>);`);
   件包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import {段头位, 开关上次提供} from '@/app/(app)/settings/SegExtras';
+    import {段头位, SwitchLastProvider} from '@/app/(app)/settings/SegExtras';
     import Asr from '@/app/(app)/settings/AsrCard';import Sync from '@/app/(app)/settings/OrgSyncCard';
     import F from '@/app/(app)/settings/seg/FeatureSwitches';
     import {记进设置前, 进设置前} from '@/lib/list-return';
     window.__记=记进设置前; window.__进前=进设置前;
     const ctx={value:{功能开关:{market_judge:true,scan_detect:false},规则开着:{},授权未含们:[],成员:[],部门:[]},能改:true,忙:()=>false,占(){},刷新(){},问后果:async()=>false,就地:{success(){},error(){}},只看:null};
-    window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><开关上次提供 开={p.看得到}>
+    window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><SwitchLastProvider 开={p.看得到}>
       <段头位 段="ai"/><段头位 段="feishu"/>
       {p.件==='asr'&&<Asr/>}{p.件==='sync'&&<Sync/>}{p.件==='开关'&&<F ctx={ctx} 只={['market_judge','scan_detect']}/>}
-    </开关上次提供></App>);`);
+    </SwitchLastProvider></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });

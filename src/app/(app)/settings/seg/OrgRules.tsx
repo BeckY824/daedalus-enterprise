@@ -12,7 +12,7 @@ import HistoryFromRow from "../HistoryFromRow";
 import QuietHoursRow from "./QuietHoursRow";
 import { 按时段写 } from "@/lib/enterprise/quiet-hours";
 import type { OrgCtx } from "./org-shared";
-import { 上次行 } from "../SegExtras";
+import { LastLine } from "../SegExtras";
 
 /** 开关的 data-testid：第一条沿用老名字，E2E 在用 */
 /** 每条规则外层 div 的锚（注册表 org.rule.<key 末段>）：搜索 / 地址 # 跳过来滚到这一条并闪一下 */
@@ -80,7 +80,7 @@ export default function OrgRulesCard({ ctx, 题 = "组织规则", 只: 只摆 }:
                 onChange={(v) => void 拨(名, v)} />
               <b className="org-rule-name">{规则名话(名, value.没限额)}</b>
               <p className="muted org-rule-say">{说明(名)}</p>
-              <上次行 k={规则开关[名]} 值={开着(名)} />
+              <LastLine k={规则开关[名]} 值={开着(名)} />
               {没买 && <p className="org-rule-say org-rule-lock" role="note" data-testid="org-rule-lead-giveup-none">{没这项话}{开着(名) ? "；现在开着不起作用，可以关掉" : ""}</p>}
               {!没买 && (打不开 || 不起作用) && (
                 <p className="org-rule-say org-rule-lock" role="note">
@@ -107,7 +107,7 @@ export default function OrgRulesCard({ ctx, 题 = "组织规则", 只: 只摆 }:
                   <Switch data-set-id="org.rule.no_quota" size="small" checked={不设配额} disabled={!能改 || 忙("不设配额")} aria-label="不设配额（人人参与、不限额）"
                     data-testid="org-rule-lead-no-quota" onChange={(v) => void 拨不设(v)} />
                   <span className="org-rule-name">不设配额（人人参与、不限额）</span>
-                  <上次行 k="no_quota" 值={不设配额} />
+                  <LastLine k="no_quota" 值={不设配额} />
                   <p className="muted org-rule-say">
                     开了以后：自动分配在参与的销售里挑本月白天已分最少的，一样多先给最早进分配池的；手动分也不查满额。设过的配额留着，关掉就照旧按配额分。
                   </p>

@@ -14,7 +14,7 @@ import { 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 存法, 结果 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
-import { 上次行 } from "../SegExtras";
+import { LastLine } from "../SegExtras";
 
 const 推进权限说明: Record<推进权限, string> = {
   负责人可推: "负责人自己、系统管理员能往前推（直属上级只看、只转让）",
@@ -67,7 +67,7 @@ export default function StageRuleCard({
         style={{ display: "grid", gap: 4, marginBottom: 16 }}
         options={推进权限们.map((v) => ({ value: v, label: <span>{v}<span style={{ color: "var(--text-muted)" }}>：{推进权限说明[v]}</span></span> }))}
       />
-      <上次行 k="push_perm" 值={规则.推进权限 === "仅上级推"} />
+      <LastLine k="push_perm" 值={规则.推进权限 === "仅上级推"} />
       <div style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 16, minWidth: 0 }}>
         <Switch data-set-id="project.stage.talk"
           aria-label="前两个进程要沟通"
@@ -82,7 +82,7 @@ export default function StageRuleCard({
           <div style={{ color: "var(--text-muted)" }}>开了：{要沟通的节点().join("、")} 这几个进程上，各记过至少一条沟通才能推到下一个进程（必填齐了的自动推进也一样）。默认关</div>
         </div>
       </div>
-      <上次行 k="first_two" 值={规则.前两节点要沟通} />
+      <LastLine k="first_two" 值={规则.前两节点要沟通} />
       {/* 隐藏潜客培育（Even E-789 四、M-节点-12，默认关）：原「开关总览」删掉后开关搬到这里；开着才出下面的挪动清单 */}
       <div className="org-rule org-rule-gap">
         <Switch data-set-id="project.stage.hide_nurture"

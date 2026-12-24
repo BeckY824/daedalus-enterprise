@@ -30,7 +30,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { 真回车 } from "@/lib/enter-key";
-import { 上次行 } from "./SegExtras";
+import { LastLine } from "./SegExtras";
 
 export type 客户回收设置 = {
   /** 免打扰现在的起止：说明里每天几点发提醒照它写；不给 = 按默认 08:30 写 */
@@ -181,7 +181,7 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
           </Space>
         }
       >
-        <上次行 k="tri_state" 值={三态.开} />
+        <LastLine k="tri_state" 值={三态.开} />
         <div className="tri-set-note">
           沉睡待定 → 即将回收 → 自动进客户公海。{按时段写(打开后果, value.免打扰时段)}负责人是市场成员的客户不计时。默认关。
         </div>

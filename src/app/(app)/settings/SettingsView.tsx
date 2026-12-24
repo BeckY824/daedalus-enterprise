@@ -43,7 +43,7 @@ import { 落点, 组们, 段新位置, 实段 } from "@/lib/enterprise/settings-
 import { 跳到项事件 } from "@/lib/settings-jump"; import { 不守了, 人动事件, 守保存位置 } from "@/lib/settings-save-scroll";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
-import { 段头位, 开关上次提供, 设置返回, use渲段 } from "./SegExtras";
+import { 段头位, SwitchLastProvider, SettingsBack, use渲段 } from "./SegExtras";
 import HolidayCard from "./HolidayCard";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
 import type { BusinessConfig } from "@/lib/business-config";
@@ -575,7 +575,7 @@ export default function SettingsView({
 
   return (
     <>
-      <设置返回 />
+      <SettingsBack />
       <PageHead title="设置" subtitle={`${企业版 ? `${身份名} · ${只个人 || 只读 ? "灰掉的只能看" : "按「我要做什么」分组"}` : "成员、AI 与业务配置"} · ${timeZone ? "业务日期按北京时间（UTC+8）" : "业务日期按本机时区"}`} />
 
       {/*
@@ -665,7 +665,7 @@ export default function SettingsView({
               <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => { set待跳(null); set待去(null); }}>留下</button>
             </div>
           )}
-          <开关上次提供 开={企业版 && isAdmin}>
+          <SwitchLastProvider 开={企业版 && isAdmin}>
           {渲段.map(({ 段: x, 藏 }) => (
             <section key={x.key} id={x.key} hidden={藏} data-set-sec={x.key} data-set-id={`seg.${x.key}`} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
               <div className="set-sec-top"><h2 id={`set-h-${x.key}`} className="set-sec-h">{x.label}</h2><段头位 段={x.key} /></div>
@@ -673,7 +673,7 @@ export default function SettingsView({
               <LazySeg 强={强挂.has(x.key)}><SegBoundary 栏={x.key}>{x.children}</SegBoundary></LazySeg>
             </section>
           ))}
-          </开关上次提供>
+          </SwitchLastProvider>
           {只开关 && 摆段.length === 0 && <p className="muted set-only-empty" data-testid="set-only-empty">没有匹配的开关</p>}
         </div>
       </div>

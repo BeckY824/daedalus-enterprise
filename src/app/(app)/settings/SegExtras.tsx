@@ -12,13 +12,13 @@ import { 进设置前 } from "@/lib/list-return";
 import { 读开关改动, type 开关改动 } from "./switch-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
 
-/** 段头右侧的空位；卡里用 段头牌 往这里放 */
+/** 段头右侧的空位；卡里用 HeadBadge 往这里放 */
 export function 段头位({ 段 }: { 段: string }) {
   return <div className="set-sec-badges" data-seg-head={段} />;
 }
 
 /** 卡里自己读到的状态挂到段头去（不另读一遍；卡保存后状态跟着变） */
-export function 段头牌({ 段, children }: { 段: string; children: ReactNode }) {
+export function HeadBadge({ 段, children }: { 段: string; children: ReactNode }) {
   const [位, set位] = useState<Element | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -31,7 +31,7 @@ type 上次表 = Extract<开关改动, { ok: true }>["上次"];
 const 上次Ctx = createContext<{ 表: 上次表; 要: (k: 开关键, 值: boolean) => void } | null>(null);
 
 /** 开 = 这个身份看得到操作记录里的开关改动（服务端另判）；不开就一次也不读 */
-export function 开关上次提供({ 开, children }: { 开: boolean; children: ReactNode }) {
+export function SwitchLastProvider({ 开, children }: { 开: boolean; children: ReactNode }) {
   const [表, set表] = useState<上次表>({});
   const 见过 = useRef(new Map<开关键, boolean>());
   const 排着 = useRef(false);
@@ -53,7 +53,7 @@ export function 开关上次提供({ 开, children }: { 开: boolean; children: 
 }
 
 /** 开关下那一行；没记录、比不出、看不到的人：什么也不写 */
-export function 上次行({ k, 值 }: { k: 开关键; 值: boolean }) {
+export function LastLine({ k, 值 }: { k: 开关键; 值: boolean }) {
   const ctx = useContext(上次Ctx);
   const 要 = ctx?.要;
   useEffect(() => 要?.(k, 值), [要, k, 值]);
@@ -65,7 +65,7 @@ export function 上次行({ k, 值 }: { k: 开关键; 值: boolean }) {
 const 不订 = () => () => {};
 
 /** 页顶返回：回进设置前那一页，没有来处回首页。是真链接，没存改动时照样被设置页拦下问一句 */
-export function 设置返回() {
+export function SettingsBack() {
   const href = useSyncExternalStore(不订, 进设置前, () => "") || "/dashboard";
   return (
     <Link href={href} className="back-to-list" data-testid="set-back">
