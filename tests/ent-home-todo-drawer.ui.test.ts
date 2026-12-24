@@ -29,8 +29,8 @@ const plugin: Plugin = { name: "k1-home", setup(b) {
   stub(/(^|\/)threads$/, "export async function 落一轮(){return {conversationId:'c1'}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(){return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
   stub(/^@\/lib\/research\/actions$/, "export async function 背调价目(){return {可用:false,原因:'x'}};export async function 认号码动作(){return null}");
   stub(/(^|\/)(AwaitAssignTodo|CoachTopicTodo|ReplyDueTodo|AssignEtaLine|HomeCards)$/, "export default function E(){return null}");
-  stub(/(^|\/)todo-actions$/, `export async function 取首页待办(){window.__取=(window.__取||0)+1;return {项:window.__项,项目:2}}`);
-  stub(/customers\/\[id\]\/actions$/, `export async function toggleTask(id,done){window.__勾=[...(window.__勾||[]),['task',id,done]];return {ok:true}};export async function completePlan(id,done=true){window.__勾=[...(window.__勾||[]),['plan',id,done]];return {ok:true}}`);
+  stub(/(^|\/)todo-actions$/, `export async function 取首页待办(相关){window.__取=(window.__取||0)+1;window.__相关=相关;return {项:window.__项,项目:2,总数:window.__总数??window.__项.length}}`);
+  stub(/customers\/\[id\]\/actions$/, `export async function toggleTask(id,done){window.__勾=[...(window.__勾||[]),['task',id,done]];if(window.__慢)await new Promise((r)=>{window.__放=r});return {ok:true}};export async function completePlan(id,done=true){window.__勾=[...(window.__勾||[]),['plan',id,done]];return {ok:true}}`);
   // 服务端动作（"use server" 打头的文件）：浏览器里画不了，一律换成什么都不做的异步函数
   b.onLoad({ filter: /[\\/]src[\\/].*\.tsx?$/ }, (a) => {
     const src = readFileSync(a.path, "utf8");
@@ -50,7 +50,7 @@ beforeAll(async () => {
     const 行 = <><div className="home-cth-todo">删除申请 1 条<a className="home-cth-todo-a" href="/delete-requests">去处理</a></div><div className="home-cth-todo">历史留存划转 2 条<a className="home-cth-todo-a" href="/pool/approvals">去审核</a></div></>;
     window.__画 = (el) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><要跟Context.Provider value={window.__要跟}>
       <HomeChat userName="测试" suggestions={[]} context="" models={[]} 空库={false} 企业版 指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }}
-        渠道名们={[]} 放弃条={行} 提醒话们={window.__话} 待办数={3} />
+        渠道名们={[]} 放弃条={行} 提醒话们={window.__话} 待办数={window.__待办数??3} 待办到期={window.__到期} />
     </要跟Context.Provider></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
   bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;
@@ -64,7 +64,7 @@ const 项 = [
   { id: "t2", kind: "task", 标题: "只能看的一条", 时间: null, 明确钟点: false, 状态: "", customerId: "cu-8", 客户: "测试客户丙", 能勾: false },
 ];
 
-async function 开(宽: number, 高: number, 话: string[] = ["删除申请 1 条", "历史留存划转 2 条"]): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
+async function 开(宽: number, 高: number, 话: string[] = ["删除申请 1 条", "历史留存划转 2 条"], 加: Record<string, unknown> = {}): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
   const ctx = await browser.newContext({ viewport: { width: 宽, height: 高 }, reducedMotion: "reduce" });
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
@@ -74,7 +74,7 @@ async function 开(宽: number, 高: number, 话: string[] = ["删除申请 1 �
   await page.goto("http://t1092.test/dashboard");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate(([项, 话]) => { Object.assign(window, { __项: 项, __话: 话, __要跟: { 逾期: 1, 今天: 1 } }); }, [项, 话] as const);
+  await page.evaluate(([项, 话, 加]) => { Object.assign(window, { __项: 项, __话: 话, __要跟: { 逾期: 1, 今天: 1 }, __到期: { 逾期: 1, 今天: 1 }, ...加 }); }, [项, 话, 加] as const);
   await page.evaluate(() => (window as unknown as { __画: (el: Element) => void }).__画(document.getElementById("root")!));
   await page.locator("textarea").first().waitFor().catch((e) => { throw new Error(errors.join("\n") || String(e)); });
   return { page, errors, close: () => ctx.close() };
@@ -153,6 +153,52 @@ it("② 抽屉在 390 全屏", async () => {
     await page.locator(".cli-head-chip").click();
     await page.locator("[data-testid=home-todo-item]").first().waitFor();
     await expect.poll(async () => Math.round((await page.locator(".home-todo-drawer .ant-drawer-content-wrapper").boundingBox())!.width)).toBe(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("标完成慢时连点两下只发一次、按钮置灰，撤销条只出一次", async () => {
+  const { page, errors, close } = await 开(1366, 900, undefined, { __慢: true });
+  try {
+    await 问(page);
+    await page.locator(".cli-head-chip").click();
+    const 钮 = page.getByRole("button", { name: "标完成：寄样品" });
+    await 钮.waitFor();
+    await 钮.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
+    await expect.poll(() => 钮.isDisabled()).toBe(true);
+    expect(await page.getByRole("button", { name: "标完成：回电确认" }).isDisabled(), "只灰这一行").toBe(false);
+    expect(await page.evaluate(() => (window as unknown as { __勾: unknown[] }).__勾)).toEqual([["task", "t1", true]]);
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await expect.poll(() => page.locator("[data-testid=home-todo-item]").count()).toBe(2);
+    expect(await page.getByText("已完成「寄样品」").count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("只有项目下一步逾期：N 不标红（按抽屉里的待办算，今天到期标琥珀）", async () => {
+  const { page, errors, close } = await 开(1366, 900, undefined, { __到期: { 逾期: 0, 今天: 1 } });
+  try {
+    await 问(page);
+    await expect.poll(() => page.locator(".cli-head-chip").textContent()).toBe("待办 5");
+    expect(await page.locator(".cli-head-chip b").getAttribute("class")).toBe("is-today");
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("条数多只列前面的：底下写明总数并能点去跟进页；标完成后补一条进来", async () => {
+  const { page, errors, close } = await 开(390, 760, undefined, { __总数: 1234, __待办数: 1234 });
+  try {
+    await 问(page);
+    await page.locator(".cli-head-chip").click();
+    await page.locator("[data-testid=home-todo-item]").first().waitFor();
+    const 更多 = page.locator("[data-testid=home-todo-more]");
+    expect(await 更多.innerText()).toContain("共 1234 条");
+    expect(await 更多.getAttribute("href")).toBe("/follow-ups/plans?scope=mine");
+    expect(await page.evaluate(() => (window as unknown as { __相关: string[] }).__相关), "带上本次对话的客户").toEqual(["cu-1"]);
+    const 取前 = await page.evaluate(() => (window as unknown as { __取: number }).__取);
+    await page.getByRole("button", { name: "标完成：寄样品" }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __取: number }).__取)).toBe(取前 + 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await close(); }

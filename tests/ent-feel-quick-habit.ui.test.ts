@@ -10,15 +10,20 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';
     import AiQuickAsks from '@/components/AiQuickAsks';import {useQuickHabit} from '@/lib/quick-habit';
     const 原=[{label:'总结这位客户',动作:()=>{window.__做='总结'}},{label:'起草跟进话术',问:'起草'},{label:'现在卡在哪',问:'卡'}];
-    function 页({人}){const 项=useQuickHabit(人)(原);return <AiQuickAsks 项={项} 问={(q)=>{window.__做=q}}/>}
+    const 钟=()=>new Date(window.__now);
+    function 页({人}){const 项=useQuickHabit(人,钟)(原);return <AiQuickAsks 项={项} 问={(q)=>{window.__做=q}}/>}
     let root;window.__画=(人)=>{root?.unmount();root=createRoot(document.getElementById('root'));root.render(<页 人={人}/>)};
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(page: Page, 人: string) {
+const 天 = 86_400_000;
+/** 注入的时钟：和日历无关的一个起点，往后数天 */
+const 起 = 20_000 * 天 + 4 * 3_600_000;
+async function 开(page: Page, 人: string, 第几天 = 0) {
   await page.goto("http://habit.test/");
+  await page.evaluate((n) => { (window as unknown as { __now: number }).__now = n; }, 起 + 第几天 * 天);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((v) => (window as unknown as { __画: (v: string) => void }).__画(v), 人);
   await page.getByRole("group", { name: "快捷提问" }).waitFor();
@@ -41,5 +46,52 @@ it("没点过照旧；点得多的排前、刷新还在；别的账号照旧；�
   expect(await page.evaluate(() => (window as unknown as { __做: string }).__做)).toBe("总结");
   await 开(page, "u2");
   expect(await 顺序(page)).toEqual(["总结这位客户", "起草跟进话术", "现在卡在哪"]);
+  expect(errors).toEqual([]); await page.close();
+}, 60_000);
+
+async function 新页() {
+  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("http://habit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  return { page, errors };
+}
+const 点 = async (page: Page, 名: string, 次 = 1) => { for (let i = 0; i < 次; i++) await page.getByRole("button", { name: 名 }).click(); };
+const 存的 = (page: Page, 人: string) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "null"), `crm:ai-quick:${人}`);
+
+it("只认近 14 天：15 天前点得多的退回原顺序，存的只有按钮名、次数和日期", async () => {
+  const { page, errors } = await 新页();
+  await 开(page, "r1");
+  await 点(page, "现在卡在哪", 5);
+  await 开(page, "r1", 10);
+  await 点(page, "起草跟进话术", 2);
+  await 开(page, "r1", 13);
+  expect(await 顺序(page)).toEqual(["现在卡在哪", "起草跟进话术", "总结这位客户"]);
+  await 开(page, "r1", 14);
+  expect(await 顺序(page)).toEqual(["起草跟进话术", "总结这位客户", "现在卡在哪"]);
+  await 点(page, "总结这位客户");
+  const v = await 存的(page, "r1");
+  expect(Object.keys(v).sort()).toEqual(["天"]);
+  expect(Object.values(v.天)).toEqual([{ 起草跟进话术: 2 }, { 总结这位客户: 1 }]);
+  await 开(page, "r1", 40);
+  expect(await 顺序(page)).toEqual(["总结这位客户", "起草跟进话术", "现在卡在哪"]);
+  expect(errors).toEqual([]); await page.close();
+}, 60_000);
+
+it("老的累计数当底数：升级当天照旧排，之后随天数退出，新点的逐步超过，14 天后清掉", async () => {
+  const { page, errors } = await 新页();
+  await page.goto("http://habit.test/");
+  await page.evaluate(() => localStorage.setItem("crm:ai-quick:o1", JSON.stringify({ 现在卡在哪: 8, 起草跟进话术: 2 })));
+  await 开(page, "o1");
+  expect(await 顺序(page)).toEqual(["现在卡在哪", "起草跟进话术", "总结这位客户"]);
+  // 一下没点，起算日也记下了
+  await expect.poll(async () => (await 存的(page, "o1"))?.底?.次).toEqual({ 现在卡在哪: 8, 起草跟进话术: 2 });
+  await 点(page, "总结这位客户", 3);
+  expect(await 顺序(page)).toEqual(["现在卡在哪", "总结这位客户", "起草跟进话术"]);
+  await 开(page, "o1", 10); // 底数剩 4/14
+  expect(await 顺序(page)).toEqual(["总结这位客户", "现在卡在哪", "起草跟进话术"]);
+  await 开(page, "o1", 14);
+  expect(await 顺序(page)).toEqual(["总结这位客户", "起草跟进话术", "现在卡在哪"]);
+  await 点(page, "现在卡在哪");
+  expect((await 存的(page, "o1")).底).toBeUndefined();
   expect(errors).toEqual([]); await page.close();
 }, 60_000);
