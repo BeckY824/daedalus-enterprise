@@ -26,7 +26,7 @@
  *  不接：撤销放进公海 / 撤销领取 / 撤销分配（pool-undo.ts、auto-assign-undo.ts、owner-log-db.ts 还原进公海前负责人，撤销不算交回）；超时自动转下一位这一步本身不新增接入口（挑人时跳过冷却中的人，挡在 src/app/(app)/leads/assign-actions.ts 自动挑人处，见上「自动分配挑人」）
  */
 import type { Prisma } from "@/generated/prisma";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { getSetting } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
@@ -227,13 +227,13 @@ export async function 项目冷却问题(...参: Parameters<typeof 项目冷却�
  */
 type 冷客库 = Pick<Prisma.TransactionClient, "$queryRawUnsafe" | "customerOwnerLog" | "entImportRow" | "setting">;
 type 冷客行 = { id: string; creatorId: string; customerId: string };
-const 记的种类 = (设置: 冷却设置): string[] => (设置.超时转走也记 ? ["pool-release", "overdue-assign"] : ["pool-release"]);
 
-async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly string[]): Promise<{ 冷: 冷客行[]; 误圈客户: string[]; 起点: Date; 种类: string[] }> {
+async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly string[]): Promise<{ 冷: 冷客行[]; 误圈客户: string[]; 起点: Date; 超时也记: boolean }> {
   const 现在 = new Date();
   const 起点 = 冷却起点(现在);
   const 设置 = await 读冷却设置(db);
-  const 种类 = 记的种类(设置);
+  const 超时也记 = 设置.超时转走也记;
+  const 种类 = ["pool-release", ...(超时也记 ? ["overdue-assign"] : [])];
   const 查 = (段?: string[]) => {
     const 从 = 段
       ? `"Project" p CROSS JOIN "Customer" c ON c."id" = p."customerId" CROSS JOIN "CustomerOwnerLog" o ON o."customerId" = c."id"`
@@ -247,9 +247,9 @@ async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly str
     );
   };
   const 行 = 只看 ? await 分段查([...new Set(只看)], 查, { 每段: 400 }) : await 查();
-  if (!行.length) return { 冷: [], 误圈客户: [], 起点, 种类 };
+  if (!行.length) return { 冷: [], 误圈客户: [], 起点, 超时也记 };
   const 冷客 = new Set(回避期中的(await 客户收回事件们(db, 行.map((p) => p.customerId), 人), 人, 设置, 现在));
-  return { 冷: 行.filter((p) => 冷客.has(p.customerId)), 误圈客户: [...new Set(行.map((p) => p.customerId))].filter((c) => !冷客.has(c)), 起点, 种类 };
+  return { 冷: 行.filter((p) => 冷客.has(p.customerId)), 误圈客户: [...new Set(行.map((p) => p.customerId))].filter((c) => !冷客.has(c)), 起点, 超时也记 };
 }
 
 export async function 冷却客户的公海项目(db: 冷客库, 人: string, 只看?: readonly string[]): Promise<{ id: string; creatorId: string }[]> {
@@ -263,18 +263,20 @@ export async function 冷却客户的公海项目(db: 冷客库, 人: string, �
  */
 export async function 冷却客户的公海项目带条件(db: 冷客库, 人: string, 上限: number): Promise<{ ids: string[]; 条件?: Prisma.ProjectWhereInput }> {
   if (!能力("customer-pool") || !原负责人回避()) return { ids: [] };
-  const { 冷, 误圈客户, 起点, 种类 } = await 圈冷客项目(db, 人);
+  const { 冷, 误圈客户, 起点, 超时也记 } = await 圈冷客项目(db, 人);
   const ids = 冷.map((p) => p.id);
   if (!ids.length) return { ids };
-  if (ids.length <= 上限) return { ids, 条件: { id: { in: ids } } };
-  return {
-    ids,
-    条件: {
-      pooledAt: { not: null },
-      ...(误圈客户.length ? { customerId: { notIn: 误圈客户.slice(0, 400) } } : {}),
-      customer: { is: { pool: { is: null }, salesOwnerId: { not: 人 }, ownerLogs: { some: { fromOwnerId: 人, kind: { in: 种类 }, at: { gte: 起点 }, OR: [{ reason: null }, { reason: { not: 导入入池理由 } }] } } } },
-    },
-  };
+  if (ids.length <= 上限) {
+    const 或: Prisma.ProjectWhereInput[] = [];
+    for (const 段 of 分片(ids)) 或.push({ id: { in: 段 } });
+    return { ids, 条件: { OR: 或 } };
+  }
+  const 且: Prisma.ProjectWhereInput[] = [{
+    pooledAt: { not: null },
+    customer: { is: { pool: { is: null }, salesOwnerId: { not: 人 }, ownerLogs: { some: { fromOwnerId: 人, kind: { in: ["pool-release", ...(超时也记 ? ["overdue-assign"] : [])] }, at: { gte: 起点 }, OR: [{ reason: null }, { reason: { not: 导入入池理由 } }] } } } },
+  }];
+  for (const 段 of 分片(误圈客户.slice(0, 400))) 且.push({ customerId: { notIn: 段 } });
+  return { ids, 条件: { AND: 且 } };
 }
 
 async function 名字of(db: Pick<Prisma.TransactionClient, "user">, id: string): Promise<string | null> {
