@@ -83,9 +83,11 @@ describe("公海分配项目：原负责人回避", () => {
     expect(await 以(销管, () => 分配公海项目([乙.id, 丙.id], 销售.id))).toMatchObject({ ok: true, 分到: [丙.id], 没分到: [{ id: 乙.id, 原因: expect.stringContaining("90 天") }] });
   });
   it("要回避的那个跨线也只挡它自己，不连累整批", async () => {
-    const 我的 = await 公海项目(销管), 别的 = await 公海项目(系统管理员);
+    const 总销管 = await 造人("mgr2", "SALES", "sales_mgr,sales", null); // 不限线的销售管理：按线拦不挡他，才走得到跨线那道
+    忘掉企业版范围();
+    const 我的 = await 公海项目(总销管), 别的 = await 公海项目(系统管理员);
     await prisma.project.update({ where: { id: 我的.id }, data: { bizLine: "外贸" } });
-    const r = await 以(销管, () => 分配公海项目([我的.id, 别的.id], 销售.id));
+    const r = await 以(总销管, () => 分配公海项目([我的.id, 别的.id], 销售.id));
     expect(r).toMatchObject({ ok: true, 分到: [别的.id], 没分到: [{ id: 我的.id, 原因: expect.stringContaining("回避") }] });
   });
   it("满 90 天当天能分，第 89 天还拦", async () => {
@@ -110,9 +112,11 @@ describe("分配公海（客户行、带项目行）：原负责人回避", () =
     expect(await 在公海(别的.id)).toBe(false);
   });
   it("一起勾的项目行：要回避的那个跨线不连累整批", async () => {
-    const 客 = await 公海客户(系统管理员), 我的 = await 公海项目(销管);
+    const 总销管 = await 造人("mgr2", "SALES", "sales_mgr,sales", null);
+    忘掉企业版范围();
+    const 客 = await 公海客户(系统管理员), 我的 = await 公海项目(总销管);
     await prisma.project.update({ where: { id: 我的.id }, data: { bizLine: "外贸" } });
-    const r = await 以(销管, () => 分配公海([客.id], 销售.id, undefined, [我的.id]));
+    const r = await 以(总销管, () => 分配公海([客.id], 销售.id, undefined, [我的.id]));
     expect(r).toMatchObject({ ok: true, updated: 1, 项目: { 领到: [], 没领到: [{ id: 我的.id, 原因: expect.stringContaining("回避") }] } });
   });
   it("又标无效又该回避的客户只算一次", async () => {
@@ -130,7 +134,8 @@ describe("分配公海（客户行、带项目行）：原负责人回避", () =
     const r = await 以(销管, () => 分配公海([我的.id, 别的.id], 销售.id));
     if (!r.ok) throw new Error(r.error);
     expect(r.原负责人!.map((x) => x.id)).toEqual([别的.id]);
-    expect(await 以(销管, () => 撤销公海("分配", r.原负责人!, r.带过来, 销售.id, r.公海项目))).toMatchObject({ ok: true, updated: 1 });
+    const 撤 = await 以(销管, () => 撤销公海("分配", r.原负责人!, r.带过来, 销售.id, r.公海项目));
+    expect(撤).toEqual(expect.objectContaining({ ok: true, updated: 1 }));
     expect(await 在公海(别的.id)).toBe(true);
     expect(await 在公海(我的.id)).toBe(true);
   });
@@ -139,7 +144,7 @@ describe("分配公海（客户行、带项目行）：原负责人回避", () =
     expect(await 以(销管, () => 分配公海([我的.id], 销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("回避") });
   });
   it("一起勾的项目行同样判", async () => {
-    const 客 = await 公海客户(销售), 我的 = await 公海项目(销管);
+    const 客 = await 公海客户(系统管理员), 我的 = await 公海项目(销管);
     const r = await 以(销管, () => 分配公海([客.id], 销售.id, undefined, [我的.id]));
     expect(r).toMatchObject({ ok: true, updated: 1, 项目: { 领到: [], 没领到: [{ id: 我的.id, 原因: expect.stringContaining("回避") }] } });
     expect(await 项目归(我的.id)).toBe("");
