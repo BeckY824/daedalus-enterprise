@@ -42,7 +42,7 @@ type 人 = { id: string; name: string; role: string };
 let 管: 人, 管2: 人, 销管: 人, 乙: 人, 丙: 人, 渠运: 人, 教练: 人, 只读: 人, 条线: 人;
 const T0 = new Date(Date.UTC(2001, 5, 15, 2)); // 注入给函数的固定时钟
 const 原因 = "重复建档了两次需要删掉多出来的一个";
-async function 造人(email: string, name: string, role: string, bizRole: string, 另: { managerId?: string; bizLine?: string } = {}): Promise<人> {
+async function 造人(email: string, name: string, role: string, bizRole: string, 另: { managerId?: string; line?: string } = {}): Promise<人> {
   const u = await raw.user.create({ data: { email, name, title: "", role, password: "x" } });
   await raw.entMember.create({ data: { userId: u.id, bizRole, ...另 } });
   return { id: u.id, name, role };
@@ -79,7 +79,7 @@ beforeEach(async () => {
   渠运 = await 造人("q@x", "渠运某", "SALES", "channel_ops");
   教练 = await 造人("j@x", "教练某", "SALES", "coach");
   只读 = await 造人("r@x", "只读某", "SALES", "admin");
-  条线 = await 造人("t@x", "条线某", "MANAGER", "director", { bizLine: "外贸" });
+  条线 = await 造人("t@x", "条线某", "MANAGER", "director", { line: "外贸" });
   await 开关(true);
 });
 afterEach(() => { vi.unstubAllEnvs(); 清能力缓存(); 忘掉企业版范围(); });
@@ -223,9 +223,9 @@ describe("作废", () => {
     expect(await 以(乙, async () => 对象的删除申请(乙, await 权限组织(), "customer", b.id))).toMatchObject({ id: y, 能撤回: true, 能处理: false });
   });
   it("设了业务线的只读管理员只看得到本线的人提交的", async () => {
-    await raw.entMember.update({ where: { userId: 乙.id }, data: { bizLine: "外贸" } });
-    await raw.entMember.update({ where: { userId: 丙.id }, data: { bizLine: "内贸" } });
-    await raw.entMember.update({ where: { userId: 只读.id }, data: { bizLine: "外贸" } });
+    await raw.entMember.update({ where: { userId: 乙.id }, data: { line: "外贸" } });
+    await raw.entMember.update({ where: { userId: 丙.id }, data: { line: "内贸" } });
+    await raw.entMember.update({ where: { userId: 只读.id }, data: { line: "外贸" } });
     忘掉企业版范围();
     const [x] = await 交(乙, "customer", (await 客户(乙)).id); await 交(丙, "customer", (await 客户(丙)).id);
     expect((await 以(只读, async () => 待处理的删除申请(只读, await 权限组织(), T0)))!.map((r) => r.id)).toEqual([x]);
