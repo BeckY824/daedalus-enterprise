@@ -58,7 +58,7 @@ import { 项目页, type 项目页参数 } from "../projects/board-page";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 客户页看板首屏条件 } from "./board-query";
-import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步 } from "@/lib/customer-star-list";
+import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步, 带星 } from "@/lib/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import type { SessionUser } from "@/lib/auth";
@@ -489,7 +489,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
       公海别线ids={公海别线ids}
       负责人只能自己={只给自己}
-      rows={await 带下一步(按项目 && sp.star === "1", me, rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null })))}
+      切星={切换收藏} 存下一步={改项目下一步时间} rows={await 带下一步(按项目 && sp.star === "1", me, await 带星(me.id, rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null }))))}
       total={total}
       page={page}
       // 看板视图的 page 是看板翻项目用的（项目页自己纠正），不按客户总数改地址

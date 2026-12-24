@@ -80,7 +80,7 @@ import dynamic from "next/dynamic";
 import type { 建档数据 } from "../projects/new/ProjectWizard";
 import type { 批量客户预看, 批量客户自动分配行 } from "../leads/assign-actions";
 import type { 自动结果 } from "./TransferDialog";
-import { useViewAs } from "@/components/ViewAsContext";
+import { useViewAs } from "@/components/ViewAsContext"; import { 星列, 下一步列, 只看星标钮, 没星标话, type 切星 } from "./CustomerStarColumn"; import type { 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 归档档位们 } from "@/lib/enterprise/archive-tier";
 import { 三态筛选值们, 三态标字, 三态标说明, 三态显示名, 进公海理由显示, type 三态标 } from "@/lib/enterprise/tri-state-label";
@@ -338,7 +338,7 @@ type Props = {
   /** 公海里不是我这条业务线的（P-公海-07）：不摆「分配给…」 */
   公海别线ids?: string[];
   /** 企业版虚线下属的客户（这一页里的）：只能看——不摆编辑 / 删除、不让勾批量（10-25 实测 F4）。团队版一律空 */
-  只读ids?: string[];
+  只读ids?: string[]; 切星?: 切星; 存下一步?: 存下一步时间;
   /** 1213A：只读名单里「条线总管理名下本线非下属」的那几位——只读、不能编辑 / 删 / 退回公海，但能勾、能转让（服务端同一个判定 line-transfer.ts）；别的角色为空 */
   只读能转ids?: string[];
   /** 只读管理员 / 纯销售教练（服务端写全拦，同 permissions.ts 只读角色）：行上不摆「编辑」，写「只能看」；不是企业版 false */
@@ -399,7 +399,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  切星, 存下一步, rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -739,7 +739,7 @@ export default function CustomersView({
    * 排序币种（sortCurrency）也不算（设计语言 L-A · L-新1，3703 复现）：f 里一直带着它（没给就是默认币种），原来被算成 1 项，
    * 刚进列表「重置」就亮着、点了列表纹丝不动；它只管「按金额排」时折算成哪种币，不收窄列表
    */
-  const 筛了 = Object.entries(f).filter(([k, v]) => k !== "pool" && k !== "sortCurrency" && v && !(k === "scope" && v === 客户范围?.默认)).length;
+  const 筛了 = Object.entries(f).filter(([k, v]) => k !== "pool" && k !== "sortCurrency" && k !== "starTop" && v && !(k === "scope" && v === 客户范围?.默认)).length;
   /** 重置留在当前页签：在「公海」里点重置，回到的是全部公海，不是跳回「客户」 */
   const 重置 = () => (f.pool && !子集 ? apply({ ...(Object.fromEntries(Object.keys(f).map((k) => [k, ""])) as typeof f), pool: "1" })
     // 市场角色：地址不带 scope 时服务端画「我分出去的」→ 重置要留着默认范围，回到列表（#395 审查必修）
@@ -1121,7 +1121,7 @@ export default function CustomersView({
     }))),
   ];
 
-  const 列表: 列<CustomerRow>[] = [
+  const 列表: 列<CustomerRow>[] = [星列<CustomerRow>({ 切: 切星, 排前: f.starTop === "1", 换排: (开) => apply({ starTop: 开 ? "1" : "" }) }),
     {
       title: b.customer,
       key: "name",
@@ -1131,13 +1131,13 @@ export default function CustomersView({
         一行、放不下省略号，悬停看全文（P-抬头-11，同 11-04 全站一行省略，.fulltext 现在就是一行；TruncTip 量到截了才出，title 兜底）
       */
       width: 企业 ? 宽(200, 148) : 160, ...(企业 ? { 最小宽: 100 } : {}),
-      常驻: true,
+      常驻: true, fixed: "left",
       render: (v, r) => {
         if (!企业) return <RowLink href={`/customers/${r.id}`} className="link-strong">{v}</RowLink>;
         const 抬头 = 客户抬头(r, 抬头节点?.[r.id]);
         return <RowLink href={`/customers/${r.id}`} className="link-strong fulltext cust-title" style={{ display: "block" }} title={抬头}>{抬头}</RowLink>;
       },
-    },
+    }, ...下一步列<CustomerRow>(filters.star === "1" && !!项目概况, 存下一步),
     /*
       客户编号（11-17 客户抬头 PR-1）：以后列表上显示的抬头可以重名，唯一性只靠编号，紧跟客户名。
       12-07 E-962：默认显示，可在列里收起，按人记住（和其他列一样存在他自己的列设置里）。
@@ -1592,7 +1592,7 @@ export default function CustomersView({
         页="customers"
         // 手机宽（≤767）一行一张轻卡片（P3-4）：客户名、当前节点胶囊、负责人、最近跟进
         // 胶囊 = 电脑表格里「当前节点」那一列（projectNode，按项目才有）；没这列（非项目模式）才退回客户状态 / 跟进状态
-        手机卡={{ 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action",
+        手机卡={{ 前: "star", 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action",
           批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick /><PickedReport ids={selected} 报={set勾选的} />{批量转让钮(selected, 清空, 选中行, true)}</> : undefined }}
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原
@@ -1603,7 +1603,7 @@ export default function CustomersView({
         默认态按宽收={企业 ? { 类: "cust-mid-hide", 查询: "(min-width: 1200px) and (max-width: 1599px)" } : undefined}
         空库={空库}
         没对上={
-          公海里匹配 > 0 || 公海里隐藏 > 0 ? (
+          f.star === "1" ? <没星标话 名={b.customer} keyword={f.keyword} 别的筛选={筛了 > 1} /> : 公海里匹配 > 0 || 公海里隐藏 > 0 ? (
             <div className="list-none">
               {f.keyword ? `没有对得上「${f.keyword}」的${b.customer}；` : `没有对得上这些筛选的${b.customer}；`}
               <Button type="link" size="small" style={{ padding: 0 }} onClick={() => (统一公海
@@ -1669,7 +1669,7 @@ export default function CustomersView({
               onSearch={(v) => apply({ keyword: v })}
             />
             {筛选外露}
-            {更多筛选按钮}
+            <只看星标钮 开={f.star === "1"} 换={(开) => apply({ star: 开 ? "1" : "" })} />{更多筛选按钮}
             {/* 没有「搜索」按钮：下拉改了就生效，关键词回车或清空就生效。
                 一个要再点一下才算数的筛选栏，会让人以为自己已经筛了其实没有。
                 「重置」只在真筛了东西的时候看得见；位置一直留着，筛的那一下表格不往下跳（M17） */}

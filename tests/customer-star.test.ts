@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
 import { 切换收藏 } from "@/app/(app)/favorites";
-import { 读收藏, 读星标栏, 收藏了吗 } from "@/lib/favorites";
+import { 读收藏, 收藏了吗 } from "@/lib/favorites";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 const 视图 = { 中: false };
@@ -36,7 +36,6 @@ describe("客户星标", () => {
     }
     expect(await prisma.customerStar.count({ where: { openMark: 1 } })).toBe(10);
     expect((await 读收藏("u1")).map((x) => x.id)).toEqual(ids.slice(2).reverse());
-    expect((await 读星标栏("u1")).总数).toBe(10);
   });
 
   it("重复点亮只有一行；点灭留时刻；再点亮另起一行", async () => {

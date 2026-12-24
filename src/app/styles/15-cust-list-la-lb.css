@@ -423,3 +423,9 @@
 :root:root .chan-th:has(> .chan-dash-q:last-child) { padding-inline-end: calc((var(--hit) - 16px) / 2); }
 :root:root .chan-list { padding-bottom: var(--ai-safe); }
 
+
+/* T-0553 客户星标列：手机卡片上的星 44 见方，好点 */
+.cust-star-head.on, .cust-star-only.on .ant-btn-icon { color: var(--warning); }
+.dl-card-pre { display: inline-flex; flex: none; }
+.dl-card-pre .rec-star { width: 44px; height: 44px; }
+.cust-next-none { color: var(--warning-text); }

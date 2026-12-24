@@ -24,7 +24,10 @@ export function NextStepTimeButton({
   能改,
   存,
   className,
+  空字 = 空值符,
 }: {
+  /** 没填时摆什么 */
+  空字?: React.ReactNode;
   projectId: string;
   /** 北京墙钟 YYYY-MM-DD HH:mm；没填 null */
   墙钟: string | null;
@@ -36,7 +39,7 @@ export function NextStepTimeButton({
   const [开, set开] = useState(false);
   const [错, set错] = useState<string | null>(null);
   const [忙, set忙] = useState(false);
-  const 文 = 现 ? 截止说法(现) : 空值符;
+  const 文 = 现 ? 截止说法(现) : 空字;
   const 标题 = 现 ? fmtDateTime(现) : undefined;
   const 晚 = !!(现 && 已过期(现));
   const 字 = ["nst-text", 晚 ? "nst-late" : ""].filter(Boolean).join(" ");

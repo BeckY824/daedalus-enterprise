@@ -4,6 +4,10 @@ import { 客户排序, 按排好的ids取行, 金额排序ids, 转入排序ids }
 import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
 import { 我能看的项目们 } from "@/lib/project/customer-list-projects";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 能改项目下一步时间 } from "@/lib/project/db";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 星的条件, type 星条件键 } from "./customer-star-filter";
 
@@ -45,7 +49,15 @@ export async function 星前行(where: Prisma.CustomerWhereInput, sort: string |
 }
 
 /** projectId = 要改下一步时间的那个项目；at null = 有进行中项目但都没填 */
-export type 下一步 = { projectId: string; at: string | null };
+export type 下一步 = { projectId: string; at: string | null; 墙钟: string | null; 能改: boolean };
+
+/** 这一页每行本人点没点亮 */
+export async function 带星<T extends { id: string }>(userId: string, rows: T[]): Promise<(T & { 星: boolean })[]> {
+  if (!rows.length) return [];
+  const w = await 星的条件(userId);
+  const 亮 = new Set((await 分段查(rows.map((r) => r.id), (段) => prisma.customer.findMany({ where: { AND: [{ id: { in: 段 } }, w] }, select: { id: true } }))).map((x) => x.id));
+  return rows.map((r) => ({ ...r, 星: 亮.has(r.id) }));
+}
 
 /**
  * star=1 时给每行补「下一步时间」：我能看的、进行中（不在公海、没删、没结局）的项目里最早一条；
@@ -54,16 +66,18 @@ export type 下一步 = { projectId: string; at: string | null };
 export async function 带下一步<T extends { id: string }>(开: boolean, me: 谁, rows: T[]): Promise<(T & { 下一步?: 下一步 | null })[]> {
   if (!开 || !rows.length) return rows;
   const 们 = await 分段查(rows.map((r) => r.id), (段) => 我能看的项目们(me, { customerId: { in: 段 }, result: null, deletedAt: null }));
-  const 时刻 = new Map(
-    (await 分段查(们.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, nextStepAt: true } })))
-      .map((p) => [p.id, p.nextStepAt]),
+  const 详 = new Map(
+    (await 分段查(们.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, nextStepAt: true, ownerId: true } })))
+      .map((p) => [p.id, p]),
   );
+  const [跳过, org] = await Promise.all([视图中跳过(), 权限组织()]);
   const 出 = new Map<string, 下一步>();
   // 们 按最近改过的在前
   for (const p of 们) {
-    const at = 时刻.get(p.id)?.toISOString() ?? null;
+    const x = 详.get(p.id);
+    const at = x?.nextStepAt?.toISOString() ?? null;
     const 现 = 出.get(p.customerId);
-    if (!现 || (at && (!现.at || at < 现.at))) 出.set(p.customerId, { projectId: p.id, at });
+    if (!现 || (at && (!现.at || at < 现.at))) 出.set(p.customerId, { projectId: p.id, at, 墙钟: 下一步墙钟(x?.nextStepAt), 能改: !跳过 && !!x && 能改项目下一步时间(me, { ownerId: x.ownerId, pooledAt: null, result: null }, org) });
   }
   return rows.map((r) => ({ ...r, 下一步: 出.get(r.id) ?? null }));
 }

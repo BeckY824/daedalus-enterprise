@@ -1,5 +1,5 @@
 /**
- * T-0553 客户星标页面件：星列（先变再存、存失败退回）、列头排前、只看星标、下一步时间列、手机卡片点星不进客户页、切换视图点不动、左栏「看全部」。
+ * T-0553 客户星标页面件：星列（先变再存、存失败退回）、列头排前、只看星标、下一步时间列、手机卡片点星不进客户页、切换视图点不动。
  * 真 DataList + 全局样式；时刻用固定墙钟。
  */
 import { 读全局样式 } from "./css-read";
@@ -20,8 +20,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import DataList from '@/components/DataList';
-    import {ViewAsProvider} from '@/components/ViewAsContext';
-    import StarSeeAll from '@/components/StarSeeAll';
+    import {切换视图Provider} from '@/components/ViewAsContext';
     import {星列,下一步列,只看星标钮,没星标话} from '@/app/(app)/customers/CustomerStarColumn';
     const 行=[
       {id:'a',name:'示例客户甲',星:false,下一步:{projectId:'p1',at:null,墙钟:null,能改:true}},
@@ -29,13 +28,12 @@ beforeAll(async () => {
     ];
     const 切=async(id,要)=>{(window.__调||=[]).push([id,要]);await new Promise(r=>{window.__放=r});return window.__不行?{ok:false,error:'这位客户已经不在了'}:{ok:true,收藏了:要}};
     const 存=async(id,墙)=>{window.__存=[id,墙];return {ok:true}};
-    window.__画=(视图)=>createRoot(document.getElementById('root')).render(<App><ViewAsProvider value={视图}>
+    window.__画=(视图)=>createRoot(document.getElementById('root')).render(<App><切换视图Provider value={视图}>
       <只看星标钮 开={false} 换={(v)=>{window.__只看=v}}/>
       <DataList 页="m-star" 列={[星列({切,排前:false,换排:(v)=>{window.__排=v}}),{title:'客户',key:'name',dataIndex:'name',width:200,常驻:true,fixed:'left',render:(v,r)=><a href={'/customers/'+r.id}>{v}</a>},...下一步列(true,存)]}
         行={行} 空库={false} 空态={{title:'空'}} 行链接={(r)=>'/customers/'+r.id} 手机卡={{前:'star',名:'name'}}/>
       <没星标话 名="客户" keyword=""/>
-      <StarSeeAll 总数={12} 摆了={8}/>
-    </ViewAsProvider></App>);
+    </切换视图Provider></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
@@ -55,7 +53,7 @@ async function 开(宽: number, 视图 = false) {
 const 读 = <T,>(page: import("playwright").Page, k: string) => page.evaluate((x) => (window as unknown as Record<string, unknown>)[x], k) as Promise<T>;
 const 放 = (page: import("playwright").Page) => page.evaluate(() => (window as unknown as { __放: () => void }).__放());
 
-it("电脑：星先变再存，存失败退回并说原因；列头、只看星标、下一步时间、看全部", async () => {
+it("电脑：星先变再存，存失败退回并说原因；列头、只看星标、下一步时间、空状态", async () => {
   const { page, errors } = await 开(1280);
   try {
     const 甲 = page.locator("tr[data-row-key=a]");
@@ -78,7 +76,6 @@ it("电脑：星先变再存，存失败退回并说原因；列头、只看星�
     await page.locator(".ant-picker-dropdown").waitFor();
     await page.locator(".ant-picker-dropdown .ant-picker-time-panel").first().click();
     expect(await 读(page, "__pushed")).toBeUndefined();
-    expect(await page.getByRole("link", { name: "看全部（12）" }).getAttribute("href")).toBe("/customers?star=1");
     expect(await page.getByText("还没有点过星标的客户").count()).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }

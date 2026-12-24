@@ -15,7 +15,7 @@ import type { 列 as 列定义 } from "./DataList";
 export type 卡格<T> = string | ((r: T) => ReactNode);
 /** 手机宽（< 768）名单改成一行一张轻卡片（P3-4）：名字（一行省略）+ 节点胶囊 + 负责人 + 最近跟进，点卡进详情；电脑宽照旧表格 */
 export type 手机卡<T> = {
-  名: 卡格<T>; 节点?: 卡格<T>; 负责人?: 卡格<T>; 跟进?: 卡格<T>; 操作?: 卡格<T>;
+  前?: 卡格<T>; 名: 卡格<T>; 节点?: 卡格<T>; 负责人?: 卡格<T>; 跟进?: 卡格<T>; 操作?: 卡格<T>;
   /** 再往下一行一项；标 空 = 分配这类按钮：不带小字、这格没东西整行不画、勾选态不画 */
   附?: { 标: string; 格: 卡格<T> }[];
   /** 批量条「N 位已选」里的量词，不写 = 位 */
@@ -120,6 +120,7 @@ export default function DataListCards<T extends { id: string }>({ 行, 卡: 手�
         const 内容 = (
           <>
             <div className="dl-card-top">
+              {手机卡.前 !== undefined && !勾选 && <span className="dl-card-pre">{格(手机卡.前, 0)}</span>}
               <span className="dl-card-name">{值(手机卡.名)}</span>
               {手机卡.节点 !== undefined && <span className="dl-card-node">{格(手机卡.节点, 0) ?? null}</span>}
               {!勾选 && 手机卡.操作 !== undefined && 格(手机卡.操作, 0) != null && <span className="dl-card-act">{格(手机卡.操作, 0)}</span>}
