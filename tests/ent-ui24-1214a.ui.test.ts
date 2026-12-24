@@ -76,7 +76,8 @@ for (const w of [1440, 1280, 1024, 390]) {
       expect(n).toBeGreaterThan(0);
       for (let i = 0; i < n; i++) {
         await 钮们.nth(i).click();
-        const 盒 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden) .ant-tooltip-container").last();
+        // 等出场动画走完再量（动画起头整块缩成 0，量到的高是 0）；上一个正在收的不算
+        const 盒 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden):not([class*='-appear']):not([class*='-enter']):not([class*='-leave']) .ant-tooltip-container").last();
         await 盒.waitFor();
         const 钮右 = await 钮们.nth(i).evaluate((el) => el.getBoundingClientRect().right);
         const m = await 盒.evaluate((el, 钮右) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return { l: r.left, r: r.right, 钮右, vw: innerWidth, ws: cs.whiteSpace, h: r.height, 溢: el.scrollWidth > el.clientWidth + 1 }; }, 钮右);

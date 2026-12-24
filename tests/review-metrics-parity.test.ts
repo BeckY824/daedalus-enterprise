@@ -163,7 +163,20 @@ describe("渠道页（channel-stats / channel-dash）改前改后 0 差异", () 
       for (const 区间 of 区间们) {
         const 新底 = 页板.算看板底数(渠道ids, 项目们, 投入们, 今, 区间, true);
         const 旧底 = 基板.算看板底数(渠道ids, 项目们, 投入们, 今, 区间, true);
-        expect(新底, `底数 种子${s}`).toStrictEqual(旧底);
+        // T-1096 多出的「两边都列不出」条数：对照只比原有字段；新字段另算——只拿这些项目交给基线，它的商机 / 订单数就是该有的值
+        const 原有 = structuredClone(新底);
+        const 列不出底 = 基板.算看板底数(渠道ids, 项目们.filter((p) => p.名单 === null), 投入们, 今, 区间, true);
+        for (const 期 of Object.keys(新底).filter((k) => k !== "市场判定开") as ("本月" | "本季" | "全部" | "自定义")[]) {
+          for (const id of 渠道ids) {
+            const 名 = 原有[期]![id]?.名单;
+            if (!名) continue;
+            expect(名.商机看不到 ?? 0, `商机看不到 种子${s} ${期} ${id}`).toBe(列不出底[期]![id]!.商机);
+            expect(名.订单看不到 ?? 0, `订单看不到 种子${s} ${期} ${id}`).toBe(列不出底[期]![id]!.订单);
+            delete 名.商机看不到;
+            delete 名.订单看不到;
+          }
+        }
+        expect(原有, `底数 种子${s}`).toStrictEqual(旧底);
         const 渠道们: 看板渠道[] = 渠道ids.map((id, i) => ({ id, name: `渠道${id}`, attr: g.选(["付费", "自然", null, i % 2 ? "付费" : "自然"]), channelOwnerName: g.选(["甲", "乙", "丙"]), ...(g.有(0.6) ? { 投入数: g.整(0, 3) } : {}) }));
         for (const 期 of Object.keys(新底).filter((k) => k !== "市场判定开") as ("本月" | "本季" | "全部" | "自定义")[]) {
           for (const 筛 of [false, true]) {

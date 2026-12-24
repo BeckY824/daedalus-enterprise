@@ -300,7 +300,7 @@
 
 /* T-1100 第二栏白色圆角面板，不描边，靠页面灰底和圆角分开（两栏时；窄屏横排的吸顶标签照旧） */
 @media (min-width: 768px) {
-  @container (min-width: 721px) {
+  @container not (max-width: 720px) {
     .set-nav { box-sizing: border-box; margin: 0; padding: var(--s3) var(--s2); background: var(--panel); border-radius: var(--r-mod); box-shadow: var(--shadow-card); }
   }
 }
@@ -329,8 +329,8 @@
 .assign-name { display: flex; align-items: center; gap: var(--s1, 4px); min-width: 0; }
 .assign-word { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .assign-state { white-space: nowrap; }
-@container (min-width: 601px) { .assign-row .assign-lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
-@container (max-width: 600px) {
+@container (min-width: 630px) { .assign-row .assign-lab { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@container (max-width: 629px) {
   .assign-head { display: none; }
   .assign-row { grid-template-columns: minmax(0, 1fr) auto; }
   .assign-row > .assign-cols { grid-column: 1 / -1; display: flex; flex-wrap: wrap; }
@@ -340,7 +340,7 @@
 .ent-dict-cols { display: grid; grid-template-columns: minmax(0, 11em) minmax(0, 1fr); gap: var(--s4, 16px); align-items: start; }
 .ent-dict-main { min-width: 0; }
 .ent-dict-back.ant-btn { display: none; padding: 0; margin-bottom: var(--s2, 8px); }
-@container (max-width: 520px) {
+@container (max-width: 559px) {
   .ent-dict-cols { grid-template-columns: minmax(0, 1fr); }
   .ent-dict[data-in="0"] .ent-dict-main, .ent-dict[data-in="1"] .ent-dict-nav { display: none; }
   .ent-dict-back.ant-btn { display: inline-flex; }

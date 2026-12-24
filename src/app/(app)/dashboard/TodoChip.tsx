@@ -53,6 +53,8 @@ export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户
         rootClassName="home-todo-drawer"
         title="待办"
         onClose={(e) => {
+          // forceRender 的抽屉收着时也听得到 Esc：那一下不归它（不抢焦点，T-1098）
+          if (!开) return;
           // 首页框头也听 Esc（关对话）：这一下归抽屉
           e.preventDefault();
           set开(false);
