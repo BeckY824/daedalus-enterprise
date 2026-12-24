@@ -25,6 +25,7 @@ async function 清空() {
   await prisma.aiProject.deleteMany();
   await prisma.setting.deleteMany();
   await prisma.userPref.deleteMany(); // 界面偏好（T-0289）：不挂外键，单独清
+  await prisma.entPlatformSettle.deleteMany(); // 平台批次（T-1056）：不挂项目，单独清；单项、逐次到账随批次级联删
   await prisma.entCustomFeeField.deleteMany(); // 自定义费用字段（1217A-187）：值随字段 / 项目级联删
   await prisma.auditLog.deleteMany();
   await prisma.auditLogTarget.deleteMany(); // 批量操作对象清单（1213A-B3）：不建外键，单独清

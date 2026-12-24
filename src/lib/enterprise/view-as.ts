@@ -32,6 +32,7 @@
  *
  * 本模块不在顶层 import next/headers：lib/team-scope.ts（每条写都过）和测试都要用它，同 visibility.ts 是谁()。
  */
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { cache } from "react";
 import { SignJWT, jwtVerify } from "jose";
 import { readSecret } from "@/lib/secret";
@@ -72,7 +73,8 @@ export function 能切换视图(org: 组织, userId: string): boolean {
 
 /** 能不能被看：不能是系统管理员（管理员之间互看待定，先不给）。名单、开始视图、认票同这一处 */
 export function 能被看(org: 组织, userId: string): boolean {
-  return !是系统管理员of(org, userId);
+  // 岗位账号（T-1056）只有发货待办一页，不给以他的视图查看
+  return !是系统管理员of(org, userId) && !(财务板块开着() && org.岗位账号?.has(userId));
 }
 
 const 钥 = () => new TextEncoder().encode(readSecret());

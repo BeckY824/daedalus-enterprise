@@ -16,6 +16,7 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
+import { 财务板块开着 } from "./finance-board/switch";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@/generated/prisma";
@@ -615,7 +616,7 @@ export async function 确认回款(me: 凭证操作人, paymentId: string, 现�
     if (!回款已确认(r)) {
       const 有效 = await tx.attachment.count({ where: { paymentId: r.id, returnedAt: null } });
       if (有效 === 0) {
-        if (!是无凭证原因(无凭证选)) return 拒(没凭证要选话);
+        if (!是无凭证原因(无凭证选, 财务板块开着())) return 拒(没凭证要选话);
         无凭证 = 无凭证选;
       }
     }

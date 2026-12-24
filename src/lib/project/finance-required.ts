@@ -11,6 +11,7 @@ import { 同名们 } from "./stage-dict";
 import { 回款分母of } from "./payment-pct";
 import { 折人民币 } from "./payment-fx";
 import { 默认币种 } from "@/lib/currency";
+import { 首款不要回款, 不查开票, 平台结清点了, type 免查数据 } from "./finance-board/gate-rules";
 
 export const 首款节点 = "首款到账";
 export type 财务步 = "首款到账" | "交付结清";
@@ -24,6 +25,8 @@ export const 缺项叫法 = {
   结算确认: "结算财务确认",
   已开票: "已开票",
   回款收齐: "回款收齐",
+  /** 平台单（财务板块开着）：代替已开票和回款收齐 */
+  平台结清: "财务点「按实际到账结清」",
   /** 回款汇率开着：已确认的外币回款没汇率（开关打开前确认的历史回款；确认后汇率锁住，要先撤销确认） */
   回款缺汇率: "有一笔外币回款缺汇率，财务撤销确认、补汇率后再确认即可推",
   分母缺汇率: "合同 / 结算金额的汇率没录，财务补汇率后可推",
@@ -83,13 +86,21 @@ export function 结清还差(d: 财务数据): string[] {
   return 缺;
 }
 
-export function 财务还差(步: 财务步, d: 财务数据): string[] {
-  return 步 === "首款到账" ? 首款还差(d) : 结清还差(d);
+/** 免：财务板块开着才传（免哪一项见 gate-rules.ts 开头），不传 = 照查 */
+export function 财务还差(步: 财务步, d: 财务数据, 免?: 免查数据): string[] {
+  if (步 === "首款到账") return 免 && 首款不要回款(免) ? [] : 首款还差(d);
+  const 平台 = 免 ? 平台结清点了(免) : null;
+  if (平台 != null) return [...结清还差(d).filter((x) => x === 缺项叫法.结算确认), ...(平台 ? [] : [缺项叫法.平台结清])];
+  return 结清还差(免 && 不查开票(免) ? { ...d, 已开票: true } : d);
 }
 
 /** 页面上「还差财务项、在等谁」那句（项目页黄条、完成节点补填框共用） */
 export const 财务等待话 = (w: { 步: 财务步; 缺: readonly string[]; 等谁: readonly string[] }): string =>
   `${w.步 === "首款到账" ? "往下走" : "点交付结清"}还差财务项：${w.缺.join("、")}；${w.等谁.length ? `在等财务名单里的${w.等谁.join("、")}` : "财务名单里还没有人，请系统管理员在设置里加"}`;
+
+/** 两道拦设成只提醒时页面上那句：能往下走，写清还差什么、在等谁 */
+export const 财务提醒话 = (w: { 步: 财务步; 缺: readonly string[]; 等谁: readonly string[] }): string =>
+  `${w.步 === "首款到账" ? "可以往下走" : "可以点交付结清"}，财务还差：${w.缺.join("、")}；${w.等谁.length ? `等财务名单里的${w.等谁.join("、")}处理` : "财务名单里还没有人，请系统管理员在设置里加"}`;
 
 /** 拦下时给销售的话：缺什么、在等谁 */
 export function 财务拦话(步: 财务步, 缺: readonly string[], 等谁: readonly string[]): string {

@@ -81,6 +81,7 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.switch.finance_mgmt", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.multi_contract", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.invoice_ocr", { 组: "people", 新段: "成员与部门" }],
+  ["org.switch.finance_board", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.payment_fx", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.settle_pick", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.settle_base_off", { 组: "people", 新段: "成员与部门" }],

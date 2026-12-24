@@ -5,6 +5,7 @@ import NoAccessPage from "@/components/NoAccessPage";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 导入拒 } from "@/lib/project/recon-import";
 import { 列核对批次, 还有更早写完的 } from "@/lib/project/recon-page";
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import InvoicingView from "./InvoicingView";
 import ReconImport from "./ReconImport";
 import "./invoicing-page.css";
@@ -23,6 +24,7 @@ export default async function InvoicingPage({ searchParams }: { searchParams: Pr
   const 能导入 = (await 导入拒(me)) === null;
   return (
     <InvoicingView
+      页名={财务板块开着() ? "财务" : "开票"}
       行={r.行}
       总数={r.总数}
       页={r.页}

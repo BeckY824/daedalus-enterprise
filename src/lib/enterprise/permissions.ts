@@ -555,13 +555,18 @@ export function 财务的(org: 组织 | null, id: string): boolean {
 
 /** 开票列表能进的财务（客户 E-618 定：按人写死，加人须客户点头后改这里） */
 export const 开票列表财务 = new Set(["cd4eh1t1dxiqop5iqcxxrhn83", "cac5a486e2a309fe20889da44"]);
+/** 在不在财务名单（T-1056）：设置里存过就按存的（finance-board 开着才认），没存过 = 上面写死的两位。判财务一律用这个，别直接查 开票列表财务 */
+const 财务板块开 = (): boolean => 新功能开着("finance-mgmt") && 新功能开着("finance-board"); // 开关同 finance-board/switch.ts，现判
+export const 在财务名单 = (id: string, org: 组织 | null): boolean => ((财务板块开() ? org?.指定人?.财务 : undefined) ?? 开票列表财务).has(id);
+/** 可标已开票的人（T-1056）：财务板块开着 = 财务名单里在职的，两份合一；关着 = 设置「可标已开票」存的那份。读名单一律用这个，别直接读 org.可标已开票 */
+export const 可标已开票的人 = (org: 组织 | null): string[] => (!org ? [] : 财务板块开() ? [...org.成员.keys()].filter((id) => 在财务名单(id, org)) : [...(org.可标已开票 ?? [])]);
 
 /**
  * 开票这一项对只读角色的唯一放开（客户 E-373 原话只限「系统管理员和财务」，E-593 点名两位财务实操，她们的业务角色是只读管理员）：
  * 财务的人即使业务角色是只读管理员也算；销售教练（有 coach 角色的）、设了「只看某人」的不算。其他写操作的只读拦照旧
  */
 export function 只读的财务(id: string, org: 组织 | null): boolean {
-  return !老() && !!org && org.成员.has(id) && 只读角色({ id }, org) && !有(org, id, ["coach"]) && !只看的人(org, id) && 开票列表财务.has(id);
+  return !老() && !!org && org.成员.has(id) && 只读角色({ id }, org) && !有(org, id, ["coach"]) && !只看的人(org, id) && 在财务名单(id, org);
 }
 
 /**
@@ -572,7 +577,7 @@ export function 能进开票名单(id: string, org: 组织 | null): boolean {
   if (老() || !org || !org.成员.has(id)) return false;
   if (只读角色({ id }, org)) return 只读的财务(id, org);
   if (只看的人(org, id)) return false;
-  return 是系统管理员({ id }, org) || 开票列表财务.has(id);
+  return 是系统管理员({ id }, org) || 在财务名单(id, org);
 }
 
 /**
@@ -583,7 +588,7 @@ export function 能进开票名单(id: string, org: 组织 | null): boolean {
  */
 export function 能标已开票(me: 谁, org: 组织 | null): boolean {
   if (老() || !org || (只读角色(me, org) && !只读的财务(me.id, org)) || 只看的人(org, me.id)) return false;
-  return 是系统管理员(me, org) || (!!org.可标已开票?.has(me.id) && 能进开票名单(me.id, org));
+  return 是系统管理员(me, org) || (可标已开票的人(org).includes(me.id) && 能进开票名单(me.id, org));
 }
 
 /**

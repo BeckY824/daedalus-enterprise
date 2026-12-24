@@ -4,7 +4,10 @@ import { redirect, unstable_rethrow } from "next/navigation";
 import { 读收藏, 读项目收藏 } from "@/lib/favorites";
 import { 客户总数 } from "@/lib/pool-db";
 import { headers } from "next/headers";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, 岗位登录人 } from "@/lib/auth";
+import { 能看发货待办 } from "@/lib/enterprise/finance-people";
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import PostShell from "./shipping/PostShell";
 import { 能用开票列表 } from "@/lib/project/invoice-list";
 import { 教练台入口of } from "@/lib/enterprise/coach-desk-config";
 import { 能力矩阵入口of } from "@/lib/enterprise/skill-score-db";
@@ -86,7 +89,12 @@ export default async function AppLayout({
   // JWT 有效但用户已被删除/停用时走这里：必须先清 Cookie 再回登录页，
   // 否则 proxy.ts 会把 /login 弹回 /dashboard 形成死循环。
   const user = await getCurrentUser();
-  if (!user) redirect("/api/auth/logout");
+  if (!user) {
+    // 岗位账号（T-1056）：不出左栏、搜索、AI、铃铛，也不查它们的数；地址打到别的页时那一页自己跳回发货待办
+    const 岗 = await 岗位登录人();
+    if (岗) return <PostShell 名={岗.name}>{children}</PostShell>;
+    redirect("/api/auth/logout");
+  }
   /**
    * 桌面端本地模式：身份是云端账号，业务会话只是它的影子。影子还在、本体没了
    * （令牌被吊销后壳清了文件，而 cookie 还有几天寿命）就不给进——否则人会带着
@@ -131,7 +139,8 @@ export default async function AppLayout({
       });
 
   // 财务和系统管理员左栏多一项「开票」（E-593）；别人没有这一项，地址直开也回首页
-  const 有开票入口 = 是企业版 && !user.视图由 && (await 能用开票列表(user));
+  const 有开票入口 = 是企业版 && !user.视图由 && (await 能用开票列表(user)) && (财务板块开着() ? ("财务" as const) : true);
+  const 有发货待办 = 是企业版 && 财务板块开着() && 能看发货待办(user, await 权限组织());
   const 有教练台入口 = await 教练台入口of(user);
   const 有能力矩阵入口 = await 能力矩阵入口of(user);
   // 话术库（6.3）：功能开关开着才有左栏入口；关着时页面本身也是 404
@@ -244,6 +253,7 @@ export default async function AppLayout({
         企业版项目={企业版() && business.projectMode === true}
         企业版={企业版()}
         有开票入口={有开票入口}
+        有发货待办={有发货待办}
         有教练台入口={有教练台入口}
         有能力矩阵入口={有能力矩阵入口}
         有话术库入口={有话术库入口}

@@ -262,6 +262,8 @@ model Customer {
   entStateLogs   EntCustomerStateLog[]
   /// 企业版客户背调（迁移 183）：每跑完一次一行，取最新为「上次背调」。见 EntCustomerResearch
   entResearch    EntCustomerResearch[]
+  /// 记住的开票抬头和付款方（T-1056）。见 EntCustomerBilling
+  entBillings EntCustomerBilling[]
 
   @@index([phone])
   @@index([salesOwnerId])
@@ -697,6 +699,16 @@ model Attachment {
   returnedAt    DateTime?
   returnedById  String?
   returnReason  String?
+  /// 合同附件：挂在哪份合同、是那份合同的第几版（财务板块，迁移 20261224100700～100900）。不建外键，同 paymentId；传的时候同时写 projectId
+  contractId       String?
+  contractVersion  Int?
+  /// 合同变更签好的那份：挂在哪条变更申请上（补充协议生效前还没有合同行）
+  contractChangeId String?
+  /// 低价的同意截图：挂在哪条 EntPriceLog 上（迁移 100910）；同时写 projectId
+  priceLogId       String?
+  /// 平台批次的附件（迁移 100920 / 100930）：哪一批；逐次到账的凭证再写是哪一次（EntPlatformReceipt.id）。没有 projectId；都不建外键
+  settleId         String?
+  settleReceiptId  String?
 
   @@index([opportunityId])
   @@index([orderId])
@@ -706,6 +718,10 @@ model Attachment {
   @@index([followUpId])
   @@index([paymentId])
   @@index([invoiceId])
+  @@index([contractId])
+  @@index([contractChangeId])
+  @@index([priceLogId])
+  @@index([settleId])
 }
 
 model FollowUp {
@@ -1249,6 +1265,16 @@ model Project {
   /// 发票（金额第二刀 A 单）
   entInvoices   EntProjectInvoice[]
   feeValues     EntProjectFeeValue[]
+  /// 财务板块（T-1056，迁移 20261224100000 起）：都随项目级联，开关 finance-board 关着不读不写
+  entFinance          EntProjectFinance?
+  entContractChanges  EntContractChange[]
+  entPaymentStages    EntPaymentStage[]
+  entPaymentAllocs    EntPaymentAlloc[]
+  entInvoiceRequests  EntInvoiceRequest[]
+  entPlatformItems    EntPlatformSettleItem[]
+  entShipments        EntShipment[]
+  entPriceLogs        EntPriceLog[]
+  entRefunds          EntRefund[]
 
   @@unique([repeatOfCustomerId, repeatSeq])
   @@index([customerId])
@@ -1998,9 +2024,20 @@ model EntProjectPayment {
   confirmedById String?
   confirmedAt   DateTime?
   /// 没凭证确认时选的：cash 现金（没有凭证）/ later 凭证后补（确认后仍可传凭证）。空 = 确认时已有凭证或还没确认（金额第二刀 E-1300④，迁移 20261215022000）
+  /// 财务板块（T-1056）加第三种 platform 平台结算，已查账（只在 finance-board 开着时能选）
   noProofKind   String?
+  /// 回单流水号（查重用，迁移 20261224101200）、实际付款方名字（101300）、历史补录标记（101400）。退款不记在这张表，看 EntRefund
+  receiptNo     String?
+  payerName     String?
+  backfill      Boolean  @default(false)
+  /// 老单的这笔收的是哪份：新加的 | 原来的；空 = 原来的（新单不用填）。迁移 101500
+  part          String?
+  /// 一笔钱两份各占一些时拆成两行，两行金额加起来 = 原来那笔；拆出来的那行写原来那行的 id（EntProjectPayment.id，不建外键），凭证看原来那行，查重流水号时同一笔拆的不算重。迁移 101600
+  splitFromId   String?
+  allocs        EntPaymentAlloc[]
 
   @@index([projectId])
+  @@index([receiptNo])
 }
 
 /// 多份合同（金额第二刀 A 单，迁移 20261215020000）：一个项目多份，主合同 + 补充协议（金额可正可负）。
@@ -2052,6 +2089,9 @@ model EntProjectInvoice {
   invoiceTotal  Float?
   /// 这个号码在有效发票里的「首张」标记：值 1 = 首张，其余为空；首张作废时把最早的下一张提上来
   noHead        Int?
+  /// 票种（普票 | 专票）、税点（百分数，13 = 13%），从开票申请抄一份（迁移 20261224101000、101100）；老发票为空
+  invoiceKind   String?
+  taxRate       Float?
 
   @@index([projectId])
   @@index([invoiceNo])
@@ -2079,6 +2119,437 @@ model EntProjectFx {
   updatedAt     DateTime  @updatedAt
 
   @@unique([projectId, currency])
+}
+
+/// 财务板块（T-1056，开关 finance-board，迁移 20261224100000 起）。下面 12 张表：关着整套不读不写；指向人的列都不建外键（登记在 lib/sync/tables.ts）；
+/// 只读管理员里的财务要写它们，一律包 lib/team-scope.ts 的 财务板块写，身份先按 lib/enterprise/finance-people.ts 判过。状态取值见 lib/project/finance-board/states.ts
+///
+/// 项目的财务附页：一个项目一行，没有行 = 全都没填。单独一张表而不加在 Project 上：财务（只读）改这些不用放开整张 Project
+model EntProjectFinance {
+  projectId         String    @id
+  project           Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 建议成交价、币种；null = 没填。这里是现值，每次改动、每次低于它的原因都在 EntPriceLog 留一行；能看的人按底价那套，不按合同金额那套
+  suggestedPrice    Float?
+  suggestedCurrency String?
+  /// 谁报的价（人填的文字，不一定有账号）
+  quotedBy          String?
+  /// 最后录 / 改建议成交价的人和时刻
+  priceById         String?
+  priceAt           DateTime?
+  /// 订单金额、币种：平台单、没合同的小单用它当应收；有生效合同的看合同，不看这格
+  orderAmount       Float?
+  orderCurrency     String?
+  /// 平台单标记（负责人标、财务能取消），最后动它的人和时刻
+  platformOrder     Boolean   @default(false)
+  platformById      String?
+  platformAt        DateTime?
+  /// 开票状态：要票 | 不要票 | 还没定；最后动它的人和时刻
+  invoiceWish       String    @default("还没定")
+  invoiceWishById   String?
+  invoiceWishAt     DateTime?
+  /// 合同里没有定金（负责人选）：不再要定金金额
+  noDeposit         Boolean   @default(false)
+  /// 没合同的小单用订单确认顶替，财务点了可用：谁、什么时候
+  orderConfirmById  String?
+  orderConfirmAt    DateTime?
+  /// 财务点「按实际到账结清」：谁、什么时候、说明；null = 没点
+  actualSettledById String?
+  actualSettledAt   DateTime?
+  actualSettledNote String?
+  /// 销售订单号，选填
+  salesOrderNo      String?
+  /// 预计发货时间（负责人提前填，提前两天提醒生产和发运）
+  expectedShipAt    DateTime?
+  /// 开通前已发货（只有老单标）：标记、大概哪天、谁点的、什么时候点的；财务退回 = 标记改回 false，留谁、什么时候、原因
+  preShipped           Boolean   @default(false)
+  preShippedDay        DateTime?
+  preShippedById       String?
+  preShippedAt         DateTime?
+  preShippedBackById   String?
+  preShippedBackAt     DateTime?
+  preShippedBackReason String?
+  /// 取消订单的金额：null = 没取消；待核 | 已核（财务核过应收才变）。留下金额 = 约定不退的，null = 没约定（按 0 算）；平台单的币种要和所在批次一样。谁核的、什么时候
+  cancelStatus       String?
+  cancelKeepAmount   Float?
+  cancelKeepCurrency String?
+  cancelById         String?
+  cancelAt           DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([expectedShipAt])
+}
+
+/// 建议成交价的记录：只增不改。改价 = 录 / 改了一次；低价 = 成交金额低于建议价时录的原因和同意截图，录了就能往下，不等人点
+model EntPriceLog {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 改价 | 低价
+  kind          String
+  /// 低价是在哪一步录的：填预计金额 | 签合同；改价 = 空
+  moment        String?
+  /// 那一刻的建议成交价、币种、谁报的
+  price         Float?
+  currency      String?
+  quotedBy      String?
+  /// 低价：那一刻的成交金额、原因（必填）；同意截图从 Attachment.priceLogId 指过来，可以有几张
+  dealAmount    Float?
+  reason        String?
+  /// 谁录的
+  byUserId      String
+  createdAt     DateTime @default(now())
+
+  @@index([projectId, createdAt])
+}
+
+/// 退款：原到账不动，这里单记一行（amount 记正数）。待确认 → 已确认 / 已退回；待确认 → 已撤回。已确认的只减实收，不动应收（应收要减走合同变更）
+model EntRefund {
+  id            String    @id @default(cuid())
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 减合同 | 取消订单 | 退多付
+  kind          String
+  /// 退哪笔到账（必选，跨几笔的分开填；汇率、归新加的还是原来的都跟它）、跟着哪次合同变更（EntContractChange.id；取消订单、退多付可空）；都不建外键
+  paymentId     String
+  contractChangeId String?
+  amount        Float
+  currency      String
+  reason        String?
+  /// 待确认 | 已确认 | 已退回 | 已撤回
+  status        String    @default("待确认")
+  byUserId      String
+  /// 财务确认 / 退回：谁、什么时候、退回原因
+  confirmedById String?
+  confirmedAt   DateTime?
+  returnReason  String?
+  /// 实际退出去的那天、回单流水号
+  refundedAt    DateTime?
+  receiptNo     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([paymentId])
+  @@index([projectId, status])
+  @@index([status, createdAt])
+}
+
+/// 合同变更申请：改金额 / 作废 / 补充协议。待审 → 已同意 → 已生效（上传签好的那份那一刻）；待审 → 已拒绝；待审、已同意 → 已撤回。生效前合同照旧用原金额。同一份合同同时只能有一份没了结的（待审、已同意、待重审；部分唯一索引，迁移 20261224103000，Prisma 写不出来）
+model EntContractChange {
+  id             String    @id @default(cuid())
+  projectId      String
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 改的是哪份合同（EntProjectContract.id，不建外键）；补充协议 = 空，生效时把新建的那份写进来
+  contractId     String?
+  /// 改金额 | 作废 | 补充协议
+  kind           String
+  /// 待审 | 已同意 | 待重审（签回金额和审过的不同）| 已拒绝 | 已生效 | 已撤回
+  status         String    @default("待审")
+  /// 发起那一刻合同的金额、币种（补充协议为空）；生效前要再比一次，变了不能生效
+  oldAmount      Float?
+  oldCurrency    String?
+  /// 改金额 = 改后的金额；补充协议 = 增减额（可负、不为 0）；作废 = 空
+  newAmount      Float?
+  newCurrency    String?
+  /// 补充协议的合同号，可空
+  contractNo     String?
+  /// 发起原因，必填
+  reason         String
+  byUserId       String
+  /// 财务（或系统管理员）审：谁、什么时候、意见（拒绝必填）
+  reviewedById   String?
+  reviewedAt     DateTime?
+  reviewNote     String?
+  /// 签回那份上的金额、币种：和 newAmount 不同 = 转待重审，财务再同意才按它生效
+  signedAmount   Float?
+  signedCurrency String?
+  /// 上传签好件并生效：谁、什么时候；附件看 Attachment.contractChangeId
+  effectiveById  String?
+  effectiveAt    DateTime?
+  /// 撤回：谁、什么时候
+  withdrawnById  String?
+  withdrawnAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([projectId, status])
+  @@index([status, createdAt])
+  @@index([contractId])
+}
+
+/// 付款阶段：合同下一段一行。没有确定日期的先存 事件 + 天数，事件发生写 eventAt 并算出 dueAt
+model EntPaymentStage {
+  id            String    @id @default(cuid())
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 挂哪份合同（EntProjectContract.id，不建外键）；平台单没有合同 = 空
+  contractId    String?
+  /// 第几段，从 1 起
+  sort          Int       @default(1)
+  name          String
+  /// 比例（百分数，30 = 30%）、金额至少有一个
+  percent       Float?
+  amount        Float?
+  currency      String
+  /// 触发事件：签约 | 发货 | 验收 | 开票 | 指定日期 | 其他
+  triggerEvent  String?
+  /// 事件后多少天；工作日 | 自然日
+  days          Int?
+  dayKind       String?
+  /// 事件发生的时刻、算出（或手填）的应收日；null = 还没到
+  eventAt       DateTime?
+  dueAt         DateTime?
+  /// 应收日是人手填的：事件再变不重算
+  dueManual     Boolean   @default(false)
+  /// 是不是质保金
+  retention     Boolean   @default(false)
+  /// 约定发货前要收：款齐（发货放行）只看勾了它的段，质保金不算
+  beforeShip    Boolean   @default(false)
+  /// 识别 | 手填；识别时留合同上的原文
+  source        String    @default("手填")
+  sourceText    String?
+  createdById   String?
+  updatedById   String?
+  /// 延期改应收日：原来那天、原因（必填）
+  delayedFrom   DateTime?
+  delayReason   String?
+  /// 历史补录：打开前的老单补的
+  backfill      Boolean   @default(false)
+  /// 合同改了重排时，被换掉的旧段打记号不删；null = 有效
+  voidedAt      DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  allocs        EntPaymentAlloc[]
+
+  @@index([projectId])
+  @@index([contractId])
+  @@index([dueAt])
+}
+
+/// 到账冲抵：一笔回款冲到哪一段、冲多少，一笔可拆几段。回款或付款阶段真删时跟着删
+model EntPaymentAlloc {
+  id          String            @id @default(cuid())
+  projectId   String
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  paymentId   String
+  payment     EntProjectPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  stageId     String
+  stage       EntPaymentStage   @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  /// 币种同这笔回款
+  amount      Float
+  /// 财务手改过：自动冲抵不再动这笔回款
+  manual      Boolean           @default(false)
+  updatedById String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@unique([paymentId, stageId])
+  @@index([projectId])
+  @@index([stageId])
+}
+
+/// 开票申请：待开 → 已开（关联发票）；待开 → 已退回（写原因）/ 已撤回
+model EntInvoiceRequest {
+  id           String    @id @default(cuid())
+  projectId    String
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 抬头、税号、开票资料（地址电话、开户行账号，自由文字）
+  title        String
+  taxNo        String?
+  billingInfo  String?
+  /// 普票 | 专票；税点百分数
+  invoiceKind  String
+  taxRate      Float?
+  amount       Float
+  currency     String
+  note         String?
+  /// 待开 | 已开 | 已退回 | 已撤回
+  status       String    @default("待开")
+  byUserId     String
+  /// 处理的财务、时刻、退回原因
+  handledById  String?
+  handledAt    DateTime?
+  returnReason String?
+  /// 开出来的那张（EntProjectInvoice.id，不建外键）；那张作废后清空、回到待开
+  invoiceId    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([projectId, status])
+  @@index([status, createdAt])
+  @@index([invoiceId])
+}
+
+/// 客户下记住的开票抬头和付款方（名字常和客户名不同）。同一客户同 kind 同 name 的不重复建由代码管（合并客户后可能有两行一样的，读时去重）
+model EntCustomerBilling {
+  id          String   @id @default(cuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  /// 抬头 | 付款方
+  kind        String
+  name        String
+  /// 下面四列只有抬头用：上一次的税号、开票资料、票种、税点
+  taxNo       String?
+  billingInfo String?
+  invoiceKind String?
+  taxRate     Float?
+  createdById String?
+  /// 最近一次用到，按它倒序带出
+  lastUsedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([customerId, kind])
+  @@index([name])
+}
+
+/// 平台结算批次：挂多个订单（见 EntPlatformSettleItem），财务开票或到账时建，哪个先来都行；钱分几次到的逐次记在 EntPlatformReceipt。
+/// 累计到账、到账日、差额、结转都不存，每次由 finance-board/money.ts 的 批到账of、平台结转 算
+model EntPlatformSettle {
+  id             String    @id @default(cuid())
+  /// 平台名，人填
+  platform       String
+  /// 平台上的结算单号，可空
+  batchNo        String?
+  currency       String
+  /// 期初差额，只有同平台同币种的第一批填，可空。带正负：少付了 = 正、多付了 = 负；入口只收这两个选项加一个正数，用 money.ts 的 期初分 换
+  openingBalance Float?
+  /// 这一批开了多少票，null = 还没开；只供和订单金额核对
+  invoicedAmount Float?
+  /// 优惠 = 真少收的钱，单列一行；≥ 0；财务确认了才从应收里减：谁、什么时候
+  discountAmount Float     @default(0)
+  discountNote   String?
+  discountConfirmedById String?
+  discountConfirmedAt   DateTime?
+  note           String?
+  /// 待核 | 已结清 | 已作废
+  status         String    @default("待核")
+  createdById    String?
+  /// 财务点「按实际到账结清」
+  settledById    String?
+  settledAt      DateTime?
+  voidedById     String?
+  voidedAt       DateTime?
+  voidReason     String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  items          EntPlatformSettleItem[]
+  receipts       EntPlatformReceipt[]
+
+  @@index([status, createdAt])
+  @@index([platform, currency])
+}
+
+/// 平台结算批次里的一个订单
+model EntPlatformSettleItem {
+  id          String            @id @default(cuid())
+  settleId    String
+  settle      EntPlatformSettle @relation(fields: [settleId], references: [id], onDelete: Cascade)
+  projectId   String
+  project     Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 进批次那一刻的订单金额；币种同批次。到账、优惠、开票不拆到单
+  orderAmount Float?
+  /// 部分退货的金额（正数）、谁填的；财务确认了才减：谁、什么时候。整单退的走取消（EntProjectFinance.cancelStatus），不填这里
+  returnAmount        Float?
+  returnById          String?
+  returnConfirmedById String?
+  returnConfirmedAt   DateTime?
+  createdAt   DateTime          @default(now())
+
+  @@unique([settleId, projectId])
+  @@index([projectId])
+}
+
+/// 平台批次的一次到账：一批分几次到的，一次一行，累计由各行加总。凭证从 Attachment.settleReceiptId 指过来
+model EntPlatformReceipt {
+  id            String            @id @default(cuid())
+  settleId      String
+  settle        EntPlatformSettle @relation(fields: [settleId], references: [id], onDelete: Cascade)
+  /// 金额 > 0、币种（同批次）、到账那天
+  amount        Float
+  currency      String
+  paidAt        DateTime
+  /// 回单流水号，查重用
+  receiptNo     String?
+  note          String?
+  /// 登记人；财务确认了才算已收：谁、什么时候
+  createdById   String
+  confirmedById String?
+  confirmedAt   DateTime?
+  /// 登错的作废不删；null = 有效
+  voidedById    String?
+  voidedAt      DateTime?
+  voidReason    String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([settleId, paidAt])
+  @@index([receiptNo])
+}
+
+/// 发货申请：一个项目同时只有一份在走的（部分唯一索引，迁移 20261224103100，Prisma 写不出来）；这次不做分批。待备货 → 已备好 → 待放行 → 已放行 / 不同意（能再提回到待放行）→ 已安排 → 已发货 → 已签收；出车前能撤回到已备好，也能取消。生产管理和发运不能直接读整行：只走 lib/project/finance-board/shipment-read.ts 的 岗位发货单们
+model EntShipment {
+  id             String    @id @default(cuid())
+  projectId      String
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 这个项目的第几份，从 1 起（取消了再提就加 1）
+  seq            Int       @default(1)
+  /// 发什么、多少，自由文字
+  content        String?
+  /// 待备货 | 已备好 | 待放行 | 已放行 | 不同意 | 已安排 | 已发货 | 已签收 | 已取消
+  status         String    @default("待备货")
+  /// ① 生产管理点「货已备好」
+  readyById      String?
+  readyAt        DateTime?
+  /// ② 负责人点「需要发货」：期望时间、自提 | 叫车
+  requestedById  String?
+  requestedAt    DateTime?
+  expectedAt     DateTime?
+  method         String?
+  address        String?
+  /// 收货人、电话（生产和发运也看得到）
+  receiverName   String?
+  receiverPhone  String?
+  /// ③ 财务结论：同意 | 先发 | 不同意（先发 = 款没到同意先发，不同意要写原因）
+  verdict        String?
+  verdictById    String?
+  verdictAt      DateTime?
+  verdictReason  String?
+  /// 先发时写：欠多少、约定付款日、谁追
+  owedAmount     Float?
+  owedCurrency   String?
+  promisedPayAt  DateTime?
+  chasedById     String?
+  /// 请系统管理员代办：谁、什么时候点的；实际代办的系统管理员
+  adminAsked     Boolean   @default(false)
+  adminAskedById String?
+  adminAskedAt   DateTime?
+  adminDoneById  String?
+  /// ④ 发运叫好车 / 自提告诉生产：几点到、车辆说明、谁安排的
+  arrangedById   String?
+  arrangedAt     DateTime?
+  pickupAt       DateTime?
+  arrangeNote    String?
+  /// 物流单号；自提免填
+  trackingNo     String?
+  /// 出车前撤回：最近一次谁、什么时候、原因
+  withdrawnById  String?
+  withdrawnAt    DateTime?
+  withdrawReason String?
+  /// 实际发出
+  shippedById    String?
+  shippedAt      DateTime?
+  /// 签收由负责人点
+  signedById     String?
+  signedAt       DateTime?
+  cancelledById  String?
+  cancelledAt    DateTime?
+  cancelReason   String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([projectId, seq])
+  @@index([status, updatedAt])
 }
 
 /// 自定义费用字段定义（可开票算法，1217A-187，迁移 20261216010000）：名称、顺序、启停、谁能填 / 谁能看。只增表，停用不删（历史值照旧能看）

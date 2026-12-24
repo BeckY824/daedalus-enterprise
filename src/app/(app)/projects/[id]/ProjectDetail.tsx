@@ -27,7 +27,7 @@ import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enter
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
 import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
-import { 导入项目灰字 } from "@/lib/project/imported";
+import { FinanceSlots, 进程尾条 } from "./finance/FinanceSlots"; import type { 财务板块数据 } from "./finance/load";
 import { PageHead, CustomerLink, FOLLOW_TYPE_ICON } from "@/components/ui";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
@@ -293,7 +293,7 @@ export type 项目详情 = {
    */
   /** 交付结清只能在尾款结算点（客户 11-19 定稿；现在受节点推进开关管，load.ts 和 db.ts 改节点 同一个判断）；不传 = 不查 */
   交付只在尾款?: boolean;
-  财务等待?: { 步: "首款到账" | "交付结清"; 缺: string[]; 等谁: string[] };
+  财务等待?: { 步: "首款到账" | "交付结清"; 缺: string[]; 等谁: string[] }; /** 财务板块（finance/load.ts）；总开关关着不传 */ 财务板块?: 财务板块数据;
   必填: { 配了: string[]; 还差: string[]; /** 「仅上级推」下这个节点已经齐了、看的人存一下就会自动推一格（load.ts） */ 存一下就推?: boolean; /** 还差底价：看的人能不能当场填、不能的话找谁（不带底价的数，T-0610） */ 底价?: { 能填: boolean; 话: string }; /** 还差所属联系人、因为选的这位没有联系方式：是哪一位（name 可空 = 没留名字） */ 缺联系方式?: { id: string; name: string | null } } | null;
   /** 订单阶段且是导入来的项目：豁免节点必填（Even E-735 / E-737），界面给一行灰字说明 */
   导入订单豁免?: true;
@@ -1495,15 +1495,7 @@ export default function ProjectDetail({
           </div>
         </div>
       )}
-      {p.必填 && !p.result && !p.必填.还差.length && !p.财务等待 && (
-        <div className="proj-miss is-ok"><div className="proj-miss-t">{齐话}</div></div>
-      )}
-      {p.财务等待 && !p.result && <div className="proj-miss" data-testid="proj-finance-wait"><div className="proj-miss-t">{财务等待话(p.财务等待)}</div></div>}
-      {p.导入订单豁免 && (
-        <div className="proj-import-exempt" data-testid="proj-import-order-exempt">
-          {导入项目灰字}
-        </div>
-      )}
+      <进程尾条 p={p} 齐话={齐话} />
     </Card>
   );
   /**
@@ -2574,8 +2566,8 @@ export default function ProjectDetail({
               {折("项目资料", 项目卡)}
               {折("项目画像", 画像卡, 画像落点)}
               {折("项目附件", 附件卡, "project-attachments-fold")}
-              {折(卡名("合同"), 合同卡, 合同卡落点)}
-              {折(卡名("发票"), 发票卡, 发票卡落点)}
+              {折(卡名("合同"), 合同卡, 合同卡落点)}<FinanceSlots 位="合同后" projectId={p.id} 数据={p.财务板块} />
+              {折(卡名("发票"), 发票卡, 发票卡落点)}<FinanceSlots 位="发票后" projectId={p.id} 数据={p.财务板块} />
               {折(卡名("回款"), 回款卡, "project-payments-fold", false)}
               {显示交付 && 折(卡名("交付"), 交付卡, undefined, false)}
               {折("项目组", 项目组卡, undefined, false)}
@@ -2627,8 +2619,8 @@ export default function ProjectDetail({
               <ProjectFold id="project-follow" 名="沟通" 开={沟通开} set开={set沟通开} 锁开={搜着} 控制="project-follow-body" 连体>{沟通卡}</ProjectFold>
               {卡点区 && <ProjectFold id="project-blockers" 名="卡点" 开={卡点开} set开={set卡点开} 锁开={搜着} 控制="project-blockers-body" 连体>{卡点区}</ProjectFold>}
               {折("项目附件", 附件卡, "project-attachments-fold")}
-              {折("合同", 合同卡, 合同卡落点)}
-              {折("发票", 发票卡, 发票卡落点)}
+              {折("合同", 合同卡, 合同卡落点)}<FinanceSlots 位="合同后" projectId={p.id} 数据={p.财务板块} />
+              {折("发票", 发票卡, 发票卡落点)}<FinanceSlots 位="发票后" projectId={p.id} 数据={p.财务板块} />
               {折("回款", 回款卡, "project-payments-fold")}
             </div>
             <aside className="proj-side" aria-label="项目资料">

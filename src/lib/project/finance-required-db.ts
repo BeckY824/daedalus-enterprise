@@ -5,7 +5,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 能进开票名单 } from "@/lib/enterprise/permissions";
+import { 能进开票名单, 可标已开票的人 } from "@/lib/enterprise/permissions";
 import { notify } from "@/lib/enterprise/notify";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 凭证开着, 口径 } from "./proof-switch";
@@ -17,6 +17,8 @@ import { 默认币种 } from "@/lib/currency";
 import { 节点推进管 } from "./required";
 import type { 组织规则 } from "./org-rules";
 import { 同名们 } from "./stage-dict";
+import { 读财务必填, type 免查读库 } from "./finance-board/gate-db";
+import { 两道拦怎么拦 } from "./finance-board/settings";
 import { 财务还差, 财务拦话, 是首款节点, type 财务步, type 财务数据 } from "./finance-required";
 
 type 项目行 = { id: string; name: string; createdAt: Date | string; ownerId?: string | null; node: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null; contractAmount: number | null; contractCurrency: string | null; invoicedAmount: number | null };
@@ -30,7 +32,7 @@ export function 哪一步(规则: 组织规则, p: { createdAt: Date | string; n
   return null;
 }
 
-type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract">;
+type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract"> & 免查读库;
 
 export async function 读财务数据(tx: 读库, p: 项目行): Promise<财务数据> {
   // 合同金额：多合同开着时和总览卡同一份（改写合同列）；关着原样
@@ -54,18 +56,17 @@ export async function 读财务数据(tx: 读库, p: 项目行): Promise<财务�
   return { 回款们, 结算, 合同, 已开票, 分母率, 汇率开着: 汇率开, 合同币种数 };
 }
 
-/** 这一步还差哪几项（空 = 齐了 / 这次不是财务步）。只读，自动推也用它 */
-export async function 财务步还差(tx: 读库, 规则: 组织规则, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[] } | null> {
+/** 这一步还差哪几项（空 = 齐了 / 这次不是财务步）。只读，自动推也用它。只提醒（设置，T-1056）= 还差也放行，调用方要自己看这一格；总开关关着恒 false */
+export async function 财务步还差(tx: 读库, 规则: 组织规则, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[]; 只提醒: boolean } | null> {
   const 步 = 哪一步(规则, p, 去向);
   if (!步) return null;
-  const 缺 = 财务还差(步, await 读财务数据(tx, p));
-  return 缺.length ? { 步, 缺 } : null;
+  const 缺 = 财务还差(步, await 读财务数据(tx, p), (await 读财务必填(tx, p.id)).财务);
+  return 缺.length ? { 步, 缺, 只提醒: (await 两道拦怎么拦(步)) === "提醒" } : null;
 }
 
 /** 财务名单里的人（设置「可标已开票」名单里当下还能进开票名单的），带名字（名字从账号表取；名字为空的只在显示时滤，收件人照发） */
 export async function 财务名单们(db: Pick<Prisma.TransactionClient, "user">, org: 组织 | null): Promise<{ id: string; name: string }[]> {
-  if (!org?.可标已开票) return [];
-  const ids = [...org.可标已开票].filter((id) => 能进开票名单(id, org));
+  const ids = 可标已开票的人(org).filter((id) => 能进开票名单(id, org));
   if (!ids.length) return [];
   const 们 = await 分段查(ids, (段) => db.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
   return ids.map((id) => ({ id, name: 们.find((u) => u.id === id)?.name ?? "" }));
@@ -75,22 +76,22 @@ export async function 财务名单们(db: Pick<Prisma.TransactionClient, "user">
  * 被拦下：提醒财务名单里的人（同一项目、同一步、同样的缺项只提醒一次，key 里不放时间），回给销售的那句话带上「在等谁」。
  * 提醒出错不影响拦；通知在事务外发（调用方先收好，事务回滚后再调 发提醒）
  */
-export async function 拦的话与提醒(db: Pick<Prisma.TransactionClient, "user">, org: 组织 | null, p: { id: string; name: string }, 步: 财务步, 缺: readonly string[]): Promise<{ 话: string; 发提醒: () => Promise<number> }> {
+export async function 拦的话与提醒(db: Pick<Prisma.TransactionClient, "user">, org: 组织 | null, p: { id: string; name: string }, 步: 财务步, 缺: readonly string[], 只提醒 = false): Promise<{ 话: string; 发提醒: () => Promise<number> }> {
   const 名单 = await 财务名单们(db, org);
   return {
     话: 财务拦话(步, 缺, 名单.map((x) => x.name).filter(Boolean)),
     发提醒: () => notify(名单.map((x) => x.id), {
       kind: "财务待办",
-      title: `项目「${p.name}」${步 === "首款到账" ? "首款到账" : "交付结清"}在等财务：${缺.join("、")}`,
-      body: "这一步要财务处理完才能往下走，请到项目页处理。",
+      title: 只提醒 ? `项目「${p.name}」已过${步}，财务还差：${缺.join("、")}` : `项目「${p.name}」${步 === "首款到账" ? "首款到账" : "交付结清"}在等财务：${缺.join("、")}`,
+      body: 只提醒 ? "没有拦，项目已经往下走了，请到项目页补上。" : "这一步要财务处理完才能往下走，请到项目页处理。",
       link: `/projects/${p.id}`,
-      key: `fin-req:${p.id}:${步}:${缺.join("|")}`,
+      key: `${只提醒 ? "fin-remind" : "fin-req"}:${p.id}:${步}:${缺.join("|")}`,
     }),
   };
 }
 
 /** 页面用：现在这个项目等不等财务、等谁（不发提醒） */
-export async function 页面财务等待(规则: 组织规则, org: 组织 | null, p: 项目行 & { result?: string | null }): Promise<{ 步: 财务步; 缺: string[]; 等谁: string[] } | null> {
+export async function 页面财务等待(规则: 组织规则, org: 组织 | null, p: 项目行 & { result?: string | null }): Promise<{ 步: 财务步; 缺: string[]; 只提醒: boolean; 等谁: string[] } | null> {
   if (p.result) return null;
   const 去向 = 是首款节点(p.node) ? { 往前: true, 点交付结清: false } : 同名们("尾款结算").includes(p.node) ? { 往前: false, 点交付结清: true } : null;
   if (!去向) return null;
@@ -99,11 +100,12 @@ export async function 页面财务等待(规则: 组织规则, org: 组织 | nul
 }
 
 /**
+ * 返回 只提醒 = true 时调用方放行，推成了再调 发提醒。
  * 各入口共用的一个判断（改节点、看板拖动预检）：这次要走的一步财务项没齐 → 回话和「发提醒」（事务外调），齐了 / 不是财务步 / 开关关着 → null。
  * 关着时 哪一步 第一行返回，不读库。
  */
-export async function 财务拦下(tx: 读库 & Pick<Prisma.TransactionClient, "user">, 规则: 组织规则, org: 组织 | null, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[]; 话: string; 发提醒: () => Promise<number> } | null> {
+export async function 财务拦下(tx: 读库 & Pick<Prisma.TransactionClient, "user">, 规则: 组织规则, org: 组织 | null, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[]; 只提醒: boolean; 话: string; 发提醒: () => Promise<number> } | null> {
   const 财 = await 财务步还差(tx, 规则, p, 去向);
   if (!财) return null;
-  return { ...财, ...(await 拦的话与提醒(tx, org, p, 财.步, 财.缺)) };
+  return { ...财, ...(await 拦的话与提醒(tx, org, p, 财.步, 财.缺, 财.只提醒)) };
 }

@@ -1,3 +1,4 @@
+import { 设置页两道拦 } from "@/lib/project/finance-board/settings";
 import { prisma } from "@/lib/prisma";
 import { 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
@@ -366,6 +367,7 @@ export default async function SettingsBody() {
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
           接收日历授权未含: 粘贴现?.接收日历授权未含 ?? false,
           自动分配授权未含: 粘贴现?.自动分配授权未含 ?? false,
+          ...(功能开关 ? await 设置页两道拦() : {}),
           授权未含们: 粘贴现?.授权未含们,
           历史起算: 历史起算 ?? undefined,
           统计起算,

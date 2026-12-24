@@ -23,8 +23,9 @@ import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
 import { 可标已开票键 } from "@/lib/enterprise/org-core";
+import { 财务板块开着 } from "./finance-board/switch";
 import { 是交付 } from "./nodes";
-import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 开票列表财务, 能进开票名单 } from "@/lib/enterprise/permissions";
+import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 在财务名单, 可标已开票的人, 能进开票名单 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 结算口径开关, 隐底价开着 } from "./settle-pick-switch";
@@ -54,7 +55,7 @@ export function 能改提成比例(me: 谁, org: 组织 | null): boolean {
  * 财务 = 开票列表财务（按人写死）且 能进开票名单（在职、没设只看某人、销售教练不算）；万一同时是系统管理员，本来就是总管理
  */
 export function 能配每人提成比例(me: 谁, org: 组织 | null): boolean {
-  return 能改提成比例(me, org) || (开票列表财务.has(me.id) && 能进开票名单(me.id, org));
+  return 能改提成比例(me, org) || (在财务名单(me.id, org) && 能进开票名单(me.id, org));
 }
 
 /** 更正已固定的实际提成：只有业务角色是总管理（director）的人；管理员（admin）、销售管理都不行（10-27 定）。
@@ -556,6 +557,11 @@ export const 补底价通知种类 = "提成";
  * 事务里只用 tx 读（单连接，外面的读会等到事务超时；组织也用 tx 读）；坏 JSON 当空名单
  */
 async function 财务收件人们(tx: Pick<Prisma.TransactionClient, "setting" | "user" | "entMember" | "entDept">): Promise<string[]> {
+  // 财务板块开着：以财务名单为准（T-1056），不看「可标已开票」那个键
+  if (财务板块开着()) {
+    const org = await 读组织于(tx);
+    return 可标已开票的人(org).filter((id) => 能填结算({ id, role: "" }, org)).sort();
+  }
   const r = await tx.setting.findUnique({ where: { key: 可标已开票键 } });
   let 名单: string[] = [];
   try { const v: unknown = r ? JSON.parse(r.value) : []; 名单 = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { 名单 = []; }

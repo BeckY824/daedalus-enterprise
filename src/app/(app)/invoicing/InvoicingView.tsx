@@ -26,7 +26,7 @@ import { 勾开票列表, 改开票金额, 导出核对表Action } from "./actio
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
 
 /** 财务开票列表（E-593 一；E-628 金额改成可开票金额）：只摆 客户、项目 / 订单、可开票金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
-export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显, 算式, 能导核对表 = false, 导入核对表 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean }; /** 服务端按设置写好的算式（财务管理开着才有；1217A-196），没有就按居间费 / 其他费用开关自己拼 */ 算式?: string; /** 「财务管理」开着才摆「导出核对表」（T-0575） */ 能导核对表?: boolean; /** 「导入核对表」整块（T-0611），能导入的人才有 */ 导入核对表?: ReactNode }) {
+export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显, 算式, 能导核对表 = false, 导入核对表, 页名 = "开票" }: { 页名?: string; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean }; /** 服务端按设置写好的算式（财务管理开着才有；1217A-196），没有就按居间费 / 其他费用开关自己拼 */ 算式?: string; /** 「财务管理」开着才摆「导出核对表」（T-0575） */ 能导核对表?: boolean; /** 「导入核对表」整块（T-0611），能导入的人才有 */ 导入核对表?: ReactNode }) {
   // 去勾选（金额第二刀 D、F）：状态按已开票金额算、不给勾 / 取消；居间费 / 其他费用按开关摆（没传 = 都摆，和改前一样）
   const 居显 = 费用显?.居间费 ?? true;
   const 他显 = 费用显?.其他费用 ?? true;
@@ -159,7 +159,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
   return (
     <div className="wmod-page wmod-ctl">
       <PageHead
-        title="开票"
+        title={页名}
         subtitle="已成交的订单，只列客户、项目 / 订单、可开票金额、开票状态"
         extra={能导核对表 ? <>{导入核对表}<Button loading={导着} onClick={() => void 导核对表()}>导出核对表</Button></> : undefined}
         titleAside={(

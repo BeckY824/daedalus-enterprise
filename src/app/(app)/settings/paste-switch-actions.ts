@@ -5,6 +5,7 @@
  * 读法各自不同（和第一步、第二步的代码一致）：直写、写前确认没设 = 关；自动填入、自动推进没设 = 开，显式 false 才关。
  * 所以这里一律写显式的 true / false，不删键：默认开的两项关掉写 false，再打开写 true，都不会被读成误关。
  */
+import { 记启用时间 } from "@/lib/project/finance-board/settings";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -29,6 +30,7 @@ export async function 设粘贴开关(k: 粘贴开关键, on: boolean): Promise<
     // 默认开的两项：库里没设时显示的是开，点「打开」不用写
     if (现 === on) return { ok: true };
     await 写能力开关(项.键, on);
+    if (项.k === "finance_board" && on) await 记启用时间(); // 只记第一次（T-1056）
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 能力键前缀 + 项.键,
       summary: `${on ? "打开" : "关掉"}${项.名}`,

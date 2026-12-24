@@ -15,6 +15,7 @@
  * 谁能撤：合并的人（A 仍归他、不在公海）或系统管理员；30 天内；两个项目都不在回收站；A 没再并进别的项目（先撤那次）。
  * 整单撤回客户合并时，之后单独并过的项目先撤（撤回合并 调 在事务里撤回项目合并，「先拆后撤」）。
  */
+import { 有财务记录 } from "@/lib/project/finance-board/has-records";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
@@ -85,7 +86,7 @@ export const 已签合同的项目不能合并 = "已签合同的项目不能合
 export const 签了合同 = (p: { contractStatus?: string | null }) => p.contractStatus === 生效的合同状态;
 /** 候选里灰着列的那句：留下的那个到了商机 / 订单（能并的阶段.留下 之外），客户 E-331 必改 5「别让人以为功能坏了」 */
 export const 到商机订单不能合并 = "到商机 / 订单的项目暂不能合并";
-export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contractStatus?: string | null; invoiced?: boolean | null; invoicedAmount?: number | null; settleStatus?: string | null }, 角色: "留下" | "并掉", 钱: { 回款: number; 提成: number; 合同?: number; 发票?: number; 费用?: number }): string[] {
+export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contractStatus?: string | null; invoiced?: boolean | null; invoicedAmount?: number | null; settleStatus?: string | null }, 角色: "留下" | "并掉", 钱: { 回款: number; 提成: number; 合同?: number; 发票?: number; 费用?: number; 财务?: number }): string[] {
   const 因: string[] = [];
   if (!能并的阶段[角色].includes(p.phase)) 因.push(`「${名(p)}」在${p.phase}阶段，只有${能并的阶段[角色].join("、")}阶段的项目能合并`);
   if (签了合同(p)) 因.push(`「${名(p)}」已签合同，不能合并`);
@@ -97,18 +98,21 @@ export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contrac
   // 金额第二刀 A 单：录过多份合同、发票的项目同回款一样不能合并（合同、发票挂在项目上，并掉的那个一删就连带没了）；不看「多合同」开关：录过就是录过
   if (!钱也能有[角色] && 钱.合同) 因.push(`「${名(p)}」有合同记录，不能合并`);
   if (!钱也能有[角色] && (钱.发票 || 钱.费用)) 因.push(`「${名(p)}」有${钱.发票 ? "发票记录" : "自定义费用"}，不能合并`);
+  // 财务板块（T-1056）：有合同变更、付款阶段、退款、开票申请、平台结算、发货申请、建议成交价这些的，同合同一样不能合并
+  if (!钱也能有[角色] && 钱.财务) 因.push(`「${名(p)}」有财务记录，不能合并`);
   return 因;
 }
 
-export async function 钱(db: Pick<Tx, "entProjectPayment" | "entCommission" | "entCommissionSplit" | "entProjectContract" | "entProjectInvoice" | "entProjectFeeValue">, projectId: string) {
-  const [回款, 提成, 分配, 合同, 发票, 费用] = await 看全部(() => Promise.all([
+export async function 钱(db: Pick<Tx, "entProjectPayment" | "entCommission" | "entCommissionSplit" | "entProjectContract" | "entProjectInvoice" | "entProjectFeeValue" | "project">, projectId: string) {
+  const [回款, 提成, 分配, 合同, 发票, 费用, 财务] = await 看全部(() => Promise.all([
     db.entProjectPayment.count({ where: { projectId } }),
     db.entCommission.count({ where: { projectId } }),
     db.entCommissionSplit.count({ where: { projectId } }),
     db.entProjectContract.count({ where: { projectId } }),
     db.entProjectInvoice.count({ where: { projectId } }), db.entProjectFeeValue.count({ where: { projectId, amount: { not: null } } }), // 后一个：自定义费用（1217A-187），填过金额的算
+    db.project.count({ where: { id: projectId, ...有财务记录 } }),
   ]));
-  return { 回款, 提成: 提成 + 分配, 合同, 发票, 费用 };
+  return { 回款, 提成: 提成 + 分配, 合同, 发票, 费用, 财务 };
 }
 
 /** 业务线不同的那一句（两边都有值、不一样才拦；一边空着不拦）。合并框的预览和候选的灰着列共用这一处 */

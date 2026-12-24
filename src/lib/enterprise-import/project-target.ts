@@ -8,6 +8,7 @@
  *   - 原系统的节点名先认 2.0 的节点和结局，再认新版的叫法（旧名 表，草案，待对方确认）
  * 导入只认原系统：节点可以往回走（包括已转商机的退回线索），这一点和手动改节点不同；异常状态导进来没有类别。
  */
+import { 有财务记录 } from "@/lib/project/finance-board/has-records";
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 已开票了, 开票按金额开着 } from "@/lib/project/invoiced-state";
 import { 改写已开票列 } from "@/lib/project/proof-db";
@@ -392,6 +393,7 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
     if (其他 || !原样) return "项目下录过合同";
   }
   if (p._count.entInvoices) return "项目下录过发票";
+  if (await tx.project.count({ where: { id, ...有财务记录 } })) return "项目下有财务记录"; // 财务板块（T-1056）
   if (p._count.entPayments) return "项目下有财务确认过的回款";
   if (await tx.entLeadAssign.findFirst({ where: { projectId: id }, select: { id: true } })) return "项目分配过";
   // 这一批没负责人直接进的公海（11-02）、之后没人动过，不算被接着用：只有那一条进公海留痕，没人领过、转过

@@ -8,6 +8,7 @@
  * 设成员 只在「他是唯一一位能管设置的系统管理员」时设线自动带上标记（不带就一位不剩）；还有别的系统管理员时设线照旧变成条线总管理，要并存由别的系统管理员打开开关。
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
@@ -625,6 +626,7 @@ export async function 设回收站副手(ids: unknown): Promise<结果> {
 export async function 设可标已开票(ids: unknown): Promise<结果> {
   const who = await 能改的人();
   if (!who) return 不能改;
+  if (财务板块开着()) return { ok: false, error: "「可标已开票」已并进财务名单，请改财务名单" };
   try {
     const 设 = 规整市场部门(ids);
     if (!设) return { ok: false, error: "选的人不对，刷新再试" };

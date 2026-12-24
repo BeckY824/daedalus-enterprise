@@ -42,10 +42,11 @@ export function 回款已确认(r: { confirmedAt?: Date | string | null } | null
 }
 
 /** 没凭证确认时选的两种（E-1300④）：现金没有凭证 / 凭证后补（确认后仍可传凭证，金额照锁） */
-export type 无凭证原因 = "cash" | "later";
+export type 无凭证原因 = "cash" | "later" | "platform";
 export const 无凭证原因们: readonly 无凭证原因[] = ["cash", "later"];
-export const 无凭证原因字: Record<无凭证原因, string> = { cash: "现金，没有凭证", later: "凭证后补" };
-export const 是无凭证原因 = (v: unknown): v is 无凭证原因 => typeof v === "string" && (无凭证原因们 as readonly string[]).includes(v);
+export const 无凭证原因字: Record<无凭证原因, string> = { cash: "现金，没有凭证", later: "凭证后补", platform: "平台结算，已查账" };
+/** platform 只在财务板块（finance-board）开着时认，调用方传；不进 无凭证原因们（对账表、老界面照旧两种） */
+export const 是无凭证原因 = (v: unknown, 平台可选 = false): v is 无凭证原因 => typeof v === "string" && ((无凭证原因们 as readonly string[]).includes(v) || (平台可选 && v === "platform"));
 export const 没凭证要选话 = "这笔回款还没有凭证：请选「现金，没有凭证」或「凭证后补」再确认";
 export const 退回要原因话 = "退回凭证要写原因";
 export const 凭证已退回话 = "这个凭证已经退回过了";

@@ -44,6 +44,9 @@ import { 要读接任表 } from "./post-handover-core";
 import { 市管建仅带 } from "./market-built-scope";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
+import { 指定人键 } from "./finance-people-core";
+import { 填指定人 } from "./finance-people-fill";
+import { 财务板块库里开着 } from "@/lib/project/finance-board/switch";
 import { 读通道不限定 } from "@/lib/read-pool";
 import { 冷却起点 } from "./pool-cooldown";
 
@@ -71,6 +74,8 @@ export const 创建人只读话 = "你是这位客户的创建人，只能查看
 export const 创建人或同事只读话 = "这是你创建的、或同事负责的客户：只能看，不能改、不能转";
 /** 没认出人：只看公海（谁的 id 都不会是这个） */
 const 只看公海: 限定 = { 我: ["__无"], 互看: false, 别人的: new Set() };
+/** 岗位账号（T-1056）：第二道拦。客户、项目、公海、沟通、线索一条不给，写也拒；第一道在 lib/auth.ts，漏了哪个入口这里还是空 */
+const 岗位账号空: 限定 = { ...只看公海, 全空: true, 只读: "这个账号只能办发货待办" };
 
 /**
  * 算范围（纯函数，测试直接用）：null = 看全部。
@@ -292,12 +297,14 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     db.setting.findUnique({ where: { key: 回收站副手键 }, select: { value: true } }),
     db.setting.findUnique({ where: { key: 只看某人键 }, select: { value: true } }),
     db.setting.findUnique({ where: { key: 系统管理员标记键 }, select: { value: true } }),
-    db.setting.findMany({ where: { key: { in: [教练范围开关key, 教练范围名单key] } }, select: { key: true, value: true } }),
+    db.setting.findMany({ where: { key: { in: [教练范围开关key, 教练范围名单key, 指定人键] } }, select: { key: true, value: true } }),
   ]);
   const 我 = users.find((u) => u.id === id);
   if (!我 || !我.active) return 只看公海;
   const 接任们 = 要读接任表(users, members) ? await db.entPostHandover.findMany({ select: { fromUserId: true, toUserId: true, snapshot: true } }) : [];
   const org = 填组织设置(建组织(users, members, depts, 接任们), 副手?.value, 只看?.value, 标记?.value ?? null);
+  填指定人(org, 教练设置们.find((x) => x.key === 指定人键)?.value);
+  if (org.岗位账号?.has(id) && (await 财务板块库里开着(db))) return 岗位账号空;
   填教练范围(org, !旗.统计不收窄 && 开关值开着(教练设置们.find((x) => x.key === 教练范围开关key)?.value), 教练设置们.find((x) => x.key === 教练范围名单key)?.value);
   // 已结束项目按结束时的负责人认（coach-scope-closed.ts）：只有名单非空的收窄教练才读，只读他名单相关的、带缓存（T-0550）
   if (教练范围人们(org, id)?.size) org.已结项转手 = await 取已结项转手(db, [...教练范围人们(org, id)!]);
