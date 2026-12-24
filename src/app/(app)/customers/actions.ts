@@ -693,15 +693,15 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     企业版客户级别只剩 S / A / B / C（定稿 P5 第 23 条）：还是存 CustomerExtra.level，但不走外贸那套 A–D 的校验，
     先在这里按企业版的四档认好，再并回档案
   */
-  const 企级别 = 企业版() && 交的档案原 && 交的档案原.level !== undefined ? 认企业级别(交的档案原.level) : undefined;
-  if (企业版() && 交的档案原 && 交的档案原.level !== undefined && 企级别 === undefined) return { ok: false, error: "客户级别只能是 S / A / B / C" };
-  const 交的档案 = 企业版() && 交的档案原 && 交的档案原.level !== undefined ? { ...交的档案原, level: undefined } : 交的档案原;
+  const 企 = 企业版(), 企级别 = 企 && 交的档案原 && 交的档案原.level !== undefined ? 认企业级别(交的档案原.level) : undefined;
+  if (企 && 交的档案原 && 交的档案原.level !== undefined && 企级别 === undefined) return { ok: false, error: "客户级别只能是 S / A / B / C" };
+  const 交的档案 = 企 && 交的档案原 && 交的档案原.level !== undefined ? { ...交的档案原, level: undefined } : 交的档案原;
   const 档案原 = 规整外贸档案(交的档案 ? { ...交的档案, ...(交的档案.country !== undefined ? { country: 认国家(交的档案.country) } : {}) } : null);
   if (!档案原.ok) return { ok: false, error: 档案原.error };
   const 档案 = 企级别 !== undefined ? { ...档案原, data: { ...档案原.data, level: 企级别 } } : 档案原;
   // T-1064：编辑时改了微信 / WhatsApp / 邮箱的查占用，有没有电话都查。这一遍先挡住不写半截；写的事务里拿了写锁再查一次
-  const 档原 = 改前 && 企业版() ? await prisma.customerExtra.findUnique({ where: { customerId: 改前.id } }) : null;
-  const 占 = 改前 && 企业版() ? await 档案号撞着(prisma, 改前.id, 档原, 档案.data, me.id, await 读的我(defaultClient)) : null;
+  const 档原 = 改前 && 企 ? await prisma.customerExtra.findUnique({ where: { customerId: 改前.id } }) : null;
+  const 占 = 改前 && 企 ? await 档案号撞着(prisma, 改前.id, 档原, 档案.data, me.id, await 读的我(defaultClient)) : null;
   if (占) return { ok: false, error: await 撞着话(占, me.id) };
 
   const 企资料结果 = 企业版() && input.企业资料 ? await 规整企业资料(input.企业资料, 改前) : null;
@@ -1017,7 +1017,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // 换负责人的记录、名下的活跟着走，和改负责人写在同一个事务里（11-18 复盘第 5 类：原来改完另开事务带活，中间断了就有负责人换了、记录没写的）。
   // 市场转客户要的组织在事务外读（事务里读组织会等到超时）
   const 换人org = 换人 && !交接给 && 企业版() ? await 权限组织() : null;
-  const 写档 = 企业版() && 档案号动了(档原, 档案.data) ? await 备写档案(档案.data, me.id) : null; // 动了号的：档案和主表同一笔事务，撞了整笔回滚
+  const 写档 = 企 && 档案号动了(档原, 档案.data) ? await 备写档案(档案.data, me.id) : null; // 动了号的：档案和主表同一笔事务，撞了整笔回滚
   type 写结果 = { count: number; 带?: Awaited<ReturnType<typeof 带走并记下在事务里>>; 档?: 档改; 错?: string };
   const 写主表 = async (where: Prisma.CustomerWhereInput & { id: string }, 改原: Record<string, unknown>, 旧负责人: string | null): Promise<写结果> => {
     const 改 = 带锁(改前?.assignWay, 改原); // 1213A-B3：页面上改了分配方式 = 人工锁定，同一条语句写
