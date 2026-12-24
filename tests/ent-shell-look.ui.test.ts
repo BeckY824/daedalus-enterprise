@@ -320,7 +320,7 @@ describe("⌘K（g.cmdk）", () => {
 });
 
 describe("静态质感（g.feel）", () => {
-  it("输入框（设计 D1）：平时白底 + --field-line 框；聚焦白底 + 主色框；报错红框", async () => {
+  it("输入框（设计 D1）：平时白底 + --input-line 框；聚焦白底 + 主色框；报错红框", async () => {
     const { page } = await 开(件包);
     try {
       const 读 = (名: string) => page.getByRole(名 === "金额" ? "spinbutton" : "textbox", { name: 名 }).evaluate((el) => {
@@ -330,12 +330,12 @@ describe("静态质感（g.feel）", () => {
       });
       const 平时 = await 读("客户名称");
       expect(平时.底).toBe("rgb(255, 255, 255)");
-      expect(平时.框线, "--field-line #c7c7cc").toBe("rgb(199, 199, 204)");
+      expect(平时.框线, "--input-line #8e8e93").toBe("rgb(142, 142, 147)");
       expect(平时.宽, "框线宽度不变，尺寸一像素不动").toBe("1px");
       expect((await 读("金额")).底).toBe("rgb(255, 255, 255)");
       await page.getByRole("textbox", { name: "客户名称" }).focus();
       // antd 的框自带过渡，等它走完
-      await expect.poll(async () => (await 读("客户名称")).框线).not.toBe("rgb(199, 199, 204)");
+      await expect.poll(async () => (await 读("客户名称")).框线).not.toBe("rgb(142, 142, 147)");
       const 聚焦 = await 读("客户名称");
       expect(聚焦.底).toBe("rgb(255, 255, 255)");
       const 报错 = await 读("手机号");

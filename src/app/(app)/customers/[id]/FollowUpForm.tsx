@@ -53,6 +53,7 @@ import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, �
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { 本人改沟通过时话, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
+import QuickDays from "@/components/QuickDays";
 
 /**
  * 记沟通时顺手标的卡点（F-跟进-08）：类型「暂无卡点」= 不生成（11-01 答复 #5；服务端 沟通卡点 同一条规则）。
@@ -1065,28 +1066,12 @@ export default function FollowUpForm({
                 <Form.Item name="下一步时间" preserve={false} noStyle rules={须知.要下一步 ? [{ required: true, message: "请填下一步时间" }] : []}>
                   <DatePicker aria-label="下一步时间" style={{ width: 200 }} format="YYYY-MM-DD HH:mm" disabledTime={禁已过钟点} showTime={{ format: "HH:mm", minuteStep: 5, showSecond: false, defaultValue: 默认钟点的(dayjs()) }} disabledDate={(x) => x.isBefore(dayjs(), "day")} />
                 </Form.Item>
-                <Space size={4} wrap style={{ marginLeft: 8 }}>
-                  {([["明天", 1], ["3 天后", 3], ["1 周后", 7]] as const).map(([名, 天]) => {
-                    const 日 = 默认钟点的(dayjs().add(天, "day"));
-                    const 选着 = 下一步时刻?.isSame(日, "day") ?? false;
-                    return (
-                      <Button
-                        key={名}
-                        size="small"
-                        type={选着 ? "primary" : "default"}
-                        ghost={选着} aria-pressed={选着}
-                        onClick={() => {
-                          form.setFieldsValue({ 下一步时间: 日 });
-                          void form.validateFields(["下一步时间"]).catch(() => {});
-                          改了收错();
-                          记改();
-                        }}
-                      >
-                        {名}
-                      </Button>
-                    );
-                  })}
-                </Space>
+                <span style={{ marginLeft: 8 }}>
+                  <QuickDays
+                    选中={(天) => 下一步时刻?.isSame(默认钟点的(dayjs().add(天, "day")), "day") ?? false}
+                    点={(天) => { form.setFieldsValue({ 下一步时间: 默认钟点的(dayjs().add(天, "day")) }); void form.validateFields(["下一步时间"]).catch(() => {}); 改了收错(); 记改(); }}
+                  />
+                </span>
               </Form.Item>
             </Col>
             </>)}

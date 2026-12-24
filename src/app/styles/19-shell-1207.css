@@ -68,6 +68,8 @@
 .seg-pill-i { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; height: var(--ctl-h-sm); padding: 0 var(--s3); border: 0; border-radius: var(--r-tag); background: none; color: var(--ink-soft); font: inherit; font-size: var(--fs-note); line-height: 1; white-space: nowrap; cursor: pointer; }
 .seg-pill-i[aria-selected="true"] { color: var(--ink); font-weight: 600; }
 .seg-pill-i:hover:not([aria-selected="true"]) { color: var(--ink); }
+/* 日期快捷（components/QuickDays.tsx，T-1095）：同一个灰槽；按下的那颗自己画浮起的白底（没有滑块——时间对不上时一颗都不亮） */
+.quick-days .seg-pill-i[aria-pressed="true"] { background: var(--panel); box-shadow: var(--shadow-card); color: var(--ink); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .seg-pill-thumb[data-ready] { transition: none; } :root:root .ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item-label) { transition: none; } }
 
 /* ---------- 白色模块（12-07 用户：其余页面继承首页的白色圆角板块；先从客户页、客户详情页做起）----------

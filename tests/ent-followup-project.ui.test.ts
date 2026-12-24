@@ -228,7 +228,7 @@ it("项目能记：不再问客户明确回复了吗，下一步计划必填，�
     await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
     const 时 = page.locator(".ant-form-item").filter({ has: page.locator('label:text-is("下一步时间")') });
     // P-界面-34（原型 dt.follow）：下一步时间默认 3 天后，「3 天后」那颗亮着；改成明天照样能改
-    expect(await 时.getByRole("button", { name: "3 天后" }).getAttribute("class")).toContain("ant-btn-primary");
+    expect(await 时.getByRole("button", { name: "3 天后" }).getAttribute("aria-pressed")).toBe("true");
     // F-062（E-792）：默认值是 3 天后北京 08:30，输入框里带钟点；点快捷钮也是 08:30
     expect(await 时.locator('input[aria-label="下一步时间"]').inputValue()).toMatch(/ 08:30$/);
     await 时.getByRole("button", { name: /明\s*天/ }).click();

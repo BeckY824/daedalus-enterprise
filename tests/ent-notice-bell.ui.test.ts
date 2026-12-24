@@ -384,8 +384,8 @@ it("g.notice：浮起的面板——离窗口边 8px、四角圆、不压暗页�
     const 位 = await 壳.evaluate((e) => { const r = e.getBoundingClientRect(); return { 右: Math.round(innerWidth - r.right), 下: Math.round(innerHeight - r.bottom), 圆: parseFloat(getComputedStyle(e).borderTopLeftRadius) }; });
     expect(位).toMatchObject({ 右: 8, 下: 8 });
     expect(位.圆).toBeGreaterThan(0);
-    // 遮罩透明（不压暗），但还在：点页面别处照样收
-    expect(await page.locator(".notice-drawer .ant-drawer-mask").evaluate((e) => getComputedStyle(e).backgroundColor)).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+    // 遮罩极轻（T-1095），点页面别处照样收
+    expect(await page.locator(".notice-drawer .ant-drawer-mask").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0.12)"); // T-1095：三个右侧抽屉同一个极轻遮罩
     // 第一条落位后不再有位移；减弱动态从头到尾没有 transform
     const 第一条 = page.getByRole("list", { name: "通知列表" }).locator("li").first();
     if (减弱) expect(await 第一条.evaluate((e) => getComputedStyle(e).transform)).toBe("none");
@@ -531,3 +531,19 @@ for (const [宽, 该在] of [[1024, "右"], [1280, "下"]] as const) {
     } finally { await page.close(); }
   });
 }
+
+it("未读整条左侧 3px 蓝竖条 + 浅蓝底，悬停不丢；已读的没有（T-1095）", async () => {
+  const { page, errors } = await 打开();
+  await 铃(page).click();
+  const 条 = page.getByRole("list", { name: "通知列表" }).locator("li");
+  await expect.poll(() => 条.count()).toBe(3);
+  const 量 = (i: number) => 条.nth(i).evaluate((e) => ({ 影: getComputedStyle(e).boxShadow, 底: getComputedStyle(e).backgroundColor, 钮底: getComputedStyle(e.querySelector(".notice-item")!).backgroundColor }));
+  await 条.nth(0).hover();
+  for (const i of [0, 1]) {
+    await expect.poll(async () => (await 量(i)).钮底).toBe("rgba(0, 0, 0, 0)");
+    expect(await 量(i)).toMatchObject({ 影: "rgb(10, 102, 216) 3px 0px 0px 0px inset", 底: "rgb(232, 240, 251)" });
+  }
+  await page.mouse.move(1, 1);
+  expect(await 量(2)).toMatchObject({ 影: "none", 底: "rgba(0, 0, 0, 0)" });
+  expect(errors).toEqual([]); await page.close();
+});

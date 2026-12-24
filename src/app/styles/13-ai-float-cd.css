@@ -543,9 +543,12 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 .cli-file-note { display: flex; align-items: center; gap: 6px; margin: 6px 4px 0; font-size: var(--fs-note); color: var(--text-faint); }
 /* 建议卡：撤销没成 / 名片原图没存全，写在回执那一行下面，占满一行 */
 .prop-done > .prop-err-inline { flex-basis: 100%; }
-/* 通知（g.notice「改后」）：浮起的面板——离窗口边 8px、四角圆，不压暗页面；点页面别处照样收（遮罩还在，只是透明） */
-.notice-drawer .ant-drawer-mask { background: transparent; }
-.notice-drawer.ant-drawer-right .ant-drawer-content-wrapper { top: 8px; bottom: 8px; right: 8px; border-radius: var(--r-pop); overflow: hidden; }
+/* 右侧抽屉一个样（通知、AI、跟进计划，T-1095）：浮起的面板——离窗口边 8px、四角 --r-pop、遮罩极轻；点页面别处照样收。
+   手机全屏的那种（跟进计划在 ≤767 占满宽）不套浮起和圆角；底部抽屉（名单、录音）是另一套，不走这个类。
+   前面垫 :root:root：antd 的遮罩色是运行时插进来的同权重规则 */
+:root:root .side-drawer .ant-drawer-mask { background: var(--scrim-light); backdrop-filter: none; }
+:root:root .side-drawer:is(.notice-drawer, .ai-drawer).ant-drawer-right .ant-drawer-content-wrapper { top: 8px; bottom: 8px; right: 8px; border-radius: var(--r-pop); overflow: hidden; }
+@media (min-width: 768px) { :root:root .side-drawer.plans-drawer.ant-drawer-right .ant-drawer-content-wrapper { top: 8px; bottom: 8px; right: 8px; border-radius: var(--r-pop); overflow: hidden; } }
 .cli-file.cli-file-bad .cli-file-n { white-space: normal; }
 /* ls.ct.orphan「改后」：未归属联系人的编辑是右侧浮起的面板（contacts/OrphanSidePanel.tsx 挂 .ct-side）——离窗口边 8px、四角圆、从右边滑进来；
    减弱动态只淡入淡出。框里叫出来的问句不吃这个类名，照旧在中间 */

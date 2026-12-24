@@ -130,6 +130,7 @@ import { 有字 } from "@/lib/form-draft"; import { useListKeep } from "@/lib/li
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
 import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words"; import { 滚到并闪 } from "@/lib/flash";
+import QuickDays from "@/components/QuickDays";
 
 export type 项目详情 = {
   id: string; name: string; remark: string | null; amount: number; currency: string;
@@ -3285,12 +3286,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
             disabledDate={(x) => x.isBefore(dayjs(), "day")}
             onChange={(v) => set下一步时间(v ? v.format("YYYY-MM-DD HH:mm") : null)}
           />
-          <Space size={4} wrap style={{ marginTop: 6 }}>
-            {([["明天", 1], ["3 天后", 3], ["1 周后", 7]] as const).map(([名, 天]) => {
-              const 日 = 几天后默认钟点(天);
-              return <Button key={名} size="small" type={下一步时间 === 日 ? "primary" : "default"} ghost={下一步时间 === 日} aria-pressed={下一步时间 === 日} onClick={() => set下一步时间(日)}>{名}</Button>;
-            })}
-          </Space>
+          <div style={{ marginTop: 6 }}><QuickDays 选中={(天) => 下一步时间 === 几天后默认钟点(天)} 点={(天) => set下一步时间(几天后默认钟点(天))} /></div>
           {错行("下一步时间")}
           {!p.要下一步 && <div className="fm-help">可不填</div>}
           {预演 ? (

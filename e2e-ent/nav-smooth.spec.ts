@@ -289,7 +289,7 @@ test("390 手机：菜单换页（客户详情 → 公海），旧内容留到�
   await expect(page.getByRole("main").locator("h1.rec-head-name")).toHaveAttribute("title", `${前缀}-1`);
   await page.getByRole("button", { name: "打开导航菜单" }).click();
   // 企业版菜单：首页 / 复盘 / 渠道 / 公海 / 客户（lib/enterprise/nav.ts）；菜单项的读屏名带图标名，按文字认
-  const 项 = page.locator(".ant-dropdown-menu-item").filter({ hasText: /^公海$/ });
+  const 项 = page.locator(".m-nav .ant-menu-item").filter({ hasText: /^公海$/ });
   await 项.waitFor();
   await 压慢(page);
   await 开始记(page, "main h1.rec-head-name", "", "/pool");

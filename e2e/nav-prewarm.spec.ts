@@ -164,7 +164,7 @@ test("手机宽度：菜单一打开就取菜单里的页（跳转优化 PR-B）
   expect(取过.length, "菜单打开了没取").toBeGreaterThan(0);
   if (列表) expect(取过.filter((p) => !列表.includes(p)), "取了名单外的页").toEqual([]);
   // 只取菜单里真有的项（企业版手机菜单没有 /leads）
-  const 菜单项 = (await page.locator(".ant-dropdown-menu-item").evaluateAll((els) => els.map((e) => e.getAttribute("data-menu-id") ?? ""))).map((x) => x.slice(x.indexOf("/")));
+  const 菜单项 = (await page.locator(".m-nav .ant-menu-item").evaluateAll((els) => els.map((e) => e.getAttribute("data-menu-id") ?? ""))).map((x) => x.slice(x.indexOf("/")));
   expect(取过.filter((p) => !菜单项.includes(p)), "取了菜单里没有的页").toEqual([]);
 });
 
@@ -180,10 +180,10 @@ test("手机宽度：菜单一关，还没取的就不取了（跳转优化 PR-B
   const 每次们 = 记每次整页(page);
   const 键 = page.getByRole("button", { name: "打开导航菜单" });
   await 键.click();
-  await expect(page.locator(".ant-dropdown-menu-item").first()).toBeVisible();
-  // 再点一下菜单键收起（第一页打开时就发了，第二页要隔 300ms）
-  await 键.click();
-  await expect(page.locator(".ant-dropdown-menu-item").first()).toBeHidden();
+  await expect(page.locator(".m-nav .ant-menu-item").first()).toBeVisible();
+  // Esc 收起抽屉（第一页打开时就发了，第二页要隔 300ms）
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".m-nav .ant-menu-item").first()).toBeHidden();
   // 记下收起这一刻；之后再没有新的整页请求才算停了（不看菜单开了多久，慢机器上多取一两页也不算错）
   const 收起时 = Date.now();
   await page.waitForTimeout(3000);

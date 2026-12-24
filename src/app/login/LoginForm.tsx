@@ -211,7 +211,7 @@ export default function LoginForm({
               inputMode={用邮箱 ? "email" : undefined}
               autoFocus
             />
-            {格错?.格 === "账号" && <div id="auth-account-err" className="auth-field-err" role="alert">{格错.话}</div>}
+            <div className="auth-slot">{格错?.格 === "账号" && <div id="auth-account-err" className="auth-field-err" role="alert">{格错.话}</div>}</div>
             <label className="auth-label" htmlFor="auth-pw">
               密码
             </label>
@@ -229,7 +229,7 @@ export default function LoginForm({
               placeholder="登录密码"
               autoComplete="current-password"
             />
-            {格错?.格 === "密码" && <div id="auth-pw-err" className="auth-field-err" role="alert">{格错.话}</div>}
+            <div className="auth-slot">{格错?.格 === "密码" && <div id="auth-pw-err" className="auth-field-err" role="alert">{格错.话}</div>}</div>
             <Button type="primary" htmlType="submit" size="large" block loading={loading}>
               登录
             </Button>

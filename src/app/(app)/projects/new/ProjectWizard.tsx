@@ -86,6 +86,7 @@ import { useFollowJudge } from "@/components/useFollowJudge";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text"; import { WhyOff } from "@/components/SchemeC";
+import QuickDays from "@/components/QuickDays";
 const 草稿键 = "项目建档向导";
 const 时间格式 = "YYYY-MM-DD HH:mm";
 /** 向导第一行下面多加的一行号码：kind = ContactMethod.kind（customer-v2.ts 内置号码种类） */
@@ -174,8 +175,6 @@ export type 预选客户 = {
 /** 项目开关（P-界面-36）：客户页「新建客户」默认关；「新增项目」默认开；新线索、团队版「新建项目」开着并锁住（原整页 11-15 删了，现在都是弹窗） */
 export type 项目开关 = "关" | "开" | "锁开";
 
-/** 下一步时间快捷（P-界面-34：默认 3 天后，可改） */
-const 下一步快捷 = [{ 叫: "明天", 天: 1 }, { 叫: "3 天后", 天: 3 }, { 叫: "1 周后", 天: 7 }] as const;
 const 几天后 = 几天后默认钟点;
 
 /** 销售选自动分配的后果（A9）：就地黄条一句，原型 cr.revised 去掉「也收不回来」 */
@@ -1378,11 +1377,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
                 onChange={(v) => 改("跟进", { 下一步时间: v ? v.format("YYYY-MM-DD HH:mm") : null })}
                 placeholder="选日期和时间"
               />
-              <span className="cr-chips">
-                {下一步快捷.map((k) => (
-                  <Tag.CheckableTag key={k.叫} checked={d.跟进.下一步时间 === 几天后(k.天)} onChange={() => 改("跟进", { 下一步时间: 几天后(k.天) })}>{k.叫}</Tag.CheckableTag>
-                ))}
-              </span>
+              <span className="cr-chips"><QuickDays 选中={(天) => d.跟进.下一步时间 === 几天后(天)} 点={(天) => 改("跟进", { 下一步时间: 几天后(天) })} /></span>
             </>
           ), 带项目 && 下一步必填, false, !带项目 ? (企业 ? `记成「潜客培育」项目的下一步` : `记成${b.customer}的一条跟进计划`) : 下一步必填 ? "到期只提醒，不会因此回收；在当前这步停满规定天数没跟进，项目才回公海" : undefined)}
           {企业 && 能填下一步 && 一格("下一步计划", "下一步计划", (
