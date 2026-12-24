@@ -98,9 +98,10 @@ test("设置：老板有企业版导入和组织架构；销售只剩个人几�
 
 test("设置 → 组织架构：飞书没填凭据时，「立即同步」灰着，「飞书连接」摆着等填", async ({ page }) => {
   await 登录(page, "老板");
-  await page.goto("/settings?tab=org");
+  await page.goto("/settings?tab=feishu");
   const 飞书 = page.getByRole("main").getByTestId("org-sync-feishu");
-  await expect(飞书.getByText("凭据没填")).toBeVisible();
+  // T-1100 起「凭据没填」挂在这一段的段头右侧，带上是哪一家
+  await expect(page.getByRole("main").locator('[data-seg-head="feishu"]').getByText("飞书凭据没填", { exact: true })).toBeVisible();
   await expect(飞书.getByRole("button", { name: "立即同步" })).toBeDisabled();
   await expect(飞书.getByText("飞书连接", { exact: true })).toBeVisible();
   await expect(飞书.getByTestId("feishu-test")).toBeEnabled();
@@ -291,7 +292,7 @@ test("字段权限：销售的备注只能看就改不了；电话看不到就�
   };
 
   await 登录(page, "老板");
-  await page.goto("/settings?tab=org");
+  await page.goto("/settings?tab=visibility");
   await 选(page, "销售成员 对「备注」", "只能看");
   await 存表();
 
@@ -303,7 +304,7 @@ test("字段权限：销售的备注只能看就改不了；电话看不到就�
   expect((await db.customer.findUniqueOrThrow({ where: { id: 种.自己客户 } })).remark).toBe("原备注");
 
   await 换人("老板");
-  await page.goto("/settings?tab=org");
+  await page.goto("/settings?tab=visibility");
   await 选(page, "销售成员 对「电话 / WhatsApp」", "看不到");
   await 存表();
   await page.goto(`/customers/${种.自己客户}`);
