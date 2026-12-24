@@ -182,8 +182,10 @@ jobs:
         # 每片在自己的机器上跑，测试库 prisma/test.db 各建各的，互不干扰
         # 多挂一个 json 报告只为留逐文件耗时（dot 不带），过不过仍由 vitest 退出码定
       - if: steps.scope.outputs.run == 'true'
-        run: npx vitest run ${{ steps.files.outputs.args }} --passWithNoTests --reporter=dot --reporter=json --outputFile.json=test-results/vitest-timing-${{ matrix.shard }}.json
+        # 试验（只在 exp/two-proc-unit）：这片拆两个进程跑，任一进程红 / 没跑完 / 文件对不上，这步就红
+        run: node scripts/ci/exp-two-proc.mjs run two ${{ matrix.shard }} 12 1
         env:
+          UNIT_FILES: ${{ steps.files.outputs.args }}
           TZ: Asia/Shanghai
           DATE_GUARD_BASE: ${{ needs.select.outputs.date_base }}
       # 下面两步只看耗时，自己出错不许把这一片变红
@@ -199,7 +201,9 @@ jobs:
         continue-on-error: true
         with:
           name: vitest-timing-${{ matrix.shard }}
-          path: test-results/vitest-timing-${{ matrix.shard }}.json
+          path: |
+            test-results/vitest-timing-${{ matrix.shard }}.json
+            test-results/exp2p-*
           retention-days: 14
 
   # 同时最多 20 台机器，先进队的先拿。单测最长，要等「单测范围」出结果才进队，以前 E2E / 排版先把机器占满，

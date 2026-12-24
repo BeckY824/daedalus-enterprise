@@ -1,10 +1,10 @@
 name: 两进程试验
 
-# 临时：只在试验分支 push 时跑，不进主干。做法见 scripts/ci/exp-two-proc.mjs，算分用 scripts/ci/exp-two-proc-summary.mjs。
+# 临时：只给试验分支用，不进主干。做法见 scripts/ci/exp-two-proc.mjs，算分用 scripts/ci/exp-two-proc-summary.mjs。
 # 装依赖 / 浏览器 / 时区的写法照抄 ci.yml 的 unit，两种方式只差跑测试那一步。
+# 前 3 项已在 run 51504971375 测完；第 4 项要看整套 CI 的真实时长，推送时不再起这 6 台机器来抢位置。
 on:
-  push:
-    branches: [exp/two-proc-unit]
+  workflow_dispatch:
 
 permissions:
   contents: read
