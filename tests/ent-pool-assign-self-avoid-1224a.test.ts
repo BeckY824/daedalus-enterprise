@@ -131,10 +131,10 @@ describe("分配公海（客户行、带项目行）：原负责人回避", () =
   });
   it("撤销分配照旧：只撤分到的那位", async () => {
     const 我的 = await 公海客户(销管), 别的 = await 公海客户(系统管理员);
-    const r = await 以(销管, () => 分配公海([我的.id, 别的.id], 销售.id));
+    const r = await 以(销管, () => 分配公海([我的.id, 别的.id], 销管.id));
     if (!r.ok) throw new Error(r.error);
     expect(r.原负责人!.map((x) => x.id)).toEqual([别的.id]);
-    const 撤 = await 以(销管, () => 撤销公海("分配", r.原负责人!, r.带过来, 销售.id, r.公海项目));
+    const 撤 = await 以(销管, () => 撤销公海("分配", r.原负责人!, r.带过来, 销管.id, r.公海项目));
     expect(撤).toEqual(expect.objectContaining({ ok: true, updated: 1 }));
     expect(await 在公海(别的.id)).toBe(true);
     expect(await 在公海(我的.id)).toBe(true);
