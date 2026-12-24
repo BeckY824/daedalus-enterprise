@@ -1,5 +1,6 @@
 "use client";
 
+import { App } from "antd";
 import { 合计文字 } from "@/lib/currency";
 import { useRouter } from "next/navigation";
 import { useBusiness } from "@/lib/business-client";
@@ -11,8 +12,14 @@ import { deleteCustomers, 删除前清点, 客户删除预检, type 删除清点
 /** 框的标题：动作 + 那几位（后果框口径，不写「确认……？」）。名字太长由框自己折行 */
 export function 删除框标题(名字: string[], 人数: number, 叫法: string): string {
   const 有名 = 名字.filter(Boolean);
-  if (人数 === 1 && 有名[0]) return `删除「${有名[0]}」`;
+  if (人数 === 1 && 有名[0]) return `删除${叫法}「${有名[0]}」`;
   return `删除 ${人数} 位${叫法}`;
+}
+
+/** 删完那一句（进回收站的才说）：只勾了一位才写是哪位（勾了几位只删成一位时，不知道是哪位，写位数）、几天内能恢复；天数是服务端给的（soft-delete-core.ts 回收站保留天数） */
+export function 删完说法(名字: string[], 人数: number, 叫法: string, 天: number): string {
+  const 有名 = 名字.filter(Boolean);
+  return `${名字.length === 1 && 人数 === 1 && 有名[0] ? `已删除${叫法}「${有名[0]}」` : `已删除 ${人数} 位${叫法}`}，${天} 天内可恢复`;
 }
 
 /** 名单一行写不下：前三位 + 等 N 位 */
@@ -30,11 +37,13 @@ const 名单 = (名字: string[], 叫法: string) =>
  * 后果分条；删这件事在框里做，没删成原因写在框里、框不关，不再弹顶部提示。
  * 批量里有删不了的（不是自己负责的）：不再整批拦下，框里写明「跳过」谁，删其余的（跳过 = 只传给框看，不交给服务端）。
  * 框还没开就挡住的（预检：名下有同事在推的项目、交接中…… / 没数清楚）：交给调用方 报错 就地写（列表顶上那行、详情页头下那行），
+ * 删成了在顶部说一句（T-1040）：从详情页删的人已经回到列表，写在原页面上的就看不到了。
  * 调用方没给 报错 的：开一个只说原因的框（不弹顶部提示，原因不吞）。
  */
 export function useDeleteCustomers(报错?: (话: string) => void) {
   const router = useRouter();
   const b = useBusiness();
+  const { message } = App.useApp();
 
   async function 问删除(rows: { id: string; name: string }[], 删完?: () => void, 跳过: { id: string; name: string }[] = []) {
     const ids = rows.map((r) => r.id);
@@ -61,6 +70,7 @@ export function useDeleteCustomers(报错?: (话: string) => void) {
       const res = await deleteCustomers(ids);
       if (!res.ok) return res;
       删完?.();
+      if (数.进回收站) message.success(删完说法(rows.map((r) => r.name), res.deleted, b.customer, 数.保留天数));
       router.refresh();
     };
 
@@ -78,7 +88,7 @@ export function useDeleteCustomers(报错?: (话: string) => void) {
           ...(rows.length > 1 ? [{ 标: "会删", 级: "警" as const, 话: 名单(rows.map((r) => r.name), b.customer) }] : []),
           ...(一起进.length ? [{ 标: "一起走", 级: "警" as const, 话: `${一起进.join("、")}进回收站` }] : []),
           ...跳过条,
-          { 标: "能恢复", 话: "30 天内在 设置 → 回收站 恢复，过期自动清掉" },
+          { 标: "能恢复", 话: `${数.保留天数} 天内在 设置 → 回收站 恢复，过期自动清掉` },
         ],
         是: rows.length > 1 ? `删除 ${rows.length} 位` : "删除",
         做,

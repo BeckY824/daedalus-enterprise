@@ -1,3 +1,4 @@
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -45,7 +46,7 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
     export const 编辑项目=f,改项目沟通=f,改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,判项目提成待判定=f,标项目提成已线下结清=f,删除项目=f,放回项目公海=(...a)=>window.__挂起?new Promise(()=>{}):f(...a),领取项目=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,线索代判Action=f,改项目画像Action=f,撤回补画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f,切项目金额待核=f,项目放回额度预告=async()=>({会挂起:0,已用:0,审批人:null});`));
   stub(/^\.\/actions$/, `
       export const 改项目节点=async()=>({ok:true,变了:true});
-    export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
+    export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>window.__清点??({}),deleteCustomers=async(ids)=>{(window.__删客户||=[]).push(ids);return window.__删回??{ok:false}};
     export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=async(...a)=>{(window.__存跟进||=[]).push(a);return{ok:true,id:'nf'}},deleteFollowUp=toggleTask;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
     export const 读同客户上一条=async()=>({ok:true,上一条:null});
@@ -70,6 +71,7 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {Button} from 'antd';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import {切换视图Provider} from '@/components/ViewAsContext';
     import {设列表主人} from '@/lib/list-return';import {清会话偏好} from '@/lib/local-pref';import CustomerDetail from '@/app/(app)/customers/[id]/CustomerDetail';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';import RestrictedCustomerDetail from '@/app/(app)/customers/[id]/RestrictedCustomerDetail';import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';import {QuickNurtureProvider} from '@/components/QuickNurture';
     // 合并客户第一批（11-25）：合并口 由客户页画好递进来，这里放个探针，把 RecordView 经 merge-bridge 递来的请求写出来
     function 合并探针(){const {请求,收}=React.useContext(合并桥);return 请求?<div data-testid='merge-probe'>{JSON.stringify({...请求,次:undefined})}<button type='button' onClick={收}>收</button></div>:null}
@@ -123,7 +125,7 @@ beforeAll(async () => {
       // 教练点评改版 PR1：当前项目的教练主题（能发 = 服务端按 P-教练-11/12/13 算好的），按角色给；只读管理员看得到主题但不能发
       if(当前&&o.点评!==undefined) 当前.教练主题={们:[],能发:o.点评,填写人:{id:'qa',name:'QA',身份:'销售教练'},负责人:{id:'u2',name:'同事乙'},项目名:当前.p.name,当前节点:'方案报价',待回复数:0,冻结:false};
       flushSync(()=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><div className='shell rail-mini'>{innerWidth>=768&&<nav className='rail' aria-label='主导航'/>}{innerWidth>=1214&&名单}<main className='main app-content' style={{padding:'22px 26px'}}><div>
-        <QuickNurtureProvider value={o.新建沟通?一键:null}>
+        <切换视图Provider value={!!o.视图}><QuickNurtureProvider value={o.新建沟通?一键:null}>
         <CustomerDetail customer={{id:'a',extra:null,name:o.公司名||'客户A',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z',pool:null}}
           contacts={o.空人?[{...人('c1','王总',true),position:null,phone:null}]:o.八人?八人:o.挂一位?[人('c1','王总',true),{...人('c2','李工',false),挂靠:{linkId:'L1',note:null,主客户Id:'k9',主客户名:'主客户甲',主客户看得到:true,能改:false}}]:contacts} {...(o.名片?{联系人分类附件数:{c1:{名片:1,相册:0},c2:{名片:0,相册:0},c3:{名片:0,相册:2}}}:{})} {...(o.历史?{换负责人记录:o.线撤!==undefined?换负责人.map(r=>({...r,kind:'assign'})):换负责人}:{})} {...(o.线撤!==undefined?{线撤:o.线撤}:{})} contracts={[]} tasks={[{id:'t1',title:'周五带合同上门',dueAt:new Date(${基准时钟}+3*86400000).toISOString(),done:false}]} plan={null}
           users={[{id:'qa',name:'QA',email:'qa@x'},{id:'u2',name:'同事乙',email:'b@x'}]} channels={[]} aiEnabled={false} followUps={o.没沟通?[]:客户沟通} followUpsHasMore={false}
@@ -135,7 +137,7 @@ beforeAll(async () => {
           {...(o.只看某人?{待办挡话:o.只看某人,能新建项目:false}:{})}
           {...(o.疑似?{疑似重复数:o.疑似.数,疑似重复只公海:o.疑似.只公海}:{})}
           {...(o.领取||{})} {...(o.能恢复?{恢复无效:async()=>({ok:true,updated:1,unchanged:0})}:{})} {...(o.公海?{customer:公海客户(o.公海)}:{})}
-          {...(o.号码?{号码种类:[{名:'手机',kind:'phone',active:true},{名:'座机',kind:'landline',active:true},{名:'WhatsApp',kind:'whatsapp',active:true}]}:{})}/></QuickNurtureProvider>
+          {...(o.号码?{号码种类:[{名:'手机',kind:'phone',active:true},{名:'座机',kind:'landline',active:true},{名:'WhatsApp',kind:'whatsapp',active:true}]}:{})} 能删客户={!!o.能删客户}/></QuickNurtureProvider></切换视图Provider>
       </div></main></div></BusinessProvider></App></ConfigProvider>));
     };
     // 受限客户详情（只负责项目的人）：同一套项目区 + 嵌入版 ProjectDetail，左栏客户只读卡
@@ -155,7 +157,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
+type 参 = { 视图?: boolean; 能删客户?: boolean; 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -2271,3 +2273,50 @@ it("右栏「项目资料」卡头带「战前速览」（T-0912）：标题和�
     } finally { await page.close(); }
   }
 }, 30_000);
+
+it("[T-1040] 切换视图：沟通的修改 / 删除、待办删除、解除关联都不摆，「补手机号」进来不开空表单；不切换照旧", async () => {
+  const 项目改 = { 可改沟通: true, 可删沟通: true };
+  const { page, errors } = await 开(1280, { 项目改, 视图: true, 进来: "?补手机号=1" });
+  const 沟通钮 = page.getByRole("button", { name: "这条沟通的更多操作" }), 删待办 = page.getByRole("button", { name: "删除待办" });
+  const 解除 = page.locator('button[aria-label^="解除和 "]'); // 关联卡默认收着，按属性数
+  try {
+    await expect.poll(() => new URL(page.url()).searchParams.has("补手机号"), "参数用掉了").toBe(false);
+    expect(await page.getByRole("dialog").count(), "不开联系人表单").toBe(0);
+    expect([await 沟通钮.count(), await 删待办.count(), await 解除.count()]).toEqual([0, 0, 0]);
+    await 画(page, { 项目改 });
+    await expect.poll(async () => [await 沟通钮.count(), await 删待办.count()]).toEqual([1, 1]);
+    expect(await 解除.count()).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("[T-1040] 「更多操作 ▾」客户组最后「删除客户」：服务端说能才摆；走列表同一个确认框和删除动作，删完说一句；切换视图时编辑、删除都收起", async () => {
+  const { page, errors } = await 开(1280);
+  const 叫 = DEFAULT_BUSINESS.customer;
+  try {
+    expect((await 菜单项们(await 开菜单(page, "更多操作"))).some((x) => x.includes(`删除${叫}`)), "没说能删的不摆").toBe(false);
+    await page.keyboard.press("Escape");
+    expect(await page.locator(".rec-rail").getByRole("button", { name: /^编辑联系人/ }).count()).toBeGreaterThan(0);
+    await 画(page, { 能删客户: true, 视图: true });
+    expect((await 菜单项们(await 开菜单(page, "更多操作"))).some((x) => x.includes(`删除${叫}`)), "切换视图不摆").toBe(false);
+    await page.keyboard.press("Escape");
+    expect(await page.locator(".rec-rail").getByRole("button", { name: /^编辑联系人/ }).count()).toBe(0);
+    expect(await page.getByRole("button", { name: "编辑项目" }).count()).toBe(0);
+    await 画(page, { 能删客户: true });
+    const 菜单 = await 开菜单(page, "更多操作");
+    const 项们 = await 菜单项们(菜单);
+    const 位 = 项们.findIndex((x) => x.includes(`删除${叫}`));
+    expect(位).toBeGreaterThan(项们.indexOf("#客户"));
+    expect(项们[位]).toMatch(/^!/);
+    expect(项们[位 + 1] ?? "—", "客户组最后一项").toBe("—");
+    await page.evaluate(() => Object.assign(window, { __清点: { 跟进: 1, 计划和待办: 0, 签约: 0, 签约金额: [], 联系人: 1, 线索: 0, 进回收站: true, 保留天数: 12, 项目: 0 }, __删回: { ok: true, deleted: 1 } }));
+    await 菜单.getByRole("menuitem", { name: `删除${叫}` }).click();
+    const 框 = page.getByRole("dialog");
+    await expect.poll(() => 框.innerText()).toMatch(new RegExp(`删除${叫}「客户A」[\\s\\S]*12 天内在 设置 → 回收站 恢复`));
+    await 框.getByRole("button", { name: /^删\s?除$/ }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __删客户?: unknown }).__删客户)).toEqual([["a"]]);
+    expect(await page.evaluate(() => (window as unknown as { __换?: string }).__换), "回客户列表，后退不回到已删的页").toBe("/customers");
+    await expect.poll(() => page.locator("body").innerText()).toContain(`已删除${叫}「客户A」，12 天内可恢复`);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

@@ -41,10 +41,13 @@ import { SignJWT } from "jose";
 import { defaultClient as raw } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
+import { 回收站保留天数 } from "@/lib/enterprise/soft-delete-core";
+import { 读组织 } from "@/lib/enterprise/org";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 编辑项目, 删除项目 } from "@/app/(app)/projects/actions";
-import { assignSalesOwner, deleteCustomers } from "@/app/(app)/customers/actions";
+import { assignSalesOwner, deleteCustomers, 删除前清点 } from "@/app/(app)/customers/actions";
 import { 放进公海 } from "@/app/(app)/customers/pool-actions";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 可选项 } from "@/lib/enterprise/dict";
@@ -212,6 +215,35 @@ describe("deleteCustomers：总管理、负责人本人（V3.5.1 软删）", () 
       const 还在 = await raw.customer.findUnique({ where: { id: 客户.甲的 }, select: { id: true } });
       // 删 = 进回收站或真删；被拒时客户行一定还在
       if (!应) expect(还在).not.toBeNull();
+    });
+  }
+});
+
+describe("客户详情「删除客户」（T-1040）：先只给系统管理员，切换视图不摆", () => {
+  const 看 = async (r: 谁, 客: { salesOwnerId: string; 在公海: boolean }, 视图由?: { id: string; name: string }) => {
+    const u = await raw.user.findUniqueOrThrow({ where: { id: 人[r] }, select: { id: true, role: true } });
+    忘掉企业版范围();
+    return 详情能删客户({ ...u, 视图由 }, await 读组织(), 客);
+  };
+  const 表: [谁, boolean][] = [["老板", true], ["闲总", true], ["销售甲", false], ["销售乙", false], ["组长", false], ["市场", false], ["管理员", false], ["教练", false], ["没角色", false], ["多角色", false]];
+  for (const [r, 应] of 表) {
+    it(`${r} 看甲的客户 → ${应 ? "摆" : "不摆"}；公海里一样；自己名下的也一样`, async () => {
+      expect(await 看(r, { salesOwnerId: 人.销售甲, 在公海: false })).toBe(应);
+      expect(await 看(r, { salesOwnerId: 人.销售甲, 在公海: true })).toBe(应);
+      expect(await 看(r, { salesOwnerId: 人[r], 在公海: false })).toBe(应);
+      expect(await 看(r, { salesOwnerId: 人.销售甲, 在公海: false }, { id: 人.闲总, name: "编造" }), "切换视图").toBe(false);
+    });
+  }
+  for (const 种 of ["自己的", "别人的", "公海的"] as const) {
+    it(`系统管理员删${种} → 进回收站，天数和清点给的一致`, async () => {
+      if (种 === "自己的") await raw.customer.update({ where: { id: 客户.甲的 }, data: { salesOwnerId: 人.老板 } });
+      if (种 === "公海的") expect((await 试("销售甲", async () => 放进公海([客户.甲的], (await 可选项("recycle"))[0]))).成了).toBe(true);
+      const 数 = await 作为("老板", () => 删除前清点([客户.甲的]));
+      expect(数).toMatchObject({ 进回收站: true, 保留天数: 回收站保留天数 });
+      const x = await 试("老板", () => deleteCustomers([客户.甲的]));
+      expect(x.回).toMatchObject({ ok: true, deleted: 1 });
+      const 行 = await raw.$queryRawUnsafe<{ deletedAt: unknown }[]>(`SELECT "deletedAt" FROM "Customer" WHERE "id" = ?`, 客户.甲的);
+      expect(行[0].deletedAt).not.toBeNull();
     });
   }
 });
