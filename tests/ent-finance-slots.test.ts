@@ -9,8 +9,8 @@ import { createElement } from "react";
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; email: string; role: string } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect:${u}`); } }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
-vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, signOut: () => {}, auth: async () => (mocks.user ? { user: mocks.user } : null) }) }));
+// 登录的人直接换掉 requireUser / getCurrentUser。不桩 next/headers：以谁的身份 之外的读写按「无请求」不限定，用例自己查库才看得到
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

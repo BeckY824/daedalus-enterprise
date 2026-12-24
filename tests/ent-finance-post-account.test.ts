@@ -85,13 +85,13 @@ describe("岗位账号", () => {
     expect(能办("生产", { id: 岗.id, role: "SALES" }, await 读组织())).toBe(true);
   });
   it("第二道拦：就算有入口漏了公共拦截，数据范围层也一条不给，公海也不给；写不进；关着照旧看公海", async () => {
-    const 公 = await prisma.customer.create({ data: { name: "编的公海客户" } });
+    const 公 = await prisma.customer.create({ data: { name: "编的公海客户", phone: "13800000001", salesOwnerId: 管.id } });
     await prisma.project.create({ data: { name: "编的项目", customerId: 公.id, ownerId: 管.id, creatorId: 管.id } });
     const 数 = (id: string) => 以谁的身份(id, async () => [await prisma.customer.count(), await prisma.project.count(), (await prisma.customer.findUnique({ where: { id: 公.id } })) ? 1 : 0]);
     expect(await 数(岗.id)).toEqual([0, 0, 0]);
     expect(await 数(管.id)).toEqual([1, 1, 1]);
     expect((await 数(无角色.id))[0]).toBe(1);
-    await expect(以谁的身份(岗.id, () => prisma.customer.create({ data: { name: "写不进" } }))).rejects.toThrow("只能办发货待办");
+    await expect(以谁的身份(岗.id, () => prisma.customer.create({ data: { name: "写不进", phone: "13800000002", salesOwnerId: 管.id } }))).rejects.toThrow("只能办发货待办");
     await 开(false);
     expect((await 数(岗.id))[0]).toBe(1);
   });
@@ -99,7 +99,9 @@ describe("岗位账号", () => {
     expect(await 存指定人(管, await 读组织(), "生产", [])).toEqual({ ok: true }); 清();
     await 登录(岗);
     expect(await getCurrentUser()).toBeNull();
+    罐.票 = undefined;
     await prisma.entMember.update({ where: { userId: 岗.id }, data: { bizRole: "sales" } }); 清();
+    await 登录(岗);
     expect((await getCurrentUser())?.id).toBe(岗.id);
   });
   it("飞书里也不认；系统管理员不能以他的视图查看", async () => {
