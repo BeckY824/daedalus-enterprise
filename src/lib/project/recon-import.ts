@@ -20,6 +20,8 @@ import { 财务能写底价, 算固定 } from "./commission-db";
 import { 赢单日 } from "./order-fx-db";
 import { 规整合同 } from "./contracts";
 import { 多合同开着 } from "./contracts-switch";
+import { 项目钱要走改合同, 签订合同已完成, 要走改合同话 } from "./finance-board/change-guard";
+import { 财务板块开着 } from "./finance-board/switch";
 import { 已成交条件 } from "./invoice-list";
 import { 开票按金额开着 } from "./invoiced-state";
 import { 财务板块开着 } from "./finance-board/switch";
@@ -90,7 +92,7 @@ const 依据: Record<数据页, Record<string, readonly string[]>> = {
 };
 
 const 单选 = {
-  id: true, ownerId: true, currency: true, result: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true,
+  id: true, ownerId: true, phase: true, node: true, currency: true, result: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true,
   settleAmount: true, settleCurrency: true, settleStatus: true, invoiced: true, invoicedAmount: true, invoiceAmountOverride: true,
 } as const;
 
@@ -204,9 +206,13 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
     /** 写完之后这一格会是什么：要写的取新值，其余取现值 */
     const 后 = (头: string): 格值 => 取(头)?.新 ?? 现[头] ?? null;
     const 已确认 = p.settleStatus === 已确认字;
+    // 签订合同完成后合同金额走「发起变更」（T-1056）：有合同行的单，合同页改金额 / 币种、作废都会改合计
+    if (r.页 === "合同" && 财务板块开着() && 签订合同已完成(p)) for (const k of ["合同金额", "合同币种", "状态"]) 停(取(k), 要走改合同话);
     if (r.页 === "主表") {
       if (多合同 && 有合同行.has(p.id)) for (const k of ["合同金额", "合同币种"]) 停(取(k), 去合同明细话);
       if (取("合同币种") && 后("合同金额") === null) 停(取("合同币种"), "先填合同金额");
+      const 挡改 = 项目钱要走改合同(p, { contractAmount: 后("合同金额") === null ? null : Number(后("合同金额")), contractCurrency: (取("合同币种")?.新 as string | undefined) ?? p.contractCurrency }, !!(取("合同金额") || 取("合同币种")));
+      if (挡改) for (const k of ["合同金额", "合同币种"]) 停(取(k), 挡改);
       if (取("合同金额") || 取("合同币种") || 取("居间费")) {
         const 钱 = 项目成交钱改成({ ...(取("合同金额") ? { contractAmount: 取("合同金额")!.新 } : {}), ...(取("合同币种") ? { contractCurrency: 取("合同币种")!.新 } : {}), ...(取("居间费") ? { brokerFee: 取("居间费")!.新 } : {}) }, p);
         if (!钱.ok) for (const k of ["合同金额", "合同币种", "居间费"]) 停(取(k), 钱.error);

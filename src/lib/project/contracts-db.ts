@@ -20,6 +20,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 合同写 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 多合同开着 } from "./contracts-switch";
+import { 要走改合同, 要走改合同话 } from "./finance-board/change-guard";
 import { 刚有人改过话 } from "./contract-card";
 import { 别币种们, 合计合同, 取项目合同金额, 规整合同, 两位, type 合同行, type 合同金额 } from "./contracts";
 
@@ -150,10 +151,16 @@ async function 开头(): Promise<错 | { org: 组织 | null }> {
   return { org: await 权限组织() };
 }
 
-const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, contractAmount: true, contractCurrency: true, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } };
+const 项目选 = { phase: true, node: true, id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, contractAmount: true, contractCurrency: true, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } };
 
 async function 记日志(tx: { auditLog: typeof prisma.auditLog }, me: 合同操作人, action: string, projectId: string, name: string, 摘要: string, detail: unknown) {
   await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: projectId, summary: `${摘要}（${name}）`, detail: JSON.stringify(detail) } });
+}
+
+/** 签订合同完成后，这一笔写下去合同合计会变的不写（走「发起变更」）。总开关关着不拦 */
+async function 旁路拦(tx: { entProjectContract: typeof prisma.entProjectContract }, p: Parameters<typeof 要走改合同>[0] & Parameters<typeof 合计合同>[1] & { id: string }, 改成: (原: 合同行[]) => 合同行[]): Promise<错 | null> {
+  const 原: 合同行[] = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  return 要走改合同(p, 合计合同(原, p), 合计合同(改成(原), p)) ? 拒(要走改合同话) : null;
 }
 
 /** 建一份合同（主合同 / 补充协议） */
@@ -166,6 +173,8 @@ export async function 建合同(me: 合同操作人, projectId: string, x: unkno
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目选 });
     if (!p || p.deletedAt) return 拒(项目不在话);
     if (!能写合同(me, 头.org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能写合同话);
+    const 拦 = await 旁路拦(tx, p, (原) => [...原, { ...好, status: "生效", id: "", projectId: p.id }]);
+    if (拦) return 拦;
     const c = await tx.entProjectContract.create({ data: { projectId: p.id, ...好, createdById: me.id } });
     await 记日志(tx, me, "contract-create", p.id, p.name, `录了一份${好.kind}`, { 合同: c.id, ...好 });
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
@@ -187,6 +196,8 @@ export async function 改合同(me: 合同操作人, contractId: string, x: unkn
     if (!能写合同(me, 头.org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能写合同话);
     if (对不上(c, 期望)) return 拒(刚有人改过话);
     if (c.status !== "生效") return 拒("作废的合同不能改");
+    const 拦 = await 旁路拦(tx, p, (原) => 原.map((x) => (x.id === c.id ? { ...x, ...好 } : x)));
+    if (拦) return 拦;
     await tx.entProjectContract.update({ where: { id: c.id }, data: 好 });
     await 记日志(tx, me, "contract-update", p.id, p.name, "改了一份合同", { 合同: c.id, 改前: { contractNo: c.contractNo, kind: c.kind, amount: c.amount, currency: c.currency }, 改后: 好 });
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
@@ -206,6 +217,8 @@ export async function 作废合同(me: 合同操作人, contractId: string, 选�
     if (!能写合同(me, 头.org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能写合同话);
     if (对不上(c, 选项?.期望)) return 拒(刚有人改过话);
     if (c.status === "生效") {
+      const 拦 = await 旁路拦(tx, p, (原) => 原.map((x) => (x.id === c.id ? { ...x, status: "作废" } : x)));
+      if (拦) return 拦;
       await tx.entProjectContract.update({ where: { id: c.id }, data: { status: "作废", voidedAt: new Date(), voidedById: me.id } });
       await 记日志(tx, me, "contract-void", p.id, p.name, "作废了一份合同", { 合同: c.id, kind: c.kind, amount: c.amount, currency: c.currency, ...(选项?.原因 ? { 原因: 选项.原因 } : {}) });
     }

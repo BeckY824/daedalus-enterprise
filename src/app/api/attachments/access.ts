@@ -12,6 +12,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 能看改价全部 } from "@/lib/project/finance-board/price-read";
 import { 能管项目, 露客户, 看得到的客户 } from "@/lib/project/db";
+import { 能看合同 } from "@/lib/project/contracts-db";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 权限组织 } from "@/lib/enterprise/org";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -310,12 +311,18 @@ async function 别线能动沟通附件(我: { id: string; role: string }, follo
   return !!挂?.project && 能管项目(我, 挂.project, await 权限组织()) && (await 别线自己的项目(我, 挂.project));
 }
 
+/** 改合同的签好件（带 contractChangeId）上有合同金额：看得到项目还不够，要过 能看合同。true = 我看不了。不看财务板块开关：传过的件关了也在 */
+export async function 签好件看不了(projectId: string): Promise<boolean> {
+  const [我, org, p] = await Promise.all([getCurrentUser(), 权限组织(), prisma.project.findFirst({ where: { id: projectId }, select: { ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } })]);
+  return !我 || !p || !能看合同(我, org, { ...p, 已加入: p.members.map((m) => m.userId) });
+}
+
 /**
  * 一个附件按哪条父记录认权限：联系人优先（线索转过客户的两列都有），认不过再按线索认——
  * 联系人被删了、线索还在，线索页上照样能看能删
  */
 export async function 认附件父记录(
-  a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null; userId?: string | null; createdAt?: Date; priceLogId?: string | null },
+  a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null; userId?: string | null; createdAt?: Date; priceLogId?: string | null; contractChangeId?: string | null },
   要改: boolean | "删",
 ): Promise<认下> {
   // 改价的同意截图（T-1056）：只有项目负责人、财务、系统管理员。看按这一条定（财务名单里的人未必打得开项目）；传、删过了这道还照项目附件的老规矩
@@ -330,6 +337,8 @@ export async function 认附件父记录(
   const 候选: 归属[] = a.followUpId ? [{ followUpId: a.followUpId }] : a.projectId ? [{ projectId: a.projectId }] : a.opportunityId ? [{ opportunityId: a.opportunityId }]
     : [...(a.contactId ? [{ contactId: a.contactId }] : []), ...(a.leadId ? [{ leadId: a.leadId }] : [])];
   if (!候选.length) return { 错: "找不到这个附件", 状态: 404 };
+  // 先判：看不了合同的人连「只读不能删」那句也不给
+  if (a.contractChangeId && a.projectId && (await 签好件看不了(a.projectId))) return { 错: "找不到这个附件", 状态: 404 };
   let 先错: { 错: string; 状态: number } | null = null;
   for (const 挂在 of 候选) {
     const r: 认下 = await 认父记录(挂在, 要改, a.createdAt ? { userId: a.userId ?? null, createdAt: a.createdAt } : undefined);
@@ -359,7 +368,7 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
   // 看、改一起问：「看」那半只走一遍（同 认父记录({ projectId }, false / true)：改 = 看得到且 能管项目）
   const 底 = await 认项目看(projectId, 页面看得到的客户);
   if ("错" in 底 || (await 项目附件被遮(底.我, projectId))) return null;
-  const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId, 底.只本人传的), 权限组织()]);
+  const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId, 底.只本人传的, await 签好件看不了(projectId)), 权限组织()]);
   return { ...个数, 只读: !能管项目(底.我, 底.p, org) };
 }
 
