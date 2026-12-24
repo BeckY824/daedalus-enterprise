@@ -19,12 +19,17 @@ import { chromium, type Browser } from "playwright";
 const css = 读全局样式().replaceAll("\r\n", "\n"); // Windows 检出可能是 CRLF，下面按 \n 找
 /** 文件最后那段全局的减弱动态规则（从注释那行起，到 @media 的右括号为止） */
 function 减弱动态块() {
-  const i = css.indexOf("@media (prefers-reduced-motion: reduce) {\n  *, *::before, *::after {");
+  // 那一段开头还有别的规则，按「装着量高框修法的那个 @media」找；全局那条得在同一段里（下面核）
+  const i = css.lastIndexOf("@media (prefers-reduced-motion: reduce) {", css.search(修法));
   expect(i).toBeGreaterThan(-1);
   let 深 = 0;
   for (let k = css.indexOf("{", i); k < css.length; k++) {
     if (css[k] === "{") 深++;
-    else if (css[k] === "}" && --深 === 0) return css.slice(i, k + 1);
+    else if (css[k] === "}" && --深 === 0) {
+      const 块 = css.slice(i, k + 1);
+      expect(块).toMatch(/\n {2}\*, \*::before, \*::after \{[^}]*transition-duration: 0\.01ms !important;/);
+      return 块;
+    }
   }
   throw new Error("没找到 @media 的右括号");
 }
