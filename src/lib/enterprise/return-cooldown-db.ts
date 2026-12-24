@@ -35,6 +35,7 @@ import { 原负责人回避 } from "@/lib/project/pool-owner";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import { 冷却起点, 还在冷却 } from "./pool-cooldown";
 import {
+import { 项目在公海 } from "@/lib/project/pool-cond";
   导入入池理由,
   冷却设置键, 解析冷却设置, 冷却挡, 客户留痕转事件, 项目留痕转事件, 补认导入入池,
   type 冷却设置, type 冷却结果, type 收回事件,
@@ -272,7 +273,7 @@ export async function 冷却客户的公海项目带条件(db: 冷客库, 人: s
     return { ids, 条件: { OR: 或 } };
   }
   const 且: Prisma.ProjectWhereInput[] = [{
-    pooledAt: { not: null },
+    ...项目在公海,
     customer: { is: { pool: { is: null }, salesOwnerId: { not: 人 }, ownerLogs: { some: { fromOwnerId: 人, kind: 超时也记 ? { in: ["pool-release", "overdue-assign"] } : "pool-release", at: { gte: 起点 }, OR: [{ reason: null }, { reason: { not: 导入入池理由 } }] } } } },
   }];
   for (const 段 of 分片(误圈客户.slice(0, 400))) 且.push({ customerId: { notIn: 段 } });
