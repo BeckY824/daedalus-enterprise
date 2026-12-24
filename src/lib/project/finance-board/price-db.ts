@@ -13,6 +13,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { notify } from "@/lib/enterprise/notify";
 import { 存附件, 附件文件 } from "@/lib/attachments";
+import { 是图片, 规整文件名, 超限说明, 每条最多 } from "@/lib/attachment-rules";
 import fs from "node:fs";
 import { 财务名单们 } from "../finance-required-db";
 import { 财务板块开着 } from "./switch";
@@ -125,13 +126,22 @@ export async function 存建议价(me: 操作人, projectId: string, x: { price?
 }
 
 export type 同意图 = { name: string; mime: string; 字节: Uint8Array };
-const 图上限 = 10 * 1024 * 1024;
+const 满了话 = `一个项目最多挂 ${每条最多} 个附件，先删掉几个不要的`;
+/** 单张不超过 20 MB、只收图片：回拒绝话，null = 收 */
+function 图不收(f: 同意图): string | null {
+  const 名 = 规整文件名(f.name);
+  if (!是图片(f.mime) || !f.字节.byteLength) return `「${名}」不是图片，这里只收图片`;
+  return 超限说明(名, f.字节.byteLength);
+}
+
+const 挂图 = async (tx: Prisma.TransactionClient, me: 操作人, projectId: string, priceLogId: string, 图: 同意图) =>
+  (await 存附件(tx as unknown as PrismaClient, { 挂在: { projectId, priceLogId } as unknown as { projectId: string }, name: 规整文件名(图.name), mime: 图.mime, 字节: 图.字节, userId: me.id })).id;
 
 /** 低于建议价：写原因、附定价人同意的截图，记一行、通知财务（通知里不写价）。之后再保存金额就放行 */
 export async function 附同意(
   me: 操作人, projectId: string,
   x: { moment?: unknown; amount?: unknown; currency?: unknown; reason?: unknown; 图: 同意图[] }, 现在: Date = new Date(),
-): Promise<结果> {
+): Promise<结果 & { 记录号?: string }> {
   const 头 = await 开头(me, projectId);
   if ("ok" in 头) return 头;
   const { p, org } = 头;
@@ -143,8 +153,9 @@ export async function 附同意(
   const currency = x.currency;
   const reason = typeof x.reason === "string" ? x.reason.trim().slice(0, 500) : "";
   if (!reason) return 拒("写一下为什么低于建议成交价");
-  if (!x.图.length || x.图.length > 9) return 拒("附定价人同意的截图（1 到 9 张）");
-  if (x.图.some((f) => !f.mime.startsWith("image/") || !f.字节.byteLength || f.字节.byteLength > 图上限)) return 拒("只收图片，每张不超过 10 MB");
+  if (!x.图.length) return 拒("附上定价人同意的截图");
+  const 不收 = x.图.map(图不收).find(Boolean);
+  if (不收) return 拒(不收);
   const 存了: string[] = [];
   let 记录号 = "";
   try {
@@ -154,12 +165,10 @@ export async function 附同意(
       if (f.suggestedCurrency !== currency) return 拒(币种不同话);
       if (Math.round(amount * 100) >= Math.round(f.suggestedPrice * 100)) return 拒("没有低于建议成交价，不用附");
       if ((await 读低价办法(tx)) === "一律不能低于") return 拒(不能低于话);
+      if ((await tx.attachment.count({ where: { projectId: p.id } })) + x.图.length > 每条最多) return 拒(满了话);
       const log = await tx.entPriceLog.create({ data: { projectId: p.id, kind: "低价", moment, price: f.suggestedPrice, currency, quotedBy: f.quotedBy, dealAmount: amount, reason, byUserId: me.id, createdAt: 现在 } });
       记录号 = log.id;
-      for (const 图 of x.图) {
-        const a = await 存附件(tx as unknown as PrismaClient, { 挂在: { projectId: p.id, priceLogId: log.id } as unknown as { projectId: string }, name: 图.name, mime: 图.mime, 字节: 图.字节, userId: me.id });
-        存了.push(a.id);
-      }
+      for (const 图 of x.图) 存了.push(await 挂图(tx, me, p.id, log.id, 图));
       await 记日志(tx, me, p, "price-low", "低于建议成交价，附了同意截图");
       return { ok: true as const };
     })));
@@ -169,7 +178,23 @@ export async function 附同意(
     throw e;
   }
   await 通知财务(org, p, moment, 记录号);
-  return { ok: true };
+  return { ok: true, 记录号 };
+}
+
+/** 一次传好几张：首张走 附同意 建记录，后面的逐张补进同一条。只能补自己建的那条 */
+export async function 补同意图(me: 操作人, projectId: string, 记录号: string, 图: 同意图): Promise<结果 & { 记录号?: string }> {
+  const 头 = await 开头(me, projectId);
+  if ("ok" in 头) return 头;
+  const { p } = 头;
+  const 不收 = 图不收(图);
+  if (不收) return 拒(不收);
+  return 头.写(() => 凭证写(() => prisma.$transaction(async (tx) => {
+    const log = await tx.entPriceLog.findFirst({ where: { id: 记录号, projectId: p.id, kind: "低价", byUserId: me.id }, select: { id: true } });
+    if (!log) return 拒("这条同意记录找不到了，刷新看看");
+    if ((await tx.attachment.count({ where: { projectId: p.id } })) >= 每条最多) return 拒(满了话);
+    await 挂图(tx, me, p.id, log.id, 图);
+    return { ok: true as const, 记录号: log.id };
+  })));
 }
 
 async function 通知财务(org: 组织 | null, p: { id: string; name: string }, moment: 比价步, 记录号: string) {
