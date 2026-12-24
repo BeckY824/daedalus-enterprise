@@ -104,6 +104,7 @@ describe("默认次序和行上原定", () => {
     await 建项目(多.id, 甲, { 偏: -2, 话: "回个价" });
     await 建项目(今.id, 甲, { 偏: 0, 话: "约拜访" });
     await 建项目(别.id, 甲, { 偏: -3 });
+    忘掉企业版范围();
     const 行 = new Map((await 打开(甲, { scope: "due" })).map((r) => [r.id, r.到期]));
     expect(行.get(多.id)).toEqual({ 下一步: "寄样", 过期: 4, 另有: 2, 本人: true });
     expect(行.get(今.id)).toEqual({ 下一步: "约拜访", 过期: 0, 另有: 0, 本人: true });
@@ -143,9 +144,8 @@ describe("接力框顶那一行", () => {
   });
   it("渠道运营、市场管理：分给销售后的沟通不给内容", async () => {
     for (const 谁 of [渠运, 市管]) {
-      const c = await 建客户(甲, 乙.id);
+      const c = await 建客户(甲, 谁.id); // 自己建、已分给销售，没进项目组
       const p = await 建项目(c.id, 甲);
-      await prisma.projectMember.create({ data: { projectId: p.id, userId: 谁.id, inviteStatus: "JOINED" } });
       await 记(c.id, 甲, -2, "销售记的底价", p.id);
       await 计划(c.id, 谁, -1);
       忘掉企业版范围();

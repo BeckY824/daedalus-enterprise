@@ -195,7 +195,7 @@ for (const w of [375, 390, 1024, 1280]) {
       const [旧, 新] = [await 量行(前.page), await 量行(page)];
       expect(新.页溢出).toBeLessThanOrEqual(0);
       expect(新.行高).toEqual(旧.行高);
-      expect(新.表宽).toBeLessThanOrEqual(旧.表宽);
+      expect(新.表宽).toBeLessThanOrEqual(旧.表宽 + 1); // 并列后浏览器分列取整差 1px
       expect(新.过期露全).toEqual([true, true, true]);
       const 字 = (await page.locator(w < 768 ? "[data-testid=dl-cards]" : ".ant-table-content table, .ant-table-body table").first().innerText()).replace(/\s+/g, " ");
       expect(字).toMatch(/原定：回访 ?· 过期 3 天 ?· 另有 2 条/);
