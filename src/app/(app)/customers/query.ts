@@ -292,8 +292,7 @@ export async function 客户筛选条件(
   const 国家 = 企 ? 多选条件("addrCountry", sp.country) : null;
   // 客户状态只有企业版认；开关关着地址栏带了也当没带
   const 状态 = 企 ? 多选条件("custStatus", sp.custStatus) : null;
-  const 全星 = sp.star === "1" && sp.pool !== "1"; // 只看星标：本人点亮的全出，不按范围收、公海里的也算（可见范围限定层照管）
-  const 范围 = await 客户范围条件(全星 ? undefined : sp.scope, userId);
+  const 全星 = sp.star === "1" && sp.pool !== "1", 范围 = await 客户范围条件(全星 ? undefined : sp.scope, userId); // 只看星标：不按范围收、公海里的也算
   // 企业版国家走 addrCountry，外贸档案那一层只剩来源
   const 档案 = 档案条件(企 ? undefined : sp.country, sp.source);
   // 客户来源只有企业版认（开关关着地址栏带了也当没带）；「未填」「触点:…」和渠道 id 三种，口径同快路径（关键词分页）
