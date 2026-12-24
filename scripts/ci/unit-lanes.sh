@@ -30,14 +30,14 @@ done
 # 依赖只做硬链接，不占时间和磁盘
 cp -al "$here/node_modules" "$two/node_modules" || exit 1
 
-echo "两路并行：界面 ${#ui[@]} 个文件（本目录），其他 ${#rest[@]} 个文件（$two）"
+echo "两路并行：界面 ${#ui[@]} 个文件（本目录），其他 ${#rest[@]} 个文件（${two}）"
 ( cd "$two" && run_lane "vitest-timing-$n-b" "${rest[@]}" ) > "$two.log" 2>&1 &
 other=$!
 run_lane "vitest-timing-$n" "${ui[@]}"; rc_ui=$?
 wait "$other"; rc_rest=$?
-echo "===== 其他用例那一路（退出码 $rc_rest） ====="
+echo "===== 其他用例那一路（退出码 ${rc_rest}） ====="
 cat "$two.log"
 mkdir -p "$here/test-results"
 cp "$two/test-results/vitest-timing-$n-b.json" "$here/test-results/" || echo "（那一路没有耗时报告）"
-echo "界面那一路退出码 $rc_ui，其他那一路退出码 $rc_rest"
+echo "界面那一路退出码 ${rc_ui}，其他那一路退出码 $rc_rest"
 [ "$rc_ui" -eq 0 ] && [ "$rc_rest" -eq 0 ]
