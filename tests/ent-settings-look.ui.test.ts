@@ -91,7 +91,7 @@ it("U370：顶部返回回到进设置前那一页，没有来处回首页", asy
 
 it("U364：凭据自检在段头右侧，不在卡里", async () => {
   const asr = await 开页(browser, 件包, { 件: "asr" }, 1366, "", async (p) => {
-    await p.addInitScript(() => { (window as unknown as { __act: unknown }).__act = (n: string) => n === "读转写设置" ? { 密钥: "没配", ffmpeg: { ok: true }, 开: false, 能改: true, 交法: "自动", 失败: 0, 排队: 0 } : { ok: false, error: "x" }; });
+    await p.addInitScript(() => { (window as unknown as { __act: unknown }).__act = (n: string) => n === "读转写设置" ? { 密钥: "没配", ffmpeg: { ok: true }, 开: false, 能改: true, 配了地址: true, 交法: "自动", 上次测试: null, 存储: { 用了: 0, 剩: 1000000000, 满了: false }, 转写失败: 0 } : { ok: false, error: "x" }; });
   });
   try {
     await asr.page.locator('[data-seg-head="ai"]').getByText("录音没就绪").waitFor();
