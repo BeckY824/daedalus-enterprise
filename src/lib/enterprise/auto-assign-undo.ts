@@ -27,6 +27,7 @@ import { 分配方式叫法 } from "@/lib/enterprise/dict";
 import { 是将回收提醒 } from "@/lib/project/timeout";
 import { 退已分 } from "./restore-count";
 import { 撤转让前查移交 } from "./transfer-recheck";
+import { 分段写 } from "@/lib/sql-chunk";
 import type { 搬走的 } from "@/lib/project/carry-tasks";
 
 /** 自动分配成了之后回给界面的「还原单」：撤销时原样交回来 */
@@ -146,7 +147,10 @@ export async function 撤回自动分配(
     await 还带过来的活(tx, 客.带过来, 这位, 现, 客.原);
     await 还待分配状态(tx, 带过来, 客.customerId, 现);
     if (补.length) await tx.project.updateMany({ where: { id: { in: 补 }, customerId: 客.customerId, ownerId: 现, assignMode: 方式 }, data: { assignMode: null } });
-    await 还项目(tx, (客.带过来.项目 ?? []).filter((id) => id !== projectId), 客.customerId, 现, 客.原, 操作人);
+    const 其余 = (客.带过来.项目 ?? []).filter((id) => id !== projectId);
+    await 还项目(tx, 其余, 客.customerId, 现, 客.原, 操作人);
+    // 同批勾选的那几条另记了不占名额的分配记录（T-0837），这次写的一起删
+    await 分段写(其余, async (段) => tx.entLeadAssign.deleteMany({ where: { projectId: { in: 段 }, toUserId: 现, byUserId: 操作人, counted: false, createdAt: { gte: 痕.at } } }));
   }
   // 项目层搬走的待办、计划（不在公海的转让一律搬）：原样还给原负责人、标还成搬之前的；对不上（被改过、做完、换人）整批抛
   const 搬 = 单.项目带过来;

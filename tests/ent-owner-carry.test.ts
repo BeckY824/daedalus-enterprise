@@ -457,7 +457,9 @@ describe("决定二：批量自动分配按客户算一份", () => {
     // 额度：每个客户一条
     expect(await 本月已分(甲.id)).toBe(1);
     expect(await 本月已分(乙.id)).toBe(1);
-    expect((await 记录们()).map((x) => x.projectId).sort()).toEqual([L1, L4].sort());
+    // T-0837：同一客户也勾选了的 L2、L3 各有一条分配记录，但不计数
+    expect((await 记录们()).filter((x) => x.counted).map((x) => x.projectId).sort()).toEqual([L1, L4].sort());
+    expect((await 记录们()).filter((x) => !x.counted).map((x) => x.projectId).sort()).toEqual([L2, L3].sort());
     // 决定一照样成立
     await 活还在(t, pl, 市场.id);
   });
@@ -505,7 +507,7 @@ describe("决定二：批量自动分配按客户算一份", () => {
     if (!r.ok) return;
     expect(r.结果[1]).toMatchObject({ ok: true, toUserId: 甲.id, 接手人: 甲.name, 随客户: true });
     expect(JSON.stringify(r.结果)).not.toContain("留在原处");
-    expect(await 记录们()).toHaveLength(1);
+    expect((await 记录们()).filter((x) => x.counted)).toHaveLength(1);
   });
 
   it("重读落空：后面那条已经结束了，还是报原来的错，不算随客户", async () => {
@@ -532,13 +534,13 @@ describe("决定二：批量自动分配按客户算一份", () => {
     expect(await 记录们()).toHaveLength(2);
   });
 
-  it("判无效补名额：随客户那条没有分配记录、没占过额度，判无效不补", async () => {
+  it("判无效补名额：随客户那条的分配记录不计数、没占过额度，判无效不补", async () => {
     await 只留参与(甲);
     await prisma.entLeadQuota.create({ data: { userId: 甲.id, quota: 5, setById: 总管.id } });
     const C = await 客户(市场.id);
     const [L1, L2] = [await 项目(C, 市场.id, { node: "线索验证" }), await 项目(C, 市场.id, { node: "线索验证" })];
     await 以(市场, () => 批量自动分配([L1, L2], { 项目: true }));
-    expect(await prisma.entLeadAssign.count({ where: { projectId: L2 } })).toBe(0);
+    expect(await prisma.entLeadAssign.findMany({ where: { projectId: L2 }, select: { counted: true } })).toEqual([{ counted: false }]);
     const 甲身份 = { id: 甲.id, role: 甲.role };
     expect((await 销售初判(甲身份, L2, "无效", { invalidReason: "联系方式无效", verifyNote: "打了三次" })).ok).toBe(true);
     expect((await 市场复核({ id: 市场.id, role: 市场.role }, L2, false)).ok).toBe(true);
@@ -1061,7 +1063,7 @@ describe("新建时指定给销售走同一条 X-18（客户页、新客户向�
 describe("「我分出去的」显示随客户走的项目（标「随客户」，不占额度，不写分配行）", () => {
   const 行of = async (u: 人, p: string) => (await 以(u, () => 我分出去的(u.id))).find((x) => x.projectId === p);
 
-  it("批量自动分配：本批随客户走的那条也在，标随客户；不写分配行、不占额度", async () => {
+  it("批量自动分配：同一客户也勾选了的那条也在，算分配、不标随客户（T-0837）；分配行不计数、不占额度", async () => {
     await 只留参与(甲);
     const c = await 客户(市场.id);
     const [p, p2] = [await 项目(c, 市场.id), await 项目(c, 市场.id)];
@@ -1069,8 +1071,9 @@ describe("「我分出去的」显示随客户走的项目（标「随客户」�
     const 们 = await 以(市场, () => 我分出去的(市场.id));
     expect(们.map((x) => x.projectId).sort()).toEqual([p, p2].sort());
     expect(们.find((x) => x.projectId === p)?.随客户).toBeUndefined();
-    expect(们.find((x) => x.projectId === p2)).toMatchObject({ 随客户: true, 接手人: 甲.name, 当前负责人: 甲.name });
-    expect(await prisma.entLeadAssign.count({ where: { projectId: p2 } })).toBe(0);
+    expect(们.find((x) => x.projectId === p2)).toMatchObject({ kind: "营销", 接手人: 甲.name, 当前负责人: 甲.name });
+    expect(们.find((x) => x.projectId === p2)?.随客户).toBeUndefined();
+    expect(await prisma.entLeadAssign.findMany({ where: { projectId: p2 }, select: { counted: true } })).toEqual([{ counted: false }]);
     expect(await 本月已分(甲.id)).toBe(1);
   });
 
