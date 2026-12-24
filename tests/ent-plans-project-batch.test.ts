@@ -63,33 +63,33 @@ const 各组 = (行: { 时间: string }[]) => { const g = 分组(行); return �
 describe("项目下一步分批下发", () => {
   it("抽屉（只看我的）：清单和改前逐项一样，详情只给我名下各组前 100 行", async () => {
     const p = await 取计划页属性(mocks.user as never, { scope: "mine" });
-    const 全 = 合项目(p.项目下一步, p.项目轻);
+    const 全 = 合项目(p.项目下一步!, p.项目轻);
     const 旧 = 改前顺序();
     expect(轻样(全)).toEqual(旧);
     expect(各组(全)).toEqual(各组(旧));
     const 我旧 = 旧.filter((r) => r.ownerId === mocks.user.id);
     expect(各组(全.filter((r) => r.ownerId === mocks.user.id))).toEqual(各组(我旧));
     const g = 分组(我旧);
-    expect(new Set(p.项目下一步.map((r) => r.key))).toEqual(new Set(组名.flatMap((n) => g[n].slice(0, 100).map((r) => r.key))));
+    expect(new Set(p.项目下一步!.map((r) => r.key))).toEqual(new Set(组名.flatMap((n) => g[n].slice(0, 100).map((r) => r.key))));
   });
 
   it("再看取回来的行和整份下发的一字不差", async () => {
     const 整 = await 取计划页属性(mocks.user as never, { scope: "mine" }, { "我的:逾期": 999, "我的:今天": 999, "我的:本周": 999, "我的:以后": 999, "全部成员:逾期": 999, "全部成员:今天": 999, "全部成员:本周": 999, "全部成员:以后": 999 });
     expect(整.项目轻).toBeUndefined();
-    expect(轻样(整.项目下一步)).toEqual(改前顺序());
+    expect(轻样(整.项目下一步!)).toEqual(改前顺序());
     const p = await 取计划页属性(mocks.user as never, { scope: "mine" });
-    const 缺 = 合项目(p.项目下一步, p.项目轻).filter((r) => "待取" in r).map((r) => r.key);
+    const 缺 = 合项目(p.项目下一步!, p.项目轻).filter((r) => "待取" in r).map((r) => r.key);
     expect(缺.length).toBeGreaterThan(0);
     const 补 = (await 补计划详情(缺)).项目下一步!;
-    const 有 = new Map([...p.项目下一步, ...补].map((r) => [r.key, r]));
-    expect(整.项目下一步.map((r) => 有.get(r.key))).toEqual(整.项目下一步);
+    const 有 = new Map([...p.项目下一步!, ...补].map((r) => [r.key, r]));
+    expect(整.项目下一步!.map((r) => 有.get(r.key))).toEqual(整.项目下一步!);
   });
 
   it("抽屉开回：原来展开到第几条就带到第几条；整页两种看法各带头一批", async () => {
     const 开回 = await 取计划页属性(mocks.user as never, { scope: "mine" }, { "我的:今天": 200 });
-    expect(分组(开回.项目下一步)["今天"]).toHaveLength(120);
+    expect(分组(开回.项目下一步!)["今天"]).toHaveLength(120);
     const 整页 = await 取计划页属性(mocks.user as never, {});
     const g = 分组(改前顺序());
-    for (const r of g["逾期"].slice(0, 100)) expect(整页.项目下一步.some((x) => x.key === r.key)).toBe(true);
+    for (const r of g["逾期"].slice(0, 100)) expect(整页.项目下一步!.some((x) => x.key === r.key)).toBe(true);
   });
 });

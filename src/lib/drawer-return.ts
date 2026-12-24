@@ -45,16 +45,27 @@ export function 记抽屉去(e: { target: EventTarget | null; button: number; me
   }
 }
 
-/** 外壳每换一页报一声：走到记录页和原列表以外的地方，这一趟就作废 */
+/** 外壳每换一页报一声：走到记录页和原列表以外的地方，这一趟就作废；转到了别的记录页，之后记完不再送回（返回列表照旧开回） */
 export function 抽屉走到(pathname: string) {
   const 回 = 读抽屉回程();
-  if (回 && !是记录页(pathname) && 路径(回.从) !== pathname) 忘抽屉回程();
+  if (!回) return;
+  if (!是记录页(pathname)) {
+    if (路径(回.从) !== pathname) 忘抽屉回程();
+  } else if (回.去 && 回.去 !== pathname) {
+    try {
+      window.sessionStorage.setItem(键(), JSON.stringify({ ...回, 去: "" }));
+    } catch {
+      忘抽屉回程();
+    }
+  }
 }
 
-/** 原列表挂上时问：这一下是不是该把抽屉开回来 */
+/** 原列表挂上时问：这一下是不是该把抽屉开回来。回到了原列表，开不开这一趟都用掉（地址栏直接进来的，之后刷新也不许开） */
 export function 要开回抽屉(pathname: string): 抽屉回程 | null {
   const 回 = 读抽屉回程();
-  return 回 && 路径(回.从) === pathname && 进来可还原(pathname) ? 回 : null;
+  if (!回 || 路径(回.从) !== pathname) return null;
+  忘抽屉回程();
+  return 进来可还原(pathname) ? 回 : null;
 }
 
 /** 记完一笔沟通：这一页是抽屉点进来的那一位，就回原列表 */

@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { 要开回抽屉, 忘抽屉回程, type 抽屉回程 } from "@/lib/drawer-return";
+import { 要开回抽屉, type 抽屉回程 } from "@/lib/drawer-return";
 
 export const PlansDrawer = dynamic(() => import("./PlansDrawer"), { ssr: false });
 
@@ -13,7 +13,7 @@ export function usePlansDrawer() {
   useEffect(() => {
     const t = setTimeout(() => {
       const 回 = 要开回抽屉(window.location.pathname);
-      if (回) { 忘抽屉回程(); set抽屉回(回); set计划挂过(true); set计划开着(true); }
+      if (回) { set抽屉回(回); set计划挂过(true); set计划开着(true); }
     }, 0);
     return () => clearTimeout(t);
   }, []);
