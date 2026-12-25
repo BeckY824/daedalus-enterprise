@@ -164,11 +164,11 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
                 {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? `${范围(h, true)}${h.reason ? `（${h.reason}）` : ""}` : h.reason ? `转让原因：${h.reason}` : ""}
               </span>
               {接了.has(h.id) ? <span className="cu-ho-done cu-ho-acts" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : 视图中 ? null : <span className="sc-bar-act cu-ho-acts">
-                <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>
                 {/* 拒收仍保留确认（原型 cu.handover nextMeta）：一行后果说得完，原地确认 */}
                 <InlineConfirm 问={是申请(h) ? "拒绝后不生效" : "拒收后不转"} 是={是申请(h) ? "拒绝" : "拒收"} 做={() => 办(h, "拒收")}>
                   <Button size="small" type="text" disabled={忙 === h.id}>{是申请(h) ? "拒绝" : "拒收"}</Button>
                 </InlineConfirm>
+                <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>
               </span>}
               {留着的.includes(h) && <SchemeAct ariaLabel="收起" onClick={() => set接了((m) => { const n = new Map(m); n.delete(h.id); return n; })}>✕</SchemeAct>}
               {名单展开(h)}

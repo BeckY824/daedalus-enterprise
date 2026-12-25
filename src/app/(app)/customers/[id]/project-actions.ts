@@ -63,7 +63,7 @@ import { 项目分给你通知, 同事待分配随客户通知, type 留下的�
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 客户在市场手里, 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
-import { 分配带走的同事项目, 数进手的持有项目 } from "@/lib/carry-over-db";
+import { 分配带走的同事项目, 数进手的持有项目 } from "@/lib/carry-over-db"; import { 按客户打过码, 名字打码器 } from "@/lib/enterprise/name-mask";
 import type { 转走项目预览 } from "@/lib/carry-over";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 认业务线, 业务线不认得, 业务线必填, 是项目线, 项目业务线, type 项目线 } from "@/lib/enterprise/assign-line";
@@ -162,10 +162,11 @@ export async function 建项目带走的项目(customerId: string, 项目: { 分
     const 自动 = 分配.i === 1 && (项目.业务线 !== "暂不分配" || 按区域分配of(org, me.id));
     const 指定给别人 = 分配.i === 0 && !!接手人 && 接手人 !== me.id;
     if (!自动 && !指定给别人) return 不弹;
+    const 打 = await 名字打码器(); // T-1099：在 看全部 外认人
     return await 看全部(async () => {
       const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } });
       if (!客户 || !(自动 ? 客户在市场手里(org, 客户) : 算市场转客户(org, 客户, 接手人))) return 不弹;
-      return 分配带走的同事项目([客户], 自动 ? "" : 接手人, []);
+      return 分配带走的同事项目([客户], 自动 ? "" : 接手人, [], 打);
     });
   } catch {
     return 不弹;
@@ -538,7 +539,7 @@ export async function 一键建培育项目(customerId: string): Promise<一键�
     // 向导的提示还会带「暂不分配」之类说明，这里只要限时那句
     const 限时 = r.ok ? (r.提示 ?? "").split("；").filter(只是限时句).join("；") : "";
     const 后售 = !!p && 判后售(p, (await 后售客户们([customerId])).get(customerId));
-    return { ok: true, projectId: 用.id, 项目们: 们.map((x) => ({ id: x.id, name: x.name })), 进程: 显示节点名(p?.node ?? 第一个节点.node, 后售), ...(限时 ? { 提示: 限时 } : {}), ...(r.ok ? {} : { 已有: true as const }) };
+    return { ok: true, projectId: 用.id, 项目们: await 按客户打过码(们.map((x) => ({ id: x.id, name: x.name })), customerId), 进程: 显示节点名(p?.node ?? 第一个节点.node, 后售), ...(限时 ? { 提示: 限时 } : {}), ...(r.ok ? {} : { 已有: true as const }) };
   } catch (e) {
     return 不在了(e);
   }

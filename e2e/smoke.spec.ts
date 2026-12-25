@@ -301,7 +301,7 @@ test("9. 筛选后导出：行数对得上、中文原样、公式不会被带�
   // 用姓名筛出唯一一条，导出的行数应当跟着筛选走。
   // 工具栏 2026-09-17 起没有「搜索」按钮了（下拉改了就生效，关键词回车生效）
   // 服务端流式出页时，React 揭晓 Suspense 之前会有一份藏着（hidden）的同样内容在 DOM 里，只认看得见的那份
-  const 搜索框 = page.getByPlaceholder("姓名 / 电话 / 公司 / 行业").filter({ visible: true });
+  const 搜索框 = page.getByPlaceholder("姓名 / 电话 / 公司").filter({ visible: true });
   await 搜索框.fill(客户名);
   await 搜索框.press("Enter");
   /**

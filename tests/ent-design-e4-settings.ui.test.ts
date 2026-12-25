@@ -50,7 +50,7 @@ for (const w of [1024, 1280, 1366, 390]) {
     const { page, errors } = await 开("回收站", w);
     try {
       expect(await 伸出(page)).toEqual({ 正文: 0, 表: 0 });
-      expect(await 点得中(page, "tr.ant-table-row .ant-btn")).toEqual(Array(8).fill(true));
+      expect(await 点得中(page, "tr.ant-table-row .ant-btn")).toEqual(Array(8).fill(true)); // 每行「恢复」+「⋯」（彻底删除在菜单里）
       // 名称格是省略号，不是整串撑开
       const 名 = page.locator("tr.ant-table-row").first().locator(".ant-typography-ellipsis").first();
       expect(await 名.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);

@@ -7,7 +7,7 @@
 /* 入口：标签行末尾一个小方框，和状态胶囊同高 */
 .hist-entry { display: inline-flex; align-items: center; gap: var(--s1); flex: none; max-width: 100%; min-width: 0; height: 26px; padding: 0 10px;
   border: 1px solid var(--field-line); border-radius: var(--r-ctl); background: var(--panel); color: var(--ink-soft);
-  font-size: var(--fs-note); line-height: 1; white-space: nowrap; cursor: pointer;
+  font-size: var(--fs-note); line-height: var(--lh-none); white-space: nowrap; cursor: pointer;
   transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .hist-entry:hover { border-color: transparent; background: var(--brand-bg); color: var(--brand); }
 .hist-entry-i { flex: none; font-size: var(--ic); }
@@ -17,8 +17,8 @@
 
 /* 弹窗头：标题 + 客户名（一行省略） */
 .hist-title { display: flex; align-items: baseline; gap: var(--s3); min-width: 0; padding-right: var(--s5); }
-.hist-title-t { flex: none; font-size: var(--fs-section); font-weight: 600; }
-.hist-title-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); font-weight: 400; }
+.hist-title-t { flex: none; font-size: var(--fs-section); font-weight: var(--fw-strong); }
+.hist-title-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); font-weight: var(--fw-regular); }
 .hist-modal .ant-modal-title, .hist-sheet .ant-drawer-header-title, .hist-sheet .ant-drawer-title { min-width: 0; overflow: hidden; }
 .hist-modal .ant-modal-body { max-height: 72vh; overflow: auto; overscroll-behavior: contain; }
 /* rootClassName 挂在 .ant-drawer 上（antd 6 的 className 落在里层 section） */
@@ -28,7 +28,7 @@
 
 .hist-body { min-width: 0; }
 /* 客户 / 项目两块切换 */
-.hist-seg-c { margin-left: var(--s1); color: var(--text-muted); font-weight: 400; }
+.hist-seg-c { margin-left: var(--s1); color: var(--text-muted); font-weight: var(--fw-regular); }
 .hist-panel { margin-top: var(--s3); min-width: 0; }
 
 /* 建档一格 */
@@ -51,7 +51,7 @@
 .hist-ev { display: grid; grid-template-columns: 44px max-content minmax(0, 1fr); gap: 0 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line-soft); font-size: var(--fs-note); }
 .hist-day + .hist-ev, .hist-day + .hist-fold-w .hist-ev:first-child { border-top: 0; }
 .hist-ev-tm { color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.hist-ev-k { align-self: start; height: 22px; padding: 0 var(--s2); border-radius: var(--r-tag); background: var(--tag-bg); color: var(--tag-fg); font-size: var(--fs-min); line-height: 22px; white-space: nowrap; }
+.hist-ev-k { align-self: start; height: 22px; padding: 0 var(--s2); border-radius: var(--r-tag); background: var(--tag-bg); color: var(--tag-fg); font-size: var(--fs-min); line-height: var(--lh-loose); white-space: nowrap; }
 .hist-ev-k.is-own { background: var(--brand-bg); color: var(--brand); }
 .hist-ev-k.is-st { background: var(--warning-bg); color: var(--warning-text); }
 .hist-ev-k.is-node { background: var(--success-bg); color: var(--success-text); }
@@ -78,7 +78,7 @@
 .hist-sec { margin-top: var(--s3); border: 1px solid var(--line); border-radius: var(--r-card); }
 .hist-sec:first-child { margin-top: 0; }
 .hist-sec-h { display: flex; align-items: center; gap: var(--s2); width: 100%; min-width: 0; min-height: 40px; padding: var(--s2) 14px; border: 0; border-radius: var(--r-card); background: none; color: var(--ink); font-size: var(--fs-body); text-align: start; cursor: pointer; }
-.hist-sec-n { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.hist-sec-n { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-strong); }
 .hist-sec-sub { flex: none; max-width: 45%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); }
 .hist-sec-c { flex: none; margin-left: auto; color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; }
 .hist-sec-b { padding: 0 14px var(--s3); min-width: 0; }
@@ -100,4 +100,4 @@
 
 /* 「为什么？」（T-0205）：电脑端弹窗顶上一个小按钮，回答多行换行、不横滚 */
 .hist-why { margin-bottom: var(--s3); min-width: 0; }
-.hist-why-t { margin: var(--s2) 0 0; padding: 10px var(--s3); border-radius: var(--r-ctl); background: var(--workbench); color: var(--ink); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.hist-why-t { margin: var(--s2) 0 0; padding: 10px var(--s3); border-radius: var(--r-ctl); background: var(--workbench); color: var(--ink); font-size: var(--fs-note); line-height: var(--lh); overflow-wrap: anywhere; white-space: pre-wrap; }

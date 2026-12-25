@@ -6,14 +6,15 @@ import { 去注释, 源 } from "./css-read";
 /**
  * 选中的卡只用边框（用户 12-25）：卡片 / 选项块类的选中态一律 --ring-select，不铺底、不另起颜色、不画底条。
  * 认法：选择器最后一段的类名带 card / opt，且带选中记号（.on / .is-on / -on / aria-*="true"）。
- * 左栏、分段滑块、列表筛选胶囊、表格行、菜单不是卡片，不归这里管
+ * 左栏、分段滑块、列表筛选胶囊、表格行、菜单不是卡片，不归这里管。
+ * 复盘页的数字卡（.btodo-card）除外：同一天用户改口「点击逾期、今天到期这些不用蓝色边框」，只加粗卡名
  */
 const 全部样式 = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true })
   .flatMap((e) => e.isDirectory() ? 全部样式(path.join(d, e.name)) : e.name.endsWith(".css") ? [path.join(d, e.name)] : []);
 
 const 是选中卡 = (选择器: string) => {
   const 末 = 选择器.replace(/:not\([^()]*\)/g, "").trim().split(/[\s>+~]+/).pop() ?? "";
-  return /\.[\w-]*(card|opt)(?![a-z])[\w-]*/.test(末)
+  return !/\.btodo-card(?![\w-])/.test(末) && /\.[\w-]*(card|opt)(?![a-z])[\w-]*/.test(末)
     && /\.(on|is-on)(?![\w-])|\.[\w-]*(card|opt)-on(?![\w-])|\[aria-(pressed|checked|selected)="?true"?\]/.test(末);
 };
 
@@ -24,8 +25,14 @@ const 规则 = 全部样式(源).flatMap((f) => [...去注释(fs.readFileSync(f,
 const 值们 = (体: string, 属性: RegExp) => 体.split(";").map((x) => x.trim()).filter((x) => 属性.test(x.split(":")[0].trim())).map((x) => x.slice(x.indexOf(":") + 1).trim());
 
 describe("卡片类选中只用边框 --ring-select", () => {
-  it.each([".btodo-card.is-on", ".appr-opt.on", ".dl-card-on"])("%s 有描边环", (类) => {
+  it.each([".appr-opt.on", ".dl-card-on"])("%s 有描边环", (类) => {
     expect(规则.some((r) => r.选择器.includes(类) && 值们(r.体, /^box-shadow$/).includes("var(--ring-select)"))).toBe(true);
+  });
+  it("复盘数字卡选中不画框", () => {
+    const 中 = 全部样式(源).flatMap((f) => [...去注释(fs.readFileSync(f, "utf8")).matchAll(/([^{}]+)\{([^{}]*)\}/g)])
+      .filter((m) => m[1].includes(".btodo-card.is-on"));
+    expect(中.length).toBeGreaterThan(0);
+    expect(中.flatMap((m) => 值们(m[2], /^box-shadow$/)).filter((v) => v !== "none")).toEqual([]);
   });
   it.each([".csq-chip[aria-checked", ".cp-chip.btn.on", ".cp-btn.on"])("单选小块 %s 只用描边环，不铺底、字不变色", (类) => {
     const 中 = 全部样式(源).flatMap((f) => [...去注释(fs.readFileSync(f, "utf8")).matchAll(/([^{}]+)\{([^{}]*)\}/g)])

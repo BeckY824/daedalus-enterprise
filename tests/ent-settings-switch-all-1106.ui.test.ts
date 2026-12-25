@@ -41,7 +41,7 @@ beforeAll(async () => {
       window.__只读=!!p.只读;
       const 挡话=p.挡?'只有总管理能改':null;
       const 组织架构={部门:[],成员:[],能改:p.能改??true,是老板:true,线索不设配额:!!p.不设,线索分配:null,字段权限:{},字段权限挡:null,改权限:{},
-        规则开着:{线索分配:true,超时自动转:true},功能开关:Object.fromEntries(['market_judge','scan_detect','repeat_sleep_assign','pending_claim_remind','pool_by_line','create_roles','coach_scope','stop_clock','auto_assign','lead_quota','feishu_inbound','feishu_notice_card','paste_direct_write','paste_confirm_first','paste_autofill','paste_autoadvance','script_library','recording_star','finance_mgmt','multi_contract','invoice_ocr','payment_fx','settle_pick','settle_base_off','attach_usage','onboarding_guide','dedup_trace_card','bulk_transfer','receive_calendar'].map((k)=>[k,false]))};
+        规则开着:{线索分配:true,超时自动转:true},功能开关:Object.fromEntries(['market_judge','scan_detect','repeat_sleep_assign','pending_claim_remind','pool_by_line','pool_rating','create_roles','coach_scope','stop_clock','auto_assign','lead_quota','feishu_inbound','feishu_notice_card','paste_direct_write','paste_confirm_first','paste_autofill','paste_autoadvance','script_library','recording_star','finance_mgmt','multi_contract','invoice_ocr','payment_fx','settle_pick','settle_base_off','attach_usage','onboarding_guide','dedup_trace_card','bulk_transfer','receive_calendar'].map((k)=>[k,false]))};
       const 项目设置={角色们:[],类别们:[],组织规则:{...规},企业选项:null,持有:{},提成比例:null,能改提成比例:false,挡:{字典:null,持有上限:挡话,节点时限:挡话,必填字段:挡话,阶段规则:挡话}};
       const 客户回收={三态:规.三态,超时回收开:false,挡:挡话,占位词:null,敷衍词:null};
       (根??=createRoot(document.getElementById('root'))).render(<App><main className="main app-content">

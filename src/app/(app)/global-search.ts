@@ -26,6 +26,7 @@ import { 不渲染设置项 } from "@/lib/enterprise/settings-not-rendered";
 import { 全局设置命中, type 设置命中 } from "@/lib/enterprise/settings-global-search";
 import type { Prisma } from "@/generated/prisma";
 import { 结算开着 } from "@/lib/project/settle-switch";
+import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 /**
  * 顶部全局搜索（U-项目-04，企业版项目模式）：⌘K / 左栏搜索框里打两个字以上，顺带搜客户、项目、联系人。
@@ -88,7 +89,7 @@ async function 取能开项目(me: Awaited<ReturnType<typeof requireUser>>, 项�
   return { 展示: 出.slice(0, 每组上限), 落地数 };
 }
 
-export async function 全局搜索(关键词: string): Promise<全局搜索结果> {
+async function 全局搜索未打码(关键词: string): Promise<全局搜索结果> {
   const me = await requireUser();
   if (!企业版() || typeof 关键词 !== "string") return 空;
   const 词 = 搜索词(关键词.trim().slice(0, 50));
@@ -218,7 +219,7 @@ async function 搜到并入的(客户条件: Prisma.CustomerWhereInput, 已有: 
  * 走的是和上面搜客户同一套 prisma（限定、回收站软删都由它滤），看不到的、已删的这里查不出来就自动不显示；不放宽任何范围。
  * 号码型名字在公海里照样打码；顺序按浏览器给的（最近在前）。
  */
-export async function 最近客户(ids: string[]): Promise<搜到的一条[]> {
+async function 最近客户未打码(ids: string[]): Promise<搜到的一条[]> {
   const me = await requireUser();
   if (!企业版() || !Array.isArray(ids)) return [];
   const 取 = [...new Set(ids.slice(0, 50).filter((x): x is string => typeof x === "string" && x.length > 0 && x.length < 64))].slice(0, 20);
@@ -232,4 +233,12 @@ export async function 最近客户(ids: string[]): Promise<搜到的一条[]> {
     const c = 表.get(id);
     return c ? [{ id, name: 公海名打码(客户显名(c), 公海.has(id)), 附注: 别线.has(id) ? null : c.school || null, 去: `/customers/${id}` }] : [];
   }).slice(0, 5);
+}
+
+export async function 全局搜索(...a: Parameters<typeof 全局搜索未打码>): ReturnType<typeof 全局搜索未打码> {
+  return 名字打过码(await 全局搜索未打码(...a));
+}
+
+export async function 最近客户(...a: Parameters<typeof 最近客户未打码>): ReturnType<typeof 最近客户未打码> {
+  return 名字打过码(await 最近客户未打码(...a));
 }

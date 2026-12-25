@@ -1,5 +1,6 @@
 "use client";
 
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, InputNumber, Space, Switch, Tag } from "antd";
@@ -7,6 +8,7 @@ import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 上限最大, 是不限, 到上限的人数, type 组织规则 } from "@/lib/project/org-rules";
 import { useCountConfirm } from "../use-count-confirm";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import { 存法, 结果 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
@@ -50,9 +52,13 @@ export default function HoldCapCard({
 }) {
   const [默认, set默认] = useState<number | null>(规则.默认上限);
   const [每人, set每人] = useState<Record<string, number | null>>(规则.每人上限);
-  const 改了 = 默认 !== 规则.默认上限 || 成员.some((u) => (每人[u.id] ?? null) !== (规则.每人上限[u.id] ?? null));
-  useDirtyMark("seg-hold-cap", 改了 ? 1 : 0);
-  const 保存 = () => 存(() => 改组织规则({ 公海: { 默认上限: 默认 ?? undefined, 每人上限: 每人 } }));
+  const [底, 记存] = useSaved<{ 默认上限: number | null; 每人上限: Record<string, number | null> }>({ 默认上限: 规则.默认上限, 每人上限: 规则.每人上限 });
+  const 改了 = 默认 !== 底.默认上限 || 成员.some((u) => (每人[u.id] ?? null) !== (底.每人上限[u.id] ?? null));
+  const 保存 = () => 存记(() => 存(() => 改组织规则({ 公海: { 默认上限: 默认 ?? undefined, 每人上限: 每人 } })), () => 记存({ 默认上限: 默认, 每人上限: 每人 }));
+  useDirtyMark("seg-hold-cap", 改了 ? 1 : 0, {
+    名: "项目持有上限", 存: () => 默认 === null ? { ok: false, error: "先填默认每人最多几个" } : 保存(),
+    弃: () => { set默认(底.默认上限); set每人(底.每人上限); },
+  });
   return (
     <Card
       title="项目持有上限"
@@ -90,7 +96,7 @@ export default function HoldCapCard({
             </div>
           ))}
           {!挡 && (
-            <WhyOff why={!改了 ? 没改话 : 默认 === null && "先填默认每人最多几个"}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了 || 默认 === null} 做={保存}>保存</SaveButton></WhyOff>
+            <CardSave><WhyOff why={!改了 ? 没改话 : 默认 === null && "先填默认每人最多几个"}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了 || 默认 === null} 做={保存}>保存</SaveButton></WhyOff></CardSave>
           )}
         </>
       )}

@@ -5,7 +5,8 @@
  * 恢复后把服务端重查的结论交给外面，外面照新结论摆（恢复后就是普通的「公海待捞」，领取 / 分配照现有流程）。写法同 RescueKey
  */
 import { useState } from "react";
-import { Button, Popconfirm } from "antd";
+import { Button } from "antd";
+import InlineConfirm from "@/components/InlineConfirm";
 import { 恢复无效并重查, type 查号码结果 } from "./number-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
@@ -28,15 +29,9 @@ export default function RestoreInvalidKey({ 类型, 值, 恢复了 }: { 类型: 
   }
   return (
     <>
-    <Popconfirm
-      title="恢复有效"
-      description="这位客户不再是无效客户，回到公海里，之后可以照常领取或分配"
-      okText="恢复"
-      cancelText="再想想"
-      onConfirm={() => void 恢复()}
-    >
+    <InlineConfirm 问="恢复后回到公海，可领取或分配" 是="恢复" 中性 做={() => 恢复()}>
       <Button size="small" loading={忙} data-testid="restore-invalid">恢复有效</Button>
-    </Popconfirm>
+    </InlineConfirm>
     {话 && (
       <span role={话.级 === "错" ? "alert" : "status"} className={话.级 === "错" ? "cu-said cu-said-err" : 话.级 === "警" ? "cu-said cu-said-warn" : "cu-said"}>
         {话.话}

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 渠道页的总览看板（11-03，企业版）：摆在筛选栏和列表之间，渠道们 = 列表筛出来的那一批（同一个 筛渠道()），
+ * 渠道页的总览看板（11-03，企业版）：摆在页头和渠道列表之间，渠道们 = 全部渠道（去掉历史专用），不跟列表的筛选（T-1179）；
  * 右上角切 本月 / 本季 / 全部 / 自定义。数怎么算全在 lib/enterprise/channel-dash.ts，这里只摆。
  * 三个预设三份底数都在手上，切了不回服务端；「自定义」写地址栏 view=自定义&from=&to=（读法同数据页，lib/custom-date-range.ts），
  * 服务端按那一段多算一份。市场成员 / 市场管理多一段「进公海」（P-界面-09），只读、不跳公海。
@@ -28,7 +28,6 @@ import FunnelList, { type 取漏斗名单 } from "./FunnelList";
 import type { 漏斗层, 漏斗名单参数 } from "@/lib/enterprise/channel-funnel-list";
 import { useSinceLink } from "./since-ctx";
 import CountUp from "@/components/CountUp";
-import { useNarrow } from "@/lib/roster";
 import Skeleton from "@/components/Skeleton";
 import FilterSelect from "@/components/FilterSelect";
 import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
@@ -248,7 +247,6 @@ export default function ChannelDash({
 
   // 商机 / 订单的数点开是名单弹窗（T-1096）：项目列表只会按眼下的阶段、创建时间筛，凑不出这个数。名单只列看得到的，
   // 这一档里有一个列不出（名单两边都不在）数字就不做成可点，和总线索同一条「行数 = 数」
-  const 窄屏 = useNarrow("(max-width: 767px)");
   const [看名单, set看名单] = useState<漏斗名单参数 | null>(null);
   const 子期底 = 期 === 自定义 ? 子底数.自定义 ?? {} : 子底数[期];
   const 能列 = (层: 漏斗层) => !!取名单 && k[层] > 0 && 子渠道们.every((c) => {
@@ -263,7 +261,7 @@ export default function ChannelDash({
   // 漏斗 / 三层转化率点开（F-073）：去项目列表，带当前页筛出来的这批渠道（主渠道 / 属性 / 负责人筛完剩下的）+ 同一段创建时间；
   // 可见范围由项目列表自己按权限收，这里不放宽。有效线索按线索验证的判定数、项目列表筛不出来，不做成可点，ⓘ 里说
   const 渠道ids = 子渠道们.map((r) => r.id);
-  const 超限说 = `这批渠道有 ${渠道ids.length} 个，一次最多带 ${漏斗渠道上限} 个去列表，先在上面把渠道筛窄再点`;
+  const 超限说 = `这批渠道有 ${渠道ids.length} 个，一次最多带 ${漏斗渠道上限} 个去列表，这里点不进去`;
   const 链 = (阶段: "" | "商机" | "订单", 说: string) => {
     const href0 = 漏斗链接(渠道ids, 阶段, 时段);
     const href = href0 && 链起算(href0);
@@ -281,7 +279,7 @@ export default function ChannelDash({
   // 渠道的名单 = null 的只能数到、两边都不列：N + M 凑不满总线索时把差额说出来（总线索的链说、tooltip）
   const 只计数话 = 总线索只计数话(总线索只计数(k.线索, 列表数, 公海数));
   const 加说 = (t: string) => (只计数话 ? `${t}；${只计数话}` : t);
-  const 总线索链 = 链("", 加说(公海数 > 0 ? `点开去项目列表（${数(列表数)} 条，看得到的非公海项目）；另 ${数(公海数)} 条在公海，${公海href ? `点右边「另 ${数(公海数)} 条在公海」去公海页看` : "这批渠道太多，先在上面筛窄再去公海页看"}` : "点开去项目列表，看这批渠道、这段时间新建的项目（在公海的在公海页）"));
+  const 总线索链 = 链("", 加说(公海数 > 0 ? `点开去项目列表（${数(列表数)} 条，看得到的非公海项目）；另 ${数(公海数)} 条在公海，${公海href ? `点右边「另 ${数(公海数)} 条在公海」去公海页看` : "这批渠道太多，这里带不去公海页"}` : "点开去项目列表，看这批渠道、这段时间新建的项目（在公海的在公海页）"));
   // 数字本身可点（1213A UI-01 / 2-一-2a）：只有「点进去的名单行数 = 这个数」才摆链接——全在项目列表（列表数 = 总线索），或全在公海（公海数 = 总线索、去公海页）；
   // 含公海 / 只能数到的对不上，数字不摆链接（名字那条链和「另 M 条在公海」照旧）。可见范围仍由项目列表 / 公海页自己收，这里不放宽
   const 总数可点 = k.线索 > 0 && (列表数 === 0 ? 公海数 === k.线索 : 列表数 === k.线索 && 公海数 === 0);
@@ -304,13 +302,13 @@ export default function ChannelDash({
   );
   const 说明 = (
     <span className="chan-dash-hint">
-      按筛选出的 {k.渠道数} 个{主看 ? "主" : ""}渠道算{起 ? ` · ${beijingDay(起)} 起` : ""}
+      按全部 {k.渠道数} 个{主看 ? "主" : ""}渠道算{起 ? ` · ${beijingDay(起)} 起` : ""}
     </span>
   );
 
   return (
     <section className={`chan-dash${换着 ? " chan-dash-busy" : ""}`} aria-label="渠道总览" aria-busy={换着 || undefined}>
-      {/* 小节头一行「总览 · 口径 · 时段」+ 右侧「按筛选出的 N 个渠道算」（C2，C-新1） */}
+      {/* 小节头一行「总览 · 口径 · 时段」+ 右侧「按全部 N 个渠道算」（C2，C-新1） */}
       <div className="chan-dash-bar wmod-gapbar">
         <span className="chan-dash-when">
           <h2 className="chan-dash-title">总览</h2>
@@ -325,7 +323,7 @@ export default function ChannelDash({
         <Skeleton 行={5} 高={16} 说法="正在算这一段" className="ch-dash-skel" />
       ) : (
       <>
-      <div className="chan-dash-kpi" tabIndex={窄屏 ? 0 : undefined} role={窄屏 ? "region" : undefined} aria-label={窄屏 ? "关键数字，可左右滑动" : undefined}>
+      <div className="chan-dash-kpi">
         <div className="chan-dash-k ch-kpi-cell">
           {标签("总线索")}
           <span className="chan-dash-kv">{滚数(k.线索, "线索")}</span>

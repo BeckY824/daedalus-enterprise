@@ -7,6 +7,7 @@ import { ArrowLeftOutlined, CloseOutlined, EllipsisOutlined, FormOutlined } from
 import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane } from "@/lib/middle-pane";
 import { 新起一屏, 首页屏 } from "@/lib/home-thread";
+import { 聚焦问话框 } from "./home-look";
 import { 重命名对话 } from "./threads";
 import { useDeleteChat } from "./use-delete-chat";
 import TodoChip from "./TodoChip";
@@ -75,6 +76,13 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
     router.push("/dashboard");
   }
 
+  /** 「新建对话」键（返回、Esc 只是回首页，不占列表那一行） */
+  function 开新的() {
+    新起一屏(首页屏, true);
+    router.push("/dashboard");
+    聚焦问话框();
+  }
+
   // Esc 关闭（F-074）：只在没人用它做别的事时才算
   useEffect(() => {
     const 键 = (e: KeyboardEvent) => {
@@ -117,7 +125,7 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
       <TodoChip 待办数={待办数} 到期={待办到期} 相关客户={相关客户}>{待办}</TodoChip>
       {!中栏.露着 && (
         <Tooltip title="新建对话" placement="bottom">
-          <button type="button" className="cli-head-ib" aria-label="新建对话" onClick={新建}>
+          <button type="button" className="cli-head-ib" aria-label="新建对话" onClick={开新的}>
             <FormOutlined />
           </button>
         </Tooltip>

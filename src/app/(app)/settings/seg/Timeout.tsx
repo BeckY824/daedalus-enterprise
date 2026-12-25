@@ -95,13 +95,14 @@ export default function TimeoutCard({
   const 全能 = 范围 === "全部";
   const 能改 = (n: string) => !挡 && (全能 || 范围.includes(n));
   const 改了 = 节点.some((n) => (天数[n] ?? null) !== (规则.节点天数[n] ?? null) || (外贸天数[n] ?? null) !== (规则.外贸节点天数?.[n] ?? null));
-  useDirtyMark("seg-timeout", 改了 ? 1 : 0);
+  useDirtyMark("seg-timeout", 改了 ? 1 : 0, "单独");
 
   const { 确认后存, 开关, 框 } = useTimeoutSwitch({ 规则, 挡, 范围, 忙, 跑, 就地 });
 
   return (
     <Card
       title="超时回收"
+      data-own-save="seg-timeout"
       data-set-find="进程时限"
       extra={
         <Space>
@@ -142,7 +143,7 @@ export default function TimeoutCard({
       {!规则.开 && <p className="muted" data-testid="timeout-off-note">超时回收关着，天数可以先改、先存，打开开关后才生效</p>}
       {(["线索", "商机"] as const).map((阶段) => (
         <div key={阶段} style={{ marginBottom: 8 }}>
-          <div style={{ fontWeight: 500, marginBottom: 8 }}>{阶段}阶段{阶段 === "线索" && 含后售注}</div>
+          <div style={{ fontWeight: 600, marginBottom: 8 }}>{阶段}阶段{阶段 === "线索" && 含后售注}</div>
           {节点们[阶段].map((n) => (
             <div key={n} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0, flexWrap: "wrap" }}>
               <span style={{ flex: "1 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={n}>{n}</span>

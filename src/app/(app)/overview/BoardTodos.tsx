@@ -39,7 +39,7 @@ import {
 } from "@/lib/project/board-todos";
 import { 企业级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
 import { useListKeep } from "@/lib/list-keep";
-import type { 回收提醒 } from "@/lib/project/review-extras";
+import { 超时回收被接管话, type 回收提醒 } from "@/lib/project/review-extras";
 import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
 import { 千分 } from "./data-fmt";
 
@@ -264,7 +264,7 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
 
   return (
     <div className="btodo-wrap" ref={包}>
-      {/* 四张卡就是筛选：选中的那张描主色边、底色淡一档；逾期有数才红（是 0 就是个灰数） */}
+      {/* 四张卡就是筛选：选中的那张不画框不换底，只卡名加粗、用主文字色；逾期有数才红（是 0 就是个灰数） */}
       <div className="btodo-cards" role="group" aria-label="按到期筛选">
         {待办卡们.map((k) => {
           const n = 计数[k];
@@ -420,7 +420,7 @@ function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒
       <section className="btodo-notice btodo-recycle" aria-label="回收提醒">
         <div className="btodo-notice-t">
           <span className="btodo-notice-tag nowrap">回收提醒</span>
-          <p className="btodo-recycle-off">{!回收.开 ? "组织规则里没开超时回收，项目不会因为没跟进自动回公海。" : "线索、商机的节点都没设回收天数。"}</p>
+          <p className="btodo-recycle-off">{回收.接管 ? 超时回收被接管话 : !回收.开 ? "组织规则里没开超时回收，项目不会因为没跟进自动回公海。" : "线索、商机的节点都没设回收天数。"}</p>
         </div>
         <Link href="/projects?f=due-soon" className="link-strong nowrap">去看 ›</Link>
       </section>

@@ -17,7 +17,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能标已开票, 可标已开票的人, 在财务名单, 取消已开票不给, type 谁 } from "@/lib/enterprise/permissions";
-import { dayjs } from "@/lib/utils";
+import { fmtDateTime } from "@/lib/utils";
 import { 看全部, 开票写 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { 已成交条件 } from "./invoice-list";
@@ -46,7 +46,7 @@ const 记录条数 = 3;
 
 
 /** 勾的时刻写成「YYYY-MM-DD HH:mm」（按进程时区，生产是北京时间）：历史变更、操作日志摘要里用 */
-const 时刻字 = (d: Date) => dayjs(d).format("YYYY-MM-DD HH:mm");
+const 时刻字 = (d: Date) => fmtDateTime(d);
 
 /**
  * 勾 / 取消「已开票」。权限、30 天都在这里判（服务端），界面灰着只是提示。

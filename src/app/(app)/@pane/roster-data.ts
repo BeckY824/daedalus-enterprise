@@ -28,6 +28,7 @@ import { 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import { 别线沟通给看, 收起话 } from "@/lib/enterprise/pool-line-scope";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
 import type { ProjectRosterData } from "@/components/ProjectRoster";
+import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 /** 名单上一行要读的客户字段（名单本身和「本周要跟」共用） */
 const 字段 = {
@@ -95,7 +96,7 @@ async function 造行函数(me: 登录人, 企业: boolean, 客户们: 名单客
  *   - 名单挪进 layout 以后换人不再重查：切回标签页、或隔了 60 秒以上又换了一位时，名单自己在后台拉 /api/roster/customers 换上新的
  *     （lib/roster-refresh.ts）。不用 router.refresh：那会清掉整个路由缓存（预取的、后退要用的都没了）
  */
-export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 默认页签: "全部" | "我的" }> {
+async function 客户名单数据未打码(): Promise<{ data: CustomerRosterData; 默认页签: "全部" | "我的" }> {
   const me = await requireUser();
   // 业务员（带范围）先用裸 SQL 挑出那 50 位的编号再按编号取，免得范围那句 OR 把客户表整张扫两遍（lib/scope-sql.ts）
   const 企业 = 企业版();
@@ -154,7 +155,7 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
  * 先「北京今天 00:00 起」按截止升序、再逾期按降序（排候选），项目每段取 项目候选上限；项目查询排除公海客户（占名额）。
  * 客户先只取 id（按列表条件过滤、保序），weekTotal = 可见候选总数；再截前 本周要跟上限 位取整行
  */
-export async function 本周要跟数据(现在: Date = new Date()): Promise<{ weekRows: CustomerRosterData["rows"]; weekTotal: number }> {
+async function 本周要跟数据未打码(现在: Date = new Date()): Promise<{ weekRows: CustomerRosterData["rows"]; weekTotal: number }> {
   const me = await requireUser();
   // 门控与 weekEnabled 同源（名单数据里 weekEnabled 就是 企业版() 的结果）：本函数是同文件里 weekEnabled 的消费端；非企业版直接调也不扫表，回空。
   // 已有 企业版() 调用点 +1（capability-guard 基线 +1，理由：语义是「企业版才有的接口」、无对应能力 key，与 12-16 T-0392 同类）
@@ -186,11 +187,23 @@ export async function 本周要跟数据(现在: Date = new Date()): Promise<{ w
 }
 
 /** 项目详情中栏名单的数据（同上：@pane/projects/(detail)/layout.tsx 和 /api/roster/projects 共用）；不是企业版、项目模式关着回 null */
-export async function 项目名单数据(): Promise<ProjectRosterData | null> {
+async function 项目名单数据未打码(): Promise<ProjectRosterData | null> {
   const me = await requireUser();
   if (!企业版() || (await getBusiness()).projectMode !== true) return null;
   const 规则 = await 生效组织规则();
   const 名单 = await 读名单项目(me, 字典of(true, 规则.阶段.出口叫法));
   // 点一行直接去项目页会跳去的客户页（跳转优化 PR-A 3703 实操补）：不经过 /projects/<id> 再 replace 那段空正文；拿不准的照旧 /projects/<id>
   return { ...名单, rows: await 补项目去(me, 名单.rows, (r) => r.id) };
+}
+
+export async function 客户名单数据(...a: Parameters<typeof 客户名单数据未打码>): ReturnType<typeof 客户名单数据未打码> {
+  return 名字打过码(await 客户名单数据未打码(...a));
+}
+
+export async function 本周要跟数据(...a: Parameters<typeof 本周要跟数据未打码>): ReturnType<typeof 本周要跟数据未打码> {
+  return 名字打过码(await 本周要跟数据未打码(...a));
+}
+
+export async function 项目名单数据(...a: Parameters<typeof 项目名单数据未打码>): ReturnType<typeof 项目名单数据未打码> {
+  return 名字打过码(await 项目名单数据未打码(...a));
 }

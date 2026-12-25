@@ -836,8 +836,8 @@ export function 按节点数(们: readonly { node: string }[], 字典: 阶段字
 }
 
 /** 回收提醒。同 review-extras.ts 回收条们。超时回收没开 = 不摆条 */
-export function 回收提醒(规则: 组织规则, 字典: 阶段字典, 各节点数: ReadonlyMap<string, number>): { 开: boolean; 条: { 阶段: "线索" | "商机"; 节点: string; 天数: number; 数: number }[]; 总数: number } {
-  if (!超时回收在跑(规则)) return { 开: false, 条: [], 总数: 0 };
+export function 回收提醒(规则: 组织规则, 字典: 阶段字典, 各节点数: ReadonlyMap<string, number>): { 开: boolean; 条: { 阶段: "线索" | "商机"; 节点: string; 天数: number; 数: number }[]; 总数: number; 接管?: true } {
+  if (!超时回收在跑(规则)) return { 开: false, 条: [], 总数: 0, ...(规则.超时回收.开 ? { 接管: true as const } : {}) };
   const 条: { 阶段: "线索" | "商机"; 节点: string; 天数: number; 数: number }[] = [];
   for (const 阶段 of ["线索", "商机"] as const)
     for (const 节点 of 字典.节点们[阶段]) {

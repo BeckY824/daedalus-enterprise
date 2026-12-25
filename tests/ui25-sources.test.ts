@@ -8,8 +8,9 @@ import { describe, it, expect } from "vitest";
 const 读 = (p: string) => fs.readFileSync(p, "utf8");
 
 describe("T-0254 沟通页片段用的真类名还在 RecordView 里", () => {
-  const 源 = 读("src/app/(app)/customers/[id]/RecordView.tsx");
-  it.each(["rec-filters", "rec-chip", "rec-chip-on", "rec-tl-item", "rec-tl-meta", "rec-tl-head", "rec-tl-order", "rec-tl-title", "rec-tl-when", "rec-sum-item", "rec-sum-type", "rec-sum-title", "rec-sum-proj", "rec-tl-time", "rec-tl-content", "rec-tl-body"])("类名 %s", (c) => {
+  // 「这位客户全部」的条目挪进了 SummaryTalk / TalkRow（T-1127）
+  const 源 = ["customers/[id]/RecordView.tsx", "customers/[id]/SummaryTalk.tsx", "projects/[id]/TalkRow.tsx"].map((f) => 读(`src/app/(app)/${f}`)).join("\n");
+  it.each(["rec-filters", "rec-chip", "rec-chip-on", "rec-tl-item", "rec-tl-meta", "rec-tl-head", "rec-tl-order", "rec-tl-title", "rec-tl-when", "rec-sum-item", "rec-sum-title", "rec-sum-proj", "rec-tl-time", "rec-tl-content", "rec-tl-body"])("类名 %s", (c) => {
     expect(源).toContain(c);
   });
   it("只读汇总挂 rec-sum，页壳是 rec-page ui-v2", () => {

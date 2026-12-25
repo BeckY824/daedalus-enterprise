@@ -68,7 +68,7 @@ for (const 宽 of [1280, 390]) {
   });
 }
 
-it("30 天内的取消键可点、超 30 天的灰着并写原因；点标为已开票调一次动作", async () => {
+it("30 天内的取消键可点、超 30 天的灰着并写原因；点标为已开票直接做、可撤销", async () => {
   const { page, errors } = await 打开(1280);
   const 取消 = page.getByRole("button", { name: "取消已开票标记" });
   expect(await 取消.count()).toBe(2);
@@ -76,10 +76,13 @@ it("30 天内的取消键可点、超 30 天的灰着并写原因；点标为已
   expect(await 取消.nth(1).isDisabled()).toBe(true);
   expect(await 取消.nth(1).getAttribute("title")).toBe("超过 30 天，请找系统管理员");
   await page.getByRole("button", { name: "标为已开票" }).click();
-  // 先出轻确认，没点确认前不调动作（防误触）
-  expect(await page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toBeUndefined();
-  await page.locator(".ant-popover").getByRole("button", { name: "标为已开票" }).click();
+  // T-1101 b2乙：能撤回的事直接做，顶部撤销条里撤（不再先弹气泡）
   await expect.poll(() => page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toEqual([["a", true]]);
+  expect(await page.locator(".ant-popover").count()).toBe(0);
+  const 条 = page.locator("#undo-host");
+  await expect.poll(() => 条.innerText()).toContain("标为已开票，30 天内可取消");
+  await 条.getByRole("button", { name: "撤销" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toEqual([["a", true], ["a", false]]);
   expect(errors).toEqual([]);
   await page.close();
 });

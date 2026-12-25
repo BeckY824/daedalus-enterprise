@@ -82,8 +82,8 @@ function ProcessRow({ x }: { x: 进程行 }) {
           <Input.TextArea aria-label="项目进程内容" autoFocus autoSize={{ minRows: 2, maxRows: 10 }} disabled={忙} value={稿} onChange={(e) => set稿(e.target.value)} />
           {草.提示}
           <div>
-            <Button size="small" type="primary" loading={忙} onClick={() => void 存()}>保存</Button>
             <Button size="small" disabled={忙} onClick={() => { 草.丢掉(); set稿(null); set错(null); }}>取消</Button>
+            <Button size="small" type="primary" loading={忙} onClick={() => void 存()}>保存</Button>
             {错 && <span role="alert" className="fm-err">{错}</span>}
           </div>
         </div>

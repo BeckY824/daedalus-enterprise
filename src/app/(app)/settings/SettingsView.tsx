@@ -61,6 +61,7 @@ import type { 查附件占比 } from "./attach-usage-actions"; import type { 查
 import LicenseTab from "./LicenseTab"; import HealthTab from "./HealthTab";
 import type { 授权信息视图 } from "@/lib/license-view";
 import { 说明表 } from "./seg-words";
+import SaveBar, { 浮条在, 闪 } from "./SaveBar";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
 
@@ -111,15 +112,6 @@ function LazySeg({ 强, 最小高 = 320, children }: { 强: boolean; 最小高?:
 /** 整页滚（手机）和正文自己滚（电脑）两种都算 */
 const 滚到哪 = () => window.scrollY + (document.querySelector(".set-body")?.scrollTop ?? 0);
 
-/** 亮一下：去掉再加回去，连按两次也能重放；到点摘掉。减弱动态时样式里不放动画（settings.css） */
-const 亮着: WeakMap<HTMLElement, number> = new WeakMap();
-function 闪(el: HTMLElement, 类: string, 毫秒: number) {
-  window.clearTimeout(亮着.get(el));
-  el.classList.remove(类);
-  void el.offsetWidth;
-  el.classList.add(类);
-  亮着.set(el, window.setTimeout(() => el.classList.remove(类), 毫秒));
-}
 
 export default function SettingsView({
   users,
@@ -669,6 +661,7 @@ export default function SettingsView({
               <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={留下}>留下</button>
             </div>
           )}
+          <浮条在.Provider value>
           <SwitchLastProvider 开={企业版 && isAdmin}>
           {渲段.map(({ 段: x, 藏 }) => (
             <section key={x.key} id={x.key} hidden={藏} data-set-sec={x.key} data-set-id={`seg.${x.key}`} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
@@ -678,6 +671,8 @@ export default function SettingsView({
             </section>
           ))}
           </SwitchLastProvider>
+          </浮条在.Provider>
+          <SaveBar />
           {只开关 && 摆段.length === 0 && <p className="muted set-only-empty" data-testid="set-only-empty">没有匹配的开关</p>}
         </div>
       </div>

@@ -337,8 +337,8 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
             <Input placeholder="如：十月投流" maxLength={投入备注上限} />
           </Form.Item>
           <Space>
-            <SaveButton 做={存} 原因在别处={是没填好话} 成了={() => { form.resetFields(); set录(false); }}>保存</SaveButton>
             <Button onClick={() => { form.resetFields(); set录(false); }}>取消</Button>
+            <SaveButton 做={存} 原因在别处={是没填好话} 成了={() => { form.resetFields(); set录(false); }}>保存</SaveButton>
           </Space>
         </Form>
       )}

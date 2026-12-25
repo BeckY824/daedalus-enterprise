@@ -29,6 +29,7 @@ import { 存签约日期 } from "@/lib/project/sign-date-db";
 import { 取新老单时刻, 两道拦老单 } from "@/lib/project/finance-board/order-age-db";
 import { 是老单 } from "@/lib/project/finance-board/order-age";
 import { 设首款结清拦法 } from "@/app/(app)/settings/finance-gate-actions";
+import { 没放行推进话 } from "@/lib/project/finance-board/shipment-gate";
 import { 读财务挂载 } from "@/app/(app)/projects/[id]/finance/load";
 import { FinanceSlots, 进程尾条 } from "@/app/(app)/projects/[id]/finance/FinanceSlots";
 import { 发货后才付 } from "@/lib/project/finance-board/gate-rules";
@@ -231,6 +232,24 @@ describe("开着、只提醒", () => {
     expect(await 以(销售, () => 勾交付(销售, q.id, "balanceSettled", true))).toMatchObject({ ok: true });
     expect(await 点结清(q.id)).toMatchObject({ ok: true });
     expect(await prisma.project.findUnique({ where: { id: q.id }, select: { result: true, settleStatus: true } })).toEqual({ result: "交付结清", settleStatus: "待确认" });
+    expect((await 财务通知()).map((x) => x.title)).toEqual(["项目「编造项目甲」已过交付结清，财务还差：结算财务确认、已开票、回款收齐"]);
+  });
+});
+
+describe("没设过两道拦 = 只提醒，发货放行照拦（财务-壬）", () => {
+  const 没设过 = async () => { await prisma.setting.deleteMany({ where: { key: { in: Object.values(两道拦键) } } }); await 载(); };
+  it("首款到账：能往下走并写清差什么、等谁；过「生产备货」仍要财务放行", async () => {
+    await 开(true); await 没设过();
+    const p = await 首款项目(); await 记回款(p.id);
+    expect((await 挂(p.id)).财务板块?.提醒).toEqual({ 步: "首款到账", 缺: ["首款回款财务确认"], 等谁: ["测试财务甲"] });
+    expect(await 推首款(p.id)).toMatchObject({ ok: true });
+    await prisma.project.update({ where: { id: p.id }, data: { stockStatus: "已备货" } });
+    expect(await 以(销售, () => 改节点(销售, p.id, { phase: "订单", node: "物流运输" }))).toEqual({ ok: false, error: 没放行推进话 });
+  });
+  it("交付结清：能点结清，财务收一条写明差什么的提醒", async () => {
+    await 开(true); await 没设过();
+    const q = await 结清项目();
+    expect(await 点结清(q.id)).toMatchObject({ ok: true });
     expect((await 财务通知()).map((x) => x.title)).toEqual(["项目「编造项目甲」已过交付结清，财务还差：结算财务确认、已开票、回款收齐"]);
   });
 });

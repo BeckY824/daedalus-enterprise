@@ -179,7 +179,7 @@ type Props<T> = {
   /** "分块"（T-0919 渠道页）：筛选条、表格各一块，中间的 汇总 直接摆在灰底上（它自己是几块） */
   白底?: boolean | "分块";
   /** 表格那一块最上面的一行（「渠道（N）· 统计：…」）；只在 白底="分块" 时用，别的页放 汇总 */
-  表头?: ReactNode;
+  表头?: ReactNode; /** 白底="分块" 时：筛选条不单独成块，摆进表格那一块、和 表头 同一行（渠道页 T-1179）；默认不变 */ 筛选在表头下?: boolean;
   单行?: boolean;
   /** 可展开的行（antd expandable 原样传）：公海客户池一位客户多个项目，展开逐个领（11-11）。行上别用 children 字段，antd 会当成树 */
   展开?: TableProps<T>["expandable"];
@@ -219,7 +219,7 @@ const 手机名字宽 = 120;
 const 收类 = (档: boolean | "窄" | undefined, 收: { 类: string; 窄?: { 类: string } }) => (档 === true ? 收.类 : 档 === "窄" ? 收.窄?.类 ?? "" : "");
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 筛选在表头下, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -684,14 +684,8 @@ export default function DataList<T extends { id: string }>({
   const 包 = (里: ReactNode) => (分块 ? <div className={`${单行类} wmod list-wmod`}>{里}</div> : 里);
   const x: number | string = 横向 ?? (收的宽 || 窄收的宽 ? `calc(${算宽(false)}px - var(--dl-hide-w, 0px))` : 算宽(false));
 
-  return (
-    <div className={[分块 ? "dl-parts" : 单行类, 行高.类, 收的宽 || 窄收的宽 ? "dl-dflt" : "", 白底 && !分块 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
-      style={收的宽 || 窄收的宽 ? ({ "--dl-hide-sum": `${收的宽}px`, ...(窄收的宽 ? { "--dl-hide-narrow-sum": `${窄收的宽}px` } : {}) } as CSSProperties) : undefined}>
-      {加载中 && <span className="sr-only" role="status">正在加载</span>}
-      {/* 工具栏只有一条：搜索 + 筛选在左，列设置顶到最右（设计稿 10-17 的六张列表页都是这个形）。
-          主动作（新建 / 记录）不在这儿，它在页头右上角——那是全站找它的地方，
-          列表页不该把它藏在筛选中间。 */}
-      {!空库 && 包(
+  /* 工具栏只有一条：搜索 + 筛选在左，列设置顶到最右（设计稿 10-17）。主动作（新建 / 记录）在页头右上角，不藏在筛选中间 */
+  const 工具栏 = !空库 && (
         <div className="list-bar">
           {筛选}
           <span className="list-bar-gap" />
@@ -732,12 +726,18 @@ export default function DataList<T extends { id: string }>({
             </Dropdown>
           )}
         </div>
-      )}
+  );
+
+  return (
+    <div className={[分块 ? "dl-parts" : 单行类, 行高.类, 收的宽 || 窄收的宽 ? "dl-dflt" : "", 白底 && !分块 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
+      style={收的宽 || 窄收的宽 ? ({ "--dl-hide-sum": `${收的宽}px`, ...(窄收的宽 ? { "--dl-hide-narrow-sum": `${窄收的宽}px` } : {}) } as CSSProperties) : undefined}>
+      {加载中 && <span className="sr-only" role="status">正在加载</span>}
+      {!筛选在表头下 && 工具栏 && 包(工具栏)}
 
       {汇总}
 
       {包(<>
-      {分块 && 表头}
+      {筛选在表头下 ? <div className="dl-head-row">{表头}{工具栏}</div> : 分块 && 表头}
       {替表格 !== undefined ? 替表格 : (<>
       {/* 批量工具条：勾了才出现，而且要说清「已选 N 条」——不说人对不上自己勾了几条 */}
       {批量 && !浮起操作条 && !能卡选 && !藏批量 && 选中.length > 0 && (

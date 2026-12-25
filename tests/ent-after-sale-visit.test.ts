@@ -170,6 +170,11 @@ describe("谁能记", () => {
     // 客户负责人（客户页那条路）
     expect(await 记({ projectId: 同事负责的.id, 售后回访: true })).toMatchObject({ ok: false, error: 售后客户在公海话 });
     expect(await prisma.followUp.count()).toBe(0);
+    // T-1155c：总管理当不了分出去客户的负责人，项目页只说先分配给销售
+    await 项目({ ownerId: 同事, creatorId: 同事 });
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事 } });
+    await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole: "director" } }); 忘掉企业版范围();
+    expect(await 项目上记(我, 我负责的.id)).toEqual({ ok: false, error: "这位客户在公海，先分配给销售，再记售后回访" });
     // 纯判断：客户在公海一律不行
     expect(能记售后回访({ id: 我 }, { ownerId: 我, result: "交付结清", 客户负责人: 我, 客户在公海: true }, null, "JOINED")).toBe(false);
   });

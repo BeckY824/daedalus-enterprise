@@ -2,7 +2,6 @@
   "app/(app)/coach-desk/coach-desk.css": 1,
   "app/(app)/coach-preview/coach-preview.css": 1,
   "app/(app)/customers/[id]/FollowUpForm.tsx": 1,
-  "app/(app)/customers/[id]/RecordView.tsx": 1,
   "app/(app)/customers/import-steps.tsx": 1,
   "app/(app)/overview/BoardEffTalk.tsx": 1,
   "app/(app)/overview/CustomerWorldMap.tsx": 1,

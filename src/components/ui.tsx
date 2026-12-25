@@ -130,7 +130,7 @@ export function StatCard({
           {delta === 0 ? (
             "持平"
           ) : (
-            <span style={{ color: up ? "var(--success)" : "var(--danger)", fontWeight: 500 }}>
+            <span style={{ color: up ? "var(--success)" : "var(--danger)", fontWeight: 600 }}>
               {up ? <ArrowUpOutlined /> : <ArrowDownOutlined />} {Math.abs(delta)}%
             </span>
           )}

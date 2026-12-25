@@ -98,7 +98,7 @@ it("开关关着但留着草稿：只能看见和删掉，不能录、不能填"
   try {
     await page.getByTestId("follow-rec-draft").waitFor();
     for (const 名 of ["现场录", "传录音", "贴纪要", "填进下面"]) expect(await 钮(page, 名).count()).toBe(0);
-    await 钮(page, "删掉").click(); await page.locator(".ant-popconfirm").getByRole("button", { name: /删\s*掉/ }).click();
+    await 钮(page, "删掉").click(); await page.locator(".inlc-ask").getByRole("button", { name: /删\s*掉/ }).click();
     await expect.poll(() => 请求.some((x) => x.url === "/api/coach-rec/r1/abandon")).toBe(true);
   } finally { await page.close(); }
 }, 30_000);
@@ -461,11 +461,11 @@ it("删掉上传中的：另一个标签正在录就不删，说同一句；它�
   try {
     const 甲 = await 开草稿(ctx, 环), 乙 = await 开草稿(ctx, 环);
     await 甲.evaluate(() => new Promise<void>((ok) => { void navigator.locks.request("crec-rec:r1", () => { ok(); return new Promise<void>((放) => { (window as unknown as { __放: () => void }).__放 = 放; }); }); }));
-    const 删 = async () => { await 钮(乙, "删掉").click(); await 乙.locator(".ant-popconfirm .ant-btn-dangerous").click(); };
+    const 删 = async () => { await 钮(乙, "删掉").click(); await 乙.locator(".inlc-yes").click(); };
     await 删(); await 乙.getByText("另一个标签正在录").waitFor(); expect(环.请求).toEqual([]);
     await 甲.evaluate(() => (window as unknown as { __放: () => void }).__放());
     await 等放手(乙);
-    await 乙.locator(".ant-popconfirm").waitFor({ state: "hidden" });
+    await 乙.locator(".inlc-ask").waitFor({ state: "hidden" });
     await 删(); await expect.poll(() => 环.请求, { timeout: 8000 }).toEqual(["POST abandon"]);
   } finally { await ctx.close(); }
 }, 40_000);

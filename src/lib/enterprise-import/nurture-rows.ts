@@ -26,6 +26,11 @@ export async function 记出公海待补(tx: Tx, 批次Id: string, customerId: s
   await tx.entImportRow.create({ data: { batchId: 批次Id, entity: 培育行, kind: 待补, externalId: customerId, targetId: customerId, written: "{}" } });
 }
 
+/** 这位客户此刻是不是在客户公海（挂不上培育项目时分开说原因用） */
+export async function 客户在公海(tx: Tx, customerId: string): Promise<boolean> {
+  return 看全部(async () => !!(await tx.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })));
+}
+
 /** 整批行都处理完：把这一批待补的客户一次补完（还是零项目、不在公海的才补），返回补了几个 */
 export async function 补待补的(tx: Tx, 批次Id: string, 操作人: string): Promise<number> {
   const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: 培育行, kind: 待补 }, select: { id: true, externalId: true } });
@@ -43,10 +48,11 @@ export async function 补待补的(tx: Tx, 批次Id: string, 操作人: string):
  * 这位客户回了公海：这一批给他补过的潜客培育项目没动过就删（负责人 = 回公海前客户的负责人）；动过的、录过低价成交的留下，返回项目名（有低价 = 为后一种原因）。
  * 还没补的待补行一起删掉
  */
-export async function 回公海收回培育(tx: Tx, 批次Id: string, customerId: string, 原负责人: string): Promise<{ 名: string; 有低价: boolean }[]> {
+export async function 回公海收回培育(tx: Tx, 批次Id: string, customerId: string, 原负责人: string): Promise<{ 留下: { 名: string; 有低价: boolean }[]; 删了: number }> {
   await tx.entImportRow.deleteMany({ where: { batchId: 批次Id, entity: 培育行, kind: 待补, externalId: customerId } });
   const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: 培育行, kind: "create", externalId: customerId, undo: null }, select: { id: true, targetId: true } });
   const 留下: { 名: string; 有低价: boolean }[] = [];
+  let 删了 = 0;
   for (const r of 行们) {
     const 状 = await 潜客培育动没动(tx, r.targetId, { customerId, 负责人: 原负责人 });
     if (状 === "动过" || 状 === "有低价") {
@@ -55,10 +61,10 @@ export async function 回公海收回培育(tx: Tx, 批次Id: string, customerId
       留下.push({ 名, 有低价: 状 === "有低价" });
       continue;
     }
-    if (状 === "没动过") await 看全部(() => tx.project.deleteMany({ where: { id: r.targetId } }));
+    if (状 === "没动过") 删了 += (await 看全部(() => tx.project.deleteMany({ where: { id: r.targetId } }))).count;
     await tx.entImportRow.delete({ where: { id: r.id } });
   }
-  return 留下;
+  return { 留下, 删了 };
 }
 
 type 沟通记 = { 沟通?: number; 负责人?: string };
@@ -103,7 +109,7 @@ export const 待收沟通补建 = (批次Id: string) => ({ batchId: 批次Id, en
 export async function 收回沟通补建(
   tx: Tx,
   行们: { id: string; kind: string; externalId: string; targetId: string; written: string | null }[],
-): Promise<{ customerId: string; 名: string; 有低价: boolean }[]> {
+): Promise<{ 留下: { customerId: string; 名: string; 有低价: boolean }[]; 删了: number }> {
   const 留下: { customerId: string; 名: string; 有低价: boolean }[] = [];
   const 删了的客户: string[] = [];
   for (const r of 行们) {
@@ -123,7 +129,7 @@ export async function 收回沟通补建(
     await tx.entImportRow.delete({ where: { id: r.id } });
   }
   await 项目变了(tx, 删了的客户);
-  return 留下;
+  return { 留下, 删了: 删了的客户.length };
 }
 
 /** 恢复时沟通改挂到了别的项目：导入记录里记的项目跟着改，下次撤回才认得是这批自己挂的 */

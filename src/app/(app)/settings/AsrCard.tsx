@@ -1,5 +1,6 @@
 "use client";
 
+import { DirtyMark } from "./SaveBar";
 import { useState } from "react";
 import { createSharedRead } from "./seg/shared-read";
 import { Button, InputNumber, Radio, Switch, Tag } from "antd";
@@ -126,7 +127,8 @@ export default function AsrCard() {
   const 现天 = 天 === undefined ? 沟通.保留天 : 天;
   const 重试不了 = !概况.开 && !沟通.开;
   return (
-    <div className="mcp-block" data-testid="asr-card" data-set-find="录音点评 语音转文字">
+    <div className="mcp-block" data-testid="asr-card" data-set-find="录音点评 语音转文字" data-own-save="asr-keep">
+      <DirtyMark k="asr-keep" n={概况.能改 && 现天 !== 沟通.保留天 ? 1 : 0} 动作="单独" />
       {段头}
       {提示条}
       <h4>

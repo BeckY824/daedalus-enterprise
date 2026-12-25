@@ -5,6 +5,7 @@
  * 整个功能的开关（默认关）+ 五条「本周要不要教练」触发规则，每条单独开关、天数可改。系统管理员改，别人只读；改完留痕。
  * 前三条默认开（7 天没沟通 / 下一步过期 1 天 / 同节点停 14 天），后两条默认关、能自己打开。打开时自己取一遍，页签不用多传。
  */
+import { CardSave, DirtyMark } from "./SaveBar";
 import { useEffect, useState, type ReactNode } from "react";
 import { Card, InputNumber, Switch } from "antd";
 import { InfoTip, WhyOff } from "@/components/SchemeC";
@@ -67,7 +68,7 @@ export default function CoachDeskCard() {
       const r = await 设教练台触发(值);
       if (!r.ok) return r;
       set概况(好(r.概况));
-      set草稿(null);
+      set草稿((x) => (x === 草稿 ? null : x));
       return { ok: true };
     } catch (出错) {
       return { ok: false, error: 动作出错话(出错, "没改成，请稍后再试") };
@@ -111,7 +112,8 @@ export default function CoachDeskCard() {
       {错 && <div className="cdc-err" role="alert">{错}</div>}
       {概况.能改 && (
         <div className="cdc-save">
-          <WhyOff why={!改了 ? 没改话 : !合格 && "有天数没填对，改对才能保存"}><SaveButton disabled={!改了 || !合格} data-testid="coach-desk-save" 做={存}>保存</SaveButton></WhyOff>
+          <DirtyMark k="coach-desk" n={改了 ? 1 : 0} 动作={{ 名: "销售管理工作台", 存: () => (合格 ? 存() : { ok: false, error: "有天数没填对，改对才能保存" }), 弃: () => set草稿(null) }} />
+          <CardSave><WhyOff why={!改了 ? 没改话 : !合格 && "有天数没填对，改对才能保存"}><SaveButton disabled={!改了 || !合格} data-testid="coach-desk-save" 做={存}>保存</SaveButton></WhyOff></CardSave>
         </div>
       )}
     </Card>

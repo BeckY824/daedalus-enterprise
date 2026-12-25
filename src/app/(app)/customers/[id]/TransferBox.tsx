@@ -23,6 +23,8 @@ import { 转让缺话 } from "@/lib/disabled-why";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项选择 } from "../TransferItemized";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 登录失效话 } from "@/lib/login-expired";
+import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 自动分配说明, 自动分配生效话 } from "@/lib/enterprise/cust-auto-assign-words";
 import { 方向来源说明, 区域未填提示, type 分配方向 } from "@/lib/enterprise/customer-region";
 import type { 线 } from "@/lib/enterprise/lead-assign";
@@ -161,7 +163,7 @@ export default function TransferBox({
     try {
       r = 自动中 && 自动 ? await 自动.做(因, 向 ?? undefined) : await 做(o!, 因, 定向中 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : undefined);
     } catch (出错) {
-      r = { ok: false, error: 动作出错话(出错, "没转成，请稍后再试") };
+      r = { ok: false, error: (await 登录失效话()) ?? 动作出错话(出错, "没转成，请稍后再试") };
     }
     set忙(false);
     if (!r.ok) return void set错(r.error);
@@ -353,7 +355,7 @@ export default function TransferBox({
               ? 自动分配生效话
               : 要申请 ? `接手人确认后生效，之前仍在你名下；${作废天数} 天不确认自动作废` : "转了马上换负责人，几秒内可以撤销"}
           </div>
-          {错 && <div ref={错条} className="csq-err" role="alert">{错}</div>}
+          {错 && <div ref={错条} className="csq-err" role="alert">{错}<失效复制钮 话={错} /></div>}
         </div>
       )}
     </Modal>

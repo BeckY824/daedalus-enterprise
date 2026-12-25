@@ -19,8 +19,9 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
-import { 写一批 as 只写一批, 定这批业务线, 沟通没对上项目话 } from "@/lib/enterprise-import/apply";
-import { 撤回一批, 恢复一批, 沟通培育留下话 } from "@/lib/enterprise-import/revert";
+import { 写一批 as 只写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
+import { 沟通客户在公海话 } from "@/lib/enterprise-import/left-text";
+import { 撤回一批, 恢复一批, 沟通培育留下话, 沟通培育低价留下话 } from "@/lib/enterprise-import/revert";
 import { 定冲突 } from "@/lib/enterprise-import/resolve";
 import { 不算补建, 补建创建人, 仅记录用来源 } from "@/lib/project/system-created";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
@@ -210,6 +211,7 @@ describe("项目模式", () => {
     const { 批次Id } = await 导([客户表(), 有别的项目(), 三条()]);
     const r = await 撤回一批(批次Id, 我);
     expect([r.完了, r.留下数]).toEqual([true, 0]);
+    expect(r.培育撤).toBe(1); // 撤回结果里说得出为这批建的培育项目撤了几个
     expect([await prisma.project.count(), await prisma.customer.count()]).toEqual([0, 0]);
     const 回 = await 恢复一批(批次Id, 我);
     expect([回.完了, 回.留下数]).toEqual([true, 0]);
@@ -235,6 +237,17 @@ describe("项目模式", () => {
     const r = await 撤回一批(批次Id, 我);
     expect(await 培育()).toHaveLength(1);
     expect(r.留下.some((x) => x.原因 === 沟通培育留下话)).toBe(true);
+  });
+
+  it("补建项目录过低价成交：撤回时项目、低价记录、导入行都留下，结果里写原因", async () => {
+    const { 批次Id } = await 导([客户表(), 有别的项目(), 三条()]);
+    const p = (await 培育())[0];
+    await prisma.entPriceLog.create({ data: { projectId: p.id, kind: "低价", byUserId: 我.id } });
+    const r = await 撤回一批(批次Id, 我);
+    expect(r.留下.filter((x) => x.原因 === 沟通培育低价留下话).map((x) => x.名称)).toEqual([p.name]);
+    expect(await prisma.project.count({ where: { id: p.id } })).toBe(1);
+    expect(await prisma.entPriceLog.count({ where: { projectId: p.id } })).toBe(1);
+    expect(await prisma.entImportRow.findMany({ where: { batchId: 批次Id, targetId: p.id, kind: "create" }, select: { undo: true } })).toEqual([{ undo: "留下" }]);
   });
 
   const 沟通表 = (内容: string, 商机 = "") =>
@@ -586,6 +599,6 @@ describe("试跑写「写不进」要列出是哪几行、为什么", () => {
     const 张伟 = await prisma.user.findUniqueOrThrow({ where: { email: "zw@x" } });
     const { 报告 } = await 重新试跑(批次Id, { 默认负责人Id: 张伟.id }, 我.id);
     expect(报告.预演?.合计.失败).toBe(2);
-    expect(报告.提醒).toContain(`写不进 2 条（跟进记录.xlsx 第 2 行、跟进记录.xlsx 第 3 行）：${沟通没对上项目话}`);
+    expect(报告.提醒).toContain(`写不进 2 条（跟进记录.xlsx 第 2 行、跟进记录.xlsx 第 3 行）：${沟通客户在公海话}`);
   });
 });

@@ -55,6 +55,7 @@ import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 名字打码页 } from "@/lib/enterprise/name-mask";
 export const dynamic = "force-dynamic";
 
 /** 客户自己部署的服务器（企业版、自部署网页版）：空库那张「开始」卡不说「数据只在你的电脑上」 */
@@ -87,7 +88,7 @@ const 数线索 = (只用项目: boolean) => (只用项目 ? 数新线索() : pr
 /**
  * 首页。配了 AI 就是一个对话面（指标图表去了 /overview）；没配 AI 是「AI 还没配」那一屏（NoAiHome）。
  */
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: string; c?: string }> }) {
+async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: string; c?: string }> }) {
   const user = await requireUser();
   // 公海：开了「N 天没跟进自动放进公海」就一天扫一次（lib/pool-db.ts）。首页是每天第一眼，在这儿扫
   await 自动掉公海(user);
@@ -349,3 +350,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     />
   );
 }
+
+/** 名字里的手机号按看的人打码（T-1099） */
+export default 名字打码页(DashboardPage);

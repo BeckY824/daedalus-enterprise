@@ -6,13 +6,15 @@
  * 结果就地写在键后面一行（原型 g.save / g.notice：不弹顶部提示）：捞回了灰字 status；已不在（没捞成）橙字 status；出错红字 alert
  */
 import { useState } from "react";
-import { Button, Popconfirm } from "antd";
+import { Button } from "antd";
+import { useConsequence } from "@/components/ConsequenceDialog";
 import { 从回收站捞回, type 查号码结果 } from "./number-actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 export default function RescueKey({ 类型, 值, 捞回了 }: { 类型: string; 值: string; 捞回了: (查: 查号码结果) => void }) {
   const [忙, set忙] = useState(false);
   const [话, set话] = useState<{ 话: string; 级: "常" | "警" | "错" } | null>(null);
+  const [问后果, 后果框] = useConsequence();
   async function 捞() {
     set忙(true);
     set话(null);
@@ -29,15 +31,12 @@ export default function RescueKey({ 类型, 值, 捞回了 }: { 类型: string; 
   }
   return (
     <>
-    <Popconfirm
-      title="从回收站捞回"
-      description="带这个号码的客户（连同联系人、项目、跟进）回到删除前的负责人名下或公海"
-      okText="捞回"
-      cancelText="再想想"
-      onConfirm={() => void 捞()}
-    >
-      <Button size="small" loading={忙} data-testid="rescue-from-trash">从回收站捞回</Button>
-    </Popconfirm>
+    <Button size="small" loading={忙} data-testid="rescue-from-trash" onClick={() => void 问后果({
+      题: "从回收站捞回",
+      后果: [{ 标: "回来", 级: "警", 话: "带这个号码的客户（连同联系人、项目、跟进）回到删除前的负责人名下或公海" }],
+      是: "捞回", 否: "再想想", 危: false, 做: () => { void 捞(); },
+    })}>从回收站捞回</Button>
+    {后果框}
     {话 && (
       <span role={话.级 === "错" ? "alert" : "status"} className={话.级 === "错" ? "cu-said cu-said-err" : 话.级 === "警" ? "cu-said cu-said-warn" : "cu-said"}>
         {话.话}

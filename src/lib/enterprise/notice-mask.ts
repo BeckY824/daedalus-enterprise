@@ -18,6 +18,7 @@
  */
 import { 全角转半角 } from "@/lib/fullwidth";
 import { maskPhone } from "@/lib/utils";
+import { 名字号打码 } from "@/lib/name-phone";
 import { 客户编号文字, 短号 } from "@/lib/customer-no";
 
 const 连写号码 = /^(?:(?:\+?86)?1[3-9]\d{9}|0\d{9,11}|[48]00\d{7})$/;
@@ -417,7 +418,7 @@ export function 通知里的客户名(c: { name: string | null | undefined; shor
     const 编号 = 客户编号文字(c.customerNo) ?? (c.id ? 短号(c.id) : "");
     return 编号 ? `客户 ${编号}` : "一位客户";
   }
-  return 通知文字打码(name);
+  return 名字号打码(通知文字打码(name)); // 紧贴字母的号（wx138…）通知那一套不认（T-1099）
 }
 
 /** 撞号台账的键写进通知：手机号打码，邮箱只留头一个字和域名，其余（微信、旺旺 ID、客户名）照文字打码 */

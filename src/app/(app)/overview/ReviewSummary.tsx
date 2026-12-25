@@ -11,7 +11,7 @@ import EmptyState from "@/components/EmptyState";
 import CountUp from "@/components/CountUp";
 import CustomerWorldMap from "./CustomerWorldMap";
 import { 占比字 } from "./data-fmt";
-import type { 复盘概况, 预警行, 卡点分布, 客户分布 } from "@/lib/project/review-extras";
+import { 超时回收被接管话, type 复盘概况, type 预警行, type 卡点分布, type 客户分布 } from "@/lib/project/review-extras";
 
 /** 复盘页「数据 · 现在」多出来的三块（企业版按项目才传，团队版「数据」页不出）。口径见 review-extras.ts */
 export type 复盘概况数 = { 概况: 复盘概况; 预警: 预警行[]; 分布: 卡点分布 };
@@ -44,7 +44,7 @@ function ReviewSummaryRow({ 数, 本位币, 不算 = "商机丢单 / 线索流�
     { k: "已回款", 值: 钱(数.已回款), 数: 数.已回款, 写法: 钱, 注: 折 ? `项目上记的回款，外币按各笔款到日汇率折成 ${本位币}${数.无率笔数 ? `；另有 ${数.无率笔数} 笔没有汇率，未计入折算` : ""}` : `项目上记的回款，只合 ${本位币}${外}`, 全: 全(数.已回款) },
     { k: "待回款", 值: 钱(数.待回款), 数: 数.待回款, 写法: 钱, 注: `合同金额减已回款，${本位币} 合同，${不算}的不算${外}`, 全: 全(数.待回款) },
     数.将回公海 === null
-      ? { k: 项目页回收筛.名, 值: "—", 注: "组织规则里没开超时回收" }
+      ? { k: 项目页回收筛.名, 值: "—", 注: 数.回收接管 ? 超时回收被接管话 : "组织规则里没开超时回收" }
       : { k: 项目页回收筛.名, 值: String(数.将回公海), 数: 数.将回公海, 注: "按项目数 · 按节点天数没跟进就收回", 去: "/projects?f=due-soon", 急: 数.将回公海 > 0 },
   ];
   return <KPI排 格们={格们} 名="复盘概况" />;
@@ -91,7 +91,7 @@ const 不跟批次话 = "不跟导入批次";
 
 /** 卡点分布 + 超时预警，并排（窄了上下）。不跟批次：数据页正按导入批次筛，标题旁写一句「不跟导入批次」 */
 export const 复盘提醒排 = ReviewAlertRow;
-function ReviewAlertRow({ 分布, 预警, 将回公海, 不跟批次 = false }: { 分布: 卡点分布; 预警: 预警行[]; 将回公海: number | null; 不跟批次?: boolean }) {
+function ReviewAlertRow({ 分布, 预警, 将回公海, 回收接管, 不跟批次 = false }: { 分布: 卡点分布; 预警: 预警行[]; 将回公海: number | null; 回收接管?: true; 不跟批次?: boolean }) {
   // R-新5，U-复盘-01：卡点不再在数据页签重画一份，收成一行摘要 + 去卡点页签的链接，数不变
   const 前三 = 分布.按主体.slice(0, 3);
   return (
@@ -124,8 +124,8 @@ function ReviewAlertRow({ 分布, 预警, 将回公海, 不跟批次 = false }: 
           // 规则没开：一条轻条（标签 + 一句话），不占一整块
           <div className="btodo-notice">
             <span className="btodo-notice-t">
-              <span className="btodo-notice-tag">规则未开启</span>
-              <span className="btodo-recycle-off">组织规则里没开超时回收，项目不会因为没跟进自动回公海。</span>
+              <span className="btodo-notice-tag">{回收接管 ? "按客户回收" : "规则未开启"}</span>
+              <span className="btodo-recycle-off">{回收接管 ? 超时回收被接管话 : "组织规则里没开超时回收，项目不会因为没跟进自动回公海。"}</span>
             </span>
           </div>
         ) : 预警.length === 0 ? (

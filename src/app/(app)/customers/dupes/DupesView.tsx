@@ -13,7 +13,8 @@ import "./dupes.css";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { App, Button, Pagination, Segmented } from "antd";
+import { Button, Pagination, Segmented } from "antd";
+import { useConsequence } from "@/components/ConsequenceDialog";
 import EmptyBlock from "@/components/EmptyBlock";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { PageHead } from "@/components/ui";
@@ -41,7 +42,7 @@ const 成员话 = (m: 清单成员) => [m.编号, `负责人 ${谁负责(m)}`, `
 
 export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "普通", 能领 = true }: { 清单: 清单页; 已标: 已标一对[] | null; 只读原因?: string | null; 栏?: "普通" | "公海"; /** 和服务端 领取 同一把尺（能领公海）：不能领的角色不摆「去领取」，改说找谁；不传按能领 */ 能领?: boolean }) {
   const router = useRouter();
-  const { modal } = App.useApp();
+  const [问后果, 后果框] = useConsequence();
   const 切换视图 = useViewAs();
   const 不能写 = 只读原因 ?? (切换视图 ? 看别人视角话 : null);
   const [忙, set忙] = useState<string | null>(null);
@@ -61,14 +62,12 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
   function 点不是同一个人(g: 清单组) {
     if (g.们.length < 3) { void 标(g); return; }
     const 全对 = g.们.length * (g.们.length - 1) / 2;
-    modal.confirm({
-      title: "确认都不是同一个人？",
-      content: g.对们.length === 全对
+    void 问后果({
+      题: "确认都不是同一个人？",
+      后果: [{ 标: "会标", 级: "警", 话: g.对们.length === 全对
         ? `这 ${g.们.length} 家两两都不是同一位；其中有同一位的请先合并`
-        : `这 ${g.们.length} 家里会标 ${g.对们.length} 对互不是同一位；其中有同一位的请先合并`,
-      okText: "都不是同一位，标上",
-      cancelText: "取消",
-      onOk: () => 标(g),
+        : `这 ${g.们.length} 家里会标 ${g.对们.length} 对互不是同一位；其中有同一位的请先合并` }],
+      是: "都不是同一位，标上", 危: false, 做: () => 标(g),
     });
   }
 
@@ -162,8 +161,8 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
           </div>
         )}
         <div className="dp-ops">
-          {g.能并 && 钮(<Button size="small" type="primary" disabled={!!不能写 || 忙 === g.键} onClick={() => 点合并(g, 留, 并)} data-testid="dupe-merge">合并</Button>)}
           {钮(<Button size="small" disabled={!!不能写} loading={忙 === g.键} onClick={() => 点不是同一个人(g)} data-testid="dupe-not-same">不是同一个人</Button>)}
+          {g.能并 && 钮(<Button size="small" type="primary" disabled={!!不能写 || 忙 === g.键} onClick={() => 点合并(g, 留, 并)} data-testid="dupe-merge">合并</Button>)}
         </div>
         {行错?.键 === g.键 && <div className="dp-err" role="alert" title={行错.话}>{行错.话}</div>}
       </li>
@@ -227,6 +226,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
           关={() => set合(null)}
         />
       )}
+      {后果框}
     </div>
   );
 }

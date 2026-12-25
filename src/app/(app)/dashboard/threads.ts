@@ -1,5 +1,6 @@
 "use server";
 
+import { 读数打过码 } from "@/lib/enterprise/name-mask";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
@@ -103,13 +104,13 @@ export async function 列对话(筛?: { scope?: string; 条数?: number }): Prom
     take: Math.min(Math.max(筛?.条数 ?? 200, 1), 200),
     select: { id: true, title: true, lastAskedAt: true, pinnedAt: true, _count: { select: { messages: true } } },
   });
-  return 去掉标题里的ID(rows.map((r) => ({
+  return 读数打过码(await 去掉标题里的ID(rows.map((r) => ({
     id: r.id,
     title: r.title,
     lastAskedAt: r.lastAskedAt.toISOString(),
     pinnedAt: r.pinnedAt?.toISOString() ?? null,
     条数: r._count.messages,
-  })));
+  }))), me.id);
 }
 
 type 存的客户卡 = { id?: unknown; [k: string]: unknown };
@@ -196,7 +197,7 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
   const [标题行] = await 去掉标题里的ID([{ title: c.title }]);
   const 引用们 = await 引用按现在可见(c.messages.map((m) => 解析(m.refs)), { id: me.id, role: me.role });
   const 标带卡 = 企业版();
-  return {
+  return 读数打过码({
     id: c.id,
     title: 标题行.title,
     messages: c.messages.map((m, i) => ({
@@ -210,7 +211,7 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
       createdAt: m.createdAt.toISOString(),
       ...(标带卡 && m.role !== "user" && 带过确认卡(解析(m.steps), 引用们[i]) ? { 带过卡: true } : {}),
     })),
-  };
+  }, me.id);
 }
 
 /** @param scope 在哪一页问的（lib/home-thread 的 scope）。不给 = 不知道，见 migrations/006 */

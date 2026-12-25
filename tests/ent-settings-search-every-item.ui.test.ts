@@ -8,6 +8,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
+import { 北京日期 } from "./helpers/beijing-date";
 import { 设置项们, 搜设置 } from "@/lib/enterprise/settings-registry";
 
 let browser: Browser, 页包: string;
@@ -16,7 +17,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import V from '@/app/(app)/settings/SettingsView';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     window.__act=(n)=>({ok:false,error:'不测'});
-    window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><div className='shell'><main className='main app-content'><V business={DEFAULT_BUSINESS} {...p}/></main></div></App>);`);
+    window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><div className='shell'><main className='main app-content' style={{padding:'22px 26px'}}><V business={DEFAULT_BUSINESS} {...p}/></main></div></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -62,8 +63,8 @@ async function 走(page: Page, 毫秒: number) {
   }
 }
 
-it("1280 / 1440 / 1024 / 390：目录和内容不横向滚，目录里同时只有一项亮", async () => {
-  for (const w of [1280, 1440, 1024, 390]) {
+it("1280 / 1440 / 1920 / 1024 / 390：目录和内容不横向滚，目录里同时只有一项亮", async () => {
+  for (const w of [1280, 1440, 1920, 1024, 390]) {
     const { page, errors } = await 开页(browser, 页包, props, w);
     try {
       await page.getByRole("searchbox", { name: "搜索设置" }).waitFor();
@@ -155,4 +156,28 @@ for (const w of [1280, 390]) {
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 1_500_000);
+}
+
+// T-1091 丙3-1：搜部门 / 成员树落到部门树整块（手机是部门下拉），搜历史起算落到起算日那行
+for (const w of [1366, 390]) {
+  it(`${w} 宽：搜「部门」「成员树」「历史起算」点第一条，落到的块看得见`, async () => {
+    const 有部门 = { ...props, 组织架构: { ...组织架构, 部门: [{ id: "d1", name: "编造部", parentId: null, sort: 0 }], 历史起算: { 日期: null, 已到: false, 今天: 北京日期(0), 生效于: null } } };
+    const { page, errors } = await 开页(browser, 页包, 有部门, w);
+    try {
+      const 框 = page.getByRole("searchbox", { name: "搜索设置" });
+      for (const 词 of ["部门", "成员树", "历史起算"]) {
+        await 框.fill(词);
+        const 钮 = page.locator("[data-set-hit]").first();
+        const id = (await 钮.getAttribute("data-set-hit"))!;
+        const 锚 = 设置项们.find((x) => x.id === id)!.锚;
+        await 钮.click();
+        const 落 = page.locator(`[data-set-id="${锚}"]:visible, [id="${锚}"]:visible`).first();
+        await 落.waitFor();
+        await expect.poll(() => 落.evaluate((el) => { const b = el.getBoundingClientRect(); return b.top < window.innerHeight && b.bottom > 0 && b.height > 0; }), { message: `${词} → ${id}`, timeout: 4000 }).toBe(true);
+        console.log(`[${w}] ${词} → ${id} → ${锚}`);
+        await 框.fill("");
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
 }

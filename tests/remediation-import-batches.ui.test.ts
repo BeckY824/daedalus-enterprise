@@ -40,7 +40,7 @@ it("历史操作者可见；零写入不挂撤销，补空确认写清还原且�
     await page.getByText(/还原 2 位补过空的/).waitFor(); await page.getByRole('button',{name:/不\s*了/}).click();
     expect(await page.evaluate(()=>Reflect.get(window,'__undo'))).toEqual([]);
     const row=page.locator('[data-row-key="written"]'); await row.getByRole('button',{name:/撤\s*销/}).click();
-    await page.locator('.ant-popconfirm').getByRole('button',{name:/撤\s*销/}).click(); await row.getByText('已撤销',{exact:true}).waitFor();
+    await page.locator('.csq').getByRole('button',{name:/撤\s*销/}).click(); await row.getByText('已撤销',{exact:true}).waitFor();
     expect(await page.evaluate(()=>Reflect.get(window,'__undo'))).toEqual(['written']);
   } finally { await page.close(); }
 });

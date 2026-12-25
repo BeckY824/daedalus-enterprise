@@ -525,8 +525,8 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
           ))}
           {录.status === "待提交" && 阶 === "空" && !锁 && (
             <div className="crec-acts">
-              <Button size="small" type="primary" loading={忙} onClick={() => void 交()} data-testid="ptt-submit">提交整理</Button>
               <Button size="small" danger type="text" disabled={忙} onClick={() => set问删(true)} data-testid="ptt-delete">删掉</Button>
+              <Button size="small" type="primary" loading={忙} onClick={() => void 交()} data-testid="ptt-submit">提交整理</Button>
             </div>
           )}
           {问删 && 阶 === "空" && !锁 && (

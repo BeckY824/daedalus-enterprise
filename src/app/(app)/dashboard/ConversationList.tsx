@@ -1,13 +1,13 @@
 "use client";
 
-import { dayjs } from "@/lib/utils";
+import { dayjs, fmtMonthDay } from "@/lib/utils";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Drawer, Dropdown } from "antd";
 import { PlusOutlined, MoreOutlined, RightOutlined, DownOutlined } from "@ant-design/icons";
-import { 新起一屏, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed, 清刚认领 } from "@/lib/home-thread";
-import { 占位标题 } from "./home-look";
+import { 新起一屏, 收起新对话, useNewChat, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed, 清刚认领 } from "@/lib/home-thread";
+import { 占位标题, 聚焦问话框 } from "./home-look";
 import { 对话分组 } from "./chat-groups";
 import { 重命名对话, type 对话概要 } from "./threads";
 import { useDeleteChat } from "./use-delete-chat";
@@ -42,7 +42,9 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
   /** 正在改名的那条。null = 没有 */
   const [改名, set改名] = useState<{ id: string; title: string } | null>(null);
 
-  const 选中 = sp.get("c") ?? 当前对话(首页屏) ?? "";
+  /* 点了「新建对话」（这里或框头那颗）：地址还没换过来，老对话也先不算选中 */
+  const 新建中 = useNewChat(首页屏);
+  const 选中 = 新建中 ? "" : (sp.get("c") ?? 当前对话(首页屏) ?? "");
   /*
     home.threads：点了「新建对话」或这一屏问了第一句、还没落库，列表顶上先占一行（标题 = 第一句截断，和落库同一截法）；
     答完落库、router.refresh 带回真行、对话 id 认领上，占位自己让位
@@ -50,7 +52,6 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
   const 屏 = useThread(首页屏);
   const 屏对话 = useConversationId(首页屏);
   const 刚认领 = useJustClaimed(首页屏);
-  const [刚新建, set刚新建] = useState(false);
   /*
     答完落库、认领上 id、地址 replace 成 ?c= 到 router.refresh 带回真行之间有 1–3 秒：这段列表里还没有它的真行，
     占位不能先让位（旧内容留到新内容就绪）；真行一到（rows 里有这个 id）占位自己消失
@@ -67,22 +68,26 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
     return () => clearTimeout(t);
   }, [等真行, 刚认领]);
   const 占位 = 等真行
-    ? 占位标题({ 第一句: 屏[0]?.question, 对话id: null, 刚新建, 看着老对话: false })
-    : 占位标题({ 第一句: 屏[0]?.question, 对话id: 屏对话, 刚新建, 看着老对话: !!sp.get("c") });
+    ? 占位标题({ 第一句: 屏[0]?.question, 对话id: null, 刚新建: 新建中, 看着老对话: false })
+    : 占位标题({ 第一句: 屏[0]?.question, 对话id: 屏对话, 刚新建: 新建中, 看着老对话: !新建中 && !!sp.get("c") });
   // 收起 / 太窄时成抽屉（lib/middle-pane.ts）。抽屉里点了一条就关上：打开它就是为了换一条
   const 中栏 = useMiddlePane("chat");
   usePaneShortcut(中栏.切换);
   const 关抽屉 = () => 设抽屉("chat", false);
+  /** 抽屉里点的新建：关完抽屉再聚一次焦 */
+  const 待聚焦 = useRef(false);
 
   function 新建() {
+    待聚焦.current = !中栏.露着;
     关抽屉();
-    set刚新建(true);
-    新起一屏(首页屏);
+    新起一屏(首页屏, true);
     router.push("/dashboard");
+    聚焦问话框();
   }
 
   function 打开(id: string) {
     关抽屉();
+    收起新对话(首页屏);
     if (id === 选中) return;
     router.push(`/dashboard?c=${id}`);
   }
@@ -209,6 +214,11 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
         placement="left"
         open={中栏.抽屉开着}
         onClose={关抽屉}
+        afterOpenChange={(开) => {
+          if (开 || !待聚焦.current) return;
+          待聚焦.current = false;
+          聚焦问话框();
+        }}
         closable={false}
         styles={{ wrapper: { width: 手机抽屉 ? "82%" : 280 }, body: { padding: 0, display: "flex", flexDirection: "column" } }}
         rootClassName={`pane-drawer pane-drawer-chat${手机抽屉 ? " pane-drawer-phone" : ""}`}
@@ -237,5 +247,5 @@ export function 重名(rows: { title: string }[]): Set<string> {
 /** 同名对话行尾那个时间：今天、昨天写钟点（组名已经说了哪天），更早写月-日 */
 export function 短时间(at: string): string {
   const d = dayjs(at);
-  return d.isAfter(dayjs().subtract(1, "day").startOf("day")) ? d.format("HH:mm") : d.format("MM-DD");
+  return d.isAfter(dayjs().subtract(1, "day").startOf("day")) ? d.format("HH:mm") : fmtMonthDay(at);
 }

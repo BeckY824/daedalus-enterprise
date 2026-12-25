@@ -43,8 +43,8 @@
   font-family: var(--font-num);
   font-size: var(--fs-num);
   white-space: nowrap;
-  font-weight: 600;
-  line-height: 1.15;
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-tight);
   color: var(--ink);
   letter-spacing: -0.5px;
   font-variant-numeric: tabular-nums;
@@ -65,7 +65,7 @@
 
 .section-title {
   font-size: var(--fs-body);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: var(--ink);
 }
 
@@ -96,7 +96,7 @@
 /* 标题和紧跟着它的那一小块（客户页的「客户 / 公海」页签）摆一行 */
 .page-head-t { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
 /* 条线总管理页头的只读徽章（T-0275）：浅灰底小胶囊、无边；手机宽放不下整块换行，不裁不省略 */
-.line-scope-badge { display: inline-block; max-width: 100%; margin-top: 4px; padding: 2px 10px; border-radius: var(--r-tag); background: var(--hover); color: var(--text-muted); font-size: var(--fs-note); line-height: 20px; white-space: normal; overflow-wrap: anywhere; }
+.line-scope-badge { display: inline-block; max-width: 100%; margin-top: 4px; padding: 2px 10px; border-radius: var(--r-tag); background: var(--hover); color: var(--text-muted); font-size: var(--fs-note); line-height: var(--lh); white-space: normal; overflow-wrap: anywhere; }
 /* 列表页头「导入批次：… ×」（11-19，数据页按批次点进来）：批次名长，一行省略、悬停看全，窄屏不撑出页宽 */
 .batch-filter-tag { display: inline-flex; align-items: center; height: 32px; max-width: 100%; min-width: 0; margin-inline-end: 0; font-size: var(--fs-body); }
 .batch-filter-tag .anticon-close { flex: none; }
@@ -166,7 +166,7 @@
   background: var(--pop-bg);
   border: .5px solid var(--line);
   box-shadow: 0 10px 28px rgba(72, 98, 134, 0.16), 0 1px 3px rgba(72, 98, 134, 0.08);
-  color: var(--ink); font-size: var(--fs-min); line-height: 1.5; min-width: 0; overflow-wrap: anywhere;
+  color: var(--ink); font-size: var(--fs-min); line-height: var(--lh); min-width: 0; overflow-wrap: anywhere;
 }
 /* 收起的左栏（56 宽）里铃铛的未读数往右上外移一点，不压铃铛图标本身（P1-1） */
 :root:root .rail-mini .notice-bell-badge > .ant-badge-count { top: -4px; right: -4px; inset-inline-end: -4px; }
@@ -179,7 +179,7 @@
   max-width: min(480px, calc(100vw - 16px));
   padding: 6px 10px;
   font-size: var(--fs-note);
-  line-height: 1.5;
+  line-height: var(--lh);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   pointer-events: none;
@@ -206,9 +206,10 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
+b, strong { font-weight: var(--fw-strong); }
 .link-strong {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--fw-strong);
 }
 
 .link-strong:hover {
@@ -233,13 +234,13 @@
   place-items: center;
   color: var(--on-ink);
   font-size: var(--fs-body);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   flex: none;
 }
 
 /* 列表里「所属客户」那一格：头像 + 人名，有公司时人名下面一行灰字（CustomerLink） */
 .cust-link { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; vertical-align: middle; }
-.cust-link-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.cust-link-t { display: flex; flex-direction: column; min-width: 0; line-height: var(--lh-snug); }
 .cust-link-co { color: var(--text-muted); font-size: var(--fs-note); }
 /* 11-04 起客户名、公司名各一行：放不下打省略号，悬停看全文（TruncTip）；链接自己截，不出界（推翻 10-30「折行显示完整」） */
 .cust-link-t > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -323,3 +324,15 @@
 .ant-modal-footer > .ant-btn + .why-off { margin-inline-start: var(--s2); }
 .why-off[data-off] { cursor: not-allowed; }
 .why-off[data-off] > :is(button, .ant-btn):disabled { pointer-events: none; }
+
+/* 原来写在行内的几样（行内样式守卫） */
+.u-contents { display: contents; }
+.ant-tag.u-tag-flush { margin: 0; }
+.pool-rate-card { max-width: 260px; }
+.pool-rate-btn { border: 0; padding: 0; background: none; cursor: pointer; flex: none; }
+.rec-src { margin-top: 2px; }
+:root:root .rec-src > .rec-src-btn { font-size: var(--fs-min); color: var(--text-muted); }
+:root:root .rec-src > .rec-src-pre {
+  margin: 6px 0 0; padding: 10px 12px; background: var(--workbench); border: 1px solid var(--line-soft); border-radius: var(--r-ctl);
+  font-size: var(--fs-note); line-height: var(--lh-loose); white-space: pre-wrap; word-break: break-word; font-family: inherit; color: var(--ink-soft); max-height: 320px; overflow: auto;
+}

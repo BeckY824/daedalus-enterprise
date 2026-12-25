@@ -48,9 +48,9 @@ beforeAll(async () => {
         const n=o.行数??4;
         里=<BoardTalks 数={{总数:o.总数??n,页:1,行:沟通(n)}} 段={o.段??'all'} 区间={o.区间} 方式={o.方式??''} 只看自己={false} 缺={o.缺==null?undefined:{总数:o.缺,行:缺行(Math.min(5,o.缺))}}/>;
       } else {
-        const 概={在跟:12,逾期任务:3,未解决卡点:0,已回款:123456,待回款:7890,外币项目:o.外币??0,将回公海:o.将回公海===undefined?2:o.将回公海};
+        const 概={在跟:12,逾期任务:3,未解决卡点:0,已回款:123456,待回款:7890,外币项目:o.外币??0,将回公海:o.将回公海===undefined?2:o.将回公海,回收接管:o.接管};
         const 预警=Array.from({length:o.预警??2},(_,i)=>({id:'w'+i,名:'要回公海的项目'+i+长,节点:'潜客培育',负责人:'小'+i,回收日:'2026-11-0'+(i+2)}));
-        里=<><复盘概况排 数={概} 本位币="CNY"/><复盘提醒排 分布={o.分布??{总数:0,按主体:[],按状态:[]}} 预警={预警} 将回公海={概.将回公海}/></>;
+        里=<><复盘概况排 数={概} 本位币="CNY"/><复盘提醒排 分布={o.分布??{总数:0,按主体:[],按状态:[]}} 预警={预警} 将回公海={概.将回公海} 回收接管={概.回收接管}/></>;
       }
       createRoot(document.getElementById('root')).render(<App><main style={{padding:16}}>{里}</main></App>);
     };
@@ -222,6 +222,14 @@ it("数据 · 现在：六格 KPI、链接、逾期有数标红；卡点摘要 +
   expect(await 警.first().innerText()).toMatch(/要回公海的项目0[\s\S]*潜客培育 · 小0[\s\S]*2026-11-02 收回/);
   expect(await page.getByRole("link", { name: "看全部 2 个 ›" }).getAttribute("href")).toBe("/projects?f=due-soon");
   expect(errors).toEqual([]); await page.close();
+});
+
+it("数据 · 现在：超时回收开着但被客户回收接管 → 照实说，不说没开", async () => {
+  const { page } = await 打开({ 页: "data", 将回公海: null, 接管: true, 预警: 0 });
+  const 话 = await page.locator('section[aria-label="超时预警"]').innerText();
+  expect(话).toContain("超时回收开着，但被「客户回收」接管");
+  expect(话).not.toContain("没开超时回收");
+  await page.close();
 });
 
 it("数据 · 现在：超时回收没开 → 那格「—」、预警写一句话；开了没项目 → 空态；没卡点 → 空态", async () => {

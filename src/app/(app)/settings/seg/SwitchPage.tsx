@@ -15,7 +15,7 @@ export const 开关分段: readonly { 名: string; 规则: readonly 规则名[];
   { 名: "线索", 规则: ["线索分配", "主动放弃", "市场复核", "超时自动转", "免打扰", "周末白天计时", "退回前判断"], 开关: ["auto_assign", "lead_quota", "market_judge", "scan_detect", "repeat_sleep_assign", "dedup_trace_card", "stop_clock", "receive_calendar"] },
   { 名: "跟进与沟通", 规则: ["无意义沟通拦", "WhatsApp要手机号"], 开关: ["script_library", "recording_star"] },
   { 名: "财务", 规则: [], 开关: ["finance_mgmt", "finance_board", "multi_contract", "invoice_ocr", "payment_fx", "settle_pick", "settle_base_off"] },
-  { 名: "公海与项目", 规则: [], 开关: ["pending_claim_remind", "pool_by_line"] },
+  { 名: "公海与项目", 规则: [], 开关: ["pending_claim_remind", "pool_by_line", "pool_rating"] },
   { 名: "AI", 规则: [], 开关: ["paste_direct_write", "paste_confirm_first", "paste_autofill", "paste_autoadvance"] },
   { 名: "飞书", 规则: [], 开关: ["feishu_inbound", "feishu_notice_card"] },
 ];

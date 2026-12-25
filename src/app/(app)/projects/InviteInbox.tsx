@@ -100,8 +100,8 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
               <span style={灰字样式}>{fmtDate(r.createdAt)} · 7 天没处理自动作废</span>
             </span>
             <WhyOff why={视图中 && 视图只读话}><Space>
-              <Button type="primary" loading={忙 === r.id} disabled={!!忙 || 视图中} onClick={() => void 批(r, true)}>同意</Button>
               <Button disabled={!!忙 || 视图中} onClick={() => void 批(r, false)}>拒绝</Button>
+              <Button type="primary" loading={忙 === r.id} disabled={!!忙 || 视图中} onClick={() => void 批(r, true)}>同意</Button>
             </Space></WhyOff>
             {错[r.id] && <div role="alert" className="cd-task-err">{错[r.id]}</div>}
           </div>
@@ -118,8 +118,8 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
             {r.角色 && <Tag style={{ marginLeft: 8 }}>{r.角色}</Tag>}
           </span>
           <WhyOff why={视图中 && 视图只读话}><Space>
-            <Button type="primary" loading={忙 === r.id} disabled={!!忙 || 视图中} onClick={() => void 同意(r)}>同意</Button>
             <Button disabled={!!忙 || 视图中} onClick={() => 拒绝(r)}>拒绝</Button>
+            <Button type="primary" loading={忙 === r.id} disabled={!!忙 || 视图中} onClick={() => void 同意(r)}>同意</Button>
           </Space></WhyOff>
           {错[r.id] && <div role="alert" className="cd-task-err">{错[r.id]}</div>}
         </div>

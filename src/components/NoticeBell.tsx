@@ -1,5 +1,6 @@
 "use client";
 
+import { 报链接 } from "@/lib/link-focus";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { 数据失效事件, 来了新通知, 该我问, type 铃铛位 } from "@/lib/page-fresh";
@@ -193,7 +194,9 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     if (r.link) {
       set开着(false);
       // 带 ?giveup=1 的（11-21）：点这一条只去看，不弹放弃框；要放弃点下面那颗「放弃（豁免）」
-      去页.push(去放弃参数(r.link));
+      const 到 = 去放弃参数(r.link);
+      去页.push(到);
+      报链接(到); // 正停在那一页：卡不重挂，叫它再滚一次
     }
   };
   /** 正在放弃的那条（原地弹框）；放弃成了的：项目 id → 接手人 */

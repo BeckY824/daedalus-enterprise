@@ -50,7 +50,9 @@ export async function 开页(browser: Browser, bundle: string, props: unknown, w
   await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings.css") });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings-1214.css") }); // 页面里由 settings/page.tsx 引，这里照加
+  await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings-members.css") }); // 同上
   await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings-frame.css") });
+  await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings-drawer.css") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), props);
   return { page, errors };

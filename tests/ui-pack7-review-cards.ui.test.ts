@@ -79,7 +79,7 @@ const 样式 = (page: Page, 选: string, n = 0) => page.locator(选).nth(n).eval
   return { 边: ["Top", "Right", "Bottom", "Left"].map((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`))), 圆角: c.borderTopLeftRadius, 影: c.boxShadow, 底: c.backgroundColor, 高: el.getBoundingClientRect().height, 左: el.getBoundingClientRect().left, 右: el.getBoundingClientRect().right, 上: el.getBoundingClientRect().top, 下: el.getBoundingClientRect().bottom };
 });
 
-it("T-0235 / T-0237 任务页签：待办卡没有 1px 边、14 圆角、无阴影；4 格各自独立、格距 16，选中的只描边", async () => {
+it("T-0235 / T-0237 任务页签：待办卡没有 1px 边、14 圆角、无阴影；4 格各自独立、格距 16，选中的不画框", async () => {
   for (const w of [390, 768, 1024, 1199, 1200, 1240, 1280, 1366, 1440, 1536]) {
     const { page, errors } = await 开(w, "__任务");
     await page.locator(".btodo-cards").waitFor();
@@ -92,9 +92,8 @@ it("T-0235 / T-0237 任务页签：待办卡没有 1px 边、14 圆角、无阴�
       const s = await 样式(page, ".btodo-card", i);
       expect(s.边, `${w} 格 ${i} 没边`).toEqual([0, 0, 0, 0]);
       expect(s.圆角, `${w} 格 ${i} 圆角`).toBe("20px");
-      // 用户 12-25：选中只描一圈 --ring-select，不铺底；没选中的照旧无影
-      if (await 卡们.nth(i).evaluate((el) => el.classList.contains("is-on"))) expect(s.影, `${w} 格 ${i} 描边环`).toContain("0px 0px 0px 2px");
-      else expect(s.影, `${w} 格 ${i} 无影`).toBe("none");
+      // 用户 12-25：选中也不画框，只卡名加粗
+      expect(s.影, `${w} 格 ${i} 无影`).toBe("none");
     }
     // 横排（>480 的容器）时：相邻两格之间正好 16；2×2 时同行的格距也是 16
     const a = await 样式(page, ".btodo-card", 0), b = await 样式(page, ".btodo-card", 1);

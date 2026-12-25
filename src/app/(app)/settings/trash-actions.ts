@@ -12,7 +12,7 @@ import { 能力 } from "@/lib/capability";
 import { 恢复到停用负责人通知 } from "@/lib/enterprise/notice-sources";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import {
   回收站列表, 恢复, 彻底删除, 能管回收站, 能彻底删除, 回收站叫法, 软删表,
   type 回收站条目, type 软删表名,
@@ -29,7 +29,7 @@ export async function 回收站列表动作(): Promise<{ ok: true; 条目: 回�
   const me = await requireUser();
   if (!能力("recycle-bin")) return 没开;
   if (!(await 能管回收站(me))) return { ok: false, error: "只有系统管理员或回收站副手能看回收站" };
-  return { ok: true, 条目: await 回收站列表(me), 能彻底删除: await 能彻底删除(me) };
+  return { ok: true, 条目: await 名字打过码(await 回收站列表(me)), 能彻底删除: await 能彻底删除(me) };
 }
 
 export async function 恢复回收站(t: 软删表名, id: string) {

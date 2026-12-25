@@ -1,11 +1,11 @@
 /* ---------- 12-08 J 客户详情「还没有项目」空态卡：纯白 16px 卡，顶栏「项目 N」+ 极淡分割线，下面居中图标 + 标题 + 副文案 + 品牌蓝主按钮 ---------- */
 .cd-empty-card { border-radius: var(--r-hero); background: var(--panel); overflow: hidden; }
 :root:root .cd-empty-card > .cd-zh { margin: 0; padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line-soft); }
-.cd-cap-n { color: var(--text-muted); font-weight: 400; }
+.cd-cap-n { color: var(--text-muted); font-weight: var(--fw-regular); }
 :root:root .cd-empty-card > .cd-empty { padding: 40px var(--s4); background: none; border-radius: 0; display: flex; flex-direction: column; align-items: center; }
 :root:root .cd-empty-card > .cd-empty-compact { align-items: stretch; padding: var(--s4); }
 .cd-empty-ic { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-bottom: var(--s3); border-radius: var(--r-icon); background: var(--brand-bg); color: var(--brand); font-size: var(--ic); }
-:root:root .cd-empty-card .cd-add-big { height: 34px; margin-top: var(--s4); padding: 0 var(--s4); border: 0; border-radius: var(--r-ctl); background: var(--brand); color: var(--panel); font-weight: 500; box-shadow: 0 2px 6px var(--brand-line); }
+:root:root .cd-empty-card .cd-add-big { height: 34px; margin-top: var(--s4); padding: 0 var(--s4); border: 0; border-radius: var(--r-ctl); background: var(--brand); color: var(--panel); font-weight: var(--fw-strong); box-shadow: 0 2px 6px var(--brand-line); }
 :root:root .cd-empty-card .cd-add-big:hover { background: var(--brand-deep); color: var(--panel); }
 
 /* ---------- 客户详情页照首页面板（12-08 用户：详情页没参考首页的间隔与圆框）----------

@@ -9,6 +9,8 @@
  * - 占位词表走 三态存占位词（能改后台设置的人），整张换掉；服务端会去掉空白、标点、统一小写，存完按服务端回的显示
  * - 成交客户活跃段、继续持有、转让归零、冷项目这几块的数这里不摆（构想页只画了三个天数），照组织规则里存的 / 默认值
  */
+import { useSaved } from "@/lib/settings-draft";
+import { CardSave } from "./SaveBar";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Select, Space, Switch, Tag } from "antd";
@@ -140,10 +142,13 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
   const { 刚存, 错, set错, 问后果, 后果框, 提示条, 忙, set忙, 存, 开关 } = useTriSwitch(value);
   const { 三态, 挡 } = value;
   const [天, set天] = useState<Record<(typeof 套们)[number], 三态天数>>({ 内贸: { ...三态.内贸 }, 外贸: { ...三态.外贸 } });
-  const 改了几项 = 套们.reduce((n, t) => n + 项们.filter(({ k }) => 天[t][k] !== 三态[t][k]).length, 0);
+  const [底, 记存] = useSaved<typeof 天>({ 内贸: { ...三态.内贸 }, 外贸: { ...三态.外贸 } });
+  const 改了几项 = 套们.reduce((n, t) => n + 项们.filter(({ k }) => 天[t][k] !== 底[t][k]).length, 0);
   const 改了 = 改了几项 > 0;
+  // 卡上的放弃和浮条的放弃同一个：退到最近存好的值（页面还没刷新时 三态 仍是旧的）
+  const 弃 = () => { set天(底); set错(""); };
   // 没存就关先问（原型 st.dirty）：登记给设置浮层；改了就浮出保存条（贴底，不跟着滚走）
-  useDirtyMark("recycle-days", 改了几项);
+  useDirtyMark("recycle-days", 改了几项, 三态.开 ? "单独" : { 名: "自动回收", 存: () => 存天数().then((r) => r ?? { ok: true }), 弃 });
 
   /**
    * 存天数（PR10a）：客户回收开着时改了天数，今晚的夜扫按新天数对全员重算——先数一遍会变几位，确认了才存；
@@ -151,7 +156,12 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
    */
   const 存天数 = async () => {
     const 改: Parameters<typeof 改组织规则>[0] = { 三态: { 内贸: 天.内贸, 外贸: 天.外贸 } };
-    if (!三态.开) return void 存(改, true, false);
+    const 存并记 = async (框里?: boolean) => {
+      const r = await 存(改, true, 框里);
+      if (r.ok) 记存(天);
+      return r;
+    };
+    if (!三态.开) return 存并记(false);
     set忙(true);
     // 预览要整库算一遍，客户多时可能慢：最多等 5 秒，过时就不写数字、照常弹确认
     const 看 = await Promise.race([
@@ -162,7 +172,7 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
     // 没权限、天数不对这类服务端明说不行的，直接说，不弹确认
     if (看 && !看.ok) return void set错(("error" in 看 && 看.error) || "没改成，请稍后再试");
     const 数 = 看?.ok ? 看.预览 : null;
-    const 改了的 = 套们.flatMap((t) => 项们.filter(({ k }) => 天[t][k] !== 三态[t][k]).map(({ k }) => `${t}客户${k === "进公海" ? `${三态显示名("待回收")}后进公海` : `进入${三态显示名(k)}`}：${三态[t][k]} → ${天[t][k]} 天`));
+    const 改了的 = 套们.flatMap((t) => 项们.filter(({ k }) => 天[t][k] !== 底[t][k]).map(({ k }) => `${t}客户${k === "进公海" ? `${三态显示名("待回收")}后进公海` : `进入${三态显示名(k)}`}：${底[t][k]} → ${天[t][k]} 天`));
     void 问后果({
       题: "改客户回收天数？",
       后果: [
@@ -174,7 +184,7 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
       是: "确认修改",
       危: false,
       宽: 480,
-      做: () => 存(改, true),
+      做: () => 存并记(),
     });
   };
 
@@ -221,12 +231,12 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
           <p>客户名下内贸、外贸项目都有时取较长的一套；没有项目或项目都是「暂不分配」的按内贸。名下有订单阶段、没结束项目的客户不回收（一直算活跃），商机阶段照常计时。改了天数当晚按新的重算。</p>
         </details>
         {!挡 && (
-          <div className={`tri-save${改了 ? " tri-dirty" : ""}`}>
+          <div className={`tri-save${改了 ? " tri-dirty" : ""}`} data-own-save="recycle-days">
             {改了 && <span className="tri-dirty-t">改了 {改了几项} 项，还没保存</span>}
-            {改了 && <Button data-set-id="recycle.act.recycletab1" disabled={忙} onClick={() => { set天({ 内贸: { ...三态.内贸 }, 外贸: { ...三态.外贸 } }); set错(""); }}>放弃</Button>}
-            <WhyOff why={!改了 && !刚存 && 没改话}><Button data-set-id="recycle.act.recycletab2" type="primary" disabled={(忙 || !改了) && !刚存} onClick={() => void 存天数()} className={刚存 ? "tri-saved" : undefined}>
+            {改了 && <Button data-set-id="recycle.act.recycletab1" disabled={忙} onClick={弃}>放弃</Button>}
+            {(() => { const 钮 = <WhyOff why={!改了 && !刚存 && 没改话}><Button data-set-id="recycle.act.recycletab2" type="primary" disabled={(忙 || !改了) && !刚存} onClick={() => void 存天数()} className={刚存 ? "tri-saved" : undefined}>
               {刚存 ? "✓ 已保存" : "保存"}
-            </Button></WhyOff>
+            </Button></WhyOff>; return 三态.开 ? 钮 : <CardSave>{钮}</CardSave>; })()}
             {错 && <span className="tri-err" role="alert">{错}</span>}
           </div>
         )}

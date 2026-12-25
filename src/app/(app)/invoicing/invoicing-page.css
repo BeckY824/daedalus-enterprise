@@ -21,7 +21,7 @@
 .recon-note { margin: 0; color: var(--text-muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
 .recon-warn { color: var(--danger-text); }
 .recon-sec { margin-top: 16px; }
-.recon-h { margin: 12px 0 4px; font-weight: 600; }
+.recon-h { margin: 12px 0 4px; font-weight: var(--fw-strong); }
 .recon-list { margin: 0; padding: 0; list-style: none; }
 .recon-list > li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .recon-who { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
@@ -41,4 +41,4 @@
 
 /* 开票申请处理列表（T-1056） */
 .inv-asks { margin-bottom: 20px; }
-.inv-asks-h { margin: 0 0 8px; font-size: var(--fs-body); font-weight: 600; }
+.inv-asks-h { margin: 0 0 8px; font-size: var(--fs-body); font-weight: var(--fw-strong); }

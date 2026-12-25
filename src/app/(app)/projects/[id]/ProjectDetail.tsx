@@ -60,6 +60,7 @@ import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地�
 import { useViewAs, 看别人时收, 项目只看 } from "./view-only"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
+import { useFocusLoop } from "@/components/FocusLoop";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格, 去提成卡填底价, 开右栏格 } from "./ProjectFillRequired";
 import { CustomerReadonlyCard } from "./CustomerReadonlyCard";
 import { 填法表, 客户格, type 窗外去处, type 草稿们, type 已签收格 } from "@/lib/project/required-fill";
@@ -777,6 +778,7 @@ export default 看别人时收(function ProjectDetail({
   const [只看接手后, set只看接手后] = useState(false);
   /** 企业版页头具名按钮开的那个框（10-31 R6），一次只开一个 */
   const [头部框, set头部框] = useState<头部框 | null>(null);
+  const 圈住补填 = useFocusLoop(头部框 === "完成"); const 完成钮 = useRef<HTMLButtonElement>(null);
   const 必填草稿 = useRef<Record<string, 草稿们>>({}); const 补填拦关 = useRef<(() => boolean) | null>(null);
   const 当前: 位置 = { phase: p.phase, node: p.node, result: p.result };
   const 字典 = 字典of(p.企业版, p.出口叫法);
@@ -881,7 +883,8 @@ export default 看别人时收(function ProjectDetail({
         const 话 = r.成了话 ?? 成了;
         if (r.提示) 就地.warning([话, 推, r.提示].filter(Boolean).join("；"));
         else if (话 || 推) 就地.success([话, 推].filter(Boolean).join("；"));
-        router.refresh();
+        // 改节点改成了的，服务端回话里已带整页重画（T-0854）；别的照旧自己刷
+        if (!(选?.节点动作 && r.变了)) router.refresh();
       }
       return r.ok;
     } catch (e) {
@@ -949,7 +952,7 @@ export default 看别人时收(function ProjectDetail({
     if (附.可撤) {
       const 页上: 位置 = { phase: p.phase, node: p.node, result: p.result ?? null };
       const 回: { r?: Awaited<ReturnType<typeof 改项目节点>> } = {};
-      void 跑(async () => (回.r = await 改项目节点(p.id, 到, null, null, 入口)), undefined, 没推报错(附.存过, 就地.error)).then((ok) => {
+      void 跑(async () => (回.r = await 改项目节点(p.id, 到, null, null, 入口)), undefined, { ...没推报错(附.存过, 就地.error), 节点动作: true }).then((ok) => {
         if (!ok) return;
         const 原 = 回.r && "原" in 回.r && 回.r.原 ? 回.r.原 : null;
         const 回到: 位置 = 原 ? { phase: 原.phase, node: 原.node, result: 原.result } : 页上;
@@ -959,14 +962,14 @@ export default 看别人时收(function ProjectDetail({
           话: `${附.成了 ?? `已改到 ${位置文字(到, 字典)}`}${撤了计划 ? "（培育计划已撤，不随撤销恢复）" : ""}`,
           撤销: async () => {
             const r = await 改项目节点(p.id, 回到, null, { 期望在: 到, ...(原 ? { 下一步: { 文字: 原.下一步文字, 时间: 原.下一步时间 } } : {}) });
-            router.refresh();
+            if (!(r.ok && r.变了)) router.refresh();
             return r;
           },
         });
       });
       return;
     }
-    void 跑(() => 改项目节点(p.id, 到, null, null, 入口), 附.成了 ?? `已改到 ${位置文字(到, 字典)}`, 没推报错(附.存过, 就地.error));
+    void 跑(() => 改项目节点(p.id, 到, null, null, 入口), 附.成了 ?? `已改到 ${位置文字(到, 字典)}`, { ...没推报错(附.存过, 就地.error), 节点动作: true });
   };
 
   /**
@@ -1002,7 +1005,7 @@ export default 看别人时收(function ProjectDetail({
         const r = await (终止 ? 终止项目进程(p.id, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }) : 改项目节点(p.id, 到, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }));
         if (!r.ok) return r;
         if ("成了话" in r && r.成了话) 就地.success(r.成了话);
-        router.refresh();
+        if (!("变了" in r && r.变了)) router.refresh();
       },
     });
   };
@@ -1062,6 +1065,8 @@ export default 看别人时收(function ProjectDetail({
     缺项们.push({ 键, 叫: 必填叫法(键), 判有效: 没有效沟通 && p.有效沟通差.includes(必填叫法(键)) });
   }
   const 判有效数 = 缺项们.filter((x) => x.判有效).length;
+  // T-1127：灰因只是线索验证缺项、且缺项块已逐项列出时，按钮下不再重复那一句；在哪填、还要记沟通并进缺项块说明行。悬停和服务端原话不动
+  const 灰因并入 = 卡有效沟通 && 完成不了 === 缺有效沟通话 && p.有效沟通差.every((叫) => 缺项们.some((x) => x.键 === 叫法到键(叫)));
   // 客户页项目区：缺项里落在「客户资料」卡上的几项，收起那一行写出来（联系方式在联系人卡、来源那张卡上没有，不算）
   useReport资料缺(嵌入 ? 缺项们.filter((x) => x.键 in 客户资料格 && x.键 !== "联系方式" && x.键 !== "来源").length : 0);
   /*
@@ -1291,13 +1296,15 @@ export default 看别人时收(function ProjectDetail({
   };
   /** dt.stage 补填小框（挂在「完成节点」上的 Popover 里）：M-节点-05/09 先查这个节点的必填（占位值不算填了），缺了当场填（11-03 一窗填完），
    * 齐了写能推到哪。缺着谁都推不了（客户 11-19 定稿）。Esc 收起；打开时焦点落到第一格 */
-  const 完成补填框 = () => (
+  const 关补填并回钮 = () => { 关头部框(); window.requestAnimationFrame(() => 完成钮.current?.focus({ preventScroll: true })); };
+  const 完成补填框 = () => 圈住补填(
     <div
       className="pd-fill-pop-body"
       role="dialog"
       aria-label={`完成节点 · ${显项目名}`}
       ref={补填首焦点}
-      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); 关头部框(); } }}
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); 关补填并回钮(); } }}
+      onClick={(e) => { if (嵌入 && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) && (e.target as Element).closest("a[href*='#field-']")) set头部框(null); }} // 人已在客户页：框不收，焦点圈会把焦点从那一格抢回来
     >
       <div className="pd-fill-pop-t">完成节点 · {显项目名}</div>
       <ProjectFillRequired
@@ -1312,7 +1319,7 @@ export default 看别人时收(function ProjectDetail({
         交付还差={完成到?.result && 是交付(完成到.result) ? 差 : undefined}
         忙={忙}
         on完成={(存过) => { set头部框(null); void 完成(存过); }}
-        on关={关头部框} 拦关={补填拦关}
+        on关={关补填并回钮} 拦关={补填拦关}
         on去={去补必填}
         读草稿={() => 必填草稿.current[p.id]}
         留草稿={(草稿) => { 必填草稿.current[p.id] = 草稿; }}
@@ -1359,7 +1366,7 @@ export default 看别人时收(function ProjectDetail({
                   }}
                   content={完成补填框}
                 >
-                  <Button className="proj-done-btn" loading={等预检} disabled={忙 || !!完成灰} aria-haspopup="dialog" aria-expanded={头部框 === "完成"}>完成节点</Button>
+                  <Button ref={完成钮} className="proj-done-btn" loading={等预检} disabled={忙 || !!完成灰} aria-haspopup="dialog" aria-expanded={头部框 === "完成"}>完成节点</Button>
                 </Popover>
               ) : <Button className="proj-done-btn" loading={等预检} disabled={忙 || !!完成灰} onClick={() => 完成()}>完成节点</Button>, 点灰完成)}
               {菜单.length > 0 && (
@@ -1400,8 +1407,8 @@ export default 看别人时收(function ProjectDetail({
               <div style={{ minWidth: 0 }}>
                 <div className="proj-where-label">回收日</div>
                 {p.验证不收
-                  ? <div data-testid="proj-recycle-verifying" style={{ lineHeight: "28px", color: "var(--text-muted)" }}>验证中，不回收</div>
-                  : <div style={{ lineHeight: "28px", color: 回公海颜色[回.级别], fontWeight: 回.级别 === "常" ? undefined : 600 }}>{回.文字}</div>}
+                  ? <div data-testid="proj-recycle-verifying" style={{ lineHeight: "var(--ctl-h-sm)", color: "var(--text-muted)" }}>验证中，不回收</div>
+                  : <div style={{ lineHeight: "var(--ctl-h-sm)", color: 回公海颜色[回.级别], fontWeight: 回.级别 === "常" ? undefined : 600 }}>{回.文字}</div>}
               </div>
             );
           })()}
@@ -1440,7 +1447,7 @@ export default 看别人时收(function ProjectDetail({
           结局色={异常 ? "error" : 交付了 ? "success" : "default"}
           成功交付={交付了}
           动作={节点可改 || (p.能记沟通 && !嵌入) ? 进程钮 : undefined}
-          提示={p.result && 节点可改 ? undefined : 完成不了}
+          提示={灰因并入 || (p.result && 节点可改) ? undefined : 完成不了}
           卡头={嵌入?.页签行}
           停留天数={p.节点停留天数}
           不摆阶段页签={!!嵌入}
@@ -1484,7 +1491,7 @@ export default 看别人时收(function ProjectDetail({
           <div className="proj-miss-help">
             {([
               判有效数 > 0 && 节点缺.length > 0 ? `带 • 的 ${判有效数} 项也是判「有效」要的` : "",
-              缺需求 && !能去填 ? "需求状态在「项目画像」里选" : "",
+              缺需求 && (!能去填 || 灰因并入) ? "需求状态在「项目画像」里选" : "",
               p.必填?.缺联系方式 && 缺项们.some((x) => x.键 === "主联系人")
                 ? (p.必填.缺联系方式.name?.trim()
                   ? <>{缺联系方式前半}，请给 <span className="proj-fill-contact-name" title={p.必填.缺联系方式.name}>{p.必填.缺联系方式.name}</span> 补一条</>
@@ -1492,7 +1499,7 @@ export default 看别人时收(function ProjectDetail({
                 : "",
               能去填 ? "点一项直接去填" : "",
               "「暂无」「-」这类占位不算填了",
-            ] as ReactNode[]).filter(Boolean).map((x, i) => <Fragment key={i}>{i > 0 && "；"}{x}</Fragment>)}{显示验证缺 ? 沟通半句 : ""}
+            ] as ReactNode[]).filter(Boolean).map((x, i) => <Fragment key={i}>{i > 0 && "；"}{x}</Fragment>)}{显示验证缺 || 灰因并入 ? 沟通半句 : ""}
           </div>
         </div>
       )}
@@ -1528,7 +1535,7 @@ export default 看别人时收(function ProjectDetail({
       <span {...键}>金额核实</span>
       {p.金额待核.待核
         ? <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="proj-amount-pending-tag">{待核角标字}</Tag>
-        : <span className="proj-one">—</span>}
+        : <span className="proj-one rec-field-empty">—</span>}
       {p.金额待核.能切 && (
         <Button type="link" size="small" disabled={忙} data-testid="proj-amount-pending-toggle" onClick={() => void 切待核(!p.金额待核!.待核)}>
           {p.金额待核.待核 ? "取消待核" : "标为待核"}
@@ -2254,10 +2261,10 @@ export default 看别人时收(function ProjectDetail({
   );
   const 企业版页头钮 = (p.能领取 || !!p.领取不给 || !!转给钮 || p.能放公海 || !!p.能删 || 摆并进 || 摆跨并) && (
     <Space wrap>
-      {领取钮}
-      {转给钮}
-      {放回钮}
       {删钮}
+      {放回钮}
+      {转给钮}
+      {领取钮}
     </Space>
   );
 
@@ -2268,9 +2275,6 @@ export default 看别人时收(function ProjectDetail({
       subtitle={`${项目人说法(p)} · 创建于 ${fmtDateTime(p.createdAt)}`}
       extra={p.企业版 ? 企业版页头钮 || undefined : (
         <Space wrap>
-          {领取钮}
-          {转给钮}
-          {/* 放回公海、删除项目少用、后果重：收进「更多」（10-30） */}
           {(p.能放公海 || (p.能删 ?? 能改)) && (
             <Dropdown
               trigger={["click"]}
@@ -2287,6 +2291,9 @@ export default 看别人时收(function ProjectDetail({
               <Button icon={<MoreOutlined />} aria-label="项目的更多操作">更多</Button>
             </Dropdown>
           )}
+          {转给钮}
+          {/* 放回公海、删除项目少用、后果重：收进「更多」（10-30） */}
+          {领取钮}
         </Space>
       )}
     />
@@ -2370,7 +2377,7 @@ export default 看别人时收(function ProjectDetail({
         onOk={async () => {
           if (!异常框 || !类别) return;
           const 附 = { categoryId: 类别, 备注: 原因 };
-          const ok = await 跑(() => (终止中 ? 终止项目进程(p.id, 附) : 改项目节点(p.id, 异常框, 附)), 终止中 ? "已终止进程，标成异常状态" : "已标成异常状态", 框报错);
+          const ok = await 跑(() => (终止中 ? 终止项目进程(p.id, 附) : 改项目节点(p.id, 异常框, 附)), 终止中 ? "已终止进程，标成异常状态" : "已标成异常状态", { ...框报错, 节点动作: true });
           if (ok) set异常框(null);
         }}
       >
@@ -2546,7 +2553,7 @@ export default 看别人时收(function ProjectDetail({
           <PaneToggle 栏="roster" 位置="主区" 名="项目列表" />
           {页头}
         </div>
-        {摆并进 && <合并桥.Provider value={并进桥}>{合并口}</合并桥.Provider>}
+        {(摆并进 || 摆跨并) && <合并桥.Provider value={并进桥}>{合并口}</合并桥.Provider>}
         </>
       ) : (
         页头

@@ -25,12 +25,13 @@ import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import type { ComponentProps } from "react";
 import type { requireUser } from "@/lib/auth";
 import type PlansView from "./PlansView";
+import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 /** 跟进计划页 / 客户页右侧抽屉共用的取数（抽屉走 plans-drawer-actions.ts）。可见范围、口径与整页完全一致；两个函数型 prop（存下一步、补详情）不能跨服务端动作返回，由调用方补 */
 export type 计划页属性 = Omit<ComponentProps<typeof PlansView>, "存下一步" | "补详情">;
 export type 计划页参数 = { customer?: string; new?: string; scope?: string; n?: string };
 
-export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUser>>, sp: 计划页参数, 项目显?: Record<string, number>): Promise<计划页属性> {
+async function 取计划页属性未打码(me: Awaited<ReturnType<typeof requireUser>>, sp: 计划页参数, 项目显?: Record<string, number>): Promise<计划页属性> {
   const 每组 = 读每组(sp.n);
   // E-1218：项目组员（不是客户负责人 / 项目负责人）在计划页只放自己名下的；别人建的他到客户页只读看
   const 组员收窄 = await 计划页收窄(me);
@@ -161,4 +162,8 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
         })),
       ].sort((a, b) => (b.完成时间 ?? "").localeCompare(a.完成时间 ?? "") || a.key.localeCompare(b.key)),
   };
+}
+
+export async function 取计划页属性(...a: Parameters<typeof 取计划页属性未打码>): ReturnType<typeof 取计划页属性未打码> {
+  return 名字打过码(await 取计划页属性未打码(...a));
 }
