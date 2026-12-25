@@ -25,6 +25,10 @@ import { 凭证开着 } from "./proof-switch";
 import { 刚有人改过话 } from "./contract-card";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 看全部, 凭证写 } from "../team-scope";
+import { 归份要看老单, 归份选法of, 认归份, 要选话 } from "./finance-board/pay-part-db";
+import { 回款附加, 重号话们, 通知到账 } from "./finance-board/proof-extra";
+import { 财务板块开着 } from "./finance-board/switch";
+import type { 归哪份 } from "./finance-board/money";
 
 type 谁 = { id: string; role: string };
 
@@ -33,8 +37,10 @@ export type 回款 = {
   /** 以下只在「财务管理」开着时才有（金额第二刀 C 单）；关着整组不出现 */
   fxRate?: number | null; fxRateDay?: string | null; fxSource?: string | null; fxManual?: boolean; fxManualReason?: string | null;
   confirmedById?: string | null; confirmedAt?: string | null;
+  /** 只在财务板块开着、且填了才有 */
+  receiptNo?: string; payerName?: string;
 };
-export type 回款提交 = { paidAt: string; currency: string; amount: number };
+export type 回款提交 = { paidAt: string; currency: string; amount: number; /** 只有老单启用后又加了新的才用 */ part?: 归哪份; /** 财务板块开着才认（回单流水号、付款方，可空） */ receiptNo?: string; payerName?: string };
 
 /** 一笔最多记到这么大（防手滑多打几个 0 以外，也防 Float 失真） */
 export const 单笔上限 = 1e12;
@@ -72,10 +78,12 @@ const 回款序 = [{ paidAt: "asc" as const }, { createdAt: "asc" as const }];
 function 回款转of() {
   const 开 = 结算开着();
   const 汇率开 = 回款汇率开着();
+  const 板块 = 财务板块开着();
   return (r: EntProjectPayment): 回款 => ({
     id: r.id, paidAt: r.paidAt.toISOString(), currency: r.currency, amount: r.amount, userId: r.userId, createdAt: r.createdAt.toISOString(),
     ...(汇率开 ? { fxRate: r.fxRate, fxRateDay: r.fxRateDay, fxSource: r.fxSource, fxManual: r.fxManual, fxManualReason: r.fxManualReason } : {}),
     ...(开 ? { confirmedById: r.confirmedById, confirmedAt: r.confirmedAt?.toISOString() ?? null } : {}),
+    ...(板块 && r.receiptNo ? { receiptNo: r.receiptNo } : {}), ...(板块 && r.payerName ? { payerName: r.payerName } : {}),
   });
 }
 
@@ -84,7 +92,7 @@ const 管不了 = (p: { pooledAt: Date | null }) => ({ ok: false as const, error
 
 type 写结果 =
   | { ok: false; error: string }
-  | { ok: true; name: string; customerId: string; 笔: { paidAt: Date; currency: string; amount: number }; 自动推到?: string[]; 汇率待补?: boolean };
+  | { ok: true; name: string; customerId: string; 笔: { paidAt: Date; currency: string; amount: number }; 自动推到?: string[]; 汇率待补?: boolean; 归?: 归哪份 };
 
 /** 取汇率用的「款到日」：优先用提交上来的 YYYY-MM-DD 原串，否则按业务时区把存的那天格式化 */
 function 输入日(x: unknown, paidAt: Date): string {
@@ -93,7 +101,7 @@ function 输入日(x: unknown, paidAt: Date): string {
 }
 
 /** 记一笔回款 */
-export async function 记回款(me: 谁, projectId: string, x: unknown): Promise<写结果 & { id?: string }> {
+export async function 记回款(me: 谁, projectId: string, x: unknown): Promise<写结果 & { id?: string; 提醒?: string }> {
   const org = await 权限组织();
   const 好 = 规整回款(x);
   if ("error" in 好) return { ok: false, error: 好.error };
@@ -104,19 +112,28 @@ export async function 记回款(me: 谁, projectId: string, x: unknown): Promise
   const 状态开 = await 客户状态自动();
   // 外币：款到日取汇率，在事务外取（失败 / 超时不挡保存，那笔存成「汇率待补」）；关着财务管理 / 人民币：一句不多查
   const 汇率 = await 回款汇率列of(好.currency, 输入日(x, 好.paidAt));
+  const 老 = await 归份要看老单(String(projectId ?? ""));
   // 凭证写：财务名单里的人（只读管理员）经 财务能管回款 记回款时，只放回款 / 发票 / 附件三张表；能管项目的人走原来的路，不受影响
-  return 凭证写(() => 查完再写(async (tx) => {
+  const 结果 = await 凭证写(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p || p.deletedAt) return 不在;
     const 负责 = 能管项目(me, p, org);
     if (!负责 && !(await 财务能管回款(tx, me, org, p.id))) return 挡 ? { ok: false as const, error: 挡 } : 管不了(p);
     if (负责 && 挡) return { ok: false as const, error: 挡 };
-    const r = await tx.entProjectPayment.create({ data: { projectId: p.id, ...好, userId: me.id, ...汇率.列 } });
+    // 老单启用后又加了新的：两样都欠必须选，不替人猜；其它单不写这一列
+    const 选法 = await 归份选法of(tx, p.id, 老);
+    const 归 = 选法 ? 认归份((x as { part?: unknown }).part) ?? 选法.默认 : undefined;
+    if (归 === null) return { ok: false as const, error: 要选话 };
+    const r = await tx.entProjectPayment.create({ data: { projectId: p.id, ...好, userId: me.id, ...汇率.列, ...(归 ? { part: 归 } : {}), ...回款附加(x) } });
     // 财务名单的人只记回款这一行，不替负责人推进节点
     const 推进 = 负责 ? await 按必填推进(tx, 规则, me, p.id) : [];
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
-    return { ok: true as const, id: r.id, name: p.name, customerId: p.customerId, 笔: 好, ...带推进(推进), ...(汇率.待补 ? { 汇率待补: true } : {}) };
+    return { ok: true as const, id: r.id, name: p.name, customerId: p.customerId, 笔: 好, ...(归 ? { 归 } : {}), ...带推进(推进), ...(汇率.待补 ? { 汇率待补: true } : {}) };
   }));
+  if (!结果.ok || !结果.id) return 结果;
+  await 通知到账(me.id, String(projectId), 结果.id);
+  const 提醒 = (await 重号话们([结果.id])).get(结果.id);
+  return { ...结果, ...(提醒 ? { 提醒 } : {}) };
 }
 
 /** 删一笔回款（记错了删掉重记）。删了不往回退节点 */

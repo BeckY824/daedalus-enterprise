@@ -10,6 +10,9 @@
  *   - 写入前确认 home-paste-confirm-first：开着 = 回到现有确认卡，不直写。默认关（Even：不要确认环节）。
  * 不看日期，只看开关。
  */
+import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 市场不分线 } from "@/lib/enterprise/pool-line-search";
+import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 新功能开着 } from "../capability";
 import { 读能力开关 } from "../capability-store";
@@ -144,7 +147,7 @@ function 取依据(原话: string, 客户: { name: string; shortName: string | n
  *   4. 收窄后还是撞上限 = 看不全，按「多候选」保守处理（满 = true）。
  */
 const 粗筛上限 = 500;
-async function 同名客户们(词: string, 自己: string): Promise<{ ids: string[]; 满: boolean }> {
+async function 同名客户们(词: string, 自己: string, 非别: Prisma.CustomerWhereInput | null): Promise<{ ids: string[]; 满: boolean }> {
   const k = 规整键(词);
   if (!k) return { ids: [], 满: false };
   const 字 = [...k];
@@ -166,7 +169,8 @@ async function 同名客户们(词: string, 自己: string): Promise<{ ids: stri
     const [按客户名, 按联系人] = await Promise.all([
       prisma.customer.findMany({ where: { id: { not: 自己 }, OR: [c("name"), c("shortName")] }, select: { id: true, name: true, shortName: true }, take: 粗筛上限 }),
       prisma.customer.findMany({
-        where: { id: { not: 自己 }, contacts: { some: { deletedAt: null, ...c("name") } } },
+        // 别线公海客户的联系人姓名不进候选（非别 null = 不分线）
+        where: { id: { not: 自己 }, contacts: { some: { deletedAt: null, ...c("name") } }, ...(非别 ? { AND: [非别] } : {}) },
         select: { id: true, contacts: { where: { deletedAt: null, ...c("name") }, select: { name: true } } },
         take: 粗筛上限,
       }),
@@ -224,7 +228,10 @@ export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: 
     select: { ...显名列, contacts: { where: { deletedAt: null }, select: { name: true, phone: true }, take: 50 } },
   });
   if (!客户) return { 状态: "没认出", 原因: "客户看不到" };
-  const 依据 = 取依据(入.原话, 客户, 客户.contacts);
+  // 别业务线的公海客户：联系人姓名当没搜到（E-881），只认客户名
+  const 照搜 = await 市场不分线(入.我), 非别 = 照搜 ? null : await 非别线公海客户条件(入.我);
+  const 别线 = !照搜 && (await 别线公海只给名(入.我, [卡.customerId!])).size > 0;
+  const 依据 = 取依据(入.原话, 客户, 别线 ? [] : 客户.contacts);
   if (!依据.length) return { 状态: "没认出", 原因: "原话里没依据" };
   let 强唯一 = 0;
   for (const { 词, 弱 } of 依据) {
@@ -234,7 +241,7 @@ export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: 
     // 谁也算同名：客户表命中 + 联系人表命中里带的客户id（找人详 只给限定层看得见的）+ 按规整键查全的重名 / 包含 + 这一位自己
     // （词本来就取自这一位的名字，库里空白写法不同时 找人详 可能找不到它，不能因此当零命中）
     const 命中联系人客户 = (r.命中.find((h) => h.表 === "联系人")?.记录 ?? []).map((x) => (x.客户id ? String(x.客户id) : "")).filter(Boolean);
-    const { ids: 同名, 满 } = 像号码(词) || /^NO\.\d+$/.test(词) ? { ids: [] as string[], 满: false } : await 同名客户们(词, 客户.id);
+    const { ids: 同名, 满 } = 像号码(词) || /^NO\.\d+$/.test(词) ? { ids: [] as string[], 满: false } : await 同名客户们(词, 客户.id, 非别);
     const ids = [...new Set([...(r.命中.find((h) => h.表 === "客户")?.记录 ?? []).map((x) => String(x.id)), ...命中联系人客户, ...同名, 客户.id])];
     // 多候选时 AI 认的那一位排第一（卡只放前 5 位，不能被挤出去）
     if (ids.length !== 1 || 满) return { 状态: "多候选", 候选: [客户.id, ...ids.filter((i) => i !== 客户.id)] };

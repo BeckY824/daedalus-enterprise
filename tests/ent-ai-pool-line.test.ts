@@ -85,7 +85,9 @@ describe("首页 AI 工具：开关开时别线公海客户只回客户名", () 
       const 去回显 = 全文(r).split(q).join("").split("02167890123").join("");
       expect(去回显).not.toMatch(漏);
       // 公海里号码只认整号（片段不命中，原有口径），所以片段那一条只查不泄露
-      if (q !== "67890123") { expect(全文(r)).toContain("线测-别线公海"); expect(全文(r)).toContain(别线); }
+      // T-1153 补口径：整号给客户名（第 1 条）；联系人姓名当没搜到（第 2 条）
+      if (q === "021-67890123") { expect(全文(r)).toContain("线测-别线公海"); expect(全文(r)).toContain(别线); }
+      if (q === "线测-别线公海-人") expect(全文(r)).not.toContain(别线);
     }
   });
   it("开：find_person 按客户名 —— 学校、跟进状态等不回", async () => {
@@ -164,7 +166,7 @@ describe("审后修（四）：query_records 分组 / 计数 / 项目表、propo
     await 设开关(true);
     const ctx2 = ctx(内销);
     const r = await 以谁的身份(内销, () => TOOL_MAP.get("propose_contact_update")!.run({ contact: "线测-别线公海-人", 改: [{ field: "position", value: "总监" }], reason: "测" }, ctx2));
-    expect(全文(r)).toContain("是别业务线公海客户的联系人，只能看到客户名");
+    expect(r.summary).toBe("没找到这位联系人"); // 和真没有这位时同一句（T-1153）
     expect(ctx2.proposals.length).toBe(0);
   });
   it("开：search_customers 计数、公海数不含别线，行里别线仍只给名", async () => {

@@ -22,7 +22,7 @@ import { 系统 } from "../project/timeout";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions";
-import { 有已确认回款的项目, 有已确认回款的客户, 有已确认回款话, 算留住, 被留住, 留住候选 } from "./confirmed-payment-guard";
+import { 不能彻底删话, 算留住, 被留住, 留住候选 } from "./confirmed-payment-guard";
 import { 看已删, 看待确认, 回收站保留天数, 客户连带, type 软删表名 } from "./soft-delete-core";
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
@@ -362,8 +362,8 @@ export async function 彻底删除(me: 谁, t: 软删表名, id: string): Promis
     const 并 = (await 并入了哪(tx, t, [id])).get(id);
     if (并) return { ok: false as const, error: 并入了话(t, 并) };
     // 有已确认回款的项目 / 客户（删客户连带删项目）拦彻底删（E-1309 2、E-1310）；还原、进回收站不受影响
-    if (t === "Project" && (await 有已确认回款的项目(tx, [id])).size) return { ok: false as const, error: 有已确认回款话 };
-    if (t === "Customer" && (await 有已确认回款的客户(tx, [id])).size) return { ok: false as const, error: 有已确认回款话 };
+    const 挡 = t === "Project" || t === "Customer" ? await 不能彻底删话(tx, t === "Project" ? "项目" : "客户", [id]) : null;
+    if (挡) return { ok: false as const, error: 挡 };
     const name = await 叫什么(tx, t, id);
     if (t === "Customer") await 看全部(() => 线索退回(tx, [id]));
     // 联系人真删之前先摘他的号：外键置空会把号留在客户上，之后一直撞号（审核 11-18 P1-4）。客户整个删的，号跟着客户级联删
@@ -486,6 +486,10 @@ export type 回收站条目 = {
   已并入?: { id: string; 名: string };
   /** 项目 / 客户（及其名下的联系人、沟通）有已确认回款：到期不会自动清，界面不写「还剩 N 天」（E-1309 2） */
   有已确认回款?: boolean;
+  /** 没有已确认回款、因为进了平台结算批次而留住（T-1056） */
+  进了批次?: boolean;
+  /** 上面两样都没有、因为录过低价成交（含客户同意截图）而留住（T-1056） */
+  有低价记录?: boolean;
 };
 
 /**
@@ -560,7 +564,8 @@ export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promi
     const 沟通项目 = new Map(记录们.map((f) => [f.id, f.projectNode?.projectId ?? null] as const));
     for (const x of out) {
       const 项目id = x.表 === "Project" ? x.id : x.表 === "FollowUp" ? 沟通项目.get(x.id) : null;
-      if (被留住(留, { 客户: x.表 === "Customer" ? { id: x.id, 也删了: true } : x.客户, 项目id })) x.有已确认回款 = true;
+      const 行 = { 客户: x.表 === "Customer" ? { id: x.id, 也删了: true } : x.客户, 项目id };
+      if (被留住(留, 行)) x[被留住(留.回款, 行) ? "有已确认回款" : 被留住(留.批次, 行) ? "进了批次" : "有低价记录"] = true;
     }
     return out.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   });

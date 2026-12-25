@@ -7,6 +7,7 @@ import type { Prisma } from "@/generated/prisma";
 import type { BusinessConfig } from "../business-config";
 import { 别线项目看得到的列 } from "../enterprise/pool-line-gate";
 import { 并入id们, 排除id们 } from "../pool-name-exception";
+import { 项目不在公海 } from "../project/pool-cond";
 import { 公海名字例外 } from "../search-keyword";
 import { 认字段, type 查询规格 } from "./query";
 
@@ -28,3 +29,6 @@ export function 查项目只按名字(规格: 查询规格, b: BusinessConfig, �
   const 用到 = [...规格.条件.map((c) => c.字段), ...(规格.排序 ? [规格.排序.字段] : []), ...(规格.分组 ? [规格.分组] : [])];
   return 用到.every((f) => 别线项目看得到的列.has(认字段("项目", f, b).列));
 }
+
+/** 别线公海客户名下、没进公海的项目：按条件查、判「找到没有」时只留自己负责的。非别 = 非别线公海客户条件 */
+export const 项目客户挡 = (非别: Prisma.CustomerWhereInput, userId: string): Prisma.ProjectWhereInput => ({ OR: [{ customer: { is: 非别 } }, { ownerId: userId, ...项目不在公海 }] });

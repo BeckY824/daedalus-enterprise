@@ -6,6 +6,7 @@ import Shortcut from "@/components/Shortcut";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useFormDraft, useDraftScope } from "@/components/FormDraft";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 去价卡 } from "./finance/PriceJump";
 import { 真回车 } from "@/lib/enter-key";
 
 /** 编辑器拿到的：草稿、改草稿、提交（下拉、日期选了就存，传选中的值，不等 setState）、在不在存 */
@@ -63,7 +64,9 @@ function 钱格样(v: unknown): v is { 数: unknown; 币: unknown } {
   return !!v && typeof v === "object" && "数" in v && "币" in v;
 }
 
-export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存, 能改, 多行 = false, 一行显示 = false, 回车存 = false, 规整, 转交, 打开, 附言, 收起时, 败后还原 = false }: {
+export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存, 能改, 多行 = false, 一行显示 = false, 回车存 = false, 规整, 转交, 打开, 附言, 收起时, 败后还原 = false, 项目号 }: {
+  /** 金额格：被参考底价拦下时「请财务填」要知道是哪个项目 */
+  项目号?: string;
   名: string;
   值: T;
   显示: (v: T) => ReactNode;
@@ -306,7 +309,7 @@ export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存
     >
       <编辑区 编辑器={编辑器} 草稿={草稿} set草稿={set草稿} 提交={(v) => void 提交(v)} 忙={忙} />
       {附言 && <div className="proj-inline-hint" role="status">{附言}</div>}
-      {错 && <div className="proj-inline-err" role="alert">{错}</div>}
+      {错 && <div className="proj-inline-err" role="alert">{错}<去价卡 话={错} projectId={项目号} /></div>}
       {稿.提示}
       <div className="proj-inline-acts" ref={按钮排}>
         <span className="proj-inline-hint" role={忙 ? "status" : undefined}>

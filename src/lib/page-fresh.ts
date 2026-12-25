@@ -23,7 +23,7 @@ const 编号 = /^[A-Za-z0-9_-]{1,64}$/;
  */
 export const 非详情子路径: Record<"customers" | "projects", readonly string[]> = {
   customers: ["new", "dupes", "merge-requests"],
-  projects: ["new", "attach", "handover", "cold"],
+  projects: ["new", "attach", "handover", "cold", "pre-shipped"],
 };
 
 /** 地址 → 客户 / 项目详情的「区 + 末段」；固定子目录、多级路径返回 null（SlotSkeleton 骨架和认页面共用，不查编号格式） */

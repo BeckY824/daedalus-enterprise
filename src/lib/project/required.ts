@@ -17,6 +17,7 @@
 import { 团队版字典, 企业版字典, 企业版旧名换新名, 同名们, type 阶段字典 } from "./stage-dict";
 import type { 组织规则 } from "./org-rules";
 import { 生效的合同状态, 是备货状态, 已备货的备货状态, 默认已签收 } from "./proj-fields";
+import { 财务必填项们, 财务加的齐了, 财务免了, 加固定必填, 有固定必填, type 财务必填数据 } from "./finance-board/required-slots";
 import { 项目算哪个渠道 } from "../enterprise/channel-stats";
 
 /**
@@ -85,6 +86,7 @@ export const 必填项们 = [
   { key: "备货状态", 说明: "项目的「备货状态」选了（未生产 / 生产中 / 已备货任一项）" },
   { key: "物流状态", 说明: "项目的「物流状态」选了（默认待发货 / 运输中 / 已签收，可在字典里改）" },
   { key: "物流单号", 说明: "项目的「物流单号」写了" },
+  ...财务必填项们, // 财务板块各单加的项都在 finance-board/required-slots.ts，这里不再动（T-1056）
 ] as const satisfies readonly { key: string; 叫法?: string; 说明: string }[];
 export type 必填项 = (typeof 必填项们)[number]["key"];
 export const 必填项名们: readonly string[] = 必填项们.map((x) => x.key);
@@ -220,6 +222,8 @@ export type 必填数据 = {
   已签收物流们?: readonly string[];
   /** 备货状态字典里现有的值（4.1 可加项；没读 = 原来三项）：「备货状态（选了任一项）」认这些 */
   备货状态值们?: readonly string[];
+  /** 财务板块（finance-board/gate-db.ts 读）；总开关关着 = 不传 */
+  财务?: 财务必填数据;
 };
 
 /** 项目画像单选项 → 项目上的列 */
@@ -266,6 +270,9 @@ export function 所属联系人缺联系方式(d: 必填数据): { id: string; n
 }
 
 export function 齐了(项: 必填项, d: 必填数据): boolean {
+  const 财 = 财务加的齐了(项, d.财务);
+  if (财 !== null) return 财;
+  if (财务免了(项, d.项目.node, d.财务)) return true;
   const x = d.客户.extra;
   switch (项) {
     // 企业版的格在前（客户本身的号码几行、来源渠道、国家 / 地区，审核 11-18 P1-5），老外贸档案那几格照旧也算（老数据、别的版本）
@@ -296,6 +303,7 @@ export function 齐了(项: 必填项, d: 必填数据): boolean {
     case "验收通过": return d.项目.acceptancePassed;
     case "验收报告": return (d.验收报告数 ?? 0) > 0;
     case "合同附件": return (d.合同附件数 ?? 0) > 0;
+    case "建议成交价": return true; // 上面 财务加的齐了 已判，走不到这里
     case "回款": return (d.回款笔数 ?? 0) > 0;
     case "痛点标注": return 有(d.痛点标注);
     case "项目方案": return (d.项目方案数 ?? 0) > 0;
@@ -357,12 +365,12 @@ export function 节点必填(规则: 组织规则, node: string): 必填项[] {
   // 隐藏潜客培育（M-节点-12 ②）：原必填并到线索验证、默认选填（线索验证要不要必填由总管理自己勾），潜客培育这一格不再按必填走
   if (规则.阶段.隐藏潜客培育 === true && 同名们(node).includes("潜客培育")) return [];
   const 必填 = 规则.节点推进.必填;
-  return (必填[node] ?? 同名们(node).map((n) => 必填[n]).find(Boolean) ?? []) as 必填项[];
+  return 加固定必填(node, 必填[node] ?? 同名们(node).map((n) => 必填[n]).find(Boolean) ?? []) as 必填项[];
 }
 
 /** 开了、至少一个节点配了：才按新规矩走（读库、拦手动推进） */
 export function 节点推进生效(规则: 组织规则): boolean {
-  return 规则.节点推进.开 && Object.values(规则.节点推进.必填).some((l) => l.length > 0);
+  return 规则.节点推进.开 && (有固定必填() || Object.values(规则.节点推进.必填).some((l) => l.length > 0));
 }
 
 /**

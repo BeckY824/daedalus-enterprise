@@ -17,6 +17,9 @@
  *   - 撤销确认只退回「因这次确认才固定」的提成：固定时刻 >= 这次的确认时刻（确认和补底价都算）；固定时刻早于确认时刻的是上线前（或确认之前）已固定的，
  *     不许撤销确认（走「更正实际提成」）。判断全在这一个文件（提成因确认固定），Even 回 A / B 变了只改这里。
  */
+import { 调平付款阶段, 老单吗, 结算前照一份, 存结算快照, 还原结算前, 阶段话 } from "./finance-board/stage-db";
+import { 结算后理退款, 撤结后恢复退款, 通知作废 } from "./finance-board/refund-db";
+import { 财务板块开着 } from "./finance-board/switch";
 import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 是币种, 金额 } from "@/lib/currency";
@@ -98,6 +101,8 @@ export type 确认结算成功 = 结算成功 & {
 export type 撤销结算成功 = 结算成功 & {
   /** 撤销时一起退回的、因这次确认才固定的提成条数（0 或 1） */
   退回提成: number;
+  /** 结算以后合同或付款阶段改过、没能照原样写回时给人看的话 */
+  付款阶段说明?: string;
 };
 export type 结算结果<T> = ({ ok: true } & T) | { ok: false; error: string; /** 要在界面里手录汇率 + 原因（没取到 / 不知哪天 / 缺原因 / 太长 / 不合法） */ 需手录汇率?: true };
 
@@ -365,6 +370,13 @@ export async function 没固定的原因(tx: Pick<Prisma.TransactionClient, "ent
   return undefined;
 }
 
+/** 结算确认 / 撤销落库后应收跟着变，付款阶段合计调过去（T-1056） */
+async function 调完<T>(me: 结算操作人, projectId: string, 做: Promise<结算结果<T>>, 不用调: () => boolean = () => false): Promise<结算结果<T>> {
+  const r = await 做;
+  if (r.ok && !不用调()) await 调平付款阶段(me, String(projectId ?? ""));
+  return r;
+}
+
 /**
  * 确认结算（待确认 → 已确认）。财务可确认自己填的（填和确认可以是同一个人，两步都留痕）；
  * 选项.自动取汇率（核对表导入传，T-0807）：外币没有赢单日汇率时，先在事务外按进订单那天取，同一事务里先落汇率、再确认、再固定；取不到 / 不知道哪天照拒，别人刚填的不盖。不传 = 没有就拒（页面）。
@@ -379,7 +391,10 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     ? { 结算金额: 两位(看到的.结算金额), 币种: 看到的.币种.trim().toUpperCase(), 底价: 看到的.底价 === null ? null : 两位(看到的.底价), 底价币种: typeof 看到的.底价币种 === "string" ? 看到的.底价币种.trim().toUpperCase() : null } : null;
   if (!看) return 拒(确认数对不上话);
   const 预取 = 选项.自动取汇率 ? await 结算汇率预取(String(projectId ?? ""), 看.币种, 选项.自动取汇率) : null;
-  return 结算写(() => 查完再写((tx) => 看全部(async () => {
+  // 财务板块开着：结算前登记的待确认退款单同一事务里重核；老单与否要在事务外读（单连接）
+  const 板块 = 财务板块开着(), 老 = 板块 ? await 老单吗(String(projectId ?? "")) : false;
+  let 盖不住: string[] = [];
+  const 果 = await 调完<确认结算成功>(me, projectId, 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
@@ -395,6 +410,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     if (!对得上) return 拒(确认数对不上话);
     const 汇率错 = (预取 && p.settleCurrency ? await 结算汇率门(tx, me, p, p.settleCurrency, 预取, undefined, 现在) : null) ?? (await 确认汇率门(tx, p.id, p.settleCurrency));
     if (汇率错) return 拒(汇率错);
+    const 照 = 板块 ? await 结算前照一份(tx, p.id) : null;
     // 条件更新：写事务独占，到这里没人能插进来；改到 0 行（别处刚确认）按「没变」回、不重复固定、不重复记日志
     const 改 = await tx.project.updateMany({
       where: { id: p.id, settleStatus: 结算状态值.待确认 },
@@ -405,6 +421,10 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     // 固定时刻 = 确认时刻（同一个 现在）：撤销时靠「固定时刻 >= 确认时刻」认出是这次确认固定的
     const 固定了 = await 固定实际提成(tx, p.id, 现在);
     const 原因 = 固定了 ? undefined : await 没固定的原因(tx, p);
+    if (照) {
+      盖不住 = await 结算后理退款(tx, me, p, 老, 现在);
+      await 存结算快照(tx, p.id, 照, 现在, 盖不住);
+    }
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name, action: 确认结算动作, entity: "Project", entityId: p.id, at: 现在,
@@ -413,7 +433,9 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
       },
     });
     return { ok: true as const, ...信息, 变了: true, 状态: "已确认" as const, 固定了提成: 固定了, ...(原因 ? { 没固定原因: 原因 } : {}) };
-  })));
+  }))));
+  if (果.ok && 盖不住.length) await 通知作废(String(projectId), 盖不住, "结算确认");
+  return 果;
 }
 
 /**
@@ -426,7 +448,9 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(撤销要原因话);
   if ([...说].length > 原因上限) return 拒(原因太长话);
-  return 结算写(() => 查完再写((tx) => 看全部(async () => {
+  const 板块 = 财务板块开着(), 老 = 板块 ? await 老单吗(String(projectId ?? "")) : false;
+  let 写回 = false, 盖不住: string[] = [];
+  const 果 = await 调完<撤销结算成功>(me, projectId, 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
     const p = 找.p;
@@ -470,8 +494,18 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
         detail: JSON.stringify({ 原因: 说, 改前: { 状态: "已确认", 确认人: p.settleConfirmedById, 确认时刻: p.settleConfirmedAt?.toISOString() ?? null }, 改后: { 状态: "待确认" }, 退回提成: 本次固定 ? 1 : 0, 负责人: p.ownerId }),
       },
     });
-    return { ok: true as const, name: p.name, customerId: p.customerId, 变了: true, 状态: "待确认" as const, 退回提成: 本次固定 ? 1 : 0 };
-  })));
+    // 付款阶段照结算前的快照写回、这次结算作废的退款单恢复，都在这一个事务里
+    let 说明: string | undefined;
+    if (板块) {
+      const 还 = await 还原结算前(tx, me, p.id, 老, 库里确认时刻, 现在);
+      写回 = 还.写回;
+      if (还.改过) 说明 = 阶段话.撤结重算;
+      盖不住 = await 撤结后恢复退款(tx, me, p, 还.作废单, 老, 现在);
+    }
+    return { ok: true as const, name: p.name, customerId: p.customerId, 变了: true, 状态: "待确认" as const, 退回提成: 本次固定 ? 1 : 0, ...(说明 ? { 付款阶段说明: 说明 } : {}) };
+  }))), () => 写回);
+  if (果.ok && 盖不住.length) await 通知作废(String(projectId), 盖不住, "撤销结算");
+  return 果;
 }
 
 /**

@@ -9,6 +9,8 @@ import { 全公司查号, 首条撞的 } from "./contact-dedupe";
 import { 同名客户们 } from "./dupe-ledger";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 公海别线的 } from "./pool-line-guard";
+import { 别线公海只给名 } from "./pool-line-view";
+import { 市场不分线 } from "./pool-line-search";
 import { 没撞上公海话, 名没撞上公海话 } from "./dedupe-claim";
 
 /** 钥匙是客户名 / 公司名（T-0704：同名客户撞上公海，E-1513 第 4 条）；别的类型是号码 */
@@ -38,6 +40,8 @@ export async function 查重领取找公海客户(类型: string, 值: string, �
   if (!号.ok) return { ok: false as const, error: 号.提示 };
   const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
   if (!挑?.pool || (客户id && 客户id !== 挑.id)) return { ok: false as const, error: 没撞上公海话 };
+  // 条线总管理设了业务线：别线的号码这条路同样不让领（话和没撞上一样）；市场角色照旧
+  if (!(await 市场不分线(me.id)) && (await 别线公海只给名(me.id, [挑.id])).size) return { ok: false as const, error: 没撞上公海话 };
   return { ok: true as const, 挑, 号, 钥匙: 号.类型 };
 }
 

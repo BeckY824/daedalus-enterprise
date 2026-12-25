@@ -3,6 +3,8 @@
  * 判定只放这一处：读必填数据（改节点、自动推、看板预检、项目页还差、试算都用它）调 读底价格；谁能填、找谁填的话调 底价谁填。
  * 这里回给页面的只有「填没填、谁能填」，不带底价的数：看不到底价的人不能从补填框看到。
  */
+import { 平台单提示 } from "./finance-board/required-slots";
+import { 没设财务, 没设财务话 } from "./finance-board/price-rules";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org";
@@ -62,7 +64,8 @@ export async function 缺必填话(tx: Pick<Prisma.TransactionClient, "user" | "
   // 差项里有所属联系人、且是挂着的联系人没联系方式：追加白话原因（别的差项、联系人没选时原话不变）
   const 因 = 差.includes("主联系人") && 所属联系人缺联系方式(数据) ? `${缺联系方式前半}，${缺联系方式后半}` : null;
   const 底因 = 差.includes("底价") ? await 底价没填话(tx, me, p, org) : null;
-  return `「${节点}」还差必填：${[差.map(必填叫法).join("、"), 因, 底因].filter(Boolean).join("；")}；补齐再推`;
+  const 价因 = 差.includes("建议成交价") ? (没设财务(org) ? 没设财务话 : "等财务填参考底价") : null;
+  return `「${节点}」还差必填：${[差.map(必填叫法).join("、"), 因, 底因, 价因, 平台单提示(差, 数据.财务)].filter(Boolean).join("；")}；补齐再推`;
 }
 
 /**

@@ -8,13 +8,16 @@
  *   - 原系统的节点名先认 2.0 的节点和结局，再认新版的叫法（旧名 表，草案，待对方确认）
  * 导入只认原系统：节点可以往回走（包括已转商机的退回线索），这一点和手动改节点不同；异常状态导进来没有类别。
  */
+import { 有财务记录, 导入补录人 } from "@/lib/project/finance-board/has-records";
+import { 发货堵走 } from "@/lib/project/finance-board/shipment-gate";
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 已开票了, 开票按金额开着 } from "@/lib/project/invoiced-state";
 import { 改写已开票列 } from "@/lib/project/proof-db";
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import type { Prisma } from "@/generated/prisma";
-import { 是结局, 本套名, 企业版字典, type 阶段 } from "../project/nodes";
+import { 是结局, 本套名, 是交付, 节点序号, 企业版字典, type 阶段 } from "../project/nodes";
 import { 归阶段的结局 } from "../project/stage-dict";
 import { 公海无负责人 } from "../project/pool-owner";
 import { 回收原因前缀 } from "../project/timeout";
@@ -25,6 +28,7 @@ import { 节点所在阶段 } from "./project-values";
 import { 撤培育计划 } from "../project/nurture-plan";
 import { 改项目节点 } from "../project/node-write";
 import { 撤回导入放回无效 } from "../project/lead-verify-reopen";
+import { 取消改回拦 } from "../project/finance-board/cancel-revert";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 项目变了 } from "../enterprise/assign-write";
@@ -181,6 +185,9 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
     select: { id: true },
   });
   await tx.projectNodeLog.create({ data: { projectId: p.id, userId: 记谁, toPhase: 位.phase, toNode: 位.node, toResult: 位.result } });
+  // 导入的历史项目已经过了「生产备货」的：放行、标「历史补录」（T-1056），财务能退回
+  if (财务板块开着() && (节点序号(位, 企业版字典) > 节点序号({ phase: "订单", node: "生产备货" }, 企业版字典) || (!!位.result && 是交付(位.result))))
+    await tx.entProjectFinance.create({ data: { projectId: p.id, preShipped: true, preShippedById: 导入补录人, preShippedAt: new Date(现在) } });
   await 项目变了(tx as Prisma.TransactionClient, [String(v.customerId)]); // 1213A-B4：批量导入走 收集后重算（apply.ts 一趟），这里只登记
   if (!负责人) await 无主项目进公海(tx, p.id, 记谁, 现在);
   // 直接建在订单阶段不经 改项目节点：这里补一条「没底价进订单」提醒（无主进公海的 提醒补底价 自己判掉）
@@ -210,6 +217,17 @@ export async function 进订单缺签约(tx: Tx, id: string, 改动: Record<stri
   return !!p && p.phase !== "订单" && !p.signDate && (await 进过订单(tx, id));
 }
 
+export const 导入没放行话 = "财务还没同意发货，导入不把它改到「生产备货」之后；阶段和结局这几格没写，别的格照写";
+/** 更新已有项目：没放行的（发货申请、开通前已发货都没有）不许导过「生产备货」。总开关关着恒 false */
+async function 导入发货拦(tx: Tx, id: string, stage: unknown, status: unknown): Promise<boolean> {
+  if (!财务板块开着() || (!stage && !status)) return false;
+  const p = await tx.project.findUnique({ where: { id }, select: { phase: true, node: true } });
+  if (!p) return false;
+  const 原 = 本套名(p.node, 企业版字典), node = stage ? String(stage) : 原;
+  const phase = 节点所在阶段(node);
+  return !!phase && !!(await 发货堵走(tx, { id, phase: p.phase, node: 原 }, { phase, node }, !!status && 是交付(String(status))));
+}
+
 type 格们 = Record<string, unknown>;
 /** 导入 / 采用原系统共用（以前进过订单缺签约、复核 / 终判判死两种）：要跳过就把位置那几格从 改动 / 冲 / before 里去掉、「上次已写」留旧值、说明记进「没写进去的」，回 true（调用方再把「金额没写」置真） */
 export async function 跳过位置格(
@@ -220,13 +238,16 @@ export async function 跳过位置格(
   const 来的 = (k: "stage" | "status") => m.改动[k] ?? (m.冲[k] as { 原系统?: unknown } | undefined)?.原系统;
   // T-0962：阶段 / 状态有一格要动，就按表里这条要的状态判；状态没变的用「上次已写」那个，免得只改阶段把判死的线索挪走
   const 判死 = 来的("stage") || 来的("status") ? await 判死改不了(tx, id, 来的("status") ?? m.新上次.status) : null;
-  if (!判死 && !(await 进订单缺签约(tx, id, { stage: 来的("stage"), status: 来的("status") }))) return false;
+  const 发货 = !判死 && (await 导入发货拦(tx, id, 来的("stage"), 来的("status")));
+  // 取消过、又算进确认到账批次的单不改回（T-1056）
+  const 取消拦 = 来的("status") ? await 取消改回拦(tx, id, 来的("status")) : null;
+  if (!判死 && !发货 && !取消拦 && !(await 进订单缺签约(tx, id, { stage: 来的("stage"), status: 来的("status") }))) return false;
   for (const k of 位置格们) {
     delete m.改动[k]; delete m.冲[k]; delete m.before[k];
     if (k in m.上次) m.新上次[k] = m.上次[k];
     else delete m.新上次[k];
   }
-  await 记(判死 ?? 导入进订单缺签约话);
+  await 记(判死 ?? 取消拦 ?? (发货 ? 导入没放行话 : 导入进订单缺签约话));
   return true;
 }
 
@@ -239,6 +260,7 @@ export async function 跳过位置格(
  * 撤回「改进订单」的导入后才不会剩一条没赢单却有实际提成的记录。
  * 撤回导入时作废的待补不复原（线索流失改回 → 撤回 → 结局回到线索流失，待补仍是作废）：与撤培育计划撤回不重建同一种刻意不对称。
  */
+// 迁移导入不和建议成交价比（T-1056 总控定：搬旧系统已经成交的数，不是谁在现在报低价）
 export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值表, 现在: string, 操作人?: string, 撤回导入 = false, 放行换客户 = 撤回导入, 改回撤前 = false): Promise<void> {
   // 「财务管理」开着：订单阶段的预计成交金额只读（金额第一刀 E-1250 回 2）。导入、冲突「采用原系统」、撤回、恢复四条路都经这一处：这一格不写，别的格照写。
   // 调用方要记「没写进去」的说明、不把它记成已写，先用 订单金额锁住 判（同一个条件）；这里是兜底，谁漏判也写不进
@@ -248,7 +270,9 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   // 兜底（调用方先判 合同格要跳过 好写说明）：多合同开着、项目已有合同行，合同金额 / 币种不写；别的格照写
   if (await 合同格要跳过(tx, id, 改动, {})) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(合同格键们 as readonly string[]).includes(k))) as 值表;
   // 兜底（调用方先用 跳过位置格 写说明）：以前进过订单、签约日期空着的不改进订单；复核 / 终判判死的不改回（撤回导入是还原，不拦）；别的格照写
-  if ((await 进订单缺签约(tx, id, 改动)) || (!撤回导入 && (await 判死改不了(tx, id, 改动.status)))) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(位置格们 as readonly string[]).includes(k))) as 值表;
+  if ((await 进订单缺签约(tx, id, 改动)) || (!撤回导入 && ((await 判死改不了(tx, id, 改动.status)) || (await 导入发货拦(tx, id, 改动.stage, 改动.status))))) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(位置格们 as readonly string[]).includes(k))) as 值表;
+  // 兜底：取消过、算进确认到账批次的不改回进行中（调用方先判好写说明，T-1056）
+  const 取消拦 = 改动.status ? await 取消改回拦(tx, id, 改动.status) : null; if (取消拦) throw new 写不进(取消拦);
   // T-0767：导入不改已有项目的所属客户（要换到项目上用「换客户」，那边有交接、业务线、公海、合并几道拦）。撤回 / 恢复老批次是还原，放行。
   // 调用方先判好写说明（apply.ts 对照、resolve.ts 定冲突），这里是兜底
   if ("customerId" in 改动 && !放行换客户) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => k !== "customerId")) as 值表;
@@ -318,6 +342,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
       留痕: { userId: 记谁 },
       不提醒点评人: true, // F-072：导入批量改数据不是人推进
       补底价不发本人: true,
+      不建发货单: true,
     });
     if (撤回导入 && !原结局 && 新.result === "线索流失") await 撤回导入放回无效(tx, id); // T-0885
   }
@@ -393,6 +418,7 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
     if (其他 || !原样) return "项目下录过合同";
   }
   if (p._count.entInvoices) return "项目下录过发票";
+  if (await tx.project.count({ where: { id, ...有财务记录 } })) return "项目下有财务记录"; // 财务板块（T-1056）
   if (p._count.entPayments) return "项目下有财务确认过的回款";
   if (await tx.entLeadAssign.findFirst({ where: { projectId: id }, select: { id: true } })) return "项目分配过";
   // 这一批没负责人直接进的公海（11-02）、之后没人动过，不算被接着用：只有那一条进公海留痕，没人领过、转过

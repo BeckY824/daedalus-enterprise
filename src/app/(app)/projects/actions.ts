@@ -116,7 +116,7 @@ import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/enterprise
 import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
 import { 合无效原因 } from "@/lib/project/end-reason";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
-import { 财务拦下 } from "@/lib/project/finance-required-db"; import { 缺必填话 } from "@/lib/project/base-price-required";
+import { 财务拦下 } from "@/lib/project/finance-required-db"; import { 推进低价话 } from "@/lib/project/finance-board/price-advance"; import { 缺必填话 } from "@/lib/project/base-price-required";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
@@ -755,15 +755,15 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
     if (!往前 && !点交付结清) return { ok: true, 还差: [] };
     // 点交付结清：和 改节点 同样先看进程对不对（没到尾款结算、勾没齐），有问题直接回，不提醒财务、不记拦截（T-0755）
     if (点交付结清 && !待分配占位(me, p)) {
-      const 有验收报告 = 是企业版 && !p.acceptancePassed && (await prisma.attachment.count({ where: { projectId: p.id, tag: "验收报告" } })) > 0;
+      const 有验收报告 = 是企业版 && !p.acceptancePassed && (await prisma.attachment.count({ where: { projectId: p.id, tag: "验收报告", priceLogId: null } })) > 0;
       const 问题 = 改节点问题(本套位置(到, 字典), { ...p, 有验收报告 }, undefined, 是企业版, 字典, 是企业版 && 节点推进管(规则, p));
       if (问题) return { ok: false, error: 问题 };
     }
     const 数据 = 往前 && 项目按必填走(规则, { ...p, 导入的 }) ? await 读必填数据(prisma, p, 规则) : null;
     const 差 = 数据 ? 必填还差(规则, 数据) : [];
-    // 缺着必填拖不过去 = 被拦一次（必填拦截记录，客户 11-23）；卡片弹回、就地补填。补齐后真推再被拦，10 分钟内不重复记。
-    // 和 记完成节点被拦 同一套排除：待分配占位、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
+    // 缺着必填拖不过去 = 被拦一次（必填拦截记录，客户 11-23）；卡片弹回、就地补填。补齐后真推再被拦，10 分钟内不重复记。和 记完成节点被拦 同一套排除：待分配占位、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
     const 没权限 = 待分配占位(me, p) || (往前 ? 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则)) : !自己能);
+    const 价低 = 往前 && !没权限 ? await 推进低价话(prisma, p, 去) : null; if (价低) return { ok: false, error: 价低 }; // 参考底价（T-1056）：和 改节点 同一句；推不了的人不比，免得拿预检探价
     if (差.length && !没权限) {
       await 记必填拦截(prisma, {
         userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到: { phase: 去.phase, node: 去.node },
@@ -773,13 +773,12 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
     // 财务项（T-0573）：必填齐了再看；和 改节点 同一个判断函数（财务拦下），拖之前就回原因、卡片不放行；关着不读库
     if (!差.length && !没权限) {
       const 财 = await 财务拦下(prisma, 规则, org, p, { 往前, 点交付结清 });
-      if (财) {
+      if (财 && !财.只提醒) {
         await 记必填拦截(prisma, {
           userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到: { phase: 去.phase, node: 去.node },
           种: "节点必填", 缺: 财.缺, 入口: 认入口(入口), 代推: !自己能,
         });
-        await 财.发提醒().catch(() => 0);
-        return { ok: false, error: 财.话 };
+        return { ok: false, error: (await 财.发提醒().catch(() => null)) ?? 财.话 };
       }
     }
     const 话 = 数据 && 差.length && 认入口(入口) !== "看板拖动" ? await 缺必填话(prisma, me, p, org, 现.node, 差, 数据) : null;
@@ -1881,6 +1880,6 @@ export async function 撤销项目结算确认(projectId: string, 原因: string
     const me = await requireUser();
     const r = await 撤销确认结算({ ...me, name: me.name }, String(projectId ?? ""), 原因, typeof 看到的确认时刻 === "number" ? 看到的确认时刻 : Number.NaN);
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
-    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 退回提成: r.退回提成 } : r;
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, 退回提成: r.退回提成, 付款阶段说明: r.付款阶段说明 } : r;
   } catch (e) { return 不在了(e); }
 }

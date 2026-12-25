@@ -1,0 +1,42 @@
+"use server";
+/** 平台单和结算批次的读、写（T-1056）。谁能做什么、算钱、留痕都在 lib/project/finance-board/platform-db.ts 服务端判 */
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/auth";
+import { 不在了 } from "@/lib/not-there";
+import { getBusiness } from "@/lib/business";
+import * as 库 from "@/lib/project/finance-board/platform-db";
+import { 读平台单 } from "@/lib/project/finance-board/platform-read";
+
+type 我 = Parameters<typeof 库.标平台单>[0];
+async function 做<T extends 库.结果>(fn: (me: 我) => Promise<T>) {
+  try {
+    const me = await requireUser();
+    if ((await getBusiness()).projectMode !== true) return { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
+    const r = await fn(me);
+    if (r.ok) revalidatePath("/projects", "layout");
+    return r;
+  } catch (e) { return 不在了(e); }
+}
+
+export async function 读平台单Action(projectId: string) {
+  return 读平台单(await requireUser(), String(projectId ?? ""));
+}
+export async function 读平台总账Action() {
+  return 库.读平台总账(await requireUser());
+}
+export async function 标平台单Action(projectId: string, 是: boolean) { return 做((me) => 库.标平台单(me, projectId, 是 === true)); }
+export async function 填订单金额Action(projectId: string, x: { amount: number; currency: string; 看到金额?: number | null; 看到币种?: string }) { return 做((me) => 库.填订单金额(me, projectId, x)); }
+export async function 确认平台单取消Action(projectId: string, x: { keep: number | null; currency?: string; 清掉?: boolean }) { return 做((me) => 库.确认平台单取消(me, projectId, x)); }
+export async function 改平台单留下金额Action(projectId: string, x: { keep: number | null; currency?: string; 清掉?: boolean; 看到留下?: number | null }) { return 做((me) => 库.改平台单留下金额(me, projectId, x)); }
+export async function 建批次Action(x: 库.建批入参) { return 做((me) => 库.建批次(me, x)); }
+export async function 加订单Action(settleId: string, projectIds: string[]) { return 做((me) => 库.加订单(me, settleId, projectIds)); }
+export async function 填开票Action(settleId: string, amount: number | null, 看到的?: number | null) { return 做((me) => 库.填开票(me, settleId, amount, 看到的)); }
+export async function 填优惠Action(settleId: string, x: { amount?: number; note?: string; 看到优惠?: number; 看到备注?: string }) { return 做((me) => 库.填优惠(me, settleId, x)); }
+export async function 确认优惠Action(settleId: string, 看到的: number) { return 做((me) => 库.确认优惠(me, settleId, 看到的)); }
+export async function 填退货Action(settleId: string, projectId: string, amount: number | null, 看到的?: number | null) { return 做((me) => 库.填退货(me, settleId, projectId, amount, 看到的)); }
+export async function 确认退货Action(settleId: string, projectId: string, 看到的: number) { return 做((me) => 库.确认退货(me, settleId, projectId, 看到的)); }
+export async function 登记到账Action(settleId: string, x: { amount: number; currency: string; paidAt: string; receiptNo?: string; note?: string; 看到笔数: number }) { return 做((me) => 库.登记到账(me, settleId, x)); }
+export async function 确认到账Action(receiptId: string) { return 做((me) => 库.确认到账(me, receiptId)); }
+export async function 作废到账Action(receiptId: string, reason: string) { return 做((me) => 库.作废到账(me, receiptId, reason)); }
+export async function 结清批次Action(settleId: string, 看到: { 单数: number; 应收: number | null; 已收: number | null }) { return 做((me) => 库.结清批次(me, settleId, 看到)); }
+export async function 作废批次Action(settleId: string, reason: string) { return 做((me) => 库.作废批次(me, settleId, reason)); }

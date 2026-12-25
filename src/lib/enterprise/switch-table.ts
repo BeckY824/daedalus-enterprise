@@ -20,7 +20,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "follow_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "finance_board" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -302,6 +302,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: `打开后立即生效（要「每人选结算口径」也开着）：一、不改任何人的口径和比例，已选的照旧；二、除了财务和系统管理员，别的人在提成卡、结算卡、历史变更里都看不到${结算底价名}，提成只给合计，首页 AI 查提成表也不再给底价和定格底价；按${结算底价名}提成的负责人本人除外；三、已经固定的提成不动。${结算底价名}已经填过的数不会被清掉。`,
     影响: "销售、销售管理（看）", when: "立即", 默认: false, 关不问: true,
     off: `关掉以后${结算底价名}重新显示；已存的数据都在` },
+  // 财务板块（T-1056）：库里是能力开关键 enterprise.cap.finance-board，没设 = 关；「财务管理」也开着才生效
+  { k: "finance_board", g: "flow", parent: "finance_mgmt", 名: "财务板块", alias: "财务 开票申请 付款阶段 合同变更 发货放行 平台单 退款 参考底价 应收 finance-board",
+    what: "开着（且财务管理也开着）：财务的新流程整套生效——参考底价、改合同先审、付款阶段、开票申请、平台单结算、退款、发货放行和财务总览；关着：这些都不出现，合同、回款、开票和发货状态和以前一样。",
+    开后果: "打开后立即生效（要财务管理也开着）：一、财务的新流程整套出现，改合同金额和发货要等财务点头；二、第一次打开的那一刻记为启用时间，之后第一次录主合同的算新单，之前的老单不要求补；三、财务名单按设置里的名单认，没设过就是现在的两位。关掉后回到以前的样子，已录的内容都留着。",
+    影响: "财务、销售、生产管理、发运、系统管理员", when: "立即，只管打开之后新录的合同", 默认: false, 关不问: true,
+    off: "关掉以后财务的新流程都不出现，合同和发货回到以前的做法；已录的内容留着，再打开就恢复" },
   // 三个原先没有界面入口的开关（1216A-UI）：库里是能力开关键 enterprise.cap.<键>，没设 = 关，显式 true 才开
   { k: "attach_usage", g: "see", 名: "附件占比", alias: "附件 占比 体积 存储 空间 attach-usage",
     what: "开着：设置里多一个「附件占比」页签，只有系统管理员看得到，按部门、文件类型、人汇总附件占了多少；关着：页签不出现、也读不到数据。",

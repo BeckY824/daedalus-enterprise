@@ -280,7 +280,7 @@ export default function SettingsView({
     ] : []),
     ...(组织架构 || 客户回收 ? [{ key: "comm", label: "沟通质量", children: <>{组织架构 && <OrgTab value={组织架构} 段="comm" />}{客户回收 && <RecycleTab value={客户回收} 部分="词" />}</> }] : []),
     ...(项目设置 || 客户回收 ? [{ key: "recycle", label: "公海与回收", children: <>{客户回收 && <RecycleTab value={客户回收} 部分="回收" />}{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="recycle" />}{组织架构 && <OrgTab value={组织架构} 段="recycle" />}</> }] : []),
-    ...(项目设置?.提成比例 || 组织架构 ? [{ key: "commission", label: "提成", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="commission" />}{组织架构 && <OrgTab value={组织架构} 段="commission" />}</> }] : []),
+    ...(项目设置?.提成比例 || 组织架构 ? [{ key: "commission", label: "提成与财务", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="commission" />}{组织架构 && <OrgTab value={组织架构} 段="commission" />}</> }] : []),
     ...(财务提成比例 ? [{ key: "rates", label: "提成", children: <FinanceRatesTab value={财务提成比例} /> }] : []),
     // 「全公司规则」并进「我能做什么」下半（2-20）；只个人身份才摆，和原来一样
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <><PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线, 没限额)} />{只个人 && <><RulesTab /><HolidayCard 去业务配置改 /></>}</> }] : []),

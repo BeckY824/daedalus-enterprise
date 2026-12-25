@@ -63,6 +63,7 @@ export function 判号(他们: 号行[], projectId: string, 好: { invoiceNo: st
   const 本项目的 = 他们.filter((o) => o.projectId === projectId);
   if (本项目的.length) return { error: 本项目同号话 + 已录说明(按订单清单(本项目的)) };
   const 说 = 已录说明(按订单清单(他们));
+  if (是红字(好)) return { error: 红字同号话 + 说 };
   const 首 = 组首(他们);
   if ((首.orderCount ?? 0) < 2) return { error: 同号没声明话 + 说 };
   if (声明不一致(好, 首)) return { error: 同号声明不能改话 + 说 };
@@ -74,6 +75,10 @@ export function 判号(他们: 号行[], projectId: string, 好: { invoiceNo: st
   if (核对标记 !== 指纹) return { error: 同号要核对话 + 说, 需核对: 按订单清单(他们), 核对指纹: 指纹 };
   return { noHead: null, orderCount: 首.orderCount, invoiceTotal: 首.invoiceTotal };
 }
+
+/** 红字票不和别的订单合用一个号码（合用就等于填了「含几个订单」） */
+export const 是红字 = (好: { amount: number | null }) => (好.amount ?? 0) < 0;
+export const 红字同号话 = "红字发票要用它自己的号码，这个号码别的订单录过了";
 
 /** 库层唯一索引挡下的（两人同时录同号，后到的被库挡住）：认出来说「先到的为准」 */
 export const 撞同号 = (e: unknown) => (e as { code?: string } | null)?.code === "P2002" || /UNIQUE constraint failed/i.test(e instanceof Error ? e.message : "");

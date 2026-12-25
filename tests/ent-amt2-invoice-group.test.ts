@@ -21,7 +21,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
-import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 已开票合计of, 确认后不能改话, 发票号码要填话, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 同号声明不能改话, 已开票跟发票走话 } from "@/lib/project/proof-rules";
 import { 改开票要原因话 } from "@/lib/project/settle-words";
@@ -195,6 +195,17 @@ describe("⑦ 发票号码必填 + 查重", () => {
     expect((await 录(项目甲, "Z1", { orderCount: 2.5, invoiceTotal: 5000 })).ok).toBe(false);
     expect((await 录(项目甲, "Z1", { orderCount: 2, invoiceTotal: 5000 })).ok).toBe(true);
   });
+  it("一张发票分给两单、其中一单在回收站：整张作废被拒并说明，一行都不动", async () => {
+    const a = await 录(项目甲, "Y9", { amount: 1000, orderCount: 2, invoiceTotal: 2000 });
+    const b = await 录(项目乙, "Y9", { amount: 1000, 核对过: true });
+    if (!a.ok || !b.ok) throw new Error("x");
+    for (const k of ["multi-contract", "finance-board"] as const) await 写能力开关(k, true);
+    清能力缓存(); await 载入能力开关();
+    await prisma.project.update({ where: { id: 项目乙 }, data: { deletedAt: new Date(T0) } });
+    expect(await 以(财务, () => 作废发票({ ...财务 }, a.id, "开错了"))).toMatchObject({ ok: false, error: expect.stringContaining("在回收站") });
+    expect((await prisma.entProjectInvoice.findUnique({ where: { id: a.id } }))?.voidedAt).toBeNull();
+  });
+
   it("首张作废：声明留着，最早的下一张提成首张；全作废后号码重新自由", async () => {
     const a = await 录(项目甲, "Y1", { amount: 1000, orderCount: 3, invoiceTotal: 3000 });
     const b = await 录(项目乙, "Y1", { amount: 1000, 核对过: true });

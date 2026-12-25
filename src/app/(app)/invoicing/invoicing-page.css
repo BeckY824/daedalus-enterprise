@@ -38,3 +38,7 @@
   .recon-open.ant-btn:not(.recon-open-left), .recon-pick { display: none; }
   .recon-phone { display: block; }
 }
+
+/* 开票申请处理列表（T-1056） */
+.inv-asks { margin-bottom: 20px; }
+.inv-asks-h { margin: 0 0 8px; font-size: var(--fs-body); font-weight: 600; }

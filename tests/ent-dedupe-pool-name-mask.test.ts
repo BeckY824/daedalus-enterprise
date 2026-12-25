@@ -8,6 +8,9 @@ import { resetDb } from "./reset";
 import { 撞号结论, 联系人查重, 联系人撞号话 } from "@/lib/enterprise/contact-dedupe";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 
+const 登录 = vi.hoisted(() => ({ id: "" }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => (登录.id ? { id: 登录.id } : null) }));
+
 const 整号名 = "139 0000 0202";
 const 码 = "139****0202";
 let 甲: string;
@@ -23,6 +26,7 @@ const 行 = (号: string) => [{ kind: "phone", value: 号, numberKey: 号 }];
 
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
+  登录.id = "";
   await resetDb();
   await setSetting("enterprise.pool_by_line.on", true);
   invalidateSettingsCache();
@@ -71,5 +75,32 @@ describe("看得到电话的（客户不在公海）和正常名字：一字不�
     const { c } = await 建("测试客户甲", true, "13900000306");
     expect((await 撞号结论(prisma, [c.id], 甲, null)).撞?.name).toBe("测试客户甲");
     expect((await 联系人查重(prisma, 行("13900000306"), null)).map((x) => x.customerName)).toEqual(["测试客户甲"]);
+  });
+});
+
+describe("别线公海客户（看的人限在另一条线）：客户名打码，只给名", () => {
+  // 读的我 照真实入口传一组人 id，本人按登录认
+  const 造 = async (phone: string) => {
+    const 丙 = (await prisma.user.create({ data: { email: "bing", name: "丙", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 丙, bizRole: "sales", line: "内贸" } });
+    登录.id = 丙;
+    const { c } = await 建(整号名, true, phone);
+    await prisma.customer.update({ where: { id: c.id }, data: { bizLine: "外贸" } });
+    return { c, 丙 };
+  };
+
+  it("撞到联系人", async () => {
+    const { 丙 } = await 造("13900000307");
+    const 撞 = await 联系人查重(prisma, 行("13900000307"), [丙]);
+    expect(撞).toMatchObject([{ customerName: 码, customerId: null, contactId: null, 别线公海: "外贸" }]);
+    expect(联系人撞号话(撞, () => "手机号")).not.toContain(整号名);
+  });
+
+  it("撞到客户本身的号", async () => {
+    const { c, 丙 } = await 造("13900000308");
+    await prisma.contactMethod.create({ data: { customerId: c.id, kind: "phone", value: "13900000309", numberKey: "13900000309" } });
+    const 撞 = await 联系人查重(prisma, 行("13900000309"), [丙]);
+    expect(撞).toMatchObject([{ customerName: 码, customerId: null, 别线公海: "外贸" }]);
+    expect(联系人撞号话(撞, () => "手机号")).not.toContain(整号名);
   });
 });

@@ -1,0 +1,5 @@
+/* 项目页退款卡（界面-05） */
+.rf-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rf-item + .rf-item { border-top: 1px solid var(--line-soft); margin-top: 8px; padding-top: 8px; }
+.rf-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+@media (max-width: 767px) { .rf-acts .ant-btn, [data-testid="refund-form"] .ant-btn { min-height: 44px; } }

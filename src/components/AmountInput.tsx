@@ -2,7 +2,7 @@
 
 import { InputNumber, Tooltip, type InputNumberProps } from "antd";
 import { useEffect, useRef, useState } from "react";
-import { 千分位, 币种对不上话, 拆金额, 读金额原文, 金额格式 } from "@/lib/money-input";
+import { 千分位, 币种对不上话, 拆金额, 读金额原文, 金额格式, type 金额原文 } from "@/lib/money-input";
 
 /** 表单校验、保存挡住时说的那句（框上悬停 / 聚焦时另有带原文的那句） */
 export const 金额框认不出提示 = "金额认不出：只填不小于 0 的数字，可带千分位、¥、万 / 千 / k / w，或字里的币种记号和选的币种对不上";
@@ -39,15 +39,21 @@ type 透传 = Omit<InputNumberProps<number>, "value" | "defaultValue" | "onChang
  *   不悄悄按选的币种存；改了币种对上了就照常认。没写记号的照常按选的币种。
  */
 export default function AmountInput({
-  value, onChange, onInput, onFocus, onBlur, onCompositionStart, onCompositionEnd, onMouseEnter, onMouseLeave, max, status, currency, on原文, 允许算式, on算式, 原因在格下, ...rest
-}: 透传 & { 原因在格下?: boolean; value?: number | null; onChange?: (v: number | null) => void; currency?: string | null; on原文?: (s: string) => void; 允许算式?: boolean; on算式?: (原式: string | null) => void }) {
+  value, onChange, onInput, onFocus, onBlur, onCompositionStart, onCompositionEnd, onMouseEnter, onMouseLeave, max, status, currency, on原文, 允许算式, on算式, 原因在格下, 收负数, ...rest
+}: 透传 & { /** 只有红字发票传：开头带「-」的认成负数；不传 = 老行为（负数认不出） */ 收负数?: boolean; 原因在格下?: boolean; value?: number | null; onChange?: (v: number | null) => void; currency?: string | null; on原文?: (s: string) => void; 允许算式?: boolean; on算式?: (原式: string | null) => void }) {
   const [原文, set原文] = useState<string | null>(null);
   const [聚焦, set聚焦] = useState(false);
   const [悬停, set悬停] = useState(false);
   const 拼 = useRef(false);
   const 上限 = typeof max === "number" ? max : undefined;
   const 错 = 金额认不出(value);
-  const 读 = 原文 === null ? null : 读金额原文(原文, 上限, currency, 允许算式);
+  const 认 = (s: string): 金额原文 => {
+    const 负 = 收负数 ? /^\s*[-－−]/.exec(s) : null;
+    if (!负) return 读金额原文(s, 上限, currency, 允许算式);
+    const r = 读金额原文(s.slice(负[0].length), 上限, currency);
+    return r.类 === "数" || r.类 === "换算" ? { ...r, 值: -r.值 } : r;
+  };
+  const 读 = 原文 === null ? null : 认(原文);
   const 话 = 错 ? (读?.类 === "错" ? 读.话 : 金额框认不出提示) : null;
   const 换算 = !错 && (读?.类 === "换算" || 读?.类 === "算式") && 读.值 === value ? 读.值 : null;
   // 认不出的说为什么（聚焦、悬停都出）；换算只在敲的时候出
@@ -59,7 +65,7 @@ export default function AmountInput({
     if (拼.current) return;
     set原文(s);
     on原文?.(s);
-    const r = 读金额原文(s, 上限, currency, 允许算式);
+    const r = 认(s);
     on算式?.(r.类 === "算式" ? r.原式 : null);
     if (r.类 === "错") {
       if (!错) onChange?.(Number.NaN);
@@ -75,7 +81,7 @@ export default function AmountInput({
     if (上回币.current === currency) return;
     上回币.current = currency;
     if (原文 === null || 拼.current) return;
-    const r = 读金额原文(原文, 上限, currency, 允许算式);
+    const r = 认(原文);
     if (r.类 === "错") {
       if (!错) onChange?.(Number.NaN);
     } else if (r.类 !== "空" && 错) onChange?.(r.值);
@@ -90,7 +96,7 @@ export default function AmountInput({
         value={错 ? null : value}
         formatter={金额格式}
         parser={(s) => {
-          const r = 读金额原文(s ?? "", 上限, currency, 允许算式);
+          const r = 认(s ?? "");
           return (r.类 === "空" ? "" : r.类 === "错" ? "NaN" : String(r.值)) as unknown as number;
         }}
         status={错 ? "error" : status}

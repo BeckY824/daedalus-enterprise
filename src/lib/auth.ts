@@ -11,6 +11,7 @@ import { 请求内记住 } from "./request-memo";
 import { 企业版 } from "./enterprise/switch";
 import { 视图票, 验视图票, 读会话身份, 能切换视图, 能被看, 切换视图开着 } from "./enterprise/view-as";
 import { 全进程上下文 } from "./process-als";
+import { 发货待办入口 } from "./enterprise/nav";
 
 export const SECRET = new TextEncoder().encode(
   readSecret(),
@@ -93,6 +94,20 @@ export function 代某人跑<T>(user: SessionUser, fn: () => Promise<T>): Promis
  * 全站按这个人的权限渲染；写库在 加上限定 里一律拒（lib/enterprise/view-as.ts）
  */
 export async function getCurrentUser(): Promise<SessionUser | null> {
+  const u = await 认当前的人();
+  // 岗位账号（T-1056）：一律当没登录，全站页面、动作、接口、首页 AI 都从这里认人，不逐处补；他唯一的一页用 岗位登录人
+  return u && (await 只当岗位(u)) ? null : u;
+}
+
+const 只当岗位 = async (u: SessionUser): Promise<boolean> => !u.accountId && (await import("./enterprise/finance-people")).是岗位账号(u.id);
+
+/** 登录的是岗位账号就回他，别的人回 null。只有 (app)/layout.tsx 和发货待办页用，别处用了就等于把那一处放给岗位账号 */
+export async function 岗位登录人(): Promise<SessionUser | null> {
+  const u = await 认当前的人();
+  return u && (await 只当岗位(u)) ? u : null;
+}
+
+async function 认当前的人(): Promise<SessionUser | null> {
   const 代 = 代跑的人.getStore();
   if (代) return 代;
   const 真 = await getSessionUser();
@@ -194,6 +209,6 @@ async function 按票认人(token: string): Promise<SessionUser | null> {
  */
 export async function requireUser(): Promise<SessionUser> {
   const user = await getCurrentUser();
-  if (!user) redirect("/api/auth/logout");
+  if (!user) redirect((await 岗位登录人()) ? 发货待办入口 : "/api/auth/logout");
   return user;
 }

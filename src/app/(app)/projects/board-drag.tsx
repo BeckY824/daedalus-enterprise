@@ -10,6 +10,8 @@ import type { 看板一列, 看板卡片 } from "@/lib/project/board";
 import type { 草稿们 } from "@/lib/project/required-fill";
 import { 看板推进预检, 看板补必填料 } from "./actions"; import { 改项目节点 } from "./sign-date-prompt";
 import { ProjectFillRequired } from "./[id]/ProjectFillRequired";
+import { 去价链 } from "./[id]/finance/PriceLink";
+import { 读缺汇率话 } from "@/lib/project/finance-board/price-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
 /** 推进节点的撤销窗口（原型 6 秒） */
 const 撤销毫秒 = 8000;
@@ -68,7 +70,7 @@ export function useBoardDrag({ 看板, 开, 名of, 去补齐, 刷新, 框 }: {
   const [问后果, 后果框] = useConsequence();
   const [播报, set播报] = useState("");
   /** 卡片弹回的原因：一张小卡浮在那张卡旁边（同还差小框的样子），不弹顶部提示；点一下或 6 秒后收 */
-  const [弹回话, set弹回话] = useState<{ 话: string; 位: CSSProperties; 次: number } | null>(null);
+  const [弹回话, set弹回话] = useState<{ 话: string; id: string; 位: CSSProperties; 次: number } | null>(null);
   const 弹回次 = useRef(0);
   const 拖 = useRef<拖着 | null>(null);
   const 刚拖过 = useRef(false);
@@ -87,8 +89,9 @@ export function useBoardDrag({ 看板, 开, 名of, 去补齐, 刷新, 框 }: {
       const el = document.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(id)}"]`);
       const 锚 = el?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, innerHeight / 3, 0, 0);
       const 次 = ++弹回次.current;
-      set弹回话({ 话, 位: 补框位置(锚), 次 });
-      window.setTimeout(() => set弹回话((x) => (x?.次 === 次 ? null : x)), 6000);
+      set弹回话({ 话, id, 位: 补框位置(锚), 次 });
+      // 缺汇率的话下面挂着按钮，不自己收
+      if (!读缺汇率话(话)) window.setTimeout(() => set弹回话((x) => (x?.次 === 次 ? null : x)), 6000);
       说(话);
     }
   };
@@ -290,6 +293,7 @@ export function useBoardDrag({ 看板, 开, 名of, 去补齐, 刷新, 框 }: {
           <button type="button" className="board-gate-x" aria-label="收起" onClick={() => set弹回话(null)}>×</button>
           <div className="board-gate-t">没推过去</div>
           <div>{弹回话.话}</div>
+          <去价链 话={弹回话.话} projectId={弹回话.id} />
         </div>
       )}
       {补?.料 && (

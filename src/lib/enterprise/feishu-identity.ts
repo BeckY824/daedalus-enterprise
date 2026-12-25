@@ -17,6 +17,7 @@
  * （不加表不加列）；配了乙时，列表 / 能看这条 / 忽略 / 挑客户写入 / 发送人姓名列都只按这个成员 id 判，卡片点击也先按行上成员 id 查库。
  * 没记上的行（没绑定 / 暂时查不到）只有管理员看得到。真查有总时限（入站 10 秒、卡片同步段 2 秒），超时当「暂时查不到」。
  */
+import { 是岗位账号 } from "./finance-people";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { 读机器人配置 } from "./feishu-bot";
@@ -26,7 +27,8 @@ import { 推送凭据, 飞书租户令牌, 放弃在拿令牌 } from "./feishu-p
 export async function 读成员(openId: string): Promise<SessionUser | null> {
   if (!openId.trim()) return null;
   const u = await prisma.user.findFirst({ where: { feishuOpenId: openId.trim(), active: true } });
-  return u ? { id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, avatar: u.avatar } : null;
+  // 岗位账号（T-1056）在飞书里也不认：不能转消息写跟进、点卡片
+  return u && !(await 是岗位账号(u.id)) ? { id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, avatar: u.avatar } : null;
 }
 
 export type 查结果 = { ok: true; openId: string } | { ok: false; 原因: "没找到" | "没权限" | "出错" };
@@ -233,6 +235,6 @@ export async function 记成员id(入站id: string, 成员id: string, 甲号: st
 export async function 按成员id读(成员id: string, 甲号: string | null): Promise<SessionUser | null> {
   if (!甲号) return null;
   const u = await prisma.user.findFirst({ where: { id: 成员id, active: true, feishuOpenId: 甲号 } });
-  if (!u) return null;
+  if (!u || (await 是岗位账号(u.id))) return null;
   return { id: u.id, name: u.name, email: u.email, role: u.role, title: u.title, avatar: u.avatar };
 }

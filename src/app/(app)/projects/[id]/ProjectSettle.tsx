@@ -16,7 +16,7 @@ import { 空值符 } from "@/lib/empty-value";
 import { fmtDateTime } from "@/lib/utils";
 import { 底价名, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
 import { 有效底价 } from "@/lib/project/commission";
-import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 算式没看懂话, 底价币种不同, 底价预填, 底价重填话, 能补底价, 底价可写, 请本人重填话, type 结算格 } from "@/lib/project/settle-view";
+import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 算式没看懂话, 底价币种不同, 底价预填, 底价重填话, 能补底价, 底价可写, 请本人重填话, 结算预填话, type 结算格 } from "@/lib/project/settle-view";
 import { 算算式 } from "@/lib/money-formula";
 import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
 import { 已开票只读格 } from "./ProjectInvoiceCard";
@@ -75,8 +75,11 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   const [汇率说, set汇率说] = useState("");
   // 服务端拒时带「要手录汇率」标记就显示汇率 + 原因两格，显示后留到关弹窗或换币种
   const [要手录, set要手录] = useState(false);
-  const 金额有 = 金额值 === undefined ? 结算.金额 : 金额值;
-  const 币 = 币值 ?? 结算.币种 ?? 默认结算币种;
+  // 平台单默认值（T-1162）：本人没动过金额才带；换了币种不带（数是按订单币种的）
+  const 预填 = 结算.金额 == null ? 结算.预填 : undefined;
+  const 币 = 币值 ?? 预填?.币种 ?? 结算.币种 ?? 默认结算币种;
+  const 用预填 = 预填 && 金额值 === undefined && 币 === 预填.币种;
+  const 金额有 = 金额值 !== undefined ? 金额值 : 用预填 ? 预填.金额 : 结算.金额;
   const 开票有 = 开票值 === undefined ? 结算.已开票金额 : 开票值;
   // 负责人本人填过的底价（或提成已固定）：这一格只读，照原值、原币种显示
   const 底价能写 = 底价可写(结算.底价);
@@ -176,6 +179,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
     if (!r.ok) { 出错(r.error, set撤错); return; }
     set撤开(false);
     if (r.变了) message.success(r.退回提成 ? "已撤销确认，这次固定的提成已退回" : "已撤销确认");
+    if (r.付款阶段说明) message.warning(r.付款阶段说明, 8);
     else message.info("已经不是已确认了");
     router.refresh();
   });
@@ -234,7 +238,8 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
       )}
       <Modal rootClassName="proj-settle-modal" open={填开} title={结算.金额 == null ? "填结算" : "改结算"} okText="保存" cancelText="取消" width={420} confirmLoading={忙 === "填"} onOk={存} onCancel={() => { if (!锁.current) set填开(false); }} destroyOnHidden>
         <div className="proj-settle-form">
-          <label>结算金额<AmountInput aria-label="结算金额" min={0} max={1e12} precision={2} currency={币} value={金额有} onChange={(v) => set金额值(v)} 允许算式 on算式={记算式(set金额算式)} />{算式行(金额算式, 金额有, "proj-settle-formula-amount")}</label>
+          <label>结算金额<AmountInput aria-label="结算金额" min={0} max={1e12} precision={2} currency={币} value={金额有} onChange={(v) => set金额值(v)} 允许算式 on算式={记算式(set金额算式)} />{算式行(金额算式, 金额有, "proj-settle-formula-amount")}
+            {预填 && 金额值 === undefined && <span className="muted" data-testid="proj-settle-prefill">{用预填 ? 结算预填话(预填) : `订单金额是按 ${预填.币种} 记的，换了币种请自己填`}</span>}</label>
           <label>结算币种<Select aria-label="结算币种" showSearch value={币} options={币种选项()} onChange={(v: string) => { set币值(v); set汇率值(null); set汇率说(""); set要手录(false); }} style={满宽} /></label>
           {发票只读 ? <p className="muted" data-testid="proj-settle-invoiced-ro">已开票金额取自发票合计，要改请到发票卡</p> : <label>已开票金额（{结算.已开票币种}，没有可不填）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={开票有} onChange={(v) => set开票值(v)} /></label>}
           {结算.底价 && (

@@ -9,6 +9,7 @@
  * query_metric / query_records 走 按本页范围()：停在公海页问「这个月谁签得最多」「我名下有几个项目」和这一页无关，默认不套。
  * 同一问里公海页只读一次（读过）：先取前几行和总数，30 行装得下就不再读；太多的看总数就报，不先取满 400 行。
  */
+import { 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 别线项目不算说明 } from "../enterprise/pool-line-gate"; import { 别线客户不算说明 } from "./pool-line-note";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { dayjs } from "@/lib/utils";
@@ -108,6 +109,8 @@ export async function 公海页名单(args: Record<string, unknown>, ctx: ToolCo
       total: d.总数, ...(分项话 ? { 总数说明: `${分项话}。问有多少客户时照这句答，不要把 total 说成客户数` } : {}), shown: customers.length, 范围: "用户正在看的公海页（页面上的筛选已经算进来）",
       ...(隐藏 ? { 已隐藏说明: `${隐藏}（历史导入默认隐藏，回答里要写明；用户问历史导入或要全部公海时带 hist=true 再查）` } : {}),
       ...(没算.length ? { 没算进来的筛选: 没算 } : {}),
+      // 页面名单里没有别线公海的客户和项目：限线的人固定带（T-1153）
+      ...((await 非别线公海客户条件(ctx.userId)) ? { 别线客户说明: 别线客户不算说明, 别线说明: 别线项目不算说明 } : {}),
       customers,
     },
   };

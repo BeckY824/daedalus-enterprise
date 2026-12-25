@@ -3,6 +3,9 @@
  * 看不到金额的人（遮角色 / 金额遮 / 创建人只读视图 / 市场管理 / 渠道运营）= null，整块不给。
  * 「能写 / 能传 / 能确认」全部在这里按三处口径算好再给界面，界面只认旗。
  */
+import { 发票补充们, 重号话们 } from "./finance-board/proof-extra";
+import { 财务板块开着 } from "./finance-board/switch";
+import { 原件拿得到 } from "./finance-board/invoice-file";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -44,13 +47,18 @@ export async function 凭证卡数据of(me: 谁 & { id: string }, org: 组织 | 
   const 系管 = 是系统管理员(me, org);
   const 能写权 = 能写发票(me, org, p);
   const 改过 = 口径.发票录金额 && 发票行们.some((i) => !i.voidedAt) ? await 最近改金额们(prisma, p.id, 能写权) : null;
+  const 补 = await 发票补充们(发票行们, 能写权);
+  const 重号 = await 重号话们(回款行们.map((r) => r.id));
   const 发票们: 发票卡条[] = 发票行们.map((i) => ({
+    ...补.get(i.id),
     id: i.id, amount: i.amount, currency: i.currency, invoiceDate: 日(i.invoiceDate), 登记人: 名(i.createdById), 附件数: 个数.get(i.id) ?? 0,
     已作废: i.voidedAt != null, 作废人: 名(i.voidedById), 作废原因: i.voidReason, 作废时刻: i.voidedAt?.toISOString() ?? null, 发票号码: i.invoiceNo, 含订单数: i.orderCount,
     // 整张票金额减去自己这一行 = 别的订单的金额：只给能写的人，其余 null（含几单可以留）
     整张票金额: 能写权 ? i.invoiceTotal : null,
     ...(改过?.has(i.id) ? { 改金额: 改过.get(i.id) } : {}),
   }));
+  // 拿不到原件的人不给「看附件」
+  for (const i of 发票们) if (i.附件数 && !(await 原件拿得到(me, org, i.id))) { i.附件数 = 0; i.原件找财务 = true; }
   const 有效 = 发票行们.filter((i) => !i.voidedAt);
   const 默认币 = p.contractCurrency || p.currency;
   const 合 = 已开票合计of(p.invoicedAmount, 有效, 默认币, 口径.发票录金额, 发票行们.length - 有效.length);
@@ -59,16 +67,17 @@ export async function 凭证卡数据of(me: 谁 & { id: string }, org: 组织 | 
   for (const r of 回款行们) {
     const 数 = 个数.get(r.id) ?? 0;
     const 有效数 = 数 - (退回数.get(r.id) ?? 0);
-    项[r.id] = { 已确认: 回款已确认(r), 确认人: 名(r.confirmedById), 确认时刻: r.confirmedAt?.toISOString() ?? null, 凭证数: 数, 有效凭证数: 有效数, 没凭证: r.noProofKind, 欠凭证: 还欠凭证(r, 有效数) };
+    项[r.id] = { 已确认: 回款已确认(r), 确认人: 名(r.confirmedById), 确认时刻: r.confirmedAt?.toISOString() ?? null, 凭证数: 数, 有效凭证数: 有效数, 没凭证: r.noProofKind, 欠凭证: 还欠凭证(r, 有效数), ...(重号.has(r.id) ? { 重号话: 重号.get(r.id) } : {}) };
   }
+  const 平台单 = 财务板块开着() && !!(await prisma.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true } }))?.platformOrder;
   return {
     发票卡: {
       ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}),
-      projectId: p.id, 发票们, 合计: 合.分币种, 核对话: 核对话of(合.手填, 合.需核对), 录金额: 口径.发票录金额,
+      projectId: p.id, 发票们, 合计: 合.分币种, 核对话: 核对话of(合.手填, 合.需核对), 录金额: 口径.发票录金额, ...(财务板块开着() ? { 红字: true } : {}),
       能写: 能写权 && 确认后放, 锁话: 能写权 && !确认后放 ? 结算确认后不能改发票话 : null,
       默认币, 识别开: 发票识别开着(), 有有效发票: 口径.发票录金额 && 合.来源 === "发票", 结算已确认: p.settleStatus === "已确认", 我: { id: me.id, 系统管理员: 系管 },
     },
-    回款: { ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}), 各笔: 项, 能确认: 能确认回款(me, org, p), 能撤销: 能撤销回款确认(me, org, p), 能传: 能传回款凭证(me, org, p), 能管回款: 能改项目 || 能确认回款(me, org, p), 我: { id: me.id, 系统管理员: 系管 } },
+    回款: { ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}), 各笔: 项, 能确认: 能确认回款(me, org, p), 能撤销: 能撤销回款确认(me, org, p), 能传: 能传回款凭证(me, org, p), 能管回款: 能改项目 || 能确认回款(me, org, p), 我: { id: me.id, 系统管理员: 系管 }, ...(平台单 ? { 平台单: true as const } : {}), ...(财务板块开着() ? { 板块: true as const } : {}) },
   };
 }
 

@@ -33,10 +33,11 @@ declare global {
  * 粘贴截图（11-17）：焦点在这块或它所在的弹窗 / 格里时 Ctrl+V / ⌘V，走和点选同一个 传一个（lib/paste-upload.ts）
  * 小标题（设计语言 D5 · M11-b，项目附件）：这一格自己画小标题，「上传」挪到小标题右边；「单个最多 20 MB」由外面整卡写一次，
  *   这里不再每格写；整格能拖进来（和点选同一个 传一个）；空态「还没有附件」不带句号
+ * 不删（T-1056）：能传但删钮整个不摆（已确认的到账凭证）
  * 行尾（T-0498）：项目附件每一行末尾多摆的小控件（改类型），不给就没有
  * 提示（F-042）：小标题下面一行灰字说这一格放什么（项目方案、合同附件两格），一行放不下省略、悬停看全文
  */
-export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = false, 能删: 能删参 = false, 说明, on个数, 分类, 紧凑 = false, on变了, 小标题, 提示, 行尾, 刷新信号 }: { 刷新信号?: number; 行尾?: (a: 附件) => ReactNode; 归属: 归属; 只读?: boolean; 能删?: boolean; 说明?: string; on个数?: (n: number) => void; 分类?: string | null; 紧凑?: boolean; on变了?: () => void; 小标题?: ReactNode; 提示?: ReactNode }) {
+export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = false, 能删: 能删参 = false, 不删 = false, 说明, on个数, 分类, 紧凑 = false, on变了, 小标题, 提示, 行尾, 刷新信号 }: { 刷新信号?: number; 行尾?: (a: 附件) => ReactNode; 归属: 归属; 只读?: boolean; 能删?: boolean; 不删?: boolean; 说明?: string; on个数?: (n: number) => void; 分类?: string | null; 紧凑?: boolean; on变了?: () => void; 小标题?: ReactNode; 提示?: ReactNode }) {
   /**
    * 就地反馈（dt.upload / g.save，不弹顶部提示）：在传的每个文件一行（进度环 → ✓ / 没传上的原因），
    * 读没成、删没成、打不开、自动推进了写在块里一行；几秒后自己收。错 = 红字（role=alert）；常 = 灰字（role=status）
@@ -58,7 +59,7 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
   const 视图中 = useViewAs();
   const 只读 = 只读参 || 视图中;
   // 只读时也给删（公海里系统管理员删联系人附件，服务端按删除挡另判，#403 审查）；切换视图照旧不给
-  const 可删 = !只读 || (能删参 && !视图中);
+  const 可删 = !不删 && (!只读 || (能删参 && !视图中));
   const [列表, set列表] = useState<附件[] | null>(null);
   const [传着, set传着] = useState(0);
   // 分类（企业版联系人的 名片 / 相册，10-29）：只列这一格、传上去记成这一格

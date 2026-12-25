@@ -2,6 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { 客户关键词条件 } from "@/lib/search-keyword";
+import { 按线找客户, 别线保底 } from "@/lib/enterprise/pool-line-search";
+import type { Prisma } from "@/generated/prisma";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { requireUser } from "@/lib/auth";
 import { 别线公海客户们, 别线公海只读 } from "@/lib/enterprise/pool-line-view";
@@ -13,6 +15,7 @@ import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名�
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 // 附注里的号：企业版客户没有电话（E-260），取主联系人的第一个号
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /**
  * 列表页上「新建计划 / 记录跟进」先挑人用的两个读取（2026-09-29）。
@@ -32,12 +35,16 @@ export async function 搜客户(关键词: string): Promise<可挑客户[]> {
   const me = await requireUser();
   if (typeof 关键词 !== "string") return [];
   const 词 = 关键词.trim().slice(0, 50);
-  const rows = await prisma.customer.findMany({
-    where: await 客户关键词条件(词, true),
-    orderBy: [{ lastFollowAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-    take: 词 ? 20 : 8,
+  const 条件 = await 客户关键词条件(词, true), 最多 = 词 ? 20 : 8, 线 = await 按线找客户(me, 词);
+  const 取 = (where: Prisma.CustomerWhereInput, take: number, 按名字 = false) => prisma.customer.findMany({
+    where,
+    orderBy: 按名字 ? [{ name: "asc" }, { id: "asc" }] : [{ lastFollowAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    take,
     select: { ...显名列, school: true, phone: true, contacts: 主联系人号码选, pool: { select: { customerId: true } } },
   });
+  // 开关「公海按业务线」开着：别线公海客户只认名字，排在后面按名字排，不按最近跟进混进来；没输字时不列（T-1153）
+  const rows = await 取(线 ? { AND: [条件, 线.非别] } : 条件, 最多);
+  if (线 && 词) rows.push(...(await 分段查(await 线.别线({}, Math.max(最多 - rows.length, 别线保底)), (段) => 取({ id: { in: 段 } }, 最多, true))));
   const 按 = await 号码脱敏器按客户(rows.map((c) => c.id));
   // 开关「公海按业务线」开着：别线公海客户只给 id 与名字（P-公海-21，E-881），附注（学校、号码）不出
   const 别线 = await 别线公海客户们(me, rows.filter((c) => c.pool).map((c) => c.id), new Set(rows.filter((c) => c.pool).map((c) => c.id)));

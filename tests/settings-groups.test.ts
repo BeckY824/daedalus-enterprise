@@ -122,7 +122,7 @@ describe("设置页 6 组一组一页", () => {
       "project.stage.push": "项目与公海 › 阶段与推进",
       "project.block_type": "项目与公海 › 卡点与阻碍",
       "project.reason.new": "项目与公海 › 卡点与阻碍",
-      "project.commission.floor": "项目与公海 › 提成",
+      "project.commission.floor": "项目与公海 › 提成与财务",
     };
     for (const [id, 位] of Object.entries(要)) expect(设置项们.find((x) => x.id === id)?.newSection, id).toBe(位);
   });

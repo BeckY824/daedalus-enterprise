@@ -22,9 +22,10 @@ import { 分段查 } from "../sql-chunk";
 import { getSetting, invalidateSettingsCache } from "../settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
-import { 可标已开票键 } from "@/lib/enterprise/org-core";
+import { 财务收件人们 } from "./finance-board/recipients";
+import { 财务收件于 } from "./finance-board/finance-send";
 import { 是交付 } from "./nodes";
-import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 开票列表财务, 能进开票名单 } from "@/lib/enterprise/permissions";
+import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 在财务名单, 能进开票名单 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 结算口径开关, 隐底价开着 } from "./settle-pick-switch";
@@ -54,7 +55,7 @@ export function 能改提成比例(me: 谁, org: 组织 | null): boolean {
  * 财务 = 开票列表财务（按人写死）且 能进开票名单（在职、没设只看某人、销售教练不算）；万一同时是系统管理员，本来就是总管理
  */
 export function 能配每人提成比例(me: 谁, org: 组织 | null): boolean {
-  return 能改提成比例(me, org) || (开票列表财务.has(me.id) && 能进开票名单(me.id, org));
+  return 能改提成比例(me, org) || (在财务名单(me.id, org) && 能进开票名单(me.id, org));
 }
 
 /** 更正已固定的实际提成：只有业务角色是总管理（director）的人；管理员（admin）、销售管理都不行（10-27 定）。
@@ -550,21 +551,6 @@ export const 不催底价 = (p: { result?: string | null; commissionOfflineSettl
 
 export const 补底价通知种类 = "提成";
 
-/**
- * 补底价提醒发给谁（「财务管理」开着时）：设置「可标已开票」名单（= 财务名单，Setting enterprise.invoice_markers，JSON 数组 userId）里在职的人，
- * 再按 能填结算 过一遍（名单里留着已经不是财务、或被设成只看某人的人，不再收，免得收到提醒却填不了）。
- * 事务里只用 tx 读（单连接，外面的读会等到事务超时；组织也用 tx 读）；坏 JSON 当空名单
- */
-async function 财务收件人们(tx: Pick<Prisma.TransactionClient, "setting" | "user" | "entMember" | "entDept">): Promise<string[]> {
-  const r = await tx.setting.findUnique({ where: { key: 可标已开票键 } });
-  let 名单: string[] = [];
-  try { const v: unknown = r ? JSON.parse(r.value) : []; 名单 = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { 名单 = []; }
-  if (!名单.length) return [];
-  const 在职 = await 分段查(名单, (段) => tx.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }));
-  if (!在职.length) return [];
-  const org = await 读组织于(tx);
-  return 在职.filter((u) => 能填结算({ id: u.id, role: u.role }, org)).map((u) => u.id).sort();
-}
 export const 补底价键 = (projectId: string) => `commission-base-price:${projectId}`;
 
 /** 存量补发的文案分两类（E-564）：没结局 = 还没填底价；交付结清 = 已结清只差底价；别的结局照没结局那句。进订单时实时发的那条不走这里 */
@@ -580,7 +566,7 @@ function 补发文案(项目名: string, result: string | null): string {
  * 「财务管理」开着：负责人本人（填得了的）和财务名单每人一条，按人去重（E-1540 第 5 条）；不发本人 = 只在开着时管用，导入、存量补发传它，免得一次给本人刷一批。
  * 返回这个项目有没有新记（1 / 0；存量补发脚本用）
  */
-export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectId: string, 选: { 补发?: boolean; 不发本人?: boolean } = {}): Promise<number> {
+export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectId: string, 选: { 补发?: boolean; 不发本人?: boolean } = {}): Promise<number> {
   if (!企业版()) return 0;
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
   if (!p || p.phase !== "订单" || p.deletedAt || p.awaitAssignAt || p.pooledAt || !p.ownerId) return 0;
@@ -596,7 +582,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
   // 「财务管理」开着：本人填为主、没填时财务可补（E-1540 第 5 条），负责人本人和财务名单里在职的人都收。按人去重：谁收过谁不再收，不挡别人；财务名单空，本人照发；
   // 本人兼财务只一条；本人填不了（市场管理、只看的人）不发本人。分到人 / 换人 / 领公海不再补，见 分到人补底价提醒
   if (结算开着()) {
-    const 收 = new Set(await 财务收件人们(tx));
+    const 收 = new Set(await 财务收件于(tx, await 读组织于(tx), await 财务收件人们(tx), projectId));
     if (!选.不发本人 && 能填底价({ id: p.ownerId, role: u.role }, p, await 读组织于(tx))) 收.add(p.ownerId);
     const 收过 = new Set((await tx.entNotice.findMany({ where: { dedupeKey: key }, select: { userId: true } })).map((x) => x.userId));
     const 新收 = [...收].filter((uid) => !收过.has(uid));
@@ -635,7 +621,7 @@ export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "projec
  * 阶段不是订单、有底价、还在公海 / 待分配、负责人停用的由 提醒补底价 自己判掉。每个写负责人的入口在写完负责人那一刻调（同一笔事务）。
  * 返回新记的条数；不是企业版什么都不做
  */
-export async function 分到人补底价提醒(tx: Pick<Prisma.TransactionClient, "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectIds: readonly string[]): Promise<number> {
+export async function 分到人补底价提醒(tx: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectIds: readonly string[]): Promise<number> {
   if (!企业版() || !projectIds.length) return 0;
   // 「财务管理」开着：老订单批量移交 / 换人 / 领公海不给财务和新负责人刷提醒，新负责人看项目头部「没填底价」（只在进订单那一刻、导入直接建在订单时发）
   if (结算开着()) return 0;

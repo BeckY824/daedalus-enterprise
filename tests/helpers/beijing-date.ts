@@ -12,7 +12,7 @@ export function 北京日期(偏移天数 = 0): string {
 }
 
 /** 某个时刻落在业务日历的哪一天，YYYY-MM-DD */
-export function 北京日(时刻: Date): string {
+export function 北京日(时刻: Date | number): string {
   return businessDayjs(时刻).format("YYYY-MM-DD");
 }
 

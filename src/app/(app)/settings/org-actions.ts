@@ -8,6 +8,10 @@
  * 设成员 只在「他是唯一一位能管设置的系统管理员」时设线自动带上标记（不带就一位不剩）；还有别的系统管理员时设线照旧变成条线总管理，要并存由别的系统管理员打开开关。
  * 规则检查都在 lib/enterprise/org.ts 的纯函数里，这里只负责读库、写库、留痕。
  */
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 存指定人 } from "@/lib/enterprise/finance-people";
+import { 标记名单, 存标记 } from "./org-marks";
+import { 指定人岗位们, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
@@ -69,21 +73,6 @@ async function 读原(tx: 库) {
   const 只看 = (await tx.setting.findUnique({ where: { key: 只看某人键 }, select: { value: true } }))?.value ?? null;
   const 标记原文 = (await tx.setting.findUnique({ where: { key: 系统管理员标记键 }, select: { value: true } }))?.value ?? null;
   return { users, members, depts, 只看, 标记原文, 原: 填组织设置(建组织(users, members, depts), null, 只看, 标记原文) };
-}
-
-/** 标记原文里的 userId（不按在职滤：停用的人复职回来标记还在）；存坏了当空 */
-function 标记名单(原文: string | null): Set<string> {
-  let v: unknown = null;
-  try { v = 原文 ? JSON.parse(原文) : null; } catch { v = 原文; }
-  const 们 = Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : [];
-  return new Set(们.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean));
-}
-/** 事务里存标记：空了存 null（同 setSetting 的存法）。提交后调用方清设置缓存 */
-async function 存标记(tx: 库, 们: ReadonlySet<string>): Promise<string[] | null> {
-  const 存 = 们.size ? [...们].sort() : null;
-  const value = JSON.stringify(存);
-  await tx.setting.upsert({ where: { key: 系统管理员标记键 }, update: { value }, create: { key: 系统管理员标记键, value } });
-  return 存;
 }
 
 /** 事务里一律走到底再回结果；守卫没过就抛这个，事务回滚，外面换成一句话 */
@@ -616,15 +605,23 @@ export async function 设回收站副手(ids: unknown): Promise<结果> {
   }
 }
 
+export async function 设指定人(岗位: 指定人岗位, ids: unknown): Promise<结果> {
+  if (!财务板块开着()) return { ok: false, error: "财务板块没开，名单改不了" }; // 非企业版恒关
+  const me = await requireUser();
+  if (!指定人岗位们.includes(岗位) || !Array.isArray(ids) || !ids.every((x) => typeof x === "string")) return { ok: false, error: "名单格式不对，刷新再试" };
+  const r = await 存指定人(me, await 权限组织(), 岗位, ids);
+  if (r.ok) 改完了();
+  return r;
+}
+
 /**
- * 可标已开票（12-15 第三批，客户 E-337 / E-373）：系统管理员之外能勾项目「已开票」的人（不新增角色）；取消仍只有系统管理员、限勾后 30 天内。
- * 只能选系统管理员和 开票列表财务（E-618 按人写死）里的人（E-373 ②，permissions.ts 能进开票名单）；销售教练、设了「只看某人」的人、不在写死名单的只读管理员不能进（名单里的只读管理员可以）。空 = 清空。
- * 已在名单里、后来不再符合的人照留（设置页标「不能标，请去掉」，勾的时候服务端按当下拦），只拦新加进来的。
- * 收回（从名单去掉）记一条操作日志写清加了谁、收回了谁；他之前勾的不动（E-373 ③）
+ * 可标已开票（12-15 第三批，客户 E-337 / E-373）：系统管理员之外能勾项目「已开票」的人（不新增角色）；取消仍只有系统管理员、限勾后 30 天内。只能选系统管理员和 开票列表财务（E-618 按人写死）里的人（E-373 ②，permissions.ts 能进开票名单）；销售教练、设了「只看某人」的人、不在写死名单的只读管理员不能进（名单里的只读管理员可以）。空 = 清空。
+ * 已在名单里、后来不再符合的人照留（设置页标「不能标，请去掉」，勾的时候服务端按当下拦），只拦新加进来的。收回（从名单去掉）记一条操作日志写清加了谁、收回了谁；他之前勾的不动（E-373 ③）
  */
 export async function 设可标已开票(ids: unknown): Promise<结果> {
   const who = await 能改的人();
   if (!who) return 不能改;
+  if (财务板块开着()) return { ok: false, error: "「可标已开票」已并进财务名单，请改财务名单" };
   try {
     const 设 = 规整市场部门(ids);
     if (!设) return { ok: false, error: "选的人不对，刷新再试" };

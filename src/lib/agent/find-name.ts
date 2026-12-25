@@ -14,6 +14,8 @@
  *
  * 只查有人名、且人会问「他电话多少」的四张表。商机、合同不查——那不是人。
  */
+import type { Prisma } from "@/generated/prisma";
+import { 按线找客户 } from "../enterprise/pool-line-search";
 import { 教练用户where, 业务角色名们, 名册范围话 } from "./coach-people";
 import { prisma } from "../prisma";
 import { 负责人显示名, 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
@@ -25,10 +27,11 @@ import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 公海脱敏, 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 公海打码文字 } from "@/lib/pool-phone-mask";
-import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只给名, 别线公海客户条件, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /** 一张表里的命中 */
 export type 别处命中 = {
@@ -121,17 +124,24 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
   const 线索where = 非别 ? { AND: [线索条件, { OR: [{ customerId: null }, { customer: { is: 非别 } }] }] } : 线索条件;
 
   const 联系人倍数 = 法.我 && (await 公海按线开着()) ? 开着多取 : 1;
+  const 联系人where = 号中 ? { id: { in: 号中.联系人 } } : { name: 名条件 };
+  const 取联系人 = (where: Prisma.ContactWhereInput, take: number) => prisma.contact.findMany({
+    where,
+    take,
+    select: { name: true, phone: true, position: true, wechat: true, customerId: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
+  });
+  // 限线的人：本线、别线分两句取。别线公海客户的联系人只在按号码（整号）找时带出客户名，按联系人姓名当没找到（T-1153）
+  const 别条件 = 非别 && 号中 ? await 别线公海客户条件(法.我!) : null;
+  const 联系人们 = 非别
+    ? Promise.all([取联系人({ AND: [联系人where, { customer: { is: 非别 } }] }, 每表最多), 别条件 ? 取联系人({ AND: [联系人where, { customer: { is: 别条件 } }] }, 每表最多 * 联系人倍数) : []]).then((两批) => 两批.flat())
+    : 取联系人(联系人where, 每表最多 * 联系人倍数);
   const [渠道, 联系人, 散的, 线索, 成员] = await Promise.all([
     prisma.channel.findMany({
       where: 号中 ? { id: { in: 号中.渠道 } } : { name: 名条件 },
       take: 每表最多,
       select: { name: true, phone: true, active: true, remark: true, main: { select: { active: true } }, channelOwner: { select: { name: true } } },
     }),
-    prisma.contact.findMany({
-      where: 号中 ? { id: { in: 号中.联系人 } } : { name: 名条件 },
-      take: 每表最多 * 联系人倍数,
-      select: { name: true, phone: true, position: true, wechat: true, customerId: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
-    }),
+    联系人们,
     // 从客户上移出、人留着的那些（未归属）。不查的话 AI 会说「库里没有这个人」，其实人在联系人页里
     prisma.unassignedContact.findMany({
       where: 号中 ? { id: { in: 号中.散的 } } : { name: 名条件 },
@@ -266,13 +276,21 @@ async function 找客户(词: string, 法: 怎么找) {
       ? { name: { startsWith: 词 } }
       : await 客户关键词条件(词, true, 法.我);
   if (!where) return [];
-  return prisma.customer.findMany({
-    where,
-    take: 每表最多 * (法.我 && (await 公海按线开着()) ? 开着多取 : 1),
-    orderBy: { lastFollowAt: "desc" },
+  const 取 = (w: Prisma.CustomerWhereInput, take: number, orderBy: Prisma.CustomerOrderByWithRelationInput) => prisma.customer.findMany({
+    where: w,
+    take,
+    orderBy,
     // 企业版客户没有电话（E-260）：电话取主联系人的第一个号（客户电话），别的版本照旧客户电话那格
     select: { ...显名列, phone: true, contacts: 主联系人号码选, school: true, grade: true, followStatus: true, salesOwnerId: true, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
   });
+  // 本线、别线分两句取，别线同名（同号）再多也挤不掉本线的（T-1153）。按名字找时别线公海客户只认名字，学校等命中不带出；
+  // 按号码、按开头找的命中范围不变
+  const 线 = 法.我 ? await 按线找客户(法.我, 词, 法.我, { 联系人名: true }) : null;
+  if (线) {
+    const 取别线 = async () => 法.号码 || 法.开头 ? 取({ AND: [where, 线.别条件] }, 每表最多, { name: "asc" }) : 分段查(await 线.别线({}, 每表最多), (段) => 取({ id: { in: 段 } }, 每表最多, { name: "asc" }));
+    return [...(await 取({ AND: [where, 线.非别] }, 每表最多, { lastFollowAt: "desc" })), ...(await 取别线())];
+  }
+  return 取(where, 每表最多 * (法.我 && (await 公海按线开着()) ? 开着多取 : 1), { lastFollowAt: "desc" });
 }
 
 async function 一轮(词: string, 号: (p: string | null) => string | null, 叫: (v: string) => string, 法: 怎么找): Promise<别处命中[]> {

@@ -7,25 +7,42 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可重建的语句, 切句, 许可搜索索引的文件, 许可搜索索引的表, 许可搜索索引的源表, 许可清理号键的文件, 许可清理号键的语句, 许可写设置的文件们, 许可写设置的语句 } from "./migration-allowed-drops";
+import { 许可删除的表, 许可删除的文件, 许可重建的文件, 许可重建的语句, 切句, 许可搜索索引的文件, 许可搜索索引的表, 许可搜索索引的源表, 许可清理号键的文件, 许可清理号键的语句, 许可写设置的文件们, 许可写设置的语句, 拦写触发器, 许可拦写触发器, 去拦写触发器 } from "./migration-allowed-drops";
 
 const ROOT = path.resolve(__dirname, "..");
 
 describe("迁移文件守卫（README 的规矩，跑之前就拦住）", () => {
   const 迁移 = fs.readdirSync(path.join(ROOT, "migrations")).filter((f) => f.endsWith(".sql")).sort();
-  const 语句 = (f: string) =>
-    fs
-      .readFileSync(path.join(ROOT, "migrations", f), "utf8")
-      .replace(/--[^\n]*/g, "")
+  const 读 = (f: string) => fs.readFileSync(path.join(ROOT, "migrations", f), "utf8").replace(/--[^\n]*/g, "");
+  const 切 = (f: string, sql: string) =>
+    去拦写触发器(f, sql)
       .split(";")
       .map((s) => s.trim())
       .filter(Boolean);
+  const 语句 = (f: string) => 切(f, 读(f));
 
   /** 唯一许可的删除：066 删外贸订单 / 供应商整套 7 张表（2026-10-29）。名单见 migration-allowed-drops.ts */
   const 许可删除 = new RegExp(`^DROP TABLE IF EXISTS "(${许可删除的表.join("|")})"$`, "i");
 
+  const 违规句 = (f: string, 句: string[]) => 句.filter((s) => !/^CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS/i.test(s) && !/^ALTER TABLE \S+ ADD COLUMN/i.test(s) && !(f === 许可删除的文件 && 许可删除.test(s))).map((s) => `${f}: ${s.slice(0, 60)}`);
+
+  it("拦写触发器只放点名的文件和名字：名单和文件里的正好相等，体里只有一句 RAISE；别的文件、别的名字、多一句都照旧红", () => {
+    const 带触发器 = 迁移.filter((f) => f !== 许可搜索索引的文件 && /\bCREATE\s+(TEMP\s+|TEMPORARY\s+)?TRIGGER\b/i.test(读(f)));
+    expect(带触发器).toEqual(Object.keys(许可拦写触发器).sort());
+    for (const [f, 名单] of Object.entries(许可拦写触发器)) {
+      expect([...读(f).matchAll(/CREATE\s+TRIGGER\s+(?:IF\s+NOT\s+EXISTS\s+)?"?(\w+)/gi)].map((m) => m[1]), f).toEqual(名单);
+      expect([...读(f).matchAll(拦写触发器)].map((m) => m[1]), f).toEqual(名单);
+    }
+    const [f, [名]] = Object.entries(许可拦写触发器)[0];
+    const 造 = (n: string, 体 = "") => `CREATE TRIGGER IF NOT EXISTS "${n}" BEFORE INSERT ON "Customer" WHEN 1\nBEGIN\n  SELECT RAISE(ABORT, 'x');${体}\nEND;`;
+    expect(违规句(f, 切(f, 造(名)))).toEqual([]);
+    expect(违规句("999-other.sql", 切("999-other.sql", 造(名)))).not.toEqual([]);
+    expect(违规句(f, 切(f, 造("Other_trigger")))).not.toEqual([]);
+    expect(违规句(f, 切(f, 造(名, '\n  DELETE FROM "Customer";')))).not.toEqual([]);
+  });
+
   it("每一句都是 CREATE … IF NOT EXISTS 或 ALTER TABLE … ADD COLUMN（只增不改；只放过 066 那 7 张表的 DROP TABLE IF EXISTS，107 的重建另一条钉死）", () => {
-    const 违规 = 迁移.filter((f) => f !== 许可重建的文件 && f !== 许可搜索索引的文件 && f !== 许可清理号键的文件 && !许可写设置的文件们.includes(f)).flatMap((f) => 语句(f).filter((s) => !/^CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS/i.test(s) && !/^ALTER TABLE \S+ ADD COLUMN/i.test(s) && !(f === 许可删除的文件 && 许可删除.test(s))).map((s) => `${f}: ${s.slice(0, 60)}`));
+    const 违规 = 迁移.filter((f) => f !== 许可重建的文件 && f !== 许可搜索索引的文件 && f !== 许可清理号键的文件 && !许可写设置的文件们.includes(f)).flatMap((f) => 违规句(f, 语句(f)));
     expect(违规).toEqual([]);
   });
 

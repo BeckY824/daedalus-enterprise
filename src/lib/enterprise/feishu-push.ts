@@ -28,7 +28,8 @@ import { 通知文字打码 } from "./notice-mask";
 import { 通知显示 } from "./notice-display";
 import { 推送队列, 本进程每秒, type 排队条, type 队列设置 } from "./feishu-queue";
 import { 读机器人配置 } from "./feishu-bot";
-import { 推送先后 } from "./notice-kinds";
+import { 推送先后, 发货待办通知种类 } from "./notice-kinds";
+import { 是岗位账号 } from "./finance-people";
 import { 发前拼卡, 汇总记号 } from "./feishu-notice-card";
 import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
@@ -41,6 +42,8 @@ const 令牌失效码 = new Set([99991661, 99991663, 99991668]);
 const 没权限码 = 99991672;
 
 const 有值 = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+/** 岗位账号（T-1056）除发货待办的通知外一律不推：撤角色前攒下的旧通知带客户名 */
+const 岗位不推话 = "岗位账号不推";
 
 export type 推送凭据 = { appId: string; appSecret: string; 基址: string };
 
@@ -297,8 +300,15 @@ export async function 推通知们(ids: readonly string[]): Promise<void> {
     // 停用的人单说（审核 11-18 通知 P2-4：原来和没绑的混在一起记成「没绑飞书」）
     const 停用 = new Set(人们.filter((u) => !u.active).map((u) => u.id));
 
+    const 岗位 = new Set<string>();
+    for (const u of 人们) if (await 是岗位账号(u.id)) 岗位.add(u.id);
+
     const 条们: 排队条[] = [];
     for (const r of 行们) {
+      if (岗位.has(r.userId) && r.kind !== 发货待办通知种类) {
+        await 记没推(岗位不推话, [r.id]);
+        continue;
+      }
       const 收 = openId.get(r.userId);
       if (!收) {
         await 记没推(停用.has(r.userId) ? "账号已停用" : "没绑飞书", [r.id]);
@@ -341,8 +351,11 @@ export async function 推汇总(userId: string, ids: readonly string[], m: { 标
     if (!人?.active) return void (await 记("没推", "账号已停用", ids));
     const 收 = 人.feishuOpenId;
     if (!有值(收)) return void (await 记("没推", "没绑飞书", ids));
-    const 待 = (await prisma.entNotice.findMany({ where: { id: { in: [...ids] }, feishuStatus: "待推" }, select: { id: true } })).map((r) => r.id).sort();
+    const 待行 = await prisma.entNotice.findMany({ where: { id: { in: [...ids] }, feishuStatus: "待推" }, select: { id: true, kind: true } });
+    const 待 = 待行.map((r) => r.id).sort();
     if (!待.length) return;
+    // 正文是整批合成的：种类和每一行都是发货待办才发给岗位账号
+    if ((await 是岗位账号(userId)) && [种类, ...待行.map((r) => r.kind)].some((k) => k !== 发货待办通知种类)) return void (await 记("没推", 岗位不推话, 待));
     const uuid = `dg${createHash("sha1").update(待.join(",")).digest("hex").slice(0, 40)}`;
     await 队列().入队([{
       收件人: 收,

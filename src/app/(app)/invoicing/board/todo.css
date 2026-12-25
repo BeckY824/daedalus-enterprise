@@ -1,0 +1,28 @@
+/* 财务页「待办」页签（T-1056）。样式只在 invoicing/page.tsx 引 */
+.ftd { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.ftd-counts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ftd-counts button { border: 0; background: var(--panel); box-shadow: var(--fp-shadow); border-radius: var(--r-card); height: var(--ctl-h); padding: 0 12px; cursor: pointer; color: inherit; font: inherit; }
+.ftd-counts button:focus-visible { box-shadow: var(--ring-select); }
+.ftd-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.ftd-head h2 { margin: 0; font-size: var(--fs-section); }
+.ftd-list, .ftd-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ftd-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 200px) 96px 72px 176px; align-items: center; gap: 12px; padding: 10px 14px; background: var(--panel); border-radius: var(--r-card); box-shadow: var(--fp-shadow); }
+.ftd-row.on { box-shadow: var(--ring-select); }
+.ftd-main, .ftd-name, .ftd-sub, .ftd-money, .ftd-who, .ftd-days { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ftd-name, .ftd-sub { display: block; }
+.ftd-sub, .ftd-who, .ftd-days { color: var(--text-muted); }
+.ftd-sub { font-size: var(--fs-note); }
+.ftd-money { text-align: right; font-variant-numeric: tabular-nums; }
+.ftd-acts { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.ftd-err { color: var(--danger-text); }
+.ftd-row > .ftd-err { grid-column: 2 / -1; }
+.ftd-sub.ftd-wrap { white-space: normal; overflow-wrap: anywhere; }
+.ftd-wrap a { margin-right: 8px; }
+.ftd-picks { max-height: 240px; overflow-y: auto; margin: 0; padding-left: 18px; }
+.ftd-full { width: 100%; margin-bottom: 8px; }
+@media (max-width: 767px) {
+  .ftd-row { grid-template-columns: 24px minmax(0, 1fr) auto; row-gap: 4px; }
+  .ftd-who, .ftd-days { grid-column: span 1; }
+  .ftd-who { grid-column: 2; }
+  .ftd-acts { grid-column: 2 / -1; justify-content: flex-start; }
+}

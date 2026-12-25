@@ -23,6 +23,7 @@ import { 读开票页 } from "@/lib/project/invoice-list";
 import { 勾开票列表 } from "@/app/(app)/invoicing/actions";
 import { 可开票金额 } from "@/lib/project/invoice-amount";
 import { 已开票了, 原勾没填金额, 开票按金额开着, 开票状态of, 费用口径of } from "@/lib/project/invoiced-state";
+import { 编译 } from "@/lib/agent/query";
 import { 阶段和钱拦 } from "@/lib/enterprise/project-merge";
 import { 查询表 } from "@/lib/agent/query";
 
@@ -69,7 +70,7 @@ const 造人 = async (key: string, name: string, role: string, bizRole: string, 
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
 // 去勾选随「财务管理」（金额第二刀 M）：开去勾选时顺手开财务管理，要测财务管理关的另行 开关("finance-mgmt", false)
-const 开关 = async (键: "invoice-by-amount" | "finance-mgmt", 值: boolean | undefined) => { await 写能力开关(键, 值); if (键 === "invoice-by-amount" && 值 === true) await 写能力开关("finance-mgmt", true); invalidateSettingsCache(); };
+const 开关 = async (键: "invoice-by-amount" | "finance-mgmt" | "finance-proof", 值: boolean | undefined) => { await 写能力开关(键, 值); if (键 === "invoice-by-amount" && 值 === true) await 写能力开关("finance-mgmt", true); invalidateSettingsCache(); };
 
 const 原开票财务 = [...开票列表财务];
 let 财务: 人;
@@ -152,6 +153,19 @@ describe("开关开着：已开票读已开票金额", () => {
     expect(字).not.toHaveProperty("开票勾选时间");
     expect(字).not.toHaveProperty("其他费用");
     expect(字.已开票金额?.列).toBe("invoicedAmount");
+  });
+  it("AI 问已开票金额等于 0：和开票页同一把尺，没填的算 0、录过有效发票而没填手填格的不算", async () => {
+    const 数 = (值: number) => prisma.project.count({ where: 编译({ 表: "项目", 条件: [{ 字段: "已开票金额", 运算: "等于", 值 }] } as never).where });
+    const 空与零 = await prisma.project.count({ where: { OR: [{ invoicedAmount: null }, { invoicedAmount: 0 }] } });
+    expect(await prisma.project.count({ where: { invoicedAmount: null } })).toBeGreaterThan(0);
+    expect(await 数(0)).toBe(空与零);
+    expect(await 数(999_999)).toBe(0);
+    await 开关("finance-proof", true);
+    const 空格 = await prisma.project.findFirstOrThrow({ where: { invoicedAmount: null }, select: { id: true } });
+    const 前 = await 数(0);
+    const 票 = await prisma.entProjectInvoice.create({ data: { projectId: 空格.id, invoiceNo: "BZ-0001", amount: 500, currency: "CNY", createdById: mocks.user.id } as never });
+    expect(await 数(0), "录过有效发票就是开过了").toBe(前 - 1);
+    await prisma.entProjectInvoice.delete({ where: { id: 票.id } });
   });
   it("居间费 / 其他费用：财务管理关着去勾选不生效（照旧都显示都扣）；开着居间费照扣、其他费用去掉", async () => {
     await 开关("invoice-by-amount", true);

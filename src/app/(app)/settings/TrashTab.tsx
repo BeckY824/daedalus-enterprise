@@ -164,8 +164,8 @@ export default function TrashTab() {
             render: (v: string, r) => (
               <>
                 {smartTime(new Date(v))}
-                <Typography.Text type={!r.有已确认回款 && r.剩几天 <= 3 ? "danger" : "secondary"} style={{ display: "block", fontSize: 12 }}>
-                  {r.有已确认回款 ? <><span className="set-trash-nobr">有已确认的回款，</span><span className="set-trash-nobr">不会自动清</span></> : `还剩 ${r.剩几天} 天`}
+                <Typography.Text type={!r.有已确认回款 && !r.进了批次 && !r.有低价记录 && r.剩几天 <= 3 ? "danger" : "secondary"} style={{ display: "block", fontSize: 12 }}>
+                  {r.有已确认回款 ? <><span className="set-trash-nobr">有已确认的回款，</span><span className="set-trash-nobr">不会自动清</span></> : r.进了批次 ? <><span className="set-trash-nobr">进了平台结算批次，</span><span className="set-trash-nobr">不会自动清</span></> : r.有低价记录 ? <><span className="set-trash-nobr">有低价成交记录，</span><span className="set-trash-nobr">不会自动清</span></> : `还剩 ${r.剩几天} 天`}
                 </Typography.Text>
               </>
             ),

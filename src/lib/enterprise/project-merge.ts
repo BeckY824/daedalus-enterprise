@@ -15,6 +15,9 @@
  * 谁能撤：合并的人（A 仍归他、不在公海）或系统管理员；30 天内；两个项目都不在回收站；A 没再并进别的项目（先撤那次）。
  * 整单撤回客户合并时，之后单独并过的项目先撤（撤回合并 调 在事务里撤回项目合并，「先拆后撤」）。
  */
+import { 红冲清零号们 } from "@/lib/project/red-zero";
+import { 钱 } from "@/lib/project/finance-board/merge-money";
+export { 钱 };
 import { 类叫 } from "./project-merge-words";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -86,7 +89,7 @@ export const 已签合同的项目不能合并 = "已签合同的项目不能合
 export const 签了合同 = (p: { contractStatus?: string | null }) => p.contractStatus === 生效的合同状态;
 /** 候选里灰着列的那句：留下的那个到了商机 / 订单（能并的阶段.留下 之外），客户 E-331 必改 5「别让人以为功能坏了」 */
 export const 到商机订单不能合并 = "到商机 / 订单的项目暂不能合并";
-export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contractStatus?: string | null; invoiced?: boolean | null; invoicedAmount?: number | null; settleStatus?: string | null }, 角色: "留下" | "并掉", 钱: { 回款: number; 提成: number; 合同?: number; 发票?: number; 费用?: number }): string[] {
+export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contractStatus?: string | null; invoiced?: boolean | null; invoicedAmount?: number | null; settleStatus?: string | null }, 角色: "留下" | "并掉", 钱: { 回款: number; 提成: number; 合同?: number; 发票?: number; 费用?: number; 财务?: number }): string[] {
   const 因: string[] = [];
   if (!能并的阶段[角色].includes(p.phase)) 因.push(`「${名(p)}」在${p.phase}阶段，只有${能并的阶段[角色].join("、")}阶段的项目能合并`);
   if (签了合同(p)) 因.push(`「${名(p)}」已签合同，不能合并`);
@@ -98,18 +101,9 @@ export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contrac
   // 金额第二刀 A 单：录过多份合同、发票的项目同回款一样不能合并（合同、发票挂在项目上，并掉的那个一删就连带没了）；不看「多合同」开关：录过就是录过
   if (!钱也能有[角色] && 钱.合同) 因.push(`「${名(p)}」有合同记录，不能合并`);
   if (!钱也能有[角色] && (钱.发票 || 钱.费用)) 因.push(`「${名(p)}」有${钱.发票 ? "发票记录" : "自定义费用"}，不能合并`);
+  // 财务板块（T-1056）：有合同变更、付款阶段、退款、开票申请、平台结算、发货申请、建议成交价这些的，同合同一样不能合并
+  if (!钱也能有[角色] && 钱.财务) 因.push(`「${名(p)}」有财务记录，不能合并`);
   return 因;
-}
-
-export async function 钱(db: Pick<Tx, "entProjectPayment" | "entCommission" | "entCommissionSplit" | "entProjectContract" | "entProjectInvoice" | "entProjectFeeValue">, projectId: string) {
-  const [回款, 提成, 分配, 合同, 发票, 费用] = await 看全部(() => Promise.all([
-    db.entProjectPayment.count({ where: { projectId } }),
-    db.entCommission.count({ where: { projectId } }),
-    db.entCommissionSplit.count({ where: { projectId } }),
-    db.entProjectContract.count({ where: { projectId } }),
-    db.entProjectInvoice.count({ where: { projectId } }), db.entProjectFeeValue.count({ where: { projectId, amount: { not: null } } }), // 后一个：自定义费用（1217A-187），填过金额的算
-  ]));
-  return { 回款, 提成: 提成 + 分配, 合同, 发票, 费用 };
 }
 
 /** 业务线不同的那一句（两边都有值、不一样才拦；一边空着不拦）。合并框的预览和候选的灰着列共用这一处 */
@@ -360,12 +354,13 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
   const 线同或空: Prisma.ProjectWhereInput[] = 有值(B.bizLine) ? [{ OR: [{ bizLine: null }, { bizLine: "" }, { bizLine: B.bizLine }] }] : [];
   const 验证中: Prisma.ProjectWhereInput = { entLeadVerify: { is: { pending: { not: null } } } };
   const 没签合同: Prisma.ProjectWhereInput = { OR: [{ contractStatus: null }, { contractStatus: { not: 生效的合同状态 } }] };
-  const 没开票: Prisma.ProjectWhereInput = 开票条件.没开();
+  const 清零 = await 红冲清零号们(db);
+  const 没开票: Prisma.ProjectWhereInput = 开票条件.没开(清零);
   const 没确认结算: Prisma.ProjectWhereInput = { OR: [{ settleStatus: null }, { settleStatus: { not: "已确认" } }] };
   // 金额第二刀 B2：有发票记录（含只有作废的）真合并时会被拦（阶段和钱拦 的 钱.发票，不看开关），所以不能出现在「能选」里，和那一句对齐
   const 有发票记录: Prisma.ProjectWhereInput = { entInvoices: { some: {} } };
   const 能选的条件: Prisma.ProjectWhereInput = { ...底, AND: [没签合同, 没开票, 没确认结算, { NOT: 验证中 }, { NOT: 有发票记录 }, { phase: { in: [...能并的阶段.留下] } }, ...线同或空] };
-  const 灰的条件: Prisma.ProjectWhereInput = { ...底, OR: [验证中, { contractStatus: 生效的合同状态 }, 开票条件.已开(), 有发票记录, { settleStatus: "已确认" }, { phase: { notIn: [...能并的阶段.留下] } }, ...线不同] };
+  const 灰的条件: Prisma.ProjectWhereInput = { ...底, OR: [验证中, { contractStatus: 生效的合同状态 }, 开票条件.已开(清零), 有发票记录, { settleStatus: "已确认" }, { phase: { notIn: [...能并的阶段.留下] } }, ...线不同] };
   const 选 = { id: true, name: true, node: true, phase: true, contractStatus: true, invoiced: true, invoicedAmount: true, settleStatus: true, bizLine: true, entLeadVerify: { select: { pending: true } }, _count: { select: { entInvoices: true } } } satisfies Prisma.ProjectSelect;
   const 交给 = await 现在交给(await 权限组织());
   const [能, 灰, 灰共] = await 看全部(() => Promise.all([

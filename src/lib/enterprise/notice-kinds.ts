@@ -24,3 +24,6 @@ export const 知会类先后 = 3;
 export function 推送先后(kind: string): number {
   return 先后表[kind] ?? 知会类先后;
 }
+
+/** 发货待办自己的通知种类（T-1056）：岗位账号只收得到这一种飞书推送，发货那单发通知时用它；里面不带金额和别的业务内容 */
+export const 发货待办通知种类 = "发货待办";
