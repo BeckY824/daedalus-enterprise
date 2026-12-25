@@ -382,7 +382,7 @@ describe("切换视图拦不经过库的动作", () => {
       await prisma.user.update({ where: { id: 人.甲 }, data: { title: "销售" } });
       await 登录成(人.甲);
       const 拒 = await 改我的资料({ name: "改名了", title: "财务" });
-      expect(拒).toEqual({ ok: false, error: "职位只能由系统管理员在「设置 → 团队成员」里修改" });
+      expect(拒).toEqual({ ok: false, error: "职位只能由系统管理员在「设置 → 成员与部门」里修改" });
       const 库 = await prisma.user.findUnique({ where: { id: 人.甲 } });
       expect(库?.title).toBe("销售");
       expect(库?.name).toBe("业务员甲");

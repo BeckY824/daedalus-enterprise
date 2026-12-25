@@ -121,7 +121,7 @@ async function 开(名: string, w: number, o: 样 = {}, 查 = ""): Promise<{ pag
 }
 const 存图 = async (page: Page, 名: string) => { if (process.env.ROUND_SHOT) await page.screenshot({ path: `${process.env.ROUND_SHOT}/${名}.png`, fullPage: true }); };
 
-/** 漏斗条是数据的颜色；选中页码的蓝边是 antd 自带的，全站在 24-focus.css（T-0901）一处去，这里都不算。
+/** 漏斗条是数据的颜色；选中项（教练预览的钮和小块）新样子只描边，不算蓝框；选中页码的蓝边是 antd 自带的，全站在 24-focus.css（T-0901）一处去，这里都不算。
  *  一屏里不该有的东西：带边的大框（输入、按钮、下拉除外）、蓝边、不是 16 的块间距、不是 32 高的筛选控件 */
 const 量 = (page: Page, 电脑: boolean) => page.evaluate((电脑) => {
   const 看得见 = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
@@ -131,10 +131,10 @@ const 量 = (page: Page, 电脑: boolean) => page.evaluate((电脑) => {
   const 白 = (() => { const d = document.createElement("i"); d.style.background = "var(--shell-card-bg)"; 主.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })();
   const 块们 = 全.filter((e) => e.matches(".wmod, .btodo-list, .rbk-card, .rb-mod-card, .chan-dash-cell, .chan-dash-k, .btodo-card, .rkpi-i, .btodo-wrap > .btodo-notice"));
   const 控件 = "input, textarea, button, .ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-tag, .chan-dash-q, .ant-pagination *, .ant-checkbox *, .ant-input-number";
-  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== "14px" || c.boxShadow !== "none" || (c.backgroundColor !== 白 && !e.matches(".is-on")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
+  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== "14px" || (c.boxShadow !== "none" && !e.matches(".btodo-card.is-on")) || (c.backgroundColor !== 白 && !e.matches(".is-on")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
   const 带框 = 全.filter((e) => { if (e.matches(控件) || e.closest(".ant-select, .ant-btn, .ant-segmented")) return false; const c = getComputedStyle(e), r = e.getBoundingClientRect(); return ["Top", "Right", "Bottom", "Left"].every((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`)) >= 1 && !/rgba\(.*, 0\)|transparent/.test(c.getPropertyValue(`border-${s.toLowerCase()}-color`))) && r.width > 100 && r.height > 30; }).map(名);
   const 蓝 = ["--brand-line", "--brand"].map((v) => { const d = document.createElement("i"); d.style.color = `var(${v})`; 主.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
-  const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".ant-btn-primary, .cp-btn.primary, .ant-checkbox-inner, .ant-checkbox, .pfun-bar, .ant-pagination-item-active") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
+  const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".btodo-card.is-on, .ant-btn-primary, .cp-btn.primary, .ant-checkbox-inner, .ant-checkbox, .cp-btn.on, .cp-chip.btn.on, .pfun-bar, .ant-pagination-item-active") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
   // 上下相邻、左右有重叠的两个最外层块：中间没有别的字（页头、页签、说明胶囊）时，空必须是 16
   const 外块 = 块们.filter((e) => !块们.some((o) => o !== e && o.contains(e)));
   const 间距 = 外块.flatMap((a) => {

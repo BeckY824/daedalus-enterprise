@@ -13,9 +13,10 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser, 包: string;
-const 桩: Plugin = { name: "design-e2-projects", setup(b) {
+const 桩: Plugin = { name: "design-e2-projects", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   const 好 = "async()=>({ok:true})";
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");

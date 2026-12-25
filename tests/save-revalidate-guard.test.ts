@@ -44,7 +44,7 @@ beforeEach(async () => {
   const 甲 = await prisma.user.create({ data: { email: "jia", name: "甲", title: "销售", role: "ADMIN", password: "x" } });
   乙 = (await prisma.user.create({ data: { email: "yi", name: "乙", title: "销售", role: "SALES", password: "x" } })).id;
   m.user = { id: 甲.id, name: "甲", email: "jia", role: "ADMIN", title: "管理员", avatar: null };
-  客户 = (await prisma.customer.create({ data: { name: "守卫客户", phone: "13800001111", salesOwnerId: 甲.id } })).id;
+  客户 = (await prisma.customer.create({ data: { name: "守卫客户", phone: "13800001111", salesOwnerId: 甲.id, contacts: { create: { name: "联系人甲" } } } })).id;
   m.revalidatePath.mockClear();
 });
 afterEach(() => {

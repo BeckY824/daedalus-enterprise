@@ -33,7 +33,7 @@ beforeEach(async () => {
 
 const 建 = async (content: string, 附件摘要?: { 录音通话?: boolean; 图片?: boolean }) => {
   号++;
-  const cid = (await prisma.customer.create({ data: { name: `首条客户${号}`, phone: `1393333${String(号).padStart(4, "0")}`, salesOwnerId: 销售 } })).id;
+  const cid = (await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: `首条客户${号}`, phone: `1393333${String(号).padStart(4, "0")}`, salesOwnerId: 销售 } })).id;
   return 以谁的身份(销售, () => 给客户建项目({
     customerId: cid,
     项目: { name: `首条项目${号}`, amount: 0, currency: "CNY", ownerId: 销售, 分配方式: 0, 业务线: "内贸" },

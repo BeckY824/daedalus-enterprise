@@ -9,6 +9,7 @@ import { 问后果 } from "@/components/dialog-host";
 import type { 后果条 } from "@/components/ConsequenceDialog";
 import { 删除原因格, 问申请删除, type 删除设定 } from "@/components/DeleteAsk";
 import { deleteCustomers, 删除前清点, 客户删除预检, type 删除清点 } from "./actions";
+import { 删除录音话 } from "@/lib/enterprise/rec-pending-words";
 
 /** 框的标题：动作 + 那几位（后果框口径，不写「确认……？」）。名字太长由框自己折行 */
 export function 删除框标题(名字: string[], 人数: number, 叫法: string): string {
@@ -59,7 +60,9 @@ export function useDeleteCustomers(报错?: (话: string) => void, 设定?: 删�
       const preflight = await 客户删除预检(ids);
       // 预检挡住（名下有同事在推的项目、交接中……）：框还没开，原因交给调用方就地写
       if (!preflight.ok) return void 挡住(preflight.error);
-      数 = 设定?.申请 ? (undefined as never) : await 删除前清点(ids);
+      // 要申请的也数一下：框里只用得上录音条数（T-0889）
+      // 申请那条路数不出也让人交（录音条数回 -1 = 没数出来）
+      数 = 设定?.申请 ? await 删除前清点(ids).catch(() => ({ 录音: -1 }) as 删除清点) : await 删除前清点(ids);
     } catch {
       return void 挡住("没数清楚会一起删掉什么，先别删，刷新再试");
     }
@@ -67,9 +70,9 @@ export function useDeleteCustomers(报错?: (话: string) => void, 设定?: 删�
     const 跳过条: 后果条[] = 跳过.length
       ? [{ 标: "跳过", 话: `${名单(跳过.map((r) => r.name), b.customer)} · 不是你负责的，留在原处` }]
       : [];
-    // 要系统管理员同意的人（T-1025）：不清点、不直接删，写原因提交申请
+    // 要系统管理员同意的人（T-1025）：不直接删，写原因提交申请
     if (设定?.申请) {
-      return void (await 问申请删除(问后果, { 题: `申请${题}`, 设定, kind: "customer", ids, 跳过条, 交了: () => { 清勾选?.(); router.refresh(); } }));
+      return void (await 问申请删除(问后果, { 题: `申请${题}`, 设定, kind: "customer", ids, 跳过条, 录音: 数.录音, 交了: () => { 清勾选?.(); router.refresh(); } }));
     }
     const 填 = 设定 ? { 填写: 删除原因格(设定, "customer", ids) } : {};
     const 做 = async (原因?: string) => {
@@ -93,6 +96,7 @@ export function useDeleteCustomers(报错?: (话: string) => void, 设定?: 删�
         后果: [
           ...(rows.length > 1 ? [{ 标: "会删", 级: "警" as const, 话: 名单(rows.map((r) => r.name), b.customer) }] : []),
           ...(一起进.length ? [{ 标: "一起走", 级: "警" as const, 话: `${一起进.join("、")}进回收站` }] : []),
+          ...(数.录音 ? [{ 标: "录音", 级: "警" as const, 话: 删除录音话(数.录音) }] : []),
           ...跳过条,
           { 标: "能恢复", 话: `${数.保留天数} 天内在 设置 → 回收站 恢复，过期自动清掉` },
         ],

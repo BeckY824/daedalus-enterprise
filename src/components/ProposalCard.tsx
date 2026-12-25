@@ -16,7 +16,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Select, Input, Checkbox, Button, Space, App } from "antd";
+import { ConfigProvider, Select, Input, Checkbox, Button, Space, App } from "antd";
 import PlanProjectPick from "@/components/PlanProjectPick";
 import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
 import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
@@ -30,15 +30,14 @@ import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "
 import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 取走名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 传附件 } from "@/lib/attachment-upload";
-import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, 线索卡地址, type Proposal, type 线索待确认格, type 区域去处 } from "@/lib/agent/proposals";
-import { 线索号码种类, 线索号码行 } from "@/lib/agent/proposals";
-import { 联系方式格, ShotThumb, Field } from "@/components/ProposalCardParts";
+import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, 线索卡地址, type Proposal, type 线索待确认格, type 区域去处, 线索号码种类, 线索号码行 } from "@/lib/agent/proposals";
+import { 联系方式格, ShotThumb, Field, useViewAs, 找对话框 } from "@/components/ProposalCardParts";
 import { 认出备注里的号码 } from "@/lib/enterprise/remark-numbers";
 import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib/enterprise/assign-line";
 import { useCreateLineLock } from "@/app/(app)/customers/use-line-lock";
 import { 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
-import { 查重提示 } from "@/lib/enterprise/contact-format";
+import { 查重提示 } from "@/lib/enterprise/contact-format"; import FollowCardContact from "./FollowCardContact"; import FollowContactAsk, { useContactAsk } from "./FollowContactAsk"; import { 已记进程话, 卡上附带 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { useBusiness } from "@/lib/business-client";
 import { 币种符号 } from "@/lib/currency";
@@ -170,6 +169,8 @@ export const 自动分整句 = (n: number, 清单 = false) => (清单 ? `其中 
 /** 老商机卡上那句（和 dashboard/apply.ts 拦下时回的话同一个意思） */
 const 商机卡停用话 = "这里商机已并入项目，这张老建议卡不能再确认：请到项目页把项目推到商机阶段";
 
+/** 删客户卡开着删除申请、本人不是系统管理员（T-1087）：确认后只是提申请，撤回在客户页头和删除申请页 */
+const 删除走申请话 = "提交申请，系统管理员同意后才删；处理前可撤回";
 export default function ProposalCard({
   proposal,
   记号,
@@ -265,6 +266,8 @@ export default function ProposalCard({
   const [我名下客户, set我名下客户] = useState<{ id: string; 名: string } | null>(null);
   // 撞上那次交上去的客户名：卡上客户名一变，按钮就不再算数（否则会拿新名字挂到旧客户上）
   const [撞上客户名, set撞上客户名] = useState<string | null>(null);
+  // 记到已有客户时几位联系人认不出来（T-0727）：错误下面就地点一位，或记为项目进程
+  const 问 = useContactAsk(); const [记到, set记到] = useState("");
   /**
    * 查重撞上的本机客户名下有订单阶段在途或交付结清的项目（11-25，P-界面-63）：「当前进程」的潜客培育那一项写后售培育（value 照旧潜客培育，存的不变）。
    * 再点确认时不先清（写入中那一下不来回跳字），以服务端这次回的为准。
@@ -282,6 +285,7 @@ export default function ProposalCard({
   const 占着 = useRef<string | null>(null); // 这张卡写进项目下一步时占的客户（撤销成功时还给批量集合）
   /** 点过「有用 / 没用」就收成一句谢谢，只记一次（T-0209） */
   const [反馈, set反馈] = useState<"有用" | "没用" | null>(null);
+  const 视图中 = useViewAs(); // 切换视角看别人：回执文字留着，撤销、退回、有用没用都不摆
   /** 撤销没成的原因 / 名片原图没存全：都写在回执那一行下面，不弹顶部提示 */
   const [撤错, set撤错] = useState("");
   const [图错, set图错] = useState("");
@@ -381,7 +385,10 @@ export default function ProposalCard({
     void 提交();
   }
 
-  async function 提交(记到客户?: string): Promise<boolean | "跳过"> {
+  /** 卡上记项目进程还没回来：整张卡按「写入中」锁住（输入框、换客户、确认、忽略） */
+  const 记进程中 = (忙: boolean) => set状态((s) => (忙 ? "saving" : s === "saving" ? "idle" : s));
+
+  async function 提交(记到客户?: string, 首联?: { 联系人Id?: string; 记进程?: boolean }): Promise<boolean | "跳过"> {
     const 自动 = 自动提交中.current;
     自动提交中.current = false;
     // T-0548：选终止保存前确认一次（终止 = 线索流失，之后不能记沟通）
@@ -411,7 +418,7 @@ export default function ProposalCard({
     /* 断网 / 服务端抛错：卡片回到能再点一次的样子，原因写在卡上（不然一直「写入中…」，合并清单也跟着锁死） */
     let r: Awaited<ReturnType<typeof applyProposal>>;
     try {
-      const 选项 = { ...(要存截图 ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}), ...(批?.已占客户 && 要提交的.kind === "add_plan" && 批.已占客户.current.size ? { 同批已占客户: [...批.已占客户.current] } : {}) };
+      const 选项 = { ...(要存截图 ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(首联 ? { 首联 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}), ...(批?.已占客户 && 要提交的.kind === "add_plan" && 批.已占客户.current.size ? { 同批已占客户: [...批.已占客户.current] } : {}) };
       // 写入用的客户编号只认换人状态里的那位
       const 写给 = 写给谁(读换(), proposal.id);
       // 换人刚落定、草稿（编号 / 现值 / 项目）还没跟上：不写，免得编号是新那位、现值和项目是旧那位
@@ -426,6 +433,7 @@ export default function ProposalCard({
       setErr(因.startsWith("没写进去") ? 因 : `没写进去：${因}，可以再点一次`);
       return false;
     }
+    问.收(r, 首联); set记到(记到客户 ?? "");
     if (r.ok) {
       if (批?.已占客户 && 要提交的.kind === "add_plan" && r.项目) { const 占 = (可换人的卡(proposal) && 写给谁(读换(), proposal.id)) || 要提交的.customerId; 批.已占客户.current.add(占); 占着.current = 占; }
       const 回执: 落印回执 = { at: dayjs().format("HH:mm"), 撤销: r.撤销, ...(r.画像项?.length ? { 画像项: r.画像项 } : {}), ...(r.项目 ? { 项目: r.项目 } : {}), ...(r.推进 ? { 推进: r.推进 } : {}), ...(r.提示 ? { 提示: r.提示 } : {}), ...(r.直达 ? { 直达: r.直达 } : {}), ...(r.结果话 ? { 结果话: r.结果话 } : {}) };
@@ -627,12 +635,12 @@ export default function ProposalCard({
         </span>
         <span className="prop-done-t" data-testid="prop-done-t">{落印?.结果话 ?? describeProposal(draft, b.customer, 字段表, b)}</span>
         <span className="prop-done-acts">
-          {落印?.撤销 && 还有项能退(落印) && !落印.项目指引 && (
+          {!视图中 && 落印?.撤销 && 还有项能退(落印) && !落印.项目指引 && (
             <button type="button" className="cli-link" onClick={() => void undo()} disabled={撤销中}>
               {撤销中 ? "撤销中…" : "撤销"}
             </button>
           )}
-          {反馈 ? (
+          {视图中 ? null : 反馈 ? (
             <span className="prop-done-item-s" data-testid="prop-feedback-done">谢谢反馈</span>
           ) : (
             <>
@@ -668,7 +676,7 @@ export default function ProposalCard({
                       <span className="prop-done-item-s is-long">写入后又改过，不能退</span>
                       {落印.项说明?.[it.键] && 落印.项目 && <ProfileUndoHint 话={落印.项说明[it.键]} projectId={落印.项目} 客户={draft.customerId || undefined} testid={`prof-undo-hint-${it.键}`} />}
                     </>
-                  ) : 落印.项目指引 ? null : (
+                  ) : 落印.项目指引 || 视图中 ? null : (
                     <button type="button" className="cli-link prop-done-item-b" onClick={() => void undo([it.键])} disabled={撤销中} aria-label={`退回${it.名}`}>
                       退回
                     </button>
@@ -725,8 +733,8 @@ export default function ProposalCard({
       {稿.提示}
       {能换人 && <ProposalCandidates 最初={proposal} 原={proposal.customerId!} 现={draft} 忙={state === "saving"} 换={setDraft} 自己={proposal.id} 同换={库} 带条={!批} />}
 
-      <div className="prop-body">
-        {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} 没存上={err} />}
+      <ConfigProvider componentDisabled={state === "saving" || undefined}><div className="prop-body">
+        {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} 没存上={err} />}{draft.kind === "project_followup" && <FollowCardContact 按项目 附={卡上附带(draft)} customerId="" type={draft.type} contactId={draft.contactId} projectId={draft.targetId} content={draft.content} onPick={(id) => setDraft({ ...draft, contactId: id })} 记中={记进程中} onNoted={() => { const 回执 = { at: dayjs().format("HH:mm"), 结果话: 已记进程话 }; set落印(回执); if (记号) 记下回执(记号, 回执); setState("done"); router.refresh(); }} />}
         {draft.kind === "set_status" && (
           <Field label={draft.field === "followStatus" ? "跟进状态" : "决策状态"} 现值={现值文本(draft, draft.field, b)}>
             <Select
@@ -874,7 +882,7 @@ export default function ProposalCard({
                 <button type="button" className="cli-link" data-testid="prop-proj-retry" onClick={() => set项目重试((n) => n + 1)}>重试</button>
               </div>
             )}
-            {要挂项目 && 跟进项目们!.length === 1 && <Field label="关联项目"><span className="prop-proj-one">{跟进项目们![0].name}</span></Field>}{跟进客户 && 项目缓存[跟进客户]?.建好 && <div role="note" className="prop-f-block fu-np-ask">{项目缓存[跟进客户]?.建好}</div>}
+            {跟进客户 && <FollowCardContact customerId={跟进客户} type={draft.type} contactId={draft.contactId} projectId={draft.projectId} content={draft.content} occurredAt={draft.occurredAt} onPick={(id) => setDraft({ ...draft, contactId: id })} 记中={记进程中} onNoted={() => { const 回执 = { at: dayjs().format("HH:mm"), 结果话: 已记进程话 }; set落印(回执); if (记号) 记下回执(记号, 回执); setState("done"); router.refresh(); }} />}{要挂项目 && 跟进项目们!.length === 1 && <Field label="关联项目"><span className="prop-proj-one">{跟进项目们![0].name}</span></Field>}{跟进客户 && 项目缓存[跟进客户]?.建好 && <div role="note" className="prop-f-block fu-np-ask">{项目缓存[跟进客户]?.建好}</div>}
             {跟进没项目 && draft.kind === "add_followup" && (
               <div role="note" className="prop-err prop-f-block">
                 {(跟进客户 && 项目缓存[跟进客户]?.没项目话) || 沟通没项目话}
@@ -1117,13 +1125,14 @@ export default function ProposalCard({
           </>
           );
         })()}
-      </div>
+      </div></ConfigProvider>
 
       {err && !((draft.kind === "add_followup" || (draft.kind === "project_followup" && draft.type === "WHATSAPP")) && 是缺手机号(err)) && (
         <div className="prop-err">
           {err}
           {在推个数 != null && <div className="prop-err-act prop-err-note">{查重提示.在推个数(在推个数)}</div>}
           {挂靠 && <div className="prop-err-act"><AttachEntry key={挂靠.撞号id ?? "attach"} 露出={挂靠} 不给打开 取材料={() => (draft.kind === "add_lead" ? { 渠道: draft.source, 联系人: draft.contact, 原文: draft.remark } : {})} /></div>}
+          {问.缺 && 记到 && draft.kind === "add_lead" && <FollowContactAsk 问={问} customerId={记到} content="" onPick={(id) => 提交(记到, { 联系人Id: id })} onNoted={() => {}} 建时记进程={() => 提交(记到, { 记进程: true })} />}
           {撞上我名下 && 要提交的.kind === "add_lead" && (
             <div className="prop-err-act">
               <Space size={8} wrap>
@@ -1226,7 +1235,7 @@ export default function ProposalCard({
         /* 清单里：确认 / 忽略在清单底部，这里只留提示 */
         (卡不可撤 || 提示) && (
           <div className="prop-foot">
-            {卡不可撤 && <span className="prop-err prop-err-inline">此操作不可撤销{draft.kind === "customer_delete" ? "（删后进回收站，30 天内可恢复）" : ""}</span>}
+            {卡不可撤 && (draft.kind === "customer_delete" && draft.走申请 ? <span className="prop-note">{删除走申请话}</span> : <span className="prop-err prop-err-inline">此操作不可撤销{draft.kind === "customer_delete" ? "（删后进回收站，30 天内可恢复）" : ""}</span>)}
             {提示 && <span className="prop-note">{提示}</span>}
           </div>
         )
@@ -1250,11 +1259,11 @@ export default function ProposalCard({
         <button type="button" className="prop-no" onClick={() => setState("denied")} disabled={state === "saving"}>
           <CloseOutlined /> 忽略
         </button>
-        {卡不可撤 && (
+        {卡不可撤 && (draft.kind === "customer_delete" && draft.走申请 ? <span className="prop-note">{删除走申请话}</span> : (
           <span className="prop-err" style={{ margin: 0 }}>
             此操作不可撤销{draft.kind === "customer_delete" ? "（删后进回收站，30 天内可恢复）" : ""}
           </span>
-        )}
+        ))}
         {/* 后果整句写在屏上（不只放悬停）：⌘↵ 之前人就看得见 */}
         {后果 && <span className="prop-consequence" title={自动分整句(1)}>{自动分整句(1)}</span>}
         <span className="prop-note">{提示 || <Shortcut>确认前不会写入任何数据 · ⌘↵</Shortcut>}</span>
@@ -1306,13 +1315,4 @@ function 查看去处(p: Proposal, 落印: 落印回执 | null): string {
     return id ? 落印?.直达?.[id] ?? `/projects/${id}` : "/projects";
   }
   return `/customers/${p.customerId}`;
-}
-
-/** 这张卡所在那一屏的对话框（首页或右侧面板）。往上找，找到第一个装着它的 */
-function 找对话框(el: HTMLElement | null): HTMLTextAreaElement | null {
-  for (let p = el?.parentElement; p; p = p.parentElement) {
-    const t = p.querySelector<HTMLTextAreaElement>(".cli-input textarea");
-    if (t) return t;
-  }
-  return null;
 }

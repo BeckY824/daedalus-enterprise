@@ -54,6 +54,7 @@ beforeEach(async () => {
   // 11-01 权限只认业务角色：老板 = 总管理，乙 = 销售
   await prisma.entMember.createMany({ data: [{ userId: 老板.id, bizRole: "director" }, { userId: 乙 }] });
   客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 乙 } })).id;
+  await prisma.contact.create({ data: { name: "联系人甲", customerId: 客户 } });
   await setSetting("business", { projectMode: true });
   await setSetting("orgRules", 开着({ 潜客培育: 3 }));
 });
@@ -107,6 +108,7 @@ describe("夜里定时扫", () => {
     // 换一位客户：客户名下只有「早」一个项目，早回公海时客户也跟着进了客户公海（企业版单项目客户，pool-link.ts），
     // 公海里的客户名下的项目不再扫
     const 另一位 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 乙 } })).id;
+    await prisma.contact.create({ data: { name: "联系人乙", customerId: 另一位 } });
     const 晚 = await 项目("2026-10-01 10:00", { customerId: 另一位 });
     const 之前 = { 留痕: await prisma.projectNodeLog.count(), 待办: await prisma.task.count(), 日志: await prisma.auditLog.count() };
     expect(await 夜里扫超时(时("2026-10-25 03:00"))).toBe(0);
@@ -179,6 +181,7 @@ describe("回收前一天提醒 + 即将回收（10-27）", () => {
   it("夜扫：明天要收的给负责人一条待办提醒；同一天再扫（老板改了时长）不重复；后天收的不提醒", async () => {
     const 明天收 = await 项目("2026-10-23 10:00"); // 3 天 → 10-26
     const 另一位 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 乙 } })).id;
+    await prisma.contact.create({ data: { name: "联系人乙", customerId: 另一位 } });
     await 项目("2026-10-24 10:00", { customerId: 另一位, name: "二号项目" }); // → 10-27
     expect(await 夜里扫超时(时("2026-10-25 00:05"))).toBe(0);
     expect((await 提醒们()).map((t) => ({ title: t.title, dueOn: t.dueOn, customerId: t.customerId }))).toEqual([
@@ -238,8 +241,10 @@ describe("回收前一天提醒 + 即将回收（10-27）", () => {
     vi.setSystemTime(时("2026-10-25 09:00"));
     const 明天收 = await 项目("2026-10-23 10:00");
     const 另一位 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 乙 } })).id;
+    await prisma.contact.create({ data: { name: "联系人乙", customerId: 另一位 } });
     const 还早 = await 项目("2026-10-24 10:00", { customerId: 另一位, name: "二号项目" });
     const 丙客户 = (await prisma.customer.create({ data: { name: "客户丙", phone: "13800000003", salesOwnerId: 乙 } })).id;
+    await prisma.contact.create({ data: { name: "联系人丙", customerId: 丙客户 } });
     const 公海里 = await 项目("2026-10-23 10:00", { customerId: 丙客户, name: "三号项目", pooledAt: 时("2026-10-24 10:00") });
     const 老板我 = { id: 老板.id, name: 老板.name, role: "ADMIN" } as never;
     const 列 = await 读项目列表(老板我, {});
@@ -270,6 +275,7 @@ describe("内贸、外贸分开算时长（C7）", () => {
   async function 线项目(bizLine: string | null, 补: Record<string, unknown> = {}) {
     序 += 1;
     const c = await prisma.customer.create({ data: { name: `线客户${序}`, phone: `1390000${String(序).padStart(4, "0")}`, salesOwnerId: 乙 } });
+    await prisma.contact.create({ data: { name: "联系人", customerId: c.id } });
     return 项目("2026-10-20 10:00", { customerId: c.id, name: `项目${序}`, bizLine, ...补 });
   }
 
@@ -348,6 +354,7 @@ describe("服务停过后启动：补跑（10c）", () => {
   async function 单项目(createdAt: string, name: string, 补: Record<string, unknown> = {}) {
     序 += 1;
     const c = await prisma.customer.create({ data: { name: `补客户${序}`, phone: `1370000${String(序).padStart(4, "0")}`, salesOwnerId: 乙 } });
+    await prisma.contact.create({ data: { name: "联系人", customerId: c.id } });
     return 项目(createdAt, { customerId: c.id, name, ...补 });
   }
   const 收回通知 = async (id: string) => prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: `recall:${id}:` } } });

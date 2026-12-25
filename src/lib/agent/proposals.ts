@@ -23,7 +23,7 @@ import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号�
 import { 内置号码叫法 } from "../enterprise/dict-kinds"; import { 建档不收, 要手机号话 } from "../enterprise/at-name";
 import { 认出备注里的号码 } from "../enterprise/remark-numbers";
 import { 没国家认得出 } from "../enterprise/cn-place";
-import { 对得上的方式 } from "../follow-method";
+import { 对得上的方式, 卡上编号 } from "../follow-method";
 import { hasVisibleText } from "../form-validation";
 import { 企业版 } from "../enterprise/switch";
 
@@ -114,7 +114,7 @@ export type Proposal =
    * projectId：企业版卡上选的关联项目（11-17 沟通必须挂项目，几个在推项目时人在卡上选）；模型不给。
    * method：企业版沟通方式（11-18：AI 没给类型时按个人习惯带上，和类型对得上才留）
    */
-  | (Base & { kind: "add_followup"; type: string; title: string; content: string; occurredAt: string; projectId?: string; method?: string; /** 出卡时唯一能记的项目，服务端签过名（own-project-follow.ts），确认时核；不落库 */ 出卡项目?: string })
+  | (Base & { kind: "add_followup"; type: string; title: string; content: string; occurredAt: string; projectId?: string; method?: string; /** 卡上点的联系人（T-0727）；不给由总闸定 */ contactId?: string; /** 出卡时唯一能记的项目，服务端签过名（own-project-follow.ts），确认时核；不落库 */ 出卡项目?: string })
   | (Base & { kind: "add_plan"; subject: string; plannedAt: string; method: string; /** 企业版项目模式：卡上选的项目（写到它的下一步，T-0563）；不给 = 服务端按默认落点 */ projectId?: string })
   | (Base & { kind: "add_lead"; name: string; contact: string; phone: string; source: string; status: string; remark: string;
       /** 下一步时间（企业版建成项目用，开了超时回收必填，YYYY-MM-DD HH:mm，没说钟点 08:30）；别的版本不看（10-27） */ nextAt?: string;
@@ -405,7 +405,7 @@ export function buildProposal(
       proposal: {
         ...base, kind, type: 定类型, title: str(args.title, 60), content: str(args.content, 2000), occurredAt: when.at || dayjs().toISOString(),
         ...(method ? { method } : {}),
-        ...(typeof args.projectId === "string" && args.projectId ? { projectId: args.projectId.slice(0, 64) } : {}),
+        ...卡上编号(args, "projectId", "contactId"), // contactId = 卡上点的联系人（T-0727），归属由服务端写入时核
       },
     };
   }

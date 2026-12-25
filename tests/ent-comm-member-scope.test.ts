@@ -69,7 +69,7 @@ beforeAll(async () => {
   for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
   for (const id of [负责人, 组员]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES" } });
   await raw.entMember.createMany({ data: [{ userId: 负责人, bizRole: "sales" }, { userId: 组员, bizRole: "sales" }] });
-  客户 = (await raw.customer.create({ data: { name: "QA-负责人的客户", phone: "13800003001", salesOwnerId: 负责人 } })).id;
+  客户 = (await raw.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "QA-负责人的客户", phone: "13800003001", salesOwnerId: 负责人 } })).id;
   await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
 });
 

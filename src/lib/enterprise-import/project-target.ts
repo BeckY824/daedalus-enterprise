@@ -376,11 +376,12 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
       settleAmount: true,
       invoicedAmount: true,
       exceptionCategoryId: true,
-      _count: { select: { followUps: true, members: true, entInvoices: true, entContracts: true, entPayments: { where: { confirmedAt: { not: null } } } } },
+      _count: { select: { followUps: true, processNotes: true, members: true, entInvoices: true, entContracts: true, entPayments: { where: { confirmedAt: { not: null } } } } },
     },
   });
   if (!p) return null;
   if (p._count.followUps) return "项目下面有这一批以外的跟进";
+  if (p._count.processNotes) return "项目下记过项目进程";
   if (p._count.members) return "项目拉了成员";
   // 金额第二刀 B1：发票、财务确认过的回款（含凭证）挂在项目上，删项目会一起抹掉；不看开关，录过就是录过。没确认过的回款照旧（撤回导入带走）
   // 带入脚本（T-0399）写的「cseed-」+项目 id 那一行、没被动过（主合同、生效、合同号空、金额币种等于项目上那一格）只是项目上那一格的副本，不算录过：不然带入后导入批次就撤不掉
@@ -409,14 +410,15 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
   return null;
 }
 
-/** 撤回前存一份：项目本身 + 节点日志（跟进挂项目那条跟着跟进存） */
+/** 撤回前存一份：项目本身 + 节点日志、项目进程（跟进挂项目那条跟着跟进存） */
 export async function 项目快照(tx: Tx, id: string): Promise<Record<string, unknown> | null> {
-  const p = await tx.project.findUnique({ where: { id }, include: { logs: true } });
+  const p = await tx.project.findUnique({ where: { id }, include: { logs: true, processNotes: true } });
   return p ? { ...p, __项目: true } : null;
 }
 
 export async function 建回项目(tx: Tx, data: Record<string, unknown>): Promise<void> {
-  const { logs, __项目: _, ...主 } = data as { logs?: Prisma.ProjectNodeLogCreateManyInput[]; __项目?: boolean } & Prisma.ProjectUncheckedCreateInput;
+  const { logs, processNotes, __项目: _, ...主 } = data as { logs?: Prisma.ProjectNodeLogCreateManyInput[]; processNotes?: Prisma.EntProjectNoteCreateManyInput[]; __项目?: boolean } & Prisma.ProjectUncheckedCreateInput;
   await tx.project.create({ data: 主 });
   if (logs?.length) await tx.projectNodeLog.createMany({ data: logs });
+  if (processNotes?.length) await tx.entProjectNote.createMany({ data: processNotes });
 }

@@ -2,6 +2,7 @@
  * explain_system_usage：首页 AI「系统用法」意图的工具（P2-7.3 小单 1）。只读，不出卡、不写库。
  * 没开「引导助手」（新功能开着("guide-agent")）就说没开——意图那边也不会命中，这里是第二道。
  */
+import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 记当前人使用 } from "@/lib/enterprise/use-count";
 import { prisma } from "@/lib/prisma";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -45,6 +46,7 @@ export async function 读开关值们(): Promise<Partial<Record<开关键, boole
     读("feishu_push", 飞书推送开着),
     读("sync_feishu", async () => !!(await 读通讯录设置("feishu")).开),
     读("coach_rec", 录音点评开着),
+    读("follow_rec", 沟通录音开着),
   ]);
   try {
     const r = 规整组织规则(await 读组织规则());

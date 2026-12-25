@@ -122,5 +122,7 @@ it("混合造数转 36 位客户给同一人：整库最终状态和返回值与
   const 现 = { 回, 状态 };
   if (process.env.XFER_BASELINE_WRITE === "1") { writeFileSync(基线路径, JSON.stringify(现, null, 1)); return; }
   expect(existsSync(基线路径)).toBe(true);
-  expect(现).toEqual(JSON.parse(readFileSync(基线路径, "utf8")));
+  // 基线之后 ProjectNodeLog 加了 sysKind 列：只略掉空值，批量转让要是写出非空值照样红
+  const 去空类 = JSON.parse(JSON.stringify(现, (k, v) => (k === "sysKind" && v === null ? undefined : v)));
+  expect(去空类).toEqual(JSON.parse(readFileSync(基线路径, "utf8")));
 }, 120_000);

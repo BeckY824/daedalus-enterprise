@@ -6,7 +6,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import type { 删除设定 } from "@/components/DeleteAsk";
 import type { 在途删除 } from "@/components/DeletePendingLine";
-import { 对象的删除申请, 客户在途挡项目, 申请话 } from "@/lib/enterprise/delete-request";
+import { 对象的删除申请, 客户在途挡项目, 最后项目挡话, 在途删除客户们, 申请话 } from "@/lib/enterprise/delete-request";
 import type { 删除种类 } from "@/lib/enterprise/delete-request-core";
 import { 申请删除, 撤回我的删除申请 } from "./actions";
 
@@ -22,10 +22,20 @@ export async function 读删除设定(me: 谁, org: 组织 | null): Promise<删�
 export async function 读删除头(me: 谁 & { 视图由?: unknown }, org: 组织 | null, kind: 删除种类, id: string): Promise<{ 删除设定: 删除设定 | null; 在途删除?: 在途删除; 不出删除: boolean }> {
   let 删除设定 = await 读删除设定(me, org);
   if (kind === "project" && org && 删除设定?.申请 && (await 客户在途挡项目(org, id))) 删除设定 = { ...删除设定, 挡: 申请话.客户在途 };
+  if (kind === "project" && 删除设定 && !删除设定.挡) {
+    const 挡 = await 最后项目挡话(me, id, !!删除设定.申请);
+    if (挡) 删除设定 = { ...删除设定, 挡 };
+  }
   const r = 删除申请开着() ? await 对象的删除申请(me, org, kind, id) : null;
   return {
     删除设定,
     在途删除: r ? { id: r.id, ...(r.能撤回 && !me.视图由 ? { 撤回: 撤回我的删除申请 } : {}) } : undefined,
     不出删除: !!r && !!删除设定?.申请,
   };
+}
+
+/** 客户列表这一页的行带上在途删除标（T-1087）；开关关着、这一页没有 = 原样返回 */
+export async function 带删除标<T extends { id: string }>(me: 谁, org: 组织 | null, 行们: T[]): Promise<(T & { 待删?: boolean })[]> {
+  const 有 = await 在途删除客户们(me, org, 行们.map((r) => r.id));
+  return 有.size ? 行们.map((r) => (有.has(r.id) ? { ...r, 待删: true } : r)) : 行们;
 }

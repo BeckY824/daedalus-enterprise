@@ -532,7 +532,7 @@ for (const [宽, 该在] of [[1024, "右"], [1280, "下"]] as const) {
   });
 }
 
-it("未读整条左侧 3px 蓝竖条 + 浅蓝底，悬停不丢；已读的没有（T-1095）", async () => {
+it("未读整条浅蓝底，悬停不丢、左侧不画竖条；已读的没有（T-1095，12-25）", async () => {
   const { page, errors } = await 打开();
   await 铃(page).click();
   const 条 = page.getByRole("list", { name: "通知列表" }).locator("li");
@@ -541,7 +541,7 @@ it("未读整条左侧 3px 蓝竖条 + 浅蓝底，悬停不丢；已读的没�
   await 条.nth(0).hover();
   for (const i of [0, 1]) {
     await expect.poll(async () => (await 量(i)).钮底).toBe("rgba(0, 0, 0, 0)");
-    expect(await 量(i)).toMatchObject({ 影: "rgb(10, 102, 216) 3px 0px 0px 0px inset", 底: "rgb(232, 240, 251)" });
+    expect(await 量(i)).toMatchObject({ 影: "none", 底: "rgb(232, 240, 251)" });
   }
   await page.mouse.move(1, 1);
   expect(await 量(2)).toMatchObject({ 影: "none", 底: "rgba(0, 0, 0, 0)" });

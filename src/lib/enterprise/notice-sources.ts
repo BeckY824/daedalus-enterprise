@@ -26,7 +26,7 @@ import { 异议期天数, 异议链接 } from "./objection-core";
 import { 客户显名, 客户引, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
 import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-mask";
-import { 草稿保留天 } from "./coach-rec";
+import { 草稿保留天, 录音叫法 } from "./coach-rec";
 import { businessDayjs } from "@/lib/business-clock";
 import { 离职交接链接 } from "./offboard-notice-link";
 import { 名单, 公海分给你文案, 公海分给你键头 } from "./notice-pool-assign";
@@ -1073,13 +1073,13 @@ export async function 主题通知(me: 人, 事件: 主题事件, t: { id: strin
  * 标题只写项目名，正文写为什么（给人看的那句，不带密钥、签名）和去哪重试；不带录音、转写内容、文件名（文件名里可能有号码）。
  * 键带时刻：同一条重试后又失败，各算一条
  */
-export async function 录音没整理成通知(authorId: string, r: { id: string; projectId: string }, 话: string): Promise<void> {
+export async function 录音没整理成通知(authorId: string, r: { id: string; projectId: string; purpose?: string }, 话: string): Promise<void> {
   await 稳("录音没整理成通知", async () => {
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: r.projectId }, select: { name: true } }));
     await notify([authorId], {
       kind: "录音",
-      title: `你在项目「${p?.name ?? "（项目不在了）"}」交的录音点评没整理成`,
-      body: `${话.slice(0, 120)}。到项目详情「沟通记录」卡顶上的录音草稿里点「重试整理」，或者删掉重新传`,
+      title: `你在项目「${p?.name ?? "（项目不在了）"}」交的${录音叫法(r)}没整理成`,
+      body: `${话.slice(0, 120)}。${r.purpose === "沟通" ? `到「新建沟通」里打开这条草稿${话.endsWith("请看着文字自己写") ? "" : "，可以重试，也可以自己写"}` : "到项目详情「沟通记录」卡顶上的录音草稿里点「重试整理」，或者删掉重新传"}`,
       link: `/projects/${r.projectId}`,
       key: `coach-rec-fail:${r.id}:${分钟()}`,
     });
@@ -1091,14 +1091,14 @@ export async function 录音没整理成通知(authorId: string, r: { id: string
  * 链接带 crec=<录音编号>：点开回到客户页（项目页按原规则跳客户页、带上参数），沟通卡上的草稿条认出这一条就直接打开确认框。
  * 键带录音编号和时刻：重新整理一次又好了，各算一条
  */
-export async function 录音整理好了通知(authorId: string, r: { id: string; projectId: string }, 坏话: string | null = null): Promise<void> {
+export async function 录音整理好了通知(authorId: string, r: { id: string; projectId: string; purpose?: string }, 坏话: string | null = null): Promise<void> {
   await 稳("录音整理好了通知", async () => {
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: r.projectId }, select: { name: true } }));
     await notify([authorId], {
       kind: "录音",
-      title: `你在项目「${p?.name ?? "（项目不在了）"}」的录音点评整理好了`,
-      body: `${坏话 ? `${坏话}。` : ""}到项目详情「沟通记录」卡顶上的录音草稿里确认主题和要点，没问题就发出；没发出的草稿 ${草稿保留天} 天后自动删除`,
-      link: `/projects/${r.projectId}?crec=${r.id}`,
+      title: `你在项目「${p?.name ?? "（项目不在了）"}」的${录音叫法(r)}整理好了`,
+      body: `${坏话 ? `${坏话}。` : ""}${r.purpose === "沟通" ? "打开看一遍、改好、点保存，才成为一条沟通记录；没保存的" : "到项目详情「沟通记录」卡顶上的录音草稿里确认主题和要点，没问题就发出；没发出的草稿"} ${草稿保留天} 天后自动删除`,
+      link: `/projects/${r.projectId}?${r.purpose === "沟通" ? "frec" : "crec"}=${r.id}`,
       key: `coach-rec-ready:${r.id}:${分钟()}`,
     });
   });
@@ -1109,7 +1109,7 @@ export async function 录音整理好了通知(authorId: string, r: { id: string
  * 键带草稿起点：同一条重新整理过（起点变了）再到期，各算一条。
  * 回：通知表里有没有这一条（这次写的、以前写过的都算）——没写成的不能当提醒过（T-0871）
  */
-export async function 录音草稿快到期通知(authorId: string, r: { id: string; projectId: string; status: string }, 到期: Date, 起点: Date): Promise<boolean> {
+export async function 录音草稿快到期通知(authorId: string, r: { id: string; projectId: string; purpose?: string; status: string }, 到期: Date, 起点: Date, 关着 = false): Promise<boolean> {
   const key = `coach-rec-expire-soon:${r.id}:${起点.getTime()}`;
   let 有了 = false;
   await 稳("录音草稿快到期通知", async () => {
@@ -1117,9 +1117,9 @@ export async function 录音草稿快到期通知(authorId: string, r: { id: str
     const 哪天 = businessDayjs(到期).format("M 月 D 日 HH:mm");
     await notify([authorId], {
       kind: "录音",
-      title: `你在项目「${p?.name ?? "（项目不在了）"}」的录音点评草稿明天到期`,
-      body: `没发出的草稿放满 ${草稿保留天} 天自动删除（约 ${哪天}）：到项目详情「沟通记录」卡顶上的录音草稿里${r.status === "待确认" ? "确认发出" : r.status === "待提交" ? "提交整理" : "处理"}，不要了可以直接删掉`,
-      link: r.status === "待确认" ? `/projects/${r.projectId}?crec=${r.id}` : `/projects/${r.projectId}`,
+      title: `你在项目「${p?.name ?? "（项目不在了）"}」的${录音叫法(r)}草稿明天到期`,
+      body: 关着 ? `沟通录音现在没开放，存不了；没保存的草稿放满 ${草稿保留天} 天自动删除（约 ${哪天}）。不要了可以到「新建沟通」里删掉` : `没${r.purpose === "沟通" ? "保存" : "发出"}的草稿放满 ${草稿保留天} 天自动删除（约 ${哪天}）：到${r.purpose === "沟通" ? "「新建沟通」里打开草稿保存" : "项目详情「沟通记录」卡顶上的录音草稿里"}${r.purpose === "沟通" ? "" : r.status === "待确认" ? "确认发出" : r.status === "待提交" ? "提交整理" : "处理"}，不要了可以直接删掉`,
+      link: r.status === "待确认" && !关着 ? `/projects/${r.projectId}?${r.purpose === "沟通" ? "frec" : "crec"}=${r.id}` : `/projects/${r.projectId}`,
       key,
     });
     有了 = !!(await prisma.entNotice.findUnique({ where: { userId_dedupeKey: { userId: authorId, dedupeKey: key } }, select: { id: true } }));
@@ -1128,14 +1128,14 @@ export async function 录音草稿快到期通知(authorId: string, r: { id: str
 }
 
 /** 录音点评被系统自动删了（PR6：草稿到期、项目进公海 / 回收站）：只给录的人，正文是为什么（不带转写、文件名） */
-export async function 录音自动删除通知(authorId: string, r: { id: string; projectId: string }, 话: string): Promise<void> {
+export async function 录音自动删除通知(authorId: string, r: { id: string; projectId: string; purpose?: string }, 话: string): Promise<void> {
   await 稳("录音自动删除通知", async () => {
     // 项目进了回收站的也要写出名字（限定层会把回收站里的藏掉，这里直接读）
     const p = await defaultClient.project.findUnique({ where: { id: r.projectId }, select: { name: true, deletedAt: true } });
     await notify([authorId], {
       kind: "录音",
-      title: `你在项目「${p?.name ?? "（项目不在了）"}」的录音点评已自动删除`,
-      body: `${话.slice(0, 120)}；录音文件一起删了，要点评请重新录`,
+      title: `你在项目「${p?.name ?? "（项目不在了）"}」的${录音叫法(r)}已自动删除`,
+      body: `${(r.purpose === "沟通" ? 话.replace("没发出", "没保存") : 话).slice(0, 120)}；录音文件一起删了，${r.purpose === "沟通" ? "要用" : "要点评"}请重新录`,
       link: p && !p.deletedAt ? `/projects/${r.projectId}` : "/projects",
       key: `coach-rec-auto-del:${r.id}`,
     });

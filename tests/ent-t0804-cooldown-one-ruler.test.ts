@@ -170,7 +170,15 @@ describe("销售管理放回、下属领走：只收他自己写的，下属写�
     for (const 不取留痕 of [false, true]) {
       const 页 = await 以(上级, () => 读项目详情(人(上级) as never, p, { 不取留痕 }));
       expect.soft(页.种 === "有" && 页.props.p.followUps.map((f) => f.content).sort()).toEqual([收起, "下属写"].sort());
+      // 看的人自己的名字不另查库（T-0727），和别人的名字一样照出
+      expect.soft(页.种 === "有" && 页.props.p.followUps.map((f) => `${f.content}:${f.who}`).sort()).toEqual([`${收起}:名${上级}`, `下属写:名${接}`].sort());
+      expect.soft(页.种 === "有" && 页.props.p.ownerName).toBe(`名${接}`);
     }
+    // 只有看的人自己（负责人、创建人、记录人都是他）：名字那一句整个省掉，名字照出
+    const 独 = await 造客户(接, 接), 独项 = await 造项目(独, 接, 接);
+    await 记(接, 独, 独项, "独自写");
+    const 独页 = await 以(接, () => 读项目详情(人(接) as never, 独项));
+    expect.soft(独页.种 === "有" && [独页.props.p.ownerName, 独页.props.p.creatorName, 独页.props.p.followUps.map((f) => f.who)]).toEqual([`名${接}`, `名${接}`, [`名${接}`]]);
     const 看 = JSON.stringify(await 工具(上级, "get_customer", { id: c }));
     expect.soft(看).toContain("下属写"); expect.soft(看).not.toContain("上级密文"); expect.soft(看).toContain("不是没跟进过");
     const 搜 = JSON.stringify((await 工具(上级, "search_followups", { keyword: "写", q: "写" })).data);
@@ -263,6 +271,15 @@ describe("只收放回那一刻之前写的", () => {
       expect.soft(await 以(原, () => 认父记录({ followUpId: 新 } as never, 传))).not.toHaveProperty("错");
       expect.soft(await 以(原, () => 认父记录({ followUpId: 旧 } as never, 传))).toEqual({ 错: 收起, 状态: 404 });
     }
+  });
+  it("项目进程同一套（T-0727）：进组后新记的给正文、能改；放回前记的收起", async () => {
+    const { p } = await 摆();
+    for (const [content, createdAt] of [["放回前记的进程", 前(100 * 天)], ["进组后记的进程", 前(60_000)]] as const) {
+      await prisma.entProjectNote.create({ data: { projectId: p, kind: "内部会议", content, node: "潜客培育", ownerId: 原, occurredAt: createdAt, createdAt } });
+    }
+    const 页 = await 以(原, () => 读项目详情(人(原) as never, p));
+    const 进程们 = 页.种 === "有" ? 页.props.p.进程们 ?? [] : [];
+    expect(进程们.map((x) => [x.content, !!x.正文收起, !!x.可改到])).toEqual([["进组后记的进程", false, true], [收起, true, false]]);
   });
   it("放回过几次按最近一次；同一时刻写的算放回前；查不到写入时刻的照收", async () => {
     const { c, p, 旧, 新 } = await 摆();

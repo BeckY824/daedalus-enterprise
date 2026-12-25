@@ -156,6 +156,8 @@ export const 不同步表 = [
   "EntReasonClass",
   // 删除申请（T-1025，迁移 20261224110000）：同上；只在这台服务器上处理
   "EntDeleteRequest",
+  // 项目进程（T-0727）：随项目模式先只在本机
+  "EntProjectNote",
   // 企业版客户背调（2026-11-12，migrations/183）：同上
   "EntCustomerResearch",
   // 跨负责人项目直接合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：同上
@@ -386,6 +388,7 @@ export const 指向人的列: [string, string][] = [
   ["EntReasonClass", "authorId"],
   ["EntReasonClass", "editedById"],
   // 删除申请（T-1025）：申请人、处理的人；不建外键
+  ["EntProjectNote", "ownerId"],
   ["EntDeleteRequest", "byUserId"],
   ["EntDeleteRequest", "decidedById"],
   // 企业版客户背调（2026-11-12，migrations/183）：谁发起的，不建外键

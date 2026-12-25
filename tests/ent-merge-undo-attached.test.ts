@@ -162,7 +162,8 @@ describe("撤回客户合并：合并后在项目上新记的跟项目走", () =
   it("两人同时：丙在项目上记沟通、乙点撤回，谁先都不落单；两人同时点撤回只成一次", async () => {
     for (const 次 of ["丙先点", "乙先点"]) {
       const [a, b] = [await 客户(), await 客户()];
-      const pb = await 项目(b);
+      // 合并后留下的客户有两位联系人：项目要有主联系人，记项目沟通才默认带得上（T-0727）
+      const pb = await 项目(b, { contactId: (await raw.contact.findFirstOrThrow({ where: { customerId: b } })).id });
       await raw.projectMember.create({ data: { projectId: pb, userId: 丙.id, inviteStatus: "JOINED" } });
       const 单 = await 并(a, b);
       const 跟 = await 新记一套(a, pb);

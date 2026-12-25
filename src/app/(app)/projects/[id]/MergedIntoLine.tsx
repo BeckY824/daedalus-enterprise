@@ -10,6 +10,7 @@
  * （项目详情那十几个界面测试打包 ProjectDetail 时不用各自再桩一份 merge-actions）。
  * 当前项目都摆这一只（没并入时画空）：撤回后页面刷新、单子没了，这一只还在原处，撤回结果写在这里（同第一批写法）
  */
+import { useViewAs } from "@/components/ViewAsContext";
 import "../../customers/merge.css";
 import { useState } from "react";
 import Link from "next/link";
@@ -39,6 +40,7 @@ type Props = {
 const 天话 = (到期: string) => `${new Date(到期).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" })} 前没人确认就失效`;
 
 export default function MergedIntoLine({ 单, 项目名, 去, 嵌入, 待确认 = null }: Props) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   const [问后果, 后果框] = useConsequence();
   const [全, set全] = useState(false);
@@ -56,7 +58,7 @@ export default function MergedIntoLine({ 单, 项目名, 去, 嵌入, 待确认 
           <span className="mrg-into-s">（{天话(待确认.到期)}；这个项目的验证计时已暂停）</span>
         </span>
         {待确认.我确认 && <Link href={合并申请页 + "#xmerge"} className="mrg-into-a" data-testid="project-xmerge-go">去确认<LinkPending /></Link>}
-        {待确认.我发起 && (
+        {!视图中 && 待确认.我发起 && (
           <Button size="small" data-testid="project-xmerge-withdraw" onClick={async () => {
             set申请错(null);
             const r = await 撤回跨并申请单(待确认.requestId).catch(() => ({ ok: false as const, error: "没办成，网络可能断了，再点一次" }));
@@ -102,7 +104,7 @@ export default function MergedIntoLine({ 单, 项目名, 去, 嵌入, 待确认 
             已并入 → {去 ? <Link href={去} className="mrg-into-a" onClick={(e) => e.stopPropagation()} data-testid="project-merged-into-link">「{A}」<LinkPending /></Link> : `「${A}」`}
             <span className="mrg-into-s">（{谁时}）</span>
           </span>
-          {m.能撤 && <Button size="small" onClick={撤} data-testid="project-merged-undo">撤回</Button>}
+          {!视图中 && m.能撤 && <Button size="small" onClick={撤} data-testid="project-merged-undo">撤回</Button>}
           {!m.能撤 && m.过期话 && <span className="mrg-into-x" data-testid="project-merged-expired">{m.过期话}</span>}
         </div>
         {异议话 && (

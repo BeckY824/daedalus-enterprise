@@ -213,7 +213,7 @@
 .rs-cand .rs-btn { flex: none; }
 .rs-brief { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-note); line-height: 1.7; }
 .rs-brief p { margin: 0; overflow-wrap: anywhere; }
-.rs-from-person { margin: 0; padding: 6px 10px; border-left: 3px solid var(--brand-line); background: var(--page-bg); font-size: var(--fs-note); line-height: 1.6; color: var(--ink-soft); overflow-wrap: anywhere; }
+.rs-from-person { margin: 0; padding: 6px 10px; border-radius: var(--r-ctl); background: var(--page-bg); font-size: var(--fs-note); line-height: 1.6; color: var(--ink-soft); overflow-wrap: anywhere; }
 
 /* ---------- 记录页右栏：背调卡、上次背调那一行 ---------- */
 .rec-ai-research { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }

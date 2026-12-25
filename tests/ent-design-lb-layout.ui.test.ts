@@ -14,9 +14,10 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser, 列表包: string, 看板包: string;
-const 列表桩: Plugin = { name: "design-lb-boundaries", setup(b) {
+const 列表桩: Plugin = { name: "design-lb-boundaries", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   const 空跑 = "async()=>({ok:true})";
@@ -38,7 +39,7 @@ const 列表桩: Plugin = { name: "design-lb-boundaries", setup(b) {
     export const savePlan=f,deletePlan=f,saveTask=f;`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
-const 看板桩: Plugin = { name: "design-lb-board", setup(b) {
+const 看板桩: Plugin = { name: "design-lb-board", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   const 好 = "async()=>({ok:true})";

@@ -52,7 +52,7 @@ describe("接线守卫", () => {
     expect(css).toMatch(/\.cmdk-sec-h\s*\{[^}]*display:\s*flex/);
   });
   it("列表页都认 keyword：客户页、联系人页、项目页（同一个参数名，各一处读）", () => {
-    expect(读("src/app/(app)/customers/page.tsx")).toMatch(/keyword\?: string/);
+    expect(读("src/app/(app)/customers/search-params.ts")).toMatch(/keyword\?: string/);
     expect(读("src/app/(app)/contacts/page.tsx")).toMatch(/keyword\?: string/);
     expect(读("src/app/(app)/projects/board-page.tsx")).toMatch(/项目页参数 = \{ keyword\?: string/);
   });

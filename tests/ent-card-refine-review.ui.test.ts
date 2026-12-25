@@ -82,7 +82,6 @@ const 字 = (l: import("playwright").Locator) => l.first().evaluate(e => { const
 /** 选中那一格的底边色条（::after）：相对格子的左右缩进、离底边、高、色 */
 /** 选中那一格的整圈描边 + 浅光环（inset box-shadow，12-08 UI-1208f D1 取代原来的底边色条）：返回两圈的色 */
 const 环 = (l: import("playwright").Locator) => l.evaluate(e => { const v = getComputedStyle(e).boxShadow; const 段 = v.match(/rgba?\([^)]*\)/g) ?? []; return { 有环: v !== "none", 圈数: 段.length, 里: 段[0] ?? "", 外: 段[1] ?? "", 底条: getComputedStyle(e, "::after").content !== "none" }; });
-const 色条 = (l: import("playwright").Locator) => l.evaluate(e => { const s = getComputedStyle(e, "::after"); return { 有: s.content !== "none", 左: s.left, 右: s.right, 底: s.bottom, 高: s.height, 色: s.backgroundColor, 定位: s.position }; });
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
 it("统计条一整张卡（1024 / 1280）：四边 --field-line、圆角 10、淡影；格与格之间竖线从卡顶贯通到卡底；页签底线 --field-line", async () => {
@@ -101,7 +100,7 @@ it("统计条一整张卡（1024 / 1280）：四边 --field-line、圆角 10、�
       expect(new Set(格框.map(b => b.y)), `宽 ${w}`).toEqual(new Set([卡框.y + 1]));
       expect(new Set(格框.map(b => b.y + b.h)), `宽 ${w}：竖线到卡底`).toEqual(new Set([卡框.y + 卡框.h - 1]));
       for (let i = 1; i < 4; i++) expect(Math.abs(格框[i].x - (格框[i - 1].x + 格框[i - 1].w)), `宽 ${w}：第 ${i + 1} 格紧挨上一格（取整差 ≤ 1）`).toBeLessThanOrEqual(1);
-      const 边 = await 格.evaluateAll(es => es.map(e => { const s = getComputedStyle(e); return `${s.borderLeftWidth} ${s.borderLeftColor} ${s.borderTopWidth} ${s.borderRadius}`; }));
+      const 边 = await 格.evaluateAll(es => es.map(e => { const s = getComputedStyle(e); /* 选中格的描边环要跟卡圆角走（用户 12-25 只描边），它的圆角按卡的 10px 放行，左边竖线照查 */ return `${s.borderLeftWidth} ${s.borderLeftColor} ${s.borderTopWidth} ${e.classList.contains("is-on") && s.borderRadius === "10px" ? "0px" : s.borderRadius}`; }));
       expect(边[0]).toMatch(/^0px .* 0px 0px$/);
       expect(new Set(边.slice(1)), `宽 ${w}：格间竖线 --field-line`).toEqual(new Set([`1px ${线} 0px 0px`]));
       // 页签底线：antd Tabs nav 的 ::before
@@ -115,17 +114,15 @@ it("统计条一整张卡（1024 / 1280）：四边 --field-line、圆角 10、�
   }
 });
 
-it("统计条选中：--brand-bg 底 + 底边 2px 品牌色条左右各缩 16、贴底不碰圆角、标签品牌深色 600；悬停只给浅底不给色条；字：标签 13 灰、大数 26 · 600 行高 32", async () => {
+it("统计条选中：只画 2px --brand-line 描边环，不铺底、没有底边色条、标签 600 不变色（12-25）；悬停只给浅底不给色条；字：标签 13 灰、大数 26 · 600 行高 32", async () => {
   const { page, errors, close } = await 开(1280);
   try {
-    const [品, 品深, 浅, 灰] = await Promise.all([量变量(page, "--brand", "background-color"), 量变量(page, "--brand-deep"), 量变量(page, "--row-hover", "background-color"), 量变量(page, "--text-muted")]);
+    const [描, 浅, 灰] = await Promise.all([量变量(page, "--brand-line", "background-color"), 量变量(page, "--row-hover", "background-color"), 量变量(page, "--text-muted")]);
     const 中 = page.locator(".btodo-cards > .btodo-card.is-on");
     expect(await 中.locator(".home-card-k").innerText()).toBe("全部待办");
-    expect(await 中.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--brand-bg", "background-color"));
-    // 12-08 J：去掉 inset 双框，回到 11-23 定的底边 2px 品牌色条（左右各缩 16、不碰圆角）
-    expect(await 环(中)).toMatchObject({ 有环: false, 圈数: 0, 底条: true });
-    expect(await 色条(中)).toEqual({ 有: true, 左: "16px", 右: "16px", 底: "0px", 高: "2px", 色: 品, 定位: "absolute" });
-    expect(await 字(中.locator(".home-card-k"))).toMatchObject({ 号: "13px", 重: "600", 色: 品深 });
+    expect(await 中.evaluate(e => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    expect(await 环(中)).toMatchObject({ 有环: true, 圈数: 1, 里: 描, 底条: false });
+    expect(await 字(中.locator(".home-card-k"))).toMatchObject({ 号: "13px", 重: "600", 色: 灰 });
     // 没选中的：标签 13 灰常规，大数 26 · 600 行高 32
     const 平 = page.locator(".btodo-cards > .btodo-card:not(.is-on)");
     expect(await 字(平.locator(".home-card-k"))).toEqual({ 号: "13px", 重: "400", 色: 灰, 行高: "20px" });
@@ -139,7 +136,7 @@ it("统计条选中：--brand-bg 底 + 底边 2px 品牌色条左右各缩 16、
   } finally { await close(); }
 });
 
-it("390：统计条 2×2 横竖线都贯通，选中「今天到期」（右上格）色条落在那一格底边", async () => {
+it("390：统计条 2×2 横竖线都贯通，选中「今天到期」（右上格）描边环画在那一格", async () => {
   const { page, errors, close } = await 开(390, { 卡: "today" });
   try {
     const 线 = await 量变量(page, "--field-line", "border-top-color");
@@ -152,7 +149,7 @@ it("390：统计条 2×2 横竖线都贯通，选中「今天到期」（右上�
     expect(await 格.nth(3).evaluate(e => getComputedStyle(e).borderTopColor)).toBe(线);
     const 中 = 格.nth(1);
     expect(await 中.getAttribute("aria-pressed")).toBe("true");
-    expect(await 环(中)).toMatchObject({ 有环: false, 底条: true });
+    expect(await 环(中)).toMatchObject({ 有环: true, 底条: false });
     expect(await 不横滚(page)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await close(); }
@@ -212,15 +209,15 @@ it("首页指标卡（1280 / 390）：和统计条同一套字（标签 13 灰�
   }
 });
 
-it("暗黑（现状）：统计条线是暗黑的 --field-line、影 .30，选中底 --brand-bg、色条 --brand", async () => {
+it("暗黑（现状）：统计条线是暗黑的 --field-line、影 .30，选中描边环 --brand-line、不铺底", async () => {
   const { page, errors, close } = await 开(1280, { 暗: true });
   try {
     const 线 = await 量变量(page, "--field-line", "border-top-color");
     expect(线).toBe("rgb(58, 63, 72)");
     expect(await page.locator(".btodo-cards").evaluate(e => `${getComputedStyle(e).borderTopColor} ${getComputedStyle(e).boxShadow}`)).toBe(`${线} rgba(0, 0, 0, 0.3) 0px 1px 2px 0px`);
     const 中 = page.locator(".btodo-cards > .btodo-card.is-on");
-    expect(await 中.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--brand-bg", "background-color"));
-    expect((await 色条(中)).色).toBe(await 量变量(page, "--brand", "background-color"));
+    expect(await 中.evaluate(e => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    expect((await 环(中)).里).toBe(await 量变量(page, "--brand-line", "background-color"));
     expect(await page.locator(".btodo-cards > .btodo-card").nth(1).evaluate(e => getComputedStyle(e).borderLeftColor)).toBe(线);
     expect(errors).toEqual([]);
   } finally { await close(); }

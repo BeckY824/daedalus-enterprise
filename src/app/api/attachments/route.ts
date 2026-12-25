@@ -5,9 +5,11 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 列附件, 存附件, 清孤儿 } from "@/lib/attachments";
-import { 附件上限字节, 每条最多, 超限说明, 规整文件名, 读大小, 不收说明, 是沟通附件类型, 收所有文件, 猜音频类型 } from "@/lib/attachment-rules";
+import { 附件上限字节, 每条最多, 超限说明, 规整文件名, 读大小, 不收说明, 是沟通附件类型, 纪要原文分类, 原文功能已关话, 收所有文件, 猜音频类型 } from "@/lib/attachment-rules";
 import { 读归属, 认父记录 } from "./access";
 import { 读体 } from "@/lib/attachment-body";
+import { 已有纪要原文, 存纪要原文 } from "@/lib/enterprise/follow-original";
+import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
@@ -40,7 +42,7 @@ function 读分类(q: URLSearchParams, 挂在: object): { 值: string | null } |
   if (!t || !企业版()) return { 值: null };
   if ("contactId" in 挂在) return 是附件分类(t) ? { 值: t } : { 错: "附件分类不对" };
   if ("projectId" in 挂在) return 是项目附件分类(t) ? { 值: t } : { 错: "附件分类不对" };
-  if ("followUpId" in 挂在) return t === "普通" ? { 值: null } : 是沟通附件类型(t) ? { 值: t } : { 错: "附件类型不对" };
+  if ("followUpId" in 挂在) return t === "普通" ? { 值: null } : 是沟通附件类型(t) || t === 纪要原文分类 ? { 值: t } : { 错: "附件类型不对" };
   return { 值: null };
 }
 
@@ -92,6 +94,11 @@ export async function POST(req: Request) {
   const 凭票 = "followUpId" in 挂在 ? await 凭票认首条沟通(req.headers.get(首条附件票头), 我.id, String(挂在.followUpId)) : null;
   const 父 = 凭票 ?? await 认父记录(挂在, true);
   if ("错" in 父) return NextResponse.json({ error: 父.错 }, { status: 父.状态 });
+  // 贴纪要的原文一条沟通只留一份：已经有了就回那一份（T-0519）
+  const 原文挂在 = "followUpId" in 挂在 && 分类.值 === 纪要原文分类 ? String(挂在.followUpId) : null;
+  const 已有 = 原文挂在 && (await 已有纪要原文(原文挂在));
+  if (已有) return NextResponse.json({ 附件: 已有 }, { headers: 不存 });
+  if (原文挂在 && !(await 沟通录音开着())) return NextResponse.json({ error: 原文功能已关话 }, { status: 409 });
   if (await prisma.attachment.count({ where: 挂在 }) >= 每条最多) {
     return NextResponse.json({ error: `一条最多挂 ${每条最多} ${叫个}，先删掉几${量词}不要的` }, { status: 400 });
   }
@@ -100,7 +107,8 @@ export async function POST(req: Request) {
   if (!体) return NextResponse.json({ error: `「${名}」是空文件` }, { status: 400 });
   if ("超了" in 体) return NextResponse.json({ error: `「${名}」超过 ${读大小(附件上限字节)}，传不上去` }, { status: 413 });
 
-  const a = await 存附件(prisma, { 挂在, name: 名, mime, 字节: 体, width: 整数(q.get("w")), height: 整数(q.get("h")), userId: 我.id, tag: 分类.值 });
+  const a = 原文挂在 ? await 存纪要原文({ followUpId: 原文挂在, name: 名, mime, 字节: 体, userId: 我.id }) : await 存附件(prisma, { 挂在, name: 名, mime, 字节: 体, width: 整数(q.get("w")), height: 整数(q.get("h")), userId: 我.id, tag: 分类.值 });
+  if (!a) return NextResponse.json({ 附件: await 已有纪要原文(原文挂在!) }, { headers: 不存 }); // 同时来的另一次先存上了，留痕也由它记
   await recordAudit({ user: 我, action: "create", entity: "Attachment", entityId: a.id, summary: `给${父.叫法}加了${分类.值 ? `${分类.值}「${名}」` : `${收所有文件(挂在) || "followUpId" in 挂在 ? "附件" : "图片"}「${名}」`}（${读大小(a.size)}）`, detail: { ...挂在, 名字: 名, 大小: a.size, ...(分类.值 ? { 分类: 分类.值 } : {}) } });
   // E-843：录音 / 通话记录是保存沟通以后才传的，传上了重算一次计时链的停表（没配、没链都不影响这次上传）
   if ("followUpId" in 挂在) { await 附件落库后重算停表(String(挂在.followUpId)); await 记无效标记(prisma, String(挂在.followUpId)).catch(() => null); await 附件后重算三态钟(String(挂在.followUpId)); }

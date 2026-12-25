@@ -59,7 +59,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { 忘掉企业版范围 } from "./visibility";
 import { recordAudit } from "@/lib/audit";
 import { getSetting, setSetting } from "@/lib/settings";
-import { 记回收 } from "./recycle-cap";
+import { 记回收 } from "./recycle-cap"; import { 超时录音收起通知 } from "./coach-rec-notice";
 import { 不是同号留痕SQL } from "./same-number-mark";
 import { beijingDay } from "@/lib/business-clock";
 import { 是仅记录用 } from "@/lib/project/system-created";
@@ -1015,12 +1015,12 @@ async function 按客户扫(规则: 组织规则, 现在: Date, 今天: string, 
  * 还该进、没被挡、不在交接中（转让 / 离职）才收。钟标成「公海」。号码表 = 号码类型字典（事务外先读，要读设置）。返回收了谁
  */
 export async function 自动进公海一位(id: string, 规则: 组织规则, org: 组织, 现在: Date, 今天: string, 号码表: 号码种类表): Promise<自动收了 | null> {
-  const 收了 = await 自动进公海一位内(id, 规则, org, 现在, 今天, 号码表);
+  const 进了项目: string[] = [], 收了 = await 自动进公海一位内(id, 规则, org, 现在, 今天, 号码表, 进了项目);
   // E-926：沉睡期满自动进公海，算原负责人被收回一次（每客户一次）
   if (收了 && 收了.原负责人) await 记回收(收了.原负责人, "沉睡", `sleep:${id}:${现在.getTime()}`, 现在);
-  return 收了;
+  for (const p of 收了 ? 进了项目 : []) await 超时录音收起通知(p, 现在); return 收了; // T-0889：没人点过确认，马上告诉录音的人
 }
-async function 自动进公海一位内(id: string, 规则: 组织规则, org: 组织, 现在: Date, 今天: string, 号码表: 号码种类表): Promise<自动收了 | null> {
+async function 自动进公海一位内(id: string, 规则: 组织规则, org: 组织, 现在: Date, 今天: string, 号码表: 号码种类表, 进了项目: string[]): Promise<自动收了 | null> {
   return 查完再写(async (tx) => {
     const c = (await 收三态客户(tx, [id], 规则, org, 现在)).get(id);
     if (!c) return null;
@@ -1036,7 +1036,7 @@ async function 自动进公海一位内(id: string, 规则: 组织规则, org: �
     // 公海那一行不记操作人：统一公海入池方式认成超时回收（unified-pool.ts 客户入池类）
     await tx.customerPool.create({ data: { customerId: id, userId: null, reason: 理由, at: 现在, phoneIncomplete: 号码不全 } });
     // 先项目后清负责人：项目那边靠客户原来的负责人认「他自己负责的」
-    await 客户名下在推项目进公海(tx, 们, 系统.id, 理由, 现在);
+    进了项目.splice(0, 进了项目.length, ...(await 客户名下在推项目进公海(tx, 们, 系统.id, 理由, 现在)));
     await 客户进公海清负责人(tx, 们, null);
     await tx.entCustomerStateLog.create({ data: { customerId: id, fromState: c.钟?.state ?? "待回收", toState: 公海状态, via: 留痕方式.自动, reason: 理由, at: 现在 } });
     const 标 = { state: 公海状态, enteredDay: 今天, noticeCount: 0, lastNoticeDay: null, blocked: false, holdUntil: null, poolDueDay: null };

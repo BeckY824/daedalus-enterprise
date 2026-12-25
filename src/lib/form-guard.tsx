@@ -14,6 +14,7 @@
  * 编辑弹窗（11-17 起也存，键里带记录编号）：只存人改过的那几格（和打开那一刻比），带回时不拿旧值盖掉没动的格子。
  * 带回不再用底部撤销条：框里一行「已带回上次没提交的内容 · 清空」（守.提示，各弹窗摆在表单顶上）。
  */
+import { useViewAs } from "@/components/ViewAsContext";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { App } from "antd";
 import type { FormInstance } from "antd";
@@ -53,14 +54,17 @@ export type 守卫选项 = {
   额外?: { 取: () => Record<string, unknown>; 放: (v: Record<string, unknown>) => void };
   /** 挂着几个附件：存不进来，带回时提示要重选 */
   附件数?: () => number;
+  /** 人点了「放弃」或「清空」之后调：别处跟着这张表单留的草稿一起清 */
+  on丢掉?: () => void;
   /** 草稿带回之后调（带回的那几格）：表单自己的「人改过」记号跟着设上，免得晚到的默认值盖掉草稿 */
   on带回?: (v: Record<string, unknown>) => void;
 };
 
-export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填过, 忙 = false, afterOpenChange, 不存, 额外, 附件数, on带回 }: 守卫选项) {
+export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填过, 忙 = false, afterOpenChange, 不存, 额外, 附件数, on带回, on丢掉 }: 守卫选项) {
   const { modal } = App.useApp();
   const 我 = useMe();
-  const 全名 = 草稿键 ? 草稿全名(我?.id, 草稿键) : null;
+  const 视图中 = useViewAs();
+  const 全名 = 草稿键 && !视图中 ? 草稿全名(我?.id, 草稿键) : null; // 看别人时 我 是被看的人，他名下的草稿不读不写
   const 改过 = useRef(false);
   const 登记号 = useId();
   const 问着 = useRef(false);
@@ -71,9 +75,9 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
   const [带回了, set带回了] = useState<{ 附件: number } | null>(null);
   /** 草稿此刻正存在本机上（输入框右上「已暂存草稿」轻标，T-0277） */
   const [暂存了, set暂存了] = useState(false);
-  const 外 = useRef({ 额外, 附件数, on带回 });
+  const 外 = useRef({ 额外, 附件数, on带回, on丢掉 });
   useLayoutEffect(() => {
-    外.current = { 额外, 附件数, on带回 };
+    外.current = { 额外, 附件数, on带回, on丢掉 };
   });
   useEffect(() => (open ? 登记附件(() => 外.current.附件数?.() ?? 0) : undefined), [open]);
   const 取值 = useCallback(() => {
@@ -142,6 +146,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
       form.setFieldsValue({ ...Object.fromEntries(空着的.map((k) => [k, undefined])), ...原 });
     }
     if (起始额外.current) 外.current.额外?.放(起始额外.current);
+    外.current.on丢掉?.();
     改过.current = false;
     if (全名) 清草稿(全名);
     set带回了(null);
@@ -197,6 +202,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
         if (全名) 清草稿(全名);
         改过.current = false;
         set暂存了(false);
+        外.current.on丢掉?.();
         关();
       },
       留着: () => {

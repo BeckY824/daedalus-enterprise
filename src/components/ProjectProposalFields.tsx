@@ -8,7 +8,7 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { Select, Input, Tag, Checkbox } from "antd";
 import AmountTextInput from "@/components/AmountTextInput";
 import { FOLLOW_TYPES } from "@/lib/constants";
-import FollowMeaningLine from "@/components/FollowMeaningLine"; import NeedPhoneHint from "./NeedPhoneHint";
+import FollowMeaningLine from "@/components/FollowMeaningLine"; import { 删除录音话 } from "@/lib/enterprise/rec-pending-words"; import NeedPhoneHint from "./NeedPhoneHint";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 读项目客户上一条 } from "@/app/(app)/projects/actions";
@@ -16,7 +16,9 @@ import { 币种符号 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
 import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project/blocker-rules";
 import { 性别们 } from "@/lib/enterprise/customer-v2";
-import { 卡上摆, 能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
+import ReasonWrite from "@/components/ReasonWrite";
+import { 手写设定 } from "@/components/ReasonWriteGate";
+import { 手写来源, 卡上摆, 能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 
 /**
  * 全页面 AI 的项目类建议卡（project-proposals.ts）在卡片上的那几格。
@@ -83,11 +85,13 @@ export default function ProjectProposalFields({ draft, setDraft, 没存上 }: { 
               {!draft.签约日期 && <span className="prop-f-warn" data-testid="prop-sign-date-miss">推进到订单要先填签约日期，填了才能确认</span>}
             </F>
           )}
-          {摆.has("原因") && (
+          {摆.has("原因") && (手写来源(draft) ? (
+            <ReasonWrite 填写={手写设定(draft.手写门槛!, 手写来源(draft)!, "原因", null)} 写={draft.原因} on写={(v) => 设({ 原因: v })} />
+          ) : (
             <F label="原因" block>
               <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 4 }} value={draft.原因} onChange={(e) => 设({ 原因: e.target.value })} />
             </F>
-          )}
+          ))}
         </>
       )}
 
@@ -198,10 +202,15 @@ export default function ProjectProposalFields({ draft, setDraft, 没存上 }: { 
               <Select size="small" style={{ width: 140 }} value={draft.判 || undefined} placeholder="选" options={能判(draft.步, draft.隐藏培育).map((v) => ({ value: v, label: v }))} onChange={(v) => 设({ 判: v })} />
             </F>
           )}
-          {摆.has("无效原因") && (
+          {摆.has("无效原因") && (draft.手写门槛 ? (
+            <ReasonWrite 填写={手写设定(draft.手写门槛, "判无效", "无效原因", null)} 写={draft.无效原因} on写={(v) => 设({ 无效原因: v })} />
+          ) : (
             <F label="无效原因">
               <Select size="small" style={{ width: 200 }} value={draft.无效原因 || undefined} placeholder="选" options={(draft.无效原因们 ?? []).map((v) => ({ value: v, label: v }))} onChange={(v) => 设({ 无效原因: v })} />
             </F>
+          ))}
+          {摆.has("退回原因") && (
+            <ReasonWrite 填写={手写设定(draft.手写门槛!, "项目退公海", "退回原因", null)} 写={draft.退回原因 ?? ""} on写={(v) => 设({ 退回原因: v })} />
           )}
           {摆.has("培育计划") && (
             <>
@@ -262,6 +271,7 @@ export default function ProjectProposalFields({ draft, setDraft, 没存上 }: { 
       {(draft.kind === "customer_delete" || draft.kind === "payment_delete") && (
         <F label="删除">
           <span className={draft.kind === "payment_delete" ? "prop-f-v prop-f-wrap" : "prop-f-v fulltext"}>{draft.targetName || "（先选上面哪一个）"}</span>
+          {draft.kind === "customer_delete" && !!draft.targetId && !!draft.录音 && <span className="prop-f-warn">{删除录音话(draft.录音)}</span>}
         </F>
       )}
     </>

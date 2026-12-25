@@ -346,6 +346,7 @@ async function 种夹具() {
   await raw.contact.create({ data: { id: 夹具.联系人, name: "夹具联系人", customerId: 夹具.客户 } });
   await raw.task.create({ data: { id: 夹具.待办, title: "夹具待办", customerId: 夹具.客户, ownerId: "p_sales" } });
   await raw.project.create({ data: { id: 夹具.项目, name: "夹具项目", customerId: 夹具.客户, ownerId: "p_sales", creatorId: "p_sales" } });
+  await raw.entProjectNote.create({ data: { id: 夹具.进程, projectId: 夹具.项目, kind: "下一步", content: "夹具进程", node: "潜客培育", ownerId: "p_sales", occurredAt: new Date(0) } });
   await raw.projectCustomer.create({ data: { projectId: 夹具.项目, customerId: 关联客户夹具.解 } });
   await raw.contact.create({ data: { id: 放回夹具.联系人, name: "夹具联系人池", phone: "13900000000", customerId: 夹具.客户 } });
   await raw.project.create({ data: { id: 放回夹具.项目, name: "夹具项目池", customerId: 夹具.客户, contactId: 放回夹具.联系人, ownerId: "p_sales", creatorId: "p_sales" } });

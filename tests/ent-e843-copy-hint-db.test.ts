@@ -73,7 +73,9 @@ beforeEach(async () => {
   await prisma.entMember.create({ data: { userId: 丙, bizRole: "sales", line: "内贸" } });
   mocks.user = { ...mocks.user, id: 乙 };
   客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙, contacts: { create: { name: "甲联系人", phone: "13800000001", isPrimary: true } } } })).id;
-  await prisma.project.create({ data: { name: "项目", customerId: 客户, ownerId: 乙, creatorId: 乙, phase: "线索", node: "线索验证" } });
+  // 只负责项目、看不到客户的人记沟通带项目主联系人（T-0727）
+  const 主联系人 = (await prisma.contact.findFirstOrThrow({ where: { customerId: 客户 } })).id;
+  await prisma.project.create({ data: { name: "项目", customerId: 客户, ownerId: 乙, creatorId: 乙, phase: "线索", node: "线索验证", contactId: 主联系人 } });
   await setSetting(规则.无意义沟通拦.key, false);
   await setSetting(二期起键, new Date(Date.now() - 3600_000).toISOString());
   invalidateSettingsCache();
@@ -395,7 +397,7 @@ describe("读法的放行条件 = 保存同一道写权限；限频", () => {
   it("项目负责人（销售丙）看不到别人负责的客户：读项目客户上一条按项目核权限，不回「客户不在了」，和记项目沟通同一结论", async () => {
     await 开首条();
     await 记一条(句);
-    const 丙项目 = (await prisma.project.create({ data: { name: "丙的项目", customerId: 客户, ownerId: 丙, creatorId: 丙, phase: "线索", node: "线索验证" } })).id;
+    const 丙项目 = (await prisma.project.create({ data: { name: "丙的项目", customerId: 客户, ownerId: 丙, creatorId: 丙, phase: "线索", node: "线索验证", contactId: (await prisma.contact.findFirstOrThrow({ where: { customerId: 客户 } })).id } })).id;
     忘掉企业版范围();
     mocks.user = { ...mocks.user, id: 丙 };
     expect(await 以谁的身份(丙, () => prisma.customer.count({ where: { id: 客户 } }))).toBe(0);
@@ -491,7 +493,7 @@ describe("读法的放行条件 = 保存同一道写权限；限频", () => {
     const 市二 = (await prisma.user.create({ data: { email: "市二", name: "市二", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.create({ data: { userId: 市二, bizRole: "channel_ops" } });
     await setSetting(市场成员key, [市, 市二]);
-    const 客户二 = (await prisma.customer.create({ data: { name: "客户乙二", phone: "", salesOwnerId: 乙 } })).id;
+    const 客户二 = (await prisma.customer.create({ data: { name: "客户乙二", phone: "", salesOwnerId: 乙, contacts: { create: { name: "乙二联系人", isPrimary: true } } } })).id;
     await prisma.customerCreator.create({ data: { customerId: 客户二, userId: 市二 } });
     await prisma.project.create({ data: { name: "市场二的项目", customerId: 客户二, ownerId: 市二, creatorId: 市二, phase: "线索", node: "线索验证" } });
     await prisma.followUp.create({ data: { type: "PHONE", content: 句, title: "", status: "已完成", customerId: 客户二, ownerId: 乙, occurredAt: new Date() } });

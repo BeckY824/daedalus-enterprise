@@ -10,6 +10,7 @@ const plugin: Plugin = { name: "ent-delete-page", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},replace(){},refresh(){window.__刷=(window.__刷||0)+1}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
+  stub(/reason-class-actions$/, "export const 改原因类别=async(入,类)=>{window.__调.push(['改类别',入.sourceId,类]);return {ok:true}};export const 确认重复线索=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -123,6 +124,19 @@ describe("删除申请处理页", () => {
     await 一行(page, "r1").getByRole("button", { name: /撤\s*回/ }).click();
     await page.getByText("这条申请刚被处理过了，刷新看看").waitFor();
     expect(await 调过(page)).toEqual([["撤回", "r1"]]);
+    await page.close();
+  });
+  it.each([1280, 390])("%i 宽 能改类别的行有下拉、选了就调改类别；别的行只有类别文字", async (宽) => {
+    const 现 = { 来源: "删除", sourceId: "r1", hash: "h", 状态: "已归", 类别: "建错了", 能改: true, 名单: ["建错了", "重复了"] };
+    const page = await 开("__页", { ...管页, 待处理: [{ ...甲, 类别: "建错了" }, { ...乙, 类别: "其他" }], 类别现状: { r1: 现 } }, 宽);
+    await 一行(page, "r1").waitFor();
+    expect((await 一行(page, "r1").innerText()).split("建错了")).toHaveLength(2);
+    expect(await 一行(page, "r2").innerText()).toContain("其他");
+    expect(await 一行(page, "r2").getByRole("combobox").count()).toBe(0);
+    await 一行(page, "r1").getByRole("combobox", { name: "改类别" }).click();
+    await page.locator(".ant-select-item-option", { hasText: "重复了" }).click();
+    await expect.poll(() => 调过(page)).toEqual([["改类别", "r1", "重复了"]]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.close();
   });
   it("390 宽不撑破", async () => {

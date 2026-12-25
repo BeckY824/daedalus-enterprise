@@ -20,6 +20,9 @@ import { 在潜客培育, 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
+import { 记项目进程Action } from "@/app/(app)/projects/process-actions";
+import { 默认进程类型 } from "@/lib/project/process-note-words";
+import { 记成进程提示, 缺联系人of, 进程正文, 卡上附带 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 无效要附件话, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { 读落笔底子, 画像落笔, 读现值, 同值 } from "@/lib/project/profile-suggest";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
@@ -120,11 +123,19 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
         // 旧卡（11-19 前）带着卡点描述：接在沟通内容后面，不丢
         // 售后回访（11-25）：交付结清的项目只记这一条，不带阶段、下一步（服务端也不写项目任何一格）
         p.售后回访
-          ? { type: p.type, content: 并进描述(p.content, p.卡点描述), occurredAt: new Date().toISOString(), 售后回访: true }
-          : { type: p.type, content: 并进描述(p.content, p.卡点描述), occurredAt: new Date().toISOString(), 下一步时间: p.下一步时间 || null, 阶段: 项.phase, 下一步: p.下一步 },
+          ? { type: p.type, content: 并进描述(p.content, p.卡点描述), occurredAt: new Date().toISOString(), 售后回访: true, ...(p.contactId ? { 额外: { contactId: p.contactId } } : {}) }
+          : { type: p.type, content: 并进描述(p.content, p.卡点描述), occurredAt: new Date().toISOString(), 下一步时间: p.下一步时间 || null, 阶段: 项.phase, 下一步: p.下一步, ...(p.contactId ? { 额外: { contactId: p.contactId } } : {}) },
         // 11-19：卡点带阻碍原因（必填，服务端 规整发布 兜），不再带描述
         p.要卡点 && !p.售后回访 ? { type: p.卡点类型, impact: p.影响等级 || undefined, reasons: p.阻碍原因 ?? [] } : undefined,
       );
+      // 沟通须有联系人（T-0727）：客户一位联系人都没有的，这句话记成项目进程；卡上写的下一步一并写进正文
+      const 缺 = 缺联系人of(结);
+      if (!结.ok && 缺 && !缺.联系人们.length && 缺.项目们.length) {
+        const 记 = await 记项目进程Action(p.targetId, { kind: 默认进程类型, content: 进程正文(并进描述(p.content, p.卡点描述), 卡上附带(p)) });
+        if (!记.ok) return { ok: false, error: 记.error };
+        const 话们 = p.要卡点 ? `${记成进程提示}；卡点没有发布，请到项目页发` : 记成进程提示;
+        return { ok: true, 项目: p.targetId, 成了话: `记了一条项目进程（${p.targetName}）`, 补话: `；${话们}`, 提示: 话们 };
+      }
       if (!结.ok) return { ok: false, error: 话(结) };
       const 卡 = "卡点" in 结 && 结.卡点 ? `；卡点 ${结.卡点} 已发布` : "";
       // 沟通已经记上，卡点没发出去：不回滚沟通，把原因说清（人去项目页再发）
@@ -183,7 +194,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
         : p.步 === "市场复核" ? await 市场复核Action(p.targetId, p.判 === "有效", p.说明 || null)
         : p.步 === "销售终验" ? await 销售终验Action(p.targetId, p.判 === "接受", p.说明 || null)
         : p.步 === "总管理终判" ? await 总管理终判Action(p.targetId, p.判 === "有效", p.说明 || null)
-        : await 销售认领Action(p.targetId, p.判 === "继续");
+        : await 销售认领Action(p.targetId, p.判 === "继续", p.退回原因);
       if (!结.ok) {
         // 「销售自述客户终止、无沟通佐证」要附件佐证（E-637）：AI 里不传凭证，叫人去页面传
         const 错 = 话(结);

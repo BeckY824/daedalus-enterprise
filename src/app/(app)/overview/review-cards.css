@@ -32,9 +32,8 @@
 :root:root:root:root .data-shell-body .btodo-list > .btodo-head { margin-bottom: 0; border-bottom: 0; }
 :root:root:root:root .data-shell-body .btodo-list > .btodo-board { margin-top: 0; }
 :root:root:root:root .data-shell-body .ant-card.rb-mod-card > .ant-card-head { border-bottom: 0; }
-/* 块里的一条条（待办、沟通、主题、卡点）：浅底分组，不再套带边的框；逾期左边那道红条留着 */
-:root:root:root:root .data-shell-body :is(.btodo-k:not(.btodo-k-late), .rtalk-k, .rblk-k, .bk-card) { border: 0; background: var(--wmod-in-bg); }
-:root:root:root:root .data-shell-body .btodo-k-late { border-width: 0 0 0 3px; background: var(--wmod-in-bg); }
+/* 块里的一条条（待办、沟通、主题、卡点）：浅底分组，不再套带边的框；逾期靠红字认 */
+:root:root:root:root .data-shell-body :is(.btodo-k, .rtalk-k, .rblk-k, .bk-card) { border: 0; background: var(--wmod-in-bg); }
 :root:root:root:root .data-shell-body :is(.btodo-k, .rtalk-k, .rblk-k, .bk-card):hover { background: var(--hover); }
 /* 回收提醒没开时单独那一条：自己就是一块 */
 :root:root:root:root .data-shell-body .btodo-wrap > .btodo-notice { margin-top: var(--rv-gap); padding: var(--s3) var(--card-pad); border: 0; border-radius: var(--r-pop); background: var(--shell-card-bg); }
@@ -49,9 +48,8 @@
 }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card:not(.is-on):is(:hover, :active) { background: var(--row-hover); }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) {
-  background: var(--brand-bg); box-shadow: none;
+  background: var(--shell-card-bg); box-shadow: var(--ring-select);
 }
-:root:root:root:root .data-shell-body .btodo-cards > .btodo-card.is-on::after { content: none; display: none; }
 
 /* 数据页签 6 格 / 4 格 */
 :root:root:root:root .data-shell-body .rkpi {

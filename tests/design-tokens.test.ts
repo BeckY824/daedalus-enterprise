@@ -170,10 +170,12 @@ describe("D1 · 设计语言 token 和基础控件", () => {
     const 段 = 全.slice(起, 止 > 起 ? 止 : undefined);
     const 选择器们 = [...段.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => m[1].trim().replace(/\s+/g, " "));
     expect(选择器们.length).toBeGreaterThan(30);
-    // 规范里的几样都在这段：当前行浅蓝 + 左 2px、计数 --count-fg、手机名字两行、底部抽屉圆角、中右各自滚、底部留 --ai-safe
-    for (const 片 of [".rec-head > :is(.rec-head-sp, .rcd-grow) { display: none; }", "background: var(--brand-bg)", "width: 2px", "color: var(--count-fg)", "-webkit-line-clamp: 2", "var(--r-pop) var(--r-pop) 0 0", "grid-row: 3", "var(--ai-safe)", "font-size: var(--fs-min); color: var(--text-muted)"]) {
+    // 规范里的几样都在这段：当前行浅蓝（左边不画竖条，用户 12-25）、计数 --count-fg、手机名字两行、底部抽屉圆角、中右各自滚、底部留 --ai-safe
+    for (const 片 of [".rec-head > :is(.rec-head-sp, .rcd-grow) { display: none; }", "background: var(--brand-bg)", "color: var(--count-fg)", "-webkit-line-clamp: 2", "var(--r-pop) var(--r-pop) 0 0", "grid-row: 3", "var(--ai-safe)", "font-size: var(--fs-min); color: var(--text-muted)"]) {
       expect(段, 片).toContain(片);
     }
+    // 用户 12-25 定：当前行只留浅底，名单行不再有贴左的 2px 条
+    expect(段, "名单行没有竖条").not.toMatch(/\.roster-row[^{}]*::?(before|after)[^{}]*\{|width: 2px/);
   });
 
   it("D3（客户资料、联系人、背调）那段规范里的几样都在", () => {

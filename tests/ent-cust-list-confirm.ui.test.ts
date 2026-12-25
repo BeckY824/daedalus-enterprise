@@ -15,9 +15,10 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser, 列表包: string, 交接包: string;
-const 桩: Plugin = { name: "cust-list-confirm", setup(b) {
+const 桩: Plugin = { name: "cust-list-confirm", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   const 空跑 = "async()=>({ok:true})";
@@ -197,9 +198,9 @@ it("切换视图（看别人视角）：行尾和批量的编辑、删除都收�
     expect(await page.getByRole("button", { name: /^更多操作 我的一/ }).count(), "平时有「⋯」").toBe(1);
     await page.evaluate(() => (window as unknown as { __render: (v: boolean) => void }).__render(true));
     await expect.poll(() => page.getByRole("button", { name: /^更多操作 / }).count(), { message: "菜单里只有编辑、删除的，整颗不摆" }).toBe(0);
-    await 勾(page, ["c1"]);
-    await page.locator(".list-sel").waitFor();
-    expect(await 批量钮(page, /删除/).count()).toBe(0);
+    // T-1059：看别人时一样批量操作都做不了，勾选列整列不给，也就没有批量条
+    await expect.poll(() => page.locator('tr[data-row-key="c1"] .ant-checkbox-input').count()).toBe(0);
+    expect(await page.locator(".list-sel").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

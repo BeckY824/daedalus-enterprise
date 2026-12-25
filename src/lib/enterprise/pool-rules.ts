@@ -146,6 +146,12 @@ export function 无效跳过话(names: string[], 动作: "分" | "领"): string 
 export function 并入无效说明(话: string, 无效说明?: string): string {
   return 无效说明 ? `${话}；${无效说明}` : 话;
 }
+/** 批量领取回执里放回过、领不回的那几位（客户列表页，T-1104）：同一句归并成「N 位是你放回公海的，90 天内领不回来」；公海页在「看原因」里逐位写 */
+export function 领不回几句(回避话?: Record<string, string>): string[] {
+  const 数 = new Map<string, number>();
+  for (const 话 of Object.values(回避话 ?? {})) 数.set(话, (数.get(话) ?? 0) + 1);
+  return [...数].map(([话, n]) => `${n} 位${话.replace(/^这家客户/, "")}`);
+}
 /** 给标了无效的公海客户记沟通：记沟通会顺手领取，无效客户领不了（M-权限-03），原来照存一条、人没领到；改成整条不存，说清先恢复（同 P-公海-01 不能领的不记） */
 export const 无效客户不能记沟通话 = "这位客户标了无效，领不了也不能记沟通，要系统管理员先恢复";
 /** 公海里的客户不能直接建项目，先领取（11-05，V3.5.1 P-公海-建项目先领取）：客户页按钮和服务端同一句 */

@@ -84,7 +84,7 @@ const 写 = (ids: string[], 预计?: number, 另: string[] = [], env: Record<str
 };
 const 撤 = (哪份: string, 另: string[] = [], env: Record<string, string> = {}) => 跑(["--undo", 哪份, "--log", `${哪份}.undo`, "--backup-dir", 备份, ...另], { CONFIRM: "yes", ...env });
 const 改库 = (sql: string) => { const d = new DatabaseSync(库); d.exec(sql); d.close(); };
-const 审计 = (): ({ summary: string } & Record<string, unknown>)[] => { const d = 只读(库); const r = d.prepare("SELECT summary, detail FROM AuditLog ORDER BY rowid").all() as { summary: string; detail: string }[]; d.close(); return r.map((x) => ({ summary: x.summary, ...(JSON.parse(x.detail) as Record<string, string>) })); };
+const 审计 = (): ({ summary: string } & Record<string, unknown>)[] => { const d = 只读(库); const r = d.prepare("SELECT userId, userName, summary, detail FROM AuditLog ORDER BY rowid").all() as { userId: string; userName: string; summary: string; detail: string }[]; d.close(); return r.map((x) => ({ userId: x.userId, userName: x.userName, summary: x.summary, ...(JSON.parse(x.detail) as Record<string, string>) })); };
 
 describe("命令行守门", () => {
   it("缺模式 / 缺名单 / 写不带 CONFIRM / 不认识的参数 / 同时给两个模式：退出码 2，库不变", () => {
@@ -140,6 +140,8 @@ describe("空跑和写", () => {
     expect(行们.filter((x) => x.操作 === "mark").map((x) => x.id)).toEqual(["s1", "s2"]);
     expect(行们.filter((x) => x.操作 === "skip").map((x) => [x.id, x.原因])).toEqual(expect.arrayContaining([["p3", "已标过"], ["p4", "已固定"]]));
     expect(行们.find((x) => x.操作 === "summary")).toMatchObject({ 标了: 2, 已标总数: 3 });
+    expect(审计()[0]).toMatchObject({ userId: "system", userName: "Becky（服务方）" });
+    expect(审计()[0].summary).toMatch(/^\[批次 \S+ · 执行：Becky（服务商）· 依据 E-566 第 1 条、E-568 第 1 条\] 提成/);
   });
 
   it("名单里有库里没有的 id：整批不写、退出码 1", () => {
@@ -438,6 +440,16 @@ describe("日志在提交前落盘", () => {
     expect(操作们().slice(-3)).toEqual(["mark", "mark", "prepare"]);
     expect(标的()).toEqual(["p3", "s1", "s2"]);
     expect(审计()).toHaveLength(1);
+    const u = 撤(日志);
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    expect(全()).toEqual(前);
+  });
+
+  it("旧正文写的批次（没有统一前缀）照样撤得回：认的是操作日志的批次号（entityId），不看正文", () => {
+    const 前 = 全();
+    const r = 写(["s1", "s2"], undefined, [], { NODE_OPTIONS: `--require ${钩}`, 提交时: "提交后被杀" });
+    expect(r.signal).toBe("SIGKILL");
+    改库("UPDATE AuditLog SET userName = 'Becky（服务商）', summary = '提成「已线下结清」标记写入 2 个项目（批次 旧，Becky（服务商） 执行）'");
     const u = 撤(日志);
     expect(u.status, u.stdout + u.stderr).toBe(0);
     expect(全()).toEqual(前);

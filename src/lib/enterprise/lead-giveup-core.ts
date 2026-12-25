@@ -2,6 +2,7 @@
  * 企业版主动放弃（豁免）（2026-11-20，32H）的纯规则：原因选项、原因怎么认、「新分配给我」怎么认。不碰库，界面也引。
  * 整套说明见 lead-giveup.ts 文件头。
  */
+import { 核手填原因, type 原因门槛 } from "./reason-text";
 import type { 客户去向 } from "./reply-overdue";
 import { hasVisibleText } from "@/lib/form-validation";
 
@@ -29,7 +30,7 @@ export const 豁免月键 = (月: string, 第几次: number): string => (第几�
 export const 这个月的豁免 = (月: string) => ({ OR: [{ month: 月 }, { month: { startsWith: `${月}#` } }] });
 
 /** 本月次数：上限 = 设置的次数，已用 = 这个月占过几行；退待分配 = 没开自动分配，豁免后退回待分配（不转下一位、不记待补） */
-export type 豁免次 = { 上限: number; 已用: number; 退待分配?: true };
+export type 豁免次 = { 上限: number; 已用: number; 退待分配?: true; /** 原因填写开着（T-1041）：框改成直接写，带门槛；没这项 = 照旧点选 */ 原因门槛?: 原因门槛 };
 /** 「每人每月 N 次，本月还剩 M 次」；没带次数（老页面）只说通用话 */
 export const 次数话 = (次?: 豁免次 | null): string =>
   次 ? `每人每月 ${次.上限} 次，本月还剩 ${Math.max(0, 次.上限 - 次.已用)} 次` : "每人每月次数有限";
@@ -74,6 +75,14 @@ export function 认放弃原因(原因: unknown, 补充: unknown): { ok: true; �
   if (原因 === 其他原因 && !hasVisibleText(话)) return { ok: false, error: "选「其他」要写一句为什么" };
   const 选 = 原因 as 放弃原因;
   return { ok: true, 原因: 选, 补充: 话 || null, 文字: 话 ? `${选}：${话}` : 选 };
+}
+
+/** 原因填写开着（T-1041）：收手填的整句，像判无效的照样引去判无效；整句存进原因列 */
+export function 认手填放弃(写: unknown, 门槛: 原因门槛): { ok: true; 原因: string; 补充: null; 文字: string } | { ok: false; error: string } {
+  // 插空格、标点绕不过去
+  if (typeof 写 === "string" && 像判无效(写.replace(/[\s\p{P}\p{S}]/gu, ""))) return { ok: false, error: 走判无效话 };
+  const 判 = 核手填原因(写, 门槛, "豁免");
+  return 判.ok ? { ok: true, 原因: 判.值, 补充: null, 文字: 判.值 } : 判;
 }
 
 /** 新分配多久以内能放弃（同超时转没填回复时间往回看的 7 天；超时转开着时 1.5 小时就转走了，这条只在开关关着时兜底） */

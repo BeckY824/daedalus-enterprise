@@ -51,6 +51,7 @@ import { 为空或不是我, 创建人客户条件 } from "./enterprise/pool-pre
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import { 按人提成比例键 } from "@/lib/project/commission";
 import type { 公海回避 } from "./enterprise/pool-avoid";
+import { 原因登记写这段 } from "./reason-write-scope";
 
 const 不限 = 全进程上下文<true>("看全部");
 
@@ -220,6 +221,7 @@ async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Prom
   if (model === "EntProjectContract" && 合同写这段.getStore()) return;
   if ((model === "EntProjectPayment" || model === "EntFxRate" || model === "EntProjectFx") && 回款汇率写这段.getStore()) return; // EntFxRate：取到的汇率进缓存，财务（只读的管理员）点「重取」也要能写
   if (model && 凭证表.has(model) && 凭证写这段.getStore()) return;
+  if (model === "EntReasonClass" && 原因登记写这段.getStore()) return;
   if (model && 主题表.has(model) && 主题写这段.getStore()) return;
   if (model && 加精表.has(model) && 加精写这段.getStore()) return;
   const 只读 = await 只读的话(db);

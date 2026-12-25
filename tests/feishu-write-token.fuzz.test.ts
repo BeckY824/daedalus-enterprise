@@ -74,7 +74,7 @@ const 统计 = { 步: 0, 页: 0, 直: 0, 写成: 0, 慢: 0, 直占: 0 };
 async function 演一步(标: string, p: 一步, 记: string[]) {
   身.偏 = 0;
   统计.步++;
-  const 客 = (await defaultClient.customer.create({ data: { name: `${标}星河公司`, phone: "", salesOwnerId: 我 } })).id;
+  const 客 = (await defaultClient.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: `${标}星河公司`, phone: "", salesOwnerId: 我 } })).id;
   const 甲 = await defaultClient.project.create({ data: { name: `${标}项目甲`, customerId: 客, ownerId: 我, creatorId: 我 } });
   const 乙 = p.两项目 && !p.直写 ? await defaultClient.project.create({ data: { name: `${标}项目乙`, customerId: 客, ownerId: 我, creatorId: 我 } }) : null;
   const 文 = `${标}第${++序}条 客户问了报价和交期`;

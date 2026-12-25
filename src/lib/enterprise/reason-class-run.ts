@@ -11,6 +11,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { AI连不上, chatMessagesJSON } from "@/lib/llm";
 import { 看全部 } from "@/lib/team-scope";
+import { 原因登记写 } from "@/lib/reason-write-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 指纹 } from "./ai-judge";
@@ -21,7 +22,10 @@ import { 读组织 } from "./org";
 import { 遮原文们 } from "./reason-mask";
 import { 原因填写开着 } from "./reason-text-db";
 import { 归类上级, 是重复线索 } from "./reason-class-edit";
-import { 接上的来源, 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
+import { 系统管理员们 } from "./tri-state-people";
+import { 回避的公海客户 } from "./pool-assign-avoid";
+import { 别线公海客户们 } from "./pool-line-view";
+import { 公海标号, 接上的来源, 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
 import type { 原因来源 } from "./reason-text";
 
 export const 归类超时毫秒 = 8000;
@@ -59,7 +63,8 @@ const 没问到 = (e: unknown): boolean => {
  * 业务事务里调：写下（或改写）原因时把类别行置成待归纳，原来的类别作废。原文 = 存进库的那句。
  * 人定过类别、交上来还是同一句：保留人定的。改了字才重归，原先谁定的记进操作日志
  */
-export async function 记原因待归(tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; 原文: string; authorId: string | null }): Promise<string> {
+export const 记原因待归 = (tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; 原文: string; authorId: string | null }): Promise<string> => 原因登记写(() => 登待归(tx, 行)); // 只读的财务办得了的事，原因也登得上
+async function 登待归(tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; 原文: string; authorId: string | null }): Promise<string> {
   const 键 = { source_sourceId: { source: 行.来源, sourceId: 行.sourceId } };
   const 旧 = await tx.entReasonClass.findUnique({ where: 键, select: { id: true, hash: true, by: true, category: true, editedById: true } });
   if (旧?.by === "人") {
@@ -73,10 +78,19 @@ export async function 记原因待归(tx: Prisma.TransactionClient, 行: { 来�
   return (await tx.entReasonClass.upsert({ where: 键, create: { source: 行.来源, sourceId: 行.sourceId, ...值 }, update: 值, select: { id: true } })).id;
 }
 
+/** 原文记在操作日志里的：交给 recordAudit 的 同笔（和日志一个事务登待归纳），记完调 交 去归类。一张单据一行，sourceId = 单据编号:日志编号 */
+export function 随日志登原因(来源: 原因来源, 单据们: readonly string[], 原文: string, authorId: string) {
+  const 待: string[] = [];
+  return {
+    同笔: async (tx: Prisma.TransactionClient, logId: string) => { for (const id of 单据们) 待.push(await 记原因待归(tx, { 来源, sourceId: `${id}:${logId}`, 原文, authorId })); },
+    交: () => 请归原因(待),
+  };
+}
+
 async function 记重归(tx: Prisma.TransactionClient, 行: { 来源: 原因来源; sourceId: string; authorId: string | null }, 旧: { category: string | null; editedById: string | null }): Promise<void> {
   const 名of = async (id: string | null) => (id ? (await tx.user.findUnique({ where: { id }, select: { name: true } }))?.name : null) ?? "";
   await tx.auditLog.create({ data: {
-    userId: 行.authorId ?? "system", userName: 行.authorId ? await 名of(行.authorId) : "系统", action: "reason-class-redo", entity: 来源登记[行.来源]?.实体 ?? 行.来源, entityId: 行.sourceId,
+    userId: 行.authorId ?? "system", userName: 行.authorId ? await 名of(行.authorId) : "系统", action: "reason-class-redo", entity: 来源登记[行.来源]?.对象(行.sourceId).实体 ?? 行.来源, entityId: 来源登记[行.来源]?.对象(行.sourceId).id ?? 行.sourceId,
     summary: `原因改了字，重新归类；原先${await 名of(旧.editedById)}定的是「${旧.category ?? ""}」`,
     detail: JSON.stringify({ 来源: 行.来源, 原类别: 旧.category, 原定的人: 旧.editedById }),
   } });
@@ -126,10 +140,23 @@ async function 写(段: 一段, ids: string[], 现在: Date, 另: Prisma.EntReas
   return 成;
 }
 
+/** 公海标无效那条：上级自己放回过还在回避期、或是别线总管理只看得到只读页的，点开没有按钮。这种改发系统管理员 */
+async function 点得开(人: string, sourceId: string): Promise<boolean> {
+  if (!sourceId.startsWith(公海标号(""))) return true;
+  const id = sourceId.slice(公海标号("").length);
+  const u = await prisma.user.findUnique({ where: { id: 人 }, select: { id: true, name: true, email: true, role: true, title: true, avatar: true } });
+  return !!u && !(await 回避的公海客户(u, [id])).has(id) && !(await 别线公海客户们(u, [id])).has(id);
+}
+
 async function 通知待确认(来源: 原因来源, 行: 一段["行"], 现在: Date): Promise<void> {
   const org = await 读组织();
   const 按人 = new Map<string, 一段["行"]>();
-  for (const r of 行) for (const 人 of 归类上级(org, r.authorId)) 按人.set(人, [...(按人.get(人) ?? []), r]);
+  for (const r of 行) {
+    const 原定 = 归类上级(org, r.authorId), 管们 = 系统管理员们(org);
+    const 能开: string[] = [];
+    for (const 人 of 原定) if (管们.includes(人) || (await 点得开(人, r.sourceId))) 能开.push(人);
+    for (const 人 of 能开.length ? 能开 : 管们) 按人.set(人, [...(按人.get(人) ?? []), r]);
+  }
   for (const [人, 们] of 按人) {
     await notify([人], {
       kind: "重复线索确认",

@@ -26,7 +26,7 @@ let 序 = 0;
 const 现在 = () => new Date().toISOString();
 async function 线索() {
   序++;
-  const c = await prisma.customer.create({ data: { name: `虚构客户${序}`, phone: `1380000${String(序).padStart(4, "0")}`, salesOwnerId: 甲.id } });
+  const c = await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: `虚构客户${序}`, phone: `1380000${String(序).padStart(4, "0")}`, salesOwnerId: 甲.id } });
   const p = await prisma.project.create({ data: { name: `线索${序}`, customerId: c.id, ownerId: 甲.id, creatorId: 甲.id, phase: "线索", node: "潜客培育", bizLine: "内贸" } });
   return { id: p.id, customerId: c.id };
 }

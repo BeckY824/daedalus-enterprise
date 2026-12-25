@@ -117,6 +117,8 @@ function 备份(): string {
   记行({ 操作: "backup", 文件 });
   return 文件;
 }
+/** 操作日志的操作人名（userName）；正文前缀里的「执行：」仍用共用件的写法，两处口径不同 */
+const 操作人名 = "Becky（服务方）";
 /** 一条操作日志最多记这么多个项目（约 30 KB），多了分条；整批和数据同一个事务 */
 const 每条上限 = 500;
 type 逐个 = [id: string, 日: string, 值: number];
@@ -124,7 +126,7 @@ function 记审计(动作: "回填" | "撤销回填", 键: "写入" | "清空", 
   const 条数 = Math.ceil(行们.length / 每条上限);
   for (let i = 0; i < 条数; i++) {
     const n = 改("INSERT INTO AuditLog (id, at, userId, userName, action, entity, entityId, summary, detail) VALUES (?,?,?,?,?,?,?,?,?)",
-      randomBytes(12).toString("hex"), Date.now(), "system", 前缀件.执行, "update", "Project", 批次,
+      randomBytes(12).toString("hex"), Date.now(), "system", 操作人名, "update", "Project", 批次,
       前缀件.加前缀(批次, 依据, `老订单签约日期${动作} ${行们.length} 个项目（${批准人} 批准${条数 > 1 ? `，第 ${i + 1} / ${条数} 条` : ""}）`),
       JSON.stringify(前缀件.加键({ 批准人, 改前, 改后, 逐行日志: basename(日志文件!), 备份: basename(备份文件), [键]: 行们.slice(i * 每条上限, (i + 1) * 每条上限) }, 批次, 依据)));
     if (n !== 1) throw new Error("操作日志没写进去");

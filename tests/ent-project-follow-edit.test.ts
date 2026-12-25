@@ -47,7 +47,7 @@ beforeEach(async () => {
   // M-权限-09 原口径（11-09）：管理以下（销售负责人本人也算）改不了、删不了沟通，所以这里的负责人是销售管理（销售被拒见 ent-followup-p3.test.ts）
   销售 = await 人("s1", "小王", "SALES", "sales_mgr");
   同事 = await 人("s2", "小李", "SALES", "sales");
-  客户 = (await prisma.customer.create({ data: { name: "示例客户", phone: "13800000001", salesOwnerId: 销售 } })).id;
+  客户 = (await prisma.customer.create({ data: { name: "示例客户", phone: "13800000001", salesOwnerId: 销售, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
   项目 = (await prisma.project.create({ data: { customerId: 客户, ownerId: 销售, creatorId: 销售, name: "示例项目", phase: "线索", node: "潜客培育" } })).id;
   别的项目 = (await prisma.project.create({ data: { customerId: 客户, ownerId: 销售, creatorId: 销售, name: "另一个项目", phase: "线索", node: "潜客培育" } })).id;
   当(销售);

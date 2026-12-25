@@ -25,6 +25,7 @@ import { multiTenant, currentTenant } from "./tenant/context";
 import { 库指纹 } from "./home-cache";
 import { 读通道开着 } from "./read-pool";
 import { 从设置换上待认领起点 } from "./project/pending-claim-start";
+import { 从设置换上交接痕起点 } from "./enterprise/offboard-creator";
 
 /**
  * 一格缓存：载入时的库指纹（lib/home-cache 库指纹，-shm 里的 WAL 索引头，任何进程、任何脚本提交都会变）。
@@ -98,6 +99,7 @@ function 重读(格: string): Promise<Map<string, string>> {
       if (g.__settingsCache === 全部) 全部.set(格, { 值: m, 指纹, 到: Date.now() + 兜底毫秒 });
       // 待认领两个沟通起点与导入回填两个起点（12-05 起存 Setting、不写死在代码里）：同步取用的 where 要用，读到就换上进程里那份（托管版多工作区不换）
       if (!multiTenant()) 从设置换上待认领起点((k) => m.get(k));
+      if (!multiTenant()) 从设置换上交接痕起点((k) => m.get(k));
       return m;
     })
     .finally(() => {

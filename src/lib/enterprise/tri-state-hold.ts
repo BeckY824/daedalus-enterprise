@@ -138,6 +138,7 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
     let 沟通Id: string | null = null;
     let 沟通挂: Awaited<ReturnType<typeof 系统写沟通挂哪个项目>> | null = null;
     if (上级) {
+      // 沟通须有联系人（T-0727）在这里维持豁免：上级代选「我还在跟」是回收预警自己的机制、不是沟通，所以不过总闸、不带联系人
       // T-0668：沟通都挂项目——没有人在场选，走系统写入模式：只在「客户负责人自己负责」的在推项目里挑（1 个挂它、几个挂最近在跟的），
       // 挑不到就按例外记在客户上，不挂同事负责的项目（挂上去会清掉同事那条「待回复客户」提醒）
       沟通挂 = await 系统写沟通挂哪个项目(customerId, 现在, tx, c.salesOwnerId ?? null);

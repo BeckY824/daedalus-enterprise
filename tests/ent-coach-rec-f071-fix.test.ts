@@ -224,7 +224,7 @@ const 清扫 = readFileSync("src/components/CoachRecStashSweep.tsx", "utf8");
 
 it("外壳挂开机清理：企业版、非切换视图、空闲时、一次打开最多一次；不再只挂在草稿条上", () => {
   // 电脑外壳和小屏外壳两个分支都挂
-  expect(外壳.match(/企业版 && !正在视图 && <CoachRecStashSweep 账号=\{user\.id\} \/>/g)?.length).toBe(2);
+  expect(外壳.match(/企业版 && !正在视图 && <CoachRecStashSweep 账号=\{user\.id\} 留旧=\{留旧录音\} \/>/g)?.length).toBe(2);
   const 小屏起 = 外壳.indexOf("if (小屏) {");
   const 小屏止 = 外壳.indexOf("</切换视图Provider>", 小屏起);
   expect(小屏起).toBeGreaterThan(0);

@@ -75,7 +75,7 @@ beforeEach(async () => {
       { userId: 独行, bizRole: "sales" },
     ],
   });
-  客户 = (await prisma.customer.create({ data: { name: "客户一", phone: "13800000001", salesOwnerId: 甲 } })).id;
+  客户 = (await prisma.customer.create({ data: { name: "客户一", phone: "13800000001", salesOwnerId: 甲, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
   项目 = (await prisma.project.create({ data: { name: "一期", customerId: 客户, ownerId: 甲, creatorId: 甲 } })).id;
   await 补内贸线();
 });
@@ -140,7 +140,7 @@ describe("发布卡点", () => {
   });
 
   it("负责人没有上级：不报错，也没人收", async () => {
-    const c = (await prisma.customer.create({ data: { name: "客户二", phone: "13800000002", salesOwnerId: 独行 } })).id;
+    const c = (await prisma.customer.create({ data: { name: "客户二", phone: "13800000002", salesOwnerId: 独行, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
     const p = (await prisma.project.create({ data: { name: "二期", customerId: c, ownerId: 独行, creatorId: 独行 } })).id;
     当(独行);
     expect(await 发布卡点Action(await 记一条(独行, p), 卡)).toMatchObject({ ok: true, code: expect.any(String) });
@@ -188,7 +188,7 @@ describe("发布卡点", () => {
 
 describe("公海分配", () => {
   const 进公海客户 = async (name: string) => {
-    const id = (await prisma.customer.create({ data: { name, phone: "", salesOwnerId: 组长 } })).id;
+    const id = (await prisma.customer.create({ data: { name, phone: "", salesOwnerId: 组长, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
     await prisma.customerPool.create({ data: { customerId: id, reason: "测试" } });
     return id;
   };
@@ -294,7 +294,7 @@ describe("回收、将回收", () => {
   const 时 = (s: string) => new Date(`${s.replace(" ", "T")}:00`);
   const 开着 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } };
   const 建项目 = async (ownerId: string, createdAt: string) => {
-    const c = (await prisma.customer.create({ data: { name: `客户${createdAt}`, phone: "", salesOwnerId: ownerId } })).id;
+    const c = (await prisma.customer.create({ data: { name: `客户${createdAt}`, phone: "", salesOwnerId: ownerId, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
     return (await prisma.project.create({ data: { name: "回收项目", customerId: c, ownerId, creatorId: ownerId, createdAt: 时(createdAt) } })).id;
   };
   const 在公海 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).pooledAt !== null;

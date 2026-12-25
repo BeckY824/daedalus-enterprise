@@ -36,6 +36,7 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import Pool from '@/app/(app)/pool/PoolView';
+    import {原因手写Provider} from '@/components/ReasonWriteGate';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {快捷们} from '@/lib/enterprise/unified-pool';
     const 快捷数=Object.fromEntries(快捷们.map(k=>[k,9]));
@@ -48,10 +49,10 @@ beforeAll(async () => {
     window.__调={};
     let root;
     const 多=(n)=>Array.from({length:n},(_,i)=>({id:'m'+i,name:'同事'+String(i).padStart(2,'0'),email:'m'+i}));
-    window.__render=(o={})=>{ root=root||createRoot(document.getElementById('root')); root.render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
+    window.__render=(o={})=>{ root=root||createRoot(document.getElementById('root')); root.render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><原因手写Provider 门槛={window.__手写||null}>
       <div style={{display:'flex'}}><nav style={{width:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
         <Pool 行={o.项目行?[...行,项行]:行} 总数={o.项目行?4:3} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:3,线索池:0,商机池:0,订单池:0,客户池:3}} 截断={false} 库里有 filters={{keyword:'',attr:'',quick:'',sort:''}} 渠道筛选项={[]} 能标无效 能恢复={o.能恢复??true} 能分配 users={o.多人?[...users,...多(o.多人)]:users} 候选信息={o.候选信息} 无效原因选项={o.无效原因选项} 持有={o.持有??null} 三态开 转走预览={o.转走?async(ids)=>{(window.__调.转走预览??=[]).push([ids]);await new Promise(r=>setTimeout(r,80));if(window.__预览==='坏')throw new Error('x');return window.__预览??{项目数:0,项目:[]}}:undefined}/>
-      </main></div></BusinessProvider></App>); };
+      </main></div></原因手写Provider></BusinessProvider></App>); };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -583,6 +584,27 @@ it("批量分配混着标了无效的：回执里带「是无效客户，没分�
     const 话 = await page.locator(".pool-note").innerText();
     expect(话).toContain("是无效客户，没分");
     expect(话).toContain("Sahara Games");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([[true, 1366], [true, 390], [false, 1366]])("T-1086 公海标无效：开关 %s（%i 宽）", async (开, 宽) => {
+  const { page, errors } = await open(宽);
+  try {
+    await page.evaluate((v) => { const w = window as unknown as W & { __手写: unknown }; w.__手写 = v ? { 字: 10, 词: 5 } : null; w.__render(); }, 开);
+    await page.locator("[data-row-key='c1']:visible").first().getByRole("button", { name: /更多操作/ }).click();
+    await page.getByRole("menuitem", { name: "标成无效客户" }).click();
+    const 框 = page.getByRole("dialog");
+    await 框.waitFor();
+    if (!开) expect(await 框.getByRole("textbox").count()).toBe(0);
+    else {
+      const 键 = 框.getByRole("button", { name: "标成无效" });
+      expect(await 键.isDisabled()).toBe(true);
+      await 框.getByRole("textbox", { name: "无效原因" }).fill("对方今年没有预算了，明年再说"); // 编造
+      await 键.click();
+      await expect.poll(() => page.evaluate(() => JSON.stringify((window as unknown as W).__调["标无效"] ?? []))).toContain("对方今年没有预算了");
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

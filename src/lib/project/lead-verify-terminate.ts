@@ -10,6 +10,7 @@ import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 在潜客培育, 在验证, 读当前, 可判无效, 能拍板, 创建人是销售, 销售初判, 无效交给, type 谁, type 结果 } from "./lead-verify";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 收手写 } from "@/lib/enterprise/reason-write";
 
 export type 终止附 = { 无效原因?: string | null; 备注?: string | null; 凭证?: string | null };
 export type 送复核结果 = 结果 & { 送复核?: "市场复核" | "总管理终判"; 已结束?: true };
@@ -27,7 +28,7 @@ export async function 改送市场复核(me: 谁, projectId: unknown, 附: 终�
   if (!能拍板(me, "销售初判", p, org)) return null;
   // 没点选无效原因、只给了一句话的（首页 AI 卡）：当「其他：这句话」，字典里「其他」停用了会被 核无效原因 拦下说明
   const 备注 = typeof 附?.备注 === "string" ? 附.备注.trim() : "";
-  const 原因 = (typeof 附?.无效原因 === "string" && 附.无效原因.trim()) || (备注 ? `其他：${备注}` : "");
+  const 原因 = (typeof 附?.无效原因 === "string" && 附.无效原因.trim()) || (备注 ? (收手写() ? 备注 : `其他：${备注}`) : ""); // 手写开着不垫「其他：」，那两个字会被算进字数
   const r = await 销售初判(me, p.id, "无效", { invalidReason: 原因, 凭证: 附?.凭证, verifyNote: 附?.无效原因 ? 附.备注 : undefined });
   // 销售建的初判即终判：当场结束，不送审（不带 送复核）
   const 终 = 创建人是销售(org, p.creatorId, await 读市场成员们(org));

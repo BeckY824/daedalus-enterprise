@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { useListKeep } from "@/lib/list-keep";
 import { useBusinessTimeZone } from "@/lib/business-client";
@@ -25,12 +26,10 @@ import { type 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 滚法 } from "@/lib/reduced-motion";
 import { showUndo } from "@/components/UndoBar";
 import PlansProjectGroup from "./PlansProjectGroup";
-import CustomerLink from "./CustomerLink";
+import CustomerLink, { 客户名样式 } from "./CustomerLink";
 import { 合项目, type 项目轻 } from "@/lib/plans-project-light";
 
 
-/** 无空格的长客户名（AlRashidTrading…FreeZoneAuthority）曾把后面两个标签挤出这一行、压住「逾期 N 天」，1024 宽整页横滚（10-19 排版闸门）：名字可断行 */
-const 客户名样式 = { minWidth: 0, overflowWrap: "anywhere" } as const;
 /** 进不了的客户 / 改不了的客户 的默认值：放外面，引用不变，useMemo 才不白跑 */
 const 没有: string[] = [];
 
@@ -150,7 +149,7 @@ const 待办成事项 = (t: Task): 事项 => ({
  * 点完成之后那一行**留在原地 600 毫秒**再消失（划掉、压暗）。
  * 立刻抽走的话，下面的行会跳上来顶替它的位置，眼睛得重新找一遍自己看到哪儿了。
  */
-export default function PlansView({
+export default 看别人时收(function PlansView({
   plans,
   tasks,
   项目下一步: 项目头 = [], 项目轻, 项目下一步总数,
@@ -566,7 +565,7 @@ export default function PlansView({
       />
     </div>
   );
-}
+}, { 只能看: true, 存下一步: undefined, 直接新建: false });
 
 /** 分批时要摆、详情还在路上的那一行 */
 type 待取 = { key: string; 待取: true };

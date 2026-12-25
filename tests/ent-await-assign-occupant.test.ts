@@ -37,7 +37,7 @@ async function 建(email: string, role = "SALES"): Promise<人> {
 }
 const 当 = (p: 人) => { mocks.user = { ...mocks.user, id: p.id, role: p.role, name: p.id }; };
 const 客户 = async (salesOwnerId: string) =>
-  (await prisma.customer.create({ data: { name: `客户${号}`, phone: 电话们[号++], salesOwnerId } })).id;
+  (await prisma.customer.create({ data: { name: `客户${号}`, phone: 电话们[号++], salesOwnerId, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
 /** 销售自己建的新线索、还在等分配：建的人占着负责人一格 */
 const 待分配线索 = async (补: Record<string, unknown> = {}) =>
   (await prisma.project.create({

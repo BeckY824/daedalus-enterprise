@@ -50,7 +50,7 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
   // 「更多操作 ▾」（教练点评改版 PR1，原「项目操作 ▾」）：和客户页同名同位置，只有项目那一组（没有新建项目、没有客户组）。
   // 不摆「发起点评」：这页只列我负责的项目（restricted.ts），负责人本人不能发点评（lib/enterprise/coach-topic.ts）
   // 点了哪项在 Dropdown 的 menu.onClick 里按 key 交给 动作口（这一页菜单里只有项目那几项；灰着的项 antd 不触发 onClick）
-  const 更多操作项 = 项目区.当前
+  const 更多操作项 = 项目区.当前 && !视图中
     ? 更多操作菜单({ 项目: { 当前名: 项目区.当前.p.name, 当前节点: 项目区.页签们.find((t) => t.id === 项目区.当前?.p.id)?.节点, 能建: false, 项们: 项目菜单项们(项目区.当前).filter((x) => x.key !== "move" && x.key !== "merge"), 忙: 项目忙 }, 客户: [] })
     : [];
   const 全部沟通 = (
@@ -145,6 +145,9 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
           槽={{
             全部沟通,
             全部沟通数: `${沟通.length}`,
+            // 这里的沟通列表直接用服务端给的，没有翻页缓存的旧行要跟着改
+            删了沟通: () => {},
+            改了沟通: () => {},
             待办: 待办卡,
             开建项目: null,
             全只读: false,

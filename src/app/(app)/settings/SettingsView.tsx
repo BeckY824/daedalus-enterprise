@@ -1,5 +1,6 @@
 "use client";
 
+import { ViewOnlyArea } from "@/components/ViewAsContext";
 import { 记一次使用 } from "@/lib/use-count-client";
 import { useBusinessTimeZone } from "@/lib/business-client";
 import { 同名带邮箱 } from "@/lib/utils"; import { 右边还有 } from "@/lib/edge-more";
@@ -670,7 +671,7 @@ export default function SettingsView({
             <section key={x.key} id={x.key} hidden={藏} data-set-sec={x.key} data-set-id={`seg.${x.key}`} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
               <div className="set-sec-top"><h2 id={`set-h-${x.key}`} className="set-sec-h">{x.label}</h2><段头位 段={x.key} /></div>
               {x.说明 && <p className="set-sec-sub">{x.说明}</p>}
-              <LazySeg 强={强挂.has(x.key)}><SegBoundary 栏={x.key}>{x.children}</SegBoundary></LazySeg>
+              <ViewOnlyArea 段={x.key}><LazySeg 强={强挂.has(x.key)}><SegBoundary 栏={x.key}>{x.children}</SegBoundary></LazySeg></ViewOnlyArea>
             </section>
           ))}
           </SwitchLastProvider>

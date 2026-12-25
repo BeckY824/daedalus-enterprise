@@ -15,7 +15,7 @@ import { 权限组织 } from "./org";
 import { 能放回公海, 能放回客户公海, type 谁 } from "./permissions";
 import { 规则开着 } from "./rules";
 import { 算放回额度, type 放回额度 } from "./release-cap";
-import { 认退回判断, 要退回判断话, 隐藏培育不能选话, 审批后要判断话, 单条要判断话, 单条审批后要判断话, 单条判断选项, 客户判断存, 老申请没记线索话, 无效走判无效话, 无效项, 退回判断可选, 退回判断存, 退回判断步, 申请带的判断, type 退回判断, type 退回判断来源 } from "./return-judge-core";
+import { 认退回判断, 要退回判断话, 隐藏培育不能选话, 审批后要判断话, 单条要判断话, 单条审批后要判断话, 单条判断选项, 客户判断存, 老申请没记线索话, 无效走判无效话, 无效项, 退回判断可选, 退回判断存, 退回判断步, 申请带的判断, type 退回判断, type 退回判断来源 } from "./return-judge-core"; import { 将收起的录音数 } from "./coach-rec-count";
 
 export { 申请带的判断, type 退回判断, type 退回判断来源 };
 type 客户 = { id: string; salesOwnerId: string };
@@ -72,8 +72,11 @@ async function 单条退回判断预告(me: 谁, projectId: unknown): Promise<{ 
 }
 
 /** 单条「项目退回公海」的框要的预告：今天会不会挂待上级审批（E-612）+ 要不要先选线索判断 */
-export async function 单条退回预告(me: 谁, projectId: unknown): Promise<放回额度 & { 线索判断?: string[] }> {
-  return { ...(await 算放回额度(me, 1, "project", typeof projectId === "string" ? [projectId] : [])), ...(await 单条退回判断预告(me, projectId)) };
+export async function 单条退回预告(me: 谁, projectId: unknown): Promise<放回额度 & { 线索判断?: string[]; 录音?: number }> {
+  // 没发出的录音条数（T-0889）：退回框、删项目框共用；看不到这个项目的不数
+  const 见 = typeof projectId === "string" ? await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } }) : null;
+  const 录音 = 见 ? await 将收起的录音数([见.id]) : 0;
+  return { ...(录音 ? { 录音 } : {}), ...(await 算放回额度(me, 1, "project", typeof projectId === "string" ? [projectId] : [])), ...(await 单条退回判断预告(me, projectId)) };
 }
 
 /**

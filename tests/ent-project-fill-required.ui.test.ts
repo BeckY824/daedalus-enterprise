@@ -448,6 +448,8 @@ describe("完成节点框：一窗填完", () => {
     await expect.poll(() => page.getByText(/这里填不了，处理完才能完成节点/).count()).toBe(1);
     await expect.poll(() => page.getByRole("button", { name: "先保存已填的" }).count()).toBe(1);
     await expect.poll(() => page.getByRole("link", { name: "去客户页" }).getAttribute("href")).toBe("/customers/c1");
+    // T-1123：这个框项目页和看板都用，说「这一页」两处都成立
+    await expect.poll(() => page.getByText(/要离开这一页先保存/).count()).toBe(1);
     await page.locator('[data-required="合同附件"]').getByRole("button", { name: "去项目附件" }).click();
     await page.locator("#关了").waitFor();
     expect(await 窗口变量(page, "__去")).toBe("附件");

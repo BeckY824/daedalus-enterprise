@@ -9,7 +9,7 @@ import { 能力键前缀 } from "@/lib/capability-store";
 import { 能力表 } from "@/lib/capability-data";
 import { 指纹 } from "@/lib/enterprise/ai-judge";
 import { 回收上限key, 回收事件key, 回收解除key } from "@/lib/enterprise/recycle-cap";
-export const 夹具 = { 客户: "c_perm", 联系人: "ct_perm", 待办: "tk_perm", 项目: "pj_perm" } as const;
+export const 夹具 = { 客户: "c_perm", 联系人: "ct_perm", 待办: "tk_perm", 项目: "pj_perm", 进程: "pn_perm" } as const;
 /** 关联客户用的另两家客户（不能关联项目自己的主客户）：客户2 = 没关联、给加关联用；客户3 = 已关联到 pj_perm、给解除关联用 */
 export const 关联客户夹具 = { 加: "c_perm_rel_add", 解: "c_perm_rel_del" } as const;
 /**
@@ -66,6 +66,7 @@ const M = "动作 app/(app)/customers/merge-actions.ts#";
 const PL = "动作 app/(app)/customers/pool-actions.ts#";
 const L = "动作 app/(app)/leads/assign-actions.ts#";
 const DR = "动作 app/(app)/delete-requests/actions.ts#";
+const PN = "动作 app/(app)/projects/process-actions.ts#";
 const RC = "动作 app/(app)/reason-class-actions.ts#";
 const 删除申请开 = { [`${能力键前缀}${能力表.删除申请}`]: true };
 const 原因填写开 = { [`${能力键前缀}${能力表.原因填写}`]: true };
@@ -96,6 +97,11 @@ export type 入参用例 = { name: string; args: unknown[]; settings?: Record<st
 export type 入参条目 = unknown[] | { args?: unknown[]; settings?: Record<string, unknown>; cases?: 入参用例[] };
 
 export const 入参表: Record<string, 入参条目> = {
+  /* 项目进程（T-0727）：记 = 谁能在这个项目记沟通；改 = 只给记的人（夹具那条是销售记的） */
+  [`${PN}记项目进程Action`]: [夹具.项目, { kind: "下一步", content: "测试" }],
+  [`${PN}改项目进程Action`]: [夹具.进程, "改过的结论"],
+  /* 沟通须有联系人（T-0727）：AI 提议卡确认前问「会记成哪种」，只读 */
+  ["动作 lib/enterprise/follow-contact-actions.ts#读联系人闸"]: [客, "PHONE"],
   [`${P}放回项目公海`]: ["pj_perm_pool", "测试"],
   [`${P}终止项目进程`]: [项, { 无效原因: "测试" }],
   [`${P}编辑项目`]: [项, { name: "测试改名" }],

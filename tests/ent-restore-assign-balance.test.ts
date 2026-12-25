@@ -235,6 +235,17 @@ describe("恢复后的分配计入本月已分（E-666 七）", () => {
     expect(await 本月已分(外一.id)).toBe(1);
   });
 
+  it("[T-1154] 批量分配公海撞满额整批回滚：话里的「已经分了几条」不算本批刚写又退掉的", async () => {
+    await 打开配额();
+    await 设配额(外一, 2);
+    const 先 = await 公海客户(true);
+    expect(await 以(系统管理员, () => 分配线索({ projectId: 先.p.id, toUserId: 外一.id }))).toMatchObject({ ok: true });
+    const a = await 公海客户(true), b = await 公海客户(true);
+    const r = await 以(系统管理员, () => 分配公海([a.c.id, b.c.id], 外一.id));
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("这个月已经分了 1 条，配额 2 条，这一批分不下") });
+    expect(await 本月已分(外一.id)).toBe(1);
+  });
+
   it("名下多条项目公海：只记一行，号是入池最晚的；同一刻取 id 较小的", async () => {
     const { c, p } = await 公海客户(true);
     await prisma.project.update({ where: { id: p.id }, data: { pooledAt: new Date("2026-01-01T00:00:00.000Z") } });

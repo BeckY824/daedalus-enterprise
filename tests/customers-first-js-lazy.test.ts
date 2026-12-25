@@ -13,9 +13,16 @@ const 静态引了 = (src: string, 模块: RegExp) =>
 
 describe("客户列表首屏不带点了才用的块", () => {
   const 列表 = 读("app/(app)/customers/CustomersView.tsx");
-  it.each(["CustomerForm", "ImportDrawer", "TransferDialog"])("CustomersView 不静态引 %s", (名) => {
+  it.each(["CustomerForm", "ImportDrawer"])("CustomersView 不静态引 %s", (名) => {
     expect(静态引了(列表, new RegExp(`from "\\./${名}"`))).toBe(false);
     expect(列表).toMatch(new RegExp(`import\\("\\./${名}"\\)`));
+  });
+  it("CustomersView 不静态引 TransferDialog（按需块在 transfer-lazy）", () => {
+    const lazy = 读("app/(app)/customers/transfer-lazy.tsx");
+    expect(静态引了(列表, /from "\.\/TransferDialog"/)).toBe(false);
+    expect(静态引了(lazy, /from "\.\/TransferDialog"/)).toBe(false);
+    expect(静态引了(列表, /from "\.\/transfer-lazy"/)).toBe(true);
+    expect(lazy).toMatch(/import\("\.\/TransferDialog"\)/);
   });
   it("转让确认（useTransferConfirm）点了才取转让框", () => {
     const src = 读("app/(app)/customers/useTransferConfirm.tsx");

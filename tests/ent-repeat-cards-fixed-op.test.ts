@@ -6,7 +6,7 @@ const 源 = readFileSync("src/app/(app)/projects/attach/RepeatCards.tsx", "utf8"
 
 describe("RepeatCards 操作列", () => {
   it("两张表的操作列宽屏 fixed right、窄屏（<768）不 sticky（375 下 340 宽固定列会盖住客户 / 项目列）", () => {
-    expect((源.match(/key: "op", width: \d+, fixed: 固定右/g) ?? []).length).toBe(2);
+    expect((源.match(/key: "op", (?:hidden: 视图中, )?width: \d+, fixed: 固定右/g) ?? []).length).toBe(2);
     expect(源).toMatch(/const 宽屏 = !!Grid\.useBreakpoint\(\)\.md;/);
     expect(源).toMatch(/const 固定右 = 宽屏 \? \("right" as const\) : undefined;/);
     // 客户列在操作列之前、不固定，窄屏横向滚动里可见

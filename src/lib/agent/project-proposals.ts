@@ -13,12 +13,14 @@ import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-
 import { 认签约日期 } from "@/lib/project/sign-date";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP } from "../constants";
 import { 是币种 } from "../currency";
+import { 卡上编号 } from "../follow-method";
 import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
 import { parseDateInput } from "@/lib/date-input";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 阶段们, 是阶段, 本套名, 结局叫法, 字典of, 终止结局, 下一步, 要写原因, 原因上限, type 位置, type 阶段字典 } from "../project/nodes";
 import { 后售培育名, 同名们 } from "../project/stage-dict";
 import { 卡点类型们, 影响等级们, 描述上限, 原因最多, 清原因们 } from "../project/blocker-rules";
+import { 手填原因缺话, type 原因门槛 } from "../enterprise/reason-text";
 import { 项目画像项, type 项目画像键 } from "../enterprise/dict-kinds";
 import { 性别们, 爱好上限, 联系人地址上限, 认生日 } from "../enterprise/customer-v2";
 
@@ -42,12 +44,18 @@ type 项目Base = {
   customerName: string;
   reason: string;
   现值?: Record<string, string>;
+  /** 删客户卡：还没发出的录音条数（删客户录音数；-1 = 没数出来） */
+  录音?: number;
+  /** 删客户卡：确认后只是提删除申请（出卡时按这个人算好；T-1087） */
+  走申请?: boolean;
   /** 要动的那一条：项目 / 卡点 / 回款 / 联系人 / 客户的 id；空 = 还没挑（候选里挑） */
   targetId: string;
   targetName: string;
   /** 回款、卡点挂在哪个项目（「查看」打开它） */
   projectId?: string;
   候选?: 候选[];
+  /** 手写原因开着（T-1086）时工具出卡带上：判无效 / 丢单的原因按字数卡，不走字典；关着没有这一格 */
+  手写门槛?: 原因门槛;
 };
 
 /** 线索验证的几步（初判 = 销售初判；其余和 lib/project/lead-verify.ts 待哪步 一样） */
@@ -105,6 +113,8 @@ export type 项目卡 =
   | (项目Base & {
       kind: "project_followup";
       type: string;
+      /** 项目没有主联系人、客户有几位时，卡上点的那一位（T-0727） */
+      contactId?: string;
       content: string;
       下一步: string;
       下一步时间: string;
@@ -129,7 +139,7 @@ export type 项目卡 =
   | (项目Base & { kind: "blocker_resolve"; solution: string; result: string; 最后一个?: boolean })
   | (项目Base & { kind: "payment_add"; paidAt: string; currency: string; amount: number })
   | (项目Base & { kind: "payment_delete" })
-  | (项目Base & { kind: "lead_verify"; 步: 验证步 | ""; 判: string; 说明: string; 无效原因: string; 无效原因们?: string[]; 隐藏培育?: boolean; 下一步时间: string; 计划内容: string })
+  | (项目Base & { kind: "lead_verify"; 步: 验证步 | ""; 判: string; 说明: string; 无效原因: string; 无效原因们?: string[]; 隐藏培育?: boolean; 下一步时间: string; 计划内容: string; /** 认领这步选退回公海、手写原因开着时卡上写（T-1086） */ 退回原因?: string })
   | (项目Base & { kind: "contact_update"; 改: { field: 联系人可改字段; value: string }[] })
   | (项目Base & { kind: "customer_delete"; /** 人说的删除原因原话（T-1025，开关 delete-request 开着才有）；和 reason（AI 写的理由）分开 */ 原因?: string })
   | (项目Base & { kind: "project_profile"; /** 这条建议是从哪条沟通来的（忽略记在这条上，同一条不再提醒） */ followUpId: string; 条们: 画像条[] });
@@ -219,8 +229,10 @@ export function buildProjectProposal(
   现在: Date = new Date(),
 ): 项目卡结果 {
   const 候 = 收候选(args.候选);
+  const 门 = args.手写门槛 as 原因门槛 | undefined;
   const 共 = {
     ...base,
+    ...(门 && typeof 门.字 === "number" && typeof 门.词 === "number" ? { 手写门槛: { 字: 门.字, 词: 门.词 } } : {}),
     targetId: str(args.targetId, 60),
     targetName: str(args.targetName, 80),
     ...(str(args.projectId, 60) ? { projectId: str(args.projectId, 60) } : {}),
@@ -255,7 +267,7 @@ export function buildProjectProposal(
     return {
       ok: true,
       proposal: {
-        ...共, kind, type, content: 并进描述(str(args.content, 2000), str(args.卡点描述, 描述上限)), 下一步: str(args.下一步, 100), 下一步时间: 时间,
+        ...共, ...卡上编号(args, "contactId"), kind, type, content: 并进描述(str(args.content, 2000), str(args.卡点描述, 描述上限)), 下一步: str(args.下一步, 100), 下一步时间: 时间,
         要卡点: args.要卡点 === true, 卡点类型, 影响等级, 阻碍原因: 收原因(args.阻碍原因),
         ...(可选 ? { 原因可选们: 可选 } : {}),
         ...(args.要时间 === true ? { 要时间: true } : {}),
@@ -298,8 +310,8 @@ export function buildProjectProposal(
     return {
       ok: true,
       proposal: {
-        ...共, kind, 步: 步 as 验证步 | "", 判, 说明: str(args.说明, 原因上限), 无效原因: str(args.无效原因, 100), ...(们 ? { 无效原因们: 们 } : {}), ...(隐 ? { 隐藏培育: true } : {}),
-        下一步时间: 时间, 计划内容: str(args.计划内容, 原因上限),
+        ...共, kind, 步: 步 as 验证步 | "", 判, 说明: str(args.说明, 原因上限), 无效原因: str(args.无效原因, 门 ? 原因上限 : 100), ...(们 ? { 无效原因们: 们 } : {}), ...(隐 ? { 隐藏培育: true } : {}),
+        下一步时间: 时间, 计划内容: str(args.计划内容, 原因上限), ...(门 && str(args.退回原因, 原因上限) ? { 退回原因: str(args.退回原因, 原因上限) } : {}),
       },
     };
   }
@@ -342,7 +354,7 @@ export function buildProjectProposal(
 /** 这一步要不要填签约日期：从别的阶段推进到订单（不含定结局）、项目上还没有。和 lib/project/db.ts 改节点里的签约关同一个条件（企业版才有项目这套） */
 export const 要填签约日期 = (从阶段: string | undefined, 到: 位置 | null | undefined, 已有: Date | null | undefined): boolean => !!到 && !到.result && 到.phase === "订单" && !!从阶段 && 从阶段 !== "订单" && !已有;
 
-export type 看情况摆的格 = "签约日期" | "异常类别" | "原因" | "下一步" | "卡点" | "无效原因" | "培育计划";
+export type 看情况摆的格 = "签约日期" | "异常类别" | "原因" | "下一步" | "卡点" | "无效原因" | "培育计划" | "退回原因";
 /** 卡上那些「看情况才摆」的格，这张卡摆哪几样。界面（ProjectProposalFields）、项目卡缺、回给模型的 卡上实情 都只认这一处 */
 export function 卡上摆(p: 项目卡): ReadonlySet<看情况摆的格> {
   const 摆 = new Set<看情况摆的格>();
@@ -359,9 +371,19 @@ export function 卡上摆(p: 项目卡): ReadonlySet<看情况摆的格> {
   if (p.kind === "lead_verify") {
     if (p.步 === "初判" && p.判 === "无效") 摆.add("无效原因");
     if (p.判 === "还需培育") 摆.add("培育计划");
+    if (p.手写门槛 && p.步 === "销售认领" && p.判 === "退回公海") 摆.add("退回原因");
   }
   return 摆;
 }
+
+/** 手写原因这一格该按哪一类核；null = 不是手写的那种（开关关着、别的结局） */
+export function 手写来源(p: 项目卡): "判无效" | "终止或丢单" | null {
+  if (!p.手写门槛) return null;
+  if (p.kind === "lead_verify") return "判无效";
+  const r = p.kind === "project_node" ? p.到?.result : null;
+  return r === "线索流失" ? "判无效" : r === "丢单" ? "终止或丢单" : null;
+}
+const 手写缺 = (p: 项目卡, 写: string): boolean | null => { const 来源 = 手写来源(p); return 来源 ? !!手填原因缺话(写, p.手写门槛!, 来源) : null; };
 
 /** 还差哪几样（空 = 能确认）。卡片拿它禁确认，落库那一步再兜一次 */
 export function 项目卡缺(p: 项目卡): string[] {
@@ -370,7 +392,7 @@ export function 项目卡缺(p: 项目卡): string[] {
   if (!p.targetId) miss.push("选哪一个");
   if (p.kind === "project_node") {
     if (!p.目标 || !p.到) miss.push("去哪一步");
-    if (p.到 && 要写原因(p.到.result) && !p.原因.trim()) miss.push("原因");
+    if (p.到 && 要写原因(p.到.result) && (手写缺(p, p.原因) ?? !p.原因.trim())) miss.push("原因");
     if (摆.has("异常类别") && !p.异常类别) miss.push("异常类别");
     // 推进到订单没有签约日期：不填确认按不动（写明差「签约日期」，批量确认同样走这里）
     if (摆.has("签约日期") && !p.签约日期) miss.push("签约日期");
@@ -396,7 +418,8 @@ export function 项目卡缺(p: 项目卡): string[] {
   if (p.kind === "lead_verify") {
     if (!p.步) miss.push("验证到哪一步");
     if (!p.判) miss.push("判定");
-    if (摆.has("无效原因") && !p.无效原因) miss.push("无效原因");
+    if (摆.has("无效原因") && (手写缺(p, p.无效原因) ?? !p.无效原因)) miss.push("无效原因");
+    if (摆.has("退回原因") && 手填原因缺话(p.退回原因 ?? "", p.手写门槛!, "项目退公海")) miss.push("退回原因");
     if (摆.has("培育计划")) {
       if (!p.下一步时间) miss.push("下一步时间");
       if (!p.计划内容) miss.push("计划内容");
@@ -449,7 +472,8 @@ export function 描述项目卡(p: 项目卡, 成了话?: string, 已落库 = fa
       return `把项目「${名(p)}」推到 ${p.到 ? `${p.到.phase}·${p.到.node}` : p.目标 || "…"}`;
     }
     case "project_followup":
-      return `在项目「${名(p)}」上记一条${FOLLOW_TYPE_MAP[p.type]?.label ?? "沟通"}${p.要卡点 ? `，并发布${p.卡点类型 || "卡点"}` : ""}`;
+      // 客户没有联系人记成了项目进程（T-0727）：回执写实际记成了什么，不写出卡时的「沟通、卡点」
+      return 成了话 || `在项目「${名(p)}」上记一条${FOLLOW_TYPE_MAP[p.type]?.label ?? "沟通"}${p.要卡点 ? `，并发布${p.卡点类型 || "卡点"}` : ""}`;
     case "blocker_resolve": return `卡点「${名(p)}」我已完成`;
     case "payment_add": return `给项目「${名(p)}」记一笔回款${p.amount ? ` ${p.currency} ${p.amount}` : ""}`;
     case "payment_delete": return `删除项目回款「${名(p)}」`;
@@ -465,7 +489,7 @@ function 带值的格(p: 项目卡): [string, string, 看情况摆的格?][] {
   const 格: [string, string, 看情况摆的格?][] = p.kind === "project_node" ? [["原因", p.原因, "原因"], ["异常类别", p.异常类别, "异常类别"], ["签约日期", p.签约日期 ?? "", "签约日期"]]
     : p.kind === "project_followup" ? [["下一步计划", p.下一步, "下一步"], ["下一步时间", p.下一步时间, "下一步"], ["影响等级", p.影响等级, "卡点"], ["阻碍原因", (p.阻碍原因 ?? []).join("、"), "卡点"]]
       : p.kind === "payment_add" ? [["回款时间", p.paidAt]]
-        : p.kind === "lead_verify" ? [["无效原因", p.无效原因, "无效原因"], ["下一步时间", p.下一步时间, "培育计划"], ["计划内容", p.计划内容, "培育计划"], ["说明", p.说明]]
+        : p.kind === "lead_verify" ? [["无效原因", p.无效原因, "无效原因"], ["退回原因", p.退回原因 ?? "", "退回原因"], ["下一步时间", p.下一步时间, "培育计划"], ["计划内容", p.计划内容, "培育计划"], ["说明", p.说明]]
           : [];
   return 格.filter(([, v]) => v);
 }

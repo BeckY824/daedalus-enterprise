@@ -11,6 +11,7 @@ import path from "node:path";
 import { 有新版本话 } from "@/lib/stale-deploy";
 import { 补全动作桩 } from "./helpers/action-stubs";
 import { chromium, type Browser, type Page } from "playwright";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser, 包: string;
 /** 同 Next 客户端：走 window.fetch 发 POST，看到那个头就抛 UnrecognizedActionError */
@@ -292,7 +293,7 @@ it("点完过了几秒才发出去的提交：照样认得，没存住的字提�
 
 // ── 真表单：新建项目向导、查重领取框（挑附件走共用的那块） ──
 let 真包: string;
-const 真表单桩: Plugin = { name: "stale-real-forms", setup(b) {
+const 真表单桩: Plugin = { name: "stale-real-forms", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新??0)+1},push(u){(window.__跳=window.__跳??[]).push(u)},replace(u){(window.__跳=window.__跳??[]).push(u)}});export const usePathname=()=>'/customers/a';");
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");

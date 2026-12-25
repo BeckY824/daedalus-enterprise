@@ -11,6 +11,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser, 包: string;
 /*
@@ -19,7 +20,7 @@ let browser: Browser, 包: string;
   只量其余各列摆法的两条（两列紧跟客户名、回收状态位置）先把号码藏起来（和人在「列」里取消勾一样）再量；号码默认显示见 ent-cust-list-phone-state.ui.test.ts
 */
 const 藏号码 = (page: import("playwright").Page) => page.evaluate(() => localStorage.setItem("list-cols:customers", JSON.stringify(["-phone"])));
-const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
+const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   const 空跑 = "async()=>({ok:true})";
@@ -58,13 +59,13 @@ beforeAll(async () => {
     // __多行 = N：真实规模（行数 ≥50、长公司名、长号码 / 节点名、每行都有项目概况和回收状态），量四宽横滚用
     const 多=window.__多行||0;
     const 多行们=Array.from({length:多},(_,i)=>({...行('m'+i,i%3?'u2':'me'),name:长+i,phone:'+8613800'+String(100000+i),expectedSignAt:'2027-03-0'+(1+i%9)+'T00:00:00.000Z',customerNo:100000+i}));
-    const rows0=(多?多行们:[行('c1','me'),行('c2','u2'),行('c3','me')]).map(r=>window.__公海?{...r,pool:{reason:'超时回收'}}:r);
+    const rows0=(多?多行们:[行('c1','me'),行('c2','u2'),行('c3','me')]).map(r=>window.__待删&&r.id==='c1'?{...r,待删:true}:r).map(r=>window.__公海?{...r,pool:{reason:'超时回收'}}:r);
     // __自定行 = [{phone, custStatus}…]：按这几行的号码 / 客户状态造行（其余字段同 行()），量联系电话、客户状态格用
     const rows=window.__自定行?window.__自定行.map((p,i)=>({...行('x'+i,i%3?'u2':'me'),name:'客户'+i,customerNo:200000+i,...p})):rows0;
     const 项目概况=多?Object.fromEntries(多行们.map((r,i)=>[r.id,{项目数:1+i%12,当前节点:'异常 · 某个后台改得特别特别长的节点名字'+i,当前阶段:'订单'}])):{c1:{项目数:12,当前节点:'异常 · 某个后台改得特别特别长的节点名字',当前阶段:'订单'},c2:{项目数:1,当前节点:'方案敲定',当前阶段:'商机'}};
     const 根=()=>{const [板,set板]=React.useState(!!window.__看板);window.__设板=set板;const [换,set换]=React.useState(null);window.__换行=(fn)=>set换(rows.map(fn));return 树里(板,换??rows)};
     const 树里=(板,rows)=>(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={rows} 客户状态选项={window.__状态选项||[]} total={window.__自定行?rows.length:(多||3)} page={1} requestedPage="1" pageSize={window.__自定行?rows.length:(多||20)} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{...Object.fromEntries(多行们.map((r,i)=>[r.id,i%4===0?{态:'待回收',几天后进公海:12}:i%4===1?{态:'暂缓回收中'}:{态:'不计时'}])),c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},...(window.__缺c3?{}:{c3:{态:'不计时'}})}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
+      <CustomersView rows={rows} 客户状态选项={window.__状态选项||[]} total={window.__自定行?rows.length:(多||3)} page={1} requestedPage="1" pageSize={window.__自定行?rows.length:(多||20)} users={users} channels={[]} filters={{phase:window.__阶段||'',node:'',...(window.__池页?{pool:'1'}:{}),...(window.__三态?{triState:''}:{})}} 三态标={window.__三态?{...Object.fromEntries(多行们.map((r,i)=>[r.id,i%4===0?{态:'待回收',几天后进公海:12}:i%4===1?{态:'暂缓回收中'}:{态:'不计时'}])),c1:{态:'待回收',几天后进公海:12},c2:{态:'暂缓回收中'},...(window.__缺c3?{}:{c3:{态:'不计时'}})}:undefined} 客户数={3} 企业版 项目概况={项目概况} 最近一句={window.__一句} 项目看板={!window.__非项目} 能新建和领取={!window.__不能新建} 能领公海={!window.__不能领公海} 待交接={window.__交接??null} 看板体={板?<假看板/>:undefined} 市场视图={!!window.__市场} 切星={window.__待删?async()=>({ok:true,收藏了:true}):undefined} 客户范围={window.__范围?{值:'mine',默认:'mine',选项:['mine','joined','visible']}:undefined} 仅项目行={window.__仅项目?[{id:'x1',name:'仅项目的'+长,shortName:null,school:null,customerNo:123456,customerType:'某个特别长的客户类型名字',customerAttr:null,地区:'浙江省 杭州市 西湖区',当前节点:'某个后台改得特别特别长的节点名字',当前阶段:'商机',项目数:2,仅项目:true}]:undefined} 仅项目超了={!!window.__超了} 疑似重复数={window.__重复数??null}/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
     const 树=<根/>;
     const el=document.getElementById('root');
@@ -1563,6 +1564,29 @@ for (const 勾上 of [false, true]) it(`T-1097 1024 勾${勾上 ? "回" : "掉"}
     await 开(1440);
     expect(await 列头(page)).toEqual(勾上 ? 宽默认 : 宽默认.filter((k) => k !== 键));
     expect(await 存的列(page)).toEqual(["~手选", 勾上 ? 键 : `-${键}`]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1280, 390])("%i 宽 有在途删除申请的行：名字旁写「已申请删除」、悬停写全；别的行没有，星标还在，不横滚", async (w) => {
+  const errors: string[] = [];
+  const page = await 新列表页(w, errors);
+  try {
+    await page.evaluate(() => { (window as unknown as { __待删: boolean }).__待删 = true; });
+    await 开列表(page, {});
+    const 标 = page.getByText("已申请删除", { exact: true }).filter({ visible: true });
+    await 标.first().waitFor();
+    expect(await 标.count()).toBe(1);
+    await 标.hover();
+    const 泡 = page.getByRole("tooltip");
+    await 泡.waitFor();
+    expect(await 泡.innerText()).toBe("已申请删除，等系统管理员处理");
+    await page.mouse.move(0, 0);
+    const 盒 = (await 标.boundingBox())!;
+    expect(盒.width).toBeGreaterThan(40);
+    expect(盒.x + 盒.width).toBeLessThanOrEqual(w);
+    expect(await page.locator(".cust-star").filter({ visible: true }).count()).toBe(3);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

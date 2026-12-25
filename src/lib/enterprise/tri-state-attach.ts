@@ -13,7 +13,7 @@ import { 分段查, 读占位词 } from "./tri-state-db";
 import { 有内容的沟通, 附件认法, type 判定词表, type 沟通附件 } from "./tri-state-quota";
 
 /** 入站行没传（旧调用方的窄 db）就用全局 prisma 读：入站原文是早已提交的数据，不受事务影响 */
-type 库 = Pick<Prisma.TransactionClient, "attachment"> & Partial<Pick<Prisma.TransactionClient, "entFollowAiJudge">> & Partial<Pick<Prisma.TransactionClient, "inboundCommunicationIngest">>;
+type 库 = Pick<Prisma.TransactionClient, "attachment"> & Partial<Pick<Prisma.TransactionClient, "entFollowAiJudge" | "entCoachRecording">> & Partial<Pick<Prisma.TransactionClient, "inboundCommunicationIngest">>;
 
 const 入站原文 = (draftJson: string | null): string => {
   try { const t = JSON.parse(draftJson ?? "null") as { 文?: unknown; 总结?: unknown } | null; return typeof t?.总结 === "string" && typeof t.文 === "string" ? t.文 : ""; } catch { return ""; }
@@ -38,6 +38,11 @@ export async function 读沟通附件们(ids: readonly string[], 词: 判定词�
     if (词.首条) x[附件认法(a)] = true;
     if (!入站文.has(a.followUpId) && 是聊天原文附件(a.name) && !原文们.has(a.followUpId)) x.原文读不到 = true; // 248：读盘失败按算有效
     出.set(a.followUpId, x);
+  }
+  // T-0519：保存过的沟通录音直接算录音，声音到期删了（audioPurgedAt）照算，主动删的（deletedAt）不算；窄 db 没带这张表就用全局 prisma
+  if (词.首条) {
+    const 录音们 = await 分段查(全, (段) => (db.entCoachRecording ?? prisma.entCoachRecording).findMany({ where: { followUpId: { in: 段 }, purpose: "沟通", deletedAt: null }, select: { followUpId: true } }));
+    for (const r of 录音们) if (r.followUpId) 出.set(r.followUpId, { ...出.get(r.followUpId), 录音通话: true });
   }
   for (const [id, 文] of 入站文) { const x = 出.get(id) ?? {}; x.原文 = 文; delete x.原文读不到; 出.set(id, x); }
   for (const [id, 文] of 原文们) { const x = 出.get(id); if (x) { x.原文 = 文; delete x.原文读不到; } } // 空文件 = 原文 ""：没内容，不算有效

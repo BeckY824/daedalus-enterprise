@@ -7,6 +7,8 @@ import { App, Button, Card, Checkbox, Input, Modal, Tag } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
 import { PageHead } from "@/components/ui";
 import { useConsequence } from "@/components/ConsequenceDialog";
+import ReasonClass from "@/components/ReasonClass";
+import type { 类别现状 as 类别条 } from "@/lib/enterprise/reason-class-edit";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import { 合计文字 } from "@/lib/currency";
 import type { 处理结果 } from "@/lib/enterprise/delete-request";
@@ -37,7 +39,7 @@ const 数字们 = (r: 待行) =>
     r.类别,
   ].filter(Boolean).join(" · ");
 
-export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能撤, 动作 }: 处理页数据 & { 动作: 处理动作 }) {
+export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能撤, 类别现状, 动作 }: 处理页数据 & { /** 只含看的人能改类别的行 */ 类别现状?: Record<string, 类别条>; 动作: 处理动作 }) {
   const router = useRouter();
   const { message } = App.useApp();
   const [问后果, 框] = useConsequence();
@@ -132,7 +134,8 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
               <div className="obj-main">
                 {名链(r, true)}
                 <span className="obj-full">{r.原因}</span>
-                <span className="obj-full obj-mut">{[`${r.申请人} 提交于 ${r.提交时间}`, 数字们(r)].filter(Boolean).join(" · ")}</span>
+                <span className="obj-full obj-mut">{[`${r.申请人} 提交于 ${r.提交时间}`, 数字们(类别现状?.[r.id] ? { ...r, 类别: null } : r)].filter(Boolean).join(" · ")}</span>
+                {类别现状?.[r.id] && <ReasonClass 现状={类别现状[r.id]} />}
                 {r.公海 && <span className="obj-full obj-mut">已被系统收回公海</span>}
                 {r.并入过客户 && <span className="obj-full obj-mut">提交后有别的客户并进来过</span>}
                 {r.已失效 && <span className="obj-full obj-err">{r.已失效}</span>}

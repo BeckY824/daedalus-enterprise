@@ -6,6 +6,8 @@
  * 企业版只用项目（10-26「线索也要去项目里面作为三阶段」）：分的是线索阶段的项目，传 projectId；老的 Lead 传 leadId，两条路配额、留痕一样。
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
  */
+import { 原因填写开着, 收可不填原因 } from "@/lib/enterprise/reason-text-db";
+import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 同线可选人, 各对象的线 } from "@/lib/enterprise/owner-same-line-pick";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 项目分配跨线问题, 自动候选只留同线, 客户跨线问题, 项目目标线, 项目线是推的, 标签冲突话 } from "@/lib/enterprise/owner-same-line";
@@ -88,6 +90,8 @@ import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/custo
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 自动分配写时能用, 自动分配没开通话, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 不显配额标, 挑人理由话, 批量转让写时能用, 每人限额能用, 没开通批量转让话, 没开通限额话 } from "@/lib/enterprise/paid-assign";
+import { 认勾的客户 } from "./batch-picked";
+import { 状态说法 } from "./participation-words";
 type 结果 = { ok: true } | { ok: false; error: string };
 /** 分哪一条：老的线索表，或者企业版「新线索」= 线索阶段的项目 */
 type 目标 = { leadId: string; projectId?: undefined } | { projectId: string; leadId?: undefined };
@@ -1050,11 +1054,14 @@ async function 自动分一位客户(
     if (r.已被分配) return { ok: false, error: "这位客户刚被别人分走了，刷新看看现在在谁名下" };
     return { ok: false, error: r.挑不到 ? `没有自动分出去：${r.挑不到}。客户还在原负责人名下，没转；可以改用指定分配` : r.error };
   }
+  const 归 = 原因值 && 原因填写开着() ? 随日志登原因("转让", [c.id], 原因值, me.id) : null;
   await recordAudit({
+    同笔: 归?.同笔,
     user: me, action: "assign", entity: "Customer", entityId: c.id,
     summary: `客户转让（自动分配）：把「${全称或显名(c)}」分给「${r.接手人}」${原因值 ? `（${原因值}）` : ""}`,
     detail: { 自动分配: true, 原负责人: c.salesOwnerId, salesOwnerId: r.toUserId, projectId: 能.projectId, 为什么: r.为什么, ...(原因值 ? { 转让原因: 原因值 } : {}) },
   });
+  归?.交();
   return {
     ok: true, toUserId: r.toUserId, 接手人: r.接手人, 为什么: r.为什么, ...(r.区域未填 ? { 区域未填: true as const } : {}),
     通知条: { projectId: 能.projectId, toUserId: r.toUserId, ...通知字段(r) },
@@ -1076,7 +1083,7 @@ export async function 客户自动分配(customerId: string, 原因?: string | n
     // 先认人再看参数：不是市场成员的直接拒（权限表按这一格记 403）
     if (!按区域分配of(org, me.id)) return { ok: false, error: 不是市场话 };
     if (typeof customerId !== "string" || !customerId) return { ok: false, error: "要分哪一位客户？刷新看看" };
-    const 选 = await 选的原因("transfer", 原因);
+    const 选 = (await 收可不填原因(原因, "转让")) ?? (await 选的原因("transfer", 原因));
     if (!选.ok) return 选;
     // 分配方向（11-18）：框里改过才交，只认内贸 / 外贸；没交按默认顺序现算
     const 向 = 认分配方向(方向);
@@ -1093,16 +1100,6 @@ export async function 客户自动分配(customerId: string, 原因?: string | n
   } catch (e) {
     return 不在了(e);
   }
-}
-
-/** 客户列表勾几位一起转：一次最多这么多位（同批量自动分配线索） */
-const 批量客户最多 = 200;
-/** 勾的客户编号：只认字符串、去重；空 / 超上限回原因 */
-function 认勾的客户(customerIds: unknown): { ok: true; ids: string[] } | { ok: false; error: string } {
-  const ids = [...new Set(Array.isArray(customerIds) ? customerIds.filter((x): x is string => typeof x === "string" && !!x) : [])];
-  if (!ids.length) return { ok: false, error: "先勾选要分的客户" };
-  if (ids.length > 批量客户最多) return { ok: false, error: `一次最多自动分配 ${批量客户最多} 位，分几次点` };
-  return { ok: true, ids };
 }
 
 export type 批量客户预看 = { ok: true; 可: string[]; 不可: { customerId: string; name: string; error: string }[];
@@ -1172,7 +1169,7 @@ async function 批量客户自动分配内(customerIds: string[], 原因?: strin
     const 勾 = 认勾的客户(customerIds);
     if (!勾.ok) return 勾;
     if (勾.ids.length > 1 && !(await 批量转让写时能用(prisma))) return { ok: false, error: 没开通批量转让话 }; // T-0813
-    const 选 = await 选的原因("transfer", 原因);
+    const 选 = (await 收可不填原因(原因, "转让")) ?? (await 选的原因("transfer", 原因));
     if (!选.ok) return 选;
     // 结果表里叫这位（11-19 客户名称选填：没全称按简称 → 客户编号叫）
     const 名 = new Map((await prisma.customer.findMany({ where: { id: { in: 勾.ids } }, select: { ...显名列, pool: { select: { customerId: true } } } })).map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
@@ -1289,12 +1286,6 @@ async function 批量自动分配内(
     return 不在了(e);
   }
 }
-
-const 状态说法: Record<参与状态, (名: string) => string> = {
-  允许: (名) => `恢复 ${名} 参与自动分配`,
-  暂停: (名) => `暂停 ${名} 参与自动分配（可随时恢复）`,
-  禁止: (名) => `禁止 ${名} 参与自动分配`,
-};
 
 /**
  * 设某人参与自动分配：允许（正常）/ 暂停 / 禁止（10-26 三态；11-01 16:1x 拍板：只有总管理员能改，销售管理只能手动指派；直属上级只能看）。

@@ -28,6 +28,7 @@ import {
   分配基准, 分配起链往回看天, 起链往回看天, 往回看起点, 在起链窗口, 建档随手记秒, 盘点超时链, type 换人痕,
   超时转生效key, 超时转生效时刻, 历史起算key, 历史基准, 本人记话, 历史进计时预估, 手动转出过的人,
 } from "@/lib/enterprise/reply-overdue";
+import { 客户话账本 } from "@/lib/enterprise/reply-overdue-customer-line";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
@@ -785,6 +786,79 @@ describe("客户归属（规则 3，P-转-04 的例外）", () => {
     expect(await 客户在谁名下({ id: a.id, ownerId: p.ownerId, customer: { salesOwnerId: p.customer.salesOwnerId, pool: null } })).toBe("甲");
     expect((await 通知(乙.id))[0].body).toContain("该客户在 甲 名下");
     expect((await 超时通知(甲.id)).at(-1)!.body).toContain("客户还在你名下");
+  });
+
+  it("同一批里同一位客户的两条都超时转走、客户跟走了：哪条通知都不再说客户还在原负责人名下（T-1115）", async () => {
+    const a = await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 15:00`) });
+    const b = await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 15:00`) }, a.customerId);
+    await 超时转扫一遍(京(`${距基准(0)} 16:00`));
+    expect(await 超时转扫一遍(京(`${距基准(0)} 16:30`))).toMatchObject({ 转出: 2 });
+    const 客户 = (await 项目(a.id)).customer;
+    expect(客户.salesOwnerId).not.toBe(甲.id);
+    const 现名 = (await prisma.user.findUniqueOrThrow({ where: { id: 客户.salesOwnerId } })).name;
+    const 收回 = (await 超时通知(甲.id)).filter((n) => n.body.includes("系统已自动收回"));
+    expect(收回).toHaveLength(2);
+    // 两条分给了不同的人：客户只跟了其中一位，另一条要写客户给了谁
+    expect((await 项目(a.id)).ownerId).not.toBe((await 项目(b.id)).ownerId);
+    for (const id of [a.id, b.id]) {
+      const p = await 项目(id);
+      const n = 收回.find((x) => x.dedupeKey!.startsWith(`reply-overdue-out:${id}:`))!;
+      expect(n.body).not.toContain("客户还在你名下");
+      if (p.ownerId === 客户.salesOwnerId) expect(n.body).toContain("客户一起给了接手人");
+      else {
+        expect(n.body).toContain(`客户给了 ${现名}`);
+        expect(n.body).not.toContain("客户一起给了接手人");
+      }
+      for (const x of (await 通知(p.ownerId)).filter((y) => y.kind === "自动分配" && y.body.includes("甲"))) expect(x.body).not.toContain("该客户在 甲 名下");
+    }
+  });
+
+  it("同一批两条给了同一位接手人、客户跟走了：两条都写客户一起给了接手人（T-1115）", async () => {
+    await prisma.entMember.deleteMany({ where: { userId: 丙.id } });
+    const a = await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 15:00`) });
+    await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 15:00`) }, a.customerId);
+    await 超时转扫一遍(京(`${距基准(0)} 16:00`));
+    expect(await 超时转扫一遍(京(`${距基准(0)} 16:30`))).toMatchObject({ 转出: 2 });
+    const 收回 = (await 超时通知(甲.id)).filter((n) => n.body.includes("系统已自动收回"));
+    expect(收回).toHaveLength(2);
+    for (const n of 收回) expect(n.body).toContain("客户一起给了接手人");
+  });
+
+  it("同一批三条里第二条写库报错：客户留下，原话不变；下一遍补转只多一条（T-1115）", async () => {
+    const a = await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 15:00`) });
+    const b = await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 15:00`) }, a.customerId);
+    await 建线索(甲, { replyEndAt: 京(`${距基准(0)} 15:00`) }, a.customerId);
+    const 收回 = async () => (await 超时通知(甲.id)).filter((n) => n.body.includes("系统已自动收回"));
+    await 超时转扫一遍(京(`${距基准(0)} 16:00`));
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER t1115_fail BEFORE UPDATE OF ownerId ON Project WHEN OLD.id = '${b.id}' BEGIN SELECT RAISE(ABORT, 'probe'); END`);
+    try {
+      await 超时转扫一遍(京(`${距基准(0)} 16:30`));
+    } finally {
+      await prisma.$executeRawUnsafe("DROP TRIGGER t1115_fail");
+    }
+    expect((await 项目(a.id)).customer.salesOwnerId).toBe(甲.id);
+    expect(await 收回()).toHaveLength(2);
+    for (const n of await 收回()) expect(n.body).toContain("客户还在你名下");
+    await 超时转扫一遍(京(`${距基准(0)} 16:31`));
+    expect(await 收回()).toHaveLength(3);
+  });
+
+  it("改话时客户在公海就去掉客户那半句；被人手动转给第三人就写给了谁（T-1115）", async () => {
+    const 原话 = "；你手上还有这位客户别的项目，客户还在你名下";
+    const 改一次 = async (改客户: (customerId: string) => Promise<unknown>) => {
+      const c = (await 建线索(甲, {})).customerId;
+      await 改客户(c);
+      const 造 = (userId: string, body: string) => prisma.entNotice.create({ data: { userId, kind: "自动分配", title: "t", body, dedupeKey: `t1115:${c}:${userId}` } });
+      const 收回 = await 造(甲.id, `头${原话}。尾`);
+      const 接手 = await 造(乙.id, "头；该客户在 甲 名下");
+      const 账 = 客户话账本();
+      账.记({ customerId: c, 原: 甲.id, 原名: "甲", 接手人: 乙.id, 原话, 收回: 收回.id, 接手: 接手.id });
+      await 账.改(甲.id);
+      const 读 = async (id: string) => (await prisma.entNotice.findUniqueOrThrow({ where: { id } })).body;
+      return [await 读(收回.id), await 读(接手.id)];
+    };
+    expect(await 改一次((customerId) => prisma.customerPool.create({ data: { customerId } }))).toEqual(["头。尾", "头"]);
+    expect(await 改一次((id) => prisma.customer.update({ where: { id }, data: { salesOwnerId: 丙.id } }))).toEqual(["头；客户给了 丙。尾", "头；该客户在 丙 名下"]);
   });
 
   it("原负责人那条别的项目已经结束了（有结局）：不算在手，客户照样跟着走", async () => {

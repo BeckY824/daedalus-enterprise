@@ -27,7 +27,7 @@ describe("退回公海改字：旧词的历史记录仍认得出", () => {
   });
 
   it("三选一：界面传的和服务端比的仍是「放回公海」，给人看的结果换成「退回公海」", () => {
-    expect(readFileSync("src/app/(app)/projects/ColdChoiceCard.tsx", "utf8")).toContain('设要原因("放回公海")');
+    expect(readFileSync("src/app/(app)/projects/ColdChoiceCard.tsx", "utf8")).toContain('开框("放回公海")');
     expect(readFileSync("src/app/(app)/projects/cold-choice-actions.ts", "utf8")).toContain('选 === "放回公海"');
     expect(选择结果文字({ 客户名: "甲", 负责人: "u", 选: "放回公海", 数: 1, 序: "p" }, () => "乙")).toBe("「甲」冷项目：负责人 乙 选了退回公海");
   });

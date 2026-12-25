@@ -17,7 +17,8 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 重复线索名们 } from "./cust-status-auto-db";
+import { 重复线索名们, 类是重复线索 } from "./cust-status-auto-db";
+import { 有效类别们, 留痕号, 留痕原文, 无效说明前缀 } from "./reason-class-read";
 import { 项目单 } from "./project-merge-guard";
 
 export type 流失细分 = "项目合并" | "重复线索" | "其他线索流失";
@@ -35,7 +36,7 @@ export const 归列容差毫秒 = 2 * 60 * 1000;
 const 一批 = 500;
 const 无效原因前缀 = "无效原因：";
 
-type 读库 = Pick<Prisma.TransactionClient, "entCustomerMerge" | "entLeadVerify" | "projectNodeLog" | "entDictItem">;
+type 读库 = Pick<Prisma.TransactionClient, "entCustomerMerge" | "entLeadVerify" | "projectNodeLog" | "entDictItem" | "entReasonClass">;
 type 时刻 = Date | string | null | undefined;
 
 const 毫秒 = (t: 时刻): number | null => {
@@ -88,15 +89,22 @@ export async function 线索流失细分详(
           select: { projectId: true, invalidReason: true, verifiedAt: true, reviewedAt: true, finalAt: true },
         }),
         db.projectNodeLog.findMany({
-          where: { projectId: { in: ids }, toResult: "线索流失", reason: { startsWith: 无效原因前缀 } },
-          select: { projectId: true, at: true, reason: true },
+          where: { projectId: { in: ids }, toResult: "线索流失", OR: [{ reason: { startsWith: 无效原因前缀 } }, { reason: { startsWith: 无效说明前缀 } }] },
+          select: { id: true, projectId: true, at: true, reason: true },
         }),
       ]);
       const 并 = new Map<string, number[]>();
       for (const d of 单们) 并.set(d.fromId, [...(并.get(d.fromId) ?? []), d.at.getTime()]);
       const 验 = new Map(验证们.map((v) => [v.projectId, v]));
-      const 手 = new Map<string, { at: number; 原因: string | null }[]>();
-      for (const l of 手动们) 手.set(l.projectId, [...(手.get(l.projectId) ?? []), { at: l.at.getTime(), 原因: 备注里的无效原因(l.reason) }]);
+      // T-1086：手写的认类别行（「无效说明：」开头的只认类别行），没有类别行的老数据照旧认名字
+      const 验类 = await 有效类别们(db, "判无效", 验证们.map((v) => ({ sourceId: v.projectId, 原文: v.invalidReason })));
+      const 痕类 = await 有效类别们(db, "判无效", 手动们.map((l) => ({ sourceId: 留痕号(l.projectId, l.id), 原文: 留痕原文(l.reason) })));
+      const 手 = new Map<string, { at: number; 重复: boolean }[]>();
+      for (const l of 手动们) {
+        const 原因 = 备注里的无效原因(l.reason);
+        const 重复 = l.reason?.startsWith(无效说明前缀) ? 类是重复线索(痕类.get(留痕号(l.projectId, l.id)) ?? null, [...名]) : !!原因 && 名.has(原因);
+        手.set(l.projectId, [...(手.get(l.projectId) ?? []), { at: l.at.getTime(), 重复 }]);
+      }
       for (const p of 段) {
         const 关 = 毫秒(p.closedAt);
         if ((并.get(p.id) ?? []).some((t) => 对得上(t, 关))) { 出.set(p.id, { 类: "项目合并", 终判: false }); continue; }
@@ -104,12 +112,14 @@ export async function 线索流失细分详(
         // 终判那一刻：判死的那一步写的时间（初判即终判 verifiedAt、市场复核 reviewedAt、总管理终判 / 合并 finalAt），取最晚的
         const 判时 = v ? Math.max(...[v.verifiedAt, v.reviewedAt, v.finalAt].map((t) => 毫秒(t) ?? -Infinity)) : null;
         if (v && 对得上(Number.isFinite(判时) ? 判时 : null, 关)) {
-          出.set(p.id, { 类: v.invalidReason != null && 名.has(v.invalidReason.trim()) ? "重复线索" : "其他线索流失", 终判: true });
+          const k = 验类.get(p.id);
+          const 重复 = k === undefined ? v.invalidReason != null && 名.has(v.invalidReason.trim()) : 类是重复线索(k, [...名]);
+          出.set(p.id, { 类: 重复 ? "重复线索" : "其他线索流失", 终判: true });
           continue;
         }
         // 没终判（或终判是以前那一次的）：按这一次结束的那条节点变更里选的无效原因；同一刻有几条取最近的
         const 这次 = (手.get(p.id) ?? []).filter((l) => 对得上(l.at, 关)).sort((a, b) => b.at - a.at)[0];
-        出.set(p.id, { 类: 这次?.原因 && 名.has(这次.原因) ? "重复线索" : "其他线索流失", 终判: false });
+        出.set(p.id, { 类: 这次?.重复 ? "重复线索" : "其他线索流失", 终判: false });
       }
     }
     return 出;
@@ -139,6 +149,8 @@ export async function 细分候选行<S extends Prisma.ProjectSelect>(where: Pri
     const OR: Prisma.ProjectWhereInput[] = [
       { entLeadVerify: { is: { finalResult: "无效线索" } } },
       ...(名.length ? [{ logs: { some: { toResult: "线索流失", OR: 名.map((n) => ({ reason: { startsWith: 无效原因前缀, contains: n } })) } } }] : []),
+      // 手写的结束原因归没归成重复线索在类别表里，条件里不连表，整批放进候选
+      { logs: { some: { toResult: "线索流失", reason: { startsWith: 无效说明前缀 } } } },
     ];
     return { 主: { result: "线索流失", OR } as Prisma.ProjectWhereInput, 并掉的ids: [...new Set(并掉的.map((d) => d.fromId))] };
   });

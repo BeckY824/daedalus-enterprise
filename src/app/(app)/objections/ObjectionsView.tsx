@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Alert, Button, Card, Input, Modal, Segmented, Spin, Tabs, Tag } from "antd";
@@ -30,10 +31,11 @@ const 标签 = (类别: string) => (合并(类别) ? "合并异议" : 类别);
 type 类别筛 = "全部" | "转让" | "合并异议";
 const 过 = <T extends { 类别: string }>(行们: T[], 筛: 类别筛) => (筛 === "全部" ? 行们 : 行们.filter((r) => (筛 === "合并异议") === 合并(r.类别)));
 
-export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部, 待手工, 台账, 月, 月是默认, 管理员, 台账已查, 取数页签, 裁定上限, 打开裁定 }: {
+function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部, 待手工, 台账, 月, 月是默认, 管理员, 台账已查, 取数页签, 裁定上限, 打开裁定 }: {
   能提: 异议行[]; 已提: 异议行[]; 打开: string | null; 天数: number; 上限: number;
   待裁: 待裁定行[]; 全部: 待裁定行[]; 待手工: 待裁定行[]; 台账: 特殊裁定行[]; 月: string; 月是默认: boolean; 管理员: boolean; 台账已查: boolean; 取数页签: string | null; 裁定上限: number; 打开裁定: string | null;
 }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   // 页签只听地址（T-0930），不另存一份：点页签改地址，通知链接、后退、左栏回来都自然对上
   const 查 = useSearchParams();
@@ -132,7 +134,7 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
           {手工 && 事 === "合并" && <span className="obj-ell obj-mut" data-testid="obj-hand-merge-note" title="点「撤回合并并结案」：系统会先核能不能撤，撤不了会写明原因（先处理掉再点）">点「撤回合并并结案」：系统会先核能不能撤，撤不了会写明原因（先处理掉再点）</span>}
           {手工 && r.退回说明 && <span className="obj-ell obj-mut" title={r.退回说明}>{r.退回说明}</span>}
         </div>
-        {手工
+        {视图中 ? null : 手工
           ? <Button onClick={() => set裁({ 行: r, 动作: "手工" })}>{事 === "合并" ? "撤回合并并结案" : "已手工退回"}</Button>
           : r.能裁 === false ? null
           : (
@@ -158,7 +160,7 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
               <span className="obj-ell" title={`${标签(r.类别)}：${r.对象}`}><Tag>{标签(r.类别)}</Tag>{r.对象}</span>
               <span className="obj-ell obj-mut" title={合并(r.类别) ? `${r.操作人} 把它并入 ${r.新负责人} 的项目` : `${r.操作人} 转给 ${r.新负责人}`}>{合并(r.类别) ? `${r.操作人} 把它并入 ${r.新负责人} 的项目` : `${r.操作人} 转给 ${r.新负责人}`} · {r.过期 ? "已过期" : `还剩 ${r.剩几天} 天`}</span>
             </div>
-            <Button disabled={r.过期} onClick={() => set选(r)}>提异议</Button>
+            {!视图中 && <Button disabled={r.过期} onClick={() => set选(r)}>提异议</Button>}
           </div>
         )) : 空了(能提, 筛 === "合并异议" ? "没有能提异议的合并" : "没有能提异议的转让")}
       </Card>
@@ -268,3 +270,6 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
     </div>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(ObjectionsView, { 打开: undefined, 打开裁定: undefined });

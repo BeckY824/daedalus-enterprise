@@ -3,6 +3,7 @@
  * 看不到金额的人（遮角色 / 金额遮 / 创建人只读视图 / 市场管理 / 渠道运营）= null，整块不给。
  * 「能写 / 能传 / 能确认」全部在这里按三处口径算好再给界面，界面只认旗。
  */
+import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { businessDayjs } from "@/lib/business-clock";
@@ -62,11 +63,12 @@ export async function 凭证卡数据of(me: 谁 & { id: string }, org: 组织 | 
   }
   return {
     发票卡: {
+      ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}),
       projectId: p.id, 发票们, 合计: 合.分币种, 核对话: 核对话of(合.手填, 合.需核对), 录金额: 口径.发票录金额,
       能写: 能写权 && 确认后放, 锁话: 能写权 && !确认后放 ? 结算确认后不能改发票话 : null,
       默认币, 识别开: 发票识别开着(), 有有效发票: 口径.发票录金额 && 合.来源 === "发票", 结算已确认: p.settleStatus === "已确认", 我: { id: me.id, 系统管理员: 系管 },
     },
-    回款: { 各笔: 项, 能确认: 能确认回款(me, org, p), 能撤销: 能撤销回款确认(me, org, p), 能传: 能传回款凭证(me, org, p), 能管回款: 能改项目 || 能确认回款(me, org, p), 我: { id: me.id, 系统管理员: 系管 } },
+    回款: { ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}), 各笔: 项, 能确认: 能确认回款(me, org, p), 能撤销: 能撤销回款确认(me, org, p), 能传: 能传回款凭证(me, org, p), 能管回款: 能改项目 || 能确认回款(me, org, p), 我: { id: me.id, 系统管理员: 系管 } },
   };
 }
 

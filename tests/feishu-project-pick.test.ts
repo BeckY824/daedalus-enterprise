@@ -111,7 +111,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   await setSetting("enterprise.rule.org_scope", true);
   忘掉企业版范围();
-  客户 = (await prisma.customer.create({ data: { name: "星河贸易有限公司", phone: "", salesOwnerId: 我 } })).id;
+  客户 = (await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "星河贸易有限公司", phone: "", salesOwnerId: 我 } })).id;
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -212,7 +212,7 @@ describe("选客户卡：选定客户后有几个项目", () => {
   it("点的项目已不属于这位客户（库里被改走）：写入链拒绝，不写", async () => {
     await 建项目("项目甲");
     const 乙 = await 建项目("项目乙");
-    const 别客户 = await prisma.customer.create({ data: { name: "晨光贸易", phone: "", salesOwnerId: 我 } });
+    const 别客户 = await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "晨光贸易", phone: "", salesOwnerId: 我 } });
     const { 行, 消息号 } = await 选人行();
     await 跑(点(消息号, "pick", 0));
     await defaultClient.project.update({ where: { id: 乙.id }, data: { customerId: 别客户.id } });
@@ -371,7 +371,7 @@ describe("1216 审后改：单个项目点时重核 / 过期重出 / 转选项�
   it("选了客户转选项目后点「不是这位」：原来的候选并回来，不只剩昵称搜出的", async () => {
     await 建项目("项目甲");
     await 建项目("项目乙");
-    const 另 = await prisma.customer.create({ data: { name: "星河贸易有限公司二", phone: "", salesOwnerId: 我 } });
+    const 另 = await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "星河贸易有限公司二", phone: "", salesOwnerId: 我 } });
     const { 行, 消息号 } = await 选人行();
     const 旧 = JSON.parse((await 读(行.id)).draftJson!) as Record<string, unknown>;
     await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...旧, 候选: [客户, 另.id] }) } });
@@ -385,7 +385,7 @@ describe("1216 审后改：单个项目点时重核 / 过期重出 / 转选项�
   it("选甲 → 不是这位 → 选乙 → 不是这位：甲仍在候选里（只去掉当前这位）", async () => {
     await 建项目("项目甲");
     await 建项目("项目乙");
-    const 另 = await prisma.customer.create({ data: { name: "星河贸易有限公司二", phone: "", salesOwnerId: 我 } });
+    const 另 = await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "星河贸易有限公司二", phone: "", salesOwnerId: 我 } });
     for (const n of ["另项目一", "另项目二"]) await prisma.project.create({ data: { name: n, customerId: 另.id, ownerId: 我, creatorId: 我 } });
     const { 行, 消息号 } = await 选人行();
     const 旧 = JSON.parse((await 读(行.id)).draftJson!) as Record<string, unknown>;
@@ -641,7 +641,7 @@ describe("选项目卡审后改：按钮带清单版本和项目标识，旧卡�
     await 跑(await 点写(消息号, await 序of(行.id, 们[1].id)), 依赖({ ...真写 }));
     expect(JSON.stringify(更新们)).toContain("已进公海");
     更新们.length = 0;
-    const 别客户 = await prisma.customer.create({ data: { name: "别家贸易有限公司", phone: "", salesOwnerId: 我 } });
+    const 别客户 = await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "别家贸易有限公司", phone: "", salesOwnerId: 我 } });
     await defaultClient.project.update({ where: { id: 们[2].id }, data: { customerId: 别客户.id } });
     await 跑(await 点写(消息号, await 序of(行.id, 们[2].id)), 依赖({ ...真写, 现在: () => T0 + 1000 }));
     expect(JSON.stringify(更新们)).toContain("已不在这位客户名下");
@@ -731,7 +731,7 @@ describe("选项目卡审后改：按钮带清单版本和项目标识，旧卡�
     const 卡面 = new Set<string>();
     for (const 几个 of [1, 2]) for (const 后 of ["项目随客户进公海", "项目先丢单再进公海", "项目转给同事再进公海", "已被同事领走", "编号不存在"]) {
       const 名 = `${几个} 个项目，${后}`;
-      客户 = (await defaultClient.customer.create({ data: { name: "编造贸易", phone: "", salesOwnerId: 我, bizLine: "内贸" } })).id;
+      客户 = (await defaultClient.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "编造贸易", phone: "", salesOwnerId: 我, bizLine: "内贸" } })).id;
       for (let i = 0; i < 几个; i++) await 建项目(`项目${i}`);
       expect(await 看得到(), 名).toBe(true);
       const { 行, 消息号 } = await 选人行();
@@ -778,7 +778,7 @@ describe("选项目卡审后改：按钮带清单版本和项目标识，旧卡�
     await defaultClient.project.update({ where: { id: 乙.id }, data: { result: null, pooledAt: new Date(T0) } });
     const r2 = await 以谁的身份(我, () => 挑客户写入({ id: 我 }, 行.id, 客户, undefined, 乙.id));
     expect(!r2.ok && r2.error).toContain("已进公海");
-    const 别 = await prisma.customer.create({ data: { name: "别家贸易有限公司", phone: "", salesOwnerId: 我 } });
+    const 别 = await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "别家贸易有限公司", phone: "", salesOwnerId: 我 } });
     await defaultClient.project.update({ where: { id: 乙.id }, data: { pooledAt: null, customerId: 别.id } });
     const r3 = await 以谁的身份(我, () => 挑客户写入({ id: 我 }, 行.id, 客户, undefined, 乙.id));
     expect(!r3.ok && r3.error).toContain("已不在这位客户名下");
@@ -881,7 +881,7 @@ describe("T-0408 复审：随机顺序测试查出的几处", () => {
 
   it("选客户卡：选甲、点不是这位后，再点旧的选客户卡上的「甲」：不写给乙", async () => {
     await 建项目("项目甲一"); await 建项目("项目甲二");
-    const 乙客 = (await prisma.customer.create({ data: { name: "远山贸易有限公司", phone: "", salesOwnerId: 我 } })).id;
+    const 乙客 = (await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "远山贸易有限公司", phone: "", salesOwnerId: 我 } })).id;
     await 建项目("项目乙", { customerId: 乙客 });
     const { 行, 消息号 } = await 选人行();
     const 旧 = JSON.parse((await 读(行.id)).draftJson!);

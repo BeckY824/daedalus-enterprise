@@ -1,11 +1,13 @@
 /** 公海分配的原负责人回避（T-1063）：自己放回公海的项目 / 客户，销售管理不能经公海分配分出去；系统管理员豁免，接手人是原负责人由 90 天冷却拦（E-928）。放回留痕按真实放回造，冷却才会触发 */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 写库前: null as null | (() => Promise<void>) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+/** 钉住老签约 在各道事务前检查之后、写库事务之前跑：借它造「两个人同时操作」 */
+vi.mock("@/lib/contract-owner", async (原) => ({ ...(await 原<object>()), 钉住老签约: async () => { await mocks.写库前?.(); } }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -17,6 +19,7 @@ import { 无负责人占位Id } from "@/lib/no-owner-db";
 import { 分配公海, 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目, 撤销公海项目 } from "@/app/(app)/pool/actions";
 import { 原负责人挡着 } from "@/lib/project/pool-owner";
+import { 领不回几句 } from "@/lib/enterprise/pool-rules";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 系统管理员: 人, 销管: 人, 销售: 人;
@@ -66,7 +69,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); invalidateSettingsCache(); });
+afterEach(() => { mocks.写库前 = null; vi.useRealTimers(); vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
 describe("公海分配项目：原负责人回避", () => {
   it("自己放回的那个不分、写原因，其余照分", async () => {
@@ -282,5 +285,59 @@ describe("放掉过这位客户的人：客户归了别人，名下别人放回�
     const p = await 造(90);
     expect(await 单个挡(销管, p.id)).toBe(false);
     expect(await 以(销管, () => 分配公海项目([p.id], 销售.id))).toMatchObject({ ok: true, 分到: [p.id] });
+  });
+});
+
+describe("分配公海：接手人自己放回过的客户只跳过那几位（T-1104）", () => {
+  it("跳过的写明是哪位和原因、号码名打码；别的照分，撤销只认分到的", async () => {
+    const 冷 = await 公海客户(销售), 别的 = await 公海客户(系统管理员);
+    await prisma.customer.update({ where: { id: 冷.id }, data: { name: "13912345678", shortName: null } });
+    const r = await 以(销管, () => 分配公海([冷.id, 别的.id], 销售.id));
+    expect(r).toMatchObject({ ok: true, updated: 1, unchanged: 0, 没权限: 1, 无效: 1, 回避: [冷.id], 回避话: { [冷.id]: expect.stringContaining("天内不能回到") } });
+    const 成功 = r as 成;
+    expect(成功.无效说明).toContain("天内不能回到");
+    expect(成功.无效说明).toContain("139");
+    expect(成功.无效说明).not.toContain("13912345678");
+    expect(成功.原负责人!.map((x) => x.id)).toEqual([别的.id]);
+    expect(await 在公海(冷.id)).toBe(true);
+    expect(await 在公海(别的.id)).toBe(false);
+  });
+  it("整批都要跳过：整句拒绝", async () => {
+    const 甲 = await 公海客户(销售), 乙 = await 公海客户(销售);
+    expect(await 以(销管, () => 分配公海([甲.id, 乙.id], 销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("天内不能回到") });
+    expect(await 在公海(甲.id)).toBe(true);
+  });
+  it("一位操作人回避、一位接手人冷却：两句都说，一位不分", async () => {
+    const 我的 = await 公海客户(销管), 冷 = await 公海客户(销售);
+    const r = await 以(销管, () => 分配公海([我的.id, 冷.id], 销售.id));
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("按规矩回避") });
+    expect((r as { error: string }).error).toContain("天内不能回到");
+  });
+  it("客户行全跳过、项目行照分", async () => {
+    const 冷 = await 公海客户(销售), 项 = await 公海项目(系统管理员);
+    const r = await 以(销管, () => 分配公海([冷.id], 销售.id, undefined, [项.id]));
+    expect(r).toMatchObject({ ok: true, updated: 0, unchanged: 0, 回避: [冷.id], 项目: { 领到: [项.id] } });
+  });
+  it("系统管理员分配照旧：整批拒", async () => {
+    const 冷 = await 公海客户(销售), 别的 = await 公海客户(系统管理员);
+    expect(await 以(系统管理员, () => 分配公海([冷.id, 别的.id], 销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("天内不能回到") });
+    expect(await 在公海(别的.id)).toBe(true);
+  });
+  it("检查之后、写库之前别人把客户记到接手人头上：写库时再查，只跳过那位", async () => {
+    const 甲 = await 公海客户(系统管理员), 别的 = await 公海客户(系统管理员);
+    mocks.写库前 = async () => { await prisma.customerOwnerLog.create({ data: { customerId: 甲.id, userId: 销售.id, at: new Date(现在 - 一天), kind: "pool-release", fromOwnerId: 销售.id, toOwnerId: 甲.salesOwnerId } }); };
+    const r = await 以(销管, () => 分配公海([甲.id, 别的.id], 销售.id));
+    expect(r).toMatchObject({ ok: true, updated: 1, unchanged: 0, 没权限: 1, 回避: [甲.id] });
+    expect((r as 成).无效说明).toContain("天内不能回到");
+    expect(await 在公海(甲.id)).toBe(true);
+    expect(await 在公海(别的.id)).toBe(false);
+  });
+});
+
+describe("客户列表页批量领取：领不回的不说成「你放不了」（T-1104）", () => {
+  it("同一句归并、带几位", () => {
+    const 放 = "这家客户是你放回公海的，90 天内领不回来", 收 = "这家客户是从你名下收回的，3 天内领不回来";
+    expect(领不回几句({ a: 放, b: 收, c: 放 })).toEqual(["2 位是你放回公海的，90 天内领不回来", "1 位是从你名下收回的，3 天内领不回来"]);
+    expect(领不回几句(undefined)).toEqual([]);
   });
 });

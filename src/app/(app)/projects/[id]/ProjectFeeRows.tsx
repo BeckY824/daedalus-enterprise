@@ -5,6 +5,7 @@
  * 能填的人点开填金额和币种（服务端 存项目费用值 再判一遍），不能填的只读，看不到的字段服务端根本没给（整行没有）。
  * 停用的字段只有填过值才出，只读、标「已停用」。可开票金额那一行下面的「有 N 项币种不同，没有减」也在这里（币种不同话）
  */
+import { useViewAs } from "@/components/ViewAsContext";
 import { useRouter } from "next/navigation";
 import { Select } from "antd";
 import { 金额 } from "@/lib/currency";
@@ -17,6 +18,7 @@ import { 存费用值Action, 存承接联系人Action } from "./fee-actions";
 import { 钱编辑器, 钱字, 钱格挡话 } from "./money-cell";
 
 export function FeeRows({ c }: { c: 金额格上下文 }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   const { p, 资料行, 键 } = c;
   const 联 = p.结算?.费用卡?.承接联系人;
@@ -29,7 +31,7 @@ export function FeeRows({ c }: { c: 金额格上下文 }) {
           <ProjectInlineField<{ id: string | null }>
             名="居间费承接联系人"
             值={{ id: 联.当前?.id ?? null }}
-            能改={联.能填}
+            能改={!视图中 && 联.能填}
             回车存
             显示={(v) => (v.id ? <span className="proj-one">{联.候选.find((x) => x.id === v.id)?.name ?? 联.当前?.name ?? 空值符}</span> : 联.当前有 ? <span className="proj-one" data-testid="proj-broker-contact-set">已设置</span> : <span className="proj-one proj-fee-empty" data-empty="居间费承接联系人">{空值符}</span>)}
             存={async (v) => {
@@ -50,7 +52,7 @@ export function FeeRows({ c }: { c: 金额格上下文 }) {
           <ProjectInlineField<钱格值>
             名={f.名称}
             值={{ 数: f.金额, 币: f.币种 }}
-            能改={f.能填 && f.启用}
+            能改={!视图中 && f.能填 && f.启用}
             回车存
             显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : <span className="proj-one proj-fee-empty" data-empty={f.名称}>{空值符}</span>)}
             存={async (v) => {

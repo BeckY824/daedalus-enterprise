@@ -2,7 +2,7 @@
  * 录音点评 · 转写队列（11-22，录音点评 PR4：腾讯云转写，方案 §4、§4.3、§4.4）。只在跑后台任务的那个进程跑（instrumentation.ts → lib/jobs.ts）。
  *
  * 一条录音点「提交整理」→ 状态 转写中、asrSubmittedAt 空（排队）。这里每 5 秒一轮：
- *   1. 开关关着：什么都不做（转写中的原样放着，开回来接着走）
+ *   1. 只做开着的用途（点评、沟通各有开关，T-0519）；关着的那种原样放着，开回来接着走
  *   2. 交（一次一条，规整占 CPU）：ffmpeg 规整（拼段、转封装，见 asr/ffmpeg.ts）→ 读时长（>2 小时、<1 秒的判失败）→ 交给通道：
  *        规整后 ≤ 请求体上限字节 → 请求体；更大的按设置「大文件怎么交」：签名地址（ENT_PUBLIC_URL + 签取文件地址，30 分钟有效）
  *        或 切段（每段 ≤ 请求体上限、各自提交、结果按时间接起来）。没配 ENT_PUBLIC_URL 的签名地址也退到切段
@@ -26,16 +26,17 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
-import { 录音点评开着 } from "./coach-rec-db";
-import { 时长上限毫秒, 记坏段, 坏段话 } from "./coach-rec";
-import { 录音根, 录音相对目录, 认录音文件, 只留规整件 } from "./coach-rec-store";
+import { 开着的用途 } from "./coach-rec-db";
+import { 用途条件, 时长上限毫秒, 记坏段, 坏段话 } from "./coach-rec";
+import { 录音根, 录音相对目录, 认录音文件, 只留规整件, 是规整件名 } from "./coach-rec-store";
 import { 签取文件地址 } from "./coach-rec-sign";
 import { 站点源 } from "./feishu-jsapi";
 import { 录音没整理成通知, 录音整理好了通知 } from "./notice-sources";
 import { AI整理, 没听清话, 回的不对错 } from "./coach-rec-summary";
+import { AI沟通纪要, 沟通没听清话, 太长错 } from "./follow-rec-summary";
 import { 选通道, 通道错, 请求体上限字节, type 转写通道, type 转写句, type 交的音频 } from "./asr/channel";
 import { 规整, 全坏错, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "./asr/ffmpeg";
-import { 清理一轮, 清理间隔毫秒 } from "./coach-rec-housekeep";
+import { 清理一轮, 清理间隔毫秒 } from "./coach-rec-housekeep"; import { 拍压缩, 压缩让路 } from "./coach-rec-shrink";
 import { 计量调用, 取预估点数, 转写点数, 点数不足错, 本月点数用完错, 转写前判月上限, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
 
 /** 设置「大文件怎么交」（系统管理员在设置 → AI 接入 → 语音转文字里拨）：签名地址（默认）/ 切段 */
@@ -57,8 +58,8 @@ export const 钟间隔毫秒 = 5_000;
 export const 最短毫秒 = 1_000;
 
 type 任务 = { t: string; 起: number };
-const 选 = { id: true, projectId: true, authorId: true, status: true, format: true, segCount: true, audioPath: true, durationMs: true, sampleRate: true, asrTaskId: true, asrSubmittedAt: true, createdAt: true, interrupts: true } as const;
-type 行 = { id: string; projectId: string; authorId: string; status: string; format: string | null; segCount: number; audioPath: string | null; durationMs: number | null; sampleRate: number | null;
+const 选 = { id: true, purpose: true, projectId: true, authorId: true, status: true, format: true, segCount: true, audioPath: true, durationMs: true, sampleRate: true, asrTaskId: true, asrSubmittedAt: true, createdAt: true, interrupts: true } as const;
+type 行 = { id: string; purpose: string; projectId: string; authorId: string; status: string; format: string | null; segCount: number; audioPath: string | null; durationMs: number | null; sampleRate: number | null;
   asrTaskId: string | null; asrSubmittedAt: Date | null; createdAt: Date; interrupts: string | null };
 
 type 内存 = { 退避: Map<string, { 次: number; 下次: number }>; 上次查: Map<string, number>; 在跑: boolean; 整理在跑: boolean; 钟?: ReturnType<typeof setInterval>;
@@ -101,13 +102,13 @@ export function 拼全文(句们: readonly 转写句[]): string {
 }
 
 /** 整理失败：只改还在转写中（或整理中）的；改到了给录的人发通知、清内存 */
-async function 失败(r: { id: string; projectId: string; authorId: string }, 话: string, 从: "转写中" | "整理中" = "转写中"): Promise<void> {
+async function 失败(r: { id: string; projectId: string; authorId: string; purpose: string }, 话: string, 从: "转写中" | "整理中" = "转写中"): Promise<void> {
   存.退避.delete(r.id);
   存.上次查.delete(r.id);
   const 改 = await 主题写(() => prisma.entCoachRecording.updateMany({ where: { id: r.id, status: 从, deletedAt: null }, data: { status: "整理失败", error: 话.slice(0, 300), endedAt: new Date(), remindedAt: null } }));
   if (改.count !== 1) return;
   console.warn(`[录音转写] ${r.id} 整理失败：${话.slice(0, 120)}`);
-  await 录音没整理成通知(r.authorId, { id: r.id, projectId: r.projectId }, 话);
+  await 录音没整理成通知(r.authorId, { id: r.id, projectId: r.projectId, purpose: r.purpose }, 话);
 }
 
 /** 交不上（可重试的）：按 30 秒 / 2 分钟 / 10 分钟排下一次；三次都用完 → 整理失败 */
@@ -157,7 +158,7 @@ async function 交一条(r: 行, 通道: 转写通道 | null, 现在: number): P
   if (规.时长毫秒 < 最短毫秒) return 失败(r, "录音太短（不到 1 秒），没有可转的内容");
   // 重试时规整出的格式变了（比如上次 copy 成 ogg、这次重编成 m4a）：旧的 asr.* 删掉，目录里只留这一份（PR4 审查）
   for (const f of await fsp.readdir(目录).catch(() => [] as string[])) {
-    if (/^asr\.[a-z0-9]{2,4}$/.test(f) && path.join(目录, f) !== 规.文件) await fsp.rm(path.join(目录, f), { force: true }).catch(() => {});
+    if (是规整件名(f) && path.join(目录, f) !== 规.文件) await fsp.rm(path.join(目录, f), { force: true }).catch(() => {});
   }
   const 相对 = path.relative(录音根(), 规.文件);
   await 主题写(() => prisma.entCoachRecording.updateMany({
@@ -224,10 +225,10 @@ async function 交一条(r: 行, 通道: 转写通道 | null, 现在: number): P
   }
 }
 
-/** 已经规整好的 asr.*（audioPath 指着、文件在）：原始段删了以后重新转写用 */
+/** 已经规整好的 asr.*、沟通压小的 asr-s.m4a（audioPath 指着、文件在）：原始段删了以后重新转写用 */
 async function 现成规整件(r: 行): Promise<规整结果 | null> {
   const f = 认录音文件(r.audioPath);
-  if (!f || !/^asr\.[a-z0-9]{2,4}$/.test(path.basename(f)) || !r.format) return null;
+  if (!f || !是规整件名(path.basename(f)) || !r.format) return null;
   if (!(await fsp.stat(f).then((x) => x.isFile() && x.size > 0, () => false))) return null;
   const 时长毫秒 = r.durationMs ?? (await 读时长(f).catch(() => null));
   return { 文件: f, 格式: r.format as 规整结果["格式"], 采样率: r.sampleRate, 时长毫秒, 重编码: false };
@@ -339,10 +340,16 @@ export function 整理请求号(r: { id: string; asrTaskId: string | null; asrSu
   return `coach-rec-${r.id}-${r.asrTaskId ? r.asrTaskId.length + ":" + r.asrTaskId.slice(0, 40) : "-"}-${r.asrSubmittedAt?.getTime() ?? 0}-${r.endedAt?.getTime() ?? 0}`;
 }
 
+/** 沟通用途：换成五样纪要，没有主题（T-0519） */
+async function 整理沟通(r: Parameters<typeof 整理请求号>[0] & { authorId: string; transcript: string | null }) {
+  const { 纪要, 调了 } = await AI沟通纪要(r.transcript ?? "", "录音转写", { 用户: r.authorId, 请求号: 整理请求号(r) });
+  return 纪要 ? { 可总结: true as const, 主题: null, 要点: 纪要, 调了 } : { 可总结: false as const, 调了 };
+}
+
 /** 调了模型记一笔 ai_use（coachSum「录音点评整理」）；记不上不挡 */
-async function 记整理用量(r: { id: string; authorId: string }): Promise<void> {
+async function 记整理用量(r: { id: string; authorId: string; purpose: string }): Promise<void> {
   const 作者 = await defaultClient.user.findUnique({ where: { id: r.authorId }, select: { id: true, name: true } }).catch(() => null);
-  if (作者) await recordAudit({ user: 作者, action: "ai_use", entity: "Ai", entityId: "coachSum", summary: "录音点评整理", detail: { 对象: r.id } }).catch(() => {});
+  if (作者) await recordAudit({ user: 作者, action: "ai_use", entity: "Ai", ...(r.purpose === "沟通" ? { entityId: "followSum", summary: "沟通录音整理" } : { entityId: "coachSum", summary: "录音点评整理" }), detail: { 对象: r.id } }).catch(() => {});
 }
 
 /**
@@ -352,28 +359,31 @@ async function 记整理用量(r: { id: string; authorId: string }): Promise<voi
  * 一次一条（模型一次最多两分钟，单独一条线，不挡转写轮询）。服务重启时还在整理中的：重启后这里接着再整理一次（不另判失败）
  */
 export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: number } = {}): Promise<number> {
-  if (!(await 录音点评开着())) return 0;
+  const 用途们 = await 开着的用途();
+  if (!用途们.length) return 0;
   const 现在 = opt.现在 ?? Date.now();
   const 别碰 = [...整理别碰()].filter(([, 到]) => 到 > 现在).map(([id]) => id);
   const r = await defaultClient.entCoachRecording.findFirst({
-    where: { status: "整理中", deletedAt: null, ...(别碰.length ? { id: { notIn: 别碰 } } : {}) },
+    where: { status: "整理中", ...用途条件(用途们), deletedAt: null, ...(别碰.length ? { id: { notIn: 别碰 } } : {}) },
     orderBy: { updatedAt: "asc" },
-    select: { id: true, projectId: true, authorId: true, transcript: true, speakers: true, asrTaskId: true, asrSubmittedAt: true, endedAt: true, interrupts: true },
+    select: { id: true, purpose: true, projectId: true, authorId: true, transcript: true, speakers: true, asrTaskId: true, asrSubmittedAt: true, endedAt: true, interrupts: true },
   });
   if (!r) return 0;
   if (!r.transcript) {
     await 失败(r, "转写结果不在了，点「重试整理」重新转写", "整理中");
     return 1;
   }
-  let 果: Awaited<ReturnType<typeof AI整理>>;
+  const 沟通 = r.purpose === "沟通";
+  let 果: { 调了: boolean } & ({ 可总结: false } | { 可总结: true; 主题: string | null; 要点: string });
   try {
-    果 = await 计量调用({ 入口: "ai-coach-rec", 用户: r.authorId, 预估点数: () => 取预估点数("ai-coach-rec"), 请求号: 整理请求号(r) }, () => (opt.整理 ?? AI整理)(r.transcript!, r.speakers, 读任务们(r.asrTaskId).length > 1));
+    果 = 沟通 ? await 整理沟通(r) : await 计量调用({ 入口: "ai-coach-rec", 用户: r.authorId, 预估点数: () => 取预估点数("ai-coach-rec"), 请求号: 整理请求号(r) }, () => (opt.整理 ?? AI整理)(r.transcript!, r.speakers, 读任务们(r.asrTaskId).length > 1));
   } catch (e) {
     // 模型回了但内容认不出（回的不对错）：调过模型，照记用量（PR5 审查）
     if (e instanceof 回的不对错) await 记整理用量(r);
     console.warn(`[录音整理] ${r.id} 整理出错`, (e as { status?: number } | null)?.status ?? "", (e as Error | null)?.name ?? "未知错误"); // 不打原文：里面可能带上游正文（T-1061）
     const 原话 = e instanceof Error && /[\u4e00-\u9fa5]/.test(e.message) ? e.message.replace(/（模型 [^）]*）/g, "").replace(/[，。]?请?稍后(再)?重试。?$/, "").replace(/[，。]?请再试一次。?$/, "").slice(0, 80) : "AI 没回话";
-    await 失败(r, `AI 没整理成（${原话}），可以点「重试整理」，或者打开确认框自己写主题和要点发出`, "整理中");
+    if (e instanceof 太长错) await 失败(r, `${e.message}，请看着文字自己写`, "整理中");
+    else await 失败(r, `AI 没整理成（${原话}），可以点「重试整理」，或者${沟通 ? "看着文字自己写" : "打开确认框自己写主题和要点发出"}`, "整理中");
     return 1;
   }
   // 调了模型就先记用量（后面写库失败也算调过一次）
@@ -385,7 +395,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
       // endedAt：草稿 7 天从这一刻算（PR6），提醒过的重新算
       data: 果.可总结
         ? { status: "待确认", draftTitle: 果.主题, draftBody: 果.要点, error: null, endedAt: new Date(现在), remindedAt: null }
-        : { status: "待确认", draftTitle: null, draftBody: null, error: 没听清话, endedAt: new Date(现在), remindedAt: null },
+        : { status: "待确认", draftTitle: null, draftBody: null, error: 沟通 ? 沟通没听清话 : 没听清话, endedAt: new Date(现在), remindedAt: null },
     }));
   } catch (e) {
     // 写库失败（锁住、磁盘问题）：算一次失败，不留在整理中让下一轮再调模型（PR5 审查）；连失败也写不进的，这条 10 分钟内不再拿出来
@@ -398,7 +408,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
     return 1;
   }
   整理别碰().delete(r.id);
-  if (改.count === 1) await 录音整理好了通知(r.authorId, { id: r.id, projectId: r.projectId }, 坏段话(r.interrupts));
+  if (改.count === 1) await 录音整理好了通知(r.authorId, { id: r.id, projectId: r.projectId, purpose: r.purpose }, 坏段话(r.interrupts));
   return 1;
 }
 
@@ -407,8 +417,9 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
  */
 export async function 转写一轮(opt: { 现在?: number; 通道?: 转写通道 | null } = {}): Promise<{ 交: number; 查: number }> {
   const 数 = { 交: 0, 查: 0 };
-  if (!(await 录音点评开着())) return 数;
-  const 行们 = (await defaultClient.entCoachRecording.findMany({ where: { status: "转写中", deletedAt: null }, select: 选, orderBy: { updatedAt: "asc" }, take: 200 })) as 行[];
+  const 用途们 = await 开着的用途();
+  if (!用途们.length) return 数;
+  const 行们 = (await defaultClient.entCoachRecording.findMany({ where: { status: "转写中", ...用途条件(用途们), deletedAt: null }, select: 选, orderBy: { updatedAt: "asc" }, take: 200 })) as 行[];
   if (!行们.length) return 数;
   const 现在 = opt.现在 ?? Date.now();
   const 通道 = opt.通道 !== undefined ? opt.通道 : await 选通道();
@@ -418,7 +429,7 @@ export async function 转写一轮(opt: { 现在?: number; 通道?: 转写通道
   }
   const 待交 = 行们.find((x) => !x.asrSubmittedAt && (存.退避.get(x.id)?.下次 ?? 0) <= 现在);
   if (待交) {
-    数.交 += 1;
+    数.交 += 1; 压缩让路();
     await 交一条(待交, 通道, 现在).catch(async (e) => {
       console.warn(`[录音转写] ${待交.id} 交的时候出错：${e instanceof Error ? e.message.slice(0, 200) : e}`);
       await 退一步(待交, "提交转写时出错了，稍后会自动再试", 现在).catch(() => {});
@@ -427,10 +438,10 @@ export async function 转写一轮(opt: { 现在?: number; 通道?: 转写通道
   return 数;
 }
 
-/** 起钟（instrumentation.ts 跑后台任务时调）：每 5 秒一轮，转写、整理两条线各自跑，上一轮没跑完就跳过这一轮；清理（PR6）每小时一轮 */
+/** 起钟（instrumentation.ts 跑后台任务时调）：每 5 秒一轮，转写、整理两条线各自跑，上一轮没跑完就跳过这一轮；清理（PR6）每小时一轮；沟通录音压小（coach-rec-shrink.ts）自己管节拍 */
 export function 启动转写钟(间隔 = 钟间隔毫秒): void {
   if (存.钟) return;
-  存.钟 = setInterval(() => {
+  存.钟 = setInterval(() => { 拍压缩();
     if (!存.清理在跑 && Date.now() - (存.上次清理 ?? 0) >= 清理间隔毫秒) {
       存.清理在跑 = true;
       存.上次清理 = Date.now();

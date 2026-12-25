@@ -1,6 +1,7 @@
 /**
  * 企业版主渠道读写（2026-11-08）。规矩见 channel-main-core.ts。
  */
+import { 请求内记住 } from "@/lib/request-memo";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 拆主子, 历史渠道分类, 是历史渠道, 历史渠道报错, 主渠道入口前缀, 是主渠道入口, 渠道启用, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
@@ -98,7 +99,11 @@ export function 带主属性(行们: readonly (来源选项 & { main: { attr: st
  * 主渠道启用、不是「历史渠道」组（P-渠道-06）、底下一条渠道都没有（停用的也算有：停掉的单一入口不再冒出来）。
  * 属性带主渠道自己的；按排序、名字排
  */
-export async function 主渠道入口们(db: 库 = prisma): Promise<来源选项[]> {
+export function 主渠道入口们(db: 库 = prisma): Promise<来源选项[]> {
+  // 客户页一次渲染里可选渠道、来源选项各要一遍：默认库的请求内只读一遍（写过库就现读，request-memo）；事务里照旧现读
+  return db === prisma ? 请求内记住("主渠道入口们", () => 读主渠道入口们(db)) : 读主渠道入口们(db);
+}
+async function 读主渠道入口们(db: 库): Promise<来源选项[]> {
   const 们 = await db.entChannelMain.findMany({
     where: { active: true, OR: [{ category: null }, { category: { not: 历史渠道分类 } }], channels: { none: {} } },
     select: { id: true, name: true, attr: true },

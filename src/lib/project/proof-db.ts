@@ -17,7 +17,6 @@
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
-import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
@@ -28,8 +27,6 @@ import { notify } from "@/lib/enterprise/notify";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能编辑项目, 能填结算, 能撤销结算确认, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 凭证写, 看全部 } from "@/lib/team-scope";
-import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 公海名打码 } from "@/lib/pool-phone-mask";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 给界面, 存附件, 删附件 } from "@/lib/attachments";
 import { 不收说明, 每条最多, 规整文件名 } from "@/lib/attachment-rules";
@@ -38,18 +35,23 @@ import { 凭证开着, 口径, 发票合计生效 } from "./proof-switch";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 汇率待补 } from "./payment-fx";
+import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 核手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
+import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { 凭证不收说明, 发票作废原因选项, 退回原因选项 } from "./proof-card";
 import { 开票分母含算法 } from "./fee-algo";
 import { 费用口径of } from "./invoiced-state";
 import { 开票超可开票话 } from "./settle-view";
-import { 钱同, 旧金额过期, 判改金额 } from "./invoice-change";
+import { 旧金额过期, 判改金额 } from "./invoice-change";
 import {
   规整发票, 已开票合计of, 超可开票, 回款已确认, 能传凭证口径, 确认后能改发票, 撤销原因上限,
   规整原因, 其他原因前缀, 外币没汇率不能确认话, 凭证关着话, 不能看凭证话, 不能传凭证话, 只有财务传凭证话, 不能写发票话, 不能确认回款话, 不能撤销回款确认话, 撤销要原因话, 原因太长话, 作废要原因话, 发票已作废话,
-  发票号码要填话, 同号声明不能改话, 同号要核对话, 已录说明, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 同号先到话, 确认后不能改话, 确认后发票附件不能删话,
+  发票号码要填话, 同号声明不能改话, 已录说明, 同号币种不同话, 同号超整张话, 同号被引用话, 同号先到话, 确认后不能改话, 确认后发票附件不能删话,
   已确认锁住话, 没确认不能撤销话, 确认后还能补凭证, 还欠凭证, 是无凭证原因, 没凭证要选话, 退回要原因话, 凭证已退回话, 已确认不能退回话, 不能退回凭证话, 退回的不能删话, 结算确认后不能改发票话, 回款不在话, 发票不在话, 项目不在话, 公海里不能写话, 附件不在话,
   type 已开票合计结果, type 凭证上传口径, type 无凭证原因, type 已录项,
 } from "./proof-rules";
+import { 查号, 组首, 金额和, type 号三列, 判号, 撞同号, 声明不一致, 按订单清单 } from "./proof-number";
+export { 同号指纹 } from "./proof-number";
 
 export type 凭证操作人 = 谁 & { name: string };
 type 错 = { ok: false; error: string; /** 跨订单没超总额、要财务核对：已经录过这个号码的订单清单（带标记再提交才存） */ 需核对?: 已录项[]; /** 随清单下发的指纹（号码 + 已录发票 id 排序）：界面核对后原样带回，服务端保存时按现在的已录发票重算比对 */ 核对指纹?: string };
@@ -82,7 +84,7 @@ async function 撤销头(model: string, me: 谁): Promise<错 | { org: 组织 | 
 }
 
 async function 记日志(tx: { auditLog: typeof prisma.auditLog }, me: 凭证操作人, action: string, p: { id: string; name: string }, 摘要: string, detail: unknown, at?: Date) {
-  await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify(detail), ...(at ? { at } : {}) } });
+  return tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）`, detail: JSON.stringify(detail), ...(at ? { at } : {}) } }).then((行) => 行.id);
 }
 
 // ---------------------------------------------------------------- 谁能做什么（纯函数，服务端判）
@@ -161,76 +163,6 @@ async function 超开提醒(tx: Prisma.TransactionClient, p: 项目行, 合: 已
   return 超可开票(合.数, await 开票分母含算法(tx, p, 费用口径of()), 合.币种, p.contractCurrency || p.currency) ? { 提醒: 开票超可开票话 } : {};
 }
 
-type 号行 = { id: string; projectId: string; amount: number | null; currency: string; orderCount: number | null; invoiceTotal: number | null; noHead: number | null; 说: 已录项 };
-/**
- * 这个号码现在有效（没作废）的发票，可排除一行（改自己时）。连回收站里的订单一起查（唯一索引不看回收站，查重也不能看不见），
- * 每行带「录在哪个订单、谁录的」（订单名按公海名打码处理）。只有财务名单和系统管理员走到这里，写订单名不算越权。
- */
-const 查号 = (tx: { entProjectInvoice: typeof prisma.entProjectInvoice; user: typeof prisma.user }, 号: string, 排除: string | null): Promise<号行[]> =>
-  看已删(() => 看全部(async () => {
-    const 行们 = await tx.entProjectInvoice.findMany({
-      where: { invoiceNo: 号, voidedAt: null, ...(排除 ? { id: { not: 排除 } } : {}) }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: { id: true, projectId: true, amount: true, currency: true, orderCount: true, invoiceTotal: true, noHead: true, createdById: true, project: { select: { name: true, deletedAt: true, pooledAt: true, customer: { select: { pool: { select: { customerId: true } } } } } } },
-    });
-    const 人 = new Map<string, string>();
-    const ids = [...new Set(行们.map((r) => r.createdById).filter((x): x is string => !!x))];
-    if (ids.length) for (const u of await 分段查(ids, (s) => tx.user.findMany({ where: { id: { in: s } }, select: { id: true, name: true } }))) 人.set(u.id, u.name);
-    return 行们.map((r): 号行 => {
-      const 公海 = !!r.project.pooledAt || !!r.project.customer?.pool;
-      return {
-        id: r.id, projectId: r.projectId, amount: r.amount, currency: r.currency, orderCount: r.orderCount, invoiceTotal: r.invoiceTotal, noHead: r.noHead,
-        说: { 订单名: 公海名打码(r.project.name, 公海), 登记人: r.createdById ? 人.get(r.createdById) ?? "已不在的成员" : "未知", 在回收站: r.project.deletedAt != null, 在公海: 公海 },
-      };
-    });
-  }));
-const 组首 = (们: 号行[]): 号行 => 们.find((o) => o.noHead === 1) ?? 们[0];
-const 金额和 = (们: 号行[]) => 们.reduce((t, o) => t + (o.amount ?? 0), 0);
-
-/** 同号核对的指纹：号码 + 现在已录（有效）发票的 id 排序。清单一变（换了订单、多了少了一张）指纹就变，比只数个数严 */
-export const 同号指纹 = (号: string, 他们: readonly { id: string }[]): string =>
-  createHash("sha256").update(JSON.stringify([号, 他们.map((o) => o.id).sort()])).digest("hex").slice(0, 24);
-
-type 号三列 = { noHead: number | null; orderCount: number | null; invoiceTotal: number | null };
-/** 同一个订单（项目）只列一次，登记人合并 */
-function 按订单清单(们: 号行[]): 已录项[] {
-  const m = new Map<string, 已录项>();
-  for (const o of 们) {
-    const 前 = m.get(o.projectId);
-    if (!前) m.set(o.projectId, { ...o.说 });
-    else if (!前.登记人.split("、").includes(o.说.登记人)) 前.登记人 += `、${o.说.登记人}`;
-  }
-  return [...m.values()];
-}
-/** 提交的声明（填了的那几格）和首张的声明不一致 = true；没填的格当「跟首张走」，不算不一致 */
-const 声明不一致 = (好: { orderCount: number | null; invoiceTotal: number | null }, 首: { orderCount: number | null; invoiceTotal: number | null }) =>
-  (好.orderCount != null && 好.orderCount !== 首.orderCount) || (好.invoiceTotal != null && !钱同(好.invoiceTotal, 首.invoiceTotal));
-/**
- * 一张发票要用这个号码：看已有的有效发票（作废的不算，回收站里的订单算）怎么说。
- *   没有 = 它是首张（带它自己的「含几个订单」声明）；同项目已有 = 拦；别的订单已有 = 首张必须声明过含几个订单（E-1300①、E-1304 同意的例外），
- *   且声明不能和首张不一样、订单数没用完、币种一致、各订单金额合计不超过整张票金额；后加的行抄首张的声明。
- *   以上都过了、但别的订单已经在用：先回「需核对 + 已录订单清单」，界面核对后带清单随附的「核对指纹」再提交（服务端按现在的已录发票重算，对不上就重新核对）才存；没标记服务端不存。
- *   拦住的话都带「录在哪个订单、谁录的」。
- */
-function 判号(他们: 号行[], projectId: string, 好: { invoiceNo: string; currency: string; amount: number | null; orderCount: number | null; invoiceTotal: number | null }, 核对标记: unknown): { error: string; 需核对?: 已录项[]; 核对指纹?: string } | 号三列 {
-  if (!他们.length) return { noHead: 1, orderCount: 好.orderCount, invoiceTotal: 好.invoiceTotal };
-  const 本项目的 = 他们.filter((o) => o.projectId === projectId);
-  if (本项目的.length) return { error: 本项目同号话 + 已录说明(按订单清单(本项目的)) };
-  const 说 = 已录说明(按订单清单(他们));
-  const 首 = 组首(他们);
-  if ((首.orderCount ?? 0) < 2) return { error: 同号没声明话 + 说 };
-  if (声明不一致(好, 首)) return { error: 同号声明不能改话 + 说 };
-  const 单数 = new Set(他们.map((o) => o.projectId)).size;
-  if (单数 + 1 > 首.orderCount!) return { error: 同号订单满话 + 说 };
-  if (首.currency !== 好.currency) return { error: 同号币种不同话 + 说 };
-  if (好.amount != null && 首.invoiceTotal != null && 金额和(他们) + 好.amount > 首.invoiceTotal + 0.005) return { error: 同号超整张话 + 说 };
-  const 指纹 = 同号指纹(好.invoiceNo, 他们);
-  if (核对标记 !== 指纹) return { error: 同号要核对话 + 说, 需核对: 按订单清单(他们), 核对指纹: 指纹 };
-  return { noHead: null, orderCount: 首.orderCount, invoiceTotal: 首.invoiceTotal };
-}
-
-/** 库层唯一索引挡下的（两人同时录同号，后到的被库挡住）：认出来说「先到的为准」 */
-const 撞同号 = (e: unknown) => (e as { code?: string } | null)?.code === "P2002" || /UNIQUE constraint failed/i.test(e instanceof Error ? e.message : "");
-
 function 发票权限(me: 谁, org: 组织 | null, p: 项目行): string | null {
   if (p.deletedAt) return 项目不在话;
   if (p.pooledAt) return 公海里不能写话;
@@ -263,10 +195,13 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
 }
 
 /** 改一张发票（金额 / 币种 / 开票日）。签名同 建发票，第二个参数换成 invoiceId；金额、币种或整张票金额变了要带 amountReason（T-0751），prevAmount / prevCurrency / prevInvoiceTotal = 打开表单时看到的旧金额 */
-export async function 改发票(me: 凭证操作人, invoiceId: string, x: unknown): Promise<发票写结果> {
+export async function 改发票(me: 凭证操作人, invoiceId: string, x: unknown, 界面 = false): Promise<发票写结果> {
   const h = await 头("EntProjectInvoice");
   if ("ok" in h) return h;
-  return 凭证写(() => 查完再写(async (tx) => {
+  // 原因填写开着时界面交来的是整句（T-1041）；对账那条路是固定写法，照旧
+  const 手填 = 界面 && 原因填写开着() ? await 读原因门槛() : null;
+  const 待归: string[] = [];
+  const 结果 = await 凭证写(() => 查完再写(async (tx) => {
     const i = await tx.entProjectInvoice.findUnique({ where: { id: String(invoiceId ?? "") }, include: { project: { select: 项目选 } } });
     if (!i) return 拒(发票不在话);
     const p = i.project;
@@ -301,33 +236,40 @@ export async function 改发票(me: 凭证操作人, invoiceId: string, x: unkno
       if ("error" in 号) return 拒(号.error, 号.需核对, 号.核对指纹);
       号列 = 号;
     }
-    const 改额 = 判改金额(i, 好, 号列, x, 口径.发票录金额);
+    const 改额 = 判改金额(i, 好, 号列, x, 口径.发票录金额, 手填);
     if (改额.error !== undefined) return 拒(改额.error);
     await tx.entProjectInvoice.update({ where: { id: i.id }, data: { amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate, invoiceNo: 好.invoiceNo, ...号列 } });
-    await 记日志(tx, me, "invoice-update", p, 改额.摘要 ?? "改了一张发票", { 发票: i.id, 改前: { 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null }, 改后: { 号码: 好.invoiceNo, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate?.toISOString() ?? null }, ...改额.留痕 });
+    const 志 = await 记日志(tx, me, "invoice-update", p, 改额.摘要 ?? "改了一张发票", { 发票: i.id, 改前: { 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null }, 改后: { 号码: 好.invoiceNo, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate?.toISOString() ?? null }, ...改额.留痕 });
+    if (手填 && 改额.留痕) 待归.push(await 记原因待归(tx, { 来源: "改发票金额", sourceId: `${i.id}:${志}`, 原文: 改额.留痕.原因, authorId: me.id }));
     const 项 = (await 改写合同列([p], tx))[0];
     const 合 = await 发票合计们(tx, 项);
     return { ok: true as const, id: i.id, projectId: p.id, 合计: 合, ...(await 超开提醒(tx, 项, 合)) };
   })).catch((e) => { if (撞同号(e)) return 拒(同号先到话); throw e; });
+  请归原因(待归);
+  return 结果;
 }
 
 /**
  * 作废一张发票（软作废，金额第二刀 M）：行和附件都留着，打上 voidedAt / voidedById / voidReason；作废原因必填（≤ 200 字）；不计入已开票合计，列表里仍能看到「已作废」。
  * 已经作废 = 当作成功、不重复留痕（两人同时点只算一次）；不做「恢复」。签名：(me, invoiceId, 原因) => { ok, id, projectId, 合计 } | { ok: false, error }
  */
-export async function 作废发票(me: 凭证操作人, invoiceId: string, 原因: string, 现在: Date = new Date()): Promise<发票写结果> {
+export async function 作废发票(me: 凭证操作人, invoiceId: string, 原因: string, 现在: Date = new Date(), 界面 = false): Promise<发票写结果> {
   const h = await 头("EntProjectInvoice");
   if ("ok" in h) return h;
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(作废要原因话);
-  const 判 = 规整原因(说, 发票作废原因选项); if (!判.ok) return 拒(判.error);
-  return 凭证写(() => 查完再写(async (tx) => {
+  // 原因填写开着时界面交来的是整句（T-1041）；对账导入那条路是固定写法，照旧按名单认
+  const 手填 = 界面 && 原因填写开着() ? await 读原因门槛() : null;
+  const 判 = 手填 ? 核手填原因(说, 手填, "发票作废") : 规整原因(说, 发票作废原因选项); if (!判.ok) return 拒(判.error);
+  const 待归: string[] = [];
+  const 结果 = await 凭证写(() => 查完再写(async (tx) => {
     const i = await tx.entProjectInvoice.findUnique({ where: { id: String(invoiceId ?? "") }, include: { project: { select: 项目选 } } });
     if (!i) return 拒(发票不在话);
     const p = i.project;
     const 挡 = 发票权限(me, h.org, p);
     if (挡) return 拒(挡);
     const 赢 = await tx.entProjectInvoice.updateMany({ where: { id: i.id, voidedAt: null }, data: { voidedAt: 现在, voidedById: me.id, voidReason: 判.值 } });
+    if (手填 && 赢.count) 待归.push(await 记原因待归(tx, { 来源: "发票作废", sourceId: i.id, 原文: 判.值, authorId: me.id }));
     // 首张作废、同号还有别的订单在用：把最早的一张提成新的首张（声明已抄在每一行上，不丢）
     if (赢.count && i.invoiceNo && i.noHead === 1) {
       const 余 = await 查号(tx, i.invoiceNo, i.id);
@@ -336,6 +278,8 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
     if (赢.count) await 记日志(tx, me, "invoice-void", p, "作废了一张发票", { 发票: i.id, 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null, 原因: 判.值 }, 现在);
     return { ok: true as const, id: i.id, projectId: p.id, 合计: await 发票合计们(tx, (await 改写合同列([p], tx))[0]) };
   }));
+  请归原因(待归);
+  return 结果;
 }
 
 // ---------------------------------------------------------------- 读已开票合计（给开票页 / 项目详情等读已开票金额的入口）
@@ -495,7 +439,7 @@ export async function 删凭证附件(me: 凭证操作人, attachmentId: string)
  * 列一笔回款（或一张发票）的凭证附件。看不到金额的人、开关关着、父记录不在了（回款删了 / 发票作废了）、项目在回收站里：一律拒、不返回附件。
  * 签名：(me, 挂在) => { ok: true, 附件们, 能传 } | { ok: false, error }
  */
-export async function 列凭证附件(me: 谁, 挂: 凭证挂在): Promise<{ ok: true; 附件们: (ReturnType<typeof 给界面> & { sha256?: string | null })[]; 能传: boolean; 能删: boolean; 能退回: boolean } | 错> {
+export async function 列凭证附件(me: 谁, 挂: 凭证挂在): Promise<{ ok: true; 附件们: (ReturnType<typeof 给界面> & { sha256?: string | null })[]; 能传: boolean; 能删: boolean; 能退回: boolean; 原因门槛?: 原因门槛 } | 错> {
   if (!凭证开着()) return 拒(凭证关着话);
   const org = await 权限组织();
   const 父 = await 找父(prisma, 挂);
@@ -504,7 +448,7 @@ export async function 列凭证附件(me: 谁, 挂: 凭证挂在): Promise<{ ok:
   const 键 = "paymentId" in 挂 ? { paymentId: 挂.paymentId } : { invoiceId: 挂.invoiceId };
   const 行们 = await prisma.attachment.findMany({ where: 键, orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, size: true, width: true, height: true, createdAt: true, sha256: true } });
   const 能退回 = !!父.回款 && !回款已确认(父.回款) && 能确认回款(me, org, 项目权限(父.p));
-  return { ok: true, 附件们: 附件名公海码(行们, await 附件客户在公海({ projectId: 父.p.id })).map(({ sha256, ...r }) => ({ ...给界面(r), ...("paymentId" in 挂 ? { sha256 } : {}) })), 能传: 凭证写权限(me, org, 父) === null, 能删: 凭证写权限(me, org, 父, "删") === null, 能退回 };
+  return { ok: true, ...(能退回 && 原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}), 附件们: 附件名公海码(行们, await 附件客户在公海({ projectId: 父.p.id })).map(({ sha256, ...r }) => ({ ...给界面(r), ...("paymentId" in 挂 ? { sha256 } : {}) })), 能传: 凭证写权限(me, org, 父) === null, 能删: 凭证写权限(me, org, 父, "删") === null, 能退回 };
 }
 
 /** 凭证附件只挂在回款 / 发票上：补上它的项目，好判客户在不在公海（pool-attach-name.ts）；别的附件原样 */
@@ -549,7 +493,9 @@ export async function 退回凭证(me: 凭证操作人, attachmentId: string, �
   if ("ok" in h) return h;
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(退回要原因话);
-  const 判 = 规整原因(说, 退回原因选项); if (!判.ok) return 拒(判.error);
+  const 手填 = 原因填写开着() ? await 读原因门槛() : null;
+  const 判 = 手填 ? 核手填原因(说, 手填, "凭证退回") : 规整原因(说, 退回原因选项); if (!判.ok) return 拒(判.error);
+  const 待归: string[] = [];
   const 结果 = await 凭证写(() => 查完再写(async (tx) => {
     const a = await tx.attachment.findUnique({ where: { id: String(attachmentId ?? "") }, select: { id: true, userId: true, paymentId: true, name: true, returnedAt: true } });
     if (!a || !a.paymentId) return 拒(附件不在话);
@@ -564,10 +510,12 @@ export async function 退回凭证(me: 凭证操作人, attachmentId: string, �
     // 条件更新：只有「还没退回」的行会被改
     const n = (await tx.attachment.updateMany({ where: { id: a.id, returnedAt: null }, data: { returnedAt: 现在, returnedById: me.id, returnReason: 判.值 } })).count;
     if (n !== 1) return 拒(凭证已退回话);
+    if (手填) 待归.push(await 记原因待归(tx, { 来源: "凭证退回", sourceId: a.id, 原文: 判.值, authorId: me.id }));
     await 记日志(tx, me, "proof-return", p, "退回了一个回款凭证", { 附件: a.id, name: a.name, 回款: 父.回款.id, 原因: 判.值, 上传人: a.userId }, 现在);
     return { ok: true as const, projectId: p.id, paymentId: 父.回款.id, projectName: p.name, 上传人: a.userId, 文件名: a.name };
   }));
   if (!结果.ok) return 结果;
+  请归原因(待归);
   // 通知上传的人去重传（自己退自己的不用通知）；通知出错不连累退回
   if (结果.上传人 && 结果.上传人 !== me.id) {
     await notify([结果.上传人], {
@@ -627,13 +575,21 @@ export async function 确认回款(me: 凭证操作人, paymentId: string, 现�
 }
 
 /** 撤销回款确认：只有系统管理员，原因必填（≤ 200 字）；清掉确认人和确认时刻，旧的确认人 / 时刻 / 原因写进留痕。签名：(me, paymentId, 原因, 现在?) => 回款确认结果 */
-export async function 撤销回款确认(me: 凭证操作人, paymentId: string, 原因: string, 现在: Date = new Date()): Promise<回款确认结果> {
+export async function 撤销回款确认(me: 凭证操作人, paymentId: string, 原因: string, 现在: Date = new Date(), 界面 = false): Promise<回款确认结果> {
   const h = await 撤销头("EntProjectPayment", me);
   if ("ok" in h) return h;
-  const 说 = typeof 原因 === "string" ? 原因.trim() : "";
+  let 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(撤销要原因话);
+  // 原因填写开着时界面交来的按手填核（T-1041）；对账那条路照旧
+  const 手填 = 界面 && 原因填写开着() ? await 读原因门槛() : null;
+  if (手填) {
+    const 判 = 核手填原因(说, 手填, "撤销回款");
+    if (!判.ok) return 拒(判.error);
+    说 = 判.值;
+  }
   if ([...说].length > 撤销原因上限) return 拒(原因太长话);
-  return 凭证写(() => 查完再写(async (tx) => {
+  const 待归: string[] = [];
+  const 结果 = await 凭证写(() => 查完再写(async (tx) => {
     const r = await tx.entProjectPayment.findUnique({ where: { id: String(paymentId ?? "") }, include: { project: { select: 项目选 } } });
     if (!r) return 拒(回款不在话);
     const p = r.project;
@@ -643,9 +599,12 @@ export async function 撤销回款确认(me: 凭证操作人, paymentId: string,
     if (!回款已确认(r)) return 拒(没确认不能撤销话);
     const 赢 = await 条件撤销(tx, r.id);
     if (!赢) return 拒(没确认不能撤销话);
-    await 记日志(tx, me, "payment-revoke", p, "撤销了一笔回款确认", { 回款: r.id, 原因: 说, 改前: { 确认人: r.confirmedById, 确认时刻: r.confirmedAt?.toISOString() ?? null, 没凭证: r.noProofKind } }, 现在);
+    const 志 = await 记日志(tx, me, "payment-revoke", p, "撤销了一笔回款确认", { 回款: r.id, 原因: 说, 改前: { 确认人: r.confirmedById, 确认时刻: r.confirmedAt?.toISOString() ?? null, 没凭证: r.noProofKind } }, 现在);
+    if (手填) 待归.push(await 记原因待归(tx, { 来源: "撤销回款", sourceId: `${r.id}:${志}`, 原文: 说, authorId: me.id }));
     return { ok: true as const, paymentId: r.id, projectId: p.id, 变了: true, 确认人: null, 确认时刻: null };
   }));
+  请归原因(待归);
+  return 结果;
 }
 
 export type 回款确认项 = { paymentId: string; 已确认: boolean; 确认人: string | null; 确认时刻: string | null; 凭证数: number; 有效凭证数?: number; 没凭证?: string | null; 欠凭证?: boolean };

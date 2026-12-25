@@ -199,7 +199,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
       const r = await 查重领取(类型, 值, f, 客户id ?? null, 新建 ? { 渠道, 对接人 } : undefined, 附件们.length ? true : undefined, ...(指定 ? [给谁] : []));
       if (!r.ok) { set错(r.error); return; }
       稿.存好了();
-      if (附件们.length) {
+      if (附件们.length && !("记成进程" in r)) { // 记成进程的没有沟通可挂，提示里已说附件没保存
         领成未关(r.提示);
         set传着(true);
         const 没传上 = await 领后传附件(附件们, r.首条附件票, r.接手人);

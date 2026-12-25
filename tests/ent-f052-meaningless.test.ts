@@ -100,7 +100,7 @@ const 造人 = async (email: string, name: string): Promise<人> => {
 /** 甲名下一条线索项目（客户也归甲） */
 async function 线索() {
   序++;
-  const c = await prisma.customer.create({ data: { name: `虚构客户${序}`, phone: `1380000${String(序).padStart(4, "0")}`, salesOwnerId: 甲.id } });
+  const c = await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: `虚构客户${序}`, phone: `1380000${String(序).padStart(4, "0")}`, salesOwnerId: 甲.id } });
   const p = await prisma.project.create({ data: { name: `线索${序}`, customerId: c.id, ownerId: 甲.id, creatorId: 甲.id, phase: "线索", node: "潜客培育", bizLine: "内贸" } });
   return { id: p.id, customerId: c.id };
 }
@@ -189,7 +189,7 @@ describe("服务端拦（企业版）", () => {
     await setSetting(规则.无意义沟通拦.key, true);
     invalidateSettingsCache();
     const 原 = await prisma.followUp.findUniqueOrThrow({ where: { id: 存.id } });
-    const 改 = (content: string, 版本: Date) => saveFollowUp({ id: 存.id, 版本: 版本.toISOString(), customerId: a.customerId, type: "PHONE", title: "", content, status: "已完成", occurredAt: 原.occurredAt.toISOString() });
+    const 改 = (content: string, 版本: Date) => saveFollowUp({ id: 存.id, 版本: 版本.toISOString(), customerId: a.customerId, contactId: 原.contactId, type: "PHONE", title: "", content, status: "已完成", occurredAt: 原.occurredAt.toISOString() });
     expect((await 改("开店", 原.updatedAt)).ok).toBe(true);
     const 好 = await prisma.followUp.findUniqueOrThrow({ where: { id: 存.id } });
     expect((await 改("开店，客户说下月开业", 好.updatedAt)).ok).toBe(true);
@@ -254,7 +254,7 @@ describe("服务端拦（企业版）", () => {
     // 老数据：库里内容末尾带空白（以前的入口没去空白）
     const 原 = await prisma.followUp.update({ where: { id: 存.id }, data: { content: "开店 \n" } });
     const 前一天 = new Date(原.occurredAt.getTime() - 86_400_000).toISOString();
-    const r = await saveFollowUp({ id: 存.id, 版本: 原.updatedAt.toISOString(), customerId: a.customerId, type: "PHONE", title: "", content: "开店 \n", status: "已完成", occurredAt: 前一天 });
+    const r = await saveFollowUp({ id: 存.id, 版本: 原.updatedAt.toISOString(), customerId: a.customerId, contactId: 原.contactId, type: "PHONE", title: "", content: "开店 \n", status: "已完成", occurredAt: 前一天 });
     expect(r.ok, JSON.stringify(r)).toBe(true);
   });
 

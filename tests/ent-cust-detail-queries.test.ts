@@ -28,6 +28,8 @@ vi.mock("@/generated/prisma", async (原) => {
   }
   return { ...m, PrismaClient: 记数Client };
 });
+const 桩 = vi.hoisted(() => ({ 手写开: false }));
+vi.mock("@/lib/enterprise/reason-text-db", async (原) => ({ ...(await 原<object>()), 原因填写开着: () => 桩.手写开 }));
 vi.mock("react", async (原) => {
   const m = await 原<typeof import("react")>();
   const cache = <A extends unknown[], R>(fn: (...a: A) => R) => (...a: A): R => {
@@ -63,6 +65,7 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
+import { 指纹 } from "@/lib/enterprise/ai-judge";
 import { resetDb } from "./reset";
 import { 都等齐, 是连接探测 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -144,6 +147,9 @@ let 甲: 人, 客户: string;
 /** 钟固定在这一刻：范围缓存（10 秒）、设置缓存（兜底 3 秒）按 Date.now() 判到期，量的过程中真实时间走过边界会多 / 少一次重读（时多时少 +11 条的真因），所以 量 全程只拨 Date、固定在这一刻，要验到期就明着往后拨 */
 let 基准 = 0;
 beforeEach(async () => {
+  // 每条用例从头来：请求内缓存（上一条留下的权限组织认的是删掉的账号）、原因手写开关（上一条中途红了不带到下一条）
+  记.缓存.clear();
+  桩.手写开 = false;
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
@@ -181,6 +187,27 @@ async function 量(谁: 人 = 甲, 过时钟毫秒 = 0): Promise<string[]> {
 }
 
 describe("客户详情一次打开的查询条数", () => {
+  it("T-1086 原因类别小条：开着只多一句取类别行、仍在上限内；关着一句都不查", async () => {
+    const p = await prisma.project.findFirstOrThrow({ where: { customerId: 客户, name: "项目二" } }); // 默认停的页签 = 最近改过的在推项目
+    await prisma.entLeadVerify.create({ data: { projectId: p.id, invalidReason: "编造的一句手写无效原因" } });
+    await prisma.entReasonClass.create({ data: { source: "判无效", sourceId: p.id, hash: 指纹("编造的一句手写无效原因"), authorId: 甲.id } });
+    const 类别句 = (l: string[]) => l.filter((q) => q.includes("EntReasonClass"));
+    const 经理 = await 造人("jl", "sales_mgr");
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 经理.id } });
+    忘掉企业版范围(); invalidateSettingsCache();
+    for (const [谁, 上限] of [[甲, 客户详情查询上限], [经理, 121]] as const) {
+      桩.手写开 = false;
+      await 量(谁);
+      const 关 = await 量(谁);
+      expect(类别句(关), 谁.name).toEqual([]);
+      桩.手写开 = true;
+      const 开 = await 量(谁);
+      expect(类别句(开), 谁.name).toHaveLength(1);
+      expect(开.length, 谁.name).toBeLessThanOrEqual(上限);
+    }
+    桩.手写开 = false;
+  });
+
   it("缓存到期（拨过 兜底毫秒）也不多发查询：热 / 冷条数一样，销售、销售管理、系统管理员各一遍", async () => {
     const 经理 = await 造人("jl", "sales_mgr");
     await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 经理.id } });
@@ -247,6 +274,15 @@ describe("客户详情一次打开的查询条数", () => {
     客户三态（P-界面-19）：关着一条都不多（先量关着的基数，同上面那条）；开着时活跃的客户只多 客户钟、状态留痕、冷项目一句 SQL、起算往后挪小表（E-1021）四条，
     不随项目数涨；钟上沉睡 / 待回收的才收齐事实现算（收三态客户 一套固定条数，也不随项目数涨），另给一个上限
   */
+  it("客户页带出当前项目的节点留痕：时间线的系统动态靠它（T-0727）", async () => {
+    for (const { id } of await prisma.project.findMany({ where: { ownerId: 甲.id }, select: { id: true } })) {
+      await prisma.projectNodeLog.create({ data: { projectId: id, userId: 甲.id, fromPhase: "线索", fromNode: "潜客培育", toPhase: "商机", toNode: "需求确认" } });
+    }
+    mocks.user = { ...甲 };
+    const 元素 = (await 以谁的身份(甲.id, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never))) as { props: { 项目数据: { 当前: { p: { logs: unknown[] } } } } };
+    expect(元素.props.项目数据.当前.p.logs).toHaveLength(1);
+  });
+
   it("三态关着不多查；开着、活跃的客户多 ≤ 5 条；沉睡的客户另有上限，都不随项目数涨", async () => {
     // 每种情形量两遍取第二遍：第一遍会顺手建默认字典、存归零这类一次性的写
     const 量稳 = async () => { await 量(); return 量(); };

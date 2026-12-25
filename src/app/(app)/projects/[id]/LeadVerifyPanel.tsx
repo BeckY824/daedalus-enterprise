@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { 线索退回后果 } from "@/lib/enterprise/release-cap-words";
 import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { useState } from "react";
@@ -20,6 +21,10 @@ import { 框里原因, 跑给按钮, type 跑法 } from "./detail-note";
 import { useFormDraft } from "@/components/FormDraft";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import InvalidProofList from "@/components/InvalidProofList";
+import ReasonWrite from "@/components/ReasonWrite";
+import ReasonClass from "@/components/ReasonClass";
+import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
+import type { 类别现状 } from "@/lib/enterprise/reason-class-edit";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
 import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
 
@@ -46,7 +51,7 @@ function 痕说法(l: 线索验证["痕"][number]): string {
  * 项目创建人是销售（v.初判即终判）：负责人判有效、判无效都是最终结果，不交复核。
  * 四步：销售初判 → 市场复核 → 销售终验 → 总管理终判（界面上说成 负责人判定 → 管理员复核 → 负责人确认 → 管理员最终确认）；谁能做哪步服务端已经算好放在 v.我能
  */
-export default function LeadVerifyPanel({
+function LeadVerifyPanel({
   代,
   projectId,
   v,
@@ -64,7 +69,10 @@ export default function LeadVerifyPanel({
   on去填,
   重复线索名,
   项目名,
+  类别,
 }: {
+  /** 手写的无效原因归出来的类别（T-1086） */
+  类别?: 类别现状;
   /** 看的人不是项目负责人（上级、总管理代办）：原负责人的显示名，退回框按它说（T-0978） */
   代?: string;
   projectId: string;
@@ -115,11 +123,14 @@ export default function LeadVerifyPanel({
     后果照项目详情「项目退回公海」那个框的口径（原负责人领不回，公海规则 原负责人能领回 = false；项目层动作不碰客户）
   */
   const [问后果, 后果框] = useConsequence();
+  const 门槛 = useReasonGate();
   const 退回问 = () => void 问后果({
     题: <>把「{项目名 || "这条线索"}」退回线索公海</>,
     后果: 线索退回后果(代),
     是: "退回公海",
-    做: () => 跑给按钮(跑, () => 销售认领Action(projectId, false), "已退回线索公海"),
+    // 手写原因开着（T-1086）：框里必填，跟着动作交
+    ...(门槛 ? { 填写: 手写设定(门槛, "项目退公海", "退回原因", `项目退公海:${projectId}`) } : {}),
+    做: (原因) => 跑给按钮(跑, () => (门槛 ? 销售认领Action(projectId, false, 原因 ?? "") : 销售认领Action(projectId, false)), "已退回线索公海"),
   });
   // 判定框里打了没交的字留草稿（复盘第 1 类）：按项目 + 哪个框分；判成了、点取消就删。无效原因、日期跟着字一起带回
   const 稿 = useFormDraft({
@@ -153,7 +164,7 @@ export default function LeadVerifyPanel({
     </WhyOff>
   );
   const 有字典 = 无效原因选项.length > 0;
-  const 原因好了 = 无效原因写好(无效原因, 无效原因选项);
+  const 原因好了 = 无效原因写好(无效原因, 无效原因选项, 门槛);
   const 复核步 = v.我能 === "市场复核" || v.我能 === "总管理终判" ? v.我能 : null;
   const 最后说明 = [...v.痕].reverse().find((l) => l.step !== "销售初判" && l.note)?.note;
 
@@ -162,7 +173,7 @@ export default function LeadVerifyPanel({
       return {
         title: "判为无效线索",
         ok: 原因好了,
-        做: () => 跑这(() => 线索初判Action(projectId, "无效", { invalidReason: 无效原因, ...(有字典 && 要附件佐证(无效原因) && 凭证 ? { 凭证: 凭证.id } : {}), verifyNote: 说明 }), v.初判即终判 ? "已判无效线索" : v.无效交给 === "总管理终判" ? "已判无效，等管理员最终确认" : "已判无效，交给复核"),
+        做: () => 跑这(() => 线索初判Action(projectId, "无效", { invalidReason: 无效原因, ...((有字典 || !!门槛) && 要附件佐证(无效原因) && 凭证 ? { 凭证: 凭证.id } : {}), verifyNote: 说明 }), v.初判即终判 ? "已判无效线索" : v.无效交给 === "总管理终判" ? "已判无效，等管理员最终确认" : "已判无效，交给复核"),
         身: (
           <>
             <div style={{ marginBottom: 8, color: "var(--text-muted)" }} data-testid="lead-verify-invalid-hint">
@@ -176,16 +187,18 @@ export default function LeadVerifyPanel({
             </div>
             {重复线索名 && (
               <div className="lv-repeat-hint" data-testid="lead-verify-repeat-hint">
-                这条是老客户重复咨询：如与这位客户原来在推的项目是同一需求，无效原因选「{重复线索名}」（不会把客户状态改成流失）。
+                这条是老客户重复咨询：如与这位客户原来在推的项目是同一需求，{门槛 ? `无效原因里写明是${重复线索名}、和哪个项目重复（上级确认后` : `无效原因选「${重复线索名}」（`}不会把客户状态改成流失）。
               </div>
             )}
-            {有字典 ? (
+            {门槛 ? (
+              <ReasonWrite 填写={手写设定(门槛, "判无效", "无效原因", null)} 写={无效原因 ?? ""} on写={set无效原因} disabled={忙} />
+            ) : 有字典 ? (
               <DictSelect style={{ width: "100%", marginBottom: 8 }} placeholder="无效原因（必选）" aria-label="无效原因" value={无效原因} onChange={(v) => { if (凭证 && !要附件佐证(v)) { 丢弃凭证(凭证); set凭证(null); } set无效原因(v); }} options={无效原因选项} />
             ) : (
               <Input style={{ marginBottom: 8 }} maxLength={字数上限?.无效原因 ?? undefined} showCount={!!字数上限?.无效原因} placeholder="无效原因（必填）" aria-label="无效原因" value={无效原因 ?? ""} onChange={(e) => set无效原因(e.target.value)} />
             )}
-            {有字典 && 要附件佐证(无效原因) && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
-            <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="判定说明" />
+            {(有字典 || !!门槛) && 要附件佐证(无效原因) && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
+            {!门槛 && <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="判定说明" />}
           </>
         ),
       };
@@ -195,7 +208,7 @@ export default function LeadVerifyPanel({
         title: 代判无效标题(代判.步),
         ok: 原因好了,
         danger: true,
-        做: () => 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: false, invalidReason: 无效原因, ...(有字典 && 要附件佐证(无效原因) && 凭证 ? { 凭证: 凭证.id } : {}), 说明 }), "已代判为无效"),
+        做: () => 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: false, invalidReason: 无效原因, ...((有字典 || !!门槛) && 要附件佐证(无效原因) && 凭证 ? { 凭证: 凭证.id } : {}), 说明 }), "已代判为无效"),
         身: <ProxyInvalidBody projectId={projectId} 称={代判.称} 选项={无效原因选项} 原因字数上限={字数上限?.无效原因} 忙={忙} 原因={无效原因} set原因={set无效原因} 凭证={凭证} set凭证={set凭证} 说明={说明} set说明={set说明} />,
       };
     }
@@ -283,6 +296,7 @@ export default function LeadVerifyPanel({
         {v.待 && <span style={{ color: "var(--text-muted)" }} data-testid="lead-verify-pending">{等谁[v.待]}</span>}
         {v.无效原因 && <span style={{ color: "var(--text-muted)", overflowWrap: "anywhere", minWidth: 0 }}>无效原因：{v.无效原因}</span>}
         <InvalidProofList 凭证们={无效凭证 ?? []} />
+        {类别 && <ReasonClass 现状={类别} />}
       </div>
       {v.我能 && (
         <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
@@ -390,3 +404,6 @@ export default function LeadVerifyPanel({
     </div>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(LeadVerifyPanel, ({ v }) => ({ v: { ...v, 我能: null, 能撤回: false }, 代判: undefined }));

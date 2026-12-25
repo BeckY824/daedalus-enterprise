@@ -1,5 +1,6 @@
 "use client";
 
+import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import { useMemo, useState, type ReactNode } from "react";
 import { useCardName } from "./card-names";
 import { 计数题 } from "./ProjectFold";
@@ -260,7 +261,7 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
  * 「回款」卡（2026-10-31，迁移 100）：一笔一行（时间、币种、金额），上面写当前回款（按币种加，不换汇）。
  * 只加、删：记错了删掉重记。能改 = 能改这个项目；字段权限「商机金额」锁了的，服务端拦并回一句人话
  */
-export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默认币, 合同, 汇率能改, 凭证, 撤销入口 }: { projectId: string; 回款们: 回款[]; 能改: boolean; 默认?: string; 合同?: 应收依据 | null; 汇率能改?: boolean; 凭证?: 回款凭证数据; 撤销入口?: string[] }) {
+export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默认币, 合同, 汇率能改, 凭证, 撤销入口, 撤销门槛 }: { 撤销门槛?: 原因门槛; projectId: string; 回款们: 回款[]; 能改: boolean; 默认?: string; 合同?: 应收依据 | null; 汇率能改?: boolean; 凭证?: 回款凭证数据; 撤销入口?: string[] }) {
   const 卡名 = useCardName();
   const router = useRouter();
   // 删 / 记只认这一个：能改项目的人，或服务端按「财务名单 + 凭证开着」算好的 能管回款；不放宽 能改（汇率、提示等别处仍只看 能改）
@@ -325,7 +326,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默�
           {管回款 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).删回款) && <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button>}
           <PayFxLine x={x} 能改={!!汇率能改 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).改汇率)} />
           {凭证 && <PayProof paymentId={x.id} projectId={projectId} 凭证={凭证} 金额字={金额(x.amount, x.currency)} />}
-          {!凭证 && 撤销入口?.includes(x.id) && <PayRevokeOnly paymentId={x.id} 金额字={金额(x.amount, x.currency)} />}
+          {!凭证 && 撤销入口?.includes(x.id) && <PayRevokeOnly 门槛={撤销门槛} paymentId={x.id} 金额字={金额(x.amount, x.currency)} />}
         </div>
       ))}
       {管回款 && (

@@ -128,14 +128,12 @@
     15. 多行字段改的时候，「0 / 500」字数单独占一行靠右，不再压在「⌘↵ 或点别处保存」那行提示上（改前就有） */
 
 /* 9 统计条 */
-:root:root:root .btodo-wrap > .btodo-cards { gap: 0; margin-bottom: var(--card-gap); border: 1px solid var(--field-line); border-radius: var(--r-card); background: var(--panel); box-shadow: 0 1px 2px rgb(0 0 0 / var(--card-raise-a)); overflow: hidden; }
+:root:root:root .btodo-wrap > .btodo-cards { gap: 0; margin-bottom: var(--card-gap); border: 1px solid var(--field-line); border-radius: var(--r-card); background: var(--panel); box-shadow: 0 1px 2px rgb(0 0 0 / var(--card-raise-a)); } /* 不裁切：裁了选中卡的描边环只剩左边一条，像竖条 */
 :root:root:root .btodo-cards > .btodo-card { position: relative; gap: 2px; padding: 14px var(--card-pad) var(--card-pad); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 :root:root:root .btodo-cards > .btodo-card + .btodo-card { border-left: 1px solid var(--field-line); }
-:root:root:root .btodo-cards > .btodo-card:is(:hover, :active) { border-color: var(--field-line); background: var(--row-hover); box-shadow: none; transform: none; }
-:root:root:root .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) { border-color: var(--field-line); background: var(--brand-bg); box-shadow: none; }
-/* 选中色条放底边（11-23 用户「按建议」）：左右各缩 16、2px、不碰圆角；不画 inset 双框 */
-:root:root:root .btodo-cards > .btodo-card.is-on::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 2px; background: var(--brand); pointer-events: none; }
-:root:root:root .btodo-cards > .btodo-card.is-on .home-card-k { color: var(--brand-deep); font-weight: 600; }
+:root:root:root .btodo-cards > .btodo-card:is(:hover, :active) { border-color: var(--field-line); border-radius: var(--r-card); background: var(--row-hover); box-shadow: none; transform: none; }
+:root:root:root .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) { z-index: 1; border-color: var(--field-line); border-radius: var(--r-card); background: transparent; box-shadow: var(--ring-select); }
+:root:root:root .btodo-cards > .btodo-card.is-on .home-card-k { font-weight: 600; }
 @container (max-width: 480px) {
   :root:root:root .btodo-cards > .btodo-card:nth-child(odd) { border-left: 0; }
   :root:root:root .btodo-cards > .btodo-card:nth-child(n + 3) { border-top: 1px solid var(--field-line); }
@@ -233,9 +231,9 @@
 
 /* ────────────────────────────────────────────────────────────────────────────
    设计语言 HC-2b（11-22，名字链接、悬停小卡、涉及客户一行、只读说明；用户选 C6-A / C11-A）。
-   只读那一行：提示词改成「调 say_read_only、不再自己解释」以后靠它说清只读——底样子在上面 .cli-draft 旁边，这里只给那条竖线
+   只读那一行：提示词改成「调 say_read_only、不再自己解释」以后靠它说清只读——底样子在上面 .cli-draft 旁边，这里只给留白和灰字（左边不画竖线）
    ──────────────────────────────────────────────────────────────────────────── */
-:root:root .cli-ro { margin: var(--s1) 0 var(--s2); padding: 2px 0 2px var(--s3); border-left: 2px solid var(--line); color: var(--ink-soft); }
+:root:root .cli-ro { margin: var(--s1) 0 var(--s2); padding: 2px 0; color: var(--ink-soft); }
 :root:root .cli-ro .anticon { color: var(--text-muted); }
 /* 回答里的客户名：--brand-deep 字 + --brand-line 下划线；指上去下划线换成字色 */
 :root:root .md-ent { color: var(--brand-deep); text-decoration: underline; text-decoration-color: var(--brand-line); text-underline-offset: 3px; transition: text-decoration-color var(--t-fast) var(--ease); }
@@ -305,7 +303,7 @@
 .pu-w120 { width: 120px; }
 .pu-err { color: var(--danger-text); }
 /* 溢价按金额分档（T-0698）：展开的档位表，窄屏每档自己换行 */
-.pu-tiers { margin: 8px 0 4px 16px; padding-left: 14px; border-left: 1px solid var(--border); }
+.pu-tiers { margin: 8px 0 4px 16px; padding-left: 14px; }
 .pu-tier { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 4px 0; }
 .pu-tier-k { flex: 0 0 76px; }
 .pu-w150 { width: 150px; }

@@ -244,6 +244,10 @@
 .reason-class { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-note); color: var(--text-muted); }
 .reason-class-pick { min-width: 120px; }
 .reason-class-err { color: var(--danger-text); }
+/* 客户名后面的「已申请删除」（T-1087）：名字省略让位，状态字不缩；手机卡片名那格另压过「子元素一律单行 block」 */
+.cust-delreq, .dl-card-name > .cust-delreq { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cust-delreq > :first-child { flex: 1 1 0; min-width: 0; }
+.cust-delreq > .ant-tag { flex: none; margin: 0; font-weight: 400; }
 .csq-why-tip { margin-top: 4px; min-height: 20px; font-size: var(--fs-note); color: var(--text-muted); }
 .csq-why-h { margin-bottom: 6px; font-size: var(--fs-note); color: var(--text-muted); }
 .csq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -253,7 +257,7 @@
 .csq-chip-wrap { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; text-align: start; }
 .csq-chip:hover { border-color: var(--ink-soft); }
 .csq-chip:active { scale: 0.96; }
-.csq-chip[aria-checked="true"] { background: var(--brand-bg); border-color: transparent; color: var(--brand-deep); font-weight: 500; }
+.csq-chip[aria-checked="true"] { border-color: transparent; box-shadow: var(--ring-select); font-weight: 500; }
 .csq-chip:disabled { cursor: default; opacity: 0.55; }
 .csq-other { margin-top: 8px; }
 .inv-proof-btn { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font-size: var(--fs-note); line-height: 22px; cursor: pointer; white-space: nowrap; }
@@ -273,6 +277,8 @@ span.verify-proof { margin-inline-start: var(--s2); }
 .csq-ack { margin-top: 14px; }
 .csq-err { margin-top: 12px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--danger-bg); color: var(--danger-text); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; }
 .csq-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+/* 手写原因那一格所在的弹窗、AI 草稿卡（含合并确认清单）、冷项目卡：确认那排钮手机上 44 高（T-1086）。认 .csq-why-tip：只有手写格有，点选胶囊也叫 .csq-why，照旧 */
+@media (max-width: 767px), (pointer: coarse) { .ant-modal:has(.csq-why-tip) :is(.ant-modal-footer, .csq-foot) .ant-btn, :is(.prop, .pbat):has(.csq-why-tip) > .prop-foot > :is(.prop-ok, .prop-no), .cd-cold-choice-write:has(.csq-why-tip) > .ant-btn { min-height: var(--hit-touch); } }
 
 /* 撤销条（components/UndoBar.tsx）。全站一条，顶部居中的白色柔影条（12-08 由底部挪上来，方案 C：纯白、柔影、左侧语义圆点，不上彩底彩边）：
    圆点 + 一句话 + 撤销 + 倒计时环。醒目靠位置、阴影和字号；从上面落下来（--ease-spring），收的时候只淡出；鼠标停在上面倒计时（环）一起停。
@@ -498,6 +504,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .asr-status { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0; font-size: var(--fs-min); }
 .asr-status dd { margin: 0; overflow-wrap: anywhere; }
 .asr-status dd.asr-full { color: var(--danger-text); font-weight: 600; }
+.asr-bad { color: var(--danger-text); }
 .asr-big { display: grid; gap: 4px; margin: 8px 0; font-size: var(--fs-min); }
 .asr-test-hint { margin-left: 8px; }
 .asr-last { margin-top: 8px; font-size: var(--fs-min); overflow-wrap: anywhere; }

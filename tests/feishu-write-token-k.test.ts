@@ -89,7 +89,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   await setSetting("enterprise.rule.org_scope", true);
   忘掉企业版范围();
-  客户 = (await prisma.customer.create({ data: { name: "星河贸易有限公司", phone: "", salesOwnerId: 我 } })).id;
+  客户 = (await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "星河贸易有限公司", phone: "", salesOwnerId: 我 } })).id;
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -142,7 +142,7 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
     expect((await 读(行.id)).status).toBe("confirmed");
   });
   for (const 看不到 of [false, true]) it(`K3 已记到甲、再点乙（${看不到 ? "甲已转走看不到" : "看得到"}）：卡上写的是甲还是乙、有没有说明、撤销撤哪条`, async () => {
-    const 乙客 = (await prisma.customer.create({ data: { name: "云帆实业乙", phone: "", salesOwnerId: 我 } })).id;
+    const 乙客 = (await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "云帆实业乙", phone: "", salesOwnerId: 我 } })).id;
     await 建项目("项目甲"); await prisma.project.create({ data: { name: "乙的项目", customerId: 乙客, ownerId: 我, creatorId: 我 } });
     const { 行, 消息号 } = await 选人行();
     const 草 = JSON.parse((await 读(行.id)).draftJson!); 草.候选 = [客户, 乙客];

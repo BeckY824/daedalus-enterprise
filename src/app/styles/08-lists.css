@@ -338,7 +338,7 @@
 .start-h { font-size: var(--fs-title); font-weight: 600; color: var(--ink); margin: 0 0 var(--s4); letter-spacing: -0.2px; }
 /* 三句介绍：三格并排，窄了就竖着排；不加框，和下面那张「开始」卡分出主次 */
 .start-intro { list-style: none; margin: 0 0 var(--s5); padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--s4); max-width: 640px; }
-.start-intro li { display: flex; flex-direction: column; gap: 4px; padding-left: var(--s3); border-left: 2px solid var(--brand-line); }
+.start-intro li { display: flex; flex-direction: column; gap: 4px; }
 .start-intro b { font-size: var(--fs-body); font-weight: 600; color: var(--ink); }
 .start-intro span { font-size: var(--fs-note); line-height: 1.6; color: var(--text-muted); }
 .start { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-pop); padding: var(--s5); max-width: 640px; }

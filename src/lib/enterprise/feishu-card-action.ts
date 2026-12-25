@@ -23,7 +23,7 @@ import type { 写入凭据 } from "./feishu-who";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 候选按钮文们 } from "./customer-candidate-label";
 import { 标上次选的, 读上次选的, 读否认们, 标建档, 读建档候选, 建档理由话 } from "./feishu-pick-hints";
-import { 挑客户写入 } from "./feishu-inbox";
+import { 挑客户写入 } from "./feishu-inbox"; import { 要问联系人, 卡上记进程 } from "./feishu-contact-pick";
 import { 重算未计入话 } from "./feishu-short-raw";
 import { 再总结一次, 总结落态 } from "./feishu-resummary";
 import type { 总结依赖 } from "./feishu-summary";
@@ -68,8 +68,8 @@ export type 回调依赖 = 发卡依赖 & {
 type 回调 = { 事件id: string; openId: string; 消息号: string; act: string; i: number | null; /** 写入钮带的清单版本 / 项目标识（只用来比对，不用来写） */ v: number | null; /** 写前确认卡的选版（写入 / 不是这位钮带）；老卡没有 = null，不比 */ sv: number | null; p: string | null; 表单: Record<string, unknown> | null };
 const 对象 = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const 文 = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const 动作们 = ["update", "undo", "todo", "write", "pick", "notthis", "resum"] as const;
-const 动作对模式: Record<string, 卡片态["模式"][]> = { update: ["已写入"], undo: ["已写入"], todo: ["已写入"], write: ["写前确认"], notthis: ["写前确认"], pick: ["选人"], resum: ["已写入", "选人", "写前确认"] };
+const 动作们 = ["update", "undo", "todo", "write", "pick", "notthis", "resum", "contact", "process"] as const;
+const 动作对模式: Record<string, 卡片态["模式"][]> = { update: ["已写入"], undo: ["已写入"], todo: ["已写入"], write: ["写前确认"], notthis: ["写前确认"], pick: ["选人"], resum: ["已写入", "选人", "写前确认"], contact: ["写前确认"], process: ["写前确认"] };
 
 export function 读回调(事件: Record<string, unknown>): 回调 | null {
   const 头 = 对象(事件.header) ? 事件.header : {};
@@ -159,7 +159,7 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
   const 重读草 = 读草稿(抢.行.draftJson);
   const 对得上 = 动作对模式[点.act]?.includes(抢.态.模式) && (点.act !== "pick" || (点.i !== null && 点.i >= 0 && 点.i < Math.min(5, 重读草?.候选.length ?? 0) && 点.v === (抢.态.选版 ?? null))) &&
     // 写前确认卡的「写入」「不是这位」带选版 sv：回名改人后旧卡的钮对不上就作废（老卡不带 sv 的照旧能点）
-    ((点.act !== "write" && 点.act !== "notthis") || 点.sv === null || 点.sv === (抢.态.选版 ?? null));
+    (!["write", "notthis", "contact", "process"].includes(点.act) || 点.sv === null || 点.sv === (抢.态.选版 ?? null));
   if (!对得上) {
     await 存态持锁(行.id, 去忙(抢.态), 抢.态.忙主).catch(() => false);
     const 新态 = 去忙(抢.态);
@@ -208,7 +208,7 @@ async function 核变动(点: 回调, 抢: 抢到, 我: SessionUser, 现在: num
   // 处理中（上一次写成了收尾出错 / 没写成又没能核对 / 另一次还在写）：写入 / 选客户的再点放行，交给写入那段（挑客户写入）判：
   // 没满 2 分钟说正在写；有编号认已写成；满了没编号放回待写。不在这里挡，否则没记上编号的处理中行在卡上永远点不动
   const 能再点 = 行.status === "draft" || 行.status === "processing";
-  if (点.act === "write") return 能再点 && 行.customerId ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
+  if (点.act === "write" || 点.act === "contact" || 点.act === "process") return 能再点 && 行.customerId ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
   if (点.act === "notthis") return 行.status === "draft" ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
   if (点.act === "pick") return 能再点 ? { 计划: { 种: "其他" } } : 变();
   if (点.act === "resum") return (行.status === "confirmed" && 行.followUpId) || 行.status === "draft" ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
@@ -294,7 +294,7 @@ function 跑后台(入站id: string, 点: 回调, 抢: 抢到, 我: SessionUser,
   })();
 }
 
-const 动作名: Record<string, string> = { update: "按勾选更新", undo: "撤销这条跟进", todo: "记下这条待办", write: "写入", pick: "选客户", notthis: "不是这位", resum: "再总结一次" };
+const 动作名: Record<string, string> = { update: "按勾选更新", undo: "撤销这条跟进", todo: "记下这条待办", write: "写入", pick: "选客户", notthis: "不是这位", resum: "再总结一次", contact: "选联系人", process: "记为项目进程" };
 async function 记(我: SessionUser, 点: 回调, 入站id: string, 话: string): Promise<void> {
   await recordAudit({ user: 我, action: "update", entity: "InboundCommunicationIngest", entityId: 入站id, summary: 话, detail: { 来源: "飞书卡片", act: 点.act, 事件: 点.事件id } }).catch(() => null);
 }
@@ -387,6 +387,13 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
         return 换新项目卡(态, 行.customerId, 我, 现在, 卡已更新话, undefined, true);
       }
       return 写入(入站id, 态, 行.customerId!, 点, 我, 依赖, 写卡, 态.要点, 项目id, 现在);
+    }
+    case "process": return 卡上记进程(我, 入站id, 态, 行.customerId, 点.i);
+    case "contact": {
+      const 人 = 态.联系人?.客户id === 行.customerId ? 态.联系人 : undefined;
+      const 选 = 人?.项们[点.i ?? -1];
+      if (!选) return { 败: "选择无效，请重新点" };
+      return 写入(入站id, 态, 行.customerId!, 点, 我, 依赖, 写卡, 态.要点, 人!.项目id, 现在, 选.id);
     }
     case "pick": {
       const 草 = 读草稿(行.draftJson);
@@ -524,8 +531,10 @@ export async function 真改内容(我: SessionUser, 跟进id: string, 新内容
   return String((r as { error?: string }).error ?? "没改成");
 }
 
-async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: 回调, 我: SessionUser, 依赖: 回调依赖, 写卡: (c: Proposal) => Promise<ApplyResult>, 要点: string = 态.要点, 项目id?: string, 现在: number = Date.now()): Promise<结果> {
-  const r = await 挑客户写入({ id: 我.id }, 入站id, 客户id, 写卡, 项目id);
+async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: 回调, 我: SessionUser, 依赖: 回调依赖, 写卡: (c: Proposal) => Promise<ApplyResult>, 要点: string = 态.要点, 项目id?: string, 现在: number = Date.now(), 联系人id?: string): Promise<结果> {
+  const 问 = 联系人id ? null : await 要问联系人(我, 入站id, 客户id, 项目id);
+  if (问) { const 转 = await 转选项目(入站id, { ...态, 联系人: 问.联系人 }, 客户id, 态.项目?.种 === "单个" ? 态.项目 : await 判项目(我, 客户id, 现在).catch(() => null), 要点, 问.draftJson); return "态" in 转 ? { ...转, 提示: 问.话 } : 转; }
+  const r = await 挑客户写入({ id: 我.id }, 入站id, 客户id, 联系人id ? (c) => 写卡({ ...c, contactId: 联系人id } as Proposal) : 写卡, 项目id);
   if (!r.ok) {
     // 点之前只有一个项目、点的时候又多了：不丢这条，改出选项目的卡让人再点
     if (r.error === 沟通要选项目话) {
@@ -553,7 +562,7 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
     待办卡: 态.待办卡.map((c) => ({ ...c, customerId: 客户id }) as Proposal),
     ...(await 记到哪个项目(跟进id).then((名) => (名 ? { 记到项目: 名 } : {}), () => ({}))),
   };
-  delete (基 as { 项目?: unknown }).项目;
+  delete 基.项目; delete 基.联系人;
   // 写进去了：挂勾着的附件（单个失败跳过并写明，不影响跟进）
   const 新 = await 挂附件或记失败(入站id, 我, 基, 跟进id, 点.act === "pick" ? null : 勾, 依赖);
   // 附件挂完后再算一次：带录音 / 通话记录等算有效的，就去掉写前那句（审后修 3）
@@ -563,10 +572,8 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
 
 
 export const 去项目 = (态: 卡片态): 卡片态 => {
-  const { 项目: _p, 记到项目: _q, 记忆话: _r, ...余 } = 态;
-  void _p;
-  void _q;
-  void _r;
+  const { 项目: _p, 记到项目: _q, 记忆话: _r, 联系人: _s, ...余 } = 态;
+  void _p; void _q; void _r; void _s;
   return 余 as 卡片态;
 };
 
@@ -576,15 +583,15 @@ export async function 记到哪个项目(跟进id: string): Promise<string | nul
 }
 
 /** 选完客户、客户有几个在推项目：卡改成写前确认并带项目按钮，客户记到入站行上（点项目按钮才写）。换客户（不是这位）会把它作废 */
-async function 转选项目(入站id: string, 态: 卡片态, 客户id: string, 判: Extract<NonNullable<Awaited<ReturnType<typeof 判项目>>>, { 种: "多个" }>, 要点: string, draftJson: string | null): Promise<结果> {
+async function 转选项目(入站id: string, 态: 卡片态, 客户id: string, 判: Awaited<ReturnType<typeof 判项目>>, 要点: string, draftJson: string | null): Promise<结果> {
   const 客户名 = await 回执客户名(客户id).catch(() => "该客户");
-  const 新: 卡片态 = { ...去项目(态), 模式: "写前确认", 客户名, 要点: 要点 || 态.AI要点 || 态.要点, 项目: 判 };
+  const 新: 卡片态 = { ...去项目(态), 模式: "写前确认", 客户名, 要点: 要点 || 态.AI要点 || 态.要点, ...(判 ? { 项目: 判 } : {}), ...(态.联系人 ? { 联系人: 态.联系人 } : {}) };
   新.勾 = 项们of({ ...新, 勾: undefined as never }).map((i) => i.键).concat(新.去文字 ? [] : ["text"]);
   // 条件更新（草稿还是读到的那份才写；变了重读重合，别处刚写进去的总结等不被整份盖掉；同「不是这位」，最多 4 轮）
   let 底: string | null = draftJson, 换 = 0;
   for (let k = 0; k < 4 && 换 === 0 && 底; k++) {
     const 旧 = JSON.parse(底) as Record<string, unknown>;
-    换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { customerId: 客户id, draftJson: JSON.stringify({ ...旧, 候选: Array.isArray(旧.候选) && (旧.候选 as unknown[]).includes(客户id) ? 旧.候选 : [客户id], 原因: "已认出客户，等你选项目", 卡片态: { ...新, 忙: 态.忙, 忙主: 态.忙主 } }) } })).count;
+    换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { customerId: 客户id, draftJson: JSON.stringify({ ...旧, 候选: Array.isArray(旧.候选) && (旧.候选 as unknown[]).includes(客户id) ? 旧.候选 : [客户id], 原因: 新.联系人 ? "已认出客户，等你选联系人" : "已认出客户，等你选项目", 卡片态: { ...新, 忙: 态.忙, 忙主: 态.忙主 } }) } })).count;
     if (换 === 0) 底 = (await prisma.inboundCommunicationIngest.findFirst({ where: { id: 入站id, status: "draft" }, select: { draftJson: true } }))?.draftJson ?? null;
   }
   if (换 === 0) return { 败: 页面在写话 };

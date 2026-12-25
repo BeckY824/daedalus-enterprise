@@ -29,6 +29,7 @@ import {
   算公海底数, 算进公海, 进公海明细, 看板各档,
   type 看板项目, type 看板渠道, type 渠道期数, type 看板入池,
 } from "@/lib/enterprise/channel-dash";
+import { 北京日 } from "./helpers/beijing-date";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 
 const Z = (s: string) => new Date(s);
@@ -425,7 +426,7 @@ describe("读库", () => {
     };
     await 建(市场, [{ at: "2026-11-02 10:00", reason: "成员停用，放进公海" }], { pooledAt: 在池 });
     await 建(市场, [{ at: "2026-11-02 10:00", userId: "system", reason: "30 天没跟进，自动放进公海" }], { pooledAt: 在池 });
-    await 建(市场, [{ at: "2026-11-02 10:00", reason: "先放一放 回收原因：预算不足" }], { pooledAt: 在池 });
+    await 建(市场, [{ at: `${北京日(在池)} 10:00`, reason: "回收原因：预算不足" }], { pooledAt: 在池 });
     await 建(市场, [{ at: "2026-11-02 10:00", reason: "回收原因：" }], { pooledAt: 在池 });
     // 先超时回收、又被领走、再判无效进公海：最近那回算判无效
     await 建(市场, [{ at: "2026-10-20 10:00", userId: "system" }, { at: "2026-11-02 11:00" }], { customerId: 无效客户, pooledAt: 京("2026-11-02 11:00"), 无效因: " 空号 " });

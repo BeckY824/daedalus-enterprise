@@ -54,7 +54,8 @@ export async function 恢复回收站(t: 软删表名, id: string) {
       const 名 = await 名字(t, id);
       if (org) await 发待分配提醒(org, [{ id, 名 }], me.name, r.留原负责人 ?? "").catch((e) => console.error("[待分配提醒] 没发出去", e));
     }
-    return { ok: true as const, 连带: r.连带, ...(r.留原负责人 ? { 说明: r.留原负责人 } : {}) };
+    const 说明 = [r.留原负责人, r.录音话].filter(Boolean).join("；");
+    return { ok: true as const, 连带: r.连带, ...(说明 ? { 说明 } : {}) };
   } catch (e) { return 不在了(e); }
 }
 
