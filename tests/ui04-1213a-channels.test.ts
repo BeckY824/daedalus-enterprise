@@ -15,7 +15,7 @@ describe("1-二-2 KPI 标签 / 说明 / 副标题", () => {
   it("六格标签都走同一个「标签」：文字一行省略 + ⓘ（antd Tooltip），不再手写两份", () => {
     expect(面).toContain('<span className="chan-dash-kk-t">{字}</span>');
     expect(面).not.toMatch(/<span className="chan-dash-kk">[^<{\s]/);
-    for (const 字 of ['标签("总线索")', '标签("商机"', '标签("订单"', '标签("成交额"', '标签("投入 / ROI")']) expect(面).toContain(字);
+    for (const 字 of ['标签("总线索", (', '标签("商机"', '标签("订单"', '标签("成交额"', '标签("投入 / ROI")']) expect(面).toContain(字);
   });
   it("标签一行：nowrap + 文字省略号，ⓘ 不缩、与文字隔 6px（全 .chan-dash 内，不动 globals）", () => {
     expect(卡样式).toMatch(/\.chan-dash-kk \{[^}]*display: flex;[^}]*gap: 6px;[^}]*white-space: nowrap/);
@@ -50,7 +50,7 @@ describe("2-一-2d 底表", () => {
   });
   it("页底避让 AI 浮球已有：正文底留 --ai-room，渠道页不在例外里", () => {
     const 坞 = 读("src/app/styles/11-ai-dock.css");
-    expect(坞).toContain(".has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--ai-room) !important; }");
+    expect(坞).toContain(".has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--main-pb, var(--ai-room)) !important; }");
     expect(坞).not.toMatch(/:has\(:is\([^)]*chan-/);
   });
 });

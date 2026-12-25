@@ -139,6 +139,20 @@ describe("取建议、确认落库（真库）", () => {
     expect(r.卡?.条们.map((c) => [c.键, c.勾])).toEqual([["budgetLevel", true], ["priceSense", true]]);
   });
 
+  it("模型回来记一条 AI 用量（本人名下、不记沟通原文）；没调模型、调失败的不记", async () => {
+    const 用量 = () => prisma.auditLog.findMany({ where: { action: "ai_use", entity: "Ai", entityId: "profile" } });
+    await 取画像建议({ ...丙, name: "丙" }, 项目id, 沟通id);
+    mocks.抛 = true;
+    await 取画像建议({ ...乙, name: "乙" }, 项目id, 沟通id);
+    expect(await 用量()).toHaveLength(0);
+    mocks.抛 = false;
+    await 取画像建议({ ...乙, name: "乙" }, 项目id, 沟通id);
+    const 行 = await 用量();
+    expect(行).toHaveLength(1);
+    expect(行[0]).toMatchObject({ userId: 乙.id, userName: "乙" });
+    expect(行[0].summary).not.toContain("预算批下来");
+  });
+
   it("非负责人不出卡", async () => {
     expect((await 取画像建议({ ...丙, name: "丙" }, 项目id, 沟通id)).卡).toBeNull();
   });

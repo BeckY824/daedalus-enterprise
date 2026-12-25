@@ -29,7 +29,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 别线公海没算句, 是拒答 } from "@/lib/agent/pool-line-note";
+import { 别线公海没算句, 别线没找到句, 是拒答 } from "@/lib/agent/pool-line-note";
 import { 认意图 } from "@/lib/agent/intents";
 import { 按本页说法 } from "@/lib/ai-page-filters";
 import { SCHEMAS } from "@/lib/agent/schemas";
@@ -84,13 +84,14 @@ it.each([
   ["查项目 0 条、换成固定话", 按阶段, "没有。", 1],
   ["头一句带看不到但给了数", { name: "query_metric", args: { metric: "contract_amount" } }, "这个月一共 5 单、120 万，另有同事的业绩看不到。", 1],
   ["带条件列公海项目", { name: "list_projects", args: { pooled: true, phase: "商机" } }, "公海里没有。", 1],
-  ["只按名字列公海项目：名字会列出来，都不补", { name: "list_projects", args: { pooled: true, keyword: "华东三" } }, "查过了。", 0],
+  ["只按名字列公海项目：名字列出来就不补，真没有才说看得到的范围里没有（T-1153）", { name: "list_projects", args: { pooled: true, keyword: "华东三" } }, "查过了。", 0],
   ["整段只说看不到", { name: "query_metric", args: { metric: "contract_amount" } }, "这个我看不到，没法回答。", 0],
 ] as const)("有、没有别线项目，末尾一样：%s", async (_n, 调, 话, 几句) => {
   const 没有 = await 问X([调], 话);
   await 放别线();
   const 有 = await 问X([调], 话);
-  expect(有).toBe(没有);
+  // 按名字列出来的那个名字是唯一能区分有没有别线的地方；没列出任何名字时固定补「按名字没查到」那句（T-1153）
+  expect(没有).toBe(调.name === "list_projects" && "keyword" in 调.args ? `${有}\n\n${别线没找到句}` : 有);
   expect(有.split(别线公海没算句).length - 1).toBe(几句);
 });
 it("拒答：说了看不到，而且没给数字、没给名单", () => {
@@ -111,7 +112,7 @@ it("公海页没筛、只有认不出的筛选，带词或条件问：不出别�
   expect((await 跑("search_customers", { scope: "pool", query: "华东三" }, 上下文())).data.customers.map((c) => c.name)).toEqual(["编造华东三"]);
 });
 
-it("公海页搜空后去别的表找：对上别线公海客户的联系人，也不出那位客户；首页照旧只给名", async () => {
+it("公海页搜空后去别的表找：对上别线公海客户的联系人，也不出那位客户；按联系人姓名首页也不出（T-1153）", async () => {
   await 放别线();
   const 别 = await prisma.customer.findFirstOrThrow({ where: { name: "编造华东三" } }), 本 = await prisma.customer.findFirstOrThrow({ where: { name: "编造华东一" } });
   await prisma.contact.create({ data: { name: "编造联系人丙", phone: "", customerId: 别.id } });
@@ -122,7 +123,7 @@ it("公海页搜空后去别的表找：对上别线公海客户的联系人，�
     expect.soft(全, JSON.stringify([f, 参])).not.toContain(别.id);
   }
   expect.soft(JSON.stringify(await 跑("search_customers", { scope: "pool", query: "联系人丁" }, 上下文({})))).toContain("编造华东一");
-  for (const [名, 参] of [["search_customers", { query: "联系人丙" }], ["find_person", { name: "联系人丙" }]] as const) expect.soft(JSON.stringify(await 跑(名, 参, 上下文())), 名).toContain("编造华东三");
+  for (const [名, 参] of [["search_customers", { query: "联系人丙" }], ["find_person", { name: "联系人丙" }]] as const) expect.soft(JSON.stringify(await 跑(名, 参, 上下文())), 名).not.toContain("华东三");
 });
 
 it("停在公海页问别的数：和首页一样；说了按这一页才套", async () => {

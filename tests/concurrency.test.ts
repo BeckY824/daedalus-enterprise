@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 // createSession：自部署改密后给本人续新票（11-03），这里不验会话，空着即可
-vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, createSession: async () => {} }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, createSession: async () => {}, 岗位登录人: async () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";

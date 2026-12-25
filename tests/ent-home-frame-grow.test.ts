@@ -27,9 +27,9 @@ describe("首页左框高度：至少和卡列一样高，内容多了跟着长"
     }
   });
 
-  it("没待办时的对齐照旧：这一格不撑满整屏（flex: none）、右边卡照内容高（align-self: start），框靠网格 stretch 拉到卡列高", () => {
+  it("没待办时的对齐照旧：这一格不撑满整屏（flex: none）；12-25 起指标卡横排在问候块里，这一格单列，框靠网格 stretch", () => {
     expect(规则).toMatch(/\.cli-empty \.cli-ck-g \{ flex: none; \}/);
-    expect(规则).toMatch(/\.cli-empty \.home-cards \{ align-self: start; position: static; \}/);
+    expect(规则).toMatch(/\.cli-ck-g \{[^}]*grid-template-columns: minmax\(0, 1fr\);/);
     // 网格这一格不设 align-items（默认 stretch），框（.cli-col）也不设 align-self
     expect(规则).toMatch(/\.cli-ck-g \{ flex: 1; display: grid;[^}]*\}/);
     expect(/\.cli-ck-g \{[^}]*align-items/.test(规则)).toBe(false);
@@ -42,7 +42,7 @@ describe("首页左框高度：至少和卡列一样高，内容多了跟着长"
 
   it("窄屏（这一格 ≤ 639）照旧单列、卡 2×2", () => {
     const 窄 = /@container \(max-width: 639px\) \{([\s\S]*?)\n\}/.exec(规则)?.[1] ?? "";
-    expect(窄).toMatch(/\.cli-ck-g \{ grid-template-columns: minmax\(0, 1fr\); align-content: start; \}/);
+    expect(窄).toMatch(/\.cli-ck-g \{ align-content: start; \}/); // 单列写在基础规则上了（上一条），窄屏只改贴顶
     expect(窄).toMatch(/\.home-cards \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
     expect(窄).toMatch(/\.cli-ck \.cli-frame \{ padding: var\(--s4\); \}/);
   });

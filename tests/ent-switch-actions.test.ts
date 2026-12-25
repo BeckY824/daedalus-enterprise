@@ -13,6 +13,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
+import { 开关表 } from "@/lib/enterprise/switch-table";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 存通讯录凭据 } from "@/lib/enterprise/org-sync";
@@ -67,11 +68,11 @@ describe("只有系统管理员拿得到", () => {
 describe("系统管理员", () => {
   beforeEach(() => 当(系统, "ADMIN"));
 
-  it("开关现状：54 项的值、默认值；父开关关着子开关照实给；字段权限表没改过", async () => {
+  it("开关现状：开关表每一项的值、默认值；父开关关着子开关照实给；字段权限表没改过", async () => {
     await setSetting("enterprise.lead_assign.no_quota", true);
     const r = await 开关现状();
     if (!r.ok) throw new Error(r.error);
-    expect(Object.keys(r.值).sort()).toHaveLength(54);
+    expect(Object.keys(r.值).sort()).toEqual(开关表.map((s) => s.k).sort());
     expect(r.值).toMatchObject({ org_scope: false, lead_assign: false, no_quota: true, reply_overdue: true, repeat_sleep_assign: false, market_review: true, lead_giveup: false, weekend_clock: false, block_meaningless: true, push_perm: "负责人可推", hold_cap: false, tri_state: false, finance_mgmt: false, finance_board: false });
     expect(r.字段权限表改过).toBe(false);
     expect(r.全员).toBe(7);

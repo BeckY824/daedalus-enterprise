@@ -72,7 +72,7 @@ export default function PerUserRatesCard({
     return 错 && `${名.get(id)}：${错}`;
   }).concat(x.溢价分档 ? [档草稿问题(x.溢价分档)].map((错) => 错 && `${名.get(id)}：${错}`) : [])).find(Boolean);
   const 有改动 = Object.keys(改了的).length > 0;
-  useDirtyMark("seg-per-user-rates", 有改动 ? 1 : 0);
+  useDirtyMark("seg-per-user-rates", 有改动 ? 1 : 0, "单独");
   const 改 = <K extends keyof 一人>(id: string, 哪个: K, v: 一人[K]) => set草稿((d) => 只留改过({ ...d, [id]: { ...d[id], [哪个]: v } }, 比例));
   /** 改溢价（一个比例 ↔ 分档，二选一）：头一下记住看到的那一份 */
   const 改溢价 = (id: string, v: { 溢价比例: 比例格; 溢价分档: 档草稿[] | null }) => set草稿((d) => 只留改过({ ...d, [id]: { ...d[id], ...v, 看: d[id]?.看 ?? 看到的溢价of(比例[id]) } }, 比例));
@@ -95,6 +95,7 @@ export default function PerUserRatesCard({
   return (
     <Card
       title="提成比例 · 按人设置"
+      data-own-save="seg-per-user-rates"
       extra={!能改 ? <span style={{ color: "var(--text-muted)" }}>{只有谁能改话}</span> : 单设数 > 0 && <span style={{ color: "var(--text-muted)" }}>已单设 {单设数} 人</span>}
     >
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
@@ -167,10 +168,10 @@ export default function PerUserRatesCard({
       {能改 && 有改动 && 问题 && <div className={`pu-prob${分档人.length && !碰过 ? "" : " is-err"}`}>{问题}</div>}
       {能改 && 人们.length > 0 && (
         <Space wrap>
+          {有改动 && <Button data-set-id="project.act.projectsettingstab14" disabled={忙} onClick={() => set草稿({})}>撤销改动</Button>}
           {分档人.length
             ? <WhyOff why={问题}><Button data-set-id="project.act.projectsettingstab14" type="primary" disabled={忙 || !!问题} onClick={() => set看影响({ 谁: 分档人.map((id) => 名.get(id)).join("、"), ...影响 })}>保存</Button></WhyOff>
             : <WhyOff why={!有改动 ? 没改话 : 问题}><SaveButton disabled={忙 || !有改动 || !!问题} 做={存一次}>保存</SaveButton></WhyOff>}
-          {有改动 && <Button data-set-id="project.act.projectsettingstab14" disabled={忙} onClick={() => set草稿({})}>撤销改动</Button>}
         </Space>
       )}
       <Modal

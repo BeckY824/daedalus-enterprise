@@ -6,6 +6,8 @@
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { useNavGo } from "@/lib/nav-pending";
+import { 就地加联系人, 加不了联系人 } from "@/components/add-contact-here";
 import Link from "next/link";
 import { Button, Input, Select, Tooltip } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
@@ -14,7 +16,7 @@ import { LinkPending } from "@/components/NavProgress";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { NextStepTimeButton } from "@/components/NextStepTimeButton";
 import { 改项目下一步时间 } from "../actions";
-import { 请设主联系人话, 选不了联系人话 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 请设主联系人话, 选不了联系人话, 别线联系人话 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 改项目进程Action } from "../process-actions";
 import { 记完那句, 进程名, 进程类型们, type 进程行, type 进程类型 } from "@/lib/project/process-note-words";
 
@@ -80,8 +82,8 @@ function ProcessRow({ x }: { x: 进程行 }) {
           <Input.TextArea aria-label="项目进程内容" autoFocus autoSize={{ minRows: 2, maxRows: 10 }} disabled={忙} value={稿} onChange={(e) => set稿(e.target.value)} />
           {草.提示}
           <div>
-            <Button size="small" type="primary" loading={忙} onClick={() => void 存()}>保存</Button>
             <Button size="small" disabled={忙} onClick={() => { 草.丢掉(); set稿(null); set错(null); }}>取消</Button>
+            <Button size="small" type="primary" loading={忙} onClick={() => void 存()}>保存</Button>
             {错 && <span role="alert" className="fm-err">{错}</span>}
           </div>
         </div>
@@ -106,8 +108,16 @@ export function ProcessDone({ projectId, 墙钟, 能改, 关 }: { projectId: str
 export type 联系人项 = { id: string; name: string; position: string | null };
 
 /** 记一条顶上那格「对接联系人」：默认带出项目主联系人，可换、可清；清掉就是项目进程 */
-export function ContactPick({ 值, 选项, 改, 加联系人去, 带录音, 看不到 }: { 值: string | null; 选项: 联系人项[]; 改: (v: string | null) => void; 加联系人去: string | null; /** 带着录音记不成项目进程（进程不带附件） */ 带录音?: boolean; /** 只负责项目、看不到这位客户 */ 看不到?: boolean }) {
-  const 选不了 = 看不到 && !选项.length;
+export function ContactPick({ 值, 选项, 改, 加联系人去, 关窗, 带录音, 带附件, 先问, 看不到, 别线, 加不了: 没权加 }: { 值: string | null; 选项: 联系人项[]; 改: (v: string | null) => void; 加联系人去: string | null; /** 点「去加联系人」先关记沟通窗（草稿留着） */ 关窗: () => void; /** 带着录音记不成项目进程（进程不带附件） */ 带录音?: boolean; /** 选了截图 / 文件：草稿存不住它们 */ 带附件?: boolean; /** 带着没存的录音：先问放弃那一问，选了关窗才走 */ 先问?: ((走: () => void) => void) | null; /** 只负责项目、看不到这位客户 */ 看不到?: boolean; /** 别业务线的公海客户：联系人不下发 */ 别线?: boolean; /** 组员，加不了这位客户的联系人 */ 加不了?: boolean }) {
+  const 选不了 = (看不到 || 别线 || 没权加) && !选项.length;
+  const go = useNavGo();
+  const [加不了, set加不了] = useState(false);
+  const 去加 = (e: { preventDefault(): void }, 页: string) => {
+    if (加不了联系人(页)) { e.preventDefault(); set加不了(true); return; }
+    if (先问) { e.preventDefault(); 先问(() => { if (!就地加联系人(页)) go.push(页); }); return; }
+    if (就地加联系人(页)) e.preventDefault();
+    关窗();
+  };
   return (
     <div data-fk="对接联系人">
       <div className="tl-label">对接联系人<span>{带录音 ? "带着录音要记成沟通" : "清掉 = 记项目进程"}</span></div>
@@ -117,8 +127,9 @@ export function ContactPick({ 值, 选项, 改, 加联系人去, 带录音, 看�
         options={选项.map((c) => ({ value: c.id, label: c.position ? `${c.name} · ${c.position}` : c.name }))}
         onChange={(v?: string) => 改(v ?? null)}
       />
-      {!值 && 选不了 && <div className="fm-help">{选不了联系人话}。{请设主联系人话}</div>}
-      {!值 && !看不到 && 加联系人去 && <div className="fm-help">和客户聊过、但这位还没建联系人：<Link href={加联系人去}>去加联系人<LinkPending /></Link>（写的字会留着草稿）</div>}
+      {!值 && 选不了 && <div className="fm-help">{别线 ? 别线联系人话 : 看不到 ? `${选不了联系人话}。${请设主联系人话}` : 请设主联系人话}</div>}
+      {!值 && !看不到 && !别线 && 没权加 && 选项.length > 0 && <div className="fm-help">点上面的框选一位联系人，就记成沟通</div>}
+      {!值 && !看不到 && !别线 && !没权加 && 加联系人去 && <div className="fm-help">{选项.length ? "点上面的框选一位联系人，就记成沟通。聊过的这位还没建：" : "和客户聊过、但这位还没建联系人："}{加不了 ? <span role="alert">你加不了这位客户的联系人，请负责人或系统管理员帮着加</span> : <><Link href={加联系人去} onClick={(e) => 去加(e, 加联系人去)}>去加联系人<LinkPending /></Link>{带附件 ? "（写的字会留着；选好的截图、文件要回来重选）" : "（写的字会留着草稿）"}</>}</div>}
     </div>
   );
 }

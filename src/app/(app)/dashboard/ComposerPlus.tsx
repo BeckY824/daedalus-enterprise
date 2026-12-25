@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { Dropdown } from "antd";
-import { PlusOutlined, PaperClipOutlined, IdcardOutlined, CameraOutlined, FileSearchOutlined, GlobalOutlined } from "@ant-design/icons";
+import { PlusOutlined, PaperClipOutlined, IdcardOutlined, CameraOutlined, FileSearchOutlined, GlobalOutlined, CodeOutlined } from "@ant-design/icons";
 import AskFiles, { type 附件 } from "@/components/AskFiles";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { 刚建的人 } from "@/lib/card-scan/originals";
@@ -17,6 +17,7 @@ const 图: Record<加号项, React.ReactNode> = {
   名片: <IdcardOutlined />,
   查重: <FileSearchOutlined />,
   背调: <GlobalOutlined />,
+  命令: <CodeOutlined />,
 };
 
 /**
@@ -24,7 +25,7 @@ const 图: Record<加号项, React.ReactNode> = {
  * 三个带状态的入口（附件、名片、查重）照旧是原来那三个组件，只是藏起自己的键，由这里的菜单去打开；
  * 选好的文件小签、认名片时的进度提示、查重的小框都跟原来一样。
  */
-export default function ComposerPlus({ 宽, 拍照, 在跑, files, setFiles, 摆背调键, on切背调, 渠道名们, on出卡, on存照片 }: {
+export default function ComposerPlus({ 宽, 拍照, 在跑, files, setFiles, 摆背调键, on切背调, 渠道名们, on出卡, on存照片, on命令 }: {
   宽: boolean;
   /** 手机：名片改成调相机；附件那项改成「截图 / 图片」，只从相册选图（11-18） */
   拍照: boolean;
@@ -36,17 +37,20 @@ export default function ComposerPlus({ 宽, 拍照, 在跑, files, setFiles, 摆
   渠道名们: readonly string[];
   on出卡: (ps: Proposal[], 摘要: string) => void;
   on存照片: (卡id: string, 张数: number, 给: 刚建的人) => void;
+  /** 给了就在菜单末尾摆「/ 命令」（框里没打字时） */
+  on命令?: () => void;
 }) {
   const 文件 = useRef<开关>(null);
   const 名片 = useRef<开关>(null);
   const 查重 = useRef<开关>(null);
-  const 项 = 加号菜单项({ 摆附件: true, 拍照, 摆背调: 摆背调键 });
+  const 项 = 加号菜单项({ 摆附件: true, 拍照, 摆背调: 摆背调键, 摆命令: !!on命令 });
   const 点 = (k: 加号项) => {
     // 等菜单收起这一下点击过去再开：查重的小框在同一下点击里打开，会被当成「点了外面」立刻关掉
     setTimeout(() => {
       if (k === "附件") 文件.current?.打开();
       else if (k === "名片") 名片.current?.打开();
       else if (k === "查重") 查重.current?.打开();
+      else if (k === "命令") on命令?.();
       else on切背调();
     }, 0);
   };

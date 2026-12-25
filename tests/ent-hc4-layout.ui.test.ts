@@ -75,26 +75,25 @@ const 样 = (page: Page, sel: string, 属: string) => page.locator(sel).first().
 const 色 = (page: Page, token: string) => page.evaluate((t) => { const d = document.createElement("div"); d.style.background = `var(${t})`; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }, token);
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-it("C4-B（1366 中栏）：当前对话白底 + 轻柔影（12-07 去浅蓝）、不加竖条，行内缩圆角 10；悬停别的行灰底、⋯ 悬停才出；组名 muted", async () => {
+it("C4-B（1366 中栏）：当前对话浅蓝底 + 墨色字（12-25 用户：和列表行同一套）、不加竖条，行内缩圆角 10；悬停别的行灰底、⋯ 悬停才出；组名 muted", async () => {
   const { page, errors } = await 开({ 宽: 1366 });
   try {
     await page.locator(".pane-chat .chat-row.on").waitFor();
     expect(await page.locator(".chat-row.on").count()).toBe(1);
     const 选 = ".pane-chat .chat-row.on";
-    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--panel"));
-    expect(await 样(page, 选, "background-color")).not.toBe(await 色(page, "--brand-bg"));
-    // 不加竖条：没有左边框；微抬起 = 有柔影（不是 inset 竖条）
-    expect(await 样(page, 选, "box-shadow")).not.toBe("none");
-    expect(await 样(page, 选, "box-shadow")).not.toContain("inset");
+    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--shell-pane-on-bg"));
+    expect(await 样(page, 选, "color")).toBe(await 色(page, "--ink"));
+    // 不加竖条、不抬起：和列表行同一套，只换底色（12-25 用户）
+    expect(await 样(page, 选, "box-shadow")).toBe("none");
     expect(await 样(page, 选, "border-left-width")).toBe("0px");
     expect(await 样(page, 选, "border-top-left-radius")).toBe("10px");
     // 内缩：行左右都离中栏边 ≥ 8
     const 栏 = await 盒(page, ".pane-chat"), 行 = await 盒(page, 选);
     expect(行.l - 栏.l).toBeGreaterThanOrEqual(8);
     expect(栏.r - 行.r).toBeGreaterThanOrEqual(8);
-    // 指上去还是白底，不变蓝
+    // 指上去还是选中那个底，不被悬停底盖掉
     await page.locator(选).hover();
-    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--panel"));
+    expect(await 样(page, 选, "background-color")).toBe(await 色(page, "--shell-pane-on-bg"));
     // 选中那行：日期让位给「⋯」
     await expect.poll(() => page.locator(选).locator(".chat-row-m").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
     await expect.poll(() => page.locator(选).locator(".chat-row-tm").evaluate((e) => getComputedStyle(e).opacity)).toBe("0");
@@ -165,10 +164,11 @@ it("C13-A（390）：左抽屉 82% 宽，顶上「新建对话」，行 44 高�
       expect(x.m!.op).toBe("1");
       expect(x.m!.r).toBeLessThanOrEqual(抽.r + 0.5);
     }
-    // 当前那条：白底 + 轻柔影微抬起（和桌面一致，12-07 首页定稿），不再浅蓝底；仍可和别的行区分（有影、别的行无影）
-    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "background-color")).toBe(await 色(page, "--panel"));
-    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "background-color")).not.toBe(await 色(page, "--brand-bg"));
-    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "box-shadow")).not.toBe("none");
+    // 当前那条：和桌面一致（12-25：浅蓝底墨色字）
+    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "background-color")).toBe(await 色(page, "--shell-pane-on-bg"));
+    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "color")).toBe(await 色(page, "--ink"));
+    expect(await 样(page, ".pane-drawer-phone .chat-row.on", "box-shadow")).toBe("none");
+    expect(await 样(page, ".pane-drawer-phone .chat-row:not(.on)", "background-color")).not.toBe(await 色(page, "--shell-pane-on-bg"));
     expect(await 样(page, ".pane-drawer-phone .chat-row:not(.on)", "box-shadow")).toBe("none");
     // 超长标题一行省略
     const 长行 = page.locator(".pane-drawer-phone .chat-row-n").last();

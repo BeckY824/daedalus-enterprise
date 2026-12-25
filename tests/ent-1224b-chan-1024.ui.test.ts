@@ -71,7 +71,10 @@ for (const 判开 of [false, true]) {
       console.log(`T-1096 判开=${判开} 1366 ${大.length} 列、横滚 ${await 横滚(宽.page)}；1024 ${小.length} 列、横滚 ${await 横滚(窄.page)}`, 大.join(" "), "|", 小.join(" "));
       expect(大.filter((x) => 小.includes(x))).toEqual(小);
       for (const 名 of ["当前投入", "投入产出比", "渠道属性", "MQL合格率"]) expect(小).not.toContain(名);
-      for (const 名 of ["渠道", "关联线索", "关联商机", "关联订单", "累计成交", "负责人"]) expect(小.some((x) => x.startsWith(名)), 名).toBe(true);
+      for (const 名 of ["渠道", "关联线索", "关联商机", "关联订单", "累计成交"]) expect(小.some((x) => x.startsWith(名)), 名).toBe(true);
+      // 依据（用户 12-25 一轮审看）：负责人写在名下淡字里，独立列默认收起
+      expect(小).not.toContain("负责人");
+      expect(await 窄.page.locator(".chan-list .ant-table-tbody .chan-sub").first().innerText()).toMatch(/小王|李小花/);
       expect(await 横滚(窄.page)).toBeLessThanOrEqual(1);
       await 窄.page.getByRole("button", { name: "选择要显示的列" }).click();
       const 项 = 窄.page.locator(".ant-dropdown, .ant-popover").getByText("当前投入", { exact: true });

@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：组按 data-testid 找，行是 .kit-row。
 /**
  * 跟进计划页分批（2026-10-24 企业版压测）在真浏览器里和「全取回来画」对拍：
  * 同一份数据，左边照分批的做法（lib/plans-page.ts 取计划页 + 「再看 50 条」换 n= 重取），
@@ -115,15 +116,15 @@ async function 开(cfg: 配置) {
   await page.clock.setFixedTime(new Date("2026-10-21T02:00:00Z"));
   await page.evaluate((c) => Object.assign(window, { __cfg: c }), cfg);
   await page.addScriptTag({ content: bundle });
-  await page.locator("#paged .plans").waitFor(); await page.locator("#full .plans").waitFor();
+  await page.locator("#paged .plans-page").waitFor(); await page.locator("#full .plans-page").waitFor();
   return { page, errors };
 }
 
 /** 一边每组的组头条数、摆出来的行（整行文字）、底下那个按钮 */
-const 读 = (page: Page, 边: "paged" | "full") => page.locator(`#${边} .plan-g`).evaluateAll((gs) => gs.map((g) => ({
-  名: g.querySelector(".plan-g-h b")!.textContent,
-  共: Number(g.querySelector(".plan-g-n")!.textContent),
-  行: [...g.querySelectorAll(".plan-row")].map((x) => (x as HTMLElement).innerText),
+const 读 = (page: Page, 边: "paged" | "full") => page.locator(`#${边} [data-testid^=plans-g-]`).evaluateAll((gs) => gs.map((g) => ({
+  名: g.getAttribute("data-testid")!.slice("plans-g-".length),
+  共: Number(g.querySelector(".kit-sec-n")?.textContent ?? 0),
+  行: [...g.querySelectorAll(".kit-row")].map((x) => (x as HTMLElement).innerText),
   按钮: (g.querySelector(".pipe-more") as HTMLElement | null)?.innerText.replace(/\s+/g, " ") ?? null,
 })));
 
@@ -138,11 +139,11 @@ async function 翻到底(page: Page) {
     const 按钮 = page.locator("#paged .pipe-more");
     if (!(await 按钮.count())) return 次;
     const 前 = await page.evaluate(() => (window as unknown as { __翻?: number }).__翻 ?? 0);
-    const 前行 = await page.locator("#paged .plan-row").count();
+    const 前行 = await page.locator("#paged .kit-row").count();
     await 按钮.first().click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __翻?: number }).__翻)).toBe(前 + 1);
     // 新的一版到了（多摆了行），按钮不在转圈了才点下一下：转圈时点按钮不算数
-    await expect.poll(() => page.locator("#paged .plan-row").count()).toBeGreaterThan(前行);
+    await expect.poll(() => page.locator("#paged .kit-row").count()).toBeGreaterThan(前行);
     await expect.poll(() => page.locator("#paged .pipe-more.ant-btn-loading").count(), { timeout: 5000 }).toBe(0);
   }
 }
@@ -165,7 +166,7 @@ it("组头条数 = 全部，每组摆前 50 条，和全取的那份一致（我
     expect(有分批).toBe(true);
     expect(全.every((g) => g.按钮 === null)).toBe(true);
   }
-  expect(await page.locator("#paged .plan-row-wait").count()).toBe(0);
+  expect(await page.locator("#paged .kit-row[data-state=wait]").count()).toBe(0);
   expect(await page.evaluate(() => (window as unknown as { __补: unknown[] }).__补)).toEqual([]);
   expect(errors).toEqual([]); await page.close();
 });
@@ -177,7 +178,7 @@ it("「再看 50 条」一直点到底：整页和全取的一模一样，中途
   for (const 范围 of ["全部成员", "我的"] as const) {
     await 看(page, 范围);
     expect(await 读(page, "paged")).toEqual(await 读(page, "full"));
-    expect(await page.locator("#paged .plans").innerText()).toBe(await page.locator("#full .plans").innerText());
+    expect(await page.locator("#paged .plans-page").innerText()).toBe(await page.locator("#full .plans-page").innerText());
   }
   // 翻到底了服务端就不带轻列表了；URL 里记着每组几条，刷新还在原处
   expect(await page.evaluate(() => location.search)).toMatch(/^\?n=\d+%2C\d+%2C\d+%2C\d+$/);
@@ -188,9 +189,9 @@ it("「再看 50 条」一直点到底：整页和全取的一模一样，中途
 it("要摆的那条手里没详情：先占「正在取…」，补到了和全取的一样", async () => {
   const { page, errors } = await 开({ ...团队, 种子: 23, 缺一条: true });
   await 看(page, "我的");
-  const 占位 = page.locator("#paged .plan-row-wait");
+  const 占位 = page.locator("#paged .kit-row[data-state=wait]");
   await expect.poll(() => 占位.count()).toBe(1);
-  expect(await 占位.getAttribute("aria-busy")).toBe("true");
+  expect(await 占位.locator("[aria-busy]").getAttribute("aria-busy")).toBe("true");
   expect(await 占位.innerText()).toContain("正在取…");
   const 缺 = await page.evaluate(() => (window as unknown as { __缺: string }).__缺);
   expect(await page.evaluate(() => (window as unknown as { __补: string[][] }).__补)).toEqual([[`plan:${缺}`]]);
@@ -204,9 +205,9 @@ it("要摆的那条手里没详情：先占「正在取…」，补到了和全�
 it("补详情失败：占位不再一直转「正在取」，写「没取到」给重试；重试补到了和全取的一样", async () => {
   const { page, errors } = await 开({ ...团队, 种子: 23, 缺一条: true, 补失败: 1 });
   await 看(page, "我的");
-  const 占位 = page.locator("#paged .plan-row-wait");
+  const 占位 = page.locator("#paged .kit-row[data-state=wait]");
   await expect.poll(() => 占位.innerText()).toContain("没取到");
-  expect(await 占位.getAttribute("aria-busy")).toBe("false");
+  expect(await 占位.locator("[aria-busy]").getAttribute("aria-busy")).toBe("false");
   expect(await page.evaluate(() => (window as unknown as { __补: string[][] }).__补)).toHaveLength(1);
   await 占位.getByRole("button", { name: "重试" }).click();
   await expect.poll(() => 占位.count()).toBe(0);
@@ -229,12 +230,12 @@ it("每组不到 50 条、只有自己（个人版）：和全取的一模一样
 
 it("摆出来的都是我的、后头没摆的有别人的：照样有「我的 / 全部成员」，翻到底和全取的一样", async () => {
   const { page, errors } = await 开({ 种子: 6, 我: "u1", 人: ["u1"], 每组: { 逾期: [10, 0], 今天: [5, 0], 本周: [5, 0], 以后: [60, 0] }, 外人: 3 });
-  expect(await page.locator("#paged .plan-row", { hasText: "外人计划" }).count()).toBe(0);
+  expect(await page.locator("#paged .kit-row", { hasText: "外人计划" }).count()).toBe(0);
   expect(await page.locator("#paged .ant-segmented-item", { hasText: /^全部成员$/ }).count()).toBe(1);
   await 看(page, "全部成员");
   expect((await 读(page, "paged")).find((g) => g.名 === "以后")?.共).toBe(63);
   await 翻到底(page);
   expect(await 读(page, "paged")).toEqual(await 读(page, "full"));
-  expect(await page.locator("#paged .plan-row", { hasText: "外人计划" }).count()).toBe(3);
+  expect(await page.locator("#paged .kit-row", { hasText: "外人计划" }).count()).toBe(3);
   expect(errors).toEqual([]); await page.close();
 });

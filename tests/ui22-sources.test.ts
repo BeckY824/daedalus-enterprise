@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：组换公用 Section，空话写在组头右边。
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 const 读 = (p: string) => fs.readFileSync(p, "utf8");
@@ -30,10 +31,9 @@ describe("T-0257 删除项目上方有分隔线", () => {
 
 describe("T-0261 空分组压成一行", () => {
   it("没有内容时不另起 plan-empty 行，空话进表头右边", () => {
-    const s = 读("src/app/(app)/follow-ups/plans/PlansView.tsx");
-    expect(s).not.toContain('className="plan-empty"{空话}');
-    expect(s).toContain("plan-g-none");
-    expect(s).toContain("共 + 项目.length === 0 ? 空话 : 说明");
-    expect(读("src/app/styles/08-lists.css")).toContain(".plan-g-none .plan-g-h");
+    const s = 读("src/app/(app)/follow-ups/plans/PlanGroup.tsx");
+    expect(s).not.toContain("plan-empty");
+    expect(s).toContain('动作={件 === 0 ? <span className="plans-sec-t">{空话}</span>');
+    expect(s).toContain("件 === 0 && 行.length === 0 ? null");
   });
 });

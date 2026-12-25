@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：行是 .kit-row，完成钮读屏名「标完成：X」，手机行内动作收进「…」；行上不再有头像和标签。
 /**
  * E-1005 实操查出（int/1208-b）：计划页「全部成员」里，客户负责人看到同事名下的行只能看——编辑、删除入口不给（勾选框本来就不给）；
  * 本人名下的照旧能改能删；删除被服务端拒时，原因写在标题下面单独一行，窄宽度下标题仍一行省略、不被挤成竖排。
@@ -10,8 +11,7 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
-// 只取计划页这一片的排版（整份 globals.css 要过 tailwind）；变量给够，别让 calc 失效
-const 排版 = 读全局样式().replaceAll("\r\n", "\n").split("\n").filter((l) => /^(\.plan|@media \(max-width: 767px\) \{ \.plan)/.test(l)).join("\n");
+const 排版 = 读全局样式();
 
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-plans-colleague-row", setup(b) {
@@ -53,20 +53,20 @@ async function 打开(宽: number, 选项: { 锁?: boolean; 管理员?: boolean 
   await page.goto("http://ent.test/follow-ups/plans");
   await page.addScriptTag({ content: bundle });
   await page.evaluate((o) => { (window as unknown as { __画: (o: object) => void }).__画(o); }, 选项);
-  await page.locator(".plan-row").first().waitFor();
+  await page.locator(".kit-row").first().waitFor();
   return { page, errors };
 }
 
 it("同事名下的计划、待办行：没有编辑、删除入口（也没有勾选框）；本人名下的都有", async () => {
   const { page, errors } = await 打开(1280);
-  const 行 = (标题: string) => page.locator(".plan-row", { hasText: 标题 });
+  const 行 = (标题: string) => page.locator(".kit-row", { hasText: 标题 });
   for (const 他 of ["回访p2", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t2"]) {
     expect(await 行(他).getByRole("button").count()).toBe(0);
   }
   for (const 我 of ["回访p1", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t1"]) {
     expect(await 行(我).getByRole("button", { name: /^改 / }).count()).toBe(1);
     expect(await 行(我).getByRole("button", { name: /^删除 / }).count()).toBe(1);
-    expect(await 行(我).getByRole("button", { name: /^完成 / }).count()).toBe(1);
+    expect(await 行(我).getByRole("button", { name: /^标完成/ }).count()).toBe(1);
   }
   expect(errors).toEqual([]);
   await page.close();
@@ -74,13 +74,14 @@ it("同事名下的计划、待办行：没有编辑、删除入口（也没有�
 
 it("删除被拒：原因在标题下单独一行，窄宽度标题仍一行省略、没被挤成竖排", async () => {
   const { page, errors } = await 打开(375);
-  const 行 = page.locator(".plan-row", { hasText: "待办标题t1" });
-  await 行.getByRole("button", { name: /^删除 / }).click({ force: true });
+  const 行 = page.locator(".kit-row", { hasText: "待办标题t1" });
+  await 行.getByRole("button", { name: /^更多操作/ }).click();
+  await 行.getByRole("button", { name: /^删除 / }).click();
   await 行.getByRole("button", { name: "删除", exact: true }).click({ force: true });
   const 错 = 行.getByRole("alert");
   await 错.waitFor();
   const m = await 行.evaluate((e) => {
-    const t = e.querySelector(".plan-row-t") as HTMLElement; const a = e.querySelector("[role=alert]") as HTMLElement;
+    const t = e.querySelector(".kit-row-title") as HTMLElement; const a = e.querySelector("[role=alert]") as HTMLElement;
     const tr = t.getBoundingClientRect(); const ar = a.getBoundingClientRect();
     return { 标题高: tr.height, 标题宽: tr.width, 错顶: ar.top, 标题底: tr.bottom, 页: document.documentElement.scrollWidth - document.documentElement.clientWidth };
   });
@@ -94,7 +95,7 @@ it("删除被拒：原因在标题下单独一行，窄宽度标题仍一行省�
 
 it("P-公海-36 公海客户上自己名下的计划、待办：没有勾选、编辑、删除（服务端一律先领取再改，两边同一句）", async () => {
   const { page, errors } = await 打开(1280);
-  const 行 = (标题: string) => page.locator(".plan-row", { hasText: 标题 });
+  const 行 = (标题: string) => page.locator(".kit-row", { hasText: 标题 });
   for (const 我 of ["回访p3", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t3"]) {
     expect(await 行(我).count()).toBe(1);
     expect(await 行(我).getByRole("button").count()).toBe(0);
@@ -105,11 +106,11 @@ it("P-公海-36 公海客户上自己名下的计划、待办：没有勾选、�
 
 it("团队版（不传公海事项锁）：公海客户上自己名下的计划、待办照旧能完成 / 改 / 删", async () => {
   const { page, errors } = await 打开(1280, { 锁: false });
-  const 行 = (标题: string) => page.locator(".plan-row", { hasText: 标题 });
+  const 行 = (标题: string) => page.locator(".kit-row", { hasText: 标题 });
   for (const 我 of ["回访p3", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t3"]) {
     expect(await 行(我).getByRole("button", { name: /^改 / }).count()).toBe(1);
     expect(await 行(我).getByRole("button", { name: /^删除 / }).count()).toBe(1);
-    expect(await 行(我).getByRole("button", { name: /^完成 / }).count()).toBe(1);
+    expect(await 行(我).getByRole("button", { name: /^标完成/ }).count()).toBe(1);
   }
   expect(errors).toEqual([]);
   await page.close();
@@ -117,7 +118,7 @@ it("团队版（不传公海事项锁）：公海客户上自己名下的计划�
 
 it("团队版（不传公海事项锁）：公海客户还留着客户负责人（我），同事名下的行不被判只读，和加公海字段之前一致", async () => {
   const { page, errors } = await 打开(1280, { 锁: false });
-  const 行 = (标题: string) => page.locator(".plan-row", { hasText: 标题 });
+  const 行 = (标题: string) => page.locator(".kit-row", { hasText: 标题 });
   for (const 他 of ["回访p4", "这是一条很长很长很长很长很长很长很长很长很长的待办标题t4"]) {
     expect(await 行(他).getByRole("button", { name: /^改 / }).count()).toBe(1);
     expect(await 行(他).getByRole("button", { name: /^删除 / }).count()).toBe(1);
@@ -129,7 +130,7 @@ it("团队版（不传公海事项锁）：公海客户还留着客户负责人�
 it("系统管理员在公海客户上也不给勾 / 改 / 删（自己名下的、别人名下的公海行都一样）", async () => {
   const { page, errors } = await 打开(1280, { 管理员: true });
   for (const 标题 of ["回访p3", "待办标题t3"]) {
-    expect(await page.locator(".plan-row", { hasText: 标题 }).getByRole("button").count()).toBe(0);
+    expect(await page.locator(".kit-row", { hasText: 标题 }).getByRole("button").count()).toBe(0);
   }
   expect(errors).toEqual([]);
   await page.close();
@@ -137,33 +138,33 @@ it("系统管理员在公海客户上也不给勾 / 改 / 删（自己名下的�
 
 it("计划页勾完成后点撤销：收起的行重新可见、回到未完成（不用刷新页面）", async () => {
   const { page, errors } = await 打开(1280);
-  const 行 = page.locator(".plan-row", { hasText: "回访p1" });
-  await 行.getByRole("button", { name: /^完成 / }).click();
-  await page.waitForFunction(() => document.querySelector(".plan-row.ls-row-gone"));
+  const 行 = page.locator(".kit-row", { hasText: "回访p1" });
+  await 行.getByRole("button", { name: /^标完成/ }).click();
+  await page.waitForFunction(() => document.querySelector(".kit-row[data-state=gone]"));
   await page.getByRole("button", { name: "撤销", exact: true }).click();
   await page.getByText("已撤销").waitFor();
-  await page.waitForFunction(() => !document.querySelector(".plan-row.plan-row-done")); // 画勾那 800ms 放完
-  expect(await 行.evaluate((e) => e.classList.contains("ls-row-gone"))).toBe(false);
-  expect(await 行.evaluate((e) => e.classList.contains("plan-row-done"))).toBe(false);
-  expect(await 行.getByRole("button", { name: /^完成 / }).count()).toBe(1);
+  await page.waitForFunction(() => !document.querySelector(".kit-row[data-state=done]")); // 画勾那 800ms 放完
+  expect(await 行.getAttribute("data-state")).toBeNull();
+  expect(await 行.getByRole("button", { name: /^标完成/ }).count()).toBe(1);
   expect(errors).toEqual([]);
   await page.close();
 });
 
-it("窄屏（390）全部成员视图本人行：客户名一行不竖排、标题有一段、头像不压标签；负责人 / 截止 / 按钮换到第二行靠右", async () => {
+it("窄屏（390）全部成员视图本人行：客户名一行不竖排、标题有一段；点「…」后改期 / 删除换到第二行靠右，不横滚", async () => {
   const { page, errors } = await 打开(390);
   for (const 标题 of ["回访p1", "待办标题t1"]) {
-    const m = await page.locator(".plan-row", { hasText: 标题 }).evaluate((e) => {
-      const r = (el: Element | null) => (el as HTMLElement).getBoundingClientRect();
-      const 名 = e.querySelector(".plan-row-s > a, .plan-row-s > span:first-child") as HTMLElement;
-      const 标签 = [...e.querySelectorAll(".plan-row-s .ant-tag")].map((t) => r(t));
-      const 头 = r(e.querySelector(".user-cell")); const 行 = r(e); const 标题行 = r(e.querySelector(".plan-row-t"));
-      const 一行高 = parseFloat(getComputedStyle(名).lineHeight) || 22;
-      return { 名高: r(名).height, 一行高, 标题宽: 标题行.width, 头顶: 头.top, 标签底: Math.max(...标签.map((t) => t.bottom)), 头左: 头.left, 行右: 行.right, 页: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+    const 行 = page.locator(".kit-row", { hasText: 标题 });
+    await 行.getByRole("button", { name: /^更多操作/ }).click();
+    const m = await 行.evaluate((e) => {
+      const r = (k: string) => e.querySelector<HTMLElement>(k)!.getBoundingClientRect();
+      const 名 = e.querySelector<HTMLElement>(".kit-row-meta a")!;
+      return { 名高: 名.getBoundingClientRect().height, 一行高: parseFloat(getComputedStyle(名).lineHeight) || 22, 标题宽: r(".kit-row-title").width, 标题底: r(".kit-row-title").bottom, 钮顶: r(".kit-row-acts").top, 钮右: r(".kit-row-act").right, 行右: e.getBoundingClientRect().right, 页: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     });
     expect(m.名高).toBeLessThanOrEqual(m.一行高 + 1);
     expect(m.标题宽).toBeGreaterThan(80);
-    expect(m.头顶).toBeGreaterThanOrEqual(m.标签底 - 1);
+    expect(m.钮顶).toBeGreaterThanOrEqual(m.标题底 - 1);
+    expect(m.行右 - m.钮右).toBeLessThan(24);
+    expect(m.钮右).toBeLessThanOrEqual(m.行右 + 0.5);
     expect(m.页).toBeLessThanOrEqual(0);
   }
   expect(errors).toEqual([]);

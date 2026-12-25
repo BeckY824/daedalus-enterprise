@@ -87,7 +87,7 @@ for (const [w, 看法, o] of 场) it(`${w} ${o.新线索 ? "新线索" : 看法}
     expect(await page.locator(".list-wmod").count()).toBe(1);
     const 块 = await 样(page, ".list-wmod");
     expect(块.框).toBe("0px");
-    expect(块.圆角).toBe("14px");
+    expect(块.圆角).toBe("20px");
     expect(块.底).toBe("rgb(255, 255, 255)");
     expect((await 样(page, ".shell")).底).not.toBe("rgb(255, 255, 255)");
     expect(await page.locator(".page-head").innerText()).toContain(o.新线索 ? "新线索" : "项目");
@@ -108,7 +108,7 @@ for (const [w, 看法, o] of 场) it(`${w} ${o.新线索 ? "新线索" : 看法}
     }
     if (o.邀请) {
       const 卡 = await 样(page, ".proj-inbox");
-      expect([卡.框, 卡.圆角]).toEqual(["0px", "14px"]);
+      expect([卡.框, 卡.圆角]).toEqual(["0px", "20px"]);
       for (const 名 of ["同意", "拒绝"]) {
         const 钮 = page.locator(".proj-inbox").getByRole("button", { name: 名, exact: true }).first();
         expect((await 钮.boundingBox())!.height).toBeGreaterThanOrEqual(32);

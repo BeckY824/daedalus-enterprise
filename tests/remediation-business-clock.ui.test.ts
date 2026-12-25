@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：组是 plans-g-组名，行是 .kit-row。
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -41,9 +42,9 @@ it.each(["America/New_York", "America/Los_Angeles", "UTC", "America/Santiago", "
   const clock = JSON.parse((await page.locator("#clock").textContent())!);
   expect(clock).toMatchObject({ today: "2026-11-01", imported: "2026-11-01", month: "2026-10-31T16:00:00.000Z", start: "2026-10-31T16:00:00.000Z", added: "2026-11-01T16:30:00.000Z", hour: "2026-10-31T18:15:00.000Z", parsed: "2026-10-31T18:30:00.000Z", label: "今天 00:15", overdue: true, todayOverdue: false });
   expect(await page.getByText(/北京时间（UTC\+8）/).count()).toBe(1);
-  const overdue = page.locator(".plan-g").filter({ has: page.locator(".plan-g-h b", { hasText: /^逾期$/ }) });
-  const today = page.locator(".plan-g").filter({ has: page.locator(".plan-g-h b", { hasText: /^今天$/ }) });
-  expect(await overdue.locator(".plan-row").count()).toBe(2); expect(await today.locator(".plan-row").count()).toBe(2);
+  const overdue = page.getByTestId("plans-g-逾期");
+  const today = page.getByTestId("plans-g-今天");
+  expect(await overdue.locator(".kit-row").count()).toBe(2); expect(await today.locator(".kit-row").count()).toBe(2);
   await page.locator("#date input").click(); await page.locator(".ant-picker-now-btn:visible").click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __picked?: string }).__picked)).toBe("2026-11-01");
   await page.locator("#time input").click(); await page.locator(".ant-picker-now-btn:visible").filter({ hasText: /^此刻$/ }).click();
@@ -68,6 +69,6 @@ it("纽约桌面本地浏览器保留本机日期、月底和计划分组", asyn
   await page.evaluate(() => Object.assign(window, { __hosted: false })); await page.addScriptTag({ content: bundle });
   expect(JSON.parse((await page.locator("#clock").textContent())!)).toMatchObject({ today: "2026-10-31", month: "2026-10-01T04:00:00.000Z", overdue: false });
   expect(await page.getByText(/本机时区/).count()).toBe(1);
-  const today = page.locator(".plan-g").filter({ has: page.locator(".plan-g-h b", { hasText: /^今天$/ }) }); expect(await today.locator(".plan-row").count()).toBe(3);
+  const today = page.getByTestId("plans-g-今天"); expect(await today.locator(".kit-row").count()).toBe(3);
   await page.close();
 });

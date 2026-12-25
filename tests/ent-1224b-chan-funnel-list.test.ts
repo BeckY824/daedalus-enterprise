@@ -90,6 +90,20 @@ describe("漏斗名单", () => {
     expect(JSON.stringify(商.行)).not.toContain("乙的");
   });
 
+  it("纯教练：项目名、客户名里的手机号打码；总监看全名（T-1099）", async () => {
+    const id = (await prisma.user.create({ data: { email: "c1", name: "教练", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: id, bizRole: "coach" } });
+    const c = await prisma.customer.findFirstOrThrow({ where: { name: "甲的商机客户" } });
+    await prisma.customer.update({ where: { id: c.id }, data: { name: "漏斗客13812340001" } });
+    await prisma.project.updateMany({ where: { customerId: c.id }, data: { name: "漏斗项13912340002" } });
+    忘掉企业版范围();
+    const 教 = JSON.stringify((await 看({ id, name: "教练", role: "SALES" }, "商机")).行);
+    expect(教).toContain("漏斗客138****0001");
+    expect(教).toContain("漏斗项139****0002");
+    expect(教).not.toMatch(/13812340001|13912340002/);
+    expect(JSON.stringify((await 看(老板, "商机")).行)).toContain("漏斗项13912340002");
+  });
+
   it("时间段按到达时间（不按创建时间）；认不得的层、空渠道给空", async () => {
         const 商 = await 看(老板, "商机", { from: 北京日(第几天(5)), to: 北京日(第几天(5)) });
     expect(商.行.map((r) => r.项目名)).toEqual(["乙的商机"]);

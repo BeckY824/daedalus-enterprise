@@ -8,14 +8,15 @@ import { 我的录音草稿, 录音可用, 没配好话, type 人, type 录音�
 import { 草稿保留天, 是录音编号 } from "./coach-rec";
 import { 读组织 } from "./org";
 import { 正在切换视图 } from "./view-as";
+import { 页面停用清理 } from "./coach-rec-keep-old";
 
-export type 沟通录音入口 = { 账号: string; /** 不能记这个项目 / 切换视图：三种都灰 */ 不能: string | null; /** 没配转写、空间满了：只灰录音两项 */ 录音不能: string | null; 草稿们: 录音给界面[]; /** 开关关着但本人留着草稿：只能看和删 */ 已关?: true };
+export type 沟通录音入口 = { 账号: string; /** 不能记这个项目 / 切换视图：三种都灰 */ 不能: string | null; /** 没配转写、空间满了：只灰录音两项 */ 录音不能: string | null; 草稿们: 录音给界面[]; /** 开关关着但本人留着草稿：只能看和删 */ 已关?: true; /** 停用清理设置开着（T-1150）：这些草稿不会自动删 */ 留旧?: true };
 
 /** 开关关着且没有本人草稿 = null，界面什么都不摆。没选项目也问（只为知道开没开） */
 export async function 读沟通录音入口(me: 人, projectId: string | null): Promise<沟通录音入口 | null> {
   if (!(await 沟通录音开着())) {
     const 留着 = typeof projectId === "string" && projectId ? await 我的录音草稿(me, projectId, "沟通") : [];
-    return 留着.length ? { 账号: me.id, 已关: true, 不能: null, 录音不能: null, 草稿们: 留着 } : null;
+    return 留着.length ? { 账号: me.id, 已关: true, ...(await 页面停用清理() ? { 留旧: true as const } : {}), 不能: null, 录音不能: null, 草稿们: 留着 } : null;
   }
   if (typeof projectId !== "string" || !projectId) return { 账号: me.id, 不能: "先选好项目", 录音不能: null, 草稿们: [] };
   const 不能 = (await 正在切换视图()) ? "切换视图时不能录音、整理" : await 不能录沟通话(me, projectId, await 读组织());
@@ -39,7 +40,8 @@ export async function 通知录音不能填话(me: 人, projectId: string, 号: 
   if (!r || r.authorId !== me.id || r.projectId !== projectId || r.purpose !== "沟通") return "这条录音不是你录的，或者已经不在了，只有录的人能打开";
   if (r.followUpId) return "这条录音已经存成沟通了，在沟通记录里看";
   if (r.deletedAt || r.status === "已放弃") {
-    const 到期 = !!r.deletedAt && r.deletedAt.getTime() - r.startedAt.getTime() >= 草稿保留天 * 86_400_000;
+    // 停用清理开着时草稿会放过 7 天，这时收掉的多半是本人删的，不说自动删
+    const 到期 = !!r.deletedAt && r.deletedAt.getTime() - r.startedAt.getTime() >= 草稿保留天 * 86_400_000 && !(await 页面停用清理());
     return 到期 ? `这条录音放满 ${草稿保留天} 天没保存，已经自动删了` : "这条录音已经放弃了，要记的话请重新录或直接写";
   }
   return await 不能录沟通话(me, projectId, await 读组织());

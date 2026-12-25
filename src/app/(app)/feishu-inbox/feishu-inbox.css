@@ -17,3 +17,5 @@
   .fi-table .ant-select { min-height: 40px; }
   .fi-table .ant-select .ant-select-selector { min-height: 40px; align-items: center; }
 }
+/* 挑好客户后在格里展开的联系人 / 进程选项：格子本身是一行省略，这里要能换行，不然后面几项看不到 */
+.fi-ask { white-space: normal; }

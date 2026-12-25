@@ -97,11 +97,13 @@ export function 读草稿(全名: string): Record<string, unknown> | null {
   return 读一份(全名)?.v ?? null;
 }
 
-export function 存草稿(全名: string, v: unknown, 另?: { 附件?: number; 额外?: unknown }): void {
+/** false = 本机没存下（要不要告诉人由调用方定） */
+export function 存草稿(全名: string, v: unknown, 另?: { 附件?: number; 额外?: unknown }): boolean {
   try {
     localStorage.setItem(全名, 写成串({ at: Date.now(), v: 去掉秘密(v), ...(另?.附件 ? { 附件: 另.附件 } : {}), ...(另?.额外 !== undefined ? { 额外: 去掉秘密(另.额外) } : {}) }));
+    return true;
   } catch {
-    /* 隐私模式、配额满：存不下就算了 */
+    return false; // 隐私模式、配额满
   }
 }
 

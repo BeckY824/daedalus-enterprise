@@ -22,8 +22,10 @@ beforeAll(async () => {
     const 份=(n)=>Object.fromEntries(渠道们.map((c,i)=>[c.id,i<n?{...空,线索:i+1,起线索:i+1}:空]));
     const 底数={本月:份(7),本季:份(7),全部:份(12)};
     window.__calls=[];
+    // 依据（用户 12-25 一轮审看）：时段钮挪到页头，看板的档由外面给；这里用三个钮代页头
+    function 带档(p){const [期,set期]=React.useState();return <>{['本月','本季','全部'].map((v)=><button key={v} onClick={()=>set期(v)}>{v}</button>)}<ChannelDash {...p} 期={期}/></>}
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App>
-      <ChannelDash 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={(id)=>window.__calls.push(id)}/>
+      <带档 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={(id)=>window.__calls.push(id)}/>
     </App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();

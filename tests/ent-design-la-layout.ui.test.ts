@@ -100,7 +100,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 /** 打开一页：桌面宽左边留出左栏 220（壳里正文就这么宽）；手机宽左栏收起、按触屏开 */
-async function 开(w: number, 参: Record<string, unknown> = {}): Promise<{ page: Page; errors: string[] }> {
+async function 开(w: number, 参: Record<string, unknown> = {}, 本机: Record<string, unknown> = {}): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: w, height: w < 768 ? 800 : 900 }, ...(w < 768 ? { isMobile: true, hasTouch: true } : {}) });
   page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
@@ -108,6 +108,7 @@ async function 开(w: number, 参: Record<string, unknown> = {}): Promise<{ page
   await page.goto("http://design-la.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
+  await page.evaluate((x) => { for (const [k, v] of Object.entries(x)) localStorage.setItem(k, JSON.stringify(v)); }, 本机);
   await page.addScriptTag({ content: 列表包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), 参);
   await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" }); // ≤767 是轻卡片、表格只藏不卸
@@ -209,7 +210,7 @@ it("L-新4 / L-新13：导出悬停说清范围和条数；导出中、导完那
   } finally { await page.close(); }
 });
 
-for (const w of [1280, 1366, 390]) {
+for (const w of [1280, 1366]) {
   it(`L-新5：外面只摆搜索 / 客户状态 / 负责人，阶段 / 进程收进「更多筛选」，按钮写字（${w} 宽）`, async () => {
     const { page, errors } = await 开(w);
     try {
@@ -258,18 +259,51 @@ const 截了的下拉 = (page: Page) => page.locator(".list-bar .ant-select").ev
 const 筛选排数 = (page: Page) => page.locator(".list-bar").evaluate((b) => new Set([...b.querySelectorAll(":scope > .list-view-seg, :scope > .ant-space > .ant-space-item, :scope > .ant-btn, :scope > .ant-dropdown-trigger")]
   .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden").map((e) => Math.round(e.getBoundingClientRect().top))).size);
 
-it("390：筛选行的下拉一格都不截——「全部客户状态」手机上短写「全部状态」（悬停看全写），读屏名照旧「客户状态」", async () => {
-  const { page, errors } = await 开(390);
+/* 手机页头三行（UI-1226 丑四）。依据：用户 12-25 一轮审看＋总控看图；原 390「外面摆状态 / 负责人 / 更多筛选、三排」的断言随之改写 */
+it("390：首张卡之前三行（标题＋新建 / 页签 / 搜索＋筛选＋排序＋选择），触控高 44", async () => {
+  const { page, errors } = await 开(390, { 管: false, 导入导出: false, 交接: null });
   try {
-    expect(await 截了的下拉(page)).toEqual([]);
-    const 状态 = page.locator(".list-bar .ant-select").filter({ has: page.getByRole("combobox", { name: "客户状态" }) });
-    expect(await 状态.locator(".ant-select-placeholder").innerText()).toBe("全部状态");
-    expect(await 状态.locator(".ph-short").getAttribute("title")).toBe("全部客户状态");
-    expect(await 筛选排数(page)).toBe(3);
-    // 「只看星标」只留图标、和搜索框同一排，读屏名还在；「更多筛选」照旧写字（L-新5）
-    const 星 = (await page.getByRole("button", { name: "只看星标" }).boundingBox())!; const 搜 = (await page.locator(".list-bar .ant-input-affix-wrapper").first().boundingBox())!;
-    expect(星.width).toBeLessThanOrEqual(48); expect(星.x + 星.width).toBeLessThanOrEqual(390); expect(星.x).toBeGreaterThan(搜.x + 搜.width - 1);
-    expect(Math.abs(星.y + 星.height / 2 - 搜.y - 搜.height / 2)).toBeLessThanOrEqual(2);
+    const 卡顶 = await page.locator(".dl-cards > li").first().evaluate((e) => e.getBoundingClientRect().top);
+    console.log("首张卡 y =", Math.round(卡顶));
+    const 中线 = await page.evaluate((顶) => [...document.querySelectorAll(".page-head h1, .page-head button:not(.sc-info), .cust-scope, .list-bar input, .list-bar button, .dl-sort-bar button, .list-bar .ant-segmented")]
+      .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0 && r.bottom <= 顶 && !(r.height < 20 && r.width < 20)).map((r) => r.top + r.height / 2).sort((a, b) => a - b), 卡顶);
+    expect(中线.filter((y, i) => i === 0 || y - 中线[i - 1] > 20).length).toBe(3);
+    for (const s of [".page-head-a .ant-btn:visible", ".list-bar .ant-input-affix-wrapper:visible", ".filter-sheet-btn", ".dl-sort-btn"]) expect((await page.locator(s).first().boundingBox())!.height, s).toBeGreaterThanOrEqual(44);
+    // 「跟进计划」手机页头由 CSS 收起（顶栏已有日历入口，同上面 L-新3 那条的选法），不算点不中
+    for (const x of await 点得中(page, ".page-head-a button:not(.cust-head-follow):not(.sc-info), .list-bar button:not(.ant-input-clear-icon)")) expect(x, x.字).toEqual({ 字: x.字, 中: true, 在屏: true });
+    expect(await page.getByRole("button", { name: "选择", exact: true }).count()).toBe(1);
+    expect(await 页横滚(page)).toBe(false);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("390：筛选项都在底部面板里、能选到并写进地址栏；已选个数写在钮上，关掉面板不丢", async () => {
+  const { page, errors } = await 开(390, { 筛: { custStatus: "意向", star: "1" } });
+  try {
+    const 钮 = page.locator(".filter-sheet-btn");
+    expect(await 钮.innerText()).toBe("筛选（2）");
+    await 钮.click();
+    const 面 = page.locator(".filter-sheet");
+    for (const 名 of ["客户状态", "负责人", "阶段", "进程"]) expect(await 面.getByRole("combobox", { name: 名 }).count(), 名).toBe(1);
+    for (const 名 of ["只看星标", /重置/] as const) expect(await 面.getByRole("button", { name: 名 }).count(), String(名)).toBe(1);
+    expect(await 面.locator('[aria-label="列表 / 看板"]').count()).toBe(1);
+    expect(await 面.innerText()).toContain("意向");
+    await 面.getByRole("combobox", { name: "负责人" }).click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "小王" }).first().click();
+    await expect.poll(() => page.evaluate(() => decodeURIComponent((window as unknown as { __push?: string }).__push ?? ""))).toContain("salesOwnerId=me");
+    await 面.getByRole("button", { name: /close|关闭/i }).click();
+    await expect.poll(() => 面.getByRole("button", { name: "只看星标" }).isVisible()).toBe(false);
+    expect(await 钮.innerText()).toBe("筛选（3）");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("1440：电脑宽不出「筛选」钮和手机排序条，状态 / 负责人仍摆在外面", async () => {
+  const { page, errors } = await 开(1440);
+  try {
+    expect(await page.locator(".filter-sheet-btn, .dl-sort-bar, .list-bar-m").count()).toBe(0);
+    for (const 名 of ["客户状态", "负责人"]) expect(await page.locator(".list-bar").getByRole("combobox", { name: 名 }).count()).toBe(1);
+    if (process.env.DUMP) (await import("node:fs")).writeFileSync(process.env.DUMP, JSON.stringify(await page.locator(".page-head *, .list-bar *").evaluateAll((xs) => xs.map((e) => { const r = e.getBoundingClientRect(); return [e.tagName, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)].join(); }))));
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -397,7 +431,8 @@ const 弹层边 = (page: Page) => page.evaluate(() => {
   const r = p.getBoundingClientRect(), vw = document.documentElement.clientWidth;
   return { 左: Math.round(r.left), 右余: Math.round(vw - r.right), 宽: Math.round(r.width) };
 });
-for (const w of [375, 390, 768, 1024, 1199, 1200, 1240, 1280, 1440, 1536]) {
+// 手机（<768）没有「更多筛选」弹层了，筛选项进底部面板（依据：用户 12-25 一轮审看＋总控看图），390 / 375 由上面「底部面板」用例守
+for (const w of [768, 1024, 1199, 1200, 1240, 1280, 1440, 1536]) {
   it(`「更多筛选」弹层贴在视口里、两边各留 ≥8px，点开清单那一屏也是（${w} 宽）`, async () => {
     for (const [名, 开法] of [["客户列表", () => 开(w)], ["客户列表筛了两项", () => 开(w, { 筛: { custStatus: "潜在", stage: "线索" } })], ["市场管理客户页", () => 开市场(w)],
       // Windows / Linux 竖滚动条占宽（15px）：antd 按 innerWidth 算会少扣这一条
@@ -425,7 +460,8 @@ for (const w of [375, 390, 768, 1024, 1199, 1200, 1240, 1280, 1440, 1536]) {
 }
 
 /* F-049 补点（待办 740）：「更多筛选」弹层整个在视口里（右缘 ≤ innerWidth），页面不横滚，弹层里每个字段不比弹层宽、弹层自己不出滚动条 */
-for (const w of [390, 768, 1024, 1199, 1200, 1280, 1440]) {
+// 手机（<768）没有「更多筛选」弹层了，筛选项进底部面板（依据：用户 12-25 一轮审看＋总控看图），390 / 375 由上面「底部面板」用例守
+for (const w of [768, 1024, 1199, 1200, 1280, 1440]) {
   it(`「更多筛选」弹层右缘不过视口、页面不横滚、弹层内字段不截（${w} 宽）`, async () => {
     const { page, errors } = await 开(w);
     try {
@@ -443,6 +479,30 @@ for (const w of [390, 768, 1024, 1199, 1200, 1280, 1440]) {
       expect(m.页宽, `${w} 宽页面横滚`).toBeLessThanOrEqual(m.页可视);
       expect(m.内宽, `${w} 宽弹层内容被截`).toBeLessThanOrEqual(m.内可视);
       expect(m.越界, `${w} 宽弹层内伸出弹层右缘的元素`).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
+
+// T-1129：销售管理 1280 宽，搜索框、手机号框的灰色占位字不被切。占位字不算进 input.scrollWidth，按输入框字体量
+for (const w of [390, 1280, 1366, 1440]) {
+  it(`T-1129：搜索框、手机号框占位字整句放得下（${w} 宽）`, async () => {
+    // 手机号默认收着：桌面宽按自己挑过「摆在外面」开；390 按默认开
+    const { page, errors } = await 开(w, {}, w < 768 ? {} : { "list-filters:customers": ["phone"] });
+    try {
+      // 正式页面的筛选条在白底外壳里（1200–1439 搜索框收到 184px，最窄的一档），这里照外壳补上两个类
+      await page.addStyleTag({ content: ".fp-search{transition:none!important}" }); // 换类后宽度有过渡，量终值
+      await page.locator(".list-bar").first().evaluate((el) => { el.classList.add("pipe-top"); el.parentElement!.classList.add("list-wmod"); });
+      const 量 = await page.locator(".list-bar .fp-search input, .list-bar input[inputmode='tel']").evaluateAll((els) => els.map((el) => {
+        const i = el as HTMLInputElement; const s = getComputedStyle(i);
+        const c = document.createElement("canvas").getContext("2d")!; c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        return { 框宽: i.parentElement!.getBoundingClientRect().width, 白底: !!i.closest(".list-wmod > .pipe-top.list-bar"), 占位字: i.placeholder, 要: Math.ceil(c.measureText(i.placeholder).width), 有: i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) };
+      }));
+      if (process.env.LA_SHOT) console.log(w, JSON.stringify(量));
+      expect(量.length).toBe(w < 768 ? 1 : 2);
+      if (w === 1280 || w === 1366) expect(量[0].框宽).toBe(184);
+      for (const x of 量) expect(x.要, `${w} 宽「${x.占位字}」要 ${x.要}px、框内 ${x.有}px`).toBeLessThanOrEqual(x.有);
+      expect(await 页横滚(page)).toBe(false);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });

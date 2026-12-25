@@ -1,6 +1,6 @@
 /* ---------- 设计语言 L-A · 客户列表页头、工具栏 / 筛选（11-21） ---------- */
 /* L-新7 客户状态下拉：每项释义只占一行，放不下省略号、悬停看全（components/DictNote.tsx 一行） */
-:root:root .dict-note-1l { font-size: var(--fs-min); line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root:root .dict-note-1l { font-size: var(--fs-min); line-height: var(--lh-snug); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 390 筛选格的短写（客户状态「全部状态」）：电脑上只出全写（短写在 CustomersView 里渲染） */
 :root:root .ph-short { display: none; }
 /* L-新13 导出中：进度 +「取消导出」在页头下一行，不挤页头按钮 */
@@ -32,14 +32,14 @@
   :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item:has(> .ant-input-affix-wrapper) { order: 0; flex: 1 1 200px; }
   :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 100% !important; }
   :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item:has(> .list-reset) { order: 1; flex: none; }
-  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item:has(> .ant-select) { flex: 1 1 96px; }
+  :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item:has(> .ant-select) { flex: 1 1 104px; } /* 104：框内字离左 11（和下拉选项对齐）、右箭头占 16、边 2，「全部创建人」五个字要 70，96 放不下 */
   :root:root :is(.cu-morph-wrap, .cust-market, .proj-page) .list-bar > .ant-space > .ant-space-item > .ant-select { width: 100% !important; }
   /* 「全部客户状态」手机上换短写「全部状态」，一格放得下不截 */
   :root:root .ph-full { display: none; }
   :root:root .ph-short { display: inline; }
   /* K9 市场管理的客户页（我分出去的）：标题块独占一行，按钮换到下一行，标题不再挤成「客…」、副标题不竖排；
      项目页同（K3，设计语言 E2：带「离职交接」的角色 375 宽标题原来挤成一字一行） */
-  :root:root :is(.cust-market, .proj-page) > .page-head > :first-child { flex-basis: 100% !important; }
+  :root:root :is(.cust-market, .proj-page) > .page-head > :first-child { flex-basis: 100%; }
 }
 /* ==============================================================   设计语言 H-A（11-21，首页骨架、顶部提示、输入框、指标卡；依据 现在-首页-20261121.md H0 / H4 / H6 / H7）。
    ===================================================================== */
@@ -62,10 +62,6 @@
    别的页右侧 AI 面板不改：那些页已有页面自己的主色钮（每屏一个主色钮） */
 :root:root .cli-frame .cli-send:not(:disabled) { background: var(--brand); color: var(--on-ink); }
 :root:root .cli-frame .cli-send:not(:disabled):hover { background: var(--brand-deep); }
-/* D38：手机（P-界面-14 飞书网页 390）不写键盘提示，触屏没有 Enter / Shift / 「/」这几个键 */
-@media (max-width: 767px) {
-  :root:root .cli-hints-keys { display: none; }
-}
 /* D16：模型备注绿字压浅绿底，小字用深一档的 --success-text（对比 ≥4.5:1），不拿状态纯色当小字 */
 :root:root .mp-note { color: var(--success-text); }
 
@@ -79,8 +75,8 @@
 }
 /* 方案 C：首页待办单行白色柔影条（待回复客户 reply / 待回复主题 coach / 待分配新线索 await / 超上限 cap；左侧琥珀语义圆点胶囊 + 标题 + 灰字说明 + ⓘ + 右侧动作），不叠框、无彩底无彩色硬边；手机 ≤480 说明整句进 ⓘ */
 .home-reply-info { display: none; }
-:root:root .home-cth-todo[data-pill] { flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 38px; margin-bottom: var(--s2); padding: 5px 10px; border: 0; border-radius: var(--r-card); box-shadow: var(--sc-edge), var(--sc-bar-shadow); font-size: var(--fs-note); line-height: 20px; }
-:root:root .home-cth-todo[data-pill] .home-cth-todo-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+:root:root .home-cth-todo[data-pill] { flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 38px; margin-bottom: var(--s2); padding: 5px 10px; border: 0; border-radius: var(--r-ctl); box-shadow: var(--sc-edge), var(--sc-bar-shadow); font-size: var(--fs-note); line-height: var(--lh); }
+:root:root .home-cth-todo[data-pill] .home-cth-todo-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw-strong); }
 :root:root .home-cth-todo[data-pill] .home-cth-todo-warn { color: var(--sc-warn-text); }
 /* 汇总（待办同类 ≥2 条时顶上只画这一行，点开才逐条列） */
 .home-todo-grp { display: grid; gap: var(--s2); margin-bottom: 16px; min-width: 0; }
@@ -100,7 +96,7 @@
 /* H-新7 / 新12：首页的待复核不再是带表头的卡，每条一行（VerifyInbox 首页）：标签 + 项目名｜负责人 · 时间 · 附言｜判有效 / 判无效（行内文字钮） */
 :root:root .home-verify-t { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 :root:root .home-verify-t .ant-tag { margin: 0; }
-:root:root .home-verify-name { font-weight: 600; }
+:root:root .home-verify-name { font-weight: var(--fw-strong); }
 :root:root .home-verify-s { flex-basis: 240px; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 :root:root .home-verify-a { display: inline-flex; align-items: center; gap: var(--s1); }
 :root:root .home-verify-a .ant-btn { height: var(--ctl-h-sm); padding-inline: 6px; }
@@ -113,23 +109,6 @@
   .verify-proxy .lead-verify-proxy-btns .ant-btn { height: var(--hit-touch); }
 }
 
-/* H-新1 / 新2（D30）：指标卡悬停只换底色——不上浮、不加阴影、数字不变蓝（「暂未跟进」橙数悬停还是橙）；右上一个 ›，展开时转朝下 */
-:root:root .home-kpi-card:is(:hover, :active) { transform: none; box-shadow: none; background: var(--row-hover); border-color: var(--line); }
-:root:root .home-kpi-card:hover { transition: none; }
-:root:root .home-kpi-card { transition: background var(--t-leave) var(--ease), border-color var(--t-leave) var(--ease); }
-:root:root .home-kpi-card:hover .home-card-v { color: var(--ink); }
-:root:root .home-kpi-card:hover .home-card-v.home-kpi-soon { color: var(--warning); }
-:root:root .home-kpi-card.home-card-good:hover .home-card-v { color: var(--success-text); }
-:root:root .home-kpi-head { position: relative; padding-right: calc(var(--s4) + 16px); }
-:root:root .home-kpi-chev {
-  position: absolute; top: var(--s3); right: var(--s3); width: 16px; text-align: center;
-  color: var(--text-muted); font-size: var(--fs-section); line-height: 20px; transition: rotate var(--t) var(--ease);
-}
-:root:root .home-kpi-card.is-open .home-kpi-chev { rotate: 90deg; }
-/* H-新15：展开后「看这 N 个项目 ›」放不下就折行、不截；「收起」不竖着折 */
-:root:root .home-kpi-body { flex-wrap: wrap; align-items: baseline; }
-:root:root .home-kpi-go { flex: 1 1 auto; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
-:root:root .home-kpi-close { flex: none; white-space: nowrap; }
 
 /* ===== 设计语言 R-A（11-22，落地计划-三页设计）：复盘「卡点」页签四块 + 卡点卡片五段 + 人员行并进页签行 ===== */
 /* 人员选择在页签行右端：行高跟页签走（控件 32 < 页签 46），切到卡点右端空着，页签顶不挪 */
@@ -182,7 +161,7 @@
   :root:root .rbk-chip.ant-btn { max-width: 100%; min-height: var(--hit-touch); border-radius: var(--r-tag); }
   :root:root .rbk-chip-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
-.rbk-sheet .ant-drawer-content-wrapper { max-height: 80vh; border-radius: var(--r-pop) var(--r-pop) 0 0; overflow: hidden; }
+.rbk-sheet .ant-drawer-content-wrapper { max-height: 80vh; }
 .rbk-sheet .ant-drawer-body { padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)); }
 :root:root .rbk-sheet-body { display: flex; flex-direction: column; gap: var(--s3); }
 :root:root .rbk-sheet-body .rbk-sel { width: 100%; min-height: var(--hit-touch); }
@@ -192,12 +171,12 @@
 /* 卡：客户详情那款（卡头 48、标题 15/600、左右 16） */
 :root:root .rbk-card { min-width: 0; padding: 0 var(--card-pad) var(--card-pad); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
 :root:root .rbk-card-h { display: flex; align-items: center; gap: var(--s2); min-height: var(--card-head-h); }
-:root:root .rbk-card-t { display: inline-flex; align-items: center; gap: var(--s2); margin: 0; font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+:root:root .rbk-card-t { display: inline-flex; align-items: center; gap: var(--s2); margin: 0; font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); }
 :root:root .rbk-card-note { margin-inline-start: auto; color: var(--text-muted); font-size: var(--fs-note); }
-:root:root .rbk-count { color: var(--count-fg); font-weight: 400; font-variant-numeric: tabular-nums; }
+:root:root .rbk-count { color: var(--count-fg); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; }
 /* 空态卡：还没有 X + 一句说明，不放插图 */
 :root:root .rbk-empty { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s5) var(--card-pad); }
-:root:root .rbk-empty-t { font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+:root:root .rbk-empty-t { font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); }
 :root:root .rbk-empty-s { color: var(--text-muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
 :root:root .rbk-filter-none { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--s3); }
 
@@ -210,7 +189,7 @@
 :root:root .rbk-cell-none { color: var(--text-muted); font-size: var(--fs-note); }
 :root:root .rbk-cell-n { flex-direction: row; gap: var(--s5); align-items: flex-start; }
 :root:root .rbk-num { display: flex; flex-direction: column; }
-:root:root .rbk-num b { font-family: var(--font-num); font-size: var(--fs-num); font-weight: 600; line-height: 1.2; color: var(--ink); font-variant-numeric: tabular-nums; }
+:root:root .rbk-num b { font-family: var(--font-num); font-size: var(--fs-num); font-weight: var(--fw-strong); line-height: var(--lh-tight); color: var(--ink); font-variant-numeric: tabular-nums; }
 :root:root .rbk-num span { color: var(--text-muted); font-size: var(--fs-note); }
 :root:root .rbk-audit { margin-inline-start: auto; font-size: var(--fs-note); }
 /* 横条行：名称｜条｜数 三列对齐 */
@@ -222,7 +201,7 @@
 :root:root .rbk-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root:root .rbk-bar-track { display: block; height: 6px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
 :root:root .rbk-bar-track > i { display: block; height: 100%; background: var(--brand); }
-:root:root .rbk-bar-v { text-align: end; font-variant-numeric: tabular-nums; font-weight: 600; }
+:root:root .rbk-bar-v { text-align: end; font-variant-numeric: tabular-nums; font-weight: var(--fw-strong); }
 :root:root .rbk-w0 { width: 0%; }
 :root:root .rbk-w5 { width: 5%; }
 :root:root .rbk-w10 { width: 10%; }
@@ -244,7 +223,7 @@
 :root:root .rbk-w90 { width: 90%; }
 :root:root .rbk-w95 { width: 95%; }
 :root:root .rbk-w100 { width: 100%; }
-:root:root .rbk-flag { flex: none; padding: 0 6px; border-radius: 999px; background: var(--tag-bg); color: var(--tag-fg); font-size: var(--fs-min); line-height: 18px; white-space: nowrap; }
+:root:root .rbk-flag { flex: none; padding: 0 6px; border-radius: 999px; background: var(--tag-bg); color: var(--tag-fg); font-size: var(--fs-min); line-height: var(--lh); white-space: nowrap; }
 :root:root .rbk-flag.is-warn { background: var(--warning-bg); color: var(--warning-text); }
 :root:root .rbk-more-rows { align-self: flex-start; padding: 0 var(--s1); border: 0; background: none; color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; min-height: var(--hit); }
 @container (max-width: 720px) {
@@ -267,7 +246,7 @@
 :root:root .rbk-list-card { padding-top: var(--card-pad); }
 :root:root .rbk-tbl-wrap { min-width: 0; overflow-x: auto; }
 :root:root .rbk-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; }
-:root:root .rbk-tbl th { padding: var(--s2) var(--s3); text-align: start; font-weight: 500; font-size: var(--fs-note); color: var(--text-muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
+:root:root .rbk-tbl th { padding: var(--s2) var(--s3); text-align: start; font-weight: var(--fw-strong); font-size: var(--fs-note); color: var(--text-muted); border-bottom: 1px solid var(--line); white-space: nowrap; }
 :root:root .rbk-tbl td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line-soft); vertical-align: middle; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :root:root .rbk-tbl tr:hover td { background: var(--row-hover); }
 :root:root .rbk-tbl th:nth-child(1) { width: 24%; }
@@ -277,7 +256,7 @@
 :root:root .rbk-tbl th:nth-child(5) { width: 10%; }
 :root:root .rbk-tbl th:nth-child(6) { width: 10%; }
 :root:root .rbk-tbl th:nth-child(7) { width: 10%; }
-:root:root .rbk-tbl-proj a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+:root:root .rbk-tbl-proj a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-strong); }
 :root:root .rbk-tbl-why { white-space: nowrap; }
 :root:root .rbk-tbl-lvl-t { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* 1-一-3：类型 · 影响 一行省略，悬停看全（「短期不影响」不再断成两行） */
 :root:root .rbk-tbl-age { white-space: nowrap; color: var(--text-muted); font-variant-numeric: tabular-nums; }
@@ -313,17 +292,17 @@
 :root:root .bk-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); transition: background var(--t-fast) var(--ease); overflow-wrap: anywhere; }
 :root:root .bk-card:hover { background: var(--row-hover); }
 :root:root .bk-r1 { display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; }
-:root:root .bk-proj { min-width: 0; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-:root:root .bk-st { display: inline-flex; align-items: center; gap: 6px; flex: none; font-weight: 600; }
+:root:root .bk-proj { min-width: 0; font-weight: var(--fw-strong); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+:root:root .bk-st { display: inline-flex; align-items: center; gap: 6px; flex: none; font-weight: var(--fw-strong); }
 :root:root .bk-age { flex: none; margin-inline-start: auto; color: var(--text-muted); font-size: var(--fs-note); white-space: nowrap; font-variant-numeric: tabular-nums; }
 :root:root .bk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; color: var(--text-muted); font-size: var(--fs-note); min-width: 0; }
 :root:root .bk-reason { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 :root:root .bk-sep { color: var(--text-muted); }
 :root:root .bk-imp { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root:root .bk-flag { padding: 0 6px; border-radius: 999px; font-size: var(--fs-min); line-height: 18px; white-space: nowrap; }
+:root:root .bk-flag { padding: 0 6px; border-radius: 999px; font-size: var(--fs-min); line-height: var(--lh); white-space: nowrap; }
 :root:root .bk-flag.is-bad { background: var(--danger-bg); color: var(--danger-text); }
 :root:root .bk-flag.is-warn { background: var(--warning-bg); color: var(--warning-text); }
-:root:root .bk-title { font-weight: 600; }
+:root:root .bk-title { font-weight: var(--fw-strong); }
 :root:root .bk-desc { white-space: pre-wrap; }
 :root:root .bk-prog { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-note); }
 :root:root .bk-line { white-space: pre-wrap; }
@@ -345,12 +324,6 @@
 :root:root .bk-done-form { display: flex; flex-direction: column; gap: var(--s3); }
 /* ==============================================================   设计语言 H-B（11-22，全站外壳：左栏 / 顶栏、⌘K、铃铛；依据 现在-首页-20261121.md H1 / H2 / H3）。
    ===================================================================== */
-/* H-新11：铃铛的红数收进钮的右上角（NoticeBell 不给 offset）：不压出 32 的钮、不压到左栏边，99+ 也一样；
-   窄栏（rail-mini）同一条 */
-:root:root .notice-bell-badge > .ant-badge-dot {
-  top: 6px; right: 6px; inset-inline-end: 6px; width: 6px; height: 6px; min-width: 6px; transform: none; transform-origin: 100% 0%; pointer-events: none;
-  background: var(--danger); box-shadow: none; opacity: .85;
-}
 /* D01：计数、分组小标题、通知时间、⌘K / ⌘J 提示从 faint 提到 muted（faint 只留给占位字和停用） */
 :root:root :is(.rail-num, .chat-g-h, .cmdk-sec, .notice-meta, .rail-search kbd, .rail-ask-k) { color: var(--text-muted); }
 /* H-新10：⌘K 底部只一行三颗键，放不下也不折 */
@@ -368,19 +341,17 @@
 /* 选中 / 悬停的行底色不同：渐隐接这一行自己的底色，不在浅蓝底上透出一截白 */
 :root:root .list .ant-table-row:hover > .ant-table-cell-fix-end::after { background: linear-gradient(to left, var(--row-hover), transparent); }
 :root:root .list .ant-table-row:hover > .ant-table-cell-fix-start::after { background: linear-gradient(to right, var(--row-hover), transparent); }
-:root:root .list .ant-table-row-selected > .ant-table-cell-fix-end::after { background: linear-gradient(to left, var(--brand-bg), transparent); }
-:root:root .list .ant-table-row-selected > .ant-table-cell-fix-start::after { background: linear-gradient(to right, var(--brand-bg), transparent); }
+:root:root .list .ant-table-row-selected > .ant-table-cell-fix-end::after { background: linear-gradient(to left, var(--panel), transparent); }
+:root:root .list .ant-table-row-selected > .ant-table-cell-fix-start::after { background: linear-gradient(to right, var(--panel), transparent); }
 /* L-新14 批量条：表格单独成一层（isolation），钉住列的层级（antd 按列数算，二三十）只在表格里比，浮起的批量条（z 5）不再被客户列压住 */
 :root:root .cu-morph-wrap .list .ant-table-wrapper { isolation: isolate; }
 /* D20 筛选行「只看…」胶囊：同筛选控件一个高（32），圆角、字号同全站标签；关闭钮点得中 */
-:root:root .ant-tag.list-chip { margin: 0; height: var(--ctl-h); display: inline-flex; align-items: center; padding-inline: var(--s3); font-size: var(--fs-note); }
 /* D20 表格里的小标签一套：回收状态（三态，tri-state-ui.css 自写的 20 高）和全站 antd 标签同高 22、全圆角、12 号字；
    沉睡接中性灰（--tag-bg / --tag-fg），待回收（要人处理）橙不变 */
-:root:root .tri-tag { height: 22px; line-height: 22px; }
+:root:root .tri-tag { height: 22px; line-height: var(--lh-loose); }
 :root:root .tri-tag.tri-沉睡 { background: var(--tag-bg); color: var(--tag-fg); }
 /* D30 看板卡悬停只换底色（规范：悬停只换底色），不再浮起换阴影；拖着的卡片照旧浮起，只看进度的卡片悬停不变 */
-:root:root .pipe-card:not(.pipe-card-ro, .is-dragging):hover { background: var(--row-hover); box-shadow: var(--shadow-card); }
-:root:root .pipe-card.pipe-card-ro:hover { box-shadow: var(--shadow-card); }
+:root:root .pipe-card:not(.pipe-card-ro):hover { background: var(--row-hover); }
 :root:root .pipe-card { transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
 /* 「仅项目」小表的「个项目」：只在手机宽两排摆法里出（电脑宽有列头「项目数」） */
 :root:root .cust-ponly-unit { display: none; }
@@ -434,8 +405,28 @@
 }
 /* C3 表格卡头：「渠道（N）· 统计：…」+「?」 */
 :root:root .chan-period-note.chan-list-head { align-items: center; gap: var(--s1) var(--s2); min-height: var(--card-head-h); margin: 0; }
-:root:root .chan-list-head .section-title { font-size: var(--fs-section); font-weight: 600; }
-:root:root .chan-list-head .chan-period-label { font-weight: 400; color: var(--text-muted); }
+:root:root .chan-list-head .section-title { font-size: var(--fs-section); font-weight: var(--fw-strong); }
+:root:root .chan-list-head .chan-period-label { font-weight: var(--fw-regular); color: var(--text-muted); }
+/* T-1179 列表头和筛选条同在列表白块里：放得下一行（左标题、右筛选），放不下筛选条另起一行 */
+:root:root .chan-kw { width: 240px; max-width: 100%; }
+:root:root .dl-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+:root:root .dl-head-row > .chan-list-head { flex: 0 1 auto; }
+:root:root .dl-head-row > .list-bar { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+@media (min-width: 768px) { :root:root .dl-head-row > .list-bar > .list-bar-gap { order: -1; } }
+@media (min-width: 768px) { :root:root .dl-head-row > .list-bar > .ant-space > .ant-space-item > .ant-input-affix-wrapper { width: 160px; } } /* 搜索框收到 160，1366 标题和筛选摆得下一行 */
+@media (max-width: 767px) {
+  /* 手机：标题和「列」一行，搜索独占一行，其余两个一排 */
+  :root:root .dl-head-row { padding-inline: var(--s3); }
+  :root:root .dl-head-row > .chan-list-head { flex: 1 1 0; min-width: 0; padding-inline: 0; }
+  :root:root .dl-head-row > .list-bar { display: contents; }
+  :root:root .dl-head-row > .list-bar > .list-bar-gap { display: none; }
+  :root:root .dl-head-row > .list-bar > .ant-space { order: 1; flex: 1 0 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  :root:root .dl-head-row > .list-bar > .ant-space > .ant-space-item > * { width: 100%; min-width: 100%; max-width: 100%; } /* min-width 压得住筛选下拉自带的行内宽 */
+  :root:root .chan-list .dl-head-row > .list-bar > .ant-space > .ant-space-item:empty { display: none; } /* 「重置」没出现时别占一格 */
+  :root:root .chan-list .dl-head-row > .list-bar > .ant-space > .ant-space-item:has(> .list-reset) { order: 3; }
+  :root:root .dl-head-row > .list-bar :is(.ant-input-affix-wrapper, .ant-select, .ant-btn) { height: var(--hit-touch); min-height: var(--hit-touch); }
+  :root:root .chan-list .dl-head-row > .list-bar > .ant-space > .ant-space-item:has(> .ant-input-affix-wrapper) { grid-column: 1 / -1; }
+}
 /* C4 列表：「—」没有数据（--empty-fg），「0」照数字色（C-新5）；表头「?」；末行不被 AI 球盖（D40） */
 :root:root .chan-empty { color: var(--empty-fg); }
 :root:root .chan-th { display: inline-flex; align-items: center; gap: var(--s1); }
@@ -456,7 +447,7 @@
 .dl-sel-with .cust-star { display: inline-flex; }
 .dl-sel-with .rec-star.ant-btn, .dl-sel-with .cust-star-head.ant-btn { width: 18px; min-width: 18px; height: 24px; padding: 0; }
 .dl-sel-with .cust-star-head { position: relative; }
-.dl-sel-with .cust-star-down { position: absolute; right: 0; bottom: -2px; font-size: var(--fs-min); line-height: 1; pointer-events: none; }
+.dl-sel-with .cust-star-down { position: absolute; right: 0; bottom: -2px; font-size: var(--fs-min); line-height: var(--lh-none); pointer-events: none; }
 .dl-card-pre { display: inline-flex; flex: none; }
 .dl-card-pre .rec-star { width: 44px; height: 44px; }
 .cust-next-none { color: var(--warning-text); }
@@ -481,7 +472,7 @@
 @media (max-width: 767px) {
   :root:root .list-bar .cust-star-only > span:not(.ant-btn-icon) { display: none; }
   :root:root .cu-morph-wrap .list-bar > .ant-space > .ant-space-item:has(> .cust-star-only) { order: 1; flex: none; }
-  :root:root .cu-morph-wrap .list-bar > .ant-space:has(.cust-star-only) > .ant-space-item:has(> .ant-input-affix-wrapper) { flex-basis: 140px; }
+  :root:root .cu-morph-wrap .list-bar > .ant-space:has(.cust-star-only) > .ant-space-item:has(> .ant-input-affix-wrapper) { flex-basis: min(140px, calc(100% - 184px)); }
 }
 /* 1440 起：多了「只看星标」，点进搜索框少展开一点，不把后面的挤下去 */
 @media (min-width: 1440px) { :root:root .list-bar:has(.cust-star-only) .ant-input-affix-wrapper.fp-search:focus-within { width: 244px; } }

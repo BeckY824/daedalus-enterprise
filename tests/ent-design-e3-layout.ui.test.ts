@@ -157,17 +157,17 @@ for (const w of [1024, 1280, 1366]) {
       expect(await 页横滚(page)).toBe(false);
       expect(await 点得中(page, `[aria-label="分配 ${长}1"], [aria-label="自动分配 ${长}1"]`)).toEqual([true, true]);
       expect(await 点得中(page, ".page-head .ant-btn-primary")).toEqual([true]);
-      // 副标题电脑宽照旧在
-      expect(await page.locator(".page-head p").first().isVisible()).toBe(true);
+      // 页面说明收在标题旁的 ⓘ 里（12-25 页头一行）
+      expect(await page.locator(".page-head .sc-info").first().isVisible()).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
 }
 
-it("D06：390 首屏多露行——副标题收起，页头一排；筛选两排：①搜索（卡片页没有「列」键）②「全部成员」「全部进程」各占一半，卡片紧跟在后、首屏整张露出至少 2 张、第 3 张露出名字；页面不横滚", async () => {
+it("D06：390 首屏多露行——说明收进 ⓘ，页头一排；筛选两排：①搜索（卡片页没有「列」键）②「全部成员」「全部进程」各占一半，卡片紧跟在后、首屏整张露出至少 2 张、第 3 张露出名字；页面不横滚", async () => {
   const { page, errors } = await 开(390, { 待分配: true });
   try {
-    expect(await page.locator(".page-head p").first().isVisible()).toBe(false);
+    expect(await page.locator(".page-head p").count()).toBe(0);
     const 标题 = await 框(page, ".page-head h1");
     const 主钮 = await 框(page, ".page-head .ant-btn-primary");
     expect(主钮.上).toBeLessThan(标题.下);
@@ -197,7 +197,8 @@ it("D06：390 首屏多露行——副标题收起，页头一排；筛选两排
     expect(卡们[0].上 - 排.下).toBeLessThan(24);
     // 首屏（800 高）露多少：一张卡按 T-0465 定的内容有六行（名字、负责人、客户、下一步、回公海日、44 高的分配键），量得 209 高——
     // 整张露出至少 2 张、第 3 张的名字也看得到；卡再长高一行、或上面多挤一排，这里就红
-    expect(卡们[0].上).toBeLessThanOrEqual(260);
+    // 260 → 290：页头上面多了「← 返回××」一行（961f3fcceb，用户 12-25 一轮审看要返回钮；「我们的样子·页头」能从别处进来的页都有）
+    expect(卡们[0].上).toBeLessThanOrEqual(290);
     for (const k of 卡们) expect(k.下 - k.上).toBeLessThanOrEqual(216);
     expect(卡们.filter((k) => k.下 <= 800).length).toBeGreaterThanOrEqual(2);
     const 名底 = await page.locator(".dl-card .dl-card-name").evaluateAll((xs) => xs.map((x) => x.getBoundingClientRect().bottom));

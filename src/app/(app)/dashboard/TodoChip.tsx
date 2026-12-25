@@ -7,19 +7,20 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { 可重试, 没取到 } from "@/components/retry-lazy";
-import { Drawer } from "antd";
-import { useNarrow } from "@/lib/roster";
+import SideDrawer from "@/components/kit/SideDrawer";
 
 /** 本人待办点开才取（首页首屏用不着） */
 const TodoList = 可重试(() => dynamic(() => import("./TodoList").catch(() => 没取到("待办")), { ssr: false, loading: () => <p className="notice-empty muted">正在读取…</p> }));
 
-export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户 }: { children?: ReactNode; 待办数?: number; 到期?: { 逾期: number; 今天: number }; 相关客户?: () => string[] }) {
+export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户, 句 }: { /** 首页欢迎态那一句（TodaySentence）：给了就拿它当打开抽屉的钮 */ 句?: ReactNode; children?: ReactNode; 待办数?: number; 到期?: { 逾期: number; 今天: number }; 相关客户?: () => string[] }) {
   const [层, set层] = useState<HTMLDivElement | null>(null);
   const [行数, set行数] = useState(0);
   const [开, set开] = useState(false);
   const [开过, set开过] = useState(false);
   const 钮 = useRef<HTMLButtonElement>(null);
-  const 窄 = useNarrow("(max-width: 767px)");
+  // 标题上的逾期数：列表取到前用首页数好的，取到后用它的（标完成跟着减）
+  const [取到逾期, set取到逾期] = useState<number | null>(null);
+  const 逾期 = 取到逾期 ?? 到期?.逾期 ?? 0;
   useEffect(() => {
     if (!层) return;
     const 量 = () => set行数(层.childElementCount);
@@ -42,17 +43,16 @@ export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户
     return () => document.removeEventListener("keydown", 键);
   }, [开]);
   return (
-    <div className="cli-head-todo" hidden={数 === 0 && !开 ? true : undefined}>
-      <button ref={钮} type="button" className="cli-head-chip" aria-expanded={开} aria-haspopup="dialog" onClick={() => { set开过(true); set开(true); }}>
-        待办 <b className={到期?.逾期 ? "is-over" : 到期?.今天 ? "is-today" : undefined}>{数}</b>
+    <div className={句 ? "home-today-todo" : "cli-head-todo"} hidden={!句 && 数 === 0 && !开 ? true : undefined}>
+      <button ref={钮} type="button" className={句 ? "home-today-go" : "cli-head-chip"} aria-expanded={开} aria-haspopup="dialog" onClick={() => { set开过(true); set开(true); }}>
+        {句 ?? <>待办 <b className={到期?.逾期 ? "is-over" : 到期?.今天 ? "is-today" : undefined}>{数}</b></>}
       </button>
-      <Drawer
-        placement="right"
+      <SideDrawer
         open={开}
         forceRender
-        size={窄 ? "100%" : 420}
+        贴边
         rootClassName="home-todo-drawer"
-        title="待办"
+        title={逾期 > 0 ? `待办 · 逾期 ${逾期}` : "待办"}
         onClose={(e) => {
           // forceRender 的抽屉收着时也听得到 Esc：那一下不归它（不抢焦点，T-1098）
           if (!开) return;
@@ -65,9 +65,9 @@ export default function TodoChip({ children, 待办数 = 0, 到期, 相关客户
         {/* 点了行里的去处就收起抽屉：首页可能还垫在详情底下挂着，不收会盖住要去的页 */}
         <div className="cli-head-pop" onClickCapture={(e) => { if ((e.target as Element).closest("a[href], [data-testid=home-giveup-go]")) set开(false); }}>
           <div className="cli-head-pop-l" ref={set层}>{children}</div>
-          {开过 && <TodoList 开={开} 相关客户={相关客户} 去了={() => set开(false)} />}
+          {开过 && <TodoList 开={开} 相关客户={相关客户} 去了={() => set开(false)} 数到={set取到逾期} />}
         </div>
-      </Drawer>
+      </SideDrawer>
     </div>
   );
 }

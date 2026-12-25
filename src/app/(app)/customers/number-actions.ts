@@ -170,10 +170,13 @@ export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?
     if (!是) return { ok: true, 提示: "已记下「不是同一客户」的理由，可以继续新建", 可新建: true };
     const 行 = await prisma.entDupeHit.findFirst({ where: { id: 撞号id, userId: me.id }, select: { customerId: true, keyType: true, keyValue: true } });
     if (!行) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
-    const r = await 走重复咨询分支({ id: me.id, name: me.name }, 行.customerId, `查重（${行.keyType}）`, new Date(), { ...规整材料(材料), 撞键: { 类型: 行.keyType, 值: 行.keyValue } });
+    // 没推成（没人可推 / 分支出错）：把刚记的「确认重复咨询」退回没选，卡上还能再点。出错前已落了一部分的，再点由 客户在公海 / 10 分钟防重 挡住
+    const 退回 = () => prisma.entDupeHit.updateMany({ where: { id: 撞号id, userId: me.id, repeatChoice: "确认重复咨询" }, data: { repeatChoice: null } });
+    const r = await 走重复咨询分支({ id: me.id, name: me.name }, 行.customerId, `查重（${行.keyType}）`, new Date(), { ...规整材料(材料), 撞键: { 类型: 行.keyType, 值: 行.keyValue } })
+      .catch(async (e) => { await 退回().catch((x) => console.error("[确认重复咨询] 选择没退回", x)); throw e; });
     if (!r.已推) {
-      // 没人可推 = 什么都没存：把刚记的「确认重复咨询」退回没选，卡上还能再点，不报成功
-      await prisma.entDupeHit.updateMany({ where: { id: 撞号id, userId: me.id, repeatChoice: "确认重复咨询" }, data: { repeatChoice: null } });
+      // 没人可推 = 什么都没存，不报成功
+      await 退回();
       return { ok: false, error: await 没存上话(行.customerId, r.提示) };
     }
     for (const p of ["/customers", "/projects", "/leads"]) revalidatePath(p);

@@ -9,7 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { App, Button, Input, InputNumber, Modal, Popconfirm, Select, Tag } from "antd";
+import { App, Button, Input, InputNumber, Modal, Select, Tag } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 币种选项, 金额 } from "@/lib/currency";
 import { 空值符 } from "@/lib/empty-value";
@@ -25,6 +25,7 @@ import { 定位到模块 } from "./ProjectFillRequired";
 import { 折人民币后缀 } from "./OrderFx";
 import { 填项目结算, 确认项目结算, 撤销项目结算确认, 改项目已开票金额 } from "../actions";
 import { 存项目底价 } from "../commission-actions";
+import { useConsequence } from "@/components/ConsequenceDialog";
 
 const 满宽: React.CSSProperties = { width: "100%" };
 const 空 = <span className="proj-one proj-settle-empty" data-empty="">{空值符}</span>;
@@ -210,10 +211,12 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
       <div className="muted">确认后看板、数据页等各处金额按它算；底价已填的话提成当场固定，之后财务不能直接改，要改请系统管理员撤销确认。</div>
     </div>
   );
+  const [问后果, 后果框] = useConsequence();
   const 摆确认 = 结算.能填 && 结算.状态 === "待确认";
 
   return (
     <div id="proj-settle" data-testid="proj-settle">
+      {后果框}
       {行("结算金额", <>{钱格(结算.金额, 结算.币种)}<折人民币后缀 们={结算.金额 != null ? [{ 币: 结算.币种 ?? 默认结算币种, 数: 结算.金额 }] : []} 汇率={结算.赢单汇率} testid="proj-settle-rmb" /></>, "proj-settle-amount")}
       {行("结算币种", 币种说 ? 一行(币种说) : 空)}
       {结算.底价 && 行(底价名(true), 钱格(结算.底价.值, 结算.底价.币种), "proj-settle-base")}
@@ -225,15 +228,13 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
         <div className="proj-info-row proj-settle-acts" data-testid="proj-settle-actions">
           <span className="proj-info-k" />
           {结算.能填 && !已确认 && <Button size="small" disabled={!!忙} onClick={开填} data-testid="proj-settle-fill">{结算.金额 == null ? "填结算" : "改结算"}</Button>}
-          {摆确认 && (
-            <Popconfirm title="确认这笔结算？" description={确认话} okText="确认" cancelText="再想想" disabled={!!忙} onConfirm={确认}>
-              <Button size="small" type="primary" loading={忙 === "确认"} disabled={!!忙} data-testid="proj-settle-confirm">确认</Button>
-            </Popconfirm>
-          )}
           {结算.能填 && 已确认 && !发票只读 && <Button size="small" disabled={!!忙} onClick={开票} data-testid="proj-settle-invoiced-edit">改已开票金额</Button>}
           {结算.能填 && 已确认 && 请本人重填话(结算.底价, 结算.币种) && <span className="muted" data-testid="proj-settle-base-owner">{请本人重填话(结算.底价, 结算.币种)}</span>}
           {能补底价(结算) && <Button size="small" disabled={!!忙} onClick={开补} data-testid="proj-settle-addbase">{`补${底价名(true)}`}</Button>}
           {结算.能撤销 && 已确认 && <Button size="small" danger disabled={!!忙} onClick={() => { set原因(""); set撤错(""); set撤看过(结算.确认于); set撤开(true); }} data-testid="proj-settle-revoke">撤销确认</Button>}
+          {摆确认 && (
+            <Button size="small" type="primary" loading={忙 === "确认"} disabled={!!忙} data-testid="proj-settle-confirm" onClick={() => void 问后果({ 题: "确认这笔结算？", 后果: [{ 标: "金额", 话: 确认话 }], 是: "确认", 否: "再想想", 危: false, 做: () => { void 确认(); } })}>确认</Button>
+          )}
         </div>
       )}
       <Modal rootClassName="proj-settle-modal" open={填开} title={结算.金额 == null ? "填结算" : "改结算"} okText="保存" cancelText="取消" width={420} confirmLoading={忙 === "填"} onOk={存} onCancel={() => { if (!锁.current) set填开(false); }} destroyOnHidden>

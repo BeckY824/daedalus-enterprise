@@ -114,7 +114,7 @@ test("CSV：猜列 → 复核 → 预览 → 落库 → 撤销，走完整条", 
   await expect(page.getByText("名单.csv")).toBeVisible();
   // antd 会在两个汉字的按钮里塞一个空格，所以是「撤 销」——和别处找「登 录」一样用正则
   await page.getByRole("button", { name: /撤\s*销/ }).first().click();
-  // Popconfirm 里的那颗确认
+  // 后果框里的那颗确认
   await page.getByRole("button", { name: /撤\s*销/ }).last().click();
   const 弹窗 = page.getByRole("dialog", { name: "已撤销这一批" });
   await expect(弹窗).toBeVisible({ timeout: 20_000 });
@@ -231,7 +231,7 @@ test("完成页「撤销这一批」：先问、写清会删几条；点「不�
   await expect(抽屉.getByText(/新建 1 条/)).toBeVisible({ timeout: 30_000 });
 
   const 撤 = 抽屉.getByRole("button", { name: "撤销这一批" });
-  const 问 = page.locator(".ant-popconfirm", { hasText: "撤销这一批导入？" });
+  const 问 = page.locator(".csq", { hasText: "撤销这一批导入？" });
   await 撤.click();
   await expect(问).toBeVisible();
   // e528bf0（第 2 期 2a）起用工作区叫法：「新建的 1 位客户」，原来是「1 条新建的记录」
