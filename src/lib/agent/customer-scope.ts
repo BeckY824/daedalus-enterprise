@@ -38,7 +38,7 @@ export function 问的是我的客户(问题: string | undefined, 客户叫法 =
   return 式.test(s) && s.replace(式, "，").replace(问法, "") === "";
 }
 
-type 本次 = { /** 并进客户的 where；不收 = undefined */ 条件?: Prisma.CustomerWhereInput; 说明: Record<string, unknown>; 话: string };
+type 本次 = { /** 并进客户的 where；不收 = undefined */ 条件?: Prisma.CustomerWhereInput; 只我?: boolean; 说明: Record<string, unknown>; 话: string };
 
 /** query_metric 数客户（别的指标、非企业版不管）。页面条件 = 人说了按本页：照页面那份数，只分开列 */
 export async function 客户数口径(ctx: Pick<ToolContext, "userId" | "问题" | "b">, spec: QuerySpec, 页面条件?: Prisma.CustomerWhereInput): Promise<本次> {
@@ -57,7 +57,8 @@ export async function 客户数口径(ctx: Pick<ToolContext, "userId" | "问题"
   const 只我 = !页面条件 && 问的是我的客户(ctx.问题, ctx.b.customer);
   const 公海注 = [非别线 ? "不含别的业务线在公海的客户" : "", 不含已隐藏句(隐藏数)].filter(Boolean).join("、");
   return {
-    ...(只我 ? { 条件: 我负责.条件(ctx.userId) } : {}),
+    // rows 也不数别线公海客户（T-1153）：按状态、负责人分组一数就反推出来了
+    ...(只我 ? { 条件: 我负责.条件(ctx.userId), 只我 } : 非别线 ? { 条件: 页面条件 ? { AND: [页面条件, 非别线] } : 非别线 } : {}),
     说明: {
       按归属: { 我负责的: 我的, "同事或下属负责的（我看得到）": 同事, 公海: 公海 },
       客户口径: (只我

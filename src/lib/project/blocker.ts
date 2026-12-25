@@ -1,4 +1,5 @@
 import { 卡点公海打码 } from "@/lib/enterprise/pool-mask-restore";
+import { 全部看板范围 } from "@/lib/enterprise/pool-line-view";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 /**
  * 企业版卡点的读写和谁能动（2026-10-26 起，11-01 按定稿改版）。规矩（取值、编号、会签、角色开关）在 blocker-rules.ts。
@@ -154,10 +155,7 @@ export async function 可选原因们(): Promise<string[]> {
   return (await 原因字典()).filter((r) => r.status === "启用").map((r) => r.name);
 }
 
-/**
- * 只读、轻量的启用原因名（首页 AI 系统提示每问一次都要用）：不补种子、不数引用。
- * 还没补过种子（谁都没打开过卡点）就给种子名单——第一次发卡点时 备好原因 补上的就是这些
- */
+/** 只读、轻量的启用原因名（首页 AI 系统提示每问一次都要用）：不补种子、不数引用。还没补过种子（谁都没打开过卡点）就给种子名单——第一次发卡点时 备好原因 补上的就是这些 */
 export async function 启用原因名们(): Promise<string[]> {
   if (!企业版()) return [];
   const 们 = await 看全部(() => prisma.entBlockerReason.findMany({ where: { status: "启用" }, select: { name: true }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] }));
@@ -748,7 +746,7 @@ export async function 卡点看板范围(me: 谁): Promise<Prisma.EntBlockerWher
   if (!企业版()) return null;
   const [权, org] = await Promise.all([卡点权限(me), 组织of()]);
   if (!权.开) return null;
-  return 权.全部 ? {} : 自己的条件(me.id, org);
+  return 权.全部 ? 全部看板范围(me.id) : 自己的条件(me.id, org);
 }
 
 export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡点看板数> {
@@ -758,7 +756,7 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
   const [权, org] = await Promise.all([卡点权限(me), 组织of()]);
   if (!权.开) return 空;
   await 备好原因();
-  const 范围 = 权.全部 && !f.只看自己 ? {} : await 自己的条件(me.id, org);
+  const 范围 = 权.全部 && !f.只看自己 ? await 全部看板范围(me.id) : await 自己的条件(me.id, org);
   // 数据核算起始时间（228）：卡点挂在项目上，按项目建档日截（栏里的卡、统计同一份 where）；没设 = 条件不变
   const 起算 = await 统计起算条件();
   const where: Prisma.EntBlockerWhereInput = { AND: [范围, 看板条件(f, me.id), ...(起算 ? [{ project: 起算 }] : [])] };

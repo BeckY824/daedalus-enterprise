@@ -9,6 +9,7 @@
  *   - 操作人一律是「系统」（timeout.ts 系统，QA #16）：夜扫不靠哪个账号，权限只认业务角色后找账号老板找不到人也照样扫（11-02）
  *   - 同一个钟顺带清回收站（P9）：删了满 30 天的真删掉，每天一遍，不看项目模式（lib/enterprise/soft-delete.ts 每天清一次）
  *   - 同一个钟顺带发到期提醒（lib/enterprise/due-notice.ts）：北京 09:00 起，跟进计划、项目下一步今天到期的和昨天逾期的
+ *   - 同一个钟顺带发财务板块提醒（lib/project/finance-board/due-remind.ts，T-1056）：北京 09:00 起
  *   - 同一个钟顺带作废挂满 7 天没人处理的申请移交（lib/enterprise/handover-expire.ts，11-10 新口径）：作废、通知申请人一次，归属不变
  *   - 客户三态（M-公海-16 起，lib/enterprise/tri-state-db.ts）：00:05 那一遍按客户算状态、写钟和留痕，待回收期满的自动进客户公海；
  *     组织规则里三态关着这一段完全不跑。三态开着时项目超时回收不再跑（db.ts 按规则收回 直接返回）
@@ -38,6 +39,7 @@ import { 系统 } from "./timeout";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";
 import { 每天清飞书暂存 } from "@/lib/enterprise/feishu-card-flow";
 import { 钟上到期提醒明细, type 到期提醒明细 } from "@/lib/enterprise/due-notice";
+import { 钟上财务提醒 } from "@/lib/project/finance-board/due-remind";
 import { 作废失效申请 } from "@/lib/enterprise/delete-request";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 关闭未审完挂靠 } from "@/lib/enterprise/attach-approval";
@@ -170,6 +172,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       .then(() => 盯夜扫任务("到期提醒", () => 钟上到期提醒明细(现在)))
       .then((x) => { r.到期 = x; })
       .then(() => undefined, (e) => console.error("[到期提醒] 出错，下一遍再试", e))
+      // 财务板块提醒（T-1056）：付款到期、催验收、没人处理；总开关关着什么都不查
+      .then(() => 盯夜扫任务("财务提醒", () => 钟上财务提醒(现在)))
+      .then(() => undefined, (e) => console.error("[财务提醒] 出错，下一遍再试", e))
       // 待认领提醒（E-885，开关默认关）：北京 08:30 起一天一遍，进这一轮的飞书汇总；自己按开关和水位判
       .then(() => 盯夜扫任务("待认领提醒", () => 钟上待认领提醒(现在)))
       .then(() => undefined, (e) => console.error("[待认领提醒] 出错，下一遍再试", e))

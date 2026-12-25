@@ -10,7 +10,10 @@ import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
+import { 认批次附件 } from "@/lib/project/finance-board/platform-attach";
+import { 能看改价全部 } from "@/lib/project/finance-board/price-read";
 import { 能管项目, 露客户, 看得到的客户 } from "@/lib/project/db";
+import { 能看合同 } from "@/lib/project/contracts-db";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 权限组织 } from "@/lib/enterprise/org";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -30,7 +33,7 @@ import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } f
 type 删的附件 = { userId: string | null; createdAt: Date };
 
 /** 只本人传的（用户 id）= 别线公海上我写的沟通，或看不到客户、只负责项目时我写的沟通（T-0806）：这条上的附件只给我自己传的 */
-type 认下 = { 叫法: string; 删依据?: string; 只本人传的?: string } | { 错: string; 状态: number };
+type 认下 = { 叫法: string; 删依据?: string; 只本人传的?: string; 批次id?: string } | { 错: string; 状态: number };
 const 别线话 = "这位客户不存在或当前账号无权查看，请刷新确认";
 /** 别线公海客户（公海按业务线开着，pool-line-view.ts）：附件和别的内容一样不给 */
 async function 别线只读(客户: string, 我?: { id: string; role?: string | null } | null): Promise<boolean> {
@@ -41,13 +44,13 @@ async function 别线只读(客户: string, 我?: { id: string; role?: string | 
 }
 
 /**
- * ?opportunityId= / ?leadId= / ?contactId= / ?projectId= / ?followUpId=，多选一（沟通记录的截图、录音 10-31 F-跟进-07）。
+ * ?opportunityId= / ?leadId= / ?contactId= / ?projectId= / ?followUpId= / ?settleId= / ?settleReceiptId=（平台结算批次、到账凭证，T-1056），多选一（沟通记录的截图、录音 10-31 F-跟进-07）。
  * 线索、联系人、项目只有企业版认（联系人附件 2026-10-28，项目附件 P11 10-29）：不是企业版只认商机，别的当参数不对。?orderId= 随订单表 2026-10-29 删了，当参数不对
  */
 export function 读归属(q: URLSearchParams): 归属 | null {
   const 好 = (s: string | null): s is string => !!s && /^[\w-]{1,64}$/.test(s);
-  const 键们 = (企业版() ? (["opportunityId", "leadId", "contactId", "projectId", "followUpId"] as const) : (["opportunityId"] as const));
-  const 给了 = (["opportunityId", "orderId", "leadId", "contactId", "projectId", "followUpId"] as const).filter((k) => q.get(k) !== null);
+  const 键们 = (企业版() ? (["opportunityId", "leadId", "contactId", "projectId", "followUpId", "settleId", "settleReceiptId"] as const) : (["opportunityId"] as const));
+  const 给了 = (["opportunityId", "orderId", "leadId", "contactId", "projectId", "followUpId", "settleId", "settleReceiptId"] as const).filter((k) => q.get(k) !== null);
   if (给了.length !== 1 || !(键们 as readonly string[]).includes(给了[0])) return null;
   const k = 给了[0];
   const v = q.get(k);
@@ -68,6 +71,8 @@ export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附�
   let 叫法: string;
   /** 挂的线索（挂的是联系人时 undefined）：没挂客户的线索按能不能改它判附件 */
   let 线索: string | undefined;
+  // 平台结算批次和到账凭证（T-1056）：只有财务和系统管理员
+  if ("settleId" in 挂在 || "settleReceiptId" in 挂在) return 认批次附件(挂在, 要改);
   if ("followUpId" in 挂在) return 认沟通(挂在.followUpId, 要改, 附件);
   if ("projectId" in 挂在) return 认项目(挂在.projectId, !!要改, true);
   // 企业版只用项目：商机表由启动清理（lib/enterprise/legacy-cleanup.ts）清空、写入口全挡，挂商机的一律当不在，不再查库
@@ -309,18 +314,37 @@ async function 别线能动沟通附件(我: { id: string; role: string }, follo
   return !!挂?.project && 能管项目(我, 挂.project, await 权限组织()) && (await 别线自己的项目(我, 挂.project));
 }
 
+/** 改合同的签好件（带 contractChangeId）上有合同金额：看得到项目还不够，要过 能看合同。true = 我看不了。不看财务板块开关：传过的件关了也在 */
+export async function 签好件看不了(projectId: string): Promise<boolean> {
+  const [我, org, p] = await Promise.all([getCurrentUser(), 权限组织(), prisma.project.findFirst({ where: { id: projectId }, select: { ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } })]);
+  return !我 || !p || !能看合同(我, org, { ...p, 已加入: p.members.map((m) => m.userId) });
+}
+
 /**
  * 一个附件按哪条父记录认权限：联系人优先（线索转过客户的两列都有），认不过再按线索认——
  * 联系人被删了、线索还在，线索页上照样能看能删
  */
 export async function 认附件父记录(
-  a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null; userId?: string | null; createdAt?: Date },
+  a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null; userId?: string | null; createdAt?: Date; priceLogId?: string | null; contractChangeId?: string | null; settleId?: string | null; settleReceiptId?: string | null },
   要改: boolean | "删",
 ): Promise<认下> {
+  // 到账凭证两列都有，按到账认（已确认的不能删、留痕写明是凭证）
+  if (a.settleId) return 认批次附件(a.settleReceiptId ? { settleReceiptId: a.settleReceiptId } : { settleId: a.settleId }, 要改);
+  // 改价的同意截图（T-1056）：只有项目负责人、财务、系统管理员。看按这一条定（财务名单里的人未必打得开项目）；传过了这道还照项目附件的老规矩；删一律不让
+  if (a.priceLogId && a.projectId) {
+    const 我 = await getCurrentUser();
+    if (!我) return { 错: "请先登录", 状态: 401 };
+    const 在 = await 看全部(() => prisma.project.findFirst({ where: { id: a.projectId!, deletedAt: null }, select: { id: true } }));
+    if (!在 || !(await 能看改价全部(a.projectId, 我, await 权限组织()))) return { 错: "找不到这个附件", 状态: 404 };
+    if (!要改) return { 叫法: "同意截图" };
+    if (要改 === "删") return { 错: "这是改价的凭据，不能删；要换请重新登记一次改价", 状态: 403 }; // 谁都不行
+  }
   // 项目附件只挂项目这一列（P11），沟通记录附件只挂沟通记录这一列（F-跟进-07）
   const 候选: 归属[] = a.followUpId ? [{ followUpId: a.followUpId }] : a.projectId ? [{ projectId: a.projectId }] : a.opportunityId ? [{ opportunityId: a.opportunityId }]
     : [...(a.contactId ? [{ contactId: a.contactId }] : []), ...(a.leadId ? [{ leadId: a.leadId }] : [])];
   if (!候选.length) return { 错: "找不到这个附件", 状态: 404 };
+  // 先判：看不了合同的人连「只读不能删」那句也不给
+  if (a.contractChangeId && a.projectId && (await 签好件看不了(a.projectId))) return { 错: "找不到这个附件", 状态: 404 };
   let 先错: { 错: string; 状态: number } | null = null;
   for (const 挂在 of 候选) {
     const r: 认下 = await 认父记录(挂在, 要改, a.createdAt ? { userId: a.userId ?? null, createdAt: a.createdAt } : undefined);
@@ -350,7 +374,7 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
   // 看、改一起问：「看」那半只走一遍（同 认父记录({ projectId }, false / true)：改 = 看得到且 能管项目）
   const 底 = await 认项目看(projectId, 页面看得到的客户);
   if ("错" in 底 || (await 项目附件被遮(底.我, projectId))) return null;
-  const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId, 底.只本人传的), 权限组织()]);
+  const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId, 底.只本人传的, () => 签好件看不了(projectId)), 权限组织()]);
   return { ...个数, 只读: !能管项目(底.我, 底.p, org) };
 }
 

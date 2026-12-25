@@ -105,7 +105,7 @@ type Props = {
   /** 企业版只用项目（10-26，lib/enterprise/project-only.ts）：没有「商机」入口，「线索」叫「新线索」 */
   企业版项目?: boolean;
   /** 财务和系统管理员：左栏多一项「开票」（E-593，layout 按 能用开票列表 算） */
-  有开票入口?: boolean;
+  有开票入口?: boolean | "财务"; 有发货待办?: boolean;
   /** 主管工作台入口（6.3）：功能开关开着且有资格的人才有；服务端 layout 算好传来 */
   有教练台入口?: boolean;
   有能力矩阵入口?: boolean;
@@ -186,7 +186,7 @@ const 根目录图标: Record<根目录图, React.ReactNode> = {
   公海: <InboxOutlined />,
   客户: <TeamOutlined />,
   项目: <ProjectOutlined />,
-  开票: <FileDoneOutlined />,
+  开票: <FileDoneOutlined />, 发货: <InboxOutlined />,
   教练台: <SolutionOutlined />,
   能力矩阵: <RadarChartOutlined />,
   话术: <MessageOutlined />,
@@ -220,7 +220,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 留旧录音, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有发货待办 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 留旧录音, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   记下停用清理(!!留旧录音); // 各确认框的录音话跟着停用清理设置走
   useKeyboardLift();
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
@@ -322,7 +322,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             企业版项目模式（10-29 客户定稿）：六个根目录，没有「更多」。跟进、新线索、联系人不进左栏，
             路由都留着、⌘K 搜得到；新线索和跟进的入口在项目页页头，红数跟着挂到「项目」上（lib/enterprise/nav.ts）
           */
-          企业版根目录(b.customer, 有开票入口, 有话术库入口, 有教练台入口, 有能力矩阵入口).map((n) => ({ key: n.key, icon: 根目录图标[n.图], label: n.label, 组: "主" as const, ...(n.挂要跟 ? { 挂要跟: true as const } : {}) }))
+          企业版根目录(b.customer, 有开票入口, 有话术库入口, 有教练台入口, 有能力矩阵入口, 有发货待办).map((n) => ({ key: n.key, icon: 根目录图标[n.图], label: n.label, 组: "主" as const, ...(n.挂要跟 ? { 挂要跟: true as const } : {}) }))
         : [
             /*
               2026-10-02 照毛玻璃原型分成两组：上面是每天都点的（首页、客户、商机、跟进、数据，原型的顺序），
@@ -341,7 +341,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             { key: "/contacts", icon: <ContactsOutlined />, label: "联系人", 组: "更多" },
             { key: "/channels", icon: <DeploymentUnitOutlined />, label: "渠道", 组: "更多" },
           ],
-    [b.customer, b.projectMode, 企业版项目, 有开票入口, 有教练台入口, 有能力矩阵入口, 有话术库入口],
+    [b.customer, b.projectMode, 企业版项目, 有开票入口, 有发货待办, 有教练台入口, 有能力矩阵入口, 有话术库入口],
   );
 
   // 选中项取最长匹配前缀，/customers/xxx 也算在客户管理下
@@ -515,7 +515,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
   */
   const 当前页名 = useMemo(() => {
     if (pathname === "/feedback" || pathname.startsWith("/feedback/")) return "我的反馈";
-    if (企业版项目) return 企业版页名(pathname, pool, b.customer);
+    if (企业版项目) return 企业版页名(pathname, pool, b.customer, 有开票入口 === "财务");
     const 全部 = [...nav, { key: "/settings", label: "设置" }];
     const 中 = 全部.filter((n) => pathname === n.key || pathname.startsWith(n.key + "/")).sort((a, b) => b.key.length - a.key.length)[0];
     return typeof 中?.label === "string" ? 中.label : "";

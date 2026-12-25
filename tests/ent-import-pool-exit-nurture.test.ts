@@ -14,7 +14,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
-import { 撤回一批, 恢复一批, 培育留下话 } from "@/lib/enterprise-import/revert";
+import { 撤回一批, 恢复一批, 培育留下话, 培育低价留下话 } from "@/lib/enterprise-import/revert";
 import { 培育行 } from "@/lib/enterprise-import/nurture-rows";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
 import { 第一个节点 } from "@/lib/project/nodes";
@@ -99,6 +99,18 @@ describe("导入 → 撤回 → 恢复", () => {
     expect((await 读("示例对不上")).projects).toHaveLength(0);
   });
 
+  it("补的项目录过低价成交：撤回时项目和记录留着，结果里写原因", async () => {
+    await 跑([无主客户表()]);
+    const 二 = await 跑([无主客户表()], 李娜);
+    const p = (await 读("示例空着")).projects[0];
+    await prisma.entPriceLog.create({ data: { projectId: p.id, kind: "低价", byUserId: 李娜 } });
+
+    const 撤 = await 撤回一批(二, 我);
+    expect(撤.留下).toEqual([expect.objectContaining({ 实体: "customer", 外部ID: "C1", 名称: p.name, 原因: 培育低价留下话 })]);
+    expect(await prisma.project.count({ where: { id: p.id } })).toBe(1);
+    expect(await prisma.entPriceLog.count({ where: { projectId: p.id } })).toBe(1);
+    expect((await 读("示例对不上")).projects).toHaveLength(0);
+  });
   it("补的项目撤回前只记了项目进程：同样留下、进程还在（T-0727）", async () => {
     await 跑([无主客户表()]);
     const 二 = await 跑([无主客户表()], 李娜);

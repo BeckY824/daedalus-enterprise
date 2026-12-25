@@ -20,6 +20,9 @@ import { 号码藏着, 客户名或整号 } from "@/lib/search-keyword";
 import { 是称呼型名, 原话里的强依据名 } from "@/lib/agent/direct-write";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 在公海的客户们 } from "./phone-mask";
+import type { Prisma } from "@/generated/prisma";
+import { 非别线公海客户条件, 别线公海客户们 } from "./pool-line-view";
+import { 市场不分线 } from "./pool-line-search";
 import type { 微信条 } from "./wechat-zip";
 
 /** 昵称规整（展示 / 搜索用）：去表情、首尾空白，中间空白并成一个空格，NFC */
@@ -146,12 +149,18 @@ const 变体们 = (写法们: string[]): string[] => [...new Set(写法们.flatM
 
 const 取上限 = 200;
 /** 粗筛：完全同名的单独查，「包含」另查（客户名走 客户名或整号：公海号码型名字半截不出）；任一取满就标满 */
-async function 按名粗筛(写法们: string[]): Promise<{ 客们: 客行[]; 满: boolean }> {
+async function 按名粗筛(写法们: string[], 我id: string): Promise<{ 客们: 客行[]; 满: boolean }> {
+  // 开关「公海按业务线」开着：别线公海客户只认名称 / 简称，按联系人名当没找到（T-1153）。null = 不分线
+  const 照搜 = await 市场不分线(我id), 非别 = 照搜 ? null : await 非别线公海客户条件(我id);
+  const 联系人认 = (name: string | { contains: string }): Prisma.CustomerWhereInput => {
+    const 有: Prisma.CustomerWhereInput = { contacts: { some: { deletedAt: null, name } } };
+    return 非别 ? { AND: [有, 非别] } : 有;
+  };
   const 出 = new Map<string, 客行>();
   let 满 = false;
   const 变 = 变体们(写法们);
   const 同名批 = await prisma.customer.findMany({
-    where: { deletedAt: null, OR: 变.flatMap((v) => [{ name: v }, { shortName: v }, { contacts: { some: { deletedAt: null, name: v } } }]) },
+    where: { deletedAt: null, OR: 变.flatMap((v) => [{ name: v }, { shortName: v }, 联系人认(v)]) },
     select: 选,
     orderBy: { id: "asc" },
     take: 取上限,
@@ -161,7 +170,7 @@ async function 按名粗筛(写法们: string[]): Promise<{ 客们: 客行[]; �
   for (const v of 变) {
     const 名条件 = await 客户名或整号(v);
     const 批 = await prisma.customer.findMany({
-      where: { deletedAt: null, OR: [名条件, { contacts: { some: { deletedAt: null, name: { contains: v } } } }] },
+      where: { deletedAt: null, OR: [名条件, 联系人认({ contains: v })] },
       select: 选,
       orderBy: { id: "asc" },
       take: 取上限,
@@ -169,7 +178,9 @@ async function 按名粗筛(写法们: string[]): Promise<{ 客们: 客行[]; �
     if (批.length >= 取上限) 满 = true;
     for (const c of 批) 出.set(c.id, c);
   }
-  return { 客们: [...出.values()], 满 };
+  // 按客户名带出来的别线公海客户，联系人名也不参与「同名 / 包含」
+  const 别 = 照搜 ? new Set<string>() : await 别线公海客户们({ id: 我id }, [...出.keys()]);
+  return { 客们: [...出.values()].map((c) => (别.has(c.id) ? { ...c, contacts: [] } : c)), 满 };
 }
 async function 按号粗筛(号: string): Promise<客行[]> {
   const 批 = await prisma.customer.findMany({
@@ -391,7 +402,7 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
       查键 = 余;
       查写法 = [余名, 余];
     }
-    const { 客们, 满 } = await 按名粗筛(查写法);
+    const { 客们, 满 } = await 按名粗筛(查写法, 入.我.id);
     if (满) 任一取满 = true;
     for (const c of 客们) {
       if (同名(c, 查键)) 加(c, true);

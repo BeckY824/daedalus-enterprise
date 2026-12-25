@@ -1,0 +1,4 @@
+/* 项目页发货卡、放行框（T-1056） */
+.ship-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ship-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.ship-release { margin-top: 8px; }

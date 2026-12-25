@@ -3,10 +3,10 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { 列附件, 存附件, 清孤儿 } from "@/lib/attachments";
 import { 附件上限字节, 每条最多, 超限说明, 规整文件名, 读大小, 不收说明, 是沟通附件类型, 纪要原文分类, 原文功能已关话, 收所有文件, 猜音频类型 } from "@/lib/attachment-rules";
-import { 读归属, 认父记录 } from "./access";
+import { 读归属, 认父记录, 签好件看不了 } from "./access";
 import { 读体 } from "@/lib/attachment-body";
 import { 已有纪要原文, 存纪要原文 } from "@/lib/enterprise/follow-original";
 import { 沟通录音开着 } from "@/lib/enterprise/follow-rec";
@@ -20,6 +20,7 @@ import { 正在切换视图, 视图拒绝响应 } from "@/lib/enterprise/view-as
 import { 是附件分类, 是项目附件分类, 算必填的项目附件分类 } from "@/lib/enterprise/customer-v2";
 import { 合同附件后推进 } from "@/lib/project/payment-db";
 import { 记这个项目的自动推进 } from "@/lib/project/auto-advance";
+import { 带验收事件 } from "@/lib/project/finance-board/stage-db";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -34,6 +35,7 @@ export const runtime = "nodejs";
  * POST 记上这一格。项目附件分格（10-31）：&tag=合同|方案|验收报告|其它，规矩同上（其它连没分类的老附件）；传了合同附件、项目方案、验收报告，项目配了节点必填就顺手推一次。
  * 别的父记录、个人版不认 tag（带了也不管）。
  * 企业版沟通记录（10-31 F-跟进-07）：?followUpId= 收截图和录音，权限见 access.ts 认沟通
+ * 平台结算批次（T-1056）：?settleId= 批次的附件，?settleReceiptId= 某一次到账的凭证，什么文件都收，只给财务和系统管理员
  */
 
 /** 这次请求认的分类：企业版、挂在联系人上是 名片 / 相册 之一，挂在项目上是 合同 / 方案 / 验收报告 / 其它 之一；否则 null。带了认不出的值 → 错 */
@@ -59,7 +61,9 @@ export async function GET(req: Request) {
   if (!(await 正在切换视图())) void 看全部(() => 清孤儿(defaultClient));
   const 分类 = 读分类(new URL(req.url).searchParams, 挂在);
   if ("错" in 分类) return NextResponse.json({ error: 分类.错 }, { status: 400 });
-  return NextResponse.json({ 附件: 附件名公海码(await 列附件(prisma, 挂在, undefined, 分类.值, 父.只本人传的), !!父.只本人传的 || (await 附件客户在公海(挂在))) }, { headers: 不存 });
+  // 项目附件里的改合同签好件：看不了合同的人列表里没有
+  const 列哪些 = "projectId" in 挂在 && (await 签好件看不了(挂在.projectId)) ? { ...挂在, contractChangeId: null } : 挂在;
+  return NextResponse.json({ 附件: 附件名公海码(await 列附件(prisma, 列哪些, undefined, 分类.值, 父.只本人传的), !!父.只本人传的 || (await 附件客户在公海("settleId" in 挂在 || "settleReceiptId" in 挂在 ? {} : 挂在))) }, { headers: 不存 });
 }
 
 const 整数 = (s: string | null) => {
@@ -99,7 +103,9 @@ export async function POST(req: Request) {
   const 已有 = 原文挂在 && (await 已有纪要原文(原文挂在));
   if (已有) return NextResponse.json({ 附件: 已有 }, { headers: 不存 });
   if (原文挂在 && !(await 沟通录音开着())) return NextResponse.json({ error: 原文功能已关话 }, { status: 409 });
-  if (await prisma.attachment.count({ where: 挂在 }) >= 每条最多) {
+  // 平台结算批次（T-1056）：到账凭证也记上批次编号，100 个按整批数
+  const 批 = "批次id" in 父 ? (父.批次id as string | undefined) : undefined;
+  if (await prisma.attachment.count({ where: 批 ? { settleId: 批 } : 挂在 }) >= 每条最多) {
     return NextResponse.json({ error: `一条最多挂 ${每条最多} ${叫个}，先删掉几${量词}不要的` }, { status: 400 });
   }
 
@@ -107,7 +113,10 @@ export async function POST(req: Request) {
   if (!体) return NextResponse.json({ error: `「${名}」是空文件` }, { status: 400 });
   if ("超了" in 体) return NextResponse.json({ error: `「${名}」超过 ${读大小(附件上限字节)}，传不上去` }, { status: 413 });
 
-  const a = 原文挂在 ? await 存纪要原文({ followUpId: 原文挂在, name: 名, mime, 字节: 体, userId: 我.id }) : await 存附件(prisma, { 挂在, name: 名, mime, 字节: 体, width: 整数(q.get("w")), height: 整数(q.get("h")), userId: 我.id, tag: 分类.值 });
+  const 存 = (db = prisma) => 存附件(db, { 挂在: 批 ? ({ ...挂在, settleId: 批 } as typeof 挂在) : 挂在, name: 名, mime, 字节: 体, width: 整数(q.get("w")), height: 整数(q.get("h")), userId: 我.id, tag: 分类.值 });
+  // 财务名单里的人业务角色可能是只读管理员，身份上面判过了
+  // 验收报告（T-1056）：和记「验收」事件同一事务，「验收后 N 天」的段跟着算应收日
+  const a = 原文挂在 ? await 存纪要原文({ followUpId: 原文挂在, name: 名, mime, 字节: 体, userId: 我.id }) : await (批 ? 凭证写(() => 存()) : 分类.值 === "验收报告" && "projectId" in 挂在 ? 带验收事件(String(挂在.projectId), new Date(), 存) : 存());
   if (!a) return NextResponse.json({ 附件: await 已有纪要原文(原文挂在!) }, { headers: 不存 }); // 同时来的另一次先存上了，留痕也由它记
   await recordAudit({ user: 我, action: "create", entity: "Attachment", entityId: a.id, summary: `给${父.叫法}加了${分类.值 ? `${分类.值}「${名}」` : `${收所有文件(挂在) || "followUpId" in 挂在 ? "附件" : "图片"}「${名}」`}（${读大小(a.size)}）`, detail: { ...挂在, 名字: 名, 大小: a.size, ...(分类.值 ? { 分类: 分类.值 } : {}) } });
   // E-843：录音 / 通话记录是保存沟通以后才传的，传上了重算一次计时链的停表（没配、没链都不影响这次上传）

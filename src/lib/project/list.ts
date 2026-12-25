@@ -64,7 +64,7 @@ import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目�
 import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
-import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件 } from "@/lib/enterprise/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
+import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件, 非别线项目条件 } from "@/lib/enterprise/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "./node-filter";
 import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
 import { 步叫法, 痕备注 } from "@/lib/project/lead-verify-words";
@@ -340,7 +340,10 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     : 看得到的({ customer: c }));
   // 企业版「收回次数」：从留痕里数；按次数筛只在企业版的项目公海里生效
   const 收回筛 = 企 && sp.pool === "1" ? 收回次数筛(sp.recycled) : "";
+  // 点首页卡进来的含公海项目（下面不加「不在公海」）：别线公海项目只给名，不按卡的条件列出来（T-1153）
+  const 卡别线 = 企 && 卡 && sp.pool !== "1" ? await 非别线项目条件(me.id) : null;
   const 并且: Prisma.ProjectWhereInput[] = [
+    ...(卡别线 ? [卡别线] : []),
     ...(建于 ? [{ createdAt: 建于, ...(sp.onlyNew === "1" ? 不算补建 : {}) }] : []),
     // 渠道页数字点进来（stat=1）：渠道页统计排掉的两类这里也不列，条数对得上（待认领只排还在走的，同 pending-claim-db.ts 待认领的ids）
     // 口径见 在跟口径（stats-start.ts）：stat=1 渠道页（不含历史分析领走的，待认领只排还在走的）；stat=2 复盘「在跟项目」卡（含领走的历史分析、不含待认领）

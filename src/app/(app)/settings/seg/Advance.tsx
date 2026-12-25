@@ -16,6 +16,7 @@ import { dayjs } from "@/lib/utils";
 import { useBusinessTimeZone } from "@/lib/business-client";
 import { 企业版字典, 本套节点名 } from "@/lib/project/stage-dict";
 import { 必填项们, 必填叫法, 能配必填的节点, 建议必填, 是宽的, 宽严互斥 } from "@/lib/project/required";
+import { 财务必填项们 } from "@/lib/project/finance-board/required-slots";
 import { 存法, 结果, 节点们, 含后售注 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
@@ -23,6 +24,7 @@ import { LastLine } from "../SegExtras";
 import { useFlip } from "../use-flip";
 
 // 备货状态、物流状态（选了任一项就算）是旧的那一档，和「已备货」「已签收」同一列、互斥（客户 11-19 定稿，宽严互斥）
+const 财务项名 = new Set<string>(财务必填项们.map((x) => x.key));
 const 必填选项 = 必填项们.map((x) => ({ value: x.key, label: 是宽的(x.key) ? `${必填叫法(x.key)}（选了任一项就算·旧）` : 必填叫法(x.key), title: x.说明 }));
 const 同一份 = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -56,10 +58,12 @@ export function useAdvanceSwitch({ 规则, 挡, 忙, 跑 }: {
  * 改范围当场存（和开关一样），存量项目下次保存或点「完成节点」时按必填走
  */
 export default function AdvanceCard({
-  规则, 挡, 导出, 试算, 忙, 跑, 存,
+  规则, 挡, 导出, 试算, 忙, 跑, 存, 财务 = false,
 }: {
   规则: 组织规则["节点推进"]; 挡: string | null; 导出?: typeof 导出必填拦截Action; 试算?: typeof 试算必填Action; 忙: boolean;
   跑: (f: () => 结果, 成了?: string) => Promise<boolean>; 存: 存法;
+  /** 财务板块开着：必填目录才列它加的项（T-1056） */
+  财务?: boolean;
 }) {
   const [必填, set必填] = useState<Record<string, string[]>>(规则.必填);
   const 改了 = 能配必填的节点.some((n) => !同一份(必填[n], 规则.必填[n]));
@@ -123,7 +127,7 @@ export default function AdvanceCard({
                     style={{ flex: "1 1 240px", minWidth: 0 }}
                     placeholder="不配，照原来手动推"
                     disabled={!!挡}
-                    options={必填选项}
+                    options={财务 ? 必填选项 : 必填选项.filter((x) => !财务项名.has(x.value))}
                     value={必填[n] ?? []}
                     onChange={(v: string[]) => set必填((m) => ({ ...m, [n]: 宽严互斥(v, m[n] ?? []) }))}
                   />
@@ -135,7 +139,7 @@ export default function AdvanceCard({
           {!挡 && (
             <Space wrap style={{ marginTop: 4 }}>
               <WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={() => 存(() => 改组织规则({ 节点推进: { 必填 } }))}>保存</SaveButton></WhyOff>
-              <Button data-set-id="project.act.projectsettingstab7" disabled={忙} onClick={() => set必填(Object.fromEntries(Object.entries(建议必填).map(([n, v]) => [本套节点名(n, 企业版字典), v])))}>用建议清单</Button>
+              <Button data-set-id="project.act.projectsettingstab7" disabled={忙} onClick={() => set必填(Object.fromEntries(Object.entries(建议必填).map(([n, v]) => [本套节点名(n, 企业版字典), 财务 ? v.map((k) => (k === "底价" ? "建议成交价" as const : k)) : v])))}>用建议清单</Button>
             </Space>
           )}
         </>

@@ -17,6 +17,7 @@ import { 读赢单汇率 } from "./order-fx-db";
 import { 开票比分母, type 可开票底子 } from "./invoice-amount";
 import { 带自定义费用, type 算法包 } from "./fee-algo";
 import type { 费用卡 } from "./fee-card";
+import { 读平台单结算预填 } from "./finance-board/platform-read";
 export { 费用卡取 } from "./fee-card";
 
 export type 结算源行 = {
@@ -65,6 +66,8 @@ export async function 结算格of(
   const 异常 = p.result === 异常结局;
   const 分母 = 开票比分母(带自定义费用(p as typeof p & { id: string }, 包), 费用口径of(), 包?.算法);
   const 赢单汇率 = await 读赢单汇率(db, me, org, p.id, 叫);
+  // 平台单默认值（T-1162）：只给没填过、没确认、这个人能填的
+  const 预填 = 订单 && 能填 && !异常 && p.settleAmount == null && 状态 !== "已确认" ? await 读平台单结算预填(p.id) : null;
   return {
     订单,
     金额: p.settleAmount,
@@ -83,6 +86,7 @@ export async function 结算格of(
     // 异常状态的项目也不摆撤销确认（服务端本来就拒，不摆一个点了必失败的按钮）
     能撤销: 订单 && 能撤销结算确认(me, org) && !异常,
     ...(赢单汇率 ? { 赢单汇率 } : {}),
+    ...(预填 ? { 预填 } : {}),
     ...(费用卡取 ? { 费用卡: await 费用卡取(p, 包) } : {}),
   };
 }

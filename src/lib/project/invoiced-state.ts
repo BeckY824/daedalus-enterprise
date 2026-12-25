@@ -7,6 +7,7 @@
  *   - 以后换成「发票合计」：只改 已开票合计 一个函数，别处不动。
  *   - 旧列 invoiced / invoicedAt / invoicedById 保留不写、不删、不迁移。
  */
+import { 分片 } from "../sql-chunk";
 import { 其他费用已迁出镜像 } from "./fee-other-mirror";
 import { 结算开着 } from "./settle-switch";
 import { 开票按金额开着 } from "./invoice-by-amount-switch";
@@ -64,14 +65,23 @@ export function 费用口径of(): 费用扣口径 {
  * 从没录过发票才看手填数（和 已开票合计of 同一把尺，页面显示和筛选对得上）。关着一字不差、不多一句查询
  */
 export const 开票条件 = {
-  没开: () => {
+  /** 清零们 = 红字冲到合计 0 的项目（proof-db 的 红冲清零号们）：有有效发票也算没开 */
+  没开: (清零们: readonly string[] = []) => {
     if (!开票按金额开着()) return { invoiced: false };
     const 手 = { OR: [{ invoicedAmount: null }, { invoicedAmount: { lte: 0 } }] };
-    return 发票合计生效() ? { AND: [{ entInvoices: { none: { voidedAt: null } } }, { OR: [{ entInvoices: { some: {} } }, ...手.OR] }] } : 手;
+    if (!发票合计生效()) return 手;
+    const 没发票 = { AND: [{ entInvoices: { none: { voidedAt: null } } }, { OR: [{ entInvoices: { some: {} } }, ...手.OR] }] };
+    const 清零 = [];
+    for (const 段 of 分片(清零们)) 清零.push({ id: { in: 段 } });
+    return 清零.length ? { OR: [没发票, ...清零] } : 没发票;
   },
-  已开: () => {
+  已开: (清零们: readonly string[] = []) => {
     if (!开票按金额开着()) return { invoiced: true };
-    return 发票合计生效() ? { OR: [{ entInvoices: { some: { voidedAt: null } } }, { AND: [{ entInvoices: { none: {} } }, { invoicedAmount: { gt: 0 } }] }] } : { invoicedAmount: { gt: 0 } };
+    if (!发票合计生效()) return { invoicedAmount: { gt: 0 } };
+    const 开过 = { OR: [{ entInvoices: { some: { voidedAt: null } } }, { AND: [{ entInvoices: { none: {} } }, { invoicedAmount: { gt: 0 } }] }] };
+    const 清零 = [];
+    for (const 段 of 分片(清零们)) 清零.push({ id: { notIn: 段 } });
+    return 清零.length ? { AND: [开过, ...清零] } : 开过;
   },
 };
 

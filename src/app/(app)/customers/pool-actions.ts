@@ -66,7 +66,7 @@ import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 import { 客户退回前查联系方式, 退回号码种类表, 退回微信撞号, 退回写回微信, 记退回写回, type 微信写回痕 } from "@/lib/enterprise/return-contact-check";
 import { 还负责人 } from "@/lib/project/owner-write";
-import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育 } from "@/lib/project/nurture";
+import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育, 培育有低价话 } from "@/lib/project/nurture";
 import { 系统分配方式 } from "@/lib/project/proj-fields";
 import { 写项目公海捞取, 改项目分配方式 } from "@/lib/enterprise/pool-way";
 import { 写公海捞取, 还公海捞取前的客户分配, type 出公海原值 } from "@/lib/enterprise/customer-assign-way";
@@ -901,7 +901,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
   */
   const 撤成: typeof 退 = [];
   const 撤成项目: string[] = [];
-  let 培育拦 = 0;
+  let 培育拦 = 0, 培育话: string = 培育项目动过;
   const 移交没撤: string[] = [];
   let 改过 = 0;
   let 已撤回 = 0;
@@ -945,7 +945,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       }
       // 出公海时补的潜客培育项目：没动过的删掉；动过的整笔回滚，这一位不撤
       if (企 && Array.isArray(带过来?.培育) && 带过来.培育.length) {
-        if (!(await 撤回补的潜客培育(tx, 带过来.培育, { customerId: x.id, 负责人: 现, 创建人: me.id }))) throw new Error(培育项目动过);
+        const 收 = await 撤回补的潜客培育(tx, 带过来.培育, { customerId: x.id, 负责人: 现, 创建人: me.id }); if (收 !== true) throw new Error(收 || 培育项目动过);
       }
       let 项目全回了 = true;
       const 放回的项目: string[] = [];
@@ -966,7 +966,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       return 放回的项目;
     })).catch((e): false => {
       if (e instanceof Error && e.message === 负责人被改过) return (改过++, false);
-      if (e instanceof Error && e.message === 培育项目动过) return (培育拦++, false);
+      if (e instanceof Error && (e.message === 培育项目动过 || e.message === 培育有低价话)) return (培育话 = e.message, 培育拦++, false);
       if (e instanceof 移交挂着) return (移交没撤.push(x.id), false);
       // 同一位并发撤两次（双击、两个请求同时到）：都过了上面「还归我」，后到的在 customerPool.create 撞主键（P2002）。
       // 先到的那次已经撤成，这一位不算这次撤成、也不算失败，界面只说一句（11-26 审查）；只认公海那一行的主键，别的唯一约束照旧抛。
@@ -1009,11 +1009,11 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
     : 0;
   const 移交拦 = 移交没撤.length;
   const 没撤成 = 改过 + 培育拦 + 移交拦 + 筛掉 + 没撤完.length;
-  const 话 = () => 撤销公海话(ids.length, 撤成.length, 已撤回, 改过, 培育拦, 筛掉, 动作, 范围外, 移交拦, 没撤完.length);
+  const 话 = () => 撤销公海话(ids.length, 撤成.length, 已撤回, 改过, 培育拦, 筛掉, 动作, 范围外, 移交拦, 没撤完.length, 培育话);
   // 一位都没撤成（撤成、已撤回都是 0）：一律 ok:false，别让界面报「已撤销」。只有一种原因（全被改走 / 全是培育动过）照旧说那一句；
   // 原因混着、或有事先筛掉的，按人拼成一句（复审 11-26 S3）。有并发里先撤回去的：那几位已经回了公海，算成了、只说一句
   if (!撤成.length && !已撤回) {
-    return { ok: false, error: 筛掉 || 移交拦 || 没撤完.length || (改过 && 培育拦) ? 话() : 培育拦 ? 培育项目动过 : `${负责人被改过}，刷新看看`, ...(移交拦 && 公海项目?.length ? { 移交没撤 } : {}), ...(没撤完.length ? { 没撤完 } : {}) };
+    return { ok: false, error: 筛掉 || 移交拦 || 没撤完.length || (改过 && 培育拦) ? 话() : 培育拦 ? 培育话 : `${负责人被改过}，刷新看看`, ...(移交拦 && 公海项目?.length ? { 移交没撤 } : {}), ...(没撤完.length ? { 没撤完 } : {}) };
   }
   // 撤成的、已撤回的、没撤成的混着：拼成一句给撤销条（只撤成、没别的话说时不带，撤销条照旧「已撤销」）；
   // 有没撤成的带 有没撤成，撤销条按出错样式留久一点、悬停停表（复审 11-26 M2）

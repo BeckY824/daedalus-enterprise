@@ -450,6 +450,8 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 .cr-research-none { font-size: var(--fs-note); }
 /* 公海 / 项目 / 设置补齐（11-15 fill-c）：看板列底「再看」没取到的原因写在列底（原型 g.notice，不弹顶部提示） */
 .pipe-more-err { color: var(--danger-text); }
+/* 缺参考底价 / 汇率时的「去填」「请财务填」（就地小条、看板气泡、价卡旁，T-1056）：手机上点得到 */
+@media (max-width: 767px), (pointer: coarse) { .pc-ask.ant-btn { min-height: var(--hit-touch); } }
 /* 项目详情就地回执（projects/[id]/detail-note.tsx，原型 g.save / g.notice：不弹顶部提示）：正文底部贴边一条，过一会儿自己收 */
 .pd-note { position: sticky; bottom: var(--s3); z-index: 5; display: flex; align-items: center; gap: var(--s2); width: fit-content; max-width: 100%; margin: var(--s3) 0 0 auto;
   padding: var(--s2) var(--s3); border-radius: var(--r-pop); background: var(--panel); box-shadow: var(--shadow-pop); font-size: var(--fs-note);

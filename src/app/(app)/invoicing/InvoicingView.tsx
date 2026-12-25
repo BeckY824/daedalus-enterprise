@@ -12,6 +12,7 @@ import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import FilterSelect from "@/components/FilterSelect";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
+import SegTabs from "@/components/SegTabs";
 import { PageHead, RowLink } from "@/components/ui";
 import { useUrlFilters } from "@/lib/url-filters";
 import { 金额 } from "@/lib/currency";
@@ -27,8 +28,21 @@ import { 导出图标 } from "@/components/IoIcons";
 
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
 
+/** 财务页的页签条（财务板块开着才摆）；选中项记在地址 ?tab= */
+export function FinanceTabs({ 当前 }: { 当前: "待办" | "总览" | "批次" | "开票" }) {
+  const router = useRouter();
+  return (
+    <SegTabs
+      ariaLabel="财务页签"
+      value={当前}
+      onChange={(v) => router.push(`/invoicing?tab=${v}`, { scroll: false })}
+      options={[{ value: "待办", label: "待办" }, { value: "总览", label: "总览" }, { value: "批次", label: "平台批次" }, { value: "开票", label: "开票列表" }]}
+    />
+  );
+}
+
 /** 财务开票列表（E-593 一；E-628 金额改成可开票金额）：只摆 客户、项目 / 订单、可开票金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
-function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显, 算式, 能导核对表 = false, 导入核对表 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean }; /** 服务端按设置写好的算式（财务管理开着才有；1217A-196），没有就按居间费 / 其他费用开关自己拼 */ 算式?: string; /** 「财务管理」开着才摆「导出核对表」（T-0575） */ 能导核对表?: boolean; /** 「导入核对表」整块（T-0611），能导入的人才有 */ 导入核对表?: ReactNode }) {
+function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显, 算式, 能导核对表 = false, 导入核对表, 页名 = "开票", 开票申请, 页签 }: { /** 财务板块开着：本页嵌在「开票列表」页签里 */ 页签?: ReactNode; /** 财务板块开着、是财务：待开的开票申请 */ 开票申请?: ReactNode; 页名?: string; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean }; /** 服务端按设置写好的算式（财务管理开着才有；1217A-196），没有就按居间费 / 其他费用开关自己拼 */ 算式?: string; /** 「财务管理」开着才摆「导出核对表」（T-0575） */ 能导核对表?: boolean; /** 「导入核对表」整块（T-0611），能导入的人才有 */ 导入核对表?: ReactNode }) {
   const 视图中 = useViewAs();
   // 去勾选（金额第二刀 D、F）：状态按已开票金额算、不给勾 / 取消；居间费 / 其他费用按开关摆（没传 = 都摆，和改前一样）
   const 居显 = 费用显?.居间费 ?? true;
@@ -36,7 +50,7 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
   const 费用字 = 算式 ?? ["合同金额", ...(居显 ? ["居间费"] : []), ...(他显 ? ["其他费用"] : [])].join(" − ");
   const router = useRouter();
   const { message } = App.useApp();
-  const { f, setF, apply, reset, 翻页, pending } = useUrlFilters<条件>("/invoicing", 条件, 每页);
+  const { f, setF, apply, reset, 翻页, pending } = useUrlFilters<条件>("/invoicing", 条件, 每页, 页签 ? { tab: "开票" } : undefined);
   const [忙, set忙] = useState<string | null>(null);
   // 手改可开票金额（E-628）：弹窗里填新值（空 = 恢复按公式算）+ 原因（必填）
   const [改, set改] = useState<开票行 | null>(null);
@@ -162,11 +176,12 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
   return (
     <div className="wmod-page wmod-ctl">
       <PageHead
-        title="开票"
+        title={页名}
         subtitle="已成交的订单，只列客户、项目 / 订单、可开票金额、开票状态"
         extra={能导核对表 ? <>{导入核对表}<Button icon={<导出图标 />} loading={导着} onClick={() => void 导核对表()}>导出核对表</Button></> : undefined}
         titleAside={(
           <>
+            {页签}
             <span className="inv-total">{总数.toLocaleString("en-US")} 笔订单</span>
             <Popover
               trigger={["hover", "click"]}
@@ -178,6 +193,7 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
           </>
         )}
       />
+      {开票申请}
       <DataList<开票行>
         页="invoicing"
         白底

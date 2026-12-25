@@ -1,0 +1,142 @@
+"use client";
+/** 生产管理、发运的发货待办（T-1056）。只摆服务端给岗位的那几格；能办什么按服务端给的 备 / 运 两个标志 */
+import { useViewAs } from "@/components/ViewAsContext";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button, Input, Tooltip } from "antd";
+import { useFormDraft } from "@/components/FormDraft";
+import { 给人看的错 } from "@/lib/action-error";
+import { 没说原因 } from "@/lib/confirm-result";
+import { 货已备好动作, 安排发车动作, 点已发货动作 } from "../projects/[id]/finance/shipment-actions";
+
+export type 待办行 = {
+  id: string; 版本: string; status: string; 客户: string | null; content: string | null; 期望日: string | null; method: string | null;
+  address: string | null; receiverName: string | null; receiverPhone: string | null;
+  /** 北京时间 YYYY-MM-DDTHH:mm */
+  到车: string | null;
+  trackingNo: string | null; arrangeNote: string | null;
+};
+type 回 = { ok: boolean; error?: string; 提示?: string; 还差?: string[]; 原单号?: string; 安排版本?: string };
+type 办 = (id: string, fn: () => Promise<回>, 存好?: () => void) => Promise<回 | null>;
+
+export default function ShipList({ 行们, 备, 运 }: { 行们: 待办行[]; 备: boolean; 运: boolean }) {
+  const router = useRouter();
+  const 看 = useViewAs();
+  const [忙, set忙] = useState<string | null>(null);
+  const [话, set话] = useState<{ id: string; 字: string; 错: boolean } | null>(null);
+
+  /** 话记在页面上：办完这一行可能挪到别的组或者不在了 */
+  const 办事: 办 = async (id, fn, 存好) => {
+    set忙(id);
+    set话(null);
+    try {
+      const r = await fn();
+      if (r.ok) {
+        存好?.();
+        const 字 = r.提示 ?? (r.还差?.length ? `办好了，项目进程还差：${r.还差.join("、")}` : null);
+        if (字) set话({ id, 字, 错: false });
+      } else set话({ id, 字: r.error ?? 没说原因, 错: true });
+      return r;
+    } catch (e) {
+      set话({ id, 字: 给人看的错(e, 没说原因, "保存"), 错: true });
+      return null;
+    } finally {
+      set忙(null);
+      router.refresh();
+    }
+  };
+
+  const 要备 = 备 ? 行们.filter((x) => x.status === "待备货") : [];
+  const 要运 = 运 ? 行们.filter((x) => x.status === "已放行" || x.status === "已安排") : [];
+  const 别的 = 行们.filter((x) => !要备.includes(x) && !要运.includes(x));
+  const 说 = (id: string) => 话?.id === id && <div role={话.错 ? "alert" : "status"} className={话.错 ? "slist-err" : "muted"}>{话.字}</div>;
+
+  return (
+    <div data-testid="shipping-list">
+      {话 && !行们.some((x) => x.id === 话.id) && 说(话.id)}
+      {!要备.length && !要运.length && <p className="muted" data-testid="shipping-empty">还没有要办的</p>}
+      {!!要备.length && <h2 className="slist-h">要备货 {要备.length}</h2>}
+      {要备.map((x) => (
+        <div key={x.id} className="slist-row">
+          <单行 x={x} />
+          {!看 && <div className="slist-acts">
+            <Button type="primary" loading={忙 === x.id} disabled={!!忙} onClick={() => void 办事(x.id, () => 货已备好动作(x.id, x.版本))}>货已备好</Button>
+          </div>}
+          {说(x.id)}
+        </div>
+      ))}
+      {!!要运.length && <h2 className="slist-h">要发运 {要运.length}</h2>}
+      {要运.map((x) => (
+        <div key={x.id} className="slist-row">
+          <单行 x={x} 带状态 />
+          <ShipForm x={x} 忙={忙} 办事={办事} 看={看} />
+          {说(x.id)}
+        </div>
+      ))}
+      {!!别的.length && <h2 className="slist-h">跟进中 {别的.length}</h2>}
+      {别的.map((x) => (
+        <div key={x.id} className="slist-row">
+          <单行 x={x} 带状态 />
+          {说(x.id)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function 单行({ x, 带状态 }: { x: 待办行; 带状态?: boolean }) {
+  const 行 = (字: string, 淡?: boolean) => <Tooltip title={字}><div className={`slist-line${淡 ? " muted" : ""}`}>{字}</div></Tooltip>;
+  return (
+    <>
+      <div className="slist-line">{带状态 ? `${x.status} · ` : ""}<b>{x.客户 ?? "—"}</b> · 预计 {x.期望日 ?? "—"} · {x.method ?? "—"}</div>
+      {行(x.content || "整单（负责人还没填货）")}
+      {行([x.receiverName, x.receiverPhone, x.address].filter(Boolean).join(" · ") || "—", true)}
+    </>
+  );
+}
+
+/** 叫车：填到车时间、单号 → 安排；发出点已发货（单号填了可以直接点）。自提：只看到车时间、点已发货 */
+function ShipForm({ x, 忙, 办事, 看 }: { x: 待办行; 忙: string | null; 办事: 办; 看: boolean }) {
+  // 只记人改过的格：没碰过的跟着刷新后的数走，发货时也不把旧单号写回去
+  const [改, set改] = useState<{ 到车?: string; 单号?: string; 备注?: string }>({});
+  const [看过安排, set看过安排] = useState<string | null>(null);
+  const 稿 = useFormDraft({ 键: `发运安排:${x.id}`, 值: 改, 带回: (v) => set改((d) => ({ ...d, ...v })) });
+  // 填的单号和别人安排时的不同：同「安排」，看过原单号后再点一次才盖
+  const [看过单号, set看过单号] = useState<string | null>(null);
+  const 存好 = () => { 稿.存好了(); set改({}); set看过安排(null); set看过单号(null); };
+  const 发走 = async () => {
+    const r = await 办事(x.id, () => 点已发货动作(x.id, { trackingNo: 改.单号, ...(看过单号 ? { overwrite: true, 看过单号 } : {}) }), 存好);
+    if (r && !r.ok && r.原单号) set看过单号(r.原单号);
+  };
+  const 发货钮 = (
+    <Button type={x.method === "自提" || x.status === "已安排" ? "primary" : "default"} disabled={!!忙} onClick={() => void 发走()}>{看过单号 ? "确认用我填的单号发货" : "已发货"}</Button>
+  );
+  // 看别人视角：只摆现有的到车时间、单号、备注
+  if (看) return <div className="slist-line">到车 {x.到车?.replace("T", " ") ?? "—"}{x.method === "自提" ? "" : ` · 单号 ${x.trackingNo || "—"}`}{x.arrangeNote ? ` · ${x.arrangeNote}` : ""}</div>;
+  if (x.method === "自提") {
+    return (
+      <>
+        <div className="slist-line">到车 {x.到车?.replace("T", " ") ?? "—"}{x.arrangeNote ? ` · ${x.arrangeNote}` : ""}</div>
+        <div className="slist-acts">{发货钮}</div>
+      </>
+    );
+  }
+  const 值 = { 到车: 改.到车 ?? x.到车 ?? "", 单号: 改.单号 ?? x.trackingNo ?? "", 备注: 改.备注 ?? x.arrangeNote ?? "" };
+  const 安排 = async () => {
+    const r = await 办事(x.id, () => 安排发车动作(x.id, { pickupAt: 值.到车, trackingNo: 值.单号, note: 值.备注, ...(看过安排 !== null ? { overwrite: true, 看过安排 } : {}) }), 存好);
+    // 别人先安排过：提示里写着现有安排，看过后再点一次只盖这一版
+    if (r && !r.ok && r.安排版本 !== undefined) set看过安排(r.安排版本);
+  };
+  return (
+    <>
+      {稿.提示}
+      <div className="slist-acts">
+        <Input type="datetime-local" aria-label="到车时间" value={值.到车} onChange={(e) => set改((d) => ({ ...d, 到车: e.target.value }))} />
+        <Input aria-label="物流单号" placeholder="物流单号" maxLength={100} value={值.单号} onChange={(e) => set改((d) => ({ ...d, 单号: e.target.value }))} />
+        <Input className="slist-note" aria-label="发运备注" placeholder="备注" maxLength={200} value={值.备注} onChange={(e) => set改((d) => ({ ...d, 备注: e.target.value }))} />
+        <Button type={x.status === "已放行" ? "primary" : "default"} loading={忙 === x.id} disabled={!!忙} onClick={() => void 安排()}>{看过安排 !== null ? "确认改成我填的" : "安排"}</Button>
+        {发货钮}
+      </div>
+    </>
+  );
+}

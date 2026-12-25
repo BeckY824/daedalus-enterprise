@@ -21,6 +21,7 @@ import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 系统建项目分配方式, type 建给自己记 } from "./self-assign-mode";
 import { 看全部 } from "../team-scope";
 import { 看已删 } from "../enterprise/soft-delete-core";
+import { 有低价记录话, 有低价记录的项目 } from "../enterprise/confirmed-payment-guard";
 import { 历史分析来源, 补建创建人, 仅记录用的 } from "./system-created";
 import { 项目业务线 } from "../enterprise/assign-line";
 // 项目名用客户显名（11-19 全称选填：全称空着兜简称 / 客户编号，项目名不落成空白）
@@ -171,13 +172,14 @@ const 一行 = { select: { projectId: true }, take: 1 } as const;
  *           节点留痕只有建的那一行（没换过节点、没换过负责人、没进出过公海）；没挂过沟通、项目进程、组员、附件、卡点、回款、关联客户 / 联系人、线索验证；
  *           项目本身没编辑过（updatedAt 没往前走）→ 调用方真删
  *   动过：上面哪条不成立 → 调用方不删、这一位客户不撤（不然客户回了公海、名下挂着同事在推的项目，M-公海-02 例外二）
+ *   有低价：别的都没动过，但录过低价成交（同意截图是凭证，删项目会把记录带走）→ 调用方留住、写原因
  *   不在了：已经被人删了（真删，或在回收站里）→ 没东西要删，照撤
  */
 export async function 潜客培育动没动(
-  tx: Pick<Prisma.TransactionClient, "project" | "attachment">,
+  tx: Pick<Prisma.TransactionClient, "project" | "attachment" | "entPriceLog">,
   projectId: string,
   a: { customerId: string; 负责人: string; 创建人?: string },
-): Promise<"没动过" | "动过" | "不在了"> {
+): Promise<"没动过" | "动过" | "有低价" | "不在了"> {
   const p = await 看全部(() => 看已删(() => tx.project.findUnique({
     where: { id: projectId },
     select: {
@@ -185,7 +187,7 @@ export async function 潜客培育动没动(
       entLeadVerify: { select: { projectId: true } },
       // 不写 _count：Prisma 会把 ProjectNodeLog 等整张表 GROUP BY 一遍再连，撤 100 位扫 100 遍（T-0992）。取一两行按 projectId 走索引，只为认有没有
       logs: { select: { id: true }, take: 2 },
-      followUps: 一行, processNotes: 一行, members: 一行, blockers: 一行, entPayments: 一行, customerLinks: 一行, contactLinks: 一行, entLeadVerifyLogs: 一行,
+      followUps: 一行, processNotes: 一行, members: 一行, blockers: 一行, entPayments: 一行, customerLinks: 一行, contactLinks: 一行, entLeadVerifyLogs: 一行, entPlatformItems: { where: { settle: { voidedAt: null } }, ...一行 },
     },
   })));
   if (!p || p.deletedAt) return "不在了";
@@ -193,22 +195,24 @@ export async function 潜客培育动没动(
   if (p.pooledAt || p.result || p.awaitAssignAt || p.entLeadVerify) return "动过";
   // 隐藏潜客培育开着时暂不分配的补建项目落线索验证（first-node-db.ts），也算还在起点
   if (p.phase !== 第一个节点.phase || (p.node !== 第一个节点.node && p.node !== 验证起点节点)) return "动过";
-  if (p.logs.length !== 1 || [p.followUps, p.processNotes, p.members, p.blockers, p.entPayments, p.customerLinks, p.contactLinks, p.entLeadVerifyLogs].some((x) => x.length)) return "动过";
+  if (p.logs.length !== 1 || [p.followUps, p.processNotes, p.members, p.blockers, p.entPayments, p.customerLinks, p.contactLinks, p.entLeadVerifyLogs, p.entPlatformItems].some((x) => x.length)) return "动过";
   if (p.updatedAt.getTime() - p.createdAt.getTime() > 没改过宽限毫秒) return "动过";
   // 附件挂在项目上（Attachment.projectId）：Project 上没有反向关联，另数
   if (await 看全部(() => 看已删(() => tx.attachment.count({ where: { projectId } })))) return "动过";
-  return "没动过";
+  return (await 有低价记录的项目(tx, [projectId])).size ? "有低价" : "没动过";
 }
 
 /**
  * 撤销领取 / 分配时收回出公海那一刻补的潜客培育项目（P-撤销-01）：培育ids 是前端带回来的（不信），只认这位客户名下的；
- * 全都没动过（或已经被人删了）→ 没动过的真删、回 true；有一个动过 → 一个都不删、回 false，调用方让这一位不撤（整笔回滚）
+ * 全都没动过（或已经被人删了）→ 没动过的真删、回 true；有一个动过 → 一个都不删、回 false，调用方让这一位不撤（整笔回滚）；
+ * 有一个录过低价成交 → 同样不删不撤，回原因那句话
  */
+export const 培育有低价话 = `刚补的潜客培育项目${有低价记录话}，这次没有撤销`;
 export async function 撤回补的潜客培育(
-  tx: Pick<Prisma.TransactionClient, "project" | "attachment">,
+  tx: Pick<Prisma.TransactionClient, "project" | "attachment" | "entPriceLog">,
   培育ids: readonly unknown[],
   a: { customerId: string; 负责人: string; 创建人: string },
-): Promise<boolean> {
+): Promise<boolean | typeof 培育有低价话> {
   const ids = [...new Set(培育ids.filter((x): x is string => typeof x === "string" && !!x))];
   if (!ids.length) return true;
   const 这位的 = await 看全部(() => 看已删(() => tx.project.findMany({ where: { id: { in: ids }, customerId: a.customerId }, select: { id: true } })));
@@ -216,6 +220,7 @@ export async function 撤回补的潜客培育(
   for (const { id } of 这位的) {
     const 状 = await 潜客培育动没动(tx, id, a);
     if (状 === "动过") return false;
+    if (状 === "有低价") return 培育有低价话;
     if (状 === "没动过") 删.push(id);
   }
   // 留痕（建项目那一行）跟着级联删

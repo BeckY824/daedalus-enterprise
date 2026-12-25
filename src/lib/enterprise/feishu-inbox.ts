@@ -16,6 +16,7 @@ import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 在公海的客户们, 公海名打码, 公海文字打码 } from "./phone-mask";
 import { 沟通现客户们 } from "./pool-mask-restore";
+import { 按线找客户, 别线保底 } from "./pool-line-search";
 import { 别线公海客户们 } from "./pool-line-view";
 import { 客户关键词条件 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -273,11 +274,12 @@ export type 搜到客户 = { id: string; name: string; 编号?: string; 归属?:
 /**
  * 挑客户时的搜索：复用客户关键词条件（名称、简称、手机号、编号、联系人都能搜；电话藏着的人不按号码搜），
  * 走带范围的 prisma（本人看得见的客户，流失的也在）。本人负责的排前、同事的居中、公海的排后，最多 10 位。
+ * 「公海按业务线」开着：别线公海客户只认名字 / 编号 / 整号，另加在最后（本线占满 10 位时再留 别线保底 位，T-1153）。
  */
 export async function 搜客户(q: string, me?: { id: string }): Promise<搜到客户[]> {
   const 词 = typeof q === "string" ? q.trim().slice(0, 40) : "";
   if (!飞书直写开着() || [...词].length < 1) return [];
-  const 条件 = await 客户关键词条件(词, false, me?.id);
+  const 条件 = await 客户关键词条件(词, false, me?.id), 线 = me ? await 按线找客户(me.id, 词, me.id, { 联系人名: true }) : null;
   const 选 = { ...显名列, customerNo: true, salesOwnerId: true, pool: { select: { customerId: true } } } as const;
   const 排 = [{ lastFollowAt: "desc" as const }, { createdAt: "desc" as const }, { id: "desc" as const }];
   const 出: 搜到客户[] = [];
@@ -293,7 +295,7 @@ export async function 搜客户(q: string, me?: { id: string }): Promise<搜到�
         : me
           ? { pool: { is: null }, salesOwnerId: 哪 === "我的" ? me.id : { not: me.id } }
           : { pool: { is: null } };
-    const 们 = await prisma.customer.findMany({ where: { AND: [条件, 归属条件] }, orderBy: 排, take: 10 - 出.length, select: 选 });
+    const 们 = await prisma.customer.findMany({ where: { AND: [条件, 归属条件, ...(线 ? [线.非别] : [])] }, orderBy: 排, take: 10 - 出.length, select: 选 });
     for (const c of 们) {
       出.push({ id: c.id, name: 客户显名(c), 编号: 客户编号显示(c), ...(me ? { 归属: 哪 } : {}) });
     }
@@ -311,6 +313,10 @@ export async function 搜客户(q: string, me?: { id: string }): Promise<搜到�
   await 取("我的");
   await 取("同事");
   await 取("公海");
+  if (线) {
+    const 别 = await 分段查(await 线.别线({}, Math.max(10 - 出.length, 别线保底)), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, orderBy: [{ name: "asc" }, { id: "asc" }], select: 选 }));
+    for (const c of 别) 出.push({ id: c.id, name: 客户显名(c) });
+  }
   return 收尾();
 }
 

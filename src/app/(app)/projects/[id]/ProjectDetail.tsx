@@ -25,7 +25,7 @@ import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds"
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
 import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
-import { 导入项目灰字 } from "@/lib/project/imported";
+import { FinanceSlots, 进程尾条 } from "./finance/FinanceSlots"; import type { 财务板块数据 } from "./finance/load";
 import { PageHead, CustomerLink } from "@/components/ui";
 import { useBusiness } from "@/lib/business-client";
 import { dayjs, fmtDateTime, 成员选项 } from "@/lib/utils";
@@ -295,7 +295,7 @@ export type 项目详情 = {
    */
   /** 交付结清只能在尾款结算点（客户 11-19 定稿；现在受节点推进开关管，load.ts 和 db.ts 改节点 同一个判断）；不传 = 不查 */
   交付只在尾款?: boolean;
-  财务等待?: { 步: "首款到账" | "交付结清"; 缺: string[]; 等谁: string[] };
+  财务等待?: { 步: "首款到账" | "交付结清"; 缺: string[]; 等谁: string[] }; /** 财务板块（finance/load.ts）；总开关关着不传 */ 财务板块?: 财务板块数据;
   必填: { 配了: string[]; 还差: string[]; /** 「仅上级推」下这个节点已经齐了、看的人存一下就会自动推一格（load.ts） */ 存一下就推?: boolean; /** 还差底价：看的人能不能当场填、不能的话找谁（不带底价的数，T-0610） */ 底价?: { 能填: boolean; 话: string }; /** 还差所属联系人、因为选的这位没有联系方式：是哪一位（name 可空 = 没留名字） */ 缺联系方式?: { id: string; name: string | null } } | null;
   /** 订单阶段且是导入来的项目：豁免节点必填（Even E-735 / E-737），界面给一行灰字说明 */
   导入订单豁免?: true;
@@ -710,7 +710,7 @@ export default 看别人时收(function ProjectDetail({
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
   // 不弹顶部提示（原型 g.save / g.notice）：页面上做的事成没成写在正文底部的就地小条；弹框里的原因写在框里（跑 的 报错）
-  const [就地, 回执条] = useDetailNote();
+  const [就地, 回执条] = useDetailNote(p.id);
   const b = useBusiness();
   const [忙, set忙] = useState(false); const [等预检, set等预检] = useState(false); // 等预检：「完成节点」转圈（T-0755）
   /** 后果框（PR5a）：判无效（dt.invalid）、删回款（dt.pay） */
@@ -1117,7 +1117,7 @@ export default 看别人时收(function ProjectDetail({
         定位到模块(去 === "附件" ? "project-attachments-fold" : "project-payments-fold");
         return;
       }
-      if (去 === "线索验证" && p.线索验证) { set验证开着(true); return; }
+      if (去 === "线索验证" && p.线索验证) { set验证开着(true); return; } if (去 === "建议价" && document.getElementById("project-price")) return void 定位到模块("project-price");
       // 企业版客户页没有「来源」那一格（客户来源 = 建客户时选的渠道 / 渠道触点），就地说，不跳页（#402 复审）
       if (p.企业版 && 键 === "来源") return 说在哪(企业来源话);
       if (去 === "客户" && 客户资料格[键]) {
@@ -1287,7 +1287,7 @@ export default 看别人时收(function ProjectDetail({
     if (去 === "沟通") 开记一条();
     else if (去 === "线索验证") set验证开着(true);
     else if (去 === "附件") { if (!项 || !定位到附件格(项)) 定位到模块("project-attachments-fold"); }
-    else if (去 === "回款") 定位到模块("project-payments-fold");
+    else if (去 === "回款") 定位到模块("project-payments-fold"); else if (去 === "建议价") 定位到模块("project-price");
   };
   /** dt.stage 补填小框（挂在「完成节点」上的 Popover 里）：M-节点-05/09 先查这个节点的必填（占位值不算填了），缺了当场填（11-03 一窗填完），
    * 齐了写能推到哪。缺着谁都推不了（客户 11-19 定稿）。Esc 收起；打开时焦点落到第一格 */
@@ -1496,15 +1496,7 @@ export default 看别人时收(function ProjectDetail({
           </div>
         </div>
       )}
-      {p.必填 && !p.result && !p.必填.还差.length && !p.财务等待 && (
-        <div className="proj-miss is-ok"><div className="proj-miss-t">{齐话}</div></div>
-      )}
-      {p.财务等待 && !p.result && <div className="proj-miss" data-testid="proj-finance-wait"><div className="proj-miss-t">{财务等待话(p.财务等待)}</div></div>}
-      {p.导入订单豁免 && (
-        <div className="proj-import-exempt" data-testid="proj-import-order-exempt">
-          {导入项目灰字}
-        </div>
-      )}
+      <进程尾条 p={p} 齐话={齐话} />
     </Card>
   );
   /**
@@ -2173,8 +2165,8 @@ export default 看别人时收(function ProjectDetail({
     <ProjectAttachmentsCard key={p.id} projectId={p.id} 起始个数={p.项目附件} 只读={p.项目附件.只读} 沟通们={沟通附件们} 去看={去看沟通} 凭证={p.凭证卡} 回款们={p.回款们} />
   );
   const 合同卡 = p.合同卡 && <ProjectContractsCard key={p.id} 数据={p.合同卡} />;
-  const 发票卡 = p.凭证卡 && <ProjectInvoiceCard key={p.id} 数据={p.凭证卡.发票卡} />;
-  const 回款卡 = p.回款们 && <ProjectPaymentsCard key={p.id} projectId={p.id} 回款们={p.回款们} 能改={可改} 汇率能改={p.回款汇率能改} 凭证={p.凭证卡?.回款} 撤销入口={p.撤销确认入口} 撤销门槛={p.撤销原因门槛} 默认={p.成交钱?.contractCurrency ?? p.currency} 合同={p.成交钱 ? { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 } : null} />;
+  const 发票卡 = p.凭证卡 && <ProjectInvoiceCard key={p.id} 数据={p.凭证卡.发票卡} 开票={p.财务板块?.卡.开票申请} />;
+  const 回款卡 = p.回款们 && <ProjectPaymentsCard key={p.id} projectId={p.id} 回款们={p.回款们} 能改={可改} 汇率能改={p.回款汇率能改} 凭证={p.凭证卡?.回款} 撤销入口={p.撤销确认入口} 撤销门槛={p.撤销原因门槛} 归份={p.财务板块?.卡.回款归份} 默认={p.成交钱?.contractCurrency ?? p.currency} 合同={p.成交钱 ? { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 } : null} />;
 
   const 领取钮 = (
     <>
@@ -2509,7 +2501,7 @@ export default 看别人时收(function ProjectDetail({
           {(p.pooled || 异常 || p.客户在谁名下 || p.放弃 || p.历史待补) && <div className="cd-notice">{告示}</div>}
           <div className="cd-mid">
             {速览}
-            {节点卡}
+            <FinanceSlots 位="顶上" projectId={p.id} 数据={p.财务板块} />{节点卡}
             {/* 「这位客户全部」是客户页那条时间线，不归这个搜索框管：切过去时清掉词（审查 #6）；搜索框原地变淡、点不了，不再藏起来让下面的卡往上跳（dt.scope） */}
             <div className={`cd-search-wrap${看全部沟通 ? " is-off" : ""}`} inert={看全部沟通} aria-hidden={看全部沟通 || undefined}>{搜索框}</div>
             <ProjectFold id="project-follow" 名="沟通记录" 开={沟通开} set开={set沟通开} 锁开={搜着} 控制="project-follow-body" 连体>{沟通卡}</ProjectFold>
@@ -2523,8 +2515,8 @@ export default 看别人时收(function ProjectDetail({
               {折("项目金额总览", 金额总览)}
               {折("项目画像", 画像卡, 画像落点)}
               {折("项目附件", 附件卡, "project-attachments-fold")}
-              {折(卡名("合同"), 合同卡, 合同卡落点)}
-              {折(卡名("发票"), 发票卡, 发票卡落点)}
+              {折(卡名("合同"), 合同卡, 合同卡落点)}<FinanceSlots 位="合同后" projectId={p.id} 数据={p.财务板块} />
+              {折(卡名("发票"), 发票卡, 发票卡落点)}<FinanceSlots 位="发票后" projectId={p.id} 数据={p.财务板块} />
               {折(卡名("回款"), 回款卡, "project-payments-fold", false)}
               {显示交付 && 折(卡名("交付"), 交付卡, undefined, false)}
               {折("项目组", 项目组卡, undefined, false)}
@@ -2571,14 +2563,14 @@ export default 看别人时收(function ProjectDetail({
             {/* 左栏整列上下瀑布流（U-项目-01）：当前进程（固定在最上、不折叠）→ 搜索 → 沟通（默认开）→ 卡点与任务（默认收）→ 项目附件 → 回款 */}
             <div className="proj-main">
               {速览}
-              {节点卡}
+              <FinanceSlots 位="顶上" projectId={p.id} 数据={p.财务板块} />{节点卡}
               {搜索框}
               {/* 沟通、卡点跟着搜索：有词时都摊开、收起钮灰着 */}
               <ProjectFold id="project-follow" 名="沟通" 开={沟通开} set开={set沟通开} 锁开={搜着} 控制="project-follow-body" 连体>{沟通卡}</ProjectFold>
               {卡点区 && <ProjectFold id="project-blockers" 名="卡点" 开={卡点开} set开={set卡点开} 锁开={搜着} 控制="project-blockers-body" 连体>{卡点区}</ProjectFold>}
               {折("项目附件", 附件卡, "project-attachments-fold")}
-              {折("合同", 合同卡, 合同卡落点)}
-              {折("发票", 发票卡, 发票卡落点)}
+              {折("合同", 合同卡, 合同卡落点)}<FinanceSlots 位="合同后" projectId={p.id} 数据={p.财务板块} />
+              {折("发票", 发票卡, 发票卡落点)}<FinanceSlots 位="发票后" projectId={p.id} 数据={p.财务板块} />
               {折("回款", 回款卡, "project-payments-fold")}
             </div>
             <aside className="proj-side" aria-label="项目资料">

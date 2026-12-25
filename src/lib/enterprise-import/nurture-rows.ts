@@ -40,18 +40,19 @@ export async function 补待补的(tx: Tx, 批次Id: string, 操作人: string):
 }
 
 /**
- * 这位客户回了公海：这一批给他补过的潜客培育项目没动过就删（负责人 = 回公海前客户的负责人）；动过的留下、返回项目名。
+ * 这位客户回了公海：这一批给他补过的潜客培育项目没动过就删（负责人 = 回公海前客户的负责人）；动过的、录过低价成交的留下，返回项目名（有低价 = 为后一种原因）。
  * 还没补的待补行一起删掉
  */
-export async function 回公海收回培育(tx: Tx, 批次Id: string, customerId: string, 原负责人: string): Promise<string[]> {
+export async function 回公海收回培育(tx: Tx, 批次Id: string, customerId: string, 原负责人: string): Promise<{ 名: string; 有低价: boolean }[]> {
   await tx.entImportRow.deleteMany({ where: { batchId: 批次Id, entity: 培育行, kind: 待补, externalId: customerId } });
   const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: 培育行, kind: "create", externalId: customerId, undo: null }, select: { id: true, targetId: true } });
-  const 留下: string[] = [];
+  const 留下: { 名: string; 有低价: boolean }[] = [];
   for (const r of 行们) {
     const 状 = await 潜客培育动没动(tx, r.targetId, { customerId, 负责人: 原负责人 });
-    if (状 === "动过") {
+    if (状 === "动过" || 状 === "有低价") {
       await tx.entImportRow.update({ where: { id: r.id }, data: { undo: "留下" } });
-      留下.push((await 看全部(() => tx.project.findUnique({ where: { id: r.targetId }, select: { name: true } })))?.name ?? r.targetId);
+      const 名 = (await 看全部(() => tx.project.findUnique({ where: { id: r.targetId }, select: { name: true } })))?.name ?? r.targetId;
+      留下.push({ 名, 有低价: 状 === "有低价" });
       continue;
     }
     if (状 === "没动过") await 看全部(() => tx.project.deleteMany({ where: { id: r.targetId } }));
@@ -98,20 +99,20 @@ export async function 沟通补建数(tx: Pick<Tx, "entImportRow">, 批次Id: st
 /** 整批撤回要收的行（出公海补的那种 written 不带「沟通」）；分段取，收过的删掉或记 undo，不会再取到 */
 export const 待收沟通补建 = (批次Id: string) => ({ batchId: 批次Id, entity: 培育行, kind: { in: ["create", "attach"] }, undo: null, written: { contains: "沟通" } });
 
-/** 整批撤回：沟通退完后收掉这批为它们建的培育项目（一段）。没动过的删；动过的留下、返回客户和项目名。挂到原有项目的那种行只删记录 */
+/** 整批撤回：沟通退完后收掉这批为它们建的培育项目（一段）。没动过的删；动过的、录过低价成交的留下，返回客户和项目名。挂到原有项目的那种行只删记录 */
 export async function 收回沟通补建(
   tx: Tx,
   行们: { id: string; kind: string; externalId: string; targetId: string; written: string | null }[],
-): Promise<{ customerId: string; 名: string }[]> {
-  const 留下: { customerId: string; 名: string }[] = [];
+): Promise<{ customerId: string; 名: string; 有低价: boolean }[]> {
+  const 留下: { customerId: string; 名: string; 有低价: boolean }[] = [];
   const 删了的客户: string[] = [];
   for (const r of 行们) {
     const 记 = JSON.parse(r.written ?? "{}") as 沟通记;
     if (r.kind === "create") {
       const 状 = await 潜客培育动没动(tx, r.targetId, { customerId: r.externalId, 负责人: 记.负责人 ?? "" });
-      if (状 === "动过") {
+      if (状 === "动过" || 状 === "有低价") {
         await tx.entImportRow.update({ where: { id: r.id }, data: { undo: "留下" } });
-        留下.push({ customerId: r.externalId, 名: (await 看全部(() => tx.project.findUnique({ where: { id: r.targetId }, select: { name: true } })))?.name ?? r.targetId });
+        留下.push({ customerId: r.externalId, 名: (await 看全部(() => tx.project.findUnique({ where: { id: r.targetId }, select: { name: true } })))?.name ?? r.targetId, 有低价: 状 === "有低价" });
         continue;
       }
       if (状 === "没动过") {

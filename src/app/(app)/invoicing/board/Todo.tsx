@@ -1,0 +1,265 @@
+"use client";
+/**
+ * 财务页「待办」页签（T-1056，定稿二-11）：放行发货排最前，往下 到账 / 退款 / 改合同 / 开票 / 取消 / 结算。
+ * 按钮只认读法回的标志；动作回错原样摆在那一行（行没了摆在页顶），并刷新。钱的事逐条办，只有放行能勾多单。
+ */
+import { 看别人时收 } from "@/components/ViewAsContext";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Button, Checkbox, Input, Modal, Popconfirm, Radio, Select } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
+import { LinkPending } from "@/components/NavProgress";
+import { useFormDraft } from "@/components/FormDraft";
+import { 金额 } from "@/lib/currency";
+import { 给人看的错 } from "@/lib/action-error";
+import { 没说原因 } from "@/lib/confirm-result";
+import { 无凭证原因字, 没凭证要选话, 其他原因前缀, 其他原因上限, type 无凭证原因 } from "@/lib/project/proof-rules";
+import type { 财务待办数据, 待办行, 待办类, 到账行, 放行行, 合同行 } from "@/lib/project/finance-board/board-todo";
+import InvoiceAskList from "../InvoiceAskList";
+import { 确认回款Action, 退回凭证Action } from "../../projects/[id]/proof-actions";
+import { 确认退款, 作废退款单 } from "../../projects/[id]/finance/refund-actions";
+import { 审变更Action } from "../../projects/[id]/finance/contract-change-actions";
+import { 批量放行动作 } from "../../projects/[id]/finance/shipment-actions";
+import ShipRelease from "../../projects/[id]/finance/ShipRelease";
+
+const 类名: Record<待办类, string> = { 放行: "放行发货", 底价: "待填参考底价", 到账: "待确认到账", 退款: "待确认退款", 合同: "待审合同", 开票: "待开票", 取消: "待确认取消", 结算: "待确认结算" };
+type 结果 = { ok: boolean; error?: string };
+type 退回中 = { 类: "到账" | "退款" | "合同"; 行: 待办行 };
+type 放行回 = { 名: string; ok: boolean; error?: string };
+
+const 钱 = (n: number | null, c: string | null) => (n == null || !c ? "—" : 金额(n, c));
+
+function 行({ x, 错, 勾, 子, 下, 选中, 打开字 = "打开" }: { 打开字?: string; x: 待办行; 错?: string; 勾?: ReactNode; 子: ReactNode; 下?: ReactNode; 选中?: boolean }) {
+  const 改价 = x.原金额 != null;
+  return (
+    <li className={选中 ? "ftd-row on" : "ftd-row"} data-testid="ftd-row" data-id={x.id}>
+      <span className="ftd-pick">{勾}</span>
+      <span className="ftd-main">
+        <span className="ftd-name" data-tip={[x.客户, x.项目].filter(Boolean).join(" · ")}>{x.客户 ?? "—"} · {x.项目}</span>
+        {x.附注 && <span className="ftd-sub" data-tip={x.附注}>{x.附注}</span>}
+        {下}
+      </span>
+      <span className="ftd-money">{改价 ? `${钱(x.原金额!, x.原币种 ?? null)} → ${钱(x.金额, x.币种)}` : 钱(x.金额, x.币种)}</span>
+      <span className="ftd-who">{x.提人 ?? "—"}</span>
+      <span className="ftd-days">{x.天 === 0 ? "刚到" : `等 ${x.天} 天`}</span>
+      <span className="ftd-acts">
+        {子}
+        <Link href={x.链}>{打开字}<LinkPending /></Link>
+      </span>
+      {错 && <span role="alert" className="ftd-err">{错}</span>}
+    </li>
+  );
+}
+
+const 不能办 = <T,>(x: T): T => ({ ...x, 能办: false });
+
+export function 放行清单({ 单们 }: { 单们: readonly 待办行[] }) {
+  return (
+    <>
+      <div>共 {单们.length} 单，逐单回结果</div>
+      <ul className="ftd-picks">{单们.map((x) => <li key={x.id}>{x.客户 ?? "—"} · {x.项目}</li>)}</ul>
+    </>
+  );
+}
+
+function 节({ 类, 数, 头, children }: { 类: 待办类; 数: number; 头?: ReactNode; children: ReactNode }) {
+  if (!数) return null;
+  return (
+    <section className="ftd-sec" id={`ftd-${类}`} aria-label={类名[类]} data-testid={`ftd-${类}`}>
+      <div className="ftd-head"><h2>{类名[类]}（{数}）</h2>{头}</div>
+      <ul className="ftd-list">{children}</ul>
+    </section>
+  );
+}
+
+function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
+  const router = useRouter();
+  const [忙, set忙] = useState<string | null>(null);
+  const [错们, set错们] = useState<Record<string, string>>({});
+  const [勾的, set勾的] = useState<string[]>([]);
+  const [放回, set放回] = useState<放行回[] | null>(null);
+  const [开着, set开着] = useState<string | null>(null);
+  const [放错, set放错] = useState<{ id: string; 话: string } | null>(null);
+  const [退, set退] = useState<退回中 | null>(null);
+  const [原因, set原因] = useState("");
+  const [哪张, set哪张] = useState<string | null>(null);
+  const [退错, set退错] = useState<string | null>(null);
+  const [问凭证, set问凭证] = useState<到账行 | null>(null);
+  const [选, set选] = useState<无凭证原因 | null>(null);
+  const 稿 = useFormDraft({ 键: 退 ? `财务待办退回:${退.类}:${退.行.id}` : null, 开: !!退, 值: { 原因 }, 带回: (v) => set原因(v.原因 ?? "") });
+  if (!数据) return null;
+
+  const 做 = async (id: string, 动: () => Promise<结果>): Promise<结果> => {
+    set忙(id);
+    set错们((m) => ({ ...m, [id]: "" }));
+    let r: 结果;
+    try { r = await 动(); } catch (e) { r = { ok: false, error: 给人看的错(e, 没说原因, "保存") }; }
+    set忙(null);
+    if (!r.ok) set错们((m) => ({ ...m, [id]: r.error ?? "没办成" }));
+    router.refresh();
+    return r;
+  };
+
+  const 确认到账 = async (x: 到账行, 无凭证?: 无凭证原因) => {
+    if (!x.凭证.length && !无凭证) { set选(null); set问凭证(x); return; }
+    const r = await 做(x.id, () => (无凭证 ? 确认回款Action(x.id, 无凭证) : 确认回款Action(x.id)));
+    // 页面上看着有凭证、其实刚被退回：直接问选哪种
+    if (!r.ok && r.error === 没凭证要选话 && !无凭证) { set选(null); set问凭证(x); return; }
+    set问凭证(null);
+  };
+
+  const 关退 = () => { set退(null); set原因(""); set退错(null); set哪张(null); };
+  const 到账退 = 退?.类 === "到账" ? (退.行 as 到账行) : null;
+  const 交退回 = async () => {
+    if (!退 || !原因.trim()) return;
+    const 话 = 原因.trim();
+    const r = await 做(退.行.id, () => (
+      退.类 === "到账" ? 退回凭证Action(哪张 ?? 到账退!.凭证[0]?.id ?? "", `${其他原因前缀}${话}`)
+        : 退.类 === "退款" ? 作废退款单(退.行.id, 话)
+          : 审变更Action(退.行.projectId!, 退.行.id, { 同意: false, 原因: 话, 看到的: (退.行 as 合同行).看到的 })));
+    if (!r.ok) { set退错(r.error ?? "没办成"); return; }
+    稿.存好了();
+    关退();
+  };
+
+  const 能放们 = 数据.放行.filter((x) => x.能办 && x.数?.款齐 === true);
+  const 要放 = 能放们.filter((x) => 勾的.includes(x.id));
+  const 批量 = async () => {
+    set忙("批量");
+    set放回(null);
+    const 名 = new Map(要放.map((x) => [x.id, `${x.客户 ?? "—"} · ${x.项目}`]));
+    try {
+      const r = await 批量放行动作(要放.map((x) => ({ id: x.id, version: x.版本 }))) as (结果 & { id: string })[];
+      set放回(r.map((y) => ({ 名: 名.get(y.id) ?? "—", ok: y.ok, error: y.error })));
+      set勾的([]);
+    } catch (e) {
+      set放回([{ 名: "批量放行", ok: false, error: 给人看的错(e, 没说原因, "保存") }]);
+    }
+    set忙(null);
+    router.refresh();
+  };
+
+  const 数们: [待办类, number][] = [
+    ["放行", 数据.放行.length], ["底价", 数据.底价.length], ["到账", 数据.到账.length], ["退款", 数据.退款.length], ["合同", 数据.合同.length],
+    ["开票", 数据.开票.length], ["取消", 数据.取消.length], ["结算", 数据.结算.length],
+  ];
+  const 有 = 数们.filter(([, n]) => n > 0);
+  const 在场 = new Set([...数据.放行, ...数据.到账, ...数据.退款, ...数据.合同].map((x) => x.id));
+  const 走了的 = Object.entries(错们).filter(([id, e]) => e && !在场.has(id));
+  const 放开 = 数据.放行.find((x) => x.id === 开着) ?? null;
+  const 放错走了 = 放错 && !数据.放行.some((x) => x.id === 放错.id) ? 放错.话 : null;
+
+  return (
+    <div className="ftd" data-testid="finance-todo">
+      {走了的.map(([id, e]) => <div key={id} role="alert" className="ftd-err">{e}</div>)}
+      {放错走了 && <div role="alert" className="ftd-err">{放错走了}</div>}
+      {放回 && (
+        <ul className="ftd-results" data-testid="ftd-results">
+          {放回.map((x, i) => <li key={i} className={x.ok ? undefined : "ftd-err"}>{x.名}：{x.ok ? "已放行" : x.error}</li>)}
+        </ul>
+      )}
+      {!有.length ? <EmptyBlock title="现在没有要办的" /> : (
+        <nav className="ftd-counts" aria-label="待办条数">
+          {有.map(([类, n]) => (
+            <button key={类} type="button" onClick={() => document.getElementById(`ftd-${类}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}>{类名[类]} <b>{n}</b></button>
+          ))}
+        </nav>
+      )}
+
+      <节 类="放行" 数={数据.放行.length} 头={能放们.length > 0 && (
+        <>
+          <Popconfirm title={`放行 ${要放.length} 单发货？`} description={<放行清单 单们={要放} />} okText="放行" cancelText="再想想" onConfirm={批量} disabled={!要放.length}>
+            <Button type="primary" size="small" loading={忙 === "批量"} disabled={!!忙 || !要放.length}>{要放.length ? `放行所选（${要放.length}）` : "先勾要放行的单"}</Button>
+          </Popconfirm>
+          {要放.length < 能放们.length && <Button size="small" type="text" disabled={!!忙} onClick={() => set勾的(能放们.map((x) => x.id))}>勾上全部款齐的（{能放们.length} 单）</Button>}
+        </>
+      )}>
+        {数据.放行.map((x: 放行行) => (
+          <行 key={x.id} x={{ ...x, 附注: [x.期望日 ? `期望 ${x.期望日.slice(5)} 发货` : "没填期望发货日", x.数?.款齐 === true ? "款齐" : x.数?.款齐 === false ? "款没齐" : "款要人工看"].join(" · ") }}
+            错={放错?.id === x.id ? 放错.话 : 错们[x.id]} 选中={勾的.includes(x.id)}
+            勾={x.能办 && x.数?.款齐 === true && <Checkbox aria-label={`勾选 ${x.项目}`} checked={勾的.includes(x.id)} onChange={(e) => set勾的((a) => (e.target.checked ? [...a, x.id] : a.filter((i) => i !== x.id)))} />}
+            子={x.能办 && <Button size="small" disabled={!!忙} onClick={() => { set放错(null); set开着(x.id); }}>放行</Button>} />
+        ))}
+      </节>
+
+      <节 类="底价" 数={数据.底价.length}>{数据.底价.map((x) => <行 key={x.id} x={x} 子={null} 打开字={x.能办 ? "去填" : "打开"} />)}</节>
+
+      <节 类="到账" 数={数据.到账.length}>
+        {数据.到账.map((x) => (
+          <行 key={x.id} x={x} 错={错们[x.id]}
+            下={x.projectId === null ? <span className="ftd-sub ftd-wrap">平台批款，到批次里确认 · 到账 {x.到账日}</span> : (
+              <span className="ftd-sub ftd-wrap">
+                付款方 {x.付款方 || "没填"} · 到账 {x.到账日} · {x.凭证.length ? x.凭证.map((a) => <a key={a.id} href={`/api/attachments/${a.id}`} target="_blank" rel="noreferrer">{a.name}</a>) : x.凭证退回过 ? "凭证已退回，等重传" : "没有凭证"}
+              </span>
+            )}
+            子={x.能办 && (
+              <>
+                <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙} onClick={() => void 确认到账(x)}>确认</Button>
+                {x.凭证.length > 0 && <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "到账", 行: x }); }}>退回</Button>}
+              </>
+            )} />
+        ))}
+      </节>
+
+      <节 类="退款" 数={数据.退款.length}>
+        {数据.退款.map((x) => (
+          <行 key={x.id} x={x} 错={错们[x.id]}
+            子={x.能办 && (
+              <>
+                <Popconfirm title={`确认退款 ${钱(x.金额, x.币种)}？`} okText="确认退款" cancelText="再想想" onConfirm={() => 做(x.id, () => 确认退款(x.id))}>
+                  <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙}>确认</Button>
+                </Popconfirm>
+                <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "退款", 行: x }); }}>退回</Button>
+              </>
+            )} />
+        ))}
+      </节>
+
+      <节 类="合同" 数={数据.合同.length}>
+        {数据.合同.map((x) => (
+          <行 key={x.id} x={x} 错={错们[x.id]}
+            子={x.能办 && (
+              <>
+                <Popconfirm title="同意这次合同变更？" okText="同意" cancelText="再想想" onConfirm={() => 做(x.id, () => 审变更Action(x.projectId, x.id, { 同意: true, 看到的: x.看到的, 看到的钱: { 金额: x.金额, 币种: x.币种 } }))}>
+                  <Button size="small" type="primary" ghost loading={忙 === x.id} disabled={!!忙}>同意</Button>
+                </Popconfirm>
+                <Button size="small" type="text" disabled={!!忙} onClick={() => { 关退(); set退({ 类: "合同", 行: x }); }}>退回</Button>
+              </>
+            )} />
+        ))}
+      </节>
+
+      {数据.开票.length > 0 && <div id="ftd-开票"><InvoiceAskList 行={数据.开票} /></div>}
+
+      <节 类="取消" 数={数据.取消.length}>{数据.取消.map((x) => <行 key={x.id} x={x} 子={null} />)}</节>
+      <节 类="结算" 数={数据.结算.length}>{数据.结算.map((x) => <行 key={x.id} x={x} 子={null} />)}</节>
+
+      <Modal open={!!放开} title={放开 ? `放行发货 · ${放开.项目}` : ""} footer={null} onCancel={() => set开着(null)} destroyOnClose>
+        {放开 && (
+          <>
+            <ShipRelease projectId={放开.projectId} 单={{ id: 放开.id, 版本: 放开.版本 }} 数={放开.数} 追款人们={数据.追款人们} 默认追款人={放开.默认追款人} 默认币={放开.默认币}
+              onError={(e) => set放错(e ? { id: 放开.id, 话: e } : null)} />
+            {放错?.id === 放开.id && <div role="alert" className="ftd-err">{放错.话} <Link href={放开.链}>打开<LinkPending /></Link></div>}
+          </>
+        )}
+      </Modal>
+
+      <Modal open={!!退} title={退 ? `退回 · ${退.行.项目}` : ""} okText="退回" cancelText="取消" confirmLoading={!!退 && 忙 === 退.行.id} okButtonProps={{ disabled: !原因.trim() }} onOk={() => void 交退回()} onCancel={() => { 稿.丢掉(); 关退(); }}>
+        {稿.提示}
+        {到账退 && 到账退.凭证.length > 1 && <Select aria-label="退回哪个凭证" className="ftd-full" value={哪张 ?? 到账退.凭证[0].id} options={到账退.凭证.map((a) => ({ value: a.id, label: a.name }))} onChange={set哪张} />}
+        <Input.TextArea aria-label="退回原因" rows={3} maxLength={到账退 ? 其他原因上限 : 200} placeholder="退回原因（必填）" value={原因} onChange={(e) => { set原因(e.target.value); set退错(null); }} />
+        {退错 && <p role="alert" className="ftd-err">{退错}</p>}
+      </Modal>
+
+      <Modal open={!!问凭证} title="这笔回款还没有凭证" okText="确认回款" cancelText="先不确认" okButtonProps={{ disabled: !选 }} confirmLoading={!!问凭证 && 忙 === 问凭证.id} onOk={() => { if (问凭证 && 选) void 确认到账(问凭证, 选); }} onCancel={() => set问凭证(null)} destroyOnClose>
+        <Radio.Group value={选} onChange={(e) => set选(e.target.value)}>
+          {(["cash", "later", ...(问凭证?.平台单 ? ["platform" as const] : [])] as 无凭证原因[]).map((k) => <Radio key={k} value={k}>{无凭证原因字[k]}</Radio>)}
+        </Radio.Group>
+      </Modal>
+    </div>
+  );
+}
+
+/** 看别人视角时收起写入钮，看的内容不变 */
+export default 看别人时收(Todo, ({ 数据 }) => ({ 数据: 数据 && { ...数据, 放行: 数据.放行.map(不能办), 底价: 数据.底价.map(不能办), 到账: 数据.到账.map(不能办), 退款: 数据.退款.map(不能办), 合同: 数据.合同.map(不能办) } }));

@@ -24,7 +24,7 @@ import { 平均分配带冷却, 平均说明, 平均走整包 } from "@/lib/ente
 import { 业务线中, 业务线取值, 整理筛选, 筛中, 筛选了, type 业务线值, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
-import FilterSelect from "@/components/FilterSelect"; import LevelLetter from "@/components/LevelLetter";
+import FilterSelect from "@/components/FilterSelect"; import { useNarrow } from "@/lib/roster"; import LevelLetter from "@/components/LevelLetter";
 import { 筛人们, 分页 } from "./people-filter"; import { ManualAssign, type 人工料 } from "./HandoverManual"; import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count"; import { WhyOff, 说明脚 } from "@/components/SchemeC"; import { 选接手人话 } from "@/lib/disabled-why";
 import { 成行, type 待交接行 } from "./handover-rows";
 import { 滚到并闪 } from "@/lib/flash";
@@ -254,6 +254,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   };
 
   /** E-945 二：距最近一条有效沟通几天；没有有效沟通「—」；超 90 天标橙 */
+  const 窄 = useNarrow("(max-width: 767px)");
   const 沉默列 = <T extends { 沉默天数?: number }>(): ColumnsType<T>[number] => ({
     title: "没沟通", dataIndex: "沉默天数", key: "silence", width: 84, responsive: ["md"],
     render: (v?: number) => (v === undefined ? 空值符 : <span title={`距最近一条有效沟通 ${v} 天`} className={超了(v) ? "ls-ho-silence-over" : undefined}>{v} 天</span>),
@@ -261,9 +262,9 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   const 接手列 = <T extends { id: string; 交接中?: 等确认 }>(kind: "c" | "p"): ColumnsType<T>[number] => ({
     title: "接手人",
     key: "to",
-    width: 280,
+    width: 窄 ? 148 : 280, // 手机：选人和「交接」上下叠，客户名才有地方（不然列宽是 0）
     render: (_: unknown, r: T) => r.交接中 ? 等着(r.交接中) : 视图中 ? null : (
-      <div style={{ display: "flex", gap: 8, minWidth: 0 }}>
+      <div style={{ display: "flex", flexDirection: 窄 ? "column" : "row", gap: 8, minWidth: 0 }}>
         <PickTaker 候选={行候选(kind, r.id).人们} 无人话={行候选(kind, r.id).话} 不要={p.id} value={选了[`${kind}:${r.id}`]} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
         <WhyOff why={!p.交接中 && !选了[`${kind}:${r.id}`] && 选接手人话} placement="topRight" className="ls-ho-give-w"><Button className="ls-ho-give" disabled={p.交接中 || !选了[`${kind}:${r.id}`]} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id)}
           title={选了[`${kind}:${r.id}`] ? `交给 ${名(选了[`${kind}:${r.id}`])}` : undefined}>
@@ -282,7 +283,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     ) },
     // E-805：客户级别（客户页那个，没填「—」）放在项目列左边；≤767 这一列不占位，改成客户名后面一个小标签（没填不显示）
     { title: "级别", dataIndex: "级别", key: "level", width: 64, responsive: ["md"], render: (v?: string) => <LevelLetter level={v} 空={空值符} /> },
-    ...(项目模式 ? [{ title: "项目", dataIndex: "项目数", width: 72, render: (n: number) => (n ? `${n} 个` : "—") }] : []),
+    ...(项目模式 ? [{ title: "项目", dataIndex: "项目数", width: 窄 ? 48 : 72, render: (n: number) => (n ? `${n} 个` : "—") }] : []),
     沉默列<交接客户>(),
     接手列<交接客户>("c"),
   ];

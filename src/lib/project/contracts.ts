@@ -58,6 +58,11 @@ export function 合计合同(合同们: readonly 合同行[], 项目: { contract
   return { 数, 币种: 主币, 分币种, 多币种: 分币种.length > 1, 来源: "合同表", 生效份数: 生效.length, 作废份数: 合同们.length - 生效.length };
 }
 
+/** 分币种合计里有正又有负：减款用了合同里没有的币种。改合同只拦「从不混变成混」，原来就混着的旧单不拦 */
+export const 减款混币 = (数们: readonly number[]): boolean => 数们.some((n) => n > 0) && 数们.some((n) => n < 0);
+export const 减款混币话 = "减少的金额要用合同里的币种填。按别的币种谈的，先折成合同币种再填";
+export const 变成混币 = (原: 合同金额, 后: 合同金额): boolean => !减款混币(原.分币种.map((x) => x.数)) && 减款混币(后.分币种.map((x) => x.数));
+
 export type 合同提交 = { contractNo?: string | null; kind?: string; amount?: number; currency?: string };
 
 const 号上限 = 60;

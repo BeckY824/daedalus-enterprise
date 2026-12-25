@@ -2,28 +2,56 @@ import { requireUser } from "@/lib/auth";
 import { 读开票页, 读页码, 开票状态们 } from "@/lib/project/invoice-list";
 import { 能导核对表 } from "@/lib/project/recon-export";
 import NoAccessPage from "@/components/NoAccessPage";
+import { PageHead } from "@/components/ui";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 导入拒 } from "@/lib/project/recon-import";
 import { 列核对批次, 还有更早写完的 } from "@/lib/project/recon-page";
-import InvoicingView from "./InvoicingView";
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 读待开申请们 } from "@/lib/project/finance-board/invoice-ask-db";
+import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
+import { 读财务总览 } from "@/lib/project/finance-board/board-sum";
+import InvoicingView, { FinanceTabs } from "./InvoicingView";
+import Todo from "./board/Todo";
+import Overview from "./board/Overview";
+import Batches from "./board/Batches";
+import InvoiceAskList from "./InvoiceAskList";
 import ReconImport from "./ReconImport";
 import "./invoicing-page.css";
+import "./board/todo.css";
+import "./board/overview.css";
+import "./board/batches.css";
+import "../projects/[id]/finance/finance.css";
 
 export const dynamic = "force-dynamic";
 
 /**
  * 财务「开票」（E-593 一）：全部订单只出 客户、订单号、金额、开票状态，能勾、能取消。
+ * 财务板块开着时页名叫「财务」，分页签 ?tab=待办（默认）/ 总览 / 批次 / 开票；「开票」就是原来整页。
  * 不是财务 / 系统管理员的人打开这个地址给一页「没有权限」的说明（左栏也没有这一项）。读法和范围在 lib/project/invoice-list.ts
  */
-export default async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?: string; keyword?: string; createdFrom?: string; createdTo?: string; page?: string; pageSize?: string }> }) {
+export default async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?: string; keyword?: string; createdFrom?: string; createdTo?: string; page?: string; pageSize?: string; tab?: string }> }) {
   const me = await requireUser();
   const sp = await searchParams;
   const r = await 读开票页(me, { 状态: sp.status, 关键词: sp.keyword, from: sp.createdFrom, to: sp.createdTo, page: 读页码(sp.page, 1), pageSize: sp.pageSize });
   if (!r.ok) return <NoAccessPage 类型={(await 权限组织()) ? "无权限" : "未打开"} 找谁="系统管理员或财务负责人" />;
+  const 板块 = 财务板块开着();
+  const 页 = !板块 ? null : sp.tab === "总览" || sp.tab === "批次" || sp.tab === "开票" ? sp.tab : "待办";
+  if (页 && 页 !== "开票") {
+    return (
+      <div className="wmod-page wmod-ctl">
+        <PageHead title="财务" titleAside={<FinanceTabs 当前={页} />} />
+        {页 === "待办" ? <Todo 数据={await 读财务待办(me)} /> : 页 === "总览" ? <Overview 数据={await 读财务总览(me)} /> : <Batches />}
+      </div>
+    );
+  }
   const 能导入 = (await 导入拒(me)) === null;
+  const 申请们 = await 读待开申请们(me);
   return (
     <InvoicingView
+      页名={板块 ? "财务" : "开票"}
+      页签={页 ? <FinanceTabs 当前="开票" /> : undefined}
       行={r.行}
+      开票申请={申请们 ? <InvoiceAskList 行={申请们} /> : undefined}
       总数={r.总数}
       页={r.页}
       每页={r.每页}

@@ -77,12 +77,10 @@ import { 负责人口径 } from "../owners";
 import { 客户状态自动, 项目变了重算 } from "../enterprise/cust-status-auto-db";
 import { 企业版字典, 本套名 } from "../project/stage-dict";
 import { 记首次有效 } from "../enterprise/tri-state-db";
-import { 带客户编号 } from "@/lib/customer-no";
-import { hasVisibleText } from "../form-validation";
+import { 带客户编号 } from "@/lib/customer-no"; import { hasVisibleText } from "../form-validation";
 import { 换人带走键, 读换人带走, type 换人带走 } from "./carry-mark";
 import { 金额没写标记, 是金额没写标记, 金额没写指纹 } from "./amount-mark";
-import { 落主渠道来源 } from "./main-channel-source";
-import { 导入业务拒绝, 核对表批次话 } from "./refuse";
+import { 落主渠道来源 } from "./main-channel-source"; import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 
@@ -513,7 +511,7 @@ async function 挂项目(tx: Tx, followUpId: string, projectId: string): Promise
  *   - 回公海（改回占位账号）：这一批补过的潜客培育没动过就删，动过的留下、名字放进 批.留下培育（调用方列进撤回结果，P-撤销-01）
  */
 export type 改的批 = {
-  批次Id: string; 补培育: boolean; 留下培育?: string[]; /** 要写回的项目已删、改挂了培育项目的沟通条数 */ 改挂沟通?: number;
+  批次Id: string; 补培育: boolean; 留下培育?: { 名: string; 有低价: boolean }[]; /** 要写回的项目已删、改挂了培育项目的沟通条数 */ 改挂沟通?: number;
   /** 谁导的 / 谁撤的：客户换负责人记录、补的潜客培育记他；没给记系统 */
   操作人?: string;
   /** 回填：这一笔改了客户负责人时带走了哪些（改 写进来），调用方记进导入记录的 before（换人带走键），撤回按它原样带回 */
@@ -533,6 +531,8 @@ export type 改的批 = {
   还原写?: true;
   /** 回填（T-0710）：客户分配方式归不进五种、这一格没写，调用方拿这句列进「留下」 */
   分配留下?: string;
+  /** 撤回：合同金额那两格被拦住没改回（T-1056），这句列进「留下」 */
+  合同没改回?: string;
 };
 
 export { 换人带走键, 读换人带走, type 换人带走 };

@@ -381,7 +381,9 @@ export default function ContactForm({
               {撞号.map((x, i) => (
                 <div key={`${x.kind}-${x.value}-${i}`} style={{ overflowWrap: "anywhere" }}>
                   {叫法(x.kind)} {x.value}：
-                  {x.客户本身 ? (
+                  {x.别线公海 ? (
+                    `${b.customer}「${x.customerName}」在${x.别线公海}公海`
+                  ) : x.客户本身 ? (
                     x.customerId ? (
                       <Link href={`/customers/${encodeURIComponent(x.customerId)}`} target="_blank">{b.customer}「{x.customerName}」本身的号码<LinkPending /></Link>
                     ) : `${x.同事}名下的一位${b.customer}（不在你的范围，可与他核实）`

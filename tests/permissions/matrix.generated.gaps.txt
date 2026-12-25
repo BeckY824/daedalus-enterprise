@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 27 个，库函数 / 动作辅助文件 148 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 29 个，库函数 / 动作辅助文件 158 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -24,7 +24,9 @@
     src/app/(app)/projects/cold/page.tsx
     src/app/(app)/projects/handover/page.tsx
     src/app/(app)/projects/page.tsx
+    src/app/(app)/projects/pre-shipped/page.tsx
     src/app/(app)/script-library/page.tsx
+    src/app/(app)/shipping/page.tsx
     src/app/(app)/skill-score/page.tsx
     src/app/page.tsx
   库函数文件：
@@ -53,6 +55,7 @@
     src/lib/enterprise/coach-scope.ts
     src/lib/enterprise/coach-topic-db.ts
     src/lib/enterprise/coach-topic.ts
+    src/lib/enterprise/contact-dedupe.ts
     src/lib/enterprise/copy-hint.ts
     src/lib/enterprise/create-why.ts
     src/lib/enterprise/creator-market.ts
@@ -68,6 +71,9 @@
     src/lib/enterprise/edit-perm.ts
     src/lib/enterprise/field-perm-table.ts
     src/lib/enterprise/field-perm.ts
+    src/lib/enterprise/finance-people-core.ts
+    src/lib/enterprise/finance-people-fill.ts
+    src/lib/enterprise/finance-people.ts
     src/lib/enterprise/flow-line-core.ts
     src/lib/enterprise/follow-perm.ts
     src/lib/enterprise/guide-core.ts
@@ -145,6 +151,12 @@
     src/lib/project/fee-fields-admin.ts
     src/lib/project/fee-settings.ts
     src/lib/project/fee-values.ts
+    src/lib/project/finance-board/people.ts
+    src/lib/project/finance-board/platform-attach.ts
+    src/lib/project/finance-board/refund-db.ts
+    src/lib/project/finance-board/stage-card.ts
+    src/lib/project/finance-board/stage-db.ts
+    src/lib/project/finance-board/write-scopes.ts
     src/lib/project/follow-needs-project.ts
     src/lib/project/home-cards-db.ts
     src/lib/project/import-history-db.ts

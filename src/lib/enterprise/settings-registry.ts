@@ -183,6 +183,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.switch.finance_mgmt","段":"org","名":"财务管理","别名":["财务","结算","结算金额","结算底价","确认","已开票金额","开票"],"说明":"订单阶段由财务填结算金额并确认，确认后各处金额按它算，默认关","类型":"开关","锚":"org.switch.finance_mgmt","企业版专属":true},
   {"id":"org.switch.multi_contract","段":"org","名":"多合同","别名":["合同","多份合同","补充协议","主合同","合同合计"],"说明":"一个项目可以录多份合同（主合同加补充协议），合同金额按生效合同合计，随财务管理，默认关","类型":"开关","锚":"org.switch.multi_contract","企业版专属":true},
   {"id":"org.switch.invoice_ocr","段":"org","名":"发票自动识别","别名":["发票","识别","自动填","上传发票","发票识别"],"说明":"新增发票时可上传图片或 PDF，由本机识别后填进空着的格子，财务核对后自己保存，随财务管理，默认关","类型":"开关","锚":"org.switch.invoice_ocr","企业版专属":true},
+  {"id":"org.switch.finance_board","段":"org","名":"财务板块","别名":["财务","开票申请","付款阶段","合同变更","发货放行","平台单","退款","参考底价","应收"],"说明":"财务的新流程的整套开关，随财务管理，默认关","类型":"开关","锚":"org.switch.finance_board","企业版专属":true},
   {"id":"org.switch.payment_fx","段":"org","名":"回款汇率","别名":["回款","汇率","外币","美元","折人民币","中间价","赢单日汇率"],"说明":"外币回款按款到当天官方中间价取汇率、折合人民币，随财务管理，默认关","类型":"开关","锚":"org.switch.payment_fx","企业版专属":true},
   {"id":"org.switch.settle_pick","段":"org","名":"每人选结算口径","别名":["结算口径","底价","结算金额","提成","按人","每人"],"说明":"每人选按结算底价还是结算金额结算提成，随财务管理，默认关","类型":"开关","锚":"org.switch.settle_pick","企业版专属":true},
   {"id":"org.switch.settle_base_off","段":"org","名":"隐藏结算底价","别名":["销售底价","隐藏底价","结算底价","不显示底价"],"说明":"隐藏结算底价，只有财务、系统管理员和按底价提成的负责人本人看得到，不强制口径，随每人选结算口径，默认关","类型":"开关","锚":"org.switch.settle_base_off","企业版专属":true},
@@ -209,9 +210,13 @@ const 原表: readonly 设置项[] = [
   {"id":"org.dept.name","段":"members","名":"部门名字","别名":["改部门名","部门"],"说明":"改部门名字","类型":"字段","锚":"org.dept.name","企业版专属":true},
   {"id":"org.dept.parent","段":"members","名":"上级部门","别名":["部门上级","层级"],"说明":"调整部门上级","类型":"下拉","锚":"org.dept.parent","企业版专属":true},
   {"id":"org.dept.new","段":"members","名":"新建部门","别名":["添加部门","一级部门"],"说明":"新的一级部门","类型":"字段","锚":"org.dept.new","企业版专属":true},
+  {"id":"org.finance_gate","段":"org","名":"首款、结清没齐时拦不拦","别名":["首款","结清","拦","只提醒"],"说明":"财务板块开着时，首款和结清各选照旧拦还是只提醒","类型":"选项","锚":"org.finance_gate","需能力":["finance-board","finance-mgmt"]},
+  {"id":"org.finance_low_price","段":"org","名":"低于参考底价时","别名":["参考底价","低价","同意截图"],"说明":"财务板块开着时，低于参考底价是写原因、附同意截图可继续，还是一律不能低于","类型":"选项","锚":"org.finance_low_price","需能力":["finance-board","finance-mgmt"]},
+  {"id":"org.finance_days","段":"org","名":"到期提醒、催验收的天数","别名":["到期提醒","催验收","提前几天","应收"],"说明":"财务板块开着时，应收到期前几天提醒、发货后几个工作日催填验收日期","类型":"数字","锚":"org.finance_days","需能力":["finance-board","finance-mgmt"]},
   {"id":"org.coach_scope.list","段":"org","名":"销售教练带哪些人","别名":["教练","销售教练","带哪些人","名单","范围","收窄"],"说明":"给每位销售教练选他带的人；没选人的教练看不到任何人的客户和项目，只剩公海、看板和自己入组的（话术库按它自己的名单走）","类型":"下拉","锚":"org.coach_scope.list","企业版专属":true},
   {"id":"org.trash_helpers","段":"org","名":"回收站副手","别名":["副手","回收站"],"说明":"谁能进回收站","类型":"下拉","锚":"org.trash_helpers"},
   {"id":"org.invoice_markers","段":"org","名":"可标已开票","别名":["开票","已开票","财务名单"],"说明":"谁能标已开票（「财务管理」开着时叫财务名单，也是能填结算、确认的人）","类型":"下拉","锚":"org.invoice_markers"},
+  {"id":"org.finance_people","段":"org","名":"财务、生产管理、发运名单","别名":["财务名单","生产管理","发运","发货待办","已开票"],"说明":"谁是财务、谁排生产、谁发运（财务板块开着时）","类型":"下拉","锚":"org.finance_people","需能力":["finance-board","finance-mgmt"]},
   {"id":"org.orphan_reviewer","段":"org","名":"无主线索复核人","别名":["复核","无主线索"],"说明":"无主线索谁复核","类型":"下拉","锚":"org.orphan_reviewer"},
   {"id":"org.member.dept","段":"members","名":"成员的部门","别名":["每个人的部门","部门"],"说明":"改某个人的部门","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"org.member.role","段":"members","名":"成员的业务角色","别名":["角色","业务角色"],"说明":"改某个人的业务角色","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
@@ -444,7 +449,7 @@ const 开关对应项: Partial<Record<string, string>> = {
   market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", create_roles: "org.switch.create_roles", coach_scope: "org.switch.coach_scope",
   paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
   paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", feishu_notice_card: "org.switch.feishu_notice_card", script_library: "org.switch.script_library",
-  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar", auto_assign: "org.switch.auto_assign", bulk_transfer: "org.switch.bulk_transfer", lead_quota: "org.switch.lead_quota", stop_clock: "org.switch.stop_clock",
+  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", finance_board: "org.switch.finance_board", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar", auto_assign: "org.switch.auto_assign", bulk_transfer: "org.switch.bulk_transfer", lead_quota: "org.switch.lead_quota", stop_clock: "org.switch.stop_clock",
   node_advance: "project.advance.switch", first_two: "project.stage.talk", hide_nurture: "project.stage.hide_nurture",
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch", follow_rec: "asr.follow",
@@ -553,6 +558,8 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
   if (!w && !选项.只开关) return [];
   const 结果: 搜到项[] = [];
   for (const 原项 of 设置项们) {
+    // 财务板块开着时「可标已开票」那张卡换成三份名单，这一项搜了也没处去
+    if (原项.id === "org.invoice_markers" && 选项.生效能力?.has("finance-board") && 选项.生效能力.has("finance-mgmt")) continue;
     const 项 = 按限额取(按开关取(原项, 选项.财务管理开), 选项.生效能力);
     if (项.企业版专属 && 选项.企业版 === false) continue;
     if (选项.不渲染?.has(项.id)) continue;

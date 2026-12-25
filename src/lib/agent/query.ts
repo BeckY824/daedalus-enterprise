@@ -1,5 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk";
-import { 项目字段按开票开关 } from "@/lib/project/invoiced-state";
+import { 开票条件, 项目字段按开票开关 } from "@/lib/project/invoiced-state";
 import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
 import { 非历史创建人账号 } from "@/lib/pool";
 import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
@@ -891,7 +891,7 @@ export type 名映射 = {
   /** 联系人电话 / 微信 / 邮箱「包含」公海那一半：键 = `列\u0000值`，值 = 整号 / 整串命中的联系人 id（老号、大小写要 raw SQL，调用方按 用到的联系人整号 先取好）；不给 = 不命中 */
   联系人整号?: Map<string, string[]>;
   /** 当前请求的 市管建仅 客户 id：联系人「包含」非公海那一半排除它们（只认整号，在 联系人整号 里） */
-  市管仅?: string[];
+  市管仅?: string[]; /* 红字冲到 0 的项目（问「已开票金额等于 0」用） */ 开票清零?: string[];
   /**
    * 客户姓名 / 简称、项目名称的「包含」里公海那一半：键 = `表\u0000列\u0000值`，
    * 值 = 公海里号码型名字的例外 id（排除：片段命中的；并入：整号相等的），正常名字仍是 contains。不给 = 没有例外。
@@ -1030,7 +1030,7 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
       return { [列]: { contains: v } };
     }
     case "等于":
-      return { [列]: c.值 };
+      return 列 === "invoicedAmount" && Number(c.值) === 0 ? 开票条件.没开(映射?.开票清零) : { [列]: c.值 }; // 等于 0 = 没开过票，和开票页同一把尺
     case "不等于":
       return { [列]: { not: c.值 } };
     case "属于":

@@ -21,8 +21,12 @@
 .amt-cell > .ant-input-number { width: 100%; }
 .pc-note { color: var(--text-muted); font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; }
 @media (max-width: 767px), (pointer: coarse) {
-  .pc-ops .ant-btn, .pc-add, .pc-form .ant-btn { min-height: var(--hit-touch); }
+  .pc-ops .ant-btn, .pc-add, .pc-agree.ant-btn, .pc-form .ant-btn { min-height: var(--hit-touch); }
   .pc-form .ant-select, .pc-form .ant-input, .pc-form .ant-input-number { min-height: var(--hit-touch); }
   .pc-form-row > * { flex: 1 1 100%; }
   .pc-form-row > .why-off > .ant-btn { flex: 1 1 100%; }
+  /* 比价用汇率「1 USD = 框 人民币」：一行放完，只有框伸缩 */
+  .pc-form-row.pc-rate-row { flex-wrap: nowrap; }
+  .pc-form-row.pc-rate-row > * { flex: none; }
+  .pc-form-row.pc-rate-row > .ant-input-number { flex: 1 1 0; }
 }

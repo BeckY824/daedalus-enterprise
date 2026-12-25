@@ -25,7 +25,8 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能删除 } from "@/lib/enterprise/permissions";
 import { 删除走法 } from "@/lib/enterprise/permissions-delete";
 import { 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
-import { 恢复 } from "@/lib/enterprise/soft-delete";
+import { 恢复, 彻底删除, 清过期 } from "@/lib/enterprise/soft-delete";
+import { 有低价记录话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { deleteCustomers, 客户删除预检 } from "@/app/(app)/customers/actions";
 import { 领取, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { DELETE as 删附件接口 } from "@/app/api/attachments/[id]/route";
@@ -689,6 +690,26 @@ describe("接上归类（T-1041）", () => {
     await 开关(false);
     expect(await 以(管, async () => deleteCustomers([(await 客户(乙)).id]))).toMatchObject({ ok: true });
     expect([await 类行们(), 请过]).toEqual([[], []]);
+  });
+});
+
+describe("删除申请 + 录过低价成交", () => {
+  it("同意只进回收站；之后手动彻底删、到期自动清都过不去，低价记录还在", async () => {
+    const 单删 = await 客户(乙); await 项目(单删.id, 乙); const p = await 项目(单删.id, 乙);
+    const 整户 = await 客户(乙); const q = await 项目(整户.id, 乙);
+    for (const projectId of [p.id, q.id]) await raw.entPriceLog.create({ data: { projectId, kind: "低价", price: 888, currency: "CNY", quotedBy: "编造报价人", dealAmount: 700, reason: "编造原因", byUserId: 乙.id } });
+    const ids = [...await 交(乙, "project", p.id), ...await 交(乙, "customer", 整户.id)];
+    expect(await 以(管, () => 同意删除(ids))).toMatchObject({ ok: true, 没成的: [] });
+    expect([await 项删了(p.id), await 客删了(整户.id), await 项删了(q.id)]).toEqual([true, true, true]);
+    expect(await 以(管, () => 彻底删除(管, "Project", p.id))).toEqual({ ok: false, error: 有低价记录话 });
+    expect(await 以(管, () => 彻底删除(管, "Customer", 整户.id))).toEqual({ ok: false, error: 有低价记录话 });
+    // 同意时记的是现在的钟：把进回收站的时刻拨回固定钟，再按固定钟过 40 天
+    await raw.project.updateMany({ where: { id: { in: [p.id, q.id] } }, data: { deletedAt: T0 } });
+    await raw.customer.updateMany({ where: { id: 整户.id }, data: { deletedAt: T0 } });
+    await 清过期(new Date(T0.getTime() + 40 * 86_400_000));
+    expect(await raw.project.count({ where: { id: { in: [p.id, q.id] } } })).toBe(2);
+    expect(await raw.customer.count({ where: { id: 整户.id } })).toBe(1);
+    expect(await raw.entPriceLog.count({ where: { kind: "低价" } })).toBe(2);
   });
 });
 

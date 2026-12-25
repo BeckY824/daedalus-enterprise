@@ -20,8 +20,11 @@ import { 财务能写底价, 算固定 } from "./commission-db";
 import { 赢单日 } from "./order-fx-db";
 import { 规整合同 } from "./contracts";
 import { 多合同开着 } from "./contracts-switch";
+import { 项目钱要走改合同, 签订合同已完成, 要走改合同话 } from "./finance-board/change-guard";
+import { 财务板块开着 } from "./finance-board/switch";
 import { 已成交条件 } from "./invoice-list";
 import { 开票按金额开着 } from "./invoiced-state";
+import { 平台单们 } from "./finance-board/platform-show";
 import { 规整回款 } from "./payment-db";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 项目成交钱改成 } from "./profile-rules";
@@ -73,6 +76,7 @@ export const 撤销再改话 = "结算已确认，要改先由系统管理员撤
 export const 去合同明细话 = "这一单录了合同，请在「合同明细」里改";
 export const 作废要原因话 = "作废要在备注里写原因";
 const 先填结算话 = "先填结算金额";
+export const 平台单开票不写话 = "平台单按批次开票，这一格没写";
 export const 没取到汇率不固定话 = "写入时没取到赢单日汇率，这一单没写";
 export const 外币缺汇率话 = "外币结算没有汇率：先在项目里补赢单日汇率再导";
 
@@ -89,7 +93,7 @@ const 依据: Record<数据页, Record<string, readonly string[]>> = {
 };
 
 const 单选 = {
-  id: true, ownerId: true, currency: true, result: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true,
+  id: true, ownerId: true, phase: true, node: true, currency: true, result: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true,
   settleAmount: true, settleCurrency: true, settleStatus: true, invoiced: true, invoicedAmount: true, invoiceAmountOverride: true,
 } as const;
 
@@ -163,6 +167,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
   // 三、逐格判：格式 → 过期 → 要写
   const 错单 = new Set<string>(), 外币缺汇率: 核对计划["外币缺汇率"] = [];
   const 行格 = new Map<填行, 计划格[]>();
+  const 平台 = await 平台单们(ids); // 平台单的开票记在结算批次上（T-1056）；开关关着是空的
   for (const r of 填行们) {
     const 现 = 现表[r.页].get(r.行编号);
     const 不写 = (因: string) => 整行不写.push({ 页: r.页, 行号: r.行号, 行编号: r.行编号, 因 });
@@ -182,6 +187,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
     const 出 = r.填.map(({ 头 }): 计划格 => {
       const x = 认.get(头)!;
       const 底 = { 页: r.页, 行号: r.行号, 行编号: r.行编号, 订单编号: r.订单编号, 字段: 头, 原: 原of(头), 现: 现of(头), 新: x.ok ? x.值 : null };
+      if (r.页 === "主表" && 头 === "已开票金额" && 平台.has(r.订单编号)) return { ...底, 结果: "不写", 因: 平台单开票不写话 }; // 只这一格不写，不带累整单
       if (!x.ok) { 错单.add(r.订单编号); return { ...底, 结果: "不写", 因: x.因 }; }
       if (头 === 结算底价名 && x.值 === 0) { 错单.add(r.订单编号); return { ...底, 结果: "不写", 因: "底价要大于 0，没有底价就空着" }; }
       if (就是现值(头)) return { ...底, 结果: "已是" };
@@ -203,9 +209,13 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
     /** 写完之后这一格会是什么：要写的取新值，其余取现值 */
     const 后 = (头: string): 格值 => 取(头)?.新 ?? 现[头] ?? null;
     const 已确认 = p.settleStatus === 已确认字;
+    // 签订合同完成后合同金额走「发起变更」（T-1056）：有合同行的单，合同页改金额 / 币种、作废都会改合计
+    if (r.页 === "合同" && 财务板块开着() && 签订合同已完成(p)) for (const k of ["合同金额", "合同币种", "状态"]) 停(取(k), 要走改合同话);
     if (r.页 === "主表") {
       if (多合同 && 有合同行.has(p.id)) for (const k of ["合同金额", "合同币种"]) 停(取(k), 去合同明细话);
       if (取("合同币种") && 后("合同金额") === null) 停(取("合同币种"), "先填合同金额");
+      const 挡改 = 项目钱要走改合同(p, { contractAmount: 后("合同金额") === null ? null : Number(后("合同金额")), contractCurrency: (取("合同币种")?.新 as string | undefined) ?? p.contractCurrency }, !!(取("合同金额") || 取("合同币种")));
+      if (挡改) for (const k of ["合同金额", "合同币种"]) 停(取(k), 挡改);
       if (取("合同金额") || 取("合同币种") || 取("居间费")) {
         const 钱 = 项目成交钱改成({ ...(取("合同金额") ? { contractAmount: 取("合同金额")!.新 } : {}), ...(取("合同币种") ? { contractCurrency: 取("合同币种")!.新 } : {}), ...(取("居间费") ? { brokerFee: 取("居间费")!.新 } : {}) }, p);
         if (!钱.ok) for (const k of ["合同金额", "合同币种", "居间费"]) 停(取(k), 钱.error);
@@ -265,7 +275,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
         continue;
       }
       if (已确认) { 全停(确认后不能改话); continue; }
-      const 查 = 规整发票({ amount: 后("发票金额"), currency: 后("发票币种"), invoiceDate: 后("开票日期"), invoiceNo: 后("发票号码"), orderCount: 票.orderCount, invoiceTotal: 票.invoiceTotal }, p.contractCurrency || p.currency, 口径.发票录金额);
+      const 查 = 规整发票({ amount: 后("发票金额"), currency: 后("发票币种"), invoiceDate: 后("开票日期"), invoiceNo: 后("发票号码"), orderCount: 票.orderCount, invoiceTotal: 票.invoiceTotal, red: (票.amount ?? 0) < 0 }, p.contractCurrency || p.currency, 口径.发票录金额, 财务板块开着());
       if ("error" in 查) 全停(查.error);
     } else {
       if (现.状态 === 作废字) { 全停("作废的合同不能改"); continue; }

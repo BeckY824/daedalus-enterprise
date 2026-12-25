@@ -1,3 +1,6 @@
+import { 设置页两道拦 } from "@/lib/project/finance-board/settings";
+import { 到期提前天数键, 催验收天数键 } from "@/lib/project/finance-board/due-remind";
+import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
 import { prisma } from "@/lib/prisma";
 import { 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
@@ -60,7 +63,9 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 import { 读费用设置 } from "@/lib/project/fee-settings";
 import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
-import { 能进设置, 是总管理, 能进开票名单, 打开后不能新建的人们 } from "@/lib/enterprise/permissions";
+import { 能进设置, 是总管理, 能进开票名单, 打开后不能新建的人们, 是系统管理员, 是教练, 只看的人, 财务的, 开票列表财务, 没设业务角色 } from "@/lib/enterprise/permissions";
+import { 读指定人原文 } from "@/lib/enterprise/finance-people";
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 市场部门key, 市场成员key, 规整市场部门 } from "@/lib/enterprise/market";
@@ -115,6 +120,14 @@ async function 粘贴开关现值() {
   值.auto_assign = 自动分配能用();
   for (const k of 授权未含们) 值[k] = false;
   return { 值, 直写授权未含, 接收日历授权未含, 自动分配授权未含, 授权未含们 };
+}
+
+/** 财务板块那几行要的数：两道拦之外带上两个提醒天数（默认同 due-remind）和发票识别开没开 */
+async function 设置页财务板块() {
+  const 两 = await 设置页两道拦();
+  if (!两.财务两道拦) return 两;
+  const 天 = async (键: string, 默认: number) => { const v = await getSetting<unknown>(键); return typeof v === "number" ? v : 默认; };
+  return { 财务两道拦: { ...两.财务两道拦, 天数: { 到期: await 天(到期提前天数键, 7), 验收: await 天(催验收天数键, 15) }, 识别开: 发票识别开着() } };
 }
 
 export default async function SettingsBody() {
@@ -323,12 +336,31 @@ export default async function SettingsBody() {
   // 列表默认显示列（1214A）：设置缓存里读，不另查库；只在要出组织架构那一栏时读
   const 列表默认列 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读列表默认列配置() : {};
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
+  // 财务板块开着：三份名单的卡（T-1056，替掉「可标已开票」）
+  const 财务指定人 = org && 开关 && 字段权限 && 改权限 && !只个人 && 财务板块开着() ? await (async () => {
+    const 名单 = await 读指定人原文();
+    const 在单 = new Set(Object.values(名单).flat());
+    const 停用 = users.filter((u) => !u.active && 在单.has(u.id)).map((u) => ({ id: u.id, name: u.name }));
+    // 账号已经删掉的编号不下发（不然下拉里显示成一串编号）
+    const 认得 = (id: string) => org.成员.has(id) || 停用.some((u) => u.id === id);
+    const 可进 = [...org.成员.keys()].filter((id) => !只看的人(org, id) && !是教练({ id }, org));
+    const 财务候选 = 可进.filter((id) => 财务的(org, id) || 开票列表财务.has(id));
+    return {
+      名单: { 财务: 名单.财务.filter(认得), 生产: 名单.生产.filter(认得), 发运: 名单.发运.filter(认得) },
+      停用,
+      财务候选,
+      可进,
+      财务缺角色: [...new Set([...财务候选, ...名单.财务])].filter((id) => org.成员.has(id) && 没设业务角色(org, id)),
+      岗位账号: [...new Set([...可进, ...在单])].filter((id) => org.成员.has(id) && 没设业务角色(org, id)),
+      能改: 是系统管理员(me, org) && !只看的人(org, me.id),
+    };
+  })() : undefined;
   const 费用设置值 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读费用设置() : undefined;
   const { 起: 免打扰起, 止: 免打扰止 } = 规整免打扰(await getSetting<unknown>(免打扰key));
   const 免打扰时段 = { 起: 免打扰起, 止: 免打扰止 };
   const 每月豁免次数 = 认豁免次数(org && !只个人 ? await getSetting<unknown>(豁免次数key) : undefined);
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
-    ? (() => {
+    ? await (async () => {
         // 同名的带邮箱：组织架构每人一行、上级下拉都靠这个分清两个王芳
         const 名 = 同名带邮箱(users.filter((u) => org.成员.has(u.id)));
         return {
@@ -368,6 +400,7 @@ export default async function SettingsBody() {
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
           接收日历授权未含: 粘贴现?.接收日历授权未含 ?? false,
           自动分配授权未含: 粘贴现?.自动分配授权未含 ?? false,
+          ...(功能开关 ? await 设置页财务板块() : {}),
           授权未含们: 粘贴现?.授权未含们,
           历史起算: 历史起算 ?? undefined,
           统计起算,
@@ -383,6 +416,7 @@ export default async function SettingsBody() {
           回收站副手: [...(org.回收站副手 ?? [])],
           无主线索复核人: org.无主线索复核人 ?? null,
           // 名单原文（含已停用的）：停用的人照留一项、标「已停用，请去掉」，不显示成编号、也不被保存悄悄剔掉
+          财务指定人,
           可标已开票: 开票原文,
           可标已开票停用: users.filter((u) => !u.active && 开票原文.includes(u.id)).map((u) => ({ id: u.id, name: u.name })),
           // 下拉只列系统管理员和财务（职位或部门）的人（E-373 ②，同服务端 设可标已开票）
@@ -458,7 +492,7 @@ export default async function SettingsBody() {
       接收档={接收档}
       不渲染项={不渲染项}
       财务提成比例={财务提成比例}
-      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 能配每人提成比例: !!项目设置.提成比例 && 能配每人提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
+      项目设置={项目设置 && { ...项目设置, ...(财务板块开着() && { 财务板块开: true }), 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 能配每人提成比例: !!项目设置.提成比例 && 能配每人提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       企业选项块={企业选项块}
       财务管理开={结算开着()}
       组织架构={组织架构}

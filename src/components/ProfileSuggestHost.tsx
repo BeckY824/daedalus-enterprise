@@ -30,7 +30,7 @@ function 记关掉(审计号: string) {
  */
 const 项目页 = (路径: string | null, 查询项目: string | null): string | null => {
   const m = /^\/projects\/([^/?#]+)/.exec(路径 ?? "");
-  if (m) return ["new", "attach", "handover"].includes(m[1]) ? null : decodeURIComponent(m[1]);
+  if (m) return ["new", "attach", "handover", "pre-shipped"].includes(m[1]) ? null : decodeURIComponent(m[1]);
   return /^\/customers\/[^/?#]+\/?$/.test(路径 ?? "") && 查询项目 ? 查询项目 : null;
 };
 

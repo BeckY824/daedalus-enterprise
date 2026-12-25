@@ -7,8 +7,9 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 公海别线的, 公海操作限线 } from "./pool-line-guard";
-import { 客户属线条件, 客户说不清线, 项目属线条件, 项目说不清线 } from "./line-viewer";
+import { 客户属线条件, 客户别线条件, 客户说不清线, 项目属线条件, 项目说不清线 } from "./line-viewer";
 import { 权限组织 } from "./org";
+import { 公海按线开关key } from "./pool-by-line-switch";
 import { 在公海的客户们 } from "./phone-mask";
 import type { 谁 } from "./permissions";
 import { 分段查 } from "../sql-chunk";
@@ -19,26 +20,35 @@ import { 看全部, 组员的客户 } from "../team-scope";
 export const 别线内容不显示 = "别业务线的公海客户，内容不显示";
 
 /** @param 公海内 候选里已知在公海的 id（给了就不再查一遍是否在公海） */
-export async function 别线公海客户们(me: 谁, 候选ids: readonly string[], 公海内?: ReadonlySet<string>): Promise<Set<string>> {
+export async function 别线公海客户们(me: 谁, 候选ids: readonly string[], 公海内?: ReadonlySet<string>, db: 库 = prisma): Promise<Set<string>> {
   const 出 = new Set<string>();
   const 候选 = [...new Set(候选ids)];
-  if (!候选.length || !(await 公海按线开着())) return 出;
+  if (!候选.length || !(await 开着于(db))) return 出;
   const 池 = 公海内 ? 候选.filter((id) => 公海内.has(id)) : [...(await 在公海的客户们(候选))];
   if (!池.length) return 出;
-  const 别 = (await 公海别线的(prisma, me, await 权限组织(), { 客户: 池 })).客户.map((c) => c.id);
+  const 别 = (await 公海别线的(db, me, await 组织于(db), { 客户: 池 })).客户.map((c) => c.id);
   if (!别.length) return 出;
   const 照显 = new Set(
-    (await 看全部(() => 分段查(别, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, OR: [{ salesOwnerId: me.id }, 组员的客户(me.id)] }, select: { id: true } })))).map((c) => c.id),
+    (await 看全部(() => 分段查(别, (段) => db.customer.findMany({ where: { id: { in: 段 }, OR: [{ salesOwnerId: me.id }, 组员的客户(me.id)] }, select: { id: true } })))).map((c) => c.id),
   );
   for (const id of 别) if (!照显.has(id)) 出.add(id);
   return 出;
 }
 
 /** 只有用户 id 的入口（AI 工具）：读一下角色再判 */
-export async function 别线公海只给名(userId: string, 候选ids: readonly string[]): Promise<Set<string>> {
-  if (!候选ids.length || !(await 公海按线开着())) return new Set();
-  const me = (await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } })) ?? { id: userId };
-  return 别线公海客户们(me, 候选ids);
+export async function 别线公海只给名(userId: string, 候选ids: readonly string[], db: 库 = prisma): Promise<Set<string>> {
+  if (!候选ids.length || !(await 开着于(db))) return new Set();
+  const me = (await db.user.findUnique({ where: { id: userId }, select: { id: true, role: true } })) ?? { id: userId };
+  // db 是事务时，候选都是调用方查出来在公海的，不再用外面的连接查一遍
+  return 别线公海客户们(me, 候选ids, db === prisma ? undefined : new Set(候选ids), db);
+}
+
+type 库 = Prisma.TransactionClient | typeof prisma;
+/** 事务里（db 是 tx）开关、组织都用 tx 读：事务占着连接时另开一句会卡到超时 */
+export const 组织于 = async (db: 库) => 权限组织(db === prisma ? undefined : db);
+async function 开着于(db: 库): Promise<boolean> {
+  if (db === prisma) return 公海按线开着();
+  return (await db.setting.findUnique({ where: { key: 公海按线开关key }, select: { value: true } }))?.value === "true";
 }
 
 /** 单个客户：别线公海（详情页只读、取数出口一律不给内容）。判定同上，详情页、沟通 / 历史 / 附件 / 简报取数共用 */
@@ -53,21 +63,42 @@ export async function 别线公海只读(me: 谁, customerId: string): Promise<b
  * 开关关着、不限线的人（系统管理员、没设业务线）回 null = 不加条件。
  */
 export async function 非别线公海客户条件(me: 谁 | string): Promise<Prisma.CustomerWhereInput | null> {
+  const x = await 限哪条线(me);
+  if (!x) return null;
+  return {
+    OR: [
+      { pool: { is: null } },
+      客户属线条件(x.线, x.外贸们) as Prisma.CustomerWhereInput,
+      客户说不清线 as Prisma.CustomerWhereInput,
+      { salesOwnerId: x.人.id },
+      组员的客户(x.人.id) as Prisma.CustomerWhereInput,
+    ],
+  };
+}
+
+/** 上面那一份的另一半：别线公海客户（公海里每位客户两份里恰好中一份）。null = 不分线 */
+export async function 别线公海客户条件(me: 谁 | string): Promise<Prisma.CustomerWhereInput | null> {
+  const x = await 限哪条线(me);
+  if (!x) return null;
+  return {
+    AND: [
+      { pool: { isNot: null } },
+      客户别线条件(x.线, x.外贸们) as Prisma.CustomerWhereInput,
+      { salesOwnerId: { not: x.人.id } },
+      { NOT: 组员的客户(x.人.id) as Prisma.CustomerWhereInput },
+    ],
+  };
+}
+
+/** 开关开着、这个人限在某条线时的人和线；否则 null */
+async function 限哪条线(me: 谁 | string) {
   if (!(await 公海按线开着())) return null;
   const 人 = typeof me === "string" ? ((await prisma.user.findUnique({ where: { id: me }, select: { id: true, role: true } })) ?? { id: me }) : me;
   const org = await 权限组织();
   const 线 = 公海操作限线(人, org);
   if (!线 || !org) return null;
   const 外贸们 = [...org.成员].filter(([, m]) => m.line === "外贸").map(([id]) => id);
-  return {
-    OR: [
-      { pool: { is: null } },
-      客户属线条件(线, 外贸们) as Prisma.CustomerWhereInput,
-      客户说不清线 as Prisma.CustomerWhereInput,
-      { salesOwnerId: 人.id },
-      组员的客户(人.id) as Prisma.CustomerWhereInput,
-    ],
-  };
+  return { 人, 线, 外贸们 };
 }
 
 /**
@@ -140,4 +171,10 @@ export async function 非别线项目沟通条件(me: 谁): Promise<Prisma.Follo
 export async function 非别线事项条件(me: 谁 | string): Promise<{ OR: [{ ownerId: string }, { customer: { is: Prisma.CustomerWhereInput } }] } | null> {
   const 非别 = await 非别线公海客户条件(me);
   return 非别 ? { OR: [{ ownerId: typeof me === "string" ? me : me.id }, { customer: { is: 非别 } }] } : null;
+}
+
+/** 「看全部」的看板范围：别线公海项目的卡点不带出（只给项目名，T-1153），本人建的、本人认领的照给（同沟通、待办）；开关关着、不限线的人 = {} */
+export async function 全部看板范围(userId: string): Promise<Prisma.EntBlockerWhereInput> {
+  const 别 = await 非别线项目条件(userId);
+  return 别 ? { OR: [{ creatorId: userId }, { claims: { some: { userId } } }, { project: { is: 别 } }] } : {};
 }

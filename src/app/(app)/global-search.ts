@@ -1,5 +1,6 @@
 "use server";
 
+import { 按线找客户, 别线保底 } from "@/lib/enterprise/pool-line-search";
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -102,24 +103,39 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   const 项目条件 = await Promise.all(词们.map((w) => 项目关键词条件(w)));
   const 联系人条件 = await Promise.all(词们.map(async (w) => ({ OR: [{ name: { contains: w } }, ...(await 联系人号码微信条件(w, !藏号))] })));
 
-  const [客户们, 联系人们] = await Promise.all([
-    prisma.customer.findMany({
-      where: 客户条件,
-      orderBy: [{ lastFollowAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-      take: 每组上限 + 1,
-      // 企业版客户没有电话（E-260）：附注不带号，号码按联系人那一组搜、那一组带
-      select: { ...显名列, school: true },
-    }),
-    prisma.contact.findMany({
-      where: { AND: 联系人条件 },
-      orderBy: [{ isPrimary: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
-      take: 每组上限 + 1,
-      select: { id: true, name: true, position: true, phone: true, customerId: true, customer: { select: 显名列 } },
-    }),
+  // 开关「公海按业务线」开着：别线公海客户只认名字 / 简称 / 编号 / 号码整号，排在后面按名字排（T-1153）
+  const 线 = await 按线找客户(me, 词, me.id, { 联系人名: true });
+  // 企业版客户没有电话（E-260）：附注不带号，号码按联系人那一组搜、那一组带
+  const 取客户 = (where: Prisma.CustomerWhereInput, 按名字 = false) => prisma.customer.findMany({
+    where,
+    orderBy: 按名字 ? [{ name: "asc" }, { id: "asc" }] : [{ lastFollowAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+    take: 每组上限 + 1,
+    select: { ...显名列, school: true },
+  });
+  const 取联系人 = (where: Prisma.ContactWhereInput) => prisma.contact.findMany({
+    where,
+    orderBy: [{ isPrimary: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
+    take: 每组上限 + 1,
+    select: { id: true, name: true, position: true, phone: true, customerId: true, customer: { select: 显名列 } },
+  });
+  // 限线的人：别线公海客户的联系人不搜（只输联系人姓名当没搜到；整号、整串微信邮箱由客户组那边认，T-1153）
+  const 找联系人们 = () => 取联系人(线 ? { AND: [{ AND: 联系人条件 }, { customer: { is: 线.非别 } }] } : { AND: 联系人条件 });
+  const 找客户们 = async () => {
+    if (!线) { const rows = await 取客户(客户条件); return { 客户们: rows, 上限: 每组上限, 本数: rows.length }; }
+    // 同选客户弹窗：本线先取满，按名字认出的别线另加在后面（本线占满时也留 别线保底 个），不占本线的位置
+    const 本 = await 取客户({ AND: [客户条件, 线.非别] });
+    const 别 = await 分段查(await 线.别线({}, Math.max(每组上限 - 本.length, 别线保底)), (段) => 取客户({ id: { in: 段 } }, true));
+    const 出 = [...本.slice(0, 每组上限), ...别];
+    return { 客户们: 出, 上限: Math.max(每组上限, 出.length), 本数: 本.length };
+  };
+
+  const [{ 客户们, 上限: 客户上限, 本数 }, 联系人们] = await Promise.all([
+    找客户们(),
+    找联系人们(),
   ]);
 
   // 合并客户（E-277）：搜中已并入别家的 B（名字、编号），给留下的 A，附注写「已并入」；A 本来就在结果里的不重复
-  const 并入的 = 客户们.length < 每组上限 && Object.keys(客户条件).length ? await 搜到并入的(客户条件, new Set(客户们.map((c) => c.id))) : [];
+  const 并入的 = 客户们.length < 每组上限 && Object.keys(客户条件).length ? await 搜到并入的(客户条件, new Set(客户们.map((c) => c.id)), 线) : [];
 
   const org = await 权限组织();
   const { 展示: 能开项目, 落地数: 落地项目数 } = await 取能开项目(me, 项目条件, await 项目页关键词落地条件(me, 词), 市场, org);
@@ -145,16 +161,12 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   const 客户全 = [
     ...客户们.map((c) => ({ id: c.id, name: 客名(c, c.id), 附注: 别线客户.has(c.id) ? null : 拼(c.school), 去: `/customers/${c.id}` })),
     ...并入的,
-    // 联系人命中的别线客户：联系人不出，只把客户名放进客户那一组（去详情页按现有规则只读）
-    ...[...new Map(联系人们.filter((c) => 别线客户.has(c.customerId) && c.customer).map((c) => [c.customerId, c.customer!])).entries()]
-      .filter(([id]) => !客户们.some((x) => x.id === id))
-      .map(([id, c]) => ({ id, name: 客名(c, id), 附注: null, 去: `/customers/${id}` })),
   ];
   // 客户组「看全部」落地的客户页：不含公海客户，且按客户页给这个人的默认范围收窄（销售默认「我负责的」，不含组员客户、创建人只读客户；名下 0 位的默认「我参与的」，有「我可见的」的默认它、不收窄，customers/page.tsx）；
   // 计数照这个口径，不然销售的「超」比落地列表多。主命中不足 每组上限 + 1 条时落地更不会超，不多查
   const 身份 = org ? await 范围身份(me, org) : null;
   const 客户范围 = 身份 ? await 客户范围条件(默认客户范围(身份.有可见项, 身份.名下空), me.id) : null;
-  const 客户非公海超 = 客户们.length > 每组上限 && (await prisma.customer.findMany({ where: { AND: [客户条件, { pool: { is: null } }, ...(客户范围 ? [客户范围] : [])] }, take: 每组上限 + 1, select: { id: true } })).length > 每组上限;
+  const 客户非公海超 = 本数 > 每组上限 && (await prisma.customer.findMany({ where: { AND: [客户条件, { pool: { is: null } }, ...(客户范围 ? [客户范围] : [])] }, take: 每组上限 + 1, select: { id: true } })).length > 每组上限;
   // 别线按项目判（T-0759）：自己在别线公海的只给客户名；客户在别线公海、项目不在公海的照给阶段
   const 只名项目 = await 别线公海项目只给名(me.id, 能开项目.map((p) => p.id));
   const 项目全 = 能开项目.map((p) => ({
@@ -167,7 +179,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   const 联系人全 = 联系人们.filter((c) => !别线客户.has(c.customerId)).map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号(c.customerId), 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` }));
   return {
     // 全称选填（11-19）：名字空着的客户给显名（简称 → 全称 → 客户编号），结果里不出空白行
-    客户: 客户全.slice(0, 每组上限),
+    客户: 客户全.slice(0, 客户上限),
     项目: 项目全.slice(0, 每组上限),
     联系人: 联系人全.slice(0, 每组上限),
     超: { 客户: 客户非公海超, 项目: 落地项目数 > 每组上限, 联系人: 联系人全.length > 每组上限 },
@@ -176,18 +188,25 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
 }
 
 /** 回收站里、已并入别家（合并单没撤回）的客户命中了关键词：换成留下那家（看得到的才给） */
-async function 搜到并入的(客户条件: Prisma.CustomerWhereInput, 已有: Set<string>): Promise<搜到的一条[]> {
+async function 搜到并入的(客户条件: Prisma.CustomerWhereInput, 已有: Set<string>, 线: Awaited<ReturnType<typeof 按线找客户>>): Promise<搜到的一条[]> {
   const 删了的 = await 看已删(() => prisma.customer.findMany({ where: { AND: [客户条件, { deletedAt: { not: null } }] }, take: 每组上限, select: 显名列 }));
   if (!删了的.length) return [];
   const 去向 = await 并入去向们(prisma, 删了的.map((c) => c.id));
   if (!去向.size) return [];
   const 留下 = new Map((await prisma.customer.findMany({ where: { id: { in: [...new Set([...去向.values()].map((x) => x.intoId))] } }, select: 显名列 })).map((c) => [c.id, c]));
   const 公海 = await 在公海的客户们([...删了的.map((c) => c.id), ...留下.keys()]);
+  // 留下那家是别线公海客户：旧名或现名按名字对上才给（T-1153）
+  const 别线的 = 线 ? await 别线公海客户们(await requireUser(), [...留下.keys()], 公海) : new Set<string>();
+  const 认 = 线 && 别线的.size ? await 线.认() : null;
+  const 名中 = new Set(认 ? [
+    ...(await 看已删(() => 分段查(删了的.map((c) => c.id), (段) => prisma.customer.findMany({ where: { AND: [{ id: { in: 段 } }, { deletedAt: { not: null } }, 认] }, select: { id: true } })))),
+    ...(await 分段查([...别线的], (段) => prisma.customer.findMany({ where: { AND: [{ id: { in: 段 } }, 认] }, select: { id: true } }))),
+  ].map((c) => c.id) : []);
   const out: 搜到的一条[] = [];
   for (const b of 删了的) {
     const 去 = 去向.get(b.id);
     const a = 去 && 留下.get(去.intoId);
-    if (!去 || !a || 已有.has(a.id)) continue;
+    if (!去 || !a || 已有.has(a.id) || (别线的.has(a.id) && !名中.has(a.id) && !名中.has(b.id))) continue;
     已有.add(a.id);
     out.push({ id: a.id, name: 公海名打码(客户显名(a), 公海.has(a.id)), 附注: `「${公海名打码(客户显名(b), 公海.has(b.id))}」已并入这位客户`, 去: 并入后去处(a.id, b.id) });
   }

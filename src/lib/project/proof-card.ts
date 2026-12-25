@@ -38,7 +38,11 @@ export const 按扩展认 = (名: string): string => {
 /** 最近一次改金额：谁、从多少改到多少、原因（读操作记录，见 invoice-change.ts）；整张 = 那次也改了整张票金额，只给能写发票的人 */
 export type 改金额记 = { 人: string; 原因: string; 前: { amount: number | null; currency: string }; 后: { amount: number | null; currency: string }; 整张?: { 前: number | null; 后: number | null } };
 export type 发票卡条 = {
+  /** 以下四样只在财务板块开着时带：票种、税点；能写的人另带分给几单、还差多少没分 */
+  票种?: string; 税点?: number; 整张单数?: number; 还差?: number;
   id: string; amount: number | null; currency: string; invoiceDate: string | null; 登记人: string | null; 附件数: number;
+  /** 有原件但这个人拿不到（一票涉及几个负责人）：卡上写一句找财务 */
+  原件找财务?: true;
   已作废: boolean; 作废人: string | null; 作废原因: string | null; 作废时刻: string | null;
   发票号码: string | null; 含订单数: number | null; 整张票金额: number | null;
   /** 没改过金额 = 没有 */
@@ -55,6 +59,8 @@ export type 发票卡数据 = {
   核对话: string | null;
   /** 口径 ①：发票录不录金额（false = 只传图，已开票金额仍手填） */
   录金额: boolean;
+  /** 财务板块开着（T-1056）：表单摆「红字发票」勾选；关着不带这一项 */
+  红字?: boolean;
   /** 能不能新增 / 改 / 作废 / 传附件：权限 + 口径 ③ 已合并，界面只认这一个旗 */
   能写: boolean;
   /** 能写 = false 是因为「结算已确认、口径 ③ 不放财务」时的说明；其余原因 = null（不摆按钮、不多说） */
@@ -77,8 +83,10 @@ export type 回款凭证项 = {
   没凭证?: string | null;
   /** 已确认、选了凭证后补、还一个有效凭证都没有：列表上标「欠凭证」 */
   欠凭证?: boolean;
+  /** 财务板块开着：回单流水号在别处用过 */
+  重号话?: string;
 };
-export type 回款凭证数据 = { /** 原因填写开着（T-1041）：撤销原因改手填 */ 原因门槛?: 原因门槛; 各笔: Record<string, 回款凭证项>; 能确认: boolean; 能撤销: boolean; 能传: boolean; /** 能记回款、删未确认回款：能改项目的人，或凭证开着时的财务名单（服务端算好；只回款卡的「删除」「记一笔」认它，不放宽页面的 可改） */ 能管回款: boolean; 我: { id: string; 系统管理员: boolean } };
+export type 回款凭证数据 = { /** 原因填写开着（T-1041）：撤销原因改手填 */ 原因门槛?: 原因门槛; 各笔: Record<string, 回款凭证项>; 能确认: boolean; 能撤销: boolean; 能传: boolean; /** 能记回款、删未确认回款：能改项目的人，或凭证开着时的财务名单（服务端算好；只回款卡的「删除」「记一笔」认它，不放宽页面的 可改） */ 能管回款: boolean; 我: { id: string; 系统管理员: boolean }; /** 财务板块开着且这一单是平台单：没凭证时多一项「平台结算，已查账」 */ 平台单?: true; /** 财务板块开着：回款框多「回单流水号」「付款方」 */ 板块?: true };
 export type 凭证卡数据 = { 发票卡: 发票卡数据; 回款: 回款凭证数据 };
 
 /** 发票排序：有效的按开票日（空的最后）、建的先后在前，作废的灰显排最后（作废时刻早的在前） */
@@ -132,5 +140,5 @@ export function 回款凭证按钮(项: 回款凭证项 | undefined, 权: Pick<�
   };
 }
 /** 回款行上「还欠凭证」「现金」的小标签（没有就 null） */
-export const 没凭证字 = (项: 回款凭证项 | undefined): string | null => (!项?.已确认 ? null : 项.欠凭证 ? "凭证后补 · 还欠凭证" : 项.没凭证 === "cash" ? "现金，没有凭证" : 项.没凭证 === "later" ? "凭证后补" : null);
+export const 没凭证字 = (项: 回款凭证项 | undefined): string | null => (!项?.已确认 ? null : 项.欠凭证 ? "凭证后补 · 还欠凭证" : 项.没凭证 === "cash" ? "现金，没有凭证" : 项.没凭证 === "later" ? "凭证后补" : 项.没凭证 === "platform" ? "平台结算，已查账" : null);
 export const 确认字 = (项: 回款凭证项, 时刻字: (iso: string) => string): string => `财务已确认 · ${项.确认人 ?? "—"} · ${项.确认时刻 ? 时刻字(项.确认时刻) : "—"}`;

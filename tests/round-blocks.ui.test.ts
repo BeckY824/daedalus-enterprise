@@ -131,7 +131,7 @@ const 量 = (page: Page, 电脑: boolean) => page.evaluate((电脑) => {
   const 白 = (() => { const d = document.createElement("i"); d.style.background = "var(--shell-card-bg)"; 主.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })();
   const 块们 = 全.filter((e) => e.matches(".wmod, .btodo-list, .rbk-card, .rb-mod-card, .chan-dash-cell, .chan-dash-k, .btodo-card, .rkpi-i, .btodo-wrap > .btodo-notice"));
   const 控件 = "input, textarea, button, .ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-tag, .chan-dash-q, .ant-pagination *, .ant-checkbox *, .ant-input-number";
-  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== (e.matches(".btodo-card, .btodo-list, .btodo-notice") ? getComputedStyle(document.documentElement).getPropertyValue("--r-card").trim() : "14px") || (c.boxShadow !== "none" && !e.matches(".btodo-card.is-on")) || (c.backgroundColor !== 白 && !e.matches(".is-on")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
+  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== getComputedStyle(document.documentElement).getPropertyValue("--r-card").trim() || (c.boxShadow !== "none" && !e.matches(".btodo-card.is-on")) || (c.backgroundColor !== 白 && !e.matches(".is-on")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
   const 带框 = 全.filter((e) => { if (e.matches(控件) || e.closest(".ant-select, .ant-btn, .ant-segmented")) return false; const c = getComputedStyle(e), r = e.getBoundingClientRect(); return ["Top", "Right", "Bottom", "Left"].every((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`)) >= 1 && !/rgba\(.*, 0\)|transparent/.test(c.getPropertyValue(`border-${s.toLowerCase()}-color`))) && r.width > 100 && r.height > 30; }).map(名);
   const 蓝 = ["--brand-line", "--brand"].map((v) => { const d = document.createElement("i"); d.style.color = `var(${v})`; 主.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
   const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".btodo-card.is-on, .ant-btn-primary, .cp-btn.primary, .ant-checkbox-inner, .ant-checkbox, .cp-btn.on, .cp-chip.btn.on, .pfun-bar, .ant-pagination-item-active") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
@@ -154,7 +154,7 @@ async function 查一屏(page: Page, w: number, 名: string) {
   expect.soft(r, 名).toMatchObject({ 坏块: [], 带框: [], 蓝框: [], 间距: [], 高: [], 主底: "rgba(0, 0, 0, 0)" });
   expect.soft(r.横滚, `${名} 页面不横滚`).toBeLessThanOrEqual(0);
   expect.soft(r.底, `${名} 灰底`).not.toBe(r.白);
-  expect.soft(r.块数, `${名} 有白块`).toBeGreaterThan(0);
+  if (!名.startsWith("骨架")) expect.soft(r.块数, `${名} 有白块`).toBeGreaterThan(0); // 整页占位是三条细线，本来就没有白块
 }
 
 const 屏们 = ["任务看板", "任务列表", "任务空", "卡点看板", "卡点列表", "卡点空", "沟通", "主题", "有效沟通", "数据现在", "数据本月", "渠道", "渠道空", "教练台", "教练台空", "教练预览", "能力矩阵", "能力矩阵空", "话术库", "话术库空", "待确认", "没权限", "骨架"];

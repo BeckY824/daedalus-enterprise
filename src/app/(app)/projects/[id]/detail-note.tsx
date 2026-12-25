@@ -6,6 +6,8 @@
  * 同设置页的 useSettingsNote（settings/InlineNote.tsx），样式类名换成 pd-note（settings.css 只在设置页加载）
  */
 import 失效复制钮 from "@/components/LoginExpiredCopy";
+import { 去价卡 } from "./finance/PriceJump";
+import { 读缺汇率话 } from "@/lib/project/finance-board/price-words";
 export { 登录失效话 } from "@/lib/login-expired";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -18,7 +20,7 @@ const 停 = { 成: 2400, 错: 6000, 提醒: 6000 } as const;
 
 export type 就地回执 = { success: (话: ReactNode) => void; error: (话: ReactNode, 留着?: boolean) => void; warning: (话: ReactNode) => void; info: (话: ReactNode) => void };
 
-export function useDetailNote(): [就地回执, ReactNode] {
+export function useDetailNote(projectId?: string): [就地回执, ReactNode] {
   const [条, set条] = useState<一条 | null>(null);
   const 计时 = useRef<ReturnType<typeof setTimeout> | null>(null);
   const 序 = useRef(0);
@@ -27,7 +29,8 @@ export function useDetailNote(): [就地回执, ReactNode] {
     if (计时.current) clearTimeout(计时.current);
     序.current += 1;
     set条({ 话, 调, 序: 序.current });
-    计时.current = 留着 ? null : setTimeout(() => set条(null), 停[调]);
+    // 缺汇率的话下面挂着钮，不自己收
+    计时.current = 留着 || (typeof 话 === "string" && 读缺汇率话(话)) ? null : setTimeout(() => set条(null), 停[调]);
   }, []);
   const api = useMemo(() => ({
     success: (话: ReactNode) => 说(话, "成"),
@@ -38,7 +41,7 @@ export function useDetailNote(): [就地回执, ReactNode] {
   const 节点 = 条 ? (
     <div key={条.序} className="pd-note" data-tone={条.调} role={条.调 === "错" ? "alert" : "status"}>
       <span className="pd-note-i" aria-hidden>{条.调 === "成" ? "✓" : "!"}</span>
-      <span className="pd-note-t">{条.话}</span>
+      <span className="pd-note-t">{条.话}{typeof 条.话 === "string" && <去价卡 话={条.话} projectId={projectId} />}</span>
       <button type="button" className="pd-note-x" aria-label="收起" onClick={() => set条(null)}>×</button>
     </div>
   ) : null;

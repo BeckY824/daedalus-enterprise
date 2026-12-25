@@ -65,7 +65,7 @@ export function 预计成交行({ p, 资料行, 键, 字段能改, 存钱格, �
     <div {...资料行()}>
       {/* 「财务管理」开着：全站这一格叫「预计成交金额」；订单阶段置灰（以结算金额为准，服务端 改项目 也拦）。关着一个字不动 */}
       <span {...键} data-tip={p.结算 ? 预计金额名(true) : undefined}>{预计金额名(!!p.结算)}</span>
-      <ProjectInlineField<钱格值>
+      <ProjectInlineField<钱格值> 项目号={p.id}
         名="金额"
         值={{ 数: p.amount || null, 币: p.currency }}
         能改={字段能改("商机金额") && !p.结算?.订单}
@@ -96,7 +96,7 @@ export function 钱组行(c: 金额格上下文) {
       {(!折钱 || 钱展开) && (<>
         <div {...资料行()}>
           <span {...键}>定金金额</span>
-          <ProjectInlineField<钱格值>
+          <ProjectInlineField<钱格值> 项目号={p.id}
             名="定金金额"
             值={{ 数: 钱.depositAmount, 币: 钱.depositCurrency ?? 默认币种 }}
             能改={字段能改("商机金额")}
@@ -108,7 +108,7 @@ export function 钱组行(c: 金额格上下文) {
         </div>
         <div {...资料行()}>
           <span {...键}>合同金额</span>
-          <ProjectInlineField<钱格值>
+          <ProjectInlineField<钱格值> 项目号={p.id}
             名="合同金额"
             值={{ 数: 钱.contractAmount, 币: 钱.contractCurrency ?? 默认币种 }}
             能改={字段能改("商机金额") && !p.合同卡?.合同们.length}
@@ -123,7 +123,7 @@ export function 钱组行(c: 金额格上下文) {
         {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).filter(([名]) => (名 === "居间费" ? p.费用显?.居间费 : p.费用显?.其他费用) ?? true).map(([名, 列]) => (
           <div key={列} {...资料行()}>
             <span {...键}>{名}</span>
-            <ProjectInlineField<钱格值>
+            <ProjectInlineField<钱格值> 项目号={p.id}
               名={名}
               值={{ 数: 钱[列] ?? null, 币: 钱.contractCurrency ?? 默认币种 }}
               能改={字段能改("商机金额")}

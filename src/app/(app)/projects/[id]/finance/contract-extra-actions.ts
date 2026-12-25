@@ -1,0 +1,31 @@
+"use server";
+
+/** 合同补充卡的动作（T-1056）。权限和核对都在 lib/project/finance-board/contract-extra-db.ts */
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/auth";
+import { 不在了 } from "@/lib/not-there";
+import { 设无定金, 确认订单, 退回订单确认, 请重传合同 } from "@/lib/project/finance-board/contract-extra-db";
+
+async function 办<T extends { ok: boolean }>(projectId: string, fn: (me: Awaited<ReturnType<typeof requireUser>>) => Promise<T>) {
+  try {
+    const r = await fn(await requireUser());
+    if (r.ok) {
+      revalidatePath("/projects");
+      revalidatePath(`/projects/${projectId}`);
+    }
+    return r;
+  } catch (e) { return 不在了(e); }
+}
+
+export async function 设无定金Action(projectId: string, 是: boolean) {
+  return 办(projectId, (me) => 设无定金(me, projectId, 是));
+}
+export async function 确认订单Action(projectId: string, x: { amount: number | null; currency: string; 看到的: string }) {
+  return 办(projectId, (me) => 确认订单(me, projectId, x));
+}
+export async function 退回订单确认Action(projectId: string, 原因: string, 看到的: string) {
+  return 办(projectId, (me) => 退回订单确认(me, projectId, 原因, 看到的));
+}
+export async function 请重传合同Action(projectId: string, 原因: string, 看到的: string) {
+  return 办(projectId, (me) => 请重传合同(me, projectId, 原因, 看到的));
+}

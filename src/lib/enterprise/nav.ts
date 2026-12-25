@@ -16,10 +16,12 @@
 /** P7 统一公海（10-29）；之前指客户页的公海页签 /customers?pool=1 */
 export const 公海入口 = "/pool";
 
-export type 根目录图 = "首页" | "复盘" | "渠道" | "公海" | "客户" | "项目" | "开票" | "教练台" | "能力矩阵" | "话术";
+export type 根目录图 = "首页" | "复盘" | "渠道" | "公海" | "客户" | "项目" | "开票" | "教练台" | "能力矩阵" | "话术" | "发货";
 
 /** 财务开票列表（E-593 一）：只给财务和系统管理员（lib/project/invoice-list.ts 能用开票列表），左栏最后一项 */
 export const 开票入口 = "/invoicing";
+/** 发货待办（T-1056）：生产、发运名单里的人和系统管理员；没有业务角色的岗位账号登录只有这一页 */
+export const 发货待办入口 = "/shipping";
 /** 销售管理工作台（二阶段 6.3）：功能开关开着、且是销售管理 / 总管理 / 系统管理员 / 销售教练 / 管理员才有这一项；开关关着没有入口，地址直开说「还没打开」 */
 export const 教练台入口 = "/coach-desk";
 /** 能力矩阵（二阶段 6.3 第四块）：能力打分开关开着、且有资格看（同销售管理工作台）才有这一项；开关关着没有入口，地址直开 404 */
@@ -36,14 +38,15 @@ export type 根目录 = {
 };
 
 /** 左栏五项（财务和系统管理员多一项「开票」）。客户叫法跟着业务配置（客户 / 学员…） */
-export function 企业版根目录(客户叫法: string, 有开票 = false, 有话术库 = false, 有教练台 = false, 有能力矩阵 = false): 根目录[] {
+export function 企业版根目录(客户叫法: string, 有开票: boolean | "财务" = false, 有话术库 = false, 有教练台 = false, 有能力矩阵 = false, 有发货待办 = false): 根目录[] {
   return [
     { key: "/dashboard", label: "首页", 图: "首页" },
     { key: "/overview", label: "复盘", 图: "复盘" },
     { key: "/channels", label: "渠道", 图: "渠道" },
     { key: 公海入口, label: "公海", 图: "公海" },
     { key: "/customers", label: 客户叫法, 图: "客户", 挂要跟: true },
-    ...(有开票 ? [{ key: 开票入口, label: "开票", 图: "开票" as const }] : []),
+    ...(有开票 ? [{ key: 开票入口, label: 有开票 === "财务" ? "财务" : "开票", 图: "开票" as const }] : []),
+    ...(有发货待办 ? [{ key: 发货待办入口, label: "发货待办", 图: "发货" as const }] : []),
     ...(有教练台 ? [{ key: 教练台入口, label: "教练台", 图: "教练台" as const }] : []),
     ...(有能力矩阵 ? [{ key: 能力矩阵入口, label: "能力矩阵", 图: "能力矩阵" as const }] : []),
     ...(有话术库 ? [{ key: 话术库入口, label: "话术库", 图: "话术" as const }] : []),
@@ -62,7 +65,7 @@ export function 企业版亮项(pathname: string, pool: string | null): string |
   if (pathname === "/customers" && pool === "1") return 公海入口;
   if (在(pathname, "/customers") || 在(pathname, "/contacts")) return "/customers";
   if (在(pathname, "/projects") || 在(pathname, "/leads") || 在(pathname, "/follow-ups/plans")) return "/customers";
-  for (const k of ["/dashboard", "/overview", "/channels", 公海入口, 开票入口, 教练台入口, 能力矩阵入口, 话术库入口]) if (在(pathname, k)) return k;
+  for (const k of ["/dashboard", "/overview", "/channels", 公海入口, 开票入口, 发货待办入口, 教练台入口, 能力矩阵入口, 话术库入口]) if (在(pathname, k)) return k;
   return null;
 }
 
@@ -70,7 +73,7 @@ export function 企业版亮项(pathname: string, pool: string | null): string |
  * 网页版标签页标题用的页名（「公海 · 产品名」）。不在左栏的几页也写上自己的名字，不跟着亮项叫「项目」。
  * 认不出的返回空串，不碰标题。
  */
-export function 企业版页名(pathname: string, pool: string | null, 客户叫法: string): string {
+export function 企业版页名(pathname: string, pool: string | null, 客户叫法: string, 开票叫财务 = false): string {
   if (pathname === "/customers" && pool === "1") return "公海";
   if (在(pathname, "/leads")) return "新线索";
   if (在(pathname, "/follow-ups/plans")) return "跟进";
@@ -84,5 +87,5 @@ export function 企业版页名(pathname: string, pool: string | null, 客户叫
   // 项目页亮「客户」（左栏没有「项目」了），标签页标题照旧叫「项目」
   if (在(pathname, "/projects")) return "项目";
   const k = 企业版亮项(pathname, pool);
-  return 企业版根目录(客户叫法, true, true, true, true).find((x) => x.key === k)?.label ?? "";
+  return 企业版根目录(客户叫法, 开票叫财务 ? "财务" : true, true, true, true, true).find((x) => x.key === k)?.label ?? "";
 }

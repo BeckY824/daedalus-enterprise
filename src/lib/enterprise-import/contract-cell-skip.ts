@@ -4,18 +4,36 @@
  */
 import { 多合同开着 } from "../project/contracts-switch";
 import { 合同格有合同话 } from "../project/contract-card";
+import { 财务板块开着 } from "../project/finance-board/switch";
+import { 项目钱要走改合同, 要走改合同话 } from "../project/finance-board/change-guard";
 
 export const 合同格键们 = ["contractAmount", "contractCurrency"] as const;
-type 库 = { entProjectContract: { count: (a: { where: { projectId: string; status?: string } }) => Promise<number> }; project: { findUnique: (a: { where: { id: string }; select: { id: true } }) => Promise<{ id: string } | null> } };
+type 项目行 = { phase: string; node: string; currency: string; contractAmount: number | null; contractCurrency: string | null };
+type 库 = { entProjectContract: { count: (a: { where: { projectId: string; status?: string } }) => Promise<number> }; project: { findUnique: (a: { where: { id: string }; select: Record<keyof 项目行, true> }) => Promise<项目行 | null> } };
+
+/** 财务板块开着、签订合同已完成、这次导入会改掉原来的合同金额或币种：导入不写，要走「发起变更」 */
+async function 要走变更(tx: unknown, id: string, 值: Record<string, unknown>): Promise<boolean> {
+  if (!财务板块开着()) return false;
+  const p = await (tx as 库).project.findUnique({ where: { id }, select: { phase: true, node: true, currency: true, contractAmount: true, contractCurrency: true } });
+  if (!p) return false;
+  const 后 = {
+    contractAmount: "contractAmount" in 值 ? (值.contractAmount == null || 值.contractAmount === "" ? null : Number(值.contractAmount)) : p.contractAmount,
+    contractCurrency: "contractCurrency" in 值 ? ((值.contractCurrency as string | null) || null) : p.contractCurrency,
+  };
+  return 项目钱要走改合同(p, 后, true) !== null;
+}
 
 export async function 合同格要跳过(tx: unknown, id: string, 改动: Record<string, unknown>, 冲: Record<string, unknown>): Promise<boolean> {
-  if (!多合同开着()) return false;
   if (!合同格键们.some((k) => k in 改动 || k in 冲)) return false;
-  return (await (tx as 库).entProjectContract.count({ where: { projectId: id } })) > 0;
+  if (多合同开着() && (await (tx as 库).entProjectContract.count({ where: { projectId: id } })) > 0) return true;
+  return 要走变更(tx, id, { ...冲, ...改动 });
 }
 
 export async function 合同格没写话(tx: unknown, id: string): Promise<string> {
-  return 合同格有合同话(await (tx as 库).entProjectContract.count({ where: { projectId: id, status: "生效" } }));
+  // 有过合同的只数生效的几份（T-1076，全作废另一句话）；一份都没有的是财务板块拦下的，说走「发起变更」
+  const 库里 = (tx as 库).entProjectContract;
+  if (多合同开着() && (await 库里.count({ where: { projectId: id } })) > 0) return 合同格有合同话(await 库里.count({ where: { projectId: id, status: "生效" } }));
+  return 要走改合同话;
 }
 
 type 格们 = Record<string, unknown>;

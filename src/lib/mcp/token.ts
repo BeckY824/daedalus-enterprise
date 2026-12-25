@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
+import { 是岗位账号 } from "@/lib/enterprise/finance-people";
 
 /**
  * MCP 接入令牌。
@@ -49,5 +50,6 @@ export async function 认令牌(给的: string | null | undefined): Promise<{ id
   const b = Buffer.from(存的.token);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   const u = await prisma.user.findFirst({ where: { id: 存的.userId, active: true }, select: { id: true, name: true } });
-  return u ?? null;
+  // 岗位账号（T-1056）名下的令牌不认
+  return u && !(await 是岗位账号(u.id)) ? u : null;
 }
