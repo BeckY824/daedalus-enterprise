@@ -31,18 +31,19 @@ export function 默认页签<T extends { id: string; result: string | null; pool
 /** 录音「整理好了」通知链接里的 crec=<录音编号>：项目页跳客户页时跟着带过去，沟通卡草稿条认出来直接打开确认框（别的参数照丢） */
 export const 录音确认参数 = "crec";
 const 录音编号样 = /^[A-Za-z0-9_-]{1,64}$/;
-export function 带录音确认参数(到: string, 号: string | null | undefined): string {
+export function 带录音确认参数(到: string, 号: string | null | undefined, 名: string = 录音确认参数): string {
   if (!号 || !录音编号样.test(号)) return 到;
   const i = 到.indexOf("#");
   const [主, 井] = i < 0 ? [到, ""] : [到.slice(0, i), 到.slice(i)];
-  if (主.split(/[?&]/).slice(1).some((x) => x.startsWith(`${录音确认参数}=`))) return 到;
-  return `${主}${主.includes("?") ? "&" : "?"}${录音确认参数}=${号}${井}`;
+  if (主.split(/[?&]/).slice(1).some((x) => x.startsWith(`${名}=`))) return 到;
+  return `${主}${主.includes("?") ? "&" : "?"}${名}=${号}${井}`;
 }
 
 /** 页面拿到的地址参数里，转页要跟着带的两样 */
-export type 通知参数 = { [k in typeof 放弃参数 | typeof 录音确认参数]?: string | string[] };
+export type 通知参数 = { [k in typeof 放弃参数 | typeof 录音确认参数 | "frec"]?: string | string[] };
 /** 项目页、客户页互相转的时候：只带 giveup=1、录音通知的 crec=<编号>，别的照丢（企业版才有这两种通知） */
 export function 带通知参数(到: string, 参: 通知参数): string {
-  const 号 = 参[录音确认参数];
-  return 带录音确认参数(参[放弃参数] === "1" ? 带放弃参数(到) : 到, typeof 号 === "string" ? 号 : null);
+  const 号 = 参[录音确认参数], 沟通号 = 参.frec; // frec = 沟通录音整理好了（T-0519）
+  const 出 = 带录音确认参数(参[放弃参数] === "1" ? 带放弃参数(到) : 到, typeof 号 === "string" ? 号 : null);
+  return 带录音确认参数(出, typeof 沟通号 === "string" ? 沟通号 : null, "frec");
 }

@@ -172,8 +172,10 @@ DatabaseSync.prototype.exec = function (s) {
     expect(值()).toEqual(写后);
     expect(查("SELECT DISTINCT updatedAt u FROM Project")).toEqual([{ u: 777 }]);
     expect(readdirSync(备份)).toHaveLength(1);
-    const 审 = 查("SELECT summary, detail FROM AuditLog");
+    const 审 = 查("SELECT userId, userName, summary, detail FROM AuditLog");
     expect(审).toHaveLength(1);
+    expect(审[0]).toMatchObject({ userId: "system", userName: "Becky（服务方）" });
+    expect(审[0].summary).toContain("执行：Becky（服务商）");
     expect(审[0].summary).toContain("依据 E-1303");
     expect(r.stdout + readFileSync(日志, "utf8") + JSON.stringify(审)).not.toMatch(/编造客户|编造备注/);
   });

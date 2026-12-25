@@ -52,6 +52,9 @@ async function 客户(ownerId: string, name = "测试客户") {
 async function 项目(ownerId: string, customerId: string, name = "一号项目") {
   return (await prisma.project.create({ data: { name, customerId, ownerId, creatorId: ownerId } })).id;
 }
+/** T-0889 几条用的注入时刻（任意一个过去的整天）：只换 Date，定时器照走；每条用例后还原 */
+const 定钟 = 20_000 * 86_400_000;
+const 拨钟 = () => { vi.useFakeTimers({ toFake: ["Date"], now: 定钟 }); return new Date(定钟); };
 const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; };
 const 列表 = (u: 人) => { 当(u); return 以谁的身份(u.id, async () => (await 读项目列表(u, { pool: "1" })).行.map((r) => r.id)); };
 const 公海页项目 = (u: 人) => { 当(u); return 以谁的身份(u.id, async () => (await 读公海页(u, {}, 1, 100)).行.filter((r) => r.种 === "项目").map((r) => r.projectId)); };
@@ -69,6 +72,7 @@ beforeEach(async () => {
   await 补内贸线();
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   公海规则.项目能单独领 = false;
   公海规则.原负责人看得到公海项目 = false;
@@ -224,6 +228,144 @@ describe("进公海清组员；系统管理员能改公海项目的组员（X-72
     expect(JSON.parse(快照.detail ?? "[]").map((m: { userId: string }) => m.userId)).toEqual([丙.id]);
     await 以谁的身份(乙.id, () => 撤销公海("放进", [{ id: c, 值: 公海无负责人 }], undefined, undefined, r.公海项目));
     expect((await prisma.projectMember.findMany({ where: { projectId: p } })).map((m) => m.inviteStatus)).toEqual(["JOINED"]);
+  });
+
+  it("T-0889 三个入口：撤销放进公海、回收站恢复项目、重新启用成员，收着的录音原状态回来", async () => {
+    await setSetting("business", { projectMode: true, poolDays: 30 });
+    invalidateSettingsCache();
+    const { 放进公海, 撤销公海 } = await import("@/app/(app)/customers/pool-actions");
+    const { 停用成员录音 } = await import("@/lib/enterprise/coach-rec-db");
+    const { 放弃没发出的录音 } = await import("@/lib/project/pool-owner");
+    const { 恢复 } = await import("@/lib/enterprise/soft-delete");
+    const { reactivateUser } = await import("@/app/(app)/settings/actions");
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c);
+    const 录 = (await prisma.entCoachRecording.create({ data: { projectId: p, authorId: 丙.id, status: "待提交", sourceKind: "网页录", chunks: 0 } })).id;
+    // 没有片的「上传中」本来就没目录，不算文件丢了
+    await prisma.entCoachRecording.update({ where: { id: 录 }, data: { status: "上传中" } });
+    const 状态 = async () => (await prisma.entCoachRecording.findUniqueOrThrow({ where: { id: 录 } })).status;
+
+    当(乙);
+    const r = await 以谁的身份(乙.id, () => 放进公海([c], "线索质量不达标"));
+    if (!r.ok) throw new Error(r.error);
+    expect(await 状态()).toBe("已放弃");
+    await 以谁的身份(乙.id, () => 撤销公海("放进", [{ id: c, 值: 公海无负责人 }], undefined, undefined, r.公海项目));
+    expect(await 状态()).toBe("上传中");
+
+    const 删于 = 拨钟();
+    await prisma.project.update({ where: { id: p }, data: { deletedAt: 删于 } });
+    await prisma.$transaction((tx) => 放弃没发出的录音(tx, [p], 删于));
+    expect(await 恢复(老板, "Project", p)).toMatchObject({ ok: true });
+    expect(await 状态()).toBe("上传中");
+
+    // 恢复客户：连带进回收站的项目上收着的录音一起放回
+    await prisma.customer.update({ where: { id: c }, data: { deletedAt: 删于 } });
+    await prisma.project.update({ where: { id: p }, data: { deletedAt: 删于 } });
+    await prisma.$transaction((tx) => 放弃没发出的录音(tx, [p], 删于));
+    expect(await 恢复(老板, "Customer", c)).toMatchObject({ ok: true });
+    expect(await 状态()).toBe("上传中");
+
+    await 停用成员录音(丙.id);
+    await prisma.user.update({ where: { id: 丙.id }, data: { active: false } });
+    当(老板);
+    expect(await reactivateUser(丙.id)).toEqual({ ok: true });
+    expect(await 状态()).toBe("上传中");
+  });
+
+  it("超时回收进公海：没发出的录音给录的人一条通知「没发出的录音 1 天后删」", async () => {
+    const { 公海超时收回 } = await import("@/lib/project/db");
+    const { 默认组织规则 } = await import("@/lib/project/org-rules");
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
+    invalidateSettingsCache();
+    const 今 = 拨钟();
+    const p = (await prisma.project.create({ data: { name: "超时项目", customerId: await 客户(老板.id), ownerId: 乙.id, creatorId: 乙.id, createdAt: new Date(今.getTime() - 10 * 86400000) } })).id;
+    await prisma.entCoachRecording.create({ data: { projectId: p, authorId: 丙.id, status: "待提交", sourceKind: "网页录" } });
+    expect(await 以谁的身份(乙.id, () => 公海超时收回(乙, 今))).toBe(1);
+    const 们 = await prisma.entNotice.findMany({ where: { userId: 丙.id, kind: "录音" } });
+    expect(们.map((n) => n.title)).toEqual(["项目「超时项目」超时进了公海，你的 1 条没发出的录音 1 天后删"]);
+  });
+
+  it("超时收起的不被后来的删除、恢复带回来（领回不还原）；这次删时收起的照常回来", async () => {
+    const { 进公海关主题 } = await import("@/lib/project/pool-owner");
+    const { 删项目 } = await import("@/lib/project/db");
+    const { 恢复 } = await import("@/lib/enterprise/soft-delete");
+    拨钟();
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c);
+    await 项目(乙.id, c, "二号项目");
+    const 录 = async () => (await prisma.entCoachRecording.create({ data: { projectId: p, authorId: 丙.id, status: "上传中", sourceKind: "网页录", chunks: 0 } })).id;
+    const 状态 = async (id: string) => (await prisma.entCoachRecording.findUniqueOrThrow({ where: { id } })).status;
+    const 旧 = await 录();
+    // 一小时前超时收起，之后项目又有人领走
+    await prisma.$transaction((tx) => 进公海关主题(tx, [p], 老板.id, new Date(定钟 - 3600_000)));
+    const 新 = await 录();
+    当(老板);
+    expect(await 以谁的身份(老板.id, () => 删项目(老板, p))).toMatchObject({ ok: true });
+    expect(await 状态(新)).toBe("已放弃");
+    expect(await 恢复(老板, "Project", p)).toMatchObject({ ok: true });
+    expect(await 状态(新)).toBe("上传中");
+    expect(await 状态(旧)).toBe("已放弃");
+  });
+
+  it("随客户删：名下项目没发出的录音当场收起（同一个删除时刻），恢复客户放回来", async () => {
+    const { 软删客户, 恢复 } = await import("@/lib/enterprise/soft-delete");
+    const 删于 = 拨钟();
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c);
+    const 录 = (await prisma.entCoachRecording.create({ data: { projectId: p, authorId: 丙.id, status: "上传中", sourceKind: "网页录", chunks: 0 } })).id;
+    const 读 = () => prisma.entCoachRecording.findUniqueOrThrow({ where: { id: 录 }, select: { status: true, deletedAt: true } });
+    当(老板);
+    await 以谁的身份(老板.id, () => prisma.$transaction((tx) => 软删客户(tx, [c], 删于)));
+    expect(await 读()).toEqual({ status: "已放弃", deletedAt: 删于 });
+    expect(await 恢复(老板, "Customer", c)).toMatchObject({ ok: true });
+    expect((await 读()).status).toBe("上传中");
+  });
+
+  it("录音放回出错：撤销照样算成、日志照记，回一句并记一条错", async () => {
+    await setSetting("business", { projectMode: true, poolDays: 30 });
+    invalidateSettingsCache();
+    const { 放进公海, 撤销公海 } = await import("@/app/(app)/customers/pool-actions");
+    const { 恢复 } = await import("@/lib/enterprise/soft-delete");
+    const { defaultClient } = await import("@/lib/prisma");
+    拨钟();
+    const c = await 客户(乙.id);
+    const p = await 项目(乙.id, c);
+    当(乙);
+    const r = await 以谁的身份(乙.id, () => 放进公海([c], "线索质量不达标"));
+    if (!r.ok) throw new Error(r.error);
+    const 错 = vi.spyOn(console, "error").mockImplementation(() => {});
+    const 坏 = vi.spyOn(defaultClient.entCoachRecording, "findMany").mockRejectedValue(new Error("库忙"));
+    try {
+      expect(await 以谁的身份(乙.id, () => 撤销公海("放进", [{ id: c, 值: 公海无负责人 }], undefined, undefined, r.公海项目))).toMatchObject({ ok: true, 提示: expect.stringContaining("录音放回时出错") });
+      expect(await prisma.auditLog.count({ where: { action: "pool", summary: { contains: "撤销了刚才的放进公海" } } })).toBe(1);
+      await prisma.project.update({ where: { id: p }, data: { deletedAt: new Date(定钟) } });
+      expect(await 恢复(老板, "Project", p)).toMatchObject({ ok: true, 录音话: expect.stringContaining("录音放回时出错") });
+      expect(错).toHaveBeenCalledWith(expect.stringContaining("录音放回"));
+    } finally {
+      坏.mockRestore();
+      错.mockRestore();
+    }
+  });
+
+  it("超时回收把客户也带进公海：名下跟着进的别的项目，录音的人一样收到通知", async () => {
+    const { 公海超时收回 } = await import("@/lib/project/db");
+    const { 默认组织规则 } = await import("@/lib/project/org-rules");
+    await setSetting("orgRules", { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: { 潜客培育: 3 } } });
+    invalidateSettingsCache();
+    const 原 = 公海规则.单项目客户跟着进公海;
+    公海规则.单项目客户跟着进公海 = true;
+    try {
+      const 今 = 拨钟();
+      const c = await 客户(乙.id);
+      const 超时 = (await prisma.project.create({ data: { name: "超时项目", customerId: c, ownerId: 乙.id, creatorId: 乙.id, createdAt: new Date(今.getTime() - 10 * 86400000) } })).id;
+      const 没超 = await 项目(乙.id, c, "跟着走的项目");
+      for (const projectId of [超时, 没超]) await prisma.entCoachRecording.create({ data: { projectId, authorId: 丙.id, status: "待提交", sourceKind: "网页录" } });
+      await 以谁的身份(乙.id, () => 公海超时收回(乙, 今));
+      const 们 = await prisma.entNotice.findMany({ where: { userId: 丙.id, kind: "录音" } });
+      expect(们.map((n) => n.title).sort()).toEqual(["超时项目", "跟着走的项目"].map((n) => `项目「${n}」超时进了公海，你的 1 条没发出的录音 1 天后删`).sort());
+    } finally {
+      公海规则.单项目客户跟着进公海 = 原;
+    }
   });
 
   it("超时回收进公海也清组员（快照记在系统名下）", async () => {

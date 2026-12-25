@@ -72,3 +72,7 @@ export function 跟进方式名(f: { type: string; method?: string | null }, 空
 export function 对得上的方式(type: string | undefined, method: string | null | undefined): string | undefined {
   return method && type && 方式对类型(method) === type ? method : undefined;
 }
+
+/** 提议卡上带的编号（项目、联系人）：有字才留 */
+export const 卡上编号 = (args: Record<string, unknown>, ...键们: string[]): Record<string, string> =>
+  Object.fromEntries(键们.flatMap((k) => { const v = args[k]; return typeof v === "string" && v ? [[k, v.slice(0, 64)]] : []; }));

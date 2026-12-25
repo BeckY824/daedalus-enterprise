@@ -89,6 +89,8 @@ beforeEach(async () => {
   客户A = (await raw.customer.create({ data: { name: "QA-甲", phone: "13800004001", salesOwnerId: 负责人, creator: { create: { userId: 负责人 } } } })).id;
   项目P = (await raw.project.create({ data: { name: "甲项目", customerId: 客户A, ownerId: 负责人, creatorId: 负责人, phase: "商机", node: "明确需求" } })).id;
   await raw.projectMember.createMany({ data: [{ projectId: 项目P, userId: 组员, inviteStatus: "JOINED" }, { projectId: 项目P, userId: 盯的人, inviteStatus: "JOINED" }] });
+  // 记沟通须有联系人（T-0727）：给 A 一位主联系人，单子一位即默认带上
+  await raw.contact.create({ data: { customerId: 客户A, name: "甲联系人", phone: "13800004011", isPrimary: true } });
   // B：本线成员建的、负责人是线外同事（P-看-18：条线总管理看得到、只读）
   客户B = (await raw.customer.create({ data: { name: "QA-乙", phone: "13800004002", salesOwnerId: 同事, creator: { create: { userId: 线内 } } } })).id;
   项目Q = (await raw.project.create({ data: { name: "乙项目", customerId: 客户B, ownerId: 同事, creatorId: 线内, phase: "商机", node: "明确需求" } })).id;

@@ -10,9 +10,10 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser, 列表包: string, 市场包: string;
-const 列表桩: Plugin = { name: "design-lb-board-list", setup(b) {
+const 列表桩: Plugin = { name: "design-lb-board-list", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   const 空跑 = "async()=>({ok:true})";
@@ -37,7 +38,7 @@ const 列表桩: Plugin = { name: "design-lb-board-list", setup(b) {
 } };
 
 /* 市场管理的客户页（我分出去的）= ProjectsView 换回客户列表：桩照 ent-new-leads.ui.test.ts（同一个 ProjectsView），这里不点分配、建项目，回空就行 */
-const 市场桩: Plugin = { name: "design-lb-board-market", setup(b) {
+const 市场桩: Plugin = { name: "design-lb-board-market", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   const 好 = "async()=>({ok:true})";

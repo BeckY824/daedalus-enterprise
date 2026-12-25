@@ -48,4 +48,16 @@ describe("导入撤回：名下项目有已确认回款的客户不删", () => {
     expect(await prisma.customer.count({ where: { name: "编造乙" } })).toBe(0);
     expect(await prisma.entProjectPayment.count({ where: { projectId: p.id } })).toBe(1);
   });
+
+  it("名下项目只记过项目进程、没有沟通：撤回不删这位，写明有跟进了（T-0727）", async () => {
+    const r = await 执行导入(await 方案([["编造丙", "13800000013", ""]]), "a.xlsx");
+    if (!r.ok) throw new Error(r.error);
+    const 丙 = await prisma.customer.findFirstOrThrow({ where: { name: "编造丙" } });
+    const p = await prisma.project.create({ data: { name: "编造项目", customerId: 丙.id, ownerId: mocks.user.id, creatorId: mocks.user.id, phase: "线索", node: "线索验证" } });
+    await prisma.entProjectNote.create({ data: { projectId: p.id, ownerId: mocks.user.id, kind: "准备", content: "编造：整理报价资料", node: "线索验证", occurredAt: new Date(T0) } });
+    const 行 = await prisma.importRow.findFirstOrThrow({ where: { customerId: 丙.id } });
+    await prisma.customer.update({ where: { id: 丙.id }, data: { updatedAt: 行.writtenAt ?? 丙.updatedAt } });
+    expect(JSON.stringify(await 撤销批次(r.batchId))).toContain("名下已经有跟进记录或商机了");
+    expect(await prisma.entProjectNote.count({ where: { projectId: p.id } })).toBe(1);
+  });
 });

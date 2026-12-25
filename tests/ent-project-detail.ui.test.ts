@@ -39,7 +39,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';    import ProjectDetail from '@/app/(app)/projects/[id]/ProjectDetail';import ProjectRoster from '@/components/ProjectRoster';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';
+    import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';import {原因手写Provider} from '@/components/ReasonWriteGate';    import ProjectDetail from '@/app/(app)/projects/[id]/ProjectDetail';import ProjectRoster from '@/components/ProjectRoster';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';
     const root=createRoot(document.getElementById('root'));
     const 长='超长项目名字'.repeat(8), 串='X'.repeat(90);
     /* 11-01 权限只认业务角色：「项目转让」按 能转让 给（总管理 / 上级），fixture 里看的人能转让 */
@@ -54,7 +54,7 @@ beforeAll(async () => {
     const 提成={币种:'CNY',成交金额:1234567.89,项目底价:1000000,比例:{底价比例:2,溢价比例:30},范围:'外贸',预估:{成交金额:1234567.89,项目底价:1000000,项目溢价:234567.89,底价提成:20000,溢价提成:70370.37,合计:90370.37},实际:null,
       每人:[{userId:'qa',比例:60,金额:54222.22,组长:true,name:'组长甲'},{userId:'u2',比例:40,金额:36148.15,组长:false,name:'组员'+串}],能改:true,能填底价:true,能更正:false,组员:[{userId:'u2',name:'组员'+串}],分配:{u2:40}};
     const 详情=(企业)=><ProjectDetail p={{...基,企业版:企业,能记沟通:企业,提成:企业?提成:null,...(企业?{项目来源:{name:'渠道'+串,跟客户:true},channelId:null,已立项天数:28,渠道们:[],aiEnabled:true,level:'A',所在地:{addrCountry:'中国',addrProvince:'广东省',addrCity:'深圳市'+'市'.repeat(30),addrDistrict:'南山区',location:'科技园'+串}}:{})}} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={企业?{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}:null}/>;
-    const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>{x}</BusinessProvider></App></ConfigProvider>;
+    const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><原因手写Provider 门槛={window.__手写||null}>{x}</原因手写Provider></BusinessProvider></App></ConfigProvider>;
     window.__render=(企业)=>root.render(包(详情(企业)));
     /* 10-29 沟通「…」→ 修改 / 删除；下一步 = 一句话 + 可选时间 */
     /* 合并客户第二批 2a：项目详情页「⋯」里的「并进另一个项目」点了经 merge-bridge 叫 合并口 开框；合并口 放个探针，把请求写出来 */
@@ -97,7 +97,7 @@ async function open(企业: boolean, width = 1366, 外宽?: number, 三栏 = fal
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root'${外宽 ? ` style='width:${外宽}px'` : ""}></div>` }));
-  await page.goto(三栏 ? "http://proj.test/projects/p1" : "http://proj.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+  await page.goto(三栏 ? "http://proj.test/projects/p1" : "http://proj.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/projects/[id]/timeline.css") }); await page.addScriptTag({ content: bundle });
   if (三栏) await page.evaluate(f => (window as unknown as { __shell: (fab: boolean) => void }).__shell(f), fab);
   else await page.evaluate(e => (window as unknown as { __render: (x: boolean) => void }).__render(e), 企业);
   await page.getByText("进程变更").first().waitFor();
@@ -745,7 +745,7 @@ for (const 宽 of [390, 1366]) {
       // 打了字没交：草稿留着，刷新后重开带回（物流单号是改过的那格，另两格照库里的）
       await 单号.fill("SF1, SF2");
       await page.reload();
-      await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+      await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/projects/[id]/timeline.css") }); await page.addScriptTag({ content: bundle });
       await 摆();
       await 编辑钮(page).click();
       await 单号.waitFor();
@@ -790,7 +790,7 @@ it("编辑项目框：金额 / 定金金额敲了认不出的字（NaN），草�
     expect(稿).not.toMatch(/"(amount|depositAmount)":null/);
     // 刷新
     await page.reload();
-    await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+    await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/projects/[id]/timeline.css") }); await page.addScriptTag({ content: bundle });
     await 摆();
     await 编辑钮(page).click();
     await 合同框.waitFor();
@@ -2442,19 +2442,22 @@ describe("沟通卡头：隐藏接手前", () => {
       const 钮 = page.getByTestId("follow-hide-before");
       expect(await 钮.innerText()).toBe("隐藏接手前");
       expect(await 钮.getAttribute("aria-pressed")).toBe("false");
+      // 手机顶上两行（T-0727）在电脑上收起、字还在页面里：时间线里数条数，整页只数看得见的
+      const 列里 = (字: string) => page.locator("#project-follow-body").getByText(字).count();
+      const 看得见 = (字: string) => page.getByText(字).filter({ visible: true }).count();
       expect((await 卡标题(page, ".proj-main"))[1]).toBe("沟通（2）");
-      expect(await page.getByText("上一任记的沟通").count()).toBe(1);
+      expect([await 列里("上一任记的沟通"), await 看得见("上一任记的沟通")]).toEqual([1, 1]);
 
       await 钮.click();
       expect(await 钮.innerText()).toBe("显示全部");
       expect(await 钮.getAttribute("aria-pressed")).toBe("true");
       expect((await 卡标题(page, ".proj-main"))[1]).toBe("沟通（1）");
       expect(await page.getByText("上一任记的沟通").count()).toBe(0);
-      expect(await page.getByText("接手以后记的沟通").count()).toBe(1);
+      expect([await 列里("接手以后记的沟通"), await 看得见("接手以后记的沟通")]).toEqual([1, 1]);
 
       await 钮.click();
       expect((await 卡标题(page, ".proj-main"))[1]).toBe("沟通（2）");
-      expect(await page.getByText("上一任记的沟通").count()).toBe(1);
+      expect([await 列里("上一任记的沟通"), await 看得见("上一任记的沟通")]).toEqual([1, 1]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
@@ -2529,7 +2532,7 @@ for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]] as const) {
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
       await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-      await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+      await page.goto("http://proj.test/projects/p1"); await page.addStyleTag({ content: 读全局样式() }); await page.addStyleTag({ path: path.resolve("src/app/(app)/projects/[id]/timeline.css") }); await page.addScriptTag({ content: bundle });
       const 多 = Array.from({ length: 30 }, (_, i) => ({ id: "f" + i, type: "PHONE", content: "沟通内容，谈了交期和价格。".repeat(3), occurredAt: "2026-10-03T00:00:00.000Z", who: "组长甲", node: "生产备货", code: "FUL" + i, 提醒: null }));
       await page.evaluate(x => (window as unknown as { __shell: (fab: boolean, x: unknown) => void }).__shell(false, x), { followUps: 多 });
       await page.getByText("进程变更").first().waitFor();
@@ -2537,7 +2540,8 @@ for (const [w, h] of [[1366, 768], [1280, 720], [1440, 900]] as const) {
         const 主 = document.querySelector(".proj-main") as HTMLElement, 侧 = document.querySelector(".proj-side") as HTMLElement;
         const 身 = document.getElementById("project-follow-body") as HTMLElement;
         const 卡点头 = document.querySelector("#project-blockers .ant-card-head, #project-blockers") as HTMLElement;
-        const 首 = (e: HTMLElement) => (e.querySelector(":scope > .ant-card, :scope > .proj-fold, :scope > *") as HTMLElement).getBoundingClientRect().top;
+        // 两栏第一块看得见的：左栏最前面是手机顶上两行（T-0727），电脑上收起、不占位
+        const 首 = (e: HTMLElement) => ([...e.children].find(c => c.getClientRects().length) as HTMLElement).getBoundingClientRect().top;
         return { 身滚: getComputedStyle(身).overflowY, 身溢: 身.scrollHeight - 身.clientHeight, 身顶: 身.scrollTop, 主顶: 主.scrollTop,
           沟通头: (身.closest(".ant-card")!.querySelector(".ant-card-head") as HTMLElement).getBoundingClientRect().top,
           卡点底: 卡点头.getBoundingClientRect().bottom, 主底: Math.min(主.getBoundingClientRect().bottom, window.innerHeight),
@@ -5004,4 +5008,90 @@ it("登录失效时弹窗提交：丢单框写明先复制写好的字、给复�
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+describe("T-1086 手写原因：项目详情三处", () => {
+  const 句 = "对方今年没有预算了，明年再说"; // 编造
+  const 手写开 = (page: import("playwright").Page, 开: boolean) => page.evaluate((v) => { (window as unknown as { __手写: unknown }).__手写 = v ? { 字: 10, 词: 5 } : null; }, 开);
+  const 终止 = async (page: import("playwright").Page) => {
+    await page.getByRole("button", { name: "终止进程" }).click();
+    await page.getByRole("menuitem", { name: /终止进程/ }).click();
+  };
+
+  it.each([[true, 1280], [true, 390], [false, 1280]])("终止判无效：开关 %s（%i 宽）", async (开, 宽) => {
+    const { page, errors } = await open(true, 宽);
+    try {
+      await 手写开(page, 开);
+      await 盖(page, { phase: "线索", node: "潜客培育", 原因选项: { 回收: [], 无效: ["需求不存在"] } });
+      await page.waitForFunction(() => document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("线索"));
+      await 终止(page);
+      const 框 = page.getByRole("dialog").filter({ hasText: /判「.*」无效/ });
+      await 框.waitFor();
+      if (!开) {
+        expect(await 框.getByRole("textbox").count()).toBe(0);
+        expect(await 框.getByRole("radio", { name: "需求不存在" }).count()).toBe(1);
+      } else {
+        expect(await 框.getByRole("radio").count()).toBe(0);
+        const 键 = 框.getByRole("button", { name: /^判无效$/ });
+        await 框.getByRole("textbox", { name: "无效原因" }).fill("没有预算");
+        expect(await 键.isDisabled()).toBe(true);
+        expect(await 框.innerText()).toContain("还差 6 个字");
+        await 框.getByRole("textbox", { name: "无效原因" }).fill(句);
+        await 键.click();
+        await expect.poll(() => 窗变量(page, "__终止")).toContain(句);
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it.each([true, false])("丢单：开关 %s", async (开) => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 手写开(page, 开);
+      await 盖(page, { phase: "商机", node: "痛点挖掘", 原因选项: { 回收: [], 无效: [], 丢单: ["价格"] } });
+      await 终止(page);
+      await page.getByRole("dialog").filter({ hasText: "终止进程？" }).getByRole("button", { name: /继\s*续/ }).click();
+      const 框 = page.getByRole("dialog").filter({ hasText: "写一句为什么没成" });
+      await 框.waitFor();
+      if (!开) {
+        expect(await 框.getByRole("combobox", { name: "丢单原因" }).count()).toBe(1);
+        expect(await 框.getByRole("textbox", { name: "原因" }).getAttribute("placeholder")).toBe("补充说明");
+      } else {
+        expect(await 框.getByRole("combobox").count()).toBe(0);
+        const 键 = 框.getByRole("button", { name: /确\s*定/ });
+        const 格 = 框.getByRole("textbox", { name: "丢单原因" });
+        expect(await 格.getAttribute("placeholder")).toContain("输在哪");
+        expect(await 键.isDisabled()).toBe(true);
+        await 格.fill(句);
+        await 键.click();
+        await expect.poll(() => 窗变量(page, "__终止")).toContain(JSON.stringify({ 备注: 句 }));
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it.each([true, false])("项目退回公海：开关 %s，开着必写", async (开) => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 手写开(page, 开);
+      await 盖(page, { phase: "商机", node: "痛点挖掘", 能放公海: true, 原因选项: { 回收: ["跟不动"], 无效: [] } });
+      await page.locator(".page-head-a").getByRole("button", { name: "项目退回公海" }).click();
+      const 框 = page.getByRole("dialog").filter({ hasText: "把项目退回公海？" });
+      await 框.waitFor();
+      const 键 = 框.getByRole("button", { name: "项目退回公海" });
+      if (!开) {
+        expect(await 框.getByRole("combobox", { name: "回收原因" }).count()).toBe(1);
+        expect(await 框.getByRole("textbox").count()).toBe(0);
+        expect(await 键.isDisabled()).toBe(false);
+      } else {
+        const 格 = 框.getByRole("textbox", { name: "退回原因" });
+        expect(await 格.getAttribute("aria-required")).toBe("true");
+        expect(await 键.isDisabled()).toBe(true);
+        await 格.fill(句);
+        await 键.click();
+        await expect.poll(() => 窗变量(page, "__放回")).toContain(句);
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
 });

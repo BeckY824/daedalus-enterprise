@@ -5,7 +5,7 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 /* D2 · 设计语言 11-21（客户详情规范 M1–M2）：客户名单、页头星标、菜单说明在真浏览器里量（真 CustomerRoster / PaneToggle / FavoriteStar + antd + globals.css）。
    - M2-a 计数 --count-fg；没有来源时时间并到名字那一行；「本周要跟」底下写「本周要跟就这 N 位」，名单没摆全时如实写「最近 N 位里…」
-   - M2-b 悬停只换底色；当前那位浅蓝底 + 左边 2px 主色（原来浅灰底）
+   - M2-b 悬停只换底色；当前那位浅蓝底，左侧不加竖条（用户定：竖条全去掉）
    - M2-c（K8）手机名单 = 底部抽屉：顶上圆角、把手、右上 × 44；× 关、往下拉关
    - M1-c 星标 28×28，手机 44×44；M1-b 菜单灰项说明 12px muted
    页头、中栏右栏各自滚、超长公司名四个宽度在 ent-cust-detail-merge.ui.test.ts（真 CustomerDetail） */
@@ -61,12 +61,12 @@ const 当前行 = (page: Page) => page.locator(".roster-row.on").evaluate(e => {
   return { 底: getComputedStyle(e).backgroundColor, 条: b.content === "none" ? null : { 宽: b.width, 色: b.backgroundColor, 左: b.left } };
 });
 
-it("名单（1280 / 1366）：当前行浅蓝 + 左 2px 主色，悬停只换底色；计数 --count-fg；没有来源时时间并到名字行；冷的点 --text-muted", async () => {
+it("名单（1280 / 1366）：当前行浅蓝、左侧没有竖条，悬停只换底色；计数 --count-fg；没有来源时时间并到名字行；冷的点 --text-muted", async () => {
   for (const w of [1280, 1366]) {
     const { page, errors, 色, close } = await 开(w);
     try {
       await page.locator(".pane-roster .roster-row").first().waitFor();
-      expect(await 当前行(page), `宽 ${w}`).toEqual({ 底: await 色("--brand-bg", "background-color"), 条: { 宽: "2px", 色: await 色("--brand"), 左: "0px" } });
+      expect(await 当前行(page), `宽 ${w}`).toEqual({ 底: await 色("--brand-bg", "background-color"), 条: null });
       // 悬停（不是当前那位）：底色换 --row-hover，字色不动
       const 别的 = page.locator(".roster-row:not(.on)").first();
       const 字前 = await 别的.evaluate(e => getComputedStyle(e).color);
@@ -132,8 +132,8 @@ it("手机 390（K8）：页头「显示客户名单」44×44，点了名单从�
     expect(await page.locator(".pane-sheet .sheet-grab").evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 色("--field-line", "background-color"));
     expect(await page.locator(".pane-sheet .sheet-x").boundingBox()).toMatchObject({ width: 44, height: 44 });
     expect(await page.locator(".pane-sheet .roster-row").count()).toBe(3);
-    // 抽屉里也是当前那位浅蓝 + 左 2px
-    expect((await 当前行(page)).条).not.toBeNull();
+    // 抽屉里也是当前那位浅蓝，左侧没有竖条
+    expect(await 当前行(page)).toEqual({ 底: await 色("--brand-bg", "background-color"), 条: null });
     expect(await page.evaluate(() => document.activeElement?.tagName), "手机上开抽屉不自动聚焦搜索框（不弹键盘）").not.toBe("INPUT");
     await page.locator(".pane-sheet .sheet-x").click();
     await expect.poll(() => page.locator(".pane-sheet .ant-drawer-content-wrapper:visible").count()).toBe(0);

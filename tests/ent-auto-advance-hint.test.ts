@@ -80,7 +80,7 @@ describe("真库", () => {
     await setSetting(开关.按组织看客户.key, true);
     乙 = await 人("yi", "SALES", "sales");
     当(乙);
-    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 乙.id } })).id;
+    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 乙.id, contacts: { create: { name: "联系人甲" } } } })).id;
   });
   afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
   afterAll(async () => { await prisma.$disconnect(); });
@@ -125,7 +125,7 @@ describe("真库", () => {
     await setSetting("orgRules", 开着({ 痛点挖掘: ["预算能力"] }));
     const 丙 = await 人("bing", "SALES", "sales");
     // ① 客户是丙的、我看不到（组员来记）；② 客户我看得到、项目是丙的、我进了组
-    const 丙客 = (await prisma.customer.create({ data: { name: "客户丙", phone: "13800000003", salesOwnerId: 丙.id } })).id;
+    const 丙客 = (await prisma.customer.create({ data: { name: "客户丙", phone: "13800000003", salesOwnerId: 丙.id, contacts: { create: { name: "联系人甲" } } } })).id;
     for (const cid of [丙客, 客户]) {
       const p = await prisma.project.create({ data: { name: `丙的项目${cid === 客户 ? "二" : "一"}`, customerId: cid, ownerId: 丙.id, creatorId: 丙.id, phase: "商机", node: "痛点挖掘", budgetLevel: "预算充足" } });
       await prisma.projectMember.create({ data: { projectId: p.id, userId: 乙.id, inviteStatus: "JOINED" } });
@@ -178,13 +178,27 @@ describe("真库", () => {
     }
   });
 
+  it("看不到客户、项目上又没联系人：照拦，话说的是项目，不说客户没有（T-0727）", async () => {
+    const 甲 = await 人("jia", "SALES", "sales_mgr");
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 甲.id } });
+    const P = await 画像齐了的项目(); 当(乙);
+    const 时 = P.createdAt.toISOString();
+    const 记 = await 以谁的身份(乙.id, () => 记项目沟通({ id: 乙.id, role: "SALES" }, P.id, { type: "PHONE", content: "乙电话聊了预算", occurredAt: 时, 阶段: "商机" }));
+    expect(记).toMatchObject({ ok: false, error: "你选不了这位客户的联系人：可以记成项目进程；要记成沟通，请系统管理员在项目上设一位主联系人", 缺联系人: { 看不到: true, 联系人们: [], 项目们: [{ id: P.id }] } });
+    当(甲);
+    const Q = await prisma.project.create({ data: { name: "丁的项目", customerId: (await prisma.customer.create({ data: { name: "客户丁", phone: "13800000009", salesOwnerId: 甲.id } })).id, ownerId: 甲.id, creatorId: 甲.id, phase: "商机", node: "痛点挖掘" } });
+    expect(await 以谁的身份(甲.id, () => 记项目沟通({ id: 甲.id, role: "SALES" }, Q.id, { type: "PHONE", content: "甲电话聊了预算", occurredAt: 时, 阶段: "商机" }))).toMatchObject({ ok: false, error: "这位客户还没有联系人：先加联系人，或记成项目进程" });
+  });
+
   it("销售管理改下属记的沟通（复审①，input.id 路径）：不推下属负责的项目，只推自己负责的", async () => {
     await setSetting("orgRules", 开着({ 痛点挖掘: ["预算能力"] }));
     const 甲 = await 人("jia", "SALES", "sales_mgr");
     await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 甲.id } });
     // 客户是甲的（甲是客户负责人、又是管理，能改这位客户的沟通）；P 是下属乙负责的，Q 是甲自己的
     await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 甲.id } });
-    const P = await 画像齐了的项目({ budgetLevel: null });
+    // P 带主联系人：乙看不到甲的客户，项目上记沟通带的是项目主联系人（T-0727）
+    const 主联 = await prisma.contact.findFirstOrThrow({ where: { customerId: 客户 } });
+    const P = await 画像齐了的项目({ budgetLevel: null, contactId: 主联.id });
     const Q = await prisma.project.create({ data: { name: "甲的项目", customerId: 客户, ownerId: 甲.id, creatorId: 甲.id, phase: "商机", node: "痛点挖掘" } });
     当(乙);
     // 乙在自己负责的项目上记（客户是甲的，乙从项目页记）

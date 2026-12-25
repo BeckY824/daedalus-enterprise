@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { useState, type ReactNode } from "react";
 import { WhyOff } from "@/components/SchemeC";
 import { useRouter } from "next/navigation";
@@ -22,6 +23,7 @@ const 省略 = { ellipsis: true } as const;
 
 /** 放回公海审批：一张表，勾几条整批批 / 驳回，也可以逐条点。名称、人名可能很长：固定列宽 + 省略号，窄屏不横向溢出 */
 export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划转 = null }: { 行们: 行[]; 上限: number; 记录?: 记录行[] | null; 划转?: ReactNode }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   const [选, set选] = useState<string[]>([]);
   const [忙, set忙] = useState(false);
@@ -86,11 +88,11 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
       <Card size="small" className="wmod">
         {行们.length === 0 ? <EmptyBlock title="没有等你审批的退回" /> : (
           <>
-            <Space className="ls-release-ops">
+            {!视图中 && <Space className="ls-release-ops">
               <WhyOff why={!选.length && 没勾话}><Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选)}>批准选中（{选.length}）</Button></WhyOff>
               <WhyOff why={!选.length && 没勾话}><Button disabled={!选.length || 忙} onClick={() => set驳(选)}>驳回选中</Button></WhyOff>
-            </Space>
-            <Table<行> className="ls-release-main" rowKey="id" size="small" pagination={false} tableLayout="fixed" columns={列} dataSource={行们} rowSelection={{ selectedRowKeys: 选, onChange: (k) => set选(k as string[]) }} />
+            </Space>}
+            <Table<行> className="ls-release-main" rowKey="id" size="small" pagination={false} tableLayout="fixed" columns={视图中 ? 列.filter((c) => c.key !== "op") : 列} dataSource={行们} rowSelection={视图中 ? undefined : { selectedRowKeys: 选, onChange: (k) => set选(k as string[]) }} />
           </>
         )}
       </Card>

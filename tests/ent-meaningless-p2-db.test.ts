@@ -65,6 +65,8 @@ const 那天 = (n: number) => new Date(`${前(n)}T00:00:00+08:00`);
 let 乙: string, 客户: string;
 const 钟 = async () => (await prisma.entCustomerClock.findUniqueOrThrow({ where: { customerId: 客户 } })).state;
 /** 记一条已完成的电话沟通；几天前 = 沟通日期填几天前（0 = 今天，零点，不会落到未来） */
+/** 页面改沟通时联系人原样带回（新记的由总闸默认带上了唯一那位） */
+const 原联系人 = async (id: string) => (await prisma.followUp.findUniqueOrThrow({ where: { id }, select: { contactId: true } })).contactId;
 const 记跟进 = (content: string, 几天前 = 0) => saveFollowUp({ customerId: 客户, type: "PHONE", status: "已完成", content, occurredAt: `${前(几天前)} 00:00` });
 const 开三态 = (起算前: number) => setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 前(起算前) }, 三态: { ...默认三态规则, 开: true } });
 
@@ -160,9 +162,17 @@ describe("二期三条：放行能存、不拨钟", () => {
     await 记跟进("电话聊了预算和交付时间");
     const 二 = (await 记跟进("电话聊了预算和交付时间")) as { id: string };
     expect(await prisma.entFollowUpDup.count()).toBe(1);
-    const r = await saveFollowUp({ id: 二.id, customerId: 客户, type: "PHONE", status: "已完成", content: "电话确认了新的交付时间", occurredAt: `${前(0)} 00:00` });
-    expect(r).toMatchObject({ ok: true });
+    const r = await saveFollowUp({ id: 二.id, contactId: await 原联系人(二.id), customerId: 客户, type: "PHONE", status: "已完成", content: "电话确认了新的交付时间", occurredAt: `${前(0)} 00:00` });
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
     expect(await prisma.entFollowUpDup.count()).toBe(0);
+  });
+
+  it("总闸只管新建：没有联系人的老沟通改内容照样存得进去", async () => {
+    const { id } = (await 记跟进("电话聊了预算和交付时间")) as { id: string };
+    await prisma.followUp.update({ where: { id }, data: { contactId: null } });
+    const r = await saveFollowUp({ id, customerId: 客户, type: "PHONE", status: "已完成", content: "电话确认了新的交付时间", occurredAt: `${前(0)} 00:00` });
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    expect(await 原联系人(id)).toBeNull();
   });
 
   it("现有的拦照旧：开着「无意义沟通不能保存」时太短仍存不进去（P-沟通-15 不动）", async () => {
@@ -246,8 +256,8 @@ describe("二期启用时刻、无效标记与统计分列", () => {
     const 因们 = Object.fromEntries((await prisma.entFollowUpInvalid.findMany({ select: { reason: true, followUp: { select: { content: true } } } })).map((x) => [x.followUp.content, x.reason]));
     expect(因们).toEqual({ 哈哈哈哈哈哈: "凑字", 好的收到谢谢: "敷衍短句", 加微信: "太短" });
     const id = await 沟通id("加微信");
-    const r = await saveFollowUp({ id, customerId: 客户, type: "PHONE", status: "已完成", content: "客户已加微信，约周五开会", occurredAt: `${前(0)} 00:00` } as never);
-    expect(r).toMatchObject({ ok: true });
+    const r = await saveFollowUp({ id, contactId: await 原联系人(id), customerId: 客户, type: "PHONE", status: "已完成", content: "客户已加微信，约周五开会", occurredAt: `${前(0)} 00:00` } as never);
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
     expect(await prisma.entFollowUpInvalid.findUnique({ where: { followUpId: id } })).toBeNull();
   });
 
@@ -371,6 +381,8 @@ describe("E-564 起 5 个入口都标「未计入」；待定表（迁移 199）
     await prisma.$transaction((tx) => 只建客户接着建({ id: 乙 }, { 联系人, 跟进: 好沟通() } as never, 只建出, 清历史隐藏标记, undefined, 记重复标记)(tx, 二));
     出.push(["只建客户", 只建出.followUpId!]);
     const 三 = await 新客户("线索客户");
+    // 没有联系人的客户，线索转项目的首条记成项目进程、不成沟通（T-0727）；这里要的是沟通
+    await prisma.contact.create({ data: { customerId: 三, name: "线索联系人", isPrimary: true } });
     await prisma.$transaction(async (tx) => { await 线索建项目(tx, { 线索名: "线索项目", leadId: "lead-x", customerId: 三, ownerId: 乙, creatorId: 乙, 跟进: 好沟通(), 分配方式: null }); });
     出.push(["线索转项目", (await prisma.followUp.findFirstOrThrow({ where: { customerId: 三 }, select: { id: true } })).id]);
     const 项目 = (await prisma.project.findFirstOrThrow({ where: { customerId: 客户 }, select: { id: true } })).id;

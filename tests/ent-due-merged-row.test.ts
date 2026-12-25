@@ -273,6 +273,31 @@ describe("审修 1（T-0667）：下属段写负责人、没有剩余条目的�
   });
 });
 
+describe("T-1149：计划改期后不再报逾期", () => {
+  const 一轮 = async () => { 忘掉到期提醒节流(); await 到期提醒扫一遍(今早); };
+  const 改到 = (id: string, n: number) => prisma.followPlan.update({ where: { id }, data: { plannedOn: 距基准(n), plannedAt: 京(`${距基准(n)} 10:00`) } });
+
+  it.each([["明天", 1], ["今天", 0]])("昨天到期、已发逾期 → 改到%s → 跑一轮：逾期铃铛收掉", async (_名, n) => {
+    const p = await 昨天计划();
+    await 一轮();
+    expect((await 合并行们(甲))[0].title).toBe("你有 1 条跟进已逾期、还没完成");
+    await 改到(p.id, n);
+    await 一轮();
+    const 行们 = await 合并行们(甲);
+    expect(行们.filter((r) => !r.readAt && r.title.includes("逾期"))).toEqual([]);
+  });
+
+  it("两条逾期改期一条：只算剩下那条；改到更早的过去日子照报逾期", async () => {
+    const 走 = await 昨天计划();
+    const 留 = await 昨天计划({ customerId: await 新客户() });
+    await 一轮();
+    await 改到(走.id, 1);
+    await 改到(留.id, -3);
+    await 一轮();
+    expect((await 合并行们(甲))[0]).toMatchObject({ title: "你有 1 条跟进已逾期、还没完成", readAt: null });
+  });
+});
+
 describe("T-0859：合并行重算时去掉已完成的", () => {
   const 五分后 = (n = 1) => new Date(今早.getTime() + n * 5 * 60_000);
   const 做完 = (id: string, done = true) => prisma.followPlan.update({ where: { id }, data: { done, doneAt: done ? 今早 : null } });

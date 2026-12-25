@@ -1,5 +1,6 @@
 "use client";
 
+import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
 import ReceiveOffNotice, { 向导提前拦负责人 } from "@/components/ReceiveOffNotice";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { 选择器取值 } from "@/lib/project/next-step-time";
@@ -8,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Alert, App, AutoComplete, Button, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
+import { Alert, App, AutoComplete, Button, ConfigProvider, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
 import { CheckOutlined, MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import CopyValue from "@/components/CopyValue";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -49,7 +50,7 @@ import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名�
 import { 线索号码种类 } from "@/lib/agent/proposals";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import WizardCustomerAddress, { 向导客户地址值, type 向导客户地址 } from "./WizardCustomerAddress";
-import SameNumberEntry from "./SameNumberEntry";
+import SameNumberEntry, { 去符号 } from "./SameNumberEntry";
 import { 退回公海提示 } from "@/lib/enterprise/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 建档向导, 建档只建客户 } from "../actions";
@@ -466,7 +467,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   /** 下一步（时间 + 计划）必填：开了超时回收要填 */
   const 下一步必填 = 要下一步 && !(市场判定要交 && d.市场判定?.去向 === "终止");
   const 联系人们 = 锁客户 ? 预选?.联系人们 ?? [] : [];
-  const [联系人Id, set联系人Id] = useState<string | undefined>(() => (联系人们.find((c) => c.isPrimary) ?? 联系人们[0])?.id);
+  const [联系人Id, set联系人Id] = useState<string | undefined>(() => (联系人们.find((c) => c.isPrimary) ?? (联系人们.length === 1 ? 联系人们[0] : undefined))?.id); // 几位又没设主要的不替人猜（T-0727）
+  const 问 = useContactAsk({ customerId: 老客户?.id });
   // P-转-07：这次走 X-18、客户名下有同事的项目，会一起转走的先列出来（同分配弹窗、原客户页「新增项目」）
   const 问一起转 = useCarryConfirm();
   const { modal: 弹框 } = App.useApp();
@@ -719,9 +721,9 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   };
 
   /** 老客户新增项目：走客户页「新增项目」同一个服务端动作（限定层、同事只读、公海先领取、业务角色都在那里判） */
-  const 给老客户建 = async (客: 可挑客户) => {
+  const 给老客户建 = async (客: 可挑客户, 首联?: { 联系人Id?: string; 记进程?: boolean }) => {
     set交中(true);
-    set交错(""); set交错挂靠(null);
+    set交错(""); set交错挂靠(null); 问.起();
     const 负责人 = 企业 && !要选负责人(d, 企业) ? 我?.id ?? "" : d.项目.ownerId;
     try {
       const 这次 = { 分配方式: d.项目.分配方式 ?? null, 业务线: 区域定线中(d, 带项目, 企业) ? null : d.项目.业务线 ?? null };
@@ -731,6 +733,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       const r = await 给客户建项目({
         customerId: 客.id,
         ...(联系人Id ? { 联系人Id } : {}),
+        ...首联,
         项目: {
           name: d.项目.name, ownerId: 负责人 || null, 分配方式: d.项目.分配方式 ?? null, 业务线: 这次.业务线,
           // 项目渠道另选了才交；没选服务端带客户来源（P-删-03 建时可选）
@@ -744,7 +747,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         跟进: { ...d.跟进, method: 对得上的方式(d.跟进.type, d.跟进.method) },
         ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}),
       });
-      if (!r.ok) return void 落交错(r.error);
+      问.收(r, 首联);
+      if (!r.ok) return void (r.缺联系人 ? set交错(r.error) : 落交错(r.error));
       丢稿();
       set建好了(true);
       const 看不到 = !!r.看不到客户了;
@@ -1057,7 +1061,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   );
 
   return (
-    <div className="cr-sheet">
+    <ConfigProvider componentDisabled={!!问.忙 || undefined}><div className="cr-sheet">
       {!弹窗 && (
         <PageHead
           title={新线索 || 企业版 ? "新线索" : "新建项目"}
@@ -1075,7 +1079,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           <b>{b.customer}</b>
           <span className="cr-sp" />
           {老客户
-            ? (锁客户 ? null : <Button size="small" type="link" onClick={() => set老客户(null)}>换</Button>)
+            ? (锁客户 ? null : <Button size="small" type="link" onClick={() => { set老客户(null); set联系人Id(undefined); }}>换</Button>)
             : <WhyOff why={企业?.没角色 && 没业务角色不能新建话} placement="topRight"><Button size="small" type="link" loading={查中 || 名查中} disabled={!!企业?.没角色} onClick={手动查重}>查重</Button></WhyOff>}
         </div>
         {查错 && <div role="alert" className="cd-task-err">{查错}</div>}
@@ -1406,6 +1410,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       </section>
 
       {交错 && !是缺手机号(交错) && <div ref={交错条} role="alert" className="csq-err">{交错}</div>}
+      {问.缺 && 老客户 && <FollowContactAsk 问={问} customerId={老客户.id} content="" disabled={交中} onPick={(id) => { set联系人Id(id); return 给老客户建(老客户, { 联系人Id: id }); }} onNoted={() => {}} 建时记进程={() => 给老客户建(老客户, { 记进程: true })} />}
       {交错 && 交错挂靠 && <AttachEntry key={交错挂靠.撞号id ?? "attach"} 露出={交错挂靠} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
       {建后话 && <div role="status" className="pj-wiz-after" data-warn={建后话.警 || undefined}>{建后话.话}</div>}
       <div className="cr-foot">
@@ -1421,15 +1426,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           </Button>
         )}
       </div>
-    </div>
+    </div></ConfigProvider>
   );
 }
 
-
-/** 对方系统原样的查重提示带着开头的符号（✅⛔📒 这类）；界面上不摆符号（规则 E），字照旧 */
-function 去符号(s: string): string {
-  return s.replace(/^[\p{Extended_Pictographic}\uFE0F]+/u, "");
-}
 
 /**
  * 企业版查重撞了（P0-7）：把撞到的那条摆出来，并给出口，而不是只说「已存在」。

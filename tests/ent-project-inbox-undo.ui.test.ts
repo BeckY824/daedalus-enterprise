@@ -154,22 +154,15 @@ it("判无效：先弹确认框，不点确定不交", async () => {
   } finally { await page.close(); }
 });
 
-it("切换视图（只读）中拒绝邀请：直接交、不弹「已拒绝」撤销条、行不消失，红字同「同意」被拒那一句", async () => {
+it("切换视图（只读）中：邀请的「同意」「拒绝」灰着点不动，不弹撤销条、一次都不交（T-1059）", async () => {
   const { page, errors } = await open(1280, true);
   try {
-    await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click();
-    await page.getByRole("alert").filter({ hasText: "正在切换视图（只读）：不能改任何数据" }).waitFor();
-    expect(await 调用(page)).toEqual([["回邀请", "m1", false]]);
-    expect(await page.locator(".undo-bar").count()).toBe(0);
-    expect(await page.getByText("已拒绝「", { exact: false }).count()).toBe(0);
-    await page.getByText("待我回的项目组邀请（2）").waitFor();
+    for (const 字 of [/^同\s*意$/, /^拒\s*绝$/]) for (const b of await page.getByRole("button", { name: 字 }).all()) expect(await b.isDisabled()).toBe(true);
+    await page.getByRole("button", { name: /^拒\s*绝$/ }).first().click({ force: true });
     await page.clock.runFor(12000);
+    expect(await page.locator(".undo-bar").count()).toBe(0);
     await page.getByText("待我回的项目组邀请（2）").waitFor();
-    expect(await 调用(page)).toEqual([["回邀请", "m1", false]]);
-    // 同意被拒：同一句红字
-    await page.getByRole("button", { name: /^同\s*意$/ }).first().click();
-    await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 1);
-    expect(await page.getByRole("alert").filter({ hasText: "正在切换视图（只读）" }).count()).toBeGreaterThan(0);
+    expect(await 调用(page)).toEqual([]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

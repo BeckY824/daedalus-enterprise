@@ -88,8 +88,8 @@ beforeEach(async () => {
   销管 = await 人("p3-smgr", "SALES", "sales_mgr");
   销售 = await 人("p3-s1", "SALES", "sales");
   同事 = await 人("p3-s2", "SALES", "sales");
-  客户 = (await prisma.customer.create({ data: { name: "QA-沟通客户", phone: "13800001103", salesOwnerId: 销售 } })).id;
-  别的客户 = (await prisma.customer.create({ data: { name: "QA-别的客户", phone: "13800001104", salesOwnerId: 销售 } })).id;
+  客户 = (await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "QA-沟通客户", phone: "13800001103", salesOwnerId: 销售 } })).id;
+  别的客户 = (await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "QA-别的客户", phone: "13800001104", salesOwnerId: 销售 } })).id;
   项目 = (await prisma.project.create({ data: { customerId: 客户, ownerId: 销售, creatorId: 销售, name: "QA-沟通项目", phase: "线索", node: "潜客培育" } })).id;
   当(销售);
 });

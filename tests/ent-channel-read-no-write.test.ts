@@ -62,8 +62,9 @@ describe("读页面不写库：主渠道只在建渠道时挂", () => {
 
   it("channel-main.ts 里的读函数（读主渠道们、主渠道入口们、能落的主渠道入口、新数据渠道不行）不写库", () => {
     const s = 读("src/lib/enterprise/channel-main.ts");
-    for (const 名 of ["读主渠道们", "主渠道入口们", "能落的主渠道入口", "新数据渠道不行"]) {
-      const 起 = s.indexOf(`export async function ${名}(`);
+    for (const 名 of ["读主渠道们", "主渠道入口们", "读主渠道入口们", "能落的主渠道入口", "新数据渠道不行"]) {
+      // 主渠道入口们 只做请求内记住，库在 读主渠道入口们 里读（T-0727）：两个都守
+      const 起 = s.search(new RegExp(`(export )?(async )?function ${名}\\(`));
       expect(起, 名).toBeGreaterThan(-1);
       const 下一个 = s.slice(起 + 1).search(/\n(export |\/\*\*|async function )/);
       const 体 = s.slice(起, 下一个 < 0 ? undefined : 起 + 1 + 下一个);

@@ -69,6 +69,7 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换,
     const 新 = { ...余, customerId: 目标, customerName: 文 ? 文.split(" · ")[0] : (现Ref.current as { customerName?: string }).customerName } as Proposal & { 换自?: string; projectId?: string; 现值?: Readonly<Record<string, string>> };
     if (目标 === 原) delete 新.换自; else 新.换自 = 原;
     delete 新.projectId; // 关联项目是按客户取的，换人要重选
+    delete (新 as { contactId?: string }).contactId; // 联系人是上一位客户的（T-0727）；新这位只有一位联系人的总闸会默认带上
     const 值 = 读().卡们.find((c) => c.id === 自己)?.现值值;
     if (值 && (现Ref.current.kind === "update_customer" || 现Ref.current.kind === "set_status")) 新.现值 = 值;
     // 备注是整段覆盖写的：去掉前一位的原备注、接在新这位的后面；换回最初那位且没改过字 = 还原最初写的

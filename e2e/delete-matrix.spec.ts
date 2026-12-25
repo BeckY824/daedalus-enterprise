@@ -202,7 +202,7 @@ test("企业版删项目上的一条沟通：「…」→ 删除，确认条长�
 
   await 登录(page);
   await page.goto(`/projects/${项目.id}`);
-  const 那条 = page.getByRole("main").getByText(`电话聊了报价${戳}`);
+  const 那条 = page.getByRole("main").getByText(`电话聊了报价${戳}`).filter({ visible: true }); // 手机第一屏的「上次沟通」电脑上藏着，不算
   await expect(那条).toBeVisible();
 
   const 删一次 = async () => {

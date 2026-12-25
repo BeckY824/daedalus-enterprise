@@ -24,8 +24,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Modal } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import ReasonChips, { 原因成句, 原因缺话, 原因选齐, type 原因设定 } from "@/components/ReasonChips";
-import ReasonWrite, { type 填写设定 } from "@/components/ReasonWrite";
-import { 手填原因缺话, 规整手填原因 } from "@/lib/enterprise/reason-text";
+import ReasonWrite, { 填写缺话, type 填写设定 } from "@/components/ReasonWrite";
+import { 规整手填原因 } from "@/lib/enterprise/reason-text";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
@@ -122,7 +122,7 @@ export default function ConsequenceDialog({
   }
 
   const 原因值 = 填写 ? 规整手填原因(写) : 原因 ? 原因成句(原因, 选, 写) : undefined;
-  const 填写缺 = 填写 ? 手填原因缺话(写, 填写.门槛, 填写.来源) : null;
+  const 填写缺 = 填写 ? 填写缺话(写, 填写) : null;
   const 原因齐 = 填写 ? !填写缺 : !原因 || 原因选齐(原因, 选, 写);
   const 要凭证 = !!凭证 && (选 === 凭证.当原因是 || 要附件佐证(原因值)); // 选「其他」手打同一个意思也要传（T-0878，服务端同一处判）
   const 能确认 = 原因齐 && (!再选 || !!再选了) && (!须知 || 勾) && !忙;
@@ -160,7 +160,7 @@ export default function ConsequenceDialog({
       keyboard={!忙}
       closable={false}
       destroyOnHidden
-      className="csq"
+      className={填写 ? "csq csq-write" : "csq"}
       footer={
         <div className="csq-foot">
           <Button onClick={取消} disabled={忙} type={默认否 ? "primary" : undefined} autoFocus={默认否}>

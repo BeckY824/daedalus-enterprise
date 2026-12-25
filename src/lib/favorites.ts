@@ -3,7 +3,7 @@ import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trac
 import { prisma } from "@/lib/prisma";
 import { 系统写 } from "@/lib/team-scope";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
-import { getSetting } from "@/lib/settings";
+import { getSetting, 设置原值们 } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
@@ -90,7 +90,12 @@ export async function 备好星标(userId: string): Promise<boolean> {
   return (await 星的来处(userId)) === null;
 }
 
-export async function 收藏了吗(userId: string, customerId: string): Promise<boolean> {
+/** 亮着 = 调用处读客户那一句顺带读到的星标行：设置缓存里看得出没有老收藏要搬（老键应用里只读不写、「已搬」只增不删）就直接用它，不另查 */
+export async function 收藏了吗(userId: string, customerId: string, 亮着?: boolean): Promise<boolean> {
+  if (亮着 !== undefined) {
+    const 记号 = await 设置原值们([老收藏键(userId), 已搬键(userId)]);
+    if (!记号.has(老收藏键(userId)) || 记号.has(已搬键(userId))) return 亮着;
+  }
   // 平常一句（同列表那一路）；老收藏还没搬的才走 星的来处。不过限定层：调用方传的是已经看得到的客户
   const 亮 = await 这几位里点亮的(userId, [customerId]);
   if (亮) return 亮.has(customerId);

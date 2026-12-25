@@ -13,13 +13,13 @@ const plugin: Plugin = { name: "follow-err-1215a25", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>window.__方式们;export const 发起主体选项=async()=>window.__主体们??null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true});"));
-  stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__calls.push(x);return window.__回??{ok:true,id:'f1'}}; export const completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
+  stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__calls.push(x);if(window.__抛)throw new Error(window.__抛);return window.__回??{ok:true,id:'f1'}}; export const completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no'});");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
-  const r = await build({ stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {App} from 'antd'; import C from '@/app/(app)/customers/[id]/FollowUpForm'; createRoot(document.getElementById('root')).render(<App><C open={true} onClose={()=>{}} onSaved={()=>{}} customerId="c1" aiEnabled={false}/></App>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
+  const r = await build({ stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client'; import {App} from 'antd'; import C from '@/app/(app)/customers/[id]/FollowUpForm'; createRoot(document.getElementById('root')).render(<App><C open={true} onClose={()=>{}} onSaved={()=>{}} customerId="c1" aiEnabled={false}/></App>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -97,6 +97,27 @@ for (const 宽 of [1024, 390]) {
       expect(r.x + r.width).toBeLessThanOrEqual(宽);
       await page.locator("#content").fill("聊了报价和交期");
       await expect.poll(() => 行.count(), { timeout: 5000 }).toBe(0);
+    } finally { await page.close(); }
+  });
+}
+
+/** 登录失效时点保存（T-1118）：保存动作抛错、认一次是 401 = 叫先复制写好的字、给复制钮，字不丢 */
+for (const [状态, 话] of [[401, "登录已失效，先复制写好的字，再重新登录"], [200, "保存失败，请刷新确认结果后重试"]] as const) {
+  it(`记沟通：保存动作抛错、page-version 回 ${状态}`, async () => {
+    const page = await 开(null);
+    try {
+      await page.route("**/api/page-version", (r) => r.fulfill({ status: 状态, contentType: "application/json", body: "{}" }));
+      await page.evaluate(() => { (window as unknown as { __抛: string }).__抛 = "unexpected response"; });
+      await 填发生时间(page);
+      await page.locator("#content").fill("聊了报价和交期");
+      await 键(page).click();
+      await expect.poll(() => page.locator(".fm-foot-err").innerText(), { timeout: 5000 }).toContain(话);
+      expect(await page.locator("#content").inputValue()).toBe("聊了报价和交期");
+      expect(await page.getByTestId("login-expired-copy").count()).toBe(状态 === 401 ? 1 : 0);
+      if (状态 === 401) {
+        await page.getByTestId("login-expired-copy").click();
+        await expect.poll(() => page.getByTestId("login-expired-copy").innerText()).toMatch(/已复制|复制不了/);
+      }
     } finally { await page.close(); }
   });
 }

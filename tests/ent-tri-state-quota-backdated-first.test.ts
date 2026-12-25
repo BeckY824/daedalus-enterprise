@@ -70,6 +70,7 @@ beforeEach(async () => {
   mocks.user = { ...mocks.user, id: 乙 };
   渠道 = (await prisma.channel.create({ data: { name: "小红", channelOwnerId: 乙 } })).id;
   客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 乙, createdAt: 那天(400) } })).id;
+  await prisma.contact.create({ data: { name: "联系人甲", customerId: 客户 } });
   await 开三态();
   invalidateSettingsCache();
   await 用过额度(客户, 150);
@@ -145,6 +146,7 @@ describe("建项目带出的首条沟通补录早日期：每个入口都回满�
         await 查重领取记沟通(tx, 乙, id, 好, new Date(), 带出);
       });
       const 客户乙 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 乙, createdAt: 那天(400) } })).id;
+      await prisma.contact.create({ data: { name: "联系人乙", customerId: 客户乙 } });
       await 用过额度(客户乙, 150);
       await 建(客户乙, false);
       expect(await 看(客户乙)).toMatchObject({ 额度用了: 1, 暂缓: 1, 重置日: null });

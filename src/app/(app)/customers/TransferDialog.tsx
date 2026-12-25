@@ -10,6 +10,8 @@
  *   自动 = 不选人，服务端一位一位按新线索的自动分配挑销售（按客户区域定内贸 / 外贸、本月分得最少的优先，前面刚分出去的算进去）；
  *   勾到的不是暂不分配的那几位不自动分、框里先说清楚为什么，留在原处（可以改用指定分配）。分完框里原地列出分给了谁、几位没分成及原因
  */
+import ReasonWrite from "@/components/ReasonWrite";
+import { 手填原因缺话, 规整手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
 import { 指定选项 } from "@/lib/enterprise/designate-options";
 import { useEffect, useRef, useState } from "react";
 import { useScrollErr } from "@/lib/use-scroll-err";
@@ -58,6 +60,8 @@ export default function TransferDialog({
   取转走,
   申请,
   原因选项 = [],
+  门槛,
+  草稿键,
   自己,
   是字,
   做,
@@ -82,6 +86,9 @@ export default function TransferDialog({
   申请?: boolean;
   /** 字典「转让原因」；空 = 不问 */
   原因选项?: readonly string[];
+  /** 原因填写开着（T-1041）：原因直接写（仍可不写），带门槛；没给 = 照旧点选 */
+  门槛?: 原因门槛;
+  草稿键?: string;
   /** 我是谁：转给自己不问原因 */
   自己?: string;
   /** 确认键的字；不给 = 「转给 X」 */
@@ -209,12 +216,15 @@ export default function TransferDialog({
   }, [open, 谁, 取转走]);
 
   const 名 = 固定人?.label ?? 人们.find((p) => p.value === 谁)?.label ?? "";
-  const 要原因 = 原因选项.length > 0 && (自动中 || 谁 !== 自己);
+  const 要原因 = (!!门槛 || 原因选项.length > 0) && (自动中 || 谁 !== 自己);
+  const 收草稿 = useRef<(() => void) | null>(null);
+  const 交的原因 = () => (门槛 ? 规整手填原因(写) || null : 合其他(选, 写));
   // 预览取失败 / 没取到：不知道是不是上级直转，原因框照样摆出来、先要填（上级身份服务端必填；负责人本人转时服务端不看这句），不等服务端回「请写原因」
   const 没取到 = !!取转走 && !!转走 && 转走.谁 === 谁 && !!转走.没取到;
   const 要说明 = !自动中 && !!谁 && !!转走 && 转走.谁 === 谁 && (!!转走.原?.要说明 || 没取到);
+  const 手填缺 = 门槛 && 要原因 && !要说明 && 规整手填原因(写) ? 手填原因缺话(写, 门槛, "转让") : null;
   const 说明预览: 转走项目预览 | null | undefined = 没取到 ? { 项目数: 0, 项目: [], 要说明: true } : 转走?.原;
-  const 原因齐 = !要原因 || 选 !== 其他项 || hasVisibleText(写);
+  const 原因齐 = !要原因 || (门槛 ? !手填缺 : 选 !== 其他项 || hasVisibleText(写));
   const 转走好了 = !取转走 || (转走 && 转走.谁 === 谁);
   /** 勾了随客户转的同事项目算进「会一起转走的 N 个项目」 */
   const 转走说法 = 转走?.原 ? 转走项目说法(含勾选(转走.原, 逐项)) : 转走?.说法;
@@ -222,7 +232,7 @@ export default function TransferDialog({
   const 等预览 = !自动中 && !!谁 && !!取转走 && !转走好了;
   const 能转 = (自动中 || !!谁) && !(定向 && 限.混话) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(说明));
   /** 确认键为什么灰（T-0456）：和 能转 同一组条件 */
-  const 灰因 = 忙 || 能转 ? null : 转让缺话({ 要选人: !自动中 && !谁, 混线话: 定向 && 限.混话, 等预览, 原因缺: 原因齐 ? null : 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明 });
+  const 灰因 = 忙 || 能转 ? null : 转让缺话({ 要选人: !自动中 && !谁, 混线话: 定向 && 限.混话, 等预览, 原因缺: 原因齐 ? null : 手填缺 ?? 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明 });
   /** true 要确认 / false 直接生效 / undefined 说不清（还在取、取不到） */
   const 是申请: boolean | undefined = !谁 ? undefined : 申请 ?? (转走好了 ? 转走?.要确认 : undefined);
 
@@ -232,7 +242,7 @@ export default function TransferDialog({
     set错("");
     let r: 自动结果;
     try {
-      r = await 自动.做(要原因 ? 合其他(选, 写) : null);
+      r = await 自动.做(要原因 ? 交的原因() : null);
     } catch (出错) {
       r = { ok: false, error: 动作出错话(出错, "没分成，请稍后再试") };
     }
@@ -248,7 +258,7 @@ export default function TransferDialog({
     if (!能转 || !谁) return;
     set忙(true);
     set错("");
-    const 因 = await 跑出原因(() => 做(谁, 要原因 && !要说明 ? 合其他(选, 写) : null, 定向 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 说明.trim(), 随转: 随转的(逐项) } : undefined));
+    const 因 = await 跑出原因(() => 做(谁, 要原因 && !要说明 ? 交的原因() : null, 定向 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 说明.trim(), 随转: 随转的(逐项) } : undefined));
     set忙(false);
     if (因) return set错(因);
     onClose(true);
@@ -450,12 +460,16 @@ export default function TransferDialog({
           {要说明 && 批量 && <div className="cd-transfer-mut" role="note">一次转多位客户时，同事在推的项目都保留原负责人；要一起转请一位一位转</div>}
           {要说明 && <逐项选块 预览={转走?.原} 选={逐项} 改={set逐项} 忙={忙} />}
           {要说明 && <说明框 预览={说明预览} 值={说明} 改={set说明} 忙={忙} onEnter={() => void 转()} />}
-          {等预览 && 要原因 && (
+          {等预览 && 要原因 && !门槛 && (
             <div className="csq-why" data-testid="transfer-why-pending">
               <span className="cu-tr-skel" aria-busy>正在确认转让原因怎么填</span>
             </div>
           )}
-          {(谁 || 自动中) && 要原因 && !要说明 && !等预览 && (
+          {门槛 && (谁 || 自动中) && 要原因 && !要说明 && (
+            <ReasonWrite 收草稿={收草稿} 写={写} disabled={忙} on写={(v) => { set写(v); set错(""); }}
+              填写={{ 叫: "转让原因（可不写）", 门槛, 来源: "转让", 可不写: true, 提示: `可不写；要写就写清为什么转，至少 ${门槛.字} 个字`, 草稿键: 草稿键 ?? null }} />
+          )}
+          {!门槛 && (谁 || 自动中) && 要原因 && !要说明 && !等预览 && (
             <div className="csq-why" role="radiogroup" aria-label="转让原因">
               <div className="csq-why-h">转让原因（可不选）</div>
               <div className="csq-chips">

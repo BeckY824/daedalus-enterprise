@@ -154,6 +154,7 @@ describe("扫库收回", () => {
     // 老板 = 系统管理员（director、没设业务线），乙、丙 = 销售
     await prisma.entMember.createMany({ data: [{ userId: 老板.id, bizRole: "director" }, { userId: 乙.id }, { userId: 丙.id }] });
     客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 乙.id } })).id;
+    await prisma.contact.create({ data: { name: "联系人甲", customerId: 客户 } });
     vi.stubEnv("CRM_ENTERPRISE", "1");
   });
   afterEach(() => { vi.unstubAllEnvs(); });
@@ -262,6 +263,7 @@ describe("扫库收回", () => {
     expect(await 公海超时收回(老板, 天后(5))).toBe(0);
     // 挂在另一个客户下：⑧ 起多项目客户整体进客户公海，同一客户的第二个项目跟着客户走、不单独收
     const 客户乙 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 乙.id } })).id;
+    await prisma.contact.create({ data: { name: "联系人乙", customerId: 客户乙 } });
     await 项目(乙.id, { createdAt: 天后(-40), customerId: 客户乙 });
     expect(await 公海超时收回(老板, 天后(5))).toBe(0);
     await setSetting("orgRules", 开着({ 潜客培育: 3 }));

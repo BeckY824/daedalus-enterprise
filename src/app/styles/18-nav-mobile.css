@@ -15,9 +15,7 @@
 @media (prefers-reduced-motion: reduce) { .nav-prog::before { animation: none; width: 100%; } }
 /* 名单行：点的那一行立刻是选中的样子，原来选中的那一行先让出来（新页一提交 .on 就换过去，两边对得上） */
 :root:root .roster-row:has(> .nav-pend), :root:root .roster-row:has(> .nav-pend):hover { background: var(--brand-bg); }
-:root:root .roster-row:has(> .nav-pend)::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 999px; background: var(--brand); }
 :root:root .pane-rows:has(.nav-pend) .roster-row.on:not(:has(> .nav-pend)) { background: transparent; }
-:root:root .pane-rows:has(.nav-pend) .roster-row.on:not(:has(> .nav-pend))::before { content: none; }
 /* 左栏（审查补）：点的那一项立刻是选中的样子，原来选中的那项同时退掉，照名单行的写法。
    选中底色平时是一块在各项之间滑的层（.rail-on-bg，layoutId）：等新页的这段时间不滑，
    直接画在点的那一项上、那块层先藏起来；新页一提交 .nav-pend 撤了，层已经在新的一项里（AppShell 的 去向）。

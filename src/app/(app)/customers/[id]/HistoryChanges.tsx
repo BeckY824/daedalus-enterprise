@@ -9,6 +9,7 @@
  *   - 项目：我看得到的项目一节一节（当前打开的项目默认展开），各自建档一格 + 变更；看不到的只写个数
  * 原来项目区右栏「项目进程变更」卡、卡里「客户状态」一段、没项目时左栏的状态留痕，都挪到这里
  */
+import { useViewAs } from "@/components/ViewAsContext";
 import "./history-changes.css";
 import "../merge.css";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -324,6 +325,7 @@ const 撤钮 = (m: 合并单一条) => (m.kind === "联系人" ? "撤回合成" 
  * 数据由 CustomerPanel 和第一页一起取好递进来；没有合并单整块不摆
  */
 function MergeOrders({ 们, set们 }: { 们: 合并单一条[]; set们: React.Dispatch<React.SetStateAction<合并单一条[] | null>> }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   const [问后果, 后果框] = useConsequence();
   const [结果, set结果] = useState<Record<string, { 没还原: { 类: string; 原因: string }[]; 提示?: string }>>({});
@@ -364,7 +366,7 @@ function MergeOrders({ 们, set们 }: { 们: 合并单一条[]; set们: React.Di
                 <span className="mrg-order-k">{m.kind === "联系人" ? "合成" : "合并"}</span>
                 <span className="mrg-order-t" title={题(m)}>{题(m)}</span>
                 <span className="mrg-order-s" title={fmtDateTime(m.at)}>{m.status === "已撤回" ? "已撤回" : smartTime(m.at)}</span>
-                {m.能撤 && <Button size="small" onClick={() => 撤(m)} data-testid="merge-undo">{撤钮(m)}</Button>}
+                {!视图中 && m.能撤 && <Button size="small" onClick={() => 撤(m)} data-testid="merge-undo">{撤钮(m)}</Button>}
               </div>
               {m.被并备注 && <p className="mrg-note mrg-order-remark" title={m.被并备注} data-testid="merge-from-remark">并进来那家的备注（没合进来）：{m.被并备注}</p>}
               {撤了 && (
@@ -394,6 +396,7 @@ function MergeOrders({ 们, set们 }: { 们: 合并单一条[]; set们: React.Di
  * 撤回结果写在那一张下面（同第一批）。刷新后读合并单里存的没还原
  */
 function ProjectMergeOrders({ 们, 撤了: 撤了单 }: { 们: 项目合并单一条[]; 撤了: (id: string) => void }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   const [问后果, 后果框] = useConsequence();
   const [结果, set结果] = useState<Record<string, 撤回结果>>({});
@@ -417,7 +420,7 @@ function ProjectMergeOrders({ 们, 撤了: 撤了单 }: { 们: 项目合并单�
                 <span className="mrg-order-k">合并</span>
                 <span className="mrg-order-t" title={全题}>{题(m)}</span>
                 <span className="mrg-order-s" title={fmtDateTime(m.at)}>{m.status === "已撤回" ? "已撤回" : smartTime(m.at)}</span>
-                {m.能撤 && <Button size="small" onClick={() => 撤(m)} data-testid="pmerge-undo">撤回合并</Button>}
+                {!视图中 && m.能撤 && <Button size="small" onClick={() => 撤(m)} data-testid="pmerge-undo">撤回合并</Button>}
               </div>
               {m.status === "已合并" && !m.能撤 && m.不能撤因 && <p className="mrg-note mrg-order-why" title={m.不能撤因} data-testid="pmerge-why">{m.不能撤因}</p>}
               {撤了 && 撤回结果话({ r: 撤了 })}

@@ -93,12 +93,12 @@ test("有项目时在客户档案记沟通：「新建沟通」开框、关联�
   const { 框, 正文 } = await 开记沟通框(page);
   await 填好存下(page, 框, 内容);
 
-  // 不跳页，这条出现在沟通记录卡里
+  // 不跳页，这条出现在沟通记录卡里（只认看得见的：手机第一屏的「上次沟通」电脑上藏着，字一样）
   await expect(page).toHaveURL(new RegExp(`/customers/${客户}`));
-  await expect(正文.getByText(内容).first()).toBeVisible();
+  await expect(正文.getByText(内容).filter({ visible: true }).first()).toBeVisible();
   // 刷新后还在：真的落库了，不只是界面上挂了一条
   await page.reload();
-  await expect(page.getByRole("main").getByText(内容).first()).toBeVisible();
+  await expect(page.getByRole("main").getByText(内容).filter({ visible: true }).first()).toBeVisible();
 
   // 库里：一条，记在这位客户名下，挂在这个项目上
   const 记的 = await db.followUp.findMany({ where: { customerId: 客户, content: 内容 }, include: { projectNode: { select: { projectId: true } } } });
@@ -135,7 +135,7 @@ test("带一张截图记沟通：不刷新页面，新的那条就能看到缩�
   await 框.locator('input[type="file"]').setInputFiles({ name: 图名, mimeType: "image/png", buffer: 图 });
   await expect(框.getByText(图名)).toBeVisible();
   await 填好存下(page, 框, 内容);
-  await expect(正文.getByText(内容).first()).toBeVisible();
+  await expect(正文.getByText(内容).filter({ visible: true }).first()).toBeVisible();
   // 不 reload：新的那条下面就有这张图的缩略图
   await expect(正文.getByRole("img", { name: 图名 }).first()).toBeVisible({ timeout: 15_000 });
   const 记的 = await db.followUp.findFirstOrThrow({ where: { customerId: 客户, content: 内容 }, select: { id: true } });
@@ -173,7 +173,7 @@ test("记录页的记沟通框（?do=followup，FollowUpForm 项目模式）带�
     if (await 知道了.isVisible()) await 知道了.click();
     await expect(框).toBeHidden({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
-  await expect(正文.getByText(内容).first()).toBeVisible();
+  await expect(正文.getByText(内容).filter({ visible: true }).first()).toBeVisible();
   const 记的 = await db.followUp.findFirstOrThrow({ where: { customerId: 客户, content: 内容 }, select: { id: true } });
   await expect.poll(() => db.attachment.count({ where: { followUpId: 记的.id } })).toBe(1);
   // 不 reload：新的那条下面就有这张图的缩略图

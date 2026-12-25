@@ -1,5 +1,6 @@
 "use client";
 
+import { Read钮 } from "@/components/ViewAsContext";
 import { useListKeep } from "@/lib/list-keep";
 import { useCallback, useEffect, useState } from "react";
 import { Switch } from "antd";
@@ -44,10 +45,10 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
   return (
     <div className="receive-cal" data-testid="receive-calendar">
       <div className="receive-cal-head">
-        <button type="button" className="receive-cal-nav" aria-label="上个月" data-testid="receive-cal-prev" onClick={() => set月(月加(月, -1))}>‹</button>
+        <Read钮 className="receive-cal-nav" aria-label="上个月" data-testid="receive-cal-prev" onClick={() => set月(月加(月, -1))}>‹</Read钮>
         <span className="receive-cal-month" data-testid="receive-cal-month">{月.slice(0, 4)} 年 {+月.slice(5)} 月</span>
-        <button type="button" className="receive-cal-nav" aria-label="下个月" data-testid="receive-cal-next" onClick={() => set月(月加(月, 1))}>›</button>
-        <button type="button" className="receive-cal-gear" aria-expanded={展开} data-testid="receive-cal-gear" onClick={() => set展开(!展开)}>设置</button>
+        <Read钮 className="receive-cal-nav" aria-label="下个月" data-testid="receive-cal-next" onClick={() => set月(月加(月, 1))}>›</Read钮>
+        <Read钮 className="receive-cal-gear" aria-expanded={展开} data-testid="receive-cal-gear" onClick={() => set展开(!展开)}>设置</Read钮>
       </div>
       {展开 && 历 && (
         <div className="receive-cal-set" data-testid="receive-cal-set">

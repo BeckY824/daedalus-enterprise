@@ -4,6 +4,7 @@
  * 手机底部导航（mobile-bottom-nav，二阶段 10.3）：从 AppShell 拆出，由它按需加载（客户列表首屏 JS 闸门，12-09）。
  * 格子本身见 lib/enterprise/mobile-tabs.ts；「速记」点了不跳页、弹挑客户的底部卡（MobileNoteSheet，再按需加载）。
  */
+import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { CalendarOutlined, TeamOutlined, EditOutlined, HomeOutlined } from "@ant-design/icons";
@@ -23,10 +24,11 @@ const 底栏图标: Record<string, React.ReactNode> = {
 };
 
 export default function MobileBottomNav({ 路径, 左栏键, 客户叫法, 要跟数, 逾期, 要跟说法, 去 }: { 路径: string; 左栏键: string[]; 客户叫法: string; 要跟数: number; 逾期: boolean; 要跟说法: string; 去: (href: string) => void }) {
+  const 视图中 = useViewAs();
   const [速记开着, set速记开着] = useState(false);
   const 亮 = useNavOwner(底栏亮根(路径), "底");
   const 地址 = useRailHref(亮, "底");
-  const 底栏 = 手机底栏格({ 开着: true, 路径, 亮, 左栏键, 客户叫法, 要跟数 });
+  const 底栏 = 手机底栏格({ 开着: true, 路径, 亮, 左栏键, 客户叫法, 要跟数 }).filter((t) => !(视图中 && t.动作 === "挑客户速记"));
   if (底栏.length === 0) return null;
   return (
     <>

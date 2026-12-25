@@ -149,3 +149,16 @@ it.each([1366, 375])("删回款卡 %ipx：「删除」那格折行，日期、�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("T-1087 删客户卡：只是提申请时说提交申请、处理前可撤回；直接删的还是原话", async () => {
+  const 删卡 = (补: Record<string, unknown> = {}) => ({ id: "d1", kind: "customer_delete", customerId: "c1", customerName: "测试客户", targetId: "c1", targetName: "测试客户", reason: "人说的", ...补 });
+  for (const [补, 话] of [[{ 走申请: true }, "提交申请，系统管理员同意后才删；处理前可撤回"], [{}, "此操作不可撤销（删后进回收站，30 天内可恢复）"]] as const) {
+    const { page, errors } = await open(390, 删卡(补));
+    try {
+      const 脚 = await page.locator(".prop-foot").innerText();
+      expect(脚).toContain(话);
+      expect(脚.includes("此操作不可撤销")).toBe(!("走申请" in 补));
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});

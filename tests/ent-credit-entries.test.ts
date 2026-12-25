@@ -20,6 +20,7 @@ const 入口们: [计量入口名, string, number][] = [
   ["ai-invite", "src/app/(app)/channels/ai.ts", 1],
   ["ai-research", "src/lib/research/stream.ts", 2],
   ["ai-coach-rec", "src/lib/enterprise/coach-rec-jobs.ts", 1],
+  ["ai-follow-rec", "src/lib/enterprise/follow-rec-summary.ts", 1],
   ["ai-profile-suggest", "src/lib/project/profile-suggest.ts", 1],
   ["ai-ask", "src/app/api/ai/stream/route.ts", 1],
   ["asr", "src/lib/enterprise/coach-rec-jobs.ts", 1],
@@ -42,7 +43,7 @@ afterEach(async () => {
   expect(await 对账()).toMatchObject({ 成立: true });
 });
 
-describe("12 个入口源码都接了计量（入口名 + 配置取点数，不再用写死常量）", () => {
+describe("13 个入口源码都接了计量（入口名 + 配置取点数，不再用写死常量）", () => {
   for (const [名, 文件, 次数] of 入口们) {
     it(`${名}：${文件} 里 ${次数} 处`, () => {
       const src = readFileSync(文件, "utf8");
@@ -52,7 +53,7 @@ describe("12 个入口源码都接了计量（入口名 + 配置取点数，不�
       expect(src).not.toMatch(/预估点数\["/);
     });
   }
-  it("入口表恰好 12 个，和默认点数表一一对应", () => {
+  it("入口表恰好 13 个，和默认点数表一一对应", () => {
     expect(入口们.map((x) => x[0]).sort()).toEqual(Object.keys(默认预估点数).sort());
   });
 });

@@ -25,7 +25,7 @@ import type { 项目主题们 } from "@/lib/enterprise/coach-topic-db";
 import { CoachRecConfirm } from "./CoachRecConfirm";
 import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept, 草稿保留天, 是停录因, 上传拒话 } from "@/lib/enterprise/coach-rec";
 import { 文件名打码 } from "@/lib/enterprise/notice-mask";
-import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
+import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel"; import { 沟通录音须知 } from "@/components/CoachRecorder/panel-util";
 import { 开录音面板, useRecEntry } from "@/components/CoachRecorder/panel-store";
 import { 传文件慢话, 建片队列, 再传没用 } from "@/components/CoachRecorder/uploader";
 import { 能另存的段, 另存一段 } from "@/components/CoachRecorder/panel-util";
@@ -83,9 +83,9 @@ type 阶段 = { k: "选" } | { k: "问换"; 旧: 录音给界面 } | { k: "传";
 /**
  * 传录音文件的框。续 = 从草稿条点进来、要接着传的那条（选的文件对不上就问换不换）
  */
-export function CoachRecUploadModal({ projectId, 项目名, 续, 可提交 = false, 关 }: { projectId: string; 项目名: string; 续?: 录音给界面 | null; 可提交?: boolean; 关: () => void }) {
+export function CoachRecUploadModal({ projectId, 用途, 项目名, 续, 可提交 = false, 关 }: { projectId: string; /** 不带 = 录音点评（T-0519） */ 用途?: "沟通"; 项目名: string; 续?: 录音给界面 | null; 可提交?: boolean; 关: () => void }) {
   const router = useRouter();
-  const [文件, set文件] = useState<File | null>(null);
+  const [文件, set文件] = useState<File | null>(null); const 记名 = 用途 ? `${projectId}:${用途}` : projectId;
   const [时长, set时长] = useState<number | null>(null);
   const [阶, set阶] = useState<阶段>({ k: "选" });
   useHeldFiles(文件 && 阶.k !== "完" ? 1 : 0);
@@ -118,12 +118,12 @@ export function CoachRecUploadModal({ projectId, 项目名, 续, 可提交 = fal
 
   /** 找这个文件能接着传的那条：草稿条点进来的、或本机记过的；服务器上还在上传中（接着传）或已经待提交（上次其实传完了）才算 */
   const 找续 = async (f: File): Promise<录音给界面 | null> => {
-    const 候选 = 续?.status === "上传中" && 是这个文件(续, f) ? 续.id : 读记(projectId)[文件指纹(f)];
+    const 候选 = 续?.status === "上传中" && 是这个文件(续, f) ? 续.id : 读记(记名)[文件指纹(f)];
     if (!候选) return null;
     const r = await 调(`/api/coach-rec/${候选}/status`);
     const 录 = r.ok ? (r.体.录音 as 录音给界面) : null;
     if ((录?.status === "上传中" || 录?.status === "待提交") && 录.总字节 === f.size) return 录;
-    写记(projectId, 文件指纹(f), null);
+    写记(记名, 文件指纹(f), null);
     return null;
   };
 
@@ -137,7 +137,7 @@ export function CoachRecUploadModal({ projectId, 项目名, 续, 可提交 = fal
     let 录 = await 找续(文件).catch(() => null);
     if (录?.status === "待提交") {
       // 上次「传完」其实成了（回话路上断了）：直接显示完成，不新开、不重传
-      写记(projectId, 文件指纹(文件), null);
+      写记(记名, 文件指纹(文件), null);
       set阶({ k: "完", 录音: 录 });
       router.refresh();
       return;
@@ -145,14 +145,14 @@ export function CoachRecUploadModal({ projectId, 项目名, 续, 可提交 = fal
     if (!录) {
       const r = await 调("/api/coach-rec/start", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ projectId, sourceKind: "上传", fileName: 文件.name, bytes: 文件.size, mime: 文件.type }),
+        body: JSON.stringify({ 用途, projectId, sourceKind: "上传", fileName: 文件.name, bytes: 文件.size, mime: 文件.type }),
       }).catch(() => null);
       if (!r || !r.ok) {
         set阶({ k: "选" });
         return set错(r ? 话(r, "没开始传，请重试") : "网络断了，没开始传，请重试");
       }
       录 = r.体.录音 as 录音给界面;
-      写记(projectId, 文件指纹(文件), 录.id);
+      写记(记名, 文件指纹(文件), 录.id);
     }
     const 收过 = new Map(录.已收片.filter((x) => x.段 === 1).map((x) => [x.片, x.字节]));
     const 片数 = Math.ceil(文件.size / 片上限字节);
@@ -199,7 +199,7 @@ export function CoachRecUploadModal({ projectId, 项目名, 续, 可提交 = fal
     // 项目进了公海 / 没权限了：再点「继续」也没用，不给
     if (f && !f.ok && 是停录因(f.体.error)) { set阶({ k: "选" }); return set错(上传拒话(f.体.error)); }
     if (!f || !f.ok) return set阶({ k: "停", 已, 为什么: f ? 话(f, "没传完") : "网络断了" });
-    写记(projectId, 文件指纹(文件), null);
+    写记(记名, 文件指纹(文件), null);
     set阶({ k: "完", 录音: f.体.录音 as 录音给界面 });
     router.refresh();
   };
@@ -233,7 +233,7 @@ export function CoachRecUploadModal({ projectId, 项目名, 续, 可提交 = fal
   return (
     <Modal open title="传录音文件" onCancel={关框} destroyOnHidden width={520} maskClosable={false} className="crec-modal" footer={底}>
       <div className="crec-form" data-testid="crec-upload">
-        <div className="crec-notice" data-testid="crec-upload-notice">录音会上传做转写。录音里可能有客户、同事的声音：原声只有你和项目负责人能听；转写和要点给能看这条点评的人看。</div>
+        <div className="crec-notice" data-testid="crec-upload-notice">{用途 ? 沟通录音须知 : "录音会上传做转写。录音里可能有客户、同事的声音：原声只有你和项目负责人能听；转写和要点给能看这条点评的人看。"}</div>
         <div className="crec-row"><span className="crec-k">关联项目</span><span className="crec-v crec-ellipsis" title={项目名}>{项目名}</span></div>
         {阶.k !== "完" && (
           <>

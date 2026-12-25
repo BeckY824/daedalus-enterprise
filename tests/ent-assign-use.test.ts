@@ -354,6 +354,8 @@ describe("新建线索向导：五种分配方式都生效（10-27 A7）", () =>
       当(我);
       号++;
       const cid = (await prisma.customer.create({ data: { name: `页客户${号}`, phone: `1392222${String(号).padStart(4, "0")}`, salesOwnerId: 我 } })).id;
+      // 没有联系人的客户首条记成项目进程、不拨最近跟进（T-0727）；这里要的是首条沟通
+      await prisma.contact.create({ data: { customerId: cid, name: "页联系人", isPrimary: true } });
       const r = await 以谁的身份(我, () => 给客户建项目({
         customerId: cid,
         项目: { name: `页项目${号}`, amount: 0, currency: "CNY", ownerId: 给, 分配方式: 0, 业务线: "内贸" },

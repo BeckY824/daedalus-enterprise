@@ -5,6 +5,7 @@
  * 传凭证、看凭证、删凭证；「财务确认」「撤销确认（原因必填）」；已确认的写确认人和时刻，并锁住（不能删回款、不能改汇率、不能再传 / 删凭证）。
  * 凭证没开 / 看不到金额的人：服务端不给 p.凭证卡，父级不渲染这一块，回款卡和以前一字不差。按钮只认服务端旗（能传 / 能确认 / 能撤销），只能看的人不摆按钮。
  */
+import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Modal, Radio } from "antd";
@@ -16,7 +17,7 @@ import { ProofFiles } from "./ProofFiles";
 import { 确认回款Action, 撤销回款确认Action } from "./proof-actions";
 
 /** 撤销确认的问话框：回款卡自带的和关着凭证时的最小入口共用 */
-function useRevokeConfirm(paymentId: string, 金额字: string) {
+function useRevokeConfirm(paymentId: string, 金额字: string, 门槛?: 原因门槛) {
   const router = useRouter();
   const [问后果, 后果框] = useConsequence();
   const 问撤销 = () => 问后果({
@@ -26,7 +27,9 @@ function useRevokeConfirm(paymentId: string, 金额字: string) {
       { 标: "会发生", 话: "撤销后这笔回款又能删、能改汇率、能传 / 删凭证", 级: "警" },
       { 标: "留痕", 话: "撤销原因和原来的确认人、确认时刻都会记进操作记录", 级: "常" },
     ],
-    原因: { 选项: 撤销确认原因选项, 叫: "撤销原因" },
+    ...(门槛
+      ? { 填写: { 叫: "撤销原因", 门槛, 来源: "撤销回款" as const, 提示: `写清哪里确认错了，至少 ${门槛.字} 个字`, 草稿键: `撤销回款:${paymentId}` } }
+      : { 原因: { 选项: 撤销确认原因选项, 叫: "撤销原因" } }),
     是: "撤销确认",
     做: async (原因) => {
       const r = await 撤销回款确认Action(paymentId, 原因 ?? "");
@@ -38,8 +41,8 @@ function useRevokeConfirm(paymentId: string, 金额字: string) {
 }
 
 /** 凭证开关关着、财务管理开着时，系统管理员在已确认回款行上的「撤销确认」（服务端只给系统管理员，见 撤销确认入口of）；别的什么都不摆 */
-export function PayRevokeOnly({ paymentId, 金额字 }: { paymentId: string; 金额字: string }) {
-  const [问撤销, 后果框] = useRevokeConfirm(paymentId, 金额字);
+export function PayRevokeOnly({ paymentId, 金额字, 门槛 }: { paymentId: string; 金额字: string; 门槛?: 原因门槛 }) {
+  const [问撤销, 后果框] = useRevokeConfirm(paymentId, 金额字, 门槛);
   return (
     <>
       <Button type="link" size="small" danger className="pp-btn" data-testid="pay-revoke-only" onClick={() => void 问撤销()}>撤销确认</Button>
@@ -50,7 +53,7 @@ export function PayRevokeOnly({ paymentId, 金额字 }: { paymentId: string; 金
 
 export function PayProof({ paymentId, projectId, 凭证, 金额字 }: { paymentId: string; projectId: string; 凭证: 回款凭证数据; 金额字: string }) {
   const router = useRouter();
-  const [问撤销, 后果框] = useRevokeConfirm(paymentId, 金额字);
+  const [问撤销, 后果框] = useRevokeConfirm(paymentId, 金额字, 凭证.原因门槛);
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
   const [问选, set问选] = useState(false);

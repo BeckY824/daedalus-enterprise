@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const 不留草稿: Record<string, string> = {
+  "src/app/(app)/projects/[id]/ReasonBoxes.tsx": "终止 / 丢单框里关着手写开关时的补充说明：从项目详情挪出来、原来就每次打开清空；手写开着时走 ReasonWrite，自带草稿",
   "src/app/(app)/delete-requests/DeleteRequestsView.tsx": "删除申请的拒绝理由框：一句话（200 字内）、点拒绝就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/projects/ShareConfirmBar.tsx": "共享确认的拒绝理由框：一句话（200 字内）、点确定拒绝就发出去；丢了重写一句，不值得留草稿",
   "src/app/(app)/script-library/StarPending.tsx": "待确认录音的话术摘要框（确认人几句话写成话术）和驳回理由框：摘要由录音要点摘出、驳回一句话；录音原处还在，丢了重写；摘要来自带号码的通话，不留在浏览器里",

@@ -5,6 +5,7 @@
  * 只收图片和 PDF（凭证accept / 凭证不收说明，服务端同一份规则再判）；大小上限沿用项目附件（附件上限字节）；
  * 失败说清原因，失败的文件留着、一点就重试；上传中不收第二下（防重复建）。能传 / 能删由父级按服务端旗给，这里不另判。
  */
+import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import { useRef, useState } from "react";
 import { Button, Tooltip } from "antd";
 import { useRouter } from "next/navigation";
@@ -36,6 +37,7 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
   const [失败们, set失败们] = useState<没传上[]>([]);
   const [本批多张, set本批多张] = useState(false);
   const [能退回, set能退回] = useState(false);
+  const [原因门槛, set原因门槛] = useState<原因门槛 | null>(null);
   const [问后果, 后果框] = useConsequence();
 
   async function 取() {
@@ -43,6 +45,7 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
     if (!r.ok) { set错(r.error); return; }
     set列(r.附件们 as 文[]);
     set能退回(!!r.能退回);
+    set原因门槛(r.原因门槛 ?? null);
     // 个数按全部凭证（被退回的也算，留着作痕迹），被退回的另标一个数
     set个数(r.附件们.length);
     set退回数(r.附件们.filter((a) => (a as 文).已退回).length);
@@ -96,7 +99,9 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
     后果: [
       { 标: "会发生", 话: "凭证留在记录里并标「已退回」，不再算有效凭证；上传的人会收到通知，请他重传", 级: "警" },
     ],
-    原因: { 选项: 退回原因选项, 叫: "退回原因", 其他: 原因其他设定 },
+    ...(原因门槛
+      ? { 填写: { 叫: "退回原因", 门槛: 原因门槛, 来源: "凭证退回" as const, 提示: `写清哪里不对、要对方怎么改，至少 ${原因门槛.字} 个字`, 草稿键: `凭证退回:${f.id}` } }
+      : { 原因: { 选项: 退回原因选项, 叫: "退回原因", 其他: 原因其他设定 } }),
     是: "退回",
     做: async (原因) => {
       const r = await 退回凭证Action(f.id, 原因 ?? "");

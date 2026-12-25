@@ -24,10 +24,10 @@ import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 项目沟通须知, 记项目沟通Action, type 项目沟通须知结果 } from "../../projects/actions";
 import { 回公海文案, 回公海颜色, 预演回收日 } from "@/lib/enterprise/recycle-text";
 import { 下一步文字上限 } from "@/lib/project/project-fields";
-import { parseFollowUpDraft } from "./ai";
+import { parseFollowUpDraft } from "./ai"; import { useContactAskBox } from "./useContactAskBox"; import { 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
-import AiWait from "@/components/AiWait";
+import AiWait from "@/components/AiWait"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是原文件 } from "@/components/FollowRec/pending-original";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { clearJob, runJob } from "@/lib/ai-jobs";
 import { statusLabel } from "@/lib/business-config";
@@ -37,11 +37,11 @@ import FollowMethodSelect, { InitiatorSelect, useFollowHabit, useFollowInitiator
 import { 对得上的方式, 方式对类型 } from "@/lib/follow-method";
 import { useFormGuard } from "@/lib/form-guard";
 import { 卡点类型们, 影响等级们, 原因最多, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
-import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
+import { 选沟通附件 } from "@/components/FollowAttachments";
 import { 短沟通话of, 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import { MeaningNote, 意义话of, 内容没动不说, 首条状态条, 首条状态条要出, 拦与状态同因 } from "@/components/FollowMeaningLine";
-import { 附件of } from "@/lib/follow-attach-kind";
+import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
@@ -51,7 +51,7 @@ import { AI计划行, 顺排下次跟进 } from "./NextPlanPick";
 import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
-import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
+import { 动作出错话, 出错原话 } from "@/lib/stale-deploy"; import { 登录失效话 } from "@/lib/login-expired";
 import { 本人改沟通过时话, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import QuickDays from "@/components/QuickDays";
 
@@ -280,9 +280,10 @@ export default function FollowUpForm({
     return () => { 作废 = true; };
   }, [要须知, projectId]);
   const 须知r = 须知存 && 须知存.id === projectId ? 须知存.r : null;
-  const 须知 = 要须知 && 须知r && 须知r.ok && 须知r.能记 ? 须知r : null;
   /** 还在问：先别让保存，免得走错路 */
   const 须知问着 = 要须知 && !!projectId && !须知r;
+  // 换项目等回话时先照上一个项目的样子摆：撤了格子再摆，填好的「下一步」会丢，保存就被拦（T-0519）
+  const 摆的须知 = 须知r ?? (须知问着 ? 须知存?.r : null), 须知 = 要须知 && 摆的须知?.ok && 摆的须知.能记 ? 摆的须知 : null;
   const 项目模式 = !!须知 && type !== "TASK" && type !== "REMIND";
   /** 选的是交付结清的项目（服务端 项目沟通须知 回 售后回访）：这条只能记售后回访 */
   const 售后模式 = 项目模式 && 须知?.售后回访 === true;
@@ -374,7 +375,7 @@ export default function FollowUpForm({
     if (!record?.id && !record?.type && !人改过类型.current) form.setFieldsValue(默认方式(v?.有WhatsApp));
   }
 
-  const [aiText, setAiText] = useState("");
+  const [aiText, setAiText] = useState(""); const 录音 = useFollowRec(projectId, { 有框: !record?.id && !不算沟通的类型.includes(type), 开: open && !record?.id, 入口: `新建跟进:${给定客户 ?? "挑人"}:${record?.type ?? ""}${initialAiText ? ":速记" : ""}`, 附件: { 们: 附件们, 改: set附件们 } });
   /** 这一次解析走到哪儿了：null = 没解析过；有「起」没结果 = 跑着 */
   const [解析, set解析] = useState<{ 起: number; 结果?: string; 出错?: string } | null>(null);
   const aiLoading = Boolean(解析 && !解析.结果 && !解析.出错);
@@ -390,10 +391,9 @@ export default function FollowUpForm({
   /** 弹窗在解析途中被关掉：回来的结果没人接，不许再往一个已经关掉的表单里填 */
   const 这一次 = useRef(0);
 
-  // AI 面板的状态在关闭/保存的事件处理里重置（见 resetAi），
-  // 不放进 effect——react-hooks/set-state-in-effect 禁止，且事件里重置语义更准
-  function resetAi() {
-    这一次.current++;
+  // AI 面板状态在关闭/保存事件里重置、不进 effect（react-hooks/set-state-in-effect 禁止）。存成 = 刚保存成功：选的录音不带到下一条，只关框的再开还选着
+  function resetAi(存成 = false) {
+    这一次.current++; if (存成) { 录音.选(null); 录音.存好清(); }
     clearJob(任务键);
     setAiText("");
     setExtras(null);
@@ -405,36 +405,33 @@ export default function FollowUpForm({
     set更多开(null);
     set卡点(空卡点);
     set附件们([]);
-    set速记错(null);
-    set存后(null);
-    set停下看(false);
+    set速记错(null); set存后(null);
+    set停下看(false); 问联系人.清();
   }
   /*
     点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）。
     同一位客户的「新建跟进」是同一个弹窗；跟进页上挑人的，客户、联系人、商机不进草稿（下次重新挑）。
-    速记框带原文打开的不存：那是 AI 马上要填的
   */
   const 守 = useFormGuard({
     open,
     form,
-    // 11-17 起改老记录也留草稿（只存改过的格子，键带记录编号）；速记框带原文打开的照旧不存
+    // 11-17 起改老记录也留草稿（只存改过的格子，键带记录编号）；速记框带原文打开的照旧不存（那是 AI 马上要填的）
     草稿键: initialAiText ? null : record?.id ? `编辑跟进:${record.id}` : `新建跟进:${给定客户 ?? "挑人"}:${record?.type ?? ""}`,
     编辑: !!record?.id,
-    关: () => {
-      resetAi();
-      onClose();
-    },
+    关: () => { resetAi(); onClose(); },
     填过: () => aiText.trim() !== "" || (卡点.type !== "暂无卡点" && 卡点.reasons.length > 0) || 附件们.length > 0,
     不存: 给定客户 ? ["projectId"] : ["customerId", "contactId", "opportunityId", "projectId"],
     // 表单外头也是人打的字：AI 速记框、卡点那一块；截图录音存不进来，带回时说要重选
     额外: {
-      取: () => ({ aiText, 卡点 }),
+      取: () => ({ aiText, 卡点, 录音: 录音.稿 }),
       放: (x) => {
         if (typeof x.aiText === "string") setAiText(x.aiText);
         if (x.卡点 && typeof x.卡点 === "object") set卡点(带回卡点(x.卡点));
+        if (x.录音 !== undefined) 录音.带回(x.录音);
       },
     },
-    附件数: () => 附件们.length,
+    附件数: () => 附件们.filter((f) => !是原文件(f)).length, // 纪要原文自己留着、带回时重新挂上
+    afterOpenChange: 录音.记开完, on丢掉: 录音.清原文,
     // 带回的草稿里有方式：以草稿为准，个人习惯晚到也不盖它
     on带回: (v) => {
       if ("type" in v || "method" in v) 人改过类型.current = true;
@@ -610,15 +607,17 @@ export default function FollowUpForm({
     set成了字(字);
   }
 
+  const 问联系人 = useContactAskBox({ form, 给定客户, 卡点: 卡点字(卡点.type, 卡点.impact, 卡点.reasons), 再存: () => 保存().then((r) => { if (r.ok) 存成了(); return r; }), 记了进程: () => { resetAi(); 守.存好了(); onSaved(); }, 带录音: !!录音.id }); // 沟通须有联系人（T-0727）：被拦时就地选人或记为项目进程
   /** 保存（原型 g.save）：转圈 → 对勾在保存键里；没成原因浮在键上方，框留着可以再点 */
   async function 保存(): Promise<{ ok: boolean; error?: string }> {
+    if (收尾.current) return { ok: true }; // 已经存上、对勾还在：再点不再建一条（T-0519）
     if (存着) return { ok: false, error: "正在保存，请稍等" };
     if (不能改) return { ok: false, error: 不能改 };
     set存着(true);
     上次没成.current = null;
     拒.清();
     try {
-      const r = await onOk();
+      问联系人.起(); const r = await onOk(); 问联系人.收(r);
       if (!r.ok) {
         上次没成.current = r.error ?? null;
         const 锁 = 不能再改话(r.error);
@@ -637,7 +636,7 @@ export default function FollowUpForm({
       }
       return r;
     } catch (error) {
-      if (!error || typeof error !== "object" || !("errorFields" in error)) { const 话 = 动作出错话(error, "保存失败，请刷新确认结果后重试"); 拒.落(话); return { ok: false, error: 话 }; }
+      if (!error || typeof error !== "object" || !("errorFields" in error)) { const 话 = 动作出错话(error, (await 登录失效话()) ?? "保存失败，请刷新确认结果后重试"); 拒.落(话); return { ok: false, error: 话 }; }
       // 收起来的「更多」里有格子没过（比如发生时间）：展开让人看到
       if (收起 && (error as { errorFields: { name: (string | number)[] }[] }).errorFields.some((e) => !主区格.has(String(e.name[0])))) set更多开(true);
       跳到第一处(form)(error); return { ok: false, error: 没填好话 }; // 红字在格下、焦点落第一处错格，按钮回原样（T-0273）
@@ -648,6 +647,7 @@ export default function FollowUpForm({
 
   async function onOk(): Promise<{ ok: boolean; error?: string }> {
     const v = await form.validateFields();
+    if (须知问着) return { ok: false, error: "正在读这个项目的记法，请稍等再点" };
     const 谁 = 给定客户 ?? (v.customerId as string);
     const 名 = 近况?.name;
     const 要收口 = !record?.id && 收口计划 && 收口 ? 收口计划 : null;
@@ -691,10 +691,10 @@ export default function FollowUpForm({
     if (!res.ok) {
       // 撞了版本（J-105）：页面上的数据先刷成最新的，人关框重开就是新的那一版，不然拿着旧版本再存还是被拦
       if (record?.id) router.refresh();
-      return { ok: false, error: res.error };
+      return res;
     }
 
-    resetAi();
+    resetAi(true);
     守.存好了();
     const 话们: { 话: string; 错?: boolean }[] = [];
     // 客户三态（C12）：新记的这条不算有效沟通，另给一句轻提示（照常保存，不拦）
@@ -759,14 +759,14 @@ export default function FollowUpForm({
         完成计划: 只读 ? undefined : 要收口?.id,
       },
     });
-    if (!res.ok) return { ok: false, error: res.error };
+    if (!res.ok) return res;
     const 话们: { 话: string; 错?: boolean }[] = [];
     if (附件们.length) {
-      const 错 = await 传沟通附件(res.id, 附件们);
+      const 错 = await 录音.传(res.id, 附件们, () => router.refresh());
       if (错.length) 话们.push({ 话: `售后回访已记下，${错.length} 个截图 / 录音没存上（${错[0]}），请到项目里补一下`, 错: true });
       if (错.length < 附件们.length) router.refresh();
     }
-    resetAi();
+    resetAi(true);
     守.存好了();
     const 短 = 短沟通话of(res);
     提醒未计入(res, undefined, v.content);
@@ -793,7 +793,7 @@ export default function FollowUpForm({
     if (须知.卡点默认 && 卡点.type !== "暂无卡点" && !卡点.reasons.length) return { ok: false, error: 缺原因话 };
     // 标题、另选的联系人、状态、时长、参与人随这一次一起交（服务端 认沟通额外），不再事后拿 saveFollowUp 补——普通成员不能改沟通了（M-权限-09）
     const r = await 记项目沟通Action(v.projectId, {
-      type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
+      录音id: 录音.id, type: v.type, method: 对得上的方式(v.type, v.method), initiator: v.initiator ?? null, content: v.content ?? "", occurredAt: v.occurredAt.toISOString(),
       阶段: 须知.phase,
       下一步: v.下一步, 下一步时间: v.下一步时间 ? v.下一步时间.format("YYYY-MM-DD HH:mm") : null,
       额外: {
@@ -801,12 +801,12 @@ export default function FollowUpForm({
         durationMinutes: v.durationMinutes ?? null, participants: v.participants ?? null,
       },
     }, 须知.卡点默认 ? 卡点 : undefined, 附件们.length ? 附件of(附件们) : undefined, 谁);
-    if (!r.ok) return { ok: false, error: "error" in r && r.error ? r.error : "没记上，请刷新后重试" };
+    if (!r.ok) return { ...r, error: "error" in r && r.error ? r.error : "没记上，请刷新后重试" };
     // 同项目详情的出口：沟通已存好，再异步请「补画像」建议卡（售后回访这条路不走这里）
     请画像建议(v.projectId, r.followUpId);
     const 没存上: string[] = [];
     if (附件们.length && r.followUpId) {
-      const 错 = await 传沟通附件(r.followUpId, 附件们);
+      const 错 = await 录音.传(r.followUpId, 附件们, () => router.refresh());
       if (错.length) 没存上.push(`${错.length} 个截图 / 录音（${错[0]}）`);
       /*
         截图录音走 /api/attachments（fetch，不会重渲染）：记项目沟通Action 回包里带回来的那一版还没有它们。
@@ -827,7 +827,7 @@ export default function FollowUpForm({
       if (要收口) await completePlan(要收口.id);
       if (要收口 || extras?.tasks.some((x) => x.checked)) void window.desktopReminders?.刷新();
     }
-    resetAi();
+    resetAi(true);
     守.存好了();
     // 顺带的几件就地说在框里（不弹顶部提示）；有没成的（错）框停下来，看完点「知道了」
     const 话们: { 话: string; 错?: boolean }[] = [];
@@ -861,7 +861,7 @@ export default function FollowUpForm({
   const 同因 = !!意义话 && !record?.id && 拦与状态同因(内容, type, 判定, 附件of(附件们), record?.title, 复制);
   const 状态条 = !record?.id && 首条状态条要出(内容, type, 附件of(附件们)) ? <首条状态条 内容={内容} 类型={type} 判定={判定} 附件={附件of(附件们)} 并存={!!意义话 && !同因} 同因拦={同因} 复制={复制} /> : null;
   // K-03：新建沟通挂了附件（录音 / 聊天记录文件 / 截图）文字可空；没挂附件仍必填；服务端 saveFollowUp 同口径
-  const 内容可空 = !record?.id && 附件们.length > 0 && !不算沟通的类型.includes(type);
+  const 内容可空 = !record?.id && (附件们.some((f) => !是原文件(f)) || !!录音.id) && !不算沟通的类型.includes(type); const 内容缺话 = 附件们.some(是原文件) ? 只有原文话 : "请填写沟通内容";
   const 内容提示 = 意义话 || 状态条 ? <>{意义话 && !同因 && <MeaningNote 话={意义话} />}{状态条}</> : undefined;
   const showDuration = type === "PHONE" || type === "MEETING";
   const showDue = type === "TASK" || type === "REMIND";
@@ -971,8 +971,8 @@ export default function FollowUpForm({
       </Button>
     </div>
     {速记错 && <div role="alert" className="csq-err">{速记错}</div>}
-    {AI已用完 && <AiRemaining />}
-  </div>
+    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && !停下看 && <div className="frec-slot" hidden={type === "TASK" || type === "REMIND"}><FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 纪要={录音.纪要} 录音id={录音.id} 带={录音.带} 选录音={(x) => { 录音.选(x); if (守.暂存了) 记改(); }} 内容={内容 ?? ""} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
+      填={(文) => { form.setFieldsValue({ content: 并内容(form.getFieldValue("content") ?? "", 文), ...(form.getFieldValue("下一步")?.trim() ? {} : { 下一步: 纪要下一步(文) }) }); if (录音.开完了()) 记改(); }} /></div>}</div>
   );
 
   return (
@@ -985,7 +985,7 @@ export default function FollowUpForm({
       footer={停下看 ? [
         <Button key="知道了" type="primary" onClick={做收尾}>知道了</Button>,
       ] : [
-        !是缺手机号(拒.总错) && 拒.总错行,
+        !是缺手机号(拒.总错) && 拒.总错行, 问联系人.框,
         <Button key="取消" onClick={关或收尾}>取消</Button>, 跳过 && <Button key="跳过" loading={跳着} onClick={跳过}>先不填，下一位</Button>,
         <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 是没填好话(因) || 因 === 锁话.current || 拒.原因在别处(因)}>保存</SaveButton>,
       ]}
@@ -994,7 +994,7 @@ export default function FollowUpForm({
     >
       {/* AI 速记块放在 Form 里面（它不是字段）：挑人那一格是 Form.Item，得在它上面、仍是第一格 */}
       {抬头}{守.提示}
-      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(changed) => { if ("type" in changed) 人改过类型.current = true; 改了收错(); 记改(); }}>
+      <Form form={form} disabled={问联系人.忙 || undefined} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(changed) => { if ("type" in changed) 人改过类型.current = true; 改了收错(); 记改(); }}>
         {挑人 && <CustomerPick 预选={预选客户} 近况={近况} on近况={换人} 不提计划={Boolean(收口计划)} />}
         {!收起 && AI块}
         {收起 ? (
@@ -1031,7 +1031,7 @@ export default function FollowUpForm({
               </Col>
             )}
             <Col span={24}>
-              <Form.Item name="content" className="draft-tag-item" label={<>沟通内容{守.标}</>} rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
+              <Form.Item name="content" className="draft-tag-item" label={<>沟通内容{守.标}</>} rules={内容可空 ? [] : [requiredText(内容缺话)]} extra={内容提示}>
                 <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>
@@ -1176,7 +1176,7 @@ export default function FollowUpForm({
               </Form.Item>
             </Col>
             <Col span={24}>
-              <Form.Item name="content" className="draft-tag-item" label={<>沟通内容{守.标}</>} rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
+              <Form.Item name="content" className="draft-tag-item" label={<>沟通内容{守.标}</>} rules={内容可空 ? [] : [requiredText(内容缺话)]} extra={内容提示}>
                 <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>

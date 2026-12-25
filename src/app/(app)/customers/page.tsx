@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -33,7 +34,7 @@ import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 能领公海, 只读角色, 只看的人 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why"; import { 读删除设定 } from "../delete-requests/setting";
+import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 能领公海, 只读角色, 只看的人 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why"; import { 读删除设定, 带删除标 } from "../delete-requests/setting";
 import { 范围身份 } from "@/lib/enterprise/customer-scope-server"; import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
@@ -58,7 +59,7 @@ import { 项目页, type 项目页参数 } from "../projects/board-page";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 客户页看板首屏条件 } from "./board-query";
-import { 仅项目一小块 } from "./project-only-block"; import { 星回显, type 星条件键 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步, 带星 } from "@/lib/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
+import { 仅项目一小块 } from "./project-only-block"; import { 星回显 } from "@/lib/customer-star-filter"; import { 星前行, 带下一步, 带星 } from "@/lib/customer-star-list"; import { 切换收藏 } from "../favorites"; import { 改项目下一步时间 } from "../projects/actions";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import type { SessionUser } from "@/lib/auth";
@@ -66,81 +67,9 @@ import { 三态标们, 三态界面开着 } from "@/lib/enterprise/tri-state-lis
 import { 即将逾期天数 } from "@/lib/project/home-cards";
 import { 批量可自动分配, 批量转让能用 } from "@/lib/enterprise/cust-auto-assign";
 import { 批量客户自动分配预看, 批量客户自动分配 } from "../leads/assign-actions";
+import type { SP } from "./search-params";
 
 export const dynamic = "force-dynamic";
-
-type SP = Promise<星条件键 & {
-  keyword?: string;
-  grade?: string;
-  followStatus?: string;
-  decisionStatus?: string;
-  /** 客户状态（企业版字典 custStatus，10-28）；别的版本不认 */
-  custStatus?: string;
-  /** 客户类型（企业版字典 custType，2026-10-29 P13）；别的版本不认 */
-  customerType?: string;
-  /** 归档档位（企业版，M-导入-23）；别的版本不认 */
-  archiveTier?: string;
-  salesOwnerId?: string;
-  /** salesOwnerId 的别名（AI 标签、外部链接习惯写 ownerId）；两个都给时 salesOwnerId 优先 */
-  ownerId?: string;
-  channelOwnerId?: string;
-  /** 外贸档案的国家 / 来源（2026-10-05） */
-  country?: string;
-  source?: string;
-  /** 客户等级（2026-10-16）：A–D 或「未分级」 */
-  level?: string;
-  /** 团队版部门（1b，2026-10-23）：负责人在这个部门连下级里的 */
-  dept?: string;
-  /** 客户来源（企业版，11-06） */
-  channelId?: string;
-  /** 创建（入库）时间段（11-11）：YYYY-MM-DD 两个日历日，两头都算，北京日 */
-  createdFrom?: string;
-  createdTo?: string;
-  /** 「手机号」筛选（11-11）：只比号码，口径见 lib/search-keyword.ts 客户号码SQL；电话藏着的人不认 */
-  phone?: string;
-  /** 「全部阶段」「全部进程」（企业版项目模式，11-12 第 3 批）：名下有一个我能看的项目在这个阶段 / 进程上 */
-  phase?: string;
-  node?: string;
-  /** 「全部回收状态」（客户三态开着才认，P-界面-19 ①）：沉睡 / 待回收 / 暂缓回收中 / 不计时 */
-  triState?: string;
-  /** 「超过 N 天没跟进」（员工反馈 1I，11-16）：正整数天数，口径见 query.ts 久未跟进条件 */
-  idleDays?: string;
-  recycleWithin?: string; // 首页「3 天内回公海」卡点进来（1215A-16），口径见 query.ts 将回公海条件
-  xf?: string; page?: string; // xf：按字段类型筛的那批（extra-filters.ts）
-  pageSize?: string;
-  sort?: string;
-  sortCurrency?: string;
-  /**
-   * 「数据」页上那张「新增学员」卡点进来的。眼下只认「本月」一个值。
-   *
-   * 它不进筛选栏：筛选栏摆的是每天都在用的那几个，这一条是**从一个数走进它的明细**，
-   * 用完就走。但它必须写在筛选提示里让人看见自己正在看一个子集——
-   * 否则人会把一屏 24 条当成全部（见 CustomersView 里那条提示）。
-   */
-  createdWithin?: string;
-  /** 只看这个渠道直接带来的（渠道页「直接推荐 N 人」点进来）。口径同 lib/attribution.ts 渠道汇总 */
-  directOf?: string;
-  /** 从首页那张「开始」卡过来的：直接把新建表单打开，省一次点击 */
-  new?: string;
-  /**
-   * `paste`：直接把导入抽屉开在「粘一段文本」那一栏。
-   *
-   * 主线是「粘一段聊天 → 客户本自己长出来」，而这条路原来要先点「导入」、
-   * 再在抽屉里切到第二个栏位。首页那张「开始」卡、以后的菜单项和快捷键都指这个地址。
-   */
-  import?: string;
-  /** 导入抽屉点「完成」过来的：只看这一批导入建的 / 补过的那几位（审查 D10） */
-  batch?: string;
-  /** 「1」= 「公海」页签；不给 = 「客户」页签，不含公海里的（子集入口例外，见 query.ts 在看子集） */
-  pool?: string;
-  /** 市场角色被挡在项目详情外转来的（P-界面-11）：q 搜项目名、hl 高亮那一行，落在「我分出去的」视图 */
-  q?: string;
-  hl?: string;
-  /** 市场角色：view=out 才画「我分出去的」，不带 = 客户列表（UI-1208e B2，地址可直达、可分享） */
-  view?: string;
-  /** 「范围」（客户 11-18 第 12 题，lib/enterprise/customer-scope.ts）：mine / joined / visible；不给 = 按角色默认 */
-  scope?: string;
-}>;
 
 /** 公海兜底（「公海里有 N 位匹配」）不当筛选条件看的参数：范围、页签、翻页、排序、一次性入口 */
 const 不算兜底条件 = new Set(["pool", "scope", "page", "pageSize", "sort", "sortCurrency", "starTop", "new", "import", "hl", "q"]);
@@ -489,7 +418,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
       公海别线ids={公海别线ids}
       负责人只能自己={只给自己}
-      切星={切换收藏} 存下一步={改项目下一步时间} rows={await 带到期(范围 === "due", me.id, await 带下一步(按项目 && sp.star === "1", me, await 带星(me.id, rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null })))))}
+      切星={切换收藏} 存下一步={改项目下一步时间} rows={await 带到期(范围 === "due", me.id, await 带删除标(me, 删权限org, await 带下一步(按项目 && sp.star === "1", me, await 带星(me.id, rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null }))))))}
       total={total}
       page={page}
       // 看板视图的 page 是看板翻项目用的（项目页自己纠正），不按客户总数改地址
@@ -563,7 +492,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // 企业版「非原负责人均可领取」（10-26 定稿）：这一页公海里原负责人是我的，领取按钮灰着（接口也拦，pool-actions.ts 领取）
       原负责人领不回ids={原负责人领不回ids}
       // 企业版批量转给别人时可选的转让原因（字典「转让原因」，10-27）；别的版本空 = 不问
-      转让原因={{ 选项: 转让选项, 自己: me.id }}
+      转让原因={{ 选项: 转让选项, 自己: me.id, ...(原因填写开着() ? { 门槛: await 读原因门槛() } : {}) }}
       // 批量转让框里「指定分配 / 自动分配」（客户 11-17）：市场成员、规则开着、自动分配他能用才递；勾的里有没有暂不分配的，框打开时再问
       {...(可自动分配 ? { 自动分配预看: 批量客户自动分配预看, 批量自动分配客户: 批量客户自动分配 } : {})}
       本月新增={sp.createdWithin === "本月"}

@@ -7,17 +7,19 @@
  *   - 一个能接的人都没有：什么都不动、不标待分配，回原因
  *   - 页面摆不摆（页面可自动分配）和服务端同一个判定
  */
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "市场", email: "a@x", role: "SALES", title: "", avatar: null },
 }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 
 import { prisma } from "@/lib/prisma";
-import { setSetting } from "@/lib/settings";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 指纹 } from "@/lib/enterprise/ai-judge";
 import { resetDb } from "./reset";
 import { 客户自动分配, 批量客户自动分配, 批量客户自动分配预看, 设线部门 } from "@/app/(app)/leads/assign-actions";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
@@ -366,5 +368,63 @@ describe("市场分配的指定：只能指定正常参与的人", () => {
     expect(看.ok).toBe(true);
     if (!看.ok) return;
     expect(new Set(看.可指定)).toEqual(new Set([内二, 外一, 外二, 外组长]));
+  });
+});
+
+/** T-1086：转让框里选「自动分配」的两个入口，手写原因开 / 关各核一遍。开着比关着：多拒一种（写了但不够字）、多登一行待归纳 */
+describe("T-1086 自动分配两个入口的手写原因", () => {
+  const 长句 = "这几位客户归属区域调整，交给一线销售跟进";
+  const 开填写 = async () => { await 写能力开关("reason-write", true); invalidateSettingsCache(); };
+  beforeEach(() => { vi.stubEnv("CRM_ENTERPRISE", "1"); invalidateSettingsCache(); 清能力缓存(); });
+  afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 清能力缓存(); });
+  const 类别行 = () => prisma.entReasonClass.findMany({ where: { source: "转让" } });
+  const 转让志 = (id: string) => prisma.auditLog.findFirstOrThrow({ where: { entity: "Customer", entityId: id, action: "assign" } });
+  /** 每位一行，原文存在各自那条操作日志里：sourceId = 客户:日志 */
+  const 核登记 = async (客户们: string[]) => {
+    const 行 = await 类别行();
+    const 应 = await Promise.all(客户们.map(async (id) => `${id}:${(await 转让志(id)).id}`));
+    expect(行.map((x) => x.sourceId).sort()).toEqual(应.sort());
+    for (const x of 行) expect(x).toMatchObject({ status: "待归纳", hash: 指纹(长句) });
+    for (const id of 客户们) expect((await 转让志(id)).detail).toContain(长句);
+  };
+
+  it("单个，开关开着：写了但不够字拒、什么都不动；够了照分、登一行待归纳", async () => {
+    await 开填写();
+    const { c, p } = await 建客户();
+    expect(await 客户自动分配(c, "忙不过来")).toEqual({ ok: false, error: "还差 6 个字" });
+    expect(await 客户负责人(c)).toBe(市场管);
+    expect((await 项目(p)).ownerId).toBe(市场管);
+    expect(await prisma.entLeadAssign.count()).toBe(0);
+    expect(await 客户自动分配(c, 长句)).toMatchObject({ ok: true, toUserId: 内一 });
+    await 核登记([c]);
+  });
+
+  it("批量，开关开着：不够字整批拒；够了每位各登一行", async () => {
+    await 开填写();
+    const 们 = [(await 建客户()).c, (await 建客户()).c];
+    expect(await 批量客户自动分配(们, "忙不过来")).toEqual({ ok: false, error: "还差 6 个字" });
+    for (const id of 们) expect(await 客户负责人(id)).toBe(市场管);
+    const r = await 批量客户自动分配(们, 长句);
+    expect(r.ok && r.结果.map((x) => x.ok)).toEqual([true, true]);
+    await 核登记(们);
+  });
+
+  it("开关开着：两个入口不写原因照样分，不登类别行", async () => {
+    await 开填写();
+    expect(await 客户自动分配((await 建客户()).c, null)).toMatchObject({ ok: true });
+    const r = await 批量客户自动分配([(await 建客户()).c], "  ");
+    expect(r.ok && r.结果.map((x) => x.ok)).toEqual([true]);
+    expect(await 类别行()).toHaveLength(0);
+  });
+
+  it("开关关着：两个入口只认字典里的项，手写整句拒；选字典项照分、不登类别行", async () => {
+    const 单 = (await 建客户()).c, 批 = (await 建客户()).c;
+    expect(await 客户自动分配(单, 长句)).toMatchObject({ ok: false });
+    expect(await 批量客户自动分配([批], 长句)).toMatchObject({ ok: false });
+    for (const id of [单, 批]) expect(await 客户负责人(id)).toBe(市场管);
+    expect(await 客户自动分配(单, "工作量调整")).toMatchObject({ ok: true });
+    const r = await 批量客户自动分配([批], "工作量调整");
+    expect(r.ok && r.结果.map((x) => x.ok)).toEqual([true]);
+    expect(await 类别行()).toHaveLength(0);
   });
 });

@@ -1,6 +1,8 @@
 import type { Prisma } from "@/generated/prisma";
 import { 负责人显示名 } from "@/lib/pool";
 import { prisma } from "../prisma";
+import { statusLabel, type BusinessConfig } from "../business-config";
+import { 可改字段表 } from "./proposals";
 import { dayjs } from "../utils";
 
 /**
@@ -44,4 +46,14 @@ export function 现值表(found: 现值客户): Record<string, string> {
 export async function 读现值(customerId: string): Promise<Record<string, string> | null> {
   const found = await prisma.customer.findUnique({ where: { id: customerId }, select: 现值选取 });
   return found ? 现值表(found) : null;
+}
+
+/** 「这张卡出来之后有人改过」那句话里用：字段怎么叫、值怎么显示（状态按设置里改过的显示名） */
+export function 字段名(f: string, b: BusinessConfig): string {
+  if (f === "followStatus") return "跟进状态";
+  if (f === "decisionStatus") return "决策状态";
+  return (可改字段表(b) as Record<string, { label: string }>)[f]?.label ?? f;
+}
+export function 显示值(f: string, v: string, b: BusinessConfig): string {
+  return f === "followStatus" || f === "decisionStatus" ? statusLabel(b, v) : v;
 }

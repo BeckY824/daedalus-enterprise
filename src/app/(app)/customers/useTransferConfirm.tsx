@@ -1,5 +1,6 @@
 "use client";
 
+import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import { 挂框 } from "@/components/dialog-host";
 import { 转走项目预览of } from "./actions";
 import { useCarryConfirm } from "./useCarryConfirm";
@@ -11,7 +12,7 @@ import { useCarryConfirm } from "./useCarryConfirm";
  * 同事在推的（只说个数，Even C4）。
  * 没有项目 = 不弹框直接转（和原来一样）；数不出来不拦着——转本身照样会带走项目，这里只是提前说
  */
-export function useTransferConfirm(转让原因?: { 选项: string[]; 自己: string }) {
+export function useTransferConfirm(转让原因?: { 选项: string[]; 自己: string; 门槛?: 原因门槛 }) {
   const 问一起转 = useCarryConfirm();
 
   /**
@@ -21,7 +22,7 @@ export function useTransferConfirm(转让原因?: { 选项: string[]; 自己: st
    * 11-15 换成转让框（TransferDialog，人已选好）：原因点选、可不选，「其他」原地写
    */
   async function 问转让原因(给谁: string, 新负责人: string, 申请 = false): Promise<string | null | false> {
-    if (!转让原因?.选项.length || 新负责人 === 转让原因.自己) return null;
+    if (!(转让原因?.选项.length || 转让原因?.门槛) || 新负责人 === 转让原因.自己) return null;
     let 选: string | null = null;
     // 转让框点了才加载（不压首屏 JS，速度闸门 11-15）；没取到 = 当取消，不转
     const TransferDialog = await import("./TransferDialog").then((m) => m.default, () => null);
@@ -36,6 +37,8 @@ export function useTransferConfirm(转让原因?: { 选项: string[]; 自己: st
           申请={申请}
           是字={申请 ? "确认转让" : "转让"}
           原因选项={转让原因.选项}
+          门槛={转让原因.门槛}
+          草稿键={`转让:给:${新负责人}`}
           自己={转让原因.自己}
           做={(_, 因) => {
             选 = 因;

@@ -13,10 +13,9 @@ import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 规则开着 } from "./rules";
 import { 权限组织 } from "./org";
 import { 停用直属下属们 } from "./offboard-scope";
+import { 交接痕条件 } from "./offboard-creator";
 import { 读离职交接批, 带交接痕 } from "./offboard-trace";
 import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
-
-const 交接过 = { kind: "transfer", reason: { startsWith: "离职交接" } } as const;
 
 /** 并进 where 的名单最多放多少个 id：SQLite 一句 999 个参数，留足余量给同一句里别的条件（关键词、阶段、各自的分片） */
 export const 名单上限 = 300;
@@ -31,7 +30,7 @@ async function 候选分两份(me: { id: string }): Promise<{ 停用: string[]; 
   const 停用 = 停用直属下属们(org, me.id);
   if (!停用.length) return null;
   if (await 规则开着("按组织看客户")) return null;
-  const 行们 = await 看全部(() => 分段查(停用, (段) => defaultClient.project.findMany({ where: { creatorId: { in: 段 }, deletedAt: null, logs: { some: 交接过 } }, select: { id: true, ...权限项目选 } })));
+  const 行们 = await 看全部(() => 分段查(停用, (段) => defaultClient.project.findMany({ where: { creatorId: { in: 段 }, deletedAt: null, logs: { some: 交接痕条件() } }, select: { id: true, ...权限项目选 } })));
   if (!行们.length) return null;
   const 痕 = await 读离职交接批(org, me.id, 行们);
   const 不放行: string[] = [], 放行: string[] = [];
@@ -60,7 +59,7 @@ export async function 离职交接不放行条件(me: { id: string }): Promise<P
   }
   const 在停用: Prisma.ProjectWhereInput[] = [];
   for (const 段 of 分片(停用, 名单上限)) 在停用.push({ creatorId: { in: 段 } });
-  const 候选: Prisma.ProjectWhereInput = { AND: [{ OR: 在停用 }, { logs: { some: 交接过 } }] };
+  const 候选: Prisma.ProjectWhereInput = { AND: [{ OR: 在停用 }, { logs: { some: 交接痕条件() } }] };
   if (放行.length > 名单上限) console.warn(`离职交接挡：交接走 ${不放行.length} 个、放行 ${放行.length} 个，都超 ${名单上限}，按「候选整体先挡」写（放行的也不列）`);
   if (!放行.length || 放行.length > 名单上限) return { NOT: 候选 };
   const 放回: Prisma.ProjectWhereInput[] = [];

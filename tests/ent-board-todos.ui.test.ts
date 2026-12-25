@@ -373,14 +373,15 @@ it("回收提醒没开 / 没设天数：一条轻条（标签 + 一句话 + 去�
   }
 });
 
-it("J 统计条选中格：浅品牌底 + 品牌深色 600 标签 + 左右各缩 16 的 2px 底边色条；没有 inset 双框；四格竖线贯通；480 宽 2×2", async () => {
+it("J 统计条选中格：2px 描边环 + 600 标签，不铺底、没有底边色条、没有 inset；四格竖线贯通；480 宽 2×2", async () => {
   const { page, errors } = await 打开();
   const 选 = page.locator(".btodo-card.is-on");
   expect(await 选.count()).toBe(1);
-  const 样 = await 选.evaluate(e => { const c = getComputedStyle(e); const a = getComputedStyle(e, "::after"); return { 影: c.boxShadow, 键重: getComputedStyle(e.querySelector(".home-card-k")!).fontWeight, 条高: a.height, 条左: a.left, 条右: a.right, 条底: a.bottom, 条圆: a.borderTopLeftRadius, 左线: c.borderLeftWidth, 左线色: c.borderLeftColor }; });
-  expect(样.影, "不画 inset 双框").toBe("none");
+  const 样 = await 选.evaluate(e => { const c = getComputedStyle(e); return { 影: c.boxShadow, 键重: getComputedStyle(e.querySelector(".home-card-k")!).fontWeight, 条: getComputedStyle(e, "::after").content }; });
+  expect(样.影, "描边环").toMatch(/0px 0px 0px 2px/);
+  expect(样.影, "不画 inset 双框").not.toContain("inset");
   expect(样.键重).toBe("600");
-  expect(样).toMatchObject({ 条高: "2px", 条左: "16px", 条右: "16px", 条底: "0px", 条圆: "0px" });
+  expect(样.条).toBe("none");
   // 四格之间竖线：选中格和未选中格的左线同宽同色（贯通不变）
   const 线 = await page.locator(".btodo-card").evaluateAll(es => es.map(e => { const c = getComputedStyle(e); return `${c.borderLeftWidth} ${c.borderLeftColor}`; }));
   expect(new Set(线.slice(1)).size).toBe(1);

@@ -97,7 +97,7 @@ const 项目页链接 = /^\/projects\/([^/?#]+)(?:\?([^#]*))?$/;
 
 /**
  * 存好的链接（通知等）里指向项目页的，换成项目页会跳去的最终地址；别的原样。
- * 同 projects/[id]/page.tsx 那条跳转：只把 ?giveup=1、录音通知的 crec=<编号> 带过去，别的参数跳的时候本来就丢
+ * 同 projects/[id]/page.tsx 那条跳转：只把 ?giveup=1、录音通知的 crec=<编号> / frec=<编号>（沟通录音）带过去，别的参数跳的时候本来就丢
  */
 export async function 改直达链接们<T extends string | null>(me: 谁, 链接们: readonly T[]): Promise<(T | string)[]> {
   const 项目of = (l: string | null): string | null => {
@@ -112,7 +112,7 @@ export async function 改直达链接们<T extends string | null>(me: 谁, 链�
     const id = ids[i];
     const 到 = id ? 链.get(id) : undefined;
     if (!l || !id || !到 || 到 === 项目页地址(id)) return l;
-    const 录音号 = new URLSearchParams(项目页链接.exec(l)?.[2] ?? "").get(录音确认参数);
-    return 带录音确认参数(有放弃参数(l) ? 带放弃参数(到) : 到, 录音号);
+    const 参 = new URLSearchParams(项目页链接.exec(l)?.[2] ?? "");
+    return 带录音确认参数(带录音确认参数(有放弃参数(l) ? 带放弃参数(到) : 到, 参.get(录音确认参数)), 参.get("frec"), "frec");
   });
 }

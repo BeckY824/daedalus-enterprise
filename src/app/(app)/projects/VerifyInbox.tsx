@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { useContext, useEffect, useRef, useState } from "react";
 import { 摘要中 } from "../dashboard/HomeSummary";
 import Link from "next/link";
@@ -51,6 +52,7 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
    */
   首页?: boolean;
 }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   const [忙, set忙] = useState(false);
   // 没判成的原因：一行一行写在那一行下面；说明框里的写在框里（原型 g.notice：不弹顶部提示）
@@ -186,7 +188,7 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
                 {附 ? ` · ${附}` : ""}
                 {!!r.无效凭证?.length && <span className="verify-proof"><InvalidProofList 凭证们={r.无效凭证} /></span>}
               </span>
-              {代判钮(r) ?? <span className="home-cth-todo-a home-verify-a">
+              {视图中 ? null : 代判钮(r) ?? <span className="home-cth-todo-a home-verify-a">
                 {复核 ? (
                   <>
                     <Button type="link" size="small" disabled={忙} onClick={() => 判有效(r)}>判有效</Button>
@@ -224,7 +226,7 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
               {附 && <div style={{ color: "var(--text-muted)", fontSize: 12 }}>{附}</div>}
               {!!r.无效凭证?.length && <div className="verify-proof"><InvalidProofList 凭证们={r.无效凭证} /></div>}
             </span>
-            {代判钮(r) ?? (复核 ? (
+            {视图中 ? null : 代判钮(r) ?? (复核 ? (
               <Space>
                 <Button type="primary" disabled={忙} onClick={() => 判有效(r)}>判有效</Button>
                 <Button danger disabled={忙} onClick={() => { 记错(r.projectId, null); set说明(""); set框错(""); set框({ r, 有效: false }); }}>判无效</Button>

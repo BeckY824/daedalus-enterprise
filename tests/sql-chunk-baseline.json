@@ -50,7 +50,7 @@
   "lib/enterprise/channel-main.ts": 3,
   "lib/enterprise/channel-stats-db.ts": 2,
   "lib/enterprise/coach-rec-asr-settings.ts": 1,
-  "lib/enterprise/coach-rec-db.ts": 3,
+  "lib/enterprise/coach-rec-db.ts": 2,
   "lib/enterprise/coach-rec-housekeep.ts": 5,
   "lib/enterprise/coach-rec-jobs.ts": 1,
   "lib/enterprise/coach-topic-db.ts": 5,

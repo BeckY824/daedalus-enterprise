@@ -69,6 +69,7 @@ const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
 const 企业动作叫法 = (action: string, entity: string) => (action === "pool" ? "退回公海" : 通用动作叫法(action, entity));
 const 通用动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
 const ENTITY_LABEL: Record<string, string> = {
+  EntProjectNote: "项目进程",
   InboundCommunicationIngest: "飞书消息",
   EntRequiredBlock: "必填拦截记录", EntRepeatTodo: "重复咨询待办", EntRepeatCreateGate: "二次新建审批", EntRepeatEntry: "重复咨询录入记录",
   Customer: "学员", Contract: "签约", Lead: "线索", User: "成员", Channel: "渠道", Setting: "系统设置", Ai: "AI 功能", Device: "机器",

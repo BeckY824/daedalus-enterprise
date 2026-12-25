@@ -12,9 +12,10 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser, 列表包: string, 详情包: string;
-const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
+const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
@@ -23,7 +24,7 @@ const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
   stub(/^\.\/ImportDrawer$/, "export default function D({open}){return <div data-testid='import-drawer' data-open={String(open)}/>}");
   stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
   stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
-  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids)=>{window.__放=ids;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1,放了:ids.slice(0,1)}},领取=f,分配公海=f,撤销公海=async(动作,原)=>{window.__撤=[动作,原];return{ok:true}},退回原因选项=async()=>[];`);
+  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids,因)=>{window.__放=ids;window.__放因=因;return{ok:true,updated:1,unchanged:0,没权限:ids.length-1,放了:ids.slice(0,1)}},领取=f,分配公海=f,撤销公海=async(动作,原)=>{window.__撤=[动作,原];return{ok:true}},退回原因选项=async()=>[];`);
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   // 表单那两份料点开才取（11-15，form-data-action.ts）：首屏给了 channels 的用例用不上；没给的点开拿这一份
@@ -38,7 +39,7 @@ const 列表桩: Plugin = { name: "import-perm-boundaries", setup(b) {
     assignSalesOwner=f,取全部客户ids=f,bulkFollowStatus=f,撤销改负责人=f,deleteCustomers=f,删除前清点=async()=>({}),客户删除预检=async()=>({ok:true}),转走项目预览of=async()=>({项目数:0,项目:[]}),saveChannel=f,供应商候选=async()=>[],savePlan=f,deletePlan=f,saveTask=f;`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
-const 详情桩: Plugin = { name: "customer-modules", setup(b) {
+const 详情桩: Plugin = { name: "customer-modules", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
@@ -54,14 +55,14 @@ const 详情桩: Plugin = { name: "customer-modules", setup(b) {
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
   stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
-  stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
+  stub(/(^|\/)pool-actions$/, "export const 放进公海=async(ids,因)=>{window.__放因=因;return{ok:false}},领取=async()=>({ok:false}),撤销公海=领取,退回原因选项=async()=>[];");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));
   stub(/^\.\/actions$/, `
     export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
-    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
-    export const 转走项目预览of=async()=>({项目数:0,项目:[]}),deletePlan=toggleTask;
+    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,deletePlan=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
+    export const 转走项目预览of=async()=>({项目数:0,项目:[]});
     export const 读同客户上一条=async()=>({ok:true,上一条:null});
     export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -72,27 +73,27 @@ beforeAll(async () => {
   列表包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
-    import CustomersView from '@/app/(app)/customers/CustomersView';
+    import CustomersView from '@/app/(app)/customers/CustomersView';import {原因手写Provider} from '@/components/ReasonWriteGate';
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张',email:'s2',role:'SALES',active:true},{id:'u3',name:'小李',email:'s3',role:'SALES',active:true}];
     const 行=(id,owner,名)=>({id,name:名+长,phone:'1380000000'+id.slice(1),school:长,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',salesOwnerId:owner,salesOwnerName:owner==='me'?'小王':'小张',createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:null,signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null});
     const rows=[行('c1','me','我的'),行('c2','u2','下属的'),行('c3','u2','别线的'),行('c4','u2','别线的二')];
-    window.__render=({放不了})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}>
+    window.__render=({放不了})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><原因手写Provider 门槛={window.__手写||null}><我Provider value={{id:'me',name:'小王'}}>
       <CustomersView rows={rows} total={4} page={1} requestedPage="1" pageSize={20} users={users} channels={[]} filters={{}} 客户数={4} 企业版 能转出自己的 放不了ids={放不了}/>
-    </我Provider></BusinessProvider></App></ConfigProvider>);
+    </我Provider></原因手写Provider></BusinessProvider></App></ConfigProvider>);
   `, 列表桩);
   详情包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import Record from '@/app/(app)/customers/[id]/RecordView';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import Record from '@/app/(app)/customers/[id]/RecordView';import {原因手写Provider} from '@/components/ReasonWriteGate';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'qa',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张',email:'s2',role:'SALES',active:true}];
     const 项目们=[{id:'p1',name:'项目一',phase:'进行中',node:'报价',result:null,pooledAt:null,amount:0,currency:'CNY'}];
     const 项目={跟进去处:[{id:'p1',名:'项目一',主:true,结束:false,说明:null,下一步:null,下一步文字:null}],待办计划:[],followUps:[]};
-    window.__render=({能放})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'><nav className='rail' aria-label='主导航'/><main className='main app-content' style={{padding:'22px 26px'}}><div>
+    window.__render=({能放})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><原因手写Provider 门槛={window.__手写||null}><div className='shell'><nav className='rail' aria-label='主导航'/><main className='main app-content' style={{padding:'22px 26px'}}><div>
       <Record customer={{id:'a',extra:null,name:长,phone:'13800138000',school:长,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'u2',salesOwnerName:'小张',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z'}} contacts={[]} contracts={[]} opportunities={[]} tasks={[]} plan={null} users={users} channels={[]} aiEnabled={false} followUpsHasMore={false} 项目们={项目们} 参与项目们={[]} 关联们={[]} 旺旺们={[]} 企业版 能放公海={能放} 能转让客户 {...项目}/>
-    </div></main></div></BusinessProvider></App></ConfigProvider>);
+    </div></main></div></原因手写Provider></BusinessProvider></App></ConfigProvider>);
   `, 详情桩);
   browser = await chromium.launch();
 }, 120_000);
@@ -196,4 +197,35 @@ it("客户详情：能放公海 = false「更多操作」里没有「客户退�
       } finally { await page.close(); }
     }
   }
+});
+
+it.each([[true, "列表批量"], [false, "列表批量"], [true, "客户详情"], [false, "客户详情"]])("T-1086 退回公海框：开关 %s（%s）", async (开, 处) => {
+  const 列表 = 处 === "列表批量";
+  // 开关值在应用壳下发：渲染前放到窗上
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.addInitScript((v) => { (window as unknown as { __手写: unknown }).__手写 = v ? { 字: 10, 词: 5 } : null; }, 开);
+  await page.route("http://pool-btn.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+  await page.goto("http://pool-btn.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 列表 ? 列表包 : 详情包 });
+  await page.evaluate(x => (window as unknown as { __render: (x: object) => void }).__render(x), 列表 ? { 放不了: [] } : { 能放: true });
+  try {
+    if (列表) { await 勾(page, ["c1"]); await 批量放回(page).click(); }
+    else {
+      await page.getByRole("button", { name: /更多操作/ }).first().click();
+      await page.getByRole("menuitem", { name: /退回公海/ }).click();
+    }
+    const 框 = page.getByRole("dialog");
+    await 框.waitFor();
+    if (!开) expect(await 框.getByRole("textbox").count()).toBe(0);
+    else {
+      const 格 = 框.getByRole("textbox", { name: "退回原因" });
+      expect(await 格.getAttribute("placeholder")).toContain("下一位接手的人");
+      const 键 = 框.getByRole("button", { name: /退回公海/ });
+      expect(await 键.isDisabled()).toBe(true);
+      await 格.fill("对方今年没有预算了，明年再说"); // 编造
+      await 键.click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __放因?: string }).__放因 ?? null)).toBe("对方今年没有预算了，明年再说");
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

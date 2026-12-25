@@ -1,11 +1,11 @@
 "use client";
 
+import { Read钮 } from "@/components/ViewAsContext";
 import { useSettingsNote } from "./InlineNote";
 import { 跳到第一处 } from "@/lib/form-validation";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Table, Button, Space, Tag, Modal, Form, Input, InputNumber, Select, Switch, Row as 行, Col, Alert, Typography, Grid, Popover, Tooltip } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { Table, Button, Space, Tag, Modal, Form, Input, InputNumber, Select, Switch, Row as 行, Col, Alert, Typography, Grid, Popover, Tooltip, type TableColumnsType as ColumnsType } from "antd";
 import { PlusOutlined, EditOutlined, StopOutlined, UndoOutlined, SafetyCertificateFilled, SafetyCertificateOutlined, SettingOutlined } from "@ant-design/icons";
 import { UserCell } from "@/components/ui";
 import { ROLES } from "@/lib/constants";
@@ -13,6 +13,7 @@ import { useBusiness } from "@/lib/business-client";
 import { 外贸订单 } from "@/lib/business-config";
 import type { SessionUser } from "@/lib/auth";
 import { saveUser, deactivateUser, reactivateUser, 停用清点, 批量停用, 解绑飞书身份 } from "./actions";
+import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words";
 import { 设不管设置, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
 import { 按部门分组 } from "@/lib/enterprise/settings-page";
@@ -283,7 +284,7 @@ export default function MembersTab({
       return;
     }
     const 合 = 各.reduce((和, x) => (x && x.ok ? { 客户: 和.客户 + x.原地.客户, 项目: 和.项目 + x.原地.项目 } : 和), { 客户: 0, 项目: 0 });
-    const 录音 = 各.reduce((和, x) => 和 + (x && x.ok ? x.录音 : 0), 0);
+    const 录音 = 各.some((x) => x && x.ok && x.录音 < 0) ? -1 : 各.reduce((和, x) => 和 + (x && x.ok ? x.录音 : 0), 0); // -1 = 有一位没数出来
     // PR9：停用成员 = 后果框（P-界面-40），清点结果放补充里；没成的原因写在框里
     void 问后果({
       题: `停用 ${们.length} 位成员`,
@@ -291,7 +292,7 @@ export default function MembersTab({
       后果: [
         { 标: "登不上", 级: "危", 话: "停用后这几位登不上，也不再出现在负责人、分配下拉里" },
         { 标: "名下不动", 级: "警", 话: "名下的客户、项目原地不动，到「项目 → 离职交接」里交给接手人" },
-        ...录音后果(录音),
+        ...停用录音后果(录音),
         { 标: "能恢复", 话: "在成员列表里点恢复可以再启用" },
       ],
       补充: <OffboardNote names={们.map((id) => users.find((u) => u.id === id)?.name ?? "")} 点={合} />,
@@ -328,7 +329,7 @@ export default function MembersTab({
         后果: [
           { 标: "登不上", 级: "危", 话: `停用后「${r.name}」登不上，也不再出现在负责人、分配下拉里` },
           { 标: "名下不动", 级: "警", 话: "名下的客户、项目原地不动，到「项目 → 离职交接」里交给接手人" },
-          ...录音后果(清.录音),
+          ...停用录音后果(清.录音),
           { 标: "能恢复", 话: "在成员列表里点恢复可以再启用" },
         ],
         补充: <OffboardNote names={[r.name]} 点={清.原地} />,
@@ -406,7 +407,7 @@ export default function MembersTab({
     try {
       const result = await reactivateUser(r.id);
       if (!result.ok) { 就地.error(result.error); return; }
-      就地.success("已恢复");
+      (result.录音话 ? 就地.warning : 就地.success)(result.录音话 ? `已恢复；${result.录音话}` : "已恢复");
       router.refresh();
     } catch {
       就地.error("恢复失败，请稍后重试");
@@ -521,7 +522,7 @@ export default function MembersTab({
             // 弹层里多一行「待认领 N」（不在这个总数里）：768–1199 宽看不到「待认领」那一列时也能看到
             return 总 || 待 ? (
               <Popover trigger="click" content={<span data-testid={`member-stages-${r.id}`}>{按阶段说(r.项目阶段 ?? {}) || "线索 0 · 商机 0 · 订单 0"}{待 ? <><br />待认领 {待}（不在总数里）</> : null}</span>}>
-                <Button type="link" size="small" style={{ padding: 0 }} aria-label={`${r.name} 的项目分阶段`}>{总}</Button>
+                <Read钮 aria-label={`${r.name} 的项目分阶段`} 本人={<Button type="link" size="small" style={{ padding: 0 }} aria-label={`${r.name} 的项目分阶段`}>{总}</Button>}>{总}</Read钮>
               </Popover>
             ) : 0;
           },
@@ -869,11 +870,6 @@ export default function MembersTab({
  * 企业版停用对话框的正文（11-03 C4-4 / B7-2）：不选接手人、没有「放进公海」，照清点说清停用后名下原地不动、去哪交。
  * 别的版本停用对话框照原来（选接手人、当场转交）
  */
-/** 停用确认框里的录音那一条（录音点评跟进 11-22）：有没发出的录音点评才提——停用时自动删掉、不能恢复 */
-function 录音后果(数: number) {
-  return 数 > 0 ? [{ 标: "录音", 级: "警" as const, 话: `还有 ${数} 条没发出的录音点评，停用时自动删掉，不能恢复` }] : [];
-}
-
 function OffboardNote({ names, 点 }: { names: string[]; 点: { 客户: number; 项目: number } }) {
   const b = useBusiness();
   const 谁 = names.length === 1 ? `「${names[0]}」` : "他们";

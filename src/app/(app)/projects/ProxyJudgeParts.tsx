@@ -6,6 +6,7 @@
  */
 import { Button } from "antd";
 import { 其他没写好 } from "@/lib/enterprise/dict-kinds";
+import { 手填原因缺话, type 原因门槛 } from "@/lib/enterprise/reason-text";
 import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { 缺有效沟通还差 } from "@/lib/project/stage-gates";
 import type { 验证钟步 } from "@/lib/project/lead-verify-creator";
@@ -15,7 +16,8 @@ export type 代判资格 = { 步: 验证钟步; 称: string; 选项: ("有效" |
 /** E-1012：代判有效 / 接受复核和正常判有效同一道门（服务端 代判缺有效沟通 算好给的缺项），缺着按钮灰、写明缺哪几项 */
 const 代判缺of = (代判: 代判资格): string[] => (代判.选项.some((o) => o === "有效" || o === "接受复核") && 代判.步 !== "市场复核" ? 代判.缺项 ?? [] : []);
 export const 代判无效标题 = (步: 验证钟步) => `代判：${步叫法[步] ?? 步}判无效`;
-export const 无效原因写好 = (原因: string | null, 选项: readonly string[]) => (选项.length > 0 ? !!原因 && !其他没写好(原因) : !!原因?.trim());
+/** 门槛给了 = 手写原因开着（T-1086）：只看字数 */
+export const 无效原因写好 = (原因: string | null, 选项: readonly string[], 门槛?: 原因门槛 | null) => (门槛 ? !手填原因缺话(原因 ?? "", 门槛, "判无效") : 选项.length > 0 ? !!原因 && !其他没写好(原因) : !!原因?.trim());
 
 export function ProxyJudgeButtons({ 代判, 忙, on判, on无效 }: {
   代判: 代判资格; 忙: boolean;

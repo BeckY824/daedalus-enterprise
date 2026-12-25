@@ -36,7 +36,7 @@ import MailPaste from "@/components/research/MailPaste";
 import { useResearchEntry } from "@/components/research/ResearchEntry";
 import { 像邮件原文, type 邮件信号 } from "@/lib/research/verify/mail";
 import { 是免费邮箱 } from "@/lib/research/verify/domain";
-import { ComposerFoot, ComposerTools, ComposerTop, QueueChip, SendKey } from "./ComposerParts";
+import { ComposerFoot, ComposerTools, ComposerTop, QueueChip, SendKey, useViewAs, 视图外部话 } from "./ComposerParts";
 import ComposerPlus from "./ComposerPlus";
 import { useNarrow } from "@/lib/roster";
 import { 加引用, 引用事件 } from "./TurnMenu";
@@ -202,6 +202,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   企业版?: boolean;
 }) {
   const { turns, running, runningKey, start, AI已用完 } = 屏;
+  const 视图中 = useViewAs(); // 看别人视角：不调 AI（llm.ts 出口也拦），框和发送灰着、下面写原因；草稿不读不写（FormDraft）
   const b = useBusiness();
   const router = useRouter();
   const 地址栏 = useSearchParams();
@@ -292,7 +293,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
 
   function submit(raw: string, opts: { queue?: boolean } = {}) {
     const typed = raw.trim();
-    if (!typed) return;
+    if (!typed || 视图中) return;
     /*
       背调模式：这一句就是要背调的对象（可以是公司名、官网、或一句需求）。认得出是哪家就直接开跑；
       认不准（好几家 / 太短 / 认不出）先摆一张点选卡，不扣次数（lib/research/target.ts）。
@@ -409,7 +410,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   /** 打了一个斜杠开头、却一条命令都对不上：就地说一句，不再回车后整行静默清空 */
   const 没这个命令 = showCmds && q.trim().length > 1 && cmdMatches.length === 0;
   const 等价目 = 背调模式 && 调.背调价 == null;
-  const canSend = q.trim().length > 0 && (背调模式 ? 等价目 || 调.背调能发 : !AI已用完);
+  const canSend = !视图中 && q.trim().length > 0 && (背调模式 ? 等价目 || 调.背调能发 : !AI已用完);
   /** 价目回来了：排着的那一句可用就照常发；不可用就不发（原因在输入框下面那句），退出背调模式也丢掉 */
   const 价目 = 调.背调价;
   useEffect(() => {
@@ -424,7 +425,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在价目回来 / 退出背调模式时接着发；submit 每次渲染都是新的
   }, [价目, 背调模式, 待背调]);
   /** 输入框底下摆不摆那排建议问题：只在还没问过、且库里有东西的时候 */
-  const 摆建议 = empty && !空库 && suggestions.length > 0 && 模式 === "宽";
+  const 摆建议 = !视图中 && empty && !空库 && suggestions.length > 0 && 模式 === "宽";
   const 问这条 = async (x: Suggestion, 从?: HTMLElement) => {
     if (x.kind === "fill" && 点快捷提问(x.question, running != null) !== "填") {
       // T-0282：句子完整、没有待填的空，点了直接发；正在回答时点了不重复发（要排队请在输入框里回车）
@@ -456,7 +457,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   /** 手机宽度（和 globals.css 的手机断点同一条线）：企业版项目模式的「附件」在这里改成调相机 */
   const 手机 = useNarrow("(max-width: 767px)");
   /** 拖文件进框（home.ask）：只在这一刻摆着加文件键的时候收——背调模式没有附件，手机上企业版的「附件」换成了拍照 */
-  const 收附件 = !背调模式 && !(渠道名们 && 手机) && running == null;
+  const 收附件 = !视图中 && !背调模式 && !(渠道名们 && 手机) && running == null;
   const 拖进来 = async (f: File, 名?: string) => {
     if (认图 != null) return;
     set拖错("");
@@ -500,8 +501,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
         {/* 设计语言 HC-3（C9-A）：排队的问题挪到框上方（TurnView 不再在对话流里画排队那一轮） */}
         <QueueChip 排队={turns.filter((t) => t.queued)} on取消={(id) => removeTurn(scope, id)} />
         <AskBox
-          引用={taRef}
-          value={q}
+          引用={taRef} disabled={视图中} value={q}
           onChange={(v) => {
             setQ(v);
             setCmdIdx(0);
@@ -527,7 +527,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
                 <ComposerPlus
                   宽={宽}
                   拍照={手机}
-                  在跑={running != null}
+                  在跑={running != null || 视图中}
                   files={files}
                   setFiles={setFiles}
                   摆背调键={调.入口}
@@ -550,7 +550,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
                   }}
                   files={files}
                   setFiles={setFiles}
-                  在跑={running != null}
+                  在跑={running != null || 视图中}
                   邮件={邮件}
                   on开邮件={() => 调.set邮件框({})}
                   摆粘贴键={能导入 /* 这颗只通向导入向导，不能导入的不摆（T-0951） */ && !背调模式 && !(empty && 空库 && 宽)}
@@ -565,12 +565,12 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
           栏右={<ModelPicker options={models} value={model} />}
           上方放下面={示例槽 !== undefined && empty}
           上方={命令表垫后 ? undefined : 框上块}
-          发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} 灰因={!q.trim() ? "先写要问的，才能发" : 背调模式 ? "背调这会儿发不了，看输入框下面那行说明" : AI用完话} 等价目={等价目} 已排队={待背调 && q.trim().length > 0} on发={(排队) => submit(q, { queue: 排队 })} />}
+          发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} 灰因={视图中 ? 视图外部话 : !q.trim() ? "先写要问的，才能发" : 背调模式 ? "背调这会儿发不了，看输入框下面那行说明" : AI用完话} 等价目={等价目} 已排队={待背调 && q.trim().length > 0} on发={(排队) => submit(q, { queue: 排队 })} />}
           onKeyDown={(e) =>
             按键(e, { q, setQ, cmdMatches, cmdIdx, setCmdIdx, showCmds, 摆建议, suggestions, suggIdx, setSuggIdx, 提示粘贴: 粘.提示粘贴, 收起提示: () => 粘.set提示粘贴(null), 在跑: running != null, stop, 问这条, submit })
           }
         />
-
+        {视图中 && <div className="cli-file-note" role="note">{视图外部话}</div>}
         {认图 != null && (
           <div className="cli-file-note" role="status">
             <LoadingOutlined aria-hidden />

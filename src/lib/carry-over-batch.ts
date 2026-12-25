@@ -9,11 +9,12 @@ import { 卡点随项目换人, 挪认领, 转让接手理由 } from "@/lib/proj
 import { 同名们 } from "@/lib/project/stage-dict";
 import { 将回收提醒跟着换人, 转让痕 } from "@/lib/project/db";
 import { 将回收提醒头, 是将回收提醒 } from "@/lib/project/timeout";
-import { 标接手带来, 跟着客户痕 } from "@/lib/project/carry-tasks";
+import { 标接手带来, 跟着客户痕, 离职交接痕 } from "@/lib/project/carry-tasks";
 import { 记换负责人, 公海前负责人们, type 换负责人种类 } from "@/lib/owner-log-db";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 import { 分片 } from "@/lib/sql-chunk";
+import { 交接痕种类 } from "@/lib/enterprise/offboard-creator";
 import { 建留下判们 } from "@/lib/project/carry-stay";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 别线判, 算留别线, 带走公海项目, 不跟着转的提醒, 转项目, type 这位带走的, type 逐项选项 } from "@/lib/carry-over-db";
@@ -33,7 +34,7 @@ export async function 转这些项目(tx: Prisma.TransactionClient, 们: 转项�
   await 分到人补底价提醒(tx, ids); // E-797：订单项目新分到在职的人补发一次底价提醒（每项目最多一次）
   if (们.length === 1) await 将回收提醒跟着换人(tx, 们[0], 们[0].ownerId || null, 新);
   else if (企) await 将回收提醒们跟着换人(tx, 们, 新);
-  await tx.projectNodeLog.createMany({ data: 们.map((p) => 转让痕(p, 操作人, p.ownerId, 新, "transfer", 痕说明)) });
+  await tx.projectNodeLog.createMany({ data: 们.map((p) => ({ ...转让痕(p, 操作人, p.ownerId, 新, "transfer", 痕说明), ...(痕说明 === 离职交接痕 ? { sysKind: 交接痕种类 } : {}) })) });
   if (卡点跟着 && 企) await 卡点随项目们换人(tx, 们.filter((p) => p.ownerId).map((p) => ({ id: p.id, 原: p.ownerId })), 新, 操作人, 转让接手理由);
   return ids;
 }

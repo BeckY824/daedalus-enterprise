@@ -22,6 +22,7 @@ import { 退回公海提示, 在公海短话 } from "@/lib/enterprise/pool-rules
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
+import { useViewAs } from "@/components/ViewAsContext";
 
 /** 小框放不下：能翻就翻，左右放不下就整块挪进屏（放外面，每次渲染同一个对象） */
 const 挪进屏 = { adjustX: 1, adjustY: 1, shiftX: true } as Exclude<PopoverProps["autoAdjustOverflow"], boolean | undefined>;
@@ -34,6 +35,8 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
   开?: React.Ref<{ 打开: () => void }>;
 }) {
   const [开, set开] = useState(false);
+  /** 看别人视角：查照旧（只读，记台账写不进、服务端吞掉），结果里认领 / 恢复 / 新建线索那几颗写入钮不摆 */
+  const 视图中 = useViewAs();
   const [类型, set类型] = useState<号码类型>("手机号");
   const [号, set号] = useState("");
   const [查中, set查中] = useState(false);
@@ -92,13 +95,13 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
             type={结果.状态 === "重复" && 二次新建放行(结果.挂靠) ? "success" : "error"}
             showIcon
             title={恢复话?.查 === 结果 ? 恢复话.话 : 结果.已标无效 ? 查重提示.已标无效查 : 结果.原负责人是我 ? 在公海短话 : 结果.提示}
-            description={结果.状态 === "回收站里有" ? <RescueKey 类型={类型} 值={结果.值} 捞回了={set结果} />
+            description={结果.状态 === "回收站里有" ? !视图中 && <RescueKey 类型={类型} 值={结果.值} 捞回了={set结果} />
               // 公海里已标无效的（X-137）：有恢复权限的给「恢复有效」，没权限的说找谁；不给领取
-              : 结果.已标无效 ? (结果.可恢复 ? <div className="home-dedupe-act"><RestoreInvalidKey 类型={类型} 值={结果.值} 恢复了={(查, 提示, 已不在) => { set结果(查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} /></div> : <div className="home-dedupe-act"><span>{查重提示.找管理员恢复}</span><RequestRestoreKey 类型={类型} 值={结果.值} /></div>)
+              : 结果.已标无效 ? (视图中 ? undefined : 结果.可恢复 ? <div className="home-dedupe-act"><RestoreInvalidKey 类型={类型} 值={结果.值} 恢复了={(查, 提示, 已不在) => { set结果(查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} /></div> : <div className="home-dedupe-act"><span>{查重提示.找管理员恢复}</span><RequestRestoreKey 类型={类型} 值={结果.值} /></div>)
               // 市场成员撞上公海（F-016）：就地领取并记沟通，领了自动分给销售
               // 销售、销售管理撞上公海（F-061 r2）：问「是否领取该线索」，领了归自己
-              : 结果.销售可领 ? <SalesClaimKey 客户id={结果.销售可领} />
-              : 结果.市场可领 ? <>{结果.在推个数 != null && <div>{查重提示.在推个数(结果.在推个数)}</div>}<DedupeClaimKey 类型={类型} 值={结果.值} 客户id={结果.撞?.id} /></>
+              : 结果.销售可领 ? !视图中 && <SalesClaimKey 客户id={结果.销售可领} />
+              : 结果.市场可领 ? <>{结果.在推个数 != null && <div>{查重提示.在推个数(结果.在推个数)}</div>}{!视图中 && <DedupeClaimKey 类型={类型} 值={结果.值} 客户id={结果.撞?.id} />}</>
               : 结果.撞?.id || 结果.归属地 || 结果.出口C || 结果.在推个数 != null || 结果.状态 === "公海待捞" ? (
               <span>
                 {/* 自己退回公海的（11-03 B7-3，和向导同一口径）：点进去是「没有找到」，不给链接，名字只摆文字；原因在下面「是你退回公海的…」一句 */}
@@ -129,7 +132,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
                   </div>
                 )}
                 {/* 重复咨询第一步（出口 C）：市场成员撞上同事名下的客户，在负责人名下新建线索 */}
-                {结果.出口C && <span className="home-dedupe-act"><RepeatInquiryKey 类型={类型} 值={结果.值} 负责人名={结果.出口C.负责人名} 交销售={!!结果.出口C.交销售} /></span>}
+                {结果.出口C && !视图中 && <span className="home-dedupe-act"><RepeatInquiryKey 类型={类型} 值={结果.值} 负责人名={结果.出口C.负责人名} 交销售={!!结果.出口C.交销售} /></span>}
               </span>
             ) : undefined}
           />

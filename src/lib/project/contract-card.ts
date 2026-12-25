@@ -2,6 +2,7 @@
  * 项目详情「合同」卡的纯函数和话（金额第二刀 H 单）：不读库、不 import prisma，卡片组件（浏览器）和服务端都能用。
  * 取数在 contract-card-db.ts，写在 contracts-db.ts，页面在 projects/[id]/ProjectContractsCard.tsx。
  */
+import type { 原因门槛 } from "@/lib/enterprise/reason-text";
 import { 金额 } from "@/lib/currency";
 import { 合计合同, 两位, type 合同行 } from "./contracts";
 
@@ -22,6 +23,8 @@ export type 合同卡数据 = {
   /** 生效合同按币种分行合计（不同币种不相加）；没有生效合同 = 空 */
   合计: { 币种: string; 数: number }[];
   能写: boolean;
+  /** 原因填写开着（T-1041）：作废原因改手填，带门槛；没这项 = 照旧点选 */
+  原因门槛?: 原因门槛;
   结算已确认: boolean;
   /** 项目上登记的那一格（没有合同行时卡里说一句用） */
   项目格: { 数: number | null; 币: string | null };

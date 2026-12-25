@@ -4,7 +4,7 @@
  * 目录：数据目录下 coach-rec/<年月>/<录音编号>/（和 attachments/ 同级，跟着备份走：ent-backup.sh 本机增量拷、异地按文件加密传）
  *   seg-01/0000.part、0001.part……  浏览器一片一片传上来的（每片 ≤5MB，同一片重复传按片号覆盖）
  *   seg-01.<格式>                   传完拼好的一段（拼好就删片；传文件只有这一段）
- *   asr.<格式>                      PR4 规整好交转写的一份（audioPath 指着它）；PR6 起转写成了只留它，原始段、片删掉
+ *   asr.<格式>                      PR4 规整好交转写的一份（audioPath 指着它）；PR6 起转写成了只留它，原始段、片删掉。沟通录音再压成 asr-s.m4a（coach-rec-shrink.ts）
  * PR6 清理：只留规整件、删剩下的片目录、目录字节 / 磁盘剩字节（容量闸）、全部录音目录（兜底删没主的），调用在 coach-rec-housekeep.ts
  * 路径只由录音编号、开始年月、段号、片号拼，客户端给的文件名不进路径。
  * 每片先写到 .tmp、fsync、再改名，传一半断了不会留下半片冒充整片；改名后 fsync 目录。
@@ -54,7 +54,7 @@ async function 限时读<T>(p: Promise<T>, 毫秒: number): Promise<T> {
   }
 }
 
-async function 写盘同步目录(dir: string): Promise<void> {
+export async function 写盘同步目录(dir: string): Promise<void> {
   // 改名落盘：目录也 fsync（Linux 上不做这步，断电时新名字可能丢）。Windows / 部分文件系统不让开目录，忽略
   const h = await fsp.open(dir, "r").catch(() => null);
   if (!h) return;
@@ -205,9 +205,9 @@ export async function 片段格式(dir: string, 段: number): Promise<录音格�
   }
 }
 
-/** 放弃 / 删掉：整条录音的目录连片带文件删掉 */
+/** 放弃 / 删掉：整条录音的目录连片带文件删掉（正好有压缩件落进来、目录不空的，再试几次） */
 export async function 删录音文件(r: { id: string; createdAt: Date }, 根 = 录音根()): Promise<void> {
-  await fsp.rm(录音目录(r, 根), { recursive: true, force: true });
+  await fsp.rm(录音目录(r, 根), { recursive: true, force: true, maxRetries: 3 });
 }
 
 export function 文件大小(绝: string): number | null {
@@ -220,21 +220,21 @@ export function 文件大小(绝: string): number | null {
 
 /* ── PR6 清理 ── */
 
+export const 压缩件名 = "asr-s.m4a"; /** 留着的那份：规整件 asr.*，或者沟通录音压小以后的一份 */ export const 是规整件名 = (名: string) => 名 === 压缩件名 || /^asr\.[a-z0-9]{2,4}$/.test(名);
 /** 原始段、片目录、规整 / 切段的临时件：转写成了以后不再要（规整件 asr.* 留一份） */
 const 原始件 = (名: string) => /^seg-\d{2}(\.[a-z0-9]{2,4})?$/.test(名) || /^asr-part-\d{3}\./.test(名) || 名 === "asr-concat.txt" || 名.endsWith(".tmp");
 
 /**
  * 规整件和原始段只留一份（PR6）：转写成了，留规整件（audioPath 指着的 asr.*，回放、重新整理、到期删都只认它），删原始段 seg-NN.*、片目录 seg-NN/、切段临时件。
- * 规整件不在（读不到、不在这个目录、不是 asr.*）就什么都不删。回删了几个
+ * 规整件不在（读不到、不在这个目录、不是 asr.* / asr-s.m4a）就什么都不删。库里已经指着压缩件的，剩下的 asr.* 和压缩的记账也删。回删了几个
  */
 export async function 只留规整件(r: { id: string; createdAt: Date; audioPath: string | null }, 根 = 录音根()): Promise<number> {
-  const 留 = 认录音文件(r.audioPath, 根);
-  const dir = 录音目录(r, 根);
-  if (!留 || path.dirname(留) !== dir || !/^asr\.[a-z0-9]{2,4}$/.test(path.basename(留))) return 0;
+  const 留 = 认录音文件(r.audioPath, 根), dir = 录音目录(r, 根);
+  if (!留 || path.dirname(留) !== dir || !是规整件名(path.basename(留))) return 0;
   if (!(await fsp.stat(留).then((x) => x.isFile() && x.size > 0, () => false))) return 0;
   let 删 = 0;
   for (const 名 of await fsp.readdir(dir).catch(() => [] as string[])) {
-    if (!原始件(名)) continue;
+    if (!原始件(名) && !(path.basename(留) === 压缩件名 && 名 !== 压缩件名 && (是规整件名(名) || 名 === "asr-s.json"))) continue;
     await fsp.rm(path.join(dir, 名), { recursive: true, force: true });
     删 += 1;
   }

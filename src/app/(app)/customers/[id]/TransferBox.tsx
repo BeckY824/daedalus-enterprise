@@ -9,6 +9,8 @@
  *     自动 = 不选人，服务端按新线索的自动分配挑销售（按客户区域定内贸 / 外贸、本月分得最少的优先），成了框里原地说分给了谁，没挑到人原因写在框里
  *   - 同一种客户（给了 定向，P-转-26 11-18）：「指定」也先定方向——摆方向格（默认同自动那份顺序、可改），下拉只列这个方向能接的人
  */
+import ReasonWrite from "@/components/ReasonWrite";
+import { 手填原因缺话, 规整手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
 import { 指定选项 } from "@/lib/enterprise/designate-options";
 import { useEffect, useRef, useState } from "react";
 import { Button, Input, Modal, Select } from "antd";
@@ -41,7 +43,7 @@ export default function TransferBox({
   标签线 = null,
   要申请,
   作废天数,
-  原因选项,
+  原因选项, 门槛, 草稿键,
   取预览,
   做,
   自动,
@@ -60,6 +62,9 @@ export default function TransferBox({
   作废天数: number;
   /** 字典「转让原因」；空 = 不问原因 */
   原因选项: readonly string[];
+  /** 原因填写开着（T-1041）：原因直接写（仍可不写），带门槛；没给 = 照旧点选 */
+  门槛?: 原因门槛;
+  草稿键?: string;
   取预览: (接手人: string) => Promise<转走项目预览 | null | undefined>;
   做: (o: { value: string; label: string }, 原因: string | null, 方向?: 线, 逐项?: { 说明?: string; 随转?: string[] }) => Promise<转让结果>;
   /** 市场成员转暂不分配的客户才给：摆「指定分配 / 自动分配」。取预览 = 还没挑人时会一起转走的项目 */
@@ -121,16 +126,18 @@ export default function TransferBox({
     return () => { 作废 = true; };
   }, [open, 自动中, 自动预览, 自动]);
 
-  const 原因齐 = !选 || 选 !== 其他项 || hasVisibleText(写);
+  const 收草稿 = useRef<(() => void) | null>(null);
   // 预览取失败：不知道是不是上级直转，原因框照样摆出来先要填（负责人本人转时服务端不看这句），不等服务端回「请写原因」
   const 没取到 = !!预览 && 预览.谁 === 谁 && !!预览.没取到;
   const 要说明 = !自动中 && !!谁 && !!预览 && 预览.谁 === 谁 && (!!预览.原?.要说明 || 没取到);
   const 说明预览: 转走项目预览 | null | undefined = 没取到 ? { 项目数: 0, 项目: [], 要说明: true } : 预览?.原;
+  const 手填缺 = 门槛 && !要说明 && 规整手填原因(写) ? 手填原因缺话(写, 门槛, "转让") : null;
+  const 原因齐 = 门槛 ? !手填缺 : !选 || 选 !== 其他项 || hasVisibleText(写);
   /** 接手人选好了、预览没回来：原因区只显示加载态，预览说了算是单选还是必填输入框（已选 / 已填的留着） */
   const 等预览 = !自动中 && !!谁 && !(!!预览 && 预览.谁 === 谁);
   const 能发 = (自动中 || !!谁) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(说明));
   /** 确认键为什么灰（T-0456）：和 能发 同一组条件 */
-  const 灰因 = 忙 || 能发 ? null : 转让缺话({ 要选人: !自动中 && !谁, 等预览, 原因缺: 原因齐 ? null : 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明 });
+  const 灰因 = 忙 || 能发 ? null : 转让缺话({ 要选人: !自动中 && !谁, 等预览, 原因缺: 原因齐 ? null : 手填缺 ?? 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明 });
   const 说 = 自动中 ? 自动预览?.说 ?? null : 预览 && 预览.谁 === 谁 ? (预览.原 ? 转走项目说法(含勾选(预览.原, 逐项)) : 预览.说) : null;
   /** 「一起转」那格：还在取 / 取到了 */
   const 取到了 = 自动中 ? !!自动预览 : !!预览 && 预览.谁 === 谁;
@@ -141,7 +148,7 @@ export default function TransferBox({
     set忙(true);
     set错("");
     let r: 转让结果;
-    const 因 = 原因选项.length && !要说明 ? 合其他(选, 写) : null;
+    const 因 = 要说明 ? null : 门槛 ? 规整手填原因(写) || null : 原因选项.length ? 合其他(选, 写) : null;
     try {
       r = 自动中 && 自动 ? await 自动.做(因, 向 ?? undefined) : await 做(o!, 因, 定向中 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 说明.trim(), 随转: 随转的(逐项) } : undefined);
     } catch (出错) {
@@ -149,6 +156,7 @@ export default function TransferBox({
     }
     set忙(false);
     if (!r.ok) return void set错(r.error);
+    收草稿.current?.();
     if (r.话) return void set发出(r.话);
     onClose();
   }
@@ -286,13 +294,22 @@ export default function TransferBox({
               <div className="cd-transfer-v cd-transfer-mut" data-testid="transfer-colleague-note">同事在推的项目不随客户转；要带请上级在转让时勾。</div>
             </div>
           )}
-          {等预览 && 原因选项.length > 0 && (
+          {等预览 && !门槛 && 原因选项.length > 0 && (
             <div className="cd-transfer-row" data-testid="transfer-why-pending">
               <span className="cd-transfer-k">原因</span>
               <div className="cd-transfer-v"><span className="cd-transfer-mut" aria-busy>正在确认原因怎么填</span></div>
             </div>
           )}
-          {原因选项.length > 0 && !要说明 && !等预览 && (
+          {门槛 && !要说明 && (
+            <div className="cd-transfer-row">
+              <span className="cd-transfer-k">原因</span>
+              <div className="cd-transfer-v">
+                <ReasonWrite 收草稿={收草稿} 写={写} disabled={忙} on写={(v) => { set写(v); set错(""); }}
+                  填写={{ 叫: "转让原因（可不写）", 门槛, 来源: "转让", 可不写: true, 提示: `可不写；要写就写清为什么转，至少 ${门槛.字} 个字`, 草稿键: 草稿键 ?? null }} />
+              </div>
+            </div>
+          )}
+          {!门槛 && 原因选项.length > 0 && !要说明 && !等预览 && (
             <div className="cd-transfer-row">
               <span className="cd-transfer-k">原因</span>
               <div className="cd-transfer-v csq-why" role="radiogroup" aria-label="转让原因（可不选）">

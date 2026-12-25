@@ -1,4 +1,4 @@
-import { 读全局样式 } from "./css-read";
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -66,7 +66,10 @@ async function open(宽 = 1366) {
   const page = await browser.newPage({ viewport: { width: 宽, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://proj.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://proj.test"); await page.addStyleTag({ content: 读全局样式() });
+  /* 真页面 projects/[id]/page.tsx 引的几份，同它的顺序（时间线样式是 T-0727 拆出来的，不载手机上会被撑宽） */
+  for (const f of ["customers/[id]/detail-1210", "projects/[id]/contract-card", "projects/[id]/timeline", "projects/[id]/proof-card", "projects/[id]/fee-card"]) await page.addStyleTag({ content: 读样式文件(`(app)/${f}.css`) });
+  await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __render: (x: boolean) => void }).__render(true));
   await page.getByText("进程变更").first().waitFor();
   return { page, errors };

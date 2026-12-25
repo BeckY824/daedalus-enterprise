@@ -5,7 +5,8 @@ import { 补来源 } from "@/lib/customer-extra-db";
 
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 停用成员录音, 没发出的录音数 } from "@/lib/enterprise/coach-rec-db";
+import { 停用成员录音, 没发出的录音数 } from "@/lib/enterprise/coach-rec-db"; import { 记没数出 } from "@/lib/enterprise/coach-rec-count";
+import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore";
 import { beijingDay } from "@/lib/business-clock";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 解绑飞书 } from "@/lib/enterprise/feishu-login";
@@ -562,7 +563,7 @@ export async function 停用清点(id: string) {
   const 分 = await 停用分拣(prisma, id, "转交", true);
   const 项目模式 = (await getBusiness()).projectMode === true;
   // 没发出的录音点评（录音点评跟进 11-22）：停用时自动删掉，确认框里有才提一句
-  const 录音 = await 没发出的录音数(id).catch(() => 0);
+  const 录音 = await 没发出的录音数(id).catch(记没数出);
   return { ok: true as const, 原地: { 客户: 分.客户.length, 项目: 项目模式 ? 分.项目.length : 0 }, 录音 };
 }
 
@@ -572,8 +573,7 @@ export async function reactivateUser(id: string) {
   if (!u) return { ok: false as const, error: "这个成员已不存在，请刷新重试" };
   if (u.active) return { ok: true as const };
   if (是历史创建人账号(u.email)) return { ok: false as const, error: 历史创建人话 };
-  // 企业版「交接中」：人回来了，还没确认的离职交接都撤回（不然接手人之后一确认，在职的人名下的东西被转走）；11-13 起一位可能有好几笔单条的
-  // 撤了的合成一条告诉每位接手人（11-13 审查：「X 已恢复启用，交给你的 N 笔交接已撤回」），不逐笔发
+  // 企业版「交接中」：人回来了，还没确认的离职交接都撤回（不然接手人之后一确认，在职的人名下的东西被转走）；撤了的合成一条告诉每位接手人（11-13）
   const 撤了: { id: string; toUserId: string }[] = [];
   if (企业版()) {
     for (let 在交接 = await 离职交接中(id); 在交接; 在交接 = await 离职交接中(id)) {
@@ -606,7 +606,7 @@ export async function reactivateUser(id: string) {
   });
   if (撤了.length) await 恢复启用撤回交接通知(me, u.name, 撤了);
   revalidatePath("/settings");
-  return { ok: true as const };
+  return { ok: true as const, ...(await 还原收着的录音({ 停用人: id })) };
 }
 
 /**
@@ -628,7 +628,7 @@ export async function 解绑飞书身份(id: string) {
 }
 
 /**
- * 改自己的名字。**任何人都可以改自己的名字**——不需要管理员；职位按 E-384 一律去「设置 → 团队成员」改，这里改不了。
+ * 改自己的名字。**任何人都可以改自己的名字**——不需要管理员；职位按 E-384 一律去「设置 → 成员与部门」改，这里改不了。
  *
  * 在这之前，改名只存在于「团队成员 → 编辑成员」那个弹窗里，而那个弹窗只有管理员打得开：
  * 一个销售想把自己的名字从邮箱前缀改成中文名，得去求管理员。
@@ -654,7 +654,7 @@ export async function 改我的资料(input: { name: string; title?: string }) {
   */
   // 比较时库里值和传入值都 trim：库里带首尾空格的老数据不会让正常改名被误拒；相等就写回库里原值
   const title = typeof input.title !== "string" || input.title.trim() === 旧.title.trim() ? 旧.title : input.title.trim();
-  if (title !== 旧.title) return { ok: false as const, error: "职位只能由系统管理员在「设置 → 团队成员」里修改" };
+  if (title !== 旧.title) return { ok: false as const, error: "职位只能由系统管理员在「设置 → 成员与部门」里修改" };
   if (旧.name === name && 旧.title === title) return { ok: true as const };
 
   await prisma.user.update({ where: { id: me.id }, data: { name, title } });

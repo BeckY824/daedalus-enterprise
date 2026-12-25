@@ -57,7 +57,7 @@ beforeEach(async () => {
   同事 = (await prisma.user.create({ data: { email: "s2", name: "小李", title: "", role: "SALES", password: "x" } })).id;
   await prisma.entMember.createMany({ data: [{ userId: 我, bizRole: "sales" }, { userId: 同事, bizRole: "sales" }] });
   mocks.user = { ...mocks.user, id: 我, role: "SALES" };
-  客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 我 } })).id;
+  客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 我, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
 });
 
 describe("客户页记沟通", () => {
@@ -355,7 +355,7 @@ describe("完成跟进计划时顺带记的一笔", () => {
   it("沟通可选项目的「能建项目」和服务端 给客户建项目 同一把尺：自己的客户 true，虚线下属的客户（只读）false，同样的客户页入口也这么摆", async () => {
     await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole: "sales_mgr" } });
     await prisma.entMember.update({ where: { userId: 同事 }, data: { dottedManagerId: 我 } });
-    const 下属的 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 同事 } })).id;
+    const 下属的 = (await prisma.customer.create({ data: { name: "客户乙", phone: "13800000002", salesOwnerId: 同事, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
     await prisma.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
     invalidateSettingsCache();
     忘掉企业版范围();

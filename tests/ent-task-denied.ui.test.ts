@@ -4,11 +4,12 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 /* PR10a ①：客户详情「待办」卡勾完成 / 删除被服务端挡了（权限：本人勾完成挡 / 客户事项挡回 ok:false），
    原来不看返回值照样提示「已完成」「待办已删除」、勾选留着。现在：不提示成功、给出被挡的那句、勾选回滚、条目还在。
    服务端动作换成假的（window.__toggle / __delete 决定回什么），打包方式同 ent-record-left.ui.test.ts */
 let browser: Browser, bundle: string;
-const plugin: Plugin = { name: "task-denied-boundaries", setup(b) {
+const plugin: Plugin = { name: "task-denied-boundaries", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
@@ -33,7 +34,7 @@ const plugin: Plugin = { name: "task-denied-boundaries", setup(b) {
     export const completePlan=async(id,v)=>{(window.__calls??=[]).push(['completePlan',id,v]);return (v===false?window.__planUndo:window.__planDone)??{ok:true}};
     export const 撤销记一笔=async()=>({ok:true}),沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=撤销记一笔,deleteFollowUp=撤销记一笔;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
-    export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});`);
+    export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'}),deletePlan=async()=>({ok:true});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

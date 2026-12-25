@@ -37,6 +37,8 @@
  * 首页置顶条、铃铛按钮（11-21，客户「用最短的路径让销售触达」）：我能放弃的（只查本人、一批判，判一批 同单条一份判定）此刻能放弃的才出，
  * 原地弹同一个放弃框（projects/[id]/GiveUpDialog）
  */
+import { 原因填写开着, 读原因门槛 } from "./reason-text-db";
+import { 记原因待归, 请归原因 } from "./reason-class-run";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -69,7 +71,7 @@ import { notify } from "./notify";
 import { 挑不到原因 } from "./await-assign-core";
 import { 分配通知 } from "./notice-sources";
 import {
-  新分配时刻, 在放弃窗口, 认放弃原因, 本月用过话, 豁免次数key, 认豁免次数, 认豁免次数原文, 豁免月键, 这个月的豁免, 放弃通知种类, 不给放弃话, 项目不给放弃, 通知链接带放弃, 放弃窗口天, 首页放弃最多, 放弃时限话,
+  新分配时刻, 在放弃窗口, 认放弃原因, 认手填放弃, 本月用过话, 豁免次数key, 认豁免次数, 认豁免次数原文, 豁免月键, 这个月的豁免, 放弃通知种类, 不给放弃话, 项目不给放弃, 通知链接带放弃, 放弃窗口天, 首页放弃最多, 放弃时限话,
   type 放弃入口, type 豁免次, type 我能放弃的线索,
 } from "./lead-giveup-core";
 
@@ -84,7 +86,7 @@ export const 主动放弃开着 = async (): Promise<boolean> => 授权允许(能
 /** 这个月（北京自然月）的次数：设的上限、已用几次、豁免后是不是退回待分配 */
 export async function 本月豁免次(userId: string, 现在: Date = new Date()): Promise<豁免次> {
   const [设, 已用] = await Promise.all([getSetting<unknown>(豁免次数key), prisma.entLeadGiveUp.count({ where: { userId, ...这个月的豁免(月份(现在)) } })]);
-  return { 上限: 认豁免次数(设), 已用, ...(自动分配能用() ? {} : { 退待分配: true as const }) };
+  return { 上限: 认豁免次数(设), 已用, ...(自动分配能用() ? {} : { 退待分配: true as const }), ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}) };
 }
 const 用完了 = (次: 豁免次): boolean => 次.已用 >= 次.上限;
 
@@ -283,7 +285,8 @@ const 转不出去话 = (为什么: string, 挑不到: boolean, 别人放弃过 
  */
 export async function 放弃线索(me: SessionUser, projectId: string, 原因: unknown, 补充: unknown, 现在: Date = new Date()): Promise<放弃结果> {
   try {
-    const 认 = 认放弃原因(原因, 补充);
+    const 手填 = 原因填写开着() ? await 读原因门槛() : null;
+    const 认 = 手填 ? 认手填放弃(原因, 手填) : 认放弃原因(原因, 补充);
     const 资格 = await 放弃资格(me, projectId, 现在);
     if (!资格) return { ok: false, error: "这条线索现在不能豁免：只有新分配给你、你还没记有效沟通的线索能豁免（刷新看看）" };
     if (!资格.可) return { ok: false, error: 资格.为什么 ?? "这条线索现在不能豁免" };
@@ -309,11 +312,12 @@ const 正在转毫秒 = 60_000;
  * 撞唯一键（别的进程同时占了同一个号）重来一次，再撞按用完说
  */
 async function 占一次(userId: string, projectId: string, 认: { 原因: string; 补充: string | null }, 现在: Date): Promise<{ id: string } | { error: string }> {
+  const 待归: string[] = [];
   const 月 = 月份(现在);
   let 上限 = 0;
   for (let 轮 = 1; 轮 <= 2; 轮++) {
     try {
-      return await 查完再写(async (tx) => {
+      const 结果 = await 查完再写(async (tx) => {
         上限 = 认豁免次数原文((await tx.setting.findUnique({ where: { key: 豁免次数key }, select: { value: true } }))?.value);
         const 在转 = await tx.entLeadGiveUp.findFirst({ where: { userId, projectId, toUserId: null, createdAt: { gt: new Date(现在.getTime() - 正在转毫秒) } }, select: { id: true } });
         if (在转) return { error: "这条线索正在转，刷新看看" };
@@ -322,8 +326,11 @@ async function 占一次(userId: string, projectId: string, 认: { 原因: strin
         let 第几次 = 1;
         while (用了.has(豁免月键(月, 第几次))) 第几次++;
         const 行 = await tx.entLeadGiveUp.create({ data: { userId, month: 豁免月键(月, 第几次), projectId, reason: 认.原因, note: 认.补充, createdAt: 现在 } });
+        if (原因填写开着()) 待归.push(await 记原因待归(tx, { 来源: "豁免", sourceId: 行.id, 原文: 认.原因, authorId: userId }));
         return { id: 行.id };
       });
+      请归原因(待归);
+      return 结果;
     } catch (e) {
       if (!是唯一键冲突(e)) throw e;
     }
@@ -348,7 +355,7 @@ async function 放出去(
     console.error(`[主动放弃] ${projectId} 占次数出错`, e);
     return { ok: false, error: "这次没豁免成，刷新看看再点" };
   }
-  const 退次数 = () => prisma.entLeadGiveUp.deleteMany({ where: { id: 占 } }).catch((e) => console.error("[主动放弃] 退次数没退成", e));
+  const 退次数 = () => prisma.$transaction(async (tx) => { await tx.entReasonClass.deleteMany({ where: { source: "豁免", sourceId: 占 } }); await tx.entLeadGiveUp.deleteMany({ where: { id: 占 } }); }).catch((e) => console.error("[主动放弃] 退次数没退成", e));
   // 没开自动分配（T-0737）：不挑人，负责人一格放回建线索的人、标待分配；扣次数、不记待补
   if (!自动分配能用()) {
     const 退 = await 豁免退回待分配(me, p, 占, 认.文字, 现在).catch((e) => {

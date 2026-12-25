@@ -18,10 +18,11 @@ import { 看全部 } from "@/lib/team-scope";
 import { 字典定义 } from "./dict-kinds";
 import { 企业版只用项目 } from "./project-only";
 import { 企业版 } from "./switch";
+import { 有效类别们 } from "./reason-class-read";
 import { 算客户状态, 只剩仅记录用, 客户状态id, type 算状态的项目 } from "./cust-status-auto";
 
 type 库 = Prisma.TransactionClient;
-type 读库 = Pick<Prisma.TransactionClient, "entDictItem" | "entLeadVerify">;
+type 读库 = Pick<Prisma.TransactionClient, "entDictItem" | "entLeadVerify" | "entReasonClass">;
 
 /** 一批最多几个客户（SQLite IN 参数别太长） */
 const 一批 = 500;
@@ -39,18 +40,26 @@ export async function 重复线索名们(db: Pick<读库, "entDictItem"> = prism
   return [...new Set([重复线索原名, ...(现 ? [现] : [])])];
 }
 
+/** 归出来的类别是不是「重复线索」（固定那一项的 id，或名字认得出） */
+export const 类是重复线索 = (k: { 名: string; id: string | null } | null, 名们: readonly string[]): boolean => !!k && (k.id === 重复线索id || 名们.includes(k.名));
+
 /**
  * 这几条项目里不参与客户状态计算的：项目结局还是「线索流失」、线索验证终判「无效线索」、无效原因是重复线索（重复线索名们）。
  * 不看有没有「老客户重复咨询」标记（客户 11-22：只看无效原因）；结局改回进行中的不在 流失的 里，自然重新参与
  */
-export async function 重复线索不算(db: Pick<读库, "entLeadVerify">, 流失的: readonly string[], 名们: readonly string[]): Promise<Set<string>> {
+export async function 重复线索不算(db: Pick<读库, "entLeadVerify" | "entReasonClass">, 流失的: readonly string[], 名们: readonly string[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   for (let i = 0; i < 流失的.length; i += 一批) {
     const 行 = await db.entLeadVerify.findMany({
-      where: { projectId: { in: 流失的.slice(i, i + 一批) }, finalResult: "无效线索", invalidReason: { in: [...名们] } },
-      select: { projectId: true },
+      where: { projectId: { in: 流失的.slice(i, i + 一批) }, finalResult: "无效线索" },
+      select: { projectId: true, invalidReason: true },
     });
-    for (const r of 行) 出.add(r.projectId);
+    // T-1086：手写的原因认类别行（确认过的重复线索才算）；没有类别行的老数据照旧认名字
+    const 类 = await 有效类别们(db, "判无效", 行.map((r) => ({ sourceId: r.projectId, 原文: r.invalidReason })));
+    for (const r of 行) {
+      const k = 类.get(r.projectId);
+      if (k === undefined ? r.invalidReason !== null && 名们.includes(r.invalidReason) : 类是重复线索(k, 名们)) 出.add(r.projectId);
+    }
   }
   return 出;
 }

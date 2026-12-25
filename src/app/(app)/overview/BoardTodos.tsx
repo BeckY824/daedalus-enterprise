@@ -1,6 +1,7 @@
 "use client";
 
-import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
+import { 看别人时收 } from "@/components/ViewAsContext";
+import { 是同事名下的 } from "@/lib/enterprise/colleague-item"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -53,7 +54,7 @@ import { 千分 } from "./data-fmt";
  * 右上角「看板 / 列表」切换（lay=list 回到上面那张表）；点逾期 / 今天 / 本周那几张卡照旧是筛过的表。
  * 看板下面是「回收提醒」：按节点一条，天数从组织规则读，条长 = 这一圈 3 天内要回公海的项目数。
  */
-export default function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = [], 只看自己, 看全员, 范围词, 只读 = false, 我id, 我是系统管理员 = false, 改不了的客户 = [], 我负责项目的客户 = [] }: {
+function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = [], 只看自己, 看全员, 范围词, 只读 = false, 我id, 我是系统管理员 = false, 改不了的客户 = [], 我负责项目的客户 = [] }: {
   /** 表格那份（列表时给） */
   数?: 复盘待办;
   /** 三列看板那份（全部待办、没选列表时给）；给了就摆看板、不摆表 */
@@ -491,13 +492,18 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
   // 打了没记的字留草稿（复盘第 1 类：刷新、发版后再点「记一条沟通」带回）；记上了、点取消就删。方式、日期不进草稿
   const 稿 = useFormDraft({ 键: `回收预警沟通:${p.id}`, 开: 记, 值: { 内容, 下一步 }, 带回: (v) => { if (v.内容 !== undefined) set内容(v.内容); if (v.下一步 !== undefined) set下一步(v.下一步); } });
   const 剩 = Math.max(0, dayjs(p.回收日).startOf("day").diff(dayjs().startOf("day"), "day"));
-  async function 存() {
+  const 问 = useContactAsk({ projectId: p.id }); const [交中, set交中] = useState(false); const 锁 = 交中 || !!问.忙;
+  const 收起 = () => { 稿.存好了(); set记(false); set内容(""); set下一步(""); 问.清(); router.refresh(); };
+  async function 存(点的人?: string) {
     if (!内容.trim()) return { ok: false, error: "先写几句沟通内容" };
     if (!下一步.trim()) return { ok: false, error: "写一句下一步计划" };
+    set交中(true);
     const r = await 记项目沟通Action(p.id, {
       type: 类型, method: 方式 ?? undefined, content: 内容, occurredAt: new Date().toISOString(),
       阶段: p.阶段, 下一步, 下一步时间: 下一步时间 ? 下一步时间.format("YYYY-MM-DD HH:mm") : null,
-    });
+      ...(点的人 ? { 额外: { contactId: 点的人 } } : {}),
+    }).finally(() => set交中(false));
+    问.收(r, 点的人);
     set没存上(r.ok ? null : r.error ?? null);
     if (!r.ok) return { ok: false, error: "error" in r ? r.error : "没记上，请刷新后重试" };
     // 顺带推了一格、这条不算有效沟通（超时未跟进计时中的线索 E-259）：记完那一行一起说。
@@ -526,16 +532,17 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
             类型们={跟进类型们(false).filter((t) => t.value !== "TASK" && t.value !== "REMIND")}
             onChange={(v) => { 人改了方式(); set类型(v.type); set方式(v.method); }}
           />
-          <Input.TextArea aria-label={`和「${p.名}」沟通了什么`} placeholder="沟通了什么" autoSize={{ minRows: 2, maxRows: 5 }} maxLength={2000} value={内容} onChange={(e) => set内容(e.target.value)} />
+          <Input.TextArea aria-label={`和「${p.名}」沟通了什么`} placeholder="沟通了什么" autoSize={{ minRows: 2, maxRows: 5 }} maxLength={2000} disabled={锁} value={内容} onChange={(e) => set内容(e.target.value)} />
           <FollowMeaningLine 内容={内容} 类型={类型} 判定={判定} 说结果 复制={复制} />
           <div className="ov-rc-next">
-            <Input aria-label="下一步计划" placeholder="下一步计划（一句话）" maxLength={200} value={下一步} onChange={(e) => set下一步(e.target.value)} />
+            <Input aria-label="下一步计划" placeholder="下一步计划（一句话）" maxLength={200} disabled={锁} value={下一步} onChange={(e) => set下一步(e.target.value)} />
             <BusinessDatePicker aria-label="下一步时间" {...下一步选择器属性()} disabledDate={(x) => x.isBefore(dayjs(), "day")} value={下一步时间} onChange={(v) => v && set下一步时间(v)} allowClear={false} />
           </div>
           <div className="ov-rc-act">
-            <SaveButton 做={存} 原因在别处={是缺手机号} 成了={() => { 稿.存好了(); set记(false); set内容(""); set下一步(""); router.refresh(); }}>记下</SaveButton>
-            <button type="button" className="ov-rc-cancel" onClick={() => { 稿.丢掉(); set记(false); }}>取消</button>
+            <SaveButton 做={() => 存()} 原因在别处={是缺手机号} 成了={收起}>记下</SaveButton>
+            <button type="button" className="ov-rc-cancel" disabled={锁} onClick={() => { 稿.丢掉(); set记(false); 问.清(); }}>取消</button>
           </div>
+          {问.缺 && <FollowContactAsk 问={问} customerId="" content={内容} 附={{ 下一步, 下一步时间: 下一步时间.format("YYYY-MM-DD HH:mm") }} onPick={(id) => 存(id).then((r) => { if (r.ok) 收起(); return r; })} onNoted={收起} />}
         </div>
       )}
     </li>
@@ -544,3 +551,6 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
 
 /** 横滚的下限：勾 44 + 到期 132 + 负责人 96 + 状态 64 + 操作 84 + 内容、客户各留 140 */
 const 最窄 = 44 + 132 + 96 + 64 + 84 + 140 + 140;
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(BoardTodos, { 只读: true });

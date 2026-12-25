@@ -58,12 +58,12 @@
 /* 点了页签 / 换了人、服务端那一屏还没回来：旧内容留在原地淡一点，不挪位置 */
 .data-shell-body { transition: opacity var(--t) var(--ease); }
 .data-shell-pending { opacity: 0.55; }
-/* 「待办」页签：四张指标卡就是筛选（借首页指标卡的样子和悬停、按下），选中铺品牌浅底、不描边 */
+/* 「待办」页签：四张指标卡就是筛选（借首页指标卡的样子和悬停、按下），选中只画描边环 --ring-select，不铺底、字不变色（用户 12-25） */
 .btodo-wrap { container-type: inline-size; min-width: 0; }
 .btodo-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s4); }
 .btodo-card { font: inherit; text-align: left; cursor: pointer; }
-.btodo-card.is-on, .btodo-card.is-on:hover { border-color: transparent; background: var(--brand-bg); }
-.btodo-card.is-on .home-card-k { color: var(--ink); font-weight: 500; }
+.btodo-card.is-on, .btodo-card.is-on:hover { border-color: transparent; box-shadow: var(--ring-select); }
+.btodo-card.is-on .home-card-k { font-weight: 500; }
 /* 手机、或者 1024 宽 + AI 栏常驻挤到四百多：2×2 */
 @container (max-width: 480px) { .btodo-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .btodo-list { min-width: 0; padding: var(--s3) var(--s4) var(--s4); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
@@ -133,7 +133,6 @@
 .btodo-col-more:hover { text-decoration: underline; }
 .btodo-k { display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); transition: border-color var(--t-fast) var(--ease), opacity var(--t) var(--ease); }
 .btodo-k:hover { border-color: var(--field-line); }
-.btodo-k-late, .btodo-k-late:hover { border-left: 3px solid var(--danger); }
 .btodo-k-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
 .btodo-k-top { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .btodo-k-proj { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; color: var(--ink); }
@@ -146,6 +145,7 @@
 .btodo-k-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; font-size: var(--fs-min); line-height: 1.5; color: var(--text-muted); }
 .btodo-k-info { display: flex; flex-wrap: wrap; align-items: center; flex: 1 1 auto; gap: 0 var(--s2); min-width: 0; white-space: nowrap; }
 .btodo-k-meta .btodo-time { font-size: var(--fs-min); }
+.btodo-k-late .btodo-time { color: var(--danger-text); } /* 逾期靠红字认，不画左边红条（用户 12-25） */
 .btodo-k-over { color: var(--danger-text); font-weight: 600; white-space: nowrap; }
 .btodo-k-owner { max-width: 8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .btodo-k-go { flex: none; margin-left: auto; white-space: nowrap; }
@@ -312,9 +312,8 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
    高度写在 td 上、内边距压到 4，一行就稳定在 40——头像 30 也撑不开它。 */
 .ant-table-thead > tr > th { height: var(--th-h); padding-block: 0 !important; }
 .ant-table-tbody > tr > td { height: var(--row-h); padding-block: 4px !important; }
-/* 选中行：底色 + 左边一条 2px。只靠底色的话，浅蓝在 1440 屏上扫过去是看不见的 */
+/* 选中行：只留浅底（勾选框另有对勾），左边不画竖条（用户 12-25） */
 .ant-table-tbody > tr.ant-table-row-selected > td { background: var(--brand-bg) !important; }
-.ant-table-tbody > tr.ant-table-row-selected > td:first-child { box-shadow: inset 2px 0 0 var(--brand); }
 .ant-card-head { border-bottom-color: var(--border) !important; }
 
 /* 对话框里只能有一个框：内层 textarea 不许再画边框、聚焦环、投影 *

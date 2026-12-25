@@ -62,3 +62,8 @@ export default function SameNumberEntry({ 类型, 值, 渠道们, 默认渠道, 
     </Space>
   );
 }
+
+/** 对方系统原样的查重提示带着开头的符号（✅⛔📒 这类）；界面上不摆符号（规则 E），字照旧 */
+export function 去符号(s: string): string {
+  return s.replace(/^[\p{Extended_Pictographic}\uFE0F]+/u, "");
+}

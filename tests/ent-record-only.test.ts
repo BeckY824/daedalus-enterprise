@@ -55,7 +55,7 @@ beforeEach(async () => {
   王 = (await prisma.user.create({ data: { email: "w@t", password: "x", name: "王", title: "", role: "SALES" } })).id;
   await prisma.entMember.create({ data: { userId: 王, bizRole: "sales" } });
   渠道 = (await prisma.channel.create({ data: { name: "展会", channelOwnerId: 王 } })).id;
-  客户 = (await prisma.customer.create({ data: { name: "云帆科技", phone: "", salesOwnerId: 王, channelId: 渠道 } })).id;
+  客户 = (await prisma.customer.create({ data: { name: "云帆科技", phone: "", salesOwnerId: 王, channelId: 渠道, contacts: { create: { name: "联系人甲" } } } })).id;
   mocks.user = { ...mocks.user, id: 王 };
 });
 afterAll(async () => void (await prisma.$disconnect()));

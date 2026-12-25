@@ -34,7 +34,7 @@ let 兼: string, 纯: string, 同事: string;
 let 进组客: string, 待批客: string, 别客: string;
 let 序 = 0;
 const 当 = (id: string) => { mocks.user = { ...mocks.user, id }; };
-const 客 = async (owner: string) => (await prisma.customer.create({ data: { name: `客户${++序}`, phone: `1381111${String(序).padStart(4, "0")}`, salesOwnerId: owner } })).id;
+const 客 = async (owner: string) => (await prisma.customer.create({ data: { name: `客户${++序}`, phone: `1381111${String(序).padStart(4, "0")}`, salesOwnerId: owner, contacts: { create: { name: "联系人" } } } })).id;
 const 项 = async (customerId: string, owner: string) => (await prisma.project.create({ data: { name: `项目${++序}`, customerId, ownerId: owner, creatorId: owner, phase: "商机", node: "明确需求" } })).id;
 const 建 = (我: string, customerId: string) => 以谁的身份(我, () => 给客户建项目({
   customerId,

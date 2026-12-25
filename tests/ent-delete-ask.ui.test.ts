@@ -41,6 +41,12 @@ beforeAll(async () => {
       return <>{框}</>;
     }
     window.__挡 = () => createRoot(document.getElementById('root')).render(<挡页 />);
+    function 挡直页() {
+      const [问后果, 框] = useConsequence();
+      useEffect(() => { 问删项目(问后果, { 门槛, 挡: '这是客户名下最后一个项目' }, 'p1', '甲项目', { 题: '删除这个项目？', 后果: [], 是: '删除', 做: () => {} }); }, []);
+      return <>{框}</>;
+    }
+    window.__挡直 = () => createRoot(document.getElementById('root')).render(<挡直页 />);
     window.__画 = (种) => createRoot(document.getElementById('root')).render(<页 种={种} />);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [假], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -48,14 +54,14 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-async function 开(种: "关" | "直接" | "申请" | "批" | "挡", width = 1280) {
+async function 开(种: "关" | "直接" | "申请" | "批" | "挡" | "挡直", width = 1280) {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
   page.setDefaultTimeout(5000);
   await page.route("http://kit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://kit.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate((v) => (v === "批" || v === "挡" ? (window as any)[`__${v}`]() : (window as any).__画(v)), 种);
+  await page.evaluate((v) => (v === "批" || v === "挡" || v === "挡直" ? (window as any)[`__${v}`]() : (window as any).__画(v)), 种);
   await page.getByRole("dialog").waitFor();
   return page;
 }
@@ -104,6 +110,14 @@ describe("删除框按走法", () => {
     await page.getByText("这位客户已申请删除，等系统管理员处理").waitFor();
     expect(await page.getByRole("textbox").count()).toBe(0);
     expect(await page.getByRole("button", { name: "提交申请" }).count()).toBe(0);
+    await page.close();
+  });
+  it("直接删、名下最后一个项目：只说明，不给写原因", async () => {
+    const page = await 开("挡直");
+    await page.getByText("删除项目「甲项目」", { exact: true }).waitFor();
+    await page.getByText("这是客户名下最后一个项目").waitFor();
+    expect(await page.getByRole("textbox").count()).toBe(0);
+    expect(await page.getByRole("button", { name: /^删\s?除$/ }).count()).toBe(0);
     await page.close();
   });
   it("批量申请：回执说几位提交、几位申请过；清掉勾选，不走删完", async () => {

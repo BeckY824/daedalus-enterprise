@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 全进程上下文 } from "@/lib/process-als";
@@ -97,7 +98,7 @@ export async function 按编号认(me: { id: string }, id: string): Promise<认�
     const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { followUpId: true } });
     if (!行?.followUpId) return { 种: "没有" };
     const 编号 = 行.followUpId;
-    const f = await prisma.followUp.findFirst({ where: { id: 编号, ownerId: me.id }, select: { id: true, customerId: true, customer: { select: { name: true } } } });
+    const f = await prisma.followUp.findFirst({ where: { id: 编号, ownerId: me.id }, select: { id: true, customerId: true, customer: { select: { name: true, pool: { select: { customerId: true } } } } } });
     if (!f) {
       await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: 编号 }, data: { status: "confirmed" } });
       return { 种: "认到", 看不到: true, 客户id: null, 客户名: null, 项目id: null, 项目名: null };
@@ -105,7 +106,7 @@ export async function 按编号认(me: { id: string }, id: string): Promise<认�
     const 项 = await prisma.followUpProject.findFirst({ where: { followUpId: f.id }, select: { projectId: true, project: { select: { name: true } } } });
     await 补写入留痕(me, f.id, f.customer?.name ?? "");
     await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: f.id }, data: { status: "confirmed", customerId: f.customerId, projectId: null } });
-    return { 种: "认到", 看不到: false, 客户id: f.customerId, 客户名: f.customer?.name ?? null, 项目id: 项?.projectId ?? null, 项目名: 项?.project?.name ?? null };
+    return { 种: "认到", 看不到: false, 客户id: f.customerId, 客户名: 公海名打码(f.customer?.name ?? null, !!f.customer?.pool), 项目id: 项?.projectId ?? null, 项目名: 项?.project?.name ?? null };
   } catch {
     return { 种: "查不了" };
   }

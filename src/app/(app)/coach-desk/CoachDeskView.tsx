@@ -5,6 +5,7 @@
  * 数据和判定在服务端（lib/enterprise/coach-desk-db.ts）算好，这里只画；「发起教练主题」复用教练主题的发起动作。
  * 空值一律「—」，一行放不下用省略号 + 悬停看全。
  */
+import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Modal, Tooltip } from "antd";
@@ -52,6 +53,7 @@ function StartTopicModal({ 项目, 关 }: { 项目: 教练台项目; 关: () => 
 }
 
 function PersonRow({ 行, 开, 点, 发 }: { 行: 教练台行; 开: boolean; 点: () => void; 发: (p: 教练台项目) => void }) {
+  const 视图中 = useViewAs();
   const 命中们 = 行.项目们.filter((p) => p.命中.length);
   const 理由们 = 命中们.flatMap((p) => p.命中.map((m) => `${p.名}：${m.理由}`));
   return (
@@ -82,7 +84,7 @@ function PersonRow({ 行, 开, 点, 发 }: { 行: 教练台行; 开: boolean; �
                       <ul className="cd-why">{p.命中.map((m, i) => <li key={i} className="cd-ell">{m.理由}</li>)}</ul>
                     ) : null}
                   </div>
-                  {p.能发主题 && <Button onClick={() => 发(p)}>发起教练主题</Button>}
+                  {p.能发主题 && !视图中 && <Button onClick={() => 发(p)}>发起教练主题</Button>}
                 </li>
               ))}
             </ul>

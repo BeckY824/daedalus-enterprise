@@ -666,7 +666,7 @@ describe("撤销公海领取：领的销售自己退过公海（有原负责人�
     mocks.钉住时 = async () => { await prisma.customer.update({ where: { id: 有 }, data: { salesOwnerId: 甲.id } }); };
     expect(await 以(丙, () => 撤销公海("领取", r.原负责人!, r.带过来, undefined, r.公海项目))).toEqual({
       ok: false,
-      error: "1 位负责人刚被别人改过，这次没有撤销；1 位刚补的潜客培育项目已经有人动过（记了沟通、换了节点或编辑过），这次没有撤销",
+      error: "1 位负责人刚被别人改过，这次没有撤销；1 位刚补的潜客培育项目已经有人动过（记了沟通或项目进程、换了节点或编辑过），这次没有撤销",
     });
     expect(await prisma.customerPool.count({ where: { customerId: { in: [有, 零] } } })).toBe(0);
   });

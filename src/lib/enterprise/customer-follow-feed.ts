@@ -235,11 +235,14 @@ export async function 客户沟通汇总一条(me: { id: string; role?: string }
   return rows[0] ?? null;
 }
 
+/** 沟通汇总那一句顺带问过、确定没有从 人 手里收回过的范围：这些项目上沟通记在的客户和项目本身（T-0804）。项目区读详情拿它省一句 */
+export type 问过收回 = { 人: string; 项目: ReadonlySet<string> };
+
 /**
  * 客户页渲染一次要两样（沟通记录第一页 + 「跟进」菜单）：看得到的项目只算一遍（连挂过 = true），
  * 菜单滤掉只从「挂过」来的——和分开调 客户沟通汇总、跟进去处们 结果一样，少算一遍项目（主客户、关联、项目行、客户可见、回避各一句）
  */
-export async function 客户页沟通两样(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<[汇总页, 跟进去处[], Set<string>]> {
+export async function 客户页沟通两样(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<[汇总页, 跟进去处[], Set<string>, 问过收回?]> {
   const [们, org, 跳过] = await Promise.all([看得到的项目们(me, customerId, true, 可见), 权限组织(), 视图中跳过()]);
   const 菜单 = 们.filter((x) => !x.只挂过);
   const 名表 = 项目名表(们);
@@ -248,11 +251,11 @@ export async function 客户页沟通两样(me: { id: string; role?: string }, c
   const 本人售后 = new Map(售后.补.filter((p) => !名表.has(p.id)).map((p) => [p.id, p.名]));
   // 第三样：这位客户页上我看得到的项目 id（含本人售后那段），客户页滤同事项目上的待办计划用（P-看-12、P-界面-62），不另查库
   const 可见项目 = new Set<string>([...名表.keys(), ...本人售后.keys()]);
-  const [汇总, 去处们] = await Promise.all([
-    汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海),
+  const [{ 页: 汇总, 没收回 }, 去处们] = await Promise.all([
+    汇总一页带收回(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海),
     下一步公海客户们(菜单).then((公海们) => 带记序(排去处(me, 菜单, org, 售后, 跳过, 公海们), 菜单)),
   ]);
-  return [汇总, 去处们, 可见项目];
+  return [汇总, 去处们, 可见项目, 没收回 ? { 人: me.id, 项目: new Set(名表.keys()) } : undefined];
 }
 
 /**
@@ -451,10 +454,11 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
 }
 
 /** 汇总一页内 + 按档收：项目在别线公海时别人写的不给正文（T-0759），本人回避期内的收起（T-0804） */
-const 汇总一页 = async (...a: Parameters<typeof 汇总一页内>): Promise<汇总页> => {
+const 汇总一页 = async (...a: Parameters<typeof 汇总一页内>): Promise<汇总页> => (await 汇总一页带收回(...a)).页;
+const 汇总一页带收回 = async (...a: Parameters<typeof 汇总一页内>): Promise<{ 页: 汇总页; 没收回: boolean }> => {
   // 汇总按档收 要按上传人滤，所以 汇总一页内 留着上传人 id，到这里才去掉，不下发浏览器
   const { 记在哪, 没收回, ...r } = await 汇总一页内(...a);
-  return { ...r, rows: (await 汇总按档收(a[5], r.rows, a[0], 记在哪, 没收回)).map((f) => (f.附件 ? { ...f, 附件: f.附件.map(({ 传的人: _, ...x }) => x) } : f)) };
+  return { 没收回: 没收回 === true, 页: { ...r, rows: (await 汇总按档收(a[5], r.rows, a[0], 记在哪, 没收回)).map((f) => (f.附件 ? { ...f, 附件: f.附件.map(({ 传的人: _, ...x }) => x) } : f)) } };
 };
 
 /**

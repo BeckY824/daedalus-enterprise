@@ -25,6 +25,7 @@ export const 入口名: Record<string, string> = {
   "ai-research": "联网背调",
   "ai-profile-suggest": "客户画像建议",
   "ai-coach-rec": "录音点评整理",
+  "ai-follow-rec": "沟通纪要整理",
   "ai-ask": "问数据",
   asr: "录音转写",
   "ai-prebrief": "会前简报",

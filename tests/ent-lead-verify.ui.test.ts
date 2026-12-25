@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "lead-verify-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import LeadVerifyPanel from '@/app/(app)/projects/[id]/LeadVerifyPanel';import VerifyInbox from '@/app/(app)/projects/VerifyInbox';
+    import ProxyJudgeRow from '@/app/(app)/projects/ProxyJudgeRow';import {原因手写Provider} from '@/components/ReasonWriteGate';import LeadVerifyPanel from '@/app/(app)/projects/[id]/LeadVerifyPanel';import VerifyInbox from '@/app/(app)/projects/VerifyInbox';
     const root=createRoot(document.getElementById('root'));
     const 串='很长的说明'.repeat(30), 词='X'.repeat(120);
     const 痕=[
@@ -28,14 +28,15 @@ beforeAll(async () => {
       {id:'b',step:'市场复核',verdict:'有效',reason:null,note:串,谁:'市场经理',at:'2026-10-29T02:00:00.000Z'},
     ];
     const 跑=async(f)=>{const r=await f();return r.ok;};
-    window.__render=(我能,没有效沟通,配,代判)=>root.render(<ConfigProvider locale={zhCN}><App><div style={{display:'flex',flexDirection:'column',gap:16}}>
+    window.__行=()=>root.render(<ConfigProvider locale={zhCN}><App><原因手写Provider 门槛={window.__手写||null}><ProxyJudgeRow projectId='p1' 代判={{步:'市场复核',称:'直属上级',选项:['有效','无效'],缺项:[],原因选项:['联系方式无效'],原因字数上限:null,能传凭证:true}} on判成={()=>{}}/></原因手写Provider></App></ConfigProvider>);
+    window.__render=(我能,没有效沟通,配,代判)=>root.render(<ConfigProvider locale={zhCN}><App><原因手写Provider 门槛={window.__手写||null}><div style={{display:'flex',flexDirection:'column',gap:16}}>
       <LeadVerifyPanel projectId='p1' 项目名='样例项目' 代判={代判||undefined} v={{判定:我能==='初判'?'暂未判定':'初验无效',待:我能==='初判'?null:我能,无效原因:我能==='初判'?null:'其他：'+词,复核结果:null,最终结果:null,终验:null,初判即终判:false,叫法:我能==='初判'?'暂未验证':'初验无效',我能,能撤回:我能!=='初判',痕:我能==='初判'?[]:痕}}
         无效原因选项={['需求不存在','联系方式无效','其他']} 跑={跑} 忙={false} 缺有效沟通话={没有效沟通?"还差有效沟通：需求状态":null} 不给推={null} 线索验证必填={配||[]}/>
       <VerifyInbox 们={[
         {projectId:'p1',项目:'超长项目名'+词,负责人:'业务员'+词,步:'市场复核',无效原因:'其他：'+词,初判说明:串,复核说明:null,异议说明:null,更新于:'2026-10-29T01:00:00.000Z'},
         {projectId:'p2',项目:'二号',负责人:'乙',步:'销售终验',无效原因:'联系方式无效',初判说明:null,复核说明:串,异议说明:null,更新于:'2026-10-29T01:00:00.000Z'},
       ]}/>
-    </div></App></ConfigProvider>);
+    </div></原因手写Provider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -263,6 +264,81 @@ it("市场复核代判无效：没写原因确定点不了，选了才交，带�
     await 确定.click();
     await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
     expect(await 调用(page)).toEqual([["代判", "p1", "市场复核", { 有效: false, invalidReason: "联系方式无效", 说明: "已电话核实" }]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// T-1086：开关开着，「退回公海」的后果框里手写原因必填（关着那条见上面 D04：框里没有格子、动作不带原因）
+it("手写原因开着：退回公海框空着点不了，写够了原因跟着交", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } }); page.setDefaultTimeout(5000);
+  try {
+    await page.route("http://verify.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto("http://verify.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+    await page.evaluate(() => { const w = window as unknown as { __手写: unknown; __render: (x: string, y: boolean, z: string[], d: null) => void }; w.__手写 = { 字: 10, 词: 5 }; w.__render("销售认领", false, [], null); });
+    await page.getByTestId("lead-verify-return").click();
+    const 框 = page.getByRole("dialog").filter({ hasText: "退回线索公海" });
+    const 确定 = 框.getByRole("button", { name: "退回公海", exact: true });
+    await 框.waitFor();
+    expect(await 确定.isDisabled()).toBe(true);
+    const 句 = "手上忙不过来，这条线索先放回去给别人跟";
+    await 框.locator("textarea").fill(句);
+    expect(await 确定.isDisabled()).toBe(false);
+    await 确定.click();
+    await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
+    expect(await 调用(page)).toEqual([["销售认领", "p1", false, 句]]);
+  } finally { await page.close(); }
+});
+
+const 手写句 = "对方今年没有这块预算了，明年再联系看看";
+/** 开关开着重画一遍（门槛是服务端递下来的） */
+const 开手写 = (page: Page, 我能: string, 代判: 代判参 | null) => page.evaluate(([a, c]) => { const w = window as unknown as { __手写: unknown; __render: (x: string, y: boolean, z: string[], d: unknown) => void }; w.__手写 = { 字: 10, 词: 5 }; w.__render(a as string, false, [], c); }, [我能, 代判] as const);
+async function 写原因交(page: Page) {
+  const 框 = page.locator(".ant-modal");
+  const 确定 = 框.locator(".ant-btn-primary");
+  expect(await 确定.isDisabled()).toBe(true);
+  expect(await 框.locator(".ant-select").count()).toBe(0);
+  await 框.getByRole("textbox", { name: "无效原因" }).fill(手写句);
+  expect(await 确定.isDisabled()).toBe(false);
+  await 确定.click();
+  await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
+}
+
+it("手写原因开着：面板「判无效」没有下拉，写够了才交（关着那条见上面「初判」）", async () => {
+  const { page, errors } = await open("初判", 1024);
+  try {
+    await 开手写(page, "初判", null);
+    await page.getByTestId("lead-verify-invalid").click();
+    await 写原因交(page);
+    expect(await 调用(page)).toEqual([["初判", "p1", "无效", { invalidReason: 手写句, verifyNote: "" }]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("手写原因开着：面板「代判无效」框是手写格（关着那条见上面「市场复核代判无效」）", async () => {
+  const { page, errors } = await open("初判", 1024, false, [], 复核代判);
+  try {
+    await 开手写(page, "初判", 复核代判);
+    await page.getByTestId("lead-verify-proxy-invalid").click();
+    await 写原因交(page);
+    expect(await 调用(page)).toEqual([["代判", "p1", "市场复核", { 有效: false, invalidReason: 手写句, 说明: "" }]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([true, false])("「待复核的线索」代判行的无效框（手写原因开 = %s）", async (开) => {
+  const { page, errors } = await open("初判", 1024);
+  try {
+    await page.evaluate((v) => { const w = window as unknown as { __手写: unknown; __行: () => void }; w.__手写 = v ? { 字: 10, 词: 5 } : null; w.__行(); }, 开);
+    await page.getByTestId("lead-verify-proxy-invalid").click();
+    if (开) await 写原因交(page);
+    else {
+      const 框 = page.locator(".ant-modal");
+      await 框.getByLabel("无效原因").click();
+      await page.locator(".ant-select-item-option", { hasText: "联系方式无效" }).click();
+      await 框.locator(".ant-btn-primary").click();
+      await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
+    }
+    expect(await 调用(page)).toEqual([["代判", "p1", "市场复核", { 有效: false, invalidReason: 开 ? 手写句 : "联系方式无效", 说明: "" }]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -262,7 +262,7 @@ async function 发起(me: 人, projectId: string, 输入: { title?: unknown; bod
       if (录音id) {
         const 改 = await tx.entCoachRecording.updateMany({
           // 录音版本（#428 审查）：只在库里还是还原时读到的那一版才发，不然整个事务回滚（主题不建）
-          where: { id: 录音id, authorId: me.id, projectId: p.id, status: { in: ["待确认", "整理失败"] }, deletedAt: null, ...(录音版本 ? { updatedAt: 录音版本 } : {}) },
+          where: { id: 录音id, authorId: me.id, projectId: p.id, purpose: "点评", status: { in: ["待确认", "整理失败"] }, deletedAt: null, ...(录音版本 ? { updatedAt: 录音版本 } : {}) },
           data: { status: "已发出", topicId: 新.id, draftTitle: title, draftBody: body, error: null },
         });
         if (改.count !== 1) throw new Error(录音变了);
@@ -287,8 +287,8 @@ async function 发起(me: 人, projectId: string, 输入: { title?: unknown; bod
 export async function 发录音点评(me: 人, 录音id: unknown, 输入: { title?: unknown; body?: unknown; 版本?: unknown }): Promise<结果<{ id: string }> | { ok: false; error: string; 状态: number }> {
   if (!(await 录音点评开着())) return { ok: false, error: 没开放话, 状态: 404 };
   if (typeof 录音id !== "string" || !/^[\w-]{1,64}$/.test(录音id)) return { ok: false, error: "找不到这条录音", 状态: 404 };
-  const r = await defaultClient.entCoachRecording.findUnique({ where: { id: 录音id }, select: { id: true, authorId: true, projectId: true, status: true, deletedAt: true } });
-  if (!r || r.authorId !== me.id || r.deletedAt) return { ok: false, error: "找不到这条录音", 状态: 404 };
+  const r = await defaultClient.entCoachRecording.findUnique({ where: { id: 录音id }, select: { id: true, authorId: true, projectId: true, status: true, deletedAt: true, purpose: true } });
+  if (!r || r.authorId !== me.id || r.purpose !== "点评" || r.deletedAt) return { ok: false, error: "找不到这条录音", 状态: 404 };
   if (r.status === "已发出") return { ok: false, error: "这条录音点评已经发出了", 状态: 409 };
   if (r.status !== "待确认" && r.status !== "整理失败") return { ok: false, error: "这条录音还没整理好", 状态: 409 };
   // 销售教练提交的是打过码的字：没改动的打码段按原文换回原号码再存（PR5 审查：库里存原文，负责人看到原号码）

@@ -135,6 +135,7 @@ const 天毫秒 = 24 * 60 * 60 * 1000;
  *     （续传过的录音第 9 天服务端仍可能在上传中；本机时钟被调快也不会丢刚存的片）
  *   - 旧片（没记存入时刻）：别的账号的不清；自己账号的照上一条问服务端；本机没有暂存时一个请求也不发
  *   - 被拒过、待另存的（T-0871）：不论谁的、到没到期都不清
+ *   - 停用清理时（留旧，服务端读给页面的，T-1150）：别的账号的片一律不清
  * 退出登录不清（片要留着让人再登录接着传）。现在 由调用方传（注入时钟）。回：清掉的 { 账号, 录音 }
  */
 export async function 清到期暂存(opt: {
@@ -142,6 +143,8 @@ export async function 清到期暂存(opt: {
   查: (录音: string) => Promise<服务端状态>;
   /** 面板正在录 / 传时让开（每次动手前问一次） */
   在录?: () => boolean;
+  /** 停用清理：别的账号的片不清 */
+  留旧?: boolean;
 }): Promise<{ 账号: string; 录音: string }[]> {
   const 全 = (await opt.库.列全部?.().catch(() => [] as 存的片[])) ?? [];
   if (!全.length) return [];
@@ -161,7 +164,7 @@ export async function 清到期暂存(opt: {
     if (g.账号 === opt.账号) { 我的.push(g); continue; }
     const 全有时刻 = g.们.every((x) => typeof x.存入于 === "number");
     const 存入于 = 全有时刻 ? Math.max(...g.们.map((x) => x.存入于 as number)) : undefined;
-    if (存入于 !== undefined && 存入于 < 线 && !opt.在录?.()) await 清(g);
+    if (!opt.留旧 && 存入于 !== undefined && 存入于 < 线 && !opt.在录?.()) await 清(g);
   }
   for (const g of 我的) {
     if (opt.在录?.()) break;

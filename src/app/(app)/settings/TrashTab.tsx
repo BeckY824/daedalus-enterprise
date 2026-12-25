@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Table, Tag, Tooltip, Typography } from "antd";
 import { smartTime } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
+import { useViewAs } from "@/components/ViewAsContext";
 import { 回收站列表动作, 恢复回收站, 彻底删除回收站 } from "./trash-actions";
 import { 撤回验证Action } from "@/app/(app)/projects/actions";
 import type { 回收站条目 } from "@/lib/enterprise/soft-delete";
@@ -28,6 +29,7 @@ export default function TrashTab() {
   const [能真删, set能真删] = useState(false);
   const [读不到, set读不到] = useState<string | null>(null);
   const [忙, set忙] = useState<string | null>(null);
+  const 视图中 = useViewAs(); // 看别人时照常翻页，恢复、彻底删除灰着
 
   const 叫 = (t: 回收站条目["表"]) => ({ Customer: b.customer, Project: "项目", Contact: "联系人", FollowUp: "沟通记录" })[t];
   const 连带话 = (c: NonNullable<回收站条目["连带"]>) =>
@@ -183,13 +185,13 @@ export default function TrashTab() {
                 <WhyOff why={r.客户?.也删了 && `先恢复${b.customer}「${r.客户.name}」`}><Button data-set-id="trash.act.trashtab2"
                   size="small"
                   loading={忙 === r.id}
-                  disabled={!!r.客户?.也删了}
+                  disabled={视图中 || !!r.客户?.也删了}
                   onClick={() => 恢(r)}
                 >
                   恢复
                 </Button></WhyOff>
                 {能真删 && (
-                  <Button data-set-id="trash.act.trashtab3" size="small" type="link" danger disabled={忙 === r.id} onClick={() => 真删(r)} style={{ paddingInline: 0 }}>
+                  <Button data-set-id="trash.act.trashtab3" size="small" type="link" danger disabled={视图中 || 忙 === r.id} onClick={() => 真删(r)} style={{ paddingInline: 0 }}>
                     彻底删除
                   </Button>
                 )}

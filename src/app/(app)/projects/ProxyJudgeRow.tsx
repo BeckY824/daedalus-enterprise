@@ -5,6 +5,7 @@ import { Modal } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import type { 已传凭证 } from "@/components/InvalidProofUpload";
 import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
+import { useReasonGate } from "@/components/ReasonWriteGate";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 线索代判Action } from "./actions";
 import { ProxyJudgeButtons, 代判无效标题, 无效原因写好, type 代判资格 } from "./ProxyJudgeParts";
@@ -17,6 +18,7 @@ const 没判成 = "没判成，请稍后再试";
 /** 「待复核的线索」里代判的那一行（T-0899）：代判人多半打不开项目，在这里直接判；判成了交给外面收起这一行 */
 export default function ProxyJudgeRow({ projectId, 代判, on判成 }: { projectId: string; 代判: 代判区; on判成: () => void }) {
   const [忙, set忙] = useState(false);
+  const 门槛 = useReasonGate();
   const [错, set错] = useState<string | null>(null);
   const [开, set开] = useState(false);
   // 判无效的框（下拉、凭证上传）点了才载，不进首页、客户页首屏包；没载成写在行下面，再点一次就重载
@@ -72,9 +74,9 @@ export default function ProxyJudgeRow({ projectId, 代判, on判成 }: { project
         open={开}
         title={代判无效标题(代判.步)}
         okText="确定"
-        okButtonProps={{ danger: true, loading: 忙, disabled: !无效原因写好(原因, 代判.原因选项) }}
+        okButtonProps={{ danger: true, loading: 忙, disabled: !无效原因写好(原因, 代判.原因选项, 门槛) }}
         onCancel={() => { 稿.丢掉(); 件?.丢弃凭证(凭证); set凭证(null); set错(null); set开(false); }}
-        onOk={() => void 交({ 有效: false, invalidReason: 原因, ...(代判.原因选项.length > 0 && 要附件佐证(原因) && 凭证 ? { 凭证: 凭证.id } : {}), 说明 })}
+        onOk={() => void 交({ 有效: false, invalidReason: 原因, ...((代判.原因选项.length > 0 || !!门槛) && 要附件佐证(原因) && 凭证 ? { 凭证: 凭证.id } : {}), 说明 })}
       >
         {稿.提示}
         {件 && <件.ProxyInvalidBody

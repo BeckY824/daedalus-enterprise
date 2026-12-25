@@ -31,7 +31,12 @@ import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/c
 import { 带待办勾 } from "@/lib/project/carry-tasks";
 import { 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
 import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall";
-import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
+import { 分配方式叫法 } from "@/lib/enterprise/dict";
+import { 收原因, 收手写 } from "@/lib/enterprise/reason-write";
+import { 手填原因缺话 } from "@/lib/enterprise/reason-text";
+import { 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
+import { 公海标号, 来源登记 } from "@/lib/enterprise/reason-class";
 import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
@@ -75,6 +80,15 @@ function 读凭证们(v: unknown): Record<string, string> {
   return 出;
 }
 
+const 撤恢复分钟 = 10;
+/** 原因手写开着时，「恢复」后点「撤销」不再问原因：这位客户最近一次标 / 恢复就是本人刚做的恢复才算；沿用恢复前那句原因 */
+async function 刚恢复的(userId: string, 客户: string): Promise<{ 原文: string | null } | null> {
+  const 近 = await prisma.auditLog.findFirst({ where: { action: { in: ["pool-restore", "pool-invalid"] }, entity: "Customer", entityId: 客户 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { action: true, userId: true, at: true } });
+  if (近?.action !== "pool-restore" || 近.userId !== userId || Date.now() - 近.at.getTime() > 撤恢复分钟 * 60_000) return null;
+  const 号 = 公海标号(客户);
+  return { 原文: (await 来源登记.判无效!.读(prisma, [号])).get(号)?.原文 ?? null };
+}
+
 /**
  * 老板、主管把公海里的客户标成无效：标了的领不了、分不了。已经是无效的算没变。
  * 原因（P-界面-42，11-15）：设置里字典「无效原因」的一项，选「其他」写一句存成「其他：xxx」；可不传（老调用照旧）。
@@ -91,8 +105,12 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
   const 别线 = await 公海按线拦(prisma, me, org, { 客户: 们 }, "标无效");
   if (别线) return { ok: false, error: 别线 };
   // 能标了才认原因：权限、业务线那几句照旧先说
-  const 选 = await 选的原因("invalid", 原因);
+  // T-1086：开关开着收手写整句，必写；登待归类和标记同一笔
+  const 选 = await 收原因("invalid", "判无效", 原因);
   if (!选.ok) return 选;
+  const 撤 = 收手写() && !选.值 && 们.length === 1 ? await 刚恢复的(me.id, 们[0]) : null;
+  if (收手写() && !选.值 && !撤) return { ok: false, error: 手填原因缺话("", await 读原因门槛(), "判无效")! };
+  let 归类号: string[] = [];
   // 「销售自述客户终止、无沟通佐证」：最近一条沟通带附件，或每位各传一份客户终止凭证（E-637 新口径）；只核这次真会标的那几位。
   // 凭证挂上和标无效同一个事务（标不上凭证跟着回滚）
   const 会标 = await prisma.customer.findMany({ where: { id: { in: 们 }, pool: { isNot: null }, poolInvalidAt: null }, select: { id: true } });
@@ -110,6 +128,8 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
       const r = await tx.customer.updateMany({ where: { id: { in: 会标ids }, pool: { isNot: null }, poolInvalidAt: null }, data: { poolInvalidAt: new Date() } });
       // 核附件时按「会标」的名单挂了凭证；这期间有人被领走 / 被别人标了，标上的比核过的少：整个事务回滚（凭证也跟着撤），不留挂了凭证没标上的
       if (r.count < 会标.length) throw new 同时被改();
+      归类号 = [];
+      if (选.手写) for (const id of 会标ids) 归类号.push(await 记原因待归(tx, { 来源: "判无效", sourceId: 公海标号(id), 原文: 选.值!, authorId: me.id }));
       return { 错: null, r } as const;
     });
   } catch (e) {
@@ -122,9 +142,10 @@ export async function 标无效客户(ids: string[], 原因?: unknown, 凭证?: 
     const 附件们 = await 凭证附件编号(Object.values(凭证们), { 用户: me.id, 客户们: Object.keys(凭证们) });
     await recordAudit({
       user: me, action: "pool-invalid", entity: "Customer", entityId: 们.length === 1 ? 们[0] : null, targets: { ids: 会标.map((c) => c.id) }, // 真标上的（上面核过 r.count 不少于会标）
-      summary: `把公海里 ${r.count} 名客户标成无效客户${选.值 ? `（原因：${选.值}）` : ""}`,
-      detail: { ids: 们, ...(选.值 ? { 原因: 选.值 } : {}), ...(附件们.length ? { 凭证附件: 附件们 } : {}) },
+      summary: `把公海里 ${r.count} 名客户标成无效客户${选.值 ?? 撤?.原文 ? `（原因：${选.值 ?? 撤?.原文}）` : ""}`,
+      detail: { ids: 们, ...(选.值 ?? 撤?.原文 ? { 原因: 选.值 ?? 撤?.原文 } : {}), ...(附件们.length ? { 凭证附件: 附件们 } : {}) },
     });
+    请归原因(归类号); // 原文在上面这条操作记录里，记完再归
     刷新();
   }
   return { ok: true, updated: r.count, unchanged: 们.length - r.count };

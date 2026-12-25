@@ -1,5 +1,5 @@
 import { 读全局样式 } from "./css-read";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import fs from "node:fs"; import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
@@ -20,12 +20,13 @@ const plugin: Plugin = { name: "project-feed-edit-boundaries", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};
     const 记=(名)=>async(...a)=>{(window[名]||=[]).push(a);const 结果=window.__下次结果;if(window.__慢)await new Promise(r=>setTimeout(r,window.__慢));if(结果==='抛')throw new Error('网络断了');return 结果||{ok:true}};
-    export const 编辑项目=记('__编辑'),改项目沟通=记('__改沟通'),改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,线索代判Action=f,改项目画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f;`));
+    export const 编辑项目=记('__编辑'),改项目沟通=记('__改沟通'),改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=记('__记沟通'),判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,线索代判Action=f,改项目画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f;`));
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
   stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async(...a)=>{(window.__开卡||=[]).push(a);return window.__卡结果??{ok:false,error:'打不开'}};"));
+  stub(/process-actions$/, "export const 记项目进程Action=async(...a)=>{(window.__进程调用??=[]).push(a);return {ok:true,id:'n1'}};export const 改项目进程Action=async()=>({ok:true,id:'n1'});");
   stub(/contract-actions$/, 补全动作桩("src/app/(app)/projects/[id]/contract-actions.ts", ""));
   stub(/proof-actions$/, 补全动作桩("src/app/(app)/projects/[id]/proof-actions.ts", ""));
   stub(/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
@@ -484,10 +485,85 @@ it("正文收起的那条没有「修改」、不能就地改；同页别的照�
   try {
     const 条 = (id: string, 补: object) => ({ id, type: "PHONE", method: null, initiator: null, content: `编造${id}`, occurredAt: new Date(1_700_013_600_000).toISOString(), who: "组长甲", node: "方案报价", 提醒: null, 版本: "v1", 我记的: true, 附件: [], ...补 });
     await 详情(page, { followUps: [条("f1", { 正文收起: true })] });
-    expect(await page.getByText("编造f1").count()).toBe(1);
+    expect(await page.locator(".proj-follow-row").getByText("编造f1").count()).toBe(1);
     expect(await 笔(page, "沟通内容").count()).toBe(0);
     await 详情(page, { followUps: [条("f1", { 正文收起: true }), 条("f2", {})] });
     expect(await 笔(page, "沟通内容").count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+/* 项目进程 / 时间线（T-0727）：清掉对接联系人记成进程、隐藏接手前、手机顶上两行和「记一条」 */
+const 进程 = (id: string, content: string, 补: object = {}) => ({ id, kind: "内部会议", content, node: "方案报价", who: "组长甲", occurredAt: "2000-10-04T02:00:00.000Z", 接手前: false, ...补 });
+const 时间线数据 = {
+  进程们: [进程("n1", "很长的进程内容没有换行".repeat(20))], nextStepShow: "2000-11-01",
+  logs: [{ id: "l1", at: "2000-10-02T00:00:00.000Z", who: "组长甲", from: { phase: "线索", node: "潜客培育" }, to: { phase: "商机", node: "方案报价" }, reason: "原因".repeat(60), category: null, kind: "node", transfer: null }],
+};
+const 调用 = (page: Page, 名: string) => page.evaluate((k) => (window as unknown as Record<string, unknown[][]>)[k], 名);
+
+it("项目页：新建沟通默认带主联系人，清掉就记成项目进程，不记沟通；记完写明下一步仍是哪天", async () => {
+  const { page, errors } = await 开();
+  try {
+    await 详情(page, 时间线数据);
+    await page.getByTestId("follow-card-new").click();
+    const 框 = page.locator(".follow-modal");
+    await 框.locator('[data-fk="对接联系人"] .ant-select-selection-item, [data-fk="对接联系人"] .ant-select-content-has-value').first().waitFor();
+    expect(await 框.locator('[data-fk="对接联系人"]').innerText()).toContain("张三");
+    await 框.locator('[data-fk="对接联系人"] .ant-select').hover();
+    await 框.locator('[data-fk="对接联系人"] .ant-select-clear').click();
+    await 框.locator("textarea").first().fill("内部过了一遍方案");
+    await 框.getByRole("button", { name: "记为项目进程" }).click();
+    await page.locator(".tl-done").waitFor();
+    expect((await 调用(page, "__进程调用"))?.map((a) => [a[0], (a[1] as { kind: string; content: string }).kind, (a[1] as { content: string }).content])).toEqual([["p1", "下一步", "内部过了一遍方案"]]);
+    expect(await 调用(page, "__记沟通")).toBeUndefined();
+    expect(await page.locator(".tl-done").innerText()).toContain("下一步仍是 11 月 1 日");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("「隐藏接手前」把接手前记的进程一起收起；只有进程是接手前时按钮也在", async () => {
+  const { page, errors } = await 开();
+  try {
+    await 详情(page, { 我是负责人: true, 进程们: [进程("n1", "接手后记的"), 进程("n2", "接手前记的", { 接手前: true, occurredAt: "2000-10-01T02:00:00.000Z" })] });
+    const 行 = page.locator('[data-testid="tl-process"]');
+    expect(await 行.count()).toBe(2);
+    await page.getByTestId("follow-hide-before").click();
+    await page.getByRole("button", { name: "显示全部" }).waitFor();
+    expect(await 行.count()).toBe(1);
+    expect(await 行.innerText()).toContain("接手后记的");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([375, 390, 1024, 1280])("时间线 %ipx：不横向溢出；手机上第一屏两行、「记一条」在左下不盖 AI 浮标和底栏、打字时收起", async (w) => {
+  const { page, errors } = await 开(w);
+  try {
+    await page.addStyleTag({ content: fs.readFileSync(path.resolve("src/app/(app)/projects/[id]/timeline.css"), "utf8") });
+    await 详情(page, 时间线数据);
+    await page.locator('[data-testid="tl-process"]').waitFor();
+    // 真样式下摆上 AI 浮标和手机底栏，量「记一条」和它们撞不撞
+    await page.evaluate(() => document.getElementById("root")!.classList.add("has-bottom-nav"));
+    await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", "<div class='has-bottom-nav'><nav class='m-bottom-nav' aria-label='底部导航'><a href='#'>客户</a></nav></div><button class='ai-fab' aria-label='打开 AI 对话'></button>"));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    const 钮 = page.locator(".tl-fab");
+    if (w >= 768) {
+      expect(await 钮.isVisible()).toBe(false);
+      expect(await page.locator(".tl-glance").isVisible()).toBe(false);
+    } else {
+      const 速览 = (await page.locator(".tl-glance").boundingBox())!;
+      expect(速览.y + 速览.height).toBeLessThanOrEqual(900);
+      expect(速览.x + 速览.width).toBeLessThanOrEqual(w);
+      const a = (await 钮.boundingBox())!;
+      for (const s of [".ai-fab", ".m-bottom-nav"]) {
+        const b = (await page.locator(s).boundingBox())!;
+        expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, s).toBe(true);
+      }
+      await page.evaluate(() => { const i = document.createElement("textarea"); document.body.appendChild(i); i.focus(); });
+      expect(await 钮.isVisible()).toBe(false);
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await 钮.click();
+      await page.locator(".follow-modal").getByRole("dialog").waitFor(); // 外层 .follow-modal 自己没有尺寸，永远算看不见
+    }
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

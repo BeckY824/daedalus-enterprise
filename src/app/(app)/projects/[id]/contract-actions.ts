@@ -4,6 +4,7 @@
  * 项目详情「合同」卡的写（金额第二刀 H 单）：建 / 改 / 作废。谁能写、关着拦、留痕都在 lib/project/contracts-db.ts（服务端判，不靠界面）；
  * 这里只管登录、作废原因必填、保存失败说清原因、刷新页面。
  */
+import { 原因填写开着 } from "@/lib/enterprise/reason-text-db";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
@@ -40,7 +41,7 @@ export async function 作废合同Action(contractId: string, 原因: string, 期
     const me = await requireUser();
     const 因 = typeof 原因 === "string" ? 原因.trim() : "";
     if (!因) return { ok: false as const, error: 作废原因必填话 };
-    const r = await 作废合同(me, contractId, { 原因: 因.slice(0, 200), 期望 });
+    const r = await 作废合同(me, contractId, { 原因: 原因填写开着() ? 因 : 因.slice(0, 200), 期望, 界面: true });
     if (r.ok) 刷新(r.projectId);
     return r.ok ? { ok: true as const } : r;
   } catch (e) { return 不在了(e); }

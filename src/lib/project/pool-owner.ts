@@ -13,7 +13,7 @@ import { 公海规则, 进公海关待办尾 } from "@/lib/enterprise/pool-rules
 import { 看全部, 主题写 } from "@/lib/team-scope";
 import { 为空或不是我 } from "@/lib/enterprise/pool-prev-owner-where";
 import { 冷却起点, 还在冷却 } from "@/lib/enterprise/pool-cooldown";
-import { 自动删头, 自动删话 } from "@/lib/enterprise/coach-rec";
+import { 自动删头, 自动删话, 没发出条件 } from "@/lib/enterprise/coach-rec";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 创建人只读看, 是兼管理员, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
 import { 在推项目条件 } from "./active";
@@ -95,10 +95,17 @@ export async function 进公海关主题(tx: Pick<Prisma.TransactionClient, "ent
 export async function 放弃没发出的录音(tx: Pick<Prisma.TransactionClient, "entCoachRecording">, projectIds: string[], at: Date = new Date()): Promise<void> {
   if (!企业版() || !projectIds.length) return;
   for (let i = 0; i < projectIds.length; i += 一批id数) {
-    await 主题写(() => tx.entCoachRecording.updateMany({
-      where: { projectId: { in: projectIds.slice(i, i + 一批id数) }, status: { notIn: ["已发出", "已放弃"] }, deletedAt: null },
-      data: { status: "已放弃", deletedAt: at, error: `${自动删头}${自动删话.项目没了}` },
-    }));
+    const 们 = await tx.entCoachRecording.findMany({
+      where: { projectId: { in: projectIds.slice(i, i + 一批id数) }, ...没发出条件 },
+      select: { id: true, status: true, error: true },
+    });
+    // 逐条改：各自记下放弃前的状态（T-0889）；没发出的录音很少
+    for (const r of 们) {
+      await 主题写(() => tx.entCoachRecording.updateMany({
+        where: { id: r.id, status: r.status, deletedAt: null },
+        data: { status: "已放弃", deletedAt: at, error: `${自动删头}${自动删话.项目没了}`, heldStatus: r.status, heldError: r.error },
+      }));
+    }
   }
 }
 

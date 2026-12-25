@@ -15,6 +15,7 @@
  * 谁能撤：合并的人（A 仍归他、不在公海）或系统管理员；30 天内；两个项目都不在回收站；A 没再并进别的项目（先撤那次）。
  * 整单撤回客户合并时，之后单独并过的项目先撤（撤回合并 调 在事务里撤回项目合并，「先拆后撤」）。
  */
+import { 类叫 } from "./project-merge-words";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "./soft-delete-core";
@@ -387,6 +388,7 @@ export const 待办合并结束 = "合并结束";
 /** 挪的表：Prisma 模型名 → 主键、指项目的列、额外条件 */
 const 挪表 = [
   ["followUpProject", "followUpId", "projectId", {}],
+  ["entProjectNote", "id", "projectId", {}],
   ["entFollowUpMark", "followUpId", "projectId", {}],
   ["entFollowUpMeta", "followUpId", "projectId", {}],
   ["attachment", "id", "projectId", {}],
@@ -413,10 +415,6 @@ const 去重表 = [["projectContact", "contactId"], ["projectCustomer", "custome
  */
 const 计划键 = "followPlan.projectId";
 const 主键of: Record<string, string> = Object.fromEntries([...挪表.map(([t, 键]) => [t, 键]), ...去重表.map(([t]) => [t, "id"]), ["followPlan", "id"], ["entRepeatTodo", "id"]]);
-const 类叫: Record<string, string> = {
-  followUpProject: "沟通", entFollowUpMark: "沟通标记", entFollowUpMeta: "沟通编号", attachment: "附件", entCoachRecording: "录音", entCoachTopic: "点评",
-  entBlocker: "卡点", entRepeatTodo: "重复咨询待办", followPlan: "培育计划", entExternalRef: "老系统对照", projectContact: "项目联系人", projectCustomer: "项目关联客户", project: "被并掉的项目",
-};
 const 键 = (t: string, 列: string) => `${t}.${列}`;
 /** 撤回合并把「合并结束」的重复咨询待办还原成待选时，给负责人留的选择窗口（分钟）：到期 / 下次提醒顺延到 现在 + 这么久 */
 const 还原待办窗口分钟 = 30;

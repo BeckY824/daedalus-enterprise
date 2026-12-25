@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null } as { id: string; name: string; email: string; role: string; title: string; avatar: null },
   汇总: [] as { 人: string; 条: number }[],
   单条: [] as string[][],
+  读后: null as null | ((id: string) => Promise<void>),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => mocks.user, requireUser: async () => mocks.user }));
@@ -18,6 +19,11 @@ vi.mock("@/lib/enterprise/feishu-push", async (原) => ({
   推通知们: async (ids: string[]) => { mocks.单条.push(ids); },
 }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+// 并发用例要定先后：读完「第一条给了谁」后插一个钩子（默认空）
+vi.mock("@/lib/enterprise/overdue-follow", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/overdue-follow")>();
+  return { ...m, 超时跟随人: async (...a: Parameters<typeof m.超时跟随人>) => { const r = await m.超时跟随人(...a); await mocks.读后?.(a[1]); return r; } };
+});
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -149,16 +155,29 @@ describe("超时自动转：同一位客户一起分的几条跟着第一条", (
     expect(await prisma.entLeadAssign.count({ where: { toUserId: 接[0], counted: true } })).toBe(1);
   });
 
-  it("两个同时转、各自原本会挑到不同的人：后写的那个在事务里发现第一条已经给了人，改跟过去", async () => {
+  // 两种先后都固定住。只有「排除本来那位」的那条先落库，另一条才可能跟过去；反过来（没带排除的先落库、带排除的后转）
+  // 后转的那位接不了第一条的人、按规则另挑，不算拆错——T-1126 之前用 Promise.all，撞上这个顺序就红
+  it.each(["A", "B"] as const)("两个同时转、各自原本会挑到不同的人（%s 先落库）：后写的在事务里发现第一条已经给了人，改跟过去，只记一次", async (先) => {
+    await 存回收上限({ 超时: 9, 沉睡: null, 能自领公海: false }, 过(-60));
     const { ids: [A, B], 原 } = await 一起分(2);
-    // 不排除时下一位是谁：试挑一次（B 照原规则会给他）
-    const 本来 = await 转(B, 原);
-    await prisma.project.update({ where: { id: B }, data: { ownerId: 原 } });
-    await prisma.projectNodeLog.deleteMany({ where: { projectId: B, fromOwnerId: 原, toOwnerId: 本来 } });
-    await prisma.entLeadAssign.deleteMany({ where: { projectId: B, toUserId: 本来 } });
-    const [甲, 乙] = await Promise.all([转(A, 原, [本来]), 转(B, 原)]);
-    expect(甲).not.toBe(本来);
-    expect(乙).toBe(甲);
+    const [先转, 后转] = 先 === "A" ? [A, B] : [B, A];
+    // 不排除时下一位是谁：试挑一次再原样撤掉（后转的那条照原规则会给他）
+    const 本来 = await 转(后转, 原);
+    await prisma.project.update({ where: { id: 后转 }, data: { ownerId: 原 } });
+    await prisma.projectNodeLog.deleteMany({ where: { projectId: 后转, fromOwnerId: 原, toOwnerId: 本来 } });
+    await prisma.entLeadAssign.deleteMany({ where: { projectId: 后转, toUserId: 本来 } });
+    await setSetting(回收事件key, []);
+    invalidateSettingsCache();
+    // 后转的事务外读完 → 先转的整笔落库（排除 本来）→ 后转的进写事务
+    let 先接 = "";
+    mocks.读后 = async (id) => { if (id !== 后转) return; mocks.读后 = null; 先接 = await 转(先转, 原, [本来]); };
+    const 后接 = await 转(后转, 原);
+    expect(先接).not.toBe(本来);
+    expect(后接).toBe(先接);
+    expect(await 负责人(A)).toBe(先接);
+    expect(await 负责人(B)).toBe(先接);
+    expect(await prisma.entLeadAssign.count({ where: { toUserId: 先接, counted: true } })).toBe(1);
+    expect(认回收事件(await getSetting<unknown>(回收事件key)).filter((e) => e.userId === 原)).toHaveLength(1);
   });
 
   it("分两次单独分的同一位客户、同一批里的别的客户：照旧各挑各的", async () => {

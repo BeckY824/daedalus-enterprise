@@ -332,7 +332,7 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 /* D4 · M9-a：类型、影响各带标签后包了一层，下拉照旧撑满那一格 */
 .pd-blk-row .ant-select { width: 100%; }
 .pd-blk { transition: background-color var(--t) var(--ease), box-shadow var(--t) var(--ease); border-radius: var(--r-ctl); }
-.pd-blk.is-claimed { background: var(--brand-bg); box-shadow: inset 3px 0 0 var(--brand); }
+.pd-blk.is-claimed { background: var(--brand-bg); }
 .pd-blk-claimed { font-size: var(--fs-note); color: var(--brand-deep); align-self: center; }
 @media (prefers-reduced-motion: reduce) { .pd-blk { transition: none; } }
 /* 附件上传（dt.upload，项目详情 / 联系人附件共用 AttachmentsPanel）：拖进来高亮、每个文件一圈进度到 ✓、删就地问 */
@@ -410,7 +410,7 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 .pd-cm-row > .pd-cm-desc { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pd-cm-row > .ant-btn, .pd-cm-row > .pd-cm-pending-act { flex: none; }
 /* 溢价分档的各段明细（T-0698）：挂在预估 / 实际提成那一行下面，和值那一列对齐 */
-.pd-cm-tiers { margin: -4px 0 8px 76px; padding-left: 8px; border-left: 2px solid var(--border); font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
+.pd-cm-tiers { margin: -4px 0 8px 76px; font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
 .pd-cm-tiers > div { display: flex; flex-wrap: wrap; column-gap: 12px; }
 .pd-cm-tier-k { color: var(--text-muted); }
 /* 待判定这句是「谁来判」的关键说明，不能只剩悬停：允许折行（线下结清那行仍是一行省略） */
@@ -647,6 +647,9 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 :root:root .crec-k { flex: none; width: 5em; color: var(--text-muted); }
 :root:root .crec-v { flex: 1; min-width: 0; }
 :root:root .crec-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 沟通表单里录音那块的壳：自己不占格，藏的时候不卸 */
+.frec-slot { display: contents; }
+.frec-slot[hidden] { display: none; }
 :root:root .crec-hint { color: var(--text-muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
 :root:root .crec-file { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); min-width: 0; }
 :root:root .crec-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
@@ -762,11 +765,11 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 .cu-morph-wrap { display: contents; }
 /* 跳过来时带的一句（LandingNote）：字后面一颗「知道了」 */
 .landing-note-x { margin-inline-start: var(--s2); padding: 0; border: 0; background: none; font: inherit; color: var(--brand); cursor: pointer; }
-/* 线索验证面板顶上「判定依据」（员工反馈 #7）：灰字小号、左边一条线，长字照常换行不撑宽 */
-.lead-verify-basis { margin-bottom: var(--s3); padding: 6px 10px; border-inline-start: 3px solid var(--line); background: var(--panel); color: var(--text-muted); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; min-width: 0; }
+/* 线索验证面板顶上「判定依据」（员工反馈 #7）：灰字小号、白底小块，长字照常换行不撑宽 */
+.lead-verify-basis { margin-bottom: var(--s3); padding: 6px 10px; border-radius: var(--r-ctl); background: var(--panel); color: var(--text-muted); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; min-width: 0; }
 .lead-verify-basis-h { color: var(--ink); font-weight: 500; margin-bottom: 2px; }
 .lead-verify-basis ul { margin: 0; padding-inline-start: 1.2em; }
-.lead-verify-proxy { margin-top: var(--s3); padding: 6px 10px; border-inline-start: 3px solid var(--brand); background: var(--panel); min-width: 0; overflow-wrap: anywhere; }
+.lead-verify-proxy { margin-top: var(--s3); padding: 6px 10px; border-radius: var(--r-ctl); background: var(--panel); min-width: 0; overflow-wrap: anywhere; }
 .lead-verify-proxy-h { color: var(--ink); font-weight: 500; margin-bottom: var(--s2); }
 .lead-verify-proxy-btns { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
 .lead-verify-proxy-help { margin-top: var(--s2); color: var(--text-muted); font-size: var(--fs-note); }

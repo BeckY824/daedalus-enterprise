@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { App, Button, Select, Tag, Tooltip } from "antd";
@@ -10,7 +11,9 @@ import { 入站状态名, type 入站状态 } from "@/lib/enterprise/inbound-con
 import type { 入站行 } from "@/lib/enterprise/feishu-inbox";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import { 记未计入条 } from "@/lib/not-counted-dialog";
-import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户, 再总结飞书入站, 撤销飞书入站 } from "./actions";
+import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户, 再总结飞书入站, 撤销飞书入站, 飞书入站记进程 } from "./actions";
+import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions"; import { 动作出错话 } from "@/lib/stale-deploy";
+import type { 选联系人 } from "@/lib/enterprise/feishu-contact-pick";
 import { WhyOff } from "@/components/SchemeC";
 
 /** 一行一条：单元格一行省略号，悬停看全；空值「—」；窄屏横向滚动不撑破页面 */
@@ -23,7 +26,28 @@ const 列宽 = (w: number) => ({ width: w }) as const;
 const 时间文 = (iso: string) =>
   new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));
 
+/** 一行的「选联系人 / 记为项目进程」：清单是服务端写入时回的；换客户 / 项目由 useContactAsk 撤掉重取 */
+function RowAsk({ 出, 客户, 项目, 忙, 忙了, onPick, 记进程 }: {
+  出?: 选联系人;
+  客户?: string;
+  项目?: string;
+  忙: boolean;
+  忙了: (忙: boolean) => void;
+  onPick: (联系人: string) => void;
+  记进程: (客户: string, 项目: string) => Promise<{ ok: boolean; error?: string }>;
+}) {
+  const 问 = useContactAsk({ customerId: 客户, projectId: 项目, 取: 读联系人闸, 忙了 });
+  const { 收 } = 问;
+  useEffect(() => {
+    收(出 ? { ok: false, 缺联系人: { 联系人们: 出.项们, 项目们: 出.进程项目们 } } : { ok: true });
+  }, [出, 收]);
+  if (!客户) return null;
+  return <FollowContactAsk 问={问} customerId={客户} content="" disabled={忙} onPick={onPick} onNoted={() => {}} 记进程={(项) => 记进程(客户, 项)} />;
+}
+
 export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
+  const 视图中 = useViewAs();
+  const 挑得了 = (r: 入站行) => !视图中 && r.能挑;
   const { message, modal } = App.useApp();
   const [忙, 开始] = useTransition();
   const [本地, 设本地] = useState(行们);
@@ -78,11 +102,31 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
   // 这位客户有几个在推项目：写入被拒时带回项目们，行里多出一个项目下拉，选了再点写入（换客户后作废）
   const [项目们, 设项目们] = useState<Record<string, { 客户: string; 项们: { id: string; name: string; 阶段?: string }[] }>>({});
   const [选项目, 设选项目] = useState<Record<string, string>>({});
-  const 写 = (id: string) =>
+  // 认不出联系人（T-0727）：行里摆联系人和「记为项目进程」；点过的联系人留着（接着还要选项目时不再问）
+  const [问人, 设问人] = useState<Record<string, 选联系人>>({});
+  const [定人, 设定人] = useState<Record<string, { 客户: string; 人: string }>>({});
+  const [记中, 设记中] = useState("");
+  const 收问 = (id: string) => 设问人((旧) => { const { [id]: _z, ...余 } = 旧; void _z; return 余; });
+  const 记进程 = async (id: string, 客户: string, 项目: string) => {
+    const r = await 飞书入站记进程(id, 客户, 项目);
+    if (!r.ok) return r;
+    message.success(r.message);
+    收问(id);
+    const 新行 = r.行;
+    设本地((旧) => 旧.map((x) => (x.id === id ? (新行 ?? { ...x, 状态: "seen", 能挑: false }) : x)));
+    return r;
+  };
+  const 写 = (id: string, 点的人?: string) =>
     开始(async () => {
       const 客户 = 选[id] ?? "";
       const 要选 = 项目们[id]?.客户 === 客户 ? 项目们[id] : undefined;
-      const r = await 挑客户写入飞书入站(id, 客户, 要选 ? 选项目[id] : undefined);
+      const 人 = 点的人 ?? (定人[id]?.客户 === 客户 ? 定人[id].人 : undefined);
+      if (点的人) 设定人((旧) => ({ ...旧, [id]: { 客户, 人: 点的人 } }));
+      const r = await 挑客户写入飞书入站(id, 客户, 要选 ? 选项目[id] : undefined, 人).catch((e) => { message.error(动作出错话(e, "没写入，请稍后重试")); return null; });
+      if (!r) return;
+      if (!r.ok && r.联系人) return void 设问人((旧) => ({ ...旧, [id]: r.联系人! }));
+      // 点了联系人、别的原因没写进去：清单留着能再点
+      if (!点的人 || r.ok || r.项目们 || r.项目已变) 收问(id);
       if (!r.ok && r.项目已变) {
         // 选的项目已经结束：这一次不写，下拉换成现在在推的（空了就去掉下拉，提示先建项目）
         设项目们((旧) => {
@@ -140,39 +184,42 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                     <Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.昵称 ? `${r.昵称}：` : ""}{r.总结首行 || (r.原因 ? `${r.原因}：` : "") + r.摘要}{r.文字条数 > 0 || r.附件数 > 0 ? `（${r.文字条数} 条文字 ${r.附件数} 个附件）` : ""}</span></Tooltip>
                   </td>
                   <td style={省略}>
-                    {r.能挑 ? (
+                    {挑得了(r) ? (
                       <Select
                         size="small"
                         showSearch
                         filterOption={false}
                         placeholder="挑客户"
                         style={全宽}
-                        value={选[r.id]}
+                        value={选[r.id]} disabled={忙 || 记中 === r.id}
                         onSearch={(q) => 搜(r.id, q)}
                         onChange={(v) => 设选((旧) => ({ ...旧, [r.id]: v }))}
                         options={[...new Map([...(r.候选 as { id: string; name: string; 编号?: string; 归属?: string }[]), ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: [c.name, c.编号, c.归属, c.id === r.上次选的 ? "上次选的" : ""].filter(Boolean).join(" · ") }))}
                       />
                     ) : null}
-                    {r.能挑 && 项目们[r.id] && 项目们[r.id].客户 === 选[r.id] ? (
+                    {挑得了(r) && 项目们[r.id] && 项目们[r.id].客户 === 选[r.id] ? (
                       <Select
                         size="small"
                         placeholder="选项目"
                         style={全宽}
-                        value={选项目[r.id]}
+                        value={选项目[r.id]} disabled={忙 || 记中 === r.id}
                         onChange={(v) => 设选项目((旧) => ({ ...旧, [r.id]: v }))}
                         options={项目们[r.id].项们.map((p) => ({ value: p.id, label: p.阶段 ? `${p.name} · ${p.阶段}` : p.name }))}
                       />
                     ) : null}
-                    {r.能挑 ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}
+                    {挑得了(r) ? <RowAsk 出={问人[r.id]} 客户={选[r.id]} 项目={选项目[r.id]} 忙={忙} 忙了={(v) => 设记中(v ? r.id : "")} onPick={(人) => 写(r.id, 人)} 记进程={(客户, 项目) => 记进程(r.id, 客户, 项目)} /> : null}
+                    {挑得了(r) ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}
                     {r.项目 ? <> / <Link href={`/projects/${r.项目.id}`}>{r.项目.name}<LinkPending /></Link></> : null}
                   </td>
                   <td><Tag>{入站状态名[r.状态 as 入站状态] ?? r.状态}</Tag></td>
                   <td>
+                    {视图中 ? null : <>
                     {能撤(r) ? <><Button size="small" danger disabled={忙} onClick={() => 撤(r.id)}>撤销</Button>{" "}</> : null}
-                    {r.能挑 ? <WhyOff why={!选[r.id] ? "先挑客户" : 项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id] && "先选项目"}><Button size="small" type="primary" disabled={忙 || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button></WhyOff> : null}{" "}
+                    {挑得了(r) ? <WhyOff why={!选[r.id] ? "先挑客户" : 项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id] && "先选项目"}><Button size="small" type="primary" disabled={忙 || 记中 === r.id || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button></WhyOff> : null}{" "}
                     {r.能再总结 ? <><Button size="small" disabled={忙} onClick={() => 再总结(r.id)}>再总结一次</Button>{" "}</> : null}
-                    <WhyOff why={r.状态 === "seen" ? "已经标过已看了" : r.状态 === "confirmed" && "已确认写入，不用再标"}><Button size="small" disabled={忙 || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button></WhyOff>{" "}
-                    <WhyOff why={r.状态 === "confirmed" && "已确认写入，不能忽略"}><Button size="small" disabled={忙 || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button></WhyOff>
+                    <WhyOff why={r.状态 === "seen" ? "已经标过已看了" : r.状态 === "confirmed" && "已确认写入，不用再标"}><Button size="small" disabled={忙 || 记中 === r.id || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button></WhyOff>{" "}
+                    <WhyOff why={r.状态 === "confirmed" && "已确认写入，不能忽略"}><Button size="small" disabled={忙 || 记中 === r.id || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button></WhyOff>
+                    </>}
                   </td>
                 </tr>
               ))}

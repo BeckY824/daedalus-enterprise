@@ -1,5 +1,6 @@
 import { 公海附件名, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
@@ -7,7 +8,8 @@ import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
-import { 是附件编号, 是图片, 是音频, 读大小 } from "@/lib/attachment-rules";
+import { 纪要原文给人看 } from "@/lib/enterprise/follow-rec-saved";
+import { 是附件编号, 是图片, 是音频, 纪要原文分类, 读大小 } from "@/lib/attachment-rules";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 import { 认附件父记录, 认凭证附件 } from "../access";
 import { 认凭证挂件, 凭证所在 } from "@/lib/project/proof-db";
@@ -39,7 +41,8 @@ async function 取(id: string, 要改: boolean | "删") {
 }
 
 async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Response> {
-  if (!(await getCurrentUser())) return new Response("Unauthorized", { status: 401 });
+  const 我 = await getCurrentUser();
+  if (!我) return new Response("Unauthorized", { status: 401 });
   const r = await 取((await ctx.params).id, false);
   if ("错" in r) return new Response(r.错, { status: r.状态 });
   const { a } = r;
@@ -56,7 +59,11 @@ async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Respo
   let 总: number;
   try { 总 = fs.statSync(附件文件(a.id)).size; } catch { return new Response("文件不在这台电脑上", { status: 404 }); }
   // 存下来的文件名同页面上一把尺：客户在公海就打码。凭证附件挂在回款 / 发票上，那两格先认
-  const 名 = 公海附件名(a.name, r.只本人传的 || (await 附件客户在公海(await 凭证所在(a))));
+  const 打码 = r.只本人传的 || (await 附件客户在公海(await 凭证所在(a)));
+  const 名 = 公海附件名(a.name, 打码);
+  // 贴纪要的原文：里面的号码和录音转写同一把尺打码；整份给，不分段，指纹按给出去的字算
+  const 码过 = a.followUpId && a.tag === 纪要原文分类 ? Buffer.from(await 纪要原文给人看(我, a.followUpId, fs.readFileSync(附件文件(a.id), "utf8"), 打码), "utf8") : null;
+  const 指纹 = 码过 ? createHash("sha256").update(码过).digest("hex") : a.sha256;
   const 头 = new Headers({
     "Content-Type": 原样 ? a.mime : "application/octet-stream",
     "Content-Disposition": `${原样 && !new URL(req.url).searchParams.has("download") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(名)}`,
@@ -65,9 +72,14 @@ async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Respo
     // 文件字节不变，但谁能看会变（市场成员看已分出去的项目上的沟通，P-看-20）：每次先回源核权限再用缓存，没变就 304（带 ETag），不再长缓存 immutable
     "Cache-Control": "private, no-cache",
     "Accept-Ranges": "bytes",
-    ETag: `"${a.sha256}"`,
+    ETag: `"${指纹}"`,
   });
-  if (req.headers.get("if-none-match") === `"${a.sha256}"`) return new Response(null, { status: 304, headers: 头 });
+  if (req.headers.get("if-none-match") === `"${指纹}"`) return new Response(null, { status: 304, headers: 头 });
+  if (码过) {
+    头.set("Accept-Ranges", "none");
+    头.set("Content-Length", String(码过.length));
+    return new Response(只要头 ? null : new Uint8Array(码过), { headers: 头 });
+  }
   const 段 = 解析范围(req.headers.get("range"), 总);
   if (段 === "超出") {
     头.set("Content-Range", `bytes */${总}`);

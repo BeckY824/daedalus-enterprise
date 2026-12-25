@@ -42,6 +42,7 @@ import { 离职负责人找谁 } from "./departed-owner";
 import { 看已删, 在看已删 } from "./soft-delete-core";
 
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 公海名打码 } from "@/lib/pool-phone-mask";
 /** ContactMethod.kind：号码类型 → 库里的写法。二维码没有号，不进子表 */
 export const 号码库类型 = { 手机号: "phone", 邮箱: "email", 微信: "wechat", 旺旺ID: "wangwang" } as const satisfies Partial<Record<号码类型, string>>;
 /** 反过来：ContactMethod.kind → 号码类型（只有这四类走建档查重、能当客户的企业号码；座机、WhatsApp 这些没有） */
@@ -362,7 +363,7 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
   const 撞: 撞到的人 = {
     id: 看得见 ? 挑.id : null,
     // 全称选填（11-19）：查重提示里叫 全称或显名（有全称照旧写全称，没全称兜简称 → 客户编号），不出空白
-    name: 看得见 ? 全称或显名(挑) : null,
+    name: 看得见 ? 公海名打码(全称或显名(挑), !!挑.pool) : null,
     ...(看得见 && 挑.customerNo != null ? { customerNo: 挑.customerNo } : {}),
     school: 看得见 ? 挑.school : null,
     salesOwnerName: 同事,
@@ -576,7 +577,7 @@ export async function 联系人查重(
       contactId: 见 ? p.id : null,
       name: 见 ? p.name : null,
       customerId: 见 ? p.customer.id : null,
-      customerName: 见 ? 全称或显名(p.customer) : null,
+      customerName: 见 ? 公海名打码(全称或显名(p.customer), !!p.customer.pool) : null,
       同事: 负责人显示名(p.customer.salesOwner?.name ?? "同事"),
       kind: 号.kind,
       value: 号.value,
@@ -603,7 +604,7 @@ async function 客户撞了(db: 库, 客户撞: Map<string, { kind: string; valu
     const 号 = 客户撞.get(c.id)!;
     return {
       contactId: null, name: null,
-      customerId: 见 ? c.id : null, customerName: 见 ? 全称或显名(c) : null,
+      customerId: 见 ? c.id : null, customerName: 见 ? 公海名打码(全称或显名(c), !!c.pool) : null,
       同事: 负责人显示名(c.salesOwner?.name ?? "同事"),
       kind: 号.kind, value: 号.value, 客户本身: true as const,
     };

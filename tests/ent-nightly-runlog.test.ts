@@ -20,7 +20,7 @@ const 活 = vi.hoisted(() => (名: string, 返 = null as unknown) => async () =>
 vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
 vi.mock("@/lib/project/db", () => ({ 公海超时收回明细: 活("超时回收", { 收回: 0, 将回收提醒: 0, 上次扫: null, 漏扫天数: 0, 补提醒: 0 }) }));
-vi.mock("@/lib/project/timeout", () => ({ 系统: { id: "sys" } }));
+vi.mock("@/lib/project/timeout", () => ({ 系统: { id: "sys" }, 回收原因前缀: "回收原因：" }));
 vi.mock("@/lib/enterprise/soft-delete", () => ({ 每天清一次: 活("回收站清理", {}) }));
 vi.mock("@/lib/enterprise/due-notice", () => ({ 钟上到期提醒明细: 活("到期提醒") }));
 vi.mock("@/lib/enterprise/handover-expire", () => ({ 挂起移交作废: 活("移交作废") }));

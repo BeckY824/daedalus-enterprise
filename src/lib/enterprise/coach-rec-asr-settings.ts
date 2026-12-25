@@ -17,12 +17,15 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { 企业版 } from "./switch";
+import { 能力 } from "@/lib/capability";
 import { 权限组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
+import { 沟通录音开关键, 沟通录音开着 } from "./follow-rec";
+import { 读沟通音频保留天, 设沟通音频保留天, 最长沟通音频保留天 } from "./follow-rec-keep";
 import { 正在切换视图 } from "./view-as";
-import { 不能开始话 } from "./coach-rec";
 import { 读组织 } from "./org";
-import { 录音点评开关键, 录音点评开着, 录音可用, 读项目, 读存储情况, type 存储情况 } from "./coach-rec-db";
+import { 用途条件 } from "./coach-rec";
+import { 录音点评开关键, 录音点评开着, 录音可用, 开着的用途, 不能录话, 读项目, 读存储情况, type 存储情况 } from "./coach-rec-db";
 import { 样例编号头, 样例目录 } from "./coach-rec-read";
 import { 大文件交法键, 大文件交法们, 读大文件交法, type 大文件交法 } from "./coach-rec-jobs";
 import { 签取文件地址 } from "./coach-rec-sign";
@@ -37,6 +40,8 @@ export type 测试结果 = { at: string; 请求体: 一条路; 签名地址: 一
 export type 转写设置概况 = {
   开: boolean;
   能改: boolean;
+  /** 沟通录音（T-0519）：开关、声音留几天（null = 存的值不对，要重设） */
+  沟通: { 开: boolean; 保留天: number | null; 最长天: number };
   密钥: 密钥状态;
   ffmpeg: 一条路;
   配了地址: boolean;
@@ -51,7 +56,8 @@ export type 转写设置概况 = {
 export const 失败看几天 = 30;
 /** 一次最多重试几条（防一下子把腾讯云交满） */
 export const 一次重试上限 = 20;
-const 转写失败条件 = () => ({ status: "整理失败", transcript: null, deletedAt: null, audioPurgedAt: null, endedAt: { gte: new Date(Date.now() - 失败看几天 * 86_400_000) } });
+/** 用途们：只算、只重送开着的那几种（T-0519：沟通开关关着时不动沟通录音） */
+const 转写失败条件 = (用途们: string[]) => ({ ...用途条件(用途们), status: "整理失败", transcript: null, deletedAt: null, audioPurgedAt: null, endedAt: { gte: new Date(Date.now() - 失败看几天 * 86_400_000) } });
 
 type 人 = Actor & { role: string };
 type 结果 = { ok: true; 概况: 转写设置概况 } | { ok: false; error: string };
@@ -67,9 +73,11 @@ async function 能看(me: 人): Promise<boolean> {
 }
 
 async function 概况of(me: 人): Promise<转写设置概况> {
-  const [开, 改, 密钥, 检, 交法, 上次, 存储, 转写失败] = await Promise.all([录音点评开着(), 能改(me), 通道密钥状态(), ffmpeg自检(), 读大文件交法(), getSetting<测试结果>(上次测试键), 读存储情况(true), defaultClient.entCoachRecording.count({ where: 转写失败条件() })]);
+  const 用途们 = await 开着的用途();
+  const [开, 改, 密钥, 检, 交法, 上次, 存储, 转写失败] = await Promise.all([录音点评开着(), 能改(me), 通道密钥状态(), ffmpeg自检(), 读大文件交法(), getSetting<测试结果>(上次测试键), 读存储情况(true), defaultClient.entCoachRecording.count({ where: 转写失败条件(用途们.length ? 用途们 : ["点评"]) })]);
+  const 沟通 = { 开: await 沟通录音开着(), 保留天: await 读沟通音频保留天(), 最长天: 最长沟通音频保留天 };
   return {
-    开, 能改: 改, 密钥,
+    开, 沟通, 能改: 改, 密钥,
     ffmpeg: 检.ok ? { ok: true, 话: `正常（${检.版本}）` } : { ok: false, 话: 检.话 },
     配了地址: !!站点源(process.env.ENT_PUBLIC_URL), 交法, 上次测试: 上次 && typeof 上次 === "object" && "at" in 上次 ? 上次 : null, 存储, 转写失败,
   };
@@ -83,19 +91,41 @@ export async function 读转写设置(me: 人): Promise<转写设置概况 | { o
   return 概况of(me);
 }
 
-export async function 设录音点评开关(me: 人, 开: boolean): Promise<结果> {
+/** 打开前要密钥在、ffmpeg 自检过；都好了 = null（点评、沟通录音两个开关共用） */
+async function 没配好话(): Promise<string | null> {
+  const 密钥 = await 通道密钥状态();
+  if (!密钥齐(密钥)) return 密钥 === "解不开" ? "服务器上的密钥解不开（换过 auth-secret），要重新写密钥" : "服务器还没配腾讯云密钥，配好、重启后再打开";
+  const 检 = await ffmpeg自检();
+  return 检.ok ? null : `${检.话}，装好后再打开`;
+}
+
+/** 沟通录音的声音留几天：判断、留痕都在 follow-rec-keep.ts，这里只把新概况带回去 */
+export async function 设沟通录音保留天(me: 人, 天: unknown, 确认段数?: unknown): Promise<结果 | { ok: false; error: string; 要删?: number }> {
+  const r = await 设沟通音频保留天(me, 天, 确认段数);
+  return r.ok ? { ok: true, 概况: await 概况of(me) } : r;
+}
+
+/** 点评、沟通录音两个开关同一套：谁能改、打开前要什么、写设置、留痕 */
+async function 设开关(me: 人, 开: boolean, 键: string, 现开着: () => Promise<boolean>, 名: string): Promise<结果> {
   if (!企业版()) return { ok: false, error: "只有企业版能用" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能改（切换视图时不能改）" };
-  if (开 === (await 录音点评开着())) return { ok: true, 概况: await 概况of(me) };
-  if (开) {
-    const 密钥 = await 通道密钥状态();
-    if (!密钥齐(密钥)) return { ok: false, error: 密钥 === "解不开" ? "服务器上的密钥解不开（换过 auth-secret），要重新写密钥" : "服务器还没配腾讯云密钥，配好、重启后再打开" };
-    const 检 = await ffmpeg自检();
-    if (!检.ok) return { ok: false, error: `${检.话}，装好后再打开` };
-  }
-  await setSetting(录音点评开关键, 开 === true);
-  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 录音点评开关键, summary: `${开 ? "打开" : "关掉"}录音点评（语音转文字）` });
+  if (开 === (await 现开着())) return { ok: true, 概况: await 概况of(me) };
+  const 没好 = 开 ? await 没配好话() : null;
+  if (没好) return { ok: false, error: 没好 };
+  await setSetting(键, 开 === true);
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 键, summary: `${开 ? "打开" : "关掉"}${名}` });
   return { ok: true, 概况: await 概况of(me) };
+}
+
+export async function 设录音点评开关(me: 人, 开: boolean): Promise<结果> {
+  return 设开关(me, 开, 录音点评开关键, 录音点评开着, "录音点评（语音转文字）");
+}
+
+/** 沟通录音开关（T-0519 单 3）：默认关，和点评分开 */
+export async function 设沟通录音开关(me: 人, 开: boolean): Promise<结果> {
+  // 现值直接读设置：沟通录音开着() 还看模块，模块关着时拿它比，点「关」不落库、点「开」报成功却还显示关
+  if (开 && 企业版() && !能力("coach-recording") && (await 能改(me))) return { ok: false, error: "录音功能模块关着，先打开模块" };
+  return 设开关(me, 开, 沟通录音开关键, async () => (await getSetting<boolean>(沟通录音开关键)) === true, "沟通录音");
 }
 
 /**
@@ -105,22 +135,23 @@ export async function 设录音点评开关(me: 人, 开: boolean): Promise<结�
 export async function 重试转写失败(me: 人): Promise<{ ok: true; 重试了: number; 跳过: number; 概况: 转写设置概况 } | { ok: false; error: string }> {
   if (!企业版()) return { ok: false, error: "只有企业版能用" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能重试（切换视图时不能重试）" };
-  if (!(await 录音点评开着())) return { ok: false, error: "录音点评还没打开" };
-  if (!(await 录音可用())) return { ok: false, error: "语音转文字还没配好（密钥、ffmpeg 或磁盘空间），先处理再重试" };
+  const 用途们 = await 开着的用途();
+  if (!用途们.length) return { ok: false, error: "录音点评还没打开" };
+  if (!(await 录音可用(用途们[0]))) return { ok: false, error: "语音转文字还没配好（密钥、ffmpeg 或磁盘空间），先处理再重试" };
   // 多取一些：项目没了、录的人已不能动项目的跳过，不占 20 条的名额
-  const 行们 = await defaultClient.entCoachRecording.findMany({ where: 转写失败条件(), select: { id: true, projectId: true, authorId: true }, orderBy: { endedAt: "asc" }, take: 一次重试上限 * 5 });
+  const 行们 = await defaultClient.entCoachRecording.findMany({ where: 转写失败条件(用途们), select: { id: true, purpose: true, projectId: true, authorId: true }, orderBy: { endedAt: "asc" }, take: 一次重试上限 * 5 });
   const org = await 读组织();
   const 作者们 = new Map((await defaultClient.user.findMany({ where: { id: { in: [...new Set(行们.map((r) => r.authorId))] } }, select: { id: true, role: true } })).map((u) => [u.id, u]));
   let 重试了 = 0;
   let 跳过 = 0;
-  for (const { id, projectId, authorId } of 行们) {
+  for (const { id, purpose, projectId, authorId } of 行们) {
     if (重试了 >= 一次重试上限) break;
     // 与录的人自己「重试整理」同口径：项目还在、录的人现在还能对这个项目发起
     const p = await 读项目(projectId);
     const 作者 = 作者们.get(authorId);
-    if (!p || !作者 || 不能开始话(作者, p, org)) { 跳过++; continue; }
+    if (!p || !作者 || (await 不能录话(purpose, 作者, p, org))) { 跳过++; continue; }
     const 改 = await 主题写(() => defaultClient.entCoachRecording.updateMany({
-      where: { id, ...转写失败条件() },
+      where: { id, ...转写失败条件([purpose]) },
       data: { status: "转写中", asrTaskId: null, asrSubmittedAt: null, error: null, transcript: null, segments: null, speakers: null },
     }));
     重试了 += 改.count;

@@ -205,10 +205,22 @@ describe("撤销领取 / 分配：补的潜客培育没动过就删", () => {
     const f = await prisma.followUp.create({ data: { customerId: c, ownerId: 丙.id, type: "PHONE", title: "电话", content: "聊了" } });
     await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 补的, node: 第一个节点.node } });
     const u = await 撤销公海("领取", r.原负责人!, r.带过来, undefined, r.公海项目);
-    expect(u).toEqual({ ok: false, error: "刚补的潜客培育项目已经有人动过（记了沟通、换了节点或编辑过），这次没有撤销" });
+    expect(u).toEqual({ ok: false, error: "刚补的潜客培育项目已经有人动过（记了沟通或项目进程、换了节点或编辑过），这次没有撤销" });
     expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(0);
     expect(await prisma.customer.findUniqueOrThrow({ where: { id: c } })).toMatchObject({ salesOwnerId: 丙.id });
     expect(await prisma.project.findUniqueOrThrow({ where: { id: 补的 } })).toMatchObject({ ownerId: 丙.id });
+  });
+
+  it("补的项目上只记过项目进程：也算动过，不撤、进程还在（T-0727）", async () => {
+    const c = await 零项目公海客户();
+    当(丙);
+    const r = await 领取([c]);
+    if (!r.ok) throw new Error(r.error);
+    const 补的 = r.带过来!.培育![0];
+    await prisma.entProjectNote.create({ data: { projectId: 补的, kind: "内部会议", content: "内部过了一遍", node: 第一个节点.node, ownerId: 丙.id, occurredAt: (await prisma.project.findUniqueOrThrow({ where: { id: 补的 } })).createdAt } });
+    expect(await 撤销公海("领取", r.原负责人!, r.带过来, undefined, r.公海项目)).toMatchObject({ ok: false });
+    expect(await prisma.entProjectNote.count({ where: { projectId: 补的 } })).toBe(1);
+    expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(0);
   });
 
   it("一起撤两位：一位的项目编辑过不撤，另一位照撤", async () => {
@@ -222,7 +234,7 @@ describe("撤销领取 / 分配：补的潜客培育没动过就删", () => {
     // 培育拦的那位写进撤销条那句、带 有没撤成（复审 11-26 S4）
     expect(await 撤销公海("领取", r.原负责人!, r.带过来, undefined, r.公海项目)).toMatchObject({
       ok: true, updated: 1, unchanged: 1, 有没撤成: true,
-      提示: "已撤销 1 位；1 位刚补的潜客培育项目已经有人动过（记了沟通、换了节点或编辑过），这次没有撤销",
+      提示: "已撤销 1 位；1 位刚补的潜客培育项目已经有人动过（记了沟通或项目进程、换了节点或编辑过），这次没有撤销",
     });
     expect(await prisma.customerPool.count({ where: { customerId: a } })).toBe(0);
     expect(await prisma.project.count({ where: { customerId: a } })).toBe(1);

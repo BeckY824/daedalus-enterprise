@@ -42,18 +42,20 @@ vi.mock("@/lib/prisma", async () => {
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
+const 钩 = vi.hoisted(() => ({ 后: null as null | (() => Promise<void>) }));
 vi.mock("@/lib/enterprise/coach-rec-store", async (原) => {
   const 真 = await 原<typeof import("@/lib/enterprise/coach-rec-store")>();
-  return { ...真, 磁盘剩字节: async () => 盘.剩, 目录字节: async (d: string) => 盘.用 ?? 真.目录字节(d) };
+  return { ...真, 拼段: async (...a: Parameters<typeof 真.拼段>) => { const r = await 真.拼段(...a); await 钩.后?.(); return r; }, 磁盘剩字节: async () => 盘.剩, 目录字节: async (d: string) => 盘.用 ?? 真.目录字节(d) };
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 录音点评开关键, 停用成员录音, 忘掉存储情况, 我的录音草稿, 没发出的录音数 } from "@/lib/enterprise/coach-rec-db";
+import { 录音进度, 录音点评开关键, 停用成员录音, 忘掉存储情况, 我的录音草稿, 没发出的录音数, 传完 as 传完库 } from "@/lib/enterprise/coach-rec-db";
 import { 删主题的录音文件 } from "@/lib/enterprise/coach-rec-read";
 import { 清理一轮 } from "@/lib/enterprise/coach-rec-housekeep";
+import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore";
 import { 录音根, 录音目录 } from "@/lib/enterprise/coach-rec-store";
 import { 放弃没发出的录音, 进公海关主题 } from "@/lib/project/pool-owner";
 import { 录音整理好了通知 } from "@/lib/enterprise/notice-sources";
@@ -66,7 +68,8 @@ import { POST as 传完 } from "@/app/api/coach-rec/[id]/finish/route";
 import { GET as 看状态 } from "@/app/api/coach-rec/[id]/status/route";
 import { 建片队列 } from "@/components/CoachRecorder/uploader";
 import { 建内存片存储, 按录音分组, 清死暂存, 清到期暂存 } from "@/components/CoachRecorder/chunk-store";
-import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
+import { 查服务端状态, 开机清暂存 } from "@/components/CoachRecorder/stash-sweep";
+import { 页面停用清理 } from "@/lib/enterprise/coach-rec-keep-old";
 import { businessDayjs } from "@/lib/business-clock";
 
 const 人 = { 老板: "hk_boss", 甲: "hk_a", 教练: "hk_coach" } as const;
@@ -197,7 +200,7 @@ describe("清理一轮", () => {
     expect(们[0].body).toContain("放满 7 天自动删除");
     expect(们[0].link).toBe(`/projects/${项目}?crec=${提.id}`);
     expect(们[1].body).toContain("没发出的草稿放满 7 天，已自动删除");
-    const 痕 = await raw.auditLog.findMany({ where: { entity: "EntCoachRecording", action: "delete" } });
+    const 痕 = await raw.auditLog.findMany({ where: { entity: "EntCoachRecording", action: "delete", entityId: { not: "cleanup" } } }); // 清理每轮另有一条只带条数的（T-0889）
     expect(痕.map((a) => a.userName)).toEqual(["系统", "系统"]);
     // 再跑一轮：不重复提醒、不重复通知
     expect(await 清理一轮({ 现在: 现在 + 60_000 })).toMatchObject({ 提醒: 0, 到期: 0, 删文件: 0 });
@@ -259,7 +262,8 @@ describe("清理一轮", () => {
     const c = await 一条({ status: "已发出", projectId: 公海项目, transcript: "x" });
     const d = await 一条({ status: "待提交", authorId: 人.甲, endedAt: new Date() });
     await raw.user.update({ where: { id: 人.甲 }, data: { active: false } });
-    expect(await 清理一轮()).toMatchObject({ 项目没了: 2, 停用: 1, 删文件: 3 });
+    expect(await 清理一轮()).toMatchObject({ 项目没了: 2, 停用: 1, 删文件: 0 });
+    expect(await 清理一轮({ 现在: Date.now() + 天 + 1000 })).toMatchObject({ 删文件: 3 });
     for (const x of [a, b, d]) expect((await 行(x.id)).status).toBe("已放弃");
     expect((await 行(c.id)).status).toBe("已发出");
     expect(fs.existsSync(c.dir)).toBe(true);
@@ -320,7 +324,167 @@ describe("清理一轮", () => {
   });
 });
 
+describe("停用清理设置 enterprise.coachRec.keepOld（T-1150）", () => {
+  const 键 = "enterprise.coachRec.keepOld";
+  const 设 = async (v: string | null) => {
+    await raw.setting.deleteMany({ where: { key: 键 } });
+    if (v !== null) await raw.setting.create({ data: { key: 键, value: v } });
+    invalidateSettingsCache();
+  };
+  const 旧内容 = () => 一条({ status: "已放弃", deletedAt: new Date(定钟 - 8 * 天), createdAt: new Date(定钟 - 8 * 天), transcript: "转写", audioPath: null });
+  const 清过 = async (id: string) => { await raw.entCoachRecording.update({ where: { id }, data: { audioPurgedAt: new Date(定钟 - 7 * 天) } }); };
+
+  it("没设 / 设成别的：照旧提醒、照旧清没存成的内容", async () => {
+    await 开关(true);
+    for (const v of [null, "0"]) {
+      await 设(v);
+      const 草 = await 一条({ status: "待确认", endedAt: new Date(定钟 - 6 * 天) });
+      const 旧 = await 旧内容();
+      await 清过(旧.id);
+      expect(await 清理一轮({ 现在: 定钟 })).toMatchObject({ 提醒: 1, 清内容: 1 });
+      expect((await 行(草.id)).remindedAt?.getTime()).toBe(定钟);
+      expect((await 行(旧.id)).transcript).toBeNull();
+      await raw.entCoachRecording.delete({ where: { id: 草.id } });
+    }
+  });
+
+  it("设 1：不提醒、不删草稿、不清内容、不写操作日志；已标删的文件照删", async () => {
+    await 开关(true);
+    await 设("1");
+    const 该提醒 = await 一条({ status: "待确认", endedAt: new Date(定钟 - 6 * 天) });
+    const 该删 = await 一条({ status: "待提交", endedAt: new Date(定钟 - 8 * 天), remindedAt: new Date(定钟 - 2 * 天) });
+    const 旧 = await 旧内容();
+    await 清过(旧.id);
+    expect(await 清理一轮({ 现在: 定钟 })).toMatchObject({ 提醒: 0, 到期: 0, 清内容: 0, 删文件: 0 });
+    expect((await 行(该提醒.id)).status).toBe("待确认");
+    expect((await 行(该删.id)).status).toBe("待提交");
+    expect((await 行(旧.id)).transcript).toBe("转写");
+    expect(await 通知们()).toHaveLength(0);
+    expect(await raw.auditLog.count()).toBe(0);
+
+    const 标删 = await 一条({ status: "已放弃", deletedAt: new Date(定钟) });
+    expect(await 清理一轮({ 现在: 定钟 })).toMatchObject({ 删文件: 1, 清内容: 0 });
+    expect((await 行(标删.id)).audioPurgedAt).not.toBeNull();
+  });
+
+  it("改回以后：下一轮先提醒（铃铛重新出现），满一天才删——停用前提醒过的也一样", async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待确认", endedAt: new Date(定钟 - 6 * 天) });
+    expect(await 清理一轮({ 现在: 定钟 })).toMatchObject({ 提醒: 1 });
+    await 设("1");
+    expect(await 清理一轮({ 现在: 定钟 + 3600e3 })).toMatchObject({ 提醒: 0, 到期: 0 });
+    expect(await 通知们()).toHaveLength(0);
+    await 设(null);
+    const 回 = 定钟 + 5 * 天;
+    expect(await 清理一轮({ 现在: 回 })).toMatchObject({ 提醒: 1, 到期: 0 });
+    expect(await 通知们(人.教练)).toHaveLength(1);
+    expect(await 清理一轮({ 现在: 回 + 天 - 1 })).toMatchObject({ 到期: 0 });
+    expect((await 行(草.id)).status).toBe("待确认");
+    expect(await 清理一轮({ 现在: 回 + 天 })).toMatchObject({ 到期: 1 });
+  });
+});
+
+describe("停用清理时声音不删（T-1150 返修）", () => {
+  const 键 = "enterprise.coachRec.keepOld";
+  const 设 = async (v: string | null) => {
+    await raw.setting.deleteMany({ where: { key: 键 } });
+    if (v !== null) await raw.setting.create({ data: { key: 键, value: v } });
+    invalidateSettingsCache();
+  };
+  const 旧时刻 = (p: string) => fs.utimesSync(p, new Date(定钟 - 2 * 天), new Date(定钟 - 2 * 天));
+
+  it("点评满 180 天：没发出的草稿声音留着，已发出的照删", async () => {
+    await 开关(true);
+    await 设("1");
+    const 老 = new Date(定钟 - 181 * 天);
+    const 草们 = [];
+    for (const status of ["上传中", "待提交", "待确认", "整理失败", "整理中"]) 草们.push(await 一条({ status, createdAt: 老, endedAt: 老 }));
+    const 发 = await 一条({ status: "已发出", createdAt: 老, endedAt: 老 });
+    expect(await 清理一轮({ 现在: 定钟 })).toMatchObject({ 音频到期: 1 });
+    for (const x of 草们) {
+      expect((await 行(x.id)).audioPurgedAt).toBeNull();
+      expect(fs.existsSync(x.dir)).toBe(true);
+    }
+    expect(fs.existsSync(发.dir)).toBe(false);
+  });
+
+  it("项目没了、录的人停用收起的：文件不删、还收着；本人删的照删", async () => {
+    await 开关(true);
+    await 设("1");
+    const 收 = await 一条({ status: "待提交", endedAt: new Date(定钟 - 天) });
+    const 停 = await 一条({ status: "待确认", endedAt: new Date(定钟 - 天), authorId: 人.甲 });
+    await raw.project.update({ where: { id: 项目 }, data: { deletedAt: new Date(定钟 - 2 * 天) } });
+    await raw.user.update({ where: { id: 人.甲 }, data: { active: false } });
+    const 自删 = await 一条({ status: "已放弃", deletedAt: new Date(定钟) });
+    expect(await 清理一轮({ 现在: 定钟 })).toMatchObject({ 项目没了: 1, 停用: 1, 删文件: 1 });
+    expect(await 清理一轮({ 现在: 定钟 + 3 * 天 })).toMatchObject({ 删文件: 0 });
+    for (const x of [收, 停]) {
+      expect((await 行(x.id)).heldStatus).not.toBeNull();
+      expect((await 行(x.id)).audioPurgedAt).toBeNull();
+      expect(fs.existsSync(x.dir)).toBe(true);
+    }
+    expect(fs.existsSync(自删.dir)).toBe(false);
+  });
+
+  it("兜底：没发出的片目录、原始段不删，没主的目录不删", async () => {
+    await 开关(true);
+    await 设("1");
+    const 草 = await 一条({ status: "待确认", endedAt: new Date(定钟 - 天), transcript: "转写", audioPath: "asr.m4a", 文件: { "asr.m4a": "规整", "seg-01.m4a": "原始", "seg-02/": "" } });
+    旧时刻(path.join(草.dir, "seg-02"));
+    const 没主 = path.join(path.dirname(草.dir), "c".repeat(25));
+    fs.mkdirSync(没主);
+    旧时刻(没主);
+    expect(await 清理一轮({ 现在: 定钟 })).toMatchObject({ 兜底: 0, 没主目录: 0 });
+    expect(fs.readdirSync(草.dir).sort()).toEqual(["asr.m4a", "seg-01.m4a", "seg-02"]);
+    expect(fs.existsSync(没主)).toBe(true);
+  });
+
+  it("设置值：没设和 0 照常清理；别的都不清，认不出的记一句日志", async () => {
+    await 开关(true);
+    const 记 = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const 草 = await 一条({ status: "待确认", endedAt: new Date(定钟 - 6 * 天) });
+      for (const v of ["1", "true", "on", " 0", "1 ", ""]) {
+        记.mockClear();
+        await 设(v);
+        expect(await 清理一轮({ 现在: 定钟 })).toMatchObject({ 提醒: 0 });
+        const 话 = 记.mock.calls.map((c) => String(c[0])).filter((x) => x.includes(键));
+        expect(话).toHaveLength(v === "1" ? 0 : 1);
+        if (v !== "1") expect(话[0]).toContain(JSON.stringify(v));
+      }
+      expect((await 行(草.id)).remindedAt).toBeNull();
+      记.mockClear();
+      await 设("0");
+      expect(await 清理一轮({ 现在: 定钟 })).toMatchObject({ 提醒: 1 });
+      expect(记.mock.calls.filter((c) => String(c[0]).includes(键))).toHaveLength(0);
+    } finally {
+      记.mockRestore();
+    }
+  });
+});
+
 describe("当场连带", () => {
+  it("自动放弃的录音文件留满 1 天：差 1 毫秒不删，目录放得再久也不当没主的删；记着原状态；满 1 天删", async () => {
+    await 开关(true);
+    const a = await 一条({ status: "待确认", endedAt: new Date(定钟) });
+    await raw.$transaction((tx) => 放弃没发出的录音(tx, [项目], new Date(定钟)));
+    expect(await 行(a.id)).toMatchObject({ status: "已放弃", heldStatus: "待确认" });
+    fs.utimesSync(a.dir, new Date(定钟 - 9 * 天), new Date(定钟 - 9 * 天));
+    expect(await 清理一轮({ 现在: 定钟 + 天 - 1 })).toMatchObject({ 删文件: 0, 没主目录: 0 });
+    expect(fs.existsSync(a.dir)).toBe(true);
+    expect(await 清理一轮({ 现在: 定钟 + 天 })).toMatchObject({ 删文件: 1 });
+    expect(fs.existsSync(a.dir)).toBe(false);
+    expect((await 行(a.id)).heldStatus).toBeNull();
+  });
+  it("收着的上传中那条：进度接口不说「找不到」（本机暂存不清）；删掉以后才说", async () => {
+    await 开关(true);
+    const a = await 一条({ status: "上传中" });
+    await raw.$transaction((tx) => 放弃没发出的录音(tx, [项目], new Date(定钟)));
+    当(人.教练);
+    expect(await 录音进度({ id: 人.教练, role: "ADMIN" } as never, a.id)).toMatchObject({ ok: false, 状态: 409 });
+    await 清理一轮({ 现在: 定钟 + 天 });
+    expect(await 录音进度({ id: 人.教练, role: "ADMIN" } as never, a.id)).toMatchObject({ ok: false, 状态: 404 });
+  });
   it("进公海、进回收站：事务里没发出的录音当场放弃（已发出的不动）；清理一轮接着删文件、通知", async () => {
     await 开关(true);
     const a = await 一条({ status: "待确认", endedAt: new Date() });
@@ -332,12 +496,12 @@ describe("当场连带", () => {
     const c = await 一条({ status: "整理中" });
     await raw.$transaction((tx) => 放弃没发出的录音(tx, [项目]));
     expect((await 行(c.id)).status).toBe("已放弃");
-    expect(await 清理一轮()).toMatchObject({ 删文件: 2 });
+    expect(await 清理一轮({ 现在: Date.now() + 天 + 1000 })).toMatchObject({ 删文件: 2 });
     expect(fs.existsSync(a.dir)).toBe(false);
     expect((await 通知们(人.教练)).length).toBe(2);
   });
 
-  it("停用成员：TA 没发出的录音当场放弃、删文件（开关关着也删）；删主题：录音文件连带删、行留着", async () => {
+  it("停用成员：TA 没发出的录音当场放弃、文件留 1 天再删（开关关着也删）；删主题：录音文件连带删、行留着", async () => {
     const a = await 一条({ status: "待提交", endedAt: new Date() });
     const b = await 一条({ status: "已发出", transcript: "x", topicId: "t1" });
     // 停用确认框先数（跟进 11-22：有才提一句），口径和真删的同一份
@@ -345,7 +509,8 @@ describe("当场连带", () => {
     expect(await 停用成员录音(人.教练)).toBe(1);
     expect(await 没发出的录音数(人.教练)).toBe(0);
     expect((await 行(a.id)).status).toBe("已放弃");
-    // 当场删了、audioPurgedAt 记上（清理一轮不会再看到它）：这里自己留一条「系统」的痕
+    expect(fs.existsSync(a.dir)).toBe(true);
+    expect(await 清理一轮({ 现在: Date.now() + 天 + 1000 })).toMatchObject({ 删文件: 1 });
     expect(await raw.auditLog.findMany({ where: { entity: "EntCoachRecording", entityId: a.id }, select: { userName: true, action: true, summary: true } })).toEqual([{ userName: "系统", action: "delete", summary: "录音成员停用，没发出的录音已自动删除" }]);
     expect((await 行(a.id)).audioPurgedAt).not.toBeNull();
     expect(fs.existsSync(a.dir)).toBe(false);
@@ -447,7 +612,7 @@ describe("T-0871 首审必改", () => {
     await q.等传完(5000);
     expect(q.状态().错码).toBe(409);
     const 查 = (id: string) => 查服务端状态(id, (async () => 看状态(new Request("http://x/"), 参({ id }))) as never);
-    expect(await 查(x.id)).toBe("不在上传中");
+    expect(await 查(x.id)).toBe(种 === "进公海" ? "未知" : "不在上传中"); // 进公海那条还收着（T-0889）
     const 在 = new Set((await 我的录音草稿({ id: 人.教练 }, 项目)).filter((d) => d.status === "上传中").map((d) => d.id));
     const 现在 = 定钟;
     await 清死暂存({ 库, 账号: 人.教练, 组们: 按录音分组(库.全部()), 项目, 在草稿: 在, 现在, 保留毫秒: 7 * 天, 查 });
@@ -561,5 +726,390 @@ describe("录着时服务端停了：说真原因，看不到项目的不多透�
     expect(await 两句(x.id)).toEqual(都是(409, "项目进了公海"));
     await raw.customerPool.create({ data: { customerId: 客户 } });
     expect(await 两句(x.id)).toEqual(都是(409, "你没有权限再录这个项目"));
+  });
+});
+
+describe("收着的录音放回去（T-0889）", () => {
+  const 读 = (id: string) => raw.entCoachRecording.findUniqueOrThrow({ where: { id } });
+  const 收起 = () => raw.$transaction((tx) => 放弃没发出的录音(tx, [项目], new Date(定钟)));
+  const 放回 = (收于: number) => 还原收着的录音({ 项目们: async () => [{ id: 项目, 收于: new Date(收于) }] });
+
+  it("撤回 / 恢复那条路：1 天内原状态、原因放回；项目还在公海或回收站、文件没了、人停用、超过 1 天都不放，照实说", async () => {
+    await 开关(true);
+    const { id: a } = await 一条({ status: "待确认", 文件: { "asr.m4a": "x" } });
+    拨钟(定钟 + 天 - 1);
+    const 放 = async () => { await 收起(); return 放回(定钟); };
+    const 收着 = async (因: string, 话: string | undefined) => { expect(话, 因).toContain(因); expect((await 读(a)).status).toBe("已放弃"); };
+
+    await raw.project.update({ where: { id: 项目 }, data: { pooledAt: new Date(定钟) } });
+    await 收着("项目在公海里", (await 放()).录音话);
+    await raw.project.update({ where: { id: 项目 }, data: { pooledAt: null, deletedAt: new Date(定钟) } });
+    await 收着("项目在回收站里", (await 放()).录音话);
+    await raw.project.update({ where: { id: 项目 }, data: { deletedAt: null } });
+    await raw.user.update({ where: { id: 人.教练 }, data: { active: false } });
+    await 收着("录音的人账号已停用", (await 放()).录音话);
+    await raw.user.update({ where: { id: 人.教练 }, data: { active: true } });
+    拨钟(定钟 + 天);
+    await 收着("收起超过 1 天", (await 放()).录音话);
+    拨钟(定钟 + 天 - 1);
+    expect(await 放()).toEqual({});
+    expect(await 读(a)).toMatchObject({ status: "待确认", deletedAt: null, error: null, heldStatus: null, heldError: null });
+
+    await 收起();
+    fs.rmSync(录音目录(await 读(a)), { recursive: true, force: true });
+    await 收着("录音文件已经不在", (await 放()).录音话);
+  });
+
+  it("重新启用成员：因停用收起的放回；超时 / 放公海收起的不跟着回来", async () => {
+    await 开关(true);
+    const { id: a } = await 一条({ status: "待提交", 文件: { "seg-00.webm": "x" } });
+    await 停用成员录音(人.教练);
+    expect(await 还原收着的录音({ 停用人: 人.教练 })).toEqual({});
+    expect(await 读(a)).toMatchObject({ status: "待提交", deletedAt: null, heldStatus: null });
+
+    await raw.$transaction((tx) => 放弃没发出的录音(tx, [项目]));
+    expect(await 还原收着的录音({ 停用人: 人.教练 })).toEqual({});
+    expect((await 读(a)).status).toBe("已放弃");
+  });
+
+  /** 正在拼合的上传：一片没拼的 webm；拼完段、写库之前插一脚 */
+  const 拼合中插一脚 = async (做: () => Promise<void>) => {
+    await 开关(true);
+    const a = await 一条({ status: "上传中", 文件: { "x/": "" }, audioPath: null });
+    await raw.entCoachRecording.update({ where: { id: a.id }, data: { segCount: 0, chunks: 1, format: "webm", sourceKind: "上传", bytes: 68 } });
+    fs.mkdirSync(path.join(a.dir, "seg-01"), { recursive: true });
+    fs.writeFileSync(path.join(a.dir, "seg-01", "0000.part"), Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(64, 1)]));
+    当(人.教练);
+    钩.后 = async () => { 钩.后 = null; await 做(); };
+    const r = await 传完库({ id: 人.教练, name: "教练", role: "ADMIN" } as never, a.id);
+    expect(钩.后, "拼段走到了").toBeNull();
+    return { id: a.id, r };
+  };
+
+  it("正在拼合时被收起：拼好的结果记在收着的行上，撤销后是「待提交」", async () => {
+    拨钟(定钟);
+    const { id, r } = await 拼合中插一脚(收起);
+    expect(r).toMatchObject({ ok: false, error: "这条录音先收起来了" });
+    expect(await 读(id)).toMatchObject({ status: "已放弃", heldStatus: "待提交", segCount: 1 });
+    expect(await 放回(定钟)).toEqual({});
+    const 后 = await 读(id);
+    expect(后).toMatchObject({ status: "待提交", deletedAt: null, segCount: 1 });
+    expect(fs.existsSync(path.join(录音根(), 后.audioPath!))).toBe(true);
+  });
+
+  it("拼到一半就被撤销放回：照常存成「待提交」", async () => {
+    拨钟(定钟);
+    const { id, r } = await 拼合中插一脚(async () => { await 收起(); await 放回(定钟); });
+    expect(r).toMatchObject({ ok: true });
+    expect(await 读(id)).toMatchObject({ status: "待提交", deletedAt: null, heldStatus: null, segCount: 1 });
+  });
+
+  it("清理补收的（删客户没在当场收）：记删除那一刻，恢复时放得回", async () => {
+    await 开关(true);
+    const { id } = await 一条({ status: "待确认", 文件: { "asr.m4a": "x" } });
+    await raw.project.update({ where: { id: 项目 }, data: { deletedAt: new Date(定钟) } });
+    await 清理一轮({ 现在: 定钟 + 60 * 60 * 1000 });
+    expect(await 读(id)).toMatchObject({ status: "已放弃", deletedAt: new Date(定钟) });
+    await raw.project.update({ where: { id: 项目 }, data: { deletedAt: null } });
+    拨钟(定钟 + 2 * 60 * 60 * 1000);
+    expect(await 放回(定钟)).toEqual({});
+    expect((await 读(id)).status).toBe("待确认");
+  });
+});
+
+describe("停用后改回来（T-1150 第二次返修）", () => {
+  const 键 = "enterprise.coachRec.keepOld";
+  const 设 = async (v: string | null) => {
+    await raw.setting.deleteMany({ where: { key: 键 } });
+    if (v !== null) await raw.setting.create({ data: { key: 键, value: v } });
+    invalidateSettingsCache();
+  };
+  const 时 = 3600_000;
+
+  it("满 180 天的点评草稿：改回来第一轮只提醒，声音还在；满一天才删", async () => {
+    await 开关(true);
+    await 设("1");
+    const 老 = new Date(定钟 - 181 * 天);
+    const 草 = await 一条({ status: "待提交", createdAt: 老, endedAt: 老 });
+    await 清理一轮({ 现在: 定钟 });
+    await 设("0");
+    expect(await 清理一轮({ 现在: 定钟 + 时 })).toMatchObject({ 提醒: 1, 到期: 0, 音频到期: 0 });
+    expect(fs.existsSync(草.dir)).toBe(true);
+    expect((await 行(草.id)).status).toBe("待提交");
+    expect(await 清理一轮({ 现在: 定钟 + 时 + 天 })).toMatchObject({ 到期: 1 });
+  });
+
+  it("没停用过：满 180 天的点评草稿同样走草稿提醒，不当场删", async () => {
+    await 开关(true);
+    const 老 = new Date(定钟 - 181 * 天);
+    const 草 = await 一条({ status: "待确认", createdAt: 老, endedAt: 老 });
+    expect(await 清理一轮({ 现在: 定钟 })).toMatchObject({ 提醒: 1, 到期: 0, 音频到期: 0 });
+    expect(fs.existsSync(草.dir)).toBe(true);
+  });
+
+  /** 停用期间项目进了回收站、收起一条，过 3 天 */
+  async function 停用时收起() {
+    await 开关(true);
+    await 设("1");
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟 - 天) });
+    await raw.project.update({ where: { id: 项目 }, data: { deletedAt: new Date(定钟) } });
+    await 清理一轮({ 现在: 定钟 });
+    await 清理一轮({ 现在: 定钟 + 3 * 天 });
+    return 草;
+  }
+  const 恢复 = async (现在: number) => {
+    await raw.project.update({ where: { id: 项目 }, data: { deletedAt: null } });
+    return 还原收着的录音({ 项目们: async () => [{ id: 项目, 收于: new Date(定钟) }] }, 现在);
+  };
+
+  it("停用期间：收起超过 1 天的照样放得回来", async () => {
+    const 草 = await 停用时收起();
+    expect(await 恢复(定钟 + 3 * 天)).toEqual({});
+    expect(await 行(草.id)).toMatchObject({ status: "待提交", deletedAt: null, heldStatus: null });
+  });
+
+  it("改回来：从改回来那一轮起留满 1 天才删", async () => {
+    const 草 = await 停用时收起();
+    await 设("0");
+    const 回 = 定钟 + 3 * 天 + 时;
+    expect(await 清理一轮({ 现在: 回 })).toMatchObject({ 删文件: 0 });
+    expect(await 清理一轮({ 现在: 回 + 天 - 1 })).toMatchObject({ 删文件: 0 });
+    expect(fs.existsSync(草.dir)).toBe(true);
+    expect(await 清理一轮({ 现在: 回 + 天 })).toMatchObject({ 删文件: 1 });
+    expect(fs.existsSync(草.dir)).toBe(false);
+  });
+
+  it("改回来还没跑清理：当场放得回来（收起早过 1 天）", async () => {
+    const 草 = await 停用时收起();
+    await 设(null);
+    expect(await 恢复(定钟 + 5 * 天)).toEqual({});
+    expect((await 行(草.id)).status).toBe("待提交");
+  });
+
+  it("改回来过了 1 天：照旧放不回来；又停用则又放得回来，再改回来重新给足", async () => {
+    const 草 = await 停用时收起();
+    await 设("0");
+    const 回 = 定钟 + 3 * 天 + 时;
+    await 清理一轮({ 现在: 回 });
+    expect((await 恢复(回 + 天)).录音话).toContain("收起超过 1 天");
+    await 设("1");
+    await 清理一轮({ 现在: 回 + 天 });
+    await 设("0");
+    const 又回 = 回 + 5 * 天;
+    expect(await 清理一轮({ 现在: 又回 })).toMatchObject({ 删文件: 0 });
+    expect(await 清理一轮({ 现在: 又回 + 天 - 1 })).toMatchObject({ 删文件: 0 });
+    expect(fs.existsSync(草.dir)).toBe(true);
+  });
+
+  it("停用标志：本机清到期暂存不清别的账号的片；不停用照旧清", async () => {
+    const 库 = 建内存片存储();
+    const 存 = () => 库.存({ 账号: "别的账号", 录音: "r1", 段: 1, 片: 0, 项目: "p", 存入于: 定钟 - 30 * 天 }, new Blob(["x"]));
+    const 查 = async () => "未知" as const;
+    await 存();
+    expect(await 开机清暂存({ 账号: 人.教练, 现在: 定钟, 保留毫秒: 7 * 天, 库, 查, 留旧: true })).toBe(0);
+    expect(库.全部()).toHaveLength(1);
+    expect(await 开机清暂存({ 账号: 人.教练, 现在: 定钟, 保留毫秒: 7 * 天, 库, 查 })).toBe(1);
+    expect(库.全部()).toHaveLength(0);
+  });
+
+  it("页面读停用标志：没设和 0 是假，别的是真，读库出错按真", async () => {
+    for (const [v, 要] of [[null, false], ["0", false], ["1", true], ["on", true], ["", true]] as const) {
+      await 设(v);
+      expect(await 页面停用清理()).toBe(要);
+    }
+    const 刺 = vi.spyOn(raw.setting, "findUnique").mockRejectedValue(new Error("读不出"));
+    try { expect(await 页面停用清理()).toBe(true); } finally { 刺.mockRestore(); }
+  });
+});
+
+describe("放回、重回草稿时旧的到期提醒收掉（T-0889）", () => {
+  const 键 = "enterprise.coachRec.keepOld", 时 = 3600_000;
+  const 设 = async (v: string) => { await raw.setting.upsert({ where: { key: 键 }, update: { value: v }, create: { key: 键, value: v } }); };
+  const 收起 = async (t: number) => { await raw.project.update({ where: { id: 项目 }, data: { deletedAt: new Date(t) } }); await raw.$transaction((tx) => 放弃没发出的录音(tx, [项目], new Date(t))); };
+  const 恢复 = async (收于: number, 现在: number) => {
+    await raw.project.update({ where: { id: 项目 }, data: { deletedAt: null } });
+    return 还原收着的录音({ 项目们: async () => [{ id: 项目, 收于: new Date(收于) }] }, 现在);
+  };
+  const 到期提醒 = async (id: string) => (await 通知们()).filter((n) => n.dedupeKey?.startsWith(`coach-rec-expire-soon:${id}:`));
+  /** 第 0 天的待提交草稿，第 6 天发过提醒 */
+  const 提醒过的 = async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    expect(await 清理一轮({ 现在: 定钟 + 6 * 天 + 时 })).toMatchObject({ 提醒: 1 });
+    return { ...草, 旧通知: (await 到期提醒(草.id))[0].id };
+  };
+  /** 这一轮只重新提醒、不删；新通知不是旧那条；再满一天才删 */
+  const 重新提醒再删 = async (草: { id: string; dir: string; 旧通知: string }, 现在: number) => {
+    expect(await 清理一轮({ 现在 })).toMatchObject({ 到期: 0, 提醒: 1 });
+    expect(fs.existsSync(草.dir)).toBe(true);
+    const 新 = await 到期提醒(草.id);
+    expect(新).toHaveLength(1);
+    expect(新[0].id).not.toBe(草.旧通知);
+    expect(await 清理一轮({ 现在: 现在 + 天 - 时 })).toMatchObject({ 到期: 0 });
+    expect(fs.existsSync(草.dir)).toBe(true);
+    expect(await 清理一轮({ 现在: 现在 + 天 })).toMatchObject({ 到期: 1 });
+  };
+
+  it("提醒过又收起、停用很久、改回 0 后恢复：下一轮不当场删，重新提醒", async () => {
+    const 草 = await 提醒过的();
+    await 收起(定钟 + 6 * 天 + 2 * 时);
+    await 设("1");
+    await 清理一轮({ 现在: 定钟 + 6 * 天 + 3 * 时 });
+    await 清理一轮({ 现在: 定钟 + 30 * 天 });
+    await 设("0");
+    const 回 = 定钟 + 30 * 天 + 时;
+    await 清理一轮({ 现在: 回 });
+    expect(await 恢复(定钟 + 6 * 天 + 2 * 时, 回 + 时)).toEqual({});
+    expect(await 行(草.id)).toMatchObject({ status: "待提交", remindedAt: null });
+    expect(await 到期提醒(草.id)).toHaveLength(0);
+    await 重新提醒再删(草, 回 + 2 * 时);
+  });
+
+  it("没停用：提醒过又收起、23 小时后恢复，过了原来说的钟点也不删，重新提醒", async () => {
+    const 草 = await 提醒过的();
+    await 收起(定钟 + 6 * 天 + 3 * 时);
+    expect(await 恢复(定钟 + 6 * 天 + 3 * 时, 定钟 + 7 * 天 + 2 * 时)).toEqual({});
+    await 重新提醒再删(草, 定钟 + 7 * 天 + 2 * 时 + 60_000);
+  });
+
+  for (const [名, 建触发] of [
+    ["清 remindedAt 失败", `BEFORE UPDATE OF "remindedAt" ON "EntCoachRecording"`],
+    ["删通知失败", `BEFORE DELETE ON "EntNotice"`],
+  ] as const) it(`${名}：不算放回，录音还收着、旧提醒原样`, async () => {
+    const 草 = await 提醒过的();
+    const 收于 = 定钟 + 6 * 天 + 3 * 时;
+    await 收起(收于);
+    await raw.$executeRawUnsafe(`CREATE TRIGGER t_no ${建触发} BEGIN SELECT RAISE(ABORT, 'x'); END`);
+    const 静 = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await 恢复(收于, 收于 + 时)).录音话).toContain("出错");
+    } finally { 静.mockRestore(); await raw.$executeRawUnsafe(`DROP TRIGGER t_no`); }
+    expect(await 行(草.id)).toMatchObject({ status: "已放弃", heldStatus: "待提交", deletedAt: new Date(收于) });
+    expect((await 行(草.id)).remindedAt).not.toBeNull();
+    expect((await 到期提醒(草.id)).map((n) => n.id)).toEqual([草.旧通知]);
+    expect(fs.existsSync(草.dir)).toBe(true);
+  });
+
+  it("停用期间点评开关关着：旧提醒一样收掉，改回、开回来以后重新提醒", async () => {
+    const 草 = await 提醒过的();
+    await 开关(false);
+    await 设("1");
+    await 清理一轮({ 现在: 定钟 + 30 * 天 });
+    await 设("0");
+    await 开关(true);
+    await 重新提醒再删(草, 定钟 + 30 * 天 + 时);
+  });
+
+  it("没停用、只是点评开关关了很久：关着时收掉旧提醒，开回来重新提醒，不当场删", async () => {
+    const 草 = await 提醒过的();
+    await 开关(false);
+    await 清理一轮({ 现在: 定钟 + 30 * 天 });
+    expect(fs.existsSync(草.dir)).toBe(true);
+    expect(await 行(草.id)).toMatchObject({ status: "待提交", remindedAt: null });
+    await 开关(true);
+    await 重新提醒再删(草, 定钟 + 30 * 天 + 时);
+  });
+
+  it("沟通录音关着、停在转写里的改成整理失败：旧提醒收掉，重新发一条", async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    await raw.entCoachRecording.update({ where: { id: 草.id }, data: { purpose: "沟通" } });
+    await 清理一轮({ 现在: 定钟 + 6 * 天 + 时 });
+    const 旧通知 = (await 到期提醒(草.id))[0].id;
+    await raw.$executeRawUnsafe(`UPDATE "EntCoachRecording" SET "status" = '转写中', "updatedAt" = ${定钟 + 6 * 天 + 2 * 时} WHERE "id" = '${草.id}'`);
+    await 重新提醒再删({ ...草, 旧通知 }, 定钟 + 8 * 天);
+  });
+});
+
+describe("提醒没记上、放回出错（T-0889 二次返修）", () => {
+  const 键 = "enterprise.coachRec.keepOld", 时 = 3600_000;
+  const 设 = async (v: string) => { await raw.setting.upsert({ where: { key: 键 }, update: { value: v }, create: { key: 键, value: v } }); };
+  const 提醒于 = (id: string, t: number) => raw.$executeRawUnsafe(`UPDATE "EntCoachRecording" SET "remindedAt" = ${t} WHERE "id" = '${id}'`);
+  const 恢复 = async (收于: number, 现在: number) => {
+    await raw.project.update({ where: { id: 项目 }, data: { deletedAt: null } });
+    return 还原收着的录音({ 项目们: async () => [{ id: 项目, 收于: new Date(收于) }] }, 现在);
+  };
+  const 收起 = async (t: number) => { await raw.project.update({ where: { id: 项目 }, data: { deletedAt: new Date(t) } }); await raw.$transaction((tx) => 放弃没发出的录音(tx, [项目], new Date(t))); };
+
+  const 到期提醒 = async (id: string) => (await 通知们()).filter((n) => n.dedupeKey?.startsWith(`coach-rec-expire-soon:${id}:`));
+
+
+  for (const 式 of ["点评开关关", "keepOld"]) it(`I 通知发出了但 remindedAt 没记上，随后 ${式} 很久再开回：要有新提醒`, async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    await raw.$executeRawUnsafe(`CREATE TRIGGER t_no BEFORE UPDATE OF "remindedAt" ON "EntCoachRecording" BEGIN SELECT RAISE(ABORT, 'x'); END`);
+    await 清理一轮({ 现在: 定钟 + 6 * 天 + 时 });
+    await raw.$executeRawUnsafe(`DROP TRIGGER t_no`);
+    const 旧 = await 到期提醒(草.id);
+    expect(旧).toHaveLength(1);
+    if (式 === "keepOld") await 设("1"); else await 开关(false);
+    await 清理一轮({ 现在: 定钟 + 6 * 天 + 2 * 时 });
+    await 清理一轮({ 现在: 定钟 + 30 * 天 });
+    if (式 === "keepOld") await 设("0"); else await 开关(true);
+    await 清理一轮({ 现在: 定钟 + 30 * 天 + 时 });
+    const 新 = await 到期提醒(草.id);
+    await 清理一轮({ 现在: 定钟 + 31 * 天 + 时 });
+    expect({ 发了新的: 新.length === 1 && 新[0].id !== 旧[0].id, 声音在: fs.existsSync(草.dir) }).toEqual({ 发了新的: true, 声音在: false });
+  });
+
+  it("J 两条一起放回、第一条临时失败：第二条要放回；第一条之后能不能补救", async () => {
+    await 开关(true);
+    const 甲 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    const 乙 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    await 收起(定钟 + 时);
+    await raw.$executeRawUnsafe(`CREATE TRIGGER t_no BEFORE UPDATE OF "remindedAt" ON "EntCoachRecording" WHEN OLD.id = '${甲.id}' BEGIN SELECT RAISE(ABORT, 'x'); END`);
+    const 话 = await 恢复(定钟 + 时, 定钟 + 2 * 时);
+    await raw.$executeRawUnsafe(`DROP TRIGGER t_no`);
+    const 失败后 = { 甲: (await 行(甲.id)).status, 乙: (await 行(乙.id)).status };
+    // 操作的人再删一次、再恢复一次
+    await 收起(定钟 + 3 * 时);
+    await 恢复(定钟 + 3 * 时, 定钟 + 4 * 时);
+    await 清理一轮({ 现在: 定钟 + 天 + 2 * 时 });
+    expect(话.录音话).toContain("有 1 条录音因系统出错这次没放回来");
+    expect((await 行(甲.id)).status).toBe("待提交");
+    expect({ 乙: 失败后.乙, 声音: [fs.existsSync(甲.dir), fs.existsSync(乙.dir)] }).toEqual({ 乙: "待提交", 声音: [true, true] });
+  });
+
+  it("通知已在、remindedAt 空着：下一轮从补记那一刻起满一天才删", async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    await raw.$executeRawUnsafe(`CREATE TRIGGER t_no BEFORE UPDATE OF "remindedAt" ON "EntCoachRecording" BEGIN SELECT RAISE(ABORT, 'x'); END`);
+    await 清理一轮({ 现在: 定钟 + 6 * 天 + 时 });
+    await raw.$executeRawUnsafe(`DROP TRIGGER t_no`);
+    const 旧 = await 到期提醒(草.id);
+    const 补 = 定钟 + 9 * 天;
+    expect(await 清理一轮({ 现在: 补 })).toMatchObject({ 提醒: 1, 到期: 0 });
+    expect((await 到期提醒(草.id)).map((n) => n.id)).toEqual(旧.map((n) => n.id));
+    expect(await 清理一轮({ 现在: 补 + 天 - 时 })).toMatchObject({ 到期: 0 });
+    expect(fs.existsSync(草.dir)).toBe(true);
+    expect(await 清理一轮({ 现在: 补 + 天 + 时 })).toMatchObject({ 到期: 1 });
+  });
+
+  it("停用期间收提醒一直写不进：改回后不按旧提醒当场删", async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    await 清理一轮({ 现在: 定钟 + 6 * 天 + 时 });
+    await 设("1");
+    await raw.$executeRawUnsafe(`CREATE TRIGGER t_no BEFORE UPDATE OF "remindedAt" ON "EntCoachRecording" BEGIN SELECT RAISE(ABORT, 'x'); END`);
+    await 清理一轮({ 现在: 定钟 + 30 * 天 });
+    await raw.$executeRawUnsafe(`DROP TRIGGER t_no`);
+    await 设("0");
+    expect(await 清理一轮({ 现在: 定钟 + 30 * 天 + 时 })).toMatchObject({ 到期: 0 });
+    expect(await 清理一轮({ 现在: 定钟 + 30 * 天 + 2 * 时 })).toMatchObject({ 提醒: 1, 到期: 0 });
+    expect(fs.existsSync(草.dir)).toBe(true);
+  });
+
+  it("放回一直失败：自动再试期间不删，满 7 天照删、记号清掉", async () => {
+    await 开关(true);
+    const 草 = await 一条({ status: "待提交", endedAt: new Date(定钟) });
+    await 收起(定钟 + 时);
+    await raw.$executeRawUnsafe(`CREATE TRIGGER t_no BEFORE UPDATE OF "remindedAt" ON "EntCoachRecording" BEGIN SELECT RAISE(ABORT, 'x'); END`);
+    await 恢复(定钟 + 时, 定钟 + 2 * 时);
+    await 清理一轮({ 现在: 定钟 + 6 * 天 });
+    expect(fs.existsSync(草.dir)).toBe(true);
+    await 清理一轮({ 现在: 定钟 + 7 * 天 + 3 * 时 });
+    await raw.$executeRawUnsafe(`DROP TRIGGER t_no`);
+    expect(fs.existsSync(草.dir)).toBe(false);
+    expect(await raw.setting.count({ where: { key: { startsWith: "enterprise.coachRec.restore:" } } })).toBe(0);
   });
 });

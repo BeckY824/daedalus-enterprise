@@ -10,7 +10,7 @@ import { 额度话 } from "@/lib/enterprise/release-cap"; import { 单条退回�
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
-import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
+import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 带沟通录音, 并待存录音 } from "@/lib/enterprise/follow-rec"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
 import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -112,14 +112,16 @@ import { 认业务线, 业务线必填 } from "@/lib/enterprise/assign-line";
 import { 按区域分配of, 默认分配方向, 认分配方向, type 分配方向, type 定线号 } from "@/lib/enterprise/customer-region";
 import { 本人线of } from "@/lib/enterprise/assign-direction-db";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
-import { 字典定义, 项目画像项, 认跟进方式, 选的原因 } from "@/lib/enterprise/dict";
+import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/enterprise/dict";
+import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
+import { 合无效原因 } from "@/lib/project/end-reason";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
 import { 财务拦下 } from "@/lib/project/finance-required-db"; import { 缺必填话 } from "@/lib/project/base-price-required";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
-import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
+import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow"; import { 只有原文话 } from "@/lib/follow-attach-kind";
 import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
@@ -623,21 +625,6 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
 
 /** 改节点。进异常状态时带上异常类别（必选）和备注（可空）；企业版点线索流失、丢单时 备注 = 原因（必填） */
 /**
- * 判无效（dt.invalid，P-界面-42）：前端交「无效原因」（字典 invalid 里点选的一项，或「其他：xxx」），服务端照公海标无效同一个 选的原因("invalid") 核
- * （停用了、不在字典里、「其他」没写的都拒），合成「无效原因：X」+ 补充说明记进节点变更的备注。没给 = 照旧只用 备注；线索流失时这句就是无效原因，写成「无沟通佐证」的同样要附件（T-0878）
- */
-async function 合无效原因(附: { 备注?: string | null; 无效原因?: string | null } | null | undefined, 线索流失: () => boolean | Promise<boolean>): Promise<{ ok: true; 备注: string | null; 核附件原因?: string | null } | { ok: false; error: string }> {
-  const 备注 = typeof 附?.备注 === "string" ? 附.备注 : null;
-  if (!附 || 附.无效原因 == null || 附.无效原因 === "") return { ok: true, 备注, 核附件原因: 要附件佐证(备注) && (await 线索流失()) ? 备注 : null };
-  const 选 = await 选的原因("invalid", 附.无效原因);
-  if (!选.ok) return 选;
-  if (!选.值) return { ok: true, 备注 };
-  // 「销售自述客户终止、无沟通佐证」要最近一条沟通带附件（E-637）：改项目节点、终止项目进程两处共用这里
-  // 附件门槛放到权限检查之后：把「要核的原因」交回去，由 改节点 的同事务钩子在能改节点之后核（没权限的人先说没权限）
-  return { ok: true, 备注: [`无效原因：${选.值}`, (备注 ?? "").trim()].filter(Boolean).join("\n"), 核附件原因: 要附件佐证(选.值) ? 选.值 : null };
-}
-
-/**
  * 线索在潜客培育 / 线索验证里结局改线索流失（= 判无效：销售建的当场结束，其余送复核）（终止进程、进程下拉、看板、首页 AI、冷项目三选一的结束都走这两个入口）：改送市场复核（F-079 / E-1290，lead-verify-terminate.ts）。
  * 不适用 null；适用回判无效的结果（送复核 = 送给谁），并记一行审计
  */
@@ -684,11 +671,11 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
     if (!到 || typeof 到 !== "object") return { ok: false as const, error: "要改到哪个进程？" };
     const 送 = await 先送市场复核(me, projectId, 异常, 到.result);
     if (送) return 送;
-    const 因 = await 合无效原因(异常, () => 到.result === "线索流失");
+    const 因 = await 合无效原因(异常, () => 到.result);
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 异 = 异常 && typeof 异常 === "object" ? { categoryId: 异常.categoryId ?? null, 备注: 因.备注 } : undefined;
     const 期望在 = 撤 && typeof 撤 === "object" && 撤.期望在 && typeof 撤.期望在 === "object" ? 撤.期望在 : null;
-    const r = await 改节点(me, projectId, 到, 异, { 回原: true, 看到在: 记从, 入口: 认入口(入口), ...(签约日期 ? { 签约日期: String(签约日期) } : {}), ...(因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 异常?.凭证) } : {}), ...(期望在 ? { 期望在, 恢复下一步: 撤?.下一步 ?? null } : {}) });
+    const r = await 改节点(me, projectId, 到, 异, { 回原: true, 看到在: 记从, 入口: 认入口(入口), ...(签约日期 ? { 签约日期: String(签约日期) } : {}), ...(因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 异常?.凭证) } : {}), ...(因.手写原因 ? { 手写原因: 因.手写原因 } : {}), ...(期望在 ? { 期望在, 恢复下一步: 撤?.下一步 ?? null } : {}) });
     if (r.ok && r.变了) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, signDate: true, exceptionCategory: { select: { name: true } } } }); const 签 = 到.phase === "订单" && p?.signDate ? beijingDay(p.signDate) : null; // 232：进订单这一步的签约日期也进日志
       const 类别 = 到.result === "异常状态" ? p?.exceptionCategory?.name ?? null : null;
@@ -845,10 +832,13 @@ export async function 终止项目进程(projectId: string, 附?: { categoryId?:
     if (!(await 开着())) return 没开;
     const 送 = await 先送市场复核(me, projectId, 附, "线索流失");
     if (送) return 送;
-    const 因 = await 合无效原因(附, async () => (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { phase: true } }))?.phase === "线索");
+    const 因 = await 合无效原因(附, async () => {
+      const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { phase: true } });
+      return p?.phase === "线索" ? "线索流失" : p?.phase === "商机" ? "丢单" : null;
+    });
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 带 = 附 && typeof 附 === "object" ? { categoryId: 附.categoryId ?? null, 备注: 因.备注 } : undefined;
-    const r = await 终止进程(me, projectId, 带, 因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 附?.凭证) } : undefined);
+    const r = await 终止进程(me, projectId, 带, { ...(因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 附?.凭证) } : {}), ...(因.手写原因 ? { 手写原因: 因.手写原因 } : {}) });
     if (r.ok && r.变了 && r.到) {
       const 到 = r.到;
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, exceptionCategory: { select: { name: true } } } });
@@ -874,6 +864,8 @@ export async function 放回项目公海(projectId: string, 原因?: string | nu
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
+    const 缺 = await 项目退回缺原因(原因);
+    if (缺) return { ok: false as const, error: 缺 };
     // E-628 四 / E-615 一：放回前读下原负责人（放回后负责人清空），放回后留代放回 / 2 分钟内放回的痕；只标不拦
     const 原负责人 = await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, customerId: true, name: true } })).catch(() => null);
     const r = await 放回公海(me, projectId, 原因, { 判断: { 值: 线索判断 } });
@@ -881,7 +873,7 @@ export async function 放回项目公海(projectId: string, 原因?: string | nu
     if (r.ok && "待审批" in r) return { ok: false as const, error: 额度话.项目已提交(r.归), 待审批: true as const };
     if (r.ok && 原负责人) {
       // 原因像客户那条一样过字典（选的原因 / 选「其他」的前缀），不拿用户传来的原文
-      const 选 = await 选的原因("recycle", 原因).catch(() => null);
+      const 选 = await 收原因("recycle", "项目退公海", 原因).catch(() => null);
       await 记放回留痕(me, [{ 类: "Project", id: projectId, 客户id: 原负责人.customerId, 原负责人: 原负责人.ownerId || null, 名: 原负责人.name }], 选?.ok ? 选.值 : null).catch(() => null);
     }
     if (r.ok) {
@@ -1270,9 +1262,9 @@ export async function 线索代判Action(projectId: string, 步: 验证钟步, �
 }
 
 /** 总管理判有效后，销售认领继续推，或自己退回公海（算主动退回） */
-export async function 销售认领Action(projectId: string, 继续: boolean) {
+export async function 销售认领Action(projectId: string, 继续: boolean, 原因?: string) {
   return 验证一步(projectId, (名) => `项目「${名}」终判有效后${继续 ? "认领继续推进" : "退回公海"}`,
-    (me) => 销售认领(me, projectId, 继续 === true));
+    (me) => 销售认领(me, projectId, 继续 === true, typeof 原因 === "string" ? 原因 : undefined));
 }
 
 /** 撤回验证（X-77）：提交验证的人、系统管理员；线索回到提交验证前，之后能改派 */
@@ -1513,9 +1505,9 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
       无意义沟通不能保存（F-052，开关默认开）：判为无意义整条不存、卡点也不发（lib/enterprise/meaningless-follow.ts）。
       放在项目不在 / 在公海 / 已结束 / 我记不了之后（那几句更准，先让 记项目沟通 / 卡点预检 说）、卡点之前；记项目沟通 里核完权限再挡一次（以它为准，这里只是提前在卡点之前说）
     */
+    const 附 = await 并待存录音(规整附件摘要(附件摘要), me, projectId, input?.录音id); if (!附 && 附件摘要?.纪要原文 && !input?.content?.trim?.()) return { ok: false as const, error: 只有原文话 };
     const 无意义 = input && typeof input === "object" && typeof input.content === "string"
-      ? await 沟通无意义挡(input.content.trim(), input.type, { 标题: input.额外?.title ?? null, 附件: 规整附件摘要(附件摘要) }) : null;
-    if (无意义 && await 项目能记沟通(me, projectId, input.售后回访 === true)) return { ok: false as const, error: 无意义, 无意义: true as const };
+      ? await 沟通无意义挡(input.content.trim(), input.type, { 标题: input.额外?.title ?? null, 附件: 附 }) : null; if (无意义 && await 项目能记沟通(me, projectId, input.售后回访 === true)) return { ok: false as const, error: 无意义, 无意义: true as const };
     const 要发 = 卡点 == null ? null : 沟通卡点(卡点, await 读卡点默认());
     if (要发 && "error" in 要发) return { ok: false as const, error: `卡点：${要发.error}` };
     // 11-19 先查后写：卡点会被拒（没权限、项目在公海、原因停用了）就整条拦下，沟通也不写，免得「沟通记上了、卡点没发」
@@ -1524,7 +1516,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
       const 拦 = await 发卡点预检(me, projectId, Array.isArray(原因们) ? 原因们 : []);
       if (拦) return { ok: false as const, error: `卡点：${拦}` };
     }
-    const r = await 记项目沟通(me, projectId, input, new Date(), { 要下一步文字: true, 无意义, 带附件: 规整附件摘要(附件摘要) !== undefined && !不算沟通的类型.includes(input?.type) });
+    const r = await 带沟通录音(me, projectId, input?.录音id, () => 记项目沟通(me, projectId, input, new Date(), { 要下一步文字: true, 无意义, 带附件: 附 !== undefined && !不算沟通的类型.includes(input?.type) }));
     let 卡点结果: { 卡点?: string; 卡点没发?: string } = {};
     if (r.ok && 要发 && r.followUpId) {
       const b = await 发布卡点(me, r.followUpId, 要发);

@@ -15,6 +15,8 @@
  * 所以 跟进 可以不给：不建跟进、不动客户最近跟进时间、项目不带下一步时间；
  * 联系人Id 给了就用给的（null = 不挂），不给照旧挂客户的主要联系人。
  */
+import { 认首条联系人, 归闸 } from "@/lib/enterprise/follow-contact-gate";
+import { 建时记进程 } from "./process-note";
 import type { Prisma } from "@/generated/prisma";
 import { 默认币种 } from "../currency";
 import { 新项目起点 } from "./first-node-db";
@@ -26,9 +28,9 @@ import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 
 export async function 线索建项目(
-  tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "attachment">,
+  tx: Pick<Prisma.TransactionClient, "contact" | "project" | "projectNodeLog" | "followUp" | "followUpProject" | "entProjectNote" | "customer" | "setting" | "entFollowUpDup" | "entFollowUpInvalid" | "entFollowUpP2Pending" | "entFollowJudgeNote" | "attachment">,
   a: {
-    线索名: string; leadId: string; customerId: string; ownerId: string; creatorId: string; /** 节点日志首行记录人和首条沟通责任人；不传取 creatorId（导入拆分时 creatorId 是客户创建人，这里仍传负责人 ?? 操作人） */ 记录人Id?: string; 跟进?: 规整好的沟通; 联系人Id?: string | null;
+    线索名: string; leadId: string; customerId: string; ownerId: string; creatorId: string; /** 节点日志首行记录人和首条沟通责任人；不传取 creatorId（导入拆分时 creatorId 是客户创建人，这里仍传负责人 ?? 操作人） */ 记录人Id?: string; 跟进?: 规整好的沟通; 联系人Id?: string | null; /** 首条那句话记成项目进程（人点的）；没有联系人的不传也记进程 */ 记进程?: boolean;
     /** 分配方式（11-18 复盘第 5 类，潜客培育必填清单要看它）：线索转化按谁建给谁（建给谁的分配方式），导入按原表那一行（导入分配方式） */
     分配方式: string | null;
   },
@@ -36,7 +38,7 @@ export async function 线索建项目(
   const 联系人 =
     a.联系人Id !== undefined
       ? a.联系人Id ? { id: a.联系人Id } : null
-      : await tx.contact.findFirst({ where: { customerId: a.customerId, isPrimary: true }, select: { id: true } });
+      : await 认首条联系人(tx as Prisma.TransactionClient, a.customerId).then((id) => (id ? { id } : null));
   const 落 = await 新项目起点(a.分配方式, { db: tx as Prisma.TransactionClient });
   const 项目 = await tx.project.create({
     data: {
@@ -50,6 +52,12 @@ export async function 线索建项目(
   await tx.projectNodeLog.create({ data: { projectId: 项目.id, userId: a.记录人Id ?? a.creatorId, toPhase: 落.phase, toNode: 落.node } });
   await 项目变了(tx as Prisma.TransactionClient, [a.customerId]); // 1213A-B4：客户分配方式跟项目走
   if (!a.跟进) return 项目.id;
+  // 沟通须有联系人（T-0727）：没有对接联系人的记成项目进程，客户最近跟进时间不动
+  if (归闸(a.跟进.type) && (a.记进程 || !联系人)) {
+    await 建时记进程(tx, { projectId: 项目.id, node: 落.node, ownerId: a.记录人Id ?? a.creatorId, content: a.跟进.content, occurredAt: a.跟进.occurredAt });
+    await 清历史隐藏标记(tx, a.customerId);
+    return 项目.id;
+  }
   const 跟进 = await tx.followUp.create({
     data: {
       type: a.跟进.type, method: a.跟进.method, initiator: a.跟进.initiator, content: a.跟进.content, occurredAt: a.跟进.occurredAt, title: "", status: "已完成",

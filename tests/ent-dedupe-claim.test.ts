@@ -84,7 +84,7 @@ const 联系人快照 = (customerId: string) => prisma.contact.findMany({ where:
 /** 线索公海里的项目：负责人清空、留痕里记着放回的人 */
 async function 公海项目(customerId: string, 放的人: string, pooledAt: Date): Promise<string> {
   序 += 1;
-  const p = await prisma.project.create({ data: { name: `公海项目${序}`, customerId, ownerId: "", creatorId: 放的人, pooledAt } });
+  const p = await prisma.project.create({ data: { name: `公海项目${序}`, customerId, ownerId: "", creatorId: 放的人, pooledAt, contactId: (await prisma.contact.findFirst({ where: { customerId, isPrimary: true } }))?.id } });
   await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 放的人, kind: "pool-release", fromOwnerId: 放的人, toPhase: "线索", toNode: "潜客培育", at: pooledAt } });
   await 回填放回人列(prisma);
   return p.id;

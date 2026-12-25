@@ -11,6 +11,7 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { 滚法 } from "@/lib/reduced-motion";
 import { 滚到报错条 } from "@/lib/use-scroll-err";
+import 失效复制钮 from "@/components/LoginExpiredCopy";
 
 export type 字段对照 = ReadonlyArray<readonly [RegExp, (string | number)[]]>;
 
@@ -77,7 +78,7 @@ export function useFormReject(form: 表, 对照: 字段对照) {
   }, [form, 对照]);
 
   const 总错行: ReactNode = 总错
-    ? <div key="总错" ref={条} role="alert" className="csq-err fm-foot-err">{总错}</div>
+    ? <div key="总错" ref={条} role="alert" className="csq-err fm-foot-err">{总错}<失效复制钮 话={总错} /></div>
     : null;
 
   return { 总错, 落, 清, 总错行, 原因在别处: (因: string) => 落过.current !== null && 因 === 落过.current };

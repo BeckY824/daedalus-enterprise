@@ -11,6 +11,8 @@
  * 这个文件不能静态 import prisma / settings（capability.ts 要 import 它，capability.ts 要保持轻）；查库用动态 import。
  */
 
+import { 能力表 } from "./capability-data";
+import { 交接痕起键 } from "./enterprise/offboard-creator";
 export const 能力键前缀 = "enterprise.cap.";
 /** 缓存最长用多久（毫秒），到了后台重读 */
 export const 兜底毫秒 = 3_000;
@@ -115,6 +117,7 @@ export function 读能力开关(key: string): boolean | undefined {
 export async function 写能力开关(key: string, 值: boolean | undefined): Promise<void> {
   const { prisma } = await import("./prisma");
   const 库键 = 能力键前缀 + key;
+  if (key === 能力表.原因填写 && 值 === true) await 记交接痕起点(); // 先记时刻再开开关
   if (值 === undefined) await prisma.setting.deleteMany({ where: { key: 库键 } });
   else await prisma.setting.upsert({ where: { key: 库键 }, update: { value: JSON.stringify(值) }, create: { key: 库键, value: JSON.stringify(值) } });
   // 设置缓存没有指纹时最多用 3 秒旧的：本进程刚写的，后台重读不能读回写之前的
@@ -128,6 +131,17 @@ export async function 写能力开关(key: string, 值: boolean | undefined): Pr
   s.值 = 新;
   s.载过 = true;
   s.到 = Date.now() + 兜底毫秒;
+}
+
+/**
+ * 离职交接痕的切换时刻（T-1041）：只记头一次，之后关了再开也不动。开开关时记；开关是脚本直接写库打开的，
+ * 第一笔手填原因存进去之前由写入口记（事务外调）
+ */
+export async function 记交接痕起点(现在: Date = new Date()): Promise<void> {
+  const { prisma } = await import("./prisma");
+  if (await prisma.setting.findUnique({ where: { key: 交接痕起键 }, select: { key: true } })) return;
+  await prisma.setting.upsert({ where: { key: 交接痕起键 }, update: {}, create: { key: 交接痕起键, value: JSON.stringify(现在.toISOString()) } });
+  (await import("./settings")).invalidateSettingsCache();
 }
 
 /** 仅测试用：清空本进程缓存（后台重读走设置缓存，那一份一起清，同 invalidateSettingsCache） */

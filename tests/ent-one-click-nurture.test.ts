@@ -73,7 +73,7 @@ const 造人 = async (key: string, bizRole: string, role = "SALES"): Promise<人
   return { id: u.id, name: u.name, email: u.email, role, title: "", avatar: null };
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
-const 客户 = async (ownerId: string) => (await prisma.customer.create({ data: { name: `客户${++序}`, phone: `139${String(序).padStart(8, "0")}`, salesOwnerId: ownerId } })).id;
+const 客户 = async (ownerId: string) => (await prisma.customer.create({ data: { name: `客户${++序}`, phone: `139${String(序).padStart(8, "0")}`, salesOwnerId: ownerId, contacts: { create: { name: "联系人甲" } } } })).id;
 const 项目 = (customerId: string, ownerId: string, 补: Record<string, unknown> = {}) =>
   prisma.project.create({ data: { name: `项目${++序}`, customerId, ownerId, creatorId: ownerId, ...补 } });
 const 在推 = (customerId: string) => 看全部(() => prisma.project.findMany({ where: { customerId, result: null, pooledAt: null } }));

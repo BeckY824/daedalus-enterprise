@@ -32,6 +32,8 @@ import { DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 首条附件票头 } from "@/lib/attachment-rules";
 import { readSecret } from "@/lib/secret";
 
+/** 固定时刻，不随真实日期变 */
+const 固定进公海时 = 1_794_000_000_000;
 const 附件夹 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-claimatt-"));
 const 原数据夹 = process.env.CRM_DATA_DIR;
 process.env.CRM_DATA_DIR = 附件夹;
@@ -142,7 +144,7 @@ describe("查重领取：要传附件才回票", () => {
   it("只领旧项目那条路：票配挂在旧公海项目上的那条沟通，带票挂得上", async () => {
     查重领取口径.新建线索项目 = false;
     const c = await 公海客户();
-    const p = await prisma.project.create({ data: { name: "公海项目", customerId: c.id, ownerId: "", creatorId: 总管.id, pooledAt: new Date("2026-11-10T00:00:00Z") } });
+    const p = await prisma.project.create({ data: { name: "公海项目", customerId: c.id, ownerId: "", creatorId: 总管.id, pooledAt: new Date(固定进公海时), contactId: c.王 } });
     await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 总管.id, kind: "pool-release", fromOwnerId: 总管.id, toPhase: "线索", toNode: "潜客培育", at: new Date("2026-11-10T00:00:00Z") } });
     当(市场);
     const r = await 查重领取("手机号", c.号, 沟通(), c.id, undefined, true);

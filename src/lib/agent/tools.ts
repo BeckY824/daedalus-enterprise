@@ -7,6 +7,7 @@
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
 import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/enterprise/own-project-follow";
+import { 有效类别们, 待归纳类 } from "@/lib/enterprise/reason-class-read";
 import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
 import { 合同金额说明, 已开票金额说明 } from "./query-contract-note";
 import { 状态条件换值, 状态现名 } from "./status-dict-names";
@@ -67,7 +68,7 @@ import { 放得下的回答, 数没登记签订日期, 订单金额合计, 数�
 export { 工具结果字数上限 } from "./records-reply";
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
-import { formatTimeline } from "../ai-context";
+import { formatTimeline } from "../ai-context"; import { X读进程, X读我的进程, 沟通让出 } from "./process-notes";
 import { runQuery, type 签约组成 } from "../report-run";
 import { 读统计起算日, 统计起算客户条件, 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
 import { 起算说明话, 起算时刻 } from "@/lib/enterprise/stats-start-pure";
@@ -98,6 +99,7 @@ import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_
 import { 项目写工具 } from "./project-tools";
 import { explain_system_usage } from "./usage-tool";
 import { 常用沟通方式of } from "../follow-habit-db";
+import { 日期区间, 区间条件 } from "./tool-dates";
 
 /** E-846 创建人只读视图里不给的列（项目表）：钱、合同状态、已开票（E-1122） */
 const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "brokerFee", "otherFee", "contractStatus", "invoiced", "invoicedAt", "settleAmount", "settleCurrency", "settleStatus", "invoicedAmount", "合同合计其他币种", "已开票其他币种"]);
@@ -143,27 +145,6 @@ export type Tool = {
 /** get_customer 里最多带几个项目：只给近况，全量走 list_projects */
 const 项目最多 = 10;
 const str = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-
-/**
- * 解析模型给的日期。和 report-query 的 asDate 一条路子：不较真格式，只看能不能解析。
- * 返回 undefined 表示没给，null 表示给了但不合法——两者要分开，
- * 「没给」是不筛，「不合法」要报错，不能当成不筛然后把全库倒出来。
- */
-const 日期 = (v: unknown) => {
-  const s = str(v, 20);
-  if (!s) return undefined;
-  const d = dayjs(s);
-  return d.isValid() ? d : null;
-};
-/** 一对 from/to：写反了换过来。返回 null 表示有不合法的 */
-const 日期区间 = (a: unknown, b: unknown) => {
-  const [x, y] = [日期(a), 日期(b)];
-  if (x === null || y === null) return null;
-  return x && y && x.isAfter(y) ? { from: y, to: x } : { from: x, to: y };
-};
-/** 建成 Prisma 的 gte/lte，to 含当天——用户说「到 9 月 30 日」指那天也算 */
-const 区间条件 = (r: { from?: Dayjs; to?: Dayjs }) =>
-  r.from || r.to ? { ...(r.from ? { gte: r.from.startOf("day").toDate() } : {}), ...(r.to ? { lte: r.to.endOf("day").toDate() } : {}) } : null;
 
 /** 规格里有没有用到电话列（筛选、关联上的筛选、排序、分组） */
 function 用到电话(规格: 查询规格, b: BusinessConfig): boolean {
@@ -535,7 +516,7 @@ export const TOOLS: Tool[] = [
       const offset = ctx.recordOffset;
       const records: BriefRecord[] = c.followUps.map((f, i) => ({ n: offset + i + 1, id: f.id, date: dayjs(f.occurredAt).format("MM-DD"), label: FOLLOW_TYPE_MAP[f.type]?.label ?? f.type, excerpt: 文C(f.source?.text ?? f.content).slice(0, 160) }));
       // 编号接着上次的走
-      const timeline = 文C(formatTimeline(c.followUps, { numbered: true })).replace(/^\[(\d+)\]/gm, (_m, n) => `[${Number(n) + offset}]`);
+      let timeline = 文C(formatTimeline(c.followUps, { numbered: true })).replace(/^\[(\d+)\]/gm, (_m, n) => `[${Number(n) + offset}]`);
       const sources = c.followUps.filter((f) => f.source?.text).length;
       const b = ctx.b;
       /*
@@ -575,7 +556,7 @@ export const TOOLS: Tool[] = [
         // 仅记录用的（X-147）：为记一条沟通建的，标来源、说不算在推
         ...(是仅记录用(p) ? { 数据来源: `${来源字(p.source)}（为记一条沟通建的，不算在推、不计入统计）` } : {}),
       }));
-      const 回填个 = 项目行.slice(0, 项目最多).filter(是历史分析).length;
+      const 回填个 = 项目行.slice(0, 项目最多).filter(是历史分析).length, 进 = await X读进程(ctx.userId, 项目, { 洗: 文C }), 让 = 沟通让出(20, 进); if (进 && c.followUps.length > 让.条数) records.splice(让.条数); if (进) timeline = 文C(formatTimeline(c.followUps.slice(0, 让.条数), { numbered: true, budget: 让.原文字数 })).replace(/^\[(\d+)\]/gm, (_m, n) => `[${Number(n) + offset}]`); // 项目进程和沟通共用额度（T-0727）
       const data = {
         id: c.id,
         // 全称选填（11-19）：没全称给显名（简称 → 客户编号），全称另给一格，模型别把显名当全称写回
@@ -595,11 +576,11 @@ export const TOOLS: Tool[] = [
         contacts: c.contacts.map((p) => `${p.name}${p.position ? `（${p.position}）` : ""}${p.isPrimary ? " 主要联系人" : ""}：${[p.phone && `电话 ${号C(p.phone)}`, p.wechat && `微信 ${字C(p.wechat)}`, p.email && `邮箱 ${字C(p.email)}`].filter(Boolean).join("、") || "没留联系方式"}`),
         openTasks: c.tasks.map((t) => `${文C(t.title)}${t.dueAt ? `（${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`),
         nextPlan: c.plans[0] ? `${dayjs(scheduleValue(c.plans[0].plannedAt, c.plans[0].plannedOn)).format(c.plans[0].plannedOn ? "MM-DD" : "MM-DD HH:mm")} ${c.plans[0].method}：${文C(c.plans[0].subject)}` : null,
-        timeline: timeline || (不给条 || 取到条 ? "" : "（从未跟进过）"), ...(取到条 > c.followUps.length ? { 回避说明: `另有 ${取到条 - c.followUps.length} 条跟进：${冷却内容不显示}；不是没跟进过` } : {}), ...(不给条 ? { 沟通说明: `另有 ${不给条} 条跟进记在别业务线的公海项目上，内容不显示；不是没跟进过` } : {}),
+        ...进?.段, ...(进 && c.followUps.length > 让.条数 ? { 沟通条数说明: `timeline 只列最近 ${让.条数} 条沟通` } : {}), timeline: timeline || (不给条 || 取到条 ? "" : "（从未跟进过）"), ...(取到条 > c.followUps.length ? { 回避说明: `另有 ${取到条 - c.followUps.length} 条跟进：${冷却内容不显示}；不是没跟进过` } : {}), ...(不给条 ? { 沟通说明: `另有 ${不给条} 条跟进记在别业务线的公海项目上，内容不显示；不是没跟进过` } : {}),
         ...(只用项目 ? { 项目: [...项目, ...只名的.map((p) => ({ id: p.id, 名称: 公海名打码(p.name, true), 说明: 别线项目说明 }))], ...(项目行.length > 项目最多 ? { 项目说明: `只列最近动过的 ${项目最多} 个，更早的用 list_projects 按客户名查` } : {}) } : {}),
       };
       return {
-        summary: `${公海名打码(客户显名(c), !!c.pool)}：${c.followUps.length} 条跟进${sources ? `、${sources} 段原文` : ""}${项目.length ? `、${项目行.length > 项目最多 ? `${项目最多}+` : 项目.length - 回填个} 个项目${项目行.length <= 项目最多 && 回填个 ? `（另有 ${回填个} 个历史分析回填的，不计入）` : ""}` : ""}${c.plans[0] ? "、1 条计划" : ""}`,
+        summary: `${公海名打码(客户显名(c), !!c.pool)}：${c.followUps.length} 条跟进${sources ? `、${sources} 段原文` : ""}${项目.length ? `、${项目行.length > 项目最多 ? `${项目最多}+` : 项目.length - 回填个} 个项目${项目行.length <= 项目最多 && 回填个 ? `（另有 ${回填个} 个历史分析回填的，不计入）` : ""}` : ""}${c.plans[0] ? "、1 条计划" : ""}${进 ? `、项目进程 ${进.话}（不算跟进）` : ""}`,
         data,
         records,
         ...(c.followUps[0] ? { 上次跟进: dayjs(c.followUps[0].occurredAt).format("YYYY-MM-DD") } : {}),
@@ -710,18 +691,18 @@ export const TOOLS: Tool[] = [
       const 完成时间未知 = await prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: null, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } });
       const 金额 = 项目签约 ? 项目签约.金额文字 : 合计文字(签约合计(全部签约)), 签约数 = 项目签约 ? 项目签约.签约数 : 全部签约.length, 暂按 = 项目签约?.暂按数 ?? 0, 不计 = 项目签约?.不计金额数 ?? 0;
       const 签约明细 = 项目签约 ? 项目签约.签约行 : 签约.map((c) => ({ 客户: 公海名打码(客户显名(c.customer), !!c.customer.pool), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") }));
-      return {
+      const 进 = await X读我的进程(ctx.userId, 时间范围); return {
         summary:
           `${range.label}：跟了 ${跟过的.length} 位${ctx.b.customer}、${跟进笔数} 笔${无效笔数 ? "有效" : ""}记录${无效笔数 ? `（另有 ${无效笔数} 笔不算有效沟通）` : ""}` +
           `${签约数 ? `，签了 ${签约数} 单共 ${金额}${暂按 ? `（其中 ${暂按} 单还没填签约日期，暂按进订单那天算）` : ""}${不计 ? `（其中 ${不计} 单金额没算进去：结局是异常状态）` : ""}` : "，没有签约"}` +
-          `，可核实本人建档 ${新建数} 位${回顾起算 ? 起算说明话(await 读统计起算日()) : ""}`,
+          `，可核实本人建档 ${新建数} 位${回顾起算 ? 起算说明话(await 读统计起算日()) : ""}${进 ? `；另记项目进程 ${进.话}（不算跟进）` : ""}`,
         data: {
           天数: n,
           范围: `${dayjs(range.from).format("YYYY-MM-DD HH:mm")} ~ ${dayjs(range.to).format("YYYY-MM-DD HH:mm")}`,
           建档口径: "按创建/线索新建转化操作人或导入人统计；缺建档记录的旧客户不推断当前负责人为建档人",
           ...(完成时间未知 ? { 完成时间未知的旧计划: 完成时间未知, 计划说明: "旧已完成计划没有可靠完成时间，未计入本期完成数" } : {}),
           跟了几位: 跟过的.length,
-          跟进笔数,
+          跟进笔数, ...进?.段,
           跟进口径: "这里的跟进笔数 / 跟了几位只数你本人记的有效沟通（同事记在你项目上的不算；不算有效沟通的另列在无效跟进笔数）。复盘「沟通」页签数的是你负责的项目上谁记的都算，所以两边数字可能不同，回答时说清数的是哪一种",
           ...(无效笔数 ? { 无效跟进笔数: 无效笔数 } : {}),
           ...(跟进笔数 > 跟进.length || 签约数 > 签约明细.length || 新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
@@ -998,13 +979,13 @@ export const TOOLS: Tool[] = [
       const 回填 = 词 ? 列.length - 计入.length : 回填数;
       // 丢单 / 流失（E-822）：按这两个结局看时带「已排除历史导入 N 个项目」（总数已排掉；只看这两个结局才带，别的结局 / 全部不带）
       const 排除话 = 企业版() && r && r !== "全部" && 是结局(r) && 值碰丢单流失({ 运算: "等于", 值: r }) ? 已排除历史导入字(await 数已排除历史导入()) : null;
-      return {
-        summary: `${数} 个项目（${阶段们.map((ph) => `${ph} ${个数(ph)}`).join("、")}）${数 + 回填 > 列.length ? `，列出最近改过的 ${列.length} 个` : ""}${回填 ? `；另有 ${回填} 个历史分析回填 / 仅记录用的项目（照列、不计入个数）` : ""}${排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : ""}${起算日 && 起算时 ? `${起算说明话(起算日)}；下面列出的项目不按起算日截，含建档在这天以前的` : ""}`,
+      const 进 = await X读进程(ctx.userId, 列.map((p) => ({ id: p.id, 名称: 公海名打码(p.name, !!p.customer.pool) }))); return {
+        summary: `${数} 个项目（${阶段们.map((ph) => `${ph} ${个数(ph)}`).join("、")}）${数 + 回填 > 列.length ? `，列出最近改过的 ${列.length} 个` : ""}${回填 ? `；另有 ${回填} 个历史分析回填 / 仅记录用的项目（照列、不计入个数）` : ""}${排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : ""}${起算日 && 起算时 ? `${起算说明话(起算日)}；下面列出的项目不按起算日截，含建档在这天以前的` : ""}${进 ? `；列出的项目里有项目进程 ${进.话}（不算跟进）` : ""}`,
         ...(!页 && 口.收着 && 列项目只按名字(args) ? { 按名字列: true } : {}), data: {
           ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
           总数: 数,
           各阶段: Object.fromEntries(阶段们.map((ph) => [ph, 个数(ph)])),
-          ...合计们,
+          ...合计们, ...进?.段,
           ...(只名的.length ? { 别线说明: `末尾 ${只名的.length} 个是别业务线的公海项目，只给名字，不计入总数和合计；有没有结束也看不到，不要说成进行中` } : 口.收着 && args.pooled === true ? { 别线说明: 别线项目不算说明 } : {}),
           项目: [...列.map((p) => ({
             id: p.id,
@@ -1525,6 +1506,11 @@ export const TOOLS: Tool[] = [
         ? await readCalendarSorted(args => 表.findMany(args), where, select, take, 排序列, 日历列[排序列], orderBy![排序列])
         : await 表.findMany({ where, orderBy, take, select });
       if (规格.表 === "提成") 旧零底价当没填(rows);
+      // T-1086：手写的无效原因另给归好的类别；没归好的写「待归纳」，没有类别行的老数据不加
+      if (规格.表 === "线索验证") {
+        const 类 = await 有效类别们(prisma, "判无效", rows.map((r) => ({ sourceId: String(r.projectId), 原文: r.invalidReason as string | null })));
+        for (const r of rows) { const k = 类.get(String(r.projectId)); if (k !== undefined) r["原因类别"] = k?.名 ?? 待归纳类; }
+      }
       // 多合同开着、查项目表：有合同行的项目，行里「合同金额 / 合同币种」换成合同合计的主币种那份，别的币种另写一列（金额第二刀 G；关着不进来、不多一句查询）
       if (规格.表 === "项目" && 多合同开着() && rows.length) {
         const 合同们 = await 合同金额们of(rows.map((r) => ({ id: String(r.id), contractAmount: null, contractCurrency: null, currency: null })));

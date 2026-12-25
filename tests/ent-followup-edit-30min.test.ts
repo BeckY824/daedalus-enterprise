@@ -97,8 +97,8 @@ beforeEach(async () => {
   销售 = await 人("e30-s1", "sales");
   同事 = await 人("e30-s2", "sales");
   销管 = await 人("e30-smgr", "sales_mgr");
-  客户 = (await prisma.customer.create({ data: { name: "QA-30分钟客户", phone: "13800003001", salesOwnerId: 销售 } })).id;
-  别的客户 = (await prisma.customer.create({ data: { name: "QA-30分钟别的客户", phone: "13800003002", salesOwnerId: 销售 } })).id;
+  客户 = (await prisma.customer.create({ data: { name: "QA-30分钟客户", phone: "13800003001", salesOwnerId: 销售, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
+  别的客户 = (await prisma.customer.create({ data: { name: "QA-30分钟别的客户", phone: "13800003002", salesOwnerId: 销售, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
   项目 = (await prisma.project.create({ data: { customerId: 客户, ownerId: 销售, creatorId: 销售, name: "QA-30分钟项目", phase: "线索", node: "潜客培育" } })).id;
   别的项目 = (await prisma.project.create({ data: { customerId: 客户, ownerId: 销售, creatorId: 销售, name: "QA-30分钟另一个项目", phase: "线索", node: "潜客培育" } })).id;
   忘掉企业版范围();
@@ -312,7 +312,7 @@ describe("③ 本人限时改只改沟通内容、方式、时间（直接调 sa
       expect(await raw.followUp.findUniqueOrThrow({ where: { id: t } })).toMatchObject({ type, content: "记得回电" });
     }
     // 管理（客户负责人）改同一位客户名下的待办成沟通：照旧 待办改沟通话
-    const 管客户 = (await prisma.customer.create({ data: { name: "QA-30分钟待办客户", phone: "13800003004", salesOwnerId: 销管 } })).id;
+    const 管客户 = (await prisma.customer.create({ data: { name: "QA-30分钟待办客户", phone: "13800003004", salesOwnerId: 销管, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
     const t = (await raw.followUp.create({ data: { customerId: 管客户, ownerId: 销管, type: "TASK", title: "回电", content: "记得回电", status: "待处理", occurredAt: new Date(Date.now() - 3_600_000) } })).id;
     当(销管);
     expect(await 以(async () => saveFollowUp({ ...(await 原样(t)), type: "PHONE" }))).toEqual({ ok: false, error: 待办改沟通话 });
@@ -329,7 +329,7 @@ describe("⑤ 只能改不能删、改完不自动推进", () => {
   });
 
   it("管理本人 30 分钟内改自己记的：不自动推进、日志标本人限时改；改别人记的、自己记的过了 30 分钟照旧推进、不标", async () => {
-    const 管客户 = (await prisma.customer.create({ data: { name: "QA-30分钟管理的客户", phone: "13800003003", salesOwnerId: 销管 } })).id;
+    const 管客户 = (await prisma.customer.create({ data: { name: "QA-30分钟管理的客户", phone: "13800003003", salesOwnerId: 销管, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
     const 管项目 = (await prisma.project.create({ data: { customerId: 管客户, ownerId: 销管, creatorId: 销管, name: "QA-30分钟管理的项目", phase: "线索", node: "潜客培育" } })).id;
     await raw.projectMember.create({ data: { projectId: 管项目, userId: 同事, inviteStatus: "JOINED" } });
     忘掉企业版范围();
@@ -412,7 +412,7 @@ describe("审核第二轮", () => {
     expect(载.props.p.followUps.find((f) => f.id === 导入的)?.本人可改到).toBeUndefined();
     expect(载.props.p.followUps.find((f) => f.id === 留痕)?.本人可改到).toBeUndefined();
     // 管理本人：导入建的挂在他名下，30 分钟内改也不算「本人限时改」，照旧推进、不标
-    const 管客户 = (await prisma.customer.create({ data: { name: "QA-30分钟导入客户", phone: "13800003005", salesOwnerId: 销管 } })).id;
+    const 管客户 = (await prisma.customer.create({ data: { name: "QA-30分钟导入客户", phone: "13800003005", salesOwnerId: 销管, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
     const 管项目 = (await prisma.project.create({ data: { customerId: 管客户, ownerId: 销管, creatorId: 销管, name: "QA-30分钟导入项目", phase: "线索", node: "潜客培育" } })).id;
     当(销管);
     const 管导入 = await 记一条({}, 管项目);

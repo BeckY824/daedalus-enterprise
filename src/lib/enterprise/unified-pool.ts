@@ -181,15 +181,16 @@ export const 没原因 = "—";
 /** 企业版客户放回公海没选退回原因时的那句（pool-actions 放进公海） */
 export const 要选退回原因提示 = "请先选退回原因";
 
+const 退回行头 = new RegExp(`^(?:名下[^\\n；]*进了(?:线索|项目)公海，客户[^\\n；]*；)?${回收原因前缀}`);
+
 /**
  * 退回时选的回收原因：库里存成「回收原因：X」（项目放回在 pool-release 留痕里，客户放回 / 客户跟着项目进公海在 CustomerPool.reason 里，
- * 后者前面可能还有一句说明，取最后一段）。没选的 = null
+ * 后者前面可能还有 pool-link.ts 写的那句「名下…进了线索（老数据：项目）公海，客户…；」）。只认行首这两种位置，后面整段是人写的原句。没选的 = null
  */
 export function 拆退回原因(reason: string | null | undefined): string | null {
   const s = reason ?? "";
-  const i = s.lastIndexOf(回收原因前缀);
-  if (i < 0) return null;
-  return s.slice(i + 回收原因前缀.length).trim() || null;
+  const 头 = 退回行头.exec(s);
+  return 头 ? s.slice(头[0].length).trim() || null : null;
 }
 
 /**
@@ -391,3 +392,9 @@ export function 筛排(全部: readonly 公海行[], sp: 公海筛选, 选: { �
   });
   return { 行: 按快捷, 快捷数, 属性数 };
 }
+
+export const 有订单不能放提示 = (客户: string, 订单项目: string) => `${客户}名下有没结束的订单阶段项目${订单项目 ? `（${订单项目}）` : ""}，不能退回公海`;
+/** 放进公海一次最多几位（界面勾选 ≤100，留 5 倍余量；再多的 id 会把一句 where 绑过 SQLite 变量上限） */
+export const 放进公海一次最多 = 500;
+
+export const 交接中不能放提示 = (客户: string) => `这位${客户}正在转让交接中，先撤回交接再退回公海`;

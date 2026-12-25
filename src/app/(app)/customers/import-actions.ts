@@ -901,6 +901,7 @@ async function 撤这一批(
     contracts: { select: { id: true }, take: 1 },
     tasks: { select: { id: true }, take: 1 },
     plans: { select: { id: true }, take: 1 },
+    projects: { where: { processNotes: { some: {} } }, select: { id: true }, take: 1 }, // 记过项目进程也算有人跟过：删客户会连带删项目
     // 企业版导入时一起建的主要联系人（11-19）：撤销时核对名下联系人是不是恰好就是它、没改过
     contacts: { select: { id: true, updatedAt: true }, take: 2 },
     /*
@@ -929,7 +930,7 @@ async function 撤这一批(
       // 名下联系人恰好只有导入建的那一位、而且没人改过，才不算挂件（审查 11-19：只看个数会放过「删了导入那位、另加了一位」）
       const 带的联系人 = row.kind === "create" ? 导入建的联系人(row.before) : null;
       const 只有导入那位 = !!带的联系人 && c.contacts.length === 1 && c.contacts[0].id === 带的联系人.id && c.contacts[0].updatedAt.toISOString() === 带的联系人.写后;
-      const 有挂件 = [c.followUps, c.contracts, c.tasks, c.plans].some((x) => x.length) || c.contacts.length > (只有导入那位 ? 1 : 0);
+      const 有挂件 = [c.followUps, c.contracts, c.tasks, c.plans, c.projects].some((x) => x.length) || c.contacts.length > (只有导入那位 ? 1 : 0);
       const 叫这位 = (x: { id: string; name: string | null; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null }) => 公海名打码(客户显名(x), !!x.pool);
       const 下游 = [...new Set([...c.referrals, ...c.attributedCustomers].map((x) => 叫这位(x)))];
       /*

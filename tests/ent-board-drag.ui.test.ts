@@ -13,9 +13,10 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser; let bundle: string;
-const plugin: Plugin = { name: "ent-board-drag", setup(b) {
+const plugin: Plugin = { name: "ent-board-drag", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(u){window.__去.push(u)},refresh(){window.__刷新=(window.__刷新||0)+1},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
@@ -355,3 +356,17 @@ it("不开项目模式（客户看板按客户属性分列）、团队版五列�
     expect(团队.errors).toEqual([]);
   } finally { await 团队.page.close(); }
 });
+
+it("看板补填框里有要去别处处理的项：提示说「这一页」，不说项目页（T-1123）", async () => {
+  const { page, errors } = await 打开(1280, { 预检: { ok: true, 还差: ["合同附件"] } });
+  try {
+    await page.evaluate(() => {
+      (window as unknown as Record<string, unknown>).__补必填料 = () => ({ ok: true, 联系人们: [], 能就地改: true, 改不了话: "", p: { id: "p1", name: "项目一", amount: 0, currency: "USD", customer: { id: "c1" }, contact: null, 渠道们: [], 项目附件: {}, 只能看字段: [], 企业版: true, 必填: { 配了: ["合同附件"], 还差: ["合同附件"] } } });
+    });
+    await 拖到(page, 1);
+    const 框 = page.getByRole("dialog", { name: "推到「线索验证」前还差 1 项" });
+    await expect.poll(() => 框.getByText(/要离开这一页先保存/).count()).toBe(1);
+    expect(await 框.getByText(/项目页先保存/).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);

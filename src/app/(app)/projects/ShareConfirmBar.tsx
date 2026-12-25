@@ -6,6 +6,7 @@
  *   - 我是建项目的人：「待某某确认 · 还剩 N 小时」；被拒绝 / 作废后换成原因，说明要换联系人重新建
  * 照 GiveUpHomeTodo 的浅色单行条（SchemeBar）；手机 390 宽文字省略不横滚。点了不另开页面
  */
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { App, Input, Modal } from "antd";
@@ -14,7 +15,7 @@ import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import { 理由最长, 拒绝要写理由话, type 待确认行 } from "@/lib/enterprise/share-confirm-core";
 import { 共享确认同意Action, 共享确认拒绝Action } from "./share-confirm-actions";
 
-export default function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: 待确认行; 能处理: boolean; 处理后?: (话: string) => void }) {
+function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: 待确认行; 能处理: boolean; 处理后?: (话: string) => void }) {
   const router = useRouter();
   const { message } = App.useApp();
   const 去 = useNavGo();
@@ -75,3 +76,6 @@ export default function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: �
     </>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(ShareConfirmBar, { 能处理: false });

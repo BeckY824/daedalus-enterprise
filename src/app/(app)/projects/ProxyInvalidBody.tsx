@@ -10,6 +10,8 @@ import DictSelect from "@/components/DictSelect";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
 import { 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
 import { 原因上限 } from "@/lib/project/nodes";
+import ReasonWrite from "@/components/ReasonWrite";
+import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 
 export { 丢弃凭证 };
 
@@ -23,18 +25,21 @@ export function ProxyInvalidBody({ projectId, 称, 选项, 原因字数上限, �
   传不了?: ReactNode;
 }) {
   const 有字典 = 选项.length > 0;
+  const 门槛 = useReasonGate();
   return (
     <>
       <div className="lv-repeat-hint" data-testid="lead-verify-proxy-invalid-hint">这一步已等 90 分钟，由你（{称}）代判：无效必须写原因，记录会写「{称}代判」。</div>
-      {有字典 ? (
+      {门槛 ? (
+        <ReasonWrite 填写={手写设定(门槛, "判无效", "无效原因", null)} 写={原因 ?? ""} on写={set原因} disabled={忙} />
+      ) : 有字典 ? (
         <div className="lv-proxy-field"><DictSelect placeholder="无效原因（必选）" aria-label="无效原因" value={原因} onChange={(v) => { if (凭证 && !要附件佐证(v)) { 丢弃凭证(凭证); set凭证(null); } set原因(v); }} options={选项} /></div>
       ) : (
         <Input className="lv-proxy-field" maxLength={原因字数上限 ?? undefined} showCount={!!原因字数上限} placeholder="无效原因（必填）" aria-label="无效原因" value={原因 ?? ""} onChange={(e) => set原因(e.target.value)} />
       )}
-      {有字典 && 要附件佐证(原因) && (传不了
+      {(有字典 || !!门槛) && 要附件佐证(原因) && (传不了
         ? <div className="lv-repeat-hint" data-testid="proxy-proof-blocked">{传不了}</div>
         : <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />)}
-      <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="代判说明" />
+      {!门槛 && <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="代判说明" />}
     </>
   );
 }

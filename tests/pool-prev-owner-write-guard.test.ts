@@ -39,6 +39,7 @@ const 字面量总数: Record<string, { 总: number; 无主留痕?: number }> = 
   "src/lib/enterprise/pool-link.ts": { 总: 2 },
   "src/lib/enterprise/owner-fix-e1157.ts": { 总: 1 },
   "src/lib/enterprise-import/apply.ts": { 总: 2 },
+  "scripts/ent-x147-nurture-backfill.ts": { 总: 1 },
 };
 const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数: number }> = {
   // 记转让 里 kind 是变量，pool-release 时调 记放回人（一处）；调用方只传 "pool-release"，次数钉死
@@ -76,6 +77,11 @@ const 写: Record<string, { 形态: 形态[]; 放回人: RegExp; 放回人次数
     形态: [{ re: /customerOwnerLog\.create\([\s\S]{0,300}kind: "pool-release"/g, n: 1, 对应: true }],
     放回人: /poolPrevOwnerId: c\.salesOwnerId/g, 放回人次数: 1,
   },
+  // T-0668 公海补建：项目列和留痕的 fromOwnerId 都写 原主（= 客户的 poolPrevOwnerId，空的保持空）
+  "scripts/ent-x147-nurture-backfill.ts": {
+    形态: [{ re: /kind: "pool-release"[^\n]*fromOwnerId: 原主/g, n: 1, 对应: true }],
+    放回人: /poolPrevOwnerId: 原主/g, 放回人次数: 1,
+  },
 };
 /** 只通过 记转让 / 记换负责人 写，次数钉死，必须真的调到它们 */
 const 走公共写法: Record<string, { re: RegExp; n: number }> = {
@@ -87,6 +93,7 @@ const 豁免: Record<string, string> = {
   "scripts/ent-x147-record-only-backfill.ts": "一次性导入脚本（已跑完）：直接插 pool-release 且 fromOwnerId 恒为 null，新列默认就是 null，值一致",
 };
 const 读 = new Set([
+  "src/lib/enterprise/reason-write.ts", // 退回公海的手写原因登待归类：只读刚写下的放回留痕，不写（T-1086）
   "src/app/(app)/customers/query.ts",
   "scripts/backfill-direct-assign-202611.cjs",
   "scripts/check-invariants.mjs",

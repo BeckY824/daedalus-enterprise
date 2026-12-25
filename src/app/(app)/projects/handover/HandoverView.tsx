@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs, Self才摆 } from "@/components/ViewAsContext";
 import { 没同线可选话, 批分两次交话, type 线名 } from "@/lib/enterprise/owner-same-line-core";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState } from "react";
@@ -15,7 +16,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { useBusiness } from "@/lib/business-client";
 import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover";
-import { deactivateUser } from "../../settings/actions";
+import * as 成员动作 from "../../settings/actions"; import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
 import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均, 交接前留别线 } from "./actions";
 import { useAvgStay } from "./useAvgStay";
@@ -25,6 +26,7 @@ import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-sile
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
 import { 筛人们, 分页 } from "./people-filter"; import { ManualAssign, type 人工料 } from "./HandoverManual"; import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count"; import { WhyOff, 说明脚 } from "@/components/SchemeC"; import { 选接手人话 } from "@/lib/disabled-why";
+import { 成行, type 待交接行 } from "./handover-rows";
 import { 滚到并闪 } from "@/lib/flash";
 
 type 人 = { id: string; name: string; 暂停话?: string }; // 暂停话：被管理员暂停接收的原因，有 = 下拉置灰（服务端另有同一道拦）
@@ -72,7 +74,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
         title="离职交接"
         subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人；接手人确认后才转过去`}
       />
-      <div className="wmod-stack">{下属.length > 0 && <OffboardReport 下属={下属} />}
+      <div className="wmod-stack">{下属.length > 0 && <Self才摆><OffboardReport 下属={下属} /></Self才摆>}
       {合计.客户数 > 0 && <div className="ho-summary" data-testid="handover-summary">{待交接说(合计)}</div>}
       {三态开 && <TriPending 人们={人们} />}
       {显示条 && (
@@ -143,6 +145,7 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
 }
 
 function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false, 人工 = null }: { 人工?: 人工料 | null; 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
+  const 视图中 = useViewAs();
   const b = useBusiness();
   const router = useRouter();
   // 1212A-70c：候选只列和这一行 / 这一包同线的人
@@ -239,7 +242,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     return (
       <div className="ofb-wait">
         <Typography.Text type={t.久 ? "warning" : "secondary"} title={t.全} className="ofb-wait-t">{t.字}</Typography.Text>
-        {w.我能撤回 && (
+        {!视图中 && w.我能撤回 && (
           <>
             <Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙} onClick={() => { set新(undefined); set改(w); }}>改人</Button>
             {/* ls.ho.revoke：就地确认撤回，不弹框（P-界面-40 原地确认） */}
@@ -261,7 +264,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     title: "接手人",
     key: "to",
     width: 280,
-    render: (_: unknown, r: T) => r.交接中 ? 等着(r.交接中) : (
+    render: (_: unknown, r: T) => r.交接中 ? 等着(r.交接中) : 视图中 ? null : (
       <div style={{ display: "flex", gap: 8, minWidth: 0 }}>
         <PickTaker 候选={行候选(kind, r.id).人们} 无人话={行候选(kind, r.id).话} 不要={p.id} value={选了[`${kind}:${r.id}`]} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
         <WhyOff why={!p.交接中 && !选了[`${kind}:${r.id}`] && 选接手人话} placement="topRight" className="ls-ho-give-w"><Button className="ls-ho-give" disabled={p.交接中 || !选了[`${kind}:${r.id}`]} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id)}
@@ -392,7 +395,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         <Typography.Paragraph type="warning" style={{ fontSize: 13 }}>
           TA 还有一笔离职交接在等接手人确认：先在{b.customer}页「交接中」里撤回，再在这里交。
         </Typography.Paragraph>
-      ) : (
+      ) : 视图中 ? null : (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
           <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
           <PickTaker 候选={整包候选.人们} 无人话={整包候选.话} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
@@ -405,7 +408,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
               : 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
         </div>
       )}
-      {人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
+      {!视图中 && 人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
       {p.客户.length > 0 && (
         <div className="ls-ho-filter list-bar" role="group" aria-label={`筛选${b.customer}`}>
           {(["国家", "省", "市", "区", "级别"] as const).map((k) => (
@@ -504,20 +507,21 @@ function OffboardReport({ 下属 }: { 下属: 人[] }) {
         <WhyOff why={!谁 && "先选要办离职的成员"}><Button
           danger
           disabled={!谁}
-          onClick={() => void 问后果({
+          onClick={async () => { const 录音 = await 成员动作.停用清点(谁).then((r) => (r.ok ? r.录音 : 0), () => 0); void 问后果({
             题: `停用成员「${名}」`,
             后果: [
               { 标: "登不了", 级: "警", 话: "停用后 TA 登录不了" },
               { 标: "不动", 话: "名下的客户、项目等原地不动（负责人还是 TA），停完在下面交给接手人" },
               { 标: "之后", 话: "重新启用的话，没交走的还在 TA 名下" },
+              ...停用录音后果(录音),
             ],
             是: "停用",
             async 做() {
-              const r = await deactivateUser(谁, "").catch(() => null);
+              const r = await 成员动作.deactivateUser(谁, "").catch(() => null);
               if (r?.ok) { set谁(""); router.refresh(); return { ok: true }; }
               return { ok: false, error: r && !r.ok ? r.error : "停用没成功，刷新再试" };
             },
-          })}
+          }); }}
         >
           办离职
         </Button></WhyOff>
@@ -525,28 +529,6 @@ function OffboardReport({ 下属 }: { 下属: 人[] }) {
       </div>
     </Card>
   );
-}
-
-type 待交接行 = {
-  id: string; name: string; 挂起天数: number; 挂起工作日: number; 超期: boolean; 原负责人: string; 原直属上级: string | null;
-  /** 来源：停用账号名下被三态标了待交接 / 离职交接在等接手人确认；两种都占的只列一行 */
-  状态: string; 状态说明: string;
-};
-
-/** 一位客户两种来源合成一行：挂起按先挂起的那个算（天数大的），超期任一超了就算 */
-function 成行(p: 离职待交接, c: 离职待交接["客户"][number]): 待交接行 | null {
-  const 标 = c.待交接日 && c.挂起天数 !== undefined ? { 天: c.挂起天数, 工作日: c.挂起工作日 ?? 0, 超期: !!c.超期 } : null;
-  const 挂 = c.交接中 ? { 天: c.交接中.挂起天数, 工作日: c.交接中.挂起工作日, 超期: c.交接中.超期 } : null;
-  if (!标 && !挂) return null;
-  const 长 = 标 && 挂 ? (挂.天 >= 标.天 ? 挂 : 标) : (挂 ?? 标)!;
-  const 等谁 = c.交接中 ? `交接中 · 等${c.交接中.接手人 ?? "接手人"}确认` : "";
-  return {
-    id: c.id, name: c.name, 挂起天数: 长.天, 挂起工作日: 长.工作日, 超期: !!(标?.超期 || 挂?.超期), 原负责人: p.name, 原直属上级: p.上级,
-    状态: 等谁 || "停用待交接",
-    状态说明: 标 && 挂
-      ? `离职交接 ${c.交接中!.起日} 发起，在等接手人确认；此前 ${c.待交接日} 已被标待交接。挂起天数按先挂起的算`
-      : 挂 ? `离职交接 ${c.交接中!.起日} 发起，在等接手人确认` : `账号已停用，${c.待交接日} 到了回收节点被标待交接`,
-  };
 }
 
 /**

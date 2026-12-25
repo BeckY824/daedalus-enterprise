@@ -42,7 +42,7 @@
 .pipe-more { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); }
 .pipe-more-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .pipe-more > .ant-btn { flex: none; }
-.pipe-card { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--field-line); border-radius: var(--r-ctl);
+.pipe-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl);
   padding: var(--s2) var(--s3); margin-bottom: var(--s2); cursor: grab; }
 .pipe-card:hover { border-color: var(--field-line); }
 /* 只看进度（市场角色、已分给圈外的人，P-看-06）：卡片照摆、点不进详情，不给手型 */

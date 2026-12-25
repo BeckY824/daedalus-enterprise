@@ -14,6 +14,7 @@
  * 业务线（A1，11-01 16:1x）：内贸 / 外贸 / 暂不分配三选一，带了分配方式（企业版新弹窗）就必填；没传分配方式的老调用不要求
  * 项目所在地（11-02）：选填，四格 + 详细地址，规整同编辑项目；弹窗按所在地给业务线建议，人确认（提交即确认），服务端不按地址改线
  */
+import { 首条沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 建时记进程 } from "@/lib/project/process-note";
 import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海, 新建时不在公海 } from "@/lib/project/pool-cond";
 import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project/after-sale";
 import { 可记沟通项目们, 能往项目记沟通, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
@@ -88,6 +89,8 @@ export type 给客户建项目输入 = {
   跟进: 向导跟进;
   /** 项目挂哪位联系人；不给 = 这位客户的主要联系人（没有就不挂） */
   联系人Id?: string | null;
+  /** 首条那句话记成项目进程（几位联系人时人点的；客户没联系人服务端自己定） */
+  记进程?: boolean;
   /** 弹窗里给首条沟通挑了截图 / 附件（11-18）：交了 true 才回附件票，同 建档向导 */
   要传附件?: boolean;
   /** 首条沟通挑的附件类型（附件建好后才传）：不算有效沟通的判断要带上 */ 附件摘要?: 沟通附件;
@@ -95,7 +98,7 @@ export type 给客户建项目输入 = {
   仅记录用?: boolean;
 };
 
-type 结果 = { ok: true; projectId: string; 提示?: string; 待确认?: boolean; 转走?: boolean; 看不到客户了?: boolean; 附件票?: { followUpId: string; 票: string }; 未计入?: string; AI复核中?: true } | { ok: false; error: string };
+type 结果 = { ok: true; projectId: string; 提示?: string; 待确认?: boolean; 转走?: boolean; 看不到客户了?: boolean; 附件票?: { followUpId: string; 票: string }; 未计入?: string; AI复核中?: true } | { ok: false; error: string; 缺联系人?: 缺联系人 };
 
 /** 跟进节点（和 规整向导 企业版那段同一套口径；11-05 去掉明确回复） */
 function 认节点和回复(f: 向导跟进): { 节点: string } | { error: string } {
@@ -318,10 +321,15 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     const 读客户 = (db: Parameters<typeof 转客户给销售>[0]) => 看全部(() => db.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
     const 市场转客户 = 指定给别人 && 算市场转客户(org, await 读客户(prisma), 项目.ownerId);
 
-    const 联系人 = 输入.联系人Id
-      ? await prisma.contact.findFirst({ where: { id: String(输入.联系人Id), customerId }, select: { id: true } })
+    const 选的 = 输入.联系人Id
+      ? await prisma.contact.findFirst({ where: { id: String(输入.联系人Id), OR: [{ customerId }, { customerLinks: { some: { customerId } } }], deletedAt: null }, select: { id: true } })
       : await prisma.contact.findFirst({ where: { customerId, isPrimary: true }, select: { id: true } });
-    if (输入.联系人Id && !联系人) return { ok: false, error: "选的联系人已经不在这位客户名下了，刷新后再选" };
+    if (输入.联系人Id && !选的) return { ok: false, error: "选的联系人已经不在这位客户名下了，刷新后再选" };
+    // 沟通须有联系人（T-0727）：项目照建，只定首条那句话算沟通还是项目进程；几位联系人认不出来的让人当场点
+    const 首联 = 跟进 ? await 首条沟通闸(customerId, 跟进.type, { 联系人Id: 输入.联系人Id ? 选的?.id : undefined, 记进程: 输入.记进程 }) : null;
+    if (首联 && !首联.ok) return 首联;
+    const 记进程 = !!首联?.记进程;
+    const 联系人 = 首联?.contactId ? { id: 首联.contactId } : 选的;
 
     // 共享确认（1213A-H10）：自建项目、客户是别人负责的 → 项目和首条沟通先藏起来待客户负责人确认（开关关着 / 不触发 = 待.待 为 false，下面逐字照旧）
     const 待 = await 要待确认({ 我: me.id, 项目负责人: 项目.ownerId, 客户id: customerId, 分配方式: 分配?.i, 定时: !!定时, 指定给别人 });
@@ -375,10 +383,15 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
       await tx.projectNodeLog.create({ data: { projectId: p.id, userId: me.id, toPhase: "线索", toNode: 起点节点 } });
       await 项目变了(tx, [customerId]); // 1213A-B4：客户分配方式跟项目走
       await 落市场判定(tx, 市场判.判, { projectId: p.id, userId: me.id, at: new Date() });
-      const f = 跟进 && await 放(() => tx.followUp.create({
+      // 没有对接联系人：记成项目进程，客户最近跟进时间不动
+      if (跟进 && 记进程) {
+        await 放(() => 建时记进程(tx, { projectId: p.id, node: 起点节点, ownerId: me.id, content: 跟进.content, occurredAt: 跟进.occurredAt }));
+        if (待.待) await 记待确认(tx, { projectId: p.id, followUpId: null, customerId, creatorId: me.id, contactId: 联系人?.id ?? null, 申请于: 待.申请于, 终止原因: 市场判.判?.原因 ?? null });
+      }
+      const f = !跟进 || 记进程 ? null : await 放(() => tx.followUp.create({
         data: { type: 跟进.type, method: 跟进.method, initiator: 跟进.initiator, content: 跟进.content, occurredAt: 跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人?.id ?? null, ownerId: me.id, ...(待.待 ? { deletedAt: 待.申请于 } : {}) },
       }));
-      if (f) {
+      if (跟进 && f) {
         // 二期（P-沟通-16 ③）：重复标记 + 无效标记都记（不属于 E-562 待定的那 4 个入口）
         await 记重复标记(tx, f.id);
         // 建项目带出的首条沟通（M-公海-54：建项目 + 首条沟通合计 1 次，补录早日期也回满额度，tri-state-quota.ts 额度沟通日of）
@@ -409,15 +422,15 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     if (!建.ok) return { ok: false, error: 建.超 };
     const { projectId, followUpId, 留下, 同事待分配 } = 建.值;
     // 待确认：只记「申请」日志、通知客户负责人，下面建好再分 / 通知 / 起链等都等同意后才有；返回的话让建的人知道要等确认
-    if (待.待 && followUpId && 跟进) {
+    if (待.待 && 跟进) {
       // 首条沟通的截图 / 附件：待确认期间也签票（凭票认首条沟通 认得这条藏着的沟通），建的人当场传上去；同意后跟着首条沟通一起出现
-      const 待票 = 输入.要传附件 === true ? { followUpId, 票: await 签首条附件票(me.id, followUpId) } : null;
-      return { ok: true, projectId, 提示: await 申请收尾(me, { projectId, 项目名: 项目.name, customerId, 客户负责人: 待.客户负责人, 申请于: 待.申请于, 下一步: 跟进 }), 待确认: true, ...(待票 ? { 附件票: 待票 } : {}) };
+      const 待票 = 输入.要传附件 === true && followUpId ? { followUpId, 票: await 签首条附件票(me.id, followUpId) } : null;
+      return { ok: true, projectId, 提示: [记进程 ? 记成进程话(输入.要传附件) : null, await 申请收尾(me, { projectId, 项目名: 项目.name, customerId, 客户负责人: 待.客户负责人, 申请于: 待.申请于, 下一步: 跟进 })].filter(Boolean).join("；"), 待确认: true, ...(待票 ? { 附件票: 待票 } : {}) };
     }
 
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: projectId,
-      summary: `客户页${一键 ? "一键" : ""}新建${一键 ? "培育" : ""}项目「${项目.name}」（客户${客户引(客户)}，负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}）${一键 ? "" : "，连同首条沟通"}`,
+      summary: `客户页${一键 ? "一键" : ""}新建${一键 ? "培育" : ""}项目「${项目.name}」（客户${客户引(客户)}，负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}）${一键 ? "" : 记进程 ? "，首句记为项目进程" : "，连同首条沟通"}`,
       detail: { 项目: 项目.name, 客户: 全称或显名(客户), 负责人: 负责人.name, 金额: 项目.amount, 币种: 项目.currency, 节点: 落.节点, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...(留下 ? { 客户转给: 负责人.name } : {}), ...(跟进 ? 带出下一步(projectId, 跟进) : {}) },
     });
     // 转走了：这位客户我可能已经看不到了，放开范围，不然推进被拦、静默跳过（同 建档向导）
@@ -446,7 +459,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     const 附件票 = 输入.要传附件 === true && followUpId ? { followUpId, 票: await 签首条附件票(me.id, followUpId) } : null;
     // 建项目成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链按首条 30 / 60 / 90；指定给别人 / 自动分配走了的不写
     const 起话 = 企业版() && !去向.转走 ? await 起链话([projectId]) : null;
-    const 提示们 = 起话 ? { 提示: [去向.提示, 起话].filter(Boolean).join("；") } : {};
+    const 提示们 = 起话 || 记进程 ? { 提示: [记进程 ? 记成进程话(输入.要传附件) : null, 去向.提示, 起话].filter(Boolean).join("；") } : {};
     return { ok: true, projectId, ...去向, ...提示们, ...(还看得到 ? {} : { 看不到客户了: true }), ...(附件票 ? { 附件票 } : {}), ...(followUpId ? await 首条未计入(followUpId, 规整附件摘要(输入.附件摘要)) : {}) };
   } catch (e) {
     if (e instanceof 已有在推项目) return { ok: false, error: 沟通都不能记话, 已有: true };

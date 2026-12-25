@@ -82,8 +82,9 @@ describe("外贸 WhatsApp 沟通要有手机号", () => {
     const 旧 = await 记(), 电话 = await 记({ type: "PHONE", method: "手机通话", content: "电话里聊了付款方式和发货时间" });
     if (!旧.ok || !电话.ok) throw new Error("没建成");
     await 开关(true);
-    expect(await 记({ id: 旧.id, content: "客户改口要海运，等他确认数量" })).toMatchObject({ ok: true });
-    expect(await 记({ id: 电话.id })).toMatchObject({ ok: false, error: 缺手机号话 });
+    // 改已有的照页面原样带回联系人（T-0727 起新记的自动挂上一位）
+    expect(await 记({ id: 旧.id, contactId: 联系人, content: "客户改口要海运，等他确认数量" })).toMatchObject({ ok: true });
+    expect(await 记({ id: 电话.id, contactId: 联系人 })).toMatchObject({ ok: false, error: 缺手机号话 });
     expect((await prisma.followUp.findUniqueOrThrow({ where: { id: 电话.id } })).method).toBe("手机通话");
   });
   it("没挂项目看记录人的线；要新建的项目看它自己的线、一起录的号算数", async () => {

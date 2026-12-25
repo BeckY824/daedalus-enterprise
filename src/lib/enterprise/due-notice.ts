@@ -326,7 +326,7 @@ const 记号键 = (k: string) => `${到期记号键前缀}${k}`;
 /**
  * 把今天的记号行按人合成 1 行铃铛通知（upsert 唯一键 userId + due-merged:北京日）。每一遍都按记号行全量重算；
  * 条目的客户名 / 归属从库里按 id 读回；计划、项目被删的、已经做完的不列（T-0859）：计划看 done；项目下一步没有「完成」勾，
- * 项目有了结局、或下一步已换到别的日子 / 清掉 = 这条处理过了
+ * 项目有了结局、或下一步已换到别的日子 / 清掉 = 这条处理过了；逾期的计划改期到今天或以后也不列（T-1149）
  */
 async function 合并铃铛行(今天: 日范围): Promise<void> {
   const 记号们 = await prisma.entNotice.findMany({
@@ -339,14 +339,19 @@ async function 合并铃铛行(今天: 日范围): Promise<void> {
     return m ? [{ 人: r.userId, 到期: m[1] === "due", 型: m[2], id: m[3], 日: m[4], 时刻: r.createdAt, 键: r.dedupeKey }] : [];
   });
   const [计划们, 项目们] = await 看全部(async () => Promise.all([
-    分段查([...new Set(解.filter((x) => x.型 === "plan").map((x) => x.id))], (段) => prisma.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, done: true, customer: { select: 显名列 } } })),
+    分段查([...new Set(解.filter((x) => x.型 === "plan").map((x) => x.id))], (段) => prisma.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, done: true, plannedOn: true, plannedAt: true, customer: { select: 显名列 } } })),
     分段查([...new Set(解.filter((x) => x.型 === "next").map((x) => x.id))], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, ownerId: true, result: true, nextStepAt: true } })),
   ]));
   const 计划表 = new Map(计划们.map((p) => [p.id, p]));
   const 项目表 = new Map(项目们.map((p) => [p.id, p]));
   /** 这条还在、还没做完才回它；否则 undefined（不列、不计数） */
   const 源of = (x: (typeof 解)[number]) => {
-    if (x.型 === "plan") { const p = 计划表.get(x.id); return p && !p.done ? { ownerId: p.ownerId, 名: 全称或显名(p.customer) } : undefined; }
+    if (x.型 === "plan") {
+      const p = 计划表.get(x.id);
+      // T-1149：逾期那条改期到今天或以后了，不再算逾期
+      if (!p || p.done || (!x.到期 && (p.plannedOn ?? calendarDay(p.plannedAt)) >= 今天.首日)) return undefined;
+      return { ownerId: p.ownerId, 名: 全称或显名(p.customer) };
+    }
     const p = 项目表.get(x.id);
     return p && !p.result && p.nextStepAt && calendarDay(p.nextStepAt) === x.日 ? { ownerId: p.ownerId, 名: p.name } : undefined;
   };
