@@ -1,5 +1,6 @@
 "use client";
 
+import { 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { 线索退回后果 } from "@/lib/enterprise/release-cap-words";
 import { 步叫法 } from "@/lib/project/lead-verify-words";
@@ -14,7 +15,7 @@ import { 有效线索节点 } from "@/lib/project/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 import { 线索验证依据 } from "@/lib/project/lead-verify-basis";
 import type { 必填项 } from "@/lib/project/required";
-import { 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action, 撤回验证Action, 线索代判Action } from "../actions";
+import { 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action, 项目放回额度预告, 撤回验证Action, 线索代判Action } from "../actions";
 import { ProxyInvalidBody } from "../ProxyInvalidBody";
 import { ProxyJudgeButtons, 代判无效标题, 无效原因写好, type 代判资格 } from "../ProxyJudgeParts";
 import { 框里原因, 跑给按钮, type 跑法 } from "./detail-note";
@@ -124,14 +125,16 @@ function LeadVerifyPanel({
   */
   const [问后果, 后果框] = useConsequence();
   const 门槛 = useReasonGate();
-  const 退回问 = () => void 问后果({
+  // 没发出的录音会跟着收起（T-0889）：问之前先数；数不出不挡退回
+  const 数录音 = async () => { try { return (await 项目放回额度预告(projectId)).录音 ?? 0; } catch { return 0; } };
+  const 退回问 = () => void 数录音().then((录音) => 问后果({
     题: <>把「{项目名 || "这条线索"}」退回线索公海</>,
-    后果: 线索退回后果(代),
+    后果: [...线索退回后果(代), ...(录音 ? [{ 标: "录音", 话: 退回项目录音话(录音), 级: "警" as const }] : [])],
     是: "退回公海",
     // 手写原因开着（T-1086）：框里必填，跟着动作交
     ...(门槛 ? { 填写: 手写设定(门槛, "项目退公海", "退回原因", `项目退公海:${projectId}`) } : {}),
     做: (原因) => 跑给按钮(跑, () => (门槛 ? 销售认领Action(projectId, false, 原因 ?? "") : 销售认领Action(projectId, false)), "已退回线索公海"),
-  });
+  }));
   // 判定框里打了没交的字留草稿（复盘第 1 类）：按项目 + 哪个框分；判成了、点取消就删。无效原因、日期跟着字一起带回
   const 稿 = useFormDraft({
     键: 框 ? `线索验证:${projectId}:${框}` : null,

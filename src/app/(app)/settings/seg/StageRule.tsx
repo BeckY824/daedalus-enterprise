@@ -15,11 +15,68 @@ import { 存法, 结果 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";
+import { useFlip } from "../use-flip";
 
 const 推进权限说明: Record<推进权限, string> = {
   负责人可推: "负责人自己、系统管理员能往前推（直属上级只看、只转让）",
   仅上级推: "有直属上级的负责人自己推不动，由直属上级和总管理推（只推进程，不改别的）；跟着「按组织架构看客户」走",
 };
+
+/** 这三项的后果框和保存：原卡和「功能开关」页同一份 */
+export function useStageConfirm(跑: (f: () => 结果, 成了?: string) => Promise<boolean>) {
+  // 往前推权限、前两个进程要沟通一点就改全员能不能推（设置开关 N6）：先弹后果框，和开关总览同一份文案
+  const [问后果, 后果框] = useConsequence();
+  /** 包 = 开关用：确认后先变再存 */
+  const 确认改 = (键: "push_perm" | "first_two" | "hide_nurture", 值: boolean | string, 改: 规则改动["阶段"], 包: (存: () => Promise<boolean>) => Promise<boolean> = (存) => 存()) => void 问后果({
+    ...开关后果of(键, 值),
+    做: async () => ({ ok: await 包(() => 跑(() => 改组织规则({ 阶段: 改 }), "已保存")) }),
+  });
+  return { 确认改, 后果框 };
+}
+
+type 开关参 = { 规则: 组织规则["阶段"]; 挡: string | null; 忙: boolean; 确认改: ReturnType<typeof useStageConfirm>["确认改"] };
+
+/** 简 = 「功能开关」页上：选项只写名字，说明在行里 */
+export function PushRadio({ 规则, 挡, 忙, 确认改, 简 }: 开关参 & { 简?: boolean }) {
+  return (
+    <Radio.Group data-set-id="project.stage.push"
+      aria-label="往前推权限"
+      disabled={!!挡 || 忙}
+      value={规则.推进权限}
+      onChange={(e) => 确认改("push_perm", e.target.value as 推进权限, { 推进权限: e.target.value as 推进权限 })}
+      style={简 ? undefined : { display: "grid", gap: 4, marginBottom: 16 }}
+      options={推进权限们.map((v) => ({ value: v, label: 简 ? v : <span>{v}<span style={{ color: "var(--text-muted)" }}>：{推进权限说明[v]}</span></span> }))}
+    />
+  );
+}
+
+export function TalkSwitch({ 规则, 挡, 忙, 确认改, 简 }: 开关参 & { 简?: boolean }) {
+  const [显, 先变] = useFlip();
+  return (
+    <Switch data-set-id="project.stage.talk"
+      aria-label="前两个进程要沟通"
+      size="small"
+      style={简 ? undefined : { flex: "none", marginTop: 3 }}
+      disabled={!!挡 || 忙}
+      checked={显(规则.前两节点要沟通)}
+      onChange={(v) => 确认改("first_two", v, { 前两节点要沟通: v }, (存) => 先变(规则.前两节点要沟通, v, 存))}
+    />
+  );
+}
+
+export function HideSwitch({ 规则, 挡, 忙, 跑, 确认改 }: 开关参 & { 跑: (f: () => 结果, 成了?: string) => Promise<boolean> }) {
+  const [显, 先变] = useFlip();
+  const 现 = 规则.隐藏潜客培育 === true;
+  return (
+    <Switch data-set-id="project.stage.hide_nurture"
+      aria-label="隐藏潜客培育"
+      size="small"
+      disabled={!!挡 || 忙}
+      checked={显(现)}
+      onChange={(v) => (v ? 确认改("hide_nurture", v, { 隐藏潜客培育: v }, (存) => 先变(现, v, 存)) : void 先变(现, false, () => 跑(() => 改组织规则({ 阶段: { 隐藏潜客培育: false } }), "已保存")))} /* 关不弹确认（T-0322，开着才有后果） */
+    />
+  );
+}
 
 /**
  * 阶段规则（企业版，10-26 会定）：往前推节点谁能推（默认负责人可推），线索、商机两个阶段出口的叫法。
@@ -34,12 +91,7 @@ export default function StageRuleCard({
 }) {
   const 阶段们 = ["线索", "商机"] as const;
   const 出口名 = 字典of(true, 规则.出口叫法).出口们;
-  // 往前推权限、前两个进程要沟通一点就改全员能不能推（设置开关 N6）：先弹后果框，和开关总览同一份文案
-  const [问后果, 后果框] = useConsequence();
-  const 确认改 = (键: "push_perm" | "first_two" | "hide_nurture", 值: boolean | string, 改: 规则改动["阶段"]) => void 问后果({
-    ...开关后果of(键, 值),
-    做: async () => ({ ok: await 跑(() => 改组织规则({ 阶段: 改 }), "已保存") }),
-  });
+  const { 确认改, 后果框 } = useStageConfirm(跑);
   const 原来 = (s: (typeof 阶段们)[number]): [string, string] => [规则.出口叫法[s]?.[0] ?? "", 规则.出口叫法[s]?.[1] ?? ""];
   const [叫法, set叫法] = useState<Record<string, [string, string]>>(() => Object.fromEntries(阶段们.map((s) => [s, 原来(s)])));
   const 改了 = 阶段们.some((s) => 叫法[s][0] !== 原来(s)[0] || 叫法[s][1] !== 原来(s)[1]);
@@ -59,24 +111,10 @@ export default function StageRuleCard({
         线索阶段只能走到「{出口名.线索[0].叫法}」或「{出口名.线索[1].叫法}」，商机阶段只能「{出口名.商机[0].叫法}」或「{出口名.商机[1].叫法}」，订单只能从商机进；进了下一个阶段就退不回上一个，阶段里面往后退随便退。每次推进都记在进程变更里。
       </div>
       <div style={{ fontWeight: 500, marginBottom: 8 }}>谁能往前推进程</div>
-      <Radio.Group data-set-id="project.stage.push"
-        aria-label="往前推权限"
-        disabled={!!挡 || 忙}
-        value={规则.推进权限}
-        onChange={(e) => 确认改("push_perm", e.target.value as 推进权限, { 推进权限: e.target.value as 推进权限 })}
-        style={{ display: "grid", gap: 4, marginBottom: 16 }}
-        options={推进权限们.map((v) => ({ value: v, label: <span>{v}<span style={{ color: "var(--text-muted)" }}>：{推进权限说明[v]}</span></span> }))}
-      />
+      <PushRadio 规则={规则} 挡={挡} 忙={忙} 确认改={确认改} />
       <LastLine k="push_perm" 值={规则.推进权限 === "仅上级推"} />
       <div style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 16, minWidth: 0 }}>
-        <Switch data-set-id="project.stage.talk"
-          aria-label="前两个进程要沟通"
-          size="small"
-          style={{ flex: "none", marginTop: 3 }}
-          disabled={!!挡 || 忙}
-          checked={规则.前两节点要沟通}
-          onChange={(v) => 确认改("first_two", v, { 前两节点要沟通: v })}
-        />
+        <TalkSwitch 规则={规则} 挡={挡} 忙={忙} 确认改={确认改} />
         <div style={{ minWidth: 0 }}>
           <div>线索、商机前两个进程各要一条沟通才能往后推</div>
           <div style={{ color: "var(--text-muted)" }}>开了：{要沟通的节点().join("、")} 这几个进程上，各记过至少一条沟通才能推到下一个进程（必填齐了的自动推进也一样）。默认关</div>
@@ -85,13 +123,7 @@ export default function StageRuleCard({
       <LastLine k="first_two" 值={规则.前两节点要沟通} />
       {/* 隐藏潜客培育（Even E-789 四、M-节点-12，默认关）：原「开关总览」删掉后开关搬到这里；开着才出下面的挪动清单 */}
       <div className="org-rule org-rule-gap">
-        <Switch data-set-id="project.stage.hide_nurture"
-          aria-label="隐藏潜客培育"
-          size="small"
-          disabled={!!挡 || 忙}
-          checked={规则.隐藏潜客培育 === true}
-          onChange={(v) => (v ? 确认改("hide_nurture", v, { 隐藏潜客培育: v }) : void 跑(() => 改组织规则({ 阶段: { 隐藏潜客培育: false } }), "已保存"))} /* 关不弹确认（T-0322，开着才有后果） */
-        />
+        <HideSwitch 规则={规则} 挡={挡} 忙={忙} 跑={跑} 确认改={确认改} />
         <span className="org-rule-name">隐藏潜客培育</span>
         <p className="muted org-rule-say">开了：市场「暂不分配 / 待认领」的项目停在线索验证；潜客培育原必填项并到线索验证，负责人判定时去掉「还需培育」；统计里潜客培育不单列。打开本身不挪项目，挪动在下面的清单里确认。默认关</p>
       </div>

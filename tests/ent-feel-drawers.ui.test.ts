@@ -1,5 +1,5 @@
 /**
- * T-1095：右侧三个抽屉（通知、AI、跟进计划）一个样——圆角 14（--r-pop）、离窗口边 8px、遮罩极轻；手机上占满宽的跟进计划抽屉不套。
+ * T-1095：右侧三个抽屉（通知、AI、跟进计划）一个样——圆角 20（--r-pop）、离窗口边 8px、遮罩极轻；手机上占满宽的跟进计划抽屉不套。
  * 用真 antd Drawer + 真样式表量；三个组件挂没挂上类名另用源码断言。
  */
 import fs from "node:fs";
@@ -39,15 +39,15 @@ async function 量(cls: string, width: number, w: number | string) {
   } finally { await page.close(); }
 }
 
-it("1366：三个抽屉圆角 14、离边 8、遮罩 12% 黑", async () => {
+it("1366：三个抽屉圆角 20、离边 8、遮罩 12% 黑", async () => {
   for (const [cls, w] of [["side-drawer notice-drawer", 380], ["side-drawer ai-drawer", 380], ["side-drawer plans-drawer", 560]] as const) {
-    expect(await 量(cls, 1366, w), cls).toEqual({ 遮罩: "rgba(0, 0, 0, 0.12)", 圆角: "14px", 上: 8, 右: 8, 下: 8, 宽: w });
+    expect(await 量(cls, 1366, w), cls).toEqual({ 遮罩: "rgba(0, 0, 0, 0.12)", 圆角: "20px", 上: 8, 右: 8, 下: 8, 宽: w });
   }
 }, 90_000);
 
-it("390：占满宽的跟进计划抽屉贴边无圆角；通知、AI 仍浮起 14", async () => {
+it("390：占满宽的跟进计划抽屉贴边无圆角；通知、AI 仍浮起 20", async () => {
   expect(await 量("side-drawer plans-drawer", 390, "100%")).toMatchObject({ 圆角: "0px", 上: 0, 右: 0, 下: 0, 宽: 390 });
-  expect(await 量("side-drawer ai-drawer", 390, "min(380px, calc(100vw - 16px))")).toMatchObject({ 圆角: "14px", 上: 8, 右: 8, 下: 8, 宽: 374 });
+  expect(await 量("side-drawer ai-drawer", 390, "min(380px, calc(100vw - 16px))")).toMatchObject({ 圆角: "20px", 上: 8, 右: 8, 下: 8, 宽: 374 });
 }, 60_000);
 
 it("三个组件都挂了 side-drawer", () => {

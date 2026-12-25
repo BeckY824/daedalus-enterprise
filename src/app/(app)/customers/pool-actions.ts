@@ -33,8 +33,7 @@ import { 进公海前复核, 变动话, 都变了话, 离开原主了, type 变�
 import { 带待办勾, 跟着客户痕, 公海分配痕 } from "@/lib/project/carry-tasks";
 import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
-import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore";
-import { 起链话 } from "@/lib/enterprise/reply-overdue";
+import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore"; import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 记退回计数 } from "@/lib/enterprise/pool-returns";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 可选项, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/enterprise/dict";
@@ -43,7 +42,7 @@ import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 要选退回原因提示, 有订单不能放提示, 交接中不能放提示, 放进公海一次最多 } from "@/lib/enterprise/unified-pool";
 import { 收原因, 收手写, 请归原因, 登客户退回, 带手写标, 申请原因种, type 已审原因 } from "@/lib/enterprise/reason-write";
-import { 公海分配通知, 客户放回公海通知, 项目放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources"; import { 超时录音收起通知 } from "@/lib/enterprise/coach-rec-notice";
+import { 公海分配通知, 客户放回公海通知, 项目放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources"; import { 超时录音收起通知, 人退回录音通知, 并成一条录音通知 } from "@/lib/enterprise/coach-rec-notice";
 import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall";
 import { 负责人被改过, 培育项目动过, 撤销公海话 } from "@/lib/enterprise/pool-undo-words";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -293,6 +292,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
   await 记退回(放了的.map((c) => c.id), 1);
   // P-公海-03：别人放的，告诉原负责人一声（自己放自己的不发）
   await 客户放回公海通知(me, 放了的, 选.值, 公海项目);
+  await 人退回录音通知(me.id, 公海项目); // T-1173
   // E-628 四 / E-615 一：管理员（上级、总管理、系统管理员）代放回留痕、2 分钟内放回打标记；只标不拦。客户和跟着进公海的项目各记一行
   // 查项目日志那句也在 catch 里：出错不影响已提交的放回、界面不报错
   const 留 = await (async () => {
@@ -1378,7 +1378,7 @@ export async function 批准放回(ids: string[]): Promise<审批结果> {
   const 抢到 = new Set(await 抢定(门.行们.map((r) => r.id), "已批准", 门.me.id));
   const 要放 = 门.行们.filter((r) => 抢到.has(r.id));
   if (!要放.length) return { ok: false, error: "这些申请刚被处理过了，刷新看看" };
-  const { 成, 没成 } = await 照申请人放回(要放);
+  const { 成, 没成 } = await 并成一条录音通知(() => 照申请人放回(要放)); // T-1173
   const 成集 = new Set(成);
   const 按人 = new Map<string, string[]>();
   for (const r of 要放) if (成集.has(r.id)) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r.id]);

@@ -131,7 +131,7 @@
   --ant-border-radius: var(--r-ctl);
   --ant-border-radius-sm: min(var(--r-ctl), 4px);
   --ant-border-radius-xs: min(var(--r-ctl), 2px);
-  --ant-border-radius-lg: var(--r-card);
+  --ant-border-radius-lg: var(--r-ctl);
   --ant-border-radius-outer: min(var(--r-ctl), 4px);
   --ant-box-shadow: var(--shadow-card);
   --ant-box-shadow-secondary: var(--shadow-pop);
@@ -213,6 +213,8 @@
 :root[data-mode="dark"] .css-var-dd:is(.ant-message, .ant-message-css-var) {
   --ant-message-content-bg: var(--panel);
 }
+:root[data-mode="dark"] .css-var-dd:is(.ant-card, .ant-card-css-var) { --ant-border-radius-lg: var(--r-card); }
+:root[data-mode="dark"] .css-var-dd:is(.ant-drawer-css-var, .ant-popover, .ant-popover-css-var, .ant-dropdown, .ant-dropdown-css-var, .ant-select-css-var) { --ant-border-radius-lg: var(--r-pop); }
 :root[data-mode="dark"] .css-var-dd:is(.ant-modal, .ant-modal-css-var) {
   --ant-modal-content-bg: var(--pop-bg);
   --ant-modal-header-bg: var(--pop-bg);

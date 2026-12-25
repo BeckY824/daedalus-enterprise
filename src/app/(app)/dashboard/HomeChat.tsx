@@ -9,6 +9,7 @@ import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
 import { 首页屏, useConversationId } from "@/lib/home-thread";
 import { useViewAs } from "@/components/ViewAsContext";
+import { useHomeAsks } from "./use-home-asks";
 import AiQuickAsks, { type 快捷项 } from "@/components/AiQuickAsks";
 import type { 历史消息 } from "@/lib/thread-history";
 import PaneToggle from "@/components/PaneToggle";
@@ -45,7 +46,7 @@ import { 显示指标列, type 首页卡数 } from "@/lib/project/home-cards";
 import type { 点阵 } from "@/lib/project/follow-dots";
 
 /** kind "fill"：点了只把 question 填进输入框、光标放到末尾，等人自己改完按回车（企业版首页的示例问题） */
-export type Suggestion = { label: string; question: string; kind?: "ask" | "prep" | "recap" | "fill" };
+export type Suggestion = { label: string; question: string; kind?: "ask" | "prep" | "recap" | "fill"; 记?: () => void; /** 按钮名带客户名：不计常问、不存进本机 */ 不记?: true };
 
 /**
  * 首页 = 一个对话面，交互照 Claude Code / Codex：
@@ -152,6 +153,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
 }) {
   const b = useBusiness();
   const model = useModel(models);
+  const 快问 = useHomeAsks(用户id, suggestions);
   /**
    * 刚发出去的那一问。只有它会在挂载时把自己滚到视口顶部，翻历史不该乱跳。
    * 排队的那一问不算（#441 审查 1）：它先不画，「刚发的」要是换成它，正在答的那一轮就丢了 cli-turn-new、
@@ -269,7 +271,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
         models={models}
         model={model}
         模式={模式}
-        suggestions={suggestions}
+        suggestions={快问}
         空库={空库}
         渠道名们={渠道名们}
         示例槽={外框 ? 示例槽 : undefined}

@@ -13,6 +13,8 @@ import { Card } from "antd";
 import StatsStartRow from "./StatsStartRow";
 import OrgRulesCard from "./seg/OrgRules";
 import FeatureSwitchesCard, { type 功能开关键 } from "./seg/FeatureSwitches";
+import SwitchPage from "./seg/SwitchPage";
+import type { 明细源 } from "./seg/DetailSwitches";
 import LeadAssignSeg, { 市场成员说明 } from "./seg/LeadAssignSeg";
 import LeadSteps, { type 线索插槽 } from "./seg/LeadSteps";
 import OrgSyncSeg from "./seg/OrgSyncSeg";
@@ -109,25 +111,27 @@ export type 组织架构 = {
 };
 
 /** 组织架构这份数据拆在几段里摆（整合方案-1207c 2-2）；不给 段 = 全摆（老用例） */
-export type 组织段 = "members" | "visibility" | "editwho" | "duties" | "feishu" | "lead" | "project" | "comm" | "recycle" | "commission" | "ai";
+export type 组织段 = "members" | "visibility" | "editwho" | "duties" | "feishu" | "lead" | "project" | "comm" | "recycle" | "commission" | "ai" | "switches";
 
 /** 「线索分配」一段另走 LeadSteps（5 步，T-1090） */
 /** 每段摆哪几条组织规则（卡名）、哪几个功能开关 */
 const 分段: Record<组织段, { 规则?: [string, 规则名[]]; 开关?: 功能开关键[] }> = {
   lead: {},
-  visibility: { 规则: ["看客户的规则", ["按组织看客户", "字段权限", "共享确认"]], 开关: ["coach_scope"] },
-  comm: { 规则: ["沟通规则", ["无意义沟通拦", "WhatsApp要手机号"]] },
-  feishu: { 开关: ["feishu_inbound", "feishu_notice_card"] },
-  ai: { 开关: ["paste_direct_write", "paste_confirm_first", "paste_autofill", "paste_autoadvance", "script_library", "recording_star"] },
-  recycle: { 开关: ["pending_claim_remind", "pool_by_line"] },
-  project: { 开关: ["multi_contract"] },
-  commission: { 开关: ["finance_mgmt", "invoice_ocr", "payment_fx", "settle_pick", "settle_base_off"] },
-  members: { 开关: ["bulk_transfer", "attach_usage", "onboarding_guide"] },
+  // 没有明细设置的开关和规则收在「功能开关」页（switches），原段只留带明细的
+  switches: {},
+  visibility: { 规则: ["看客户的规则", ["字段权限"]], 开关: ["coach_scope"] },
+  comm: {},
+  feishu: {},
+  ai: { 开关: ["recording_star"] },
+  recycle: {},
+  project: {},
+  commission: {},
+  members: {},
   editwho: {},
   duties: {},
 };
 
-export default function OrgTab({ value, 段, 插槽 }: { value: 组织架构; 段?: 组织段; 插槽?: 线索插槽 }) {
+export default function OrgTab({ value, 段, 插槽, 明细 }: { value: 组织架构; 段?: 组织段; 插槽?: 线索插槽; 明细?: 明细源 }) {
   const ctx = useOrgShared(value);
   const { 后果框, 提示条 } = ctx;
   const 在 = (s: 组织段) => !段 || 段 === s;
@@ -137,6 +141,13 @@ export default function OrgTab({ value, 段, 插槽 }: { value: 组织架构; �
       {后果框}
       {提示条}
       <LeadSteps ctx={ctx} {...插槽} />
+    </div>
+  );
+  if (段 === "switches") return (
+    <div className="org-tab">
+      {后果框}
+      {提示条}
+      <SwitchPage ctx={ctx} 明细={明细} />
     </div>
   );
   return (

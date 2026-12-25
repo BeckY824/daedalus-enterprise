@@ -8,7 +8,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
 import { ArrowLeftOutlined } from "@ant-design/icons";
-import { Button, Card, Checkbox, Collapse, Input, Modal, Pagination, Select, Table, Tag, Typography } from "antd";
+import { Button, Card, Checkbox, Collapse, Input, Modal, Pagination, Table, Tag, Typography } from "antd";
 import EmptyBlock, { FilterEmpty } from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead, UserCell } from "@/components/ui";
@@ -24,7 +24,7 @@ import { 平均分配带冷却, 平均说明, 平均走整包 } from "@/lib/ente
 import { 业务线中, 业务线取值, 整理筛选, 筛中, 筛选了, type 业务线值, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
-import FilterSelect from "@/components/FilterSelect";
+import FilterSelect from "@/components/FilterSelect"; import LevelLetter from "@/components/LevelLetter";
 import { 筛人们, 分页 } from "./people-filter"; import { ManualAssign, type 人工料 } from "./HandoverManual"; import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count"; import { WhyOff, 说明脚 } from "@/components/SchemeC"; import { 选接手人话 } from "@/lib/disabled-why";
 import { 成行, type 待交接行 } from "./handover-rows";
 import { 滚到并闪 } from "@/lib/flash";
@@ -80,7 +80,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
       {显示条 && (
         <div className="ho-bar list-bar wmod wmod-bar" data-testid="handover-bar">
           <Input.Search className="ho-q" allowClear placeholder="搜离职成员、客户或项目名" value={词} onChange={(e) => { set词(e.target.value); set页(1); }} aria-label="搜索待交接" />
-          <Select
+          <FilterSelect<string | undefined>
             className="ho-who"
             allowClear
             showSearch
@@ -129,9 +129,7 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
   候选: 人[]; 不要: string; value?: string; onChange: (v: string) => void; placeholder?: string; style?: React.CSSProperties; className?: string;
 }) {
   return (
-    <Select
-      showSearch
-      optionFilterProp="label"
+    <FilterSelect<string>
       placeholder={placeholder}
       className={className}
       value={value || undefined}
@@ -241,7 +239,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     const t = 等确认说(w);
     return (
       <div className="ofb-wait">
-        <Typography.Text type={t.久 ? "warning" : "secondary"} title={t.全} className="ofb-wait-t">{t.字}</Typography.Text>
+        <Typography.Text type={w.超期 ? "danger" : t.久 ? "warning" : "secondary"} title={w.超期 ? `${t.全}。已超过 15 个工作日或 30 个自然日（哪条先到算哪条）` : t.全} className="ofb-wait-t">{t.字}</Typography.Text>
         {!视图中 && w.我能撤回 && (
           <>
             <Button size="small" type="link" className="ofb-wait-btn" disabled={!!忙} onClick={() => { set新(undefined); set改(w); }}>改人</Button>
@@ -269,7 +267,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         <PickTaker 候选={行候选(kind, r.id).人们} 无人话={行候选(kind, r.id).话} 不要={p.id} value={选了[`${kind}:${r.id}`]} onChange={(v) => set选了((m) => ({ ...m, [`${kind}:${r.id}`]: v }))} style={{ flex: 1 }} />
         <WhyOff why={!p.交接中 && !选了[`${kind}:${r.id}`] && 选接手人话} placement="topRight" className="ls-ho-give-w"><Button className="ls-ho-give" disabled={p.交接中 || !选了[`${kind}:${r.id}`]} loading={忙 === `${kind}:${r.id}`} onClick={() => 交这行(kind, r.id)}
           title={选了[`${kind}:${r.id}`] ? `交给 ${名(选了[`${kind}:${r.id}`])}` : undefined}>
-          {选了[`${kind}:${r.id}`] ? `交给 ${名(选了[`${kind}:${r.id}`])}` : "交"}
+          {选了[`${kind}:${r.id}`] ? `交给 ${名(选了[`${kind}:${r.id}`])}` : "交接"}
         </Button></WhyOff>
       </div>
     ),
@@ -279,11 +277,11 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     { title: b.customer, dataIndex: "name", ellipsis: true, render: (v: string, r) => (
       <div className="ls-ho-name">
         <Link href={`/customers/${r.id}`} title={v} style={省略}>{v}<LinkPending /></Link>
-        {r.级别 && <span className="ls-ho-lv-tag" title={`级别 ${r.级别}`}>{r.级别}</span>}
+        {r.级别 && <span className="ls-ho-lv-tag"><LevelLetter level={r.级别} /></span>}
       </div>
     ) },
     // E-805：客户级别（客户页那个，没填「—」）放在项目列左边；≤767 这一列不占位，改成客户名后面一个小标签（没填不显示）
-    { title: "级别", dataIndex: "级别", key: "level", width: 64, responsive: ["md"], render: (v?: string) => v || 空值符 },
+    { title: "级别", dataIndex: "级别", key: "level", width: 64, responsive: ["md"], render: (v?: string) => <LevelLetter level={v} 空={空值符} /> },
     ...(项目模式 ? [{ title: "项目", dataIndex: "项目数", width: 72, render: (n: number) => (n ? `${n} 个` : "—") }] : []),
     沉默列<交接客户>(),
     接手列<交接客户>("c"),
@@ -439,6 +437,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
           tableLayout="fixed"
           columns={客户列}
           dataSource={看的客户}
+          rowClassName={(r) => (r.超期 || r.交接中?.超期 ? "tri-overdue" : "")}
           pagination={看的客户.length > 20 ? { pageSize: 20, size: "small", showSizeChanger: false } : false}
           title={() => `${b.customer}（${只看超 ? `超 ${交接沉默筛选天数} 天 ${看的客户.length} / ${筛出.length}` : 筛着 ? `筛出 ${筛出.length} / ${p.客户.length}` : p.客户.length}）${项目模式 ? "：交出去时 TA 负责的项目一起走，同事负责的不动（待分配的也走）" : ""}`}
           style={{ marginBottom: p.项目.length ? 12 : 0 }}
@@ -451,6 +450,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
           tableLayout="fixed"
           columns={项目列}
           dataSource={看的项目}
+          rowClassName={(r) => (r.交接中?.超期 ? "tri-overdue" : "")}
           pagination={看的项目.length > 20 ? { pageSize: 20, size: "small", showSizeChanger: false } : false}
           title={() => `TA 负责、${b.customer}不在 TA 名下的项目（${只看超 ? `超 ${交接沉默筛选天数} 天 ${看的项目.length} / ${p.项目.length}` : p.项目.length}）`}
         />
@@ -494,9 +494,7 @@ function OffboardReport({ 下属 }: { 下属: 人[] }) {
     <Card size="small" className="wmod">
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
         <Typography.Text style={{ fontSize: 13 }}>给直属下属办离职</Typography.Text>
-        <Select
-          showSearch
-          optionFilterProp="label"
+        <FilterSelect<string>
           placeholder="选成员"
           value={谁 || undefined}
           onChange={set谁}

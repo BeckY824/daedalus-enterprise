@@ -31,6 +31,7 @@ import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { 真回车 } from "@/lib/enter-key";
 import { LastLine } from "./SegExtras";
+import { useFlip } from "./use-flip";
 
 export type 客户回收设置 = {
   /** 免打扰现在的起止：说明里每天几点发提醒照它写；不给 = 按默认 08:30 写 */
@@ -62,8 +63,8 @@ const 项们: { k: keyof 三态天数; 前: string; 后: string; 最小: number;
   { k: "进公海", 前: "进入即将回收后再满", 后: "天自动进客户公海", 最小: 进公海最小, 最大: 365 },
 ];
 
-/** 部分：回收 = 公海与回收段那几张；词 = 沟通质量段的占位词 + 敷衍词（合一张）；不给 = 全摆 */
-export default function RecycleTab({ value, 部分 }: { value: 客户回收设置; 部分?: "回收" | "词" }) {
+/** 总开关、它的后果框和保存：原卡和「功能开关」页同一份（天数也走这个 存） */
+export function useTriSwitch(value: 客户回收设置) {
   const router = useRouter();
   // 反馈都在原地（原型 g.save）：存成了保存键里写「✓ 已保存」，没成写在键旁边；不弹顶部提示
   const [刚存, set刚存] = useState(false);
@@ -74,11 +75,6 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
   const [提示, 提示条] = useSettingsNote();
   const [忙, set忙] = useState(false);
   const { 三态, 挡 } = value;
-  const [天, set天] = useState<Record<(typeof 套们)[number], 三态天数>>({ 内贸: { ...三态.内贸 }, 外贸: { ...三态.外贸 } });
-  const 改了几项 = 套们.reduce((n, t) => n + 项们.filter(({ k }) => 天[t][k] !== 三态[t][k]).length, 0);
-  const 改了 = 改了几项 > 0;
-  // 没存就关先问（原型 st.dirty）：登记给设置浮层；改了就浮出保存条（贴底，不跟着滚走）
-  useDirtyMark("recycle-days", 改了几项);
 
   /**
    * 存；回结果给后果框（没成原因写在框里、框不关）。不经后果框的（关着时改天数）没成写在保存键旁边。
@@ -108,6 +104,7 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
     }
   };
 
+  const [显, 先变] = useFlip();
   const 切开关 = (开: boolean) => {
     // 关也有后果（P-界面-40 组织规则开关 = 后果确认框），不确认不生效（PR10a）
     if (!开) {
@@ -118,7 +115,7 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
           ...(value.超时回收开 ? [{ 标: "改回", 话: "「超时回收」开着：关掉后改回按项目超时回收，线索、商机阶段超时的项目回线索公海。" }] : []),
         ],
         是: "确认关掉",
-        做: () => 存({ 三态: { 开: false } }, false),
+        做: () => 先变(三态.开, false, () => 存({ 三态: { 开: false } }, false)),
       });
     }
     void 问后果({
@@ -127,12 +124,26 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
       是: "确认打开",
       危: false,
       做: async () => {
-        const r = await 存({ 三态: { 开: true } }, false);
+        const r = await 先变(三态.开, true, () => 存({ 三态: { 开: true } }, false));
         if (r.ok) 提示.success("已打开客户回收，已开始计时");
         return r;
       },
     });
   };
+
+  const 开关 = <Switch data-set-id="recycle.switch" aria-label="客户回收（沉睡待定 → 即将回收 → 自动进公海）" checked={显(三态.开)} disabled={!!挡 || 忙} onChange={切开关} />;
+  return { 刚存, 错, set错, 问后果, 后果框, 提示条, 忙, set忙, 存, 开关 };
+}
+
+/** 部分：回收 = 公海与回收段那几张；词 = 沟通质量段的占位词 + 敷衍词（合一张）；不给 = 全摆 */
+export default function RecycleTab({ value, 部分 }: { value: 客户回收设置; 部分?: "回收" | "词" }) {
+  const { 刚存, 错, set错, 问后果, 后果框, 提示条, 忙, set忙, 存, 开关 } = useTriSwitch(value);
+  const { 三态, 挡 } = value;
+  const [天, set天] = useState<Record<(typeof 套们)[number], 三态天数>>({ 内贸: { ...三态.内贸 }, 外贸: { ...三态.外贸 } });
+  const 改了几项 = 套们.reduce((n, t) => n + 项们.filter(({ k }) => 天[t][k] !== 三态[t][k]).length, 0);
+  const 改了 = 改了几项 > 0;
+  // 没存就关先问（原型 st.dirty）：登记给设置浮层；改了就浮出保存条（贴底，不跟着滚走）
+  useDirtyMark("recycle-days", 改了几项);
 
   /**
    * 存天数（PR10a）：客户回收开着时改了天数，今晚的夜扫按新天数对全员重算——先数一遍会变几位，确认了才存；
@@ -177,7 +188,7 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
           <Space>
             {挡 && <span className="tri-muted">{挡}</span>}
             <span className="tri-muted">{三态.开 ? "开" : "关"}</span>
-            <Switch data-set-id="recycle.switch" aria-label="客户回收（沉睡待定 → 即将回收 → 自动进公海）" checked={三态.开} disabled={!!挡 || 忙} onChange={切开关} />
+            {开关}
           </Space>
         }
       >

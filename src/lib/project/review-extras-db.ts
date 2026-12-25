@@ -13,6 +13,7 @@ import { 我超时未跟进们, 超时自动转开着 } from "@/lib/enterprise/r
 import { dayjs } from "@/lib/utils";
 import { 生效组织规则 } from "./org-rules-store";
 import { 项目回收日, 算超时要的, 超时成员线, 补回收起点留痕 } from "./db";
+import { 超时回收在跑 } from "./timeout";
 import { 字典of } from "./stage-dict";
 import { 首页卡条件, 即将逾期, 即将逾期紧筛 } from "./home-cards";
 import { 暂未跟进负责人们 } from "./home-cards-db";
@@ -188,7 +189,7 @@ export async function 复盘概况of(
       待回款: 回款.待回款,
       外币项目: 回款.外币项目,
       ...(折算 ? { 回款折算: true as const, 无率笔数: 回款.无率笔数 ?? 0 } : {}),
-      将回公海: 规则.超时回收.开 ? 回公海.提醒.总数 : null,
+      将回公海: 超时回收在跑(规则) ? 回公海.提醒.总数 : null,
     },
     预警: 回公海.预警,
     分布,

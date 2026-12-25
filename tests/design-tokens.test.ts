@@ -232,7 +232,7 @@ describe("D1 · 设计语言 token 和基础控件", () => {
     expect(themeConfig.components!.Input).toEqual({ activeShadow: `0 0 0 3px ${alpha(palette.brand, 0.14)}` });
     expect(themeConfig.components!.InputNumber).toBeUndefined();
     expect(themeConfig.components!.DatePicker).toBeUndefined();
-    expect(themeConfig.components!.Select).toEqual({ optionSelectedBg: palette.brandBg, borderRadiusLG: 14 });
+    expect(themeConfig.components!.Select).toEqual({ optionSelectedBg: palette.brandBg, borderRadiusLG: 20 });
     expect(palette.fieldLine).toBe(取("--field-line"));
     expect(palette.ctlLine).toBe(取("--ctl-line"));
   });

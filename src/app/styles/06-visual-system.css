@@ -123,7 +123,7 @@
 .btodo-col-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
 .btodo-col-overdue .btodo-col-dot { background: var(--danger); }
 .btodo-col-today .btodo-col-dot { background: var(--warning); }
-.btodo-col-later .btodo-col-dot { background: var(--success); }
+.btodo-col-later .btodo-col-dot { background: var(--brand); }
 .btodo-col-n { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--hover); color: var(--text-muted); font-size: var(--fs-min); line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
 .btodo-col-list { display: flex; flex-direction: column; gap: var(--s2); margin: 0; padding: 0; list-style: none; min-width: 0; }
 /* 空列：占满列高、内容居中，带一个浅绿对勾（今天没有到期的 = 好事） */
@@ -311,7 +311,7 @@ a.rkpi-i:hover { background: var(--hover); color: inherit; }
 /* 表格密度。幻灯片里一行 70px、一屏 4 行；这张表是拿来扫的，一屏得有 15 行以上。
    高度写在 td 上、内边距压到 4，一行就稳定在 40——头像 30 也撑不开它。 */
 .ant-table-thead > tr > th { height: var(--th-h); padding-block: 0 !important; }
-.ant-table-tbody > tr > td { height: var(--row-h); padding-block: 4px !important; }
+.ant-table-tbody > tr > td { height: var(--row-h); padding-block: var(--cell-pad-y, 4px) !important; }
 /* 选中行：只留浅底（勾选框另有对勾），左边不画竖条（用户 12-25） */
 .ant-table-tbody > tr.ant-table-row-selected > td { background: var(--brand-bg) !important; }
 .ant-card-head { border-bottom-color: var(--border) !important; }

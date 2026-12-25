@@ -138,7 +138,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
   const 不摆表 = !!仅回收暂停 || (rows.length === 0 && 表外暂停们.length > 0);
 
   return (
-    <Card id="lead-assign" title={仅回收暂停 ? "回收次数上限" : "线索分配"} data-testid="org-lead-assign" data-set-find="配额">
+    <Card id="lead-assign" title={仅回收暂停 ? "回收次数上限" : "分配上限"} data-testid="org-lead-assign" data-set-find="配额">
       {/* 11-21 r30：这句原放在卡片头右侧 extra，390 宽把标题挤成「线.」→ 挪进正文第一行 */}
       {仅回收暂停 ? null : 只拨暂停 ? <p className="muted" data-testid="org-lead-pause-only">你能暂停 / 恢复；「禁止」只有系统管理员能改</p>
         : !能改参与 && <p className="muted">参与状态只有系统管理员能改（市场管理能暂停 / 恢复）</p>}

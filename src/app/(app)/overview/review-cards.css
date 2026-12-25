@@ -65,7 +65,7 @@
 
 /* ---------- T-0238 复盘里的下拉：32px 胶囊 ---------- */
 :root:root:root:root :is(.data-shell-who, .data-shell-batch, .rbk-sel, .rtalk-m).ant-select.ant-select-outlined {
-  height: var(--fp-h); border: 0; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft);
+  height: var(--fp-h); border: 0; border-radius: var(--r-ctl); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft);
   transition: box-shadow var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 :root:root:root:root :is(.data-shell-who, .data-shell-batch, .rbk-sel, .rtalk-m).ant-select.ant-select-outlined:hover { background: var(--panel); border: 0; box-shadow: var(--fp-shadow-hover); color: var(--ink); }

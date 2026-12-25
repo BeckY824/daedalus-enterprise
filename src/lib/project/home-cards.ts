@@ -33,7 +33,7 @@ import { 未填签约日期条件, 项目订单落段 } from "./sign-date";
 import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
 import type { 组织规则 } from "./org-rules";
-import { 节点超时天数, 算回收起点的留痕 } from "./timeout";
+import { 节点超时天数, 算回收起点的留痕, 超时回收在跑 } from "./timeout";
 import { 同名们, type 阶段字典 } from "./stage-dict";
 import { 不算补建, 补建的, 历史分析的, 仅记录用的 } from "./system-created";
 import { 待认领条件 } from "./pending-claim";
@@ -148,7 +148,7 @@ const 会逾期的 = {
  * 超时回收没开、一个天数都没有 = null
  */
 function 逾期线(规则: 组织规则, 字典: 阶段字典, 今: Date | string): { 起点: Date } | null {
-  if (!规则.超时回收.开) return null;
+  if (!超时回收在跑(规则)) return null;
   // 外贸那套单设的天数（C7）也算进最短，不然外贸项目时长更短时会被粗筛漏掉
   const 天数们 = [
     ...Object.keys(规则.超时回收.节点天数).map((n) => 节点超时天数(规则, n, 字典)),

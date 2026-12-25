@@ -902,7 +902,7 @@ it("项目列表里只看进度的行（已分给销售、点不进详情）：�
       const 只看行 = page.locator("tr.row-readonly");
       expect(await 只看行.count()).toBe(1);
       const 注 = 只看行.locator(".proj-ro-note");
-      expect(await 注.innerText()).toBe("已分给销售，只能看进度");
+      expect(await 注.innerText()).toBe("只看进度");
       expect(await 注.getAttribute("title")).toBe("已分给销售，只能看进度");
       expect(await 只看行.locator(".fulltext").first().getAttribute("title")).toMatch(/已分给销售，只能看进度$/);
       expect(await 注.isVisible()).toBe(true);
@@ -923,8 +923,23 @@ it("项目列表里同时「只看进度 + 重复咨询」的行：重复咨询�
     const 行 = page.locator("tr.row-readonly");
     expect(await 行.locator(".proj-repeat-tag").count()).toBe(1);
     expect(await 行.locator(".proj-repeat-tag").innerText()).toMatch(/重复咨询/);
-    expect(await 行.locator(".proj-ro-note").innerText()).toBe("已分给销售，只能看进度");
+    expect(await 行.locator(".proj-ro-note").innerText()).toBe("只看进度");
     expect(await 行.locator(".fulltext").first().getAttribute("title")).toMatch(/已分给销售，只能看进度$/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("T-1109 新线索列表 1280：只看进度的短标不挤项目名（名字至少 8 个汉字宽），操作键靠右贴着格子右边，一行只有一颗键时操作列收窄", async () => {
+  const { page, errors } = await 打开(true, 1280, true, true, { 只看: true, 已分: false, 样式: true });
+  try {
+    await page.locator("tr.row-readonly .proj-ro-note").waitFor();
+    const 名宽 = await page.locator("tr.row-readonly .fulltext").first().evaluate((e) => e.getBoundingClientRect().width);
+    expect(名宽).toBeGreaterThanOrEqual(104);
+    const 差 = await page.locator("tr[data-row-key='p2'] td.ant-table-cell-fix-end").evaluate((td) => {
+      const 键 = [...td.querySelectorAll("button")];
+      return td.getBoundingClientRect().right - Math.max(...键.map((b) => b.getBoundingClientRect().right));
+    });
+    expect(差).toBeLessThanOrEqual(20);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

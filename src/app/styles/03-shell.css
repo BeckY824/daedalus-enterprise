@@ -47,7 +47,7 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 88%, v
 .shell-desktop :is(a, button, input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], .ant-select, .ant-input, .ant-input-affix-wrapper, .ant-btn, .ant-dropdown-trigger, .ant-segmented) { -webkit-app-region: no-drag; }
 .rail-top { display: flex; align-items: center; height: 40px; width: 100%; margin-bottom: 14px; }
 /* 左栏顶上的搜索框（AppShell，点开就是 ⌘K 那张跳转单）。样子是个输入框，其实是个按钮 */
-.rail-search { display: flex; align-items: center; gap: var(--s2); width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); color: var(--text-faint); font: inherit; font-size: var(--fs-note); cursor: pointer; -webkit-app-region: no-drag;
+.rail-search { display: flex; align-items: center; gap: var(--s2); width: 100%; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); color: var(--text-faint); font: inherit; font-size: var(--fs-note); cursor: pointer; -webkit-app-region: no-drag;
   transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .rail-search:hover { border-color: var(--field-line); color: var(--text-muted); }
 /* 左栏「搜索 ⌘K」框和输入框同一套（D1 · 设计语言 11-21，D17） */
@@ -60,7 +60,7 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 88%, v
 .rail-top .ant-badge { flex: none; margin-left: 6px; }
 .notice-bell.ant-btn { width: 32px; height: 32px; color: var(--text-muted); -webkit-app-region: no-drag; }
 /* 铃铛 = 搜索框右侧一颗独立的白色轻按钮（12-07 首页定稿）：方案 C 柔影，不再和搜索框连在一起 */
-:root:root .rail-top .notice-bell-badge .notice-bell.ant-btn { background: var(--panel); border-radius: var(--r-card); box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
+:root:root .rail-top .notice-bell-badge .notice-bell.ant-btn { background: var(--panel); border-radius: var(--r-ctl); box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
 :root:root .rail-top .notice-bell-badge .notice-bell.ant-btn:hover { background: var(--panel); color: var(--ink); }
 .notice-drawer .ant-drawer-header { padding: 12px 16px; }
 .notice-drawer .ant-drawer-title { white-space: nowrap; }
@@ -118,7 +118,7 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 88%, v
 .rail-more .rail-item { padding: 8px 12px; }
 .rail-more .rail-item b { font-size: var(--fs-body); }
 .rail-fav-h { padding: 0 12px var(--s1); font-size: var(--fs-note); color: var(--text-muted); }
-.rail-fav-i { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: var(--r-card); color: var(--ink-soft); font-size: var(--fs-body); transition: background var(--t-fast) var(--ease); }
+.rail-fav-i { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: var(--r-ctl); color: var(--ink-soft); font-size: var(--fs-body); transition: background var(--t-fast) var(--ease); }
 .rail-fav-i:hover { background: var(--hover); color: var(--ink); }
 .rail-fav-i.on { background: var(--nav-on-bg); color: var(--nav-on-fg); }
 .rail-fav-av { width: 20px; height: 20px; flex: none; border-radius: 4px; display: grid; place-items: center; font-size: var(--fs-min); font-weight: 600; }
@@ -126,7 +126,7 @@ html.os-win[data-mode] { --text-muted: color-mix(in srgb, var(--ink-soft) 88%, v
 .rail-nav, .rail-foot { display: flex; flex-direction: column; gap: 2px; }
 .rail-foot { margin-top: auto; }
 /* 左栏底部「更新记录」「检查更新 · v0.46.15」（WhatsNew.tsx / UpdateRow.tsx）：平时深灰字、有新版蓝底、失败黄底 */
-.rail-upd { position: relative; display: flex; align-items: center; gap: var(--s2); width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-card); background: none; font: inherit; font-size: var(--fs-note); color: var(--ink-soft); text-align: left; cursor: pointer; overflow: hidden; /* 字色原来是 --text-muted，毛玻璃上看不清（2026-10-04 用户：「显示太浅了」），和毛玻璃下的导航项同一档 */
+.rail-upd { position: relative; display: flex; align-items: center; gap: var(--s2); width: 100%; padding: 8px 10px; border: 0; border-radius: var(--r-ctl); background: none; font: inherit; font-size: var(--fs-note); color: var(--ink-soft); text-align: left; cursor: pointer; overflow: hidden; /* 字色原来是 --text-muted，毛玻璃上看不清（2026-10-04 用户：「显示太浅了」），和毛玻璃下的导航项同一档 */
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 div.rail-upd { cursor: default; }
 button.rail-upd:hover { background: var(--hover); color: var(--ink); }
@@ -195,7 +195,7 @@ button.rail-upd.hot:hover { background: color-mix(in srgb, var(--brand) 16%, var
 .fb-title-link:hover { color: var(--brand); }
 /* 「我们回复了你的反馈」轻提示（12-08 起在顶部，与撤销条同一套 --fb-top；同时出现时撤销条在上、它排在下面）。方案 C：纯白柔影、无边框、语义圆点。不是模态，不抢焦点 */
 .fbt { position: fixed; z-index: 990; /* 弹窗（1000）之下，不压弹窗头部 */ left: 50%; top: calc(var(--fb-top) + var(--undo-h, 0px)); transform: translateX(-50%);
-  display: flex; align-items: center; gap: 10px; width: min(380px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px; border: 0; border-radius: var(--r-card);
+  display: flex; align-items: center; gap: 10px; width: min(380px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px; border: 0; border-radius: var(--r-ctl);
   background: var(--panel); box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14); animation: undo-in var(--t) var(--ease-spring) both; }
 .fbt-ic { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sc-info); }
 body:has(.update-bar) .fbt { margin-top: 36px; }
@@ -258,7 +258,7 @@ body.rail-resizing { cursor: col-resize; user-select: none; }
 /* 说不出百分比的时候（校验、解包）：一段刻度来回扫，说明"在动但没有进度" */
 .rail-up-bar.idle::after { width: 34%; animation: rail-up-sweep 1.4s ease-in-out infinite; }
 @keyframes rail-up-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(310%); } }
-.rail-item { position: relative; padding: 11px 12px; border-radius: var(--r-card); display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: var(--ic); line-height: 1; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.rail-item { position: relative; padding: 11px 12px; border-radius: var(--r-ctl); display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: var(--ic); line-height: 1; transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 /* 导航的字比正文大一档（15）：它是一列要扫的名字，不是一段要读的话。和 Claude 桌面端侧栏同一个数 */
 .rail-item b { font-size: var(--fs-section); font-weight: 500; letter-spacing: -0.2px; white-space: nowrap; }
 .rail-item.on b { font-weight: 600; }
@@ -307,7 +307,7 @@ body.rail-resizing { cursor: col-resize; user-select: none; }
 /* 左栏底部「问一句 ⌘J」：AI 面板收着时的入口，长得和导航项一样，只是个按钮 */
 .rail-ask-k { margin-left: auto; font-size: var(--fs-min); color: var(--text-faint); }
 /* 选中的底色是一块会滑动的层（AppShell 里的 layoutId），压在图标和字下面 */
-.rail-on-bg { position: absolute; inset: 0; border-radius: var(--r-card); background: var(--nav-on-bg); z-index: 0; }
+.rail-on-bg { position: absolute; inset: 0; border-radius: var(--r-ctl); background: var(--nav-on-bg); z-index: 0; }
 /* 明亮下的选中块：白底 + 一圈 0.5px 发丝描边 + 1px 软影（原型 g.feel）。暗黑不挂，走自己的底色 */
 :root:root:not([data-mode="dark"]) :is(.rail-on-bg, .rail-fav-i.on, .rail-item:has(> .nav-pend), .rail-fav-i:has(> .nav-pend)) {
   box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 6%, transparent), 0 1px 2px var(--ink-a8);
@@ -336,7 +336,7 @@ body.rail-resizing .shell .rail { transition: none; }
 .rail-mini .rail-account { flex-direction: column; gap: 0; }
 @media (prefers-reduced-motion: reduce) { .shell.rail-anim .rail { transition: none; } }
 /* 数字摆在行尾，不要挤在图标和文字中间 */
-.rail-user { border: 0; background: none; padding: 10px 12px; margin-top: 6px; cursor: pointer; border-radius: var(--r-card); line-height: 0; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
+.rail-user { border: 0; background: none; padding: 10px 12px; margin-top: 6px; cursor: pointer; border-radius: var(--r-ctl); line-height: 0; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
 .rail-user:hover { background: var(--hover); }
 /* 名字。76px 那版塞不下，所以应用里哪一页都看不到自己是谁——侧栏宽了就该摆出来 */
 .rail-user b { font-size: var(--fs-body); font-weight: 500; color: var(--ink); line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
@@ -449,7 +449,7 @@ body.rail-resizing .shell .rail { transition: none; }
 
 /* 名单的一行。220 宽里「头像 + 名字 + 状态标签 + 时间」挤在一行会把名字压成竖排，
    所以拆两行：上面是名字和时间，下面是状态和最近那一句。 */
-.roster-row { display: flex; gap: var(--s2); margin: 1px var(--s2); padding: 8px 10px; border-radius: var(--r-card); color: var(--ink); }
+.roster-row { display: flex; gap: var(--s2); margin: 1px var(--s2); padding: 8px 10px; border-radius: var(--r-ctl); color: var(--ink); }
 .roster-row:hover { background: var(--row-hover); }
 .roster-row.on { background: var(--nav-on-bg); } /* 16a：名单选中也是浅灰底，和左栏一样 */
 /* 组头：点一下收起 / 摊开，右边是这一组几位 */

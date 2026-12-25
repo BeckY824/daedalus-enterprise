@@ -1,5 +1,6 @@
 "use client";
 
+import { 记下停用清理 } from "@/lib/enterprise/rec-pending-words";
 import { cloneElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
@@ -220,6 +221,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
 }
 
 export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 留旧录音, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+  记下停用清理(!!留旧录音); // 各确认框的录音话跟着停用清理设置走
   useKeyboardLift();
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
   // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串

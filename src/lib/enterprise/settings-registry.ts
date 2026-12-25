@@ -141,17 +141,17 @@ const 原表: readonly 设置项[] = [
   {"id":"business.holiday_kind","段":"business","名":"放假或补班","别名":["休息","上班"],"说明":"选放假还是补班","类型":"选项","锚":"business.holiday_kind","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_note","段":"business","名":"放假说明","别名":["备注"],"说明":"说明可不写","类型":"字段","锚":"business.holiday_note","企业版专属":true,"也在段":["rules"]},
   {"id":"business.star_confirmers","段":"business","名":"录音加精确认人","别名":["录音","加精","确认人","话术库","提名"],"说明":"谁能确认录音加精、写成话术","类型":"卡片","锚":"business.star_confirmers","企业版专属":true,"需能力":["script-library","recording-star"]},
-  {"id":"business.coach_desk","段":"business","名":"主管工作台开关","别名":["教练台","带人","主管工作台","教练"],"说明":"打开后主管看得到「我带的人」要不要教练；默认关","类型":"开关","锚":"business.coach_desk","企业版专属":true},
-  {"id":"business.coach_desk_no_contact_on","段":"business","名":"主管工作台触发：没沟通","别名":["教练台","触发条件","没沟通","沟通间隔"],"说明":"7 天没沟通这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_no_contact_on","企业版专属":true},
-  {"id":"business.coach_desk_no_contact_days","段":"business","名":"主管工作台触发天数：没沟通","别名":["教练台","天数","没沟通","沟通间隔"],"说明":"7 天没沟通的天数","类型":"字段","锚":"business.coach_desk_no_contact_days","企业版专属":true},
-  {"id":"business.coach_desk_next_overdue_on","段":"business","名":"主管工作台触发：下一步过期","别名":["教练台","触发条件","下一步","逾期"],"说明":"下一步过期这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_next_overdue_on","企业版专属":true},
-  {"id":"business.coach_desk_next_overdue_days","段":"business","名":"主管工作台触发天数：下一步过期","别名":["教练台","天数","下一步","逾期"],"说明":"下一步过期的天数","类型":"字段","锚":"business.coach_desk_next_overdue_days","企业版专属":true},
-  {"id":"business.coach_desk_node_stuck_on","段":"business","名":"主管工作台触发：同节点停滞","别名":["教练台","触发条件","节点","停滞","卡住"],"说明":"同一节点停滞这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_node_stuck_on","企业版专属":true},
-  {"id":"business.coach_desk_node_stuck_days","段":"business","名":"主管工作台触发天数：同节点停滞","别名":["教练台","天数","节点","停滞","卡住"],"说明":"同一节点停滞的天数","类型":"字段","锚":"business.coach_desk_node_stuck_days","企业版专属":true},
-  {"id":"business.coach_desk_topic_no_reply_on","段":"business","名":"主管工作台触发：教练主题没回","别名":["教练台","触发条件","主题","没回复"],"说明":"教练主题没回复这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_topic_no_reply_on","企业版专属":true},
-  {"id":"business.coach_desk_topic_no_reply_days","段":"business","名":"主管工作台触发天数：教练主题没回","别名":["教练台","天数","主题","没回复"],"说明":"教练主题没回复的天数","类型":"字段","锚":"business.coach_desk_topic_no_reply_days","企业版专属":true},
-  {"id":"business.coach_desk_blocker_over_on","段":"business","名":"主管工作台触发：卡点超时限","别名":["教练台","触发条件","卡点","超时"],"说明":"卡点超解决时限这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_blocker_over_on","企业版专属":true},
-  {"id":"business.coach_desk_blocker_over_days","段":"business","名":"主管工作台触发天数：卡点超时限","别名":["教练台","天数","卡点","超时"],"说明":"卡点超解决时限的天数","类型":"字段","锚":"business.coach_desk_blocker_over_days","企业版专属":true},
+  {"id":"business.coach_desk","段":"business","名":"销售管理工作台开关","别名":["教练台","带人","销售管理工作台","主管工作台","教练"],"说明":"打开后销售管理看得到「我带的人」要不要教练；默认关","类型":"开关","锚":"business.coach_desk","企业版专属":true},
+  {"id":"business.coach_desk_no_contact_on","段":"business","名":"销售管理工作台触发：没沟通","别名":["教练台","触发条件","没沟通","沟通间隔"],"说明":"7 天没沟通这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_no_contact_on","企业版专属":true},
+  {"id":"business.coach_desk_no_contact_days","段":"business","名":"销售管理工作台触发天数：没沟通","别名":["教练台","天数","没沟通","沟通间隔"],"说明":"7 天没沟通的天数","类型":"字段","锚":"business.coach_desk_no_contact_days","企业版专属":true},
+  {"id":"business.coach_desk_next_overdue_on","段":"business","名":"销售管理工作台触发：下一步过期","别名":["教练台","触发条件","下一步","逾期"],"说明":"下一步过期这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_next_overdue_on","企业版专属":true},
+  {"id":"business.coach_desk_next_overdue_days","段":"business","名":"销售管理工作台触发天数：下一步过期","别名":["教练台","天数","下一步","逾期"],"说明":"下一步过期的天数","类型":"字段","锚":"business.coach_desk_next_overdue_days","企业版专属":true},
+  {"id":"business.coach_desk_node_stuck_on","段":"business","名":"销售管理工作台触发：同节点停滞","别名":["教练台","触发条件","节点","停滞","卡住"],"说明":"同一节点停滞这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_node_stuck_on","企业版专属":true},
+  {"id":"business.coach_desk_node_stuck_days","段":"business","名":"销售管理工作台触发天数：同节点停滞","别名":["教练台","天数","节点","停滞","卡住"],"说明":"同一节点停滞的天数","类型":"字段","锚":"business.coach_desk_node_stuck_days","企业版专属":true},
+  {"id":"business.coach_desk_topic_no_reply_on","段":"business","名":"销售管理工作台触发：教练主题没回","别名":["教练台","触发条件","主题","没回复"],"说明":"教练主题没回复这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_topic_no_reply_on","企业版专属":true},
+  {"id":"business.coach_desk_topic_no_reply_days","段":"business","名":"销售管理工作台触发天数：教练主题没回","别名":["教练台","天数","主题","没回复"],"说明":"教练主题没回复的天数","类型":"字段","锚":"business.coach_desk_topic_no_reply_days","企业版专属":true},
+  {"id":"business.coach_desk_blocker_over_on","段":"business","名":"销售管理工作台触发：卡点超时限","别名":["教练台","触发条件","卡点","超时"],"说明":"卡点超解决时限这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_blocker_over_on","企业版专属":true},
+  {"id":"business.coach_desk_blocker_over_days","段":"business","名":"销售管理工作台触发天数：卡点超时限","别名":["教练台","天数","卡点","超时"],"说明":"卡点超解决时限的天数","类型":"字段","锚":"business.coach_desk_blocker_over_days","企业版专属":true},
   {"id":"business.skill_score","段":"business","名":"能力打分开关","别名":["能力矩阵","五项能力","认知力","专业力","关系力","谈判力","执行力"],"说明":"打开后主管看得到「能力矩阵」；默认关；系统管理员改","类型":"开关","锚":"business.skill_score","企业版专属":true},
   {"id":"business.skill_score_weights","段":"business","名":"能力打分公司默认权重","别名":["权重","五项能力","合计100"],"说明":"五项权重合计必须 100；改了从下个月起生效，这个月仍用原来的；系统管理员改","类型":"卡片","锚":"business.skill_score_weights","企业版专属":true,"需能力":["skill-score"]},
   {"id":"business.skill_score_person","段":"business","名":"能力打分按人单独设权重","别名":["权重","单独一套","按人"],"说明":"给某个人（角色里含销售的人才打分）单独设一套权重，其余人用公司默认；从下个月起生效","类型":"选项","锚":"business.skill_score_person","企业版专属":true,"需能力":["skill-score"]},
@@ -500,7 +500,26 @@ const 只读灰掉段: readonly string[] = ["ai", "business"];
 export const 通用按钮名: readonly string[] = ["取消", "保存", "确定", "确认", "删除", "关闭", "提交", "返回", "编辑", "添加", "新增", "重试", "恢复", "刷新", "知道了", "清空", "重置", "再读一次"];
 
 /** 只开关：只留 类型 = 开关 的项（搜索框旁的「只看开关」筛选，12-07）；词为空时列出全部开关 */
+/** 接收日历里的项（默认收着，搜到 / 带 # 指过来要先展开）；付费项 receive-calendar 关着时整块不渲染 */
+export const 接收日历项ids: readonly string[] = ["profile.receive_night", "profile.receive_cal_weekend", "profile.receive_holiday", "profile.receive_leave_on", "profile.receive_leave_from", "profile.receive_leave_to"];
+
+/**
+ * 本版这一页不渲染的项（T-1120）：登记不删，只是别让人搜到。条件和各卡的渲染条件一一对应：
+ * 按人停表开着 → 旧的「周末、节假日也接收」那一行不出；接收日历没开 → 日历里的项不出（停表关着时日历也不出）；
+ * 导入认列用不了 → AI 接入页那一块不出；企业版没有表单里的「项目模式」开关
+ */
+export function 本版不渲染项(条件: { 企业版: boolean; 停表开: boolean; 接收日历开: boolean; 认列可用: boolean }): string[] {
+  return [
+    ...(条件.停表开 ? ["profile.receive_weekend"] : []),
+    ...(条件.停表开 && 条件.接收日历开 ? [] : 接收日历项ids),
+    ...(条件.认列可用 ? [] : ["ai.import_clean"]),
+    ...(条件.企业版 ? ["business.project_mode"] : []),
+  ];
+}
+
 export type 搜设置选项 = {
+  /** 本版不渲染的项 id（本版不渲染项 算）；不传 = 不滤 */
+  不渲染?: ReadonlySet<string>;
   企业版?: boolean; 只读?: boolean; 只开关?: boolean;
   /** 现在真生效的能力键（生效能力of 算）；传了就把「需能力」没全在里面的项滤掉，不传 = 不按开关滤 */
   生效能力?: ReadonlySet<string>;
@@ -536,6 +555,7 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
   for (const 原项 of 设置项们) {
     const 项 = 按限额取(按开关取(原项, 选项.财务管理开), 选项.生效能力);
     if (项.企业版专属 && 选项.企业版 === false) continue;
+    if (选项.不渲染?.has(项.id)) continue;
     if (通用按钮名.includes(项.名.trim())) continue;
     if (选项.只开关 && 项.类型 !== "开关") continue;
     if (选项.生效能力 && 项.需能力?.some((k) => !选项.生效能力!.has(k))) continue;

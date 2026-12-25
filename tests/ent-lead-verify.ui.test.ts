@@ -12,7 +12,7 @@ const plugin: Plugin = { name: "lead-verify-boundaries", setup(b) {
   const 记 = "(n)=>async(...a)=>{(window.__calls||(window.__calls=[])).push([n,...a]);return {ok:true}}";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  const 动作 = `const r=${记};export const 线索初判Action=r('初判'),市场复核Action=r('市场复核'),销售终验Action=r('销售终验'),总管理终判Action=r('总管理终判'),销售认领Action=r('销售认领'),撤回验证Action=r('撤回验证'),线索代判Action=r('代判');`;
+  const 动作 = `const r=${记};export const 项目放回额度预告=async()=>null;export const 线索初判Action=r('初判'),市场复核Action=r('市场复核'),销售终验Action=r('销售终验'),总管理终判Action=r('总管理终判'),销售认领Action=r('销售认领'),撤回验证Action=r('撤回验证'),线索代判Action=r('代判');`;
   stub(/^\.\.\/actions$/, 动作);
   stub(/^\.\/actions$/, 动作);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));

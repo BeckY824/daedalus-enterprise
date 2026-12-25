@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 设置 → 业务配置 →「主管工作台」（企业版，二阶段 6.3，E-1201 第二条）：
+ * 设置 → 业务配置 →「销售管理工作台」（企业版，二阶段 6.3，E-1201 第二条）：
  * 整个功能的开关（默认关）+ 五条「本周要不要教练」触发规则，每条单独开关、天数可改。系统管理员改，别人只读；改完留痕。
  * 前三条默认开（7 天没沟通 / 下一步过期 1 天 / 同节点停 14 天），后两条默认关、能自己打开。打开时自己取一遍，页签不用多传。
  */
@@ -14,6 +14,7 @@ import type { 教练台设置概况 } from "@/lib/enterprise/coach-desk-config";
 import { 触发键们, 触发名, 触发说明, 天数最大, 天数最小, type 触发配置, type 触发键 } from "@/lib/enterprise/coach-desk-rules";
 import { 读教练台设置, 设教练台开关, 设教练台触发 } from "./coach-desk-actions";
 import { 没改话 } from "@/lib/disabled-why";
+import { useFlip } from "./use-flip";
 
 const 好 = (x: unknown): 教练台设置概况 | null => {
   const o = x as 教练台设置概况 | null;
@@ -34,6 +35,8 @@ export default function CoachDeskCard() {
   const [草稿, set草稿] = useState<触发配置 | null>(null);
   const [错, set错] = useState<string | null>(null);
 
+  const [显, 先变] = useFlip();
+
   useEffect(() => {
     let 还在 = true;
     void 读教练台设置().then((x) => 还在 && set概况(好(x)), () => {});
@@ -52,7 +55,7 @@ export default function CoachDeskCard() {
   async function 切开关(开: boolean) {
     set错(null);
     try {
-      const r = await 设教练台开关(开);
+      const r = await 先变(!开, 开, () => 设教练台开关(开));
       if (!r.ok) return set错(r.error);
       set概况(好(r.概况));
     } catch (出错) {
@@ -75,17 +78,17 @@ export default function CoachDeskCard() {
 
   return (
     <Card
-      title="主管工作台"
+      title="销售管理工作台"
       data-testid="coach-desk-card"
-      data-set-find="主管工作台 教练台 本周要教练 触发条件"
+      data-set-find="销售管理工作台 教练台 本周要教练 触发条件"
       extra={禁 && <span className="muted">{概况.只读原因 === "视图" ? "切换视图中不能改" : "只有系统管理员能改"}</span>}
     >
       <p className="muted cdc-note">
-        打开后，销售管理、总管理、销售教练等能在左栏看到「教练台」：我带的人里谁本周要教练、为什么。关着时没有入口、地址直开也是 404。下面每一条单独开关、天数可改。
+        打开后，销售管理、总管理、销售教练等能在左栏看到「教练台」：我带的人里谁本周要教练、为什么。关着时没有入口，地址直开只说这个功能还没打开。下面每一条单独开关、天数可改。
       </p>
       <div className="cdc-master">
-        <Switch data-set-id="business.coach_desk" aria-label="主管工作台开关" checked={概况.开} disabled={禁} onChange={(v) => void 切开关(v)} />
-        <span>{概况.开 ? "已打开" : "已关闭（默认）"}</span>
+        <Switch data-set-id="business.coach_desk" aria-label="销售管理工作台开关" checked={显(概况.开)} disabled={禁} onChange={(v) => void 切开关(v)} />
+        <span>{显(概况.开) ? "已打开" : "已关闭（默认）"}</span>
       </div>
       <ul className="cdc-list" data-testid="coach-desk-rules">
         {钮("noContact",

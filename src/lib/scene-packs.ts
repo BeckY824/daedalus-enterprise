@@ -128,7 +128,7 @@ export type 现状值 = {
 
 export type 预览条 = { 键: string; 名: string; 从: 开关值; 到: 开关值; 级: 高危; 话: string };
 /** 提示旁的跳转：到设置的哪一页签、滚到哪张卡（同开关总览的「在 X 里看」） */
-export type 去处 = { tab: string; 找: string; 名: string };
+export type 去处 = { tab: string; 找: string; /** 哪个开关：界面按它的注册项落到那一行 */ 键?: 开关键; 名: string };
 export type 场景包预览 = {
   关掉: 预览条[];
   打开: 预览条[];
@@ -169,7 +169,7 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
   const 注 = (话: string, 键?: 开关键) => {
     const d = 键 ? 开关of[键] : undefined;
     要注意.push(话);
-    提示们.push({ 话, ...(d?.tab && d.找 ? { 去: { tab: d.tab, 找: d.找, 名: 键 === "tri_state" || 键 === "node_timeout" ? "去看天数" : `去看「${d.位 ?? d.名}」` } } : {}) });
+    提示们.push({ 话, ...(d?.tab && d.找 ? { 去: { tab: d.tab, 找: d.找, 键: d.k, 名: 键 === "tri_state" || 键 === "node_timeout" ? "去看天数" : `去看「${d.位 ?? d.名}」` } } : {}) });
   };
   const 不入包: 开关键[] = [];
   const 授权未含: 能力key[] = [];

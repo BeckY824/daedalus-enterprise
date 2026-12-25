@@ -9,11 +9,11 @@
 }
 
 /*
-  1214A 界面小包 21（T-0239）：开票日期范围、「改可开票金额」弹窗的输入 / 按钮统一 10px 圆角（--r-card）、32px 高（--ctl-h，antd 默认就是 32，这里钉住）。
+  1214A 界面小包 21（T-0239）：开票日期范围、「改可开票金额」弹窗的输入 / 按钮统一控件档 10px 圆角（--r-ctl）、32px 高（--ctl-h，antd 默认就是 32，这里钉住）。
   原来日期范围写 --r-ctl（8px），和同一排的搜索框 / 下拉（10px 胶囊）不齐。
 */
-:root:root .inv-range .ant-picker { border: 0; border-radius: var(--r-card); min-height: var(--ctl-h); background: var(--panel); box-shadow: var(--fp-shadow); } /* 和同一排的搜索框、下拉同一种柔影胶囊（T-0919） */
-:root:root .inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); height: var(--ctl-h); }
+:root:root .inv-range .ant-picker { border: 0; border-radius: var(--r-ctl); min-height: var(--ctl-h); background: var(--panel); box-shadow: var(--fp-shadow); } /* 和同一排的搜索框、下拉同一种柔影胶囊（T-0919） */
+:root:root .inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-ctl); height: var(--ctl-h); }
 
 /* 导入核对表（T-0611）：清单一条一块，不用宽表格，390 宽不横滚 */
 .recon-bars:not(:empty) { display: grid; gap: 8px; margin-bottom: 12px; }

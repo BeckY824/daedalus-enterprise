@@ -79,7 +79,7 @@
 }
 /* 方案 C：首页待办单行白色柔影条（待回复客户 reply / 待回复主题 coach / 待分配新线索 await / 超上限 cap；左侧琥珀语义圆点胶囊 + 标题 + 灰字说明 + ⓘ + 右侧动作），不叠框、无彩底无彩色硬边；手机 ≤480 说明整句进 ⓘ */
 .home-reply-info { display: none; }
-:root:root .home-cth-todo[data-pill] { flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 38px; margin-bottom: var(--s2); padding: 5px 10px; border: 0; border-radius: var(--r-card); box-shadow: var(--sc-edge), var(--sc-bar-shadow); font-size: var(--fs-note); line-height: 20px; }
+:root:root .home-cth-todo[data-pill] { flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 38px; margin-bottom: var(--s2); padding: 5px 10px; border: 0; border-radius: var(--r-ctl); box-shadow: var(--sc-edge), var(--sc-bar-shadow); font-size: var(--fs-note); line-height: 20px; }
 :root:root .home-cth-todo[data-pill] .home-cth-todo-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 :root:root .home-cth-todo[data-pill] .home-cth-todo-warn { color: var(--sc-warn-text); }
 /* 汇总（待办同类 ≥2 条时顶上只画这一行，点开才逐条列） */
@@ -379,7 +379,7 @@
 :root:root .tri-tag { height: 22px; line-height: 22px; }
 :root:root .tri-tag.tri-沉睡 { background: var(--tag-bg); color: var(--tag-fg); }
 /* D30 看板卡悬停只换底色（规范：悬停只换底色），不再浮起换阴影；拖着的卡片照旧浮起，只看进度的卡片悬停不变 */
-:root:root .pipe-card:not(.pipe-card-ro, .is-dragging):hover { background: var(--row-hover); box-shadow: var(--shadow-card); }
+:root:root .pipe-card:not(.pipe-card-ro):hover { background: var(--row-hover); box-shadow: var(--shadow-card); }
 :root:root .pipe-card.pipe-card-ro:hover { box-shadow: var(--shadow-card); }
 :root:root .pipe-card { transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
 /* 「仅项目」小表的「个项目」：只在手机宽两排摆法里出（电脑宽有列头「项目数」） */
@@ -481,7 +481,7 @@
 @media (max-width: 767px) {
   :root:root .list-bar .cust-star-only > span:not(.ant-btn-icon) { display: none; }
   :root:root .cu-morph-wrap .list-bar > .ant-space > .ant-space-item:has(> .cust-star-only) { order: 1; flex: none; }
-  :root:root .cu-morph-wrap .list-bar > .ant-space:has(.cust-star-only) > .ant-space-item:has(> .ant-input-affix-wrapper) { flex-basis: 140px; }
+  :root:root .cu-morph-wrap .list-bar > .ant-space:has(.cust-star-only) > .ant-space-item:has(> .ant-input-affix-wrapper) { flex-basis: min(140px, calc(100% - 184px)); }
 }
 /* 1440 起：多了「只看星标」，点进搜索框少展开一点，不把后面的挤下去 */
 @media (min-width: 1440px) { :root:root .list-bar:has(.cust-star-only) .ant-input-affix-wrapper.fp-search:focus-within { width: 244px; } }

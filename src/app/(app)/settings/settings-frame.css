@@ -1,0 +1,94 @@
+/* T-1106 设置页外框：一整块圆角面板，顶上灰条（标题 + 搜索），左边浅灰目录，右边白底正文铺到头。
+   选择器多叠 :root 是为了盖过 09-board-nav / 21-1208 里的旧两栏样式。手机（<768）还是整页滚、目录横排 */
+:root:root .set.set-frame { max-width: none; gap: 0; background: var(--panel); border-radius: var(--r-pop); }
+.set-frame > .set-top { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); min-width: 0; padding: var(--s2) var(--s4); background: var(--workbench); border-bottom: 1px solid var(--line); border-radius: var(--r-pop) var(--r-pop) 0 0; }
+.set-frame > .set-top .page-head { flex: 1 1 200px; min-width: 0; margin: 0; }
+.set-frame > .set-top .back-to-list { margin: 0; }
+:root:root .set-frame > .set-top .set-search { width: 280px; max-width: 100%; margin: 0; }
+:root:root .set.set-frame > .set-body { background: var(--panel); border: 0; border-radius: 0 0 var(--r-pop) 0; box-shadow: none; padding: var(--s5); }
+/* 第二栏、顶栏浅灰底（U373，T-1106 样张） */
+.set-frame .set-nav { background: var(--workbench); }
+.set-frame .set-nav-grp { display: flex; align-items: center; gap: var(--s2); min-height: 42px; }
+.set-frame .set-nav .set-nav-grp .anticon { display: inline-flex; flex: none; margin: 0; font-size: var(--fs-section); color: inherit; }
+.set-frame .set-nav-g + .set-nav-g { margin-top: 0; }
+/* 选中只用边框、不铺底：全站同一圈 --ring-select，画在框外，不挤动版面 */
+:root:root .set-frame .set-nav .set-nav-grp[aria-current="true"] { background: none; box-shadow: var(--ring-select); }
+.set-frame .set-nav [role="tab"] b { font-weight: 400; font-size: var(--fs-note); color: var(--text-muted); }
+:root:root .set-frame .set-nav [role="tab"].on { background: none; }
+:root:root .set-frame .set-nav [role="tab"].on b { color: var(--brand-deep); font-weight: 600; }
+.set-frame .set-nav-g[data-set-group="switches"] > [role="tab"] { display: none; }
+
+/* 段：细线分隔；里面不再卡片套卡片 */
+.set-frame .set-sec + .set-sec { border-top: 1px solid var(--line); }
+.set-frame .set-sec-main { min-width: 0; }
+:root:root .set-frame .set-body .ant-card:not(.set-hit) { border: 0; box-shadow: none; background: transparent; }
+:root:root .set-frame .set-body .ant-card > .ant-card-head { padding: 0; border: 0; min-height: 0; }
+:root:root .set-frame .set-body .ant-card > .ant-card-body { padding: var(--s2) 0; }
+.set-frame .set-body .ant-card:not(:has(.ant-table)), .set-frame .org-rules { max-width: 1000px; }
+.set-frame .org-rules { gap: 0; }
+
+/* 一项一行：名字一行、说明一行；右边先「谁 · 几号」，再开关 */
+.set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) { grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: var(--s4); align-content: center; min-height: 60px; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
+.set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > * { grid-column: 1 / -1; }
+.set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > .org-rule-name { grid-column: 1; grid-row: 1; font-weight: 500; }
+.set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > .org-rule-desc { grid-column: 1; grid-row: 2; }
+.set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > .set-last { grid-column: 2; grid-row: 1 / span 2; align-self: center; white-space: nowrap; font-size: var(--fs-min); }
+.set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > :is(.ant-switch, .ant-radio-group) { grid-column: 4; grid-row: 1 / span 2; justify-self: end; align-self: center; }
+.set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > .org-rule-goline { grid-column: 3; grid-row: 1 / span 2; align-self: center; white-space: nowrap; }
+.set-frame .org-rule-desc { display: flex; align-items: flex-start; gap: var(--s2); min-width: 0; }
+.set-frame .org-rule-desc > p { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.set-frame .org-rule-desc > p.open { white-space: normal; overflow: visible; }
+.org-rule-more { flex: none; border: 0; background: none; padding: 0; font: inherit; font-size: var(--fs-note); color: var(--text-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.set-frame .org-rule.org-rule-kid { margin-left: var(--s5); }
+.set-frame .org-rule-off > .org-rule-name, .set-frame .org-rule-off > .org-rule-desc { opacity: 0.45; }
+
+/* 功能开关页 */
+.sw-page { min-width: 0; }
+.sw-chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s3); }
+.sw-chip { min-height: var(--hit); padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); font: inherit; font-size: var(--fs-note); cursor: pointer; }
+.sw-chip[aria-pressed="true"] { border-color: transparent; box-shadow: var(--ring-select); color: var(--brand-deep); font-weight: 600; }
+.sw-group { padding: var(--s3) 0; min-width: 0; }
+.sw-group + .sw-group { border-top: 1px solid var(--line); }
+.sw-group > h3 { margin: var(--s3) 0 var(--s1); font-size: var(--fs-body); font-weight: 600; }
+.sw-rows { min-width: 0; }
+/* 行内开关的提示收在页底一处：整组贴底、上下排，几条同时出不叠在一起 */
+.sw-notes { position: sticky; bottom: var(--s3); z-index: 5; display: flex; flex-direction: column; align-items: flex-end; }
+.sw-notes > .set-note { position: static; }
+
+/* 左边段名 + 一句话，右边内容；窄于 1000 上下排。成员表和记录类的表整宽铺开 */
+@media (min-width: 1000px) {
+  .set-frame .set-sec:not([hidden]):not([data-set-sec="switches"], [data-set-sec="members"], [data-set-sec="imports"], [data-set-sec="exports"], [data-set-sec="merges"], [data-set-sec="trash"], [data-set-sec="audit"], [data-set-sec="blocks"]) { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); column-gap: var(--s5); align-content: start; align-items: start; }
+  .set-frame .set-sec:not([data-set-sec="switches"]) > .set-sec-top, .set-frame .set-sec:not([data-set-sec="switches"]) > .set-sec-sub { grid-column: 1; }
+  .set-frame .set-sec > .set-sec-main { grid-column: 2; grid-row: 1 / span 3; }
+  .set-frame .set-sec:is([data-set-sec="members"], [data-set-sec="imports"], [data-set-sec="exports"], [data-set-sec="merges"], [data-set-sec="trash"], [data-set-sec="audit"], [data-set-sec="blocks"]) > .set-sec-main { grid-row: auto; }
+  .sw-group { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); column-gap: var(--s5); align-items: start; }
+}
+
+/* 电脑：面板占满一屏，目录和正文各滚各的 */
+@media (min-width: 768px) {
+  @container not (max-width: 720px) {
+    :root:root .set.set-frame { height: calc(100vh - 16px); height: calc(100dvh - 16px); grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); align-items: stretch; overflow: hidden; }
+    .set-frame > .set-nav { position: static; max-height: none; min-height: 0; margin: 0; overflow-y: auto; border-right: 1px solid var(--line); border-radius: var(--r-pop) 0 0 var(--r-pop); }
+    :root:root .set.set-frame > .set-body { min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+    .set-frame .set-leave { top: 0; }
+    .set-frame > .set-nav { padding: var(--s2); }
+    .set-frame .set-nav [role="tab"] { padding-left: 36px; }
+  }
+  /* 抵掉外框的 22px 26px，四周只留 8px（左边贴着左栏） */
+  .app-content .set-box { margin: -14px -18px -14px -26px; }
+  .has-ai-fab .app-content .set-box { margin-bottom: calc(8px - var(--ai-room)); }
+}
+
+@media (max-width: 767px) {
+  :root:root .set.set-frame > .set-body { padding: var(--s3); border-radius: 0 0 var(--r-pop) var(--r-pop); }
+  .set-frame > .set-top { padding: var(--s2) var(--s3); }
+  .set-frame > .set-top .page-head { flex-basis: 100%; } /* 手机：返回独占一行、在标题上面（U370） */
+  :root:root .set-frame > .set-top .set-search { width: 100%; min-height: 40px; }
+  .sw-chip, .org-rule-more, .org-rule-go { min-height: var(--hit-touch); min-width: var(--hit-touch); }
+  .org-rule-go { display: inline-flex; align-items: center; }
+  /* 窄屏放不下一排：去设置、二选一各占整行 */
+  .set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > .org-rule-goline, .set-frame .org-rule:has(> .ant-radio-group) > .ant-radio-group { grid-column: 1 / -1; grid-row: auto; justify-self: start; }
+  /* 开关本身只有 22 高（小号 16）：往外扩一圈点击区到 --hit-touch */
+  .set-frame button.ant-switch::before { content: ""; position: absolute; inset: calc((22px - var(--hit-touch)) / 2) -4px; }
+  .set-frame button.ant-switch.ant-switch-small::before { inset: calc((16px - var(--hit-touch)) / 2) -8px; }
+}

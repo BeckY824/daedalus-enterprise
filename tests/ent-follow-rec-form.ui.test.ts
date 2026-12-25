@@ -102,6 +102,17 @@ it("开关关着但留着草稿：只能看见和删掉，不能录、不能填"
     await expect.poll(() => 请求.some((x) => x.url === "/api/coach-rec/r1/abandon")).toBe(true);
   } finally { await page.close(); }
 }, 30_000);
+it("开关关着、有草稿：照常写 7 天后自动删除；停用清理开着不写（清理一条不删）", async () => {
+  for (const 留旧 of [false, true]) {
+    const { page } = await open(开口({ 已关: true, 草稿们: [条({})], ...(留旧 ? { 留旧 } : {}) }), { box: { projectId: "p1" } });
+    try {
+      await page.getByTestId("follow-rec-draft").waitFor();
+      const 字 = await page.getByTestId("follow-rec").innerText();
+      expect(字).toContain("之前没保存的录音可以删掉");
+      expect(字.includes("自动删除")).toBe(!留旧);
+    } finally { await page.close(); }
+  }
+}, 30_000);
 it("没选项目：三种都灰，写原因", async () => {
   const { page } = await open(开口({ 不能: "先选好项目" }), { box: { projectId: null } });
   try { for (const 名 of ["现场录", "传录音", "贴纪要"]) expect(await 钮(page, 名).isDisabled()).toBe(true); expect(await page.getByTestId("follow-rec-why").innerText()).toBe("先选好项目"); } finally { await page.close(); }
@@ -280,6 +291,21 @@ it("同一条沟通换项目：原文跟着这一条走，不清空、不多存�
     await 纪要格(page).fill("甲的原文改过"); expect(await 纪要稿(page)).toBe("甲的原文改过");
     await 换项目(page, "p1"); await 钮(page, "贴纪要").waitFor(); expect(await 纪要格(page).inputValue()).toBe("甲的原文改过");
     await 纪要格(page).fill(""); expect(await 本机(page, "沟通纪要")).toBe("");
+  } finally { await page.close(); }
+}, 30_000);
+it.each([1280, 390])("%ipx：原文没能存进本机就在原文框旁说一句，存得进时不出", async (宽) => {
+  const { page } = await open(开口(), { 宽 });
+  const 话 = page.getByTestId("follow-orig-unsaved");
+  try {
+    await 开弹窗(page); await 钮(page, "贴纪要").click(); await 纪要格(page).fill("甲的原文");
+    await expect.poll(() => 纪要稿(page)).toBe("甲的原文"); expect(await 话.count()).toBe(0);
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("满了", "QuotaExceededError"); }; });
+    await 纪要格(page).fill("甲的原文又贴了一段"); await 话.waitFor();
+    expect(await 话.innerText()).toBe("这段原文没能存在这台设备上，关掉窗口会丢");
+    const [框, 句] = [await 纪要格(page).boundingBox(), await 话.boundingBox()];
+    expect(句!.y).toBeGreaterThanOrEqual(框!.y + 框!.height - 1);
+    expect(句!.x + 句!.width).toBeLessThanOrEqual(宽);
+    await 纪要格(page).fill(""); await expect.poll(() => 话.count()).toBe(0);
   } finally { await page.close(); }
 }, 30_000);
 it("整理后改原文，挂着的附件跟着换；点原文框的「清空」，附件一起拿掉", async () => {

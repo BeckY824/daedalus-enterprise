@@ -457,7 +457,7 @@
 /* 列表里上下间距归 .list 的 gap；看板没有 gap，自己留 */
 .pipe-top + .qc-row { margin-bottom: var(--s2); }
 .qc-row::-webkit-scrollbar { display: none; }
-.qc-chip { flex: none; display: inline-flex; align-items: center; height: var(--ctl-h-sm); border-radius: var(--r-card); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft); }
+.qc-chip { flex: none; display: inline-flex; align-items: center; height: var(--ctl-h-sm); border-radius: var(--r-ctl); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft); }
 .qc-chip.is-on { background: var(--brand-bg); color: var(--brand-deep); font-weight: 500; }
 .qc-chip button { height: 100%; border: 0; background: transparent; color: inherit; font: inherit; font-size: var(--fs-note); cursor: pointer; border-radius: inherit; white-space: nowrap; }
 .qc-go { padding: 0 var(--s3); }

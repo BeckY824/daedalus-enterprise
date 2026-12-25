@@ -104,7 +104,7 @@
 :root:root .ant-tag.ant-tag.ant-tag.proj-repeat-tag:not(.ant-tag-solid, .ant-tag-disabled) { background: var(--violet-bg); color: var(--violet-text); }
 :root:root .ant-tag.ant-tag.ant-tag.pool-tag:not(.ant-tag-solid, .ant-tag-disabled) { background: transparent; color: var(--ink-soft); }
 
-/* ---------- 列表页：表格成一张白卡（圆角 --r-mod 10、--card-line 一圈 + --shadow-card），表头白底灰字；行高、表头高不动（40 / 36） ---------- */
+/* ---------- 列表页：表格成一张白卡（圆角 --r-mod、--card-line 一圈 + --shadow-card），表头白底灰字；行高 40、表头 40 ---------- */
 .list .ant-table-wrapper .ant-table { border-radius: var(--r-mod); box-shadow: var(--shadow-card); background: var(--panel); }
 .list .ant-table-wrapper .ant-table-container { border-radius: var(--r-mod); overflow: hidden; }
 /* D-1：表格卡用一圈 1px --card-line 认边（画在阴影位，不占尺寸、不挪表格一个像素）；D-55 起后面再叠卡片那层淡影 */
@@ -478,3 +478,6 @@
 .assign-done { margin-inline-end: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .assign-fail { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; color: var(--warning-text); font-size: var(--fs-note); }
 
+
+/* antd 的 Select 把浮层和大号选择框读同一个 borderRadiusLG（浮层 20）；大号选择框是控件，仍接控件档 */
+:root:root .ant-select.ant-select-lg { border-radius: var(--r-ctl); }

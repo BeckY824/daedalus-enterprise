@@ -84,14 +84,14 @@ const 字 = (l: import("playwright").Locator) => l.first().evaluate(e => { const
 const 环 = (l: import("playwright").Locator) => l.evaluate(e => { const v = getComputedStyle(e).boxShadow; const 段 = v.match(/rgba?\([^)]*\)/g) ?? []; return { 有环: v !== "none", 圈数: 段.length, 里: 段[0] ?? "", 外: 段[1] ?? "", 底条: getComputedStyle(e, "::after").content !== "none" }; });
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 
-it("统计条一整张卡（1024 / 1280）：四边 --field-line、圆角 10、淡影；格与格之间竖线从卡顶贯通到卡底；页签底线 --field-line", async () => {
+it("统计条一整张卡（1024 / 1280）：四边 --field-line、圆角 20、淡影；格与格之间竖线从卡顶贯通到卡底；页签底线 --field-line", async () => {
   for (const w of [1024, 1280]) {
     const { page, errors, close } = await 开(w);
     try {
       const 线 = await 量变量(page, "--field-line", "border-top-color");
       const 条 = page.locator(".btodo-cards");
       expect(await 条.evaluate(e => { const s = getComputedStyle(e); return `${s.borderTopWidth} ${s.borderTopColor} ${s.borderBottomColor} ${s.borderTopLeftRadius} ${s.boxShadow} ${s.columnGap}`; }), `宽 ${w}`)
-        .toBe(`1px ${线} ${线} 10px rgba(0, 0, 0, 0.04) 0px 1px 2px 0px 0px`);
+        .toBe(`1px ${线} ${线} 20px rgba(0, 0, 0, 0.04) 0px 1px 2px 0px 0px`);
       const 卡框 = await 框(条);
       const 格 = page.locator(".btodo-cards > .btodo-card");
       expect(await 格.count()).toBe(4);
@@ -100,7 +100,7 @@ it("统计条一整张卡（1024 / 1280）：四边 --field-line、圆角 10、�
       expect(new Set(格框.map(b => b.y)), `宽 ${w}`).toEqual(new Set([卡框.y + 1]));
       expect(new Set(格框.map(b => b.y + b.h)), `宽 ${w}：竖线到卡底`).toEqual(new Set([卡框.y + 卡框.h - 1]));
       for (let i = 1; i < 4; i++) expect(Math.abs(格框[i].x - (格框[i - 1].x + 格框[i - 1].w)), `宽 ${w}：第 ${i + 1} 格紧挨上一格（取整差 ≤ 1）`).toBeLessThanOrEqual(1);
-      const 边 = await 格.evaluateAll(es => es.map(e => { const s = getComputedStyle(e); /* 选中格的描边环要跟卡圆角走（用户 12-25 只描边），它的圆角按卡的 10px 放行，左边竖线照查 */ return `${s.borderLeftWidth} ${s.borderLeftColor} ${s.borderTopWidth} ${e.classList.contains("is-on") && s.borderRadius === "10px" ? "0px" : s.borderRadius}`; }));
+      const 边 = await 格.evaluateAll(es => es.map(e => { const s = getComputedStyle(e); /* 选中格的描边环要跟卡圆角走（用户 12-25 只描边），它的圆角按卡的 20px 放行，左边竖线照查 */ return `${s.borderLeftWidth} ${s.borderLeftColor} ${s.borderTopWidth} ${e.classList.contains("is-on") && s.borderRadius === "20px" ? "0px" : s.borderRadius}`; }));
       expect(边[0]).toMatch(/^0px .* 0px 0px$/);
       expect(new Set(边.slice(1)), `宽 ${w}：格间竖线 --field-line`).toEqual(new Set([`1px ${线} 0px 0px`]));
       // 页签底线：antd Tabs nav 的 ::before
@@ -183,14 +183,14 @@ it("看板：三列铺到卡边，列与列之间竖线从卡头线下贯通到�
   }
 });
 
-it("首页指标卡（1280 / 390）：和统计条同一套字（标签 13 灰、大数 26 · 600 行高 32），不描边、冰雾底 --sc-mist、圆角 --r-pop 14，悬停白底 + 柔影（T-1092 首页微调⑥）；不横滚", async () => {
+it("首页指标卡（1280 / 390）：和统计条同一套字（标签 13 灰、大数 26 · 600 行高 32），不描边、冰雾底 --sc-mist、圆角 --r-pop 20，悬停白底 + 柔影（T-1092 首页微调⑥）；不横滚", async () => {
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w, { 首页: true });
     try {
       const 卡 = page.locator(".home-cards > .home-card");
       expect(await 卡.count()).toBe(4);
       expect(new Set(await 卡.evaluateAll(es => es.map(e => { const s = getComputedStyle(e); return `${s.borderTopWidth} ${s.borderTopLeftRadius} ${s.boxShadow}`; }))), `宽 ${w}`)
-        .toEqual(new Set(["0px 14px none"]));
+        .toEqual(new Set(["0px 20px none"]));
       // T-1092：不描边，靠冰雾底 --sc-mist 和页面分开
       expect(await 卡.first().evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 量变量(page, "--sc-mist", "background-color"));
       expect(await 字(卡.locator(".home-card-k"))).toEqual({ 号: "13px", 重: "400", 色: await 量变量(page, "--text-muted"), 行高: "20px" });

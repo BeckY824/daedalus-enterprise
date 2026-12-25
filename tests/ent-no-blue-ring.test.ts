@@ -26,7 +26,7 @@ const 名单: Record<string, string[]> = {
     ":root:root .chat-row-edit", ":root:root .cli-head-in", // 改名时才出现的输入框
     ":root:root:root:root :is(.data-shell-who, .data-shell-batch, .rbk-sel, .rtalk-m).ant-select.ant-select-outlined.ant-select-focused",
   ],
-  "真在拖文件 / 拖卡片": [".cli-input.is-drop", ".pipe-col.is-drop", ":root:root .att-panel.is-drop", ".att-panel .ant-upload-drag.ant-upload-drag-hover"],
+  "真在拖文件": [".cli-input.is-drop", ":root:root .att-panel.is-drop", ".att-panel .ant-upload-drag.ant-upload-drag-hover"],
   "点不了的信息条、标签、转圈": [
     ".update-bar", ".rec-plan", ".cli-paste", ".list-sel", ".list-xsel", ".dock-ctx", ".follow-ai", ":root:root .pool-note", ".rs-confirm", ".rs-lead",
     ".cust-level-A", ".rs-match-中", ".rs-match-dev-优先", ".rs-node-ring",
@@ -108,7 +108,7 @@ describe("T-0901 可点的东西不画蓝框", () => {
       "@keyframes k { from { outline: 2px solid var(--brand); } }", ".receive-cal-day { border: 1px solid var(--brand-line); background: var(--brand-bg); }", ".ls-ho-card-focus { box-shadow: 0 0 0 2px var(--line); }", ".rec-composer:focus-within { border-color: var(--brand); }", ".dock.dock-float:has(.cli-input:focus-within) { outline: 1.5px solid var(--brand); }",
     ]) expect(查(s), s).toHaveLength(1);
     for (const s of [
-      ".a:focus { outline: none; }", ".a:focus { outline: none !important; }", ".a:focus { outline: 0px; }", ".tab.on { border-bottom-color: var(--brand); }", ".pipe-col.is-drop { outline: 1px dashed var(--brand); }", ".a.on { box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }", ".cli-input:has(textarea:focus) { border-color: var(--brand); }",
+      ".a:focus { outline: none; }", ".a:focus { outline: none !important; }", ".a:focus { outline: 0px; }", ".tab.on { border-bottom-color: var(--brand); }", ".cli-input.is-drop { outline: 1px dashed var(--brand); }", ".a.on { box-shadow: 0 1px 2px rgb(0 0 0 / 0.1); }", ".cli-input:has(textarea:focus) { border-color: var(--brand); }",
       ".btn:hover { background: var(--brand); border-color: var(--brand); }", ".a:focus { box-shadow: var(--error-ring); }", ".a:focus { box-shadow: 0 0 0 3px var(--danger); }", ".a.on { box-shadow: inset 3px 0 0 var(--brand); }", ".a:hover:not(:focus-within) { border-color: var(--line); }",
     ]) expect(查(s), s).toEqual([]);
     for (const s of ['style={{ border: "1px solid var(--brand)" }}', "style={{ boxShadow: `0 0 0 2px ${BRAND}` }}", "defaultHoverBorderColor: palette.brand,", "outline: '2px solid #0a66d8'"]) expect(查内联(s), s).toHaveLength(1);

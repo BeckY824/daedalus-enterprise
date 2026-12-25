@@ -1,6 +1,6 @@
 "use client";
 
-import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
+import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import 失效复制钮 from "@/components/LoginExpiredCopy"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import { 留落地话 } from "@/lib/landing-note";
 import { 位置文字, 换人文字, type 放回方式 } from "@/lib/project/node-log-text";
@@ -10,9 +10,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { CommentOutlined, DownOutlined, EditOutlined, MoreOutlined, RightOutlined, SearchOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { DownOutlined, EditOutlined, MoreOutlined, RightOutlined, SearchOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { ConfigProvider, Alert, App, Button, Card, Checkbox, Dropdown, Input, Menu, Modal, Popover, Progress, Segmented, Select, Space, Tag, Timeline, Tooltip, type MenuProps, type PopoverProps } from "antd";
-import { 售后回访名 } from "@/lib/project/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
 import { useMotionTheme } from "@/components/MotionTheme";
@@ -27,10 +26,9 @@ import { 有值, 空值符, 空显 } from "@/lib/empty-value";
 import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
 import { 导入项目灰字 } from "@/lib/project/imported";
-import { PageHead, CustomerLink, FOLLOW_TYPE_ICON } from "@/components/ui";
-import { 跟进方式名 } from "@/lib/follow-method";
+import { PageHead, CustomerLink } from "@/components/ui";
 import { useBusiness } from "@/lib/business-client";
-import { dayjs, fmtDateTime, smartTime, 成员选项 } from "@/lib/utils";
+import { dayjs, fmtDateTime, 成员选项 } from "@/lib/utils";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 回公海文案, 回公海颜色, 预演回收日, type 回收预演底子 } from "@/lib/enterprise/recycle-text";
 import { 跟进类型们 } from "@/lib/constants";
@@ -41,10 +39,10 @@ import { 默认币种 } from "@/lib/currency";
 import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止结局, 下一步, 节点序号, 节点总数of, 原因上限, 要写原因, 字典of, 结局叫法, 是交付, 团队版字典, type 位置, type 阶段字典 } from "@/lib/project/nodes";
 import { 超时理由 } from "@/lib/project/timeout";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { 提醒未计入, 沟通判定标 } from "@/components/NotCountedTag";
+import { 提醒未计入 } from "@/components/NotCountedTag";
 import TimelineList, { ProcessDone, ContactPick, KindPick, PhoneGlance } from "./Timeline"; import { 记项目进程Action } from "../process-actions";
 import { 默认进程类型, 记为进程钮, 沟通提示, 进程提示, type 进程行, type 进程类型 } from "@/lib/project/process-note-words";
-import 删沟通条 from "./FollowDeleteBand";
+import TalkRow from "./TalkRow";
 import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
@@ -70,7 +68,7 @@ import 只显已填 from "./OnlyFilled";
 import ProjectStarButton from "./ProjectStarButton";
 import { 两行, 等复核说法, 能项目转让, 项目转让灰话, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
 import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
-import AiWait from "@/components/AiWait"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, useRecShown, useFrec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是原文件 } from "@/components/FollowRec/pending-original";
+import AiWait from "@/components/AiWait"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, useRecShown, useFrec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是音频, 猜音频类型 } from "@/lib/attachment-rules"; import { 是原文件 } from "@/components/FollowRec/pending-original";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 import { clearJob, runJob } from "@/lib/ai-jobs";
@@ -103,14 +101,14 @@ import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/n
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 预告话 as 预告话of, 项目退回说明, 领回话 } from "@/lib/enterprise/release-cap-words"; import ReturnJudgeField, { 能退回了, 收判断选项, 是判无效, type 单条判断 } from "./ReturnJudgeField"; import { 删除录音话, 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
-import { 问删项目, type 删除设定 } from "@/components/DeleteAsk"; import DeletePendingLine, { type 在途删除 } from "@/components/DeletePendingLine"; import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { useFillAdvance, 没推报错, 带已存, 取消推话 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
+import { 问删项目, type 删除设定 } from "@/components/DeleteAsk"; import DeletePendingLine, { type 在途删除 } from "@/components/DeletePendingLine"; import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { useFillAdvance, 没推报错, 带已存, 取消推话, 补填首焦点 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
 import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "../BlockerPanel";
 import { 卡点类型们, 影响等级们, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import type { 附件 } from "@/lib/attachment-rules";
-import FollowAttachments, { 选沟通附件 as 选沟通附件框 } from "@/components/FollowAttachments";
+import { 选沟通附件 as 选沟通附件框 } from "@/components/FollowAttachments";
 import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
 import { ProjectCommissionCard } from "./ProjectCommission";
 import { ContactAttachmentsButton } from "../../customers/[id]/ContactAttachments";
@@ -132,7 +130,7 @@ import { 问放弃 } from "@/lib/discard-ask";
 import { 有字 } from "@/lib/form-draft"; import { useListKeep } from "@/lib/list-keep";
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
-import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words"; import { 滚到并闪 } from "@/lib/flash";
+import type { 项目关联 } from "@/lib/project/relate"; import { 步叫法 } from "@/lib/project/lead-verify-words"; import { 滚到并闪 } from "@/lib/flash"; import { 露出资料格, useReport资料缺 } from "@/lib/profile-row";
 import QuickDays from "@/components/QuickDays";
 
 export type 项目详情 = {
@@ -146,7 +144,7 @@ export type 项目详情 = {
   /** 主客户在公海里（有结局的项目 pooledAt 空，不跟客户进公海）：页头、确认框里的项目名按号码型打码。name 仍是原值，编辑和转给写回用它 */
   客户在公海?: boolean;
   /** 客户是别业务线的公海客户（T-0759）：客户只给名字，联系人、沟通、附件都没下发，界面写明不显示，不写「待填」「还没有」 */
-  客户资料不给?: true; /** 别人写的沟通只给条数和最近一次时间（T-0766） */ 沟通收起?: { 条数: number; 最近: string };
+  客户资料不给?: true; /** 组员记沟通、但加不了这位客户的联系人 */ 联系人加不了?: true; /** 别人写的沟通只给条数和最近一次时间（T-0766） */ 沟通收起?: { 条数: number; 最近: string };
   /** 客户那一格点了去哪（E①）：没给 = 详情；只读卡 = 只负责项目的人和实线上级；文字 = 只露名字、进不去（客户在公海、要回避） */
   客户入口?: "详情" | "只读卡" | "文字";
   /** 开只读卡时摆的客户名：实线上级的 customer 可能是 null（露客户），名字单给 */
@@ -340,7 +338,7 @@ export type 项目详情 = {
   /** 项目进程（T-0727）：没对接联系人的内部事，不算沟通；范围和沟通同一口径 */
   进程们?: 进程行[];
   /** 能记沟通、但不能改项目的人（组员）记一条时选联系人用 */
-  可选联系人?: 联系人[]; /** 看不到客户的项目负责人：项目上设的主联系人（只有名字），记沟通默认带上 */ 记沟通联系人?: 联系人;
+  可选联系人?: 联系人[]; /** 看不到客户的项目负责人：项目上设的主联系人（只有名字），记沟通默认带上 */ 记沟通联系人?: 联系人; /** 项目设了主联系人但这页没下发他（编辑框说清楚，不带名字和编号） */ 主联系人看不到?: true;
   followUps: { id: string; type: string; method?: string | null; /** 发起主体（企业版，11-01） */ initiator?: string | null; content: string; occurredAt: string; who: string; node: string; /** 打开修改时的 updatedAt：别人先改了就报版本冲突 */ 版本?: string; code?: string | null; 提醒?: { 级别: "稳" | "拿捏" | "超时"; 文字: string } | null;
     /** 企业版沟通上的截图、录音（F-跟进-07）；我记的 = 这条是我记的（记的人能往上加附件，删 = 系统管理员或身为负责人的管理，M-权限-09 原口径 11-09） */
     附件?: 附件[]; 我记的?: boolean; /** 正文没给看（回避期内、别线公海）：不给「修改」，框里没有原文，存了会盖掉（T-0804） */ 正文收起?: boolean;
@@ -579,10 +577,6 @@ const 右栏格名: Record<string, string> = { 项目级别: "级别", 主联系
 const 客户资料格: Record<string, string> = { 国家: "addrCountry", 客户等级: "level", 来源: "source", 联系方式: "numbers", ...客户格 };
 /** 企业版「来源」缺项的就地说法：客户页上没有来源那一格，渠道 / 渠道触点是建客户时选的（CustomerForm 企业来源必填） */
 const 企业来源话 = "客户来源在建客户时选定（渠道或渠道触点），建好后不能改；空着的请联系系统管理员";
-
-// 规则 E：红只给已经过了的，当天橙，还早的不上色
-const 提醒色 = { 稳: undefined, 拿捏: "gold", 超时: "red" } as const;
-
 
 /**
  * 节点卡「更多」里的去处（10-30 P0-8 / P2）：按 往前 / 退回 / 结束 分组，每项写明会跳过哪几步。
@@ -1043,7 +1037,7 @@ export default 看别人时收(function ProjectDetail({
     : 完成到.phase !== p.phase ? `${字典.出口们[p.phase as (typeof 阶段们)[number]]?.[0]?.叫法 ?? "进下一阶段"}，进到 ${完成到.phase}·${完成到.node}` : `下一节点：${完成到.node}`;
   /**
    * dt.stage：必填齐了（没配也算）、推的不是结局 → 点「完成节点」一步推，推完给撤销条；
-   * 还差必填 → 开框就地补齐再推（和看板拖动缺必填同一个 ProjectFillRequired）；谁都不能缺着推（客户 11-19 定稿）
+   * 还差必填 → 开框就地补齐再推（ProjectFillRequired）；谁都不能缺着推（客户 11-19 定稿）
    */
   const 要先补齐 = !!p.必填?.还差?.length || !!完成到?.result;
   // 补填框开着时不换成普通按钮：保存后刷新让「还差」变空，按钮一换、框里的组件被卸，等刷新后推进的那一步就没人调了（12-07 3703 实操：要点第二次）
@@ -1068,6 +1062,8 @@ export default 看别人时收(function ProjectDetail({
     缺项们.push({ 键, 叫: 必填叫法(键), 判有效: 没有效沟通 && p.有效沟通差.includes(必填叫法(键)) });
   }
   const 判有效数 = 缺项们.filter((x) => x.判有效).length;
+  // 客户页项目区：缺项里落在「客户资料」卡上的几项，收起那一行写出来（联系方式在联系人卡、来源那张卡上没有，不算）
+  useReport资料缺(嵌入 ? 缺项们.filter((x) => x.键 in 客户资料格 && x.键 !== "联系方式" && x.键 !== "来源").length : 0);
   /*
     必填齐了那句。存一下就推（仅上级推下停在已齐的节点）只给 能管项目 的人（load.ts 能改）：他们改项目字段、画像、勾交付、传附件、记回款、记沟通都会按必填推一格，
     值没变的保存不算（改项目 / 改项目画像 变了为空直接回）；组员记沟通不推，但组员看不到这句。
@@ -1128,16 +1124,17 @@ export default 看别人时收(function ProjectDetail({
         const 找格 = () => document.querySelector<HTMLElement>(`.rec-rail [data-field="${客户资料格[键]}"]`);
         const 落 = (格: HTMLElement) => {
           滚到并闪(格);
-          if (格.getAttribute("role") === "button") 格.focus({ preventScroll: true });
+          格.focus({ preventScroll: true });
         };
         // 客户页项目区：资料卡就在左栏，没填的收在「展开没填的」里，先展开再找
         if (嵌入) {
           const 格 = 找格();
-          if (格) return 落(格);
+          const 露 = (g: HTMLElement) => 露出资料格(g, () => 落(g), () => 说在哪(法.原因));
+          if (格) return 露(格);
           const 展开 = document.querySelector<HTMLElement>('.rec-rail .rec-sec-more[aria-expanded="false"]:not(.rec-contact-rest-btn)');
           if (展开) {
             展开.click();
-            window.setTimeout(() => { const g = 找格(); if (g) 落(g); else 说在哪(法.原因); }, 60);
+            window.setTimeout(() => { const g = 找格(); if (g) 露(g); else 说在哪(法.原因); }, 60);
             return;
           }
         } else if (p.customer && (p.客户入口 ?? "详情") === "详情") {
@@ -1299,7 +1296,7 @@ export default 看别人时收(function ProjectDetail({
       className="pd-fill-pop-body"
       role="dialog"
       aria-label={`完成节点 · ${显项目名}`}
-      ref={(el) => { if (el && !el.contains(document.activeElement)) window.requestAnimationFrame(() => el.querySelector<HTMLElement>("[data-required] input:not([disabled]), [data-required] textarea:not([disabled]), button:not([disabled])")?.focus({ preventScroll: true })); }}
+      ref={补填首焦点}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); 关头部框(); } }}
     >
       <div className="pd-fill-pop-t">完成节点 · {显项目名}</div>
@@ -2078,78 +2075,10 @@ export default 看别人时收(function ProjectDetail({
         {!搜着 && 隐藏中 && p.followUps.length > 0 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>接手后还没有沟通；接手前的 {p.followUps.length} 条已隐藏</div>}
         {记完进程 && <ProcessDone projectId={p.id} 墙钟={p.nextStepShow ?? null} 能改={!!p.能改下一步时间} 关={() => set记完进程(false)} />}
         <TimelineList 归位={跳次} 进程={列进程} 系统={系统条们} 沟通={列沟通.map((f) => ({ id: f.id, at: f.occurredAt, 件: (
-          // data-paste-scope：焦点在这条沟通里（含改沟通内容的文本框）粘截图，落进这条的附件（FollowAttachments）
-          <div key={f.id} id={`follow-${f.id}`} data-paste-scope="" className={`proj-follow-row${删走 === f.id ? " pd-follow-leave" : ""}`} style={{ marginBottom: 12 }}>
-            {/*
-              设计语言 D4 · M7-a：开头一颗方式图标（没写方式的不再是「···」）；谁 · 方式 · 发起写成一行灰字，只留阶段一个小块；
-              时间和列表同一套（今天 13:13 / 昨天 / 3 天前 / 11 月 18 日，悬停看完整时刻）
-            */}
-            <div className="proj-fu-m">
-              {/*
-                左边这一段（谁 · 方式 · 发起、售后回访、阶段、提醒）只占一行（全站一行 + 省略号 + 悬停）：放不下先省方式、再省发起、谁，最后省提醒标；售后回访、阶段标不缩；整段悬停看全文。
-                手机（≤767）售后回访标排到最前（方案-售后回访 第五节）。右边时间和 ⋮ 不折（#402 实操：1024 宽时间和 ⋮ 掉到第二行）
-              */}
-              <span className="proj-fu-l" title={[f.who, 跟进方式名(f, "其他方式"), ...(f.售后回访 ? [售后回访名] : []), ...(f.initiator ? [f.initiator] : []), f.node, ...(f.提醒 ? [f.提醒.文字] : [])].join(" · ")}>
-                <span className="proj-fu-i" aria-hidden>{f.type === "OTHER" ? <CommentOutlined /> : (FOLLOW_TYPE_ICON[f.type] ?? <CommentOutlined />)}</span>
-                <span className="proj-fu-who">{f.who}</span>
-                <span aria-hidden className="proj-fu-dot">·</span><span className="proj-fu-way">{跟进方式名(f, "其他方式")}</span>
-                {f.售后回访 && <Tag bordered={false} color="cyan" className="proj-fu-as" data-testid="follow-after-sale">{售后回访名}</Tag>}
-                {f.initiator && <><span aria-hidden className="proj-fu-dot">·</span><span className="proj-fu-ini">{f.initiator}</span></>}
-                <Tag variant="filled" className="proj-fu-stage">{f.node}</Tag>
-                {f.提醒 && <Tag color={提醒色[f.提醒.级别]} className="proj-fu-rem" title={f.提醒.文字}>{f.提醒.文字}</Tag>}
-              </span>
-              <span className="proj-fu-t" title={fmtDateTime(f.occurredAt)}>{smartTime(f.occurredAt)}</span>
-              {f.已修改 && <span data-testid="follow-edited" title="这条沟通提交后改过，改了什么见操作日志" className="proj-fu-edited">已修改</span>}
-              <沟通判定标 未计入={f.未计入} AI算有效={f.AI算有效} testId="follow-not-counted" />
-              {(能改这条(f) || 可删沟通 || 卡点?.能发) && (
-                // 「…」放在这一行最右（时间已经靠右顶过来，这里不再 auto）：发卡点、修改、删除（10-30 发卡点从行上收进来）；删除 = 这一条下面长出确认条（dt.talkdel），见 删沟通条
-                <span className="proj-fu-kb">
-                    <Dropdown
-                      trigger={["click"]}
-                      placement="bottomRight"
-                      disabled={忙}
-                      menu={{
-                        items: [
-                          ...(卡点?.能发 ? [{ key: "blocker", label: "新建卡点" }] : []),
-                          // 本人限时改的写清改到几点（原本就能改的不写）
-                          ...(能改这条(f) ? [{ key: "edit", label: !p.可改沟通 && f.本人可改到 ? `修改（${dayjs(f.本人可改到).format("HH:mm")} 前可改）` : "修改" }] : []),
-                          // ⋮ 里「删除」前一道分隔线（D4 · M7-c），和上面的常用动作隔开
-                          ...(可删沟通 ? [...(卡点?.能发 || 能改这条(f) ? [{ type: "divider" as const }] : []), { key: "delete", label: "删除", danger: true }] : []),
-                        ],
-                        // 键盘回车选中菜单项时 rc-menu 不拦回车的默认动作：不拦的话这一下回车会落到刚弹出来的确认条按钮上，直接删掉（#402 复审）
-                        onClick: ({ key, domEvent }) => {
-                          domEvent.preventDefault();
-                          if (key === "blocker") set发卡点于(f.id);
-                          else if (key === "edit") set改沟通于(f);
-                          else set删问于(f.id);
-                        },
-                      }}
-                    >
-                      <Button type="text" size="small" icon={<MoreOutlined />} aria-label="这条沟通的更多操作" />
-                    </Dropdown>
-                </span>
-              )}
-            </div>
-            <div style={{ marginTop: 4 }}>
-              <ProjectInlineField<string>
-                名="沟通内容"
-                规整={(v) => v.trim()}
-                值={f.content}
-                能改={p.企业版 && 能改这条(f)}
-                多行
-                显示={(v) => <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{空显(v)}</div>}
-                存={(v) => 存沟通正文(f, v)}
-                编辑器={({ 草稿, set草稿, 忙 }) => (<>
-                  <Input.TextArea aria-label="沟通内容" autoFocus autoSize={{ minRows: 3, maxRows: 14 }} disabled={忙} value={草稿} onChange={(e) => set草稿(e.target.value)} />
-                  {/* 无意义沟通（F-052）：内容改了才说（没动的照存）；判定一页共用（ProjectDetail 顶上取） */}
-                  {草稿.trim() !== f.content.trim() && <FollowMeaningLine 内容={草稿} 类型={f.type} />}
-                </>)}
-              />
-            </div>
-            {f.附件 && <FollowAttachments followUpId={f.id} 附件={f.附件} 能传={!!p.可改沟通 || (p.能记沟通 && !!f.我记的)} on变了={() => { router.refresh(); 嵌入?.改了沟通?.(f.id); }} />}
-            {删问于 === f.id && <删沟通条 忙={忙} 取消={() => { set删问于(null); set删沟通错(null); }} 删={() => void 删沟通(f.id)} />}
-            {删沟通错?.id === f.id && <div role="alert" className="cd-task-err">{删沟通错.话}</div>}
-          </div>
+          <TalkRow key={f.id} f={f} 离开={删走 === f.id} 忙={忙} 可改={能改这条(f)} 原本可改={!!p.可改沟通} 可删={可删沟通} 能发卡点={!!卡点?.能发}
+            能改内容={p.企业版 && 能改这条(f)} 能传附件={!!p.可改沟通 || (p.能记沟通 && !!f.我记的)} 删问={删问于 === f.id} 删错={删沟通错?.id === f.id ? 删沟通错.话 : undefined}
+            发卡点={() => set发卡点于(f.id)} 修改={() => set改沟通于(f)} 问删={() => set删问于(f.id)} 取消删={() => { set删问于(null); set删沟通错(null); }} 删={() => void 删沟通(f.id)}
+            存正文={(v) => 存沟通正文(f, v)} 附件变了={() => { router.refresh(); 嵌入?.改了沟通?.(f.id); }} />
         ) }))} />
         </div>
   );
@@ -2417,7 +2346,7 @@ export default 看别人时收(function ProjectDetail({
           open
           onClose={() => set编辑开着(false)}
           跑={跑}
-          p={{ 合同卡: p.合同卡, id: p.id, name: p.name, ownerId: p.ownerId, amount: p.amount, currency: p.currency, remark: p.remark, contactId: p.contact?.id ?? null, ...(p.企业版 ? { expectedDealAt: p.expectedDealAt ?? null, channelId: p.channelId ?? null, level: p.level ?? null, ...(p.项目标签 ? { 项目标签: p.项目标签 } : {}), bizLine: p.bizLine ?? null, 所在地: p.所在地 ?? null, ...(p.成交钱 ? { 成交钱: p.成交钱 } : {}), ...(p.项目新字段 ? { 项目新字段: p.项目新字段 } : {}), ...(p.备货物流 && 显示交付 ? { 备货物流: p.备货物流 } : {}) } : {}) }}
+          p={{ 合同卡: p.合同卡, id: p.id, name: p.name, ownerId: p.ownerId, amount: p.amount, currency: p.currency, remark: p.remark, contactId: p.contact?.id ?? null, 主联系人看不到: p.主联系人看不到, ...(p.企业版 ? { expectedDealAt: p.expectedDealAt ?? null, channelId: p.channelId ?? null, level: p.level ?? null, ...(p.项目标签 ? { 项目标签: p.项目标签 } : {}), bizLine: p.bizLine ?? null, 所在地: p.所在地 ?? null, ...(p.成交钱 ? { 成交钱: p.成交钱 } : {}), ...(p.项目新字段 ? { 项目新字段: p.项目新字段 } : {}), ...(p.备货物流 && 显示交付 ? { 备货物流: p.备货物流 } : {}) } : {}) }}
           候选={候选}
           联系人们={联系人们}
           渠道们={p.企业版 ? p.渠道们 : undefined}
@@ -3079,6 +3008,13 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     问着.current = true;
     问放弃({ modal, 留草稿: true, 放弃: () => { 稿.丢掉(); 录音.清原文(); 关(); }, 留着: 关, 结束: () => { 问着.current = false; } });
   };
+  /** 「去加联系人」时带着没存的录音（选着的、挂上的声音文件）：同一问，选了放弃 / 留草稿才走 */
+  const 问了再走 = (走: () => void) => {
+    if (问着.current) return;
+    问着.current = true;
+    问放弃({ modal, 留草稿: true, 放弃: () => { 稿.丢掉(); 录音.清原文(); 关(); 走(); }, 留着: () => { 关(); 走(); }, 结束: () => { 问着.current = false; } });
+  };
+  const 带没存录音 = !!录音.id || 附件们.some((f) => 是音频(f.type) || !!猜音频类型(f.name));
   useAnyEditClears([type, method, 选的发起, occurredAt, content, 下一步文字, 下一步时间, 下次回访, 卡点类型, 卡点影响, 卡点原因, 附件们.length, 联系人, 进程类型], () => set交错((e) => (改格不收(e) ? e : null)));
   /*
     设计语言 D4 · M7-b（D03）：「保存」一直能点；点了还缺的在各自格子下面报红、焦点跳到第一处（原来「记下」灰着、原因是右下一行小灰字）。
@@ -3191,7 +3127,7 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
       okButtonProps={{ loading: 交中 }}
       footer={(按钮) => (
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
-          {交错 && !是缺手机号(交错) && <span className="pd-modal-err pd-modal-err-inline" role="alert">{交错}</span>}
+          {交错 && !是缺手机号(交错) && <span className="pd-modal-err pd-modal-err-inline" role="alert">{交错}<失效复制钮 话={交错} /></span>}
           <span>{按钮}</span>
         </div>
       )}
@@ -3203,8 +3139,8 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
     >
       {稿.提示}
       {问.缺 && <FollowContactAsk 拦进程={录音.id ? 带录音话 : undefined} 问={问} customerId={p.customer?.id ?? ""} content={content} occurredAt={occurredAt} disabled={交中} 附={售后 || p.组员记沟通 ? undefined : { 下一步: 下一步文字, 下一步时间: 下一步文字 ? 下一步时间 : null, 卡点: 卡点默认 ? 卡点字(卡点类型, 卡点影响, 卡点原因) : "" }} onPick={(id) => { set联系人(id); return 交(id); }} onNoted={() => { 稿.存好了(); 记了进程(); 关(); }} />}
-      <ConfigProvider componentDisabled={交中 || undefined}><div style={{ display: "grid", gap: 12 }}>
-        {摆联系人 && <ContactPick 值={联系人} 选项={联系人项们} 改={set联系人} 加联系人去={p.customer ? `/customers/${p.customer.id}` : null} 带录音={!!录音.id} 看不到={(p.客户入口 ?? "详情") !== "详情"} />}
+      <ConfigProvider componentDisabled={交中 || undefined}><div style={{ display: "grid", gap: 12, gridTemplateColumns: "minmax(0, 1fr)" }}>
+        {摆联系人 && <ContactPick 值={联系人} 选项={联系人项们} 改={set联系人} 加联系人去={p.customer ? `/customers/${p.customer.id}` : null} 看不到={(p.客户入口 ?? "详情") !== "详情"} 别线={p.客户资料不给} 加不了={p.联系人加不了} 关窗={关} 带录音={!!录音.id} 带附件={附件们.some((f) => !是原文件(f))} 先问={带没存录音 ? 问了再走 : null} />}
         {错行("对接联系人")}
         {给AI && (
           <div className="follow-mode">

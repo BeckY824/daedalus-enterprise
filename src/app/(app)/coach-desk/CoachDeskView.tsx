@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 主管工作台（6.3）：电脑一屏一人一行，点开看项目和命中理由；手机同数据竖排（CSS 切）。
+ * 销售管理工作台（6.3）：电脑一屏一人一行，点开看项目和命中理由；手机同数据竖排（CSS 切）。
  * 数据和判定在服务端（lib/enterprise/coach-desk-db.ts）算好，这里只画；「发起教练主题」复用教练主题的发起动作。
  * 空值一律「—」，一行放不下用省略号 + 悬停看全。
  */
@@ -101,7 +101,7 @@ export default function CoachDeskView({ 数据 }: { 数据: 教练台数据 }) {
   const 开着的规则 = Object.entries(数据.配置).filter(([, v]) => v.开).length;
   return (
     <div className="cd-page wmod-page">
-      <PageHead title="主管工作台" subtitle={`我带的人 ${数据.行们.length} 位；${开着的规则} 条触发规则开着（规则在 设置 › 业务配置 里改）`} />
+      <PageHead title="销售管理工作台" subtitle={`我带的人 ${数据.行们.length} 位；${开着的规则} 条触发规则开着（规则在 设置 › 业务配置 里改）`} />
       {数据.行们.length === 0 ? <p className="cd-empty wmod">你名下还没有直属或虚线下属</p> : (
         <div className="cd-block wmod">
           <div className="cd-head" aria-hidden>

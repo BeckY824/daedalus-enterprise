@@ -44,6 +44,7 @@ import { 签约各币 } from "./export-table";
 import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, 转走项目预览of, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers"; import type { 删除设定 } from "@/components/DeleteAsk"; import 删申名 from "./DeletePendingName";
 import { useTransferConfirm } from "./useTransferConfirm";
+import { 转让草稿键 } from "@/lib/enterprise/transfer-ref";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import ImportHeadButton from "./ImportHeadButton";
 import { showUndo } from "@/components/UndoBar"; import { 能再撤 } from "@/lib/confirm-result";
@@ -1479,7 +1480,7 @@ export default 看别人时收(function CustomersView({
         // 要不要接手人确认（P-转-16）：不在这里猜，看 取转走 回来的「要确认」（服务端 转让走交接 同一个判定）
         原因选项={转让原因?.选项}
         门槛={转让原因?.门槛}
-        草稿键={`转让:${[...(转让框?.ids ?? [])].sort().join(",").slice(0, 200)}`}
+        草稿键={转让草稿键(转让框?.ids ?? [])}
         自己={转让原因?.自己}
         自动={转让框自动}
         批量={(转让框?.ids.length ?? 0) > 1}
@@ -1578,7 +1579,7 @@ export default 看别人时收(function CustomersView({
       {阶段太多 && <div role="status" className="cust-too-many">结果太多，请再加筛选条件</div>}
       {/* 看板视图：看板（ProjectsView 客户页）的分配、「→ 还有 N 列」画进筛选行右端那一格（board-slot.ts），不在看板上面另占一行 */}
       <看板工具位.Provider value={看板体 !== undefined ? 工具位 : undefined}>
-      <div ref={变形包} className="cu-morph-wrap">
+      <div ref={变形包} className={filters.star === "1" && !rows.length ? "cu-morph-wrap cu-star-empty" : "cu-morph-wrap"}>
       <DataList<CustomerRow>
         白底
         浮起操作条

@@ -184,9 +184,9 @@ describe("设置项注册表 守门", () => {
     for (const x of 弹窗) expect(x.位置).toMatch(/^在(「.+」弹窗|成员抽屉|勾选后的批量条)里$/);
   });
 
-  it("只开关筛选：只留类型=开关的项；词为空时全部开关都列；没有已删的 switches 段", () => {
+  it("只开关筛选：只留类型=开关的项；词为空时全部开关都列；含功能开关页（T-1106）这一段", () => {
     const 全 = new Set(设置项们.map((x) => x.段));
-    expect(全.has("switches")).toBe(false);
+    expect(全.has("switches")).toBe(true);
     const 全开关 = 搜设置("", 全, { 只开关: true });
     expect(全开关.length).toBeGreaterThan(5);
     for (const h of 全开关) expect(h.项.类型).toBe("开关");

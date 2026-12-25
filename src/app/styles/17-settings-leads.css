@@ -218,9 +218,9 @@
 :root:root .pane-drawer-phone .pane-rows { padding: 0 var(--s3) var(--s4); }
 :root:root .pane-drawer-phone .chat-new {
   justify-content: center; min-height: var(--hit-touch); margin-bottom: var(--s2);
-  border: 1px solid var(--line); border-radius: var(--r-card); font-size: var(--fs-body);
+  border: 1px solid var(--line); border-radius: var(--r-ctl); font-size: var(--fs-body);
 }
-:root:root .pane-drawer-phone .chat-row { min-height: var(--hit-touch); padding: 0 0 0 var(--s3); border-radius: var(--r-card); font-size: var(--fs-body); }
+:root:root .pane-drawer-phone .chat-row { min-height: var(--hit-touch); padding: 0 0 0 var(--s3); border-radius: var(--r-ctl); font-size: var(--fs-body); }
 :root:root .pane-drawer-phone .chat-row-b { align-self: stretch; padding-right: var(--hit-touch); }
 :root:root .pane-drawer-phone .chat-row-b:has(> .chat-row-tm) { align-items: center; }
 :root:root .pane-drawer-phone .chat-row-m { width: var(--hit-touch); height: var(--hit-touch); opacity: 1; color: var(--text-muted); font-size: var(--fs-note); }

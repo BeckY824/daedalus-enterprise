@@ -185,7 +185,7 @@ export function HoldToTalkPanel({ projectId, 项目名, 续, 关, 改传文件, 
     const 打断 = typeof 怎么 === "object" ? 怎么.打断 : undefined;
     set阶("收");
     try {
-      if (x.web) { if ((await x.web.停()) && !x.片们.length) { x.记?.清(); throw new Error(没录到话); } x.记?.记完(); }
+      if (x.web) { await x.web.停(); if (!x.片们.length) { x.web.取消(); x.记?.清(); throw new Error(没录到话); } x.记?.记完(); } // 等满 3 秒没停下、还是一片没有也照这条收（T-1022）：去 finish 只会一直被拒、录音钮锁死；取消() 之后晚到的片不再收
       if (x.fs) {
         const 段 = await x.fs.停();
         for (let i = 0; i * 片上限字节 < 段.数据.byteLength; i++) {

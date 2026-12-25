@@ -1,5 +1,6 @@
 /** 左目录里每一项底下那句话。放在组件外面，免得每次渲染重建 */
 export const 说明表: Record<string, string> = {
+  switches: "影响全员的，会先说清后果再生效",
   profile: "你的名字、职位",
   password: "改密码、看哪几台机器登录着",
   appearance: "浅色、深色还是跟随系统，和常用快捷键",

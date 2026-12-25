@@ -13,7 +13,9 @@ import { useLoginClearsListMemory } from "@/lib/local-pref";
  * 演示部署的门（CRM_DEMO_SWITCH=1，见 lib/enterprise/demo-switch.ts）：不要密码，按业务角色列出所有人，点谁就以谁进。
  * 进去以后左下角头像菜单里还能随时换人（AppShell 的「切换身份」），所以这里不用解释每个角色能干什么——进去看。
  */
-export default function DemoLogin({ 名单, 产品名, 去处 }: { 名单: 演示组[]; 产品名?: string; 去处?: string }) {
+export default function DemoLogin({ 名单, 产品名, 去处, 居中 }: {
+  /** 企业版：不要左栏（旧品牌和那句话都在左栏里） */
+  居中?: boolean; 名单: 演示组[]; 产品名?: string; 去处?: string }) {
   const [正在, set正在] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // 到了登录页就是换人 / 没人了：上一个人列表记的勾选、筛选、地址清掉（#381）
@@ -33,8 +35,8 @@ export default function DemoLogin({ 名单, 产品名, 去处 }: { 名单: 演�
   }
 
   return (
-    <div className="auth">
-      <AuthSide 门="自部署" 产品名={产品名} />
+    <div className={居中 ? "auth auth-solo" : "auth"}>
+      {!居中 && <AuthSide 门="自部署" 产品名={产品名} />}
       <main className="auth-main">
         <div className="auth-form demo-login">
           <div className="auth-mobile-mark" aria-hidden>

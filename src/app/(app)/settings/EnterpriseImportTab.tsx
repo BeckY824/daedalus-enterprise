@@ -30,7 +30,7 @@ import {
 import EnterpriseImportReport from "./EnterpriseImportReport";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
-import { useSettingsNote } from "./InlineNote";
+import { useSettingsNote } from "./InlineNote"; import { useFlip } from "./use-flip";
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 切换按钮样式 } from "@/lib/ent-import-switch";
 import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写标题, 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip"; import { SchemeAct, SchemeBar, WhyOff } from "@/components/SchemeC";
@@ -130,8 +130,8 @@ export default function EnterpriseImportTab() {
   // 删掉的除了批次「新建」那几条，还有同号客户上记的提醒、线索顺手建的客户和项目，所以不叫「新建的」，多出来的说一声（11-03 完成度 D7-8）
   const 撤回的话 = (r: 撤回一段结果, 动作: "撤回" | "恢复", 新建 = 0) =>
     动作 === "撤回"
-      ? `删掉这批建出来的 ${r.删掉} 条${r.删掉 > 新建 ? `（含同号客户上记的提醒、线索顺手建的客户和项目）` : ""}，更新过的还原 ${r.还原} 条${r.留下数 ? `；${r.留下数} 条后来又被改过，没动：${r.留下.slice(0, 5).join("；")}${r.留下数 > 5 ? "……" : ""}` : ""}`
-      : `恢复 ${r.恢复} 条${r.留下数 ? `；${r.留下数} 条没恢复：${r.留下.slice(0, 5).join("；")}${r.留下数 > 5 ? "……" : ""}` : ""}`;
+      ? `删掉这批建出来的 ${r.删掉} 条${r.删掉 > 新建 ? `（含同号客户上记的提醒、线索顺手建的客户和项目）` : ""}，更新过的还原 ${r.还原} 条${r.改挂 ? `；${r.改挂} 条沟通原来的项目已删，改挂到客户的潜客培育项目` : ""}${r.留下数 ? `；${r.留下数} 条后来又被改过，没动：${r.留下.slice(0, 5).join("；")}${r.留下数 > 5 ? "……" : ""}` : ""}`
+      : `恢复 ${r.恢复} 条${r.改挂 ? `；${r.改挂} 条沟通原来的项目已删，改挂到客户的潜客培育项目` : ""}${r.留下数 ? `；${r.留下数} 条没恢复：${r.留下.slice(0, 5).join("；")}${r.留下数 > 5 ? "……" : ""}` : ""}`;
 
   async function 写(b: 批次行) {
     const r = await 一直跑(b, "导入中", "applying", 正式导入一段);
@@ -195,7 +195,7 @@ export default function EnterpriseImportTab() {
                 {b.撤回账.动作 === "恢复"
                   ? `恢复 ${b.撤回账.恢复} 条`
                   : `删掉 ${b.撤回账.删掉} 条，还原 ${b.撤回账.还原} 条`}
-                {b.撤回账.留下数 ? `，${b.撤回账.留下数} 条没动` : ""}
+                {b.撤回账.改挂 ? `，${b.撤回账.改挂} 条沟通原项目已删、改挂潜客培育` : ""}{b.撤回账.留下数 ? `，${b.撤回账.留下数} 条没动` : ""}
               </Typography.Text>
             )}
             {b.撤回账?.留下.map((s, i) => (
@@ -532,11 +532,11 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
   const [忙, set忙] = useState<string | null>(null);
 
   /** 开关 / 频率改不成的原因（服务端返回，原样显示在开关旁） */
-  const [开关话, set开关话] = useState<Record<string, string>>({});
+  const [开关话, set开关话] = useState<Record<string, string>>({}); const [显, 先变] = useFlip();
   async function 改同步并显示(源: string, 改: Parameters<typeof 改同步>[1], 键: string) {
     const r = await 做(键, () => 改同步(源, 改));
-    if (!r) return;
-    set开关话((m) => ({ ...m, [源]: r.ok ? "" : r.原因 }));
+    if (!r) return false;
+    set开关话((m) => ({ ...m, [源]: r.ok ? "" : r.原因 })); return r.ok;
   }
 
   async function 做<T>(键: string, f: () => Promise<T>): Promise<T | null> {
@@ -595,9 +595,9 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                   )}
                   <Space wrap size={8}>
                     <WhyOff why={写挡}><Switch data-set-id="enterprise.map_switch" disabled={!!写挡}
-                      checked={设置.开}
+                      checked={显(设置.开, 源)}
                       loading={忙 === `开-${源}`}
-                      onChange={(v) => void 改同步并显示(源, { 开: v }, `开-${源}`)}
+                      onChange={(v) => void 先变(设置.开, v, () => 改同步并显示(源, { 开: v }, `开-${源}`), 源)}
                     /></WhyOff>
                     自动同步
                     <WhyOff why={写挡}><Select data-set-id="enterprise.map_select" disabled={!!写挡}

@@ -71,12 +71,12 @@ const 调 = (page: Page, 名: string) => page.evaluate((n) => ((window as unknow
 const 勾 = (page: Page, id: string) => page.locator(`tr[data-row-key='${id}'] .ant-checkbox-input`).check();
 const 批量条 = (page: Page) => page.locator(".list-sel-float");
 
-it("回收站态、能恢复：标题 + 计数、池子不亮、批量条只有「批量恢复到公海」，行上没有领取", async () => {
+it("回收站态、能恢复：标题 + 计数、池子收起、批量条只有「批量恢复到公海」，行上没有领取", async () => {
   const { page, errors } = await open({ 回收站: true });
   try {
     expect(await page.locator("h1").innerText()).toContain("公海回收站");
     expect(await page.locator(".pool-head-n").innerText()).toContain("2 位无效客户");
-    expect(await page.locator(".ant-segmented-item-selected").count()).toBe(0);
+    expect(await page.locator(".pool-pools .ant-segmented").count()).toBe(0);
     await page.getByRole("button", { name: /返回正常公海/ }).waitFor();
     expect(await page.getByRole("button", { name: /^领\s*取/ }).count()).toBe(0);
     expect(await page.getByRole("button", { name: /^恢\s*复$/ }).count()).toBe(2);
@@ -116,17 +116,15 @@ it("回收站态、没有恢复权限（销售管理、销售、渠道运营等�
   }
 });
 
-it("P0 回收站状态泄漏：回收站里点「全部」或任一正常池 → 地址无 quick、回第 1 页、批量条是正常公海的；「← 返回正常公海」同一条路", async () => {
-  for (const 怎么回 of ["全部", "线索池", "客户池", "返回"]) {
+it("P0 回收站状态泄漏：「← 返回正常公海」→ 地址无 quick、回第 1 页、批量条是正常公海的", async () => {
+  for (const 怎么回 of ["返回"]) {
     const { page } = await open({ 回收站: true });
     try {
-      if (怎么回 === "返回") await page.getByRole("button", { name: /返回正常公海/ }).click();
-      else await page.locator(".ant-segmented-item").filter({ hasText: new RegExp(`^${怎么回}`) }).click();
+      await page.getByRole("button", { name: /返回正常公海/ }).click();
       await page.locator("tr[data-row-key='c1']").waitFor();
       const url = await page.evaluate(() => (window as unknown as W).__url!);
       expect(url, 怎么回).not.toContain("quick");
       expect(url, 怎么回).not.toContain("page=");
-      if (怎么回 !== "全部" && 怎么回 !== "返回") expect(url, 怎么回).toContain(`attr=${encodeURIComponent(怎么回)}`);
       expect(await page.locator("h1").innerText(), 怎么回).toBe("公海");
       expect(await page.getByRole("button", { name: /返回正常公海/ }).count()).toBe(0);
       await 勾(page, "c2");

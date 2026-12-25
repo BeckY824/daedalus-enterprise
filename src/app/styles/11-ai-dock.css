@@ -216,6 +216,11 @@
 .att-files { list-style: none; margin: 12px 0 0; padding: 0; container: att-files / inline-size; }
 /* 企业版沟通记录上的截图、录音（F-跟进-07，projects/[id]/FollowAttachments.tsx）：长文件名折行不撑宽，录音条跟着栏宽缩 */
 .follow-att { margin-top: 6px; display: grid; gap: 6px; min-width: 0; }
+.att-broken-box { display: flex; align-items: center; justify-content: center; border-radius: var(--r-ctl); background: var(--hover); color: var(--text-muted); font-size: var(--fs-title); }
+.att-pic .att-broken-box { width: 96px; height: 96px; }
+.follow-att-pic .att-broken-box { width: 64px; height: 64px; }
+.att-pic .ant-image-img, .follow-att-pic .ant-image-img { object-fit: cover; }
+.att-broken-name { display: block; margin-top: 4px; font-size: var(--fs-note); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .follow-att-pics { display: flex; flex-wrap: wrap; gap: 8px; }
 .follow-att-pic { position: relative; width: 64px; }
 .follow-att-pic .ant-image, .follow-att-pic .ant-image-img { border-radius: 4px; display: block; }

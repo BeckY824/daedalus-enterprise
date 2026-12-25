@@ -115,7 +115,7 @@
 .ls-ho-name { display: flex; align-items: center; min-width: 0; }
 .ls-ho-name > a { flex: 1 1 auto; min-width: 0; }
 .ls-ho-lv-tag { display: none; flex: none; }
-@media (max-width: 767px) { .ls-ho-lv-tag { display: inline-block; margin-inline-start: 6px; flex: none; padding: 0 6px; border: 1px solid var(--line, currentColor); border-radius: var(--r-tag); font-size: var(--fs-min); line-height: 18px; vertical-align: middle; } }
+@media (max-width: 767px) { .ls-ho-lv-tag { display: inline-block; margin-inline-start: 6px; flex: none; vertical-align: middle; } }
 
 /* 下一步时刻（F-062）：一行省略。选择器本身不占位，弹层挂到 body。按下走 .ant-btn.row-act，不另写位移 */
 .nst-wrap { position: relative; display: inline-flex; align-items: center; max-width: 100%; min-width: 0; vertical-align: bottom; }
@@ -226,6 +226,22 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
     inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
     inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));
   }
+}
+
+/* ---------- 首页手机点击区（T-1110 第 6 条）：摘要条、待办行、卡片展开里的矮钮和字链接，可点高撑到 44 ----------
+   只撑上下、不改盒子和字；左右照旧（同意 / 驳回并排，左右撑会互抢）。上下两行都能点、行距装不下两个热区的，在行上留够 44。 */
+@media (pointer: coarse) and (max-width: 767px) {
+  :root:root :is(.home-todo-sum .sc-act, .home-cth-todo .sc-act, .home-cth-todo-a, .home-kpi-go, .home-kpi-close, .home-todo-meta a, .home-todo-proj, .home-giveup .sc-act, .home-giveup .sc-info, .home-share-confirm .sc-act) { position: relative; }
+  :root:root :is(.home-todo-sum .sc-act, .home-cth-todo .sc-act, .home-cth-todo-a, .home-kpi-go, .home-kpi-close, .home-todo-meta a, .home-todo-proj, .home-giveup .sc-act, .home-giveup .sc-info, .home-share-confirm .sc-act)::after {
+    content: ""; position: absolute; inset-inline: 0; inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
+  }
+  /* 卡片展开那一行上面紧挨着整张可点的卡头和口径钮：内容区留够 44，热区不往上伸进去 */
+  :root:root:root .home-kpi-body { box-sizing: content-box; min-height: var(--hit-touch); align-content: center; align-items: center; }
+  /* 首页状态行（指标卡上面）：说明小钮撑到 44×44，接收状态链接上下撑到 44；只撑热区、不改盒子。链接用 ::before，里面的说明钮才压在它上面、点得到 */
+  :root:root :is(.cli-frame > .sc-status, .home-receive-status > .sc-status) > .sc-info, :root:root .home-receive-status { position: relative; }
+  :root:root :is(.cli-frame > .sc-status, .home-receive-status > .sc-status) > .sc-info::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--hit-touch)) / 2)); }
+  :root:root .home-receive-status { margin-bottom: var(--s2); }
+  :root:root .home-receive-status::before { content: ""; position: absolute; inset-inline: 0; inset-block: min(0px, calc((100% - var(--hit-touch)) / 2)); }
 }
 
 /* ---------- 手机 AI 入口进顶栏（1216 总控定，取代悬浮球 + 让路）----------

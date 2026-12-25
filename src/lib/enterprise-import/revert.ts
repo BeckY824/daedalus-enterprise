@@ -20,9 +20,10 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { recordAudit, type Actor } from "../audit";
 import { 查完再写 } from "../check-then-write";
+import { 分片 } from "../sql-chunk";
 import { 看全部 } from "../team-scope";
 import { 外贸键 } from "../customer-extra";
-import { 锁定名们, 读现值, 改, 引用键, 摘联系人号, 记客户号, 记联系人号, 沟通没对上项目话, 读换人带走, 换人带走键, 撤回补的子表号, type 改的批 } from "./apply";
+import { 读现值, 改, 引用键, 摘联系人号, 记客户号, 记联系人号, 沟通没对上项目话, 读换人带走, 换人带走键, 撤回补的子表号, type 改的批 } from "./apply";
 import { 换负责人碰上移交 } from "./owner-blocks";
 import { 对照数据, 对照没动, 退对照 } from "./revert-ref";
 import { 带过来对不上 } from "../carry-over-db";
@@ -34,15 +35,13 @@ import { 判死不挪位置, 判死改不了 } from "./verdict-skip"; import { �
 import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过结算 } from "../project/settle-words";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
 import { 项目变了 } from "../enterprise/assign-write";
-import { 锁定类 } from "../enterprise/assign-derive";
 import { 归一分配落库 } from "../enterprise/assign-five-db";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 公海名打码 } from "../enterprise/phone-mask";
 import { 企业版只用项目 } from "../enterprise/project-only";
-import { 补待补的 } from "./nurture-rows";
-import { 沟通挂潜客培育 } from "../project/nurture";
+import { 补待补的, 导入沟通挂潜客培育, 待收沟通补建, 收回沟通补建, 改记挂到 } from "./nurture-rows";
 import { 要挂项目的类型 } from "../project/follow-needs-project-text";
 import { 企业版字典, 本套名 } from "../project/stage-dict";
 import { 不是同号留痕SQL } from "../enterprise/same-number-mark";
@@ -54,6 +53,7 @@ import { 并入了哪 } from "../enterprise/soft-delete";
 import { 项目单 } from "../enterprise/project-merge-guard";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 建回挂靠 } from "../enterprise/contact-main-link";
+import { 一致吗, 项目会退回, 转不动 } from "./revert-followup-back";
 import { 段占用, 恢复拦号, 恢复补的子表号, type 号查 } from "./revert-taken";
 
 type Tx = Prisma.TransactionClient;
@@ -67,7 +67,7 @@ const 明细上限 = 200;
 
 export type 留下明细 = { 实体: 实体; 外部ID: string; 名称: string; 原因: string };
 /** 存在批次 revertNote 里的账 */
-type 账 = { 动作: "撤回" | "恢复"; 删掉: number; 还原: number; 恢复: number; 留下数: number; 留下: 留下明细[] };
+type 账 = { 动作: "撤回" | "恢复"; /** 沟通原来挂的项目已删、改挂培育项目的条数 */ 改挂?: number; 删掉: number; 还原: number; 恢复: number; 留下数: number; 留下: 留下明细[] };
 export type 撤回结果 = { 状态: string; 完了: boolean; /** 点之前就已经撤完了（旧窗口再点），这次什么都没做（T-0954） */ 早撤过?: true } & Omit<账, "动作">;
 
 /** 撤回 / 恢复让客户回公海时，这一批补过的潜客培育项目已经有人动过：项目留在原负责人名下，列进留下（P-撤销-01） */
@@ -76,26 +76,12 @@ export const 培育留下话 = "这一批补的潜客培育项目已经有人动
 /** 别的地方正在处理这一行 / 这一批 */
 class 让位 extends Error {}
 /** 撤回改客户负责人时，导入那一步随客户带过去的活已经被人动过：整条不撤（不半撤，P-撤销-01） */
+export const 沟通培育留下话 = "为对不上项目的沟通建的潜客培育项目已经有人动过，项目留下没删";
 export const 带走对不上话 = "导入时随客户带过去的计划、待办或项目之后又被改过（换了人、做完了或删了）";
 
 const J = (v: unknown) => JSON.stringify(v);
 const 空账 = (动作: 账["动作"]): 账 => ({ 动作, 删掉: 0, 还原: 0, 恢复: 0, 留下数: 0, 留下: [] });
 
-/**
- * 撤回 / 恢复前核「导入之后有没有被人改过」：客户的分配方式现在会被系统按项目重算（1213A-B4），重算不算「有人改过」，比对时不看这一格；
- * 只有页面上人工改过（assignLock 有值）、或导入之后从公海领走（现值公海捞取，老数据可能没标记）才仍算改过。其余格照旧逐格比
- * 个人自持不算在内：重算本身会写它
- */
-async function 一致吗(tx: Tx, e: 实体, id: string, 现值: 值表, 期望: 值表): Promise<boolean> {
-  if (e !== "customer" || !("assignWay" in 期望)) return 一致(现值, 期望);
-  const 锁 = (await tx.customer.findUnique({ where: { id }, select: { assignLock: true } }))?.assignLock;
-  const 现 = 现值.assignWay == null ? "" : String(现值.assignWay).trim();
-  // 公海捞取按字典现名 + 原名认（设置里改名后新领的客户存的是新名；原名被别的项占了就不认）；字典名复用 apply.ts 按事务缓存的那份，同一事务只读一次
-  const 是公海捞取 = 现 !== "" && 锁定类(现, await 锁定名们(tx)) === "公海捞取";
-  if ((锁 && String(锁).trim() !== "") || 是公海捞取) return 一致(现值, 期望);
-  const { assignWay: _略, ...其余 } = 期望;
-  return 一致(现值, 其余);
-}
 /** T-0767：恢复时商机那行先把项目换回导入后的客户，挂着的跟进已经跟着过来——客户这一格正是要恢复成的样子，不算「撤回之后又改过」；别的格照比 */
 async function 已随项目过来(tx: Tx, 现值: 值表, 写过: 值表): Promise<boolean> {
   if (!现值.projectId || !写过.customerId || 现值.customerId !== 写过.customerId) return false;
@@ -280,12 +266,15 @@ async function 建回(tx: Tx, e: 实体, data: Record<string, unknown>, 批?: �
     const 原项目在 = !!projectNode && (await 是项目(tx, projectNode.projectId));
     let 改挂: { projectId: string; node: string } | null = null;
     if (!原项目在 && 批?.补培育 && 要挂项目的类型(String(主.type ?? ""))) {
-      改挂 = await 沟通挂潜客培育(tx, String(主.customerId ?? ""), 批.操作人);
+      改挂 = await 导入沟通挂潜客培育(tx, 批.批次Id, String(主.customerId ?? ""), 批.操作人); if (改挂 && projectNode) 批.改挂沟通 = (批.改挂沟通 ?? 0) + 1;
       if (!改挂) throw new 不动(沟通没对上项目话);
     }
     await tx.followUp.create({ data: 主 as Prisma.FollowUpUncheckedCreateInput });
     if (projectNode && 原项目在) await tx.followUpProject.create({ data: projectNode });
-    else if (改挂) await tx.followUpProject.create({ data: { followUpId: String((主 as { id?: unknown }).id), projectId: 改挂.projectId, node: 本套名(改挂.node, 企业版字典) } });
+    else if (改挂 && 批) {
+      const followUpId = String((主 as { id?: unknown }).id); await tx.followUpProject.create({ data: { followUpId, projectId: 改挂.projectId, node: 本套名(改挂.node, 企业版字典) } });
+      await 改记挂到(tx, 批.批次Id, followUpId, 改挂.projectId);
+    }
   }
 }
 
@@ -397,7 +386,8 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
       这批.撤回 = { 带走: 记录 };
     }
     这批.撤回导入 = true; // 1212A-70i：撤回是还原，改负责人不判跨业务线
-    await 改(tx, e, row.targetId, 回, 现值, new Date().toISOString(), 这批);
+    if (e === "followup") 这批.项目一起退 = (项目Id, 客户) => 项目会退回(tx, 源, 批次Id, 项目Id, 客户);
+    await 改(tx, e, row.targetId, 回, 现值, new Date().toISOString(), 这批).catch(转不动);
     实写 = 回;
     if (e === "customer") await 删空档案(tx, row.targetId);
     if (e === "followup") {
@@ -420,7 +410,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
   }
   if (ref) await 退对照(tx, ref, 原对照);
   await tx.entTrash.create({
-    data: { batchId: 批次Id, entity: e, targetId: row.targetId, data: J({ 还原: 还原了 ? 跟实写(拣(原, 键), 实写) : {} }), ref: ref ? J(ref) : null, rowId: row.id },
+    data: { batchId: 批次Id, entity: e, targetId: row.targetId, data: J({ 还原: 还原了 ? 跟实写({ ...拣(原, 键), ...("projectId" in 实写 ? { projectId: 实写.projectId } : {}) }, 实写) : {} }), ref: ref ? J(ref) : null, rowId: row.id },
   });
   return 还原了 ? "还原" : "无";
 }
@@ -483,7 +473,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
       const 这批: 改的批 = 批 ?? { 批次Id: row.batchId, 补培育: false };
       这批.还原写 = true; // 1213A-B4：恢复照原样写回，不看分配方式的锁
       await 恢复拦号(tx, 查, e, e === "customer" ? t.targetId : String(现值.customerId), 写回, row, 存的对照, { 原对照 });
-      await 改(tx, e, t.targetId, e === "opportunity" && 批?.撤回导入 ? await 判死不挪位置(tx, t.targetId, 写回, row) : 写回, 现值, new Date().toISOString(), 这批);
+      await 改(tx, e, t.targetId, e === "opportunity" && 批?.撤回导入 ? await 判死不挪位置(tx, t.targetId, 写回, row) : 写回, 现值, new Date().toISOString(), 这批).catch(转不动); if (e === "followup" && 写回.projectId) await 改记挂到(tx, row.batchId, t.targetId, String(写回.projectId));
       const 写过 = 解<值表>(row.written, {});
       if (键.includes("assignWay") && 规(写过.assignWay) !== 规(写回.assignWay)) await tx.entImportRow.update({ where: { id: row.id }, data: { written: J(跟实写(写过, 写回)) } });
       // 又换了一次客户负责人：这次带走了哪些重记进导入记录，下回撤回按它带回
@@ -513,16 +503,16 @@ function 原因(e: unknown): string {
   return `出错：${msg.trim().split("\n").pop()?.slice(0, 200) ?? ""}`;
 }
 
-function 记账(a: 账, 加: Partial<Record<"删掉" | "还原" | "恢复", number>>, 留: 留下明细[]): 账 {
+function 记账(a: 账, 加: Partial<Record<"删掉" | "还原" | "恢复" | "改挂", number>>, 留: 留下明细[]): 账 {
   const b = { ...a, 留下: [...a.留下] };
-  for (const [k, n] of Object.entries(加) as ["删掉" | "还原" | "恢复", number][]) b[k] += n;
+  for (const [k, n] of Object.entries(加) as ["删掉" | "还原" | "恢复" | "改挂", number][]) b[k] = (b[k] ?? 0) + n;
   b.留下数 += 留.length;
   for (const x of 留) if (b.留下.length < 明细上限) b.留下.push(x);
   return b;
 }
 
 /** 批次还在这个状态才往下走，顺手把这一趟的账记上 */
-async function 入账(tx: Tx, 批次Id: string, 状态: string, 动作: 账["动作"], 加: Partial<Record<"删掉" | "还原" | "恢复", number>>, 留: 留下明细[]) {
+async function 入账(tx: Tx, 批次Id: string, 状态: string, 动作: 账["动作"], 加: Partial<Record<"删掉" | "还原" | "恢复" | "改挂", number>>, 留: 留下明细[]) {
   const b = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { status: true, revertNote: true } });
   if (b?.status !== 状态) throw new 让位();
   const 旧 = 解<账 | null>(b.revertNote, null);
@@ -592,7 +582,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
       看全部(async () => {
         const 碰过 = new Set<string>();
         const 项目碰过 = new Set<string>();
-        const 加 = { 删掉: 0, 还原: 0 };
+        const 加: { 删掉: number; 还原: number; 改挂?: number } = { 删掉: 0, 还原: 0 };
         const 留: 留下明细[] = [];
         for (const row of 段) {
           // 先占住这一行：两个地方同时撤，晚到的那边让出来
@@ -601,7 +591,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
           try {
             const 批: 改的批 = { 批次Id, 补培育, 操作人: 用户.id };
             const r = await 撤一行(tx, 源, 批次Id, row, 碰过, 项目碰过, 批);
-            if (r !== "无") 加[r]++;
+            if (r !== "无") 加[r]++; if (批.改挂沟通) 加.改挂 = (加.改挂 ?? 0) + 批.改挂沟通;
             for (const 名 of 批.留下培育 ?? []) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: 名, 原因: 培育留下话 });
             if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: await 名称(tx, "customer", row.targetId, 解(row.written, {})), 原因: 批.分配留下 });
           } catch (e) {
@@ -632,6 +622,15 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
       await 入账(tx, 批次Id, "reverting", "撤回", {}, [{ 实体: row.entity as 实体, 外部ID: row.externalId, 名称: row.targetId, 原因: 原因(e) }]);
     });
 
+  const 取补建 = () => prisma.entImportRow.findMany({ where: 待收沟通补建(批次Id), orderBy: { id: "asc" }, take: 每趟条数 });
+  const 收一趟 = (段: 记的行[]) =>
+    查完再写((tx) => 看全部(async () => {
+      let 占到 = 0;
+      for (const 批ids of 分片(段.map((r) => r.id))) 占到 += (await tx.entImportRow.updateMany({ where: { id: { in: 批ids }, undo: null }, data: { undo: "撤了" } })).count;
+      if (占到 !== 段.length) throw new 让位();
+      const 留 = await 收回沟通补建(tx, 段);
+      await 入账(tx, 批次Id, "reverting", "撤回", {}, 留.map((x) => ({ 实体: "customer" as const, 外部ID: x.customerId, 名称: x.名, 原因: 沟通培育留下话 })));
+    }));
   const 跑过 = { 有: false };
   try {
     for (const e of [...实体顺序].reverse()) {
@@ -643,6 +642,8 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
           take: 每趟条数,
         });
       if (!(await 分段跑(截止, 跑过, 取, 一趟, 出错留下))) return 结果(批次Id);
+      // 沟通退完、退联系人和客户之前收掉为对不上的沟通建的培育项目（T-0668）：放到收尾才删，本批的客户、主联系人会因为挂着项目撤不掉。同样分段
+      if (e === "followup" && !(await 分段跑(截止, 跑过, 取补建, 收一趟, (r, x) => 出错留下({ ...r, entity: "customer" }, x)))) return 结果(批次Id);
     }
   } catch (e) {
     if (!(e instanceof 让位)) throw e;
@@ -698,7 +699,7 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
       看全部(async () => {
         const 碰过 = new Set<string>();
         const 项目碰过 = new Set<string>();
-        let 恢复 = 0;
+        let 恢复 = 0, 改挂 = 0;
         const 留: 留下明细[] = [];
         const 表 = await 段占用(tx, 段);
         for (const t of 段) {
@@ -708,7 +709,7 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
           try {
             const 批: 改的批 = { 批次Id, 补培育, 操作人: 用户.id };
             const 查: 号查 = { 表, 话: [] };
-            if (await 恢复一条(tx, t, row, 碰过, 项目碰过, 批, 查)) 恢复++;
+            if (await 恢复一条(tx, t, row, 碰过, 项目碰过, 批, 查)) 恢复++; 改挂 += 批.改挂沟通 ?? 0;
             if (查.话.length) 留.push({ 实体: t.entity as 实体, 外部ID: row?.externalId ?? "", 名称: await 名称(tx, t.entity as 实体, t.targetId, 解(t.data, {})), 原因: 查.话.join("；") });
             for (const 名 of 批.留下培育 ?? []) 留.push({ 实体: "customer", 外部ID: row?.externalId ?? "", 名称: 名, 原因: 培育留下话 });
             if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row?.externalId ?? "", 名称: await 名称(tx, "customer", t.targetId, 解(t.data, {})), 原因: 批.分配留下 });
@@ -723,7 +724,7 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
         await 重算最近跟进(tx, 碰过);
         await 跟着项目重算(tx, 状态开, 项目碰过);
         await 项目变了(tx, [...项目碰过]); // 1213A-B4：撤回 / 恢复一批，客户分配方式按库里当时状态重算
-        await 入账(tx, 批次Id, "restoring", "恢复", { 恢复 }, 留);
+        await 入账(tx, 批次Id, "restoring", "恢复", 改挂 ? { 恢复, 改挂 } : { 恢复 }, 留);
       }),
     );
   const 出错跳过 = (t: 回收行, e: unknown) =>

@@ -15,6 +15,7 @@ import { 金额, 合计文字, 按币种合计, 默认币种 } from "@/lib/curre
 import { 空值符 } from "@/lib/empty-value";
 import { 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
 import { 可开票币种 } from "@/lib/project/invoice-amount";
+import { 算式文字 } from "@/lib/project/fee-formula";
 import { 开票比字 } from "@/lib/project/settle-view";
 import { 回款比, 回款比没算话 } from "@/lib/project/payment-pct";
 import type { 钱格值 } from "@/lib/project/inline-edit";
@@ -142,7 +143,7 @@ export function 钱组行(c: 金额格上下文) {
             const 关 = 钱.关着可开票; // 「财务管理」关着没有 结算：服务端用同一个 可开票金额() 算好的数、币种、算式，这里只摆
             const 值 = 结 ? 结.可开票金额 ?? null : 关?.值 ?? null;
             const 手改 = p.可开票手改 != null;
-            const 算式 = 结 ? 结.费用卡?.算式 ?? "合同金额 − 居间费 − 其他费用" : 关?.算式 ?? "合同金额 − 居间费 − 其他费用";
+            const 算式 = (结 ? 结.费用卡?.算式 : 关?.算式) ?? 算式文字(undefined, p.费用显);
             return 值 === null ? 待填("可开票金额") : <><span className={值 < 0 ? "proj-one inv-neg" : "proj-one"} data-tip={值 < 0 ? "费用超过合同金额，请核对" : 手改 ? "财务手改过，以手改值为准" : 算式}>{钱字(金额(值, 结?.可开票币种 ?? 关?.币种 ?? 可开票币种({ contractCurrency: 钱.contractCurrency, currency: p.currency })))}{手改 ? "（已手改）" : ""}</span>{币种不同提示(手改 ? 0 : 结?.费用卡?.币种不同)}</>;
           })()}
         </div>

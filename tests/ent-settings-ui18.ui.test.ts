@@ -12,7 +12,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import V from '@/app/(app)/settings/SettingsView';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {查合并台账, 导出合并台账Action} from '@/app/(app)/settings/merge-ledger-actions';
-    window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><div className='shell'><main className='main app-content'><V business={DEFAULT_BUSINESS} {...p} 合并台账={{查:查合并台账,导出:导出合并台账Action}}/></main></div></App>);`);
+    window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><div className='shell'><main className='main app-content' style={{padding:'22px 26px'}}><V business={DEFAULT_BUSINESS} {...p} 合并台账={{查:查合并台账,导出:导出合并台账Action}}/></main></div></App>);`);
   卡包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import C from '@/app/(app)/settings/ProjectSettingsTab';

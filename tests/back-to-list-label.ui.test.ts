@@ -8,11 +8,11 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 
-let browser: Browser; let bundle: string;
+let browser: Browser; let bundle: string; let 走包: string;
 const plugin: Plugin = { name: "back-to-list-label", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
-  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){}});import {useSyncExternalStore as u} from 'react';const s=(f)=>{window.addEventListener('nav',f);return ()=>window.removeEventListener('nav',f)};export const usePathname=()=>u(s,()=>location.pathname);export const useSearchParams=()=>new URLSearchParams(u(s,()=>location.search));");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -26,9 +26,52 @@ beforeAll(async () => {
       <div id="plain"><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:false}}><BackToList 默认="线索"/></BusinessProvider></div>
     </>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
-  bundle = r.outputFiles[0].text; browser = await chromium.launch();
+  bundle = r.outputFiles[0].text;
+  走包 = (await build({ stdin: { contents: `
+    import React from 'react';import {createRoot} from 'react-dom/client';import {usePathname} from 'next/navigation';
+    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    import BackToList from '@/components/BackToList';import {ListMemory} from '@/components/ListReturn';
+    window.__去=(h)=>{history.pushState(null,'',h);window.dispatchEvent(new Event('nav'))};
+    function App(){const p=usePathname();return <BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><ListMemory/><span id="here">{p}</span>{p.startsWith('/customers/')&&<BackToList/>}</BusinessProvider>}
+    createRoot(document.getElementById('root')).render(<App/>);
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
+
+/*
+  从哪进来写回哪（T-1107）：真的 ListMemory + BackToList，换页用桩的 usePathname。
+  开票、复盘、渠道、公海、首页点进客户，左上写的、回的都是刚才那一页；按箭头在两位客户间换还是回原来那页
+*/
+async function 走(步: string[]) {
+  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://back.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto(`http://back.test${步[0]}`);
+  await page.addScriptTag({ content: 走包 });
+  for (const 去 of 步.slice(1)) {
+    await page.evaluate((h) => (window as unknown as { __去: (h: string) => void }).__去(h), 去);
+    await page.waitForFunction((h) => document.querySelector("#here")?.textContent === h.split("?")[0], 去);
+  }
+  const r = await page.locator("[data-testid=back-to-list]").evaluate((a) => ({ 字: a.textContent?.trim(), 去: a.getAttribute("href") }));
+  expect(errors).toEqual([]);
+  await page.close();
+  return r;
+}
+
+it("开票、复盘、首页点进客户：写的和回的都是刚才那一页（先看过渠道列表也不串）", async () => {
+  expect(await 走(["/channels", "/invoicing?page=2", "/customers/c1"])).toEqual({ 字: "返回开票", 去: "/invoicing?page=2" });
+  expect(await 走(["/channels", "/overview?tab=talk", "/customers/c1"])).toEqual({ 字: "返回复盘", 去: "/overview?tab=talk" });
+  expect(await 走(["/channels", "/dashboard", "/customers/c1"])).toEqual({ 字: "返回首页", 去: "/dashboard" });
+  expect(await 走(["/channels", "/pool/approvals", "/customers/c1"])).toEqual({ 字: "返回放回审批", 去: "/pool/approvals" });
+});
+
+it("公海、渠道列表进来照旧（带页码）；客户之间按箭头换人，还是回原来那页", async () => {
+  expect(await 走(["/invoicing", "/pool?page=3", "/customers/c1"])).toEqual({ 字: "返回公海（第 3 页）", 去: "/pool?page=3" });
+  expect(await 走(["/channels", "/invoicing", "/customers/c1", "/customers/c2"])).toEqual({ 字: "返回开票", 去: "/invoicing" });
+  // 回到开票再从渠道进同一位：按这一次的来处
+  expect(await 走(["/invoicing", "/customers/c1", "/channels", "/customers/c1"])).toEqual({ 字: "返回渠道列表", 去: "/channels" });
+});
 
 async function 字(记?: string) {
   const page = await browser.newPage(); page.setDefaultTimeout(5000);

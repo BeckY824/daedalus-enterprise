@@ -64,7 +64,7 @@ beforeAll(async () => {
         {id:'f1',type:'EMAIL',title:'客户本身的老跟进',content:'老记录',status:'已完成',duration:null,occurredAt:'2026-10-01T02:00:00.000Z',dueAt:null,participants:null,sourceText:null,ownerName:'QA',contactName:null,contactPosition:null,contactId:null,opportunityId:null,updatedAt:'2026-10-01T02:00:00.000Z',项目:null},
       ],
     };
-    window.__render=(企业,项目模式,加)=>root.render(<ConfigProvider locale={zhCN}><App><切换视图Provider value={!!加?.视图中}><BusinessProvider value={DEFAULT_BUSINESS}><Record customer={{id:'a',extra:null,name:'客户A',phone:'13800138000',school:'某某学校',grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z',...(加?.客户改??{})}} contacts={contacts} contracts={contracts} opportunities={[]} tasks={[]} plan={null} users={[]} channels={[]} aiEnabled={false} followUps={[]} followUpsHasMore={false} {...(企业?{项目们:[],旺旺们:['ww_buyer']}:{})} {...(项目模式?p14:{})} {...(加??{})} 历史变更={加?.历史?<HistoryChanges customerId='a' 摘要={加.历史} 当前项目={null} 客户名='客户A'/>:null}/></BusinessProvider></切换视图Provider></App></ConfigProvider>);
+    window.__render=(企业,项目模式,加)=>root.render(<ConfigProvider locale={zhCN}><App><切换视图Provider value={!!加?.视图中}><BusinessProvider value={DEFAULT_BUSINESS}><Record customer={{id:'a',extra:null,name:'客户A',phone:'13800138000',school:'某某学校',grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2000-01-01T02:00:00.000Z',...(加?.客户改??{})}} contacts={contacts} contracts={contracts} opportunities={[]} tasks={[]} plan={null} users={[]} channels={[]} aiEnabled={false} followUps={[]} followUpsHasMore={false} {...(企业?{项目们:[],旺旺们:['ww_buyer']}:{})} {...(项目模式?p14:{})} {...(加??{})} {...(加?.带项目区?{项目区:()=><div className='rec-zone'>占位</div>}:{})} 历史变更={加?.历史?<HistoryChanges customerId='a' 摘要={加.历史} 当前项目={null} 客户名='客户A'/>:null}/></BusinessProvider></切换视图Provider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -737,5 +737,22 @@ it("完成计划时记成项目进程、排了下次，再点撤销：原计划�
     await expect.poll(async () => (await 调()).map((x) => x[0])).toEqual(["savePlan", "completePlan"]);
     await page.getByRole("button", { name: "撤销" }).click();
     await expect.poll(async () => (await 调()).slice(2)).toEqual([["completePlan", "fp0", false], ["deletePlan", "新排的"]]);
+  } finally { await page.close(); }
+});
+it("T-1107：390 宽「客户资料」是抬头下面可展开的一行，默认收起、露全称和分配方式，其余顺序不动；宽屏不出这一行", async () => {
+  const page = await open(true, 390, true, { 客户改: { assignWay: "轮流分配" }, 带项目区: true });
+  try {
+    const 行 = page.getByTestId("cust-profile-row");
+    expect(await 行.innerText()).toMatch(/客户资料[\s\S]*客户A[\s\S]*分配方式 轮流分配/);
+    expect(await 行.getAttribute("aria-expanded")).toBe("false");
+    expect(await page.locator("[data-field='name']").isVisible()).toBe(false);
+    const 顶 = async (sel: string) => (await page.locator(sel).first().boundingBox())!.y;
+    expect(await 顶("[data-testid=cust-profile-row]")).toBeLessThan(await 顶("#cust-contacts"));
+    expect(await 顶("#cust-contacts")).toBeLessThan(await 顶(".rec-zone"));
+    await 行.click();
+    expect(await page.locator("[data-field='name']").isVisible()).toBe(true);
+    expect(await 顶("[data-field='name']")).toBeLessThan(await 顶("#cust-contacts"));
+    await page.setViewportSize({ width: 1280, height: 900 });
+    expect(await 行.isVisible()).toBe(false);
   } finally { await page.close(); }
 });

@@ -16,6 +16,7 @@ import type { 参与基准, 打分设置概况 } from "@/lib/enterprise/skill-sc
 import { 能力们, 权重合计, type 权重 } from "@/lib/enterprise/skill-score-rules";
 import { 读打分设置, 设打分开关, 设打分公司权重, 设打分个人权重, 设打分参与方 } from "./skill-score-actions";
 import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
+import { useFlip } from "./use-flip";
 
 const 好 = (x: unknown): 打分设置概况 | null => {
   const o = x as 打分设置概况 | null;
@@ -64,6 +65,8 @@ export default function SkillScoreCard() {
   const [人版, set人版] = useState<number | null>(null);
   const [错, set错] = useState<string | null>(null);
 
+  const [显, 先变] = useFlip();
+
   useEffect(() => {
     let 还在 = true;
     void 读打分设置().then((x) => 还在 && set概况(好(x)), () => {});
@@ -104,7 +107,7 @@ export default function SkillScoreCard() {
     }
   }
   async function 切开关(开: boolean) {
-    const r = await 做(() => 设打分开关(开), () => {});
+    const r = await 先变(!开, 开, () => 做(() => 设打分开关(开), () => {}));
     if (!r.ok) set错(r.error ?? "没改成");
   }
   const 改公司草 = (v: 草) => { if (公司草 == null) set公司版(概况.存档.版本); set公司草(v); };
@@ -134,8 +137,8 @@ export default function SkillScoreCard() {
         改权重、改上级占比都从下个月起生效：这个月所有人（打过的、没打的）仍用原来那一套；同一个月改几次，以最后一次为准。上级评、自评两个开关马上生效，已打的分按当时的设置。
       </p>
       <div className="cdc-master">
-        <Switch data-set-id="business.skill_score" aria-label="能力打分开关" checked={概况.开} disabled={禁} onChange={(v) => void 切开关(v)} />
-        <span>{概况.开 ? "已打开" : "已关闭（默认）"}</span>
+        <Switch data-set-id="business.skill_score" aria-label="能力打分开关" checked={显(概况.开)} disabled={禁} onChange={(v) => void 切开关(v)} />
+        <span>{显(概况.开) ? "已打开" : "已关闭（默认）"}</span>
       </div>
       {(概况.开 || !概况.开过) && (
         <>
