@@ -4,7 +4,7 @@
  * 这里只管摆和收草稿；谁能写、比价都在服务端判。
  */
 import { useViewAs } from "@/components/ViewAsContext";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Image, Input, InputNumber, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
@@ -17,6 +17,7 @@ import { fmtDateTime } from "@/lib/utils";
 import type { 建议价页 } from "@/lib/project/finance-board/price-db";
 import { 超限说明, 每条最多, 收的类型, 是图片 } from "@/lib/attachment-rules";
 import AskFinance from "./AskFinance";
+import { 建议价落点 } from "@/lib/project/finance-board/price-words";
 import { 存建议价Action, 存比价汇率Action } from "./price-actions";
 
 type 全页 = Extract<建议价页, { 能看: true }>;
@@ -160,6 +161,10 @@ function RateBlock({ projectId, 价币, 成交币, 汇率, 能填 }: { projectId
 
 export default function PriceCard({ projectId, 数据 }: { projectId: string; 数据: 建议价页 }) {
   const 看 = useViewAs();
+  // 通知、链接点进来带 #project-price：卡是后下载的，画出来再滚过去（同发货卡）
+  useEffect(() => {
+    if (window.location.hash === `#${建议价落点}`) document.getElementById(建议价落点)?.scrollIntoView?.({ block: "start" });
+  }, []);
   if (!数据.能看) {
     return (
       <Card size="small" title="参考底价" data-testid="price-card">

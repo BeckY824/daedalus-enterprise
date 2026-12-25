@@ -4,6 +4,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部, 系统写 } from "@/lib/team-scope";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 是交付 } from "../nodes";
 import { 已备货的备货状态 } from "../proj-fields";
 import { 发货停了, 放行依据, 放过了, 还要备货, 查真发过, 读备着的货, 记备着的货 } from "./shipment-gate";
@@ -44,6 +45,7 @@ const 岗位可写列 = ["stockStatus", "logisticsStatus", "trackingNo"];
 export async function 写项目货(tx: 事务, id: string, data: { stockStatus?: string | null; logisticsStatus?: string | null; trackingNo?: string | null }) {
   const 多 = Object.keys(data).filter((k) => !岗位可写列.includes(k));
   if (多.length) throw new Error(`发货这条路改项目只许三列，多出：${多.join("、")}`);
+  if (await 视图中跳过()) return null;
   return 系统写(() => 看全部(() => tx.project.update({ where: { id }, data: { stockStatus: data.stockStatus, logisticsStatus: data.logisticsStatus, trackingNo: data.trackingNo }, select: { id: true } })));
 }
 

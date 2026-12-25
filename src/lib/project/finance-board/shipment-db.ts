@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部, 系统写 } from "@/lib/team-scope";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 是币种 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -362,7 +363,7 @@ export async function 货已备好(me: 发货操作人, shipmentId: string, vers
   });
   if (!r.ok) return r;
   // 负责人早就提过申请的，备好就直接送财务（生产只能改到「已备好」，这一步是系统带的）
-  const 送 = await 系统写(() => 看全部(() => prisma.$transaction((tx) => 改单(tx, { 动作: "送财务", id: 单.id, me }))));
+  const 送 = (await 视图中跳过()) ? { ok: false as const } : await 系统写(() => 看全部(() => prisma.$transaction((tx) => 改单(tx, { 动作: "送财务", id: 单.id, me }))));
   await 给负责人(await 收件(r.分支.通知, org, p), p, "的货备好了", `ship-ready:${单.id}:${现在.getTime()}`);
   if (送.ok) await 通知待放行(await 收件(送.分支.通知, org, p), p, 单.id, 现在);
   return { ok: true, ...给岗位看(await 当场推进(me, p.id, 单.id)) };
@@ -420,7 +421,7 @@ export async function 点已发货(me: 发货操作人, shipmentId: string, x: {
     await 记日志(tx, me, p, `点了已发货${头.代话}`);
     return { ok: true as const };
   });
-  if (r.ok) {
+  if (r.ok && !(await 视图中跳过())) {
     // 发运看不到项目：阶段的应收日由系统记
     await 系统写(() => 看全部(() => 记阶段事件(me, p.id, "发货", 现在)));
     await 给负责人([p.ownerId], p, "发货了，收到后请点已签收", `ship-shipped:${单.id}`);

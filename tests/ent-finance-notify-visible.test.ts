@@ -160,7 +160,7 @@ describe("板块关着和原来一样", () => {
     await 入口.补底价();
     const x = await 看全部(async () => 拦的话与提醒(prisma, await 读组织(), { id: 项目id, name: "编造项目甲" }, "首款到账", ["编造缺项"]));
     expect(x.话).toBe("「首款到账」还差财务项：编造缺项；已提醒财务名单里的测试财务乙，等财务处理，处理好再推");
-    expect(await x.发提醒()).toBe(1);
+    expect(await x.发提醒()).toBeNull(); // 回 null = 发到了、话照说（回字 = 没提醒到）
     expect((await 通知(外)).map((n) => n.title).sort()).toEqual(["项目「编造项目甲」已进订单，还没填结算底价，请补上", "项目「编造项目甲」首款到账在等财务：编造缺项"].sort());
     expect(await 通知(管)).toHaveLength(0);
     await prisma.project.update({ where: { id: 项目id }, data: { node: "首款到账" } });

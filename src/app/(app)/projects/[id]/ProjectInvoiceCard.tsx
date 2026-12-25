@@ -234,6 +234,10 @@ export function ProjectInvoiceCard({ 数据, 开票 }: { 数据: 发票卡数据
     const a = 号 ? 可对?.find((x) => x.id === 号) : undefined;
     if (!a || !数据.能写) return;
     const t = setTimeout(() => {
+      // 参数用掉就去掉：刷新、切页签回来不再自动打开
+      const u = new URL(window.location.href);
+      u.searchParams.delete("askId");
+      window.history.replaceState(window.history.state, "", u);
       set新(带申请(新草稿(数据.默认币), a));
       document.getElementById(发票卡落点)?.querySelector<HTMLButtonElement>('.proj-fold-btn[aria-expanded="false"]')?.click();
     }, 0);

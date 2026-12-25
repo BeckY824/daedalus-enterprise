@@ -4,6 +4,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部, 系统写 } from "@/lib/team-scope";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 指定人们 } from "@/lib/enterprise/finance-people";
@@ -16,7 +17,7 @@ import { 备货位, 还要备货 } from "./shipment-gate";
 import { 有财务记录的自动建单人 as 自动建单人 } from "./has-records";
 
 export async function 进生产备货建发货单(tx: Prisma.TransactionClient, projectId: string, 从: { phase: string; node: string }, 到: { phase: string; node: string; result: string | null }): Promise<void> {
-  if (!财务板块开着() || 到.result || 到.phase !== 备货位.phase || 到.node !== 备货位.node || 节点序号(从, 企业版字典) >= 节点序号(备货位, 企业版字典)) return;
+  if (!财务板块开着() || 到.result || 到.phase !== 备货位.phase || 到.node !== 备货位.node || 节点序号(从, 企业版字典) >= 节点序号(备货位, 企业版字典) || (await 视图中跳过())) return;
   await 系统写(() => 看全部(async () => {
     // 有在走的、或已经发过签收过的（退回来重走不再建空单，真要再发由负责人点「需要发货」）
     if (await tx.entShipment.count({ where: { projectId, status: { not: "已取消" } } })) return;

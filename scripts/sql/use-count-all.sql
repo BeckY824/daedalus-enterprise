@@ -6,7 +6,8 @@
 -- 操作日志里 userId = system（或操作人名「系统」）的是自动动作（超时回收、补推等），不算有人用，整条排除。
 -- AI 用量（ai_use）按 entityId（功能名，见 lib/ai-usage.ts 的 AI_FEATURES）拆成一功能一行：audit-ai_use-<功能>；功能名不在表里的并进 audit-ai_use-other。
 -- 归 other（没映射、真归不了类；用例对账这一行）：
--- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai; legacy-transfer-approve:Project; legacy-transfer-reject:Project; legacy-transfer-request:Project; legacy-transfer-withdraw:Project; recon-import:ReconSheet; recon-money:Project; recon-payment:Project; recon-undo:Project; recon-undo:ReconSheet; shipment:Project; shipment-push:Project; shipment-stock:Project
+--   零合同补记、财务确认取消 / 留单是财务板块的处理动作，功能登记表里还没有财务板块这一项，同回款、发货先归这里。
+-- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai; legacy-transfer-approve:Project; legacy-transfer-reject:Project; legacy-transfer-request:Project; legacy-transfer-withdraw:Project; recon-import:ReconSheet; recon-money:Project; recon-payment:Project; recon-undo:Project; recon-undo:ReconSheet; shipment:Project; shipment-push:Project; shipment-stock:Project; contract-zero-fill:Project; project-cancel-confirm:Project; project-cancel-keep:Project
 WITH reg("feature", "switch") AS (VALUES
   ('guide-agent', NULL),
   ('prebrief-open', NULL),

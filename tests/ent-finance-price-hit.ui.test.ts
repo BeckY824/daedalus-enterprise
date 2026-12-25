@@ -71,6 +71,17 @@ async function 量(page: Page, 名: string, width: number) {
   return r;
 }
 
+it("带 #project-price 进来：价卡是后下载的，画出来再滚过去", async () => {
+  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  await page.route("http://price.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='project-price'></div><div id='root'></div>" }));
+  await page.goto("http://price.test/#project-price");
+  await page.evaluate(() => { Element.prototype.scrollIntoView = function () { (window as unknown as { __滚: string }).__滚 = this.id; }; });
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate(() => (window as unknown as { __开: (x: string) => void }).__开("财务"));
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __滚?: string }).__滚)).toBe("project-price");
+  await page.close();
+});
+
 describe.each([390, 1366])("参考底价 %i 宽", (w) => {
   const 够高 = (钮: Record<string, number>, 名: string) => { expect(钮[名], 名).toBeGreaterThanOrEqual(w < 768 ? 44 : 20); };
 

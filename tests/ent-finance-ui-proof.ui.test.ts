@@ -124,6 +124,21 @@ it("关着照旧：没有抬头、票种税点、流水号、付款方这几格"
   await inv.page.close(); await pay.page.close();
 });
 
+it("从财务「录发票」过来（?askId=）：打开表单选好那张申请，地址里的 askId 用掉；刷新不再自动打开", async () => {
+  const props = { 数据: 发票卡({ 发票们: [], 合计: [], 核对话: null }), 开票 };
+  const 路由 = async (page: Page) => { await page.addInitScript(() => { if (!sessionStorage.getItem("进过")) { sessionStorage.setItem("进过", "1"); history.replaceState(null, "", "/?project=p1&askId=a2#project-x"); } }); };
+  const { page, errors } = await open(1280, "inv", props, 路由);
+  await page.getByText("编造抬头乙 · ", { exact: false }).first().waitFor();
+  await expect.poll(() => page.evaluate(() => location.search + location.hash)).toBe("?project=p1#project-x");
+  await page.reload(); await page.addScriptTag({ content: bundle });
+  await page.evaluate((p) => (window as unknown as W).__render("inv", p as object), props);
+  await page.getByTestId("invoice-add").waitFor();
+  await page.waitForTimeout(200);
+  expect(await page.getByLabel("发票金额").count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
 /** 离开这一单再回来：整页重开，同一浏览器的草稿还在 */
 const 重开回款 = async (page: Page, 摆: object) => {
   await page.goto("http://proof.test"); await page.addStyleTag({ content: 样式() }); await page.addScriptTag({ content: bundle });
