@@ -800,7 +800,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
             </Button>
           </Dropdown>
         </Header>
-        <Content className="app-content" style={{ padding: "22px 26px" }}>
+        <Content className="app-content" style={{ padding: "var(--main-pad, 22px 26px)" }}>
           <ListMemory 自然={自然亮} />
           <PageFade 页={底下那页}>
             <槽位 名="main"><我Provider value={{ id: user.id, name: user.name }}><要跟Context.Provider value={要跟到了 ?? 要跟未到}>{children}</要跟Context.Provider></我Provider></槽位>
@@ -952,7 +952,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
 
       {/* antd 的 Content 自己就渲染成 <main>，外面不能再包一层：
           一个文档只能有一个 main，两个会让读屏和测试都认不出正文是哪块 */}
-      <main className="main app-content" style={{ padding: 正在视图 ? "44px 26px 22px" : "22px 26px" }}>
+      <main className="main app-content" style={{ padding: 正在视图 ? "var(--main-pad-view, 44px 26px 22px)" : "var(--main-pad, 22px 26px)" }}>
         {/*
           换页时正文淡进来（跳转优化 PR-A：180ms 只淡不移；原来 PR2 外壳 g.nav 还抬 4px）。**只有正文**——
           左栏和中栏不动，动的只是"这一页的内容换了"这件事本身。

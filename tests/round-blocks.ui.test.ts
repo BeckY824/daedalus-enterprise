@@ -1,6 +1,6 @@
 /**
  * T-0919 甲包：复盘（四个页签各档）、渠道（看板 / 列表 / 抽屉）、教练台、教练预览、能力矩阵、话术库换成和公海、客户页一样的灰底 + 圆角白块。
- *   每屏量：底是灰的；白块无描边、14 圆角、无阴影；块与块之间都是 16；块里没有第二层带边的框、没有蓝框；
+ *   每屏量：底是灰的；白块无描边、14 圆角（任务屏的卡走全站卡片档 --r-card，T-1101a1）、无阴影；块与块之间都是 16；块里没有第二层带边的框、没有蓝框；
  *   电脑宽筛选控件和分段都是 32 高（T-0911）；390 / 1024 / 1280 / 1440、深色、左栏收窄、AI 面板开着都不横滚
  * 看样子：ROUND_SHOT=<目录> 时每屏存一张。数据全是编造的，时间写死在过去、不跟今天走
  */
@@ -131,7 +131,7 @@ const 量 = (page: Page, 电脑: boolean) => page.evaluate((电脑) => {
   const 白 = (() => { const d = document.createElement("i"); d.style.background = "var(--shell-card-bg)"; 主.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })();
   const 块们 = 全.filter((e) => e.matches(".wmod, .btodo-list, .rbk-card, .rb-mod-card, .chan-dash-cell, .chan-dash-k, .btodo-card, .rkpi-i, .btodo-wrap > .btodo-notice"));
   const 控件 = "input, textarea, button, .ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-tag, .chan-dash-q, .ant-pagination *, .ant-checkbox *, .ant-input-number";
-  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== "14px" || (c.boxShadow !== "none" && !e.matches(".btodo-card.is-on")) || (c.backgroundColor !== 白 && !e.matches(".is-on")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
+  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== (e.matches(".btodo-card, .btodo-list, .btodo-notice") ? getComputedStyle(document.documentElement).getPropertyValue("--r-card").trim() : "14px") || (c.boxShadow !== "none" && !e.matches(".btodo-card.is-on")) || (c.backgroundColor !== 白 && !e.matches(".is-on")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
   const 带框 = 全.filter((e) => { if (e.matches(控件) || e.closest(".ant-select, .ant-btn, .ant-segmented")) return false; const c = getComputedStyle(e), r = e.getBoundingClientRect(); return ["Top", "Right", "Bottom", "Left"].every((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`)) >= 1 && !/rgba\(.*, 0\)|transparent/.test(c.getPropertyValue(`border-${s.toLowerCase()}-color`))) && r.width > 100 && r.height > 30; }).map(名);
   const 蓝 = ["--brand-line", "--brand"].map((v) => { const d = document.createElement("i"); d.style.color = `var(${v})`; 主.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
   const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".btodo-card.is-on, .ant-btn-primary, .cp-btn.primary, .ant-checkbox-inner, .ant-checkbox, .cp-btn.on, .cp-chip.btn.on, .pfun-bar, .ant-pagination-item-active") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);

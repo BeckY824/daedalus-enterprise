@@ -18,7 +18,7 @@ beforeAll(async () => {
     const 组织架构={部门:[],成员:[],能改:true,是老板:true,线索不设配额:false,线索分配:null,字段权限:{},字段权限挡:null,改权限:{},
       规则开着:{按组织看客户:true,线索分配:false,字段权限:false,市场复核:true,超时自动转:true,主动放弃:false,无意义沟通拦:true,免打扰:true},
       功能开关:{market_judge:true,scan_detect:true,auto_assign:true,finance_mgmt:false,feishu_inbound:false,paste_direct_write:false,paste_autofill:false}};
-    window.__render=()=>createRoot(document.getElementById('root')).render(<App><main className="main app-content" style={{padding:'22px 26px'}}>
+    window.__render=()=>createRoot(document.getElementById('root')).render(<App><main className="main app-content" style={{padding:'var(--main-pad, 22px 26px)'}}>
       <V business={DEFAULT_BUSINESS} users={[]} me={{id:'u1',name:'编造甲',email:'u1',role:'SALES',title:''}} isAdmin 身份="系统管理员" 企业版 我的角色={['director']} 组织架构={组织架构}
         logs={[]} llm={{source:null,baseUrl:'',model:'',keyMasked:null,options:[]}} aiUsage={[]} 机器={null}/></main></App>);`);
   browser = await chromium.launch();

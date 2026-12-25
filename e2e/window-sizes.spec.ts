@@ -7,7 +7,7 @@
  *     「新建跟进」780 高，700 的窗口里「保存」在窗外
  *   - 记录页：AI 栏的门槛按「还没有名单」时定的，15 寸 1512 宽时时间线不到 400，「直接记」折到第二行
  *   - 列表筛选行：1024 宽时整组筛选掉到「列」下面，看不见的「重置」又折到第二行，空出一截
- *   - 外接屏：面板开着时四张指标卡不分窗口一律两两一排；直接打开 /settings 白卡片拉满一千多
+ *   - 外接屏：面板开着时四张指标卡不分窗口一律两两一排；直接打开 /settings 白卡片拉满一千多（T-1106 起外框铺满是有意的，守里面内容的上限宽）
  */
 import { test, expect, type Page } from "@playwright/test";
 import { 连库, 清空业务数据, 造模拟数据 } from "./mock-data";
@@ -119,10 +119,15 @@ test("外接屏 2560：数据页四张指标卡一排；直接打开设置不铺
   const 顶 = await 卡.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(顶).size, `四格的顶：${顶.join(",")}`).toBe(1);
 
-  await page.goto("/settings");
-  const 设置 = page.locator(".set").first();
+  // T-1106 起设置页外框随窗口伸缩（原来守整块 ≤1040）；「不铺满」改守里面的卡、表单、设置行不拉满：上限 1000
+  await page.goto("/settings?tab=profile");
+  const 设置 = page.locator(".set.set-frame");
   await expect(设置).toBeVisible();
-  expect((await 设置.boundingBox())!.width).toBeLessThanOrEqual(1040);
+  expect((await 设置.boundingBox())!.width).toBeGreaterThan(1500);
+  await expect(page.locator("main section#profile .ant-form").first()).toBeVisible();
+  const 宽们 = await page.locator("main .set-sec:not([hidden]) :is(.ant-card:not(:has(.ant-table)), .org-rules, .ant-form)").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+  expect(宽们.length).toBeGreaterThan(0);
+  expect(Math.max(...宽们)).toBeLessThanOrEqual(1000);
 });
 
 /*

@@ -106,9 +106,9 @@ export async function 设沟通录音保留天(me: 人, 天: unknown, 确认段�
 }
 
 /** 点评、沟通录音两个开关同一套：谁能改、打开前要什么、写设置、留痕 */
-async function 设开关(me: 人, 开: boolean, 键: string, 现开着: () => Promise<boolean>, 名: string, 模块?: "coach-recording"): Promise<结果> {
+async function 设开关(me: 人, 开: boolean, 键: string, 现开着: () => Promise<boolean>, 名: string, 要录音模块 = false): Promise<结果> {
   if (!企业版()) return { ok: false, error: "只有企业版能用" };
-  if (开 && 模块 && !能力(模块) && (await 能改(me))) return { ok: false, error: "录音功能模块关着，先打开模块" };
+  if (开 && 要录音模块 && !能力("coach-recording") && (await 能改(me))) return { ok: false, error: "录音功能模块关着，先打开模块" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能改（切换视图时不能改）" };
   if (开 === (await 现开着())) return { ok: true, 概况: await 概况of(me) };
   const 没好 = 开 ? await 没配好话() : null;
@@ -125,7 +125,7 @@ export async function 设录音点评开关(me: 人, 开: boolean): Promise<结�
 /** 沟通录音开关（T-0519 单 3）：默认关，和点评分开 */
 export async function 设沟通录音开关(me: 人, 开: boolean): Promise<结果> {
   // 现值直接读设置：沟通录音开着() 还看模块，模块关着时拿它比，点「关」不落库、点「开」报成功却还显示关
-  return 设开关(me, 开, 沟通录音开关键, async () => (await getSetting<boolean>(沟通录音开关键)) === true, "沟通录音", "coach-recording");
+  return 设开关(me, 开, 沟通录音开关键, async () => (await getSetting<boolean>(沟通录音开关键)) === true, "沟通录音", true);
 }
 
 /**

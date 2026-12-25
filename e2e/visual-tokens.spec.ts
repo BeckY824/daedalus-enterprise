@@ -140,7 +140,7 @@ test("灰度：说明文字最浅到 --text-muted，#9ca3af 不许当正文", as
   expect(太浅, `这些文字比 --text-muted 还浅，读不了：\n${太浅.join("\n")}`).toEqual([]);
 });
 
-test("表格：表头 36、行高 40，一屏 15 行以上", async ({ page }) => {
+test("表格：表头 40、行高 40，一屏 15 行以上", async ({ page }) => {
   await 登录(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/customers");
@@ -157,7 +157,7 @@ test("表格：表头 36、行高 40，一屏 15 行以上", async ({ page }) =>
     };
   });
 
-  expect(量.表头, `表头 ${量.表头}px，规范是 36`).toBeLessThanOrEqual(38);
+  expect(量.表头, `表头 ${量.表头}px，规范是 40`).toBeLessThanOrEqual(42); // T-1101a1 表头改 40
   const 超高 = 量.行高.filter((h) => h > 40);
   expect(超高, `这些行超过 40px：${超高.join(", ")}`).toEqual([]);
   // 表格顶往下能塞几行。40 一行，一屏要够 15 行才算「能扫」

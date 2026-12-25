@@ -8,6 +8,8 @@
 :root:root .set.set-frame > .set-body { background: var(--panel); border: 0; border-radius: 0 0 var(--r-pop) 0; box-shadow: none; padding: var(--s5); }
 /* 第二栏、顶栏浅灰底（U373，T-1106 样张） */
 .set-frame .set-nav { background: var(--workbench); }
+/* 窄屏页签条右沿的渐隐要渐到上面这个底色，不然浅色下是一条白边 */
+.set-frame .set-nav[data-more-right]::after { background: linear-gradient(to right, transparent, var(--workbench)); }
 .set-frame .set-nav-grp { display: flex; align-items: center; gap: var(--s2); min-height: 42px; }
 .set-frame .set-nav .set-nav-grp .anticon { display: inline-flex; flex: none; margin: 0; font-size: var(--fs-section); color: inherit; }
 .set-frame .set-nav-g + .set-nav-g { margin-top: 0; }
@@ -55,12 +57,12 @@
 .sw-notes { position: sticky; bottom: var(--s3); z-index: 5; display: flex; flex-direction: column; align-items: flex-end; }
 .sw-notes > .set-note { position: static; }
 
-/* 左边段名 + 一句话，右边内容；窄于 1000 上下排。成员表和记录类的表整宽铺开 */
+/* 左边段名 + 一句话，右边内容；窄于 1000 上下排。成员表、线索分配表和记录类的表整宽铺开（线索分配表挤在右列里 Windows 1024 会多撑出） */
 @media (min-width: 1000px) {
-  .set-frame .set-sec:not([hidden]):not([data-set-sec="switches"], [data-set-sec="members"], [data-set-sec="imports"], [data-set-sec="exports"], [data-set-sec="merges"], [data-set-sec="trash"], [data-set-sec="audit"], [data-set-sec="blocks"]) { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); column-gap: var(--s5); align-content: start; align-items: start; }
+  .set-frame .set-sec:not([hidden]):not([data-set-sec="switches"], [data-set-sec="members"], [data-set-sec="lead"], [data-set-sec="quota"], [data-set-sec="assign"], [data-set-sec="imports"], [data-set-sec="exports"], [data-set-sec="merges"], [data-set-sec="trash"], [data-set-sec="audit"], [data-set-sec="blocks"]) { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); column-gap: var(--s5); align-content: start; align-items: start; }
   .set-frame .set-sec:not([data-set-sec="switches"]) > .set-sec-top, .set-frame .set-sec:not([data-set-sec="switches"]) > .set-sec-sub { grid-column: 1; }
   .set-frame .set-sec > .set-sec-main { grid-column: 2; grid-row: 1 / span 3; }
-  .set-frame .set-sec:is([data-set-sec="members"], [data-set-sec="imports"], [data-set-sec="exports"], [data-set-sec="merges"], [data-set-sec="trash"], [data-set-sec="audit"], [data-set-sec="blocks"]) > .set-sec-main { grid-row: auto; }
+  .set-frame .set-sec:is([data-set-sec="members"], [data-set-sec="lead"], [data-set-sec="quota"], [data-set-sec="assign"], [data-set-sec="imports"], [data-set-sec="exports"], [data-set-sec="merges"], [data-set-sec="trash"], [data-set-sec="audit"], [data-set-sec="blocks"]) > .set-sec-main { grid-row: auto; }
   .sw-group { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); column-gap: var(--s5); align-items: start; }
 }
 
@@ -74,9 +76,8 @@
     .set-frame > .set-nav { padding: var(--s2); }
     .set-frame .set-nav [role="tab"] { padding-left: 36px; }
   }
-  /* 抵掉外框的 22px 26px，四周只留 8px（左边贴着左栏） */
-  .app-content .set-box { margin: -14px -18px -14px -26px; }
-  .has-ai-fab .app-content .set-box { margin-bottom: calc(8px - var(--ai-room)); }
+  /* 四周只留 8px（左边贴着左栏）：外框的行内内边距读这几个变量，不用负边距去抵它——抵的数和实际内边距对不上就整页横滚。-view＝查看视角条浮在顶上时，cap-gap＝Windows 窗口按钮条 */
+  .app-content:has(.set-box) { --main-pad: 8px 8px 8px 0; --main-pad-view: 30px 8px 8px 0; --main-pb: 8px; --main-cap-gap: -6px; }
 }
 
 @media (max-width: 767px) {

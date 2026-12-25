@@ -22,8 +22,8 @@ const plugin: Plugin = { name: "overdue-switch", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__refresh=(window.__refresh||0)+1},push(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^\.\.?\/LeadAssignCard$/, "export default function C(){return null}");
   stub(/^\.\.?\/FeishuConnectCard$/, "export default function F(){return null}");
-  stub(/^\.\.?\/FeishuPushSwitch$/, "export default function P(){return null}");
-  stub(/^\.\.?\/OrgSyncCard$/, "export default function S(){return null}");
+  stub(/^\.\.?\/FeishuPushSwitch$/, "export default function P(){return null}export const useFeishuPush=()=>null;");
+  stub(/^\.\.?\/OrgSyncCard$/, "export default function S(){return null}export const useSyncSwitches=()=>({行们:[],错:null,提示条:null});");
   stub(/^\.\.?\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=f;
     export const 设规则=async(...a)=>{(window.__调用||(window.__调用=[])).push(a);return{ok:true}};`));
   stub(/^\.\.\/paste-switch-actions$/, `export const 设粘贴开关=${空跑};`);

@@ -29,7 +29,7 @@
    正文的内边距是 AppShell 里写在行内的，所以这里要 !important。拖动把手就是这一条 */
 html.os-win .shell-desktop .rail { padding-top: 14px; }
 html.os-win .shell-desktop .drag-strip { height: var(--caption-h); }
-html.os-win .shell-desktop .main { padding-top: calc(var(--caption-h) + 8px) !important; }
+html.os-win .shell-desktop .main { padding-top: calc(var(--caption-h) + var(--main-cap-gap, 8px)) !important; }
 /* 整页是跟着窗口滚的，右上角那三颗系统按钮却是盖在网页上面、不跟着滚。2026-10-19 客户截图：
    跟进记录往下滚一点，页头右边的「记录跟进」整颗钻到按钮底下、「计划」只剩左半截，像被窗口切掉了。
    正文顶上垫一条和系统按钮同高、同底色、不跟着滚的带子：滚上去的内容整条没进带子里，不再被三颗按钮切成半截 */
