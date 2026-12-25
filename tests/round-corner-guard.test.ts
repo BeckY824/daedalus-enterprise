@@ -76,6 +76,7 @@ const 方框: Record<string, string> = {
   "styles/17-settings-leads.css .btodo-col-h > .btodo-col-n": "一个数字：无框无底",
   "styles/17-settings-leads.css .btodo-list > .btodo-board > .btodo-col": "看板里拼在一起的列",
   "styles/19-shell-1207.css .cli-ck .cli-frame": "对话区内层框整个去掉，外面是圆角白卡",
+  "(app)/invoicing/board/batches.css .bt-scroll": "手机上表格拆成一张张圆角卡，外层没有底色",
   "styles/19-shell-1207.css .list-wmod .ant-table-wrapper .ant-table": "表格通栏铺到白块两边",
   "styles/19-shell-1207.css .list-wmod .ant-table-wrapper .ant-table-container": "表格通栏铺到白块两边",
   "styles/19-shell-1207.css .wmod.ant-card .ant-table-wrapper .ant-table": "卡片里的表格不另画圆角",
