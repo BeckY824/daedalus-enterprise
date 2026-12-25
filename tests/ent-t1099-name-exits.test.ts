@@ -604,6 +604,8 @@ import { 项目页去向, 读项目详情 } from "@/app/(app)/projects/[id]/load
 import { 财务板块键 } from "@/lib/project/finance-board/switch";
 import { setSetting } from "@/lib/settings";
 import { 指定人键 } from "@/lib/enterprise/finance-people-core";
+import { 我的异议 } from "@/lib/enterprise/objection";
+import { 待手工退回们 } from "@/lib/enterprise/objection-judge";
 import { 写能力开关, 载入能力开关 } from "@/lib/capability-store";
 
 describe("读数库与边角：发货待办、首页待办、像的老客户、市场转向地址、合并申请另一个项目", () => {
@@ -627,7 +629,7 @@ describe("读数库与边角：发货待办、首页待办、像的老客户、�
     expect(出).toContain("138****9999");
     expect(出).not.toMatch(号);
   });
-  it("发货待办页：市场身份同时在生产名单里，客户名打码、客户编号不下发", async () => {
+  it("发货待办页：市场身份同时在生产名单里，客户名照给全名（发货要照着寄），客户编号不下发", async () => {
     for (const k of ["finance-mgmt", 财务板块键] as const) await 写能力开关(k, true);
     await 载入能力开关();
     try {
@@ -635,13 +637,26 @@ describe("读数库与边角：发货待办、首页待办、像的老客户、�
       invalidateSettingsCache(); 忘掉企业版范围();
       await raw.entShipment.create({ data: { projectId: 项, requestedAt: new Date(), status: "已发货" } });
       const 出 = 全文(await 市(() => ShippingPage()));
-      expect(出).toContain("138****9999");
-      expect(出).not.toMatch(号);
+      expect(出).toMatch(号);
+      expect(出).not.toContain("****");
       expect(出).not.toContain(客);
     } finally {
       for (const k of ["finance-mgmt", 财务板块键] as const) await 写能力开关(k, false);
       await 载入能力开关();
     }
+  });
+  it("转让异议页：原负责人看不了这位的号码，对象、转让原因都打码", async () => {
+    const 行 = { customerId: 客, kind: "客户", objectorUserId: "nm_mm2", operatorUserId: "nm_x", toOwnerId: "nm_x", targetName: "名单客13812349999", expiresAt: new Date(Date.now() + 86_400_000) };
+    await raw.entTransferObjection.createMany({ data: [{ ...行, targetKey: "a", ownerLogId: "nm_o1" }, { ...行, targetKey: "b", ownerLogId: "nm_o2", status: "待裁定", submittedAt: new Date() }] });
+    try {
+      const { 能提, 已提 } = await 市(() => 我的异议("nm_mm2"));
+      expect([能提[0].对象, 已提[0].对象]).toEqual(["名单客138****9999", "名单客138****9999"]);
+      await raw.entTransferObjection.updateMany({ where: { objectorUserId: "nm_mm2" }, data: { status: "待手工退回" } });
+      const 退 = await 市(() => 待手工退回们());
+      expect(退).toHaveLength(2);
+      expect(全文(退)).toContain("138****9999");
+      expect(全文(退)).not.toMatch(号);
+    } finally { await raw.entTransferObjection.deleteMany({ where: { objectorUserId: "nm_mm2" } }); }
   });
   it("市场成员点进已分出去的项目：转向地址里不带完整号，仍能按名字那段搜到", async () => {
     for (const [id, role, managerId] of [["nm_mm3", "marketing_mgr", null], ["nm_t3", "channel_ops", "nm_mm3"], ["nm_t4", "channel_ops", "nm_t3"]] as const) {

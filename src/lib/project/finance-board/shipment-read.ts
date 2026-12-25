@@ -18,7 +18,7 @@ import { 内容版本 } from "./content-version";
 const 岗位列 = {
   id: true, seq: true, content: true, status: true, readyAt: true, requestedAt: true, expectedAt: true, method: true, address: true, receiverName: true, receiverPhone: true,
   arrangedAt: true, pickupAt: true, arrangeNote: true, trackingNo: true, shippedAt: true, signedAt: true,
-  project: { select: { phase: true, result: true, customer: { select: { id: true, name: true } } } },
+  project: { select: { phase: true, result: true, customer: { select: { name: true } } } },
 } satisfies Prisma.EntShipmentSelect;
 type 库 = Pick<Prisma.TransactionClient, "entShipment">;
 
@@ -38,7 +38,7 @@ export async function 岗位发货单们(岗位: "生产" | "发运", me: 谁, o
     where: 待办条件(), select: 岗位列, orderBy: [{ expectedAt: { sort: "asc", nulls: "last" } }, { id: "asc" }],
   }));
   // 离开订单阶段、标了异常结局的不再挂着（已发货的留着，等签收）
-  return 行们.filter((x) => x.status === "已发货" || !发货停了(x.project)).map(({ project, status, ...r }) => ({ ...r, status: status === "不同意" ? "待放行" : status, 客户: project.customer?.name ?? null, 客户id: project.customer?.id ?? null, 版本: 内容版本(r) }));
+  return 行们.filter((x) => x.status === "已发货" || !发货停了(x.project)).map(({ project, status, ...r }) => ({ ...r, status: status === "不同意" ? "待放行" : status, 客户: project.customer?.name ?? null, 版本: 内容版本(r) }));
 }
 
 /** 一个项目的全套发货单：按调用人的读范围查得到项目才给；不能看金额的不给欠款那几项和放行原因 */

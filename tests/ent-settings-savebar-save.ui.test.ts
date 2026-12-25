@@ -179,6 +179,11 @@ it("只换 AI 服务商也算改动", () => 走("AI", async (page) => {
   await page.locator('[data-set-id="ai.provider"]').click();
   await page.locator(".ant-select-item-option").nth(1).click();
   await 条(page).getByText("有 1 处要在卡上单独保存").waitFor();
+  // 外层大容器也带着同一个 key（焦点落在卡外时会标上去）：点那行仍闪真正的那张卡，不是大容器
+  await page.evaluate(() => { document.querySelector('[data-own-save="ai-llm"]')!.parentElement!.dataset.dirtyKey = "ai-llm"; });
+  await 条(page).getByText("有 1 处要在卡上单独保存").click();
+  await page.waitForFunction(() => document.querySelector(".set-hit") !== null);
+  expect(await page.locator(".set-hit").getAttribute("data-own-save")).toBe("ai-llm");
 }), 60_000);
 
 it("放弃后马上离开再回来：简介是存好的值，不带回、不计数", () => 走("简介", async (page) => {

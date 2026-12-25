@@ -36,7 +36,7 @@ export function DirtyMark({ k, n, 动作 }: { k: string; n: number; 动作: 草�
 /** 滚到第一张要单独保存的卡：卡上标了 data-own-save 的认它，没标的认登记时焦点所在的卡 */
 function 去单独卡() {
   for (const k of 单独键们()) {
-    const 卡 = document.querySelector<HTMLElement>(`[data-own-save="${k}"], [data-dirty-key="${k}"]`);
+    const 卡 = document.querySelector<HTMLElement>(`[data-own-save="${k}"]`) ?? document.querySelector<HTMLElement>(`[data-dirty-key="${k}"]`); // 分两次找：外层大容器也可能带着同一个 key 且排在前面
     if (!卡) continue;
     卡.scrollIntoView({ block: "center", behavior: "smooth" });
     闪(卡, "set-hit", 1500);

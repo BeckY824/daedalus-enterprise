@@ -72,10 +72,13 @@ const 签约条件 = [
  * 另带上打开前就登记过回款、却没有签约痕迹的单（旧款单）：这些款不进财务待办，只在「历史未核」里找得到；已经丢单、纠纷取消、作废的不带（没有应收，回款在项目页看）
  */
 async function 读项目(打开: Date | null) {
-  const 没丢 = [{ result: null }, { result: "异常状态", OR: [{ exceptionCategoryId: null }, { exceptionCategoryId: { notIn: ["dispute-cancel", "void"] } }] }]; // 项目停滞不算丢（同 due-remind 停了）
-  const 旧款 = 打开 ? { OR: 没丢, entPayments: { some: { createdAt: { lt: 打开 } } } } : null;
+  const 旧款 = 打开 ? {
+    // 没丢的单；项目停滞不算丢（同 due-remind 停了）
+    OR: [{ result: null }, { result: "异常状态", OR: [{ exceptionCategoryId: null }, { exceptionCategoryId: { notIn: ["dispute-cancel", "void"] } }] }],
+    entPayments: { some: { createdAt: { lt: 打开 } } },
+  } : null;
   // 打开后又登记、确认过新款的，照原来的分法走（新款要进「启用后」）
-  const 不算旧款单 = 打开 ? [...签约条件, { entPayments: { some: { createdAt: { gte: 打开 }, confirmedAt: { not: null } } } }] : [];
+  const 不算旧款单 = 打开 ? { OR: [...签约条件, { entPayments: { some: { createdAt: { gte: 打开 }, confirmedAt: { not: null } } } }] } : {};
   const [项目们, 旧款们, 签过们] = await 看全部(() => Promise.all([
     prisma.project.findMany({
       where: { deletedAt: null, OR: [...签约条件, { entPayments: { some: { confirmedAt: { not: null } } } }, ...(旧款 ? [旧款] : [])] },
@@ -84,7 +87,7 @@ async function 读项目(打开: Date | null) {
     }),
     // 不用 NOT：结局、合同状态这些空着的列会让整行两头都不算
     旧款 ? prisma.project.findMany({ where: { deletedAt: null, ...旧款 }, select: { id: true } }) : [],
-    旧款 ? prisma.project.findMany({ where: { deletedAt: null, AND: [旧款, { OR: 不算旧款单 }] }, select: { id: true } }) : [],
+    旧款 ? prisma.project.findMany({ where: { deletedAt: null, AND: [旧款, 不算旧款单] }, select: { id: true } }) : [],
   ]));
   const 签过 = new Set(签过们.map((p) => p.id));
   return { 项目们, 旧款单: new Set(旧款们.map((p) => p.id).filter((id) => !签过.has(id))) };

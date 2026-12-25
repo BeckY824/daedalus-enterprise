@@ -15,6 +15,7 @@
  *   - 提成：EntCommission 按项目存、固定后不带负责人，所以已计提的不动、未计提的随项目负责人走，这里不用另写。
  * 整个退回在一个事务里，任何一步对不上整笔回滚（不会退一半）。
  */
+import { 名字打码器 } from "./name-mask";
 import { 过了早间提醒时刻 } from "./morning-notice-time";
 import { 刷新公司自定日 } from "./cn-workday";
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
@@ -185,6 +186,7 @@ async function 填行(行们: EntTransferObjection[], 看退回: boolean, 我?: 
   const 现裁 = await 重算裁定人们(行们.filter((r) => r.status === 异议待裁定));
   const 现裁名 = new Map((await 分段查([...new Set([...现裁.values()].flatMap((x) => x.ids))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const org = 我 ? await 读组织() : null;
+  const 打 = await 名字打码器(我); // 对象、原因这些键整页打码认不出（T-1099）
   const 出: 待裁定行[] = [];
   for (const r of 行们) {
     const 裁 = 现裁.get(r.id);
@@ -195,11 +197,11 @@ async function 填行(行们: EntTransferObjection[], 看退回: boolean, 我?: 
     const 原因原文 = 日志.get(r.ownerLogId ?? r.mergeId ?? "")?.reason ?? "";
     const 退回原文 = 旧 ? 旧.退回说明 : 评 && !评.自动 ? 评.原因 : "";
     出.push({
-      id: r.id, 类别: r.kind === "项目" ? "项目" : r.kind === 合并异议类 ? "项目合并" : "客户", 对象: 公海名打码(r.targetName, 在公海), 客户名: 公海名打码(客户名.get(r.customerId) ?? "", 在公海),
-      异议人: 名.get(r.objectorUserId) ?? "", 理由: r.reason ?? "", 转让原因: 引号里的号码型名(原因原文, 在公海),
+      id: r.id, 类别: r.kind === "项目" ? "项目" : r.kind === 合并异议类 ? "项目合并" : "客户", 对象: 打.名(公海名打码(r.targetName, 在公海), r.customerId), 客户名: 打.名(公海名打码(客户名.get(r.customerId) ?? "", 在公海), r.customerId),
+      异议人: 名.get(r.objectorUserId) ?? "", 理由: r.reason ?? "", 转让原因: 打.名(引号里的号码型名(原因原文, 在公海), r.customerId),
       发起人: 名.get(r.operatorUserId) ?? "", 接手人: 名.get(r.toOwnerId) ?? "",
       转让于: (日志.get(r.ownerLogId ?? r.mergeId ?? "")?.at ?? r.createdAt).toISOString(), 提于: (r.submittedAt ?? r.createdAt).toISOString(), 状态: r.status,
-      能自动退: 旧 ? 旧.能自动退 : !评 || 评.自动, 退回说明: 引号里的号码型名(退回原文, 在公海),
+      能自动退: 旧 ? 旧.能自动退 : !评 || 评.自动, 退回说明: 打.名(引号里的号码型名(退回原文, 在公海), r.customerId),
       ...(r.judgeNote ? { 裁定说明: r.judgeNote } : {}),
       ...(r.judgedById ? { 裁定人: 名.get(r.judgedById) ?? "" } : {}),
       ...(裁 ? { 现裁定人: 裁.ids.map((x) => 现裁名.get(x) ?? "").filter(Boolean).join("、"), ...(裁.本人发起 ? { 本人发起: true } : {}), ...(裁.本人接手 ? { 本人接手: true } : {}) } : {}),
