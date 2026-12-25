@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Input, Modal, Popconfirm, Select, Space, Table, Tag, type PopoverProps } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { RowLink } from "@/components/ui";
-import { dayjs } from "@/lib/utils";
+import { fmtDateTime } from "@/lib/utils";
 import type { 待补建栏, 待补建行, 我交的待补建, 处理结果 } from "@/lib/enterprise/repeat-unbuilt";
 import type { 未建状态 } from "@/lib/enterprise/unbuilt-record";
 import { 补建待补建, 不补建待补建 } from "./unbuilt-actions";
@@ -15,7 +15,7 @@ import { 真回车 } from "@/lib/enter-key";
 /** 同 repeat-unbuilt.ts 待补建栏id（那个文件连库，客户端不引） */
 const 栏id = "repeat-unbuilt";
 const 原因上限 = 200;
-const 时刻 = (d: string | null | undefined) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
+const 时刻 = (d: string | null | undefined) => (d ? fmtDateTime(d) : "");
 const 省略 = { ellipsis: true } as const;
 /** 一行 + 省略号 + 悬停看全文（企业版全站一行） */
 const 一行 = (字: string) => <span className="ls-ub-one" title={字}>{字}</span>;

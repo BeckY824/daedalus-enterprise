@@ -1,0 +1,9 @@
+/* 渠道抽屉（UI-1226-丁）：数字条 + 纸面分组，没有框。只放这只抽屉自己的排版 */
+:root:root .chan-drawer .kit-sec > * + .kit-metrics, :root:root .chan-drawer .chan-drawer-nums { margin-bottom: var(--s4); }
+:root:root .chan-drawer .chan-drawer-nums .kit-metric-v { overflow-wrap: anywhere; white-space: normal; }
+:root:root .chan-drawer .chan-drawer-nums .chan-num-note { display: block; font-size: var(--fs-note); font-weight: var(--fw-regular); white-space: normal; }
+:root:root .chan-drawer .chan-desc .ant-descriptions-item-label { width: auto; }
+.chan-drawer-blank { display: block; margin: var(--s2) 0 0; padding: 0; border: 0; background: none; text-align: left; font-size: var(--fs-note); color: var(--text-muted); }
+button.chan-drawer-blank { cursor: pointer; min-height: var(--ctl-h); }
+button.chan-drawer-blank:hover { color: var(--brand); }
+@media (max-width: 767px), (pointer: coarse) { button.chan-drawer-blank, :root:root .chan-drawer .kit-sec-a .ant-btn { min-height: var(--hit-touch); } }

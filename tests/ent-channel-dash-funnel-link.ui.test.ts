@@ -21,8 +21,10 @@ beforeAll(async () => {
     const 渠道们=(window.__n===1?['c0']:['c0','c1','c2']).map((id)=>({id,name:'渠道'+id,attr:null,channelOwnerName:'—',投入数:1}));
     const 份=Object.fromEntries(渠道们.map((c)=>[c.id,实]));
     const 底数={本月:份,本季:份,全部:份};
+    // 依据（用户 12-25 一轮审看）：时段钮挪到页头，看板的档由外面给；这里用三个钮代页头
+    function 带档(p){const [期,set期]=React.useState();return <>{['本月','本季','全部'].map((v)=><button key={v} onClick={()=>set期(v)}>{v}</button>)}<ChannelDash {...p} 期={期}/></>}
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App>
-      <ChannelDash 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={()=>{}} 取名单={async(参)=>{window.__ask=参;return Array.from({length:12},(_,i)=>({id:'p'+i,项目名:'项目'+i,客户名:i?'客户'+i:null,阶段:'商机',到达:new Date(0).toISOString(),公海:i===1}))}}/>
+      <带档 渠道们={渠道们} 底数={底数} 筛了负责人={false} 能录={false} 看详情={()=>{}} 取名单={async(参)=>{window.__ask=参;return Array.from({length:12},(_,i)=>({id:'p'+i,项目名:'项目'+i,客户名:i?'客户'+i:null,阶段:'商机',到达:new Date(0).toISOString(),公海:i===1}))}}/>
     </App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();

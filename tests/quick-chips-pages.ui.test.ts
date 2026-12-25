@@ -79,6 +79,19 @@ for (const 页 of ["customers", "projects"]) for (const 宽 of [390, 1024, 1280,
     await 丙.page.close();
   });
 
+// T-1116：窄到 320，搜索 / 重置 / 只看星标 / 存为常用仍是一排，没筛时不多空一排
+for (const 宽 of [320, 340, 390])
+  it(`customers ${宽}：搜索框、重置、只看星标、存为常用同一排`, async () => {
+    const { page, errors } = await 开({ 页: "customers" }, 宽);
+    try {
+      const 中线 = await page.locator(".list-bar").first().evaluate((b) => [".ant-input-affix-wrapper", "button.list-reset:not(.qc-save)", ".cust-star-only", ".qc-save"]
+        .map((s) => { const r = b.querySelector(s)!.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
+      expect(Math.max(...中线) - Math.min(...中线), `各格中线 ${中线}`).toBeLessThanOrEqual(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
 /** 看板顶边、看板上面那一行的高、「存为常用」 */
 const 量看板 = (page: Page) => page.evaluate(() => {
   const 行 = document.querySelector(".pipe-top")!, 存 = document.querySelector(".qc-save")!, 高 = (s: string) => Math.round(行.querySelector(s)!.getBoundingClientRect().height);

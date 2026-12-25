@@ -106,12 +106,12 @@ for (const [宽, 高] of [[1366, 900], [1024, 768]] as const) {
       expect(表盒.bottom, "没跑出视口底").toBeLessThanOrEqual(高 + 1);
       const 问候 = await 盒(".cli-welcome-t");
       expect(问候.bottom, "问候语在命令表上面、没被盖").toBeLessThanOrEqual(表盒.top);
-      // 没被外层 overflow 裁掉：表的左上 / 右下角、第一行中点都点得到表自己
+      // 没被外层 overflow 裁掉：表的左上 / 右下角（往里 10，避开 20 的圆角）、第一行中点都点得到表自己
       const 命中 = await 表.evaluate((e) => {
         const r = e.getBoundingClientRect();
         const 点 = (x: number, y: number) => { const h = document.elementFromPoint(x, y); return !!h && e.contains(h); };
         const 行 = e.querySelector(".cli-cmd")?.getBoundingClientRect();
-        return { 左上: 点(r.left + 4, r.top + 4), 右下: 点(r.right - 4, Math.min(r.bottom, innerHeight) - 4), 首行: !!行 && 点(行.left + 行.width / 2, 行.top + 行.height / 2) };
+        return { 左上: 点(r.left + 10, r.top + 10), 右下: 点(r.right - 10, Math.min(r.bottom, innerHeight) - 10), 首行: !!行 && 点(行.left + 行.width / 2, 行.top + 行.height / 2) };
       });
       expect(命中).toEqual({ 左上: true, 右下: true, 首行: true });
       expect(errors).toEqual([]);

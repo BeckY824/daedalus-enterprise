@@ -1,6 +1,6 @@
 /**
  * T-0919 甲包：复盘（四个页签各档）、渠道（看板 / 列表 / 抽屉）、教练台、教练预览、能力矩阵、话术库换成和公海、客户页一样的灰底 + 圆角白块。
- *   每屏量：底是灰的；白块无描边、14 圆角、无阴影；块与块之间都是 16；块里没有第二层带边的框、没有蓝框；
+ *   每屏量：底是灰的；白块无描边、14 圆角（任务屏的卡走全站卡片档 --r-card，T-1101a1）、无阴影；块与块之间都是 16；块里没有第二层带边的框、没有蓝框；
  *   电脑宽筛选控件和分段都是 32 高（T-0911）；390 / 1024 / 1280 / 1440、深色、左栏收窄、AI 面板开着都不横滚
  * 看样子：ROUND_SHOT=<目录> 时每屏存一张。数据全是编造的，时间写死在过去、不跟今天走
  */
@@ -129,12 +129,19 @@ const 量 = (page: Page, 电脑: boolean) => page.evaluate((电脑) => {
   const 主 = document.querySelector(".main")!;
   const 全 = [...主.querySelectorAll<HTMLElement>("*")].filter(看得见);
   const 白 = (() => { const d = document.createElement("i"); d.style.background = "var(--shell-card-bg)"; 主.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })();
-  const 块们 = 全.filter((e) => e.matches(".wmod, .btodo-list, .rbk-card, .rb-mod-card, .chan-dash-cell, .chan-dash-k, .btodo-card, .rkpi-i, .btodo-wrap > .btodo-notice"));
+  const 块们 = 全.filter((e) => e.matches(".wmod, .btodo-list, .rbk-card, .rb-mod-card, .chan-dash-cell, .chan-dash-k, .rkpi-i, .btodo-wrap > .btodo-notice"));
   const 控件 = "input, textarea, button, .ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-tag, .chan-dash-q, .ant-pagination *, .ant-checkbox *, .ant-input-number";
-  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== "14px" || (c.boxShadow !== "none" && !e.matches(".btodo-card.is-on")) || (c.backgroundColor !== 白 && !e.matches(".is-on")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
+  // 12-25 改版（对照页第 18 条、用户选「外 16 里 12」）：有页头的功能页 / 列表页正文是一整块白壳，里面的块换浅灰小卡、圆角 --r-inner、无影；
+  // 表格那块通到壳边、不画框。没有页头的页（待确认、没权限）照旧灰底白卡，白卡带淡影 --shell-shadow
+  const 壳 = !!主.querySelector(".page-head") && !!主.querySelector(".list-wmod, .wmod-page");
+  const 变 = (k: string, v: string, 处: Element = 主) => { const d = document.createElement("i"); d.style.setProperty(k, v); 处.append(d); const r = getComputedStyle(d).getPropertyValue(k); d.remove(); return r; };
+  const 块底 = 壳 ? 变("background-color", "var(--card-sub)") : 白;
+  const 圆 = getComputedStyle(document.documentElement).getPropertyValue(壳 ? "--r-inner" : "--r-card").trim();
+  const 影 = 壳 ? "none" : 变("box-shadow", "var(--shell-shadow, none)");
+  const 坏块 = 块们.filter((e) => !(壳 && e.matches(".list-wmod"))).flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== 圆 || (c.boxShadow !== 影 && !e.matches(".btodo-card.is-on")) || (c.backgroundColor !== 块底 && !e.matches(".is-on")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
   const 带框 = 全.filter((e) => { if (e.matches(控件) || e.closest(".ant-select, .ant-btn, .ant-segmented")) return false; const c = getComputedStyle(e), r = e.getBoundingClientRect(); return ["Top", "Right", "Bottom", "Left"].every((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`)) >= 1 && !/rgba\(.*, 0\)|transparent/.test(c.getPropertyValue(`border-${s.toLowerCase()}-color`))) && r.width > 100 && r.height > 30; }).map(名);
   const 蓝 = ["--brand-line", "--brand"].map((v) => { const d = document.createElement("i"); d.style.color = `var(${v})`; 主.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
-  const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".btodo-card.is-on, .ant-btn-primary, .cp-btn.primary, .ant-checkbox-inner, .ant-checkbox, .cp-btn.on, .cp-chip.btn.on, .pfun-bar, .ant-pagination-item-active") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
+  const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".ant-btn-primary, .cp-btn.primary, .ant-checkbox-inner, .ant-checkbox, .cp-btn.on, .cp-chip.btn.on, .pfun-bar, .ant-pagination-item-active") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
   // 上下相邻、左右有重叠的两个最外层块：中间没有别的字（页头、页签、说明胶囊）时，空必须是 16
   const 外块 = 块们.filter((e) => !块们.some((o) => o !== e && o.contains(e)));
   const 间距 = 外块.flatMap((a) => {
@@ -146,15 +153,16 @@ const 量 = (page: Page, 电脑: boolean) => page.evaluate((电脑) => {
     return 空 === 16 || 夹 || 空 > 60 ? [] : [`${名(a)} → ${名(下[0])} = ${空}`];
   });
   const 高 = 电脑 ? 全.filter((e) => e.matches(".ant-segmented, .wmod-bar .ant-select, .wmod-bar .ant-picker, .list-bar .ant-select, .list-bar .ant-btn, .data-shell-who, .btodo-head-r .ant-select") && !e.closest(".ant-select .ant-select")).filter((e) => Math.round(e.getBoundingClientRect().height) !== 32).map((e) => `${名(e)} ${e.getBoundingClientRect().height}`) : [];
-  return { 横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth, 底: getComputedStyle(document.querySelector(".shell")!).backgroundColor, 主底: getComputedStyle(主).backgroundColor, 白, 块数: 外块.length, 坏块, 带框: [...new Set(带框)], 蓝框: [...new Set(蓝框)], 间距: [...new Set(间距)], 高: [...new Set(高)] };
+  return { 横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth, 底: getComputedStyle(document.querySelector(".shell")!).backgroundColor, 主底: getComputedStyle(主).backgroundColor, 应主底: 壳 ? 白 : "rgba(0, 0, 0, 0)", 白, 块数: 外块.length, 坏块, 带框: [...new Set(带框)], 蓝框: [...new Set(蓝框)], 间距: [...new Set(间距)], 高: [...new Set(高)] };
 }, 电脑);
 
 async function 查一屏(page: Page, w: number, 名: string) {
   const r = await 量(page, w >= 768);
-  expect.soft(r, 名).toMatchObject({ 坏块: [], 带框: [], 蓝框: [], 间距: [], 高: [], 主底: "rgba(0, 0, 0, 0)" });
+  expect.soft(r, 名).toMatchObject({ 坏块: [], 带框: [], 蓝框: [], 间距: [], 高: [] });
+  expect.soft(r.主底, `${名} 正文底：有页头的页是白壳，其余透出灰底`).toBe(r.应主底);
   expect.soft(r.横滚, `${名} 页面不横滚`).toBeLessThanOrEqual(0);
   expect.soft(r.底, `${名} 灰底`).not.toBe(r.白);
-  expect.soft(r.块数, `${名} 有白块`).toBeGreaterThan(0);
+  if (!名.startsWith("骨架")) expect.soft(r.块数, `${名} 有白块`).toBeGreaterThan(0); // 整页占位是三条细线，本来就没有白块
 }
 
 const 屏们 = ["任务看板", "任务列表", "任务空", "卡点看板", "卡点列表", "卡点空", "沟通", "主题", "有效沟通", "数据现在", "数据本月", "渠道", "渠道空", "教练台", "教练台空", "教练预览", "能力矩阵", "能力矩阵空", "话术库", "话术库空", "待确认", "没权限", "骨架"];
@@ -177,22 +185,24 @@ for (const 名 of 屏们) it(`${名}：灰底白块、无描边、间距 16、�
       if (名 === "渠道") {
         // 手机上也是表格、没有卡片，「列」键照旧要有，不然没法选列
         expect.soft(await page.getByRole("button", { name: "选择要显示的列" }).count(), 题).toBe(1);
-        // 筛选条、表格各一块，看板在两块中间
-        expect.soft(await page.locator(".dl-parts > .list-wmod").count(), 题).toBe(2);
+        // 筛选条在表格那一块里（T-1179，用户 12-25「应该是放到下面渠道列表里面」），看板在上面
+        expect.soft(await page.locator(".dl-parts > .list-wmod").count(), 题).toBe(1);
       }
       expect.soft(errors, 题).toEqual([]);
     } finally { await page.close(); }
   }
 }, 120_000);
 
-for (const w of [390, 1280]) it(`渠道抽屉 ${w}：三组是浅底、没有框`, async () => {
+// 用户 12-25 一轮审看「抽屉设计要改善，不要这种框中框」（UI-1226-丁）：三组改成纸面分组，没有框、没有浅底
+for (const w of [390, 1280]) it(`渠道抽屉 ${w}：三组是纸面分组、没有框没有底`, async () => {
   const { page } = await 开("渠道", w);
   try {
-    await page.locator(".chan-list button.row-act").first().click();
-    await page.locator(".chan-block").nth(2).waitFor();
+    // 依据（用户 12-25 一轮审看）：「详情」钮去掉了，点渠道名开抽屉
+    await page.locator(".chan-list button.chan-name").first().click();
+    await page.locator(".chan-drawer .kit-sec").nth(2).waitFor();
     await page.waitForTimeout(400);
     if (process.env.ROUND_SHOT) await page.screenshot({ path: `${process.env.ROUND_SHOT}/渠道抽屉-${w}.png` });
-    for (const s of await page.locator(".chan-block").evaluateAll((els) => els.map((e) => { const c = getComputedStyle(e); return [c.borderTopWidth, c.backgroundColor]; }))) expect(s).toEqual(["0px", "rgb(245, 245, 247)"]);
+    for (const s of await page.locator(".chan-drawer .kit-sec").evaluateAll((els) => els.map((e) => { const c = getComputedStyle(e); return [c.borderTopWidth, c.backgroundColor]; }))) expect(s).toEqual(["0px", "rgba(0, 0, 0, 0)"]);
   } finally { await page.close(); }
 });
 

@@ -275,7 +275,7 @@ function Cite({ n, r }: { n: number; r?: BriefRecord }) {
     <Popover
       placement="top"
       content={
-        <div style={{ maxWidth: 320, fontSize: 13, lineHeight: 1.6 }}>
+        <div style={{ maxWidth: 320, fontSize: 13, lineHeight: "var(--lh)" }}>
           <div style={{ color: "var(--text-muted)", marginBottom: 4 }}>
             {r.date} · {r.label}
           </div>

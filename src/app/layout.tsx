@@ -9,16 +9,16 @@ import ModeFollow from "@/components/ModeFollow";
 import { 外观预设脚本, 默认外观 } from "@/lib/appearance";
 import { 旧浏览器提示脚本 } from "@/lib/old-browser";
 import "./globals.css";
-import { 自定产品名 } from "@/lib/enterprise/brand";
+import { 标题产品名 } from "@/lib/enterprise/brand";
 /* 暗色（设置 → 外观 → 明暗）：一层中性 token 叠在 globals.css 的 :root 上；antd-dark.css 把 antd 的变量接到这些 token 上。
    dark.css 必须排在最后（tests/dark-mode.test.ts） */
 import "./antd-dark.css";
 import "./dark.css";
 
-/** 企业版可换产品名（CRM_PRODUCT_NAME，lib/enterprise/brand.ts）；别的版本照旧 */
+/** 企业版用门口那个名字（产品名，没设用授权公司名，都没有只写 CRM；lib/enterprise/brand.ts）；别的版本照旧 */
 export function generateMetadata(): Metadata {
   return {
-    title: 自定产品名() ?? "Daedalus CRM",
+    title: 标题产品名() ?? "Daedalus CRM",
     description: "客户全周期管理，让销售更高效",
   };
 }

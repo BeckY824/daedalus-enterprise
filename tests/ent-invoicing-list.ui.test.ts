@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "invoicing-ui", setup(b) {
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(u){window.__去=[...(window.__去||[]),u]},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, "export const 导出核对表Action=async()=>{window.__导=(window.__导||0)+1;return window.__导错?{ok:false,error:window.__导错}:{ok:true,订单数:1450,文件名:'财务核对表-编造.xlsx',表们:[{名:'主表',表头:['客户'],行:[['编造客户']]}]}};export const 勾开票列表=async(id,勾)=>{window.__点=[...(window.__点||[]),[id,勾]];return {ok:true,变了:true}};export const 改开票金额=async(id,值,因)=>{window.__改=[...(window.__改||[]),[id,值,因]];return {ok:true,变了:true}};");
+  stub(/^\.\/actions$/, "export const 导出核对表Action=async()=>{window.__导=(window.__导||0)+1;return window.__导错?{ok:false,error:window.__导错}:{ok:true,订单数:1450,文件名:'财务核对表-编造.xlsx',表们:[{名:'主表',表头:['客户'],行:[['编造客户']]}]}};export const 勾开票列表=async(id,勾,恢复)=>{window.__点=[...(window.__点||[]),恢复?[id,勾,恢复]:[id,勾]];return {ok:true,变了:true}};export const 改开票金额=async(id,值,因)=>{window.__改=[...(window.__改||[]),[id,值,因]];return {ok:true,变了:true}};");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -68,7 +68,7 @@ for (const 宽 of [1280, 390]) {
   });
 }
 
-it("30 天内的取消键可点、超 30 天的灰着并写原因；点标为已开票调一次动作", async () => {
+it("30 天内的取消键可点、超 30 天的灰着并写原因；点标为已开票直接做、可撤销", async () => {
   const { page, errors } = await 打开(1280);
   const 取消 = page.getByRole("button", { name: "取消已开票标记" });
   expect(await 取消.count()).toBe(2);
@@ -76,10 +76,24 @@ it("30 天内的取消键可点、超 30 天的灰着并写原因；点标为已
   expect(await 取消.nth(1).isDisabled()).toBe(true);
   expect(await 取消.nth(1).getAttribute("title")).toBe("超过 30 天，请找系统管理员");
   await page.getByRole("button", { name: "标为已开票" }).click();
-  // 先出轻确认，没点确认前不调动作（防误触）
-  expect(await page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toBeUndefined();
-  await page.locator(".ant-popover").getByRole("button", { name: "标为已开票" }).click();
+  // T-1101 b2乙：能撤回的事直接做，顶部撤销条里撤（不再先弹气泡）
   await expect.poll(() => page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toEqual([["a", true]]);
+  expect(await page.locator(".ant-popover").count()).toBe(0);
+  const 条 = page.locator("#undo-host");
+  await expect.poll(() => 条.innerText()).toContain("标为已开票，30 天内可取消");
+  await 条.getByRole("button", { name: "撤销" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toEqual([["a", true], ["a", false]]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("取消已开票标记：直接做，撤销条里撤（带「恢复」，原来的开票信息由服务端还原）", async () => {
+  const { page, errors } = await 打开(1280);
+  await page.getByRole("button", { name: "取消已开票标记" }).first().click();
+  const 条 = page.locator("#undo-host");
+  await expect.poll(() => 条.innerText()).toContain("已取消「编造项目乙」的已开票标记");
+  await 条.getByRole("button", { name: "撤销" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toEqual([["b", false], ["b", true, true]]);
   expect(errors).toEqual([]);
   await page.close();
 });

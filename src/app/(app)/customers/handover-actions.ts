@@ -14,12 +14,13 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 看全部 } from "@/lib/team-scope";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 待分配转让不能生效, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
-import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move";
+import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move"; import { 人退回录音通知 } from "@/lib/enterprise/coach-rec-notice";
 import { 交接卡点 } from "@/lib/project/blocker";
 import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
@@ -153,6 +154,7 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
   // 看全部还没确认的：总管理（11-01 只认业务角色，同 能撤回别人的交接）
   const 管 = await 能撤回别人的交接(me);
   const org = await 权限组织();
+  const 打 = await 名字打码器(); // T-1099：在 看全部 外认人
   // 看全部：交接里的客户还不归接手人，限定着查他一个名字都拿不到
   return 看全部(async () => {
     const 作废的 = { status: 已作废, byUserId: me.id, doneAt: { gte: new Date(Date.now() - 移交作废天数 * 24 * 3_600_000) } };
@@ -182,12 +184,12 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     const 离职能管 = (h: (typeof 行)[number]) => 管 || (h.byUserId === me.id && 还管.has(h.fromUserId));
     const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行.flatMap((h) => [h.fromUserId, h.toUserId, h.byUserId]))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     const 前几位 = 行.flatMap((h) => 读ids(h.customerIds).slice(0, 列几位));
-    const 名 = new Map((await 分段查(前几位, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } }))).map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
+    const 名 = new Map((await 分段查(前几位, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } }))).map((c) => [c.id, 打.名(公海名打码(客户显名(c), !!c.pool), c.id)]));
     // 转让：确认那一刻会一起转来的项目，按此刻的数据数（同 确认交接：还归原负责人、不在公海的才转）；同事在推的 12-22 起不随客户转、不再数（原 P-转-07、X-49）
     const 项目句 = await 转让项目句(行.filter((h) => h.kind === "转让"));
     // 离职单条交项目：项目名（看板上交的是挂在别人客户上的项目，接手人要知道是哪个）
     const 项目ids = 行.filter((h) => h.kind === "离职").flatMap((h) => 读ids(h.projectIds).slice(0, 列几位));
-    const 项目名 = new Map((await 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((p) => [p.id, p.name]));
+    const 项目名 = new Map((await 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true } }))).map((p) => [p.id, 打.名(p.name, p.customerId)]));
     const 成行 = (h: (typeof 行)[number]): 交接行 => {
       const ids = 读ids(h.customerIds);
       const 等 = h.status === 待确认;
@@ -363,6 +365,7 @@ export async function 确认交接(id: string): Promise<结果> {
     const 记分配 = await 规则开着("线索分配");
     // 持有上限和转在同一个事务里（M-公海-18）：先记下接手人名下原有几个，全部转完再数，超了抛错整笔回滚，交接还是待确认
     const 同事待分配: 同事待分配条[] = [];
+    let 录音项目: string[] = [];
     const 整批 = await 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
       同事待分配.length = 0; // 重试时清掉上一轮收的
       if (!(await 了结(tx, h.id, "已确认", me))) return null;
@@ -370,7 +373,7 @@ export async function 确认交接(id: string): Promise<结果> {
       const 分 = await 停用分拣(tx, h.fromUserId, 方式, true);
       const 项目 = await 离职转给接手人(tx, 分, h.fromUserId, me.id, h.byUserId, 记分配, 同事待分配);
       // 发起到确认之间又该进公海的（方式 = 公海），这时一起放
-      await 离职放进公海(tx, 分, h.byUserId);
+      录音项目 = await 离职放进公海(tx, 分, h.byUserId);
       // 企业版卡点：确认了才跟着转给接手人；项目在公海里的回看板
       await 交接卡点(tx, h.fromUserId, me.id, h.byUserId, 分.进公海项目);
       await 整批核上限(tx, 起, "交接", 确认超上限尾);
@@ -381,6 +384,7 @@ export async function 确认交接(id: string): Promise<结果> {
     if (!整批.ok) return { ok: false, error: 整批.超 };
     if (!整批.值) return { ok: false, error: 已处理 };
     const { 分, 项目 } = 整批.值;
+    await 人退回录音通知(h.byUserId, 录音项目); // T-1173：放进公海是发起人选的
     await 尽力("进公海挂靠通知", () => 进公海挂靠通知(分.进公海客户)); // 进公海关掉的挂靠申请，事务提交了再通知申请人（P-挂靠-01 / 02）
     if (同事待分配.length) await 尽力("带走待分配通知", () => 离职带走待分配通知(h.fromUserId, me.id, 同事待分配)); // E-339
     const 从 = await 读原负责人名(h.fromUserId);

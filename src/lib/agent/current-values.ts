@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 负责人显示名 } from "@/lib/pool";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { prisma } from "../prisma";
 import { statusLabel, type BusinessConfig } from "../business-config";
 import { 可改字段表 } from "./proposals";
@@ -20,7 +21,7 @@ export const 现值选取 = {
   salesOwner: { select: { name: true } },
   channelOwner: { select: { name: true } },
   channel: { select: { name: true } },
-  referrerCustomer: { select: { name: true } },
+  referrerCustomer: { select: { id: true, name: true } },
 } satisfies Prisma.CustomerSelect;
 
 export type 现值客户 = Prisma.CustomerGetPayload<{ select: typeof 现值选取 }>;
@@ -43,9 +44,15 @@ export function 现值表(found: 现值客户): Record<string, string> {
   };
 }
 
+/** 交到卡上、拿来比「被改过没有」的现值：名字按看的人打码，两头走同一个出口才对得上（T-1099） */
+export async function 现值打码(found: 现值客户, userId?: string): Promise<Record<string, string>> {
+  const 表 = 现值表(found), 打 = await 名字打码器(userId);
+  return { ...表, name: 打.名(表.name, found.id), referrerName: 打.名(表.referrerName, found.referrerCustomer?.id) };
+}
+
 export async function 读现值(customerId: string): Promise<Record<string, string> | null> {
   const found = await prisma.customer.findUnique({ where: { id: customerId }, select: 现值选取 });
-  return found ? 现值表(found) : null;
+  return found ? 现值打码(found) : null;
 }
 
 /** 「这张卡出来之后有人改过」那句话里用：字段怎么叫、值怎么显示（状态按设置里改过的显示名） */

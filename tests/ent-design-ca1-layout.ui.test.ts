@@ -1,7 +1,7 @@
 /**
  * 设计语言 C-A1（11-22）渠道看板 + 抽屉 · 排版门槛：50 个渠道、长渠道名、金额过亿，1024 / 1280 / 1366 / 390 不横向溢出、点得中。
  *
- *   页头：标题后写渠道个数；「按子渠道 / 按主渠道」在看板头（和时段一行，C-新1），新建渠道在最右（D31）
+ *   页头：标题后写渠道个数；「按子渠道 / 按主渠道」和时段钮在页头（UI-1226），新建渠道在最右（D31）
  *   KPI：数字 --fs-num 26；说明换行不截（D33）；成交额 / 投入窄格缩写「¥ 1.28 亿」、悬停看全值（D39）；「?」点击区 ≥28（D05）；
  *        「投入待录入」并进投入格，「去补录 ›」只给能录的（P-渠道-16）；390 KPI 照旧 2×3（不横滑）
  *   漏斗右侧写转化率「→ x%」（P-渠道-19/20/21），流失率进悬停；三层转化率卡留着、不用浅蓝底（P-渠道-18）
@@ -45,7 +45,7 @@ beforeAll(async () => {
     const 公海={视角:'市场管理',创建人们:[{id:'me',name:'小王'}],底:{本月:公底,本季:公底,全部:公底}};
     const 壳=(x)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>{x}</我Provider></BusinessProvider></App></ConfigProvider>);
     window.__画=(o)=>壳(<ChannelsView rows={rows} users={users} 属性选项={['公域引流']} 能管={o.能管!==false} 能录={o.能录!==false} 看板底数={底数} 公海={o.公海===false?null:公海} 两层 主渠道们={[{id:'m1',name:'主渠道'+长,active:true,allowSub:true,attr:null,ownerId:null,owner:null}]}/>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, loader: { ".css": "empty" }, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -99,15 +99,17 @@ async function 偏点中(loc: import("playwright").Locator, 偏: [number, number
     偏.map(([dx, dy]) => [b.x + b.width / 2 + dx, b.y + b.height / 2 + dy] as [number, number]));
 }
 
-it.each([1024, 1280, 1366, 390])("%ipx：50 个长名渠道、成交过亿不横向溢出；页头计数、口径在看板头、KPI 26 号不截", async (w) => {
+it.each([1024, 1280, 1366, 390])("%ipx：50 个长名渠道、成交过亿不横向溢出；页头计数、口径在页头、KPI 26 号不截", async (w) => {
   const { page, errors } = await 打开(w);
   try {
     expect(await 不溢出(page)).toBe(true);
     expect(await page.locator(".page-head .page-count").innerText()).toBe("50");
-    // 口径切换在看板头，不在标题旁
-    expect(await page.locator(".page-head [aria-label='统计口径']").count()).toBe(0);
-    expect(await page.locator(".chan-dash-bar [aria-label='统计口径']").count()).toBe(1);
-    expect(await page.locator(".chan-dash-bar h2").innerText()).toBe("总览");
+    // 口径切换在页头标题旁（UI-1226 第 1 条），看板头不再摆
+    expect(await page.locator(".chan-dash-bar [aria-label='统计口径']").count()).toBe(0);
+    expect(await page.locator(".page-head [aria-label='统计口径']").count()).toBe(1);
+    // 依据（用户 12-25 一轮审看）：看板头的「总览」和时段钮去掉，只留右侧说明
+    expect(await page.locator(".chan-dash-bar h2, .chan-dash-bar .ant-segmented").count()).toBe(0);
+    expect(await page.locator(".chan-dash-bar").innerText()).toContain("按全部 50 个渠道算");
     // 新建渠道在页头动作最右
     const 动作 = await page.locator(".page-head-a .ant-btn").allInnerTexts();
     expect(动作[动作.length - 1]).toMatch(/新建渠道/);
@@ -129,7 +131,6 @@ it.each([1024, 1280, 1366, 390])("%ipx：50 个长名渠道、成交过亿不横
     // 「去补录 ›」点击区 28 高：中心上下 13.5px 还点得到它（字只有 19 高）
     expect(await 偏点中(补, [[0, -13.5], [0, 13.5]])).toBe(true);
     expect(await page.locator(".chan-dash-empty").count()).toBe(0);
-    await page.locator(".chan-dash-kpi").evaluate((e) => { e.scrollLeft = 0; }); // 390 横滑（T-1105）：上面滚到最后一格去点「去补录」了，回到起点再量（停在框边上的钮，热区伸出框的那半边本来就点不到）
     // 「?」点击区 ≥28：中心往外 13.5px（上下左右）还点得到它
     expect(await 偏点中(page.locator(".chan-dash-q").first(), [[13.5, 0], [-13.5, 0], [0, 13.5], [0, -13.5]])).toBe(true);
     expect(errors).toEqual([]);
@@ -187,22 +188,21 @@ it("漏斗写转化率「→ x%」不写流失率；三层转化率卡留着、�
   } finally { await page.close(); }
 });
 
-it("390：KPI 一行左右滑（T-1105）；分布 / 三层 / TOP5 / 进公海默认收成卡头一行，卡头都是 48，「展开」点击区 44 点得中；漏斗、低效渠道照开", async () => {
+it("390：KPI 2 列 3 行、不横滑（U272）；分布 / 三层 / TOP5 / 进公海默认收成卡头一行，卡头都是 48，「展开」点击区 44 点得中；漏斗、低效渠道照开", async () => {
   const { page, errors } = await 打开(390);
   try {
     const 量 = await page.locator(".chan-dash-kpi").evaluate((e) => {
-      const 框 = e.getBoundingClientRect(), 卡 = [...e.children].map((k) => k.getBoundingClientRect());
-      return { 行: new Set(卡.map((r) => Math.round(r.top))).size, 可滑: e.scrollWidth - e.clientWidth, 露边: Math.round(框.right - 卡[2].left), 页横滚: document.documentElement.scrollWidth - innerWidth, 宽: 卡.map((r) => Math.round(r.width)), 焦: (e as HTMLElement).tabIndex };
+      const 卡 = [...e.children].map((k) => k.getBoundingClientRect());
+      const 头 = document.querySelector(".chan-list .ant-table-thead") ?? document.querySelector(".chan-list")!;
+      const 表头 = Math.round(头.getBoundingClientRect().top + scrollY);
+      return { 列: new Set(卡.map((r) => Math.round(r.left))).size, 行: new Set(卡.map((r) => Math.round(r.top))).size, 可滑: e.scrollWidth - e.clientWidth, 高: Math.round(e.getBoundingClientRect().height), 页横滚: document.documentElement.scrollWidth - innerWidth, 焦: e.getAttribute("tabindex"), 表头 };
     });
-    console.log("T-1105 渠道 390", JSON.stringify(量));
-    expect(量.行).toBe(1);
-    expect(量.可滑).toBeGreaterThan(100);
-    expect(量.露边, "第三张露出一条边").toBeGreaterThanOrEqual(8);
+    console.log("T-1146 渠道 390", JSON.stringify(量));
+    expect(量.列).toBe(2);
+    expect(量.行).toBe(3);
+    expect(量.可滑).toBeLessThanOrEqual(1);
     expect(量.页横滚).toBeLessThanOrEqual(0);
-    expect(量.焦).toBe(0);
-    await page.locator(".chan-dash-kpi").focus();
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(() => page.locator(".chan-dash-kpi").evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+    expect(量.焦).toBe(null);
     expect(await page.locator(".chan-dash-fun").isVisible()).toBe(true);
     expect(await page.locator(".chan-dash-warn").isVisible()).toBe(true);
     for (const 名 of ["三层转化率", "线索 TOP5", "进公海"]) {
@@ -254,12 +254,12 @@ it.each([1366, 390])("抽屉 %ipx：基本信息卡头有「编辑」、标签�
     const 基本 = 抽.locator("section[aria-label='基本信息']");
     // 抽屉滑进来要一会儿：等它停在屏内
     await expect.poll(async () => { const b = await 基本.boundingBox(); return b ? Math.round(b.x + b.width) : 99999; }).toBeLessThanOrEqual(w);
-    expect(await 点得中(page, 基本.locator(".chan-block-h").getByRole("button", { name: /编辑/ }))).toBe(true);
+    expect(await 点得中(page, 基本.locator(".kit-sec-h").getByRole("button", { name: /编辑/ }))).toBe(true);
     const 标签 = 抽.locator(".chan-desc .ant-descriptions-item-label");
     expect((await 标签.allInnerTexts()).some((t) => /[：:]$/.test(t.trim()))).toBe(false);
     const 折 = await 标签.evaluateAll((ls) => ls.some((l) => l.getBoundingClientRect().height > 30));
     expect(折).toBe(false);
-    expect(await 抽.locator("section[aria-label='统计'] .chan-block-h").innerText()).toBe("统计 · 全部时间");
+    expect(await 抽.locator("section[aria-label='统计'] .kit-sec-h h2").innerText()).toBe("统计 · 全部时间");
     // 投入产出比没录 → 「—」，原因进悬停
     const 比 = 抽.locator(".ant-descriptions-item").filter({ hasText: "投入产出比" }).locator(".ant-descriptions-item-content");
     expect((await 比.innerText()).trim()).toBe("—");
@@ -286,12 +286,12 @@ it("页头计数跟当前视图走：按子渠道写渠道个数，切「按主�
     expect(await page.getByTestId("chan-dash-top").locator(".chan-dash-top-bar i").nth(1).getAttribute("class")).toBe("chan-w100");
     // 按子渠道时不写「看板按子渠道算」；切到按主渠道，看板一起按主渠道算
     expect(await page.locator(".chan-dash-basis").count()).toBe(0);
-    await page.locator(".chan-dash-bar [aria-label='统计口径']").getByText("按主渠道").click();
+    await page.locator(".page-head [aria-label='统计口径']").getByText("按主渠道").click();
     await expect.poll(() => page.locator(".page-count").innerText()).toBe("1");
     expect(await page.locator(".page-count").getAttribute("aria-label")).toBe("共 1 个主渠道");
     // 2-一-1：看板跟着按主渠道算，不再有「看板按子渠道算」的灰字
     expect(await page.locator(".chan-dash-basis").count()).toBe(0);
-    await expect.poll(() => page.locator(".chan-dash-hint").innerText()).toMatch(/按筛选出的 1 个主渠道算/);
+    await expect.poll(() => page.locator(".chan-dash-hint").innerText()).toMatch(/按全部 1 个主渠道算/);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -333,6 +333,15 @@ it("390 触屏：点按 KPI 缩写金额出全值；抽屉里「投入产出比 
   1-二-2 六格 KPI 标签都只占一行；ⓘ 与文字不贴；成交额副标题不留单字行
   2-一-2d 1440 / 1280：底表「负责人」整列入屏（不被推到钉住的操作列底下）、没有内部横滚
 */
+/** 依据（用户 12-25 一轮审看）：负责人写在名下、独立列默认收起；量这一列先从「列」里勾出来 */
+const 开负责人列 = async (page: Page) => {
+  await page.getByRole("button", { name: "选择要显示的列" }).click();
+  await page.locator(".ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)").getByText("负责人", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  await page.locator(".chan-list .ant-table-thead th", { hasText: "负责人" }).waitFor();
+  await page.waitForTimeout(400);
+};
+
 it.each([1440, 1280])("%ipx：KPI 标签一行、ⓘ 与文字隔开；底表负责人入屏、不内部横滚", async (w) => {
   const { page, errors } = await 打开(w);
   try {
@@ -349,6 +358,7 @@ it.each([1440, 1280])("%ipx：KPI 标签一行、ⓘ 与文字隔开；底表负
     // 成交额：成交过亿、币种只有一个 → 副标题那行不存在（不留孤儿字）
     expect(await page.locator(".chan-dash-k").filter({ hasText: "成交额" }).locator(".chan-dash-ks").count()).toBe(0);
     // 底表：负责人列整格落在表框里、在钉住的操作列左边；表格没有内部横滚
+    await 开负责人列(page);
     const 表 = await page.evaluate(() => {
       const 内 = document.querySelector(".chan-list .ant-table-content") as HTMLElement;
       const 头 = [...document.querySelectorAll(".chan-list .ant-table-thead th")] as HTMLElement[];

@@ -95,22 +95,21 @@ for (const w of [1440, 1280, 1024, 390]) {
 
 const 壳宽们 = [1440, 1200, 1100, 800];
 for (const w of 壳宽们) {
-  it(`T-0274 / T-0292 左栏：记录页（⌘K 是「换一位」）搜索不写 ⌘K；搜索与铃铛有间距、红点不压搜索框；99+ 角标不溢出（${w} 宽）`, async () => {
+  it(`T-0274 / T-0292 左栏：记录页（⌘K 是「换一位」）搜索不写 ⌘K；「消息」行在搜索框下面、未读数不压出；99+ 角标不溢出（${w} 宽）`, async () => {
     const { page, errors } = await 开(w, "shell", "window.__占=1;");
     try {
       await page.locator(".rail-search").waitFor();
       const m = await page.evaluate(() => {
         const 搜 = document.querySelector(".rail-search")!.getBoundingClientRect();
-        const 铃 = document.querySelector(".rail-top .notice-bell")!.getBoundingClientRect();
-        const 点 = document.querySelector(".rail-top .ant-badge-dot")?.getBoundingClientRect();
+        const 铃 = document.querySelector("nav.rail .notice-bell")!.getBoundingClientRect();
+        const 点 = document.querySelector("nav.rail .notice-count")!.getBoundingClientRect();
         const kbd = document.querySelector(".rail-search kbd");
-        const 轨 = document.querySelector(".rail-top")!.getBoundingClientRect();
-        return { kbd: !!kbd && getComputedStyle(kbd).display !== "none" && kbd.getBoundingClientRect().width > 0, 隔: Math.max(铃.left - 搜.right, 铃.top - 搜.bottom), // 宽栏左右排、窄栏（≤1120 图标栏）上下排
-          点压搜索: 点 ? 点.left < 搜.right && 点.right > 搜.left && 点.top < 搜.bottom && 点.bottom > 搜.top : null, 铃右: 铃.right, 轨右: 轨.right };
+        const 轨 = document.querySelector("nav.rail")!.getBoundingClientRect();
+        return { kbd: !!kbd && getComputedStyle(kbd).display !== "none" && kbd.getBoundingClientRect().width > 0, 在下: 铃.top >= 搜.bottom, 数右: 点.right, 铃右: 铃.right, 轨右: 轨.right };
       });
       expect(m.kbd).toBe(false);
-      expect(m.隔).toBeGreaterThanOrEqual(6);
-      expect(m.点压搜索).not.toBe(true);
+      expect(m.在下).toBe(true);
+      expect(m.数右).toBeLessThanOrEqual(m.铃右 + 1);
       expect(m.铃右).toBeLessThanOrEqual(m.轨右 + 1);
       const 数 = await page.evaluate(() => [...document.querySelectorAll(".rail-count")].map((el) => { const r = el.getBoundingClientRect(), p = el.closest("a,button,li")!.getBoundingClientRect(); return { t: (el.textContent || "").trim(), 出: r.right > p.right + 0.5 || r.left < p.left, 高: r.height }; }));
       expect(数.some((x) => x.t === "99+")).toBe(true);
@@ -126,7 +125,7 @@ for (const w of [1440, 1280, 1024, 390]) {
     try {
       await page.locator(".rail-search, .mobile-bar, [aria-label='搜索']").first().waitFor();
       // 通知抽屉：标题「通知 · 未读 N」不被右上「全部已读」截断，每条的时间整段露出
-      await page.getByRole("button", { name: /^通知/ }).first().click();
+      await (w < 768 ? page.getByRole("button", { name: /^通知/ }) : page.locator(".notice-bell")).first().click();
       const 抽屉 = page.locator(".notice-drawer .ant-drawer-title");
       await 抽屉.waitFor();
       await page.locator(".notice-item").first().waitFor();
@@ -139,7 +138,7 @@ for (const w of [1440, 1280, 1024, 390]) {
       await page.evaluate(() => window.dispatchEvent(new Event("cmdbar:open")));
       const 弹 = page.getByRole("dialog").filter({ has: page.locator(".cmdk") });
       await 弹.waitFor();
-      expect(await page.locator(".cmdk-list").evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe("thin");
+      expect(await page.locator(".cmdk-list").evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe("auto"); // 用户 12-25 一轮审看：滚动条统一 6px 走 ::-webkit-scrollbar，露条的栏写 auto（写 thin 会让 6px 失效）
       await page.keyboard.press("Escape");
       await 弹.waitFor({ state: "hidden" });
       expect(await page.locator(".notice-drawer .ant-drawer-title").isVisible()).toBe(true); // 抽屉还在

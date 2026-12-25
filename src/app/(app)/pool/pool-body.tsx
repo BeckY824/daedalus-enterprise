@@ -1,11 +1,13 @@
 import type { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { dayjs } from "@/lib/utils";
+import { fmtMonthDayTime } from "@/lib/utils";
 import { 超上限标记 } from "@/lib/enterprise/market-transfer";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能恢复, 能领公海, 能看公海小标 } from "@/lib/enterprise/permissions";
 import { 退回记录范围 } from "@/lib/enterprise/release-cap";
 import { 读公海页先出行 } from "@/lib/enterprise/unified-pool-db";
+import { 读公海评级 } from "@/lib/enterprise/pool-rating-read";
+import { 公海评级开着 } from "@/lib/enterprise/pool-rating-db";
 import { 计公海时, 公海段, 记公海标 } from "@/lib/enterprise/pool-timing";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 公海分配候选 } from "@/lib/owners";
@@ -18,7 +20,7 @@ import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import PoolView from "./PoolView";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 转走项目预览of } from "../customers/actions";
-import { 读公海页筛, 公海计数键, 公海页读参, type 公海页地址 } from "./filters";
+import { 读公海页筛, 公海计数键, 公海页读参, 按名单, type 公海页地址 } from "./filters";
 
 /**
  * 企业版统一公海（2026-10-29，P7）：客户公海 + 项目公海一页看，按「公海属性」分开（11-11 起四池：线索池 / 商机池 / 订单池 / 客户池）。
@@ -35,7 +37,10 @@ async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公
     return Number.isFinite(n) && n > 0 ? n : fallback;
   };
   const pageSize = Math.min(100, Math.max(10, 正整数(sp.pageSize, 20)));
-  const 筛 = 读公海页筛(sp);
+  const 原筛 = 读公海页筛(sp);
+  // 认领评级的筛选和排序：开关开着、且不是按项目一条一行的名单才有；否则地址栏带了也当没带（不让重置键亮）
+  const 评级可筛 = !按名单(原筛) && (await 公海评级开着());
+  const 筛 = 评级可筛 ? 原筛 : { ...原筛, grade: "", sort: 原筛.sort.startsWith("rating") ? "" : 原筛.sort };
   const 权限org = await 公海段("权限组织", 权限组织);
   const 能分配 = 能管公海(me, 权限org);
   记公海标("能分配", 能分配);
@@ -56,7 +61,7 @@ async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公
     const 超的人 = users.filter((u) => { const 限 = 持有上限of(规则, u.id); return 限 !== null && (候选持有[u.id] ?? 0) > 限; }).map((u) => u.id);
     const 标记行 = 超的人.length ? await prisma.auditLog.findMany({ where: { entity: 超上限标记, entityId: { in: 超的人 } }, orderBy: { at: "desc" }, distinct: ["entityId"], select: { entityId: true, summary: true, at: true } }) : [];
     const 最近标记 = new Map<string, string>();
-    for (const r of 标记行) if (r.entityId && !最近标记.has(r.entityId)) 最近标记.set(r.entityId, `${dayjs(r.at).format("MM-DD HH:mm")} ${r.summary}`);
+    for (const r of 标记行) if (r.entityId && !最近标记.has(r.entityId)) 最近标记.set(r.entityId, `${fmtMonthDayTime(r.at)} ${r.summary}`);
     const 候选信息 = Object.fromEntries(users.map((u) => {
       const 部门 = 权限org?.成员.get(u.id)?.deptId;
       const 限 = 持有上限of(规则, u.id);
@@ -88,6 +93,8 @@ async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公
     // 项目行直接链到项目页会跳去的地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白；公海里的项目照样过原负责人回避）
     公海段("项目链接", () => 项目链接们(me, 平.flatMap((r) => (r.种 === "项目" && r.projectId ? [r.projectId] : [])))),
   ]);
+  // 认领评级（T-1176）：开关关着不查；别线行不问
+  const 评级 = await 公海段("认领评级", () => 读公海评级(me, 平算.flatMap((r) => (r.种 === "客户" ? [r.customerId] : []))));
   // 按行 id 给（渠道名单里客户行按项目拆成几行，id 是 c:客户:项目；客户池并出来的那行 k:客户，里面全是别线的才算）
   const 别客户 = new Set(别.客户.map((x) => x.id));
   const 别项目 = new Set(别.项目.map((x) => x.id));
@@ -97,7 +104,11 @@ async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公
   const 上限 = 持有上限of(规则, me.id);
   // 后到的数的两把键（算法和说明见 filters.ts 公海计数键）
   const 计数键 = 公海计数键(筛);
-  const 带去 = <T extends { 种: string; projectId: string | null }>(r: T): T => (r.种 === "项目" && r.projectId && 链.has(r.projectId) ? { ...r, 项目去: 链.get(r.projectId) } : r);
+  const 带去 = <T extends { 种: string; projectId: string | null; customerId: string }>(r: T): T => {
+    const g = r.种 === "客户" ? 评级.get(r.customerId) : undefined;
+    if (g) return { ...r, 认领评级: { 级: g.级, 分: g.分, 理由: g.理由, 依据: g.依据, 先核对: g.先核对 } };
+    return r.种 === "项目" && r.projectId && 链.has(r.projectId) ? { ...r, 项目去: 链.get(r.projectId) } : r;
+  };
   return (
     <PoolView
       取同线可选人={能分配 ? 取同线可选人 : undefined}
@@ -108,6 +119,7 @@ async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公
       能看小标={能看小标}
       能看退回记录={退回记录范围(me, 权限org) !== null}
       三态开={规则.三态.开}
+      评级可筛={评级可筛}
       渠道筛选项={渠道筛选项}
       能标无效={能分配}
       能恢复={能恢复(me, 权限org)}

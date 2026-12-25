@@ -1,11 +1,7 @@
 /**
- * 看板拖动换进程（P-界面-45，原型 pr.drag / cu.board，11-15 新功能，projects/board-drag.tsx）：
- *   拖到下一个进程列：先问 看板推进预检，再走 改项目节点（规则全在服务端）；推成了卡片落到新列、底部带「撤销」
- *   被权限挡（预检或真推回 ok:false）：卡片弹回原列，说原因
- *   当前进程必填没填齐：卡片弹回，旁边小框写还差哪几项；「去补齐」进项目；谁都没有「仍要推进 · 缺的留空」（客户 11-19 定稿全员统一必须填齐）
- *   出口列（交付结清等）不能放；键盘 Alt+→ 走同一条路；减弱动态下卡片不跟指针位移
- *   不开项目模式（客户看板 CustomerBoard）、团队版五列：没有可拖的卡片
- * Windows 1024 / 1280 / 1366：补填小框整个在视口里，页面不横滚
+ * 看板不再拖动换阶段（E-1412 第 14 条 / E-1413，T-1007）：项目页、客户页的项目看板上，鼠标、触屏长按、键盘都挪不动卡片，
+ * 手型是可点开的样子，点卡片 / 回车照旧进详情。换阶段、补必填走项目详情里原来的手动入口
+ * （那条路的用例在 ent-project-fill-required.ui.test.ts 等处）。服务端动作照旧记桩：挪了就会留下记录。
  */
 import { 读全局样式 } from "./css-read";
 import { beforeAll, afterAll, expect, it } from "vitest";
@@ -72,24 +68,35 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 设 = { 预检?: unknown; 改?: unknown; 团队?: boolean; 客户看板?: boolean; 少动?: boolean; 客户页?: boolean; 旧卡点?: boolean; 跨?: boolean };
+type 设 = { 团队?: boolean; 客户看板?: boolean; 客户页?: boolean; 旧卡点?: boolean; 跨?: boolean; 触屏?: boolean };
 async function 打开(width = 1280, o: 设 = {}): Promise<{ page: Page; errors: string[] }> {
-  const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: o.少动 ? "reduce" : "no-preference" }); page.setDefaultTimeout(5000);
+  const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: !!o.触屏 }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/projects");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate((x) => { const w = window as unknown as Record<string, unknown> & { __画: (o: unknown) => void }; if (x.预检) w.__预检 = x.预检; if (x.改) w.__改 = x.改; w.__画(x); }, o);
+  await page.evaluate((x) => { (window as unknown as { __画: (o: unknown) => void }).__画(x); }, o);
   await page.locator(".pipe-col").first().waitFor();
   return { page, errors };
 }
-const 调了 = (page: Page, 名: string) => page.evaluate((n) => ((window as unknown as { __调?: unknown[][] }).__调 ?? []).filter((x) => x[0] === n), 名);
+const 全部调用 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调 ?? []);
 const 去了 = (page: Page) => page.evaluate(() => (window as unknown as { __去: string[] }).__去);
 const 列 = (page: Page, i: number) => page.locator(".pipe-col").nth(i);
-const 卡 = (page: Page) => page.locator('[data-card-id="p1"]');
+/** 第一列第一张（p1：以前能拖的那张） */
+const 卡 = (page: Page) => 列(page, 0).locator(".pipe-card").first();
 
-/** 用鼠标把 p1 拖到第 i 列中间（分几步走，像人拖） */
+/** 挪没挪：卡还在第一列、计数不变、没问过服务端、没有拖动专用的浮层和撤销条 */
+async function 原地(page: Page) {
+  await page.waitForTimeout(200);
+  expect(await 全部调用(page)).toEqual([]);
+  expect(await 列(page, 0).locator(".pipe-card").count()).toBe(2);
+  expect(await 列(page, 1).locator(".pipe-card").count()).toBe(0);
+  expect(await 列(page, 0).locator(".pipe-n").innerText()).toBe("2");
+  expect(await page.locator(".board-gate, .undo-bar, .ant-modal, .is-dragging, .is-drop, .is-drop-no").count()).toBe(0);
+}
+
+/** 用鼠标从 p1 按下拖到第 i 列中间（分几步走，像人拖） */
 async function 拖到(page: Page, i: number) {
   const a = (await 卡(page).boundingBox())!, b = (await 列(page, i).boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
@@ -108,266 +115,71 @@ it("看板上不再摆「我的卡点」（11-19 用户：拿掉，只留复盘�
   }
 });
 
-it("拖到下一个进程：先预检再改节点，卡片落到新列、计数跟着变，底部能撤销；不当成点卡片进详情", async () => {
-  for (const w of [1024, 1280, 1366]) {
-    const { page, errors } = await 打开(w);
+it("鼠标拖不动：卡片没有拖动属性和读屏说明、手型是可点开的样子，拖到别的列阶段不变；点卡片照旧进详情（项目页、客户页看板）", async () => {
+  for (const [w, 客户页] of [[1024, false], [1280, true], [1366, false]] as const) {
+    const { page, errors } = await 打开(w, { 客户页 });
     try {
-      expect(await 卡(page).getAttribute("aria-roledescription")).toBe("可拖动的卡片");
-      // 在公海的那张不给拖
-      expect(await page.locator('.pipe-card[aria-label*="在公海"]').getAttribute("data-card-id")).toBeNull();
+      expect(await page.locator("[aria-roledescription], [draggable=true], #board-drag-hint").count()).toBe(0);
+      // 返回看板时高亮刚点过的那张认这个属性（ListReturn / flash），不随拖动一起拿掉
+      expect(await page.locator(".pipe-card[data-card-id]").count()).toBe(2);
+      expect(await 卡(page).getAttribute("aria-describedby")).toBeNull();
+      expect(await 卡(page).evaluate((e) => getComputedStyle(e).cursor)).toBe("pointer");
       await 拖到(page, 1);
-      await 列(page, 1).locator('[data-card-id="p1"]').waitFor();
-      expect(await 调了(page, "预检")).toEqual([["预检", "p1", { phase: "线索", node: "线索验证" }]]);
-      expect(await 调了(page, "改")).toEqual([["改", "p1", { phase: "线索", node: "线索验证", result: null }, null, null, "看板拖动"]]);
-      await expect.poll(() => 列(page, 0).locator(".pipe-n").innerText()).toBe("1");
-      await expect.poll(() => 列(page, 1).locator(".pipe-n").innerText()).toBe("1");
-      expect(await 去了(page)).toEqual([]);
-      // 撤销 = 改回原来的进程
-      await page.locator(".undo-bar").getByRole("button", { name: /撤销/ }).click();
-      await 列(page, 0).locator('[data-card-id="p1"]').waitFor();
-      expect((await 调了(page, "改"))[1]).toEqual(["改", "p1", { phase: "线索", node: "潜客培育", result: null }]);
+      await 原地(page);
+      await 卡(page).click();
+      expect((await 去了(page)).at(-1)).toContain("p1");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `宽 ${w}`).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
 });
 
-it("拖到下一阶段的列（线索推进→痛点挖掘）：先确认（待客户定 A），推成了卡片落到新列，不给撤销条（企业版退不回上一阶段）", async () => {
-  const { page, errors } = await 打开(1280, { 跨: true });
+it("触屏长按再划到别的列：阶段不变", async () => {
+  const { page, errors } = await 打开(390, { 触屏: true });
   try {
-    // [待客户定 A] 先确认：取消 = 弹回原列、不改；确认了才推
-    await 拖到(page, 1);
-    const 问 = page.getByRole("dialog").filter({ hasText: "推过去就回不了上一阶段，确定？" });
-    await 问.waitFor();
-    expect(await 问.innerText()).toContain("进了商机就不能再退回线索");
-    await 问.getByRole("button", { name: /取\s*消/ }).click();
-    await 问.waitFor({ state: "hidden" });
-    await 列(page, 0).locator('[data-card-id="p1"]').waitFor();
-    expect(await 调了(page, "改")).toEqual([]);
-    await 拖到(page, 1);
-    await 问.waitFor();
-    await 问.getByRole("button", { name: "进商机" }).click();
-    await 列(page, 1).locator('[data-card-id="p1"]').waitFor();
-    expect(await 调了(page, "改")).toEqual([["改", "p1", { phase: "商机", node: "痛点挖掘", result: null }, null, null, "看板拖动"]]);
-    await page.waitForTimeout(300);
-    expect(await page.locator(".undo-bar").count()).toBe(0);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-});
-
-it("被权限挡（预检回原因 / 真推回原因）：卡片弹回原列，说原因", async () => {
-  const 话 = "只有项目负责人或系统管理员能改进程（上级、条线总管理只能看、转让）";
-  const { page, errors } = await 打开(1280, { 预检: { ok: false, error: 话 } });
-  try {
-    await 拖到(page, 1);
-    // 原因浮在卡片旁边那张小卡上（role=alert，不弹顶部提示）
-    await page.getByRole("alert").filter({ hasText: 话 }).waitFor();
-    expect(await page.locator(".ant-message").count()).toBe(0);
-    expect(await 列(page, 0).locator('[data-card-id="p1"]').count()).toBe(1);
-    expect(await 列(page, 1).locator('[data-card-id="p1"]').count()).toBe(0);
-    expect(await 调了(page, "改")).toEqual([]);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-  const 二 = await 打开(1280, { 改: { ok: false, error: "这个项目在公海里，先领取再改" } });
-  try {
-    await 拖到(二.page, 2);
-    await 二.page.getByRole("alert").filter({ hasText: "这个项目在公海里，先领取再改" }).waitFor();
-    await 列(二.page, 0).locator('[data-card-id="p1"]').waitFor();
-    expect(await 列(二.page, 2).locator('[data-card-id="p1"]').count()).toBe(0);
-    expect(二.errors).toEqual([]);
-  } finally { await 二.page.close(); }
-});
-
-it("必填没填齐：卡片弹回、旁边写还差哪几项，不改节点；「去补齐」进项目；三种宽度小框整个在视口里", async () => {
-  for (const w of [1024, 1280, 1366]) {
-    const { page, errors } = await 打开(w, { 预检: { ok: true, 还差: ["需求", "预计成交日期"] } });
-    try {
-      await 拖到(page, 1);
-      const 框 = page.getByRole("dialog", { name: "推到「线索验证」前还差 2 项" });
-      await 框.waitFor();
-      expect(await 框.innerText()).toContain("预计成交日期");
-      expect(await 框.getByRole("button", { name: /仍要推进/ }).count()).toBe(0);
-      expect(await 列(page, 0).locator('[data-card-id="p1"]').count()).toBe(1);
-      expect(await 调了(page, "改")).toEqual([]);
-      const b = (await 框.boundingBox())!;
-      expect(b.x).toBeGreaterThanOrEqual(0);
-      expect(b.x + b.width, `宽 ${w}`).toBeLessThanOrEqual(w);
-      expect(b.y + b.height).toBeLessThanOrEqual(800);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `宽 ${w}`).toBe(true);
-      await 框.getByRole("button", { name: "去补齐" }).click();
-      expect((await 去了(page)).at(-1)).toBe("/customers/cp1?project=p1");
-      expect(errors).toEqual([]);
-    } finally { await page.close(); }
-  }
-});
-
-it("全员统一必须填齐（客户 11-19 定稿）：老服务端还回 能留空推:true 也不摆「仍要推进 · 缺的留空」；「先不推」什么都不改", async () => {
-  const { page, errors } = await 打开(1280, { 预检: { ok: true, 还差: ["需求"], 能留空推: true } });
-  try {
-    await 拖到(page, 1);
-    const 框 = page.getByRole("dialog", { name: /前还差 1 项/ });
-    await 框.waitFor();
-    expect(await 框.getByRole("button", { name: /仍要推进/ }).count()).toBe(0);
-    await 框.getByRole("button", { name: "先不推" }).click();
-    await 框.waitFor({ state: "detached" });
-    expect(await 调了(page, "改")).toEqual([]);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-});
-
-it("必填没填齐、读得到项目料：弹小框就地补填（和完成节点同一套），填好保存就推过去；三种宽度框在视口里", async () => {
-  const 基 = { id: "p1", name: "项目一", amount: 0, currency: "USD", customer: { id: "c1" }, contact: null, expectedDealAt: null, channelId: null, 渠道们: [], level: null,
-    所在地: { addrCountry: null, addrProvince: null, addrCity: null, addrDistrict: null, location: null }, 成交钱: { dealDemand: "暂无", contractAmount: null, contractCurrency: null, depositAmount: null, depositCurrency: null },
-    项目新字段: { painPoints: null, contractStatus: null }, 画像: null, balanceSettled: false, acceptancePassed: false, 能记沟通: true, 项目附件: {}, 回款们: [], 线索验证: {}, 只能看字段: [], 企业版: true };
-  for (const w of [1024, 1280, 1366]) {
-    const { page, errors } = await 打开(w, { 预检: { ok: true, 还差: ["金额"] } });
-    try {
-      await page.evaluate((b) => {
-        const x = window as unknown as Record<string, unknown> & { __调?: unknown[][] };
-        x.__补必填料 = () => ({ ok: true, 联系人们: [], 能就地改: true, 改不了话: "只有项目负责人能改",
-          p: { ...b, 必填: { 配了: ["金额"], 还差: (x.__调 ?? []).some((c) => c[0] === "详编") ? [] : ["金额"] } } });
-      }, 基);
-      await 拖到(page, 1);
-      const 框 = page.getByRole("dialog", { name: "推到「线索验证」前还差 1 项" });
-      await 框.getByRole("spinbutton", { name: "金额" }).waitFor();
-      // 弹回原列、还没改节点
-      expect(await 列(page, 0).locator('[data-card-id="p1"]').count()).toBe(1);
-      expect(await 调了(page, "改")).toEqual([]);
-      const b = (await 框.boundingBox())!;
-      expect(b.x).toBeGreaterThanOrEqual(0);
-      expect(b.x + b.width).toBeLessThanOrEqual(w);
-      await 框.getByRole("spinbutton", { name: "金额" }).fill("100");
-      await 框.getByRole("button", { name: "保存并完成节点" }).click();
-      await expect.poll(() => 调了(page, "改")).toEqual([["改", "p1", { phase: "线索", node: "线索验证", result: null }, null, null, "看板拖动"]]);
-      expect((await 调了(page, "详编"))[0]?.[1]).toBe("p1");
-      await expect.poll(() => 框.count()).toBe(0);
-      expect(errors).toEqual([]);
-    } finally { await page.close(); }
-  }
-}, 90_000);
-
-it("看板补填框里有没存的字：点框外不收、写明怎么存；清空后照旧收起（T-1076）", async () => {
-  const { page, errors } = await 打开(1280, { 预检: { ok: true, 还差: ["金额"] } });
-  try {
-    await page.evaluate(() => {
-      (window as unknown as Record<string, unknown>).__补必填料 = () => ({ ok: true, 联系人们: [], 能就地改: true, 改不了话: "", p: { id: "p1", name: "项目一", amount: 0, currency: "USD", customer: { id: "c1" }, contact: null, 渠道们: [], 只能看字段: [], 企业版: true, 必填: { 配了: ["金额"], 还差: ["金额"] } } });
-    });
-    await 拖到(page, 1);
-    const 框 = page.getByRole("dialog", { name: "推到「线索验证」前还差 1 项" });
-    const 钱 = 框.getByRole("spinbutton", { name: "金额" });
-    await 钱.fill("100");
-    await page.mouse.click(2, 2);
-    await page.waitForTimeout(400);
-    expect(await 框.isVisible()).toBe(true);
-    expect(await 框.locator("[data-unsaved]").innerText()).toBe("还没存，点保存并完成节点");
-    await 钱.fill("");
-    await page.mouse.click(2, 2);
-    await expect.poll(() => 框.count()).toBe(0);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-});
-it("跨阶段、必填和财务项都缺：就地补齐必填后再预检一次，财务没齐就说原因，不弹「回不了上一阶段」、不改节点（T-0755）", async () => {
-  const { page, errors } = await 打开(1280, { 跨: true });
-  try {
-    await page.evaluate(() => {
-      const x = window as unknown as Record<string, unknown> & { __调?: unknown[][] };
-      const 存过 = () => (x.__调 ?? []).some((c) => c[0] === "详编");
-      x.__预检 = () => (存过() ? { ok: false, error: "还差财务项：首款回款财务确认" } : { ok: true, 还差: ["金额"] });
-      x.__补必填料 = () => ({ ok: true, 联系人们: [], 能就地改: true, 改不了话: "", p: { id: "p1", name: "项目一", amount: 0, currency: "USD", customer: { id: "c1" }, contact: null, 渠道们: [], 只能看字段: [], 企业版: true, 必填: { 配了: ["金额"], 还差: 存过() ? [] : ["金额"] } } });
-    });
-    await 拖到(page, 1);
-    const 框 = page.getByRole("dialog", { name: /前还差 1 项/ });
-    await 框.getByRole("spinbutton", { name: "金额" }).fill("100");
-    await 框.getByRole("button", { name: "保存并完成节点" }).click();
-    await page.getByRole("alert").filter({ hasText: "还差财务项：首款回款财务确认" }).waitFor();
-    expect(await page.getByText("推过去就回不了上一阶段，确定？").count()).toBe(0);
-    expect(await 调了(page, "改")).toEqual([]);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-}, 60_000);
-
-it("跨阶段补齐后再预检，又缺一项：补填框照旧写着从哪一列来（T-0755 审后）", async () => {
-  const { page, errors } = await 打开(1280, { 跨: true });
-  try {
-    await page.evaluate(() => {
-      const x = window as unknown as Record<string, unknown>;
-      let 次 = 0;
-      x.__预检 = () => { 次++; return { ok: true, 还差: ["金额"] }; };
-      const 存过 = () => ((x.__调 as unknown[][] | undefined) ?? []).some((c) => c[0] === "详编");
-      x.__补必填料 = () => ({ ok: true, 联系人们: [], 能就地改: true, 改不了话: "", p: { id: "p1", name: "项目一", amount: 0, currency: "USD", customer: { id: "c1" }, contact: null, 渠道们: [], 只能看字段: [], 企业版: true, 必填: { 配了: ["金额"], 还差: 存过() && 次 < 2 ? [] : ["金额"] } } });
-      x.__次 = () => 次;
-    });
-    await 拖到(page, 1);
-    const 框 = page.getByRole("dialog", { name: /前还差 1 项/ });
-    await 框.getByText("现在在 线索推进").waitFor();
-    await 框.getByRole("spinbutton", { name: "金额" }).fill("100");
-    await 框.getByRole("button", { name: "保存并完成节点" }).click();
-    await expect.poll(() => page.evaluate(() => (Reflect.get(window, "__次") as () => number)())).toBe(2);
-    await 框.getByText("现在在 线索推进").waitFor();
-    expect(await 调了(page, "改")).toEqual([]);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-}, 60_000);
-
-it("出口列（交付结清）不能放：弹回、说去项目里点，不预检不改", async () => {
-  const { page, errors } = await 打开(1366);
-  try {
-    // 交付结清在第 4 列，1366 宽可能要滑过去：直接把看板滑到最右
-    await page.locator(".pipe").evaluate((el) => { el.scrollLeft = el.scrollWidth; });
-    await 拖到(page, 3);
-    await page.getByRole("alert").filter({ hasText: "请进项目里点" }).waitFor();
-    expect(await 调了(page, "预检")).toEqual([]);
-    expect(await 列(page, 0).locator('[data-card-id="p1"]').count()).toBe(1);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-});
-
-it("键盘：卡片上 Alt+→ 推到下一个进程（同一条路），读屏念结果；减弱动态下拖着卡片不位移", async () => {
-  const { page, errors } = await 打开(1280, { 少动: true });
-  try {
-    await 卡(page).focus();
-    await page.keyboard.press("Alt+ArrowRight");
-    await 列(page, 1).locator('[data-card-id="p1"]').waitFor();
-    expect(await 调了(page, "改")).toEqual([["改", "p1", { phase: "线索", node: "线索验证", result: null }, null, null, "看板拖动"]]);
-    expect(await page.locator("[role=status]").filter({ hasText: "已推到「线索验证」" }).count()).toBe(1);
-    expect(await 去了(page)).toEqual([]);
-    // 减弱动态：按下拖动中途量 transform，没有位移
+    const cdp = await page.context().newCDPSession(page);
     const a = (await 卡(page).boundingBox())!;
-    await page.mouse.move(a.x + 20, a.y + 10);
-    await page.mouse.down();
-    await page.mouse.move(a.x + 120, a.y + 40, { steps: 4 });
-    expect(await 卡(page).evaluate((el) => (el as HTMLElement).style.transform)).toBe("");
-    await page.keyboard.press("Escape");
-    await page.mouse.up();
+    const x = a.x + a.width / 2, y = a.y + a.height / 2;
+    const 触 = (type: "touchStart" | "touchMove" | "touchEnd", px?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: px === undefined ? [] : [{ x: px, y }] });
+    await 触("touchStart", x);
+    await page.waitForTimeout(600);
+    for (let i = 1; i <= 6; i++) await 触("touchMove", x + i * 45);
+    await 触("touchEnd");
+    await 原地(page);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
 
-it("不开项目模式（客户看板按客户属性分列）、团队版五列：没有可拖的卡片", async () => {
+it("键盘不能挪：Alt+→ / Alt+← 什么都不发生；回车照旧进详情；跨阶段也不再弹确认", async () => {
+  for (const 跨 of [false, true]) {
+    const { page, errors } = await 打开(1280, { 跨 });
+    try {
+      await 卡(page).focus();
+      await page.keyboard.press("Alt+ArrowRight");
+      await page.keyboard.press("Alt+ArrowLeft");
+      await page.waitForTimeout(200);
+      expect(await 全部调用(page)).toEqual([]);
+      expect(await page.getByRole("dialog").count()).toBe(0);
+      expect(await 列(page, 1).locator(".pipe-card").count()).toBe(0);
+      await 卡(page).focus();
+      await page.keyboard.press("Enter");
+      expect((await 去了(page)).at(-1)).toContain("p1");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("不开项目模式（客户看板按客户属性分列）、团队版五列：同样没有可拖的卡片", async () => {
   const 客户 = await 打开(1280, { 客户看板: true });
   try {
     expect(await 客户.page.locator(".pipe-card").count()).toBe(1);
-    expect(await 客户.page.locator("[aria-roledescription], [data-card-id]").count()).toBe(0);
+    expect(await 客户.page.locator("[aria-roledescription]").count()).toBe(0);
     expect(客户.errors).toEqual([]);
   } finally { await 客户.page.close(); }
   const 团队 = await 打开(1280, { 团队: true });
   try {
     expect(await 团队.page.locator(".pipe-card").count()).toBe(5);
-    expect(await 团队.page.locator("[data-card-id]").count()).toBe(0);
+    expect(await 团队.page.locator("[aria-roledescription]").count()).toBe(0);
     expect(团队.errors).toEqual([]);
   } finally { await 团队.page.close(); }
 });
-
-it("看板补填框里有要去别处处理的项：提示说「这一页」，不说项目页（T-1123）", async () => {
-  const { page, errors } = await 打开(1280, { 预检: { ok: true, 还差: ["合同附件"] } });
-  try {
-    await page.evaluate(() => {
-      (window as unknown as Record<string, unknown>).__补必填料 = () => ({ ok: true, 联系人们: [], 能就地改: true, 改不了话: "", p: { id: "p1", name: "项目一", amount: 0, currency: "USD", customer: { id: "c1" }, contact: null, 渠道们: [], 项目附件: {}, 只能看字段: [], 企业版: true, 必填: { 配了: ["合同附件"], 还差: ["合同附件"] } } });
-    });
-    await 拖到(page, 1);
-    const 框 = page.getByRole("dialog", { name: "推到「线索验证」前还差 1 项" });
-    await expect.poll(() => 框.getByText(/要离开这一页先保存/).count()).toBe(1);
-    expect(await 框.getByText(/项目页先保存/).count()).toBe(0);
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
-}, 60_000);

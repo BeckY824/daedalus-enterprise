@@ -12,7 +12,7 @@ describe("渠道页 1208-h", () => {
   it("Modal 内容区和 Drawer 面板用实底，不用半透明 glass", () => {
     const 块 = css.match(/:root:root :is\(\.ant-modal \.ant-modal-container[^{]*\{[^}]*\}/);
     expect(块?.[0]).toBeTruthy();
-    expect(块![0]).toContain("background: var(--panel)");
+    expect(块![0]).toContain("background: var(--pop-bg)");
     expect(块![0]).not.toMatch(/glass|color-mix|rgba|transparent/);
     expect(块![0]).toContain(".ant-drawer-content-wrapper");
     // 全站没有哪条 Modal / Drawer 规则把背景写成 glass

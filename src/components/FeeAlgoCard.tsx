@@ -130,8 +130,8 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
       <p data-testid="fee-set-formula" className="fee-set-formula">现在的算式：可开票金额 = {算式}</p>
       {能改 && (
         <Space wrap className="org-save-row">
-          <Button type="primary" disabled={!变了 || 忙} data-testid="org-fee-algo-save" onClick={存算法}>保存</Button>
           <Button disabled={!变了} onClick={() => set改过(null)}>放弃修改</Button>
+          <Button type="primary" disabled={!变了 || 忙} data-testid="org-fee-algo-save" onClick={存算法}>保存</Button>
         </Space>
       )}
       <h4 className="fee-set-h">自定义费用字段</h4>

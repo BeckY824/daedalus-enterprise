@@ -1,15 +1,16 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Card } from "antd";
 import EmptyState from "@/components/EmptyState";
+import Section from "@/components/kit/Section";
+import { InfoTip } from "@/components/SchemeC";
 import { 转化率字, type 漏斗格 } from "./funnel";
 
 /**
  * 复盘页的全周期项目漏斗（定稿 #15）：四条横条往下递减，条长 = 这一段占第一段的比例。
  * 个数直接写在条上，转化率（相对上一段）写在右边；含义靠字，不靠颜色区分，暗色主题下字色跟着 --ink 走。
  * 纯展示，数在 funnel.ts 算好、随复盘页一次取回来。
- * 矮（P15）：和右边的线索瀑布并排摆，条矮一点、不带上边距（外面那一行给），卡片撑满行高、两张等高。
+ * 矮（P15）：和右边的线索瀑布并排摆，两块等高、不套框（UI-1226）；说明进标题旁的 ⓘ。
  */
 export default function ProjectFunnel({ 漏斗, 说明, 空, 矮 = false, 脚 }: {
   漏斗: 漏斗格[]; 说明: string; 空: { title: string; hint: string }; 矮?: boolean;
@@ -19,13 +20,8 @@ export default function ProjectFunnel({ 漏斗, 说明, 空, 矮 = false, 脚 }:
   // 设计语言 R-B（D39 后半）：个数放条右侧外面固定一列，不压条、不被短条挤出去
   const 头 = 漏斗[0]?.count ?? 0;
   return (
-    <Card
-      style={矮 ? undefined : { marginTop: 16 }}
-      className={["rb-mod-card", 矮 ? "pfun-card" : "", "pfun-now"].filter(Boolean).join(" ")}
-      title={<span className="section-title">全周期漏斗</span>}
-    >
-      {/* 说明放正文里不放 extra：这句偏长，手机宽度下塞在卡片头右边会挤出去 */}
-      <p className="pfun-note">{说明}</p>
+    <div className={["rv-blk", 矮 ? "pfun-card" : "", "pfun-now"].filter(Boolean).join(" ")}>
+    <Section 标题={<>全周期漏斗 <InfoTip text={说明} label="全周期漏斗说明" /></>}>
       {头 > 0 ? (
         <ol className={`pfun${矮 ? " pfun-low" : ""}`} aria-label="项目漏斗：线索、商机、订单、交付">
           {漏斗.map((g, i) => {
@@ -60,6 +56,7 @@ export default function ProjectFunnel({ 漏斗, 说明, 空, 矮 = false, 脚 }:
         <EmptyState title={空.title} hint={空.hint} demo={false} />
       )}
       {脚 && <p className="pfun-foot">{脚}</p>}
-    </Card>
+    </Section>
+    </div>
   );
 }

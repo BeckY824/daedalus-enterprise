@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：组是 plans-g-组名，组头项目数写「项目下一步 N」，组说明收进 ⓘ。
 /**
  * T-0615：日程页「项目下一步」一组可到上千行（管理员全部范围），整摆服务端渲染和水合都慢：一组先摆前 100 行，点「再看」加一批；组头的数仍是全部。
  */
@@ -51,15 +52,15 @@ const 开 = async (分批 = false) => {
   await page.goto("http://ent.test/follow-ups/plans");
   await page.addScriptTag({ content: bundle });
   await page.evaluate((v) => { (window as unknown as { __画: (v: boolean) => void }).__画(v); }, 分批);
-  await page.locator(".plan-row").first().waitFor();
+  await page.locator(".kit-row").first().waitFor();
   return { page, errors };
 };
-const 组行数 = (page: Page, 名: string) => page.locator(".plan-g", { has: page.locator(`.plan-g-h b:text-is("${名}")`) }).locator(".plan-row").count();
+const 组行数 = (page: Page, 名: string) => page.getByTestId(`plans-g-${名}`).locator(".kit-row").count();
 
 it("一组项目下一步先摆 100 行，再看 +100，组头仍写全部，页头写总数", async () => {
   const { page, errors } = await 开();
   expect(await 组行数(page, "逾期")).toBe(100);
-  expect(await page.locator(".plan-g-p").first().innerText()).toBe("370");
+  expect(await page.locator(".plans-sec-t", { hasText: "项目下一步" }).first().innerText()).toBe("项目下一步 370");
   expect(await page.getByTestId("plans-project-total").innerText()).toContain("共 900 个");
   await page.getByRole("button", { name: /再看 100 个项目下一步/ }).first().click();
   expect(await 组行数(page, "逾期")).toBe(200);
@@ -74,11 +75,11 @@ it("一组项目下一步先摆 100 行，再看 +100，组头仍写全部，页
 it("各组计数各自的：点「逾期」组再看，「以后」组仍是 100；切范围后回到 100", async () => {
   const { page, errors } = await 开();
   expect(await 组行数(page, "以后")).toBe(100);
-  await page.locator(".plan-g", { has: page.locator('.plan-g-h b:text-is("逾期")') }).getByRole("button", { name: /再看 100 个项目下一步/ }).click();
+  await page.getByTestId("plans-g-逾期").getByRole("button", { name: /再看 100 个项目下一步/ }).click();
   expect(await 组行数(page, "逾期")).toBe(200);
   expect(await 组行数(page, "以后")).toBe(100);
   await page.getByText("我的", { exact: true }).first().click(); // 切到「我的」：只剩 me 名下的 120 条逾期，计数复位后先摆 100
-  await page.getByText("我名下，计划时间已经过去了").waitFor();
+  await page.getByTestId("plans-project-total").waitFor({ state: "detached" }); // 组说明收进 ⓘ 了：「我的」下不写项目总数
   expect(await 组行数(page, "逾期")).toBe(100);
   expect(errors).toEqual([]);
   await page.close();
@@ -86,13 +87,13 @@ it("各组计数各自的：点「逾期」组再看，「以后」组仍是 100
 
 it("分批下发（T-1071）：组头条数照全部，再看才去取；没取到能重试，取回来照原顺序摆", async () => {
   const { page, errors } = await 开(true);
-  expect(await page.locator(".plan-g-p").first().innerText()).toBe("370");
-  const 逾期 = page.locator(".plan-g", { has: page.locator('.plan-g-h b:text-is("逾期")') });
+  expect(await page.locator(".plans-sec-t", { hasText: "项目下一步" }).first().innerText()).toBe("项目下一步 370");
+  const 逾期 = page.getByTestId("plans-g-逾期");
   await 逾期.getByRole("button", { name: /再看 100 个项目下一步/ }).click();
   await 逾期.getByRole("button", { name: /重\s*试/ }).first().click();
   await 逾期.getByText("p项目199", { exact: true }).waitFor();
   expect(await 组行数(page, "逾期")).toBe(200);
-  expect(await 逾期.locator(".plan-row-wait").count()).toBe(0);
+  expect(await 逾期.locator(".kit-row[data-state=wait]").count()).toBe(0);
   expect(errors).toEqual([]);
   await page.close();
 });

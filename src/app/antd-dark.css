@@ -101,7 +101,7 @@
   --ant-color-bg-layout: var(--workbench);
   --ant-color-bg-container-disabled: var(--hover);
   --ant-color-bg-spotlight: color-mix(in srgb, var(--ink) 88%, var(--panel));
-  --ant-color-bg-mask: color-mix(in srgb, var(--ink) 40%, transparent);
+  --ant-color-bg-mask: var(--scrim-light);   /* 遮罩只压暗：深色下 --ink 是浅色，拿它混会发白 */
   --ant-color-bg-solid: var(--ink);
   --ant-color-bg-solid-hover: color-mix(in srgb, var(--ink) 80%, var(--panel));
   --ant-color-bg-solid-active: var(--ink);
@@ -131,7 +131,7 @@
   --ant-border-radius: var(--r-ctl);
   --ant-border-radius-sm: min(var(--r-ctl), 4px);
   --ant-border-radius-xs: min(var(--r-ctl), 2px);
-  --ant-border-radius-lg: var(--r-card);
+  --ant-border-radius-lg: var(--r-ctl);
   --ant-border-radius-outer: min(var(--r-ctl), 4px);
   --ant-box-shadow: var(--shadow-card);
   --ant-box-shadow-secondary: var(--shadow-pop);
@@ -167,7 +167,7 @@
 
 /* ---------- 组件：lib/theme.ts 里单独给过值的那些（它们写成了字面量，不跟全局变量走） ---------- */
 :root[data-mode="dark"] .css-var-dd:is(.ant-table, .ant-table-css-var) {
-  --ant-table-header-bg: var(--workbench);
+  --ant-table-header-bg: var(--panel);
   --ant-table-header-color: var(--text-muted);
   --ant-table-header-sort-active-bg: var(--hover);
   --ant-table-header-sort-hover-bg: var(--hover);
@@ -175,8 +175,8 @@
   --ant-table-header-filter-hover-bg: var(--hover);
   --ant-table-body-sort-bg: var(--row-hover);
   --ant-table-row-hover-bg: var(--row-hover);
-  --ant-table-row-selected-bg: var(--brand-bg);
-  --ant-table-row-selected-hover-bg: color-mix(in srgb, var(--brand) 16%, var(--panel));
+  --ant-table-row-selected-bg: var(--panel);
+  --ant-table-row-selected-hover-bg: var(--row-hover);
   --ant-table-row-expanded-bg: var(--row-hover);
   --ant-table-border-color: var(--line-soft);
   --ant-table-footer-bg: var(--workbench);
@@ -213,6 +213,8 @@
 :root[data-mode="dark"] .css-var-dd:is(.ant-message, .ant-message-css-var) {
   --ant-message-content-bg: var(--panel);
 }
+:root[data-mode="dark"] .css-var-dd:is(.ant-card, .ant-card-css-var) { --ant-border-radius-lg: var(--r-card); }
+:root[data-mode="dark"] .css-var-dd:is(.ant-drawer-css-var, .ant-popover, .ant-popover-css-var, .ant-dropdown, .ant-dropdown-css-var, .ant-select-css-var) { --ant-border-radius-lg: var(--r-pop); }
 :root[data-mode="dark"] .css-var-dd:is(.ant-modal, .ant-modal-css-var) {
   --ant-modal-content-bg: var(--pop-bg);
   --ant-modal-header-bg: var(--pop-bg);

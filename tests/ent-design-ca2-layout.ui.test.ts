@@ -179,7 +179,7 @@ it("「有效线索」表头「?」：悬停说清「—」和「0」，点了�
     expect(await 列字(page, "有效线索")).toEqual(前);
     // C3「?」悬停写列表按哪种时间算
     await page.getByTestId("chan-period-note").locator(".chan-dash-q").hover();
-    await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "全部时间；在上方看板切换时段" }).isVisible()).toBe(true);
+    await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "全部时间；在页头切换时段" }).isVisible()).toBe(true);
   } finally { await page.close(); }
 });
 
@@ -188,7 +188,7 @@ it("390 触屏：点按表格卡头「?」、「有效线索」表头「?」，�
   try {
     await 勾出有效线索(page);
     await 指点(page, page.getByTestId("chan-period-note").locator(".chan-dash-q"));
-    const 时段 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "全部时间；在上方看板切换时段" });
+    const 时段 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "全部时间；在页头切换时段" });
     await expect.poll(() => 时段.isVisible()).toBe(true);
     await page.waitForTimeout(500);
     expect(await 时段.isVisible()).toBe(true);

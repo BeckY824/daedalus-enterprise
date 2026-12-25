@@ -22,7 +22,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
 import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
-import { 自定产品名 } from "@/lib/enterprise/brand";
+import { 标题产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import { 页面停用清理 } from "@/lib/enterprise/coach-rec-keep-old";
 import { 演示登录 } from "@/app/login/demo-actions";
@@ -264,7 +264,7 @@ export default async function AppLayout({
         手机底栏={新功能开着(手机底栏开关)}
         // 企业版站内通知（11-01）：铃铛上的未读数，之后铃铛自己每分钟问一次（lib/enterprise/notify.ts）；以别人视图看时不摆（undefined）。和要跟的数同一句 SQL、同样不等
         通知未读={带通知 ? 角标.then((r) => r.通知未读 ?? 0) : undefined}
-        产品名={自定产品名() ?? undefined}
+        产品名={标题产品名() ?? undefined}
         pane={pane}
         ai={有AI ? { models } : null}
         成员名={成员名}

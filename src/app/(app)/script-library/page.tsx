@@ -1,3 +1,4 @@
+import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { 新功能开着, 能力表 } from "@/lib/capability";
@@ -24,7 +25,7 @@ export const dynamic = "force-dynamic";
  * 话术库（6.3 组织内教练·话术库）：只有名单里的角色能看（默认总管理、销售管理，script-roles.ts），按角色增改（script-perm.ts）。功能开关（能力 script-library）关着 = 404、开着但没权限 = 说明页（NoScriptAccess），
  * 和飞书待挑页同一写法。搜索、场景筛选走地址栏（q、scene），服务端查。
  */
-export default async function ScriptLibraryPage({ searchParams }: { searchParams: Promise<{ q?: string; scene?: string; tab?: string }> }) {
+async function ScriptLibraryPage({ searchParams }: { searchParams: Promise<{ q?: string; scene?: string; tab?: string }> }) {
   const me = await requireUser();
   if (!新功能开着(能力表.话术库)) notFound();
   const org = await 读组织();
@@ -69,3 +70,5 @@ export default async function ScriptLibraryPage({ searchParams }: { searchParams
     </div>
   );
 }
+
+export default 名字打码页(ScriptLibraryPage);

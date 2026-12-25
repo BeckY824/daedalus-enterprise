@@ -66,7 +66,7 @@ const 列字 = async (page: Page, 名: string) => {
   const i = 表头.findIndex((t) => t.replace("?", "").trim() === 名);
   return page.locator(".chan-list .ant-table-tbody tr.ant-table-row").evaluateAll((trs, i) => trs.map((tr) => (tr.children[i] as HTMLElement).innerText.replace(/\s+/g, " ").trim()), i);
 };
-const 档 = (page: Page, 名: string) => page.locator("[aria-label='统计周期']").getByText(名, { exact: true });
+const 档 = (page: Page, 名: string) => page.locator(".page-head [aria-label='统计周期']").getByText(名, { exact: true });
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 it("筛选标签叫渠道负责人：外露下拉、选了值的标签都带「渠道负责人」，不再有光秃秃的「负责人」", async () => {
@@ -113,6 +113,17 @@ it("关联线索格旁写「不含已流失 N 条」，0 条不写；总线索�
     await expect.poll(() => 总.innerText()).toBe("= 关联线索 9 + 已流失 3 + 已转商机/订单 0");
     await page.locator("[aria-label='统计口径']").getByText("按主渠道").click();
     await expect.poll(() => 列字(page, "关联线索")).toEqual(["9 不含已流失 3 条"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("抽屉「还没填」不写子渠道（留空就是单一入口）", async () => {
+  const { page, errors } = await open(1280);
+  try {
+    await page.locator(".chan-list .ant-table-tbody .chan-name").first().click();
+    const 空项 = page.locator(".chan-drawer-blank");
+    expect(await 空项.innerText()).toContain("运营策略");
+    expect(await 空项.innerText()).not.toContain("子渠道");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

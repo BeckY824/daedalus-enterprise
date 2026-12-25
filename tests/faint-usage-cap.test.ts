@@ -49,7 +49,6 @@ const 老规则 = [
   ".pick-ctx-0",
   ".cmdk-sec",
   ".set-nav-h",
-  ".team-dept-branch",
   ".cd-lock",
   ".dock-float-grip",
   ".cli-file-note",

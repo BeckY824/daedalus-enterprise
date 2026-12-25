@@ -78,7 +78,7 @@ it("改名、删除；切换视图只能点不能改；个人版不摆", async (
   await page.locator(".ant-modal-wrap").waitFor({ state: "hidden" });
   await page.getByRole("button", { name: "「乙组」改名或删除" }).click();
   await page.getByRole("menuitem", { name: "删除" }).click();
-  await page.locator(".ant-modal-confirm-btns .ant-btn-dangerous").click();
+  await page.locator(".inlc-yes").click();
   await expect.poll(() => page.locator(".qc-chip").count()).toBe(1);
   await page.close();
   const 看 = await 开({ 胶囊, 视图中: true, 筛: { idleDays: "7" } });

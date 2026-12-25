@@ -15,8 +15,9 @@ describe("1215A-26", () => {
   });
   it("渠道页读地址栏定初始档；看板切预设写 view（不走服务端），全部去掉 view", () => {
     expect(视图).toContain('档自地址(地址参数.get("view"))');
-    expect(面).toContain("window.history.replaceState(");
-    expect(面).toContain('q.set("view", v)');
+    // 依据（用户 12-25 一轮审看）：时段钮挪到页头，切档写地址栏的代码在 ChannelsView
+    expect(视图).toContain("window.history.replaceState(");
+    expect(视图).toContain('q.set("view", v)');
     expect(面).not.toContain("else if (参数.get(\"view\")) 写地址({});");
   });
   it("顶上三个数（总线索 / 有效线索 / 商机）都写了数的是什么", () => {

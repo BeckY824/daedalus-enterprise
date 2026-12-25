@@ -6,7 +6,7 @@
  */
 import { 新功能开着 } from "@/lib/new-feature-gate";
 import { 同名们 } from "../stage-dict";
-import { 是首款节点 } from "../finance-required";
+import { 是首款节点 } from "../first-pay-node";
 import { 首款不要回款, type 免查数据 } from "./gate-rules";
 
 export type 财务必填数据 = 免查数据 & { 有建议价?: boolean; 建议价只提醒?: boolean; 自提?: boolean; 订单确认?: boolean };
@@ -39,7 +39,7 @@ export const 财务加的齐了 = (项: string, d: 财务必填数据 | undefine
   return 判 ? !d || 判(d) : null;
 };
 
-const 平台单免的: readonly string[] = ["合同附件", "合同已生效", "定金金额"];
+const 平台单免的: readonly string[] = ["合同附件", "合同金额", "合同已生效", "定金金额"];
 const 订单确认免的: readonly string[] = ["合同附件", "合同金额", "合同已生效", "定金金额"];
 /** 平台单还没填订单金额、差的正是能顶替的那几项时，跟在缺必填话后面 */
 export const 平台单提示 = (差: readonly string[], d: 财务必填数据 | undefined): string | null =>

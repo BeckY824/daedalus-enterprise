@@ -47,6 +47,7 @@ import { 是市场角色 } from "./permissions";
 
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 /** ContactMethod.kind：号码类型 → 库里的写法。二维码没有号，不进子表 */
 export const 号码库类型 = { 手机号: "phone", 邮箱: "email", 微信: "wechat", 旺旺ID: "wangwang" } as const satisfies Partial<Record<号码类型, string>>;
 /** 反过来：ContactMethod.kind → 号码类型（只有这四类走建档查重、能当客户的企业号码；座机、WhatsApp 这些没有） */
@@ -338,10 +339,13 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
   }
   const 看得见 = 看得到(挑, 读的我);
   const 同事 = 负责人显示名(挑.salesOwner?.name ?? "同事");
+  // T-1099：按看的人打码；事务里不另读库（SQLite 只有一条连接）
+  const 打 = "$transaction" in db ? await 名字打码器(我) : null;
+  const 撞名 = 看得见 ? 公海名打码(全称或显名(挑), !!挑.pool) : null;
   const 撞: 撞到的人 = {
     id: 看得见 ? 挑.id : null,
     // 全称选填（11-19）：查重提示里叫 全称或显名（有全称照旧写全称，没全称兜简称 → 客户编号），不出空白
-    name: 看得见 ? 公海名打码(全称或显名(挑), !!挑.pool) : null,
+    name: 打 ? 打.名(撞名, 挑.id) : 撞名,
     ...(看得见 && 挑.customerNo != null ? { customerNo: 挑.customerNo } : {}),
     school: 看得见 ? 挑.school : null,
     salesOwnerName: 同事,
@@ -540,7 +544,7 @@ export async function 联系人查重(
     for (const customerId of 跨.客户) 记客户(customerId, 行);
   }
   if (!撞.size && !客户撞.size) return [];
-  if (!撞.size) return 客户撞了(db, 客户撞, 读的我);
+  if (!撞.size) return 查重打码(db, await 客户撞了(db, 客户撞, 读的我));
   // 回收站里的联系人、挂在回收站里客户上的不算在用（db 多半是不过限定层的 defaultClient，软删不会自动滤；回收站另走 联系人回收站撞）
   const 人们 = await 看全部(async () => db.contact.findMany({
     where: { id: { in: [...撞.keys()] }, deletedAt: null, customer: { deletedAt: null } },
@@ -577,8 +581,11 @@ export async function 联系人查重(
   */
   for (const p of 人们) 客户撞.delete(p.customer.id);
   const 客户们 = 客户撞.size ? await 客户撞了(db, 客户撞, 读的我) : [];
-  return [...联系人们, ...客户们];
+  return 查重打码(db, [...联系人们, ...客户们]);
 }
+
+/** T-1099：撞到的名字按看的人打码；事务里不另读库（出事务后由动作出口打） */
+const 查重打码 = async (db: 库, 们: 撞到的联系人[]) => ("$transaction" in db ? (await 名字打码器()).深(们) : 们);
 
 /** 撞到的别的客户本身的号 → 给人看的样子（看得到的给客户 id、名字；看不到的只给负责人名字）。回收站里的客户不在里面 */
 async function 客户撞了(db: 库, 客户撞: Map<string, { kind: string; value: string }>, 读的我: 谁 | null): Promise<撞到的联系人[]> {

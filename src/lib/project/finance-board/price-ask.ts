@@ -5,6 +5,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部, 照限定, 系统写 } from "@/lib/team-scope";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织, 读组织于 } from "@/lib/enterprise/org";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -33,7 +34,7 @@ const 价格子链 = (id: string) => `/projects/${encodeURIComponent(id)}#${建�
 export async function 待填底价们(me: 谁, org: 组织) {
   const 名们 = 同名们("方案敲定");
   const 停着 = await 看全部(() => prisma.project.findMany({
-    where: { deletedAt: null, ...项目不在公海, result: null, OR: 名们.map((n) => ({ node: n })) },
+    where: { deletedAt: null, ...项目不在公海, result: null, ...(名们.length ? { OR: 名们.map((n) => ({ node: n })) } : { id: { in: [] } }) },
     select: { id: true, name: true, createdAt: true, currency: true, customer: { select: { name: true } }, ...权限项目选 },
   }));
   if (!停着.length) return [];
@@ -45,14 +46,14 @@ export async function 待填底价们(me: 谁, org: 组织) {
   const 交接 = await 读离职交接批(org, me.id, 新);
   const 列 = 新.filter((p) => 范围内.has(p.id) && 能看项目(me, { ...带已加入(p), 离职交接自: 交接.get(p.id) ?? [] }, org));
   const 进来 = new Map<string, Date>();
-  for (const r of await 分段查(列.map((p) => p.id), (段) => 看全部(() => prisma.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "node", OR: 名们.map((n) => ({ toNode: n })) }, orderBy: { at: "asc" }, select: { projectId: true, at: true } })))) 进来.set(r.projectId, r.at);
+  for (const r of await 分段查(列.map((p) => p.id), (段) => 看全部(() => prisma.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "node", ...(名们.length ? { OR: 名们.map((n) => ({ toNode: n })) } : { id: { in: [] } }) }, orderBy: { at: "asc" }, select: { projectId: true, at: true } })))) 进来.set(r.projectId, r.at);
   return 列.map((p) => ({ id: p.id, name: p.name, ownerId: p.ownerId, 客户: p.customer?.name ?? null, 币种: p.currency, 起: 进来.get(p.id) ?? p.createdAt, 链: 价格子链(p.id) }));
 }
 
 /** 节点走进方案敲定这一刻（事务里）：没填价就记一条给财务名单里的人，同一单只记一次。事务里不能走 notify()，直接写站内，不推飞书 */
 export async function 进方案敲定问财务(tx: Prisma.TransactionClient, projectId: string, 从: { node: string }, 到: { node: string; result: string | null }): Promise<void> {
   const 名们 = 同名们("方案敲定");
-  if (!财务板块开着() || 到.result || !名们.includes(到.node) || 名们.includes(从.node)) return;
+  if (!财务板块开着() || 到.result || !名们.includes(到.node) || 名们.includes(从.node) || (await 视图中跳过())) return;
   await 系统写(() => 看全部(async () => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, pooledAt: true } });
     if (!p || p.pooledAt) return;

@@ -2,8 +2,8 @@
  * UI pack7 复盘页卡片（T-0235 / T-0237 / T-0238 的样式半、T-0246）。
  *
  *   真浏览器 + 真 antd + globals.css + overview/review-cards.css + channels/chan-kpi-cards.css：
- *   T-0235 复盘卡（待办列表 / 数据页的卡）没有 1px 边、14px 圆角（--r-pop，设计稿 16 等圆角档扩了再改）、无阴影，卡与卡之间 ≥ 16
- *   T-0237 任务 4 格、数据 6 格 / 4 格、渠道 6 格各是独立白卡（格距 16、格自己没边、统计条外框没了）；选中的那张铺品牌浅底、没有环和底边条；
+ *   T-0235 复盘卡（待办列表 / 数据页的卡）没有 1px 边、20px 圆角（--r-pop，设计稿 16 等圆角档扩了再改）、无阴影，卡与卡之间 ≥ 16
+ *   T-0237 任务数字条（12-25 一轮审看起一整条）、数据 6 格 / 4 格、渠道 6 格各是独立白卡（格距 16、格自己没边、统计条外框没了）；选中的那张铺品牌浅底、没有环和底边条；
  *          超时预警里「规则未开启」那条没有第二层框
  *   T-0238 复盘里的下拉（看谁 / 导入批次 / 卡点 / 沟通方式）高 32、没有 1px 边
  *   暗色（data-mode="dark"）：同样没边、没有阴影
@@ -79,40 +79,31 @@ const 样式 = (page: Page, 选: string, n = 0) => page.locator(选).nth(n).eval
   return { 边: ["Top", "Right", "Bottom", "Left"].map((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`))), 圆角: c.borderTopLeftRadius, 影: c.boxShadow, 底: c.backgroundColor, 高: el.getBoundingClientRect().height, 左: el.getBoundingClientRect().left, 右: el.getBoundingClientRect().right, 上: el.getBoundingClientRect().top, 下: el.getBoundingClientRect().bottom };
 });
 
-it("T-0235 / T-0237 任务页签：待办卡没有 1px 边、14 圆角、无阴影；4 格各自独立、格距 16，选中的只描边", async () => {
+// 依据：用户 12-25 一轮审看，任务页四张卡换成一条数字条（公用件 MetricStrip）
+it("T-0235 / T-0237 任务页签：数字条一整块、没有 1px 边、20 圆角、无阴影；4 项不做成卡，选中只标签加粗", async () => {
   for (const w of [390, 768, 1024, 1199, 1200, 1240, 1280, 1366, 1440, 1536]) {
     const { page, errors } = await 开(w, "__任务");
-    await page.locator(".btodo-cards").waitFor();
-    const 卡们 = page.locator(".btodo-card");
-    expect(await 卡们.count()).toBe(4);
-    const 条 = await 样式(page, ".btodo-cards");
-    expect(条.边, `${w} 统计条外框没了`).toEqual([0, 0, 0, 0]);
-    expect(条.影, `${w} 统计条外面没影`).toBe("none");
+    await page.locator(".btodo-strip").waitFor();
+    const 项 = page.locator(".btodo-strip .kit-metric");
+    expect(await 项.count()).toBe(4);
+    const 条 = await 样式(page, ".btodo-strip");
+    expect(条.边, `${w} 数字条没边`).toEqual([0, 0, 0, 0]);
+    expect(条.圆角, `${w} 数字条圆角`).toBe("20px");
+    expect(条.影, `${w} 数字条无影`).toBe("none");
     for (let i = 0; i < 4; i++) {
-      const s = await 样式(page, ".btodo-card", i);
-      expect(s.边, `${w} 格 ${i} 没边`).toEqual([0, 0, 0, 0]);
-      expect(s.圆角, `${w} 格 ${i} 圆角`).toBe("14px");
-      // 用户 12-25：选中只描一圈 --ring-select，不铺底；没选中的照旧无影
-      if (await 卡们.nth(i).evaluate((el) => el.classList.contains("is-on"))) expect(s.影, `${w} 格 ${i} 描边环`).toContain("0px 0px 0px 2px");
-      else expect(s.影, `${w} 格 ${i} 无影`).toBe("none");
+      const s = await 样式(page, ".btodo-strip .kit-metric", i);
+      expect([s.影, s.底], `${w} 项 ${i} 不是卡`).toEqual(["none", "rgba(0, 0, 0, 0)"]);
     }
-    // 横排（>480 的容器）时：相邻两格之间正好 16；2×2 时同行的格距也是 16
-    const a = await 样式(page, ".btodo-card", 0), b = await 样式(page, ".btodo-card", 1);
-    if (Math.abs(a.上 - b.上) < 2) expect(Math.round(b.左 - a.右), `${w} 格距`).toBe(16);
-    // 选中的是「逾期」（卡 = overdue）：只有描边环，不铺底、没有底边条
-    const 表底 = (await 样式(page, ".btodo-list")).底;
-    const 选中 = await 卡们.nth(0).evaluate((el) => ({ on: el.classList.contains("is-on"), 影: getComputedStyle(el).boxShadow, 底: getComputedStyle(el).backgroundColor, 条: getComputedStyle(el, "::after").content }));
-    expect(选中.on).toBe(true);
-    expect(选中.影).toContain("0px 0px 0px 2px");
-    expect(选中.底).toBe(表底);
+    // 选中的是「逾期」（卡 = overdue）：不画框、不铺底、没有底边条，只标签加粗
+    const 选中 = await 项.nth(0).evaluate((el) => ({ on: el.hasAttribute("data-on"), 影: getComputedStyle(el).boxShadow, 重: getComputedStyle(el.querySelector(".kit-metric-k")!).fontWeight, 条: getComputedStyle(el, "::after").content }));
+    expect([选中.on, 选中.影, 选中.重]).toEqual([true, "none", "600"]);
     expect(["none", "normal"]).toContain(选中.条);
-    // 列表卡
-    const 表卡 = await 样式(page, ".btodo-list");
+    const 表卡 = await 样式(page, 'section[aria-label="待办列表"]');
     expect(表卡.边).toEqual([0, 0, 0, 0]);
-    expect(表卡.圆角).toBe("14px");
+    expect(表卡.圆角).toBe("20px");
     expect(表卡.影).toBe("none");
-    // 统计条与下面的卡间距 ≥ 16
-    expect(Math.round(表卡.上 - (await 样式(page, ".btodo-cards")).下)).toBeGreaterThanOrEqual(16);
+    // 数字条与下面的卡间距 ≥ 16
+    expect(Math.round(表卡.上 - 条.下)).toBeGreaterThanOrEqual(16);
     // T-0246：筛着逾期，看板 / 列表胶囊还在
     expect(await page.locator(".btodo-lay").count(), `${w} 胶囊`).toBe(1);
     expect(await 不溢出(page), `${w} 不横滚`).toBe(true);
@@ -121,27 +112,24 @@ it("T-0235 / T-0237 任务页签：待办卡没有 1px 边、14 圆角、无阴�
   }
 });
 
-it("T-0237 / T-0238 数据页签：6 格 + 4 格各自独立白卡；超时预警「规则未开启」没有第二层框；看谁 / 导入批次 高 32", async () => {
+// UI-1226 戊三（用户 12-25 一轮审看）：数据页签十个数字收成两条数字条，各块写在纸上不套框（原「每格独立白卡」作废）
+it("T-0237 / T-0238 数据页签：6 格 + 4 格两条数字条不套框；超时预警不套框、「规则未开启」没有第二层框；看谁 / 导入批次 高 32", async () => {
   for (const w of [390, 768, 1024, 1199, 1200, 1240, 1280, 1366, 1440, 1536]) {
     const { page, errors } = await 开(w, "__数据");
-    await page.locator(".rkpi").first().waitFor();
-    for (const [名, n] of [["复盘概况", 6], ["阶段", 4]] as const) {
-      const 排 = page.locator(`.rkpi[aria-label="${名}"]`);
-      expect(await 排.locator(".rkpi-i").count()).toBe(n);
-      const 外 = await 排.evaluate((el) => { const c = getComputedStyle(el); return { 边: parseFloat(c.borderTopWidth), 影: c.boxShadow, 底: c.backgroundColor }; });
-      expect(外.边, `${w} ${名} 外框`).toBe(0);
-      expect(外.影).toBe("none");
+    await page.locator(".kit-metrics").first().waitFor();
+    for (const [名, n] of [["现在手上", 6], ["阶段", 4]] as const) {
+      const 排 = page.locator(`ul[aria-label="${名}"] .kit-metric`);
+      expect(await 排.count()).toBe(n);
       for (let i = 0; i < n; i++) {
-        const s = await 排.locator(".rkpi-i").nth(i).evaluate((el) => { const c = getComputedStyle(el); return { 边: ["top", "right", "bottom", "left"].map((x) => parseFloat(c.getPropertyValue(`border-${x}-width`))), 圆角: c.borderTopLeftRadius, 影: c.boxShadow }; });
-        expect(s.边, `${w} ${名} ${i} 没边`).toEqual([0, 0, 0, 0]);
-        expect(s.圆角).toBe("14px");
+        const s = await 排.nth(i).evaluate((el) => { const c = getComputedStyle(el); return { 边: ["top", "right", "bottom"].map((x) => parseFloat(c.getPropertyValue(`border-${x}-width`))), 影: c.boxShadow }; });
+        expect(s.边, `${w} ${名} ${i} 没框`).toEqual([0, 0, 0]);
         expect(s.影).toBe("none");
       }
     }
     const 警 = page.locator('section[aria-label="超时预警"]');
     const 卡 = await 样式(page, 'section[aria-label="超时预警"]');
     expect(卡.边).toEqual([0, 0, 0, 0]);
-    expect(卡.圆角).toBe("14px");
+    expect(卡.圆角).toBe("0px");
     const 里 = await 警.locator(".btodo-notice").evaluate((el) => { const c = getComputedStyle(el); return { 边: parseFloat(c.borderTopWidth), 底: c.backgroundColor, 圆角: c.borderTopLeftRadius }; });
     expect(里.边, `${w} 预警卡里没有第二层框`).toBe(0);
     expect(里.底).toBe("rgba(0, 0, 0, 0)");
@@ -169,8 +157,8 @@ it("T-0238 卡点 / 沟通的下拉高 32、没有边", async () => {
 
 it("暗色：卡 / KPI 同样没边、没有阴影", async () => {
   const { page } = await 开(1280, "__任务", true);
-  await page.locator(".btodo-cards").waitFor();
-  for (const 选 of [".btodo-card:not(.is-on)", ".btodo-list"]) {
+  await page.locator(".btodo-strip").waitFor();
+  for (const 选 of [".btodo-strip", 'section[aria-label="待办列表"]']) {
     const s = await 样式(page, 选);
     expect(s.边, 选).toEqual([0, 0, 0, 0]);
     expect(s.影, 选).toBe("none");
@@ -178,7 +166,7 @@ it("暗色：卡 / KPI 同样没边、没有阴影", async () => {
   await page.close();
 });
 
-it("渠道 6 格 KPI：各自独立白卡（14 圆角、没边、无阴影），格距 16，外框没了", async () => {
+it("渠道 6 格 KPI：各自独立白卡（20 圆角、没边、无阴影），格距 16，外框没了", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.setContent("<!doctype html><meta charset='utf-8'><div id='x'></div>");
   await page.addStyleTag({ content: 读全局样式() });
@@ -190,7 +178,7 @@ it("渠道 6 格 KPI：各自独立白卡（14 圆角、没边、无阴影），
   for (let i = 0; i < 6; i++) {
     const s = await 样式(page, ".chan-dash-k", i);
     expect(s.边).toEqual([0, 0, 0, 0]);
-    expect(s.圆角).toBe("14px");
+    expect(s.圆角).toBe("20px");
     expect(s.影).toBe("none");
   }
   const a = await 样式(page, ".chan-dash-k", 0), b = await 样式(page, ".chan-dash-k", 1);

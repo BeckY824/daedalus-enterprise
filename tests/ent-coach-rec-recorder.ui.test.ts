@@ -641,7 +641,7 @@ it("手机 390：选择板「录音点评」能点；面板从底部升起，按
       内左: Math.round(p.left - w.left), 内右: Math.round(w.right - p.right), 题左: Math.round(t.left - w.left),
       上角: 角.borderTopLeftRadius, 下角: 角.borderBottomLeftRadius, 弹框: (window as unknown as { __见过弹框: boolean }).__见过弹框 };
   });
-  expect(形).toEqual({ 左: 0, 右: 0, 底: 0, 内左: 16, 内右: 16, 题左: 16, 上角: "14px", 下角: "0px", 弹框: false });
+  expect(形).toEqual({ 左: 0, 右: 0, 底: 0, 内左: 16, 内右: 16, 题左: 16, 上角: "20px", 下角: "0px", 弹框: false });
   const 坏 = await page.evaluate(() => {
     const x: string[] = [];
     if (document.documentElement.scrollWidth > window.innerWidth) x.push("页面横向撑出");

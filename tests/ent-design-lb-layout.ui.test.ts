@@ -301,9 +301,10 @@ for (const w of [1366, 390]) {
     try {
       const 胶囊 = page.locator(".list-bar .list-chip");
       const 量 = await 胶囊.evaluate((el) => ({ 高: el.getBoundingClientRect().height, 角: parseFloat(getComputedStyle(el).borderTopLeftRadius) }));
-      const 搜高 = await page.locator(".list-bar .ant-input-affix-wrapper").first().evaluate((el) => el.getBoundingClientRect().height);
-      expect(量.高).toBe(搜高);
-      expect(量.角).toBeGreaterThanOrEqual(16);
+      const 搜 = await page.locator(".list-bar .ant-input-affix-wrapper").first().evaluate((el) => ({ 高: el.getBoundingClientRect().height, 角: parseFloat(getComputedStyle(el).borderTopLeftRadius) }));
+      // 12-25 用户一轮审看 ov-drill：条件条和旁边筛选框一个样（同高同圆角、没有灰底），不再是全圆角胶囊
+      expect(量.高).toBe(搜.高);
+      expect(量.角).toBe(搜.角);
       for (const x of await 点得中(page, ".list-bar .list-chip .ant-tag-close-icon")) expect(x.中).toBe(true);
       expect(await 页横滚(page)).toBe(false);
       expect(errors).toEqual([]);

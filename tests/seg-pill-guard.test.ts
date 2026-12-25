@@ -30,8 +30,8 @@ describe("圆角滑块分段切换", () => {
     expect(段).toMatch(/:is\(\.ant-segmented, \.seg-pill\) \{ border-radius: var\(--r-tag\); \}/);
     expect(段).toMatch(/\.ant-segmented \.ant-segmented-thumb \{ background: var\(--panel\); box-shadow: var\(--shadow-card\); \}/);
     expect(段).toMatch(/\.seg-pill-thumb \{[^}]*background: var\(--panel\); box-shadow: var\(--shadow-card\);/);
-    expect(段).toMatch(/\.seg-pill-i \{[^}]*background: none;[^}]*line-height: 1;/);
-    expect(段).toMatch(/\.seg-pill-i\[aria-selected="true"\] \{ color: var\(--ink\); font-weight: 600; \}/);
+    expect(段).toMatch(/\.seg-pill-i \{[^}]*background: none;[^}]*line-height: var\(--lh-none\);/);
+    expect(段).toMatch(/\.seg-pill-i\[aria-selected="true"\] \{ color: var\(--ink\); font-weight: var\(--fw-strong\); \}/);
   });
   it("减弱动态时不动画", () => { expect(段).toMatch(/prefers-reduced-motion: reduce\) \{ \.seg-pill-thumb(\[data-ready\])? \{ transition: none; \}/); });
 });

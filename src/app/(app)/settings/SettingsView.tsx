@@ -6,12 +6,15 @@ import { useBusinessTimeZone } from "@/lib/business-client";
 import { 同名带邮箱 } from "@/lib/utils"; import { 右边还有 } from "@/lib/edge-more";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { ConfigProvider } from "antd";
 import { LockOutlined } from "@ant-design/icons";
 import { useSearchParams, usePathname } from "next/navigation";
 import { PageHead } from "@/components/ui";
 import { useNavGo } from "@/lib/nav-pending"; import { 记一项, 拦左栏, 补左栏去 } from "@/lib/list-return";
 import "./settings.css";
+import { 组图标 } from "./group-icons";
+import { 去设置事件 } from "./seg/SwitchDesc";
 import type { SessionUser } from "@/lib/auth";
 import type { 机器 } from "./actions";
 import MembersTab, { type Row } from "./MembersTab";
@@ -58,6 +61,7 @@ import type { 查附件占比 } from "./attach-usage-actions"; import type { 查
 import LicenseTab from "./LicenseTab"; import HealthTab from "./HealthTab";
 import type { 授权信息视图 } from "@/lib/license-view";
 import { 说明表 } from "./seg-words";
+import SaveBar, { 浮条在, 闪 } from "./SaveBar";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
 
@@ -105,15 +109,9 @@ function LazySeg({ 强, 最小高 = 320, children }: { 强: boolean; 最小高?:
   return <div ref={框} className="set-sec-ph" aria-busy="true" style={样}>正在加载…</div>;
 }
 
-/** 亮一下：去掉再加回去，连按两次也能重放；到点摘掉。减弱动态时样式里不放动画（settings.css） */
-const 亮着: WeakMap<HTMLElement, number> = new WeakMap();
-function 闪(el: HTMLElement, 类: string, 毫秒: number) {
-  window.clearTimeout(亮着.get(el));
-  el.classList.remove(类);
-  void el.offsetWidth;
-  el.classList.add(类);
-  亮着.set(el, window.setTimeout(() => el.classList.remove(类), 毫秒));
-}
+/** 整页滚（手机）和正文自己滚（电脑）两种都算 */
+const 滚到哪 = () => window.scrollY + (document.querySelector(".set-body")?.scrollTop ?? 0);
+
 
 export default function SettingsView({
   users,
@@ -129,6 +127,7 @@ export default function SettingsView({
   用邮箱登录 = false,
   接收设置 = null,
   接收档 = null,
+  不渲染项,
   项目设置 = null,
   财务提成比例 = null,
   企业选项块 = null,
@@ -176,7 +175,7 @@ export default function SettingsView({
   /** 接收设置·本人开关（E-1141）：null = 这个人没有这一栏（团队版、不接收线索的身份） */
   接收设置?: { 接收: boolean; 周末假日接收: boolean; 管理员暂停: boolean } | null;
   /** 按人停表总开关开着才有（T-0423）：付费 = 接收日历等付费项开着；今天 = 北京日 */
-  接收档?: { 付费: boolean; 今天: string } | null; 我的AI用量?: 我的用量 | "读不出" | null; // 我的AI用量：每个人只有自己的（T-0765），null = 不是企业版
+  接收档?: { 付费: boolean; 今天: string } | null; /** 本版不渲染的设置项 id：搜索不给（T-1120） */ 不渲染项?: string[]; 我的AI用量?: 我的用量 | "读不出" | null; // 我的AI用量：每个人只有自己的（T-0765），null = 不是企业版
   /** 企业选项字典（分配方式、回收原因、客户类型、客户属性……），在「业务配置」栏的「字段选项」一块；null = 不是企业版 / 看不到设置，不摆 */
   企业选项块?: 企业选项块 | null;
   /** 项目模式开着时多一栏「项目模式」；null = 开关关着，这一栏不出现 */
@@ -264,6 +263,7 @@ export default function SettingsView({
     // 快捷键并进外观（2-21）
     { key: "appearance", label: "外观与快捷键", children: <><AppearanceTab /><KeymapTab /></> },
     ...(组织架构 ? [
+      { key: "switches", label: "功能开关", children: <OrgTab value={组织架构} 段="switches" 明细={{ 项目: 项目设置, 成员: 持有成员, 回收: 客户回收, 录音: isAdmin && 企业版 }} /> },
       { key: "visibility", label: "谁能看什么", children: <OrgTab value={组织架构} 段="visibility" /> },
       { key: "editwho", label: "谁能改设置", children: <OrgTab value={组织架构} 段="editwho" /> },
       { key: "duties", label: "特殊职责", children: <OrgTab value={组织架构} 段="duties" /> },
@@ -278,7 +278,7 @@ export default function SettingsView({
       { key: "project", label: "阶段与推进", children: <>{组织架构 && <OrgTab value={组织架构} 段="project" />}<ProjectSettingsTab value={项目设置} 成员={持有成员} 段="project" /></> },
       { key: "blockers", label: "卡点与阻碍", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="blockers" /> },
     ] : []),
-    ...(组织架构 || 客户回收 ? [{ key: "comm", label: "沟通质量", children: <>{组织架构 && <OrgTab value={组织架构} 段="comm" />}{客户回收 && <RecycleTab value={客户回收} 部分="词" />}</> }] : []),
+    ...(客户回收 ? [{ key: "comm", label: "沟通质量", children: <RecycleTab value={客户回收} 部分="词" /> }] : []),
     ...(项目设置 || 客户回收 ? [{ key: "recycle", label: "公海与回收", children: <>{客户回收 && <RecycleTab value={客户回收} 部分="回收" />}{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="recycle" />}{组织架构 && <OrgTab value={组织架构} 段="recycle" />}</> }] : []),
     ...(项目设置?.提成比例 || 组织架构 ? [{ key: "commission", label: "提成与财务", children: <>{项目设置 && <ProjectSettingsTab value={项目设置} 成员={持有成员} 段="commission" />}{组织架构 && <OrgTab value={组织架构} 段="commission" />}</> }] : []),
     ...(财务提成比例 ? [{ key: "rates", label: "提成", children: <FinanceRatesTab value={财务提成比例} /> }] : []),
@@ -318,28 +318,30 @@ export default function SettingsView({
   const 组内段 = (g: string) => 目录.filter((x) => 段组(x.key) === g).sort((a, b) => 段序号(a.key) - 段序号(b.key));
 
   const 段们 = 目录.map((x) => x.key);
+  const 默认组 = 有的组.some((g) => g.key === "people") ? "people" : 有的组[0]?.key ?? "me"; // 有后台权限的落「成员与部门」，其他人落「我的」
   /** 搜索和深链认的段：并进别段的旧 key 也算在场（谁搜得到不变），跳的时候按 实段 换 */
   const 可搜段 = [...段们, "keymap", ...(企业版 && 只个人 ? ["rules"] : []), ...(企业版导入 ? ["enterprise"] : [])];
   const [高亮, set高亮] = useState<string | null>(null);
   /** 当前打开哪一组：没点过就是 ?tab= 指的那组，再没有就是第一个可见组（B3：人人落「我的 › 个人资料」） */
   const [选组, set选组] = useState<string | null>(null);
-  const 组默认 = 落点(写明的栏, 段们, 身份 === "系统管理员")?.组 ?? 有的组[0]?.key ?? "me";
+  const 组默认 = 落点(写明的栏, 段们)?.组 ?? 默认组;
   const 当前组 = 选组 && 有的组.some((g) => g.key === 选组) ? 选组 : 组默认;
   const 本组段 = 组内段(当前组);
   const 词 = 搜.trim().toLowerCase();
   const 搜着 = !!词 || 只开关;
-  const 项命中 = 搜着 ? 搜设置(词, new Set(可搜段), { 企业版, 只读, 只开关, 财务管理开, 生效能力: 生效能力 ? new Set(生效能力) : undefined }).sort((a, b) => 段们.indexOf(实段(a.段, 段们) ?? "") - 段们.indexOf(实段(b.段, 段们) ?? "")) : [];
+  const 项命中 = 搜着 ? 搜设置(词, new Set(可搜段), { 企业版, 只读, 只开关, 财务管理开, 生效能力: 生效能力 ? new Set(生效能力) : undefined, 不渲染: 不渲染项 && new Set(不渲染项) }).sort((a, b) => 段们.indexOf(实段(a.段, 段们) ?? "") - 段们.indexOf(实段(b.段, 段们) ?? "")) : [];
   /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
   const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}${栏别名[x.key] ?? ""}`.toLowerCase().includes(词)) : [];
   const 搜到的 = 搜着 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => 实段(h.段, 段们) === x.key)) : 目录;
   /** 右侧正文摆哪些段：平时是当前组（一组一页）；「只看开关」下和左栏短名单一样（没开关的段不出） */
   const 摆段 = 只开关 ? 搜到的 : 本组段;
   /** 左目录亮哪项：滚动时跟着变；没动过就是 ?tab= 指的那段，再没有就是本组第一段 */
-  const 当前 = 高亮 && 摆段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们, 身份 === "系统管理员")?.段 && 摆段.some((x) => x.key === 落点(写明的栏, 段们, 身份 === "系统管理员")?.段) ? 落点(写明的栏, 段们, 身份 === "系统管理员")!.段! : 摆段[0]?.key);
-  const 定时们 = useRef<number[]>([]);
+  const 当前 = 高亮 && 摆段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们)?.段 && 摆段.some((x) => x.key === 落点(写明的栏, 段们)?.段) ? 落点(写明的栏, 段们)!.段! : 摆段[0]?.key);
+  const 定时们 = useRef<number[]>([]), 人动次 = useRef(0); // 人动次：跳到 之后人点过、滚过、按过键，就不再自动对齐
+  const 正文 = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // 锁着时人动了：100 毫秒后放开；这期间丢掉的观察回调，真滚过就补算一次（滚一下就停也对得上）
-    const 人动了 = () => { const 放 = Date.now() + 100, y = window.scrollY; if (锁到.current > 放) { 锁到.current = 放; 定时们.current.push(window.setTimeout(() => { if (window.scrollY !== y) 补算.current(); }, 130)); } }, 放守 = 守保存位置();
+    const 人动了 = () => { 人动次.current++; const 放 = Date.now() + 100, y = 滚到哪(); if (锁到.current > 放) { 锁到.current = 放; 定时们.current.push(window.setTimeout(() => { if (滚到哪() !== y) 补算.current(); }, 130)); } }, 放守 = 守保存位置();
     人动事件.forEach((t) => window.addEventListener(t, 人动了, { capture: true, passive: true }));
     return () => { 放守(); 人动事件.forEach((t) => window.removeEventListener(t, 人动了, true)); 定时们.current.forEach((t) => window.clearTimeout(t)); };
   }, []);
@@ -366,7 +368,9 @@ export default function SettingsView({
     const 段 = () => document.getElementById(key);
     /** 搜索 / # 指到具体某一项后记着它：后面几次「对齐」按它居中，不再把页面拉回段顶（12-09 3703：开关卡在组织架构段下面 2000px，被拉回段顶、高亮落在屏外） */
     let 目标行: HTMLElement | null = null;
+    const 起 = 人动次.current; // 晚到的对齐会把人从刚滚到的位置拉走（刚进页就切组被拦、点「留下」回不到原处）
     const 对齐 = (行为: ScrollBehavior) => {
+      if (人动次.current !== 起) return;
       if (目标行?.isConnected) {
         const r = 目标行.getBoundingClientRect();
         // 不只在屏外才拉：窄宽下上面的卡晚撑开，目标行会被推到屏下半截（差几百 px 仍「在屏内」），偏离居中超过 1/4 屏高也拉回
@@ -422,10 +426,14 @@ export default function SettingsView({
   /** 离开设置页（点左栏 / 页内链接去业务页）被拦下时记着要去哪；「放弃并离开」才真去 */
   const [待去, set待去] = useState<string | null>(null);
   const 导航 = useNavGo();
+  /** 提示出现前看到哪，点「留下」回到那里：要在拦下时记（提示一插进正文，滚动位置就跟着变了）；提示已开着不重记 */
+  const 提示Ref = useRef<HTMLDivElement>(null), 原处 = useRef({ 页: 0, 正文: 0 });
+  const 记原处 = () => { if (!提示Ref.current) 原处.current = { 页: window.scrollY, 正文: 正文.current?.scrollTop ?? 0 }; };
+  const 留下 = () => { const { 页, 正文: 内 } = 原处.current; flushSync(() => { set待跳(null); set待去(null); }); window.scrollTo?.({ top: 页, behavior: "instant" }); 正文.current?.scrollTo?.({ top: 内, behavior: "instant" }); };
   /** 真跳了返回 true；被离开提示拦下返回 false */
   function 去(旧: string, o: Parameters<typeof 跳到>[1] = {}): boolean {
     const key = 实段(旧, 段们) ?? 旧;
-    if (!只开关 && 段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return false; }
+    if (!只开关 && 段组(key) !== 当前组 && 没存数() > 0) { 记原处(); set待跳({ key, o }); return false; }
     set待跳(null); set待去(null); 跳到(key, o);
     return true;
   }
@@ -444,7 +452,7 @@ export default function SettingsView({
       let u: URL;
       try { u = new URL(a.href, window.location.href); } catch { return; }
       if (u.origin !== window.location.origin || u.pathname === window.location.pathname) return;
-      e.preventDefault(); e.stopPropagation(); set待跳(null);
+      e.preventDefault(); e.stopPropagation(); 记原处(); set待跳(null);
       set待去(u.pathname + u.search + u.hash); 拦左栏(a);
     };
     document.addEventListener("click", 拦, true);
@@ -467,7 +475,6 @@ export default function SettingsView({
   }
 
   /* 离开提示出现时：滚进视口、焦点给第一个按钮（键盘和读屏马上够得到） */
-  const 提示Ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!(待跳 || 待去) || !提示Ref.current) return;
     提示Ref.current.scrollIntoView({ block: "nearest" });
@@ -498,8 +505,9 @@ export default function SettingsView({
 
   /* B5：地址带 #<set-id>（注册表的 id 或锚）时，直接定位到那一项；进页时认一次，地址栏改 # 再认一次 */
   useEffect(() => {
-    const 认 = () => {
-      const id = decodeURIComponent(window.location.hash.slice(1));
+    const 认 = (e?: Event) => {
+      // 页内「去设置」、场景包「去看」给的是注册项 id；进页和改 # 读地址栏
+      const id = (e as CustomEvent<string> | undefined)?.type === 去设置事件 ? (e as CustomEvent<string>).detail : decodeURIComponent(window.location.hash.slice(1));
       if (!id) return;
       const 项 = 注册表按id.get(id) ?? 设置项们.find((x) => x.锚 === id);
       if (!项) return;
@@ -508,8 +516,8 @@ export default function SettingsView({
       if (栏) 去Ref.current?.(栏, { 锚: 项.锚, 项id: id, 闪: true });
     };
     认();
-    window.addEventListener("hashchange", 认);
-    return () => window.removeEventListener("hashchange", 认);
+    window.addEventListener("hashchange", 认); window.addEventListener(去设置事件, 认);
+    return () => { window.removeEventListener("hashchange", 认); window.removeEventListener(去设置事件, 认); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -523,17 +531,15 @@ export default function SettingsView({
       const 栏 = 项 ? [项.段, ...(项.也在段 ?? [])].map((k) => 实段(k, 段们)).find(Boolean) : undefined;
       if (栏 && 栏 !== 实段(写明的栏 ?? "", 段们)) { 我写的栏.current = 写明的栏; return; }
     }
-    const 点 = 落点(写明的栏, 段们, 身份 === "系统管理员");
-    const 落 = 点?.段 ?? (点?.只开关 ? 注册表按id.get("org.switch.market_judge")?.段 ?? null : null); // 旧链接 ?tab=switches 无段：落到第一组功能开关所在段
+    const 点 = 落点(写明的栏, 段们);
+    const 落 = 点?.段 ?? null;
     我写的栏.current = 写明的栏;
-    // 旧链接 ?tab=switches：开关总览已并入搜索框「只看开关」，打开筛选
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (点?.只开关) set只开关(true);
     // 别组有没存的改动：不直接切，弹离开提示（放弃并离开才去；留下 = 留在当前组，地址栏已变不再重复触发）
     if (点 && 点.组 !== 当前组 && 没存数() > 0) {
       const 首 = 落 ?? 组内段(点.组)[0]?.key;
       if (首) {
-        set待跳({ key: 首, o: {} });
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 地址栏（外部状态）同步进页面
+        记原处(); set待跳({ key: 首, o: {} });
         // 软导航被拦：地址栏先还原成当前这一段，「留下」才名副其实（放弃并离开时 跳到 会再写一次）
         if (当前) { const 参 = new URLSearchParams(window.location.search); 参.set("tab", 当前); window.history.replaceState(null, "", `${pathname}?${参.toString()}`); 我写的栏.current = 当前; }
         return;
@@ -542,8 +548,7 @@ export default function SettingsView({
     // URL 变了要切组、滚到对应段并挂载它：这是在把外部（地址栏）状态同步进页面，必须在 effect 里
     // 只写了组 key：切到那一组，停在页顶
     if (点 && !点.段) set选组(点.组);
-    // 旧链接 ?tab=switches：落点只给了组、没给段，落到线索分配段并定位到第一个功能开关，不停在页顶（T-0162）
-    if (落) 跳到(落, 点?.只开关 ? { 锚: "org.switch.market_judge", 闪: true } : {});
+    if (落) 跳到(落);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [写明的栏]);
 
@@ -576,24 +581,12 @@ export default function SettingsView({
 
   return (
     <>
-      <SettingsBack />
-      <PageHead title="设置" subtitle={`${企业版 ? `${身份名} · ${只个人 || 只读 ? "灰掉的只能看" : "按「我要做什么」分组"}` : "成员、AI 与业务配置"} · ${timeZone ? "业务日期按北京时间（UTC+8）" : "业务日期按本机时区"}`} />
-
-      {/*
-        左目录，不是顶上一排页签。有两项只有管理员看得到，页签横着排时
-        管理员和普通成员看到的宽度都不一样；竖着排还能给每项留一句说明。
-        角色仍然是 tablist / tab / tabpanel——读屏按这个认，e2e 也按这个找。
-        窄屏下目录仍然是单列，只是压到正文上面（见 globals.css 的 .set）。
-
-        **分组和搜索是 2026-09-17 加的**（对着 Claude / Codex 桌面端那两个设置窗口）：
-        项数到了八个，一列平铺就开始要一项项扫。分组把「我自己的」和「整个团队的」分开——
-        这两件事的心理位置完全不同。搜索框在项数少时是多余的，但它救的是
-        「我知道那个开关叫什么、但不知道它在哪一栏」，而那正是设置页最常见的一次来访。
-      */}
       {/* set-box 只为让下面按「正文实际多宽」排（settings.css）：1024 宽 + AI 栏常驻时正文只剩约 420px，按窗口宽度判断还是两栏，设置内容被挤成 150px 一条（10-19 排版闸门） */}
       <div className="set-box">
-      <div className="set">
-        <nav ref={右边还有} className="set-nav" role="tablist" aria-orientation="vertical" aria-label="设置分类">
+      <div className="set set-frame">
+        <header className="set-top">
+          <SettingsBack />
+          <PageHead 副题明写 title="设置" subtitle={`${企业版 ? `${身份名}${只个人 || 只读 ? " · 灰掉的只能看" : ""}` : "成员、AI 与业务配置"} · ${timeZone ? "业务日期按北京时间（UTC+8）" : "业务日期按本机时区"}`} />
           <input
             className="set-search"
             type="search"
@@ -606,6 +599,8 @@ export default function SettingsView({
             placeholder="搜索设置项…"
             aria-label="搜索设置"
           />
+        </header>
+        <nav ref={右边还有} className="set-nav" role="tablist" aria-orientation="vertical" aria-label="设置分类">
           {/* 筛选：只留开关类的项（各栏里能拨的开关）；没写词时列出全部开关，点结果直达那张卡 */}
           <label className="set-only-row"><span>只看开关</span><button type="button" role="switch" className="set-mini-sw" aria-checked={只开关} aria-label="只看开关" data-testid="set-only-switch" onClick={() => set只开关((v) => !v)} /></label>
           {搜着 && 项命中.length === 0 && 栏命中.length === 0 && <div className="set-nav-empty">暂无此设置</div>}
@@ -624,9 +619,9 @@ export default function SettingsView({
                   id={`set-grp-${组key}`}
                   className="set-nav-i set-nav-grp"
                   aria-current={组key === 当前组 ? "true" : undefined}
-                  onClick={() => { const 首 = 组内段(组key)[0]; if (首 && 去(首.key)) window.scrollTo?.({ top: 0 }); }}
+                  onClick={() => { const 首 = 组内段(组key)[0]; if (首 && 去(首.key)) { window.scrollTo?.({ top: 0 }); 正文.current?.scrollTo?.({ top: 0 }); } }}
                 >
-                  <b>{组名}</b>
+                  {组图标[组key]}<b>{组名}</b>
                 </button>
               )}
               {项.map((x) => (
@@ -648,13 +643,13 @@ export default function SettingsView({
               onClick={() => (搜着 ? 搜着去(x, false) : 去(x.key, { 平滑: true }))}
             >
               <b>{x.label}</b>
-              <span>{搜着 && !栏命中.includes(x) ? `${x.label} › ${子名(x.key)}` : x.说明}</span>
+              {搜着 && <span>{栏命中.includes(x) ? x.说明 : `${x.label} › ${子名(x.key)}`}</span>}
             </button>
               ))}
             </div>
           ))}
         </nav>
-        <div className="set-body">
+        <div className="set-body" ref={正文}>
           {只读 && (
             <div className="set-ro" role="note"><LockOutlined aria-hidden />{回收站 ? "你是只读管理员 · 回收站副手，可查看和恢复：业务数据能看全部、不能改；后台设置只有系统管理员能进。" : "你是只读管理员：业务数据能看全部、不能改；后台设置只有系统管理员能进。"}</div>
           )}
@@ -663,18 +658,21 @@ export default function SettingsView({
               有 {没存数()} 处没保存，现在离开{待去 ? "设置页" : "这一组"}会丢掉。
               <button type="button" className="set-nav-i" data-testid="set-leave-back" onClick={去保存}>去保存</button>
               <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳, h = 待去; 清没存(); set待跳(null); set待去(null); if (t) 跳到(t.key, t.o); else if (h) { 补左栏去(h); 导航.push(h); } }}>放弃并离开</button>
-              <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => { set待跳(null); set待去(null); }}>留下</button>
+              <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={留下}>留下</button>
             </div>
           )}
+          <浮条在.Provider value>
           <SwitchLastProvider 开={企业版 && isAdmin}>
           {渲段.map(({ 段: x, 藏 }) => (
             <section key={x.key} id={x.key} hidden={藏} data-set-sec={x.key} data-set-id={`seg.${x.key}`} className="set-sec" aria-labelledby={`set-h-${x.key}`}>
               <div className="set-sec-top"><h2 id={`set-h-${x.key}`} className="set-sec-h">{x.label}</h2><段头位 段={x.key} /></div>
               {x.说明 && <p className="set-sec-sub">{x.说明}</p>}
-              <ViewOnlyArea 段={x.key}><LazySeg 强={强挂.has(x.key)}><SegBoundary 栏={x.key}>{x.children}</SegBoundary></LazySeg></ViewOnlyArea>
+              <div className="set-sec-main"><ViewOnlyArea 段={x.key}><LazySeg 强={强挂.has(x.key)}><SegBoundary 栏={x.key}>{x.children}</SegBoundary></LazySeg></ViewOnlyArea></div>
             </section>
           ))}
           </SwitchLastProvider>
+          </浮条在.Provider>
+          <SaveBar />
           {只开关 && 摆段.length === 0 && <p className="muted set-only-empty" data-testid="set-only-empty">没有匹配的开关</p>}
         </div>
       </div>

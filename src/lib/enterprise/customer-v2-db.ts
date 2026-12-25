@@ -8,7 +8,7 @@
  *   联系人挂靠回填 —— 每位联系人的主客户补一行 ContactCustomer（2026-10-29 P13：联系人能挂多位客户）
  *   客户的联系人们 / 联系人另挂 —— 客户页联系人卡：挂靠到这位的那几位；主客户是这位的另外还挂在哪（主客户是这位的照旧跟客户一起取）
  */
-import type { Prisma } from "@/generated/prisma";
+import type { Prisma } from "@/generated/prisma"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 同事的客户 } from "@/lib/team-scope";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -211,7 +211,8 @@ export async function 关联客户们(customerId: string): Promise<关联一行[
     看全部(() => prisma.customer.findMany({ where: { id: { in: 另们 } }, select: { ...显名列, pool: { select: { customerId: true } } } })),
     prisma.customer.findMany({ where: { id: { in: 另们 } }, select: { id: true } }),
   ]);
-  const 名 = new Map(名们.map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
+  const 打 = await 名字打码器();
+  const 名 = new Map(名们.map((c) => [c.id, 打.名(公海名打码(客户显名(c), !!c.pool), c.id)])); // 按对方认人（T-1099）
   const 看 = new Set(能看.map((c) => c.id));
   return 行们.flatMap((x) => {
     const o = 另一头(x, customerId);
@@ -278,6 +279,7 @@ export async function 联系人另挂(contactIds: string[]): Promise<Record<stri
   if (!另.length) return {};
   const 看 = new Set((await prisma.customer.findMany({ where: { id: { in: [...new Set(另.map((x) => x.customer.id))] } }, select: { id: true } })).map((c) => c.id));
   const 出: Record<string, { id: string; name: string; 看得到: boolean }[]> = {};
-  for (const x of 另) (出[x.contactId] ??= []).push({ id: x.customer.id, name: 公海名打码(客户显名(x.customer), !!x.customer.pool), 看得到: 看.has(x.customer.id) });
+  const 打 = await 名字打码器();
+  for (const x of 另) (出[x.contactId] ??= []).push({ id: x.customer.id, name: 打.名(公海名打码(客户显名(x.customer), !!x.customer.pool), x.customer.id), 看得到: 看.has(x.customer.id) });
   return 出;
 }

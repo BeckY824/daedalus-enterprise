@@ -73,11 +73,14 @@ it("1440：漏斗三行文字完整、不含省略号，带数值；子渠道表
     const 表 = page.locator(".ant-table-container").first();
     const 容器 = (await 表.boundingBox())!;
     const 头们 = await page.locator(".ant-table-thead > tr > th").evaluateAll((ths) => ths.map((t) => ({ 字: (t as HTMLElement).innerText.trim(), 右: t.getBoundingClientRect().right })));
-    for (const 名 of ["渠道", "渠道属性", "关联线索", "关联商机", "关联订单", "累计成交", "当前投入", "投入产出比", "负责人"]) {
+    for (const 名 of ["渠道", "渠道属性", "关联线索", "关联商机", "关联订单", "累计成交", "当前投入", "投入产出比"]) {
       const h = 头们.find((x) => x.字.startsWith(名));
       expect(h, 名).toBeTruthy();
       expect(h!.右, 名).toBeLessThanOrEqual(容器.x + 容器.width + 1);
     }
+    // 依据（用户 12-25 一轮审看）：负责人写在名下淡字里，独立列默认收起
+    expect(头们.some((x) => x.字.startsWith("负责人"))).toBe(false);
+    expect(await page.locator(".chan-list .ant-table-tbody .chan-sub").first().innerText()).toMatch(/小王|李小花/);
     expect(await page.locator(".ant-table-content").first().evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }

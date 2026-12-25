@@ -147,7 +147,7 @@ export default function ChannelPicker({
   const 常用们 = useMemo(() => 常用的渠道(channels), [channels]);
   const [开, set开] = useState(false);
   if (!有渠道可选(channels, value)) {
-    return <div aria-label={ariaLabel} style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: "32px", ...style }}>{没渠道提示}</div>;
+    return <div aria-label={ariaLabel} style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: "var(--ctl-h)", ...style }}>{没渠道提示}</div>;
   }
   return (
     <LazyCascader

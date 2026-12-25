@@ -12,7 +12,7 @@
 .dp-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: var(--s2) var(--s4); align-items: start; min-width: 0;
   padding: var(--s3) 0; }
 .dp-head { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
-.dp-name { font-weight: 600; }
+.dp-name { font-weight: var(--fw-strong); }
 .dp-cnt { flex: none; color: var(--text-muted); font-size: var(--fs-note); }
 .dp-mems { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .dp-mem { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
