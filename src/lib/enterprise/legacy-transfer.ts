@@ -15,6 +15,7 @@
  *   以前进过订单的再申请划到订单，签约日期必填，不自动还原：是原来那单还是重新成交只有申请人知道，替他还原会把重新成交算回老月份；提示和界面带上原日期供照填。批准时再核一次。
  * 时钟：所有函数取 现在: Date 参数，测试注入固定时钟。
  */
+import { 记签约事件 } from "@/lib/project/finance-board/stage-db";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "./switch";
@@ -26,6 +27,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 改项目节点 as 收口改节点 } from "@/lib/project/node-write";
+import { 取消改回拦 } from "@/lib/project/finance-board/cancel-revert";
 import { 本套位置, 是阶段, type 位置 } from "@/lib/project/nodes";
 import { 同名们, 阶段们 } from "@/lib/project/stage-dict";
 import type { 阶段字典 } from "@/lib/project/stage-dict";
@@ -113,6 +115,7 @@ async function 挡住的(db: 库, 们: readonly { p: 项目行; 到阶段: strin
       const 因 = 话句
         ?? (p.result && 海.has(p.customerId) ? 客户在公海不能改回话 : null)
         ?? (交.has(p.customerId) ? 话.交接中 : null)
+        ?? (p.result === "异常状态" ? await 取消改回拦(db, p.id, null) : null)
         ?? (p.phase === "订单" && 到阶段 !== "订单" && (定.has(p.id) || p.settleStatus === "已确认") ? 话.钱定了 : null);
       if (因) 出.set(p.id, 因);
     }
@@ -411,5 +414,9 @@ export function 审核人说明(org: 组织, 申请人: string): string {
 
 // 审核人通常不是项目的负责人 / 创建人：读写项目要看得见全部（同放回审批）。下面三个是对外入口，内部实现在 …内
 export const 清理失效申请 = (...a: Parameters<typeof 清理失效申请内>) => 看全部(() => 清理失效申请内(...a));
-export const 批准划转 = (...a: Parameters<typeof 批准划转内>) => 看全部(() => 批准划转内(...a));
+export const 批准划转 = async (...a: Parameters<typeof 批准划转内>) => {
+  const r = await 看全部(() => 批准划转内(...a));
+  if (r.ok) await 记签约事件(a[0], r.projectId); // 划进订单带上签约日期时，付款阶段算应收日（T-1056）
+  return r;
+};
 export const 驳回划转 = (...a: Parameters<typeof 驳回划转内>) => 看全部(() => 驳回划转内(...a));

@@ -196,6 +196,20 @@ describe("撤销领取 / 分配：补的潜客培育没动过就删", () => {
     expect(await prisma.project.count({ where: { customerId: c } })).toBe(0);
   });
 
+  it("补的项目录过低价成交：不撤，客户、项目、记录都留着，说清为什么", async () => {
+    const c = await 零项目公海客户();
+    当(丙);
+    const r = await 领取([c]);
+    if (!r.ok) throw new Error(r.error);
+    const 补的 = r.带过来!.培育![0];
+    await prisma.entPriceLog.create({ data: { projectId: 补的, kind: "低价", byUserId: 丙.id } });
+    const u = await 撤销公海("领取", r.原负责人!, r.带过来, undefined, r.公海项目);
+    expect(u).toEqual({ ok: false, error: "刚补的潜客培育项目有低价成交记录（含客户同意截图），不能彻底删除，这次没有撤销" });
+    expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(0);
+    expect(await prisma.project.count({ where: { id: 补的 } })).toBe(1);
+    expect(await prisma.entPriceLog.count({ where: { projectId: 补的 } })).toBe(1);
+  });
+
   it("补的项目上记过沟通：不撤，客户、项目都留在丙名下，说清为什么", async () => {
     const c = await 零项目公海客户();
     当(丙);
@@ -355,7 +369,7 @@ describe("导入把无主客户换上负责人出公海（apply.ts 改 + nurture
     expect(await prisma.customerPool.count({ where: { customerId: { in: [没动, 动了] } } })).toBe(2);
     expect(await prisma.project.count({ where: { customerId: 没动 } })).toBe(0);
     expect(await prisma.project.findUniqueOrThrow({ where: { id: 动了的.id } })).toMatchObject({ ownerId: 甲.id });
-    expect(批.留下培育).toEqual([动了的.name]);
+    expect(批.留下培育).toEqual([{ 名: 动了的.name, 有低价: false }]);
     expect(await prisma.entImportRow.findMany({ where: { batchId: 批次, entity: 培育行 }, select: { externalId: true, undo: true } })).toEqual([{ externalId: 动了, undo: "留下" }]);
   });
 

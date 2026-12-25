@@ -19,6 +19,8 @@
  *     候选 = 自动分配池（销售；内贸含销售管理；义乌档口整组不进，P-转-27），参与状态、配额、本月已分最少优先（P-转-29）
  *   - 沟通写进领到的那条项目（P-沟通-03），和领取同一个事务
  */
+import { 别线公海只给名 } from "./pool-line-view";
+import { 市场不分线 } from "./pool-line-search";
 import type { 缺手机号回 } from "./wa-need-phone-text";
 import { 还在冷却 } from "@/lib/enterprise/pool-cooldown";
 import type { Prisma } from "@/generated/prisma";
@@ -140,6 +142,8 @@ async function 查重撞公海客户(meId: string, 号: 验好的号, 要: 查�
   if (挑.poolInvalidAt) return null; // 标了无效的谁都领不了（X-137）：不摆领取，摆「已标无效」和恢复入口
   // 销售卡跟公海页「领取」同一口径：原负责人领不回，创建人也不放行（我回避的）。
   // 自动分配仍按用户 11-19「仅对创建人豁免」走 发起人领不回。
+  // 别业务线的公海客户销售（兼着市场也一样）、条线总管理领不了：不摆领取，也不把客户 id 带给界面；只有自动分配卡对市场角色照旧
+  if ((要 === "销售" || !(await 市场不分线(meId))) && (await 别线公海只给名(meId, [挑.id])).size) return null;
   if (要 === "销售") return (await 我回避的(prisma, 挑, meId)) ? null : 挑.id;
   return (await 发起人领不回(prisma, 挑, meId)) ? null : 挑.id;
 }

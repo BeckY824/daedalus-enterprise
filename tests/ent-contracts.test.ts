@@ -328,3 +328,29 @@ describe("六、合并、删除恢复、带入、汇率缓存表", () => {
     await expect(prisma.entFxRate.create({ data: { currency: "USD", day: "2000-01-03", rate: 1, rateDay: "x", source: "x" } })).rejects.toThrow();
   });
 });
+
+describe("减款只收合同里已有的币种", () => {
+  const 混话 = "减少的金额要用合同里的币种填。按别的币种谈的，先折成合同币种再填";
+  const 行们 = () => prisma.entProjectContract.findMany({ orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+  const 建 = async (amount: number, currency: string, kind = "补充协议") => { const r = await 以(销售, () => 建合同(销售, 项目id, { kind, amount, currency })); expect(r).toMatchObject({ ok: true }); return (r as { id: string }).id; };
+  beforeEach(async () => { await 开(true, true); });
+  it("1000 元的合同：录减 80 美元、把人民币减款改成美元都拒，合同行不变", async () => {
+    await 建(1000, "CNY", "主合同");
+    const 前 = await 行们();
+    expect(await 以(销售, () => 建合同(销售, 项目id, { kind: "补充协议", amount: -80, currency: "USD" }))).toEqual({ ok: false, error: 混话 });
+    expect(await 行们()).toEqual(前);
+    const 减 = await 建(-80, "CNY");
+    const 中 = await 行们();
+    expect(await 以(销售, () => 改合同(销售, 减, { kind: "补充协议", amount: -80, currency: "USD" }))).toEqual({ ok: false, error: 混话 });
+    expect(await 行们()).toEqual(中);
+  });
+  it("作废掉正数那份只剩别币种减款：拒；先作废减款再作废它：成", async () => {
+    await 建(1000, "CNY", "主合同");
+    const 加 = await 建(500, "USD");
+    const 减 = await 建(-80, "USD");
+    expect(await 以(销售, () => 作废合同(销售, 加))).toEqual({ ok: false, error: 混话 });
+    expect((await 行们()).map((c) => c.status)).toEqual(["生效", "生效", "生效"]);
+    expect(await 以(销售, () => 作废合同(销售, 减))).toMatchObject({ ok: true });
+    expect(await 以(销售, () => 作废合同(销售, 加))).toMatchObject({ ok: true });
+  });
+});

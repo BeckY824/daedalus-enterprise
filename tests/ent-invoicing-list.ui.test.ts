@@ -29,13 +29,13 @@ beforeAll(async () => {
       {id:'c',客户:'编造客户丙',订单号:'编造项目丙',可开票金额:null,已手改:false,合同金额:null,居间费:50,其他费用:null,币种:'CNY',已开票:true,取消不给:'超过 30 天，请找系统管理员'},
     ];
     const 覆盖=window.__覆盖||{};
-    createRoot(document.getElementById('root')).render(<App><InvoicingView 行={覆盖.行||行} 总数={覆盖.总数??3} 页={1} 每页={20} 能勾={true} 有开票金额列={!!覆盖.有列} 能导核对表={!!覆盖.能导} 条件={覆盖.条件||{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
+    createRoot(document.getElementById('root')).render(<App><InvoicingView 行={覆盖.行||行} 总数={覆盖.总数??3} 页={1} 每页={20} 能勾={true} 有开票金额列={!!覆盖.有列} 能导核对表={!!覆盖.能导} 页签={覆盖.页签} 条件={覆盖.条件||{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 条件?: Record<string, string>; 有列?: boolean; 能导?: boolean }): Promise<{ page: Page; errors: string[] }> {
+async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 条件?: Record<string, string>; 有列?: boolean; 能导?: boolean; 页签?: string }): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 宽, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://inv.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='padding:0 16px'></div>" }));
@@ -152,6 +152,17 @@ it("搜索框：打字停 300ms 后把关键词写进地址；有筛选时筛选
   await page.locator(".list-reset").click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __去?: string[] }).__去?.at(-1))).toBe("/invoicing?pageSize=20");
   expect(await 框.inputValue()).toBe("");
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("嵌在财务页「开票列表」页签里：搜索和重置的地址都带着 tab，不掉回待办", async () => {
+  const { page, errors } = await 打开(1280, { 页签: "页签条" });
+  const 框 = page.getByPlaceholder(/搜索客户名/);
+  await 框.fill("编造");
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __去?: string[] }).__去?.at(-1))).toContain("tab=%E5%BC%80%E7%A5%A8");
+  await page.locator(".list-reset").click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __去?: string[] }).__去?.at(-1))).toBe("/invoicing?pageSize=20&tab=%E5%BC%80%E7%A5%A8");
   expect(errors).toEqual([]);
   await page.close();
 });

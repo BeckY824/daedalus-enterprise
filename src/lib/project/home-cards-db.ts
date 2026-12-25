@@ -7,6 +7,7 @@
  * 项目卡一条 count；即将逾期要算回收日（起点取建项目、最近留痕、客户最近跟进三者最晚的），库里先按三样都够早筛一遍（即将逾期紧筛）再只读算日子要的几列。
  * 只数 首页摆的卡 里的，没摆的不查。
  */
+import { 非别线项目条件 } from "@/lib/enterprise/pool-line-view";
 import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -83,6 +84,8 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
   const [规则, 谁, 起算] = await Promise.all([生效组织规则(), 首页卡的人(user), 统计起算条件()]);
   const 圈: Prisma.ProjectWhereInput | undefined = 谁 ? { ownerId: { in: [...谁] } } : undefined;
   const 字典 = 字典of(企业版());
+  // 别线公海项目不数，和点卡进去的名单同一条（list.ts，T-1153）
+  const 别 = await 非别线项目条件(user.id);
   const 数 = async (键: 首页卡键): Promise<number> => {
     if (键 === "due-soon") {
       // 这一张取数出错不拖垮整个首页：记日志、这张卡先没有数（写「—」），别的卡照常
@@ -92,7 +95,7 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
     }
     const 负责人们 = 键 === "no-follow" ? await 暂未跟进负责人们(谁) : undefined;
     // 卡的条件和圈里都可能有 OR，放进 AND 不打架
-    return prisma.project.count({ where: { AND: [首页卡条件(键, 规则, 字典, 今, 负责人们), ...(圈 ? [圈] : []), ...(起算 && 起算截的卡.includes(键) ? [起算] : []), ...(挡 ? [挡] : [])] } });
+    return prisma.project.count({ where: { AND: [首页卡条件(键, 规则, 字典, 今, 负责人们), ...(圈 ? [圈] : []), ...(起算 && 起算截的卡.includes(键) ? [起算] : []), ...(挡 ? [挡] : []), ...(别 ? [别] : [])] } });
   };
   const 数们 = await Promise.all(摆的.map(数));
   // -1 = 客户回收没开、-2 = 取数出错：都没有数（首页写「—」），不放进数里；出错的键另记在 没读出来，首页据此写「没读出来，刷新再试」
@@ -122,7 +125,8 @@ export async function 数没填签约两类(user: { id: string; role: string }, 
     const 起算 = o.按起算 === false ? undefined : await 统计起算条件();
     const 圈: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [typeof 人 === "string" ? { ownerId: 人 } : { OR: [...人].map((id) => ({ ownerId: id })) }];
     const 批 = 批次条件(o.批);
-    const 共 = [...圈, ...(批 ? [批] : []), ...(起算 ? [起算] : [])];
+    const 别 = await 非别线项目条件(user.id);
+    const 共 = [...圈, ...(批 ? [批] : []), ...(起算 ? [起算] : []), ...(别 ? [别] : [])];
     // 选了人 / 一圈人时数据页「转订单」不数公海里的，数据页那支暂按也不数（保持 暂按 ≤ 转订单）；没选人（总管理看全部）不加。
     // 274-2：项目页本月赢单那支不加——名单本来就含公海里的，暂按要等于名单里没填的行数
     const 不数公海: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [{ pooledAt: null }];

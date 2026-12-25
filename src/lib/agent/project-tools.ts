@@ -38,7 +38,7 @@ import { 在推项目条件 } from "../project/active";
 import { 按最近在跟排, 最近在跟们, 能往项目记沟通, 能记售后回访, 售后客户 } from "../project/follow-needs-project";
 import { 是交付, 同名们 } from "../project/stage-dict";
 import { 企业版 } from "../enterprise/switch";
-import { 别线公海只给名 } from "../enterprise/pool-line-view"; import { 开AI口 } from "../enterprise/pool-line-gate";
+import { 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 开AI口 } from "../enterprise/pool-line-gate";
 import { 沟通不是组员话 } from "../project/follow-needs-project-text";
 import { 本轮点名 } from "./project-named";
 export { 本轮点名 } from "./project-named";
@@ -398,15 +398,13 @@ export const 项目写工具: Tool[] = ([
       const 选 = { id: true, name: true, position: true, remark: true, gender: true, birthday: true, hobby: true, address: true, customerId: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
       const 客户where = 客户名 ? await 客户名或整号(客户名) : null;
       const 条件 = (精确: boolean) => ({ deletedAt: null, name: 精确 ? 名 : { contains: 名 }, ...(客户where ? { customer: 客户where } : {}) });
-      let 人们 = await prisma.contact.findMany({ where: 条件(true), select: 选, take: 候选上限 + 1 });
-      if (!人们.length) 人们 = await prisma.contact.findMany({ where: 条件(false), select: 选, take: 候选上限 + 1 });
+      // 开关「公海按业务线」开着：别业务线公海客户的联系人不出卡，只能看到客户名（P-公海-21）。在库里先去掉再取前几位，别线同名多也挤不掉本线的（T-1153）
+      const 非别 = await 非别线公海客户条件(ctx.userId);
+      const 找 = (精确: boolean) => prisma.contact.findMany({ where: 非别 ? { AND: [条件(精确), { customer: { is: 非别 } }] } : 条件(精确), select: 选, take: 候选上限 + 1 });
+      let 人们 = await 找(true);
+      if (!人们.length) 人们 = await 找(false);
+      // 别线公海客户有没有这位联系人，回话一个字都不许不同：不然换着字就能试出名字（T-1153）
       if (!人们.length) return { summary: "没找到这位联系人", data: { error: `当前账号能看到的范围里没找到联系人「${名}」` } };
-      // 开关「公海按业务线」开着：别业务线公海客户的联系人不出卡，只能看到客户名（P-公海-21）
-      const 别线 = await 别线公海只给名(ctx.userId, 人们.map((p) => p.customerId));
-      if (别线.size) {
-        人们 = 人们.filter((p) => !别线.has(p.customerId));
-        if (!人们.length) return { summary: "是别业务线公海客户的联系人，只能看到客户名", data: { error: "是别业务线公海客户的联系人，只能看到客户名" } };
-      }
       const r = buildProposal("probe", "contact_update", { id: "", name: "" }, { 改: a.改, reason: a.reason || "-" }, ctx.b);
       if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
       const 改的 = r.proposal.kind === "contact_update" ? r.proposal.改.map((c) => c.field) : [];
@@ -433,11 +431,16 @@ export const 项目写工具: Tool[] = ([
       const 因 = await 删除原因原话(a.reason, ctx.问题); if (!因.ok) return { summary: "还缺删除原因", data: { error: 因.error } };
       // 客户名称选填（11-19）：按全称、简称、客户编号都找得到；卡上叫客户显名（落库日志在 deleteCustomers 里写全称或显名）
       const 选 = { ...显名列, pool: { select: { customerId: true } }, _count: { select: { projects: true } } } as const;
-      let 们 = id
-        ? await prisma.customer.findMany({ where: { id }, select: 选 })
-        : await prisma.customer.findMany({ where: { name: 名 }, select: 选, take: 候选上限 + 1 });
-      if (!们.length && 名) 们 = await prisma.customer.findMany({ where: await 客户名或整号(名), select: 选, take: 候选上限 + 1 });
-      if (!们.length) return { summary: "没找到这位客户", data: { error: `当前账号能看到的范围里没找到「${名 || id}」` } };
+      // 别业务线公海客户只给名：不出删除卡，项目数、录音数都不带；在库里先去掉再取前几位，别线同名多也挤不掉本人的（T-1153）
+      const 非别 = await 非别线公海客户条件(ctx.userId);
+      const 找 = (w: Prisma.CustomerWhereInput) => prisma.customer.findMany({ where: 非别 ? { AND: [w, 非别] } : w, select: 选, take: 候选上限 + 1 });
+      const 有 = async (w: Prisma.CustomerWhereInput) => !!(await prisma.customer.findFirst({ where: w, select: { id: true } }));
+      // 全称先认、认不到再按包含；「认不认得到」只看给得出候选的那部分，别线有个完全同名的不能把本人名字包含的挤没了（T-1153）
+      let 条件: Prisma.CustomerWhereInput = id ? { id } : { name: 名 };
+      if (名 && !(id && (await 有(条件)))) 条件 = (await 有(非别 ? { AND: [{ name: 名 }, 非别] } : { name: 名 })) ? { name: 名 } : await 客户名或整号(名);
+      const 们 = await 找(条件);
+      if (!们.length && !(非别 && (await 有(条件)))) return { summary: "没找到这位客户", data: { error: `当前账号能看到的范围里没找到「${名 || id}」` } };
+      if (!们.length) return { summary: "别业务线公海客户只给名", data: { error: "别业务线公海客户只给名，不能在这里删" } };
       const 叫of = (c: (typeof 们)[number]) => 公海名打码(客户显名(c), !!c.pool);
       const 前 = 们.slice(0, 候选上限);
       if (前.length === 1) {

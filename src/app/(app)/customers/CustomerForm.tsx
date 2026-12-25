@@ -584,7 +584,9 @@ function CustomerFormInner({
             // 原来写「系统中已有这条线索」，团队里撞号常见，人会去线索页找（2026-10-04 J-038）
             title={`已有${b.customer}用这个号码`}
             description={
-              dup.id ? (
+              dup.别线公海 ? (
+                <span>{b.customer}「{dup.name}」在{dup.别线公海}公海</span>
+              ) : dup.id ? (
                 <span>
                   {dup.name}
                   {dup.school ? ` · ${dup.school}` : ""} · 销售负责人 {dup.salesOwnerName}{dup.负责人已离职找 ? "（已离职）" : ""}

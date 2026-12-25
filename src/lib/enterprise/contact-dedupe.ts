@@ -33,13 +33,17 @@ import { 看全部, 看得到, 限定的我, 只读错误, type 谁 } from "@/li
 import { 公海客户放回人们 } from "@/lib/owner-log-db";
 import { 问同事 } from "@/lib/sync/dedupe-client";
 import { 查重提示, 验号码, type 号码类型 } from "./contact-format";
+import { 跨类键, 跨类SQL, 按原值比的种类SQL, 占位 } from "./contact-dedupe-cross";
+export { 跨类键, 跨类SQL, 按原值比的种类SQL } from "./contact-dedupe-cross";
 import { 联系人里的, 有邮箱SQL } from "./contact-dedupe-contact";
-import { 通号种类, 号键变体, 通号键, 撞号怎么办, 回收站话, 联系人显名 } from "./customer-v2";
-import { 全角转半角 } from "@/lib/fullwidth";
+import { 通号种类, 号键变体, 撞号怎么办, 回收站话, 联系人显名 } from "./customer-v2";
 import { 号码归属地 } from "./phone-region";
 import { 拦原负责人, 按进公海记录定来由, type 退回来由 } from "./pool-rules";
 import { 离职负责人找谁 } from "./departed-owner";
 import { 看已删, 在看已删 } from "./soft-delete-core";
+import { 别线公海只给名, 组织于 } from "./pool-line-view";
+import { 权限组织 } from "./org";
+import { 是市场角色 } from "./permissions";
 
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
@@ -88,60 +92,6 @@ export async function 全公司查号(db: 库, 类型: 号码类型, 值: string
 }
 
 // ---------- 跨类型查重（11-20：号码不分类型，全公司唯一） ----------
-
-/** 像电话的：只有数字和 + - ( ) . 这些分隔符，数字 5–20 位（同座机、WhatsApp 的位数） */
-function 像电话(s: string): boolean {
-  if (!/^\+?[\d\-()（）.－—–]+$/.test(s)) return false;
-  const n = s.replace(/\D/g, "").length;
-  return n >= 5 && n <= 20;
-}
-
-/**
- * 跨类型比的键（11-20）：全角转半角（数字、字母、＋、．、＠）、去掉所有空白、转小写、去掉开头的 @（Telegram 用户名的写法）；
- * 像电话的再按 通号键 规整（+86 / 0086 去掉、+86 区号座机换回 0 开头、国外号去掉 +），和手机号的键（验号码 的 键）同一个空间；别的就是这一串。
- * 两边都只拿原值算这一个键（不用各类型自己的键：自定类型的键去了分隔符，拿它比会一头查得到一头查不到）。
- * 电话 = 是不是按电话规整的（电话那一路还要认库里带 86 的老写法，见 号键变体）
- */
-export function 跨类键(原: string): { 键: string; 电话: boolean } {
-  const s = 全角转半角(原).replace(/\s+/g, "").toLowerCase().replace(/^@+/, "");
-  if (!s) return { 键: "", 电话: false };
-  return 像电话(s) ? { 键: 通号键(s), 电话: true } : { 键: s, 电话: false };
-}
-
-/** 号码子表里 numberKey 不等于 跨类键 的几类（Telegram 键去了 @、自定类型键去了分隔符）：跨类型比的时候按 value 现算 */
-export const 按原值比的种类SQL = `("kind" = 'telegram' OR ("kind" >= 'custom:' AND "kind" < 'custom;'))`;
-
-const 占位 = (n: number) => Array.from({ length: n }, () => "?").join(", ");
-
-/**
- * 跨类型查重的几句裸 SQL（导出给用例看查询计划，tests/ent-contact-dedupe.test.ts）。客户、档案那几句不带回收站条件：
- * 「deletedAt IS NULL」、「customerId IN (没删的客户)」一加，SQLite 就改走 deletedAt 索引、表达式索引不用了（审查实测 85–165ms），
- * 查出来以后再按客户删没删滤（滤回收站）
- */
-export const 跨类SQL = {
-  /**
-   * 客户档案邮箱 / 微信 / 阿里国际站ID 原样比：走 048 的三个表达式索引。拆成三句 UNION（写成一句 OR，SQLite 整表扫，13ms）；
-   * 阿里国际站ID 在 c2 上全空，ANALYZE 的统计让它那句走整表（约 4ms），不强指索引（老库没有 048 时 INDEXED BY 会报错）
-   */
-  档案原样: (n: number) =>
-    (["email", "wechat", "alibabaId"] as const).map((列) => `SELECT "customerId" AS id FROM "CustomerExtra" WHERE lower(trim("${列}")) IN (${占位(n)})`).join(" UNION "),
-  /** 客户档案微信格、WhatsApp 格按号键比（只有像电话的号查；带分隔符的老写法也认）：走 156 的号键索引 */
-  档案号键: (n: number) =>
-    (["wechat", "whatsapp"] as const).map((列) => `SELECT "customerId" AS id FROM "CustomerExtra" WHERE ${号键SQL(`"${列}"`)} IN (${占位(n)})`).join(" UNION "),
-  /**
-   * 联系人电话、微信格（像电话的号）：电话按号键走 142 的 Contact_phoneKey2_idx；微信格先原样比、带分隔符的老写法再按号键比
-   * （两半各走 20261223165100 的一条索引，少一条就整表扫）。也不带回收站条件（带上就改走 deletedAt 索引），查出来再滤
-   */
-  联系人号键: (号键n: number, 原样n: number) =>
-    `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE ${号键SQL('"phone"')} IN (${占位(号键n)}) UNION ` +
-    `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE lower(trim("wechat")) IN (${占位(原样n)}) OR ("wechat" GLOB '*[^0-9a-zA-Z_@.]*' AND ${号键SQL('"wechat"')} IN (${占位(号键n)}))`,
-  /**
-   * 联系人老三格比文字号（微信号、邮箱；4 个参数都是同一个键）：四半各走一条索引，少一条就整表扫。
-   * 电话格不分大小写分两半：键本来就是小写，没有大写字母的行直接按号键比（142），有大写字母的才转小写比（20261223173000）
-   */
-  联系人文字号: `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE (${有邮箱SQL}lower(trim("email")) = ?) OR lower(trim("wechat")) = ?` +
-    ` OR ${号键SQL('"phone"')} = ? OR ("phone" GLOB '*[A-Z]*' AND lower(${号键SQL('"phone"')}) = ?)`,
-} as const;
 
 /**
  * 跨类型撞到的（11-20）：号码不分类型，和全公司所有类型的号比，只按 跨类键 比（两边同一个规整）。
@@ -334,7 +284,30 @@ export type 撞到的人 = {
   customerNo?: number | null;
   /** 负责人已离职（11-03 C4-5）：该找谁（他在职的直属上级，没有就「系统管理员」）。在职的没有这格 */
   负责人已离职找?: string;
+  /** 别业务线的公海客户：只有客户名和这条业务线，其余格子是空的，界面不摆领取、打开、联系负责人 */
+  别线公海?: 别线;
 };
+
+type 别线 = "内贸" | "外贸";
+
+/**
+ * 这批公海客户里，对这个人只能给客户名的（值 = 客户所在业务线）。市场角色查重看全库（P-公海-25），系统管理员不分线，都不在内。
+ * 查重撞号（号码、联系人两条）只在这一处判
+ */
+async function 撞到别线公海(db: 库, 我: string | null | undefined, 公海ids: readonly string[]): Promise<Map<string, 别线>> {
+  // 联系人查重传 null：读的我 是一组人 id（可能为空 = 不限定），认不出其中哪个是本人。有公海客户时才认登录的人，认不出（脚本、后台）不遮
+  if (!公海ids.length) return new Map();
+  if (!我) {
+    try { 我 = (await (await import("@/lib/auth")).getCurrentUser())?.id; } catch { return new Map(); }
+    if (!我) return new Map();
+  }
+  const 别 = await 别线公海只给名(我, 公海ids, db);
+  if (!别.size) return new Map();
+  const org = await 组织于(db);
+  if (!org || 是市场角色(org, 我)) return new Map();
+  const 线: 别线 = org.成员.get(我)?.line === "内贸" ? "外贸" : "内贸";
+  return new Map([...别].map((id) => [id, 线]));
+}
 
 export type 查号结论 =
   | { 状态: "首次录入"; 提示: string; 撞: null }
@@ -358,6 +331,11 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
   if (!ids.length) return { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
   const 挑 = await 首条撞的(db, ids);
   if (!挑) return { 状态: "首次录入", 提示: 查重提示.首次录入, 撞: null };
+  const 线 = 挑.pool ? (await 撞到别线公海(db, 我, [挑.id])).get(挑.id) : undefined;
+  if (线) {
+    const 名 = 公海名打码(全称或显名(挑), true);
+    return { 状态: "公海待捞", 提示: 查重提示.别线公海(名, 线), 撞: { id: null, name: 名, school: null, salesOwnerName: "", createdAt: null, 别线公海: 线 } };
+  }
   const 看得见 = 看得到(挑, 读的我);
   const 同事 = 负责人显示名(挑.salesOwner?.name ?? "同事");
   const 撞: 撞到的人 = {
@@ -497,6 +475,8 @@ export type 撞到的联系人 = {
   value: string;
   /** 撞的是别的客户本身的号（客户电话、客户本身的号码几行，11-17），不是联系人：contactId、name 空 */
   客户本身?: true;
+  /** 别业务线的公海客户：只给客户名和业务线（contactId、name、customerId、同事都是空的），一位客户只报一行 */
+  别线公海?: 别线;
 };
 
 /**
@@ -570,10 +550,18 @@ export async function 联系人查重(
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   }));
-  const 联系人们 = 人们.map((p) => {
+  const 别 = await 撞到别线公海(db, null, 人们.filter((p) => p.customer.pool).map((p) => p.customer.id));
+  const 报过 = new Set<string>();
+  const 联系人们 = 人们.flatMap((p): 撞到的联系人[] => {
+    const 线 = 别.get(p.customer.id);
+    if (线) {
+      if (报过.has(p.customer.id)) return [];
+      报过.add(p.customer.id);
+      return [别线那行(公海名打码(全称或显名(p.customer), true), 线, 撞.get(p.id)!)];
+    }
     const 见 = 看得到(p.customer, 读的我);
     const 号 = 撞.get(p.id)!;
-    return {
+    return [{
       contactId: 见 ? p.id : null,
       name: 见 ? p.name : null,
       customerId: 见 ? p.customer.id : null,
@@ -581,7 +569,7 @@ export async function 联系人查重(
       同事: 负责人显示名(p.customer.salesOwner?.name ?? "同事"),
       kind: 号.kind,
       value: 号.value,
-    };
+    }];
   });
   /*
     撞到的联系人就挂在那位客户上的：说联系人就够了，不再另报客户本身。按真 id 去重、在抹掉看不到的 id 之前（3703 实操 #384：
@@ -599,7 +587,10 @@ async function 客户撞了(db: 库, 客户撞: Map<string, { kind: string; valu
     select: { ...显名列, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   }));
+  const 别 = await 撞到别线公海(db, null, 们.filter((c) => c.pool).map((c) => c.id));
   return 们.map((c) => {
+    const 线 = 别.get(c.id);
+    if (线) return 别线那行(公海名打码(全称或显名(c), true), 线, 客户撞.get(c.id)!);
     const 见 = 看得到(c, 读的我);
     const 号 = 客户撞.get(c.id)!;
     return {
@@ -611,13 +602,18 @@ async function 客户撞了(db: 库, 客户撞: Map<string, { kind: string; valu
   });
 }
 
+const 别线那行 = (客户名: string, 线: 别线, 号: { kind: string; value: string }): 撞到的联系人 =>
+  ({ contactId: null, name: null, customerId: null, customerName: 客户名, 同事: "", kind: 号.kind, value: 号.value, 别线公海: 线 });
+
 /**
  * 撞到的联系人 → 一句话（保存被拦时的那一句；界面另按 撞了 摆成能点的链接）。
  * 这位客户 = 正在给哪位客户存联系人：撞到的就在这位客户上时不再叫人「挂到这位客户上」（11-03 测试 B7-6）
  */
 export function 联系人撞号话(撞: readonly 撞到的联系人[], 叫法: (kind: string) => string, 这位客户?: string, 能挂 = false): string {
   const 头 = 撞[0];
-  const 谁 = 头.客户本身
+  const 谁 = 头.别线公海
+    ? `${头.别线公海}公海的客户「${头.customerName}」`
+    : 头.客户本身
     ? (头.customerName ? `客户「${头.customerName}」本身` : `${头.同事}名下的一位客户本身`)
     : 头.contactId ? `「${联系人显名(头.name)}」（${头.customerName}）` : `${头.同事}名下的一位联系人`;
   // 后半句同联系人框黄条（撞号怎么办）：能挂 = 新建（编辑没有挂过来这条路），且撞到的里有看得到的别家联系人才提

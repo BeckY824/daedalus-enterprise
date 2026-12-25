@@ -27,6 +27,12 @@ export type 带金额的项目 = {
   settleAmount?: number | null; settleCurrency?: string | null; settleStatus?: string | null;
 };
 
+/** 项目上那一格合同金额 / 币种：只要原值（改合同判定、喂给算账），不做展示合计的，取列、认字段走这里；数和币种用 contracts.ts 取项目合同金额 */
+export type 项目合同格 = Pick<带金额的项目, "contractAmount" | "contractCurrency">;
+export const 合同格列 = { contractAmount: true, contractCurrency: true } as const;
+export const 合同格字段: readonly string[] = Object.keys(合同格列);
+export const 只取合同格 = (x: 项目合同格): 项目合同格 => ({ contractAmount: x.contractAmount, contractCurrency: x.contractCurrency });
+export const 合同格币种 = (p: 项目合同格 & { currency: string }): string => p.contractCurrency || p.currency;
 /** 金额从哪来：结算（财务确认的）/ 合同 / 预计（销售填的预计成交金额） */
 export type 金额来源 = "结算" | "合同" | "预计";
 /** 结算状态的取值：空 = 没填；财务填后「待确认」；财务点确认后「已确认」（只有已确认才算数） */

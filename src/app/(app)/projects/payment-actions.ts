@@ -43,13 +43,13 @@ export async function 记回款(projectId: string, x: 回款提交) {
     if (!r.ok) return r;
     await recordAudit({
       user: me, action: "create", entity: "EntProjectPayment", entityId: r.id ?? projectId,
-      summary: `项目「${r.name}」记了一笔回款：${日(r.笔.paidAt)} ${金额(r.笔.amount, r.笔.currency)}`,
-      detail: { projectId, 回款时间: 日(r.笔.paidAt), 币种: r.笔.currency, 金额: r.笔.amount },
+      summary: `项目「${r.name}」记了一笔回款：${日(r.笔.paidAt)} ${金额(r.笔.amount, r.笔.currency)}${r.归 ? `（收${r.归}）` : ""}`,
+      detail: { projectId, 回款时间: 日(r.笔.paidAt), 币种: r.笔.currency, 金额: r.笔.amount, ...(r.归 ? { 收哪样: r.归 } : {}) },
     });
     await 记自动推进(me, [{ id: projectId, name: r.name, 到: r.自动推到 ?? [] }]);
     刷新项目(projectId, r.customerId);
     // id：首页 AI 回款卡确认后的「撤销」按它删回这一笔（全页面 AI 写入）
-    return { ok: true as const, ...(r.id ? { id: r.id } : {}), ...(r.自动推到?.length ? { 自动推到: r.自动推到 } : {}), ...(r.汇率待补 ? { 汇率待补: true as const } : {}) };
+    return { ok: true as const, ...(r.id ? { id: r.id } : {}), ...(r.自动推到?.length ? { 自动推到: r.自动推到 } : {}), ...(r.汇率待补 ? { 汇率待补: true as const } : {}), ...(r.提醒 ? { 提醒: r.提醒 } : {}) };
   } catch (e) { return 不在了(e); }
 }
 

@@ -18,6 +18,7 @@ import { 汇率补上补固定 } from "./commission-fx-autofix";
 import { 取回款汇率, 日字 } from "./payment-fx-db";
 import { 差得多话, 原因上限话, 手录要原因话, 手录原因上限, 汇率变了话, 没取到话, 不知哪天话 } from "./order-fx";
 import { 能看合同 } from "./contracts-db";
+import { 调平付款阶段 } from "./finance-board/stage-db";
 import { 规整赢单汇率, 汇率已锁话, 差得多吗, type 赢单汇率块, type 赢单汇率行 } from "./order-fx";
 
 const 不能录话 = "只有财务或系统管理员能录赢单日汇率";
@@ -129,7 +130,7 @@ export async function 录赢单汇率(me: 写人, projectId: string, currency: s
   const org = await 权限组织();
   if (!(能填结算(me, org) || 是系统管理员(me, org))) return 拒(不能录话);
   const 说 = typeof 选项.原因 === "string" ? 选项.原因.trim() : "";
-  return 回款汇率写(() => 查完再写(async (tx) => {
+  const 结 = await 回款汇率写(() => 查完再写(async (tx): Promise<{ ok: true; projectId: string; rate: number } | 错> => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, settleStatus: true, settleConfirmedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } });
     if (!p || p.deletedAt) return 拒(项目不在话);
     if (!能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能录话);
@@ -157,6 +158,8 @@ export async function 录赢单汇率(me: 写人, projectId: string, currency: s
     await 汇率补上补固定(tx, me, p.id, 现在); // 已确认、因为缺汇率没固定的提成当场固定（T-0698）
     return { ok: true as const, projectId: p.id, rate: 好.rate };
   }));
+  if (结.ok) await 调平付款阶段(me, 结.projectId); // 缺汇率时各段没动过，录上了要跟着调
+  return 结;
 }
 
 /** 财务 / 系统管理员点「重取」：身份和录一样判，缺行先补建，再补取没率没确认的行；取不到回 取到: false；不知道哪天进的订单的回话让手录 */
@@ -169,6 +172,7 @@ export async function 重取赢单汇率(me: 写人, projectId: string, deps?: P
   if (!p || p.deletedAt) return 拒(项目不在话);
   if (!能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能录话);
   const { 取到: 新取, 原因 } = await 补取赢单汇率明细(p.id, deps, me);
+  await 调平付款阶段(me, p.id);
   // 按「还有没有没录的」给话：补取这一下没取到、但后台刚取到的也算取到
   const 币们 = await 外币们(prisma, p.id);
   const 有率 = new Set((await prisma.entProjectFx.findMany({ where: { projectId: p.id, rate: { not: null } }, select: { currency: true } })).map((x) => x.currency));

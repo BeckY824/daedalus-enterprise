@@ -37,7 +37,7 @@ export const 段新位置: Record<string, { 组: string; 新段: string }> = {
   blockers: { 组: "project", 新段: "卡点与阻碍" },
   recycle: { 组: "project", 新段: "公海与回收" },
   // 提成：系统管理员 commission（三套比例 + 按人 + 结算开关），财务 rates（只有按人那一张）
-  commission: { 组: "project", 新段: "提成" },
+  commission: { 组: "project", 新段: "提成与财务" },
   rates: { 组: "project", 新段: "提成" },
   business: { 组: "biz", 新段: "业务基础" },
   dicts: { 组: "biz", 新段: "下拉选项" },
@@ -85,11 +85,11 @@ const 项归段: ReadonlyArray<readonly [string, string]> = [
   ...分到("members", "org.dept", "org.member", "org.act.orgtab3", "org.act.orgtab4", "org.act.orgtab5", "org.act.orgtab6"),
   ...分到("comm", "org.rule.block_meaningless", "org.rule.wa_need_phone", "recycle.label", "recycle.act.recycletab3"),
   ...分到("editwho", "org.settings_who"),
-  ...分到("duties", "org.trash_helpers", "org.invoice_markers"),
+  ...分到("duties", "org.trash_helpers", "org.invoice_markers", "org.finance_people"),
   ...分到("feishu", "org.sync", "org.feishu_push", "org.act.orgsynccard", "org.act.feishuconnectcard", "org.switch.feishu_inbound", "org.switch.feishu_notice_card"),
   ...分到("ai", "org.switch.paste", "org.switch.script_library", "org.switch.recording_star", "business.star_confirmers", "business.coach_desk", "business.skill_score", "business.act.skillscorecard"),
   ...分到("recycle", "org.switch.pending_claim", "org.switch.pool_by_line", "project.limit", "project.timeout", "project.multi_pool"),
-  ...分到("commission", "project.act.projectsettingstab14", "org.switch.finance_mgmt", "org.switch.invoice_ocr", "org.switch.payment_fx", "org.switch.settle_pick", "org.switch.settle_base_off", "project.commission"),
+  ...分到("commission", "project.act.projectsettingstab14", "org.switch.finance_mgmt", "org.switch.finance_board", "org.finance_gate", "org.finance_low_price", "org.finance_days", "org.switch.invoice_ocr", "org.switch.payment_fx", "org.switch.settle_pick", "org.switch.settle_base_off", "project.commission"),
   ...分到("members", "org.switch.bulk_transfer", "org.switch.attach_usage", "org.switch.onboarding_guide", "org.stats_start", "org.act.statsstartrow"),
   ...分到("project", "org.switch.multi_contract"),
   // 分配方式·谁能用挪进线索分配第③步（T-1090 U365）

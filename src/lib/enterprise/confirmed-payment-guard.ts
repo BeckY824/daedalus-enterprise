@@ -32,16 +32,68 @@ export async function 有已确认回款的客户(db: Tx, customerIds: readonly 
 }
 
 /**
+ * 进了没作废批次的平台单一样不能彻底删（T-1056）：批次照算，单没了账就对不上。进回收站不受影响。
+ * 不看开关（同 finance-board/has-records.ts，进过批次就是进过）；从没开过财务板块的实例查不到行
+ */
+export const 进了批次话 = "进了平台结算批次，不能彻底删除";
+const 没作废 = { voidedAt: null } as const;
+export async function 进了批次的项目(db: Tx, projectIds: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  if (!projectIds.length) return 出;
+  for (const r of await 分段查([...new Set(projectIds)], (s) => 看全部(() => 看已删(() => db.entPlatformSettleItem.findMany({ where: { projectId: { in: s }, settle: 没作废 }, select: { projectId: true } }))))) 出.add(r.projectId);
+  return 出;
+}
+export async function 进了批次的客户(db: Tx, customerIds: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  if (!customerIds.length) return 出;
+  for (const r of await 分段查([...new Set(customerIds)], (s) => 看全部(() => 看已删(() => db.entPlatformSettleItem.findMany({ where: { settle: 没作废, project: { customerId: { in: s } } }, select: { project: { select: { customerId: true } } } }))))) 出.add(r.project.customerId);
+  return 出;
+}
+
+/**
+ * 录过低价成交的单一样不能彻底删（T-1056）：原因和客户同意截图是凭证，删项目会连记录一起带走。同样不看开关
+ */
+export const 有低价记录话 = "有低价成交记录（含客户同意截图），不能彻底删除";
+const 低价 = { kind: "低价" } as const;
+export async function 有低价记录的项目(db: Pick<Tx, "entPriceLog">, projectIds: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  if (!projectIds.length) return 出;
+  for (const r of await 分段查([...new Set(projectIds)], (s) => 看全部(() => 看已删(() => db.entPriceLog.findMany({ where: { ...低价, projectId: { in: s } }, select: { projectId: true } }))))) 出.add(r.projectId);
+  return 出;
+}
+export async function 有低价记录的客户(db: Tx, customerIds: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  if (!customerIds.length) return 出;
+  for (const r of await 分段查([...new Set(customerIds)], (s) => 看全部(() => 看已删(() => db.entPriceLog.findMany({ where: { ...低价, project: { customerId: { in: s } } }, select: { project: { select: { customerId: true } } } }))))) 出.add(r.project.customerId);
+  return 出;
+}
+
+/** 彻底删之前问一句：能删回 null，不能删回原因（已确认回款的话优先） */
+export async function 不能彻底删话(db: Tx, 类: "项目" | "客户", ids: readonly string[]): Promise<string | null> {
+  if ((await (类 === "项目" ? 有已确认回款的项目 : 有已确认回款的客户)(db, ids)).size) return 有已确认回款话;
+  if ((await (类 === "项目" ? 进了批次的项目 : 进了批次的客户)(db, ids)).size) return 进了批次话;
+  if ((await (类 === "项目" ? 有低价记录的项目 : 有低价记录的客户)(db, ids)).size) return 有低价记录话;
+  return null;
+}
+
+/**
  * 回收站「留不留」的唯一判法（审后改 2 / 3 / 4）：到期自动清（清过期）和回收站列表的旗都走这里，不各写一份。
  * 留客户 = 已在回收站的客户里，名下有项目带已确认回款的；留项目 = 自己有已确认回款，或所属客户被留住。
  */
 export type 留住 = { 留客户: Set<string>; 留项目: Set<string> };
+/** 回款 / 批次 = 其中因为已确认回款、进了批次留住的部分（列表上的话按它分；剩下的是有低价记录） */
 /** 入参：客户 id 只传「已在回收站」的；项目带上所属客户 id。每项最多 ceil(n/500) 句 SQL，不逐条查 */
-export async function 算留住(db: Tx, 入: { 客户: readonly string[]; 项目: readonly { id: string; customerId: string }[] }): Promise<留住> {
-  const 留客户 = await 有已确认回款的客户(db, 入.客户);
-  const 留项目 = await 有已确认回款的项目(db, 入.项目.map((p) => p.id));
-  for (const p of 入.项目) if (留客户.has(p.customerId)) 留项目.add(p.id);
-  return { 留客户, 留项目 };
+export async function 算留住(db: Tx, 入: { 客户: readonly string[]; 项目: readonly { id: string; customerId: string }[] }): Promise<留住 & { 回款: 留住; 批次: 留住 }> {
+  const ids = 入.项目.map((p) => p.id);
+  const 合 = (客户: Set<string>, 项目: Set<string>): 留住 => {
+    for (const p of 入.项目) if (客户.has(p.customerId)) 项目.add(p.id);
+    return { 留客户: 客户, 留项目: 项目 };
+  };
+  const 回款 = 合(await 有已确认回款的客户(db, 入.客户), await 有已确认回款的项目(db, ids));
+  const 批次 = 合(await 进了批次的客户(db, 入.客户), await 进了批次的项目(db, ids));
+  const 价 = 合(await 有低价记录的客户(db, 入.客户), await 有低价记录的项目(db, ids));
+  const 并 = (k: keyof 留住) => new Set([...回款[k], ...批次[k], ...价[k]]);
+  return { 留客户: 并("留客户"), 留项目: 并("留项目"), 回款, 批次 };
 }
 /** 一行（客户 / 项目 / 联系人 / 沟通）该不该留：客户已在回收站且被留住，或它挂的项目被留住 */
 export function 被留住(l: 留住, x: { 客户?: { id: string; 也删了: boolean } | null; 项目id?: string | null }): boolean {
@@ -57,9 +109,17 @@ export async function 留住候选(db: Tx): Promise<{ 客户: string[]; 项目: 
     where: { confirmedAt: { not: null }, OR: [{ project: { deletedAt: { not: null } } }, { project: { customer: { deletedAt: { not: null } } } }] },
     select: { project: { select: { id: true, customerId: true, deletedAt: true, customer: { select: { deletedAt: true } } } } },
   })));
+  const 批 = await 看全部(() => 看已删(() => db.entPlatformSettleItem.findMany({
+    where: { settle: 没作废, OR: [{ project: { deletedAt: { not: null } } }, { project: { customer: { deletedAt: { not: null } } } }] },
+    select: { project: { select: { id: true, customerId: true, deletedAt: true, customer: { select: { deletedAt: true } } } } },
+  })));
   const 客户 = new Set<string>();
   const 项目 = new Map<string, string>();
-  for (const r of 行) {
+  const 价 = await 看全部(() => 看已删(() => db.entPriceLog.findMany({
+    where: { ...低价, OR: [{ project: { deletedAt: { not: null } } }, { project: { customer: { deletedAt: { not: null } } } }] },
+    select: { project: { select: { id: true, customerId: true, deletedAt: true, customer: { select: { deletedAt: true } } } } },
+  })));
+  for (const r of [...行, ...批, ...价]) {
     const p = r.project;
     if (!p) continue;
     项目.set(p.id, p.customerId);

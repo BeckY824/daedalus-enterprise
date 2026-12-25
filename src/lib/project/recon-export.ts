@@ -32,7 +32,8 @@ import { 显示底价 } from "./commission";
 import { 结算底价名 } from "./settle-names";
 import { 隐底价开着 } from "./settle-pick-switch";
 import { 结算开着 } from "./settle-switch";
-import { 页名, 底价头们, 底价币种头, 成表, 核对表版本, 编号头, 订单编号头, type 格值 } from "./recon-sheet";
+import { 页名, 底价头们, 底价币种头, 成表, 核对表版本, 编号头, 订单编号头, 见平台批次, 批次成表, type 格值 } from "./recon-sheet";
+import { 平台单们, 批次分表 } from "./finance-board/platform-show";
 
 export const 财务管理关着话 = "「财务管理」没打开，不能导出核对表";
 /** 超过就不导、报出来：核对表少一截比导不出来更糟 */
@@ -68,6 +69,7 @@ export async function 取核对行们(me: 谁, org: 组织 | null, ids: readonly
       const { 行: 开票行 } = await 开票行们of(me, org, 源们, await 读算法包(源们.map((p) => p.id)), 现在);
       const 有 = 开票行.map((r) => r.id);
       const 合同计 = await 合同金额们of(源们);
+      const 平台 = await 平台单们(有);
       const 发票计 = await 已开票合计们of(源们);
       const 回款们 = await 列回款们(有);
       const 底价 = new Map(!看底价 ? [] : (await 分段查(有, (s) => prisma.entCommission.findMany({ where: { projectId: { in: s } }, select: { projectId: true, basePrice: true, basePriceCurrency: true, fixedAt: true } }))).map((c) => [c.projectId, c]));
@@ -93,8 +95,8 @@ export async function 取核对行们(me: 谁, org: 组织 | null, ids: readonly
           结算金额: 分(p.settleAmount), 结算币种: p.settleAmount == null ? null : p.settleCurrency || p.currency,
           ...(看底价 ? { [结算底价名]: 分(显示底价(底)), [底价币种头]: !底 || 显示底价(底) == null ? null : 底.basePriceCurrency || p.currency } : {}),
           结算确认状态: p.settleStatus,
-          回款合计: 分(主款?.数), 回款币种: 主款?.币种 ?? null, 其他币种回款合计: 别币字(款.filter((x) => x !== 主款)),
-          已开票金额: 分(r.开票?.已开票金额), 已开票币种: r.开票?.已开票金额 == null ? null : 开币, 其他币种已开票金额: 开?.来源 === "发票" ? 别币字(开.分币种.filter((x) => x.币种 !== 开币)) : null,
+          回款合计: 分(主款?.数) ?? (平台.has(r.id) ? 见平台批次 : null), 回款币种: 主款?.币种 ?? null, 其他币种回款合计: 别币字(款.filter((x) => x !== 主款)),
+          已开票金额: 平台.has(r.id) && !r.开票?.已开票金额 ? 见平台批次 : 分(r.开票?.已开票金额), 已开票币种: !r.开票?.已开票金额 && (平台.has(r.id) || r.开票?.已开票金额 == null) ? null : 开币, 其他币种已开票金额: 开?.来源 === "发票" ? 别币字(开.分币种.filter((x) => x.币种 !== 开币)) : null,
           [编号头]: r.id,
         });
         for (const x of 回款们.get(r.id) ?? []) 回.push({
@@ -154,10 +156,12 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
     summary: `导出财务核对表：订单 ${主.length} 笔、回款 ${回.length} 笔、发票 ${票.length} 张、合同 ${合.length} 份`,
     detail: { 订单: 主.length, 回款: 回.length, 发票: 票.length, 合同: 合.length, 多合同, 凭证, 汇率, 含底价: 看底价, 版本: 核对表版本 },
   });
+  const 批行 = await 批次分表(主.map((r) => String(r[编号头])));
   return {
     ok: true, 订单数: 主.length, 文件名: `财务核对表-${刻.slice(0, 10).replace(/-/g, "")}-${刻.slice(11, 16).replace(":", "")}.xlsx`,
     表们: [
       成表("主表", 主, 看底价 ? [] : 底价头们), 成表("回款", 回), 成表("发票", 票), 成表("合同", 合),
+      ...(批行.length ? [批次成表(批行)] : []),
       { 名: 页名.说明, 表头: ["项", "说明"], 行: 说明, 列宽: [14, 110], 列式: [{ 型: "文字" }, { 型: "文字" }] },
     ],
   };

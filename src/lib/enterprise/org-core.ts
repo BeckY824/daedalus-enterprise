@@ -58,6 +58,10 @@ export type 组织 = {
    * Setting enterprise.invoice_markers（JSON 数组 userId），org.ts 读组织 填；只留在职的。取消勾选不看这份（只有系统管理员，lib/project/invoiced.ts）
    */
   可标已开票?: ReadonlySet<string>;
+  /** 财务板块的指定人（T-1056，finance-people.ts）：用之前先判 finance-board 开没开，关着当没设；没填的那份 = 用默认（财务 = permissions.ts 开票列表财务，其余 = 没有人） */
+  指定人?: Partial<Record<"财务" | "生产" | "发运", ReadonlySet<string>>>;
+  /** 岗位账号（T-1056）：只能进发货待办的人，finance-people-fill.ts 填，总开关关着也装；判的时候用 finance-people.ts 是岗位账号（现判开关） */
+  岗位账号?: ReadonlySet<string>;
   /**
    * 「线索分配」规则开关（Setting enterprise.rule.lead_assign，认法同 rules-table.ts 开关值开着、visibility.ts 数据层）。org.ts 读组织 填；
    * 没填（测试里手搭的组织）= 关。能看项目 的待分配本线放开（await-assign-open.ts）按它判，和数据层同一口径（P-转-42 审查）

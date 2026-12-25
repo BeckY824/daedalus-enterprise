@@ -21,7 +21,7 @@ import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type To
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 带号码出口 } from "./tool-context";
 import { 整轮失败也记 } from "../ai-call-log";
-import { 企业版 } from "@/lib/enterprise/switch"; import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 企业版 } from "@/lib/enterprise/switch"; import { AI改合同提示 } from "@/lib/project/finance-board/change-guard"; import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { 新功能开着 } from "@/lib/capability";
 import { 按删除开关说, 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals";
@@ -29,7 +29,7 @@ import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers } from "./list-customers";
-import { 带别线说明, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
+import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
 import { 换分组头句, 补本人句 } from "./follow-mine";
 
 /**
@@ -493,7 +493,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   这些工具按名字找项目；找到不止一个时卡上会列出来让人挑，你不要替人选，也不要说"已经改好"。人没点名是哪个项目、客户名下又不止一个时，project 给客户名，不要自己挑一个项目名或 id 填进去；只指向一个项目的卡上换不了项目，不要说「加错了在卡片上换」，指错了请人在对话里说是哪个。出了卡，回答里提到的项目只能是工具返回里卡上的那几个（候选清单 / 指向的那一个），别的项目（包括前面查到的、已结束的）不要提。项目不能删，人要删项目就说企业版不支持删项目
   取值：卡点类型 ${卡点类型们.filter((t) => t !== "暂无卡点").join(" / ")}；影响等级 ${影响等级们.join(" / ")}；${原因名们.length ? `
   阻碍原因（加卡点必填，尽量从这里选，没有合适的才写新的，新的要总管理员审核）：${原因名们.join(" / ")}；` : ""}
-  线索验证每步能判：${验证步们.map((步) => `${步} ${每步能判[步].join("/")}`).join("；")}；联系人能改的：${Object.values(联系人可改).join("、")}（电话、邮箱、微信不经 AI 改）`}`
+  线索验证每步能判：${验证步们.map((步) => `${步} ${每步能判[步].join("/")}`).join("；")}；联系人能改的：${Object.values(联系人可改).join("、")}（电话、邮箱、微信不经 AI 改）`}${AI改合同提示()}`
       : ""
   }
 - 问题前面可能附着我们之前的对话。它只用来解开指代（"他""这位""那个学校""再约一下"）；
@@ -568,8 +568,8 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 空查询话们: string[] = [];
   /** 工具结果里带的「已排除历史导入 N 个项目」（E-822）：0 条时固定提示不能把它吞掉，接在后面 */
   const 排除历史话们: string[] = []; let 没登记数: number | undefined; // 没登记数：最近一次查询带的「没登记签订日期 N 笔」，服务端数好只搬不算
-  /** 本轮有工具结果带「别线说明」：答案末尾由程序补一句（T-0827，pool-line-note.ts） */
-  let 有别线说明 = false; const 结果里的名 = new Set<string>();
+  /** 别线公海没算 / 按名字没查到：答案末尾由程序补一句（T-0827、T-1153，pool-line-note.ts） */
+  const 别线 = 新别线记(), 结果里的名 = new Set<string>();
   /** 空手作答只顶一次，免得来回拉锯 */
   let 顶过 = false;
   /** 这一轮调过哪些「工具 + 参数」，值是当时的结果摘要。用来拦原地打转 */
@@ -591,7 +591,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     try {
       result = await tool.run(args, ctx);
       查过的工具 += 1;
-      if (带别线说明(tool.name, result)) 有别线说明 = true; 收名字(result.data, 结果里的名);
+      记别线(别线, tool.name, result); 收名字(result.data, 结果里的名);
       if (!tool.name.startsWith("propose_")) {
         const n = 查询命中数(tool.name, result.data);
         if (n !== undefined) 查询命中们.push(n); 没登记数 = 取没登记数(result.data) ?? 没登记数;
@@ -890,7 +890,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   /** 末尾由程序补的几句：别线公海没算（没答成、出了卡、要写被拒时不说），再是教练的「仅限你负责范围内」（E-1220 三）。流式的界面追推补出来的那段 */
   const 补尾 = (原: string, 注: string | null, 固定话 = 只有空查询()) => {
     const 答了 = 原 !== 没答成 && 原 !== 没出卡片 && !ctx.proposals.length && !ctx.拒了写;
-    const 句 = 补别线句(补筛选句(答了 && (固定话 || !是拒答(原, 结果里的名)) ? 补本人句(原, ctx) : 原, 答了 ? ctx.没算进来的筛选 : undefined), 有别线说明 && 答了 && (固定话 || !是拒答(原, 结果里的名)));
+    const 句 = 补别线句(补筛选句(答了 && (固定话 || !是拒答(原, 结果里的名)) ? 补本人句(原, ctx) : 原, 答了 ? ctx.没算进来的筛选 : undefined), 答了 ? 别线句(别线, !固定话 && 是拒答(原, 结果里的名)) : null);
     const 全 = 补范围注(句, 注);
     if (全 !== 原) ev.onToken?.(全.slice(原.length));
     return 全;

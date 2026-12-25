@@ -9,6 +9,7 @@ import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒,
 import { 设新建限角色 } from "../create-roles-actions";
 import { 设教练范围开关, 设教练范围名单 } from "../coach-scope-actions";
 import { 设粘贴开关 } from "../paste-switch-actions";
+import FinanceGateMode from "./FinanceGateMode";
 import { 设停表总开关 } from "../stop-clock-switch-actions";
 import { 角色名 } from "@/lib/sync/dept-policy";
 import { 能加进教练名单, 有销售角色们, 名单展开后人数 } from "@/lib/enterprise/coach-scope";
@@ -49,6 +50,7 @@ const 项们: readonly 项[] = [
   { 键: "multi_contract", 锚: "org.switch.multi_contract", 渲: (p) => <Switch data-set-id="org.switch.multi_contract" {...p} />, testid: "feat-switch-multi-contract", 动作: (v) => 设粘贴开关("multi_contract", v) },
   { 键: "invoice_ocr", 锚: "org.switch.invoice_ocr", 渲: (p) => <Switch data-set-id="org.switch.invoice_ocr" {...p} />, testid: "feat-switch-invoice-ocr", 动作: (v) => 设粘贴开关("invoice_ocr", v) },
   { 键: "payment_fx", 锚: "org.switch.payment_fx", 渲: (p) => <Switch data-set-id="org.switch.payment_fx" {...p} />, testid: "feat-switch-payment-fx", 动作: (v) => 设粘贴开关("payment_fx", v) },
+  { 键: "finance_board", 锚: "org.switch.finance_board", 渲: (p) => <Switch data-set-id="org.switch.finance_board" {...p} />, testid: "feat-switch-finance-board", 动作: (v) => 设粘贴开关("finance_board", v) },
   { 键: "settle_pick", 锚: "org.switch.settle_pick", 渲: (p) => <Switch data-set-id="org.switch.settle_pick" {...p} />, testid: "feat-switch-settle-pick", 动作: (v) => 设粘贴开关("settle_pick", v) },
   { 键: "settle_base_off", 锚: "org.switch.settle_base_off", 渲: (p) => <Switch data-set-id="org.switch.settle_base_off" {...p} />, testid: "feat-switch-settle-base-off", 动作: (v) => 设粘贴开关("settle_base_off", v) },
   { 键: "attach_usage", 锚: "org.switch.attach_usage", 渲: (p) => <Switch data-set-id="org.switch.attach_usage" {...p} />, testid: "feat-switch-attach-usage", 动作: (v) => 设粘贴开关("attach_usage", v) },
@@ -123,6 +125,7 @@ export default function FeatureSwitchesCard({ ctx, 只: 只摆, 裸 }: { ctx: Or
               <LastLine k={p.键} 值={开着(p.键)} />
               {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}，现在打不开</p>}
               {p.键 === "create_roles" && <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />}
+              {p.键 === "finance_board" && <FinanceGateMode ctx={ctx} 开着={开着(p.键)} />}
               {p.键 === "coach_scope" && <CoachScopeList ctx={ctx} 开着={开着(p.键)} />}
               {不起作用 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}；现在开着不起作用，可以关掉</p>}
               {授权未含 && <p className="org-rule-say org-rule-lock" role="note" data-testid={p.键 === "receive_calendar" ? "feat-switch-receive-license-note" : p.键 === "auto_assign" ? "feat-switch-auto-assign-license-note" : p.键 === "paste_direct_write" ? "feat-switch-paste-license-note" : `${p.testid}-license-note`}>授权未含，不起作用（库里已开，授权文件没包含这个功能）</p>}

@@ -266,7 +266,7 @@ describe("页上同时操作只生效一次", () => {
     expect([a.ok, b.ok].filter(Boolean).length).toBe(1);
     const 行 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
     if (a.ok) {
-      expect([行.status, 计.n, 存了.length]).toEqual(["confirmed", 1, 3]);
+      expect([行.status, 计.n, 存了.length]).toEqual(["confirmed", 1, 4]); // 3 个附件 + 聊天原文.txt
     } else {
       expect([行.status, 计.n, 存了.length]).toEqual(["discarded", 0, 0]);
       expect(读暂存清单(id, 根)).toEqual([]);

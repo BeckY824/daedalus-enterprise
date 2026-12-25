@@ -42,10 +42,11 @@ export function 回款已确认(r: { confirmedAt?: Date | string | null } | null
 }
 
 /** 没凭证确认时选的两种（E-1300④）：现金没有凭证 / 凭证后补（确认后仍可传凭证，金额照锁） */
-export type 无凭证原因 = "cash" | "later";
+export type 无凭证原因 = "cash" | "later" | "platform";
 export const 无凭证原因们: readonly 无凭证原因[] = ["cash", "later"];
-export const 无凭证原因字: Record<无凭证原因, string> = { cash: "现金，没有凭证", later: "凭证后补" };
-export const 是无凭证原因 = (v: unknown): v is 无凭证原因 => typeof v === "string" && (无凭证原因们 as readonly string[]).includes(v);
+export const 无凭证原因字: Record<无凭证原因, string> = { cash: "现金，没有凭证", later: "凭证后补", platform: "平台结算，已查账" };
+/** platform 只在财务板块（finance-board）开着时认，调用方传；不进 无凭证原因们（对账表、老界面照旧两种） */
+export const 是无凭证原因 = (v: unknown, 平台可选 = false): v is 无凭证原因 => typeof v === "string" && ((无凭证原因们 as readonly string[]).includes(v) || (平台可选 && v === "platform"));
 export const 没凭证要选话 = "这笔回款还没有凭证：请选「现金，没有凭证」或「凭证后补」再确认";
 export const 退回要原因话 = "退回凭证要写原因";
 export const 凭证已退回话 = "这个凭证已经退回过了";
@@ -91,8 +92,8 @@ export const 规整发票号码 = (x: unknown): string => (typeof x === "string"
  * 规整一张发票。录金额口径：金额 > 0、两位小数、币种认得、开票日要选；不录金额口径：金额一律存空，币种缺省取项目币种，开票日可空。
  * 发票号码必填（E-1300①）。可选声明「含几个订单」（≥2）+ 整张票金额（录金额口径下必填、不小于本行金额）：只在这个号码第一次录时有意义，别的订单录同号时由 proof-db 按已有声明查。
  */
-export function 规整发票(x: unknown, 项目币种: string, 录金额: boolean = 发票录金额): 发票规整 | { error: string } {
-  const v = (x ?? {}) as { amount?: unknown; currency?: unknown; invoiceDate?: unknown; invoiceNo?: unknown; orderCount?: unknown; invoiceTotal?: unknown };
+export function 规整发票(x: unknown, 项目币种: string, 录金额: boolean = 发票录金额, /** 财务板块开着（T-1056）：标明红字（red）的票收负数 */ 收红字: boolean = false): 发票规整 | { error: string } {
+  const v = (x ?? {}) as { amount?: unknown; currency?: unknown; invoiceDate?: unknown; invoiceNo?: unknown; orderCount?: unknown; invoiceTotal?: unknown; red?: unknown };
   const 号 = 规整发票号码(v.invoiceNo);
   if (!号) return { error: 发票号码要填话 };
   if ([...号].length > 发票号码上限) return { error: `发票号码最多 ${发票号码上限} 个字符` };
@@ -109,8 +110,11 @@ export function 规整发票(x: unknown, 项目币种: string, 录金额: boolea
   if (!录金额) return { amount: null, currency: 币, invoiceDate: 日, invoiceNo: 号, orderCount: 单数, invoiceTotal: null };
   if (!日) return { error: "开票日期要选一天" };
   const a = typeof v.amount === "number" ? v.amount : Number.NaN;
-  if (!Number.isFinite(a) || a <= 0) return { error: "发票金额要大于 0" };
-  if (a > 发票金额上限) return { error: "发票金额太大了，看看是不是多打了几个 0" };
+  const 红 = 收红字 && v.red === true;
+  if (红 && !(Number.isFinite(a) && a < 0)) return { error: "红字发票的金额要填负数" };
+  if (红 && 单数 != null) return { error: "红字发票不能填「含几个订单」" };
+  if (!红 && (!Number.isFinite(a) || a <= 0)) return { error: "发票金额要大于 0" };
+  if (Math.abs(a) > 发票金额上限) return { error: "发票金额太大了，看看是不是多打了几个 0" };
   if (Math.abs(a * 100 - Math.round(a * 100)) > 1e-6) return { error: "发票金额最多两位小数" };
   if (单数 != null) {
     const t = typeof v.invoiceTotal === "number" ? v.invoiceTotal : Number.NaN;
@@ -170,6 +174,17 @@ export const 手填话 = (x: number): string => `手填 ${x}，请财务核对`;
 export function 超可开票(已开: number | null, 可开: number | null, 已开币种: string | null, 可开币种: string | null): boolean {
   if (已开 == null || 可开 == null || 已开币种 !== 可开币种) return false;
   return 已开 > 可开;
+}
+
+// ---------------------------------------------------------------- 手填发票自动对到开票申请（T-1056 界面-11，E-1606）
+
+/** 抬头比对：全角转半角、去掉空白、不分大小写 */
+const 抬头同 = (x: string) => x.normalize("NFKC").replace(/[\s\u200b-\u200f\u2060\ufeff]+/g, "").toLowerCase();
+/** 抬头、金额、币种都对得上的在途申请：正好一张给 id；多张让财务自己选 */
+export function 自动对申请(申请们: readonly { id: string; title: string; amount: number; currency: string }[], 填: { 抬头: string; 数: number | null; 币: string }): { id?: string; 几张: number } {
+  const 抬头 = 抬头同(填.抬头);
+  const 中 = 抬头 && 填.数 != null ? 申请们.filter((a) => 抬头同(a.title) === 抬头 && a.currency === 填.币 && 钱同(a.amount, 填.数)) : [];
+  return { ...(中.length === 1 ? { id: 中[0].id } : {}), 几张: 中.length };
 }
 
 // ---------------------------------------------------------------- 同号已录的订单（拦住的话、核对清单用）

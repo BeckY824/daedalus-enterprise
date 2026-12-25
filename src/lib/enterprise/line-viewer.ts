@@ -116,15 +116,32 @@ function 客户标签条件(x: 按线范围): Record<string, unknown> {
 /** 标签没填（或存坏了）：「暂不分配」是填了的，不算没填 */
 const 标签未填 = { OR: [{ bizLine: null }, { bizLine: { notIn: [...三种业务线] } }] };
 
+/** 客户算线的两块共用条件（客户属线条件、客户别线条件） */
+const 客户曾属外贸 = (外贸们: readonly string[]) => ({ pool: { isNot: null }, ownerLogs: { some: { kind: "pool-release", fromOwnerId: { in: [...外贸们] } } } });
+const 销售负责人在外贸 = (外贸们: readonly string[], 在: boolean) => ({ salesOwnerId: 在 ? { in: [...外贸们] } : { notIn: [...外贸们] } });
+
 /**
  * 客户算不算这条线（客户 where）：同 客户标签条件，只要线和标外贸的成员。公海操作按线（pool-line-guard.ts，P-公海-07）也用这一份。
  * 标签是这条线；没填按负责人的线；公海里的（负责人清空了）按放进公海的历史负责人，曾由外贸的人放进来的算外贸
  */
 export function 客户属线条件(线: 业务线, 外贸们: readonly string[]): Record<string, unknown> {
-  const 曾属外贸 = { pool: { isNot: null }, ownerLogs: { some: { kind: "pool-release", fromOwnerId: { in: [...外贸们] } } } };
+  const 曾属外贸 = 客户曾属外贸(外贸们);
   return 线 === "外贸"
-    ? { OR: [{ bizLine: 线 }, { AND: [标签未填, { salesOwnerId: { in: [...外贸们] } }] }, { AND: [标签未填, 曾属外贸] }] }
-    : { OR: [{ bizLine: 线 }, { AND: [标签未填, { salesOwnerId: { notIn: [...外贸们] } }, { NOT: 曾属外贸 }] }] };
+    ? { OR: [{ bizLine: 线 }, { AND: [标签未填, 销售负责人在外贸(外贸们, true)] }, { AND: [标签未填, 曾属外贸] }] }
+    : { OR: [{ bizLine: 线 }, { AND: [标签未填, 销售负责人在外贸(外贸们, false), { NOT: 曾属外贸 }] }] };
+}
+
+/**
+ * 客户算别的线（客户 where）：客户属线条件 和 客户说不清线 两样都不中的那些（改上面两样要一起改，tests/ent-t1153-pool-line-search.test.ts 逐格对）。
+ * 写成正面条件：套 NOT 时标签空的行在 SQL 里是 NULL，会两边都不中。别线公海客户直接在库里筛、带 take，不先取全部 id（一个 in 超过约一千个就拆不开，P2029）
+ */
+export function 客户别线条件(线: 业务线, 外贸们: readonly string[]): Record<string, unknown> {
+  const 放过 = { ownerLogs: { some: { kind: "pool-release" } } };
+  const 曾属外贸 = 客户曾属外贸(外贸们);
+  const 没填 = 线 === "外贸"
+    ? [标签未填, 放过, 销售负责人在外贸(外贸们, false), { NOT: 曾属外贸 }]
+    : [标签未填, 放过, { OR: [销售负责人在外贸(外贸们, true), 曾属外贸] }];
+  return { OR: [{ bizLine: { in: 三种业务线.filter((x) => x !== 线) } }, { AND: 没填 }] };
 }
 
 /** 客户标签没填、也从没进过公海（没有 pool-release）：说不清哪条线，公海操作按线放行（X-34） */

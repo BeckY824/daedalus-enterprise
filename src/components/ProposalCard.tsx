@@ -1,6 +1,6 @@
 "use client";
 
-import { 提醒未计入 } from "@/components/NotCountedTag";
+import { 去价链 } from "@/app/(app)/projects/[id]/finance/PriceLink"; import { 提醒未计入 } from "@/components/NotCountedTag";
 import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
@@ -1129,7 +1129,7 @@ export default function ProposalCard({
 
       {err && !((draft.kind === "add_followup" || (draft.kind === "project_followup" && draft.type === "WHATSAPP")) && 是缺手机号(err)) && (
         <div className="prop-err">
-          {err}
+          {err}<去价链 话={err} projectId={(draft as { projectId?: string }).projectId} />
           {在推个数 != null && <div className="prop-err-act prop-err-note">{查重提示.在推个数(在推个数)}</div>}
           {挂靠 && <div className="prop-err-act"><AttachEntry key={挂靠.撞号id ?? "attach"} 露出={挂靠} 不给打开 取材料={() => (draft.kind === "add_lead" ? { 渠道: draft.source, 联系人: draft.contact, 原文: draft.remark } : {})} /></div>}
           {问.缺 && 记到 && draft.kind === "add_lead" && <FollowContactAsk 问={问} customerId={记到} content="" onPick={(id) => 提交(记到, { 联系人Id: id })} onNoted={() => {}} 建时记进程={() => 提交(记到, { 记进程: true })} />}

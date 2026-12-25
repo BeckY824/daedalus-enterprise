@@ -34,7 +34,7 @@ beforeAll(async () => {
     import AttachmentsPanel from '@/components/AttachmentsPanel';
     window.__render=(p)=>{
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><div style={{padding:12}} data-paste-scope>
-        <AttachmentsPanel 归属={p.归属} 分类={p.分类} 紧凑 小标题="其它（0）"/>
+        <AttachmentsPanel 归属={p.归属} 分类={p.分类} 不删={p.不删} 紧凑 小标题="其它（0）"/>
       </div></App></ConfigProvider>);
     };`);
   browser = await chromium.launch();
@@ -275,9 +275,9 @@ describe("T-0505 上传附件：重试前按内容认", () => {
 
 // ------------------------------------------------------------ 各格粘贴 / 拖放 / 点选
 
-async function 起面板(归属: object, 分类: string, 失败: Partial<假服务["控"]> = {}, 原有: 存的[] = []) {
+async function 起面板(归属: object, 分类: string, 失败: Partial<假服务["控"]> = {}, 原有: 存的[] = [], 不删?: boolean) {
   const 服务: 假服务 = { 存了: [...原有], 请求们: [], 凭证们: [], 控: { 失败次数: 0, 失败时存上: true, 断网: false, ...失败 } };
-  const { page, errors } = await 开页(browser, 面板包, { 归属, 分类 }, 390, "", 装指纹);
+  const { page, errors } = await 开页(browser, 面板包, { 归属, 分类, 不删 }, 390, "", 装指纹);
   const 键 = Object.keys(归属)[0];
   await page.route("http://settings.test/api/**", async (r) => {
     const req = r.request();
@@ -402,5 +402,19 @@ describe("T-0505 各格粘贴 / 拖放 / 点选：失败过的同一个文件再
       expect(服务.存了).toHaveLength(2);
       expect(服务.请求们.filter((r) => r.method === "GET").length - 读前).toBeLessThanOrEqual(1); // 只有传成后读列表那一次
     } finally { await page.close(); }
+  });
+});
+
+describe("面板的「不删」：藏删钮，还能传", () => {
+  const 有一个 = [{ id: "a0", tag: "", name: "回单.pdf", size: 1, sha256: "x" }];
+  it("不删 时没有删钮、有上传入口；不带时有删钮", async () => {
+    for (const [不删, 个] of [[true, 0], [false, 1]] as const) {
+      const { page } = await 起面板({ settleReceiptId: "r1" }, "", {}, 有一个, 不删);
+      try {
+        await page.getByText("回单.pdf").first().waitFor();
+        expect(await page.locator('[data-testid="attachment-delete"]').count()).toBe(个);
+        expect(await page.locator('[data-testid="attachments-panel"] input[type="file"]').count()).toBeGreaterThan(0);
+      } finally { await page.close(); }
+    }
   });
 });

@@ -46,7 +46,7 @@ async function 缩图(f: File): Promise<Blob | null> {
   } catch { return null; }
 }
 
-export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录金额, 换文件 }: { 值: T; 改值: (d: T) => void; 默认币: string; 录金额: boolean; 换文件?: (f: File | null) => void }) {
+export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录金额, 换文件, 整理 }: { 值: T; 改值: (d: T) => void; /** 识别填格、清格之后再过一遍（按抬头和金额对开票申请） */ 整理?: (前: T, 后: T) => T; 默认币: string; 录金额: boolean; 换文件?: (f: File | null) => void }) {
   const 值ref = useRef(值);
   useEffect(() => { 值ref.current = 值; });
   const 动过 = useRef(new Set<显示格>());
@@ -66,7 +66,7 @@ export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录
   useEffect(() => () => { if (预览) URL.revokeObjectURL(预览); }, [预览]);
   useEffect(() => () => { 序.current++; 控.current?.abort(); }, []);
 
-  const 放 = (d: Partial<带多单>) => { const 新 = { ...值ref.current, ...d } as T; 值ref.current = 新; 改值(新); };
+  const 放 = (d: Partial<带多单>) => { const 前 = 值ref.current; const 后 = { ...前, ...d } as T; const 新 = 整理 ? 整理(前, 后) : 后; 值ref.current = 新; 改值(新); };
   const 定文件 = (f: File | null) => {
     set文件(f);
     set预览(f && f.type.startsWith("image/") ? URL.createObjectURL(f) : null);

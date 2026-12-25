@@ -22,6 +22,7 @@ import type { 列表默认列配置 } from "@/lib/enterprise/list-cols-table";
 import EditPermCard from "./seg/EditPerm";
 import TrashHelpersCard from "./seg/TrashHelpers";
 import InvoiceMarkersCard from "./seg/InvoiceMarkers";
+import FinancePeopleCard, { type 指定人卡数据 } from "./seg/FinancePeople";
 import FeeAlgoCard from "@/components/FeeAlgoCard";
 import type { 费用设置数据 } from "@/lib/project/fee-settings";
 import OrphanReviewerCard from "./seg/OrphanReviewer";
@@ -78,6 +79,8 @@ export type 组织架构 = {
   接收日历授权未含?: boolean;
   /** 自动分配（付费，T-0577）同上 */
   自动分配授权未含?: boolean;
+  /** 财务板块：首款、结清没齐时拦还是只提醒（finance-board/settings.ts） */
+  财务两道拦?: import("@/lib/project/finance-board/settings").设置页拦法;
   /** 库里开着、授权文件没含的全部功能开关（T-0810）：显示关并标「授权未含」 */
   授权未含们?: 粘贴开关键[];
   /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */
@@ -97,6 +100,8 @@ export type 组织架构 = {
   /** 无主线索复核人（11-18）：市场复核找不到建的人、客户创建人那两条链时由他复核；null = 没设，交系统管理员 */
   无主线索复核人?: string | null;
   /** 可标已开票（12-15 第三批）：系统管理员之外能勾项目「已开票」的人；取消：30 天内财务和系统管理员都能，过 30 天只有系统管理员 */
+  /** 财务板块开着才有（T-1056）：三份名单的卡替掉下面「可标已开票」那张 */
+  财务指定人?: 指定人卡数据;
   可标已开票?: string[];
   /** 能进「可标已开票」名单的人（E-373 ②：系统管理员和开票列表财务（E-618 按人写死），服务端 permissions.ts 能进开票名单 算好）；不在里面的不出现在下拉，已在名单里的标「不能标，请去掉」 */
   可标已开票候选?: string[];
@@ -121,7 +126,7 @@ const 分段: Record<组织段, { 规则?: [string, 规则名[]]; 开关?: 功�
   ai: { 开关: ["paste_direct_write", "paste_confirm_first", "paste_autofill", "paste_autoadvance", "script_library", "recording_star"] },
   recycle: { 开关: ["pending_claim_remind", "pool_by_line"] },
   project: { 开关: ["multi_contract"] },
-  commission: { 开关: ["finance_mgmt", "invoice_ocr", "payment_fx", "settle_pick", "settle_base_off"] },
+  commission: { 开关: ["finance_mgmt", "finance_board", "invoice_ocr", "payment_fx", "settle_pick", "settle_base_off"] },
   members: { 开关: ["bulk_transfer", "attach_usage", "onboarding_guide"] },
   editwho: {},
   duties: {},
@@ -157,7 +162,7 @@ export default function OrgTab({ value, 段, 插槽 }: { value: 组织架构; �
       {在("visibility") && <ListColsCard ctx={ctx} />}
       {在("editwho") && <EditPermCard ctx={ctx} />}
       {在("duties") && <TrashHelpersCard ctx={ctx} />}
-      {在("duties") && <InvoiceMarkersCard ctx={ctx} />}
+      {在("duties") && (value.财务指定人 ? <FinancePeopleCard ctx={ctx} 数据={value.财务指定人} /> : <InvoiceMarkersCard ctx={ctx} />)}
       {在("commission") && value.费用设置 && <FeeAlgoCard 数据={value.费用设置} 能改={ctx.能改} />}
       {在("lead") && <OrphanReviewerCard ctx={ctx} />}
     </div>

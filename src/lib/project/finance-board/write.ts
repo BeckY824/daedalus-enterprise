@@ -1,0 +1,26 @@
+import { prisma } from "@/lib/prisma";
+import { 分片 } from "@/lib/sql-chunk";
+import { 照限定, 财务板块写 } from "@/lib/team-scope";
+import { 能办 } from "@/lib/enterprise/finance-people";
+import type { 指定人岗位 } from "@/lib/enterprise/finance-people-core";
+import type { 谁 } from "@/lib/enterprise/permissions";
+import type { 组织 } from "@/lib/enterprise/org-core";
+
+export const 不能办话 = "你不在这份名单里，办不了这一步";
+/** 公海里的单要先领取才能动钱：退款、取消、付款阶段、冲抵、多收用同一句 */
+export const 公海话 = "公海里的项目不能改";
+export const 看不到项目话 = "项目不在了，或者你看不到它";
+
+/**
+ * 财务、生产、发运写财务板块的新表都从这里走：先判身份，再按岗位放开（能写哪张表哪几列见 team-scope 核财务板块写段）。
+ * 财务写挂项目的表要报 项目们（这里核看得到，段里只许写这几个项目的行）；生产、发运只更新已有发货单，不用报。
+ * 负责人（销售）写自己的单不用包，走平时的写权限；回款、发票、合同、附件照旧走 凭证写 / 合同写。
+ */
+export async function 按身份写<T>(岗位: 指定人岗位, me: 谁, org: 组织 | null, fn: () => Promise<T>, 项目们: readonly string[] = []): Promise<T> {
+  if (!能办(岗位, me, org)) throw new Error(不能办话);
+  const 要核 = [...new Set(项目们)];
+  let 看得到 = 0;
+  for (const 段 of 分片(要核)) 看得到 += await 照限定(() => prisma.project.count({ where: { id: { in: 段 }, deletedAt: null } }));
+  if (看得到 !== 要核.length) throw new Error(看不到项目话);
+  return 财务板块写(岗位, 要核, fn);
+}

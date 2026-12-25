@@ -21,6 +21,8 @@ const plugin: Plugin = { name: "amt-t2", setup(b) {
     export const 退回凭证Action=rec('退回',{ok:true}),建发票Action=rec('建发票',{ok:true,id:'n1'}),改发票Action=rec('改发票',{ok:true}),作废发票Action=rec('作废发票',{ok:true}),确认回款Action=rec('确认',{ok:true,变了:true}),撤销回款确认Action=rec('撤销',{ok:true}),删凭证Action=rec('删凭证',{ok:true}),列凭证Action=rec('列',{ok:true,能传:true,附件们:[{id:'f1',name:'一个名字特别特别特别长的回单扫描件文件名用来看折行不撑出卡片.pdf',mime:'application/pdf',size:10,删得了:true}]});`);
   stub(/(^|\/)contract-actions$/, `${rec}
     export const 建合同Action=rec('建合同',{ok:true,id:'c9'}),改合同Action=rec('改合同',{ok:true}),作废合同Action=rec('作废合同',{ok:true});`);
+  stub(/(^|\/)contract-change-actions$/, `${rec}
+    export const 发起变更Action=rec('发起变更',{ok:true}),撤回变更Action=rec('撤回变更',{ok:true}),审变更Action=rec('审变更',{ok:true});`);
   stub(/^\.\.\/payment-actions$/, `${rec}
     export const 记回款=rec('记回款',{ok:true}),删回款=rec('删回款',{ok:true}),手填回款汇率=rec('手填汇率',{ok:true}),重取回款汇率=rec('重取',{ok:true,取到:true});`);
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
@@ -32,8 +34,9 @@ beforeAll(async () => {
     import {ProjectInvoiceCard} from '@/app/(app)/projects/[id]/ProjectInvoiceCard';
     import {ProjectContractsCard} from '@/app/(app)/projects/[id]/ProjectContractsCard';
     import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/ProjectExtras';
+    import ContractChangeCard from '@/app/(app)/projects/[id]/finance/ContractChangeCard';
     const root=createRoot(document.getElementById('root'));
-    window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App><div id="card" style={{maxWidth:640}}>{kind==='inv'?<ProjectInvoiceCard {...props}/>:kind==='con'?<ProjectContractsCard {...props}/>:<ProjectPaymentsCard {...props}/>}</div></App></ConfigProvider>);
+    window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App><div id="card" style={{maxWidth:640}}>{kind==='chg'?<ContractChangeCard {...props}/>:kind==='inv'?<ProjectInvoiceCard {...props}/>:kind==='con'?<ProjectContractsCard {...props}/>:<ProjectPaymentsCard {...props}/>}</div></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -41,7 +44,7 @@ afterAll(async () => { await browser?.close(); });
 
 const 样式 = () => 读全局样式() + ["proof-card.css", "contract-card.css"].map((f) => fs.readFileSync(path.resolve("src/app/(app)/projects/[id]", f), "utf8")).join("\n");
 type W = typeof globalThis & { __calls?: unknown[][]; __回?: Record<string, unknown>; __render: (k: string, p: object) => void };
-async function open(width: number, kind: "inv" | "con" | "pay", props: object) {
+async function open(width: number, kind: "inv" | "con" | "pay" | "chg", props: object) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://amt.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
@@ -215,3 +218,40 @@ it("保存失败不丢已填内容、连点只提交一次：手填汇率", asyn
     expect(await page.getByLabel("汇率（1 单位外币折多少人民币）").inputValue()).toMatch(/7\.2/);
   } finally { await page.close(); }
 });
+
+/** 合同只有人民币时，先填 80、选美元再切「减少」：币种回到人民币、金额清空，交上去的币种就是页面写的 */
+for (const [kind, 名, 开钮, 表单, 金额名, 币名, 存钮, 动作, props] of [
+  ["con", "合同卡", "新增合同", "contract-form", "合同金额", "合同币种", /保\s*存/, "建合同", { 数据: { projectId: "p1", 能写: true, 结算已确认: false, 项目格: { 数: 1000, 币: "CNY" }, 合计: [{ 币种: "CNY", 数: 1000 }], 合同们: [合同卡.合同们[0]] } }],
+  ["chg", "合同变更卡", "发起变更", "change-form", "增减金额", "币种", /发起变更/, "发起变更", { projectId: "p1", 数据: { 可发起: true, 币: "CNY", 合同们: [{ id: "c1", 名: "主合同", 币: "CNY" }], 变更们: [], 提示: [] } }],
+] as const) {
+  it(`${名}：切「减少」时不在合同里的币种换回合同币种、金额清空`, async () => {
+    const { page, errors } = await open(1280, kind, props);
+    try {
+      await page.getByRole("button", { name: 开钮 }).click();
+      const 表 = page.getByTestId(表单);
+      const 选 = async (标: string, 项: string) => { await 表.getByRole("combobox", { name: 标, exact: true }).click(); await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: 项 }).first().click(); };
+      await 选(kind === "con" ? "合同类型" : "变更种类", "补充协议");
+      const 币字 = () => 表.locator(".ant-select").filter({ has: page.getByRole("combobox", { name: 币名, exact: true }) }).innerText();
+      await 表.getByLabel(金额名).fill("80");
+      await 表.getByRole("combobox", { name: 币名, exact: true }).click();
+      await page.keyboard.type("USD");
+      await page.keyboard.press("Enter");
+      expect(await 币字()).toContain("USD");
+      await 选("增减", "减少");
+      expect(await 币字()).toContain("CNY");
+      expect(await 表.getByLabel(金额名).inputValue()).toBe("");
+      await 表.getByRole("combobox", { name: 币名, exact: true }).click();
+      await page.waitForTimeout(500); // 等上一个「增减」下拉收起、币种下拉打开
+      const 项们 = await page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts();
+      expect(项们).toHaveLength(1);
+      expect(项们[0]).toContain("CNY");
+      await page.keyboard.press("Escape");
+      await 表.getByLabel(金额名).fill("5");
+      if (kind === "chg") await 表.getByLabel("为什么改").fill("编");
+      await 表.getByRole("button", { name: 存钮 }).click();
+      await page.waitForTimeout(400);
+      expect((await 调用(page)).find((c) => c[0] === 动作)![2]).toMatchObject({ amount: -5, currency: "CNY" });
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}

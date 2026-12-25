@@ -9,6 +9,7 @@
  * - 通知：notice-sources.ts 主题通知（站内铃铛 + 飞书只推已绑定的、只推标题），不带手机号、不带正文。
  * - 第一版主题不进 AI、导出、全局搜索（那几处都不认这两张表）。
  */
+import { 别线公海项目只给名 } from "./pool-line-view";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
@@ -418,7 +419,10 @@ export async function 复盘主题of(
   });
   const org = await 读组织();
   const 交接痕 = await 读离职交接批(org, me.id, 行们.map((t) => t.project as 项目行));
-  const 看得到 = 行们.filter((t) => 能看主题(me, t, { ...判项目(t.project as 项目行), 离职交接自: 交接痕.get((t.project as 项目行).id) ?? [] }, org));
+  const 能看的 = 行们.filter((t) => 能看主题(me, t, { ...判项目(t.project as 项目行), 离职交接自: 交接痕.get((t.project as 项目行).id) ?? [] }, org));
+  // 别线公海项目只给名：它的主题（标题是沟通内容、状态、节点、回复数）不列（T-1153）
+  const 别线 = await 别线公海项目只给名(me.id, 能看的.map((t) => (t.project as 项目行).id));
+  const 看得到 = 能看的.filter((t) => !别线.has((t.project as 项目行).id));
   const 总数 = 看得到.length;
   const 页 = 夹页(q.页 ?? 1, 总数, 每页);
   const 这页 = 看得到.slice((页 - 1) * 每页, 页 * 每页);

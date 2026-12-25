@@ -251,6 +251,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
    */
   const 白名单: Record<string, string> = {
     "src/app/(app)/customers/[id]/history-data.ts": "C：历史变更要认新动作名；B 单核过：select 带金额但项目块只列名字 / 阶段 / 条数，不展示金额，不接",
+    "src/lib/project/finance-board/proof-extra.ts": "发票补充们（T-1056）：读发票表同号各行的 amount 算「这张票还差多少没分」，是发票明细，不是项目合同金额",
     "src/app/(app)/projects/actions.ts": "C：写入口（预计成交金额订单阶段只读的服务端拦），不是展示",
     "src/app/(app)/projects/[id]/load.ts": "D：详情页「合同与财务」那组（结算 / 状态 / 已开票金额行），D 单加行",
     "src/app/(app)/projects/[id]/ProjectDetail.tsx": "D：同上，界面单",
@@ -264,9 +265,13 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/finance-required-db.ts": "推进必填财务项（T-0573）：读合同金额只作回款收齐的分母（回款比），不做展示 / 合计",
     "src/lib/project/proof-number.ts": "发票号归组（proof-db 超行拆出）：读的是发票表的金额（amount: true），不读合同金额",
     "src/lib/project/proof-db.ts": "发票、回款凭证、财务确认（金额第二刀 B1 单）：读的是发票表的金额（amount: true）和项目上手填的已开票金额，不读合同金额做展示 / 合计",
+    "src/lib/project/proof-invoice-sum.ts": "从 proof-db.ts 搬出的已开票合计（T-1056）：读的是发票表的金额和项目上手填的已开票金额，不读合同金额做展示 / 合计",
+    "src/lib/project/red-zero.ts": "红冲到 0 的项目（T-1056）：读的是发票表的金额，只判已开票合计是否冲到 0，不读项目合同金额",
     "src/lib/agent/query-contract-note.ts": "首页 AI 按合同金额筛选 / 排序时的说明文字（金额第二刀 H 单）：只判断查询规格里有没有这个字段名，不读金额",
     "src/lib/project/contract-card-db.ts": "合同卡取数（金额第二刀 H 单）：合同条目自己的取数，项目上那一格只做「还没有合同」时的提示，不是订单展示金额",
     "src/lib/enterprise-import/contract-cell-skip.ts": "导入跳过合同金额格（金额第二刀 H 单）：写入侧判断，不是展示金额",
+    "src/app/(app)/projects/[id]/finance/ContractExtraCard.tsx": "写入：合同金额是 0 的已签单从卡上补成正数，只提交、不展示（T-1056）",
+    "src/lib/project/finance-board/contract-extra-db.ts": "只判合同那一格是不是 0，决定挂不挂「先改合同金额」，不取数展示（T-1056）",
     "src/lib/project/contracts-db.ts": "多合同取数（金额第二刀 A 单）：统一取合同金额的函数本身（改写合同列 / 合同金额们of），读项目上那一格做退路、带入计数按它数",
     "src/lib/project/invoice-amount.ts": "不改：可开票金额按合同金额算（开票口径，和展示金额无关）",
     "src/lib/project/other-fee-migrate.ts": "不改：迁移空跑只为算迁后可开票金额会不会变，读合同金额按开票口径，不做展示或合计（T-0499）",
@@ -307,6 +312,9 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/recon-import.ts": "核对表导入（T-0576）：读合同金额只作写前校验和核对有没有人改过，不展示、不合计",
     "src/lib/project/recon-steps.ts": "核对表写入、撤回（T-0576）：改合同金额的写入口、快照和日志，不合计",
     "src/lib/project/amount-mask.ts": "遮金额（E-1266）：只把金额 / 合同金额 / 结算各列在读出来的行上清零，不取数、不做展示（并车 1213-t2）",
+    "src/lib/project/finance-board/cancel-rule.mjs": "取消待核的判定 SQL（T-1056）：只判合同金额是否大于 0（签没签过），不取数展示；纯 JS 给脚本直接跑，引不了唯一函数",
+    "src/lib/project/finance-board/refund-new.ts": "退款登记（T-1056）：读退款表里待确认单的金额（占额度），不是项目金额",
+    "src/lib/project/finance-board/stage-db.ts": "付款阶段（T-1056）：读回款表这一笔的金额（改冲抵），不是项目金额，不展示合同金额",
   };
   const 命中 = /contractAmount|_sum: ?\{ ?(amount|contractAmount)|\bamount: true/;
   function 扫(dir: string, out: string[] = []): string[] {
@@ -327,6 +335,11 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/commission-db.ts": { 处: 3, 因: "固定实际提成的 select 与参数类型、固定实际提成函数的项目参数类型（67C 第三轮带币种）：固定时的成交金额口径归 C 单（加「已确认」门），读卡已走 订单展示金额含来源" },
     "src/lib/project/contract-seed.ts": { 处: 10, 因: "T-0399 带入现有订单合同的脚本逻辑：读项目上的合同金额 / 币种做范围判断和写合同行，前后对比里再走唯一函数算展示金额；一次性数据脚本，不是各处金额的取数入口" },
     "src/lib/project/settle-history.ts": { 处: 8, 因: "67E 历史迁移脚本：按 amount / 合同金额分档写结算列（只读旧列、不做展示），只在迁移时跑一次，不是各处金额的取数入口" },
+    "src/lib/project/finance-board/cancel-db.ts": { 处: 1, 因: "确认取消（T-1056）：读合同明细表生效行按币种合计，只作留下金额的上限校验（写入侧），不展示合同金额" },
+    "src/lib/project/finance-board/stage-card.ts": { 处: 2, 因: "付款阶段卡（T-1056）：读回款表、发票表的 amount（到账和开票明细），不是项目金额" },
+    "src/lib/project/finance-board/change-guard.ts": { 处: 5, 因: "改合同的闸（T-1056）：只判改之前是不是 0、是不是没填，改之后是不是正数，决定放不放、调不调付款阶段；比合计走 取项目合同金额，不展示" },
+    "src/lib/project/finance-board/invoice-ask-db.ts": { 处: 3, 因: "开票卡（T-1056）：三处读的是合同明细表（应收上限的分币种行）、发票表（已开）、回款表（已到账）的 amount，只作超额提醒，不是项目合同金额；项目上那一格经 合同格列 / 取项目合同金额 交给 应收of" },
+    "src/lib/project/finance-board/stage-receivable.ts": { 处: 1, 因: "付款阶段应收（T-1056）：读合同明细表生效行，按币种交给 应收of 算应收（回款口径，可多币种，order-amount 的单一展示金额表达不了）。项目上那一格经 合同格列 / 取项目合同金额" },
     "src/lib/project/list.ts": { 处: 5, 因: "后筛候选 / 取全 select（随开关带结算三列）、流失拆列（线索阶段，不是订单展示）、创建人遮钱、行映射（开着才带结算三列、创建人只读置空）" },
     "src/lib/report-run.ts": { 处: 2, 因: "签约表 contract.amount（团队版，不是项目金额）一处；企业版按项目的 select 里 amount 与 合计金额列of(开) 并列，开着时金额走统一取法（期间口径不变）" },
     "src/lib/project/board.ts": { 处: 1, 因: "卡片类型声明" },

@@ -183,6 +183,9 @@ describe("5 7 首页 AI", () => {
     const 加的 = [...源.matchAll(/\br\["([^"]+)"\]\s*=/g)].map((m) => m[1]);
     const 证 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/proof-db.ts"), "utf8");
     加的.push(...[...证.matchAll(/\br\["([^"]+)"\]\s*=/g)].map((m) => m[1]));
+    // 换已开票合计 在 proof-invoice-sum.ts（proof-db.ts 只转出口）
+    const 合 = fs.readFileSync(path.resolve(__dirname, "../src/lib/project/proof-invoice-sum.ts"), "utf8");
+    加的.push(...[...合.matchAll(/\br\["([^"]+)"\]\s*=/g)].map((m) => m[1]));
     // 免：金额说明 = 一句文字提示（不带数）；订单金额 / 订单币种 / 金额来源 只在「不是只读创建人的行」里才写（tools.ts 写入处自己判 遮们），不会出现在要清的行里
     const 免 = new Set(["金额说明", "订单金额", "订单币种", "金额来源"]);
     const 钱类 = 加的.filter((n) => /金额|币种|开票|合同|回款|提成|费/.test(n) && !免.has(n));

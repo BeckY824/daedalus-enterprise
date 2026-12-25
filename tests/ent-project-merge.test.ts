@@ -895,6 +895,8 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
       "ProjectNodeLog.projectId", "EntLeadVerify.projectId", "EntLeadVerifyLog.projectId", "EntLeadAssign.projectId", "EntLeadGiveUp.projectId",
       "EntLeadMakeup.projectId", "EntLeadMakeup.usedProjectId", "EntReplyOverdue.projectId", "EntRequiredBlock.projectId", "EntProjectCold.projectId",
       "EntProjectPayment.projectId", "EntProjectContract.projectId", "EntProjectInvoice.projectId", "EntProjectFeeValue.projectId", "EntCommission.projectId", "EntCommissionSplit.projectId", "FollowPlan.afterSaleProjectId", "AiConversation.projectId",
+      // 财务板块（T-1056）：不挪，钱() 数到就拦合并
+      "EntProjectFinance.projectId", "EntPriceLog.projectId", "EntRefund.projectId", "EntContractChange.projectId", "EntPaymentStage.projectId", "EntPaymentAlloc.projectId", "EntInvoiceRequest.projectId", "EntPlatformSettleItem.projectId", "EntShipment.projectId",
       // 转让异议（12-22）：合并不挪；被并的项目上有没裁定的异议时合并被拦（objection-guard.ts），已裁定的留着当历史
       "EntTransferObjection.projectId",
       // 赢单日汇率（1217A-191）：一个项目一个币种一行，只管这个项目自己的合同、结算怎么折；合并不挪（留下的用自己那天的汇率，缺行读时补建），并掉的软删后行还在，撤回就接着用

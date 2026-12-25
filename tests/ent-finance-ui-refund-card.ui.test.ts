@@ -1,0 +1,98 @@
+/**
+ * 项目页「退款」卡在真浏览器里量（T-1056）：390 宽不横滚、确认钮和登记框的钮高 ≥44、原因很长时仍点得到。
+ * 动作换成记录调用的假件，数据都是编的。CRM_SHOT_DIR 有值时顺手存图。
+ */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { build, type Plugin } from "esbuild";
+import path from "node:path";
+import { readFileSync } from "node:fs";
+import { chromium, type Browser, type Page } from "playwright";
+import { 读全局样式 } from "./css-read";
+
+let browser: Browser, bundle: string;
+const 动作 = ["确认退款", "作废退款单", "撤销退款确认", "发起退款Action", "退回退款Action", "撤回退款Action", "确认取消Action", "改留下金额Action"];
+const 假件: Plugin = { name: "stub", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
+  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
+  stub(/refund-actions$/, 动作.map((n) => `export const ${n}=async(...a)=>{(window.__调||=[]).push('${n}');return {ok:true}};`).join(""));
+  b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
+  b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));
+} };
+
+beforeAll(async () => {
+  const 入口 = `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import C from '@/app/(app)/projects/[id]/finance/RefundCard';import {我Provider} from '@/lib/me-client';
+  createRoot(document.getElementById('root')).render(<App><我Provider value={{id:'u1',name:'甲'}}><C projectId="p1" 数据={window.__数}/></我Provider></App>);`;
+  bundle = (await build({ stdin: { contents: 入口, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [假件], logLevel: "silent" })).outputFiles[0].text;
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+const 长 = "编造的很长的退款原因".repeat(8);
+const 条 = (id: string, 补: object = {}) => ({ id, kind: "退多付", amount: 1234567.89, currency: "CNY", reason: 长, status: "待确认", returnReason: null, 到账日: "2000-01-01", 能确认: true, 能作废: true, 能退回: true, 能撤回: true, 能撤销: false, ...补 });
+const 数 = (补: object = {}) => ({ 退款们: [条("r1"), 条("r2", { status: "已退回", returnReason: 长, 能确认: false, 能作废: false, 能退回: false, 能撤回: false }), 条("r3")], 能登记: true, 可退: [{ paymentId: "m1", 到账日: "2000-01-01", currency: "CNY", max: 1234567.89, 转抵: false }], 缺: null, 变更们: [], 取消: { 已核: false, 留下: null, 币: "CNY", 能确认: true, 能改: false }, ...补 });
+
+const 页 = async (数据: object, 宽: number): Promise<Page> => {
+  const p = await browser.newPage({ viewport: { width: 宽, height: 844 } });
+  p.setDefaultTimeout(5000);
+  await p.route("http://t.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='padding:12px'></div>" }));
+  await p.goto("http://t.test/x");
+  await p.addStyleTag({ content: 读全局样式() + readFileSync("src/app/(app)/projects/[id]/finance/RefundCard.css", "utf8") });
+  await p.evaluate((x) => { (window as unknown as { __数: unknown }).__数 = x; }, 数据);
+  await p.addScriptTag({ content: bundle });
+  await p.getByTestId("refund-card").waitFor();
+  return p;
+};
+const 存图 = async (p: Page, 名: string) => { if (process.env.CRM_SHOT_DIR) await p.screenshot({ path: path.join(process.env.CRM_SHOT_DIR, `T-1056-退款卡-${名}.png`), fullPage: true }); };
+const 不横滚 = async (p: Page) => expect(await p.evaluate(() => {
+  const 卡 = document.querySelector('[data-testid="refund-card"] .ant-card-body')!;
+  return [document.documentElement.scrollWidth - innerWidth, 卡.scrollWidth - 卡.clientWidth];
+})).toEqual([0, 0]);
+const 钮都够高 = async (p: Page, 选: string) => {
+  const 高 = await p.locator(选).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(高.length).toBeGreaterThan(0);
+  for (const h of 高) expect(h).toBeGreaterThanOrEqual(44);
+};
+const 调 = (p: Page) => p.evaluate(() => (window as unknown as { __调?: string[] }).__调 ?? []);
+
+describe("390 宽", () => {
+  it("不横滚、卡上的钮 ≥44、长原因时确认点得到", async () => {
+    const p = await 页(数(), 390);
+    await 不横滚(p);
+    await 钮都够高(p, ".rf-acts .ant-btn");
+    await 存图(p, "390");
+    await p.getByRole("button", { name: /^确认退款/ }).last().click();
+    await expect.poll(() => 调(p)).toEqual(["确认退款"]);
+    await p.close();
+  });
+  it("登记退款框和确认取消框的钮 ≥44、点得到", async () => {
+    const p = await 页(数({ 取消: null }), 390);
+    await p.getByRole("button", { name: "登记退款" }).click();
+    await 钮都够高(p, '[data-testid="refund-form"] .ant-btn');
+    await 不横滚(p);
+    await 存图(p, "390-登记框");
+    await p.close();
+    const q = await 页(数(), 390);
+    await q.getByRole("button", { name: "确认取消" }).click();
+    await 钮都够高(q, '[data-testid="refund-form"] .ant-btn');
+    await q.getByTestId("refund-form").getByRole("button", { name: "确认取消" }).click();
+    await expect.poll(() => 调(q)).toEqual(["确认取消Action"]);
+    await q.close();
+  });
+  it("有到账没多收：一行短字、没有按钮", async () => {
+    const p = await 页(数({ 退款们: [], 可退: [], 取消: null }), 390);
+    const 卡 = p.getByTestId("refund-card");
+    expect(await 卡.innerText()).toContain("没有多收，不用退");
+    expect(await 卡.locator("button").count()).toBe(0);
+    await 存图(p, "390-没多收");
+    await p.close();
+  });
+});
+
+describe("1366 宽", () => {
+  it("不横滚", async () => {
+    const p = await 页(数(), 1366);
+    await 不横滚(p);
+    await 存图(p, "1366");
+    await p.close();
+  });
+});

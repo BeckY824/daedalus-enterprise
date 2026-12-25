@@ -17,6 +17,8 @@
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避, 项目读条件 } from "@/lib/team-scope";
+import { 岗位账号公海页 } from "@/lib/project/finance-board/post-scope";
+import { 只警告一次 } from "./pool-warn-once";
 import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
 import { type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 跟进范围算 } from "./pool-follow-filter";
@@ -255,14 +257,6 @@ function 拼客户行(me: { id: string }, c: 客户片, pool: 池片, 看得到�
     来源id: c.channelId,
     ...(pool.phoneIncomplete ? { 号码不全: true } : {}),
   };
-}
-
-/** 退回慢路径时每进程只打一次 warn（只带错误消息，不带数据），免得悄悄变慢又没人知道 */
-const 已警告 = new Set<string>();
-function 只警告一次(哪处: string, e: unknown) {
-  if (已警告.has(哪处)) return;
-  已警告.add(哪处);
-  console.warn(`[公海提速] ${哪处} 退回慢路径：${e instanceof Error ? e.message : String(e)}`);
 }
 
 /** 项目公海里的项目（在公海、没删、客户不在客户公海）的 id；只是候选，真正的范围、回避仍由带限定的 findMany 说了算。圈不出来（出错）返回 null，调用方整句照旧 */
@@ -522,6 +516,9 @@ export function 读公海页先出行(me: 身, sp0: 公海筛选, page: number, 
 }
 
 async function 读公海页内(me: 身, sp0: 公海筛选, page: number, pageSize: number, 名单?: 公海名单筛, 选0: 公海页选 & { 先出行?: boolean } = {}) {
+  // 岗位账号（T-1056）第二道拦，见 finance-board/post-scope.ts
+  const 空页 = 岗位账号公海页(await 现在的公海回避(defaultClient), () => 筛排([], sp0));
+  if (空页) return 空页;
   // 小标权限服务端再判一遍（和页面同一个 能看公海小标）：页面传了 看小标 也要过这道
   const 选 = { ...选0, 看小标: !!选0.看小标 && 能看公海小标(me, await 权限组织()) };
   // 「导入后未沟通即放回」小标和它的筛选只给销售管理、总管理、系统管理员（E-604 三，页面按权限传 选.看小标）：别人带了筛选参数也忽略

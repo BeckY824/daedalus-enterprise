@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { 看全部 } from "@/lib/team-scope";
+import { 看全部, 凭证写 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
@@ -14,6 +14,7 @@ import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 import { 认附件父记录, 认凭证附件 } from "../access";
 import { 认凭证挂件, 凭证所在 } from "@/lib/project/proof-db";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
+import { 删到账凭证, 已确认凭证不能删话 } from "@/lib/project/finance-board/platform-attach";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
@@ -115,7 +116,11 @@ export async function DELETE(_req: Request, ctx: 参数) {
     const 删了 = await prisma.entInvalidProof.deleteMany({ where: { attachmentId: r.a.id, usedAt: null } });
     if (删了.count !== 1) return NextResponse.json({ error: "凭证已经挂到无效记录上，不能删" }, { status: 409 });
   }
-  await 删附件(prisma, r.a.id);
+  // 平台批次的附件（T-1056）：财务可能是只读管理员，身份在 取 里判过了
+  const 账id = r.a.settleReceiptId;
+  if (账id) {
+    if (!(await 凭证写(() => 删到账凭证(r.a.id, 账id)))) return NextResponse.json({ error: 已确认凭证不能删话 }, { status: 403 });
+  } else await (r.a.settleId ? 凭证写(() => 删附件(prisma, r.a.id)) : 删附件(prisma, r.a.id));
   // E-843 / E-848：删沟通附件（聊天记录文件、录音等）以后，这条沟通算不算有效要重判，并覆盖 EntFollowJudgeNote 固化记录（和后传附件同一个函数）
   // 删完以后首条不再有效的，把停了的计时链恢复（从头 30 / 60 / 90）；出错都吞，附件已经删了
   if (r.a.followUpId) {

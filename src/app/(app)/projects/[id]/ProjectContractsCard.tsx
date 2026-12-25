@@ -8,6 +8,7 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select } from "antd";
+import type { DefaultOptionType } from "antd/es/select";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import SaveButton from "@/components/SaveButton";
 import { WhyOff } from "@/components/SchemeC";
@@ -19,6 +20,7 @@ import { 刚有人改过话, 合同金额字, 合同排序, 结算已确认提�
 import { useCardName } from "./card-names";
 import { 计数题 } from "./ProjectFold";
 import { 定位到模块 } from "./ProjectFillRequired";
+import { 去价卡 } from "./finance/PriceJump";
 import { 建合同Action, 改合同Action, 作废合同Action } from "./contract-actions";
 
 export const 合同卡落点 = "project-contracts-fold";
@@ -39,8 +41,13 @@ const 草稿of = (c: 合同卡条): 草稿 => ({ 号: c.contractNo ?? "", kind: 
 const 提交of = (d: 草稿) => ({ contractNo: d.号.trim() || null, kind: d.kind, amount: d.数 == null ? undefined : (d.kind === "补充协议" && d.减 ? -d.数 : d.数), currency: d.币 });
 const 期望of = (c: 合同卡条) => ({ contractNo: c.contractNo, kind: c.kind, amount: c.amount, currency: c.currency, status: c.status });
 
-function 表单({ 值, 改, 能存, 做, 取消, 说明, 存字 }: { 值: 草稿; 改: (d: 草稿) => void; 能存: boolean; 做: () => Promise<{ ok: boolean; error?: string } | void>; 取消: () => void; 说明: boolean; 存字: string }) {
+function 表单({ 值, 改, 能存, 做, 取消, 说明, 存字, 合同币 }: { 值: 草稿; 改: (d: 草稿) => void; 能存: boolean; 做: () => Promise<{ ok: boolean; error?: string } | void>; 取消: () => void; 说明: boolean; 存字: string; 合同币: string[] }) {
   const 缺 = 值.数 == null || 值.数 === 0 || 金额认不出(值.数);
+  // 减少只能用合同里有的币种；原来选的不在里面就换成主币种，数清掉，不让旧数字换了单位还留着
+  const 只列 = 值.kind === "补充协议" && 值.减 && 合同币.length > 0;
+  const 收币 = (d: 草稿): 草稿 => (d.减 && 合同币.length && !合同币.includes(d.币) ? { ...d, 币: 合同币[0], 数: null } : d);
+  // 两支一组是分组、一组是平铺，显式标成下拉项类型
+  const 币项: DefaultOptionType[] = 只列 ? 币种选项().flatMap((g) => g.options).filter((o) => 合同币.includes(o.value)) : 币种选项();
   return (
     <div className="pc-form" data-testid="contract-form">
       {说明 && <div role="status" className="pc-note" data-testid="contract-settled-note">{结算已确认提示}</div>}
@@ -49,9 +56,9 @@ function 表单({ 值, 改, 能存, 做, 取消, 说明, 存字 }: { 值: 草稿
         <Input aria-label="合同号" placeholder="合同号（可不填）" maxLength={60} value={值.号} onChange={(e) => 改({ ...值, 号: e.target.value })} />
       </div>
       <div className="pc-form-row">
-        {值.kind === "补充协议" && <Select aria-label="增减" value={值.减 ? "减" : "增"} options={[{ value: "增", label: "+ 增加" }, { value: "减", label: "− 减少" }]} onChange={(v: string) => 改({ ...值, 减: v === "减" })} />}
+        {值.kind === "补充协议" && <Select aria-label="增减" value={值.减 ? "减" : "增"} options={[{ value: "增", label: "+ 增加" }, { value: "减", label: "− 减少" }]} onChange={(v: string) => 改(收币({ ...值, 减: v === "减" }))} />}
         <AmountInput 原因在格下 aria-label="合同金额" min={0.01} max={1e12} precision={2} placeholder="合同金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} />
-        <Select aria-label="合同币种" showSearch value={值.币} options={币种选项()} onChange={(v: string) => 改({ ...值, 币: v })} />
+        <Select aria-label="合同币种" showSearch value={值.币} options={币项} onChange={(v: string) => 改({ ...值, 币: v })} />
       </div>
       <div className="pc-form-row">
         <WhyOff why={缺 && (金额认不出(值.数) ? 金额重填话 : "先填合同金额，才能存")}><SaveButton disabled={!能存 || 缺} 做={做} 已保存="已保存">{存字}</SaveButton></WhyOff>
@@ -72,7 +79,9 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
   const 生效数 = 数据.合同们.filter((c) => c.status === "生效").length;
 
   /** 失败不丢草稿：结果原样回给保存键显示原因；「刚有人改过」顺手刷新底下的列表，草稿留着，再点一次就是按最新的覆盖 */
+  const [拦话, set拦话] = useState<string | null>(null);
   async function 收(r: { ok: boolean; error?: string }) {
+    set拦话(r.ok ? null : r.error ?? null);
     if (r.ok) { router.refresh(); return r; }
     if (r.error === 刚有人改过话) router.refresh();
     return r;
@@ -120,6 +129,7 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
           return (
             <div key={c.id} className="pc-row is-editing">
               <表单
+                合同币={数据.合计.filter((x) => x.数 > 0).map((x) => x.币种)}
                 值={改中.值} 改={(v) => set改中({ id: c.id, 值: v })} 能存 说明={数据.结算已确认} 存字="保存"
                 做={async () => 收(await 改合同Action(c.id, 提交of(改中.值), 期望of(c)))}
                 取消={() => set改中(null)}
@@ -148,6 +158,7 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
       )}
       {数据.能写 && 新 && (
         <表单
+          合同币={数据.合计.filter((x) => x.数 > 0).map((x) => x.币种)}
           值={新} 改={set新} 能存 说明={数据.结算已确认} 存字="保存"
           做={async () => {
             const r = await 收(await 建合同Action(数据.projectId, 提交of(新)));
@@ -157,6 +168,7 @@ export function ProjectContractsCard({ 数据 }: { 数据: 合同卡数据 }) {
           取消={() => set新(null)}
         />
       )}
+      <去价卡 话={拦话} projectId={数据.projectId} />
       {后果框}
     </Card>
   );

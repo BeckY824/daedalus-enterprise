@@ -285,6 +285,16 @@ describe("点击", () => {
     expect((await 点("done", a.id)).toast.content).toBe(请到系统办话);
     expect((await 读(p.id)).done).toBe(false);
   });
+  it("岗位账号：请到系统里办，不带卡、不写", async () => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p);
+    await prisma.entMember.update({ where: { userId: 人.sales }, data: { bizRole: "" } });
+    await setSetting("enterprise.cap.finance-mgmt", true);
+    await setSetting("enterprise.cap.finance-board", true);
+    await setSetting("enterprise.finance_people", { 生产: [人.sales] });
+    忘掉企业版范围();
+    expect(await 点("done", a.id)).toEqual({ toast: { type: "warning", content: 请到系统办话 } });
+    expect((await 读(p.id)).done).toBe(false);
+  });
   it("只读管理员：自己名下的也不能写；兼销售的按销售能写", async () => {
     await setSetting(提醒按钮名单键, ["*"]);
     await 造人("ro", "admin");

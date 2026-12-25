@@ -57,7 +57,7 @@ export function PayProof({ paymentId, projectId, 凭证, 金额字 }: { paymentI
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
   const [问选, set问选] = useState(false);
-  const [选, set选] = useState<"cash" | "later" | null>(null);
+  const [选, set选] = useState<"cash" | "later" | "platform" | null>(null);
   const 项 = 凭证.各笔[paymentId];
   const 钮 = 回款凭证按钮(项, 凭证);
 
@@ -92,6 +92,7 @@ export function PayProof({ paymentId, projectId, 凭证, 金额字 }: { paymentI
         <Radio.Group value={选} onChange={(e) => set选(e.target.value)} data-testid="pay-noproof-choice">
           <Radio value="cash">现金，没有凭证</Radio>
           <Radio value="later">凭证后补（确认后还能补传，金额不能改）</Radio>
+          {凭证.平台单 && <Radio value="platform">平台结算，已查账</Radio>}
         </Radio.Group>
         {错 && <div role="alert" className="pf-err">{错}</div>}
       </Modal>

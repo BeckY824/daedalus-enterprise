@@ -1,0 +1,39 @@
+/**
+ * 批量「开通前已发货」页（T-1056）可点的单：订单阶段、无结局、停在生产备货 / 物流运输、老单、没标过、没有在走的发货单。
+ * 谁看得到和 开通前已发货 同一套：自己负责的；系统管理员另看负责人已停用的。只取名字，金额、合同在查库那一步就不取
+ */
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import type { 组织 } from "@/lib/enterprise/org-core";
+import { 财务板块开着 } from "./switch";
+import { 取新老单时刻 } from "./order-age-db";
+import { 是老单 } from "./order-age";
+import { 分段查 } from "@/lib/sql-chunk";
+
+export type 可点的单 = { id: string; 项目: string; 客户: string | null; 节点: string; /** 代停用的负责人点时是他的名字，自己的单是 null */ 代: string | null };
+
+export async function 开通前可点的单(me: 谁, org: 组织 | null): Promise<可点的单[]> {
+  if (!财务板块开着()) return [];
+  const 管 = !!org && 是系统管理员(me, org);
+  const 停用 = new Map(管 ? (await prisma.user.findMany({ where: { active: false }, select: { id: true, name: true } })).map((u) => [u.id, u.name]) : []);
+  const 人们 = [me.id, ...停用.keys()];
+  const 行们 = await 看全部(() => 分段查(人们, (段) => prisma.project.findMany({ where: { ownerId: { in: 段 }, deletedAt: null, phase: "订单", result: null, node: { in: ["生产备货", "物流运输"] }, ...项目不在公海 },
+    select: { id: true, name: true, node: true, ownerId: true, customer: { select: { name: true } } },
+  })));
+  // 停用的人多时分段读，读完再排
+  const 比 = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  行们.sort((a, b) => 比(a.node ?? "", b.node ?? "") || 比(a.name, b.name) || 比(a.id, b.id));
+  if (!行们.length) return [];
+  const ids = 行们.map((p) => p.id);
+  const [标过, 在走, 时刻] = await Promise.all([
+    看全部(() => 分段查(ids, (段) => prisma.entProjectFinance.findMany({ where: { projectId: { in: 段 }, preShipped: true }, select: { projectId: true } }))),
+    看全部(() => 分段查(ids, (段) => prisma.entShipment.findMany({ where: { projectId: { in: 段 }, status: { notIn: ["已取消", "已签收"] } }, select: { projectId: true } }))),
+    取新老单时刻(ids),
+  ]);
+  const 不列 = new Set([...标过, ...在走].map((x) => x.projectId));
+  return 行们
+    .filter((p) => !不列.has(p.id) && 是老单(时刻.get(p.id)!))
+    .map((p) => ({ id: p.id, 项目: p.name, 客户: p.customer?.name ?? null, 节点: p.node, 代: p.ownerId === me.id ? null : (停用.get(p.ownerId) ?? "—") }));
+}

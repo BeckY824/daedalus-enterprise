@@ -3,6 +3,8 @@
  */
 import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { 凭证卡数据of } from "@/lib/project/proof-card-db";
+import { 权限组织 } from "@/lib/enterprise/org";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -33,7 +35,8 @@ import { 回款汇率写 } from "@/lib/team-scope";
 import { 备注头 } from "@/lib/project/recon-sheet";
 import { 填结算, 确认结算 } from "@/lib/project/settle-write";
 import { 没固定原因 } from "@/lib/project/settle-words";
-import { 确认回款 } from "@/lib/project/proof-db";
+import { 确认回款, 建发票, 改发票, 发票已开票合计 } from "@/lib/project/proof-db";
+import { 写能力开关 } from "@/lib/capability-store";
 import { 核对改回款 } from "@/lib/project/payment-db";
 import { 造核对数据, 造人, 造单, 拨, 填表, 开关们, 北京, type 人, type 填 } from "./helpers/recon-seed";
 
@@ -636,4 +639,68 @@ describe("脚本", () => {
     expect([u.status, (await 单("o-bing")).brokerFee]).toEqual([0, 20]);
     expect(跑("--undo", 批次, ...批).status).toBe(1);
   }, 170_000);
+});
+
+describe("红字发票（财务板块，T-1056）", () => {
+  const 板块 = async (开: boolean | undefined) => { await 写能力开关("finance-board", 开); invalidateSettingsCache(); 忘掉企业版范围(); };
+  afterEach(() => 板块(undefined));
+  const 票 = (x: object) => ({ currency: "CNY", invoiceDate: 北京日(北京(20)), invoiceNo: "RED-1", amount: -50, red: true, ...x });
+  const 建 = (x: object = {}, 单号 = "o-jia") => 以谁的身份(财务.id, () => 建发票(财务, 单号, 票(x)));
+  const 合 = async () => (await 发票已开票合计(prisma, await 单("o-jia")))!.数;
+
+  it("开关关着：标了红字也不收负数", async () => {
+    await 板块(false);
+    expect(await 建()).toEqual({ ok: false, error: "发票金额要大于 0" });
+  });
+
+  it("开着：标明红字才收负数，不许含几个订单、不许借别的订单的号，已开票合计照减", async () => {
+    await 板块(true);
+    expect(await 建({ red: undefined })).toEqual({ ok: false, error: "发票金额要大于 0" });
+    expect(await 建({ amount: 0 })).toEqual({ ok: false, error: "红字发票的金额要填负数" });
+    expect(await 建({ amount: 50 })).toEqual({ ok: false, error: "红字发票的金额要填负数" });
+    expect(await 建({ orderCount: 2, invoiceTotal: -100 })).toEqual({ ok: false, error: "红字发票不能填「含几个订单」" });
+    expect(await 建({ red: undefined, amount: 30, invoiceNo: "GROUP-1", orderCount: 3, invoiceTotal: 90 }, "o-bing")).toMatchObject({ ok: true });
+    expect(await 建({ invoiceNo: "GROUP-1" })).toEqual({ ok: false, error: expect.stringContaining("红字发票要用它自己的号码") });
+    const r = 好(await 建());
+    expect(await 合()).toBe(350);
+    好(await 以谁的身份(财务.id, () => 改发票(财务, r.id, 票({ amount: -60, prevAmount: -50, prevCurrency: "CNY", amountReason: "其他原因：编造原因" }))));
+    expect(await 合()).toBe(340);
+  });
+
+  it("全额红冲后，列表算的和库里筛的要一样", async () => {
+    await 板块(true); await 写能力开关("invoice-by-amount", true); invalidateSettingsCache();
+    const { 开票条件, 已开票了, 开票状态of } = await import("@/lib/project/invoiced-state");
+    好(await 建({ amount: -(await 合())! }));
+    const n = await 合();
+    const { 红冲清零号们 } = await import("@/lib/project/red-zero");
+    const 库说已开 = await prisma.project.count({ where: { id: "o-jia", ...开票条件.已开(await 红冲清零号们(prisma)) } });
+    expect(await prisma.project.count({ where: { id: "o-jia", ...开票条件.没开(await 红冲清零号们(prisma)) } })).toBe(1);
+    await 写能力开关("invoice-by-amount", undefined);
+    expect({ n, 库说已开: 库说已开 > 0, 档: 开票状态of(n, 400) }).toEqual({ n: 0, 库说已开: 已开票了({ invoicedAmount: n }, true), 档: "none" });
+  });
+
+  it("发票卡数据：开着才带「红字」标记", async () => {
+    const 卡 = () => 以谁的身份(财务.id, async () => 凭证卡数据of({ ...财务 }, await 权限组织(), { ...(await 单("o-jia")), 已加入: [] }));
+    await 板块(false);
+    const 关 = await 卡();
+    expect(关?.发票卡).toBeTruthy();
+    expect(关!.发票卡).not.toHaveProperty("红字");
+    await 板块(true);
+    expect((await 卡())!.发票卡.红字).toBe(true);
+  });
+
+  it("对账导入一份表里正负都有：合计对；蓝字改成负数照样拦；整批撤能还原", async () => {
+    await 板块(true);
+    const r = 好(await 建());
+    const 前 = await 业务();
+    const 批 = await 写({ 发票: { "i-1": { 发票金额: 410 }, [r.id]: { 发票金额: -60 } } });
+    expect(批.没写).toEqual([]);
+    expect(await 合()).toBe(350);
+    好(await 撤(批.批次Id));
+    expect(await 业务()).toBe(前);
+    for (const 改 of [{ "i-1": { 发票金额: -1 } }, { [r.id]: { 发票金额: 1 } }]) {
+      const 计 = await 比(await 表of({ 发票: 改 }));
+      expect(计.计数.要写).toBe(0);
+    }
+  });
 });
