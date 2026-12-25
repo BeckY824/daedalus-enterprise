@@ -102,7 +102,7 @@ it("T-0235 / T-0237 任务页签：待办卡没有 1px 边、14 圆角、无阴�
     const 表底 = (await 样式(page, ".btodo-list")).底;
     const 选中 = await 卡们.nth(0).evaluate((el) => ({ on: el.classList.contains("is-on"), 影: getComputedStyle(el).boxShadow, 底: getComputedStyle(el).backgroundColor, 条: getComputedStyle(el, "::after").content }));
     expect(选中.on).toBe(true);
-    expect(选中.影).toContain("0px 0px 0px 2px");
+    expect(选中.影).toBe("none"); // 用户 12-25：选中不画框，只卡名加粗
     expect(选中.底).toBe(表底);
     expect(["none", "normal"]).toContain(选中.条);
     // 列表卡

@@ -107,13 +107,13 @@ export default function EnterpriseImportTab() {
   };
 
   /** 一段一段调到完了：写入 / 撤回 / 恢复共用 */
-  async function 一直跑<T extends { 完了: boolean; 状态: string }>(b: 批次行, 话: string, 进行中: string, 一段: (id: string) => Promise<T | 导入拒绝>): Promise<T | null> {
+  async function 一直跑<T extends { 完了: boolean; 状态: string }>(b: 批次行, 话: string, 进行中: string, 一段: (id: string) => Promise<T | 导入拒绝>, 报错: (话: string) => void = (x) => void 就地.error(x)): Promise<T | null> {
     set跑({ id: b.id, 话 });
     try {
       for (;;) {
         const r = await 一段(b.id);
         if (是导入拒绝(r)) {
-          就地.error(r.原因);
+          报错(r.原因);
           return null;
         }
         if (r.完了) return r;
@@ -123,7 +123,7 @@ export default function EnterpriseImportTab() {
         }
       }
     } catch (e) {
-      就地.error(`${错话(e)}。已经做了的留着，可以再点「接着」`);
+      报错(`${错话(e)}。已经做了的留着，可以再点「接着」`);
       return null;
     } finally {
       set跑(null);
@@ -142,14 +142,17 @@ export default function EnterpriseImportTab() {
     if (r) 就地.success(`导入完成：新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，冲突 ${r.冲突}` : ""}${r.失败 ? `，失败 ${r.失败}` : ""}${没写格话(r.没写格) && `。${没写格话(r.没写格)}`}`);
   }
   async function 撤(b: 批次行) { // 旧窗口再点（头一段就早撤过）：不把上次的明细重弹一遍；中途别人先收尾的照旧弹结果（T-0954）
-    let 段 = 0; const r = await 一直跑(b, "撤回中", "reverting", (id) => { 段++; return 撤回一段(id); });
+    let 段 = 0, 因 = ""; const r = await 一直跑(b, "撤回中", "reverting", (id) => { 段++; return 撤回一段(id); }, (x) => { 因 = x; });
+    if (因) return { ok: false, error: 因 }; // 原因写在后果框里，框不关
     if (r?.早撤过 && 段 === 1) 就地.info("这批已经撤回过"); else if (r) (r.留下数 ? modal.warning : modal.success)({ title: r.留下数 ? `撤回完成，${r.留下数} 条没撤` : "整批撤回完成", content: 撤回的话(r, "撤回", b.新建) });
   }
   async function 恢复(b: 批次行) {
-    const r = await 一直跑(b, "恢复中", "restoring", 恢复一段);
+    let 因 = ""; const r = await 一直跑(b, "恢复中", "restoring", 恢复一段, (x) => { 因 = x; });
+    if (因) return { ok: false, error: 因 };
     if (r) modal.success({ title: "恢复完成", content: 撤回的话(r, "恢复") });
   }
 
+  const 接着 = async (p: ReturnType<typeof 撤>) => { const r = await p; if (r) 就地.error(r.error); }; // 「接着撤回 / 恢复」不过后果框，没成在这儿说
   async function 看报告(b: 批次行) {
     try {
       const r = await 取试跑报告(b.id);
@@ -167,6 +170,7 @@ export default function EnterpriseImportTab() {
       void 载入();
     } catch (e) {
       就地.error(错话(e));
+      return { ok: false }; // 没成：确认条留着，可以再点
     }
   }
 
@@ -259,17 +263,17 @@ export default function EnterpriseImportTab() {
                 return (
                   <Space size={8}>
                     {b.类型 !== "resolve" && <Button data-set-id="enterprise.act.enterpriseimporttab4" size="small" type="text" onClick={() => void 看报告(b)}>报告</Button>}
-                    <撤回钮 写挡={写挡} 忙={忙} 问后果={问后果} 培育={b.培育项目} 做={() => void 撤(b)} />
+                    <撤回钮 写挡={写挡} 忙={忙} 问后果={问后果} 培育={b.培育项目} 做={() => 撤(b)} />
                   </Space>
                 );
               case "reverting":
-                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab5" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 撤(b)}>接着撤回</Button></WhyOff>;
+                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab5" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 接着(撤(b))}>接着撤回</Button></WhyOff>;
               case "reverted":
                 return (
-                  <恢复钮 写挡={写挡} 忙={忙} 问后果={问后果} 做={() => void 恢复(b)} />
+                  <恢复钮 写挡={写挡} 忙={忙} 问后果={问后果} 做={() => 恢复(b)} />
                 );
               case "restoring":
-                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab6" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 恢复(b)}>接着恢复</Button></WhyOff>;
+                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab6" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 接着(恢复(b))}>接着恢复</Button></WhyOff>;
               default:
                 return null;
             }

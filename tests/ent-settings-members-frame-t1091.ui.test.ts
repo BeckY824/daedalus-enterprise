@@ -18,7 +18,7 @@ it("四档：不横滚、白底到右边；390 点击区不小于 40", async () 
       能改:true,是老板:true,线索不设配额:false,线索分配:null,字段权限:{},字段权限挡:null,改权限:{},
       规则开着:{按组织看客户:true,线索分配:false,字段权限:false,市场复核:true,超时自动转:true,主动放弃:false,无意义沟通拦:true,免打扰:true},
       功能开关:{market_judge:true,scan_detect:true,auto_assign:true,finance_mgmt:false,feishu_inbound:false,paste_direct_write:false,paste_autofill:false}};
-    window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><main className="main app-content" style={window.innerWidth<768?{padding:'12px'}:{padding:'22px 26px'}}>
+    window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><main className="main app-content" style={window.innerWidth<768?{padding:'12px'}:{padding:'var(--main-pad, 22px 26px)'}}>
       <V business={DEFAULT_BUSINESS} users={们} me={{id:'boss',name:'编造总',email:'boss',role:'SALES',title:''}} isAdmin 身份="系统管理员" 企业版 我的角色={['director']} 组织架构={组织架构}
         logs={[]} llm={{source:null,baseUrl:'',model:'',keyMasked:null,options:[]}} aiUsage={[]} 机器={null}/></main></App></ConfigProvider>);`);
   const browser = await chromium.launch();
@@ -55,5 +55,19 @@ it("四档：不横滚、白底到右边；390 点击区不小于 40", async () 
       expect(errors).toEqual([]);
       await page.close();
     }
+    // 1280 宽、左栏拉到最宽（正文只剩 920）：表头字收在格子里、表不横滚
+    const { page } = await 开页(browser, 包, {}, 1280, "?tab=members");
+    await page.locator(".member-table tr.ant-table-row").first().waitFor();
+    await page.locator("main").evaluate((e: HTMLElement) => { e.style.marginLeft = "360px"; e.style.width = "920px"; });
+    await page.waitForTimeout(600);
+    const 窄 = await page.evaluate(() => {
+      const 字 = document.querySelector<HTMLElement>("[data-set-id='member.col.role']")!;
+      const 表 = document.querySelector<HTMLElement>(".member-table .ant-table-content")!;
+      return { 伸出: Math.round(字.getBoundingClientRect().right - 字.closest("th")!.getBoundingClientRect().right), 横滚: 表.scrollWidth - 表.clientWidth };
+    });
+    console.log(`[量] 1280 左栏最宽 ${JSON.stringify(窄)}`);
+    expect(窄.伸出, "业务角色表头伸出").toBeLessThanOrEqual(0);
+    expect(窄.横滚, "表横滚").toBeLessThanOrEqual(0);
+    await page.close();
   } finally { await browser.close(); }
 }, 120_000);

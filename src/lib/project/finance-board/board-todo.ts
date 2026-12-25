@@ -1,7 +1,8 @@
 /**
  * 财务页「待办」页签的读法（T-1056，定稿二-11）：不看项目阶段，有事就列。取数条件对齐 waiting.ts 的 待办取数。
  * 看得到 = 财务板块开着 + 财务名单里的人或系统管理员；别人回 null。按钮标志在这里定，服务端动作照拦。
- * 只读，不记启用时间（没记下就当没有打开后结清的单）。
+ * 打开前登记的回款不进待办（老单不补资料，在总览「历史未核」，项目页照样能确认）。
+ * 只读，不记启用时间（没记下就当全是打开前的：回款、打开后结清的单都不列）。
  */
 import { prisma } from "@/lib/prisma";
 import { 照限定, 看全部 } from "@/lib/team-scope";
@@ -88,7 +89,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
         orderBy: [{ expectedAt: { sort: "asc", nulls: "last" } }, { id: "asc" }],
       }),
       // 「财务确认」没开就没人能点确认
-      凭证开着() ? prisma.entProjectPayment.findMany({ where: { confirmedAt: null, ...活着 }, include: { project: 项目选 } }) : [],
+      凭证开着() && 打开 ? prisma.entProjectPayment.findMany({ where: { confirmedAt: null, createdAt: { gte: 打开 }, ...活着 }, include: { project: 项目选 } }) : [],
       prisma.entPlatformReceipt.findMany({ where: { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } }, include: { settle: { select: { platform: true, batchNo: true } } } }),
       prisma.entRefund.findMany({ where: { status: 退款状态们[0], ...活着 }, include: { project: 项目选 } }),
       prisma.entContractChange.findMany({ where: { status: { in: [变更状态们[0], 变更状态们[2]] }, ...活着 }, include: { project: { select: { ...项目选.select, result: true } } } }),

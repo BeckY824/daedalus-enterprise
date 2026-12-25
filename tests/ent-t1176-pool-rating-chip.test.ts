@@ -14,11 +14,11 @@ describe("认领评级章", () => {
     expect(字(h).replace(/\s+/g, " ")).toContain("认领 B");
     expect(h).not.toContain("cust-level");
   });
-  it("列表里小标后面带一句理由，悬停看全文；详情页头不带（那一行不换行，会挤没「领取」）", () => {
+  it("列表里小标后面带一句理由，悬停看全文走全站截断提示（不挂原生 title）；详情页头不带（那一行不换行，会挤没「领取」）", () => {
     const 有 = { ...评级, 理由: "没有联系方式" };
     expect(字(renderToStaticMarkup(createElement(PoolRatingChip, { 评级: 有 })))).toBe("认领 B");
     const h = renderToStaticMarkup(createElement(PoolRatingChip, { 评级: 有, 带理由: true }));
-    expect(h).toContain('title="没有联系方式"');
+    expect(h).not.toContain("title=");
     expect(字(h)).toContain("没有联系方式");
   });
   it("没有评级不画任何东西", () => {

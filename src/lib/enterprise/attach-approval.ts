@@ -26,6 +26,7 @@ import { 直属上级of, type 组织 } from "./org-core";
 import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
 import { 通知里的客户名, 撞的写法 } from "./notice-mask";
+import { 按客户打过码 } from "./name-mask";
 import { getSetting } from "@/lib/settings";
 import { 视图中跳过 } from "./view-as";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "./customer-readonly-card";
@@ -221,5 +222,5 @@ export async function 读挂靠只读卡(me: 谁, 撞号id: string): Promise<客
   // 联系方式只给申请人自己项目上的联系人
   const 底 = await 读卡底子(行.customerId, me.id);
   if (!底 || 底.在公海) return null;
-  return 拼卡(me, 行.customerId, 底);
+  return 按客户打过码(await 拼卡(me, 行.customerId, 底), 行.customerId); // 申请人可能是兼教练看别人的（T-1099）
 }

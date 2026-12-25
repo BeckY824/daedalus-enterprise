@@ -236,10 +236,11 @@ it("10-31 改版 R7（16a 样板回六档）：标题 22、模块标题 15、值
     expect(await 样("#r7-空 .rec-field-empty")).toEqual({ 字: "14px", 色: await 色("--empty-fg") });
     expect(await 色("--empty-fg")).toBe(灰);
     expect(await 色("--empty-fg")).not.toBe(浅);
-    expect(await 样(".rec-tl-time")).toEqual({ 字: "13px", 色: 灰 });
+    expect(await 样(".proj-fu-t")).toEqual({ 字: "13px", 色: 灰 });
     // D3 方案 A 起职务是联系人组里的一行（「职务」灰字 + 值），不再挤在名字后面
     expect(await 样(".rec-contact-line .rec-contact-k")).toEqual({ 字: "13px", 色: 灰 });
-    expect((await 样(".rec-tl-content")).字).toBe("14px");
+    // 沟通条目和项目页同一个组件（T-1127）：正文量到最里面那个字的元素
+    expect(await page.getByText("谈了交期和价格").first().evaluate((e) => getComputedStyle(e).fontSize)).toBe("14px");
     const 链 = ".rec-sec-t a, .rec-mod > .ant-card-head .ant-card-extra a";
     if (await page.locator(链).count()) expect(await 样(链)).toEqual({ 字: "14px", 色: 蓝 });
     // 最长的内置字段名五个字一行放下

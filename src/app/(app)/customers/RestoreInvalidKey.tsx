@@ -18,11 +18,12 @@ export default function RestoreInvalidKey({ 类型, 值, 恢复了 }: { 类型: 
     set话(null);
     try {
       const r = await 恢复无效并重查(类型, 值);
-      if (!r.ok) { set话({ 话: r.error, 级: "错" }); return; }
+      if (!r.ok) { set话({ 话: r.error, 级: "错" }); return r; }
       set话({ 话: r.提示, 级: r.已不在 ? "警" : "常" });
       恢复了(r.查, r.提示, !!r.已不在);
     } catch (出错) {
       set话({ 话: 动作出错话(出错, "没恢复成，请稍后再试"), 级: "错" });
+      return { ok: false }; // 没成：确认条留着，可以再点
     } finally {
       set忙(false);
     }

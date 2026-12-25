@@ -10,6 +10,11 @@ test("T-038/T-039 成员编辑冲突与恢复失败在界面如实提示", async
   try {
     id = (await db.user.create({ data: { name: "QA成员失败提示", email: "qa-ui-member", password: "unused", role: "SALES", active: false } })).id;
     await login(page); await page.goto("/settings?tab=members");
+    // 企业版成员表默认只列在用的，停用的要先把状态筛切到「已停用」
+    if (企业版) {
+      await page.locator(".member-bar .ant-select").filter({ hasText: "在用" }).click();
+      await page.locator(".ant-select-item-option").filter({ hasText: "已停用" }).click();
+    }
     // 企业版：成员与部门段是「一张成员表 + 右侧抽屉」，点姓名开抽屉，账号字段就在抽屉里、「恢复」在抽屉脚；非企业版仍是行内「编辑 / 恢复成员」按钮
     const row = page.getByRole("row").filter({ hasText: "QA成员失败提示" });
     const 抽屉 = page.getByTestId("member-drawer");

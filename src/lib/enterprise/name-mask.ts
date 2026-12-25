@@ -8,6 +8,7 @@
  */
 import { cloneElement, isValidElement, type ReactElement } from "react";
 import { 名字号打码 } from "@/lib/name-phone";
+import { 分片 } from "@/lib/sql-chunk";
 import { 字段权限of } from "./field-perm";
 import { 兼教练放行号码 } from "./phone-mask";
 
@@ -44,7 +45,15 @@ export async function 名字打码器(userId?: string): Promise<名字打码器>
   const 仅 = (await 现在的限定(defaultClient)).市管建仅;
   if (!藏 && !放行 && !仅?.size) return 原样;
   await 放行?.补联系人?.();
-  return 造打码器((cid) => 藏 || (!!放行 && !(cid && 放行.客户(cid))) || !!(cid && 仅?.has(cid)), 藏 && !放行);
+  // 只带项目 / 联系人编号的读数（项目名单行这类）也要认得出（同兼教练放行集合）：编号只在服务端比，不下发
+  const 仅下 = new Set(仅); // 不缓存：刚建的项目、联系人要当场认得出
+  if (仅?.size) {
+    for (const 段 of 分片([...仅])) {
+      const 段查 = { where: { customerId: { in: 段 } }, select: { id: true } };
+      for (const x of [...(await defaultClient.project.findMany(段查)), ...(await defaultClient.contact.findMany(段查))]) 仅下.add(x.id);
+    }
+  }
+  return 造打码器((cid) => 藏 || (!!放行 && !(cid && 放行.客户(cid))) || !!(cid && 仅下.has(cid)), 藏 && !放行);
 }
 
 /** 打(客户id) = 这位客户的号对看的人要不要藏 */
@@ -78,7 +87,7 @@ export function 造打码器(打: (客户id: string | null | undefined) => boole
   };
   const 走对象 = (o: Record<string, unknown>, 上级: string | null | undefined, 全部: boolean): Record<string, unknown> => {
     const 客 = o.customer as { id?: unknown } | null | undefined;
-    const 自 = [o.customerId, o.客户Id, o.客户id, o.学员id, 客?.id, 上级, o.id].find((x): x is string => typeof x === "string" && x.length > 0);
+    const 自 = [o.customerId, o.客户Id, o.客户id, o.学员id, 客?.id, 上级, o.项目id, o.id].find((x): x is string => typeof x === "string" && x.length > 0);
     let 出: Record<string, unknown> | null = null;
     for (const k of Object.keys(o)) {
       const 他 = o[对方编号键[k]];
@@ -89,6 +98,16 @@ export function 造打码器(打: (客户id: string | null | undefined) => boole
   };
   return { 要打: true, 打, 全藏, 名, 深: <T>(d: T, cid?: string | null, 全部 = false) => { 兜底 = cid; return 走(d, null, "", 全部) as T; } };
 }
+
+/** 自由文字（通知、对话标题）里认不出是哪位客户：按「不是自己名下」打；认得出（客户 / 项目编号）按那位 */
+export const 认不出也打 = <T extends string | null | undefined>(打: 名字打码器, 字: T, 编号?: string | null): T =>
+  (打.要打 && (!编号 || 打.打(编号)) ? 名字号打码(字) : 字) as T;
+
+/** 通知链接指向的客户 / 项目编号；指向名单页这类的不算 */
+export const 链接编号 = (链接: string | null | undefined): string | null => {
+  const id = /^\/(?:customers|projects)\/([^/?#]+)/.exec(链接 ?? "")?.[1];
+  return id && !/^(?:cold|handover|attach|dupes|merge-requests|pre-shipped|new)$/.test(id) ? id : null;
+};
 
 /** 读数出口一行套上：当前看的人 */
 export async function 名字打过码<T>(data: T, 客户id?: string | null): Promise<T> {
@@ -108,7 +127,14 @@ export async function 按客户打过码<T>(data: T, 客户id: string, 全部 = 
 
 /** X³ 写入提议卡：只改卡上显示的客户名（提交按客户编号从库里取名）；新客户卡没编号，名字要落库，不动 */
 export async function 提议卡打过码<T extends { customerId: string; customerName: string }>(卡们: T[]): Promise<T[]> {
-  return Promise.all(卡们.map(async (c) => (c.customerId ? { ...c, customerName: (await 按客户打过码({ customerName: c.customerName }, c.customerId)).customerName } : c)));
+  if (!卡们.some((c) => c.customerId)) return 卡们;
+  const 打 = await 名字打码器();
+  return 卡们.map((c) => (c.customerId ? { ...c, customerName: 打.名(c.customerName, c.customerId) } : c));
+}
+
+/** 键名认不出的单个名字、一句话（「到」「另一个」这类）：里面有号码才建打码器 */
+export async function 单名打过码(字: string, 编号: string, userId?: string): Promise<string> {
+  return 名字号打码(字) === 字 ? 字 : (await 名字打码器(userId)).名(字, 编号);
 }
 
 /** 服务端页面整页套上：页面照常跑，交给浏览器的那份 props 里名字打码；详情页按地址里的客户 / 项目兜底认人 */
@@ -123,6 +149,9 @@ export function 名字打码页<A extends unknown[], R>(页: (...a: A) => Promis
 /** 只读数的 AI 工具（写入提议不动：提议里的字确认后要落库） */
 const 读数工具 = new Set(["search_customers", "find_person", "get_customer", "query_metric", "my_recap", "get_watchlist", "get_my_plans", "list_channels", "list_leads", "list_projects", "list_contracts", "list_users", "search_followups", "query_records"]);
 
+/** 这几个工具的行都带客户 / 项目编号：自由文字（备注、沟通、计划主题、下一步）也过，按行认人，本人名下的照旧给全 */
+const 文字工具 = new Set(["get_customer", "get_my_plans", "get_watchlist", "search_followups", "list_projects", "list_contracts"]);
+
 /** X³ 读数（首页对话、飞书、MCP 走同一张工具表）：结果里的名字打码 */
 export function 读数工具套打码(tools: { name: string; run: (args: Record<string, unknown>, ctx: never) => Promise<unknown> }[]): void {
   for (const t of tools) {
@@ -131,7 +160,11 @@ export function 读数工具套打码(tools: { name: string; run: (args: Record<
     t.run = async (a, c: never) => {
       const 出 = await 原(a, c);
       const 打 = await 名字打码器((c as { userId?: string }).userId);
-      return 打.深(出, null, 打.全藏);
+      if (!打.要打) return 出;
+      // 读单位客户：summary、沟通摘录这些自己不带编号，按这位认
+      const 客 = t.name === "get_customer" ? (出 as { data?: { id?: unknown } } | null)?.data?.id : null;
+      if (typeof 客 === "string") return 打.深({ customerId: 客, d: 出 }, null, true).d;
+      return 打.深(出, null, 打.全藏 || 文字工具.has(t.name));
     };
   }
 }

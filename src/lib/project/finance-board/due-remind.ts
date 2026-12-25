@@ -94,7 +94,7 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
     const f = 钱们.find((x) => x.projectId === p.id);
     if (f?.platformOrder || f?.actualSettledAt || 停了(p, f)) continue;
     const 段 = 段们.filter((s) => s.projectId === p.id);
-    // 登记了就算收过，不拿付过的钱去催人；还没确认的由「到账等确认」提醒财务（「财务确认」关着时也不会误催）
+    // 登记了就算收过，不拿付过的钱去催人；打开后登记、还没确认的由「到账等确认」提醒财务（「财务确认」关着时也不会误催）
     const 款: (到账 & { 归: "新加的" | "原来的" })[] = 到们.filter((r) => r.projectId === p.id).map((r) => ({ id: r.id, 金额分: 分(r.amount), 币种: r.currency, 汇率: r.fxRate, 已确认: true, 时刻: r.paidAt.getTime(), 归: r.part === "新加的" ? "新加的" : "原来的" }));
     const 退: 退款[] = 退们.filter((r) => r.projectId === p.id).map((r) => ({ paymentId: r.paymentId, 金额分: 分(r.amount), 币种: r.currency, 已确认: r.status === "已确认" }));
     const 手 = 手们.filter((a) => a.projectId === p.id).map((a) => ({ paymentId: a.paymentId, stageId: a.stageId, 金额分: 分(a.amount) }));

@@ -3,8 +3,9 @@
 import { Button } from "antd";
 import type { useConsequence } from "@/components/ConsequenceDialog";
 import { WhyOff } from "@/components/SchemeC";
+import type { 做的结果 } from "@/lib/confirm-result";
 
-type Props = { 写挡: Parameters<typeof WhyOff>[0]["why"]; 忙: boolean; 问后果: ReturnType<typeof useConsequence>[0]; 做: () => void };
+type Props = { 写挡: Parameters<typeof WhyOff>[0]["why"]; 忙: boolean; 问后果: ReturnType<typeof useConsequence>[0]; 做: () => 做的结果 | Promise<做的结果> };
 
 export function 撤回钮({ 写挡, 忙, 问后果, 做, 培育 }: Props & { /** 为这批新建的潜客培育项目个数 */ 培育?: number }) {
   return (

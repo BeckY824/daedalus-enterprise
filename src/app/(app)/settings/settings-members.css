@@ -36,13 +36,13 @@
 .member-name-btn { border: 0; background: transparent; padding: 0; color: inherit; font: inherit; cursor: pointer; max-width: 100%; text-align: left; }
 .member-cell-ell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-name-dept { padding-left: 38px; color: var(--text-muted); font-size: var(--fs-min); }
-.member-arr { color: var(--text-faint); }
+.member-arr { color: var(--text-muted); }
 .member-role-cell { display: flex; gap: var(--s1); min-width: 0; overflow: hidden; white-space: nowrap; }
 .member-role-chip { flex: none; padding: 1px var(--s2); border-radius: var(--r-tag); background: var(--tag-bg); font-size: var(--fs-min); }
 .member-role-chip[hidden] { display: none; }
 .member-role-cell.is-tight > .member-role-chip:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-.member-batch { position: sticky; bottom: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--panel); }
+.member-batch { position: sticky; bottom: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r-card); background: var(--panel); box-shadow: var(--shadow-card); }
 .member-batch-sel { min-width: 120px; }
 
 .member-tree-sel { display: flex; gap: var(--s2); align-items: center; }

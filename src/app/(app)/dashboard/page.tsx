@@ -55,7 +55,7 @@ import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 名字打码页, 名字打过码 } from "@/lib/enterprise/name-mask";
 export const dynamic = "force-dynamic";
 
 /** 客户自己部署的服务器（企业版、自部署网页版）：空库那张「开始」卡不说「数据只在你的电脑上」 */
@@ -249,7 +249,7 @@ async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: str
     prisma.followPlan.count({ where: { ownerId: user.id, done: false } }),
     prisma.followUp.findFirst({ where: { ownerId: user.id }, orderBy: { occurredAt: "desc" }, select: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } }),
     // 只看我名下的、先筛再排前 8（排查 C7）。原来先取全团队前 8 再按姓名筛，会数漏、重名会混
-    loadWatchlistPage(now, { ownerId: user.id }),
+    loadWatchlistPage(now, { ownerId: user.id }).then((页) => 名字打过码(页)), // 建议句的 question 页面套壳认不出，这里按客户编号先打
     listModelOptions(),
     /*
       首页那一行信号。三个数都必须是**这一刻真查出来的**，而且每个都能点到

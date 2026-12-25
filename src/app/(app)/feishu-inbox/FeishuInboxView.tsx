@@ -216,7 +216,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         options={项目们[r.id].项们.map((p) => ({ value: p.id, label: p.阶段 ? `${p.name} · ${p.阶段}` : p.name }))}
                       />
                     ) : null}
-                    {挑得了(r) ? <RowAsk 出={问人[r.id]} 客户={选[r.id]} 项目={选项目[r.id]} 忙={忙} 忙了={(v) => 设记中(v ? r.id : "")} onPick={(人) => 写(r.id, 人)} 记进程={(客户, 项目) => 记进程(r.id, 客户, 项目)} /> : null}
+                    {挑得了(r) ? <div className="fi-ask"><RowAsk 出={问人[r.id]} 客户={选[r.id]} 项目={选项目[r.id]} 忙={忙} 忙了={(v) => 设记中(v ? r.id : "")} onPick={(人) => 写(r.id, 人)} 记进程={(客户, 项目) => 记进程(r.id, 客户, 项目)} /></div> : null}
                     {挑得了(r) ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}
                     {r.项目 ? <> / <Link href={`/projects/${r.项目.id}`}>{r.项目.name}<LinkPending /></Link></> : null}
                   </td>

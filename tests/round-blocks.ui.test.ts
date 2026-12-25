@@ -177,8 +177,8 @@ for (const 名 of 屏们) it(`${名}：灰底白块、无描边、间距 16、�
       if (名 === "渠道") {
         // 手机上也是表格、没有卡片，「列」键照旧要有，不然没法选列
         expect.soft(await page.getByRole("button", { name: "选择要显示的列" }).count(), 题).toBe(1);
-        // 筛选条、表格各一块，看板在两块中间
-        expect.soft(await page.locator(".dl-parts > .list-wmod").count(), 题).toBe(2);
+        // 筛选条在表格那一块里（T-1179，用户 12-25「应该是放到下面渠道列表里面」），看板在上面
+        expect.soft(await page.locator(".dl-parts > .list-wmod").count(), 题).toBe(1);
       }
       expect.soft(errors, 题).toEqual([]);
     } finally { await page.close(); }

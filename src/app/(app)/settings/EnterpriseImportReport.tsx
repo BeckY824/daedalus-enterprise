@@ -160,8 +160,7 @@ export default function EnterpriseImportReport({
     } catch (e) {
       就地.error(`${错话(e)}。已写进去的留着，到批次列表里点「接着导入」`);
     } finally {
-      set忙(null);
-      set进度(null);
+      set忙(null); set进度(null);
     }
   }
 
@@ -172,6 +171,7 @@ export default function EnterpriseImportReport({
       on完了();
     } catch (e) {
       就地.error(错话(e));
+      return { ok: false }; // 没成：确认条留着
     } finally {
       set忙(null);
     }

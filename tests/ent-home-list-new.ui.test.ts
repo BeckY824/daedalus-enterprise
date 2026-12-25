@@ -73,6 +73,7 @@ async function 开(宽: number, 高: number, 面板 = false): Promise<{ page: Pa
   page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://list.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'><div class='shell' id='root'></div></body></html>" }));
+  await page.clock.setFixedTime(new Date(0)); // 造的对话都在这一刻，要落在「今天」组，不进默认收起的「更早」
   await page.goto("http://list.test/dashboard?c=a");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });

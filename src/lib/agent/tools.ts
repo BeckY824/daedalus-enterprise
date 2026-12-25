@@ -658,6 +658,7 @@ export const TOOLS: Tool[] = [
       "只看**我自己**的；问全团队用 query_metric 或 list_contracts。",
     args: '{"period": "recent/this_month/last_month/this_week/last_week", "days": "recent时最近多少天，默认7，1~90"}',
     async run(args, ctx) {
+      const 打 = await 名字打码器(ctx.userId); // 摘录里的号按看的人去掉（T-1099）
       const range = recapRange(args);
       if (!range) return { summary: "时间范围不合法", data: { error: "请选择自然月/周或最近N天" } };
       const n = range.days;
@@ -711,7 +712,7 @@ export const TOOLS: Tool[] = [
       for (const f of 跟进) {
         const k = f.customer.id, 有 = 按人.get(k);
         if (有) 有.次数++;
-        else 按人.set(k, { 姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool), 次数: 1, 最近: dayjs(f.occurredAt).format("MM-DD"), 最近聊了: 收起话(给看.get(f.id)) ?? 公海文字打码(f.title || f.content, !!f.customer.pool || !!给看.get(f.id)?.打码).slice(0, 60), ...(别线.has(k) ? {} : { 跟进状态: statusLabel(ctx.b, f.customer.followStatus) }) });
+        else 按人.set(k, { 姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool), 次数: 1, 最近: dayjs(f.occurredAt).format("MM-DD"), 最近聊了: 收起话(给看.get(f.id)) ?? 打.名(公海文字打码(f.title || f.content, !!f.customer.pool || !!给看.get(f.id)?.打码), f.customer.id).slice(0, 60), ...(别线.has(k) ? {} : { 跟进状态: statusLabel(ctx.b, f.customer.followStatus) }) });
       }
       const 完成时间未知 = await prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: null, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } });
       const 金额 = 项目签约 ? 项目签约.金额文字 : 合计文字(签约合计(全部签约)), 签约数 = 项目签约 ? 项目签约.签约数 : 全部签约.length, 暂按 = 项目签约?.暂按数 ?? 0, 不计 = 项目签约?.不计金额数 ?? 0;
@@ -805,6 +806,7 @@ export const TOOLS: Tool[] = [
     description: "列渠道（客户从哪儿来：合作方、中介、转介绍人），每个渠道的负责人、直接带来多少客户、连转介绍一共多少、签约额、停用与否。问「有哪些渠道」「哪个渠道带来的客户最多」用它。历史专用渠道（只承载历史客户）不给数、不参与排名。",
     args: '{"keyword": "名字里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的, "sortBy": "签约额"|"客户数" 可空；问「哪个渠道签约最多 / 带来客户最多」必须传，在全部渠道里排好再取前 50，不传只给最近建档的 50 个"}',
     async run(args, ctx) {
+      const 打 = await 名字打码器(ctx.userId);
       const 号 = 脱敏(ctx);
       const q = str(args.keyword, 20);
       const 排序 = args.sortBy === "签约额" || args.sortBy === "客户数" ? args.sortBy : null;
@@ -864,7 +866,7 @@ export const TOOLS: Tool[] = [
           这条链的签约额: 渠道签约额(c.id),
           电话: 号(c.phone ?? null),
           状态: 渠道启用(c) ? "在用" : "已停用",
-          备注: c.remark ?? null,
+          备注: 打.名(c.remark ?? null, c.id),
         }), ...合计行们],
       };
     },
@@ -1626,8 +1628,9 @@ export const TOOLS: Tool[] = [
       // 公海客户名下的文本列里写的号码也打公海码；名字整串是号码的走公海名打码，职务不动。按名字分组在上面单独打（范围含公海时）。
       const 字段型 = new Map(Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>).map((f) => [f.列, f.型]));
       const 名字列 = new Set(["name", "shortName", "position"]);
+      const 打 = await 名字打码器(ctx.userId);
       const 打文字 = (r: Record<string, unknown>, k: string, x: unknown) =>
-        typeof x === "string" && 字段型.get(k) === "文本" && !名字列.has(k) && (行在公海(r) || 打码沟通?.get(String(r.id))?.打码) ? 公海文字打码(x, true) : x;
+        typeof x === "string" && 字段型.get(k) === "文本" && !名字列.has(k) ? 打.名((行在公海(r) || 打码沟通?.get(String(r.id))?.打码) ? 公海文字打码(x, true) : x, String(规格.表 === "客户" ? r[主键] : r.customerId ?? r[主键])) : x; // 自由文字里的号按看的人去掉（T-1099）
       // 开关「公海按业务线」开着：别线公海客户名下的联系人 / 跟进等行整行不回，客户表的行只留名字（P-公海-21）；关着 = 空集
       const 别线们 = 在公海们.size ? await 别线公海只给名(ctx.userId, [...在公海们]) : new Set<string>();
       const 打码沟通 = 规格.表 === "跟进记录" ? await 别线沟通给看(await 读我(ctx.userId), rows.map((r) => ({ id: String(r.id), ownerId: String(r.ownerId), customerId: String(r.customerId) }))) : null; // 别线的打码、回避期内自己写的收起（T-0804）
@@ -1741,7 +1744,8 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
           return { summary: 话, data: { error: 话 } };
         }
         // 卡上「给「X」记一条」叫显名（11-19 全称选填：空着兜简称 / 客户编号）。公海里整串是号码的只改这一格展示。
-        c = found ? { id: found.id, name: 公海名打码(客户显名(found), !!found.pool) } : { id, name: 自己的! };
+        // 卡和回给模型的话里的名字按看的人打码（T-1099）；提交按客户编号从库里取名
+        c = found ? { id: found.id, name: (await 名字打码器(ctx.userId)).名(公海名打码(客户显名(found), !!found.pool), found.id) } : { id, name: (await 名字打码器(ctx.userId)).名(自己的!, id) };
         if (found && (kind === "update_customer" || kind === "set_status")) {
           /*
             现值里的电话**也打码**（2026-10-02 排查 AI A3）。原来说「这是预填值、会原样写回」所以不打码——那句不成立：

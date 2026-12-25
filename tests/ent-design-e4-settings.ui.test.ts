@@ -205,7 +205,7 @@ it("D22（12-07 改）：设置不再是浮层——设置页没有 .setm 浮层
 });
 
 for (const w of [1280, 390]) {
-  it(`操作日志展开区 ${w} 宽：.audit-detail 字号不小于正文（14px）且不撑出横滚`, async () => {
+  it(`操作日志展开区 ${w} 宽：.audit-detail 字号跟正文（桌面 14、手机 15）且不撑出横滚`, async () => {
     const { page, errors } = await 开("日志", w);
     try {
       await page.locator(".ant-table-row-expand-icon").first().click();
@@ -214,7 +214,7 @@ for (const w of [1280, 390]) {
       const 正文字号 = parseFloat(await 算(page, "body", "font-size"));
       const 详字号 = parseFloat(await 算(page, ".audit-detail", "font-size"));
       expect(详字号).toBeGreaterThanOrEqual(正文字号);
-      expect(详字号).toBe(14);
+      expect(详字号).toBe(w < 768 ? 15 : 14); // 手机正文 15（T-1101 c2）
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
       expect((await 伸出(page)).正文).toBe(0);
       expect(errors).toEqual([]);

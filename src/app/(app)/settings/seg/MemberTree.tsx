@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Drawer, Grid, Input, Select, Table } from "antd";
 import { RightOutlined, SearchOutlined } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
@@ -191,12 +191,23 @@ export default function MemberTree({
   const 别人选项 = 组织.成员.map((m) => ({ value: m.id, label: m.name }));
 
   const 部门话 = (id: string) => { const d = 组织人.get(id)?.deptId; return d && 有部门.has(d) ? 部门路径(组织.部门, d) : ""; };
+  // 次要列收不收看表自己有多宽，不只看窗口：1280 宽把左栏拉到最宽时，定宽列加起来就把「业务角色」挤没了（表头字伸出格子）
+  const 主区 = useRef<HTMLDivElement>(null);
+  const [主区宽, set主区宽] = useState(0);
+  useLayoutEffect(() => {
+    const el = 主区.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => set主区宽(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const 全列 = !!屏.xl && (主区宽 === 0 || 主区宽 >= 480);
   const 列: ColumnsType<Row> = [
-    // 窄于 1200 部门列收起，部门写在姓名下面
-    { title: "姓名", dataIndex: "name", width: 屏.xl ? 132 : 112, render: (v: string, r) => (
+    // 窄于 1200 或表本身窄时部门列收起，部门写在姓名下面
+    { title: "姓名", dataIndex: "name", width: 全列 ? 132 : 112, render: (v: string, r) => (
       <>
         <button type="button" className="member-name-btn" aria-label={`打开 ${v} 的详情`} onClick={() => set开着(r.id)}><UserCell name={v} size={30} /></button>
-        {!屏.xl && 部门话(r.id) && <span className="member-cell-ell member-name-dept" title={部门话(r.id)}>{部门话(r.id)}</span>}
+        {!全列 && 部门话(r.id) && <span className="member-cell-ell member-name-dept" title={部门话(r.id)}>{部门话(r.id)}</span>}
       </>
     ) },
     { title: "部门", key: "dept", responsive: ["xl"], render: (_: unknown, r) => { const 路 = 部门话(r.id); return <span className="member-cell-ell" title={路 || undefined}>{路 || "—"}</span>; } },
@@ -238,9 +249,9 @@ export default function MemberTree({
         )}
         {(!手机 || 管理开) && <DeptTree ctx={ctx} 选中={选中} 选={选} 人数={人数} 全部数={按状态.length} 未分数={未分数} />}
       </div>
-      <div className="member-main">
+      <div className="member-main" ref={主区}>
         <Table<Row> data-set-id="member.table" rowKey="id" className="member-table member-table-one" size="middle" rowClassName={(r) => (r.active ? "" : "member-off")} tableLayout="fixed" pagination={false}
-          dataSource={行们} columns={列}
+          dataSource={行们} columns={全列 ? 列 : 列.filter((c) => !c.responsive)}
           locale={{ emptyText: 词 || 角色筛 || 状态筛 !== "在用" ? "没有符合的人" : "这个部门下没有人" }}
           rowSelection={(能改 || 能批量) ? { selectedRowKeys: 可见勾, onChange: (k) => set勾(k as string[]), getCheckboxProps: (r) => ({ disabled: !可勾(r) }) } : undefined}
           onRow={(r) => ({ onClick: (e) => { if (!(e.target as HTMLElement).closest(".ant-table-selection-column, button, a")) set开着(r.id); } })} />

@@ -20,7 +20,7 @@ import { 我能放弃的, 放弃链接项目, type 豁免次 } from "@/lib/enter
 import { 改直达链接们 } from "@/lib/project/customer-detail-direct";
 import { 申请通知种类, 还在等的申请通知, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
 import { 静音点评进展 } from "@/lib/enterprise/review-progress-notice";
-import { 系统管理员们 } from "@/lib/enterprise/tri-state-people"; import { 读数打过码 } from "@/lib/enterprise/name-mask";
+import { 系统管理员们 } from "@/lib/enterprise/tri-state-people"; import { 名字打码器, 认不出也打, 链接编号 } from "@/lib/enterprise/name-mask";
 
 /** 铃铛里一批最多判几条能放弃（通知最近 30 条，带放弃链接的只是其中一部分） */
 const 铃铛放弃最多 = 30;
@@ -45,14 +45,15 @@ export async function 读我的通知(): Promise<{ 行们: 通知行[]; 未读: 
     const 无效 = await prisma.customer.findMany({ where: { id: { in: 申请们 }, poolInvalidAt: { not: null }, pool: { isNot: null } }, select: { id: true } });
     for (const c of 无效) for (const id of await 还在等的申请通知(c.id, 行们.filter((r) => 申请客户(r) === c.id).map((r) => r.id))) 驳回们.add(id);
   }
-  return 读数打过码({
+  const 打 = await 名字打码器(me.id); // 通知里的名字打码（T-1099）
+  return 打.深({
     行们: 行们.map((r, i) => {
       const id = 放弃链接项目(r.link);
       const 客 = 申请客户(r);
-      return { ...r, link: 到[i], ...(id && 能.has(id) ? { 放弃项目: id, 豁免次: 能.get(id) } : {}), ...(客 && 驳回们.has(r.id) ? { 驳回客户: 客 } : {}) };
+      return { ...r, title: 认不出也打(打, r.title, 链接编号(r.link)), body: 认不出也打(打, r.body, 链接编号(r.link)), link: 到[i], ...(id && 能.has(id) ? { 放弃项目: id, 豁免次: 能.get(id) } : {}), ...(客 && 驳回们.has(r.id) ? { 驳回客户: 客 } : {}) };
     }),
     未读,
-  }, me.id); // 通知里的名字打码（T-1099）
+  }, null, 打.全藏);
 }
 
 export async function 读未读通知数(): Promise<number> {

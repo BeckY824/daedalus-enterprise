@@ -106,8 +106,9 @@ for (const width of [1024, 1280, 1366]) {
 
       // 量排版：页面不横滚；说明那行在主栏里、自己不横向溢出；档位点得中
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-      const 量 = await 说明(page).evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, right: el.getBoundingClientRect().right }));
-      expect(量.sw).toBeLessThanOrEqual(量.cw + 1);
+      // 量看得见的子元素：「?」钮外扩的透明点击区会撑大 scrollWidth，不算溢出
+      const 量 = await 说明(page).evaluate((el) => { const r = el.getBoundingClientRect(); return { 出格: Math.max(...[...el.children].map((c) => c.getBoundingClientRect().right - r.right)), right: r.right }; });
+      expect(量.出格).toBeLessThanOrEqual(1);
       expect(量.right).toBeLessThanOrEqual(右界 + 1);
       const 全部钮 = 档(page, "全部");
       await 全部钮.scrollIntoViewIfNeeded();

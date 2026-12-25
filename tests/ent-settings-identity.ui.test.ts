@@ -257,12 +257,13 @@ it("Windows 1024 / 1280 / 1366 + 超长名字：页面不横滚，页签名、�
         await page.locator(`#${段} .set-sec-ph`).waitFor({ state: "detached" });
         expect(await page.locator(`${框} :is(li, table, .ant-card)`).count(), `${w} ${tab} 有内容`).toBeGreaterThan(0);
         // 线索配额那段是表格，不是列表
-        await page.locator(`${框} :is(li, tr)`).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await page.locator(`${框} :is(li, tr):visible`).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
         await page.waitForTimeout(500);
         const r = await page.evaluate((k) => {
           const 体 = document.querySelector(k)!.getBoundingClientRect();
           const 超 = [...document.querySelectorAll(`${k} li, ${k} section, ${k} .ant-card`)].filter((el) => el.getBoundingClientRect().right > 体.right + 1).length;
-          const 第一项 = document.querySelector(`${k} li, ${k} tr`);
+          // 第一个看得见的行：段窄时成员配额表换成卡片摆法，表头行整行不显示（settings.css 的 org-lead 容器查询），量它是 0×0
+          const 第一项 = [...document.querySelectorAll(`${k} li, ${k} tr`)].find((el) => el.getBoundingClientRect().height > 0);
           let 盖住 = false;
           if (第一项) { const b = 第一项.getBoundingClientRect(); const hit = document.elementFromPoint(b.left + 8, b.top + b.height / 2); 盖住 = !!hit && !第一项.contains(hit); }
           return { 横滚: document.documentElement.scrollWidth > window.innerWidth + 1, 超, 盖住 };

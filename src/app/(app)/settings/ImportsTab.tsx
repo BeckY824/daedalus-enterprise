@@ -65,7 +65,7 @@ export default function ImportsTab() {
     set忙(b.id);
     try {
       const r = await 撤销批次(b.id).catch((e: unknown) => ({ ok: false as const, error: 出错原话(e, "撤销没能完成，请重试") }));
-      if (!r.ok) return void 就地.error(r.error);
+      if (!r.ok) return r; // 原因写在后果框里，框不关
       const 尾 = r.没动.length
         ? `。有 ${r.没动.length} 位没动：${r.没动.slice(0, 5).map((x) => `${x.name}（${x.原因}）`).join("、")}${r.没动.length > 5 ? " 等" : ""}`
         : "";

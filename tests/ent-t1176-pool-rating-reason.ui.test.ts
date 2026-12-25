@@ -53,7 +53,7 @@ const 量 = async (w: number, 理由: string) => {
       return {
         列: [...document.querySelectorAll("thead th")].map((th) => Math.round(th.getBoundingClientRect().width)),
         页溢出: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        理由: el ? { title: el.title, 宽: Math.round(r!.width), 高: r!.height, 出格: r!.right - box!.right, 截: el.scrollWidth > el.clientWidth } : null,
+        理由: el ? { 全文: el.textContent, 宽: Math.round(r!.width), 高: r!.height, 出格: r!.right - box!.right, 截: el.scrollWidth > el.clientWidth } : null,
       };
     });
     expect(errors).toEqual([]);
@@ -61,11 +61,11 @@ const 量 = async (w: number, 理由: string) => {
   } finally { await page.close(); }
 };
 
-it.each([1440, 1024, 390])("%ipx：理由一行省略号、悬停看全文，不撑宽别的列", async (w) => {
+it.each([1440, 1024, 390])("%ipx：理由一行省略号、全文在里面（悬停走全站截断提示），不撑宽别的列", async (w) => {
   const 无 = await 量(w, ""), 有 = await 量(w, 长理由);
   expect(有.列).toEqual(无.列);
   expect(有.页溢出).toBe(无.页溢出);
-  expect(有.理由).toMatchObject({ title: 长理由, 截: true });
+  expect(有.理由).toMatchObject({ 全文: 长理由, 截: true });
   expect(有.理由!.宽).toBeGreaterThan(60);
   expect(有.理由!.高).toBeLessThan(28);
   expect(有.理由!.出格).toBeLessThanOrEqual(1);

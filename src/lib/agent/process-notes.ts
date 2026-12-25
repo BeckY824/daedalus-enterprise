@@ -4,6 +4,7 @@
  * 页面读不到的（看不到的项目、转向、只给名、隔级 / 别线只给本人、冷却收起、公海打码）这里一样。
  * 只读；不进任何跟进时间、次数的统计。没有进程 = 返回 null，各调用处给模型的内容和原来一字不差。
  */
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -60,8 +61,9 @@ export async function X读进程(userId: string, 项目们: readonly { id: strin
     行.map((x) => ({ at: x.occurredAt, 项目id: id, 项目: 名.get(id) ?? "", 类型: x.kind, 时间: dayjs(x.occurredAt).format("YYYY-MM-DD HH:mm"), 记录人: x.who, 内容: x.content })));
   const 总 = 全.length + 另;
   if (!总) return null;
+  const 打 = await 名字打码器(userId);
   const 记录 = 全.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 进程条数上限).map(({ at: _at, 内容, ...x }) => {
-    const 文 = o.洗 ? o.洗(内容) : 内容;
+    const 文 = 打.名(o.洗 ? o.洗(内容) : 内容, x.项目id); // 记录里的号按看的人去掉（T-1099）
     return { ...x, 内容: 文.length > 进程字数上限 ? `${文.slice(0, 进程字数上限)}…` : 文 };
   });
   const 列了 = new Set(记录.map((x) => x.项目id)).size;

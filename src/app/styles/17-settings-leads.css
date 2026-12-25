@@ -131,8 +131,8 @@
 :root:root:root .btodo-wrap > .btodo-cards { gap: 0; margin-bottom: var(--card-gap); border: 1px solid var(--field-line); border-radius: var(--r-card); background: var(--panel); box-shadow: 0 1px 2px rgb(0 0 0 / var(--card-raise-a)); }
 :root:root:root .btodo-cards > .btodo-card { position: relative; gap: 2px; padding: 14px var(--card-pad) var(--card-pad); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 :root:root:root .btodo-cards > .btodo-card + .btodo-card { border-left: 1px solid var(--field-line); }
-:root:root:root .btodo-cards > .btodo-card:is(:hover, :active) { border-color: var(--field-line); border-radius: var(--r-card); background: var(--row-hover); box-shadow: none; transform: none; }
-:root:root:root .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) { border-color: var(--field-line); border-radius: 0; background: transparent; box-shadow: none; }
+:root:root:root .btodo-cards > .btodo-card:not(.is-on):is(:hover, :active) { border-color: var(--field-line); border-radius: var(--r-card); background: var(--row-hover); box-shadow: none; transform: none; }
+:root:root:root .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) { border-color: var(--field-line); background: transparent; box-shadow: none; }
 :root:root:root .btodo-cards > .btodo-card.is-on .home-card-k { color: var(--ink); font-weight: var(--fw-strong); }
 @container (max-width: 480px) {
   :root:root:root .btodo-cards > .btodo-card:nth-child(odd) { border-left: 0; }

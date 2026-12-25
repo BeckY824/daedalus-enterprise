@@ -16,6 +16,7 @@ import { 结算开着 } from "../settle-switch";
 import { 取项目合同金额 } from "../contracts";
 import { 合同格列, 合同格币种 } from "@/lib/project/order-amount";
 import { 财务板块开着 } from "./switch";
+import { 启用时间 } from "./settings";
 import { 预读款项 } from "./stage-batch";
 import { 读钱 } from "./stage-db";
 import { 算批次 } from "./platform-db";
@@ -61,26 +62,39 @@ const 组 = <T extends { projectId: string }>(行们: readonly T[]) => {
 };
 const 三 = (x: { 应收: number; 已收: number; 余额: number }): 三数 => ({ 应收: 元(x.应收), 已收: 元(x.已收), 余额: 元(x.余额) });
 
-/** 已签约：进了订单、交付结清、有签约日 / 合同生效、录过合同、平台单 / 订单确认 / 取消核定、收过确认的钱 */
-const 读项目 = () => 看全部(() => prisma.project.findMany({
-  where: {
-    deletedAt: null,
-    OR: [
-      { phase: "订单" }, { result: { in: ["交付结清", "成功交付"] } }, { signDate: { not: null } }, { contractStatus: 生效的合同状态 },
-      { entContracts: { some: { status: "生效" } } },
-      { entFinance: { is: { OR: [{ platformOrder: true }, { orderConfirmAt: { not: null } }, { cancelStatus: { not: null } }] } } },
-      { entPayments: { some: { confirmedAt: { not: null } } } },
-    ],
-  },
-  select: { id: true, name: true, customerId: true, currency: true, settleAmount: true, settleCurrency: true, settleStatus: true, ...合同格列, customer: { select: { name: true } } },
-  orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-}));
+const 签约条件 = [
+  { phase: "订单" }, { result: { in: ["交付结清", "成功交付"] } }, { signDate: { not: null } }, { contractStatus: 生效的合同状态 },
+  { entContracts: { some: { status: "生效" } } },
+  { entFinance: { is: { OR: [{ platformOrder: true }, { orderConfirmAt: { not: null } }, { cancelStatus: { not: null } }] } } },
+];
+/**
+ * 已签约：进了订单、交付结清、有签约日 / 合同生效、录过合同、平台单 / 订单确认 / 取消核定、收过确认的钱。
+ * 另带上打开前就登记过回款、却没有签约痕迹的单（旧款单）：这些款不进财务待办，只在「历史未核」里找得到；已经丢单、纠纷取消、作废的不带（没有应收，回款在项目页看）
+ */
+async function 读项目(打开: Date | null) {
+  const 没丢 = [{ result: null }, { result: "异常状态", OR: [{ exceptionCategoryId: null }, { exceptionCategoryId: { notIn: ["dispute-cancel", "void"] } }] }]; // 项目停滞不算丢（同 due-remind 停了）
+  const 旧款 = 打开 ? { OR: 没丢, entPayments: { some: { createdAt: { lt: 打开 } } } } : null;
+  // 打开后又登记、确认过新款的，照原来的分法走（新款要进「启用后」）
+  const 不算旧款单 = 打开 ? [...签约条件, { entPayments: { some: { createdAt: { gte: 打开 }, confirmedAt: { not: null } } } }] : [];
+  const [项目们, 旧款们, 签过们] = await 看全部(() => Promise.all([
+    prisma.project.findMany({
+      where: { deletedAt: null, OR: [...签约条件, { entPayments: { some: { confirmedAt: { not: null } } } }, ...(旧款 ? [旧款] : [])] },
+      select: { id: true, name: true, customerId: true, currency: true, settleAmount: true, settleCurrency: true, settleStatus: true, ...合同格列, customer: { select: { name: true } } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    }),
+    // 不用 NOT：结局、合同状态这些空着的列会让整行两头都不算
+    旧款 ? prisma.project.findMany({ where: { deletedAt: null, ...旧款 }, select: { id: true } }) : [],
+    旧款 ? prisma.project.findMany({ where: { deletedAt: null, AND: [旧款, { OR: 不算旧款单 }] }, select: { id: true } }) : [],
+  ]));
+  const 签过 = new Set(签过们.map((p) => p.id));
+  return { 项目们, 旧款单: new Set(旧款们.map((p) => p.id).filter((id) => !签过.has(id))) };
+}
 
 export async function 读财务总览(me: SessionUser): Promise<财务总览数据 | null> {
   if (!财务板块开着()) return null;
   const org = await 读组织();
   if (!org || !(能办("财务", me, org) || 是系统管理员(me, org))) return null;
-  const 项目们 = await 读项目();
+  const { 项目们, 旧款单 } = await 读项目(await 启用时间());
   const ids = 项目们.map((p) => p.id);
   const [预, 票们, 批] = await Promise.all([
     看全部(() => 预读款项(ids)),
@@ -103,7 +117,7 @@ export async function 读财务总览(me: SessionUser): Promise<财务总览数�
     if (!客) 客户们.set(p.customerId, (客 = { 名: p.customer.name, 份: [], 平台: [], 平台取消: false, 没算进: new Set(), 单: [] }));
     const 票 = 合额(票of(p.id).flatMap((t) => (t.amount == null ? [] : [{ 币种: t.currency, 分: 分(t.amount) }])));
     const 出: 总览单 = { id: p.id, 名: p.name, 订单号: f?.salesOrderNo ?? "", 能填单号: true, 应收: null, 算不出: false, 已收: [], 余额: [], 已开票: 票, 老: null, 缺汇率: [], 平台: null, 段: [] };
-    const 老 = 预.老单(p.id);
+    const 老 = 旧款单.has(p.id) || 预.老单(p.id);
     const 进 = 在批.get(p.id);
     if (f?.platformOrder || 进) {
       const 订单金额 = f?.orderAmount != null && f.orderCurrency ? { 币种: f.orderCurrency, 金额: f.orderAmount } : 进?.i.orderAmount != null ? { 币种: 进.b.currency, 金额: 进.i.orderAmount } : null;

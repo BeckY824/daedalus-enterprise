@@ -16,7 +16,8 @@ beforeAll(async () => {
   页包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import V from '@/app/(app)/settings/SettingsView';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    window.__act=(n)=>({ok:false,error:'不测'});
+    // 读余额提醒回 null（= 这人看不了，整块不出）：回假对象会让输入框当成改过，手机一组两段同挂时切组被「没保存」拦住
+    window.__act=(n)=>n==='读余额提醒Action'?null:({ok:false,error:'不测'});
     window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><div className='shell'><main className='main app-content' style={{padding:'22px 26px'}}><V business={DEFAULT_BUSINESS} {...p}/></main></div></App>);`);
   browser = await chromium.launch();
 }, 120_000);
@@ -128,7 +129,8 @@ for (const w of [1280, 390]) {
         const 钮 = page.locator(`[data-set-hit="${项.id}"]`);
         if (!(await 钮.count())) { 搜不到.push(`${项.id}（页面结果里没有）`); continue; }
         await 钮.first().click();
-        const 落 = page.locator(`[data-set-id="${项.锚}"], [id="${项.锚}"]`).first();
+        // 只认看得见的那份：同一项在「功能开关」页和原段各摆一份，点过的段挂着不卸（藏起来），取页面顺序第一个会取到藏着的
+        const 落 = page.locator(`[data-set-id="${项.锚}"]:visible, [id="${项.锚}"]:visible`).first();
         // 最多走 2.5 秒假时间等落点那行露出来（原来是真等 2.5 秒，一百来项没数据的卡每项都等满）
         let 露出 = await 落.isVisible();
         for (let 过 = 0; !露出 && 过 < 2500; 过 += 250) { await 走(page, 250); 露出 = await 落.isVisible(); }

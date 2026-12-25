@@ -96,9 +96,10 @@
 /* ---- 长表格（LongTable.tsx，T-1091）：筛选条吸顶、表头贴在它下面；手机整页滚，顶上还有顶栏和分类条 ---- */
 .lt { --lt-top: calc(var(--m-top-h, 0px) + var(--set-nav-h, 0px)); }
 .ml-bar.lt-bar { position: sticky; top: var(--lt-top); z-index: 4; margin-bottom: 0; padding-bottom: var(--s3); background: var(--panel); }
-.lt .ant-table-thead > tr > th { position: sticky; top: calc(var(--lt-top) + var(--lt-bar, 0px)); z-index: 3; }
+/* 要压过 antd 的 .ant-table-wrapper …th { position: relative }，否则只剩 top 生效、表头下移盖住数据行 */
+:root .lt .ant-table-wrapper .ant-table-thead > tr > th { position: sticky; top: calc(var(--lt-top) + var(--lt-bar, 0px)); z-index: 3; }
 /* 右边设置正文自己滚时，吸顶位置要抵掉它的内边距 */
-@container (min-width: 721px) {
+@container not (max-width: 720px) {
   .set-frame .lt { --lt-top: calc(-1 * var(--s5)); }
 }
 .lt-hit.ant-btn { min-width: var(--hit-touch); min-height: var(--hit-touch); }
