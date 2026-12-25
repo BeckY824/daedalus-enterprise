@@ -18,6 +18,7 @@ const plugin: Plugin = { name: "cold-card", setup(b) {
   stub(/components\/NavProgress$/, "export const LinkPending=()=>null;export const useNavProgress=()=>({start(){},done(){}});");
   stub(/components\/DictSelect$/, "export default function D({onChange,options,'aria-label':l}){return <button aria-label={l} onClick={()=>onChange(options[0])}>选原因</button>}");
   stub(/^\.\/cold-choice-actions$/, 补全动作桩("src/app/(app)/projects/cold-choice-actions.ts", "export const 冷项目三选一=async(...a)=>{(window.__调||=[]).push(a);return window.__回};"));
+  stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目放回额度预告=async()=>({录音:1});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -141,5 +142,25 @@ describe("T-1086 三选一卡手写原因 · 390 触屏与键盘弹起", () => {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await context.close();
+  });
+});
+
+describe("退回公海时多出录音提示，原因下拉不被挤没（12-25 实操：1440 宽只剩 24px）", () => {
+  it.each([[1440, 420, 180], [1440, 260, 180], [390, 340, 300]])("窗宽 %i、卡宽 %i：下拉至少 %ipx，字都在卡里", async (width, 卡宽, 至少) => {
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    page.setDefaultTimeout(5000);
+    await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root' style='width:${卡宽}px'></div>` }));
+    await page.goto("http://src.test");
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.addStyleTag({ path: path.resolve("src/app/(app)/customers/[id]/detail-1210.css") });
+    await page.addScriptTag({ content: 包 });
+    await page.evaluate(() => (window as unknown as Record<string, () => void>).__卡());
+    await page.getByRole("button", { name: "退回公海", exact: true }).click();
+    await page.getByRole("note").waitFor();
+    const 量 = await page.locator(".cd-cold-choice-reason").evaluate((e) => ({ 首: e.firstElementChild!.getBoundingClientRect(), 高: e.firstElementChild!.clientHeight, 出: [...e.children].some((x) => x.getBoundingClientRect().right > e.getBoundingClientRect().right + 0.5) }));
+    expect(量.首.width).toBeGreaterThanOrEqual(至少);
+    expect(量.高).toBeLessThan(80); // 竖排时别被撑成一大块
+    expect(量.出).toBe(false);
+    await page.close();
   });
 });

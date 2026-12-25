@@ -49,12 +49,13 @@
 .cd-cold-choice-text { margin: 4px 0; overflow-wrap: anywhere; }
 .cd-cold-choice-muted { color: var(--text-muted); overflow-wrap: anywhere; }
 .cd-cold-choice-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.cd-cold-choice-reason { margin-top: 8px; display: flex; gap: 8px; align-items: flex-start; }
-.cd-cold-choice-reason > :first-child { flex: 1; min-width: 0; }
+.cd-cold-choice-reason { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.cd-cold-choice-reason > :first-child { flex: 1 1 180px; min-width: min(180px, 100%); }
 .cd-cold-choice-link { margin-top: 6px; }
 @media (max-width: 767px) {
   .cd-cold-choice-btns > .ant-btn { flex: 1 1 0; min-width: 0; }
-  .cd-cold-choice-reason { flex-direction: column; align-items: stretch; }
+  .cd-cold-choice-reason { flex-flow: column nowrap; align-items: stretch; }
+  .cd-cold-choice-reason > :first-child { flex: none; min-width: 0; }
 }
 
 /* T-0287（12-14）：客户详情里点项目页签（切项目）时，新项目的内容还没回来，旧内容留在原地淡到 0.6，不出整页灰骨架。
