@@ -132,7 +132,7 @@
    浮窗是叠在页面上的一层，开它不动正文排版（原来开着时另按浮窗量出的高加一截，记录页的三栏被顶短、在浮窗上沿截断）。
    has-ai-fab 由壳按「这一页摆不摆浮标」给，桌面上浮窗开着时也不摘（AppShell 留AI位） */
 .has-ai-fab { --ai-room: 160px; }
-.has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--ai-room) !important; }
+.has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--main-pb, var(--ai-room)) !important; }
 /* 客户、项目详情（各栏自己滚）例外：正文底下不让那 88，栏一直铺到窗口底（10-31 用户「我要整个页面本来就有显示」，
    原来栏底下空一截灰、一进来像要往下滑）。让位挪进各栏自己的滚动里：滚到底，最后一张卡停在浮标、反馈提示上面。
    选择器多叠一层 html body / .app-content，是为了盖过上面两条带 !important 的 */
@@ -216,6 +216,11 @@
 .att-files { list-style: none; margin: 12px 0 0; padding: 0; container: att-files / inline-size; }
 /* 企业版沟通记录上的截图、录音（F-跟进-07，projects/[id]/FollowAttachments.tsx）：长文件名折行不撑宽，录音条跟着栏宽缩 */
 .follow-att { margin-top: 6px; display: grid; gap: 6px; min-width: 0; }
+.att-broken-box { display: flex; align-items: center; justify-content: center; border-radius: var(--r-ctl); background: var(--hover); color: var(--text-muted); font-size: var(--fs-title); }
+.att-pic .att-broken-box { width: 96px; height: 96px; }
+.follow-att-pic .att-broken-box { width: 64px; height: 64px; }
+.att-pic .ant-image-img, .follow-att-pic .ant-image-img { object-fit: cover; }
+.att-broken-name { display: block; margin-top: 4px; font-size: var(--fs-note); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .follow-att-pics { display: flex; flex-wrap: wrap; gap: 8px; }
 .follow-att-pic { position: relative; width: 64px; }
 .follow-att-pic .ant-image, .follow-att-pic .ant-image-img { border-radius: 4px; display: block; }

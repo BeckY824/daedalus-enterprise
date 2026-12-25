@@ -16,39 +16,29 @@ import { 结果, 节点们, 默认天数, 含后售注 } from "./project-shared"
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";
+import { useFlip } from "../use-flip";
 
-/**
- * 超时回收（企业版组织规则，默认关）：线索、商机阶段按节点设最长处理天数，超过还没跟进的项目自动回到项目公海、负责人收到提醒。
- * 没设天数的节点按默认天数（企业版字典，7 天）回收；订单阶段不回收。开了以后在项目上记沟通要填下一步时间。
- * 保存前先按新设置数一遍「现在会回收几个」，有的话让老板确认
- */
-export default function TimeoutCard({
-  规则, 挡, 范围, 忙, 跑,
-}: {
+/** 总开关和它的确认框：原卡和「功能开关」页同一份。就地 = 成没成写在哪（原卡和自己那块小条是同一个） */
+export function useTimeoutSwitch({ 规则, 挡, 范围, 忙, 跑, 就地 }: {
   规则: 组织规则["超时回收"]; 挡: string | null; 范围: 时限范围; 忙: boolean;
-  跑: (f: () => 结果, 成了?: string) => Promise<boolean>;
+  跑: (f: () => 结果, 成了?: string) => Promise<boolean>; 就地: ReturnType<typeof useSettingsNote>[0];
 }) {
-  const [就地, 提示条] = useSettingsNote();
   const router = useRouter();
   const [问后果, 后果框] = useConsequence();
-  const [天数, set天数] = useState<Record<string, number | null>>(规则.节点天数);
-  // 外贸那套（C7）：空着 = 和内贸一样
-  const [外贸天数, set外贸天数] = useState<Record<string, number | null>>(规则.外贸节点天数 ?? {});
-  const 节点 = [...节点们.线索, ...节点们.商机];
   const 全能 = 范围 === "全部";
-  const 能改 = (n: string) => !挡 && (全能 || 范围.includes(n));
-  const 改了 = 节点.some((n) => (天数[n] ?? null) !== (规则.节点天数[n] ?? null) || (外贸天数[n] ?? null) !== (规则.外贸节点天数?.[n] ?? null));
-  useDirtyMark("seg-timeout", 改了 ? 1 : 0);
-
   const [先数, 数框] = useCountConfirm();
+  const [显, 先变] = useFlip();
   /** 先数会回收几个，有就确认；改完提示真收了几个（和开关总览共用 use-count-confirm.tsx，N8） */
   const 确认后存 = async (改: 规则改动, 成了: string) => {
     const r = await 先数.超时回收(改, async () => {
-      await 跑(async () => {
+      const 存 = () => 跑(async () => {
         const r = await 改组织规则(改);
         if (r.ok) 就地.success(r.收回 ? `${成了}，${r.收回} 个项目回到了线索公海` : 成了);
         return r;
       });
+      // 只有拨开关这一路带着「开」；改天数、起算日不动开关
+      const 开 = 改.超时回收?.开;
+      await (开 === undefined ? 存() : 先变(规则.开, 开, 存));
       // 没成的原因 跑 已经写在就地小条里：框照旧关掉（同原来）
       return { ok: true };
     }, 规则.开);
@@ -68,12 +58,46 @@ export default function TimeoutCard({
         { 标: "之后", 话: "记沟通不再必须填下一步时间" },
       ],
       是: "确认关掉",
-      做: async () => {
+      做: () => 先变(规则.开, false, async () => {
         const r = await 改组织规则({ 超时回收: { 开: false } });
         if (r.ok) router.refresh();
         return r;
-      },
+      }),
     });
+
+  const 开关 = (
+    <Switch data-set-id="project.timeout.switch"
+      aria-label="超时回收"
+      checked={显(规则.开)}
+      disabled={!!挡 || !全能 || 忙}
+      onChange={(开) => void (开 ? 确认后存({ 超时回收: { 开 } }, "已开超时回收") : 关掉())}
+    />
+  );
+  return { 确认后存, 开关, 框: <>{后果框}{数框}</> };
+}
+
+/**
+ * 超时回收（企业版组织规则，默认关）：线索、商机阶段按节点设最长处理天数，超过还没跟进的项目自动回到项目公海、负责人收到提醒。
+ * 没设天数的节点按默认天数（企业版字典，7 天）回收；订单阶段不回收。开了以后在项目上记沟通要填下一步时间。
+ * 保存前先按新设置数一遍「现在会回收几个」，有的话让老板确认
+ */
+export default function TimeoutCard({
+  规则, 三态开, 挡, 范围, 忙, 跑,
+}: {
+  规则: 组织规则["超时回收"]; 三态开?: boolean; 挡: string | null; 范围: 时限范围; 忙: boolean;
+  跑: (f: () => 结果, 成了?: string) => Promise<boolean>;
+}) {
+  const [就地, 提示条] = useSettingsNote();
+  const [天数, set天数] = useState<Record<string, number | null>>(规则.节点天数);
+  // 外贸那套（C7）：空着 = 和内贸一样
+  const [外贸天数, set外贸天数] = useState<Record<string, number | null>>(规则.外贸节点天数 ?? {});
+  const 节点 = [...节点们.线索, ...节点们.商机];
+  const 全能 = 范围 === "全部";
+  const 能改 = (n: string) => !挡 && (全能 || 范围.includes(n));
+  const 改了 = 节点.some((n) => (天数[n] ?? null) !== (规则.节点天数[n] ?? null) || (外贸天数[n] ?? null) !== (规则.外贸节点天数?.[n] ?? null));
+  useDirtyMark("seg-timeout", 改了 ? 1 : 0);
+
+  const { 确认后存, 开关, 框 } = useTimeoutSwitch({ 规则, 挡, 范围, 忙, 跑, 就地 });
 
   return (
     <Card
@@ -82,19 +106,14 @@ export default function TimeoutCard({
       extra={
         <Space>
           {挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}
-          <Switch data-set-id="project.timeout.switch"
-            aria-label="超时回收"
-            checked={规则.开}
-            disabled={!!挡 || !全能 || 忙}
-            onChange={(开) => void (开 ? 确认后存({ 超时回收: { 开 } }, "已开超时回收") : 关掉())}
-          />
+          {开关}
         </Space>
       }
     >
       <LastLine k="node_timeout" 值={规则.开} />
-      {后果框}
-      {数框}
+      {框}
       {提示条}
+      {三态开 && <p className="muted" data-testid="timeout-tri-note">客户现在按沉睡、待回收走，这里不会收回项目，也不发超时提醒；记沟通要填下一步时间照旧</p>}
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
         开了以后，线索、商机阶段的项目在一个进程上超过处理时长还没跟进，自动回到线索公海，负责人会收到提醒；下一步时间到期、逾期只提醒，不会因此回收。项目上记沟通要填下一步时间。{默认天数 ? `打开后，没填天数的进程按 ${默认天数} 天算` : "打开后，没填天数的进程不回收"}，订单阶段不回收。默认关。
         内贸、外贸项目各按各的时长算（按项目的业务线）；外贸空着 = 和内贸一样。业务线选「暂不分配」的、老项目没填业务线的负责人也没设的，按内贸算。

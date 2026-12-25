@@ -62,8 +62,8 @@ async function 走(page: Page, 毫秒: number) {
   }
 }
 
-it("1280 / 1440 / 390：目录和内容不横向滚，目录里同时只有一项亮", async () => {
-  for (const w of [1280, 1440, 390]) {
+it("1280 / 1440 / 1024 / 390：目录和内容不横向滚，目录里同时只有一项亮", async () => {
+  for (const w of [1280, 1440, 1024, 390]) {
     const { page, errors } = await 开页(browser, 页包, props, w);
     try {
       await page.getByRole("searchbox", { name: "搜索设置" }).waitFor();
@@ -84,6 +84,28 @@ it("1280 / 1440 / 390：目录和内容不横向滚，目录里同时只有一�
     } finally { await page.close(); }
   }
 }, 120_000);
+
+// e2e window-sizes 的本机对照：原来守「外接屏直接打开设置不铺满（整块 ≤1040）」；T-1106 起外框随窗口伸缩，改守「外框铺到头、里面的卡和设置行 ≤1000」
+it("2560：外框随窗口铺开，卡和设置行仍有上限宽", async () => {
+  const { page } = await 开页(browser, 页包, props, 2560);
+  try {
+    await page.locator(".set-nav").waitFor();
+    let 量到 = 0;
+    for (const 组 of await page.locator("[id^='set-grp-']").evaluateAll((els) => els.map((e) => e.id))) {
+      await page.locator(`[id="${组}"]`).click();
+      const r = await page.evaluate(() => {
+        const 框 = document.querySelector(".set.set-frame")!.getBoundingClientRect();
+        const 宽们 = [...document.querySelectorAll(".set-sec:not([hidden]) :is(.ant-card:not(:has(.ant-table)), .org-rules)")].map((e) => e.getBoundingClientRect().width).filter(Boolean);
+        return { 框宽: 框.width, 页: document.documentElement.scrollWidth - document.documentElement.clientWidth, 宽们 };
+      });
+      expect(r.页, 组).toBe(0);
+      expect(r.框宽, 组).toBeGreaterThan(2500);
+      expect(Math.max(0, ...r.宽们), 组).toBeLessThanOrEqual(1000);
+      量到 += r.宽们.length;
+    }
+    expect(量到).toBeGreaterThan(0);
+  } finally { await page.close(); }
+});
 
 for (const w of [1280, 390]) {
   it(`${w} 宽：每一项都搜得到、点得过去、落点那行在视口内`, async () => {

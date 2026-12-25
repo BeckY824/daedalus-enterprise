@@ -199,7 +199,7 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
   if (口.已关) return (
     <div ref={框} className="crec-form" data-testid="follow-rec">
       {没带上话}
-      <div className="crec-hint">沟通录音现在没开放。之前没保存的录音可以删掉，不删的满 7 天自动删除</div>
+      <div className="crec-hint">沟通录音现在没开放。之前没保存的录音可以删掉{!口.留旧 && "，不删的满 7 天自动删除"}</div>
       {草稿们.map((d) => (
         <div key={d.id} className="crec-pending" data-testid="follow-rec-draft" data-status={d.status}>
           <div className="crec-pending-h"><span className="crec-file-name">{d.文件名 ?? "现场录音"}</span><span className="crec-hint">{d.status}</span></div>

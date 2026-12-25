@@ -21,11 +21,33 @@ import { 存法, 结果, 节点们, 含后售注 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";
+import { useFlip } from "../use-flip";
 
 // 备货状态、物流状态（选了任一项就算）是旧的那一档，和「已备货」「已签收」同一列、互斥（客户 11-19 定稿，宽严互斥）
 const 财务项名 = new Set<string>(财务必填项们.map((x) => x.key));
 const 必填选项 = 必填项们.map((x) => ({ value: x.key, label: 是宽的(x.key) ? `${必填叫法(x.key)}（选了任一项就算·旧）` : 必填叫法(x.key), title: x.说明 }));
 const 同一份 = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** 总开关和它的后果框：原卡和「功能开关」页同一份 */
+export function useAdvanceSwitch({ 规则, 挡, 忙, 跑 }: {
+  规则: 组织规则["节点推进"]; 挡: string | null; 忙: boolean; 跑: (f: () => 结果, 成了?: string) => Promise<boolean>;
+}) {
+  const [问后果, 后果框] = useConsequence();
+  const [显, 先变] = useFlip();
+  const 拨 = (开: boolean) => void 问后果({
+    ...开关后果of("node_advance", 开, { 节点推进范围: 规则.范围 }),
+    做: async () => ({ ok: await 先变(规则.开, 开, () => 跑(() => 改组织规则({ 节点推进: { 开 } }), 开 ? "已开节点推进" : "已关节点推进")) }),
+  });
+  const 开关 = (
+    <Switch data-set-id="project.advance.switch"
+      aria-label="节点推进"
+      checked={显(规则.开)}
+      disabled={!!挡 || 忙}
+      onChange={拨}
+    />
+  );
+  return { 问后果, 后果框, 开关 };
+}
 
 /**
  * 节点推进（企业版组织规则，默认关）：老板给节点配「必填哪几样」，项目在这个节点上填齐了自动推到下一节点。
@@ -53,11 +75,7 @@ export default function AdvanceCard({
     开关、「管哪些项目」改回全部项目都会立刻改全员能不能往前推（设置开关 N6）：先弹后果框，不确认不动；
     文案和开关总览同一份（switch-table.ts 开关后果of / 改回全部项目后果）。改成「开启之后新建的」只少管，不问
   */
-  const [问后果, 后果框] = useConsequence();
-  const 拨 = (开: boolean) => void 问后果({
-    ...开关后果of("node_advance", 开, { 节点推进范围: 规则.范围 }),
-    做: async () => ({ ok: await 跑(() => 改组织规则({ 节点推进: { 开 } }), 开 ? "已开节点推进" : "已关节点推进") }),
-  });
+  const { 问后果, 后果框, 开关 } = useAdvanceSwitch({ 规则, 挡, 忙, 跑 });
   const 改范围 = (范围: 节点推进范围) => {
     const 存 = () => 跑(() => 改组织规则({ 节点推进: { 范围 } }), "已保存");
     if (范围 !== "全部") return void 存();
@@ -66,20 +84,10 @@ export default function AdvanceCard({
 
   return (
     <Card
-      title="节点推进"
+      title={<span className="set-advance-title">{开关}节点推进</span>}
       className="set-card-fit"
       data-set-find="必填"
-      extra={
-        <Space>
-          {挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}
-          <Switch data-set-id="project.advance.switch"
-            aria-label="节点推进"
-            checked={规则.开}
-            disabled={!!挡 || 忙}
-            onChange={拨}
-          />
-        </Space>
-      }
+      extra={挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}
     >
       <LastLine k="node_advance" 值={规则.开} />
       {后果框}

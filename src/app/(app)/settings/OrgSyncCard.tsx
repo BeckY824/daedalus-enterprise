@@ -9,12 +9,14 @@ import { 部门最多层数 } from "@/lib/sync/dept-policy";
 import { 通讯录概况, 飞书表概况, 设通讯录同步, 立即同步通讯录, 设职务对照, 设通讯录凭据, 设通讯录间隔, type 通讯录一栏 } from "./org-actions";
 import FeishuConnectCard from "./FeishuConnectCard";
 import FeishuPushSwitch from "./FeishuPushSwitch";
+import { createSharedRead } from "./seg/shared-read";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useSettingsNote } from "./InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
+import { useFlip } from "./use-flip";
 
 /**
  * 设置 → 组织架构 →「通讯录同步」（企业版 F1，10-26）：飞书 / 钉钉的部门、成员、直属上级、职务每小时（可改每半小时）拉一次，写进组织架构。
@@ -26,32 +28,22 @@ import { 没改话 } from "@/lib/disabled-why";
 const 间隔选项 = [{ value: 60, label: "每小时" }, { value: 30, label: "每半小时" }];
 const 结果色: Record<string, string> = { 成功: "success", 没变化: "default", 没接: "warning", 出错: "error", 跳过: "default" };
 
-export default function OrgSyncCard() {
+type 通讯录数据 = { 来源们: 通讯录一栏[]; 角色们: { value: string; label: string }[]; 错?: string };
+const 通讯录读 = createSharedRead<通讯录数据>();
+const 认 = (r: Awaited<ReturnType<typeof 通讯录概况>>): 通讯录数据 | null =>
+  !r.ok ? { 来源们: [], 角色们: [], 错: r.error } : Array.isArray(r.来源们) ? { 来源们: r.来源们, 角色们: r.角色们 } : null;
+const 读通讯录 = async () => 认(await 通讯录概况());
+
+/** 读一份、怎么改：原卡和「功能开关」页上那颗同步开关同一套。读 = false 时不读；自己读 = false = 挂上时调用方自己读（原卡要和对表一起出） */
+function useOrgSync(读: boolean, 自己读 = true) {
   const router = useRouter();
   // 不弹顶部提示（原型 g.save / g.notice）：成没成写在这一块底部的就地小条（InlineNote，出错 role=alert）
   const [就地, 提示条] = useSettingsNote();
-  const 视图中 = useViewAs();
-  const [数据, set数据] = useState<{ 来源们: 通讯录一栏[]; 角色们: { value: string; label: string }[] } | null>(null);
-  const [错, set错] = useState<string | null>(null);
+  const 现 = 通讯录读.useValue(读 && 自己读 ? 读通讯录 : undefined);
   const [忙, set忙] = useState<string | null>(null);
-  const [凭据草稿, set凭据草稿] = useState<Record<string, Record<string, string>>>({});
   const [, 开始刷新] = useTransition();
-
-  const 用上 = useCallback((r: Awaited<ReturnType<typeof 通讯录概况>>) => {
-    if (r.ok) {
-      set数据({ 来源们: r.来源们, 角色们: r.角色们 });
-      set错(null);
-    } else set错(r.error);
-  }, []);
-  const 读 = useCallback(async () => 用上(await 通讯录概况()), [用上]);
-  // 飞书连接那块的对表也在这一次一起读：分两次读，卡片先出来、对表后冒出来，截图和用的人都看到页面跳一下
-  const [表概况, set表概况] = useState<Awaited<ReturnType<typeof 飞书表概况>> | null>(null);
-  useEffect(() => {
-    void Promise.all([通讯录概况(), 飞书表概况()]).then(([r, 表]) => {
-      set表概况(表);
-      用上(r);
-    });
-  }, [用上]);
+  const 用上 = useCallback((r: Awaited<ReturnType<typeof 通讯录概况>>) => { const x = 认(r); if (x) 通讯录读.放(x); }, []);
+  const 重读 = useCallback(async () => 用上(await 通讯录概况()), [用上]);
 
   const 跑 = async (键: string, f: () => Promise<{ ok: boolean; error?: string }>, 成了: string | null) => {
     set忙(键);
@@ -59,7 +51,7 @@ export default function OrgSyncCard() {
       const r = await f();
       if (!r.ok) 就地.error(r.error ?? "没改成，请稍后再试");
       else if (成了) 就地.success(成了);
-      await 读();
+      await 重读();
       if (r.ok) 开始刷新(() => router.refresh());
       return r.ok;
     } catch (出错) {
@@ -69,6 +61,38 @@ export default function OrgSyncCard() {
       set忙(null);
     }
   };
+
+  return { 数据: 现 && !现.错 ? 现 : null, 错: 现?.错 ?? null, 忙, 跑, 就地, 提示条, 用上 };
+}
+
+/** 一个来源的同步开关 */
+function SyncSwitch({ s, 忙, 跑 }: { s: 通讯录一栏; 忙: string | null; 跑: ReturnType<typeof useOrgSync>["跑"] }) {
+  const [显, 先变] = useFlip();
+  return (
+    <Switch data-set-id="org.sync.switch" checked={显(s.开)} disabled={!!忙 || (!s.开 && !s.凭据.齐了)} aria-label={`${s.名}通讯录同步`}
+      title={!s.开 && !s.凭据.齐了 ? `先在下面填好${s.名}的连接凭据再打开` : undefined}
+      onChange={(v) => void 先变(s.开, v, () => 跑(`on-${s.源}`, () => 设通讯录同步(s.源, v), v ? `${s.名}通讯录同步已打开，${s.间隔分钟 === 30 ? "每半小时" : "每小时"}一次` : `${s.名}通讯录同步已关掉`))} />
+  );
+}
+
+/** 「功能开关」页：每个来源一颗同步开关。读 = 能改的人（同原卡只给能改的人看） */
+export function useSyncSwitches(读: boolean) {
+  const { 数据, 错, 忙, 跑, 提示条 } = useOrgSync(读);
+  return { 行们: (读 ? 数据?.来源们 ?? [] : []).map((s) => ({ 源: s.源, 名: s.名, 开: s.开, 开关: <SyncSwitch s={s} 忙={忙} 跑={跑} /> })), 错: 读 ? 错 : null, 提示条 };
+}
+
+export default function OrgSyncCard() {
+  const 视图中 = useViewAs();
+  const { 数据, 错, 忙, 跑, 就地, 提示条, 用上 } = useOrgSync(true, false);
+  const [凭据草稿, set凭据草稿] = useState<Record<string, Record<string, string>>>({});
+  // 飞书连接那块的对表也在这一次一起读：分两次读，卡片先出来、对表后冒出来，截图和用的人都看到页面跳一下
+  const [表概况, set表概况] = useState<Awaited<ReturnType<typeof 飞书表概况>> | null>(null);
+  useEffect(() => {
+    void Promise.all([通讯录概况(), 飞书表概况()]).then(([r, 表]) => {
+      set表概况(表);
+      用上(r);
+    });
+  }, [用上]);
 
   const 同步 = (s: 通讯录一栏) =>
     跑(`sync-${s.源}`, async () => {
@@ -108,9 +132,7 @@ export default function OrgSyncCard() {
               <Space align="center" wrap>
                 <b>{s.名}</b>
                 {/* 凭据没填时打不开（服务端也拦），灰着并说缺什么；已经开着的照样能关（D9-1） */}
-                <Switch data-set-id="org.sync.switch" checked={s.开} disabled={!!忙 || (!s.开 && !s.凭据.齐了)} aria-label={`${s.名}通讯录同步`}
-                  title={!s.开 && !s.凭据.齐了 ? `先在下面填好${s.名}的连接凭据再打开` : undefined}
-                  onChange={(v) => void 跑(`on-${s.源}`, () => 设通讯录同步(s.源, v), v ? `${s.名}通讯录同步已打开，${s.间隔分钟 === 30 ? "每半小时" : "每小时"}一次` : `${s.名}通讯录同步已关掉`)} />
+                <SyncSwitch s={s} 忙={忙} 跑={跑} />
                 <Select data-set-id="org.sync.interval" size="small" style={{ width: 104 }} value={s.间隔分钟} options={间隔选项} disabled={!!忙} aria-label={`${s.名}同步频率`}
                   onChange={(v: 60 | 30) => void 跑(`gap-${s.源}`, () => 设通讯录间隔(s.源, v), `${s.名}通讯录改成${v === 30 ? "每半小时" : "每小时"}同步一次`)} />
                 <HeadBadge 段="feishu"><Tag color={s.凭据.齐了 ? "success" : "error"}>{s.名}凭据{s.凭据.齐了 ? "已填" : "没填"}</Tag></HeadBadge>

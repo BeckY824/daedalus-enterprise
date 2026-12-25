@@ -189,11 +189,23 @@
   :root:root .rec-rail-blocks .rec-mod .ant-card-extra .ant-btn { height: var(--hit-touch); margin-block: calc((var(--hit) - var(--hit-touch)) / 2); padding-inline: 8px; }
 }
 
+.cd-profile-row { display: none; }
+
 /* 手机（单栏）：联系人整张卡挪到页头下面，排在项目区前（M0-2 / P-界面-14）；左栏这一格拆开，各卡直接排进单栏 */
 @container rec (max-width: 629px) {
   :root:root .rec-page.ui-v2 > .rec.rec-cd > .rec-rail.rec-rail-blocks { display: contents; }
   :root:root .rec-page.ui-v2 > .rec.rec-cd > .rec-rail-blocks > .proj-fold { margin-top: 0; min-width: 0; }
   :root:root .rec-page.ui-v2 > .rec.rec-cd > .rec-rail-blocks > #cust-contacts { order: -2; }
+  /* T-1107：客户资料原来排在最底下；改成抬头下面一行可展开（默认收起，露全称和分配方式），别的顺序不动 */
+  :root:root .rec-page.ui-v2 > .rec.rec-cd > .rec-rail-blocks > :is(.cd-profile-row, .cd-profile-row + .proj-fold) { order: -3; }
+  :root:root .rec-page.ui-v2 > .rec.rec-cd > .rec-rail-blocks > .cd-profile-row { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: var(--hit-touch); padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--fs-note); text-align: left; cursor: pointer; }
+  :root:root .rec-page.ui-v2 > .rec.rec-cd > .rec-rail-blocks > .cd-profile-row[aria-expanded="false"] + .proj-fold { display: none; }
+  .cd-profile-row > .cd-profile-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cd-profile-row > .cd-profile-way { flex: 0 1 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+  .cd-profile-row > svg { flex: none; }
+  .cd-profile-row > .cd-profile-miss { flex: none; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .cd-profile-miss::before { content: ""; width: 6px; height: 6px; border-radius: var(--r-tag); background: var(--sc-warn); }
+  .cd-profile-row[aria-expanded="true"] > svg { transform: rotate(180deg); }
 }
 
 /* ---------- 进程卡、沟通、待办、卡点（D4 · 设计语言 11-21，规范 M6–M9）----------
@@ -204,16 +216,17 @@
 .fm-req { margin-inline-end: 4px; color: var(--danger-text); }
 .fm-help { margin-top: 4px; color: var(--text-muted); font-size: var(--fs-min); line-height: 18px; overflow-wrap: anywhere; }
 .fm-err { margin-top: 4px; color: var(--danger-text); font-size: var(--fs-min); line-height: 18px; overflow-wrap: anywhere; }
-.proj-miss { margin-top: 12px; padding: 8px 10px; border: 1px solid var(--warning-line); border-radius: var(--r-card); background: var(--warning-bg); min-width: 0; }
-.proj-miss.is-ok { border-color: var(--success-line); background: var(--success-bg); }
-.proj-miss-t { color: var(--warning-text); font-size: var(--fs-note); font-weight: 600; overflow-wrap: anywhere; }
-.proj-miss.is-ok .proj-miss-t { color: var(--success-text); font-weight: 500; }
+.proj-miss { position: relative; margin-top: 12px; padding: 8px 12px 8px 26px; border: 0; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); min-width: 0; }
+.proj-miss::before { content: ""; position: absolute; left: 12px; top: 14px; width: 6px; height: 6px; border-radius: var(--r-tag); background: var(--sc-warn); }
+.proj-miss.is-ok::before { background: var(--success); }
+.proj-miss-t { color: var(--ink); font-size: var(--fs-note); font-weight: 500; overflow-wrap: anywhere; }
+.proj-miss.is-ok .proj-miss-t { color: var(--ink); }
 .proj-miss-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; min-width: 0; }
-.proj-miss-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: var(--hit); padding: 0 8px; border: 1px solid var(--warning-line); border-radius: var(--r-tag); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--fs-note); text-align: left; overflow-wrap: anywhere; }
+.proj-miss-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: var(--hit); padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-tag); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--fs-note); text-align: left; overflow-wrap: anywhere; }
 button.proj-miss-chip { cursor: pointer; }
 .proj-miss-dot { flex: none; width: 5px; height: 5px; border-radius: 999px; background: var(--warning); }
 .proj-import-exempt { margin-top: 10px; color: var(--text-muted); font-size: var(--fs-min); line-height: 18px; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.proj-miss-help { margin-top: 6px; color: var(--warning-text); font-size: var(--fs-min); line-height: 18px; overflow-wrap: anywhere; }
+.proj-miss-help { margin-top: 6px; color: var(--text-muted); font-size: var(--fs-min); line-height: 18px; overflow-wrap: anywhere; }
 /* 沟通条目头一行：时间、已修改、⋮ 一直在这一行右边不折。左段（.proj-fu-l）11-25 起也不折（全站一行 + 省略号 + 悬停，方案-售后回访 第五节）：
    放不下先省方式（缩得最快），再省发起、谁，每格至少留一个字 +「…」，最后才省提醒标；售后回访、阶段两块标不缩；整段悬停看全文（title）。
    手机（≤767）售后回访标排到最前 */
@@ -268,7 +281,7 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .proj-stage-exit { flex: none; max-width: 160px; }
 /* 缺项小块：悬停 / 按下深一档；键盘焦点同全站 */
 :root:root button.proj-miss-chip { transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
-:root:root button.proj-miss-chip:hover { background: var(--warning-bg); border-color: var(--warning); }
+:root:root button.proj-miss-chip:hover { background: var(--hover); }
 /* 沟通条目：阶段一个小块（无边浅灰），图标次要色 */
 :root:root .proj-fu-l > .ant-tag { margin-inline-end: 0; }
 @media (max-width: 767px) { :root:root .proj-fu-l > .ant-tag { padding-inline: 5px; } }
@@ -360,7 +373,7 @@ button.proj-miss-chip { cursor: pointer; }
 /* M12-a 加载：--skel-delay 后出和页面同形的骨架（页头 + 三栏卡）；减弱动态下灰条不扫光（.skel-bar 全局那条） */
 :root:root .cd-skel { display: grid; gap: 14px; container: cd-skel / inline-size; animation: app-loading-in var(--t) var(--ease) var(--skel-delay) both; }
 :root:root .cd-skel-head { display: flex; align-items: center; gap: 12px; }
-:root:root .cd-skel-av { flex: none; width: 48px; height: 48px; border-radius: var(--r-card); background: var(--hover); }
+:root:root .cd-skel-av { flex: none; width: 48px; height: 48px; border-radius: var(--r-ctl); background: var(--hover); }
 :root:root .cd-skel-hl { flex: 1 1 auto; display: grid; gap: 8px; max-width: 420px; }
 :root:root .cd-skel-hl > .cd-skel-name { --skel-h: 20px; width: 60%; }
 :root:root .cd-skel-hl > .cd-skel-sub { width: 36%; }

@@ -93,6 +93,11 @@ export async function 记沟通联系人of(contactId: string, 名打码: (名: s
   return c ? { 记沟通联系人: { id: c.id, name: 名打码(c.name), position: null } } : {};
 }
 
+/** 项目设了主联系人、当前这位看不到他：编辑框只说「已设」，不下发名字和编号；删掉的不算设了 */
+export async function 主联系人看不到of(contactId: string) {
+  return (await 看全部(() => prisma.contact.count({ where: { id: contactId, deletedAt: null } }))) ? { 主联系人看不到: true as const } : {};
+}
+
 /** 能记沟通、但不能改项目的人（组员）记一条时选联系人用 */
 export async function 可选联系人of(customerId: string) {
   return { 可选联系人: await prisma.contact.findMany({ where: { customerId }, select: { id: true, name: true, position: true }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] }) };

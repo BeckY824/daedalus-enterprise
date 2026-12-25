@@ -108,8 +108,8 @@ describe("E-1026 顶部全局搜索的「设置」一组", () => {
     expect(说明关键词("改自己的显示名，选择或填写模型")).toEqual(["改自己的显示名", "选择或填写模型"]);
   });
 
-  it("设置组结果按设置页栏顺序排：同一个词命中多栏时，先我的、再成员与部门、再业务与 AI、最后数据与记录", () => {
-    const 组序 = (t: string) => ({ profile: 0, password: 0, keymap: 0, appearance: 0, perm: 0, rules: 0, members: 1, visibility: 1, editwho: 1, duties: 1, feishu: 1, lead: 2, project: 3, comm: 3, blockers: 3, recycle: 3, commission: 3, business: 4, dicts: 4, ai: 4, audit: 5 } as Record<string, number>)[t];
+  it("设置组结果按设置页栏顺序排：同一个词命中多栏时，先成员与部门、再功能开关、业务与 AI、数据与记录，最后我的（T-1106 栏顺序）", () => {
+    const 组序 = (t: string) => ({ profile: 6, password: 6, keymap: 6, appearance: 6, perm: 6, rules: 6, switches: 1.5, members: 1, visibility: 1, editwho: 1, duties: 1, feishu: 1, lead: 2, project: 3, comm: 3, blockers: 3, recycle: 3, commission: 3, business: 4, dicts: 4, ai: 4, audit: 5 } as Record<string, number>)[t];
     for (const 词 of ["密码", "选项", "开关", "客户", "设置"]) {
       // T-0355：先按命中档次（名 > 别名 > 说明）、同档内才按栏顺序
       const 档 = new Map(搜设置(词, new Set(设置可进栏(管理员, true)), { 企业版: true }).map((x) => [x.项.id, x.命中]));

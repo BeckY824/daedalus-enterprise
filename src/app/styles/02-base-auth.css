@@ -7,7 +7,7 @@
 .appr-row { display: flex; flex-direction: column; gap: var(--s2); }
 .appr-h { font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
 .appr-opts { display: flex; flex-wrap: wrap; gap: var(--s3); }
-.appr-opt { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 200px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); text-align: left; cursor: pointer; color: var(--ink);
+.appr-opt { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 200px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); text-align: left; cursor: pointer; color: var(--ink);
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
 .appr-opt:hover { border-color: var(--field-line); }
 .appr-opt.on { border-color: transparent; box-shadow: var(--ring-select); }
@@ -102,7 +102,7 @@
 .demo-login { width: min(400px, 100%); }
 .demo-login-group { display: flex; flex-direction: column; gap: 2px; }
 .demo-login-group h2 { margin: var(--s2) 0 var(--s1); font-size: var(--fs-min); font-weight: 500; color: var(--text-muted); letter-spacing: 0.04em; }
-.demo-login-person { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-width: 0; padding: 8px 36px 8px 12px; border: 1px solid transparent; border-radius: var(--r-card); background: none; font: inherit; text-align: left; cursor: pointer; transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
+.demo-login-person { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-width: 0; padding: 8px 36px 8px 12px; border: 1px solid transparent; border-radius: var(--r-ctl); background: none; font: inherit; text-align: left; cursor: pointer; transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
 .demo-login-person:hover:not(:disabled) { background: var(--hover); border-color: var(--line-soft); }
 .demo-login-person:disabled { cursor: default; opacity: 0.5; }
 .demo-login-person b { max-width: 100%; font-size: var(--fs-body); font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }

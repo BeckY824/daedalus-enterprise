@@ -54,13 +54,13 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function open(o: O = {}, width = 1440) {
+async function open(o: O = {}, width = 1440, 等 = "tbody tr[data-row-key]") {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://route.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://route.test/pool"); await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/pool/pool-page.css"), "utf8") }); await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as W).__render(x), o);
-  await page.locator("tbody tr[data-row-key]").first().waitFor();
+  await page.locator(等).first().waitFor();
   return { page, errors };
 }
 
@@ -120,14 +120,16 @@ it("公海回收站：「← 返回正常公海」那一行与筛选行之间 �
   } finally { await page.close(); }
 });
 
-it("公海回收站：836 宽「客户池」胶囊与「← 返回正常公海」不相交", async () => {
-  const { page } = await open({ 回收站: true }, 836);
-  try {
-    const 交 = await page.evaluate(() => {
-      const a = document.querySelector(".pool-pools .ant-segmented") as HTMLElement, b = document.querySelector(".pool-back") as HTMLElement;
-      const 池 = [...a.querySelectorAll(".ant-segmented-item")].map((e) => e.getBoundingClientRect()), r = b.getBoundingClientRect();
-      return 池.some((p) => p.left < r.right - 0.5 && r.left < p.right - 0.5 && p.top < r.bottom - 0.5 && r.top < p.bottom - 0.5);
-    });
-    expect(交).toBe(false);
-  } finally { await page.close(); }
+it("公海回收站：五个池页签收起（含手机下拉），只留「返回正常公海」和「公海回收站 N」，两颗不相交", async () => {
+  for (const w of [390, 836, 1280]) {
+    const { page } = await open({ 回收站: true }, w, ".pool-bin");
+    try {
+      expect(await page.locator(".pool-pools .ant-segmented, .pool-pools .pool-pick-attr").count(), String(w)).toBe(0);
+      const 交 = await page.evaluate(() => {
+        const a = document.querySelector(".pool-back")!.getBoundingClientRect(), b = document.querySelector(".pool-bin")!.getBoundingClientRect();
+        return a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+      });
+      expect(交, String(w)).toBe(false);
+    } finally { await page.close(); }
+  }
 });

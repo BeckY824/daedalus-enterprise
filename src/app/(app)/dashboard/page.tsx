@@ -22,7 +22,7 @@ import { 数提醒, 数本人到期 } from "@/lib/reminders-db";
 import { 今天要跟句 } from "@/lib/follow-sentence";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 自定产品名 } from "@/lib/enterprise/brand";
+import { 标题产品名 } from "@/lib/enterprise/brand";
 import { 待回复主题of } from "@/lib/enterprise/coach-topic-db";
 import { 待回复客户of } from "@/lib/enterprise/reply-notice";
 import { 我的轮到 } from "@/lib/enterprise/assign-eta";
@@ -149,7 +149,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const 学员数 = await 客户总数();
     if (学员数 === 0 && (await 数线索(只用项目)) === 0) {
       // StartCard 自带那句「欢迎使用 <产品名>」，这里不再叠一个页头
-      return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 只看挡话={await 只看挡(user)} 企业版={企业版()} 能新建={!新建拦(user, await 权限组织())} 产品名={自定产品名() ?? undefined} />;
+      return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 只看挡话={await 只看挡(user)} 企业版={企业版()} 能新建={!新建拦(user, await 权限组织())} 产品名={标题产品名() ?? undefined} />;
     }
     // 老的数据看板（Board / DashboardView）10-28 删了：企业版只用项目，没配 AI 的首页一律是这一屏
     // 「去设置里配 AI」那个按钮：能改后台设置的人才摆（企业版 = 总管理，11-01 只认业务角色）
@@ -214,7 +214,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         去导入={await 去导入(user)} 只看挡话={await 只看挡(user)}
         企业版
         能新建={!新建拦(user, await 权限组织())}
-        产品名={自定产品名() ?? undefined}
+        产品名={标题产品名() ?? undefined}
         待分配={待分配}
         待回复主题={待回复主题}
         待回复客户={待回复客户}
@@ -291,7 +291,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   if (线索数 > 0) suggestions.push({label:"跟进手上的线索",question:"列出待跟进的线索，帮我确认接下来跟哪一条"});
   if (myPlans > 0) suggestions.push({ label: "准备下次跟进", question: "", kind: "prep" });
   if (myLast) suggestions.push({ label: "回顾上次沟通", question: "", kind: "recap" });
-  for (const w of mine.items.slice(0, 2)) suggestions.push({ label: `${w.customerName}：${w.reason.replace(/^「[^」]*」的\S+?/, "")}`, question: `${w.customerName}这边该怎么接上？` });
+  for (const w of mine.items.slice(0, 2)) suggestions.push({ label: `${w.customerName}：${w.reason.replace(/^「[^」]*」的\S+?/, "")}`, question: `${w.customerName}这边该怎么接上？`, 不记: true });
   /*
     **一个人用的时候，团队类的问句是废话。**
 
@@ -321,14 +321,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         { label: `各跟进状态各有多少${b.customer}？`, question: `各跟进状态各有多少${b.customer}` },
         { label: "帮我记一次电话", question: "帮我记一次电话沟通" },
       ];
-  for (const x of 兜底) if (suggestions.length < 6) suggestions.push(x);
-
+  suggestions.push(...兜底); // 全交给首页按常问排完再截 6 个（HomeChat）
 
   return (
     <HomeChat
       会话={对话}
       userName={user.name}
-      suggestions={suggestions.slice(0, 6)}
+      suggestions={suggestions}
+      用户id={user.id}
       context={parts.join("，") + "。"}
       models={models}
       /* 一条业务数据都没有：首页换成一张「开始」卡，不摆信号也不摆指标 */
@@ -336,7 +336,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       去导入={await 去导入(user)} 只看挡话={await 只看挡(user)}
       企业版={企业版()}
       能新建={!新建拦(user, await 权限组织())}
-      产品名={自定产品名() ?? undefined}
+      产品名={标题产品名() ?? undefined}
       空库={学员数 === 0 && 线索数 === 0 && mine.total === 0 && myPlans === 0 && 没做完的待办 === 0}
       待办数={没做完}
       待办到期={待办到期}

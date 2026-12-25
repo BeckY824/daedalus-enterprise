@@ -248,7 +248,7 @@ export async function 提异议(me: { id: string; name: string }, id: unknown, �
       ? `${me.name} 对${对象叫(行.kind)}「${行.targetName}」的合并提了异议，请你裁定（${名.get(行.operatorUserId) ?? ""} 并入了 ${名.get(行.toOwnerId) ?? ""} 的项目）`
       : `${me.name} 对${对象叫(行.kind)}「${行.targetName}」的转让提了异议，请你裁定（${名.get(行.operatorUserId) ?? ""} 转给 ${名.get(行.toOwnerId) ?? ""}）`,
     body: `理由：${话}`,
-    link: "/objections",
+    link: `/objections?j=${行.id}`,
     key: `objection:${行.id}`,
   });
   return { ok: true, 裁定人: 裁.ids.map((x) => 名.get(x) ?? "").filter(Boolean), 角色: 裁.角色 };

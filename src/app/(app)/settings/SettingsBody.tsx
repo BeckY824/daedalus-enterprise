@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
 import SettingsView from "./SettingsView";
+import { 系统管理员提供 } from "./ProfileTab";
 import { 我的机器 } from "./actions";
 import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
@@ -18,6 +19,7 @@ import { 冷项目新口径开着, 冷项目新口径说明 } from "@/lib/enterp
 import { 读本人接收 } from "@/lib/enterprise/receive-self";
 import { 停表开着 } from "@/lib/enterprise/stop-clock-settings";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
+import { 不渲染设置项 } from "@/lib/enterprise/settings-not-rendered";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 免打扰key, 规整免打扰 } from "@/lib/enterprise/quiet-hours";
@@ -482,10 +484,13 @@ export default async function SettingsBody() {
     ? { ...(await 读本人接收(me.id)), 管理员暂停: !!(await 我的回收暂停(me.id)) }
     : null;
   const 接收档 = 接收设置 && (await 停表开着()) ? { 付费: 接收日历开着(), 今天: 北京日(接收现在()) } : null;
+  const 不渲染项 = await 不渲染设置项(企业版(), 可看 && !只读);
   return (
+    <系统管理员提供 值={范围.身份 === "系统管理员"}>
     <SettingsView
       接收设置={接收设置}
       接收档={接收档}
+      不渲染项={不渲染项}
       财务提成比例={财务提成比例}
       项目设置={项目设置 && { ...项目设置, ...(财务板块开着() && { 财务板块开: true }), 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 能配每人提成比例: !!项目设置.提成比例 && 能配每人提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       企业选项块={企业选项块}
@@ -558,5 +563,6 @@ export default async function SettingsBody() {
         ...(无效数们 ? { 无效跟进数: 无效数们.get(u.id) ?? 0 } : {}),
       }))}
     />
+    </系统管理员提供>
   );
 }

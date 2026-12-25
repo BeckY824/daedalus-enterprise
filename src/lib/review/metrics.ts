@@ -20,7 +20,7 @@ import { 本位币份, 待核算数, type 带别币金额 } from "@/lib/project/
 import type { 组织规则 } from "@/lib/project/org-rules";
 import { 本套位置 } from "@/lib/project/nodes";
 import { 不算新建, 新建项目数 } from "./new-projects";
-import { 节点超时天数 } from "@/lib/project/timeout";
+import { 节点超时天数, 超时回收在跑 } from "@/lib/project/timeout";
 import {
   字典of, 是交付, 项目在阶段, 本套名, 后售培育名,
   type 阶段, type 阶段字典,
@@ -837,7 +837,7 @@ export function 按节点数(们: readonly { node: string }[], 字典: 阶段字
 
 /** 回收提醒。同 review-extras.ts 回收条们。超时回收没开 = 不摆条 */
 export function 回收提醒(规则: 组织规则, 字典: 阶段字典, 各节点数: ReadonlyMap<string, number>): { 开: boolean; 条: { 阶段: "线索" | "商机"; 节点: string; 天数: number; 数: number }[]; 总数: number } {
-  if (!规则.超时回收.开) return { 开: false, 条: [], 总数: 0 };
+  if (!超时回收在跑(规则)) return { 开: false, 条: [], 总数: 0 };
   const 条: { 阶段: "线索" | "商机"; 节点: string; 天数: number; 数: number }[] = [];
   for (const 阶段 of ["线索", "商机"] as const)
     for (const 节点 of 字典.节点们[阶段]) {

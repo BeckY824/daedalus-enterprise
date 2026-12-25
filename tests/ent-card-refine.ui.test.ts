@@ -181,7 +181,7 @@ const 三卡头 = (page: Page) => Promise.all([
 const 值起点 = (page: Page, sel: string) => page.locator(sel).evaluateAll(es => es.filter(e => e.getBoundingClientRect().width > 0).map(e => Math.round(e.getBoundingClientRect().x - e.closest(".ant-card")!.getBoundingClientRect().x)));
 const 字 = (page: Page, sel: string) => page.locator(sel).first().evaluate(e => { const s = getComputedStyle(e); return { 号: s.fontSize, 重: s.fontWeight, 色: s.color }; });
 
-it("三栏（1024 / 1280 / 1366）：卡头同一条顶线、都 48；卡四边 1px --field-line、圆角 10、淡影；卡距 12；没有横向滚动", async () => {
+it("三栏（1024 / 1280 / 1366）：卡头同一条顶线、都 48；卡四边 1px --field-line、圆角 20、淡影；卡距 12；没有横向滚动", async () => {
   for (const [w, o] of [[1024, {}], [1280, {}], [1366, { 单: true }]] as const) {
     const { page, errors, close } = await 开(w, o);
     try {
@@ -191,7 +191,7 @@ it("三栏（1024 / 1280 / 1366）：卡头同一条顶线、都 48；卡四边 
       const 头高 = await page.locator(".rec-page .proj-fold > .ant-card > .ant-card-head").evaluateAll(es => [...new Set(es.map(e => Math.round(e.getBoundingClientRect().height)))]);
       expect(头高, `宽 ${w}：所有卡头（开着、收着、连体）都 48`).toEqual([48]);
       const 卡们 = await page.locator(".rec-page :is(.proj-fold > .ant-card, .ant-card.cd-proc)").evaluateAll(es => es.map(e => { const s = getComputedStyle(e); return `${s.borderTopWidth} ${s.borderTopLeftRadius} ${s.boxShadow}`; }));
-      expect(new Set(卡们), `宽 ${w}`).toEqual(new Set(["0px 14px none"])); // 12-08 起同首页白卡：无描边无影、圆角 --r-pop（14）
+      expect(new Set(卡们), `宽 ${w}`).toEqual(new Set(["0px 20px none"])); // 12-08 起同首页白卡：无描边无影、圆角 --r-pop（20）
       // 卡距 12：左栏上下两张、中栏进程卡和搜索框、栏与栏
       const 左卡 = page.locator(".rec-rail-blocks > .proj-fold");
       const [a, b] = await Promise.all([框(左卡.nth(0)), 框(左卡.nth(1))]);
@@ -294,6 +294,7 @@ it("收起钮：卡头最右 32 纯图标（无框、无底），悬停才出 --
   for (const w of [1280, 390]) {
     const { page, errors, close } = await 开(w);
     try {
+      if (w === 390) await page.getByTestId("cust-profile-row").click(); // 手机默认收起客户资料（T-1107），先点开
       const 钮 = page.locator(".rec-rail-blocks > .proj-fold > .proj-fold-btn").first();
       const 头 = await 框(page.locator(".rec-rail-blocks > .proj-fold > .ant-card > .ant-card-head").first());
       const b = await 框(钮);

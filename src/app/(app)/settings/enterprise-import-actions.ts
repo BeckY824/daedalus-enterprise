@@ -77,7 +77,7 @@ export type 批次行 = {
   完成时间: string | null;
   撤回时间: string | null;
   /** 最近一次撤回 / 恢复的账 */
-  撤回账: { 动作: string; 删掉: number; 还原: number; 恢复: number; 留下数: number; 留下: string[] } | null;
+  撤回账: { 动作: string; 改挂?: number; 删掉: number; 还原: number; 恢复: number; 留下数: number; 留下: string[] } | null;
   /** 行写了、有的格没写进去的有几处（失败的行不算）；和写完框、报告同一个数（T-0944） */
   没写格: 没写格;
   /** 写不进去的那几条（最多列 50 条） */

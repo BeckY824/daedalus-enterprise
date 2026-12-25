@@ -25,7 +25,7 @@
   .shell [data-rail-tip]:is(:hover, :focus-visible)::after {
     content: attr(data-rail-tip);
     position: fixed; left: calc(var(--rail-w) + 8px); z-index: var(--z-pop);
-    padding: 4px 10px; border-radius: var(--r-card); white-space: nowrap; pointer-events: none;
+    padding: 4px 10px; border-radius: var(--r-ctl); white-space: nowrap; pointer-events: none;
     font-size: var(--fs-note); font-weight: 400; line-height: 1.5; color: var(--ink);
     background: var(--sc-glass);
     -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);

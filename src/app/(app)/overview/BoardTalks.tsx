@@ -136,7 +136,7 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
             pageSize={复盘列表每页}
             total={数.总数}
             showSizeChanger={false}
-            showTotal={(n) => `共 ${n} 条`}
+            showTotal={(n) => `共 ${千分(n)} 条`}
             onChange={(p) => 改({ p })}
           />
         )}

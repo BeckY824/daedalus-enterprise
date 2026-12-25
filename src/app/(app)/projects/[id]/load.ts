@@ -1,6 +1,6 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 读财务挂载 } from "./finance/load";
-import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of } from "./load-process";
+import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, 主联系人看不到of } from "./load-process";
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -90,8 +90,7 @@ import { 去空, 有值 } from "@/lib/empty-value";
 import { 客户页项目地址, 带通知参数, type 通知参数 } from "@/lib/project/customer-detail-href";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
-import { 能动定时 } from "@/lib/enterprise/scheduled-assign";
-import { 客户在谁名下 } from "@/lib/enterprise/reply-overdue";
+import { 能动定时 } from "@/lib/enterprise/scheduled-assign"; import { 客户在谁名下 } from "@/lib/enterprise/reply-overdue";
 import { 放弃资格 } from "@/lib/enterprise/lead-giveup";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
@@ -99,8 +98,7 @@ import { 已开票格of, 已开票不能合并, 已开票了, 开票按金额开
 import { 改写合同列, 套合同合计 } from "@/lib/project/contracts-db";
 import { 改写已开票列 } from "@/lib/project/proof-db";
 import { 合同卡数据of } from "@/lib/project/contract-card-db";
-import { 多合同开着 } from "@/lib/project/contracts-switch";
-import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 多合同开着 } from "@/lib/project/contracts-switch"; import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 凭证卡数据of, 撤销确认入口of } from "@/lib/project/proof-card-db";
 import { 能切金额待核 } from "@/lib/project/amount-pending"; import { 节点理由显示 } from "@/lib/project/lead-verify-words";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
@@ -655,7 +653,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 指定分配时间（PR3）：还没到点的定时，详情上写时间和分给谁；录入人、能分配的人能改 / 取消 / 改成现在分配
     ...(企业 && p.scheduledAssignAt && p.awaitAssignAt && !p.pooledAt ? { 定时分配: {
       时间: 时刻转北京墙钟(p.scheduledAssignAt)!, 给谁: p.scheduledAssignTo ? 叫(p.scheduledAssignTo) ?? "已不在的成员" : null, 能动: !!org && 能动定时(me, p, org), ...(!p.scheduledAssignTo && !自动分配能用() ? { 没开通: true as const } : {}),
-    } } : {}), 要下一步, 能记沟通, ...(能记售后回访 ? { 能记售后回访: true } : {}), ...(能排下次回访 ? { 能排下次回访: true } : {}), 组员记沟通: 能记沟通 && !能改, 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, ...财务挂, ...(导入订单豁免 ? { 导入订单豁免: true as const } : {}), 不给推, 不给推谁能推, 交付只在尾款, 能改节点: 节点能改, ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转, ...(转让不给 ? { 转让不给 } : {}),
+    } } : {}), 要下一步, 能记沟通, ...(能记售后回访 ? { 能记售后回访: true } : {}), ...(能排下次回访 ? { 能排下次回访: true } : {}), 组员记沟通: 能记沟通 && !能改,
+    // 组员加不加得了这位客户的联系人：和 saveContact 同两道（只读客户、客户事项挡）。加不了的，记沟通框不给「去加联系人」
+    ...(能记沟通 && !能改 && 露资料 && ((await 只读客户(defaultClient, p.customer)) || (await 客户事项挡(me, p.customerId))) ? { 联系人加不了: true as const } : {}), 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, ...财务挂, ...(导入订单豁免 ? { 导入订单豁免: true as const } : {}), 不给推, 不给推谁能推, 交付只在尾款, 能改节点: 节点能改, ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转, ...(转让不给 ? { 转让不给 } : {}),
     // 转给谁以后自己还看得到（11-03 A5-3）：总管理、上级转给下属照样能看，提示不说「看不到」，转完也不跳回列表。
     // 按转完的样子算：转让走 换负责人，同时清待分配（owner-write.ts）——不清的话本线管理靠「待分配放开」看得到，会误算成转给圈外的人也还能看（#392 审查）
     ...(企业版() && 能转 && org && 原负责人在市场手里(org, p.ownerId) ? { 原是市场成员: true } : {}),
@@ -697,6 +697,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...进程段,
     ...(企业 && !能改 && 露资料 && 能记沟通 ? await 可选联系人of(p.customerId) : {}),
     ...(能记沟通 && !别线客户 && 客户入口 !== "详情" && p.contactId ? await 记沟通联系人of(p.contactId, (名) => 公海名打码(名, !!p.customer.pool)) : {}),
+    ...(能改 && p.contactId && (别线客户 || !露 || !p.contact) ? await 主联系人看不到of(p.contactId) : {}),
     followUps: 可见沟通
       .map((f) => {
         const 编 = 编号.get(f.followUp.id);

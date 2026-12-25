@@ -21,6 +21,7 @@ import { PROVIDERS, 认服务商 } from "@/lib/providers";
 import { MCP令牌变量, MCP接入命令 } from "@/lib/mcp/commands";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { useFlip } from "./use-flip";
 
 export type LlmView = {
   /** ui：界面里填的；cloud：桌面端登录的云端账号给的；env：运维在 .env 里配的；null：未配置 */
@@ -378,6 +379,8 @@ function AssistBlock({ 企业版 }: { 企业版: boolean }) {
   const [状态, set状态] = useState<{ 可用: boolean; 已开: boolean } | null>(null);
   const [忙, set忙] = useState(false);
 
+  const [显, 先变] = useFlip();
+
   useEffect(() => {
     查自动判断().then(set状态).catch(() => {});
   }, []);
@@ -387,7 +390,7 @@ function AssistBlock({ 企业版 }: { 企业版: boolean }) {
   async function 切(开: boolean) {
     set忙(true);
     try {
-      await 设自动判断开关(开);
+      await 先变(!开, 开, () => 设自动判断开关(开));
       set状态((v) => (v ? { ...v, 已开: 开 } : v));
       就地.success(开 ? "已打开，导入第 1 步会多一颗「让 AI 认一下」" : "已关掉，导入只用内置的表头对照规则");
     } catch {
@@ -403,7 +406,7 @@ function AssistBlock({ 企业版 }: { 企业版: boolean }) {
       <h4>
         导入时让 AI 认列
         <Switch data-set-id="ai.import_clean"
-          checked={状态.已开}
+          checked={显(状态.已开)}
           loading={忙}
           onChange={切}
           style={{ marginLeft: 12 }}
@@ -545,6 +548,8 @@ function ResearchSwitchBlock() {
   const [状态, set状态] = useState<{ 可用: boolean; 已开: boolean } | null>(null);
   const [忙, set忙] = useState(false);
 
+  const [显, 先变] = useFlip();
+
   useEffect(() => {
     查客户背调开关().then(set状态).catch(() => {});
   }, []);
@@ -554,7 +559,7 @@ function ResearchSwitchBlock() {
   async function 切(开: boolean) {
     set忙(true);
     try {
-      await 设客户背调开关(开);
+      await 先变(!开, 开, () => 设客户背调开关(开));
       set状态((v) => (v ? { ...v, 已开: 开 } : v));
       就地.success(开 ? "已打开，刷新页面后客户详情和首页就有背调入口" : "已关掉，背调入口刷新页面后消失；已经在跑的会跑完，以前存下的背调结果不受影响");
     } catch {
@@ -569,7 +574,7 @@ function ResearchSwitchBlock() {
       {提示条}
       <h4>
         客户背调
-        <Switch data-set-id="ai.coach_review" checked={状态.已开} loading={忙} onChange={切} checkedChildren="开" unCheckedChildren="关" />
+        <Switch data-set-id="ai.coach_review" checked={显(状态.已开)} loading={忙} onChange={切} checkedChildren="开" unCheckedChildren="关" />
       </h4>
       <p>
         打开后，能编辑客户的人可以在客户详情发起背调，首页也能「帮我背调 X」。背调会联网搜索、读公开网页，每人每天有次数上限，跑一次约几分钟。

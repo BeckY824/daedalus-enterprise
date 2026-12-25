@@ -367,7 +367,8 @@ test("10. 打错的地址是中文那张 404；旧书签 /reports 是服务端�
 /* J-182：找回密码页原来叫人去「设置管理 → 用户管理」，那地方早就叫「设置 → 成员与部门」了——忘了密码的人照着找不到 */
 test("11. 找回密码页（自部署）指的路是「设置 → 成员与部门」", async ({ page }) => {
   await page.goto("/forgot");
-  await expect(page.locator(".auth-alt").first()).toContainText("设置 → 成员与部门");
+  // 企业版忘记密码页改为请系统管理员重置（T-1110），不再指菜单路径
+  await expect(page.locator("body")).toContainText(企业版 ? "请系统管理员重置" : "设置 → 成员与部门");
   await expect(page.locator("body")).not.toContainText("用户管理");
   await expect(page.locator("body")).not.toContainText("设置管理");
 });

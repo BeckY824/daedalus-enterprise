@@ -12,6 +12,7 @@ import {
   type 沟通档, type 主题范围, type 主题状态筛, type 复盘主题, type 复盘主题行,
 } from "@/lib/project/review-tabs";
 import FilterSelect from "@/components/FilterSelect";
+import { 千分 } from "./data-fmt";
 
 /** 这几个键只属于某一档：换档时丢掉，页码也回第一页 */
 const 沟通键 = ["t", "tf", "tt", "m"];
@@ -147,7 +148,7 @@ export default function BoardTopics({ 数, 范围, 状态 = "" }: { 数: 复盘�
             pageSize={复盘列表每页}
             total={数.总数}
             showSizeChanger={false}
-            showTotal={(n) => `共 ${n} 条`}
+            showTotal={(n) => `共 ${千分(n)} 条`}
             onChange={(p) => 改({ p })}
           />
         )}

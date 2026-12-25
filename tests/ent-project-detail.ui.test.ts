@@ -34,6 +34,8 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=async(...a)=>{(window.__身份存||=[]).push(a);return{ok:true}},解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=async(...a)=>{(window.__角色存||=[]).push(a);return{ok:true}},解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
+  // T-1116：渠道级联框真页面是分包载入的。window.__级联慢 时停在和 ChannelPicker 一样的置灰占位框，测试调 __放级联() 才换成真框
+  stub(/^\.\/ChannelCascader$/, "import {useEffect,useState} from 'react';import 真 from '@/components/ChannelCascader';export default function C(p){const [好,set]=useState(!window.__级联慢);useEffect(()=>{window.__放级联=()=>set(true)},[]);return 好?<真 {...p}/>:<input disabled aria-label='渠道选择正在载入'/>}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -5094,4 +5096,25 @@ describe("T-1086 手写原因：项目详情三处", () => {
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
+});
+
+it.each([false, true])("T-1116 补填小框第一格是渠道下拉：框载入后焦点落在它上（中途点到别处 = %s，就不抢）", async (点走) => {
+  const { page, errors } = await open(true); // 框里按必填目录排：另一项要排在项目来源后面，渠道格才是第一格
+  try {
+    await page.evaluate(() => {
+      Object.assign(window, { __级联慢: true });
+      (window as unknown as { __over: (x: unknown) => void }).__over({ phase: "线索", node: "潜客培育", 项目来源: null, channelId: null, 渠道们: [{ id: "ch1", name: "渠道一", attr: null, platform: null, active: true }], 必填: { 配了: ["项目来源", "合同金额"], 还差: ["项目来源", "合同金额"] } });
+    });
+    await page.waitForFunction(() => document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("线索"));
+    await page.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" }).click();
+    expect(await page.locator(".pd-fill-pop [data-required]").first().getAttribute("data-required")).toBe("项目来源");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-required") === "项目来源");
+    const 别格 = page.locator('.pd-fill-pop [data-required="合同金额"] input').first();
+    if (点走) await 别格.focus();
+    await page.evaluate(() => (window as unknown as { __放级联: () => void }).__放级联());
+    const 渠道框 = page.locator('.pd-fill-pop [data-required="项目来源"] input[role="combobox"]');
+    await 渠道框.waitFor();
+    await expect.poll(() => (点走 ? 别格 : 渠道框).evaluate((e) => e === document.activeElement)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

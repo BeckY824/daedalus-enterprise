@@ -207,8 +207,6 @@ const 快捷说明: Record<快捷, string> = {
  * 筛选值、地址栏参数还是「无效客户」（老链接不坏）。和 设置 → 回收站（删掉的记录，30 天后清）是两回事
  */
 const 公海回收站 = "公海回收站";
-/** 回收站里分段不选中任何池：给 Segmented 一个不在选项里的值 */
-const 回收站无选中 = "__回收站__";
 const 快捷叫法 = (k: 快捷): string => (k === "无效客户" ? 公海回收站 : k);
 
 const 无效原因 = 无效客户不能领短话;
@@ -1068,15 +1066,14 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
   const 筛选 = (
     <div className="pool-bar">
       <div className="pool-pools">
-        {手机 ? (
-          <FilterSelect aria-label="公海属性" className="pool-pick-attr" value={回收站开 ? undefined : f.attr || "全部"} placeholder="正常公海" popupMatchSelectWidth={false}
+        {/* 在回收站里五个池页签收起，只留返回和回收站键（T-1109）；回正常公海走返回键 */}
+        {回收站开 ? <Button type="link" className="pool-back nowrap" onClick={() => 离开回收站()}>← 返回正常公海</Button> : 手机 ? (
+          <FilterSelect aria-label="公海属性" className="pool-pick-attr" value={f.attr || "全部"} popupMatchSelectWidth={false}
             onChange={(v) => 点池(v === "全部" ? "" : String(v))} options={池选项} />
         ) : (
-          // 在回收站里：池子都不亮（取消激活），点任一个回到正常公海（三.2 / 交互专项 5）；值给一个不在选项里的占位
-          <Segmented aria-label="公海属性" className="pool-seg-attr" value={回收站开 ? 回收站无选中 : f.attr || "全部"}
+          <Segmented aria-label="公海属性" className="pool-seg-attr" value={f.attr || "全部"}
             onChange={(v) => 点池(v === "全部" ? "" : String(v))} options={池选项} />
         )}
-        {回收站开 && <Button type="link" className="pool-back nowrap" onClick={() => 离开回收站()}>← 返回正常公海</Button>}
         <Button className="pool-bin nowrap" aria-pressed={回收站开}
           title={`标了无效的客户都在这里：全员看得到、查重查得到，不会自动删${f.attr ? `；数字是${f.attr}里的` : ""}`}
           onClick={切回收站}>

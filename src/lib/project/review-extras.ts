@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 排原因行 } from "@/lib/project/blocker-rules";
 import type { 组织规则 } from "./org-rules";
-import { 节点超时天数 } from "./timeout";
+import { 节点超时天数, 超时回收在跑 } from "./timeout";
 import { 本套名, type 阶段字典 } from "./stage-dict";
 
 /**
@@ -25,7 +25,7 @@ export type 回收条 = { 阶段: "线索" | "商机"; 节点: string; 天数: n
 export type 回收提醒 = { 开: boolean; 条: 回收条[]; 总数: number };
 
 export function 回收条们(规则: 组织规则, 字典: 阶段字典, 各节点数: ReadonlyMap<string, number>): 回收提醒 {
-  if (!规则.超时回收.开) return { 开: false, 条: [], 总数: 0 };
+  if (!超时回收在跑(规则)) return { 开: false, 条: [], 总数: 0 };
   const 条: 回收条[] = [];
   for (const 阶段 of ["线索", "商机"] as const)
     for (const 节点 of 字典.节点们[阶段]) {

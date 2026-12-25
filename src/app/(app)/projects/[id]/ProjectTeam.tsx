@@ -61,7 +61,7 @@ export function ProjectEditModal({
   p: {
     /** 多合同开着且有合同行时合同金额一格只读（金额第二刀 H） */
     合同卡?: { 合同们: readonly unknown[] };
-    id: string; name: string; ownerId: string; amount: number; currency: string; remark: string | null; contactId: string | null; expectedDealAt?: string | null; channelId?: string | null;
+    id: string; name: string; ownerId: string; amount: number; currency: string; remark: string | null; contactId: string | null; 主联系人看不到?: true; expectedDealAt?: string | null; channelId?: string | null;
     /** 企业版才传；不传 = 不摆、不交 */
     level?: string | null;
     /** 企业版才传：现值 + 字典选项；不传 = 不摆、不交；没改不交 */
@@ -236,7 +236,7 @@ export function ProjectEditModal({
           style={{ width: "100%" }}
           allowClear
           aria-label="主联系人"
-          placeholder={未选占位}
+          placeholder={p.主联系人看不到 ? "已设主联系人（你看不到）" : 未选占位}
           value={d.contactId ?? undefined}
           options={[不填项, ...联系人们.map((c) => ({ value: c.id, label: c.position ? `${c.name} · ${c.position}` : c.name }))]}
           onChange={(v?: string) => 改({ contactId: 去不填(v) })}

@@ -122,7 +122,7 @@ export function 定位到附件格(项: string): boolean {
  * 「完成节点」框（M-节点-05/09，11-03 一窗填完）：还差的必填直接摆输入，控件和页面上编辑这一项时一样；
  * 点一个按钮存齐并推进。存的逻辑在 lib/project/required-fill.ts，校验、权限都在原来的 action 里
  */
-export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 刷新, 主钮字 = "保存并完成节点", on没推, 拦关 }: {
+export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了话, 现在在, 能推进, 完成不了, 完成到字, 交付还差, 忙, on完成, on关, on去, 读草稿, 留草稿, 主钮字 = "保存并完成节点", on没推, 拦关 }: {
   p: 项目详情;
   联系人们: 联系人[];
   能就地改: boolean;
@@ -143,9 +143,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   /** 关了框再回来（去记沟通、传附件）草稿还在：放在 ProjectDetail 上，按项目分开 */
   读草稿: () => 草稿们 | undefined;
   留草稿: (草稿: 草稿们) => void;
-  /** 不在项目页里用（看板拖动的就地补填）：存完怎么拿到新的 p。不给就 router.refresh */
-  刷新?: () => Promise<void>;
-  /** 客户 / 项目详情写「保存并推进」（T-0917）；看板拖动照旧 */
+  /** 客户 / 项目详情写「保存并推进」（T-0917） */
   主钮字?: string;
   /** 存完还没推、框先没了（别人推走、自己关了框）：在 = 点的时候停在哪；整句 = 直接说这句 */
   on没推?: (在: string, 整句?: string) => void;
@@ -306,14 +304,13 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     if (接着 === "关窗" && !失败几项) {
       稿.存好了();
       on关();
-      if (刷新) void 刷新();
-      else router.refresh();
+      router.refresh();
       return;
     }
     if (框没了.current && 想 === "推") 报没推.current?.(点时在.current, 失败几项 ? `${失败几项} 项没存上，没推进；填的还在，点「完成节点」接着填` : undefined);
     else if (接着 === "推") 刷完要.current = true;
     // 登录失效时不刷新：一刷就跳去登录页，格里的字就丢了（T-1113）
-    if (!Object.values(果.失败).some((x) => x === 失效带字话 || x === 失效话)) 开始刷新(async () => { if (刷新) await 刷新(); else router.refresh(); });
+    if (!Object.values(果.失败).some((x) => x === 失效带字话 || x === 失效话)) 开始刷新(() => router.refresh());
   };
 
   /** 下拉、文本、数字、日期…和项目卡 / 编辑项目框里同一套控件 */

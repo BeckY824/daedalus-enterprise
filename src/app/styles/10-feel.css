@@ -291,7 +291,7 @@ body:has(.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open) { --fb
 body:has(.update-bar) .ant-message { margin-top: 36px; }
 .undo-bar { position: fixed; left: 50%; top: var(--fb-top); z-index: 1060; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px;
-  border-radius: var(--r-card); border: 0; box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
+  border-radius: var(--r-ctl); border: 0; box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
   background: var(--panel);
   font-size: var(--fs-body); color: var(--ink); animation: undo-in var(--t) var(--ease-spring) both; }
 .undo-bar[data-out] { animation: undo-out var(--t-fast) var(--ease) both; pointer-events: none; }
@@ -322,7 +322,7 @@ body:has(.update-bar) .ant-message { margin-top: 36px; }
 /* antd message（保存失败、背调、不计入提醒……）同一套：顶部居中白条 + 左侧语义圆点，不要彩底彩边；
    位置由 App 的 message.top = var(--fb-top) 给（layout.tsx） */
 :root:root .ant-message .ant-message-notice-content {
-  padding: 10px 16px; border-radius: var(--r-card); box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
+  padding: 10px 16px; border-radius: var(--r-ctl); box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
   font-size: var(--fs-body); color: var(--ink);
 }
 :root:root .ant-message .ant-message-custom-content { display: inline-flex; align-items: center; gap: 10px; }
@@ -493,7 +493,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .mcp-block p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: 1.7; max-width: 60ch; }
 /* 命令要能一眼看出是「拿去粘贴的一整条」：等宽、可横滚、不折行 */
 .mcp-cmd { display: flex; align-items: center; gap: var(--s2); padding: 8px 10px; margin-bottom: 8px;
-  background: var(--workbench); border: 1px solid var(--line); border-radius: var(--r-card); }
+  background: var(--workbench); border: 1px solid var(--line); border-radius: var(--r-ctl); }
 .mcp-cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: var(--fs-min);
   font-family: var(--font-mono); color: var(--ink); }
 .mcp-hint { margin-bottom: 10px; }

@@ -427,6 +427,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   /** 输入框底下摆不摆那排建议问题：只在还没问过、且库里有东西的时候 */
   const 摆建议 = !视图中 && empty && !空库 && suggestions.length > 0 && 模式 === "宽";
   const 问这条 = async (x: Suggestion, 从?: HTMLElement) => {
+    x.记?.();
     if (x.kind === "fill" && 点快捷提问(x.question, running != null) !== "填") {
       // T-0282：句子完整、没有待填的空，点了直接发；正在回答时点了不重复发（要排队请在输入框里回车）
       if (点快捷提问(x.question, running != null) === "发") submit(x.question);

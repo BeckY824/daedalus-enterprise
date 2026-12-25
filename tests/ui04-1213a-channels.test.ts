@@ -50,7 +50,7 @@ describe("2-一-2d 底表", () => {
   });
   it("页底避让 AI 浮球已有：正文底留 --ai-room，渠道页不在例外里", () => {
     const 坞 = 读("src/app/styles/11-ai-dock.css");
-    expect(坞).toContain(".has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--ai-room) !important; }");
+    expect(坞).toContain(".has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--main-pb, var(--ai-room)) !important; }");
     expect(坞).not.toMatch(/:has\(:is\([^)]*chan-/);
   });
 });

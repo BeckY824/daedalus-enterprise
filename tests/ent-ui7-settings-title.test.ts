@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { 读全局样式 } from "./css-read";
+import { 落点 } from "@/lib/enterprise/settings-groups";
 
 // 12-16 提前设置页小修的源码守卫（U-15 ①⑥ 与旧链接）。度量类（真实宽度、截断）以 PR CI 的界面用例和 3703 实操为准
 const 读 = (p: string) => readFileSync(p, "utf8");
@@ -20,8 +21,11 @@ describe("U-15 设置页", () => {
     expect(id).not.toMatch(/<b>全公司规则<\/b>/);
     expect(读(设置 + "LicenseTab.tsx")).not.toMatch(/<Card title="授权信息"/);
   });
-  it("旧链接 ?tab=switches 没有段时，落到功能开关卡所在的段（落 不为空才会滚）", () => {
+  it("旧链接 ?tab=switches 落到功能开关卡所在的段（落 不为空才会滚）", () => {
+    // T-1106 起功能开关自成一组一段，落点直接给出段，不再要「只给了组、再补段」那一手
+    expect(落点("switches", ["profile", "members", "switches"])).toEqual({ 组: "switches", 段: "switches" });
     const v = 读(设置 + "SettingsView.tsx");
-    expect(v).toMatch(/const 落 = 点\?\.段 \?\? \(点\?\.只开关 \? 注册表按id\.get\("org\.switch\.market_judge"\)\?\.段 \?\? null : null\)/);
+    expect(v).toContain("const 落 = 点?.段 ?? null;");
+    expect(v).toContain("if (落) 跳到(落);");
   });
 });

@@ -162,7 +162,7 @@
 .proj-stage-stay { flex: none; color: var(--text-muted); font-size: var(--fs-min); font-weight: 400; }
 /* 1214A-ui25：当前一步（带「已停留 N 天」）最宽不超过这排扣掉右端出口后剩下的宽：再长就省略号，不被出口压（出口 ≤ 160，手机 ≤ 96） */
 :root:root .proj-stage-node.is-cur { flex: 1 0 auto; max-width: max(var(--stage-node-w), calc(100% - 160px)); }
-:root:root .proj-stage-nodes > .proj-stage-exit { flex: 0 0 auto; min-width: 0; max-width: 160px; border: 0; background: var(--hover); border-radius: 0; position: sticky; right: 0; z-index: 2; color: var(--text-muted); }
+:root:root .proj-stage-nodes > .proj-stage-exit { flex: 0 0 auto; min-width: 0; max-width: 160px; border: 0; background: var(--hover); border-radius: 0 var(--r-ctl) var(--r-ctl) 0; position: sticky; right: 0; z-index: 2; color: var(--text-muted); }
 :root:root .proj-stage-nodes > .proj-stage-exit.is-done { color: var(--success-text); }
 /* 项目资料只显已填：藏没填的行，点「展开没填的」才摆（空值照旧写「—」） */
 .proj-info-fill { display: contents; }
@@ -193,7 +193,7 @@
 :root:root .ant-alert {
   background: var(--panel);
   border: 0;
-  border-radius: var(--r-card);
+  border-radius: var(--r-ctl);
   box-shadow: var(--sc-edge), var(--sc-bar-shadow);
   padding: 8px 12px;
   align-items: center;
@@ -275,7 +275,7 @@
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   backdrop-filter: blur(14px) saturate(1.4);
   box-shadow: var(--sc-edge), 0 6px 24px rgb(0 0 0 / 0.10);
-  border-radius: var(--r-card);
+  border-radius: var(--r-ctl);
 }
 :root:root .ant-tooltip .ant-tooltip-arrow { display: none; }
 /* K1-6：浮层 tooltip 底改不透明（--panel），仍留磨砂和柔影；不再透出底层文字（渠道页「进公海 ?」） */

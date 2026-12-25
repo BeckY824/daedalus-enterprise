@@ -22,9 +22,9 @@ export type 根目录图 = "首页" | "复盘" | "渠道" | "公海" | "客户" 
 export const 开票入口 = "/invoicing";
 /** 发货待办（T-1056）：生产、发运名单里的人和系统管理员；没有业务角色的岗位账号登录只有这一页 */
 export const 发货待办入口 = "/shipping";
-/** 主管工作台（二阶段 6.3）：功能开关开着、且是销售管理 / 总管理 / 系统管理员 / 销售教练 / 管理员才有这一项；开关关着没有入口，地址直开 404 */
+/** 销售管理工作台（二阶段 6.3）：功能开关开着、且是销售管理 / 总管理 / 系统管理员 / 销售教练 / 管理员才有这一项；开关关着没有入口，地址直开说「还没打开」 */
 export const 教练台入口 = "/coach-desk";
-/** 能力矩阵（二阶段 6.3 第四块）：能力打分开关开着、且有资格看（同主管工作台）才有这一项；开关关着没有入口，地址直开 404 */
+/** 能力矩阵（二阶段 6.3 第四块）：能力打分开关开着、且有资格看（同销售管理工作台）才有这一项；开关关着没有入口，地址直开 404 */
 export const 能力矩阵入口 = "/skill-score";
 /** 话术库（6.3，12-11）：功能开关开着才有，名单里的角色可见（script-roles.ts；只因勾了录音确认角色的人也有，直达待确认）；左栏最后一项 */
 export const 话术库入口 = "/script-library";
@@ -81,7 +81,7 @@ export function 企业版页名(pathname: string, pool: string | null, 客户叫
   if (在(pathname, "/settings")) return "设置";
   if (在(pathname, "/projects/handover")) return "离职交接";
   if (在(pathname, "/objections")) return "转让与合并异议";
-  if (在(pathname, 教练台入口)) return "主管工作台";
+  if (在(pathname, 教练台入口)) return "销售管理工作台";
   if (在(pathname, 能力矩阵入口)) return "能力矩阵";
   if (在(pathname, "/projects/attach")) return "重复客户处理";
   // 项目页亮「客户」（左栏没有「项目」了），标签页标题照旧叫「项目」

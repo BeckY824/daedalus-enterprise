@@ -19,7 +19,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
-import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move";
+import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move"; import { 人退回录音通知 } from "@/lib/enterprise/coach-rec-notice";
 import { 交接卡点 } from "@/lib/project/blocker";
 import { 带走并记下在事务里 } from "@/lib/carry-over-db";
 import { 交接分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
@@ -363,6 +363,7 @@ export async function 确认交接(id: string): Promise<结果> {
     const 记分配 = await 规则开着("线索分配");
     // 持有上限和转在同一个事务里（M-公海-18）：先记下接手人名下原有几个，全部转完再数，超了抛错整笔回滚，交接还是待确认
     const 同事待分配: 同事待分配条[] = [];
+    let 录音项目: string[] = [];
     const 整批 = await 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
       同事待分配.length = 0; // 重试时清掉上一轮收的
       if (!(await 了结(tx, h.id, "已确认", me))) return null;
@@ -370,7 +371,7 @@ export async function 确认交接(id: string): Promise<结果> {
       const 分 = await 停用分拣(tx, h.fromUserId, 方式, true);
       const 项目 = await 离职转给接手人(tx, 分, h.fromUserId, me.id, h.byUserId, 记分配, 同事待分配);
       // 发起到确认之间又该进公海的（方式 = 公海），这时一起放
-      await 离职放进公海(tx, 分, h.byUserId);
+      录音项目 = await 离职放进公海(tx, 分, h.byUserId);
       // 企业版卡点：确认了才跟着转给接手人；项目在公海里的回看板
       await 交接卡点(tx, h.fromUserId, me.id, h.byUserId, 分.进公海项目);
       await 整批核上限(tx, 起, "交接", 确认超上限尾);
@@ -381,6 +382,7 @@ export async function 确认交接(id: string): Promise<结果> {
     if (!整批.ok) return { ok: false, error: 整批.超 };
     if (!整批.值) return { ok: false, error: 已处理 };
     const { 分, 项目 } = 整批.值;
+    await 人退回录音通知(h.byUserId, 录音项目); // T-1173：放进公海是发起人选的
     await 尽力("进公海挂靠通知", () => 进公海挂靠通知(分.进公海客户)); // 进公海关掉的挂靠申请，事务提交了再通知申请人（P-挂靠-01 / 02）
     if (同事待分配.length) await 尽力("带走待分配通知", () => 离职带走待分配通知(h.fromUserId, me.id, 同事待分配)); // E-339
     const 从 = await 读原负责人名(h.fromUserId);

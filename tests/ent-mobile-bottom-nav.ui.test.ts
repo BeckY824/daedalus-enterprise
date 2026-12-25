@@ -97,6 +97,7 @@ describe("手机底部导航", () => {
         expect(await 去("客户")).toBe("/customers");
         expect(await 去("速记")).toBe("");
         await page.getByRole("dialog", { name: "速记" }).waitFor();
+        expect(await page.locator(".m-note-hint").innerText()).toContain("点「新建沟通」记");
         await page.keyboard.press("Escape");
         await page.getByRole("dialog", { name: "速记" }).waitFor({ state: "hidden" });
         expect(await 去("首页")).toBe("/dashboard");

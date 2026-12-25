@@ -4,7 +4,7 @@
  *   D09 成员表行内动作「图标 + 字」（编辑、停用、恢复、办离职），用 L-B 定的 .row-act 款；行上不标红；1024 / 1366 设置正文里不横滚、点得中；390 点击区 ≥44
  *   「总管理」角色标签红 → 灰（红按规则只给出问题；D1 实测）
  *   D19 设置卡片里的小节标题（Title 5）和卡头同号 15；D16 设置锁「已发给…」、首页模型备注的小字绿用 --success-text
- *   D22 层级：设置已改整页、无浮层（12-07）；看板闸门（.board-gate）在下拉（1050）之下
+ *   D22 层级：设置已改整页、无浮层（12-07）
  * 宽度：设置正文 1024 宽时 494、1366 宽时约 784（.set 1040 − 左栏 200 − 间距 − 卡片内边距），手机 390 约 358
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -25,7 +25,7 @@ beforeAll(async () => {
     const 们=[人('boss','老板'+长,['director']),人('u1','销售甲',['sales']),人('u2','管理员乙',['admin']),人('u3','走了的丙',['sales'],false)];
     const 日志=[{id:'a1',at:'2026-11-28T10:00:00.000Z',userName:'系统管理员',action:'update',entity:'Setting',summary:'改组织规则：超长摘要'+'x'.repeat(80),detail:JSON.stringify({公海:{持有上限开:true,默认上限:3},超长键:'v'.repeat(120)})}];
     window.__render=({页,宽,isAdmin,并入,回款})=>(window.__并入=并入,window.__回款=回款,createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
-      {页==='零件'?<><Typography.Title level={5}>状态显示名</Typography.Title><span className='set-lock-sent'>已发给总管理</span><span className='mp-note'>备注</span><div className='setm' data-k='setm'><Select open aria-label='下拉' options={[{value:'a',label:'甲'}]}/></div><div className='board-gate' data-k='gate'>没推过去</div></>:页==='回收站'?<TrashTab/>:页==='日志'?<AuditTab logs={日志}/>:<MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={isAdmin!==false} 用邮箱登录={false} 企业版 下属可停用={isAdmin===false?['u1']:[]}/>}
+      {页==='零件'?<><Typography.Title level={5}>状态显示名</Typography.Title><span className='set-lock-sent'>已发给总管理</span><span className='mp-note'>备注</span><div className='setm' data-k='setm'><Select open aria-label='下拉' options={[{value:'a',label:'甲'}]}/></div></>:页==='回收站'?<TrashTab/>:页==='日志'?<AuditTab logs={日志}/>:<MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={isAdmin!==false} 用邮箱登录={false} 企业版 下属可停用={isAdmin===false?['u1']:[]}/>}
     </div></BusinessProvider></App></ConfigProvider>));`);
   browser = await chromium.launch();
 }, 120_000);
@@ -189,7 +189,7 @@ it("D19 / D16：设置小节标题 15（同卡头）；「已发给…」、模�
   } finally { await page.close(); }
 });
 
-it("D22（12-07 改）：设置不再是浮层——设置页没有 .setm 浮层样式；看板闸门同气泡层（1030 < 下拉 1050），下拉在它上面", async () => {
+it("D22（12-07 改）：设置不再是浮层——设置页没有 .setm 浮层样式；下拉层级在气泡层（1030）之上", async () => {
   const { page, errors } = await 开("零件", 1366);
   try {
     // 设置内容就在正文区（.set-body）里，不是 fixed 浮层；旧 .setm 零件没有任何层级样式
@@ -197,7 +197,6 @@ it("D22（12-07 改）：设置不再是浮层——设置页没有 .setm 浮层
     expect(await 算(page, "[data-k=setm]", "z-index")).toBe("auto");
     expect(await page.locator(".set-body [data-k=setm]").count()).toBe(1);
     expect(await page.locator(".setm-box, .setm-scroll").count()).toBe(0);
-    expect(Number(await 算(page, "[data-k=gate]", "z-index"))).toBe(1030);
     const 下拉 = page.locator(".ant-select-dropdown").first();
     await 下拉.waitFor();
     expect(Number(await 下拉.evaluate((el) => getComputedStyle(el).zIndex))).toBeGreaterThan(1030);

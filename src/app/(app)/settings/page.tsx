@@ -1,4 +1,5 @@
 import "./settings-1214.css";
+import "./settings-frame.css";
 import SettingsBody from "./SettingsBody";
 
 /**

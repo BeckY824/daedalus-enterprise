@@ -110,7 +110,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
    外贸的 WhatsApp「+971 50 123 4567」（118）、邮箱都被折成两行（2026-10-06 F.1 走查） */
 .rec-field {
   display: grid; grid-template-columns: 66px minmax(0, 1fr); gap: 8px; align-items: start;
-  padding: 6px 8px; border-radius: var(--r-card); cursor: text; transition: background var(--t-fast) var(--ease);
+  padding: 6px 8px; border-radius: var(--r-ctl); cursor: text; transition: background var(--t-fast) var(--ease);
 }
 .rec-field:hover { background: var(--row-hover); }
 .rec-field-editing { background: var(--row-hover); cursor: default; }
@@ -134,7 +134,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-field-saving { opacity: 0.5; }
 .rec-field-hint { margin-top: var(--s1); font-size: var(--fs-min); color: var(--text-muted); }
 .rec-field-hint.rec-remark-src { margin: calc(var(--s1) * -1) 0 var(--s2); }
-.rec-mini { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--r-card); font-size: var(--fs-body); }
+.rec-mini { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--r-ctl); font-size: var(--fs-body); }
 .rec-mini:hover { background: var(--row-hover); }
 .rec-mini-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .rec-mini-m { font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
@@ -165,7 +165,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-mini-sub > .rec-mini-money { flex: none; overflow: visible; }
 .rec-empty { padding: 4px 8px 8px; font-size: var(--fs-note); color: var(--text-faint); }
 /* 企业版联系人小卡（10-27 会议：联系方式完整展示）：姓名 / 关键 / 职位一行，下面电话 / 邮箱 / 微信各一行，长了换行不截断 */
-.rec-contact { position: relative; padding: 6px 8px; border-radius: var(--r-card); font-size: var(--fs-body); }
+.rec-contact { position: relative; padding: 6px 8px; border-radius: var(--r-ctl); font-size: var(--fs-body); }
 .rec-contact:hover { background: var(--row-hover); }
 .rec-contact-h { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .rec-contact-h > .ant-tag { flex: none; }
@@ -228,9 +228,9 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .inv-range .ant-picker input::placeholder { color: var(--text-muted); }
 .inv-mark.ant-btn { border-radius: 999px; border-color: transparent; background: var(--brand-bg); color: var(--brand); }
 .inv-edit.ant-btn { color: var(--text-muted); }
-.inv-adjust-amt.ant-input-number { width: 100%; border-radius: var(--r-card); margin-bottom: 8px; }
-.inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); }
-.inv-adjust-ta.ant-input { border-radius: var(--r-card); }
+.inv-adjust-amt.ant-input-number { width: 100%; border-radius: var(--r-ctl); margin-bottom: 8px; }
+.inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-ctl); }
+.inv-adjust-ta.ant-input { border-radius: var(--r-ctl); }
 /* 交付卡里的备货状态、物流状态、物流单号（迁移 154）：和下面两个勾隔开一点 */
 .proj-stock-rows { min-width: 0; margin-bottom: 4px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
 .proj-inline-err { color: var(--danger-text); overflow-wrap: anywhere; }
@@ -282,6 +282,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* 新增成员选了总管理：提醒他建好就能管设置（没设业务线的总管理 = 系统管理员） */
 .member-director-note { margin-top: 4px; color: var(--warning-text); }
 .org-save-row { margin-top: 12px; }
+.org-save-row.ant-space { display: flex; }
 .org-len-input.ant-input-number, .org-len-input.ant-input-number-affix-wrapper { width: 120px; flex: none; }
 .org-len-save.ant-btn { margin-bottom: 16px; }
 /* 项目附件一块（F-项目-18）：项目方案 / 合同附件 / 验收报告 / 其它附件 / 沟通附件各一格，格与格之间一条细线 */
@@ -519,7 +520,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-hidden-follows-m { flex: none; margin-left: auto; white-space: nowrap; }
 .rec-tl-item { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
 .rec-tl-item:last-child { border-bottom: none; }
-.rec-tl-dot { width: 36px; height: 36px; border-radius: var(--r-card); display: grid; place-items: center; color: var(--on-ink); font-size: var(--ic); flex: none; }
+.rec-tl-dot { width: 36px; height: 36px; border-radius: var(--r-ctl); display: grid; place-items: center; color: var(--on-ink); font-size: var(--ic); flex: none; }
 .rec-tl-body { flex: 1; min-width: 0; }
 /* 标题只占一行、超出省略，时间一直钉在右边（审查 D5）：AI 起的长标题原来把头部挤成两行，
    时间单独掉到第二行。全文在悬停里 */
@@ -536,7 +537,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
    每条：灰底方式 + 时间、内容、蓝色「项目：名」、灰字记录人，条与条之间一道线。别的版本的时间线不走这套 */
 .rec-tl-cap { padding: 16px 16px 0; }
 .rec-sum .rec-filters { gap: 4px 14px; padding: 8px 16px 4px; }
-.rec-sum .rec-chip { padding: 2px 0; border: 0; border-radius: 0; background: none; font-size: var(--dt-body); color: var(--text-muted); }
+.rec-sum .rec-chip { padding: 2px 0; border: 0; border-radius: var(--r-ctl); background: none; font-size: var(--dt-body); color: var(--text-muted); }
 .rec-sum .rec-chip:hover { color: var(--ink); }
 .rec-sum .rec-chip-on, .rec-sum .rec-chip-on:hover { color: var(--brand); font-weight: 600; }
 .rec-sum-item { padding: 14px 0; }

@@ -2,7 +2,7 @@
  * 设计语言 · 卡片底子（D-1，11-22）：
  *   - 卡片不再用阴影（--shadow-card: none），阴影只留给浮层；卡边接回 1px --line
  *   （D-55 · 11-23 改：白卡压白底 --line 只有约 1.28:1，卡片外框全站换成 --field-line + 很淡的影 --card-raise-a，表格行线、分隔线不动）
- *   - 内容卡圆角统一到 10：16a 那段卡片和列表表格卡读 --r-mod = --r-card
+ *   - 内容卡圆角统一到 20：16a 那段卡片和列表表格卡读 --r-mod = --r-card
  *   - 复盘任务看板列不铺灰底；手机顶栏白底 + 一根 --line
  * 11-23 外观只留一套：D-2 方案 A「一张纸」和底色开关都删了，页面是 :root 的卡片。
  * 卡片改进（11-23 用户定最终外观）：只有导航栏（左栏、手机顶栏）铺 --workbench 浅灰，页面底和卡片都是白（--panel）；暗黑跟着 dark.css 的这两个色。
@@ -21,16 +21,16 @@ const 有规则 = (选择器: string, 体片: string) => {
   expect(净.slice(i, 净.indexOf("}", i))).toContain(体片);
 };
 
-describe("D-1 底子：去卡影、圆角 10、看板列、390 顶栏", () => {
+describe("D-1 底子：去卡影、圆角 20、看板列、390 顶栏", () => {
   const 根 = 根变量();
 
-  it(":root 卡片外框 --field-line + 很淡的影（D-55）；--r-mod 就是 --r-card（10）；页面底白、左栏浅灰、浮层底白", () => {
+  it(":root 卡片外框 --field-line + 很淡的影（D-55）；--r-mod 就是 --r-card（20）；页面底白、左栏浅灰、浮层底白", () => {
     expect(根.get("--shadow-card")).toBe("0 1px 2px rgb(0 0 0 / var(--card-raise-a))");
     expect(根.get("--card-raise-a")).toBe("0.04");
     expect(根.get("--card-line")).toBe("var(--field-line)");
     expect(根.get("--line"), "行线、分隔线不跟着卡边变深").toBe("#e3e3e8");
     expect(根.get("--r-mod")).toBe("var(--r-card)");
-    expect(根.get("--r-card")).toBe("10px");
+    expect(根.get("--r-card")).toBe("20px");
     expect(根.get("--page-bg")).toBe("var(--panel)");
     expect(根.get("--rail-bg")).toBe("var(--workbench)");
     expect(根.get("--mod-line")).toBe("var(--line)");
@@ -45,7 +45,7 @@ describe("D-1 底子：去卡影、圆角 10、看板列、390 顶栏", () => {
     有规则(`${现状} .list .ant-table-wrapper .ant-table`, "box-shadow: 0 0 0 1px var(--card-line), var(--shadow-card)");
   });
 
-  it("antd 的卡片外壳、表头圆角和 --r-card 一致（现状 10）", async () => {
+  it("antd 的卡片外壳、表头圆角和 --r-card 一致（现状 20）", async () => {
     const { themeConfig } = await import("@/lib/theme");
     const px = Number.parseFloat(根.get("--r-card")!);
     expect(themeConfig.components!.Card!.borderRadiusLG).toBe(px);

@@ -18,4 +18,4 @@
 :root:root:root:root .chan-dash .chan-dash-fun > li { grid-template-columns: subgrid; grid-column: 1 / -1; column-gap: var(--s2); }
 
 /* T-0239 新建 / 编辑渠道弹窗：底部按钮同输入框 10px 圆角、32px 高（下拉的 10px 圆角在 12-antd-skin.css：antd 6 的下拉没有 .ant-select-selector 了，原写法没生效，已改成认 .ant-select 本身） */
-:root:root .ch-form-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); height: var(--ctl-h); }
+:root:root .ch-form-modal .ant-modal-footer .ant-btn { border-radius: var(--r-ctl); height: var(--ctl-h); }

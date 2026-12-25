@@ -11,7 +11,7 @@
 
 /* ---------- 头：公司名、官网、状态 ---------- */
 .rs-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.rs-logo { width: 34px; height: 34px; flex: none; border-radius: var(--r-card); background: var(--brand-bg); color: var(--brand-deep); display: grid; place-items: center; font-weight: 600; }
+.rs-logo { width: 34px; height: 34px; flex: none; border-radius: var(--r-ctl); background: var(--brand-bg); color: var(--brand-deep); display: grid; place-items: center; font-weight: 600; }
 .rs-head-main { min-width: 0; flex: 1; }
 .rs-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rs-domain { font-size: var(--fs-note); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -205,7 +205,7 @@
 
 /* 只有人名 + 电话：找公司的候选、「只有人」的简版（ResearchPerson.tsx） */
 .rs-cands { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.rs-cand { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
+.rs-cand { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); }
 .rs-cand-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: var(--fs-note); }
 .rs-cand-role { color: var(--text-muted); font-size: var(--fs-min); }
 .rs-cand-why { color: var(--ink-soft); overflow-wrap: anywhere; }

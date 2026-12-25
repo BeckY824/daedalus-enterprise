@@ -75,14 +75,14 @@
 
   /* ---------- 间距与圆角 ---------- */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
-  --r-ctl: 10px;             /* 控件：按键、输入框、下拉、小提示条（T-0454 起 8 → 10，和公海、客户页筛选条一样；档位 4 / 10 / 14 / 999） */
-  --r-card: 10px;            /* 卡片 */
-  --r-pop: 14px;             /* 浮层、抽屉、气泡 */
+  --r-ctl: 10px;             /* 控件（列表行、导航项、小提示也用这档）：按键、输入框、下拉、小提示条（T-0454 起 8 → 10，和公海、客户页筛选条一样；档位 4 / 10 / 20 / 999） */
+  --r-card: 20px;            /* 卡片 */
+  --r-pop: 20px;             /* 浮层、抽屉、气泡 */
   --r-seg: 12px;             /* 分段切换槽（外槽 = 内项 9 + 内边距 3） */
   --r-seg-in: 9px;           /* 分段切换里选中的那一项 */
   --r-hero: 16px;            /* 纯白大卡（空态卡） */
   --r-icon: 13px;            /* 44×44 图标容器 */
-  /* 内容卡（16a 那段卡片、列表表格卡）的圆角（设计语言 D-1，11-22）：统一到卡片那档 10（原来借浮层的 --r-pop 14） */
+  /* 内容卡（16a 那段卡片、列表表格卡）的圆角（设计语言 D-1，11-22）：统一到卡片那档（--r-card） */
   --r-mod: var(--r-card);
 
   /* ---------- 动效 ----------
@@ -135,7 +135,7 @@
   --drag-h: 52px;            /* 顶部拖动区，任何页头都从它下面开始 */
   --row-h: 40px;             /* 表格行高：标准 */
   --row-h-compact: 34px;     /* 表格行高：紧凑（列菜单里选，T-1094） */
-  --th-h: 36px;              /* 表头 */
+  --th-h: 40px;              /* 表头 */
   --field-h: 48px;           /* 主输入框下限 */
   --roster-w: 220px;         /* 记录页的窄名单 */
   --chat-w: 232px;           /* 首页的对话列表。比中栏窄：一行就是一句话，主角是右边那块对话 */
@@ -176,7 +176,7 @@
   --wmod-in-bg: var(--row-hover);      /* 白块里再分组的浅底（.wmod-in） */
   --shell-card-gap: 8px;               /* 白卡离浅底边缘的间隙，两卡之间的缝同一个数 */
   --nav-h: 40px;                       /* 左栏一行的高 */
-  --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "SF Pro SC", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif;
   /* 等宽：中文要有落脚处——Mac 落苹方，Windows 落雅黑（2026-10-14 之前没写雅黑，Windows 上中文掉到宋体） */
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "PingFang SC", "Daedalus YaHei", "Microsoft YaHei", monospace;
   --font-display: var(--font-ui);      /* 页面标题、记录页名字、首页问候 */

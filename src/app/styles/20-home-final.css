@@ -1,6 +1,6 @@
 /* ---------- 首页定稿 一、对话栏（12-07）：新建钮 / 选中态 / 日期让位「⋯」 / 磨砂菜单 / 分组标题 ---------- */
 /* 「新建对话」：白色柔影轻按钮（方案 C） */
-:root:root .pane-chat .chat-new { background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); border-radius: var(--r-card); margin-bottom: var(--s2); }
+:root:root .pane-chat .chat-new { background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); border-radius: var(--r-ctl); margin-bottom: var(--s2); }
 :root:root .pane-chat .chat-new:hover { background: var(--panel); box-shadow: var(--sc-edge), 0 2px 8px rgb(0 0 0 / 0.08); }
 /* 选中：不再浅蓝矩形，白底 + 轻柔影微抬起；悬停极浅底 */
 :root:root .pane-chat .chat-row:hover { background: var(--shell-nav-hover); }
@@ -105,7 +105,7 @@
    宽度跟字走（下拉右侧不留空白）；图标统一 1.5px 细线、--text-muted，激活随字变 --brand；浮层浅色磨砂（.fp-pop）。
    列表表格本身的线不动。减弱动态：不位移不缩放。 */
 :root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-input-affix-wrapper, .ant-btn-default:not(.ant-btn-icon-only)) {
-  height: var(--fp-h); border: 0; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft);
+  height: var(--fp-h); border: 0; border-radius: var(--r-ctl); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft);
   transition: box-shadow var(--t-fast) var(--ease), transform var(--t-press) var(--ease), color var(--t-fast) var(--ease);
 }
 :root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-btn-default:not(.ant-btn-icon-only)):hover {

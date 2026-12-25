@@ -1,7 +1,7 @@
 /**
  * T-0919 乙包：开票、冷项目、放回审批、合并申请、疑似重复、跟进计划、联系人、转让与合并异议、飞书消息、重复客户处理、离职交接、无权限页、找不到页
  *   换成和公海、客户页一样的灰底 + 圆角白块（甲包同一套量法见 round-blocks.ui.test.ts）。
- *   每屏量：底是灰的；白块无描边、14 圆角、无阴影；块与块之间都是 16；块里没有第二层带边的框、没有蓝框；电脑宽按钮和筛选控件 32 高；
+ *   每屏量：底是灰的；白块无描边、圆角同全站卡片（--r-pop）、无阴影；块与块之间都是 16；块里没有第二层带边的框、没有蓝框；电脑宽按钮和筛选控件 32 高；
  *   390 / 1024 / 1280 / 1440、深色、左栏收窄、AI 面板开着都不横滚。开票页的计算公式说明、「标为已开票」两处蓝边由 T-0901 全站去，这里不算。
  * 看样子：ROUND_SHOT=<目录> 时每屏存一张。数据全是编造的，时钟固定
  */
@@ -24,6 +24,8 @@ const 桩: Plugin = { name: "round-blocks-b", setup(b) {
   stub(/^next\/server$/, "export const connection=async()=>{};");
   stub(/^@\/lib\/auth$/, "export const getSessionUser=async()=>null;");
   stub(/^@\/lib\/business$/, "export const getBusiness=async()=>({customer:'客户'});");
+  // 顶层 404 是服务端组件，只为取标题产品名引了 brand → license（node 模块）。夹具直接调它画页面，这里换掉；产品里它只在服务端打包，没有客户端文件引它
+  stub(/^@\/lib\/enterprise\/brand$/, "export const 标题产品名=()=>null;");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
   // "use server" 的文件一律空跑
   b.onLoad({ filter: /[\\/]src[\\/].*\.tsx?$/ }, (a) => {
@@ -130,11 +132,12 @@ const 量 = (page: Page, 电脑: boolean) => page.evaluate((电脑) => {
   const 全 = [...主.querySelectorAll<HTMLElement>("*")].filter(看得见);
   const 白 = (() => { const d = document.createElement("i"); d.style.background = "var(--shell-card-bg)"; 主.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })();
   const 块们 = 全.filter((e) => e.matches(".wmod, .plans-page .plan-g"));
+  const 圆 = (() => { const d = document.createElement("i"); d.style.borderTopLeftRadius = "var(--r-pop)"; 主.append(d); const r = getComputedStyle(d).borderTopLeftRadius; d.remove(); return r; })(); // 卡片圆角跟全站变量（T-1101a1 起 20）
   const 控件 = "input, textarea, button, .ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-tag, .ant-pagination *, .ant-checkbox *, .ant-input-number";
-  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== "14px" || c.boxShadow !== "none" || (c.backgroundColor !== 白 && !e.matches(".ls-ho-card-focus")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
+  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== 圆 || c.boxShadow !== "none" || (c.backgroundColor !== 白 && !e.matches(".ls-ho-card-focus")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
   const 带框 = 全.filter((e) => { if (e.matches(控件) || e.closest(".ant-select, .ant-btn, .ant-segmented")) return false; const c = getComputedStyle(e), r = e.getBoundingClientRect(); return ["Top", "Right", "Bottom", "Left"].every((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`)) >= 1 && !/rgba\(.*, 0\)|transparent/.test(c.getPropertyValue(`border-${s.toLowerCase()}-color`))) && r.width > 100 && r.height > 30; }).map(名);
   const 蓝 = ["--brand-line", "--brand"].map((v) => { const d = document.createElement("i"); d.style.color = `var(${v})`; 主.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
-  const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".ant-btn-primary, .ant-checkbox-inner, .ant-checkbox, .ant-pagination-item-active, .ant-tabs-ink-bar, .inv-formula-pill, .inv-mark") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
+  const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".ant-btn-primary, .ant-checkbox-inner, .ant-checkbox, .ant-pagination-item-active, .ant-tabs-ink-bar, .inv-formula-pill, .inv-mark, .cust-level") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
   // 上下相邻、左右有重叠的两个最外层块：中间没有别的字（页头、页签、说明胶囊）时，空必须是 16
   const 外块 = 块们.filter((e) => !块们.some((o) => o !== e && o.contains(e)));
   const 间距 = 外块.flatMap((a) => {
@@ -182,7 +185,7 @@ for (const w of [390, 1440]) it(`壳外的找不到页 ${w}：整页灰底、说
       const 块 = document.querySelector<HTMLElement>(".wmod"), c = 块 && getComputedStyle(块);
       return { 圆角: c?.borderTopLeftRadius, 边: c?.borderTopWidth, 同底: c?.backgroundColor === (块 && getComputedStyle(document.querySelector("#root .state-full") ?? document.body).backgroundColor), 横滚: document.documentElement.scrollWidth - innerWidth };
     });
-    expect(r).toEqual({ 圆角: "14px", 边: "0px", 同底: false, 横滚: 0 });
+    expect(r).toEqual({ 圆角: "20px", 边: "0px", 同底: false, 横滚: 0 });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

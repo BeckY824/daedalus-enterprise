@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { createSharedRead } from "./seg/shared-read";
 import { Button, InputNumber, Radio, Switch, Tag } from "antd";
 import { HeadBadge, LastLine } from "./SegExtras";
 import { useSettingsNote } from "./InlineNote";
 import { 读转写设置, 设录音点评开关, 设沟通录音开关, 设沟通录音保留天, 设大文件交法, 测转写连接, 重试转写失败 } from "./asr-actions";
 import type { 转写设置概况 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 录音目录上限字节, 草稿保留天, 音频保留天 } from "@/lib/enterprise/coach-rec";
+import { 停用清理中 } from "@/lib/enterprise/rec-pending-words";
 import { WhyOff } from "@/components/SchemeC";
 import InlineConfirm from "@/components/InlineConfirm";
+import { useFlip } from "./use-flip";
 
 const 读GB = (字节: number) => (字节 >= 1024 ** 3 ? `${(字节 / 1024 ** 3).toFixed(1)}GB` : `${Math.round(字节 / 1024 ** 2)}MB`);
 
@@ -25,42 +28,75 @@ const 密钥话: Record<转写设置概况["密钥"], string> = {
  * 只显示状态，**不提供密钥输入框**（密钥只在服务器环境里，方案 §4.5）；系统管理员能开关、选大文件怎么交、测试连接（两条路都测）。
  * 开关：开了以后客户页「发起点评」里才有「传录音文件」、待提交的录音才能「提交整理」；要密钥在、ffmpeg 自检过才打得开
  */
-export default function AsrCard() {
+const 转写读 = createSharedRead<转写设置概况>();
+// 不是企业版回 null；回的不像概况（没有 密钥）的也当没有，不画这一块
+const 读概况 = async () => { const r = await 读转写设置(); return r && typeof r === "object" && "密钥" in r ? r : null; };
+
+/** 读一份、总开关和它的保存：原段和「功能开关」页同一份。读 = false 时不读（这个人看不到这一栏） */
+export function useAsrSwitch(读 = true) {
   const [就地, 提示条] = useSettingsNote();
-  const [概况, set概况] = useState<转写设置概况 | null>(null);
+  const 概况 = 转写读.useValue(读 ? 读概况 : undefined);
+  const set概况 = 转写读.放;
   const [忙, set忙] = useState<"开关" | "沟通" | "保留" | "交法" | "测" | "重试" | null>(null);
-  /** 保留天数改了还没存的；undefined = 没动过，显示库里的 */
-  const [天, set天] = useState<number | null | undefined>(undefined);
+  const [显, 先变] = useFlip();
 
-  /** 调小天数会删掉几段声音，等着点确认（段数是服务端回的）；null = 没在问 */
-  const [要删, set要删] = useState<number | null>(null);
-
-  useEffect(() => {
-    let 还在 = true;
-    // 不是企业版回 null；回的不像概况（没有 密钥）的也当没有，不画这一块
-    读转写设置().then((r) => { if (还在 && r && typeof r === "object" && "密钥" in r) set概况(r); }).catch(() => {});
-    return () => {
-      还在 = false;
-    };
-  }, []);
-
-  if (!概况) return null;
-  const 齐了 = (概况.密钥 === "已配置" || 概况.密钥 === "假通道") && 概况.ffmpeg.ok;
-  const 打不开 = !概况.开 && !齐了;
-  const 段头 = <HeadBadge 段="ai"><Tag color={齐了 ? "success" : "error"}>{齐了 ? "录音就绪" : "录音没就绪"}</Tag></HeadBadge>;
-
-  const 包 = async <T extends { ok: true }>(哪个: "开关" | "沟通" | "交法" | "测" | "重试", 做: () => Promise<T | { ok: false; error: string }>, 成: (r: T) => void) => {
+  const 包 = async <T extends { ok: true }>(哪个: "开关" | "沟通" | "保留" | "交法" | "测" | "重试", 做: () => Promise<T | { ok: false; error: string }>, 成: (r: T) => void) => {
     set忙(哪个);
     try {
       const r = await 做();
-      if (!r.ok) return void 就地.error(r.error);
+      if (!r.ok) { 就地.error(r.error); return false; }
       成(r);
+      return true;
     } catch {
       就地.error("没成功，刷新页面再试");
+      return false;
     } finally {
       set忙(null);
     }
   };
+  if (!概况) return null;
+  const 齐了 = (概况.密钥 === "已配置" || 概况.密钥 === "假通道") && 概况.ffmpeg.ok;
+  const 打不开 = !概况.开 && !齐了;
+  const 开关 = (
+    <Switch data-set-id="asr.switch"
+      checked={显(概况.开)}
+      loading={忙 === "开关"}
+      disabled={!概况.能改 || 打不开}
+      title={打不开 ? "录音转写就绪才能打开" : undefined}
+      onChange={(开) => void 先变(概况.开, 开, () => 包("开关", () => 设录音点评开关(开), (r) => { set概况(r.概况); 就地.success(开 ? "录音点评已打开" : "录音点评已关掉"); }), "开关")}
+      className="asr-switch"
+      checkedChildren="开"
+      unCheckedChildren="关"
+      aria-label="录音点评"
+    />
+  );
+  // 沟通录音总开关：同上，一个控件两处摆
+  const 沟通 = 概况.沟通;
+  const 沟通开关 = 沟通 && (
+    <Switch data-set-id="asr.follow"
+      checked={显(沟通.开, "沟通")}
+      loading={忙 === "沟通"}
+      disabled={!概况.能改 || (!沟通.开 && !齐了)}
+      title={!沟通.开 && !齐了 ? "密钥、ffmpeg 都好了才能打开" : undefined}
+      onChange={(开) => void 先变(沟通.开, 开, () => 包("沟通", () => 设沟通录音开关(开), (r) => { set概况(r.概况); 就地.success(开 ? "沟通录音已打开" : "沟通录音已关掉，已存的照常能听"); }), "沟通")}
+      className="asr-switch"
+      checkedChildren="开"
+      unCheckedChildren="关"
+      aria-label="沟通录音"
+    />
+  );
+  return { 概况, set概况, 忙, set忙, 包, 就地, 齐了, 打不开, 开关, 沟通开关, 提示条 };
+}
+
+export default function AsrCard() {
+  const x = useAsrSwitch();
+  /** 保留天数改了还没存的；undefined = 没动过，显示库里的 */
+  const [天, set天] = useState<number | null | undefined>(undefined);
+  /** 调小天数会删掉几段声音，等着点确认（段数是服务端回的）；null = 没在问 */
+  const [要删, set要删] = useState<number | null>(null);
+  if (!x) return null;
+  const { 概况, set概况, 忙, set忙, 包, 就地, 齐了, 打不开, 开关, 提示条 } = x;
+  const 段头 = <HeadBadge 段="ai"><Tag color={齐了 ? "success" : "error"}>{齐了 ? "录音就绪" : "录音没就绪"}</Tag></HeadBadge>;
 
   /** 回 false = 没存成（问句留着） */
   const 存天数 = async (天数: number, 确认段数?: number) => {
@@ -95,17 +131,7 @@ export default function AsrCard() {
       {提示条}
       <h4>
         语音转文字（录音点评）
-        <Switch data-set-id="asr.switch"
-          checked={概况.开}
-          loading={忙 === "开关"}
-          disabled={!概况.能改 || 打不开}
-          title={打不开 ? "录音转写就绪才能打开" : undefined}
-          onChange={(开) => void 包("开关", () => 设录音点评开关(开), (r) => { set概况(r.概况); 就地.success(开 ? "录音点评已打开" : "录音点评已关掉"); })}
-          className="asr-switch"
-          checkedChildren="开"
-          unCheckedChildren="关"
-          aria-label="录音点评"
-        />
+        {开关}
       </h4>
       {打不开 && 打不开因}
       <LastLine k="coach_rec" 值={概况.开} />
@@ -118,7 +144,7 @@ export default function AsrCard() {
         <dt className="muted">录音存储</dt>
         <dd data-testid="asr-storage" className={概况.存储.满了 ? "asr-full" : undefined}>
           点评录音占 {读GB(概况.存储.用了)}（上限 {读GB(录音目录上限字节)}）{概况.存储.剩 !== null ? `，磁盘还剩 ${读GB(概况.存储.剩)}` : ""}
-          {概况.存储.满了 ? `：空间不够了，现在不能录新的、传文件。清掉服务器上别的大文件，或者等过期的录音自动删（草稿 ${草稿保留天} 天、音频 ${音频保留天} 天）` : ""}
+          {概况.存储.满了 ? `：空间不够了，现在不能录新的、传文件。清掉服务器上别的大文件，或者等过期的录音自动删（${停用清理中() ? "" : `草稿 ${草稿保留天} 天、`}音频 ${音频保留天} 天）` : ""}
         </dd>
         <dt className="muted">沟通录音存储</dt>
         <dd data-testid="asr-follow-storage" className={概况.存储.沟通不能录 ? "asr-full" : undefined}>
@@ -144,17 +170,7 @@ export default function AsrCard() {
       <div className="asr-big" data-testid="asr-follow" data-set-find="沟通录音 保留天数">
         <div>
           沟通录音（记沟通时录音、传录音、贴会议纪要）
-          <Switch data-set-id="asr.follow"
-            checked={沟通.开}
-            loading={忙 === "沟通"}
-            disabled={!概况.能改 || 沟通打不开}
-            title={沟通打不开 ? "密钥、ffmpeg 都好了才能打开" : undefined}
-            onChange={(开) => void 包("沟通", () => 设沟通录音开关(开), (r) => { set概况(r.概况); 就地.success(开 ? "沟通录音已打开" : "沟通录音已关掉，已存的照常能听"); })}
-            className="asr-switch"
-            checkedChildren="开"
-            unCheckedChildren="关"
-            aria-label="沟通录音"
-          />
+          {x.沟通开关}
         </div>
         {沟通打不开 && 打不开因}
         <div>
