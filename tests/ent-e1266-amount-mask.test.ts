@@ -167,7 +167,7 @@ describe("各入口接了同一处判断（读源码）", () => {
     expect(算).toMatch(/await 金额遮的项目ids\(me, ids\)/);
     const 页 = 读("src/app/(app)/customers/[id]/page.tsx");
     expect(页).toMatch(/import \{[^}]*能看钱的页签ids[^}]*\} from "\.\/tab-money"/);
-    expect(页).toMatch(/项目们=\{清看不到项目的金额\(项目们, await 能看钱的页签ids\(me, /);
+    expect(页).toMatch(/项目们=\{清看不到项目的金额\(项目们, await 计\("能看钱页签", 能看钱的页签ids\(me, /);
   });
   it("列表界面金额格、看板卡片、aria 都认 金额遮", () => {
     const v = 读("src/app/(app)/projects/ProjectsView.tsx");

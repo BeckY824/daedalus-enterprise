@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Table, Tag, Tooltip, Typography } from "antd";
+import { Button, Dropdown, Input, Select, Table, Tag, Typography } from "antd";
+import { EllipsisOutlined } from "@ant-design/icons";
+import { LongTable, 每页 } from "./LongTable";
 import { smartTime } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
 import { useViewAs } from "@/components/ViewAsContext";
@@ -31,6 +33,9 @@ export default function TrashTab() {
   const [忙, set忙] = useState<string | null>(null);
   const 视图中 = useViewAs(); // 看别人时照常翻页，恢复、彻底删除灰着
 
+  const [词, set词] = useState("");
+  const [类, set类] = useState<回收站条目["表"] | "">("");
+  const [页, set页] = useState(1);
   const 叫 = (t: 回收站条目["表"]) => ({ Customer: b.customer, Project: "项目", Contact: "联系人", FollowUp: "沟通记录" })[t];
   const 连带话 = (c: NonNullable<回收站条目["连带"]>) =>
     [c.联系人 && `${c.联系人} 位联系人`, c.项目 && `${c.项目} 个项目`, c.沟通记录 && `${c.沟通记录} 条沟通记录`].filter(Boolean).join("、");
@@ -110,11 +115,26 @@ export default function TrashTab() {
     });
   }
 
+  // 筛选在拉回来的整份清单上做（服务端按类型各取近 30 天的，不分页）；彻底删除的「一起删」仍照整份 行 算
+  const 搜词 = 词.trim().toLowerCase();
+  const 列出 = (行 ?? []).filter((r) => (!类 || r.表 === 类) && (!搜词 || `${r.名称} ${r.客户?.name ?? ""}`.toLowerCase().includes(搜词)));
+  const 更多钮 = (r: 回收站条目, 灰: boolean) => (
+    <Dropdown trigger={["click"]} disabled={灰} menu={{ items: [{ key: "purge", danger: true, label: "彻底删除", onClick: () => 真删(r) }] }}>
+      <Button data-set-id="trash.act.trashtab3" type="text" className="lt-hit" aria-label={`「${r.名称}」更多操作`} disabled={灰} icon={<EllipsisOutlined />} />
+    </Dropdown>
+  );
+
   return (
     <>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 14 }}>
         删了的{b.customer}、项目、联系人、沟通记录先放这里，30 天内能恢复，过了自动清掉。删{b.customer}时连带的那些跟着{b.customer}一起回来。
       </Typography.Paragraph>
+      <LongTable 条={<>
+        <Select data-set-id="trash.type" aria-label="按类型筛回收站" className="ml-type" value={类} onChange={(v) => { set类(v); set页(1); }}
+          options={[{ value: "", label: "全部类型" }, ...(["Customer", "Project", "Contact", "FollowUp"] as const).map((t) => ({ value: t, label: 叫(t) }))]} />
+        <Input.Search data-set-id="trash.search" aria-label="按名称搜回收站" className="ml-search" placeholder={`名称 / ${b.customer}`} allowClear value={词} onChange={(e) => { set词(e.target.value); set页(1); }} />
+        {行 && !读不到 && <span className="ml-count" role="status">共 {列出.length} 条</span>}
+      </>}>
       <Table<回收站条目> data-set-id="trash.table"
         className="set-trash-table"
         rowClassName={(r) => (r.已并入 ? "set-trash-merged" : "")}
@@ -124,15 +144,15 @@ export default function TrashTab() {
         // 1024 宽（正文 494）表格伸出正文 42px、长名字 64px。现在名称列分剩下的宽、放不下省略号。是 bug 修复，所有主题都生效
         tableLayout="fixed"
         loading={行 === null}
-        dataSource={已并入沉底(行 ?? [])}
-        pagination={(行?.length ?? 0) > 50 ? { pageSize: 50, showSizeChanger: false } : false}
+        dataSource={已并入沉底(列出)}
+        pagination={{ pageSize: 每页, current: 页, onChange: set页, showSizeChanger: false, hideOnSinglePage: true }}
         locale={{
           emptyText: 读不到 ? (
             <span>
               {读不到}
               <Button data-set-id="trash.act.trashtab1" type="link" size="small" onClick={() => { set行(null); void 拉(); }}>再读一次</Button>
             </span>
-          ) : "回收站是空的",
+          ) : 搜词 || 类 ? "没有匹配的记录" : "回收站是空的",
         }}
         columns={[
           {
@@ -177,29 +197,26 @@ export default function TrashTab() {
             render: (_, r) => r.已并入 ? (
               // 已并入的：两颗都灰着，悬停 / 点一下说只能在 A 上撤回
               <WhyOff why={r.表 === "Contact" ? `已合成进「${r.已并入.名}」，只能在「${r.已并入.名}」所在的客户上撤回合成` : `只能在「${r.已并入.名}」上撤回合并`} placement="topRight" className="mrg-trash-acts mrg-trash-off" testid="trash-merged-acts">
-                  <Button size="small" disabled>恢复</Button>
-                  {能真删 && <Button size="small" type="link" danger disabled className="mrg-trash-x">彻底删除</Button>}
+                  <Button className="lt-hit" disabled>恢复</Button>
+                  {能真删 && <span className="mrg-trash-x">{更多钮(r, true)}</span>}
               </WhyOff>
             ) : (
               <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
                 <WhyOff why={r.客户?.也删了 && `先恢复${b.customer}「${r.客户.name}」`}><Button data-set-id="trash.act.trashtab2"
-                  size="small"
+                  className="lt-hit"
                   loading={忙 === r.id}
                   disabled={视图中 || !!r.客户?.也删了}
                   onClick={() => 恢(r)}
                 >
                   恢复
                 </Button></WhyOff>
-                {能真删 && (
-                  <Button data-set-id="trash.act.trashtab3" size="small" type="link" danger disabled={视图中 || 忙 === r.id} onClick={() => 真删(r)} style={{ paddingInline: 0 }}>
-                    彻底删除
-                  </Button>
-                )}
+                {能真删 && 更多钮(r, !!视图中 || 忙 === r.id)}
               </span>
             ),
           },
         ]}
       />
+      </LongTable>
       {提示条}
       {后果框}
     </>

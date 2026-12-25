@@ -7,6 +7,8 @@ import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import type { 场景行 } from "@/lib/enterprise/script-lib";
 import type { 待确认行 } from "@/lib/enterprise/recording-star";
 import { 读待确认录音, 撤销录音提名, 驳回录音提名, 确认录音提名 } from "./star-actions";
+import { useConsequence } from "@/components/ConsequenceDialog";
+import InlineConfirm from "@/components/InlineConfirm";
 
 const 时间文 = (iso: string) => new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));
 type 编 = { id: string; title: string; body: string; sceneId: string | null; bizLine: string | null };
@@ -17,7 +19,7 @@ type 编 = { id: string; title: string; body: string; sceneId: string | null; bi
  * 一位确认就写摘要入库（无「每位都要点」）。驳回 / 撤销各一步确认
  */
 export default function StarPending({ 场景们, 视图中 }: { 场景们: 场景行[]; 视图中: boolean }) {
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const [行们, 设行们] = useState<待确认行[] | null>(null);
   const [读错, 设读错] = useState(false);
   const [忙, 开始] = useTransition();
@@ -32,33 +34,45 @@ export default function StarPending({ 场景们, 视图中 }: { 场景们: 场�
       完?.();
       刷();
     });
+  const [问后果, 后果框] = useConsequence();
   const 开确认 = (r: 待确认行) => {
     设编({ id: r.id, title: "", body: "", sceneId: null, bizLine: r.默认业务线 });
   };
   const 驳回 = (r: 待确认行) => {
     let 理由 = "";
-    modal.confirm({
-      title: "驳回这条提名？", okText: "驳回", cancelText: "取消", okButtonProps: { danger: true },
-      content: <Input placeholder="驳回理由（选填，不要写电话）" maxLength={100} onChange={(e) => { 理由 = e.target.value; }} />,
-      onOk: () => 做(() => 驳回录音提名(r.id, 理由), "已驳回"),
+    void 问后果({
+      题: "驳回这条提名？",
+      后果: [{ 标: "之后", 级: "警", 话: "这条录音以后不能再提名" }],
+      补充: <Input placeholder="驳回理由（选填，不要写电话）" maxLength={100} onChange={(e) => { 理由 = e.target.value; }} />,
+      是: "驳回",
+      做: () => 交(() => 驳回录音提名(r.id, 理由), "已驳回"),
     });
   };
-  const 撤销 = (r: 待确认行) =>
-    modal.confirm({ title: "撤销这条提名？", okText: "撤销", cancelText: "取消", onOk: () => 做(() => 撤销录音提名(r.id), "已撤销") });
+  const 交 = async (f: () => Promise<{ ok: boolean; error?: string }>, 成功话: string) => {
+    const r = await f();
+    if (r.ok) { message.success(成功话); 刷(); }
+    return r;
+  };
+  const 撤销 = async (r: 待确认行) => {
+    const 果 = await 交(() => 撤销录音提名(r.id), "已撤销");
+    if (!果.ok) message.error(果.error ?? "没成功，请稍后再试");
+    return 果;
+  };
 
   if (读错) return <div data-testid="star-pending" className="wmod wmod-pad"><SchemeBar kind="warn" label="读取失败" role="alert" actions={<SchemeAct onClick={() => { 设读错(false); 刷(); }}>重试</SchemeAct>}>没读出来，请重试</SchemeBar></div>;
   if (!行们) return <div data-testid="star-pending" className="wmod wmod-pad muted">加载中…</div>;
   return (
     <div data-testid="star-pending" className="slib-block wmod">
+      {后果框}
       {行们.length === 0 ? <EmptyBlock title="没有待确认的录音" hint="被提名、还没确认的录音会列在这里" /> : 行们.map((r) => (
         <div className="slib-star-card" key={r.id} data-testid="star-row">
           <Tooltip title={r.录音名}><div className="slib-star-title">{r.录音名}</div></Tooltip>
           <p className="muted">{r.客户} · 提名人 {r.提名人} · {时间文(r.提名于)}{r.理由 ? ` · ${r.理由}` : ""}</p>
           <audio className="slib-star-audio" controls preload="none" src={`/api/attachments/${r.attachmentId}`} aria-label={`播放 ${r.录音名}`} />
           <div className="slib-star-actions">
-            {!视图中 && r.进度.我能确认 && <Button type="primary" disabled={忙} onClick={() => 开确认(r)} data-testid="star-confirm">确认并写话术</Button>}
+            {!视图中 && r.能撤销 && <InlineConfirm 问="撤销这条提名？" 是="撤销" 中性 做={() => 撤销(r)}><Button disabled={忙} data-testid="star-withdraw">撤销提名</Button></InlineConfirm>}
             {!视图中 && r.进度.我能确认 && <Button danger disabled={忙} onClick={() => 驳回(r)} data-testid="star-reject">驳回</Button>}
-            {!视图中 && r.能撤销 && <Button disabled={忙} onClick={() => 撤销(r)} data-testid="star-withdraw">撤销提名</Button>}
+            {!视图中 && r.进度.我能确认 && <Button type="primary" disabled={忙} onClick={() => 开确认(r)} data-testid="star-confirm">确认并写话术</Button>}
           </div>
         </div>
       ))}

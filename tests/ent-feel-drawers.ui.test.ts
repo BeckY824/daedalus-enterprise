@@ -1,5 +1,6 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：跟进计划抽屉换公用 SideDrawer，宽 400。
 /**
- * T-1095：右侧三个抽屉（通知、AI、跟进计划）一个样——圆角 14（--r-pop）、离窗口边 8px、遮罩极轻；手机上占满宽的跟进计划抽屉不套。
+ * T-1095：右侧抽屉（通知、跟进计划）一个样——圆角 16（--r-pop）、离窗口边 8px、遮罩极轻；手机上占满宽的跟进计划抽屉不套。客户 AI 12-25 改版起是居中弹窗，不在这里。
  * 用真 antd Drawer + 真样式表量；三个组件挂没挂上类名另用源码断言。
  */
 import fs from "node:fs";
@@ -39,20 +40,26 @@ async function 量(cls: string, width: number, w: number | string) {
   } finally { await page.close(); }
 }
 
-it("1366：三个抽屉圆角 14、离边 8、遮罩 12% 黑", async () => {
-  for (const [cls, w] of [["side-drawer notice-drawer", 380], ["side-drawer ai-drawer", 380], ["side-drawer plans-drawer", 560]] as const) {
-    expect(await 量(cls, 1366, w), cls).toEqual({ 遮罩: "rgba(0, 0, 0, 0.12)", 圆角: "14px", 上: 8, 右: 8, 下: 8, 宽: w });
+it("1366：两个抽屉圆角 16、离边 8、遮罩 12% 黑", async () => {
+  for (const [cls, w] of [["side-drawer kit-drawer notice-drawer", 400], ["side-drawer kit-drawer plans-drawer", 400]] as const) {
+    expect(await 量(cls, 1366, w), cls).toEqual({ 遮罩: "rgba(0, 0, 0, 0.12)", 圆角: "16px", 上: 8, 右: 8, 下: 8, 宽: w });
   }
 }, 90_000);
 
-it("390：占满宽的跟进计划抽屉贴边无圆角；通知、AI 仍浮起 14", async () => {
-  expect(await 量("side-drawer plans-drawer", 390, "100%")).toMatchObject({ 圆角: "0px", 上: 0, 右: 0, 下: 0, 宽: 390 });
-  expect(await 量("side-drawer ai-drawer", 390, "min(380px, calc(100vw - 16px))")).toMatchObject({ 圆角: "14px", 上: 8, 右: 8, 下: 8, 宽: 374 });
+it("390：两个抽屉都走公用抽屉壳，手机全屏贴边无圆角", async () => {
+  for (const cls of ["side-drawer kit-drawer plans-drawer", "side-drawer kit-drawer notice-drawer"]) {
+    expect(await 量(cls, 390, "100%"), cls).toMatchObject({ 圆角: "0px", 上: 0, 右: 0, 下: 0, 宽: 390 });
+  }
 }, 60_000);
 
-it("三个组件都挂了 side-drawer", () => {
+it("两个抽屉挂了 side-drawer；客户 AI 改居中弹窗", () => {
   const 读 = (p: string) => fs.readFileSync(path.resolve("src", p), "utf8");
-  expect(读("components/NoticeBell.tsx")).toContain('rootClassName="side-drawer notice-drawer"');
-  expect(读("app/(app)/follow-ups/plans/PlansDrawer.tsx")).toContain('rootClassName="side-drawer plans-drawer"');
-  expect(读("app/(app)/customers/[id]/RecordView.tsx")).toContain('rootClassName="side-drawer ai-drawer"');
+  // 消息抽屉用公用件 SideDrawer，side-drawer 由壳挂上
+  expect(读("components/NoticeBell.tsx")).toContain("<SideDrawer");
+  expect(读("components/NoticeBell.tsx")).toContain('rootClassName="notice-drawer"');
+  expect(读("app/(app)/follow-ups/plans/PlansDrawer.tsx")).toContain('rootClassName="plans-drawer"');
+  expect(读("components/kit/SideDrawer.tsx")).toContain('["side-drawer kit-drawer", rootClassName]');
+  expect(读("app/(app)/customers/[id]/RecordView.tsx")).toContain('className="crec-modal ai-modal" width={640}');
+  // 12-25 改版（乙第 3 条）：客户 AI 不再是右侧抽屉，改居中弹窗（640，手机整屏）
+  expect(读("app/(app)/customers/[id]/RecordView.tsx")).not.toContain("side-drawer ai-drawer");
 });

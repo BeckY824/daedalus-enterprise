@@ -48,9 +48,9 @@ beforeAll(async () => {
         const n=o.行数??4;
         里=<BoardTalks 数={{总数:o.总数??n,页:1,行:沟通(n)}} 段={o.段??'all'} 区间={o.区间} 方式={o.方式??''} 只看自己={false} 缺={o.缺==null?undefined:{总数:o.缺,行:缺行(Math.min(5,o.缺))}}/>;
       } else {
-        const 概={在跟:12,逾期任务:3,未解决卡点:0,已回款:123456,待回款:7890,外币项目:o.外币??0,将回公海:o.将回公海===undefined?2:o.将回公海};
+        const 概={在跟:12,逾期任务:3,未解决卡点:0,已回款:123456,待回款:7890,外币项目:o.外币??0,将回公海:o.将回公海===undefined?2:o.将回公海,回收接管:o.接管};
         const 预警=Array.from({length:o.预警??2},(_,i)=>({id:'w'+i,名:'要回公海的项目'+i+长,节点:'潜客培育',负责人:'小'+i,回收日:'2026-11-0'+(i+2)}));
-        里=<><复盘概况排 数={概} 本位币="CNY"/><复盘提醒排 分布={o.分布??{总数:0,按主体:[],按状态:[]}} 预警={预警} 将回公海={概.将回公海}/></>;
+        里=<><复盘概况排 数={概} 本位币="CNY"/><复盘提醒排 分布={o.分布??{总数:0,按主体:[],按状态:[]}} 预警={预警} 将回公海={概.将回公海} 回收接管={概.回收接管}/></>;
       }
       createRoot(document.getElementById('root')).render(<App><main style={{padding:16}}>{里}</main></App>);
     };
@@ -193,11 +193,11 @@ it("沟通 · 自定义：日期段摆在分段后面、回显两头；挑一段
   await 别.page.close();
 });
 
-it("沟通：没记录 → 「没有沟通记录」；筛过时提示选全部；缺沟通是 0 → 一句话、不摆看全部；不给缺不摆旁栏", async () => {
+it("沟通：没记录 → 「没有沟通记录」；筛过时提示选全部；缺沟通是 0 → 不占一列（用户 12-25 一轮审看：复盘沟通页右栏没内容时左边铺满）；不给缺不摆旁栏", async () => {
   const { page } = await 打开({ 页: "talk", 行数: 0, 方式: "VISIT", 缺: 0 });
   expect(await page.locator(".btodo-list").first().innerText()).toMatch(/没有沟通记录[\s\S]*时间、方式都选「全部」看看/);
-  expect(await page.locator(".rtalk-side").innerText()).toContain("在推的项目都记过沟通了。");
-  expect(await page.locator(".rtalk-side-more").count()).toBe(0);
+  expect(await page.locator(".rtalk-side").count()).toBe(0);
+  expect(await page.locator(".rtalk-wrap.rtalk-has-side").count()).toBe(0);
   await page.close();
   const 无 = await 打开({ 页: "talk" });
   expect(await 无.page.locator(".rtalk-side").count()).toBe(0);
@@ -206,16 +206,17 @@ it("沟通：没记录 → 「没有沟通记录」；筛过时提示选全部�
 
 it("数据 · 现在：六格 KPI、链接、逾期有数标红；卡点摘要 + 超时预警", async () => {
   const { page, errors } = await 打开({ 页: "data", 分布 });
-  const 格 = page.locator('section[aria-label="复盘概况"] .rkpi-i');
-  expect(await 格.locator(".rkpi-k").allInnerTexts()).toEqual(["在跟项目", "逾期任务", "未解决卡点", "已回款", "待回款", "3 天内回公海的项目"]);
-  const 值 = await 格.locator(".rkpi-v").allInnerTexts();
+  // UI-1226 戊三（用户 12-25 一轮审看）：十个数字收成公用数字条
+  const 格 = page.locator('ul[aria-label="现在手上"] .kit-metric');
+  expect(await 格.locator(".kit-metric-k").allInnerTexts()).toEqual(["在跟项目", "逾期任务", "未解决卡点", "已回款", "待回款", "3 天内回公海的项目"]);
+  const 值 = await 格.locator(".kit-metric-v").allInnerTexts();
   expect(值[0]).toBe("12"); expect(值[1]).toBe("3"); expect(值[5]).toBe("2");
   // R-B（D39）：金额窄格缩写，全值在悬停
   expect(值[3]).toMatch(/12\.3 万/);
-  expect(await 格.nth(1).getAttribute("href")).toBe("/overview?tab=todo&f=overdue");
-  expect(await 格.nth(5).getAttribute("href")).toBe("/projects?f=due-soon");
-  expect(await 格.nth(1).locator(".rkpi-v").getAttribute("class")).toContain("rkpi-v-hot");
-  expect(await 格.nth(2).locator(".rkpi-v").getAttribute("class")).not.toContain("rkpi-v-hot");
+  expect(await 格.nth(1).locator("a").getAttribute("href")).toBe("/overview?tab=todo&f=overdue");
+  expect(await 格.nth(5).locator("a").getAttribute("href")).toBe("/projects?f=due-soon");
+  expect(await 格.nth(1).getAttribute("data-tone")).toBe("逾期");
+  expect(await 格.nth(2).getAttribute("data-tone")).not.toBe("逾期");
   expect((await page.locator('.rkpi-pair section[aria-label="卡点"] .rkpi-blk-sum').innerText()).replace(/\s+/g, "")).toBe("未解决卡点9条·原因前三：客户5、某个特别长特别长特别长特别长特别长的阻碍主体3、没填1");
   const 警 = page.locator(".rkpi-warn li");
   expect(await 警.count()).toBe(2);
@@ -224,11 +225,19 @@ it("数据 · 现在：六格 KPI、链接、逾期有数标红；卡点摘要 +
   expect(errors).toEqual([]); await page.close();
 });
 
+it("数据 · 现在：超时回收开着但被客户回收接管 → 照实说，不说没开", async () => {
+  const { page } = await 打开({ 页: "data", 将回公海: null, 接管: true, 预警: 0 });
+  const 话 = await page.locator('section[aria-label="超时预警"]').innerText();
+  expect(话).toContain("超时回收开着，但被「客户回收」接管");
+  expect(话).not.toContain("没开超时回收");
+  await page.close();
+});
+
 it("数据 · 现在：超时回收没开 → 那格「—」、预警写一句话；开了没项目 → 空态；没卡点 → 空态", async () => {
   const { page } = await 打开({ 页: "data", 将回公海: null, 预警: 0 });
-  const 值 = await page.locator(".rkpi-v").allInnerTexts();
+  const 值 = await page.locator(".kit-metric-v").allInnerTexts();
   expect(值[5]).toBe("—");
-  expect(await page.locator('.rkpi-i').nth(5).evaluate((e) => e.tagName)).toBe("DIV");
+  expect(await page.locator('.kit-metric').nth(5).locator("a").count()).toBe(0);
   expect(await page.locator('section[aria-label="超时预警"]').innerText()).toContain("组织规则里没开超时回收");
   expect(await page.locator('section[aria-label="卡点"]').innerText()).toContain("没有未解决的卡点");
   await page.close();
@@ -263,7 +272,7 @@ it.each([1024, 1366])("Windows %ipx + 超长名字：三个页签都不横向溢
   const 数 = await 打开({ 页: "data", 分布, 外币: 2 }, w);
   await 数.page.waitForTimeout(150);
   expect(await 不溢出(数.page)).toBe(true);
-  const kpi = await 数.page.locator(".rkpi-i").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+  const kpi = await 数.page.locator(".kit-metric").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
   expect(new Set(kpi).size).toBeLessThanOrEqual(2);
   await 单行省略(数.page, ".rkpi-warn-n", ".rkpi-warn-a");
   await 数.page.close();

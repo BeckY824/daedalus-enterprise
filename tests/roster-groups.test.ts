@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { 名单分组, 项目名单分组, 客户状态分组, 未填写组 } from "@/lib/roster-groups";
+import { 名单分组, 项目名单分组, 客户状态分组, 未填写组, 跟进组们 } from "@/lib/roster-groups";
 import { 客户状态色, 客户状态色表 } from "@/lib/enterprise/cust-status-color";
 import { FOLLOW_STATUSES } from "@/lib/constants";
 
@@ -35,6 +35,12 @@ describe("名单按跟进状态分组：一个人都不能从分组视图里消�
   it("分完组的人数加起来 = 进来的人数", () => {
     const 输入 = [人("a", ""), 人("b", "意向强"), 人("c", "待跟进"), 人("d", null), 人("e", "已签约")];
     expect(名单分组(输入).reduce((n, g) => n + g.rows.length, 0)).toBe(输入.length);
+  });
+});
+
+describe("企业版客户中栏按跟进组分（12-25）", () => {
+  it("最急的在最上：3 天内回公海 → 重点推进 → 还没聊上 → 其他", () => {
+    expect([...跟进组们]).toEqual(["3 天内回公海", "重点推进", "还没聊上", "其他"]);
   });
 });
 

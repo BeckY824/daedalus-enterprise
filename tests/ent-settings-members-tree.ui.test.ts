@@ -36,6 +36,7 @@ const 选项 = async (page: Page, 锚: string, 字: string) => {
   await page.locator(`[data-set-id="${锚}"]`).first().click();
   await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: 字 }).first().click();
 };
+const 看停用 = (page: Page) => 选项(page, "member.status_filter", "已停用");
 const 设成员调用 = async (page: Page) => (await 调用们(page)).filter(([n]) => n === "设成员");
 
 describe("成员与部门：树 + 一张表", () => {
@@ -43,8 +44,9 @@ describe("成员与部门：树 + 一张表", () => {
     const { page, errors } = await 开();
     try {
       expect(await page.locator(".member-table").count()).toBe(1);
-      expect(await 行数(page)).toBe(5);
-      expect(await page.locator("[data-testid=org-depts]").innerText()).toMatch(/全部\s*5/);
+      // 默认只列在用的（T-1091）
+      expect(await 行数(page)).toBe(4);
+      expect(await page.locator("[data-testid=org-depts]").innerText()).toMatch(/全部\s*4/);
       await page.locator(".member-tree-item", { hasText: "外贸" }).first().click();
       expect(await 行数(page)).toBe(1);
       await page.locator(".member-tree-item", { hasText: "未分部门" }).click();
@@ -89,6 +91,7 @@ describe("成员抽屉", () => {
   it("T-0720 本人已停用：抽屉里只有「只看某人」一格能动，下拉只有原来那个人；清掉保存调 设只看某人(本人, null)", async () => {
     const { page, errors } = await 开页(browser, bundle, { 宽: 732, 停用设着: true }, 1366);
     try {
+      await 看停用(page);
       await page.locator(".member-table tr.ant-table-row", { hasText: "走了的丁" }).locator("td").nth(2).click();
       const 抽屉 = page.getByTestId("member-drawer");
       await 抽屉.waitFor();
@@ -113,6 +116,7 @@ describe("成员抽屉", () => {
     const { page } = await 开页(browser, bundle, { 宽: 732, 停用设着: true }, 1366);
     try {
       await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "设只看某人" ? { ok: false, error: "稍后再试" } : { ok: true }); });
+      await 看停用(page);
       await page.locator(".member-table tr.ant-table-row", { hasText: "走了的丁" }).locator("td").nth(2).click();
       const 格 = page.getByTestId("member-drawer").locator('[data-set-id="org.member.only_see"]').first();
       await 格.hover();
@@ -127,6 +131,7 @@ describe("成员抽屉", () => {
   it("T-0720 本人已停用、没设过只看某人：抽屉里没有这一格", async () => {
     const { page, errors } = await 开();
     try {
+      await 看停用(page);
       await page.locator(".member-table tr.ant-table-row", { hasText: "走了的丁" }).locator("td").nth(2).click();
       await page.getByTestId("member-drawer").waitFor();
       expect(await page.locator('[data-set-id="org.member.only_see"]').count()).toBe(0);

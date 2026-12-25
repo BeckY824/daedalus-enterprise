@@ -152,7 +152,7 @@ describe("项目链接们 = /projects/<id> 重定向的落点", () => {
 });
 
 describe("改直达链接们（通知存着的链接）", () => {
-  it("带 ?giveup=1、录音通知的 crec=<编号> 跟项目页一样带过去；别的参数照项目页那条跳转丢；不是项目页 / 带 # / 拿不准的原样", async () => {
+  it("带 ?giveup=1、录音通知的 crec=<编号> 跟项目页一样带过去；别的参数照项目页那条跳转丢；#落点接回直达地址、bj / askId 带过去；不是项目页 / 拿不准的原样", async () => {
     const 链接们 = [
       `/projects/${项.我的}`,
       `/projects/${项.我的}?giveup=1`,
@@ -165,6 +165,8 @@ describe("改直达链接们（通知存着的链接）", () => {
       "/projects",
       `/customers/${客户}`,
       null,
+      `/projects/${项.我的}?bj=USD#project-price`,
+      `/projects/${项.我的}?askId=a1`,
     ];
     const 到 = await 以(甲, () => 改直达链接们(甲 as never, 链接们));
     expect(到).toEqual([
@@ -175,10 +177,12 @@ describe("改直达链接们（通知存着的链接）", () => {
       `/customers/${客户}?project=${项.我的}`,
       `/customers/${客户}?project=${项.我的}&frec=f1`,
       `/projects/${项.同事的}`,
-      `/projects/${项.我的}#project-follow`,
+      `/customers/${客户}?project=${项.我的}#project-follow`,
       "/projects",
       `/customers/${客户}`,
       null,
+      `/customers/${客户}?project=${项.我的}&bj=USD#project-price`,
+      `/customers/${客户}?project=${项.我的}&askId=a1`,
     ]);
     // 和真打开项目页一致（带 giveup 的那条也是）
     expect(到[0]).toBe(await 打开落点(甲, 项.我的));

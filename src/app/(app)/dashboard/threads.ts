@@ -1,6 +1,8 @@
 "use server";
 
+import { 名字打码器, 认不出也打 } from "@/lib/enterprise/name-mask";
 import { prisma } from "@/lib/prisma";
+import { 名字打码还原 } from "@/lib/name-phone";
 import { requireUser } from "@/lib/auth";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -103,13 +105,14 @@ export async function 列对话(筛?: { scope?: string; 条数?: number }): Prom
     take: Math.min(Math.max(筛?.条数 ?? 200, 1), 200),
     select: { id: true, title: true, lastAskedAt: true, pinnedAt: true, _count: { select: { messages: true } } },
   });
-  return 去掉标题里的ID(rows.map((r) => ({
+  const 打 = await 名字打码器(me.id); // 标题是自由文字（T-1099）
+  return 打.深(await 去掉标题里的ID(rows.map((r) => ({
     id: r.id,
     title: r.title,
     lastAskedAt: r.lastAskedAt.toISOString(),
     pinnedAt: r.pinnedAt?.toISOString() ?? null,
     条数: r._count.messages,
-  })));
+  }))).then((行们) => 行们.map((r) => ({ ...r, title: 认不出也打(打, r.title) }))), null, 打.全藏);
 }
 
 type 存的客户卡 = { id?: unknown; [k: string]: unknown };
@@ -196,9 +199,10 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
   const [标题行] = await 去掉标题里的ID([{ title: c.title }]);
   const 引用们 = await 引用按现在可见(c.messages.map((m) => 解析(m.refs)), { id: me.id, role: me.role });
   const 标带卡 = 企业版();
-  return {
+  const 打 = await 名字打码器(me.id);
+  return 打.深({
     id: c.id,
-    title: 标题行.title,
+    title: 认不出也打(打, 标题行.title),
     messages: c.messages.map((m, i) => ({
       id: m.id,
       role: m.role === "user" ? "user" : "assistant",
@@ -210,7 +214,7 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
       createdAt: m.createdAt.toISOString(),
       ...(标带卡 && m.role !== "user" && 带过确认卡(解析(m.steps), 引用们[i]) ? { 带过卡: true } : {}),
     })),
-  };
+  }, null, 打.全藏);
 }
 
 /** @param scope 在哪一页问的（lib/home-thread 的 scope）。不给 = 不知道，见 migrations/006 */
@@ -284,8 +288,10 @@ const 是编号 = (id: unknown) => typeof id === "string" && !!id;
 
 export async function 重命名对话(id: string, 标题: string): Promise<{ ok: boolean }> {
   const me = await requireUser();
-  const t = 标题.trim().slice(0, 60);
-  if (!t || !是编号(id)) return { ok: false };
+  if (!标题.trim() || !是编号(id)) return { ok: false };
+  // 改名框里的初值可能是打过码的：星号照库里原标题还原再存（T-1099，同联系人、项目改名）
+  const 原 = 标题.includes("*") ? await prisma.aiConversation.findFirst({ where: { id, ownerId: me.id }, select: { title: true } }) : null;
+  const t = 名字打码还原(标题.trim(), 原?.title).slice(0, 60);
   const r = await prisma.aiConversation.updateMany({ where: { id, ownerId: me.id }, data: { title: t } });
   return { ok: r.count > 0 };
 }

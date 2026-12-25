@@ -10,6 +10,7 @@ import { 是币种 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 能办 } from "@/lib/enterprise/finance-people";
+import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 按财务页分 } from "./invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
 import { 财务名单们 } from "../finance-required-db";
@@ -101,7 +102,10 @@ export async function 提开票申请(me: 操作人, projectId: string, x: 申�
   if (!是负责人(me, p)) return 拒(只负责人话);
   const 判 = 规整申请(x);
   if (!判.ok) return 判;
-  const { 值, 付款方 } = 判;
+  const 资料 = await 看全部(() => prisma.entCustomerBilling.findMany({ where: { customerId: p.customerId }, select: { name: true } }));
+  const 认 = await 看全部(() => 认回打码名(prisma as unknown as 名字读, p.customerId, 资料.map((x) => x.name), [判.值.title, 判.付款方]));
+  if (!认.ok) return 认;
+  const [title, 付款方] = 认.值, 值 = { ...判.值, title };
   const r = await 头.写(() => prisma.$transaction(async (tx) => {
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { invoiceWish: true } });
     if (f?.invoiceWish !== "要票") return 拒(只要票话);

@@ -35,7 +35,8 @@ import { 公海别线的 } from "./pool-line-guard";
 import { 权限组织 } from "./org";
 import { 能领公海 } from "./permissions";
 import { 名查重可领 } from "./dedupe-claim";
-import { 号码型名打码 } from "@/lib/pool-phone-mask";
+import { 公海名打码 } from "@/lib/pool-phone-mask";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 签无台账凭据 } from "./dedup-off-pass";
 
 /** 台账的键类型：号码四种照 号码类型 的叫法，名字两种 */
@@ -358,7 +359,7 @@ async function 撞上客户记(
     键类型,
     客户id: 看得见 ? c.id : null,
     // 查重提示里叫 全称或显名（11-19 口径：按公司名撞上、对方没全称时叫出显名，不出空白）
-    客户名: 看得见 || 键类型 === "客户名" ? 全称或显名(c) : null,
+    客户名: 看得见 || 键类型 === "客户名" ? (await 名字打码器(我)).名(全称或显名(c), c.id) : null,
     负责人,
     ...(组 ? { 同组: 组 } : {}),
     ...(!组 && ["手机号", "邮箱", "微信", "旺旺ID"].includes(键类型) && (await (await import("./repeat-inquiry-v1")).已批准二次新建可放行(prisma, 我, [c.id], 键值)) ? { 二次新建已批准: true as const } : {}),
@@ -450,7 +451,7 @@ export async function 客户名查重(我: string, 读的我: 谁 | null, 名: s
   const 命中 = await 同名客户们(prisma, 名, 公司);
   if (!命中.length) return null;
   const 我的 = 命中.find((c) => !c.inPool && c.salesOwnerId === 我);
-  if (我的) return { 我名下: { 客户名: 全称或显名(我的), 客户id: 我的.id, 按: 我的.按 } };
+  if (我的) return { 我名下: { 客户名: (await 名字打码器(我)).名(全称或显名(我的), 我的.id), 客户id: 我的.id, 按: 我的.按 } };
   // 同事名下：露出负责人（撞上客户 不认公海 / 没负责人 / 占位负责人，那几种落到下面）
   const 在用 = 命中.filter((c) => !c.inPool);
   for (const c of 在用) {
@@ -467,7 +468,7 @@ export async function 客户名查重(我: string, 读的我: 谁 | null, 名: s
     if (本线) {
       const 能领 = 能领公海(人, org);
       const 种: 公海同名种 = 能领 ? "可领" : (await 名查重可领(我, 本线.id)) ? "查重领取" : "不能领";
-      return { 公海同名: { 种, 客户名: 号码型名打码(全称或显名(本线)), 客户id: 本线.id, 按: 本线.按 } };
+      return { 公海同名: { 种, 客户名: 公海名打码(全称或显名(本线), true), 客户id: 本线.id, 按: 本线.按 } };
     }
     return { 公海同名: { 种: "别线", 客户名: null, 客户id: null, 按: 池[0].按 } };
   }

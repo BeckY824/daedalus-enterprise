@@ -39,6 +39,7 @@ async function 打开(页签: string, width = 1024, 当前 = ""): Promise<{ page
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/overview");
   await page.addStyleTag({ content: 读全局样式() });
+  await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") }); // 和 overview/page.tsx 一样
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([t, d]) => (window as unknown as { __画: (t: string, d: string) => void }).__画(t, d), [页签, 当前] as const);
   await page.getByRole("tab", { name: "卡点" }).waitFor();

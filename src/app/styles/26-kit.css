@@ -1,0 +1,122 @@
+/* 公用件（UI-1226，components/kit/）。不加新颜色变量 */
+
+/* 数字条：一条、细竖线分开。每项左沿外画线，整排往左挪出一格、外层裁掉：折行后每行第一项也不带线 */
+.kit-metrics { overflow: hidden; }
+.kit-metrics-l { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); row-gap: var(--s4); margin: 0 0 0 calc(-1 * var(--s4)); padding: 0; list-style: none; }
+.kit-metric { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 2px var(--s4); }
+/* 分隔细线画在本格左沿外侧，不占左边框；每行第一格的线落在外面被裁掉 */
+.kit-metric::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: 1px; background: var(--line-soft); }
+.kit-metric-k { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-note); color: var(--text-muted); }
+.kit-metric-k .sc-info { position: relative; z-index: 1; }
+.kit-metric[data-on] .kit-metric-k { font-weight: var(--fw-strong); color: var(--ink); }
+.kit-metric-v { max-width: 100%; padding: 0; border: 0; background: none; font-family: inherit; font-size: var(--fs-num); font-weight: var(--fw-strong); color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kit-metric-go { cursor: pointer; }
+/* 整格可点 */
+.kit-metric-go::after { content: ""; position: absolute; inset: 0; }
+.kit-metric:has(.kit-metric-go:hover) .kit-metric-v { color: var(--brand); }
+.kit-metric[data-tone="逾期"] .kit-metric-v { color: var(--danger-text); }
+.kit-metric[data-tone="留意"] .kit-metric-v { color: var(--warning-text); }
+.kit-metric[data-tone="淡"] .kit-metric-v { color: var(--text-muted); font-weight: var(--fw-regular); }
+.kit-metric-n { font-size: var(--fs-note); color: var(--text-muted); }
+@media (max-width: 767px) { .kit-metrics-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 清单行。行的左右内边距 --kit-row-pad（抽屉里 16，直接写在纸上的可改 0） */
+:root:root .kit-group { margin: 0; padding: var(--s3) var(--kit-row-pad, var(--s4)) var(--s1); font-size: var(--fs-note); font-weight: inherit; color: var(--text-muted); }
+:root:root .kit-rows { margin: 0; padding: 0 0 var(--s1); list-style: none; }
+:root:root .kit-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px var(--kit-row-pad, var(--s4)); }
+:root:root .kit-row:hover { background: var(--row-hover); }
+:root:root .kit-row-done, :root:root .kit-row-ic { flex: none; width: 32px; height: 32px; margin-top: -3px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+:root:root .kit-row-done { border: 0; background: none; cursor: pointer; }
+:root:root .kit-row-done:disabled { opacity: .5; cursor: default; }
+:root:root .kit-row-ck { box-sizing: border-box; width: 22px; height: 22px; border: 1.5px solid var(--text-faint); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: transparent; }
+:root:root .kit-row-done:is(:hover, :focus-visible):not(:disabled) .kit-row-ck { background: var(--brand); border-color: var(--brand); color: var(--on-ink); }
+:root:root .kit-row-main { display: grid; flex: 1; min-width: 0; gap: 2px; }
+:root:root .kit-row-top { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
+:root:root .kit-row-title { flex: 1; min-width: 0; font-weight: var(--fw-strong); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { :root:root .kit-row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; } }
+:root:root .kit-row-meta a.kit-row-same { color: var(--text-muted); }
+:root:root .kit-row-meta { font-size: var(--fs-note); color: var(--text-muted); min-width: 0; }
+:root:root .kit-row-when { flex: none; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+:root:root .kit-row[data-over] .kit-row-when { color: var(--danger-text); }
+@media (max-width: 767px) { :root:root .kit-row-done, :root:root .kit-row-ic { width: var(--hit-touch); height: var(--hit-touch); margin: -9px -6px; } :root:root .kit-row { padding-block: 12px; } }
+
+/* 行内动作（时间左边）：电脑悬停 / 键盘聚焦才出；手机和触屏常显「…」，点了才摊开。就地确认问句展开时整块掉到下一行 */
+:root:root .kit-row-act { flex: none; display: inline-flex; align-items: center; gap: var(--s1); }
+:root:root .kit-row-more { display: none; }
+:root:root .kit-row-acts { display: inline-flex; align-items: center; gap: var(--s3); opacity: 0; }
+:root:root .kit-row:is(:hover, :focus-within) .kit-row-acts, :root:root .kit-row-acts:has(.inlc-ask) { opacity: 1; }
+:root:root .kit-row-acts button:not(.ant-btn) { padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-note); color: var(--brand); cursor: pointer; }
+:root:root .kit-row-acts button:not(.ant-btn)[data-danger] { color: var(--danger-text); }
+:root:root .kit-row-top:has(.inlc-ask) { flex-wrap: wrap; }
+:root:root .kit-row-act:has(.inlc-ask) { order: 2; flex: 0 0 100%; justify-content: flex-end; }
+@media (hover: none), (max-width: 767px) {
+  :root:root .kit-row-more { display: inline-flex; align-items: center; justify-content: center; width: var(--hit-touch); height: var(--hit-touch); margin: -12px 0; padding: 0; border: 0; background: none; color: var(--text-muted); font: inherit; cursor: pointer; }
+  :root:root .kit-row-acts { display: none; }
+  :root:root .kit-row-act[data-open] .kit-row-acts, :root:root .kit-row-acts:has(.inlc-ask) { display: inline-flex; opacity: 1; }
+  :root:root .kit-row-acts button:not(.ant-btn) { min-height: var(--hit-touch); min-width: var(--hit-touch); margin: -12px 0; }
+  :root:root .kit-row-top:has(.kit-row-act[data-open]) { flex-wrap: wrap; }
+  :root:root .kit-row-act[data-open] { order: 2; flex: 0 0 100%; justify-content: flex-end; padding-top: var(--s2); }
+}
+
+/* 纸面分组：组与组 24、标题到内容 12 */
+.kit-sec + .kit-sec { margin-top: var(--s5); }
+.kit-sec-h { display: flex; align-items: center; gap: var(--s2); min-width: 0; margin-bottom: var(--s3); padding-bottom: var(--s2); border-bottom: 1px solid var(--line-soft); }
+.kit-sec-h h2 { margin: 0; min-width: 0; font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); }
+.kit-sec-n { font-size: var(--fs-note); color: var(--count-fg); font-variant-numeric: tabular-nums; }
+.kit-sec-a { margin-left: auto; flex: none; }
+
+/* 页头里的返回：单独一行、在标题上面 */
+.page-head-back { display: flex; margin-bottom: var(--s1); }
+
+/* 抽屉壳：电脑浮起（离窗口边 8、四角 --r-pop），手机全屏。遮罩见 13-ai-float-cd.css 的 .side-drawer */
+@media (min-width: 768px) { :root:root .side-drawer.kit-drawer.ant-drawer-right .ant-drawer-content-wrapper { top: 8px; bottom: 8px; right: 8px; border-radius: var(--r-pop); overflow: hidden; } }
+:root:root .kit-drawer .ant-drawer-header { padding: 12px 16px; }
+:root:root .kit-drawer .ant-drawer-title { white-space: nowrap; }
+
+/* 条件条 FilterChip：和旁边的筛选框一个样（同高、同字号、同圆角），细边、不铺底 */
+:root:root .ant-tag.kit-chip { display: inline-flex; align-items: center; gap: var(--s2); box-sizing: border-box; height: var(--ctl-h); max-width: 100%; min-width: 0; margin: 0; padding-inline: var(--s3); border: 1px solid var(--field-line); border-radius: var(--r-ctl); background: transparent; color: var(--ink); font-size: var(--fs-body); white-space: nowrap; }
+:root:root .kit-chip > span:not(.ant-tag-close-icon) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root:root .kit-chip .ant-tag-close-icon { position: relative; flex: none; margin: 0; color: var(--text-muted); cursor: pointer; }
+:root:root .kit-chip .ant-tag-close-icon:hover { color: var(--brand); }
+/* 手机筛选行里的框是 44 高，条件条同高 */
+@media (max-width: 767px) { :root:root .list-bar .ant-tag.kit-chip { height: var(--hit-touch); } }
+@media (max-width: 767px) { :root:root .kit-chip .ant-tag-close-icon::after { content: ""; position: absolute; top: 50%; left: 50%; width: var(--hit-touch); height: var(--hit-touch); transform: translate(-50%, -50%); } }
+/* 分组名和 ⓘ 隔开（跟进计划「逾期 ⓘ」） */
+.kit-sec-h h2 > .sc-info { margin-left: var(--s1); }
+
+/* 手机列表页头三行（UI-1226 丑四，客户、公海）：标题＋新建 / 页签 / 搜索＋筛选＋排序＋选择；其余筛选项在底部面板（components/kit/FilterSheet） */
+@media (max-width: 767px) {
+  :root:root .page-head:has(.cust-scope) > :first-child,
+  :root:root .page-head:has(.cust-scope) > :first-child > .page-head-t { display: contents; }
+  :root:root .page-head:has(.cust-scope) { column-gap: var(--s2); }
+  :root:root .page-head:has(.cust-scope) .page-head-a { order: 1; margin-left: auto; }
+  :root:root .page-head:has(.cust-scope) .cust-scope { order: 2; flex: 0 1 auto; margin-right: 100%; }
+  :root:root .page-head:has(.cust-scope) .page-head-a .ant-btn { min-height: var(--hit-touch); }
+  :root:root .list-bar.list-bar-m { flex-wrap: wrap; align-items: center; gap: var(--s2); }
+  .list-bar-m > .list-bar-gap { display: none; }
+  :root:root .list-bar-m > :is(.ant-space, .pool-bar) { flex: 1 1 0; min-width: 0; }
+  /* 客户页原有规则让这一组独占一行（15-cust-list），合行时收回 */
+  :root:root .cu-morph-wrap .list-bar.list-bar-m > .ant-space { order: 0; flex: 1 1 0; }
+  :root:root .list-bar-m > .ant-space { column-gap: var(--s2); row-gap: var(--s2); }
+  /* .list-bar 写两遍：要盖过 15-cust-list-la-lb 的 flex: 1 1 200px，不然「筛选（1）」一变宽就把自己挤到第二行、表格往下跳 */
+  :root:root .list-bar.list-bar-m > .ant-space > .ant-space-item:has(> .ant-input-affix-wrapper) { flex: 1 1 0; min-width: 0; }
+  :root:root .list-bar-m .pool-fl { order: 0; flex: 1 1 0; } /* .pool-bar 不占盒子，这里写满行会把排序钮挤到第二行 */
+  :root:root .list-bar-m .pool-fl > .ant-input-affix-wrapper { flex: 1 1 0; min-width: 0; }
+  :root:root .list-bar-m > .ant-space > .ant-space-item > .ant-input-affix-wrapper.fp-search { min-width: 100%; }
+  :root:root .list-bar-m .ant-input-affix-wrapper,
+  :root:root .list-bar-m .filter-sheet-btn,
+  :root:root .list-bar-m > .dl-sort-bar > .ant-btn { min-height: var(--hit-touch); }
+  :root:root .list-bar-m > .dl-sort-bar { flex: none; margin: 0; align-items: center; }
+  :root:root .list-bar-m > .dl-sort-bar > .dl-sort-btn { min-width: var(--hit-touch); }
+  /* 勾选中多一颗「全选本页」，这一组自己占一行 */
+  :root:root .list-bar-m > .dl-sort-bar:has(.dl-pick-all) { flex: 1 0 100%; }
+}
+.filter-sheet .ant-drawer-content-wrapper { max-height: 80vh; }
+.filter-sheet .ant-drawer-section { max-height: 80vh; border-radius: var(--r-pop) var(--r-pop) 0 0; }
+.filter-sheet-body { display: flex; flex-direction: column; gap: var(--s3); }
+:root:root .filter-sheet-body > :is(.filter-sheet-item) > *,
+:root:root .filter-sheet-body > :is(.ant-btn, .ant-select) { min-width: 100%; }
+:root:root .filter-sheet-body :is(.ant-btn, .ant-select, .ant-picker, .ant-input-affix-wrapper, .ant-segmented-item-label) { min-height: var(--hit-touch); }
+.filter-sheet-body .ant-segmented-item-label { line-height: var(--lh); align-content: center; }
+.filter-sheet-body .list-view-seg:empty { display: none; }
+.filter-sheet-body .qc-save-t { display: inline; } /* 面板里整行宽，只剩一个图标认不出是「存为常用」 */

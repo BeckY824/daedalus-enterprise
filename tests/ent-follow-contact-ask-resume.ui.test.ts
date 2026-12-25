@@ -345,6 +345,17 @@ describe("换了客户 / 项目，记的是眼前这个", () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it("飞书点过「再记一次」后选联系人：不问第二遍", async () => {
+    const page = await 开("__飞书", `{挑客户写入飞书入站:async(...a)=>!a[4]?{ok:false,重复:true,error:'刚记过一样的'}:a[3]?{ok:true,message:'好',行:null}:{ok:false,error:'请选',联系人:{客户id:'c1',项们:[{id:'k1',name:'联系人甲'}],进程项目们:[]}}}`);
+    try {
+      await 挑客户(page, "编造甲");
+      await page.getByRole("button", { name: /^写\s*入$/ }).click();
+      await page.getByRole("button", { name: "再记一次" }).click();
+      await 清单(page).getByText("联系人甲").click();
+      await expect.poll(async () => (await 调(page, "挑客户写入飞书入站")).map((a) => [a[3] ?? null, a[4] ?? null])).toEqual([[null, null], [null, true], ["k1", true]]);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it("飞书换客户：旧清单撤掉、按新客户重取，记到新客户名下", async () => {
     const page = await 开("__飞书", `{挑客户写入飞书入站:async()=>({ok:false,error:'请选',联系人:{客户id:'c1',项们:[{id:'k1',name:'联系人甲'}],进程项目们:[{id:'p1',name:'一号项目'}]}}),读联系人闸:async(客)=>({ok:false,error:'请选',customerId:客,缺联系人:{联系人们:[{id:'n1',name:'乙家的人'}],项目们:[{id:'p9',name:'九号项目'}]}}),飞书入站记进程:async()=>({ok:true,message:'好',行:null})}`);
     try {

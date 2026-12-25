@@ -5,7 +5,7 @@
  */
 import type { 胶囊 } from "@/lib/quick-chips";
 
-const 列页 = ["customers", "pool", "contacts", "leads", "invoicing", "channels", "channels-main", "cold-projects", "ent-projects", "ent-projects-market", "ent-leads-v2", "projects"];
+const 列页 = ["customers", "pool", "contacts", "leads", "invoicing", "channels", "channels-main", "cold-projects", "ent-projects", "ent-projects-market", "ent-leads-v2", "projects", "invoice-asks"];
 const 外露页 = ["customers", "projects", "pool", "channels"];
 const 常用筛选页 = ["customers", "projects"];
 

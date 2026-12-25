@@ -65,8 +65,8 @@ function ReviewButtons({ id }: { id: string }) {
   const 灰 = { disabled: 视图中, title: 视图中 ? 视图只读话 : undefined };
   return (
     <div className="cd-cold-choice-btns">
-      <Button size="small" type="primary" loading={忙 && !驳} {...灰} onClick={批} data-testid="legacy-approve">批准</Button>
       <Button size="small" {...灰} disabled={视图中 || 忙} onClick={() => { set原因(""); set驳(true); }} data-testid="legacy-reject">驳回</Button>
+      <Button size="small" type="primary" loading={忙 && !驳} {...灰} onClick={批} data-testid="legacy-approve">批准</Button>
       <Modal open={驳} title="驳回划转" okText="驳回" okButtonProps={{ loading: 忙, disabled: !hasVisibleText(原因) }} onCancel={() => { if (!忙) set驳(false); }} onOk={驳回} destroyOnHidden>
         <Input.TextArea rows={3} maxLength={理由上限} showCount value={原因} onChange={(e) => set原因(e.target.value)} placeholder="驳回原因（必填）" aria-label="驳回原因" />
       </Modal>

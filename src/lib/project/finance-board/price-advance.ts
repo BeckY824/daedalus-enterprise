@@ -1,6 +1,7 @@
 /**
  * 推进节点时按现有合计再比一次参考底价（T-1056）：离开「方案敲定」、完成「签订合同」。先录低价合同、后填参考底价的单在这里拦。
  * 没填参考底价的、订单填 0 的不比。平台单一样：填过参考底价的照样比，不管谁标的（不然先被拦再标一下就过去了）。
+ * 平台单填了订单金额就一定拿它比，合同金额也填过的两个都比，任一低就拦（不然合同金额随手填个不低的数就绕过了）。
  */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -33,8 +34,10 @@ export async function 推进低价话(tx: Prisma.TransactionClient, p: 位 & { i
     if (!项) return null;
     const 合 = 合计合同(行, 项);
     // 平台单：标记会清掉订单确认，金额那一格还在（确认过的订单额或平台订单金额），一样拿来比
-    const 低 = 合.生效份数 && (合.来源 === "合同表" || (合.数 ?? 0) > 0) ? await 查低价(tx, p.id, 合.分币种)
-      : (f?.platformOrder || f?.orderConfirmAt) && (f.orderAmount ?? 0) > 0 ? await 查低价(tx, p.id, 单笔(f.orderAmount, f.orderCurrency ?? 项.currency)) : null;
+    const 比合同 = !!合.生效份数 && (合.来源 === "合同表" || (合.数 ?? 0) > 0);
+    const 比订单 = !!(f?.platformOrder || (f?.orderConfirmAt && !比合同)) && (f.orderAmount ?? 0) > 0;
+    const 低 = (比订单 ? await 查低价(tx, p.id, 单笔(f!.orderAmount, f!.orderCurrency ?? 项.currency)) : null)
+      ?? (比合同 ? await 查低价(tx, p.id, 合.分币种) : null);
     return 低 && f?.platformOrder ? `${低}${平台单照比话}` : 低;
   });
 }

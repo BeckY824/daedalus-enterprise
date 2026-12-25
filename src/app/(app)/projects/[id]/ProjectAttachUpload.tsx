@@ -145,8 +145,8 @@ export function ProjectAttachUpload({ projectId, 类型们, 回款们, 完成 }:
             </div>
           ))}
           <div className="akind-acts">
-            <Button className="akind-btn" type="primary" disabled={忙 || 行们.some(缺)} loading={忙} data-testid="attach-kind-submit" onClick={() => void 提交()}>{失败数 ? `上传（${行们.length}，含失败 ${失败数}）` : `上传（${行们.length}）`}</Button>
             <Button className="akind-btn" disabled={忙} onClick={() => set行们([])}>清空</Button>
+            <Button className="akind-btn" type="primary" disabled={忙 || 行们.some(缺)} loading={忙} data-testid="attach-kind-submit" onClick={() => void 提交()}>{失败数 ? `上传（${行们.length}，含失败 ${失败数}）` : `上传（${行们.length}）`}</Button>
             {行们.some(缺) && <span className="muted" role="status" data-testid="attach-kind-need">每个文件都要选好类型{行们.some((r) => 要选回款(r.类型) && !r.回款) ? "，回款凭证还要选是哪一笔回款" : ""}才能传</span>}
           </div>
         </div>

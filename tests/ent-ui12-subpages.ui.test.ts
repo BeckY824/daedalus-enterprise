@@ -73,7 +73,7 @@ describe("404 去登录", () => {
     const nf = fs.readFileSync(path.resolve("src/app/not-found.tsx"), "utf8");
     expect(nf).toMatch(/次动作=\{登录了 \? undefined : \{ label: "去登录", href: "\/login" \}\}/);
     const css = fs.readFileSync(path.resolve("src/app/login/login.css"), "utf8");
-    expect(css).toContain("var(--r-card)");
+    expect(css).toContain("var(--r-ctl)"); // 输入框走控件档圆角（T-1101a1 卡片档升到 20、控件仍 10）
     expect(css).not.toContain("!important");
     expect(fs.readFileSync(path.resolve("src/app/login/page.tsx"), "utf8")).toContain('import "./login.css";');
   });

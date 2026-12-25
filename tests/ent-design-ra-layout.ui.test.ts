@@ -258,11 +258,11 @@ it("「去审核 ›」只在 能管 + 有待审核 时出：能管无待审核�
 it("任务看板：悬停逾期卡，没有左侧红条、和普通卡四边一样（12-25）", async () => {
   const page = await browser.newPage({ viewport: { width: 1366, height: 700 } });
   try {
-    await page.setContent(`<div class="data-shell-body" style="padding:24px"><article class="btodo-k btodo-k-late">逾期卡</article><article class="btodo-k">普通卡</article></div>`);
+    await page.setContent(`<div class="data-shell-body" style="padding:24px"><ul class="btodo-col-list"><li class="kit-row" data-over="true">逾期卡</li><li class="kit-row">普通卡</li></ul></div>`);
     await page.addStyleTag({ content: 读全局样式() });
     await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") });
     await page.addStyleTag({ content: "*{transition:none!important}" });
-    const 卡 = page.locator(".btodo-k-late"), 左宽 = () => 卡.evaluate((e) => getComputedStyle(e).borderLeftWidth);
+    const 卡 = page.locator(".kit-row[data-over]"), 左宽 = () => 卡.evaluate((e) => getComputedStyle(e).borderLeftWidth);
     expect(await 左宽()).toBe("0px");
     await 卡.hover();
     expect(await 左宽()).toBe("0px");

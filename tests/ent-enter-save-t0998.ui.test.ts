@@ -165,7 +165,8 @@ const 连按两下 = (框: ReturnType<Page["locator"]>) => 框.evaluate((el) => 
 it("部门改名：选字回车不存，快按两下只发一次；没存上字留着、还能再存", async () => {
   const page = await open("部");
   try {
-    await page.getByRole("button", { name: /^改$/ }).click();
+    await page.locator('[data-set-id="org.dept.more"]').click();
+    await page.getByRole("menuitem", { name: "改名、换上级" }).click();
     const 框 = page.getByLabel("部门名字", { exact: true });
     await 框.fill("乙组");
     await 选字回车(框);

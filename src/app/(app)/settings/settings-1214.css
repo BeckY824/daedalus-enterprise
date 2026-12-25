@@ -22,7 +22,7 @@
 
 /* T-0266：说明条（蓝点）不再贴着卡左边：补回左右内边距，点不再被卡边裁掉；左栏当前组只在底下那项上亮，组名不再另外变蓝 */
 .set .set-body .ant-alert.ant-alert-info { padding-inline: 12px; }
-.set .set-nav .set-nav-grp[aria-current="true"] b { color: var(--ink); font-weight: 600; }
+.set .set-nav .set-nav-grp[aria-current="true"] b { color: var(--ink); font-weight: var(--fw-strong); }
 
 /* T-0267：回收站行距放松；已并入的（按钮都灰着）沉到最后并淡一点 */
 .set-trash-table .ant-table-tbody > tr > td { padding-block: 16px; }
@@ -32,7 +32,7 @@
 .appr .appr-opt.on { border-color: transparent; box-shadow: var(--ring-select); }
 .appr .appr-opt:hover:not(.on) { border-color: transparent; box-shadow: var(--sc-edge); }
 textarea[data-set-id="business.intro"] { resize: none; }
-.member-table, .member-table .ant-table-content, .member-table .ant-table-body { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+.member-table, .member-table .ant-table-content, .member-table .ant-table-body { scrollbar-width: auto; }
 
 /* 1214A 列表默认显示列：两个下拉并排、列名一格一格排开（手机一列）；全部走变量，不写死色 */
 .set-lcols-pick { display: flex; gap: var(--s2); min-width: 0; margin-bottom: var(--s2); }

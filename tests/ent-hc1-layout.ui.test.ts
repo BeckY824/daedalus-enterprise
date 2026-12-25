@@ -7,7 +7,7 @@
  *   C3 顶部待办收成「待办 N」，点开浮层、Esc 收
  *   C12 往上翻出「↓」，下面长新字带蓝点，点了回到最新；刚发那一轮留一框高的空（问句能顶到框顶）
  *   C13 390：对话栏 52 高、钮 44；框铺满、输入框贴视口底；不横滚
- *   C5 还没问：「晚上好」上方的空 = 输入框下方的空（±2，1366 / 1024 / 390；有没有顶部待办都量）
+ *   C5 还没问（12-25 改版）：框高跟内容走，整个框在这一格里上下居中（1366 / 1024 / 390；有没有顶部待办都量）
  *   HC-5（11-23，P-界面-60，用户选 C）：这一格宽 ≥1340（1920、2560，中栏开 / 收）问过之后右边四张卡不收、和问之前同一个 2:1，
  *     卡栏顶和框顶齐、发第一问卡不变高不横挪；1536 / 1440 / 1366 / 1280 / 1024 照旧收起
  *
@@ -65,7 +65,7 @@ beforeAll(async () => {
           <textarea rows={1} defaultValue="" aria-label="问一句" />
           <div className="cli-bar2"><div className="cli-bar2-l" /><div className="cli-bar2-r"><SendKey 在跑={false} onStop={() => {}} canSend={false} on发={() => {}} /></div></div>
         </div>
-        <ComposerFoot 摆建议={空} 示例槽={空 ? window.__槽 : undefined} suggestions={示例们} suggIdx={-1} 空={空} 在跑={false} 背调模式={false} 背调价={null} AI已用完={false} on问={() => {}} />
+        <ComposerFoot 摆建议={空} suggestions={示例们} suggIdx={-1} 空={空} 在跑={false} 背调模式={false} 背调价={null} AI已用完={false} on问={() => {}} />
       </div>
     );
     function 问过({ 轮数, 待办, 新, 对话 }) {
@@ -88,21 +88,18 @@ beforeAll(async () => {
             <ToLatest key={键} 刚发={!!新} />
             {输入框(false)}
           </div>
-          <HomeCards 数={卡数} />
         </div></div></div>
       );
     }
     function 没问({ 待办 }) {
-      const [槽, set槽] = React.useState(null);
-      window.__槽 = 槽;
       return (
         <div className="cli cli-empty"><div className="cli-ck"><div className="cli-ck-g">
           <div className="cli-col cli-frame">
             {待办们(待办)}
-            <Welcome userName="测试员" context="" 欢迎="欢迎使用 测试产品" 示例槽={set槽} />
+            <Welcome userName="测试员" context="" 欢迎="欢迎使用 测试产品" />
             {输入框(true)}
+            <HomeCards 数={卡数} />
           </div>
-          <HomeCards 数={卡数} />
         </div></div></div>
       );
     }
@@ -204,7 +201,7 @@ for (const [宽, 收, 留卡] of [[1366, false, false], [1366, true, false], [10
 }
 
 for (const 收 of [false, true]) {
-  it(`HC-5（1920×950${收 ? "，中栏收起" : ""}）：没问时四张卡照内容高、卡栏顶和框顶齐；发第一问后卡栏收起、框铺满格，页面不横滚`, async () => {
+  it(`HC-5（1920×950${收 ? "，中栏收起" : ""}）：没问时四个数照内容高、在框里输入框下面；发第一问后卡栏收起、框铺满格，页面不横滚`, async () => {
     const { page, errors } = await 开({ 宽: 1920, 高: 950, 收列表: 收, 样: "没问", 待办: 0 });
     try {
       const 量卡 = () => page.locator(".home-cards").evaluate((e) => {
@@ -215,16 +212,17 @@ for (const 收 of [false, true]) {
       expect(前.可见).toBe(true);
       expect(前.高们).toHaveLength(4);
       for (const h of 前.高们) expect(h).toBeGreaterThan(0);
-      expect(Math.abs(前.t - 前.框t)).toBeLessThanOrEqual(1);
+      // 12-25 用户定首页甲：问候 → 输入框 → 快捷问淡字 → 最下面一行小字数字
+      expect((await 盒(page, ".cli-frame .cli-input")).t).toBeGreaterThanOrEqual((await 盒(page, ".cli-welcome-t")).b);
+      expect(前.t).toBeGreaterThanOrEqual((await 盒(page, ".cli-frame .cli-welcome-q")).b);
       await page.evaluate(() => (window as unknown as { __重画: (s: string, o: unknown) => void }).__重画("问过", { 轮数: 1, 待办: 0, 新: true }));
       await page.locator(".cli-paper").waitFor();
       await page.waitForTimeout(50);
       // 12-07：开聊后右侧 4 张指标卡隐藏（display:none），框占满整格
       expect(await page.locator(".home-cards").isVisible()).toBe(false);
-      const 后 = await 量卡();
-      expect(后.可见).toBe(false);
+      // 问过之后数字那一行不摆，框宽直接量框
       const 格 = await 盒(page, ".cli-ck");
-      expect(Math.abs(后.框w - 格.w)).toBeLessThanOrEqual(1);
+      expect(Math.abs((await 盒(page, ".cli-frame")).w - 格.w)).toBeLessThanOrEqual(1);
       expect(await 不横滚(page)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -576,7 +574,8 @@ it("C13（390，触屏点击区）：框头标题改名钮、「待办 N」、�
   const 宽屏 = await 开({ 宽: 1366, 轮数: 10, 待办: 2 });
   try {
     expect(await 宽屏.page.locator(".cli-head-chip").evaluate((e) => getComputedStyle(e, "::before").content)).toBe("none");
-    expect((await 盒(宽屏.page, ".cli-head-t")).h).toBe(28);
+    // 12-25 改版：电脑上对话标题升到区块字号 15，行高 21 + 上下 4 = 29（仍远小于触屏 44）
+    expect((await 盒(宽屏.page, ".cli-head-t")).h).toBe(29);
     expect(宽屏.errors).toEqual([]);
   } finally { await 宽屏.page.close(); }
 });
@@ -630,10 +629,10 @@ it("C13（390）：全站顶栏下一条对话栏 52 高、钮 44；框铺满、
 });
 
 for (const [宽, 待办] of [[1366, 0], [1366, 2], [1024, 0], [390, 0], [390, 2]] as const) {
-  it(`C5（${宽}${待办 ? "，顶部 2 行待办" : ""}）：还没问时问候、快捷问题、输入框这一组在卡里上下居中——「晚上好」上方的空 ≈ 输入框下方的空的一半（居中偏上，±3）`, async () => {
+  it(`C5（${宽}${待办 ? "，顶部 2 行待办" : ""}）：还没问时问候、快捷问题、输入框这一组在卡里上下居中——框高跟内容走、整组在这一格里上下居中`, async () => {
     const { page, errors } = await 开({ 宽, 样: "没问", 待办 });
     try {
-      await page.locator(".cli-frame-q .cli-q").first().waitFor();
+      await page.locator(".cli-frame .cli-welcome-q .cli-q").first().waitFor();
       // 问候淡入（motion y 6 → 0、cli-greet-in）走完再量
       await page.waitForTimeout(700);
       const 框 = await 盒(page, ".cli-frame");
@@ -644,14 +643,18 @@ for (const [宽, 待办] of [[1366, 0], [1366, 2], [1024, 0], [390, 0], [390, 2]
       // 待办条和问候之间的外边距（方案 C 白条 margin-bottom = var(--s2)）：从样式里读，不写死
       const 距 = 待办 ? await page.locator(".cli-frame > .home-cth-todo").last().evaluate((e) => parseFloat(getComputedStyle(e).marginBottom)) : 0;
       const 上 = 问候.t - 起 - 距;
-      const 下 = 框.b - 框内.bb - 框内.pb - 输.b;
-      // 12-07 首页定稿：居中偏上——剩余空隙三等分，上 1 份、下 2 份（下 = 2 × 上，±3），仍不贴框顶
-      expect(Math.abs(下 - 2 * 上), JSON.stringify({ 上, 下 })).toBeLessThanOrEqual(3);
-      // 三条示例和输入框不叠：示例最后一条在输入框上沿之上，中间至少留输入框的上留白
-      const 末条 = await 盒(page, ".cli-frame-q .cli-q", true), 框入 = await 盒(page, ".cli-frame .cli-input");
-      expect(框入.t - 末条.b, JSON.stringify({ 末条, 框入 })).toBeGreaterThanOrEqual(16);
+      const 下 = 框.b - 框内.bb - 框内.pb - (await 盒(page, ".cli-frame > .home-cards")).b;
+      // 12-25 首页甲：框不跟内容以外拉高——问候贴框内顶，数字那一行收在框底；居中改由整个框在这一格里做（11-11 用户定的「上下居中」）
+      expect(上, JSON.stringify({ 上, 下 })).toBeLessThanOrEqual(3);
+      expect(下, JSON.stringify({ 上, 下 })).toBeLessThanOrEqual(45);
+      const 格 = await 盒(page, ".cli-ck"), 组 = await 盒(page, ".cli-ck-g");
+      expect(Math.abs((组.t - 格.t) - (格.b - 组.b)), JSON.stringify({ 格, 组 })).toBeLessThanOrEqual(3);
+      // 快捷问淡字在输入框下面、不叠；数字那一行再在它下面
+      const 首问 = await 盒(page, ".cli-frame .cli-welcome-q .cli-q"), 末问 = await 盒(page, ".cli-frame .cli-welcome-q .cli-q", true), 框入 = await 盒(page, ".cli-frame .cli-input");
+      expect(首问.t - 框入.b, JSON.stringify({ 首问, 框入 })).toBeGreaterThanOrEqual(8);
+      expect((await 盒(page, ".cli-frame > .home-cards")).t).toBeGreaterThanOrEqual(末问.b);
       // 「帮我记一条：…」去掉省略号
-      expect(await page.locator(".cli-frame-q .cli-q").nth(1).textContent()).toBe("帮我记一条");
+      expect(await page.locator(".cli-frame .cli-welcome-q .cli-q").nth(1).textContent()).toBe("帮我记一条");
       expect(await 不横滚(page)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -715,6 +718,30 @@ it("F-074：390 手机框头最左有「返回首页」（≥44 高），点了�
     expect(await 不横滚(page)).toBe(true);
     await 返.click();
     expect(await page.evaluate(() => (window as unknown as { __去: string }).__去)).toBe("/dashboard");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1366, 390])("删对话就地确认（%i）：焦点在「取消」，Esc（焦点在里外都算）只取消删除、不关对话，收起后焦点回「⋯」", async (宽) => {
+  const { page, errors } = await 开({ 宽, 收列表: true });
+  try {
+    const 更多 = page.getByRole("button", { name: "这段对话的操作" });
+    const 焦点 = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent);
+    const 问删 = async () => {
+      await 更多.click();
+      await page.getByRole("menuitem", { name: /删除这段对话/ }).click();
+      await page.locator(".cli-head-del .inlc-ask").waitFor();
+      await expect.poll(焦点).toBe("取消");
+    };
+    for (const 焦点在外 of [false, true]) {
+      await 问删();
+      expect(await page.locator(".cli-head-del .inlc-q").textContent()).toBe("连同问答一起删，找不回");
+      if (焦点在外) await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await page.keyboard.press("Escape");
+      await expect.poll(() => page.locator(".cli-head-del").count()).toBe(0);
+      await expect.poll(焦点).toBe("这段对话的操作");
+      expect(await page.evaluate(() => (window as unknown as { __去?: string }).__去)).toBeUndefined();
+    }
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

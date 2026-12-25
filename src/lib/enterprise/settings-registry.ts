@@ -141,17 +141,17 @@ const 原表: readonly 设置项[] = [
   {"id":"business.holiday_kind","段":"business","名":"放假或补班","别名":["休息","上班"],"说明":"选放假还是补班","类型":"选项","锚":"business.holiday_kind","企业版专属":true,"也在段":["rules"]},
   {"id":"business.holiday_note","段":"business","名":"放假说明","别名":["备注"],"说明":"说明可不写","类型":"字段","锚":"business.holiday_note","企业版专属":true,"也在段":["rules"]},
   {"id":"business.star_confirmers","段":"business","名":"录音加精确认人","别名":["录音","加精","确认人","话术库","提名"],"说明":"谁能确认录音加精、写成话术","类型":"卡片","锚":"business.star_confirmers","企业版专属":true,"需能力":["script-library","recording-star"]},
-  {"id":"business.coach_desk","段":"business","名":"主管工作台开关","别名":["教练台","带人","主管工作台","教练"],"说明":"打开后主管看得到「我带的人」要不要教练；默认关","类型":"开关","锚":"business.coach_desk","企业版专属":true},
-  {"id":"business.coach_desk_no_contact_on","段":"business","名":"主管工作台触发：没沟通","别名":["教练台","触发条件","没沟通","沟通间隔"],"说明":"7 天没沟通这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_no_contact_on","企业版专属":true},
-  {"id":"business.coach_desk_no_contact_days","段":"business","名":"主管工作台触发天数：没沟通","别名":["教练台","天数","没沟通","沟通间隔"],"说明":"7 天没沟通的天数","类型":"字段","锚":"business.coach_desk_no_contact_days","企业版专属":true},
-  {"id":"business.coach_desk_next_overdue_on","段":"business","名":"主管工作台触发：下一步过期","别名":["教练台","触发条件","下一步","逾期"],"说明":"下一步过期这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_next_overdue_on","企业版专属":true},
-  {"id":"business.coach_desk_next_overdue_days","段":"business","名":"主管工作台触发天数：下一步过期","别名":["教练台","天数","下一步","逾期"],"说明":"下一步过期的天数","类型":"字段","锚":"business.coach_desk_next_overdue_days","企业版专属":true},
-  {"id":"business.coach_desk_node_stuck_on","段":"business","名":"主管工作台触发：同节点停滞","别名":["教练台","触发条件","节点","停滞","卡住"],"说明":"同一节点停滞这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_node_stuck_on","企业版专属":true},
-  {"id":"business.coach_desk_node_stuck_days","段":"business","名":"主管工作台触发天数：同节点停滞","别名":["教练台","天数","节点","停滞","卡住"],"说明":"同一节点停滞的天数","类型":"字段","锚":"business.coach_desk_node_stuck_days","企业版专属":true},
-  {"id":"business.coach_desk_topic_no_reply_on","段":"business","名":"主管工作台触发：教练主题没回","别名":["教练台","触发条件","主题","没回复"],"说明":"教练主题没回复这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_topic_no_reply_on","企业版专属":true},
-  {"id":"business.coach_desk_topic_no_reply_days","段":"business","名":"主管工作台触发天数：教练主题没回","别名":["教练台","天数","主题","没回复"],"说明":"教练主题没回复的天数","类型":"字段","锚":"business.coach_desk_topic_no_reply_days","企业版专属":true},
-  {"id":"business.coach_desk_blocker_over_on","段":"business","名":"主管工作台触发：卡点超时限","别名":["教练台","触发条件","卡点","超时"],"说明":"卡点超解决时限这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_blocker_over_on","企业版专属":true},
-  {"id":"business.coach_desk_blocker_over_days","段":"business","名":"主管工作台触发天数：卡点超时限","别名":["教练台","天数","卡点","超时"],"说明":"卡点超解决时限的天数","类型":"字段","锚":"business.coach_desk_blocker_over_days","企业版专属":true},
+  {"id":"business.coach_desk","段":"business","名":"销售管理工作台开关","别名":["教练台","带人","销售管理工作台","主管工作台","教练"],"说明":"打开后销售管理看得到「我带的人」要不要教练；默认关","类型":"开关","锚":"business.coach_desk","企业版专属":true},
+  {"id":"business.coach_desk_no_contact_on","段":"business","名":"销售管理工作台触发：没沟通","别名":["教练台","触发条件","没沟通","沟通间隔"],"说明":"7 天没沟通这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_no_contact_on","企业版专属":true},
+  {"id":"business.coach_desk_no_contact_days","段":"business","名":"销售管理工作台触发天数：没沟通","别名":["教练台","天数","没沟通","沟通间隔"],"说明":"7 天没沟通的天数","类型":"字段","锚":"business.coach_desk_no_contact_days","企业版专属":true},
+  {"id":"business.coach_desk_next_overdue_on","段":"business","名":"销售管理工作台触发：下一步过期","别名":["教练台","触发条件","下一步","逾期"],"说明":"下一步过期这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_next_overdue_on","企业版专属":true},
+  {"id":"business.coach_desk_next_overdue_days","段":"business","名":"销售管理工作台触发天数：下一步过期","别名":["教练台","天数","下一步","逾期"],"说明":"下一步过期的天数","类型":"字段","锚":"business.coach_desk_next_overdue_days","企业版专属":true},
+  {"id":"business.coach_desk_node_stuck_on","段":"business","名":"销售管理工作台触发：同节点停滞","别名":["教练台","触发条件","节点","停滞","卡住"],"说明":"同一节点停滞这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_node_stuck_on","企业版专属":true},
+  {"id":"business.coach_desk_node_stuck_days","段":"business","名":"销售管理工作台触发天数：同节点停滞","别名":["教练台","天数","节点","停滞","卡住"],"说明":"同一节点停滞的天数","类型":"字段","锚":"business.coach_desk_node_stuck_days","企业版专属":true},
+  {"id":"business.coach_desk_topic_no_reply_on","段":"business","名":"销售管理工作台触发：教练主题没回","别名":["教练台","触发条件","主题","没回复"],"说明":"教练主题没回复这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_topic_no_reply_on","企业版专属":true},
+  {"id":"business.coach_desk_topic_no_reply_days","段":"business","名":"销售管理工作台触发天数：教练主题没回","别名":["教练台","天数","主题","没回复"],"说明":"教练主题没回复的天数","类型":"字段","锚":"business.coach_desk_topic_no_reply_days","企业版专属":true},
+  {"id":"business.coach_desk_blocker_over_on","段":"business","名":"销售管理工作台触发：卡点超时限","别名":["教练台","触发条件","卡点","超时"],"说明":"卡点超解决时限这条要不要算；系统管理员改","类型":"开关","锚":"business.coach_desk_blocker_over_on","企业版专属":true},
+  {"id":"business.coach_desk_blocker_over_days","段":"business","名":"销售管理工作台触发天数：卡点超时限","别名":["教练台","天数","卡点","超时"],"说明":"卡点超解决时限的天数","类型":"字段","锚":"business.coach_desk_blocker_over_days","企业版专属":true},
   {"id":"business.skill_score","段":"business","名":"能力打分开关","别名":["能力矩阵","五项能力","认知力","专业力","关系力","谈判力","执行力"],"说明":"打开后主管看得到「能力矩阵」；默认关；系统管理员改","类型":"开关","锚":"business.skill_score","企业版专属":true},
   {"id":"business.skill_score_weights","段":"business","名":"能力打分公司默认权重","别名":["权重","五项能力","合计100"],"说明":"五项权重合计必须 100；改了从下个月起生效，这个月仍用原来的；系统管理员改","类型":"卡片","锚":"business.skill_score_weights","企业版专属":true,"需能力":["skill-score"]},
   {"id":"business.skill_score_person","段":"business","名":"能力打分按人单独设权重","别名":["权重","单独一套","按人"],"说明":"给某个人（角色里含销售的人才打分）单独设一套权重，其余人用公司默认；从下个月起生效","类型":"选项","锚":"business.skill_score_person","企业版专属":true,"需能力":["skill-score"]},
@@ -170,6 +170,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.switch.repeat_sleep","段":"org","名":"重复咨询遇沉睡客户自动分配","别名":["重复咨询","同号","沉睡","自动分配","换负责人"],"说明":"同号再次录入撞到沉睡客户时自动分给别的销售","类型":"开关","锚":"org.switch.repeat_sleep","企业版专属":true},
   {"id":"org.switch.pending_claim","段":"org","名":"待认领提醒","别名":["待认领","14 天","28 天","堆积","没人领"],"说明":"待认领满 14 天提醒负责人，满 28 天抄给直属上级","类型":"开关","锚":"org.switch.pending_claim","企业版专属":true},
   {"id":"org.switch.pool_by_line","段":"org","名":"公海按业务线","别名":["公海","业务线","内贸","外贸","别线","只给名字","跨线"],"说明":"开着：别线公海客户在全局搜索、首页 AI 里只显示客户名，详情页只读","类型":"开关","锚":"org.switch.pool_by_line","企业版专属":true},
+  {"id":"org.switch.pool_rating","段":"org","名":"认领评级","别名":["公海","认领","评级","打分"],"说明":"开着：公海客户显示 A / B / C 认领评级，可按评级排序和筛选","类型":"开关","锚":"org.switch.pool_rating","企业版专属":true},
   {"id":"org.switch.create_roles","段":"org","名":"新建客户、线索限销售和运营","别名":["新建","谁能新建","建档","线索","客户","角色","销售","渠道运营","项目运营","限制"],"说明":"开着：只有销售、渠道运营、项目运营角色的人能新建客户和线索；关着和现在一样","类型":"开关","锚":"org.switch.create_roles","企业版专属":true},
   {"id":"org.switch.coach_scope","段":"org","名":"销售教练只看被设的人","别名":["教练","销售教练","范围","收窄","带哪些人","名单","看全部"],"说明":"开着：给每位销售教练设带哪些人，设了名单的教练只看名单里的人负责的客户和项目，没设的一位也看不到；关着和现在一样","类型":"开关","锚":"org.switch.coach_scope","企业版专属":true},
   {"id":"org.switch.paste_direct_write","段":"org","名":"粘贴聊天自动写跟进","别名":["粘贴","聊天","直写","自动写跟进","首页","微信","聊天记录"],"说明":"首页粘贴聊天认得出客户时直接写成跟进","类型":"开关","锚":"org.switch.paste_direct_write","企业版专属":true},
@@ -195,7 +196,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.switch.auto_assign","段":"org","名":"自动分配（付费）","别名":["自动分配","指定分配","分配方式","挑人","付费"],"说明":"由系统挑人分线索，关着只能指定分配，默认开","类型":"开关","锚":"org.switch.auto_assign","企业版专属":true},
   {"id":"org.switch.bulk_transfer","段":"org","名":"批量转让（付费）","别名":["批量转让","勾选","一起转","转让给同事","付费"],"说明":"客户列表勾几位一起转，关着只能一位一位转，默认开","类型":"开关","锚":"org.switch.bulk_transfer","企业版专属":true},
   {"id":"org.switch.lead_quota","段":"org","名":"每人每月限额（付费）","别名":["配额","限额","每月","满额","付费"],"说明":"每人每月分几条线索的上限，关着不设上限，默认开","类型":"开关","锚":"org.switch.lead_quota","企业版专属":true},
-  {"id":"org.history_from","段":"org","名":"历史数据起算日期","别名":["起算","超时自动转","历史"],"说明":"超时自动转从哪天算","类型":"字段","锚":"org.history_from"},
+  {"id":"org.history_from","段":"org","名":"历史数据起算日期","别名":["历史起算","起算","超时自动转","历史"],"说明":"超时自动转从哪天算","类型":"字段","锚":"org.history_from"},
   {"id":"org.line_dept","段":"org","名":"各条线参与自动分配的部门","别名":["条线","分配部门","自动分配"],"说明":"每条线参与分配的部门","类型":"下拉","锚":"org.line_dept"},
   {"id":"org.sync.switch","段":"org","名":"通讯录同步开关","别名":["飞书同步","钉钉同步","同步"],"说明":"开关通讯录同步","类型":"开关","锚":"org.sync.switch","企业版专属":true},
   {"id":"org.sync.interval","段":"org","名":"同步频率","别名":["间隔","多久同步"],"说明":"同步多久一次","类型":"下拉","锚":"org.sync.interval","企业版专属":true},
@@ -207,9 +208,10 @@ const 原表: readonly 设置项[] = [
   {"id":"org.list_cols","段":"org","名":"列表默认显示列","别名":["默认列","列表列","显示哪几列","列设置","默认显示"],"说明":"各列表按角色默认显示哪几列","类型":"选项","锚":"org.list_cols","企业版专属":true},
   {"id":"org.list_cols.clear","段":"org","名":"清掉这一套","别名":[],"说明":"「清掉这一套」按钮（列表默认显示列）","类型":"按钮","锚":"org.list_cols.clear","企业版专属":true},
   {"id":"org.settings_who","段":"org","名":"后台设置谁能改","别名":["谁能改","设置权限"],"说明":"哪些角色能改后台设置","类型":"选项","锚":"org.settings_who","需能力":["lead-quota"]},
-  {"id":"org.dept.name","段":"members","名":"部门名字","别名":["改部门名","部门"],"说明":"改部门名字","类型":"字段","锚":"org.dept.name","企业版专属":true},
-  {"id":"org.dept.parent","段":"members","名":"上级部门","别名":["部门上级","层级"],"说明":"调整部门上级","类型":"下拉","锚":"org.dept.parent","企业版专属":true},
-  {"id":"org.dept.new","段":"members","名":"新建部门","别名":["添加部门","一级部门"],"说明":"新的一级部门","类型":"字段","锚":"org.dept.new","企业版专属":true},
+  {"id":"org.dept.name","段":"members","名":"部门名字","别名":["改部门名","部门"],"说明":"改部门名字","类型":"字段","锚":"member.tree_sel","企业版专属":true},
+  {"id":"org.dept.parent","段":"members","名":"上级部门","别名":["部门上级","层级"],"说明":"调整部门上级","类型":"下拉","锚":"member.tree_sel","企业版专属":true},
+  {"id":"org.dept.new","段":"members","名":"新建部门","别名":["添加部门","一级部门"],"说明":"新的一级部门","类型":"字段","锚":"member.tree_sel","企业版专属":true},
+  {"id":"org.dept.more","段":"members","名":"部门操作","别名":["删除部门","加子部门","改部门名"],"说明":"部门右边的「⋯」：加子部门、改名换上级、删除部门","类型":"按钮","锚":"member.tree_sel","企业版专属":true},
   {"id":"org.finance_gate","段":"org","名":"首款、结清没齐时拦不拦","别名":["首款","结清","拦","只提醒"],"说明":"财务板块开着时，首款和结清各选照旧拦还是只提醒","类型":"选项","锚":"org.finance_gate","需能力":["finance-board","finance-mgmt"]},
   {"id":"org.finance_low_price","段":"org","名":"低于参考底价时","别名":["参考底价","低价","同意截图"],"说明":"财务板块开着时，低于参考底价是写原因、附同意截图可继续，还是一律不能低于","类型":"选项","锚":"org.finance_low_price","需能力":["finance-board","finance-mgmt"]},
   {"id":"org.finance_days","段":"org","名":"到期提醒、催验收的天数","别名":["到期提醒","催验收","提前几天","应收"],"说明":"财务板块开着时，应收到期前几天提醒、发货后几个工作日催填验收日期","类型":"数字","锚":"org.finance_days","需能力":["finance-board","finance-mgmt"]},
@@ -224,8 +226,8 @@ const 原表: readonly 设置项[] = [
   {"id":"org.member.boss","段":"members","名":"直属上级","别名":["上级","领导"],"说明":"设某个人的直属上级","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"org.member.dotted","段":"members","名":"虚线上级","别名":["虚线","汇报线"],"说明":"设某个人的虚线上级","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"org.member.only_see","段":"members","名":"只看某人","别名":["只看","看某人"],"说明":"设某个人只能看谁","类型":"下拉","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
-  {"id":"member.tree_sel","段":"members","名":"按部门筛选","别名":["部门树","部门筛选"],"说明":"窄屏上按部门筛成员表","类型":"下拉","锚":"member.tree_sel","企业版专属":true},
-  {"id":"member.tree_manage","段":"members","名":"部门管理","别名":["增删部门"],"说明":"窄屏上展开部门树","类型":"按钮","锚":"member.tree_manage","企业版专属":true},
+  {"id":"member.tree_sel","段":"members","名":"按部门筛选","别名":["部门树","成员树","部门筛选"],"说明":"窄屏上按部门筛成员表","类型":"下拉","锚":"member.tree_sel","企业版专属":true},
+  {"id":"member.tree_manage","段":"members","名":"部门管理","别名":["增删部门"],"说明":"窄屏上展开部门树","类型":"按钮","锚":"member.tree_sel","企业版专属":true},
   {"id":"member.batch.dept","段":"members","名":"批量改部门","别名":["批量","改部门"],"说明":"勾选多人后一起改部门","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.batch.role","段":"members","名":"批量加角色","别名":["批量","加角色"],"说明":"勾选多人后一起加业务角色","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.batch.boss","段":"members","名":"批量改上级","别名":["批量","改上级"],"说明":"勾选多人后一起改直属上级","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
@@ -234,8 +236,11 @@ const 原表: readonly 设置项[] = [
   {"id":"member.drawer.save","段":"members","名":"保存成员改动","别名":["抽屉保存"],"说明":"成员抽屉里一次保存部门、角色、上级","类型":"按钮","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.drawer.cancel","段":"members","名":"关闭抽屉","别名":[],"说明":"关闭成员抽屉","类型":"按钮","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","企业版专属":true},
   {"id":"member.table","段":"members","名":"成员表","别名":["团队成员","列表","登录名","姓名"],"说明":"成员列表，含各列","类型":"表格","锚":"member.table"},
+  {"id":"member.search","段":"members","名":"搜成员","别名":["搜索","姓名","登录名"],"说明":"按姓名或登录名搜成员","类型":"字段","锚":"member.search","企业版专属":true},
+  {"id":"member.role_filter","段":"members","名":"按业务角色筛","别名":["角色筛选","筛选"],"说明":"只看某个业务角色的成员","类型":"选项","锚":"member.role_filter","企业版专属":true},
+  {"id":"member.status_filter","段":"members","名":"按在用停用筛","别名":["已停用","停用的人","筛选"],"说明":"默认只列在用的，停用的在这里筛出来","类型":"选项","锚":"member.status_filter","企业版专属":true},
   {"id":"member.col.bind","段":"members","名":"飞书绑定列","别名":["飞书","绑定"],"说明":"看谁绑了飞书","类型":"表格列","入口":"member.table","锚":"member.table","企业版专属":true},
-  {"id":"member.col.status","段":"members","名":"账号状态列","别名":["在职","停用"],"说明":"看账号在职还是停用","类型":"表格列","入口":"member.table","锚":"member.table"},
+  {"id":"member.col.status","段":"members","名":"账号状态列","别名":["在用","在职","停用"],"说明":"看账号在用还是停用","类型":"表格列","入口":"member.table","锚":"member.table"},
   {"id":"member.col.role","段":"members","名":"业务角色列","别名":["角色"],"说明":"成员表里的业务角色","类型":"表格列","入口":"member.table","锚":"member.table"},
   {"id":"member.fs_filter","段":"members","名":"飞书绑定筛选","别名":["筛选","绑定"],"说明":"按有没有绑飞书筛","类型":"选项","锚":"member.fs_filter","企业版专属":true},
   {"id":"member.add","段":"members","名":"添加成员","别名":["新增成员","邀请","创建账号"],"说明":"新增一个成员","类型":"按钮","锚":"member.add","写":true},
@@ -246,15 +251,15 @@ const 原表: readonly 设置项[] = [
   {"id":"member.post_handover.revoke","段":"members","名":"撤销岗位接任","别名":["撤销接任"],"说明":"岗位接任弹窗「已登记」里撤销一条接任，接任者马上看不到原岗位人名下的停用成员建的客户和项目","类型":"按钮","位置":"在「岗位接任」弹窗里","入口":"member.post_handover","锚":"member.post_handover","写":true,"企业版专属":true},
   {"id":"member.deactivate_bulk","段":"members","名":"批量停用","别名":["离职","停用","清点"],"说明":"停用并交接","类型":"按钮","锚":"member.deactivate_bulk","写":true},
   {"id":"member.handover","段":"members","名":"接手人","别名":["离职交接","交接"],"说明":"停用时选接手人","类型":"下拉","位置":"在「停用成员」弹窗里","入口":"member.deactivate_bulk","锚":"member.deactivate_bulk","写":true},
-  {"id":"member.form.name","段":"members","名":"姓名","别名":["成员姓名"],"说明":"成员弹窗里的姓名","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
-  {"id":"member.form.login","段":"members","名":"登录名或邮箱","别名":["账号","邮箱"],"说明":"成员弹窗里的登录名","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
-  {"id":"member.form.title","段":"members","名":"职位","别名":["岗位"],"说明":"成员弹窗里的职位","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
-  {"id":"member.form.credit_cap","段":"members","名":"月上限点数","别名":["点数上限","AI 点数","月额度"],"说明":"成员弹窗里的每月点数上限（计量模式下才有）","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
-  {"id":"member.form.bizrole","段":"members","名":"业务角色","别名":["销售教练","教练","角色","销售","销售管理"],"说明":"成员弹窗里的业务角色","类型":"下拉","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
-  {"id":"member.form.role","段":"members","名":"系统管理员","别名":["管理员","账号角色","设系统管理员"],"说明":"成员弹窗里的账号角色","类型":"下拉","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
-  {"id":"member.form.password","段":"members","名":"重置密码","别名":["密码","初始密码"],"说明":"成员弹窗里设密码","类型":"字段","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.name","段":"members","名":"姓名","别名":["成员姓名"],"说明":"成员抽屉里的姓名","类型":"字段","位置":"在成员抽屉里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.login","段":"members","名":"登录名或邮箱","别名":["账号","邮箱"],"说明":"成员抽屉里的登录名","类型":"字段","位置":"在成员抽屉里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.title","段":"members","名":"职位","别名":["岗位"],"说明":"成员抽屉里的职位","类型":"字段","位置":"在成员抽屉里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.credit_cap","段":"members","名":"月上限点数","别名":["点数上限","AI 点数","月额度"],"说明":"成员抽屉里的每月点数上限（计量模式下才有）","类型":"字段","位置":"在成员抽屉里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.bizrole","段":"members","名":"业务角色","别名":["销售教练","教练","角色","销售","销售管理"],"说明":"成员抽屉里的业务角色","类型":"下拉","位置":"在成员抽屉里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.role","段":"members","名":"系统管理员","别名":["管理员","账号角色","设系统管理员"],"说明":"成员抽屉里的账号角色","类型":"下拉","位置":"在成员抽屉里","入口":"member.add","锚":"member.add","写":true},
+  {"id":"member.form.password","段":"members","名":"重置密码","别名":["密码","初始密码"],"说明":"成员抽屉里设密码","类型":"字段","位置":"在成员抽屉里","入口":"member.add","锚":"member.add","写":true},
   {"id":"member.form.active","段":"members","名":"账号状态","别名":["停用","启用","离职"],"说明":"成员弹窗里的在职停用","类型":"开关","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","写":true},
-  {"id":"member.unbind_feishu","段":"members","名":"解绑飞书","别名":["飞书","解绑"],"说明":"解除成员飞书绑定","类型":"按钮","位置":"在「成员」弹窗里","入口":"member.add","锚":"member.add","企业版专属":true,"写":true},
+  {"id":"member.unbind_feishu","段":"members","名":"解绑飞书","别名":["飞书","解绑"],"说明":"解除成员飞书绑定","类型":"按钮","位置":"在成员抽屉里","入口":"member.add","锚":"member.add","企业版专属":true,"写":true},
   {"id":"project.roles","段":"project","名":"项目组员角色","别名":["组员角色","角色字典"],"说明":"拉人进项目组时选的角色","类型":"字典","锚":"project.roles"},
   {"id":"project.exc_types","段":"project","名":"异常类别","别名":["类别","异常","卡点类别"],"说明":"项目停住的类别","类型":"字典","锚":"project.exc_types"},
   {"id":"project.dict_tabs","段":"business","名":"选项类别","别名":["字典","分类"],"说明":"切换字典类别","类型":"选项","锚":"project.dict_tabs"},
@@ -309,7 +314,11 @@ const 原表: readonly 设置项[] = [
   {"id":"quota.recycle_cap.sleep","段":"quota","名":"沉睡进公海每月上限","别名":["回收次数上限","回收上限","沉睡","公海","回收"],"说明":"每人每月被沉睡收回进公海几次后暂停接收新客户，留空不限","类型":"字段","锚":"quota.recycle_cap.sleep","也在段":["assign"]},
   {"id":"quota.recycle_cap.self_claim","段":"quota","名":"暂停期间可自己去公海领","别名":["回收次数上限","自领","公海"],"说明":"回收次数满了暂停后，是否允许自己去公海领客户","类型":"开关","锚":"quota.recycle_cap.self_claim","也在段":["assign"]},
   {"id":"assign.auto","段":"assign","名":"参与自动分配","别名":["暂停","恢复","自动分配","参与"],"说明":"暂停或恢复销售参与自动分配","类型":"选项","锚":"assign.auto"},
+  {"id":"assign.search","段":"assign","名":"参与名单搜姓名","别名":["参与名单","姓名","分配"],"说明":"在参与名单里按姓名找人","类型":"字段","锚":"assign.search","也在段":["quota"]},
+  {"id":"assign.line","段":"assign","名":"参与名单按业务线看","别名":["参与名单","内贸","外贸","业务线"],"说明":"只看某条业务线的人","类型":"选项","锚":"assign.line","也在段":["quota"]},
+  {"id":"assign.state","段":"assign","名":"参与名单按参与状态看","别名":["参与名单","参与","暂停","禁止"],"说明":"只看允许、暂停或禁止的人","类型":"选项","锚":"assign.state","也在段":["quota"]},
   {"id":"imports.table","段":"imports","名":"导入批次","别名":["导入","撤销","撤回导入"],"说明":"每次导入一批，整批可撤销","类型":"表格","锚":"imports.table"},
+  {"id":"imports.search","段":"imports","名":"导入记录搜索","别名":["按文件名搜","导入人"],"说明":"按文件名、导入人搜","类型":"字段","锚":"imports.search"},
   {"id":"enterprise.batches","段":"enterprise","名":"导入批次","别名":["试跑","撤回","恢复","导入"],"说明":"企业版导入批次","类型":"表格","锚":"enterprise.batches"},
   {"id":"enterprise.source","段":"enterprise","名":"导入来源","别名":["飞书","钉钉","Excel"],"说明":"从哪来","类型":"表格","锚":"enterprise.source"},
   {"id":"enterprise.snapshot","段":"enterprise","名":"切换快照","别名":["快照","同步"],"说明":"切换数据快照","类型":"表格","锚":"enterprise.snapshot"},
@@ -319,6 +328,8 @@ const 原表: readonly 设置项[] = [
   {"id":"enterprise.feishu","段":"enterprise","名":"飞书多维表格连接","别名":["飞书","连接","测试并保存"],"说明":"连飞书多维表格","类型":"字段","锚":"enterprise.feishu","企业版专属":true},
   {"id":"enterprise.feishu_table","段":"enterprise","名":"飞书数据表对应","别名":["飞书","数据表"],"说明":"选对应的表","类型":"下拉","锚":"enterprise.feishu_table","企业版专属":true},
   {"id":"trash.table","段":"trash","名":"回收站","别名":["恢复","彻底删除","删了的"],"说明":"30 天内能恢复","类型":"表格","锚":"trash.table"},
+  {"id":"trash.type","段":"trash","名":"回收站类型","别名":["回收站筛选"],"说明":"按类型筛回收站","类型":"下拉","锚":"trash.type"},
+  {"id":"trash.search","段":"trash","名":"回收站搜索","别名":["找删掉的"],"说明":"按名称搜回收站","类型":"字段","锚":"trash.search"},
   {"id":"exports.table","段":"exports","名":"导出记录","别名":["导出","谁导出"],"说明":"最近 200 次导出","类型":"表格","锚":"exports.table"},
   {"id":"merges.range","段":"merges","名":"合并时间范围","别名":["合并","时间"],"说明":"按时间筛合并台账","类型":"字段","锚":"merges.range"},
   {"id":"merges.type","段":"merges","名":"合并类型","别名":["按类型筛","项目合并","公海合并"],"说明":"按类型筛","类型":"下拉","锚":"merges.type"},
@@ -406,10 +417,11 @@ const 原表: readonly 设置项[] = [
   {"id":"org.act.orgsynccard1","段":"org","名":"保存凭据","别名":[],"说明":"「保存凭据」按钮","类型":"按钮","锚":"org.act.orgsynccard1","企业版专属":true},
   {"id":"org.act.orgtab1","段":"org","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮","类型":"按钮","锚":"org.act.orgtab1"},
   {"id":"org.act.orgtab2","段":"org","名":"用推荐表","别名":[],"说明":"「用推荐表」按钮","类型":"按钮","锚":"org.act.orgtab2"},
-  {"id":"org.act.orgtab3","段":"members","名":"加子部门","别名":[],"说明":"「加子部门」按钮","类型":"按钮","锚":"org.act.orgtab3"},
-  {"id":"org.act.orgtab4","段":"members","名":"改","别名":[],"说明":"「改」按钮","类型":"按钮","锚":"org.act.orgtab4"},
+  {"id":"org.act.orgtab3","段":"members","名":"加子部门","别名":[],"说明":"部门右边「⋯」里的「加子部门」","类型":"按钮","位置":"在部门的「⋯」菜单里","入口":"org.dept.more","锚":"org.dept.more"},
+  {"id":"org.act.orgtab4","段":"members","名":"改","别名":["改名","换上级"],"说明":"部门右边「⋯」里的「改名、换上级」","类型":"按钮","位置":"在部门的「⋯」菜单里","入口":"org.dept.more","锚":"org.dept.more"},
   {"id":"org.act.orgtab5","段":"members","名":"取消","别名":[],"说明":"「取消」按钮","类型":"按钮","锚":"org.act.orgtab5"},
-  {"id":"org.act.orgtab6","段":"members","名":"建部门","别名":[],"说明":"「建部门」按钮","类型":"按钮","锚":"org.act.orgtab6"},
+  {"id":"business.act.savebar","段":"business","名":"保存改动","别名":["放弃改动","单独保存"],"说明":"页面底部浮条里保存、放弃没保存的改动","类型":"按钮","锚":"business.act.savebar"},
+  {"id":"org.act.orgtab6","段":"members","名":"建部门","别名":[],"说明":"部门树底「新部门」点开后的「建部门」","类型":"按钮","位置":"点部门树底的「新部门」后","入口":"org.dept.new","锚":"org.dept.new"},
   {"id":"password.act.passwordtab1","段":"password","名":"退出","别名":[],"说明":"「退出」按钮","类型":"按钮","锚":"password.act.passwordtab1"},
   {"id":"project.act.projectsettingstab1","段":"business","名":"还原","别名":[],"说明":"「还原」按钮","类型":"按钮","锚":"project.act.projectsettingstab1"},
   {"id":"project.act.projectsettingstab2","段":"project","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"project.act.projectsettingstab2"},
@@ -446,7 +458,7 @@ const 原表: readonly 设置项[] = [
  */
 const 开关对应项: Partial<Record<string, string>> = {
   no_quota: "org.rule.no_quota", scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim",
-  market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", create_roles: "org.switch.create_roles", coach_scope: "org.switch.coach_scope",
+  market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", pool_rating: "org.switch.pool_rating", create_roles: "org.switch.create_roles", coach_scope: "org.switch.coach_scope",
   paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
   paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", feishu_notice_card: "org.switch.feishu_notice_card", script_library: "org.switch.script_library",
   recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", finance_board: "org.switch.finance_board", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar", auto_assign: "org.switch.auto_assign", bulk_transfer: "org.switch.bulk_transfer", lead_quota: "org.switch.lead_quota", stop_clock: "org.switch.stop_clock",
@@ -505,7 +517,26 @@ const 只读灰掉段: readonly string[] = ["ai", "business"];
 export const 通用按钮名: readonly string[] = ["取消", "保存", "确定", "确认", "删除", "关闭", "提交", "返回", "编辑", "添加", "新增", "重试", "恢复", "刷新", "知道了", "清空", "重置", "再读一次"];
 
 /** 只开关：只留 类型 = 开关 的项（搜索框旁的「只看开关」筛选，12-07）；词为空时列出全部开关 */
+/** 接收日历里的项（默认收着，搜到 / 带 # 指过来要先展开）；付费项 receive-calendar 关着时整块不渲染 */
+export const 接收日历项ids: readonly string[] = ["profile.receive_night", "profile.receive_cal_weekend", "profile.receive_holiday", "profile.receive_leave_on", "profile.receive_leave_from", "profile.receive_leave_to"];
+
+/**
+ * 本版这一页不渲染的项（T-1120）：登记不删，只是别让人搜到。条件和各卡的渲染条件一一对应：
+ * 按人停表开着 → 旧的「周末、节假日也接收」那一行不出；接收日历没开 → 日历里的项不出（停表关着时日历也不出）；
+ * 导入认列用不了 → AI 接入页那一块不出；企业版没有表单里的「项目模式」开关
+ */
+export function 本版不渲染项(条件: { 企业版: boolean; 停表开: boolean; 接收日历开: boolean; 认列可用: boolean }): string[] {
+  return [
+    ...(条件.停表开 ? ["profile.receive_weekend"] : []),
+    ...(条件.停表开 && 条件.接收日历开 ? [] : 接收日历项ids),
+    ...(条件.认列可用 ? [] : ["ai.import_clean"]),
+    ...(条件.企业版 ? ["business.project_mode"] : []),
+  ];
+}
+
 export type 搜设置选项 = {
+  /** 本版不渲染的项 id（本版不渲染项 算）；不传 = 不滤 */
+  不渲染?: ReadonlySet<string>;
   企业版?: boolean; 只读?: boolean; 只开关?: boolean;
   /** 现在真生效的能力键（生效能力of 算）；传了就把「需能力」没全在里面的项滤掉，不传 = 不按开关滤 */
   生效能力?: ReadonlySet<string>;
@@ -543,6 +574,7 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
     if (原项.id === "org.invoice_markers" && 选项.生效能力?.has("finance-board") && 选项.生效能力.has("finance-mgmt")) continue;
     const 项 = 按限额取(按开关取(原项, 选项.财务管理开), 选项.生效能力);
     if (项.企业版专属 && 选项.企业版 === false) continue;
+    if (选项.不渲染?.has(项.id)) continue;
     if (通用按钮名.includes(项.名.trim())) continue;
     if (选项.只开关 && 项.类型 !== "开关") continue;
     if (选项.生效能力 && 项.需能力?.some((k) => !选项.生效能力!.has(k))) continue;

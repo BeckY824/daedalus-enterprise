@@ -1,10 +1,11 @@
 /**
  * 财务页「待办」页签的读法（T-1056，定稿二-11）：不看项目阶段，有事就列。取数条件对齐 waiting.ts 的 待办取数。
  * 看得到 = 财务板块开着 + 财务名单里的人或系统管理员；别人回 null。按钮标志在这里定，服务端动作照拦。
- * 只读，不记启用时间（没记下就当没有打开后结清的单）。
+ * 打开前登记的回款不进待办（老单不补资料，在总览「历史未核」，项目页照样能确认）。
+ * 只读，不记启用时间（没记下就当全是打开前的：回款、打开后结清的单都不列）。
  */
 import { prisma } from "@/lib/prisma";
-import { 看全部 } from "@/lib/team-scope";
+import { 照限定, 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
@@ -18,6 +19,7 @@ import { 发货停了 } from "./shipment-gate";
 import { 放行摆数们, type 放行数 } from "./shipment-db";
 import { 内容版本 } from "./content-version";
 import { 待填底价们 } from "./price-ask";
+import { 改直达链接们 } from "../customer-detail-direct";
 import { 能填参考底价 } from "./price-rules";
 import { 合同格列, 合同格币种, type 项目合同格 } from "@/lib/project/order-amount";
 import { 取项目合同金额 } from "@/lib/project/contracts";
@@ -76,7 +78,10 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
   return 看全部(async () => {
     const 打开 = await 启用时间();
     const org = (await 读组织())!;
-    const 缺价 = await 待填底价们(me, org);
+    const 缺 = await 待填底价们(me, org);
+    // 带 #project-price 的链接换成直达地址：经项目页服务端跳转会丢锚点。看不看得到客户按本人范围判，看不到的留在项目页
+    const 直达 = await 照限定(() => 改直达链接们(me, 缺.map((p) => p.链)));
+    const 缺价 = 缺.map((p, i) => ({ ...p, 链: 直达[i] }));
     const [发货们, 回款们, 批款们, 退款们, 变更们, 取消们, 结清们, 开票] = await Promise.all([
       prisma.entShipment.findMany({
         where: { status: 发货状态们[2], ...活着 },
@@ -84,7 +89,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
         orderBy: [{ expectedAt: { sort: "asc", nulls: "last" } }, { id: "asc" }],
       }),
       // 「财务确认」没开就没人能点确认
-      凭证开着() ? prisma.entProjectPayment.findMany({ where: { confirmedAt: null, ...活着 }, include: { project: 项目选 } }) : [],
+      凭证开着() && 打开 ? prisma.entProjectPayment.findMany({ where: { confirmedAt: null, createdAt: { gte: 打开 }, ...活着 }, include: { project: 项目选 } }) : [],
       prisma.entPlatformReceipt.findMany({ where: { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } }, include: { settle: { select: { platform: true, batchNo: true } } } }),
       prisma.entRefund.findMany({ where: { status: 退款状态们[0], ...活着 }, include: { project: 项目选 } }),
       prisma.entContractChange.findMany({ where: { status: { in: [变更状态们[0], 变更状态们[2]] }, ...活着 }, include: { project: { select: { ...项目选.select, result: true } } } }),

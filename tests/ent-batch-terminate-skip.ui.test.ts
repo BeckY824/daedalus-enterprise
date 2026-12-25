@@ -58,10 +58,10 @@ it("批量里一张终止点「再想想」：不提交、卡上写已取消终�
     for (const b of await page.locator(".pbat-edit").all()) await b.click();
     await page.locator(".prop-ok:not([data-testid=swap-all])").click();
     // 第一张：标题带客户名，点再想想
-    await page.locator(".ant-modal-confirm-title", { hasText: "星河贸易" }).waitFor();
+    await page.locator(".csq .ant-modal-title", { hasText: "星河贸易" }).waitFor();
     await page.getByLabel("确认终止这条线索「星河贸易」？").getByRole("button", { name: "再想想" }).click();
     // 第二张：确认终止
-    await page.locator(".ant-modal-confirm-title", { hasText: "远航贸易" }).waitFor();
+    await page.locator(".csq .ant-modal-title", { hasText: "远航贸易" }).waitFor();
     await page.getByLabel("确认终止这条线索「远航贸易」？").getByRole("button", { name: "确认终止" }).click();
     await page.getByText("已取消终止，没写").first().waitFor();
     await page.getByText("1 项已跳过").waitFor();

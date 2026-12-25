@@ -175,6 +175,8 @@ it("客户名称必填（E-1033，12-08 取代 11-19 选填）：名称空着点
       await 框.getByLabel("号码", { exact: true }).fill("13905712266");
       await 框.getByLabel("联系人姓名").click();
       await 框.getByText("首次录入").waitFor();
+      // 查号结果改成淡字后，读屏仍要念出来
+      await 框.locator('[role="status"]', { hasText: "首次录入" }).waitFor();
       await 框.getByLabel("联系人姓名").fill("王总");
       await 选(page, "渠道触点", "公司资源");
       await 选(page, "业务线", "内贸");

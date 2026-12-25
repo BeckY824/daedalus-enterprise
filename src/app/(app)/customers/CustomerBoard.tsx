@@ -1,6 +1,8 @@
 "use client";
 
+import { useRef } from "react";
 import { Pagination, Tag } from "antd";
+import { BoardSlider, useBoardScrollKeep } from "@/components/BoardScroll";
 import LevelLetter from "@/components/LevelLetter";
 import { 客户看板分列 } from "@/lib/enterprise/cust-attr";
 import { 有值, 空显 } from "@/lib/empty-value";
@@ -35,7 +37,10 @@ export default function CustomerBoard({ 行们, 字典, 加载中, 页, 每页, 
   const 列们 = 搜索时显示的列(全部列.map((c) => ({ ...c, 数: c.行们.length })), 搜索词);
   const 搜着 = !!搜索词.trim();
   const 分页 = 总数 > 每页;
-  if (搜着 && 总数 === 0) {
+  const 无结果 = 搜着 && 总数 === 0;
+  const 框 = useRef<HTMLDivElement>(null);
+  useBoardScrollKeep(框, !无结果);
+  if (无结果) {
     return (
       <div className="pipe-wrap cust-board" aria-busy={加载中}>
         <div className="pipe-none" data-testid="pipe-search-none">
@@ -47,7 +52,8 @@ export default function CustomerBoard({ 行们, 字典, 加载中, 页, 每页, 
   return (
     <div className="pipe-wrap cust-board" aria-busy={加载中}>
       {搜着 && <div className="pipe-found" role="status">搜到 {总数} 位客户{分页 ? `（以下分列的是本页的 ${行们.length} 位）` : ""}</div>}
-      <div className="pipe">
+      <BoardSlider 框={框} 列们={行们} />
+      <div className="pipe" ref={框}>
         {列们.map((c) => {
           return (
             <div key={c.key ?? "\u0000未设置"} className="pipe-col" aria-label={`${c.key === null ? "没填客户属性" : c.名}${c.停用 ? "（已停用）" : ""}，${c.行们.length} 位客户`}>

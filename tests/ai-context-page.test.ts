@@ -157,7 +157,7 @@ describe("认页面", () => {
    */
   it("左栏每一项都有说法", async () => {
     const shell = (await import("node:fs")).readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
-    const 路径 = [...new Set([...shell.matchAll(/key: "(\/[a-z-]+)", icon:/g)].map((m) => m[1]))];
+    const 路径 = [...new Set([...shell.matchAll(/key: "(\/[a-z\/-]+)", icon:/g)].map((m) => m[1]))];
     expect(路径.length).toBeGreaterThanOrEqual(8);
     // 订单页、供应商页 2026-10-28 已删，左栏不再有关着的页
     const 漏了 = 路径.filter((p) => !认页面(p, 参数("followStatus=x")) && !认页面(p, null));

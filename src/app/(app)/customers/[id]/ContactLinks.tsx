@@ -160,11 +160,11 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
         <div className="rec-contact-form rec-contact-ask" role="group" aria-label={问}>
           <span className="rec-contact-ask-t">{问}</span>
           <Space size={6}>
+            <Button size="small" onClick={() => set做着(null)}>取消</Button>
             <Button size="small" type="primary" danger={做着 === "解除"} loading={存着}
               onClick={() => void (做着 === "解除" ? 跑(() => 解除挂靠(挂.linkId), "已解除关联") : 跑(() => 换主客户(c.id, customerId), "主客户改好了"))}>
               {做着 === "解除" ? "解除" : "改"}
             </Button>
-            <Button size="small" onClick={() => set做着(null)}>取消</Button>
           </Space>
         </div>
       )}
@@ -202,8 +202,8 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
             onPressEnter={(e) => 真回车(e) && void 跑(() => 改挂靠说明(挂.linkId, 说明), "说明改好了")}
             aria-label="职位 / 关系说明"
           />
-          <Button size="small" type="primary" loading={存着} onClick={() => void 跑(() => 改挂靠说明(挂.linkId, 说明), "说明改好了")}>存</Button>
           <Button size="small" onClick={() => set做着(null)}>取消</Button>
+          <Button size="small" type="primary" loading={存着} onClick={() => void 跑(() => 改挂靠说明(挂.linkId, 说明), "说明改好了")}>存</Button>
         </Space.Compact>
       )}
       {(做着 === "挂" || 做着 === "换") && (
@@ -238,6 +238,7 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
             <div className="rec-field-empty" style={{ fontSize: "var(--fs-note)" }}>号码跟着去新主客户，这位客户这边改成关联</div>
           )}
           <Space size={8}>
+            <Button size="small" onClick={() => { set做着(null); set没挑(false); }}>取消</Button>
             <Button
               size="small"
               type="primary"
@@ -249,7 +250,6 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
             >
               {做着 === "挂" ? "关联" : "换"}
             </Button>
-            <Button size="small" onClick={() => { set做着(null); set没挑(false); }}>取消</Button>
           </Space>
         </div>
       )}
