@@ -3,6 +3,7 @@
  * 项目范围和渠道列表的统计是同一个条件（channel-stats-db.ts 的 渠道项目条件），也同样走带企业版范围扩展的 prisma，
  * 所以看板和列表数的是同一批项目。
  */
+import { 有效类别们, 留痕号, 待归纳类, type 生效类别 } from "./reason-class-read";
 import { prisma } from "@/lib/prisma";
 import { 统计起算条件 } from "./stats-start";
 import { 项目算哪个渠道 } from "./channel-stats";
@@ -69,7 +70,7 @@ export async function 读公海底数(渠道ids: string[], 圈: readonly string[
       // 只要现在还在公海的项目（pooledAt 有值）；回收站里的项目连它的留痕一起被软删扩展滤掉，另走下面那趟
       where: { kind: "pool-release", project: { ...谁建的, pooledAt: { not: null } }, OR: [{ reason: null }, { reason: { not: 无主入池理由 } }] },
       select: {
-        projectId: true, at: true, userId: true, reason: true,
+        id: true, projectId: true, at: true, userId: true, reason: true,
         project: { select: { ...渠道列, customer: { select: { channelId: true, poolInvalidAt: true } }, entLeadVerify: { select: { invalidReason: true } } } },
       },
     }),
@@ -86,13 +87,24 @@ export async function 读公海底数(渠道ids: string[], 圈: readonly string[
     const 旧 = 最近一回.get(l.projectId);
     if (!旧 || l.at.getTime() > 旧.at.getTime()) 最近一回.set(l.projectId, l);
   }
-  const 入池们: 看板入池[] = [...最近一回.values()].map((l) => {
+  // T-1086：原因排行认归好的类别，没归好的单列「待归纳」；没有类别行的老数据照旧按原文
+  const 回们 = [...最近一回.values()];
+  const 退类 = await 有效类别们(prisma, "项目退公海", 回们.map((l) => ({ sourceId: 留痕号(l.projectId, l.id), 原文: 拆退回原因(l.reason) })));
+  const 无效类 = await 有效类别们(prisma, "判无效", [
+    ...回们.map((l) => ({ sourceId: l.projectId, 原文: l.project.entLeadVerify?.invalidReason })),
+    ...验证们.map((v) => ({ sourceId: v.projectId, 原文: v.invalidReason })),
+  ]);
+  const 排行名 = (类: Map<string, 生效类别>, sourceId: string, 原: string | null): string | null => {
+    const k = 类.get(sourceId);
+    return k === undefined ? 原 : k?.名 ?? 待归纳类;
+  };
+  const 入池们: 看板入池[] = 回们.map((l) => {
     const p = l.project;
     // 判无效 = 还在公海、客户被标了无效
     const 方式: 入池方式 = 离职理由们.includes(l.reason ?? "") ? "离职交接" : p.customer.poolInvalidAt ? "判无效" : l.userId === 系统操作人 ? "超时回收" : "被退回";
     return {
       projectId: l.projectId, channelId: 项目算哪个渠道(p.channelId, p.customer.channelId), creatorId: p.creatorId, at: l.at, 方式,
-      原因: 方式 === "被退回" ? 拆退回原因(l.reason) : 方式 === "判无效" ? p.entLeadVerify?.invalidReason?.trim() || null : null,
+      原因: 方式 === "被退回" ? 排行名(退类, 留痕号(l.projectId, l.id), 拆退回原因(l.reason)) : 方式 === "判无效" ? 排行名(无效类, l.projectId, p.entLeadVerify?.invalidReason?.trim() || null) : null,
     };
   });
   for (const p of 删了的) {
@@ -103,7 +115,7 @@ export async function 读公海底数(渠道ids: string[], 圈: readonly string[
     入池们.push({
       projectId: v.projectId, channelId: 项目算哪个渠道(p.channelId, p.customer.channelId), creatorId: p.creatorId,
       // 终判那一刻落档；市场复核 / 销售初判就判死的没有终判时间，按复核 / 初判时间
-      at: v.finalAt ?? v.reviewedAt ?? v.verifiedAt ?? v.updatedAt, 方式: "验证判无效", 原因: v.invalidReason?.trim() || null,
+      at: v.finalAt ?? v.reviewedAt ?? v.verifiedAt ?? v.updatedAt, 方式: "验证判无效", 原因: 排行名(无效类, v.projectId, v.invalidReason?.trim() || null),
     });
   }
   return 算公海底数(

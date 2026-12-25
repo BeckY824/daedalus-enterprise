@@ -56,7 +56,7 @@ const 客户页记 = () => saveFollowUp({ customerId: 客户, type: "PHONE", con
 /** 本人限时改：客户页那条点「修改」走 saveFollowUp 带 id */
 const 改这条 = async (id: string, content: string) => {
   const f = await defaultClient.followUp.findUniqueOrThrow({ where: { id } });
-  return saveFollowUp({ id, customerId: 客户, type: f.type, method: f.method, initiator: f.initiator, content, status: f.status, occurredAt: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), title: f.title });
+  return saveFollowUp({ id, customerId: 客户, type: f.type, method: f.method, initiator: f.initiator, content, status: f.status, occurredAt: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), title: f.title, contactId: f.contactId }); // 页面把联系人原样带回（记的时候默认带上了唯一那位）
 };
 const 传一张 = (followUpId: string) => {
   const 体 = new TextEncoder().encode("图");
@@ -141,7 +141,8 @@ describe("切换视图时动被看那位记的售后回访", () => {
     await 退出视图();
 
     await 登录成(人.甲);
-    expect(await 改这条(id, "回访了使用情况，下季度要加一台")).toMatchObject({ ok: true });
+    const 改后 = await 改这条(id, "回访了使用情况，下季度要加一台");
+    expect(改后, JSON.stringify(改后)).toMatchObject({ ok: true });
     expect((await 传一张(id)).status).toBe(200);
     expect(await defaultClient.attachment.count()).toBe(1);
   });

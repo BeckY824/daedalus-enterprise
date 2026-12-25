@@ -18,11 +18,11 @@ async function 做(入: 类别入参, 类别: string | null): Promise<回> {
   const r = await 定类别(me, await 权限组织(), 入, 类别, new Date());
   if (!r.ok) return r;
   await recordAudit({
-    user: me, action: 类别 === null ? "reason-dup-confirm" : "reason-class-edit", entity: r.实体, entityId: 入.sourceId,
+    user: me, action: 类别 === null ? "reason-dup-confirm" : "reason-class-edit", entity: r.实体, entityId: r.id,
     summary: 类别 === null ? `确认${入.来源}原因是「${r.到}」` : `改${入.来源}原因的类别：${r.从} → ${r.到}`,
     detail: { 来源: 入.来源, 从: r.从, 到: r.到 },
   });
-  revalidatePath(r.链接);
+  revalidatePath(r.链接.split("#")[0]);
   return { ok: true };
 }
 

@@ -8,7 +8,7 @@ import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { useEffect, useRef, useState } from "react";
-import { Modal, Input, Segmented, Button, Space, Typography, Select } from "antd";
+import { Modal, Input, Segmented, Button, Space, Typography, Select, App } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { showUndo } from "@/components/UndoBar";
 import type { Dayjs } from "dayjs";
@@ -19,7 +19,9 @@ import { 对得上的方式 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
 import { hasVisibleText, 没填好话, 是没填好话 } from "@/lib/form-validation"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
-import { saveFollowUp, 撤销记一笔, 沟通可选项目, 读同客户上一条 } from "./actions";
+import { saveFollowUp, savePlan, 撤销记一笔, 沟通可选项目, 读同客户上一条 } from "./actions";
+import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
+import { 已记进程话 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -116,7 +118,7 @@ type 框参数 = {
    *   跟进id / 下次计划id 给提示条上的「撤销」用，见 提示记完了）；
    * skip = 人点了「跳过，直接完成」，由页面走原来那一下完成（计划页先原地打勾再存，留位不变）
    */
-  onDone: (r: 记完了 | { kind: "skip" }) => void;
+  onDone: (r: 记完了 | { kind: "skip"; 下次计划id?: string }) => void;
 };
 
 /** 每换一条计划整个框重新挂一次（key = 计划 id），框里的格子从这条计划的方式起头，不带上一条的残留 */
@@ -126,6 +128,7 @@ export default function CompletePlanModal(p: 框参数) {
 
 function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要完成的计划 }) {
   const b = useBusiness();
+  const { message } = App.useApp();
   const 外贸 = 外贸精简(b);
   const [类型, set类型] = useState(() => 默认完成类型(plan.method, 外贸, plan.有WhatsApp));
   // 企业版沟通方式（10-31）：计划上写的正好是字典里的一种、又对得上类型就先选它
@@ -214,6 +217,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
 
   /** 这笔不算有效沟通（C12）：框里就地说一句（role=status），对勾放完再关框 */
   const [短话, set短话] = useState<string | null>(null);
+  const 问 = useContactAsk({ customerId: plan.customerId, projectId: 挂的项目, type: 类型, 取: 读联系人闸 });
   /** 存好了、等对勾放完再交给页面的那一下 */
   const 存好后 = useRef<(() => void) | null>(null);
   const 保存键 = useRef<HTMLSpanElement>(null);
@@ -226,7 +230,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
   /**
    * 保存并完成（原型 g.save）：转圈 → 对勾都在键里；没成原因浮在键上方，框留着可以再点。不弹顶部提示
    */
-  async function 保存(): Promise<{ ok: boolean; error?: string }> {
+  async function 保存(contactId?: string): Promise<{ ok: boolean; error?: string }> {
     if (忙) return { ok: false, error: "正在保存，请稍等" };
     if (只完成) {
       // 没有能挂的项目：不记沟通，走「跳过，直接完成」那条路（页面只把计划勾掉）
@@ -244,6 +248,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
     if (要选项目 && !项目) return { ok: false, error: "请选一个关联项目" };
     if (!可存) return { ok: false, error: "先写一句这次聊了什么" };
     set忙(true); set没存上(null);
+    问.起();
     try {
       const 内容 = 字.trim();
       const r = await saveFollowUp({
@@ -255,6 +260,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
         status: "已完成",
         occurredAt: new Date().toISOString(),
         ...(挂的项目 ? { projectId: 挂的项目 } : {}),
+        ...(contactId ? { contactId } : {}),
         ...(选的售后 ? { 售后回访: true } : {}),
         附带: {
           tasks: [],
@@ -263,6 +269,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
         },
       }).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没保存上，请稍后重试") }));
       if (!r.ok && 是缺手机号(r.error)) set没存上(r.error);
+      问.收(r, contactId);
       if (!r.ok) return { ok: false, error: "error" in r && r.error ? r.error : "没保存上，请稍后重试" };
       // 客户三态（C12）：这条不算有效沟通时给一句轻提示（照常保存，不拦）
       // 顺带把名下项目按必填推了一格：和短沟通那句一起说（不悄悄推，11-20）
@@ -278,10 +285,29 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
     }
   }
 
-  function 跳过() {
+  /** 记成项目进程（T-0727）：不记沟通；人点的是「完成这条计划」，计划照「跳过」那条路勾掉 */
+  async function 记了进程() {
+    let 话 = 已记进程话;
+    let 下次计划id: string | undefined;
+    // 框里选好的下次跟进照排（T-0727：记成进程也不许悄悄丢下一步）
+    if (下次日) {
+      set忙(true);
+      const 排 = await savePlan({ customerId: plan.customerId, subject: 下次的主题(字.trim()), plannedAt: 下次日, method: 对得上的方式(类型, 方式) ?? FOLLOW_TYPE_MAP[类型]?.label ?? "电话沟通" })
+        .catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "请稍后重试") }));
+      set忙(false);
+      if (排.ok) 下次计划id = 排.id;
+      话 = 排.ok ? `${话}；下次计划已排在 ${dayjs(下次日).format("M 月 D 日")}` : `${话}。下次计划没排上：${排.error}`;
+      if (!排.ok) message.warning(话);
+      else message.success(话);
+    } else message.success(话);
+    跳过(下次计划id);
+  }
+
+  /** 下次计划id = 记成进程时顺手排的那条，撤销完成时要一起撤（当点击回调用时进来的是事件，不认） */
+  function 跳过(下次计划id?: unknown) {
     if (忙 || 已存) return;
     守.存好了();
-    onDone({ kind: "skip" });
+    onDone({ kind: "skip", ...(typeof 下次计划id === "string" ? { 下次计划id } : {}) });
   }
 
   return (
@@ -296,12 +322,12 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
       footer={
         <Space>
           {!只完成 && (
-            <Button onClick={跳过} disabled={忙 || 已存}>
+            <Button onClick={跳过} disabled={忙 || 已存 || !!问.忙}>
               跳过，直接完成
             </Button>
           )}
           <span ref={保存键}>
-            <SaveButton 做={保存} disabled={项目们 === undefined} 已保存="已完成" 原因在别处={(因) => 是没填好话(因) || 是缺手机号(因)} 成了={交出去}>
+            <SaveButton 做={() => 保存()} disabled={项目们 === undefined} 已保存="已完成" 原因在别处={(因) => 是没填好话(因) || 是缺手机号(因)} 成了={交出去}>
               {只完成 ? "完成计划" : "保存并完成"}
             </SaveButton>
           </span>
@@ -327,7 +353,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
               {要选项目 ? 星("项目") : <span className="done-plan-k">项目</span>}
               {要选项目 ? (
                 <div className="done-plan-v">
-                  <Select aria-label="关联项目" className="done-plan-pick" placeholder="选择关联项目" status={格错("项目") ? "error" : undefined} value={项目 ?? undefined} onChange={(v: string) => set项目(v)} options={项目选项} />
+                  <Select aria-label="关联项目" disabled={!!问.忙} className="done-plan-pick" placeholder="选择关联项目" status={格错("项目") ? "error" : undefined} value={项目 ?? undefined} onChange={(v: string) => set项目(v)} options={项目选项} />
                   {错行("项目")}
                   {可一键 && <div className="fu-np"><QuickNurture customerId={plan.customerId} on建好={建好了} /></div>}
                   {选的售后 && <div className="done-plan-as"><AfterSaleLockTag /></div>}
@@ -356,7 +382,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
               aria-label="这次聊了什么"
               autoSize={{ minRows: 2, maxRows: 5 }}
               maxLength={2000}
-              value={字}
+              value={字} disabled={!!问.忙}
               onChange={(e) => { set字(e.target.value); 守.改了(); }}
               onPressEnter={(e) => { if (真回车(e) && (e.metaKey || e.ctrlKey)) 保存键.current?.querySelector("button")?.click(); }}
               placeholder="聊了什么、结果怎样，比如：客户要了新报价，下周回"
@@ -364,6 +390,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
             />
             {错行("一句话")}
             {!格错("一句话") && <FollowMeaningLine 内容={字} 类型={类型} 判定={判定} 说结果 复制={复制} />}
+            {问.缺 && 字.trim() && <FollowContactAsk 问={问} customerId={plan.customerId} content={字} disabled={忙 || 已存} 附={下次日 ? { 下一步: 下次的主题(字.trim()), 下一步时间: 下次日 } : undefined} 记法={下次日 ? "记为项目进程：下次计划照排，也写进这条进程的正文；项目的下一步时间不改" : undefined} onPick={(id) => 保存(id).then((r) => { if (r.ok) 交出去(); return r; })} onNoted={记了进程} />}
             </div>
           </div>
           <div className="done-plan-row" data-fk="下次">

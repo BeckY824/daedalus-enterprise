@@ -52,10 +52,10 @@ beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     window.__render=()=>(p.aiEnabled=!!window.__解析,root.render(<ConfigProvider locale={zhCN}><App><我Provider value={{id:'qa',name:'组长甲'}}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <UpdateBanner 载入时="build-A"/>
-      <ProjectDetail p={p} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>
+      <ProjectDetail p={p} 能改={true} 候选={[]} 在职={[]} 联系人们={[{id:'k1',name:'联系人甲',position:null}]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>
     </BusinessProvider></我Provider></App></ConfigProvider>));
     window.__banner=(id)=>root.render(<UpdateBanner 载入时={id}/>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });

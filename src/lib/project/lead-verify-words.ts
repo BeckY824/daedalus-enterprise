@@ -99,7 +99,7 @@ export const 痕备注 = (l: { step: string; note: string | null }): string | nu
 export function 节点理由显示(理由: string): string;
 export function 节点理由显示(理由: string | null): string | null;
 export function 节点理由显示(理由: string | null): string | null {
-  return 理由 && 理由.replace(/^((?:无效原因：.*?；)?等?)(市场复核|总管理终判)(?=(?:判无效|超过时限，按上一步判定无效)(?:；|$))/, (_, 头: string, 步: string) => `${头}${步叫法[步]}`);
+  return 理由 && 理由.replaceAll("\u2063", "").replace(/^((?:无效(?:原因|说明)：[\s\S]*?；)?等?)(市场复核|总管理终判)(?=(?:判无效|超过时限，按上一步判定无效)(?:；|$))/, (_, 头: string, 步: string) => `${头}${步叫法[步]}`);
 }
 
 /** 操作日志的摘要给人看时：projects/actions.ts 验证几步和「终止进程改送复核」写进库的旧步名换叫法，只认那几种句式，项目名和人写的说明不动（库里不改） */

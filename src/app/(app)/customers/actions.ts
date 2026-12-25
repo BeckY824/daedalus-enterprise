@@ -1,12 +1,14 @@
 "use server";
 
+import { 原因填写开着, 收可不填原因 } from "@/lib/enterprise/reason-text-db";
+import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 企业清微信 } from "@/lib/enterprise/contact-format";
 import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
 import { 客户筛选条件, 认得的条件, type 客户条件 } from "./query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
-import { 软删开着, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete";
+import { 软删开着, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete"; import { 删客户录音数 } from "@/lib/enterprise/coach-rec-count";
 import { businessDayjs } from "@/lib/business-clock";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
@@ -1349,13 +1351,13 @@ export type 删除清点 = {
   /** 回收站留几天（界面上「N 天内可恢复」用这个数，不另写） */
   保留天数: number;
   /** 一起进回收站的项目（只在 进回收站 时数） */
-  项目: number;
+  项目: number; /** 其中没发出的录音（T-0889，有才带） */ 录音?: number;
 };
 
 export async function 删除前清点(ids: string[]): Promise<删除清点> {
   await requireUser();
   const 在 = { customerId: { in: ids } };
-  const 软 = 软删开着();
+  const 软 = 软删开着(), 录音 = 软 ? await 删客户录音数((await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).map((c) => c.id)) : 0; // 只数看得到的客户
   const [跟进, 计划, 待办, 签约, 联系人, 线索, 项目] = await Promise.all([
     prisma.followUp.count({ where: 在 }),
     prisma.followPlan.count({ where: 在 }),
@@ -1368,7 +1370,7 @@ export async function 删除前清点(ids: string[]): Promise<删除清点> {
   return {
     跟进, 计划和待办: 计划 + 待办,
     签约: 签约.length, 签约金额: 签约合计(签约),
-    联系人, 线索, 进回收站: 软, 保留天数: 回收站保留天数, 项目,
+    联系人, 线索, 进回收站: 软, 保留天数: 回收站保留天数, 项目, ...(录音 ? { 录音 } : {}),
   };
 }
 
@@ -1513,7 +1515,8 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, missing: 0 };
   if (ids.length > 1 && !(await 批量转让写时能用(prisma))) return { ok: false, error: 没开通批量转让话 }; // 付费（T-0813）；一位的是标准版，不看
   // 企业版转让原因（10-27，字典「转让原因」，可不选）：停用了的不收；非企业版忽略
-  const 选 = await 选的原因("transfer", 原因);
+  // 原因填写开着时是手填的整句（T-1041），仍可不写
+  const 选 = (await 收可不填原因(原因, "转让")) ?? (await 选的原因("transfer", 原因));
   if (!选.ok) return 选;
   const reason = salesOwnerId === me.id ? null : 选.值;
 
@@ -1628,12 +1631,15 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   }
 
   if (res.count) {
+    const 归 = reason && 原因填写开着() ? 随日志登原因("转让", 转成了.map((c) => c.id), reason, me.id) : null;
     await recordAudit({
+      同笔: 归?.同笔,
       user: me, action: "assign", entity: "Customer", targets: { ids: 转成了.map((c) => c.id) },
       summary: `把 ${转成了.length} 名${b.customer}的销售负责人改为「${(await prisma.user.findUnique({ where: { id: salesOwnerId }, select: { name: true } }))?.name ?? salesOwnerId}」${reason ? `（${reason}）` : ""}${没转成.length ? `（${没转成.length} 名刚被别人改了负责人，没转）` : ""}`,
       // 原值也记下：撤销提示条过了时限（6 秒，≥100 位 10 秒），还能照着这里手工改回去（排查 D1）
       detail: { ids, salesOwnerId, 原负责人: 转成了.map((c) => ({ id: c.id, salesOwnerId: c.salesOwnerId })), ...(没转成.length ? { 没转成 } : {}), ...(reason ? { 转让原因: reason } : {}), ...(说明 ? { 转让说明: 说明, 随客户转的项目: 勾的 } : {}) },
     });
+    归?.交();
   }
   revalidateCustomer();
   return {
@@ -1797,11 +1803,14 @@ async function 发起转让交接(me: { id: string; name: string }, ids: string[
   }
   if (n) {
     const 接手 = (await prisma.user.findUnique({ where: { id: to }, select: { name: true } }))?.name ?? to;
+    const 归 = reason && 原因填写开着() ? 随日志登原因("转让", 发起.flatMap((h) => h.customerIds), reason, me.id) : null;
     await recordAudit({
+      同笔: 归?.同笔,
       user: me, action: "assign", entity: "Customer", targets: { ids: 发起.flatMap((h) => h.customerIds) }, // 真发起了交接的客户（已在交接中 / 本来就是接手人的不记）
       summary: `把 ${n} 名${b.customer}${申请 ? "申请移交" : "交接"}给「${接手}」，等对方确认后才换销售负责人${reason ? `（${reason}）` : ""}`,
       detail: { ids, salesOwnerId: to, 交接中: true, ...(申请 ? { 申请移交: true } : {}), 交接: 发起.map((h) => ({ id: h.id, 原负责人: h.from, 客户: h.customerIds })), ...(reason ? { 转让原因: reason } : {}) },
     });
+    归?.交();
   }
   revalidateCustomer();
   return { ok: true, updated: 0, unchanged: already, ...(await 没转和不存在(ids, 候选.length + already)), 交接中: n, 交接已在路上: 已在, ...(申请 ? { 申请移交: true } : {}) };

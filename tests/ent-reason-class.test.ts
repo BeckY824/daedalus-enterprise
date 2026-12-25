@@ -84,6 +84,14 @@ describe("送出前遮掉（用例 21）", () => {
     expect(出).toContain("重复");
     expect(另).toBe(句);
   });
+  it("名字整个是通用词的客户不遮，带着通用词的全名照遮", async () => {
+    await raw.customer.createMany({ data: [
+      { name: "测试", phone: "", salesOwnerId: 销售.id }, { name: "重复", phone: "", salesOwnerId: 销售.id }, { name: "测试编造灯具厂", phone: "", salesOwnerId: 销售.id },
+    ] });
+    const [句] = await 遮原文们(["这个客户是重复的测试数据，和测试编造灯具厂不是一家"]);
+    expect(句).toContain("这个客户是重复的测试数据");
+    expect(句).not.toContain("编造灯具厂");
+  });
   it("判官拿到的就是遮过的", async () => {
     await 判无效("和欧阳测试手上那家重复，电话 13800000001");
     const 判 = 答("其他");

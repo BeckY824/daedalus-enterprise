@@ -39,6 +39,9 @@ import { 是工作日 } from "@/lib/enterprise/cn-workday";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 销售初判 } from "@/lib/project/lead-verify";
+import { 清能力缓存, 写能力开关, 载入能力开关 } from "@/lib/capability-store";
+import { 能力表 } from "@/lib/capability-data";
+import { 有效类别们 } from "@/lib/enterprise/reason-class-read";
 import { 创建人代判, 通知键头 } from "@/lib/project/lead-verify-creator";
 import { 单已合并, 项目单 } from "@/lib/enterprise/merge-kinds";
 import { 需附件的无效原因, 无效要附件话 } from "@/lib/enterprise/invalid-attach-texts";
@@ -248,5 +251,31 @@ describe("P-线索-07 / 08 我能代判的：看不到项目的代判人", () =>
     expect(计划).toMatch(/SEARCH n USING .*INDEX EntNotice_userId_dedupeKey_key \(userId=\? AND dedupeKey>\? AND dedupeKey<\?\)/);
     expect(计划).toMatch(/SEARCH p USING .*\(id=\?\)/);
     expect(只读SQL(有在等的代判句)).toBe(true); // 走只读通道，不排唯一的写连接
+  });
+});
+
+describe("T-1086 代判无效的原因收手写整句", () => {
+  const 句 = "打过三次电话确认对方今年没有这个需求了";
+  const 备 = async () => {
+    const id = await 线索(市场, { demandStatus: "有需求" });
+    await 停用(市场);
+    await 扫到("11:30");
+    return id;
+  };
+  afterEach(() => 清能力缓存());
+  it("开：字数不够拒；整句原样存、登待归类", async () => {
+    const id = await 备();
+    await 写能力开关(能力表.原因填写, true); await 载入能力开关();
+    expect(await 判(市管, id, "销售初判", { 有效: false, invalidReason: "没需求" })).toMatchObject({ ok: false });
+    expect(await prisma.entReasonClass.count()).toBe(0);
+    expect(await 判(市管, id, "销售初判", { 有效: false, invalidReason: 句 })).toMatchObject({ ok: true });
+    expect((await 状态(id))?.invalidReason).toBe(句);
+    expect((await 有效类别们(prisma, "判无效", [{ sourceId: id, 原文: 句 }])).has(id)).toBe(true);
+  });
+  it("关：手写整句拒；字典项照记、不登类别行", async () => {
+    const id = await 备();
+    expect(await 判(市管, id, "销售初判", { 有效: false, invalidReason: 句 })).toMatchObject({ ok: false });
+    expect(await 判(市管, id, "销售初判", { 有效: false, invalidReason: "联系方式无效" })).toMatchObject({ ok: true });
+    expect(await prisma.entReasonClass.count()).toBe(0);
   });
 });

@@ -12,9 +12,10 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser; let bundle: string;
-const plugin: Plugin = { name: "ent-board-no-skeleton-flash", setup(b) {
+const plugin: Plugin = { name: "ent-board-no-skeleton-flash", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   // router.push 回一个等测试放行的 promise：startTransition 一直挂着 = 「等筛选回包」；放行时把新一屏画上去

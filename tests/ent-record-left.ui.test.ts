@@ -4,10 +4,11 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 /* 10-27 会议：企业版客户页左栏——联系人一人一卡、电话 / 邮箱 / 微信完整显示（11-09 起电话、邮箱不是链接，右边一个复制键），空字段收起，推荐 / 报价 / 签约不摆（纪要：客户页仅保留基础信息、联系人、关联项目三类）。
    开关关闭（不传 项目们）时左栏保持原样 */
 let browser: Browser, bundle: string;
-const plugin: Plugin = { name: "record-left-boundaries", setup(b) {
+const plugin: Plugin = { name: "record-left-boundaries", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
@@ -34,10 +35,12 @@ const plugin: Plugin = { name: "record-left-boundaries", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x)=>{window.__项目存={id,...x};return{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
   stub(/^\.\/actions$/, `
     export const 读同客户上一条=async()=>({ok:true,复制:false});export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
-    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
+    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=async()=>window.__存回??{ok:true},deleteFollowUp=toggleTask;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
   
-    export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});`);
+    export const saveTask=async()=>({ok:true,id:'t1'});
+    const 记=(名,回)=>async(...a)=>{(window.__计划调用||=[]).push([名,...a]);return 回};
+    export const savePlan=记('savePlan',{ok:true,id:'新排的'}),completePlan=记('completePlan',{ok:true}),deletePlan=记('deletePlan',{ok:true});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -719,3 +722,20 @@ for (const 宽 of [1280, 375]) {
     } finally { await page.close(); }
   });
 }
+
+it("完成计划时记成项目进程、排了下次，再点撤销：原计划改回待办，这次新排的那条也撤掉（T-0727）", async () => {
+  const page = await open(false, 1366, false, { plan: { id: "fp0", subject: "回访", method: "电话沟通", plannedAt: new Date(32_472_151_200_000).toISOString() } });
+  const 调 = () => page.evaluate(() => (Reflect.get(window, "__计划调用") ?? []) as unknown[][]);
+  try {
+    // 保存时没带联系人：服务端回清单，人点「记为项目进程」
+    await page.evaluate(() => Reflect.set(window, "__存回", { ok: false, error: "请选一位联系人", 缺联系人: { 联系人们: [], 项目们: [{ id: "p1", name: "编造项目" }] } }));
+    await page.locator(".rec-plan").getByRole("button", { name: "完成" }).click();
+    const 框 = page.getByTestId("complete-plan-modal");
+    await 框.getByLabel("这次聊了什么").fill("内部对过报价");
+    await page.getByRole("button", { name: /保存并完成/ }).click();
+    await page.getByRole("button", { name: "记为项目进程" }).click();
+    await expect.poll(async () => (await 调()).map((x) => x[0])).toEqual(["savePlan", "completePlan"]);
+    await page.getByRole("button", { name: "撤销" }).click();
+    await expect.poll(async () => (await 调()).slice(2)).toEqual([["completePlan", "fp0", false], ["deletePlan", "新排的"]]);
+  } finally { await page.close(); }
+});

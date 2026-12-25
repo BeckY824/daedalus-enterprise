@@ -71,6 +71,15 @@ const 回海通知 = () => prisma.entNotice.findMany({ where: { dedupeKey: { sta
 const 日志 = () => prisma.auditLog.count({ where: { summary: { contains: "自动进客户公海" }, NOT: { summary: { contains: "出错" } } } });
 
 describe("已回公海按批发、可补发", () => {
+  it("自动进公海连走的项目：录音的人马上收到「1 天后删」（T-0889）", async () => {
+    const p = (await prisma.project.create({ data: { name: "带录音的项目", customerId: 客户们[0], ownerId: 人[0], creatorId: 人[0], createdAt: 第(-30), updatedAt: 第(-30) } })).id;
+    await prisma.entCoachRecording.create({ data: { projectId: p, authorId: 人[1], status: "待提交", sourceKind: "网页录" } });
+    await 三态夜扫(第(211));
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: p } })).pooledAt).not.toBeNull();
+    const 们 = await prisma.entNotice.findMany({ where: { kind: "录音" } });
+    expect(们.map((n) => [n.userId, n.title])).toEqual([[人[1], "项目「带录音的项目」超时进了公海，你的 1 条没发出的录音 1 天后删"]]);
+  });
+
   it("没崩：2 批各发各的，2 位负责人各 1 条（合成，见阶段 3）、日志 2 条（一批一条）", async () => {
     await 三态夜扫(第(211));
     expect(await 回海通知()).toHaveLength(2);

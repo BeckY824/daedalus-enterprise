@@ -11,7 +11,9 @@ import { 客户状态自动, 跟着项目重算, 重复线索id, 重复线索名
 import { 离职直属上级, 直属上级of, type 组织 } from "./org-core";
 import { 只看的人, 只读角色, 是系统管理员, type 谁 } from "./permissions";
 import { 系统管理员们 } from "./tri-state-people";
-import { 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
+import { 公海标号, 来源登记, 类别名单, 类别状态, type 类别项 } from "./reason-class";
+import { 留痕号, 留痕原文, 丢单原文 } from "./reason-class-read";
+import { 拆退回原因 } from "./unified-pool";
 import { 原因来源们, type 原因来源 } from "./reason-text";
 
 /** 这一类算不算「重复线索」：固定那一项的 id，或名字在 重复线索名们 里（和客户状态同一种认法） */
@@ -38,7 +40,7 @@ export const 类别话 = {
   不用确认: "这条已经处理过了，刷新后再看",
 } as const;
 export type 类别入参 = { 来源: 原因来源; sourceId: string; hash: string };
-type 回 = { ok: true; 实体: string; 从: string; 到: string; 链接: string } | { ok: false; error: string };
+type 回 = { ok: true; 实体: string; id: string; 从: string; 到: string; 链接: string } | { ok: false; error: string };
 
 /** 类别 = 改成哪一类；不给 = 确认是「重复线索」（只收待确认的） */
 export function 定类别(me: 谁, org: 组织 | null, 入: 类别入参, 类别: string | null, 现在: Date): Promise<回> {
@@ -71,7 +73,7 @@ export function 定类别(me: 谁, org: 组织 | null, 入: 类别入参, 类别
       const 名们 = await 重复线索名们(tx);
       const 原重复 = 行.status === 类别状态.归 && 是重复线索({ 名: 行.category, id: 行.categoryId }, 名们);
       if (原重复 !== 是重复线索(定, 名们)) await 跟着项目重算(tx, 自动, [原.客户]);
-      return { ok: true, 实体: 读法.实体, 从: 行.category ?? 行.status, 到: 定.名, 链接: 读法.链接(入.sourceId) };
+      return { ok: true, 实体: 读法.对象(入.sourceId).实体, id: 读法.对象(入.sourceId).id, 从: 行.category ?? 行.status, 到: 定.名, 链接: 读法.链接(入.sourceId) };
     });
   });
 }
@@ -93,5 +95,40 @@ export function 读类别现状(me: 谁, org: 组织 | null, 来源: 原因来�
       出.set(r.sourceId, { 来源, sourceId: r.sourceId, hash: r.hash, 状态: r.status, 类别: r.category, 能改, 名单: 能改 ? 名单 : [] });
     }
     return 出;
+  });
+}
+
+/** 客户页用：公海标无效那句的类别。只看 = 切换视角看别人：都不能改 */
+export async function 读公海类别(me: 谁, org: 组织 | null, customerId: string, 只看: boolean): Promise<类别现状 | undefined> {
+  const 号 = 公海标号(customerId);
+  const x = (await 读类别现状(me, org, "判无效", [号])).get(号);
+  return x && 只看 ? { ...x, 能改: false, 名单: [] } : x;
+}
+
+/**
+ * 项目详情用（T-1086）：这个项目挂着的手写原因类别，键 = 项目编号（线索验证的无效原因）或「项目编号:留痕行」。
+ * 一句取完类别行；原文用页面已经读到手的，不回库。没有可对的原文、没有类别行 = 不给，页面什么都不多摆。
+ * 只看 = 切换视角看别人：都不能改
+ */
+export function 读项目类别现状(me: 谁, org: 组织 | null, projectId: string, 手里: { 验原因?: string | null; 留痕: readonly { id: string; reason: string | null }[] }, 只看: boolean): Promise<Record<string, 类别现状> | undefined> {
+  const 原文 = new Map<string, Partial<Record<原因来源, string | null>>>();
+  if (手里.验原因) 原文.set(projectId, { 判无效: 手里.验原因 });
+  for (const l of 手里.留痕) {
+    if (!l.reason) continue;
+    const 结束 = 留痕原文(l.reason);
+    原文.set(留痕号(projectId, l.id), { 判无效: 结束, 终止或丢单: 丢单原文(l.reason), 项目退公海: 拆退回原因(l.reason) });
+  }
+  if (!原文.size) return Promise.resolve(undefined);
+  return 看全部(async () => {
+    const 行们 = (await 分段查([...原文.keys()], (段) => prisma.entReasonClass.findMany({ where: { sourceId: { in: 段 } } })))
+      .filter((r) => { const 文 = 原文.get(r.sourceId)?.[r.source as 原因来源]; return !!文 && 指纹(文) === r.hash; });
+    if (!行们.length) return undefined;
+    const 可改 = (写的人: string | null): boolean => !只看 && 能定类别(org, me, 写的人);
+    const 名单们 = new Map(await Promise.all([...new Set(行们.filter((r) => 可改(r.authorId)).map((r) => r.source as 原因来源))]
+      .map(async (来源) => [来源, (await 类别名单(来源, true)).map((x) => x.名)] as const)));
+    return Object.fromEntries(行们.map((r) => {
+      const 来源 = r.source as 原因来源, 能改 = 可改(r.authorId);
+      return [r.sourceId, { 来源, sourceId: r.sourceId, hash: r.hash, 状态: r.status, 类别: r.category, 能改, 名单: 能改 ? 名单们.get(来源)! : [] }];
+    }));
   });
 }

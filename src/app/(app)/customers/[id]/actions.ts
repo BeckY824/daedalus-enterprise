@@ -35,7 +35,7 @@ import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
 import { 卡点脱离沟通 } from "@/lib/project/blocker";
 import { 在推项目条件 } from "@/lib/project/active";
-import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 售后客户在公海话, 别线不能领话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/project/follow-needs-project";
+import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 售后客户在公海话, 别线不能领话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/project/follow-needs-project"; import { 联系人总闸 } from "@/lib/enterprise/follow-contact-gate";
 import { 记沟通标记 } from "@/lib/project/stage-gates";
 import { 版本冲突, 版本条件, 推进版本 } from "@/lib/edit-version";
 import { dayjs } from "@/lib/utils";
@@ -52,8 +52,8 @@ import { 事务里再查, 新出现的号, 遮清过的, 遮清过的回收站, 
 import { 企业版字典, 本套名, 同名们 } from "@/lib/project/stage-dict";
 import { AI复核中带, 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
-import { 沟通无意义挡, 读沟通判定须知, 规整附件摘要, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
-import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
+import { 沟通无意义挡, 读沟通判定须知, 规整附件摘要, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow"; import { 并已存录音 } from "@/lib/enterprise/follow-rec"; import { 标没主的沟通录音 } from "@/lib/enterprise/follow-rec-clean";
+import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota"; import { 只有原文话 } from "@/lib/follow-attach-kind";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -94,7 +94,7 @@ function 类型名(v: string): string {
 export type FollowUpInput = {
   id?: string;
   /** 待传附件的类型摘要（E-843，前端 附件of 折出来）：带录音 / 通话记录 / 聊天记录文件算有效，不被「无意义」拦；落库后以真正的附件为准 */
-  附件摘要?: { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean; 其它?: boolean };
+  附件摘要?: { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean; 其它?: boolean; 纪要原文?: boolean };
   customerId: string;
   type: string;
   /** 企业版沟通方式（企业字典 followMethod 的选项名，10-31）：有它时 type 按它对出来；没有就按 type 补。别的版本不认 */
@@ -241,7 +241,7 @@ export async function saveFollowUp(input: FollowUpInput) {
   try {
     if (!input || typeof input !== "object" || typeof input.content !== "string" || typeof input.customerId !== "string") return { ok: false as const, error: "跟进信息格式不正确" };
     // K-03：新建时带了待传附件（录音 / 聊天记录文件 / 截图…）文字可空；编辑、待办 / 提醒不放开；空文字算不算有效、拦不拦由后面的判定层定
-    if (!hasVisibleText(input.content) && !(!input.id && 规整附件摘要(input.附件摘要) !== undefined && !不算沟通的类型.includes(input.type))) return { ok: false as const, error: "请填写沟通内容" };
+    if (!hasVisibleText(input.content) && !(!input.id && 规整附件摘要(input.附件摘要) !== undefined && !不算沟通的类型.includes(input.type))) return { ok: false as const, error: input.附件摘要?.纪要原文 ? 只有原文话 : "请填写沟通内容" };
     // 企业版 M-权限-09（11-02 再定）：记完的沟通只有负责人能改（客户负责人或挂的项目的负责人，lib/enterprise/follow-perm.ts）；按库里那条的客户认，不信传来的
     // 例外（客户 11-19 第 32 题 A 定稿）：记这条的本人，写入 30 分钟内能改（本人限时改挡）；原本就能改的照旧不限时
     /** 走「本人限时改」放进来的（原本改不了）：只许改内容、方式、时间（③） */
@@ -366,7 +366,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       无意义沟通不能保存（F-052，开关默认开）：新记的判为无意义整条不存（下面挂项目、只读、公海那几道之后、领取公海之前：那几句更准，拦下的不顺手领走）；
       改已有的只在内容改了时判（事务里和改前比），原样带回来的老记录照存。AI 解析出来的同样只量最后存进去的内容（判为无意义都不能提交）
     */
-    const 无意义 = (内容: string) => 沟通无意义挡(内容, 方式.type, { 标题: input.title ?? 原标题, 附件: 规整附件摘要(input.附件摘要) });
+    const 无意义 = async (内容: string) => 沟通无意义挡(内容, 方式.type, { 标题: input.title ?? 原标题, 附件: await 并已存录音(规整附件摘要(input.附件摘要), input.id) });
     const data = {
       type: 方式.type, ...(方式.method !== undefined ? { method: 方式.method } : {}), ...(发起.initiator !== undefined ? { initiator: 发起.initiator } : {}), title: input.title?.trim() ?? "", content: input.content.trim(), status: input.status,
       duration: input.durationMinutes ? Math.round(input.durationMinutes * 60) : null,
@@ -417,12 +417,12 @@ export async function saveFollowUp(input: FollowUpInput) {
     }
     if (组员来记 && !挂到) return { ok: false as const, error: await 只读话(defaultClient) };
     if (无效要拦 && !挂到) return { ok: false as const, error: 无效客户不能记沟通话 };
-    // 客户不在 / 看不到（目标 = null）不在这里说，交给事务里那句「不在了 / 没权限」
     if (!input.id && (目标 || 自己项目)) {
       const 挡 = await 无意义(input.content.trim());
       if (挡) return { ok: false as const, error: 挡, 无意义: true as const };
     }
-    const 缺号 = (目标 || 自己项目 || 本人改只读的) ? await 挡缺手机号({ 沟通: 方式, 原, 记录人: 原?.ownerId ?? user.id, customerId: input.customerId, projectId: 挂到 ?? 原?.projectNode?.projectId }) : null; if (缺号) return 缺号; const 领取了 = 在公海 && !无效公海 && await 领取([input.customerId]).then((r) => r.ok && r.updated > 0);
+    const 缺号 = (目标 || 自己项目 || 本人改只读的) ? await 挡缺手机号({ 沟通: 方式, 原, 记录人: 原?.ownerId ?? user.id, customerId: input.customerId, projectId: 挂到 ?? 原?.projectNode?.projectId }) : null; if (缺号) return 缺号;
+    const 人 = 目标 || 自己项目 ? await 联系人总闸(user, input, 方式.type, !!自己项目) : null; if (人?.ok === false) return 人; if (人) data.contactId = 人.contactId; const 领取了 = 在公海 && !无效公海 && await 领取([input.customerId]).then((r) => r.ok && r.updated > 0); // 联系人闸（T-0727）：只读、先领取那几句过了才查，领取之前
     // 组员来记（上面已核过）：这位客户在限定层是「只能看」，新建沟通会被拦，这一笔按全部写——只写这条沟通、挂项目、客户最近跟进
     // 本人改只读的（上面核过）同理：只写这一条沟通（和它带的待办），按全部写
     const 这一笔 = <T,>(f: () => Promise<T>) => (组员来记 || 本人改只读的 || 自己项目 ? 看全部(f) : f());
@@ -899,7 +899,7 @@ export async function 撤销记一笔(input: { customerId: string; 跟进id: str
       if (跟进) {
         // 11-01 卡点 B13：这条沟通上发过卡点的，卡点脱开照旧留着；老库脱不开就不撤
         if ((await 卡点脱离沟通(tx, [跟进.id])).size) return { ok: false as const, error: "这条跟进上已经发过卡点，撤不回来了，去时间线上删" };
-        await tx.followUp.delete({ where: { id: 跟进.id } });
+        await tx.followUp.delete({ where: { id: 跟进.id } }); await 标没主的沟通录音(tx);
         audits.push({ user, action: "delete", entity: "FollowUp", entityId: 跟进.id, summary: `撤销：删掉${全称或显名(customer)}刚记的一条${类型名(跟进.type)}跟进（${dayjs(跟进.occurredAt).format("YYYY-MM-DD")}）` });
       }
       const 下次 = input.下次计划id ? await tx.followPlan.findFirst({ where: { id: input.下次计划id, customerId: input.customerId, done: false, ownerId: user.id }, select: { id: true, subject: true } }) : null;

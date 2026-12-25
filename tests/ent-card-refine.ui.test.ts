@@ -39,7 +39,7 @@ const plugin: Plugin = { name: "card-refine", setup(b) {
   stub(/^\.\/actions$/, `
       export const 改项目节点=async()=>({ok:true,变了:true});
     export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
-    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
+    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,deletePlan=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=toggleTask,deleteFollowUp=toggleTask;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
     export const 读同客户上一条=async()=>({ok:true,上一条:null});
     export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});`);
@@ -156,6 +156,8 @@ async function 开(width: number, o: 参 = {}, height = 900) {
   await page.goto("http://card-refine.test/customers/a");
   // 和 layout.tsx 同序：globals → antd-dark → dark（dark.css 只在 data-mode="dark" 下生效，浅色也挂上无妨）
   for (const f of ["globals.css", "antd-dark.css", "dark.css"]) await page.addStyleTag({ content: 读样式文件(f) });
+  /* 客户页、项目页自己引的两页样式（时间线是 T-0727 拆出来的；不载时中栏进程卡被时间线工具条顶下去） */
+  for (const f of ["customers/[id]/detail-1210", "customers/merge-soft", "projects/[id]/contract-card", "projects/[id]/timeline", "projects/[id]/proof-card", "projects/[id]/fee-card"]) await page.addStyleTag({ content: 读样式文件(`(app)/${f}.css`) });
   // 模拟宽字体（Windows 微软雅黑、macOS 新版苹方比旧版宽几像素）：每个字多 N px，在挂载前注入，量尺也吃得到
   if (o.字宽加) await page.addStyleTag({ content: `*{letter-spacing:${o.字宽加}px !important}` });
   await page.addScriptTag({ content: bundle });

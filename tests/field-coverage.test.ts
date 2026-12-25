@@ -669,6 +669,7 @@ const 派生: Record<string, Record<string, string>> = {
     fromOwnerId: "转让 / 放回公海 / 领取前的负责人，那一刻系统写；改节点的行留空",
     toOwnerId: "转让 / 领取后的负责人，那一刻系统写；放回公海和改节点的行留空",
     prevCustStatus: "pool-claim 行：出线索公海前客户存的状态，领 / 分那一下系统记，撤销时原样还回（迁移 170，cust-status-undo.ts）；别的行留空",
+    sysKind: "系统写的痕的种类（离职交接转的系统打上，权限认它）；人写的转让和别的行留空",
   },
   FollowUpProject: {
     followUpId: "哪条沟通记录，记的时候定", projectId: "挂在哪个项目，记的时候定", node: "记这条时项目在哪个节点，系统打上",
@@ -889,6 +890,11 @@ const 派生: Record<string, Record<string, string>> = {
     aiCategory: "AI 当时归的类别，系统写", model: "用的模型，系统写", by: "AI / 人 / 系统，系统写", authorId: "写原因的人，当前登录账号",
     editedById: "改类别的人，当前登录账号", editedAt: "改类别的那一刻，系统写", tries: "定时补跑过几次，系统写", triedAt: "最近一次开跑的时刻，系统写",
     at: "登记的那一刻，系统写",
+  },
+  // 项目进程（T-0727）：人填类型、内容、时间（项目页记一条清掉联系人时）
+  EntProjectNote: {
+    id: "系统生成", projectId: "在哪个项目上记的", kind: "记一条里选的进程类型", content: "记一条里写的内容", node: "记的时候项目所在节点，系统取",
+    ownerId: "记的人，当前登录账号", occurredAt: "记一条里的时间，默认现在", createdAt: "系统写", editedAt: "本人 30 分钟内改的时刻，系统写",
   },
   // 删除申请（T-1025）：人只写原因和拒绝理由
   EntDeleteRequest: {
@@ -1135,10 +1141,10 @@ const 已知缺口: Record<string, Record<string, string>> = {
   // 企业版录音点评（2026-11-22，迁移 162）：表在 PR2 一次建全（迁移只加表），这几列等后面的 PR 才写
   EntCoachRecording: {
     durationMs: "PR4 转写前服务端用 ffprobe 算（不信客户端）", sampleRate: "PR4 转写前服务端用 ffprobe 读出来，定用哪个引擎", interrupts: "PR3 按住说话 / 点按录音被打断时系统写",
-    transcript: "PR4 腾讯云转写回来的全文，系统写", segments: "PR4 腾讯云转写回来的分段，系统写", speakers: "PR4 腾讯云转写认出的说话人数，系统写",
+    transcript: "PR4 腾讯云转写回来的全文，系统写", segments: "PR4 腾讯云转写回来的分段，系统写", speakers: "PR4 腾讯云转写认出的说话人数，系统写", heldStatus: "系统自动放弃时记放弃前的状态，还原或删文件时清掉", heldError: "系统自动放弃时记放弃前的原因，还原或删文件时清掉",
     engine: "PR4 提交转写时系统写用的哪个引擎", asrTaskId: "PR4 提交转写时系统写腾讯云任务号", asrSubmittedAt: "PR4 提交转写时系统写提交时刻",
     draftTitle: "PR5 AI 整理出的主题、确认框里改过的也存这里", draftBody: "PR5 AI 整理出的要点、确认框里改过的也存这里", error: "PR4 / PR5 转写或整理失败时系统写给人看的原因",
-    topicId: "PR5 确认发出时系统写对应的主题", remindedAt: "PR6 草稿到期前一天提醒时系统写", audioPurgedAt: "PR6 录音 180 天到期删音频时系统写", recToken: "1213A 第六轮：开录 / 接着录时客户端生成的幂等号，系统写，不让人填",
+    topicId: "PR5 确认发出时系统写对应的主题", remindedAt: "PR6 草稿到期前一天提醒时系统写", audioPurgedAt: "PR6 录音 180 天到期删音频时系统写", purpose: "T-0519 点评 / 沟通：开始时按入口定，不让人填", followUpId: "T-0519 沟通录音保存时系统写对应的沟通", recToken: "1213A 第六轮：开录 / 接着录时客户端生成的幂等号，系统写，不让人填",
   },
   EntMember: {
     userId: "设置里的组织架构页在下一个 PR 才有写入口", deptId: "设置里的组织架构页在下一个 PR 才有写入口", bizRole: "设置里的组织架构页在下一个 PR 才有写入口",

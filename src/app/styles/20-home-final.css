@@ -223,7 +223,7 @@
 .dl-card-body { flex: 1 1 0; min-width: 0; }
 /* 按钮灰着的原因另起一行写全，× 留在第一行 */
 .list-sel-cards .list-sel-note { order: 1; flex: 1 0 100%; }
-.dl-card-on { border-color: transparent; background: var(--brand-bg); }
+.dl-card.dl-card-on { border-color: transparent; box-shadow: var(--ring-select); }
 /* ── 复盘数据页（UI-1208f D4）── */
 /* 口径胶囊：已排除历史导入 + 外币未换汇合成一颗，整句放 Tooltip */
 .rb-note-pill { display: inline-flex; align-items: center; gap: var(--s1); max-width: 100%; margin: 0 0 var(--s3); padding: 2px var(--s3); border-radius: 999px; background: var(--line-soft); color: var(--text-muted); font-size: var(--fs-note); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
@@ -235,4 +235,5 @@
 .btodo-rc-p { text-align: right; font-size: var(--fs-note); font-variant-numeric: tabular-nums; color: var(--text-muted); }
 @container (max-width: 480px) { .btodo-rc-row.has-pct { grid-template-columns: minmax(0, 1fr) 3em 4.5em; } .btodo-rc-row.has-pct .btodo-rc-bar { grid-column: 1 / -1; grid-row: 2; } }
 
+.pd-lost-note { margin-bottom: var(--s2); }
 .pd-lost-reason { width: 100%; margin-bottom: var(--s2); }

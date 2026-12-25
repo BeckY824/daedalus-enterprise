@@ -144,7 +144,7 @@ describe("建档向导：要传附件才回票", () => {
 
 describe("客户页新增项目：要传附件才回票", () => {
   it("回的票配这次的首条沟通，带票挂得上", async () => {
-    const c = await prisma.customer.create({ data: { name: "老客户", phone: "13900000011", salesOwnerId: 录入 } });
+    const c = await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "老客户", phone: "13900000011", salesOwnerId: 录入 } });
     const r = await 给客户建项目({
       customerId: c.id,
       项目: { name: "二期", amount: 0, currency: "CNY", ownerId: 接手, 业务线: "内贸" } as never,

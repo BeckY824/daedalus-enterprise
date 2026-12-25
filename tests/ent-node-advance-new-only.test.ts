@@ -109,7 +109,7 @@ describe("范围 = 开启之后新建的（第 25 题那版，设置项）：存
     乙 = { id: u.id, name: u.name, role: "SALES" };
     await prisma.entMember.create({ data: { userId: 乙.id, bizRole: "sales" } });
     mocks.user = { ...mocks.user, id: 乙.id };
-    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 乙.id } })).id;
+    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 乙.id, contacts: { create: { name: "联系人甲" } } } })).id;
   });
   afterEach(() => { vi.unstubAllEnvs(); });
 

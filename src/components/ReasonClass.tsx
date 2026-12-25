@@ -1,14 +1,16 @@
 "use client";
 /** 手填原因后面那一小条类别（T-1041）：看得到类别，能改的人多一个下拉；「重复线索」待确认时多一个确认键。数据由服务端 读类别现状 给 */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Select } from "antd";
 import { 改原因类别, 确认重复线索 } from "@/app/(app)/reason-class-actions";
 import type { 类别现状 } from "@/lib/enterprise/reason-class-edit";
 
-const 状态话: Record<string, string> = { 待归纳: "待归纳", 归不出: "没归出来", 待确认: "可能是重复线索，待上级确认" };
+const 状态话: Record<string, string> = { 待归纳: "归类中", 归不出: "没归出来", 待确认: "可能是重复线索，待上级确认" };
 
-export default function ReasonClass({ 现状 }: { 现状: 类别现状 }) {
+export default function ReasonClass({ 现状, 锚 }: { 现状: 类别现状; /** 给了 = 页内锚点：地址带 #锚 进来滚到这一条 */ 锚?: string }) {
+  const 条 = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (锚 && window.location.hash === `#${锚}`) 条.current?.scrollIntoView({ block: "center" }); }, [锚]);
   const router = useRouter();
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
@@ -28,7 +30,7 @@ export default function ReasonClass({ 现状 }: { 现状: 类别现状 }) {
     }
   }
   return (
-    <div className="reason-class">
+    <div className="reason-class" id={锚} ref={条}>
       <span>类别：{类别 ?? 状态话[状态] ?? 状态}</span>
       {能改 && 状态 === "待确认" && <Button size="small" disabled={忙} onClick={() => 做(() => 确认重复线索(入))}>确认是重复线索</Button>}
       {能改 && (

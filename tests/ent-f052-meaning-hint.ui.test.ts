@@ -32,7 +32,7 @@ beforeAll(async () => {
       <FollowUpForm open onClose={()=>{window.__关了=true}} onSaved={()=>{}} customerId="c1" aiEnabled={false} record={null}
         contacts={[]} opportunities={[]} projects={[{id:'p1',name:'一号项目'}]} 有WhatsApp={false}/>
     </BusinessProvider></App></ConfigProvider>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -140,7 +140,7 @@ it("首页 AI 项目沟通卡：开关关着说不算有效沟通，开着说不
     function 卡(){const [d,setD]=useState({kind:'project_followup',targetId:'p1',targetName:'一号项目',type:'PHONE',content:'开店',下一步:'',下一步时间:'',要时间:false});
       return <ProjectProposalFields draft={d} setDraft={setD}/>;}
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider><App><卡/></App></ConfigProvider>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   for (const [判定, 话] of [[{ 拦: false, 占位词: [] }, "还差 2 个字，暂不算"], [{ 拦: true, 占位词: [] }, "还差 2 个字，暂不算"]] as const) {
     const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -165,7 +165,7 @@ it("首页 AI 项目沟通卡：服务端说和同客户上一条一字不差，
       window.__改=(c)=>setD(x=>({...x,content:c}));
       return <ProjectProposalFields draft={d} setDraft={setD}/>;}
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider><App><卡/></App></ConfigProvider>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {

@@ -19,7 +19,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { GET as 列 } from "@/app/api/attachments/route";
+import { GET as 列, POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取 } from "@/app/api/attachments/[id]/route";
 import { 附件文件, 存附件 } from "@/lib/attachments";
 import { 客户沟通汇总 } from "@/lib/enterprise/customer-follow-feed";
@@ -102,6 +102,39 @@ describe.each([["客户在公海", true, false, 码], ["都不在公海", false,
       expect.soft(decodeURIComponent(r.headers.get("content-disposition") ?? "")).toContain(`''${头}${要}.txt`);
     }
     expect((await prisma.attachment.findUniqueOrThrow({ where: { id: x.沟.id } })).name).toBe(`通话_${号}.txt`);
+  });
+  // T-0519：沟通录音开关关着不再收纪要原文，这两条先打开
+  const 开录音 = async () => { await setSetting("enterprise.followRec.on", true); invalidateSettingsCache(); };
+  it("贴纪要的原文：接口只收带专门分类的那份；下载时公海、教练看到的号码打码，负责人看原文", async () => {
+    await 开录音();
+    for (const 在 of [true, false]) {
+      const { f } = await 造(在);
+      const 交 = (name: string, tag: string, 型 = "text/plain") => 用(负责, () => 传(new Request(`http://t/api/attachments?${new URLSearchParams({ followUpId: f.id, name, ...(tag ? { tag } : {}) })}`, { method: "POST", body: 文, headers: { "content-type": 型 } })));
+      for (const [n, t, m] of [["会议纪要原文.txt", ""], ["随手记.txt", ""], ["随手记.txt", "会议纪要原文"], ["会议纪要原文.txt", "会议纪要原文", "text/html"]] as [string, string, string?][]) expect((await 交(n, t, m)).status).toBe(415);
+      const r = await 交("会议纪要原文.txt", "会议纪要原文");
+      expect(r.status).toBe(200);
+      const { 附件: a } = (await r.json()) as { 附件: { id: string } };
+      存的.push(a.id);
+      expect((await prisma.attachment.findUnique({ where: { id: a.id } }))?.tag).toBe("会议纪要原文");
+      const 看 = (人: string) => 用(人, async () => (await 取(new Request(`http://t/api/attachments/${a.id}?download`), { params: Promise.resolve({ id: a.id }) })).text());
+      expect(await 看(负责)).toBe(在 ? 码文 : 文);
+      expect(await 看(教练)).toBe(码文);
+    }
+  });
+  it("贴纪要的原文同一条沟通只留一份：同时传两次、之后再传都回同一份，文件还在", async () => {
+    await 开录音();
+    const { f } = await 造(false);
+    const 交 = () => 用(负责, async () => {
+      const r = await 传(new Request(`http://t/api/attachments?${new URLSearchParams({ followUpId: f.id, name: "会议纪要原文.txt", tag: "会议纪要原文" })}`, { method: "POST", body: 文, headers: { "content-type": "text/plain" } }));
+      expect(r.status).toBe(200);
+      return ((await r.json()) as { 附件: { id: string } }).附件.id;
+    });
+    const 们 = [...(await Promise.all([交(), 交()])), await 交()];
+    存的.push(...new Set(们));
+    expect(await prisma.attachment.count({ where: { followUpId: f.id, tag: "会议纪要原文" } })).toBe(1);
+    expect(new Set(们).size).toBe(1);
+    expect(await prisma.auditLog.count({ where: { entity: "Attachment", entityId: 们[0] } })).toBe(1);
+    expect(await 用(负责, async () => (await 取(new Request(`http://t/api/attachments/${们[0]}?download`), { params: Promise.resolve({ id: 们[0] }) })).text())).toBe(文);
   });
   it("回款凭证、发票附件：列表和下载下来的文件名", async () => {
     const { p } = await 造(客户在, 项目在);

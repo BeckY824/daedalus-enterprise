@@ -18,7 +18,9 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
-import { prisma } from "@/lib/prisma";
+import { prisma, defaultClient } from "@/lib/prisma";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 来源登记 } from "@/lib/enterprise/reason-class";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules";
@@ -108,6 +110,7 @@ const 记沟通 = async (projectId: string, ownerId: string, content: string, at
 beforeEach(async () => {
   await resetDb();
   invalidateSettingsCache();
+  清能力缓存();
   忘掉企业版范围();
   vi.stubEnv("CRM_ENTERPRISE", "1");
   总管 = await 造人("dir", "ADMIN", "director");
@@ -760,5 +763,28 @@ describe("[11-21 审查] 指定回复提醒也带放弃链接；首页候选按�
   it("放弃成了回客户 id、客户去向（铃铛判当前页要不要离开）", async () => {
     const { id, customerId } = await 分来的(甲, new Date(Date.now() - 5 * 60_000));
     expect(await 放弃(甲, id, new Date())).toMatchObject({ ok: true, customerId, 客户去向: "跟着走" });
+  });
+});
+
+describe("豁免原因手填（T-1041）", () => {
+  const 长句 = "这周要去外地出差，手上的线索跟不过来";
+  const 类别 = () => prisma.entReasonClass.findMany({ where: { source: "豁免" } });
+  it("开关开着：字数不够、像判无效的拒，不扣次数；够了整句存进豁免记录、登待归纳", async () => {
+    await 写能力开关("reason-write", true);
+    const { id } = await 分来的(甲, 京(基日 + " 10:00"));
+    expect(await 放弃(甲, id, 京(基日 + " 10:05"), "外出")).toEqual({ ok: false, error: "还差 8 个字" });
+    expect(await 放弃(甲, id, 京(基日 + " 10:05"), "这个号码是空号打过去没有人接")).toEqual({ ok: false, error: 走判无效话 });
+    expect(await prisma.entLeadGiveUp.count()).toBe(0);
+    expect(await 放弃(甲, id, 京(基日 + " 10:05"), 长句)).toMatchObject({ ok: true });
+    const 记 = await prisma.entLeadGiveUp.findFirstOrThrow();
+    expect(记).toMatchObject({ reason: 长句, note: null });
+    expect(await 类别()).toMatchObject([{ sourceId: 记.id, status: "待归纳", authorId: 甲.id }]);
+    expect((await 来源登记["豁免"]!.读(defaultClient, [记.id])).get(记.id)).toMatchObject({ 原文: 长句 });
+  });
+  it("开关关着：照旧只认三项，不登类别行", async () => {
+    const { id } = await 分来的(甲, 京(基日 + " 10:00"));
+    expect(await 放弃(甲, id, 京(基日 + " 10:05"), 长句)).toEqual({ ok: false, error: "先选豁免原因" });
+    expect(await 放弃(甲, id, 京(基日 + " 10:05"), "外出")).toMatchObject({ ok: true });
+    expect(await 类别()).toHaveLength(0);
   });
 });

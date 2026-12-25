@@ -38,22 +38,24 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   stub(/^\.\/ai$|customers\/\[id\]\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
-  stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
+  stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:window.__更早??[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:window.__那条??null});");
   // customers/actions（RecordView 的 ../actions）和 projects/actions（ProjectDetail 的 ../actions）都是 ../actions：并成一份桩
   stub(/^\.\.\/actions$|projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};
     export const 转走项目预览of=async()=>({项目数:0,项目:[]}),deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async()=>({ok:false}),撤销改负责人=async()=>({ok:false}),patchCustomerRegion=f;
     export const 条线撤回转让=async(...a)=>{(window.__撤回调用||=[]).push(a);return window.__撤回结果??{ok:true}};
-    export const 项目沟通须知=async()=>window.__须知??({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});
+    export const 项目沟通须知=async()=>window.__须知??({ok:true,能记:false}),记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return {ok:true,followUpId:'f1'}};
     export const 编辑项目=f,改项目沟通=f,改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,判项目提成待判定=f,标项目提成已线下结清=f,删除项目=f,放回项目公海=(...a)=>window.__挂起?new Promise(()=>{}):f(...a),领取项目=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,线索代判Action=f,改项目画像Action=f,撤回补画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f,切项目金额待核=f,项目放回额度预告=async()=>({会挂起:0,已用:0,审批人:null});`));
   stub(/^\.\/actions$/, `
       export const 改项目节点=async()=>({ok:true,变了:true});
     export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>window.__清点??({}),deleteCustomers=async(ids)=>{(window.__删客户||=[]).push(ids);return window.__删回??{ok:false}};
-    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=async(...a)=>{(window.__存跟进||=[]).push(a);return{ok:true,id:'nf'}},deleteFollowUp=toggleTask;
+    export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,deletePlan=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=async(...a)=>{(window.__存跟进||=[]).push(a);return{ok:true,id:'nf'}},deleteFollowUp=toggleTask;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
     export const 读同客户上一条=async()=>({ok:true,上一条:null});
     export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'p1'});`);
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
+  stub(/follow-contact-actions$/, "export const 读联系人闸=async()=>null;");
+  stub(/process-actions$/, "export const 记项目进程Action=async(...a)=>{(window.__进程调用??=[]).push(a);return {ok:true,id:'n1'}};export const 改项目进程Action=async()=>({ok:true,id:'n1'});");
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
   stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async()=>({ok:false,error:'桩'});"));
@@ -130,7 +132,7 @@ beforeAll(async () => {
         <切换视图Provider value={!!o.视图}><QuickNurtureProvider value={o.新建沟通?一键:null}>
         <CustomerDetail customer={{id:'a',extra:null,name:o.公司名||'客户A',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z',pool:null}}
           contacts={o.空人?[{...人('c1','王总',true),position:null,phone:null}]:o.八人?八人:o.挂一位?[人('c1','王总',true),{...人('c2','李工',false),挂靠:{linkId:'L1',note:null,主客户Id:'k9',主客户名:'主客户甲',主客户看得到:true,能改:false}}]:contacts} {...(o.名片?{联系人分类附件数:{c1:{名片:1,相册:0},c2:{名片:0,相册:0},c3:{名片:0,相册:2}}}:{})} {...(o.历史?{换负责人记录:o.线撤!==undefined?换负责人.map(r=>({...r,kind:'assign'})):换负责人}:{})} {...(o.线撤!==undefined?{线撤:o.线撤}:{})} contracts={[]} tasks={[{id:'t1',title:'周五带合同上门',dueAt:new Date(${基准时钟}+3*86400000).toISOString(),done:false}]} plan={null}
-          users={[{id:'qa',name:'QA',email:'qa@x'},{id:'u2',name:'同事乙',email:'b@x'}]} channels={[]} aiEnabled={false} followUps={o.没沟通?[]:客户沟通} followUpsHasMore={false}
+          users={[{id:'qa',name:'QA',email:'qa@x'},{id:'u2',name:'同事乙',email:'b@x'}]} channels={[]} aiEnabled={false} followUps={o.没沟通?[]:客户沟通} followUpsHasMore={!!o.还有}
           项目们={签.map(t=>({id:t.id,name:t.name,phase:'商机',node:t.节点,result:null,pooledAt:null,amount:0,currency:'CNY'}))} 参与项目们={[]} 关联们={[]} 旺旺们={[]}
           跟进去处={[...(o.没在推?[]:[{id:'p1',名:'项目一',主:true,结束:false,说明:null,下一步:null,下一步文字:null,...(o.都不能记?{能记:false}:{})}]),...(o.售后签?[{id:'p8',名:'交付项目乙',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.售后?[{id:'p9',名:'交付项目甲',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.关联在推?[{id:'px',名:'别家在推项目',主:false,结束:false,说明:null,下一步:null,下一步文字:null,能记:true}]:[])]} 待办计划={[]} 能放公海 新建项目={{节点们:['线索验证'],要下一步:false}}
           只读={o.只读?'全':false} 管理员只读={!!o.管理员只读} 仅看可建项目={!!o.仅看可建} {...(o.合并?{合并口:<合并探针/>,能合并:o.合并,并入话:o.并入话??null}:{})} {...(o.不能转?{能转让客户:false}:{})} {...(o.不能放?{能放公海:false}:{})}
@@ -147,19 +149,19 @@ beforeAll(async () => {
       window.__sp='';
       const 当前=当前of({...项目们.p1,name:'项目一'+长,能删:!!o.删},true);
       flushSync(()=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><div className='shell rail-mini'>{innerWidth>=768&&<nav className='rail' aria-label='主导航'/>}<main className='main app-content' style={{padding:'22px 26px'}}><div>
-        <RestrictedCustomerDetail 数据={{客户:{id:'a',name:o.公司名||'客户A'},
+        <切换视图Provider value={!!o.视图}><RestrictedCustomerDetail 数据={{客户:{id:'a',name:o.公司名||'客户A'},
           卡:{客户:{name:o.公司名||'客户A',shortName:'A',school:null,customerType:null,customerAttr:null,地区:'',addrDetail:null,website:null},联系人:[{name:'王总',position:'采购',给联系方式:true,phone:'138****0001',email:null,wechat:null,号码们:[]},{name:'李工',position:null,给联系方式:false,phone:null,email:null,wechat:null,号码们:[]}]},
           可改联系人:[],项目区:{customerId:'a',页签们:o.空?[]:o.两个?页签们:[页签们[0]],锁数:0,当前:o.空?null:当前,...(o.已并入?{已并入口:<MergedIntoLine 单={{mergeId:'pm1',到id:'pa',到:'留下的项目',at:'2026-11-20T06:05:00.000Z',谁:'测试销售甲',能撤:false,异议:{id:'o1',状态:'可提',过期:false,剩几天:22}}} 项目名='项目一' 去='/customers/a?project=pa' 嵌入/>}:{})},
           沟通:[{id:'rf1',type:'PHONE',method:null,content:'我项目上的沟通',occurredAt:'2026-10-03T02:00:00.000Z',who:'QA',项目:{id:'p1',名:'项目一'}},{id:'rf2',type:'OTHER',method:null,content:'没填方式的沟通',occurredAt:'2026-10-02T02:00:00.000Z',who:'QA',项目:{id:'p1',名:'项目一'}}],
           待办:o.带标?{任务:[{id:'t1',title:'打电话',dueAt:null,dueHasTime:null,接手自:'乙'},{id:'t2',title:'自己建的任务',dueAt:null,dueHasTime:null},{id:'t3',title:'长名任务',dueAt:null,dueHasTime:null,接手自:'AbdulRahmanIbnMohammedAlSaudiArabianTradingCompanyRepresentative'}],计划:[{id:'p1',subject:'回访',plannedAt:null,plannedHasTime:null,接手自:'乙'}]}:{任务:[],计划:[]},号码种类:[],职务选项:[]}}/>
-      </div></main></div></BusinessProvider></App></ConfigProvider>));
+      </切换视图Provider></div></main></div></BusinessProvider></App></ConfigProvider>));
     };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 删除设定?: object; 在途?: boolean; 在途项目?: boolean; 视图?: boolean; 能删客户?: boolean; 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
+type 参 = { 还有?: boolean; 删除设定?: object; 在途?: boolean; 在途项目?: boolean; 视图?: boolean; 能删客户?: boolean; 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -184,6 +186,7 @@ async function 开(width: number, o: 参 = {}, height = 800) {
   page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-merge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://cust-merge.test/customers/a" + (o.进来 ?? "") + (o.hash ?? "")); await page.addStyleTag({ content: 读全局样式() });
+  await page.addStyleTag({ path: path.resolve("src/app/(app)/projects/[id]/timeline.css") }); // 客户页真页面也引它：手机那两行、「记一条」在电脑上靠它收起
   await page.addScriptTag({ content: bundle });
   await 画(page, o);
   return { page, errors };
@@ -458,7 +461,7 @@ it.each([1280, 1366, 1440])("提醒条 %ipx：在项目区中栏、进程卡正�
 it("项目区里：中栏 阶段 → 沟通 → 待办 → 卡点，右栏项目资料在最上；沟通默认「本项目」，切「这位客户全部」列客户时间线、切回只列本项目", async () => {
   const { page, errors } = await 开(1366);
   try {
-    const 中 = await page.locator(".cd-mid > *").evaluateAll((es: HTMLElement[]) => es.map(e => e.querySelector(":scope > .proj-fold-btn, :scope > .ant-card > .ant-card-head .split-caret")?.getAttribute("aria-label") ?? e.className));
+    const 中 = await page.locator(".cd-mid > *").evaluateAll((es: HTMLElement[]) => es.filter(e => e.getClientRects().length).map(e => e.querySelector(":scope > .proj-fold-btn, :scope > .ant-card > .ant-card-head .split-caret")?.getAttribute("aria-label") ?? e.className));
     // 卡点默认收着（同项目详情）
     expect(中.filter(x => /^(收起|展开)/.test(x)).map(x => x.replace(/^(收起|展开)/, ""))).toEqual(["沟通记录", "待办", "当前卡点"]);
     expect(中[0]).toMatch(/ant-card/);
@@ -476,6 +479,33 @@ it("项目区里：中栏 阶段 → 沟通 → 待办 → 卡点，右栏项目
     expect(await 卡.locator(".ant-card-head-title").textContent()).toMatch(/沟通记录（5）/);
     await 卡.getByRole("button", { name: "本项目" }).click();
     expect(await 卡.getByText(/客户全部里的沟通/).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1366, 390])("记项目进程时沟通卡切在「这位客户全部」且收着 %ipx：记完切回本项目、展开，提示看得见；手机顶上两行点了也切回来（T-0727）", async (w) => {
+  const 进程们 = [{ id: "n0", kind: "内部会议", content: "早先记的进程", node: "方案报价", who: "QA", occurredAt: "2000-10-04T02:00:00.000Z", 接手前: false }];
+  const { page, errors } = await 开(w, { 项目改: { 进程们, nextStepShow: "2000-11-01", contact: { id: "c1", name: "王总", position: null } } });
+  try {
+    const 卡 = page.locator(".cd-comm");
+    const 本项目 = 卡.getByRole("button", { name: "本项目" });
+    await 卡.getByRole("button", { name: "这位客户全部" }).click();
+    if (w < 768) {
+      await page.locator(".tl-glance button").last().click();
+      expect(await 本项目.getAttribute("aria-pressed")).toBe("true");
+      await page.locator("#note-n0").waitFor();
+      await 卡.getByRole("button", { name: "这位客户全部" }).click();
+    }
+    await 卡.locator(".ant-card-head .split-caret").click();
+    await 卡.getByRole("button", { name: /新建沟通/ }).click();
+    const 框 = page.locator(".follow-modal");
+    await 框.locator('[data-fk="对接联系人"] .ant-select').hover();
+    await 框.locator('[data-fk="对接联系人"] .ant-select-clear').click();
+    await 框.locator("textarea").first().fill("内部过了一遍方案");
+    await 框.getByRole("button", { name: "记为项目进程" }).click();
+    await page.locator(".tl-done").waitFor();
+    expect(await 本项目.getAttribute("aria-pressed")).toBe("true");
+    expect(await 卡.locator(".ant-card-head .split-caret").getAttribute("aria-expanded")).toBe("true");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -2316,16 +2346,48 @@ it("[T-1040] 切换视图：沟通的修改 / 删除、待办删除、解除关�
   } finally { await page.close(); }
 });
 
-it("[T-1025] 删除申请开着、要走申请的人：同一个位置写「申请删除」", async () => {
+it("[T-1025] 删除申请开着、要走申请的人：菜单里分开写「申请删除客户」「申请删除项目」", async () => {
   const { page, errors } = await 开(1280);
   try {
-    await 画(page, { 能删客户: true, 删除设定: { 门槛: { 字: 10, 词: 5 }, 申请: 1 } });
+    const 设定 = { 门槛: { 字: 10, 词: 5 }, 申请: 1 };
+    await 画(page, { 能删客户: true, 删除设定: 设定, 项目改: { 能删: true, 删除设定: 设定 } });
     const 项们 = await 菜单项们(await 开菜单(page, "更多操作"));
-    expect(项们.some((x) => x.includes("申请删除"))).toBe(true);
-    expect(项们.some((x) => x.includes(`删除${DEFAULT_BUSINESS.customer}`))).toBe(false);
+    expect(项们.filter((x) => x.includes("删除"))).toEqual([`!申请删除${DEFAULT_BUSINESS.customer}`, "!申请删除项目"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+it("[T-1059] 切换视角：客户页不摆「更多操作」「发起点评」（转让、退回公海、换客户、并进、合并都在里面）；受限客户页同样；不切换照旧", async () => {
+  const 参 = { 合并: { 客户: true, 联系人: true }, 点评: true, 项目改: { 能换客户: true, 并进: {}, 跨并: {} } };
+  const { page, errors } = await 开(1280, 参);
+  const 头 = page.locator(".rec-head-acts");
+  try {
+    expect((await 头按钮(page)).join()).toMatch(/发起点评/);
+    expect((await 菜单项们(await 开菜单(page, "更多操作"))).join()).toMatch(/换客户[\s\S]*并进另一个项目[\s\S]*把同事的项目并进来[\s\S]*合并客户/);
+    await page.keyboard.press("Escape");
+    await 画(page, { ...参, 视图: true });
+    expect(await 头.getByRole("button").count()).toBe(0);
+    await 画(page, 参);
+    expect(await 头.getByRole("button").count()).toBe(2);
+    for (const 视图 of [false, true]) {
+      await page.evaluate((v) => (window as unknown as { __renderR: (o: object) => void }).__renderR({ 视图: v }), 视图);
+      await page.getByTestId("restricted-customer-detail").waitFor();
+      expect(await page.getByRole("button", { name: /更多操作/ }).count(), `受限页 视图 ${视图}`).toBe(视图 ? 0 : 1);
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("[T-1059] 切换视图：客户三态条照摆、只收按钮；不切换照旧带按钮", async () => {
+  for (const 视图 of [false, true]) {
+    const { page, errors } = await 开(1280, { 提醒: true, 视图 });
+    const 条 = page.getByTestId("tri-state-bar");
+    await 条.waitFor();
+    expect(await 条.innerText(), `视图 ${视图}`).toContain("满 90 天没有有效沟通");
+    expect(await 条.getByRole("button", { name: /我还在跟/ }).count(), `视图 ${视图}`).toBe(视图 ? 0 : 1);
+    expect(errors).toEqual([]); await page.close();
+  }
+});
+
 it("[T-1040] 「更多操作 ▾」客户组最后「删除客户」：服务端说能才摆；走列表同一个确认框和删除动作，删完说一句；切换视图时编辑、删除都收起", async () => {
   const { page, errors } = await 开(1280);
   const 叫 = DEFAULT_BUSINESS.customer;
@@ -2334,8 +2396,7 @@ it("[T-1040] 「更多操作 ▾」客户组最后「删除客户」：服务端
     await page.keyboard.press("Escape");
     expect(await page.locator(".rec-rail").getByRole("button", { name: /^编辑联系人/ }).count()).toBeGreaterThan(0);
     await 画(page, { 能删客户: true, 视图: true });
-    expect((await 菜单项们(await 开菜单(page, "更多操作"))).some((x) => x.includes(`删除${叫}`)), "切换视图不摆").toBe(false);
-    await page.keyboard.press("Escape");
+    await expect.poll(() => page.locator(".rec-head-acts").getByRole("button", { name: /更多操作/ }).count(), { message: "切换视图时整颗不摆" }).toBe(0);
     expect(await page.locator(".rec-rail").getByRole("button", { name: /^编辑联系人/ }).count()).toBe(0);
     expect(await page.getByRole("button", { name: "编辑项目" }).count()).toBe(0);
     await 画(page, { 能删客户: true });
@@ -2370,4 +2431,71 @@ it("在途删除申请：客户页头、项目页签各写一行，390 不横滚
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+});
+
+it("[T-0727] 客户页项目区「新建沟通」清掉联系人记成项目进程：不记沟通；接力里不算跟完，人不换、这一趟原样", async () => {
+  const { page, errors } = await 开(1280, { 进来: "?next=1" });
+  try {
+    // 从「我待跟的」进来的一趟：记成进程以后次序和「记了」一个不动
+    const 趟 = JSON.stringify({ 从: "/customers?scope=due", 队: ["a", "b"], 记了: [] });
+    await page.evaluate((v) => { for (const k of ["crm:list-return-next:v1"]) sessionStorage.setItem(k, v); }, 趟);
+    await page.getByTestId("follow-card-new").click();
+    const 框 = page.locator(".follow-modal");
+    await 框.locator('[data-fk="对接联系人"] .ant-select').hover();
+    await 框.locator('[data-fk="对接联系人"] .ant-select-clear').click();
+    await 框.locator("textarea").first().fill("内部过了一遍方案");
+    await 框.getByRole("button", { name: "记为项目进程" }).click();
+    await page.locator(".tl-done").waitFor();
+    const w = await page.evaluate(() => { const x = window as unknown as Record<string, unknown[][] | undefined>; return { 进程: x.__进程调用?.map((a) => a[0]), 沟通: x.__记沟通, 地址: location.pathname, 趟: Object.values({ ...sessionStorage }) }; });
+    expect(w.进程).toEqual(["p1"]);
+    expect(w.沟通).toBeUndefined();
+    expect(w.地址).toBe("/customers/a");
+    expect(w.趟).toContain(趟);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+/** 「这位客户全部」里翻页加载出一条挂在项目一上的旧沟通（不在首屏里），回到「本项目」 */
+async function 开到加载过(page: Page) {
+  await 画(page, { 还有: true, 项目改: { 可删沟通: true, 可改沟通: true } });
+  const 沟通时 = (天: number) => new Date(基准时钟 + 天 * 86_400_000).toISOString();
+  const 行 = { id: "f-p1", type: "PHONE", method: null, title: "", content: "加载出来的旧沟通", status: "已完成", duration: null, occurredAt: 沟通时(-104), updatedAt: 沟通时(-104), dueAt: null, participants: null, ownerId: "qa", ownerName: "QA" };
+  await page.evaluate((r) => Object.assign(window, { __更早: [r], __那条: { ...r, content: "改过以后的沟通", updatedAt: r.改于 } }), { ...行, 改于: 沟通时(-103) });
+  const 卡 = page.locator(".cd-comm");
+  const 切 = (名: string) => 卡.getByRole("button", { name: 名, exact: true }).click();
+  await 切("这位客户全部");
+  await 卡.getByRole("button", { name: /加载更早的跟进|加载更多/ }).click();
+  await 卡.getByText("加载出来的旧沟通").waitFor();
+  await 切("本项目");
+  const 菜单 = async (字: string) => {
+    await 卡.locator("#follow-f-p1").getByRole("button", { name: /更多|操作/ }).click();
+    await page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu").getByText(字).click();
+  };
+  return { 卡, 切, 菜单 };
+}
+
+it("[T-1154] 项目页删沟通后，「这位客户全部」里加载出来的那条跟着没", async () => {
+  const { page, errors } = await 开(1366);
+  try {
+    const { 卡, 切, 菜单 } = await 开到加载过(page);
+    await 菜单("删除");
+    await 卡.getByRole("button", { name: "确认删除" }).click();
+    await 卡.getByRole("button", { name: "确认删除" }).waitFor({ state: "hidden" });
+    await 切("这位客户全部");
+    await expect.poll(() => 卡.getByText("加载出来的旧沟通").count(), { timeout: 3000 }).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("[T-1154] 项目页改沟通后，「这位客户全部」里加载出来的那条跟着变", async () => {
+  const { page, errors } = await 开(1366);
+  try {
+    const { 卡, 切, 菜单 } = await 开到加载过(page);
+    await 菜单("修改");
+    await page.locator(".ant-modal").getByRole("button", { name: /保\s*存/ }).click();
+    await page.locator(".ant-modal").waitFor({ state: "hidden" });
+    await 切("这位客户全部");
+    await 卡.getByText("改过以后的沟通").waitFor({ timeout: 3000 });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

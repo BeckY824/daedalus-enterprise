@@ -12,8 +12,8 @@
  *
  * 不是企业版：这些都不开（删除照旧是真删）。
  */
-import type { Prisma } from "@/generated/prisma";
-import { prisma } from "../prisma";
+import type { Prisma } from "@/generated/prisma"; import { 标没主的沟通录音 } from "./follow-rec-clean";
+import { prisma, defaultClient } from "../prisma";
 import { dayjs } from "../utils";
 import { 看全部, 恢复写 } from "../team-scope";
 import { 分段写, 分段查, 分片 } from "../sql-chunk";
@@ -28,6 +28,7 @@ import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 忘掉企业版范围 } from "./visibility";
+import { 还原收着的录音 } from "./coach-rec-restore"; import { 放弃没发出的录音 } from "../project/pool-owner";
 import { 回收站里查号, 回收站里带号的联系人, type 验好的号 } from "./contact-dedupe";
 import { 摘联系人号 } from "./contact-number-detach";
 import { 扫描没扫成告警, 扫描扫成了 } from "../upstream-alert";
@@ -114,7 +115,7 @@ export async function 软删客户(tx: Tx, ids: string[], 时刻 = new Date(), �
   // 名下项目跟着进回收站：判 MQL 不合格自动建、没完成的培育计划一起撤（E-396；早先单独删掉的项目当时已撤；恢复不重建）
   const 进的项目 = await 看全部(() => 看已删(() => tx.project.findMany({ where: { customerId: { in: 删了的 }, deletedAt: 时刻 }, select: { id: true } })));  // 看全部：同事负责的项目也连带进了回收站，查时不按操作人范围滤
   // 客户已进回收站，挂在它名下的计划默认读不到，要带上已删的一起看
-  await 看已删(() => 项目们撤培育计划(tx, 操作人, 进的项目.map((p) => p.id)));
+  await 看已删(() => 项目们撤培育计划(tx, 操作人, 进的项目.map((p) => p.id))); await 放弃没发出的录音(tx, 进的项目.map((p) => p.id), 时刻); // 没发出的录音一起收起（T-0889），同一个时刻：恢复时按它放回
   return n;
 }
 
@@ -148,7 +149,7 @@ async function 恢复一条(t: 软删表名, id: string, 操作人 = ""): Promis
 }
 
 /** 恢复那笔提交之后才办的后续（负责人去向、潜客培育、三态重算）；这些都不会让恢复失败。查重捞回整批提交后逐条调 */
-async function 恢复后续(t: 软删表名, id: string, r: { ok: true; 连带: number; customerId: string | null; 留原负责人?: string; 进了待分配?: true }, 操作人 = ""): Promise<结果<恢复了>> {
+async function 恢复后续(t: 软删表名, id: string, { 删于, ...r }: { ok: true; 连带: number; customerId: string | null; 留原负责人?: string; 进了待分配?: true; 删于?: Date }, 操作人 = ""): Promise<结果<恢复了>> {
   let 停用负责人: 恢复了["停用负责人"];
   if (t === "Customer" && 企业版()) {
     // P-删-06：原负责人已停用 → 清空负责人进客户公海（例外留在他名下）。恢复那笔提交了再办，pool-link 引着 project/db、project/db 引着本文件，按需取
@@ -165,13 +166,15 @@ async function 恢复后续(t: 软删表名, id: string, r: { ok: true; 连带: 
   // 客户三态：恢复了沟通（单条、或随客户连带回来）或项目（建档、换节点又算动静），等负责人去向办完再马上重算这位的钟。
   // tri-state-db 引着 pool-link → project/db → 本文件，按需取；三态关着不查库，出错不影响恢复
   if (r.customerId && t !== "Contact") await (await import("./tri-state-db")).存沟通后重算三态(r.customerId);
-  return t === "Customer" && 企业版() ? { ...r, 停用负责人 } : r;
+  // T-0889：回来的项目上收着的录音放回去（放在负责人去向之后：进了公海的不放）。只放回删的那一下收起的
+  const 录音 = 删于 ? await 还原收着的录音({ 项目们: async () => (t === "Project" ? [{ id }] : t === "Customer" ? await defaultClient.project.findMany({ where: { customerId: id }, select: { id: true } }) : []).map((p) => ({ id: p.id, 收于: 删于 })) }) : {};
+  return t === "Customer" && 企业版() ? { ...r, ...录音, 停用负责人 } : { ...r, ...录音 };
 }
 
 /** 停用负责人：恢复的是客户、原负责人已停用时才有（P-删-06），进了公海没有、原负责人是谁，调用方发通知用 */
-export type 恢复了 = { 连带: number; customerId: string | null; /** 恢复项目时没跟客户现负责人走的原因（跨线，1212A-70f），没有 = 缺省 */ 留原负责人?: string; /** 恢复项目时进了待分配（原负责人已停用 + 别线 + 线索阶段，1212A-70i）：调用方提醒能分配的人 */ 进了待分配?: true; 停用负责人?: { 原: string; 进了公海: boolean; 没进原因?: string[] } | null };
+export type 恢复了 = { 连带: number; customerId: string | null; /** 恢复项目时没跟客户现负责人走的原因（跨线，1212A-70f），没有 = 缺省 */ 留原负责人?: string; /** 恢复项目时进了待分配（原负责人已停用 + 别线 + 线索阶段，1212A-70i）：调用方提醒能分配的人 */ 进了待分配?: true; 停用负责人?: { 原: string; 进了公海: boolean; 没进原因?: string[] } | null; /** 项目上收着的录音没放回来的原因（T-0889） */ 录音话?: string };
 
-async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?: Tx): Promise<结果<{ 连带: number; customerId: string | null; 留原负责人?: string; 进了待分配?: true }>> {
+async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?: Tx): Promise<结果<{ 连带: number; customerId: string | null; 留原负责人?: string; 进了待分配?: true; /** 原来的删除时刻（T-0889） */ 删于: Date }>> {
   // 客户状态跟着项目算：项目回来了（单条或随客户连带）要重算，开关事务外读
   const 状态开 = (t === "Customer" || t === "Project") && (await 客户状态自动());
   // P-删-09：企业版单条恢复项目跟客户现负责人走（project/db 引着本文件，转让痕按需取，免得互相引用）
@@ -239,7 +242,7 @@ async function 只恢复(t: 软删表名, id: string, 操作人 = "", 外事务?
     if (t === "Customer" || t === "FollowUp") await 重算最近跟进(tx, customerId);
     await 跟着项目重算(tx, 状态开, [customerId]);
     if (t === "Customer" || t === "Project") await 项目变了(tx, [customerId]); // 1213A-B4：恢复时按库里当时状态重算客户分配方式
-    return { ok: true as const, 连带, customerId, ...(跨线留原 ? { 留原负责人: 跨线留原.话 } : {}), ...(进了待分配 ? { 进了待分配: true as const } : {}) };
+    return { ok: true as const, 删于: 时刻, 连带, customerId, ...(跨线留原 ? { 留原负责人: 跨线留原.话 } : {}), ...(进了待分配 ? { 进了待分配: true as const } : {}) };
   });
   // 外事务（查重捞回整批一个事务）：不在这里忘范围，整批提交后由调用方办
   if (外事务) return 办(外事务);
@@ -261,7 +264,7 @@ export async function 查重捞回(号: 验好的号, 操作人 = ""): Promise<�
     // 整批一个事务：撞上几位就一起回来，任一位恢复不了整批回滚（不留半批），报第几位、为什么
     class 整批失败 extends Error {}
     let 失败原因 = "";
-    const 要办: { t: "Customer" | "Contact"; id: string; 名: string; 连带: number }[] = [];
+    const 要办: { t: "Customer" | "Contact"; id: string; 名: string; 连带: number; 删于: Date }[] = [];
     await 客户状态自动();  // 事务外先把开关缓存载好：事务里再读会在读通道关时等写连接到超时
     try {
       await prisma.$transaction(async (tx) => {
@@ -272,7 +275,7 @@ export async function 查重捞回(号: 验好的号, 操作人 = ""): Promise<�
         const 恢复这位 = async (t: "Customer" | "Contact", id: string, 名: string) => {
           const r = await 只恢复(t, id, 操作人, tx);
           if (!r.ok) { 失败原因 = `第 ${要办.length + 1} 位（${名 || (t === "Customer" ? "客户" : "联系人")}）：${r.error}，整批没恢复`; throw new 整批失败(); }
-          要办.push({ t, id, 名, 连带: r.连带 });
+          要办.push({ t, id, 名, 连带: r.连带, 删于: r.删于 });
         };
         for (const c of 删了的) await 恢复这位("Customer", c.id, 公海名打码(客户显名(c), !!c.pool));
         // 客户回来了，带号的联系人可能是更早单独删的：再查一遍（同一事务里看得到刚恢复的），剩下的都是「客户在、联系人删了」
@@ -289,9 +292,9 @@ export async function 查重捞回(号: 验好的号, 操作人 = ""): Promise<�
     忘掉企业版范围();
     // 整批提交了，再逐条办后续（负责人去向、潜客培育、三态）：出错不影响已恢复，只记警告、照样算回来
     const 回来的: 捞回的[] = [];
-    for (const x of 要办) {
+    for (const { 删于, ...x } of 要办) {
       try {
-        const r = await 恢复后续(x.t, x.id, { ok: true as const, 连带: x.连带, customerId: x.t === "Customer" ? x.id : null }, 操作人);
+        const r = await 恢复后续(x.t, x.id, { ok: true as const, 删于, 连带: x.连带, customerId: x.t === "Customer" ? x.id : null }, 操作人);
         回来的.push(x.t === "Customer" && r.ok ? { ...x, 停用负责人: r.停用负责人 } : x);
       } catch (e) {
         console.warn("查重捞回：恢复后续出错（已恢复，不回滚）", x.t, x.id, e);
@@ -322,7 +325,7 @@ async function 线索退回(tx: Tx, customerIds: string[]) {
  */
 async function 清孤儿行(tx: Tx) {
   await tx.$executeRawUnsafe('DELETE FROM "EntFollowUpMark" WHERE "followUpId" NOT IN (SELECT id FROM "FollowUp")');
-  await tx.$executeRawUnsafe('DELETE FROM "EntDupeHit" WHERE "customerId" NOT IN (SELECT id FROM "Customer")');
+  await 标没主的沟通录音(tx); await tx.$executeRawUnsafe('DELETE FROM "EntDupeHit" WHERE "customerId" NOT IN (SELECT id FROM "Customer")');
 }
 
 /**

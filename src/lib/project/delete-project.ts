@@ -13,6 +13,8 @@ import { 项目们撤培育计划 } from "./nurture-plan";
 
 export type 删项目行 = { id: string; name: string; customerId: string; ownerId: string; pooledAt: Date | null; awaitAssignAt: Date | null };
 
+export const 最后项目话 = "这是客户名下最后一个项目，不能单删；要删就删客户";
+
 /** 企业版删项目的拦法（待分配、交接中、验证中、最后一个项目）；不拦 null。按谁判 = 待分配占位认谁：直接删是动手的人，删除申请是申请人 */
 export async function 项目删除拦(tx: Prisma.TransactionClient, p: 删项目行, 按谁判: 谁): Promise<string | null> {
   // 待分配期间占着负责人一格的建的人不能删（P-转-21、X-68）；系统管理员照删
@@ -21,7 +23,7 @@ export async function 项目删除拦(tx: Prisma.TransactionClient, p: 删项目
   if ((await 看全部(() => 交接中的客户([p.customerId], tx))).size) return "这个项目的客户正在转让交接中，先撤回交接或等接手人确认再删";
   const 验 = await 看全部(() => tx.entLeadVerify.findUnique({ where: { projectId: p.id }, select: { pending: true } }));
   if (验?.pending) return `这条线索在验证中（等${步叫法[验.pending] ?? 验.pending}），不能删；验证走完再删`;
-  if (!(await 看全部(() => tx.project.count({ where: { customerId: p.customerId, id: { not: p.id } } })))) return "这是客户名下最后一个项目，不能单删；要删就删客户";
+  if (!(await 看全部(() => tx.project.count({ where: { customerId: p.customerId, id: { not: p.id } } })))) return 最后项目话;
   return null;
 }
 
@@ -31,7 +33,7 @@ export async function 删项目内(tx: Prisma.TransactionClient, 操作人: 谁,
   // 进回收站：判 MQL 不合格自动建、没完成的培育计划一起撤（E-396；从回收站恢复项目不重建）
   await 项目们撤培育计划(tx, 操作人, [p.id]);
   // 录音点评（PR6）：进回收站的项目上没发出的录音一起放弃（文件、通知清理一轮接着做）
-  await 放弃没发出的录音(tx, [p.id]);
+  await 放弃没发出的录音(tx, [p.id], 时刻); // 同一个时刻：回收站恢复时按它放回
   // 进了回收站的项目不算进客户状态
   await 跟着项目重算(tx, 状态开, [p.customerId]);
   await 项目变了(tx, [p.customerId]); // 1213A-B4：项目删了，客户分配方式按剩下的项目重算（剩下没有有值的 = 保持原值）

@@ -2,6 +2,7 @@
  * 改发票金额必须先填原因（T-0751，E-1492）。金额、币种或整张票金额变了才算改金额；只改号码、日期、含几单不用。
  * 原因不加列：和「从多少改到多少」一起记在操作记录（AuditLog invoice-update）里，发票卡读最近一条带原因的。
  */
+import { 核手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
 import type { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 发票改金额原因选项, 改金额字, type 改金额记 } from "./proof-card";
@@ -22,7 +23,7 @@ export function 旧金额过期(现: 钱 & { invoiceTotal: number | null }, x: u
 }
 
 /** 金额没变 = {}；变了没写原因 = { error }；变了且写了 = { 摘要, 留痕 }。号列 = 这次要写进库的声明（没有 invoiceTotal = 库里的不动） */
-export function 判改金额(前: 票, 后: 票 & { invoiceNo: string }, 号列: { invoiceTotal?: number | null }, x: unknown, 录金额: boolean): { error: string } | { error?: undefined; 摘要?: string; 留痕?: { 原因: string; 整张票金额?: 整张变 } } {
+export function 判改金额(前: 票, 后: 票 & { invoiceNo: string }, 号列: { invoiceTotal?: number | null }, x: unknown, 录金额: boolean, 手填: 原因门槛 | null = null): { error: string } | { error?: undefined; 摘要?: string; 留痕?: { 原因: string; 整张票金额?: 整张变 } } {
   if (!录金额) return {};
   const 同号 = 前.invoiceNo === 后.invoiceNo;
   const 新整张 = 同号 ? (号列.invoiceTotal === undefined ? 前.invoiceTotal : 号列.invoiceTotal) : 后.invoiceTotal;
@@ -32,7 +33,7 @@ export function 判改金额(前: 票, 后: 票 & { invoiceNo: string }, 号列:
   const 多单 = 前.orderCount != null || 后.orderCount != null;
   const 因 = (x as { amountReason?: unknown } | null)?.amountReason;
   if (typeof 因 !== "string" || !因.trim()) return { error: 改金额要原因话(改额叫法(本变, 整变, 多单)) };
-  const 判 = 规整原因(因, 发票改金额原因选项);
+  const 判 = 手填 ? 核手填原因(因, 手填, "改发票金额") : 规整原因(因, 发票改金额原因选项);
   if (!判.ok) return { error: 判.error };
   const 整张 = 整变 ? { 前: 前.invoiceTotal, 后: 新整张 } : undefined;
   return {

@@ -159,6 +159,7 @@ describe("改直达链接们（通知存着的链接）", () => {
       `/projects/${项.我的}?crec=x1`,
       `/projects/${项.我的}?giveup=1&crec=x1&tab=2`,
       `/projects/${项.我的}?crec=<bad>`,
+      `/projects/${项.我的}?frec=f1`,
       `/projects/${项.同事的}`,
       `/projects/${项.我的}#project-follow`,
       "/projects",
@@ -172,6 +173,7 @@ describe("改直达链接们（通知存着的链接）", () => {
       `/customers/${客户}?project=${项.我的}&crec=x1`,
       `/customers/${客户}?project=${项.我的}&giveup=1&crec=x1`,
       `/customers/${客户}?project=${项.我的}`,
+      `/customers/${客户}?project=${项.我的}&frec=f1`,
       `/projects/${项.同事的}`,
       `/projects/${项.我的}#project-follow`,
       "/projects",
@@ -185,6 +187,7 @@ describe("改直达链接们（通知存着的链接）", () => {
     expect(到[2]).toBe(await 打开落点(甲, 项.我的, false, { crec: "x1" }));
     expect(到[3]).toBe(await 打开落点(甲, 项.我的, true, { crec: "x1", tab: "2" }));
     expect(到[4]).toBe(await 打开落点(甲, 项.我的, false, { crec: "<bad>" }));
+    expect(到[5]).toBe(await 打开落点(甲, 项.我的, false, { frec: "f1" }));
   });
 });
 

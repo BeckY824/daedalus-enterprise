@@ -81,7 +81,7 @@ describe("批量领取的回执：放回过的客户不说成被别人领走", (
     const r = await 以(销售, () => 领取([代退.id, 别的.id]));
     expect(r).toMatchObject({ ok: true, updated: 1, 回避话: { [代退.id]: "这家客户是从你名下退回公海的，90 天内领不回来" } });
   });
-  it("放回过、后来别人又放回的：用冷却那一句", async () => {
+  it("放回过、后来别人又放回的：用冷却那一句（对本人说，剩余天数从自己那次算）", async () => {
     const 旧 = await 公海客户(系统管理员), 别的 = await 公海客户(系统管理员);
     await prisma.customerOwnerLog.create({ data: { customerId: 旧.id, userId: 销售.id, at: new Date(现在 - 5 * 一天), kind: "pool-release", fromOwnerId: 销售.id, toOwnerId: 旧.salesOwnerId } });
     const r = await 以(销售, () => 领取([旧.id, 别的.id]));
@@ -98,11 +98,11 @@ describe("批量领取的回执：放回过的客户不说成被别人领走", (
 describe("上级把下属项目放回公海后分回给他", () => {
   const 造 = async () => {
     序号 += 1;
-    const c = await prisma.customer.create({ data: { name: `客户${序号}`, phone: `137${String(序号).padStart(8, "0")}`, salesOwnerId: 销售.id } });
-    await prisma.contact.create({ data: { customerId: c.id, name: "联系人", phone: `136${String(序号).padStart(8, "0")}` } }); // 联系方式空着的退不了公海
+    // 手动退回前要查联系方式（M-公海-15）：企业版号码记在联系人上
+    const c = await prisma.customer.create({ data: { name: `客户${序号}`, phone: "", salesOwnerId: 销售.id, contacts: { create: { name: `联系人${序号}`, phone: `137${String(序号).padStart(8, "0")}`, isPrimary: true } } } });
     const p = await prisma.project.create({ data: { name: `下属项目${序号}`, customerId: c.id, ownerId: 销售.id, creatorId: 销售.id } });
-    const 放 = await 以(销管, () => 放回项目公海(p.id, null, "需培育"));
-    expect(放).toMatchObject({ ok: true });
+    const 放 = await 以(销管, () => 放回项目公海(p.id, "主管收回重分配", "需培育"));
+    expect(放, JSON.stringify(放)).toMatchObject({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).pooledAt).not.toBeNull();
     return p;
   };

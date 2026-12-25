@@ -68,7 +68,6 @@
 :root:root .roster-row { position: relative; }
 :root:root .roster-row:hover { background: var(--row-hover); color: var(--ink); }
 :root:root .roster-row.on, :root:root .roster-row.on:hover { background: var(--brand-bg); }
-:root:root .roster-row.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; border-radius: 999px; background: var(--brand); }
 
 /* M2-c（K8）：手机名单 = 底部抽屉。顶上圆角 --r-pop、往上的阴影、遮罩 30% 黑；页头右边 × 44；页签 36、搜索框 40、行上下 10 */
 :root:root .pane-sheet .ant-drawer-mask { background: rgba(0, 0, 0, .3); }
@@ -477,3 +476,9 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .chan-invest-none-s { color: var(--text-muted); font-size: var(--fs-note); }
 @media (max-width: 767px), (pointer: coarse) { :root:root .chan-block-h .ant-btn { min-height: var(--hit-touch); } }
 :root:root :is(.chan-dash-kv-tip, .chan-empty-tip) { cursor: help; }
+
+/* 沟通没带联系人时就地让人定（components/FollowContactAsk，T-0727） */
+.fca { margin-top: 8px; }
+.fca-row { margin-top: 6px; }
+.fca-pick { min-width: 160px; }
+.fca-box { text-align: left; margin-bottom: 8px; }

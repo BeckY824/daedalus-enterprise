@@ -29,7 +29,7 @@ beforeAll(async () => {
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
       <QuickNurtureProvider value={一键}><CompletePlanModal plan={{id:'pl1',subject:'售后回访 · 已交付一号',method:'电话沟通',customerId:'c1'}} onClose={()=>{}} onDone={(r)=>{window.__完=r}}/></QuickNurtureProvider>
     </BusinessProvider></App></ConfigProvider>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });

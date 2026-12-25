@@ -12,6 +12,8 @@ import { useSettingsNote } from "./InlineNote";
 import type { 台账行, 台账条件 } from "@/lib/enterprise/merge-ledger";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import { WhyOff } from "@/components/SchemeC";
+import { useViewAs } from "@/components/ViewAsContext";
+import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 
 /**
  * 设置 → 合并台账（2026-12-02，客户 E-336 / E-337 / E-339）：项目合并一单一行，只读，只给系统管理员（SettingsBody 判、动作里再判）。
@@ -56,6 +58,7 @@ const 成格 = (r: 台账行) => [类型名(r), 时(r.at), r.发起人, r.客户
 const 一行 = (v: string) => <span className="ml-cell" title={v}>{v || "—"}</span>;
 
 export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并台账; 导出: typeof 导出合并台账Action }) {
+  const 视图中 = useViewAs();
   const [就地, 提示条] = useSettingsNote();
   const [范围, set范围] = useState<段>(null);
   const [词, set词] = useState("");
@@ -169,7 +172,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
           }}
           onSearch={(v) => 重拉(范围, v)}
         />
-        <WhyOff why={!!行 && !行.length && "没有可导出的记录"}><Button data-set-id="merges.act.mergeledgertab1" onClick={() => void 导()} loading={导着} disabled={!行?.length}>导出</Button></WhyOff>
+        <WhyOff why={视图中 ? 视图外部话 : !!行 && !行.length && "没有可导出的记录"}><Button data-set-id="merges.act.mergeledgertab1" onClick={() => void 导()} loading={导着} disabled={!行?.length || 视图中}>导出</Button></WhyOff>
         {行 && !读不到 && (
           <span className="ml-count" role="status">
             共 {行.length} 单{截断 ? "（超上限，只列了最新的，缩小时间范围再看）" : ""}

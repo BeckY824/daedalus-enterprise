@@ -33,6 +33,7 @@ import { 后售培育名 } from "@/lib/project/stage-dict";
 import { 结算金额列 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 改写合同列 } from "@/lib/project/contracts-db";
+import type { 问过收回 } from "@/lib/enterprise/customer-follow-feed";
 
 type 列表项目 = { id: string; name: string; phase: string; node: string; result: string | null; pooledAt: Date | null; createdAt?: Date };
 
@@ -219,7 +220,7 @@ export async function 创建人看的项目们(me: SessionUser, customerId: stri
  *   - 不取回执：受限客户详情不出「项目已转走」回执（会带出别的项目名和现负责人名）
  *   - 页签 = 可看去掉读详情时读不了的那几个（过得了能看、读详情被拦的转向类，点了会跳回默认项目，不摆）；「历史变更」弹窗按可看算，极少数情况下比页签多几条（11-24 定，不改现有页签行为）
  */
-export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 不取回执?: boolean; /** T-0838：名下没有在推项目时，问一句能不能从沟通卡头「新建沟通」一键建培育；只有客户页传 */ 问新建沟通?: boolean; /** E-1016：我是这位客户的负责人（客户不在公海）= 看得到同事项目一行行的名单；只有页面传 */ 客户负责人?: boolean; 今?: Date }): Promise<项目区数据> {
+export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 没收回问过?: Promise<问过收回 | undefined>; 不取回执?: boolean; /** T-0838：名下没有在推项目时，问一句能不能从沟通卡头「新建沟通」一键建培育；只有客户页传 */ 问新建沟通?: boolean; /** E-1016：我是这位客户的负责人（客户不在公海）= 看得到同事项目一行行的名单；只有页面传 */ 客户负责人?: boolean; 今?: Date }): Promise<项目区数据> {
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
   const 可看 = 列表.filter((p) => 能看.has(p.id));
 
@@ -240,7 +241,7 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   let 当前: 项目区数据["当前"] = null;
   const 读不了 = new Set<string>();
   for (const id of [...new Set(顺序)]) {
-    const r = await 读项目详情(me, id, { 不取留痕: 选项?.不取留痕 });
+    const r = await 读项目详情(me, id, { 不取留痕: 选项?.不取留痕, 没收回问过: 选项?.没收回问过 });
     if (r.种 === "有" && r.customerId === customerId) { 当前 = r.props; break; }
     if (r.种 !== "只给名") 读不了.add(id);
   }

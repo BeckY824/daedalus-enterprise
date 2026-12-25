@@ -20,13 +20,13 @@ describe("CI 单测按实测耗时分片（scripts/ci/unit-shards.mjs）", () =>
 
   it("每个用例文件恰好落在一片里，不漏不重（新文件不在耗时表里也一样）", () => {
     const 文件们 = [...全部用例(path.join(ROOT, "tests")), "tests/不存在的新文件.test.ts", "tests/不存在的新界面.ui.test.ts"];
-    const r = 分片(文件们, 表, 12) as { 文件: string[] }[];
+    const r = 分片(文件们, 表, 20) as { 文件: string[] }[];
     expect(r.flatMap((x) => x.文件).sort()).toEqual([...文件们].sort());
   });
 
   it("命令行逐片打出来的文件合起来就是全部用例，不漏不重（CI 实际走的就是这条）", () => {
-    const 各片 = Array.from({ length: 12 }, (_, i) =>
-      execFileSync("node", ["scripts/ci/unit-shards.mjs", String(i + 1), "12"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+    const 各片 = Array.from({ length: 20 }, (_, i) =>
+      execFileSync("node", ["scripts/ci/unit-shards.mjs", String(i + 1), "20"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
         .trim()
         .split(" "),
     );
@@ -43,12 +43,12 @@ describe("CI 单测按实测耗时分片（scripts/ci/unit-shards.mjs）", () =>
 
   it("同样输入同样输出（各片各自算一遍要一致）", () => {
     const 文件们 = 全部用例(path.join(ROOT, "tests"));
-    expect(分片(文件们, 表, 12)).toEqual(分片([...文件们].reverse(), 表, 12));
+    expect(分片(文件们, 表, 20)).toEqual(分片([...文件们].reverse(), 表, 20));
   });
 
   it("各片估算耗时最大最小差不超过最大单文件的耗时", () => {
     const 文件们 = 全部用例(path.join(ROOT, "tests"));
-    const 秒 = (分片(文件们, 表, 12) as { 秒: number }[]).map((x) => x.秒);
+    const 秒 = (分片(文件们, 表, 20) as { 秒: number }[]).map((x) => x.秒);
     expect(Math.max(...秒) - Math.min(...秒)).toBeLessThanOrEqual(Math.max(...Object.values(表)));
   });
 });

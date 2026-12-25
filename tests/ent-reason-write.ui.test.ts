@@ -53,7 +53,7 @@ describe("后果框 · 填写", () => {
     await page.evaluate(() => { (window as any).__坏 = ""; });
     await 键.click();
     await page.getByRole("dialog").waitFor({ state: "hidden" });
-    expect(await page.evaluate(() => (window as any).__做.map((a: unknown[]) => a[0]))).toEqual(Array(2).fill("对方今年没有预算了，明年再说"));
+    expect(await page.evaluate(() => (window as any).__做.map((a: unknown[]) => a[0]))).toEqual(Array(2).fill("无效原因：对方今年没有预算了，明年再说"));
     await page.getByRole("button", { name: "再打开" }).click();
     expect(await 格.inputValue()).toBe("");
     await page.close();
@@ -83,5 +83,39 @@ describe("后果框 · 填写", () => {
     await page.getByRole("dialog").waitFor({ state: "hidden" });
     expect(await page.evaluate(() => (window as any).__做)).toEqual([["需求不存在"]]);
     await page.close();
+  });
+});
+
+/** T-1086：手机触屏 390 宽量点击区；键盘弹起按「可视高度变矮」量（安卓和飞书内网页是缩视口）。iOS 盖一层键盘的那种量不了，留给实机 */
+describe("后果框 · 填写 · 390 触屏与键盘弹起", () => {
+  it("确认、取消、关闭和输入框点击区够大；视口缩到键盘弹起的高度，写着字时两个钮滚得到、点得到，不被别的东西盖住", async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5000);
+    await page.route("http://kit.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root'></div>" }));
+    await page.goto("http://kit.test");
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate(() => (window as any).__画(true));
+    const 格 = page.getByRole("textbox", { name: "无效原因" });
+    const 确认键 = page.getByRole("button", { name: "判无效" }), 取消键 = page.getByRole("button", { name: /取\s*消/ });
+    await 格.waitFor();
+    await page.waitForFunction(() => !document.querySelector(".ant-zoom-appear, .ant-zoom-enter"));
+    const 高 = async (x: import("playwright").Locator) => Math.round((await x.boundingBox())!.height);
+    for (const [名, x] of [["输入框", 格], ["确认", 确认键], ["取消", 取消键]] as const) expect(await 高(x), 名).toBeGreaterThanOrEqual(40);
+    await page.setViewportSize({ width: 390, height: 420 });
+    await 格.click();
+    await 格.fill("对方今年没有预算了，明年再说。\n第二行\n第三行\n第四行\n第五行");
+    /** 滚到之后，钮的上中下三点点到的都是它自己，且整个在可视区里 */
+    const 点得到 = async (x: import("playwright").Locator) => {
+      await x.scrollIntoViewIfNeeded();
+      return x.evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= window.innerHeight && [r.top + 2, r.top + r.height / 2, r.bottom - 2].every((y) => e.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+      });
+    };
+    for (const [名, x] of [["输入框", 格], ["确认", 确认键], ["取消", 取消键]] as const) expect(await 点得到(x), 名).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await context.close();
   });
 });

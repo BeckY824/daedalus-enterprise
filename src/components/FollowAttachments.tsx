@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Image, Select, Spin, Upload } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { AudioOutlined, DeleteOutlined, DownloadOutlined, PaperClipOutlined } from "@ant-design/icons";
-import { 合并附件, 沟通附件本人删分钟, 是图片, 是音频, 收的沟通类型含文件, 读大小, type 附件 } from "@/lib/attachment-rules";
+import { 合并附件, 沟通附件本人删分钟, 是图片, 是音频, 收的沟通类型含文件, 纪要原文分类, 读大小, type 附件 } from "@/lib/attachment-rules";
 import { 附件类型们 } from "@/lib/enterprise/tri-state-quota";
 import { 文件类型, 文件类型们 } from "@/lib/follow-attach-kind";
 import { 传附件 } from "@/lib/attachment-upload";
 import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";
+import FollowRecording from "@/components/FollowRecording";
 import RecordingStarButton from "@/components/RecordingStarButton";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useHeldFiles } from "@/components/FormDraft";
@@ -85,7 +86,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
     let 因: string;
     set错([]);
     try {
-      const r = await fetch(`/api/attachments/${a.id}`, { method: "DELETE" });
+      const r = a.录音 ? await fetch(`/api/coach-rec/${a.id}/abandon`, { method: "POST" }) : await fetch(`/api/attachments/${a.id}`, { method: "DELETE" });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
       if (r.ok) {
         set删了((x) => [...x, a.id]);
@@ -105,10 +106,11 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
 
   if (!列表.length && !能传) return null;
   const 图们 = 列表.filter((a) => 是图片(a.mime));
-  const 别的 = 列表.filter((a) => !是图片(a.mime));
+  const 录音们 = 列表.filter((a) => a.录音);
+  const 别的 = 列表.filter((a) => !是图片(a.mime) && !a.录音);
   const 删钮 = (a: 附件) => 能删(a) && (
     <span className="att-del">
-      <InlineConfirm 问="删掉这个？" 是="删掉" 做={() => 删(a)}>
+      <InlineConfirm 问={a.录音 ? "删掉这条录音？删了找不回来，沟通记录留着" : "删掉这个？"} 是="删掉" 做={() => 删(a)}>
         <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label={`删掉 ${a.name}`} />
       </InlineConfirm>
     </span>
@@ -144,6 +146,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
           {删钮(a)}
         </div>
       ))}
+      {录音们.map((a) => <FollowRecording key={a.id} 录={a} 删钮={删钮(a)} />)}
       {能传 && (
         <div className="follow-att-add">
           {/* 传着时灰掉（重复点不会多传一遍）；同一次选的多个文件照样都传 */}
@@ -179,7 +182,7 @@ function PickFollowAttachments({ 文件们, on改, disabled = false }: { 文件�
               {是图片(f.type) ? <PaperClipOutlined /> : <AudioOutlined />}
               <span className="follow-att-name" title={f.name}>{f.name}</span>
               <span className="muted">{读大小(f.size)}</span>
-              <Select size="small" value={文件类型(f)} disabled={disabled} aria-label={`${f.name} 的类型`} className="follow-att-type" options={附件类型们.map((v) => ({ value: v, label: v }))} onChange={(v) => { 文件类型们.set(f, v); on改([...文件们]); }} />
+              {文件类型(f) !== 纪要原文分类 && <Select size="small" value={文件类型(f)} disabled={disabled} aria-label={`${f.name} 的类型`} className="follow-att-type" options={附件类型们.map((v) => ({ value: v, label: v }))} onChange={(v) => { 文件类型们.set(f, v); on改([...文件们]); }} />}
               <Button size="small" type="text" icon={<DeleteOutlined />} aria-label={`不传 ${f.name}`} disabled={disabled} onClick={() => on改(文件们.filter((_, j) => j !== i))} />
             </div>
           ))}

@@ -82,7 +82,7 @@ beforeEach(async () => {
   组员 = (await prisma.user.create({ data: { email: "s3", name: "小张", title: "", role: "SALES", password: "x" } })).id;
   await prisma.entMember.createMany({ data: [{ userId: 我, bizRole: "sales" }, { userId: 同事, bizRole: "sales" }, { userId: 组员, bizRole: "sales" }] });
   身份(我);
-  客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 我, custStatus: "交付", createdAt: 那天(400) } })).id;
+  客户 = (await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "客户甲", phone: "13800000001", salesOwnerId: 我, custStatus: "交付", createdAt: 那天(400) } })).id;
 });
 
 describe("交付结清的项目记售后回访", () => {
@@ -372,7 +372,7 @@ describe("三态和本人限时改", () => {
     expect(r).toMatchObject({ ok: true });
     身份(组员);
     const f = await prisma.followUp.findUniqueOrThrow({ where: { id: r.followUpId! } });
-    const 改 = (content: string) => saveFollowUp({ id: f.id, customerId: 客户, type: f.type, method: f.method, initiator: f.initiator, content, status: f.status, occurredAt: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), title: f.title });
+    const 改 = (content: string) => saveFollowUp({ id: f.id, customerId: 客户, contactId: f.contactId, type: f.type, method: f.method, initiator: f.initiator, content, status: f.status, occurredAt: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), title: f.title });
     expect(await 改("回访了使用情况，客户说设备运行稳定，下季度要加一台")).toMatchObject({ ok: true });
     expect((await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } })).afterSale).toBe(true);
     await prisma.project.update({ where: { id: p.id }, data: { result: "丢单" } });
@@ -423,7 +423,7 @@ describe("客户负责人在看不到的交付结清项目上记的售后回访�
 
     // 本人限时改：客户页这条点「修改」走 saveFollowUp
     const f = await prisma.followUp.findUniqueOrThrow({ where: { id: 我的 } });
-    expect(await saveFollowUp({ id: f.id, customerId: 客户, type: f.type, method: f.method, initiator: f.initiator, content: "回访了使用情况，客户说设备运行稳定，下季度要加一台", status: f.status, occurredAt: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), title: f.title })).toMatchObject({ ok: true });
+    expect(await saveFollowUp({ id: f.id, customerId: 客户, contactId: f.contactId, type: f.type, method: f.method, initiator: f.initiator, content: "回访了使用情况，客户说设备运行稳定，下季度要加一台", status: f.status, occurredAt: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), title: f.title })).toMatchObject({ ok: true });
 
     // 不再是客户负责人：这段不收（不扩大可见范围）
     await 看全部(() => prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事 } }));
@@ -439,7 +439,9 @@ describe("客户负责人在看不到的交付结清项目上记的售后回访�
 
 describe("看不到客户的人记售后回访（T-0893 审后）", () => {
   it("客户在公海、已被同事领走都回同一句，不说在公海；看得到的照旧说先领取；项目负责人在客户被领走后照旧能记", async () => {
-    const 我负责的 = await 交付项目();
+    // 被领走后负责人只剩项目身份，记沟通带项目主联系人（T-0727）
+    const 主联系人 = (await prisma.contact.findFirstOrThrow({ where: { customerId: 客户 } })).id;
+    const 我负责的 = await 交付项目({ contactId: 主联系人 });
     const 同事负责的 = await 交付项目({ ownerId: 同事, creatorId: 同事 });
     vi.stubEnv("CRM_ENTERPRISE", "1");
     await setSetting(规则.按组织看客户.key, true);
@@ -526,7 +528,7 @@ describe("客户负责人那条售后回访：重读一条、收回、限时改�
       expect(二页.rows.find((f) => f.id === 我的)).toMatchObject({ 本人售后: true, 项目: { id: p.id, 名: p.name } });
 
       const f = await prisma.followUp.findUniqueOrThrow({ where: { id: 我的 } });
-      expect(await saveFollowUp({ id: f.id, customerId: 客户, type: f.type, method: f.method, initiator: f.initiator, content: "回访了使用情况，下季度要加一台", status: f.status, occurredAt: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), title: f.title })).toMatchObject({ ok: true });
+      expect(await saveFollowUp({ id: f.id, customerId: 客户, contactId: f.contactId, type: f.type, method: f.method, initiator: f.initiator, content: "回访了使用情况，下季度要加一台", status: f.status, occurredAt: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), title: f.title })).toMatchObject({ ok: true });
       const 重读 = await readCustomerFeedRow(客户, 我的);
       expect(重读.ok).toBe(true);
       const 行 = (重读 as { row: Record<string, unknown> | null }).row!;
@@ -569,7 +571,7 @@ describe("客户负责人那条售后回访：重读一条、收回、限时改�
       同事 = (await prisma.user.create({ data: { email: "s2", name: "小李", title: "", role: "SALES", password: "x" } })).id;
       await prisma.entMember.createMany({ data: [{ userId: 我, bizRole: "sales" }, { userId: 同事, bizRole: "sales" }] });
       身份(我);
-      客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 我, custStatus: "交付", createdAt: 那天(400) } })).id;
+      客户 = (await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "客户甲", phone: "13800000001", salesOwnerId: 我, custStatus: "交付", createdAt: 那天(400) } })).id;
       await 场景(async ({ p, 我的, 我们 }) => {
         await 看全部(() => prisma.project.update({ where: { id: p.id }, data: { result } }));
         await 都收回(我们, 我的);
@@ -681,7 +683,7 @@ describe("[E-318] 售后回访不进项目超时回收（客户 11-25：「售�
     const 时 = (几小时前: number) => new Date(Date.now() - 几小时前 * 3_600_000);
     const 客们: { customerId: string; lastFollowAt: Date }[] = [];
     const 一位 = async (名: string, 跟进们: { 前: number; 售后?: boolean; 删?: boolean; 同号?: boolean }[], lastFollowAt: Date) => {
-      const c = await raw.customer.create({ data: { name: 名, phone: `1370000${String(客们.length).padStart(4, "0")}`, salesOwnerId: 我 } });
+      const c = await raw.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: 名, phone: `1370000${String(客们.length).padStart(4, "0")}`, salesOwnerId: 我 } });
       for (const f of 跟进们) {
         await raw.followUp.create({ data: {
           customerId: c.id, ownerId: 我, type: "PHONE", content: "聊了聊近况", occurredAt: 时(f.前), afterSale: !!f.售后,
@@ -728,7 +730,7 @@ describe("[E-318] 售后回访不进项目超时回收（客户 11-25：「售�
     expect("回收跟进" in 全).toBe(true);
     expect(全.回收跟进).toBeNull();
     // 没售后回访的客户：回收跟进 = lastFollowAt（照抄，不是没给）
-    const 别 = (await raw.customer.create({ data: { name: "别的客户", phone: "13800000077", salesOwnerId: 我, lastFollowAt: 那天(3) } })).id;
+    const 别 = (await raw.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "别的客户", phone: "13800000077", salesOwnerId: 我, lastFollowAt: 那天(3) } })).id;
     const C = await prisma.project.create({ data: { name: "别的项目", customerId: 别, ownerId: 我, creatorId: 我, phase: "线索", node: "潜客培育" } });
     const [别行] = await 补回收起点留痕([await prisma.project.findUniqueOrThrow({ where: { id: C.id }, select: 算超时要的 })]);
     expect(别行.回收跟进?.getTime()).toBe(那天(3).getTime());

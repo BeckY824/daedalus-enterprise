@@ -13,11 +13,12 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
+import { 时间线动作桩 } from "./helpers/timeline-actions";
 
 let browser: Browser, bundle: string;
 const 长主 = "某某超长跨境电商直播间合作主渠道（华东区）".repeat(3);
 const 长子 = "某某超长子渠道账号名字".repeat(3);
-const plugin: Plugin = { name: "two-level-boundaries", setup(b) {
+const plugin: Plugin = { name: "two-level-boundaries", setup(b) { 时间线动作桩(b);
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   const 空跑 = "async()=>({ok:true})";

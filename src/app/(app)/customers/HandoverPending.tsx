@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -32,6 +33,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   /** 改接手人下拉只列同一条业务线的人（T-0444）：点「改接手人」才调，服务端按这笔真会换人的客户 / 项目算好；不给 = 不筛（只在单测里） */
   取候选?: (id: string) => Promise<{ ok: true; 可选: string[] | null; 话: string | null } | { ok: false; error: string }>;
 }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   const [忙, set忙] = useState<string | null>(null);
   /**
@@ -161,7 +163,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               <span className="cu-ho-desc">
                 {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? `${范围(h, true)}${h.reason ? `（${h.reason}）` : ""}` : h.reason ? `转让原因：${h.reason}` : ""}
               </span>
-              {接了.has(h.id) ? <span className="cu-ho-done cu-ho-acts" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : <span className="sc-bar-act cu-ho-acts">
+              {接了.has(h.id) ? <span className="cu-ho-done cu-ho-acts" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : 视图中 ? null : <span className="sc-bar-act cu-ho-acts">
                 <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>
                 {/* 拒收仍保留确认（原型 cu.handover nextMeta）：一行后果说得完，原地确认 */}
                 <InlineConfirm 问={是申请(h) ? "拒绝后不生效" : "拒收后不转"} 是={是申请(h) ? "拒绝" : "拒收"} 做={() => 办(h, "拒收")}>
@@ -196,7 +198,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               <span className="cu-ho-desc">
                 {h.kind === "离职" ? `${范围(h)}，` : ""}{`待「${h.给}」确认`}{是申请(h) ? "，确认前仍在原负责人名下" : ""}
               </span>
-              <span className="sc-bar-act cu-ho-acts">
+              {!视图中 && <span className="sc-bar-act cu-ho-acts">
                 {h.我能改接手人 ? <SchemeAct disabled={忙 === h.id} onClick={() => 开改(h)}>改接手人</SchemeAct> : null}
                 {h.我能撤回 && h.要理由 ? (
                   <SchemeAct disabled={忙 === h.id} onClick={() => { set线撤(h); }}>撤回</SchemeAct>
@@ -205,7 +207,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
                     <SchemeAct disabled={忙 === h.id}>{是申请(h) ? "撤回申请" : "撤回"}</SchemeAct>
                   </InlineConfirm>
                 ) : null}
-              </span>
+              </span>}
               {名单展开(h)}
               {错[h.id] && <div className="cu-ho-err sc-panel-full" role="alert">{错[h.id]}</div>}
             </div>

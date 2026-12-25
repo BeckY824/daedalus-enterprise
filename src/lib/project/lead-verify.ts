@@ -25,7 +25,7 @@ import { 是仅记录用 } from "./system-created";
 import { 系统 } from "./timeout";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
-import { 可选项, 选的原因 } from "@/lib/enterprise/dict"; import { 挡字段 } from "@/lib/enterprise/field-perm";
+import { 可选项, 选的原因 } from "@/lib/enterprise/dict"; import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write"; import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run"; import { 无效说明前缀 } from "@/lib/enterprise/reason-class"; import { 指纹 } from "@/lib/enterprise/ai-judge"; import { 挡字段 } from "@/lib/enterprise/field-perm";
 import { 核无效原因附件, 挂无效凭证, 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-gate";
 import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view"; import { 占过名额 } from "@/lib/enterprise/lead-assign";
 import { 记补位 } from "@/lib/enterprise/invalid-makeup";
@@ -42,6 +42,8 @@ import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
 import { 步叫法, 痕备注 } from "./lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "./lead-verify-reopen"; import { 在等判的 } from "./lead-verify-guard";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
+import { 验证结果叫法, type 验证痕, type 线索验证, type 待复核项 } from "./lead-verify-shapes";
+export { 验证结果叫法, type 验证痕, type 线索验证, type 待复核项 };
 
 export type 谁 = { id: string; role: string };
 export type 结果 = { ok: true; 自动推到?: string[] } | { ok: false; error: string };
@@ -166,7 +168,9 @@ async function 不在验证(tx: 事务, projectId: string, 读: 读到) {
  * 核项目：这一步前面没推进程的（初判交复核、复核判有效、提交异议、终判判有效），事务里再看一眼项目还在线索验证
  */
 export async function 写状态(projectId: string, 读: 读到, data: Record<string, unknown>, 痕: { step: 痕步; verdict: string; reason?: string | null; note?: string | null; userId: string }, 核项目 = false, 挂?: 待挂凭证, 潜客 = false): Promise<结果> {
-  return 凭证抢失败转话(() => 看全部(() => 查完再写(async (tx) => {
+  let 归类号: string | null = null;
+  const r = await 凭证抢失败转话(() => 看全部(() => 查完再写(async (tx) => {
+    归类号 = null;
     if (核项目) {
       const p = await tx.project.findUnique({ where: { id: projectId }, select: 项目列 });
       if (!p || !(潜客 ? 在潜客培育(p) : 在验证或潜客(p))) return 不在验证(tx, projectId, 读);
@@ -174,8 +178,16 @@ export async function 写状态(projectId: string, 读: 读到, data: Record<str
     if (!(await 抢这一步(tx, projectId, 读, data))) return 判过了;
     await 抢到后挂凭证(tx, 挂);
     await tx.entLeadVerifyLog.create({ data: { projectId, ...痕, reason: 痕.reason ?? null, note: 痕.note || null } });
+    归类号 = await 登判无效(tx, projectId, data.invalidReason, 痕.userId);
     return { ok: true as const };
   })));
+  if (r.ok && 归类号) 请归原因([归类号]);
+  return r;
+}
+
+/** T-1086：这一步带来了新的手写无效原因 = 同一事务登待归类（开关关着不登） */
+async function 登判无效(tx: 事务, projectId: string, 原文: unknown, authorId: string): Promise<string | null> {
+  return 收手写() && typeof 原文 === "string" && 原文 ? 记原因待归(tx, { 来源: "判无效", sourceId: projectId, 原文, authorId }) : null;
 }
 
 /**
@@ -187,7 +199,9 @@ export async function 写状态(projectId: string, 读: 读到, data: Record<str
  */
 export async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销售初判" | "市场复核" | "总管理终判", 说明: string, 段: Record<string, unknown>, 到期 = false, 挂?: 待挂凭证): Promise<结果> {
   const 状态开 = await 客户状态自动();
-  return 凭证抢失败转话(() => 看全部(() => 查完再写(async (tx) => {
+  let 归类号: string | null = null;
+  const r = await 凭证抢失败转话(() => 看全部(() => 查完再写(async (tx) => {
+    归类号 = null;
     const p = await tx.project.findUnique({ where: { id: projectId }, select: 项目列 });
     if (!p || !在验证或潜客(p)) return 不在验证(tx, projectId, 读);
     const v = await tx.entLeadVerify.findUnique({ where: { projectId }, select: { invalidReason: true } });
@@ -195,7 +209,10 @@ export async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销�
     await 抢到后挂凭证(tx, 挂);
     const 现在 = new Date();
     const 无效原因 = 步 === "销售初判" ? (段.invalidReason as string) : v?.invalidReason;
-    const 原因 = [无效原因 ? `无效原因：${无效原因}` : "", 步 === "销售初判" ? "负责人判无效（项目是销售建的，负责人判的就是最终结果）" : 到期 ? `等${步}超过时限，按上一步判定无效` : `${步}判无效`, 说明].filter(Boolean).join("；").slice(0, 原因上限);
+    归类号 = await 登判无效(tx, projectId, 段.invalidReason, me.id);
+    // 手写的原因换前缀（设计 3.4）：按名字认重复线索的老读法认不到，改认类别行
+    const 手写 = !!无效原因 && (收手写() || (await tx.entReasonClass.findUnique({ where: { source_sourceId: { source: "判无效", sourceId: projectId } }, select: { hash: true } }))?.hash === 指纹(无效原因));
+    const 原因 = [无效原因 ? `${手写 ? 无效说明前缀 : "无效原因："}${无效原因}` : "", 步 === "销售初判" ? "负责人判无效（项目是销售建的，负责人判的就是最终结果）" : 到期 ? `等${步}超过时限，按上一步判定无效` : `${步}判无效`, 说明].filter(Boolean).join("；").slice(0, 原因上限);
     // 写结局 + 提成 + 留痕走收口（2C 批 2）；补位（下面）、客户状态（事务尾）留在这里，顺序同迁移前
     await 改项目节点(tx, {
       projectId: p.id, 从: { phase: p.phase, node: p.node, result: null }, 到: { phase: p.phase, node: p.node, result: "线索流失" },
@@ -208,6 +225,8 @@ export async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销�
     await 跟着项目重算(tx, 状态开, [p.customerId]);
     return { ok: true as const };
   })));
+  if (r.ok && 归类号) 请归原因([归类号]);
+  return r;
 }
 
 /** 初判无效时要挂的凭证：核无效原因 只读核对过，真正占用放到 抢这一步 成功之后、同一个事务里 */
@@ -234,6 +253,15 @@ function 选项(客户: string, 凭证: unknown, 用户: string, 项目: string)
 export async function 核无效原因(v: unknown, customerId: string, 凭证: unknown, 用户: string, 项目: string): Promise<{ ok: true; 值: string; 凭证id?: string } | { ok: false; error: string }> {
   const 写的 = 字(v, Infinity);
   if (!写的) return { ok: false, error: "判无效要选或写一个无效原因" };
+  // T-1086：开关开着收手写整句（字典不再管）；要附件佐证照旧按原文当场判
+  if (收手写()) {
+    const 收 = await 收原因("invalid", "判无效", 写的);
+    if (!收.ok) return 收;
+    const 值 = 收.值!;
+    const 错 = await 核无效原因附件(值, [customerId], undefined, 选项(customerId, 凭证, 用户, 项目));
+    if (错) return { ok: false, error: 错 };
+    return { ok: true, 值, ...凭证id字段(值, 凭证) };
+  }
   if (!(await 可选项("invalid")).length) {
     // 自由写的字数上限按组织规则（M-节点-03）：数据交接期默认不设，管理员设了才拦（原来写死 200、超了悄悄截掉）
     const 上限 = (await 生效组织规则()).阶段.无效原因上限;
@@ -363,8 +391,8 @@ export async function 销售终验(me: 谁, projectId: string, 接受: boolean, 
   return 写状态(核.p.id, 核.读, { salesAck: "提交异议", disputeNote: 说明, ackedAt: new Date(), pending: "总管理终判" }, { step: "销售终验", verdict: "提交异议", note: 说明, userId: me.id }, true);
 }
 
-/** 总管理判有效之后：认领继续 → 推到 线索推进；退回公海 → 放回公海（不带原因 = 主动退回，客户退回次数 +1） */
-export async function 销售认领(me: 谁, projectId: string, 继续: boolean): Promise<结果> {
+/** 总管理判有效之后：认领继续 → 推到 线索推进；退回公海 → 放回公海（记作主动退回，客户退回次数 +1；手写原因开着必写，T-1086） */
+export async function 销售认领(me: 谁, projectId: string, 继续: boolean, 原因?: string): Promise<结果> {
   const 核 = await 核销售(me, projectId, "销售认领");
   if (!核.ok) return 核;
   if (继续) {
@@ -377,8 +405,10 @@ export async function 销售认领(me: 谁, projectId: string, 继续: boolean):
     return { ok: true, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}) };
   }
   // 进公海那一笔把验证状态清了（进公海清验证，9f）：这一步只留痕，时间记在放回之前，排在「进公海清验证」那行前面
+  const 缺 = await 项目退回缺原因(原因);
+  if (缺) return { ok: false, error: 缺 };
   const 时 = new Date();
-  const r = await 放回公海(me, 核.p.id, undefined, { 验证放行: true });
+  const r = await 放回公海(me, 核.p.id, 收手写() ? 原因 : undefined, { 验证放行: true });
   if (!r.ok) return r;
   // E-612：今天已超 20 条，挂了待审批，批准时再放、再记这一步
   if ("待审批" in r) return { ok: false, error: 额度话.项目已提交(r.归) };
@@ -460,31 +490,6 @@ async function 撤回这条(me: 谁, projectId: string): Promise<结果> {
   return 写状态(p.id, 快照(v), 回原样, { step: "撤回验证", verdict: "撤回", note: `撤回前等${待}`, userId: me.id });
 }
 
-export type 验证痕 = { id: string; step: string; verdict: string; reason: string | null; note: string | null; 谁: string; at: string };
-export type 线索验证 = {
-  判定: string; 待: 待哪步 | null; 无效原因: string | null;
-  复核结果: string | null; 最终结果: string | null;
-  /** 负责人终验的结果：接受复核 / 提交异议（没到这步 null） */
-  终验: string | null;
-  /** 项目创建人是销售：初判即终判，判无效不再交复核（11-01） */
-  初判即终判: boolean;
-  /** 眼下销售判无效会交给哪一步（规则「市场复核」关了、或没有市场管理 → 总管理终判）；初判弹窗按它说（11-03 D-A4-1） */
-  无效交给?: "市场复核" | "总管理终判";
-  /** 项目卡「线索验证」右边显示的结果（11-01）：暂未验证 / 初验无效 / 复核有效 / 终验无效 / 有效线索 / 无效线索 */
-  叫法: 验证结果叫法;
-  /** 我现在能做的：初判 / 终验 / 认领；复核两步在列表的「待复核的线索」里 */
-  我能: "初判" | "销售终验" | "销售认领" | "市场复核" | "总管理终判" | null;
-  /** 停在潜客培育的线索：初判只能判无效（销售建的当场结束，其余送复核）（F-079 / E-1290）；界面据此只给「无效」 */
-  潜客?: boolean;
-  /** 这条线索现在点「终止进程」/ 结局改线索流失 = 判无效（停在潜客培育或线索验证、没在等）：值 = 送给谁，销售建的 = 直接结束；界面据此改后果话 */
-  终止送复核?: "市场复核" | "总管理终判" | "直接结束";
-  /** 组织开了「隐藏潜客培育」：初判不给「还需培育」，用跟进计划 / 待办代替（M-节点-12 ④） */
-  隐藏培育?: boolean;
-  /** 我能撤回验证（验证中，我是提交验证的人或系统管理员，X-77） */
-  能撤回?: boolean;
-  痕: 验证痕[];
-};
-
 /** 详情页读：验证状态 + 时间线 + 我现在能做哪一步。不是企业版 null */
 export async function 读线索验证(me: 谁, p: 项目基): Promise<线索验证 | null> {
   if (!企业版()) return null;
@@ -520,15 +525,6 @@ export async function 读线索验证(me: 谁, p: 项目基): Promise<线索验�
     痕: 痕.map((l) => ({ id: l.id, step: l.step, verdict: l.verdict, reason: l.reason, note: 痕备注(l), 谁: 名.get(l.userId) ?? (l.userId === 系统.id ? 系统.name : "已不在的成员"), at: l.at.toISOString() })),
   };
 }
-
-export type 待复核项 = {
-  projectId: string; 项目: string; 负责人: string; 步: 待哪步;
-  无效原因: string | null; 初判说明: string | null; 复核说明: string | null; 异议说明: string | null; 更新于: Date;
-  /** 点了去哪：项目页会跳去的最终地址（lib/project/customer-detail-direct.ts 项目链接们，跳转优化 PR-A）；没给 = /projects/<id>，项目页自己判 */
-  项目去?: string;
-  /** 复核两步：我看得到的客户终止凭证（复核人多半进不了客户页、项目页，T-0876）；没有不带 */
-  无效凭证?: { attachmentId: string; name: string }[];
-};
 
 /**
  * 首页 AI 要不要给停在潜客培育的线索出复核卡（F-079，T-0870）：和项目页同一规则，正等着我判的才出（null）；没在等的、不归我判的不出，回一句去哪做
@@ -572,20 +568,4 @@ export async function 待我复核的(me: 谁): Promise<待复核项[]> {
     }
     return 出;
   })), (r) => r.projectId);
-}
-
-export type 验证结果叫法 = "暂未验证" | "初验无效" | "复核有效" | "终验无效" | "有效线索" | "无效线索";
-/**
- * 项目卡上「线索验证」右边那个结果（11-01 客户定的六个叫法）：
- * 等复核 = 初验无效；复核判有效、等负责人确认 = 复核有效；负责人提交异议、等最终确认 = 终验无效；
- * 定了的按最终结果（有效线索 / 无效线索）；没判过、还需培育 = 暂未验证
- */
-export function 验证结果叫法(v: Pick<线索验证, "判定" | "待" | "终验">): 验证结果叫法 {
-  if (v.待 === "市场复核") return "初验无效";
-  if (v.待 === "销售终验") return "复核有效";
-  if (v.待 === "总管理终判") return v.终验 === "提交异议" ? "终验无效" : "初验无效";
-  if (v.判定 === "有效线索") return "有效线索";
-  if (v.判定 === "无效线索") return "无效线索";
-  if (v.判定 === "初验无效") return "初验无效";
-  return "暂未验证";
 }

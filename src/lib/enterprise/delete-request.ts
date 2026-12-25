@@ -21,7 +21,7 @@ import { 看全部, 系统写 } from "@/lib/team-scope";
 import { 查完再写, 连着出错 } from "@/lib/check-then-write";
 import { 系统 } from "@/lib/project/timeout";
 import { 项目不能删提示 } from "@/lib/project/db";
-import { 删项目内, 项目删除拦 } from "@/lib/project/delete-project";
+import { 删项目内, 项目删除拦, 最后项目话 } from "@/lib/project/delete-project";
 import { 看已删 } from "./soft-delete-core";
 import { 读组织, 读组织于 } from "./org";
 import type { 组织 } from "./org-core";
@@ -203,6 +203,25 @@ export async function 客户在途挡项目(org: 组织, projectId: string): Pro
   const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
   const 随 = p && (await prisma.entDeleteRequest.findFirst({ where: { kind: "customer", targetId: p.customerId, status: 状态.待 } }));
   return !!随 && (await 失效原因们(prisma, org, [随])).get(随.id) !== "已经换了负责人";
+}
+
+/** 项目页开删除框之前问（走申请、直接删都问）：它是客户名下最后一个项目时回挡话和下一步，不让人白写原因；删的时候 项目删除拦 照旧再查 */
+export async function 最后项目挡话(me: 谁, projectId: string, 要申请: boolean): Promise<string | null> {
+  return 看全部(async () => {
+    const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true, customer: { select: { salesOwnerId: true } } } });
+    if (!p || (await prisma.project.count({ where: { customerId: p.customerId, id: { not: projectId } } }))) return null;
+    if (要申请 && p.customer.salesOwnerId !== me.id) return `${最后项目话}，请让客户负责人申请`;
+    return `${最后项目话}：点「更多操作」里的「${要申请 ? "申请删除" : "删除"}客户」`;
+  });
+}
+
+/** 客户列表这一页里哪几位有在途的删除申请：本人提的、或能处理的人（同详情页头那一行）；不作数的不算。一页一次查，不逐行 */
+export async function 在途删除客户们(me: 谁, org: 组织 | null, ids: readonly string[]): Promise<Set<string>> {
+  if (!删除申请开着() || !org || !ids.length) return new Set();
+  const 行们 = await 分段查([...ids], (段) => prisma.entDeleteRequest.findMany({ where: { kind: "customer", targetId: { in: 段 }, status: 状态.待, ...(能处理删除申请(me, org) ? {} : { byUserId: me.id }) } }));
+  if (!行们.length) return new Set();
+  const 废 = await 失效原因们(prisma, org, 行们);
+  return new Set(行们.filter((r) => !废.has(r.id)).map((r) => r.targetId));
 }
 
 /** 申请人撤回自己的待处理申请 */

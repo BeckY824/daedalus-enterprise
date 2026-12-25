@@ -9,6 +9,8 @@ import { 回项目邀请, 批项目入组申请 } from "./actions";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useViewAs } from "@/components/ViewAsContext";
+import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { WhyOff } from "@/components/SchemeC";
 
 const 名样式: React.CSSProperties = { flex: "1 1 240px", minWidth: 0 };
 const 灰字样式: React.CSSProperties = { color: "var(--text-muted)", marginLeft: 8 };
@@ -27,7 +29,7 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
   const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
-  /** 切换视图（只读）中：写一律被服务端拒，拒绝不走「先收起、6 秒后才交」那条路，直接交、错就写在行下面（同同意） */
+  /** 切换视图（只读）中：写一律被服务端拒，「同意」「拒绝」灰着写原因 */
   const 视图中 = useViewAs();
   const [忙, set忙] = useState<string | null>(null);
   // 没回成的原因写在那一行下面（原型 g.notice：不弹顶部提示），再点一次时清掉
@@ -52,21 +54,7 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
       set忙(null);
     }
   };
-  const 直接拒绝 = async (r: 邀请行) => {
-    set忙(r.id);
-    记错(r.id, null);
-    try {
-      const x = await 回项目邀请(r.id, false);
-      if (!x.ok) 记错(r.id, x.error ?? "没回成，请稍后再试");
-      else { set收起的((s) => new Set(s).add(r.id)); router.refresh(); }
-    } catch (出错) {
-      记错(r.id, 动作出错话(出错, "没回成，请稍后再试"));
-    } finally {
-      set忙(null);
-    }
-  };
   const 拒绝 = (r: 邀请行) => {
-    if (视图中) { void 直接拒绝(r); return; }
     set收起的((s) => new Set(s).add(r.id));
     记错(r.id, null);
     // 顶部撤销条（PR5a）：到点才交；没交成撤销条上写原因，这一条摆回来
@@ -111,10 +99,10 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
               <b>{r.申请人}</b> 申请加入 <b>{r.项目}</b>
               <span style={灰字样式}>{fmtDate(r.createdAt)} · 7 天没处理自动作废</span>
             </span>
-            <Space>
-              <Button type="primary" loading={忙 === r.id} disabled={!!忙} onClick={() => void 批(r, true)}>同意</Button>
-              <Button disabled={!!忙} onClick={() => void 批(r, false)}>拒绝</Button>
-            </Space>
+            <WhyOff why={视图中 && 视图只读话}><Space>
+              <Button type="primary" loading={忙 === r.id} disabled={!!忙 || 视图中} onClick={() => void 批(r, true)}>同意</Button>
+              <Button disabled={!!忙 || 视图中} onClick={() => void 批(r, false)}>拒绝</Button>
+            </Space></WhyOff>
             {错[r.id] && <div role="alert" className="cd-task-err">{错[r.id]}</div>}
           </div>
         ))}
@@ -129,10 +117,10 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
             <span style={{ color: "var(--text-muted)", marginLeft: 8 }}>项目负责人 {r.负责人} · {r.邀请人} 邀请 · {fmtDate(r.createdAt)}</span>
             {r.角色 && <Tag style={{ marginLeft: 8 }}>{r.角色}</Tag>}
           </span>
-          <Space>
-            <Button type="primary" loading={忙 === r.id} disabled={!!忙} onClick={() => void 同意(r)}>同意</Button>
-            <Button disabled={!!忙} onClick={() => 拒绝(r)}>拒绝</Button>
-          </Space>
+          <WhyOff why={视图中 && 视图只读话}><Space>
+            <Button type="primary" loading={忙 === r.id} disabled={!!忙 || 视图中} onClick={() => void 同意(r)}>同意</Button>
+            <Button disabled={!!忙 || 视图中} onClick={() => 拒绝(r)}>拒绝</Button>
+          </Space></WhyOff>
           {错[r.id] && <div role="alert" className="cd-task-err">{错[r.id]}</div>}
         </div>
       ))}

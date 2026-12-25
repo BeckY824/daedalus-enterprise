@@ -77,6 +77,7 @@ const 记 = async (ownerId: string, content: string, projectId: string, x: objec
   await raw.followUpProject.create({ data: { followUpId: f.id, projectId, node: 节点 } });
   return f.id;
 };
+let 主联系人: string;
 beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: 此刻 });
   process.env.CRM_ENTERPRISE = "1";
@@ -91,8 +92,10 @@ beforeAll(async () => {
     { userId: 老板, bizRole: "director" }, { userId: 客主, bizRole: "sales", line: "内贸" },
     { userId: 我, bizRole: "sales", line: "外贸" }, { userId: 组员, bizRole: "sales", line: "外贸" }, { userId: 旁人, bizRole: "sales", line: "外贸" },
   ] });
-  客 = (await raw.customer.create({ data: { name: "探-同事的客户", bizLine: "内贸", phone: "13000000101", salesOwnerId: 客主 } })).id;
-  const 建项 = async (name: string, ownerId: string, bizLine: string) => (await raw.project.create({ data: { name, customerId: 客, ownerId, creatorId: ownerId, phase: "商机", node: 节点, bizLine } })).id;
+  客 = (await raw.customer.create({ data: { name: "探-同事的客户", bizLine: "内贸", phone: "13000000101", salesOwnerId: 客主, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
+  // 只负责项目、看不到客户的人记沟通带项目主联系人（T-0727）
+  主联系人 = (await raw.contact.findFirstOrThrow({ where: { customerId: 客 } })).id;
+  const 建项 = async (name: string, ownerId: string, bizLine: string) => (await raw.project.create({ data: { name, customerId: 客, ownerId, creatorId: ownerId, phase: "商机", node: 节点, bizLine, contactId: 主联系人 } })).id;
   项 = await 建项("探-我的项目", 我, "外贸"); 别项 = await 建项("探-客户负责人的项目", 客主, "内贸");
   await raw.projectMember.create({ data: { projectId: 项, userId: 组员, inviteStatus: "JOINED" } });
   我记 = await 记(我, "我写的", 项); 客主记 = await 记(客主, "客主写的", 项); 组员记 = await 记(组员, "组员写的", 项); 别项记 = await 记(我, "我写在别人项目上的", 别项);
@@ -203,7 +206,7 @@ describe("卡认出卡时的项目", () => {
   const 确认 = (谁: string, c: object) => 以(谁, () => applyProposal(c as Proposal));
   /** 出卡时只有「项」；之后「项」照 data 变，名下多出同客户的另一个项目，做完还原 */
   const 变后 = async (谁: string, data: object, 做: (另: string) => Promise<void>) => {
-    const 另 = (await raw.project.create({ data: { name: "探-另一个项目", customerId: 客, ownerId: 谁, creatorId: 谁, phase: "商机", node: 节点, bizLine: "外贸" } })).id;
+    const 另 = (await raw.project.create({ data: { name: "探-另一个项目", customerId: 客, ownerId: 谁, creatorId: 谁, phase: "商机", node: 节点, contactId: 主联系人, bizLine: "外贸" } })).id;
     try { await 动项(data, () => 做(另), { ownerId: 我, pooledAt: null, deletedAt: null }); }
     finally { await raw.project.update({ where: { id: 另 }, data: { deletedAt: 此刻 } }); 忘掉企业版范围(); }
   };
@@ -251,7 +254,7 @@ describe("卡认出卡时的项目", () => {
   });
   it("看得到客户的负责人：出卡时唯一的项目转走了，也不改记到另一个；人在卡上选的照旧认", async () => {
     const c = await 出(客主);
-    const 另 = (await raw.project.create({ data: { name: "探-客主另一个项目", customerId: 客, ownerId: 客主, creatorId: 客主, phase: "商机", node: 节点, bizLine: "内贸" } })).id;
+    const 另 = (await raw.project.create({ data: { name: "探-客主另一个项目", customerId: 客, ownerId: 客主, creatorId: 客主, phase: "商机", node: 节点, contactId: 主联系人, bizLine: "内贸" } })).id;
     const 挂到 = async (r: unknown) => { expect(r, JSON.stringify(r)).toMatchObject({ ok: true }); return (await raw.followUpProject.findFirst({ where: { followUpId: (r as { 撤销: { id: string } }).撤销.id } }))!.projectId; };
     try {
       await 改着(() => raw.project.update({ where: { id: 别项 }, data: { ownerId: 旁人 } }), async () => {
@@ -280,7 +283,7 @@ describe("改自己 30 分钟内记的沟通", () => {
     const r = await 改(我, 项, 我记);
     expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
     expect(await 正文(我记)).toContain("改后的内容");
-    const 联 = (await raw.contact.create({ data: { name: "编的联系人", customerId: 客 } })).id;
+    const 联 = 主联系人; // 不另建第二位：后面的用例要客户只有一位联系人才默认带得上
     const 带人 = await 记(我, "带联系人的一条", 项, { contactId: 联 });
     expect(await 改(我, 项, 带人)).toMatchObject({ ok: true });
     expect((await raw.followUp.findUnique({ where: { id: 带人 } }))!.contactId).toBe(联);
@@ -406,7 +409,7 @@ describe("客户类卡出卡后客户转走（T-0822）", () => {
     const 建 = async (name: string) => (await raw.customer.create({ data: { name, bizLine: "外贸", phone: "", salesOwnerId: 我 } })).id;
     甲 = await 建("探-甲客户"); 乙 = await 建("探-乙客户");
     await raw.contact.create({ data: { name: "探-甲联系人", customerId: 甲 } });
-    甲项 = (await raw.project.create({ data: { name: "探-甲的项目", customerId: 甲, ownerId: 我, creatorId: 我, phase: "商机", node: 节点, bizLine: "外贸" } })).id;
+    甲项 = (await raw.project.create({ data: { name: "探-甲的项目", customerId: 甲, ownerId: 我, creatorId: 我, contactId: (await raw.contact.findFirstOrThrow({ where: { customerId: 甲 } })).id, phase: "商机", node: 节点, bizLine: "外贸" } })).id;
     忘掉企业版范围();
   });
   afterAll(async () => {

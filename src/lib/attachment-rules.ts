@@ -61,10 +61,21 @@ export function 猜音频类型(名字: string): string | null {
 export const 沟通附件类型们 = ["聊天记录", "通话记录"] as const;
 export const 是沟通附件类型 = (v: unknown): v is (typeof 沟通附件类型们)[number] => (沟通附件类型们 as readonly unknown[]).includes(v);
 
+/**
+ * 系统替「贴纪要」生成的那份原文（T-0519）：专门的分类，不在上传框里给人选；不算聊天记录 / 通话记录，不当有效依据（附件认法 归「其它」）。
+ * 分类、文件名、纯文本三样都对才收，浏览器和服务端都走 不收说明；员工自己挂的 txt 照旧不收
+ */
+export const 纪要原文分类 = "会议纪要原文";
+export const 会议纪要原文名 = "会议纪要原文.txt";
+/** 沟通录音开关关着时，附件接口拒原文回的这句，界面也认它 */
+export const 原文功能已关话 = "原文没存：功能已关";
+const 是纪要原文 = (名字: string, mime: string, 类型?: string | null) => 类型 === 纪要原文分类 && 名字 === 会议纪要原文名 && mime.split(";")[0].trim().toLowerCase() === "text/plain";
+
 export function 不收说明(名字: string, mime: string, 挂在?: 归属, 类型?: string | null): string | null {
   if (挂在 && "followUpId" in 挂在) {
     // 选了「聊天记录」「通话记录」的什么文件都收（导出的聊天记录多是 txt / html / pdf / zip）
-    if (是沟通附件类型(类型)) return null;
+    if (是沟通附件类型(类型) || 是纪要原文(名字, mime, 类型)) return null;
+    if (类型 === 纪要原文分类) return `「${名字}」不是贴纪要留下的原文，不能按会议纪要原文存`;
     if (是图片(mime) || 是音频(mime)) return null;
     // 浏览器认不出类型的录音（m4a / amr 常见）按扩展名放行，服务端同样按扩展名定类型
     if ((!mime || mime === "application/octet-stream") && 猜音频类型(名字)) return null;
@@ -139,6 +150,8 @@ export type 附件 = {
   删截止?: string;
   /** 沟通附件的类型（E-848）：聊天记录 / 通话记录；普通不给 */
   类型?: "聊天记录" | "通话记录";
+  /** 有这一格 = 这行是已存的沟通录音（T-0519），不是附件：听、看文字、删走 /api/coach-rec/:id */
+  录音?: { 时长毫秒: number | null; 声音已删: boolean };
   /** 内容指纹（T-0505）：只有项目附件列表和回款凭证列表给；null = 老附件没记（浏览器退回名字 + 大小比） */
   sha256?: string | null;
 };

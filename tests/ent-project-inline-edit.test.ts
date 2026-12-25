@@ -46,7 +46,7 @@ beforeEach(async () => {
   };
   销售 = await 人("s1", "销售甲");
   同事 = await 人("s2", "销售乙");
-  客户 = (await prisma.customer.create({ data: { name: "示例客户", phone: "13800000001", salesOwnerId: 销售 } })).id;
+  客户 = (await prisma.customer.create({ data: { name: "示例客户", phone: "13800000001", salesOwnerId: 销售, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
   项目 = (await prisma.project.create({
     data: { customerId: 客户, ownerId: 销售, creatorId: 销售, name: "示例项目", phase: "线索", node: "潜客培育", remark: "原备注", amount: 100, currency: "USD", level: "A", expectedDealAt: new Date("2026-12-01T00:00:00.000Z"), dealDemand: "原需求", depositAmount: 10, depositCurrency: "USD", painPoints: "原痛点", contractStatus: "未签约" },
   })).id;
@@ -276,7 +276,7 @@ describe("联系人 / 项目来源 / 业务线：就地改也只交一格", () =
 
   it("联系人：换成本客户下的联系人落库、留痕；别的客户的联系人拦下；交 null 清掉", async () => {
     const 甲 = (await prisma.contact.create({ data: { name: "联系人甲", customerId: 客户 } })).id;
-    const 外客户 = (await prisma.customer.create({ data: { name: "另一个客户", phone: "13800000002", salesOwnerId: 销售 } })).id;
+    const 外客户 = (await prisma.customer.create({ data: { name: "另一个客户", phone: "13800000002", salesOwnerId: 销售, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
     const 外人 = (await prisma.contact.create({ data: { name: "外人", customerId: 外客户 } })).id;
 
     expect(await 编辑项目(项目, { contactId: 甲 })).toMatchObject({ ok: true });

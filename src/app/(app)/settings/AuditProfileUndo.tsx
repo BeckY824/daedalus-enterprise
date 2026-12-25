@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import ProfileUndoList from "@/components/ProfileUndoList";
+import { useViewAs } from "@/components/ViewAsContext";
 import type { 撤回补画像Action } from "@/app/(app)/projects/actions";
 import type { 补画像撤销态 } from "@/lib/project/profile-receipts";
 import { 状态句 } from "./audit-ai-detail";
@@ -11,6 +12,7 @@ import { 状态句 } from "./audit-ai-detail";
  * 谁能撤：本人且这次没带自动推进、项目此刻还管得了（系统管理员只看每一项的去向和下一步，不出按钮）；撤销走回执同一个 undoProposal
  */
 export default function AuditProfileUndo({ id, 报状态 }: { id: string; 报状态?: (id: string, 句: string) => void }) {
+  const 视图中 = useViewAs();
   const [记录, set记录] = useState<补画像撤销态 | null>(null);
   const [撤回, set撤回] = useState<typeof 撤回补画像Action | null>(null);
   useEffect(() => {
@@ -19,5 +21,5 @@ export default function AuditProfileUndo({ id, 报状态 }: { id: string; 报状
     return () => { 作废 = true; };
   }, [id, 报状态]);
   if (!记录 || !撤回) return null;
-  return <ProfileUndoList 号={记录.号} projectId={记录.项目} 画像项={记录.画像项} 项态={记录.项态} 能撤={记录.本人 && 记录.可撤 && !记录.只读} 撤回={撤回} 指引={记录.指引} 客户={记录.customerId} />;
+  return <ProfileUndoList 号={记录.号} projectId={记录.项目} 画像项={记录.画像项} 项态={记录.项态} 能撤={记录.本人 && 记录.可撤 && !记录.只读 && !视图中} 撤回={撤回} 指引={记录.指引} 客户={记录.customerId} />;
 }

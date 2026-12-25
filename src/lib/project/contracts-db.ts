@@ -9,6 +9,9 @@
  *   市场管理 / 渠道运营（只有这两个角色）看不到也写不了；只读管理员（非财务）、销售教练、创建人只读、只看某人的只读。
  * 谁能看 = 能看合同：同上去掉写的限制——不是金额遮、不是遮角色、不是创建人只读视图；其余人看项目金额的规矩不变。
  */
+import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
+import { 核手填原因 } from "@/lib/enterprise/reason-text";
+import { 记原因待归, 请归原因 } from "@/lib/enterprise/reason-class-run";
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
@@ -153,7 +156,7 @@ async function 开头(): Promise<错 | { org: 组织 | null }> {
 const 项目选 = { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, contractAmount: true, contractCurrency: true, currency: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } };
 
 async function 记日志(tx: { auditLog: typeof prisma.auditLog }, me: 合同操作人, action: string, projectId: string, name: string, 摘要: string, detail: unknown) {
-  await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: projectId, summary: `${摘要}（${name}）`, detail: JSON.stringify(detail) } });
+  return (await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action, entity: "Project", entityId: projectId, summary: `${摘要}（${name}）`, detail: JSON.stringify(detail) } })).id;
 }
 
 /** 建一份合同（主合同 / 补充协议） */
@@ -195,10 +198,16 @@ export async function 改合同(me: 合同操作人, contractId: string, x: unkn
 }
 
 /** 作废一份合同（不删行；作废不计入合计）。已经作废的再作废 = 当作成功、不重复记日志 */
-export async function 作废合同(me: 合同操作人, contractId: string, 选项?: { 原因?: string; 期望?: 合同期望 }): Promise<写结果> {
+export async function 作废合同(me: 合同操作人, contractId: string, 选项?: { 原因?: string; 期望?: 合同期望; 界面?: boolean }): Promise<写结果> {
   const 头 = await 开头();
   if ("ok" in 头) return 头;
-  return 合同写(() => 查完再写(async (tx) => {
+  // 原因填写开着时界面交来的是整句（T-1041）；对账那条路是固定写法，照旧
+  const 手填 = 选项?.界面 && 原因填写开着() ? await 读原因门槛() : null;
+  const 判 = 手填 ? 核手填原因(选项?.原因, 手填, "作废合同") : null;
+  if (判 && !判.ok) return 拒(判.error);
+  const 原因 = 判?.ok ? 判.值 : 选项?.原因;
+  const 待归: string[] = [];
+  const 结果 = await 合同写(() => 查完再写(async (tx) => {
     const c = await tx.entProjectContract.findUnique({ where: { id: String(contractId ?? "") }, include: { project: { select: 项目选 } } });
     if (!c) return 拒(合同不在话);
     const p = c.project;
@@ -207,11 +216,14 @@ export async function 作废合同(me: 合同操作人, contractId: string, 选�
     if (对不上(c, 选项?.期望)) return 拒(刚有人改过话);
     if (c.status === "生效") {
       await tx.entProjectContract.update({ where: { id: c.id }, data: { status: "作废", voidedAt: new Date(), voidedById: me.id } });
-      await 记日志(tx, me, "contract-void", p.id, p.name, "作废了一份合同", { 合同: c.id, kind: c.kind, amount: c.amount, currency: c.currency, ...(选项?.原因 ? { 原因: 选项.原因 } : {}) });
+      const 志 = await 记日志(tx, me, "contract-void", p.id, p.name, "作废了一份合同", { 合同: c.id, kind: c.kind, amount: c.amount, currency: c.currency, ...(原因 ? { 原因 } : {}) });
+      if (判?.ok) 待归.push(await 记原因待归(tx, { 来源: "作废合同", sourceId: `${c.id}:${志}`, 原文: 判.值, authorId: me.id }));
     }
     const 们 = await tx.entProjectContract.findMany({ where: { projectId: p.id }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     return { ok: true as const, id: c.id, projectId: p.id, 合计: 合计合同(们, p) };
   }));
+  请归原因(待归);
+  return 结果;
 }
 
 // ---------------------------------------------------------------- 开关第一次打开：带入现有单合同金额

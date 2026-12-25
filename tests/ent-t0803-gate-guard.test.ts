@@ -18,6 +18,7 @@ const 例外: Record<string, [number, string]> = {
   "src/lib/agent/apply-project.ts": [11, "人点了确认以后按卡上的项目 id 写库、核对和留痕，能不能写由各个写入动作自己判，不回给模型"],
   "src/lib/agent/commission-unfixed.ts": [1, "只按上一句过了口子的项目 id 取组员，判提成给不给看"],
   "src/lib/agent/find-name.ts": [1, "裸 SQL 只按号码找联系人、渠道，不碰项目和跟进"],
+  "src/lib/agent/process-notes.ts": [1, "只取自己记过进程的项目名；给不给看、出不出名字全由 批读进程（项目页同一套判断）定"],
   "src/lib/agent/metric-parts.ts": [2, "只看不在公海的订单各归谁，答「有没有同事的业绩你看不到」，公海项目本来就不在里面"],
   "src/lib/agent/paste-autofill.ts": [1, "自己刚存的那条沟通挂在哪个项目，按 id 取一条"],
   "src/lib/agent/plan-to-project.ts": [3, "计划落到哪个项目：在公海的、已结束的先去掉，只留自己能改的；在公海和已结束回同一句话"],

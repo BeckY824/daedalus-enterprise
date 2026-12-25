@@ -113,6 +113,15 @@ export function 清草稿(全名: string): void {
   }
 }
 
+/** 这个开头的键里，过期、坏了的从本机删掉。只给「一条一键、键名不会再被打开」的草稿用：别的草稿再开同一张表就会被盖掉，不用扫 */
+export function 清过期草稿(头: string): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(头) && !读一份(k)) localStorage.removeItem(k);
+  } catch {
+    /* 同上 */
+  }
+}
+
 /** 有没有一格是人真填了东西的：空串、空数组、null 不算。只拿来判断要不要存草稿 */
 export function 有内容(v: unknown): boolean {
   if (v == null) return false;

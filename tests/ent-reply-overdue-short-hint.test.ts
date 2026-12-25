@@ -40,7 +40,7 @@ let 序 = 0;
 /** 老板建、分给 owner 的线索（按分配：分配记录那一刻起算）；owner = 建的人时不记分配（自留） */
 async function 分来(owner: 人, 分于: Date, 建的人: 人 = 老板) {
   序++;
-  const c = await prisma.customer.create({ data: { name: `虚构客户${序}`, phone: `1390000${String(序).padStart(4, "0")}`, salesOwnerId: owner.id } });
+  const c = await prisma.customer.create({ data: { name: `虚构客户${序}`, phone: `1390000${String(序).padStart(4, "0")}`, salesOwnerId: owner.id, contacts: { create: { name: "测试联系人", isPrimary: true } } } });
   const p = await prisma.project.create({ data: { name: `线索${序}`, customerId: c.id, ownerId: owner.id, creatorId: 建的人.id, phase: "线索", node: "潜客培育", bizLine: "内贸", createdAt: 分于 } });
   if (建的人.id !== owner.id) {
     await prisma.entLeadAssign.create({ data: { projectId: p.id, toUserId: owner.id, fromUserId: 建的人.id, byUserId: 建的人.id, month: "2026-11", counted: false, createdAt: 分于 } });

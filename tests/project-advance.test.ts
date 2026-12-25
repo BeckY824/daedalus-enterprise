@@ -89,6 +89,7 @@ describe("节点必填自动推进", () => {
 
   it("记沟通：本节点沟通 + 下一步时间齐了就推；勾交付：验收通过", async () => {
     await setSetting("orgRules", 开着({ 潜客培育: ["本节点沟通", "下一步时间"], 验收交付: ["验收通过"] }));
+    await prisma.contact.create({ data: { name: "联系人甲", customerId: 客户 } });
     const p = await 项目();
     const r = await 记项目沟通(乙, p.id, { type: "PHONE", content: "聊了", occurredAt: 现在(), 下一步时间: dayjs().add(2, "day").format("YYYY-MM-DD"), 阶段: "线索", 明确回复: false });
     expect(r).toMatchObject({ ok: true, 自动推到: ["线索验证"] });

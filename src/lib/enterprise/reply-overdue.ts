@@ -136,7 +136,7 @@ import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { notify, 挂后台推 } from "./notify";
 import { 推通知们, 推汇总 } from "./feishu-push";
 import { 通知文字打码 } from "./notice-mask";
-import { 分配通知, 分配后估算推送, 带放弃链接 } from "./notice-sources";
+import { 分配通知, 分配后估算推送, 带放弃链接 } from "./notice-sources"; import { 客户话账本, type 客户话条 } from "./reply-overdue-customer-line";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
 import { 客户有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "./objection-guard";
@@ -1078,7 +1078,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
       // E-493：转出那一步同理——原负责人这一轮收回的合成 1 条（跟他的超时汇总一起在他的几条走完时发），接手人这一轮分到的合成 1 条（整遍扫完发）
       const 收回齐 = new Map<string, 转出条[]>();
       const 分到齐 = new Map<string, 转出条[]>(), 回收账 = (await import("./overdue-follow")).攒回收记次(排好); // 同客户几条都走完才记回收：记满马上停表，先记会卡住后几条
-      const 收转出: 转出收集 = {
+      const 客户账 = 客户话账本(), 收转出: 转出收集 = { 客户话: 客户账.记,
         收回: (人, x) => void 收回齐.set(人, [...(收回齐.get(人) ?? []), x]),
         分到: (人, x) => void 分到齐.set(人, [...(分到齐.get(人) ?? []), x]),
       };
@@ -1086,7 +1086,7 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
         const 条们 = 收齐.get(人);
         收齐.delete(人);
         if (条们?.length) await 发超时汇总(人, 条们, 现在);
-        const 收回们 = 收回齐.get(人);
+        await 客户账.改(人); const 收回们 = 收回齐.get(人);
         收回齐.delete(人);
         if (收回们?.length) await 发转出汇总("收回", 人, 收回们);
       };
@@ -1543,7 +1543,7 @@ async function 发超时汇总(人: string, 条们: readonly 提醒条[], 现在
 
 /** E-493：一轮里转出那一步的飞书合成（站内仍逐条）。一条 = 一个转出去的项目；since = 原负责人这一位的计时起点（最早超时的排前面） */
 type 转出条 = { rowId: string; name: string; since: Date };
-type 转出收集 = { 收回: (人: string, x: 转出条) => void; 分到: (人: string, x: 转出条) => void; 记回收?: (记: () => Promise<void>) => void };
+type 转出收集 = { 收回: (人: string, x: 转出条) => void; 分到: (人: string, x: 转出条) => void; 客户话?: (x: 客户话条) => void; 记回收?: (记: () => Promise<void>) => void };
 
 /** 转出汇总飞书的标题和正文（纯函数，测试直接比）。收回 = 给原负责人，分到 = 给接手人；N = 这一轮条数，列最早超时的 汇总列几个 个 */
 export function 转出汇总文(种: "收回" | "分到", 条们: readonly { name: string; since: Date }[]): { 标题: string; 正文: string } {
@@ -1669,13 +1669,12 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
   });
   const 客户名下 = 客户.在谁名下 && 客户.在谁名下 !== 新
     ? (await prisma.user.findUnique({ where: { id: 客户.在谁名下 }, select: { name: true } }))?.name ?? null
-    : null;
+    : null; const 收回ids: string[] = [], 接手ids: string[] = [];
   await 分配通知(系统操作人, [{ projectId: p.id, toUserId: 新, ...(r.留下 ? { 留下: r.留下 } : {}) }], true, 客户名下 ? `${附}；${客户在谁名下话(客户名下)}` : 附,
-    收转出 ? (_to, ids) => { if (ids[0]) 收转出.分到(新, { rowId: ids[0], name: p.name, since }); } : undefined);
+    收转出 ? (_to, ids) => { 接手ids.push(...ids); if (ids[0]) 收转出.分到(新, { rowId: ids[0], name: p.name, since }); } : undefined);
   const 客户话 = 客户.去向 === "留给原负责人" ? "；你手上还有这位客户别的项目，客户还在你名下" : 客户.去向 === "跟着走" ? "；客户一起给了接手人" : "";
   // 同超时提醒（E-259）：原负责人记过、但不算有效沟通的那条，说清为什么不算（查不出不挡通知）
   const 无效话 = await 无效沟通话of(p, since, 现在);
-  const 收回ids: string[] = [];
   await notify([原], {
     kind: 超时通知种类,
     ...(收转出 ? { 不推飞书: true, 新记ids: 收回ids } : {}),
@@ -1684,6 +1683,7 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
     key: `reply-overdue-out:${p.id}:${原}:${现在.toISOString()}`,
   });
   if (收转出 && 收回ids[0]) 收转出.收回(原, { rowId: 收回ids[0], name: p.name, since });
+  if (客户.在谁名下 === 原) 收转出?.客户话?.({ customerId: p.customerId, 原, 原名, 接手人: 新, 原话: 客户.去向 === "留给原负责人" ? 客户话 : "", 收回: 收回ids[0], 接手: 接手ids[0] });
   return true;
 }
 

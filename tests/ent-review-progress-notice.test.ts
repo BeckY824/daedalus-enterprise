@@ -55,6 +55,8 @@ beforeEach(async () => {
   停用 = await 建人("off", { active: false });
   await raw.entMember.createMany({ data: [{ userId: 甲, bizRole: "sales" }, { userId: 教练, bizRole: "coach" }, { userId: 老板, bizRole: "director" }, { userId: 停用, bizRole: "director" }] });
   客户 = (await raw.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 甲 } })).id;
+  // 记沟通要有联系人；只有一位时系统自动带上
+  await raw.contact.create({ data: { customerId: 客户, name: "联系人甲" } });
   项目 = (await raw.project.create({ data: { name: `项目${++序}`, customerId: 客户, ownerId: 甲, creatorId: 甲, phase: "商机", node: "痛点挖掘" } })).id;
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });

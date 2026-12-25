@@ -1,21 +1,20 @@
 "use client";
 
-import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core";
+import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import { 带录音话, 卡点字 } from "@/lib/enterprise/follow-contact-gate-words";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import { 留落地话 } from "@/lib/landing-note";
 import { 位置文字, 换人文字, type 放回方式 } from "@/lib/project/node-log-text";
 import { 请收起画像建议 } from "@/lib/profile-suggest-event";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { CommentOutlined, DownOutlined, EditOutlined, MoreOutlined, RightOutlined, SearchOutlined, ThunderboltOutlined } from "@ant-design/icons";
-import { Alert, App, Button, Card, Checkbox, Dropdown, Input, Menu, Modal, Popover, Progress, Segmented, Select, Space, Tag, Timeline, Tooltip, type MenuProps, type PopoverProps } from "antd";
+import { ConfigProvider, Alert, App, Button, Card, Checkbox, Dropdown, Input, Menu, Modal, Popover, Progress, Segmented, Select, Space, Tag, Timeline, Tooltip, type MenuProps, type PopoverProps } from "antd";
 import { 售后回访名 } from "@/lib/project/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
-import DictSelect from "@/components/DictSelect";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 少动 } from "@/lib/reduced-motion";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -23,7 +22,7 @@ import InvalidProofList from "@/components/InvalidProofList";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { showUndo } from "@/components/UndoBar";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
-import { 其他没写好, 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
+import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 有值, 空值符, 空显 } from "@/lib/empty-value";
 import { 原负责人不能领回提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 必填叫法, 必填项们, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
@@ -43,6 +42,9 @@ import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止
 import { 超时理由 } from "@/lib/project/timeout";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入, 沟通判定标 } from "@/components/NotCountedTag";
+import TimelineList, { ProcessDone, ContactPick, KindPick, PhoneGlance } from "./Timeline"; import { 记项目进程Action } from "../process-actions";
+import { 默认进程类型, 记为进程钮, 沟通提示, 进程提示, type 进程行, type 进程类型 } from "@/lib/project/process-note-words";
+import 删沟通条 from "./FollowDeleteBand";
 import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
@@ -52,11 +54,12 @@ import { 有效线索节点, 缺有效沟通还差 } from "@/lib/project/stage-g
 import type { 线索验证 } from "@/lib/project/lead-verify";
 import type { 验证钟步 } from "@/lib/project/lead-verify-creator";
 import LeadVerifyPanel from "./LeadVerifyPanel";
+import { EndReasonModal, ReleaseReason, 放回原因不行 } from "./ReasonBoxes"; import ReasonClass from "@/components/ReasonClass"; import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate"; import type { 类别现状 } from "@/lib/enterprise/reason-class-edit";
 import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, 登录失效话, type 跑法, type 就地回执 } from "./detail-note";
-import { useViewAs } from "@/components/ViewAsContext"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
+import { useViewAs, 看别人时收, 项目只看 } from "./view-only"; import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格, 去提成卡填底价, 开右栏格 } from "./ProjectFillRequired";
@@ -67,7 +70,7 @@ import 只显已填 from "./OnlyFilled";
 import ProjectStarButton from "./ProjectStarButton";
 import { 两行, 等复核说法, 能项目转让, 项目转让灰话, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
 import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
-import AiWait from "@/components/AiWait";
+import AiWait from "@/components/AiWait"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, useRecShown, useFrec, 并内容, 纪要下一步 } from "@/components/FollowRec/use-follow-rec"; import { 是原文件 } from "@/components/FollowRec/pending-original";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 import { clearJob, runJob } from "@/lib/ai-jobs";
@@ -99,7 +102,7 @@ import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
-import { 预告话 as 预告话of, 项目退回说明, 领回话 } from "@/lib/enterprise/release-cap-words"; import ReturnJudgeField, { 能退回了, 收判断选项, 是判无效, type 单条判断 } from "./ReturnJudgeField";
+import { 预告话 as 预告话of, 项目退回说明, 领回话 } from "@/lib/enterprise/release-cap-words"; import ReturnJudgeField, { 能退回了, 收判断选项, 是判无效, type 单条判断 } from "./ReturnJudgeField"; import { 删除录音话, 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
 import { 问删项目, type 删除设定 } from "@/components/DeleteAsk"; import DeletePendingLine, { type 在途删除 } from "@/components/DeletePendingLine"; import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { useFillAdvance, 没推报错, 带已存, 取消推话 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
@@ -107,8 +110,8 @@ import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联�
 import { BlockerList, PublishBlockerModal, 原因选择, type 卡点卡 } from "../BlockerPanel";
 import { 卡点类型们, 影响等级们, 缺原因话, 清原因们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import type { 附件 } from "@/lib/attachment-rules";
-import FollowAttachments, { 选沟通附件 as 选沟通附件框, 传沟通附件 } from "@/components/FollowAttachments";
-import { 附件of } from "@/lib/follow-attach-kind";
+import FollowAttachments, { 选沟通附件 as 选沟通附件框 } from "@/components/FollowAttachments";
+import { 附件of, 只有原文话 } from "@/lib/follow-attach-kind";
 import { ProjectCommissionCard } from "./ProjectCommission";
 import { ContactAttachmentsButton } from "../../customers/[id]/ContactAttachments";
 import type { 提成卡 } from "@/lib/project/commission";
@@ -158,7 +161,7 @@ export type 项目详情 = {
   /** 企业版线索验证框里培育计划、无效原因的字数上限（M-节点-03，组织规则）：null = 不设；没给 = 不设 */
   字数上限?: { 培育计划: number | null; 无效原因: number | null };
   /** 企业版线索阶段：线索有效性验证（P12）的判定、待哪步、时间线 */
-  线索验证?: 线索验证;
+  线索验证?: 线索验证; /** 手写原因归出来的类别（T-1086），键 = 项目编号或「项目编号:留痕行」 */ 原因类别?: Record<string, 类别现状>;
   /** E-1006：我是这条线索当前这一步的指定代判人、已到 90 分钟、该步还没判才有（服务端 我能代判 算好，选项也是它给的） */
   线索验证代判?: { 步: 验证钟步; 称: string; 选项: ("有效" | "无效" | "接受复核")[]; 缺项?: string[] };
   /** 企业版：这个项目上挂着的客户终止凭证（无效原因「销售自述客户终止、无沟通佐证」，E-637）；没有 = 不给 */
@@ -334,6 +337,10 @@ export type 项目详情 = {
     放回方式?: 放回方式;
   }[];
   /** 企业版：code 是沟通编号（只在服务端用，界面不摆），提醒按下一步时间写事实（page.tsx 时限标签），没填下一步时间不给 */
+  /** 项目进程（T-0727）：没对接联系人的内部事，不算沟通；范围和沟通同一口径 */
+  进程们?: 进程行[];
+  /** 能记沟通、但不能改项目的人（组员）记一条时选联系人用 */
+  可选联系人?: 联系人[];
   followUps: { id: string; type: string; method?: string | null; /** 发起主体（企业版，11-01） */ initiator?: string | null; content: string; occurredAt: string; who: string; node: string; /** 打开修改时的 updatedAt：别人先改了就报版本冲突 */ 版本?: string; code?: string | null; 提醒?: { 级别: "稳" | "拿捏" | "超时"; 文字: string } | null;
     /** 企业版沟通上的截图、录音（F-跟进-07）；我记的 = 这条是我记的（记的人能往上加附件，删 = 系统管理员或身为负责人的管理，M-权限-09 原口径 11-09） */
     附件?: 附件[]; 我记的?: boolean; /** 正文没给看（回避期内、别线公海）：不给「修改」，框里没有原文，存了会盖掉（T-0804） */ 正文收起?: boolean;
@@ -372,6 +379,7 @@ export type 项目详情 = {
   合同卡?: 合同卡数据;
   /** 金额第二刀 B2：发票卡 + 回款凭证 / 确认（凭证开着且有权看合同金额才有；关着不传） */
   凭证卡?: 凭证卡数据;
+  撤销原因门槛?: import("@/lib/enterprise/reason-text").原因门槛; // 原因填写开着时跟着 撤销确认入口 一起给
   撤销确认入口?: string[]; // 凭证关着、财务管理开着时，系统管理员能撤销的已确认回款 id（没有就不传）
 };
 
@@ -571,7 +579,6 @@ const 右栏格名: Record<string, string> = { 项目级别: "级别", 主联系
 const 客户资料格: Record<string, string> = { 国家: "addrCountry", 客户等级: "level", 来源: "source", 联系方式: "numbers", ...客户格 };
 /** 企业版「来源」缺项的就地说法：客户页上没有来源那一格，渠道 / 渠道触点是建客户时选的（CustomerForm 企业来源必填） */
 const 企业来源话 = "客户来源在建客户时选定（渠道或渠道触点），建好后不能改；空着的请联系系统管理员";
-const 无效原因前缀 = "无效原因：";
 
 // 规则 E：红只给已经过了的，当天橙，还早的不上色
 const 提醒色 = { 稳: undefined, 拿捏: "gold", 超时: "red" } as const;
@@ -660,7 +667,7 @@ export type 嵌在客户页 = {
   /** 正在提交时告诉客户页：「更多操作 ▾」里的项跟着灰（卸载时报 false） */
   报忙?: (忙: boolean) => void;
   全部沟通: ReactNode;
-  全部沟通数: string;
+  全部沟通数: string; 删了沟通?: (id: string) => void; 改了沟通?: (id: string) => void;
   待办: ReactNode;
   /** 项目退回公海 / 转走后自己看不到了：回客户详情（不带 ?project），不回项目列表 */
   客户页: string;
@@ -685,7 +692,7 @@ export type 嵌在客户页 = {
   页签外售后回访?: (() => void) | null; /** T-0838：客户没有在推项目时开客户页记沟通框（占主按钮，售后那几颗进下拉）；沟通原因 = 不能时那一句 */ 新建沟通?: (() => void) | null; 沟通原因?: ReactNode;
 };
 
-export default function ProjectDetail({
+export default 看别人时收(function ProjectDetail({
   p, 能改, 候选, 在职, 联系人们, 角色们, 类别们, 卡点 = null, 教练主题 = null, 嵌入, 合并口 = null, 已并入口 = null, AI卡钮 = null,
 }: 项目详情Props & {
   嵌入?: 嵌在客户页;
@@ -729,8 +736,9 @@ export default function ProjectDetail({
   /** 异常框 / 没成框是「终止进程」开的（M-节点-04）：确定时走 终止项目进程 */
   const [终止中, set终止中] = useState(false);
   const [无效原因, set无效原因] = useState<string | null>(null);
+  const 门槛 = useReasonGate(); const 放回稿 = useRef<(() => void) | null>(null);
   const [放回框, set放回框] = useState(false); const [放回判, set放回判] = useState<单条判断 | null>(null); // 放回判：线索放回前必选的判断（T-0895），null = 不用问
-  const [预告话, set预告话] = useState<string | null>(null);
+  const [预告话, set预告话] = useState<string | null>(null); const [录音数, set录音数] = useState(0);
   const [回收原因, set回收原因] = useState<string | null>(null);
   const [原因, set原因] = useState("");
   const [类别, set类别] = useState<string | null>(null);
@@ -746,7 +754,9 @@ export default function ProjectDetail({
     return () => window.removeEventListener("hashchange", 看);
   }, [p.线索验证 != null]); // eslint-disable-line react-hooks/exhaustive-deps
   const [记一条开着, set记一条开着] = useState(false);
-  const 开记一条 = () => { 请收起画像建议(); set记一条开着(true); };
+  /** 刚记成项目进程：时间线顶上那句 */
+  const [记完进程, set记完进程] = useState(false), [跳次, set跳次] = useState(0); // 跳次：时间线跳转时把筛选拨回「全部」
+  const 开记一条 = () => { 请收起画像建议(); set记完进程(false); set记一条开着(true); }; const frec = useFrec(p.id, useSearchParams()?.get("frec") ?? null, 开记一条);
   const [发卡点于, set发卡点于] = useState<string | null>(null);
   /** 沟通的「…」菜单：正在改哪一条 / 删除问句开在哪一条上 */
   const [改沟通于, set改沟通于] = useState<项目详情["followUps"][number] | null>(null);
@@ -855,7 +865,7 @@ export default function ProjectDetail({
     const 交 = 沟通正文改动(f, content);
     if ("error" in 交) return 交.error ?? "请填写这次沟通的内容";
     const r = await 改项目沟通(p.id, f.id, 交.改动);
-    router.refresh();
+    router.refresh(); if (r.ok) 嵌入?.改了沟通?.(f.id);
     return r.ok ? null : r.error ?? "没存上，请稍后再试";
   };
 
@@ -909,7 +919,7 @@ export default function ProjectDetail({
       set删沟通错({ id, 话: r.error ?? "没删成，请稍后再试" });
       return r;
     }
-    set删问于(null);
+    set删问于(null); 嵌入?.删了沟通?.(id);
     set删走(id);
     // 收起放完再刷新；刷新回来这一条就不在了（删走 留着无妨，id 不会再出现）
     window.setTimeout(() => router.refresh(), 少动() ? 0 : 动效.时长.base * 1000);
@@ -926,7 +936,7 @@ export default function ProjectDetail({
       set异常框(到);
       return;
     }
-    if (p.企业版 && 到.result === "线索流失" && p.原因选项.无效.length > 0) return void 判无效(到, !!附.终止);
+    if (p.企业版 && 到.result === "线索流失" && (门槛 || p.原因选项.无效.length > 0)) return void 判无效(到, !!附.终止);
     if (p.企业版 && 要写原因(到.result)) {
       set原因("");
       set无效原因(null);
@@ -991,7 +1001,7 @@ export default function ProjectDetail({
         { 标: "会发生", 话: `项目停在「${叫}」，到此结束`, 级: "警" },
         { 标: "能改回", 话: "以后可用「改回进程」捡回来" },
       ],
-      原因: { 选项: p.原因选项.无效, 叫: "无效原因（必选）" },
+      ...(门槛 ? { 填写: 手写设定(门槛, "判无效", "无效原因", `判无效:${p.id}`) } : { 原因: { 选项: p.原因选项.无效, 叫: "无效原因（必选）" } }),
       凭证: { 当原因是: 需附件的无效原因, 查询: `projectId=${encodeURIComponent(p.id)}` },
       是: "判无效",
       做: async (因, 凭证id) => {
@@ -1207,7 +1217,7 @@ export default function ProjectDetail({
   const 开终止 = () => {
     if (!终止到) return;
     // 判无效一个框写清后果和原因，不再先问「终止进程？」（dt.invalid）
-    if (终止到 === "线索流失" && p.原因选项.无效.length > 0) return void 判无效({ phase: p.phase, node: p.node, result: 终止到 }, true);
+    if (终止到 === "线索流失" && (门槛 || p.原因选项.无效.length > 0)) return void 判无效({ phase: p.phase, node: p.node, result: 终止到 }, true);
     const 叫 = 结局叫法(终止到, 字典);
     const 送 = 终止到 === "线索流失" ? 送复核后果(叫, 位.进程) : null;
     void 问后果({
@@ -1247,13 +1257,6 @@ export default function ProjectDetail({
     if (!p.转后都能看 && !p.转后还能看?.includes(新)) 走开();
   };
   const 转给名 = 转给谁 ? (候选.find((m) => m.id === 转给谁)?.name ?? "TA") : null;
-
-  // 线索流失（企业版、字典里有启用的无效原因）：选一个或写一句，至少一样；合成「无效原因：X」+ 补充说明记进节点变更
-  const 选无效原因 = 没成框?.result === "线索流失" && p.原因选项.无效.length > 0;
-  // T-0466：商机丢单，字典「丢单原因」有项就能点选；选的和补充说明一起写进原来的备注（老的纯文字照旧显示）
-  const 丢单选项 = (没成框?.result === "丢单" && p.原因选项.丢单) || [];
-  const 点选 = 选无效原因 ? { 叫: "无效原因", 前缀: 无效原因前缀, 选项: p.原因选项.无效 } : 丢单选项.length ? { 叫: "丢单原因", 前缀: "丢单原因：", 选项: 丢单选项 } : null;
-  const 没成备注 = 点选 && 无效原因 ? [`${点选.前缀}${无效原因}`, 原因.trim()].filter(Boolean).join("\n") : 原因.trim();
 
   /** 后果框里点「删除」：没删成把原因交回框里（框不关）；删成了离开这页，项目不在列表里就是回执 */
   const 删 = async (原因?: string) => {
@@ -2025,6 +2028,7 @@ export default function ProjectDetail({
                 : <div style={{ color: "var(--danger-text)", whiteSpace: "pre-wrap" }}>{l.category ? "备注" : "原因"}：{l.reason}</div>)}
               {/* 换人那几行：企业版记的回收原因 / 分配方式（10-27）原样淡色显示；超时、停用上一行已经说了 */}
               {l.kind !== "node" && l.reason && l.reason !== 超时理由 && (l.放回方式 ?? "手动") === "手动" && <div style={{ color: "var(--text-muted)", whiteSpace: "pre-wrap" }}>{进公海理由显示(l.reason)}</div>}
+              {p.原因类别?.[`${p.id}:${l.id}`] && <ReasonClass 现状={p.原因类别[`${p.id}:${l.id}`]} />}
               <div style={{ color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)" }}>{l.reason === 超时理由 ? "系统" : l.who} · {fmtDateTime(l.at)}</div>
             </div>
           ),
@@ -2036,12 +2040,32 @@ export default function ProjectDetail({
   // 块里定高、自己滚；上面一个搜索框，搜沟通和卡点，有词时两块都摊开、只列对得上的。别的版本不折叠、不搜
   const 搜词 = p.企业版 ? 词们(搜) : [];
   const 搜着 = 搜词.length > 0;
-  const 能隐藏 = 能隐藏接手前(p);
+  const 能隐藏 = 能隐藏接手前({ ...p, followUps: [...p.followUps, ...(p.进程们 ?? [])] });
   const 隐藏中 = 能隐藏 && 只看接手后;
   // 只管这张卡列哪几条：发卡点、附件块那边照旧用 p.followUps
   const 显示的沟通 = 隐藏中 ? p.followUps.filter((f) => !f.接手前) : p.followUps;
   const 列沟通 = 搜着 ? 显示的沟通.filter((f) => 对得上(搜词, 沟通字段(f))) : 显示的沟通;
   const 列卡点 = 卡点 ? (搜着 ? 卡点.们.filter((k) => 对得上(搜词, 卡点字段(k))) : 卡点.们) : [];
+  // 项目进程、系统动态和沟通混在一条时间线上（T-0727）；「隐藏接手前」、搜索一起管进程，系统动态只跟搜索
+  const 显示的进程 = 隐藏中 ? (p.进程们 ?? []).filter((x) => !x.接手前) : (p.进程们 ?? []);
+  const 列进程 = 搜着 ? 显示的进程.filter((x) => 对得上(搜词, [x.content, x.kind, x.who])) : 显示的进程;
+  const 系统条们 = (p.企业版 ? p.logs : [])
+    .map((l) => ({ id: l.id, at: l.at, 字: l.kind !== "node" ? 换人文字(l, p.企业版) : l.from ? `${位置文字(l.from, 字典)} → ${位置文字(l.to, 字典)}` : `建档，落在 ${位置文字(l.to, 字典)}` }))
+    .filter((x) => !搜着 || 对得上(搜词, [x.字]));
+  const 上次沟通 = 显示的沟通[0];
+  const 之后进程 = 显示的进程.filter((x) => !上次沟通 || x.occurredAt > 上次沟通.occurredAt);
+  const 跳到时间线 = (锚: string) => {
+    set沟通开(true); set看全部沟通(false); set跳次((n) => n + 1);
+    window.setTimeout(() => (document.getElementById(锚) ?? document.getElementById("project-follow-body"))?.scrollIntoView({ block: "center" }), 60);
+  };
+  const 速览 = p.企业版 ? (
+    <PhoneGlance
+      上次={上次沟通 ? { id: 上次沟通.id, at: 上次沟通.occurredAt, 字: 上次沟通.content } : null}
+      之后={之后进程.length ? { 条: 之后进程[0], 共: 之后进程.length } : null}
+      跳={跳到时间线}
+      记={p.能记沟通 ? () => 开记一条() : null}
+    />
+  ) : null;
   const 沟通数字 = 搜着 ? `搜到 ${列沟通.length}` : `${显示的沟通.length}`;
   /** 沟通卡身（项目页和嵌在客户页共用）：普通函数，别写成组件，免得每次渲染换组件丢状态 */
   const 沟通身 = () => (
@@ -2051,8 +2075,9 @@ export default function ProjectDetail({
         {p.沟通收起 && <div className="muted" data-testid="talk-others-hidden">别人记的 {p.沟通收起.条数} 条，最近一次 {dayjs(p.沟通收起.最近).format("YYYY-MM-DD HH:mm")}。别业务线的公海客户，内容不显示</div>}
         {p.followUps.length === 0 && !p.沟通收起 && <div style={{ color: "var(--text-muted)" }}>{p.沟通被遮 || p.客户资料不给 ? "沟通内容不可见" : p.customer ? "还没有挂在这个项目上的沟通" : p.pooled ? "领取后可见" : "无权查看"}</div>}
         {搜着 && p.followUps.length > 0 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>没有对得上「{搜.trim()}」的沟通</div>}
-        {!搜着 && 隐藏中 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>接手后还没有沟通；接手前的 {p.followUps.length} 条已隐藏</div>}
-        {列沟通.map((f) => (
+        {!搜着 && 隐藏中 && p.followUps.length > 0 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>接手后还没有沟通；接手前的 {p.followUps.length} 条已隐藏</div>}
+        {记完进程 && <ProcessDone projectId={p.id} 墙钟={p.nextStepShow ?? null} 能改={!!p.能改下一步时间} 关={() => set记完进程(false)} />}
+        <TimelineList 归位={跳次} 进程={列进程} 系统={系统条们} 沟通={列沟通.map((f) => ({ id: f.id, at: f.occurredAt, 件: (
           // data-paste-scope：焦点在这条沟通里（含改沟通内容的文本框）粘截图，落进这条的附件（FollowAttachments）
           <div key={f.id} id={`follow-${f.id}`} data-paste-scope="" className={`proj-follow-row${删走 === f.id ? " pd-follow-leave" : ""}`} style={{ marginBottom: 12 }}>
             {/*
@@ -2121,11 +2146,11 @@ export default function ProjectDetail({
                 </>)}
               />
             </div>
-            {f.附件 && <FollowAttachments followUpId={f.id} 附件={f.附件} 能传={!!p.可改沟通 || (p.能记沟通 && !!f.我记的)} on变了={() => router.refresh()} />}
+            {f.附件 && <FollowAttachments followUpId={f.id} 附件={f.附件} 能传={!!p.可改沟通 || (p.能记沟通 && !!f.我记的)} on变了={() => { router.refresh(); 嵌入?.改了沟通?.(f.id); }} />}
             {删问于 === f.id && <删沟通条 忙={忙} 取消={() => { set删问于(null); set删沟通错(null); }} 删={() => void 删沟通(f.id)} />}
             {删沟通错?.id === f.id && <div role="alert" className="cd-task-err">{删沟通错.话}</div>}
           </div>
-        ))}
+        ) }))} />
         </div>
   );
   /** 嵌在客户页的沟通卡头：标题 + 计数 +「本项目 / 这位客户全部」，右边主按钮「新建沟通」（默认记到这个项目上） */
@@ -2220,7 +2245,7 @@ export default function ProjectDetail({
   );
   const 合同卡 = p.合同卡 && <ProjectContractsCard key={p.id} 数据={p.合同卡} />;
   const 发票卡 = p.凭证卡 && <ProjectInvoiceCard key={p.id} 数据={p.凭证卡.发票卡} />;
-  const 回款卡 = p.回款们 && <ProjectPaymentsCard key={p.id} projectId={p.id} 回款们={p.回款们} 能改={可改} 汇率能改={p.回款汇率能改} 凭证={p.凭证卡?.回款} 撤销入口={p.撤销确认入口} 默认={p.成交钱?.contractCurrency ?? p.currency} 合同={p.成交钱 ? { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 } : null} />;
+  const 回款卡 = p.回款们 && <ProjectPaymentsCard key={p.id} projectId={p.id} 回款们={p.回款们} 能改={可改} 汇率能改={p.回款汇率能改} 凭证={p.凭证卡?.回款} 撤销入口={p.撤销确认入口} 撤销门槛={p.撤销原因门槛} 默认={p.成交钱?.contractCurrency ?? p.currency} 合同={p.成交钱 ? { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 } : null} />;
 
   const 领取钮 = (
     <>
@@ -2239,10 +2264,10 @@ export default function ProjectDetail({
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
     if (p.企业版) {
-      set回收原因(null); set预告话(null); set放回判(null);
+      set回收原因(null); set预告话(null); set放回判(null); set录音数(0);
       set放回框(true);
       // E-612：今天放回超 20 条的，框里提前说一声会挂待上级审批；取不到不挡
-      void 项目放回额度预告(p.id).then((预) => { set预告话(预.会挂起 > 0 ? 预告话of(预.已用, 预.会挂起, 预.审批人, 预.归) : null); set放回判(收判断选项(预.线索判断)); }).catch(() => {});
+      void 项目放回额度预告(p.id).then((预) => { set预告话(预.会挂起 > 0 ? 预告话of(预.已用, 预.会挂起, 预.审批人, 预.归) : null); set放回判(收判断选项(预.线索判断)); set录音数(预.录音 ?? 0); }).catch(() => {});
       return;
     }
     // 后果框：没退成原因写在框里、框不关；退成了框关、页面刷新成公海态，不再弹顶部提示
@@ -2261,7 +2286,7 @@ export default function ProjectDetail({
     });
   };
   // 后果框：删前清点写在框里；没删成原因写在框里、框不关
-  const 删问 = () => 问删项目(问后果, p.删除设定, p.id, 显项目名, { 题: "删除这个项目？", 后果: [{ 标: "会删掉", 话: 删除说明(p.删前清点, b.customer, p.企业版), 级: "危" }], 是: "删除", 做: 删 }, () => router.refresh()); const 删字 = p.删除设定?.申请 ? "申请删除" : "删除项目";
+  const 删问 = async () => { const n = p.企业版 ? await 项目放回额度预告(p.id).then((预) => 预.录音 ?? 0, () => 0) : 0; 问删项目(问后果, p.删除设定, p.id, 显项目名, { 题: "删除这个项目？", 后果: [{ 标: "会删掉", 话: 删除说明(p.删前清点, b.customer, p.企业版), 级: "危" }, ...(n ? [{ 标: "录音", 话: 删除录音话(n), 级: "警" as const }] : [])], 是: "删除", 做: 删 }, () => router.refresh(), n); }; const 删字 = p.删除设定?.申请 ? "申请删除项目" : "删除项目";
   // 嵌在客户页：右上角「更多操作 ▾」点了哪项经 动作口 递到这里，和原来那几颗按钮的 onClick 一样（忙着的时候按钮是灰的，这里同样不理）
   const 挂动作 = 嵌入?.挂动作;
   const 报忙 = 嵌入?.报忙;
@@ -2379,7 +2404,7 @@ export default function ProjectDetail({
       {!p.放弃 && <GiveUpBanner projectId={p.id} />}
       {p.线索验证 && (
         <Modal open={验证开着} title="线索验证" footer={null} width={560} onCancel={() => { set验证开着(false); if (window.location.hash === "#lead-verify") window.history.replaceState(null, "", window.location.pathname + window.location.search); }} destroyOnHidden>
-          <LeadVerifyPanel projectId={p.id} 代={p.我是负责人 ? undefined : p.ownerName} 项目名={显项目名} v={p.线索验证} 代判={p.线索验证代判} 无效原因选项={p.原因选项.无效} 字数上限={p.字数上限} 跑={跑} 忙={忙} 缺有效沟通话={缺有效沟通话} 不给推={p.不给推} 线索验证必填={p.线索验证必填 ?? []} 无效凭证={p.无效凭证}
+          <LeadVerifyPanel projectId={p.id} 代={p.我是负责人 ? undefined : p.ownerName} 项目名={显项目名} v={p.线索验证} 代判={p.线索验证代判} 无效原因选项={p.原因选项.无效} 字数上限={p.字数上限} 跑={跑} 忙={忙} 缺有效沟通话={缺有效沟通话} 不给推={p.不给推} 线索验证必填={p.线索验证必填 ?? []} 无效凭证={p.无效凭证} 类别={p.原因类别?.[p.id]}
             重复线索名={p.重复咨询?.重复线索名}
             有效还差={没有效沟通 ? p.有效沟通差 : []}
             沟通半句={沟通半句}
@@ -2404,7 +2429,7 @@ export default function ProjectDetail({
       {卡点?.能发 && 发卡点于 && <PublishBlockerModal followUpId={发卡点于} 默认={卡点.默认} 原因们={卡点.原因们} 沟通们={p.followUps} on存好={() => set卡点开(true)} onClose={() => set发卡点于(null)} />}
 
       {/* 本人限时改的框打开后到点不收，框里说一句「过了 30 分钟」、清掉草稿、保存灰掉（低-1）；原本就能改的不限时 */}
-      {改沟通于 && (p.可改沟通 || !!改沟通于.本人可改到) && <EditFollowModal projectId={p.id} f={改沟通于} 外贸={外贸精简(b)} 要下一步={!!p.要下一步} 限时到={p.可改沟通 ? undefined : 改沟通于.本人可改到} 钟差={钟差} onClose={() => set改沟通于(null)} 跑={跑} />}
+      {改沟通于 && (p.可改沟通 || !!改沟通于.本人可改到) && <EditFollowModal projectId={p.id} f={改沟通于} 外贸={外贸精简(b)} 要下一步={!!p.要下一步} 限时到={p.可改沟通 ? undefined : 改沟通于.本人可改到} 钟差={钟差} onClose={() => set改沟通于(null)} 跑={async (...a) => { const ok = await 跑(...a); if (ok) 嵌入?.改了沟通?.(改沟通于.id); return ok; }} />}
 
       {头部框 && 头部框 !== "完成" && (
         <Modal open title={`${头部框叫法[头部框]} · ${显项目名}`} footer={null} width={520} onCancel={关头部框}>
@@ -2413,7 +2438,7 @@ export default function ProjectDetail({
       )}
 
       {后果框}
-      {(p.能记沟通 || p.能记售后回访) && 记一条开着 && <RecordFollowModal p={p} 售后={!p.能记沟通 && !!p.能记售后回访} 外贸={外贸精简(b)} 卡点默认={!p.能记沟通 ? null : 卡点?.能发 ? 卡点.默认 : null} 卡点原因们={卡点?.原因们 ?? []} onClose={() => set记一条开着(false)} 跑={跑} 回执={就地} 回处={嵌入 && p.customer ? 客户页项目地址(p.customer.id, p.id) : undefined} />}
+      {(p.能记沟通 || p.能记售后回访) && 记一条开着 && <RecordFollowModal p={p} 售后={!p.能记沟通 && !!p.能记售后回访} 外贸={外贸精简(b)} 卡点默认={!p.能记沟通 ? null : 卡点?.能发 ? 卡点.默认 : null} 卡点原因们={卡点?.原因们 ?? []} 初录音={frec.号} onClose={() => { set记一条开着(false); frec.清(); }} 记了进程={() => { set记完进程(true); set看全部沟通(false); set沟通开(true); set跳次((n) => n + 1); }} 联系人们={p.可选联系人 ?? 联系人们} 跑={跑} 回执={就地} 回处={嵌入 && p.customer ? 客户页项目地址(p.customer.id, p.id) : undefined} />}
 
       <Modal
         open={!!异常框}
@@ -2441,46 +2466,37 @@ export default function ProjectDetail({
         {!!异常框 && <框里原因 话={框错} />}
       </Modal>
 
-      <Modal
-        open={!!没成框}
-        title={没成框 ? `${终止中 ? "终止进程" : "定结果"}：${结局叫法(没成框.result ?? "", 字典)}` : ""}
-        okText="确定"
-        okButtonProps={{ danger: true, disabled: !没成备注 || !!其他没写好(无效原因), loading: 忙 }}
-        onCancel={() => set没成框(null)}
-        onOk={async () => {
-          if (!没成框 || !没成备注 || 其他没写好(无效原因)) return;
+      <EndReasonModal
+        开={!!没成框} 题={没成框 ? `${终止中 ? "终止进程" : "定结果"}：${结局叫法(没成框.result ?? "", 字典)}` : ""} projectId={p.id} 结局={没成框?.result} 原因选项={p.原因选项}
+        选的={无效原因} on选={set无效原因} 原因={原因} set原因={set原因} 记在={变更记在} 框错={框错} 忙={忙} onCancel={() => set没成框(null)}
+        交={async (没成备注) => {
+          if (!没成框) return false;
           const ok = await 跑(
             () => (终止中 ? 终止项目进程(p.id, { 备注: 没成备注 }) : 改项目节点(p.id, 没成框, { 备注: 没成备注 })),
             终止中 ? `已终止进程：${结局叫法(没成框.result ?? "", 字典)}` : `已改到 ${位置文字(没成框, 字典)}`,
             框报错,
           );
           if (ok) set没成框(null);
+          return !!ok;
         }}
-      >
-        <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>{点选 ? `选一个${点选.叫}，或写一句为什么没成（至少一样），会记在${变更记在}里；以后捡回来把进程改回去就行。` : `写一句为什么没成，会记在${变更记在}里；以后捡回来把进程改回去就行。`}</div>
-        {点选 && (
-          <div className="pd-lost-reason"><DictSelect placeholder={点选.叫} aria-label={点选.叫} value={无效原因} onChange={set无效原因} options={点选.选项} /></div>
-        )}
-        <Input.TextArea rows={4} maxLength={原因上限 - (点选 && 无效原因 ? 无效原因.length + 点选.前缀.length + 1 : 0)} showCount value={原因} onChange={(e) => set原因(e.target.value)} placeholder={点选 ? "补充说明" : "原因（必填）"} aria-label="原因" />
-        {!!没成框 && <框里原因 话={框错} />}
-      </Modal>
+      />
 
       <Modal
         open={放回框}
         title="把项目退回公海？"
         okText={是判无效(放回判) ? "去判无效" : "项目退回公海"}
-        okButtonProps={{ loading: 忙, disabled: !能退回了(放回判, 判不了无效) || (!是判无效(放回判) && !!其他没写好(回收原因)) }}
+        okButtonProps={{ loading: 忙, disabled: !能退回了(放回判, 判不了无效) || (!是判无效(放回判) && 放回原因不行(门槛, p.id, 回收原因)) }}
         onCancel={() => set放回框(false)}
         onOk={async () => {
           if (是判无效(放回判)) { set放回框(false); 开终止(); return; } // 走现有判无效：写原因、该复核的照送，不进公海
           const ok = await 跑(() => (放回判?.选 ? 放回项目公海(p.id, 回收原因, 放回判.选) : 放回项目公海(p.id, 回收原因)), undefined, 框报错);
           // 企业版放回后原负责人看不到这个项目了（C-01，lib/project/pool-owner.ts 原负责人回避），回项目列表
-          if (ok) { set放回框(false); 走开(); }
+          if (ok) { 放回稿.current?.(); set放回框(false); 走开(); }
         }}
       >
         <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>{项目退回说明(p.我是负责人 ? undefined : p.ownerName)}</div>
-        <DictSelect style={{ width: "100%" }} placeholder="回收原因（可不选）" aria-label="回收原因" value={回收原因} onChange={set回收原因} options={p.原因选项.回收} />
-        {放回框 && <ReturnJudgeField 判={放回判} 忙={忙} 判不了={判不了无效} on选={set放回判} 预告话={预告话} />}
+        {放回框 && <ReleaseReason projectId={p.id} 值={回收原因} on改={set回收原因} 选项={p.原因选项.回收} 忙={忙} 收草稿={放回稿} />}
+        {放回框 && <ReturnJudgeField 判={放回判} 忙={忙} 判不了={判不了无效} on选={set放回判} 预告话={预告话} />}{放回框 && 录音数 !== 0 && <div role="note" className="muted cr-gap">{退回项目录音话(录音数)}</div>}
         {放回框 && <框里原因 话={框错} />}
       </Modal>
 
@@ -2563,6 +2579,7 @@ export default function ProjectDetail({
           <DeletePendingLine 待={p.在途删除} />{已并入口}
           {(p.pooled || 异常 || p.客户在谁名下 || p.放弃 || p.历史待补) && <div className="cd-notice">{告示}</div>}
           <div className="cd-mid">
+            {速览}
             {节点卡}
             {/* 「这位客户全部」是客户页那条时间线，不归这个搜索框管：切过去时清掉词（审查 #6）；搜索框原地变淡、点不了，不再藏起来让下面的卡往上跳（dt.scope） */}
             <div className={`cd-search-wrap${看全部沟通 ? " is-off" : ""}`} inert={看全部沟通} aria-hidden={看全部沟通 || undefined}>{搜索框}</div>
@@ -2624,6 +2641,7 @@ export default function ProjectDetail({
           <div className="proj-2col">
             {/* 左栏整列上下瀑布流（U-项目-01）：当前进程（固定在最上、不折叠）→ 搜索 → 沟通（默认开）→ 卡点与任务（默认收）→ 项目附件 → 回款 */}
             <div className="proj-main">
+              {速览}
               {节点卡}
               {搜索框}
               {/* 沟通、卡点跟着搜索：有词时都摊开、收起钮灰着 */}
@@ -2674,7 +2692,7 @@ export default function ProjectDetail({
   );
   // 就地改的格子（ProjectInlineField）打了没存的字按这个项目留草稿（components/FormDraft.tsx）
   return <草稿范围 value={`项目:${p.id}`}>{正文}</草稿范围>;
-}
+}, 项目只看);
 
 /**
  * 记录人本人限时改（11-19）：给每条的「能改到几点」，返回判一条现在还能不能改，和 钟差（服务器钟 − 本机钟，毫秒）。
@@ -2894,7 +2912,10 @@ function 存录入模式(v: 录入模式) {
   try { if (v === "AI") localStorage.setItem(录入模式键, "AI"); else localStorage.removeItem(录入模式键); } catch { /* 无痕、禁用：只这一次 */ }
 }
 
-function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原因们 = [], onClose, 跑, 回执, 回处 }: {
+function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认, 卡点原因们 = [], onClose, 记了进程, 联系人们, 跑, 回执, 回处 }: {
+  /** 记成了项目进程（T-0727）：没记沟通，接力、画像建议这些都不跟 */
+  记了进程: () => void;
+  联系人们: 联系人[];
   p: 项目详情;
   /**
    * 售后回访（11-25，E-283）：交付结清的项目上记——锁着「售后回访」标、不摆卡点和下一步，保存带 售后回访: true（不带阶段）。
@@ -2906,7 +2927,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
   卡点默认?: 卡点默认 | null;
   /** 阻碍原因下拉（设置里启用的）；也能现打新的，发出去进待审核 */
   卡点原因们?: string[];
-  onClose: () => void;
+  /** 从「整理好了」通知进来的那条录音 */ 初录音?: string | null; onClose: () => void;
   跑: 跑法;
   /** 记完框就关：回执（短沟通、卡点生成 / 没生成、附件没传上）写在详情正文底部的就地小条 */
   回执: 就地回执;
@@ -2954,6 +2975,11 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
   /** 下次回访（E-283）：售后态、能排的人才摆；默认空 = 不排 */
   const [下次回访, set下次回访] = useState<string | null>(null);
   const 摆下次回访 = 售后 && !!p.能排下次回访;
+  /* 沟通要有对接联系人（T-0727，E-1519）：默认带项目主联系人，清掉就记成项目进程。看不到客户资料的、售后回访照原样 */
+  const 摆联系人 = !!(p.企业版 && !售后 && p.customer);
+  const 联系人项们 = [...(p.contact && !联系人们.some((c) => c.id === p.contact!.id) ? [p.contact] : []), ...联系人们];
+  const [联系人, set联系人] = useState<string | null>(p.contact?.id ?? (联系人项们.length === 1 ? 联系人项们[0].id : null)); const 问 = useContactAsk({ customerId: p.customer?.id, projectId: p.id, 忙了: (忙) => set交中(忙) });
+  const [进程类型, set进程类型] = useState<进程类型>(默认进程类型);
   const [交中, set交中] = useState(false);
   /** 没记上的原因：写在「记下」上面、框不关 */
   const [交错, set交错] = useState<string | null>(null);
@@ -2968,11 +2994,12 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
   // 人核对后点「记下」才写库；解析本身不写任何业务表。企业版、配了模型、看得到客户才给
   const 给AI = !!(p.企业版 && p.aiEnabled && p.customer);
   const AI已用完 = useAiOutOfCredits();
-  /** AI 那一段灰着的原因（有权限但这会儿用不了）；没权限（给AI = false）整个切换都不摆 */
-  const AI灰 = AI已用完 ? "AI 次数已用完，可刷新余额或在设置填自己的模型 Key" : undefined;
   // 11-12 用户：弹窗顶上「手动录入 | AI 录入」，默认手动、记住上次选的；切来切去格子里写的都留着（同一个表单、同一份状态）
   const [选的模式, set选的模式] = useState<录入模式>(读录入模式);
-  const 模式: 录入模式 = 给AI && !AI灰 ? 选的模式 : "手动";
+  const 录音 = useFollowRec(p.id, { 初: 初录音, 入口: `项目沟通:${p.id}`, 附件: { 们: 附件们, 改: set附件们 } }), 交着 = useRef(false); // 次数用完照样能进「AI 录入」：录音、贴纪要不用次数，只灰「AI 解析填表」（T-0519）
+  const 记进程 = 摆联系人 && !联系人 && !录音.id; // 带着录音的只能记成沟通：直接摆沟通样式，选联系人、下一步都在
+  const 模式: 录入模式 = 给AI ? 选的模式 : "手动";
+  const 录音块 = useRecShown(模式 === "AI", 初录音, 录音);
   const 换模式 = (v: 录入模式) => { set选的模式(v); 存录入模式(v); };
   const [原话, set原话] = useState("");
   const [解析, set解析] = useState<{ 起: number; 结果?: string; 出错?: string } | null>(null);
@@ -3003,10 +3030,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       r = { ok: false, error: 出错原话(e, "解析失败，请重试") };
     }
     if (轮 !== 这一次.current) return;
-    if (!r.ok) {
-      set解析({ 起, 出错: r.error });
-      return;
-    }
+    if (!r.ok) return set解析({ 起, 出错: r.error });
     const 填 = 项目沟通预填(r.draft, 能选类型.map((t) => t.value));
     // AI 认不出方式（回 OTHER）：留着现在的（个人习惯 / 默认），不改成「其他」
     if (填.type && 填.type !== "OTHER") { setType(填.type); setMethod(null); 人改过方式.current = true; }
@@ -3022,11 +3046,11 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
     记上了、点了取消就删
   */
   const 稿 = useFormDraft({
-    键: `项目沟通:${p.id}`,
-    值: { type, method, 发起: 选的发起, occurredAt, content, 下一步文字, 下一步时间, 下次回访, 卡点类型, 卡点影响, 卡点原因, 原话 },
-    附件数: 附件们.length,
+    键: `项目沟通:${p.id}`, on清空: 录音.清原文,
+    值: { type, method, 发起: 选的发起, occurredAt, content, 下一步文字, 下一步时间, 下次回访, 卡点类型, 卡点影响, 卡点原因, 原话, 联系人, 进程类型, 录音: 录音.稿 },
+    附件数: 附件们.filter((f) => !是原文件(f)).length, // 纪要原文自己留着、带回时重新挂上
     // 只认打的字：沟通方式的默认值是晚一步才到的（字典读回来才设），光它变了不算填过
-    算填过: (改) => 有字([改.content, 改.下一步文字, 改.卡点类型 === "暂无卡点" ? [] : 改.卡点原因, 改.原话]),
+    算填过: (改) => !!改.录音?.挂原文 || 有字([改.content, 改.下一步文字, 改.卡点类型 === "暂无卡点" ? [] : 改.卡点原因, 改.原话]),
     带回: (v) => {
       if (typeof v.type === "string") { setType(v.type); 人改过方式.current = true; }
       if (v.method !== undefined) setMethod(v.method ?? null);
@@ -3041,6 +3065,9 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       if (v.卡点影响 !== undefined) set卡点影响(v.卡点影响 ?? null);
       if (Array.isArray(v.卡点原因)) set卡点原因(清原因们(v.卡点原因));
       if (typeof v.原话 === "string") set原话(v.原话);
+      if (v.联系人 !== undefined) set联系人(v.联系人 ?? null);
+      if (v.进程类型) set进程类型(v.进程类型);
+      if (v.录音 !== undefined) 录音.带回(v.录音);
     },
   });
   const { modal } = App.useApp();
@@ -3050,21 +3077,24 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
     if (问着.current) return;
     if (没填) { 稿.丢掉(); 关(); return; }
     问着.current = true;
-    问放弃({ modal, 留草稿: true, 放弃: () => { 稿.丢掉(); 关(); }, 留着: 关, 结束: () => { 问着.current = false; } });
+    问放弃({ modal, 留草稿: true, 放弃: () => { 稿.丢掉(); 录音.清原文(); 关(); }, 留着: 关, 结束: () => { 问着.current = false; } });
   };
-  useAnyEditClears([type, method, 选的发起, occurredAt, content, 下一步文字, 下一步时间, 下次回访, 卡点类型, 卡点影响, 卡点原因, 附件们.length], () => set交错((e) => (改格不收(e) ? e : null)));
+  useAnyEditClears([type, method, 选的发起, occurredAt, content, 下一步文字, 下一步时间, 下次回访, 卡点类型, 卡点影响, 卡点原因, 附件们.length, 联系人, 进程类型], () => set交错((e) => (改格不收(e) ? e : null)));
   /*
     设计语言 D4 · M7-b（D03）：「保存」一直能点；点了还缺的在各自格子下面报红、焦点跳到第一处（原来「记下」灰着、原因是右下一行小灰字）。
     顺序 = 框里从上到下；填上了红字当场消失
   */
   const 错们: [格: string, 话: string | null][] = [
+    ["对接联系人", 摆联系人 && !联系人 ? 带录音话 : null], // 记进程时下面整组换掉；走到这条的只有带着录音、没选联系人
     ["发起主体", 主体们 && !发起 ? "请选发起主体" : null],
     // K-03：挂了附件（录音 / 聊天记录文件 / 截图）文字可空；没挂仍必填
-    ["沟通内容", !content.trim() && !附件们.length ? "请填写这次沟通的内容" : null],
+    ["沟通内容", !content.trim() && !附件们.some((f) => !是原文件(f)) && !录音.id ? 附件们.length ? 只有原文话 : "请填写这次沟通的内容" : null],
     ["卡点原因", 卡点默认 && 卡点类型 !== "暂无卡点" && !卡点原因.length ? 缺原因话 : null],
     ["下一步计划", !p.组员记沟通 && !售后 && !下一步文字.trim() ? "请写下一步计划" : null],
     ["下一步时间", !p.组员记沟通 && !售后 && p.要下一步 && !下一步时间 ? "请填下一步时间" : null],
   ];
+  // 项目进程只要内容：沟通那几格一概不问
+  if (记进程) 错们.splice(0, 错们.length, ["沟通内容", !content.trim() ? "请写做了什么、结论是什么" : null]);
   const 差 = 错们.find(([, 话]) => 话)?.[1] ?? "";
   const [试过, set试过] = useState(false);
   const 格错 = (格: string) => (试过 ? 错们.find(([k]) => k === 格)?.[1] ?? null : null);
@@ -3072,26 +3102,34 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
   // 选了下一步时间就预演回收日（10-30 P0-2）：和服务端同一个算法，算不准（没底子）就不写
   const 预演 = 预演回收日(p.回收预演, dayjs(occurredAt, 沟通时间格式).format("YYYY-MM-DD"), 下一步时间);
 
-  const 交 = async () => {
-    if (差) {
+  const 交 = async (点的人?: string) => {
+    const 带人 = 点的人 ? { 额外: { contactId: 点的人 } } : null;
+    if (差 && !(点的人 && 差 === 带录音话)) { // 在「缺联系人」那块点了人：人已经带上了
       set试过(true);
       // 焦点跳到第一处没填好的格子（等红字画出来再找）
       const 第一处 = 错们.find(([, 话]) => 话)![0];
       window.setTimeout(() => document.querySelector<HTMLElement>(`.follow-modal [data-fk="${第一处}"] :is(textarea, input:not([type=hidden]), [tabindex="0"])`)?.focus(), 0);
       return;
     }
-    set交中(true);
+    if (交着.current) return; 交着.current = true; set交中(true);
+    if (记进程 && !点的人) {
+      const 记上 = await 跑(() => 记项目进程Action(p.id, { kind: 进程类型, content, occurredAt }), undefined, { 报错: (话) => set交错(话) });
+      if (记上) { 稿.存好了(); 记了进程(); }
+      交着.current = false; set交中(false);
+      if (记上) 关();
+      return;
+    }
     const 回: { r: Awaited<ReturnType<typeof 记项目沟通Action>> | null } = { r: null };
     const 卡点 = 卡点默认 ? { type: 卡点类型, impact: 卡点影响, reasons: 卡点原因 } : undefined;
     // 没记上的原因写在框里、框不关（g.save，不弹顶部提示）
     // 发版后老页面交的（lib/stale-deploy.ts）：填的字一直在存草稿，刷新后点开接着填；截图录音存不进来，说一句
     const 报错 = (话: string | null) => set交错(话 === 刷新再提交话 ? `${话}（${附件们.length ? "填的字刷新后还在，截图 / 录音要重新选" : "填的内容刷新后还在"}）` : 话);
     const ok = await 跑(async () => (回.r = await 记项目沟通Action(p.id, 售后
-      ? { type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, 售后回访: true, ...(摆下次回访 && 下次回访 ? { 下次回访 } : {}) }
-      : { type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}) }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错 });
-    const r = 回.r;
+      ? { 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, 售后回访: true, ...(摆下次回访 && 下次回访 ? { 下次回访 } : {}), ...带人 }
+      : { 录音id: 录音.id, type, method: 对得上的方式(type, method), initiator: 发起, content, occurredAt, ...(p.组员记沟通 ? {} : { 下一步: 下一步文字, 下一步时间 }), ...(p.企业版 ? { 阶段: p.phase } : {}), ...(摆联系人 && 联系人 !== (p.contact?.id ?? null) ? { 额外: { contactId: 联系人 } } : {}), ...带人 }, 售后 ? undefined : 卡点, 附件们.length ? 附件of(附件们) : undefined)), undefined, { 报错 });
+    const r = 回.r; if (r) 问.收(r, 点的人);
     if (ok && r?.ok) {
-      稿.存好了();
+      稿.存好了(); 录音.存好清();
       // 沟通已存好：再异步请「补画像」建议卡（不堵保存、取不到静默；售后回访不补）
       if (!售后) 请画像建议(p.id, r.followUpId);
       // 本人撤销沟通去掉了（P-沟通-01，11-09），回执里不摆「撤销」。框关了，回执合成一句写在详情底部（一条盖一条，所以合起来说）：
@@ -3107,7 +3145,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       if ("下次没排" in r && r.下次没排) { 话们.push(`下次回访没排上：${r.下次没排}`); 调 = "warning"; }
       if ("下次计划id" in r && r.下次计划id) void window.desktopReminders?.刷新();
       if (附件们.length && r.followUpId) {
-        const 错 = await 传沟通附件(r.followUpId, 附件们);
+        const 错 = await 录音.传(r.followUpId, 附件们, () => router.refresh());
         if (错.length) { 话们.push(...错); 调 = "error"; }
         router.refresh();
       }
@@ -3139,7 +3177,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
         });
       }
     }
-    set交中(false);
+    交着.current = false; set交中(false);
     if (ok) 关();
   };
 
@@ -3147,8 +3185,8 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
     <Modal
       open
       // 设计语言 D4 · M7-b（D14）：标题和卡头同一个词「新建沟通」，提交键「保存」（原「记一条沟通」「记下」）
-      title={售后 ? "记售后回访" : "新建沟通"}
-      okText="保存"
+      title={售后 ? "记售后回访" : 记进程 ? "记一条" : "新建沟通"}
+      okText={记进程 ? 记为进程钮 : "保存"}
       rootClassName="follow-modal"
       okButtonProps={{ loading: 交中 }}
       footer={(按钮) => (
@@ -3164,7 +3202,10 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       onOk={() => void 交()}
     >
       {稿.提示}
-      <div style={{ display: "grid", gap: 12 }}>
+      {问.缺 && <FollowContactAsk 拦进程={录音.id ? 带录音话 : undefined} 问={问} customerId={p.customer?.id ?? ""} content={content} occurredAt={occurredAt} disabled={交中} 附={售后 || p.组员记沟通 ? undefined : { 下一步: 下一步文字, 下一步时间: 下一步文字 ? 下一步时间 : null, 卡点: 卡点默认 ? 卡点字(卡点类型, 卡点影响, 卡点原因) : "" }} onPick={(id) => { set联系人(id); return 交(id); }} onNoted={() => { 稿.存好了(); 记了进程(); 关(); }} />}
+      <ConfigProvider componentDisabled={交中 || undefined}><div style={{ display: "grid", gap: 12 }}>
+        {摆联系人 && <ContactPick 值={联系人} 选项={联系人项们} 改={set联系人} 加联系人去={p.customer ? `/customers/${p.customer.id}` : null} 带录音={!!录音.id} 看不到={(p.客户入口 ?? "详情") !== "详情"} />}
+        {错行("对接联系人")}
         {给AI && (
           <div className="follow-mode">
             <Segmented<录入模式>
@@ -3175,10 +3216,9 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
               disabled={解析中}
               options={[
                 { value: "手动", label: "手动录入" },
-                { value: "AI", disabled: !!AI灰, label: AI灰 ? <Tooltip title={AI灰}><span>AI 录入</span></Tooltip> : "AI 录入" },
+                { value: "AI", label: "AI 录入" },
               ]}
             />
-            {AI灰 && <span className="follow-mode-why">{AI灰}</span>}
           </div>
         )}
         {模式 === "AI" && (
@@ -3195,7 +3235,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
             <div style={{ marginTop: 8, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 {解析 ? <AiWait 在做="从这段话里认出沟通方式、内容和下一步时间" 起={解析.起} 结果={解析.结果} 出错={解析.出错} />
-                  : <span style={{ color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)" }}>只是预填下面的格子，核对无误再保存</span>}
+                  : <span style={{ color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)" }}>{AI已用完 ? AI用完话 : "只是预填下面的格子，核对无误再保存"}</span>}
               </div>
               <WhyOff why={!解析中 && AI已用完 && AI用完话}><Button size="small" type="primary" ghost icon={<ThunderboltOutlined />} disabled={解析中 || AI已用完} onClick={() => void AI解析()}>
                 {解析?.结果 ? "重新解析" : "AI 解析填表"}
@@ -3205,8 +3245,9 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
             <AiRemaining />
           </div>
         )}
+        {p.企业版 && 录音块.摆 && <div className="frec-slot" hidden={!录音块.露}><FollowRecBox projectId={p.id} 项目名={p.name} 带={录音.带} 纪要={录音.纪要} 录音id={录音.id} 选录音={录音.选} 内容={content} 填={(文) => { setContent((v) => 并内容(v, 文)); set下一步文字((v) => v.trim() ? v : 纪要下一步(文).slice(0, 下一步文字上限)); }} /></div>}
         {/* 11-01 客户答复 #2：沟通方式、发起主体都必填，摆在表面不收进「更多」 */}
-        <div className="follow-pick-row">
+        {记进程 ? <KindPick 值={进程类型} 改={set进程类型} /> : <div className="follow-pick-row">
           <div data-fk="沟通方式">
             <格标签 名="沟通方式" 必填 />
             <FollowMethodSelect 没存上={{ 话: 交错, projectId: p.id }} aria-label="沟通方式" style={{ width: "100%" }} type={type} method={method} 类型们={能选类型} onChange={(v) => { setType(v.type); setMethod(v.method); 人改过方式.current = true; }} />
@@ -3218,7 +3259,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
               {错行("发起主体")}
             </div>
           )}
-        </div>
+        </div>}
         {/* 售后回访：方式照选，下面锁着的「售后回访」标（不用另勾）；项目、客户状态都不变 */}
         {售后 && (
           <Space size={8} wrap>
@@ -3241,13 +3282,13 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
           </div>
         )}
         <div data-fk="沟通内容">
-          <格标签 名="沟通内容" 必填={!附件们.length} 标={稿.标} />
-          <Input.TextArea aria-label="沟通内容" rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder="这次聊了什么" />
+          <格标签 名={记进程 ? "做了什么、结论是什么" : "沟通内容"} 必填={记进程 || (!附件们.some((f) => !是原文件(f)) && !录音.id)} 标={稿.标} />
+          <Input.TextArea aria-label={记进程 ? "做了什么、结论是什么" : "沟通内容"} rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder={记进程 ? "比如：和技术过了交付周期，能压到 6 周" : "这次聊了什么"} />
           {错行("沟通内容")}
           {/* 无意义沟通（F-052）：边写边说一行，判为无意义的服务端不存 */}
-          {!格错("沟通内容") && <FollowMeaningLine 内容={content} 类型={type} 判定={判定} 附件={附件of(附件们)} 说结果 复制={复制} />}
+          {!记进程 && !格错("沟通内容") && <FollowMeaningLine 内容={content} 类型={type} 判定={判定} 附件={录音.id ? { ...附件of(附件们), 录音通话: true } : 附件of(附件们)} 说结果 复制={复制} />}
         </div>
-        {卡点默认 && (
+        {卡点默认 && !记进程 && (
           <div className="follow-blocker" data-fk="卡点原因">
             <格标签 名="卡点" />
             {/* 11-19：「暂无卡点」只摆类型一格，不带出影响、原因；选了类型才出影响（默认值照旧）和阻碍原因（必填，能直接打字新增） */}
@@ -3261,7 +3302,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
             <div className="fm-help">选「暂无卡点」不生成；选了其他类型，保存时生成一个卡点</div>
           </div>
         )}
-        {!p.组员记沟通 && !售后 && (<>
+        {!p.组员记沟通 && !售后 && !记进程 && (<>
         <div data-fk="下一步计划">
           <格标签 名="下一步计划" 必填 />
           <Input
@@ -3294,7 +3335,8 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
           ) : p.要下一步 && <div style={{ marginTop: 4, color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)" }}>到那天还没人跟进，项目会自动回到线索公海</div>}
         </div>
         </>)}
-        {p.企业版 && (
+        {记进程 && !!附件们.length && <div className="fm-help" role="alert">选好的 {附件们.length} 个截图 / 录音只能挂在沟通上，记项目进程不会带上</div>}
+        {p.企业版 && !记进程 && (
           <div>
             <格标签 名="截图 / 录音" />
             <选沟通附件框 文件们={附件们} on改={set附件们} />
@@ -3303,13 +3345,13 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
         )}
         <div>
           <Button type="link" size="small" style={{ paddingInline: 0 }} icon={<DownOutlined rotate={更多开 ? 180 : 0} />} aria-expanded={更多开} onClick={() => set更多开((v) => !v)}>
-            更多{p.企业版 ? "：沟通时间、项目阶段" : "：沟通时间"}
+            更多{记进程 ? "：时间" : p.企业版 ? "：沟通时间、项目阶段" : "：沟通时间"}
           </Button>
         </div>
         {更多开 && (
           <div className="follow-more">
             <div>
-              <格标签 名="沟通时间" />
+              <格标签 名={记进程 ? "时间" : "沟通时间"} />
               <DatePicker
                 aria-label="沟通时间"
                 showTime={{ format: "HH:mm" }}
@@ -3321,7 +3363,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
                 onChange={(v) => v && setOccurredAt(v.format(沟通时间格式))}
               />
             </div>
-            {p.企业版 && (
+            {p.企业版 && !记进程 && (
               <div>
                 <格标签 名="项目阶段" />
                 <Select aria-label="项目阶段" style={{ width: "100%" }} value={p.phase} disabled options={[{ value: p.phase, label: p.phase }]} />
@@ -3330,71 +3372,8 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
             )}
           </div>
         )}
-      </div>
+        {摆联系人 && <div className="fm-help" data-testid="follow-clock-hint">{记进程 ? 进程提示 : 沟通提示}</div>}
+      </div></ConfigProvider>
     </Modal>
   );
 }
-
-/**
- * 删沟通的确认条（原型 dt.talkdel，P-界面-40 就地确认）：长在这一条下面，写清进回收站、谁能恢复——
- * 删的人自己多半恢复不了（只有系统管理员和回收站副手能恢复），原来那句「30 天内可恢复」对他不成立。
- * 打开焦点落在「确认删除」上，Esc = 取消；删的时候键转圈、不收第二下
- */
-/**
- * 设计语言 D4 · M7-c（P-界面-40）：原地确认 3 秒没动就自己收起；删的时候不收。
- * 停表：鼠标停在条上（移开重新数 3 秒）；键盘焦点在条里（Tab / 回车从 ⋮ 菜单进来，autoFocus 落在「确认删除」上——
- * 读屏、键盘用户要多久就给多久，WCAG 2.2.1；PR #402 审查）。触屏点一下不算悬停，不重新计时。
- * 鼠标点开时 autoFocus 那一下不算键盘焦点（:focus-visible 不中），照样 3 秒收起
- */
-function useAutoCollapse(条: React.RefObject<HTMLDivElement | null>, 取消: () => void, 忙: boolean) {
-  const [悬停, set悬停] = useState(false);
-  const [键盘在里, set键盘在里] = useState(false);
-  const 取消们 = useRef(取消);
-  useEffect(() => { 取消们.current = 取消; }, [取消]);
-  useEffect(() => {
-    if (忙 || 悬停 || 键盘在里) return;
-    const t = window.setTimeout(() => 取消们.current(), 3000);
-    return () => window.clearTimeout(t);
-  }, [忙, 悬停, 键盘在里]);
-  return {
-    onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === "mouse") set悬停(true); },
-    onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType === "mouse") set悬停(false); },
-    onFocus: (e: React.FocusEvent) => { if ((e.target as HTMLElement).matches(":focus-visible")) set键盘在里(true); },
-    onBlur: (e: React.FocusEvent) => { if (!条.current?.contains(e.relatedTarget as Node | null)) set键盘在里(false); },
-  };
-}
-
-// 名字要英文开头：hooks 规则只认大写开头的组件（下面 删沟通条 = 它）
-function FollowDeleteBand({ 忙, 取消, 删 }: { 忙: boolean; 取消: () => void; 删: () => void }) {
-  /**
-   * 弹出来焦点先落在「取消」（#402 复审）：多按一下回车只会收起，不会误删；要删得再 Tab 到「确认删除」。
-   * 收起（取消、Esc、到点自己收）后焦点还给这一条的 ⋮，不掉到 body（焦点原来在条里或已经掉了才还，不抢别处的）
-   */
-  const 条 = useRef<HTMLDivElement>(null);
-  const 收 = () => {
-    const 行 = 条.current?.closest(".proj-follow-row");
-    const a = document.activeElement;
-    const 要还 = !a || a === document.body || !!条.current?.contains(a);
-    取消();
-    if (要还) window.setTimeout(() => 行?.querySelector<HTMLElement>('[aria-label="这条沟通的更多操作"]')?.focus(), 0);
-  };
-  // 3 秒自己收起（D4 · M7-c）
-  const 停住 = useAutoCollapse(条, 收, 忙);
-  return (
-    <div
-      ref={条}
-      className="pd-del-band"
-      role="group"
-      aria-label="确认删除这条沟通"
-      {...停住}
-      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); 收(); } }}
-    >
-      <span className="pd-del-band-t">删了进回收站 30 天，系统管理员或回收站副手能恢复</span>
-      <span className="pd-del-band-a">
-        <Button size="small" autoFocus onClick={收} disabled={忙}>取消</Button>
-        <Button size="small" type="primary" danger loading={忙} onClick={删}>确认删除</Button>
-      </span>
-    </div>
-  );
-}
-const 删沟通条 = FollowDeleteBand;

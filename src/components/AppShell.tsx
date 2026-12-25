@@ -114,6 +114,8 @@ type Props = {
   手机底栏?: boolean;
   /** 企业版开关（服务端读了传下来）：右侧 AI 面板的回答里不摆「起草转介绍邀请」 */
   企业版?: boolean;
+  /** 录音停用清理（服务端读好传下来，T-1150）：本机暂存里别的账号的片不清 */
+  留旧录音?: boolean;
   /** 企业版站内通知（11-01）：我没读的通知数，layout 读好传下来；undefined = 不摆铃铛（非企业版）。
       上面这几个数 layout 不等、传 Promise 进来，壳先出、数到了再填（components/LateCount.tsx，11-26） */
   通知未读?: 或晚到<number>;
@@ -217,7 +219,7 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
   return { 数, 说法: 数 > 0 ? `要跟 ${数} 条${v.逾期 > 0 ? `（逾期 ${v.逾期}）` : ""}` : "" };
 }
 
-export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
+export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 留旧录音, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   useKeyboardLift();
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
   // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串
@@ -747,7 +749,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
       <Layout className={[有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)", "--m-top-h": "48px" } as React.CSSProperties}>{/* --m-top-h：手机顶栏高，页内吸顶的都让开它；电脑没有顶栏、不定义 */}
         {视图条}
         {挑人框}
-        {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
+        {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} 留旧={留旧录音} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
         <Header className="m-top" style={{ display: "flex", alignItems: "center", padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: "var(--m-top-h)" }}>
           {/* 手机没有悬停（PR-B 11-25）：菜单一打开就把要去的那几页一页一页整页取回来，只取电脑空闲预热那份名单里、菜单上真有的项
@@ -942,7 +944,7 @@ export default function AppShell({ user, workspace, 项目收藏 = [], 计数 = 
       {/* 跳转等待条：新页慢于 150ms 才出，顶上 2px（lib/nav-pending.ts） */}
       <NavProgress />
       {/* 我们回了你的反馈、还没看：左下角一条轻提示（一次一条，可关） */}
-      {反馈去向 !== "none" && <FeedbackReplyToast 去向={反馈去向} />}{企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}
+      {反馈去向 !== "none" && <FeedbackReplyToast 去向={反馈去向} />}{企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} 留旧={留旧录音} />}
       {/* 中栏：槽位自己带 <aside class="pane">，没有中栏的路由返回 null；整页打开时槽位里的 Suspense 按中栏画骨架（SlotSkeleton） */}
       <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>
 

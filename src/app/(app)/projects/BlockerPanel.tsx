@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -224,6 +225,7 @@ export function 会签进度(b: Pick<卡点卡, "进度" | "认领">): string {
  *   ⑤ 底行：发布人 · 来源沟通已删除 · 编号（编号弱化成小号等宽灰字，不隐藏——沟通里要引用）｜认领、我已完成（描边小钮）、流转记录（N）、⋯（能删的人才有：删除 → 原地确认）
  */
 export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", 在分栏 = false }: 列表参数) {
+  const 视图中 = useViewAs();
   const { 忙, 跑 } = useRun();
   const [完成于, set完成于] = useState<卡点卡 | null>(null);
   const [展开, set展开] = useState<Set<string>>(new Set());
@@ -302,13 +304,13 @@ export function BlockerList({ 们, 带项目 = false, 空 = "还没有卡点", �
                   {b.发布人} 发布{b.followUpId ? "" : " · 来源沟通已删除"} · <span className="bk-code" data-testid="bk-code">{b.code}</span>
                 </span>
                 <span className="bk-acts">
-                  {b.能.认领 && !刚认领.has(b.id) && <Button size="small" disabled={忙} onClick={() => void 认领(b)}>认领</Button>}
+                  {!视图中 && b.能.认领 && !刚认领.has(b.id) && <Button size="small" disabled={忙} onClick={() => void 认领(b)}>认领</Button>}
                   {认领中 && <span role="status" className="pd-blk-claimed">已认领</span>}
-                  {b.能.完成 && <Button size="small" disabled={忙} onClick={() => set完成于(b)}>我已完成</Button>}
+                  {!视图中 && b.能.完成 && <Button size="small" disabled={忙} onClick={() => set完成于(b)}>我已完成</Button>}
                   <Button size="small" type="text" className="bk-log" aria-expanded={展开.has(b.id)} onClick={() => set展开((x) => { const n = new Set(x); if (n.has(b.id)) n.delete(b.id); else n.add(b.id); return n; })}>
                     {展开.has(b.id) ? "收起流转" : `流转记录（${b.流转.length}）`}
                   </Button>
-                  {b.能.删 && (
+                  {!视图中 && b.能.删 && (
                     <InlineConfirm 问="连流转记录一起删，找不回来" 做={() => 删(b)} 开={待删 === b.id} set开={(v) => set待删(v ? b.id : null)}>
                       <Dropdown
                         trigger={["click"]}
@@ -410,6 +412,7 @@ function CompleteBlockerModal({ b, 跑, 忙, 关 }: { b: 卡点卡; 跑: (f: () 
  * 列：项目 / 客户｜状态｜级别与影响｜阻碍原因｜发布人｜已开天数｜操作。项目名整字省略 + title
  */
 export function BlockerTable({ 们 }: { 们: 卡点卡[] }) {
+  const 视图中 = useViewAs();
   const { 忙, 跑 } = useRun();
   const [刚认领, set刚认领] = useState<Set<string>>(new Set());
   const [错于, set错于] = useState<{ id: string; 话: string } | null>(null);
@@ -453,7 +456,7 @@ export function BlockerTable({ 们 }: { 们: 卡点卡[] }) {
                 <td>{b.发布人}</td>
                 <td className="rbk-tbl-age">{耗时文字(b)}</td>
                 <td>
-                  {b.能.认领 && !刚认领.has(b.id) && <Button size="small" disabled={忙} onClick={() => void 认领(b)}>认领</Button>}
+                  {!视图中 && b.能.认领 && !刚认领.has(b.id) && <Button size="small" disabled={忙} onClick={() => void 认领(b)}>认领</Button>}
                   {认领中 && <span role="status" className="pd-blk-claimed">已认领</span>}
                   {错于?.id === b.id && <div role="alert" className="cd-task-err">{错于.话}</div>}
                 </td>

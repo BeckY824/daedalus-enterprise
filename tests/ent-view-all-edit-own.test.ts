@@ -86,7 +86,7 @@ beforeAll(async () => {
   丙 = (await raw.customer.create({ data: { name: "QA-全看客户丙", phone: "13800005102", salesOwnerId: 总管 } })).id;
   丁 = (await raw.customer.create({ data: { name: "QA-全看客户丁", phone: "13800005103", salesOwnerId: 销管 } })).id;
   B项目 = (await raw.project.create({ data: { name: "QA-B的项目", customerId: 甲, ownerId: 销售B, creatorId: 销售B } })).id;
-  戊 = (await raw.customer.create({ data: { name: "QA-全看客户戊", phone: "13800005104", salesOwnerId: 销售A } })).id;
+  戊 = (await raw.customer.create({ data: { name: "QA-全看客户戊", phone: "13800005104", salesOwnerId: 销售A, contacts: { create: { name: "联系人甲" } } } })).id;
   await raw.project.create({ data: { name: "QA-A的项目", customerId: 戊, ownerId: 销售A, creatorId: 销售A } });
   await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
   忘掉企业版范围();

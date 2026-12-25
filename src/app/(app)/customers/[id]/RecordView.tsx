@@ -7,7 +7,7 @@ import { 计入待办数的计划 } from "@/lib/enterprise/plan-owner-view";
 import { 是空值, 有值, 去空, 空显, 空值符 } from "@/lib/empty-value";
 import { useFollowHistory } from "./useFollowHistory";
 import { loadCustomerFeed, readCustomerFeedRow } from "./follow-history-actions";
-import { useViewAs } from "@/components/ViewAsContext";
+import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { CustomerResearchCard, CustomerResearchTag } from "./useCustomerResearch";
 import EntResearchCard from "./EntResearchCard";
 
@@ -88,10 +88,11 @@ import { 客户页摆法, 级别选项, 企业级别, 拼地址, 地址叫法, �
 import LevelLetter from "@/components/LevelLetter";
 import StarButton from "./StarButton";
 import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
-import { toggleTask, deleteTask, deleteFollowUp, completePlan, saveFollowUp, 撤销记一笔 } from "./actions";
+import { toggleTask, deleteTask, deleteFollowUp, completePlan, deletePlan, 撤销记一笔 } from "./actions"; import { useQuickSave } from "./useQuickSave";
 import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";
 import { usePoolReturnConfirm, 退回预告 } from "../usePoolReturnConfirm";
+import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import { 历史负责人们, 换负责人一句 } from "@/lib/owner-log";
 import { 导入原备注提示of } from "@/lib/enterprise/import-remark-hint";
 import { useWidth } from "@/lib/roster";
@@ -102,11 +103,9 @@ import Heat, { 冷热说法, 要看冷热 } from "@/components/Heat";
 import { deleteContract, 删签约前清点, assignSalesOwner, 撤销改负责人, 转走项目预览of } from "../actions";
 import type { RecordProps, FollowUpRow, ContactRow } from "./types";
 import TriStateBar from "./TriStateBar";
-import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { 提醒未计入, 沟通判定标 } from "@/components/NotCountedTag";
+import { 沟通判定标 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
-import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 截止说法, 已过期 } from "@/lib/deadline";
@@ -194,7 +193,7 @@ type 客户头部框 = keyof typeof 客户头部框叫法;
 /** 只能看的格默认空：放模块里，免得每次渲染一个新数组让下面的格子跟着重渲 */
 const 无格: string[] = [];
 
-export default function RecordView({
+export default 看别人时收(function RecordView({
   customer,
   sourceLead = null,
   contacts,
@@ -270,6 +269,7 @@ export default function RecordView({
   三态条 = null,
   历史变更 = null,
   查重留痕 = null,
+  公海类别 = null,
   当前项目菜单 = null,
   发起点评钮 = null,
   项目动作口 = null,
@@ -297,6 +297,7 @@ export default function RecordView({
   const history = useFollowHistory(customer.id, followUps, followUpsHasMore, 跟进去处 !== null ? loadCustomerFeed : undefined, 跟进去处 !== null ? readCustomerFeedRow : undefined);
   const { 先问转走的项目 } = useTransferConfirm(转让原因);
   const { 问放回公海 } = usePoolReturnConfirm();
+  const 手写门槛 = useReasonGate();
   /** 后果框（PR5a）：企业版客户退回公海（dt.pool：后果分条、原因点选、其他原地写） */
   const [问后果, 后果框] = useConsequence();
   /** 合并客户第一批：点了哪个入口（合并客户 / 和另一位合成 / 换客户），框在 合并口（MergeHost）里按这个开 */
@@ -652,7 +653,7 @@ export default function RecordView({
     return () => clearTimeout(t);
   }, [计划话]);
   const 现计划 = plan && plan.id !== 刚完成 ? plan : null;
-  async function 完成计划(p: Pick<NonNullable<typeof plan>, "id" | "subject">, 顺带?: string, 已完成 = false) {
+  async function 完成计划(p: Pick<NonNullable<typeof plan>, "id" | "subject">, 顺带?: string, 已完成 = false, 这次排的?: string) {
     if (!已完成) {
       const result = await completePlan(p.id).catch(() => ({ ok: false as const, error: "计划完成失败，请稍后重试" }));
       if (!result.ok) return void 说计划({ 话: result.error, 错: true });
@@ -662,16 +663,19 @@ export default function RecordView({
     const 话 = 顺带 ?? `「${p.subject}」已完成`;
     set刚完成(p.id);
     说计划({ 话 });
-    // 撤销走顶部撤销条（撤销 = 改回未完成）；「排下一次」先用「下次跟进」那块里的文字链接（UndoBar 第二个动作合并后再换）
+    // 撤销走顶部撤销条（撤销 = 改回未完成，记成进程时顺手排的下一条一起删）；「排下一次」先用「下次跟进」那块里的文字链接（UndoBar 第二个动作合并后再换）
     showUndo({
       话,
       毫秒: 8000,
       撤销: async () => {
         const result = await completePlan(p.id, false).catch(() => ({ ok: false as const, error: "计划恢复失败，请稍后重试" }));
         if (result.ok) { set计划话(null); set刚完成(null); }
+        const 删 = result.ok && 这次排的
+          ? await deletePlan(这次排的).catch(() => ({ ok: false as const, error: "请稍后重试" }))
+          : null;
         void window.desktopReminders?.刷新();
         router.refresh();
-        return result;
+        return 删 && !删.ok ? { ok: false as const, error: `原计划已改回待办，新排的那条没撤掉：${删.error}` } : result;
       },
     });
   }
@@ -831,7 +835,7 @@ export default function RecordView({
         { 标: "能撤销", 话: "8 秒内可以撤销" },
         ...预.后果,
       ],
-      ...(选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
+      ...(手写门槛 ? { 填写: 手写设定(手写门槛, "客户退公海", "退回原因", `客户退公海:${customer.id}`) } : 选项.length ? { 原因: { 选项, 叫: "退回原因（必选）" } } : {}),
       ...预.框, 是: "退回公海",
       做: async (原因, _凭证, 线索判断) => {
         const r = await (线索判断 ? 放进公海([customer.id], 原因 ?? null, 线索判断) : 放进公海([customer.id], 原因 ?? null));
@@ -920,7 +924,7 @@ export default function RecordView({
     // 合并客户第一批（11-25）：把另一家并进这位；能不能并（同事的项目、交接中、业务线不同……）在预览里说
     ...(合并口 && 能合并?.客户 ? [{ key: "cust-merge", label: 两行("合并客户", "把另一家重复的客户并进这位"), onClick: () => 开合并({ 种: "客户" }) }] : []),
     // 删除客户（T-1040 / T-1025）：给谁由 page.tsx 判，要审的人叫「申请删除」；和列表同一个预检、确认框、删除动作。删完回列表，后退也不回到已删的这页
-    ...(能删客户 && !视图中 ? [{ key: "cust-delete", danger: true, label: 删除设定?.申请 ? "申请删除" : `删除${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.replace("/customers")) }] : []),
+    ...(能删客户 && !视图中 ? [{ key: "cust-delete", danger: true, label: 删除设定?.申请 ? `申请删除${b.customer}` : `删除${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.replace("/customers")) }] : []),
   ];
   /**
    * 「更多操作 ▾」里项目那一组（原「项目操作 ▾」，11-12 用户）：只在项目区（客户详情合并）里有。小标题「项目 · 名字（节点）」（D2 · M1-b），再是新建项目、当前项目的几项；
@@ -928,7 +932,7 @@ export default function RecordView({
    */
   /* 客户三态状态条（C10）：只在沉睡 / 待回收 / 暂缓回收中时服务端才给；三态关着、活跃时什么都不摆。
      有项目区时交给项目区摆（中栏宽、进程卡正上方），没有就照旧在客户名下面通栏 */
-  const 提醒条 = 三态条 ? <TriStateBar 条={三态条} customerId={customer.id} 开客户转让={能转让 && !转让灰 ? 开客户转让 : null} /> : null;
+  const 提醒条 = 三态条 ? <TriStateBar 条={视图中 ? { ...三态条, 按钮们: [] } : 三态条} customerId={customer.id} 开客户转让={能转让 && !转让灰 ? 开客户转让 : null} /> : null;
   // 「换客户」「并进另一个项目」的框在 合并口 里：没递 合并口（只读等）就不摆
   const 项目菜单项们 = (项目区 ? 当前项目菜单?.项们 ?? [] : []).filter((x) => (x.key !== "move" && x.key !== "merge" && x.key !== "xmerge") || !!合并口);
   const 点项目项 = (key: (typeof 项目菜单项们)[number]["key"]) => {
@@ -947,7 +951,7 @@ export default function RecordView({
     }
     项目动作口?.current?.(key);
   };
-  const 更多操作项 = 更多操作菜单({
+  const 更多操作项 = 视图中 ? [] : 更多操作菜单({
     项目: !项目区 ? null : {
       当前名: 当前项目菜单 && 项目菜单项们.length > 0 ? 当前项目菜单.名 : null,
       当前节点: 当前项目菜单?.节点 ?? null,
@@ -962,34 +966,7 @@ export default function RecordView({
   /** 先关框、再开下一个（表单、确认框），不叠两层（同项目详情） */
   const 换框 = (f: () => void) => () => { set头部框(null); f(); };
 
-  /** 速记框的两个出口：交给 AI 解析，或者不解析直接记一笔「其他记录」 */
-  async function quickSave() {
-    const text = memo.trim();
-    if (!text) return;
-    setQuickSaving(true);
-    const res = await saveFollowUp({
-      customerId: customer.id,
-      type: "OTHER",
-      title: "",
-      content: text,
-      status: "已完成",
-      occurredAt: new Date().toISOString(),
-      // 沟通必须挂项目（11-17）：不替人挑，服务端按「能记的在推项目只有一个就挂它，几个要选、没有就拦」定；拦下时原文留在速记框里
-      projectId: 在推项目?.length === 1 ? 在推项目[0].id : null,
-    });
-    setQuickSaving(false);
-    if (!res.ok) return void set速记话({ 话: res.error, 错: true });
-    速记稿.存好了();
-    setMemo("");
-    // 记上了：领取了 / 不算有效沟通（客户三态 C12，照常保存不拦）写在速记框下面一行，不弹顶部提示
-    const 领了 = "领取了" in res && res.领取了 ? "已领取并记下跟进，这位现在归你跟进" : "";
-    const 短 = 短沟通话of(res);
-    提醒未计入(res, undefined, text);
-    // 顺带把名下项目按必填推了一格：一起说（不悄悄推，11-20）
-    const 推 = 自动推进话of(res);
-    set速记话(领了 || 短 || 推 ? { 话: [领了, 短, 推].filter(Boolean).join("；") } : null);
-    router.refresh();
-  }
+  const { quickSave, 缺联系人框 } = useQuickSave({ customerId: customer.id, memo, setMemo, setQuickSaving, set速记话, 在推项目, 存好了: () => 速记稿.存好了() });
 
   /** 推荐关系那一节：个人版 / 团队版摆在基本资料下面，企业版不摆 */
   const 推荐节 = !外贸 && (
@@ -1016,7 +993,7 @@ export default function RecordView({
       <span className="rec-hist-t">{fmtDateTime(r.at)}</span> {换负责人一句(r)}
       {/* 条线总管理：最近一次转让可撤的给「撤回」，不可撤的说原因（P-转-59 三）；其他角色 线撤 = null，什么都不摆 */}
       {i === 0 && 线撤 && r.kind === "assign" && (线撤.可撤
-        ? <LineWithdrawBox customerId={customer.id} />
+        ? !视图中 && <LineWithdrawBox customerId={customer.id} />
         : <Tooltip title={线撤.原因 || "—"}><div className="rec-hist-why">{线撤.原因 || "—"}</div></Tooltip>)}
     </div>
   ));
@@ -1635,6 +1612,7 @@ export default function RecordView({
         )}
         {/* 「历史变更」小方框（11-24）：这一行末尾，放不下随这一行折到下一行；点开是弹窗（HistoryChanges.tsx） */}
         {历史变更}
+        {公海类别}
         {/* 「查重留痕」只读卡（二阶段 4.4）：开关开着且有权看才有；服务端渲染好传进来 */}
         {查重留痕}
       </div>
@@ -1880,6 +1858,7 @@ export default function RecordView({
         {项目区?.({
           全部沟通: <div className="proj-mod-body">{筛选条}{时间线}</div>,
           全部沟通数: `${history.rows.length + (被遮沟通?.条数 ?? 0)}${history.hasMore ? "+" : ""}`,
+          删了沟通: history.remove, 改了沟通: (id) => { if (history.rows.some((r) => r.id === id)) void history.refreshRow(id).catch(() => undefined); },
           待办: 摆法.待办 ? 节(客户详情待办, 标题待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话, 键: "T" }, 色: 模块钮色.待办 }) : null,
           开建项目: 能建项目 ? 开建项目 : null, 建项目挡话,
           全只读,
@@ -1896,7 +1875,7 @@ export default function RecordView({
           {!全只读 && 摆法.记录输入 && <div className="rec-composer">
             {速记稿.提示}
             <Input.TextArea
-              value={memo}
+              value={memo} disabled={quickSaving}
               onChange={(e) => setMemo(e.target.value)}
               autoSize={{ minRows: 2, maxRows: 8 }}
               maxLength={5000}
@@ -1917,7 +1896,7 @@ export default function RecordView({
                 直接记
               </Button></WhyOff>
             </div>
-            {速记话 && <div role={速记话.错 ? "alert" : "status"} className={速记话.错 ? "cd-task-err" : "rec-plan-said"}>{速记话.话}</div>}
+            {速记话 && <div role={速记话.错 ? "alert" : "status"} className={速记话.错 ? "cd-task-err" : "rec-plan-said"}>{速记话.话}</div>}{缺联系人框}
           </div>}
 
           {现计划 && 摆法.下次跟进 && 计划话?.错 && <div role="alert" className="cd-task-err">{计划话.话}</div>}
@@ -2067,7 +2046,7 @@ export default function RecordView({
           const p = 在完成;
           set在完成(null);
           if (!p) return;
-          if (r.kind === "skip") return void 完成计划(p);
+          if (r.kind === "skip") return void 完成计划(p, undefined, false, r.下次计划id);
           router.refresh();
           void window.desktopReminders?.刷新();
           // 记下的这笔不算有效沟通之类的那句（框里说过一次，框收得快）：页头下面就地再说一遍
@@ -2081,7 +2060,7 @@ export default function RecordView({
             撤销: async () => {
               const u = await 撤销记一笔({ customerId: p.customerId, 跟进id: r.跟进id, 计划id: p.id, 下次计划id: r.下次计划id })
                 .catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没撤销成，请稍后重试") }));
-              if (u.ok) { set计划话(null); set刚完成(null); }
+              if (u.ok) { set计划话(null); set刚完成(null); if (r.跟进id) history.remove(r.跟进id); }
               void window.desktopReminders?.刷新();
               router.refresh();
               return u;
@@ -2145,7 +2124,7 @@ export default function RecordView({
           if (saved) router.refresh();
         }}
       />
-      <TransferBox open={转让开} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
+      <TransferBox open={转让开} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
       {头部框 && (
         <Modal open title={`${头部框 === "关联客户" && 去项目跟进 ? 客户详情左栏.关联 : 客户头部框叫法[头部框]} · ${叫这位}`} footer={null} width={头部框 === "转让" ? 480 : 640} onCancel={() => set头部框(null)}>
           {头部框 === "管理联系人" && (
@@ -2251,7 +2230,7 @@ export default function RecordView({
       },
     });
   }
-}
+}, { 管理员只读: true, 存下一步: undefined });
 
 /** 状态标签：点一下弹出下拉直接改，改完 Tag 过渡到新颜色 */
 function StatusPicker({

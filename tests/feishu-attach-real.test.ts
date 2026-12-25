@@ -63,7 +63,7 @@ beforeEach(async () => {
   老板 = await 人("fa-boss", "ADMIN", "director");
   销售 = await 人("fa-s1", "SALES", "sales");
   同事 = await 人("fa-s2", "SALES", "sales");
-  const 客户 = (await prisma.customer.create({ data: { name: "QA-沟通客户", phone: "13800001190", salesOwnerId: 销售 } })).id;
+  const 客户 = (await prisma.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "QA-沟通客户", phone: "13800001190", salesOwnerId: 销售 } })).id;
   const 项目 = (await prisma.project.create({ data: { customerId: 客户, ownerId: 销售, creatorId: 销售, name: "QA-沟通项目", phase: "线索", node: "潜客培育" } })).id;
   当(销售);
   const r = await 记项目沟通Action(项目, { type: "PHONE", content: "电话聊了报价", occurredAt: "2000-10-20 10:00", 阶段: "线索", 明确回复: true, 下一步: "周五前发报价单" } as never);

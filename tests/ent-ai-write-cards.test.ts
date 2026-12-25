@@ -104,6 +104,8 @@ beforeEach(async () => {
   当(老板);
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
+/** 沟通须有联系人（T-0727）：要记成沟通的用例先给客户造一位 */
+const 造联系人 = (customerId: string) => prisma.contact.create({ data: { customerId, name: "联系人甲", isPrimary: true } });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("给不给工具", () => {
@@ -285,6 +287,7 @@ describe("沟通 + 卡点", () => {
   });
 
   it("负责人确认：转给 记项目沟通Action（带卡点）；沟通、卡点各一条；同事确认一行不写", async () => {
+    await 造联系人(客户id);
     const { 卡 } = await 出("propose_blocker_add", { project: "云帆一期", 卡点类型: "中度卡点", 影响等级: "短期不影响", 阻碍原因: ["价格预算分歧"], content: "客户嫌贵", 明确回复: "否", 下一步: "下周再报价", reason: "人说卡在价格" });
     // 卡上带阻碍原因和下拉选项（设置里启用的原因）
     expect(卡).toMatchObject({ kind: "project_followup", 要卡点: true, 卡点类型: "中度卡点", 阻碍原因: ["价格预算分歧"], 原因可选们: expect.arrayContaining(["价格预算分歧", "其他"]) });
@@ -371,6 +374,7 @@ describe("沟通 + 卡点：原因字典、旧卡（11-19）", () => {
       expect(await 确认(卡!, 乙)).toMatchObject({ ok: false, error: expect.stringContaining("选哪一个") });
     }
     expect(项目动作.记项目沟通Action).not.toHaveBeenCalled();
+    await 造联系人(客);
     // 人在卡上挑了「青禾（2）」：补 合进卡里，能确认，卡点发在挑的那个项目上
     const { 卡 } = await 出("propose_blocker_add", { project: "青禾（2）", ...参 }, 乙, 话);
     const c = 卡!.候选!.find((x) => x.id === 乙项)!;
@@ -473,6 +477,7 @@ describe("沟通 + 卡点：原因字典、旧卡（11-19）", () => {
   });
 
   it("老对话里的旧卡带着卡点描述、没有阻碍原因：要人补原因；补了确认时描述接在沟通内容后面，不丢", async () => {
+    await 造联系人(客户id);
     const { 卡 } = await 出("propose_blocker_add", { project: "云帆一期", 卡点类型: "中度卡点", 阻碍原因: ["价格预算分歧"], content: "客户嫌贵", 下一步: "下周再报价", reason: "人说的" });
     const 旧 = { ...卡!, 阻碍原因: undefined, 原因可选们: undefined, 卡点描述: "报价比别家高一成" } as unknown as 项目卡;
     expect(missingFields(旧 as Proposal)).toContain("阻碍原因");
@@ -486,8 +491,30 @@ describe("沟通 + 卡点：原因字典、旧卡（11-19）", () => {
   });
 });
 
+describe("沟通 + 卡点：客户没有联系人（T-0727）", () => {
+  const 参 = { project: "云帆一期", 卡点类型: "中度卡点", 阻碍原因: ["价格预算分歧"], content: "客户嫌贵", 下一步: "下周再报价", reason: "人说的" };
+
+  it("确认后记成项目进程，沟通和卡点都不写，回话说清", async () => {
+    const { 卡 } = await 出("propose_blocker_add", 参);
+    expect(await 确认(卡!, 乙)).toMatchObject({ ok: true, message: expect.stringMatching(/^记了一条项目进程/), 结果话: "记了一条项目进程（云帆一期）", 提示: expect.stringContaining("卡点没有发布") });
+    expect(await prisma.followUp.count()).toBe(0);
+    expect(await prisma.entBlocker.count()).toBe(0);
+    expect(await prisma.entProjectNote.count({ where: { projectId: 项目id } })).toBe(1);
+  });
+
+  it("出卡以后才加上联系人：确认时按最新的算，照常记沟通、发卡点", async () => {
+    const { 卡 } = await 出("propose_blocker_add", 参);
+    await 造联系人(客户id);
+    expect(await 确认(卡!, 乙)).toMatchObject({ ok: true });
+    expect(await prisma.followUp.count()).toBe(1);
+    expect(await prisma.entBlocker.count()).toBe(1);
+    expect(await prisma.entProjectNote.count()).toBe(0);
+  });
+});
+
 describe("沟通：组员记不改项目下一步（11-19 客户答复）", () => {
   it("组员出的卡不要求下一步、标着组员记；确认后沟通记上，项目下一步不动；负责人的卡照旧要下一步", async () => {
+    await 造联系人(客户id);
     await prisma.project.update({ where: { id: 项目id }, data: { nextStepText: "乙定的下一步" } });
     await prisma.projectMember.create({ data: { projectId: 项目id, userId: 丙.id, inviteStatus: "JOINED" } });
     const { r: 组员回, 卡: 组员卡 } = await 出("propose_project_followup", { projectId: 项目id, content: "丙打了电话", 下一步: "丙想改", reason: "人说的" }, 丙);
@@ -727,6 +754,13 @@ describe("删客户", () => {
     expect(r.summary).toContain("删除客户「云帆科技」");
     expect(卡).toMatchObject({ kind: "customer_delete", targetId: 客户id });
     expect(不可撤销("customer_delete")).toBe(true);
+  });
+
+  it("卡上带还没发出的录音条数（T-0889）", async () => {
+    await prisma.entCoachRecording.create({ data: { projectId: 项目id, authorId: 乙.id, status: "待确认", sourceKind: "上传" } });
+    const { 卡 } = await 出("propose_customer_delete", { customer: "云帆科技", reason: "人说是重复的" });
+    expect(卡).toMatchObject({ kind: "customer_delete", 录音: 1 });
+    await prisma.entCoachRecording.deleteMany({});
   });
 
   it("负责人本人确认：转给 deleteCustomers，进回收站；看不到的同事确认一行不删", async () => {

@@ -40,6 +40,7 @@ import { 停表开着, 停表开关key } from "@/lib/enterprise/stop-clock-setti
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 沟通录音开关键 } from "@/lib/enterprise/follow-rec";
 import { 读转写设置 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 读飞书推送 } from "../notice-actions";
 import { 通讯录概况 } from "./org-actions";
@@ -152,6 +153,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     feishu_push: !!推送?.开,
     sync_feishu: !!飞书源?.开,
     coach_rec: !!录音概况?.开,
+    follow_rec: !!录音概况?.沟通?.开,
   } as Record<开关键, boolean | string>;
   const 持有表 = Object.fromEntries(持有.map((x) => [x.ownerId, x._count._all]));
   return {
@@ -197,6 +199,7 @@ const 单键开关: Record<string, 开关键> = {
   [不设配额key]: "no_quota",
   [飞书推送开关键]: "feishu_push",
   [录音点评开关键]: "coach_rec",
+  [沟通录音开关键]: "follow_rec",
   [扫库检测开关key]: "scan_detect",
   [重复咨询沉睡开关key]: "repeat_sleep_assign",
   [待认领提醒开关key]: "pending_claim_remind",

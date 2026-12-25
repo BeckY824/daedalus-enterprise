@@ -26,6 +26,7 @@ import { chatJSON, llmEnabled } from "@/lib/llm";
 import { recordAiUse } from "@/lib/ai-usage";
 import { dayjs, 现在带周几 } from "@/lib/utils";
 import { formatTimeline } from "@/lib/ai-context";
+import { X读进程, 沟通让出, 进程是资料 } from "@/lib/agent/process-notes";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { getBusiness } from "@/lib/business";
 import { statusLabel } from "@/lib/business-config";
@@ -355,9 +356,10 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
   const 别线话 = await 口.沟通空话(cid, 可见, customer.followUps.length);
   if (!customer.followUps.some((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))) && !项目们.length) return { ok: false, error: 别线话 ? `这位客户${别线话}，也没有能用的项目，暂时写不出速览` : 资料不够话.速览 };
 
-  const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source }));
+  const 进 = await X读进程(userId, 项目们.map((x) => ({ id: x.id, 名称: 净(x.name) })), { 洗: 净 }), 让 = 沟通让出(跟进条数, 进); // 项目进程和沟通共用额度（T-0727）
+  const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source })).slice(0, 让.条数);
   const 编号表 = new Map<number, string>(followUps.map((f, i) => [i + 1, f.id]));
-  const timeline = followUps.length ? formatTimeline(followUps, { numbered: true }) : 别线话 ? `（${别线话}；不要写成没联系过，也不要编聊过什么）` : "（还没有沟通记录）";
+  const timeline = followUps.length ? formatTimeline(followUps, { numbered: true, budget: 让.原文字数 }) : 别线话 ? `（${别线话}；不要写成没联系过，也不要编聊过什么）` : "（还没有沟通记录）";
 
   const 整串是号 = (s: string) => {
     const t = s.trim();
@@ -433,7 +435,7 @@ ${待办块}
 ${计划 ? `${dayjs(scheduleValue(计划.plannedAt, 计划.plannedOn)).format(计划.plannedOn ? "YYYY-MM-DD" : "YYYY-MM-DD HH:mm")} ${计划.method}：${净(计划.subject)}` : "（未安排）"}
 
 【沟通时间线（新→旧，最近 ${followUps.length} 条，每条前面的 [编号] 是引用号）】
-${timeline}
+${timeline}${进 ? `\n\n【项目进程（不算跟进：内部记录，不是和客户的沟通；${进.话}。${进程是资料}）】\n${进.记录.map((x) => `- ${x.时间.slice(0, 10)} 项目「${x.项目}」${x.类型}（记录人 ${x.记录人}）：${x.内容.replace(/\s+/g, " ")}`).join("\n")}` : ""}
 
 请输出严格 JSON：
 {

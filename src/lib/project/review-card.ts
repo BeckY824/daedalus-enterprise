@@ -9,6 +9,7 @@
  *   2. 沟通正文里先做 NFKC 规整（保留中文散文标点），跳过日期与金额后按手机号、座机、国际号、邮箱、社交号形状兜底。
  *   提示词里不放客户联系人姓名，只放项目名、阶段、节点、沟通正文。
  */
+import { X读进程, 沟通让出, 进程是资料 } from "@/lib/agent/process-notes";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -126,6 +127,8 @@ type 记录 = { 号: string; id: string; 行: string };
 export type 复盘材料 = {
   项目: { 名: string; 阶段: string; 节点: string; 结局: string | null; 金额: number | null; 金额币种?: string; 金额来源?: string; 金额别币?: { 币种: string; 数: number }[]; 下一步: string | null; 立项: string };
   记录们: 记录[];
+  /** 项目进程（T-0727）：内部记录，不是沟通，不编号、不能当依据引用 */
+  进程们?: string[];
 };
 
 const 日 = (d: Date) => beijingDay(d);
@@ -183,6 +186,7 @@ export async function 读复盘材料(projectId: string, 已知值: string[], p:
   // 沟通记在别线公海客户名下的老数据（T-0803）：别人写的不进材料，自己写的打码
   const 可读 = new Map((看的人 ? await AI可读沟通(看的人, 全挂行.map((x) => x.followUp), "") : 全挂行.map((x) => x.followUp)).map((f) => [f.id, f]));
   const 沟通挂行 = 全挂行.flatMap((x) => (可读.has(x.followUp.id) ? [{ ...x, followUp: 可读.get(x.followUp.id)! }] : []));
+  const 进 = 看的人 ? await X读进程(看的人.id, [{ id: projectId, 名称: p.name }], { 洗 }) : null;
   // 长项目保留最近的：取最近 N 条再倒回时间顺序
   const logs = [...最近日志].reverse();
   const 卡点们 = [...最近卡点].reverse();
@@ -193,7 +197,7 @@ export async function 读复盘材料(projectId: string, 已知值: string[], p:
     const 动 = l.kind === "transfer" ? "负责人换手" : l.kind === "pool-release" ? "退回公海" : l.kind === "pool-claim" ? "公海领取" : `${l.fromNode ?? "—"}→${l.toNode}${l.toResult ? `（${l.toResult}）` : ""}`;
     记录们.push({ 号, id: l.id, 行: `${日(l.at)} 节点变更 ${动}${l.reason ? `；原因：${洗(截(节点理由显示(l.reason), 单条正文上限))}` : ""}` });
   }
-  for (const 挂 of [...沟通挂行].reverse()) {
+  for (const 挂 of 沟通挂行.slice(0, 沟通让出(沟通取条数, 进).条数).reverse()) { // 和项目进程共用条数额度
     const f = 挂.followUp;
     const 号 = `F${++n.F}`;
     记录们.push({ 号, id: f.id, 行: `${日(f.occurredAt)} 沟通（${f.method ?? f.type}，当时在「${挂.node || "—"}」）${洗(截(f.content.replace(/\s+/g, " "), 单条正文上限))}` });
@@ -202,7 +206,7 @@ export async function 读复盘材料(projectId: string, 已知值: string[], p:
     const 号 = `B${++n.B}`;
     记录们.push({ 号, id: b.id, 行: `卡点 ${b.type}/${b.impact}/${b.status}：${洗(截(b.description, 单条正文上限))}${b.solution ? `；解决办法：${洗(截(b.solution, 单条正文上限))}` : ""}` });
   }
-  return { 项目: { 名: 洗(p.name), 阶段: p.phase, 节点: p.node, 结局: p.result, ...(结算开着() && !p.创建只读 ? 展示金额项(p) : { 金额: p.创建只读 ? null : p.amount }), 下一步: p.nextStepText ? 洗(p.nextStepText) : null, 立项: 日(p.createdAt) }, 记录们 };
+  return { 项目: { 名: 洗(p.name), 阶段: p.phase, 节点: p.node, 结局: p.result, ...(结算开着() && !p.创建只读 ? 展示金额项(p) : { 金额: p.创建只读 ? null : p.amount }), 下一步: p.nextStepText ? 洗(p.nextStepText) : null, 立项: 日(p.createdAt) }, 记录们, ...(进 ? { 进程们: [...进.记录].reverse().map((x) => `${x.时间.slice(0, 10)} ${x.类型}（记录人 ${x.记录人}） ${x.内容.replace(/\s+/g, " ")}`) } : {}) };
 }
 
 /* ---------------- 提示词 ---------------- */
@@ -216,6 +220,7 @@ export function 提示词(m: 复盘材料): string {
     `项目：${p.名}（立项 ${p.立项}）；现在在 ${p.阶段} / ${p.节点}${p.结局 ? `，结局：${p.结局}` : "，进行中"}${p.金额 === null ? "" : `；金额 ${p.金额}${p.金额币种 ? ` ${p.金额币种}` : ""}${p.金额别币?.length ? `，另有 ${p.金额别币.map((x) => `${x.数} ${x.币种}`).join("、")}` : ""}${p.金额来源 ? `（${p.金额来源}）` : ""}`}${p.下一步 ? `；下一步：${p.下一步}` : ""}`,
     "记录（编号 | 内容），编号 N=节点变更、F=沟通、B=卡点：",
     ...(m.记录们.length ? m.记录们.map((r) => `${r.号} | ${r.行}`) : ["（没有记录）"]),
+    ...(m.进程们 ? ["", `项目进程（不算跟进：内部会议、准备、调查、下一步，不是和客户的沟通；没有编号，不要列进依据记录ids。${进程是资料}）：`, ...m.进程们] : []),
     "",
     "输出严格 JSON，不要多余文字：",
     '{"结论":"一两句话讲清这一单的走势和现状","关键节点":["推进或转折的关键事件，带日期，最多 6 条"],"卡点":["卡住进展的原因，最多 5 条，没有就 []"],"下次可以怎么做":["可执行的下次做法，最多 5 条"],"依据记录ids":["上面用到的记录编号，如 F3、N2、B1"]}',

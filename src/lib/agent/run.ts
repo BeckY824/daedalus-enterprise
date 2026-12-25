@@ -23,7 +23,7 @@ import { 带号码出口 } from "./tool-context";
 import { 整轮失败也记 } from "../ai-call-log";
 import { 企业版 } from "@/lib/enterprise/switch"; import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { 新功能开着 } from "@/lib/capability";
-import { 项目写工具名, 原因名列多少 } from "./project-tools";
+import { 按删除开关说, 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals";
 import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
@@ -65,7 +65,8 @@ export function 这一家的工具(b: Pick<BusinessConfig, "projectMode">, 只�
       只用项目 && t.name === "propose_lead"
         ? { ...t, description: "建议新建一条新线索：确认后建一位客户和一个在「线索」阶段的项目。客户名称（组织 / 公司全称）选填：不知道就空着，不要拿联系人姓名或号码顶上；只有号码、只知道名字都要提，留空的字段人会在卡片上补。人说了「分给谁」就把姓名原样放 assignTo，说了来源（平台、展会、渠道）就原样放 source——卡上认得出会预选，人确认；没说就不给，别猜。" + 线索号码说明 + "。" }
         : t,
-    );
+    )
+    .map(按删除开关说);
   return { TOOLS, TOOL_MAP: new Map(TOOLS.map((t) => [t.name, t])) as typeof 全部工具表 };
 }
 

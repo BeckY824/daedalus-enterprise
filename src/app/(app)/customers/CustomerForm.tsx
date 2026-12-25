@@ -97,7 +97,7 @@ export type CustomerRow = {
   attributionName: string | null;
   channelOwnerId: string | null;
   channelOwnerName: string | null;
-  salesOwnerId: string;
+  salesOwnerId: string; /** 待删：有在途删除申请（T-1087，列表行用） */ 待删?: boolean;
   salesOwnerName: string;
   /** 各笔签约金额直接相加——**只拿来排序和判断签没签过**，显示用 signedTotals（不同币种不能加在一起） */
   signedAmount: number;

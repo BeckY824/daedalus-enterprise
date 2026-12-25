@@ -23,7 +23,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 已开票合计of, 确认后不能改话, 发票号码要填话, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 已开票跟发票走话 } from "@/lib/project/proof-rules";
+import { 已开票合计of, 确认后不能改话, 发票号码要填话, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 同号声明不能改话, 已开票跟发票走话 } from "@/lib/project/proof-rules";
 import { 改开票要原因话 } from "@/lib/project/settle-words";
 import { 口径, 列发票, 建发票, 改发票, 作废发票, 改写已开票列, 已开票合计们of, 发票已开票合计 } from "@/lib/project/proof-db";
 import { 改已开票金额 } from "@/lib/project/settle-write";
@@ -205,6 +205,14 @@ describe("⑦ 发票号码必填 + 查重", () => {
     expect((await 录(项目丙, "Y1", { amount: 500, 核对过: true })).ok).toBe(true);
     // 甲作废过的那张不算：甲再录同号，订单数 3 = 乙、丙、甲，金额合计 1900 不超 3000，过
     expect((await 录(项目甲, "Y1", { amount: 400, 核对过: true })).ok).toBe(true);
+  });
+  it("改发票号码不变：别的订单在用同号时改含几单 / 整张金额被拒，话里带订单清单", async () => {
+    const a = await 录(项目甲, "D1", { amount: 1000, orderCount: 2, invoiceTotal: 1500 });
+    const b = await 录(项目乙, "D1", { amount: 500, 核对过: true });
+    if (!a.ok || !b.ok) throw new Error("x");
+    const r = await 以(财务, () => 改发票({ ...财务 }, b.id, 票("D1", { amount: 500, orderCount: 3, invoiceTotal: 1500 })));
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining(同号声明不能改话) });
+    expect((r as { error: string }).error).toContain("编造订单甲");
   });
   it("改发票换号码：首张被别的订单引用时不能换号；普通换号按新号码重判；号码不变改金额也控整张总额", async () => {
     const a = await 录(项目甲, "H1", { amount: 1000, orderCount: 2, invoiceTotal: 1500 });

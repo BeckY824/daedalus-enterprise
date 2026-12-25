@@ -9,6 +9,11 @@ import { 原负责人回避, 回避豁免, 冷却客户的 } from "@/lib/project
 import { 冷却起点 } from "./pool-cooldown";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 回避分配话们 } from "./pool-say";
+import { 客户冷却问题 } from "./return-cooldown-db";
+import type { 冷却设置 } from "./return-cooldown";
+import type { Prisma } from "@/generated/prisma";
+import { 客户显名, 显名列 } from "./customer-title";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { SessionUser } from "@/lib/auth";
 import { 忘掉企业版范围 } from "./visibility";
 
@@ -30,6 +35,32 @@ export async function 回避的公海客户(me: SessionUser, ids: string[]): Pro
 
 /** 挡住的客户那一句：不带客户名（回避的人看不到这位客户） */
 export const 回避分客户话 = (几位: number) => `${几位 > 1 ? `${几位} 位客户` : "这位客户"}是从你名下进公海的，按规矩回避：请别的管理分配`;
+
+/** 接手人自己放回过（被收回过）、还在冷却的客户：记进 挡（id → 原因），回是否挡住。判定就是 客户冷却问题，和项目那一行同一份；分配是上级操作，经上级 = true */
+export async function 记接手冷却(挡: Map<string, string>, id: string, 给: string, 操作人: string, db?: Prisma.TransactionClient, 设置?: 冷却设置): Promise<boolean> {
+  const 话 = await 客户冷却问题([id], 给, 操作人, undefined, true, db, 设置);
+  if (话) 挡.set(id, 话);
+  return !!话;
+}
+
+/**
+ * 批量分配客户前查接手人冷却（T-1104）：只跳过那几位（挡），别的照分。系统管理员分配照原来的规矩：有一位就整批拒（error），写库时也不另查（挡 不给）
+ */
+export async function 分配冷却(me: SessionUser, ids: string[], 给: string): Promise<{ error: string } | { error?: undefined; 挡?: Map<string, string> }> {
+  const 有 = await 客户冷却问题(ids, 给, me.id, undefined, true);
+  if (await 回避豁免(me)) return 有 ? { error: 有 } : {};
+  const 挡 = new Map<string, string>();
+  if (有) for (const id of new Set(ids)) await 记接手冷却(挡, id, 给, me.id);
+  return { 挡 };
+}
+
+/** 跳过的那几位：逐位写名字（和公海列表同一个叫法，整串是号码的打码）和原因，超过 10 位写「等 n 位」 */
+export async function 接手冷却话(挡: ReadonlyMap<string, string> | undefined): Promise<string> {
+  if (!挡?.size) return "";
+  const 前 = [...挡].slice(0, 10);
+  const 名 = new Map((await 看全部(() => 分段查(前.map(([id]) => id), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 显名列 })))).map((c) => [c.id, 号码型名打码(客户显名(c))]));
+  return `没分：${前.map(([id, 话]) => `${名.get(id) ?? "（已删除）"}（${话}）`).join("、")}${挡.size > 10 ? `等 ${挡.size} 位` : ""}`;
+}
 
 /** 勾了的里面，没直接分到、却跟着同一客户整包走了的（客户随项目、项目随客户） */
 export type 随带分出 = { 客户: string[]; 项目: string[]; 话: string };

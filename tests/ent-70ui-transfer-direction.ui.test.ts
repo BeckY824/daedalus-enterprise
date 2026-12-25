@@ -24,6 +24,8 @@ beforeAll(async () => {
     window.__dlg=(分布)=>root.render(<ConfigProvider locale={zhCN}><App>
       <TransferDialog open onClose={()=>{}} 题='把 3 位客户转给' 人们={人们} 标签分布={分布} 原因选项={[]} 做={async(id,因,向)=>{window.__做={to:id,向};return{ok:true}}}
         自动={{预看:async()=>({可:3,不可:[],定向:{候选表,默认线:'内贸'}}),做:async()=>({ok:false,error:'x'})}}/></App></ConfigProvider>);
+    window.__gate=()=>root.render(<ConfigProvider locale={zhCN}><App>
+      <TransferDialog open onClose={()=>{}} 题='把客户转让给' 人们={人们} 原因选项={[]} 门槛={{字:10,词:5}} 自己='u1' 做={async()=>({ok:true})}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -131,5 +133,13 @@ it("批量转让框：没标线的照旧两条都能选", async () => {
     expect(await page.getByTestId("transfer-direction-label").count()).toBe(0);
     await page.getByTestId("transfer-direction").click();
     expect(await 方向项(page)).toEqual([{ 字: "内贸", 禁: false }, { 字: "外贸", 禁: false }]);
+  } finally { await page.close(); }
+});
+
+it("原因直接写开着（给了门槛）：批量转让框打开不崩", async () => {
+  const { page, errors } = await 开(1280, "__gate", null);
+  try {
+    expect(await page.getByRole("dialog").getByLabel("转给谁").count()).toBe(1);
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

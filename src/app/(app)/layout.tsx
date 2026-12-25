@@ -21,6 +21,7 @@ import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
 import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
 import { 自定产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
+import { 页面停用清理 } from "@/lib/enterprise/coach-rec-keep-old";
 import { 演示登录 } from "@/app/login/demo-actions";
 import { 全局搜索, 最近客户 } from "./global-search";
 import { 读视图名单, 有切换视图, 视图身份说明 } from "@/lib/enterprise/view-as-menu";
@@ -31,6 +32,8 @@ import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 读AI计次, 不计次 } from "@/lib/ai-meter";
 import { AiMeterProvider } from "@/components/AiCost";
 import { ReceiveOffProvider } from "@/components/ReceiveOffNotice";
+import { 原因手写Provider } from "@/components/ReasonWriteGate";
+import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 自建会被拦, 自建提前话 } from "@/lib/enterprise/receive-create-ui";
 import { 记下分机留存起 } from "@/lib/phone-dedupe";
 import { ShortcutProvider } from "@/components/Shortcut";
@@ -132,6 +135,7 @@ export default async function AppLayout({
 
   // 财务和系统管理员左栏多一项「开票」（E-593）；别人没有这一项，地址直开也回首页
   const 有开票入口 = 是企业版 && !user.视图由 && (await 能用开票列表(user));
+  const 留旧录音 = 是企业版 && (await 页面停用清理());
   const 有教练台入口 = await 教练台入口of(user);
   const 有能力矩阵入口 = await 能力矩阵入口of(user);
   // 话术库（6.3）：功能开关开着才有左栏入口；关着时页面本身也是 404
@@ -192,7 +196,7 @@ export default async function AppLayout({
   const desktop = /Electron\//.test(ua);
   const workspace = workspaces.find(w => w.id === user.workspaceId);
   // 场景引导（7.1）：开关开着 && 这个账号没有「已看过」标记才查；会话里已带 guideSeen，老账号 / 已看过 / 开关关 = 一次查询都不加
-  const 引导 = 带通知 ? await 读引导状态(user.id, user.guideSeen) : null;
+  const 引导 = 带通知 && !user.视图由 ? await 读引导状态(user.id, user.guideSeen) : null;
   const 引导props = 引导?.弹
     ? await (async () => {
         const 身份 = await 引导身份of(user.id).catch((e: unknown) => {
@@ -205,7 +209,7 @@ export default async function AppLayout({
       })()
     : null;
   // 新成员首次登录提示「周末、节假日也接收」已打开（E-1240）：只给记过「待提示」且能接收线索的人；先查待提示格（读设置缓存），没格就不再查别的
-  const 弹接收提示 = 带通知 && (await 要弹接收提示(user.id).catch(() => false));
+  const 弹接收提示 = 带通知 && !user.视图由 && (await 要弹接收提示(user.id).catch(() => false));
   // 网页版不再有试用期：只有一个长期运行的共享工作区，横条整条去掉了（2026-09-16）。
   // 到期只读那套机制还在 computeWritable 里，共享工作区靠 paidUntil 设在很远来绕过它——
   // 机制留着是因为运营台还要用它停用工作区，不是因为网页版还在计时。
@@ -223,6 +227,7 @@ export default async function AppLayout({
     <BusinessProvider value={business} timeZone={businessTimeZone()}>
       {/* 反馈：托管版和桌面端有我们这个云可发，自部署的开源版没有，按钮改去 GitHub issues；企业版不放反馈键 */}
       <AiMeterProvider 初值={AI计次}>
+      <原因手写Provider 门槛={是企业版 && 原因填写开着() ? await 读原因门槛() : null}>
       <ReceiveOffProvider 关着={await 自建会被拦(user.id)} 我={user.id} 话={await 自建提前话(user.id)}>
       <ResearchEntryProvider value={背调有入口(process.env, 有AI) && (!企业版() || (await 客户背调开着() && 能首页背调(user, await 权限组织())))}>
       {/* 记沟通时客户没有在推项目：「建一个培育项目」的两个动作（T-0763） */}
@@ -237,10 +242,11 @@ export default async function AppLayout({
         workspace={workspace ? { name: workspace.name } : undefined}
         要跟={要跟}
         desktop={desktop}
-        反馈去向={企业版() ? "none" : multiTenant() ? "cloud" : "github"}
+        反馈去向={是企业版 ? "none" : multiTenant() ? "cloud" : "github"}
         // 企业版只用项目一条线：左栏和 ⌘K 没有商机，线索叫「新线索」（lib/enterprise/project-only.ts）
-        企业版项目={企业版() && business.projectMode === true}
-        企业版={企业版()}
+        企业版项目={是企业版 && business.projectMode === true}
+        企业版={是企业版}
+        留旧录音={留旧录音}
         有开票入口={有开票入口}
         有教练台入口={有教练台入口}
         有能力矩阵入口={有能力矩阵入口}
@@ -293,6 +299,7 @@ export default async function AppLayout({
       </QuickNurtureProvider>
       </ResearchEntryProvider>
       </ReceiveOffProvider>
+      </原因手写Provider>
       </AiMeterProvider>
     </BusinessProvider>
     </ShortcutProvider>

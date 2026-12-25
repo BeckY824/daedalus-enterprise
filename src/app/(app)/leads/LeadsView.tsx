@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import ReceiveOffNotice from "@/components/ReceiveOffNotice";
 import CopyValue from "@/components/CopyValue";
 import AttachmentsPanel from "@/components/AttachmentsPanel";
@@ -61,7 +62,7 @@ type Row = {
   updatedAt: string;
 };
 
-export default function LeadsView({
+function LeadsView({
   rows,
   总数,
   users,
@@ -102,6 +103,7 @@ export default function LeadsView({
    */
   联系人附件?: boolean;
 }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   /** 去别的页 / 详情：等新页时顶上的条亮（lib/nav-pending.ts） */
   const 去页 = useNavGo();
@@ -315,7 +317,7 @@ export default function LeadsView({
         ) : r.status === "已转化" ? (
           // 并到了一位已经关联着别的线索的客户（J-024，Lead.customerId 唯一）：没有直接的关联，按电话去客户列表找
           <RowLink href={`/customers?keyword=${encodeURIComponent(r.phone && !r.phone.includes("*") ? r.phone : r.name)}`}>查看{b.customer} ›</RowLink>
-        ) : (
+        ) : 视图中 ? null : (
           <Space size={2}>
             <Button
               type="link"
@@ -382,13 +384,13 @@ export default function LeadsView({
         extra={
           <Space>
             {线索分配开着 && <AssignedOutButton />}
-            <Button
+            {!视图中 && <Button
               type="primary"
               icon={<PlusOutlined />}
               onClick={新建}
             >
               新建线索
-            </Button>
+            </Button>}
           </Space>
         }
       />
@@ -411,7 +413,7 @@ export default function LeadsView({
         空态={{
           title: "还没有线索",
           hint: `线索是还没确认要不要跟的人。确认要跟了就转成${b.customer}，之后的跟进、商机、${签约叫(b)}都在${b.customer}那边走。`,
-          primary: { label: "新建第一条线索", onClick: 新建 },
+          primary: 视图中 ? undefined : { label: "新建第一条线索", onClick: 新建 },
         }}
         批量={能自动分配 && !没开通自动 ? (选中, 清空, 选中行) => (
           <Button size="small" icon={<ThunderboltOutlined />} onClick={() => void 批量自动分(选中, 清空, 选中行)}>自动分配</Button>
@@ -548,3 +550,6 @@ export default function LeadsView({
     </>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(LeadsView, { 能自动分配: false });

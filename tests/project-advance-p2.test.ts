@@ -59,7 +59,7 @@ describe("企业版推进 / 终止（P2）", () => {
         { userId: 成员.id, managerId: 经理.id },
       ],
     });
-    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 成员.id } })).id;
+    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 成员.id, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
     vi.stubEnv("CRM_ENTERPRISE", "1");
     await setSetting("enterprise.rule.org_scope", true);
     await 设(规则());

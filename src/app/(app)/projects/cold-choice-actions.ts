@@ -15,7 +15,7 @@ import { 放回公海 } from "@/lib/project/db";
 import { recordAudit } from "@/lib/audit";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 项目放回公海通知 } from "@/lib/enterprise/notice-sources";
-import { 选的原因 } from "@/lib/enterprise/dict";
+import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
 import { 看全部 } from "@/lib/team-scope";
 import { 终止项目进程 } from "./actions";
 
@@ -26,12 +26,14 @@ import { 终止项目进程 } from "./actions";
  * 每次照记日志：这里一条「把项目放回线索公海」（同现有放回），三选一动作再记一条三选一审计（调用处）。
  */
 async function 三选一放回(me: Awaited<ReturnType<typeof requireUser>>, projectId: string, 原因: string | null, 读于: Date) {
+  const 缺 = await 项目退回缺原因(原因);
+  if (缺) return { ok: false as const, error: 缺 };
   const 轮 = await prisma.entProjectCold.findUnique({ where: { projectId }, select: { coldDay: true, deferCount: true, deferNext: true } });
   const 原负责人 = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true, customerId: true, name: true } })).catch(() => null);
   const r = await 放回公海(me, projectId, 原因, { 跳过限额: true, 三选一: { 读于, 轮 } });
   if (!r.ok || "待审批" in r) return { ok: false as const, error: r.ok ? "退回没有成功，刷新看看" : r.error };
   if (原负责人) {
-    const 选 = await 选的原因("recycle", 原因).catch(() => null);
+    const 选 = await 收原因("recycle", "项目退公海", 原因).catch(() => null);
     await 记放回留痕(me, [{ 类: "Project", id: projectId, 客户id: 原负责人.customerId, 原负责人: 原负责人.ownerId || null, 名: 原负责人.name }], 选?.ok ? 选.值 : null).catch(() => null);
   }
   const 选了 = typeof 原因 === "string" && 原因.trim() ? 原因.trim() : null;
@@ -58,7 +60,7 @@ export async function 冷项目三选一(projectId: string, 选: "结束项目" 
     if (选 === "继续跟") r = await 冷项目继续跟(me, projectId);
     else if (选 === "结束项目") {
       // 照「判无效」那一支：无效原因必选（字典 invalid）
-      if (!(typeof 附?.无效原因 === "string" && 附.无效原因.trim())) return { ok: false as const, error: "请选无效原因" };
+      if (!(typeof 附?.无效原因 === "string" && 附.无效原因.trim())) return { ok: false as const, error: 收手写() ? "请写明原因" : "请选无效原因" };
       const 终 = await 终止项目进程(projectId, { 备注: 附?.备注 ?? null, 无效原因: 附.无效原因, 凭证: 附?.凭证 ?? null });
       r = 终;
       // 市场建的线索只是送了复核、项目没结束：照实记（T-0884）

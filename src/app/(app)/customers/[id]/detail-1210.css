@@ -36,7 +36,6 @@
 .aicard-body { overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; max-height: min(60vh, 520px); overflow-y: auto; }
 .aicard-live:focus { outline: none; }
 .aicard-msg { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--hover); color: var(--ink); line-height: 1.6; }
-.aicard-msg.is-warn { border-inline-start: 3px solid var(--text-muted); }
 .aicard-sec { width: 100%; min-width: 0; }
 .aicard-h { margin: 0 0 4px; color: var(--ink-soft); font-size: var(--fs-note); font-weight: 600; }
 .aicard-p { margin: 0; color: var(--ink); line-height: 1.6; }
@@ -62,3 +61,5 @@
    判断靠页签链接里的等待标记（LinkPending 在等时画 .nav-pend）；页签行自己也在 .cd-zb 里，一起淡，点击不受影响（只动透明度） */
 :root:root .rec-zone .cd-zb { transition: opacity var(--t) var(--ease); }
 :root:root .rec-zone:has(.cd-pj-pill > .nav-pend) .cd-zb { opacity: 0.6; }
+/* 手写原因那一形态的确认钮（T-1086）：触屏点击区补齐；点选的照旧 */
+@media (max-width: 767px), (pointer: coarse) { .cd-cold-choice-write > .ant-btn { min-height: var(--hit-touch); } }

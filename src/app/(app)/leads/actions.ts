@@ -1,5 +1,6 @@
 "use server";
 
+import { 首条沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import { 记成进程话, type 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { hasVisibleText } from "@/lib/form-validation";
@@ -33,6 +34,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 公海线索先领取话 } from "@/lib/enterprise/pool-rules";
 import { 公海客户要先领取 } from "@/lib/enterprise/pool-customer-guard";
+import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 真删挡 } from "@/lib/enterprise/soft-delete";
 import { 认跟进方式 } from "@/lib/enterprise/dict";
 import { 线索建项目 } from "@/lib/project/from-lead";
@@ -193,7 +195,7 @@ export async function deleteLeads(ids: string[]) {
  * 规则要在事务外读（事务里读设置会卡住）。返回 null = 不建；{ error } = 超上限或首条跟进不对，转化整个不做。
  * 首条跟进必带（10-26 验收 #13），和建档向导同一套规整：开了超时回收要填下一步时间，没开时选填
  */
-async function 转项目前查(b: { projectMode?: boolean }, me: { id: string }, ownerId: string, 跟进: 向导跟进 | undefined, 号: { phone: string | null; customerId?: string }): Promise<null | { 建: true; 跟进: 规整好的沟通 } | { error: string; 缺手机号?: true }> {
+async function 转项目前查(b: { projectMode?: boolean }, me: { id: string }, ownerId: string, 跟进: 向导跟进 | undefined, 号: { phone: string | null; customerId?: string }): Promise<null | { 建: true; 跟进: 规整好的沟通; 联系人Id?: string | null; 记进程?: boolean } | { error: string; 缺手机号?: true; 缺联系人?: 缺联系人 }> {
   if (!企业版() || b.projectMode !== true) return null;
   if (!跟进 || typeof 跟进 !== "object") return { error: "转成项目要记一条首条跟进：这次和对方聊了什么" };
   const 规则 = await 生效组织规则();
@@ -206,8 +208,15 @@ async function 转项目前查(b: { projectMode?: boolean }, me: { id: string },
     const 超 = await 超上限(prisma, 规则, ownerId, { phase: "线索", result: null });
     if (超) return { error: 超 };
   }
-  return { 建: true, 跟进: 好 };
+  // 沟通须有联系人（T-0727）：新建客户的不挡（建得出联系人就带上，建不出就记进程，线索建项目里定）；挂已有客户的几位认不出才让人点
+  if (!号.customerId) return { 建: true, 跟进: 好 };
+  const 首联 = await 首条沟通闸(号.customerId, 好.type, 跟进);
+  if (!首联.ok) return { error: 首联.error, 缺联系人: 首联.缺联系人 };
+  return { 建: true, 跟进: 好, 联系人Id: 首联.contactId, 记进程: 首联.记进程 };
 }
+
+/** 这次建的项目，首条那句话是不是记成了进程（刚建的项目上只有建时那一条） */
+const 记成了进程 = async (tx: Pick<Prisma.TransactionClient, "entProjectNote">, projectId: string) => (await tx.entProjectNote.count({ where: { projectId } })) > 0;
 
 async function 转项目之后(user: Actor, lead: { name: string }, customerId: string, projectId: string | undefined, 跟进?: Parameters<typeof 带出下一步>[1]) {
   if (!projectId) return;
@@ -316,18 +325,20 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
       // 公海里的客户没有负责人：salesOwner 还挂着原负责人或占位账号「（无负责人）」，别说成现负责人（11-03 测试 B7-5）
       const 在公海 = !!dup.pool || /^（.*）$/.test(dup.salesOwner.name);
       const 负责人 = 在公海 ? "公海" : dup.salesOwner.name;
+      // T-1123：公海客户名整串是号码要打码；只认公海行（在公海 还含占位负责人，不拿它判）
+      const 客户名 = 公海名打码(dup.name, !!dup.pool);
       // P-公海-08：客户公海里的客户并不过去，先领取（只认公海行；占位负责人但不在公海的照旧能并）。判断共用 pool-customer-guard
       const 先领取 = 能并 && !!(await 公海客户要先领取(tx, dup.id));
       return {
         ok: false as const,
         error: 先领取
-          ? `${phone ? "电话" : "邮箱"}已经是${b.customer}「${dup.name}」（在公海里）的${依据}。${公海线索先领取话}`
+          ? `${phone ? "电话" : "邮箱"}已经是${b.customer}「${客户名}」（在公海里）的${依据}。${公海线索先领取话}`
           : 能并
-          ? `${phone ? "电话" : "邮箱"}已经是${b.customer}「${dup.name}」（${在公海 ? "在公海里" : `负责人：${负责人}`}）的${依据}，可以把这条线索并到这位${b.customer}，不用另建档案`
+          ? `${phone ? "电话" : "邮箱"}已经是${b.customer}「${客户名}」（${在公海 ? "在公海里" : `负责人：${负责人}`}）的${依据}，可以把这条线索并到这位${b.customer}，不用另建档案`
           : 看得到(dup, 读我)
-          ? `${phone ? "电话" : "邮箱"}已经是同事 ${负责人} 的${b.customer}「${dup.name}」的${依据}。同事的${b.customer}只能看，并不过去：可以把线索负责人改成 ${负责人} 由他来并，或者请${企业版() ? "总管理" : "老板"}并`
+          ? `${phone ? "电话" : "邮箱"}已经是同事 ${负责人} 的${b.customer}「${客户名}」的${依据}。同事的${b.customer}只能看，并不过去：可以把线索负责人改成 ${负责人} 由他来并，或者请${企业版() ? "总管理" : "老板"}并`
           : `${phone ? "电话" : "邮箱"}已经是同事 ${负责人} 名下一位${b.customer}的${依据}。你看不到这位${b.customer}，并不过去：可以把线索负责人改成 ${负责人} 由他来并，或者请${企业版() ? "总管理" : "老板"}并`,
-        撞号: { 客户名: 能并 ? dup.name : null, 负责人, customerId: 能并 ? dup.id : null, 能并, ...(在公海 ? { 在公海 } : {}), ...(先领取 ? { 先领取 } : {}) } satisfies 线索撞号,
+        撞号: { 客户名: 能并 ? 客户名 : null, 负责人, customerId: 能并 ? dup.id : null, 能并, ...(在公海 ? { 在公海 } : {}), ...(先领取 ? { 先领取 } : {}) } satisfies 线索撞号,
       };
     }
 
@@ -394,7 +405,8 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
     }
     await tx.lead.update({ where: { id }, data: { customerId: customer.id } });
     const projectId = 项目 ? await 线索建项目(tx, { 线索名: lead.name, leadId: id, customerId: customer.id, ownerId: lead.ownerId ?? user.id, creatorId: user.id, 跟进: 项目.跟进, 分配方式: await 系统建项目分配方式(tx, lead.ownerId ?? user.id, user.id) }) : undefined;
-    return { ok: true as const, customerId: customer.id, projectId, ...(邮箱占着 ? { 提示: 邮箱没带话 } : {}) };
+    const 提示 = [邮箱占着 ? 邮箱没带话 : null, projectId && await 记成了进程(tx, projectId) ? 记成进程话() : null].filter(Boolean).join("；");
+    return { ok: true as const, customerId: customer.id, projectId, ...(提示 ? { 提示 } : {}) };
   });
 
   if (!outcome.ok) return outcome;
@@ -421,7 +433,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
  * Lead.customerId 是唯一的：那位客户已经关联着另一条线索（同一个人从两个渠道来过）时，
  * 原来那条的关联不动，这一条只标已转化、备注里写明并到了谁。
  */
-export async function mergeLeadInto(leadId: string, customerId: string, 跟进?: 向导跟进): Promise<{ ok: true; customerId: string; projectId?: string } | { ok: false; error: string }> {
+export async function mergeLeadInto(leadId: string, customerId: string, 跟进?: 向导跟进): Promise<{ ok: true; customerId: string; projectId?: string; 提示?: string } | { ok: false; error: string; 缺联系人?: 缺联系人 }> {
   const user = await requireUser();
   const 老入口 = await 只用项目挡老入口("线索");
   if (老入口) return { ok: false as const, error: 老入口 };
@@ -445,7 +457,7 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
   const 对得上 = 条件 !== null && (await prisma.customer.count({ where: { AND: [{ id: customerId }, 条件] } })) > 0;
   if (!对得上) return { ok: false, error: `线索${邮箱 ? "邮箱" : "电话"}和${b.customer}「${customer.name}」对不上，不能并` };
   const 项目 = await 转项目前查(b, user, lead.ownerId ?? user.id, 跟进, { phone: lead.phone, customerId });
-  if (项目 && "error" in 项目) return { ok: false, error: 项目.error, ...(项目.缺手机号 ? { 缺手机号: true as const } : {}) };
+  if (项目 && "error" in 项目) return { ok: false, error: 项目.error, ...(项目.缺手机号 ? { 缺手机号: true as const } : {}), ...(项目.缺联系人 ? { 缺联系人: 项目.缺联系人 } : {}) };
   const 自建挡 = 项目 ? await 自建不接收问题(user.id, lead.ownerId ?? user.id) : null; // 并进现有客户只在建项目时才算新增
   if (自建挡) return { ok: false, error: 自建挡 };
 
@@ -467,7 +479,7 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
         ?? await tx.contact.findFirst({ where: { customerId }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true } });
       if (人) await 线索附件转给联系人(tx, leadId, 人.id);
     }
-    return { projectId: 项目 ? await 线索建项目(tx, { 线索名: lead.name, leadId, customerId, ownerId: lead.ownerId ?? user.id, creatorId: user.id, 跟进: 项目.跟进, 分配方式: await 系统建项目分配方式(tx, lead.ownerId ?? user.id, user.id) }) : undefined };
+    return { projectId: 项目 ? await 线索建项目(tx, { 线索名: lead.name, leadId, customerId, ownerId: lead.ownerId ?? user.id, creatorId: user.id, 跟进: 项目.跟进, ...(项目.联系人Id ? { 联系人Id: 项目.联系人Id } : 项目.记进程 ? { 联系人Id: null } : {}), 记进程: 项目.记进程, 分配方式: await 系统建项目分配方式(tx, lead.ownerId ?? user.id, user.id) }) : undefined };
   });
   if (!结果) return { ok: false, error: "这条线索刚刚已经转化过了，刷新看看" };
 
@@ -480,5 +492,5 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
   revalidatePath("/leads");
   revalidatePath("/customers");
   revalidatePath(`/customers/${customerId}`);
-  return { ok: true, customerId, projectId: 结果.projectId };
+  return { ok: true, customerId, projectId: 结果.projectId, ...(项目?.记进程 ? { 提示: 记成进程话() } : {}) };
 }

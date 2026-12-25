@@ -122,15 +122,18 @@ export const 草稿到期给人看 = (r: 草稿行, 现在: number): Date | null
 export const 草稿该提醒 = (r: 草稿行, 现在: number): boolean => !草稿提醒过(r) && 现在 - 草稿起点(r).getTime() >= 草稿提醒天 * 天毫秒;
 /** 没提醒过的一律不删（先提醒、满一天再删） */
 export const 草稿该删 = (r: 草稿行, 现在: number): boolean => 草稿提醒过(r) && 现在 >= 草稿到期(r).getTime();
-export const 音频该删 = (r: { createdAt: Date }, 现在: number): boolean => 现在 - r.createdAt.getTime() >= 音频保留天 * 天毫秒;
 /** 系统自动删的（到期、项目进公海 / 回收站、成员停用）：error 带这个头，清理一轮删完文件按它给录的人发通知 */
 export const 自动删头 = "【自动删除】";
+/** 项目进公海 / 回收站、成员停用而放弃的：文件留这么久才删，这期间撤销、恢复、重新启用能原样回来（T-0889） */
+export const 放弃留存毫秒 = 24 * 60 * 60 * 1000;
+/** 「没发出、还在的」录音：进公海 / 回收站 / 停用时收起的、确认框里数的，是同一批 */
+export const 没发出条件 = { status: { notIn: ["已发出", "已放弃"] as string[] }, deletedAt: null };
 export const 自动删话 = {
   到期: `没发出的草稿放满 ${草稿保留天} 天，已自动删除`,
   项目没了: "项目进了公海或被删除，没发出的录音已自动删除",
   停用: "成员停用，没发出的录音已自动删除",
 } as const;
-/** 容量闸：录音目录超过 5GB 或者磁盘剩不到 3GB 就不让开始新的录音 / 传文件；磁盘剩不到 1GB 连正在传的片也不收 */
+/** 点评的容量闸（沟通的另算，见 coach-rec-storage.ts）：录音目录扣掉沟通那部分超过 5GB 或者磁盘剩不到 3GB 就不让开始新的录音 / 传文件；磁盘剩不到 1GB 连正在传的片也不收 */
 export const 录音目录上限字节 = 5 * 1024 ** 3;
 export const 磁盘至少剩字节 = 3 * 1024 ** 3;
 export const 收片磁盘至少剩字节 = 1024 ** 3;
@@ -173,7 +176,14 @@ export function 读段片(seg: unknown, seq: unknown): { 段: number; 片: numbe
   return { 段, 片 };
 }
 
-export type 录音行 = { authorId: string; status: string; projectId: string; deletedAt?: Date | null; audioPurgedAt?: Date | null; error?: string | null };
+/** 录音用途（T-0519）：点评 = 录音点评；沟通 = 记沟通时录的，谁能录在 follow-rec.ts。没写的当点评 */
+export const 录音用途 = ["点评", "沟通"] as const;
+/** 查库时只要这几种用途的条件：两种都要 = 不加条件；一种都没有 = 查不到任何行（不能变成全查） */
+export const 用途条件 = (用途们: readonly string[]): { purpose?: string } => (录音用途.every((x) => 用途们.includes(x)) ? {} : { purpose: 用途们[0] ?? "" });
+/** 通知里怎么叫 */
+export const 录音叫法 = (r: { purpose?: string }) => (r.purpose === "沟通" ? "沟通录音" : "录音点评");
+export type 录音用途 = (typeof 录音用途)[number];
+export type 录音行 = { purpose?: string; authorId: string; status: string; projectId: string; deletedAt?: Date | null; audioPurgedAt?: Date | null; error?: string | null };
 
 /** 能不能在这个项目上开始录 / 传：就是 能发主题（不新增规则） */
 export function 能开始录音(me: 谁, p: 主题项目, org: 组织 | null): boolean {
@@ -188,8 +198,9 @@ export function 不能开始话(me: 谁, p: 主题项目, org: 组织 | null): s
 }
 
 /** 传片、传完：录的人本人、还在上传中、而且现在仍能对这个项目发（开始以后被停了角色、项目进了公海的，下一片就拒） */
-export function 能传片(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): boolean {
-  return !r.deletedAt && r.authorId === me.id && r.status === "上传中" && 能开始录音(me, p, org);
+/** 能录：沟通用途由调用方按 follow-rec.ts 算好传进来；不传 = 点评那套 */
+export function 能传片(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null, 能录 = 能开始录音(me, p, org)): boolean {
+  return !r.deletedAt && r.authorId === me.id && r.status === "上传中" && 能录;
 }
 /** 录着时服务端不再收的真原因：接口的 error 就是这几句，面板（panel-util.ts 被拒话）照着认，不说「已经放弃了」「在别处已经结束」 */
 export const 停录因 = { 公海: "项目进了公海", 删除: "项目已删除", 恢复过: "项目进过公海或被删除过", 没权限: "你没有权限再录这个项目" } as const;
@@ -204,12 +215,12 @@ function 停录因of(me: 谁, p: 主题项目, org: 组织 | null): string {
   if (!org || !能看项目(me, p, org)) return 停录因.没权限;
   return p.deletedAt ? 停录因.删除 : p.pooledAt ? 停录因.公海 : 停录因.没权限;
 }
-export function 不能传片话(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): string | null {
-  if (能传片(me, r, p, org)) return null;
+export function 不能传片话(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null, 能录 = 能开始录音(me, p, org)): string | null {
+  if (能传片(me, r, p, org, 能录)) return null;
   if (r.deletedAt || r.status === "已放弃") {
     if (r.authorId !== me.id || r.error !== `${自动删头}${自动删话.项目没了}`) return "这条录音已经放弃了";
     // 服务端自动放弃的；项目又领走 / 恢复了、现在还能录的，说是进过
-    return 能开始录音(me, p, org) ? 停录因.恢复过 : 停录因of(me, p, org);
+    return 能录 ? 停录因.恢复过 : 停录因of(me, p, org);
   }
   if (r.authorId !== me.id) return "只有录的人能接着传";
   if (r.status !== "上传中") return "这条录音已经传完了";
@@ -240,7 +251,9 @@ export function 不能放弃话(me: 谁, r: 录音行): string | null {
  * 项目在公海 / 回收站（冻结）里：能听的照样能听（只读，同主题冻结了照样看得到）
  */
 export function 能听原声(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): boolean {
-  if (r.deletedAt || r.audioPurgedAt || !org || !能看项目(me, p, org)) return false;
+  if (r.deletedAt || r.audioPurgedAt || !org) return false;
+  if (r.purpose === "沟通") return r.authorId === me.id && r.status !== "已放弃"; // 没保存的只有本人，看不到项目也听得了（售后回访）；保存后走 follow-rec-saved.ts
+  if (!能看项目(me, p, org)) return false;
   if (r.authorId === me.id) return r.status !== "已放弃";
   return r.status === "已发出" && p.ownerId === me.id;
 }

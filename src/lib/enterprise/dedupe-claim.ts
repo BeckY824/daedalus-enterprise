@@ -37,6 +37,8 @@ import { 新项目起点 } from "@/lib/project/first-node-db";
 import { 重复咨询来源 } from "@/lib/project/system-created";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 记沟通标记 } from "@/lib/project/stage-gates";
+import { 建时记进程 } from "@/lib/project/process-note";
+import { 项目沟通闸 } from "./follow-contact-gate";
 import { 项目名上限, type 规整好的沟通 } from "@/lib/project/wizard";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 项目变了 } from "./assign-write";
@@ -248,15 +250,27 @@ export function 挑不到话(为什么: string): string {
 /**
  * 在领到的项目上记那条沟通（事务里，查重领取用）：记的人 = 市场成员，挂这条项目当时的节点；下一步是负责人的格，不写（同组员记，11-19）。
  * 不过 记项目沟通 那道「谁能记」：这一笔就是 F-016 开的例外，事务里刚把项目给了接手人。
+ * 挂到原有项目、认不出联系人（项目没有主联系人、客户也不是只有一位，T-0727「闸不挡主动作」）：领取照成，那句话记成这个项目的进程，
+ * 回空串（没有沟通可挂附件、不动最近跟进时间）。
  * 建项目带出（必传，不给默认值：新调用方得自己说清）：项目是同一个事务里刚建的（查重领取建线索项目）传 true——M-公海-54 建项目 + 首条沟通合计 1 次，
  * 沟通日期补录早了也照样回满额度（FollowUpProject.withProjectCreate，tri-state-quota.ts 额度沟通日of）；挂的是原有项目传 false
  */
 export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的人: string, projectId: string, 好: 规整好的沟通, now: Date, 建项目带出: boolean): Promise<string> {
   return 看全部(async () => {
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, customerId: true, contactId: true, node: true, phase: true, pooledAt: true, result: true } });
+    const p = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, customerId: true, contactId: true, node: true, phase: true, pooledAt: true, result: true } });
     if (!p || p.pooledAt || p.result) throw new 查重领取作废("要挂沟通的项目刚被人动过（结束了或回了公海），这次没领");
+    let contactId = p.contactId;
+    if (!contactId && !建项目带出) {
+      const 判 = await 项目沟通闸(tx, p, 好.type, null);
+      if (!判.ok) {
+        await 建时记进程(tx, { projectId: p.id, node: p.node, ownerId: 记的人, content: 好.content, occurredAt: 好.occurredAt });
+        await 清历史隐藏标记(tx, p.customerId);
+        return "";
+      }
+      contactId = 判.contactId;
+    }
     const 跟进 = await tx.followUp.create({
-      data: { type: 好.type, method: 好.method, initiator: 好.initiator, content: 好.content, occurredAt: 好.occurredAt, title: "", status: "已完成", customerId: p.customerId, contactId: p.contactId, ownerId: 记的人 },
+      data: { type: 好.type, method: 好.method, initiator: 好.initiator, content: 好.content, occurredAt: 好.occurredAt, title: "", status: "已完成", customerId: p.customerId, contactId, ownerId: 记的人 },
     });
     // 二期（P-沟通-16 ③）：E-564 定 5 个入口都标，重复标记和「未计入」标签都走正常判定
     await 记重复标记(tx, 跟进.id);

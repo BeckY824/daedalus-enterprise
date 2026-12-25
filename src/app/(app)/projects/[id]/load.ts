@@ -1,4 +1,6 @@
 import { prisma, defaultClient } from "@/lib/prisma";
+import { 时限标签, 读进程段, 可选联系人of } from "./load-process";
+import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 页面财务等待 } from "@/lib/project/finance-required-db";
 import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -24,7 +26,7 @@ import { 来源字, 人名显示, 是重复咨询, 是仅记录用, 仅记录用
 import { 客户其他在推项目, 重复咨询原始客户 } from "@/lib/enterprise/repeat-inquiry";
 import { 页面可选项, 预读页面字典, 页面字典, 可选名们, 已签收认法, 运输中认法, type 字典种类 } from "@/lib/enterprise/dict";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 视图中跳过 } from "@/lib/enterprise/view-as";
+import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 读项目类别现状 } from "@/lib/enterprise/reason-class-edit";
 import { 算AI卡入口 } from "@/lib/ai-card-entry";
 import { 清空项目钱, 项目金额遮 } from "@/lib/project/amount-mask";
 import { 读删除头 } from "../../delete-requests/setting"; import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 能领公海, 转让为什么不给, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 能填结算, 只读角色, 只看的人, 只看某人要改话, type 权限项目 } from "@/lib/enterprise/permissions";
@@ -66,7 +68,7 @@ import { 离职交接走了 } from "@/lib/enterprise/offboard-scope";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
-import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view"; import { 别线自己的项目, 空所在地 } from "@/lib/enterprise/pool-line-own-project"; import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 有收回痕SQL } from "@/lib/enterprise/return-cooldown-db"; import { 我写的沟通, 本人传的附件, type 我写的一页 } from "@/lib/enterprise/pool-line-own-talk";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view"; import { 别线自己的项目, 空所在地 } from "@/lib/enterprise/pool-line-own-project"; import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 有收回痕SQL } from "@/lib/enterprise/return-cooldown-db"; import { 我写的沟通, 本人传的附件, type 我写的一页 } from "@/lib/enterprise/pool-line-own-talk"; import type { 问过收回 } from "@/lib/enterprise/customer-follow-feed";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { dayjs, 带暂停 } from "@/lib/utils";
 import { 暂停置灰话们除, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
@@ -134,17 +136,6 @@ export type 项目详情载入 =
   /** 项目自己在别线公海（T-0759）：只给项目名、客户名和我写的沟通 */
   | { 种: "只给名"; customerId: string; 项目名: string; 客户名: string; 沟通: 我写的一页 }
   | { 种: "有"; customerId: string; 露: boolean; /** 客户是别线公海客户：客户资料只给名字，项目页不再跳客户页（T-0759） */ 别线客户: boolean; 客户入口: "详情" | "只读卡" | "文字"; props: 项目详情Props };
-
-/**
- * 沟通行的时限标签只写事实（10-30 规则 E：不用「步步为营」那类口号，blocker-rules.ts 时限提醒of 的文字不再上界面）：
- * 写下一步哪天、过了几天；「逾期」只用在已经过了的，红色也只给它，当天橙色
- */
-function 时限标签(nextAt: Date) {
-  const 过 = dayjs().startOf("day").diff(dayjs(nextAt).startOf("day"), "day");
-  const 日 = dayjs(nextAt).format("MM-DD");
-  if (过 > 0) return { 级别: "超时" as const, 文字: `下一步已逾期 ${过} 天（${日}）` };
-  return 过 === 0 ? { 级别: "拿捏" as const, 文字: `下一步是今天（${日}）` } : { 级别: "稳" as const, 文字: `下一步 ${日}` };
-}
 
 /** 被挡在详情外、转去客户页那一行（P-界面-11）：搜项目名、高亮 */
 const 市场转向地址 = (p: { id: string; name: string }) => `/customers?q=${encodeURIComponent(p.name)}&hl=${encodeURIComponent(p.id)}`;
@@ -295,7 +286,7 @@ async function 留痕概况(projectId: string, meId: string): Promise<{ 条数: 
   return { 条数: Number(r?.n ?? 0), 回收起点留痕: t, 没收回: Number(r?.h ?? 1) === 0 };
 }
 
-export async function 读项目详情(me: SessionUser, id: string, 选项?: { 不取留痕?: boolean }): Promise<项目详情载入> {
+export async function 读项目详情(me: SessionUser, id: string, 选项?: { 不取留痕?: boolean; /** 客户页沟通汇总问过的「没收回」，取了留痕时用它省一句 */ 没收回问过?: Promise<问过收回 | undefined> }): Promise<项目详情载入> {
   const 不取留痕 = !!选项?.不取留痕;
   const p = await prisma.project.findUnique({
     where: { id },
@@ -307,6 +298,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
       // 不取留痕：take 0（Prisma 不为它发查询，类型照旧），条数和回收起点走下面 留痕概况 一句
       logs: { orderBy: { at: "desc" }, take: 不取留痕 ? 0 : 留痕取几条 },
       members: { orderBy: { createdAt: "asc" } },
+      // 有几条项目进程跟项目这一句带回（T-0727）：一条没有的不再单查进程表
+      _count: { select: { processNotes: true } },
       followUps: { include: { followUp: { select: { id: true, type: true, title: true, method: true, initiator: true, content: true, occurredAt: true, ownerId: true, customerId: true, createdAt: true, updatedAt: true, afterSale: true } } } },
     },
   });
@@ -379,7 +372,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 隔级遮 = 企业 && 隔级才看得到(me, { ...p, 已加入 }, org); const 露沟通 = 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt, 隔级遮 }) && !别线客户;
   // 客户在别线公海（T-0766）：本人写的给正文（打码），别人写的只给条数和最近一次时间；露沟通 仍是 false，AI 卡入口不开
   const 别线给 = await 别线客户沟通(me, 别线客户 && 露沟通判({ 露, 创建只读, 企业, 在公海: 公海 }) ? p.followUps : []);
-  const 可见沟通 = 露沟通 ? p.followUps : 隔级遮 && 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt }) && !别线客户 ? p.followUps.filter((f) => f.followUp.ownerId === me.id) : 别线给.本人; const 收正文 = 别线客户 ? null : await 沟通给看档(me, 可见沟通.map((f) => f.followUp), undefined, undefined, { 没收回: !!概况?.没收回 }); const 收 = (id: string) => 收起话(收正文?.get(id)); // 本人回避期内的收正文、附件，行照给（T-0804）
+  const 可见沟通 = 露沟通 ? p.followUps : 隔级遮 && 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt }) && !别线客户 ? p.followUps.filter((f) => f.followUp.ownerId === me.id) : 别线给.本人; const 问过 = 概况 ? undefined : await 选项?.没收回问过; const 收正文 = 别线客户 ? null : await 沟通给看档(me, 可见沟通.map((f) => f.followUp), undefined, undefined, { 没收回: !!概况?.没收回 || (问过?.人 === me.id && 问过.项目.has(p.id)) }); const 收 = (id: string) => 收起话(收正文?.get(id)); // 本人回避期内的收正文、附件，行照给（T-0804）
+  const 进程段 = await 读进程段(me, p, { 露沟通, 隔级遮, 别线客户, 露, 创建只读, 企业, 公海, org, 已加入 });
   // 公海里这个项目最后一次是谁放的：认 Project.poolPrevOwnerId（E-417 包 2；页头「X 放回的」仍认下面的放回留痕）
   const 上一任 = 公海 ? await 项目回避人含老数据(prisma, p) : null;
   // 历史负责人对公海里的这个项目没有任何权限（C-01）：看不到，总管理 / 管理员不算（回避豁免）
@@ -395,8 +389,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 人id = new Set<string>([...历史负责人, ...(上一任 ? [上一任] : []), ...(最近放回 ? [最近放回.userId] : []), p.ownerId, p.creatorId, ...(p.scheduledAssignTo ? [p.scheduledAssignTo] : []), ...p.members.map((m) => m.userId), ...p.logs.flatMap((l) => [l.userId, l.fromOwnerId, l.toOwnerId].filter((x): x is string => !!x)), ...可见沟通.map((f) => f.followUp.ownerId)]);
   for (const x of [p.balanceSettledById, p.acceptancePassedById, p.invoicedById, p.settleConfirmedById]) if (x) 人id.add(x); // 结算确认人（金额第一刀·界面）：不取名就显示成「已不在的成员」
   if (!钱遮 && 回款汇率开着()) for (const f of await prisma.entProjectFx.findMany({ where: { projectId: p.id, confirmedById: { not: null } }, select: { confirmedById: true } })) if (f.confirmedById) 人id.add(f.confirmedById); // 赢单日汇率行的确认人也要取名（常是不在项目里的系统管理员 / 财务，1220A）；看不到金额的角色不查
-  const 人 = await prisma.user.findMany({ where: { id: { in: [...人id] } }, select: { id: true, name: true } });
-  const 名 = new Map(人.map((u) => [u.id, u.name]));
+  // 企业版看的人自己的名字认人时已经读到（auth.ts 按票认人 / 视图里的人），不再为他查；要查的只有他时这一句整个省掉（T-0727）
+  const 要查 = [...人id].filter((x) => !(企业 && x === me.id));
+  const 名 = new Map((要查.length ? await prisma.user.findMany({ where: { id: { in: 要查 } }, select: { id: true, name: true } }) : []).map((u) => [u.id, u.name]));
+  if (企业 && 人id.has(me.id)) 名.set(me.id, me.name);
   // 超时回收记在「系统」名下（timeout.ts 系统，QA #16），不是真成员
   // system 不是真账号，按「系统」显示（创建人那一格按 系统补建，见下面 creatorName），共用 人名显示
   const 叫 = (uid: string | null) => (uid ? 人名显示(uid, 名, { 不在: "已不在的成员" }) : null);
@@ -542,8 +538,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 卡片就地改（11-02）：不是「改」的这几项不摆入口；服务端 改项目 同一张字段权限表照旧拦
     只能看字段: (["商机金额", "预计签约", "痛点标注", "合同状态"] as const).filter((名) => 权限?.(名) !== "改" && !(创建只读 && 名 === "合同状态")),
   };
-  // 企业版线索验证（P12）：状态、时间线、我现在能做哪一步；不是企业版不查。11-01 起项目卡上一直摆「线索验证」结果，过了线索阶段也读
-  const 线索验证 = 企业 ? 验证公海打码(await 读线索验证(me, p), !!p.customer.pool) : null;
+  // 企业版线索验证（P12）：状态、时间线、我现在能做哪一步；不是企业版不查。11-01 起项目卡上一直摆「线索验证」结果，过了线索阶段也读。手写原因类别（T-1086）开着才查，切换视角只看不改
+  const 原验 = 企业 ? await 读线索验证(me, p) : null, 线索验证 = 企业 ? 验证公海打码(原验, !!p.customer.pool) : null, 原因类别 = 企业 && 原因填写开着() ? await 读项目类别现状(me, org, p.id, { 验原因: 原验?.无效原因, 留痕: p.logs }, await 视图中跳过()) : undefined;
   // E-1006 创建人代判：我是当前指定的代判人、已到 90 分钟、这步还没判才给（资格和选项全由服务端 我能代判 算；被等的人本人 我能 有值，不查）。
   // 只有验证中（暂未验证 / 有待办步）才查，免得每个项目详情多几条查询
   const 线索验证代判 = 线索验证 && !线索验证.我能 && (线索验证.待 || 线索验证.叫法 === "暂未验证") && org && 可能是代判人(org, p.creatorId, me.id, p.createdAt) ? await 我能代判(me.id, p.id) : null;
@@ -639,7 +635,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ownerId: p.ownerId, ownerName: (公海 ? 叫(上一任) : 叫(p.ownerId)) ?? "", historyOwners: 历史负责人.map((x) => 叫(x)!), creatorName: 人名显示(p.creatorId, 名, { 创建人: true, 不在: "已不在的成员" }), createdAt: p.createdAt.toISOString(),
     phase: 现.phase, node: 现.node, result: 现.result, exceptionReason: 码(p.exceptionReason), exceptionCategory: p.exceptionCategory?.name ?? null,
     pooled: 公海, 我是负责人: p.ownerId === me.id, 企业版: 企业, ...(只看的人(org, me.id) ? { 改不了话: 只看某人要改话 } : {}), ...(隔级遮 ? { 沟通被遮: true } : {}), 出口叫法: 企业 ? 规则.阶段.出口叫法 : {}, 有效沟通差, ...(线索验证缺沟通 ? { 线索验证缺沟通 } : {}), 来源线索, ...(线索验证 ? { 线索验证, 线索验证必填, ...(线索验证代判 ? { 线索验证代判 } : {}) } : {}), ...(无效凭证们.length ? { 无效凭证: 附件名公海码(无效凭证们, !!p.customer.pool).map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}),
-    原因选项: { 回收: 回收原因们, 无效: 无效原因们, 丢单: 丢单原因们 },
+    原因选项: { 回收: 回收原因们, 无效: 无效原因们, 丢单: 丢单原因们 }, ...(原因类别 ? { 原因类别 } : {}),
     // 培育计划、无效原因字数上限（M-节点-03）：组织规则里管理员设的，没设 = null = 不限
     ...(企业 ? { 字数上限: { 培育计划: 规则.阶段.培育计划上限, 无效原因: 规则.阶段.无效原因上限 } } : {}),
     // 下一步时间只有日子：在服务端按业务日排成 YYYY-MM-DD，和回收日同一个钟，浏览器在别的时区也不差一天
@@ -698,6 +694,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
       transfer: l.kind === "node" ? null : { from: 叫(l.fromOwnerId) ?? "没人", to: 叫(l.toOwnerId) ?? "没人" },
       ...(l.kind === "pool-release" ? { 放回方式: 认放回(l.reason) } : {}),
     })),
+    ...进程段,
+    ...(企业 && !能改 && 露资料 && 能记沟通 ? await 可选联系人of(p.customerId) : {}),
     followUps: 可见沟通
       .map((f) => {
         const 编 = 编号.get(f.followUp.id);
@@ -735,7 +733,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(回款们 && 回款汇率开着() && !p.pooledAt && (是系统管理员(me, org) || 能填结算(me, org)) ? { 回款汇率能改: true } : {}),
     ...(合同卡 ? { 合同卡 } : {}),
     ...(凭证卡 ? { 凭证卡 } : {}),
-    ...(撤销入口 ? { 撤销确认入口: 撤销入口 } : {}),
+    ...(撤销入口 ? { 撤销确认入口: 撤销入口, ...(原因填写开着() ? { 撤销原因门槛: await 页面原因门槛() } : {}) } : {}),
     删前清点: { 留痕: 留痕数, 组员: p.members.length, 沟通: p.followUps.length },
   };
   // 复盘卡 / 战前速览入口（1213A）：这里只按数据算（企业版、创建人只读、露客户 / 露沟通、项目结没结束）；功能开关和「切换视图」由 ai-card-slot.tsx 在页面层再叠上

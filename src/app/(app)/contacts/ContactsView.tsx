@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { useListKeep } from "@/lib/list-keep";
 import { 空显 } from "@/lib/empty-value";
 import { useMemo, useState, useTransition } from "react";
@@ -47,7 +48,7 @@ type Row = {
   也挂在?: string[];
 };
 
-export default function ContactsView({
+function ContactsView({
   rows: 全部行,
   总数,
   keyword,
@@ -333,3 +334,6 @@ export default function ContactsView({
     </div>
   );
 }
+
+/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+export default 看别人时收(ContactsView, { 只能看: true });

@@ -4,6 +4,7 @@
  * 合同金额、结算金额的「折人民币」后缀和赢单日汇率录入（1217A-191，Even E-1157 / E-1149）。
  * 人民币单不显示；没汇率写「汇率没录，没算进合计」；能录的人（财务名单 + 系统管理员，服务端再判）看到录入口和一句「必须录」。
  */
+import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { Button, Input, InputNumber } from "antd";
 import { useRouter } from "next/navigation";
@@ -27,6 +28,7 @@ export function 折人民币后缀({ 们, 汇率, testid }: { 们: readonly 折�
 
 /** 汇率明细 + 录入口（总览卡里合同金额下面一块；每个外币一行） */
 export function OrderFxDetail({ projectId, 汇率 }: { projectId: string; 汇率: 赢单汇率块 }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   // 两个币种的录入框共用一个值：切换、收起都清空；清空输入不退回旧值
   const [开, set开] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export function OrderFxDetail({ projectId, 汇率 }: { projectId: string; 汇率
         {汇率.行.map((r) => {
           const 锁 = 赢单汇率已锁(r);
           const 没填 = !率 && !(!输过 && r.rate != null && r.source === "auto" && !锁);
-          const 可改 = 汇率.能录 && (!锁 || !!汇率.能改锁定);
+          const 可改 = !视图中 && 汇率.能录 && (!锁 || !!汇率.能改锁定);
           return (
             <span key={r.currency} className="order-fx-one" data-testid={`order-fx-${r.currency}`}>
               <span className={r.rate == null ? "pay-fx-todo" : "muted"}>{赢单汇率说明(r, 币种名(r.currency))}　</span>

@@ -27,6 +27,8 @@ export const AI_FEATURES = {
   asr: "录音转写",
   // 2026-11-22 录音点评 PR5：转写好了 AI 整理主题和要点（自动的第一次、重新整理都记；不扣个人 AI 提问次数）
   coachSum: "录音点评整理",
+  // T-0519：沟通录音转写后整理、贴会议纪要整理
+  followSum: "沟通纪要整理",
   // T-0765：这三处人点了、模型成功后各记一条（失败、没调模型的不记），都只企业版有
   prebrief: "战前速览",
   reviewCard: "AI 复盘",
@@ -34,7 +36,7 @@ export const AI_FEATURES = {
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;
 /** 只企业版有、本月用过才列进设置页的 */
-const 用过才列: ReadonlySet<AiFeature> = new Set<AiFeature>(["asr", "coachSum", "prebrief", "reviewCard", "why"]);
+const 用过才列: ReadonlySet<AiFeature> = new Set<AiFeature>(["asr", "coachSum", "followSum", "prebrief", "reviewCard", "why"]);
 
 /** 企业版把「简报」叫「智能总结」（10-27 会议：「将简报功能名称改为智能总结」）；只在服务端读开关 */
 export function 简报名(): string {

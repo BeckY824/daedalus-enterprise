@@ -12,19 +12,19 @@ import { 忙原因数 } from "@/lib/swap-guard";
 
 let 本页已跑 = false;
 
-export default function CoachRecStashSweep({ 账号 }: { 账号: string }) {
+export default function CoachRecStashSweep({ 账号, 留旧 }: { 账号: string; 留旧?: boolean }) {
   useEffect(() => {
     if (本页已跑 || !账号) return;
     本页已跑 = true;
     const 动手 = () => {
       void import("@/components/CoachRecorder/stash-sweep").then(({ 开机清暂存 }) => 开机清暂存({
-        账号, 现在: Date.now(), 保留毫秒: 草稿保留天 * 24 * 60 * 60 * 1000,
+        账号, 留旧, 现在: Date.now(), 保留毫秒: 草稿保留天 * 24 * 60 * 60 * 1000,
         在录: () => 忙原因数("录音") + 忙原因数("录音上传") > 0,
       })).catch(() => {});
     };
     const w = window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
     if (w.requestIdleCallback) w.requestIdleCallback(动手, { timeout: 10_000 });
     else setTimeout(动手, 3_000);
-  }, [账号]);
+  }, [账号, 留旧]);
   return null;
 }

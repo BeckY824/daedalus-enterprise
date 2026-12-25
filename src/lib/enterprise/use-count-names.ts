@@ -16,7 +16,7 @@ const 操作日志名: Record<string, string> = {
   "audit-merge-approve": "同意合并申请", "audit-merge-reject": "驳回 / 撤回合并申请", "audit-merge-objection": "合并异议处理", "audit-not-dupe": "标记不是重复客户",
   "audit-share-confirm": "共享确认", "audit-restore-request": "申请恢复客户", "audit-release-cap": "退回超上限审批",
   "audit-create-contact": "新建联系人", "audit-update-contact": "修改联系人", "audit-merge-contact": "合并联系人",
-  "audit-create-followup": "写跟进记录", "audit-update-followup": "修改跟进记录", "audit-create-followplan": "新建跟进计划", "audit-update-followplan": "修改跟进计划",
+  "audit-create-followup": "写跟进记录", "audit-update-followup": "修改跟进记录", "audit-create-projectnote": "记项目进程", "audit-update-projectnote": "修改项目进程", "audit-create-followplan": "新建跟进计划", "audit-update-followplan": "修改跟进计划",
   "audit-create-task": "新建待办", "audit-update-task": "修改待办", "audit-create-attachment": "上传 / 修改附件",
   "audit-create-channel": "新建渠道", "audit-update-channel": "修改渠道", "audit-channel-main": "主渠道维护",
   "audit-create-lead": "新建线索", "audit-update-lead": "修改线索", "audit-delete-lead": "删除线索", "audit-convert-lead": "线索转客户", "audit-giveup-lead": "放弃线索",

@@ -24,10 +24,10 @@ describe("ci.yml 分片守卫", () => {
     expect([...各片].sort()).toEqual(全集);
   });
 
-  it("单测片数 12 的四处写死一致（matrix、job 名、select --shards、unit-shards.mjs）", () => {
+  it("单测片数 20 的四处写死一致（matrix、job 名、select --shards、unit-shards.mjs）", () => {
     const unit = wf.jobs.unit;
     const n = unit.strategy.matrix.shard.length;
-    expect(n).toBe(12);
+    expect(n).toBe(20);
     expect(unit.strategy.matrix.shard).toEqual(Array.from({ length: n }, (_, i) => i + 1));
     expect(unit.name).toContain(`/${n}`);
     expect(/单元测试 \$\{\{ matrix\.shard \}\}\/(\d+)/.exec(unit.name)?.[1]).toBe(String(n));

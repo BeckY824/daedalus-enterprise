@@ -7,9 +7,9 @@
  * 找人找项目都走带团队范围的 prisma（看不到的找不到）；公海里同事客户的项目不露客户名（和 list_projects 一个规矩）。
  * 找到不止一个不猜：全放进 候选，人在卡上挑。
  */
-import { 金额遮的项目ids } from "@/lib/project/amount-mask";
+import { 金额遮的项目ids } from "@/lib/project/amount-mask"; import { 删客户录音数 } from "@/lib/enterprise/coach-rec-count";
 import type { Tool, ToolContext, ToolResult } from "./tools";
-import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason";
+import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "../enterprise/permissions";
 import { prisma } from "../prisma";
 import { 露客户, 看得到的客户, 异常类别字典, 能管项目 } from "../project/db";
 import { 记沟通要下一步时间 } from "../project/timeout";
@@ -22,6 +22,8 @@ import { 在潜客培育, 潜客不出卡话, 有等着判的, 读线索验证, 
 import { 算判无效预告 } from "../project/lead-verify-terminate";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
+import { 收手写 } from "../enterprise/reason-write";
+import { 读原因门槛 } from "../enterprise/reason-text-db";
 import { buildProposal, describeProposal } from "./proposals";
 import { 认签约日期 } from "@/lib/project/sign-date";
 import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals"; import { 步叫法 } from "@/lib/project/lead-verify-words";
@@ -38,6 +40,8 @@ import { 是交付, 同名们 } from "../project/stage-dict";
 import { 企业版 } from "../enterprise/switch";
 import { 别线公海只给名 } from "../enterprise/pool-line-view"; import { 开AI口 } from "../enterprise/pool-line-gate";
 import { 沟通不是组员话 } from "../project/follow-needs-project-text";
+import { 本轮点名 } from "./project-named";
+export { 本轮点名 } from "./project-named";
 const str = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v) : "");
 const 候选上限 = 10; // 一次最多给人挑几个
 const 项目列 = { id: true, name: true, customerId: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, source: true, signDate: true, updatedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
@@ -128,7 +132,7 @@ async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: strin
   if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
   const 签 = await 签出卡负责(ctx.userId, [args.projectId, args.targetId, ...候.flatMap((c) => [c.id, c.补?.projectId])], kind === "contact_update" || kind === "customer_delete" ? [客户.id, ...候.map((c) => c.补?.customerId)] : []); // 先签好再摆卡：签名查库出错时不留半张
   记.add(键); 出过.set(ctx.proposals, 记);
-  ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值 } : {}), ...签 });
+  ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值 } : {}), ...(kind === "customer_delete" && args.targetId ? { 录音: await 删客户录音数([客户.id]) } : {}), ...(kind === "customer_delete" && 删除申请开着() && !是系统管理员({ id: ctx.userId }, await 权限组织()) ? { 走申请: true } : {}), ...签 });
   const { 还缺: miss, 话: 实情话 } = 卡上实情(r.proposal as 项目卡); // 模型只看得到 data：填了什么、还缺什么得写在 note 里，不然它自己编
   const 挑 = 候.length ? `找到 ${候.length} 个，卡上让人挑` : "";
   /*
@@ -163,37 +167,6 @@ function 指向(行: 项目行[], 露: (p: 项目行) => boolean, 补of: (p: 项
       候选: 前.map((p): 候选 => ({ id: p.id, 名: 显项目名(p), 说明: 项目说明(p, 露), 补: { ...客户of(p, 露), projectId: p.id, ...补of(p) } })),
     },
   };
-}
-
-/**
- * 人这一轮的原话（不含附件、前几轮）有没有点名说是 p 这个项目：
- *   - 原话里有它的 id；或
- *   - 它的名字在原话里「露出」过：至少有一处不是整个落在客户全称 / 简称的某次出现里
- *     （「X 那个项目」说的是客户 X，不是项目「X」；客户「甲-乙-丙」、项目「甲」，说客户全称不算点了项目），并且
- *   - 原话里露出的其他候选名字都只是它名字的一截（说「X（2）」时「X」也算出现过）；和它完全同名的兄弟项目露出了就分不清，不算点名。
- * 没原话（单测、别的入口）一律不算点名。候们是同一位客户名下的项目，客户名按 p 的算
- */
-export function 本轮点名(p: { id: string; name: string; customer: { name: string; shortName: string | null } }, 候们: { id: string; name: string }[], 问题?: string): boolean {
-  const 话 = (问题 ?? "").trim();
-  if (!话) return false;
-  if (话.includes(p.id)) return true;
-  const 名 = p.name.trim();
-  const 客名们 = [p.customer.name, p.customer.shortName ?? ""].map((s) => s.trim()).filter(Boolean);
-  /** 词在原话里至少有一处不是整个落在某次客户名出现里 */
-  const 露出 = (词: string) => {
-    if (!词) return false;
-    const 盖住 = (i: number) => 客名们.some((c) => {
-      for (let j = 话.indexOf(c); j >= 0; j = 话.indexOf(c, j + 1)) if (j <= i && i + 词.length <= j + c.length) return true;
-      return false;
-    });
-    for (let i = 话.indexOf(词); i >= 0; i = 话.indexOf(词, i + 1)) if (!盖住(i)) return true;
-    return false;
-  };
-  if (!露出(名)) return false;
-  return 候们.every((c) => {
-    const 它 = c.name.trim();
-    return c.id === p.id || !露出(它) || (它 !== 名 && 名.includes(它));
-  });
 }
 
 async function 字典() {
@@ -235,7 +208,7 @@ export const 项目写工具: Tool[] = ([
       const 预告of = new Map<string, string>();
       for (const x of 能) if (x.认.ok && x.认.到.result === "线索流失") 预告of.set(x.p.id, await 算判无效预告(x.p));
       const 指 = 指向(能.map((x) => x.p), 找.露, (p) => ({ 到: 到of.get(p.id), 从阶段: p.phase, 从节点: p.node, ...(要填签约日期(p.phase, 到of.get(p.id), p.signDate) ? { 要签约日期: true } : {}), ...(预告of.has(p.id) ? { 判无效预告: 预告of.get(p.id) } : {}) }));
-      return 出卡(ctx, "project_node", 指.客户, { ...指.args, 目标, 原因: a.原因, 异常类别: 类, 异常类别们: 类们, 签约日期: 日, reason: a.reason });
+      return 出卡(ctx, "project_node", 指.客户, { ...指.args, 目标, 原因: a.原因, 异常类别: 类, 异常类别们: 类们, 签约日期: 日, reason: a.reason, ...(收手写() ? { 手写门槛: await 读原因门槛() } : {}) });
     },
   },
   {
@@ -395,11 +368,13 @@ export const 项目写工具: Tool[] = ([
       const 没有话 = 潜客话 || (找.ok ? `「${名 || str(a.projectId)}」现在不在「${有效线索节点}」，或者已经验证完了` : 找.话);
       if (!候们.length) return { summary: 没有话, data: { error: 没有话 } };
       const 判 = str(a.判, 10);
-      const 原因们 = await 可选项("invalid");
-      const 无效原因 = str(a.无效原因, 100);
+      // T-1086：开关开着收手写整句，不按字典拦、卡上不给下拉
+      const 门 = 收手写() ? await 读原因门槛() : null;
+      const 原因们 = 门 ? [] : await 可选项("invalid");
+      const 无效原因 = str(a.无效原因, 门 ? 200 : 100);
       if (无效原因 && 原因们.length && !原因们.includes(无效原因)) return { summary: "无效原因不认得", data: { error: `无效原因只能选：${原因们.join(" / ")}` } };
       const 隐藏培育 = await 隐藏潜客培育开着();
-      const 共 = { 判, 说明: a.说明, 无效原因, 无效原因们: 原因们, 隐藏培育, 下一步时间: a.下一步时间, 计划内容: a.计划内容, reason: a.reason };
+      const 共 = { 判, 说明: a.说明, 无效原因, ...(门 ? { 手写门槛: 门 } : { 无效原因们: 原因们 }), 隐藏培育, 下一步时间: a.下一步时间, 计划内容: a.计划内容, reason: a.reason };
       if (候们.length === 1) {
         const c = 候们[0];
         if (判 && !能判(c.步, 隐藏培育).includes(判)) return { summary: "这一步判不了这个", data: { error: `这条线索现在该「${步叫法[c.步] ?? c.步}」，只能判 ${能判(c.步, 隐藏培育).join(" / ")}` } };
@@ -471,7 +446,7 @@ export const 项目写工具: Tool[] = ([
       }
       return 出卡(ctx, "customer_delete", { id: "", name: "" }, {
         targetId: "", targetName: "", reason: a.reason, ...因.带,
-        候选: 前.map((c): 候选 => ({ id: c.id, 名: 叫of(c), 说明: `${c._count.projects} 个项目`, 补: { customerId: c.id, customerName: 叫of(c) } })),
+        候选: await Promise.all(前.map(async (c): Promise<候选> => ({ id: c.id, 名: 叫of(c), 说明: `${c._count.projects} 个项目`, 补: { customerId: c.id, customerName: 叫of(c), 录音: await 删客户录音数([c.id]) } }))),
       });
     },
   },
@@ -596,5 +571,10 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
     reason: a.reason,
   }, 剔话 + 原因话);
 }
+
+/** 开着删除申请时删客户工具的说明改一句（T-1087）。每问现算：工具表在模块载入时就摊平了，写成取值器只会算一次 */
+export const 按删除开关说 = (t: Tool): Tool => (t.name === "propose_customer_delete" && 删除申请开着()
+  ? { ...t, description: t.description.replace("人确认后才删。", "人确认后是提交申请，系统管理员同意后才删；处理前可撤回（本人就是系统管理员时确认后直接删）。") }
+  : t);
 
 export const 项目写工具名: ReadonlySet<string> = new Set(项目写工具.map((t) => t.name));

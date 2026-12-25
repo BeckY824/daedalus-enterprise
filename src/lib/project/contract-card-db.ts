@@ -2,6 +2,7 @@
  * 项目详情「合同」卡取数（金额第二刀 H 单，服务端）：只在 多合同开着 时由 load.ts 调，关着不调、不多查一句。
  * 看不到金额的人（遮角色 / 金额遮 / 创建人只读视图）= null，整块不给；没有合同行又不能写的人也不给（没东西可看）。
  */
+import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
@@ -26,6 +27,7 @@ export async function 合同卡数据of(
     合同们,
     合计: 合计分行(合同们),
     能写,
+    ...(原因填写开着() ? { 原因门槛: await 读原因门槛() } : {}),
     结算已确认: p.settleStatus === "已确认",
     项目格: { 数: p.contractAmount, 币: p.contractAmount == null ? null : (p.contractCurrency || p.currency) },
   };

@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { 去掉汇总标 } from "@/lib/enterprise/stats-start-pure";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
@@ -109,7 +110,7 @@ function 节点文字(r: 项目行, 字典: 阶段字典) {
 
 /**
  * 项目页（团队版项目模式 1a）：列表和看板两种看法，同一批行、同一组筛选。
- * 看板列头写项目数和按币种分开的金额合计；异常状态的项目留在订单列、左边框标红。
+ * 看板列头写项目数和按币种分开的金额合计；异常状态的项目留在订单列、卡上红字「异常 · …」。
  *
  * 阶段 = "线索"：企业版「新线索」页（/leads）。只列线索阶段的项目、只有列表，
  * 新建照样走项目向导（落在潜客培育）；转商机之后它就只在「项目」页里了（10-26 用户定的三大阶段）。
@@ -122,7 +123,7 @@ function 待分配格({ r }: { r: 项目行 }) {
   return <Tag color="orange" title={`${r.ownerName} 建的，等总管理员、市场管理或销售管理分`}>待分配</Tag>;
 }
 
-export default function ProjectsView({
+export default 看别人时收(function ProjectsView({
   新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 代判还有, 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
@@ -226,6 +227,7 @@ export default function ProjectsView({
    */
   每列?: Record<string, 看板卡片[]>;
 }) {
+  const 视图中 = useViewAs();
   /** 客户详情合并（11-12 第 2 批）：企业版看得到客户的，项目在客户详情的项目区里，直接去那儿停在这个项目的页签；客户看不到的照旧进项目详情 */
   const 项目地址 = (r: 看板卡片) => 项目行地址(r, 企业版);
   const router = useRouter();
@@ -488,7 +490,7 @@ export default function ProjectsView({
   const [右边还有, 滑一列, 横向溢出] = useKanbanMoreCols(看板框, 看法 === "看板" ? 显示列 : null, 还有列钮);
   // 看板拖动换进程（P-界面-45，原型 pr.drag / cu.board）：企业版进程列才有；规则全在服务端（board-drag.tsx）
   const 拖 = useBoardDrag({
-    看板: 显示列, 框: 看板框, 开: 企业版 && !新线索 && 看法 === "看板",
+    看板: 显示列, 框: 看板框, 开: !视图中 && 企业版 && !新线索 && 看法 === "看板",
     名of: (r) => r.name, 去补齐: (r) => 去页.push(项目地址(r)), 刷新: () => router.refresh(),
   });
   const 全部卡 = new Map<string, { 卡: 看板卡片; 列: string }>();
@@ -1034,7 +1036,7 @@ export default function ProjectsView({
                           data-morph-key={客户页 ? r.customerId : r.id}
                           {...卡拖?.dom}
                           className={`${能进 ? "pipe-card" : "pipe-card pipe-card-ro"}${去页.pending && 去的卡 === r.id ? " is-going" : ""}${刚来 ? " pipe-card-new" : 筛前 && !筛前.has(r.id) ? " pipe-card-in" : ""}${卡拖?.类 ?? ""}`}
-                          style={{ borderLeftColor: 异常 ? "var(--danger)" : 列色[c.色], ["--i" as string]: Math.min(档, 8) }}
+                          style={{ ["--i" as string]: Math.min(档, 8) }}
                           tabIndex={能进 ? 0 : undefined}
                           role={能进 ? "link" : undefined}
                           title={异常 && 异常说明(r) ? `异常：${异常说明(r)}` : `${r.customerName ?? 领了再看(r)} · ${小字}${能进 ? "" : " · 已分给他人，只看进度"}`}
@@ -1131,7 +1133,7 @@ export default function ProjectsView({
         分好了={(名) => { if (分配中) 记果({ [分配中.id]: { ok: true, 接手人: 名 } }); }} />}
     </div>
   );
-}
+}, { 能自动分配: false, 能分公海客户项目: false, 能新建: false, 能新建客户: false, 存下一步: undefined });
 
 /** 企业版超时回收：快到回收日的项目标一下（10-27）。标签直接写哪天，不用悬停；文字和项目详情同一套（recycle-text.ts） */
 function 将收标({ 日 }: { 日: string }) {

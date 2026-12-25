@@ -243,7 +243,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
             <br />
             输入 <kbd>/</kbd> 看命令。
           </div>
-          {空屏快捷 && <AiQuickAsks 项={空屏快捷} 问={(q) => composerRef.current?.问(q)} />}
+          {空屏快捷 && !视图中 && <AiQuickAsks 项={空屏快捷} 问={(q) => composerRef.current?.问(q)} />}
         </>
       ) : empty && 空库 ? (
         /* 一条业务数据都没有：不摆信号、不摆建议问题，只有一张「开始」卡 */

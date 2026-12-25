@@ -94,7 +94,9 @@ describe("B3 起草转介绍邀请", () => {
   });
 
   it("开关一路传下去：layout → AppShell → AiDock → HomeChat", async () => {
-    expect(await 读("src/app/(app)/layout.tsx")).toContain("企业版={企业版()}");
+    const 布局 = await 读("src/app/(app)/layout.tsx");
+    expect(布局).toContain("const 是企业版 = 企业版();");
+    expect(布局).toContain("企业版={是企业版}");
     expect(await 读("src/components/AppShell.tsx")).toContain("企业版={企业版}");
     expect(await 读("src/components/AiDock.tsx")).toMatch(/<HomeChat[\s\S]*?企业版=\{企业版\}/);
     // 首页那条原本就传

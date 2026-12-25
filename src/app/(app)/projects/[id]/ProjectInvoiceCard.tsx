@@ -6,6 +6,8 @@
  * 只在凭证开着、且有权看合同金额的人面前由 load.ts 给数据（p.凭证卡），关着整块不存在。
  * 「能写」旗已含口径 ①（录不录金额）③（结算确认后财务能不能改），界面只认旗；服务端 proof-actions.ts 再判一遍。
  */
+import ReasonWrite from "@/components/ReasonWrite";
+import { 手填原因缺话, 规整手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Checkbox, DatePicker, Input, InputNumber, Select } from "antd";
@@ -62,7 +64,7 @@ const 改额原因of = (叫: string) => ({ 选项: 发票改金额原因选项, 
 type 原值 = { 数: number | null; 币: string; 号: string | null; 整: number | null };
 const 已录行字 = (x: 已录项) => `「${x.订单名}」${x.在回收站 ? "（在回收站）" : ""}${x.在公海 ? "（在公海）" : ""} · 登记人 ${x.登记人}`;
 
-function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别用, 默认币, 换文件, 带入, 原额 }: { 值: 草稿; 改: (d: 草稿) => void; /** 改已有发票才给 */ 原额?: 原值; 做: (标记?: string, 改额因?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string; /** 新增时才有「上传发票自动填」；改已有发票不摆 */ 识别用?: boolean; 默认币?: string; 换文件?: (f: File | null) => void; /** 从「上传附件」带来的发票文件：打开表单就送去识别（只送一次） */ 带入?: File | null }) {
+function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别用, 默认币, 换文件, 带入, 原额, 门槛, 草稿键 }: { /** 原因填写开着（T-1041）：改金额的原因直接写 */ 门槛?: 原因门槛; 草稿键?: string; 值: 草稿; 改: (d: 草稿) => void; /** 改已有发票才给 */ 原额?: 原值; 做: (标记?: string, 改额因?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string; /** 新增时才有「上传发票自动填」；改已有发票不摆 */ 识别用?: boolean; 默认币?: string; 换文件?: (f: File | null) => void; /** 从「上传附件」带来的发票文件：打开表单就送去识别（只送一次） */ 带入?: File | null }) {
   const 拒 = useFormReject(无格表, 无格对照);
   const 识 = useInvoiceOcr({ 值, 改值, 默认币: 默认币 ?? 值.币, 录金额, 换文件 });
   const 已带入 = useRef(false);
@@ -71,11 +73,12 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
   const 改 = (d: 草稿) => { 拒.清(); 识.摸(值, d); 改值(d); };
   const [因选, set因选] = useState<string | null>(null);
   const [因写, set因写] = useState("");
+  const 收草稿 = useRef<(() => void) | null>(null);
   const 本变 = 录金额 && !!原额 && (值.数 !== 原额.数 || 值.币 !== 原额.币);
   const 整变 = 录金额 && !!原额 && 整张票变了(规整发票号码(值.号) === (原额.号 ?? ""), 原额.整, 值.多单 ? 值.整张 : null);
   const 要原因 = 本变 || 整变;
   const 改额原因 = 改额原因of(改额叫法(本变, 整变, 值.多单 || 原额?.整 != null));
-  const 还差 = [...还差of(值, 录金额), ...[要原因 && 原因缺话(改额原因, 因选, 因写)].filter((x): x is string => !!x)];
+  const 还差 = [...还差of(值, 录金额), ...[要原因 && (门槛 ? 手填原因缺话(因写, 门槛, "改发票金额") : 原因缺话(改额原因, 因选, 因写))].filter((x): x is string => !!x)];
   const 缺 = 还差.length > 0;
   // 这个号码在别的订单已经录过、没超整张总额：服务端先回已录订单清单，财务核对后点「已核对，继续保存」带标记再存
   const [核对状态, set核对] = useState<{ 清单: 已录项[]; 指纹: string; 键: string } | null>(null);
@@ -83,7 +86,8 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
   const 核对 = 核对状态 && 核对状态.键 === 核对键of(值) ? 核对状态 : null;
   const 存 = async (标记?: string) => {
     const 键 = 核对键of(值);
-    const r = await 做(标记, 要原因 ? 原因成句(改额原因, 因选, 因写) ?? undefined : undefined);
+    const r = await 做(标记, 要原因 ? (门槛 ? 规整手填原因(因写) : 原因成句(改额原因, 因选, 因写) ?? undefined) : undefined);
+    if (r.ok) 收草稿.current?.();
     if (!r.ok && r.需核对?.length && r.核对指纹) {
       // 清单换成服务端此刻最新的；又被同一句「要核对」拦下不重复报错（旧的原因也收掉，红字只留这次的）
       拒.清();
@@ -109,7 +113,8 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
           </>
         )}
       </div>
-      {要原因 && <div className="pi-reason"><ReasonChips 原因={改额原因} 选={因选} 写={因写} on选={(o) => { 拒.清(); set因选(o); }} on写={(s) => { 拒.清(); set因写(s); }} /></div>}
+      {要原因 && 门槛 && <div className="pi-reason"><ReasonWrite 收草稿={收草稿} 写={因写} on写={(s) => { 拒.清(); set因写(s); }} 填写={{ 叫: 改额原因.叫, 门槛, 来源: "改发票金额", 提示: `写清原来哪里不对，至少 ${门槛.字} 个字`, 草稿键: 草稿键 ?? null }} /></div>}
+      {要原因 && !门槛 && <div className="pi-reason"><ReasonChips 原因={改额原因} 选={因选} 写={因写} on选={(o) => { 拒.清(); set因选(o); }} on写={(s) => { 拒.清(); set因写(s); }} /></div>}
       {核对 && (
         <div className="pi-cross" role="status" data-testid="invoice-cross-check">
           <b className="pi-cross-title">同一张票分录前核对</b>
@@ -215,7 +220,9 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
         { 标: "会发生", 话: "作废的发票不再计入已开票合计，留在列表最后（灰显），不能再改", 级: "警" },
         { 标: "找不回", 话: "作废不能恢复，要恢复请重新录一张", 级: "危" },
       ],
-      原因: { 选项: 发票作废原因选项, 叫: "作废原因", 其他: 原因其他设定 },
+      ...(数据.原因门槛
+        ? { 填写: { 叫: "作废原因", 门槛: 数据.原因门槛, 来源: "发票作废" as const, 提示: `写清哪里开错了、接下来怎么处理，至少 ${数据.原因门槛.字} 个字`, 草稿键: `发票作废:${i.id}` } }
+        : { 原因: { 选项: 发票作废原因选项, 叫: "作废原因", 其他: 原因其他设定 } }),
       是: "作废发票",
       做: async (原因) => 收(await 作废发票Action(i.id, 原因 ?? "")),
     });
@@ -235,7 +242,7 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
       {排好.map((i) => {
         const 钮 = 发票行按钮(数据.能写, i.已作废, 数据.结算已确认);
         if (改中?.id === i.id) {
-          return <div key={i.id} className="pi-row is-editing"><InvoiceForm 值={改中.值} 改={(v) => set改中({ ...改中, 值: v })} 原额={改中.原} 录金额={录} 存字="保存" 做={async (标记, 因) => {
+          return <div key={i.id} className="pi-row is-editing"><InvoiceForm 值={改中.值} 改={(v) => set改中({ ...改中, 值: v })} 原额={改中.原} 门槛={数据.原因门槛} 草稿键={`改发票金额:${i.id}`} 录金额={录} 存字="保存" 做={async (标记, 因) => {
             const r = await 收(await 改发票Action(i.id, { ...提交of(改中.值, 录, 标记), ...(录 ? { prevAmount: 改中.原.数, prevCurrency: 改中.原.币, prevInvoiceTotal: 改中.原.整 } : {}), ...(因 ? { amountReason: 因 } : {}) }));
             // 存成就关（同新增）：留着的话旧金额和原因都过期了，再存会误报「刚被别人改过」
             if (r.ok) set改中((c) => (c?.id === i.id ? null : c));

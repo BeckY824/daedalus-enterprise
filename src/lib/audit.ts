@@ -9,6 +9,7 @@
  *   1. 写日志失败绝不能连累业务操作本身——宁可少一条日志，不能让销售存不上数据
  *   2. 日志只增不改不删，且不与 User 建外键，成员被删也不该影响历史记录
  */
+import type { Prisma } from "@/generated/prisma";
 import { prisma } from "./prisma";
 import { dayjs } from "./utils";
 import { CUSTOMER_FIELD_LABELS } from "./concurrency";
@@ -44,6 +45,8 @@ export async function recordAudit(input: {
     /** 对象是项目时（线索公海那几处）：同时把这些项目所属的客户记进清单（对象类型 Customer），按客户查得到 */
     含所属客户?: boolean;
   };
+  /** 跟日志一个事务里要一起写的（原文就记在这条日志里，如手填的转让原因登待归纳）。这笔写坏时只补写日志 */
+  同笔?: (tx: Prisma.TransactionClient, logId: string) => Promise<void>;
 }): Promise<string | null> {
   try {
     const 来源 = 审计来源.getStore();
@@ -56,7 +59,7 @@ export async function recordAudit(input: {
       summary: 来源 ? `${input.summary}（来自${来源}）` : input.summary,
       detail: input.detail === undefined ? null : JSON.stringify(input.detail),
     };
-    if (!input.targets?.ids.length) {
+    if (!input.targets?.ids.length && !input.同笔) {
       const 行 = await prisma.auditLog.create({ data, select: { id: true } });
       return 行?.id ?? null;
     }
@@ -65,7 +68,9 @@ export async function recordAudit(input: {
     try {
       return await prisma.$transaction(async (tx) => {
         const 行 = await tx.auditLog.create({ data, select: { id: true } });
-        const t = input.targets!;
+        await input.同笔?.(tx, 行.id);
+        const t = input.targets;
+        if (!t?.ids.length) return 行.id;
         await 写批量对象(tx, 行.id, t.entity ?? input.entity, t.ids, input.entityId);
         if (t.含所属客户) {
           const 项目ids = t.ids.filter((x): x is string => typeof x === "string" && !!x);

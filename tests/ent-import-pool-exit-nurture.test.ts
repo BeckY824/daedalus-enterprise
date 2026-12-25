@@ -99,6 +99,16 @@ describe("导入 → 撤回 → 恢复", () => {
     expect((await 读("示例对不上")).projects).toHaveLength(0);
   });
 
+  it("补的项目撤回前只记了项目进程：同样留下、进程还在（T-0727）", async () => {
+    await 跑([无主客户表()]);
+    const 二 = await 跑([无主客户表()], 李娜);
+    const p = (await 读("示例空着")).projects[0];
+    await prisma.entProjectNote.create({ data: { projectId: p.id, kind: "准备", content: "备了资料", node: 第一个节点.node, ownerId: 李娜, occurredAt: p.createdAt } });
+    const 撤 = await 撤回一批(二, 我);
+    expect(撤.留下).toEqual([expect.objectContaining({ 实体: "customer", 外部ID: "C1", 原因: 培育留下话 })]);
+    expect(await prisma.entProjectNote.count({ where: { projectId: p.id } })).toBe(1);
+  });
+
   it("同一批里商机行给出公海的客户建了项目：不再多补", async () => {
     await 跑([无主客户表()]);
     await 跑([无主客户表(), 商机表()], 李娜);

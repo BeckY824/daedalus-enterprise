@@ -1,5 +1,6 @@
 "use client";
 
+import { 看别人时收 } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { Alert, Button, Card, Modal, Skeleton, Table, Tag } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
@@ -25,7 +26,7 @@ const 省略 = { ellipsis: true } as const;
  * 客户名、人名可能很长：表格固定列宽、单元格省略号，窄屏不横向溢出。
  * 下面接「重复咨询待补建」（UnbuiltCard，P-公海-15 后半）：不给看的人（销售等）整栏不出现
  */
-export default function AttachView({ 我的, 待补建 = { 管: null, 我交的: [] }, 重复咨询 = { 待办: [], 候选: [], 待审: [] }, 只读天数 = 90 }: { 我的: 我的挂靠[]; 待补建?: 待补建栏; 重复咨询?: 重复咨询栏; 只读天数?: number }) {
+function AttachView({ 我的, 待补建 = { 管: null, 我交的: [] }, 重复咨询 = { 待办: [], 候选: [], 待审: [] }, 只读天数 = 90 }: { 我的: 我的挂靠[]; 待补建?: 待补建栏; 重复咨询?: 重复咨询栏; 只读天数?: number }) {
   const [卡, set卡] = useState<{ 开着: boolean; 卡: 客户只读卡 | null; 错: string | null }>({ 开着: false, 卡: null, 错: null });
 
   const 开卡 = async (id: string) => {
@@ -64,3 +65,6 @@ export default function AttachView({ 我的, 待补建 = { 管: null, 我交的:
     </div>
   );
 }
+
+/** 看别人视角：这个文件只有「打开只读卡」（只读不写），没有要收的；下面两栏的写入钮各自收 */
+export default 看别人时收(AttachView, {});

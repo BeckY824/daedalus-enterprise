@@ -147,13 +147,17 @@ it("最近看过：没有看过 / 切换视图时整行不摆，也不去问服�
   const 有 = await 开({ 宽: 1440, ids: ["k1"] });
   let 位: number;
   try { await 有.page.locator(".home-recent a").waitFor(); 位 = await 顶(有.page, ".cli-composer textarea"); } finally { await 有.close(); }
+  // 切换视图时框下面少了建议、多了一句说明（T-1059），框本来就不在原处：和「同一视图、没有看过」比
+  const 看 = await 开({ 宽: 1440, 在看: true });
+  let 看位: number;
+  try { await 看.page.waitForTimeout(100); 看位 = await 顶(看.page, ".cli-composer textarea"); } finally { await 看.close(); }
   for (const o of [{ 宽: 1440 }, { 宽: 1440, ids: ["k1"], 在看: true }] as 开参[]) {
     const { page, errors, close } = await 开(o);
     try {
       await page.waitForTimeout(100);
       expect(await page.locator(".home-recent").count()).toBe(0);
       expect(await page.evaluate(() => (window as unknown as 窗).__问.length)).toBe(0);
-      expect(Math.abs((await 顶(page, ".cli-composer textarea")) - 位)).toBeLessThanOrEqual(1);
+      expect(Math.abs((await 顶(page, ".cli-composer textarea")) - (o.在看 ? 看位 : 位))).toBeLessThanOrEqual(1);
       expect(errors).toEqual([]);
     } finally { await close(); }
   }

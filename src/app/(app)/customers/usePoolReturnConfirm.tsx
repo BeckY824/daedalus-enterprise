@@ -1,12 +1,14 @@
 "use client";
 
 import { 问后果 } from "@/components/dialog-host";
+import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import type { 后果条 } from "@/components/ConsequenceDialog";
 import type { 做的结果 } from "@/lib/confirm-result";
 import * as 池动作 from "./pool-actions";
 import { 退回原因选项 } from "./pool-actions";
 import { 预告话, 领不回话, type 归谁 } from "@/lib/enterprise/release-cap-words";
 import { 退回判断说明 } from "@/lib/enterprise/return-judge-core";
+import { 退回客户录音话 } from "@/lib/enterprise/rec-pending-words";
 
 // 原负责人领不回、也看不到（企业版口径，pool-rules.ts）；这个框只有企业版弹（11-03 B1-2）
 export const 一起退说明 = "名下联系人、项目一起退回公海，同事领了客户就一起归他；原负责人不能再领回来，也看不到它了；8 秒内可以撤销。";
@@ -38,6 +40,7 @@ export async function 退回预告(条数: number, ids: string[]): Promise<{ 归
       后果: [
         ...(预.会挂起 > 0 ? [{ 标: "待审批", 级: "警" as const, 话: 预告话(预.已用, 预.会挂起, 预.审批人, 预.归) }] : []),
         ...(判 ? [{ 标: "线索", 级: "警" as const, 话: 退回判断说明(判.线索) }] : []),
+        ...(预.录音 ? [{ 标: "录音", 级: "警" as const, 话: 退回客户录音话(预.录音) }] : []),
       ],
       框: 判 ? { 再选: { 选项: 判.选项, 叫: "线索判断（必选）" } } : {},
     };
@@ -56,6 +59,8 @@ export async function 退回预告(条数: number, ids: string[]): Promise<{ 归
  * 没得选又不是企业版 = 不弹，调用方照旧（列表照旧问一句、详情页直接放）
  */
 export function usePoolReturnConfirm() {
+  /** 手写原因开着（T-1086）：退回原因直接写，不出字典小块 */
+  const 门槛 = useReasonGate();
   async function 问放回公海(
     标题: string,
     企业版: boolean,
@@ -80,6 +85,7 @@ export function usePoolReturnConfirm() {
       后果: [...家数后果(条数), ...预.后果, ...退回后果(预.归)],
       是: 确认字,
       原因: 选项.length ? { 选项, 叫: "退回原因" } : undefined,
+      填写: 门槛 ? 手写设定(门槛, "客户退公海", "退回原因", ids.length ? `客户退公海:${[...ids].sort().join(",")}` : null) : undefined,
       ...预.框,
       做: (因, _凭证, 判断) => {
         选 = 因 ?? null;

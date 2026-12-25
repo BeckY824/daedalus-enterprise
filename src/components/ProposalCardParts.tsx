@@ -1,6 +1,7 @@
 "use client";
 // ProposalCard 拆出的三个小格件：联系方式几行、截图缩略图、卡片上的一项（T-0411，只搬家不改行为）
 import React, { useCallback } from "react";
+export { useViewAs } from "@/components/ViewAsContext";
 import { Select, Input, Checkbox, Button } from "antd";
 import { MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import { 线索号码种类, 线索号码上限, type 线索联系方式 } from "@/lib/agent/proposals";
@@ -83,4 +84,13 @@ export function Field({
       {children}
     </div>
   );
+}
+
+/** 这张卡所在那一屏的对话框（首页或右侧面板）。往上找，找到第一个装着它的 */
+export function 找对话框(el: HTMLElement | null): HTMLTextAreaElement | null {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const t = p.querySelector<HTMLTextAreaElement>(".cli-input textarea");
+    if (t) return t;
+  }
+  return null;
 }

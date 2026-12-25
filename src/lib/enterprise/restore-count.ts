@@ -71,14 +71,15 @@ export const 预读恢复时段 = 刷新公司自定日;
  */
 export async function 记恢复分配(
   tx: Prisma.TransactionClient,
-  a: { 给: string; 操作人: string; 原: string | null; projectId: string | null; way: string; 查额: boolean; /** 这次分配的时刻：和领取行（customerClaim.at）写同一个，撤销时 退公海已分 按它认是哪一次 */ 时刻: Date },
+  a: { 给: string; 操作人: string; 原: string | null; projectId: string | null; way: string; 查额: boolean; /** 这次分配的时刻：和领取行（customerClaim.at）写同一个，撤销时 退公海已分 按它认是哪一次 */ 时刻: Date; /** 同一笔事务里这位接手人已经写下的行数：整批回滚时这几条不算数，话里减掉 */ 本批?: number },
   出参?: { 行id?: string },
 ): Promise<string | null> {
   const 月 = 月份();
   if (a.查额) {
     const 已分 = await 本月已分(a.给, 月, tx);
     const 配额 = await 配额of(a.给, tx);
-    if (满了(已分, 配额)) return `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人`;
+    const 本批 = a.本批 ?? 0;
+    if (满了(已分, 配额)) return `他这个月已经分了 ${已分 - 本批} 条，配额 ${配额} 条，${本批 ? "这一批分不下" : "分满了"}：找他的上级调配额，或者分给别人`;
   }
   const 行 = await tx.entLeadAssign.create({
     data: { projectId: a.projectId, toUserId: a.给, fromUserId: a.原, byUserId: a.操作人, line: null, kind: "营销", counted: true, month: 月, way: a.way, slot: 时段of(接收现在()), createdAt: a.时刻 },

@@ -86,7 +86,7 @@ describe("回来", () => {
 });
 
 it("一次性参数不记，筛选和页签留着", () => {
-  for (const k of ["landed", "new", "import", "do", "focus", "giveup", "merged", "crec", "建项目", "hl", "highlight"]) expect(去一次性(`/customers/c1?project=p&${k}=1#a`)).toBe("/customers/c1?project=p");
+  for (const k of ["landed", "new", "import", "do", "focus", "giveup", "merged", "crec", "frec", "建项目", "hl", "highlight"]) expect(去一次性(`/customers/c1?project=p&${k}=1#a`)).toBe("/customers/c1?project=p");
   expect(去一次性("/dashboard?q=问一句")).toBe("/dashboard");
   expect(去一次性("/dashboard?c=t1")).toBe("/dashboard?c=t1");
   expect(去一次性("/script-library?q=报价")).toBe(`/script-library?${new URLSearchParams({ q: "报价" })}`);

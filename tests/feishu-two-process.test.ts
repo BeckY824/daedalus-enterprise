@@ -23,7 +23,7 @@ it("两个进程同一份库", async () => {
   const 结: Record<string, Record<string, number>> = {}; const 坏例: unknown[] = [];
   const 轮 = Number(process.env.K_N ?? 5);
   for (const 景 of ["同时点", "慢写_同时放", "慢写_先放一", "慢写_先放二", "慢写_一收尾坏", "直写慢_同时放", "直写慢_先放一", "直写_收尾坏"]) for (let i = 0; i < 轮; i++) {
-    const 标 = `${景}${i}`; const 客 = (await db.customer.create({ data: { name: `${标}星河公司`, phone: "", salesOwnerId: 我 } })).id; const 项 = (await db.project.create({ data: { name: 标, customerId: 客, ownerId: 我, creatorId: 我 } })).id;
+    const 标 = `${景}${i}`; const 客 = (await db.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: `${标}星河公司`, phone: "", salesOwnerId: 我 } })).id; const 项 = (await db.project.create({ data: { name: 标, customerId: 客, ownerId: 我, creatorId: 我 } })).id;
     const 文 = `${标}星河公司 客户问了报价和交期`; const 卡 = { id: "c1", kind: "add_followup", customerId: 客, customerName: "x", type: "WECHAT", title: "", content: 文, occurredAt: "", reason: "r" };
     const 直 = 景.startsWith("直写");
     const 行 = (await db.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: 标, senderExternalId: "ou_me", rawContent: 直 ? JSON.stringify({ event: { message: { message_id: "om" + 标, message_type: "text", content: JSON.stringify({ text: 文 }) } } }) : "{}", status: 直 ? "pending" : "draft", draftJson: 直 ? null : JSON.stringify({ 文, 卡, 候选: [客], 原因: "x", 成员id: 我 }) } })).id;

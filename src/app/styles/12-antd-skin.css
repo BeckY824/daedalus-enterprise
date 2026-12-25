@@ -123,8 +123,8 @@
 
 /* ---------- 看板（项目、客户）：去掉「框里套框」。列是浅底无框，卡片白底淡阴影 ---------- */
 .pipe-col { background: color-mix(in srgb, var(--ink) 3%, transparent); border-color: transparent; border-radius: var(--r-pop); }
-.pipe-card { border-top-color: var(--card-line); border-right-color: var(--card-line); border-bottom-color: var(--card-line); box-shadow: var(--shadow-card); border-radius: var(--r-card); }
-.pipe-card:hover, .pipe-card.pipe-card-ro:hover { border-top-color: var(--card-line); border-right-color: var(--card-line); border-bottom-color: var(--card-line); box-shadow: var(--shadow-pop); }
+.pipe-card { border-color: var(--card-line); box-shadow: var(--shadow-card); border-radius: var(--r-card); }
+.pipe-card:hover, .pipe-card.pipe-card-ro:hover { border-color: var(--card-line); box-shadow: var(--shadow-pop); }
 .pipe-card { transition: box-shadow var(--t-fast) var(--ease); }
 
 /* ---------- 侧栏：实底 --rail-bg（D-55 · 11-23 删了毛玻璃：原来 78% 半透明压在白页面底上成了 #f7f7f9，不等于 --workbench） ---------- */

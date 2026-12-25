@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewAs } from "@/components/ViewAsContext";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Input, Modal, Popconfirm, Select, Space, Table, Tag, type PopoverProps } from "antd";
@@ -90,6 +91,7 @@ const 网断: { ok: false; error: string; 刷新?: true } = { ok: false, error: 
  * 没办成的原因就地写在那一行（不弹顶部提示）；办成了刷新，顶上留一句结果。出口 C 没建的通知链到这一栏（锚点）
  */
 export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
+  const 视图中 = useViewAs();
   const router = useRouter();
   const [忙, set忙] = useState<string | null>(null);
   const [行错, set行错] = useState<{ 键: string; 话: string } | null>(null);
@@ -152,7 +154,7 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
     { title: "状态", dataIndex: "状态", width: 90, render: 状态签 },
     { title: "处理结果", key: "结果", width: 220, ...省略, render: (_, r) => <结果格 r={r.结果} 空话="—" /> },
     {
-      title: "", key: "op", width: 操作宽, fixed: "right", render: (_, r) => r.状态 === "待补建" && (
+      title: "", key: "op", hidden: 视图中, width: 操作宽, fixed: "right", render: (_, r) => r.状态 === "待补建" && (
         <div className="ls-at-op">
           <Space size={4}>
             <BuildKey 做={() => 补(r.键)} 禁={!!忙 && 忙 !== r.键} />

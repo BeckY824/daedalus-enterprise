@@ -43,7 +43,7 @@ describe("企业版三大阶段的门", () => {
     invalidateSettingsCache();
     老板 = await 人("boss", "ADMIN");
     乙 = await 人("yi", "SALES");
-    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙.id } })).id;
+    客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙.id, contacts: { create: { name: "测试联系人", isPrimary: true } } } })).id;
     // 老板 = 系统管理员（director、没设业务线），乙 = 销售（项目负责人）；门都按负责人乙测
     await prisma.entMember.createMany({ data: [{ userId: 老板.id, bizRole: "director" }, { userId: 乙.id }] });
     vi.stubEnv("CRM_ENTERPRISE", "1");

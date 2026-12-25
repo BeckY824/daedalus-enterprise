@@ -94,6 +94,14 @@ const 走 = async (我: 人, 客户Id: string) => {
 const 造撞号 = (我: 人, 客户Id: string, ownerId: string) => prisma.entDupeHit.create({ data: { userId: 我.id, keyType: "手机号", keyValue: 号码, customerId: 客户Id, ownerId } });
 
 describe("沉睡支", () => {
+  it("收回公海时收起的录音，录的人马上收到「1 天后删」（T-0889）", async () => {
+    const x = await 现场();
+    await 沉睡着();
+    await prisma.entCoachRecording.create({ data: { projectId: x.项目.id, authorId: x.总管.id, status: "待提交", sourceKind: "网页录" } });
+    await 走(x.市场, x.客户.id);
+    expect((await 通知们(x.总管.id)).filter((n) => n.kind === "录音").map((n) => n.title)).toEqual(["项目「编的项目甲」收回了公海，你的 1 条没发出的录音 1 天后删"]);
+  });
+
   it("沉睡：当场收回公海（原因固定）+ 自动分给别人；原负责人回避、触发人排除；通知原负责人和触发人；默认计名额（E-855）", async () => {
     const x = await 现场();
     await 沉睡着();

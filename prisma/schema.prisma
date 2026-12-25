@@ -1279,6 +1279,8 @@ model Project {
   /// 历史分析回填项目按来源 + 是否在公海数（迁移 151）
   @@index([source, pooledAt])
   // 已结束项目的部分索引 Project_closed_updatedAt_idx（教练名单轻指纹，迁移 20261221110000）：schema 写不出部分索引，这里不列
+  /// 项目进程（T-0727）：内部做的事，不是沟通。见 EntProjectNote
+  processNotes         EntProjectNote[]
 }
 
 /// 项目组成员，多对多。1a 负责人直接加人写 JOINED；1b 的进组邀请用 INVITED / DECLINED 和 invitedById
@@ -1343,6 +1345,8 @@ model ProjectNodeLog {
   /// pool-claim 那一行：出线索公海前客户存的状态（迁移 170，11-25 复审）。企业版领取 / 分配公海项目、领客户带出、批量改负责人带出时写，
   /// 撤销时原样还回（cust-status-undo.ts）。NULL = 没记（别的行、老行），撤销照旧重算；"" = 出公海前是空；其余 = 原值
   prevCustStatus String?
+  /// 系统写的痕的种类（迁移 20261224130000）：离职交接 = 离职交接转的（权限认它，不认人写的文字，offboard-creator.ts 交接痕条件）。NULL = 别的行、老行
+  sysKind     String?
 
   @@index([projectId, at])
   // 回避名单 / 统一公海 / 渠道看板按 kind = pool-release（+ 原负责人）查；projectId 垫在最后免回表（migrations/119）
@@ -2627,8 +2631,15 @@ model EntCoachRecording {
   topicId        String?
   /// 草稿到期前提醒过没有（PR6）
   remindedAt     DateTime?
+  /// 系统自动放弃、文件还收着（满 1 天才删，T-0889）：放弃前的状态和原因，撤销进公海 / 恢复 / 重新启用时照着放回去；删了文件就清掉
+  heldStatus     String?
+  heldError      String?
   /// 当前这次录音的幂等号（1213A 第六轮：客户端每次开录生成；start / resume 写入，片、finish、drop 带它，对不上服务端拒；空 = 老客户端）
   recToken       String?
+  /// 用途（T-0519）：点评 / 沟通；开始时定，之后不改
+  purpose        String    @default("点评")
+  /// 沟通录音保存后对应的沟通（FollowUp.id，不建外键）；空 = 没保存，或者是点评
+  followUpId     String?
   startedAt      DateTime  @default(now())
   endedAt        DateTime?
   /// 放弃 / 删除的时刻（文件当场删）
@@ -2642,6 +2653,7 @@ model EntCoachRecording {
   @@index([projectId])
   @@index([status])
   @@index([topicId])
+  @@index([followUpId])
 }
 
 /// 教练主题下的回复（迁移 144）：负责人回复、发起一方追问都是一行。发出后不能改、不能删；主题真删随主题级联
@@ -3468,4 +3480,24 @@ model EntDeleteRequest {
   @@index([status, createdAt])
   @@index([byUserId, status])
   @@index([kind, targetId, status])
+}
+
+/// 项目进程（T-0727，E-1519）：没有对接联系人的内部会议 / 准备 / 调查 / 下一步。不是沟通：计时、有效跟进、回收都不读它（迁移 20261224130100）
+model EntProjectNote {
+  id         String    @id @default(cuid())
+  projectId  String
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 内部会议 | 准备 | 调查 | 下一步
+  kind       String
+  content    String
+  /// 记的时候项目在哪个节点
+  node       String
+  /// 记的人
+  ownerId    String
+  occurredAt DateTime
+  createdAt  DateTime  @default(now())
+  /// 本人 30 分钟内改过
+  editedAt   DateTime?
+
+  @@index([projectId])
 }

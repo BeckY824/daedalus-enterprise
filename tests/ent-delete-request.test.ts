@@ -38,12 +38,13 @@ import { 做项目卡 } from "@/lib/agent/apply-project";
 import { getBusiness } from "@/lib/business";
 import { 删除项目 } from "@/app/(app)/projects/actions";
 import { 申请删除, 同意删除, 拒绝删除, 撤回我的删除申请 } from "@/app/(app)/delete-requests/actions";
+import { 这一家的工具 } from "@/lib/agent/run";
 import { 作废失效申请, 待处理的删除申请, 我提交的删除申请, 对象的删除申请, 申请话, 提交删除申请, 拒绝删除申请, 申请预检 } from "@/lib/enterprise/delete-request";
 import { 要走申请话 } from "@/lib/enterprise/delete-request-core";
 import { 原负责人不能领回提示 } from "@/lib/enterprise/pool-rules";
 import { 详情能删客户 } from "@/lib/enterprise/customer-delete-entry";
-import { 读处理页, 读删除待办 } from "@/app/(app)/delete-requests/load";
-import { 读删除头 } from "@/app/(app)/delete-requests/setting";
+import { 读处理页, 读删除待办, 读可改类别 } from "@/app/(app)/delete-requests/load";
+import { 读删除头, 带删除标 } from "@/app/(app)/delete-requests/setting";
 import { 归原因, 设归类调度 } from "@/lib/enterprise/reason-class-run";
 import { 指纹 } from "@/lib/enterprise/ai-judge";
 
@@ -375,6 +376,16 @@ describe("处理页的列、预检、X³ 删客户卡", () => {
     expect(await 确认(管, 管卡)).toMatchObject({ ok: true });
     expect(await 客删了(d.id)).toBe(true);
   });
+  it("X³ 话术分开关：开着时申请人的卡带「走申请」、工具说明说提交申请；系统管理员直接删的不带；关着一字不变", async () => {
+    const 说明 = () => 这一家的工具({ projectMode: true }, true).TOOL_MAP.get("propose_customer_delete")!.description;
+    const c = await 客户(乙), d = await 客户(乙);
+    expect(说明()).toContain("提交申请，系统管理员同意后才删；处理前可撤回");
+    expect((await 出卡(乙, c, 原因)).卡).toMatchObject({ 走申请: true });
+    expect((await 出卡(管, d, 原因)).卡).not.toHaveProperty("走申请");
+    await 开关(false);
+    expect(说明()).toBe("建议删除一位客户（进回收站，联系人、项目、沟通记录一起进，30 天内能在回收站恢复）。只在人明确要删时用。只出建议卡，人确认后才删。");
+    expect((await 出卡(乙, c, "没价值", "")).卡).not.toHaveProperty("走申请");
+  });
   it("X³ 关：AI 写的理由照旧能出卡、卡上不带原因，确认就删", async () => {
     await 开关(false);
     const c = await 客户(乙); const { 卡 } = await 出卡(乙, c, "没价值", "");
@@ -678,5 +689,50 @@ describe("接上归类（T-1041）", () => {
     await 开关(false);
     expect(await 以(管, async () => deleteCustomers([(await 客户(乙)).id]))).toMatchObject({ ok: true });
     expect([await 类行们(), 请过]).toEqual([[], []]);
+  });
+});
+
+describe("T-1087 删除申请尾巴", () => {
+  const 标 = (u: 人, ...ids: string[]) => 以(u, async () => (await 带删除标(u, await 权限组织(), ids.map((id) => ({ id })))).map((x) => !!(x as { 待删?: boolean }).待删));
+  it("列表行的在途标：本人、系统管理员有，别人没有；换了负责人的旧申请不标；开关关着原样", async () => {
+    const c = await 客户(乙), 另 = await 客户(乙);
+    await 交(乙, "customer", c.id);
+    expect(await 标(乙, c.id, 另.id)).toEqual([true, false]);
+    expect(await 标(管, c.id, 另.id)).toEqual([true, false]);
+    expect(await 标(销管, c.id)).toEqual([false]);
+    await raw.customer.update({ where: { id: c.id }, data: { salesOwnerId: 丙.id } });
+    忘掉企业版范围();
+    expect(await 标(丙, c.id)).toEqual([false]);
+    expect(await 标(管, c.id)).toEqual([false]);
+    await 开关(false);
+    const 行们 = [{ id: c.id }];
+    expect(await 以(乙, async () => 带删除标(乙, await 权限组织(), 行们))).toBe(行们);
+  });
+  it("客户名下最后一个项目：开框前就给挡话和怎么办，走申请、直接删都给；还有别的项目不挡；开关关着没有设定", async () => {
+    const c = await 客户(乙), p = await 项目(c.id, 乙);
+    const 头 = (u: 人, id = p.id) => 以(u, async () => 读删除头(u, await 权限组织(), "project", id));
+    const 话 = "这是客户名下最后一个项目，不能单删；要删就删客户";
+    expect((await 头(乙)).删除设定?.挡).toBe(`${话}：点「更多操作」里的「申请删除客户」`);
+    expect((await 头(管)).删除设定?.挡).toBe(`${话}：点「更多操作」里的「删除客户」`);
+    await raw.customer.update({ where: { id: c.id }, data: { salesOwnerId: 丙.id } });
+    忘掉企业版范围();
+    expect((await 头(乙)).删除设定?.挡).toBe(`${话}，请让客户负责人申请`);
+    await 项目(c.id, 乙);
+    expect((await 头(乙)).删除设定?.挡).toBeUndefined();
+    expect((await 头(管)).删除设定?.挡).toBeUndefined();
+    await 开关(false);
+    expect((await 头(乙)).删除设定).toBeNull();
+  });
+  it("处理页的改类别：系统管理员拿得到，只读管理员拿不到；原因填写没开不给", async () => {
+    const c = await 客户(乙);
+    const [id] = await 交(乙, "customer", c.id);
+    const 类行 = { source: "删除", sourceId: id, hash: 指纹(原因)!, status: "归不出", authorId: 乙.id }; // 提申请时已登了一行待归纳（T-1086），改成归不出
+    await raw.entReasonClass.upsert({ where: { source_sourceId: { source: "删除", sourceId: id } }, create: 类行, update: 类行 });
+    const 读 = (u: 人) => 以(u, async () => 读可改类别(u, await 权限组织(), [{ id }]));
+    await 写能力开关(能力表.原因填写, true); await 载入能力开关();
+    expect((await 读(管))[id]).toMatchObject({ 能改: true, sourceId: id });
+    expect(await 读(只读)).toEqual({});
+    await 写能力开关(能力表.原因填写, false); await 载入能力开关();
+    expect(await 读(管)).toEqual({});
   });
 });

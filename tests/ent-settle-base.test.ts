@@ -262,6 +262,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/contracts.ts": "多合同纯计算（金额第二刀 A 单）：读 contractAmount 只是「项目上那一格」的退路类型，合计在这里算，不是展示金额分支",
     "src/lib/project/contracts-sql.ts": "多合同 SQL 孪生（金额第二刀 G 单）：取带合同行的项目时 select 项目上那一格做合计的退路 / 展示金额的列，合计本身走 contracts.ts 合计合同 + order-amount 订单展示金额含来源",
     "src/lib/project/finance-required-db.ts": "推进必填财务项（T-0573）：读合同金额只作回款收齐的分母（回款比），不做展示 / 合计",
+    "src/lib/project/proof-number.ts": "发票号归组（proof-db 超行拆出）：读的是发票表的金额（amount: true），不读合同金额",
     "src/lib/project/proof-db.ts": "发票、回款凭证、财务确认（金额第二刀 B1 单）：读的是发票表的金额（amount: true）和项目上手填的已开票金额，不读合同金额做展示 / 合计",
     "src/lib/agent/query-contract-note.ts": "首页 AI 按合同金额筛选 / 排序时的说明文字（金额第二刀 H 单）：只判断查询规格里有没有这个字段名，不读金额",
     "src/lib/project/contract-card-db.ts": "合同卡取数（金额第二刀 H 单）：合同条目自己的取数，项目上那一格只做「还没有合同」时的提示，不是订单展示金额",

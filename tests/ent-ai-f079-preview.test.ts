@@ -18,7 +18,9 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { describeProposal, type Proposal } from "@/lib/agent/proposals";
-import { type 项目卡 } from "@/lib/agent/project-proposals";
+import { type 项目卡, 项目卡缺 } from "@/lib/agent/project-proposals";
+import { 写能力开关, 载入能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 能力表 } from "@/lib/capability-data";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 算判无效预告 } from "@/lib/project/lead-verify-terminate";
@@ -214,5 +216,54 @@ describe("出卡后、点确认前状态被别人改了：以服务端为准", (
     const r = await 确认(卡, 乙);
     expect(r.ok).toBe(false);
     expect((await prisma.project.findUniqueOrThrow({ where: { id } })).result).toBeNull();
+  });
+});
+
+describe("T-1086 手写原因开着：X³ 判无效卡收手写整句，不按字典拦", () => {
+  const 句 = "对方今年没有预算了，明年再说"; // 编造
+  const 开 = async (v: boolean) => { await 写能力开关(能力表.原因填写, v); await 载入能力开关(); };
+  afterEach(async () => { await 开(false); 清能力缓存(); });
+  const 验 = (无效原因: string) => ({ project: "手写甲", 判: "无效", 无效原因, reason: "人说的" });
+
+  it("开着：出卡带门槛、没有字典下拉；字数不够「确认」灰着；确认后存的就是那句", async () => {
+    const id = await 建("手写甲", { node: "线索验证", creatorId: 乙.id });
+    await 开(true);
+    const 卡 = (await 出("propose_lead_verify", 验(句), 乙)) as 项目卡 & { kind: "lead_verify" };
+    expect(卡).toMatchObject({ 无效原因: 句, 手写门槛: { 字: expect.any(Number), 词: expect.any(Number) } });
+    expect(卡.无效原因们).toBeUndefined();
+    expect(项目卡缺(卡)).toEqual([]);
+    expect(项目卡缺({ ...卡, 无效原因: "没预算" })).toEqual(["无效原因"]);
+    const r = await 确认(卡, 乙);
+    expect(r.ok ? "" : r.error).toBe("");
+    expect((await prisma.entLeadVerify.findUniqueOrThrow({ where: { projectId: id } })).invalidReason).toBe(句);
+  });
+
+  it("开着的认领卡选「退回公海」：没写「确认」灰着，写了才退得成、进留痕；选「继续」不问", async () => {
+    const id = await 建("手写甲", { node: "线索验证" });
+    await prisma.contact.create({ data: { customerId: 客户id, name: "编造联系人", phone: "13900000021" } }); // 退公海要客户有联系方式
+    await prisma.entLeadVerify.create({ data: { projectId: id, pending: "销售认领", verdict: "有效线索", finalResult: "有效线索" } });
+    await 开(true);
+    const 卡 = (await 出("propose_lead_verify", { project: "手写甲", 判: "退回公海", reason: "人说的" }, 乙)) as 项目卡 & { kind: "lead_verify" };
+    expect(项目卡缺(卡)).toEqual(["退回原因"]);
+    expect(项目卡缺({ ...卡, 判: "继续" })).toEqual([]);
+    const r = await 确认({ ...卡, 退回原因: 句 } as 项目卡, 乙);
+    expect(r.ok ? "" : r.error).toBe("");
+    expect((await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: id, kind: "pool-release" } })).reason).toContain(句);
+  });
+
+  it("开着的终止卡：原因字数不够「确认」灰着", async () => {
+    await 建("手写甲", {});
+    await 开(true);
+    const 卡 = (await 出("propose_project_node", { ...终止("手写甲"), 原因: "没预算" }, 乙))!;
+    expect(项目卡缺(卡)).toEqual(["原因"]);
+    expect(项目卡缺({ ...卡, 原因: 句 } as 项目卡)).toEqual([]);
+  });
+
+  it("关着：照旧按字典拦，卡上不带门槛", async () => {
+    await 建("手写甲", { node: "线索验证", creatorId: 乙.id });
+    expect(await 出("propose_lead_verify", 验(句), 乙)).toBeUndefined();
+    const 卡 = (await 出("propose_lead_verify", 验(""), 乙))!;
+    expect(卡).not.toHaveProperty("手写门槛");
+    expect(卡).toHaveProperty("无效原因们");
   });
 });

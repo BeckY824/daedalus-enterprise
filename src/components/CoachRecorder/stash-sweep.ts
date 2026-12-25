@@ -20,9 +20,9 @@ export async function 查服务端状态(id: string, 取: typeof fetch = (...a) 
 }
 
 /** 一次打开页面只跑一次的开机清理：库、时钟、保留天数、查询、「面板在录」都由调用方给（测试注入） */
-export async function 开机清暂存(opt: { 账号: string; 现在: number; 保留毫秒: number; 库?: 片存储 | null; 查?: (录音: string) => Promise<服务端状态>; 在录?: () => boolean }): Promise<number> {
+export async function 开机清暂存(opt: { 账号: string; 现在: number; 保留毫秒: number; 库?: 片存储 | null; 查?: (录音: string) => Promise<服务端状态>; 在录?: () => boolean; 留旧?: boolean }): Promise<number> {
   const 库 = opt.库 === undefined ? 建浏览器片存储() : opt.库;
   if (!库) return 0;
-  const 清了 = await 清到期暂存({ 库, 账号: opt.账号, 现在: opt.现在, 保留毫秒: opt.保留毫秒, 查: opt.查 ?? ((id) => 查服务端状态(id)), 在录: opt.在录 });
+  const 清了 = await 清到期暂存({ 库, 账号: opt.账号, 现在: opt.现在, 保留毫秒: opt.保留毫秒, 查: opt.查 ?? ((id) => 查服务端状态(id)), 在录: opt.在录, 留旧: opt.留旧 });
   return 清了.length;
 }

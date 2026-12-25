@@ -56,7 +56,7 @@ beforeEach(async () => {
   老板 = await 人("boss", "ADMIN", "director");
   销售 = await 人("s1", "SALES", "sales_mgr");
   mocks.user = { ...mocks.user, id: 销售 };
-  客户 = (await raw.customer.create({ data: { name: "示例客户", phone: "13800000001", salesOwnerId: 销售 } })).id;
+  客户 = (await raw.customer.create({ data: { contacts: { create: { name: "王经理", isPrimary: true } }, name: "示例客户", phone: "13800000001", salesOwnerId: 销售 } })).id;
   项目 = (await raw.project.create({ data: { customerId: 客户, ownerId: 销售, creatorId: 销售, name: "示例项目", phase: "线索", node: "潜客培育" } })).id;
 });
 afterEach(() => { vi.unstubAllEnvs(); });
