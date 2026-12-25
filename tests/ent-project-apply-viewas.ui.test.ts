@@ -1,6 +1,5 @@
 /**
- * 切换视图（只读）时，项目页顶上「待我批的入组申请」：服务端回拒写，
- * 「拒绝」和「同意」一样——不弹成功提示、不收起这一行、不做乐观更新，行下显示同一句红字
+ * 切换视图（只读）时，项目页顶上「待我批的入组申请」：「同意」「拒绝」都灰着，指上去说明原因；硬点也不发请求、行不收起、没有成功提示（T-1059）
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -32,7 +31,7 @@ afterAll(async () => { await browser?.close(); });
 
 const 调用 = (page: Page) => page.evaluate(() => (window as unknown as { __calls?: unknown[][] }).__calls ?? []);
 
-it("切换视图（只读）中批入组申请：拒绝和同意一样，服务端拒写时没有成功提示、行不收起、红字同一句", async () => {
+it("切换视图（只读）中批入组申请：「同意」「拒绝」都灰着并说明原因，硬点不发请求、行不收起", async () => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   try {
@@ -41,17 +40,17 @@ it("切换视图（只读）中批入组申请：拒绝和同意一样，服务�
     await page.route("http://apply.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
     await page.goto("http://apply.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
     await page.getByText("待我批的入组申请（1）").waitFor();
-    await page.getByRole("button", { name: /^拒\s*绝$/ }).click();
-    await page.getByRole("alert").filter({ hasText: "正在切换视图（只读）：不能改任何数据" }).waitFor();
-    expect(await 调用(page)).toEqual([["批入组申请", "a1", false]]);
+    for (const 名 of [/^拒\s*绝$/, /^同\s*意$/]) {
+      const 钮 = page.getByRole("button", { name: 名 });
+      expect(await 钮.isDisabled()).toBe(true);
+      await 钮.click({ force: true });
+    }
+    await page.getByText(拒写话).first().waitFor(); // 原因说得出来
+    await page.clock.runFor(12000);
+    expect(await 调用(page)).toEqual([]);
     expect(await page.locator(".undo-bar").count()).toBe(0);
     expect(await page.getByText("已拒绝", { exact: false }).count()).toBe(0);
-    await page.clock.runFor(12000);
-    await page.getByText("待我批的入组申请（1）").waitFor();
-    // 同意被拒：同一句红字
-    await page.getByRole("button", { name: /^同\s*意$/ }).click();
-    await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 1);
-    expect(await page.getByRole("alert").filter({ hasText: 拒写话 }).count()).toBe(1);
+    expect(await page.getByText("待我批的入组申请（1）").count()).toBe(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
