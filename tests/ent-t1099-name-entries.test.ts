@@ -136,7 +136,10 @@ describe("只读出口：三种人各看到什么", () => {
   ];
   beforeAll(async () => {
     const 天 = new Date(`${北京日期()}T04:00:00Z`);
-    await raw.followPlan.create({ data: { subject: "回访", plannedAt: 天, customerId: 甲客, ownerId: 人.甲 } });
+    await raw.followPlan.create({ data: { subject: `回访${原号}`, plannedAt: 天, customerId: 甲客, ownerId: 人.甲 } });
+    await raw.followPlan.create({ data: { subject: `办完计划${原号}`, plannedAt: 天, customerId: 甲客, ownerId: 人.甲, done: true, doneAt: 天 } });
+    await raw.task.create({ data: { title: `待办${原号}`, dueAt: 天, customerId: 甲客, ownerId: 人.甲 } });
+    await raw.task.create({ data: { title: `办完待办${原号}`, dueAt: 天, customerId: 甲客, ownerId: 人.甲, done: true, doneAt: 天 } });
     await raw.followUp.create({ data: { customerId: 甲客, ownerId: 人.甲, type: "OTHER", title: "聊", content: "编造的纪要", occurredAt: 天 } });
     await raw.entBlocker.create({ data: { code: "BLK-t1099", title: "卡一下", projectId: 甲项, customerId: 甲客, description: "编造", phase: "线索", type: "其他", impact: "一般", obstacle: "编造", dueDays: 3, dueAt: 天, creatorId: 人.甲 } as never });
   });
@@ -152,6 +155,12 @@ describe("只读出口：三种人各看到什么", () => {
     }
     await setSetting(规则.字段权限.key, false);
     invalidateSettingsCache(); 忘掉企业版范围();
+  });
+  it("跟进计划：没办的、已完成的计划和待办标题，教练看打码、负责人看原样", async () => {
+    const f = () => 取计划页属性({ ...登录.user } as never, { scope: "all" } as never);
+    const 教 = await 全("教练", f), 负 = await 全("甲", f);
+    for (const 头 of ["回访", "办完计划", "办完待办"]) { expect(教).toContain(`${头}138****5678`); expect(负).toContain(`${头}${原号}`); }
+    expect(教).not.toContain(原号);
   });
   it.each(出口)("%s", async (名, f) => {
     const 负 = await 全("甲", f), 同 = await 全("乙", f), 教 = await 全("教练", f);

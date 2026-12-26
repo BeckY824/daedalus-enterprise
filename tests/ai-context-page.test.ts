@@ -142,6 +142,10 @@ describe("认页面", () => {
 
   it("客户详情页把姓名塞进 get_customer 的参数里", () => {
     expect(认页面("/customers/abc123", null, "张三")?.提示).toContain('get_customer** 查（参数 name="张三"）');
+    // 名字里的号打了码：按名字查不到，给编号
+    const 打 = 认页面("/customers/abc123", null, "探客138****5678")?.提示;
+    expect(打).toContain('get_customer** 查（参数 id="abc123"）');
+    expect(打).not.toContain("name=");
   });
 
   /** 落库时拿它当对话标题的前缀，所以不能带筛选条件——那是给人看的标签才有的 */

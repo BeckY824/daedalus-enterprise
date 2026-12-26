@@ -741,6 +741,19 @@ describe("X³ 报错话、写入卡、读数里的自由文字", () => {
       }
     }
     expect({ 漏, 少 }).toEqual({ 漏: [], 少: [] });
+    // 同一条计划标题在「我待跟的」原定、接力抬头、首页建议句、复盘看板
+    await raw.followPlan.updateMany({ where: { ownerId: 人.兼管, customerId: { in: [甲客, 乙客] } }, data: { plannedAt: new Date(Date.now() - 3 * 86_400_000) } });
+    const { 带到期, 接力抬头 } = await import("@/lib/enterprise/customer-due-list");
+    const { loadWatchlistPage } = await import("@/lib/sentinel-data");
+    const 我 = { id: 人.兼管, role: "SALES" };
+    const 处 = await 以("兼管", async () => ({
+      原定: await 带到期(true, 我.id, [甲客, 乙客].map((id) => ({ id, salesOwnerId: "别人" }))),
+      抬头: [(await 接力抬头(我, 甲客))?.原定, (await 接力抬头(我, 乙客))?.原定],
+      建议: await loadWatchlistPage(undefined, { ownerId: 我.id }),
+      看板: await 名字打过码([甲客, 乙客].map((customerId, i) => ({ kind: "plan", customerId, 内容: `计划${["1391000000", "1392000000"][i]}3` }))),
+    }));
+    for (const [名, v] of Object.entries(处)) { expect(全文(v), 名).toContain("13910000003"); expect(全文(v), 名).not.toContain("13920000003"); expect(全文(v), 名).toContain("139****0003"); }
+    expect(全文(await 以("兼管", () => 名字打过码({ customerId: 乙客, kind: "follow", 内容: "客户说打 13920000003" })))).toContain("13920000003"); // 人写的正文不动
   });
 });
 
