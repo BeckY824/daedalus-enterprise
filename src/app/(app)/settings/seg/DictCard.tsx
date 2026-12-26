@@ -62,8 +62,8 @@ export default function DictCard({
                 onChange={(e) => set改名中({ id: r.id, name: e.target.value })}
                 onPressEnter={(e) => 真回车(e) && void 改名()}
               />
-              <WhyOff why={!改名中.name.trim() && "名字不能空着"}><Button data-set-id="project.act.projectsettingstab2" type="primary" disabled={忙(r.id) || !改名中.name.trim()} onClick={() => void 改名()}>保存</Button></WhyOff>
               <Button data-set-id="project.act.projectsettingstab3" onClick={() => set改名中(null)}>取消</Button>
+              <WhyOff why={!改名中.name.trim() && "名字不能空着"}><Button data-set-id="project.act.projectsettingstab2" type="primary" disabled={忙(r.id) || !改名中.name.trim()} onClick={() => void 改名()}>保存</Button></WhyOff>
             </Space.Compact>
           ) : (
             <>

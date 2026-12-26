@@ -19,6 +19,9 @@ import { 同线话, 批不符话, 对象的线, 接手人的线, 只留同线, �
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
+/** 话里点了名的那位客户（拦话出口按看的人打码用） */
+export type 点名 = { 字?: string; 编号?: string };
+
 /** 这批客户里和接手人不同线的；放行 = null。点名第一个问题的话 */
 /**
  * 新线 = 同一次提交里又改了业务线（1212A-70 三）：按提交后的新线判接手人，不按库里旧线（旧线是别线的会被误拦、旧线同线的会漏）。
@@ -29,7 +32,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
  * （项目标的线，没有就按地区），不按市场负责人的线推；方向线是 null（说不清）= 不拦。不传 = 照旧按对象的线取法。
  * 占位 = 负责人只是豁免退回的占位人（T-0737，客户是豁免带来的）：不看他是什么角色，没标线的一样按方向线判（没设线的管理员不当内贸）。
  */
-export async function 客户跨线问题(userId: string, customerIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null, 方向线?: 线名 | null, 占位 = false): Promise<string | null> {
+export async function 客户跨线问题(userId: string, customerIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null, 方向线?: 线名 | null, 占位 = false, 点名?: 点名): Promise<string | null> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !customerIds.length) return null;
   const 接 = 接手人的线(o, userId);
@@ -42,7 +45,7 @@ export async function 客户跨线问题(userId: string, customerIds: readonly s
     const 按方向 = 方向线 !== undefined && !c.pool && 本标 !== "内贸" && 本标 !== "外贸" && 本标 !== "暂不分配" && (占位 || (是市场角色(o, c.salesOwnerId) && !是销售角色(o, c.salesOwnerId)));
     const 话 = 同线话(按方向 ? 方向线 : 对象的线({ bizLine: 本标, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o), 接, "客户");
     if (!话) continue;
-    if (第一话 === null) { 第一话 = 话; 第一名 = 公海名打码(客户显名(c), !!c.pool); }
+    if (第一话 === null) { 第一话 = 话; 第一名 = 公海名打码(客户显名(c), !!c.pool); if (点名) Object.assign(点名, { 字: 第一名, 编号: c.id }); }
     不符++;
   }
   return 第一话 === null ? null : 批不符话(第一名, 第一话, 不符, 行们.length > 1 || customerIds.length > 1);
@@ -87,11 +90,11 @@ export async function 交接范围对象(范围: 交接范围, db: Db = prisma):
   return { 客户, 项目 };
 }
 
-export async function 交接跨线问题(toId: string, 范围: 交接范围, db: Db = prisma, org?: 组织 | null): Promise<string | null> {
+export async function 交接跨线问题(toId: string, 范围: 交接范围, db: Db = prisma, org?: 组织 | null, 点名?: 点名): Promise<string | null> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o) return null;
   const { 客户, 项目 } = await 交接范围对象(范围, db);
-  return (await 客户跨线问题(toId, 客户, db, o)) ?? (await 项目跨线问题(toId, 项目, db, o));
+  return (await 客户跨线问题(toId, 客户, db, o, undefined, undefined, false, 点名)) ?? (await 项目跨线问题(toId, 项目, db, o));
 }
 
 /** 这批客户内贸、外贸各几位（说不清的不计）。非企业版 = 空 */

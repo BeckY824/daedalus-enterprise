@@ -46,8 +46,9 @@ describe("J 项目切换器 / 空态 / 统计条", () => {
     expect(命中.length).toBeGreaterThan(0);
     for (const r of 命中) expect(r.体).not.toMatch(/dashed/);
   });
+  // 依据：用户 12-25 一轮审看，任务页四张卡换成公用数字条，选中项带 data-on
   it("统计条选中格没有 inset 双框", () => {
-    const 命中 = 全.filter((r) => /\.btodo-cards > \.btodo-card\.is-on/.test(r.选择器) && !/::after/.test(r.选择器));
+    const 命中 = 全.filter((r) => /\.kit-metric\[data-on\]/.test(r.选择器) && !/::after/.test(r.选择器));
     expect(命中.length).toBeGreaterThan(0);
     for (const r of 命中) expect(r.体, r.选择器).not.toMatch(/inset/);
   });

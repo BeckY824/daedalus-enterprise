@@ -96,7 +96,7 @@ afterEach(async () => {
 afterAll(async () => { await resetDb(); await prisma.$disconnect(); });
 
 import { 改项目节点 as 改节点动作, 看板推进预检 } from "@/app/(app)/projects/actions";
-import { 标平台单Action, 读平台单Action } from "@/app/(app)/projects/[id]/finance/platform-actions";
+import { 标平台单Action, 读平台单Action, 填订单金额Action } from "@/app/(app)/projects/[id]/finance/platform-actions";
 import { 拦的话与提醒 } from "@/lib/project/finance-required-db";
 import { 名单空话 } from "@/lib/project/finance-board/finance-send";
 import { 平台单照比话 } from "@/lib/project/finance-board/price-words";
@@ -165,6 +165,36 @@ describe("平台单和参考底价", () => {
     expect(await 标(销售)).toEqual({ ok: true });
     expect(await 走("首款到账")).toMatchObject({ ok: false, error: expect.stringContaining(平台单照比话) });
   });
+  const 订单额 = (amount: number) => 看全部(() => prisma.entProjectFinance.upsert({ where: { projectId: 项目id }, create: { projectId: 项目id, orderAmount: amount, orderCurrency: "CNY", platformOrder: true }, update: { orderAmount: amount, orderCurrency: "CNY", platformOrder: true } }));
+  const 走首款 = () => 走("首款到账");
+  for (const 办法 of ["附同意可继续", "一律不能低于"] as const) {
+    const 拦话 = 办法 === "附同意可继续" ? 要附同意话 : 不能低于话;
+    const 拦 = { ok: false, error: `${拦话}${平台单照比话}` };
+    const 备办 = async () => { await 备("签订合同"); await 设低价办法(办法); expect(await 定价()).toMatchObject({ ok: true }); };
+    it(`${办法}：订单金额低、合同金额填得不低也拦`, async () => {
+      await 备办(); await 订单额(50000);
+      expect(await 录合同(100000)).toMatchObject({ ok: true });
+      expect(await 走首款()).toMatchObject(拦);
+      expect(await 在()).toEqual(["签订合同", null]);
+    });
+    it(`${办法}：订单金额够、合同金额低也拦`, async () => {
+      await 备办(); await 订单额(100000);
+      await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { contractAmount: 50000, contractCurrency: "CNY" } }));
+      expect(await 走首款()).toMatchObject(拦);
+    });
+    it(`${办法}：订单金额够、不填合同金额能过`, async () => {
+      await 备办(); await 订单额(100000);
+      await setSetting("orgRules", { ...默认组织规则, 节点推进: { 开: true, 必填: { 签订合同: ["合同金额"] }, 生效于: null, 范围: "全部" } } as 组织规则);
+      刷(); await 载入能力开关();
+      expect(await 走首款()).toMatchObject({ ok: true });
+    });
+    it(`${办法}：不是平台单只比合同金额，订单金额不看`, async () => {
+      await 备办(); await 订单额(50000);
+      await 看全部(() => prisma.entProjectFinance.update({ where: { projectId: 项目id }, data: { platformOrder: false } }));
+      expect(await 录合同(100000)).toMatchObject({ ok: true });
+      expect(await 走首款()).toMatchObject({ ok: true });
+    });
+  }
   it("从没填过参考底价的平台单：不比", async () => {
     await 备("签订合同"); expect(await 录合同(50000)).toMatchObject({ ok: true });
     expect(await 标(销售)).toEqual({ ok: true });
@@ -181,5 +211,81 @@ describe("名单空时的管理员提醒", () => {
     } finally { vi.useRealTimers(); }
     const 收 = await 看全部(() => prisma.entNotice.findMany({ where: { userId: 管.id } }));
     expect(收.map((n) => n.title)).toEqual([名单空话]);
+  });
+});
+
+describe("平台单填订单金额：过了签订合同照样比，没合同金额时带到预计成交金额", () => {
+  const 财行 = () => 看全部(() => prisma.entProjectFinance.findUnique({ where: { projectId: 项目id } }));
+  const 填 = async (amount: number, currency = "CNY") => {
+    const f = await 财行();
+    return 以(销售, () => 填订单金额Action(项目id, { amount, currency, 看到金额: f?.orderAmount ?? null, 看到币种: f?.orderCurrency ?? undefined }));
+  };
+  const 钱 = async () => { const p = await 项目(); return [p.amount, p.currency]; };
+  const 同步痕 = async () => (await 看全部(() => prisma.auditLog.findMany({ where: { action: "platform-amount-sync" }, orderBy: { at: "asc" } }))).map((l) => JSON.parse(l.detail ?? "{}"));
+  const 备单 = async (node: string, 订单阶段 = false) => {
+    await 备(node); expect(await 定价()).toMatchObject({ ok: true }); expect(await 标(销售)).toEqual({ ok: true });
+    if (订单阶段) await 订单();
+  };
+  for (const 办法 of ["附同意可继续", "一律不能低于"] as const) {
+    const 拦 = { ok: false, error: `${办法 === "附同意可继续" ? 要附同意话 : 不能低于话}${平台单照比话}` };
+    for (const [node, 订单阶段] of [["首款到账", false], ["生产备货", true]] as const) {
+      it(`${办法}：${node} 填低于底价存不上，订单金额和预计金额都不动`, async () => {
+        await 备单(node, 订单阶段); await 设低价办法(办法);
+        expect(await 填(50000)).toEqual(拦);
+        expect((await 财行())?.orderAmount).toBeNull();
+        expect(await 钱()).toEqual([120000, "CNY"]);
+        expect(await 填(130000)).toEqual({ ok: true });
+        expect(await 填(50000)).toEqual(拦);
+        expect((await 财行())?.orderAmount).toBe(130000);
+        expect(await 钱()).toEqual([130000, "CNY"]);
+      });
+    }
+    it(`${办法}：还没过签订合同照旧能存，推进时再拦`, async () => {
+      await 备单("签订合同"); await 设低价办法(办法);
+      expect(await 填(50000)).toEqual({ ok: true });
+      expect(await 钱()).toEqual([50000, "CNY"]);
+      expect(await 走("首款到账")).toMatchObject(拦);
+    });
+  }
+  it("过了节点：附过同意的数能存，再低一点又拦", async () => {
+    await 备单("首款到账");
+    expect(await 同意(60000)).toMatchObject({ ok: true });
+    expect(await 填(60000)).toEqual({ ok: true });
+    expect((await 填(59999)).ok).toBe(false);
+  });
+  it("过了节点：币种和底价不同又没汇率，请财务填汇率", async () => {
+    await 备单("首款到账");
+    expect(await 填(50000, "USD")).toMatchObject({ ok: false, error: expect.stringContaining("比价用汇率") });
+  });
+  it("没合同金额：第一次、改第二次、取消标记重标再填，预计金额都跟着走，日志记前后值", async () => {
+    await 备单("成交推进");
+    expect(await 填(130000)).toEqual({ ok: true });
+    expect(await 钱()).toEqual([130000, "CNY"]);
+    expect(await 填(140000, "USD")).toEqual({ ok: true });
+    expect(await 钱()).toEqual([140000, "USD"]);
+    expect(await 以(管, () => 标平台单Action(项目id, false))).toEqual({ ok: true });
+    expect(await 标(销售)).toEqual({ ok: true });
+    expect(await 填(150000)).toEqual({ ok: true });
+    expect(await 钱()).toEqual([150000, "CNY"]);
+    expect(await 同步痕()).toEqual([
+      { 改前: { 预计成交金额: 120000, 币种: "CNY" }, 改后: { 预计成交金额: 130000, 币种: "CNY" } },
+      { 改前: { 预计成交金额: 130000, 币种: "CNY" }, 改后: { 预计成交金额: 140000, 币种: "USD" } },
+      { 改前: { 预计成交金额: 140000, 币种: "USD" }, 改后: { 预计成交金额: 150000, 币种: "CNY" } },
+    ]);
+  });
+  it("项目上有合同金额：预计金额不动", async () => {
+    await 备单("成交推进");
+    await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { contractAmount: 110000, contractCurrency: "CNY" } }));
+    expect(await 填(130000)).toEqual({ ok: true });
+    expect(await 钱()).toEqual([120000, "CNY"]);
+    expect(await 同步痕()).toEqual([]);
+  });
+  it("有生效合同：预计金额不动", async () => {
+    await 备单("成交推进");
+    expect(await 录合同(110000)).toMatchObject({ ok: true });
+    const 前 = await 钱();
+    expect(await 填(130000)).toEqual({ ok: true });
+    expect(await 钱()).toEqual(前);
+    expect(await 同步痕()).toEqual([]);
   });
 });

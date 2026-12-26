@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：组头是「名字 条数 …… 项目下一步 N」，组说明收进 ⓘ。
 /**
  * T-0908 手机小处（390 宽）：
  *   设置页签条右沿渐隐：还能往右滑才有，滑到头就没有，底色跟着深浅色；电脑宽没有
@@ -120,41 +121,40 @@ async function 开计划(宽: number) {
   await page.goto("http://ent.test/follow-ups/plans");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 计划包 });
-  await page.locator(".plan-g-c").first().waitFor();
+  await page.locator(".plans-sec-t").first().waitFor();
   return page;
 }
-const 量组头 = (page: Page) => page.locator(".plan-g-h", { has: page.locator(".plan-g-c") }).first().evaluate((h) => {
+const 量组头 = (page: Page) => page.locator(".plans-sec .kit-sec-h", { hasText: "项目下一步" }).first().evaluate((h) => {
   const 量 = (k: string) => { const e = h.querySelector<HTMLElement>(k)!; const r = e.getBoundingClientRect(); return { 上: r.top, 下: r.bottom, 左: r.left, 右: r.right, 截: e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible", 字: e.textContent ?? "" }; };
   const r = h.getBoundingClientRect();
-  return { 名: 量("b"), 数: 量(".plan-g-c"), 说: 量(".plan-g-s"), 左: r.left, 右: r.right };
+  return { 名: 量("h2"), 数: 量(".kit-sec-n"), 项: 量(".plans-sec-t"), 左: r.left, 右: r.right };
 });
 
-it("跟进计划组头 390：名字和两类数一行，说明在第二行，都不截字、不横滚；空组仍一行", async () => {
+it("跟进计划组头 390：名字、条数、项目数一行，不截字、不横滚；空组也是一行", async () => {
   const page = await 开计划(390);
   try {
     const m = await 量组头(page);
     if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, "T-0908-plans.png") });
-    expect(m.数.字).toContain("计划和待办 12");
-    expect(m.数.字).toContain("项目下一步 12");
+    expect(m.数.字).toBe("12");
+    expect(m.项.字).toBe("项目下一步 12");
     expect(m.数.上).toBeLessThan(m.名.下);
-    expect(m.说.上).toBeGreaterThanOrEqual(m.名.下 - 1);
-    expect(m.说.上).toBeGreaterThanOrEqual(m.数.下 - 1);
-    expect(Math.abs(m.说.左 - m.左)).toBeLessThan(1);
+    expect(m.项.上).toBeLessThan(m.名.下);
+    expect(m.项.左).toBeGreaterThanOrEqual(m.数.右);
     expect(m.数.截).toBe(false);
-    expect(m.说.截).toBe(false);
-    expect(Math.max(m.数.右, m.说.右)).toBeLessThanOrEqual(m.右 + 0.5);
-    const 空 = await page.locator(".plan-g-none .plan-g-h").first().evaluate((h) => { const a = h.querySelector("b")!.getBoundingClientRect(), s = h.querySelector(".plan-g-s")!.getBoundingClientRect(); return s.top < a.bottom && s.left > a.right; });
+    expect(m.项.截).toBe(false);
+    expect(m.项.右).toBeLessThanOrEqual(m.右 + 0.5);
+    const 空 = await page.locator(".plans-sec .kit-sec-h", { hasNot: page.locator(".kit-sec-n") }).first().evaluate((h) => { const a = h.querySelector("h2")!.getBoundingClientRect(), s = h.querySelector(".plans-sec-t")!.getBoundingClientRect(); return s.top < a.bottom && s.left > a.right; });
     expect(空).toBe(true);
     expect(await 横滚(page)).toBeLessThanOrEqual(0);
   } finally { await page.close(); }
 });
 
-it("跟进计划组头 1440：照旧一行，说明靠右", async () => {
+it("跟进计划组头 1440：照旧一行，项目数靠右", async () => {
   const page = await 开计划(1440);
   try {
     const m = await 量组头(page);
-    expect(m.说.上).toBeLessThan(m.名.下);
-    expect(m.说.左).toBeGreaterThan(m.数.右);
-    expect(Math.abs(m.说.右 - m.右)).toBeLessThan(1);
+    expect(m.项.上).toBeLessThan(m.名.下);
+    expect(m.项.左).toBeGreaterThan(m.数.右);
+    expect(Math.abs(m.项.右 - m.右)).toBeLessThan(1);
   } finally { await page.close(); }
 });

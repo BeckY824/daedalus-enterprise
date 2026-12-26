@@ -248,13 +248,17 @@ describe("谁能做什么、看到什么", () => {
 });
 
 describe("别处跟着", () => {
-  it("平台单免合同附件、合同已生效、定金；别的单照要", async () => {
+  // 口径：平台单没合同、没定金（操作说明「平台单」）；填了订单金额的连合同金额也不要
+  it("平台单免合同附件、合同金额、合同已生效、定金；别的单照要；没填订单金额不免", async () => {
     const p = await 平台单(10), q = await 项目("编造普通单");
     const 是 = (await 读财务必填(prisma, p)).财务, 否 = (await 读财务必填(prisma, q)).财务;
-    for (const 项 of ["合同附件", "合同已生效", "定金金额"]) {
+    for (const 项 of ["合同附件", "合同金额", "合同已生效", "定金金额"]) {
       expect(财务免了(项, "签订合同", 是), 项).toBe(true);
       expect(财务免了(项, "签订合同", 否), 项).toBe(false);
     }
+    const 空 = { ...是!, 财务: { ...是!.财务!, orderAmount: null } };
+    expect(财务免了("合同金额", "签订合同", 空)).toBe(false);
+    expect(平台单提示(["合同金额"], 空)).toBe("平台单请先填平台订单金额");
   });
   it("没凭证时只有平台单能选「平台结算，已查账」", async () => {
     const p = await 平台单(10);
@@ -371,6 +375,8 @@ describe("审查一轮", () => {
     expect(await 以(销售, () => 动.填退货Action(b.id, p, 1))).toMatchObject({ ok: false });
     expect((await 单行(r)).orderAmount).toBe(5);
     await 成(以(管, () => 动.填订单金额Action(r, { amount: 6, currency: "CNY", 看到金额: 5, 看到币种: "CNY" })));
+    // 系统管理员兼着财务：预计成交金额也跟着改得动（2026-12-25 一度被财务写段拦下）
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: r }, select: { amount: true } })).amount).toBe(6);
   });
   it("没填订单金额不免合同附件、合同已生效、定金，提示先填", async () => {
     const id = await 项目();

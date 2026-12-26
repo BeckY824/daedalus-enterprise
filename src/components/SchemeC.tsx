@@ -29,8 +29,8 @@ export function SchemeBar({ kind = "info", label, children, sub, actions, role =
 }
 
 /** 无边框浅雾灰按钮（条右侧） */
-export function SchemeAct({ children, onClick, disabled, testid, ariaLabel }: { children: ReactNode; onClick?: () => void; disabled?: boolean; testid?: string; ariaLabel?: string }) {
-  return <button type="button" className="sc-act" onClick={onClick} disabled={disabled} data-testid={testid} aria-label={ariaLabel}>{children}</button>;
+export function SchemeAct({ children, onClick, disabled, testid, ariaLabel, 次 = false }: { children: ReactNode; onClick?: () => void; disabled?: boolean; testid?: string; ariaLabel?: string; /** 次要动作：次文字色（主动作是主色字） */ 次?: boolean }) {
+  return <button type="button" className={次 ? "sc-act sc-act-sub" : "sc-act"} onClick={onClick} disabled={disabled} data-testid={testid} aria-label={ariaLabel}>{children}</button>;
 }
 
 /** ⓘ：悬停 / 聚焦 / 手指点一下出浅色磨砂浮层，aria-label 带上说明文字（读屏、测试都读得到）。

@@ -51,6 +51,7 @@ import { 删回款 } from "../projects/payment-actions";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
 import { 认渠道, 候选说明 } from "@/lib/enterprise/channel-match";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
 /**
@@ -657,7 +658,10 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   const summary = summarizeApplied(c.name ? { ...p, customerName: c.name } : p, b.customer, b);
   // 记跟进卡：把建出来的那条跟进 id 记进留痕，撤销时凭它认「这条是 AI 卡建的」（凭据是前端带回来的，多进程下内存里那张表也认不全）
   await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, 卡: p.id, ...(来源 ? { 来源 } : {}), ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}) } });
-  const 话 = summary.replace("确认 AI 建议：", "已") + (done.提示 ? `；${done.提示}` : "");
+  // 回给卡上的那句按看的人打码；上面留痕照存原名（T-1099）
+  const 打 = await 名字打码器(me.id);
+  const 回话 = 打.要打 && c.name ? summarizeApplied({ ...p, customerName: 打.名(c.name, c.id) }, b.customer, b) : summary;
+  const 话 = 回话.replace("确认 AI 建议：", "已") + (done.提示 ? `；${done.提示}` : "");
   return { ok: true, message: 话, 撤销, ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.项目 && p.kind === "add_plan" && done.提示 ? { 项目话: done.提示 } : {}), ...("退回" in done && done.退回 ? { 退回: true as const } : {}), ...(done.首条附件票 ? { 首条附件票: done.首条附件票 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.短话 ? { 提示: done.短话 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.AI复核中 ? { AI复核中: true as const } : {}) };
 }
 

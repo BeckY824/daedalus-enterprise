@@ -4,8 +4,9 @@ import { 看别人时收 } from "@/components/ViewAsContext";
 import { isFormValidationError, 跳到第一处 } from "@/lib/form-validation";
 
 import { useMe, 默认负责人 } from "@/lib/me-client";
-import { useMemo, useRef, useState, type CSSProperties } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useRef, useState, useTransition, type CSSProperties } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import CustomRangePicker from "@/components/CustomRangePicker";
 import { Button, Space, Tag, Modal, Form, Input, Select, Tooltip, Row as 行, Col, Dropdown, Segmented, type MenuProps } from "antd";
 import { PlusOutlined, SearchOutlined, MoreOutlined } from "@ant-design/icons";
 import type { Dayjs } from "dayjs";
@@ -16,6 +17,8 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { 列表不问归属 } from "@/lib/solo";
 import { PageHead, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
+import { 全列手机卡 } from "@/components/DataListCards";
+import { useMobileSort, useMobile收次要 } from "./mobile-sort";
 import { 合计文字 } from "@/lib/currency";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { dayjs, fmtDate, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
@@ -27,28 +30,25 @@ import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
 import { RosterNote } from "./RosterNote"; import { 起算开Provider, 链起算of } from "./since-ctx";
-import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
+import { 拼全称, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
 import { 转化率字 } from "../overview/funnel";
 import OptionInput from "@/components/OptionInput";
-import { 子渠道名, 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, 是历史渠道, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
+import { 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, 是历史渠道, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
 import MainChannels, { MainChannelEdit, 主渠道编辑初值, type 主渠道编辑中 } from "./MainChannels";
 import ChannelDrawer from "./ChannelDrawer";
+import { 名字宽, 编辑初值 } from "./channel-form-init";
 import ChannelDash, { 百分, 时段字 } from "./ChannelDash";
 import SaveButton from "@/components/SaveButton";
-import InlineConfirm from "@/components/InlineConfirm";
-import { 筛渠道, 看板时段, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
+import InlineConfirm, { 露出来 } from "@/components/InlineConfirm";
+import { 筛渠道, 看板时段, 周期们, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import FilterSelect from "@/components/FilterSelect";
-import { useNarrow } from "@/lib/roster";
 import { FilterEmpty } from "@/components/EmptyBlock";
 
 export type { 渠道行 };
 type Row = 渠道行;
 
-/** 768–1199 默认不摆的次要列（子渠道表、主渠道表的键）：收进「列」里要看再勾（T-1096） */
-const 次要列收查询 = "(min-width: 768px) and (max-width: 1199px)";
-const 次要列 = new Set(["attr", "属性", "市场合格率", "当前投入", "产出比"]);
 const 空转化: 转化 = { 分子: 0, 分母: 0, 比例: null };
 const 空统计: 渠道统计 = { 关联线索: 0, 有效线索: 0, 已判定: 0, 关联商机: 0, 关联订单: 0, 关联项目: 0, 累计成交: [], 当前投入: [], 产出比: null, 产出比说明: "还没录投入", 累计运营天数: 0, 线索转商机: 空转化, 商机转订单: 空转化 };
 type 有统计 = { 统计?: 渠道统计 };
@@ -63,33 +63,9 @@ const 千分 = (n: number) => n.toLocaleString("zh-CN");
 const 启用着 = (r: Row) => 渠道启用(r);
 /** 渠道名那一列最宽多少（再长省略、悬停看全称）：这一列钉在左边，1024 宽也得给后面的数留地方 */
 const 名字最宽 = 184;
-/** 估一个渠道名一行要多宽，按 16px 的字宽估（宁宽勿窄，省得刚好差一点被省略）：中文、全角字 16，其余 9，两边留白 24 */
 /** 渠道状态：启用 / 停用（Form.Item 注入 value / onChange；圆角滑块分段，同全站） */
 function 启停分段({ value, onChange }: { value?: boolean; onChange?: (v: boolean) => void }) {
   return <Segmented aria-label="渠道状态" options={["启用", "停用"]} value={value === false ? "停用" : "启用"} onChange={(v) => onChange?.(v === "启用")} />;
-}
-
-function 名字宽(名: string): number {
-  let w = 24;
-  for (const ch of 名) w += /[\u2e80-\uffef]/.test(ch) ? 16 : 9;
-  return Math.ceil(w);
-}
-
-/** 编辑老渠道时回填表单：没有渠道名称的老渠道，名称和来源都先填成全称 */
-function 编辑初值(r: Row) {
-  const platform = r.platform ?? r.name;
-  return {
-    attr: r.attr ?? undefined,
-    platform,
-    // 两层后子渠道可以空：全称就是主渠道名 → 子渠道留空（子渠道名 认「|」和全角「｜」）
-    source: r.platform ? 子渠道名(r.name, platform) : 拆来源(r.name, platform),
-    strategies: r.strategies ?? [],
-    name: r.name,
-    endDate: r.endDate ? dayjs(r.endDate) : undefined,
-    channelOwnerId: r.channelOwnerId,
-    active: r.active,
-    remark: r.remark,
-  };
 }
 
 /**
@@ -188,11 +164,32 @@ function ChannelsView({
     })),
     [原行, 有期, 期, 停用的主],
   );
+  /* 时间胶囊摆在页头（UI-1226 第 1 条）：换档写地址栏的口径同看板——自定义要服务端现算走 router，三个预设只换地址 */
+  const 路径 = usePathname();
+  const [换着, 开换] = useTransition();
+  const 显段 = 看板段 ?? 读日期段();
+  const 写自定义 = (d: 日期段) => {
+    const q = new URLSearchParams(地址参数.toString());
+    q.set("view", 自定义);
+    q.set("from", d.from);
+    q.set("to", d.to);
+    开换(() => router.replace(`${路径}?${q.toString()}`, { scroll: false }));
+  };
+  const 换档 = (v: 档) => {
+    set期(v);
+    if (v === 自定义) return 写自定义(显段);
+    const q = new URLSearchParams(地址参数.toString());
+    q.delete("from");
+    q.delete("to");
+    if (v === "全部") q.delete("view");
+    else q.set("view", v);
+    const qs = q.toString();
+    window.history.replaceState(window.history.state, "", qs ? `${路径}?${qs}` : 路径);
+  };
   /** 点数字进项目列表带的同一段创建时间（北京日）；全部 = null 不带 */
   const 时段 = 有期 ? 看板时段(期, new Date(), 看板段 ?? 读日期段()) : null;
   /* 自定义那一段在路上（看板在换、或这一段的数还没到）：表格出骨架，同看板，不拿「—」冒充没数 */
-  const [看板忙, set看板忙] = useState(false);
-  const 等自定义 = 有期 && 期 === 自定义 && (看板忙 || 原行.some((r) => r.期统计 && !r.期统计.自定义));
+  const 等自定义 = 有期 && 期 === 自定义 && (换着 || 原行.some((r) => r.期统计 && !r.期统计.自定义));
   /*
     筛选条件都在本地：行已经全在手上了。
     记在这个标签页里（29R 推广，11-20）：点数字进项目 / 客户列表再回来、刷新，筛的还在；看板时间段跟地址栏走，不在这里记
@@ -206,7 +203,7 @@ function ChannelsView({
   const 两层 = 开两层;
   /** 统计按两层看（P-渠道-01 附.5）：按子渠道一行（原样）/ 按主渠道并成一行；只有两层时才有这个切换 */
   const [按主看, set按主看] = useListKeep("list-keep:channels:by-main", false);
-  // 看板也吃这一份：列表剩几个渠道，看板就按这几个算
+  // 只管列表：总览按全部渠道算（T-1179）
   const rows = useMemo(() => {
     const 筛过 = 筛渠道(全部行, { kw, attr, ownerId, active, creator });
     return 主 ? 筛过.filter((r) => r.mainId === 主) : 筛过;
@@ -337,7 +334,7 @@ function ChannelsView({
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}>?</span>
         </Tooltip>
       </span>
-    ) : <Tooltip title={说明}><span className="nowrap">{标题}</span></Tooltip>, 列名: 标题, key: 键, width: 键 === "有效线索" ? 132 : 键 === "关联线索" ? 92 : 80, 最小宽: 键 === "有效线索" ? 124 : 键 === "关联线索" ? 84 : 76, align: "right",
+    ) : <Tooltip title={说明}><span className="nowrap">{标题}</span></Tooltip>, 列名: 标题, key: 键, width: 键 === "有效线索" ? 132 : 112, 最小宽: 键 === "有效线索" ? 124 : 键 === "关联线索" ? 84 : 76, align: "right",
     // 「有效线索」列 132：表头字 +「?」（16）+ 它点击区多出的 6 + 排序箭头 + 左右 14 内边距，Linux 字体下要 127（PR #413 排版闸门「字溢出」，原 120）
     // 带「?」的那列不要 antd 的「点击升序」提示：悬停时和「?」的说明叠成两个
     ...(键 === "有效线索" ? { showSorterTooltip: false } : {}),
@@ -481,6 +478,8 @@ function ChannelsView({
   const 市场说明 = "MQL 合格率（市场判定）：市场判定判「合格」的线索 ÷ 市场判过的线索（未判的不算）；和「SQL 有效率」各算各的、不折算；开关打开后才起算，之前的不回溯";
   const 销售说明 = "SQL 有效率（销售验证）：线索验证里判「有效」的线索 ÷ 判过有效或无效的线索（没判的不算）；和「MQL 合格率」各算各的、不折算";
 
+  /** 渠道名下那一行淡字：主渠道（和渠道名不同才写）· 负责人 */
+  const 副行 = (r: Row) => [两层 && 主名(r) !== r.name ? 主名(r) : "", 不问归属 ? "" : r.channelOwnerName].filter(Boolean).join(" · ");
   /** 渠道名一列的宽：按最长的名字估（名字宽），最窄 180、最宽 名字最宽 */
   const 名列宽 = Math.min(名字最宽, Math.max(180, ...全部行.map((r) => 名字宽(r.name))));
   /** 属性列：有停用的要并排放「属性 + 已停用」两个标签 */
@@ -523,13 +522,15 @@ function ChannelsView({
       */
       title: "渠道", key: "name", dataIndex: "name", width: 名列宽, 最小宽: 判开 ? 140 : 156, 常驻: true,
       render: (v: string, r) => {
-        const 按钮 = <button type="button" className={`link-plain link-strong chan-name${r.历史专用 ? " chan-shrink" : ""}`} title={v} onClick={() => 看详情(r.id)}>{v}</button>;
-        return r.历史专用 ? (
+        const 按钮 = <button type="button" className={`link-plain link-strong chan-name${r.历史专用 ? " chan-shrink" : ""}`} title={v} aria-label={`${v} 的详情`} aria-haspopup="dialog" onClick={() => 看详情(r.id)}>{v}</button>;
+        const 名行 = r.历史专用 ? (
           <span className="chan-tags">
             {按钮}
             <Tooltip title="历史专用：只承载历史客户，不进按渠道的统计"><Tag>历史专用</Tag></Tooltip>
           </span>
         ) : 按钮;
+        const 下行 = 副行(r);
+        return 下行 ? <>{名行}<span className="chan-sub muted" title={下行}>{下行}</span></> : 名行;
       },
     },
     {
@@ -566,7 +567,7 @@ function ChannelsView({
     ...(两层
       ? [{
           title: "运营策略", key: "strategies", width: 160, 默认: false, ellipsis: true,
-          render: (_: unknown, r: Row) => (r.strategies?.length ? <span title={r.strategies.join("、")}>{r.strategies.join("、")}</span> : 无),
+          render: (_: unknown, r: Row) => (r.strategies?.length ? <span>{r.strategies.join("、")}</span> : 无),
         } as 列<Row>]
       : []),
     { title: "创建日期", key: "createdAt", dataIndex: "createdAt", width: 112, 默认: false, sorter: (a, b2) => a.createdAt.localeCompare(b2.createdAt), render: (v: string) => <span className="muted nowrap">{fmtDate(v)}</span> },
@@ -575,17 +576,17 @@ function ChannelsView({
       sorter: (a, b2) => 统计(a).累计运营天数 - 统计(b2).累计运营天数,
       render: (_: unknown, r: Row) => (r.历史专用 ? 无 : <span className="chan-num nowrap">{统计(r).累计运营天数} 天</span>),
     },
-    ...(不问归属 ? [] : [{ title: "负责人", key: "channelOwnerName", dataIndex: "channelOwnerName", width: 120, 最小宽: 104, render: (v: string) => <UserCell name={v} size={24} /> }]),
+    ...(不问归属 ? [] : [{ title: "负责人", key: "channelOwnerName", dataIndex: "channelOwnerName", width: 120, 最小宽: 104, 默认: false, render: (v: string) => <UserCell name={v} size={24} /> }]),
     { title: "结束日期", key: "endDate", dataIndex: "endDate", width: 112, 默认: false, render: (v: string | null) => (v ? <span className="nowrap">{fmtDate(v)}</span> : 无) },
     // 创建人、备注是辅助列：一行省略照旧（ellipsis 下 antd 自己给字符串格子写 title，悬停看全）
     { title: "创建人", key: "createdByName", dataIndex: "createdByName", width: 110, 默认: false, ellipsis: true, render: (v: string | null) => v ?? 无 },
     // 备注照旧折行写完（11-04 用户：「除了备注，备注信息有时候过多」）
     { title: "备注", key: "remark", dataIndex: "remark", width: 200, 默认: false, 折行: true, render: (v: string | null) => v ?? 无 },
-    {
-      /* 行上只留一个带字的按钮（规则 D）：能录投入的是「录投入」，别人是「详情」；编辑、停用、删除收进「⋯」。
+    ...(!能录 && !能管 ? [] : [{
+      /* 整行点开详情（UI-1226 第 4 条），行上只给能录投入的留「录投入」；编辑、停用、删除收进「⋯」。
          删除（设计语言 C-A2，规则「确认」）：删了找不回来，红字 + 前面一条分隔线，确认方式不变（P-界面-40） */
-      title: "", key: "act", width: 124, 常驻: true, fixed: "right",
-      render: (_, r) => {
+      title: "", key: "act", width: 能录 ? 124 : 72, 常驻: true, fixed: "right" as const,
+      render: (_: unknown, r: Row) => {
         const 删因 = 删不了(r);
         const 菜单: NonNullable<MenuProps["items"]> = [
           { key: "edit", label: "编辑", onClick: () => openForm(r) },
@@ -622,13 +623,12 @@ function ChannelsView({
         ];
         const 问这行 = 问着?.id === r.id ? 问着.事 : null;
         return (
-          <span className="ch-act">
+          // 确认条、报错里的字点了不算点这一行
+          <span className="ch-act" onClick={(e) => e.stopPropagation()}>
           <Space size={2}>
-            {能录 ? (
+            {能录 && (
               // D09：行内动作一种样式——文字按钮、不带框，只靠 .row-act（L-B 定的款，globals.css），不自己设 type
               <Button className="row-act" aria-label={`给 ${r.name} 录投入`} size="small" onClick={() => 看详情(r.id, true)}>录投入</Button>
-            ) : (
-              <Button className="row-act" aria-label={`${r.name} 的详情`} size="small" onClick={() => 看详情(r.id)}>详情</Button>
             )}
             {能管 && (
               <Dropdown trigger={["click"]} menu={{ items: 菜单, onClick: ({ domEvent }) => domEvent.stopPropagation() }}>
@@ -638,7 +638,7 @@ function ChannelsView({
           </Space>
           {/* 确认从「⋯」处长出来，盖在这一行右端（列窄，放不下就往左盖），不弹框 */}
           {问这行 && (
-            <span className="ch-act-ask">
+            <span className="ch-act-ask" ref={露出来}>
               <InlineConfirm
                 开
                 set开={(v) => { if (!v) set问着(null); }}
@@ -655,7 +655,7 @@ function ChannelsView({
           </span>
         );
       },
-    },
+    } as 列<Row>]),
   ];
 
   /** 按主渠道看的列：只摆能相加的统计；点主渠道名 = 回到按子渠道、筛这个主渠道 */
@@ -664,7 +664,8 @@ function ChannelsView({
     {
       title: "主渠道", key: "name", dataIndex: "name", width: 主名列宽, 最小宽: 判开 ? 140 : 156, 常驻: true,
       render: (v: string, r) => (
-        // 名字可缩、标签不缩：超长主渠道名省略，「历史渠道」「已停用」不被挤出格子（1024 宽量过）
+        <>
+        {/* 名字可缩、标签不缩：超长主渠道名省略，「历史渠道」「已停用」不被挤出格子（1024 宽量过） */}
         <span className="chan-tags" style={{ display: "flex", alignItems: "center", flexWrap: "nowrap", minWidth: 0, maxWidth: "100%" }}>
           {r.mainId && r.子渠道数 === 0 ? (
             // 一个子渠道都没有：底下没东西可看，点名字就是编辑这个主渠道（能管的人）；别人只看名字
@@ -678,6 +679,8 @@ function ChannelsView({
           {r.历史 && <Tag style={{ margin: 0, flex: "none" }} title="历史专用：只承载历史客户，新数据不能选，也不进按渠道的统计">历史专用</Tag>}
           {!r.active && <Tag style={{ margin: 0, flex: "none" }}>已停用</Tag>}
         </span>
+        {!不问归属 && r.负责人id && <span className="chan-sub muted">{r.负责人 ?? "已不在的成员"}</span>}
+        </>
       ),
     },
     // 主渠道自己的渠道属性（= 获客方式）、负责人（迁移 118）：和按子渠道那张表同名同位——属性紧跟名字、负责人靠后
@@ -706,7 +709,7 @@ function ChannelsView({
       },
     },
     ...(不问归属 ? [] : [{
-      title: <Tooltip title="主渠道自己的负责人；换人不影响下面的子渠道和已有客户"><span className="nowrap">负责人</span></Tooltip>, 列名: "负责人", key: "负责人", dataIndex: "负责人", width: 120, 最小宽: 104,
+      title: <Tooltip title="主渠道自己的负责人；换人不影响下面的子渠道和已有客户"><span className="nowrap">负责人</span></Tooltip>, 列名: "负责人", key: "负责人", dataIndex: "负责人", width: 120, 最小宽: 104, 默认: false,
       render: (_: unknown, r: 主渠道汇总) => (r.负责人id ? <UserCell name={r.负责人 ?? "已不在的成员"} size={24} /> : 无),
     } as 列<主渠道汇总>]),
     // 行尾「编辑」：改这个主渠道的名字、负责人、渠道属性（能管渠道的人才有；还没补挂主渠道的老渠道那几行没有）
@@ -715,6 +718,32 @@ function ChannelsView({
       render: (_: unknown, r: 主渠道汇总) => (r.mainId ? <Button className="row-act" aria-label={`编辑主渠道 ${r.name}`} size="small" onClick={() => 开改主(r.mainId!)}>编辑</Button> : null),
     } as 列<主渠道汇总>] : []),
   ];
+
+  /** 整列都没数的列默认收起（列设置里能开，UI-1226 第 4 条）。按全部渠道、「全部」时段看，不跟筛选和时段，免得列跳；一个渠道都没有时不收 */
+  const 空列 = new Set<string>();
+  if (全部行.length > 0) {
+    // 原行的 统计 是全部时段的；全部行 会换成当前档的
+    const 全期 = new Map(原行.map((r) => [r.id, r.统计]));
+    const 全期行 = 全部行.map((r) => ({ ...r, 统计: 全期.get(r.id) }));
+    const 没数 = (键: string, 有: (r: Row) => unknown) => { if (!全期行.some(有)) 空列.add(键); };
+    const 有统计行 = (有: (s: 渠道统计) => unknown) => (r: Row) => !无统计(r) && 有(统计(r));
+    没数("关联线索", 有统计行((s) => s.关联线索 > 0 || s.已流失));
+    没数("关联商机", 有统计行((s) => s.关联商机 > 0));
+    没数("关联订单", 有统计行((s) => s.关联订单 > 0));
+    没数("累计成交", 有统计行((s) => s.累计成交.length));
+    没数("当前投入", 有统计行((s) => s.当前投入.length));
+    没数("产出比", 有统计行((s) => s.产出比 !== null));
+    没数("市场合格率", 有统计行((s) => 市场合格率(s) !== null));
+    没数("SQL有效率", 有统计行((s) => SQL有效率(s) !== null));
+    没数("attr", (r) => r.attr || !启用着(r));
+    if (!主渠道们.some((m) => m.attr) && 空列.has("attr")) 空列.add("属性");
+  }
+  const 收空 = <C extends { key?: unknown }>(列们: C[]) => 列们.map((c) => (空列.has(String(c.key)) ? { ...c, 默认: false } : c));
+
+  /* 768–1199（T-1096）：默认摆的列不多过 1366，次要列收进「列」里要看再勾；筛不出东西时不铺空表头，只留一句话。手机一个渠道一张卡，能按函数排的列改由卡片上方的排序钮排 */
+  const { 窄, 收次要 } = useMobile收次要();
+  const 主手机 = useMobileSort(收空(收次要(主列表)), 主行们);
+  const 子手机 = useMobileSort(收空(收次要(列表)), rows);
 
   /** 表单下拉：字典里启用的 + 正在编辑的这条原来的属性（后来停用了也照旧能留着） */
   const 表单属性 = editing?.attr && !属性选项.includes(editing.attr) ? [...属性选项, editing.attr] : 属性选项;
@@ -745,21 +774,15 @@ function ChannelsView({
       options={[{ value: "子", label: "按子渠道" }, { value: "主", label: "按主渠道" }]}
     />
   ) : null;
-  const 有看板 = Boolean(看板底数 && rows.length > 0);
-  const 列表时段说明 = 有期 ? "项目、线索按这段时间新建的算；商机、订单、成交按到达该阶段的时间算（同看板），点开商机、订单看全部时间的；投入按投入日期；累计运营天数不分时段。在上方看板切换" : "全部时间；在上方看板切换时段";
-  /* 设计语言 C-A1 C-新1：口径切换和时段一样改的是下面所有数，挪进看板头；没看板（筛空了）时留在标题旁，免得切不回来 */
-  const 口径进看板 = 有看板;
-  /* 768–1199（T-1096）：默认摆的列不多过 1366，次要列收进「列」里要看再勾；筛不出东西时不铺空表头，只留一句话 */
-  const 窄 = useNarrow(次要列收查询);
-  const 收次要 = <C extends { key?: unknown }>(列们: C[]) => (窄 ? 列们.map((c) => (次要列.has(String(c.key)) ? { ...c, 默认: false } : c)) : 列们);
+  /* 总览按全部渠道算（去掉历史专用），不跟筛选；记住同一份数组，筛选时总览不重算、不重画动画 */
+  const 总览行 = useMemo(() => 全部行.filter((r) => !r.历史专用), [全部行]);
+  const 列表时段说明 = 有期 ? "项目、线索按这段时间新建的算；商机、订单、成交按到达该阶段的时间算（同看板），点开商机、订单看全部时间的；投入按投入日期；累计运营天数不分时段。在页头切换" : "全部时间；在页头切换时段";
   const 没筛到 = (行数: number) => (全部行.length > 0 && 行数 === 0 && !等自定义 ? <FilterEmpty /> : undefined);
-  /* 总第 2 份 2-一-1：口径切换同时换看板和下面的表，看板头不再写「看板按子渠道算」 */
-  const 看板口径 = 口径钮;
   // 待认领（E-564）不进任何一格统计，在这一行说一句有多少没算；按筛过的行加
   const 待认领合计 = rows.reduce((n, r) => n + (统计(r).待认领 ?? 0), 0);
   /* 看板 + 下面一行写明列表按哪一段算（2D）：看板可能很高，滚到列表时看不到看板上的档，这一行贴着表格说 */
-  const 看板块 = 看板底数 && rows.length > 0 ? (
-      <ChannelDash 渠道们={rows.filter((r) => !r.历史专用)} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} 取名单={取名单} />
+  const 看板块 = 看板底数 && 全部行.length > 0 ? (
+      <ChannelDash 渠道们={总览行} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 换着={换着} 公海={公海} 筛了负责人={false} 能录={能录} 看详情={看详情} 取名单={取名单} />
   ) : undefined;
   /* 设计语言 C-A2 · C3：统计说明在表格那一块最上面「渠道（N）· 统计：本月 · …」，时段换了跟着写；按哪种时间算那句长话进「?」悬停（触屏点开） */
   const 列表头 = 看板块 ? (
@@ -777,7 +800,7 @@ function ChannelsView({
   const 筛选条 = (
     <Space wrap size={[10, 10]}>
       <Input
-        style={{ width: 240, maxWidth: "100%" }}
+        className="chan-kw"
         placeholder="搜索渠道全称、名称、属性"
         prefix={<SearchOutlined style={{ color: "var(--text-muted)" }} />}
         value={kw}
@@ -794,16 +817,17 @@ function ChannelsView({
     <起算开Provider 开={起算开}><>
       <PageHead
         title="渠道"
-        /*
-          统计按两层看（P-渠道-01 附.5）：放页头不放筛选行，1024 宽筛选行照旧一行摆得下。
-          摆标题旁边（照客户页「客户 / 公海」），不进右上那组动作：.page-head-a 不收缩，
-          1024 宽 + AI 栏常驻时切换 + 「主渠道」+「新建渠道」一排会撑出页头；标题那块能折行，放不下就掉到标题下面
-        */
         titleAside={
-          // 标题后写渠道个数（--count-fg）；口径切换在看板头（见 口径进看板）
+          // 页头一行（UI-1226 第 1 条）：标题、数、子 / 主渠道胶囊、时间胶囊；右边主钮
           <>
             <span className="page-count" aria-label={两层 && 按主看 ? `共 ${头计数} 个主渠道` : `共 ${头计数} 个渠道`}>{头计数}</span>
-            {口径进看板 ? null : 口径钮}
+            {口径钮}
+            {看板底数 && 全部行.length > 0 && (
+              <>
+                <Segmented value={期} onChange={(v) => 换档(v as 档)} options={[...周期们, 自定义]} aria-label="统计周期" />
+                {期 === 自定义 && <CustomRangePicker 段={显段} 改={写自定义} />}
+              </>
+            )}
           </>
         }
         extra={
@@ -831,11 +855,13 @@ function ChannelsView({
           // 进详情再回来、刷新：第几页、横滚还原（29R 推广）
           回来还原
           空库={全部行.length === 0 && 主渠道们.length === 0}
-          列={收次要(主列表)}
-          行={主行们}
+          列={主手机.列}
+          行={主手机.行}
+          排序={主手机.排序}
+          手机卡={全列手机卡(主手机.列, { 名: "name", 操作: 能管 ? "act" : undefined, 收默认藏: true })}
           行类={(r) => (r.active ? undefined : "row-off")}
           汇总={看板块}
-          表头={列表头} 白底="分块"
+          表头={列表头} 白底="分块" 筛选在表头下
           加载中={等自定义}
           空态={{ title: "还没有渠道", hint: "先建主渠道和子渠道，这里按主渠道把各子渠道的数加起来。" }}
           筛选={筛选条}
@@ -852,12 +878,15 @@ function ChannelsView({
         // 进详情再回来、刷新：第几页、勾选、横滚还原（29R 推广）
         回来还原
         空库={全部行.length === 0}
-        列={收次要(列表)}
-        行={rows}
+        列={子手机.列}
+        行点击={(r) => 看详情(r.id)}
+        行={子手机.行}
+        排序={子手机.排序}
+        手机卡={全列手机卡(子手机.列, { 名: "name", 操作: !能录 && !能管 ? undefined : "act", 收默认藏: true })}
         亮={亮行}
         行类={(r) => (启用着(r) ? undefined : "row-off")}
         汇总={看板块}
-          表头={列表头} 白底="分块"
+          表头={列表头} 白底="分块" 筛选在表头下
         加载中={等自定义}
         空态={{
           title: "还没有渠道",
@@ -918,19 +947,19 @@ function ChannelsView({
           >
             {/* 12-08 渠道页：双列紧凑排，字段、必填、校验不变 */}
             <行 gutter={16}>
-              <Col span={12}>
+              <Col xs={24} md={12}>
                 <Form.Item label="渠道属性" name="attr" rules={[{ required: true, message: "请选择渠道属性" }]}>
                   <Select placeholder="请选择" options={表单属性.map((x) => ({ value: x, label: x }))} notFoundContent="字典里还没有渠道属性，到 设置 → 字典 里加" />
                 </Form.Item>
               </Col>
-              <Col span={12}>
+              <Col xs={24} md={12}>
                 <Form.Item label="渠道状态" name="active" extra={editing?.主停用 ? `主渠道「${主名(editing)}」已停用：这里开着也选不到，要用先到「主渠道」里启用` : undefined}>
                   <启停分段 />
                 </Form.Item>
               </Col>
               {两层 ? (
                 <>
-                  <Col span={12}>
+                  <Col xs={24} md={12}>
                     <Form.Item
                       label="主渠道"
                       name="platform"
@@ -943,7 +972,7 @@ function ChannelsView({
                       <OptionInput options={主候选} maxLength={主渠道名上限} placeholder="选一个主渠道，没有的直接填" popupMatchSelectWidth={false} />
                     </Form.Item>
                   </Col>
-                  <Col span={12}>
+                  <Col xs={24} md={12}>
                     <Form.Item
                       label="子渠道"
                       name="source"
@@ -964,12 +993,12 @@ function ChannelsView({
                 </>
               ) : (
                 <>
-                <Col span={12}>
+                <Col xs={24} md={12}>
                   <Form.Item label="渠道名称" name="platform" rules={[{ required: true, whitespace: true, message: "请填写渠道名称" }]}>
                     <Input placeholder="如：短视频平台" maxLength={全称上限} />
                   </Form.Item>
                 </Col>
-                <Col span={12}>
+                <Col xs={24} md={12}>
                   <Form.Item
                     label="来源"
                     name="source"
@@ -999,7 +1028,7 @@ function ChannelsView({
                   </Form.Item>
                 </Col>
               )}
-              <Col span={12}>
+              <Col xs={24} md={12}>
                 <Form.Item label="结束日期" name="endDate" extra="不填 = 还在运营，天数算到今天">
                   <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
                 </Form.Item>
@@ -1010,7 +1039,7 @@ function ChannelsView({
                 编辑一条挂在别人名下的旧记录时照样问。
               */}
               {!独自一人(users, editing?.channelOwnerId) && (
-                <Col span={12}>
+                <Col xs={24} md={12}>
                   <Form.Item
                     label="负责人"
                     name="channelOwnerId"

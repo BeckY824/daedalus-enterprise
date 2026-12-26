@@ -35,6 +35,7 @@ import { 合计文字 } from "@/lib/currency";
 import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /**
@@ -86,12 +87,13 @@ async function 解析速记(input: {
   });
   if (!customer) return { ok: false, error: `${b.customer}不存在` };
 
+  const 打名 = await 名字打码器();
   const contactLines = customer.contacts.length
-    ? customer.contacts.map((c) => `  - ${c.id}：${c.name}${c.position ? `（${c.position}）` : ""}`).join("\n")
+    ? customer.contacts.map((c) => `  - ${c.id}：${打名.名(c.name, input.customerId)}${c.position ? `（${c.position}）` : ""}`).join("\n")
     : "  （无）";
 
   const prompt = `现在时间：${现在带周几()}
-${b.customer}：${全称或显名(customer)}${[customer.school, customer.grade].filter(Boolean).length ? `（${[customer.school, customer.grade].filter(Boolean).join(" · ")}）` : ""}
+${b.customer}：${打名.名(全称或显名(customer), input.customerId)}${[customer.school, customer.grade].filter(Boolean).length ? `（${[customer.school, customer.grade].filter(Boolean).join(" · ")}）` : ""}
 该${b.customer}的联系人（contactId：姓名）：
 ${contactLines}
 
@@ -227,8 +229,11 @@ async function 生成简报(input: {
   const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(x, 公);
   // 推荐人在公海：名字整串是号码的按公海码打（E-628）
   const 推荐人 = customer.referrerCustomer;
-  const 推荐人名 = 推荐人 ? 公海名打码(推荐人.name, (await 在公海的客户们([推荐人.id])).has(推荐人.id)) : null;
-  const followUps = customer.followUps.map((f) => ({ ...f, title: 打(f.title), content: 打(f.content), source: f.source ? { ...f.source, text: 打(f.source.text) } : f.source }));
+  const 打名 = await 名字打码器();
+  const 推荐人名 = 推荐人 ? 打名.名(公海名打码(推荐人.name, (await 在公海的客户们([推荐人.id])).has(推荐人.id)), 推荐人.id) : null;
+  // 喂给模型和回给看的人的用打过码的这份；使用痕迹落库仍取 customer 原名
+  const 看的 = 打名.深(customer, customer.id, 打名.全藏);
+  const followUps = 看的.followUps.map((f) => ({ ...f, title: 打(f.title), content: 打(f.content), source: f.source ? { ...f.source, text: 打(f.source.text) } : f.source }));
   const timeline = formatTimeline(followUps, { numbered: true });
   const question = input.question?.trim().slice(0, 200);
   const records: BriefRecord[] = followUps.map((f, i) => ({
@@ -248,13 +253,13 @@ async function 生成简报(input: {
   const 名 = 简报名();
   stepStart(emit, "think", question ? "围绕问题重读" : `生成${名}`);
 
-  const taskLines = customer.tasks.length
-    ? customer.tasks.map((t) => `- ${打(t.title)}${t.dueAt ? `（截止 ${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`).join("\n")
+  const taskLines = 看的.tasks.length
+    ? 看的.tasks.map((t) => `- ${打(t.title)}${t.dueAt ? `（截止 ${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`).join("\n")
     : "（无）";
   // 企业版：这位客户名下「进行中有下一步」的项目（客户级计划之外的另一份下一步，联动-B）；看不到的项目由带限定的 prisma 挡掉，号码照公海同口径打码
   const 项目们 = 项目下一步合起来(await 取AI项目下一步({ 我: { id: user.id, role: user.role }, now: new Date(), customerId: input.customerId, 脱敏: 打 }));
   const 项目段 = 项目下一步提示段(项目们);
-  const plan = earliestScheduled(customer.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
+  const plan = earliestScheduled(看的.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
   // 按币种写（不换汇）：「US$ 3,200 · ¥ 19,800」
   const 已签 = 签约合计(customer.contracts).filter((x) => x.合计 > 0);
 
@@ -262,16 +267,16 @@ async function 生成简报(input: {
 你要为${customer.salesOwner.name === 无负责人占位名 ? "接手的销售" : `销售「${customer.salesOwner.name}」`}生成联系${b.customer}前的一页简报。
 
 【${b.customer}档案】
-姓名：${全称或显名(customer)}
+姓名：${全称或显名(看的)}
 ${b.fields.school}/${b.fields.grade}/${b.fields.major}：${[customer.school, customer.grade, customer.major].filter(Boolean).join(" / ") || "未填"}
 跟进状态：${statusLabel(b, customer.followStatus)}；决策状态：${statusLabel(b, customer.decisionStatus)}
 ${外贸精简(b)
   // 外贸模版不摆推荐人、预计签约（2026-10-05）：给模型的也不写，免得简报里出现「预计签约未定」这种界面上没有的东西
   ? `国家：${customer.extra?.country ?? "未填"}；来源：${customer.extra?.source ?? "未填"}
 已下单金额：${已签.length ? 合计文字(已签) : "还没有订单"}`
-  : `推荐来源：${推荐人名 ?? customer.channel?.name ?? "无记录"}
+  : `推荐来源：${推荐人名 ?? 看的.channel?.name ?? "无记录"}
 预计签约：${customer.expectedSignOn ?? (customer.expectedSignAt ? dayjs(customer.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约金额：${已签.length ? 合计文字(已签) : "未签约"}`}
-备注：${打(customer.remark) || "（无）"}
+备注：${打(看的.remark) || "（无）"}
 
 【未完成的待办】
 ${taskLines}

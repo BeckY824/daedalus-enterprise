@@ -213,8 +213,10 @@ it("1024 宽默认状态：加了「更多筛选」也不折行，按钮只留�
 describe("客户来源下拉：未填 + 渠道触点一组（F-049）", () => {
   const 组 = 客户来源筛选项([{ value: "ch1", label: "展会渠道" }, { value: "ch2", label: "公司资源（已停用）" }, { value: "ch3", label: 长渠道 }]);
   async function 打开来源下拉(page: import("playwright").Page) {
-    await 更多筛选(page).click();
-    const 弹层 = page.locator(".ant-popover:visible");
+    // 手机（<768）筛选项都在底部面板里（UI-1226 丑四），宽屏仍是「更多筛选」弹层
+    const 手机 = page.viewportSize()!.width < 768;
+    await (手机 ? page.locator(".filter-sheet-btn") : 更多筛选(page)).click();
+    const 弹层 = page.locator(手机 ? ".filter-sheet .ant-drawer-content-wrapper" : ".ant-popover:visible");
     // 弹层还在放大（zoom 出场）时点框，下拉按半路的位置对齐：等弹层出场走完再点
     await 等出场完(弹层);
     await 弹层.getByLabel("客户来源").click();

@@ -6,7 +6,7 @@ import { 搜客户, type 可挑客户 } from "@/app/(app)/customers/[id]/pick";
 import { useBusiness } from "@/lib/business-client";
 
 /**
- * 手机底栏「速记」（二阶段 10.3 小单 B）：挑一位客户，去他的页——客户页顶部本来就有速记框（RecordView），
+ * 手机底栏「速记」（二阶段 10.3 小单 B）：挑一位客户，去他的页——点「新建沟通」记（企业版客户页没有速记框），
  * 粘一段 / 写几句、AI 解析或直接记，权限、查重、必须挂项目这些规矩全在那条路上，这里不开新的写库路径。
  * 挑人走现成的 搜客户（服务端按可见范围搜，没输字给最近跟进的几位）；没权限看的客户搜不到，也进不去。
  * 语音这一版不做（语音识别账号还没开，见 M-版本-10）。
@@ -45,7 +45,7 @@ export default function MobileNoteSheet({ open, onClose, 去 }: { open: boolean;
       width="100%"
       className="m-note-sheet"
     >
-      <div className="m-note-hint">先挑一位{b.customer}，到他的页面顶部写速记</div>
+      <div className="m-note-hint">先挑一位{b.customer}，到他的页面点「新建沟通」记</div>
       <Select
         showSearch
         autoFocus

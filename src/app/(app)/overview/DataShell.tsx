@@ -115,7 +115,8 @@ export default function DataShell({
   /** 卡点页签不跟人员选择（page.tsx 卡点分支）：人员那一行照摆、只是点不了。按乐观的页签算，点下去就变淡，不等服务端 */
   const 人不适用 = 显签 === "block";
   const 视图条 = (
-    <div className="data-shell-bar wmod wmod-bar">
+    // 有页签时摆在页头右边（不套卡底）；没页签时还是页头下面那一条
+    <div className={页签 ? "data-shell-bar" : "data-shell-bar wmod wmod-bar"}>
       {/* 换到别的视图把 from / to 一起去掉；选「自定义」只写 view，那一段服务端落到本月 */}
       <Segmented value={显视图} onChange={(v) => 改({ view: String(v), from: undefined, to: undefined })} options={[...视图们]} />
       {显视图 === "自定义" && (
@@ -123,7 +124,7 @@ export default function DataShell({
       )}
       {批次 && (
         <FilterSelect
-          className="data-shell-batch"
+          className="data-shell-batch fp-sel"
           aria-label="导入批次"
           value={显批}
           onChange={(v: string) => 改({ batch: v || undefined })}
@@ -157,7 +158,7 @@ export default function DataShell({
   function 人下拉(关?: () => void) {
     return (
       <FilterSelect
-        className="data-shell-who"
+        className="data-shell-who fp-sel"
         aria-label="看谁的"
         disabled={人不适用}
         value={显人}
@@ -169,33 +170,39 @@ export default function DataShell({
     );
   }
 
+  /** 页头胶囊：Tabs 只当导航（地址参数、键盘照旧），内容在下面由服务端给，样子在 06-visual-system.css */
+  const 页签条 = (
+    <Tabs
+      className="data-shell-tabs data-shell-tabs-who"
+      activeKey={显签}
+      // 「任务」也明写 tab=todo：地址栏里留着 view= 时，不写会被当成要看数（读页签）。
+      // 换页签从第一页看起（p 几个页签共用）；各页签自己的筛选（f / kind / bs / t）留着，切回来还在
+      onChange={(k) => 换页签(k)}
+      // 面板不滑（crm-motion-rules：减弱动态不许位移），下划线不显示
+      animated={{ inkBar: true, tabPane: false }}
+      items={复盘页签们.map((k) => ({ key: k, label: <span onMouseEnter={() => 预取(读页签(k))}>{复盘页签叫法[k]}</span> }))}
+    />
+  );
+  // R-A：人员选择在页头右边（四个页签共用）；卡点页签不跟人员选择，不摆。390：收成「看谁 ▾」，点开底部面板
+  const 页头右 = 页签 && (
+    <div className="data-shell-head-r">
+      {选人 && !人不适用 && (
+        <>
+          <div className="data-shell-bar-who data-shell-who-inline wmod-gapbar">{我的团队()}{人下拉()}</div>
+          <Button className="data-shell-who-btn" onClick={() => set看谁开(true)}>
+            {显人 === "" ? "全部成员" : 显人 === 选人.我 ? "我的" : 选人.选项.find((o) => o.value === 显人)?.label ?? "看谁"} <DownOutlined />
+          </Button>
+        </>
+      )}
+      {页签 === "data" && !换着页签 && 视图条}
+    </div>
+  );
+
   return (
     <>
-      <PageHead 条线范围={项目} title={项目 ? "复盘" : "数据"} subtitle={项目 ? "项目现状与复盘" : `业务现状与${签约叫(b)}复盘`} />
+      <PageHead 条线范围={项目} title={项目 ? "复盘" : "数据"} subtitle={项目 ? "项目现状与复盘" : `业务现状与${签约叫(b)}复盘`} titleAside={页签 ? 页签条 : undefined} extra={页头右 || undefined} />
       {页签 ? (
         <>
-          <Tabs
-            className="data-shell-tabs data-shell-tabs-who"
-            // R-A：人员选择在页签行右端（四个页签共用）；卡点页签不跟人员选择，右端空着、行高不变（页签顶不挪，ov.layout）。
-            // 390：右端收成「看谁 ▾」，点开底部面板
-            tabBarExtraContent={选人 ? {
-              right: 人不适用 ? null : (
-                <>
-                  <div className="data-shell-bar-who data-shell-who-inline wmod-gapbar">{我的团队()}{人下拉()}</div>
-                  <Button className="data-shell-who-btn" onClick={() => set看谁开(true)}>
-                    {显人 === "" ? "全部成员" : 显人 === 选人.我 ? "我的" : 选人.选项.find((o) => o.value === 显人)?.label ?? "看谁"} <DownOutlined />
-                  </Button>
-                </>
-              ),
-            } : undefined}
-            activeKey={显签}
-            // 「任务」也明写 tab=todo：地址栏里留着 view= 时，不写会被当成要看数（读页签）。
-            // 换页签从第一页看起（p 几个页签共用）；各页签自己的筛选（f / kind / bs / t）留着，切回来还在
-            onChange={(k) => 换页签(k)}
-            // 内容在下面由服务端给，Tabs 只当导航；面板不滑（crm-motion-rules：减弱动态不许位移），下划线的移动在 globals.css 里按减弱动态关掉
-            animated={{ inkBar: true, tabPane: false }}
-            items={复盘页签们.map((k) => ({ key: k, label: <span onMouseEnter={() => 预取(读页签(k))}>{复盘页签叫法[k]}</span> }))}
-          />
           {选人 && (
             <Drawer open={看谁开} placement="bottom" height="auto" title="看谁" className="data-shell-who-sheet" focusable={{ trap: false }} onClose={() => set看谁开(false)}>
               <div className="data-shell-who-sheet-body">{我的团队(() => set看谁开(false))}{人下拉(() => set看谁开(false))}</div>
@@ -207,10 +214,7 @@ export default function DataShell({
             {换着页签 ? (
               <div className="wmod"><Skeleton 行={6} /></div>
             ) : (
-              <>
-                {页签 === "data" && 视图条}
-                {children}
-              </>
+              children
             )}
           </div>
         </>

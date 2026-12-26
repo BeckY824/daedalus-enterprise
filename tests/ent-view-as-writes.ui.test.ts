@@ -178,7 +178,8 @@ it("转让异议：看别人时名单照列，只收「提异议」钮", async (
   for (const 看别人 of 两视角) {
     const { page, errors } = await 开("objections", 看别人);
     expect(await page.getByText("可提的客户甲").count(), `看别人 ${看别人}`).toBeGreaterThan(0);
-    expect(await 钮(page, /提异议/).count()).toBe(看别人 ? 0 : 1);
+    // 锚定全名：页头说明改成 ⓘ 钮后，它的名字里也带「提异议」三个字
+    expect(await 钮(page, /^提异议$/).count()).toBe(看别人 ? 0 : 1);
     expect(errors).toEqual([]); await page.close();
   }
 });
@@ -217,7 +218,7 @@ it("设置回收站：看别人时照常翻页，「恢复」「彻底删除」�
   for (const 看别人 of 两视角) {
     const { page, errors } = await 开("trash", 看别人, { 回收站列表动作: { ok: true, 条目, 能彻底删除: true } });
     await page.getByText("删掉的第0位").waitFor();
-    for (const 字 of [/^恢\s*复$/, /^彻底删除$/]) expect(await 钮(page, 字).first().isDisabled(), `看别人 ${看别人}`).toBe(看别人);
+    for (const 字 of [/^恢\s*复$/, /更多操作$/]) expect /* 彻底删除在「⋯」里（T-1091） */(await 钮(page, 字).first().isDisabled(), `看别人 ${看别人}`).toBe(看别人);
     await page.locator(".ant-pagination-next button").click();
     await page.getByText("删掉的第50位").waitFor();
     expect(errors).toEqual([]); await page.close();

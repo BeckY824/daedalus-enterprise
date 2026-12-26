@@ -1,6 +1,8 @@
 "use client";
 import { useEffect } from "react";
-import { App } from "antd";
+import { App, Button } from "antd";
+import { BellOutlined } from "@ant-design/icons";
+import { useRouter } from "next/navigation";
 import { 接收提示话 } from "@/lib/enterprise/receive-notice-text";
 import { 已看接收提示 } from "@/app/(app)/guide-actions";
 
@@ -10,8 +12,31 @@ import { 已看接收提示 } from "@/app/(app)/guide-actions";
  */
 export default function ReceiveNotice() {
   const { notification } = App.useApp();
+  const router = useRouter();
   useEffect(() => {
-    notification.open({ title: 接收提示话.标题, description: 接收提示话.说明, duration: 0, placement: "topRight", key: "receive-notice" });
+    const key = "receive-notice";
+    notification.open({
+      title: 接收提示话.标题,
+      description: 接收提示话.说明,
+      icon: (
+        <span className="note-ico">
+          <BellOutlined />
+        </span>
+      ),
+      actions: (
+        <>
+          <Button size="small" onClick={() => { notification.destroy(key); router.push("/settings?tab=profile"); }}>
+            去设置
+          </Button>
+          <Button size="small" type="primary" onClick={() => notification.destroy(key)}>
+            知道了
+          </Button>
+        </>
+      ),
+      duration: 0,
+      placement: "topRight",
+      key,
+    });
     已看接收提示().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 只在挂上时弹一次
   }, []);

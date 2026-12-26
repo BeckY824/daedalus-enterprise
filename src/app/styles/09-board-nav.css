@@ -18,6 +18,22 @@
   -webkit-mask-position: top, bottom; mask-position: top, bottom;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
 }
+/* 电脑、平板（T-1177）：左右滑动条摆在列头上面（components/BoardScroll.tsx），往下滚时钉在顶上；看板最底下那根收起。手机靠手指滑，照旧 */
+.pipe-slider { display: none; }
+@media (min-width: 768px) {
+  .pipe { scrollbar-width: none; }
+  .pipe::-webkit-scrollbar { display: none; }
+  .pipe-fade-right > .pipe { -webkit-mask-size: 100% 100%, 100% 0; mask-size: 100% 100%, 100% 0; }
+  .pipe-slider { display: flex; align-items: center; height: 16px; margin-bottom: var(--s2); position: sticky; top: var(--m-top-h, 0px); z-index: 5; background: var(--shell-card-bg, var(--panel)); cursor: pointer; touch-action: none; }
+  .pipe-slider-track { position: relative; width: 100%; height: 6px; border-radius: var(--r-ctl); background: var(--ink-a8, var(--line)); }
+  .pipe-slider-thumb { position: absolute; top: 0; bottom: 0; border-radius: var(--r-ctl); background: var(--scrollbar-thumb); }
+  .pipe-slider:is(:hover, :focus-visible, :active) .pipe-slider-track { height: 8px; }
+  .pipe-slider:is(:hover, :focus-visible, :active) .pipe-slider-thumb { background: var(--text-muted); }
+  .pipe[data-pan] { cursor: grab; }
+  .pipe[data-panning] { cursor: grabbing; user-select: none; }
+  .pipe[data-pan] .pipe-h > * { cursor: auto; }
+}
+@media (min-width: 768px) and (pointer: coarse) { .pipe-slider { height: 44px; } }
 .pipe-top { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); margin-bottom: 12px; }
 .pipe-top > .pipe-more-right.ant-btn { margin-left: auto; padding-inline: 4px; white-space: nowrap; }
 /* 客户页看板上方只剩「→ 还有 N 列」一句（11-12）：右对齐一行小字，行高压到一行字，不像一行工具栏 */
@@ -26,16 +42,16 @@
    antd 按钮是 transition: all，连 visibility 也过渡——变 hidden 要等过渡走完（约 0.2s），这期间按钮还看得见；
    到头这一下不要过渡，立刻藏（11-12 用例偶发「visible ≠ hidden」就是这个） */
 .pipe-more-right.pipe-more-end { visibility: hidden; pointer-events: none; transition: none; }
-.pipe-top.pipe-top-hint > .pipe-more-right.ant-btn { height: auto; padding-block: 0; font-size: var(--fs-note); line-height: 20px; }
+.pipe-top.pipe-top-hint > .pipe-more-right.ant-btn { height: auto; padding-block: 0; font-size: var(--fs-note); line-height: var(--lh); }
 .pipe-col { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s3); min-height: 220px;
   transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
 .pipe-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; } /* 金额放不下就折到第二行，不截成「¥ 1,23…」（10-27，1280 宽五列时） */
-.pipe-h b { font-size: var(--fs-body); font-weight: 600; color: var(--ink); white-space: nowrap; flex: none; } /* 阶段名能自己改（6 字内），一行放下；挤的时候让右边的金额省略。列最窄 240，6 个字加张数放得下 */
+.pipe-h b { font-size: var(--fs-body); font-weight: var(--fw-strong); color: var(--ink); white-space: nowrap; flex: none; } /* 阶段名能自己改（6 字内），一行放下；挤的时候让右边的金额省略。列最窄 240，6 个字加张数放得下 */
 .pipe-dot { width: 8px; height: 8px; border-radius: 50%; align-self: center; flex: none; }
 .pipe-n { font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 /* 这一列压着多少钱。管道是拿来看钱怎么分布的，只数张数看不出这个 */
 .pipe-pending { margin-top: 2px; font-size: var(--fs-note); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 列头合计下一行：「含待核 N 单」（E-658 二），一行放不下「…」悬停看全 */
-.pipe-sum { margin-left: auto; font-size: var(--fs-note); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 几种币种并排时可能放不下，悬停看全 */
+.pipe-sum { margin-left: auto; font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--ink); font-variant-numeric: tabular-nums; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 几种币种并排时可能放不下，悬停看全 */
 .pipe-bar { height: 3px; border-radius: 999px; opacity: 0.5; margin: var(--s2) 0 var(--s3); }
 .pipe-empty { padding: var(--s4) 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
 /* 客户页看板列底「再看 20 个」（11-12 每列各自取数）：左边写已显示几个 / 一共几个，右边次级小按钮；列最窄 240 一行放得下 */
@@ -43,15 +59,15 @@
 .pipe-more-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .pipe-more > .ant-btn { flex: none; }
 .pipe-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl);
-  padding: var(--s2) var(--s3); margin-bottom: var(--s2); cursor: grab; }
+  padding: var(--s2) var(--s3); margin-bottom: var(--s2); cursor: pointer; transition: box-shadow var(--t) var(--ease); }
 .pipe-card:hover { border-color: var(--field-line); }
 /* 只看进度（市场角色、已分给圈外的人，P-看-06）：卡片照摆、点不进详情，不给手型 */
 .pipe-card.pipe-card-ro { cursor: default; }
 .pipe-card.pipe-card-ro:hover { border-color: var(--line); }
-.pipe-card-t { font-weight: 500; color: var(--ink); } /* 再加 .fulltext：一行、省略号、悬停看全文（11-04） */
+.pipe-card-t { font-weight: var(--fw-strong); color: var(--ink); } /* 再加 .fulltext：一行、省略号、悬停看全文（11-04） */
 .pipe-card-m { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--s2); margin-top: var(--s1); }
 /* 列宽固定以后底行放不下金额 + 负责人：金额一行写完，负责人挤不下就折到下一行，再长就换行写完，不省略 */
-.pipe-card-a { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pipe-card-a { font-weight: var(--fw-strong); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pipe-card-o { font-size: var(--fs-note); color: var(--text-muted); min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 每列先摆 50 张（2026-10-24），底下接着翻；列宽固定，卡片里的字折行写完，不撑宽列 */
 /* 客户看板（U-客户-06）：按客户属性分列，点卡片进客户页（不拖）。属性名管理员能自己加、可能很长：列头名字一行省略、悬停看全 */
@@ -61,32 +77,12 @@
    列底「再看」接上的卡片滑入并淡亮一下（同 row-fresh 的亮法），看得出是刚加的。减弱动态时全站动画时长归零，不位移 */
 .proj-view-in { animation: proj-view-in var(--t-morph) var(--ease) both; }
 @keyframes proj-view-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-/* 等筛选回包（11-20）：卡片原地留着、整块变淡，晚 --t 才淡（快的回包看不见）；回来立刻复原。不再换成骨架卡。
-   transition 写全（拖动卡片那条 .pipe-card[data-card-id] 的 transform / box-shadow 也带上），不然被它盖掉没有延迟 */
-.pipe[aria-busy="true"] .pipe-card { opacity: .55; transition: opacity var(--t) var(--ease) var(--t), transform var(--t) var(--ease-spring), box-shadow var(--t) var(--ease); }
+/* 等筛选回包（11-20）：卡片原地留着、整块变淡，晚 --t 才淡（快的回包看不见）；回来立刻复原。不再换成骨架卡 */
+.pipe[aria-busy="true"] .pipe-card { opacity: .55; transition: opacity var(--t) var(--ease) var(--t), box-shadow var(--t) var(--ease); }
 .pipe-card-in { animation: pipe-card-in var(--t) var(--ease) calc(var(--stagger) * var(--i, 0)) both; }
 @keyframes pipe-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .pipe-card-new { animation: pipe-card-in var(--t-morph) var(--ease) calc(var(--stagger) * var(--i, 0)) both, pipe-card-fresh 2s var(--ease) calc(var(--stagger) * var(--i, 0)) both; }
 @keyframes pipe-card-fresh { 0%, 55% { background-color: var(--brand-bg); } 100% { background-color: var(--panel); } }
-/* 看板拖动换进程（P-界面-45，原型 pr.drag / cu.board，projects/board-drag.tsx）：能拖的卡片手型是 grab，拖不了的照旧点进详情（手指）；
-   拖着的卡片浮起来跟手；目标列浅蓝底 + 虚线框，不能放的列（交付结清、流失、丢单）只给灰虚线；
-   被挡 / 缺必填弹回原处时左右晃一下；缺必填那张描一圈橙边，旁边长出补填小框（.board-gate） */
-.pipe .pipe-card:not([data-card-id]):not(.pipe-card-ro) { cursor: pointer; }
-.pipe-card[data-card-id] { user-select: none; -webkit-user-select: none; transition: transform var(--t) var(--ease-spring), box-shadow var(--t) var(--ease); }
-.pipe-card.is-dragging { position: relative; z-index: 5; cursor: grabbing; transition: none; box-shadow: var(--shadow-pop); }
-.pipe-card.is-bounced { animation: pipe-card-bounce var(--t-morph) var(--ease) 1; }
-@keyframes pipe-card-bounce { 0%, 100% { translate: 0; } 30% { translate: -4px 0; } 65% { translate: 3px 0; } }
-.pipe-card.is-gated { box-shadow: 0 0 0 1.5px var(--warning); }
-.pipe-col.is-drop { background: var(--brand-bg); outline: 1px dashed var(--brand); outline-offset: -1px; }
-.pipe-col.is-drop-no { outline: 1px dashed var(--field-line); outline-offset: -1px; }
-.board-gate { position: fixed; z-index: var(--z-pop); padding: var(--s3); background: var(--panel); border-radius: var(--r-card); box-shadow: var(--shadow-pop); border: 1px solid var(--line);
-  animation: board-gate-in var(--t-pop) var(--ease) both; transform-origin: left top; overflow-wrap: anywhere; }
-@keyframes board-gate-in { from { opacity: 0; scale: var(--pop-scale); } to { opacity: 1; scale: 1; } }
-.board-gate-t { color: var(--warning-text); font-weight: 600; }
-.board-gate-name { margin-top: var(--s1); font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.board-gate-list { margin: var(--s2) 0 0; padding-inline-start: 18px; }
-.board-gate-foot { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s3); }
-@media (prefers-reduced-motion: reduce) { .pipe-card[data-card-id] { transition: none; } .pipe-card.is-bounced, .board-gate { animation: none !important; } }
 /* 减弱动态：时长归零还不够，排队的延迟（--stagger × 序）会让卡片空着等一会儿，整个不放 */
 @media (prefers-reduced-motion: reduce) { .proj-view-in, .pipe-card-in, .pipe-card-new { animation: none !important; } }
 .cust-board .pipe-h b { flex: 0 1 auto; min-width: 0; }
@@ -118,7 +114,8 @@
 /* 项目首页「新增项目」先选新客户 / 老客户（11-01）：两张整行可点的选项，说明长了折行 */
 .new-proj-pick { display: flex; flex-direction: column; gap: var(--s2); }
 .new-proj-opt { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-width: 0; padding: 12px 14px; text-align: start; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; }
-.new-proj-opt:hover:not(:disabled), .new-proj-opt:focus-visible { border-color: transparent; background: var(--brand-bg); }
+.new-proj-opt:hover:not(:disabled) { background: var(--row-hover); }
+.new-proj-opt:focus-visible { background: var(--row-hover); }
 /* 分配的后果写在框里（原型 pr.assign / pr.autobatch）：一行一件事，前面一枚小标签；一起转走的项目一行一个、放不下省略、悬停看全 */
 .assign-sure { display: flex; flex-direction: column; gap: var(--s2); overflow-wrap: anywhere; }
 .assign-carry { display: flex; flex-direction: column; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; overflow-wrap: anywhere; }
@@ -126,9 +123,10 @@
 .assign-carry-list { margin: 0; padding-inline-start: 18px; max-height: 160px; overflow-y: auto; }
 .assign-carry-list > li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 默认那一项（新客户，原型 pr.new）：一打开就亮着，回车即走 */
-.new-proj-opt.is-default { background: var(--brand-bg); }
+.new-proj-opt.is-default { border-color: transparent; box-shadow: var(--ring-select); }
+.new-proj-pick:has(.new-proj-opt:not(.is-default):focus-visible) .is-default { border-color: var(--line); box-shadow: none; } /* 键盘移到另一项：圈收掉，不让人看错停在哪 */
 /* 选项里的名字 + 一行小字（projects/NewProjectFlow.tsx，原行内样式搬来） */
-.new-proj-opt-t { line-height: 1.4; padding: 2px 0; }
+.new-proj-opt-t { line-height: var(--lh-snug); padding: 2px 0; }
 .new-proj-opt-s { font-size: var(--fs-min); color: var(--text-muted); }
 /* 「给老客户开项目」挑客户框：下拉占满、下面一行说明 */
 .old-cust-pick { width: 100%; }
@@ -154,13 +152,14 @@
   box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent), var(--shadow-pop);
 }
 :root .cmdk-root .ant-modal-mask { background: color-mix(in srgb, var(--ink) 18%, transparent); }
+:root[data-mode="dark"] .cmdk-root .ant-modal-mask { background: var(--scrim-light); } /* 深色下 --ink 是浅色，只压暗 */
 .cmdk-in { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); color: var(--text-muted); }
 .cmdk-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: var(--fs-section); color: var(--ink); }
 .cmdk-in input::placeholder { color: var(--text-faint); }
-.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); }
 .cmdk-row { display: flex; align-items: baseline; gap: var(--s3); width: 100%; text-align: left; border: 0; background: none;
   padding: var(--s2) var(--s3); border-radius: var(--r-ctl); cursor: pointer; font: inherit; }
-.cmdk-row b { flex: none; font-weight: 500; color: var(--ink); }
+.cmdk-row b { flex: none; font-weight: var(--fw-strong); color: var(--ink); }
 .cmdk-row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); }
 .cmdk-row-on { background: var(--brand-bg); }
 /* 高亮是同一块底色在行间滑（CommandBar 的 layoutId="cmdk-on"，PR2 外壳 g.cmdk）：行自己不再上底色，字压在那块上面。
@@ -204,7 +203,7 @@
 .set-search::placeholder { color: var(--text-faint); }
 .set-nav-g { display: flex; flex-direction: column; gap: 2px; }
 .set-nav-g + .set-nav-g { margin-top: 14px; }
-.set-nav-h { padding: 0 10px 6px; font-size: var(--fs-min); font-weight: 600; color: var(--text-faint); letter-spacing: 0.3px; }
+.set-nav-h { padding: 0 10px 6px; font-size: var(--fs-min); font-weight: var(--fw-strong); color: var(--text-faint); letter-spacing: 0.3px; }
 .set-nav-empty { padding: 8px 10px; font-size: var(--fs-note); color: var(--text-muted); }
 /* 快捷键那一栏 */
 .keymap { display: flex; flex-direction: column; gap: 8px; }
@@ -222,9 +221,9 @@
 /* 鼠标点过的项不留 :focus 底色，只有当前项（.on）高亮；键盘 Tab 到的铺浅灰底（24-focus.css） */
 .set-nav-i:focus:not(:focus-visible):not(:hover):not(.on) { background: none; outline: none; }
 /* U-15：当前组的组名只加粗变品牌色，不铺底色；底色只给当前这一栏（.on），目录里同时只亮一处 */
-.set-nav-grp[aria-current="true"] b { color: var(--brand-deep); font-weight: 600; }
-.set-nav-i b { display: block; font-weight: 500; color: var(--ink); }
-.set-nav-i.on b { color: var(--brand-deep); font-weight: 600; }
+.set-nav-grp[aria-current="true"] b { color: var(--brand-deep); font-weight: var(--fw-strong); }
+.set-nav-i b { display: block; font-weight: var(--fw-strong); color: var(--ink); }
+.set-nav-i.on b { color: var(--brand-deep); font-weight: var(--fw-strong); }
 .set-nav-i span { display: block; margin-top: 1px; font-size: var(--fs-note); color: var(--text-muted); }
 /* 每一栏的正文宽度是**同一个数**：原来 380 / 620 / 720 各写各的，
    于是切一次页签，里面那一列的宽度就变一次。表格那两栏（团队成员、操作日志）不受它管——
@@ -244,6 +243,11 @@
 .org-rule { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; min-width: 0; }
 .org-rule-name { min-width: 0; overflow-wrap: anywhere; }
 .org-rule-say { grid-column: 2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* 销售教练「带」谁的选人框：多选框没选时只有箭头宽，给足最小宽；手机占满一行，选中的人名看得全 */
+.coach-scope-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); }
+.coach-scope-row > .ant-select { flex: 1 1 200px; min-width: 200px; max-width: 480px; }
+@media (max-width: 767px) { .coach-scope-row > .ant-select { flex-basis: 100%; max-width: none; } }
+.org-rule > .org-rule-desc { grid-column: 2; min-width: 0; }
 .org-rule-sub { grid-column: 2; margin-top: 8px; }
 .quiet-hours-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 /* 起算时刻只读行（SinceLines.tsx）：一行放不下「…」，悬停看全文；开关总览删除时误带走了这条底层规则 */
@@ -271,15 +275,15 @@
 .nurture-hide-msg { margin-top: 6px; }
 @media (max-width: 767px) {
   /* 手机上说明从开关底下起、占满整行 */
-  .org-rule-say, .org-rule-sub, .org-rule > .since-line { grid-column: 1 / -1; }
+  .org-rule-say, .org-rule-sub, .org-rule > .since-line, .org-rule > .org-rule-desc { grid-column: 1 / -1; }
 }
 
 /* ---------- 空状态 ----------
    antd 默认那个「暂无数据」只说「没有」。第一次打开的人要知道的是「接下来做什么」，
    所以这里是：一句这是什么、一句为什么有用、一排能点的动作。见 components/EmptyState.tsx */
 .empty-state { padding: 52px 24px; text-align: center; white-space: normal; } /* 单行表（.dl-one-line）的格子不折行，会传进来把说明切掉半句 */
-.empty-state-t { font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
-.empty-state-h { margin: 6px auto 0; max-width: 440px; font-size: var(--fs-note); line-height: 1.7; color: var(--text-muted); }
+.empty-state-t { font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); }
+.empty-state-h { margin: 6px auto 0; max-width: 440px; font-size: var(--fs-note); line-height: var(--lh-loose); color: var(--text-muted); }
 .empty-state-a { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
 /* 中栏空态里那个动作。中栏只有 312px，放不下按钮，用一条链接 */
 
@@ -315,20 +319,20 @@
 .legal-top { display: flex; align-items: center; gap: var(--s3); max-width: 1080px; margin: 0 auto;
   padding: var(--s4) var(--s5); border-bottom: 1px solid var(--line-soft); }
 .legal-mark { display: inline-flex; align-items: center; gap: var(--s2); }
-.legal-mark b { font-size: var(--fs-section); font-weight: 600; }
+.legal-mark b { font-size: var(--fs-section); font-weight: var(--fw-strong); }
 .legal-top-n { margin-left: auto; display: flex; align-items: center; gap: var(--s4); font-size: var(--fs-note); color: var(--text-muted); }
 .legal-top-n a:hover { color: var(--brand); }
 .legal-back { color: var(--brand); }
 .legal-wrap { max-width: 1080px; margin: 0 auto; padding: var(--s6) var(--s5) 80px; }
-.legal-h { font-size: var(--fs-title); font-weight: 600; margin: 0 0 var(--s1); letter-spacing: -0.2px; }
+.legal-h { font-size: var(--fs-title); font-weight: var(--fw-strong); margin: 0 0 var(--s1); letter-spacing: -0.2px; }
 .legal-date { color: var(--text-muted); font-size: var(--fs-note); margin-bottom: var(--s6); }
 .legal-cols { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s6); align-items: start; }
 .legal-toc { position: sticky; top: var(--s5); display: flex; flex-direction: column; gap: var(--s1); }
-.legal-toc a { padding: 6px 10px; border-radius: var(--r-ctl); color: var(--text-muted); font-size: var(--fs-note); line-height: 1.5; }
+.legal-toc a { padding: 6px 10px; border-radius: var(--r-ctl); color: var(--text-muted); font-size: var(--fs-note); line-height: var(--lh); }
 .legal-toc a:hover { background: var(--hover); color: var(--ink); }
-.legal-toc a.on { background: var(--brand-bg); color: var(--brand-deep); font-weight: 500; }
-.legal-body { font-size: var(--fs-body); line-height: 1.85; color: var(--ink-soft); max-width: 720px; }
-.legal-body h2 { font-size: var(--fs-section); font-weight: 600; color: var(--ink); margin: var(--s6) 0 var(--s2); scroll-margin-top: var(--s5); }
+.legal-toc a.on { background: var(--brand-bg); color: var(--brand-deep); font-weight: var(--fw-strong); }
+.legal-body { font-size: var(--fs-body); line-height: var(--lh-loose); color: var(--ink-soft); max-width: 720px; }
+.legal-body h2 { font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); margin: var(--s6) 0 var(--s2); scroll-margin-top: var(--s5); }
 .legal-body h2:first-child { margin-top: 0; }
 .legal-body p { margin: 0 0 var(--s3); }
 .legal-body ul { margin: 0 0 var(--s3); padding-left: 22px; }

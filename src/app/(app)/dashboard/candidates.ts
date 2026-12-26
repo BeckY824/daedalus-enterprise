@@ -5,6 +5,7 @@
  * 真换人写入时，applyProposal 会再核一次「换的这位还在候选里、我能看见」。
  */
 import { requireUser } from "@/lib/auth";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 像的客户们 } from "@/lib/enterprise/customer-lookalike";
 import { 候选按钮文们 } from "@/lib/enterprise/customer-candidate-label";
@@ -21,7 +22,7 @@ export async function 取候选客户们(客户id: string): Promise<候选客户
   const ids = await 像的客户们(客户id);
   if (!ids.length) return null; // 没重名：卡上照旧，不多一步
   const 文们 = await 候选按钮文们([客户id, ...ids], 我);
-  return { 本人: 文们[0] ?? "", 候选: ids.map((id, i) => ({ id, 文: 文们[i + 1] ?? "该客户" })) };
+  return (await 名字打码器()).深({ 本人: 文们[0] ?? "", 候选: ids.map((id, i) => ({ id, 文: 文们[i + 1] ?? "该客户" })) }, 客户id, true);
 }
 
 /**

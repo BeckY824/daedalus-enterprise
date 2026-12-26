@@ -46,6 +46,7 @@ import { 创建人代判, 通知键头 } from "@/lib/project/lead-verify-creator
 import { 单已合并, 项目单 } from "@/lib/enterprise/merge-kinds";
 import { 需附件的无效原因, 无效要附件话 } from "@/lib/enterprise/invalid-attach-texts";
 import { 只读SQL } from "@/lib/read-pool";
+import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 我能代判的, 有在等的代判句, 代判键段 } from "@/lib/project/lead-verify-proxy-list";
 import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key, 初判计时生效key, 九十拍生效key, 补发生效key } from "@/lib/project/lead-verify-timeout";
 
@@ -131,6 +132,17 @@ describe("P-线索-07 / 08 我能代判的：看不到项目的代判人", () =>
     expect(await 判(市管, id, "销售初判", { 有效: true })).toMatchObject({ ok: true });
     expect((await 状态(id))?.finalResult).toBe("有效线索");
     expect((await 列(市管)).们).toEqual([]);
+  });
+  it("打得开项目、看不到号的代判人：项目名照样打码", async () => {
+    const id = await 线索(系统管, { demandStatus: "有需求", name: "线索 13900001234" });
+    await setSetting(规则.字段权限.key, true);
+    await setSetting(字段权限key, { 电话: { director: "藏" } });
+    invalidateSettingsCache(); 忘掉企业版范围();
+    await 扫到("11:30");
+    const { 们 } = await 列(系统管);
+    expect(们).toMatchObject([{ projectId: id }]);
+    expect(们[0].打不开).toBeUndefined();
+    expect(们[0].项目).toBe("线索 139****1234");
   });
   it("线索转走 → 建线索的销售列得出；无效要写原因，写了落库", async () => {
     const id = await 线索(别的销售, { demandStatus: "有需求" });

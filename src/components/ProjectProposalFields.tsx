@@ -8,7 +8,7 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { Select, Input, Tag, Checkbox } from "antd";
 import AmountTextInput from "@/components/AmountTextInput";
 import { FOLLOW_TYPES } from "@/lib/constants";
-import FollowMeaningLine from "@/components/FollowMeaningLine"; import { 删除录音话 } from "@/lib/enterprise/rec-pending-words"; import NeedPhoneHint from "./NeedPhoneHint";
+import FollowMeaningLine from "@/components/FollowMeaningLine"; import { 删除录音话, 退回项目录音话 } from "@/lib/enterprise/rec-pending-words"; import NeedPhoneHint from "./NeedPhoneHint";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 读项目客户上一条 } from "@/app/(app)/projects/actions";
@@ -212,6 +212,7 @@ export default function ProjectProposalFields({ draft, setDraft, 没存上 }: { 
           {摆.has("退回原因") && (
             <ReasonWrite 填写={手写设定(draft.手写门槛!, "项目退公海", "退回原因", null)} 写={draft.退回原因 ?? ""} on写={(v) => 设({ 退回原因: v })} />
           )}
+          {draft.步 === "销售认领" && draft.判 === "退回公海" && !!draft.录音 && <span className="prop-f-warn">{退回项目录音话(draft.录音)}</span>}
           {摆.has("培育计划") && (
             <>
               <F label="下一步时间">

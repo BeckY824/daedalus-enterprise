@@ -93,12 +93,15 @@ for (const [器, 开] of [["Chromium", () => chromium.launch()], ["WebKit", () =
       expect(await 看(p, ".receive-cal-day[data-on='1']")).toMatchObject({ 底: 准.底, 边: 透明 });
       expect((await 看(p, "#row1")).底).not.toBe((await 看(p, "#row0")).底);
     });
-    用("幽灵按钮平时 / 悬停 / 按下 / 禁用分得清，都没有边；红色危险类照旧", async (p) => {
+    用("幽灵按钮平时 / 悬停 / 按下 / 禁用分得清；能点的没有边，禁用只留细线边、不铺灰底；红色危险类照旧", async (p) => {
       const 平 = await 看(p, "#sel"), 禁 = await 看(p, "#dis");
       await p.hover("#sel"); const 悬 = await 看(p, "#sel");
       await p.mouse.down(); const 按 = await 看(p, "#sel"); await 图(p, "按下"); await p.mouse.up();
       expect(new Set([平, 悬, 按, 禁].map((x) => x.底)).size).toBe(4);
-      expect([平, 悬, 按, 禁].map((x) => x.边)).toEqual([透明, 透明, 透明, 透明]);
+      const 细线 = await p.evaluate(() => { const s = document.createElement("span"); s.style.color = "var(--line)"; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; });
+      expect([平, 悬, 按].map((x) => x.边)).toEqual([透明, 透明, 透明]);
+      // 12-25「灰底钮全站换掉」（styles/12-antd-skin.css）：禁用 = 透明底 + --line 细边 + 淡字
+      expect({ 底: 禁.底, 边: 禁.边 }).toEqual({ 底: 透明, 边: 细线 });
       expect(禁.字).not.toBe(平.字);
       const 红 = await 看(p, "#red");
       expect(红.底).toBe(透明); expect(红.边).toBe(红.字);
