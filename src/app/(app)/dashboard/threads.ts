@@ -1,5 +1,6 @@
 "use server";
 
+import { 收同名表, 出同名 } from "@/lib/enterprise/same-name";
 import { 名字打码器, 认不出也打 } from "@/lib/enterprise/name-mask";
 import { prisma } from "@/lib/prisma";
 import { 名字打码还原 } from "@/lib/name-phone";
@@ -138,6 +139,12 @@ async function 引用按现在可见(各条: unknown[], me: { id: string; role?:
     if (Array.isArray(customers)) for (const c of customers as 存的客户卡[]) if (typeof c?.id === "string") 客户ids.add(c.id);
     if (Array.isArray(records)) for (const x of records as 存的引用[]) if (typeof x?.id === "string") 沟通ids.add(x.id);
   }
+  // 同名序号表过一遍形状：旧样子（键是名字）整份丢掉，不带回浏览器
+  各条 = 各条.map((r) => {
+    if (!r || typeof r !== "object" || !("同名" in r)) return r;
+    const { 同名, ...其余 } = r;
+    return { ...其余, ...出同名({ 同名: 收同名表(同名) }) };
+  });
   if (!客户ids.size && !沟通ids.size) return 各条;
   const 看得到客户 = new Set(
     (await 分段查([...客户ids], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }))).map((c) => c.id),

@@ -250,8 +250,10 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
    * B = 读接线单（看板 / 列表 / 复盘 / 首页 AI / 客户页小列表）；C = 写 + 权限 + 导入单；D = 界面单；不改 = 有理由不走（写在后面）。
    */
   const 白名单: Record<string, string> = {
+    "src/lib/agent/payment-totals.ts": "X³ 回款合计：contractAmount 传 null 只为套用 算回款 的入参形状，合的是回款表和退款表，不读项目合同金额",
     "src/app/(app)/customers/[id]/history-data.ts": "C：历史变更要认新动作名；B 单核过：select 带金额但项目块只列名字 / 阶段 / 条数，不展示金额，不接",
     "src/lib/project/finance-board/proof-extra.ts": "发票补充们（T-1056）：读发票表同号各行的 amount 算「这张票还差多少没分」，是发票明细，不是项目合同金额",
+    "src/lib/project/payment-db.ts": "列已退：读退款单表的 amount 从回款里减，是退款明细，不是项目合同金额",
     "src/app/(app)/projects/actions.ts": "C：写入口（预计成交金额订单阶段只读的服务端拦），不是展示",
     "src/app/(app)/projects/[id]/load.ts": "D：详情页「合同与财务」那组（结算 / 状态 / 已开票金额行），D 单加行",
     "src/app/(app)/projects/[id]/ProjectDetail.tsx": "D：同上，界面单",

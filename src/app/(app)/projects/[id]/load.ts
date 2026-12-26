@@ -76,7 +76,7 @@ import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
 import { 项目的卡点, 能发卡点, 读卡点默认, 可选原因们, 卡点给界面, 沟通编号们 } from "@/lib/project/blocker";
 // 附件接口认权限的同一份（不是路由文件，只是放在接口旁边）：项目页给不给入口、能不能传删和接口一个口径
 import { 联系人附件入口, 项目附件入口 } from "@/app/api/attachments/access";
-import { 列回款 } from "@/lib/project/payment-db";
+import { 列回款, 列已退 } from "@/lib/project/payment-db";
 import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
 import { 项目画像项, 其他项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 读产品需求 } from "@/lib/project/profile-rules";
@@ -583,7 +583,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 沟通附件谁能删（P-删-11）：系统管理员任何时候、上传人本人 30 分钟内，负责人也不行；带到界面逐个附件决定出不出删除钮（服务端 api/attachments/access.ts 同一处再判）
   const 给沟通附件删权 = (a: 附件): 附件 => 附件带删权(me, org, a);
   // 企业版回款（10-31，迁移 100）：和合同金额一样是项目自己的钱，都给看
-  const 回款们 = 企业 && !钱遮 ? await 列回款(p.id) : null;
+  const 回款们 = 企业 && !钱遮 ? await 列回款(p.id) : null, 回款已退 = 回款们?.length ? await 列已退(p.id) : [];
   // 合同卡（金额第二刀 H）：「多合同」+「财务管理」开着、有权看合同金额才取（关着不查）；传的是库里这一刻的行，钱遮 / 创建人只读都不给
   const 合同卡 = 企业 && !钱遮 && 多合同开着() ? await 合同卡数据of(me, org, { ...p, 已加入 }) : null;
   // 发票卡 + 回款凭证 / 确认（金额第二刀 B2）：「凭证」开着、有权看合同金额才取（关着不查）；能写 / 能传 / 能确认的旗在 凭证卡数据of 里按三处口径算好
@@ -729,7 +729,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(画像 ? { 画像 } : {}),
     ...(关联 ? { 关联 } : {}),
     ...(项目附件 ? { 项目附件 } : {}),
-    ...(回款们 ? { 回款们 } : {}),
+    ...(回款们 ? { 回款们 } : {}), ...(回款已退.length ? { 回款已退 } : {}),
     // 金额第二刀 C：「财务管理」开着，财务名单和系统管理员（公海里的先领取）在回款卡上能手填 / 补汇率；关着不带这个字段
     ...(回款们 && 回款汇率开着() && !p.pooledAt && (是系统管理员(me, org) || 能填结算(me, org)) ? { 回款汇率能改: true } : {}),
     ...(合同卡 ? { 合同卡 } : {}),

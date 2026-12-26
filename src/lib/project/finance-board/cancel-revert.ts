@@ -10,6 +10,8 @@ import { 财务板块开着 } from "./switch";
 import { 财务收件人们 } from "./recipients";
 import { 财务收件于 } from "./finance-send";
 import { 读组织于 } from "@/lib/enterprise/org";
+import { 字典of, 结局叫法 } from "../stage-dict";
+import { 规整组织规则 } from "../org-rules";
 
 const 异常 = "异常状态";
 type 读库 = Pick<Prisma.TransactionClient, "project" | "entProjectFinance" | "entPlatformSettleItem">;
@@ -43,8 +45,13 @@ export async function 改回清取消(tx: Prisma.TransactionClient, projectId: s
     const 拦 = await 算进了(tx, projectId);
     if (拦) throw new Error(拦);
     await tx.entProjectFinance.update({ where: { projectId }, data: { cancelStatus: null, cancelKeepAmount: null, cancelKeepCurrency: null, cancelById: null, cancelAt: null } });
-    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true } });
-    const title = 通知文字打码(`项目「${p?.name ?? ""}」取消后又改回进行中，取消金额已清掉`).slice(0, 200);
+    const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, result: true } });
+    // 结局叫法认后台改的出口叫法；在事务里，设置走 tx 读
+    const 存 = p?.result ? await tx.setting.findUnique({ where: { key: "orgRules" }, select: { value: true } }) : null;
+    let 规则: unknown = null;
+    try { 规则 = 存 ? JSON.parse(存.value) : null; } catch { /* 存坏了用默认叫法，不能让改节点整笔撤回 */ }
+    const 去向 = p?.result ? `已改到「${结局叫法(p.result, 字典of(true, 规整组织规则(规则, 字典of(true)).阶段.出口叫法))}」` : "又改回进行中";
+    const title = 通知文字打码(`项目「${p?.name ?? ""}」取消后${去向}，取消金额已清掉`).slice(0, 200);
     const dedupeKey = `platform-cancel-reopen:${projectId}:${(f.cancelAt ?? 现在).getTime()}`;
     for (const userId of await 财务收件于(tx, await 读组织于(tx), await 财务收件人们(tx), projectId, 现在)) {
       await tx.entNotice.upsert({

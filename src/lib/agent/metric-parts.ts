@@ -133,13 +133,13 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
  * 「未填/未分配」不是一个人 / 渠道：不算进个数、不占 12 个的位置，有就列出来，说成「N 个，另有未分配一行」。
  * 话里只说个数、不说行数（行数和个数不一样时）：两个总数摆在一起模型会念错。
  */
-export function 只列一部分<R extends { label: string; key?: string; currency?: string }>(带键行: R[], 按月: boolean): { shown: Omit<R, "key">[]; truncation: string | null; 共几个: number; 列几个: number; 未分行: number; 行数话: string } {
+export function 只列一部分<R extends { label: string; key?: string; currency?: string }>(带键行: R[], 按月: boolean, 认: (行: Omit<R, "key">, 键: string) => Omit<R, "key"> = (行) => 行): { shown: Omit<R, "key">[]; truncation: string | null; 共几个: number; 列几个: number; 未分行: number; 行数话: string } {
   const 谁 = (r: R, i: number) => (按月 ? r.label.slice(0, 7) : r.key === undefined ? `#${i}` : r.currency ? r.key.slice(0, r.key.lastIndexOf("|")) : r.key);
   const 键们 = 带键行.map(谁);
   const 是未分 = (k: string) => !按月 && k === "__none__";
   const 组们 = [...new Set(键们)].filter((k) => !是未分(k));
   const 列组 = new Set(按月 ? 组们.slice(-12) : 组们.slice(0, 12));
-  const 去键 = ({ key: _键, ...r }: R): Omit<R, "key"> => r;
+  const 去键 = (行: R): Omit<R, "key"> => { const { key, ...r } = 行, 键 = key ?? (行 as R & { 组键?: string }).组键; return 键 === undefined ? r : 认(r, 键); };
   const shown = 带键行.filter((_, i) => 列组.has(键们[i]) || 是未分(键们[i])).map(去键);
   const 总 = 带键行.length;
   const 共 = 组们.length, 列 = 列组.size;

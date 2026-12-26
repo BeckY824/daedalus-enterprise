@@ -16,6 +16,8 @@ export type StreamBody =
       model?: string;
       /** 之前几轮的问答，让模型接得住指代 */
       history?: { q: string; a: string }[];
+      /** 这段对话的同名客户序号表（上一答带回来的 answer.同名），原样带上 */
+      同名?: [string, string[]][];
       /**
        * 当前页是什么（lib/ai-context-page.ts 生成）。
        * **不拼进 question**：意图直连的正则跑在 question 上，拼进去会误命中，

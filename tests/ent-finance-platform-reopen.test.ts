@@ -19,6 +19,7 @@ vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} })
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { defaultClient as raw } from "@/lib/prisma";
+import { 改回清取消 } from "@/lib/project/finance-board/cancel-revert";
 import { resetDb } from "./reset";
 import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
@@ -120,6 +121,26 @@ describe("页面改节点这一条路（页面、看板拖动、首页 AI、撤�
     await 建项目(); await 取消掉(true);
     expect(await 以(甲, 做)).toEqual({ ok: false, error: 话 });
     await 没动();
+  });
+  it("直接改到交付结清：通知写已改到交付结清，不写改回进行中", async () => {
+    await 建项目(); await 取消掉(false);
+    const { id } = await 项();
+    await 以(甲, () => raw.$transaction(async (tx) => { await tx.project.update({ where: { id }, data: { result: "交付结清" } }); await 改回清取消(tx, id); }));
+    await 清了("交付结清");
+    expect((await 财务通知())[0].title).toBe("项目「编造订单」取消后已改到「交付结清」，取消金额已清掉");
+  });
+  it("组织规则存坏了：取消后改节点照样成，通知用默认叫法", async () => {
+    await 建项目(); await 取消掉(false);
+    const { id } = await 项();
+    await raw.setting.upsert({ where: { key: "orgRules" }, update: { value: "{坏" }, create: { key: "orgRules", value: "{坏" } });
+    await 以(甲, () => raw.$transaction(async (tx) => { await tx.project.update({ where: { id }, data: { result: "丢单" } }); await 改回清取消(tx, id); }));
+    expect((await 财务通知())[0].title).toBe("项目「编造订单」取消后已改到「商机丢单」，取消金额已清掉");
+  });
+  it("取消后改成丢单：通知写已改到丢单的叫法，不写改回进行中", async () => {
+    await 建项目(); await 取消掉(false);
+    const { id } = await 项();
+    await 以(甲, () => raw.$transaction(async (tx) => { await tx.project.update({ where: { id }, data: { result: "丢单" } }); await 改回清取消(tx, id); }));
+    expect((await 财务通知())[0].title).toBe("项目「编造订单」取消后已改到「商机丢单」，取消金额已清掉");
   });
   it("只改异常类别、还在异常状态：不算改回，取消照旧", async () => {
     await 建项目(); await 取消掉(true);

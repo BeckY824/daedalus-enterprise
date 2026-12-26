@@ -9,7 +9,8 @@
  * 例外：财务板块开着时的老单（打开前就到了首款到账或更后面），两道拦只提醒不拦（finance-board/order-age-db 两道拦老单）。
  */
 import { 同名们 } from "./stage-dict";
-import { 回款分母of } from "./payment-pct";
+import { 回款分母of, 减退款, type 已退款 } from "./payment-pct";
+import { 原到账编号 } from "./finance-board/money";
 import { 折人民币 } from "./payment-fx";
 import { 默认币种 } from "@/lib/currency";
 import { 首款节点, 是首款节点 } from "./first-pay-node";
@@ -36,7 +37,7 @@ export const 缺项叫法 = {
 } as const;
 
 export type 财务数据 = {
-  回款们: ReadonlyArray<{ amount: number; currency: string; confirmed: boolean; /** 款到日汇率（1 单位外币折人民币）；人民币不用 */ fxRate?: number | null }>;
+  回款们: ReadonlyArray<{ /** 有已退时要带：退款按它找原到账 */ id?: string; amount: number; currency: string; confirmed: boolean; /** 款到日汇率（1 单位外币折人民币）；人民币不用 */ fxRate?: number | null }>;
   结算: { 状态: string | null; 金额: number | null; 币种: string | null };
   合同: { 数: number | null; 币: string | null };
   /** 分母币种（合同 / 结算金额的币种）折人民币的率：赢单日汇率那套；人民币不用传，没录 = null / 不传 */
@@ -47,6 +48,8 @@ export type 财务数据 = {
   合同币种数?: number;
   /** 已开票：有效发票合计或已开票金额大于 0 */
   已开票: boolean;
+  /** 已确认的退款（财务板块开着才传）：回款收齐按减掉它之后的数判 */
+  已退?: readonly 已退款[];
 };
 
 /** 首款到账还差：至少一笔回款已被财务名单里的人确认（总控定 1，E-1435「首款支付」；不要求全部确认） */
@@ -54,13 +57,21 @@ export function 首款还差(d: Pick<财务数据, "回款们">): string[] {
   return d.回款们.some((r) => r.confirmed) ? [] : [缺项叫法.首款确认];
 }
 
+/** 回款收齐用的那几笔：已确认的回款，减掉各自名下已确认的退款、去掉退光的行。退光了 = 没收齐，取消单也一样 */
+function 收齐回款(d: Pick<财务数据, "回款们" | "已退">): 财务数据["回款们"] {
+  const 确 = d.回款们.filter((x) => x.confirmed);
+  if (!d.已退?.length) return 确;
+  const 退 = d.已退.filter((r) => 确.some((x) => x.id === 原到账编号(r.paymentId)));
+  return (减退款(确.map((x) => ({ ...x, id: x.id ?? "" })), 退) as 财务数据["回款们"]).filter((x) => x.amount > 0);
+}
+
 /**
- * 回款收齐：已确认的回款合计 ÷ 分母（已确认的结算金额，否则合同金额）≥ 100%（超收算收齐，总控定 2）。
+ * 回款收齐：已确认的回款合计 ÷ 分母（已确认的结算金额，否则合同金额）≥ 100%（超收算收齐，总控定 2）。已确认的退款从回款里减掉。
  * 回款与分母同币种直接比；不同币种按全站「折人民币」口径两边都折（回款按各笔款到日的率，分母按赢单日的率）；
  * 某笔外币折不出（缺汇率）= 没收齐，并按「回款汇率」开关给缺项文案（关着：已存汇率忽略，写「打开回款汇率」），不静默永远缺。没确认的回款、没分母 = 没收齐。
  */
-export function 回款收齐判(d: Pick<财务数据, "回款们" | "结算" | "合同" | "分母率" | "汇率开着" | "合同币种数">): { 齐: boolean; 缺汇率?: "回款" | "分母" | "关着" } {
-  const 确 = d.回款们.filter((x) => x.confirmed);
+export function 回款收齐判(d: Pick<财务数据, "回款们" | "结算" | "合同" | "分母率" | "汇率开着" | "合同币种数" | "已退">): { 齐: boolean; 缺汇率?: "回款" | "分母" | "关着" } {
+  const 确 = 收齐回款(d);
   if (!确.length) return { 齐: false };
   const 母 = 回款分母of({ 结算: { 订单: true, 状态: d.结算.状态, 金额: d.结算.金额, 币种: d.结算.币种 }, 合同: d.合同, 合同合计币种数: d.合同币种数 });
   if (母.因 || 母.数 == null || !Number.isFinite(母.数) || 母.数 <= 0 || !母.币) return { 齐: false };
@@ -75,7 +86,7 @@ export function 回款收齐判(d: Pick<财务数据, "回款们" | "结算" | "
   return { 齐: 比齐(折.合计, 分母) };
 }
 
-export const 回款收齐了 = (d: Pick<财务数据, "回款们" | "结算" | "合同" | "分母率" | "汇率开着" | "合同币种数">): boolean => 回款收齐判(d).齐;
+export const 回款收齐了 = (d: Pick<财务数据, "回款们" | "结算" | "合同" | "分母率" | "汇率开着" | "合同币种数" | "已退">): boolean => 回款收齐判(d).齐;
 
 /** 交付结清还差（按固定顺序） */
 export function 结清还差(d: 财务数据): string[] {

@@ -40,6 +40,9 @@ export type AgentAnswer = Omit<AgentResult, "steps"> & { research?: 背调状态
 /** 一条对话，读出来的样子。首页由服务端传进来，面板点开时自己去要 */
 export type 会话 = { id: string; title: string; messages: 历史消息[] };
 
+/** 这一屏最后一份同名序号表（每一答带的是累计的整份） */
+export const 末个同名 = (答们: (AgentAnswer | undefined)[]) => 答们.findLast((a) => a?.同名)?.同名;
+
 /**
  * 把库里读回来的消息摊成这一屏的「轮」。
  *
@@ -62,7 +65,7 @@ export function 历史成屏(messages: 历史消息[]): { turns: Turn[]; jobs: {
     const a = messages[i + 1]?.role === "assistant" ? messages[i + 1] : null;
     if (!a) continue;
     i++;
-    const refs = (a.refs ?? {}) as { records?: BriefRecord[]; customers?: AgentAnswer["customers"]; research?: unknown; 写不了?: unknown; 拒了写?: unknown };
+    const refs = (a.refs ?? {}) as { records?: BriefRecord[]; customers?: AgentAnswer["customers"]; research?: unknown; 同名?: AgentAnswer["同名"]; 写不了?: unknown; 拒了写?: unknown };
     // 背调那一轮：报告整份存在 refs.research 里，读回来照样画成卡（形状不对就退回当一段字显示）
     const research = 认背调状态(refs.research) ?? undefined;
     turns.push({ id: u.id, question: u.text, kind: research ? "research" : "ask", at: Date.parse(u.createdAt), 历史: true, ...(research ? { 公司: research.目标.name } : {}) });
@@ -78,6 +81,7 @@ export function 历史成屏(messages: 历史消息[]): { turns: Turn[]; jobs: {
           records: refs.records ?? [],
           customers: refs.customers ?? [],
           proposals: [],
+          ...(refs.同名 ? { 同名: refs.同名 } : {}),
           ...(research ? { research } : {}),
           ...(typeof refs.写不了 === "string" ? { 写不了: refs.写不了 } : {}),
           ...(refs.拒了写 === true ? { 拒了写: true } : {}),

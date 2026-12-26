@@ -48,6 +48,16 @@ test.beforeAll(async () => {
     await db.customerPool.create({ data: { customerId: c.id, userId: 销售甲.id } });
   }
 });
+// T-1228：这份排在最前，登录、首页、客户列表、客户详情都是开发服务器第一次编译，机器一慢，编译就要 60 多秒，
+// 会把第一条用例的 90 秒用完。先把这几页各开一遍，不计进用例时限；用例里的断言和时限都不变
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(300_000);
+  const page = await browser.newPage();
+  await 登录(page, "老板");
+  await page.goto("/customers");
+  await page.goto(`/customers/${长名客户}`);
+  await page.close();
+});
 // 跑完把自己造的删干净：这份排在 main-flow 前面、共一个库，公海默认按入池时间倒序、每页 20，
 // 留着 25 位新入池的会把种子里的「公海客户甲」挤到第 2 页（CI 上 main-flow「可见范围」就这么红的）；
 // 45 位客户同理会把「销售甲的客户」挤出老板 / 经理的客户列表第 1 页。项目、入池记录随客户级联删掉

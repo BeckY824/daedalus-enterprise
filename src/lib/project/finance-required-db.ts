@@ -11,6 +11,7 @@ import { 凭证开着, 口径 } from "./proof-switch";
 import { 已开票合计of } from "./proof-rules";
 import { 回款分母of } from "./payment-pct";
 import { 回款汇率开着 } from "./payment-fx-switch";
+import { 财务板块开着 } from "./finance-board/switch";
 import { 换合同合计 } from "./contracts-db";
 import { 默认币种 } from "@/lib/currency";
 import { 节点推进管 } from "./required";
@@ -22,7 +23,7 @@ import { 读财务必填, type 免查读库 } from "./finance-board/gate-db";
 import { 两道拦怎么拦 } from "./finance-board/settings";
 import { 两道拦老单 } from "./finance-board/order-age-db";
 import { 告管理员没财务, 发到了, 能看的财务 } from "./finance-board/finance-send";
-import { 财务还差, 财务拦话, 是首款节点, type 财务步, type 财务数据 } from "./finance-required";
+import { 财务还差, 财务拦话, 财务提醒话, 是首款节点, type 财务步, type 财务数据 } from "./finance-required";
 
 type 项目行 = { id: string; name: string; createdAt: Date | string; ownerId?: string | null; node: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null; contractAmount: number | null; contractCurrency: string | null; invoicedAmount: number | null };
 
@@ -35,14 +36,14 @@ export function 哪一步(规则: 组织规则, p: { createdAt: Date | string; n
   return null;
 }
 
-type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract" | "projectNodeLog" | "project" | "auditLog" | "entLegacyTransfer"> & 免查读库;
+type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract" | "entRefund" | "projectNodeLog" | "project" | "auditLog" | "entLegacyTransfer"> & 免查读库;
 
 export async function 读财务数据(tx: 读库, p: 项目行): Promise<财务数据> {
   // 合同金额：多合同开着时和总览卡同一份（改写合同列）；关着原样
   const [行] = await 换合同合计([p], tx);
   const 汇率开 = 回款汇率开着(); // 关着：已存的汇率一律忽略（回款 fxRate 当没有、分母率不查）
   const 合同币种数 = 行.别币?.length ? 行.别币.length + 1 : undefined;
-  const 回款们 = (await tx.entProjectPayment.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, confirmedAt: true, fxRate: true } })).map((r) => ({ amount: r.amount, currency: r.currency, confirmed: r.confirmedAt != null, fxRate: 汇率开 ? r.fxRate : null }));
+  const 回款们 = (await tx.entProjectPayment.findMany({ where: { projectId: p.id }, select: { id: true, amount: true, currency: true, confirmedAt: true, fxRate: true } })).map((r) => ({ id: r.id, amount: r.amount, currency: r.currency, confirmed: r.confirmedAt != null, fxRate: 汇率开 ? r.fxRate : null }));
   // 已开票：和全站同一把尺（已开票合计of）：录过发票又全作废 = 未开，从没录过发票才看手填数
   const 发票们 = await tx.entProjectInvoice.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, voidedAt: true } });
   const 有效 = 发票们.filter((i) => !i.voidedAt);
@@ -56,7 +57,14 @@ export async function 读财务数据(tx: 读库, p: 项目行): Promise<财务�
   if (汇率开 && 母.币 && 母.币 !== 默认币种 && 回款们.some((x) => x.confirmed && x.currency !== 母.币)) {
     分母率 = (await tx.entProjectFx.findUnique({ where: { projectId_currency: { projectId: p.id, currency: 母.币 } }, select: { rate: true } }))?.rate ?? null;
   }
-  return { 回款们, 结算, 合同, 已开票, 分母率, 汇率开着: 汇率开, 合同币种数 };
+  return { 回款们, 结算, 合同, 已开票, 分母率, 汇率开着: 汇率开, 合同币种数, ...(await 读退款(tx, p)) };
+}
+
+/** 已确认的退款。财务板块关着一行不查。取消单不例外：取消退过钱再点交付结清，也按净收到的判 */
+async function 读退款(tx: 读库, p: 项目行): Promise<Pick<财务数据, "已退">> {
+  if (!财务板块开着()) return {};
+  const 已退 = await tx.entRefund.findMany({ where: { projectId: p.id, status: "已确认" }, select: { paymentId: true, currency: true, amount: true } });
+  return 已退.length ? { 已退 } : {};
 }
 
 /** 这一步还差哪几项（空 = 齐了 / 这次不是财务步）。只读，自动推也用它。只提醒（设置，或老单，T-1056）= 还差也放行，调用方要自己看这一格；总开关关着恒 false */
@@ -113,11 +121,19 @@ export async function 页面财务等待(规则: 组织规则, org: 组织 | nul
   const 去向 = 是首款节点(p.node) ? { 往前: true, 点交付结清: false } : 同名们("尾款结算").includes(p.node) ? { 往前: false, 点交付结清: true } : null;
   if (!去向) return null;
   const r = await 财务步还差(prisma, 规则, p, 去向);
-  if (!r) return null;
+  return r ? { ...r, ...(await 在等谁(org, p.id)) } : null;
+}
+
+async function 在等谁(org: 组织 | null, projectId: string): Promise<{ 等谁: string[]; 没人能打开?: true }> {
   const 全 = await 财务名单们(prisma, org);
-  const 能收 = new Set(await 能看的财务(org, 全.map((x) => x.id), p.id));
+  const 能收 = new Set(await 能看的财务(org, 全.map((x) => x.id), projectId));
   const 能 = 全.filter((x) => 能收.has(x.id));
-  return { ...r, 等谁: 能.map((x) => x.name).filter(Boolean), ...(全.length && !能.length ? { 没人能打开: true as const } : {}) };
+  return { 等谁: 能.map((x) => x.name).filter(Boolean), ...(全.length && !能.length ? { 没人能打开: true as const } : {}) };
+}
+
+/** 只提醒放行时确认框里那句：和项目页同一句（项目有结局时页面不算，从「改回进程」直接点交付结清靠它） */
+export async function 只提醒话(org: 组织 | null, projectId: string, r: { 步: 财务步; 缺: string[]; 老单?: true }): Promise<string> {
+  return 财务提醒话({ ...r, ...(await 在等谁(org, projectId)) });
 }
 
 /**

@@ -115,6 +115,9 @@ export default function BatchDrawer({ b, 可加, 忙, 跑, on关 }: { b: 批; �
   // 两个数都是服务端算好的；结清后这个差额进同平台下一批
   const 结差 = b.待结算 ? `还差 ${钱(b.待结算)}，转到同平台下一批` : b.多到待结转 ? `多到 ${钱(b.多到待结转)}，转到同平台下一批` : "正好结平";
 
+  // 只提醒不拦；已取消单的退货不进应收，不算
+  const 未确认 = [b.优惠 && !b.优惠已确认 ? "1 笔优惠" : "", ((n) => (n ? `${n} 笔退货` : ""))(b.订单.filter((o) => !o.已取消 && o.退货 != null && !o.退货已确认).length)].filter(Boolean).join("、");
+
   return (
     <Drawer open width="min(640px, 100vw)" onClose={on关} title={<span className="bt-one">{[b.platform, b.batchNo, b.currency, b.status].filter(Boolean).join(" · ")}</span>}>
       <div className="bt-drawer" data-testid="batch-drawer">
@@ -199,7 +202,7 @@ export default function BatchDrawer({ b, 可加, 忙, 跑, on关 }: { b: 批; �
         格们={() => [{ 名: "a", 叫: `到账金额（${b.currency}）`, 型: "数" }, { 名: "d", 叫: "到账日期", 型: "日" }, { 名: "no", 叫: "回单流水号" }, { 名: "n", 叫: "备注" }]}
         提交={(v) => 跑(() => 动.登记到账Action(b.id, { amount: 数(v.a), currency: b.currency, paidAt: v.d ?? "", receiptNo: v.no, note: v.n, 看到笔数: 框.笔数 }))} />}
       {框?.类 === "结清" && <FillBox {...框头} 标题="按实际到账结清" 键={`结清:${b.id}`} 确定="结清"
-        说明={<div>订单 {b.订单.length} 个，应收 {钱(b.应收)}，已收 {钱(b.已收)}，{结差}。</div>}
+        说明={<><div>订单 {b.订单.length} 个，应收 {钱(b.应收)}，已收 {钱(b.已收)}，{结差}。</div>{未确认 && <div role="status">还有 {未确认}没确认，结清后再确认会改应收</div>}</>}
         提交={() => 跑(() => 动.结清批次Action(b.id, { 单数: b.订单.length, 应收: b.应收, 已收: b.已收 }))} />}
       {框?.类 === "作废批" && <FillBox {...框头} 标题="作废批次" 键={`作废批:${b.id}`} 确定="作废" 危险
         说明={<div>订单 {b.订单.length} 个，应收 {钱(b.应收)}，开票 {钱(b.开票)}。</div>}

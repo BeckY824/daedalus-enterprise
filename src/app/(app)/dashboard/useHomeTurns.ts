@@ -5,7 +5,7 @@ import type { 页面范围 } from "@/lib/ai-context-page";
 import { getJob, useRunningKey } from "@/lib/ai-jobs";
 import { runStream, cancelStream, type StreamJob } from "@/lib/ai-stream";
 import { dequeueTurn, 首页屏, useThread, 设落库参数, type Turn } from "@/lib/home-thread";
-import { 载入历史, type AgentAnswer, type 历史消息 } from "@/lib/thread-history";
+import { 载入历史, 末个同名, type AgentAnswer, type 历史消息 } from "@/lib/thread-history";
 import { useAiOutOfCredits } from "@/components/AiCost";
 import { Esc归别人 } from "@/lib/esc";
 import { 挑上文轮 } from "@/lib/agent/answer-cap";
@@ -95,7 +95,7 @@ export function useHomeTurns({ 会话, scope, model, 模式, 上下文提示, �
     if (AI已用完 || turn.kind === "research") return;
     runStream<AgentAnswer>(
       `home:${turn.id}`,
-      { mode: "agent", question: turn.question, model, history: 收集上下文(turn.id, turn.question), files: turn.files, pageContext: 上下文提示, pageScope: 上下文范围, card: turn.名片, cards: turn.名片们, words: turn.话, ...(scope === 首页屏 && 模式 === "宽" ? { 入口: "首页AI框" as const } : {}) },
+      { mode: "agent", question: turn.question, model, history: 收集上下文(turn.id, turn.question), 同名: 末个同名(turns.map((t) => getJob<StreamJob<AgentAnswer>>(`home:${t.id}`)?.value?.answer)), files: turn.files, pageContext: 上下文提示, pageScope: 上下文范围, card: turn.名片, cards: turn.名片们, words: turn.话, ...(scope === 首页屏 && 模式 === "宽" ? { 入口: "首页AI框" as const } : {}) },
       undefined,
       // 带上标签，这一问就会出现在侧栏的「AI 任务」里：切去别的页面也看得见它跑完没有，
       // 点一下回到这一条。问题本身当名字，截短到一行

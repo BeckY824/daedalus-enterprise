@@ -12,7 +12,7 @@ import { Button, Modal, Radio } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { fmtDateTime } from "@/lib/utils";
 import { 回款凭证按钮, 没凭证字, 确认字, 撤销确认原因选项, type 回款凭证数据 } from "@/lib/project/proof-card";
-import { 没凭证要选话 } from "@/lib/project/proof-rules";
+import { 没凭证要选话, 外币没汇率不能确认话 } from "@/lib/project/proof-rules";
 import { ProofFiles } from "./ProofFiles";
 import { 确认回款Action, 撤销回款确认Action } from "./proof-actions";
 
@@ -51,7 +51,7 @@ export function PayRevokeOnly({ paymentId, 金额字, 门槛 }: { paymentId: str
   );
 }
 
-export function PayProof({ paymentId, projectId, 凭证, 金额字 }: { paymentId: string; projectId: string; 凭证: 回款凭证数据; 金额字: string }) {
+export function PayProof({ paymentId, projectId, 凭证, 金额字, 有汇率 }: { /** 这一笔现在有汇率了 */ 有汇率?: boolean; paymentId: string; projectId: string; 凭证: 回款凭证数据; 金额字: string }) {
   const router = useRouter();
   const [问撤销, 后果框] = useRevokeConfirm(paymentId, 金额字, 凭证.原因门槛);
   const [忙, set忙] = useState(false);
@@ -60,6 +60,12 @@ export function PayProof({ paymentId, projectId, 凭证, 金额字 }: { paymentI
   const [选, set选] = useState<"cash" | "later" | "platform" | null>(null);
   const 项 = 凭证.各笔[paymentId];
   const 钮 = 回款凭证按钮(项, 凭证);
+  // 汇率补上了（从没有变有）的那一刻，之前「还没有汇率」那句就过时了；别的拦下原因照留
+  const [原有汇率, set原有汇率] = useState(有汇率);
+  if (有汇率 !== 原有汇率) {
+    set原有汇率(有汇率);
+    if (有汇率 && 错 === 外币没汇率不能确认话) set错("");
+  }
 
   async function 确认(无凭证选?: string) {
     if (忙) return;
@@ -68,7 +74,8 @@ export function PayProof({ paymentId, projectId, 凭证, 金额字 }: { paymentI
       const r = 无凭证选 === undefined ? await 确认回款Action(paymentId) : await 确认回款Action(paymentId, 无凭证选);
       // 页面上看着有凭证、服务端说其实一个有效的都没有（刚被退回 / 删了）：直接弹选择框，不只丢一行红字
       if (!r.ok && r.error === 没凭证要选话 && 无凭证选 === undefined) { set选(null); set问选(true); return; }
-      if (!r.ok) { set错(r.error); return; }
+      // 服务端说没汇率、页面上可能还是旧的汇率：红字留着，刷新页面
+      if (!r.ok) { set错(r.error); if (r.error === 外币没汇率不能确认话) router.refresh(); return; }
       set问选(false);
       router.refresh();
     } finally { set忙(false); }

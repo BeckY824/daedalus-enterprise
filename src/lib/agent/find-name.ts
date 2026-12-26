@@ -14,7 +14,7 @@
  *
  * 只查有人名、且人会问「他电话多少」的四张表。商机、合同不查——那不是人。
  */
-import type { Prisma } from "@/generated/prisma"; import { 记客户, 名字打码器 } from "@/lib/enterprise/name-mask";
+import type { Prisma } from "@/generated/prisma"; import { 记不打, 记客户, 名字打码器, 说不清 } from "@/lib/enterprise/name-mask";
 import { 按线找客户 } from "../enterprise/pool-line-search";
 import { 教练用户where, 业务角色名们, 名册范围话 } from "./coach-people";
 import { prisma } from "../prisma";
@@ -146,13 +146,13 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     prisma.unassignedContact.findMany({
       where: 号中 ? { id: { in: 号中.散的 } } : { name: 名条件 },
       take: 每表最多,
-      select: { name: true, phone: true, position: true, wechat: true, fromCustomerName: true },
+      select: { name: true, phone: true, position: true, wechat: true, fromCustomerId: true, fromCustomerName: true },
     }),
     prisma.lead.findMany({
       // 线索有两个人名字段：线索本身的名称（多半是公司）和它的联系人；按号码时比电话（号键）
       where: 线索where,
       take: 每表最多,
-      select: { name: true, contact: true, phone: true, status: true },
+      select: { name: true, contact: true, phone: true, status: true, ownerId: true, customerId: true },
     }),
     // 同事只按名字找：成员不给电话，按号码找到同事等于把私人号码对上了人
     片段
@@ -171,12 +171,14 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     .map(([id, c]) => ({ id, 姓名: 公海名打码(客户显名(c), true), 归属: "公海" }))
     .slice(0, 每表最多);
   if (别线客户行.length && !法.不列别线) out.push({ 表: "客户", 条数: 别线客户行.length, 记录: 别线客户行, 怎么查: `get_customer（id=…）；别线公海客户只给客户名` });
-  const 打 = 渠道.length ? await 名字打码器(法.我) : null; // 渠道备注里的号不因渠道是自己的就放开（T-1099）
+  // 名字在造行时就按各行的客户（渠道按渠道）打好：搜空时 summary 直接拼这些行（T-1099）。认不出是谁的从严打
+  const 打 = await 名字打码器(法.我);
   if (渠道.length)
     out.push({
       表: "渠道",
       条数: 渠道.length,
-      记录: 渠道.map((c) => 记客户({ 名称: c.name, 电话: 号(c.phone), 渠道负责人: c.channelOwner?.name ?? "未指定", 状态: 渠道启用(c) ? "在用" : "已停用", 备注: 打!.名(c.remark ?? null) }, c.id)),
+      // 备注里的号不因渠道是自己的就放开
+      记录: 渠道.map((c) => 记客户({ 名称: 打.名(c.name, c.id), 电话: 号(c.phone), 渠道负责人: c.channelOwner?.name ?? "未指定", 状态: 渠道启用(c) ? "在用" : "已停用", 备注: 打.名(c.remark ?? null) }, c.id)),
       怎么查: `list_channels（keyword="${q}"）`,
     });
   const 联系人可给 = 联系人.filter((c) => !别线.has(c.customerId)).slice(0, 每表最多);
@@ -186,11 +188,14 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       条数: 联系人可给.length + 散的.length,
       记录: [
         // 带上所属客户的 id：人问的多半是「这个人是哪家的、谁在跟」，拿它直接 get_customer（批次 20a 跨联系人查）
-        ...联系人可给.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(法.按客户?.(c.customerId) ?? 号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 公海名打码(客户显名(c.customer), !!c.customer.pool) : null, 客户id: c.customerId })),
-        ...散的.map((c) => ({
-          姓名: c.name, 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null,
-          属于: c.fromCustomerName ? `未归属（原来在${c.fromCustomerName}下面）` : "未归属",
-        })),
+        ...联系人可给.map((c) => ({ 姓名: 打.名(c.name, c.customerId), 电话: 公海脱敏(法.按客户?.(c.customerId) ?? 号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 打.名(公海名打码(客户显名(c.customer), !!c.customer.pool), c.customerId) : null, 客户id: c.customerId })),
+        ...散的.map((c) => {
+          const 客 = c.fromCustomerId ?? 说不清;
+          return 记客户({
+            姓名: 打.名(c.name, 客), 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null,
+            属于: c.fromCustomerName ? `未归属（原来在${打.名(c.fromCustomerName, 客)}下面）` : "未归属",
+          }, 客);
+        }),
       ],
       怎么查: `属于哪位客户、谁在跟：用 客户id 调 get_customer；更多联系人用 query_records（表=联系人）`,
     });
@@ -198,7 +203,13 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     out.push({
       表: "线索",
       条数: 线索.length,
-      记录: 线索.map((l) => ({ 线索: l.name, 联系人: l.contact ?? null, 电话: 号(l.phone), 状态: l.status })),
+      记录: 线索.map((l) => {
+        // 自己的线索给全（纯教练照打）；挂了客户的按那位客户认
+        const 行 = (客: string | null) => ({ 线索: 客 ? 打.名(l.name, 客) : l.name, 联系人: 客 ? 打.名(l.contact, 客) : l.contact, 电话: 号(l.phone), 状态: l.status, ...(l.customerId ? { 客户id: l.customerId } : {}) });
+        if (!打.全藏 && 法.我 && !l.customerId && l.ownerId === 法.我) return 记不打(行(null));
+        const 客 = l.customerId ?? 说不清;
+        return 记客户(行(客), 客);
+      }),
       怎么查: `list_leads（keyword="${q}"）`,
     });
   const 成员org = 成员.length ? await 权限组织() : null; // 不是企业版 = null
@@ -209,7 +220,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       条数: 成员.length,
       ...(范围话 ? { 范围: 范围话 } : {}),
       // 成员不给电话：那是同事的私人号码，不是客户资料
-      记录: 成员.map((u) => ({ 姓名: u.name, 职务: u.title ?? null, ...(成员org ? { 业务角色: 业务角色名们(成员org, u.id) } : { 角色: u.role }), 状态: u.active ? "在职" : "已停用" })),
+      记录: 成员.map((u) => 记不打({ 姓名: u.name, 职务: u.title ?? null, ...(成员org ? { 业务角色: 业务角色名们(成员org, u.id) } : { 角色: u.role }), 状态: u.active ? "在职" : "已停用" })), // 同事姓名不打
       怎么查: `list_users（keyword="${q}"）`,
     });
   return out;

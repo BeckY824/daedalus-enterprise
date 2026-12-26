@@ -2,6 +2,7 @@
  * 财务板块算钱（T-1056）：应收、已收、余额、预收 / 待退、款齐、平台待结转、汇率差、老单两份，全系统只此一套。规则见方案 v7「二之二」。
  * 纯函数，不读库、不读时钟、不看开关。进出都是整数「分」：库里的元先过 分()，给人看再过 元()。
  */
+import { 原到账编号, 转抵尾 } from "./origin-no";
 import { 整, 分 } from "./cents";
 
 export type 币额 = { 币种: string; 分: number };
@@ -332,9 +333,7 @@ export function 拆老单(x: { 应收: readonly 币额[] | null; 来源?: Return
     历史未核: { 应收: 没填 ? null : 史, 到账们: x.到账们.filter((p) => !是新(p.id)), 退款们: x.退款们.filter((r) => !是新(r.paymentId)) },
   };
 }
-const 转抵尾 = "|转抵";
-/** 冲抵结果里的到账编号换回库里那笔 */
-export const 原到账编号 = (id: string): string => (id.endsWith(转抵尾) ? id.slice(0, -转抵尾.length) : id);
+export { 原到账编号 };
 /** 新加的钱里财务选了转抵原来的那部分，单拆成一笔「原来的」（编号带记号，原到账编号 换回）；退款先算在留下的那部分 */
 export function 拆转抵(到账们: readonly 到账[], 退款们: readonly 退款[]): { 到账们: 到账[]; 退款们: 退款[] } {
   const 款: 到账[] = [], 退 = [...退款们];

@@ -1,0 +1,86 @@
+/**
+ * X³ 查「项目回款」时的合计：和数据页「已回款」同一口径、同一个函数（算回款），已确认的退款从里面减。
+ * 只算调用处交来的 where（和列出的明细同一套可见范围），退款只认这些到账上的。合计同数据页不含公海项目、起算日前建档的项目。
+ */
+import dayjs from "dayjs";
+import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 合计文字 } from "@/lib/currency";
+import { 算回款 } from "@/lib/project/review-extras";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
+import { 财务板块开着 } from "@/lib/project/finance-board/switch";
+import { 原到账编号 } from "@/lib/project/finance-board/money";
+import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 记客户 } from "@/lib/enterprise/name-mask";
+import type { Prisma } from "@/generated/prisma";
+import type { AI口 } from "@/lib/enterprise/pool-line-gate";
+
+const 退款最多列 = 30;
+/** 按回款日期问、一条到账都没有时的固定话（run.ts 用它顶掉通用的 0 条话）。只讲口径：有没有退款、几笔、多少钱都不说，那会漏别人的数 */
+const 到账口径 = "；退款算在原来到账的那天，不算在退款那天。记录可能不存在，也可能无权访问（看不到），无法据此区分。";
+export const 没有到账话 = `当前可访问范围内这段时间没有到账${到账口径}`;
+/** 回款日期之外还带了别的条件时用：不能说成这段时间一笔都没有 */
+const 没有符合的到账话 = `当前可访问范围内这段时间没有符合条件的到账${到账口径}`;
+
+/** 模型把回款查询写错时，跟着报错给它的正确写法 */
+export const 按项目名查回款写法 = '。按项目名查回款这样写（「条件」里没有项目字段，走关联）：{"表":"项目回款","关联":{"路径":"项目回款.项目","条件":[{"字段":"项目名称","运算":"包含","值":"项目名"}]}}';
+
+/** @param 口 别线公海出口（where 进来前已套过，这里再套一次不改结果）@param 不计 回填：查到了、但不进合计的到账编号 → 列明细时逐笔标的话 @param 按日期 查询带「回款日期」条件 @param 另有条件 回款日期之外还有别的条件、关联或页面筛选 */
+export async function 回款合计(where: unknown, 本位币: string, 口: AI口, 不计: Map<string, string>, 按日期 = false, 另有条件 = false): Promise<Record<string, unknown>> {
+  const 起算 = await 统计起算条件();
+  const 折算 = 回款汇率开着() && 本位币 === "CNY";
+  const 条件 = 口.项目下的(where as Prisma.EntProjectPaymentWhereInput);
+  const [全部, 到账] = await Promise.all([
+    prisma.entProjectPayment.findMany({ where: 条件, select: { id: true } }),
+    prisma.entProjectPayment.findMany({
+      where: { AND: [条件, { project: { is: { AND: [项目不在公海, ...(起算 ? [起算] : [])] } } }] },
+      select: { id: true, projectId: true, amount: true, currency: true, fxRate: true, project: { select: { name: true, customerId: true, result: true } } },
+    }),
+  ]);
+  const 号 = new Set(到账.map((x) => x.id));
+  const 退款 = 财务板块开着()
+    ? (await 分段查([...new Set(到账.map((x) => x.projectId))], (段) => prisma.entRefund.findMany({ where: { projectId: { in: 段 }, status: "已确认" },
+        select: { projectId: true, paymentId: true, currency: true, amount: true, refundedAt: true, confirmedAt: true },
+      }))).filter((r) => 号.has(原到账编号(r.paymentId)))
+    : [];
+  const 按项目 = new Map<string, typeof 到账>();
+  for (const x of 到账) 按项目.set(x.projectId, [...(按项目.get(x.projectId) ?? []), x]);
+  const 们 = [...按项目].map(([id, 款]) => ({
+    contractAmount: null, contractCurrency: null, result: 款[0].project.result,
+    entPayments: 款, entRefunds: 退款.filter((r) => r.projectId === id),
+  }));
+  const 净 = 算回款(们, 本位币, 折算);
+  const 已减 = Math.round((算回款(们.map((p) => ({ ...p, entRefunds: [] })), 本位币, 折算).已回款 - 净.已回款) * 100) / 100;
+  const 钱 = (数: number) => 合计文字([{ 币种: 本位币, 合计: 数 }], 本位币);
+  const 外币笔数 = 折算 ? 0 : 到账.filter((x) => x.currency !== 本位币).length;
+  for (const x of 全部) if (!号.has(x.id)) 不计.set(x.id, "不计入合计");
+  const 不算 = 不计.size;
+  // 没折算的外币到账也逐笔标；话和上面分开，「公海项目或起算日前」的笔数不含它
+  for (const x of 到账) if (x.currency !== 本位币 && !(折算 && (x.fxRate ?? 0) > 0)) 不计.set(x.id, "外币没折算，不计入合计");
+  // 外币退款折不了（没开回款汇率 / 原到账缺汇率）的，算回款 不减，这里数出来说清
+  const 没减退款 = 退款.filter((r) => r.currency !== 本位币 && !(折算 && (到账.find((x) => x.id === 原到账编号(r.paymentId))?.fxRate ?? 0) > 0)).length;
+  const 在公海 = 退款.length ? await 在公海的客户们(到账.map((x) => x.project.customerId)) : new Set<string>();
+  return {
+    ...(按日期 && 财务板块开着() && !全部.length ? { 没有到账: 另有条件 ? 没有符合的到账话 : 没有到账话 } : {}),
+    回款合计: {
+      ...(净.减了退款 ? { 到账合计: 钱(净.已回款 + 已减), 退款合计: 钱(已减), 净回款: 钱(净.已回款) } : { 已回款: 钱(净.已回款) }),
+      口径: [
+        折算 ? `外币按各笔款到日汇率折成 ${本位币}${净.无率笔数 ? `；另有 ${净.无率笔数} 笔没有汇率，未计入折算` : ""}` : `只合 ${本位币}${外币笔数 ? `；另有 ${外币笔数} 笔别的币种回款，没折算、没计入` : ""}`,
+        ...(财务板块开着() && 按日期 ? ["退款算在原来到账的那天，不算在退款那天；以前到账、这段时间才退的，这里没减"] : []),
+        ...(没减退款 ? [`另有 ${没减退款} 笔外币退款没折算、没减`] : []),
+        ...(不算 ? [`另有 ${不算} 笔在公海项目或统计起算日前的项目上，同数据页不计入（明细里标了「不计入合计」）`] : []),
+      ].join("；"),
+      说明: "系统按查到的全部到账算好的（不只是列出的几笔），和数据页「已回款」同一种算法；" + (净.减了退款 ? "问回款多少，净回款就是答案（退款已经减过了），不要再减；到账合计、退款合计、净回款三个数照抄。" : "问回款多少时合计照抄，不要自己加减。") + "标了「不计入合计」的明细不要加进去；「口径」里的说明要原样写进回答，明细逐笔照列、退款另起一行",
+    },
+    ...(退款.length ? {
+      退款明细: 退款.slice(0, 退款最多列).map((r) => {
+        const p = 到账.find((x) => x.projectId === r.projectId)!.project;
+        const 日 = r.refundedAt ?? r.confirmedAt;
+        return 记客户({ 记录: "退款", 所属项目: 公海名打码(p.name, 在公海.has(p.customerId)), 退款金额: r.amount, 币种: r.currency, ...(日 ? { 退款日期: dayjs(日).format("YYYY-MM-DD") } : {}) }, p.customerId);
+      }),
+      ...(退款.length > 退款最多列 ? { 退款明细只列: `共 ${退款.length} 笔，只列了 ${退款最多列} 笔` } : {}),
+    } : {}),
+  };
+}

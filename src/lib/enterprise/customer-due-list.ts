@@ -63,6 +63,6 @@ export async function 接力抬头(me: { id: string; role: string }, customerId:
   const x = 序.find((y) => y.customerId === customerId);
   return {
     原定: x ? 打.名(公海文字打码(x.下一步, 公海.has(customerId)), customerId) : "",
-    上次: 遮 ? `上次 ${日(遮.最近)}：内容看不到` : 上 ? `上次 ${日(上.occurredAt)}：${(上.content || 上.title).replace(/\s+/g, " ").trim() || "只有附件"}` : 行.length ? "接手后还没有沟通" : "还没有沟通记录",
+    上次: 遮 ? `上次 ${日(遮.最近)}：内容看不到` : 上 ? `上次 ${日(上.occurredAt)}：${(上.content || 打.名(上.title, customerId)).replace(/\s+/g, " ").trim() || "只有附件"}` : 行.length ? "接手后还没有沟通" : "还没有沟通记录",
   };
 }

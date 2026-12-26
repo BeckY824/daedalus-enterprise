@@ -1064,10 +1064,10 @@ export function 按新建数项目(s: 查询规格, b?: BusinessConfig): boolean
 /**
  * 历史沟通分析回填的项目（source = 历史分析来源）不进任何统计（system-created.ts「所有统计都不算」，25E 总控定）：
  * 项目表不论按什么条件都排掉；挂在项目下的表（关联们里有「X.项目」、经 project 一跳的）只算非回填项目上的记录；
- * 节点记录另按留痕人排（回填约定第 2 条，同数据页 留痕不算历史分析）
+ * 节点记录另按留痕人排（回填约定第 2 条，同数据页 留痕不算历史分析）。「项目回款」例外：数据页「已回款」只排公海和起算日前的项目，回款明细 / 笔数 / 合计要同一范围
  */
 function 排历史回填(表: 表名): boolean {
-  return 表 === "项目" || 关联们[`${表}.项目` as keyof typeof 关联们]?.列 === "project";
+  return 表 === "项目" || (表 !== "项目回款" && 关联们[`${表}.项目` as keyof typeof 关联们]?.列 === "project");
 }
 
 export function 编译(s: 查询规格, b?: BusinessConfig, 映射?: 名映射): { where: Record<string, unknown>; orderBy?: Record<string, "asc" | "desc">; take: number } {
