@@ -366,7 +366,7 @@ export const 客户行字段 = {
   channel: { select: { name: true } },
   referrerCustomer: { select: { name: true } },
   attributionChannel: { select: { name: true } },
-  attributionCustomer: { select: { name: true } },
+  attributionCustomer: { select: { id: true, name: true } },
   contracts: { select: { amount: true, ...带币种.签约 } },
   pool: { select: { reason: true } },
   extra: true,
@@ -646,8 +646,8 @@ export function 成客户行(r: 取到的行, 号: (p: string) => string) {
     colReferrerName: r.referrerCustomer?.name ?? null,
     colArchiveTier: r.archiveTier,
     // 渠道归属：往上两代的计算结果
-    attributionName:
-      r.attributionChannel?.name ?? r.attributionCustomer?.name ?? null,
+    attributionName: r.attributionChannel?.name ?? r.attributionCustomer?.name ?? null,
+    attributionCustomerId: r.attributionChannel ? null : (r.attributionCustomer?.id ?? null), // 归属是客户的：名字按那位打码（T-1099）
     channelOwnerId: r.channelOwnerId,
     channelOwnerName: r.channelOwner?.name ?? null,
     salesOwnerId: r.salesOwnerId,

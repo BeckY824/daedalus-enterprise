@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "antd";
-import { LoadingOutlined } from "@ant-design/icons";
+import { LoadingOutlined } from "@/components/icons";
 import { 是币种 } from "@/lib/currency";
 import { 附件上限字节 } from "@/lib/attachment-rules";
 import { 空字段, type 发票字段 } from "@/lib/invoice-ocr/fields";

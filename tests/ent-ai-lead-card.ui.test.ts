@@ -670,11 +670,11 @@ it("市场判定选终止：不填下一步也能确认，点确认先弹框（�
     await 二.page.evaluate(([a, b]) => (window as unknown as { __render: (a: unknown, b: unknown, c: unknown) => void }).__render(a, b, 0), [终止, 企补] as const);
     await expect.poll(() => 二.page.locator(".prop-ok").isDisabled()).toBe(false);
     await 二.page.locator(".prop-ok").click();
-    await 二.page.locator(".ant-modal-confirm-title", { hasText: "确认终止这条线索" }).waitFor();
-    await 二.page.locator(".ant-modal-confirm .ant-btn", { hasText: "再想想" }).click();
+    await 二.page.locator(".csq .ant-modal-title", { hasText: "确认终止这条线索" }).waitFor();
+    await 二.page.locator(".csq .ant-btn", { hasText: "再想想" }).click();
     expect(await 二.page.evaluate(() => Reflect.get(window, "__交"))).toBeFalsy();
     await 二.page.locator(".prop-ok").click();
-    await 二.page.locator(".ant-modal-confirm .ant-btn-primary", { hasText: "确认终止" }).click();
+    await 二.page.locator(".csq .ant-btn-primary", { hasText: "确认终止" }).click();
     await 二.page.waitForFunction(() => Reflect.get(window, "__交"));
     expect(二.errors).toEqual([]);
   } finally { await 二.page.close(); }

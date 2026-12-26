@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useSaved } from "@/lib/settings-draft";
+import { CardSave } from "./SaveBar";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Form } from "antd";
 import type { BusinessConfig, BusinessTemplate } from "@/lib/business-config";
@@ -46,14 +48,20 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
   const [套了, set套了] = useState<string | null>(null);
   // 人改过格子才传 disabled=false（保存键没改时仍可点）。套用预设走 setFieldsValue，不进 onValuesChange，靠下面那颗单独的保存键
   const [动过, set动过] = useState(false);
+  // 改一下记一次：存的途中又改了的，存完仍算没保存
+  const [底, 记存] = useSaved(value);
+  const 改次 = useRef(0);
+  const 改过 = () => { 改次.current += 1; set动过(true); };
   // 业务简介的草稿在 seg/BizBasics 里接（长文本框在那），保存成功时把已存次数加一
   const [已存次数, set已存次数] = useState(0);
+  const 弃稿Ref = useRef(() => {});
 
   /**
    * 保存（原型 g.save）：成没成显示在保存键里（SaveButton：转圈 → ✓ 已保存 / 没保存上 + 原因浮在键上），不再写一句「已保存，全站措辞已更新」；
    * 格子没填对：键上写原因，格子标红。顺带补了来源的那一句是额外的结果，还写在底部就地小条
    */
   async function onSave(): Promise<{ ok: boolean; error?: string }> {
+    const 起次 = 改次.current;
     const v = await form.validateFields().catch(() => null);
     if (!v) return { ok: false, error: "有几格没填对，看标红的那几格" };
     const 状态错误 = 状态名问题(v);
@@ -66,6 +74,7 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
       form.setFields(Object.entries(阶段错误).map(([key, error]) => ({ name: ["stageLabels", key], errors: [error] })));
       return { ok: false, error: Object.values(阶段错误)[0] };
     }
+    const 交值 = structuredClone(form.getFieldsValue(true)) as Partial<BusinessConfig>;
     // 摆着这一项时清空 = 不开（存 0）；没摆时表单里没有它，照原值存回去，别悄悄关掉（表单公海天数，T-044 有用例）
     try {
       // 项目模式同理：没摆（一个人用）时照原值存回去
@@ -76,9 +85,12 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
           : { ...v, poolDays: 表单公海天数(v.poolDays, 多人, value.poolDays), projectMode: 多人 ? v.projectMode === true : value.projectMode },
       );
       if (!res.ok) return res;
-      set已存次数((n) => n + 1);
-      set套了(null);
-      set动过(false);
+      记存({ ...底, ...交值 });
+      if (改次.current === 起次) {
+        set已存次数((n) => n + 1);
+        set套了(null);
+        set动过(false);
+      }
       if (res.补了来源) 就地.success(`${res.补了来源} 位${v.customer ?? "客户"}的来源从渠道 / 线索补了过来`);
       router.refresh();
       return { ok: true };
@@ -100,26 +112,28 @@ export default function BusinessSettingsTab({ value, 多人 = false, 企业版 =
     // 阶段名同理，五个都显式填：从外贸切回通用时「询盘」这套要清掉
     const 阶段叫法 = Object.fromEntries(OPP_STAGES.map((k) => [k, 预设.stageLabels?.[k] ?? ""]));
     form.setFieldsValue({ ...预设, statusLabels: 叫法, stageLabels: 阶段叫法, poolDays: form.getFieldValue("poolDays") ?? value.poolDays, projectMode: form.getFieldValue("projectMode") ?? value.projectMode });
+    改次.current += 1;
     set套了(名);
   }
   function 放弃() {
     form.resetFields();
+    弃稿Ref.current();
     set套了(null);
     set动过(false);
   }
 
-  useDirtyMark("business", 动过 || 套了 ? 1 : 0);
+  useDirtyMark("business", 动过 || 套了 ? 1 : 0, { 名: "业务配置", 存: onSave, 弃: 放弃 });
 
   return (
     <div className="set-col" style={{ paddingTop: 8 }}>
       <BizPresets 企业版={企业版} value={value} 套了={套了} 套用={套用} onSave={onSave} 放弃={放弃} />
-      <Form form={form} layout="vertical" initialValues={value} onValuesChange={() => set动过(true)}>
-        <BizBasics 企业版={企业版} 多人={多人} value={value} 已存次数={已存次数} 套用={套用} />
+      <Form form={form} layout="vertical" initialValues={底} onValuesChange={改过}>
+        <BizBasics 企业版={企业版} 多人={多人} value={底} 已存次数={已存次数} 套用={套用} 带回改了={改过} 弃稿Ref={弃稿Ref} />
         <BizOptions examples={examples} />
         <BizLabels 企业版={企业版} 旧状态有冲突={旧状态有冲突} />
 
-        <SaveButton disabled={动过 ? false : undefined} 做={onSave}>保存</SaveButton>
-        {!企业版 && <Button data-set-id="business.act.businesssettingstab2" type="text" style={{ marginLeft: 8 }} onClick={() => 套用("通用销售")}>恢复默认</Button>}
+        {!企业版 && <Button data-set-id="business.act.businesssettingstab2" type="text" style={{ marginRight: 8 }} onClick={() => 套用("通用销售")}>恢复默认</Button>}
+        <CardSave><SaveButton disabled={动过 ? false : undefined} 做={onSave}>保存</SaveButton></CardSave>
         {提示条}
       </Form>
 

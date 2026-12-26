@@ -6,6 +6,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => ({ id: "tester-id", name: "测试员", role: "ADMIN" }), getCurrentUser: async () => ({ id: "tester-id", name: "测试员", role: "ADMIN" }) }));
+
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
@@ -14,6 +16,7 @@ import { 写一批 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
+import { 撤回一段, 恢复一段 } from "@/app/(app)/settings/enterprise-import-actions";
 
 const 表 = (名: string, 实体: 实体, 表头: string[], 行: string[][]): 读出的表 => ({ 名, 实体, 表头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] });
 const 我 = { id: "tester-id", name: "测试员" };
@@ -54,5 +57,22 @@ describe("恢复导入批次的联系人挂靠行", () => {
   it("快照里已带主客户的挂靠行：不重复", async () => {
     const { p, 行 } = await 撤了再恢复((d) => ({ ...d, customerLinks: [{ customerId: d.customerId, note: null }] }));
     expect(行.map((x) => x.customerId)).toEqual([p.customerId]);
+  });
+});
+describe("导入撤回与恢复：带星原名照搬（T-1099）", () => {
+  it("撤回、恢复都成功，名字原样", async () => {
+    const { 批次Id } = await 试跑({
+      来源: "excel", 用户Id: 我.id, 建议器: null,
+      表: [
+        表("客户.xlsx", "customer", ["记录ID", "客户名称", "手机号码", "客户负责人"], [["C1", "星公司138****0001", "13800000001", "张伟"]]),
+        表("联系人.xlsx", "contact", ["联系人ID", "客户ID", "姓名", "职位", "手机"], [["P1", "C1", "王经理139****0002", "采购", "13700000001"]]),
+      ],
+    });
+    expect((await 写一批(批次Id, 我)).完了).toBe(true);
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    await prisma.entMember.create({ data: { userId: 我.id, bizRole: "director" } }); // 导入只给总管理
+    expect(await 撤回一段(批次Id)).toMatchObject({ 状态: "reverted" });
+    expect(await 恢复一段(批次Id)).toMatchObject({ 状态: "done" });
+    expect((await prisma.contact.findFirstOrThrow()).name).toBe("王经理139****0002");
   });
 });

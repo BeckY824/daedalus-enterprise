@@ -21,7 +21,7 @@ import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type To
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 带号码出口 } from "./tool-context";
 import { 整轮失败也记 } from "../ai-call-log";
-import { 企业版 } from "@/lib/enterprise/switch"; import { AI改合同提示 } from "@/lib/project/finance-board/change-guard"; import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 企业版 } from "@/lib/enterprise/switch"; import { AI改合同提示 } from "@/lib/project/finance-board/change-guard"; import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 视图只读话 } from "@/lib/enterprise/view-as-words"; import { 提议卡打过码 } from "@/lib/enterprise/name-mask";
 import { 新功能开着 } from "@/lib/capability";
 import { 按删除开关说, 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals";
@@ -900,7 +900,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     ev.onToken?.(空查询话());
     const 空尾 = 补尾(空查询话(), 范围注);
     ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
-    return { text: 空尾, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
+    return { text: 空尾, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
   }
   /*
     **回答里吐的是一个认得出来的工具调用**：它还想查（或者想提一张卡），只是这一步手上没有工具，
@@ -1036,7 +1036,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   for (const r of mentioned.values()) if (!customers.has(r.id) && customers.size < 5 && text.includes(r.name)) customers.set(r.id, r);
-  return { text, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
+  return { text, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
 }
 
 export const runAgent = 整轮失败也记(runAgent内); // 整轮抛错补记一条「本地出错」，原样重抛（T-0651）

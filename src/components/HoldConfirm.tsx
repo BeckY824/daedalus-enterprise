@@ -153,7 +153,7 @@ export default function HoldConfirm({
         ) : 态 === "成了" ? (
           <>
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden>
-              <path d="M2 6.5l2.6 2.5L10 3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M2 6.5l2.6 2.5L10 3.5" fill="none" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             已{话}
           </>

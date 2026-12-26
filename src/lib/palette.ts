@@ -8,7 +8,7 @@
  *
  * 2026-09-18 之前全站有 79 个不同的 hex、170 多处，同一个浅蓝四个版本、
  * 同一个"主蓝"两个版本（#2f6bff 和 antd 的 #1668dc 并存）。收敛之后：
- * 语义色一套、分类色八个、头像底色八个，再没有别的。
+ * 语义色一套、分类色八个、头像底色一个，再没有别的。
  */
 export const palette = {
   brand: "#0a66d8",
@@ -33,9 +33,20 @@ export const palette = {
   hover: "#ececee",
   rowHover: "#f5f5f7",
 
-  success: "#16a34a", successText: "#15803d", successBg: "#f0fdf4", successLine: "#bbf7d0",
+  success: "#16a34a", successText: "#13753a", successBg: "#f0fdf4", successLine: "#bbf7d0",
   warning: "#d97706", warningText: "#92400e", warningBg: "#fffbeb", warningLine: "#fde68a",
   danger: "#dc2626", dangerText: "#b91c1c", dangerBg: "#fef2f2", dangerLine: "#fecaca",
+} as const;
+
+/** 图表色（01-tokens.css 的 --chart-*，浅色那套；暗黑只在样式表里换） */
+export const chartColors = {
+  blue1: "#c3dcf8",
+  blue2: "#7fb2f0",
+  blue3: "#2f74dc",
+  blue4: "#17458f",
+  grey: "#b9bfca",
+  loss: "#d9675f",
+  track: "rgb(47 116 220 / 7%)",
 } as const;
 
 /**
@@ -57,8 +68,8 @@ export const categorical = {
   lime: "#65a30d",
 } as const;
 
-/** 头像底色：八个淡色，按名字哈希选一个。字色一律 inkSoft */
-export const avatarBg = ["#dbeafe", "#dcfce7", "#fef3c7", "#fde2e2", "#ede9fe", "#e0f2fe", "#fce7f3", "#e2e8f0"] as const;
+/** 头像底色只有一种：品牌浅蓝（人和客户一样，12-26 用户：配色不花哨）。字色一律正文色 ink */
+export const avatarBg = palette.brandBg;
 
 /** 给需要透明度的地方（图标底、进度条）：hex + 两位 alpha，别再手写 #xxxxxx1f */
 export const alpha = (hex: string, a: number) => `${hex}${Math.round(a * 255).toString(16).padStart(2, "0")}`;

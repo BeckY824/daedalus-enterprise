@@ -30,11 +30,14 @@ export const themeConfig: ThemeConfig = {
   token: {
     colorPrimary: BRAND,
     colorInfo: BRAND,
-    colorLink: BRAND,
+    /* 链接样的小按钮用墨字，悬停才变蓝（12-26 用户：字别偏蓝） */
+    colorLink: palette.ink,
+    colorLinkHover: BRAND,
+    colorLinkActive: BRAND,
     colorSuccess: palette.success,
     colorWarning: palette.warning,
     colorError: palette.danger,
-    /* T-0454：控件 10（--r-ctl；小号按键、输入框、下拉在 12-antd-skin.css 接同一档，4 只剩勾选框这类小件）、卡片 10（--r-card）；浮层另在组件里给 14（--r-pop）。卡片外壳 D-1（11-22）起也是 10 */
+    /* T-0454：控件 10（--r-ctl；小号按键、输入框、下拉在 12-antd-skin.css 接同一档，4 只剩勾选框这类小件）、大号控件 10；卡片（--r-card）、浮层（--r-pop）另在组件里给 20 */
     borderRadius: 10,
     borderRadiusLG: 10,
     borderRadiusSM: 4,
@@ -56,6 +59,8 @@ export const themeConfig: ThemeConfig = {
     colorTextDescription: palette.textMuted,
     /* --text-faint：placeholder、禁用、装饰。不许当正文 */
     colorTextTertiary: palette.textFaint,
+    /* 占位字是要读的提示（浅色默认只有 1.7:1），同说明字 */
+    colorTextPlaceholder: palette.textMuted,
     /* 全局框色仍是 --line：按钮、分页、卡片靠它。输入框（--field-line）、复选 / 单选框（--ctl-line）在 globals.css 里
        按控件单独换（D1 · 设计语言 11-21，D17） */
     colorBorder: palette.line,
@@ -70,7 +75,7 @@ export const themeConfig: ThemeConfig = {
     boxShadowSecondary: "0 2px 6px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.10)",
     ...antd动效,
     fontFamily:
-      'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "SF Pro SC", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif',
+      '-apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif',
   },
   components: {
     Layout: {
@@ -97,9 +102,9 @@ export const themeConfig: ThemeConfig = {
       collapsedIconSize: 16,
     },
     Card: {
-      /* 卡片外壳圆角 = --r-mod（现状 10；设计语言 D-1 11-22 起，原来借浮层的 14）。边和影在 globals.css .ant-card 接 --card-line / --shadow-card。
-         暗黑走 antd-dark.css 的 --ant-border-radius-lg（= --r-card），不读这里 */
-      borderRadiusLG: 10,
+      /* 卡片外壳圆角 = --r-mod = --r-card（16）。边和影在 globals.css .ant-card 接 --card-line / --shadow-card。
+         暗黑走 antd-dark.css 里 .ant-card 那条，不读这里 */
+      borderRadiusLG: 16,
       paddingLG: 16,
       /* = --card-head-h */
       headerHeight: 48,
@@ -110,11 +115,16 @@ export const themeConfig: ThemeConfig = {
     Table: {
       headerBg: palette.panel,
       headerColor: palette.textMuted,
+      /* 空表那句话走 antd 的禁用色（1.7:1），提到说明字色；只在表格这一层 */
+      colorTextDisabled: palette.textMuted,
       headerSplitColor: "transparent",
       rowHoverBg: palette.rowHover,
-      rowSelectedBg: palette.brandBg,
-      // 选中又悬停：比选中再深一档。没有单独的 token，用主色加透明度
-      rowSelectedHoverBg: alpha(palette.brand, 0.14),
+      // 选中只描边不铺满（12-25 改版，描边在 styles/06-visual-system.css）：选中行底色同普通行
+      rowSelectedBg: palette.panel,
+      rowSelectedHoverBg: palette.rowHover,
+      // 排序只看表头箭头，整列不铺灰（UI-1226 丑二）：排序列的表头、单元格和别的列一个底
+      headerSortActiveBg: palette.panel,
+      bodySortBg: palette.panel,
       borderColor: palette.lineSoft,
       cellPaddingBlock: 12,
       cellPaddingInline: 14,
@@ -124,13 +134,13 @@ export const themeConfig: ThemeConfig = {
       cellPaddingInlineSM: 12,
       /* 表格正文就是正文，和别处一样 14。13.5 是上一版为了多塞一列凑出来的 */
       fontSize: 14,
-      headerBorderRadius: 10,  /* = --r-mod（列表表格卡，D-1 起 10） */
+      headerBorderRadius: 16,  /* = --r-mod（列表表格卡） */
     },
     Button: {
       primaryShadow: "none",
       defaultShadow: "none",
       dangerShadow: "none",
-      fontWeight: 500,
+      fontWeight: 600,
       defaultBorderColor: palette.line,
       defaultHoverBorderColor: palette.fieldLine,
       defaultHoverColor: palette.ink,
@@ -147,13 +157,13 @@ export const themeConfig: ThemeConfig = {
        inkSoft #424245 是 8.49:1。暗黑在 antd-dark.css 同一条里跟着换 */
     Segmented: { trackPadding: 2, trackBg: palette.hover, itemColor: palette.inkSoft },
     Tag: { fontSizeSM: 12, borderRadiusSM: 999 },
-    Modal: { titleFontSize: 15, borderRadiusLG: 14 },
-    Drawer: { borderRadiusLG: 14 },
-    Popover: { borderRadiusLG: 14 },
+    Modal: { titleFontSize: 16, borderRadiusLG: 16 },
+    Drawer: { borderRadiusLG: 16 },
+    Popover: { borderRadiusLG: 16 },
     Form: { labelFontSize: 13, verticalLabelPadding: "0 0 4px", labelColor: palette.textMuted },
     Breadcrumb: { fontSize: 13 },
-    Dropdown: { borderRadiusLG: 14 },
-    Select: { optionSelectedBg: palette.brandBg, borderRadiusLG: 14 },
+    Dropdown: { borderRadiusLG: 16 },
+    Select: { optionSelectedBg: palette.brandBg, borderRadiusLG: 16 },
     Alert: { borderRadiusLG: 10 },
     /* 方案 C（12-07）：悬停提示不要黑底——白底、正文色字；磨砂和柔影在 globals.css */
     Tooltip: { colorBgSpotlight: palette.panel, colorTextLightSolid: palette.ink },

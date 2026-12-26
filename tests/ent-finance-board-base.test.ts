@@ -63,7 +63,7 @@ afterAll(async () => { await prisma.$disconnect(); });
 
 describe("迁移", () => {
   it("老库上连跑两遍：老行不动，表列和 schema 建出来的一样", async () => {
-    const 迁 = readdirSync("migrations").filter((f) => (/^20261224.*\.sql$/.test(f) || f.endsWith("-ent-finance-compare-rates.sql")) && !/-(ent-reason-class|ent-delete-request|customer-star)\.sql$/.test(f)).sort().map((f) => readFileSync(`migrations/${f}`, "utf8"));
+    const 迁 = readdirSync("migrations").filter((f) => (/^20261224.*\.sql$/.test(f) || f.endsWith("-ent-finance-compare-rates.sql")) && !/-(ent-reason-class|ent-delete-request|customer-star|ent-nodelog-syskind|ent-project-note|ent-rec-held-status|ent-rec-held-error)\.sql$/.test(f)).sort().map((f) => readFileSync(`migrations/${f}`, "utf8"));
     const 新表 = [...new Set(迁.flatMap((s) => [...s.matchAll(/CREATE TABLE IF NOT EXISTS "(\w+)"/g)].map((m) => m[1])))];
     expect(新表.length).toBe(12);
     const db = new DatabaseSync(":memory:");

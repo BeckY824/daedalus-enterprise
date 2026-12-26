@@ -34,12 +34,13 @@ beforeAll(async () => {
     const 行=Array.from({length:20},(_,i)=>({id:'c'+i,name:'某某贸易'+i}));
     const 列=[
       {title:'名称',key:'name',width:200,常驻:true,render:(_,r)=>r.name},
-      {title:'阶段',key:'stage',width:160,render:()=><Tag>跟进中</Tag>},
+      {title:'阶段',key:'stage',width:160,render:()=><div style={{height:28}}><Tag>跟进中</Tag></div>},
       {title:'',key:'act',width:120,常驻:true,render:()=><Button size="small">记一条</Button>},
     ];
     const 页=()=>{const p=usePathname();
       return <><ListMemory/>{p==='/customers'
         ? <><div id="one"><DataList 页="feel-a" 列={列} 行={行} 空库={false} 空态={{title:'空'}} 分页={false} 行链接={(r)=>'/customers/'+r.id}/></div>
+            {localStorage.getItem('skel')&&<div id="skel"><DataList 页="feel-c" 列={列} 行={[]} 加载中 空库={false} 空态={{title:'空'}} 分页={false}/></div>}
             <div id="two"><DataList 页="feel-b" 列={列} 行={行.slice(0,2).map(r=>({...r,id:'d'+r.id}))} 空库={false} 空态={{title:'空'}} 分页={false}/></div></>
         : <div id="detail">详情</div>}</>};
     createRoot(document.getElementById('root')).render(<App><页/></App>);
@@ -48,13 +49,14 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(宽: number, { 少动 = false, 紧凑 = false } = {}) {
+async function 开(宽: number, { 少动 = false, 紧凑 = false, 骨架 = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 宽, height: 700 }, reducedMotion: 少动 ? "reduce" : "no-preference" });
   const page = await context.newPage(); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://list.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://list.test/customers");
   if (紧凑) await page.evaluate(() => localStorage.setItem("list-cols:density", '["compact"]'));
+  if (骨架) await page.evaluate(() => localStorage.setItem("skel", "1"));
   await page.addStyleTag({ content: 读样式文件("globals.css") });
   await page.addScriptTag({ content: bundle });
   await page.locator("#one .ant-table-row").first().waitFor();
@@ -79,6 +81,13 @@ describe("行高两档", () => {
     await 单.getByText("标准", { exact: true }).click();
     await expect.poll(() => 行高(page, "#one")).toBe(40);
     expect(errors).toEqual([]);
+    await 关();
+  });
+
+  it("紧凑：原来没有行的列表取数中摆的占位行也是 34，不退回 40（T-1116）", async () => {
+    const { page, 关 } = await 开(1366, { 紧凑: true, 骨架: true });
+    await page.locator("#skel tr.ant-table-row").first().waitFor();
+    expect(await 行高(page, "#skel")).toBe(34);
     await 关();
   });
 
@@ -152,7 +161,8 @@ describe("落点同一个闪法、导入导出一对图标", () => {
   });
   it("导入、导出按钮用 components/IoIcons 那一对（1.8 线性），不再用 antd 的上传 / 下载", () => {
     const 图 = 读("components/IoIcons.tsx");
-    expect(图).toContain("strokeWidth={1.8}");
+    expect(图).toContain('import { 件 } from "@/components/icons/base"');
+    expect(读("components/icons/base.tsx")).toContain("strokeWidth: 1.8");
     for (const f of ["app/(app)/customers/ImportHeadButton.tsx", "app/(app)/customers/CustomersView.tsx", "app/(app)/invoicing/InvoicingView.tsx", "app/(app)/invoicing/ReconImport.tsx", "app/(app)/customers/ImportDrawer.tsx"]) {
       expect(读(f), f).toContain('from "@/components/IoIcons"');
     }

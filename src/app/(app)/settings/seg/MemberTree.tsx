@@ -1,23 +1,25 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Drawer, Grid, Select, Table, Tag } from "antd";
-import { SchemeBar, WhyOff } from "@/components/SchemeC";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Button, Drawer, Grid, Input, Select, Table } from "antd";
+import { RightOutlined, SearchOutlined } from "@/components/icons";
 import type { ColumnsType } from "antd/es/table";
-import { useDirtyMark } from "@/lib/settings-dirty";
 import { UserCell } from "@/components/ui";
 import { 角色名, 角色组合问题 } from "@/lib/sync/dept-policy";
 import { 部门路径 } from "@/lib/enterprise/settings-page";
 import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import BizRoleSelect, { 总管级, 业务角色选项 } from "../BizRoleSelect";
-import { 设成员, 设只看某人, type 成员改动 } from "../org-actions";
+import { 总管级, 业务角色选项 } from "../BizRoleSelect";
+import { 设成员, type 成员改动 } from "../org-actions";
 import { 预览批量改接收, 批量改接收 } from "../receive-actions";
 import type { 组织架构 } from "../OrgTab";
 import type { Row } from "../MembersTab";
 import DeptTree from "./DeptSeg";
-import { useOrgShared, type OrgCtx } from "./org-shared";
-import { 没改话 } from "@/lib/disabled-why";
+import { useOrgShared } from "./org-shared";
+import MemberDrawer, { type 建后 } from "./MemberDrawer";
+import type { 账号环境 } from "./MemberAccount";
+import { useListKeep } from "@/lib/list-keep";
+import RoleChips from "./RoleChips";
 
 type 组织成员 = 组织架构["成员"][number];
 
@@ -31,19 +33,28 @@ const 跳过话 = (们: { name: string; 因: string }[]) => [...new Set(们.map(
 /** 名单长时限高、框里自己滚，确定键不被挤出屏幕 */
 const 名单框 = (话: string) => <div className="csq-names">{话}</div>;
 
-/** 成员与部门：左部门树（带人数，点部门筛右表）+ 一张成员表 + 右侧抽屉（部门、角色、上级一处改全）+ 勾选后的批量条。写入全走现有 设成员 / 设只看某人 */
+/** 成员与部门：汇总和工具条 + 左部门树（带人数，点部门筛右表）+ 一张成员表（默认只列在用的） + 右侧抽屉（部门、角色、上级一处改全）+ 勾选后的批量条。写入全走现有 设成员 / 设只看某人 */
 export default function MemberTree({
-  users, 组织, 能停, 飞书开, 能批量, 清点中, 恢复中, 旗们, 编辑账号, 停用, 恢复, 批量停用,
+  users, 全员, 筛键, 工具钮, 组织, 能停, 飞书开, 能批量, 清点中, 恢复中, 旗们, 账号环境: 环境, 新建, 关新建, 停用, 恢复, 批量停用,
 }: {
   users: Row[];
+  /** 汇总行数人用：不受飞书筛影响的全部成员 */
+  全员: Row[];
+  /** 飞书筛当前值：换了就清勾 */
+  筛键?: string;
+  /** 工具条上由外面给的：飞书筛、岗位接任、新增成员 */
+  工具钮?: ReactNode;
   组织: 组织架构;
   能停: (r: Row) => boolean;
   飞书开: boolean;
   能批量: boolean;
   清点中: string | null;
   恢复中: string | null;
-  旗们: (r: Row) => ReactNode;
-  编辑账号?: (r: Row) => void;
+  旗们: (r: Row, 带字?: boolean) => ReactNode;
+  账号环境: 账号环境;
+  /** 「新增成员」点开了没有 */
+  新建: boolean;
+  关新建: () => void;
   停用: (r: Row) => void;
   恢复: (r: Row) => void;
   批量停用: (ids: string[], 清: () => void) => void;
@@ -55,10 +66,18 @@ export default function MemberTree({
   const [选中, set选中] = useState("");
   const [管理开, set管理开] = useState(false);
   const [勾, set勾] = useState<string[]>([]);
+  const [搜, set搜] = useListKeep("list-keep:members:q", "");
+  const [角色筛, set角色筛] = useListKeep("list-keep:members:role", "");
+  const [状态筛, set状态筛] = useListKeep<"在用" | "停用" | "全部">("list-keep:members:status", "在用");
+  /** 换筛选时勾选清掉：不留看不见的勾 */
+  const 换筛 = <T,>(set: (v: T) => void) => (v: T) => { set(v); set勾([]); };
+  const [上次筛键, set上次筛键] = useState(筛键);
+  if (上次筛键 !== 筛键) { set上次筛键(筛键); set勾([]); }
   const [开着, set开着] = useState<string | null>(null);
   /** 抽屉里「放弃」流程的入口：右上角 X / Esc 也走它（有未存改动先问） */
   const 放弃Ref = useRef<(() => void) | null>(null);
 
+  const [带来, set带来] = useState<建后 | null>(null);
   const 组织人 = new Map(组织.成员.map((m) => [m.id, m]));
   const 姓名 = new Map(组织.成员.map((m) => [m.id, m.name]));
   const 有部门 = new Set(组织.部门.map((d) => d.id));
@@ -71,8 +90,11 @@ export default function MemberTree({
     }
     return 集;
   };
-  const 人数 = new Map(组织.部门.map((d) => { const 集 = 子孙(d.id); return [d.id, 组织.成员.filter((m) => m.deptId && 集.has(m.deptId)).length] as const; }));
-  const 未分数 = 组织.成员.filter((m) => !m.deptId || !有部门.has(m.deptId)).length;
+  // 树上人数跟着状态筛走（默认只数在用的）
+  const 按状态 = users.filter((u) => 状态筛 === "全部" || u.active === (状态筛 === "在用"));
+  const 状态人 = 按状态.map((u) => 组织人.get(u.id)).filter((m): m is 组织成员 => !!m);
+  const 人数 = new Map(组织.部门.map((d) => { const 集 = 子孙(d.id); return [d.id, 状态人.filter((m) => m.deptId && 集.has(m.deptId)).length] as const; }));
+  const 未分数 = 状态人.filter((m) => !m.deptId || !有部门.has(m.deptId)).length;
   const 在选 = (u: Row) => {
     if (!选中) return true;
     const m = 组织人.get(u.id);
@@ -80,7 +102,9 @@ export default function MemberTree({
     if (选中 === "__无") return !m.deptId || !有部门.has(m.deptId);
     return !!m.deptId && 子孙(选中).has(m.deptId);
   };
-  const 行们 = users.filter(在选);
+  const 词 = 搜.trim().toLowerCase();
+  const 行们 = 按状态.filter((u) => 在选(u) && (!角色筛 || !!u.业务角色?.some((x) => x === 角色筛)) && (!词 || u.name.toLowerCase().includes(词) || u.email.toLowerCase().includes(词)));
+  const 在用数 = 全员.filter((u) => u.active).length;
   const 选 = (键: string) => { set选中(键); set勾([]); set管理开(false); };
   const 改得 = (u: Row) => { const m = 组织人.get(u.id); return !!m && 能改 && (是老板 || !拆角色(m.bizRole).some(总管级)); };
   const 可勾 = (u: Row) => 改得(u) || (能批量 && 能停(u));
@@ -166,36 +190,69 @@ export default function MemberTree({
   };
   const 别人选项 = 组织.成员.map((m) => ({ value: m.id, label: m.name }));
 
+  const 部门话 = (id: string) => { const d = 组织人.get(id)?.deptId; return d && 有部门.has(d) ? 部门路径(组织.部门, d) : ""; };
+  // 次要列收不收看表自己有多宽，不只看窗口：1280 宽把左栏拉到最宽时，定宽列加起来就把「业务角色」挤没了（表头字伸出格子）
+  const 主区 = useRef<HTMLDivElement>(null);
+  const [主区宽, set主区宽] = useState(0);
+  useLayoutEffect(() => {
+    const el = 主区.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => set主区宽(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const 全列 = !!屏.xl && (主区宽 === 0 || 主区宽 >= 480);
   const 列: ColumnsType<Row> = [
-    { title: "姓名", dataIndex: "name", width: "22%", render: (v: string, r) => <button type="button" className="member-name-btn" aria-label={`打开 ${v} 的详情`} onClick={() => set开着(r.id)}><UserCell name={v} size={26} /></button> },
-    { title: "部门", key: "dept", width: "26%", ellipsis: true, render: (_: unknown, r) => { const d = 组织人.get(r.id)?.deptId; const 路 = d && 有部门.has(d) ? 部门路径(组织.部门, d) : ""; return <span className="member-cell-ell" title={路 || undefined}>{路 || "—"}</span>; } },
-    { title: <span data-set-id="member.col.role">角色</span>, key: "role", width: "20%", ellipsis: true, render: (_: unknown, r) => { const t = (r.业务角色 ?? []).map((x) => 角色名[x]).join("、"); return <span className="member-cell-ell" title={t || undefined}>{t || "—"}</span>; } },
-    { title: "直属上级", key: "boss", width: "16%", responsive: ["xl"], ellipsis: true, render: (_: unknown, r) => { const n = 姓名.get(组织人.get(r.id)?.managerId ?? ""); return <span className="member-cell-ell" title={n}>{n ?? "—"}</span>; } },
-    ...(飞书开 ? [{ title: <span data-set-id="member.col.bind">飞书</span>, key: "fs", width: 56, responsive: ["xl"] as ["xl"], render: (_: unknown, r: Row) => (r.飞书已绑 ? <span className="member-fs-col">已绑</span> : <span className="member-fs-col member-fs-off" title="未绑：他收不到飞书通知">未绑</span>) }] : []),
-    { title: <span data-set-id="member.col.status">状态</span>, dataIndex: "active", width: 64, render: (v: boolean) => <Tag color={v ? "success" : "default"} className="member-tag-flush">{v ? "在职" : "已停用"}</Tag> },
+    // 窄于 1200 或表本身窄时部门列收起，部门写在姓名下面
+    { title: "姓名", dataIndex: "name", width: 全列 ? 132 : 112, render: (v: string, r) => (
+      <>
+        <button type="button" className="member-name-btn" aria-label={`打开 ${v} 的详情`} onClick={() => set开着(r.id)}><UserCell name={v} size={30} /></button>
+        {!全列 && 部门话(r.id) && <span className="member-cell-ell member-name-dept" title={部门话(r.id)}>{部门话(r.id)}</span>}
+      </>
+    ) },
+    { title: "部门", key: "dept", responsive: ["xl"], render: (_: unknown, r) => { const 路 = 部门话(r.id); return <span className="member-cell-ell" title={路 || undefined}>{路 || "—"}</span>; } },
+    { title: <span data-set-id="member.col.role">业务角色</span>, key: "role", render: (_: unknown, r) => <RoleChips 角色={r.业务角色 ?? []} /> },
+    { title: "直属上级", key: "boss", width: 84, responsive: ["xl"], render: (_: unknown, r) => { const n = 姓名.get(组织人.get(r.id)?.managerId ?? ""); return <span className="member-cell-ell" title={n}>{n ?? "—"}</span>; } },
+    ...(飞书开 ? [{ title: <span data-set-id="member.col.bind">飞书</span>, key: "fs", width: 52, responsive: ["xl"] as ["xl"], render: (_: unknown, r: Row) => (r.飞书已绑 ? <span className="member-fs-col">已绑</span> : <span className="member-fs-col member-fs-off" title="未绑：他收不到飞书通知">未绑</span>) }] : []),
+    { title: <span data-set-id="member.col.status">状态</span>, dataIndex: "active", width: 62, render: (v: boolean) => (v ? "在用" : "已停用") },
+    { title: "", key: "arr", width: 26, responsive: ["xl"], render: () => <RightOutlined className="member-arr" aria-hidden /> },
   ];
 
-  const 开的行 = users.find((u) => u.id === 开着) ?? null;
-  const 开的组织 = 开着 ? 组织人.get(开着) : undefined;
+  const 带的 = 带来 && 带来.id === 开着 ? 带来 : undefined;
+  // 刚建好、刷新还没回来时先用手上的那几项顶着
+  const 开的行: Row | null = 新建 ? null : 全员.find((u) => u.id === 开着) ?? (带的 ? { id: 带的.id, name: 带的.name, email: 带的.email, title: 带的.title, role: 带的.role, active: true, customerCount: 0, oppCount: 0, followCount: 0 } : null);
+  const 开的组织 = 开的行 ? 组织人.get(开的行.id) ?? (带的 && { id: 带的.id, name: 带的.name, deptId: null, bizRole: "", line: null, managerId: null, dottedManagerId: null } as unknown as 组织成员) : undefined;
+  const 关抽屉 = () => { set开着(null); set带来(null); 关新建(); };
 
   return (
-    <div className="member-split" data-testid="member-split">
+    <div className="member-people">
       {后果框}
       {提示条}
+      <p className="member-summary" data-testid="member-summary">{在用数} 人在用，{全员.length - 在用数} 人停用</p>
+      <div className="member-bar">
+        <Input data-set-id="member.search" className="member-find" aria-label="搜姓名或登录名" placeholder="姓名、登录名" allowClear prefix={<SearchOutlined />} value={搜} onChange={(e) => 换筛(set搜)(e.target.value)} />
+        <Select data-set-id="member.role_filter" className="member-bar-sel" aria-label="按业务角色筛" popupMatchSelectWidth={false} value={角色筛} onChange={换筛(set角色筛)}
+          options={[{ value: "", label: "全部角色" }, ...Object.entries(角色名).map(([value, label]) => ({ value, label }))]} />
+        <Select data-set-id="member.status_filter" className="member-bar-sel" aria-label="按账号状态筛" popupMatchSelectWidth={false} value={状态筛} onChange={换筛(set状态筛)}
+          options={[{ value: "在用", label: "在用" }, { value: "停用", label: "已停用" }, { value: "全部", label: "全部状态" }]} />
+        {工具钮}
+      </div>
+      <div className="member-split" data-testid="member-split">
+      {/* 搜「部门」「成员树」的落点：桌面是整棵树，手机是下面的下拉 */}
       <div className="member-tree-side">
         {手机 && (
           <div className="member-tree-sel">
             <Select data-set-id="member.tree_sel" aria-label="按部门筛选" value={选中} onChange={选}
-              options={[{ value: "", label: `全部（${users.length}）` }, ...组织.部门.length ? 树.map(({ d, 层 }) => ({ value: d.id, label: `${"　".repeat(层 - 1)}${d.name}（${人数.get(d.id) ?? 0}）` })) : [], { value: "__无", label: `未分部门（${未分数}）` }]} />
+              options={[{ value: "", label: `全部（${按状态.length}）` }, ...组织.部门.length ? 树.map(({ d, 层 }) => ({ value: d.id, label: `${"　".repeat(层 - 1)}${d.name}（${人数.get(d.id) ?? 0}）` })) : [], { value: "__无", label: `未分部门（${未分数}）` }]} />
             <Button data-set-id="member.tree_manage" size="small" onClick={() => set管理开((x) => !x)}>{管理开 ? "收起部门管理" : "部门管理"}</Button>
           </div>
         )}
-        {(!手机 || 管理开) && <DeptTree ctx={ctx} 选中={选中} 选={选} 人数={人数} 全部数={users.length} 未分数={未分数} />}
+        {(!手机 || 管理开) && <DeptTree ctx={ctx} 选中={选中} 选={选} 人数={人数} 全部数={按状态.length} 未分数={未分数} />}
       </div>
-      <div className="member-main">
-        <Table<Row> data-set-id="member.table" rowKey="id" className="member-table member-table-one" size="middle" tableLayout="fixed" pagination={false}
-          dataSource={行们} columns={列}
-          locale={{ emptyText: "这个部门下没有人" }}
+      <div className="member-main" ref={主区}>
+        <Table<Row> data-set-id="member.table" rowKey="id" className="member-table member-table-one" size="middle" rowClassName={(r) => (r.active ? "" : "member-off")} tableLayout="fixed" pagination={false}
+          dataSource={行们} columns={全列 ? 列 : 列.filter((c) => !c.responsive)}
+          locale={{ emptyText: 词 || 角色筛 || 状态筛 !== "在用" ? "没有符合的人" : "这个部门下没有人" }}
           rowSelection={(能改 || 能批量) ? { selectedRowKeys: 可见勾, onChange: (k) => set勾(k as string[]), getCheckboxProps: (r) => ({ disabled: !可勾(r) }) } : undefined}
           onRow={(r) => ({ onClick: (e) => { if (!(e.target as HTMLElement).closest(".ant-table-selection-column, button, a")) set开着(r.id); } })} />
         {可见勾.length > 0 && (
@@ -226,150 +283,13 @@ export default function MemberTree({
           </div>
         )}
       </div>
-      <Drawer open={!!开的行} onClose={() => (放弃Ref.current ? 放弃Ref.current() : set开着(null))} title={开的行 ? `成员 · ${开的行.name}` : ""} destroyOnHidden mask={{ closable: false }}
-        rootClassName="member-drawer" styles={{ wrapper: { width: 手机 ? "100vw" : 420 } }}>
-        {开的行 && (
-          <MemberDrawer key={开的行.id} 行={开的行} 组织人={开的组织} ctx={ctx} 组织={组织} 能动={改得(开的行)} 关={() => set开着(null)} 登记放弃={(f) => { 放弃Ref.current = f; }}
-            旗们={旗们} 编辑账号={编辑账号} 能停={能停(开的行)} 停用={停用} 恢复={恢复} 清点中={清点中} 恢复中={恢复中} />
+      <Drawer open={新建 || !!开的行} onClose={() => (放弃Ref.current ? 放弃Ref.current() : 关抽屉())} title={新建 ? "新增成员" : 开的行 ? `成员 · ${开的行.name}` : ""} destroyOnHidden
+        rootClassName="member-drawer" styles={{ wrapper: { width: 手机 ? "100vw" : 460 } }}>
+        {(新建 || 开的行) && (
+          <MemberDrawer key={开的行?.id ?? "__新"} 行={开的行} 组织人={开的组织} ctx={ctx} 组织={组织} 能动={开的行 ? (带的 ? 能改 : 改得(开的行)) : 能改} 关={关抽屉} 登记放弃={(f) => { 放弃Ref.current = f; }}
+            旗们={旗们} 账号环境={环境} 带来={带的} 建了没存全={(x) => { set带来(x); set开着(x.id); 关新建(); }} 能停={!!开的行 && 能停(开的行)} 停用={停用} 恢复={恢复} 清点中={清点中} 恢复中={恢复中} />
         )}
       </Drawer>
-    </div>
-  );
-}
-
-function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 旗们, 编辑账号, 能停, 停用, 恢复, 清点中, 恢复中 }: {
-  行: Row; 组织人?: 组织成员; ctx: OrgCtx; 组织: 组织架构; 能动: boolean; 关: () => void; 登记放弃: (f: (() => void) | null) => void;
-  旗们: (r: Row) => ReactNode; 编辑账号?: (r: Row) => void; 能停: boolean; 停用: (r: Row) => void; 恢复: (r: Row) => void; 清点中: string | null; 恢复中: string | null;
-}) {
-  const { 能改, 是老板, 问后果, 就地, 刷新, 部门选项, 名 } = ctx;
-  const 原 = {
-    deptId: 组织人?.deptId ?? null,
-    roles: 组织人 ? 拆角色(组织人.bizRole) : [],
-    line: 组织人?.line ?? null,
-    managerId: 组织人?.managerId ?? null,
-    dottedManagerId: 组织人?.dottedManagerId ?? null,
-    onlySee: (组织.只看某人 ?? {})[行.id] ?? null,
-  };
-  const [草, set草] = useState(原);
-  const [错, set错] = useState<string | null>(null);
-  const [存着, set存着] = useState(false);
-  const 变了 = {
-    deptId: 草.deptId !== 原.deptId,
-    roles: 草.roles.join(",") !== 原.roles.join(","),
-    line: 草.line !== 原.line,
-    managerId: 草.managerId !== 原.managerId,
-    dottedManagerId: 草.dottedManagerId !== 原.dottedManagerId,
-    onlySee: 草.onlySee !== 原.onlySee,
-  };
-  const 几项 = Object.values(变了).filter(Boolean).length;
-  // 登记未保存：设置页离开提示（单 2）认这个键
-  useDirtyMark("seg-member-drawer", 几项);
-  const 别人 = 组织.成员.filter((x) => x.id !== 行.id).map((x) => ({ value: x.id, label: x.name }));
-  // 只看某人的目标已停用（T-0676）：设置照留，选项里补一项「（已停用）」，不显示成编号；新选只给在职的（服务端 设只看某人 同样拦）
-  const 只看选项 = [...别人, ...(组织.只看某人停用 ?? []).filter((u) => u.id === 草.onlySee).map((u) => ({ value: u.id, label: `${u.name}（已停用）` }))];
-  const 禁 = !能动 || 存着;
-  // 本人已停用、原来设着只看某人（T-0720）：只能取消这一条（服务端 设只看某人 同样只放取消），下拉里只有原来那个人、不能换别人
-  const 只能取消只看 = !行.active && !组织人 && 能改 && !!原.onlySee;
-  const 原只看选项 = [...别人, ...(组织.只看某人停用 ?? []).map((u) => ({ value: u.id, label: `${u.name}（已停用）` }))].filter((x) => x.value === 原.onlySee);
-  const 能存 = 能动 || 只能取消只看;
-  const 只看格 = (
-    <label>只看某人（只看他建的、负责的；设了的人不能当别人的直属上级）
-      <Select data-set-id="org.member.only_see" aria-label={`${行.name} 只看某人`} disabled={只能取消只看 ? 存着 : 禁} allowClear showSearch optionFilterProp="label" placeholder="没设" value={草.onlySee} onChange={(v) => set草({ ...草, onlySee: v ?? null })} options={只能取消只看 ? 原只看选项 : 只看选项} />
-    </label>
-  );
-
-  const 收尾 = async (): Promise<string | null> => {
-    if (变了.onlySee) {
-      const r2 = await 设只看某人(行.id, 草.onlySee);
-      if (!r2.ok) return 几项 > 1 ? `其余已保存；「只看某人」没存上：${r2.error}` : `「只看某人」没${草.onlySee ? "存上" : "取消成"}：${r2.error}`;
-    }
-    return null;
-  };
-  const 存 = async () => {
-    if (存着 || !几项) return;
-    set存着(true);
-    set错(null);
-    try {
-      const 改: 成员改动 = {};
-      if (变了.deptId) 改.deptId = 草.deptId;
-      if (变了.roles) 改.bizRole = 合角色(草.roles as ReturnType<typeof 拆角色>);
-      if (变了.line) 改.line = 草.line;
-      if (变了.managerId) 改.managerId = 草.managerId;
-      if (变了.dottedManagerId) 改.dottedManagerId = 草.dottedManagerId;
-      const r = Object.keys(改).length ? await 设成员(行.id, 改) : ({ ok: true } as { ok: true; 提示?: string });
-      if (!r.ok && r.要确认) {
-        void 问后果({
-          题: "你将不再是系统管理员",
-          后果: [{ 标: "收回", 级: "危", 话: r.要确认 }],
-          是: "确定改",
-          做: async () => {
-            const again = await 设成员(行.id, 改, true);
-            if (!again.ok) return again;
-            const 话 = await 收尾();
-            刷新(`成员-${行.id}`);
-            const 全 = [again.提示, 话].filter(Boolean).join("；");
-            if (全) 就地.warning(全); else 就地.success(`已保存「${行.name}」`);
-            关();
-            return again;
-          },
-        });
-        return;
-      }
-      if (!r.ok) { set错(r.error); return; }
-      const 话 = await 收尾();
-      刷新(`成员-${行.id}`);
-      if (r.提示) 就地.warning(r.提示);
-      if (话) { set错(话); return; }
-      if (!r.提示) 就地.success(`已保存「${行.name}」`);
-      关();
-    } catch (出错) {
-      set错(动作出错话(出错, "没改成，请稍后再试"));
-    } finally {
-      set存着(false);
-    }
-  };
-  const 放弃 = () => {
-    if (!几项) return 关();
-    void 问后果({ 题: "放弃没保存的改动", 后果: [{ 标: "未保存", 级: "警", 话: `「${行.name}」有 ${几项} 项改动还没保存` }], 是: "放弃改动", 危: true, 做: async () => { 关(); return { ok: true }; } });
-  };
-
-  useEffect(() => { 登记放弃(放弃); return () => 登记放弃(null); });
-
-  return (
-    <div className="member-drawer-body" data-testid="member-drawer">
-      {!能动 && <p className="muted">{组织人 ? "你不能改他的部门、角色和上级（总管理、管理员只有账号管理员能动）。" : 只能取消只看 ? "已停用的成员不在组织架构里，先恢复再改；「只看某人」可以直接取消。" : "已停用的成员不在组织架构里，先恢复再改。"}</p>}
-      {错 && <SchemeBar kind="err" label="没存上" role="alert" testid="member-drawer-err">{错}</SchemeBar>}
-      {组织人 && (
-        <div className="member-drawer-form">
-          <label>部门
-            <Select data-set-id="org.member.dept" aria-label={`${行.name} 的部门`} disabled={禁} value={草.deptId ?? "__无"} onChange={(v) => set草({ ...草, deptId: v === "__无" ? null : v })}
-              labelRender={({ value: v }) => 名.get(String(v)) ?? "未分部门"} options={[{ value: "__无", label: "未分部门" }, ...部门选项]} />
-          </label>
-          <label>业务角色
-            <BizRoleSelect data-set-id="org.member.role" aria-label={`${行.name} 的角色`} disabled={禁} value={草.roles} 能给总管级={是老板}
-              onChange={(v: string[]) => { if (v.length && !角色组合问题(v as typeof 草.roles)) set草({ ...草, roles: v as typeof 草.roles }); }} />
-          </label>
-          <label>业务线
-            <Select data-set-id="org.member.line" aria-label={`${行.name} 的业务线`} disabled={禁} value={草.line ?? "__都"} onChange={(v) => set草({ ...草, line: v === "__都" ? null : v })}
-              options={[{ value: "__都", label: "两边都做" }, { value: "内贸", label: "内贸" }, { value: "外贸", label: "外贸" }]} />
-          </label>
-          <label>直属上级
-            <Select data-set-id="org.member.boss" aria-label={`${行.name} 的直属上级`} disabled={禁} allowClear showSearch optionFilterProp="label" placeholder="没有" value={草.managerId} onChange={(v) => set草({ ...草, managerId: v ?? null })} options={别人} />
-          </label>
-          <label>虚线上级（只能看他的客户）
-            <Select data-set-id="org.member.dotted" aria-label={`${行.name} 的虚线上级`} disabled={禁} allowClear showSearch optionFilterProp="label" placeholder="没有" value={草.dottedManagerId} onChange={(v) => set草({ ...草, dottedManagerId: v ?? null })} options={别人} />
-          </label>
-          {只看格}
-        </div>
-      )}
-      {只能取消只看 && <div className="member-drawer-form">{只看格}</div>}
-      <div className="member-drawer-flags">{旗们(行)}</div>
-      <div className="member-drawer-foot">
-        <WhyOff why={能存 && !几项 && 没改话}><Button data-set-id="member.drawer.save" type="primary" disabled={!能存 || !几项} loading={存着} onClick={() => void 存()}>保存{几项 ? `（${几项} 项）` : ""}</Button></WhyOff>
-        <Button data-set-id="member.drawer.cancel" onClick={放弃}>关闭</Button>
-        {编辑账号 && <Button data-set-id="members.act.memberstab2" onClick={() => 编辑账号(行)}>账号设置</Button>}
-        {能停 && 行.active && <Button data-set-id="members.act.memberstab3" danger loading={清点中 === 行.id} onClick={() => 停用(行)}>{编辑账号 ? "停用" : "办离职"}</Button>}
-        {!行.active && 编辑账号 && <Button data-set-id="members.act.memberstab4" loading={恢复中 === 行.id} disabled={恢复中 !== null} onClick={() => 恢复(行)}>恢复</Button>}
       </div>
     </div>
   );

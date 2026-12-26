@@ -1,28 +1,47 @@
 /*
-  渠道页顶上 6 格 KPI 拆成各自独立的白卡（UI pack7：T-0237 的渠道半）。
-  只放页面级覆盖，globals.css 不动（UI-00 拆分中）。T-0919 起同全站白块：--shell-card-bg、圆角 --r-pop、无描边无阴影，格距 = 块间距 --wmod-gap。
-  断点沿用 globals.css 里 .chan-dash-kpi 的 6 → 3 → 2 列（容器宽 / 视口宽的规则不动），这里只去掉格间的线。
+  渠道页总览（UI-1226-丁二）：六个数是一条公用数字条；下面左漏斗、右胶囊三选一，两块同高、没有框。
+  只放页面级覆盖；数字条本身的样子在 26-kit.css。
 */
-:root:root:root:root .chan-dash { gap: var(--wmod-gap); }
-:root:root:root:root .chan-dash :is(.chan-dash-row2, .chan-dash-row3) { gap: var(--wmod-gap); }
+:root:root:root:root .chan-dash { gap: var(--s5); }
 .dl-parts > .chan-dash { margin-bottom: 0; }
-:root:root:root:root .chan-dash > .chan-dash-kpi { gap: var(--wmod-gap); border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
-:root:root:root:root .chan-dash > .chan-dash-kpi > .chan-dash-k:nth-child(n) { border: 0; border-radius: var(--r-pop); background: var(--shell-card-bg); box-shadow: none; overflow: hidden; }
 
-/*
-  UI-04（1213A）KPI 标签一行、说明进 ⓘ、副标题不留孤儿字。只在渠道页的 .chan-dash 里覆盖，不动 globals 里别处。
-  标签 = 文字（过长一行省略号）+ ⓘ（不缩、与文字隔 6px）；副标题按词折、pretty 不留末行单字（原 overflow-wrap: anywhere 会把一个字甩到下一行）。
-*/
-:root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-kk { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: visible; }
-:root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-kk-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-kk > .chan-dash-q { flex: none; margin: 0; }
-:root:root:root:root .chan-dash .chan-dash-kpi .chan-dash-ks { overflow-wrap: break-word; text-wrap: pretty; }
+/* 数字条：宽屏一条六个，中等三个两行，手机两列三行（不出 5 + 1 的孤格） */
+.chan-dash-nums .kit-metrics-l { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@container (max-width: 900px) { .chan-dash-nums .kit-metrics-l { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 560px) { .chan-dash-nums .kit-metrics-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.chan-dash-nums .kit-metric-k { white-space: nowrap; }
+.chan-dash-nums .kit-metric-v, .chan-dash-nums .kit-metric-n { max-width: 100%; }
+/* ⓘ 点击区 28（D05）。数字条裁掉溢出（收左缘分隔线），上下留一点，首行 ⓘ 和末行「去补录 ›」的点击区才不被裁 */
+.chan-dash-nums .kit-metrics { padding-block: var(--s2); }
+.chan-dash-nums .sc-info::after { content: ""; position: absolute; inset: calc((100% - var(--hit)) / 2); }
+:root:root:root:root .chan-dash .chan-dash-nums .chan-dash-kv { font: inherit; color: inherit; line-height: var(--lh-tight); white-space: normal; overflow: visible; }
+.chan-dash-nums .kit-metric-n { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+:root:root:root:root .chan-dash .chan-dash-nums .chan-dash-ks { overflow-wrap: break-word; text-wrap: pretty; }
 
-/* 手机（T-1105 U272）：六个大数字排成可左右滑的一行，每张 44% 宽、第三张露出一条边提示还有；容器可聚焦，方向键能滑。不加 scroll-snap：吸附会把刚滚进来的钮又拉出屏外 */
+/* 下面两块 */
+.chan-dash-duo { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: calc(var(--s5) * 2); row-gap: var(--s5); }
+@container (max-width: 760px) { .chan-dash-duo { grid-template-columns: minmax(0, 1fr); } }
+.chan-dash-side { display: flex; flex-direction: column; gap: var(--s3); }
+.chan-dash-tabs { align-self: flex-start; max-width: 100%; }
+.chan-dash-tab-dot { display: inline-block; margin-left: 6px; vertical-align: middle; }
+.chan-dash-panes { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); }
+.chan-dash-pane { grid-area: 1 / 1; min-width: 0; }
+.chan-dash-pane.is-off { visibility: hidden; }
+:root:root:root:root .chan-dash .chan-dash-pie { width: 128px; height: 128px; }
+:root:root:root:root .chan-dash .chan-dash-donut { gap: var(--s5); }
+:root:root:root:root .chan-dash .chan-dash-legend { max-width: 260px; gap: var(--s2); font-size: var(--fs-note); }
+:root:root:root:root .chan-dash .chan-dash-top { gap: var(--s3); font-size: var(--fs-note); }
 @media (max-width: 767px) {
-  :root:root:root:root .chan-dash > .chan-dash-kpi { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-  :root:root:root:root .chan-dash > .chan-dash-kpi > .chan-dash-k:nth-child(n) { flex: 0 0 44%; padding-inline: var(--s3); }
+  :root:root:root:root .chan-dash .chan-dash-pie { width: 96px; height: 96px; }
+  :root:root:root:root .chan-dash .chan-dash-donut { gap: var(--s3); }
+  :root:root .chan-dash-tabs .ant-segmented-item-label { min-height: var(--hit-touch); line-height: var(--hit-touch); }
 }
+
+/* 漏斗里夹着的两道转化和有效率：淡字，对齐进度条那一列 */
+:root:root:root:root .chan-dash .chan-dash-fun > .chan-dash-tier { display: grid; }
+.chan-dash-tier > .chan-dash-rate { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2); min-width: 0; margin: 0; font-size: var(--fs-note); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.chan-dash-rate small { font-size: var(--fs-min); }
+:root:root:root:root .chan-dash .chan-dash-rate .chan-dash-fun-side { color: var(--ink); font-size: var(--fs-note); font-weight: var(--fw-strong); }
 
 /* 漏斗数字点开的名单（T-1096）：一项两行，项目名 + 到达时间 / 客户 · 阶段 */
 .chan-fun-list { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; }
@@ -30,3 +49,8 @@
 .chan-fun-list li + li { border-top: 1px solid var(--line-soft); }
 .chan-fun-list-time, .chan-fun-list-sub { color: var(--text-muted); font-size: var(--fs-note); }
 .chan-fun-list-sub { grid-column: 1 / -1; }
+
+/* 手机页头：标题块（含子 / 主渠道、时间切换）独占一行，「主渠道 / 新建渠道」换到下一行靠右，两边都完整、点得到 */
+@media (max-width: 767px) {
+  .page-head:has(+ .chan-list) > :first-child { flex-basis: 100%; }
+}

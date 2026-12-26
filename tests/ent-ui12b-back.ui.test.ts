@@ -1,6 +1,6 @@
 /**
  * UI-12b 二级子页统一的返回（1216A）：合并申请、放回公海审批、重复客户处理、冷项目四页原来没有返回，
- * 现在和疑似重复、离职交接同一写法（.plans-back，左上、在标题之前）；左栏亮项：这四页各自挂在它的入口那一项上。
+ * 长相和公用页头自带的返回一样（.back-to-list，传给 PageHead 的「返回」，在标题之前）；左栏亮项：这四页各自挂在它的入口那一项上。
  * 环境变量 UI12B_SHOTS = 目录时顺手存截图（假数据，改前 = 把 PageBack 换成空）。不涉及日期。
  */
 import { 读全局样式 } from "./css-read";
@@ -116,7 +116,7 @@ describe("左栏当前项亮对，返回和左栏指向同一条线", () => {
       expect(s).toContain(`testid="${id}"`);
     }
     const 共用 = fs.readFileSync(path.resolve("src/components/PageBack.tsx"), "utf8");
-    expect(共用).toContain('className="plans-back"');
+    expect(共用).toContain('className="back-to-list"');
     expect(共用).not.toMatch(/title=|style=/);
   });
 });

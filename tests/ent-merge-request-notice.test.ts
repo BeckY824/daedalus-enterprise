@@ -106,7 +106,12 @@ describe("七种通知：谁收、怎么说", () => {
     expect((await 收到(丁))[0]).toMatchObject({ title: `乙发来合并申请：${两家}，要你同意`, body: expect.stringMatching(/^你是项目负责人，涉及你的 1 个项目。/) });
     expect(await 收到(乙)).toEqual([]);
 
+    // 消息联动：丙同意只标他自己「要你同意」那条，丁的不动
+    const 要同意 = `merge-req:${id}:收到`;
+    const 丁读 = async () => (await raw.entNotice.findFirstOrThrow({ where: { userId: 丁.id, dedupeKey: 要同意 } })).readAt;
     expect(await 处理合并申请(prisma, id, 丙, "同意", { 现在: 同意时 })).toMatchObject({ ok: true, 状态: 申请状态.待同意 });
+    expect((await raw.entNotice.findFirstOrThrow({ where: { userId: 丙.id, dedupeKey: 要同意 } })).readAt).not.toBeNull();
+    expect(await 丁读()).toBeNull();
     expect(await 收到(乙)).toEqual([{ title: `丙同意了你的合并申请：${两家}`, body: "还差 1 位同意", link: 合并申请页 }]);
     expect(await 标题们(丙)).toHaveLength(1);
 

@@ -9,7 +9,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCardName } from "./card-names";
 import { 计数题 } from "./ProjectFold";
-import { Button, Card, Input, Modal, Popconfirm, Space, Tag } from "antd";
+import { Button, Card, Input, Modal, Space, Tag } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import { 金额重填话 } from "@/lib/disabled-why";
 import { 金额 } from "@/lib/currency";
@@ -27,6 +27,7 @@ import CountUp from "@/components/CountUp";
 import { 跑给按钮, 框里原因, type 跑法 } from "./detail-note";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
+import { useConsequence } from "@/components/ConsequenceDialog";
 
 
 /** 提成卡的行、字段名是 globals.css 的 .pd-cm-row / .pd-cm-k（卡片改进第三阶段收成 68 列 + 隔 8）；分到每人那几行照旧用这份 */
@@ -83,8 +84,10 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   };
   // 设计语言 D5 · M11-a：折叠的卡都写条数。口径和「项目组（N）」一样 = 人数、含组长（每人 里组长也有一行）
 
+  const [问后果, 后果框] = useConsequence();
   return (
     <Card title={t.待判定 ? 卡名("提成") : 计数题(卡名("提成"), t.每人.length)} extra={t.异常不计 ? <Tag color="red">异常状态不计</Tag> : t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
+      {后果框}
       <div className="pd-cm-row"><span className="pd-cm-k">成交金额</span>{钱(固定成交 ?? t.成交金额)}{固定了 && 固定成交 !== t.成交金额 && <span style={淡}>（现在项目金额 {n成交(t.成交金额)}）</span>}</div>
       {金额口径 && <div className="pd-cm-row" data-testid="commission-basis"><span className="pd-cm-k">结算口径</span>按结算金额{t.结算金额比例 != null ? <span style={淡}>（比例 {t.结算金额比例}%）</span> : t.比例隐 ? null : <span style={淡}>（{待配比例话}）</span>}</div>}
       {!不摆底价 && <div className="pd-cm-row">
@@ -111,9 +114,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           <span className="pd-cm-k">提成</span>
           <span className="pd-cm-desc" title={线下结清文案}>{线下结清文案}</span>
           {t.能标线下结清 && (
-            <Popconfirm title="撤销后按系统规则计提；已在订单且填了底价的，会当场固定实际提成。确定撤销？" okText="撤销" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 标项目提成已线下结清(projectId, false), "已撤销")}>
-              <Button type="link" size="small" disabled={忙}>撤销标记</Button>
-            </Popconfirm>
+            <Button type="link" size="small" disabled={忙} onClick={() => void 问后果({ 题: "撤销提成已线下结清的标记？", 后果: [{ 标: "之后", 级: "警", 话: "撤销后按系统规则计提；已在订单且填了底价的，会当场固定实际提成" }], 是: "撤销", 危: false, 做: () => 跑给按钮(跑, () => 标项目提成已线下结清(projectId, false), "已撤销") })}>撤销标记</Button>
           )}
         </div>
       )}
@@ -123,12 +124,8 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           <span className="pd-cm-desc" title={待判定文案}>{待判定文案}</span>
           {t.能判待判定 && (
             <Space size={4} className="pd-cm-pending-act">
-              <Popconfirm title="确认这个项目的提成已经线下结清？确认后不在系统计提。" okText="线下已结清" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 判项目提成待判定(projectId, "线下"), "已记为线下已结清")}>
-                <Button type="link" size="small" disabled={忙}>线下已结清</Button>
-              </Popconfirm>
-              <Popconfirm title="按系统规则算提成？底价已填的，当场固定实际提成。" okText="系统算" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 判项目提成待判定(projectId, "系统算"), "已按系统算")}>
-                <Button type="link" size="small" disabled={忙}>系统算</Button>
-              </Popconfirm>
+              <Button type="link" size="small" disabled={忙} onClick={() => void 问后果({ 题: "记为提成已线下结清？", 后果: [{ 标: "之后", 级: "警", 话: "确认后不在系统计提" }], 是: "线下已结清", 危: false, 做: () => 跑给按钮(跑, () => 判项目提成待判定(projectId, "线下"), "已记为线下已结清") })}>线下已结清</Button>
+              <Button type="link" size="small" disabled={忙} onClick={() => void 问后果({ 题: "按系统规则算提成？", 后果: [{ 标: "之后", 级: "警", 话: "底价已填的，当场固定实际提成" }], 是: "系统算", 危: false, 做: () => 跑给按钮(跑, () => 判项目提成待判定(projectId, "系统算"), "已按系统算") })}>系统算</Button>
             </Space>
           )}
         </div>
@@ -173,10 +170,10 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       </div>
       {t.每人.length > 1 && <SplitBar 段们={t.每人.filter((x) => !x.组长).map((x) => ({ userId: x.userId, name: x.name, 比例: x.比例 }))} 组长名={t.每人.find((x) => x.组长)?.name} />}
       {t.每人.map((x) => (
-        <div key={x.userId} style={{ ...行样, marginBottom: 4 }}>
-          <span style={{ flex: "1 1 120px", minWidth: 0, overflowWrap: "anywhere" }}>{x.name}{x.组长 && <Tag style={{ marginLeft: 6 }}>项目负责人</Tag>}</span>
-          <span style={{ flex: "0 0 64px", textAlign: "right" }}>{x.比例}%</span>
-          <span style={{ flex: "0 0 auto", minWidth: 96, textAlign: "right" }}>{钱(x.金额)}</span>
+        <div key={x.userId} className="pd-cm-share">
+          <span>{x.name}{x.组长 && <Tag style={{ marginLeft: 6 }}>项目负责人</Tag>}</span>
+          <span>{x.比例}%</span>
+          <span>{钱(x.金额)}</span>
         </div>
       ))}
       <div style={{ ...淡, marginTop: 4 }}>项目负责人把提成按比例分给已进组的组员，剩下的归项目负责人{固定了 ? "" : "；金额按预估算，赢单后按实际提成算"}</div>
@@ -184,9 +181,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       )}
       {!t.线下结清 && !t.待判定 && t.能标线下结清 && (
         <div className="pd-cm-row">
-          <Popconfirm title="标记后，这个项目不再在系统里计提成（底价照样能填），以后可以撤销。确定标记？" okText="标记" cancelText="取消" onConfirm={() => 跑给按钮(跑, () => 标项目提成已线下结清(projectId, true), "已标记")}>
-            <Button type="link" size="small" disabled={忙}>标记为提成已线下结清</Button>
-          </Popconfirm>
+          <Button type="link" size="small" disabled={忙} onClick={() => void 问后果({ 题: "标记为提成已线下结清？", 后果: [{ 标: "之后", 级: "警", 话: "标记后这个项目不再在系统里计提成（底价照样能填），以后可以撤销" }], 是: "标记", 危: false, 做: () => 跑给按钮(跑, () => 标项目提成已线下结清(projectId, true), "已标记") })}>标记为提成已线下结清</Button>
         </div>
       )}
 

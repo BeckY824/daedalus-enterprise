@@ -374,7 +374,7 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
   // 看、改一起问：「看」那半只走一遍（同 认父记录({ projectId }, false / true)：改 = 看得到且 能管项目）
   const 底 = await 认项目看(projectId, 页面看得到的客户);
   if ("错" in 底 || (await 项目附件被遮(底.我, projectId))) return null;
-  const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId, 底.只本人传的, await 签好件看不了(projectId)), 权限组织()]);
+  const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId, 底.只本人传的, () => 签好件看不了(projectId)), 权限组织()]);
   return { ...个数, 只读: !能管项目(底.我, 底.p, org) };
 }
 

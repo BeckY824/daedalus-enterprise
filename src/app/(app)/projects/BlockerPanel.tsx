@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Dropdown, Input, Modal, Select, Space, Timeline, Tooltip } from "antd";
-import { MoreOutlined } from "@ant-design/icons";
+import { MoreOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import SaveButton from "@/components/SaveButton";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";

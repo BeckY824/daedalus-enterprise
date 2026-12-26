@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import type { 谁 } from "@/lib/team-scope";
 import { 全公司查号, 回收站里查号, 回收站里有提示, 撞号结论 } from "./contact-dedupe";
 import { 公海话按角色 } from "./pool-say";
+import { 名字打码器 } from "./name-mask";
 import { 跨类键 } from "./contact-dedupe";
 import { 清微信 } from "./contact-format";
 
@@ -23,7 +24,7 @@ export async function 客户电话撞号(db: 库, customerId: string | undefined
   return 这类撞号(db, customerId, "手机号", "手机号", 号, 我, 读的我);
 }
 
-export type 撞着 = { 叫法: string; 类型: "手机号" | "邮箱" | "微信"; 值: string; 键: string; 提示: string };
+export type 撞着 = { 叫法: string; 类型: "手机号" | "邮箱" | "微信"; 值: string; 键: string; 提示: string; /** 撞的那位（看得到才有） */ 客户id?: string | null };
 
 /** 只查不组话（写事务里能用：组话要另外读库）。回收站那句过 公海话按角色 原样不变 */
 async function 这类撞着(db: 库, customerId: string | undefined, 类型: 撞着["类型"], 叫法: string, 号: { 值: string; 键: string }, 我: string, 读的我: 谁 | null): Promise<撞着 | null> {
@@ -31,13 +32,13 @@ async function 这类撞着(db: 库, customerId: string | undefined, 类型: 撞
   const ids = await 全公司查号(db, 类型, 号.值, 号.键, customerId);
   // 子表里挂在回收站客户上的行也会查出 id，首条认不出（看不到删了的）= 在用的没撞，往下看回收站
   const 论 = ids.length ? await 撞号结论(db, ids, 我, 读的我, 号.值) : null;
-  if (论 && 论.状态 !== "首次录入") return { 叫法, 类型, 值: 号.值, 键: 号.键, 提示: 论.提示 };
+  if (论 && 论.状态 !== "首次录入") return { 叫法, 类型, 值: 号.值, 键: 号.键, 提示: 论.提示, 客户id: 论.撞?.id };
   if ((await 回收站里查号(db, 类型, 号.值, 号.键, customerId)).length) return { 叫法, 类型, 值: 号.值, 键: 号.键, 提示: 回收站里有提示 };
   return null;
 }
 
-/** 给人看的那句；在事务外调 */
-export const 撞着话 = async ({ 叫法, 类型, 值, 键, 提示 }: 撞着, 我: string): Promise<string> => `${叫法} ${值}：${await 公海话按角色(提示, { id: 我 }, { 类型, 值, 键 })}`;
+/** 给人看的那句；在事务外调。提示是事务里组的、客户名没按人打码，在这里补（T-1099）；值是人自己交的，原样 */
+export const 撞着话 = async ({ 叫法, 类型, 值, 键, 提示, 客户id }: 撞着, 我: string): Promise<string> => `${叫法} ${值}：${(await 名字打码器(我)).名(await 公海话按角色(提示, { id: 我 }, { 类型, 值, 键 }), 客户id)}`;
 
 async function 这类撞号(db: 库, customerId: string | undefined, 类型: 撞着["类型"], 叫法: string, 号: { 值: string; 键: string }, 我: string, 读的我: 谁 | null): Promise<string | null> {
   const 撞 = await 这类撞着(db, customerId, 类型, 叫法, 号, 我, 读的我);

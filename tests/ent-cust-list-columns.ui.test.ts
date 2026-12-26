@@ -868,7 +868,8 @@ it("疑似重复入口（12-08 UI-1208e A1 起是页头胶囊 .cust-dupe-pill）
       // 旧的淡链（.cust-dupe-a）已删，任何情形都不再出现
       expect(await page.locator(".cust-dupe-a").count()).toBe(0);
       if (有) {
-        expect((await 钮.innerText()).trim()).toBe("疑似重复 3 ›");
+        expect((await 钮.innerText()).trim()).toBe("疑似重复 3");
+        expect(await 钮.locator(".anticon-right").count()).toBe(1);
         await 钮.click();
         await page.waitForFunction(() => (window as unknown as { __push?: string }).__push !== undefined);
         expect(await page.evaluate(() => (window as unknown as { __push?: string }).__push)).toBe("/customers/dupes");
@@ -1152,13 +1153,14 @@ const 开页 = async (w: number, 预设?: () => void) => {
   await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" });
   return page;
 };
-it("UI-08 1a：跟进计划按钮要跟 0 条也在页头（1440 宽字和灰色 0 都在）", async () => {
+it("UI-08 1a：跟进计划按钮要跟 0 条也在页头（1440 宽字在、0 不摆圆标）", async () => {
   const page = await 开页(1440);
   try {
     const 钮 = page.getByRole("button", { name: /跟进计划和待办，要跟 0 条/ });
     await 钮.waitFor();
-    expect((await 钮.innerText()).replace(/\s+/g, "")).toBe("跟进计划0");
-    expect(await 钮.locator(".cust-head-follow-n.is-calm").count()).toBe(1);
+    // UI-1226 丑二：0 的灰底圆标不摆（用户 12-25 一轮审看＋总控看图）
+    expect((await 钮.innerText()).replace(/\s+/g, "")).toBe("跟进计划");
+    expect(await 钮.locator(".cust-head-follow-n").count()).toBe(0);
   } finally { await page.close(); }
 });
 it("UI-08 1b：三态开着、某行没有回收状态标签 → 格里写「—」不留空白", async () => {
@@ -1588,5 +1590,23 @@ it.each([1280, 390])("%i 宽 有在途删除申请的行：名字旁写「已申
     expect(await page.locator(".cust-star").filter({ visible: true }).count()).toBe(3);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("UI-1226 丑二：1440 客户列表多出来的宽给「最近跟进」，放得下「今天 03:19 · 电话沟通…」、表格不横滚", async () => {
+  const page = await 开页(1440, () => { (window as unknown as { __一句: Record<string, string> }).__一句 = { c1: "电话沟通后约了下周线上演示，对方想先看同行业的用法" }; });
+  try {
+    // 真页面 1440 的表框宽 1208（侧栏和页边距之后）
+    await page.addStyleTag({ content: "#root{margin-left:212px;padding:0 10px}" });
+    await page.waitForTimeout(500);
+    const 量 = await page.locator(".follow-cell").first().evaluate((e) => {
+      const 尺 = document.createElement("span"); 尺.style.whiteSpace = "nowrap"; 尺.textContent = "今天 03:19 · 电话沟通…"; e.parentElement!.appendChild(尺);
+      const 要 = 尺.getBoundingClientRect().width; 尺.remove();
+      const 框 = e.closest(".ant-table-content")!;
+      return { 字号: getComputedStyle(e).fontSize, 字体: getComputedStyle(e).fontFamily.slice(0, 40), 有: e.clientWidth, 要, 内容: 框.scrollWidth, 容器: 框.clientWidth };
+    });
+    console.log("[丑二] 最近跟进", JSON.stringify(量));
+    expect(量.有).toBeGreaterThanOrEqual(量.要);
+    expect(量.内容).toBeLessThanOrEqual(量.容器);
   } finally { await page.close(); }
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import PageBack from "@/components/PageBack";
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item";
 import { useListKeep } from "@/lib/list-keep";
@@ -7,11 +8,14 @@ import { useBusinessTimeZone } from "@/lib/business-client";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Segmented, Space, Button, Tag } from "antd";
-import { ArrowLeftOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
-import { PageHead, RowLink, UserCell } from "@/components/ui";
+import { Segmented, Space } from "antd";
+import { CheckCircleOutlined, RightOutlined } from "@/components/icons";
+import { PageHead } from "@/components/ui";
+import { MetricStrip, Section, TaskList, TaskRow } from "@/components/kit";
+import { InfoTip } from "@/components/SchemeC";
+import { businessValueOf } from "@/lib/business-clock";
 import EmptyState from "@/components/EmptyState";
-import { fmtDateTime } from "@/lib/utils";
+import { dayjs, fmtDateTime } from "@/lib/utils";
 import { 每批, 组名, 写每组, 分组 } from "@/lib/plans-groups";
 import type { 轻行 as 轻列表行 } from "@/lib/plans-page";
 import { 类型对方式 } from "@/lib/follow-method";
@@ -19,14 +23,12 @@ import { 解轻, type 紧轻 } from "@/lib/plans-light";
 import { toggleTask, completePlan, deletePlan, deleteTask } from "../../customers/[id]/actions";
 import TaskForm from "../../customers/[id]/TaskForm";
 import NewPlanButton from "./NewPlanButton";
-import InlineConfirm from "@/components/InlineConfirm";
 import PlanForm from "../../customers/[id]/PlanForm";
-import { 截止说法 } from "@/lib/deadline";
 import { type 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 滚法 } from "@/lib/reduced-motion";
 import { showUndo } from "@/components/UndoBar";
-import PlansProjectGroup from "./PlansProjectGroup";
-import CustomerLink, { 客户名样式 } from "./CustomerLink";
+import PlanGroup, { type 待取 } from "./PlanGroup";
+import { useCustomerHref } from "./CustomerLink";
 import { 合项目, type 项目轻 } from "@/lib/plans-project-light";
 
 
@@ -99,7 +101,9 @@ export type 已完成 = {
 };
 
 /** 待办和跟进计划在这一页是同一件事：「我接下来要做的」。只是完成的方式不同 */
-type 事项 = {
+export type 页签名 = "逾期" | "今天" | "之后";
+
+export type 事项 = {
   key: string;
   kind: "plan" | "task";
   id: string;
@@ -173,6 +177,9 @@ export default 看别人时收(function PlansView({
   存下一步,
   嵌入 = false,
   刷新,
+  直达,
+  页签: 外页签,
+  set页签,
 }: {
   plans: Plan[];
   tasks: Task[];
@@ -225,7 +232,13 @@ export default 看别人时收(function PlansView({
   嵌入?: boolean;
   /** 嵌入时用：重新取抽屉数据；「再看 N 条」带上新的每组写法 n */
   刷新?: (n?: string) => void;
+  /** 整页 ?when=：从抽屉「看全部计划」带着页签过来，只管这一次进入 */
+  直达?: "逾期" | "今天";
+  /** 抽屉里的页签（逾期 / 今天 / 之后）：抽屉壳拿着，底部链接和开回原样都要用 */
+  页签?: 页签名;
+  set页签?: (v: 页签名) => void;
 }) {
+  const 客户地址 = useCustomerHref();
   const 进不了 = useMemo(() => new Set(进不了的客户), [进不了的客户]);
   const 改不了 = useMemo(() => new Set(改不了的客户), [改不了的客户]);
   const 我的项目客户 = useMemo(() => new Set(我负责项目的客户), [我负责项目的客户]);
@@ -241,8 +254,9 @@ export default 看别人时收(function PlansView({
   const [记的scope, 记scope] = useListKeep<string | number>(全员 ? "list-keep:plans:scope-all" : "list-keep:plans:scope", 全员 ? "全部成员" : "我的");
   // ?scope=mine 只管这一次进入：用户自己点了「我的 / 全部成员」就交还给记忆那份
   const [强制我的, set强制我的] = useState(只看我的 && !全员);
-  const scope = 强制我的 ? "我的" : 记的scope;
-  const setScope = (v: string | number) => { set强制我的(false); 记scope(v); };
+  // 抽屉里只看我的（全部成员、已完成在整页看）
+  const scope = 嵌入 || 强制我的 ? "我的" : 记的scope;
+  const setScope = (v: string | number) => { 换掉入口参数(); set强制我的(false); 记scope(v); };
   /**
    * 看待办还是看做完的。
    *
@@ -250,7 +264,30 @@ export default 看别人时收(function PlansView({
    * 没有任何地方答得上来（2026-09-18 问到的）。默认仍然是「待办」：
    * 这一页首先是今天要干什么，回顾是第二位的。
    */
-  const [看, set看] = useListKeep<string | number>("list-keep:plans:view", "待办");
+  const [记的看, set看] = useListKeep<string | number>("list-keep:plans:view", "待办");
+  /** 数字条筛哪一段；从客户页头 / 抽屉进来（?scope=mine、?when=）这一次先按带来的，点了才交还给记忆 */
+  const [记的when, 记when] = useListKeep<string>("list-keep:plans:when", "全部");
+  const [带来when, set带来when] = useState<string | null>(直达 ?? (只看我的 ? "全部" : null));
+  const when = 带来when ?? 记的when;
+  /** 带着筛选进来的是来看待办的：记着「已完成」这一次也先按「待办」，自己点了切换才交还给记忆 */
+  const [带来看, set带来看] = useState(带来when !== null);
+  const 看 = 嵌入 || 带来看 ? "待办" : 记的看;
+  const 切看 = (v: string | number) => { 换掉入口参数(); set带来看(false); set看(v); };
+  const setWhen = (v: string) => { 换掉入口参数(); set带来when(null); 记when(v); 切看("待办"); };
+  /**
+   * 用户自己切换了：把地址里入口带来的 scope=mine、when 换掉（不新增历史），点进客户再返回不会又按入口的来；
+   * 眼下按入口摆着的那两样记下来，返回看到的和刚才一样。走 router.replace：Next 缓存里那一页的参数要一起换
+   */
+  function 换掉入口参数() {
+    if (嵌入) return;
+    const p = new URLSearchParams(window.location.search);
+    if (p.get("scope") !== "mine" && !p.has("when")) return;
+    if (p.get("scope") === "mine") p.delete("scope");
+    p.delete("when");
+    if (强制我的) 记scope("我的");
+    if (带来when !== null) 记when(带来when);
+    router.replace(`${window.location.pathname}${p.size ? `?${p}` : ""}`, { scroll: false });
+  }
   /** 刚点过完成、还留在原地的那几条 */
   const [刚完成, set刚完成] = useState<string[]>([]);
   /** 「排下一次」给哪一位排：完成一条计划之后撤销条上点进来（审查 M10；默认 3 天后，P-界面-34） */
@@ -315,14 +352,14 @@ export default 看别人时收(function PlansView({
   const 已水合 = useSyncExternalStore(无订阅, () => true, () => false);
   /** 刚建的那条计划：等它出现在列表里亮两秒（和 DataList 的 row-fresh 同一个样子） */
   const [刚建, set刚建] = useState<string | null>(null);
-  const 刚建那行 = useRef<HTMLDivElement | null>(null);
+  const 根 = useRef<HTMLDivElement>(null);
   /** 这一页上新建过的：分批时排在第 N 条之后也一直摆着，不然亮完两秒就从眼前没了 */
   const [新建过, set新建过] = useState<string[]>([]);
   const 刚建到了 = 刚建 !== null && 详.has(刚建);
   useEffect(() => {
     if (!刚建到了) return;
     // 排在下面几组的时候人看不见它：滚到眼前。减弱动态时直接跳过去，不滑
-    刚建那行.current?.scrollIntoView({ block: "nearest", behavior: 滚法() });
+    根.current?.querySelector(`[data-testid="${刚建}"]`)?.scrollIntoView({ block: "nearest", behavior: 滚法() });
     const t = setTimeout(() => set刚建(null), 2000);
     return () => clearTimeout(t);
   }, [刚建到了]);
@@ -438,93 +475,151 @@ export default 看别人时收(function PlansView({
   // 待办空、但做完的有一堆时，不该说「还没有排任何跟进」——那是句不对的话
   const 空了 = 全部.length === 0 && done.length === 0 && 项目下一步.length === 0;
 
-  return (
-    <div className={嵌入 ? "plans-embed" : "plans-page wmod-page"}>
-      {/* 「沟通记录」主页 11-15 删了（沟通在客户档案里看）：页头只剩「新建计划」。
-          「新建计划」就地弹框、第一格挑人；「上次谈到哪儿」跟着挑中的人进框里。
-          UI-1208e B1 方案 C：整页限定居中阅读宽 + 「返回客户列表」；嵌入抽屉时没有页头，新建钮在正文顶 */}
-      {嵌入 ? (
-        <div className="plans-embed-bar">
-          <span className="plans-embed-sub">{`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}</span>
-          {!只能看 && <NewPlanButton 小 挡话={新建挡话} onClick={() => set新建开着(true)} />}
+  // 明天只在页面上从「本周 / 以后」里拆出来，服务端的四组和分批不动
+  const 明天末 = dayjs().add(1, "day").endOf("day").valueOf();
+  const 是明天 = (时间: string | null | undefined) => !!时间 && businessValueOf(时间) < 明天末;
+  const 行时间 = new Map(全部.map((x) => [x.key, x.时间]));
+  const 拆 = (g: (typeof 组名)[number]) => {
+    const 晚 = g === "本周" || g === "以后";
+    const 条 = 组[g], 项 = 项目组[g];
+    const 明 = (时间: string | null | undefined) => 晚 && 是明天(时间);
+    return {
+      行: 摆[g].行.filter((x) => !明(行时间.get(x.key))), 明行: 摆[g].行.filter((x) => 明(行时间.get(x.key))),
+      项目: 项.filter((x) => !明(x.有效时刻 ?? x.时间)), 明项目: 项.filter((x) => 明(x.有效时刻 ?? x.时间)),
+      共: 条.filter((x) => !明(x.时间)).length, 明共: 条.filter((x) => 明(x.时间)).length,
+    };
+  };
+  const 拆好 = { 逾期: 拆("逾期"), 今天: 拆("今天"), 本周: 拆("本周"), 以后: 拆("以后") };
+  const 件数 = (g: (typeof 组名)[number]) => 组[g].length + 项目组[g].length;
+  const 页签: 页签名 = 外页签 ?? (件数("逾期") ? "逾期" : 件数("今天") ? "今天" : 件数("本周") + 件数("以后") ? "之后" : "逾期");
+  /** 这一屏摆哪几个原组 */
+  const 要: readonly string[] = 嵌入
+    ? (页签 === "之后" ? ["本周", "以后"] : [页签])
+    : (when === "全部" ? 组名 : [when]);
+  const 明源 = (["本周", "以后"] as const).filter((g) => 要.includes(g));
+  const 明 = {
+    行: 明源.flatMap((g) => 拆好[g].明行), 项目: 明源.flatMap((g) => 拆好[g].明项目), 共: 明源.reduce((n, g) => n + 拆好[g].明共, 0),
+  };
+  const 有 = (x: { 行: unknown[]; 项目: unknown[]; 共: number }) => x.共 + x.项目.length + x.行.length > 0;
+  /** 「再看」挂在原组靠后的那一节上；那一节一条都不摆时挂「明天」 */
+  const 再看项 = (g: (typeof 组名)[number]) => ({ key: g, 还有: 摆[g].还有, 做: () => 再看(组名.indexOf(g)) });
+  const 节 = [
+    ...(要.includes("逾期") ? [{ 名: "逾期", 说明: `${scope === "我的" ? "我名下" : "全部成员"}，计划时间已经过去了，先处理这些`, 空话: "没有逾期的，都跟上了", ...拆好.逾期, 更多: [再看项("逾期")] }] : []),
+    ...(要.includes("今天") ? [{ 名: "今天", 说明: "今天之内要做的", 空话: "今天没有排计划", ...拆好.今天, 更多: [再看项("今天")] }] : []),
+    ...(有(明) ? [{ 名: "明天", 说明: "明天要做的", 空话: "", ...明, 更多: 明源.filter((g) => !有(拆好[g])).map(再看项) }] : []),
+    ...(要.includes("本周") && (有(拆好.本周) || !拆好.本周.明共 && !拆好.本周.明项目.length) ? [{ 名: "本周", 说明: "这周剩下的几天", 空话: "这周剩下的几天还没排", ...拆好.本周, 更多: [再看项("本周")] }] : []),
+    ...(要.includes("以后") && 有(拆好.以后) ? [{ 名: "以后", 说明: "更远的，和还没定时间的", 空话: "没有更远的", ...拆好.以后, 更多: [再看项("以后")] }] : []),
+  ];
+  /** 只筛一段而这一段什么都没有：给一句话和「看全部」 */
+  const 筛空 = !嵌入 && when !== "全部" && !节.some(有);
+
+  const 清单 = String(看).startsWith("已完成") ? (
+    <Section testid="plans-done" 标题={<>做完的<InfoTip text="按实际完成时间倒序，最多 200 条；旧时间未知的排后" /></>} 数={我的已完成.length}>
+      {我的已完成.length === 0 ? (
+        <div className="plan-empty">{scope === "我的" ? "你还没完成过计划或待办" : "还没有完成过的"}</div>
+      ) : (
+        <div className="plans-list">
+          <TaskList label="做完的">
+            {我的已完成.map((x) => (
+              <TaskRow
+                key={x.key}
+                testid={x.key}
+                标题={x.标题}
+                图标={<CheckCircleOutlined className="plans-done-ic" />}
+                客户={进不了.has(x.customerId) ? undefined : { href: `/customers/${x.customerId}`, 名: x.customerName }}
+                方式={[
+                  ...(进不了.has(x.customerId) ? [x.customerName] : []),
+                  x.方式 ? 方式话(x.方式) : x.kind === "plan" ? "跟进计划" : "待办",
+                  ...(!只有我 && scope === "全部成员" ? [x.ownerName] : []),
+                  // 原定什么时候做，和实际什么时候做完，是两件事——两个都留着
+                  ...(x.计划时间 ? [`原定 ${fmtDateTime(x.计划时间)}`] : []),
+                ].join(" · ")}
+                时间={{ 短: x.完成时间 ? `${fmtDateTime(x.完成时间)} 完成` : "已完成 · 完成时间未记录" }}
+              />
+            ))}
+          </TaskList>
         </div>
+      )}
+    </Section>
+  ) : (
+    <>
+      {节.map((s) => (
+        <PlanGroup
+          key={s.名} 名={s.名} 说明={s.说明} 空话={s.空话} 行={s.行} 项目={s.项目} 共={s.共} 更多={s.更多}
+          带标题={!嵌入 || 页签 === "之后"}
+          meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 客户地址={客户地址}
+          存下一步={只能看 ? undefined : 存下一步} 补详情={补详情} 翻着={翻着} 没取到={没取到 ? 重取 : undefined}
+          完成={点完成} 刚完成={刚完成} 刚建={刚建} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错}
+        />
+      ))}
+      {筛空 && <button type="button" className="plan-switch" onClick={() => setWhen("全部")}>看全部 <RightOutlined aria-hidden /></button>}
+    </>
+  );
+
+  const 项目总数话 = 项目下一步总数 !== undefined && scope !== "我的" && <div className="plans-embed-sub" data-testid="plans-project-total">{`项目下一步共 ${项目下一步总数} 个，这里列最近的 ${项目下一步.length} 个`}</div>;
+  const 空屏 = (
+    <EmptyState
+      title="还没有排任何跟进"
+      hint="排好之后，到时间了这一页会把它顶到最前面"
+      primary={只能看 || 新建挡话 ? undefined : { label: "排第一条计划", onClick: () => set新建开着(true) }}
+    />
+  );
+
+  return (
+    <div ref={根} className={嵌入 ? "plans-embed" : "plans-page wmod-page"}>
+      {嵌入 ? (
+        <>
+          <div className="plans-embed-bar">
+            <Segmented
+              value={页签} onChange={(v) => set页签?.(v as 页签名)}
+              options={(["逾期", "今天", "之后"] as const).map((t) => {
+                const n = t === "之后" ? 件数("本周") + 件数("以后") : 件数(t);
+                return { value: t, label: n ? `${t} ${n}` : t };
+              })}
+            />
+            {!只能看 && <NewPlanButton 小 挡话={新建挡话} onClick={() => set新建开着(true)} />}
+          </div>
+          {空了 ? 空屏 : 节.some(有) ? 清单 : <div className="plan-empty">{页签 === "逾期" ? "没有逾期的，都跟上了" : 页签 === "今天" ? "今天没有排计划" : "之后还没排"}</div>}
+        </>
       ) : (
         <>
-          <Link href="/customers" className="plans-back"><ArrowLeftOutlined />返回客户列表</Link>
           <PageHead
+            返回={<PageBack href="/customers" 文字="返回客户列表" testid="back-to-list" />}
             title="跟进计划"
             subtitle={`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}
-            extra={只能看 ? undefined : <Space><NewPlanButton 挡话={新建挡话} onClick={() => set新建开着(true)} /></Space>}
+            extra={只能看 ? undefined : <NewPlanButton 挡话={新建挡话} onClick={() => set新建开着(true)} />}
           />
-        </>
-      )}
-
-      {项目下一步总数 !== undefined && scope !== "我的" && <div className="plans-embed-sub" data-testid="plans-project-total">{`项目下一步共 ${项目下一步总数} 个，这里列最近的 ${项目下一步.length} 个`}</div>}
-      {空了 ? (
-        <div className={嵌入 ? "card-soft" : "wmod"}>
-          <EmptyState
-            title="还没有排任何跟进"
-            hint={`跟进计划是「下次什么时候、找谁、谈什么」。排好之后，到时间了这一页会把它顶到最前面。`}
-            primary={只能看 || 新建挡话 ? undefined : { label: "排第一条计划", onClick: () => set新建开着(true) }}
-          />
-        </div>
-      ) : (
-        <>
-          <Space wrap className="plans-bar wmod-gapbar">
-            {/* 值固定「待办 / 已完成」、字上带数：记下来的值不跟着条数变（29R 推广） */}
-            <Segmented value={String(看).startsWith("已完成") ? "已完成" : "待办"} onChange={set看} options={[{ value: "待办", label: "待办" }, { value: "已完成", label: `已完成${我的已完成.length ? ` ${我的已完成.length}` : ""}` }]} />
-            {!只有我 && <Segmented value={scope} onChange={setScope} options={["我的", "全部成员"]} />}
-            {/* 自己名下空、团队里却有一堆的时候要说一声。
-                三组全写着「这一组是空的」，人会以为整个团队都没排 */}
-            {看 === "待办" && scope === "我的" && 我的.length === 0 && 全部.length > 0 && (
-              <button type="button" className="plan-switch" onClick={() => setScope("全部成员")}>
-                你名下没有；全部成员还有 {全部.length} 条 ›
-              </button>
-            )}
-          </Space>
-
-          {String(看).startsWith("已完成") ? (
-            <div className="plans">
-              <section className="plan-g">
-                <div className="plan-g-h">
-                  <b>做完的</b>
-                  <span className="plan-g-n">{我的已完成.length}</span>
-                  <span className="plan-g-s">按实际完成时间倒序，最多 200 条；旧时间未知的排后</span>
-                </div>
-                {我的已完成.length === 0 ? (
-                  <div className="plan-empty">{scope === "我的" ? "你还没完成过计划或待办" : "还没有完成过的"}</div>
-                ) : (
-                  我的已完成.map((x) => (
-                    <div key={x.key} className="plan-row plan-row-was">
-                      <CheckCircleOutlined style={{ color: "var(--success)" }} />
-                      <span className="plan-row-m">
-                        <span className="plan-row-t">{x.标题}</span>
-                        <span className="plan-row-s">
-                          {进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <RowLink href={`/customers/${x.customerId}`} style={客户名样式}>{x.customerName}</RowLink>}
-                          {x.方式 && <Tag style={{ margin: 0 }}>{方式话(x.方式)}</Tag>}
-                          <Tag style={{ margin: 0 }}>{x.kind === "plan" ? "跟进计划" : "待办"}</Tag>
-                          {/* 原定什么时候做，和实际什么时候做完，是两件事——两个都留着 */}
-                          {x.计划时间 && <span className="plan-row-was-p">原定 {fmtDateTime(x.计划时间)}</span>}
-                        </span>
-                      </span>
-                      {!只有我 && scope === "全部成员" && <UserCell name={x.ownerName} size={22} />}
-                      <span className="plan-row-d">{x.完成时间 ? `${fmtDateTime(x.完成时间)} 完成` : "已完成 · 完成时间未记录"}</span>
-                    </div>
-                  ))
+          {项目总数话}
+          {空了 ? <div className="wmod wmod-pad">{空屏}</div> : (
+            <div className="wmod-stack">
+              <div className="wmod wmod-bar">
+                <MetricStrip
+                  label="按时间筛"
+                  项={(["逾期", "今天", "本周", "全部"] as const).map((k) => {
+                    const 项 = k === "全部" ? 组名.reduce((n, g) => n + 项目组[g].length, 0) : 项目组[k].length;
+                    return {
+                      key: k, testid: `plans-m-${k}`, 标签: k, 数: k === "全部" ? 我的.length : 组[k].length, 注: 项 > 0 ? `项目下一步 ${项}` : undefined,
+                      语气: k === "逾期" ? ("逾期" as const) : undefined, 选中: when === k && !String(看).startsWith("已完成"),
+                      点: () => setWhen(when === k && !String(看).startsWith("已完成") ? "全部" : k),
+                    };
+                  })}
+                />
+              </div>
+              <div className="wmod wmod-pad">
+              <Space wrap className="plans-bar">
+                {/* 值固定「待办 / 已完成」、字上带数：记下来的值不跟着条数变（29R 推广） */}
+                <Segmented value={String(看).startsWith("已完成") ? "已完成" : "待办"} onChange={切看} options={[{ value: "待办", label: "待办" }, { value: "已完成", label: `已完成${我的已完成.length ? ` ${我的已完成.length}` : ""}` }]} />
+                {!只有我 && <Segmented value={scope} onChange={setScope} options={["我的", "全部成员"]} />}
+                {/* 自己名下空、团队里却有一堆的时候要说一声，不然人会以为整个团队都没排 */}
+                {看 === "待办" && scope === "我的" && 我的.length === 0 && 全部.length > 0 && (
+                  <button type="button" className="plan-switch" onClick={() => setScope("全部成员")}>
+                    你名下没有；全部成员还有 {全部.length} 条 <RightOutlined aria-hidden />
+                  </button>
                 )}
-              </section>
+              </Space>
+              {清单}
+              </div>
             </div>
-          ) : (
-          <div className="plans">
-            {/* 三组的空文案各不相同：全写「这一组是空的」，人分不出
-                「今天没排」和「已经全做完了」——那是两件完全不同的事 */}
-            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="逾期" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明={`${scope === "我的" ? "我名下" : "全部成员"}，计划时间已经过去了，先处理这些`} 空话="没有逾期的，都跟上了" 行={摆.逾期.行} 项目={项目组.逾期} 存下一步={存下一步} 共={组.逾期.length} 还有={摆.逾期.还有} 再看={() => 再看(0)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 危险 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} 补详情={补详情} />
-            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="今天" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="今天之内要做的" 空话="今天没有排计划" 行={摆.今天.行} 项目={项目组.今天} 存下一步={存下一步} 共={组.今天.length} 还有={摆.今天.还有} 再看={() => 再看(1)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} 补详情={补详情} />
-            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="本周" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="这周剩下的几天" 空话="这周剩下的几天还没排" 行={摆.本周.行} 项目={项目组.本周} 存下一步={存下一步} 共={组.本周.length} 还有={摆.本周.还有} 再看={() => 再看(2)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} 补详情={补详情} />
-            {组.以后.length + 项目组.以后.length > 0 && (
-              <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="以后" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="更远的，和还没定时间的" 空话="没有更远的" 行={摆.以后.行} 项目={项目组.以后} 存下一步={存下一步} 共={组.以后.length} 还有={摆.以后.还有} 再看={() => 再看(3)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} 补详情={补详情} />
-            )}
-          </div>
           )}
         </>
       )}
@@ -551,12 +646,12 @@ export default 看别人时收(function PlansView({
         />
       )}
       <PlanForm
-        open={新建开着 && 已水合 && !新建挡话}
+        open={新建开着 && 已水合 && !新建挡话 && !只能看}
         onClose={() => set新建开着(false)}
         onSaved={(id) => {
           set新建开着(false);
           // 新的一条在「待办」里；人正看着「已完成」的话切回来，不然亮的那行看不见
-          set看("待办");
+          切看("待办");
           if (id) { set刚建(`plan:${id}`); set新建过((v) => [...v, `plan:${id}`]); }
           刷新页();
         }}
@@ -566,141 +661,3 @@ export default 看别人时收(function PlansView({
     </div>
   );
 }, { 只能看: true, 存下一步: undefined, 直接新建: false });
-
-/** 分批时要摆、详情还在路上的那一行 */
-type 待取 = { key: string; 待取: true };
-
-function 组块({
-  meId, 管理员, 公海事项锁, 进不了, 改不了, 我的项目客户, 名, 说明, 空话, 行, 项目, 存下一步, 共, 还有, 再看, 翻着, 没取到, 危险, 完成, 补详情, 刚完成, 刚建, 刚建那行, scope, 只有我, 改, 删, 收起, 行错, 只能看 = false,
-}: {
-  /** 改这一条：计划开计划表单，待办开待办表单（2026-10-02 排查 3-4：原来计划页上只能「完成」） */
-  改: (x: 事项) => void;
-  删: (x: 事项) => Promise<{ ok: false; error: string } | void>;
-  名: string;
-  说明: string; 只能看?: boolean; // 只读角色：行上完成 / 改 / 删不摆
-  /** 客户详情开不了的客户：客户名不给链接 */
-  进不了: ReadonlySet<string>;
-  /** 当前登录人：本人名下的事项才能在 改不了 的客户上勾完成 */
-  meId: string;
-  管理员: boolean;
-  公海事项锁: boolean;
-  我的项目客户: ReadonlySet<string>;
-  /** 不让改删的客户：不给改、删；✓ 只留给本人名下的事项 */
-  改不了: ReadonlySet<string>;
-  /** 这一组空着时说的那句话。每组都不一样 */
-  空话: string;
-  /** 摆出来的那些（不分批时就是这一组全部） */
-  行: (事项 | 待取)[];
-  /** 企业版：项目上填的下一步时间落在这一组的，摆在计划后面。能改且传入存法时这一格是按钮，否则纯文字 */
-  项目: 项目下一步[]; // 一组先摆前几行（T-0615：管理员全部范围可上千行），点「再看」加一批
-  存下一步?: 存下一步时间; 补详情?: Parameters<typeof PlansProjectGroup>[0]["补详情"];
-  /** 这一组一共多少条计划和待办（不含 项目）：组头上的数是两样加起来 */
-  共: number;
-  /** 还没摆出来的条数：大于 0 时底下给「再看 50 条」 */
-  还有: number;
-  再看: () => void;
-  翻着: boolean;
-  /** 待取的详情没取到时给的重试；不传就是还在取 */
-  没取到?: () => void;
-  危险?: boolean;
-  完成: (x: 事项) => void;
-  刚完成: string[];
-  /** 删掉 / 完成了、正在收起的那几条 */
-  收起: string[];
-  /** 行内提示：没删掉 / 没完成成的原因 */
-  行错: Record<string, string>;
-  /** 刚在这一页新建的那条的 key：亮两秒 */
-  刚建: string | null;
-  刚建那行: React.RefObject<HTMLDivElement | null>;
-  scope: string | number;
-  只有我: boolean;
-}) {
-  return (
-    <section className={`plan-g${危险 ? (共 + 项目.length === 0 ? " plan-g-calm" : " plan-g-warn") : ""}${共 + 项目.length === 0 ? " plan-g-none" : ""}`}>
-      <div className="plan-g-h">
-        <b>{名}</b>
-        {/* F-056：两类分开数。「计划和待办」= 页头「跟进计划 N」；左栏红点 = 计划和待办 + 「我的」范围的项目下一步（逾期 + 今天），项目下一步是项目上填的下一步时间，另列，为 0 不写。
-            一行放不下截断，悬停看全文（全站一行 + 省略号） */}
-        {共 + 项目.length > 0 && <span className="plan-g-c" title={`${名}${共 > 0 ? ` · 计划和待办 ${共}` : ""}${项目.length > 0 ? ` · 项目下一步 ${项目.length}` : ""}`}>
-          {共 > 0 && <><span className="plan-g-d">·</span>计划和待办 <span className="plan-g-n">{共}</span></>}
-          {项目.length > 0 && <><span className="plan-g-d">·</span>项目下一步 <span className="plan-g-n plan-g-p">{项目.length}</span></>}
-        </span>}
-        {/* 空分组压成一行（T-0261）：没有内容就不另起一行摆空话，空话放进表头右边，说明留在悬停里 */}
-        <span className="plan-g-s" title={说明}>{共 + 项目.length === 0 ? 空话 : 说明}</span>
-      </div>
-      {共 + 项目.length === 0 ? null : (
-        行.map((x) => {
-          if ("待取" in x) {
-            return (
-              <div key={x.key} className="plan-row plan-row-wait" aria-busy={!没取到}>
-                <span className="plan-row-m">
-                  <span className="plan-row-t">{没取到 ? "没取到" : "正在取…"}</span>
-                  <span className="plan-row-s">&nbsp;</span>
-                </span>
-                {没取到 && <Button type="link" size="small" onClick={没取到}>重试</Button>}
-              </div>
-            );
-          }
-          const 完了 = 刚完成.includes(x.key);
-          const 错 = 行错[x.key];
-          /* E-1005：客户负责人看到同事名下的行只能看，勾、改、删都不给（服务端也拒，两边同一句 colleague-item.ts） */
-          const 公海行 = 公海事项锁 && !!x.客户在公海; // 公海客户上的事项，不管谁名下、什么角色，服务端一律「先领取再改」：勾、改、删都不给
-          const 同事的 = 只能看 || 公海行 || 是同事名下的({ 我id: meId, 事项负责人id: x.ownerId, 客户负责人id: x.客户负责人id, 客户在公海: !!x.客户在公海, 我是系统管理员: 管理员, 我是项目负责人: 我的项目客户.has(x.customerId) });
-          return (
-            <div
-              key={x.key}
-              ref={x.key === 刚建 ? 刚建那行 : undefined}
-              className={`plan-row${完了 ? " plan-row-done" : ""}${收起.includes(x.key) ? " ls-row-gone" : ""}${x.key === 刚建 ? " row-fresh" : ""}`}
-            >
-              {/* 改不了的客户上，本人名下的事项还能勾（服务端 本人勾完成挡，P-转-10）；别人的（下属留下、我没在上面负责项目）点了只报错，不摆 ✓，留个空位让标题对齐 */}
-              {(改不了.has(x.customerId) && x.ownerId !== meId) || 同事的 ? (
-                <span aria-hidden style={{ flex: "none", width: 24 }} />
-              ) : (
-                <Button
-                  type="text"
-                  size="small"
-                  aria-label={`完成 ${x.标题}`}
-                  icon={<CheckCircleOutlined style={{ color: 完了 ? "var(--success)" : undefined }} />}
-                  disabled={完了}
-                  onClick={() => 完成(x)}
-                />
-              )}
-              <span className="plan-row-m">
-                <span className="plan-row-t">{x.标题}</span>
-                <span className="plan-row-s">
-                  {/* 回访计划（E-283）：去它的交付结清项目（客户页项目页签），那里有「记售后回访」 */}
-                  {x.回访去 ? <RowLink href={x.回访去} style={客户名样式}>{x.customerName}</RowLink>
-                    : 进不了.has(x.customerId) ? <span style={客户名样式}>{x.customerName}</span> : <CustomerLink id={x.customerId} 事项键={x.key}>{x.customerName}</CustomerLink>}
-                  {x.方式 && <Tag style={{ margin: 0 }}>{方式话(x.方式)}</Tag>}
-                  <Tag style={{ margin: 0 }}>{x.kind === "plan" ? "跟进计划" : "待办"}</Tag>
-                  {/* 搬过来的（转让、分配、超时转、交接）：新负责人别当成自己答应的（E-597 四.3）；一行省略、悬停看全 */}
-                  {x.接手自 && <Tag className="plan-row-carry" title={`从 ${x.接手自} 接手带来`}>从 {x.接手自} 接手带来</Tag>}
-                </span>
-                {/* 没删掉 / 没完成成的原因：标题下面单独一行，不挤进行里把标题压成竖排 */}
-                {错 && <span className="ls-row-err plan-row-err" role="alert" title={错}>{错}</span>}
-              </span>
-              {!只有我 && scope === "全部成员" && <UserCell name={x.ownerName} size={22} />}
-              {/* 截止时间一种说法：逾期 N 天 / 今天 / 明天 / M 月 D 日（审查 D1，lib/deadline.ts） */}
-              <span className="plan-row-d" title={x.时间 ? fmtDateTime(x.时间) : undefined}>{截止说法(x.时间)}</span>
-              {!完了 && !改不了.has(x.customerId) && !同事的 && (
-                <span className="plan-row-act">
-                  <Button type="text" size="small" icon={<EditOutlined />} aria-label={`改 ${x.标题}`} onClick={() => 改(x)} />
-                  <InlineConfirm 问="删除这条？" 做={() => 删(x)}>
-                    <Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label={`删除 ${x.标题}`} />
-                  </InlineConfirm>
-                </span>
-              )}
-            </div>
-          );
-        })
-      )}
-      {项目.length > 0 && <PlansProjectGroup key={scope} 名={`${scope}:${名}`} 项目={项目} 看全部={scope === "全部成员"} 只有我={只有我} 存下一步={存下一步} 补详情={补详情} />}
-      {还有 > 0 && (
-        <Button block type="text" size="small" className="pipe-more" loading={翻着} onClick={再看}>
-          {还有 > 每批 ? `再看 ${每批} 条` : `再看剩下 ${还有} 条`}
-          {还有 > 每批 && <span className="pipe-n">还有 {还有}</span>}
-        </Button>
-      )}
-    </section>
-  );
-}

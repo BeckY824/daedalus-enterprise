@@ -16,6 +16,7 @@ import { getBusiness } from "./business";
 import { statusLabel, type BusinessConfig } from "./business-config";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
 import { 别线公海只给名, 别线内容不显示, 非别线事项条件 } from "@/lib/enterprise/pool-line-view";
@@ -232,7 +233,10 @@ export async function loadWatchlistPage(now = dayjs(), 范围: 盯盘范围 = {}
   const 页 = all.slice(start, start + size);
   // 团队范围的沉睡行：别线公海客户只给客户名，状态和天数不给（计划那类已在取数时收窄，留下的是自己名下的）
   const 别线 = 范围.看的人 && !范围.ownerId ? await 别线公海只给名(范围.看的人, 页.filter((x) => x.kind === "sleeping").map((x) => x.customerId)) : new Set<string>();
-  return { items: 页.map((x) => (x.kind === "sleeping" && 别线.has(x.customerId) ? { ...x, reason: "别业务线的公海客户，只给客户名" } : x)), total, offset: start };
+  // 原因里带着计划的标题：按看的人打码（T-1099）
+  const 看的人 = 范围.看的人 ?? 范围.ownerId;
+  const 打 = 看的人 ? await 名字打码器(看的人) : null;
+  return { items: 页.map((x) => (x.kind === "sleeping" && 别线.has(x.customerId) ? { ...x, reason: "别业务线的公海客户，只给客户名" } : 打?.要打 ? { ...x, reason: 打.名(x.reason, x.customerId) } : x)), total, offset: start };
 }
 
 /** 测试用 */

@@ -11,6 +11,7 @@ import { 没说原因 } from "@/lib/confirm-result";
 import { 币种选项, 金额 } from "@/lib/currency";
 import type { 平台单卡数据 } from "@/lib/project/finance-board/platform-card";
 import { 标平台单Action, 填订单金额Action, 确认平台单取消Action, 改平台单留下金额Action, 填退货Action, 确认退货Action } from "./platform-actions";
+import { 去价链 } from "./PriceLink";
 
 type 回 = { ok: boolean; error?: string };
 type 框 = "金额" | "退货" | "确认取消" | "改留下";
@@ -65,7 +66,7 @@ export default function PlatformCard({ projectId, 数据 }: { projectId: string;
     return 办(fn, () => 稿.存好了());
   };
   const 清掉 = () => 办(() => 改平台单留下金额Action(projectId, { keep: null, 清掉: true, currency: 币, 看到留下: 看到.留下 }), () => 稿.存好了());
-  const 错行 = 错 && <div role="alert" className="fin-err">{错}</div>;
+  const 错行 = 错 && <div role="alert" className="fin-err">{错}<去价链 话={错} projectId={projectId} /></div>;
 
   if (!数据.平台单) {
     if (看) return null;

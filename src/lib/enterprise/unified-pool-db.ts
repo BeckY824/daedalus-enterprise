@@ -21,6 +21,8 @@ import { 岗位账号公海页 } from "@/lib/project/finance-board/post-scope";
 import { 只警告一次 } from "./pool-warn-once";
 import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
 import { type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
+import { 公海评级开着, 看不到评级的公海客户 } from "./pool-rating-db";
+import { 有联系方式们 } from "./contact-has";
 import { 跟进范围算 } from "./pool-follow-filter";
 import { 缓存分组数, 计数存活毫秒 } from "./pool-count-cache";
 import { 公海段, 记公海标 } from "./pool-timing";
@@ -393,23 +395,11 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
  * 把筛排之后切出来的这一页补全（骨架里没全取的那几格）：只为这一页的客户 / 项目查，不为公海全部查。
  * 查的条件和全取时是同一句、只是范围换成这一页的行：项目照样走带限定的客户端、按创建先后；原负责人照样包 看全部
  */
-/**
- * 这些客户里哪几位有电话（E-628 三，公海列表「有无电话」一列）：联系人电话、联系方式子表里手机 / 座机 / WhatsApp / 传真、外贸档案 WhatsApp、
- * 客户自己的老电话格，任一有值就算有。号码本身不出库，只回 id；按客户 id 点名分批（一页最多 100 位），回收站里的联系人不算
- */
+/** 这些客户里哪几位有电话（E-628 三，公海列表「有无电话」一列），判法见 有联系方式们（认领评级同用）；按客户 id 点名分批（一页最多 100 位） */
 export async function 客户有电话们(ids: readonly string[]): Promise<Set<string>> {
   const 出 = new Set<string>();
   for (let i = 0; i < ids.length; i += 一批id数) {
-    const 批 = JSON.stringify(ids.slice(i, i + 一批id数));
-    const 行 = await prisma.$queryRawUnsafe<{ id: string }[]>(
-      `SELECT customerId AS id FROM "Contact" WHERE customerId IN (SELECT value FROM json_each(?)) AND deletedAt IS NULL AND phone IS NOT NULL AND TRIM(phone) <> ''
-       UNION SELECT m.customerId FROM "ContactMethod" m LEFT JOIN "Contact" c ON c.id = m.contactId
-         WHERE m.customerId IN (SELECT value FROM json_each(?)) AND m.kind IN ('phone','landline','whatsapp','fax') AND TRIM(m.value) <> '' AND (m.contactId IS NULL OR c.deletedAt IS NULL)
-       UNION SELECT customerId FROM "CustomerExtra" WHERE customerId IN (SELECT value FROM json_each(?)) AND whatsapp IS NOT NULL AND TRIM(whatsapp) <> ''
-       UNION SELECT id FROM "Customer" WHERE id IN (SELECT value FROM json_each(?)) AND TRIM(phone) <> ''`,
-      批, 批, 批, 批,
-    );
-    for (const r of 行) 出.add(r.id);
+    for (const id of await 有联系方式们(prisma, ids.slice(i, i + 一批id数), "电话")) 出.add(id);
   }
   return 出;
 }
@@ -522,7 +512,10 @@ async function 读公海页内(me: 身, sp0: 公海筛选, page: number, pageSiz
   // 小标权限服务端再判一遍（和页面同一个 能看公海小标）：页面传了 看小标 也要过这道
   const 选 = { ...选0, 看小标: !!选0.看小标 && 能看公海小标(me, await 权限组织()) };
   // 「导入后未沟通即放回」小标和它的筛选只给销售管理、总管理、系统管理员（E-604 三，页面按权限传 选.看小标）：别人带了筛选参数也忽略
-  const sp: 公海筛选 = 选.看小标 || !sp0.导入未沟通 ? sp0 : { ...sp0, 导入未沟通: "" };
+  const sp1: 公海筛选 = 选.看小标 || !sp0.导入未沟通 ? sp0 : { ...sp0, 导入未沟通: "" };
+  // 认领评级（T-1176）：开关关着，评级筛选和按评级排序都当没带；没带的不查开关
+  const 按评级序 = 规整排序(sp1.排序).startsWith("rating");
+  const sp: 公海筛选 = (!sp1.评级 && !按评级序) || (await 公海评级开着()) ? sp1 : { ...sp1, 评级: "", ...(按评级序 ? { 排序: "" } : {}) };
   // 渠道名单（渠道页「另 M 条在公海」点进来，11-11）：按项目一条一行，和渠道页数的是同一句（list.ts 公海名单条件）
   // 按创建时间筛（11-11，渠道看板 TOP5 点进来带时间段）也走名单：时间是项目的创建时间，客户行按项目拆开才数得对
   const 基候选 = 名单 ? 公海名单候选(名单) : null;
@@ -567,7 +560,7 @@ export async function 公海页能搜到几位(me: { id: string; name: string; r
  * 先不过范围层把「可能被回避的」圈出来（回避名单上的、名单过上限时按客户的 poolPrevOwnerId 列认的），再用带限定的客户端问一遍哪几位看得到，剩下的就是回避掉的。
  * 不另写一遍回避的规矩，限定层怎么挡这里就怎么排
  */
-async function 回避掉的公海客户(): Promise<string[]> {
+export async function 回避掉的公海客户(): Promise<string[]> {
   const 避 = await 现在的公海回避(defaultClient);
   if (!避) return [];
   const 圈 = await 看全部(() => prisma.customer.findMany({
@@ -704,7 +697,11 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   });
   记公海标("限线", !!切);
   const 本线项目行 = 切 ? 骨.行.filter((r) => !别项目ids.has(r.id)) : 骨.行;
-  const 项目筛 = 筛排(本线项目行, sp);
+  // 认领评级筛选：项目行（客户不在客户公海）没有级，一行不出
+  const 级 = sp.评级 === "A" || sp.评级 === "B" || sp.评级 === "C" ? sp.评级 : undefined;
+  const 项目筛 = 筛排(级 ? [] : 本线项目行, sp);
+  // 名字要打码的当「未评」：按评级筛时整个排掉，按评级排时名次算 0
+  const 打码 = 级 || 规整排序(sp.排序).startsWith("rating") ? await 看不到评级的公海客户(me.id) : [];
   const 项目不全数 = 0; // 号码不全只打在客户行上，项目行（客户不在客户公海）一行都不会中
   // 客户行的属性：名下全部项目（不过范围层），只有有项目的那几位可能不是线索池
   const 框客户 = { customer: { pool: { isNot: null } } } satisfies Prisma.ProjectWhereInput;
@@ -721,7 +718,7 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   const { 商机, 订单 } = 名单;
   记公海标("有回避", 排掉.length > 0);
   const 跟进 = 跟进范围算(sp);
-  const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(切 ? { 别线: { ...切, 模式: "本线" as const } } : {}), ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号, 整号: 名字数字串(w.词) || null }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}), ...(sp.导入未沟通 === "1" ? { 导入未沟通: true } : {}), ...(sp.显示历史导入 === "1" || !有历史隐藏 ? { 显示历史导入: true } : {}), ...(跟进 ? { 跟进 } : {}) };
+  const 筛: 客户行筛 = { 商机, 订单, 排掉: 级 && 打码 !== "全部" && 打码.length ? [...new Set([...排掉, ...打码])] : 排掉, ...(级 ? { 评级: 级, 评级不给: 打码 === "全部" } : {}), ...(切 ? { 别线: { ...切, 模式: "本线" as const } } : {}), ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号, 整号: 名字数字串(w.词) || null }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}), ...(sp.导入未沟通 === "1" ? { 导入未沟通: true } : {}), ...(sp.显示历史导入 === "1" || !有历史隐藏 ? { 显示历史导入: true } : {}), ...(跟进 ? { 跟进 } : {}) };
   const 属性 = 规整公海属性(sp.属性);
   const 快捷 = 是快捷(sp.快捷) ? sp.快捷 : null;
   // 1218 急修：Even 定公海按业务线看，开关开着限线用户在公海页任何页签 / 筛选都不出别线行、计数只算本线（全局搜索 / 首页 AI / 详情只读不动）
@@ -755,7 +752,7 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   };
   const 排序 = 规整排序(sp.排序);
   const 取段 = (跳过: number, 取几: number) => {
-    const q = 取一段SQL(筛, { 属性, 快捷, 排序, 跳过, 取几 });
+    const q = 取一段SQL(筛, { 属性, 快捷, 排序, 跳过, 取几, 打码 });
     return 公海段("取段", () => prisma.$queryRawUnsafe<{ id: string; k: unknown }[]>(q.sql, ...q.值));
   };
   // 先出行：行那句先发、数紧跟着起（1214A-poolid 曾改成行回来后再起数，怕数的几句排在行前；12-16 T-0476 第二步在生产模式 4 进程上新旧交替实测：同时起行不慢、数到齐更早，所以改回同时起）
@@ -765,7 +762,7 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   数P.catch(() => undefined);
   // 合起来：比 筛排 的排序（键倒序、同键比行 id），项目行的键照 筛排 的 取
   const { 键: 排序基 } = 拆排序(排序);
-  const 项目键 = (r: 公海行) => { const v = 排序基 === "follow" ? r.最后跟进 : 排序基 === "created" ? r.创建时间 : r.入池时间; return v ? new Date(v).getTime() : Number.NEGATIVE_INFINITY; };
+  const 项目键 = (r: 公海行) => { if (排序基 === "rating") return Number.NEGATIVE_INFINITY; const v = 排序基 === "follow" ? r.最后跟进 : 排序基 === "created" ? r.创建时间 : r.入池时间; return v ? new Date(v).getTime() : Number.NEGATIVE_INFINITY; };
   const 前于 = 合并前于(排序);
   const 摆位 = (段: { id: string; k: unknown }[], 起: number, 止: number, 跳过: number) => {
     const 客户段 = 段.map((x) => ({ k: 键毫秒(x.k), id: `c:${x.id}`, customerId: x.id }));
@@ -841,7 +838,7 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   const 段 = 客户总数 > 跳过 ? (首取 && 首取.起 === 起 && 首取.跳过 === 跳过 ? 首取.段 : await 取段(跳过, 止 - 跳过)) : [];
   const 页上 = await 公海段("拼页", () => 拼页(摆位(段, 起, 止, 跳过), 起, 止));
   // 库里有 = 本线有：不看筛选，公海里有没有这个人看得到的行（限线用户不数别线行；默认隐藏时 组 少了被隐藏的，空了要另查一次，别误报「公海里还没有」）
-  const 没筛 = !词 && !sp.来源 && sp.号码不全 !== "1" && sp.导入未沟通 !== "1" && !跟进;
+  const 没筛 = !级 && !词 && !sp.来源 && sp.号码不全 !== "1" && sp.导入未沟通 !== "1" && !跟进;
   const 库里有 = 本线项目行.length > 0 || (没筛 ? 组.length > 0 || 隐藏历史数 > 0 : await 有公海客户(排掉));
   // 限线用户本线一行都没有、公海里只剩别线的：页面写「本业务线公海里没有」，不写成整个公海空了
   const 别线有 = !!切 && !库里有 && (骨.行.length > 0 || await 有公海客户(排掉));

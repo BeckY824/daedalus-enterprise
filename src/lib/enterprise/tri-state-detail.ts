@@ -383,7 +383,7 @@ export function 能看理由(me: 谁, org: 组织, c: { salesOwnerId: string; bi
 }
 
 /** 一个人往上的实线上级（只收在职的；停用的穿过去接着往上） */
-function 上级链(org: 组织, userId: string): Set<string> {
+export function 上级链(org: 组织, userId: string): Set<string> {
   const 链 = new Set<string>();
   const 走过 = new Set<string>([userId]);
   let 当前: string | null = userId;

@@ -1,12 +1,11 @@
 "use client";
 
 /**
- * AI 框快捷提问按本人近 14 天常问排前（T-1095）：只记在本人浏览器（按账号分开，只记按钮名、点过几次和哪天点的），不建表、不查库。
+ * AI 框和首页的快捷提问按本人近 14 天常问排前（T-1095）：只记在本人浏览器（按账号分开，只记按钮名、点过几次和哪天点的），不建表、不查库。
  * 次数一样的（包括都没点过）照原顺序。
  * 升级前只存了累计次数：当作底数，从升级那天起 14 天内按比例退出，不一下清零。
  */
 import { useEffect } from "react";
-import type { 快捷项 } from "@/components/AiQuickAsks";
 import { useLocalPref } from "./local-pref";
 import { calendarDay, calendarDaysBetween } from "./schedule-date";
 
@@ -35,14 +34,14 @@ function 算次(v: 记录, 今: string): 次表 {
   return 出;
 }
 
-export function 按常用排(项: readonly 快捷项[], 次: 次表): 快捷项[] {
+export function 按常用排<T extends { label: string }>(项: readonly T[], 次: 次表): T[] {
   return [...项].sort((a, b) => (次[b.label] ?? 0) - (次[a.label] ?? 0));
 }
 
 const 现在 = () => new Date();
 
 /** 返回一个「排一下」的函数：钩子本身和手头有几项无关，外壳在提前返回之前就能调。钟只给测试换 */
-export function useQuickHabit(userId: string | undefined, 钟: () => Date = 现在): (项: readonly 快捷项[]) => 快捷项[] {
+export function useQuickHabit(userId: string | undefined, 钟: () => Date = 现在): <T extends { label: string }>(项: readonly T[]) => (T & { 记: () => void })[] {
   const [记, set记] = useLocalPref(`crm:ai-quick:${userId ?? "_"}`, 没记过);
   // 老格式一读到就记下起算日：不然一直不点，老次数永远退不出
   useEffect(() => {
@@ -53,5 +52,5 @@ export function useQuickHabit(userId: string | undefined, 钟: () => Date = 现�
     const 新 = 整理(记, 今);
     set记({ ...新, 天: { ...新.天, [今]: { ...新.天[今], [label]: (新.天[今]?.[label] ?? 0) + 1 } } });
   };
-  return (项) => 按常用排(项, 算次(记, calendarDay(钟()))).map((x) => ({ ...x, 记: () => 记一次(x.label) }));
+  return <T extends { label: string }>(项: readonly T[]) => 按常用排(项, 算次(记, calendarDay(钟()))).map((x) => ({ ...x, 记: () => 记一次(x.label) }));
 }

@@ -276,9 +276,9 @@ test("多角色：老板给销售甲加上市场管理，他就能分配线索�
 test("字段权限：销售的备注只能看就改不了；电话看不到就打码，改别的照样能存；老板不受限", async ({ page }) => {
   const 正文 = page.getByRole("main");
   const 存表 = async () => {
-    await 正文.getByTestId("org-field-perm-save").click();
+    await page.getByTestId("set-savebar-save").click();
     // 原型 g.save：成没成显示在保存键里（SaveButton ✓ 已保存），不再弹一句「字段权限已保存」
-    await expect(正文.getByTestId("org-field-perm-save")).toHaveAttribute("data-state", "成了");
+    await expect(page.getByTestId("set-savebar-save")).toHaveAttribute("data-state", "成了");
   };
   const 编辑 = async () => {
     await page.goto("/customers");

@@ -3,8 +3,7 @@
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
 import { 取消改回拦 } from "./finance-board/cancel-revert";
-import { 项目沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import type { 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words";
-import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; import { 公海名打码 } from "@/lib/pool-phone-mask";
+import { 项目沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import type { 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 改节点计时 } from "./step-timing";
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
@@ -62,7 +61,7 @@ import { 生效组织规则 } from "./org-rules-store";
 import { 拼备注 } from "./note-join";
 import { 仅记录用的, 是仅记录用 } from "./system-created";
 import { 待认领条件 } from "./pending-claim";
-import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提醒头, 超时理由, 超时起点, 系统, 回收原因前缀, 算回收起点的留痕, 记沟通要下一步时间 } from "./timeout";
+import { 超时回收日, 已超时, 即将回收, 将回收提醒, 将回收提醒头, 超时理由, 超时起点, 系统, 回收原因前缀, 算回收起点的留痕, 记沟通要下一步时间, 超时回收在跑 } from "./timeout";
 import { getSetting, setSetting } from "../settings"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { recordAudit } from "../audit";
 import { 项目们撤培育计划 } from "./nurture-plan";
@@ -91,7 +90,7 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { notify } from "@/lib/enterprise/notify";
 import { 财务步还差, 财务拦下 } from "./finance-required-db"; import { 改项目低价话 } from "./finance-board/price-db"; import { 推进低价话, 结局带往前话 } from "./finance-board/price-advance"; import { 读财务必填 } from "./finance-board/gate-db"; import { 发货堵改, 发货堵走, 发货撤回理由, 手清备货 } from "./finance-board/shipment-gate";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
-import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line"; import { 超时回收录音通知 } from "@/lib/enterprise/coach-rec-notice";
+import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line"; import { 超时回收录音通知, 人退回录音通知 } from "@/lib/enterprise/coach-rec-notice";
 import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题 } from "./pool-owner";
 import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
 import { 项目有未裁定异议, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
@@ -1221,7 +1220,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   const 号码表 = 企业版() && !选项?.分配放行 ? await 退回号码种类表() : null;
   const 额度上限 = !选项?.分配放行 && !选项?.跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置（非企业版时 占额度们 自己放行，不看这个数）
   const 判断闸 = await 备单条判断(选项?.分配放行 || 选项?.验证放行 || 选项?.三选一 ? { 没问过: true } : 选项?.判断); // 不问的三处见 备单条判断
-  let 写回痕: 微信写回痕[] = [], 客户也进了: string | null = null, 挂起: { 审批人: string[]; 行id: string } | null = null, 归类号: string[] = [];
+  let 写回痕: 微信写回痕[] = [], 客户也进了: string | null = null, 挂起: { 审批人: string[]; 行id: string } | null = null, 归类号: string[] = [], 进于: Date | undefined;
   const r: Awaited<ReturnType<typeof 放回公海>> = await 查完再写(async (tx) => {
     客户也进了 = null; 挂起 = null; 写回痕 = []; 归类号 = [];
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
@@ -1253,7 +1252,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
         return { ok: true as const, 待审批: true as const, 审批人: 额.审批人?.收 ?? [], 归: 归谁of([p.ownerId], me.id) };
       }
     }
-    const 现在 = new Date(); if (号码表) 写回痕 = await 退回写回微信(tx, [p.customerId]);
+    const 现在 = new Date(); 进于 = 现在; if (号码表) 写回痕 = await 退回写回微信(tx, [p.customerId]);
     // 企业版进公海清空负责人（pool-owner.ts），原负责人记在这行 pool-release 的 from 上
     await tx.project.update({ where: { id: p.id }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 现在, nextStepAt: null, nextStepText: null } });
     await 进公海清组员(tx, [p.id], me.id);
@@ -1286,6 +1285,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   if (r.ok && !(选项?.分配放行)) await 记管理员放回(me, org, "project", [String(projectId ?? "")]);
   // 原负责人回避名单变了（11-03），这一下就要看不到，不等范围缓存的 10 秒
   if (r.ok) 忘掉企业版范围();
+  if (r.ok) await 人退回录音通知(me.id, [String(projectId), ...(客户也进了 ? await 看全部(() => prisma.project.findMany({ where: { customerId: 客户也进了!, pooledAt: 进于 }, select: { id: true } })).then((x) => x.map((p) => p.id)).catch(() => []) : [])]); // T-1173：录音的人不是点退回的人，告诉 TA；客户跟着进公海时一起进的别的项目也算
   // 客户跟着进了客户公海：关掉的挂靠申请事务提交了再通知申请人（P-挂靠-01 / 02）
   if (r.ok && 客户也进了) await 进公海挂靠通知了([客户也进了]);
   return r;
@@ -1632,7 +1632,7 @@ export function 验证中不收(): Prisma.ProjectWhereInput {
 async function 会收的项目(规则: 组织规则, 成员: 成员线查 | null, ownerId?: string, 今: Date = new Date()): Promise<待查项目[]> {
   const 节点 = [...new Set([...Object.keys(规则.超时回收.节点天数), ...Object.keys(规则.超时回收.外贸节点天数 ?? {})])];
   const 有默认 = !!字典of(企业版()).默认超时天数;
-  if (!规则.超时回收.开 || (!节点.length && !有默认)) return [];
+  if (!超时回收在跑(规则) || (!节点.length && !有默认)) return [];
   const 挂 = await 待审批的项目ids(prisma); // E-615：待审批放回的线索退出超时回收
   const 们 = await 补回收起点留痕(await prisma.project.findMany({
     where: {
@@ -1702,7 +1702,7 @@ export async function 公海超时收回明细(me: { id: string; name: string },
 async function 按规则收回(me: { id: string; name: string }, 今: Date): Promise<超时收回明细> {
   const 规则 = await 生效组织规则();
   // 客户三态开着时不再按项目超时回收（三态落地计划 P4：钟挂在客户身上，唯一的自动动作是待回收期满进客户公海，见 enterprise/tri-state-db.ts）
-  if (!规则.超时回收.开 || (企业版() && 规则.三态.开)) { 记夜扫没跑("超时回收"); return 没扫(); }
+  if (!超时回收在跑(规则)) { 记夜扫没跑("超时回收"); return 没扫(); }
   const 只扫 = 读团队() ? me.id : undefined;
   const 键 = 只扫 ? `${超时扫过键}:${只扫}` : 超时扫过键;
   const 今天 = dayjs(今).format("YYYY-MM-DD");
