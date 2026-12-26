@@ -17,7 +17,7 @@ import { useEffect, useRef, type ComponentProps, useState, useSyncExternalStore 
 import { useFloatDrag, 浮窗位置键 } from "./useFloatDrag";
 import { useSearchParams } from "next/navigation";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
-import { CloseOutlined, HolderOutlined, MinusOutlined } from "@ant-design/icons";
+import { CloseOutlined, HolderOutlined, MinusOutlined } from "@/components/icons";
 import WidthHandle, { 面板把手 } from "./WidthHandle";
 import DockThreads from "./DockThreads";
 import LazyChat from "./LazyChat";

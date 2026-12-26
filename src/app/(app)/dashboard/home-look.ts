@@ -24,6 +24,16 @@ export function 占位标题({ 第一句, 对话id, 刚新建, 看着老对话 }
 }
 
 /**
+ * 点了「新建对话」：光标落进问话框。立刻聚一次（手机要在点击手势里才弹键盘），下一帧再聚一次（换屏重挂、抽屉关上时把焦点还给了开它的那颗键）。
+ * 默认首页那一屏；AI 面板传 ".cli-narrow"
+ */
+export function 聚焦问话框(范围 = ".cli:not(.cli-narrow)") {
+  const 聚 = () => document.querySelector<HTMLTextAreaElement>(`${范围} .cli-composer textarea`)?.focus();
+  聚();
+  requestAnimationFrame(聚);
+}
+
+/**
  * home.hero：点了一条示例，克隆一份从原处飞进输入框（形变那一档的时长和曲线，跟主题走），落地后再填字。
  * 克隆挂在 body 上、fixed 定位、aria-hidden、点不到；飞完就拆。减弱动态 / 量不到位置 = 不飞，直接返回。
  */

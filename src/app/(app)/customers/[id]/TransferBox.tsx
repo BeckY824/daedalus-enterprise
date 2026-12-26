@@ -10,10 +10,11 @@
  *   - 同一种客户（给了 定向，P-转-26 11-18）：「指定」也先定方向——摆方向格（默认同自动那份顺序、可改），下拉只列这个方向能接的人
  */
 import ReasonWrite from "@/components/ReasonWrite";
+import { useFormDraft } from "@/components/FormDraft";
 import { 手填原因缺话, 规整手填原因, type 原因门槛 } from "@/lib/enterprise/reason-text";
 import { 指定选项 } from "@/lib/enterprise/designate-options";
 import { useEffect, useRef, useState } from "react";
-import { Button, Input, Modal, Select } from "antd";
+import { Button, Input, Modal, Select, Tooltip } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 原因缺话 } from "@/components/ReasonChips";
@@ -22,12 +23,15 @@ import { 转让缺话 } from "@/lib/disabled-why";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项选择 } from "../TransferItemized";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 登录失效话 } from "@/lib/login-expired";
+import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 自动分配说明, 自动分配生效话 } from "@/lib/enterprise/cust-auto-assign-words";
 import { 方向来源说明, 区域未填提示, type 分配方向 } from "@/lib/enterprise/customer-region";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 按方向挑, 指定方向话, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
 import { 方向限制 } from "@/lib/enterprise/direction-label";
 import { useScrollErr } from "@/lib/use-scroll-err";
+import { smartTime } from "@/lib/utils";
 
 export type 转让结果 = { ok: false; error: string } | { ok: true; 话?: string };
 type 方式 = "指定" | "自动";
@@ -47,6 +51,7 @@ export default function TransferBox({
   取预览,
   做,
   自动,
+  最近,
   onClose,
 }: {
   open: boolean;
@@ -76,13 +81,14 @@ export default function TransferBox({
     可指定?: string[];
     暂停可指定?: string[];
   };
+  /** 这位客户最近一次沟通，只作参考（原因仍由人写）。调用方给的是详情页上这个人看得到的那份，看不到就没有、整行不出 */
+  最近?: { occurredAt: string; ownerName: string; content: string; title: string } | null;
   onClose: () => void;
 }) {
   const [谁, set谁] = useState<string | undefined>();
   const [预览, set预览] = useState<{ 谁: string; 说: ReturnType<typeof 转走项目说法>; 原?: 转走项目预览 | null; 没取到?: boolean } | null>(null);
-  /** 12-22 逐项选：同事在推的项目各选保留 / 随转，默认全保留；上级直接转必填的原因 */
+  /** 12-22 逐项选：同事在推的项目各选保留 / 随转，默认全保留；上级直接转必填的原因和可不写那格是同一个 写（T-1102：换框字不丢） */
   const [逐项, set逐项] = useState<逐项选择>({});
-  const [说明, set说明] = useState("");
   const [选, set选] = useState<string | null>(null);
   const [写, set写] = useState("");
   const [忙, set忙] = useState(false);
@@ -100,7 +106,7 @@ export default function TransferBox({
   const [上次开, set上次开] = useState(open);
   if (open !== 上次开) {
     set上次开(open);
-    if (open) { set谁(undefined); set预览(null); set逐项({}); set说明(""); set选(null); set写(""); set忙(false); set错(""); set发出(null); set法("指定"); set自动预览(null); set向(null); }
+    if (open) { set谁(undefined); set预览(null); set逐项({}); set选(null); set写(""); set忙(false); set错(""); set发出(null); set法("指定"); set自动预览(null); set向(null); }
   }
   const 自动中 = !!自动 && 法 === "自动";
   /** 市场分配（摆了「指定 / 自动」）选指定：只列能被指定的；普通转让照旧 */
@@ -126,18 +132,23 @@ export default function TransferBox({
     return () => { 作废 = true; };
   }, [open, 自动中, 自动预览, 自动]);
 
-  const 收草稿 = useRef<(() => void) | null>(null);
+  /** 两种原因框共用这一份草稿（按客户＋本人账号分开）：换框、关窗、出错都留着，转成才删 */
+  const 稿 = useFormDraft({ 键: 草稿键 ?? null, 开: open, 值: { 写 }, 带回: (v) => set写(v.写 ?? "") });
+  /** 「其他」那一格字数短：框里摆的和交出去的一样截，草稿里的整句不动 */
+  const 补 = 写.slice(0, 其他补充上限);
   // 预览取失败：不知道是不是上级直转，原因框照样摆出来先要填（负责人本人转时服务端不看这句），不等服务端回「请写原因」
   const 没取到 = !!预览 && 预览.谁 === 谁 && !!预览.没取到;
   const 要说明 = !自动中 && !!谁 && !!预览 && 预览.谁 === 谁 && (!!预览.原?.要说明 || 没取到);
   const 说明预览: 转走项目预览 | null | undefined = 没取到 ? { 项目数: 0, 项目: [], 要说明: true } : 预览?.原;
+  const 最近话 = 最近 ? `你看得到的最近跟进 ${smartTime(最近.occurredAt)} ${最近.ownerName}：${(最近.content.trim() || 最近.title).split("\n")[0]}` : null;
+  const 重复次数 = !自动中 && 预览 && 预览.谁 === 谁 ? 预览.原?.重复咨询 : undefined;
   const 手填缺 = 门槛 && !要说明 && 规整手填原因(写) ? 手填原因缺话(写, 门槛, "转让") : null;
   const 原因齐 = 门槛 ? !手填缺 : !选 || 选 !== 其他项 || hasVisibleText(写);
   /** 接手人选好了、预览没回来：原因区只显示加载态，预览说了算是单选还是必填输入框（已选 / 已填的留着） */
   const 等预览 = !自动中 && !!谁 && !(!!预览 && 预览.谁 === 谁);
-  const 能发 = (自动中 || !!谁) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(说明));
+  const 能发 = (自动中 || !!谁) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(写));
   /** 确认键为什么灰（T-0456）：和 能发 同一组条件 */
-  const 灰因 = 忙 || 能发 ? null : 转让缺话({ 要选人: !自动中 && !谁, 等预览, 原因缺: 原因齐 ? null : 手填缺 ?? 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明 });
+  const 灰因 = 忙 || 能发 ? null : 转让缺话({ 要选人: !自动中 && !谁, 等预览, 原因缺: 原因齐 ? null : 手填缺 ?? 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明: 写 });
   const 说 = 自动中 ? 自动预览?.说 ?? null : 预览 && 预览.谁 === 谁 ? (预览.原 ? 转走项目说法(含勾选(预览.原, 逐项)) : 预览.说) : null;
   /** 「一起转」那格：还在取 / 取到了 */
   const 取到了 = 自动中 ? !!自动预览 : !!预览 && 预览.谁 === 谁;
@@ -148,15 +159,15 @@ export default function TransferBox({
     set忙(true);
     set错("");
     let r: 转让结果;
-    const 因 = 要说明 ? null : 门槛 ? 规整手填原因(写) || null : 原因选项.length ? 合其他(选, 写) : null;
+    const 因 = 要说明 ? null : 门槛 ? 规整手填原因(写) || null : 原因选项.length ? 合其他(选, 补) : null;
     try {
-      r = 自动中 && 自动 ? await 自动.做(因, 向 ?? undefined) : await 做(o!, 因, 定向中 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 说明.trim(), 随转: 随转的(逐项) } : undefined);
+      r = 自动中 && 自动 ? await 自动.做(因, 向 ?? undefined) : await 做(o!, 因, 定向中 ? 向 ?? 限.唯一线 ?? undefined : undefined, 要说明 ? { 说明: 写.trim(), 随转: 随转的(逐项) } : undefined);
     } catch (出错) {
-      r = { ok: false, error: 动作出错话(出错, "没转成，请稍后再试") };
+      r = { ok: false, error: (await 登录失效话()) ?? 动作出错话(出错, "没转成，请稍后再试") };
     }
     set忙(false);
     if (!r.ok) return void set错(r.error);
-    收草稿.current?.();
+    稿.存好了();
     if (r.话) return void set发出(r.话);
     onClose();
   }
@@ -274,6 +285,15 @@ export default function TransferBox({
               )}
             </div>
           </div>
+          {(最近话 || 重复次数 !== undefined) && (
+            <div className="cd-transfer-row" data-testid="transfer-ref">
+              <span className="cd-transfer-k">参考</span>
+              <ul className="cd-transfer-v cd-transfer-list cd-transfer-ref">
+                {最近话 && <li><Tooltip title={最近话}><span>{最近话}</span></Tooltip></li>}
+                {重复次数 !== undefined && <li>重复咨询 {重复次数} 次</li>}
+              </ul>
+            </div>
+          )}
           {要说明 && (
             <div className="cd-transfer-row">
               <span className="cd-transfer-k">同事项目</span>
@@ -285,7 +305,7 @@ export default function TransferBox({
           {要说明 && (
             <div className="cd-transfer-row">
               <span className="cd-transfer-k">原因</span>
-              <div className="cd-transfer-v"><说明框 预览={说明预览} 值={说明} 改={set说明} 忙={忙} onEnter={() => void 发()} /></div>
+              <div className="cd-transfer-v">{稿.提示}<说明框 预览={最近话 && 说明预览 ? { ...说明预览, 最近跟进: undefined } : 说明预览} 值={写} 改={(v) => { set写(v); set错(""); }} 忙={忙} onEnter={() => void 发()} /></div>
             </div>
           )}
           {!自动中 && 谁 && 预览 && 预览.谁 === 谁 && !预览.原?.要说明 && !预览.没取到 && 要申请 && (
@@ -304,8 +324,9 @@ export default function TransferBox({
             <div className="cd-transfer-row">
               <span className="cd-transfer-k">原因</span>
               <div className="cd-transfer-v">
-                <ReasonWrite 收草稿={收草稿} 写={写} disabled={忙} on写={(v) => { set写(v); set错(""); }}
-                  填写={{ 叫: "转让原因（可不写）", 门槛, 来源: "转让", 可不写: true, 提示: `可不写；要写就写清为什么转，至少 ${门槛.字} 个字`, 草稿键: 草稿键 ?? null }} />
+                {稿.提示}
+                <ReasonWrite 写={写} disabled={忙} on写={(v) => { set写(v); set错(""); }}
+                  填写={{ 叫: "转让原因（可不写）", 门槛, 来源: "转让", 可不写: true, 提示: `可不写；要写就写清为什么转，至少 ${门槛.字} 个字`, 草稿键: null /* 草稿由本框的 useFormDraft 留（稿），这里不另存 */ }} />
               </div>
             </div>
           )}
@@ -321,9 +342,10 @@ export default function TransferBox({
                     </button>
                   ))}
                 </div>
+                {选 === 其他项 && 稿.提示}
                 {选 === 其他项 && (
                   <Input ref={(r) => { 写框.current = r?.input ?? null; }} className="csq-other" maxLength={其他补充上限} showCount disabled={忙}
-                    placeholder="具体是什么（必填）" aria-label="转让原因：其他的具体内容" value={写} onChange={(e) => set写(e.target.value)} />
+                    placeholder="具体是什么（必填）" aria-label="转让原因：其他的具体内容" value={补} onChange={(e) => set写(e.target.value)} />
                 )}
               </div>
             </div>
@@ -333,7 +355,7 @@ export default function TransferBox({
               ? 自动分配生效话
               : 要申请 ? `接手人确认后生效，之前仍在你名下；${作废天数} 天不确认自动作废` : "转了马上换负责人，几秒内可以撤销"}
           </div>
-          {错 && <div ref={错条} className="csq-err" role="alert">{错}</div>}
+          {错 && <div ref={错条} className="csq-err" role="alert">{错}<失效复制钮 话={错} /></div>}
         </div>
       )}
     </Modal>

@@ -17,7 +17,8 @@ import { 是工作日, 下一天, 北京日 } from "@/lib/enterprise/cn-workday"
 import { 是首款节点 } from "../finance-required";
 import { 财务板块开着 } from "./switch";
 import { 按身份写, 看不到项目话, 公海话 } from "./write";
-import { 财务板块写 } from "@/lib/team-scope";
+import { 财务板块写, 看全部 } from "@/lib/team-scope";
+import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 阶段触发们, 天数算法们 } from "./states";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 减款混币 } from "../contracts";
@@ -451,11 +452,26 @@ export type 阶段输入 = {
 export const 能改 = (me: 谁, org: 组织 | null, p: { ownerId: string; pooledAt: Date | null }) => 能办("财务", me, org) || (!p.pooledAt && p.ownerId === me.id);
 const 钱话 = (n: number, 币: string) => `${元(n).toLocaleString("zh-CN", { maximumFractionDigits: 2 })} ${币}`;
 
+/** 段名是页面默认填的打码名时认回原名（T-1099） */
+async function 认段名(projectId: string, 行们: readonly 阶段输入[]): Promise<{ ok: true; 行们: readonly 阶段输入[] } | 错> {
+  const 认 = await 看全部(async () => {
+    const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
+    if (!p) return null; // 项目没了：后面照常拒
+    const 旧 = await prisma.entPaymentStage.findMany({ where: { projectId }, select: { name: true } });
+    return 认回打码名(prisma as unknown as 名字读, p.customerId, 旧.map((s) => s.name), 行们.map((x) => x.name ?? ""));
+  });
+  if (!认) return { ok: true, 行们 };
+  return 认.ok ? { ok: true, 行们: 行们.map((x, i) => (x.name == null ? x : { ...x, name: 认.值[i] })) } : 拒(认.error);
+}
+
 /** 整单一起存（行的顺序就是先后）；没传回来的旧段打作废记号。各段合计必须等于应收；老单只对「启用后」那一份（新加的段）校验，没有这部分的不校验 */
 export async function 存付款阶段(me: 阶段操作人, projectId: string, 行们: readonly 阶段输入[], 选: { 原因?: string; 现在?: Date; 版?: string } = {}): Promise<{ ok: true } | 错> {
   if (!财务板块开着()) return 拒(阶段话.关着);
   const org = await 权限组织(), 现在 = 选.现在 ?? new Date(), 原因 = (选.原因 ?? "").trim().slice(0, 200);
   const 老 = await 老单吗(String(projectId ?? ""));
+  const 认 = await 认段名(String(projectId ?? ""), 行们);
+  if (!认.ok) return 认;
+  行们 = 认.行们;
   const 跑 = () => 查完再写(async (tx): Promise<{ ok: true } | 错> => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目列 });
     if (!p || p.deletedAt) return 拒(看不到项目话);

@@ -193,6 +193,7 @@ it("换客户不重复挂、离开就卸；正在换人、内容没到时 C 不�
     expect(await 记了(page)).toEqual(["c4"]);
     await page.evaluate(() => { (window as unknown as W).__不到站 = true; });
     await page.keyboard.press("Alt+ArrowDown");
+    await page.locator('[data-testid="rec-step"][data-moving]').waitFor({ state: "attached" }); // 记号挂上才算「正在换人」
     await page.keyboard.press("c");
     expect(await 记了(page)).toEqual(["c4"]);
     await page.evaluate(() => (window as unknown as W).__离开());

@@ -10,7 +10,7 @@ import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/ent
 import { 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
 
 /** 客户星标、项目收藏怎么存、怎么读（项目收藏在左栏；改动在 app/(app)/favorites.ts）。读的这一半不放在 "use server" 文件里：那里导出的每个函数都能被浏览器直接调，一个收 userId 的读函数放过去，就成了「传别人的 id 读别人的收藏」。 */
 export const 项目收藏键 = (userId: string) => `favorites-project:${userId}`;
@@ -112,7 +112,7 @@ export async function 点得开的项目(me: 谁, ids: string[]): Promise<收藏
   if (ids.length === 0) return [];
   const rows = await prisma.project.findMany({
     where: { id: { in: ids } },
-    select: { id: true, name: true, customer: { select: { pool: { select: { customerId: true } } } }, ...权限项目选 },
+    select: { id: true, name: true, customerId: true, customer: { select: { pool: { select: { customerId: true } } } }, ...权限项目选 },
   });
   const org = await 权限组织();
   const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
@@ -120,7 +120,8 @@ export async function 点得开的项目(me: 谁, ids: string[]): Promise<收藏
   const 市场挡 = 企业版() ? await 市场进不了详情的(me.id, rows.map((p) => p.id)) : new Set<string>();
   const 痕 = await 读离职交接批(org, me.id, rows); // T-0643：离职交接走的不留在左栏
   const 能开 = rows.filter((p) => !回避.has(p.id) && !市场挡.has(p.id) && (!企业版() || 能看项目(me, 带交接痕(带已加入(p), 痕), org)));
-  const 按id = new Map(能开.map((p): [string, 收藏项] => [p.id, { id: p.id, name: 公海名打码(p.name, !!p.customer.pool) }]));
+  const 打 = await 名字打码器(me.id); // T-1099
+  const 按id = new Map(能开.map((p): [string, 收藏项] => [p.id, { id: p.id, name: 打.名(公海名打码(p.name, !!p.customer.pool), p.customerId) }]));
   return ids.map((id) => 按id.get(id)).filter((x): x is 收藏项 => Boolean(x));
 }
 

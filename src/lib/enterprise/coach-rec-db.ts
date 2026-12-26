@@ -12,7 +12,7 @@
  * - PR4（11-22）：提交整理 / 重试整理（待提交 / 整理失败 → 转写中，转写钟在 coach-rec-jobs.ts）；录音可用 = 开关 + 密钥 + ffmpeg 自检；
  *   删掉文件以后记 audioPurgedAt；传完占位被别的请求接手时，原来那个请求不再删目录（重读一遍，真放弃了才删）。
  */
-import { prisma, defaultClient } from "@/lib/prisma";
+import { prisma, defaultClient } from "@/lib/prisma"; import { 页面停用清理 } from "./coach-rec-keep-old";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
@@ -135,7 +135,7 @@ async function 给界面(me: 谁, r: 录音库行, 判: 主题项目 | null): Pr
     ...(r.status === "待确认" || r.status === "整理失败"
       ? { 确认: { 主题: 给人看的文字(r.draftTitle, me, org, 判) ?? "", 要点: 给人看的文字(r.draftBody, me, org, 判) ?? "", 转写: 给人看的文字(r.transcript, me, org, 判) } }
       : {}),
-    ...(到期 ? { 到期于: 到期.toISOString() } : {}), ...(坏 ? { 坏段话: 坏 } : {}),
+    ...(到期 && !(await 页面停用清理()) ? { 到期于: 到期.toISOString() } : {}), ...(坏 ? { 坏段话: 坏 } : {}),
   };
 }
 

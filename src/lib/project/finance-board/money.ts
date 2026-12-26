@@ -2,6 +2,8 @@
  * 财务板块算钱（T-1056）：应收、已收、余额、预收 / 待退、款齐、平台待结转、汇率差、老单两份，全系统只此一套。规则见方案 v7「二之二」。
  * 纯函数，不读库、不读时钟、不看开关。进出都是整数「分」：库里的元先过 分()，给人看再过 元()。
  */
+import { 整, 分 } from "./cents";
+
 export type 币额 = { 币种: string; 分: number };
 export type 归哪份 = "新加的" | "原来的";
 /** 汇率 = 到账那天 1 单位折多少人民币；人民币不用给。归：收新加的 / 收原来的，只有老单用，空 = 原来的 */
@@ -13,9 +15,7 @@ export type 阶段 = { id: string; 序: number; 金额分: number; 币种: strin
 export type 五数 = { 应收: number; 已收: number; 余额: number; 预收: number; 汇率差: number };
 
 const 人民币 = "CNY";
-/** 四舍五入到整数，正负对称；先收到 6 位小数，抹掉 1.005 × 100 = 100.49999 这类尾巴 */
-const 整 = (n: number): number => { const v = Math.round(Number(Math.abs(n).toFixed(6))); return n < 0 && v ? -v : v; };
-export const 分 = (元数: number): number => 整(元数 * 100);
+export { 分 };
 export const 元 = (分数: number): number => 分数 / 100;
 const 加 = (ns: number[]): number => ns.reduce((a, b) => a + b, 0);
 const 折 = (分数: number, 汇率: number): number => 整(分数 * 汇率);

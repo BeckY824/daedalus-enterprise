@@ -1,5 +1,6 @@
 "use client";
 
+import BackToList from "@/components/BackToList";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
@@ -15,6 +16,7 @@ import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户, �
 import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk"; import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions"; import { 动作出错话 } from "@/lib/stale-deploy";
 import type { 选联系人 } from "@/lib/enterprise/feishu-contact-pick";
 import { WhyOff } from "@/components/SchemeC";
+import InlineConfirm from "@/components/InlineConfirm";
 
 /** 一行一条：单元格一行省略号，悬停看全；空值「—」；窄屏横向滚动不撑破页面 */
 const 省略 = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
@@ -65,23 +67,17 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
     return () => clearTimeout(钟);
   }, [截止, 现]);
   const 能撤 = (r: 入站行) => r.状态 === "confirmed" && r.剩毫秒 !== null && (截止[r.id] === undefined ? r.剩毫秒 > 0 : (现 || Date.now()) < 截止[r.id]);
-  const 撤 = (id: string) =>
-    modal.confirm({
-      title: "撤销这条跟进？",
-      content: "已记的这条跟进会被撤掉，这条消息也不再出现在这里；要重记请重新转发。",
-      okText: "撤销",
-      cancelText: "不撤",
-      onOk: async () => {
-        const r = await 撤销飞书入站(id);
-        if (r.ok) {
-          message.success(r.message);
-          设本地((旧) => 旧.filter((x) => x.id !== id));
-          return;
-        }
-        message.error(r.error);
-        if (r.不可再撤) 设截止((旧) => ({ ...旧, [id]: 0 }));
-      },
-    });
+  const 撤 = async (id: string) => {
+    const r = await 撤销飞书入站(id);
+    if (r.ok) {
+      message.success(r.message);
+      设本地((旧) => 旧.filter((x) => x.id !== id));
+      return r;
+    }
+    message.error(r.error);
+    if (r.不可再撤) 设截止((旧) => ({ ...旧, [id]: 0 }));
+    return r;
+  };
   const 点 = (id: string, 动作: "忽略" | "已看") =>
     开始(async () => {
       const r = await 处理飞书入站(id, 动作);
@@ -106,9 +102,20 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
   const [问人, 设问人] = useState<Record<string, 选联系人>>({});
   const [定人, 设定人] = useState<Record<string, { 客户: string; 人: string }>>({});
   const [记中, 设记中] = useState("");
+  // 点过「再记一次」的行和客户：接着选项目 / 联系人再写，不问第二遍
+  const [定再记, 设定再记] = useState<Record<string, string>>({});
   const 收问 = (id: string) => 设问人((旧) => { const { [id]: _z, ...余 } = 旧; void _z; return 余; });
+  // 刚记过一样的一条：只问一句，不硬拦
+  const 问再记 = (标题: string) => new Promise<boolean>((定) => void modal.confirm({
+    title: 标题, content: "10 分钟内记过内容一样的一条。还要再记一次吗？", okText: "再记一次", cancelText: "不记了", onOk: () => 定(true), onCancel: () => 定(false),
+  }));
   const 记进程 = async (id: string, 客户: string, 项目: string) => {
-    const r = await 飞书入站记进程(id, 客户, 项目);
+    let r = 定再记[id] === 客户 ? await 飞书入站记进程(id, 客户, 项目, true) : await 飞书入站记进程(id, 客户, 项目);
+    if (!r.ok && r.重复) {
+      if (!(await 问再记(r.error))) return { ok: false, error: "这次没有再记" };
+      设定再记((旧) => ({ ...旧, [id]: 客户 }));
+      r = await 飞书入站记进程(id, 客户, 项目, true);
+    }
     if (!r.ok) return r;
     message.success(r.message);
     收问(id);
@@ -116,14 +123,17 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
     设本地((旧) => 旧.map((x) => (x.id === id ? (新行 ?? { ...x, 状态: "seen", 能挑: false }) : x)));
     return r;
   };
-  const 写 = (id: string, 点的人?: string) =>
+  const 写 = (id: string, 点的人?: string, 再记?: boolean): void =>
     开始(async () => {
       const 客户 = 选[id] ?? "";
       const 要选 = 项目们[id]?.客户 === 客户 ? 项目们[id] : undefined;
       const 人 = 点的人 ?? (定人[id]?.客户 === 客户 ? 定人[id].人 : undefined);
+      const 要再记 = 再记 || 定再记[id] === 客户 || undefined;
+      if (再记) 设定再记((旧) => ({ ...旧, [id]: 客户 }));
       if (点的人) 设定人((旧) => ({ ...旧, [id]: { 客户, 人: 点的人 } }));
-      const r = await 挑客户写入飞书入站(id, 客户, 要选 ? 选项目[id] : undefined, 人).catch((e) => { message.error(动作出错话(e, "没写入，请稍后重试")); return null; });
+      const r = await 挑客户写入飞书入站(id, 客户, 要选 ? 选项目[id] : undefined, 人, 要再记).catch((e) => { message.error(动作出错话(e, "没写入，请稍后重试")); return null; });
       if (!r) return;
+      if (!r.ok && r.重复) return void 问再记(r.error).then((要) => { if (要) 写(id, 点的人, true); });
       if (!r.ok && r.联系人) return void 设问人((旧) => ({ ...旧, [id]: r.联系人! }));
       // 点了联系人、别的原因没写进去：清单留着能再点
       if (!点的人 || r.ok || r.项目们 || r.项目已变) 收问(id);
@@ -154,7 +164,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
     });
   return (
     <div className="wmod-page wmod-ctl">
-      <PageHead title="飞书消息" subtitle="机器人收到的消息。认出唯一客户的已直接记成跟进；认不出或有多位候选的留在这里，只有发送人本人能挑客户写入。" />
+      <PageHead 返回={<BackToList 不看最近 />} title="飞书消息" subtitle="机器人收到的消息。认出唯一客户的已直接记成跟进；认不出或有多位候选的留在这里，只有发送人本人能挑客户写入。" />
       {本地.length === 0 ? (
         <div className="wmod wmod-pad"><EmptyBlock title="没有待确认的飞书消息" hint="机器人认不出客户的消息会留在这里" /></div>
       ) : (
@@ -207,18 +217,18 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         options={项目们[r.id].项们.map((p) => ({ value: p.id, label: p.阶段 ? `${p.name} · ${p.阶段}` : p.name }))}
                       />
                     ) : null}
-                    {挑得了(r) ? <RowAsk 出={问人[r.id]} 客户={选[r.id]} 项目={选项目[r.id]} 忙={忙} 忙了={(v) => 设记中(v ? r.id : "")} onPick={(人) => 写(r.id, 人)} 记进程={(客户, 项目) => 记进程(r.id, 客户, 项目)} /> : null}
+                    {挑得了(r) ? <div className="fi-ask"><RowAsk 出={问人[r.id]} 客户={选[r.id]} 项目={选项目[r.id]} 忙={忙} 忙了={(v) => 设记中(v ? r.id : "")} onPick={(人) => 写(r.id, 人)} 记进程={(客户, 项目) => 记进程(r.id, 客户, 项目)} /></div> : null}
                     {挑得了(r) ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}
                     {r.项目 ? <> / <Link href={`/projects/${r.项目.id}`}>{r.项目.name}<LinkPending /></Link></> : null}
                   </td>
                   <td><Tag>{入站状态名[r.状态 as 入站状态] ?? r.状态}</Tag></td>
                   <td>
                     {视图中 ? null : <>
-                    {能撤(r) ? <><Button size="small" danger disabled={忙} onClick={() => 撤(r.id)}>撤销</Button>{" "}</> : null}
-                    {挑得了(r) ? <WhyOff why={!选[r.id] ? "先挑客户" : 项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id] && "先选项目"}><Button size="small" type="primary" disabled={忙 || 记中 === r.id || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button></WhyOff> : null}{" "}
-                    {r.能再总结 ? <><Button size="small" disabled={忙} onClick={() => 再总结(r.id)}>再总结一次</Button>{" "}</> : null}
-                    <WhyOff why={r.状态 === "seen" ? "已经标过已看了" : r.状态 === "confirmed" && "已确认写入，不用再标"}><Button size="small" disabled={忙 || 记中 === r.id || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button></WhyOff>{" "}
-                    <WhyOff why={r.状态 === "confirmed" && "已确认写入，不能忽略"}><Button size="small" disabled={忙 || 记中 === r.id || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button></WhyOff>
+                    {能撤(r) ? <><InlineConfirm 问="撤掉这条跟进？要重记请重新转发" 是="撤销" 做={() => 撤(r.id)}><Button size="small" danger disabled={忙}>撤销</Button></InlineConfirm>{" "}</> : null}
+                    {r.能再总结 ? <><Button size="small" disabled={忙} onClick={() => 再总结(r.id)}>再总结一次</Button>{" "}</> : null}{" "}
+                    <WhyOff why={r.状态 === "seen" ? "已经标过已看了" : r.状态 === "confirmed" && "已确认写入，不用再标"}><Button size="small" disabled={忙 || 记中 === r.id || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button></WhyOff>
+                    <WhyOff why={r.状态 === "confirmed" && "已确认写入，不能忽略"}><Button size="small" disabled={忙 || 记中 === r.id || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button></WhyOff>{" "}
+                    {挑得了(r) ? <WhyOff why={!选[r.id] ? "先挑客户" : 项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id] && "先选项目"}><Button size="small" type="primary" disabled={忙 || 记中 === r.id || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button></WhyOff> : null}
                     </>}
                   </td>
                 </tr>

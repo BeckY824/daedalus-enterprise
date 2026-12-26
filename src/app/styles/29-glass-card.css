@@ -1,0 +1,19 @@
+/* 毛玻璃卡（复盘、渠道、客户详情公用）：别处只引用 --glass / --glass-line / --glass-shadow，或直接挂 .glass-card。
+   白玻璃＋一圈极细的边和一层软影，浮在半透的底上 */
+.glass-card { background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--r-card); box-shadow: var(--glass-shadow); }
+
+/* 复盘「数据」：每块一张玻璃卡。选择器写这么长是为了盖过 16-pool.css 里「纸上不套框」那一条 */
+:root:root:root:root:root .data-shell-body .rv-sheet :is(.btodo-list, .rv-blk),
+:root:root:root:root:root .data-shell-body .rv-sheet > .kit-sec,
+:root:root:root:root:root .data-shell-body :is(.btodo-wrap > .btodo-list, section.btodo-list:not(.rv-sheet *)),
+:root:root .msg-list > section, :root:root .set-frame .set-sec, :root:root .chan-dash-nums {
+  min-width: 0; padding: var(--s4); background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--r-card); box-shadow: var(--glass-shadow);
+}
+.set-sec .ant-card { background: transparent; border: 0; box-shadow: none; } /* 不框套框 */
+/* 渠道看板的几块 */
+/* 内边距：卡头通栏，上边距归卡头 */
+:root:root .chan-dash-cell { padding: 0 var(--card-pad) var(--s3); background: var(--glass); border-color: var(--glass-line); box-shadow: var(--glass-shadow); }
+
+/* 横条同一种样：蓝条、淡蓝槽 */
+:root:root :is(.btodo-rc-bar, .chan-dash-top-bar) { background: var(--chart-track); }
+:root:root :is(.btodo-rc-bar > i, .chan-dash-top-bar i) { background: var(--chart-blue-3); }

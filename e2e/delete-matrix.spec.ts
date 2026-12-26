@@ -34,7 +34,7 @@ async function 改客户名词(page: Page, 名词: string) {
   await page.goto("/settings?tab=business");
   const 面板 = page.locator("section#business");
   await 面板.getByLabel("客户叫什么").fill(名词);
-  await 面板.locator("form").getByRole("button", { name: /^保\s*存$/ }).click();
+  await page.getByTestId("set-savebar-save").click();
   await expect(page.getByRole("button", { name: "已保存" })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -125,7 +125,7 @@ test("删客户（批量 3 位）+ 撤销导入批次：叫「学员」时确认
     await page.goto("/settings?tab=imports");
     await expect(page.getByText(`名单${戳}.csv`)).toBeVisible();
     await page.getByRole("button", { name: /撤\s*销/ }).first().click();
-    const 气泡 = page.locator(".ant-popover:not(.ant-popover-hidden)");
+    const 气泡 = page.locator(".csq");
     await expect(气泡).toContainText("会删掉这一批新建的 2 位学员");
     await 气泡.getByRole("button", { name: /撤\s*销/ }).click();
     await expect(page.getByRole("dialog", { name: "已撤销这一批" })).toContainText("删掉 2 条", { timeout: 20_000 });

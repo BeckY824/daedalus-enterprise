@@ -3,7 +3,7 @@
  *   1. 顶上横幅（components/UpdateBanner）：打开页面那一下不问；切回窗口问 /api/version，编号一样不出、不一样才出；
  *      1024 / 1280 / 1366 宽都不出屏、「刷新」点得中；点「刷新」先发「刷新前」那一声再重载
  *   2. 记一条沟通（项目详情 RecordFollowModal）：交的时候撞上老版本动作（记项目沟通Action 抛 Next 自己的 UnrecognizedActionError）
- *      → 框里说「页面已更新，请点上方刷新」、顶上横幅亮；刷新后再点「新增沟通」，打过的字都带回来，框里一行「已带回…」
+ *      → 框里说「页面已更新，请点「刷新」」、顶上横幅亮；刷新后再点「新增沟通」，打过的字都带回来，框里一行「已带回…」
  *   3. 项目卡就地改「备注」：存的时候撞上老版本动作，原地说刷新；刷新后再点开，打过的字带回来
  * 服务端动作换成假的（esbuild 打包时替掉），见 tests/ent-project-detail.ui.test.ts 同一套桩
  */
@@ -110,7 +110,7 @@ it("打开那一下不问；30 秒内切回不问；过了再切回、编号一�
     await 过了一会儿(page, 31_000);
     await 切回来(page);
     await page.getByTestId("update-bar").waitFor();
-    expect(await page.getByTestId("update-bar").innerText()).toContain("系统刚更新了，刷新一下再继续（没提交的内容会先存好）");
+    expect(await page.getByTestId("update-bar").innerText()).toContain("有新版本，没提交的内容会先存好");
     // 认出之后不再问（多进程升级途中别来回闪）
     const 次 = 问.次;
     await 过了一会儿(page, 31_000);
@@ -155,9 +155,10 @@ it.each([1024, 1280, 1366])("横幅 %ipx：不出屏、不撑横向滚动、「�
     const 框 = (await 条.boundingBox())!;
     expect(框.x).toBeGreaterThanOrEqual(0);
     expect(框.x + 框.width).toBeLessThanOrEqual(w);
-    expect(框.height).toBeLessThanOrEqual(40);
+    // 用户 12-25 一轮审看：顶上横条改成左下小卡，高度放宽到一张卡
+    expect(框.height).toBeLessThanOrEqual(110);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    // 字不省略（一行放得下）
+    // 字不省略
     expect(await page.locator(".update-bar-text").evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     const 钮 = (await page.getByRole("button", { name: "刷新" }).boundingBox())!;
     expect(钮.x + 钮.width).toBeLessThanOrEqual(w);
@@ -212,7 +213,7 @@ it("记一条沟通：撞上老版本动作 → 框里说刷新、横幅亮；�
     await 框.getByLabel("沟通内容").fill("客户说下周三前给预算，要先看样品");
     await 框.getByLabel("下一步计划").fill("周五前寄样品");
     await 框.getByRole("button", { name: /^保\s*存$/ }).click();
-    await 框.getByRole("alert").filter({ hasText: "页面已更新，请点上方刷新" }).waitFor();
+    await 框.getByRole("alert").filter({ hasText: "页面已更新，请点「刷新」" }).waitFor();
     expect(await 框.getByRole("alert").innerText()).toContain("填的内容刷新后还在");
     expect(await 框.getByRole("alert").innerText()).not.toMatch(/Server Action|[A-Za-z]{4,}/);
     expect(await page.getByTestId("update-bar").count()).toBe(1);
@@ -328,7 +329,7 @@ it("项目卡就地改备注：撞上老版本动作原地说刷新；刷新后�
     const 格 = page.locator('[data-inline-field="备注"]');
     await 格.getByLabel("备注").fill("下周要回访一次");
     await page.keyboard.press("Control+Enter");
-    await 格.getByRole("alert").filter({ hasText: "页面已更新，请点上方刷新" }).waitFor();
+    await 格.getByRole("alert").filter({ hasText: "页面已更新，请点「刷新」" }).waitFor();
     await page.reload();
     await 装(page);
     await page.getByRole("button", { name: "改备注" }).click();

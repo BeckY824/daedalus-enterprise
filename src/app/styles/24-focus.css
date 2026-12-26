@@ -7,23 +7,26 @@
 :root:not(#_) :is(:focus, :focus-visible):not(input:not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), textarea, select, [contenteditable="true"]),
 :root:not(#_) :is([class^="ant-"], [class*=" ant-"]):not(input, textarea, .is-drop) { outline: none; }
 
-:root:not(#_) :is(a, button, summary, input[type="button"], input[type="submit"], [role="button"], [role="link"], [role="tab"], [role="option"], [role="switch"], [role="menuitem"], [role="checkbox"], [role="radio"], [tabindex="0"]:not([role="region"], [role="dialog"], [role="separator"], [role="combobox"], input, textarea)):focus-visible,
+:root:not(#_) :is(a, button, summary, input[type="button"], input[type="submit"], [role="button"], [role="link"], [role="tab"], [role="option"], [role="switch"], [role="menuitem"], [role="checkbox"], [role="radio"], [tabindex="0"]:not([role="region"], [role="dialog"], [role="separator"], [role="scrollbar"], [role="combobox"], input, textarea)):focus-visible,
 :root:not(#_) :is(.ant-segmented-item-focused, .ant-checkbox-wrapper:has(:focus-visible), .ant-radio-wrapper:has(:focus-visible)) {
   background-image: linear-gradient(var(--focus-tint), var(--focus-tint));
 }
-/* 分段里选中的白滑块保持白，不叠灰（用户 12-13「正常显示白色框即可」） */
-:root:not(#_) :is(.cd-pj-pill.on, .seg-pill-i[aria-selected="true"], .ant-segmented-item-selected):is(:focus-visible, .ant-segmented-item-focused) { background-image: none; }
+/* 切换条里选中的那格靠字下蓝线认（28-plain.css）：键盘走到时浅灰照叠、蓝线留着 */
+:root:not(#_) :is(.cd-pj-pill.on, .cd-seg > button.on, .quick-days .seg-pill-i[aria-pressed="true"], .ant-segmented-item-selected):is(:focus-visible, .ant-segmented-item-focused) {
+  background: var(--tab-mark), linear-gradient(var(--focus-tint), var(--focus-tint));
+}
 
 /* type="primary" + ghost（antd 的幽灵按钮）自带一圈品牌蓝边：全站统一成品牌浅底、透明边、深蓝字，和公海回收站按下那颗一样。
    当选中态用（公海筛选、下一步时间）和平时用（AI 解析、重置筛选）都走这条，各页不用再写。危险类是 color-dangerous，不受影响 */
-:root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed) { border-color: transparent; background-color: var(--brand-bg); color: var(--brand-deep); box-shadow: none; }
+:root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed) { border-color: transparent; background-color: var(--brand-bg); color: var(--act); box-shadow: none; }
 :root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):not(:disabled, .ant-btn-disabled):hover { background-color: color-mix(in srgb, var(--brand) 12%, var(--brand-bg)); }
 :root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):not(:disabled, .ant-btn-disabled):active { background-color: color-mix(in srgb, var(--brand) 26%, var(--brand-bg)); }
-:root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):is(:disabled, .ant-btn-disabled) { background-color: var(--hover); color: var(--text-faint); }
+:root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):is(:disabled, .ant-btn-disabled) { background-color: transparent; border-color: var(--line); color: var(--text-muted); }
 /* 直接弹的 Modal.confirm 不在主题里，它的取消钮悬停、按下还是 antd 默认蓝边 */
 :root:not(#_) .ant-modal-confirm-btns .ant-btn-color-default:is(:hover, :active) { border-color: var(--field-line); }
 /* 上传框：鼠标悬停只加深灰边，真拖着文件（antd 加 -drag-hover）才变蓝虚线 */
 :root:not(#_) .ant-upload-wrapper .ant-upload-drag:hover:not(.ant-upload-drag-hover, .ant-upload-disabled) { border-color: var(--field-line-hover); }
 /* antd 的选中页码、日期面板里的「今天」自带品牌色边框 */
-:root:not(#_) .ant-pagination .ant-pagination-item-active { border-color: transparent; background-color: var(--hover); }
+:root:not(#_) .ant-pagination .ant-pagination-item-active { border-color: var(--brand-line); background-color: transparent; }
+:root:not(#_) .ant-pagination .ant-pagination-item-active a { color: var(--ink); } /* 当前页码和小筛选一样：黑字加框 */
 :root:not(#_) .ant-picker-cell-today .ant-picker-cell-inner::before { border-color: var(--field-line); }

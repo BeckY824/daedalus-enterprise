@@ -33,10 +33,12 @@ export const AI_FEATURES = {
   prebrief: "战前速览",
   reviewCard: "AI 复盘",
   why: "历史变更问「为什么？」",
+  // T-1155c：沟通保存后 / 粘贴带出的补画像建议，模型回来记一条，只企业版有
+  profile: "补画像建议",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;
 /** 只企业版有、本月用过才列进设置页的 */
-const 用过才列: ReadonlySet<AiFeature> = new Set<AiFeature>(["asr", "coachSum", "followSum", "prebrief", "reviewCard", "why"]);
+const 用过才列: ReadonlySet<AiFeature> = new Set<AiFeature>(["asr", "coachSum", "followSum", "prebrief", "reviewCard", "why", "profile"]);
 
 /** 企业版把「简报」叫「智能总结」（10-27 会议：「将简报功能名称改为智能总结」）；只在服务端读开关 */
 export function 简报名(): string {

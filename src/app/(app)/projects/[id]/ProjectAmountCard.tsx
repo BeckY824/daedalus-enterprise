@@ -15,6 +15,7 @@ import { 金额, 合计文字, 按币种合计, 默认币种 } from "@/lib/curre
 import { 空值符 } from "@/lib/empty-value";
 import { 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
 import { 可开票币种 } from "@/lib/project/invoice-amount";
+import { 算式文字 } from "@/lib/project/fee-formula";
 import { 开票比字 } from "@/lib/project/settle-view";
 import { 回款比, 回款比没算话 } from "@/lib/project/payment-pct";
 import type { 钱格值 } from "@/lib/project/inline-edit";
@@ -61,7 +62,7 @@ export const 摆金额总览卡 = (p: 项目详情): boolean => !!p.结算 && !p
 export function 预计成交行({ p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认 }: 金额格上下文) {
   if (p.钱不给) return null;
   return (
-    <div {...资料行()}>
+    <div data-amt="" {...资料行()}>
       {/* 「财务管理」开着：全站这一格叫「预计成交金额」；订单阶段置灰（以结算金额为准，服务端 改项目 也拦）。关着一个字不动 */}
       <span {...键} data-tip={p.结算 ? 预计金额名(true) : undefined}>{预计金额名(!!p.结算)}</span>
       <ProjectInlineField<钱格值> 项目号={p.id}
@@ -87,7 +88,7 @@ export function 钱组行(c: 金额格上下文) {
     <>
       {/* 折不折：钱都空 + 本节点必填里没有这几项（配了的不折，只折空的非必填项） */}
       {折钱 && (
-        <div {...资料行()}>
+        <div data-half="" {...资料行()}>
           <span {...键}>合同与财务</span>
           <Button type="link" size="small" data-testid="proj-money-fold" aria-expanded={钱展开} onClick={() => set钱展开(!钱展开)}>{钱展开 ? "收起" : "展开"}</Button>
         </div>
@@ -142,7 +143,7 @@ export function 钱组行(c: 金额格上下文) {
             const 关 = 钱.关着可开票; // 「财务管理」关着没有 结算：服务端用同一个 可开票金额() 算好的数、币种、算式，这里只摆
             const 值 = 结 ? 结.可开票金额 ?? null : 关?.值 ?? null;
             const 手改 = p.可开票手改 != null;
-            const 算式 = 结 ? 结.费用卡?.算式 ?? "合同金额 − 居间费 − 其他费用" : 关?.算式 ?? "合同金额 − 居间费 − 其他费用";
+            const 算式 = (结 ? 结.费用卡?.算式 : 关?.算式) ?? 算式文字(undefined, p.费用显);
             return 值 === null ? 待填("可开票金额") : <><span className={值 < 0 ? "proj-one inv-neg" : "proj-one"} data-tip={值 < 0 ? "费用超过合同金额，请核对" : 手改 ? "财务手改过，以手改值为准" : 算式}>{钱字(金额(值, 结?.可开票币种 ?? 关?.币种 ?? 可开票币种({ contractCurrency: 钱.contractCurrency, currency: p.currency })))}{手改 ? "（已手改）" : ""}</span>{币种不同提示(手改 ? 0 : 结?.费用卡?.币种不同)}</>;
           })()}
         </div>

@@ -1,4 +1,5 @@
 import { 全角数字转半角 } from "@/lib/fullwidth";
+import { 名字里逐个号码, 名字号规整 } from "./name-phone";
 import { 含词 } from "@/lib/search-terms";
 
 /**
@@ -220,5 +221,8 @@ export function 引号里的号码型名<T extends string | null | undefined>(s:
 
 /** 公海里的客户名：整串是号码才打码，正常名字原样；不在公海原样返回。纯函数放这里（客户端打包用得到），phone-mask 再导出 */
 export function 公海名打码<T extends string | null | undefined>(name: T, 在公海: boolean): T {
-  return 在公海 && name ? 号码型名打码(name) : name;
+  if (!在公海 || !name) return name;
+  const 整串 = 号码型名打码(name);
+  // 名字里夹着的号也打公海码（T-1099，P-界面-54）
+  return (整串 !== name ? 整串 : 名字里逐个号码(name, (号) => 公海打码号(名字号规整(号)))) as T;
 }

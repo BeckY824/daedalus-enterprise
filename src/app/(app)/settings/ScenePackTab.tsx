@@ -17,6 +17,8 @@ import { 开关话 } from "@/lib/enterprise/switch-table";
 import { 预览场景包, 应用场景包, 预览撤回场景包, 撤回场景包, 开回功能模块, type 撤回预览 } from "./scene-pack-actions";
 import { 读开关全览 } from "./switch-overview-actions";
 import { useSettingsNote } from "./InlineNote";
+import { goItem } from "./seg/SwitchDesc";
+import { 开关项id } from "@/lib/enterprise/settings-registry";
 import "./scene-pack.css";
 
 const 一句话: Record<包名, string> = {
@@ -106,7 +108,7 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
       return;
     }
     set预(null);
-    就地.success(r.提示 ?? `已换成「${预.包}」，改了 ${r.成功.length} 项。可以到「开关总览」逐项再改。`);
+    就地.success(r.提示 ?? `已换成「${预.包}」，改了 ${r.成功.length} 项。可以到「功能开关」逐项再改。`);
     void 取();
   };
 
@@ -163,7 +165,6 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
   return (
     <div ref={盯} className="scp" data-set-find="场景包">
       <div className="scp-h">
-        <h2>场景包</h2>
         <Tooltip title={当前 ? `当前是「${当前}」` : "还没套用过场景包"}><span className="scp-now">
           现在：{当前 ? `「${当前}」${偏离 ? `，已偏离 ${偏离} 项` : ""}` : "—"}
           {上一档 && (() => {
@@ -172,7 +173,7 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
           })()}
           </span></Tooltip>
       </div>
-      <p className="scp-lead">一次拨一组开关。拨完仍可在「开关总览」逐项改。</p>
+      <p className="scp-lead">拨完仍可在「功能开关」逐项改。</p>
       {错 && <p className="scp-lead" role="alert">{错}</p>}
       <div className="scp-cards">
         {包名们.map((n) => (
@@ -276,7 +277,7 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
                 {(预.预览.提示们 ?? 预.预览.要注意.map((话) => ({ 话 }))).map((t, i) => (
                   <p key={i} className="scp-dlg-note">
                     {说(t.话)}
-                    {t.去 && 去卡 && <> <button type="button" className="scp-link" onClick={() => { const 去 = t.去!; set预(null); 去卡(去.tab, 去.找); }}>{t.去.名}</button></>}
+                    {t.去 && 去卡 && <> <button type="button" className="scp-link" onClick={() => { const 去 = t.去!; set预(null); const id = 去.键 && 开关项id(去.键); if (id) goItem(id); else 去卡(去.tab, 去.找); }}>{t.去.名}</button></>}
                   </p>
                 ))}
               </div>

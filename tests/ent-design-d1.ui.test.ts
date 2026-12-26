@@ -7,7 +7,7 @@ import { chromium, type Browser } from "playwright";
    - 输入框、搜索框：白底 + --field-line；悬停 --field-line-hover；聚焦 --brand + --focus-ring；报错 --danger（D17）
    - 复选框、单选框的框 --ctl-line，对白、压行悬停灰、压选中浅蓝都 ≥3:1（D17）
    - 空值「—」一律 --empty-fg（D02）
-   - 标签「其余一律灰」真的生效：蓝紫青金和客户状态默认色都落成 --tag-bg（D10：原来和 antd 预设色权重打平、antd 赢）
+   - 标签、切换条一律不带底（12-26 用户：灰底圆框里带字不好看）：标签 = 圆点＋字，切换条选中 = 字下短蓝线；点色只有蓝、灰、绿、橙、红
    - 1024 / 1280 / 1366 / 390 宽：超长公司名不撑出横向滚动
    用真的 lib/theme.ts（ConfigProvider）+ globals.css，antd 样式照线上那样在 globals.css 之后注入 */
 let browser: Browser, bundle: string;
@@ -15,7 +15,7 @@ const 长名 = "某某超长贸易进出口有限公司".repeat(6);
 
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
-    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Input,Select,Checkbox,Radio,Tag,Table} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Input,Select,Checkbox,Radio,Segmented,Tag,Table} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {themeConfig} from '@/lib/theme';import {客户状态色} from '@/lib/enterprise/cust-status-color';
     const 长=${JSON.stringify(长名)};
     const 状态=['潜在','意向','成交','交付','复购','忠诚','丢单','流失','异常'].map((n,i)=>({n,c:客户状态色({id:'dict-custStatus-'+i,name:n})}));
@@ -28,6 +28,7 @@ beforeAll(async () => {
         <Input id='bad' status='error' defaultValue='错的'/>
         <Select id='sel' style={{width:200}} options={[{value:1,label:长}]} defaultValue={1}/>
         <div id='cb'><Checkbox>未勾</Checkbox><Checkbox defaultChecked>已勾</Checkbox><Radio>单选</Radio></div>
+        <Segmented id='seg' options={['本项目','全部']}/>
         <div id='tags'>
           <Tag id='t-blue' color='blue'>蓝</Tag><Tag id='t-purple' color='purple'>紫</Tag><Tag id='t-cyan' color='cyan'>青</Tag><Tag id='t-gold' color='gold'>金</Tag><Tag id='t-def'>灰</Tag>
           <Tag id='t-green' color='green'>完成</Tag><Tag id='t-red' color='red'>出问题</Tag><Tag id='t-orange' color='orange'>要处理</Tag><Tag id='t-key' className='tag-key'>关键</Tag>
@@ -113,23 +114,40 @@ it("复选框、单选框的框 --ctl-line：对白、行悬停灰、选中浅�
   } finally { await page.close(); }
 }, 60_000);
 
-it("标签：蓝紫青金和客户状态的默认色一律中性灰，只有完成绿 / 出问题红 / 要人处理橙 / 关键浅蓝带色（D10 权重修好）", async () => {
-  const { page, errors, 色, 底 } = await open(1366);
+it("标签不带底：圆点＋字，点色只有蓝（深浅）、灰、绿、橙、红", async () => {
+  const { page, errors, 色 } = await open(1366);
   try {
-    const [灰底, 灰字] = [await 底("--tag-bg"), await 色("--tag-fg")];
-    const 取 = (sel: string) => page.locator(sel).first().evaluate(e => ({ 底: getComputedStyle(e).backgroundColor, 字: getComputedStyle(e).color, 框: getComputedStyle(e).borderTopColor }));
-    for (const id of ["#t-blue", "#t-purple", "#t-cyan", "#t-gold", "#t-def"]) expect(await 取(id), id).toEqual({ 底: 灰底, 字: 灰字, 框: "rgba(0, 0, 0, 0)" });
-    expect((await 取("#t-green")).底).toBe(await 底("--success-bg"));
-    expect((await 取("#t-red")).底).toBe(await 底("--danger-bg"));
-    expect((await 取("#t-orange")).底).toBe(await 底("--warning-bg"));
-    expect((await 取("#t-key")).底).toBe(await 底("--brand-bg"));
-    // 客户状态默认九项：潜在、意向这些落成灰；成交绿；丢单、异常红；流失本来就是 default 灰
-    const 状态 = Object.fromEntries(await page.locator("[data-st]").evaluateAll(es => es.map(e => [e.getAttribute("data-st"), getComputedStyle(e).backgroundColor])));
-    for (const n of ["潜在", "意向", "交付", "复购", "忠诚", "流失"]) expect(状态[n], n).toBe(灰底);
-    expect(状态["成交"]).toBe(await 底("--success-bg"));
-    expect(状态["丢单"]).toBe(await 底("--danger-bg"));
-    expect(状态["异常"]).toBe(await 底("--danger-bg"));
-    expect(对比(灰字, 灰底)).toBeGreaterThanOrEqual(4.5);
+    const 取 = (sel: string) => page.locator(sel).first().evaluate(e => ({ 底: getComputedStyle(e).backgroundColor, 字: getComputedStyle(e).color, 框: getComputedStyle(e).borderTopWidth, 点: getComputedStyle(e, "::before").backgroundColor }));
+    const 透 = "rgba(0, 0, 0, 0)";
+    const [灰点, 主蓝, 深蓝, 绿, 橙, 红, 灰字] = await Promise.all(["--text-faint", "--brand", "--brand-deep", "--success", "--warning", "--danger", "--tag-fg"].map(色));
+    const 期: [string, string, string][] = [["#t-blue", 主蓝, 灰字], ["#t-purple", 灰点, 灰字], ["#t-gold", 橙, 灰字], ["#t-def", 灰点, 灰字],
+      ["#t-green", 绿, await 色("--success-text")], ["#t-red", 红, await 色("--danger-text")], ["#t-orange", 橙, await 色("--warning-text")], ["#t-key", 主蓝, 深蓝],
+      ['[data-st="潜在"]', 灰点, 灰字], ['[data-st="成交"]', 主蓝, 灰字], ['[data-st="交付"]', 主蓝, 灰字], ['[data-st="复购"]', 深蓝, 灰字],
+      ['[data-st="丢单"]', 红, await 色("--danger-text")], ['[data-st="流失"]', 红, await 色("--danger-text")], ['[data-st="异常"]', 红, await 色("--danger-text")]];
+    for (const [sel, 点, 字] of 期) expect(await 取(sel), sel).toEqual({ 底: 透, 字, 框: "0px", 点 });
+    // 意向浅蓝：有点、不是主蓝也不是灰
+    const 意向 = await 取('[data-st="意向"]');
+    expect(意向.底).toBe(透);
+    expect([主蓝, 深蓝, 灰点, 透]).not.toContain(意向.点);
+    expect(对比(灰字, await 色("--panel"))).toBeGreaterThanOrEqual(4.5);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("切换条没有槽：整条和选中项都是透明底，选中项字下一条蓝线（键盘走到时蓝线还在）", async () => {
+  const { page, errors, 色 } = await open(1366);
+  try {
+    const 取 = (sel: string) => page.locator(sel).first().evaluate(e => ({ 底: getComputedStyle(e).backgroundColor, 图: getComputedStyle(e).backgroundImage, 影: getComputedStyle(e).boxShadow }));
+    const 蓝 = await 色("--brand");
+    expect((await 取(".ant-segmented")).底).toBe("rgba(0, 0, 0, 0)");
+    const 选 = await 取(".ant-segmented-item-selected");
+    expect(选.底).toBe("rgba(0, 0, 0, 0)");
+    expect(选.影).toBe("none");
+    expect(选.图).toContain(蓝);
+    await page.locator(".ant-segmented input").first().focus();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(async () => (await 取(".ant-segmented-item-selected")).图).toContain(蓝);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

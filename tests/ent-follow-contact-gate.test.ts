@@ -17,6 +17,7 @@ const 临时 = vi.hoisted(() => {
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => 登录.user, requireUser: async () => 登录.user }));
+vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
   return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
@@ -35,7 +36,7 @@ import { dayjs } from "@/lib/utils";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 记项目沟通 } from "@/lib/project/db";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
-import { 要问联系人, 卡上记进程 } from "@/lib/enterprise/feishu-contact-pick";
+import { 要问联系人, 卡上记进程, 刚记过一样的沟通, 页上记进程, 刚记过一样的话 } from "@/lib/enterprise/feishu-contact-pick";
 
 const 负责人 = "cg_owner";
 const 我 = { id: 负责人, role: "SALES", name: 负责人 };
@@ -156,6 +157,31 @@ describe("飞书转发卡", () => {
     expect(await raw.entProjectNote.findMany()).toMatchObject([{ projectId: 项目, content: "对方说下周定" }]);
     expect(await 沟通们()).toHaveLength(0);
     expect((await raw.inboundCommunicationIngest.findUnique({ where: { id } }))?.status).toBe("seen");
+  });
+  const 消息 = async (status: string, 补: Record<string, unknown> = {}) => (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `m${++序}`, senderExternalId: "ou_me", status, customerId: 客户, rawContent: "{}", draftJson: JSON.stringify({ 文: "对方说下周定", 卡: null }), ...补 } })).id;
+  it("内容一样的两条消息记到同一联系人：10 分钟内先问一句；换联系人、过了 10 分钟不问", async () => {
+    await raw.user.update({ where: { id: 负责人 }, data: { feishuOpenId: "ou_me" } });
+    const 王 = await 联系人("王一");
+    const 李 = await 联系人("李二");
+    const f = await raw.followUp.create({ data: { customerId: 客户, contactId: 王, ownerId: 负责人, type: "OTHER", title: "", content: "对方说下周定", status: "已完成", occurredAt: new Date() } });
+    await 消息("confirmed", { followUpId: f.id });
+    const id = await 消息("draft");
+    const 问 = (人: string, 现在?: Date) => 作为(() => 刚记过一样的沟通(我 as never, id, 客户, undefined, 人, 现在));
+    expect(await 问(王)).toBe(true);
+    expect(await 问(李)).toBe(false);
+    expect(await 问(王, new Date(Date.now() + 11 * 60_000))).toBe(false);
+  });
+  it("内容一样的两条消息记成进程：第二条先问，确认了照记", async () => {
+    await raw.user.update({ where: { id: 负责人 }, data: { feishuOpenId: "ou_me" } });
+    await 联系人("王一");
+    await 联系人("李二");
+    const 记进程 = (id: string, 再记 = false) => 作为(() => 页上记进程(我 as never, id, 客户, 项目, {}, 再记));
+    expect(await 记进程(await 消息("draft"))).toMatchObject({ ok: true });
+    const id = await 消息("draft");
+    expect(await 记进程(id)).toEqual({ ok: false, error: 刚记过一样的话, 重复: true });
+    expect(await raw.entProjectNote.count()).toBe(1);
+    expect(await 记进程(id, true)).toMatchObject({ ok: true });
+    expect(await raw.entProjectNote.count()).toBe(2);
   });
   it("编辑老沟通（卡上按勾选更新走的同一个保存）：不拦", async () => {
     await 联系人("王一");

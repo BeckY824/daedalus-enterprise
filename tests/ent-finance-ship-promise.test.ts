@@ -78,7 +78,7 @@ describe("到说好的那天还没收齐", () => {
     const r = (await 催(追))[0];
     expect(r.title + r.body).not.toMatch(/876|1,?000|CNY/);
     expect(r.body).not.toContain("请看一下");
-    expect(r.link).toBe(`/projects/${项目id}#project-shipment`);
+    expect(r.link).toBe(`/projects/${项目id}?card=project-shipment#project-shipment`);
   });
   it("谁追就是财务本人只发一条", async () => {
     await prisma.entShipment.update({ where: { id: 单id }, data: { chasedById: 财务 } });

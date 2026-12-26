@@ -9,10 +9,11 @@ import { SchemeStatus } from "@/components/SchemeC";
 
 export default function RecyclePauseLine({ 提示 }: { 提示: 回收暂停提示 | null | undefined }) {
   if (!提示) return null;
-  const 话 = `本月被系统收回 ${提示.次数} 次，已暂停接收新客户和分配，需${提示.由}确认后恢复`;
+  const 期 = 提示.月 ? `${提示.月} 月` : "本月";
+  const 话 = `${期}被系统收回 ${提示.次数} 次，已暂停接收新客户和分配，需${提示.由}确认后恢复`;
   return (
     <SchemeStatus tone="err" testid="home-recycle-pause" info={话}>
-      本月被系统收回 {提示.次数} 次 · 已暂停接收
+      {期}被系统收回 {提示.次数} 次 · 已暂停接收
     </SchemeStatus>
   );
 }

@@ -30,7 +30,7 @@ const 全 = <T,>(fn: () => Promise<T>) => 看全部(() => 看已删(fn));
 /** 节点记录里和某一段节点沾边的（两道拦、方案敲定的建议价共用）：打开前就沾过 / 沾过 / 有「从外面进来」的那一下 / 最早那一下本来就在里面 */
 async function 沾节点(ids: readonly string[], 在内: (phase: string | null, node: string | null) => boolean, 条件: Prisma.ProjectNodeLogWhereInput[], 开: Date, db: Pick<读库, "projectNodeLog">) {
   const 前沾 = new Set<string>(), 沾过 = new Set<string>(), 进过 = new Set<string>(), 本在 = new Set<string>();
-  for (const r of await 分段查(ids, (s) => 全(() => db.projectNodeLog.findMany({ where: { projectId: { in: s }, kind: "node", OR: 条件 }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { projectId: true, at: true, fromPhase: true, fromNode: true, toPhase: true, toNode: true } })))) {
+  for (const r of await 分段查(ids, (s) => 全(() => db.projectNodeLog.findMany({ where: { projectId: { in: s }, kind: "node", ...(条件.length ? { OR: 条件 } : { id: { in: [] } }) }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { projectId: true, at: true, fromPhase: true, fromNode: true, toPhase: true, toNode: true } })))) {
     const 从 = 在内(r.fromPhase, r.fromNode), 到 = 在内(r.toPhase, r.toNode);
     if (从 && !沾过.has(r.projectId)) 本在.add(r.projectId);
     沾过.add(r.projectId);
@@ -54,7 +54,7 @@ export async function 方案敲定老单们(projectIds: readonly string[], db: P
   const 开 = await 启用时间(db);
   if (!开) return new Set();
   const 名们 = 同名们("方案敲定");
-  const 项目们 = await 分段查(projectIds, (s) => 全(() => db.project.findMany({ where: { id: { in: s }, OR: 名们.map((n) => ({ node: n })) }, select: { id: true, createdAt: true } })));
+  const 项目们 = await 分段查(projectIds, (s) => 全(() => db.project.findMany({ where: { id: { in: s }, ...(名们.length ? { OR: 名们.map((n) => ({ node: n })) } : { id: { in: [] } }) }, select: { id: true, createdAt: true } })));
   const { 前沾, 进过, 本在 } = await 沾节点(项目们.map((p) => p.id), (_, node) => !!node && 名们.includes(node), 名们.flatMap((n) => [{ toNode: n }, { fromNode: n }]), 开, db);
   return new Set(项目们.filter((p) => 前沾.has(p.id) || (p.createdAt <= 开 && (本在.has(p.id) || !进过.has(p.id)))).map((p) => p.id));
 }
