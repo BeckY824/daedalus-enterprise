@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Input, Select, type InputRef, type SelectProps } from "antd";
-import { CheckOutlined, CloseOutlined, SearchOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, SearchOutlined } from "@/components/icons";
 import type { BaseOptionType, DefaultOptionType } from "antd/es/select";
 import { 少选项上限, 没有匹配, 节点文字, 选项个数, 选项匹配 } from "@/lib/filter-search";
 import { 真回车 } from "@/lib/enter-key";

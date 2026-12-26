@@ -1,7 +1,6 @@
 /**
- * 手机首页「+ → 查重」的小框（11-22 实操：390 宽右边伸出视口约 26px，整页能横着滚）：
- * 375 / 390 宽打开查重，小框（.ant-popover）左右都在屏里、留出页边，整页不横滚；查出一条长结果也不出屏。
- * 电脑宽照旧挂在「+」旁边往上开（不挪）。
+ * 首页「+ → 查重」（UI-1226-己）：居中小弹窗（宽 400），查重结果写在同一个窗里。
+ * 各宽度、浅深两色都在屏里、整页不横滚（沿 11-22 实操 390 宽伸出视口那条）。
  */
 import { 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -52,17 +51,13 @@ async function 开查重(width: number, 手机: boolean, 暗 = false) {
   await page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item").filter({ hasText: "查重" }).click();
   await page.locator(".home-dedupe").waitFor();
   // 等弹出动画放完、位置落定
-  await page.waitForFunction(() => { const p = document.querySelector(".home-dedupe")?.closest(".ant-popover"); return !!p && !/-appear|-enter/.test(p.className); });
+  await page.waitForFunction(() => { const p = document.querySelector(".home-dedupe")?.closest(".ant-modal"); return !!p && !/-appear|-enter/.test(p.className); });
   await page.waitForTimeout(150);
   return { page, errors };
 }
 const 框边 = (page: import("playwright").Page) => page.evaluate(() => {
-  // 小框那块底（.home-dedupe 到 .ant-popover 之间带底色的那层，含内边距）；antd 6 的类名换过，不按类名找
-  let 左 = Infinity, 右 = -Infinity;
-  for (let e: Element | null = document.querySelector(".home-dedupe"); e && !e.classList.contains("ant-popover"); e = e.parentElement) {
-    const r = e.getBoundingClientRect(); 左 = Math.min(左, r.left); 右 = Math.max(右, r.right);
-  }
-  return { 左: Math.round(左), 右: Math.round(右), 宽: window.innerWidth, 横滚: document.documentElement.scrollWidth > window.innerWidth };
+  const r = document.querySelector(".home-dedupe")!.closest(".ant-modal")!.getBoundingClientRect();
+  return { 左: Math.round(r.left), 右: Math.round(r.right), 宽: window.innerWidth, 横滚: document.documentElement.scrollWidth > window.innerWidth };
 });
 
 it.each([[375, false], [390, false], [375, true], [390, true]] as const)("手机 %i 宽（暗 %s）：查重小框左右都在屏里、各留至少 8px，整页不横滚；查出长结果也不出屏", async (w, 暗) => {
@@ -84,13 +79,14 @@ it.each([[375, false], [390, false], [375, true], [390, true]] as const)("手机
   } finally { await page.close(); }
 });
 
-it("电脑 1280 宽：小框照旧在「+」旁边（左边不离开「+」太远），不出屏", async () => {
+// UI-1226-己：从「+」菜单开的不再挂小框（尖角对不着东西），改居中小弹窗、宽 400
+it("电脑 1280 宽：查重是居中小弹窗，宽 400、左右对称，没有尖角小框", async () => {
   const { page, errors } = await 开查重(1280, false);
   try {
     const b = await 框边(page);
-    const 加 = await page.locator("button[aria-label='更多入口']").evaluate(e => Math.round(e.getBoundingClientRect().left));
-    expect(Math.abs(b.左 - 加), JSON.stringify({ b, 加 })).toBeLessThanOrEqual(48);
-    expect(b.右).toBeLessThanOrEqual(1280);
+    expect(b.右 - b.左, JSON.stringify(b)).toBe(400);
+    expect(Math.abs(b.左 - (1280 - b.右)), JSON.stringify(b)).toBeLessThanOrEqual(2);
+    expect(await page.locator(".ant-popover").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

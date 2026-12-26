@@ -86,7 +86,7 @@ const 取消键 = /^取\s?消$/;
 const 框of = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { 左: r.left, 右: r.right, 上: r.top, 下: r.bottom }; });
 
 // 1280 宽：真页面左栏占掉一截，卡内约 982（3703 实操量的），这里把根节点收到 1010 宽照着摆；别的宽度照视口
-for (const [宽, 根宽] of [[1280, 1010], [1366, 0], [1920, 0], [390, 0]] as const) {
+for (const [宽, 根宽] of [[1280, 1010], [1366, 0], [1920, 0]] as const) {
   it(`${宽} 宽：「补建 / 不补建」钉在右边、不横滑就在卡片可视范围里，往右滑时左边有分隔；点补建后确认浮层整块在屏里、不用横滑，Esc / 取消收起焦点回原键；页面不横滚；已补建行进得了的有链接、进不了的没有`, async () => {
     const { page, errors } = await 开(包.管, 宽);
     try {
@@ -219,16 +219,16 @@ for (const 宽 of [1280, 390]) {
     try {
       await 栏(page).waitFor();
       expect(await 栏(page).locator(".ant-card-head-title").innerText()).toBe("重复咨询待补建");
-      // 超长的格子：一行、省略号、title 是全文
+      // 超长的格子：电脑一行、省略号；手机卡片里写全。title 都是全文
       const 格 = 栏(page).locator(".ls-ub-one", { hasText: "老客户来电问新一期报价" }).first();
       const 量 = await 格.evaluate((e) => ({ 一行: getComputedStyle(e).whiteSpace === "nowrap", 截了: e.scrollWidth > e.clientWidth, 高: e.getBoundingClientRect().height }));
-      expect(量.一行).toBe(true);
-      expect(量.截了).toBe(true);
-      expect(量.高).toBeLessThan(30);
+      expect(量.一行).toBe(宽 >= 768);
+      expect(量.截了).toBe(宽 >= 768);
+      if (宽 >= 768) expect(量.高).toBeLessThan(30);
       expect(await 格.getAttribute("title")).toContain(长);
       expect(await 不横滚(page)).toBe(true);
       // 已补建那一行没有键，处理结果写着
-      const 已 = 栏(page).locator(".ant-table-tbody tr").filter({ hasText: "已补建" });
+      const 已 = 栏(page).locator(宽 < 768 ? ".dl-card" : ".ant-table-tbody tr").filter({ hasText: "已补建" });
       expect(await 已.getByRole("button").count()).toBe(0);
       expect(await 已.locator(".ls-ub-one[title*='补成线索']").count()).toBe(2);
       // 补建：先在浮层里确认

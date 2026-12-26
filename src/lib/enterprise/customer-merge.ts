@@ -20,6 +20,7 @@ import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { beijingDay } from "@/lib/business-clock";
+import { 人名们 } from "./merge-user-names";
 import { 客户单, 联系人单, 项目单, 单已合并, 单已撤回 } from "./merge-kinds";
 import { 看已删, 回收站保留天数 } from "./soft-delete-core";
 import { 企业版 } from "./switch";
@@ -280,12 +281,6 @@ export async function 预览联系人们(db: 库, customerId: string, me: 合并
   // 在公海的那家：号码按公海码、微信邮箱前 2 位（联系方式脱敏，审查必改 2），领回才看全
   const 出 = 联系方式脱敏(号, 公海们.has(customerId));
   return 们.map((c) => ({ id: c.id, name: c.name, position: c.position, 关键: c.isPrimary, 号: c.contactMethods.map((m) => 出(m.kind, m.value)) }));
-}
-
-async function 人名们(db: Pick<Tx, "user">, ids: (string | null | undefined)[]): Promise<Map<string, string>> {
-  const 们 = [...new Set(ids.filter((x): x is string => !!x))];
-  if (!们.length) return new Map();
-  return new Map((await db.user.findMany({ where: { id: { in: 们 } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
 }
 
 export function 来源或创建人不同(A: 客户行, B: 客户行): boolean {
@@ -1035,6 +1030,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
   if (这两家) {
     await 存沟通后重算三态(这两家, 现在).catch((e) => console.warn("[撤回合并] 三态没重算上：", e instanceof Error ? e.message : e));
     await 回来后停用负责人(这两家[1], me);
+    await (await import("./offboard-void")).撤回合并告知同意人(mergeId, me);
   }
   const 提示 = [拆开项目 ? 拆开项目话(拆开项目) : "", 拆开合成 ? 拆开合成话(拆开合成) : ""].filter(Boolean).join("；");
   return { ok: true, 没还原: 结, ...(提示 ? { 提示 } : {}) };

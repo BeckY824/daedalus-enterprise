@@ -23,7 +23,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
 import { 收尾挡话, 背调未开话 } from "@/lib/research/stream-texts";
-import { App, Button, Card, Drawer, Form, Grid, Input, Modal } from "antd";
+import { App, Button, Card, Form, Input, Modal } from "antd";
+import SideDrawer from "@/components/kit/SideDrawer";
 import { useBusiness } from "@/lib/business-client";
 import { useJob, clearJob } from "@/lib/ai-jobs";
 import { runStream, cancelStream, type StreamJob } from "@/lib/ai-stream";
@@ -80,7 +81,6 @@ export default function EntResearchCard({
   const b = useBusiness();
   const { message } = App.useApp();
   const 拷 = useCopy();
-  const 屏 = Grid.useBreakpoint();
   const 键 = `research:${customerId}`;
   const job = useJob<StreamJob<背调答案>>(键);
   const 客户公司 = (档案?.company ?? "").trim();
@@ -330,13 +330,12 @@ export default function EntResearchCard({
           </p>
         </Form>
       </Modal>
-      <Drawer
+      <SideDrawer
         open={抽屉 !== null}
         onClose={() => set抽屉(null)}
         rootClassName="ent-rs-drawer"
         title={(() => { const t = `客户背调 · ${(抽屉 === "报告" ? 上次?.公司 : 本次公司) || 客户公司 || customerName}`; return <span className="ent-rs-dtitle" title={t}>{t}</span>; })()}
-        /* antd 6 里 Drawer 的 width 废了，宽度改在 wrapper 上给；窄屏占满 */
-        styles={{ wrapper: { width: 屏.md ? 680 : "100%" } }}
+        宽={560} 模块
         destroyOnHidden
       >
         {抽屉 === "报告" && 上次 ? (
@@ -362,7 +361,7 @@ export default function EntResearchCard({
             on重新背调={能发起 ? () => void 开框(true, 本次公司 || 客户公司, document.activeElement as HTMLElement | null) : undefined}
           />
         ) : null}
-      </Drawer>
+      </SideDrawer>
     </Card>
   );
 }

@@ -4,6 +4,8 @@
  */
 export const 回执标题 = "CRM 回执";
 
+export const 直写没开话 = "自动写入没有开启，请确认后写入";
+
 export const 回执已写入 = (客户名: string, 项目名: string | null): string =>
   `已记到「${客户名}」的跟进${项目名 ? `（${项目名}）` : ""}。要撤销请到系统里该条跟进点撤销。`;
 

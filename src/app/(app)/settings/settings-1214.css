@@ -32,7 +32,7 @@
 .appr .appr-opt.on { border-color: transparent; box-shadow: var(--ring-select); }
 .appr .appr-opt:hover:not(.on) { border-color: transparent; box-shadow: var(--sc-edge); }
 textarea[data-set-id="business.intro"] { resize: none; }
-.member-table, .member-table .ant-table-content, .member-table .ant-table-body { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+.member-table, .member-table .ant-table-content, .member-table .ant-table-body { scrollbar-width: auto; }
 
 /* 1214A 列表默认显示列：两个下拉并排、列名一格一格排开（手机一列）；全部走变量，不写死色 */
 .set-lcols-pick { display: flex; gap: var(--s2); min-width: 0; margin-bottom: var(--s2); }
@@ -44,8 +44,15 @@ textarea[data-set-id="business.intro"] { resize: none; }
 @media (max-width: 767px) { .set-lcols-pick { flex-direction: column; } .set-lcols-pick > .ant-select { max-width: none; } .set-lcols-grid { grid-template-columns: minmax(0, 1fr); } }
 /* 回收站「有已确认的回款，不会自动清」：只在两小句之间折行 */
 .set-trash-nobr { white-space: nowrap; }
+.set-trash-acts { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+/* 手机卡：名字写全（手机上没有悬停看全文），两颗钮横排 */
+.set-trash-cards .dl-card-name > * { white-space: normal; overflow-wrap: anywhere; }
+.set-trash-cards .dl-card-extra :is(.set-trash-acts, .mrg-trash-acts) { flex-direction: row; align-items: center; gap: var(--s2); }
+.set-trash-page { margin-top: var(--s3); }
 
 /* 功能使用情况（T-0741）：人数次数一行，0 淡一点 */
 .fu-note { margin: 0 0 var(--s3); font-size: var(--fs-note); color: var(--text-muted); }
 .fu-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fu-zero { color: var(--text-muted); }
+/* 手机：功能名写全，折行不截 */
+@media (max-width: 767px) { [data-testid="feature-usage"] .ml-cell { white-space: normal; overflow-wrap: anywhere; } }

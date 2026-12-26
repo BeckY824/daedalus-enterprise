@@ -49,6 +49,7 @@ beforeAll(async () => {
     import HomeChat from '@/app/(app)/dashboard/HomeChat';
     import ConversationList from '@/app/(app)/dashboard/ConversationList';
     import DockThreads from '@/components/DockThreads';
+    import ChatHead from '@/app/(app)/dashboard/ChatHead';
     import {设抽屉} from '@/lib/roster';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 现在 = new Date(0).toISOString();
@@ -56,6 +57,8 @@ beforeAll(async () => {
     const 包 = (x) => <ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>{x}</BusinessProvider></App></ConfigProvider>;
     window.__开抽屉 = () => 设抽屉('chat', true);
     window.__画 = (el, 多) => createRoot(el).render(包(<><ConversationList rows={多 ? [{id:'c1',title:多,lastAskedAt:现在,条数:1},...行] : 行} /><HomeChat userName="测试" suggestions={[]} context="" models={[]} 空库={false} 企业版 /></>));
+    // 和线上一样：React 根就是 document，框头的 Esc 监听和 React 的事件代理在同一个节点上
+    window.__整页 = () => createRoot(document).render(<html><head/><body><div className="shell">{包(<><ConversationList rows={行} /><ChatHead 标题="这个月的回款" 对话id="a" 能改 /></>)}</div></body></html>);
     window.__面板 = (el) => createRoot(el).render(包(<><DockThreads scope="/leads" /><div className="cli cli-narrow"><div className="cli-composer"><textarea /></div></div></>));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
   bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;
@@ -96,7 +99,7 @@ const 第一条 = ".pane-rows > .chat-row-new";
 it("1366：悬停 / 选中颜色、新建对话无白框；点新建 → 蓝的「新对话」在最上面、焦点进框、不写库、草稿不丢；点老对话占位不留；发第一句仍一条", async () => {
   const { page, errors, close } = await 开(1366, 800);
   try {
-    const 灰 = await 变量色(page, "--row-hover"), 蓝 = await 变量色(page, "--brand-bg");
+    const 灰 = await page.locator(".chat-new").evaluate((el) => { const d = el.parentElement!.appendChild(document.createElement("div")); d.style.background = "var(--row-hover)"; const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }), 蓝 = await 变量色(page, "--shell-pane-on-bg");
     await page.mouse.move(900, 400);
     await 无白框(page);
     await 等底色(page, ".chat-row.on", 蓝);
@@ -145,7 +148,7 @@ it("1366：悬停 / 选中颜色、新建对话无白框；点新建 → 蓝的�
 it("390 抽屉：同一套颜色、无白框、行 ≥44；点新建 → 抽屉收起、焦点进框；再开抽屉第一条是蓝的「新对话」", async () => {
   const { page, errors, close } = await 开(390, 780);
   try {
-    const 蓝 = await 变量色(page, "--brand-bg");
+    const 蓝 = await 变量色(page, "--shell-pane-on-bg");
     await page.evaluate(() => (window as unknown as W).__开抽屉());
     await page.locator(".chat-new").waitFor();
     await 无白框(page);
@@ -179,3 +182,68 @@ it("AI 面板：点「新对话」焦点进框；历史下拉最上面一条蓝�
     expect(errors).toEqual([]);
   } finally { await close(); }
 }, 60_000);
+
+it.each([1366, 390])("中栏删对话就地确认（%i）：焦点在「取消」、问句不截字、手机两颗键高 ≥44，取消后焦点回这一行的「⋯」", async (宽) => {
+  const { page, errors, close } = await 开(宽, 800);
+  try {
+    if (宽 < 768) await page.evaluate(() => (window as unknown as W).__开抽屉());
+    const 更多 = page.getByRole("button", { name: "这条线怎么接 的操作" });
+    await 更多.locator("xpath=..").hover();
+    await 更多.click();
+    await page.getByRole("menuitem", { name: /删掉/ }).click();
+    const 问 = page.locator(".chat-row .inlc-ask");
+    await 问.waitFor();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.className)).toBe("inlc-no");
+    await expect.poll(() => 问.evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    const 量 = await 问.evaluate((e) => {
+      const 行 = e.closest(".chat-row")!.getBoundingClientRect(), q = e.querySelector(".inlc-q")!;
+      return {
+        字: q.textContent,
+        截了: q.scrollWidth > q.clientWidth + 1,
+        键: [...e.querySelectorAll("button")].map((b) => { const r = b.getBoundingClientRect(); return { 高: r.height, 在行里: r.left >= 行.left - 1 && r.right <= 行.right + 1 && r.bottom <= 行.bottom + 1 }; }),
+      };
+    });
+    expect([量.字, 量.截了]).toEqual(["连同问答一起删，找不回", false]);
+    for (const k of 量.键) {
+      expect(k.在行里).toBe(true);
+      if (宽 < 768) expect(k.高).toBeGreaterThanOrEqual(44);
+      else expect(k.高).toBeLessThan(30);
+    }
+    await 问.getByRole("button", { name: "取消" }).click();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("这条线怎么接 的操作");
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("左边列表和右边框头同时在（React 根挂在 document）：列表点「删掉」、改名框删空时按 Esc 只收起这一处，右边对话不关", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 }, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await page.route("http://list.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>" }));
+    await page.clock.setFixedTime(new Date(0));
+    await page.goto("http://list.test/dashboard?c=a");
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate(() => (window as unknown as { __整页: () => void }).__整页());
+    await page.addStyleTag({ content: 读全局样式() });
+    const 行 = page.locator(".chat-row", { hasText: "这个月的回款" });
+    const 菜单 = async (项: string) => {
+      await 行.hover();
+      await 行.locator(".chat-row-m").click();
+      await page.getByRole("menuitem", { name: 项 }).click();
+    };
+    await 菜单("删掉");
+    await page.locator(".inlc-ask").waitFor();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => page.locator(".inlc-ask").count()).toBe(0);
+    expect(new URL(page.url()).search).toBe("?c=a");
+
+    await 菜单("重命名");
+    await page.locator(".chat-row-edit").fill("");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => page.locator(".chat-row-edit").count()).toBe(0);
+    expect(new URL(page.url()).search).toBe("?c=a");
+    expect(errors).toEqual([]);
+  } finally { await ctx.close(); }
+});

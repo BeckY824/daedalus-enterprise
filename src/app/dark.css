@@ -13,7 +13,7 @@
 [data-mode-preview="dark"] {
   color-scheme: dark;
   --focus-tint: rgb(255 255 255 / 0.1);
-  --workbench: #0f1115; --panel: #171a1f; --hover: #23272e; --row-hover: #1d2026;
+  --brand-soft: color-mix(in srgb, var(--brand) 72%, var(--panel)); --workbench: #0f1115; --panel: #171a1f; --hover: #23272e; --row-hover: #1d2026;
   --line: #2c3038; --line-soft: #24272e; --field-line: #3a3f48;
   --field-line-hover: var(--text-faint); --ctl-line: var(--text-faint); --toggle-off: var(--text-faint);
   --ink: #e8eaee; --ink-soft: #c4c8d0; --text-muted: #9aa1ad; --text-faint: #6b7280;
@@ -21,25 +21,28 @@
   --success: #4ade80; --success-text: #6ee7a0; --success-bg: #10241a; --success-line: #1f5135;
   --warning: #f59e0b; --warning-text: #fbbf5a; --warning-bg: #2a1e0c; --warning-line: #5c4310;
   --danger: #f87171; --danger-text: #fca5a5; --danger-bg: #2c1416; --danger-line: #5f2428;
-  --avatar-1: #1e2a44; --avatar-2: #1a3326; --avatar-3: #3a2f12; --avatar-4: #3d1f1f;
-  --avatar-5: #2a2444; --avatar-6: #14303d; --avatar-7: #3a1d2e; --avatar-8: #262c36;
   --cat-teal: #2bb3a3; --cat-lime: #84cc16;
   --violet: #a78bfa; --violet-bg: rgb(167 139 250 / 12%); --violet-text: #b7a3f7; /* 紫 75% 混正文色，暗底上比 --violet 亮一档 */
   --pencil: var(--text-faint); --pencil-text: var(--text-muted);
   --heat-on: var(--brand); --heat-off: var(--line);
   --nav-on-bg: var(--brand-bg); --nav-on-fg: var(--brand-deep);
   /* 外壳配色（见 globals.css --shell-*）：暗黑下左栏稍亮于页面、白卡换成 --panel */
-  --shell-rail-bg: var(--shell-gap-bg); --shell-gap-bg: var(--workbench);
+  /* 层次同浅色玻璃：整页暗底上三团很淡的彩光，左栏不另铺底，纸和中栏半透明 */
+  --shell-rail-bg: transparent;
+  --shell-gap-bg: radial-gradient(ellipse 65% 55% at 4% 4%, rgb(37 99 235 / 14%), transparent 65%), radial-gradient(ellipse 60% 55% at 96% 96%, rgb(245 158 11 / 7%), transparent 65%), radial-gradient(ellipse 45% 45% at 82% 8%, rgb(139 92 246 / 9%), transparent 60%), var(--workbench);
   --shell-nav-hover: var(--hover); --shell-nav-on-bg: var(--brand-bg); --shell-nav-on-fg: var(--brand-deep);
-  --shell-pane-bg: var(--panel); --shell-pane-on-bg: var(--brand-bg); --shell-card-bg: var(--panel);
+  --shell-pane-bg: var(--shell-card-bg); --shell-pane-on-bg: rgb(107 149 255 / 18%); --shell-card-bg: rgb(23 26 31 / 82%);
+  --batch-bg: rgb(29 32 38 / 92%);
   --logo-frame: #e6ebf2; --logo-line: #6f97ff;
   --card-raise-a: 0.3;
+  --card-sub: rgb(255 255 255 / 4%);
+  --shell-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 28px rgb(0 0 0 / 0.4);
   --shadow-card: 0 1px 2px rgb(0 0 0 / var(--card-raise-a));
-  --card-line: var(--field-line);
+  --card-line: var(--line);
   --input-line: var(--text-faint);
   --scrim-light: rgb(0 0 0 / 0.4);
   /* 浮层（弹窗、下拉、气泡、Select 面板、⌘K）：页面底就是 --panel，浮层同色没边认不出来——抬亮一档并加一圈 1px --line；手机顶栏底线用浅的那档 */
-  --pop-bg: #1d2026;
+  --pop-bg: rgb(29 32 38 / 97%);
   --mod-line: var(--line-soft);
   --shadow-pop: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.5);
   --page-pattern: none;
@@ -70,4 +73,11 @@
   --brand: #6b95ff; --brand-deep: #c3d3ff; --brand-bg: #1a2547; --brand-line: #2f437a;
   --cat-blue: #60a5fa; --cat-green: #4ade80; --cat-yellow: #facc15; --cat-orange: #fb923c;
   --cat-pink: #f472b6; --cat-violet: #a78bfa; --cat-cyan: #22d3ee; --cat-amber: #fbbf24;
+  --chart-blue-1: #2b4a78; --chart-blue-2: #4577c4; --chart-blue-3: #6ea6f2; --chart-blue-4: #b4d2fb;
+  --chart-grey: #565c68; --chart-loss: #e07a72; --chart-track: rgb(140 180 255 / 8%);
+  /* 玻璃卡 */
+  --glass: linear-gradient(180deg, rgb(150 185 255 / 10%), rgb(150 185 255 / 6%));
+  --glass-solid: #222834;
+  --glass-line: rgb(160 190 255 / 11%);
+  --glass-shadow: none;
 }

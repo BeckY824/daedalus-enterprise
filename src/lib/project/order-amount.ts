@@ -30,6 +30,8 @@ export type 带金额的项目 = {
 /** 项目上那一格合同金额 / 币种：只要原值（改合同判定、喂给算账），不做展示合计的，取列、认字段走这里；数和币种用 contracts.ts 取项目合同金额 */
 export type 项目合同格 = Pick<带金额的项目, "contractAmount" | "contractCurrency">;
 export const 合同格列 = { contractAmount: true, contractCurrency: true } as const;
+/** 合同金额那一列的字段名：只认字段（首页 AI 查询判「这一问用没用到合同金额」），不取数 */
+export const 合同金额列名 = "contractAmount";
 export const 合同格字段: readonly string[] = Object.keys(合同格列);
 export const 只取合同格 = (x: 项目合同格): 项目合同格 => ({ contractAmount: x.contractAmount, contractCurrency: x.contractCurrency });
 export const 合同格币种 = (p: 项目合同格 & { currency: string }): string => p.contractCurrency || p.currency;

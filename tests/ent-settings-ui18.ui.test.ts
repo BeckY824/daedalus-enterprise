@@ -53,15 +53,28 @@ it("T-0264：搜索框占位「搜索设置项…」；「只看开关」是一�
   }
 });
 
-it("T-0266：数据与记录——说明条的蓝点离卡左边 ≥ 8px（不被裁）；左栏只有一处高亮（组名不再变蓝）", async () => {
+it("T-0266：数据与记录——说明淡字完整露出（不被裁）、不铺提示条；左栏只有一处高亮（组名不再变蓝）", async () => {
   for (const w of [1440, 1280, 1024, 390]) {
     const { page, errors } = await 开页(browser, 页包, props, w, "?tab=imports");
     try {
       await page.addStyleTag({ content: "body{margin:0}" });
       await page.evaluate(假);
-      await page.locator(".set-body .ant-alert .ant-alert-icon").first().waitFor();
-      const 点 = await page.locator(".set-body .ant-alert").first().evaluate((el) => ({ 卡: el.getBoundingClientRect().left, 点: el.querySelector(".ant-alert-icon")!.getBoundingClientRect().left }));
-      expect(点.点 - 点.卡).toBeGreaterThanOrEqual(8);
+      // 12-26 起说明是一段淡字（不是带蓝点的提示条）
+      const 说明 = page.locator(".set-body div.ant-typography-secondary").first();
+      await 说明.waitFor();
+      expect(await page.locator(".set-body .ant-alert").count()).toBe(0);
+      const 位 = await 说明.evaluate((el) => {
+        el.scrollIntoView({ block: "center" });
+        const r = el.getBoundingClientRect(), 身 = el.closest(".set-body")!.getBoundingClientRect();
+        const 中 = (x: number) => el.contains(document.elementFromPoint(x, r.top + 6));
+        return { 左: r.left - 身.left, 右: 身.right - r.right, 视左: r.left, 视右: innerWidth - r.right, 左露: 中(r.left + 2), 裁: el.scrollWidth - el.clientWidth };
+      });
+      expect(位.左).toBeGreaterThanOrEqual(0);
+      expect(位.右).toBeGreaterThanOrEqual(-0.5);
+      expect(位.视左).toBeGreaterThanOrEqual(8);
+      expect(位.视右).toBeGreaterThanOrEqual(0);
+      expect(位.左露).toBe(true);
+      expect(位.裁).toBeLessThanOrEqual(0);
       // 高亮：当前项有 .on；当前组名的颜色和别的组名一样（不另外变蓝）
       expect(await page.locator(".set-nav .set-nav-i.on").count()).toBe(1);
       const 色 = await page.locator(".set-nav-grp b").evaluateAll((bs) => bs.map((b) => getComputedStyle(b).color));

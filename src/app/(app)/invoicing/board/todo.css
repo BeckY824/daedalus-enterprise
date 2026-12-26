@@ -26,3 +26,12 @@
   .ftd-who { grid-column: 2; }
   .ftd-acts { grid-column: 2 / -1; justify-content: flex-start; }
 }
+/* 整行点开：名字按钮铺满这一行；别的按钮、链接、勾选、附注（悬停看全）浮在上面 */
+.ftd-can { position: relative; cursor: pointer; }
+.ftd-open::after { content: ""; position: absolute; inset: 0; }
+.ftd-can :is(a, button:not(.ftd-open), input, label, .ftd-sub[data-tip]) { position: relative; z-index: 1; }
+.ftd-open { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.ftd-open:focus-visible { box-shadow: var(--ring-select); }
+.ftd-done { padding: 10px 14px; background: var(--panel); border-radius: var(--r-card); box-shadow: var(--fp-shadow); margin-bottom: 12px; }
+.ftd-flash { animation: ftd-flash 0.6s ease-in-out 3; }
+@keyframes ftd-flash { 50% { box-shadow: var(--ring-select); } }

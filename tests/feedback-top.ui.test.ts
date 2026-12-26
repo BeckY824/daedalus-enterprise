@@ -213,7 +213,7 @@ describe("撤销条与提示的排布（12-08 审后）", () => {
     expect(可见).toEqual(["保存失败了", "乙"]);
     await page.close();
   });
-  it("弹窗 / 抽屉开着：条下移到标题之下；有新版本条时 message 让 36px；.fbt 在弹窗层之下", async () => {
+  it("弹窗 / 抽屉开着：条下移到标题之下；顶上有报错条时 message 让 36px；.fbt 在弹窗层之下", async () => {
     const page = await open(1366, 800);
     await page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<div class="ant-modal-wrap"></div>'));
     await page.evaluate(() => (window as unknown as W).__弹());
@@ -222,7 +222,8 @@ describe("撤销条与提示的排布（12-08 审后）", () => {
     expect((await page.locator(".undo-bar").boundingBox())!.y).toBeGreaterThanOrEqual(16 + 64);
     await page.close();
     const css = 读全局样式();
-    expect(css).toMatch(/body:has\(\.update-bar\) \.ant-message \{ margin-top: 36px/);
+    // 12-26 起版本条收进左栏底部小卡，顶上只剩报错那条（.is-error），只有它在时才要让
+    expect(css).toMatch(/body:has\(\.update-bar\.is-error\) \.ant-message \{ margin-top: 36px/);
     expect(css).toMatch(/\.fbt \{ position: fixed; z-index: (\d+)/);
     expect(Number(/\.fbt \{ position: fixed; z-index: (\d+)/.exec(css)![1])).toBeLessThan(1000);
     expect(css).toMatch(/:root \{\n  --modal-gap[^}]*--fb-top: 16px/);

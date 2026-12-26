@@ -56,6 +56,9 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { cookies } from "next/headers";
 import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { 项目页, type 项目页参数 } from "../projects/board-page";
+import { 项目视图参数, 老线索页去处 } from "@/lib/enterprise/project-view";
+import InviteInbox from "../projects/InviteInbox";
+import { 我的组邀请 } from "@/lib/project/my-invites";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 客户页看板首屏条件 } from "./board-query";
@@ -107,6 +110,8 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   const pageSize = Math.min(100, Math.max(10, 正整数(sp.pageSize, 20)));
   // 企业版项目模式：公海统一在 /pool（P7），老链接 ?pool=1 转过去，关键词带上
   if (企业版() && b.projectMode && sp.pool === "1") redirect(sp.keyword ? `/pool?${new URLSearchParams({ keyword: sp.keyword })}` : "/pool");
+  const 回老线索页 = 企业版() && !b.projectMode ? 老线索页去处(sp) : null;
+  if (回老线索页) redirect(回老线索页);
   const 金额可排 = await 金额能排(me.id); // 金额字段藏着的人不认金额排序（改地址也排不出来，T-0158）
   const sort = 金额可排 && (sp.sort === "amount-asc" || sp.sort === "amount-desc") ? sp.sort : "";
   /** 按客户等级排（2026-10-16）：A→D 或 D→A，没分级的总在最后 */
@@ -129,10 +134,12 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
   // 按部门认的市场成员、没有市场角色（P-看-17，用户 11-24；X-165 扩到不论兼什么业务角色）：市场视角不认他，客户页照他业务角色那套；只有被挡在项目详情外转来的（带 hl，
   // projects/[id]/load.ts 市场去向）给同一套项目页，搜上项目名、高亮那一行，不落在不认 q / hl 的客户列表上
   const 被挡转来 = 企业版() && b.projectMode && !市场角色 && !!sp.hl && (await 是部门市场无市场角色(me.id));
-  if ((市场角色 || 被挡转来) && !sp.new && !sp.import && !在看子集(sp)) {
+  // 「项目」视图（T-1214，原 /projects、/leads）：同一个 项目页 画法、同一个 sp，可见范围和老页一条不差。项目的筛选里有「导入批次」，所以不看 在看子集
+  const 要项目视图 = sp.view === 项目视图参数.值 && 企业版() && !!b.projectMode && !sp.new && !sp.import;
+  if (((市场角色 || 被挡转来) && !sp.new && !sp.import && !在看子集(sp)) || ((市场角色 || 被挡转来) && 要项目视图)) {
     // 两个视图（用户 11-12「按第 1 种做」，12-08 B2 改默认列表）：列表 = 原来的客户列表；我分出去的 = 地址带 view=out，或被挡转来的（带 hl）。
     // 不再看 cookie 记的看法：地址就是视图，刷新、前进后退、发给同事都落在同一边；不带 view 一律是客户列表（含 ?scope=mine 那种入口）
-    if (sp.hl || (市场角色 && sp.view === "out")) {
+    if (sp.hl || (市场角色 && (sp.view === "out" || 要项目视图))) {
       // 页头「新建 ▾」里的「新建客户」和客户列表那一边同一个判定（没设业务角色、只读管理员不摆）
       const 落 = { 基址: "/customers", 标题: b.customer, 换回客户列表: true, 能新建客户: 能新建(me, await 权限组织()) };
       // F-078b：这一支（市场角色 / 被挡转来，两样的前提都是企业版）不走 CustomersView，「等你确认 / 移交申请中」条要自己挂在看板上面（和列表视图同一个组件、同一份数据），否则停在看板视图时接手人看不到。
@@ -141,6 +148,11 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       const 条 = <Fragment><LandingNote 路径="/customers" /><HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} /></Fragment>;
       return 项目页(me, sp as 项目页参数, undefined, { ...落, 顶条: 条 });
     }
+  }
+  if (要项目视图 && !市场角色) {
+    const [交接们, 候选们] = await Promise.all([待确认的交接(), 负责人候选()]);
+    const 条 = <Fragment><LandingNote 路径="/customers" /><HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} /></Fragment>;
+    return 项目页(me, sp as 项目页参数, undefined, { 基址: "/customers", 标题: b.customer, 项目视图: true, 顶条: 条 });
   }
 
   // ?ownerId= 是 ?salesOwnerId= 的别名（salesOwnerId 优先）；换成 salesOwnerId 后列表、筛选框、导出都走原路径和原权限校验。
@@ -199,7 +211,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
     企业版项目模式（统一公海）点过去是 /pool、只带关键词（CustomersView「公海里有 N 位匹配 ›」）：「客户来源」也不带（F-049 审查），
     不然筛着「未填」/ 某个触点数出 N 位、点过去那页不按它筛，对不上
   */
-  const 去公海筛 = { ...sp, pool: "1", salesOwnerId: undefined, scope: undefined, ...(企业版() && b.projectMode ? { channelId: undefined } : {}) };
+  const 去公海筛 = { ...sp, pool: "1", salesOwnerId: undefined, scope: undefined, ...(企 && b.projectMode ? { channelId: undefined } : {}) };
   /*
     看板视图不数它：「公海里有 N 位匹配 ›」只画在列表表格的空态里（DataList 没对上），看板视图表格整块换成看板体，这一句不渲染（11-26 核过）
   */
@@ -233,7 +245,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
     可见 / 回避 / 项目行都按公海页），数字和点过去看到的一致；搜号码时公海页搜不到，这里也是 0、不出提示。
     团队版 / 没开项目模式：点过去是本页的公海页签（同一套 客户筛选条件），照原来数
   */
-  const 统一公海兜底 = !!(企业版() && b.projectMode);
+  const 统一公海兜底 = !!(企 && b.projectMode);
   // 公海页只认关键词：没关键词、又带着别的筛选（等级、国家……）的，点过去也筛不了，不提示；没关键词也没筛选（「我参与的」0 条）点过去就是整个公海，照提示
   const 公海页接得住 = !!sp.keyword?.trim() || !兜底有条件;
   const 统一公海搜到 = 可能兜底 && total === 0 && 统一公海兜底 && 公海页接得住 ? await 公海页能搜到几位(me, sp.keyword) : null;
@@ -274,7 +286,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
     建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接入口, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
-    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 代判, 疑似重复数, 转入时间们,
+    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 代判, 疑似重复数, 转入时间们, 组邀请,
   ] = await Promise.all([
     行P,
     负责人候选(),
@@ -361,6 +373,8 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
     企 ? 删权限orgP.then((o) => 疑似重复页(prisma, me, o, 1, "普通")).then((r) => r.共).catch(() => null) : null,
     // 「转入时间」列（12-09）：这一页每位客户的负责人最近一次变成现在这位的时间，来源 CustomerOwnerLog（query.ts 取转入时间）；一页一句
     企 && !看板视图 ? 行P.then((rs) => 取转入时间(rs.map((r) => ({ id: r.id, salesOwnerId: r.salesOwnerId, createdAt: r.createdAt, 在公海: !!r.pool })))) : undefined,
+    // 项目组邀请、教练入组申请（T-1214：原来只在项目页首）；看板视图里项目页自己带
+    企 && 按项目 && !看板视图 ? 我的组邀请(me).catch((e) => { console.error("[项目组邀请] 客户页没读出来", e); return null; }) : null,
   ]);
   // 1213A：条线总管理名下「本线、非下属」的客户在只读名单里（读得到、写不了），但能转让：给页面单独一份（勾选框、操作列、详情入口用），判定同服务端 assignSalesOwner；别的角色为空、不查库
   const 只读能转ids = 企 && 只读ids.length ? [...(await 本线能转的(me, 只读ids)).keys()] : [];
@@ -392,7 +406,7 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
       取同线可选人={企 ? 取同线可选人 : undefined}
       取标签线数={企 ? 取标签线数 : undefined}
       交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), users)} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /> : undefined}
-      待复核={待复核们.length || 代判.还有 ? <VerifyInbox 们={待复核们} 还有={代判.还有} /> : undefined}
+      待复核={组邀请 || 待复核们.length || 代判.还有 ? <>{组邀请 && <InviteInbox 邀请们={组邀请.邀请们} 申请们={组邀请.申请们} />}{(待复核们.length > 0 || 代判.还有) && <VerifyInbox 们={待复核们} 还有={代判.还有} />}</> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
       能转出自己的={能转出自己的(me, 删权限org)} 没开通批量转让={!批量转让能用()}
@@ -472,9 +486,9 @@ export default 名字打码页(async function CustomersPage({ searchParams }: { 
         // 3 天内回公海（1215A-16）：只在值有效、客户回收开着时给，翻页 / 排序 / 每页条数 / 导出 / 跨页全选都用这份 filters，带着才不会丢
         ...(回收天内 ? { recycleWithin: sp.recycleWithin } : {}),
         // 企业版才有客户状态这一格（10-28）；别的版本 filters 和原来一样
-        ...(企业版() ? { custStatus: sp.custStatus ?? "", customerType: sp.customerType ?? "", archiveTier: sp.archiveTier ?? "", channelId: sp.channelId ?? "", idleDays: sp.idleDays ?? "" } : {}),
+        ...(企 ? { custStatus: sp.custStatus ?? "", customerType: sp.customerType ?? "", archiveTier: sp.archiveTier ?? "", channelId: sp.channelId ?? "", idleDays: sp.idleDays ?? "" } : {}),
       }}
-      企业版={企业版()}
+      企业版={企}
       客户状态选项={客户状态选项}
       // 客户状态标签按字典项上色（cust-status-color.ts）；项目模式开着按项目自动算，新建 / 编辑表单只读（10-30）
       客户状态色={客户状态字典 ? 客户状态色表(客户状态字典) : undefined}

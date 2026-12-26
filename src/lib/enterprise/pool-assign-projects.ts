@@ -8,7 +8,7 @@ import { 记转让 } from "@/lib/project/db";
 import { 单项目客户跟着领, 客户整包出公海, type 整包出公海 } from "@/lib/enterprise/pool-link";
 import { 历史负责人 } from "@/lib/project/pool-owner";
 import { 写项目公海捞取 } from "@/lib/enterprise/pool-way";
-import { 换负责人待办, 待办痕, 接上待办痕, 线索公海分配痕 } from "@/lib/project/carry-tasks";
+import { 换负责人待办, 待办痕, 接上待办痕, 线索公海分配痕, 并重开 } from "@/lib/project/carry-tasks";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 公海项目市场转, 转客户给销售, 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
 import type { 带走的 } from "@/lib/carry-over-db";
@@ -108,7 +108,7 @@ export async function 在事务里分公海项目们(
       // 项目层按原项目负责人判（12-03，和项目页头转让同一原则「转让带计划」）：原负责人是销售、只是客户在市场手里，他在这个项目上没做完的
       // 待办、计划照搬；原负责人是任一市场角色（不只是被转出的转.原，P-转-10；兼任按销售算）就不搬。客户层搬的是客户负责人（市场成员）名下的，和这里原负责人不同人，不重复
       const 项目带 = 转 && (原 === 转.原 || (!!org && 原负责人在市场手里(org, 原))) ? undefined : 带;
-      const 几条 = await 换负责人待办(tx, p, 原, 给, 项目带);
+      const 几条 = await 换负责人待办(tx, p, 原, 给, 项目带, undefined, undefined, 操作人);
       // 留痕原因以「从线索公海分配」开头（超时未跟进自动转算分给他；客户跟着市场转的那行是 market-assign，不能靠它认）
       await 记转让(tx, p, 操作人, 原, 给, "pool-claim", 接上待办痕(线索公海分配痕, 待办痕(项目带, 几条)));
       if (出整包) 包 = await 客户整包出公海(tx, p.customerId, 给, 操作人, 带, "pool-assign", 时刻);
@@ -133,6 +133,7 @@ export async function 在事务里分公海项目们(
       出.整包.原.push({ id: 带来.customerId, 值: 带来.旧, ...(带来.分 !== undefined ? { 分: 带来.分 } : {}) });
       出.整包.公海项目.push(...带来.公海项目);
       for (const k of ["计划", "待办", "商机", "项目"] as const) 出.整包.带过来[k]!.push(...(带来.带过来[k] ?? []));
+      出.整包.带过来.重开 = 并重开(出.整包.带过来.重开, 带来.带过来.重开);
     }
   }
   // 分出了公海 = 又在推：整批分完攒齐客户一次重算（cust-status-auto-db.ts 进出公海重算），不逐个项目算

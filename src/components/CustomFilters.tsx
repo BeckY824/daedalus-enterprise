@@ -2,10 +2,12 @@
 
 import { cloneElement, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { Button, Checkbox, Popover, Select, Space, type SelectProps } from "antd";
-import { FilterOutlined, LeftOutlined, SettingOutlined } from "@ant-design/icons";
+import { FilterOutlined, LeftOutlined, SettingOutlined } from "@/components/icons";
 import { useAccountPref } from "@/lib/user-pref-client";
 import { 切换外露, 拆筛选项, 筛选偏好键, type 筛选项元 } from "@/lib/custom-filters";
 import FilterSelect from "@/components/FilterSelect";
+import FilterSheet from "@/components/kit/FilterSheet";
+import { useNarrow } from "@/lib/roster";
 
 export type 筛选项 = Omit<筛选项元, "挤"> & {
   /** 同 筛选项元.挤；"先" = 放不下时比别的「挤」项先收（客户页 1024 一档的负责人：收它一个就够时阶段 / 进程还摆在外面） */
@@ -18,7 +20,7 @@ export type 筛选项 = Omit<筛选项元, "挤"> & {
 };
 
 /** 「更多筛选」弹层的宽：内容 220 + 弹层左右内边距各 12；离视口两边至少留 8 */
-const 弹层宽 = 244, 视口边距 = 8;
+const 弹层宽 = 260, 视口边距 = 8;
 /** 弹层内边距上下 24 + 箭头缺口 + 离屏幕底留的边：限高 = 视口高 - 按钮底 - 这个数 */
 const 弹层外占 = 56;
 
@@ -149,8 +151,10 @@ function 外露项(x: 筛选项): ReactElement {
  * 把一页的下拉分成摆外面的和收在「更多筛选」里的。返回的 `外露` 是带 key 的数组，直接放进筛选栏的 Space：
  * 每个下拉仍是 `.ant-space-item` 的直接子元素，窄屏收缩规则（globals.css .list-bar）照常命中。
  * `停用`：这一页不给自定义（共用视图的线索页），只摆默认项、不要按钮。
+ * `手机面板`：<768 时外面一项不摆，全部筛选项进底部面板，用返回的 `手机钮`（UI-1226 丑四）。
  */
-export function useCustomFilters(页: string, 项: 筛选项[], { 停用 = false }: { 停用?: boolean } = {}): { 外露: ReactNode[]; 更多按钮: ReactNode; 紧: boolean } {
+export function useCustomFilters(页: string, 项: 筛选项[], { 停用 = false, 手机面板 = false }: { 停用?: boolean; 手机面板?: boolean } = {}): { 外露: ReactNode[]; 更多按钮: ReactNode; 紧: boolean; 手机钮?: (前?: ReactNode, 后?: ReactNode, 多?: number) => ReactNode } {
+  const 窄 = useNarrow("(max-width: 767px)");
   const [存的, 存, 跟账号] = useAccountPref(筛选偏好键(页));
   const 能挤 = 项.some((x) => x.挤);
   /*
@@ -160,6 +164,18 @@ export function useCustomFilters(页: string, 项: 筛选项[], { 停用 = false
   const [挤级, 探针] = useSqueezeRow(能挤);
   const 这一级 = 项.map((x) => ({ ...x, 挤: !!x.挤 && 挤级 >= (x.挤 === "先" ? 1 : 2) }));
   const { 可见, 外露, 收着, 筛了几个 } = 拆筛选项(这一级, 停用 ? null : 存的, 挤级 > 0);
+  if (手机面板 && 窄) return {
+    紧: false,
+    外露: [],
+    更多按钮: null,
+    手机钮: (前, 后, 多 = 0) => (
+      <FilterSheet key="cf-sheet" 个数={项.filter((x) => x.有值).length + 多}>
+        {前}
+        {项.map((x) => <div key={x.键} className="filter-sheet-item">{外露项(x)}</div>)}
+        {后}
+      </FilterSheet>
+    ),
+  };
   return {
     /** 收完「挤」项还是放不下：页面自己摆的按钮这时只留图标（客户页「只看星标」） */
     紧: 挤级 >= 最紧,

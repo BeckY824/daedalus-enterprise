@@ -93,13 +93,32 @@
   font-size: var(--fs-note);
 }
 
+/* 一页一块白壳（12-25 对照页第 18 条）：列表页和功能页的正文本身是外框，页头底一条细线，下面直接是筛选条和表格。
+   只认「有页头、又是 .list-wmod / .wmod-page」的正文：首页、客户详情、项目详情、设置各有自己的外框。
+   玻璃版的底色走 --shell-card-bg；不给正文加模糊（backdrop-filter 会把里面的浮动批量条关进正文里定位） */
+:root:root .shell > .main:has(.page-head):has(:is(.list-wmod, .wmod-page)),
+/* 加载骨架（还没有页头）也先摆白壳，正文到了不换底 */
+:root:root .shell > .main:has(.slot-skel.wmod-page),
+/* 无权限、没打开、找不到、出错（StatePage，没有页头）：白壳里这句话仍坐在一块白模块上（12-26 用户：不直接铺在大底上） */
+:root:root .shell > .main:has(.wmod-page.state-page) { margin: var(--shell-card-gap); background: var(--shell-card-bg); border-radius: var(--r-card); box-shadow: var(--shell-shadow, none); min-height: calc(100vh - 2 * var(--shell-card-gap)); }
+:root:root .shell > .main:has(.page-head):has(:is(.list-wmod, .wmod-page)) .page-head { align-items: center; margin: 0 -26px var(--s3); padding: 0 26px var(--s3); border-bottom: 1px solid var(--card-line); }
+/* 表格也坐在一块白模块上，不直接铺在大底上（12-26 用户：全页面适用）；这里只给块里吸顶的小件一个实底 */
+:root:root .shell > .main:has(.page-head) .wmod.list-wmod { --shell-card-bg: var(--panel); }
+@media (max-width: 767px) {
+  /* 手机不留壳外的缝（390 宽筛选行正好摆满），整页就是那块壳 */
+  :root:root .shell > .main:has(.page-head):has(:is(.list-wmod, .wmod-page)), :root:root .shell > .main:has(.slot-skel.wmod-page), :root:root .shell > .main:has(.wmod-page.state-page) { margin: 0; border-radius: 0; box-shadow: none; min-height: 0; }
+  :root:root .shell > .main:has(.page-head):has(:is(.list-wmod, .wmod-page)) .page-head { margin-inline: calc(-1 * var(--content-pad-x)); padding-inline: var(--content-pad-x); }
+  /* 标题旁的 ⓘ：手指点得着（看起来不变大） */
+  .page-head .sc-info { position: relative; }
+  .page-head .sc-info::after { content: ""; position: absolute; inset: calc((100% - var(--hit-touch)) / 2); }
+}
+
 /* 标题和紧跟着它的那一小块（客户页的「客户 / 公海」页签）摆一行 */
+.page-head-main { flex: 1; min-width: 0; }
 .page-head-t { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
 /* 条线总管理页头的只读徽章（T-0275）：浅灰底小胶囊、无边；手机宽放不下整块换行，不裁不省略 */
-.line-scope-badge { display: inline-block; max-width: 100%; margin-top: 4px; padding: 2px 10px; border-radius: var(--r-tag); background: var(--hover); color: var(--text-muted); font-size: var(--fs-note); line-height: var(--lh); white-space: normal; overflow-wrap: anywhere; }
+.line-scope-badge { display: inline-block; max-width: 100%; margin-top: 4px; color: var(--text-muted); font-size: var(--fs-note); line-height: var(--lh); white-space: normal; overflow-wrap: anywhere; }
 /* 列表页头「导入批次：… ×」（11-19，数据页按批次点进来）：批次名长，一行省略、悬停看全，窄屏不撑出页宽 */
-.batch-filter-tag { display: inline-flex; align-items: center; height: 32px; max-width: 100%; min-width: 0; margin-inline-end: 0; font-size: var(--fs-body); }
-.batch-filter-tag .anticon-close { flex: none; }
 .batch-filter-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 页头右上角那组动作。⌘N 也认这个选择器找主按钮，别改名 */
@@ -132,7 +151,7 @@
 /* 手机宽：页头右边那组按钮占了宽，标题块挤窄会把范围那排截掉——有范围时页头折行，标题块独占一行、按钮换到下一行 */
 @media (max-width: 767px) {
   .page-head:has(.cust-scope) { flex-wrap: wrap; align-items: center; row-gap: var(--s2); }
-  .page-head:has(.cust-scope) > :first-child { flex-basis: 100% !important; }
+  .page-head:has(.cust-scope) > :first-child { flex-basis: 100%; }
   :root:root .cust-scope .ant-segmented-item-label { padding-inline: var(--s2); } /* 四档在 375 宽要放得下（原来出格 10px） */
   /* 右上那组按钮自己也要能折行（11-20 c2 实操：系统管理员客户页「导入 · 导出 · 新建 · 离职交接 N」375 宽一排放不下，「离职交接」出屏、整页横滚）：
      原来 flex: none 按一排的宽度摆，里面的 Space wrap 折不了；手机上不许比页头宽，放不下的按钮换到下一行。
@@ -169,8 +188,6 @@
   box-shadow: 0 10px 28px rgba(72, 98, 134, 0.16), 0 1px 3px rgba(72, 98, 134, 0.08);
   color: var(--ink); font-size: var(--fs-min); line-height: var(--lh); min-width: 0; overflow-wrap: anywhere;
 }
-/* 收起的左栏（56 宽）里铃铛的未读数往右上外移一点，不压铃铛图标本身（P1-1） */
-:root:root .rail-mini .notice-bell-badge > .ant-badge-count { top: -4px; right: -4px; inset-inline-end: -4px; }
 /* 截了就悬停看全文的浮层（TruncTip 挂在 body 上，盖过弹窗、抽屉） */
 .trunc-tip {
   position: fixed;
@@ -238,6 +255,8 @@ b, strong { font-weight: var(--fw-strong); }
   font-weight: var(--fw-strong);
   flex: none;
 }
+/* 客户头像方块：浅蓝底在半透大底上看不见，这几处把行内用的 --brand-bg 就地换深一档（12-26） */
+.company-logo, .rec-head-av, .roster-av, .rail-fav-av { --brand-bg: var(--brand-line); }
 
 /* 列表里「所属客户」那一格：头像 + 人名，有公司时人名下面一行灰字（CustomerLink） */
 .cust-link { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; vertical-align: middle; }
@@ -248,18 +267,114 @@ b, strong { font-weight: var(--fw-strong); }
 
 /* 滚动条 */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-tag);
+}
+::-webkit-scrollbar-thumb:is(:hover, :active) {
+  background: var(--field-line);
 }
 ::-webkit-scrollbar-track {
   background: var(--scrollbar-track);
 }
-/* 深色：原生 / thin 滚动条（scrollbar-width: thin 的容器）也走暗色拇指，不露浅灰（1-五-3）；浅色不设，免得顶掉上面的 webkit 样式 */
-:root[data-mode="dark"] * { scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+/* 12-26 滚动条不贴边、内容左右留白一致。整页那条（html / body）和横向条不动；antd 量滚动条的探针也不动。
+   框里的竖条：槽宽 14、条 6，离框边 4；上下各缩 6，不顶到圆角。 */
+*:not(html, body, [id^="rc-scrollbar-measure"])::-webkit-scrollbar { width: 14px; }
+*:not(html, body, [id^="rc-scrollbar-measure"])::-webkit-scrollbar-thumb:vertical { border-inline: 4px solid transparent; background-clip: padding-box; border-radius: var(--r-ctl); }
+*:not(html, body, [id^="rc-scrollbar-measure"])::-webkit-scrollbar-track:vertical { margin-block: 6px; background: transparent; }
+/* 留白分三种写法，新的滚动框挑一组挂进来：
+   甲 本来内边距 ≥ 槽宽：右内边距扣掉槽宽；乙 内边距小于槽宽：两边各留一个槽；丙 下拉面板：槽宽等于选项内边距，选项右内边距归零（文字不挪位） */
+@supports selector(::-webkit-scrollbar) {
+  /* 甲 · 24（弹窗正文、抽屉正文、设置页）：槽 18，条落在 6–12 */
+  :root:root:root:root:root :is(.ant-modal-wrap .ant-modal:not(.ant-modal-confirm, .cmdk-root *) .ant-modal-body, .ant-drawer:not(.m-nav, .hist-sheet, .ptt-sheet, .kit-drawer) .ant-drawer-body) { scrollbar-gutter: stable; padding-inline-end: 6px; }
+  /* 通栏底栏（建档表单）：留槽的滚动框里画不到槽上，底栏挂到弹窗底边、正文让出它的高度，滚动条停在底栏上方 */
+  :root:root:root:root:root .ant-modal-container:has(.cr-foot) { --cr-foot-h: calc(2 * var(--s3) + var(--ctl-h) + 1px + env(safe-area-inset-bottom, 0px)); }
+  :root:root:root:root:root .ant-modal-container:has(.cr-foot) .ant-modal-body { margin-bottom: var(--cr-foot-h); }
+  :root:root:root:root:root .ant-modal-container .cr-foot { position: absolute; inset-inline: 0; bottom: 0; height: var(--cr-foot-h); margin: 0; white-space: nowrap; }
+  @media (max-width: 767px), (pointer: coarse) {
+    :root:root:root:root:root .ant-modal-container:has(.cr-foot) { --cr-foot-h: calc(2 * var(--s3) + var(--hit-touch) + 1px + env(safe-area-inset-bottom, 0px)); }
+  }
+  /* 右侧抽屉（含成员、财务待办里自己滚的那层）：电脑上槽宽 16、有没有滚动条左右都是 16，贴边的让内容那 16 伸到槽底下；手机和手指点的设备不画滚动条、不留槽 */
+  @media (min-width: 768px) and (pointer: fine) {
+    :root:root:root:root:root :is(.kit-drawer:not(.ftd-drawer) .ant-drawer-body, .member-drawer-scroll, .ftd-dr-body) { scrollbar-gutter: stable; padding-inline-end: 0; }
+    :root:root:root:root:root :is(.kit-drawer:not(.ftd-drawer) .ant-drawer-body, .member-drawer-scroll, .ftd-dr-body)::-webkit-scrollbar { width: var(--s4); }
+    :root:root:root:root:root :is(.kit-drawer:not(.ftd-drawer) .ant-drawer-body, .member-drawer-scroll, .ftd-dr-body)::-webkit-scrollbar-thumb:vertical { border-inline-width: 5px; border-radius: var(--r-ctl); }
+    :root:root:root:root:root .kit-flush .ant-drawer-body > * { margin-inline-end: calc(-1 * var(--s4)); }
+  }
+  @media (max-width: 767px), (pointer: coarse) { :root:root:root:root:root :is(.kit-drawer:not(.ftd-drawer) .ant-drawer-body, .member-drawer-scroll, .ftd-dr-body)::-webkit-scrollbar { display: none; } }
+  :root:root:root:root:root :is(.ant-modal-wrap .ant-modal:not(.ant-modal-confirm, .cmdk-root *) .ant-modal-body, .ant-drawer:not(.m-nav, .hist-sheet, .ptt-sheet, .kit-drawer) .ant-drawer-body)::-webkit-scrollbar { width: 18px; }
+  :root:root:root:root:root :is(.ant-modal-wrap .ant-modal:not(.ant-modal-confirm, .cmdk-root *) .ant-modal-body, .ant-drawer:not(.m-nav, .hist-sheet, .ptt-sheet, .kit-drawer) .ant-drawer-body)::-webkit-scrollbar-thumb:vertical { border-inline-width: 6px; border-radius: var(--r-ctl); }
+  @media (min-width: 768px) {
+    :root:root:root:root:root .set > .set-body:not(.set-body .set-body) { scrollbar-gutter: stable; padding-inline-end: 6px; }
+    :root:root:root:root:root .set > .set-body:not(.set-body .set-body)::-webkit-scrollbar { width: 18px; }
+    :root:root:root:root:root .set > .set-body:not(.set-body .set-body)::-webkit-scrollbar-thumb:vertical { border-inline-width: 6px; border-radius: var(--r-ctl); }
+  }
+  :root:root:root:root:root .ant-drawer .ant-drawer-body { overflow-x: hidden; }
+  /* 成员抽屉：抽屉正文不滚、不留白，里层正文按「甲」留槽 */
+  :root:root:root:root:root .ant-drawer.member-drawer.ant-drawer-right .ant-drawer-body { display: flex; flex-direction: column; overflow: hidden; padding: 0; scrollbar-gutter: auto; }
+  :root:root:root:root:root .ant-drawer.member-drawer .ant-drawer-body .member-drawer-foot { margin-inline: 0; padding-inline: var(--s4); }
+  /* 甲 · 16 起（窄内边距的底部弹层、记沟通对话流、带项目符号的小名单） */
+  :root:root:root:root:root :is(.hist-sheet, .ptt-sheet) .ant-drawer-body { scrollbar-gutter: stable; padding-inline-end: 2px; }
+  :root:root:root:root:root .cli-paper .cli-log { scrollbar-gutter: stable; padding-inline-end: calc(var(--chat-pad) - 14px); }
+  :root:root:root:root:root :is(.pool-note-list, .cu-tr-names, .cu-carry-list, .cd-transfer-list, .assign-carry-list, .ftd-picks) { scrollbar-gutter: stable; padding-inline: 18px 4px; }
+  /* 乙 */
+  :root:root:root:root:root :is(.m-nav .ant-drawer-body, .pd-fill-pop-body,
+    .chan-fun-list, .aicard-body, .bt-checks, .slib-body-full, .set-savebar-fail, .proj-modal-list, .sum-src-text, .rtalk-tip, .chan-dash-pool-list,
+    .csq-names, .csq-list:has(.csq-names), .lead-auto-assign-list, .ls-ho-avg-list, .pool-pick-list, .view-as-list, .rec-ai-last-body, .pj-old-res,
+    .crec-transcript-t, .chan-dash-top-all, .import-not-in-list) { scrollbar-gutter: stable both-edges; padding-inline: 0; }
+  /* 「更多筛选」弹层：框和条之间留 8，两边对称（左边的槽用内边距补：both-edges 时弹层按内容定宽少算一条槽，框被裁）；弹层自己的内边距让给两条槽 */
+  :root:root:root:root:root .cf-more-scroll { scrollbar-gutter: stable; margin-inline: calc(-1 * var(--s3)); padding-inline: calc(var(--s2) + var(--s3)) var(--s2); }
+  :root:root:root:root:root .cf-more-scroll::-webkit-scrollbar { width: var(--s3); }
+  :root:root:root:root:root .cf-more-scroll::-webkit-scrollbar-thumb:vertical { border-inline-width: 3px; }
+  @media (min-width: 768px) { :root:root:root:root:root .msg-side { scrollbar-gutter: stable both-edges; padding-inline: 0; } }
+  /* 表格体（12-26 二轮）：左右留白照旧，整表不往里缩；条占末列的右内边距（表头那格同样归零，antd 自带的占位格补上槽宽，列照样对齐） */
+  /* antd 给表格挂了 scrollbar-color，上面那套会整套失效，先摘掉 */
+  :root:root:root:root:root :is(.ant-table, .ant-table-body) { scrollbar-width: auto; scrollbar-color: auto; }
+  :root:root:root:root:root .ant-table-body > table > tbody > tr > td:last-child,
+  :root:root:root:root:root .ant-table-header:has(+ .ant-table-body) thead th:has(+ .ant-table-cell-scrollbar) { padding-inline-end: 0; }
+  /* 丁 · 内边距只有 8 上下、行字要和同面板标题对齐的：槽 8 / 条 4，离边仍是 4 */
+  :root:root:root:root:root :is(.cmdk-list, .shell:not(:has(.rec-page, .proj-wrap)) .pane-rows, .demo-switch-pop .ant-dropdown-menu, .cli-cmds-float > .cli-cmds, .profile-suggest-float, .proj-miss-list, .sg-scroll) { scrollbar-gutter: stable both-edges; padding-inline: 0; }
+  :root:root:root:root:root :is(.cmdk-list, .shell:not(:has(.rec-page, .proj-wrap)) .pane-rows, .demo-switch-pop .ant-dropdown-menu, .cli-cmds-float > .cli-cmds, .profile-suggest-float, .proj-miss-list, .sg-scroll)::-webkit-scrollbar { width: 8px; }
+  :root:root:root:root:root :is(.cmdk-list, .shell:not(:has(.rec-page, .proj-wrap)) .pane-rows, .demo-switch-pop .ant-dropdown-menu, .cli-cmds-float > .cli-cmds, .profile-suggest-float, .proj-miss-list, .sg-scroll)::-webkit-scrollbar-thumb:vertical { border-inline-width: 0 4px; border-radius: var(--r-ctl); }
+  :root:root:root:root:root .cmdk-list :is(.cmdk-row, .cmdk-sec) { padding-inline: var(--s2); }
+  @media (max-width: 767px) {
+    :root:root:root:root:root :is(.biz-range-pop .ant-picker-panel-container, .ant-picker-dropdown.nst-pop) { scrollbar-gutter: stable both-edges; }
+    :root:root:root:root:root :is(.biz-range-pop .ant-picker-panel-container, .ant-picker-dropdown.nst-pop)::-webkit-scrollbar { width: 8px; }
+    :root:root:root:root:root :is(.biz-range-pop .ant-picker-panel-container, .ant-picker-dropdown.nst-pop)::-webkit-scrollbar-thumb:vertical { border-inline-width: 0 4px; border-radius: var(--r-ctl); }
+  }
+  /* AI 面板：条占对话列的右内边距，字仍和面板标题对齐 */
+  :root:root:root:root:root .dock-body { scrollbar-gutter: stable; }
+  :root:root:root:root:root .dock-body .cli-narrow .cli-col { padding-inline-end: 2px; }
+  :root:root:root:root:root .dock-float .dock-body .cli-narrow .cli-col { padding-inline: 14px 0; }
+  /* 复盘待办列：左沿对齐列标题，条伸到列缝里；窄到整页滚时不伸 */
+  @container (min-width: 561px) {
+    :root:root:root:root:root .data-shell-body .btodo-col-list { scrollbar-gutter: stable; margin-inline-end: -14px; padding-inline-end: 0; }
+  }
+  /* 丙 · 筛选胶囊自画列表（选项内边距 8，面板另有 4，条离面板边 5） */
+  :root:root:root:root:root .fp-pop .fp-list { scrollbar-gutter: stable; }
+  :root:root:root:root:root .fp-pop .fp-list .fp-opt { padding-inline-end: 0; }
+  :root:root:root:root:root .fp-pop .fp-list::-webkit-scrollbar { width: 8px; }
+  :root:root:root:root:root .fp-pop .fp-list::-webkit-scrollbar-thumb:vertical { border-inline-width: 1px; border-radius: var(--r-ctl); }
+  /* 丙 · 级联列（选项内边距 12） */
+  :root:root:root:root:root .ant-cascader-menu { scrollbar-gutter: stable; }
+  :root:root:root:root:root .ant-cascader-menu .ant-cascader-menu-item { padding-inline-end: 0; }
+  :root:root:root:root:root .ant-cascader-menu::-webkit-scrollbar { width: 12px; }
+  :root:root:root:root:root .ant-cascader-menu::-webkit-scrollbar-thumb:vertical { border-inline-width: 2px 4px; border-radius: var(--r-ctl); }
+  /* antd 虚拟下拉的条是自画的：按比例上下缩（256 高约缩 6），拖动算法不动 */
+  :root:root:root:root:root .ant-select-dropdown [class*="virtual-list-scrollbar-vertical"] { transform: scaleY(.953); }
+}
+/* 标准属性只给不认 ::-webkit-scrollbar 的浏览器：Chrome 上一写 scrollbar-width / scrollbar-color，上面的 6px 就整套失效（所以各处也不写 thin） */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; }
+  :root[data-mode="dark"] * { scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+}
+/* 下拉面板里 antd 自己画的滚动条同样 6px */
+.rc-virtual-list-scrollbar-vertical { width: 6px !important; }
+.rc-virtual-list-scrollbar-thumb { background: var(--scrollbar-thumb) !important; border-radius: var(--r-tag) !important; }
+.rc-virtual-list-scrollbar-thumb:hover { background: var(--field-line) !important; }
 
 /* ---------- 窄屏降级 ---------- */
 .header-user-meta {
@@ -310,11 +425,8 @@ b, strong { font-weight: var(--fw-strong); }
 }
 
 
-/* 首页卡 / 待分配的「只看：…」标签：在筛选行里，和「负责人 ×」同一排、同高（32px，theme controlHeight）；手机宽同样看得见，过长省略 */
-.proj-card-filter { display: inline-flex; align-items: center; height: 32px; max-width: 100%; margin-inline-end: 0; font-size: var(--fs-body); white-space: nowrap; }
-/* 文字一层可省略的 span，小叉在它外面、不被裁 */
+/* 首页卡 / 待分配的「只看：…」条件条（样子在 26-kit.css 的 .kit-chip） */
 .proj-card-filter-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.proj-card-filter .anticon-close { flex: none; }
 /* 搜索时看板上方「搜到 N 个项目」 */
 .pipe-found { margin: 0 0 8px; font-size: var(--fs-note); color: var(--text-muted); }
 
@@ -326,16 +438,31 @@ b, strong { font-weight: var(--fw-strong); }
 .why-off[data-off] { cursor: not-allowed; }
 .why-off[data-off] > :is(button, .ant-btn):disabled { pointer-events: none; }
 
-/* 原来写在行内的几样（行内样式守卫） */
+/* 只为拦事件包的一层，不占盒子；下面几样原来写在行内（行内样式守卫） */
 .u-contents { display: contents; }
+.u-block { display: block; }
+.u-mt2 { margin-top: var(--s2); }
 .ant-tag.u-tag-flush { margin: 0; }
 .pool-rate-card { max-width: 260px; }
 .pool-rate-btn { border: 0; padding: 0; background: none; cursor: pointer; flex: none; }
-.rec-src { margin-top: 2px; }
-:root:root .rec-src > .rec-src-btn { font-size: var(--fs-min); color: var(--text-muted); }
-:root:root .rec-src > .rec-src-pre {
-  margin: 6px 0 0; padding: 10px 12px; background: var(--workbench); border: 1px solid var(--line-soft); border-radius: var(--r-ctl);
-  font-size: var(--fs-note); line-height: var(--lh-loose); white-space: pre-wrap; word-break: break-word; font-family: inherit; color: var(--ink-soft); max-height: 320px; overflow: auto;
+
+/* 日期范围弹层（BusinessDatePicker 的范围框都带 biz-range-pop）：双月并排约 580 宽、带预设约 700 宽，
+   手机上一律改成上下两个月、限高自己滚；带预设的在窄屏档（≤ 1199，有左栏、框靠右时会冒出视口左边）就叠。电脑不动 */
+@media (max-width: 767px) {
+  .biz-range-pop .ant-picker-panel-container { max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; }
+  .biz-range-pop .ant-picker-panel-layout { flex-direction: column; }
+  .biz-range-pop .ant-picker-presets { max-width: none; }
+  .biz-range-pop .ant-picker-presets ul { display: flex; flex-wrap: wrap; height: auto; }
+  .biz-range-pop .ant-picker-panels { flex-direction: column; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .biz-range-wide .ant-picker-panel-container { max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; }
+  .biz-range-wide .ant-picker-panel-layout { flex-direction: column; }
+  .biz-range-wide .ant-picker-presets { max-width: none; }
+  .biz-range-wide .ant-picker-presets ul { display: flex; flex-wrap: wrap; height: auto; }
+  .biz-range-wide .ant-picker-panels { flex-direction: column; }
 }
 /* 岗位账号的壳没有左栏，正文内边距和普通页同一个数 */
 :root:root .post-shell { padding: var(--main-pad, 22px 26px); }
+/* 合同合计下面「另有 X 外币」那行（OtherCurrency）；一行放不下省略号 */
+.other-currency { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-min); }

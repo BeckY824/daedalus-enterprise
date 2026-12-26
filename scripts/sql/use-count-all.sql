@@ -7,7 +7,8 @@
 -- AI 用量（ai_use）按 entityId（功能名，见 lib/ai-usage.ts 的 AI_FEATURES）拆成一功能一行：audit-ai_use-<功能>；功能名不在表里的并进 audit-ai_use-other。
 -- 归 other（没映射、真归不了类；用例对账这一行）：
 --   零合同补记、财务确认取消 / 留单是财务板块的处理动作，功能登记表里还没有财务板块这一项，同回款、发货先归这里。
--- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai; legacy-transfer-approve:Project; legacy-transfer-reject:Project; legacy-transfer-request:Project; legacy-transfer-withdraw:Project; recon-import:ReconSheet; recon-money:Project; recon-payment:Project; recon-undo:Project; recon-undo:ReconSheet; shipment:Project; shipment-push:Project; shipment-stock:Project; contract-zero-fill:Project; project-cancel-confirm:Project; project-cancel-keep:Project; platform-amount-sync:Project
+--   pool-todo-reopen 是出公海时系统记下带回了哪些待办（撤销领取按它关回去），不是单独的一次使用。
+-- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai; legacy-transfer-approve:Project; legacy-transfer-reject:Project; legacy-transfer-request:Project; legacy-transfer-withdraw:Project; recon-import:ReconSheet; recon-money:Project; recon-payment:Project; recon-undo:Project; recon-undo:ReconSheet; shipment:Project; shipment-push:Project; shipment-stock:Project; contract-zero-fill:Project; project-cancel-confirm:Project; project-cancel-keep:Project; platform-amount-sync:Project; pool-todo-reopen:Customer; pool-todo-reopen:Project
 WITH reg("feature", "switch") AS (VALUES
   ('guide-agent', NULL),
   ('prebrief-open', NULL),
@@ -42,6 +43,7 @@ WITH reg("feature", "switch") AS (VALUES
   ('page-delete-requests', NULL),
   ('page-shipping', NULL),
   ('page-contacts', NULL),
+  ('page-messages', NULL),
   ('page-coach-desk', 'coach-desk'),
   ('page-coach-preview', NULL),
   ('page-skill-score', 'skill-score'),
@@ -189,6 +191,7 @@ amap("feature", "action", "entity") AS (VALUES
   ('audit-settle', 'settle-revoke-commission', 'Project'),
   ('audit-settle', 'clear-commission', 'Project'),
   ('audit-settle', 'commission-autofix', 'Project'),
+  ('audit-settle', 'commission-formula', 'Setting'),
   ('audit-settle', 'broker-contact', 'Project'),
   ('audit-settle-migrate', 'settle-migrate', 'Project'),
   ('audit-settle-migrate', 'settle-migrate', 'Setting'),
