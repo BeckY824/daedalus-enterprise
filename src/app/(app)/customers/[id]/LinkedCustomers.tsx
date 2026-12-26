@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Card, Input, Select, Space } from "antd";
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { useUnfold } from "../../projects/[id]/ProjectFold";
+import { DeleteOutlined, EditOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import { WhyOff } from "@/components/SchemeC";
 import { 关联说明上限 } from "@/lib/enterprise/customer-v2";
@@ -64,7 +65,9 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
       });
   }
 
+  const 展开 = useUnfold();
   function 开加() {
+    展开();
     set加着(true);
     set挑中(undefined);
     set说明("");

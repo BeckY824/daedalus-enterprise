@@ -6,7 +6,7 @@ import type { 后果条 } from "@/components/ConsequenceDialog";
 import type { 做的结果 } from "@/lib/confirm-result";
 import * as 池动作 from "./pool-actions";
 import { 退回原因选项 } from "./pool-actions";
-import { 预告话, 领不回话, type 归谁 } from "@/lib/enterprise/release-cap-words";
+import { 预告话, 领不回话, 客户退回待办条, type 归谁 } from "@/lib/enterprise/release-cap-words";
 import { 退回判断说明 } from "@/lib/enterprise/return-judge-core";
 import { 退回客户录音话 } from "@/lib/enterprise/rec-pending-words";
 
@@ -82,7 +82,7 @@ export function usePoolReturnConfirm() {
     const 成了 = await 问后果({
       // 标题写「动作 + 那条东西」，不写问号（后果框的口径）
       题: 标题.replace(/[？?]\s*$/, ""),
-      后果: [...家数后果(条数), ...预.后果, ...退回后果(预.归)],
+      后果: [...家数后果(条数), ...预.后果, ...退回后果(预.归), ...(企业版 ? [客户退回待办条] : [])],
       是: 确认字,
       原因: 选项.length ? { 选项, 叫: "退回原因" } : undefined,
       填写: 门槛 ? 手写设定(门槛, "客户退公海", "退回原因", ids.length ? `客户退公海:${[...ids].sort().join(",")}` : null) : undefined,

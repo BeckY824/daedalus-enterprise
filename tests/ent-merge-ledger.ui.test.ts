@@ -107,17 +107,18 @@ for (const w of [390, 1024, 1440]) {
   });
 }
 
-for (const w of [390, 768, 1024, 1199, 1280]) {
-  it(`${w} 宽：日期范围弹层整块在视口内，${w <= 1199 ? "上下叠" : "双月并排"}，起止两天点得到`, async () => {
+for (const w of [390, 768, 1024, 1199, 1280]) for (const h of [700, 900]) {
+  it(`${w}×${h}：日期范围弹层整块在视口内，${w <= 1199 ? "上下叠" : "双月并排"}，起止两天点得到`, async () => {
     const { page, errors } = await 开页(browser, bundle, props(true), w, "?tab=merges");
     try {
+      await page.setViewportSize({ width: w, height: h });
       await page.addStyleTag({ content: "body{margin:0}.app-content{padding:14px 18px 14px 26px}" }); // 外框内边距按 AppShell 给（原来没给，量出假的 18px）
       await page.evaluate(装假);
       await page.getByRole("tab", { name: /合并台账/ }).click();
       const 框 = page.getByRole("textbox", { name: "合并时间范围" });
       const 量 = () => page.evaluate(() => {
         const r = document.querySelector(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden)")!.getBoundingClientRect();
-        return { left: r.left, right: r.right, width: r.width, vw: innerWidth };
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, vw: innerWidth, vh: innerHeight };
       });
       await 框.first().click();
       await page.locator(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-cell-in-view").first().waitFor();
@@ -125,6 +126,8 @@ for (const w of [390, 768, 1024, 1199, 1280]) {
       const a = await 量();
       expect(a.left).toBeGreaterThanOrEqual(0);
       expect(a.right).toBeLessThanOrEqual(a.vw);
+      expect(a.top).toBeGreaterThanOrEqual(0);
+      expect(a.bottom).toBeLessThanOrEqual(a.vh);
       if (w <= 1199) expect(a.width).toBeLessThanOrEqual(360); else expect(a.width).toBeGreaterThan(600);
       await page.locator(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-cell-in-view").nth(2).click();
       await page.locator(".ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-cell-in-view").nth(9).click();

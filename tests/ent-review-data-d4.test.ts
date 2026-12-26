@@ -1,25 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { 占比字, 瀑布图例行高, 瀑布图例最多行, 瀑布图例间距, 瀑布网格顶, 瀑布最小柱, 千分 } from "@/app/(app)/overview/data-fmt";
+import { 占比字, 千分 } from "@/app/(app)/overview/data-fmt";
 
 const 读 = (f: string) => readFileSync(join(process.cwd(), "src/app/(app)/overview", f), "utf8");
 
 describe("复盘数据页 D4 守卫", () => {
-  it("线索瀑布 grid.top ≥ 图例高度 + 24，且 LeadWaterfall 用的就是它", () => {
-    expect(瀑布网格顶).toBeGreaterThanOrEqual(瀑布图例行高 * 瀑布图例最多行 + 24);
-    expect(瀑布图例间距).toBeGreaterThanOrEqual(24);
-    const src = 读("LeadWaterfall.tsx");
-    expect(src).toMatch(/grid:\s*\{[^}]*top:\s*瀑布网格顶/);
-    expect(src).toMatch(/barMinHeight:\s*瀑布最小柱/);
-    expect(瀑布最小柱).toBeGreaterThanOrEqual(6);
+  it("线索瀑布、各进程不再画 echarts：图例是一行 HTML，小值有最小长度", () => {
+    for (const f of ["LeadWaterfall.tsx", "ProjectStatsView.tsx", "ProjectFunnel.tsx"]) expect(读(f)).not.toMatch(/echarts|<Chart\b/);
+    expect(读("LeadWaterfall.tsx")).toContain("最小宽 = 6"); // 摆法见 tests/lead-waterfall-shift.test.ts
   });
 
-  it("15 阶段柱图：0 个的阶段也写「0」标签（含「签订合同 0」）", () => {
-    const src = 读("ProjectStatsView.tsx");
-    expect(src).not.toMatch(/p\.value \? String\(p\.value\) : ""/);
-    // T-1108：图上的数统一带千分位；0 照样写出「0」
-    expect(src).toMatch(/formatter: \(p: \{ value: number \}\) => 千分\(p\.value\)/);
+  it("15 阶段：0 个的阶段也写「0」（含「签订合同 0」）", () => {
+    expect(读("ProjectStatsView.tsx")).toContain('<b className="wf-n">{千分(n.count)}</b>');
     expect(千分(0)).toBe("0");
   });
 

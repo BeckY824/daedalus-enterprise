@@ -20,8 +20,9 @@ import { 确认回款 } from "@/lib/project/proof-db";
 import { 记启用时间 } from "@/lib/project/finance-board/settings";
 import { 读付款阶段卡 } from "@/lib/project/finance-board/stage-card";
 import { 存付款阶段Action, 改冲抵Action } from "@/app/(app)/projects/[id]/finance/stage-actions";
-import { 退多收, 转抵多收 } from "@/app/(app)/projects/[id]/finance/surplus-actions";
+import { 转抵多收 } from "@/app/(app)/projects/[id]/finance/surplus-actions";
 import type { 阶段输入 } from "@/lib/project/finance-board/stage-db";
+import { 退多收 } from "@/lib/project/finance-board/stage-view-db";
 import { 北京日 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -143,7 +144,7 @@ describe("付款阶段卡", () => {
     expect(await 读(别人)).toBeNull();
     expect(await 存(await 回行(), 别人)).toMatchObject({ ok: false });
     expect(await 以(别人, () => 改冲抵Action(款, []))).toMatchObject({ ok: false });
-    expect(await 以(别人, () => 退多收(项目id, "CNY"))).toMatchObject({ ok: false });
+    expect(await 以(别人, () => 转抵多收(项目id, "CNY"))).toMatchObject({ ok: false });
   });
   it("改冲抵只财务能办，卡上看得到冲到哪", async () => {
     await 存(两段);
@@ -164,13 +165,13 @@ describe("付款阶段卡", () => {
     const 卡 = (await 读(财务))!;
     expect(卡.能选多收).toBe(true);
     expect(卡.币们[0].多收).toMatchObject({ 金额: 200 });
-    for (const 做 of [退多收, 转抵多收]) expect(await 以(销售, () => 做(项目id, "CNY"))).toMatchObject({ ok: false });
+    expect(await 以(销售, () => 转抵多收(项目id, "CNY"))).toMatchObject({ ok: false });
     expect(await prisma.entRefund.count()).toBe(0);
     expect(await 以(财务, () => 转抵多收(项目id, "CNY"))).toEqual({ ok: false, error: "这笔多收没有能抵的欠款，只能退" });
     // 卡上的「退款」：能退哪几笔和退款卡同一套；销售拿不到
     expect((await 读(财务))!.退款?.可退.map((r) => r.currency)).toEqual(["CNY"]);
     expect((await 读(销售))!.退款).toBeNull();
-    expect(await 以(财务, () => 退多收(项目id, "CNY"))).toEqual({ ok: true });
+    expect(await 以(财务, () => 退多收(财务, 项目id, "CNY", new Date(T0)))).toEqual({ ok: true });
     expect((await 读(财务))!.退款).toBeNull();
     expect(await prisma.entRefund.findMany()).toMatchObject([{ status: "待确认", amount: 200 }]);
   });

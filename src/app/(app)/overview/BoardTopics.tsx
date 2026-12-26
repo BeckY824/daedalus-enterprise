@@ -74,7 +74,7 @@ export default function BoardTopics({ 数, 范围, 状态 = "" }: { 数: 复盘�
   const 去 = (x: 复盘主题行) => 去页.push(x.项目去 ?? `/projects/${encodeURIComponent(x.projectId)}`);
   const 状态下拉 = (
             <FilterSelect<主题状态筛 | "">
-              className="rtalk-m"
+              className="rtalk-m fp-sel"
               aria-label="主题状态"
               value={范围 === "wait" ? "待回复" : 状态}
               disabled={范围 === "wait"}

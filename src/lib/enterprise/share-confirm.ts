@@ -38,6 +38,7 @@ import { 清历史隐藏标记 } from "./history-hide";
 import { 新建后定线 } from "./flow-line";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { type 待确认行, 共享确认通知种类, 走待确认, 自建的分配方式, 该作废, 该提醒, 剩余话, 拒绝要写理由话, 理由最长, 负责人叫法, type 状态 } from "./share-confirm-core";
+import { 共享办结 } from "@/lib/enterprise/notice-settle";
 
 type 谁 = { id: string; name: string };
 type 结果 = { ok: true; 提示?: string } | { ok: false; error: string };
@@ -153,6 +154,7 @@ type 事务结果 = { 种: "成" } | { 种: "占不到" } | { 种: "重试" } | 
 
 /** 作废之后的收尾（同意事务里判出不成立、钟上判出不成立 / 满 24 小时共用）：操作日志 + 通知建的人（和别的相关人）；原因 = null 是满 24 小时 */
 async function 作废收尾(行: { projectId: string; creatorId: string; project: { name: string } }, 原因: string | null, 还通知: readonly string[], 不推飞书: boolean): Promise<void> {
+  await 共享办结(行.projectId);
   await recordAudit({
     user: 系统, action: "share-confirm-expire", entity: "Project", entityId: 行.projectId,
     summary: 原因 ? `在别人客户下新建的项目「${行.project.name}」不能成立，自动作废。原因：${原因}` : `在别人客户下新建的项目「${行.project.name}」满 24 小时没人确认，自动作废`,
@@ -223,6 +225,7 @@ export async function 同意(me: 谁, projectId: string, 现在: Date = new Date
     }
   }
   const 起话 = await 起链话([projectId], 现在).catch(() => null);
+  await 共享办结(projectId, me.id);
   await recordAudit({
     user: me, action: "share-confirm-approve", entity: "Project", entityId: projectId,
     summary: `同意在别人客户下新建的项目「${行.project.name}」，项目正式成立`, detail: { 项目: 行.project.name },
@@ -247,6 +250,7 @@ export async function 拒绝(me: 谁, projectId: string, 理由: string, 现在:
   if (!能处理(org, me.id, 负责人, 行.creatorId)) return { ok: false, error: 行.creatorId === me.id ? "不能确认自己建的项目，请客户负责人处理" : "只有这位客户的负责人（或系统管理员）能确认" };
   const 成 = await 系统写(() => 看全部(() => 看待确认(() => prisma.entShareConfirm.updateMany({ where: { id: 行.id, state: "待确认" }, data: { state: "已拒绝", decidedAt: 现在, decidedById: me.id, reason: 话 } })))).then((r) => r.count === 1);
   if (!成) return { ok: false, error: 已处理话 };
+  await 共享办结(projectId, me.id);
   await recordAudit({
     user: me, action: "share-confirm-reject", entity: "Project", entityId: projectId,
     summary: `拒绝在别人客户下新建的项目「${行.project.name}」，项目作废。理由：${话}`, detail: { 项目: 行.project.name, 理由: 话 },

@@ -3,7 +3,7 @@
 import React, { useCallback } from "react";
 export { useViewAs } from "@/components/ViewAsContext";
 import { Select, Input, Checkbox, Button } from "antd";
-import { MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
+import { MinusCircleOutlined, PlusOutlined } from "@/components/icons";
 import { 线索号码种类, 线索号码上限, type 线索联系方式 } from "@/lib/agent/proposals";
 import { 号码上限 } from "@/lib/enterprise/customer-v2";
 
@@ -94,3 +94,6 @@ export function 找对话框(el: HTMLElement | null): HTMLTextAreaElement | null
   }
   return null;
 }
+
+/** 删客户卡开着删除申请、本人不是系统管理员（T-1087）：确认后只是提申请，撤回在客户页头和删除申请页 */
+export const 删除走申请话 = "提交申请，系统管理员同意后才删；处理前可撤回";

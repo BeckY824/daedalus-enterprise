@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseOutlined } from "@/components/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -202,13 +203,13 @@ export default function ProfileSuggestHost() {
       <div className="profile-suggest-head">
         <span>AI 建议 · 补画像</span>
         {/* 有回执时每张回执自己带 ×，头部再摆一个就是两个重复的 ×：只在没有回执（全是等你确认的卡）时留头部这个 */}
-        {完们.size === 0 && <button type="button" className="profile-suggest-close" aria-label="收起补画像建议" onClick={() => 卡们.forEach((c) => 收掉(c.id))}>×</button>}
+        {完们.size === 0 && <button type="button" className="profile-suggest-close" aria-label="收起补画像建议" onClick={() => 卡们.forEach((c) => 收掉(c.id))}><CloseOutlined aria-hidden /></button>}
       </div>
       {卡们.map((c) => (
         <div key={c.id}>
           {完们.has(c.id) && (
             <div className="profile-suggest-one-bar">
-              <button type="button" className="profile-suggest-one-close" aria-label="收起这条回执" onClick={() => 收掉(c.id)}>×</button>
+              <button type="button" className="profile-suggest-one-close" aria-label="收起这条回执" onClick={() => 收掉(c.id)}><CloseOutlined aria-hidden /></button>
             </div>
           )}
           <ProposalCard

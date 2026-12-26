@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 溢价分档问题, 算提成, 算溢价, 算结算金额提成, type 有效比例, type 提成算式, type 单设比例, type 溢价档 } from "./commission";
+import { 读公式快照 } from "./commission-formula";
 
 /** 要不要拿汇率比档：分了档、外币、溢价大于 0 才要；别的（单一比例、人民币、没溢价）缺汇率也照旧出数、照旧固定 */
 export const 要档汇率 = (比例: 有效比例, 币种: string, 成交: number, 底价: number): boolean => !!比例.溢价分档 && 币种 !== 默认币种 && 算溢价(成交, 底价) > 0;
@@ -23,7 +24,7 @@ export async function 取档汇率(db: Pick<Prisma.TransactionClient, "entProjec
 
 export type 固定列 = {
   fixedDeal: number | null; fixedBase: number | null; fixedRateBase: number | null; fixedRatePremium: number | null;
-  fixedMode?: string | null; fixedRateAmount?: number | null; fixedPremiumTiers?: string | null; fixedTierFxRate?: number | null;
+  fixedMode?: string | null; fixedRateAmount?: number | null; fixedPremiumTiers?: string | null; fixedTierFxRate?: number | null; fixedFormula?: string | null;
 };
 
 /** 固定那一刻的比例：有档位表用它，否则单一比例；都没有 / 档位表认不出 = null */
@@ -46,13 +47,14 @@ export function 固定行算式(c: 固定列): (提成算式 & { 比例: 有效�
 /** 已固定的这一行按当时的口径重算的合计；和 fixedTotal 不一样 = 被「更正实际提成」改过（撤销结算确认退回提成时留记录用） */
 export function 固定行算式合计(c: 固定列): number | null {
   if (c.fixedMode === "结算金额") return 算结算金额提成(c.fixedDeal, c.fixedRateAmount)?.合计 ?? null;
-  return 固定行算式(c)?.合计 ?? null;
+  if (c.fixedMode === "公式") return 读公式快照(c.fixedFormula)?.合计 ?? null; // 只按快照重算，不读现在的公式
+  return c.fixedMode == null ? 固定行算式(c)?.合计 ?? null : null;
 }
 
 /** 撤销确认、退出订单时清掉固定值：两处共用，加列只改这里 */
 export const 清固定列 = {
   fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null,
-  fixedMode: null, fixedRateAmount: null, fixedCurrency: null, fixedPremiumTiers: null, fixedTierFxRate: null,
+  fixedMode: null, fixedRateAmount: null, fixedCurrency: null, fixedPremiumTiers: null, fixedTierFxRate: null, fixedFormula: null,
 } as const;
 
 const 是对象 = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
