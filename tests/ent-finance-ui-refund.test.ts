@@ -23,12 +23,23 @@ import { 退款话 } from "@/lib/project/finance-board/refund-db";
 import { 登记话 } from "@/lib/project/finance-board/refund-new";
 import { 取消话 } from "@/lib/project/finance-board/cancel-db";
 import { 读退款卡 } from "@/lib/project/finance-board/refund-card";
+import { 列已退 } from "@/lib/project/payment-db";
 import { execFileSync } from "node:child_process";
 import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
 import { 读财务总览 } from "@/lib/project/finance-board/board-sum";
 import { 存付款阶段 } from "@/lib/project/finance-board/stage-db";
 import * as 动 from "@/app/(app)/projects/[id]/finance/refund-actions";
 import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 读财务数据 } from "@/lib/project/finance-required-db";
+import { 结清还差, 回款收齐判, 缺项叫法 } from "@/lib/project/finance-required";
+import { 算回款 } from "@/lib/project/review-extras";
+import { 复盘概况of } from "@/lib/project/review-extras-db";
+import { 复盘概况排 } from "@/app/(app)/overview/ReviewSummary";
+import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { query_records说明, TOOLS } from "@/lib/agent/tools";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { 历史分析来源 } from "@/lib/project/system-created";
+import dayjs from "dayjs";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 销售: 人, 财务: 人, 别人: 人, 项目id = "";
@@ -108,6 +119,18 @@ describe("确认、退回、撤回", () => {
     const 果 = await Promise.all([以(财务, () => 动.确认退款(id)), 以(管, () => 动.确认退款(id))]);
     expect(果.filter((r) => r.ok)).toHaveLength(1);
     expect([await 应收(), await 已收()]).toEqual([前[0], 前[1]! - 300]);
+  });
+  it("项目页要减的退款：只算已确认的，撤回的不算，财务板块关着一笔都不给", async () => {
+    const p = await 确认(1300);
+    await 登记(销售, p, 200);
+    await 登记(销售, p, 100);
+    const [甲, 乙] = await 单们();
+    expect(await 列已退(项目id)).toEqual([]);
+    expect(await 以(财务, () => 动.确认退款(甲.id))).toMatchObject({ ok: true });
+    expect(await 以(销售, () => 动.撤回退款Action(乙.id))).toMatchObject({ ok: true });
+    expect(await 列已退(项目id)).toEqual([{ paymentId: p, currency: "CNY", amount: 200 }]);
+    await 开(false);
+    expect(await 列已退(项目id)).toEqual([]);
   });
   it("按钮标志和动作权限一致：退回只财务、撤回只发起人、撤销只系统管理员", async () => {
     const p = await 确认(1300);
@@ -266,4 +289,181 @@ describe("总开关关着", () => {
     expect(await 单们()).toHaveLength(0);
     expect(await prisma.entProjectFinance.findUnique({ where: { projectId: 项目id } })).toBeNull();
   });
+});
+
+/* 退款口径：数据页已回款、回款收齐、项目页下发、X³ 说明 */
+const 退 = (paymentId: string, amount: number, 多: object = {}) =>
+  prisma.entRefund.create({ data: { projectId: 项目id, kind: "退多付", paymentId, amount, currency: "CNY", status: "已确认", byUserId: 销售.id, ...多 } });
+
+describe("数据页已回款减退款", () => {
+  const 概 = () => 以(管, async () => (await 复盘概况of(undefined, 管 as never, "CNY")).概况);
+  const 注 = (数: Awaited<ReturnType<typeof 概>>, k: string) =>
+    (复盘概况排({ 数, 本位币: "CNY" }) as unknown as { props: { 格们: { k: string; 注: string }[] } }).props.格们.find((g) => g.k === k)!.注;
+  it("已确认的才减、撤销后加回来；待回款不动；悬停写明", async () => {
+    const p = await 确认(600);
+    expect(await 概()).toMatchObject({ 已回款: 600, 待回款: 400 });
+    const r = await 退(p, 200, { status: "待确认" });
+    expect((await 概()).已回款).toBe(600);
+    await prisma.entRefund.update({ where: { id: r.id }, data: { status: "已确认" } });
+    const 后 = await 概();
+    expect(后).toMatchObject({ 已回款: 400, 待回款: 400, 减了退款: true });
+    expect(注(后, "已回款")).toContain("已减退款");
+    expect(注(后, "待回款")).toContain("退款不加回来");
+    await prisma.entRefund.update({ where: { id: r.id }, data: { status: "待确认" } });
+    const 回 = await 概();
+    expect(回.已回款).toBe(600);
+    expect(注(回, "已回款")).not.toContain("退款");
+  });
+  const 问 = (u: 人, args: Record<string, unknown> = {}) => 以(u, () => TOOLS.find((t) => t.name === "query_records")!.run({ 表: "项目回款", ...args }, { userId: u.id, userName: u.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never));
+  type 答 = { 回款合计?: Record<string, unknown>; 退款明细?: Record<string, unknown>[] };
+  it("X³ 查项目回款：合计和数据页已回款同一个数，写已减退款，退款另起一行；没退款不写", async () => {
+    const p = await 确认(600);
+    const 前 = (await 问(管)).data as 答;
+    expect(前.回款合计).toMatchObject({ 已回款: "¥ 600" });
+    expect(前.回款合计).not.toHaveProperty("已减退款"); expect(前).not.toHaveProperty("退款明细");
+    await 退(p, 200);
+    for (const 人 of [管, 财务, 销售]) {
+      const d = (await 问(人)).data as 答;
+      expect(d.回款合计).toMatchObject({ 已回款: "¥ 400", 已减退款: "已减退款 ¥ 200" });
+      expect(d.退款明细).toEqual([expect.objectContaining({ 记录: "退款", 所属项目: "编造订单一", 退款金额: 200 })]);
+    }
+    expect((await 概()).已回款).toBe(400);
+    expect(((await 问(管, { 只计数: true })).data as 答).回款合计).toMatchObject({ 已回款: "¥ 400" });
+    // 看不到金额的人：合计、退款都不给
+    // 市场只靠「自己建的」看到项目：看得到页面、看不到钱
+    await prisma.project.update({ where: { id: 项目id }, data: { creatorId: 别人.id } });
+    await prisma.entMember.update({ where: { userId: 别人.id }, data: { bizRole: "marketing_mgr" } });
+    invalidateSettingsCache(); 忘掉企业版范围();
+    const 外 = (await 问(别人)).data as 答 & { 总数?: number };
+    expect(外.总数).toBe(0);
+    expect(外.回款合计).toMatchObject({ 已回款: "¥ 0" });
+    expect(外).not.toHaveProperty("退款明细");
+  });
+  it("X³：历史分析来源、不在公海的项目上记的回款，明细、笔数、合计都和数据页一致", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { source: 历史分析来源 } });
+    await 确认(600);
+    expect((await 概()).已回款).toBe(600);
+    const d = (await 问(管)).data as 答 & { 总数: number; 结果: unknown[] };
+    expect(d.回款合计).toMatchObject({ 已回款: "¥ 600" });
+    expect(d.总数).toBe(1); expect(d.结果).toHaveLength(1);
+  });
+  it("X³ 按回款日筛：跨月退款跟着原到账走，口径写明", async () => {
+    const p = await 确认(600);
+    const 退日 = new Date(T0 + 45 * 天);
+    await 退(p, 200, { refundedAt: 退日, confirmedAt: 退日 });
+    const 段 = (a: number, b: number) => ({ 条件: [{ 字段: "回款日期", 运算: "不早于", 值: dayjs(T0 + a * 天).format("YYYY-MM-DD") }, { 字段: "回款日期", 运算: "不晚于", 值: dayjs(T0 + b * 天).format("YYYY-MM-DD") }] });
+    const 到账月 = (await 问(管, 段(-1, 1))).data as 答;
+    expect(到账月.回款合计).toMatchObject({ 已回款: "¥ 400", 口径: expect.stringContaining("退款算在原到账那笔的月份，不按退款日") });
+    const 退款月 = (await 问(管, 段(40, 50))).data as 答;
+    expect(退款月.回款合计).toMatchObject({ 已回款: "¥ 0", 口径: expect.stringContaining("以前到账、这段时间才退的不在内") });
+    expect(退款月).not.toHaveProperty("退款明细");
+  });
+  it("X³：外币退款没折算的，说明有几笔没减", async () => {
+    const u = (await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(T0), currency: "USD", amount: 100, userId: 销售.id } })).id;
+    await 确认(600);
+    await 退(u, 10, { currency: "USD" });
+    const d = (await 问(管)).data as 答;
+    expect(d.回款合计).toMatchObject({ 已回款: "¥ 600", 口径: expect.stringContaining("另有 1 笔外币退款没折算、没减") });
+  });
+  it("财务板块关着照旧；纠纷取消全退不变回待回款", async () => {
+    const p = await 确认(1000);
+    await 退(p, 1000, { kind: "取消订单" });
+    expect(await 概()).toMatchObject({ 已回款: 0, 待回款: 0 });
+    await 开(false);
+    const 关 = await 概();
+    expect(关).toMatchObject({ 已回款: 1000, 待回款: 0 });
+    expect(关).not.toHaveProperty("减了退款");
+  });
+  it("外币按原到账那笔的汇率减；没折进去的不减", () => {
+    const 行 = [{ contractAmount: 1000, contractCurrency: "CNY", result: null,
+      entPayments: [{ id: "u", currency: "USD", amount: 100, fxRate: 7 }, { id: "n", currency: "USD", amount: 50, fxRate: null }],
+      entRefunds: [{ paymentId: "u|转抵", currency: "USD", amount: 10 }, { paymentId: "n", currency: "USD", amount: 5 }] }];
+    expect(算回款(行, "CNY", true)).toMatchObject({ 已回款: 630, 待回款: 300 });
+    expect(算回款(行, "CNY")).toMatchObject({ 已回款: 0 });
+  });
+});
+
+describe("回款收齐按减掉退款后的数判", () => {
+  const 数据 = async () => 读财务数据(prisma as never, await prisma.project.findUniqueOrThrow({ where: { id: 项目id } }));
+  const 缺收 = async () => 结清还差(await 数据()).includes(缺项叫法.回款收齐);
+  const 加合同 = (contractAmount: number) => prisma.project.update({ where: { id: 项目id }, data: { contractAmount } });
+  it("退完合同又加钱：净收不够 = 没收齐；撤销退款后又算齐；板块关着照毛额", async () => {
+    const p = await 确认(1300);
+    const r = await 退(p, 300);
+    expect(await 缺收()).toBe(false);
+    await 加合同(1200);
+    expect(await 缺收()).toBe(true);
+    await prisma.entRefund.update({ where: { id: r.id }, data: { status: "待确认" } });
+    expect(await 缺收()).toBe(false);
+    await prisma.entRefund.update({ where: { id: r.id }, data: { status: "已确认" } });
+    await 开(false);
+    expect(await 缺收()).toBe(false);
+    expect(await 数据()).not.toHaveProperty("已退");
+  });
+  it("全退、取消订单退款、记过取消、纠纷取消结局：都按净收到的判", async () => {
+    const p = await 确认(1300);
+    const r = await 退(p, 1300);
+    expect(await 缺收()).toBe(true);
+    await prisma.entRefund.update({ where: { id: r.id }, data: { amount: 500, kind: "取消订单" } });
+    expect(await 缺收()).toBe(true);
+    await prisma.entProjectFinance.create({ data: { projectId: 项目id, cancelStatus: "待核" } });
+    expect(await 缺收()).toBe(true);
+    await prisma.entProjectFinance.delete({ where: { projectId: 项目id } });
+    await 取消项目();
+    expect(await 缺收()).toBe(true);
+    await prisma.entRefund.update({ where: { id: r.id }, data: { amount: 300 } });
+    expect(await 缺收()).toBe(false); // 退完还够合同金额
+  });
+  it("取消退过钱：直接结清、改回进行中，都要重新收够才算齐", async () => {
+    const p = await 确认(1000);
+    await 取消项目();
+    expect(await 以(财务, () => 动.确认取消Action(项目id, { keep: null }))).toEqual({ ok: true });
+    expect(await 登记(销售, p, 1000)).toEqual({ ok: true });
+    await 以(财务, async () => 动.确认退款((await 单们())[0].id));
+    expect((await 单们())[0]).toMatchObject({ kind: "取消订单", status: "已确认" });
+    expect(await 缺收()).toBe(true); // 还没改回，直接点交付结清
+    await 以(销售, () => 改项目节点(项目id, { phase: "订单", node: "生产备货", result: null }));
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).result).toBeNull();
+    expect(await 缺收()).toBe(true);
+    await 确认(400);
+    expect(await 缺收()).toBe(true);
+    await 确认(600);
+    expect(await 缺收()).toBe(false);
+  });
+  it("退光的外币行不再要求折算", () => {
+    const d = { 回款们: [{ id: "u", amount: 100, currency: "USD", confirmed: true }, { id: "c", amount: 1000, currency: "CNY", confirmed: true }],
+      结算: { 状态: null, 金额: null, 币种: null }, 合同: { 数: 1000, 币: "CNY" }, 已退: [{ paymentId: "u", currency: "USD", amount: 100 }] };
+    expect(回款收齐判(d)).toEqual({ 齐: true });
+  });
+});
+
+describe("项目页下发「回款已退」", () => {
+  const 载 = async (u: 人) => (await 以(u, () => 读项目详情(u as never, 项目id))) as unknown as { 回款们?: unknown[]; 回款已退?: unknown[] } | null;
+  const 摊 = (x: unknown) => JSON.parse(JSON.stringify(x ?? null));
+  const 找 = (o: unknown): { 回款们?: unknown; 回款已退?: unknown } => 摊(o).props.p;
+  it("确认后带出来；看不到金额的人、板块关着、撤销确认后都不带", async () => {
+    // 市场成员只靠「自己建的」看到项目：看得到页面、看不到钱
+    await prisma.project.update({ where: { id: 项目id }, data: { creatorId: 别人.id } });
+    await prisma.entMember.update({ where: { userId: 别人.id }, data: { bizRole: "marketing_mgr" } });
+    invalidateSettingsCache(); 忘掉企业版范围();
+    const p = await 确认(1300);
+    const r = await 退(p, 300);
+    expect(找(await 载(销售)).回款已退).toEqual([{ paymentId: p, currency: "CNY", amount: 300 }]);
+    const 看不到 = await 载(别人);
+    expect(看不到).not.toBeNull();
+    expect(找(看不到)).not.toHaveProperty("回款们");
+    expect(找(看不到)).not.toHaveProperty("回款已退");
+    await 开(false);
+    expect(找(await 载(销售)).回款们).toBeTruthy();
+    expect(找(await 载(销售))).not.toHaveProperty("回款已退");
+    await 开(true);
+    expect(await 以(管, () => 动.撤销退款确认(r.id, "登记错了要重来"))).toMatchObject({ ok: true });
+    expect(找(await 载(销售))).not.toHaveProperty("回款已退");
+  });
+});
+
+it("X³ 查「项目回款」的说明写合计已减退款；板块关着不写", async () => {
+  expect(query_records说明(true)).toContain("已减掉已确认的退款");
+  await 开(false);
+  expect(query_records说明(true)).not.toContain("已减掉已确认的退款");
 });

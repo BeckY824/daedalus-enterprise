@@ -30,6 +30,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 首款还差, 结清还差, 回款收齐了, 财务拦话, 是首款节点, type 财务数据 } from "@/lib/project/finance-required";
 import { 页面财务等待 } from "@/lib/project/finance-required-db";
 import { 看板推进预检 } from "@/app/(app)/projects/actions";
+import { 两道拦键 } from "@/lib/project/finance-board/settings";
 import { 权限组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -181,6 +182,21 @@ describe("四、交付结清", () => {
     expect(r.ok).toBe(false);
     expect(r.error).toContain("结算财务确认、已开票、回款收齐");
     expect(r.error).toContain("测试财务甲");
+  });
+  it("改回进程框直接改到交付结清：只提醒时预检带回页面那句、不拦；照旧拦时和完成节点一样拦", async () => {
+    await 开(true); await 写能力开关("finance-board", true);
+    const p = await 结清齐的项目({ result: "异常状态" }); await 回款(p.id, 100);
+    const 到 = { phase: "订单", node: "尾款结算", result: "交付结清" };
+    await setSetting(两道拦键.交付结清, "提醒"); invalidateSettingsCache();
+    const r = await 以(销售, () => 看板推进预检(p.id, 到, "改进程"));
+    expect(r).toMatchObject({ ok: true, 提醒: expect.stringContaining("可以点交付结清，财务还差：回款收齐") });
+    await setSetting(两道拦键.交付结清, "照旧拦"); invalidateSettingsCache();
+    const 拦 = await 以(销售, () => 看板推进预检(p.id, 到, "改进程"));
+    expect(拦).toMatchObject({ ok: false, error: expect.stringContaining("交付结清还差财务项：回款收齐") });
+    // 真推同样拦住、项目不变
+    const 前 = await prisma.project.findUniqueOrThrow({ where: { id: p.id } });
+    expect(await 点结清(p.id)).toMatchObject({ ok: false, error: expect.stringContaining("交付结清还差财务项：回款收齐") });
+    expect(await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).toEqual(前);
   });
   it("只缺回款收齐：补到 100% 就过（边界 119880 拦、120000 过）", async () => {
     await 开(true);

@@ -337,3 +337,5 @@ b, strong { font-weight: var(--fw-strong); }
   margin: 6px 0 0; padding: 10px 12px; background: var(--workbench); border: 1px solid var(--line-soft); border-radius: var(--r-ctl);
   font-size: var(--fs-note); line-height: var(--lh-loose); white-space: pre-wrap; word-break: break-word; font-family: inherit; color: var(--ink-soft); max-height: 320px; overflow: auto;
 }
+/* 岗位账号的壳没有左栏，正文内边距和普通页同一个数 */
+:root:root .post-shell { padding: var(--main-pad, 22px 26px); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 回款比, 回款百分比, 回款比没算话, 选回款分母 } from "@/lib/project/payment-pct";
+import { 回款比, 回款百分比, 回款比没算话, 选回款分母, 减退款 } from "@/lib/project/payment-pct";
 
 /* 项目金额总览卡的回款%（1217A-179）：分母 = 结算金额优先，没有用合同金额；同币种才算；超过 100% 照实写 */
 const 回 = (...n: Array<[number, string]>) => n.map(([amount, currency]) => ({ amount, currency }));
@@ -55,5 +55,29 @@ describe("回款比（总览卡分母口径）", () => {
   });
   it("没有回款 = 不算", () => {
     expect(回款比([], { 结算: null, 合同 }).因).toBe("没有回款");
+  });
+});
+
+describe("减掉已确认的退款", () => {
+  const 款 = [{ id: "a", amount: 1000.3, currency: "CNY" }, { id: "b", amount: 100, currency: "USD" }];
+  it("按笔减、各币种各减各的；转抵那半笔记在原到账上；找不到原到账的单独记负数", () => {
+    const 净 = 减退款(款, [{ paymentId: "a", amount: 0.1, currency: "CNY" }, { paymentId: "a|转抵", amount: 0.2, currency: "CNY" }, { paymentId: "没有", amount: 5, currency: "EUR" }]);
+    expect(净.map((x) => [x.amount, x.currency])).toEqual([[1000, "CNY"], [100, "USD"], [-5, "EUR"]]);
+  });
+  it("没有退款原样返回", () => {
+    expect(减退款(款, undefined)).toBe(款);
+    expect(减退款(款, [])).toBe(款);
+  });
+});
+
+describe("退到 0 的外币行不挡回款%", () => {
+  it("先付错美元、全退、改付人民币：照算", () => {
+    expect(回款百分比(回([0, "USD"], [100, "CNY"]), { 数: 200, 币: "CNY" })).toEqual({ 比: 50, 因: null });
+    expect(回款比(回([0, "USD"], [100, "CNY"]), { 结算: null, 合同: { 数: 100, 币: "CNY" } })).toEqual({ 比: 100, 因: null });
+  });
+  it("全部退到 0 写 0%，不变成「还没有回款」；还有钱的外币照旧币种不同", () => {
+    expect(回款百分比(回([0, "USD"]), { 数: 100, 币: "CNY" })).toEqual({ 比: 0, 因: null });
+    expect(回款百分比(回([0, "CNY"]), { 数: 100, 币: "CNY" })).toEqual({ 比: 0, 因: null });
+    expect(回款百分比(回([1, "USD"], [0, "CNY"]), { 数: 100, 币: "CNY" }).因).toBe("币种不同");
   });
 });

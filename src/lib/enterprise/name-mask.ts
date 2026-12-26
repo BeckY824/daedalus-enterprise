@@ -46,6 +46,10 @@ export type 名字打码器 = {
 /** AI 读数里整行都没带编号的名字：说不清是哪位，从严打（只藏得住隔级客户的市场账号原来会放过） */
 export const 说不清 = "?";
 
+/** 不打码的行：同事、自己的线索。记不打 过的那一层连同嵌着的字都原样（T-1099） */
+const 不打 = "!";
+export const 记不打 = <T extends object>(行: T): T => 记客户(行, 不打);
+
 const 原样: 名字打码器 = { 要打: false, 打: () => false, 全藏: false, 名: (n) => n, 深: (d) => d };
 
 export async function 名字打码器(userId?: string): Promise<名字打码器> {
@@ -72,7 +76,8 @@ export async function 名字打码器(userId?: string): Promise<名字打码器>
 
 /** 打(客户id) = 这位客户的号对看的人要不要藏 */
 /** 不下传 = 这个编号只认本行自己的字，不带给嵌着的对象（自己的渠道里嵌着别人的客户） */
-export function 造打码器(打: (客户id: string | null | undefined) => boolean, 全藏 = false, 不下传: (id: string) => boolean = () => false): 名字打码器 {
+export function 造打码器(藏谁: (客户id: string | null | undefined) => boolean, 全藏 = false, 不下传: (id: string) => boolean = () => false): 名字打码器 {
+  const 打 = (cid: string | null | undefined) => cid !== 不打 && 藏谁(cid);
   const 名 = <T extends string | null | undefined>(n: T, cid?: string | null): T => (n && 打(cid) ? 名字号打码(n) : n) as T;
   let 兜底: string | null | undefined;
   const 走 = (v: unknown, cid: string | null | undefined, 键: string, 全部: boolean): unknown => {
@@ -174,6 +179,22 @@ export function 名字打码页<A extends unknown[], R>(页: (...a: A) => Promis
 /** 让工具结果里的一行在服务端认得出是哪位客户：这个编号不可枚举，打码时读得到，JSON.stringify 不带（不进模型读数、不下发） */
 export const 记客户 = <T extends object>(行: T, 客户id: unknown): T => Object.defineProperty(行, "customerId", { value: 客户id });
 
+/** 用户自己输入的词原样回显：只还原引号里 / 条件话里的回显和「词」「搜的词」两格，别处同样打码的字不动 */
+function 回显原样<T>(出: T, 参: Record<string, unknown>): T {
+  const 词们 = Object.values(参).flatMap((v) => (typeof v === "string" && 名字号打码(v.trim()) !== v.trim() ? [[名字号打码(v.trim()), v.trim()]] : []));
+  if (!词们.length) return 出;
+  const 走 = (v: unknown, 键: string): unknown => {
+    if (typeof v === "string") return 词们.reduce((s, [码, 原]) => ((键 === "词" || 键 === "搜的词") && s === 码 ? 原 : ["「", "负责人 ", "渠道 "].reduce((t, 前) => t.split(前 + 码).join(前 + 原), s)), v);
+    if (!v || typeof v !== "object") return v;
+    const 型 = Object.getPrototypeOf(v);
+    if (!Array.isArray(v) && 型 !== Object.prototype && 型 !== null) return v;
+    let 改了 = false;
+    const 项 = Object.entries(v).map(([k, x]) => { const y = 走(x, Array.isArray(v) ? 键 : k); if (y !== x) 改了 = true; return [k, y] as const; });
+    return !改了 ? v : Array.isArray(v) ? 项.map(([, y]) => y) : Object.fromEntries(项);
+  };
+  return 走(出, "") as T;
+}
+
 /** 只读数的 AI 工具（写入提议不动：提议里的字确认后要落库） */
 const 读数工具 = new Set(["search_customers", "find_person", "get_customer", "query_metric", "my_recap", "get_watchlist", "get_my_plans", "list_channels", "list_leads", "list_projects", "list_contracts", "list_users", "search_followups", "query_records"]);
 
@@ -191,8 +212,8 @@ export function 读数工具套打码(tools: { name: string; run: (args: Record<
       if (!打.要打) return 出;
       // 读单位客户：summary、沟通摘录这些自己不带编号，按这位认
       const 客 = t.name === "get_customer" ? (出 as { data?: { id?: unknown } } | null)?.data?.id : null;
-      if (typeof 客 === "string") return 打.深({ customerId: 客, d: 出 }, null, true).d;
-      return 打.深(出, 说不清, 打.全藏 || 文字工具.has(t.name));
+      if (typeof 客 === "string") return 回显原样(打.深({ customerId: 客, d: 出 }, null, true).d, a);
+      return 回显原样(打.深(出, 说不清, 打.全藏 || 文字工具.has(t.name)), a);
     };
   }
 }

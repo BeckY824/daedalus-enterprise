@@ -31,7 +31,9 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {ProjectInvoiceCard} from '@/app/(app)/projects/[id]/ProjectInvoiceCard';
     import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/ProjectExtras';
+    import {回款行} from '@/app/(app)/projects/[id]/ProjectAmountCard';
     const root=createRoot(document.getElementById('root'));
+    window.__行=(p)=>root.render(<div>{回款行({p,资料行:()=>({}),键:{},待填:()=>'—'},true)}</div>);
     window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App>{kind==='inv'?<ProjectInvoiceCard {...props}/>:<ProjectPaymentsCard {...props}/>}</App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -573,5 +575,63 @@ it("发票卡 小修1：核对后点「已核对，继续保存」再被拒，�
     const 钮框 = (await page.getByTestId("invoice-cross-confirm").boundingBox())!;
     expect(条框.y).toBeGreaterThanOrEqual(单框.y + 单框.height - 1);
     expect(条框.y + 条框.height).toBeLessThanOrEqual(钮框.y + 1);
+  } finally { await page.close(); }
+});
+
+it("补上汇率后「还没有汇率」那句当场消失；别的拦下原因照留", async () => {
+  const 缺 = "这笔外币回款还没有汇率，请先补汇率再确认";
+  const 别 = "只有财务或系统管理员能确认回款";
+  for (const [原因, 留] of [[缺, 0], [别, 1]] as const) {
+    const 款 = (fxRate: number | null) => ({ ...回款卡(凭证()), 回款们: [{ ...回款们[0], currency: "USD", fxRate, fxRateDay: null, fxSource: null, fxManual: false, fxManualReason: null }] });
+    const { page, errors } = await open(1280, "pay", 款(null));
+    try {
+      await page.evaluate((e) => { (window as unknown as W).__回 = { 确认: { ok: false, error: e } }; }, 原因);
+      await page.getByTestId("pay-confirm").click();
+      await page.getByTestId("pay-proof-error").waitFor();
+      await page.evaluate((p) => (window as unknown as W).__render("pay", p), 款(7.1));
+      await page.getByText("7.1", { exact: false }).first().waitFor();
+      expect(await page.getByTestId("pay-proof-error").count(), 原因).toBe(留);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("页面还是旧汇率时服务端回「还没有汇率」：红字留着并刷新；之后汇率从没有变有才清", async () => {
+  const 缺 = "这笔外币回款还没有汇率，请先补汇率再确认";
+  const 款 = (fxRate: number | null) => ({ ...回款卡(凭证()), 回款们: [{ ...回款们[0], currency: "USD", fxRate, fxRateDay: null, fxSource: null, fxManual: false, fxManualReason: null }] });
+  const { page, errors } = await open(1280, "pay", 款(7.1));
+  try {
+    await page.evaluate((e) => { (window as unknown as W).__回 = { 确认: { ok: false, error: e } }; }, 缺);
+    await page.getByTestId("pay-confirm").click();
+    await page.waitForFunction(() => (window as unknown as { __刷新?: number }).__刷新! >= 1, null, { timeout: 5000 });
+    expect(await page.getByTestId("pay-proof-error").innerText()).toContain(缺);
+    await page.evaluate((p) => (window as unknown as W).__render("pay", p), 款(null));
+    await page.waitForFunction(() => !document.querySelector("#root")?.textContent?.includes("7.1")); // 等这一屏真画出来，免得和下一次渲染并成一次
+    expect(await page.getByTestId("pay-proof-error").count()).toBe(1);
+    await page.evaluate((p) => (window as unknown as W).__render("pay", p), 款(7.2));
+    await page.getByTestId("pay-proof-error").waitFor({ state: "detached", timeout: 5000 });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("当前回款和回款% 减掉已确认的退款，旁边写「已退」；没有退款照旧", async () => {
+  const 已退 = [{ paymentId: "r2", currency: "CNY", amount: 300 }];
+  const { page, errors } = await open(1280, "pay", 回款卡(凭证()));
+  try {
+    const 合 = page.locator(".pd-pay-sum");
+    await 合.waitFor();
+    expect(await 合.innerText()).toContain("1,300");
+    expect(await page.getByTestId("pay-refunded").count()).toBe(0);
+    await page.evaluate((p) => (window as unknown as W).__render("pay", p), { ...回款卡(凭证()), 已退 });
+    await page.getByTestId("pay-refunded").waitFor();
+    expect(await page.getByTestId("pay-refunded").innerText()).toMatch(/已退.*300/);
+    await page.waitForFunction(() => document.querySelector(".pd-pay-total")?.textContent?.includes("1,000"));
+    await page.evaluate((p) => (window as unknown as { __行: (p: object) => void }).__行(p), { 企业版: true, 成交钱: { contractAmount: 2000, contractCurrency: "CNY" }, 回款们, 回款已退: 已退 });
+    await page.getByTestId("proj-pay-refunded").waitFor();
+    const 行 = await page.locator("#root").innerText();
+    expect(行).toContain("1,000");
+    expect(行).toContain("50%");
+    expect(行).toMatch(/已退.*300/);
+    expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

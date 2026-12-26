@@ -28,6 +28,7 @@ import { 看全部, 凭证写 } from "../team-scope";
 import { 归份要看老单, 归份选法of, 认归份, 要选话 } from "./finance-board/pay-part-db";
 import { 回款附加, 重号话们, 通知到账 } from "./finance-board/proof-extra";
 import { 财务板块开着 } from "./finance-board/switch";
+import type { 已退款 } from "./payment-pct";
 import type { 归哪份 } from "./finance-board/money";
 
 type 谁 = { id: string; role: string };
@@ -64,6 +65,12 @@ export function 当前回款(们: { currency: string; amount: number }[]): 币�
 
 export async function 列回款(projectId: string): Promise<回款[]> {
   return (await prisma.entProjectPayment.findMany({ where: { projectId }, orderBy: 回款序 })).map(回款转of());
+}
+
+/** 已确认的退款，项目页「当前回款」要减；财务板块关着不查、回空。不判身份，调用方先判 */
+export async function 列已退(projectId: string): Promise<已退款[]> {
+  if (!财务板块开着()) return [];
+  return prisma.entRefund.findMany({ where: { projectId, status: "已确认" }, select: { paymentId: true, currency: true, amount: true } });
 }
 
 /** 一批项目的回款（核对表导出用）：和 列回款 同一个排序、同一个转法；不判身份，调用方先判 */

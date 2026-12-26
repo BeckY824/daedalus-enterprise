@@ -1,5 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 排原因行 } from "@/lib/project/blocker-rules";
+import { 原到账编号 } from "./finance-board/money";
+import type { 已退款 } from "./payment-pct";
 import type { 组织规则 } from "./org-rules";
 import { 节点超时天数, 超时回收在跑 } from "./timeout";
 import { 本套名, type 阶段字典 } from "./stage-dict";
@@ -105,6 +107,8 @@ export type 复盘概况 = {
   /** 金额第二刀 C：「财务管理」开着时才有——已回款里的外币按各笔款到日汇率折过；无率笔数 = 没有汇率、没算进去的外币回款笔数 */
   回款折算?: true;
   无率笔数?: number;
+  /** 已回款里减过已确认的退款（悬停要说明） */
+  减了退款?: true;
   /** 3 天内回公海（同首页卡口径，按这一圈负责人数）；超时回收没开 = null */
   将回公海: number | null;
   /** 超时回收开着但被客户回收接管（此时 将回公海 = null） */
@@ -121,14 +125,17 @@ export function 算回款(
     /** 项目币种：合同没写币种时按它（同项目页） */
     currency?: string | null;
     result: string | null;
-    entPayments: readonly { currency: string; amount: number; fxRate?: number | null }[];
+    entPayments: readonly { id?: string; currency: string; amount: number; fxRate?: number | null }[];
+    /** 已确认的退款（财务板块开着才传）：只从已回款里减，待回款不动 */
+    entRefunds?: readonly 已退款[];
     /** 多合同开着时合同合计里别的币种（金额第二刀 G）：本位币那份也要算待回款；关着没有 */
     别币?: readonly { 币种: string; 数: number }[];
   }[],
   本位币: string,
   /** 金额第二刀 C：「财务管理」开着且本位币是 CNY 时传 true：外币回款按各笔自己的汇率折进已回款，没有汇率的不进（数在 无率笔数）。不传 = 和以前完全一样 */
   折算 = false,
-): { 已回款: number; 待回款: number; 外币项目: number; 无率笔数?: number } {
+): { 已回款: number; 待回款: number; 外币项目: number; 无率笔数?: number; 减了退款?: true } {
+  let 减了退款 = false;
   let 已回款 = 0;
   let 待回款 = 0;
   let 外币项目 = 0;
@@ -154,12 +161,22 @@ export function 算回款(
     } else 冲待回 = 本币回;
     const 有外币 = (折算 && 本位币 === "CNY" ? 无率 > 0 : p.entPayments.some((x) => x.currency !== 本位币)) || (!!p.contractAmount && 合同币 !== 本位币) || (p.别币 ?? []).some((b) => b.币种 !== 本位币 && b.数 > 0);
     if (有外币) 外币项目++;
-    已回款 += 本币回;
+    // 退款：外币按原到账那笔的汇率减；没算进已回款的（外币不折算 / 没汇率）也不减。待回款不动（纠纷取消全退不能变回待回款）
+    let 退 = 0;
+    for (const r of p.entRefunds ?? []) {
+      const 原率 = p.entPayments.find((x) => x.id === 原到账编号(r.paymentId))?.fxRate;
+      if (r.currency === 本位币) 退 += r.amount;
+      else if (折算 && 本位币 === "CNY" && typeof 原率 === "number" && 原率 > 0) 退 += r.amount * 原率;
+    }
+    if (退) 减了退款 = true;
+    已回款 += 本币回 - 退;
     const 本币合同 = (p.contractAmount && 合同币 === 本位币 ? p.contractAmount : 0) + (p.别币 ?? []).filter((b) => b.币种 === 本位币).reduce((s, b) => s + b.数, 0);
     if (本币合同 && !(不催回款的结局 as readonly string[]).includes(p.result ?? ""))
       待回款 += Math.max(0, 本币合同 - 冲待回);
   }
-  return 折算 && 本位币 === "CNY" ? { 已回款: Math.round(已回款 * 100) / 100, 待回款: Math.round(待回款 * 100) / 100, 外币项目, 无率笔数 } : { 已回款, 待回款, 外币项目 };
+  if (减了退款) 已回款 = Math.round(已回款 * 100) / 100;
+  const 退记 = 减了退款 ? { 减了退款: true as const } : {};
+  return 折算 && 本位币 === "CNY" ? { 已回款: Math.round(已回款 * 100) / 100, 待回款: Math.round(待回款 * 100) / 100, 外币项目, 无率笔数, ...退记 } : { 已回款, 待回款, 外币项目, ...退记 };
 }
 
 /**

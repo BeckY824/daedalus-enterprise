@@ -116,7 +116,8 @@ export function sumRows(
   for (const it of items) {
     const cur = map.get(it.key);
     if (cur) cur.value += it.value;
-    else map.set(it.key, { ...(opts.withKey ? { key: it.key } : {}), label: it.label, value: it.value, ...(it.currency ? { currency: it.currency } : {}) });
+    // 组键：不可枚举，只给读数打码认这一行是哪个渠道 / 同事，不进任何输出（T-1099）
+    else map.set(it.key, Object.defineProperty({ ...(opts.withKey ? { key: it.key } : {}), label: it.label, value: it.value, ...(it.currency ? { currency: it.currency } : {}) }, "组键", { value: it.key }));
   }
   const rows = [...map.values()];
   // 按月看的是走势，必须按时间排；其余按数值倒序，第一行就是答案

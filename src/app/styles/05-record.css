@@ -199,6 +199,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .proj-fill-contact-name { display: inline-block; max-width: 10em; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj-one { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj-inline-val > .proj-one { display: inline; }
+@media (max-width: 767px) { .proj-one.pay-receipt { white-space: normal; overflow-wrap: anywhere; } }
 .proj-inline-pen { flex: 0 0 auto; border: 0; padding: 0 2px; background: none; cursor: pointer; color: var(--text-muted); opacity: 0; line-height: inherit; }
 .proj-inline:hover .proj-inline-pen, .proj-inline-pen:focus-visible { opacity: 1; }
 @media (hover: none) { .proj-inline-pen { opacity: 1; } }

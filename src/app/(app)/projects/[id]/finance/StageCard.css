@@ -8,6 +8,10 @@
 .stg-fact { white-space: nowrap; }
 .stg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .stg-part { margin-top: 12px; }
+@media (max-width: 767px) {
+  .stg-head { flex-wrap: wrap; }
+  .stg-name { flex-shrink: 1; white-space: normal; overflow-wrap: anywhere; }
+}
 .stg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
 .stg-grid > * { min-width: 0; }
 .stg-grid .ant-input-number, .stg-grid .ant-select { width: 100%; }

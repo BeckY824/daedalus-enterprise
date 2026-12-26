@@ -124,6 +124,7 @@ import type { 凭证卡数据 } from "@/lib/project/proof-card";
 import type { 合同卡数据 } from "@/lib/project/contract-card";
 import { ProjectAttachmentsCard, ProjectPaymentsCard, ProjectProfileCard, type 沟通附件组, type 项目画像 } from "./ProjectExtras";
 import { 词们, 对得上, 沟通字段, 卡点字段, 沟通来源, 能隐藏接手前 } from "@/lib/project/detail-search";
+import type { 已退款 } from "@/lib/project/payment-pct";
 import type { 回款 } from "@/lib/project/payment-db";
 import ProjectRelate from "./ProjectRelate";
 import { useFormDraft, 草稿范围 } from "@/components/FormDraft";
@@ -372,6 +373,8 @@ export type 项目详情 = {
   项目附件?: { 合同: number; 方案: number; 验收报告?: number; 其它: number; 只读: boolean };
   /** 企业版项目回款（10-31，迁移 100）：一笔一行；项目卡上写「当前回款」= 按币种加 */
   回款们?: 回款[];
+  /** 财务确认过的退款（财务板块开着且有才带）：「当前回款」要减掉 */
+  回款已退?: 已退款[];
   /** 金额第二刀 C：回款卡上能不能手填 / 补汇率（财务名单、系统管理员；财务管理关着不传） */
   回款汇率能改?: boolean;
   /** 多合同开着且有权看合同金额才有（金额第二刀 H，lib/project/contract-card-db.ts）；关着不传 */
@@ -1011,15 +1014,16 @@ export default 看别人时收(function ProjectDetail({
   };
 
   /** 结束类（结局）的去处要二次确认（10-30 P2）；异常、要写原因的本来就有自己的框，成功交付没勾齐的 改到 会直接提示 */
-  const 先预检 = (到: 位置, 入口: "完成节点" | "改进程", 存过?: boolean) => 推前预检(p.id, 到, 入口, { 忙: (v) => { set忙(v); set等预检(v && 入口 === "完成节点"); }, 报: 带已存(存过, 就地.error), 刷新: () => router.refresh() });
+  const 先预检 = (到: 位置, 入口: "完成节点" | "改进程", 存过?: boolean, 提醒?: (话: string) => void) => 推前预检(p.id, 到, 入口, { 提醒, 忙: (v) => { set忙(v); set等预检(v && 入口 === "完成节点"); }, 报: 带已存(存过, 就地.error), 刷新: () => router.refresh() });
   const 结束确认 = async (到: 位置, 存过?: boolean) => {
     if (!到.result || 到.result === "异常状态" || (p.企业版 && 要写原因(到.result)) || (是交付(到.result) && 差.length)) return 改到(到, { 存过 });
     // 后果框（PR5a，P-界面-40）：结局是一件事到此结束，写清能改回；交付结清的财务项没齐先说原因、不弹框（T-0755）
-    if (p.企业版 && 是交付(到.result) && !(await 先预检(到, "改进程", 存过))) return;
+    let 财务提醒 = ""; if (p.企业版 && 是交付(到.result) && !(await 先预检(到, "改进程", 存过, (话) => { 财务提醒 = 话; }))) return;
     const 点了 = await 问后果({
       题: `改到「${结局叫法(到.result, 字典)}」？`,
       后果: [
         { 标: "会发生", 话: 是交付(到.result) ? `项目算${交付叫法}、到此结束` : "项目到此结束", 级: "警" },
+        ...(财务提醒 ? [{ 标: "财务", 话: 财务提醒, 级: "警" as const }] : []),
         { 标: "能改回", 话: 是交付(到.result) ? "以后要改可以把进程改回去" : "以后要捡回来可以把进程改回去" },
       ],
       是: "确定",
@@ -2173,7 +2177,7 @@ export default 看别人时收(function ProjectDetail({
   );
   const 合同卡 = p.合同卡 && <ProjectContractsCard key={p.id} 数据={p.合同卡} />;
   const 发票卡 = p.凭证卡 && <ProjectInvoiceCard key={p.id} 数据={p.凭证卡.发票卡} 开票={p.财务板块?.卡.开票申请} />;
-  const 回款卡 = p.回款们 && <ProjectPaymentsCard key={p.id} projectId={p.id} 回款们={p.回款们} 能改={可改} 汇率能改={p.回款汇率能改} 凭证={p.凭证卡?.回款} 撤销入口={p.撤销确认入口} 撤销门槛={p.撤销原因门槛} 归份={p.财务板块?.卡.回款归份} 默认={p.成交钱?.contractCurrency ?? p.currency} 合同={p.成交钱 ? { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 } : null} />;
+  const 回款卡 = p.回款们 && <ProjectPaymentsCard key={p.id} projectId={p.id} 回款们={p.回款们} 已退={p.回款已退} 能改={可改} 汇率能改={p.回款汇率能改} 凭证={p.凭证卡?.回款} 撤销入口={p.撤销确认入口} 撤销门槛={p.撤销原因门槛} 归份={p.财务板块?.卡.回款归份} 默认={p.成交钱?.contractCurrency ?? p.currency} 合同={p.成交钱 ? { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 } : null} />;
 
   const 领取钮 = (
     <>

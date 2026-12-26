@@ -77,6 +77,31 @@ describe("结清框", () => {
     expect(await 框(p).innerText()).toContain("正好结平");
     await p.close();
   });
+  const 优 = (已确认 = false) => ({ 优惠: 2, 优惠已确认: 已确认 });
+  const 退 = (已确认 = false, 补: object = {}) => 行({ 退货: 3, 退货已确认: 已确认, ...补 });
+  const 尾 = "没确认，结清后再确认会改应收";
+  it("优惠、退货都没确认：写几笔；钮照旧能点", async () => {
+    const p = await 开结清({ ...优(), 订单: [退(), 退(false, { projectId: "p2" }), 退(true, { projectId: "p3" })] });
+    expect(await 框(p).innerText()).toContain(`还有 1 笔优惠、2 笔退货${尾}`);
+    await 主钮(p);
+    await expect.poll(async () => (await 调(p)).map((x) => x[0])).toEqual(["结清批次"]);
+    await p.close();
+  });
+  it("只有一样没确认就只写一样", async () => {
+    let p = await 开结清({ ...优(), 订单: [退(true)] });
+    expect(await 框(p).innerText()).toContain(`还有 1 笔优惠${尾}`);
+    await p.close();
+    p = await 开结清({ ...优(true), 订单: [退()] });
+    expect(await 框(p).innerText()).toContain(`还有 1 笔退货${尾}`);
+    await p.close();
+  });
+  it("都确认了、没有优惠和退货、已取消单上的退货（不进应收）：不出这行", async () => {
+    for (const 补 of [{ ...优(true), 订单: [退(true)] }, {}, { 订单: [退(false, { 已取消: true })] }]) {
+      const p = await 开结清(补);
+      expect(await 框(p).innerText()).not.toContain("没确认");
+      await p.close();
+    }
+  });
 });
 
 describe("登记到账框", () => {

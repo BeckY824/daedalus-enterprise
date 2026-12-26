@@ -38,6 +38,7 @@
 .pf-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; padding: 2px 0; }
 .pf-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-empty { color: var(--text-muted); padding: 2px 0; }
+@media (max-width: 767px) { .pf-name { white-space: normal; overflow-wrap: anywhere; } }
 .pp { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; flex: 1 1 100%; min-width: 0; }
 .pp-ok { color: var(--text-muted); font-size: var(--dt-aux, 12px); min-width: 0; overflow-wrap: anywhere; max-width: 100%; }
 @media (max-width: 767px), (pointer: coarse) {

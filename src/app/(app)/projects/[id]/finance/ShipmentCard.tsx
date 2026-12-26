@@ -172,7 +172,7 @@ function 当前单({ x }: { x: 发货行 }) {
   const 行 = (字: string, 淡?: boolean, 换行?: boolean) => <div className={`ship-line${淡 ? " muted" : ""}${换行 ? " ship-wrap" : ""}`}>{字}</div>;
   return (
     <div data-testid="shipment-current">
-      <div className="ship-line ship-head"><b>{x.status}</b> · 第 {x.seq} 批 · {x.method ?? "—"} · 预计 {x.expectedDay ?? "—"}{x.已请代办 ? " · 已请代办" : ""}</div>
+      <div className="ship-line ship-head"><b>{x.status}</b> · 第 {x.seq} 批 · {x.method ?? "—"} · <span className="ship-day">预计 {x.expectedDay ?? "—"}</span>{x.已请代办 ? " · 已请代办" : ""}</div>
       {行(`发货：${x.content || "—"}`)}
       {行(`收货：${[x.receiverName, x.receiverPhone, x.address].filter(Boolean).join(" · ") || "—"}`)}
       {(x.pickupAt || x.trackingNo) && 行(`到车：${x.pickupAt ?? "—"} · 单号：${x.trackingNo ?? "—"}${x.arrangeNote ? ` · ${x.arrangeNote}` : ""}`, false, true)}

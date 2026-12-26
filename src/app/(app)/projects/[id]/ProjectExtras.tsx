@@ -20,6 +20,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { 未选占位, 不填项, 去不填, 去多选不填, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
 import { 币种选项, 金额, 合计文字, 按币种合计, 默认币种, 是币种 } from "@/lib/currency";
 import { dayjs, fmtMonthDayTime } from "@/lib/utils";
+import { 减退款, type 已退款 } from "@/lib/project/payment-pct";
 import type { 回款 } from "@/lib/project/payment-db";
 import { 还应收, 回款少于应收, type 应收依据 } from "@/lib/project/payment-hint";
 import { 改项目画像Action, 撤回补画像Action } from "../actions";
@@ -266,7 +267,7 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
  * 「回款」卡（2026-10-31，迁移 100）：一笔一行（时间、币种、金额），上面写当前回款（按币种加，不换汇）。
  * 只加、删：记错了删掉重记。能改 = 能改这个项目；字段权限「商机金额」锁了的，服务端拦并回一句人话
  */
-export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默认币, 合同, 汇率能改, 凭证, 撤销入口, 撤销门槛, 归份 }: { 撤销门槛?: 原因门槛; 归份?: 归份卡数据; projectId: string; 回款们: 回款[]; 能改: boolean; 默认?: string; 合同?: 应收依据 | null; 汇率能改?: boolean; 凭证?: 回款凭证数据; 撤销入口?: string[] }) {
+export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默认: 默认币, 合同, 汇率能改, 凭证, 撤销入口, 撤销门槛, 归份 }: { 撤销门槛?: 原因门槛; 归份?: 归份卡数据; projectId: string; 回款们: 回款[]; 已退?: 已退款[]; 能改: boolean; 默认?: string; 合同?: 应收依据 | null; 汇率能改?: boolean; 凭证?: 回款凭证数据; 撤销入口?: string[] }) {
   const 卡名 = useCardName();
   const router = useRouter();
   // 删 / 记只认这一个：能改项目的人，或服务端按「财务名单 + 凭证开着」算好的 能管回款；不放宽 能改（汇率、提示等别处仍只看 能改）
@@ -292,7 +293,8 @@ export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默�
     // 草稿里的币种现在选不了：留空让人重选，不换成默认币
     set币(!框 ? 默认币 ?? 默认币种 : 是币种(框.币) ? 框.币 : "");
   } });
-  const 各币合计 = 按币种合计(回款们, (x) => x.amount, (x) => x.currency);
+  const 净 = 减退款(回款们, 已退);
+  const 各币合计 = 按币种合计(净, (x) => x.amount, (x) => x.currency);
   const 合计 = 回款们.length ? 合计文字(各币合计) : "还没有回款";
   /** 只有一种币：记一笔 / 删一笔后合计从旧数滚到新数（原型 dt.pay「数字滚到位」）；多种币各写各的，不滚 */
   const 单币 = 各币合计.length === 1 ? 各币合计[0] : null;
@@ -317,7 +319,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默�
   /** 删一笔（dt.pay，P-界面-40 后果框）：框里写明哪一笔、删了回款合计变成多少；硬删找不回 */
   async function 问删(x: 回款) {
     const 剩 = 回款们.filter((y) => y.id !== x.id);
-    const 删后 = 剩.length ? 合计文字(按币种合计(剩, (y) => y.amount, (y) => y.currency)) : "没有回款";
+    const 删后 = 剩.length ? 合计文字(按币种合计(减退款(剩, 已退), (y) => y.amount, (y) => y.currency)) : "没有回款";
     await 问后果({
       题: "删掉这笔回款",
       补充: <b className="num pay-del-num">{dayjs(x.paidAt).format("YYYY-MM-DD")} · {金额(x.amount, x.currency)}</b>,
@@ -342,8 +344,8 @@ export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默�
   return (
     <Card title={计数题(卡名("回款"), 回款们.length)}>
       {/* 卡片改进：「当前回款」和项目资料同一套字段行（标签 68 列、值离卡左 92） */}
-      <div className="proj-info-row pd-pay-sum"><span className="proj-info-k">当前回款</span>{合计字}</div>
-      <PayFxSum 们={回款们} />
+      <div className="proj-info-row pd-pay-sum"><span className="proj-info-k">当前回款</span>{合计字}{已退 && <span className="muted" data-testid="pay-refunded">　已退 {合计文字(按币种合计(已退, (x) => x.amount, (x) => x.currency))}</span>}</div>
+      <PayFxSum 们={净.slice(0, 回款们.length) as 回款[]} />
       {回款们.map((x) => (
         <div key={x.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "4px 0", borderTop: "1px solid var(--line-soft)" }}>
           <span style={{ color: "var(--text-muted)" }}>{dayjs(x.paidAt).format("YYYY-MM-DD")}</span>
@@ -351,9 +353,9 @@ export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默�
           {管回款 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).删回款) && <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button>}
           <PayFxLine x={x} 能改={!!汇率能改 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).改汇率)} />
           {归份 && <PayPartTag id={x.id} 归份={归份} />}
-          {(x.receiptNo || x.payerName) && <div className="proj-one muted" style={满宽样} data-testid="pay-receipt">{[x.receiptNo && `流水号 ${x.receiptNo}`, x.payerName && `付款方 ${x.payerName}`].filter(Boolean).join(" · ")}</div>}
+          {(x.receiptNo || x.payerName) && <div className="proj-one pay-receipt muted" style={满宽样} data-testid="pay-receipt">{[x.receiptNo && `流水号 ${x.receiptNo}`, x.payerName && `付款方 ${x.payerName}`].filter(Boolean).join(" · ")}</div>}
           {凭证?.各笔[x.id]?.重号话 && <div role="status" className="pay-short-hint" style={满宽样}>{凭证.各笔[x.id].重号话}</div>}
-          {凭证 && <PayProof paymentId={x.id} projectId={projectId} 凭证={凭证} 金额字={金额(x.amount, x.currency)} />}
+          {凭证 && <PayProof paymentId={x.id} 有汇率={x.fxRate != null} projectId={projectId} 凭证={凭证} 金额字={金额(x.amount, x.currency)} />}
           {!凭证 && 撤销入口?.includes(x.id) && <PayRevokeOnly 门槛={撤销门槛} paymentId={x.id} 金额字={金额(x.amount, x.currency)} />}
         </div>
       ))}

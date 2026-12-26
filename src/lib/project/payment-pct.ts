@@ -1,4 +1,5 @@
 import { 订单展示金额含来源 } from "./order-amount";
+import { 原到账编号 } from "./finance-board/money";
 
 /**
  * 项目金额总览卡的回款%（纯函数，浏览器和服务端共用）：
@@ -20,8 +21,10 @@ export type 回款百分比结果 = { 比: number | null; 因: "没有回款" | 
 export function 回款百分比(回款们: ReadonlyArray<{ amount: number; currency: string }>, 分母: 回款分母): 回款百分比结果 {
   if (!回款们.length) return { 比: null, 因: "没有回款" };
   if (分母.数 == null || !Number.isFinite(分母.数) || 分母.数 <= 0 || !分母.币) return { 比: null, 因: "没有分母" };
-  if (回款们.some((x) => x.currency !== 分母.币)) return { 比: null, 因: "币种不同" };
-  const 合计 = 回款们.reduce((s, x) => s + x.amount, 0);
+  // 退到 0 的外币行不参与（先付错币种、全退、换币种重付）；全部退到 0 时合计 0，照写 0%
+  const 有钱 = 回款们.filter((x) => x.amount !== 0 || x.currency === 分母.币);
+  if (有钱.some((x) => x.currency !== 分母.币)) return { 比: null, 因: "币种不同" };
+  const 合计 = 有钱.reduce((s, x) => s + x.amount, 0);
   if (!Number.isFinite(合计)) return { 比: null, 因: "没有分母" };
   return { 比: Math.round((合计 / 分母.数) * 1000) / 10, 因: null };
 }
@@ -66,4 +69,19 @@ export function 回款比(回款们: ReadonlyArray<{ amount: number; currency: s
   const 母 = 回款分母of(入);
   if (母.因) return { 比: null, 因: 母.因 };
   return 回款百分比(回款们, { 数: 母.数, 币: 母.币 });
+}
+
+/** 一笔已确认的退款（项目页用；没确认、已撤回的不传进来） */
+export type 已退款 = { paymentId: string; currency: string; amount: number };
+
+/**
+ * 回款减掉已确认的退款，和财务总览「已收」一个口径（按币种各减各的）。
+ * 退款从它退的那一笔上减（那笔的汇率跟着走）；找不到原到账的单独排在最后、记负数。没有退款原样返回。
+ */
+export function 减退款<T extends { id: string; amount: number; currency: string }>(回款们: T[], 退们: readonly 已退款[] | undefined): Array<T | { amount: number; currency: string }> {
+  if (!退们?.length) return 回款们;
+  const 分 = (n: number) => Math.round(n * 100);
+  const 各笔 = 回款们.map((x) => ({ ...x, amount: (分(x.amount) - 退们.filter((r) => 原到账编号(r.paymentId) === x.id).reduce((s, r) => s + 分(r.amount), 0)) / 100 }));
+  const 没主 = 退们.filter((r) => !回款们.some((x) => x.id === 原到账编号(r.paymentId)));
+  return [...各笔, ...没主.map((r) => ({ amount: -r.amount, currency: r.currency }))];
 }

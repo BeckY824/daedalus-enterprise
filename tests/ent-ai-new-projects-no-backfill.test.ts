@@ -52,9 +52,12 @@ describe("编译：项目表按创建时间筛 = 问新建，排掉补建", () =
   });
 
   it("挂在项目下的表只算非回填项目的；节点记录另排回填留痕人", () => {
-    for (const 表 of ["卡点", "项目成员", "项目回款", "线索验证", "提成", "提成分配"]) {
+    for (const 表 of ["卡点", "项目成员", "线索验证", "提成", "提成分配"]) {
       expect((编译(校验规格({ 表, 条件: [] })).where as { AND: unknown[] }).AND, 表).toContainEqual({ project: { is: 不进统计 } });
     }
+    // 回款表照数据页「已回款」口径：历史回填项目上记的回款也算
+    expect(编译(校验规格({ 表: "项目回款", 条件: [] })).where).toEqual({});
+    expect(说人话(校验规格({ 表: "项目回款", 条件: [] }))).not.toMatch(/历史回填/);
     const 节点 = (编译(校验规格({ 表: "节点记录", 条件: [] })).where as { AND: unknown[] }).AND;
     expect(节点).toContainEqual({ project: { is: 不进统计 } });
     expect(节点).toContainEqual({ userId: { not: 历史分析留痕人 } });

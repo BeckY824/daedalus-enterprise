@@ -116,7 +116,7 @@ import { 字典定义, 项目画像项, 认跟进方式 } from "@/lib/enterprise
 import { 收原因, 收手写, 项目退回缺原因 } from "@/lib/enterprise/reason-write";
 import { 合无效原因 } from "@/lib/project/end-reason";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
-import { 财务拦下 } from "@/lib/project/finance-required-db"; import { 推进低价话 } from "@/lib/project/finance-board/price-advance"; import { 缺必填话 } from "@/lib/project/base-price-required";
+import { 财务拦下, 只提醒话 } from "@/lib/project/finance-required-db"; import { 推进低价话 } from "@/lib/project/finance-board/price-advance"; import { 缺必填话 } from "@/lib/project/base-price-required";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
@@ -730,7 +730,7 @@ export async function 补填项目底价(projectId: string, 底价: number | nul
   return 存项目底价(projectId, 底价, 看到的 ?? null, null, 按币种);
 }
 
-export async function 看板推进预检(projectId: string, 到: 位置, 入口: unknown = "看板拖动"): Promise<{ ok: true; 还差: string[]; /** 项目页来问时：和 改节点 被拦同一句（看板就地补填，不用） */ 话?: string } | { ok: false; error: string }> {
+export async function 看板推进预检(projectId: string, 到: 位置, 入口: unknown = "看板拖动"): Promise<{ ok: true; 还差: string[]; /** 项目页来问时：和 改节点 被拦同一句（看板就地补填，不用） */ 话?: string; /** 点交付结清、财务没齐但只提醒：确认框里加的那句 */ 提醒?: string } | { ok: false; error: string }> {
   return 计整次({ 步名: "看板推进预检", projectId, 入口: 认入口(入口), 到 }, async (记从) => { try { // 每次记一行服务日志（T-0854），不改结果
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -771,8 +771,8 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
       });
     }
     // 财务项（T-0573）：必填齐了再看；和 改节点 同一个判断函数（财务拦下），拖之前就回原因、卡片不放行；关着不读库
-    if (!差.length && !没权限) {
-      const 财 = await 财务拦下(prisma, 规则, org, p, { 往前, 点交付结清 });
+    let 提醒 = ""; if (!差.length && !没权限) {
+      const 财 = await 财务拦下(prisma, 规则, org, p, { 往前, 点交付结清 }); if (财?.只提醒 && 点交付结清) 提醒 = await 只提醒话(org, p.id, 财);
       if (财 && !财.只提醒) {
         await 记必填拦截(prisma, {
           userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到: { phase: 去.phase, node: 去.node },
@@ -782,7 +782,7 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
       }
     }
     const 话 = 数据 && 差.length && 认入口(入口) !== "看板拖动" ? await 缺必填话(prisma, me, p, org, 现.node, 差, 数据) : null;
-    return { ok: true, 还差: 差.map(必填叫法), ...(话 ? { 话 } : {}) };
+    return { ok: true, 还差: 差.map(必填叫法), ...(话 ? { 话 } : {}), ...(提醒 ? { 提醒 } : {}) };
   } catch (e) { return 不在了(e); } });
 }
 

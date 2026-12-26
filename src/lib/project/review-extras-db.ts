@@ -26,6 +26,7 @@ import { 待认领条件 } from "./pending-claim";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 回款汇率开着 } from "./payment-fx-switch";
+import { 财务板块开着 } from "./finance-board/switch";
 type 谁 = { id: string; role: string };
 import {
   负责人条件, 回收条们, 按负责人数, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
@@ -158,6 +159,8 @@ export async function 复盘概况of(
   const 起算 = await 统计起算条件();
   // 金额第二刀 C：「财务管理」开着，回款按各笔款到日汇率折本位币（只在本位币是 CNY 时）；关着一字不差
   const 折算 = 回款汇率开着() && 本位币 === "CNY";
+  // 财务板块开着：已回款减掉已确认的退款（外币按原到账的汇率，要 id 找原到账）；关着不查
+  const 减退 = 财务板块开着();
   const 圈 = (w: object) => ({ AND: [w, ...(人 ? [人] : []), ...(起算 ? [起算] : [])] });
   const [在跟, 待认领, 计数, 分布, 钱们原, 回公海, 规则] = await Promise.all([
     // 在跟：仅记录用的（X-147，还停在潜客培育）不算在推、不数；历史分析回填的照旧算（这一格从来就数它们，口径不跟着改）
@@ -168,7 +171,7 @@ export async function 复盘概况of(
     卡点分布of(me),
     prisma.project.findMany({
       where: 圈({ pooledAt: null, OR: [{ contractAmount: { gt: 0 } }, { entPayments: { some: {} } }, ...(多合同开着() ? [{ entContracts: { some: { status: "生效" } } }] : [])] }),
-      select: { id: true, contractAmount: true, contractCurrency: true, currency: true, result: true, entPayments: { select: { currency: true, amount: true, ...(折算 ? { fxRate: true } : {}) } } },
+      select: { id: true, contractAmount: true, contractCurrency: true, currency: true, result: true, entPayments: { select: { currency: true, amount: true, ...(折算 ? { fxRate: true } : {}), ...(减退 ? { id: true } : {}) } }, ...(减退 ? { entRefunds: { where: { status: "已确认" }, select: { paymentId: true, currency: true, amount: true } } } : {}) },
     }),
     将回公海of(范围, now.toDate(), me),
     生效组织规则(),
@@ -188,6 +191,7 @@ export async function 复盘概况of(
       已回款: 回款.已回款,
       待回款: 回款.待回款,
       外币项目: 回款.外币项目,
+      ...(回款.减了退款 ? { 减了退款: true as const } : {}),
       ...(折算 ? { 回款折算: true as const, 无率笔数: 回款.无率笔数 ?? 0 } : {}),
       将回公海: 超时回收在跑(规则) ? 回公海.提醒.总数 : null,
       ...(回公海.提醒.接管 ? { 回收接管: true as const } : {}),

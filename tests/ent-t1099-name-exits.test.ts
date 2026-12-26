@@ -752,6 +752,9 @@ describe("X³ 报错话、写入卡、读数里的自由文字", () => {
       建议: await loadWatchlistPage(undefined, { ownerId: 我.id }),
       看板: await 名字打过码([甲客, 乙客].map((customerId, i) => ({ kind: "plan", customerId, 内容: `计划${["1391000000", "1392000000"][i]}3` }))),
     }));
+    // 沟通没写正文、拿标题顶上时也打
+    await raw.followUp.create({ data: { customerId: 乙客, ownerId: 人.兼管, type: "PHONE_CALL", title: "找13920000009谈", content: "", occurredAt: new Date() } });
+    expect((await 以("兼管", () => 接力抬头(我, 乙客, new Date(Date.now() + 1000))))?.上次).toMatch(/找139\*{4}0009谈/);
     for (const [名, v] of Object.entries(处)) { expect(全文(v), 名).toContain("13910000003"); expect(全文(v), 名).not.toContain("13920000003"); expect(全文(v), 名).toContain("139****0003"); }
     expect(全文(await 以("兼管", () => 名字打过码({ customerId: 乙客, kind: "follow", 内容: "客户说打 13920000003" })))).toContain("13920000003"); // 人写的正文不动
   });
