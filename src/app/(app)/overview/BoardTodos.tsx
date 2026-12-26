@@ -3,7 +3,7 @@
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { 是同事名下的 } from "@/lib/enterprise/colleague-item"; import FollowContactAsk, { useContactAsk } from "@/components/FollowContactAsk";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
-import { useLayoutEffect, useRef, useState, useTransition } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
@@ -27,7 +27,8 @@ import { dayjs, fmtDateTime } from "@/lib/utils";
 import { 到期字 } from "../dashboard/todo-time";
 
 import EmptyState, { 表格空态 } from "@/components/EmptyState";
-import CountUp from "@/components/CountUp";
+import { MetricStrip, TaskList, TaskRow } from "@/components/kit";
+import { ProjectOutlined } from "@ant-design/icons";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 动画行上限 } from "@/components/FlipRows";
 import { 少动 } from "@/lib/reduced-motion";
@@ -39,9 +40,13 @@ import {
 } from "@/lib/project/board-todos";
 import { 企业级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
 import { useListKeep } from "@/lib/list-keep";
-import type { 回收提醒 } from "@/lib/project/review-extras";
+import { 超时回收被接管话, type 回收提醒 } from "@/lib/project/review-extras";
 import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
 import { 千分 } from "./data-fmt";
+
+/** 看板 ↔ 列表变形时对得上的件：看板行按 testid「btodo:<key>」，表格行按 rowKey */
+const 变形件 = "[data-testid^='btodo:'], tr[data-row-key]";
+const 变形键 = (el: HTMLElement) => el.dataset.testid?.slice("btodo:".length) ?? el.dataset.rowKey;
 
 /**
  * 复盘页「待办」页签（P15，10-29 用户定）：没做完的跟进计划（FollowPlan）+ 待办事项（Task）。
@@ -105,8 +110,8 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
   const 变形中 = 换布局到 !== null && 换布局到 !== 现在布局;
   const 量件们 = () => {
     const m = new Map<string, DOMRect>();
-    包.current?.querySelectorAll<HTMLElement>("[data-morph-key], tr[data-row-key]").forEach((el) => {
-      const k = el.dataset.morphKey ?? el.dataset.rowKey;
+    包.current?.querySelectorAll<HTMLElement>(变形件).forEach((el) => {
+      const k = 变形键(el);
       if (k) m.set(k, el.getBoundingClientRect());
     });
     return m;
@@ -116,13 +121,13 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
     变形起点.current = null;
     const 根 = 包.current;
     if (!起 || !根 || 少动()) return;
-    const 件们 = [...根.querySelectorAll<HTMLElement>("[data-morph-key], tr[data-row-key]")];
+    const 件们 = [...根.querySelectorAll<HTMLElement>(变形件)];
     if (件们.length > 动画行上限) return;
     // WAAPI 认不了 var()：从 <html> 上读当前主题的 --ease-morph（同 FlipRows），读不到退回线性
     const ease = getComputedStyle(document.documentElement).getPropertyValue("--ease-morph").trim() || "linear";
     const 时 = { duration: 时长.morph * 1000, easing: ease };
     for (const el of 件们) {
-      const 旧 = 起.get(el.dataset.morphKey ?? el.dataset.rowKey ?? "");
+      const 旧 = 起.get(变形键(el) ?? "");
       const 新 = el.getBoundingClientRect();
       if (旧) el.animate?.([{ transform: `translate(${Math.round(旧.left - 新.left)}px, ${Math.round(旧.top - 新.top)}px)` }, { transform: "none" }], 时);
       else el.animate?.([{ opacity: 0 }, { opacity: 1 }], 时);
@@ -264,25 +269,12 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
 
   return (
     <div className="btodo-wrap" ref={包}>
-      {/* 四张卡就是筛选：选中的那张描主色边、底色淡一档；逾期有数才红（是 0 就是个灰数） */}
-      <div className="btodo-cards" role="group" aria-label="按到期筛选">
-        {待办卡们.map((k) => {
-          const n = 计数[k];
-          const 选中 = 卡 === k;
-          return (
-            <button
-              key={k}
-              type="button"
-              className={`home-card btodo-card${选中 ? " is-on" : ""}${k === "overdue" && n > 0 ? " home-card-warn" : ""}${n === 0 ? " is-zero" : ""}`}
-              aria-pressed={选中}
-              onClick={() => { if (!选中) 改({ f: k }); }}
-            >
-              <span className="home-card-k">{待办卡叫法[k]}</span>
-              {/* 数变了（打完一条、换了筛选）从旧数滚到新数，等宽不跳（PR2 外壳 g.numbers）；第一次进来直接是数 */}
-              <b className="home-card-v"><CountUp 值={n} 记号={`btodo:${k}`} 只滚变化 /></b>
-            </button>
-          );
-        })}
+      {/* 数字条就是筛选：选中的只加粗、不画框；逾期有数才红（是 0 就是个灰数） */}
+      <div className="btodo-list btodo-strip" role="group" aria-label="按到期筛选">
+        <MetricStrip label="按到期筛选" 项={待办卡们.map((k) => ({
+          key: k, testid: `btodo-n-${k}`, 标签: 待办卡叫法[k], 数: 计数[k], 语气: k === "overdue" ? "逾期" : undefined,
+          选中: 卡 === k, 点: () => { if (卡 !== k) 改({ f: k }); },
+        }))} />
       </div>
       <section className="btodo-list" aria-label="待办列表">
         <div className="btodo-head">
@@ -314,13 +306,14 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
                     <span className="btodo-col-n">{千分(列.总数)}</span>
                   </header>
                   {列.行.length ? (
-                    <ul className="btodo-col-list">
-                      {列.行.map((x) => (
-                        <li key={x.key} data-morph-key={x.key}>
-                          <待办卡片 x={x} 完成中={刚完成.includes(x.key)} 看全员={看全员} 只读={只读 || 同事的(x)} 完成={() => void 完成(x)} />
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="btodo-col-list">
+                      <TaskList label={看板列叫法[c]}>
+                        {列.行.map((x, i) => (
+                          // 同一客户（同一去处）连着几条：每条都有名字和链接，后几条写淡；级别、客户名只写第一条
+                          <KanbanRow key={x.key} x={x} 写名={i === 0 || 组键(x) !== 组键(列.行[i - 1])} 完成中={刚完成.includes(x.key)} 看全员={看全员} 只读={只读 || 同事的(x)} 完成={() => void 完成(x)} />
+                        ))}
+                      </TaskList>
+                    </div>
                   ) : (
                     <p className="btodo-col-empty">{c === "today" && <span className="btodo-col-empty-ok" aria-hidden>✓</span>}<span>{c === "overdue" ? "没有逾期的" : c === "today" ? "今天没有到期的" : "没有排着的"}</span></p>
                   )}
@@ -371,39 +364,34 @@ function BoardTodos({ 数, 看板, 卡, 布局 = "list", 回收, 回收项目 = 
   );
 }
 
-/** 看板上的一张卡：项目（没有写客户）+ 级别、内容、到期 + 逾几天、负责人（看全员时）、「去跟进」；左边的勾直接完成 */
-function 待办卡片({ x, 完成中, 看全员, 只读 = false, 完成 }: { x: 复盘待办行; 完成中: boolean; 看全员: boolean; 只读?: boolean; 完成: () => void }) {
+const 组键 = (x: 复盘待办行) => `${x.去 ?? ""}|${x.customerId}|${x.projectName ?? x.customerName}`;
+
+/** 看板上的一行（公用清单行）：内容、到期 + 逾几天、下一行「项目（没有写客户）· 级别 · 客户 · 负责人（看全员时）」；左边圆圈直接完成 */
+function KanbanRow({ x, 写名, 完成中, 看全员, 只读 = false, 完成 }: { x: 复盘待办行; 写名: boolean; 完成中: boolean; 看全员: boolean; 只读?: boolean; 完成: () => void }) {
   const 名 = x.projectName ?? x.customerName;
   const 副 = 项目名另写(x);
-  const 全名 = 副 ? `${x.customerName} · ${副}` : x.customerName;
   const 级 = 企业级别(x.projectLevel);
   const 逾 = x.组 === "逾期" ? 逾天数(x.时间, dayjs()) : 0;
+  const 们 = [
+    !x.去 && <span key="n">{名}</span>,
+    写名 && 级 && <span key="l" className={`cust-level cust-level-${级}`} title={`项目级别 ${企业级别说明[级]}`} aria-label={`项目级别 ${企业级别说明[级]}`}>{级}</span>,
+    写名 && 副 && <span key="c">{x.customerName}</span>,
+    看全员 && <span key="o" className="btodo-k-owner">{x.ownerName}</span>,
+    x.接手自 && <Tooltip key="h" title={`从 ${x.接手自} 接手带来`}><span className="btodo-carry">从 {x.接手自} 接手带来</span></Tooltip>,
+  ].filter(Boolean);
   return (
-    <article className={`btodo-k${完成中 ? " btodo-row-done" : ""}${x.组 === "逾期" ? " btodo-k-late" : ""}`}>
-      {!只读 && <Checkbox aria-label={`完成「${x.内容}」`} checked={完成中} disabled={完成中} onChange={完成} />}
-      <div className="btodo-k-main">
-        <div className="btodo-k-top">
-          <Tooltip title={全名} placement="topLeft" mouseEnterDelay={0.4}>
-            <span className="btodo-k-proj">{名}</span>
-          </Tooltip>
-          {级 && <span className={`cust-level cust-level-${级}`} title={`项目级别 ${企业级别说明[级]}`} aria-label={`项目级别 ${企业级别说明[级]}`}>{级}</span>}
-        </div>
-        <div className="btodo-k-sub">
-          <Tooltip title={x.内容} placement="topLeft" mouseEnterDelay={0.4}>
-            <span className="btodo-k-t btodo-t">{x.内容}</span>
-          </Tooltip>
-          {x.接手自 && <Tag className="btodo-carry" title={`从 ${x.接手自} 接手带来`}>从 {x.接手自} 接手带来</Tag>}
-        </div>
-        <div className="btodo-k-meta">
-          <span className="btodo-k-info">
-            <span className="btodo-time nowrap" title={x.时间 ? fmtDateTime(x.时间) : undefined} suppressHydrationWarning>{x.时间 ? 到期字(x.时间, x.明确钟点) : "没定日期"}</span>
-            {逾 > 0 && <span className="btodo-k-over nowrap" suppressHydrationWarning>逾 {逾} 天</span>}
-            {看全员 && <span className="btodo-k-owner">{x.ownerName}</span>}
-          </span>
-          {x.去 && <Link href={x.去} className="btodo-k-go nowrap">去跟进 ›<LinkPending /></Link>}
-        </div>
-      </div>
-    </article>
+    <TaskRow
+      testid={`btodo:${x.key}`}
+      state={完成中 ? "done" : undefined}
+      标题={x.内容}
+      客户={x.去 ? { href: x.去, 名, 淡: !写名 } : undefined}
+      方式={们.length ? 们.map((n, i) => <Fragment key={i}>{i > 0 && " · "}{n}</Fragment>) : undefined}
+      时间={{ 短: <span className="btodo-time" suppressHydrationWarning>{x.时间 ? 到期字(x.时间, x.明确钟点) : "没定日期"}{逾 > 0 && <span className="btodo-k-over"> · 逾 {逾} 天</span>}</span>, 全: x.时间 ? fmtDateTime(x.时间) : undefined }}
+      逾期={x.组 === "逾期"}
+      完成={只读 ? undefined : 完成}
+      存着={完成中}
+      图标={只读 ? <ProjectOutlined /> : undefined}
+    />
   );
 }
 
@@ -415,23 +403,35 @@ function 待办卡片({ x, 完成中, 看全员, 只读 = false, 完成 }: { x: 
 function RecycleBlock({ 回收, 项目, 只读 = false }: { 回收: 回收提醒; 项目: 预警行[]; 只读?: boolean }) {
   const 最多 = Math.max(1, ...回收.条.map((c) => c.数));
   const [开着, set开着] = useListKeep<string | null>("list-keep:overview:recycle", null);
-  if (!回收.开 || 回收.条.length === 0) {
+  // 开了超时回收但 3 天内一个都没有 = 整块不摆；没开的留一行淡字说明；被「客户回收」接管时照实说
+  if (回收.接管) {
     return (
       <section className="btodo-notice btodo-recycle" aria-label="回收提醒">
         <div className="btodo-notice-t">
           <span className="btodo-notice-tag nowrap">回收提醒</span>
-          <p className="btodo-recycle-off">{!回收.开 ? "组织规则里没开超时回收，项目不会因为没跟进自动回公海。" : "线索、商机的节点都没设回收天数。"}</p>
+          <p className="btodo-recycle-off">{超时回收被接管话}</p>
         </div>
         <Link href="/projects?f=due-soon" className="link-strong nowrap">去看 ›</Link>
       </section>
     );
   }
+  if (!回收.开) {
+    return (
+      <section className="btodo-notice btodo-recycle" aria-label="回收提醒">
+        <div className="btodo-notice-t">
+          <span className="btodo-notice-tag nowrap">回收提醒</span>
+          <p className="btodo-recycle-off">组织规则里没开超时回收，项目不会因为没跟进自动回公海。</p>
+        </div>
+      </section>
+    );
+  }
+  if (回收.总数 === 0) return null;
   return (
     <section className="btodo-list btodo-recycle" aria-label="回收提醒">
       <div className="btodo-head">
         <b className="section-title">回收提醒</b>
         <div className="btodo-head-r">
-          {回收.开 && <span className="btodo-recycle-sum nowrap">{项目页回收筛.名} <b>{千分(回收.总数)}</b> 个</span>}
+          <span className="btodo-recycle-sum nowrap">{项目页回收筛.名} <b>{千分(回收.总数)}</b> 个</span>
           <Link href="/projects?f=due-soon" className="link-strong nowrap">去看 ›</Link>
         </div>
       </div>

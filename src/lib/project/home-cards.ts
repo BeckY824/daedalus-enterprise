@@ -33,7 +33,7 @@ import { 未填签约日期条件, 项目订单落段 } from "./sign-date";
 import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
 import type { 组织规则 } from "./org-rules";
-import { 节点超时天数, 算回收起点的留痕 } from "./timeout";
+import { 节点超时天数, 算回收起点的留痕, 超时回收在跑 } from "./timeout";
 import { 同名们, type 阶段字典 } from "./stage-dict";
 import { 不算补建, 补建的, 历史分析的, 仅记录用的 } from "./system-created";
 import { 待认领条件 } from "./pending-claim";
@@ -89,7 +89,7 @@ export const 首页卡口径: Record<首页卡键, { 名: string; 说明: string
   "month-new": { 名: "本月新增", 说明: "这个月新建的项目，含已结束", 短: "本月新建 · 含已结束" },
   key: { 名: "重点项目", 说明: `在推的项目里，项目级别是 ${重点级别.join(" / ")} 的`, 短: `${重点级别.join(" / ")} 级在推项目` },
   "no-follow": { 名: "暂未跟进", 说明: "在推的项目里，负责人自己还没在项目上记过一条沟通的", 短: "负责人还没记过沟通" },
-  "due-soon": { 名: `${即将逾期天数} 天内回公海`, 说明: `${即将逾期天数} 天内、按客户数：今天起 ${即将逾期天数} 天内，再没有有效沟通就会进公海的客户；其中有的在客户列表里还标着「沉睡待定」；没开客户回收时不计，显示「—」`, 短: `${即将逾期天数} 天内 · 按客户数` },
+  "due-soon": { 名: `${即将逾期天数} 天内回公海`, 说明: `${即将逾期天数} 天内、按客户数：今天起 ${即将逾期天数} 天内，再没有有效沟通就会进公海的客户；其中有的在客户列表里还标着「沉睡待定」；没开客户回收时首页不摆这张卡`, 短: `${即将逾期天数} 天内 · 按客户数` },
   "month-won": { 名: "本月赢单", 说明: "这个月签约的项目（按签约日期；没填的按进订单那天）。老订单没填签约日期的暂不在内，见「还没填签约日期的订单」", 短: "本月商机转订单" },
   "no-sign-date": { 名: "还没填签约日期的订单", 说明: "在订单阶段、没填签约日期、也没有进订单记录的项目；这几单现在没有算进业绩，填了签约日期就按那一天算", 短: "订单还没填签约日期" },
 };
@@ -148,7 +148,7 @@ const 会逾期的 = {
  * 超时回收没开、一个天数都没有 = null
  */
 function 逾期线(规则: 组织规则, 字典: 阶段字典, 今: Date | string): { 起点: Date } | null {
-  if (!规则.超时回收.开) return null;
+  if (!超时回收在跑(规则)) return null;
   // 外贸那套单设的天数（C7）也算进最短，不然外贸项目时长更短时会被粗筛漏掉
   const 天数们 = [
     ...Object.keys(规则.超时回收.节点天数).map((n) => 节点超时天数(规则, n, 字典)),
@@ -236,6 +236,21 @@ export function 现负责人没记过沟通(负责人们: readonly string[]): Pr
 }
 
 /**
+ * 上面那条的反面，一句 SQL 写法：在推项目里现负责人记过沟通的项目 id。名单分组要一次拿全（按负责人一路一路查，3000 客户要 200 毫秒以上），
+ * 用「暂未跟进别的条件」取出项目再减掉这些。**改上面那条要一起改这里**（tests/ent-roster-group-same.test.ts 两边对拍）
+ */
+export const 现负责人记过沟通SQL = `SELECT DISTINCT fp."projectId" AS id FROM "Project" p
+  JOIN "FollowUpProject" fp ON fp."projectId" = p."id"
+  JOIN "FollowUp" f ON f."id" = fp."followUpId"
+  WHERE p."result" IS NULL AND p."pooledAt" IS NULL AND f."ownerId" = p."ownerId" AND f."deletedAt" IS NULL`;
+
+/** 暂未跟进里除「现负责人没记过沟通」以外的条件 */
+export function 暂未跟进别的条件() {
+  // 补建的、历史分析回填的（客户身上就是那批旧沟通）：客户有过沟通就不算没跟进。分两条 NOT 写，历史分析的 用 null 安全的写法
+  return { ...在推, NOT: [{ ...补建的, customer: 有过沟通 }, { ...历史分析的, customer: 有过沟通 }, 仅记录用的, 待认领条件()] } satisfies Prisma.ProjectWhereInput;
+}
+
+/**
  * 负责人们：只有 no-follow 用（现负责人没记过沟通），不传就抛——这张卡不知道数谁就数不对。
  * 别的卡不看它
  */
@@ -249,9 +264,8 @@ export function 首页卡条件(键: 项目卡键, 规则: 组织规则, 字典:
       // 仅记录用的（X-147，还停在潜客培育）不算在推：重点、暂未跟进都不数它；本月新增走 不算补建（已含）、3 天内回公海按 超时回收日（默认不收它）
       return { ...在推, level: { in: [...重点级别] }, NOT: 仅记录用的 };
     case "no-follow":
-      // 补建的、历史分析回填的（客户身上就是那批旧沟通）：客户有过沟通就不算没跟进。分两条 NOT 写，历史分析的 用 null 安全的写法
       if (!负责人们) throw new Error("暂未跟进要传这一圈负责人（首页卡条件 第 5 个参数）");
-      return { ...在推, AND: [现负责人没记过沟通(负责人们)], NOT: [{ ...补建的, customer: 有过沟通 }, { ...历史分析的, customer: 有过沟通 }, 仅记录用的, 待认领条件()] };
+      return { ...暂未跟进别的条件(), AND: [现负责人没记过沟通(负责人们)] };
     case "due-soon":
       return 即将逾期粗筛(规则, 字典, 今) ?? { id: { in: [] } };
     case "no-sign-date": return 未填签约日期条件;

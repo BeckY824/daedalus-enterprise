@@ -31,31 +31,34 @@ async function 登录(page: Page) {
 
 const 左栏 = (page: Page) => page.getByRole("navigation", { name: "主导航" });
 
+// 企业版标题不露我们的产品名，没配产品名 / 公司名时只写 CRM（T-1110）
+const 品牌 = 企业版 ? "CRM" : "Daedalus CRM";
+
 test.describe("网页版", () => {
   test("左栏顶上是搜索框，标签页标题跟着当前页走", async ({ page }) => {
     await 登录(page);
     await expect(左栏(page).getByRole("button", { name: /^搜索/ })).toBeVisible();
     await expect(左栏(page).getByRole("link", { name: "Daedalus CRM" })).toHaveCount(0);
-    await expect(page).toHaveTitle("首页 · Daedalus CRM");
+    await expect(page).toHaveTitle(`首页 · ${品牌}`);
 
     await 左栏(page).getByRole("link", { name: /^客户/ }).first().click();
     await page.waitForURL(/\/customers/);
-    await expect(page).toHaveTitle("客户 · Daedalus CRM");
+    await expect(page).toHaveTitle(`客户 · ${品牌}`);
     // 多等一会儿：流式元数据晚到时会把标题写回去，要看它是不是又被改回来了
     await page.waitForTimeout(1500);
-    await expect(page).toHaveTitle("客户 · Daedalus CRM");
+    await expect(page).toHaveTitle(`客户 · ${品牌}`);
 
     // 企业版只用项目：左栏没有商机；「项目」11-12 也去掉了（客户详情合并第 3 批），换成仍在左栏的「公海」（AppShell 的 nav）
     const [页, 路] = 企业版 ? ["公海", /\/pool/] : ["商机", /\/opportunities/];
     await 左栏(page).getByRole("link", { name: new RegExp(`^${页}`) }).first().click();
     await page.waitForURL(路);
-    await expect(page).toHaveTitle(`${页} · Daedalus CRM`);
+    await expect(page).toHaveTitle(`${页} · ${品牌}`);
   });
 
   test("认不出的页不碰标题，留给页面自己", async ({ page }) => {
     await 登录(page);
     await page.goto("/没有这一页");
-    await expect(page).toHaveTitle("没有找到这个页面 · Daedalus CRM");
+    await expect(page).toHaveTitle(`没有找到这个页面 · ${品牌}`);
   });
 });
 
@@ -68,6 +71,6 @@ test.describe("桌面端", () => {
     await 左栏(page).getByRole("link", { name: /^客户/ }).first().click();
     await page.waitForURL(/\/customers/);
     await page.waitForTimeout(1500);
-    await expect(page).toHaveTitle("Daedalus CRM");
+    await expect(page).toHaveTitle(品牌);
   });
 });

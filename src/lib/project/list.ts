@@ -67,8 +67,7 @@ import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
 import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件, 非别线项目条件 } from "@/lib/enterprise/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "./node-filter";
 import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
-import { 步叫法, 痕备注 } from "@/lib/project/lead-verify-words";
-import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
+import { 步叫法, 痕备注 } from "@/lib/project/lead-verify-words"; import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
 const 带原因的叫法: ReadonlySet<验证结果叫法> = new Set<验证结果叫法>(["初验无效", "终验无效", "无效线索"]);
@@ -1241,7 +1240,7 @@ export type 名单项目 = {
  * 企业版项目详情页的中栏名单（P11）：和项目页同一个范围——同一个按可见范围筛过的 prisma、同样按最近改过排、同样最多 项目上限 个，
  * 不另开权限口子。不跑超时回收（那是项目页列表的事，详情页每点一个都扫一遍太重）
  */
-export async function 读名单项目(me: { id: string; role?: string }, 字典: 阶段字典): Promise<{ rows: 名单项目[]; 取到上限: boolean }> {
+async function 读名单项目未打码(me: { id: string; role?: string }, 字典: 阶段字典): Promise<{ rows: 名单项目[]; 取到上限: boolean }> {
   // 市场视角：名单和项目页同一圈，但「只看进度」的那些点不进详情，名单里就不列（market-view.ts）
   const 市场 = 企业版() ? await 读市场身份(me.id) : null;
   // 公海项目不进名单（企业版公海只在 /pool，和项目页默认列表一样）；历史负责人回避的都在公海里，也就不用另外排
@@ -1301,8 +1300,8 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
 
 /** 看板「再看一列」：和首屏（读项目列表）同一口径，汇总点开的名单（dz 等）对收窄中的教练照汇总范围，不然首屏 + 再看 < 总数 */
 export async function 读看板一列(...a: Parameters<typeof 读看板一列内>): ReturnType<typeof 读看板一列内> {
-  if (汇总点开的名单(a[1]) && 教练收窄中(await 权限组织(), a[0].id)) return 统计按未收窄范围算(() => 读看板一列内(...a));
-  return 读看板一列内(...a);
+  if (汇总点开的名单(a[1]) && 教练收窄中(await 权限组织(), a[0].id)) return 名字打过码(await 统计按未收窄范围算(() => 读看板一列内(...a)));
+  return 名字打过码(await 读看板一列内(...a));
 }
 
 /**
@@ -1311,6 +1310,7 @@ export async function 读看板一列(...a: Parameters<typeof 读看板一列内
  */
 export async function 读项目列表(...a: Parameters<typeof 读项目列表内>): Promise<Awaited<ReturnType<typeof 读项目列表内>> & { 汇总名单中?: true }> {
   // 汇总名单中：页头据此挂「从汇总点开的名单」标签；开关关着 / 不是收窄中的教练没有这一项，页面逐字不变
-  if (汇总点开的名单(a[1]) && 教练收窄中(await 权限组织(), a[0].id)) return { ...(await 统计按未收窄范围算(() => 读项目列表内(...a))), 汇总名单中: true as const };
-  return 读项目列表内(...a);
+  if (汇总点开的名单(a[1]) && 教练收窄中(await 权限组织(), a[0].id)) return 名字打过码({ ...(await 统计按未收窄范围算(() => 读项目列表内(...a))), 汇总名单中: true as const });
+  return 名字打过码(await 读项目列表内(...a));
 }
+export const 读名单项目 = async (...a: Parameters<typeof 读名单项目未打码>) => 名字打过码(await 读名单项目未打码(...a));

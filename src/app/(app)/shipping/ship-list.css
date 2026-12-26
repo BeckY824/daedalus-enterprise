@@ -1,11 +1,12 @@
 /* 发货待办、开通前已发货批量页（T-1056） */
 .slist-h { margin: 16px 0 0; font-size: var(--fs-body); }
-.slist-row { padding: 12px 0; border-bottom: 1px solid var(--border); }
+.slist-row { padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
 .slist-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slist-acts, .slist-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .slist-acts .ant-input { width: 200px; }
 .slist-acts .slist-note { flex: 1; min-width: 160px; }
 .slist-bar .slist-day { width: 160px; }
+.slist-date { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .slist-pick { display: flex; gap: 12px; align-items: flex-start; }
 .slist-main { min-width: 0; flex: 1; }
 .slist-err { color: var(--danger-text); }

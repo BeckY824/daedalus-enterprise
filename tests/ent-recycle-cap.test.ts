@@ -8,7 +8,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import {
   存回收上限, 读回收上限, 记回收, 撤回收, 回收暂停们, 回收暂停了, 回收暂停问题, 公海自领问题, 解除回收暂停, 月起点, 暂停接收话,
-  回收事件key,
+  回收事件key, 我的回收暂停,
 } from "@/lib/enterprise/recycle-cap";
 import { 参与状态表 } from "@/lib/enterprise/assign-eta";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
@@ -109,6 +109,21 @@ describe("M-公海-78 计次与暂停", () => {
     await 记回收(b, "超时", "b1", new Date(北京月初(t0) - 日)); // 上月最后一天，在启用之后
     await 记回收(b, "超时", "b2", t0);
     expect(await 回收暂停了(b, t0)).toBe(false);
+  });
+  it("首页提示按暂停发生的月份写：当月不带月份；过了月带那个月，次数数那个月的", async () => {
+    const a = await 建人("甲");
+    const 某时 = (月日: string) => new Date(`2000-${月日}T04:00:00.000Z`);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(某时("01-02"));
+    await 设(2, null, true, 某时("01-02"));
+    await 记回收(a, "超时", "h1", 某时("02-10"));
+    await 记回收(a, "超时", "h2", 某时("02-11"));
+    await 记回收(a, "超时", "h3", 某时("02-20"));
+    await 记回收(a, "超时", "h4", 某时("03-05"));
+    expect(await 我的回收暂停(a, 某时("02-25"))).toEqual({ 次数: 3, 由: "系统管理员" });
+    expect(await 我的回收暂停(a, 某时("03-10"))).toEqual({ 次数: 3, 由: "系统管理员", 月: 2 });
+    expect(await 我的回收暂停(a, 某时("05-10"))).toEqual({ 次数: 3, 由: "系统管理员", 月: 2 });
+    vi.useRealTimers();
   });
   it("确认恢复：解除那刻之前的次数不再算，之后再收回又重新数", async () => {
     const a = await 建人("甲");

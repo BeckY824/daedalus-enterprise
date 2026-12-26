@@ -61,7 +61,7 @@ export function 核财务板块写段<T>(段: 财务段, model: string, operatio
   if (新建.some((d) => !段.项目.includes(d.projectId as string)) || 改的.some((d) => d.projectId !== undefined && !段.项目.includes(d.projectId as string))) return 拒();
   const 限: Record<string, unknown>[] = [];
   for (const 批 of 分片(段.项目)) 限.push({ projectId: { in: 批 } });
-  return (operation.startsWith("create") ? args : { ...a, where: 并限定(a.where, 限.length > 1 ? { OR: 限 } : 限[0] ?? { projectId: { in: [] } }) }) as T; // 不能给 { OR: [] }：套进 AND 会被整个丢掉
+  return (operation.startsWith("create") ? args : { ...a, where: 并限定(a.where, 限.length ? { OR: 限 } : { projectId: { in: [] } }) }) as T; // 不能给 { OR: [] }：套进 AND 会被整个丢掉
 }
 /**
  * 这一段里写财务板块的新表：财务名单、生产管理、发运里业务角色是只读管理员的人也要写得进去。

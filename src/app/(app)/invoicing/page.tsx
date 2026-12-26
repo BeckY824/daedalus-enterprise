@@ -1,3 +1,4 @@
+import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { requireUser } from "@/lib/auth";
 import { 读开票页, 读页码, 开票状态们 } from "@/lib/project/invoice-list";
 import { 能导核对表 } from "@/lib/project/recon-export";
@@ -29,7 +30,7 @@ export const dynamic = "force-dynamic";
  * 财务板块开着时页名叫「财务」，分页签 ?tab=待办（默认）/ 总览 / 批次 / 开票；「开票」就是原来整页。
  * 不是财务 / 系统管理员的人打开这个地址给一页「没有权限」的说明（左栏也没有这一项）。读法和范围在 lib/project/invoice-list.ts
  */
-export default async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?: string; keyword?: string; createdFrom?: string; createdTo?: string; page?: string; pageSize?: string; tab?: string }> }) {
+async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?: string; keyword?: string; createdFrom?: string; createdTo?: string; page?: string; pageSize?: string; tab?: string }> }) {
   const me = await requireUser();
   const sp = await searchParams;
   const r = await 读开票页(me, { 状态: sp.status, 关键词: sp.keyword, from: sp.createdFrom, to: sp.createdTo, page: 读页码(sp.page, 1), pageSize: sp.pageSize });
@@ -66,3 +67,5 @@ export default async function InvoicingPage({ searchParams }: { searchParams: Pr
     />
   );
 }
+
+export default 名字打码页(InvoicingPage);

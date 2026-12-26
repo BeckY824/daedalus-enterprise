@@ -6,6 +6,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { calendarDay, calendarDaysBetween } from "@/lib/schedule-date";
 import { 星靠前 } from "@/lib/customer-star-list";
 import type { 星条件键 } from "@/lib/customer-star-filter";
+import { 名字打码器 } from "./name-mask";
 import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
 import { 是同号留痕 } from "./same-number-mark";
 import { 客户沟通汇总 } from "./customer-follow-feed";
@@ -31,14 +32,14 @@ export async function 仅项目待跟ids(me: { id: string; role?: string | null 
   return 表.size ? (await 待跟客户ids(me.id)).filter((id) => 表.has(id)) : [];
 }
 
-/** 「我待跟的」这一页每行补「原定」那句。开 = false 原样返回；不另查库（待跟们 请求内同一份），这一页有公海客户时话里的号码打码 */
+/** 「我待跟的」这一页每行补「原定」那句。开 = false 原样返回；不另查库（待跟们 请求内同一份），话里的号码按公海、按看的人（T-1099）打码 */
 export async function 带到期<T extends { id: string; salesOwnerId: string; pool?: unknown }>(开: boolean, me: string, 行们: T[], 此刻: Date = new Date()): Promise<(T & { 到期?: 到期 })[]> {
   if (!开 || !行们.length) return 行们;
   const 表 = new Map((await 待跟们(me, 此刻)).map((x) => [x.customerId, x]));
-  const 今 = calendarDay(此刻);
+  const 今 = calendarDay(此刻), 打 = await 名字打码器(me);
   return 行们.map((r) => {
     const x = 表.get(r.id);
-    return x ? { ...r, 到期: { ...到期of(x, 今), 下一步: 公海文字打码(x.下一步, !!r.pool), 本人: r.salesOwnerId === me && !r.pool } } : r;
+    return x ? { ...r, 到期: { ...到期of(x, 今), 下一步: 打.名(公海文字打码(x.下一步, !!r.pool), r.id), 本人: r.salesOwnerId === me && !r.pool } } : r;
   });
 }
 
@@ -49,7 +50,7 @@ export async function 带到期<T extends { id: string; salesOwnerId: string; po
  */
 export async function 接力抬头(me: { id: string; role: string }, customerId: string, 此刻: Date = new Date()): Promise<抬头 | null> {
   if (!(await prisma.customer.findFirst({ where: { id: customerId }, select: { id: true } }))) return null;
-  const [序, 页, 公海] = await Promise.all([待跟们(me.id, 此刻), 客户沟通汇总(me, customerId), 在公海的客户们([customerId])]);
+  const [序, 页, 公海, 打] = await Promise.all([待跟们(me.id, 此刻), 客户沟通汇总(me, customerId), 在公海的客户们([customerId]), 名字打码器(me.id)]);
   const 行 = 页.rows.filter((f) => f.type !== "TASK" && f.type !== "REMIND" && !是同号留痕(f.title) && new Date(f.occurredAt) <= 此刻);
   // 只读项目负责人这一格，判藏不藏
   const 挂 = await 看全部(() => 分段查(行.map((f) => f.id), (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, projectNode: { select: { project: { select: { ownerId: true, pooledAt: true } } } } } })));
@@ -61,7 +62,7 @@ export async function 接力抬头(me: { id: string; role: string }, customerId:
   const 遮 = 页.被遮 && (!上 || dayjs(页.被遮.最近).isAfter(上.occurredAt)) ? 页.被遮 : null;
   const x = 序.find((y) => y.customerId === customerId);
   return {
-    原定: x ? 公海文字打码(x.下一步, 公海.has(customerId)) : "",
+    原定: x ? 打.名(公海文字打码(x.下一步, 公海.has(customerId)), customerId) : "",
     上次: 遮 ? `上次 ${日(遮.最近)}：内容看不到` : 上 ? `上次 ${日(上.occurredAt)}：${(上.content || 上.title).replace(/\s+/g, " ").trim() || "只有附件"}` : 行.length ? "接手后还没有沟通" : "还没有沟通记录",
   };
 }

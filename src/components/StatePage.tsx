@@ -43,18 +43,18 @@ export default function StatePage({
     /* 空、404、出错这三张脸都是「没有正文」的结果，它们出现时页面往往刚等过一会儿。
        托一下再出现，比直接砸在屏幕中央温和——人第一眼要读的是那句说明，不是一次闪现。
        整页都是它：灰底 + 一个圆角白块，同别的页（T-0919），调用处不用再包 */
-    <div className="wmod-page"><div className="wmod empty-state">
+    <div className="wmod-page state-page"><div className="wmod empty-state">
       <Rise 第几个={0} className="empty-state-t">{标题}</Rise>
       <Rise 第几个={1} className="empty-state-h">{按句(说明)}</Rise>
       <Rise 第几个={2} className="empty-state-a">
-        {动作 && (
-          <Button type="primary" href={动作.href} onClick={动作.onClick} loading={动作.loading}>
-            {动作.label}
-          </Button>
-        )}
         {次动作 && (
           <Button href={次动作.href} onClick={次动作.onClick}>
             {次动作.label}
+          </Button>
+        )}
+        {动作 && (
+          <Button type="primary" href={动作.href} onClick={动作.onClick} loading={动作.loading}>
+            {动作.label}
           </Button>
         )}
       </Rise>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Image, Select, Spin, Upload } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
+import AttachImage from "@/components/AttachImage";
 import { AudioOutlined, DeleteOutlined, DownloadOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { 合并附件, 沟通附件本人删分钟, 是图片, 是音频, 收的沟通类型含文件, 纪要原文分类, 读大小, type 附件 } from "@/lib/attachment-rules";
 import { 附件类型们 } from "@/lib/enterprise/tri-state-quota";
@@ -128,7 +129,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
           <div className="follow-att-pics">
             {图们.map((a) => (
               <div key={a.id} className="follow-att-pic" title={`${a.name} · ${读大小(a.size)}${a.类型 ? ` · ${a.类型}` : ""}`}>
-                <Image src={`/api/attachments/${a.id}`} alt={a.name} width={64} height={64} style={{ objectFit: "cover" }} />
+                <AttachImage id={a.id} 名={a.name} 边={64} 带名 />
                 {删钮(a)}
               </div>
             ))}

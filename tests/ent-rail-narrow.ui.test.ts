@@ -28,7 +28,7 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import Shell from '@/components/AppShell';import {runJob} from '@/lib/ai-jobs';window.__runJob=runJob;
     const root=createRoot(document.getElementById('root'));window.__route='';window.desktopNav={onGo:()=>()=>{},setCustomerLabel:async()=>true};
-    window.__render=(带AI)=>root.render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><Shell user={{id:'qa',name:'一个名字特别特别长的同事',email:'qa@example.test',role:'ADMIN',title:''}} workspace={{name:'工作区'}} desktop={false} 反馈去向="none" 企业版项目={true} 企业版={true} pane={null} ai={带AI?{models:[]}:null} 要跟={{逾期:3,今天:120}}><div>正文</div></Shell></BusinessProvider></App>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
+    window.__render=(带AI,入口={})=>root.render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><Shell user={{id:'qa',name:'一个名字特别特别长的同事',email:'qa@example.test',role:'ADMIN',title:''}} workspace={{name:'工作区'}} desktop={false} 反馈去向="none" 企业版项目={true} 企业版={true} pane={null} ai={带AI?{models:[]}:null} 要跟={{逾期:3,今天:120}} {...入口}><div>正文</div></Shell></BusinessProvider></App>);`, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -87,8 +87,9 @@ it("1024：只剩图标、居中、当前页高亮、红数在栏内、没有原
     expect(await 项.locator("b").evaluateAll(bs => bs.filter(b => (b as HTMLElement).offsetParent !== null).length)).toBe(0);
     expect(await page.locator(".rail-search > span:not(.anticon)").isVisible()).toBe(false);
     expect(await page.locator(".rail-user b").isVisible()).toBe(false);
-    // 图标水平居中（栏 64，中线 32）
-    const 偏 = await 项.evaluateAll(as => as.map(a => { const i = a.querySelector(".anticon")!.getBoundingClientRect(); return Math.abs(i.left + i.width / 2 - 32); }));
+    // 图标看着居中：左栏只留左边 10、右边 0，正文卡自己再离栏 10（四道缝，19-shell-1207），
+    // 所以中线是「窗口左缘到卡左缘」的中点 (64 + 10) / 2 = 37，不是栏盒子的 32
+    const 偏 = await 项.evaluateAll(as => as.map(a => { const i = a.querySelector(".anticon")!.getBoundingClientRect(); return Math.abs(i.left + i.width / 2 - 37); }));
     expect(Math.max(...偏)).toBeLessThanOrEqual(1);
     // 当前页（客户）高亮
     expect(await page.locator("nav.rail a.rail-item.on").getAttribute("aria-label")).toMatch(/^客户/);
@@ -176,4 +177,65 @@ it("样式文件自查：断点只在 768–1120、不写死色值 / !important 
   expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|!important|title|outline/);
   const tsx = fs.readFileSync(path.resolve("src/components/AppShell.tsx"), "utf8");
   expect(tsx).not.toMatch(/useNarrow\(1120|max-width: 1120|innerWidth\s*[<>]=?\s*1120/);
+});
+
+// 审查丙必改 1：入口全开的账号在矮屏上，「设置」和账号菜单不能掉出屏幕；中间几组自己滚
+const 全开 = { 有开票入口: true, 有发货待办: true, 有教练台入口: true, 有能力矩阵入口: true, 有话术库入口: true, 通知未读: 3 };
+const 角色 = [{ 名: "全开", 入口: 全开 }, { 名: "销售", 入口: { 通知未读: 3 } }];
+for (const { 名, 入口 } of 角色) for (const [w, h] of [[1366, 600], [1440, 900], [1024, 600]] as const) {
+  it(`左栏 ${名} ${w}×${h}：设置和账号在屏内，不出横滚，Tab 到的项看得见`, async () => {
+    const { page, errors } = await 打开("/customers", w);
+    try {
+      await page.setViewportSize({ width: w, height: h });
+      await page.evaluate((o) => (window as unknown as { __render: (a: boolean, o: object) => void }).__render(false, o), 入口);
+      // 发了新版时栏底多出的那张小卡，按 100px 占位
+      if (名 === "全开") await page.locator(".upd-slot").evaluate((el) => { (el as HTMLElement).style.height = "100px"; });
+      for (const 底 of [".rail-settings", ".rail-user"]) {
+        const b = (await page.locator(底).boundingBox())!;
+        expect(b.y + b.height, 底).toBeLessThanOrEqual(h);
+      }
+      const 中 = await page.locator(".rail-mid").evaluate((el) => ({ 滚: el.scrollHeight > el.clientHeight, 横: el.scrollWidth - el.clientWidth }));
+      expect(中.横).toBeLessThanOrEqual(0);
+      if (h === 900) expect(中.滚).toBe(false);
+      // 滚不滚，中间的项和底部的项都一样宽、左右对齐（滚动条不占宽）
+      const [上, 下] = await Promise.all([page.locator(".rail-mid .rail-item").first().boundingBox(), page.locator(".rail-settings").boundingBox()]);
+      expect([上!.x, 上!.width]).toEqual([下!.x, 下!.width]);
+      expect(await page.locator("nav.rail").evaluate((nav) => nav.scrollWidth - nav.clientWidth), "不伸出左栏").toBeLessThanOrEqual(0);
+      // 图标栏：中间这段滚起来了，图标也还在同一条中线上
+      if (w === 1024) expect(Math.max(...await page.locator("nav.rail a.rail-item").evaluateAll(as => as.map(a => { const i = a.querySelector(".anticon")!.getBoundingClientRect(); return Math.abs(i.left + i.width / 2 - 37); })))).toBeLessThanOrEqual(1);
+      // Tab 走完中间几组，每一项聚焦时都整个露在可滚区里，上下还留得出聚焦框
+      const 项 = page.locator(".rail-mid :is(a, button).rail-item");
+      await 项.first().focus();
+      for (let i = 0; i < await 项.count(); i++) {
+        expect(await page.evaluate(() => { const a = document.activeElement!.getBoundingClientRect(), m = document.querySelector(".rail-mid")!.getBoundingClientRect(); return a.top - 2 >= m.top && a.bottom + 2 <= m.bottom && a.left >= m.left && a.right <= m.right; }), `第 ${i} 项`).toBe(true);
+        await page.keyboard.press("Tab");
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
+
+it("左栏矮屏：进页时当前项在滚动区靠后，自己滚到看得见；只滚中间那一段，整页不动", async () => {
+  const 末项 = async (址: string) => {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 600 } }); page.setDefaultTimeout(5000);
+    const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+    await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+    await page.goto(`http://ent.test${址}`);
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate((o) => (window as unknown as { __render: (a: boolean, o: object) => void }).__render(false, o), 全开);
+    await page.locator(".rail-mid a.rail-item").last().waitFor();
+    return { page, errors };
+  };
+  const 先 = await 末项("/customers");
+  const 去 = (await 先.page.locator(".rail-mid a.rail-item").last().getAttribute("href"))!;
+  await 先.page.close();
+  const { page, errors } = await 末项(去);
+  try {
+    expect(await page.locator(".rail-mid .rail-item.on").getAttribute("href")).toBe(去);
+    await expect.poll(() => page.evaluate(() => { const a = document.querySelector(".rail-mid .rail-item.on")!.getBoundingClientRect(), m = document.querySelector(".rail-mid")!.getBoundingClientRect(); return a.top >= m.top && a.bottom <= m.bottom; })).toBe(true);
+    expect(await page.evaluate(() => [document.querySelector(".rail-mid")!.scrollTop > 0, window.scrollY])).toEqual([true, 0]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

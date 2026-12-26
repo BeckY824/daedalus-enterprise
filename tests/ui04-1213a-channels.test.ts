@@ -12,23 +12,22 @@ const 卡样式 = 读("src/app/(app)/channels/chan-kpi-cards.css");
 const TT = /<(?:span|div|a|button|li|td|th|p|h[1-6]|label|Tag|Button|Avatar|Link|i|b|strong|em|section|Badge)\b[^<>]*?\stitle=/g;
 
 describe("1-二-2 KPI 标签 / 说明 / 副标题", () => {
-  it("六格标签都走同一个「标签」：文字一行省略 + ⓘ（antd Tooltip），不再手写两份", () => {
-    expect(面).toContain('<span className="chan-dash-kk-t">{字}</span>');
-    expect(面).not.toMatch(/<span className="chan-dash-kk">[^<{\s]/);
-    for (const 字 of ['标签("总线索")', '标签("商机"', '标签("订单"', '标签("成交额"', '标签("投入 / ROI")']) expect(面).toContain(字);
+  it("六格标签都走公用数字条（UI-1226「数字条」），不再手写标签", () => {
+    expect(面).toContain("<MetricStrip 项={指标}");
+    expect(面).not.toContain("chan-dash-kk");
+    for (const 字 of ['标签: "总线索"', '"SQL 有效线索" : "MQL 有效线索"', '标签: "商机"', '标签: "订单"', '标签: "成交额"', '标签: "投入 / ROI"']) expect(面).toContain(字);
   });
-  it("标签一行：nowrap + 文字省略号，ⓘ 不缩、与文字隔 6px（全 .chan-dash 内，不动 globals）", () => {
-    expect(卡样式).toMatch(/\.chan-dash-kk \{[^}]*display: flex;[^}]*gap: 6px;[^}]*white-space: nowrap/);
-    expect(卡样式).toMatch(/\.chan-dash-kk-t \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap/);
-    expect(卡样式).toMatch(/\.chan-dash-kk > \.chan-dash-q \{[^}]*flex: none/);
+  it("标签一行：nowrap，ⓘ 与文字隔 --s1（公用件），页面样式不动 globals", () => {
+    expect(卡样式).toMatch(/\.chan-dash-nums \.kit-metric-k \{[^}]*white-space: nowrap/);
+    expect(读("src/app/styles/26-kit.css")).toMatch(/\.kit-metric-k \{[^}]*display: inline-flex;[^}]*gap: var\(--s1\)/);
   });
   it("成交额「按进订单的时间」收进 ⓘ；副标题只在多币种时留，单币种不留一行", () => {
-    expect(面).toContain('标签("成交额", "按进订单的时间算');
+    expect(面).toMatch(/标签: "成交额"[^\n]*\n\s*说明: "按进订单的时间算/);
     expect(面).toMatch(/const 成交副行 = 成交段\.length > 1 \? `\+ \$\{成交段\.slice\(1\)\.join\(" · "\)\}` : "";/);
     expect(面).toContain("{成交副行 && <span");
   });
   it("副标题不用 overflow-wrap: anywhere（会把单字甩到下一行），改按词折 + text-wrap: pretty", () => {
-    expect(卡样式).toMatch(/\.chan-dash-kpi \.chan-dash-ks \{[^}]*overflow-wrap: break-word;[^}]*text-wrap: pretty/);
+    expect(卡样式).toMatch(/\.chan-dash-nums \.chan-dash-ks \{[^}]*overflow-wrap: break-word;[^}]*text-wrap: pretty/);
   });
 });
 
@@ -50,7 +49,7 @@ describe("2-一-2d 底表", () => {
   });
   it("页底避让 AI 浮球已有：正文底留 --ai-room，渠道页不在例外里", () => {
     const 坞 = 读("src/app/styles/11-ai-dock.css");
-    expect(坞).toContain(".has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--ai-room) !important; }");
+    expect(坞).toContain(".has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--main-pb, var(--ai-room)) !important; }");
     expect(坞).not.toMatch(/:has\(:is\([^)]*chan-/);
   });
 });

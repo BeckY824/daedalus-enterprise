@@ -8,7 +8,7 @@ import { 分组数SQL, 分组数含隐SQL, type 客户行筛 } from "./unified-p
 import { 缓存分组数, 计数存活毫秒 } from "./pool-count-cache";
 
 /** 公海各组数只取决于这几张表（unified-pool-sql.ts 里 FROM / JOIN 的全部表，CustomerSearch 由触发器跟着 Customer 走）：别的表的写不再让 15 秒的数缓存作废；原生 SQL 写、事务收尾不知道写了谁，照旧全部作废 */
-export const 公海数依赖 = ["Customer", "CustomerPool", "Project", "ProjectMember", "CustomerOwnerLog"] as const;
+export const 公海数依赖 = ["Customer", "CustomerPool", "Project", "ProjectMember", "CustomerOwnerLog", "CustomerPoolRating"] as const;
 
 /**
  * 带关键词的整句 + 参数可以很长（回避名单、项目名对上的 id 名单动辄几十万字符），15 秒内集中搜很多不同的词会把键本身堆成几十 MB：

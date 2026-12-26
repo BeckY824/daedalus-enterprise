@@ -170,7 +170,7 @@ describe("待手工退回超过 3 个工作日没处理：提醒系统管理员�
     expect(await 退回提醒们(老板.id)).toHaveLength(0);
     await 钟上手工退回提醒(北京("2026-12-07T09:00:00"));
     for (const p of [老板, 副管]) expect(await 退回提醒们(p.id)).toHaveLength(1);
-    expect((await 退回提醒们(老板.id))[0].link).toBe("/objections?tab=hand");
+    expect((await 退回提醒们(老板.id))[0].link).toMatch(/^\/objections\?tab=hand&j=./);
     for (const p of [线总管, 组长, 销售, 接手]) expect(await 退回提醒们(p.id)).toHaveLength(0);
   });
 

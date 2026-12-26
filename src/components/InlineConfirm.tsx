@@ -14,7 +14,8 @@
  * 展开后：[一行后果] [确认键（实心）] [取消]。后果那行用危险色（删除这类）或灰（中性的事）；
  * 确认键是这一行唯一的实心块，眼睛直接落在它上面。
  * 3 秒没动静自己收回去（原型「3 秒不点自动复原」）：人多半是点错了然后走开了，一直张着嘴的确认条很吵。
- * 但鼠标停在上面、焦点在里面、或者确认已经发出去在等结果时**不收**——读到一半被收走等于没问。
+ * 但鼠标停在上面、焦点在里面、确认已经发出去在等结果、或者上一下没做成时**不收**——读到一半被收走等于没问，
+ * 没做成的原因多半跟问句摆在一起，收了原因就没了。
  * 确认成了之后这一行怎么收（高度收起、不弹提示）是调用方的事：组件只负责问。
  *
  * 展开时右边的两个键会把原来那行挤开，所以它只放在末尾一列。
@@ -23,6 +24,14 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
+
+/**
+ * 确认条长出来时滚进视野（手机上贴屏底那张卡会藏到底部导航后面）；写在外面＝只在长出来那一下滚。
+ * 不能只写 block: "nearest"：人已在屏内时浏览器不看 scroll-margin，被导航盖着也不滚。先量，挡着了才滚到留白之上。
+ */
+export const 露出来 = (el: HTMLElement | null) => {
+  if (el && el.getBoundingClientRect().bottom > innerHeight - (parseFloat(getComputedStyle(el).scrollMarginBottom) || 0)) el.scrollIntoView({ block: "end" });
+};
 
 export default function InlineConfirm({
   问,
@@ -33,6 +42,7 @@ export default function InlineConfirm({
   毫秒 = 3000,
   开: 外开,
   set开: 外set开,
+  接焦点 = false,
 }: {
   /** 一行后果 / 问句。一句话，不带句号——它和两个键在同一行（「删了进回收站，30 天内可恢复」「删除这条？」） */
   问: string;
@@ -52,12 +62,16 @@ export default function InlineConfirm({
    */
   开?: boolean;
   set开?: (v: boolean) => void;
+  /** 问句是换掉原来那颗键长出来的（从菜单里点进来）：展开就把焦点放到「取消」。收回后还给谁由调用方管 */
+  接焦点?: boolean;
 }) {
   const { 曲线, 时长 } = useMotionTheme();
   const [内开, set内开] = useState(false);
   const 开 = 外开 ?? 内开;
   const set开 = 外set开 ?? set内开;
   const [忙, set忙] = useState(false);
+  /** 上一下确认没做成：问句留着不自动收 */
+  const [没成, set没成] = useState(false);
   /** 鼠标停在上面 / 焦点在里面：不自动收 */
   const [停, set停] = useState(false);
   const 壳 = useRef<HTMLSpanElement>(null);
@@ -69,10 +83,10 @@ export default function InlineConfirm({
   });
 
   useEffect(() => {
-    if (!开 || 停 || 忙) return;
+    if (!开 || 停 || 忙 || 没成) return;
     const t = setTimeout(() => 收起.current(false), 毫秒);
     return () => clearTimeout(t);
-  }, [开, 停, 忙, 毫秒]);
+  }, [开, 停, 忙, 没成, 毫秒]);
 
   // 展开那一下焦点在平时那颗键上（键盘点开的）：挪到「取消」——回车再按一下是退出，不是删除
   const 焦点在里面 = useRef(false);
@@ -80,7 +94,10 @@ export default function InlineConfirm({
   const [上次开, set上次开] = useState(开);
   if (开 !== 上次开) {
     set上次开(开);
-    if (!开) set停(false);
+    if (!开) {
+      set停(false);
+      set没成(false);
+    }
   }
   useEffect(() => {
     if (!开) {
@@ -91,16 +108,21 @@ export default function InlineConfirm({
       }
       return;
     }
+    if (接焦点) {
+      取消键.current?.focus();
+      return;
+    }
     // 只认键盘点开的（:focus-visible）。鼠标点开的不挪：焦点停在问句里会让它一直不收
     const 现在 = document.activeElement;
     if (现在 && 壳.current?.contains(现在) && 现在.matches(":focus-visible")) 取消键.current?.focus();
-  }, [开]);
+  }, [开, 接焦点]);
 
   async function 确认() {
     if (忙) return;
     set忙(true);
     const 因 = await 跑出原因(做);
     set忙(false);
+    set没成(!!因);
     if (!因) {
       焦点在里面.current = false;
       set开(false);
@@ -118,6 +140,8 @@ export default function InlineConfirm({
       ref={壳}
       onKeyDown={(e) => {
         if (e.key === "Escape" && 开) {
+          // 线上 React 根就是 document，对话框头的 Esc 监听也在那上面：stopPropagation 挡不住它，得标成已处理
+          e.preventDefault();
           e.stopPropagation();
           取消();
         }

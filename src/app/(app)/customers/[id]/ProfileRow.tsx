@@ -1,0 +1,23 @@
+"use client";
+
+import { useState } from "react";
+import { useRead资料缺 } from "@/lib/profile-row";
+import { 连体箭头 } from "../../projects/[id]/ProjectFold";
+
+/**
+ * 手机单栏时「客户资料」卡的那一行开关（T-1107）：抬头下面，默认收起，露全称和分配方式。
+ * 宽屏不显示（样式 .cd-profile-row）；收起与否只看样式，卡本身紧跟在这颗按钮后面。
+ */
+export default function ProfileRow({ 名, 全称, 分配方式 }: { 名: string; 全称: string; 分配方式: string }) {
+  const [开, set开] = useState(false);
+  const 缺 = useRead资料缺();
+  return (
+    <button type="button" className="cd-profile-row" data-testid="cust-profile-row" aria-expanded={开} onClick={() => set开(!开)}>
+      <span>{名}</span>
+      <span className="cd-profile-name">{全称}</span>
+      <span className="cd-profile-way">分配方式 {分配方式}</span>
+      {缺 > 0 && <span className="cd-profile-miss">还差 {缺} 项</span>}
+      {连体箭头}
+    </button>
+  );
+}

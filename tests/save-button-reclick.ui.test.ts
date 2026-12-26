@@ -96,8 +96,9 @@ describe("保存键：存成后再点（T-0996）", () => {
     const page = await 开(true);
     await 键(page).click();
     await 到(page, "成了");
-    await page.getByLabel("内容").fill("乙");
+    // 对勾期间表单是锁着的（T-1055），放完才改得动
     await 到(page, "闲");
+    await page.getByLabel("内容").fill("乙");
     await 键(page).click();
     await page.waitForFunction(() => (window as unknown as W).建了.length === 2);
     expect(await 建了(page)).toEqual(["甲", "乙"]);

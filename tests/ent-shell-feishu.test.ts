@@ -51,7 +51,9 @@ describe("设置入口位置（AppShell 结构）", () => {
     expect(菜单).not.toContain("<SettingOutlined");
   });
   it("手机菜单仍有设置（账号菜单去掉后它是手机上唯一的入口）", () => {
-    expect(壳).toContain('{ key: "/settings", icon: <SettingOutlined />, label: "设置" }');
+    // 12-25 改版：手机菜单的项挪到 RailGroups 的 抽屉项（左栏和手机菜单同一份顺序），外壳照用
+    expect(读("src/components/RailGroups.tsx")).toContain('{ key: "/settings", icon: <SettingOutlined />, label: "设置" }');
+    expect(壳).toContain("items={抽屉项(nav,");
   });
 });
 

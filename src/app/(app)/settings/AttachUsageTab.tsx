@@ -1,5 +1,6 @@
 "use client";
 
+import { useNarrow } from "@/lib/roster";
 import { useExposeCount } from "@/components/UseCount";
 import { useEffect, useState } from "react";
 import { Spin, Table, Tooltip } from "antd";
@@ -18,6 +19,8 @@ const 一行 = (v: string) => <Tooltip title={v}><span className="ml-cell">{v ||
 export default function AttachUsageTab({ 查 }: { 查: typeof 查附件占比 }) {
   const [数据, set数据] = useState<附件占比结果 | null>(null);
   const [错, set错] = useState("");
+  // 手机上数字列收窄，首列（部门、文件类型）才读得全
+  const 窄 = useNarrow("(max-width: 767px)");
   const 盯 = useExposeCount("attach-usage-view"); // 露出约 1 秒才计（15b-4）
   useEffect(() => {
     let 废 = false;
@@ -36,9 +39,9 @@ export default function AttachUsageTab({ 查 }: { 查: typeof 查附件占比 })
   const 占 = (b: number) => (总 > 0 ? `${((b / 总) * 100).toFixed(1)}%` : "—");
   const 列 = (首: string) => [
     { title: 首, dataIndex: "名", key: "名", ellipsis: true, render: (v: string) => 一行(v) },
-    { title: "件数", dataIndex: "件数", key: "件数", width: 90, align: "right" as const },
-    { title: "体积", dataIndex: "字节", key: "字节", width: 110, align: "right" as const, render: (v: number) => 体积(v) },
-    { title: "占比", key: "占比", width: 80, align: "right" as const, render: (_: unknown, r: { 字节: number }) => 占(r.字节) },
+    { title: "件数", dataIndex: "件数", key: "件数", width: 窄 ? 56 : 90, align: "right" as const },
+    { title: "体积", dataIndex: "字节", key: "字节", width: 窄 ? 84 : 110, align: "right" as const, render: (v: number) => 体积(v) },
+    { title: "占比", key: "占比", width: 窄 ? 72 : 80, align: "right" as const, className: "nowrap", render: (_: unknown, r: { 字节: number }) => 占(r.字节) },
   ];
   const 人列 = [{ title: "部门", dataIndex: "部门", key: "部门", width: 140, ellipsis: true, render: (v: string) => 一行(v) }, ...列("人")];
   return (

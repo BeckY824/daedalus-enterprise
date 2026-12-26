@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, Checkbox, Modal, Popconfirm, Select } from "antd";
+import { Button, Checkbox, Modal, Select } from "antd";
+import { useConsequence } from "@/components/ConsequenceDialog";
 import { SchemeBar, 说明脚 } from "@/components/SchemeC";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 岗位接任, 读岗位接任们, 读接任快照预览, 撤销岗位接任, type 接任登记 } from "../post-handover-actions";
@@ -16,6 +17,7 @@ import { useOrgShared } from "./org-shared";
  * 弹窗下方列「已登记」（谁 → 谁、时间、操作人），每条可撤销（撤销即时收回可见）；接任者不是市场管理时先提示，仍可登记
  */
 export default function PostHandoverButton({ users, 组织 }: { users: Row[]; 组织: 组织架构 }) {
+  const [问后果, 后果框] = useConsequence();
   const { 刷新, 就地, 提示条 } = useOrgShared(组织);
   const [开, set开] = useState(false);
   const [原, set原] = useState<string | null>(null);
@@ -149,14 +151,17 @@ export default function PostHandoverButton({ users, 组织 }: { users: Row[]; �
                 <div key={x.id} className="post-handover-row">
                   <span className="post-handover-who">{x.原名} → {x.接名}</span>
                   <span className="muted post-handover-meta">{dayjs(x.时间).format("YYYY-MM-DD HH:mm")} · {x.操作人名}</span>
-                  <Popconfirm title="撤销这次接任？" description="接任者将看不到原岗位人名下的停用成员建的客户和项目。" okText="撤销" cancelText="取消" onConfirm={() => 撤(x.id)}>
-                    <Button size="small" type="link" danger data-set-id="member.post_handover.revoke" loading={撤着 === x.id}>撤销</Button>
-                  </Popconfirm>
+                  <Button size="small" danger data-set-id="member.post_handover.revoke" loading={撤着 === x.id} onClick={() => void 问后果({
+                    题: "撤销这次接任？",
+                    后果: [{ 标: "看不到", 级: "警", 话: "接任者将看不到原岗位人名下的停用成员建的客户和项目" }],
+                    是: "撤销", 危: false, 做: () => 撤(x.id),
+                  })}>撤销</Button>
                 </div>
               ))}
             </div>
           )}
         </div>
+        {后果框}
       </Modal>
     </>
   );

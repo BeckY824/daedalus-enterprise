@@ -36,6 +36,12 @@ describe("Windows 字体", () => {
     expect(位('"Daedalus YaHei"')).toBeLessThan(位('"Microsoft YaHei"'));
   });
 
+  it("字体栈里没有 Inter、SF Pro SC，表头与行同高 40", () => {
+    expect(ui).not.toMatch(/\bInter\b|SF Pro SC/);
+    expect(theme).not.toMatch(/\bInter\b|SF Pro SC/);
+    expect(/--th-h:\s*40px/.test(css) && /--row-h:\s*40px/.test(css)).toBe(true);
+  });
+
   it("antd 主题的字体栈和 --font-ui 一字不差", () => {
     const m = /fontFamily:\s*'([^']+)'/.exec(theme);
     expect(m).not.toBeNull();

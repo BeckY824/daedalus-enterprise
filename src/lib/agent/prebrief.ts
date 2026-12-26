@@ -312,6 +312,8 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
   let 展示项目: NonNullable<typeof 项目本体>[];
   // 按客户进入时进不了详情的项目（市场挡 / 创建人只读）：这些项目上挂的沟通也不进速览（客户页沟通有些身份能看，速览同项目详情口径更严）
   const 挡掉项目 = new Set<string>();
+  // 没列进速览的进行中项目：项目进程的条数照样数上；候选取满了 = 数不全
+  let 没列项目: string[] = [], 没数全 = false;
   if (项目本体) {
     展示项目 = [项目本体];
   } else {
@@ -334,7 +336,10 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
       for (const r of 权限行们) if (await 创建人只读看带豁免(prisma, 会话人, 带已加入(r), 组织)) 挡掉项目.add(r.id);
       for (const r of 权限行们) if (项目金额遮(会话人, 组织, { ownerId: r.ownerId, creatorId: r.creatorId, pooledAt: r.pooledAt, 已加入: 带已加入(r).已加入 })) 金额遮 = true;
     }
-    展示项目 = 初筛.filter((p) => !挡掉项目.has(p.id)).slice(0, 项目最多);
+    const 可列 = 初筛.filter((p) => !挡掉项目.has(p.id));
+    展示项目 = 可列.slice(0, 项目最多);
+    没列项目 = 可列.slice(项目最多).map((p) => p.id);
+    没数全 = !仅创建 && 候选.length >= 项目候选上限;
   }
   // 痛点标注设成「藏」的人，痛点不进提示词（同项目详情 load.ts）
   const 痛点藏 = (await 字段权限of(我.id))("痛点标注") === "藏";
@@ -356,7 +361,7 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
   const 别线话 = await 口.沟通空话(cid, 可见, customer.followUps.length);
   if (!customer.followUps.some((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))) && !项目们.length) return { ok: false, error: 别线话 ? `这位客户${别线话}，也没有能用的项目，暂时写不出速览` : 资料不够话.速览 };
 
-  const 进 = await X读进程(userId, 项目们.map((x) => ({ id: x.id, 名称: 净(x.name) })), { 洗: 净 }), 让 = 沟通让出(跟进条数, 进); // 项目进程和沟通共用额度（T-0727）
+  const 进 = await X读进程(userId, 项目们.map((x) => ({ id: x.id, 名称: 净(x.name) })), { 洗: 净, 另数: 没列项目, 没数全, 范围: 项目本体 ? "" : "进行中项目" }), 让 = 沟通让出(跟进条数, 进); // 项目进程和沟通共用额度（T-0727）
   const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source })).slice(0, 让.条数);
   const 编号表 = new Map<number, string>(followUps.map((f, i) => [i + 1, f.id]));
   const timeline = followUps.length ? formatTimeline(followUps, { numbered: true, budget: 让.原文字数 }) : 别线话 ? `（${别线话}；不要写成没联系过，也不要编聊过什么）` : "（还没有沟通记录）";

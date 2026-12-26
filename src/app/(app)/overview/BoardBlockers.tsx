@@ -142,7 +142,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
   ];
   const 下拉们 = 下拉项.map((x) => (
     <FilterSelect
-      key={x.k} aria-label={x.名} className="rbk-sel" popupMatchSelectWidth={x.宽随}
+      key={x.k} aria-label={x.名} className="rbk-sel fp-sel" popupMatchSelectWidth={x.宽随}
       value={x.值 ?? ""}
       onChange={(v: string) => 改多({ [x.k]: v || undefined })}
       options={x.options}

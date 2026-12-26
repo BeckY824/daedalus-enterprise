@@ -218,6 +218,28 @@ describe("接不了：不由系统挑人，交直属上级", () => {
   });
 });
 
+describe("同一条咨询怎么认：两次都没填内容", () => {
+  it("渠道、对接人也相同才算同一次；渠道不同、对接人不同各另记一条", async () => {
+    const c = await 老客户();
+    const 再 = async (分钟后: number, 材料: Parameters<typeof 走重复咨询分支>[4]) => {
+      vi.setSystemTime(在(周三十点, 分钟后 * 分));
+      当(市场);
+      await 以谁的身份(市场.id, () => 走重复咨询分支(市场, c.id, "测试", new Date(), 材料));
+    };
+    const 记们 = async () => (await prisma.entDupeHit.findMany({ where: { customerId: c.id, unbuilt: { not: null } } })).flatMap((x) => 读未建线索(x.unbuilt));
+    await 再(0, { 渠道: "甲渠道" });
+    await 再(1, { 渠道: "甲渠道" });
+    expect((await 记们()).map((x) => x.渠道.名)).toEqual(["甲渠道"]);
+    await 再(5, { 渠道: "乙渠道" });
+    expect((await 记们()).map((x) => x.渠道.名).sort()).toEqual(["乙渠道", "甲渠道"]);
+    await 再(6, { 渠道: "乙渠道" });
+    expect(await 记们()).toHaveLength(2);
+    // 渠道同、对接人不同（带号码认到了联系人）
+    await 再(7, { 渠道: "乙渠道", 撞键: { 类型: "手机号", 值: c.号 } });
+    expect(await 记们()).toHaveLength(3);
+  });
+});
+
 describe("满 90 分钟没指定再提醒", () => {
   it("89 分不提醒；90 分提醒上级和系统管理员各一次；再扫不重复；不带号码、客户名、沟通原文；不自动转人", async () => {
     const c = await 留一条();
