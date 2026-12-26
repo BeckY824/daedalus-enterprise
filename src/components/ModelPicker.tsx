@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { Dropdown } from "antd";
-import { CheckOutlined, DownOutlined } from "@ant-design/icons";
+import { CheckOutlined, DownOutlined } from "@/components/icons";
 import type { ModelOption } from "@/lib/llm";
 
 /**

@@ -3,6 +3,7 @@
 /* antd 的全站配置（中文、主题、两个字的按钮不插空格）放在浏览器端组件里（11-15 列表页瘦身）：
    原来在根布局（服务端）直接写 <ConfigProvider locale theme>，这两个对象（约 7 KB）每个整页 HTML 都要序列化一遍塞进 RSC 负载；
    挪到这里后它们跟着 JS 包走、浏览器缓存，页面里不再带。渲染出来的东西和原来一样 */
+import "@/components/icons/antd";
 import { ConfigProvider, message } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import { themeConfig } from "@/lib/theme";
@@ -16,9 +17,11 @@ if (typeof document !== "undefined") 触屏提示自己收(document);
 
 /* 点按钮时往外扩的那圈品牌色水波也是蓝框，全站关掉（T-0901）。直接调的 Modal.confirm 渲染在组件树外，读不到下面的 ConfigProvider，单独包一层 */
 const 关水波 = { disabled: true };
-ConfigProvider.config({ holderRender: (里) => <ConfigProvider wave={关水波}>{里}</ConfigProvider> });
+// 点钮出来的面板不带小三角：左边线对齐触发钮、离钮 4（UI 三改丙二）
+const 无三角 = { arrow: false };
+ConfigProvider.config({ holderRender: (里) => <ConfigProvider locale={zhCN} theme={themeConfig} button={{ autoInsertSpace: false }} wave={关水波} popover={无三角}>{里}</ConfigProvider> });
 
 export default function AntdConfig({ children }: { children: React.ReactNode }) {
   // 两个字的按钮 antd 默认中间插空格（「客 户」「确 定」），全站不插（10-27 界面统一）
-  return <ConfigProvider locale={zhCN} theme={themeConfig} button={{ autoInsertSpace: false }} wave={关水波}>{children}</ConfigProvider>;
+  return <ConfigProvider locale={zhCN} theme={themeConfig} button={{ autoInsertSpace: false }} wave={关水波} popover={无三角}>{children}</ConfigProvider>;
 }

@@ -12,7 +12,7 @@ const plugin: Plugin = { name: "fill-required-boundaries", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
     const 记=(名,项,改)=>{(window.__存||=[]).push([名,改]);if(window.__抛)throw new Error('unexpected response');const 错=(window.__错||{})[项];if(错)return{ok:false,error:错};return{ok:true,...(window.__自动推到?{自动推到:window.__自动推到}:{})}};
-    export const 编辑项目=async(id,改)=>记('项目',Object.keys(改)[0],改),改项目画像Action=async(id,改)=>记('画像',Object.keys(改)[0],改),勾项目交付=async(id,项)=>记('交付',项,项),补填项目底价=async(id,数,币,看到的)=>{(window.__底价币||=[]).push(币);(window.__底价看到的||=[]).push(看到的??null);return 记('底价','底价',数)};`));
+    export const 编辑项目=async(id,全)=>{const {看到的,...净}=全;(window.__项看到的||=[]).push(看到的);const 改=看到的&&Object.keys(看到的).join()===Object.keys(净).join()?净:{...全,看到的对不上:true};return 记('项目',Object.keys(改)[0],改)},改项目画像Action=async(id,改)=>记('画像',Object.keys(改)[0],改),勾项目交付=async(id,项)=>记('交付',项,项),补填项目底价=async(id,数,币,看到的)=>{(window.__底价币||=[]).push(币);(window.__底价看到的||=[]).push(看到的??null);return 记('底价','底价',数)};`));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -324,6 +324,8 @@ describe("完成节点框：一窗填完", () => {
     await 主按钮(page).click();
     await page.locator("#关了").waitFor();
     expect(await 窗口变量<unknown[]>(page, "__存")).toEqual([["项目", { amount: 125000, currency: "USD" }]]);
+    // 带上的是打开时的旧值，不是刚填的
+    expect(await 窗口变量(page, "__项看到的")).toEqual([{ amount: 0, currency: "USD" }]);
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);

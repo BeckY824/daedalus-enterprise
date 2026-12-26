@@ -1,5 +1,6 @@
 "use client";
 
+import { 级别下拉 } from "@/components/LevelLetter";
 import DatePicker from "@/components/BusinessDatePicker";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { isFormValidationError, requiredText, 电话格验, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
@@ -10,7 +11,7 @@ import OptionInput from "@/components/OptionInput";
 import { useEffect, useRef, useState } from "react";
 import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import SaveButton from "@/components/SaveButton";
 import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Segmented, Row, Select, Space, Spin, Tag, Typography } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@/components/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
 import { dayjs, 成员选项, 带暂停, 独自一人, 可选成员 } from "@/lib/utils";
 import { useMe, 默认负责人 } from "@/lib/me-client";
@@ -678,7 +679,7 @@ function CustomerFormInner({
           <Col span={8}>
             {/* 级别 S/A/B/C（定稿 P5 第 23 条，原来的 D 并进 C）：还是存 extra.level */}
             <Form.Item label="客户级别" name={["extra", "level"]}>
-              <Select allowClear placeholder="没分级" options={级别选项()} />
+              <Select {...级别下拉} allowClear placeholder="没分级" options={级别选项()} />
             </Form.Item>
           </Col>
           <Col span={8}>

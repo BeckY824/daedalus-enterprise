@@ -186,3 +186,22 @@ it("390 宽：没有没做完的批次不出入口；有就能进、不横滚、
   expect(await page.evaluate(() => { const b = document.querySelector(".ant-modal-body")!; return [document.documentElement.scrollWidth <= innerWidth, b.scrollWidth <= b.clientWidth]; })).toEqual([true, true]);
   await page.close();
 });
+
+it("不能接着写的批次：「接着写」灰着、写明原因，撤回照样能点；点的时候才被拒的回到列表、不说「可以接着写」（T-0836）", async () => {
+  const 话 = "开着某个开关，这一批不能接着写，先撤回再重新导入";
+  const 甲 = await 打开(390, { 批次: [{ ...批, 不能写: 话 }] });
+  await 甲.page.getByRole("button", { name: "核对表没做完" }).click();
+  const 行 = 甲.page.locator("[data-batch=b1]");
+  expect(await 行.getByRole("button", { name: "接着写" }).isDisabled()).toBe(true);
+  expect(await 行.getByRole("button", { name: /^撤\s*回$/ }).isDisabled()).toBe(false);
+  expect(await 行.innerText()).toContain(话);
+  expect(await 甲.page.evaluate(() => { const b = document.querySelector(".ant-modal-body")!; return b.scrollWidth <= b.clientWidth; })).toBe(true);
+  await 甲.page.close();
+  const 乙 = await 打开(1280, { 批次: [批], 果: { 写: [{ ok: false, 不能写: true, error: 话 }] } });
+  await 乙.page.getByRole("button", { name: "核对表没做完" }).click();
+  await 乙.page.getByRole("button", { name: "接着写" }).click();
+  await 乙.page.getByRole("alert").getByText(话).waitFor();
+  expect(await 乙.page.locator("[data-batch=b1]").isVisible()).toBe(true);
+  expect(await 乙.page.locator(".ant-modal-body").innerText()).not.toContain("可以接着写");
+  await 乙.page.close();
+});

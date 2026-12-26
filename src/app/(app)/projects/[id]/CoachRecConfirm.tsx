@@ -9,6 +9,7 @@
  * - 销售教练看到的转写、草稿里号码打过码（服务端给的就是打过的）
  */
 import { useState, type ReactNode } from "react";
+import AudioPlayer from "@/components/AudioPlayer";
 import { useRouter } from "next/navigation";
 import { Button, Input, Modal } from "antd";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
@@ -81,7 +82,7 @@ export function CoachRecConfirm({ 录, 数据, 可整理, 关 }: { 录: 录音�
         {行("关联项目", <span className="cth-ellipsis" title={数据?.项目名}>{数据?.项目名 ?? "—"}</span>)}
         {行("关联节点", <span>{数据?.当前节点 || "—"}（当前节点）</span>)}
         {行("录音", 录.能听
-          ? <span className="crec-confirm-audio"><audio className="crec-audio" controls preload="none" src={`/api/coach-rec/${录.id}/audio`} aria-label="回放录音" />{录.时长毫秒 ? <span className="crec-hint">{读时长(录.时长毫秒)}</span> : null}</span>
+          ? <AudioPlayer src={`/api/coach-rec/${录.id}/audio`} label="回放录音" durationMs={录.时长毫秒} />
           : <span className="crec-hint">录音文件不在了</span>)}
         {行("主题", <Input aria-label="主题" className={AI起草 ? "crec-ai" : undefined} maxLength={主题标题上限} showCount placeholder="一句话" value={title} onChange={(e) => setTitle(e.target.value)} />)}
         {行("要点", <Input.TextArea aria-label="要点" className={AI起草 ? "crec-ai" : undefined} maxLength={主题内容上限} autoSize={{ minRows: 4, maxRows: 14 }} placeholder="做得好的、要改进的、下一步建议" value={body} onChange={(e) => setBody(e.target.value)} />)}

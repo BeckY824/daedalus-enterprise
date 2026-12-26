@@ -105,3 +105,7 @@ export type 发货动作 = keyof typeof 发货表;
 
 /** 项目页发货卡的落点（提醒点开到这张卡） */
 export const 发货卡落点 = "project-shipment";
+
+/** 确认钱的动作带上点开时看到的金额和币种，服务端对不上就拒 */
+export type 看到的钱 = { 金额?: number | null; 币种?: string | null };
+export const 金额改过话 = "金额刚改过，刷新再看";

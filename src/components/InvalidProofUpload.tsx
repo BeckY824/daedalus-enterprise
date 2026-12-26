@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Button, Spin } from "antd";
-import { DeleteOutlined, PaperClipOutlined } from "@ant-design/icons";
+import { DeleteOutlined, PaperClipOutlined } from "@/components/icons";
 import { 规整文件名, 超限说明 } from "@/lib/attachment-rules";
 import { 凭证提示话 } from "@/lib/enterprise/invalid-attach-texts";
 

@@ -72,7 +72,10 @@ function LeadVerifyPanel({
   重复线索名,
   项目名,
   类别,
+  外框,
 }: {
+  /** 面板摆在「线索验证」弹窗里时由面板自己出这一个框：点「无效」这些是同一个框换内容，不叠第二层；没给 = 面板直接摆在页面上 */
+  外框?: { 开着: boolean; 关: () => void };
   /** 手写的无效原因归出来的类别（T-1086） */
   类别?: 类别现状;
   /** 看的人不是项目负责人（上级、总管理代办）：原负责人的显示名，退回框按它说（T-0978） */
@@ -283,21 +286,23 @@ function LeadVerifyPanel({
   // 员工反馈 #7「判定依据不明确」：顶上写系统真在用的判法（lead-verify-basis.ts），不另立规矩
   const 依据 = 线索验证依据({ 线索验证必填, 初判即终判: v.初判即终判, 无效交给: v.无效交给, 潜客: v.潜客 });
 
-  return (
+  const 面板 = () => (
     <div id="lead-verify" data-testid="lead-verify">
       {后果框}
-      <div className="lead-verify-basis" data-testid="lead-verify-basis">
-        <div className="lead-verify-basis-h">判定依据</div>
+      <details className="lead-verify-basis" data-testid="lead-verify-basis">
+        <summary className="lead-verify-basis-h">判定依据</summary>
         <ul>
           {依据.有效 && <li data-testid="lead-verify-basis-valid">{依据.有效}</li>}
           <li data-testid="lead-verify-basis-invalid">{依据.无效}</li>
           {依据.培育 && <li>{依据.培育}</li>}
           {依据.复购 && <li data-testid="lead-verify-basis-repeat">{依据.复购}</li>}
         </ul>
-      </div>
+      </details>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
         <span style={{ color: "var(--text-muted)" }}>验证结果：</span>
-        <Tag color={叫法色[v.叫法] ?? "default"} style={{ marginInlineEnd: 0 }} data-testid="lead-verify-verdict">{v.叫法}</Tag>
+        {v.叫法 === "暂未验证"
+          ? <span data-testid="lead-verify-verdict">{v.叫法}</span>
+          : <Tag color={叫法色[v.叫法] ?? "default"} style={{ marginInlineEnd: 0 }} data-testid="lead-verify-verdict">{v.叫法}</Tag>}
         {v.待 && <span style={{ color: "var(--text-muted)" }} data-testid="lead-verify-pending">{等谁[v.待]}</span>}
         {v.无效原因 && <span style={{ color: "var(--text-muted)", overflowWrap: "anywhere", minWidth: 0 }}>无效原因：{v.无效原因}</span>}
         <InvalidProofList 凭证们={无效凭证 ?? []} />
@@ -307,9 +312,9 @@ function LeadVerifyPanel({
         <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           {v.我能 === "初判" && (
             <>
-              {!v.潜客 && !v.隐藏培育 && <Button size="small" disabled={忙} onClick={() => 开("培育")} data-testid="lead-verify-nurture">还需培育</Button>}
-              <Button size="small" danger disabled={忙} onClick={() => 开("无效")} data-testid="lead-verify-invalid">无效</Button>
               {!v.潜客 && 推按钮("有效", () => void 跑这(() => 线索初判Action(projectId, "有效"), "判为有效线索，已推到线索推进"), "lead-verify-valid")}
+              {!v.潜客 && !v.隐藏培育 && <Button size="small" disabled={忙} onClick={() => 开("培育")} data-testid="lead-verify-nurture">还需培育</Button>}
+              <Button size="small" type="text" danger disabled={忙} onClick={() => 开("无效")} data-testid="lead-verify-invalid">无效</Button>
             </>
           )}
           {v.我能 === "销售终验" && (
@@ -382,27 +387,41 @@ function LeadVerifyPanel({
           data-testid="lead-verify-trail"
         />
       )}
-      <Modal
-        open={!!弹框}
-        title={弹框?.title}
-        okText="确定"
-        okButtonProps={{ disabled: !弹框?.ok, loading: 忙, danger: !!弹框?.danger || 框 === "无效" }}
-        onCancel={() => { 稿.丢掉(); 丢弃凭证(凭证); set凭证(null); set框(null); set错(null); }}
-        onOk={async () => {
-          if (!弹框?.ok) return;
-          if (await 弹框.做()) {
-            稿.存好了();
-            set框(null);
-          }
-        }}
-      >
-        {稿.提示}
-        {弹框?.身}
-        {!!弹框 && <框里原因 话={错} />}
-      </Modal>
     </div>
   );
-}
 
-/** 看别人视角时收起写入钮（只读管理员同一套收法） */
+  const 收子框 = () => { 稿.丢掉(); 丢弃凭证(凭证); set凭证(null); set框(null); set错(null); };
+  const 子框钮 = {
+    okText: "确定",
+    okButtonProps: { disabled: !弹框?.ok, loading: 忙, danger: !!弹框?.danger || 框 === "无效" },
+    onOk: async () => {
+      if (!弹框?.ok) return;
+      if (await 弹框.做()) {
+        稿.存好了();
+        set框(null);
+      }
+    },
+  };
+  const 子身 = 弹框 && (
+    <>
+      {稿.提示}
+      {弹框.身}
+      <框里原因 话={错} />
+    </>
+  );
+  if (外框) {
+    return (
+      <Modal open={外框.开着} title={弹框?.title ?? "线索验证"} width={560} destroyOnHidden {...子框钮} footer={弹框 ? undefined : null}
+        cancelButtonProps={{ onClick: 收子框 }} onCancel={() => { if (弹框) 收子框(); set错(null); 外框.关(); }}>
+        {子身 || 面板()}
+      </Modal>
+    );
+  }
+  return (
+    <>
+      {面板()}
+      <Modal open={!!弹框} title={弹框?.title} {...子框钮} onCancel={收子框}>{子身}</Modal>
+    </>
+  );
+}
 export default 看别人时收(LeadVerifyPanel, ({ v }) => ({ v: { ...v, 我能: null, 能撤回: false }, 代判: undefined }));

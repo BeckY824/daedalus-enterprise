@@ -94,7 +94,7 @@ describe("操作日志：写进去的动作、对象都有中文叫法（D6-2）
     expect(动作列).toContain("{动作叫法(v, r.entity)}");
     expect(动作列).not.toMatch(/className="muted"/);
     expect(动作列).toMatch(/width: 144/);
-    const 展开 = 页.match(/expandedRowRender[\s\S]*?\),\n\s*\}\}/)![0];
+    const 展开 = 页.match(/expandedRowRender[\s\S]*?\),\n\s*\} satisfies/)![0];
     expect(展开.indexOf("{r.summary}")).toBeGreaterThan(0);
     expect(展开.indexOf("{r.summary}")).toBeLessThan(展开.indexOf("明细文字(r.detail)"));
     expect(页).toMatch(/rowExpandable: \(r\) => !!\(r\.summary \|\| r\.detail\)/);
