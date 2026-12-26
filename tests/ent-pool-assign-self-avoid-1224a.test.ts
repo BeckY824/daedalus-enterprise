@@ -320,7 +320,7 @@ describe("分配公海：接手人自己放回过的客户只跳过那几位（T
   });
   it("系统管理员分配照旧：整批拒", async () => {
     const 冷 = await 公海客户(销售), 别的 = await 公海客户(系统管理员);
-    expect(await 以(系统管理员, () => 分配公海([冷.id, 别的.id], 销售.id))).toMatchObject({ ok: false, error: expect.stringContaining("天内不能回到") });
+    expect(await 以(系统管理员, () => 分配公海([冷.id, 别的.id], 销售.id))).toMatchObject({ ok: false, error: expect.stringMatching(/^没分：.+天内不能回到/), 挡住: [冷.id] });
     expect(await 在公海(别的.id)).toBe(true);
   });
   it("检查之后、写库之前别人把客户记到接手人头上：写库时再查，只跳过那位", async () => {

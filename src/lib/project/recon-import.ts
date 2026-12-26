@@ -17,6 +17,8 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 本人填过底价话 } from "./settle-words";
 import { 财务能写底价, 算固定 } from "./commission-db";
+import { 补齐不固定提示 } from "./recon-formula-note";
+import type { 公式项目改 } from "./commission-formula-calc";
 import { 赢单日 } from "./order-fx-db";
 import { 规整合同 } from "./contracts";
 import { 多合同开着 } from "./contracts-switch";
@@ -297,6 +299,21 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
   整单停(格们, new Set(外币缺汇率.filter((x) => x.日 === null && 格们.some((g) => g.订单编号 === x.订单编号 && 要汇率的格(g) && g.字段 !== "结算确认状态")).map((x) => x.订单编号)), 外币缺汇率话);
   整单停(格们, 错单, 整单不写话);
 
+  /** 按公式提成的单还要看合同金额、居间费、可开票金额（T-0699）：给出这一次写完之后的数。可开票金额写在补底价之后、确认之前，只补底价时用不上新的 */
+  function 公式项目改of(r: 填行, 有: (头: string) => 计划格 | undefined): 公式项目改 {
+    const 值 = (头: string) => { const g = 有(头); return g?.结果 === "要写" ? g.新 : undefined; };
+    const p = 单们.get(r.订单编号)!, 合同额 = 值("合同金额"), 合同币 = 值("合同币种"), 居间 = 值("居间费"), 可开 = 有("结算确认状态") ? 值("可开票金额") : undefined;
+    const 改合同格 = 格们.filter((g) => g.页 === "合同" && g.订单编号 === p.id && g.结果 === "要写");
+    const 合同行 = 改合同格.length ? [...原行.合同.values()].filter((c) => c.projectId === p.id).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1)).map((c) => {
+      const 新 = new Map(改合同格.filter((g) => g.行编号 === c.id).map((g) => [g.字段, g.新]));
+      return { ...c, status: 新.has("状态") ? "作废" : c.status, amount: (新.get("合同金额") as number | undefined) ?? c.amount, currency: (新.get("合同币种") as string | undefined) ?? c.currency };
+    }) : undefined;
+    return {
+      ...(合同额 !== undefined ? { contractAmount: 合同额 as number, contractCurrency: p.contractCurrency || p.currency } : {}), ...(合同币 !== undefined ? { contractCurrency: 合同币 as string } : {}),
+      ...(居间 !== undefined ? { brokerFee: 居间 as number } : {}), ...(可开 !== undefined ? { invoiceAmountOverride: 可开 as number } : {}), ...(合同行 ? { 合同行 } : {}),
+    };
+  }
+
   // 六、确认和补底价那一刻会不会固定提成：和真的写的时候同一个判断，按写完之后的数算
   const 会固定: string[] = [], 取到汇率后会固定: string[] = [], 不固定: Record<string, number> = {};
   const 待取 = new Map(外币缺汇率.filter((x) => x.日 !== null).map((x) => [x.订单编号, x.币种]));
@@ -309,13 +326,14 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
     const f = await 看全部(() => 算固定(prisma, p.id, 现在, {
       settleAmount: (有("结算金额")?.新 as number | undefined) ?? p.settleAmount, settleCurrency: 币,
       basePrice: (底格?.新 as number | undefined) ?? 底?.basePrice ?? null, basePriceCurrency: 底格 ? 币 : 底?.basePriceCurrency ?? null,
-      会取汇率: 待取.get(p.id) ?? null,
-    }));
+      会取汇率: 待取.get(p.id) ?? null, 项目改: 公式项目改of(r, 有),
+    }, undefined, !!有("结算确认状态")));
     if ("数据" in f) { 会固定.push(p.id); if (待取.has(p.id)) 取到汇率后会固定.push(p.id); }
     else 不固定[f.因] = (不固定[f.因] ?? 0) + 1;
   }
 
   const 写格 = 格们.filter((g) => g.结果 === "要写");
+  提示.push(...await 补齐不固定提示(写格, 单们, (id) => !!底价行.get(id)?.fixedAt || (!!选项.带确认 && 会固定.includes(id))));
   for (const k of Object.keys(作废原因)) if (!写格.some((g) => g.字段 === "状态" && `${g.页}:${g.行编号}` === k)) delete 作废原因[k];
   const 用掉 = new Set(写格.filter((g) => g.字段 === "状态").map((g) => `${g.页}:${g.行号}`));
   const 计数 = { 要写: 0, 已是: 0, 以系统为准: 0, 不写: 0, 暂缓: 0, 单: new Set(写格.map((g) => g.订单编号)).size };

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSaved } from "@/lib/settings-draft";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Button, Card, Select, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { CardSave } from "../SaveBar";
@@ -43,13 +43,28 @@ export default function FieldPermCard({ ctx }: { ctx: OrgCtx }) {
     名: "字段权限", 存: () => 存草(),
     弃: () => set草稿(null),
   });
+  // 放不下（手机、窄窗）时：首列固定；右边还有没露出来的列就在右缘渐隐
+  const [能滚, set能滚] = useState({ 放不下: false, 右: false });
+  const 量 = useCallback((框: HTMLDivElement | null) => {
+    if (!框) return;
+    const 看滚 = () => {
+      const 放不下 = 框.scrollWidth > 框.clientWidth + 1;
+      const 右 = 框.scrollLeft + 框.clientWidth < 框.scrollWidth - 1;
+      set能滚((o) => (o.放不下 === 放不下 && o.右 === 右 ? o : { 放不下, 右 }));
+    };
+    const 看 = new ResizeObserver(看滚);
+    看.observe(框);
+    if (框.firstElementChild) 看.observe(框.firstElementChild);
+    框.addEventListener("scroll", 看滚, { passive: true });
+    return () => { 看.disconnect(); 框.removeEventListener("scroll", 看滚); };
+  }, []);
   return (
       <Card title="字段权限" data-set-find="教练 销售教练 教练字段" extra={字段权限挡 && <span style={{ color: "var(--text-muted)" }}>{字段权限挡}</span>}>
         <p className="muted">
           打开上面的「{规则.字段权限.名}」才生效。每格是这个角色对这个字段能做什么：能改、只能看；电话还能选看不到（页面、导出、AI 助手里都打码）。
           没动过的格都是能改。总管理不受限。「用推荐表」填的是我们建议的默认（成交段渠道、市场只能看，项目组员只改备注），保存后再打开规则。
         </p>
-        <div style={{ overflowX: "auto" }}>
+        <div ref={量} className={`org-field-perm-wrap${能滚.放不下 ? " is-over" : ""}${能滚.右 ? " fade-r" : ""}`}>
           <table className="org-field-perm" data-testid="org-field-perm">
             <thead>
               <tr>
@@ -66,7 +81,7 @@ export default function FieldPermCard({ ctx }: { ctx: OrgCtx }) {
                     <td key={r} className="muted" data-testid={`org-field-perm-coach-${f}`}>{级别名[教练字段级别(f)]}</td>
                   ) : (
                     <td key={r}>
-                      <Select data-set-id="org.field_perm" size="small" style={{ minWidth: 76 }} aria-label={`${角色名[r]} 对「${字段[f].名}」`} disabled={!!字段权限挡 || 忙("字段权限")}
+                      <Select data-set-id="org.field_perm" size="small" className="org-field-perm-sel" aria-label={`${角色名[r]} 对「${字段[f].名}」`} disabled={!!字段权限挡 || 忙("字段权限")}
                         value={字段级别of(表, f, r)} onChange={(v) => 设格(f, r, v)}
                         options={(字段[f].能藏 ? (["改", "看", "藏"] as const) : (["改", "看"] as const)).map((x) => ({ value: x, label: 级别名[x] }))} />
                     </td>

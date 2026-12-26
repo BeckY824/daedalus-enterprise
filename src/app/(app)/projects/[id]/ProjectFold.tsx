@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Button, Dropdown, Space, Tooltip } from "antd";
-import { MoreOutlined } from "@ant-design/icons";
+import { MoreOutlined } from "@/components/icons";
 import { WhyOff } from "@/components/SchemeC";
 import { useLocalPref } from "@/lib/local-pref";
 
@@ -25,6 +25,12 @@ export function useFoldMemo(id: string | undefined, 默认开: boolean): [boolea
 
 type 折叠态 = { 摊开: boolean; 锁开: boolean; 名: string; 控制?: string; 切: () => void };
 const 折叠上下文 = createContext<折叠态 | null>(null);
+
+/** 卡头的钮把表单开在卡身里（「＋ 关联」）时用：这张卡收着就先展开，不然点了什么也看不到。不在折叠壳里 = 什么都不做 */
+export function useUnfold(): () => void {
+  const 折 = useContext(折叠上下文);
+  return () => { if (折 && !折.摊开) 折.切(); };
+}
 
 export function ProjectFold({ id, 名, 开: 外开, set开: 外set开, 默认开 = true, 锁开 = false, 控制, 连体 = false, children }: {
   /** 落点 id（如 #project-follow）挂在这层壳上 */
@@ -85,7 +91,7 @@ export function 计数题(名: string, 数: ReactNode) {
 /** 连体按钮右半的箭头：收起钮和「完成节点 ▾」同一个图标、同一个大小 */
 export const 连体箭头 = (
   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden focusable="false">
-    <path d="M4 6.5 8 10.5 12 6.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M4 6.5 8 10.5 12 6.5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 

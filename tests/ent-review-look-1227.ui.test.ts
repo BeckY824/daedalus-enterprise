@@ -35,7 +35,7 @@ beforeAll(async () => {
     const 长=location.search.includes('short')?'样例客户':'某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域销售中心';
     const 组们=['逾期','逾期','今天','本周','以后'];
     const 行=(n)=>Array.from({length:n},(_,i)=>({
-      key:(i%2?'plan:':'task:')+i, kind:i%2?'plan':'task', id:String(i), 时间:i===n-1?null:'2026-10-'+String(20+(i%9)).padStart(2,'0')+'T09:00:00.000Z', 明确钟点:true,
+      key:(i%2?'plan:':'task:')+i, kind:i%2?'plan':'task', id:String(i), 时间:i===n-1?null:'2000-10-'+String(20+(i%9)).padStart(2,'0')+'T09:00:00.000Z', 明确钟点:true,
       内容:'第'+i+'条：'+长+'的方案回访和报价确认', customerId:'c'+i, customerName:长+i, projectName:i%3?'华东二期产线改造项目'+长:null,
       ownerId:'u1', ownerName:'很长很长的负责人名字', 组:组们[i%5], 去:'/projects/p'+i,
       ...(i===1?{接手自:长+'的原负责人'}:i===2?{接手自:'乙'}:{}),
@@ -72,7 +72,7 @@ async function 打开(o: Record<string, unknown> = {}, width = 1280, 地址 = "/
   await page.addStyleTag({ content: fs.readFileSync(path.resolve("src/app/(app)/overview/review-cards.css"), "utf8") });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
-  await page.locator(".btodo-cards").waitFor();
+  await page.locator(".btodo-strip").waitFor();
   return { page, errors };
 }
 
@@ -123,8 +123,8 @@ it.each([
   const 块 = await page.locator(".btodo-wrap > section").evaluateAll((es) => es.map((e) => e.getBoundingClientRect().bottom));
   const 下 = (await page.locator('[data-testid="board-project-next"]').boundingBox())!;
   const 前 = (await page.locator(".btodo-wrap > section").nth(0).boundingBox())!;
-  expect(Math.round(下.y - 块[块.length - 1])).toBe(16);
-  if (块.length > 1) expect(Math.round((await page.locator(".btodo-wrap > section").nth(1).boundingBox())!.y - (前.y + 前.height))).toBe(16);
+  expect(Math.round(下.y - 块[块.length - 1])).toBe(10); // 模块间距 --wmod-gap
+  if (块.length > 1) expect(Math.round((await page.locator(".btodo-wrap > section").nth(1).boundingBox())!.y - (前.y + 前.height))).toBe(10);
   await page.close();
 });
 
@@ -139,11 +139,11 @@ it("没有逾期项目：待办下面不多出空白", async () => {
 it.each([1366, 1024, 390])("数字卡选中不画框不填色，只卡名加粗换主文字色（%ipx）", async (w) => {
   for (const [i, 卡] of ["overdue", "today", "week", "all"].entries()) {
     const { page } = await 打开(卡 === "all" ? { 看板: {}, 卡 } : { 卡 }, w);
-    const 卡们 = page.locator(".btodo-card");
+    const 卡们 = page.locator(".btodo-strip .kit-metric");
     const 别 = (i + 1) % 4;
-    const 读 = (k: number) => 卡们.nth(k).evaluate((e) => { const c = getComputedStyle(e); const n = getComputedStyle(e.querySelector(".home-card-k")!); return { 影: c.boxShadow, 底: c.backgroundColor, 框: c.outlineStyle, 名色: n.color, 名重: n.fontWeight }; });
+    const 读 = (k: number) => 卡们.nth(k).evaluate((e) => { const c = getComputedStyle(e); const n = getComputedStyle(e.querySelector(".kit-metric-k")!); return { 影: c.boxShadow, 底: c.backgroundColor, 框: c.outlineStyle, 名色: n.color, 名重: n.fontWeight }; });
     const 中 = await 读(i), 平 = await 读(别);
-    expect(await 卡们.nth(i).getAttribute("aria-pressed")).toBe("true");
+    expect(await 卡们.nth(i).locator(".kit-metric-v").getAttribute("aria-pressed")).toBe("true");
     expect(中.影).toBe("none");
     expect(中.底).toBe(平.底);
     expect([中.名重, 平.名重]).toEqual(["600", "400"]);
@@ -153,7 +153,7 @@ it.each([1366, 1024, 390])("数字卡选中不画框不填色，只卡名加粗�
     expect((await 读(i)).影).toBe("none");
     expect((await 读(i)).框).toBe("none");
     await page.keyboard.press("Tab"); await page.keyboard.press("Shift+Tab");
-    expect(await 卡们.nth(i).evaluate((e) => e.matches(":focus-visible") && getComputedStyle(e).backgroundImage.includes("linear-gradient"))).toBe(true);
+    expect(await 卡们.nth(i).locator(".kit-metric-v").evaluate((e) => e.matches(":focus-visible") && getComputedStyle(e).backgroundImage.includes("linear-gradient"))).toBe(true);
     await page.close();
   }
 });

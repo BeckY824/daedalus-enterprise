@@ -61,10 +61,12 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
+/** 页面照 AppShell 套一层正文：手机档的左右内距在它身上，白模块向外扩的 8 落在里面 */
 async function 开(包: string, width: number, 等: string) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  await page.route("http://cust-confirm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+  // 真页面列表外面有 .main 的左右内边距（白模块的 1px 边向外让，贴着视口挂会假撑出 2px）
+  await page.route("http://cust-confirm.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}#root{padding:0 var(--content-pad-x,26px)}</style><main class='main app-content'><div id='root'></div></main>" }));
   await page.goto("http://cust-confirm.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
   await page.locator(等).first().waitFor();
