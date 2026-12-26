@@ -372,6 +372,12 @@ describe("数据页已回款减退款", () => {
     const 退款月 = (await 问(管, 段(40, 50))).data as 答;
     expect(退款月.回款合计).toMatchObject({ 已回款: "¥ 0", 口径: expect.stringContaining("以前到账、这段时间才退的，这里没减") });
     expect(退款月).not.toHaveProperty("退款明细");
+    // 到账 0 条：另给固定话（run.ts 顶掉通用的 0 条话），只讲口径，不带笔数金额；有到账、没按日期问的不给
+    expect((退款月 as { 没有到账?: string }).没有到账).toContain("退款算在原来到账的那天，不算在退款那天");
+    expect((退款月 as { 没有到账?: string }).没有到账).not.toMatch(/有退款|\d/);
+    expect(到账月).not.toHaveProperty("没有到账");
+    await 开(false);
+    expect((await 问(管, 段(40, 50))).data).not.toHaveProperty("没有到账");
   });
   it("X³：外币退款没折算的，说明有几笔没减", async () => {
     const u = (await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(T0), currency: "USD", amount: 100, userId: 销售.id } })).id;

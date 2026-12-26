@@ -28,7 +28,7 @@ import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals
 import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
-import { listCustomers } from "./list-customers"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
+import { listCustomers } from "./list-customers"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
 import { 换分组头句, 补本人句 } from "./follow-mine";
 
@@ -599,7 +599,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       if (!tool.name.startsWith("propose_")) {
         const n = 查询命中数(tool.name, result.data);
         if (n !== undefined) 查询命中们.push(n); 没登记数 = 取没登记数(result.data) ?? 没登记数;
-        const 话 = n !== 0 ? undefined : tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : (result.data as { 本人零位?: unknown }).本人零位;
+        const 话 = n !== 0 ? undefined : (result.data as { 没有到账?: unknown }).没有到账 ?? (tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : (result.data as { 本人零位?: unknown }).本人零位);
         if (typeof 话 === "string" && !空查询话们.includes(话)) 空查询话们.push(话);
         const 排 = (result.data as { 已排除历史导入?: unknown } | null | undefined)?.已排除历史导入;
         if (typeof 排 === "string" && 排 && !排除历史话们.includes(排)) 排除历史话们.push(排);
@@ -902,7 +902,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 空查询话 = () => (空查询话们.length ? 空查询话们.join("\n\n") : 可见范围未找到) + 没登记尾句(没登记数) + (排除历史话们.length ? `\n\n${排除历史话们.join("；")}。` : "");
   if (只有空查询() && !有DSML(text) && !不是答案(text, 工具名单)) {
     ev.onToken?.(空查询话());
-    const 空尾 = 补尾(空查询话(), 范围注);
+    const 空尾 = 去内部编号(补尾(空查询话(), 范围注));
     ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
     return { text: 空尾, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...出同名(ctx), ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
   }
@@ -1036,7 +1036,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   if (写不了 && 声称已写入(text)) ctx.拒了写 = true;
   // 换成固定话的（没答成、没出卡片、空查询）不是没写完，不补写满那句
   const 要说写满 = (写满 || (长文 && 停在半路(text, 长文))) && ![没答成, 没出卡片, 点确认才会改(ctx.proposals.length), 空查询话()].includes(text);
-  text = (头句 ?? "") + 补尾(text, 本轮范围注(范围注, 查过的工具));
+  text = 去内部编号((头句 ?? "") + 补尾(text, 本轮范围注(范围注, 查过的工具)));
   if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   await 补序号([...customers.values(), ...mentioned.values()], ctx);
@@ -1044,4 +1044,4 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   return { text, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...出同名(ctx), ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
 }
 
-export const runAgent = 整轮失败也记(runAgent内); // 整轮抛错补记一条「本地出错」，原样重抛（T-0651）
+export const runAgent = 整轮失败也记(摘编号出口(runAgent内)); // 整轮抛错补记一条「本地出错」，原样重抛（T-0651）

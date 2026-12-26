@@ -18,11 +18,17 @@ import type { Prisma } from "@/generated/prisma";
 import type { AI口 } from "@/lib/enterprise/pool-line-gate";
 
 const 退款最多列 = 30;
+/** 按回款日期问、一条到账都没有时的固定话（run.ts 用它顶掉通用的 0 条话）。只讲口径：有没有退款、几笔、多少钱都不说，那会漏别人的数 */
+const 到账口径 = "；退款算在原来到账的那天，不算在退款那天。记录可能不存在，也可能无权访问（看不到），无法据此区分。";
+export const 没有到账话 = `当前可访问范围内这段时间没有到账${到账口径}`;
+/** 回款日期之外还带了别的条件时用：不能说成这段时间一笔都没有 */
+const 没有符合的到账话 = `当前可访问范围内这段时间没有符合条件的到账${到账口径}`;
+
 /** 模型把回款查询写错时，跟着报错给它的正确写法 */
 export const 按项目名查回款写法 = '。按项目名查回款这样写（「条件」里没有项目字段，走关联）：{"表":"项目回款","关联":{"路径":"项目回款.项目","条件":[{"字段":"项目名称","运算":"包含","值":"项目名"}]}}';
 
-/** @param 口 别线公海出口（where 进来前已套过，这里再套一次不改结果）@param 不计 回填：查到了、但不进合计的到账编号 → 列明细时逐笔标的话 @param 按日期 查询带「回款日期」条件 */
-export async function 回款合计(where: unknown, 本位币: string, 口: AI口, 不计: Map<string, string>, 按日期 = false): Promise<Record<string, unknown>> {
+/** @param 口 别线公海出口（where 进来前已套过，这里再套一次不改结果）@param 不计 回填：查到了、但不进合计的到账编号 → 列明细时逐笔标的话 @param 按日期 查询带「回款日期」条件 @param 另有条件 回款日期之外还有别的条件、关联或页面筛选 */
+export async function 回款合计(where: unknown, 本位币: string, 口: AI口, 不计: Map<string, string>, 按日期 = false, 另有条件 = false): Promise<Record<string, unknown>> {
   const 起算 = await 统计起算条件();
   const 折算 = 回款汇率开着() && 本位币 === "CNY";
   const 条件 = 口.项目下的(where as Prisma.EntProjectPaymentWhereInput);
@@ -57,6 +63,7 @@ export async function 回款合计(where: unknown, 本位币: string, 口: AI口
   const 没减退款 = 退款.filter((r) => r.currency !== 本位币 && !(折算 && (到账.find((x) => x.id === 原到账编号(r.paymentId))?.fxRate ?? 0) > 0)).length;
   const 在公海 = 退款.length ? await 在公海的客户们(到账.map((x) => x.project.customerId)) : new Set<string>();
   return {
+    ...(按日期 && 财务板块开着() && !全部.length ? { 没有到账: 另有条件 ? 没有符合的到账话 : 没有到账话 } : {}),
     回款合计: {
       ...(净.减了退款 ? { 到账合计: 钱(净.已回款 + 已减), 退款合计: 钱(已减), 净回款: 钱(净.已回款) } : { 已回款: 钱(净.已回款) }),
       口径: [

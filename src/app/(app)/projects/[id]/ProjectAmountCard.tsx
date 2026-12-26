@@ -179,7 +179,7 @@ export function 回款行(c: 金额格上下文, 带比 = false) {
     <div {...资料行()}>
       <span {...键}>当前回款</span>
       {们.length ? 钱字(合计文字(按币种合计(净, (x) => x.amount, (x) => x.currency))) : <span className="proj-one">{待填("当前回款")}</span>}
-      {p.回款已退 && <span className="muted" data-testid="proj-pay-refunded">已退 {合计文字(按币种合计(p.回款已退, (x) => x.amount, (x) => x.currency))}</span>}
+      {p.回款已退 && <span className="muted" data-testid="proj-pay-refunded">{钱字(`已退 ${合计文字(按币种合计(p.回款已退, (x) => x.amount, (x) => x.currency))}`)}</span>}
       {比 && (
         <span className="proj-pay-pct muted" data-testid="proj-pay-pct" data-tip={比.比 == null && 比.因 ? 回款比没算话[比.因] : "回款% = 当前回款 ÷ 已确认的结算金额（没有用合同金额）"}>{比.比 == null ? 空值符 : 开票比字(比.比)}</span>
       )}

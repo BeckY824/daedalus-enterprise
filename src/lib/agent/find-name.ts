@@ -205,7 +205,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       条数: 线索.length,
       记录: 线索.map((l) => {
         // 自己的线索给全（纯教练照打）；挂了客户的按那位客户认
-        const 行 = (客: string | null) => ({ 线索: 客 ? 打.名(l.name, 客) : l.name, 联系人: 客 ? 打.名(l.contact, 客) : l.contact, 电话: 号(l.phone), 状态: l.status });
+        const 行 = (客: string | null) => ({ 线索: 客 ? 打.名(l.name, 客) : l.name, 联系人: 客 ? 打.名(l.contact, 客) : l.contact, 电话: 号(l.phone), 状态: l.status, ...(l.customerId ? { 客户id: l.customerId } : {}) });
         if (!打.全藏 && 法.我 && !l.customerId && l.ownerId === 法.我) return 记不打(行(null));
         const 客 = l.customerId ?? 说不清;
         return 记客户(行(客), 客);

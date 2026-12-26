@@ -257,6 +257,30 @@ describe("项目金额总览卡", () => {
     } finally { await page.close(); }
   }, 120_000);
 
+  it.each([1440, 1024, 390])("三种币到账加三种币退款：%i 宽「已退」的字不伸出卡片内容区、每段数字不拆", async (宽) => {
+    const { page, errors } = await open(宽);
+    try {
+      const 币 = [["CNY", 100000], ["USD", 15000], ["EUR", 12000]] as const;
+      const 回款们 = 币.map(([c, n], i) => ({ id: `r${i}`, paidAt: "2000-01-02", currency: c, amount: n * 8, createdAt: "2000-01-02T00:00:00.000Z", userName: "财务甲" }));
+      await 摆(page, { ...角色们.总管理.数据, 回款们, 回款已退: 币.map(([c, n], i) => ({ paymentId: `r${i}`, currency: c, amount: n })) });
+      const 退 = page.getByTestId("proj-pay-refunded");
+      await 退.waitFor();
+      const 量 = await 退.evaluate((e) => {
+        const 体 = e.closest(".ant-card-body") as HTMLElement;
+        const 内右 = 体.getBoundingClientRect().right - parseFloat(getComputedStyle(体).paddingRight);
+        const 范 = document.createRange();
+        范.selectNodeContents(e);
+        return {
+          超: Math.max(...[...范.getClientRects()].map((r) => r.right)) - 内右,
+          段行数: [...e.querySelectorAll(".proj-money-seg")].map((x) => x.getClientRects().length + (x.getBoundingClientRect().height > 40 ? 1 : 0)),
+        };
+      });
+      expect(量.超).toBeLessThanOrEqual(0.5);
+      expect(量.段行数).toEqual([1, 1, 1]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+
   it("回款%：同币种照算（超过 100% 照实写）、不同币种写「—」、没分母写「—」、分母先用已确认的结算金额再用合同金额", async () => {
     const { page, errors } = await open();
     try {
