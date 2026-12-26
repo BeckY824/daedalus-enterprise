@@ -125,7 +125,8 @@ import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaning
 import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码还原 } from "@/lib/name-phone"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 邀请办结, 入组办结, 认领办结, 下一步办结 } from "@/lib/enterprise/notice-settle";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
 
@@ -711,11 +712,11 @@ export async function 看板补必填料(projectId: string): Promise<
     const r = await 读项目详情(me, String(projectId ?? ""));
     if (r.种 !== "有") return { ok: false, error: "这个项目现在看不到，进项目里补" };
     const { p, 能改, 联系人们 } = r.props;
-    return {
-      ok: true, p, 联系人们,
+    return 名字打过码({
+      ok: true as const, p, 联系人们,
       能就地改: 能改 && !p.pooled && !!p.企业版,
       改不了话: p.改不了话 ? p.改不了话 : p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改",
-    };
+    });
   } catch {
     return { ok: false, error: "没读到这个项目，进项目里补" };
   }
@@ -1087,7 +1088,7 @@ export async function 编辑项目(projectId: string, patch: 编辑项目改动)
     // 历史成交・无合同（E-699 第四节 3）：这一单改之前还是「无合同」，这次补填了合同金额 → 额外留一条「谁填的、什么时候填的」，周报单列（lib/project/history-deal-fill.ts）
     const 补填前 = patch && typeof patch === "object" && "contractAmount" in patch && patch.contractAmount != null
       ? await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { source: true, phase: true, contractAmount: true } }))
-      : null;
+      : null;    if (typeof patch?.name === "string" && patch.name.includes("*")) patch = { ...patch, name: 名字打码还原(patch.name, (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { name: true } }))?.name) }; // 名字格回填的是打过码的（T-1099）：没动的号换回原号
     const r = await 改项目(me, projectId, patch);
     if (r.ok && r.变了?.length) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });
@@ -1263,7 +1264,11 @@ export async function 线索代判Action(projectId: string, 步: 验证钟步, �
 /** 总管理判有效后，销售认领继续推，或自己退回公海（算主动退回） */
 export async function 销售认领Action(projectId: string, 继续: boolean, 原因?: string) {
   return 验证一步(projectId, (名) => `项目「${名}」终判有效后${继续 ? "认领继续推进" : "退回公海"}`,
-    (me) => 销售认领(me, projectId, 继续 === true, typeof 原因 === "string" ? 原因 : undefined));
+    async (me) => {
+      const r = await 销售认领(me, projectId, 继续 === true, typeof 原因 === "string" ? 原因 : undefined);
+      if (r.ok) await 认领办结(projectId);
+      return r;
+    });
 }
 
 /** 撤回验证（X-77）：提交验证的人、系统管理员；线索回到提交验证前，之后能改派 */
@@ -1310,6 +1315,7 @@ export async function 回项目邀请(memberId: string, 同意: boolean) {
     if (!企业版()) return { ok: false as const, error: "项目组邀请是企业版的功能" };
     const r = await 回邀请(me, memberId, 同意 === true);
     if (r.ok && r.projectId) {
+      await 邀请办结(r.projectId, me.id);
       await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "同意加入" : "拒绝加入"}${await 组员说法(r.projectId, me.id)}` });
       刷新项目(r.projectId);
     }
@@ -1343,6 +1349,7 @@ export async function 批项目入组申请(memberId: string, 同意: boolean) {
     if (!能力(能力表.项目)) return { ok: false as const, error: "入组申请是企业版的功能" };
     const r = await 批入组申请(me, memberId, 同意 === true);
     if (r.ok && r.projectId && r.申请人 && r.申请于) {
+      await 入组办结(r.projectId, r.申请人);
       await recordAudit({ user: me, action: "update", entity: "ProjectMember", entityId: r.projectId, summary: `${同意 === true ? "批准" : "拒绝"}${await 组员说法(r.projectId, r.申请人)}加入` });
       await 入组申请结果通知(r.projectId, r.申请人, r.项目名 ?? "", 同意 === true, r.申请于);
       刷新项目(r.projectId);
@@ -1358,6 +1365,7 @@ export async function 撤回项目入组申请(projectId: string) {
     if (!(await 开着())) return 没开;
     const r = await 撤回入组申请(me, projectId);
     if (r.ok) {
+      await 入组办结(projectId, me.id);
       await recordAudit({ user: me, action: "delete", entity: "ProjectMember", entityId: projectId, summary: `撤回加入${await 组员说法(projectId, me.id)}的申请` });
       刷新项目(projectId);
     }
@@ -1539,7 +1547,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
       if (r.下次计划id) await recordAudit({ user: me, action: "create", entity: "FollowPlan", entityId: r.下次计划id, summary: `在交付结清的项目「${p?.name ?? ""}」上排了下次回访（${r.下次回访 ?? ""} ${r.下次计划主题 ?? ""}）` });
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       // 客户三态：记了一条沟通（可能还推了节点），马上重算这位的钟（关着不查库，出错不影响保存）
-      await 存沟通后重算三态(p?.customerId);
+      await 存沟通后重算三态(p?.customerId); if (r.写了下一步) await 下一步办结([projectId]);
       刷新项目(projectId, p?.customerId);
     }
     // 这条不算有效沟通，回原因给前端一句轻提示（不拦）：线索正在超时未跟进计时的，不看三态开关、说计时不会停（E-259）；
@@ -1699,7 +1707,7 @@ export async function 改项目沟通(projectId: string, followUpId: string, inp
       版本: input.版本 ?? f.updatedAt.toISOString(),
     }));
     if (!r.ok) return r;
-    const 痕 = 下一步结果.痕;
+    const 痕 = 下一步结果.痕; if (痕) await 下一步办结([projectId]);
     if (痕) await recordAudit({
       user: me, action: "update", entity: "FollowUp", entityId: f.id,
       summary: `改了沟通：项目「${痕.项目}」上的一条沟通，改了${痕.改了.join("、")}（记录人本人提交后 30 分钟内修改，项目上的下一步跟着改）`,
@@ -1791,6 +1799,7 @@ export async function 改项目下一步时间(projectId: string, 新墙钟: str
       summary: `编辑项目「${写出.name}」：下一步时间 ${原字} → ${新字}`,
       detail: { 下一步时间: { 原: 写出.原?.toISOString() ?? null, 新: 新.toISOString() }, 沟通: 写出.沟通 },
     });
+    await 下一步办结([projectId]);
     刷新项目(projectId, 写出.customerId);
     return { ok: true };
   } catch (e) { return 不在了(e); }

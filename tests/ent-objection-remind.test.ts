@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SA
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
@@ -132,8 +133,12 @@ describe("待裁定满 5 个工作日提醒（每满 5 个再提醒，带第 N �
   it("裁定后不再发（维持 / 撤回都一样）", async () => {
     const 行 = await 一条待裁("2026-12-01T10:00:00");
     当(老板);
+    // 消息联动：裁定即标催裁定那几条，别的单不动
+    const 键 = [`objection:${行.id}`, `objection-remind:${行.id}:联动`, "objection:别的单"];
+    await 种消息(老板.id, ...键);
     const r = await 裁定(老板, 行.id, "维持", "说明");
     expect(r.ok).toBe(true);
+    expect(await 读了(...键)).toEqual([true, true, false]);
     await 钟上待裁提醒(北京("2026-12-09T09:00:00"));
     expect(await 提醒们(老板.id)).toHaveLength(0);
   });
@@ -170,7 +175,7 @@ describe("待手工退回超过 3 个工作日没处理：提醒系统管理员�
     expect(await 退回提醒们(老板.id)).toHaveLength(0);
     await 钟上手工退回提醒(北京("2026-12-07T09:00:00"));
     for (const p of [老板, 副管]) expect(await 退回提醒们(p.id)).toHaveLength(1);
-    expect((await 退回提醒们(老板.id))[0].link).toBe("/objections?tab=hand");
+    expect((await 退回提醒们(老板.id))[0].link).toMatch(/^\/objections\?tab=hand&j=./);
     for (const p of [线总管, 组长, 销售, 接手]) expect(await 退回提醒们(p.id)).toHaveLength(0);
   });
 

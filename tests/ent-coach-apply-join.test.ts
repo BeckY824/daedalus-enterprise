@@ -28,6 +28,7 @@ vi.mock("@/lib/prisma", async () => {
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -226,7 +227,11 @@ describe("action 入口与通知", () => {
     expect((await 收(他)).length).toBe(1);
     const m = (await 行(p.id, 纯教))!;
     登(他);
+    // 消息联动：批完只标这位申请人在本项目的申请
+    const 键 = [`apply:${p.id}:${纯教}:联动`, `apply:别的项目:${纯教}:联动`];
+    await 种消息(他, ...键);
     expect(await 批项目入组申请(m.id, true)).toMatchObject({ ok: true });
+    expect(await 读了(...键)).toEqual([true, false]);
     await 等通知推完();
     expect((await 收(纯教)).map((n) => n.title).join("|")).toContain("通过了");
     expect((await 收(纯教)).length).toBe(1);

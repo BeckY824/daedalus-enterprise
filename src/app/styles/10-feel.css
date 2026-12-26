@@ -157,8 +157,7 @@
 
 /* 中栏那份窄名单、跟进计划里的行：整行可点的地方，按下去只让底色深一档。
    行不缩放——一行缩一下会把整列带着晃 */
-.roster-row, .plan-row { transition: background var(--t-fast) var(--ease); }
-.roster-row:active, .plan-row:active { background: var(--hover); }
+.roster-row:active { background: var(--hover); }
 
 /* Segmented（数据页那三段、商机的管道/列表）：滑块用我们这条曲线。
    它自带的那条更软，同屏两种曲线会显得不是一套东西 */
@@ -192,23 +191,25 @@
 .inlc-q:not(:empty) { min-width: 5em; }
 .inlc-q { font-size: var(--fs-min); color: var(--danger-text); }
 .inlc-ask[data-tone="neutral"] .inlc-q { color: var(--text-muted); }
-.inlc-yes, .inlc-no { font: inherit; font-size: var(--fs-min); line-height: 1; border: 1px solid transparent; background: none;
+.inlc-yes, .inlc-no { font: inherit; font-size: var(--fs-min); line-height: var(--lh-none); border: 1px solid transparent; background: none;
   height: 24px; padding: 0 10px; border-radius: var(--r-ctl); cursor: pointer; white-space: nowrap;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }
-.inlc-yes { background: var(--danger); border-color: var(--danger); color: var(--on-ink); font-weight: 600; }
+.inlc-yes { background: var(--danger); border-color: var(--danger); color: var(--on-ink); font-weight: var(--fw-strong); }
 .inlc-yes:hover { filter: brightness(0.94); }
 .inlc-ask[data-tone="neutral"] .inlc-yes { background: var(--brand); border-color: var(--brand); }
 .inlc-no { color: var(--text-muted); }
-.inlc-no:hover { background: var(--hover); color: var(--ink); }
+.inlc-no:hover { background: var(--brand-bg); color: var(--brand); }
 .inlc-yes:active, .inlc-no:active { scale: 0.96; }
 .inlc-yes:disabled { opacity: 0.55; cursor: progress; }
+/* 手机：两颗键挨着、一颗是删除，可点高 44。只在问着的时候高，不改平时的行高 */
+@media (max-width: 767px) { .inlc-yes, .inlc-no { min-height: var(--hit-touch); } }
 
 /* 长按确认（components/HoldConfirm.tsx，替掉原来的滑动确认）。
    危险色描边的键，按住时浅红的底从左往右灌满（--hold-p 0~1，JS 按帧写，不走过渡）；
    松手早了退回去、摇一下；做着转圈；成了换成绿。整颗键撑满一行，手指好找 */
 .hold-btn { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 40px; padding: 0 16px;
   border: 1px solid var(--danger-line); border-radius: var(--r-ctl); background: var(--panel); color: var(--danger-text);
-  font: inherit; font-size: var(--fs-body); font-weight: 600; overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none;
+  font: inherit; font-size: var(--fs-body); font-weight: var(--fw-strong); overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none;
   touch-action: none; -webkit-touch-callout: none;
   transition: border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .hold-btn:hover { border-color: var(--danger); }
@@ -230,16 +231,18 @@
 /* 后果框（components/ConsequenceDialog.tsx）。外壳是 antd Modal（居中、限高、进出场走上面那段 .ant-modal 规则），
    里面：后果分条、每条一个小标签打头；原因是可点的小块；确认键在右、取消在左 */
 .csq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.csq-row { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-body); line-height: 22px; color: var(--ink); min-width: 0; }
+.csq-row { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-body); line-height: var(--lh); color: var(--ink); min-width: 0; }
 .csq-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 /* 人名名单：最多四行，多了自己滚；带名单的框整段也不超出屏幕，确定键总在首屏（T-0427） */
 .csq-names { max-height: 88px; overflow-y: auto; }
 .csq-list:has(.csq-names) { max-height: calc(100dvh - 280px); overflow-y: auto; }
-.csq-tag { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-tag);
-  font-size: var(--fs-min); font-weight: 500; white-space: nowrap; background: var(--hover); color: var(--text-muted); }
-.csq-tag[data-level="危"] { background: var(--danger-bg); color: var(--danger-text); }
-.csq-tag[data-level="警"] { background: var(--warning-bg); color: var(--warning-text); }
-.csq-more { margin-top: 10px; font-size: var(--fs-note); line-height: 1.7; color: var(--ink-soft); overflow-wrap: anywhere; }
+.csq-tag { flex: none; display: inline-flex; align-items: center; gap: 5px;
+  font-size: var(--fs-min); white-space: nowrap; color: var(--text-muted); }
+.csq-tag:is([data-level="危"], [data-level="警"])::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); }
+.csq-tag[data-level="危"] { color: var(--danger-text); }
+.csq-tag[data-level="警"] { color: var(--warning-text); }
+.csq-tag[data-level="警"]::before { background: var(--warning); }
+.csq-more { margin-top: 10px; font-size: var(--fs-note); line-height: var(--lh-loose); color: var(--ink-soft); overflow-wrap: anywhere; }
 .csq-why { margin-top: 14px; }
 .reason-class { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-note); color: var(--text-muted); }
 .reason-class-pick { min-width: 120px; }
@@ -247,7 +250,7 @@
 /* 客户名后面的「已申请删除」（T-1087）：名字省略让位，状态字不缩；手机卡片名那格另压过「子元素一律单行 block」 */
 .cust-delreq, .dl-card-name > .cust-delreq { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .cust-delreq > :first-child { flex: 1 1 0; min-width: 0; }
-.cust-delreq > .ant-tag { flex: none; margin: 0; font-weight: 400; }
+.cust-delreq > .ant-tag { flex: none; margin: 0; font-weight: var(--fw-regular); }
 .csq-why-tip { margin-top: 4px; min-height: 20px; font-size: var(--fs-note); color: var(--text-muted); }
 .csq-why-h { margin-bottom: 6px; font-size: var(--fs-note); color: var(--text-muted); }
 .csq-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -257,10 +260,10 @@
 .csq-chip-wrap { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; text-align: start; }
 .csq-chip:hover { border-color: var(--ink-soft); }
 .csq-chip:active { scale: 0.96; }
-.csq-chip[aria-checked="true"] { border-color: transparent; box-shadow: var(--ring-select); font-weight: 500; }
+.csq-chip[aria-checked="true"] { border-color: transparent; box-shadow: var(--ring-select); font-weight: var(--fw-strong); }
 .csq-chip:disabled { cursor: default; opacity: 0.55; }
 .csq-other { margin-top: 8px; }
-.inv-proof-btn { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font-size: var(--fs-note); line-height: 22px; cursor: pointer; white-space: nowrap; }
+.inv-proof-btn { flex: none; padding: 0; border: 0; background: none; color: var(--act); font-size: var(--fs-note); line-height: var(--lh-loose); cursor: pointer; white-space: nowrap; }
 .inv-proof-btn:hover { color: var(--brand-deep); }
 .inv-proof-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: min(320px, 70vw); }
 .inv-proof-list li { min-width: 0; }
@@ -275,7 +278,7 @@ span.verify-proof { margin-inline-start: var(--s2); }
 .csq-proof .csq-more { margin-top: 6px; }
 .csq-proof .csq-err { margin-top: 8px; }
 .csq-ack { margin-top: 14px; }
-.csq-err { margin-top: 12px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--danger-bg); color: var(--danger-text); font-size: var(--fs-note); line-height: 1.6; overflow-wrap: anywhere; }
+.csq-err { margin-top: 12px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--danger-bg); color: var(--danger-text); font-size: var(--fs-note); line-height: var(--lh); overflow-wrap: anywhere; }
 .csq-foot { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 /* 手写原因那一格所在的弹窗、AI 草稿卡（含合并确认清单）、冷项目卡：确认那排钮手机上 44 高（T-1086）。认 .csq-why-tip：只有手写格有，点选胶囊也叫 .csq-why，照旧 */
 @media (max-width: 767px), (pointer: coarse) { .ant-modal:has(.csq-why-tip) :is(.ant-modal-footer, .csq-foot) .ant-btn, :is(.prop, .pbat):has(.csq-why-tip) > .prop-foot > :is(.prop-ok, .prop-no), .cd-cold-choice-write:has(.csq-why-tip) > .ant-btn { min-height: var(--hit-touch); } }
@@ -288,11 +291,11 @@ span.verify-proof { margin-inline-start: var(--s2); }
 body:has(.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open) { --fb-top: calc(var(--modal-gap) + 64px); }
 @media (max-width: 767px) { body:has(.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open) { --fb-top: calc(env(safe-area-inset-top, 0px) + 64px); } }
 /* antd message 在「有新版本」条下面同样让 36px（撤销条那条规则同款） */
-body:has(.update-bar) .ant-message { margin-top: 36px; }
+body:has(.update-bar.is-error) .ant-message { margin-top: 36px; }
 .undo-bar { position: fixed; left: 50%; top: var(--fb-top); z-index: 1060; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px;
-  border-radius: var(--r-card); border: 0; box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
-  background: var(--panel);
+  border-radius: var(--r-pop); border: 0; box-shadow: var(--shadow-pop);
+  background: var(--pop-bg);
   font-size: var(--fs-body); color: var(--ink); animation: undo-in var(--t) var(--ease-spring) both; }
 .undo-bar[data-out] { animation: undo-out var(--t-fast) var(--ease) both; pointer-events: none; }
 .undo-ic { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sc-ok); }
@@ -300,19 +303,19 @@ body:has(.update-bar) .ant-message { margin-top: 36px; }
 .undo-bar[data-state="挡了"] .undo-t, .undo-bar[data-state="没成"] .undo-t, .undo-bar[data-state="半"] .undo-t { color: var(--danger-text); }
 .undo-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 撤成了一部分（「已撤销 2 位；1 位负责人刚被别人改过…」）：整句就是要读的原因，折行不截（复审 11-26 M2）；「撤销不了：原因」同样（T-0926，390 宽原来截掉后半句的出路） */
-.undo-bar:is([data-state="半"], [data-state="挡了"]) .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
+.undo-bar:is([data-state="半"], [data-state="挡了"]) .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: var(--lh); padding-block: 4px; }
 /* 带限时那句（领取后「请在 X 前记录一条有效沟通」，E-577）、退回公海有几位没放的原因（T-0902）：整句折行读完，不上红色。
    条靠 left: 50% 居中，自动宽度只有半个屏，390 宽折成一字一行：折行的按内容撑开，封顶照旧是 max-width */
 .undo-bar[data-wrap], .undo-bar:is([data-state="半"], [data-state="挡了"]) { width: max-content; }
-.undo-bar[data-wrap] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
+.undo-bar[data-wrap] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: var(--lh); padding-block: 4px; }
 .undo-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; justify-content: center; padding: 0 12px; border: 0; border-radius: var(--r-tag);
-  background: transparent; font: inherit; font-size: var(--fs-body); font-weight: 600; color: var(--brand); cursor: pointer;
+  background: transparent; font: inherit; font-size: var(--fs-body); font-weight: var(--fw-strong); color: var(--act); cursor: pointer;
   transition: background var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }
 .undo-btn:hover { background: var(--brand-bg); }
 .undo-btn:active { scale: 0.96; }
 .undo-btn:disabled { cursor: progress; opacity: 0.7; }
 .undo-ring { flex: none; margin-right: 4px; }
-.undo-ring circle { fill: none; stroke-width: 2; }
+.undo-ring circle { fill: none; stroke-width: 2; stroke-linecap: round; }
 .undo-ring-bg { stroke: var(--line); }
 .undo-ring-fg { stroke: var(--brand); stroke-dasharray: 37.7; stroke-dashoffset: 0; animation: undo-ring var(--undo-ms, 5s) linear forwards; }
 .undo-bar[data-paused] .undo-ring-fg, .undo-bar[data-state="撤着"] .undo-ring-fg { animation-play-state: paused; }
@@ -322,19 +325,19 @@ body:has(.update-bar) .ant-message { margin-top: 36px; }
 /* antd message（保存失败、背调、不计入提醒……）同一套：顶部居中白条 + 左侧语义圆点，不要彩底彩边；
    位置由 App 的 message.top = var(--fb-top) 给（layout.tsx） */
 :root:root .ant-message .ant-message-notice-content {
-  padding: 10px 16px; border-radius: var(--r-card); box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
+  padding: 10px 16px; border-radius: var(--r-ctl); box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
   font-size: var(--fs-body); color: var(--ink);
 }
 :root:root .ant-message .ant-message-custom-content { display: inline-flex; align-items: center; gap: 10px; }
 :root:root .ant-message .ant-message-custom-content > .anticon {
-  flex: none; width: 8px; height: 8px; margin: 0; border-radius: 50%; font-size: 0; line-height: 0; overflow: hidden; background: var(--sc-info);
+  flex: none; width: 8px; height: 8px; margin: 0; border-radius: 50%; font-size: 0; line-height: var(--lh-none); overflow: hidden; background: var(--sc-info);
 }
 :root:root .ant-message .ant-message-custom-content > .anticon > * { display: none; }
 :root:root .ant-message .ant-message-success > .anticon { background: var(--sc-ok); }
 :root:root .ant-message .ant-message-warning > .anticon { background: var(--sc-warn); }
 :root:root .ant-message .ant-message-error > .anticon { background: var(--sc-err); }
-/* 顶上已经有「有新版本」那条（.update-bar，top 6px）时，撤销条让到它下面，不叠在一起 */
-body:has(.update-bar) .undo-bar { margin-top: 36px; }
+/* 顶上已经有动作报错那条（.update-bar.is-error，top 6px）时，撤销条让到它下面，不叠在一起 */
+body:has(.update-bar.is-error) .undo-bar { margin-top: 36px; }
 @keyframes undo-in { from { opacity: 0; transform: translate(-50%, -16px) scale(0.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 @keyframes undo-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes undo-ring { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 37.7; } }
@@ -344,7 +347,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
   transition: width var(--t) var(--ease-spring), background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .save-btn[data-state="存着"] { padding-inline: 0; cursor: progress; }
 .save-in { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
-.save-tick path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12;
+.save-tick path { fill: none; stroke: currentColor; stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12;
   animation: save-tick var(--t) var(--ease) forwards; }
 @keyframes save-tick { to { stroke-dashoffset: 0; } }
 .ant-btn.save-btn[data-state="成了"], .ant-btn.save-btn[data-state="成了"]:hover { background: var(--success); border-color: var(--success); color: var(--on-ink); }
@@ -386,7 +389,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
   --sc-mist: var(--shell-nav-hover);
   --sc-bar-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.05);
   --sc-edge: 0 0 0 0.5px var(--line-soft);
-  --sc-glass: color-mix(in srgb, var(--panel) 86%, transparent);
+  --sc-glass: var(--pop-bg); /* 跟着 --pop-bg 半透明（12-25） */
   --fp-shadow: var(--sc-edge), var(--sc-bar-shadow); --fp-shadow-hover: var(--sc-edge), 0 2px 10px rgb(0 0 0 / 0.09); --fp-h: 32px; /* 列表筛选胶囊 */
 }
 /* 手机：避开安全区和 48px 顶栏 */
@@ -403,6 +406,8 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .ant-modal-wrap .ant-modal .ant-modal-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain;
   /* 横向是裁掉的，所以里面的长串得自己能断开：没空格的长名字、长网址原来超出去的那一截直接看不见，也没有滚动条 */
   overflow-wrap: anywhere; }
+/* 滚动条贴弹窗边：正文左右撑满弹窗、内边距挪进正文里，输入框离滚动条就有 24px。确认框和自己清了内边距的快捷面板不动 */
+.ant-modal-wrap .ant-modal:not(.ant-modal-confirm, .cmdk-root *) .ant-modal-body { margin-inline: -24px; padding-inline: 24px; }
 /* 弹窗里的宽表：在自己那块里横着滚，不被上面那条静默裁掉 */
 .ant-modal-wrap .ant-modal .ant-modal-body .ant-table-content { overflow-x: auto; }
 /* 中间能滚以后，最后一个表单项的下边距不再和底栏的上边距叠在一起，按钮上方会多出 12px 空白；
@@ -425,6 +430,11 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 @media (max-width: 767px) {
   /* 手机上贴着上边更好按（拇指够得着），而且键盘弹起来时不会把框顶出屏幕 */
   .ant-modal-wrap { align-items: flex-start; padding-top: 24px; }
+  /* 只有不带输入框的确认框贴底成底部卡、左右铺满、只圆上两角（12-25 改版）；带输入框的一律照上面靠上 */
+  .ant-modal-wrap:has(.ant-modal-confirm):not(:has(textarea, input:not([type="checkbox"], [type="radio"]), [contenteditable="true"])) { align-items: flex-end; padding-top: 0; }
+  .ant-modal-wrap:has(.ant-modal-confirm):not(:has(textarea, input:not([type="checkbox"], [type="radio"]), [contenteditable="true"])) .ant-modal.ant-modal-confirm { min-width: 100%; max-width: 100%; }
+  .ant-modal-wrap:has(.ant-modal-confirm):not(:has(textarea, input:not([type="checkbox"], [type="radio"]), [contenteditable="true"])) .ant-modal.ant-modal-confirm .ant-modal-container {
+    max-height: calc(100dvh - var(--modal-gap)); border-radius: var(--r-pop) var(--r-pop) 0 0; padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)); }
 }
 
 
@@ -434,7 +444,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 /* 只挑**直接**子元素那句说明。写成 `.rec-ai-idle span` 的话，
    antd 按钮把自己的文字也放在一个 span 里——「生成简报」四个字会被染成灰色、
    字号还被压小，压在蓝底上等于看不见（2026-09-18 报上来的） */
-.rec-ai-idle > span:not(.why-off) { font-size: var(--fs-min); color: var(--text-muted); line-height: 1.6; }
+.rec-ai-idle > span:not(.why-off) { font-size: var(--fs-min); color: var(--text-muted); line-height: var(--lh); }
 
 
 /* 带字数统计的多行输入（业务简介）。antd 把「x/500」绝对定位在框子下面那一行，
@@ -451,7 +461,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .qt-head { font-size: var(--fs-min); color: var(--text-muted); }
 .qt-num { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-note); color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qt-hint { margin: 2px 0 0; font-size: var(--fs-min); color: var(--text-muted); }
-.qt-use { margin-left: var(--s2); padding: 0; border: 0; background: none; font: inherit; color: var(--brand); cursor: pointer; }
+.qt-use { margin-left: var(--s2); padding: 0; border: 0; background: none; font: inherit; color: var(--act); cursor: pointer; }
 .qt-use:hover { text-decoration: underline; }
 .qt-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1px solid var(--line-soft); font-size: var(--fs-note); color: var(--text-muted); }
 .qt-foot b { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -460,7 +470,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .qt-his .qt-use { margin-left: 0; }
 .qt-his ul { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
 .qt-his li { display: flex; gap: var(--s2); align-items: baseline; min-width: 0; }
-.qt-his b { color: var(--ink-soft); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qt-his b { color: var(--ink-soft); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .qt-his-d { flex: none; font-variant-numeric: tabular-nums; }
 .qt-his-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -474,36 +484,38 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
    一行小字 + 两颗小键，不画卡片、不占标题 */
 .biz-preset { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;
   padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
-.biz-preset > span { font-size: var(--fs-note); color: var(--ink); font-weight: 500; }
+.biz-preset > span { font-size: var(--fs-note); color: var(--ink); font-weight: var(--fw-strong); }
 .biz-preset > i { font-style: normal; font-size: var(--fs-min); color: var(--text-muted); }
 /* 套了预设还没保存：就在这一行说，并给保存 / 放弃（审查 D7）。淡入，不位移 */
 .biz-preset > .biz-preset-todo { display: inline-flex; align-items: center; gap: var(--s1); margin-left: var(--s1);
   padding: 2px 4px 2px 10px; border-radius: var(--r-ctl); background: var(--warning-bg); border: 1px solid var(--warning-line);
-  color: var(--warning-text); font-weight: 400; animation: biz-todo-in var(--t) var(--ease) both; }
+  color: var(--warning-text); font-weight: var(--fw-regular); animation: biz-todo-in var(--t) var(--ease) both; }
 @keyframes biz-todo-in { from { opacity: 0; } to { opacity: 1; } }
 
 
 /* AI 接入底下的 MCP 那一小块。和上面的表单隔开：它不是一个配置项，是一个开关加一条命令 */
 .mcp-block { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--line-soft); }
-.mcp-block h4 { margin: 0 0 4px; font-size: var(--fs-note); font-weight: 600; color: var(--ink); }
+.mcp-block h4 { margin: 0 0 4px; font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--ink); }
 .mcp-block h4 .ant-switch { margin-left: 12px; }
 /* 开关关着的底色 --toggle-off（antd 默认是 25% 黑），开着是品牌色 */
 :root:root .ant-switch:not(.ant-switch-checked) { background: var(--toggle-off); }
+/* 关着时底是浅灰（--toggle-off），白的「关」字只有 1.7：浅色下换正文黑；深色的底够深，白字照旧 */
+html:root:not([data-mode="dark"]) .ant-switch:not(.ant-switch-checked) .ant-switch-inner > span { color: var(--ink); }
 :root:root .ant-switch:not(.ant-switch-checked):not(.ant-switch-disabled):hover { background: var(--field-line-hover); }
-.mcp-block p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: 1.7; max-width: 60ch; }
+.mcp-block p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: var(--lh-loose); max-width: 60ch; }
 /* 命令要能一眼看出是「拿去粘贴的一整条」：等宽、可横滚、不折行 */
 .mcp-cmd { display: flex; align-items: center; gap: var(--s2); padding: 8px 10px; margin-bottom: 8px;
-  background: var(--workbench); border: 1px solid var(--line); border-radius: var(--r-card); }
+  background: var(--workbench); border: 1px solid var(--line); border-radius: var(--r-ctl); }
 .mcp-cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: var(--fs-min);
   font-family: var(--font-mono); color: var(--ink); }
 .mcp-hint { margin-bottom: 10px; }
-.mcp-cmd-k { margin: 4px 0 6px; font-size: var(--fs-min); font-weight: 600; color: var(--ink); }
+.mcp-cmd-k { margin: 4px 0 6px; font-size: var(--fs-min); font-weight: var(--fw-strong); color: var(--ink); }
 .mcp-hint code { font-size: var(--fs-min); font-family: var(--font-mono); }
 /* 语音转文字（录音点评 PR4，settings/AsrCard.tsx）：状态是「项：值」两列，窄屏照样两列（值折行） */
 .asr-switch { margin-left: 12px; }
 .asr-status { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0; font-size: var(--fs-min); }
 .asr-status dd { margin: 0; overflow-wrap: anywhere; }
-.asr-status dd.asr-full { color: var(--danger-text); font-weight: 600; }
+.asr-status dd.asr-full { color: var(--danger-text); font-weight: var(--fw-strong); }
 .asr-bad { color: var(--danger-text); }
 .asr-big { display: grid; gap: 4px; margin: 8px 0; font-size: var(--fs-min); }
 .asr-test-hint { margin-left: 8px; }
@@ -511,8 +523,8 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 
 /* 业务配置底下的演示数据那一小块。和表单隔开：它不是一个配置项，是一个动作 */
 .biz-demo { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--line-soft); }
-.biz-demo h4 { margin: 0 0 4px; font-size: var(--fs-note); font-weight: 600; color: var(--ink); }
-.biz-demo p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: 1.7; max-width: 52ch; }
+.biz-demo h4 { margin: 0 0 4px; font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--ink); }
+.biz-demo p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: var(--lh-loose); max-width: 52ch; }
 
 /* 系统里把「减弱动态效果」打开的人，这里一律按不动处理。
    这一条放在文件最后，为的是压过上面所有的 transition / animation——

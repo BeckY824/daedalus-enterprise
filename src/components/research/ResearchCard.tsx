@@ -16,9 +16,9 @@
  * 动效只表达真实进度：每个变化都对应一条事件（lib/research/types.ts 研究事件）。
  * 时长、曲线一律取 useMotionTheme()；开了「减弱动态」时 MotionConfig 撤位移，样式表撤扫光（research.css 末尾）。
  */
+import { RightOutlined } from "@/components/icons";
 import { 首字符 } from "@/lib/utils";
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useState } from "react"; import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { useMotionTheme } from "@/components/MotionTheme";
@@ -62,13 +62,13 @@ function TypeOut({ text, className }: { text: string; className?: string }) {
 function ToolIcon({ kind }: { kind: "search" | "read" }) {
   return kind === "search" ? (
     <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden>
-      <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
     </svg>
   ) : (
     <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden>
-      <path d="M4 1.75h5.5L12.25 4.5v9.75H4z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
-      <path d="M6 7.5h4M6 10h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path d="M4 1.75h5.5L12.25 4.5v9.75H4z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round" />
+      <path d="M6 7.5h4M6 10h4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -99,7 +99,7 @@ export function ToolCard({ t }: { t: 工具事件 }) {
             {t.ms ? <span className="rs-tool-ms"> · {(t.ms / 1000).toFixed(1)}s</span> : null}
           </span>
         )}
-        {有来源 && <span className={`rs-chev ${开 ? "rs-open" : ""}`}>›</span>}
+        {有来源 && <span className={`rs-chev ${开 ? "rs-open" : ""}`}><RightOutlined aria-hidden /></span>}
       </button>
       <AnimatePresence initial={false}>
         {开 && (

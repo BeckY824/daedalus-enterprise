@@ -218,6 +218,25 @@ describe("超过 500 条：总数、翻页、排序", () => {
     expect((await 翻到底(人们.总管理, { ...筛, sort: "created-desc" }, 10)).行.map((r) => r.id)).toEqual(旧排(筛后默认, "created-desc").map((r) => r.id));
   });
 
+  it("按预计成交排（升、降）每页 30 翻到底：有值的单调，没填的全在末尾且跨多页，同一天最近改过的在前", async () => {
+    const 每页 = 30;
+    for (const sort of ["deal-asc", "deal-desc"]) {
+      const { 行 } = await 翻到底(人们.总管理, { sort }, 每页);
+      const 日 = 行.map((r) => r.expectedDealAt ?? null);
+      const 首空 = 日.indexOf(null);
+      const 有值 = 日.slice(0, 首空) as string[];
+      expect(日.slice(首空).every((x) => x === null), `${sort} 空值全在末尾`).toBe(true);
+      // 空值跨好几页，否则测不出分页接缝
+      expect(日.length - 首空, sort).toBeGreaterThan(每页 * 2);
+      const 应 = [...有值].sort();
+      expect(有值, `${sort} 单调`).toEqual(sort === "deal-asc" ? 应 : 应.reverse());
+      expect(new Set(有值).size, sort).toBeLessThan(有值.length);
+      // 同一天（含都没填）的一段里 updatedAt 倒序
+      const 乱 = 行.filter((r, i) => i > 0 && 日[i] === 日[i - 1] && r.updatedAt > 行[i - 1].updatedAt).map((r) => r.name);
+      expect(乱, `${sort} 同日次序`).toEqual([]);
+    }
+  });
+
   it("看板：列头的数和金额按全部算（不是这一页），卡片只是这一页", async () => {
     const d = await 新(人们.总管理, { pageSize: "20" });
     const 全 = (await 翻到底(人们.总管理, {}, 100)).行;

@@ -1,5 +1,6 @@
 "use client";
 
+import BackToList from "@/components/BackToList";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -110,7 +111,7 @@ export default function DeleteRequestsView({ 待处理, 我的, 能处理, 能�
   return (
     <div className="wmod-page">
       {框}
-      <PageHead title="删除申请" />
+      <PageHead 返回={<BackToList 不看最近 />} title="删除申请" />
       {没成.length > 0 && (
         <div className="sc-bar-multi">
           <SchemeBar kind="warn" label="没处理成" role="alert" actions={<SchemeAct onClick={() => set没成([])}>知道了</SchemeAct>}>

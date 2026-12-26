@@ -24,6 +24,7 @@ import { 是老单 } from "./order-age";
 import { 算进了 } from "./cancel-revert";
 import { beijingDay } from "@/lib/business-clock";
 import { 写订单金额, 没确认, 已核取消话 } from "./order-write";
+import { 过节点订单低价话, 订单金额带到预计 } from "./platform-amount";
 import { 只财务话, 作废批次话, 作废不能加单话, 进批锁话, 有到账不能作废话, 流水号重复话, 没开话, 批不在话, 到账不在话, 别人先点话, 到账多了话, 已结清话 } from "./platform-words";
 export { 只财务话, 作废批次话, 作废不能加单话, 进批锁话, 有到账不能作废话, 流水号重复话 };
 
@@ -100,17 +101,21 @@ export async function 填订单金额(me: 操作人, projectId: string, x: { amo
   if (amount == null) return 拒("订单金额要大于 0");
   if (!是币种(x.currency)) return 拒("币种不认得");
   const currency = x.currency, { p, org } = 头;
-  return 头.写(() => 查完再写(async (tx) => {
+  // 不套财务写那一段：能走到这里的是负责人或系统管理员，本来就写得动项目；套上反而写不了「预计成交金额」（兼财务名单的系统管理员会被拦）
+  return 查完再写(async (tx) => {
     if (!(await 还归他(tx, me, p.id, org))) return 拒(别人先点话);
     const f = await tx.entProjectFinance.findUnique({ where: { projectId: p.id }, select: { platformOrder: true, cancelStatus: true, orderAmount: true, orderCurrency: true } });
     if (!f?.platformOrder) return 拒("先把这一单标成平台单");
     if (f.cancelStatus === "已核") return 拒(已核取消话);
     if (await 在批(tx, p.id)) return 拒(进批锁话);
     if (!还是那个数(x.看到金额, f.orderAmount) || (f.orderAmount != null && x.看到币种 !== f.orderCurrency)) return 拒(别人先点话);
+    const 低 = await 过节点订单低价话(tx, p.id, amount, currency);
+    if (低) return 拒(低);
     await 写订单金额(tx, p.id, { orderAmount: amount, orderCurrency: currency });
+    await 订单金额带到预计(tx, me, p.id, amount, currency);
     await 记(tx, me, "Project", p.id, "platform-amount", `填了平台单订单金额（${p.name}）`);
     return 好;
-  }));
+  });
 }
 
 /** 留下的金额：空、0 = 没约定；认不出 = undefined */

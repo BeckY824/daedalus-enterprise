@@ -4,6 +4,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能办, 能看发货待办 } from "@/lib/enterprise/finance-people";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 岗位发货单们 } from "@/lib/project/finance-board/shipment-read";
+import { S左栏返回 } from "@/components/BackToList";
 import ShipList, { type 待办行 } from "./ShipList";
 import "./ship-list.css";
 
@@ -30,6 +31,7 @@ export default async function ShippingPage() {
   }));
   return (
     <div className="wmod-page">
+      <S左栏返回 />
       <h1>发货待办</h1>
       <ShipList 行们={行们} 备={备} 运={运} />
     </div>

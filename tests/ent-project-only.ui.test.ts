@@ -54,7 +54,7 @@ it("企业版项目：左栏五个根目录、这个顺序；没有项目（11-1
   expect(await 设置.getAttribute("aria-label")).toBe("设置");
   expect(await 设置.getAttribute("href")).toBe("/settings");
   expect(全部名.at(-1)).toBe("设置");
-  expect(全部名.filter((n) => n !== "设置")).toEqual(["首页", "复盘", "渠道", "公海", "客户"]);
+  expect(全部名.filter((n) => n !== "设置")).toEqual(["首页", "客户", "公海", "复盘", "渠道"]);
   expect(await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "公海", exact: true }).getAttribute("href")).toBe("/pool");
   expect(errors).toEqual([]); await page.close();
 });

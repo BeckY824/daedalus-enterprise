@@ -3,10 +3,11 @@
 import { useViewAs } from "@/components/ViewAsContext";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Card, Input, Modal, Popconfirm, Select, Space, Table, Tag, type PopoverProps } from "antd";
+import { Alert, Button, Card, Input, Modal, Popconfirm, Select, Space, Tag, type PopoverProps } from "antd";
+import CardTable from "./CardTable";
 import type { ColumnsType } from "antd/es/table";
 import { RowLink } from "@/components/ui";
-import { dayjs } from "@/lib/utils";
+import { fmtDateTime } from "@/lib/utils";
 import type { 待补建栏, 待补建行, 我交的待补建, 处理结果 } from "@/lib/enterprise/repeat-unbuilt";
 import type { 未建状态 } from "@/lib/enterprise/unbuilt-record";
 import { 补建待补建, 不补建待补建 } from "./unbuilt-actions";
@@ -15,7 +16,7 @@ import { 真回车 } from "@/lib/enter-key";
 /** 同 repeat-unbuilt.ts 待补建栏id（那个文件连库，客户端不引） */
 const 栏id = "repeat-unbuilt";
 const 原因上限 = 200;
-const 时刻 = (d: string | null | undefined) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
+const 时刻 = (d: string | null | undefined) => (d ? fmtDateTime(d) : "");
 const 省略 = { ellipsis: true } as const;
 /** 一行 + 省略号 + 悬停看全文（企业版全站一行） */
 const 一行 = (字: string) => <span className="ls-ub-one" title={字}>{字}</span>;
@@ -144,17 +145,17 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
   };
 
   const 管列: ColumnsType<待补建行> = [
-    { title: "客户编号", dataIndex: "客户编号", width: 120, ...省略, render: 一行 },
-    { title: "渠道", dataIndex: "渠道", width: 130, ...省略, render: 一行 },
-    { title: "对接人", dataIndex: "对接人", width: 170, ...省略, render: 一行 },
-    { title: "沟通", key: "沟通", width: 280, ...省略, render: (_, r) => 一行(`${r.沟通方式} · ${时刻(r.沟通时间)} · ${r.沟通内容}`) },
-    { title: "没建原因", dataIndex: "没建原因", width: 180, ...省略, render: 一行 },
-    { title: "通知了", dataIndex: "通知了", width: 170, ...省略, render: 一行 },
-    { title: "交的人", key: "交", width: 190, ...省略, render: (_, r) => 一行(`${r.交的人} · ${时刻(r.交的时间)}`) },
-    { title: "状态", dataIndex: "状态", width: 90, render: 状态签 },
-    { title: "处理结果", key: "结果", width: 220, ...省略, render: (_, r) => <结果格 r={r.结果} 空话="—" /> },
+    { title: "客户编号", dataIndex: "客户编号", width: 96, ...省略, render: 一行 },
+    { title: "渠道", dataIndex: "渠道", width: 90, ...省略, render: 一行 },
+    { title: "对接人", dataIndex: "对接人", width: 100, ...省略, render: 一行 },
+    { title: "沟通", key: "沟通", width: 150, ...省略, render: (_, r) => 一行(`${r.沟通方式} · ${时刻(r.沟通时间)} · ${r.沟通内容}`) },
+    { title: "没建原因", dataIndex: "没建原因", width: 130, ...省略, render: 一行 },
+    { title: "通知了", dataIndex: "通知了", width: 150, ...省略, render: 一行 },
+    { title: "交的人", key: "交", width: 110, ...省略, render: (_, r) => 一行(`${r.交的人} · ${时刻(r.交的时间)}`) },
+    { title: "状态", dataIndex: "状态", width: 80, render: 状态签 },
+    { title: "处理结果", key: "结果", width: 90, ...省略, render: (_, r) => <结果格 r={r.结果} 空话="—" /> },
     {
-      title: "", key: "op", hidden: 视图中, width: 操作宽, fixed: "right", render: (_, r) => r.状态 === "待补建" && (
+      title: "", key: "op", hidden: 视图中, width: 操作宽, fixed: "right", render: (_, r) => (r.状态 !== "待补建" ? null : (
         <div className="ls-at-op">
           <Space size={4}>
             <BuildKey 做={() => 补(r.键)} 禁={!!忙 && 忙 !== r.键} />
@@ -162,7 +163,7 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
           </Space>
           {行错?.键 === r.键 && <div className="ls-row-err" role="alert" title={行错.话}>{行错.话}</div>}
         </div>
-      ),
+      )),
     },
   ];
   const 我列: ColumnsType<我交的待补建> = [
@@ -185,12 +186,12 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
             市场同事交了、客户负责人接不了的咨询：点补建选一位销售接手；不补建要写原因；客户进了公海会自动关闭
           </p>
           {结果句}
-          <Table rowKey="键" size="small" className="ls-ub-tbl" columns={管列} dataSource={栏.管} pagination={false} tableLayout="fixed" scroll={{ x: 管宽 }} />
+          <CardTable rowKey="键" className="ls-ub-tbl" 列={管列} 行={栏.管} 名="客户编号" x={管宽} />
         </Card>
       )}
       {栏.我交的.length > 0 && (
         <Card id={栏.管?.length ? undefined : 栏id} title="我交的重复咨询" size="small" className="wmod">
-          <Table rowKey="键" size="small" columns={我列} dataSource={栏.我交的} pagination={false} tableLayout="fixed" scroll={{ x: 680 }} />
+          <CardTable rowKey="键" 列={我列} 行={栏.我交的} 名="客户编号" x={680} />
         </Card>
       )}
       <Modal

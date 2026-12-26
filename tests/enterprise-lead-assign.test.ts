@@ -588,6 +588,16 @@ describe("配额", () => {
     expect((await prisma.entLeadAssign.findFirstOrThrow()).counted).toBe(false);
   });
 
+  it("本月分配情况带部门路径（定稿 3c 名单列）：带上级；没部门的不带", async () => {
+    当(老板, "ADMIN");
+    const 上 = (await prisma.entDept.create({ data: { name: "外贸事业部" } })).id;
+    const 下 = (await prisma.entDept.create({ data: { name: "一战队", parentId: 上 } })).id;
+    await prisma.entMember.update({ where: { userId: 外贸 }, data: { deptId: 下 } });
+    const 看 = (await 本月分配情况())!;
+    expect(看.find((r) => r.userId === 外贸)!.部门路径).toBe("外贸事业部 / 一战队");
+    expect(看.find((r) => r.userId === 内贸)).not.toHaveProperty("部门路径");
+  });
+
   it("本月分配情况：分配的人、销售管理看全部能接的人，别的上级只看自己能设配额的；带持有和参与", async () => {
     await 设配额(外贸, 5);
     当(市场);

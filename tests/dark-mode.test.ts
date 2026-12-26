@@ -163,7 +163,7 @@ describe("UI-01 · 视觉底盘 token", () => {
     expect(暗层.get("--funnel-bar-line")).toBe("var(--brand)");
     expect(暗层.get("--funnel-track")).toBe("var(--line)");
     const 样 = fs.readFileSync(path.join(源, "app/styles/06-visual-system.css"), "utf8");
-    expect(样).toMatch(/\.pfun-bar \{[^}]*background: var\(--funnel-bar\)/);
+    expect(样).toMatch(/\.pfun-s1 \{ stop-color: var\(--chart-blue-1\); \}/);
   });
 
   it("穿帮 2（渠道 转化漏斗 + 低效渠道预警）：四档漏斗柱深色都 ≥42%；预警琥珀深色亮于文字底；样式表走 token", () => {
@@ -175,10 +175,10 @@ describe("UI-01 · 视觉底盘 token", () => {
     const 表 = 解(叠(true));
     expect(对比(取色(表, "--warn-mark"), 取色(表, "--panel"))).toBeGreaterThanOrEqual(7);
     const 列 = fs.readFileSync(path.join(源, "app/styles/08-lists.css"), "utf8");
-    for (const i of [0, 1, 2, 3]) expect(列).toContain(`.chan-fun-l${i} { background: var(--funnel-l${i}); }`);
+    for (const i of [0, 1, 2, 3]) expect(列).toContain(`.chan-fun-l${i} { background: var(--chart-blue-${Math.min(i + 2, 4)}); }`);
     const 详 = fs.readFileSync(path.join(源, "app/styles/14-cust-detail-d.css"), "utf8");
     expect(详).toMatch(/\.chan-dot\.is-warn \{ background: var\(--warn-mark\); \}/);
-    expect(详).toMatch(/\.chan-dash-fun-track \{[^}]*background: var\(--funnel-track\)/);
+    expect(详).toMatch(/\.chan-dash-fun-track \{[^}]*background: var\(--chart-track\)/);
   });
 
   it("穿帮 3（滚动条）：深色根声明 color-scheme: dark，滚动条拇指 / 轨道专配，thin 容器也吃 scrollbar-color", () => {

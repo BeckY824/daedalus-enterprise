@@ -47,7 +47,7 @@ export default function PreShippedList({ 单们 }: { 单们: 可点的单[] }) {
         <>
           {!看 && <div className="slist-bar">
             <Checkbox checked={选.length === 单们.length} indeterminate={!!选.length && 选.length < 单们.length} onChange={(e) => set勾(e.target.checked ? 单们.map((x) => x.id) : [])}>全选</Checkbox>
-            <Input type="date" aria-label="大概发货日期（可空）" title="大概发货日期（可空）" className="slist-day" value={日} onChange={(e) => set日(e.target.value)} />
+            <label className="slist-date">发货日期（可不填）<Input type="date" className="slist-day" value={日} onChange={(e) => set日(e.target.value)} /></label>
             <Button type="primary" loading={忙} disabled={!选.length} onClick={() => void 办()}>开通前已发货{选.length ? `（${选.length} 个）` : ""}</Button>
           </div>}
           {单们.map((x) => (

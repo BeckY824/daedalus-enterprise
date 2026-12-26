@@ -82,12 +82,31 @@ export type Turn = {
 /** 首页那一屏的 scope。别的页面用自己的 pathname */
 export const 首页屏 = "home";
 
+/**
+ * 一轮该落进哪条对话。和「屏」分开：屏换走了，还在答的那一轮仍然认得自己的对话
+ * （新对话的首轮落库后 id 回填到这里，同一屏后面几轮跟着进同一条）
+ */
+export type 归属 = {
+  /** null = 还没落过库的新对话（问第一句时才会建出来） */
+  id: string | null;
+  /** 那条对话被删了：还没落的不再落（落了会另起一条） */
+  删了?: boolean;
+  /** 同一条对话的几次落库排队做 */
+  链?: Promise<unknown>;
+};
+
+export type 落库参数 = { model: string; 标题前缀?: string };
+
+/** 屏换走时还没落库的那一轮 */
+type 离屏轮 = { scope: string; turn: Turn; 归: 归属; 参?: 落库参数 };
+
 type 屏 = {
   turns: Turn[];
-  /** 这一屏是哪条对话。null = 还没落过库的新对话（问第一句时才会建出来） */
-  对话id: string | null;
+  归: 归属;
   /** 这一屏的第一问刚落库认领上的那条对话 id；列表里还没有它的真行时，中栏继续占着那一行（见 useJustClaimed）。载入 / 新起 / 删掉时清 */
   刚认领?: string | null;
+  /** 点了「新建对话」、还没落库：对话列表顶上占一行（不写库）。载入 / 认领 / 删掉 / 清屏换对话时清 */
+  新建中?: boolean;
   /**
    * 已经落过库的那几轮。**必须和 turns 放在一起（模块级），不能放组件的 ref 里**——
    * 见 认落() 的说明。
@@ -96,6 +115,8 @@ type 屏 = {
 };
 
 const 屏们 = new Map<string, 屏>();
+let 离屏: 离屏轮[] = [];
+const 参数们 = new Map<string, 落库参数>();
 const EMPTY: Turn[] = [];
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());
@@ -108,10 +129,17 @@ const notify = () => listeners.forEach((l) => l());
 function 取(scope: string): 屏 {
   let s = 屏们.get(scope);
   if (!s) {
-    s = { turns: [], 对话id: null, 已落: new Set() };
+    s = { turns: [], 归: { id: null }, 已落: new Set() };
     屏们.set(scope, s);
   }
   return s;
+}
+
+/** 屏要换内容了：发出去、还没落库的几轮挪到离屏，照样答完存回原来那条。排队没发出去的不带走 */
+function 带走(scope: string, s: 屏) {
+  for (const turn of s.turns) {
+    if (!turn.queued && !s.已落.has(turn.id)) 离屏.push({ scope, turn, 归: s.归, 参: 参数们.get(scope) });
+  }
 }
 
 /**
@@ -122,10 +150,15 @@ function 取(scope: string): 屏 {
  */
 export function 载入对话(scope: string, id: string | null, 历史: Turn[]): boolean {
   const s = 取(scope);
-  if (id !== null && id === s.对话id) return false;
-  s.对话id = id;
+  if (id !== null && id === s.归.id) return false;
+  带走(scope, s);
+  // 这条对话还有没落库的轮次（切走时正在答）：接回屏上，归属沿用原来那份
+  const 回来 = id === null ? [] : 离屏.filter((x) => x.scope === scope && x.归.id === id);
+  离屏 = 离屏.filter((x) => !回来.includes(x));
+  s.归 = 回来[0]?.归 ?? { id };
   s.刚认领 = null;
-  s.turns = 历史;
+  s.新建中 = false;
+  s.turns = [...历史, ...回来.map((x) => x.turn)];
   // 从库里读回来的本来就在库里，认掉，别再落一遍
   s.已落 = new Set(历史.map((t) => t.id));
   notify();
@@ -155,9 +188,10 @@ export function 认落(scope: string, id: string): boolean {
 /** 第一问落库之后回填：这一屏从此属于那条对话 */
 export function 认领对话(scope: string, id: string) {
   const s = 取(scope);
-  if (s.对话id === id) return;
-  s.对话id = id;
+  if (s.归.id === id) return;
+  s.归.id = id;
   s.刚认领 = id;
+  s.新建中 = false;
   notify();
 }
 
@@ -175,11 +209,11 @@ export function 清刚认领(scope: string) {
 }
 
 export function 当前对话(scope: string): string | null {
-  return 屏们.get(scope)?.对话id ?? null;
+  return 屏们.get(scope)?.归.id ?? null;
 }
 
 export function useConversationId(scope: string): string | null {
-  return useSyncExternalStore(subscribe, () => 屏们.get(scope)?.对话id ?? null, () => null);
+  return useSyncExternalStore(subscribe, () => 屏们.get(scope)?.归.id ?? null, () => null);
 }
 
 export function addTurn(scope: string, t: Omit<Turn, "id" | "at">): Turn {
@@ -219,13 +253,27 @@ export function clearThread(scope: string) {
 }
 
 /** 新建对话：这一屏空掉，且不再属于任何一条已落库的对话 */
-export function 新起一屏(scope: string) {
+export function 新起一屏(scope: string, 占位 = false) {
   const s = 取(scope);
+  带走(scope, s);
   s.turns = [];
-  s.对话id = null;
+  s.归 = { id: null };
   s.刚认领 = null;
+  s.新建中 = 占位;
   s.已落.clear();
   notify();
+}
+
+/** 人点了别的对话：空的那条占位不留 */
+export function 收起新对话(scope: string) {
+  const s = 屏们.get(scope);
+  if (!s?.新建中) return;
+  s.新建中 = false;
+  notify();
+}
+
+export function useNewChat(scope: string): boolean {
+  return useSyncExternalStore(subscribe, () => !!屏们.get(scope)?.新建中, () => false);
 }
 
 /**
@@ -244,14 +292,23 @@ export function 删掉对话的屏(id: string): string[] {
   const 清掉: string[] = [];
   let 动过 = false;
   for (const s of 屏们.values()) {
-    if (s.对话id !== id) continue;
+    if (s.归.id !== id) continue;
     动过 = true;
     清掉.push(...s.turns.map((t) => t.id));
+    s.归.删了 = true;
     s.turns = [];
-    s.对话id = null;
+    s.归 = { id: null };
     s.刚认领 = null;
+    s.新建中 = false;
     s.已落.clear();
   }
+  // 切走了还在答的那几轮也算它名下的
+  离屏 = 离屏.filter((x) => {
+    if (x.归.id !== id) return true;
+    x.归.删了 = true;
+    清掉.push(x.turn.id);
+    return false;
+  });
   // 一屏都没动就别通知：白走一圈渲染
   if (动过) notify();
   return 清掉;
@@ -260,6 +317,8 @@ export function 删掉对话的屏(id: string): string[] {
 /** 只给测试用：把所有屏抹掉，用例之间不互相串 */
 export function 清空所有屏() {
   屏们.clear();
+  离屏 = [];
+  参数们.clear();
   notify();
 }
 
@@ -271,9 +330,27 @@ export function 读屏(scope: string): Turn[] {
   return 屏们.get(scope)?.turns ?? EMPTY;
 }
 
-const subscribe = (l: () => void) => {
+export function 设落库参数(scope: string, 参: 落库参数) {
+  参数们.set(scope, 参);
+}
+
+/** 现在所有可能要落库的轮次：各屏上的 + 离屏的。给 save-turns 用 */
+export function 待落轮次(): (离屏轮 & { 在屏: boolean })[] {
+  const 屏上 = [...屏们].flatMap(([scope, s]) => s.turns.map((turn) => ({ scope, turn, 归: s.归, 参: 参数们.get(scope), 在屏: true })));
+  return [...屏上, ...离屏.map((x) => ({ ...x, 在屏: false }))];
+}
+
+export function 丢掉离屏(turnId: string) {
+  离屏 = 离屏.filter((x) => x.turn.id !== turnId);
+}
+
+export function 当前归属(scope: string): 归属 | undefined {
+  return 屏们.get(scope)?.归;
+}
+
+export const subscribe = (l: () => void) => {
   listeners.add(l);
-  return () => listeners.delete(l);
+  return () => void listeners.delete(l);
 };
 
 export function useThread(scope: string): Turn[] {

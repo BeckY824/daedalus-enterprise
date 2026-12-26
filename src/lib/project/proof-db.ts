@@ -48,6 +48,7 @@ import { 发票合计们, 超开提醒 } from "./proof-invoice-sum";
 import { 旧金额过期, 判改金额 } from "./invoice-change";
 import { 按身份写 } from "./finance-board/write";
 import { 对申请话, 对上申请, 退回待开, 通知开好了 } from "./finance-board/invoice-ask-db";
+import { 开票恢复 } from "@/lib/enterprise/notice-settle";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 通知到账, 发票附加, 同号别行们, 整张动不了话, 作废要报的项目 } from "./finance-board/proof-extra";
 import {
@@ -267,6 +268,7 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
   // 原因填写开着时界面交来的是整句（T-1041）；对账导入那条路是固定写法，照旧按名单认
   const 手填 = 界面 && 原因填写开着() ? await 读原因门槛() : null;
   const 判 = 手填 ? 核手填原因(说, 手填, "发票作废") : 规整原因(说, 发票作废原因选项); if (!判.ok) return 拒(判.error);
+  const 待开回来了: string[] = [];
   const 待归: string[] = [];
   const 写 = () => 凭证写(() => 查完再写(async (tx) => {
     const i = await tx.entProjectInvoice.findUnique({ where: { id: String(invoiceId ?? "") }, include: { project: { select: 项目选 } } });
@@ -293,7 +295,7 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
         const 余 = await 查号(tx, 张.invoiceNo, 张.id);
         if (余.length) await tx.entProjectInvoice.update({ where: { id: 余[0].id }, data: { noHead: 1 } });
       }
-      const 话 = 财务板块开着() ? await 退回待开(tx, 张.projectId, 张.id) : null;
+      const 话 = 财务板块开着() ? await 退回待开(tx, 张.projectId, 张.id, 待开回来了) : null;
       if (话) 申请话们.push(话);
       涉及.push(张.projectId);
       await 记日志(tx, me, "invoice-void", 张.project, "作废了一张发票", { 发票: 张.id, 号码: 张.invoiceNo, amount: 张.amount, currency: 张.currency, invoiceDate: 张.invoiceDate?.toISOString() ?? null, 原因: 判.值 }, 现在);
@@ -302,7 +304,7 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
   }));
   const 做 = async () => { const r = await 写(); 请归原因(待归); return r; };
   // 由发票起算的应收日跟着清掉或改按剩下的发票
-  const 重算 = async (r: 发票写结果 & { 涉及?: string[] }) => { if (r.ok) for (const id of r.涉及 ?? []) await 重算开票事件(me, id); return r; };
+  const 重算 = async (r: 发票写结果 & { 涉及?: string[] }) => { if (r.ok) await 开票恢复(待开回来了); if (r.ok) for (const id of r.涉及 ?? []) await 重算开票事件(me, id); return r; };
   // 只读管理员身份的财务要在财务写段里才改得动开票申请
   if (!财务板块开着() || !能办("财务", me, h.org)) return 重算(await 做());
   // 财务写段里改删只认报上来的项目（分给几单的每一单都要报；回收站里的不报，里面会整张拒）

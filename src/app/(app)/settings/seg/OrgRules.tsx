@@ -14,6 +14,8 @@ import QuietHoursRow from "./QuietHoursRow";
 import { 按时段写 } from "@/lib/enterprise/quiet-hours";
 import type { OrgCtx } from "./org-shared";
 import { LastLine } from "../SegExtras";
+import { DescLine, GoDetail } from "./SwitchDesc";
+import { useFlip } from "../use-flip";
 
 /** 开关的 data-testid：第一条沿用老名字，E2E 在用 */
 /** 每条规则外层 div 的锚（注册表 org.rule.<key 末段>）：搜索 / 地址 # 跳过来滚到这一条并闪一下 */
@@ -28,15 +30,13 @@ export function 不设配额行({ ctx, 子 = false }: { ctx: OrgCtx; 子?: boole
         data-testid="org-rule-lead-no-quota" onChange={(v) => void 拨不设(v)} />
       <span className="org-rule-name">不设配额（人人参与、不限额）</span>
       <LastLine k="no_quota" 值={不设配额} />
-      <p className="muted org-rule-say">
-        开了以后：自动分配在参与的销售里挑本月白天已分最少的，一样多先给最早进分配池的；手动分也不查满额。设过的配额留着，关掉就照旧按配额分。
-      </p>
+      <DescLine 文="开了以后：自动分配在参与的销售里挑本月白天已分最少的，一样多先给最早进分配池的；手动分也不查满额。设过的配额留着，关掉就照旧按配额分。" />
     </div>
   );
 }
 
 /** 裸 = 只出规则行、不带卡片标题（线索分配 5 步里用）；不摆不设 = 「不设配额」另摆 */
-export default function OrgRulesCard({ ctx, 题 = "组织规则", 只: 只摆, 裸, 不摆不设 }: { ctx: OrgCtx; 题?: string; 只?: readonly 规则名[]; 裸?: boolean; 不摆不设?: boolean }) {
+export default function OrgRulesCard({ ctx, 题 = "组织规则", 只: 只摆, 裸, 不摆不设, 只拨 }: { ctx: OrgCtx; 题?: string; 只?: readonly 规则名[]; 裸?: boolean; 不摆不设?: boolean; /** 「功能开关」页：只出开关行，明细设置留在原段，给一个过去的链接 */ 只拨?: boolean }) {
   const { value, 能改, 忙, 占, 刷新, 问后果, 只看, 跑, 就地 } = ctx;
   // 豁免次数没存（填得不对 / 服务端没成）：换 key 重画，框里还原成页面上的原值
   const [次数还原, set次数还原] = useState(0);
@@ -49,12 +49,9 @@ export default function OrgRulesCard({ ctx, 题 = "组织规则", 只: 只摆, �
   };
   /** 说明里的钟点照现在设的免打扰时段写 */
   const 说明 = (名: 规则名) => 按时段写(规则说明话(名, value.没限额), value.免打扰时段);
-  // 刚拨的开关先按拨的显示；「基于」是拨时页面上的值，页面数据一变（新数据回来、别人也改了）就听页面的
-  const [拨了, set拨了] = useState<Partial<Record<规则名, { 基于: boolean; 开: boolean }>>>({});
-  const 开着 = (名: 规则名) => {
-    const x = 拨了[名];
-    return x && x.基于 === value.规则开着[名] ? x.开 : value.规则开着[名];
-  };
+  // 确认后先按拨的显示，不等服务端
+  const [显, 先变] = useFlip();
+  const 开着 = (名: 规则名) => 显(value.规则开着[名], 名);
   /**
    * 组织规则开关（原型 st.switch，P-界面-40「组织规则开关」= 后果框）：影响全员，先说清后果再生效，不确认不动；
    * 只这一个开关在等，不锁整页：忙只算这一个开关（规则-名）
@@ -71,11 +68,7 @@ export default function OrgRulesCard({ ctx, 题 = "组织规则", 只: 只摆, �
       ],
       是: v ? "确认打开" : "确认关掉",
       危: !v,
-      做: async () => {
-        const r = await 设规则(v, 名);
-        if (r.ok) set拨了((x) => ({ ...x, [名]: { 基于: value.规则开着[名], 开: v } }));
-        return r;
-      },
+      做: () => 先变(value.规则开着[名], v, () => 设规则(v, 名), 名),
     });
     占(键, false);
     if (成了) 刷新(键);
@@ -91,19 +84,20 @@ export default function OrgRulesCard({ ctx, 题 = "组织规则", 只: 只摆, �
             // 豁免（付费，T-0737）：授权没含就灰着，存过开的也不起作用（还能关掉）
             const 没买 = 名 === "主动放弃" && value.豁免?.可用 === false;
             return (
-            <div className="org-rule" key={名} data-set-id={规则锚[名]}>
+            <div className={`org-rule${名 === "主动放弃" ? " org-rule-kid" : ""}${打不开 || 不起作用 ? " org-rule-off" : ""}`} key={名} data-set-id={规则锚[名]}>
               <Switch data-set-id="org.rule.switch" checked={开着(名)} disabled={!能改 || 忙(`规则-${名}`) || 打不开 || (没买 && !开着(名))} aria-label={规则名话(名, value.没限额)} data-testid={规则testid[名]}
                 title={没买 ? 没这项话 : 打不开 ? 父关着打不开(规则名话("线索分配", value.没限额)) : undefined}
                 onChange={(v) => void 拨(名, v)} />
               <b className="org-rule-name">{规则名话(名, value.没限额)}</b>
-              <p className="muted org-rule-say">{说明(名)}</p>
-              <LastLine k={规则开关[名]} 值={开着(名)} />
+              <DescLine 文={说明(名)} />
+              <LastLine k={规则开关[名]} 值={value.规则开着[名]} />
               {没买 && <p className="org-rule-say org-rule-lock" role="note" data-testid="org-rule-lead-giveup-none">{没这项话}{开着(名) ? "；现在开着不起作用，可以关掉" : ""}</p>}
               {!没买 && (打不开 || 不起作用) && (
                 <p className="org-rule-say org-rule-lock" role="note">
                   {父关着打不开(规则名话("线索分配", value.没限额))}{不起作用 ? "；现在开着不起作用，可以关掉" : "，现在打不开"}
                 </p>
               )}
+              {只拨 ? (名 === "超时自动转" || 名 === "免打扰" || 名 === "主动放弃") && <GoDetail 锚={规则锚[名]} tab="lead" /> : <>
               {名 === "超时自动转" && value.起算时刻 && <SinceLines 行们={超时转起算行(value.起算时刻, false)} 关着={!开着(名)} />}
               {名 === "超时自动转" && value.历史起算 && <HistoryFromRow 值={value.历史起算} 能改={能改} 规则开着={开着(名)} 免打扰时段={value.免打扰时段} />}
               {名 === "免打扰" && value.免打扰时段 && <QuietHoursRow ctx={ctx} 值={value.免打扰时段} />}
@@ -118,6 +112,7 @@ export default function OrgRulesCard({ ctx, 题 = "组织规则", 只: 只摆, �
                   <p className="muted org-rule-say">1 到 {最多豁免次数} 次，按北京自然月算；改了立即生效，按本月已经用掉的次数比。</p>
                 </div>
               )}
+              </>}
               {名 === "线索分配" && !不摆不设 && 开着(名) && value.线索不设配额 != null && <不设配额行 ctx={ctx} 子 />}
             </div>
             );

@@ -10,7 +10,7 @@ describe("客户页交接条：始终同一棵树", () => {
   const view = readFileSync("src/app/(app)/customers/CustomersView.tsx", "utf8");
   it("页面末尾无条件返回视图，不再按有没有交接换根", () => {
     expect(page).not.toMatch(/if \(!交接[^\n]*\) return 视图/);
-    expect(page.trimEnd().endsWith("return 视图;\n}")).toBe(true);
+    expect(page.trimEnd().endsWith("return 视图;\n});")).toBe(true);
     expect(page).not.toMatch(/<>\s*<HandoverPending/);
   });
   it("交接条从插槽传进 CustomersView，没交接时给空数组（组件自己不画）", () => {

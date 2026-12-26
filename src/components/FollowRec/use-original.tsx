@@ -35,10 +35,11 @@ function 清原文稿(我: 谁, 入口: string, 号: string) {
   // 入口这时可能已经在写另一条（别的标签）：只清记着这一条的
   if (读草稿(入口名(我, 入口))?.号 === 号) 清草稿(入口名(我, 入口));
 }
-function 存原文稿(我: 谁, 入口: string, 号: string, 原文: string) {
-  if (!原文) return 清原文稿(我, 入口, 号);
-  存草稿(稿名(我, 号), { 原文 });
-  存草稿(入口名(我, 入口), { 号 });
+/** false = 没存下：原文和「这个入口写的是哪条」缺一样，关掉再开都带不回 */
+function 存原文稿(我: 谁, 入口: string, 号: string, 原文: string): boolean {
+  if (!原文) { 清原文稿(我, 入口, 号); return true; }
+  const 文 = 存草稿(稿名(我, 号), { 原文 }), 记号 = 存草稿(入口名(我, 入口), { 号 });
+  return 文 && 记号;
 }
 
 /** 表单的附件；录音那一块只动里面的原文 */
@@ -54,6 +55,8 @@ export function useOriginal(projectId: string | null | undefined, { 开, 入口,
   const 露过 = useRef<string | null>(null);
   // 草稿里记着挂了原文，这次却带不上（过期、清掉、开关关了）：说一句
   const [没留住, set没留住] = useState(false);
+  // 本机存不下（配额满、隐私模式）：原文框旁说一句
+  const [没存住, set没存住] = useState(false);
   // 带回原文时顺便问开关关没关；存的时候等它问完，关着就不带
   const 核 = useRef<Promise<boolean> | null>(null);
   useEffect(() => {
@@ -63,6 +66,7 @@ export function useOriginal(projectId: string | null | undefined, { 开, 入口,
     const 旧 = 读沟通号(我, 入口);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 存在 localStorage 里，打开那一刻才读得到
     set没留住(false);
+    set没存住(false);
     set态(旧 ? { 号: 旧, 原文: 读原文(我, 旧), 带回了: true } : { 号: 新沟通号(), 原文: "", 带回了: false });
     return () => { 核.current = null; };
   }, [开, 入口, 我]);
@@ -76,12 +80,13 @@ export function useOriginal(projectId: string | null | undefined, { 开, 入口,
     if (文) set没留住(false);
     else 票.current = null; // 清空了原文：等着的整理也不要了
     set态((x) => ({ ...x, 原文: 文, 带回了: x.带回了 && !!文 }));
-    存原文稿(我, 入口, 态.号, 文);
+    set没存住(!存原文稿(我, 入口, 态.号, 文));
     if (挂着) 改附件((v) => 换原文附件(v, 文));
   };
   /** 这条完了（记下、放弃、清空）：删这个编号的，框里换成新的一条。只认编号，迟到的清碰不到后来写的 */
   const 了结 = (号: string) => {
     set没留住(false);
+    set没存住(false);
     清原文稿(我, 入口, 号);
     set态((x) => (x.号 === 号 ? { 号: 新沟通号(), 原文: "", 带回了: false } : x));
   };
@@ -122,7 +127,7 @@ export function useOriginal(projectId: string | null | undefined, { 开, 入口,
     set待(开 && projectId ? { 项目: projectId, 们: 读待传(我, projectId) } : null);
   }, [开, projectId, 我]);
   return {
-    ...态, 挂着, 改, 了结, 带回, 起整理, 没留住,
+    ...态, 挂着, 改, 了结, 带回, 起整理, 没留住, 没存住,
     /** 带回的原文存之前再认一次：录音开关关着 = true */
     关着: async () => (await 核.current) === true,
     露了: () => { 露过.current = 态.号; },
@@ -147,5 +152,6 @@ export function OriginalInput({ 纪要, disabled }: { 纪要: 贴的原文; disa
     {纪要.带回了 && <DraftHint on清空={() => 纪要.改("")} />}
     <Input.TextArea aria-label="会议纪要" value={纪要.原文} onChange={(e) => 纪要.改(e.target.value)} disabled={disabled} autoSize={{ minRows: 3, maxRows: 8 }}
       placeholder="把会议纪要整段贴进来，AI 整理后填进沟通内容" />
+    {纪要.没存住 && <div className="crec-warn" role="alert" data-testid="follow-orig-unsaved">这段原文没能存在这台设备上，关掉窗口会丢</div>}
   </>);
 }

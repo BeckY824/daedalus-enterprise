@@ -8,6 +8,7 @@
  *   - 勾 / 取消：走 勾已开票（lib/project/invoiced.ts，全部订单=true 越过读范围），身份、30 天、操作日志（谁、何时、哪张订单、勾 / 取消）都在那里
  *   - 订单号：库里项目没有单独的订单号列，用项目名；列头写「项目 / 订单」（Even E-599 三.1）
  */
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 红冲清零号们 } from "./red-zero";
 import { 改写合同列 } from "./contracts-db";
 import { 改写已开票列 } from "./proof-db";
@@ -207,6 +208,9 @@ export async function 读开票页(
     ]));
   }
   if (!全) 包 = await 读算法包(取原.map((p) => p.id));
-  const { 行, 实, 在减 } = await 开票行们of(me, org, 取原, 包, 现在, 全);
+  const { 行: 原行, 实, 在减 } = await 开票行们of(me, org, 取原, 包, 现在, 全);
+  // 订单号一列装的是项目名，键名认不出，在页面这一路按行打码；导出、导回比对走 开票行们of 原样（T-1099）
+  const 打 = await 名字打码器(me.id);
+  const 行 = 打.要打 ? 原行.map((r) => ({ ...r, 订单号: 打.名(r.订单号, r.客户Id) })) : 原行;
   return { ok: true, 行, 总数, 页, 每页, 能勾: !按 && 能标已开票(me, org), ...(开 || 按 ? { 有开票金额列: true as const } : {}), ...(按 ? { 去勾选: true as const } : {}), ...(按 || 包 ? { 费用显: 实 } : {}), ...(开 ? { 算式: 算式文字(包?.算法, 扣, 在减.map((f) => f.name), (包?.字段们.length ?? 0) - 在减.length) } : {}) };
 }

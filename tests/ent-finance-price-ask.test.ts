@@ -103,7 +103,9 @@ describe("财务待办：待填参考底价", () => {
   it("停在方案敲定没填的列出、链到那一格；填好就没了", async () => {
     await 开(true); await 敲定();
     const x = (await 读待办())!.底价;
-    expect(x.map((r) => [r.id, r.能办, r.链])).toEqual([[项目id, true, `/projects/${项目id}#project-price`]]);
+    // 看得到客户的给直达地址，带着定位（经项目页跳转会丢 #）
+    const { customerId } = await 项目();
+    expect(x.map((r) => [r.id, r.能办, r.链])).toEqual([[项目id, true, `/customers/${customerId}?project=${项目id}&card=project-price#project-price`]]);
     await 定价();
     expect((await 读待办())!.底价).toEqual([]);
   });
@@ -116,6 +118,17 @@ describe("财务待办：待填参考底价", () => {
     await 看全部(() => prisma.project.update({ where: { id: 项目id }, data: { result: null, createdAt: new Date(0) } }));
     await setSetting("enterprise.finance_board_since", new Date(1000).toISOString()); invalidateSettingsCache();
     expect((await 读待办())!.底价).toEqual([]);
+  });
+  it("看得到项目、看不到客户的财务：链接留在项目页，不给打不开的客户页地址", async () => {
+    await 开(true); await 敲定();
+    // 客户归别组，项目负责人是他下属
+    await 看全部(async () => { const { customerId } = await 项目(); await prisma.customer.update({ where: { id: customerId }, data: { salesOwnerId: 别的销售.id } }); });
+    开票列表财务.add(上级.id);
+    try {
+      await setSetting(可标已开票键, [财务.id, 上级.id]); 刷(); 忘掉企业版范围(); await 开(true);
+      expect(await 以(上级, () => prisma.customer.count({ where: { name: "编造客户一" } }))).toBe(0);
+      expect((await 读待办(上级))!.底价.map((r) => r.链)).toEqual([`/projects/${项目id}?card=project-price#project-price`]);
+    } finally { 开票列表财务.delete(上级.id); }
   });
   it("打不开这个项目的财务不列", async () => {
     await 开(true); await 敲定();
