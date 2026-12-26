@@ -3,13 +3,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Dropdown, Tooltip } from "antd";
-import { ArrowLeftOutlined, CloseOutlined, EllipsisOutlined, FormOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, CloseOutlined, EllipsisOutlined, FormOutlined } from "@/components/icons";
 import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane } from "@/lib/middle-pane";
 import { 新起一屏, 首页屏 } from "@/lib/home-thread";
 import { 聚焦问话框 } from "./home-look";
 import { 重命名对话 } from "./threads";
 import { useDeleteChat } from "./use-delete-chat";
+import InlineConfirm from "@/components/InlineConfirm";
 import TodoChip from "./TodoChip";
 import { 真回车 } from "@/lib/enter-key";
 
@@ -39,7 +40,18 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
 }) {
   const router = useRouter();
   const 中栏 = useMiddlePane("chat");
-  const [删, 后果框] = useDeleteChat();
+  const 删 = useDeleteChat();
+  /** 问着「删掉这条对话？」的那段对话 id：占标题的位置，手机上其余的键先让开（20-home-final.css） */
+  const [待删, set待删] = useState<string | null>(null);
+  const [删错, set删错] = useState<string | null>(null);
+  const 问删 = !!对话id && 待删 === 对话id;
+  const 更多键 = useRef<HTMLButtonElement>(null);
+  /** 收起删除问句；焦点在问句里（点取消、按 Esc）就还给「⋯」，自己到点收的不抢焦点 */
+  const 不删了 = (还焦点 = !!document.activeElement?.closest(".inlc-ask")) => {
+    set待删(null);
+    set删错(null);
+    if (还焦点) requestAnimationFrame(() => 更多键.current?.focus());
+  };
   const [, startTransition] = useTransition();
   /** 改过的名字先在这儿记着：router.refresh 回来之前（或这段对话地址上还没 ?c=）标题不跳回去 */
   const [改后, set改后] = useState<{ id: string; 名: string } | null>(null);
@@ -90,9 +102,15 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
       const t = e.target as HTMLElement | null;
       if (t?.closest("input, textarea, [contenteditable='true']") && ((t as HTMLInputElement).value ?? t.textContent ?? "") !== "") return;
       if (t?.closest(".cli-head-in")) return;
+      // 删除问句开着：Esc 只取消删除，不关对话（焦点在问句外时也一样）
+      if (问删) {
+        e.preventDefault();
+        不删了(true);
+        return;
+      }
       // 输入框里有字（哪怕焦点不在它上面）、正在回答（Esc 是打断）、改名框 / 待办抽屉 / 弹窗 / 下拉菜单开着：都不关
       if ([...document.querySelectorAll<HTMLTextAreaElement>(".cli-composer textarea")].some((x) => x.value !== "")) return;
-      if (document.querySelector(".cli-stop, .cli-head-in, .ant-modal-wrap:not([style*='display: none']), .ant-drawer-open, .ant-dropdown:not(.ant-dropdown-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)")) return;
+      if (document.querySelector(".cli-stop, .cli-head-in, .inlc-ask, .ant-modal-wrap:not([style*='display: none']), .ant-drawer-open, .ant-dropdown:not(.ant-dropdown-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)")) return;
       e.preventDefault();
       新建();
     };
@@ -106,7 +124,25 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
         <ArrowLeftOutlined />
       </button>
       <PaneToggle 栏="chat" 位置="主区" className="cli-head-ib" />
-      {改着 ? (
+      {问删 ? (
+        <span className="cli-head-del">
+          <InlineConfirm
+            问="连同问答一起删，找不回"
+            是="删掉"
+            接焦点
+            开
+            set开={(开) => { if (!开) 不删了(); }}
+            做={async () => {
+              const r = await 删(对话id);
+              set删错(r.ok ? null : r.error!);
+              return r;
+            }}
+          >
+            {null}
+          </InlineConfirm>
+          {删错 && <span className="home-rename-err" role="alert">{删错}</span>}
+        </span>
+      ) : 改着 ? (
         <RenameBox 初={名} on存={存} on不改={() => set改着(false)} />
       ) : (
         <Tooltip title={错 ?? (可改 ? "点一下改名" : undefined)} open={错 ? true : undefined} onOpenChange={(开) => { if (!开 && 错) set错(null); }} placement="bottomLeft" mouseEnterDelay={0.6}>
@@ -138,12 +174,16 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
           menu={{
             items: [
               { key: "rename", label: "重命名" },
+              { type: "divider" },
               { key: "delete", label: "删除这段对话", danger: true },
             ],
-            onClick: ({ key }) => (key === "rename" ? set改着(true) : 删({ id: 对话id!, title: 名 })),
+            onClick: ({ key }) => {
+              if (key === "rename") set改着(true);
+              else { set删错(null); set待删(对话id); }
+            },
           }}
         >
-          <button type="button" className="cli-head-ib" aria-label="这段对话的操作">
+          <button ref={更多键} type="button" className="cli-head-ib" aria-label="这段对话的操作">
             <EllipsisOutlined />
           </button>
         </Dropdown>
@@ -153,7 +193,6 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
           <CloseOutlined />
         </button>
       </Tooltip>
-      {后果框}
     </div>
   );
 }

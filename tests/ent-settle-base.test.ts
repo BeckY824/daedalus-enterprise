@@ -311,6 +311,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise/merge-request.ts": "误中：项目回款（entProjectPayment）的 amount，不是项目金额",
     "src/lib/agent/project-tools.ts": "误中：项目回款的 amount",
     "src/lib/enterprise-import/apply.ts": "C：导入写入侧；这里命中的 amount: true 是商机预览读数，不是展示金额",
+    "src/lib/project/edit-seen.ts": "编辑项目防互相盖掉（T-1222）：合同金额只列进连格组、按原值比对有没有被别人改过（撞车提示里回的也是这一格原值），不取项目金额做展示或合计",
     "src/lib/project/recon-import.ts": "核对表导入（T-0576）：读合同金额只作写前校验和核对有没有人改过，不展示、不合计",
     "src/lib/project/recon-steps.ts": "核对表写入、撤回（T-0576）：改合同金额的写入口、快照和日志，不合计",
     "src/lib/project/amount-mask.ts": "遮金额（E-1266）：只把金额 / 合同金额 / 结算各列在读出来的行上清零，不取数、不做展示（并车 1213-t2）",

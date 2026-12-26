@@ -3,7 +3,7 @@
 /**
  * 一条沟通（项目页「本项目」视图和嵌在客户页的沟通卡共用）。只收数据和回调，删改的状态留在外面。
  */
-import { CommentOutlined, MoreOutlined } from "@ant-design/icons";
+import { CommentOutlined, MoreOutlined } from "@/components/icons";
 import { Button, Dropdown, Input, Tag } from "antd";
 import FollowAttachments from "@/components/FollowAttachments";
 import FollowMeaningLine from "@/components/FollowMeaningLine";

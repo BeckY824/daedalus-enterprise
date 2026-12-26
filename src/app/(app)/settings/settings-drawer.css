@@ -1,22 +1,30 @@
 /* 设置 · 成员抽屉（T-1091）。由 settings/page.tsx 引 */
-.member-drawer-body { display: flex; flex-direction: column; gap: var(--s3); min-height: 100%; }
+/* 正文自己滚、底栏在滚动框外：底栏两边贴满，滚动条停在它上方 */
+.member-drawer-body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.member-drawer-scroll { display: flex; flex: 1; flex-direction: column; gap: var(--s3); min-height: 0; overflow: hidden auto; padding: var(--s5) var(--s5) var(--s3); }
+.member-drawer-scroll > * { flex-shrink: 0; }
 .member-drawer-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); }
 .member-drawer-login { color: var(--text-muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
 .member-drawer-stats { display: flex; flex-wrap: wrap; flex: 1 0 100%; align-items: center; gap: 0 var(--s4); }
 .member-drawer-stats > * { display: inline-flex; align-items: center; min-height: 40px; }
 .member-drawer-stats > span { color: var(--text-muted); }
 .member-drawer-sec h4 { margin: 0 0 var(--s2); }
+/* 账号这组（antd 表单）和下面部门那组（.member-drawer-form）同一套：标签占 96px、行距 --s3、说明字号一样 */
+.member-drawer-sec .ant-form-item { margin-bottom: var(--s3); }
+.member-drawer-sec .ant-form > .ant-row > .ant-col:last-child > .ant-form-item { margin-bottom: 0; }
+.member-drawer-sec .ant-form-item-extra { font-size: var(--fs-note); }
 .member-drawer-form { display: flex; flex-direction: column; gap: var(--s3); }
 /* 标签在控件左边，长说明放控件下 */
-.member-drawer-form label { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; column-gap: var(--s2); row-gap: var(--s1); }
+.member-drawer-form label { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; row-gap: var(--s1); }
 .member-drawer-form small { grid-column: 2; color: var(--text-muted); font-size: var(--fs-note); }
 .member-drawer-flags { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.member-drawer-flags .member-flag-btn { display: inline-flex; align-items: center; gap: var(--s1); width: auto; min-height: 40px; padding-inline: var(--s2); }
+.member-drawer-flags .member-flag-btn { display: inline-flex; align-items: center; gap: var(--s1); width: auto; min-height: 40px; padding-inline: 0 var(--s2); border-inline-start-width: 0; }
 /* 底部键贴底：停用靠左，关闭、保存靠右 */
-.member-drawer-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: auto; padding-block: var(--s3); border-top: 1px solid var(--line); background: var(--panel); }
+.member-drawer-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: var(--s2); padding-block: var(--s3); border-top: 1px solid var(--line); background: var(--panel); }
 .member-drawer-gap { flex: 1; }
 @media (max-width: 767px) {
   .member-drawer-foot .ant-btn { min-height: 44px; }
   .member-drawer-form label { grid-template-columns: minmax(0, 1fr); }
   .member-drawer-form small { grid-column: 1; }
+  .member-drawer-sec .ant-form-vertical .ant-form-item-label { padding-bottom: var(--s1); }
 }

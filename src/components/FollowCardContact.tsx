@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import FollowContactAsk, { useContactAsk } from "./FollowContactAsk";
 import { 进程记法话, 请设主联系人话, 选不了联系人话, type 进程附带 } from "@/lib/enterprise/follow-contact-gate-words";
 import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
+import { 不算提交 } from "@/lib/stale-submit";
 
 export default function FollowCardContact({ customerId, type, contactId, projectId, content, occurredAt, onPick, onNoted, 记中, 按项目, 附 }: {
   /** 按项目 时给空串，客户由服务端按项目查 */
@@ -31,7 +32,8 @@ export default function FollowCardContact({ customerId, type, contactId, project
   useEffect(() => {
     let 活 = true;
     // 取不到就不摆：保存时总闸照样拦、照样回清单
-    读联系人闸(customerId, type, contactId, projectId, 按项目).then((r) => { if (活) { set判(r); set键(键); 收(r ?? { ok: true }); } }, () => {});
+    // 只读、切回窗口还自动再问：撞上旧版本不当成人点的提交
+    不算提交(读联系人闸, customerId, type, contactId, projectId, 按项目).then((r) => { if (活) { set判(r); set键(键); 收(r ?? { ok: true }); } }, () => {});
     return () => { 活 = false; };
   }, [键, customerId, type, contactId, projectId, 按项目, 收, 重取]);
   // 去别的页签加完联系人切回来：按最新的再问一次

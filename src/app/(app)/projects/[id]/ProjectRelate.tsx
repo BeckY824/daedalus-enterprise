@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Card, Select, Space, Tag } from "antd";
-import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import type { 项目关联, 关联客户行, 关联联系人行 } from "@/lib/project/relate";
 import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/enterprise/dict-kinds";
@@ -134,7 +134,7 @@ function RelateCustomers({ projectId, 关联, 能改, 起手, 不摆加 }: { pro
   return (
     <Card
       title={计数题(卡名("关联客户"), 关联.客户们.length)}
-      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} aria-label="关联一家客户">关联</Button> : null}
+      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} className="rel-add" aria-label="关联一家客户">关联</Button> : null}
     >
       <div className="proj-rel">
         {关联.客户们.length === 0 && !加着 && <div className="rec-empty">还没有关联客户</div>}
@@ -238,7 +238,7 @@ function RelateContacts({ projectId, 关联, 能改, 起手, 不摆加 }: { proj
   return (
     <Card
       title={计数题(卡名("关联联系人"), 关联.联系人们.length)}
-      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} aria-label="关联一位联系人">关联</Button> : null}
+      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} className="rel-add" aria-label="关联一位联系人">关联</Button> : null}
     >
       <div className="proj-rel">
         {关联.联系人们.length === 0 && !加着 && <div className="rec-empty">还没有关联联系人</div>}

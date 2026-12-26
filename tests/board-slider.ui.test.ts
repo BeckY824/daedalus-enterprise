@@ -188,3 +188,18 @@ it.runIf(图)("出图", async () => {
     } finally { await page.close(); }
   }
 }, 60_000);
+
+// 审查丙拿不准 2：贴顶的滑动条底色不能透出下面卡片的字；手机不摆这一条
+for (const 深 of [false, true]) {
+  it(`${深 ? "深色" : "玻璃"}：滑动条底是实色，往下滚盖得住卡片；手机不摆`, async () => {
+    const { page } = await 开(1366, "项目", [30, 30, 30, 30, 30]);
+    try {
+      if (深) await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark"));
+      await page.evaluate(() => window.scrollTo(0, 600));
+      const 底 = await page.locator(".pipe-slider").evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(底).toMatch(/^rgb\(/);
+      await page.setViewportSize({ width: 390, height: 800 });
+      expect(await page.locator(".pipe-slider").isVisible()).toBe(false);
+    } finally { await page.close(); }
+  });
+}

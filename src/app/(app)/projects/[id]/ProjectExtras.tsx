@@ -32,6 +32,7 @@ import { 记回款, 删回款 } from "../payment-actions";
 import type { 归份卡数据 } from "@/lib/project/finance-board/pay-part-db";
 import type { 归哪份 } from "@/lib/project/finance-board/money";
 import { PayPartPick, PayPartTag } from "./finance/PayPart";
+import { 问同款回款再记, 没记话 } from "@/components/pay-dup-confirm";
 import { PayFxLine, PayFxSum } from "./PaymentFx";
 import { PayProof, PayRevokeOnly } from "./PayProof";
 import { 回款凭证按钮, type 凭证卡数据, type 回款凭证数据 } from "@/lib/project/proof-card";
@@ -233,9 +234,8 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
   // 设计语言 D5 · M11-b：「上传」挪到各格小标题右边、「单个最多 20 MB」整卡写一次、每格能拖进来
   return (
     <Card title={计数题("项目附件", 合计)} className="proj-att-card" data-testid="project-attachments">
-      {类型们.length > 0 && <ProjectAttachUpload projectId={projectId} 类型们={类型们} 回款们={可传回款们} 完成={换格} />}
+      {类型们.length > 0 && <ProjectAttachUpload 说明={`选一个或多个文件，再给每个文件选类型；单个最多 ${读大小(附件上限字节)}；能拖进各格，也可以直接粘贴截图`} projectId={projectId} 类型们={类型们} 回款们={可传回款们} 完成={换格} />}
       {推话 && <div role="status" className="akind-said" data-testid="attach-kind-change-said">{推话}</div>}
-      {!只读 && <div className="att-card-hint" data-testid="att-card-hint">单个最多 {读大小(附件上限字节)}；能拖进各格，也可以直接粘贴截图</div>}
       {附件格们.map(([k, 名, 提示]) => (
         <section key={k} className="proj-att-sec" aria-label={名} data-paste-scope="" data-att-cell={k}>
           <AttachmentsPanel 归属={{ projectId }} 分类={k} 只读={只读} on个数={记个数[k]} 紧凑 on变了={() => router.refresh()} 小标题={`${名}（${个数[k]}）`} 提示={提示} 刷新信号={版本} 行尾={只读 ? undefined : (a) => <AttachKindChange id={a.id} 当前={k} projectId={projectId} 完成={改完} />} />
@@ -304,7 +304,13 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
   /** 记一笔（dt.pay）：成了 / 没成都写在按钮里（SaveButton），不弹顶部提示；自动推进了在卡里说一句 */
   async function 记() {
     if (!日 || !数 || !币) return { ok: false, error: "先填回款时间、币种和金额" };
-    const r = await 记回款(projectId, { paidAt: 日, currency: 币, amount: 数, ...(份 ? { part: 份 } : {}), ...(板块 ? { receiptNo: 流水, payerName: 付款方 } : {}) });
+    const 交 = { paidAt: 日, currency: 币, amount: 数, ...(份 ? { part: 份 } : {}), ...(板块 ? { receiptNo: 流水, payerName: 付款方 } : {}) };
+    const r = await 问同款回款再记(问后果, (照记) => {
+      if (照记) return 记回款(projectId, { ...交, 照记 });
+      return 记回款(projectId, 交);
+    });
+    // 选了不记：列表可能是旧的（别人刚记的那笔还没出来），刷新一下；填的留着
+    if (!r) { router.refresh(); return { ok: false, error: 没记话 }; }
     if (!r.ok) { if (板块) router.refresh(); return r; }
     稿.存好了();
     set重号("提醒" in r && r.提醒 ? r.提醒 : null);
@@ -347,7 +353,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
       <div className="proj-info-row pd-pay-sum"><span className="proj-info-k">当前回款</span>{合计字}{已退 && <span className="muted" data-testid="pay-refunded">　已退 {合计文字(按币种合计(已退, (x) => x.amount, (x) => x.currency))}</span>}</div>
       <PayFxSum 们={净.slice(0, 回款们.length) as 回款[]} />
       {回款们.map((x) => (
-        <div key={x.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "4px 0", borderTop: "1px solid var(--line-soft)" }}>
+        <div key={x.id} className="pd-pay-row">
           <span style={{ color: "var(--text-muted)" }}>{dayjs(x.paidAt).format("YYYY-MM-DD")}</span>
           <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{金额(x.amount, x.currency)}</span>
           {管回款 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).删回款) && <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button>}
@@ -367,7 +373,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 已退, 能改, 默�
           {归份 && <PayPartPick 归份={归份} 值={份} 改={set手选} />}
           {板块 && <Input aria-label="回单流水号" placeholder="回单流水号" maxLength={80} style={流水样} value={流水} onChange={(e) => set流水(e.target.value)} />}
           {板块 && <Input aria-label="付款方" placeholder="付款方" maxLength={100} style={流水样} value={付款方} onChange={(e) => set付款方(e.target.value)} />}
-          <WhyOff why={金额认不出(数) ? 金额重填话 : !日 ? "先选回款时间" : !币 ? "先选币种" : !数 ? "先填回款金额，才能记" : !!归份 && !份 && "先选这笔收原来的还是收新加的"}><SaveButton disabled={!日 || !币 || !数 || 金额认不出(数) || (!!归份 && !份)} 做={记} 已保存="已记下">记一笔</SaveButton></WhyOff>
+          <WhyOff why={金额认不出(数) ? 金额重填话 : !日 ? "先选回款时间" : !币 ? "先选币种" : !数 ? "先填回款金额，才能记" : !!归份 && !份 && "先选这笔收原来的还是收新加的"}><SaveButton disabled={!日 || !币 || !数 || 金额认不出(数) || (!!归份 && !份)} 做={记} 原因在别处={(因) => 因 === 没记话} 已保存="已记下">记一笔</SaveButton></WhyOff>
         </Space>
       )}
       {能改 && 少了 && <div role="status" className="pay-short-hint">{少了}</div>}

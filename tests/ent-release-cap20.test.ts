@@ -16,6 +16,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { readFileSync } from "node:fs";
 import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -211,8 +212,12 @@ describe("E-612 上级批准 / 驳回", () => {
 
   it("驳回要理由：不写不行；驳回后线索留在他名下、申请人收到理由；批准过的不能再驳回", async () => {
     const { a, 行 } = await 挂一条();
+    const 键 = [`release-cap:${行.id}`, "release-cap:别的单"];
+    await 种消息(上级.id, ...键);
     expect(await 以(上级, () => 驳回放回([行.id], "  "))).toMatchObject({ ok: false });
+    expect(await 读了(...键)).toEqual([false, false]);
     expect(await 以(上级, () => 驳回放回([行.id], "还在跟，不放"))).toMatchObject({ ok: true });
+    expect(await 读了(...键)).toEqual([true, false]);
     expect(await 在公海(a)).toBe(false);
     expect(await 负责人(a)).toBe(乙.id);
     const 行2 = (await raw.entReleaseCap.findUnique({ where: { id: 行.id } }))!;

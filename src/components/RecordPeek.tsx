@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Popover } from "antd";
-import { RightOutlined } from "@ant-design/icons";
+import { RightOutlined } from "@/components/icons";
 import { useNarrow } from "@/lib/roster";
 import type { 提到的客户 } from "@/lib/agent/run";
 

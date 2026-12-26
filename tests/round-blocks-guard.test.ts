@@ -46,7 +46,7 @@ it("「待换」只许变短：换好的、已经没有的页要从名单删掉"
 
 /** 页面自己的样式里四边 1px 的框：现有这些是输入框、按钮、对照表和小提示；只许变短，不许拿它再画卡片 */
 const 现有框 = [
-  "customers/merge.css .mrg-cmp", "customers/merge.css .mrg-check", "customers/merge.css .mrg-order", "customers/merge.css .mrg-into",
+  "customers/merge.css .mrg-cmp", "customers/merge.css .mrg-check", "customers/merge.css .mrg-order",
   "customers/[id]/detail-1210.css .cd-cold-choice", "customers/[id]/dupe-trail.css .dt-sum", "customers/[id]/dupe-trail.css .dt-body",
   "customers/[id]/history-changes.css .hist-entry", "customers/[id]/history-changes.css .hist-flt button", "customers/[id]/history-changes.css .hist-fold", "customers/[id]/history-changes.css .hist-sec",
   "settings/settings.css .receive-cal-nav, .receive-cal-gear", "settings/settings.css .receive-cal-day", "settings/settings.css .receive-cal-set", "settings/settings.css .receive-leave input", "settings/settings-frame.css .sw-chip",

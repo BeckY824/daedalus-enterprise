@@ -1,5 +1,5 @@
 import { Tag } from "antd";
-import { LockOutlined } from "@ant-design/icons";
+import { LockOutlined } from "@/components/icons";
 import { 售后回访名, 交付结清要售后回访话 } from "@/lib/project/follow-needs-project-text";
 
 /**
