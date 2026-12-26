@@ -18,15 +18,18 @@
 .bt-one { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .bt-grow { flex: 1; }
 .bt-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 句子里夹的钱：只不拆开，数字宽度跟着句子走 */
+.bt-keep { white-space: nowrap; }
 .bt-state { white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); }
-.bt-drawer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
-.bt-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; margin: 0; }
+.bt-drawer { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--wmod-gap); }
+.bt-nums { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; }
+.bt-nums > div { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 10px; align-items: baseline; }
 .bt-nums dt { color: var(--text-muted); font-size: var(--fs-note); }
 .bt-nums dd { margin: 0; font-variant-numeric: tabular-nums; }
 .bt-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: var(--ctl-h); min-width: 0; }
+.bt-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .bt-receipt { padding: 6px 0; border-bottom: 1px solid var(--line); }
-.bt-foot { display: flex; justify-content: space-between; gap: 8px; }
-.bt-foot .ant-btn-primary { margin-left: auto; }
+.bt-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .bt-clear { justify-self: start; padding-inline: 0; }
 .bt-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .bt-field { display: grid; gap: 4px; }
@@ -43,4 +46,8 @@
   .bt-sum td[data-label]::before { content: attr(data-label); display: block; color: var(--text-muted); font-size: var(--fs-note); }
   .bt-batch { flex-wrap: wrap; }
   .bt-batch .bt-grow { flex-basis: 100%; }
+  /* 抽屉里的开票、优惠、流水号：手机上没有悬停看全文，换行写完 */
+  .bt-drawer .bt-line > span.bt-one { flex-basis: auto; white-space: normal; overflow-wrap: anywhere; }
+  /* 开票、优惠：字在自己那一栏里折行，钮留在右边 */
+  .bt-drawer .bt-say > span.bt-one { flex-basis: 0; }
 }

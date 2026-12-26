@@ -37,6 +37,8 @@ import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
+import { 抹金额 } from "@/lib/ai-card-money";
 
 /**
  * AI 只起草、不落库：这两个 action 都不写业务表。
@@ -226,7 +228,12 @@ async function 生成简报(input: {
   // 不携带电话号码等联系方式——简报用不上，最小上下文原则。
   // 公海客户：时间线、原文摘录、备注、待办、计划里写的号码也打公海码（E-628 三 审查必改 1）
   const 公 = (await 在公海的客户们([customer.id])).has(customer.id);
-  const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(x, 公);
+  // 企业版：这位客户名下「进行中有下一步」的项目（客户级计划之外的另一份下一步，联动-B）；看不到的项目由带限定的 prisma 挡掉
+  const 下一步们 = 项目下一步合起来(await 取AI项目下一步({ 我: { id: user.id, role: user.role }, now: new Date(), customerId: input.customerId }));
+  // 看不到金额的人（E-1266，判断同战前速览）：送模型的材料、回界面的摘录里钱数都抹掉
+  const 金额遮 = await 客户材料金额遮(user, customer.id, customer.followUps.map((f) => f.id), 下一步们.map((p) => p.projectId));
+  const 抹 = <T extends string | null | undefined>(x: T): T => (金额遮 ? 抹金额(x) : x);
+  const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(抹(x), 公);
   // 推荐人在公海：名字整串是号码的按公海码打（E-628）
   const 推荐人 = customer.referrerCustomer;
   const 打名 = await 名字打码器();
@@ -256,12 +263,12 @@ async function 生成简报(input: {
   const taskLines = 看的.tasks.length
     ? 看的.tasks.map((t) => `- ${打(t.title)}${t.dueAt ? `（截止 ${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`).join("\n")
     : "（无）";
-  // 企业版：这位客户名下「进行中有下一步」的项目（客户级计划之外的另一份下一步，联动-B）；看不到的项目由带限定的 prisma 挡掉，号码照公海同口径打码
-  const 项目们 = 项目下一步合起来(await 取AI项目下一步({ 我: { id: user.id, role: user.role }, now: new Date(), customerId: input.customerId, 脱敏: 打 }));
+  const 项目们 = 下一步们.map((p) => ({ ...p, 项目: 抹(p.项目), 下一步: 打(p.下一步) })); // 号码照公海同口径打码
   const 项目段 = 项目下一步提示段(项目们);
   const plan = earliestScheduled(看的.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
   // 按币种写（不换汇）：「US$ 3,200 · ¥ 19,800」
   const 已签 = 签约合计(customer.contracts).filter((x) => x.合计 > 0);
+  const 已签话 = 金额遮 ? "[金额]" : 合计文字(已签);
 
   const prompt = `现在时间：${现在带周几()}
 你要为${customer.salesOwner.name === 无负责人占位名 ? "接手的销售" : `销售「${customer.salesOwner.name}」`}生成联系${b.customer}前的一页简报。
@@ -273,9 +280,9 @@ ${b.fields.school}/${b.fields.grade}/${b.fields.major}：${[customer.school, cus
 ${外贸精简(b)
   // 外贸模版不摆推荐人、预计签约（2026-10-05）：给模型的也不写，免得简报里出现「预计签约未定」这种界面上没有的东西
   ? `国家：${customer.extra?.country ?? "未填"}；来源：${customer.extra?.source ?? "未填"}
-已下单金额：${已签.length ? 合计文字(已签) : "还没有订单"}`
+已下单金额：${已签.length ? 已签话 : "还没有订单"}`
   : `推荐来源：${推荐人名 ?? 看的.channel?.name ?? "无记录"}
-预计签约：${customer.expectedSignOn ?? (customer.expectedSignAt ? dayjs(customer.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约金额：${已签.length ? 合计文字(已签) : "未签约"}`}
+预计签约：${customer.expectedSignOn ?? (customer.expectedSignAt ? dayjs(customer.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约金额：${已签.length ? 已签话 : "未签约"}`}
 备注：${打(看的.remark) || "（无）"}
 
 【未完成的待办】

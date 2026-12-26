@@ -9,7 +9,7 @@ import { 外观键, 明暗表, 默认外观, 读外观, 挂外观, type 外观 }
 /**
  * 外观：这台电脑上的样子。只换值，不动数据，也不影响同事（规则见 lib/appearance.ts）。
  *
- * 只有一行明暗：浅色 / 深色 / 跟随系统（11-23 起主题、底色、毛玻璃都删了，外观只留一套）。
+ * 一行：明暗（浅色 / 深色 / 跟随系统）。
  * 跟随系统时系统一换就跟着换，那个监听挂在根布局上（components/ModeFollow.tsx），不只在这一页。
  * 每个选项带一张小样：看得见选了以后长什么样，比一句说明管用。
  */
@@ -28,7 +28,7 @@ export default function AppearanceTab() {
       ::view-transition-*(root)，用 --t 令牌）；没有、或开了减弱动态，照旧直接换
     */
     const 换 = () => {
-      存(a); // 整份重存：以前存着的主题、底色一并丢掉
+      存(a); // 整份重存：以前存着的主题、底色、质感一并丢掉
       挂外观(a);
     };
     const 文档 = document as Document & { startViewTransition?: (f: () => void) => unknown };

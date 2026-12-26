@@ -1,0 +1,17 @@
+/* 合同识别（T-1131）：合同卡里的入口条 + 右侧核对单。模块靠底色和圆角分开，不画横线、不套框 */
+.cocr-bar, .cocr-after, .cocr-file { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cocr-bar, .cocr-after { margin-top: 8px; }
+.cocr-file { width: 100%; }
+.cocr-name, .cocr-src { overflow-wrap: anywhere; }
+.cocr-warn { color: var(--ant-color-warning-text, var(--warning-text)); }
+.cocr-ok { color: var(--ant-color-success-text, var(--success-text)); }
+.cocr-drawer .ant-drawer-header, .cocr-drawer .ant-drawer-footer { border: 0; }
+.cocr-drawer .ant-drawer-body { background: var(--ant-color-fill-quaternary, var(--workbench)); padding: 12px; }
+.cocr-sheet { display: flex; flex-direction: column; gap: 10px; }
+.cocr-mod { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 14px; border-radius: var(--r-inner); background: var(--ant-color-bg-container, var(--panel)); }
+.cocr-head, .cocr-confirm, .cocr-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cocr-foot { justify-content: flex-end; }
+.cocr-money { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.cocr-cand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-height: 28px; }
+.cocr-cand-v { font-weight: var(--fw-strong); }
+@media (max-width: 767px) { .cocr-drawer .ant-btn, .cocr-bar .ant-btn, .cocr-after .ant-btn { min-height: 44px; } }

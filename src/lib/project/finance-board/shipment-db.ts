@@ -11,15 +11,10 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 是币种 } from "@/lib/currency";
 import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 读组织 } from "@/lib/enterprise/org";
-import type { 组织 } from "@/lib/enterprise/org-core";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 能办, 指定人们 } from "@/lib/enterprise/finance-people";
-import { 财务收件 } from "./finance-send";
-import type { 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { 运输中物流状态, 已签收物流状态 } from "@/lib/enterprise/dict";
 import { 按财务页分 } from "./invoicing-link";
-import { notify } from "@/lib/enterprise/notify";
-import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 改项目节点 } from "../node-write";
 import { 已备货的备货状态 } from "../proj-fields";
 import { 必填叫法 } from "../required";
@@ -29,10 +24,12 @@ import { 按身份写 } from "./write";
 import { 当场推进, 记推过, 强退备货, 退完重算, 记放行时已过, type 推进结果 } from "./shipment-push";
 import { 发货停了, 放行依据, 还要备货, 过了备货, 备货位, 查真发过, 读备着的货, 记备着的货 } from "./shipment-gate";
 import { 改单, 清备货, 补备着的货, 写项目货, 结清了, 发货话, 项目列, type 项目 } from "./shipment-write";
+import { 岗位人, 发, 给岗位, 收件, 给负责人 } from "./shipment-notify";
 import { 在岗位待办里 } from "./shipment-read";
 import { 记阶段事件, 老单吗 } from "./stage-db";
 import { 放行摆数, 放行摆数们, type 放行数 } from "./shipment-amounts";
 import { 发货表, 原状态, 提货方式们, 放行结论们, type 发货收, type 发货动作 } from "./states";
+import { 标这些已读 } from "@/lib/enterprise/notice-settle";
 
 export { 发货话, 写项目货, 放行摆数, 放行摆数们 };
 export type { 放行数 };
@@ -65,28 +62,8 @@ function 时间(v: unknown): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-const 记日志 = (tx: Pick<事务, "auditLog">, me: 发货操作人, p: 项目, 摘要: string) =>
-  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "shipment", entity: "Project", entityId: p.id, summary: `${摘要}（${p.name}）` } });
-
-// ---------------------------------------------------------------- 通知
-
-const 管理员们 = (org: 组织 | null) => [...(org?.成员.keys() ?? [])].filter((id) => 是系统管理员({ id, role: "" }, org!));
-/** 名单空着直接给系统管理员 */
-const 岗位人 = (岗位: 指定人岗位, org: 组织 | null) => { const x = 指定人们(岗位, org); return x.length ? x : 管理员们(org); };
-
-async function 发(收: readonly string[], n: Parameters<typeof notify>[1]) {
-  try { await notify([...new Set(收)], n); } catch (e) { console.warn("[发货] 通知没发出：", e); }
-}
-const 给岗位 = (收: readonly string[], p: 项目, 事: string, key: string) =>
-  发(收, { kind: 发货待办通知种类, title: `客户「${p.customer.name}」${事}`, body: "请到「发货待办」处理。", link: "/shipping", key });
-/** 通知谁照发货表那一格。财务那一份带客户名、项目名，先过「能看项目」 */
-const 收件 = async (通知: readonly 发货收[], org: 组织 | null, p: 项目, 追款人?: string | null): Promise<string[]> => {
-  const 财 = 通知.includes("财务") ? await 财务收件(org, 指定人们("财务", org), p.id) : [];
-  return 通知.flatMap((谁) =>
-    谁 === "负责人" ? [p.ownerId] : 谁 === "追款人" ? (追款人 ? [追款人] : []) : 谁 === "管理员" ? 管理员们(org) : 谁 === "财务" ? 财 : 岗位人(谁, org));
-};
-const 给负责人 = (收: readonly string[], p: 项目, 事: string, key: string, body = "请到项目页查看。") =>
-  发(收, { kind: "财务待办", title: `项目「${p.name}」${事}`, body, link: `/projects/${p.id}`, key });
+const 记日志 = (tx: Pick<事务, "auditLog">, me: 发货操作人, p: 项目, 摘要: string, at?: Date) =>
+  tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "shipment", entity: "Project", entityId: p.id, at, summary: `${摘要}（${p.name}）` } });
 
 // ---------------------------------------------------------------- 负责人：建、改、再提
 
@@ -120,12 +97,17 @@ async function 认收货人<T extends { receiverName: string }>(projectId: strin
   return 认.ok ? { ok: true, 值: { ...值, receiverName: 认.值[0] } } : 拒(认.error);
 }
 
+/** 离开待放行（放行、不放行、撤回、取消、改货重备）：「等财务放行」那条办完了（T-1237） */
+const 放行办结 = (id: string) => 标这些已读({ 前缀: [`ship-ask:${id}:`] });
+
 /** 进了待放行：告诉财务和系统管理员 */
 const 通知待放行 = async (收: readonly string[], p: 项目, id: string, at: Date) => {
   const n = { kind: "财务待办", title: `项目「${p.name}」等财务放行发货`, key: `ship-ask:${id}:${at.getTime()}` };
   try {
+    // 提申请的人自己不收
+    const 提 = (await 看全部(() => prisma.entShipment.findUnique({ where: { id }, select: { requestedById: true } })))?.requestedById;
     // 进得了财务页的直达待办页签
-    for (const 组 of 按财务页分(await 读组织(), 收, `/projects/${p.id}`, "待办")) await 发(组.人们, { ...n, link: 组.link, body: 组.直达 ? "请到财务页处理。" : "请到项目页处理。" });
+    for (const 组 of 按财务页分(await 读组织(), 收.filter((u) => u !== 提), `/projects/${p.id}`, "待办", `放行:${id}`)) await 发(p, 组.人们, { ...n, link: 组.link, body: 组.直达 ? "请到财务页处理。" : "请到项目页处理。" });
   } catch (e) { console.warn("[发货] 通知没发出：", e); }
 };
 
@@ -211,7 +193,7 @@ export async function 只存货(me: 发货操作人, projectId: string, x: { con
       if (要备) await 清备货(tx, p.id);
       else await 补备着的货(tx, me, p.id, id, 值.content);
     }
-    await 记日志(tx, me, p, "先存了发货的货");
+    await 记日志(tx, me, p, 重备 ? "先存了发货的货，退回重新备货" : "先存了发货的货", 现在);
     // 只改地址不打扰生产
     return { ok: true as const, id: id!, 告生产: 到 === "待备货" && 有?.content !== 值.content, 重备 };
   }).catch((e: unknown) => {
@@ -240,10 +222,11 @@ export async function 改发货申请(me: 发货操作人, shipmentId: string, x
       data: (重备) => ({ ...认.值, ...(重备 ? 没结论 : {}) }),
     });
     if (!改好.ok) return 改好;
-    await 记日志(tx, me, p, 改好.重备 ? "改了发货的货，退回重新备货" : "改了发货申请");
+    await 记日志(tx, me, p, 改好.重备 ? "改了发货的货，退回重新备货" : "改了发货申请", 现在);
     return 改好;
   });
   if (!r.ok) return r;
+  if (r.重备) await 放行办结(单.id);
   if (r.分支.通知.length) await 给岗位(await 收件(r.分支.通知, org, p), p, "有一单发货的货改了，请按新内容备货", `ship-reready:${单.id}:${现在.getTime()}`);
   return { ok: true };
 }
@@ -278,6 +261,7 @@ async function 撤单(me: 发货操作人, shipmentId: string, 动作: "撤回�
     return 改好;
   });
   if (!r.ok) return r;
+  await 放行办结(单.id);
   await 退完重算(r.客户);
   if (r.分支.通知.length) await 给岗位(await 收件(r.分支.通知, org, p), p, 话, key);
   if (!r.物流改过) return { ok: true };
@@ -489,6 +473,7 @@ export async function 放行发货(me: 发货操作人, shipmentId: string, x: �
     return 改好;
   }), [p.id]);
   if (!r.ok) return r;
+  await 放行办结(单.id);
   const key = `ship-verdict:${单.id}:${现在.getTime()}`;
   const 负责边 = await 收件(r.分支.通知.filter((x) => x === "负责人" || x === "追款人"), org, p, 欠.chasedById);
   if (动作 === "不同意") {

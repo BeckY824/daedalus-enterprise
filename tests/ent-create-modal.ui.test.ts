@@ -28,15 +28,15 @@ const plugin: Plugin = { name: "ent-create-modal", setup(b) { 时间线动作桩
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   // 建档两个 server action：记下交了什么，回成功
-  stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return window.__回??{ok:true,customerId:'c1',projectId:'p1'}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return window.__回只客户??{ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, "export const 建档向导=async(x)=>{(window.__调||=[]).push(['建档向导',x]);return window.__回??{ok:true,customerId:'c1',projectId:'p1'}};export const 记项目沟通Action=async(...a)=>{(window.__调||=[]).push(['记项目沟通',a]);return {ok:true,followUpId:'f9'}};export const 项目沟通须知=async()=>({ok:true,能记:true,phase:'线索',要下一步:false});export const 编辑项目=async(...a)=>{(window.__调||=[]).push(['编辑项目',a]);return window.__改回??{ok:true}};export const 建档只建客户=async(x)=>{(window.__调||=[]).push(['建档只建客户',x]);return window.__回只客户??{ok:true,customerId:'c2',projectId:null}};export const 补填项目底价=async()=>({ok:true});");
   stub(/customers\/actions$/, "export const checkDuplicate=async()=>null;export const 推荐人候选=async()=>[];");
-  stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>{(window.__调||=[]).push(['查号码',t,v]);if(window.__查号慢)await new Promise(r=>setTimeout(r,400));return {ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null}};export const 查客户名=async(n)=>{(window.__调||=[]).push(['查客户名',n]);return window.__名撞??{ok:true,撞:null}};export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
+  stub(/(^|\/)number-actions$/, "export const 确认重复咨询=async()=>({ok:true,提示:'已记下'});export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>{(window.__调||=[]).push(['查号码',t,v]);if(window.__查号慢)await new Promise(r=>setTimeout(r,400));if(window.__查回&&v===window.__查回.值)return window.__查回;return {ok:true,状态:'首次录入',提示:'首次录入',值:v,归属地:null}};export const 查客户名=async(n)=>{(window.__调||=[]).push(['查客户名',n]);return window.__名撞??{ok:true,撞:null}};export const 申请挂靠=async()=>({ok:true});export const 从回收站捞回=async()=>({ok:true});export const 申请恢复无效号码的客户=async()=>({ok:true,提示:''});export const 恢复无效并重查=async()=>({ok:true,提示:'',查:{}});");
   stub(/customers\/RepeatInquiryKey$/, "export default function R(){return null}");
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   // 老客户新增项目（cr.old）：搜得到一位老客户；给客户建项目记下交了什么
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async(w)=>{(window.__调||=[]).push(['搜客户',w]);return [{id:'c9',name:'华东展具',附注:'138****5678'}]};");
-  stub(/customers\/\[id\]\/project-actions$/, "export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);return {ok:true,projectId:'np9'}};export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'外贸',客户区域线:window.__区域线??null,客户有地址:!!window.__区域线});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 记项目沟通一次=async(号,...a)=>{(window.__调||=[]).push(['记项目沟通',a]);return {ok:true,followUpId:'f9'}};export const 给客户建项目=async(x)=>{(window.__调||=[]).push(['给客户建项目',x]);if(window.__同名&&!x.照建)return {ok:false,同名项目:true,error:'已有同名项目：'+x.项目.name+'（我自己负责，线索 · 潜客培育）。还要建就再点一次'};return {ok:true,projectId:'np9',...window.__建回}};export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'外贸',客户区域线:window.__区域线??null,客户有地址:!!window.__区域线,...(window.__资料?{资料:window.__资料}:{})});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/same-number-actions$/, "export const 同号协同录入=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -111,7 +111,7 @@ it("按钮不变灰：空着点「建好」就地标红、写「还差 N 项」�
   const page = await 开(1280);
   try {
     const 框 = page.getByRole("dialog");
-    const 建好 = 框.getByRole("button", { name: /^保\s*存$/ });
+    const 建好 = 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ });
     expect(await 建好.isDisabled()).toBe(false);
     await 建好.click();
     await 框.getByRole("status").filter({ hasText: /还差 \d+ 项/ }).waitFor();
@@ -143,7 +143,7 @@ it("空着点「保存」：焦点跳到第一处缺项「号码」（类型框�
     const page = await 开(w, { __渠道们: [{ id: "ch1", name: "广交会", attr: null, platform: "展会", active: true }] });
     try {
       const 框 = page.getByRole("dialog");
-      const 保存 = 框.getByRole("button", { name: /^保\s*存$/ });
+      const 保存 = 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ });
       const 焦点格 = () => page.evaluate(() => document.activeElement?.closest("[data-ge]")?.getAttribute("data-ge") ?? null);
       await 保存.click();
       await 框.getByRole("status").filter({ hasText: /还差 \d+ 项/ }).waitFor();
@@ -175,11 +175,13 @@ it("客户名称必填（E-1033，12-08 取代 11-19 选填）：名称空着点
       await 框.getByLabel("号码", { exact: true }).fill("13905712266");
       await 框.getByLabel("联系人姓名").click();
       await 框.getByText("首次录入").waitFor();
+      // 查号结果改成淡字后，读屏仍要念出来
+      await 框.locator('[role="status"]', { hasText: "首次录入" }).waitFor();
       await 框.getByLabel("联系人姓名").fill("王总");
       await 选(page, "渠道触点", "公司资源");
       await 选(page, "业务线", "内贸");
       await 框.getByLabel("沟通内容").fill("客户要 3 套方案报价");
-      const 保存 = 框.getByRole("button", { name: /^保\s*存$/ });
+      const 保存 = 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ });
       await 保存.click();
       // 名称空着：不交、报红「请填写客户名称」一行、焦点落客户名；窄屏不撑出横向滚动
       const 红字 = 框.locator("[data-ge='客户名'] [role=alert]");
@@ -227,7 +229,7 @@ it("没开项目：号码、客户名离开输入框自动查重；建好走「�
     await 选(page, "渠道触点", "公司资源");
     await 选(page, "业务线", "内贸");
     await 框.getByLabel("沟通内容").fill("客户要 3 套方案报价");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档只建客户")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 客户: Record<string, unknown>; 跟进: Record<string, unknown>; 项目?: unknown };
     expect(交.项目).toBeUndefined();
@@ -250,6 +252,10 @@ it("新线索进来：项目开关开着并锁住；销售选自动分配就地�
     await 选(page, "分配方式", "自动分配");
     await 框.getByTestId("wizard-auto-warn").waitFor();
     expect(await 框.getByTestId("wizard-auto-warn").innerText()).toContain("分出去后你将看不到这个项目");
+    // T-1214：还没号码时键不写「分出去」（还是「新建客户」）；填了号码才写
+    await 框.getByRole("button", { name: "新建客户", exact: true }).waitFor();
+    await 框.getByLabel("号码", { exact: true }).fill("13800000001");
+    await 框.getByLabel("号码", { exact: true }).blur();
     await 框.getByRole("button", { name: "保存并分出去" }).waitFor();
     expect(await page.getByRole("dialog").count()).toBe(1);
   } finally { await page.close(); }
@@ -276,7 +282,7 @@ it("老客户新增项目（cr.old）：客户名直接搜到老客户，挑中�
     await expect.poll(() => 框.locator("[data-ge='业务线']").innerText()).toContain("外贸");
     await 框.getByLabel("项目名称").fill("华东展具-二期");
     await 框.getByLabel("沟通内容").fill("老客户要加一套");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "给客户建项目")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "给客户建项目")![1] as { customerId: string; 项目: Record<string, unknown>; 跟进: Record<string, unknown> };
     expect(交).toMatchObject({ customerId: "c9", 项目: { name: "华东展具-二期", ownerId: "u1", 业务线: "外贸" }, 跟进: { content: "老客户要加一套", 节点: "潜客培育" } });
@@ -307,7 +313,7 @@ it.each([1280, 390])("名字撞上自己名下的客户（12-15 第三批 E 件�
     expect(await 开关.isDisabled()).toBe(true);
     expect(await 框.getByLabel("项目名称").inputValue()).toBe("示例精工科技");
     await 框.getByLabel("沟通内容").fill("老客户又来问一套");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "给客户建项目")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "给客户建项目")![1] as { customerId: string; 项目: Record<string, unknown>; 跟进: Record<string, unknown> };
     expect(交).toMatchObject({ customerId: "c7", 项目: { name: "示例精工科技" }, 跟进: { content: "老客户又来问一套" } });
@@ -336,7 +342,9 @@ it.each([1024, 1280, 1366])("Windows %ipx + 超长客户名：弹窗里不横向
     const 长 = "某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购中心第二分部";
     await 框.getByLabel("客户名称").fill(长);
     await 框.getByLabel("项目名称").fill(长.slice(0, 60));
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    // T-1214：只有名字没号码时主键是「存为草稿」；这条量的是保存那一下的版面，给个联系人电话
+    await 框.getByLabel("联系人电话").fill("13800000001");
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     const 量 = await page.evaluate(() => {
       const s = document.querySelector(".cr-sheet") as HTMLElement;
       const body = document.querySelector(".ant-modal-body") as HTMLElement;
@@ -344,7 +352,7 @@ it.each([1024, 1280, 1366])("Windows %ipx + 超长客户名：弹窗里不横向
       btn.scrollIntoView({ block: "nearest" });
       const r = btn.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 点得中: !!hit && btn.contains(hit), 右: r.right <= window.innerWidth };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 点得中: !!hit && btn.contains(hit), 右: r.right <= window.innerWidth };
     });
     expect(量).toEqual({ 表: 0, 体: 0, 页: 0, 点得中: true, 右: true });
   } finally { await page.close(); }
@@ -381,7 +389,7 @@ it("多个号码：加一行类型默认跟第一行、能改类型、能去掉�
     await 选(page, "渠道触点", "公司资源");
     await 选(page, "业务线", "内贸");
     await 框.getByLabel("沟通内容").fill("客户留了两个手机一个微信");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档只建客户")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 客户: Record<string, unknown>; 联系人: Record<string, unknown> };
     // 第一行照旧是 企业号码（默认手机号）；多加的跟着联系人交，空行、去掉的不在里面
@@ -408,7 +416,7 @@ it("多个号码：只填第一行时不带 号码们；连第一行 20 行后�
     await 选(page, "渠道触点", "公司资源");
     await 选(page, "业务线", "内贸");
     await 框.getByLabel("沟通内容").fill("只留了一个号");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档只建客户")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 联系人: Record<string, unknown> };
     expect("号码们" in 交.联系人).toBe(false);
@@ -428,7 +436,7 @@ it.each([1024, 1280, 1366])("Windows %ipx + 多个超长号码：弹窗里不横
       const 块 = document.querySelector("[data-testid='wizard-more-numbers']") as HTMLElement;
       const 块框 = 块.getBoundingClientRect();
       const 出格 = [...块.querySelectorAll(".ant-space-compact > *")].filter((e) => { const r = e.getBoundingClientRect(); return r.right > 块框.right + 0.5 || r.left < 块框.left - 0.5; }).length;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
     });
     expect(量, `${w}`).toEqual({ 表: 0, 体: 0, 页: 0, 出格: 0 });
   } finally { await page.close(); }
@@ -455,7 +463,7 @@ it.each([1024, 1280, 1366])("Windows %ipx 市场成员选自动分配：业务�
       const s = document.querySelector(".cr-sheet") as HTMLElement;
       const body = document.querySelector(".ant-modal-body") as HTMLElement;
       const 格 = document.querySelector("[data-testid='wizard-direction']") as HTMLElement;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 格: 格.scrollWidth - 格.clientWidth };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 格: 格.scrollWidth - 格.clientWidth };
     });
     expect(量).toEqual({ 表: 0, 体: 0, 页: 0, 格: 0 });
     // 换回指定分配：业务线下拉回来
@@ -480,7 +488,7 @@ it("市场成员选自动分配：没改分配方向 = 不交（服务端按默�
       await 选(page, "渠道触点", "公司资源");
       await 框.getByLabel("项目名称").fill("华东展具-一期");
       await 框.getByLabel("沟通内容").fill("客户要报价");
-      await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+      await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
       await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档向导")).toBeTruthy();
       const 交 = (await 调(page)).find((x) => x[0] === "建档向导")![1] as { 项目: Record<string, unknown> };
       expect(交.项目).toMatchObject({ 分配方式: 1, 业务线: null, 分配方向: "外贸" });
@@ -499,7 +507,7 @@ it("市场成员选自动分配：没选业务线也能建，交的业务线是 
     await 框.getByLabel("项目名称").fill("华东展具-一期");
     await 选(page, "分配方式", "自动分配");
     await 框.getByLabel("沟通内容").fill("客户要报价");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档向导")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "建档向导")![1] as { 项目: Record<string, unknown> };
     expect(交.项目).toMatchObject({ 分配方式: 1, 业务线: null, 分配方向: null });
@@ -517,7 +525,7 @@ it("市场成员给有地址的老客户新增项目、选自动分配：只读�
     await expect.poll(() => 框.getByTestId("wizard-direction-why").innerText()).toContain("按客户区域：内贸");
     await 框.getByLabel("项目名称").fill("华东展具-二期");
     await 框.getByLabel("沟通内容").fill("老客户要加一套");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "给客户建项目")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "给客户建项目")![1] as { 项目: Record<string, unknown> };
     expect(交.项目).toMatchObject({ 分配方式: 1, 业务线: null });
@@ -536,7 +544,7 @@ it("填了号码不离开输入框直接点「保存」：查重照常触发，�
       const 号码 = 框.getByLabel("号码", { exact: true });
       await 号码.fill("13905712266");
       expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? null)).toBe("号码");
-      await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+      await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
       await 框.getByRole("status").filter({ hasText: /还差 \d+ 项/ }).waitFor();
       // 这一下：联系人那格不红、焦点在渠道那格
       expect(await 框.locator("[data-ge='联系人'] [role=alert]").count()).toBe(0);
@@ -562,12 +570,12 @@ it("企业版联系人姓名选填：空名 + 联系人电话能交（姓名交�
     await 框.getByLabel("沟通内容").fill("只知道电话");
     // 全空：联系人电话清掉、姓名不填，点建好就地标红那句，不交
     await 框.getByLabel("联系人电话").fill("");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await 框.getByText("联系人姓名和联系方式至少填一项").first().waitFor();
     expect((await 调(page)).find((x) => x[0] === "建档只建客户")).toBeUndefined();
     // 填上联系人电话、姓名还空着：能交，姓名是空串
     await 框.getByLabel("联系人电话").fill("13905712266");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档只建客户")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 联系人: Record<string, unknown> };
     expect(交.联系人).toMatchObject({ name: "", phone: "13905712266" });
@@ -587,7 +595,7 @@ it("企业版联系人姓名选填：空名 + 只有多加的号码也能交", a
     await 框.getByRole("button", { name: "加一个号码" }).click();
     await 选(page, "第 2 个号码类型", "微信");
     await 框.getByLabel("第 2 个号码", { exact: true }).fill("wx_buyer01");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档只建客户")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 联系人: Record<string, unknown> };
     expect(交.联系人).toMatchObject({ name: "", 号码们: [{ kind: "wechat", value: "wx_buyer01" }] });
@@ -607,7 +615,7 @@ it("首条沟通的方式按个人习惯默认（11-18），建好交的就是�
     await 选(page, "渠道触点", "公司资源");
     await 选(page, "业务线", "内贸");
     await 框.getByLabel("沟通内容").fill("微信上要了报价");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档只建客户")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 跟进: Record<string, unknown> };
     expect(交.跟进).toMatchObject({ type: "WECHAT", content: "微信上要了报价" });
@@ -638,7 +646,7 @@ it.each([1024, 1280, 1366])("Windows %ipx 项目开关关着：也摆「指定�
     const 量 = () => page.evaluate(() => {
       const s = document.querySelector(".cr-sheet") as HTMLElement;
       const body = document.querySelector(".ant-modal-body") as HTMLElement;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth };
     });
     expect(await 量(), `${w} 关着`).toEqual({ 表: 0, 体: 0, 页: 0 });
     const 开始 = 框.getByLabel("指定回复时间开始");
@@ -661,7 +669,7 @@ it.each([1024, 1280, 1366])("Windows %ipx 项目开关关着：也摆「指定�
     await 框.getByLabel("项目名称").fill("展台项目");
     await 选(page, "业务线", "内贸");
     await 框.getByLabel("沟通内容").fill("客户要求周四下午回电");
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档向导")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "建档向导")![1] as { 项目: Record<string, unknown> };
     expect(交.项目).toMatchObject({ 指定回复开始: "2026-11-20 15:00", 指定回复结束: null });
@@ -719,12 +727,12 @@ it.each([1024, 1280, 1366])("Windows %ipx 首条沟通下「截图 / 附件」�
       const 区 = document.querySelector("[data-testid='wizard-attachments']") as HTMLElement;
       const 框 = 区.getBoundingClientRect();
       const 出格 = [...区.querySelectorAll(".follow-att-file > *")].filter((e) => { const r = e.getBoundingClientRect(); return r.right > 框.right + 0.5; }).length;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
     });
     expect(量, `${w}`).toEqual({ 表: 0, 体: 0, 页: 0, 出格: 0 });
     if (w !== 1280) return;
     await 填好新客户(page, true);
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档向导")).toBeTruthy();
     const 交 = (await 调(page)).find((x) => x[0] === "建档向导")![1] as { 要传附件?: boolean };
     expect(交.要传附件).toBe(true);
@@ -741,7 +749,7 @@ it("截图没传上：建好照旧，底栏写清几个没传上、点「知道�
     const 框 = page.getByRole("dialog");
     await 框.getByTestId("wizard-attachments").locator("input[type=file]").setInputFiles({ name: "需求.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) });
     await 填好新客户(page, true);
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     // 先出「正在传」再变失败提示；等最终那句，负载高时不会读到中间态
     const 话 = 框.getByRole("status").filter({ hasText: /只有项目负责人能传附件/ });
     await 话.waitFor();
@@ -752,7 +760,7 @@ it("截图没传上：建好照旧，底栏写清几个没传上、点「知道�
   try {
     const 收到 = await 接上传(二);
     await 填好新客户(二, true);
-    await 二.getByRole("dialog").getByRole("button", { name: /^保\s*存$/ }).click();
+    await 二.getByRole("dialog").getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(二)).find((x) => x[0] === "建档向导")).toBeTruthy();
     expect(((await 调(二)).find((x) => x[0] === "建档向导")![1] as { 要传附件?: boolean }).要传附件).toBeFalsy();
     await 二.waitForTimeout(300);
@@ -777,12 +785,12 @@ it.each([1024, 1280, 1366])("Windows %ipx 没开项目（只建客户）：照�
       const 区 = document.querySelector("[data-testid='wizard-attachments']") as HTMLElement;
       const 框 = 区.getBoundingClientRect();
       const 出格 = [...区.querySelectorAll(".follow-att-file > *")].filter((e) => { const r = e.getBoundingClientRect(); return r.right > 框.right + 0.5; }).length;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
     });
     expect(量, `${w}`).toEqual({ 表: 0, 体: 0, 页: 0, 出格: 0 });
     if (w !== 1280) return;
     await 填好新客户(page, false);
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档只建客户")).toBeTruthy();
     expect(((await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 要传附件?: boolean }).要传附件).toBe(true);
     await expect.poll(() => 收到.length).toBe(1);
@@ -804,10 +812,264 @@ it.each([[390, 844], [1280, 800]])("服务端回错（只建客户被拦）：%i
     await page.setViewportSize({ width: w, height: h });
     const 框 = page.getByRole("dialog");
     await 填好新客户(page, false);
-    await 框.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     const 条 = page.getByRole("alert").filter({ hasText: 回错 });
     await 条.waitFor();
     await expect.poll(async () => { const m = await 错条在视口(page); return !!m && m.上 >= 0 && m.下 <= m.视高; }, { message: "错误条要落在可视区内" }).toBe(true);
     expect((await 错条在视口(page))!.页滚).toBe(0);
+  } finally { await page.close(); }
+});
+
+// T-1214：查号的结果直接决定这张表接下来能办什么
+const 填号 = async (page: Page, v: string) => {
+  const 框 = page.getByRole("dialog").first();
+  await 框.getByLabel("号码类型").click();
+  await page.locator(".ant-select-dropdown:visible .ant-select-item-option").first().click();
+  await 框.getByLabel("号码", { exact: true }).fill(v);
+  await 框.getByLabel("号码", { exact: true }).press("Enter");
+  return 框;
+};
+const 撞回 = (状态: string, 撞: object) => ({ __查回: { ok: true, 状态, 提示: 状态, 值: "13800000009", 归属地: null, 撞: { school: null, createdAt: null, ...撞 } } });
+
+const 自己的 = { ...撞回("我的通讯录已有", { id: "c9", name: "示例科技公司", salesOwnerName: "我自己" }), __资料: { 级别: "A", 联系人: "赵虚构", 最近沟通: { 时间: "2000-03-07T02:00:00.000Z", 内容: "约了看样" }, 项目们: [{ id: "p1", name: "一期扩产" }, { id: "p2", name: "二期改造" }] } };
+const 认出 = async (page: Page) => { const 框 = await 填号(page, "13800000009"); await 框.getByTestId("wizard-own-info").waitFor(); return 框; };
+const 交过 = async (page: Page, 名: string) => (await 调(page)).filter((x) => x[0] === 名).map((x) => x[1]);
+const 草稿们 = (page: Page) => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("daedalus:草稿:")).map((k) => [k, localStorage.getItem(k)!])));
+
+it("号码查出是自己的老客户：客户资料只读摆出带客户页链接、键写「给老客户加项目」、走给客户建项目；换号码回到新建", async () => {
+  const page = await 开(1280, 自己的);
+  try {
+    const 框 = await 认出(page);
+    expect(await 框.getByTestId("wizard-own-number").innerText()).toContain("示例科技公司");
+    const 资料 = await 框.getByTestId("wizard-own-info").innerText();
+    for (const 字 of ["A 重点", "赵虚构", "约了看样"]) expect(资料).toContain(字);
+    expect(await 框.getByRole("link", { name: "打开客户页" }).getAttribute("href")).toBe("/customers/c9");
+    expect(await 框.getByLabel("项目名称").inputValue()).toBe("示例科技公司");
+    expect(await 框.getByRole("button", { name: "给老客户加项目" }).count()).toBe(1);
+    await 框.getByRole("button", { name: "换号码" }).click();
+    expect(await 框.getByLabel("号码", { exact: true }).inputValue()).toBe("");
+    expect(await 框.getByTestId("wizard-own-number").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("老客户加项目：首条沟通必填（缺了在那一格说）；同名项目提示一次，再点才建，换了名字重新提示；建成清草稿", async () => {
+  const page = await 开(1280, { ...自己的, __同名: true });
+  try {
+    const 框 = await 认出(page);
+    const 键 = 框.getByRole("button", { name: "给老客户加项目" });
+    await 键.click();
+    await 框.locator('[data-ge="内容"]').getByText("请填写这次沟通的内容").waitFor();
+    expect(await 交过(page, "给客户建项目")).toHaveLength(0);
+    await 框.getByLabel("沟通内容").fill("聊了扩产需求");
+    await 键.click();
+    await 框.getByRole("alert").filter({ hasText: "已有同名项目" }).waitFor();
+    await 框.getByLabel("项目名称").fill("换个名字");
+    expect(await 框.getByRole("alert").filter({ hasText: "已有同名项目" }).count()).toBe(0);
+    await 键.click();
+    await 框.getByRole("alert").filter({ hasText: "换个名字" }).waitFor();
+    expect(Object.keys(await 草稿们(page)).length).toBe(1);
+    await 键.click();
+    await expect.poll(async () => (await 交过(page, "给客户建项目")).length).toBe(3);
+    const 们 = await 交过(page, "给客户建项目") as { 照建: boolean; customerId: string; 跟进: { content: string } }[];
+    expect(们.map((x) => x.照建)).toEqual([false, false, true]);
+    expect(们[2]).toMatchObject({ customerId: "c9", 跟进: { content: "聊了扩产需求" } });
+    await expect.poll(async () => Object.keys(await 草稿们(page)).length).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("只记到现有项目：两个以上不预选、没选不让记；内容空就地拦、连点两下只记一次、不建项目", async () => {
+  const page = await 开(1280, 自己的);
+  try {
+    const 框 = await 认出(page);
+    await 框.getByRole("button", { name: "只记到现有项目" }).click();
+    expect(await 框.getByLabel("项目名称").count()).toBe(0);
+    await 框.getByLabel("沟通内容").fill("电话确认了交期");
+    const 键 = 框.getByRole("button", { name: "只记这次沟通" });
+    await 键.click();
+    await 框.getByRole("alert").filter({ hasText: "还没选记到哪个项目" }).waitFor();
+    expect(await 交过(page, "记项目沟通")).toHaveLength(0);
+    await 选(page, "记到哪个项目", "二期改造");
+    await 框.getByLabel("沟通内容").fill("");
+    await 键.click();
+    await 框.getByRole("alert").filter({ hasText: "请填写这次沟通的内容" }).first().waitFor();
+    expect(await 交过(page, "记项目沟通")).toHaveLength(0);
+    await 框.getByLabel("沟通内容").fill("电话确认了交期");
+    await 键.dblclick();
+    await expect.poll(async () => (await 交过(page, "记项目沟通")).length).toBeGreaterThan(0);
+    await page.waitForFunction(() => !!(window as unknown as { __跳?: string[] }).__跳?.length);
+    const 记 = await 交过(page, "记项目沟通") as [string, { content: string }][];
+    expect(记).toHaveLength(1);
+    expect(记[0][0]).toBe("p2");
+    expect(记[0][1].content).toBe("电话确认了交期");
+    expect(await 交过(page, "给客户建项目")).toHaveLength(0);
+    expect(Object.keys(await 草稿们(page)).length).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("只记到现有项目：只有一个在跟的项目就直接选好", async () => {
+  const page = await 开(1280, { ...自己的, __资料: { ...自己的.__资料, 项目们: [{ id: "p1", name: "一期扩产" }] } });
+  try {
+    const 框 = await 认出(page);
+    await 框.getByRole("button", { name: "只记到现有项目" }).click();
+    await 框.getByLabel("沟通内容").fill("电话确认了交期");
+    await 框.getByRole("button", { name: "只记这次沟通" }).click();
+    await expect.poll(async () => (await 交过(page, "记项目沟通")).length).toBe(1);
+    expect((await 交过(page, "记项目沟通") as [string][])[0][0]).toBe("p1");
+  } finally { await page.close(); }
+});
+
+it.each([["写得上", undefined], ["写不上", { ok: false, error: "编造的原因" }]])("只记到现有项目时填了指定回复时间（%s）：写到选中的项目上；写不上点名并连项目那几格留草稿", async (_, 改回) => {
+  const page = await 开(1280, { ...自己的, ...(改回 ? { __改回: 改回 } : {}) });
+  try {
+    const 框 = await 认出(page);
+    if (改回) await 框.getByLabel("项目名称").fill("编造的新项目");
+    await 框.getByRole("button", { name: "只记到现有项目" }).click();
+    if (改回) await expect.poll(() => 框.getByTestId("wizard-unrecorded").innerText()).toContain("项目");
+    else expect(await 框.getByTestId("wizard-unrecorded").count()).toBe(0);
+    const 时 = `${三天后()} 15:00`;
+    const 开始 = 框.getByLabel("指定回复时间开始");
+    await 开始.click();
+    await 开始.fill(时);
+    await 开始.press("Enter");
+    // 只记沟通：填回复时间不把项目打开
+    expect(await 框.getByLabel("项目名称").count()).toBe(0);
+    await 选(page, "记到哪个项目", "二期改造");
+    await 框.getByLabel("沟通内容").fill("电话确认了交期");
+    await 框.getByRole("button", { name: "只记这次沟通" }).click();
+    await expect.poll(async () => (await 交过(page, "编辑项目")).length).toBe(1);
+    expect((await 交过(page, "编辑项目"))[0]).toEqual(["p2", { 指定回复开始: 时 }]); // 没填的结束不交 = 照项目原来的
+    expect(await 交过(page, "记项目沟通")).toHaveLength(1);
+    if (!改回) return void await expect.poll(async () => Object.keys(await 草稿们(page)).length).toBe(0);
+    await 框.getByRole("status").filter({ hasText: "指定回复时间没记上（编造的原因）" }).waitFor();
+    const 稿 = Object.values(await 草稿们(page)).join("");
+    for (const 有 of [时, "编造的新项目"]) expect(稿).toContain(有);
+    expect(稿).not.toContain("电话确认了交期");
+  } finally { await page.close(); }
+});
+
+// 项目原来 10:00 – 17:00：[哪格, 填的时刻, 交上去的另一格（undefined = 不交、照原来的）, 那句的尾巴]
+it.each([
+  ["开始", "15:00", undefined, "没填的结束照原来的"],
+  ["开始", "18:00", null, "原来的结束早于新的开始，会清空"],
+  ["结束", "08:00", null, "原来的开始晚于新的结束，会清空"],
+] as const)("只记到现有项目、项目原有回复时间：只填%s %s，格下写明原值；前后矛盾才清另一格", async (格, 点, 另, 尾) => {
+  const D = 三天后(), 项目们 = [{ id: "p1", name: "一期扩产" }, { id: "p2", name: "二期改造", 回复开始: `${D} 10:00`, 回复结束: `${D} 17:00` }];
+  const page = await 开(1280, { ...自己的, __资料: { ...自己的.__资料, 项目们 } });
+  try {
+    const 框 = await 认出(page);
+    await 框.getByRole("button", { name: "只记到现有项目" }).click();
+    await 选(page, "记到哪个项目", "二期改造");
+    expect(await 框.getByText("这个项目原来是").count()).toBe(0);
+    const 这格 = 框.getByLabel(`指定回复时间${格}`), 时 = `${D} ${点}`;
+    await 这格.click();
+    await 这格.fill(时);
+    await 这格.press("Enter");
+    const 话 = 框.locator(".cr-note").filter({ hasText: "这个项目原来是" });
+    await 话.waitFor();
+    for (const 有 of ["10:00", "17:00", "存了会换成新的", 尾]) expect(await 话.innerText()).toContain(有);
+    await 框.getByLabel("沟通内容").fill("电话确认了交期");
+    await 框.getByRole("button", { name: "只记这次沟通" }).click();
+    await expect.poll(async () => (await 交过(page, "编辑项目")).length).toBe(1);
+    const 另格 = 格 === "开始" ? "指定回复结束" : "指定回复开始";
+    expect((await 交过(page, "编辑项目"))[0]).toStrictEqual(["p2", { [`指定回复${格}`]: 时, ...(另 === null ? { [另格]: null } : {}) }]);
+  } finally { await page.close(); }
+});
+
+const 挑附件 = (page: Page) => page.getByRole("dialog").getByTestId("wizard-attachments").locator("input[type=file]").setInputFiles({ name: "需求.png", mimeType: "image/png", buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) });
+
+it("存一半失败再存：项目建了、附件没传上，再点不会建第二个项目", async () => {
+  const page = await 开(1280, { ...自己的, __建回: { 附件票: { followUpId: "f1", 票: "t1" } } });
+  try {
+    await 接上传(page, () => ({ status: 403, body: { error: "只有项目负责人能传附件" } }));
+    const 框 = await 认出(page);
+    await 框.getByLabel("沟通内容").fill("聊了扩产需求");
+    await 挑附件(page);
+    await 框.getByRole("button", { name: "给老客户加项目" }).click();
+    await 框.getByRole("status").filter({ hasText: /没传上/ }).filter({ hasText: "只有项目负责人能传附件" }).waitFor();
+    // 办完底栏只剩「知道了」：没有能再点的提交键
+    await 框.getByRole("button", { name: "知道了" }).waitFor();
+    expect(await 框.getByRole("button", { name: /保存|加项目|只记这次沟通/ }).count()).toBe(0);
+    expect(await 交过(page, "给客户建项目")).toHaveLength(1);
+  } finally { await page.close(); }
+});
+
+it("只记到现有项目、附件没传上：说清沟通记上了，再点不会记第二条", async () => {
+  const page = await 开(1280, 自己的);
+  try {
+    await 接上传(page, () => ({ status: 403, body: { error: "只有项目负责人能传附件" } }));
+    const 框 = await 认出(page);
+    await 框.getByRole("button", { name: "只记到现有项目" }).click();
+    await 选(page, "记到哪个项目", "一期扩产");
+    await 框.getByLabel("沟通内容").fill("发来了样图");
+    await 挑附件(page);
+    await 框.getByRole("button", { name: "只记这次沟通" }).click();
+    await 框.getByRole("status").filter({ hasText: "沟通记上了，1 个截图 / 附件没传上" }).filter({ hasText: "到这条沟通上补传" }).waitFor();
+    // 办完底栏只剩「知道了」：没有能再点的提交键
+    await 框.getByRole("button", { name: "知道了" }).waitFor();
+    expect(await 框.getByRole("button", { name: /保存|加项目|只记这次沟通/ }).count()).toBe(0);
+    expect(await 交过(page, "记项目沟通")).toHaveLength(1);
+  } finally { await page.close(); }
+});
+
+it("查重没回来就点保存：是自己的老客户时什么也不建，回来后转成老客户模式", async () => {
+  const page = await 开(1280, { ...自己的, __查号慢: true });
+  try {
+    await 填好新客户(page, false);
+    // 上一个下拉收完再开号码类型，不然点到的是正在收的那个
+    await expect.poll(() => page.locator(".ant-select-dropdown:visible").count()).toBe(0);
+    const 框 = await 填号(page, "13800000009");
+    await 框.getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
+    await 框.getByTestId("wizard-own-info").waitFor();
+    for (const 名 of ["建档向导", "建档只建客户", "给客户建项目"]) expect(await 交过(page, 名)).toHaveLength(0);
+  } finally { await page.close(); }
+});
+
+it("草稿重开后重新查号：字还在，仍认出是老客户", async () => {
+  const page = await 开(1280, 自己的);
+  let 存的: Record<string, string>;
+  try {
+    const 框 = await 认出(page);
+    await 框.getByLabel("沟通内容").fill("聊到一半");
+    存的 = await 草稿们(page);
+  } finally { await page.close(); }
+  const 再开 = await 开(1280, 自己的, 存的);
+  try {
+    const 框 = 再开.getByRole("dialog").first();
+    expect(await 框.getByLabel("沟通内容").inputValue()).toBe("聊到一半");
+    await 框.getByLabel("号码", { exact: true }).press("Enter");
+    await 框.getByTestId("wizard-own-info").waitFor();
+    expect(await 框.getByLabel("沟通内容").inputValue()).toBe("聊到一半");
+    expect(await 框.getByRole("button", { name: "给老客户加项目" }).count()).toBe(1);
+  } finally { await 再开.close(); }
+});
+
+it("没号码点「存为草稿」：关掉再打开字还在；草稿按人存，别人的那份带不出来", async () => {
+  const 查名 = { __查名: { 撞: null } };
+  const page = await 开(1280, 查名);
+  let 存的: Record<string, string>;
+  try {
+    const 框 = page.getByRole("dialog");
+    await 框.getByLabel("客户名称").fill("示例新客公司");
+    await 框.getByLabel("客户名称").press("Tab");
+    await 框.getByRole("button", { name: "存为草稿" }).click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    存的 = await 草稿们(page);
+    expect(Object.keys(存的)).toEqual([expect.stringContaining(":u1:")]);
+  } finally { await page.close(); }
+  const 再开 = await 开(1280, 查名, 存的);
+  try { expect(await 再开.getByRole("dialog").getByLabel("客户名称").inputValue()).toBe("示例新客公司"); } finally { await 再开.close(); }
+  const 换人 = await 开(1280, 查名, Object.fromEntries(Object.entries(存的).map(([k, v]) => [k.replace(":u1:", ":u2:"), v])));
+  try { expect(await 换人.getByRole("dialog").getByLabel("客户名称").inputValue()).toBe(""); } finally { await 换人.close(); }
+});
+
+it("号码在别人名下：保存键置灰；改了号码立刻放开", async () => {
+  const page = await 开(1280, 撞回("重复", { id: null, name: null, salesOwnerName: "李样例" }));
+  try {
+    const 框 = await 填号(page, "13800000009");
+    const 键 = 框.locator(".cr-foot button.ant-btn-primary");
+    await expect.poll(() => 键.isDisabled()).toBe(true);
+    expect(await 键.locator("xpath=..").getAttribute("aria-description")).toBe("客户在李样例名下，不能重复建档");
+    await 框.getByLabel("号码", { exact: true }).fill("13800000008");
+    await expect.poll(() => 键.isDisabled()).toBe(false);
   } finally { await page.close(); }
 });

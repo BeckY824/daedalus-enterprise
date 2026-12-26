@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "antd";
-import { LoadingOutlined } from "@ant-design/icons";
+import { LoadingOutlined } from "@/components/icons";
 import { 是币种 } from "@/lib/currency";
 import { 附件上限字节 } from "@/lib/attachment-rules";
 import { 空字段, type 发票字段 } from "@/lib/invoice-ocr/fields";
@@ -46,7 +46,7 @@ async function 缩图(f: File): Promise<Blob | null> {
   } catch { return null; }
 }
 
-export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录金额, 换文件, 整理 }: { 值: T; 改值: (d: T) => void; /** 识别填格、清格之后再过一遍（按抬头和金额对开票申请） */ 整理?: (前: T, 后: T) => T; 默认币: string; 录金额: boolean; 换文件?: (f: File | null) => void }) {
+export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录金额, 换文件, 整理, 项目 }: { /** 带给识别接口认外贸 */ 项目?: string; 值: T; 改值: (d: T) => void; /** 识别填格、清格之后再过一遍（按抬头和金额对开票申请） */ 整理?: (前: T, 后: T) => T; 默认币: string; 录金额: boolean; 换文件?: (f: File | null) => void }) {
   const 值ref = useRef(值);
   useEffect(() => { 值ref.current = 值; });
   const 动过 = useRef(new Set<显示格>());
@@ -127,7 +127,7 @@ export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录
         if (!小 || 小.size > 识别上限字节) { set态(太大态()); return; }
         体 = 小; 型 = "image/jpeg";
       }
-      const res = await fetch("/api/invoice/ocr", { method: "POST", headers: { "Content-Type": 型 }, body: 体, signal: c.signal });
+      const res = await fetch(`/api/invoice/ocr${项目 ? `?projectId=${encodeURIComponent(项目)}` : ""}`, { method: "POST", headers: { "Content-Type": 型 }, body: 体, signal: c.signal });
       if (我 !== 序.current) return;
       if (res.status === 404) { set不可用(true); set态({ 种: "空闲" }); 定文件(null); return; }
       if (!res.ok) {
