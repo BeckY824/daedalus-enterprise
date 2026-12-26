@@ -74,7 +74,7 @@ export async function 回款合计(where: unknown, 本位币: string, 口: AI口
   const 没减的 = 退款.filter((r) => r.currency !== 本位币 && !(折算 && (到账.find((x) => x.id === 原到账编号(r.paymentId))?.fxRate ?? 0) > 0));
   const 没减退款 = 没减的.length;
   if (收) {
-    const 计 = 问到 ? await 分段查(问到.项目们.map((x) => x.id), (段) => prisma.project.findMany({ where: { AND: [{ id: { in: 段 } }, 项目不在公海, ...(起算 ? [起算] : [])] }, select: { id: true } })) : [];
+    const 计 = 问到 ? await 分段查(问到.项目们.map((x) => x.id), (段) => prisma.project.findMany({ where: 口.项目({ AND: [{ id: { in: 段 } }, 项目不在公海, ...(起算 ? [起算] : [])] }), select: { id: true } })) : [];
     const 笔们 = 到账.map((x) => ({ projectId: x.projectId, paidAt: x.paidAt, amount: x.amount, currency: x.currency, fxRate: x.fxRate, 项目: x.project.name })).sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime());
     const 折得了 = (x: { currency: string; fxRate: number | null }) => x.currency === 本位币 || (折算 && (x.fxRate ?? 0) > 0);
     收({ 问到, 计项目: new Set(计.map((x) => x.id)), 笔: 笔们.filter(折得了), 未折: 笔们.filter((x) => !折得了(x)) });

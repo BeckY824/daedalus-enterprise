@@ -106,7 +106,7 @@ const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "b
 /** 带项目钱的表：回款、提成、提成分配（只因创建人看得到的项目不出行） */
 const 创建人钱表 = new Set(["项目回款", "提成", "提成分配"]);
 
-import { 回款合计, 按项目名查回款写法 } from "./payment-totals"; import { 去项目二字, 问到的项目 } from "./named-project"; import { 各关联 } from "./name-conditions"; import type { ToolContext } from "./tool-context"; import { 读数工具套打码, 名字打码器, 记客户, 记不打 } from "@/lib/enterprise/name-mask"; import { 补线索阶段项目, 分组计数, 比项目名 } from "./same-name-read";
+import { 回款合计, 按项目名查回款写法 } from "./payment-totals"; import { 去项目二字, 换着认, 问到的项目 } from "./named-project"; import { 各关联 } from "./name-conditions"; import type { ToolContext } from "./tool-context"; import { 读数工具套打码, 名字打码器, 记客户, 记不打 } from "@/lib/enterprise/name-mask"; import { 补线索阶段项目, 分组计数, 比项目名 } from "./same-name-read";
 export type { ToolContext } from "./tool-context";
 import { 外贸说法 } from "./prompt-words";
 export { proposalVocab } from "./prompt-words";
@@ -1286,7 +1286,7 @@ export const TOOLS: Tool[] = [
           data: { error: e instanceof Error ? e.message : "查询规格不合法", 怎么改: "照 error 里列的可用项只改错的那一处，再调一次 query_records；别换个写法重新猜，也别据此回答「查不到」" + (String((args as { 表?: unknown }).表).includes("回款") ? 按项目名查回款写法 : "") },
         };
       }
-      const 教练 = await 教练查询收窄(ctx.userId, 规格, args.含停用 === true); const 原规格 = 规格; 规格 = await 去项目二字(教练.规格, ctx.userId); // 部门含下级、业务角色整词匹配对所有角色；设了名单的销售教练另外限名单（T-0528 / T-0530，coach-people.ts）
+      const 教练 = await 教练查询收窄(ctx.userId, 规格, args.含停用 === true); let 原规格 = 规格; 规格 = await 去项目二字(教练.规格, ctx.userId); const 是企业版 = 企业版(), 认 = ctx.收回款 || !是企业版 ? undefined : await 换着认(规格, ctx.userId, ctx.b); if (认) [规格, 原规格] = [认.换(规格), 认.换(原规格)]; // 程序直答自己两样都试，不换； 部门含下级、业务角色整词匹配对所有角色；设了名单的销售教练另外限名单（T-0528 / T-0530，coach-people.ts）
       // 电话藏着的人不能按号码筛、排、分组（Y27）：号码打了码，按「电话包含 1234」一筛还是能试出是谁
       if (用到电话(规格, ctx.b) && (await 号码藏着(ctx.userId)))
         return { summary: "电话对你不可见", data: { error: "你的字段权限里电话是隐藏的，不能按电话筛选、排序或分组。换别的字段查。" } };
@@ -1312,7 +1312,7 @@ export const TOOLS: Tool[] = [
       // 条件里写的是人名 / 部门名，库里存的是 id：先查一次库对上。重名的都算；先精确后模糊（「小王」对不上全名时按包含找），都对不上就照实说，不瞎猜
       const 名字 = 用到的名字(规格, ctx.b);
       const 映射: 名映射 = { 露客户: 各关联(规格).length ? await 露客户条件({ id: ctx.userId }) : null, 人: new Map(), 部门: new Map(), 创建人: new Map(), 开票清零: JSON.stringify(规格).includes("已开票金额") ? await 红冲清零号们(defaultClient) : [] };
-      const 人名 = 用到的人名分用(规格, ctx.b), 是企业版 = 企业版(); // 版本本次查询只读一次，下面回款合计也用它
+      const 人名 = 用到的人名分用(规格, ctx.b); // 是企业版 上面读过：版本本次查询只读一次，下面回款合计也用它
       // 「节点」比后售培育 / 潜客培育时先取好后售条件（query.ts 名映射.后售）
       if (是企业版 && 用到后售培育(规格, ctx.b)) 映射.后售 = await 后售条件();
       if (企业版()) {
@@ -1473,7 +1473,7 @@ export const TOOLS: Tool[] = [
         + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "")
         + (平?.话 ?? "") + (数起算 ? `${起算说明话(await 读统计起算日())}${规格.分组 || 规格.只计数 ? "" : "（总数按起算日截；下面列出的行含起算日以前建档的）"}` : "");
       const 不计 = new Map<string, string>(); const 额外可见 = {
-        ...(是企业版 && 规格.表 === "项目回款" ? await 回款合计(where, ctx.b.currency, 口, 不计, 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 === "paidAt"), !!规格.关联 || !!页 || 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 !== "paidAt"), await 问到的项目(规格, ctx.userId, ctx.b, 口, 仅创, 映射), !页, ctx.收回款) : {}), ...(规格.表 === "项目回款" && !页 && !各关联(规格).length ? 没按项目筛 : {}), ...没按本页(ctx, 页), ...(公页?.话 ? { 总数说明: `客户 ${总数} 位${公页.话}` } : {}), ...跟口.说明, ...(客收 && !总数 ? { 本人零位: 本人零位话(规格.条件.length > 0 || !!规格.关联, 数起算 ? 起算说明话(await 读统计起算日()) : "") } : !总数 && !页 && 企业版() ? 查表零位话(ctx.问题, 规格, 数起算 ? 起算说明话(await 读统计起算日()) : "") : {}), ...(教练.范围 ? { 范围: 教练.范围 } : {}),
+        ...(是企业版 && 规格.表 === "项目回款" ? await 回款合计(where, ctx.b.currency, 口, 不计, 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 === "paidAt"), !!规格.关联 || !!页 || 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 !== "paidAt"), await 问到的项目(规格, ctx.userId, ctx.b, 口, 仅创, 映射), !页, ctx.收回款) : {}), ...认?.说明, ...(规格.表 === "项目回款" && !页 && !各关联(规格).length ? 没按项目筛 : {}), ...没按本页(ctx, 页), ...(公页?.话 ? { 总数说明: `客户 ${总数} 位${公页.话}` } : {}), ...跟口.说明, ...(客收 && !总数 ? { 本人零位: 本人零位话(规格.条件.length > 0 || !!规格.关联, 数起算 ? 起算说明话(await 读统计起算日()) : "") } : !总数 && !页 && 企业版() ? 查表零位话(ctx.问题, 规格, 数起算 ? 起算说明话(await 读统计起算日()) : "") : {}), ...(教练.范围 ? { 范围: 教练.范围 } : {}),
         ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
         ...(没登记 ?? {}), ...平?.data,
         ...(没算出来 ? { 提成没算出来的项目: 没算出来 } : {}),

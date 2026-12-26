@@ -19,6 +19,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { beijingDay } from "@/lib/business-clock";
 
 const 人: Record<string, { id: string; name: string }> = {};
 const 时 = (d: number) => new Date(北京时刻("2000-01-01 08:00").getTime() + d * 86400000);
@@ -254,5 +255,76 @@ describe("按项目名 / 客户名问回款", () => {
     await prisma.project.update({ where: { id: p.id }, data: { ownerId: 人.other.id, creatorId: 人.other.id } });
     await prisma.projectMember.create({ data: { projectId: p.id, userId: 人.sales.id } });
     expect((await 查("sales", 问法(藏名)[0])).d.总数).toBe(1);
+  });
+});
+
+describe("项目名、客户名写反了换着认", () => {
+  const 认的 = (d: Record<string, unknown>) => String(d.按什么认的 ?? "");
+  const 合计 = (d: Record<string, unknown>) => (d.回款合计 as { 已回款?: string } | undefined)?.已回款;
+
+  it("客户名写进项目名称 → 按客户名查；项目名写进客户名称 → 按项目名查；带「项目」二字也认", async () => {
+    await 造项目("青禾线", "编造甲公司", [1000, 50]);
+    await 造项目("白桦线", "编造乙公司", [7]);
+    for (const who of ["sales", "gm", "fin"]) {
+      for (const [字段, 值, 按] of [["项目名称", "编造甲", "按客户名「编造甲」认的"], ["项目名称", "编造甲项目", "按客户名「编造甲」认的"], ["客户名称", "青禾", "按项目名「青禾」认的"]]) {
+        const { d } = await 查(who, 按名(字段, 值));
+        expect([who, 值, d.总数, 合计(d)]).toEqual([who, 值, 2, expect.stringContaining("1,050")]);
+        expect(认的(d)).toContain(按);
+      }
+    }
+  });
+
+  it("写的那样对得上就不换；两样都对不上照旧是没对上话", async () => {
+    await 造项目("柏叶", "编造甲公司", [300]);
+    await 造项目("编造甲专线", "编造乙公司", [700]);
+    for (const [字段, 值, 数] of [["项目名称", "编造甲", "700"], ["客户名称", "编造甲", "300"]]) {
+      const { d } = await 查("gm", 按名(字段, 值));
+      expect([字段, 合计(d), 认的(d)]).toEqual([字段, expect.stringContaining(数), ""]);
+    }
+    for (const 字段 of ["项目名称", "客户名称"]) {
+      const { d } = await 查("gm", 按名(字段, "查无此名"));
+      expect([String(d.没对上项目), 认的(d)]).toEqual([expect.stringContaining("没有对上您看得到的项目"), ""]);
+    }
+  });
+
+  it("看不到的客户、项目和不存在是同一句话", async () => {
+    await 造项目("柏树", "编造丁公司", [5], { owner: "other" });
+    for (const [字段, 藏, 无] of [["项目名称", "编造丁", "编造戊"], ["客户名称", "柏树", "杉树"]]) {
+      const 有 = await 查("sales", 按名(字段, 藏)), 没 = await 查("sales", 按名(字段, 无));
+      expect(有.文.replaceAll(藏, "某")).toBe(没.文.replaceAll(无, "某"));
+      expect(认的(有.d)).toBe("");
+      expect((await 查("gm", 按名(字段, 藏))).d.总数).toBe(1);
+    }
+  });
+
+  it("换的只是名字那一条：回款日期、别的关联条件还在；两个客户照原规矩分开给", async () => {
+    await 造项目("青禾线", "编造甲公司", [1000], { 起: 100 });
+    await 造项目("白桦线", "编造甲公司", [70], { 起: 300 });
+    const 日 = beijingDay(时(200));
+    const { d } = await 查("gm", { 表: "项目回款", 条件: [{ 字段: "项目名称", 运算: "包含", 值: "编造甲" }, { 字段: "回款日期", 运算: "晚于", 值: 日 }] });
+    expect([d.总数, 合计(d), 认的(d)]).toEqual([1, expect.stringContaining("70"), expect.stringContaining("按客户名")]);
+    const 带 = await 查("gm", { 表: "项目回款", 关联: { 路径: "项目回款.项目", 条件: [{ 字段: "项目名称", 运算: "包含", 值: "编造甲" }, { 字段: "阶段", 运算: "等于", 值: "商机" }] } });
+    expect(带.d.总数).toBe(0);
+    await 造项目("松石线", "编造乙公司", [3]);
+    const 两 = await 查("gm", 按名("项目名称", "编造乙"));
+    expect([合计(两.d), 认的(两.d)]).toEqual([expect.stringContaining("3"), expect.stringContaining("编造乙")]);
+  });
+
+  it("写的那样本身查得到（客户看得到但没项目、项目归同事看不到、别线公海项目）：不换成别家的数", async () => {
+    await prisma.customer.create({ data: { name: "编造甲", phone: "", salesOwnerId: 人.sales.id } });
+    await 造项目("编造甲专线", "编造乙公司", [700]);
+    const 不换 = (d: Record<string, unknown>) => expect([String(d.没对上项目), d.回款合计, d.按什么认的]).toEqual([expect.stringContaining("没有对上您看得到的项目"), undefined, undefined]);
+    for (const who of ["sales", "gm", "fin"]) 不换((await 查(who, 按名("客户名称", "编造甲"))).d);
+
+    await prisma.customer.create({ data: { name: "编造丙", phone: "", salesOwnerId: 人.sales.id } });
+    await 造项目("杉树线", "编造丙", [55], { owner: "other" });
+    await 造项目("编造丙专线", "编造丁公司", [700]);
+    不换((await 查("sales", 按名("客户名称", "编造丙"))).d);
+    expect(合计((await 查("gm", 按名("客户名称", "编造丙"))).d)).toContain("55");
+
+    await 造项目("别线柏叶", "编造戊公司", [], { owner: "other", pooled: true });
+    await 造项目("白桦线", "别线柏叶商行", [9]);
+    挡.开 = true;
+    不换((await 查("sales", 按名("项目名称", "别线柏叶"))).d);
   });
 });
