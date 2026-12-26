@@ -29,7 +29,7 @@ import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 /** 跟进计划页 / 客户页右侧抽屉共用的取数（抽屉走 plans-drawer-actions.ts）。可见范围、口径与整页完全一致；两个函数型 prop（存下一步、补详情）不能跨服务端动作返回，由调用方补 */
 export type 计划页属性 = Omit<ComponentProps<typeof PlansView>, "存下一步" | "补详情">;
-export type 计划页参数 = { customer?: string; new?: string; scope?: string; n?: string };
+export type 计划页参数 = { customer?: string; new?: string; scope?: string; n?: string; when?: string };
 
 async function 取计划页属性未打码(me: Awaited<ReturnType<typeof requireUser>>, sp: 计划页参数, 项目显?: Record<string, number>): Promise<计划页属性> {
   const 每组 = 读每组(sp.n);

@@ -1,7 +1,7 @@
 "use client";
 
 import { Popover } from "antd";
-import { PaperClipOutlined } from "@ant-design/icons";
+import { PaperClipOutlined } from "@/components/icons";
 
 export type 凭证项 = { attachmentId: string; name: string };
 

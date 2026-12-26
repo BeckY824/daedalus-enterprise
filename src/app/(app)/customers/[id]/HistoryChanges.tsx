@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Button, Drawer, Grid, Modal } from "antd";
 import { useRouter } from "next/navigation";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import { ClockCircleOutlined, DownOutlined, RightOutlined } from "@ant-design/icons";
+import { ClockCircleOutlined, DownOutlined, RightOutlined } from "@/components/icons";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 历史筛选们, type 历史筛选, type 历史行, type 历史事件, type 历史游标, type 建档格, type 项目概要, type 历史摘要 } from "./history-types";
@@ -28,6 +28,7 @@ import type { 项目合并单一条 } from "@/lib/enterprise/project-merge";
 import { 项目合并撤回后果, 撤回结果话, type 撤回结果 } from "./project-merge-undo";
 import SegTabs from "@/components/SegTabs";
 import { 记一次使用 } from "@/lib/use-count-client";
+import { useCloseFocus } from "@/lib/close-focus";
 
 const 读不到话 = "没读到历史变更，请稍后再试";
 /** 只用来认「水合完了没有」（同 CustomersView 已水合）：入口上的「· 最近」是相对时间，按浏览器的钟算，服务端和首帧不画，免得水合对不上 */
@@ -47,7 +48,8 @@ export default function HistoryChanges({ customerId, 摘要, 当前项目, 客�
   // 关掉焦点回入口：antd 6 的 Drawer 带 destroyOnHidden 时不回 afterOpenChange，焦点会掉到 body 上，所以关的那一下记一笔、渲染后自己放回
   const 刚关 = useRef(false);
   const 关 = () => { 刚关.current = true; set开(false); };
-  const 回焦点 = () => 钮.current?.focus();
+  const 焦 = useCloseFocus(开);
+  const 回焦点 = () => { if (焦.可还) 钮.current?.focus(); };
   useEffect(() => {
     if (开 || !刚关.current) return;
     刚关.current = false;
@@ -79,11 +81,11 @@ export default function HistoryChanges({ customerId, 摘要, 当前项目, 客�
         {最近 && <span className="hist-entry-ago">· {最近}</span>}
       </button>
       {手机 ? (
-        <Drawer open={开} placement="bottom" height="auto" onClose={关} title={标题} rootClassName="hist-sheet" destroyOnHidden>
+        <Drawer open={开} placement="bottom" height="auto" onClose={关} title={标题} rootClassName={`hist-sheet ${焦.类}`} focusable={{ focusTriggerAfterClose: 焦.可还 }} destroyOnHidden>
           {身}
         </Drawer>
       ) : (
-        <Modal open={开} onCancel={关} footer={null} width={760} title={标题} className="hist-modal" destroyOnHidden afterClose={回焦点}>
+        <Modal open={开} onCancel={关} footer={null} width={760} title={标题} className="hist-modal" rootClassName={焦.类} focusable={{ focusTriggerAfterClose: 焦.可还 }} destroyOnHidden afterClose={回焦点}>
           {身}
         </Modal>
       )}

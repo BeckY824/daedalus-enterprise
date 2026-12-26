@@ -29,14 +29,14 @@ afterAll(async () => { await browser?.close(); });
 
 const 长 = "编造的很长的退款原因".repeat(8);
 const 条 = (id: string, 补: object = {}) => ({ id, kind: "退多付", amount: 1234567.89, currency: "CNY", reason: 长, status: "待确认", returnReason: null, 到账日: "2000-01-01", 能确认: true, 能作废: true, 能退回: true, 能撤回: true, 能撤销: false, ...补 });
-const 数 = (补: object = {}) => ({ 退款们: [条("r1"), 条("r2", { status: "已退回", returnReason: 长, 能确认: false, 能作废: false, 能退回: false, 能撤回: false }), 条("r3")], 能登记: true, 可退: [{ paymentId: "m1", 到账日: "2000-01-01", currency: "CNY", max: 1234567.89, 转抵: false }], 缺: null, 变更们: [], 取消: { 已核: false, 留下: null, 币: "CNY", 能确认: true, 能改: false }, ...补 });
+const 数 = (补: object = {}) => ({ 退款们: [条("r1"), 条("r2", { status: "已退回", returnReason: 长, 能确认: false, 能作废: false, 能退回: false, 能撤回: false }), 条("r3")], 能登记: true, 可退: [{ paymentId: "m1", 到账日: "2000-01-01", 到账额: 2345678.9, 付款方: "编造很长很长很长的付款方有限公司", currency: "CNY", max: 1234567.89, 转抵: false }], 缺: null, 变更们: [], 取消: { 已核: false, 留下: null, 币: "CNY", 能确认: true, 能改: false }, ...补 });
 
 const 页 = async (数据: object, 宽: number): Promise<Page> => {
   const p = await browser.newPage({ viewport: { width: 宽, height: 844 } });
   p.setDefaultTimeout(5000);
   await p.route("http://t.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='padding:12px'></div>" }));
   await p.goto("http://t.test/x");
-  await p.addStyleTag({ content: 读全局样式() + readFileSync("src/app/(app)/projects/[id]/finance/RefundCard.css", "utf8") });
+  await p.addStyleTag({ content: 读全局样式() + readFileSync("src/app/(app)/projects/[id]/finance/finance.css", "utf8") + readFileSync("src/app/(app)/projects/[id]/finance/RefundCard.css", "utf8") });
   await p.evaluate((x) => { (window as unknown as { __数: unknown }).__数 = x; }, 数据);
   await p.addScriptTag({ content: bundle });
   await p.getByTestId("refund-card").waitFor();
@@ -77,6 +77,21 @@ describe("390 宽", () => {
     await q.getByTestId("refund-form").getByRole("button", { name: "确认取消" }).click();
     await expect.poll(() => 调(q)).toEqual(["确认取消Action"]);
     await q.close();
+  });
+  it("同一天几笔、可退一样：选项带到账金额和付款方，分得开，390 不横滚", async () => {
+    const 笔 = (paymentId: string, 到账额: number, 付款方: string | null) => ({ paymentId, 到账日: "2000-01-01", 到账额, 付款方, currency: "CNY", max: 500, 转抵: false });
+    const p = await 页(数({ 退款们: [], 可退: [笔("m1", 5000, "编造甲公司"), 笔("m2", 1000, "编造甲公司"), 笔("m3", 1000, null)], 取消: null }), 390);
+    await p.getByTestId("refund-card").getByRole("button", { name: /退款/ }).first().click();
+    await p.getByRole("combobox", { name: "退哪笔到账" }).click();
+    const 项 = p.locator(".ant-select-item-option-content");
+    await expect.poll(() => 项.count()).toBe(3);
+    const 字 = await 项.allInnerTexts();
+    expect(new Set(字).size).toBe(3);
+    expect(字[0]).toContain("5,000");
+    for (const x of 字) expect(x, "可退放最前，手机上截断也看得到").toMatch(/^可退 .*500/);
+    await 不横滚(p);
+    await 存图(p, "390-选哪笔");
+    await p.close();
   });
   it("有到账没多收：一行短字、没有按钮", async () => {
     const p = await 页(数({ 退款们: [], 可退: [], 取消: null }), 390);

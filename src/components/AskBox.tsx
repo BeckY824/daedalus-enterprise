@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpOutlined } from "@ant-design/icons";
+import { ArrowUpOutlined, RightOutlined } from "@/components/icons";
 import { 粘的图 } from "@/lib/ask-image";
 import { 真回车 } from "@/lib/enter-key";
 
@@ -116,7 +116,7 @@ export default function AskBox({
       {!上方放下面 && 上方}
       <div className={`cli-input${栏左 || 栏右 ? " cli-input-rich" : ""}${拖着 ? " is-drop" : ""}`} {...拖放}>
         {拖着 && <div className="cli-drop-hint" aria-live="polite">松开即带上文件</div>}
-        {!(栏左 || 栏右) && <span className="cli-prompt">›</span>}
+        {!(栏左 || 栏右) && <span className="cli-prompt"><RightOutlined aria-hidden /></span>}
         <textarea
           ref={ta}
           value={value}

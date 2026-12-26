@@ -18,6 +18,7 @@ import { Alert, Button, Modal, Result } from "antd";
 import { useShellNavGo } from "@/lib/nav-pending";
 import { 次数话, 豁免成了话, 放弃参数, 不在手上话, 去放弃参数, 放弃落地of, 落地对得上, type 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { 放弃说明Action } from "./giveup-actions";
+import { 数据失效事件 } from "@/lib/page-fresh";
 import GiveUpDialog from "./GiveUpDialog";
 
 /** 页面现拿的答复：页面是旧的、其实能放弃了 */
@@ -136,7 +137,12 @@ function GiveUpBar({ projectId, 入口, 打开判无效, 落地 }: {
       <CantGiveUpModal 话={落地.说明} 关={落地.关说明} />
       <GiveUpDialog
         projectId={projectId} 开={开} 次={入口.次} 关={() => set开(false)} 打开判无效={打开判无效}
-        成={(接手人, r) => { set开(false); set成(`${豁免成了话(接手人, r.退待分配)}${r.退待分配 ? "" : "；已给你记 1 条待补"}`); }}
+        成={(接手人, r) => {
+          set开(false);
+          set成(`${豁免成了话(接手人, r.退待分配)}${r.退待分配 ? "" : "；已给你记 1 条待补"}`);
+          // 豁免那个动作有意不 revalidate：另发一次让铃铛跟着换。一定带 页已新，不然这页会被刷成找不到
+          window.dispatchEvent(new CustomEvent(数据失效事件, { detail: { 页已新: true, 留住本页: true } }));
+        }}
       />
     </>
   );

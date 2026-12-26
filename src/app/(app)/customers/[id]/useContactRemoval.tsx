@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { App, Button } from "antd";
-import { DeleteOutlined } from "@ant-design/icons";
+import { DeleteOutlined } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import InlineConfirm from "@/components/InlineConfirm";
 import { showUndo } from "@/components/UndoBar";
