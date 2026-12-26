@@ -118,7 +118,7 @@ describe("订单确认", () => {
     expect(await 卡(销售, p.id)).toMatchObject({ 能确认: true, 订单: { 金额: 2500, 已确认: false }, 退回原因: "确认件看不清" });
     expect(await prisma.entNotice.count({ where: { userId: 销售.id } })).toBeGreaterThan(0);
     const 记 = await prisma.auditLog.findMany({ where: { entityId: p.id } });
-    expect(JSON.stringify(记)).not.toContain("2500");
+    expect(JSON.stringify(记, (键, 值) => (/^(id|at|.*Id)$/.test(键) ? undefined : 值))).not.toContain("2500"); // 随机编号、时刻里会碰巧带 2500，不比
   });
   it("零金额允许；负数、认不出的币种、空不收，原数不清", async () => {
     const p = await 建(); await 传件(p.id);

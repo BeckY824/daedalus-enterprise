@@ -32,6 +32,7 @@
  *     宽限一天，次日那遍照常收；只宽限一次（db.ts 按规则收回）
  *   - 起钟那遍写一条日志（各类各几条；申请移交、挂靠审批那两段照原样跑，不进这条日志）；之后哪一遍又补到了停机漏的，再写一条
  */
+import { 公海评级钟一遍 } from "@/lib/enterprise/pool-rating-db";
 import { getBusiness } from "../business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海超时收回明细, type 超时收回明细 } from "./db";
@@ -246,7 +247,7 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
     g.__entNightlyRun = (启动 && 等 ? 等 : Promise.resolve())
       .then(() => 在一轮里(() => 跑一遍(启动)))
       .catch((e) => console.error("[定时补跑] 这一遍出错，下一分钟再试", e))
-      .finally(() => { g.__entNightlyRun = undefined; void 盯夜扫任务("AI 余额提醒", () => 钟上余额提醒()); void 盯夜扫任务("原因归类", () => 钟上归原因()).catch(() => console.error("[原因归类] 补跑出错，下一分钟再试")); });
+      .finally(() => { g.__entNightlyRun = undefined; void 盯夜扫任务("公海评级", () => 公海评级钟一遍()).catch((e) => console.error("[公海评级] 这一遍出错，下一分钟接着算", e)); void 盯夜扫任务("AI 余额提醒", () => 钟上余额提醒()); void 盯夜扫任务("原因归类", () => 钟上归原因()).catch(() => console.error("[原因归类] 补跑出错，下一分钟再试")); });
   };
   g.__entNightlyTimer = setInterval(() => 来一遍(false), 间隔毫秒);
   g.__entNightlyTimer.unref?.();

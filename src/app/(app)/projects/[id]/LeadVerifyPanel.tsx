@@ -1,10 +1,11 @@
 "use client";
 
+import { 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { 线索退回后果 } from "@/lib/enterprise/release-cap-words";
 import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { useState } from "react";
-import { Button, Input, Modal, Popconfirm, Tag, Timeline } from "antd";
+import { Button, Input, Modal, Tag, Timeline } from "antd";
 import { WhyOff } from "@/components/SchemeC";
 import DatePicker from "@/components/BusinessDatePicker";
 import DictSelect from "@/components/DictSelect";
@@ -14,7 +15,7 @@ import { 有效线索节点 } from "@/lib/project/stage-gates";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 import { 线索验证依据 } from "@/lib/project/lead-verify-basis";
 import type { 必填项 } from "@/lib/project/required";
-import { 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action, 撤回验证Action, 线索代判Action } from "../actions";
+import { 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action, 项目放回额度预告, 撤回验证Action, 线索代判Action } from "../actions";
 import { ProxyInvalidBody } from "../ProxyInvalidBody";
 import { ProxyJudgeButtons, 代判无效标题, 无效原因写好, type 代判资格 } from "../ProxyJudgeParts";
 import { 框里原因, 跑给按钮, type 跑法 } from "./detail-note";
@@ -25,8 +26,9 @@ import ReasonWrite from "@/components/ReasonWrite";
 import ReasonClass from "@/components/ReasonClass";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import type { 类别现状 } from "@/lib/enterprise/reason-class-edit";
-import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
+import InvalidProofUpload, { 丢弃凭证, useBoxGen, type 已传凭证 } from "@/components/InvalidProofUpload";
 import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
+import InlineConfirm from "@/components/InlineConfirm";
 
 
 // 11-01：显示客户定的六个叫法（v.叫法），颜色和项目卡那一行一样
@@ -106,6 +108,7 @@ function LeadVerifyPanel({
   const [无效原因, set无效原因] = useState<string | null>(null);
   /** 选「销售自述客户终止、无沟通佐证」时本次上传的客户终止凭证（E-637） */
   const [凭证, set凭证] = useState<已传凭证 | null>(null);
+  const 框代 = useBoxGen(!!框);
   const [说明, set说明] = useState("");
   const [培育日, set培育日] = useState<string | null>(null);
   const [培育计划, set培育计划] = useState("");
@@ -124,14 +127,16 @@ function LeadVerifyPanel({
   */
   const [问后果, 后果框] = useConsequence();
   const 门槛 = useReasonGate();
-  const 退回问 = () => void 问后果({
+  // 没发出的录音会跟着收起（T-0889）：问之前先数；数不出不挡退回
+  const 数录音 = async () => { try { return (await 项目放回额度预告(projectId)).录音 ?? 0; } catch { return 0; } };
+  const 退回问 = () => void 数录音().then((录音) => 问后果({
     题: <>把「{项目名 || "这条线索"}」退回线索公海</>,
-    后果: 线索退回后果(代),
+    后果: [...线索退回后果(代), ...(录音 ? [{ 标: "录音", 话: 退回项目录音话(录音), 级: "警" as const }] : [])],
     是: "退回公海",
     // 手写原因开着（T-1086）：框里必填，跟着动作交
     ...(门槛 ? { 填写: 手写设定(门槛, "项目退公海", "退回原因", `项目退公海:${projectId}`) } : {}),
     做: (原因) => 跑给按钮(跑, () => (门槛 ? 销售认领Action(projectId, false, 原因 ?? "") : 销售认领Action(projectId, false)), "已退回线索公海"),
-  });
+  }));
   // 判定框里打了没交的字留草稿（复盘第 1 类）：按项目 + 哪个框分；判成了、点取消就删。无效原因、日期跟着字一起带回
   const 稿 = useFormDraft({
     键: 框 ? `线索验证:${projectId}:${框}` : null,
@@ -197,7 +202,7 @@ function LeadVerifyPanel({
             ) : (
               <Input style={{ marginBottom: 8 }} maxLength={字数上限?.无效原因 ?? undefined} showCount={!!字数上限?.无效原因} placeholder="无效原因（必填）" aria-label="无效原因" value={无效原因 ?? ""} onChange={(e) => set无效原因(e.target.value)} />
             )}
-            {(有字典 || !!门槛) && 要附件佐证(无效原因) && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 值={凭证} on改={set凭证} disabled={忙} />}
+            {(有字典 || !!门槛) && 要附件佐证(无效原因) && <InvalidProofUpload 查询={`projectId=${encodeURIComponent(projectId)}`} 框代={框代} 值={凭证} on改={set凭证} disabled={忙} />}
             {!门槛 && <Input.TextArea rows={3} maxLength={原因上限} showCount value={说明} onChange={(e) => set说明(e.target.value)} placeholder="说明（可不写）" aria-label="判定说明" />}
           </>
         ),
@@ -209,7 +214,7 @@ function LeadVerifyPanel({
         ok: 原因好了,
         danger: true,
         做: () => 跑这(() => 线索代判Action(projectId, 代判.步, { 有效: false, invalidReason: 无效原因, ...((有字典 || !!门槛) && 要附件佐证(无效原因) && 凭证 ? { 凭证: 凭证.id } : {}), 说明 }), "已代判为无效"),
-        身: <ProxyInvalidBody projectId={projectId} 称={代判.称} 选项={无效原因选项} 原因字数上限={字数上限?.无效原因} 忙={忙} 原因={无效原因} set原因={set无效原因} 凭证={凭证} set凭证={set凭证} 说明={说明} set说明={set说明} />,
+        身: <ProxyInvalidBody projectId={projectId} 框代={框代} 称={代判.称} 选项={无效原因选项} 原因字数上限={字数上限?.无效原因} 忙={忙} 原因={无效原因} set原因={set无效原因} 凭证={凭证} set凭证={set凭证} 说明={说明} set说明={set说明} />,
       };
     }
     if (框 === "培育") {
@@ -281,18 +286,20 @@ function LeadVerifyPanel({
   return (
     <div id="lead-verify" data-testid="lead-verify">
       {后果框}
-      <div className="lead-verify-basis" data-testid="lead-verify-basis">
-        <div className="lead-verify-basis-h">判定依据</div>
+      <details className="lead-verify-basis" data-testid="lead-verify-basis">
+        <summary className="lead-verify-basis-h">判定依据</summary>
         <ul>
           {依据.有效 && <li data-testid="lead-verify-basis-valid">{依据.有效}</li>}
           <li data-testid="lead-verify-basis-invalid">{依据.无效}</li>
           {依据.培育 && <li>{依据.培育}</li>}
           {依据.复购 && <li data-testid="lead-verify-basis-repeat">{依据.复购}</li>}
         </ul>
-      </div>
+      </details>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
         <span style={{ color: "var(--text-muted)" }}>验证结果：</span>
-        <Tag color={叫法色[v.叫法] ?? "default"} style={{ marginInlineEnd: 0 }} data-testid="lead-verify-verdict">{v.叫法}</Tag>
+        {v.叫法 === "暂未验证"
+          ? <span data-testid="lead-verify-verdict">{v.叫法}</span>
+          : <Tag color={叫法色[v.叫法] ?? "default"} style={{ marginInlineEnd: 0 }} data-testid="lead-verify-verdict">{v.叫法}</Tag>}
         {v.待 && <span style={{ color: "var(--text-muted)" }} data-testid="lead-verify-pending">{等谁[v.待]}</span>}
         {v.无效原因 && <span style={{ color: "var(--text-muted)", overflowWrap: "anywhere", minWidth: 0 }}>无效原因：{v.无效原因}</span>}
         <InvalidProofList 凭证们={无效凭证 ?? []} />
@@ -303,26 +310,26 @@ function LeadVerifyPanel({
           {v.我能 === "初判" && (
             <>
               {!v.潜客 && 推按钮("有效", () => void 跑这(() => 线索初判Action(projectId, "有效"), "判为有效线索，已推到线索推进"), "lead-verify-valid")}
-              <Button size="small" danger disabled={忙} onClick={() => 开("无效")} data-testid="lead-verify-invalid">无效</Button>
               {!v.潜客 && !v.隐藏培育 && <Button size="small" disabled={忙} onClick={() => 开("培育")} data-testid="lead-verify-nurture">还需培育</Button>}
+              <Button size="small" type="text" danger disabled={忙} onClick={() => 开("无效")} data-testid="lead-verify-invalid">无效</Button>
             </>
           )}
           {v.我能 === "销售终验" && (
             <>
-              {推按钮("接受复核", () => void 跑这(() => 销售终验Action(projectId, true), v.潜客 ? "已接受复核，继续在潜客培育跟" : "已接受复核，推到线索推进"), "lead-verify-accept")}
               <Button size="small" disabled={忙} onClick={() => 开("异议")} data-testid="lead-verify-dispute">提交异议</Button>
+              {推按钮("接受复核", () => void 跑这(() => 销售终验Action(projectId, true), v.潜客 ? "已接受复核，继续在潜客培育跟" : "已接受复核，推到线索推进"), "lead-verify-accept")}
             </>
           )}
           {v.我能 === "销售认领" && (
             <>
-              {推按钮("认领继续", () => void 跑这(() => 销售认领Action(projectId, true), v.潜客 ? "已认领，继续在潜客培育跟" : "已认领，推到线索推进"), "lead-verify-claim")}
               <Button size="small" disabled={忙} onClick={退回问} data-testid="lead-verify-return">退回公海</Button>
+              {推按钮("认领继续", () => void 跑这(() => 销售认领Action(projectId, true), v.潜客 ? "已认领，继续在潜客培育跟" : "已认领，推到线索推进"), "lead-verify-claim")}
             </>
           )}
           {复核步 && (
             <>
-              <Button size="small" type="primary" disabled={忙} onClick={() => 开("复核有效")} data-testid="lead-verify-review-valid">判有效</Button>
               <Button size="small" danger disabled={忙} onClick={() => 开("复核无效")} data-testid="lead-verify-review-invalid">判无效</Button>
+              <Button size="small" type="primary" disabled={忙} onClick={() => 开("复核有效")} data-testid="lead-verify-review-valid">判有效</Button>
             </>
           )}
         </div>
@@ -332,15 +339,9 @@ function LeadVerifyPanel({
       )}
       {v.能撤回 && (
         <div style={{ marginTop: 8 }}>
-          <Popconfirm
-            title="撤回这次验证？"
-            description="线索回到验证前（暂未验证），之后能改负责人、重新判"
-            okText="撤回"
-            cancelText="再想想"
-            onConfirm={() => void 跑这(() => 撤回验证Action(projectId), "已撤回验证")}
-          >
+          <InlineConfirm 问="撤回后回到暂未验证，可改负责人重判" 是="撤回" 中性 做={() => { void 跑这(() => 撤回验证Action(projectId), "已撤回验证"); }}>
             <Button size="small" disabled={忙} data-testid="lead-verify-withdraw">撤回验证</Button>
-          </Popconfirm>
+          </InlineConfirm>
         </div>
       )}
       {!弹框 && <框里原因 话={错} />}

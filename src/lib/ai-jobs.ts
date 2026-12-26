@@ -183,10 +183,11 @@ export function getJob<T>(key: string): JobState<T> | undefined {
   return jobs.get(key) as JobState<T> | undefined;
 }
 
-const subscribe = (l: () => void) => {
+export const 订阅任务 = (l: () => void) => {
   listeners.add(l);
-  return () => listeners.delete(l);
+  return () => void listeners.delete(l);
 };
+const subscribe = 订阅任务;
 
 /**
  * 带标签的那些任务，给侧栏用。

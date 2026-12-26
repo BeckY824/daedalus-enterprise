@@ -38,6 +38,7 @@ import { 没固定原因 } from "@/lib/project/settle-words";
 import { 确认回款, 建发票, 改发票, 发票已开票合计 } from "@/lib/project/proof-db";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 核对改回款 } from "@/lib/project/payment-db";
+import { 减款混币话 } from "@/lib/project/contracts";
 import { 造核对数据, 造人, 造单, 拨, 填表, 开关们, 北京, type 人, type 填 } from "./helpers/recon-seed";
 
 const 原开票财务 = [...开票列表财务];
@@ -202,7 +203,14 @@ describe("写入", () => {
     expect(await 业务()).toBe(前);
   });
 
+  it("合同明细只改一份的币种、另一份减款还是原币种：改完会混币，这一行不写（和页面改合同同一条拦）", async () => {
+    const r = await 写({ 合同: { "k-1": { 合同币种: "USD" } } });
+    expect(r.没写.map((x) => x.因)).toEqual([减款混币话]);
+    expect(await prisma.entProjectContract.findUnique({ where: { id: "k-1" } })).toMatchObject({ currency: "CNY" });
+  });
+
   it("合同币种是这一批自己改的（主表的、合同明细的）：后面几步照写，不当成系统改过", async () => {
+    await prisma.entProjectContract.delete({ where: { id: "k-2" } }); // 别币种的减款留着会混币，改合同本身就拒，上一条单测
     const r = await 写({ 主表: { "o-bing": { 合同币种: "USD", 居间费: 25, 结算底价: 50, 可开票金额: 460 }, "o-jia": { 结算底价: 710 } }, 合同: { "k-1": { 合同币种: "USD" } } });
     expect(r.没写).toEqual([]);
     expect([await 单("o-bing"), await 提成("o-bing"), await 提成("o-jia")]).toMatchObject([{ contractCurrency: "USD", brokerFee: 25, invoiceAmountOverride: 460 }, { basePrice: 50, basePriceCurrency: "USD" }, { basePrice: 710 }]);

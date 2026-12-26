@@ -12,7 +12,7 @@ const plugin: Plugin = { name: "lead-verify-boundaries", setup(b) {
   const 记 = "(n)=>async(...a)=>{(window.__calls||(window.__calls=[])).push([n,...a]);return {ok:true}}";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  const 动作 = `const r=${记};export const 线索初判Action=r('初判'),市场复核Action=r('市场复核'),销售终验Action=r('销售终验'),总管理终判Action=r('总管理终判'),销售认领Action=r('销售认领'),撤回验证Action=r('撤回验证'),线索代判Action=r('代判');`;
+  const 动作 = `const r=${记};export const 项目放回额度预告=async()=>null;export const 线索初判Action=r('初判'),市场复核Action=r('市场复核'),销售终验Action=r('销售终验'),总管理终判Action=r('总管理终判'),销售认领Action=r('销售认领'),撤回验证Action=r('撤回验证'),线索代判Action=r('代判');`;
   stub(/^\.\.\/actions$/, 动作);
   stub(/^\.\/actions$/, 动作);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -72,7 +72,10 @@ it.each([1024, 1280, 1366])("Windows %ipx：长无效原因、长说明、长名
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const 右界 = 主栏 + 16;
     // 顶上「判定依据」（员工反馈 #7）：长必填清单照常换行，不撑宽、不被盖住
+    // UI-1226 乙-6：判定依据默认收起（不套框），展开后照旧量
     const 依据 = page.getByTestId("lead-verify-basis");
+    expect(await 依据.getAttribute("open")).toBeNull();
+    await 依据.locator("summary").click();
     const 框 = (await 依据.boundingBox())!;
     expect(框.x + 框.width).toBeLessThanOrEqual(右界);
     expect(await 依据.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
@@ -97,6 +100,7 @@ it("初判：缺有效沟通时「有效」灰着；判无效没选原因确定�
   try {
     expect(await page.getByTestId("lead-verify-valid").isDisabled()).toBe(true);
     // 没配线索验证必填：判定依据写「需求状态要先选上」，和灰着的「有效」同一个判法
+    await page.getByTestId("lead-verify-basis").locator("summary").click();
     expect(await page.getByTestId("lead-verify-basis-valid").innerText()).toContain("「需求状态」要先选上");
     await page.getByTestId("lead-verify-invalid").click();
     const 框 = page.locator(".ant-modal");

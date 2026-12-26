@@ -42,7 +42,7 @@ export function NextStepTimeButton({
   const 文 = 现 ? 截止说法(现) : 空字;
   const 标题 = 现 ? fmtDateTime(现) : undefined;
   const 晚 = !!(现 && 已过期(现));
-  const 字 = ["nst-text", 晚 ? "nst-late" : ""].filter(Boolean).join(" ");
+  const 字 = ["nst-text", 晚 ? "nst-late" : "", !现 && 空字 === 空值符 ? "nst-empty" : ""].filter(Boolean).join(" ");
   // 布局类（行尾、flex）放外层；不能改时没有外层，类直接在这一行文字上
   if (!能改 || !存) {
     return <span className={[className, 字].filter(Boolean).join(" ")} title={标题}>{文}</span>;

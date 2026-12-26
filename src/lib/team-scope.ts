@@ -43,7 +43,7 @@ import { 读 as 读云端凭据 } from "./desktop/cloud";
 import { 团队身份id } from "./desktop/me";
 import { 互看可加, 范围父表 } from "./sync/scope-policy";
 import { 企业版 } from "./enterprise/switch";
-import { 分片 } from "./sql-chunk";
+import { 打码名把关, 带着事务 } from "./enterprise/name-restore"; import { 分片 } from "./sql-chunk";
 import { 去掉已删, 去掉待确认, 在看已删 } from "./enterprise/soft-delete-core";
 import { 市场相关客户 } from "./enterprise/market";
 import { 停用建项目条件 } from "./enterprise/offboard-creator";
@@ -1044,7 +1044,8 @@ export function 加上限定(db: PrismaClient): PrismaClient {
         return 写 ? 写着(() => query(args)) : query(args);
       },
       $allModels: {
-        async $allOperations({ model, operation, args: 原参数, query }) {
+        async $allOperations({ model, operation, args: 交来的, query }) {
+          let 原参数 = await 打码名把关(db, !!事务里.getStore(), 看全部, model, operation, 交来的); // 打了码的名字不落库（T-1099）
           // 企业版切换视图（M-权限-08）：总管理员以别人的视图查看期间，服务端一律只读
           if (写操作.has(operation) && 企业版()) await 视图拦(`${model}.${operation}`);
           // 企业版管理员（admin，11-01）：看全部、任何写都拒——客户、项目、线索、沟通、待办、卡点、设置、分配、删除、导入都走这里
@@ -1137,7 +1138,8 @@ export function 加上限定(db: PrismaClient): PrismaClient {
         // 事务结束（提交或回滚）再记一次，那份就作废（enterprise/pool-count-cache.ts）。数组式的同样收尾，多记一次无妨
         try {
           // 标上「在事务里」：限定层里要另查一句的（待分配只读提示前的数一下）看到它就不查，免得等事务手里那条连接
-          return await 事务里.run(true, () => (v as (...x: unknown[]) => Promise<unknown>).apply(t, a));
+          const 交 = 带着事务(a);
+          return await 事务里.run(true, () => (v as (...x: unknown[]) => Promise<unknown>).apply(t, 交));
         } finally {
           记一次写库();
         }

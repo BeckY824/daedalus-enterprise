@@ -21,6 +21,7 @@ import { 市场判定开着 } from "@/lib/enterprise/market-judge";
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
 import { 待认领提醒开关key } from "@/lib/enterprise/pending-claim-remind-core";
 import { 公海按线开着, 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海评级开着, 公海评级开关key } from "@/lib/enterprise/pool-rating-db";
 import { 新建限角色开着, 新建限角色开关key } from "@/lib/enterprise/create-roles-switch";
 import { 教练范围开关key } from "@/lib/enterprise/coach-scope";
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
@@ -141,6 +142,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     stop_clock: await 停表开着(), // 总开关（Setting enterprise.stop_clock.on），不是能力开关；没有授权层
     market_judge: 市场判,
     pool_by_line: 公海线,
+    pool_rating: await 公海评级开着(),
     create_roles: 新建限角色,
     coach_scope: 教练范围开,
     node_advance: 组织规则.节点推进.开,
@@ -206,6 +208,7 @@ const 单键开关: Record<string, 开关键> = {
   ...(Object.fromEntries(粘贴开关们.map((x) => [能力键前缀 + x.键, x.k])) as Record<string, 开关键>),
   [市场判定开关key]: "market_judge",
   [公海按线开关key]: "pool_by_line",
+  [公海评级开关key]: "pool_rating",
   [新建限角色开关key]: "create_roles",
   [教练范围开关key]: "coach_scope",
   [停表开关key]: "stop_clock",

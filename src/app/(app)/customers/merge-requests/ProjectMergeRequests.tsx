@@ -6,16 +6,16 @@ import { Alert, Button, Card, Input, Modal, Tag } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
-import { dayjs } from "@/lib/utils";
+import { fmtDateTime } from "@/lib/utils";
 import { 撤回跨并申请单, 处理跨并, 作废跨并申请单, type 跨并申请一条 } from "../merge-actions";
 import { 撤回天数, 拒绝原因上限, 看别人视角话, 等待工作日 } from "../merge-request-words";
 import "../merge.css";
 import { WhyOff } from "@/components/SchemeC";
 
-const 时刻 = (d: Date | string | null) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
+const 时刻 = (d: Date | string | null) => (d ? fmtDateTime(d) : "");
 const 天 = 86_400_000;
 const 网断话 = "没办成，网络可能断了，再点一次";
-const 状态色: Record<string, string> = { 待确认: "blue", 执行中: "blue", 已合并: "green", 已拒绝: "red", 已失效: "default", 已撤回: "default" };
+const 状态色: Record<string, string> = { 待确认: "orange", 执行中: "blue", 已合并: "green", 已拒绝: "red", 已失效: "default", 已撤回: "default" };
 
 /** 还剩几天失效（不足一天按 1 天说；到点了说「已到期」） */
 export function 跨并剩几天(到期: Date | string, 现在 = Date.now()): string {
@@ -104,8 +104,8 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
           ? <div className="mrq-res" data-testid="xmerge-done"><Tag color={状态色[完.状态] ?? "default"}>{完.状态}</Tag>{一行(完.话)}</div>
           : (
             <div className="mrq-ops">
-              {钮(<Button size="small" type="primary" disabled={!!不能写 || (!!忙 && 忙 !== r.id)} onClick={() => 开("确认", r)} data-testid="xmerge-confirm">确认</Button>)}
               {钮(<Button size="small" danger disabled={!!不能写 || (!!忙 && 忙 !== r.id)} onClick={() => 开("拒绝", r)} data-testid="xmerge-reject">拒绝</Button>)}
+              {钮(<Button size="small" type="primary" disabled={!!不能写 || (!!忙 && 忙 !== r.id)} onClick={() => 开("确认", r)} data-testid="xmerge-confirm">确认</Button>)}
             </div>
           )}
       </li>

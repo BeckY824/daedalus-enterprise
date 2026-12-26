@@ -100,8 +100,9 @@ describe("到期提醒（铃铛链接）", () => {
     const a = await 计划(c, 甲.id, 撤回);
     const b = await 计划(c, 甲.id, 乙的);
     await 到期提醒扫一遍(今早);
-    expect(await 链接(a)).toBe(`/customers/${c}`);
-    expect(await 链接(b)).toBe(`/customers/${c}`);
+    // 客户页链接带 ?focus=plan: 定位到这条计划（T-1117）
+    expect(await 链接(a)).toBe(`/customers/${c}?focus=plan:${a}`);
+    expect(await 链接(b)).toBe(`/customers/${c}?focus=plan:${b}`);
   });
 });
 

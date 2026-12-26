@@ -198,10 +198,10 @@ for (const [宽, 高] of [[1440, 900], [1440, 720], [390, 844], [390, 667]]) {
       expect(字).toMatch(/\d+年/);
       expect(字).toMatch(/\d+月/);
       expect(字).not.toMatch(/[A-Za-z]/);
-      // 面板开着时两颗按钮四角和正中都点得到，面板整块在屏内
+      // 面板开着时两颗按钮四边和正中都点得到（全站按钮是胶囊，方角上那一点本来就在按钮外），面板整块在屏内
       const 被盖 = () => 框.locator(".ant-modal-confirm-btns .ant-btn").evaluateAll((钮们) => 钮们.flatMap((b) => {
         const r = b.getBoundingClientRect();
-        return [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4], [r.left + r.width / 2, r.top + r.height / 2]]
+        return [[r.left + 4, r.top + r.height / 2], [r.right - 4, r.top + r.height / 2], [r.left + r.height / 2, r.top + 4], [r.right - r.height / 2, r.top + 4], [r.left + r.height / 2, r.bottom - 4], [r.right - r.height / 2, r.bottom - 4], [r.left + r.width / 2, r.top + r.height / 2]]
           .filter(([x, y]) => !b.contains(document.elementFromPoint(x, y))).map(([x, y]) => `${b.textContent} ${x},${y}`);
       }));
       await expect.poll(被盖).toEqual([]);

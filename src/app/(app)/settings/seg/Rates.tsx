@@ -1,10 +1,12 @@
 "use client";
 
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { 只有总管理能改话 } from "@/lib/project/commission-rate-words";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import { 改提成比例 } from "@/app/(app)/projects/commission-actions";
 import { 提成范围们, type 三套提成比例, type 三套提成提交, type 提成范围 } from "@/lib/project/commission";
 import { 存法 } from "./project-shared";
@@ -42,15 +44,20 @@ export default function RatesCard({
 }) {
   const [草稿, set草稿] = useState<草稿比例>({});
   // 存完或别人存过，页面拿到新的比例：已经存进去的格从草稿里去掉，不把旧值当成改动再交一遍（同按人设置）
-  const [上回, set上回] = useState(比例);
-  if (上回 !== 比例) { set上回(比例); set草稿(只留改过(草稿, 比例)); }
-  const 值 = (k: 提成范围) => ({ ...比例[k], ...草稿[k] });
+  const [底, 记存] = useSaved(比例);
+  const [上回, set上回] = useState(底);
+  if (上回 !== 底) { set上回(底); set草稿(只留改过(草稿, 底)); }
+  const 值 = (k: 提成范围) => ({ ...底[k], ...草稿[k] });
+  const 保存 = () => 存记(() => 存(() => 改提成比例(草稿 as 三套提成提交)), () => 记存(Object.fromEntries(提成范围们.map((k) => [k, 值(k)])) as unknown as 三套提成比例));
   // 填错的格先说，再说空着的（业务线的格不能空）
   const 查 = (话: (v: 比例格 | undefined, 叫法: string) => string | null) => 提成范围们.flatMap((k) => 两格.map(([格, 叫法]) => { const 错 = 话(草稿[k]?.[格], 叫法); return 错 && `${k}：${错}`; })).find(Boolean);
   const 问题 = 查((v, 叫法) => 比例格问题(v ?? null, 叫法)) || 查((v, 叫法) => (v === null ? `${叫法}要填一个数` : null));
   const 改了 = Object.keys(草稿).length > 0;
-  useDirtyMark("seg-rates", 改了 ? 1 : 0);
-  const 改 = (k: 提成范围, 哪个: 哪格, v: 比例格) => set草稿((d) => 只留改过({ ...d, [k]: { ...d[k], [哪个]: v } }, 比例));
+  useDirtyMark("seg-rates", 改了 ? 1 : 0, {
+    名: "提成比例", 存: () => 问题 ? { ok: false, error: 问题 } : 保存(),
+    弃: () => set草稿({}),
+  });
+  const 改 = (k: 提成范围, 哪个: 哪格, v: 比例格) => set草稿((d) => 只留改过({ ...d, [k]: { ...d[k], [哪个]: v } }, 底));
   return (
     <Card title="提成比例" extra={!能改 && <span style={{ color: "var(--text-muted)" }}>{只有总管理能改话}</span>}>
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
@@ -74,7 +81,7 @@ export default function RatesCard({
       </div>
       {能改 && 改了 && 问题 && <div style={{ color: "var(--danger-text)", marginBottom: 8 }}>{问题}</div>}
       {能改 && (
-        <WhyOff why={!改了 ? 没改话 : 问题}><SaveButton disabled={忙 || !改了 || !!问题} 做={() => 存(() => 改提成比例(草稿 as 三套提成提交))}>保存</SaveButton></WhyOff>
+        <CardSave><WhyOff why={!改了 ? 没改话 : 问题}><SaveButton disabled={忙 || !改了 || !!问题} 做={保存}>保存</SaveButton></WhyOff></CardSave>
       )}
     </Card>
   );

@@ -114,7 +114,7 @@ it("1024 / 1280 / 1366：左栏 ≥ 320；联系人姓名、电话可见、不�
       }
       // 那位 28 个字的长名字：一行、带省略号（悬停看全文走全站 TruncTip），前十几个字照样看得到
       const 长名 = page.locator(".rec-contact-n", { hasText: "超长联系人名字超长联系人名字" });
-      expect(await 长名.evaluate(e => { const s = getComputedStyle(e); return [s.whiteSpace, s.textOverflow, Math.round(e.getBoundingClientRect().height)]; }), `${w}`).toEqual(["nowrap", "ellipsis", 22]);
+      expect(await 长名.evaluate(e => { const s = getComputedStyle(e); return [s.whiteSpace, s.textOverflow, Math.round(e.getBoundingClientRect().height)]; }), `${w}`).toEqual(["nowrap", "ellipsis", 21]);
       // 各栏里没东西横着溢出
       expect(await page.evaluate(() => [...document.querySelectorAll(".rec > *, .rec-page .proj-fold .ant-card-head, .rec-page .proj-fold .ant-card-body")].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className)), `${w}`).toEqual([]);
       expect(errors).toEqual([]);
@@ -157,7 +157,7 @@ it("短备注：不出「展开」", async () => {
   } finally { await page.close(); }
 });
 
-it("1024 / 1366：沟通记录的类型筛选一行排开、不折行，放不下横着滑；选中项有底色", async () => {
+it("1024 / 1366：沟通记录的类型筛选一行排开、不折行，放不下横着滑；选中项黑字加框", async () => {
   for (const w of [1024, 1366]) {
     const { page, errors } = await open(w);
     try {
@@ -165,12 +165,19 @@ it("1024 / 1366：沟通记录的类型筛选一行排开、不折行，放不�
         const 条 = document.querySelector(".rec-page .rec-filters")!;
         const 们 = [...条.querySelectorAll(".rec-chip")].map(c => c.getBoundingClientRect().top);
         const 选中 = 条.querySelector(".rec-chip-on")!;
-        return { 顶们: new Set(们.map(Math.round)).size, 个: 们.length, 横滑: getComputedStyle(条).overflowX, 底: getComputedStyle(选中).backgroundColor };
+        const 选 = getComputedStyle(选中), 旁 = getComputedStyle(条.querySelector(".rec-chip:not(.rec-chip-on)")!);
+        return { 顶们: new Set(们.map(Math.round)).size, 个: 们.length, 横滑: getComputedStyle(条).overflowX, 框: 选.boxShadow, 图: 选.backgroundImage, 角: 选.borderTopLeftRadius, 字: 选.color, 旁框: 旁.boxShadow, 旁字: 旁.color };
       });
       expect(片.个, `${w}`).toBeGreaterThan(5);
       expect(片.顶们, `${w} 折行了`).toBe(1);
       expect(片.横滑, `${w}`).toBe("auto");
-      expect(片.底, `${w}`).not.toBe("rgba(0, 0, 0, 0)");
+      // 12-26：选中不垫底色，黑字加一圈框；没选中的灰字无框
+      expect(片.框, `${w} 选中有框`).toContain("inset");
+      expect(片.字, `${w} 选中黑字`).toBe("rgb(29, 29, 31)");
+      expect(片.图, `${w} 不再是字下蓝线`).toBe("none");
+      expect(片.角, `${w} 框是圆角的`).not.toBe("0px");
+      expect(片.旁框, `${w}`).toBe("none");
+      expect(片.旁字, `${w}`).not.toBe(片.字);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }

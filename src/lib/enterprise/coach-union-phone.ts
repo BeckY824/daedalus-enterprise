@@ -16,8 +16,8 @@ import { 管理员类别们of, type 组织 } from "./org-core";
 import { 市场部门key, 市场成员key, 市场相关客户 } from "./market";
 
 /** 放行集合：Set 或「全放行」（规则关着时别的角色不限定） */
-export type 放行号码 = { has(p: string): boolean };
-const 全放行: 放行号码 = { has: () => true };
+export type 放行号码 = { has(p: string): boolean; /** 这位客户（或这个项目）别的角色看得到：名字里的号不打（T-1099） */ 客户(id: string): boolean; /** 名单算好之后才建的联系人补认进来（缓存 3 秒内刚建的不当成别家的） */ 补联系人?: () => Promise<void> };
+const 全放行: 放行号码 = { has: () => true, 客户: () => true };
 const gg = globalThis as unknown as { __兼教练号码缓存?: Map<string, { 到: number; 值: Promise<放行号码 | null> }> };
 /** 放挂在 globalThis 上，visibility.ts 清范围缓存时一并清（组织、规则、人员改了） */
 const 缓存 = (gg.__兼教练号码缓存 ??= new Map());
@@ -45,6 +45,7 @@ export async function 兼教练可见号码(id: string | null | undefined): Prom
 
 async function 算放行(id: string): Promise<放行号码 | null> {
   const { 读组织 } = await import("./org");
+  const 起 = new Date();
   const org = await 读组织();
   const 们 = org.成员.get(id)?.角色们;
   if (!们 || !是兼教练们(们)) return null;
@@ -75,11 +76,17 @@ async function 算放行(id: string): Promise<放行号码 | null> {
   for (const cid of (await 创建人客户编号(prisma as never, id, 范围 ? (范围.读 ?? 范围.写) : 人们)).名单) 编号.add(cid);
   const 号 = new Set<string>();
   const 加 = (v: string | null | undefined) => { if (v) 号.add(v); };
+  const 联系人号 = new Set<string>();
   for (const 段 of 分片([...编号])) {
     for (const c of await prisma.customer.findMany({ where: { id: { in: 段 } }, select: { phone: true } })) 加(c.phone);
-    for (const c of await prisma.contact.findMany({ where: { customerId: { in: 段 } }, select: { phone: true } })) 加(c.phone);
+    for (const c of await prisma.contact.findMany({ where: { customerId: { in: 段 } }, select: { id: true, phone: true } })) { 联系人号.add(c.id); 加(c.phone); }
     for (const c of await prisma.customerExtra.findMany({ where: { customerId: { in: 段 } }, select: { whatsapp: true } })) 加(c.whatsapp);
     for (const c of await prisma.contactMethod.findMany({ where: { customerId: { in: 段 } }, select: { value: true } })) 加(c.value);
   }
-  return 号;
+  const 项目号 = new Set<string>();
+  for (const 段 of 分片([...编号])) for (const p of await prisma.project.findMany({ where: { customerId: { in: 段 } }, select: { id: true } })) 项目号.add(p.id);
+  const 补联系人 = async () => {
+    for (const c of await prisma.contact.findMany({ where: { createdAt: { gte: 起 } }, select: { id: true, customerId: true } })) if (c.customerId && 编号.has(c.customerId)) 联系人号.add(c.id);
+  };
+  return { has: (p) => 号.has(p), 客户: (id) => 编号.has(id) || 项目号.has(id) || 联系人号.has(id), 补联系人 };
 }

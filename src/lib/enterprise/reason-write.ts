@@ -16,7 +16,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 export { 请归原因 };
 export type 手写结束原因 = { 来源: "判无效" | "终止或丢单"; 原文: string };
 
-export const 收手写 = (): boolean => 原因填写开着(); // 原因填写开着 = 新功能开着 → 能力()，非企业版恒 false
+export const 收手写 = (): boolean => 原因填写开着(); // 原因填写开着() 走能力注册表，非企业版恒 false
 
 export type 收到原因 = { ok: true; 值: string | null; 手写: boolean } | { ok: false; error: string };
 /** 挂起的退回申请记一笔「原因是手写的」（存在 EntReleaseCap.opts）：批准时开关关了也照原文放 */

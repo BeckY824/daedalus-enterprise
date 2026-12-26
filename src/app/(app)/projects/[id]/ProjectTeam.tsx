@@ -61,7 +61,7 @@ export function ProjectEditModal({
   p: {
     /** 多合同开着且有合同行时合同金额一格只读（金额第二刀 H） */
     合同卡?: { 合同们: readonly unknown[] };
-    id: string; name: string; ownerId: string; amount: number; currency: string; remark: string | null; contactId: string | null; expectedDealAt?: string | null; channelId?: string | null;
+    id: string; name: string; ownerId: string; amount: number; currency: string; remark: string | null; contactId: string | null; 主联系人看不到?: true; expectedDealAt?: string | null; channelId?: string | null;
     /** 企业版才传；不传 = 不摆、不交 */
     level?: string | null;
     /** 企业版才传：现值 + 字典选项；不传 = 不摆、不交；没改不交 */
@@ -236,7 +236,7 @@ export function ProjectEditModal({
           style={{ width: "100%" }}
           allowClear
           aria-label="主联系人"
-          placeholder={未选占位}
+          placeholder={p.主联系人看不到 ? "已设主联系人（你看不到）" : 未选占位}
           value={d.contactId ?? undefined}
           options={[不填项, ...联系人们.map((c) => ({ value: c.id, label: c.position ? `${c.name} · ${c.position}` : c.name }))]}
           onChange={(v?: string) => 改({ contactId: 去不填(v) })}
@@ -246,7 +246,7 @@ export function ProjectEditModal({
         <>
           <Space.Compact style={{ width: "100%" }}>
             <Select style={{ width: 140 }} value={d.currency} options={币种选项()} onChange={(v) => 改({ currency: v })} showSearch optionFilterProp="label" disabled={!!结算?.订单} />
-            <AmountInput style={{ width: "100%" }} aria-label="金额" min={0} currency={d.currency} value={d.amount} onChange={(v) => 改({ amount: v ?? 0 })} disabled={!!结算?.订单} />
+            <AmountInput className="cr-full" aria-label="金额" min={0} currency={d.currency} value={d.amount} onChange={(v) => 改({ amount: v ?? 0 })} disabled={!!结算?.订单} />
           </Space.Compact>
           {结算?.订单 && <div className="muted" data-testid="edit-amount-locked-note">{预计金额置灰原因}</div>}
         </>
@@ -254,14 +254,14 @@ export function ProjectEditModal({
       {钱 && 行("定金金额", (
         <Space.Compact style={{ width: "100%" }}>
           <Select style={{ width: 140 }} aria-label="定金金额币种" value={钱.depositCurrency} options={币种选项()} onChange={(v) => 改钱({ depositCurrency: v })} showSearch optionFilterProp="label" />
-          <AmountInput style={{ width: "100%" }} aria-label="定金金额" min={0} placeholder="待填写定金金额" currency={钱.depositCurrency} value={钱.depositAmount} onChange={(v) => 改钱({ depositAmount: v })} />
+          <AmountInput className="cr-full" aria-label="定金金额" min={0} placeholder="待填写定金金额" currency={钱.depositCurrency} value={钱.depositAmount} onChange={(v) => 改钱({ depositAmount: v })} />
         </Space.Compact>
       ))}
       {钱 && 有合同行 && 行("合同金额", <span className="pc-cell"><span className="num">{金额(钱.contractAmount ?? 0, 钱.contractCurrency)}</span> <span className="pc-k">{合同格有合同话(生效份数(p.合同卡!.合同们))}</span></span>)}
       {钱 && !有合同行 && 行("合同金额", (
         <Space.Compact style={{ width: "100%" }}>
           <Select style={{ width: 140 }} aria-label="合同金额币种" value={钱.contractCurrency} options={币种选项()} onChange={(v) => 改钱({ contractCurrency: v })} showSearch optionFilterProp="label" />
-          <AmountInput style={{ width: "100%" }} aria-label="合同金额" min={0} placeholder="待填写合同金额" currency={钱.contractCurrency} value={钱.contractAmount} onChange={(v) => 改钱({ contractAmount: v })} />
+          <AmountInput className="cr-full" aria-label="合同金额" min={0} placeholder="待填写合同金额" currency={钱.contractCurrency} value={钱.contractAmount} onChange={(v) => 改钱({ contractAmount: v })} />
         </Space.Compact>
       ))}
       {钱 && (p.费用显?.居间费 ?? true) && 行("居间费（与合同金额同币种）", <AmountInput className="cr-full" aria-label="居间费" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.brokerFee} onChange={(v) => 改钱({ brokerFee: v })} />)}
@@ -392,10 +392,10 @@ export function ProjectTeamCard({
           <div className="proj-info-row pd-team-row">
             <span className="pd-team-who"><Tooltip title={x.name}><span className="pd-team-name">{x.name}</span></Tooltip><Tag>申请入组</Tag></span>
             <span className="pd-team-ops">
-              {!视图中 && <><Button size="small" type="primary" disabled={在忙} onClick={() => void 做(`apply-${x.id}`, () => 批项目入组申请(x.id, true))}>同意</Button>
-              <InlineConfirm 问={`拒绝${x.name}的入组申请`} 是="拒绝" 做={() => 做(`apply-${x.id}`, () => 批项目入组申请(x.id, false))}>
+              {!视图中 && <><InlineConfirm 问={`拒绝${x.name}的入组申请`} 是="拒绝" 做={() => 做(`apply-${x.id}`, () => 批项目入组申请(x.id, false))}>
                 <Button size="small" disabled={在忙}>拒绝</Button>
-              </InlineConfirm></>}
+              </InlineConfirm>
+              <Button size="small" type="primary" disabled={在忙} onClick={() => void 做(`apply-${x.id}`, () => 批项目入组申请(x.id, true))}>同意</Button></>}
             </span>
           </div>
           {话?.行 === `apply-${x.id}` && <div role="alert" className="cd-task-err">{话.话}</div>}

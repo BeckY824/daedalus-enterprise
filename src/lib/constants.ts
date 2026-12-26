@@ -84,13 +84,13 @@ export const STAGE_PROBABILITY: Record<string, number> = {
 /** 商机状态。OPEN 进行中 / WON 已赢单 / LOST 已丢单 */
 export const OPP_STATUSES = ["OPEN", "WON", "LOST"] as const;
 
-/** 阶段之间没有高低，用分类色；走到哪一档不表示好坏 */
+/** 阶段的标签色（antd 色名，28-plain.css 里认成灰和蓝的深浅）：走得越后蓝得越深 */
 export const OPP_STAGE_COLOR: Record<string, string> = {
-  初步沟通: categorical.blue,
-  需求确认: categorical.green,
-  方案报价: categorical.yellow,
-  谈判审核: categorical.orange,
-  赢单成交: categorical.pink,
+  初步沟通: "default",
+  需求确认: "cyan",
+  方案报价: "blue",
+  谈判审核: "geekblue",
+  赢单成交: "geekblue",
 };
 
 

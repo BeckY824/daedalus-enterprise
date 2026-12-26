@@ -267,7 +267,7 @@ describe("成交币种和参考底价对不上：被拦 → 请财务填 → 财
     expect(await 以(销售, () => 请财务填Action(项目id, ["CNY"]))).toBeNull();
     expect(await 以(销售, () => 请财务填Action(项目id, ["乱"]))).toBeNull();
     expect(await 以(销售, () => 请财务填Action(项目id, ["USD"]))).toBe("已提醒");
-    expect(await 财务通知()).toMatchObject([{ title: expect.stringContaining("USD"), link: `/projects/${项目id}?bj=USD#project-price` }]);
+    expect(await 财务通知()).toMatchObject([{ title: expect.stringContaining("USD"), link: `/projects/${项目id}?bj=USD&card=project-price#project-price` }]);
     for (const 谁 of [销售, 管]) expect(await 以(谁, () => 存比价汇率Action(项目id, [{ 币种: "USD", 率: 7, 原: null }]))).toMatchObject({ ok: false });
     expect(await 补(7)).toEqual({ ok: true });
     expect(await 补(8)).toMatchObject({ ok: false }); // 旧页面：看到的旧值对不上

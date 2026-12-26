@@ -90,7 +90,7 @@ it("按业务线筛内贸：全部交给只列内贸的人、按钮写筛出 2 �
     await 选业务线(page, "内贸");
     expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(2);
     await 顶选(page).click();
-    expect(await 下拉项(page)).toEqual(["接手甲", "接手乙"]);
+    await expect.poll(() => 下拉项(page)).toEqual(["接手甲", "接手乙"]);
     await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: /^接手甲$/ }).click();
     await page.getByRole("button", { name: "全部交给（筛出 2 位）" }).click();
     const 弹 = page.locator(".ant-modal:visible");
@@ -123,7 +123,7 @@ it("筛「未标」：只剩没标线的 1 位，候选不按线筛；换成「�
     await 选业务线(page, "未标");
     expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(1);
     await 顶选(page).click();
-    expect(await 下拉项(page)).toEqual(["接手甲", "接手乙", "接手丙"]);
+    await expect.poll(() => 下拉项(page)).toEqual(["接手甲", "接手乙", "接手丙"]);
     await page.keyboard.press("Escape");
     await expect.poll(() => page.locator(".ant-select-dropdown:visible").count()).toBe(0);
     await 选业务线(page, "外贸");

@@ -2,6 +2,7 @@
  * 教练申请入项目组（B2-14，E-720 / E-721）：教练申请、负责人批、7 天作废、批后按组员算。
  * 拷出来的一份库、单连接；时钟用 vi.setSystemTime 注入，期望按输入时刻算。
  */
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -226,7 +227,11 @@ describe("action 入口与通知", () => {
     expect((await 收(他)).length).toBe(1);
     const m = (await 行(p.id, 纯教))!;
     登(他);
+    // 消息联动：批完只标这位申请人在本项目的申请
+    const 键 = [`apply:${p.id}:${纯教}:联动`, `apply:别的项目:${纯教}:联动`];
+    await 种消息(他, ...键);
     expect(await 批项目入组申请(m.id, true)).toMatchObject({ ok: true });
+    expect(await 读了(...键)).toEqual([true, false]);
     await 等通知推完();
     expect((await 收(纯教)).map((n) => n.title).join("|")).toContain("通过了");
     expect((await 收(纯教)).length).toBe(1);

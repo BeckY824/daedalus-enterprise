@@ -23,7 +23,7 @@ import { 换负责人, 还负责人 } from "@/lib/project/owner-write";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask"; import { 名字打码器 } from "@/lib/enterprise/name-mask"; import type { 名字打码器 as 打码器 } from "@/lib/enterprise/name-mask";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { SQL_每段, 分段查, 分片 } from "@/lib/sql-chunk";
 import { 公海项目带线条件, 读带线 } from "@/lib/enterprise/pool-carry-line";
@@ -65,11 +65,11 @@ export function 同事在推的项目(customerId: string, 主人: string, 新: s
  * 项目数是全部；公海里的、待分配的在预览里写明，同事在推的另给 同事：个数 + 前几个的项目名和负责人（E-1016，Even 12-08 选 A；原来 C4 只给个数）。
  * 客户按调用方能看到的算（限定着查，看不到的本来也转不了）；项目看全部：同事负责的也得列出来
  */
-export async function 数转走的项目(ids: string[], 新: string, 除了: string[] = [], 含同事在推 = true): Promise<转走项目预览> {
+export async function 数转走的项目(ids: string[], 新: string, 除了: string[] = [], 含同事在推 = true, 认好的打?: 打码器): Promise<转走项目预览> {
   if (!ids.length) return { 项目数: 0, 项目: [] };
   // 一位销售名下可上千个客户：in 超 999 又带字段级 not，Prisma 不拆批会报 P2029，走分段查
   const 换人的 = await 分段查([...new Set(ids)], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: { not: 新 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
-  if (!换人的.length) return { 项目数: 0, 项目: [] };
+  if (!换人的.length) return { 项目数: 0, 项目: [] }; const 打 = 认好的打 ?? await 名字打码器(); // T-1099：在 看全部 外认人；调用方自己在 看全部 里时从外面传进来
   return 看全部(async () => {
     if (!企业版()) {
       let 项目数 = 0;
@@ -84,7 +84,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
         名们.push(...们);
       }
       名们.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-      return { 项目数, 项目: 名们.slice(0, 预览列几个).map((p) => ({ name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool) })) };
+      return { 项目数, 项目: 名们.slice(0, 预览列几个).map((p) => ({ name: 打.名(公海名打码(p.name, !!p.customer.pool)), 客户: 打.名(公海名打码(客户显名(p.customer), !!p.customer.pool)) })) };
     }
     const 主 = new Map<string, string>();
     const 占 = new Map<string, string>(); // 客户此刻挂的负责人（公海里是占位）：它名下的项目也随转，预览不标「待分配」
@@ -162,7 +162,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
       项目: 们.slice(0, 预览列几个).map((p) => {
         // 客户负责人自己的不用写；公海里的写「线索公海」，同事占着、待分配的写「待分配」（P-转-07：转之前列清楚）
         const 负责人 = p.pooledAt ? (带线 ? "" : "线索公海") : p.ownerId && p.ownerId !== 主.get(p.customerId) && p.ownerId !== 占.get(p.customerId) ? "待分配" : "";
-        return { name: 公海名打码(p.name, !!p.customer.pool), 客户: 公海名打码(客户显名(p.customer), !!p.customer.pool), ...(负责人 ? { 负责人 } : {}) };
+        return { name: 打.名(公海名打码(p.name, !!p.customer.pool), p.customerId), 客户: 打.名(公海名打码(客户显名(p.customer), !!p.customer.pool), p.customerId), ...(负责人 ? { 负责人 } : {}) };
       }),
     };
     // 同事在推的：个数 + 前几个的项目名和负责人（E-1016，Even 12-08 选 A；原来 Even C4 只给个数）。项目名按客户在不在公海打码
@@ -171,7 +171,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
     const 切 = 同事们.slice(0, 预览列几个);
     const 人 = new Map((await 分段查([...new Set(切.map((p) => p.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
     const 在公海 = new Set(换人的.filter((c) => c.pool).map((c) => c.id));
-    return { ...预, 同事: { 项目数: 同事数, 名单: 切.map((p) => ({ 项目: 公海名打码(p.name, 在公海.has(p.customerId)), 负责人: 人.get(p.ownerId) ?? "—" })) } };
+    return { ...预, 同事: { 项目数: 同事数, 名单: 切.map((p) => ({ 项目: 打.名(公海名打码(p.name, 在公海.has(p.customerId)), p.customerId), 负责人: 人.get(p.ownerId) ?? "—" })) } };
   });
 }
 
@@ -223,7 +223,7 @@ export async function 数进手的持有项目(
  * 市场首次分给销售（X-18）之前要不要先说一句（P-转-07）：这几位客户里，名下有会一起转走的同事项目的（不是客户负责人、不是接手人、不是本次选中的、不在公海、没结局），
  * 才列他们会一起转走的项目（同客户页的预览，除了本次选中的；同事在推的只给个数）；都没有 = 0 个，不弹。接手人没挑（批量自动分配）传空串。调用方先判好 X-18、放开范围
  */
-export async function 分配带走的同事项目(客户们: { id: string; salesOwnerId: string }[], 接手人: string, 选中: string[]): Promise<转走项目预览> {
+export async function 分配带走的同事项目(客户们: { id: string; salesOwnerId: string }[], 接手人: string, 选中: string[], 打?: 打码器): Promise<转走项目预览> {
   if (!客户们.length) return { 项目数: 0, 项目: [] };
   // 客户上千、选中上千：id notIn 名单 + 每位客户一支 OR（各带 notIn）一句放不下（P2029，A-4）。
   // 客户按 SQL_每段 的 1/5 一段分着查，选中的不放进 SQL、取回 id 后在内存里去掉（同 数转走的项目 的内存求差）
@@ -237,7 +237,7 @@ export async function 分配带走的同事项目(客户们: { id: string; sales
     for (const p of 行们) if (!选了.has(p.id)) 有.add(p.customerId);
   }
   const 有同事的 = [...有].map((customerId) => ({ customerId }));
-  return 数转走的项目(有同事的.map((p) => p.customerId), 接手人, 选中);
+  return 数转走的项目(有同事的.map((p) => p.customerId), 接手人, 选中, true, 打);
 }
 
 /**

@@ -7,9 +7,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { ArrowLeftOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined } from "@/components/icons";
 import { fmtDateTime } from "@/lib/utils";
 import { 进设置前 } from "@/lib/list-return";
+import { useBackFrom } from "@/components/BackToList";
+import { 是左栏页返回 } from "@/lib/record-from";
 import { 读开关改动, type 开关改动 } from "./switch-actions";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
 
@@ -60,18 +62,22 @@ export function LastLine({ k, 值 }: { k: 开关键; 值: boolean }) {
   useEffect(() => 要?.(k, 值), [要, k, 值]);
   const x = ctx?.表[k];
   if (!x || "比不出" in x) return null;
-  return <p className="muted org-rule-say set-last" data-testid="set-last">上次：{x.谁} · {fmtDateTime(x.at).slice(5)}</p>;
+  return <p className="muted org-rule-say set-last" data-testid="set-last">{x.谁} · {Number(fmtDateTime(x.at).slice(5, 7))} 月 {Number(fmtDateTime(x.at).slice(8, 10))} 日</p>;
 }
 
 const 不订 = () => () => {};
 
 /** 页顶返回：回进设置前那一页，没有来处回首页。是真链接，没存改动时照样被设置页拦下问一句 */
 export function SettingsBack() {
-  const href = useSyncExternalStore(不订, 进设置前, () => "") || "/dashboard";
+  const 进前 = useSyncExternalStore(不订, 进设置前, () => "") || "/dashboard";
+  // 从消息、首页点进来的写明回哪（UI-1229）
+  const 来 = useBackFrom();
+  const 明 = 来 && 是左栏页返回("/settings", 来.href) ? 来 : null;
+  const href = 明?.href ?? 进前;
   return (
     <Link href={href} className="back-to-list" data-testid="set-back">
       <ArrowLeftOutlined aria-hidden />
-      <span className="back-to-list-t">返回</span>
+      <span className="back-to-list-t">返回{明?.名}</span>
       <LinkPending />
     </Link>
   );
