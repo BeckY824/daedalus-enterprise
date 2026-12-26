@@ -123,6 +123,12 @@ describe("X³ 同名的两位客户不并成一位", () => {
     expect(找实体(答, 行).map((x) => x.id)).toEqual([双一, 双二]);
   });
 
+  it("结果里有打码的字：写明看着一样不代表同一个人；看得到全名全号的人不加", async () => {
+    const 问 = async (r: 谁) => 全文((await (await 一轮(r))("query_metric", { metric: "contract_amount", listParts: true })).data);
+    expect(await 问("兼管")).toContain("打码说明");
+    expect(await 问("老板")).not.toContain("打码说明");
+  });
+
   it("不撞名一个字不加", async () => {
     const r = await (await 一轮("老板"))("search_customers", { query: "独一户", scope: "team" });
     expect(全文(r.data)).not.toContain("同名");

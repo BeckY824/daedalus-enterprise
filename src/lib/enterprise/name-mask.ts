@@ -196,6 +196,13 @@ function 回显原样<T>(出: T, 参: Record<string, unknown>): T {
   return 走(出, "") as T;
 }
 
+/** 打过码的（138****5678）两位不同的人看着可能一样：结果里写明，免得答成「姓名和电话相同」。放最前：结果太长时从后面切 */
+function 注打码(出: unknown): unknown {
+  const d = (出 as { data?: unknown } | null)?.data;
+  if (!d || typeof d !== "object" || Array.isArray(d) || !/\d\*{4}|\*{4}\d/.test(JSON.stringify(d))) return 出;
+  return { ...(出 as object), data: { 打码说明: "带 **** 的名字、号码是打过码的：看着一样不代表原文一样、也不代表是同一个人，不要因为打码后看着一样就说几位的姓名或电话相同", ...d } };
+}
+
 /** 只读数的 AI 工具（写入提议不动：提议里的字确认后要落库） */
 const 读数工具 = new Set(["search_customers", "find_person", "get_customer", "query_metric", "my_recap", "get_watchlist", "get_my_plans", "list_channels", "list_leads", "list_projects", "list_contracts", "list_users", "search_followups", "query_records"]);
 
@@ -217,7 +224,7 @@ export function 读数工具套打码(tools: { name: string; run: (args: Record<
       const 客 = t.name === "get_customer" ? (出 as { data?: { id?: unknown } } | null)?.data?.id : null;
       const 打过 = !打.要打 ? 出 : typeof 客 === "string" ? 打.深({ customerId: 客, d: 出 }, null, true).d : 打.深(出, 说不清, 打.全藏 || 文字工具.has(t.name));
       await 同名编号(出, 打过, c);
-      return 打.要打 ? 回显原样(打过, a) : 打过;
+      return 注打码(打.要打 ? 回显原样(打过, a) : 打过);
     };
   }
 }

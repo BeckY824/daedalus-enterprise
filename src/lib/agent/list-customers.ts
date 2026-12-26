@@ -27,6 +27,14 @@ function 找人的客户行(data: unknown): unknown[] {
   });
 }
 
+/**
+ * 把回答提到的客户收进「涉及客户」，最多 5 位：只认回答里写了完整名字（同名的含「同名第 N 位」）的。
+ * 只写名字、另起「第 1 位 / 第 2 位」的不去猜是哪一位：追问按钮取第一位，漏列可以，指错人不行
+ */
+export function 收提到的(收: Map<string, 提到的客户>, 候选: Iterable<提到的客户>, 回答: string): void {
+  for (const r of 候选) if (收.size < 5 && !收.has(r.id) && 回答.includes(r.name)) 收.set(r.id, r);
+}
+
 /** 从工具结果里捞出「id + 姓名」的行（搜索名单、盯盘、计划的形状各不同，只认字段名） */
 export function listCustomers(data: unknown): 提到的客户[] {
   const rows: unknown[] = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as { customers?: unknown }).customers) ? (data as { customers: unknown[] }).customers : [];

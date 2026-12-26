@@ -92,6 +92,8 @@ beforeAll(async () => {
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(现在);
   process.env.CRM_ENTERPRISE = "1"; process.env.AGENT_INTENTS = "0";
   delete process.env.DESKTOP_LOCAL;
+  // 库是抄公用测试库来的：同片前一份留下的企业设置（字段权限开着 → 电话藏）会带红按号码找人那条
+  await raw.setting.deleteMany({ where: { key: { startsWith: "enterprise." } } });
   for (const t of ["ProjectNodeLog", "ProjectMember", "Project", "Contact", "FollowUp", "Contract", "CustomerPool", "AuditLog", "EntMember"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
