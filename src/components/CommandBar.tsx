@@ -247,7 +247,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
           <input
             autoFocus
             value={q}
-            placeholder={企业版项目 ? `跳到哪一页，搜${b.customer} / 项目 / 联系人 / 设置，或者问一句` : "跳到哪一页，或者直接问一句"}
+            placeholder={企业版项目 ? `搜页面、${b.customer}、项目，或问一句` : "搜页面，或问一句"}
             onCompositionStart={() => set组字(true)}
             onCompositionEnd={(e) => { set组字(false); setQ((e.target as HTMLInputElement).value); }}
             onBlur={() => set组字(false)}

@@ -4,7 +4,7 @@
  * 整理好的只往表单里填，本人核对后点保存才成为沟通；没保存的留在这里，能接着改。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Popconfirm } from "antd";
+import { Button } from "antd";
 import type { 沟通录音入口 } from "@/lib/enterprise/follow-rec-entry";
 import { CoachRecUploadModal } from "@/app/(app)/projects/[id]/CoachRecUpload";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
@@ -19,6 +19,7 @@ import { 传原文, type 待传原文 } from "./pending-original";
 import { OriginalInput, 读入口, type 贴的原文 } from "./use-original";
 import { 录音每片毫秒 } from "@/lib/enterprise/coach-rec";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
+import InlineConfirm from "@/components/InlineConfirm";
 
 const 沟通录音面板 = (x: 录音面板参) => <HoldToTalkPanel {...x} 用途="沟通" />;
 const 纪要最多 = 40_000;
@@ -192,14 +193,14 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
     刷();
   };
   const 删钮 = (d: 录音给界面) => (
-    <Popconfirm title="删掉这条录音？" description="删了不能恢复" okText="删掉" cancelText="取消" okButtonProps={{ danger: true }} onConfirm={() => 做(d, "abandon")}>
+    <InlineConfirm 问="删掉这条录音？删了不能恢复" 是="删掉" 做={() => 做(d, "abandon")}>
       <Button size="small" type="text" danger disabled={忙 === d.id}>删掉</Button>
-    </Popconfirm>
+    </InlineConfirm>
   );
   if (口.已关) return (
     <div ref={框} className="crec-form" data-testid="follow-rec">
       {没带上话}
-      <div className="crec-hint">沟通录音现在没开放。之前没保存的录音可以删掉，不删的满 7 天自动删除</div>
+      <div className="crec-hint">沟通录音现在没开放。之前没保存的录音可以删掉{!口.留旧 && "，不删的满 7 天自动删除"}</div>
       {草稿们.map((d) => (
         <div key={d.id} className="crec-pending" data-testid="follow-rec-draft" data-status={d.status}>
           <div className="crec-pending-h"><span className="crec-file-name">{d.文件名 ?? "现场录音"}</span><span className="crec-hint">{d.status}</span></div>
@@ -242,10 +243,10 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
         <div key={x.followUpId} className="crec-pending" data-testid="follow-rec-unsent">
           <div className="crec-warn">上次那条沟通已记下，会议纪要原文没存上，还留在这台电脑上</div>
           <div className="crec-acts">
-            <Button size="small" type="primary" loading={忙 === x.followUpId} onClick={() => void 补传(x)}>再传一次</Button>
-            <Popconfirm title="不要这份原文？" description="删了不能恢复" okText="不要了" cancelText="取消" okButtonProps={{ danger: true }} onConfirm={() => { 纪要.去待传(projectId!, x.followUpId); }}>
+            <InlineConfirm 问="不要这份原文？删了不能恢复" 是="不要了" 做={() => { 纪要.去待传(projectId!, x.followUpId); }}>
               <Button size="small" type="text" danger disabled={忙 === x.followUpId}>不要了</Button>
-            </Popconfirm>
+            </InlineConfirm>
+            <Button size="small" type="primary" loading={忙 === x.followUpId} onClick={() => void 补传(x)}>再传一次</Button>
           </div>
         </div>
       ))}
@@ -268,15 +269,15 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
             {问着 && <div className="crec-warn" role="alert" data-testid="follow-rec-ask">{问着.文}</div>}
             <div className="crec-acts">
               {d.status === "上传中" && d.sourceKind === "上传" && <Button size="small" disabled={!!录音灰} onClick={() => set传({ 续: d })}>接着传</Button>}
-              {d.status === "上传中" && d.sourceKind !== "上传" && !问着 && <Button size="small" loading={忙着} onClick={() => void 保存(d)}>保存已传的</Button>}
-              {问着 && (问着.能再试 ? <Button size="small" type="primary" onClick={() => void 保存(d)}>再试</Button> : <Button size="small" onClick={() => set问(null)}>先不保存</Button>)}
-              {问着?.有已传 && <Button size="small" onClick={() => void 保存(d, 问着)}>就用已传的</Button>}
-              {d.status === "待提交" && <Button size="small" type="primary" loading={忙着} onClick={() => void 做(d, "submit")}>转文字并整理</Button>}
-              {d.status === "待提交" && d.能补 && <Button size="small" disabled={!!录音灰} onClick={() => 开录(d)}>接着录</Button>}
-              {!选着 && d.确认 && <Button size="small" type={d.确认.要点 ? "primary" : "default"} onClick={() => 选录音(d.id)}>{d.确认.要点 ? "填进下面" : "看着文字自己写"}</Button>}
-              {d.status === "整理失败" && <Button size="small" loading={忙着} onClick={() => void 做(d, "retry")}>重试</Button>}
-              {选着 && <Button size="small" type="text" onClick={() => { 填过.current = null; 选录音(null); }}>不带这条录音</Button>}
               {d.status !== "转写中" && d.status !== "整理中" && 删钮(d)}
+              {选着 && <Button size="small" type="text" onClick={() => { 填过.current = null; 选录音(null); }}>不带这条录音</Button>}
+              {d.status === "整理失败" && <Button size="small" loading={忙着} onClick={() => void 做(d, "retry")}>重试</Button>}
+              {d.status === "上传中" && d.sourceKind !== "上传" && !问着 && <Button size="small" loading={忙着} onClick={() => void 保存(d)}>保存已传的</Button>}
+              {d.status === "待提交" && d.能补 && <Button size="small" disabled={!!录音灰} onClick={() => 开录(d)}>接着录</Button>}
+              {问着?.有已传 && <Button size="small" onClick={() => void 保存(d, 问着)}>就用已传的</Button>}
+              {问着 && (问着.能再试 ? <Button size="small" type="primary" onClick={() => void 保存(d)}>再试</Button> : <Button size="small" onClick={() => set问(null)}>先不保存</Button>)}
+              {d.status === "待提交" && <Button size="small" type="primary" loading={忙着} onClick={() => void 做(d, "submit")}>转文字并整理</Button>}
+              {!选着 && d.确认 && <Button size="small" type={d.确认.要点 ? "primary" : "default"} onClick={() => 选录音(d.id)}>{d.确认.要点 ? "填进下面" : "看着文字自己写"}</Button>}
             </div>
           </div>
         );

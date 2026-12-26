@@ -1,5 +1,6 @@
 "use client";
 
+import { 级别下拉 } from "@/components/LevelLetter";
 import DatePicker from "@/components/BusinessDatePicker";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { isFormValidationError, requiredText, 电话格验, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
@@ -104,7 +105,7 @@ export type CustomerRow = {
   /** 已签约按币种合计（2026-10-03）。老调用方没给就当没有 */
   signedTotals?: { 币种: string; 合计: number }[];
   /** 在公海里（2026-10-03 第 6 块）。老调用方没给就当不在。无效 = 企业版标了无效（公海回收站，P-公海-09）：领不了，详情页摆红色「无效」标 */
-  pool?: { reason: string; 无效?: boolean; /** 我去领会按业务线被拦（公海按业务线，T-0893）：换记不了沟通那句话，页头「领取」置灰 */ 别线?: boolean; /** 无效记录上的客户终止凭证（E-637），只无效客户带 */ 无效凭证?: { attachmentId: string; name: string }[] } | null;
+  pool?: { reason: string; 无效?: boolean; /** 我去领会按业务线被拦（公海按业务线，T-0893）：换记不了沟通那句话，页头「领取」置灰 */ 别线?: boolean; /** 领了当不了负责人（T-1155c） */ 不能当负责人?: boolean; /** 无效记录上的客户终止凭证（E-637），只无效客户带 */ 无效凭证?: { attachmentId: string; name: string }[] } | null;
   /** 这位客户上已挂到无效记录的客户终止凭证（E-637）：公海标无效、项目判无效都算，不只限公海无效客户。企业版才带 */
   无效凭证?: { attachmentId: string; name: string }[];
   /** 外贸档案：国家、WhatsApp、微信、邮箱、来源（2026-10-05）。老调用方没给就当都没填 */
@@ -678,7 +679,7 @@ function CustomerFormInner({
           <Col span={8}>
             {/* 级别 S/A/B/C（定稿 P5 第 23 条，原来的 D 并进 C）：还是存 extra.level */}
             <Form.Item label="客户级别" name={["extra", "level"]}>
-              <Select allowClear placeholder="没分级" options={级别选项()} />
+              <Select {...级别下拉} allowClear placeholder="没分级" options={级别选项()} />
             </Form.Item>
           </Col>
           <Col span={8}>

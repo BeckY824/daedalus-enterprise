@@ -39,13 +39,14 @@ describe("自定产品名", () => {
 });
 
 describe("404 页标题", () => {
-  it("企业版设了产品名 → 标题用它；没设 → 默认名；开关关闭 → 默认名", async () => {
+  // T-1110：企业版没设产品名不再露我们的品牌（和根布局、登录页一个取法），这里没有授权 → 只写 CRM
+  it("企业版设了产品名 → 标题用它；没设 → CRM；开关关闭 → 默认名", async () => {
     const { generateMetadata } = await import("@/app/not-found");
     vi.stubEnv("CRM_ENTERPRISE", "1");
     vi.stubEnv("CRM_PRODUCT_NAME", "某某 CRM");
     expect((await generateMetadata()).title).toBe("没有找到这个页面 · 某某 CRM");
     vi.stubEnv("CRM_PRODUCT_NAME", "");
-    expect((await generateMetadata()).title).toBe("没有找到这个页面 · Daedalus CRM");
+    expect((await generateMetadata()).title).toBe("没有找到这个页面 · CRM");
     vi.stubEnv("CRM_ENTERPRISE", "");
     vi.stubEnv("CRM_PRODUCT_NAME", "某某 CRM");
     expect((await generateMetadata()).title).toBe("没有找到这个页面 · Daedalus CRM");

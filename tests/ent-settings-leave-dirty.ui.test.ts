@@ -30,7 +30,7 @@ const props = (身份: "系统管理员" | "只读管理员" | "成员", extra: 
 });
 
 it("改了名字没保存，点左目录别的组：弹离开提示，留下就还在这一组", async () => {
-  const { page, errors } = await 开页(browser, 页包, props("系统管理员"), 1280);
+  const { page, errors } = await 开页(browser, 页包, props("系统管理员"), 1280, "?tab=profile");
   try {
     const 名 = page.locator('[data-set-id="profile.name"]');
     await 名.waitFor();
@@ -82,7 +82,7 @@ it("线索分配卡里回收上限改了没保存：切组弹离开提示；befo
 }, 60_000);
 
 it("没存就点左栏被拦、再「放弃并离开」：照样报给左栏记忆点的是哪一项（T-0903），真去那页", async () => {
-  const { page, errors } = await 开页(browser, 页包, props("系统管理员"), 1280);
+  const { page, errors } = await 开页(browser, 页包, props("系统管理员"), 1280, "?tab=profile");
   try {
     const 名 = page.locator('[data-set-id="profile.name"]');
     await 名.click();

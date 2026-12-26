@@ -3,7 +3,7 @@
  * 真浏览器 + 真 antd + 真 globals.css，量的是「看起来怎样」：
  *   弹层   从触发处 .97 缩放 + 淡入、100ms；减弱动态下只淡入、一点不缩放；离场淡出
  *   悬停   进入即时、离开 150ms（按钮、表格行）
- *   左栏   Windows 常见的 1024 / 1280 / 1366 宽，超长收藏名不把左栏撑出、页面不横滚、每一项点得到它自己
+ *   左栏   Windows 常见的 1024 / 1280 / 1366 宽，超长账号名不把左栏撑出、页面不横滚、每一项点得到它自己
  *   ⌘K     高亮是同一块底色在行间走；超长公司名 / 项目名不撑出横滚；行数超过上限就不做滑动（防掉帧）
  *   数字   变了从旧数滚到新数，第一次直接是数；减弱动态下直接到位
  *   空状态 标题、说明、按钮依次进来；减弱动态下不位移只淡入
@@ -190,12 +190,13 @@ describe("悬停：进入即时、离开 150ms", () => {
 
 describe("左栏（g.nav）：Windows 常见宽度不溢出", () => {
   for (const 宽 of [1024, 1280, 1366]) {
-    it(`${宽} 宽：超长收藏名、超长账号名不把左栏撑出，页面不横滚，每一项点得到它自己`, async () => {
+    it(`${宽} 宽：左栏没有收藏区，超长账号名不把左栏撑出，页面不横滚，每一项点得到它自己`, async () => {
       const { page, errors } = await 开(壳包, { 宽 });
       try {
         const 栏 = page.getByRole("navigation", { name: "主导航" });
         await 栏.waitFor();
-        await page.getByText(长公司).first().waitFor({ state: "attached" });
+        // 12-25 改版：左栏不摆收藏区，传了收藏项也不出
+        expect(await 栏.getByText(长公司).count()).toBe(0);
         const 量 = await 栏.evaluate((nav) => {
           const 右 = nav.getBoundingClientRect().right;
           const 项 = [...nav.querySelectorAll<HTMLElement>("a, button")].filter((el) => el.offsetParent !== null);
@@ -267,7 +268,7 @@ describe("⌘K（g.cmdk）", () => {
     } finally { await page.context().close(); }
   });
 
-  it("⌘K 弹窗实底（D-55 · 11-23 删了毛玻璃）：面板 --pop-bg 白、不模糊，遮罩也不模糊", async () => {
+  it("⌘K 弹窗玻璃底（新界面）：面板九成白、模糊背后，字看得清；遮罩不模糊", async () => {
     const { page, errors } = await 开(壳包, { 宽: 1280 });
     try {
       await 开单(page);
@@ -280,7 +281,10 @@ describe("⌘K（g.cmdk）", () => {
         const 罩 = document.querySelector(".cmdk-root .ant-modal-mask");
         return { 底: cs.backgroundColor, 糊: cs.backdropFilter, 罩糊: 罩 ? getComputedStyle(罩).backdropFilter : "none" };
       });
-      expect(await 面板()).toEqual({ 底: "rgb(255, 255, 255)", 糊: "none", 罩糊: "none" });
+      const 面 = await 面板();
+      expect(Number(/, ([\d.]+)\)$/.exec(面.底)?.[1]), 面.底).toBeGreaterThanOrEqual(0.9);
+      expect(面.糊).toContain("blur(");
+      expect(面.罩糊).toBe("none");
       expect(errors).toEqual([]);
     } finally { await page.context().close(); }
   });

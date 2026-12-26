@@ -171,17 +171,17 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
                     <div className="recon-note">共 {数(b.总步)} 步，写成 {数(b.写成步)} 步{b.没写步 > 0 && `，没写成 ${数(b.没写步)} 步`}{b.在动 && "；正在另一处做，断了的话 5 分钟后能接着来"}</div>
                     {b.状态 !== "撤回了" && (
                       <div className="recon-acts">
-                        {未写 && <Button size="small" type="primary" disabled={忙 || b.在动} onClick={() => void 做(() => 写(b.id))}>接着写</Button>}
-                        {b.状态 === "写完了" && <Button size="small" disabled={忙} onClick={() => void 做(() => 写(b.id))}>{b.没写步 > 0 ? "看没写成的" : "看结果"}</Button>}
                         <Button size="small" danger disabled={忙 || b.在动 || !!b.不能撤} onClick={() => { set撤谁(b.id); set原因(""); }}>{撤中 ? "接着撤" : "撤回"}</Button>
+                        {b.状态 === "写完了" && <Button size="small" disabled={忙} onClick={() => void 做(() => 写(b.id))}>{b.没写步 > 0 ? "看没写成的" : "看结果"}</Button>}
+                        {未写 && <Button size="small" type="primary" disabled={忙 || b.在动} onClick={() => void 做(() => 写(b.id))}>接着写</Button>}
                         {b.不能撤 && <span className="recon-note">{b.不能撤}</span>}
                       </div>
                     )}
                     {撤谁 === b.id && (
                       <div className="recon-undo">
                         <Input aria-label="撤回原因" maxLength={100} placeholder="撤回原因（必填）" value={原因} onChange={(e) => set原因(e.target.value)} />
-                        <Button danger type="primary" disabled={忙 || !原因.trim()} onClick={() => void 做(() => 撤(b.id, 原因))}>确认撤回这一批</Button>
                         <Button type="text" onClick={() => set撤谁(null)}>先不撤</Button>
+                        <Button danger type="primary" disabled={忙 || !原因.trim()} onClick={() => void 做(() => 撤(b.id, 原因))}>确认撤回这一批</Button>
                         <p className="recon-note">写进去的格还原成导入前的数；之后又被人改过的格留着现在的，并列出来。</p>
                       </div>
                     )}

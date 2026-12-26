@@ -31,7 +31,7 @@ async function 找日(休息: boolean, 起偏 = 0): Promise<Date> {
 async function 找周六(): Promise<string> {
   for (let i = 1; i < 800; i++) {
     const 串 = 北京日(new Date(今天零点() + i * 日));
-    if (new Date(`${串}T00:00:00Z`).getUTCDay() === 6 && 是工作日(串) === false) return 串;
+    if (new Date(`${串}T00:00:00Z`).getUTCDay() === 6 && 真日历().日类型(串) === "周末") return 串; // 要平常周六：落在法定假日里的跳过，不看跑测试那天离哪个假日近
   }
   throw new Error("找不到周六");
 }

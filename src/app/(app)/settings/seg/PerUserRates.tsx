@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { 只有谁能改话 } from "@/lib/project/commission-rate-words";
 import { useDirtyMark } from "@/lib/settings-dirty";
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { Button, Card, Input, Modal, Select, Space, Tag } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
@@ -42,7 +43,7 @@ const 摆着 = (k: string, 按金额: boolean) => k === "口径" || (k === "结�
 const 搜索门槛 = 8;
 
 export default function PerUserRatesCard({
-  三套, 人们, 比例, 开关, 项目数, 能改, 忙, 存,
+  三套, 人们, 比例: 页比例, 开关, 项目数, 能改, 忙, 存,
 }: {
   三套?: 三套提成比例; 人们: { id: string; name: string; 范围: 提成范围 }[]; 比例: 按人提成比例; 开关?: { 每人选: boolean; 隐底价: boolean };
   /** 每人名下没固定 / 已固定的项目数：改分档、保存前给人看一眼影响 */ 项目数?: Record<string, { 没固定: number; 已固定: number }>;
@@ -50,6 +51,8 @@ export default function PerUserRatesCard({
 }) {
   const 选口径 = !!开关?.每人选; // 每人选结算口径没开：卡片和从前一样，不摆口径
   const [草稿, set草稿] = useState<草稿单设>({});
+  // 存成了当场按交出去的算，不等整页重取
+  const [比例, 记存] = useSaved(页比例);
   // 存完或别人存过，页面拿到新的比例：已经存进去的项从草稿里去掉，之后跟着库里走，不把旧值当成改动再交一遍
   const [上回, set上回] = useState(比例);
   if (上回 !== 比例) {
@@ -72,7 +75,7 @@ export default function PerUserRatesCard({
     return 错 && `${名.get(id)}：${错}`;
   }).concat(x.溢价分档 ? [档草稿问题(x.溢价分档)].map((错) => 错 && `${名.get(id)}：${错}`) : [])).find(Boolean);
   const 有改动 = Object.keys(改了的).length > 0;
-  useDirtyMark("seg-per-user-rates", 有改动 ? 1 : 0);
+  useDirtyMark("seg-per-user-rates", 有改动 ? 1 : 0, "单独");
   const 改 = <K extends keyof 一人>(id: string, 哪个: K, v: 一人[K]) => set草稿((d) => 只留改过({ ...d, [id]: { ...d[id], [哪个]: v } }, 比例));
   /** 改溢价（一个比例 ↔ 分档，二选一）：头一下记住看到的那一份 */
   const 改溢价 = (id: string, v: { 溢价比例: 比例格; 溢价分档: 档草稿[] | null }) => set草稿((d) => 只留改过({ ...d, [id]: { ...d[id], ...v, 看: d[id]?.看 ?? 看到的溢价of(比例[id]) } }, 比例));
@@ -88,13 +91,16 @@ export default function PerUserRatesCard({
     return [id, { ...别的, ...(溢价分档 ? { 溢价分档 } : { 溢价比例: 溢价比例 ?? null }), 看到的: 草稿[id].看 }];
   })) as 按人提成提交;
   const 影响 = 分档人.reduce((a, id) => ({ 没固定: a.没固定 + (项目数?.[id]?.没固定 ?? 0), 已固定: a.已固定 + (项目数?.[id]?.已固定 ?? 0) }), { 没固定: 0, 已固定: 0 });
-  const 存一次 = () => 存(() => 改按人提成比例(要交的()));
+  const 存一次 = () => 存记(() => 存(() => 改按人提成比例(要交的())), () => 记存({ ...比例, ...Object.fromEntries(Object.entries(改了的).map(([id, x]) => [id, {
+    ...比例[id], ...x, ...((x.溢价比例 !== undefined || x.溢价分档 !== undefined) && { 溢价分档坏: false }),
+  }])) } as 按人提成比例));
   const 词 = 找.trim().toLowerCase();
   const 显示 = 词 ? 人们.filter((u) => u.name.toLowerCase().includes(词)) : 人们;
   const 单设数 = 人们.filter((u) => 比例[u.id]).length;
   return (
     <Card
       title="提成比例 · 按人设置"
+      data-own-save="seg-per-user-rates"
       extra={!能改 ? <span style={{ color: "var(--text-muted)" }}>{只有谁能改话}</span> : 单设数 > 0 && <span style={{ color: "var(--text-muted)" }}>已单设 {单设数} 人</span>}
     >
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
@@ -167,10 +173,10 @@ export default function PerUserRatesCard({
       {能改 && 有改动 && 问题 && <div className={`pu-prob${分档人.length && !碰过 ? "" : " is-err"}`}>{问题}</div>}
       {能改 && 人们.length > 0 && (
         <Space wrap>
+          {有改动 && <Button data-set-id="project.act.projectsettingstab14" disabled={忙} onClick={() => set草稿({})}>撤销改动</Button>}
           {分档人.length
             ? <WhyOff why={问题}><Button data-set-id="project.act.projectsettingstab14" type="primary" disabled={忙 || !!问题} onClick={() => set看影响({ 谁: 分档人.map((id) => 名.get(id)).join("、"), ...影响 })}>保存</Button></WhyOff>
             : <WhyOff why={!有改动 ? 没改话 : 问题}><SaveButton disabled={忙 || !有改动 || !!问题} 做={存一次}>保存</SaveButton></WhyOff>}
-          {有改动 && <Button data-set-id="project.act.projectsettingstab14" disabled={忙} onClick={() => set草稿({})}>撤销改动</Button>}
         </Space>
       )}
       <Modal

@@ -19,7 +19,7 @@ import CountUp from "@/components/CountUp";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 未选占位, 不填项, 去不填, 去多选不填, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
 import { 币种选项, 金额, 合计文字, 按币种合计, 默认币种, 是币种 } from "@/lib/currency";
-import { dayjs } from "@/lib/utils";
+import { dayjs, fmtMonthDayTime } from "@/lib/utils";
 import type { 回款 } from "@/lib/project/payment-db";
 import { 还应收, 回款少于应收, type 应收依据 } from "@/lib/project/payment-hint";
 import { 改项目画像Action, 撤回补画像Action } from "../actions";
@@ -168,7 +168,7 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
           {(展开记录 ? 画像.补记录们 : 画像.补记录们.slice(0, 1)).map((r) => (
             <div key={r.号} className="proj-profile-ai-rec" data-testid="profile-ai-rec">
               <span className="muted">
-                AI 补画像 · {dayjs(r.at).format("MM-DD HH:mm")}{r.本人 ? "" : ` · ${r.谁名}确认`} · {r.画像项.map((x) => x.名).join("、")}
+                AI 补画像 · {fmtMonthDayTime(r.at)}{r.本人 ? "" : ` · ${r.谁名}确认`} · {r.画像项.map((x) => x.名).join("、")}
               </span>
               <ProfileUndoList key={`${r.号}:${JSON.stringify(r.项态)}`} 号={r.号} projectId={projectId} 画像项={r.画像项} 项态={r.项态} 能撤={r.本人 && r.可撤 && 能改} 撤回={撤回补画像Action} 指引={r.指引} 客户={r.客户} />
             </div>

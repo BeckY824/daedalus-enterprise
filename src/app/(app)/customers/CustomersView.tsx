@@ -23,7 +23,7 @@ import { WhyOff } from "@/components/SchemeC"; import { 批量删灰话 } from "
 import { 造领取闸, type 领取闸 } from "@/lib/enterprise/pool-click-guard";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import {
-  CalendarOutlined, CloseOutlined,
+  CalendarOutlined,
   CopyOutlined,
   UserSwitchOutlined,
   TagsOutlined,
@@ -44,6 +44,7 @@ import { 签约各币 } from "./export-table";
 import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, 转走项目预览of, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers"; import type { 删除设定 } from "@/components/DeleteAsk"; import 删申名 from "./DeletePendingName";
 import { useTransferConfirm } from "./useTransferConfirm";
+import { 转让草稿键 } from "@/lib/enterprise/transfer-ref";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
 import ImportHeadButton from "./ImportHeadButton";
 import { showUndo } from "@/components/UndoBar"; import { 能再撤 } from "@/lib/confirm-result";
@@ -55,7 +56,7 @@ import { WhatsApp网址, 官网网址, 官网短写, 客户等级, 客户等级�
 import { 级别选项, 拼地址 } from "@/lib/enterprise/customer-v2";
 import { 主渠道显示名, 渠道显示名 } from "@/lib/enterprise/channel-main-core";
 import { 字典定义 } from "@/lib/enterprise/dict-kinds";
-import LevelLetter from "@/components/LevelLetter";
+import LevelLetter, { 级别下拉 } from "@/components/LevelLetter";
 import { useLocalPref } from "@/lib/local-pref";
 import { useNarrow } from "@/lib/roster";
 import LocalTime from "@/components/LocalTime";
@@ -70,7 +71,7 @@ import { 原负责人不能领回提示, 并入无效说明, 领不回几句 } f
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
-import { useCustomFilters } from "@/components/CustomFilters"; import CustomerQuickChips from "./CustomerQuickChips"; import { useQuickChips } from "@/lib/user-pref-client";
+import { useCustomFilters } from "@/components/CustomFilters"; import CustomerQuickChips from "./CustomerQuickChips"; import CustomerSheetExtras from "./CustomerSheetExtras"; import { useQuickChips } from "@/lib/user-pref-client";
 import { 额外筛选项们 } from "@/components/extra-filter-items"; import { 多选属性 } from "@/components/multi-select"; import { 读多选 } from "@/lib/multi-value"; import { 选项个数 } from "@/lib/filter-search";
 import { 客户额外条目们 } from "./extra-filters"; import { 久未跟进顺带 } from "@/lib/quick-chips";
 import CurrencySelect from "@/components/CurrencySelect";
@@ -117,6 +118,7 @@ const 取客户表单 = () => import("./CustomerForm");
 const CustomerForm = dynamic(取客户表单, { ssr: false });
 import { PlansDrawer, usePlansDrawer } from "../follow-ups/plans/plans-drawer-host";
 import { 导出图标 } from "@/components/IoIcons";
+import FilterChip from "@/components/kit/FilterChip";
 const ImportDrawer = dynamic(() => import("./ImportDrawer"), { ssr: false });
 
 /**
@@ -761,7 +763,8 @@ export default 看别人时收(function CustomersView({
   });
   const 进程选项: SelectProps["options"] = f.phase && (阶段们 as readonly string[]).includes(f.phase) ? 进程组(f.phase as 阶段).options : 阶段们.map(进程组);
   /** 筛选项（11-06 可自定义）：默认外露 = 系统原来摆在外面的；顺序也是原来的顺序 */
-  const { 外露: 筛选外露, 更多按钮: 更多筛选按钮, 紧: 筛选紧 } = useCustomFilters("customers", [
+  const 手机 = useNarrow("(max-width: 767px)");
+  const { 外露: 筛选外露, 更多按钮: 更多筛选按钮, 紧: 筛选紧, 手机钮 } = useCustomFilters("customers", [
     ...(企业
       ? [{
           键: "custStatus", 名: "客户状态", 宽: 140, 默认外露: true, 有值: !!f.custStatus,
@@ -878,7 +881,7 @@ export default 看别人时收(function CustomersView({
       ? [{
           键: "level", 名: "级别", 宽: 120, 默认外露: false, 有值: !!f.level,
           渲染: (style: CSSProperties) => (
-            <FilterSelect style={style} placeholder="全部级别" allowClear aria-label="客户级别"
+            <FilterSelect {...级别下拉} style={style} placeholder="全部级别" allowClear aria-label="客户级别"
               {...多选属性(f.level, (v) => apply({ level: v }))}
               options={[...级别选项(), { value: 未分级, label: 未分级 }]} />
           ),
@@ -981,7 +984,7 @@ export default 看别人时收(function CustomersView({
       : []),
     // 按字段类型筛（E-1095 第 3 条）：条目只给这个人看得到的字段，默认收着
     ...额外筛选项们(客户额外条目们({ 企业版: 企业, 看得到电话: 能按号码筛, 分配方式名们: 分配方式筛选名 }), f.xf ?? "", (xf) => apply({ xf })),
-  ]); const 能存常用 = !!useQuickChips("customers")?.能改; const 常用筛 = 企业 && !空库 && { f, 套: (x: Record<string, string>) => apply(x), 客户范围, 进程们: 阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value)), 外贸, b, 能按号码筛, 候选: { 状态: 客户状态选项, 类型: 客户类型选项, 旧职位, 分配方式: 分配方式筛选名, 来源: 渠道筛选项, 负责人: 胶囊负责人 ?? users.map((u) => u.id), 部门: 部门选项, 国家: 国家们 } };
+  ], { 手机面板: true }); const 能存常用 = !!useQuickChips("customers")?.能改; const 常用筛 = 企业 && !空库 && { f, 套: (x: Record<string, string>) => apply(x), 客户范围, 进程们: 阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value)), 外贸, b, 能按号码筛, 候选: { 状态: 客户状态选项, 类型: 客户类型选项, 旧职位, 分配方式: 分配方式筛选名, 来源: 渠道筛选项, 负责人: 胶囊负责人 ?? users.map((u) => u.id), 部门: 部门选项, 国家: 国家们 } };
   // 单格没填（含导入占位的 "-"）一律写「—」（11-01 用户定，lib/empty-value.ts）
   const 空 = <span className="muted">{空值符}</span>;
   const 外贸列: 列<CustomerRow>[] = [
@@ -1038,6 +1041,8 @@ export default 看别人时收(function CustomersView({
   // UI-08 2-二-1e：1200–1599 宽（1440 / 1280）三态没开也用紧凑列宽、项目数 / 预计签约默认收进「列」（同三态开着的做法），负责人 / 最近跟进 / 国家不再被推出可视区；768–1199（T-1097）：另收级别、编号、国家，不内部横滚
   const 中宽 = useNarrow("(min-width: 1200px) and (max-width: 1599px)", true);
   const 紧凑 = 三态挤 || (企业 && 中宽);
+  // 1440–1599 三态没开：框里还有空位，多出来的给「最近跟进」（UI-1226 丑二，至少看得到「今天 03:19 · 电话沟通」）；放不下时由 缩列 按比例收
+  const 跟进加宽 = useNarrow("(min-width: 1440px) and (max-width: 1599px)") && 企业 && !三态挤;
   // 首帧不闪：「项目数」「预计签约」始终在服务端那一份列定义里（不靠 JS 判宽决定在不在）；1200–1599 且用户没动过「列」设置（默认态）时，由页面级 CSS（cust-default-cols.css）把这两列
   // 连同 colgroup 的 col 一起收起、表格总宽也扣掉它们；动过「列」设置的按用户偏好由 JS 显隐（DataList 的 默认态按宽收）。三态开着是另一回事（那条一直收，不看宽）
   // 其余列的宽度（宽()）仍随 紧凑 在水合后换一次（只是宽窄，不增减列）
@@ -1225,7 +1230,7 @@ export default 看别人时收(function CustomersView({
     }]),
     // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列
     {
-      title: <span className="clamp-1">最近跟进</span>, 列名: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 100, ...(企业 ? { 放不下靠前: "customerNo" } : {}),
+      title: <span className="clamp-1">最近跟进</span>, 列名: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 跟进加宽 ? 236 : 宽(180, 148), 最小宽: 100, ...(企业 ? { 放不下靠前: "customerNo" } : {}),
       // 企业版点表头在全部筛选结果里排（1I，11-16）：正序 = 最久没跟进的在前，从没跟进过的最前
       ...(企业 ? { sorter: true, sortOrder: 跟进排序 === "follow-asc" ? "ascend" as const : 跟进排序 === "follow-desc" ? "descend" as const : null } : {}),
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人
@@ -1270,7 +1275,7 @@ export default 看别人时收(function CustomersView({
       title: <span title={`按 ${f.sortCurrency || b.currency} 金额在全部筛选结果中排序，其他币种不相加`}>{签约叫(b)}金额</span>, 列名: `${签约叫(b)}金额`, key: "signedAmount", dataIndex: "signedAmount", width: 120, 默认: false,
       sorter: 金额可排 ? true : undefined,
       sortOrder: 金额排序 === "amount-asc" ? "ascend" : 金额排序 === "amount-desc" ? "descend" : null,
-      render: (v: number, r: CustomerRow) => (v > 0 ? <span style={{ fontWeight: 500 }}>{合计文字(签约各币(r))}</span> : <span className="muted">—</span>),
+      render: (v: number, r: CustomerRow) => (v > 0 ? <span style={{ fontWeight: 600 }}>{合计文字(签约各币(r))}</span> : <span className="muted">—</span>),
     } satisfies 列<CustomerRow>]),
     // 推荐人、渠道归属、渠道负责人：外贸不摆（推荐分佣链是教培那一套，外贸看来源）；企业版也不摆（10-28 去遗留 B2）
     ...(外贸 || 企业 ? [] : [
@@ -1336,7 +1341,7 @@ export default 看别人时收(function CustomersView({
                 <Button className="row-act" aria-label={`更多操作 ${叫(r)}`} type="text" size="small" icon={<MoreOutlined />} loading={编辑取中 === r.id} />
               </Dropdown>}
             </Space>
-            {公海里 && 能新建和领取 && 能领 && 领不回.has(r.id) && <div className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{原负责人不能领回提示}</div>}
+            {公海里 && 能新建和领取 && 能领 && 领不回.has(r.id) && <div className="muted" style={{ fontSize: 12, lineHeight: "var(--lh-snug)" }}>{原负责人不能领回提示}</div>}
           </div>
         );
       },
@@ -1431,14 +1436,14 @@ export default 看别人时收(function CustomersView({
   // UI-1208e B1：跟进计划入口开右侧 560 抽屉（原地、不跳页）；整页 /follow-ups/plans 仍可直达。挂过一次后保持挂着，关闭有退场动画
   const { 计划开着, set计划开着, 计划挂过, set计划挂过, 抽屉回, set抽屉回 } = usePlansDrawer();
   const 跟进收了 = useNarrow("(max-width: 1439px)");
-  // F-056：左栏「客户」红数是今天到期 + 逾期的跟进计划、待办条数；客户列表里看不到这些条，在页头给个入口去跟进计划页（UI-08 2-二-1a：数到了为 0 也常显，灰色 0，不再整个消失；数晚到时先放同宽隐形占位，避免硬刷新页头跳）
+  // F-056：左栏「客户」红数是今天到期 + 逾期的跟进计划、待办条数；客户列表里看不到这些条，在页头给个入口去跟进计划页（UI-08 2-二-1a：数到了为 0 钮也常显、不整个消失，0 不摆圆标（UI-1226 丑二）；数晚到时先放同宽隐形占位，避免硬刷新页头跳）
   const 跟进计划钮 = 要跟.未到 ? (
     <FollowPlanBox key="followplans" 占位>
       <Button tabIndex={-1} className="cust-head-follow" icon={<CalendarOutlined />}><span className="cust-head-follow-t">跟进计划</span><span className="cust-head-follow-n">00</span></Button>
     </FollowPlanBox>
   ) : (
     <FollowPlanBox key="followplans" 收提示={跟进收了 ? `我的跟进计划和待办：要跟 ${要跟数} 条（逾期 + 今天）${要跟.逾期 > 0 ? `，其中逾期 ${要跟.逾期} 条` : ""}` : undefined}>
-        <Button className="cust-head-follow" icon={<CalendarOutlined />} onClick={() => { set计划挂过(true); set计划开着(true); }} aria-haspopup="dialog" aria-label={`跟进计划和待办，要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（逾期 ${要跟.逾期}）` : ""}`}><span className="cust-head-follow-t">跟进计划</span><span className={要跟.逾期 > 0 ? "cust-head-follow-n" : "cust-head-follow-n is-calm"}>{要跟数 > 99 ? "99+" : 要跟数}</span></Button>
+        <Button className="cust-head-follow" icon={<CalendarOutlined />} onClick={() => { set计划挂过(true); set计划开着(true); }} aria-haspopup="dialog" aria-label={`跟进计划和待办，要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（逾期 ${要跟.逾期}）` : ""}`}><span className="cust-head-follow-t">跟进计划</span>{要跟数 > 0 && <span className={要跟.逾期 > 0 ? "cust-head-follow-n" : "cust-head-follow-n is-calm"}>{要跟数 > 99 ? "99+" : 要跟数}</span>}</Button>
       </FollowPlanBox>
   );
   /** 离职交接（C15）：页头右端。谁看得见、数怎么数照原来的入口（离职交接入口），不是这页自己数 */
@@ -1479,7 +1484,7 @@ export default 看别人时收(function CustomersView({
         // 要不要接手人确认（P-转-16）：不在这里猜，看 取转走 回来的「要确认」（服务端 转让走交接 同一个判定）
         原因选项={转让原因?.选项}
         门槛={转让原因?.门槛}
-        草稿键={`转让:${[...(转让框?.ids ?? [])].sort().join(",").slice(0, 200)}`}
+        草稿键={转让草稿键(转让框?.ids ?? [])}
         自己={转让原因?.自己}
         自动={转让框自动}
         批量={(转让框?.ids.length ?? 0) > 1}
@@ -1578,8 +1583,9 @@ export default 看别人时收(function CustomersView({
       {阶段太多 && <div role="status" className="cust-too-many">结果太多，请再加筛选条件</div>}
       {/* 看板视图：看板（ProjectsView 客户页）的分配、「→ 还有 N 列」画进筛选行右端那一格（board-slot.ts），不在看板上面另占一行 */}
       <看板工具位.Provider value={看板体 !== undefined ? 工具位 : undefined}>
-      <div ref={变形包} className="cu-morph-wrap">
+      <div ref={变形包} className={filters.star === "1" && !rows.length ? "cu-morph-wrap cu-star-empty" : "cu-morph-wrap"}>
       <DataList<CustomerRow>
+        手机合行
         白底
         浮起操作条
         页="customers"
@@ -1634,39 +1640,40 @@ export default 看别人时收(function CustomersView({
             收着的正筛着几个要写在按钮上：收起来不等于可以不告诉人，否则人会对着一张筛过的表当成全部。
           */
           <>
-          {看法切换 && <div className="list-view-seg">{看法切换}</div>}
+          {!手机钮 && 看法切换 && <div className="list-view-seg">{看法切换}</div>}
           <Space wrap className="bar-space">
             {子集 && f.pool && (
-              <Tag closable onClose={() => apply({ pool: "" })} closeIcon={<CloseOutlined aria-label="清掉「公海里的」筛选" />} color="processing" className="list-chip">
+              <FilterChip className="list-chip" 清掉={() => apply({ pool: "" })} 清掉话="清掉「公海里的」筛选">
                 只看：公海里的
-              </Tag>
+              </FilterChip>
             )}
             {/* 从「数据」页那张卡走进来的：说清这是一个子集，并给一条回到全部的路 */}
-            {本月新增 && <Tag closable onClose={() => apply({ createdWithin: "" })} closeIcon={<CloseOutlined aria-label="清掉「本月新增」筛选" />} color="processing" className="list-chip">只看：本月新增</Tag>}
-            {f.recycleWithin && <Tag closable onClose={() => apply({ recycleWithin: "" })} closeIcon={<CloseOutlined aria-label="清掉「回公海」筛选" />} color="processing" className="list-chip">只看：{f.recycleWithin} 天内回公海的</Tag>}
+            {本月新增 && <FilterChip className="list-chip" 清掉={() => apply({ createdWithin: "" })} 清掉话="清掉「本月新增」筛选">只看：本月新增</FilterChip>}
+            {f.recycleWithin && <FilterChip className="list-chip" 清掉={() => apply({ recycleWithin: "" })} 清掉话="清掉「回公海」筛选">只看：{f.recycleWithin} 天内回公海的</FilterChip>}
             {直接推荐 && (
-              <Tag closable onClose={() => apply({ directOf: "" })} closeIcon={<CloseOutlined aria-label="清掉「直接带来的」筛选" />} color="processing" className="list-chip">
+              <FilterChip className="list-chip" 清掉={() => apply({ directOf: "" })} 清掉话="清掉「直接带来的」筛选">
                 只看：「{直接推荐}」直接带来的 · {total} 位
-              </Tag>
+              </FilterChip>
             )}
             {本批 && (
-              <Tag closable onClose={() => apply({ batch: "" })} closeIcon={<CloseOutlined aria-label="清掉「刚导入的这一批」筛选" />} color="processing" className="list-chip">
+              <FilterChip className="list-chip" 清掉={() => apply({ batch: "" })} 清掉话="清掉「刚导入的这一批」筛选">
                 只看：刚导入的这一批 · {本批.几位} 位
-              </Tag>
+              </FilterChip>
             )}
             <ListSearch
-              // 项目模式也搜我能看的项目名（2F，query.ts 项目名另比）；多个词用空格隔开、都要对上
-              placeholder={(外贸 ? `姓名 / 电话 / ${b.fields.school} / 联系人 / 邮箱 / 官网` : `姓名 / 电话 / ${b.fields.school} / ${b.fields.major} / 备注`) + (统一公海 ? " / 项目名" : "")}
+              // 项目模式也搜我能看的项目名（2F，query.ts 项目名另比）；多个词用空格隔开、都要对上。占位字只写头几项，写全 1280 宽放不下（T-1129）
+              placeholder={`姓名 / 电话 / ${b.fields.school}`}
               value={f.keyword}
               onChange={(v) => setF({ ...f, keyword: v })}
               onSearch={(v) => apply({ keyword: v })}
             />
             {筛选外露}
-            <只看星标钮 开={f.star === "1"} 换={(开) => apply({ star: 开 ? "1" : "" })} 收={图标收了 || 筛选紧} />{更多筛选按钮}
-            {/* 没有「搜索」按钮：下拉改了就生效，关键词回车或清空就生效。
-                一个要再点一下才算数的筛选栏，会让人以为自己已经筛了其实没有。
-                「重置」只在真筛了东西的时候看得见；位置一直留着，筛的那一下表格不往下跳（M17） */}
-            <ResetFilters 显示={筛了 > 0} onClick={重置} />{常用筛 && 能存常用 ? <CustomerQuickChips 存 {...常用筛} /> : null}
+            {手机钮 ? 手机钮(
+              看法切换 && <div className="list-view-seg">{看法切换}</div>,
+              <CustomerSheetExtras 星={f.star === "1"} 换星={(开) => apply({ star: 开 ? "1" : "" })} 筛了={筛了 > 0} 重置={重置} 常用={常用筛} 能存={能存常用} />, f.star === "1" ? 1 : 0,
+            ) : <><只看星标钮 开={f.star === "1"} 换={(开) => apply({ star: 开 ? "1" : "" })} 收={图标收了 || 筛选紧} />{更多筛选按钮}</>}
+            {/* 没有「搜索」按钮：下拉改了就生效，关键词回车或清空就生效。「重置」位置一直留着，筛的那一下表格不往下跳（M17） */}
+            {!手机钮 && <><ResetFilters 显示={筛了 > 0} onClick={重置} />{常用筛 && 能存常用 ? <CustomerQuickChips 存 {...常用筛} /> : null}</>}
           </Space>
           {看板体 !== undefined && <div className="list-bar-end" ref={set工具位} />}
           </>
@@ -1787,7 +1794,7 @@ export default 看别人时收(function CustomersView({
           if (key === "lastFollowAt") apply({ sort: order === "ascend" ? "follow-asc" : order === "descend" ? "follow-desc" : "" });
         }}
         替表格={看板体 !== undefined ? 看板体 : 看法 === "看板" ? <CustomerBoard 行们={rows} 字典={客户属性字典} 加载中={pending} 页={page} 每页={pageSize} 总数={total} 翻页={翻页} 去={(id) => { set去的卡(id); 去页.push(`/customers/${id}`); }} 去的={去页.pending ? 去的卡 : null} 抬头节点={抬头节点} 搜索词={filters.keyword ?? ""} /> : undefined}
-        汇总={<>{常用筛 && <CustomerQuickChips {...常用筛} />}{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{金额排序 && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>在全部筛选结果中{金额排序 === "amount-asc" ? "升序" : "降序"}排列；其他币种不相加</span></Space>}</>}
+        汇总={<>{!手机 && 常用筛 && <CustomerQuickChips {...常用筛} />}{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{金额排序 && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>在全部筛选结果中{金额排序 === "amount-asc" ? "升序" : "降序"}排列；其他币种不相加</span></Space>}</>}
         分页={{
           当前页: page,
           每页: pageSize,

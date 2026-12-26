@@ -317,7 +317,8 @@ it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公�
       expect(await page.locator(".pool-why-cell").first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
     }
     expect(await page.locator("td, .pool-card").filter({ hasText: "导入后未沟通即退回" }).count() > 0).toBe(能);
-    await page.getByRole("button", { name: /更多筛选/ }).click();
+    // 手机（<768）筛选项都在底部面板里（UI-1226 丑四），宽屏仍是「更多筛选」
+    await (w < 768 ? page.locator(".filter-sheet-btn") : page.getByRole("button", { name: /更多筛选/ })).click();
     const 钮 = page.getByRole("button", { name: "导入后未沟通即退回" });
     expect(await 钮.count()).toBe(能 ? 1 : 0);
     if (能) {
@@ -350,7 +351,8 @@ it.each([[1280], [390]] as const)("公海页 %ipx：显示历史导入开关和�
     expect(await page.getByRole("checkbox", { name: "显示历史导入" }).isChecked()).toBe(true);
     expect(await page.getByTestId("pool-hist-n").count()).toBe(0);
     // 最后跟进快选：更多筛选里选「超过 90 天没动」
-    await page.getByRole("button", { name: /更多筛选/ }).click();
+    // 手机（<768）筛选项都在底部面板里（UI-1226 丑四），宽屏仍是「更多筛选」
+    await (w < 768 ? page.locator(".filter-sheet-btn") : page.getByRole("button", { name: /更多筛选/ })).click();
     await page.getByRole("combobox", { name: "最后跟进" }).click();
     await page.getByText("超过 90 天没动", { exact: true }).click();
     const 末 = (await 去()).at(-1)!;

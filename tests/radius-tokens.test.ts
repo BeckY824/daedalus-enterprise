@@ -1,5 +1,5 @@
 /**
- * 圆角只许这几档：4 / 10（--r-ctl、--r-card）/ 14（--r-pop）/ 999（--r-tag，胶囊），外加 0 和 50%（正圆）；8 只剩存量里的图表、图片。
+ * 圆角只许这几档：4 / 10（--r-ctl）/ 12（--r-inner）/ 16（--r-card、--r-pop，12-25 改版）/ 20 / 999（--r-tag，胶囊），外加 0 和 50%（正圆）；8 只剩存量里的图表、图片。
  * T-0454：控件那档 8 → 10，和公海、客户页一样；px 直接写死的按文件记数（radius-literal-baseline.json），只减不增。
  * 16a（2026-11-11）：控件那档 6 → 8（32 高的控件配 8），仍是五档不加档；原来写死 6 的小元素（20px 的头像块、等级章）改 4，其余改 8。
  *
@@ -20,7 +20,7 @@ import path from "node:path";
 import { 源, 去注释, 根变量, 读全局样式 } from "./css-read";
 import 存量 from "./radius-literal-baseline.json";
 
-const 五档 = new Set([0, 4, 8, 10, 14, 999]);
+const 五档 = new Set([0, 4, 8, 10, 12, 16, 20, 999]);
 
 function 所有源文件(dir: string, 后缀: RegExp): string[] {
   const out: string[] = [];
@@ -82,14 +82,14 @@ describe("圆角只用五档 token", () => {
   const 根 = 根变量();
   const 有定义 = new Set([...去注释(读全局样式()).matchAll(/(--r-[\w-]+)\s*:/g)].map((m) => m[1]));
 
-  it("css 的 border-radius 只写 var(--r-*) / 4 / 8 / 10 / 14 / 999px / 0 / 50%", () => {
+  it("css 的 border-radius 只写 var(--r-*) / 4 / 8 / 10 / 12 / 16 / 20 / 999px / 0 / 50%", () => {
     const 错: string[] = [];
     for (const d of css圆角声明()) {
       if (字形放行[d.选择器]) continue;
       const x = 档外(d.值, 有定义);
       if (x.length) 错.push(`${d.rel}:${d.行} ${d.选择器} → ${d.值}（${x.join("、")}）`);
     }
-    expect(错, `这些圆角不在档上，改成 var(--r-ctl|card|pop|tag) 或 4/8/10/14/999px：\n${错.join("\n")}`).toEqual([]);
+    expect(错, `这些圆角不在档上，改成 var(--r-ctl|card|pop|tag) 或 4/8/10/12/16/20/999px：\n${错.join("\n")}`).toEqual([]);
   });
 
   it("字形放行名单没有过期的条目（选择器删了或改到档上了，名单也要删）", () => {
@@ -111,7 +111,7 @@ describe("圆角只用五档 token", () => {
         }
       });
     }
-    expect(错, `这些圆角不在 0/4/8/10/14/999 上：\n${错.join("\n")}`).toEqual([]);
+    expect(错, `这些圆角不在 0/4/8/10/12/16/20/999 上：\n${错.join("\n")}`).toEqual([]);
   });
 
   it("<Tag> 的 style 里不许写 borderRadius（标签形状只归主题管）", () => {
@@ -149,7 +149,11 @@ describe("圆角只用五档 token", () => {
     const { themeConfig } = await import("@/lib/theme");
     const px = (k: string) => Number.parseFloat(根.get(k) ?? "NaN");
     const t = themeConfig.token!;
-    expect({ borderRadius: t.borderRadius, borderRadiusLG: t.borderRadiusLG }).toEqual({ borderRadius: px("--r-ctl"), borderRadiusLG: px("--r-card") });
+    expect({ borderRadius: t.borderRadius, borderRadiusLG: t.borderRadiusLG }).toEqual({ borderRadius: px("--r-ctl"), borderRadiusLG: px("--r-ctl") });
+    expect(themeConfig.components?.Card?.borderRadiusLG).toBe(px("--r-card"));
+    expect(themeConfig.components?.Table?.headerBorderRadius).toBe(px("--r-card"));
+    for (const k of ["Modal", "Drawer", "Popover", "Dropdown", "Select"] as const) expect(themeConfig.components?.[k]?.borderRadiusLG, k).toBe(px("--r-pop"));
+    expect([px("--r-ctl"), px("--r-card"), px("--r-pop")]).toEqual([10, 16, 16]);
     expect(themeConfig.components?.Tag?.borderRadiusSM).toBe(px("--r-tag"));
     expect(px("--r-tag")).toBe(999);
   });

@@ -38,7 +38,7 @@ export default function GiveUpHomeTodo({ 们 }: { 们: readonly 我能放弃的�
       <InfoTip text={`${x.name} · ${x.时限话} · 跟不了可以豁免，${次数话(x.次)}`} />
       <span className="sc-bar-act home-giveup-a">
         <SchemeAct onClick={() => 去页.push(x.项目去 ?? `/projects/${encodeURIComponent(x.projectId)}`)} testid="home-giveup-go">去跟进</SchemeAct>
-        <SchemeAct onClick={() => { set成(null); set开(x.projectId); }} testid="home-giveup-open">豁免</SchemeAct>
+        <SchemeAct 次 onClick={() => { set成(null); set开(x.projectId); }} testid="home-giveup-open">豁免</SchemeAct>
       </span>
     </div>
   );

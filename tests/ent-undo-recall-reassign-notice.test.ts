@@ -162,8 +162,10 @@ describe("T-0447 转让原因（自由框）只贴零宽字符 = 没写", () => 
     const { readFileSync } = await import("node:fs");
     for (const f of ["src/app/(app)/customers/TransferDialog.tsx", "src/app/(app)/customers/[id]/TransferBox.tsx"]) {
       const 源 = readFileSync(f, "utf8");
-      expect(源, f).toContain("(!要说明 || hasVisibleText(说明))");
-      expect(源, f).not.toContain("!!说明.trim()");
+      // 两个界面的两种原因框都合用一份草稿（T-1102），变量都叫 写
+      const 变量 = "写";
+      expect(源, f).toContain(`(!要说明 || hasVisibleText(${变量}))`);
+      expect(源, f).not.toContain(`!!${变量}.trim()`);
     }
   });
 });

@@ -63,7 +63,7 @@ it("商机 0 / 订单 0 的漏斗层柱宽严格为 0，总线索有宽", async 
 it("按主渠道：渠道数 = 主渠道数，TOP5 一个主渠道一行，漏斗总线索仍带全部 3 个子渠道", async () => {
   const { page, errors } = await open(1);
   try {
-    expect(await page.locator(".chan-dash-hint").innerText()).toMatch(/按筛选出的 2 个主渠道算/);
+    expect(await page.locator(".chan-dash-hint").innerText()).toMatch(/按全部 2 个主渠道算/);
     const 榜 = await page.getByTestId("chan-dash-top").locator("li").evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText.replace(/\s+/g, " ")));
     expect(榜.length).toBe(2);
     expect(榜[0]).toContain("主一");

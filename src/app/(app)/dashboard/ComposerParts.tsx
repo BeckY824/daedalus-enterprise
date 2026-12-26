@@ -4,9 +4,8 @@
  * 只管画，状态全在 Composer。
  */
 import type { ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { Dropdown, Tooltip } from "antd";
-import { ArrowUpOutlined, LoadingOutlined, SnippetsOutlined, GlobalOutlined, MailOutlined, TeamOutlined, EditOutlined, ClockCircleOutlined, MessageOutlined } from "@ant-design/icons";
+import { ArrowUpOutlined, LoadingOutlined, SnippetsOutlined, GlobalOutlined, MailOutlined } from "@ant-design/icons";
 import Shortcut from "@/components/Shortcut";
 import AskFiles, { type 附件 } from "@/components/AskFiles";
 import { AiRemaining } from "@/components/AiCost";
@@ -203,24 +202,27 @@ export function QueueChip({ 排队, on取消 }: { 排队: Turn[]; on取消: (id:
   );
 }
 
+const 回车话 = "Enter 发送，Shift+Enter 换行";
+
 /** 等价目：背调价目还没取回来，按了先排队（钮转圈），回来再发；已排队：真按过发送、排上队了（读屏才说「取回后自动发」） */
 export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false, 已排队 = false, 灰因 }: { 在跑: boolean; onStop: () => void; canSend: boolean; /** 发送键为什么灰（在跑时不看） */ 灰因?: string | null | false; on发: (排队: boolean) => void; 等价目?: boolean; 已排队?: boolean }) {
   if (在跑)
     return (
-      <Tooltip title="打断（Esc）">
+      <Tooltip title={<>打断（Esc），<Shortcut>⌘↵</Shortcut> 排队</>}>
         <button type="button" className="cli-send cli-stop" onClick={onStop} aria-label="打断">
           <span className="cli-stop-sq" />
         </button>
       </Tooltip>
     );
   return (
-    <WhyOff why={!canSend && 灰因} placement="topRight"><Dropdown
+    <WhyOff why={!canSend && 灰因 && `${灰因}。${回车话}`} placement="topRight"><Dropdown
       trigger={["hover"]}
       placement="topRight"
       menu={{
         items: [
           { key: "send", label: <MenuRow label="发送" keys="↵" /> },
           { key: "queue", label: <MenuRow label="排队，等上一问答完再发" keys="⌘↵" /> },
+          { key: "keys", label: 回车话, disabled: true },
         ],
         onClick: ({ key }) => on发(key === "queue"),
       }}
@@ -232,27 +234,16 @@ export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false, 已
   );
 }
 
-/** 快捷问前面的细线图标（方案 C）：按问法认，认不出的用对话图标 */
-function 问图标(t: string) {
-  if (/跟谁|联系|跟进|今天/.test(t)) return <TeamOutlined />;
-  if (/记/.test(t)) return <EditOutlined />;
-  if (/公海|回收|天内/.test(t)) return <ClockCircleOutlined />;
-  return <MessageOutlined />;
-}
-
-export function ComposerFoot({ 摆建议, 示例槽, suggestions, suggIdx, 空, 在跑, 背调模式, 背调价, AI已用完, on问, 只留额度 = false }: {
+export function ComposerFoot({ 摆建议, suggestions, suggIdx, 空, 背调模式, 背调价, AI已用完, on问, 只留额度 = false }: {
   摆建议: boolean;
   /**
    * 设计语言 HC-3（C10-A，首页问过之后）：输入框下不放键盘提示、三条快捷问题；
    * 只留额度 / 背调价目那一句（要计次的人才有，企业版自部署一般不出）
    */
   只留额度?: boolean;
-  /** 企业版驾驶舱有外框时（10-31）：示例不摆在框底下，画到欢迎语下面那一格（每条一行）；null = 那一格还没挂上。不给 = 照旧摆在框底下 */
-  示例槽?: HTMLElement | null;
   suggestions: Suggestion[];
   suggIdx: number;
   空: boolean;
-  在跑: boolean;
   背调模式: boolean;
   背调价: Awaited<ReturnType<typeof 背调价目>> | null;
   AI已用完: boolean;
@@ -267,7 +258,6 @@ export function ComposerFoot({ 摆建议, 示例槽, suggestions, suggIdx, 空, 
     <div className="cli-welcome-q">
       {suggestions.map((x, i) => (
         <button key={x.label} type="button" className={`cli-q${i === suggIdx ? " cli-q-on" : ""}`} onClick={(e) => on问(x, e.currentTarget)} disabled={AI已用完}>
-          <span className="cli-q-ic" aria-hidden>{问图标(叫(x))}</span>
           {叫(x)}
         </button>
       ))}
@@ -279,23 +269,14 @@ export function ComposerFoot({ 摆建议, 示例槽, suggestions, suggIdx, 空, 
     );
   return (
     <>
-      {示例槽 === undefined ? 示例 : 示例槽 && 示例 ? createPortal(示例, 示例槽) : null}
+      {示例}
 
+      {/* 按键提示不再常摆（12-25 用户，首页和右侧面板一样）：发送钮、打断钮的悬停和「+」里说 */}
       <div className="cli-hints">
-        {/* 键盘提示：手机上不写（D38，触屏没有这几个键，globals.css .cli-hints-keys） */}
-        <span className="cli-hints-keys">
-          <kbd>Enter</kbd> 发送 · <kbd>Shift+Enter</kbd> 换行 · <kbd>/</kbd> 命令
-          {在跑 && (
-            <>
-              {" · "}
-              <kbd>Esc</kbd> 打断 · <kbd><Shortcut>⌘↵</Shortcut></kbd> 排队
-            </>
-          )}
-        </span>
         {/* 免费次数常驻显示。等横条弹出来才知道，人已经在问第五句了。
             每一问、每个建议问题都花 1 次，在这儿说一次，不在每个胶囊上挂角标（components/AiCost.tsx） */}
         {背调模式 ? <ResearchModeLine 价={背调价} /> : <AiRemaining />}
-        <span style={{ flex: 1 }} />
+        {!空 && <span style={{ flex: 1 }} />}
         {!空 && suggestions.slice(0, 3).map((x) => (
           <button key={x.label} type="button" className="cli-sugg" disabled={AI已用完} onClick={() => on问(x)}>
             {叫(x)}

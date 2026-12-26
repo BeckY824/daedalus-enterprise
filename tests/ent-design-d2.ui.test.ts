@@ -5,7 +5,7 @@ import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 /* D2 · 设计语言 11-21（客户详情规范 M1–M2）：客户名单、页头星标、菜单说明在真浏览器里量（真 CustomerRoster / PaneToggle / FavoriteStar + antd + globals.css）。
    - M2-a 计数 --count-fg；没有来源时时间并到名字那一行；「本周要跟」底下写「本周要跟就这 N 位」，名单没摆全时如实写「最近 N 位里…」
-   - M2-b 悬停只换底色；当前那位浅蓝底，左侧不加竖条（用户定：竖条全去掉）
+   - M2-b 悬停只换底色；当前那位只描边不铺底（12-25 改版），左侧不加竖条（用户定：竖条全去掉）
    - M2-c（K8）手机名单 = 底部抽屉：顶上圆角、把手、右上 × 44；× 关、往下拉关
    - M1-c 星标 28×28，手机 44×44；M1-b 菜单灰项说明 12px muted
    页头、中栏右栏各自滚、超长公司名四个宽度在 ent-cust-detail-merge.ui.test.ts（真 CustomerDetail） */
@@ -30,7 +30,7 @@ beforeAll(async () => {
     const 行=(id,name,source,x={})=>({id,name,followStatus:'待跟进',custStatus:'意向客户',lastFollowAt:今.toISOString(),ownerName:'乙',lastNote:'聊过一次',mine:true,source,nextPlanAt:null,...x});
     const root=createRoot(document.getElementById('root'));
     window.__render=(o={})=>flushSync(()=>root.render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'>
-      <CustomerRoster data={{total:o.total??3,客户状态:{顺序:['意向客户'],颜色:{'意向客户':'blue'}},rows:[行('c1',长名,'广东省 深圳市'),行('c2','无地址公司',null,{nextPlanAt:后天}),行('c3','星河电子','上海市',{lastFollowAt:'2026-01-01T00:00:00.000Z'})]}}/>
+      <CustomerRoster key={o.分组?'g':'p'} data={{...(o.分组?{分组:{'全部':[{s:'重点推进',n:31,rows:[行('g1','组里才有的公司',null)]}],'我的':[]}}:{}),total:o.total??3,客户状态:{顺序:['意向客户'],颜色:{'意向客户':'blue'}},rows:[行('c1',长名,'广东省 深圳市'),行('c2','无地址公司',null,{nextPlanAt:后天}),行('c3','星河电子','上海市',{lastFollowAt:new Date(今.getTime()-300*864e5).toISOString()})]}}/>
       <main className='main app-content' style={{padding:16}}><div className='rec-page ui-v2'><div className='back-to-list-row'><PaneToggle 栏='roster' 位置='主区'/></div><div className='rec-head'>
         <div className='rec-head-id'><div className='rec-head-line'><h1 className='rec-head-name' style={{margin:0}}>客户A</h1><FavoriteStar 初值={false} 切换={async()=>({ok:true,收藏了:true})}/></div></div>
       </div></div>
@@ -41,7 +41,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(width: number, o: { total?: number } = {}) {
+async function 开(width: number, o: { total?: number; 分组?: boolean } = {}) {
   const 手机 = width < 768;
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: 手机 });
   const page = await ctx.newPage(); page.setDefaultTimeout(5000);
@@ -51,7 +51,7 @@ async function 开(width: number, o: { total?: number } = {}) {
   await page.goto("http://design-d2.test/customers/c1");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  await page.evaluate(a => (window as unknown as { __render: (o: object) => void }).__render(a), { total: o.total });
+  await page.evaluate(a => (window as unknown as { __render: (o: object) => void }).__render(a), { total: o.total, 分组: o.分组 });
   await page.locator(".rec-head").waitFor();
   const 色 = (v: string, 属 = "color") => page.evaluate(([v, 属]) => { const s = document.createElement("span"); s.style.setProperty(属, `var(${v})`); document.body.append(s); const c = getComputedStyle(s).getPropertyValue(属); s.remove(); return c; }, [v, 属]);
   return { page, errors, 色, close: () => ctx.close() };
@@ -61,17 +61,18 @@ const 当前行 = (page: Page) => page.locator(".roster-row.on").evaluate(e => {
   return { 底: getComputedStyle(e).backgroundColor, 条: b.content === "none" ? null : { 宽: b.width, 色: b.backgroundColor, 左: b.left } };
 });
 
-it("名单（1280 / 1366）：当前行浅蓝、左侧没有竖条，悬停只换底色；计数 --count-fg；没有来源时时间并到名字行；冷的点 --text-muted", async () => {
+it("名单（1280 / 1366）：当前行只描边不铺底、左侧没有竖条，悬停只换底色；计数 --count-fg；没有来源时时间并到名字行；冷的点 --text-muted", async () => {
   for (const w of [1280, 1366]) {
     const { page, errors, 色, close } = await 开(w);
     try {
       await page.locator(".pane-roster .roster-row").first().waitFor();
-      expect(await 当前行(page), `宽 ${w}`).toEqual({ 底: await 色("--brand-bg", "background-color"), 条: null });
+      expect(await 当前行(page), `宽 ${w}`).toEqual({ 底: "rgba(0, 0, 0, 0)", 条: null });
       // 悬停（不是当前那位）：底色换 --row-hover，字色不动
       const 别的 = page.locator(".roster-row:not(.on)").first();
       const 字前 = await 别的.evaluate(e => getComputedStyle(e).color);
       await 别的.hover(); await page.waitForTimeout(250);
-      expect(await 别的.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 色("--row-hover", "background-color"));
+      // 名单栏在玻璃版里把 --row-hover 换成半透（12-25「中栏透出渐变」），要在这一行上解这个变量
+      expect(await 别的.evaluate(e => { const s = document.createElement("span"); s.style.backgroundColor = "var(--row-hover)"; e.append(s); const c = getComputedStyle(s).backgroundColor; s.remove(); return [getComputedStyle(e).backgroundColor, c]; })).toSatisfy(([底, 准]: string[]) => 底 === 准 && 底 !== "rgba(0, 0, 0, 0)");
       expect(await 别的.evaluate(e => getComputedStyle(e).color)).toBe(字前);
       const 数 = await 色("--count-fg");
       expect(await page.locator(".pane-n").evaluate(e => getComputedStyle(e).color)).toBe(数);
@@ -111,6 +112,29 @@ it("「本周要跟」底下那句：名单摆全了写「本周要跟就这 N �
   }
 });
 
+it("按组摆的名单（12-25 对线上修）：组里摆着的人搜得到；组下只说还有几位、不带链接；底下照旧有「全部 N 位在表格里」", async () => {
+  const { page, errors, close } = await 开(1366, { total: 120, 分组: true });
+  try {
+    await page.locator(".pane-roster .roster-row").first().waitFor();
+    const 组下 = page.locator(".roster-group .pane-more");
+    expect(await 组下.innerText()).toBe("另有 30 位没摆出来");
+    // 首页两张卡数项目、这里数客户：名单上写明
+    expect(await page.locator(".pane-rows > div.pane-more").first().innerText()).toBe("各组按客户数");
+    expect(await 组下.evaluate(e => e.tagName)).toBe("DIV");
+    const 底 = page.locator(".pane-rows > a.pane-more");
+    expect(await 底.innerText()).toBe("这里没摆全，全部 120 位在表格里 ›");
+    expect(await 底.getAttribute("href")).toBe("/customers?scope=visible");
+    const 框 = page.getByRole("textbox", { name: "搜索客户" });
+    await 框.fill("组里才有");
+    await expect.poll(() => page.locator(".roster-row .roster-n").allInnerTexts()).toEqual(["组里才有的公司"]);
+    await 框.press("Enter");
+    expect(await page.evaluate(() => (window as unknown as { __去?: string }).__去)).toBe("/customers/g1");
+    await 框.fill("查无此人");
+    await expect.poll(() => page.locator(".pane-empty").innerText()).toBe("名单上摆着的里没有，回车去全量里搜");
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
 it("手机 390（K8）：页头「显示客户名单」44×44，点了名单从底部弹出（顶上圆角、把手、× 44）；× 关，往下拉也关", async () => {
   const { page, errors, 色, close } = await 开(390);
   try {
@@ -132,8 +156,8 @@ it("手机 390（K8）：页头「显示客户名单」44×44，点了名单从�
     expect(await page.locator(".pane-sheet .sheet-grab").evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 色("--field-line", "background-color"));
     expect(await page.locator(".pane-sheet .sheet-x").boundingBox()).toMatchObject({ width: 44, height: 44 });
     expect(await page.locator(".pane-sheet .roster-row").count()).toBe(3);
-    // 抽屉里也是当前那位浅蓝，左侧没有竖条
-    expect(await 当前行(page)).toEqual({ 底: await 色("--brand-bg", "background-color"), 条: null });
+    // 抽屉里也是当前那位只描边，左侧没有竖条
+    expect(await 当前行(page)).toEqual({ 底: "rgba(0, 0, 0, 0)", 条: null });
     expect(await page.evaluate(() => document.activeElement?.tagName), "手机上开抽屉不自动聚焦搜索框（不弹键盘）").not.toBe("INPUT");
     await page.locator(".pane-sheet .sheet-x").click();
     await expect.poll(() => page.locator(".pane-sheet .ant-drawer-content-wrapper:visible").count()).toBe(0);
