@@ -209,7 +209,7 @@ const 附件格们: [项目附件格, string, string?][] = [
  */
 export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通们, 去看, 凭证, 回款们 }: {
   /** 凭证开着才有（财务管理 + 凭证开关）；回款们 = 这个项目的回款，选「回款凭证」时挑是哪一笔（T-0498） */ 凭证?: 凭证卡数据 | null; 回款们?: 回款[];
-  projectId: string; 起始个数: Omit<Record<项目附件格, number>, "验收报告"> & { 验收报告?: number }; 只读: boolean; 沟通们: 沟通附件组[]; 去看?: (followUpId: string) => void;
+  projectId: string; 起始个数: Omit<Record<项目附件格, number>, "验收报告"> & { 验收报告?: number; 外贸?: boolean }; 只读: boolean; 沟通们: 沟通附件组[]; 去看?: (followUpId: string) => void;
 }) {
   // 传完、删完刷新项目：节点必填（合同、方案、验收报告）和页上别处跟着变；这一格的列表自己已经更新了（AttachmentsPanel）
   const router = useRouter();
@@ -238,7 +238,7 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
       {!只读 && <div className="att-card-hint" data-testid="att-card-hint">单个最多 {读大小(附件上限字节)}；能拖进各格，也可以直接粘贴截图</div>}
       {附件格们.map(([k, 名, 提示]) => (
         <section key={k} className="proj-att-sec" aria-label={名} data-paste-scope="" data-att-cell={k}>
-          <AttachmentsPanel 归属={{ projectId }} 分类={k} 只读={只读} on个数={记个数[k]} 紧凑 on变了={() => router.refresh()} 小标题={`${名}（${个数[k]}）`} 提示={提示} 刷新信号={版本} 行尾={只读 ? undefined : (a) => <AttachKindChange id={a.id} 当前={k} projectId={projectId} 完成={改完} />} />
+          <AttachmentsPanel 归属={{ projectId }} 分类={k} 只读={只读} on个数={记个数[k]} 紧凑 on变了={() => router.refresh()} 小标题={`${名}（${个数[k]}）`} 提示={k === "合同" && 起始个数.外贸 ? "放 PI、合同、补充协议" : 提示} 刷新信号={版本} 行尾={只读 ? undefined : (a) => <AttachKindChange id={a.id} 当前={k} projectId={projectId} 完成={改完} />} />
         </section>
       ))}
       <section className="proj-att-sec" aria-label="沟通附件">

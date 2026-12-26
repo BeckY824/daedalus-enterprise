@@ -38,6 +38,7 @@ function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开�
   return (
     <Card size="small" title="开票申请" data-testid="invoice-ask-card">
       <Segmented aria-label="开票状态" disabled={!数据.能改意向} value={数据.意向} options={[...开票意向们]} onChange={async (v) => { await 收(await 存开票意向Action(projectId, String(v))); }} />
+      {数据.外贸 && 数据.意向 === "还没定" && <div className="muted">外贸以 PI 为准，结清不查开票；要开票就选要票</div>}
       {数据.没合同 && <div className="muted">这一单还没有合同金额</div>}
       {数据.申请们.map((x) => (
         <div key={x.id} data-testid="invoice-ask-row">

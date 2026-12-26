@@ -22,6 +22,7 @@ import { 财务板块开着 } from "./switch";
 import { 按身份写 } from "./write";
 import { 应收of, 算一份, 分, 填了合同金额, type 币额, type 到账 } from "./money";
 import { 开票意向们, type 开票意向, type 开票申请状态 } from "./states";
+import { 外贸项目 } from "../foreign-line";
 
 export const 不能改意向话 = "只有项目负责人和财务能改要不要开票";
 export const 只负责人话 = "只有项目负责人能提、撤回开票申请";
@@ -218,6 +219,8 @@ export type 申请条 = {
 };
 export type 开票卡数据 = {
   意向: 开票意向; 能改意向: boolean; 能提: boolean; 能撤: boolean; 能退: boolean; 没合同: boolean; 默认币: string;
+  /** 外贸项目：卡上写一句以 PI 为准 */
+  外贸?: boolean;
   抬头们: { name: string; taxNo: string | null; billingInfo: string | null; invoiceKind: string | null; taxRate: number | null }[];
   付款方们: string[];
   申请们: 申请条[];
@@ -258,7 +261,7 @@ export async function 读开票卡(me: 谁, projectId: string): Promise<开票�
     const 去重 = 资料.filter((x) => { const k = `${x.kind}\n${x.name}`; if (名们.has(k)) return false; 名们.add(k); return true; });
     return {
       意向, 能改意向: true, 能提: 是负责人(me, p) && 意向 === "要票" && !在途, 能撤: 是负责人(me, p), 能退: 财务,
-      没合同: 应 === null, 默认币: 币,
+      没合同: 应 === null, 默认币: 币, 外贸: await 外贸项目(prisma, p.id),
       抬头们: 去重.filter((x) => x.kind === "抬头").map((x) => ({ name: x.name, taxNo: x.taxNo, billingInfo: x.billingInfo, invoiceKind: x.invoiceKind, taxRate: x.taxRate })),
       付款方们: 去重.filter((x) => x.kind === "付款方").map((x) => x.name),
       申请们: 单们.map((x) => ({

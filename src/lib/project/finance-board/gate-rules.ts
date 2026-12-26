@@ -12,6 +12,8 @@ export type 免查数据 = {
   段们: ReadonlyArray<{ triggerEvent: string | null; retention: boolean; percent: number | null; amount: number | null; currency: string }>;
   /** 合同总额；没填、有几种币 = null，按金额就对不上，照查 */
   全款: { 数: number; 币种: string } | null;
+  /** 外贸项目（lib/project/foreign-line.ts）：以 PI 为准 */
+  外贸?: boolean;
 };
 
 const 发货后的事件: readonly (string | null)[] = ["发货", "验收"];
@@ -27,7 +29,7 @@ export function 发货后才付({ 段们, 全款 }: Pick<免查数据, "段们" 
 }
 /** 「首款到账」这一步不要求有回款 */
 export const 首款不要回款 = (d: 免查数据): boolean => !!d.财务?.platformOrder || !!d.财务?.noDeposit || 发货后才付(d);
-/** 客户不要票：结清不查开票（「还没定」照查） */
-export const 不查开票 = (d: 免查数据): boolean => d.财务?.invoiceWish === "不要票";
+/** 结清不查开票：客户不要票；外贸单没选「要票」也不查（T-1239）。内贸「还没定」照查 */
+export const 不查开票 = (d: 免查数据): boolean => d.财务?.invoiceWish === "不要票" || (!!d.外贸 && d.财务?.invoiceWish !== "要票");
 /** 平台单结清看「按实际到账结清」点没点，不看已开票和收齐；不是平台单 = null */
 export const 平台结清点了 = (d: 免查数据): boolean | null => (d.财务?.platformOrder ? d.财务.actualSettledAt != null : null);

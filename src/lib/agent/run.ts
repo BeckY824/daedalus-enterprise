@@ -15,7 +15,7 @@ import { 合计照抄规则 } from "./answer-totals";
  * 每步与最终回答都有超时；用户按 Esc 时 signal 中断。
  * 过程通过 emit 推出去：每次工具调用一条 step（running → done + summary）。
  */
-import { 回答上限, 回答封顶, 写满话, 留草稿 } from "./answer-cap"; import { 要写东西, 查询命中数, 空写作要求, 空写作正文, 要写长文, 长文要求, 停在半路 } from "./empty-answer";
+import { 回答上限, 回答封顶, 写满话, 留草稿 } from "./answer-cap"; import { 要写东西, 要发出去, 查询命中数, 空写作要求, 空写作正文, 要写长文, 长文要求, 停在半路 } from "./empty-answer";
 import { 解参数 } from "./tool-args";
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
@@ -30,7 +30,7 @@ import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers, 收提到的 } from "./list-customers"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
-import { 换分组头句, 补本人句 } from "./follow-mine";
+import { 换分组头句, 补本人句 } from "./follow-mine"; import { 只读直答 } from "./readonly-reply";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -100,7 +100,7 @@ import { SCHEMAS } from "./schemas"; import { 操作步骤表 } from "./howto";
 import { 查询表 } from "./query";
 import { 有DSML, 解析DSML } from "@/lib/llm-dsml";
 import { 按本页说法 } from "../ai-page-filters";
-import { 认意图, type 命中结果, type 页面范围 } from "./intents";
+import { 认意图, 直达落空, type 命中结果, type 页面范围 } from "./intents"; import { 代词拦 } from "./pronoun";
 import { 线索号码说明, type Proposal } from "./proposals";
 import type { Emit } from "../ai-steps";
 import type { BriefRecord } from "../ai-draft";
@@ -226,7 +226,7 @@ export function 不是答案(text: string, 工具名: string[]): boolean {
  */
 export function 日期对照(今天 = dayjs()): string {
   const 周一 = 今天.subtract((今天.day() + 6) % 7, "day");
-  const 一周 = (起: typeof 周一) => Array.from({ length: 7 }, (_, i) => `周${"一二三四五六日"[i]} ${起.add(i, "day").format("MM-DD")}`).join("、");
+  const 一周 = (起: typeof 周一) => Array.from({ length: 7 }, (_, i) => `周${"一二三四五六日"[i]} ${起.add(i, "day").format("MM-DD")}${起.add(i, "day").isBefore(今天, "day") ? "（已过）" : ""}`).join("、");
   return `日期对照（「这周几」「下周几」一律照这张表，不要自己推算）：本周 ${一周(周一)}；下周 ${一周(周一.add(7, "day"))}。`;
 }
 
@@ -431,7 +431,7 @@ async function runAgent内(
    */
   const 问题id = randomUUID();
   const 只用项目 = 企业版() && b.projectMode === true;
-  const 写不了 = await AI写不了(user.id);
+  const 写不了 = await AI写不了(user.id); const 拒话 = 写不了 && !input.指定调用 ? 只读直答(input.原话 ?? input.question, 写不了) : null; if (拒话) { ev.onToken?.(拒话); return { text: 拒话, records: [], customers: [], proposals: [], steps: 0, 写不了: 写不了!, 拒了写: true }; }
   // 设了「带哪些人」的销售教练（6.3）：所有查询已被限定层收窄到名单里的人；汇总类回答也只算这个范围，回答里要注明
   const 范围注 = 企业版() ? AI范围注(await 权限组织(), user.id) : null;
   const { TOOLS, TOOL_MAP } = 这一家的工具(b, 只用项目, !!写不了);
@@ -567,7 +567,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 待跑 = 直连 ? [...直连.调用] : [];
   /** 已经真正跑过几个工具。为 0 时模型要作答，说明它手上一条数据都没有 */
   let 查过的工具 = 0;
-  const 查询命中们: (number | null)[] = [];
+  const 查询命中们: (number | null)[] = []; let 点了名 = false; // 点了名：这一轮按名字查过谁
   /** find_person 搜空时它写好的那段话（查过哪些、下一步怎么确认）。全搜空时用它替掉通用那句（批次 20a） */
   const 空查询话们: string[] = [];
   /** 工具结果里带的「已排除历史导入 N 个项目」（E-822）：0 条时固定提示不能把它吞掉，接在后面 */
@@ -593,8 +593,8 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     ev.emit?.({ id: stepId, label: `${tool.name}(${argText.slice(0, 40)})`, status: "running", thought: thought || undefined });
     let result;
     try {
-      result = await tool.run(args, ctx);
-      查过的工具 += 1;
+      const 拦 = 代词拦(tool.name, args); result = 拦 ?? await tool.run(args, ctx);
+      if (!拦) { 查过的工具 += 1; 点了名 ||= !!String(args.query ?? args.name ?? "").trim(); } // 被拦的一次库都没查，「没查过不许说没有」照旧管着
       记别线(别线, tool.name, result); 收名字(result.data, 结果里的名);
       if (!tool.name.startsWith("propose_")) {
         const n = 查询命中数(tool.name, result.data);
@@ -796,7 +796,8 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
 
     const result = await 执行(tool, args, thought, `tool-${i}`);
     调过的.set(签名, result.summary);
-    // 结果交回去：原生那条按 tool_call_id 对上，JSON 协议那条还是一条 user 消息
+    // 直连摘出的名字查空了就交回模型。结果交回去：原生按 tool_call_id 对上，JSON 协议还是一条 user 消息
+    const 交回 = Boolean(直连) && !待跑.length && 直达落空(直连!, result.data);
     const 结果文本 = `工具 ${tool.name} 的结果：\n${JSON.stringify(result.data).slice(0, 工具结果字数上限)}`;
     const 回执 = 选择.回执;
     const 末 = 回执[回执.length - 1] as { role: string; content: string };
@@ -809,7 +810,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       那正是直连想省掉的那次往返，第一版就漏在这儿：对照里 C 反而比 A 慢，
       量了才发现决策步中位 7.4 秒一分没省。
     */
-    if (直连 && !待跑.length) break;
+    if (直连 && !待跑.length && !交回) break;
   }
 
   // 最终回答：流式 Markdown
@@ -880,7 +881,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     那边的提示词自己管住口径——只说「你看得到的范围里没查到」，不许说库里没有
   */
   const 全搜空 = () => !input.指定调用 && ctx.proposals.length === 0 && 查询命中们.length > 0 && 查询命中们.every(n => n === 0);
-  const 写东西 = 要写东西(input.原话 ?? input.question), 只有空查询 = () => 全搜空() && !写东西, 空着写 = () => 全搜空() && 写东西; // 要写东西的不走固定话：正文攒着，开头断言「没有这位」的摘掉再推（T-0939）
+  const 写东西 = 要写东西(input.原话 ?? input.question), 只有空查询 = () => 全搜空() && !写东西, 空着写 = () => 全搜空() && 写东西; // 要写东西的不走固定话：正文攒着，模型没提没查到的在最后补一行再推（T-0939、T-1233）
   /** 换了分组口径的那句放在最前（T-0840）：推第一个字之前先推它，抹掉重答时重来；没答成、出了卡、要写被拒的不说 */
   let 头句: string | null = null;
   const 重来 = () => { 头句 = null; ev.onReset?.(); };
@@ -894,7 +895,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   /** 末尾由程序补的几句：别线公海没算（没答成、出了卡、要写被拒时不说），再是教练的「仅限你负责范围内」（E-1220 三）。流式的界面追推补出来的那段 */
   const 补尾 = (原: string, 注: string | null, 固定话 = 只有空查询()) => {
     const 答了 = 原 !== 没答成 && 原 !== 没出卡片 && !ctx.proposals.length && !ctx.拒了写;
-    const 句 = 补别线句(补筛选句(答了 && (固定话 || !是拒答(原, 结果里的名)) ? 补本人句(原, ctx) : 原, 答了 ? ctx.没算进来的筛选 : undefined), 答了 ? 别线句(别线, !固定话 && 是拒答(原, 结果里的名)) : null);
+    const 句 = 补别线句(补筛选句(答了 && (固定话 || !是拒答(原, 结果里的名)) ? 补本人句(原, ctx) : 原, 答了 ? ctx.没算进来的筛选 : undefined), 答了 ? 别线句(别线, !固定话 && 是拒答(原, 结果里的名), 要发出去(input.原话 ?? input.question)) : null);
     const 全 = 补范围注(句, 注);
     if (全 !== 原) ev.onToken?.(全.slice(原.length));
     return 全;
@@ -961,40 +962,39 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       零工具 || 空着写(),
     );
   }
+  /*
+    两种重答都**攒着、验过再推**，还是工具标记 / 半句话就换成 没答成。原来重答是直接流出去的、也不再验——
+    2026-09-28 桌面端连着四次重答还是吐标记，那串 DSML 就这么留在了屏幕上（T-1232 零工具那路也收进来）。
+    重答本来就少，多等一个回答的时间换不上屏乱码，划算
+  */
+  const 重答并验 = async (要求: string) => {
+    const 新 = await 组织回答(finalPrompt + `\n\n**重要**：${要求}`, true);
+    if (!不是答案(新, 工具名单)) return 新;
+    console.warn(`[agent] 重答还是不是答案，不上屏（${新.length} 字）`); return 没答成;
+  };
   if (不是答案(text, 工具名单)) {
     // 下面这几道闸的日志只记字数，不记回答原文：回答里是查出来的客户名字、电话、金额（2026-10-22）
     console.warn(`[agent] 吐的不是答案，重答一次（${text.length} 字）`);
     // 零工具那次是攒着的、没推出去，不用抹
     if (!零工具) 重来();
-    /*
-      重答**攒着、验过再推**。原来重答是直接流出去的、也不再验——2026-09-28 桌面端连着四次
-      重答还是吐标记，那串 DSML 就这么留在了屏幕上。重答本来就少，多等一个回答的时间换不上屏乱码，划算
-    */
-    text = await 组织回答(
-      finalPrompt +
-        `\n\n**重要**：你刚才那一轮输出的不是给人看的答案（是工具调用的标记、一个工具名，` +
-        `或者只说了「我来查一下」就结束了）。现在**直接用中文把结论说出来**：` +
-        `不要再输出任何工具调用、标记或 JSON，也不要说你打算去查什么——` +
-        `手上有什么就答什么，确实没有就如实说没查到。`,
-      true,
+    text = await 重答并验(
+      `你刚才那一轮输出的不是给人看的答案（是工具调用的标记、一个工具名，` +
+      `或者只说了「我来查一下」就结束了）。现在**直接用中文把结论说出来**：` +
+      `不要再输出任何工具调用、标记或 JSON，也不要说你打算去查什么——` +
+      `手上有什么就答什么，确实没有就如实说没查到。`,
     );
-    if (不是答案(text, 工具名单)) {
-      console.warn(`[agent] 重答还是不是答案，不上屏（${text.length} 字）`);
-      text = 没答成;
-    }
     推回答(text);
   } else if (零工具 && 凭空断言(text)) {
     // 攒着的那份从没推出去过，所以这儿不用 reset——编的那句话一个字都没上过屏
     console.warn(`[agent] 零工具却断言了数据，重答一次（${text.length} 字）`);
-    text = await 组织回答(
-      finalPrompt +
-        `\n\n**重要**：你这一轮一次数据都没查过，所以你不知道库里有什么。` +
-        `绝对不许出现「没有」「还没有登记」「一个都没有」「系统里是空的」这类关于数据的结论——那是编的。` +
-        `如实说你需要先查一下，或者只回答不依赖库里数据的那部分。`,
-      false,
+    text = await 重答并验(
+      `你这一轮一次数据都没查过，所以你不知道库里有什么。` +
+      `绝对不许出现「没有」「还没有登记」「一个都没有」「系统里是空的」这类关于数据的结论——那是编的。` +
+      `如实说你需要先查一下，或者只回答不依赖库里数据的那部分。`,
     );
+    推回答(text);
   } else if (零工具 || 空着写()) {
-    if (空着写()) text = 空写作正文(text) ?? 空查询话();
+    if (空着写()) text = 空写作正文(text, 点了名) ?? 空查询话();
     推回答(text); // 攒着的那份验过了，原样推出去
   }
   /*

@@ -43,7 +43,7 @@ import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
 import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们, 藏全部号 } from "@/lib/enterprise/phone-mask"; import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-scope";
-import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
+import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db"; import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -178,7 +178,7 @@ export default 名字打码页(async function CustomerDetailPage({
 
   customer.plans = earliestScheduled(customer.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1);
 
-  const 企 = 企业版();
+  const 企 = 企业版(); if (企 && customer.contracts.length && (await 客户材料金额遮(me, customer.id, []))) customer.contracts = []; // 看不到金额的人不下发已签约（E-1266）
   // 已挂上无效记录的凭证（E-637）：不依赖别的，起成 promise 进下面的大 Promise.all，不多串一轮
   const 凭证们P = 企 ? 列无效凭证({ customerId: customer.id }).then((cs) => 看得到的凭证们(me, cs)).then((cs) => 附件名公海码(cs, !!customer.pool).map((c) => ({ attachmentId: c.attachmentId, name: c.name }))) : Promise.resolve([]);
   // 字段权限里改不了的格（11-03 D5-1）：档案那几格不给点，免得打开编辑框存了才被拒（规则没开 = 全能改，不读库）
