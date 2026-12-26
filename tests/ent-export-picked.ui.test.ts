@@ -64,10 +64,12 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 type 参 = { 页?: number; 总?: number; 词?: string; 多钮?: boolean; 挡话?: string };
+// 本文件的页面手机宽都照真页面留 .app-content 的左右页边距：客户列表的白块向页边外扩 8
 async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = {}, 留卡片 = false, 触屏 = false) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, ...(触屏 ? { hasTouch: true, isMobile: true } : {}) }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  await page.route("http://export-picked.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
+  // 真页面列表外面有 .main 的左右内边距（白模块的 1px 边向外让，贴着视口挂会假撑出 2px）
+  await page.route("http://export-picked.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}#root{padding:0 var(--content-pad-x,26px)}</style><div id='root'></div>" }));
   await page.goto("http://export-picked.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 列表包 });
   await page.evaluate(([参, 设]) => { for (const [k, v] of Object.entries(设)) Reflect.set(window, k, v); (window as unknown as { __render: (x: unknown) => void }).__render(参); }, [参, 设] as const);
   if (!留卡片) await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" }); // ≤767 默认画轻卡片（表格只藏不卸）；本用例测的是表格的勾选 / 横滚，关掉卡片露出表格

@@ -5,6 +5,7 @@
  * 能做成按钮内反馈的（SaveButton）、能撤销的（showUndo）优先用那两个；这里接住其余零散的「已改好 / 没改成」。
  * 读屏：role=status（出错 role=alert），一条覆盖上一条
  */
+import { CheckOutlined } from "@/components/icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
@@ -33,7 +34,7 @@ export function useSettingsNote(): [{ success: (话: ReactNode) => void; error: 
   }), [说]);
   const 节点 = 条 ? (
     <div key={条.序} className="set-note" data-tone={条.调} role={条.调 === "错" ? "alert" : "status"}>
-      <span className="set-note-i" aria-hidden>{条.调 === "成" ? "✓" : "!"}</span>
+      <span className="set-note-i" aria-hidden>{条.调 === "成" ? <CheckOutlined aria-hidden /> : "!"}</span>
       <span className="set-note-t">{条.话}</span>
     </div>
   ) : null;

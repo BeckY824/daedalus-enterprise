@@ -66,11 +66,12 @@ const 量 = (page: Page, sel: string) => page.$$eval(sel, (els) => els.map((e) =
 }));
 
 for (const w of [1440, 1280, 1024, 390]) {
-  it(`T-0236 渠道页各卡无硬边、无阴影（T-0919）、20px 圆角（${w}）`, async () => {
+  it(`T-0236 渠道页下面两块各是一个白玻璃模块（12-26 用户：内容不直接落在大底上）（${w}）`, async () => {
     const page = await open(w, "__dash");
     const 卡 = await 量(page, ".chan-dash-cell");
-    expect(卡.length).toBeGreaterThanOrEqual(4);
-    for (const c of 卡) { expect(c.边).toBe(0); expect(c.影).toBe("none"); expect(c.圆).toBe(20); }
+    expect(卡.length).toBe(2);
+    for (const c of 卡) { expect(c.边).toBe(2); expect(c.影).not.toBe("none"); expect(c.圆).toBeGreaterThan(0); }
+    expect(await page.$$eval(".chan-dash-duo", (es) => getComputedStyle(es[0]!).rowGap)).toBe("10px");
     await page.close();
   });
   it(`T-0240 漏斗各行进度条左右端对齐（${w}）`, async () => {
@@ -98,6 +99,9 @@ it("T-0239 开票日期范围、开票弹窗输入 / 按钮：10px 圆角、32px
   const page = await open(1280, "__inv");
   const 选 = await 量(page, ".inv-range .ant-picker");
   expect(选[0].圆).toBe(10); expect(选[0].高).toBe(32);
+  // 和同一排的搜索框、下拉一样带 1px --input-line 边
+  const 边 = await page.locator(".inv-range .ant-picker").evaluate((el) => { const d = document.createElement("i"); d.style.color = "var(--input-line)"; document.body.append(d); const 线 = getComputedStyle(d).color; d.remove(); const c = getComputedStyle(el); return [c.borderTopWidth, c.borderTopColor === 线]; });
+  expect(边).toEqual(["1px", true]);
   const 钮 = await 量(page, ".inv-modal .ant-modal-footer .ant-btn");
   for (const c of 钮) { expect(c.圆).toBe(10); expect(c.高).toBe(32); }
   const 文 = await 量(page, ".inv-modal .inv-adjust-ta");

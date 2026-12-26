@@ -7,7 +7,7 @@
  */
 import { 结算底价名 } from "@/lib/project/settle-names";
 
-export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "finance_board" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
+export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "finance_board" | "receipt_ocr" | "contract_ocr" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
 export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: string; 默认: boolean }[] = [
   { k: "paste_direct_write", 键: "home-paste-direct-write", 名: "粘贴聊天自动写跟进", 默认: false },
@@ -34,6 +34,10 @@ export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: s
   { k: "settle_base_off", 键: "settle-base-off", 名: `隐藏${结算底价名}`, 默认: false },
   // 财务板块（T-1056）：库里是能力开关键 enterprise.cap.finance-board，没设 = 关；财务管理也开着才生效（lib/project/finance-board/switch.ts）
   { k: "finance_board", 键: "finance-board", 名: "财务板块", 默认: false },
+  // 到账截图识别（T-1182）：库里是能力开关键 enterprise.cap.receipt-ocr，没设 = 关；财务板块也开着才生效（lib/project/receipt-ocr-switch.ts）
+  { k: "receipt_ocr", 键: "receipt-ocr", 名: "到账截图识别", 默认: false },
+  // 合同自动识别：库里是能力开关键 enterprise.cap.contract-ocr，没设 = 关；财务板块也开着才生效（lib/project/contract-ocr-switch.ts）
+  { k: "contract_ocr", 键: "contract-ocr", 名: "合同自动识别", 默认: false },
   // 三个原先没有界面入口的开关（1216A-UI）：库里都是能力开关键 enterprise.cap.<键>，没设 = 关，显式 true 才开（新功能开着）
   { k: "attach_usage", 键: "attach-usage", 名: "附件占比", 默认: false },
   { k: "onboarding_guide", 键: "onboarding-guide", 名: "新人场景引导", 默认: false },

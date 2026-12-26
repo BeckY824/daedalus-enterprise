@@ -283,3 +283,12 @@ it("操作列钉右：有侧栏的真实宽度（视口减 240）下，1440 / 12
     } finally { await page.close(); }
   }
 });
+
+it("390：「等我同意」卡片有「发起时间」", async () => {
+  const { page } = await open(390);
+  try {
+    const 卡 = page.locator("[data-testid=merge-req-wait-item]").first();
+    await 卡.waitFor();
+    expect(await 卡.innerText()).toMatch(/发起时间\s*\d{4}/);
+  } finally { await page.close(); }
+});

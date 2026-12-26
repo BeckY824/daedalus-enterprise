@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { CloseOutlined } from "@ant-design/icons";
+import { CloseOutlined } from "@/components/icons";
 import { useMyFeedback } from "./store";
 import { 一句, 最后一条回复 } from "@/lib/feedback-unread";
 

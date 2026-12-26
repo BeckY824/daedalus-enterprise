@@ -4,7 +4,7 @@
  *   - 窄了只留主按钮，其余收进「更多」；宽的时候三颗都在、没有「更多」
  *   - 点按钮开确认框，写理由继续持有不填理由不交；填了交上去调动作
  */
-import { 读全局样式 } from "./css-read";
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -110,3 +110,30 @@ it("写理由继续持有：确认框写着额度说明，不填理由不交，�
   expect(errors).toEqual([]);
   await page.close();
 }, 60_000);
+
+it("状态标签 = 圆点＋字、没有底；暂缓是中性灰不是紫，浅色深色对比都 ≥4.5（12-26 用户）", async () => {
+  for (const 深 of [false, true]) for (const [状态, 令牌] of [["沉睡", "--ink-soft"], ["待回收", "--sc-warn-text"], ["暂缓回收中", "--text-muted"]] as const) {
+    const { page, errors } = await 开(1366, false, { ...暂缓条, 状态 });
+    await page.addStyleTag({ content: 读样式文件("(app)/tri-state-ui.css") });
+    if (深) {
+      await page.addStyleTag({ content: 读样式文件("dark.css") });
+      await page.evaluate(() => { document.documentElement.dataset.mode = "dark"; });
+    }
+    const 量 = await page.evaluate((令牌) => {
+      const 色 = (v: string) => { const s = document.createElement("span"); s.style.color = `var(${v})`; document.querySelector(".rec-page")!.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
+      const el = document.querySelector(".tri-st")!;
+      const s = getComputedStyle(el);
+      const 点 = document.createElement("i"); 点.className = "tri-dot tri-暂缓回收中"; document.body.append(点);
+      return { 底: s.backgroundColor, 边: s.borderTopWidth, 左右: [s.paddingLeft, s.paddingRight], 字: s.color, 点: getComputedStyle(el, "::before").backgroundColor,
+        应: 色(令牌), 灰: 色("--text-muted"), 板: 色("--panel"), 看板点: getComputedStyle(点).backgroundColor };
+    }, 令牌);
+    const 名 = `${状态} ${深 ? "深" : "浅"}`;
+    expect({ 底: 量.底, 边: 量.边, 左右: 量.左右, 字: 量.字, 点: 量.点 }, 名).toEqual({ 底: "rgba(0, 0, 0, 0)", 边: "0px", 左右: ["0px", "0px"], 字: 量.应, 点: 量.应 });
+    expect(量.看板点, 名).toBe(量.灰);
+    const 亮 = (c: string) => { const [r, g, b] = c.match(/[\d.]+/g)!.slice(0, 3).map((n) => Number(n) / 255).map((n) => (n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const [a, b] = [亮(量.字), 亮(量.板)].sort((x, y) => y - x);
+    expect((a + 0.05) / (b + 0.05), 名).toBeGreaterThanOrEqual(4.5);
+    expect(errors, 名).toEqual([]);
+    await page.close();
+  }
+}, 120_000);

@@ -9,8 +9,8 @@ import { expect, it } from "vitest";
 
 const 根 = path.resolve("src/app/(app)");
 /** 设置页是两栏导航自成一套，留着等定 */
-const 待换 = ["settings"];
-const 待换上限 = 1;
+const 待换: string[] = [];
+const 待换上限 = 0;
 const 认 = /["'`\s](?:wmod-page|list-wmod|wmod|rec-page)["'`\s$]|\s白底(?!=\{false\})(?:[\s=>]|$)/m;
 const 去注释 = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/[^\n]*/g, "$1");
 
@@ -46,11 +46,14 @@ it("「待换」只许变短：换好的、已经没有的页要从名单删掉"
 
 /** 页面自己的样式里四边 1px 的框：现有这些是输入框、按钮、对照表和小提示；只许变短，不许拿它再画卡片 */
 const 现有框 = [
-  "customers/merge.css .mrg-cmp", "customers/merge.css .mrg-check", "customers/merge.css .mrg-order", "customers/merge.css .mrg-into",
+  "customers/merge.css .mrg-cmp", "customers/merge.css .mrg-check", "customers/merge.css .mrg-order",
   "customers/[id]/detail-1210.css .cd-cold-choice", "customers/[id]/dupe-trail.css .dt-sum", "customers/[id]/dupe-trail.css .dt-body",
   "customers/[id]/history-changes.css .hist-entry", "customers/[id]/history-changes.css .hist-flt button", "customers/[id]/history-changes.css .hist-fold", "customers/[id]/history-changes.css .hist-sec",
   "settings/settings.css .receive-cal-nav, .receive-cal-gear", "settings/settings.css .receive-cal-day", "settings/settings.css .receive-cal-set", "settings/settings.css .receive-leave input", "settings/settings-frame.css .sw-chip",
   "projects/[id]/proof-card.css .pi-cross", "projects/[id]/proof-card.css .pi-ocr-img",
+  // 12-26 用户：内容不直接落在大底上——渠道漏斗 / 分布、卡点看板卡是定稿的白玻璃模块，细边是模块本身的样子
+  "channels/chan-cell-cards.css :root:root:root:root .chan-dash .chan-dash-cell", "overview/review-cards.css :root:root:root:root .data-shell-body .rbk .rbk-card",
+  "projects/[id]/finance/ShipSteps.css .ship-steps-dot", // 发货进度的 10px 圆点，不是卡
   "coach-preview/coach-preview.css .cp-btn", "coach-preview/coach-preview.css .cp-chip.btn", "coach-preview/coach-preview.css .cp-input",
 ];
 const 带框of = (css: string) => [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /(?<![-\w])border:\s*1px/.test(m[2])).map((m) => m[1].trim().replace(/\s+/g, " "));
