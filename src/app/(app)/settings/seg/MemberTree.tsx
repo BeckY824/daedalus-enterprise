@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Drawer, Grid, Input, Select, Table } from "antd";
-import { RightOutlined, SearchOutlined } from "@ant-design/icons";
+import { RightOutlined, SearchOutlined } from "@/components/icons";
 import type { ColumnsType } from "antd/es/table";
 import { UserCell } from "@/components/ui";
 import { 角色名, 角色组合问题 } from "@/lib/sync/dept-policy";

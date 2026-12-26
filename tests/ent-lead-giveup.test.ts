@@ -22,6 +22,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 来源登记 } from "@/lib/enterprise/reason-class";
 import { resetDb } from "./reset";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -394,12 +395,16 @@ describe("点了以后", () => {
 
   it("动作入口：按登录的人放弃（不是负责人的点不成）", async () => {
     const { id } = await 分来的(甲, 京(基日 + " 10:00"));
+    const 键 = [`assign:auto:${id}:联动`, `assign:auto:别的项目:联动`];
+    await 种消息(甲.id, ...键);
     mocks.user = { ...乙 };
     expect(await 以谁的身份(乙.id, () => 放弃线索Action(id, "外出"))).toMatchObject({ ok: false });
+    expect(await 读了(...键)).toEqual([false, false]);
     mocks.user = { ...甲 };
     // 真钟：分配时刻在 7 天窗口外的不给，这里把分配记录挪到现在
     await prisma.entLeadAssign.updateMany({ where: { projectId: id }, data: { createdAt: new Date() } });
     expect(await 以谁的身份(甲.id, () => 放弃线索Action(id, "外出"))).toMatchObject({ ok: true });
+    expect(await 读了(...键)).toEqual([true, false]);
   });
 
   it("[审查 1] 没占名额的分配（counted=false：管理从公海分、企划不计数）不给放弃、不补；补发来的（counted=false 但用掉过待补）照给", async () => {

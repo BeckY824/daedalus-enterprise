@@ -29,7 +29,7 @@ import { 写能力开关, 清能力缓存, 载入能力开关 } from "@/lib/capa
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 记启用时间 } from "@/lib/project/finance-board/settings";
 import * as 动 from "@/app/(app)/projects/[id]/finance/platform-actions";
-import { 改项目节点 } from "@/app/(app)/projects/actions";
+import { 改项目节点, 看板推进预检 } from "@/app/(app)/projects/actions";
 import { 字典of } from "@/lib/project/nodes";
 import { 发起划转, 批准划转 } from "@/lib/enterprise/legacy-transfer";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
@@ -105,6 +105,7 @@ const 没动 = async () => {
 };
 
 describe("页面改节点这一条路（页面、看板拖动、首页 AI、撤销条）", () => {
+  const 勾齐 = { balanceSettled: true, acceptancePassed: true };
   const 异常位 = { phase: "订单", node: 节, result: "异常状态" }, 回 = { phase: "订单", node: 节, result: null };
   const 入口们 = [
     ["项目页", () => 项().then((p) => 改项目节点(p.id, 回))],
@@ -147,6 +148,51 @@ describe("页面改节点这一条路（页面、看板拖动、首页 AI、撤�
     const { id } = await 项();
     await 成(以(甲, () => 改项目节点(id, 异常位, { categoryId: "void" })));
     await 没动();
+  });
+  // 单子停在生产备货：要有发货放行依据才结得清
+  const 发过货了 = async () => { await raw.entProjectFinance.update({ where: { projectId: (await 项()).id }, data: { preShipped: true } }); };
+  it("取消的单直接改成交付结清：照旧能改，通知写结清、不说改回进行中", async () => {
+    await 建项目(勾齐); await 取消掉(false); await 发过货了();
+    const { id } = await 项();
+    await 成(以(甲, () => 改项目节点(id, { phase: "订单", node: 节, result: "交付结清" })));
+    await 清了("交付结清");
+    const [n] = await 财务通知();
+    expect(n.title).toContain("取消后已改到「交付结清」");
+    expect(n.title).not.toContain("改回进行中");
+  });
+  it("只提醒时预检带回还差的财务项（结束确认框用）", async () => {
+    await 写能力开关("invoice-by-amount", true); await 写能力开关("finance-proof", true); 清能力缓存(); await 载入能力开关();
+    await 建项目(勾齐); await 取消掉(false);
+    const { id } = await 项();
+    const r = await 以(甲, () => 看板推进预检(id, { phase: "订单", node: 节, result: "交付结清" }, "改进程"));
+    expect(r).toMatchObject({ ok: true, 提醒: expect.stringMatching(/财务还差：.*结算财务确认.*回款收齐/) });
+  });
+  const 结清位 = { phase: "订单", node: 节, result: "交付结清" };
+  const 预检结清 = async () => { const { id } = await 项(); return 以(甲, () => 看板推进预检(id, 结清位, "改进程")); };
+  it("取消已确认且留了金额：结清预检说会清掉取消金额", async () => {
+    await 建项目(勾齐); await 取消掉(false);
+    expect(await 预检结清()).toMatchObject({ ok: true, 清取消金额: true });
+  });
+  it.each([["改回进行中", null], ["丢单", "丢单"], ["线索流失", "线索流失"]] as const)("取消且留了金额：预检%s也说会清掉", async (_, result) => {
+    await 建项目(); await 取消掉(false);
+    const { id } = await 项();
+    expect(await 以(甲, () => 看板推进预检(id, { phase: "订单", node: 节, result }, "改进程"))).toEqual({ ok: true, 还差: [], 清取消金额: true });
+    await raw.entProjectFinance.update({ where: { projectId: id }, data: { cancelKeepAmount: 0 } });
+    expect(await 以(甲, () => 看板推进预检(id, { phase: "订单", node: 节, result }, "改进程"))).toEqual({ ok: true, 还差: [] });
+  });
+  it("取消没留金额，或没取消过：不提清金额", async () => {
+    await 建项目(勾齐);
+    await raw.project.updateMany({ data: { result: "异常状态", exceptionCategoryId: "dispute-cancel" } });
+    忘掉企业版范围();
+    expect(await 预检结清()).not.toHaveProperty("清取消金额");
+    await raw.entProjectFinance.upsert({ where: { projectId: (await 项()).id }, create: { projectId: (await 项()).id, cancelStatus: "已核", cancelKeepAmount: 0 }, update: { cancelStatus: "已核", cancelKeepAmount: 0 } });
+    expect(await 预检结清()).not.toHaveProperty("清取消金额");
+  });
+  it("没取消的单点结清：不提清金额", async () => {
+    await 建项目(勾齐);
+    const r = await 预检结清();
+    expect(r).toMatchObject({ ok: true });
+    expect(r).not.toHaveProperty("清取消金额");
   });
   it("财务板块关着：照旧能改回，取消那几格不碰", async () => {
     await 建项目(); await 取消掉(true);

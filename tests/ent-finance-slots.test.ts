@@ -437,6 +437,8 @@ describe("老单两道拦一律不拦（界面-18 第 3 条）", () => {
     await 开板块();
     const p = await 首款单(启 - 2 * 天, null);
     expect(await 以(销售, () => 看板推进预检(p.id, { phase: "订单", node: "生产备货" }))).toEqual({ ok: true, 还差: [] });
+    // 只有项目页「完成节点」要知道这一步弹签约日期框（T-1215）
+    expect(await 以(销售, () => 看板推进预检(p.id, { phase: "订单", node: "生产备货" }, "完成节点"))).toEqual({ ok: true, 还差: [], 要签约日期: true });
     expect(await 推(p.id)).toMatchObject({ ok: true });
   });
   it("打开前建的单、打开后才进首款到账：照拦；倒退再推进来也不变", async () => {

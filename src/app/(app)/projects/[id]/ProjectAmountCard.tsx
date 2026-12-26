@@ -62,7 +62,7 @@ export const 摆金额总览卡 = (p: 项目详情): boolean => !!p.结算 && !p
 export function 预计成交行({ p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认 }: 金额格上下文) {
   if (p.钱不给) return null;
   return (
-    <div {...资料行()}>
+    <div data-amt="" {...资料行()}>
       {/* 「财务管理」开着：全站这一格叫「预计成交金额」；订单阶段置灰（以结算金额为准，服务端 改项目 也拦）。关着一个字不动 */}
       <span {...键} data-tip={p.结算 ? 预计金额名(true) : undefined}>{预计金额名(!!p.结算)}</span>
       <ProjectInlineField<钱格值> 项目号={p.id}
@@ -88,7 +88,7 @@ export function 钱组行(c: 金额格上下文) {
     <>
       {/* 折不折：钱都空 + 本节点必填里没有这几项（配了的不折，只折空的非必填项） */}
       {折钱 && (
-        <div {...资料行()}>
+        <div data-half="" {...资料行()}>
           <span {...键}>合同与财务</span>
           <Button type="link" size="small" data-testid="proj-money-fold" aria-expanded={钱展开} onClick={() => set钱展开(!钱展开)}>{钱展开 ? "收起" : "展开"}</Button>
         </div>

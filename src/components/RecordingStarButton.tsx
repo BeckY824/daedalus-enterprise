@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { App, Button, Input, Tag } from "antd";
-import { StarOutlined } from "@ant-design/icons";
+import { StarOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import type { 按钮状态 } from "@/lib/enterprise/recording-star";
 import { 读加精状态, 提名录音, 撤销录音提名 } from "@/app/(app)/script-library/star-actions";
@@ -56,7 +56,7 @@ export default function RecordingStarButton({ attachmentId }: { attachmentId: st
       </>
     );
   }
-  if (状态.状态 === "已确认") return <Tag color="gold" data-testid="star-state">已加精</Tag>;
+  if (状态.状态 === "已确认") return <Tag color="blue" data-testid="star-state">已加精</Tag>;
   if (状态.状态 === "驳回") return <Tag data-testid="star-state">提名未通过</Tag>;
   if (!状态.能提名 || 视图中) return null;
   return <>{框们}<Button size="small" type="link" icon={<StarOutlined />} onClick={提} data-testid="star-nominate">提名加精</Button></>;

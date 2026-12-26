@@ -13,6 +13,7 @@ vi.mock("next-auth", () => ({ default: () => ({ handlers: {}, signIn: () => {}, 
 
 import { prisma } from "@/lib/prisma";
 import { 北京日 } from "./helpers/beijing-date";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -130,8 +131,11 @@ describe("财务处理", () => {
   it("录发票时对上申请：变已开、抄票种税点、通知申请人；对过的不能再对；作废后回到待开", async () => {
     await 开(true); await 意向("要票");
     const 一 = await 提好();
+    const 待办键 = `invoice-ask:${一}`;
+    await 种消息(财务.id, 待办键);
     const r = await 录票(一);
     expect(r).toMatchObject({ ok: true });
+    expect(await 读了(待办键)).toEqual([true]);
     const 票id = (r as { id: string }).id;
     expect(await 申请(一)).toMatchObject({ status: "已开", invoiceId: 票id, handledById: 财务.id });
     expect(await 看全部(() => prisma.entProjectInvoice.findUnique({ where: { id: 票id } }))).toMatchObject({ invoiceKind: "专票", taxRate: 13 });
@@ -140,6 +144,7 @@ describe("财务处理", () => {
     expect(await 看全部(() => prisma.entProjectInvoice.count())).toBe(1);
     expect(await 以(财务, () => 作废发票(财务, 票id, "开错了"))).toMatchObject({ ok: true });
     expect(await 申请(一)).toMatchObject({ status: "待开", invoiceId: null, handledById: null });
+    expect(await 读了(待办键)).toEqual([false]); // 回到待开 = 又要办了
   });
   it("退回要写原因并通知；只有财务能退；退了能再提", async () => {
     await 开(true); await 意向("要票");

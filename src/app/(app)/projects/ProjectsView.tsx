@@ -1,5 +1,6 @@
 "use client";
 
+import BackToList from "@/components/BackToList";
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { 去掉汇总标 } from "@/lib/enterprise/stats-start-pure";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
@@ -11,7 +12,7 @@ import Link from "next/link";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
 import { Button, Pagination, Space, Segmented, Tag, Tooltip, Typography, type SelectProps } from "antd";
 import { WhyOff } from "@/components/SchemeC";
-import { CloseOutlined, PlusOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { RightOutlined, PlusOutlined, ThunderboltOutlined } from "@/components/icons";
 import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
 import ListSearch from "@/components/ListSearch";
@@ -33,8 +34,6 @@ import { 下一步时刻, type 存下一步时间 } from "@/components/NextStepT
 import { 金额, 合计文字 } from "@/lib/currency";
 import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 待核旁注, 列头金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
-import { 主题颜色 } from "@/lib/chart-theme";
-import { categorical } from "@/lib/palette";
 import { 认首页卡, 项目页卡口径 } from "@/lib/project/home-cards";
 import { 企业级别, 企业级别说明, 级别选项 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
@@ -45,7 +44,6 @@ import { 回公海文案 } from "@/lib/enterprise/recycle-text";
 import { 卡片小字, 拆出的流失of, 未填标签, type 项目行, type 看板一列, type 看板卡片 } from "@/lib/project/board";
 import { 项目行地址 } from "@/lib/project/customer-detail-href";
 import { 换市场视图, 市场视图名, 市场视图参数 } from "@/lib/customers-view-pref";
-import type { 看板列 } from "@/lib/project/nodes";
 import { 待分配筛, 待分配筛名, 待分配筛说明, type 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 字典of, 结局叫法, 阶段与进程, 阶段们, 后售培育名, type 阶段, type 阶段字典, type 出口叫法改动 } from "@/lib/project/stage-dict";
 import InviteInbox, { type 邀请行, type 申请行 } from "./InviteInbox";
@@ -72,6 +70,7 @@ import FilterSelect from "@/components/FilterSelect";
 import { 待认领筛名, 待认领筛选项of } from "@/lib/enterprise/pending-claim-remind-core";
 import { 历史待补叫法, 历史待补短叫法, 历史待补提示 } from "@/lib/project/import-history"; import { 记一次使用 } from "@/lib/use-count-client";
 import { 等到就闪 } from "@/lib/flash";
+import FilterChip from "@/components/kit/FilterChip";
 
 
 /** 老客户重复咨询（重复咨询第一步）的小标签：列表项目名前、看板卡片第二行，紫色（globals.css .proj-repeat-tag） */
@@ -81,15 +80,6 @@ const 历史待补标 = <Tag bordered={false} className="proj-repeat-tag" title=
 const 待认领标 = <Tag bordered={false} className="proj-repeat-tag" title="待认领：还没人真接手的线索——11-17 补建的、别人导入给你的（原创建人是销售的除外）、负责人没有销售角色的导入线索，以及负责人没有销售角色、建档后一直没再跟进的线索。不算在持有数里；记一条沟通或推进节点就自动不再是待认领。"><span className="tag-long">待认领</span><span className="tag-short">待</span></Tag>;
 const 待核角标 = <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="amount-pending-badge">{待核角标字}</Tag>;
 const 重复咨询标 = <Tag bordered={false} className="proj-repeat-tag" title="老客户重复咨询：市场成员查号码撞上已有客户另建的线索"><span className="tag-long">重复咨询</span><span className="tag-short">重</span></Tag>;
-
-/** 看板列的颜色：三个阶段沿用商机管道的蓝绿黄（企业版进程列跟所在阶段），成功交付（企业版叫 交付结清）粉、没成（流失 / 丢单）灰 */
-const 列色: Record<看板列, string> = {
-  线索: 主题颜色(categorical.blue),
-  商机: 主题颜色(categorical.green),
-  订单: 主题颜色(categorical.yellow),
-  成功交付: 主题颜色(categorical.pink),
-  没成: "var(--field-line)",
-};
 
 /** 异常的悬停说明：类别 + 备注 */
 function 异常说明(r: 项目行) {
@@ -529,32 +519,32 @@ export default 看别人时收(function ProjectsView({
   // 从首页指标卡点进来：页头标题右边挂一枚能关掉的标签，说清现在只看哪一批
   const 卡 = 认首页卡(filters.f);
   const 卡标 = 卡 ? (
-    <Tag className="proj-card-filter" closable title={项目页卡口径(卡).说明} onClose={(e) => { e.preventDefault(); apply({ f: "" }); }} closeIcon={<CloseOutlined aria-label={`清掉「${项目页卡口径(卡).名}」筛选`} />}>
+    <FilterChip className="proj-card-filter" title={项目页卡口径(卡).说明} 清掉={() => apply({ f: "" })} 清掉话={`清掉「${项目页卡口径(卡).名}」筛选`}>
       <span className="proj-card-filter-t">只看：{项目页卡口径(卡).名}</span>
-    </Tag>
+    </FilterChip>
   ) : filters.f === 待分配筛 ? (
     // 首页待办「待分配新线索」点进来（11-21）：同一枚能关掉的标签，行数 = 首页那一行的条数
-    <Tag className="proj-card-filter" closable title={待分配筛说明} onClose={(e) => { e.preventDefault(); apply({ f: "" }); }} closeIcon={<CloseOutlined aria-label={`清掉「${待分配筛名}」筛选`} />}>
+    <FilterChip className="proj-card-filter" title={待分配筛说明} 清掉={() => apply({ f: "" })} 清掉话={`清掉「${待分配筛名}」筛选`}>
       <span className="proj-card-filter-t">只看：{待分配筛名}</span>
-    </Tag>
+    </FilterChip>
   ) : undefined;
   // 从数据页按导入批次点进来：同样挂一枚能关掉的标签，说清只看 / 排掉了哪一批
   // 渠道页漏斗点进来带的一批渠道（F-073）：页头一枚能关的标签，不进筛选栏
   const 渠道们数 = filters.channelIds ? filters.channelIds.split(",").filter(Boolean).length : 0;
   const 渠道们标 = 渠道们数 > 1 ? (
-    <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ channelIds: "" }); }} closeIcon={<CloseOutlined aria-label="清掉渠道筛选" />}>
+    <FilterChip className="batch-filter-tag" 清掉={() => apply({ channelIds: "" })} 清掉话="清掉渠道筛选">
       <span className="batch-filter-t" aria-label={`来自渠道页当前筛选的 ${渠道们数} 个渠道`}>只看：渠道 {渠道们数} 个（渠道页筛选）</span>
-    </Tag>
+    </FilterChip>
   ) : undefined;
   const 批标 = filters.batch ? <BatchFilterTag batch={filters.batch} 清掉={() => apply({ batch: "" })} /> : undefined;
   // 历史沟通待补筛（histTodo=1）：和批次标签各自成枚，两个筛同时在时都显示
   const 待补筛标 = filters.histTodo ? (
-    <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ histTodo: "" }); }}><span className="batch-filter-t" title={历史待补提示}>只看：{历史待补叫法}</span></Tag>
+    <FilterChip className="batch-filter-tag" 清掉={() => apply({ histTodo: "" })} 清掉话={`去掉「${历史待补叫法}」`}><span className="batch-filter-t" title={历史待补提示}>只看：{历史待补叫法}</span></FilterChip>
   ) : undefined;
   const 口径标 = (键: "stat" | "open" | "onlyNew" | "ss", 字: string, 说明: string, 值 = "1", 前缀 = "只看：", 读屏名 = 字) => filters[键] === 值 ? (
-    <Tag key={键} className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ [键]: "" }); }} closeIcon={<CloseOutlined aria-label={`去掉「${读屏名}」`} />}>
+    <FilterChip key={键} className="batch-filter-tag" 清掉={() => apply({ [键]: "" })} 清掉话={`去掉「${读屏名}」`}>
       <Tooltip title={说明}><span className="batch-filter-t" tabIndex={0}>{前缀}{字}</span></Tooltip>
-    </Tag>
+    </FilterChip>
   ) : undefined;
   const 口径们标 = [
     口径标("stat", "仅统计口径", "和渠道页统计同一口径：排掉不进统计的和还在走的待认领，条数 = 渠道页漏斗上的「列表 N」"),
@@ -562,9 +552,9 @@ export default 看别人时收(function ProjectsView({
     口径标("open", "没结局的", "只列还没有结局的项目，条数和渠道页一致", "1", "只看：", "只看没结局的"),
     口径标("onlyNew", "补建项目", "按创建时间筛时排掉补建的项目", "1", "不含：", "不含补建项目"),
     汇总名单中 ? (
-      <Tag key="dz" className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply(去掉汇总标(filters)); }} closeIcon={<CloseOutlined aria-label="去掉「从汇总点开的名单」" />}>
+      <FilterChip key="dz" className="batch-filter-tag" 清掉={() => apply(去掉汇总标(filters))} 清掉话="去掉「从汇总点开的名单」">
         <Tooltip title="从数据页 / 首页的汇总数字点开的名单，行数和汇总数一致；关掉回到普通项目列表"><span className="batch-filter-t" tabIndex={0}>只看：从汇总点开的名单</span></Tooltip>
-      </Tag>
+      </FilterChip>
     ) : undefined,
     口径标("ss", "数据核算起始时间之后", "和数据页、渠道页、首页「本月新增」同一口径：建档在「数据核算起始时间」之前的项目不列，条数 = 那边的数"),
   ].filter(Boolean);
@@ -646,7 +636,7 @@ export default 看别人时收(function ProjectsView({
     // 企业版（10-29 P6）：预计成交日期（能排，没填的总在最后）、已立项几天、渠道（项目没选跟客户的渠道走；P-渠道-01 列里只显示主渠道，悬停看全称）
     // P11 定稿 -2 版：项目级别显示成实心星（S 4 颗 … C 1 颗），悬停看档名；没分级的是 —
     ...(企业版 ? [
-      { title: "级别", key: "level", width: 72, 默认: false, sorter: true, sortOrder: 序of("level"), render: (_: unknown, r: 项目行) => { const 档 = 企业级别(r.level); return 档 ? <span title={企业级别说明[档]} aria-label={企业级别说明[档]} style={{ color: "var(--warning-text)", whiteSpace: "nowrap" }}>{级别星(档, false)}</span> : 无; } },
+      { title: "级别", key: "level", width: 72, 默认: false, sorter: true, sortOrder: 序of("level"), render: (_: unknown, r: 项目行) => { const 档 = 企业级别(r.level); return 档 ? <span title={企业级别说明[档]} aria-label={企业级别说明[档]} className={`cust-level cust-level-${档}`}>{级别星(档, false)}</span> : 无; } },
       // 项目标签（F-项目-14）：和级别各一列、各自填；默认收在「列」里，放不下「…」悬停看全文
       { title: "项目标签", key: "projTag", width: 110, 默认: false, render: (_: unknown, r: 项目行) => (有值(r.项目标签) ? <span className="fulltext" title={r.项目标签!}>{r.项目标签}</span> : 无) },
       // 备货状态、物流状态、物流单号（迁移 154，客户 11-19）：默认收在「列」里，放不下「…」悬停看全文
@@ -895,7 +885,7 @@ export default 看别人时收(function ProjectsView({
   const 还有列 = 看法 === "看板" && 横向溢出 && (
     <Button ref={还有列钮} type="link" className={到头 ? "pipe-more-right pipe-more-end" : "pipe-more-right"} title={到头 ? undefined : "往右滑一列"} onClick={滑一列}
       tabIndex={到头 ? -1 : undefined} aria-hidden={到头 || undefined}>
-      → 还有 {到头 ? 0 : 右边还有} 列
+      <RightOutlined aria-hidden /> 还有 {到头 ? 0 : 右边还有} 列
     </Button>
   );
 
@@ -923,6 +913,8 @@ export default 看别人时收(function ProjectsView({
         )
       ) : (
       <PageHead 条线范围
+        // 左栏没有「项目」「新线索」（UI-1226-庚）：回来处，直接打开回客户列表。市场「我分出去的」挂在 /customers 上，本身在左栏
+        返回={企业版 && !换回客户列表 ? <BackToList 不看最近 /> : undefined}
         title={新线索 ? "新线索" : 标题 ?? "项目"}
         subtitle={
           新线索
@@ -1003,13 +995,12 @@ export default 看别人时收(function ProjectsView({
                 return (
                   <div key={c.列} className="pipe-col" aria-label={`${c.阶段 ? `${c.阶段} · ` : ""}${c.名}，${c.数} 个项目`}>
                     <div className="pipe-h">
-                      <span className="pipe-dot" style={{ background: 列色[c.色] }} />
                       <b title={c.阶段 ? `${c.阶段}阶段` : undefined}>{c.名}</b>
                       <span className="pipe-n"><CountUp 值={c.数} 记号={`pipe-n:${c.列}`} 只滚变化 /></span>
                       <span className="pipe-sum" title={列头金额说明(sum, c)}>{sum}</span>
                     </div>
                     {c.待核数 > 0 && <div className="pipe-pending" title={`${列头金额说明(sum, c)}，${待核旁注(c.待核数)}`} data-testid="pipe-pending">{待核旁注(c.待核数)}</div>}
-                    <div className="pipe-bar" style={{ background: 列色[c.色] }} />
+                    <div className="pipe-bar" style={{ background: c.色 === "没成" ? "var(--field-line)" : "var(--brand)" }} />
                     {/* 等筛选回包：卡片原地留着、整块变淡（见上面 筛前），不再整列换成骨架卡 */}
                     {这列卡.length === 0 && <div className="pipe-empty">{在筛 ? "这一列没有对得上的项目" : c.空态}</div>}
                     {这列卡.map((r, 序) => {
@@ -1054,7 +1045,7 @@ export default 看别人时收(function ProjectsView({
                               看不到的客户（领取后可见 / 无权查看）第一行照旧写那句灰字。别的版本照原来项目名在上 */}
                           {企业版 ? (<>
                             {(() => {
-                              // C5：客户名后一个小色点（沉睡灰、待回收橙、暂缓回收中紫），悬停说明；三态关着 三态点 不给
+                              // C5：客户名后一个小色点（沉睡灰、待回收橙、暂缓回收中深灰），悬停说明；三态关着 三态点 不给
                               const 点 = r.customerName != null ? 点表?.[r.customerId] : undefined;
                               return 看板要点(点) ? (
                                 <div className="pipe-card-t tri-has-dot pipe-card-full">

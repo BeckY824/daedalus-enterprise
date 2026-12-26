@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { EditOutlined } from "@ant-design/icons";
+import { EditOutlined, CheckOutlined } from "@/components/icons";
 import Shortcut from "@/components/Shortcut";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useFormDraft, useDraftScope } from "@/components/FormDraft";
@@ -255,7 +255,7 @@ export default function ProjectInlineField<T>({ 名, 值, 显示, 编辑器, 存
         }}
       >
         <div className={`proj-inline-val${多行 && !一行显示 ? " is-multi" : ""}`}>{显示(现)}</div>
-        {刚存 > 0 && <span key={刚存} className="pd-inline-ok" role="status" aria-label={`${名}已保存`}>✓</span>}
+        {刚存 > 0 && <span key={刚存} className="pd-inline-ok" role="status" aria-label={`${名}已保存`}><CheckOutlined aria-hidden /></span>}
         <button
           ref={笔}
           type="button"

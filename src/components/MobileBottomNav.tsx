@@ -7,7 +7,7 @@
 import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { CalendarOutlined, TeamOutlined, EditOutlined, HomeOutlined } from "@ant-design/icons";
+import { CalendarOutlined, TeamOutlined, EditOutlined, HomeOutlined } from "@/components/icons";
 import { useNavOwner, useRailHref } from "./ListReturn";
 import { 底栏亮根, 手机底栏格 } from "@/lib/enterprise/mobile-tabs";
 import { 记左栏去, 记直达 } from "@/lib/list-return";

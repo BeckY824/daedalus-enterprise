@@ -19,9 +19,11 @@
 }
 .slib-select-full { width: 100%; }
 /* 录音加精（6.3 第三块）：页签、待确认卡 */
-.slib-tabs { display: flex; gap: 16px; margin-bottom: 12px; border-bottom: 1px solid var(--line-soft); }
-.slib-tabs a { padding: 6px 2px; color: var(--muted); }
-.slib-tabs a[aria-current="page"] { color: inherit; border-bottom: 2px solid currentColor; }
+/* 长相走公用胶囊（.seg-pill）；这里是两条链接，选中认 aria-current */
+.slib-tabs { margin-bottom: var(--s3); }
+:root:root .slib-tabs a { text-decoration: none; }
+:root:root .slib-tabs a[aria-current="page"] { border-radius: 0; background: var(--tab-mark); color: var(--ink); font-weight: var(--fw-strong); }
+@media (max-width: 767px) { .slib-tabs a { height: calc(var(--hit-touch) - 4px); } }
 .slib-star-card + .slib-star-card { border-top: 1px solid var(--line-soft); }
 .slib-star-card { padding: 12px var(--card-pad); display: grid; gap: 6px; }
 .slib-star-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

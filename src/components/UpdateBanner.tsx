@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * 发过版了、这一页还是老的（lib/stale-deploy.ts）：顶上一条细横幅「系统刚更新了，刷新一下再继续」+「刷新」。
- * 不挡操作（浮在顶上正中，同切换视图那条的样子），可以先收起；收起后再撞上老版本动作还会亮。
+ * 发过版了、这一页还是老的（lib/stale-deploy.ts）：一张小卡「有新版本」+「刷新」+ 关掉（用户 12-25 一轮审看：不再压在页面顶上）。
+ * 电脑落在左栏底「设置」上方（左栏收窄时是带点的图标，悬停出全卡），手机在顶栏下面占一行（components/update-slot.ts）。
+ * 人点的提交撞上了：卡浮在左下角（手机顶上），盖在弹窗上面，框开着也点得到。可以先收起；收起后再撞上老版本动作还会亮。
  *
  * 什么时候问 /api/version：切回这个窗口（focus）、切回这个标签页（visibilitychange → visible）、开着不动每 5 分钟；
  * 两次之间至少隔 30 秒，标签页在后台不问。**打开页面那一下不问**：编号是这一次渲染时服务端给的，刚拿到不可能不一样，
@@ -15,10 +16,13 @@
  * 有字没进草稿的，改说「有 N 格刷新后带不回」并给「复制」；挂着附件的说要重新选；认不准是不是提交的只叫人先看一眼。撞上之后这一页不再静默换版，等人自己刷新。
  *
  * 顺带做服务器动作报错的全局兜底（25C，lib/action-error.ts）：哪处调动作没接住报错（unhandledrejection），
- * 认得出的（断网、超时、服务端出错）同一个位置亮一条中文「刚才的操作没成功…」，8 秒后自己收；老版本动作照旧亮刷新那条。
+ * 认得出的（断网、超时、服务端出错）顶上亮一条中文「刚才的操作没成功…」，8 秒后自己收；老版本动作照旧亮刷新那条。
  * 认不出的（不是动作这一层的错）不管，照浏览器默认进控制台。原文进控制台，服务端那头 instrumentation.ts 另记一行
  */
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { SyncOutlined, CloseOutlined } from "@/components/icons";
+import { useUpdate槽 } from "@/components/update-slot";
 import { 有新版本话, 旧版本事件, 存好再刷新, 版本变了, 最短间隔毫秒, 定时毫秒 } from "@/lib/stale-deploy";
 import { 取现场, 听记位, 恢复滚动, 悄悄换, 未提交数, 装请求计数, 装输入监听, 能静默换 } from "@/lib/swap-guard";
 import { 带不回的, 撞上话, 装提交监听, type 带不回, type 旧版本详情 } from "@/lib/stale-submit";
@@ -40,6 +44,7 @@ export default function UpdateBanner({ 载入时 }: { 载入时: string | null }
   const [撞上, set撞上] = useState<(带不回 & { 哪: "提交" | "不准" }) | null>(null);
   const [复制了, set复制了] = useState<"" | "已复制" | "没复制成">("");
   const [兜底, set兜底] = useState<string | null>(null);
+  const 槽 = useUpdate槽();
 
   // 没人接住的动作报错：给一句中文，不露英文（老版本动作由 全局兜底话 点亮上面那条）
   useEffect(() => {
@@ -171,7 +176,7 @@ export default function UpdateBanner({ 载入时 }: { 载入时: string | null }
       <div className="update-bar is-error" role="alert" data-testid="action-error-bar">
         <span className="update-bar-text" title={兜底}>{兜底}</span>
         <button type="button" className="update-bar-x" aria-label="收起" onClick={() => set兜底(null)}>
-          ×
+          <CloseOutlined aria-hidden />
         </button>
       </div>
     );
@@ -180,20 +185,30 @@ export default function UpdateBanner({ 载入时 }: { 载入时: string | null }
     set复制了((await 复制文字((撞上?.字 ?? []).join("\n\n"))) ? "已复制" : "没复制成");
   };
   const 话 = 撞上 ? 撞上话(撞上.哪, 撞上) : 有新版本话;
-  return (
+  const 卡 = (
     <div className="update-bar" role={撞上 ? "alert" : "status"} data-testid="update-bar">
-      <span className="update-bar-text">{话}</span>
-      {撞上 && 撞上.字.length > 0 && (
-        <button type="button" className="update-bar-go" onClick={() => void 复制()}>
-          {复制了 || "复制"}
-        </button>
-      )}
-      <button type="button" className="update-bar-go" onClick={存好再刷新}>
-        刷新
-      </button>
-      <button type="button" className="update-bar-x" aria-label="先收起" onClick={() => set收起(true)}>
-        ×
-      </button>
+      {/* 只在左栏收窄时露出来的图标；字和按钮在卡里，悬停 / 聚焦出 */}
+      <span className="update-bar-ico" aria-hidden="true">
+        <SyncOutlined />
+      </span>
+      <div className="update-bar-card">
+        <span className="update-bar-text">{话}</span>
+        <div className="update-bar-act">
+          {撞上 && 撞上.字.length > 0 && (
+            <button type="button" className="update-bar-go" onClick={() => void 复制()}>
+              {复制了 || "复制"}
+            </button>
+          )}
+          <button type="button" className="update-bar-go" onClick={存好再刷新}>
+            刷新
+          </button>
+          <button type="button" className="update-bar-x" aria-label="先收起" onClick={() => set收起(true)}>
+            <CloseOutlined aria-hidden />
+          </button>
+        </div>
+      </div>
     </div>
   );
+  // 撞上了（多半有框开着、遮罩盖住左栏）就不进壳里，浮在最上层
+  return 槽 && !撞上 ? createPortal(卡, 槽) : 卡;
 }

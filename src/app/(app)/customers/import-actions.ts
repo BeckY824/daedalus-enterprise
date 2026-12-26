@@ -806,7 +806,7 @@ async function 批次范围(me: { id: string; role: string }): Promise<{ 看: st
 }
 
 /** 设置页清单和「只能撤最近几批」数的是同一份、同一个顺序 */
-const 批次清单 = (范围: { 看: string[] } | null) => ({ where: 范围 ? { userId: { in: 范围.看 } } : undefined, orderBy: [{ at: "desc" as const }, { id: "desc" as const }] });
+function 批次清单(范围: { 看: string[] } | null) { return { where: 范围 ? { userId: { in: 范围.看 } } : undefined, orderBy: [{ at: "desc" as const }, { id: "desc" as const }] }; }
 
 /** 最近几批。设置页「数据」栏列它们，每批一颗撤销 */
 export async function 最近批次(take = 10): Promise<批次[]> {

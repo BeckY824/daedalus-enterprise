@@ -1,4 +1,5 @@
 /** T-1025 删客户、删项目改申请（服务端）：走法、提交、撤回、同意、拒绝、作废、并发；开关关着时照旧。时钟由测试注入，名字都是编造的 */
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { readFileSync } from "node:fs";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -130,8 +131,13 @@ describe("开关、走法、直接删", () => {
     expect(await 以(乙, () => deleteCustomers([c.id]))).toMatchObject({ ok: true, deleted: 1 });
     expect(await raw.entDeleteRequest.count()).toBe(1);
     expect(await 以(乙, () => 申请删除("customer", [c0.id], 原因))).toEqual({ ok: false, error: 申请话.没开 });
+    // 消息联动：整批处理完才标本批那条
+    const 键 = [`delete-request:${(await raw.entDeleteRequest.findUniqueOrThrow({ where: { id } })).batchId}`, "delete-request:别的批"];
+    await raw.entDeleteRequest.create({ data: { ...(await raw.entDeleteRequest.findUniqueOrThrow({ where: { id } })), id: "别的批行", batchId: "别的批", targetId: "别的对象" } });
+    await 种消息(管.id, ...键);
     expect(await 以(管, () => 同意删除([id]))).toMatchObject({ ok: true, 成的: [{ id }] });
     expect(await 客删了(c0.id)).toBe(true);
+    expect(await 读了(...键)).toEqual([true, false]);
   });
   it("能删除 不受开关影响：借用它的合并、换客户、删沟通照旧；走法只在开着时变", async () => {
     const org = await 以(管, () => 权限组织());
