@@ -2,19 +2,16 @@
    左 2/3 对话、右 1/3 竖排四张指标卡；这一格窄到放不下两列（手机，或左栏 + 对话列表都开着的小窗口）就单列：
    对话在上、卡在下，手机上卡排成 2×2。量的是这一格的宽（容器查询），不是整个窗口 */
 .cli-ck { container-type: inline-size; flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.cli-ck-g { flex: 1; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--s5); }
+.cli-ck-g { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
 .cli-ck .cli-col { max-width: none; margin: 0; min-width: 0; }
-.home-cards { position: sticky; top: var(--s5); align-self: start; display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-/* 还没问（U-首页-01；11-01 改：「初始聊天框要和右侧的4个框的高度一致。应该是缩小，而不是放大」）：
-   右边四张卡照内容高、不拉伸，这一格的高就是四张卡的高（不再撑满整屏）；左边对话框被网格拉成和卡这一列一样高（align 默认 stretch），上下边齐。
-   框里放得下：问候、欢迎语、三条示例、输入框加起来比四张卡矮（ent-home-frame 量着），没有待办时框 = 卡列高，和原来一样。
-   11-21 去掉框上的 contain: size：原来框的高只认卡列、不认自己的内容，框顶上摆了待办（放弃、待复核、待分配……）就把输入框挤出白卡底边；
-   现在框至少和卡列一样高，内容多了框跟着长（这一行跟着长），不越框、框里不出滚动条（tests/ent-home-frame-grow.test.ts） */
+.home-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2); min-width: 0; }
+.home-top:empty { display: none; }
+.home-top > .home-dots { margin-left: auto; }
+/* 还没问：问候、四个数、今天那一句、示例、输入框一列居中；框高跟内容走（tests/ent-home-frame-grow.test.ts） */
 .cli-empty .cli-ck-g { flex: none; }
 /* 上下居中（margin-block: auto）：11-01 用户要过「上下居中」；16a（11-11）一度改回贴顶，又按用户 11-11「首页按之前的设计，右侧模块整体居中」撤回（b18c1c3c）。
    现在就是居中，别再按「贴顶」改回去（设计语言 E6 · D11：原注释还写着「改回顶上」，和代码对不上） */
 .cli-empty .cli-ck-g { margin-block: auto; }
-.cli-empty .home-cards { align-self: start; position: static; }
 /* 问过之后（10-31 改版 R1）：右边四张卡收起，对话铺满这一格——你的话贴着右边、回答占满，右侧不再空一大片（照 Codex / Claude Code）。
    只打了字没发、点「新对话」回到空白：卡照摆（.cli-empty 只看这段对话有没有问过） */
 .cli:not(.cli-empty) .cli-ck-g { grid-template-columns: minmax(0, 1fr); }
@@ -24,12 +21,11 @@
    三条示例各占一行，输入框贴框底、宽 = 框宽减左右留白；问过之后卡收起、框铺满这一格，框里上面是对话、底下是输入框。
    只有驾驶舱带 .cli-frame（HomeChat 外框），团队版 / 非项目模式首页、右侧 AI 面板都不受影响 */
 .cli-ck .cli-frame { padding: var(--s5); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); }
-.cli-empty .cli-ck .cli-frame { justify-content: flex-start; }
-.cli-frame .cli-welcome { text-align: left; margin-bottom: 0; }
+.cli-empty .cli-ck .cli-frame { width: 100%; max-width: 760px; margin-inline: auto; justify-content: flex-start; }
+.cli-frame .cli-welcome { text-align: center; margin-bottom: 0; }
 /* 首页欢迎语对齐（UI-1208e C）：问候、「欢迎使用」、示例同一条左线，不被居中规则带偏 */
-.cli-frame .cli-welcome :is(.cli-welcome-t, .cli-welcome-s, .cli-frame-q) { margin-inline: 0; text-align: left; }
-.cli-frame-q .cli-welcome-q { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; margin: var(--s4) 0 0; }
-.cli-frame-q .cli-q { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+.cli-frame .cli-welcome :is(.cli-welcome-t, .cli-welcome-s) { margin-inline: auto; text-align: center; }
+.cli-frame .cli-q { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
 .cli-empty .cli-frame .cli-composer { margin-top: auto; padding-top: var(--s5); }
 /* 问过之后输入框钉在视口底：底下那层渐变接框的底色，不接页面底色 */
 .cli-frame .cli-composer-sticky { background: linear-gradient(to bottom, transparent, var(--panel) 28%); }
@@ -44,14 +40,15 @@
 .home-card-good .home-card-v, .home-card-good:hover .home-card-v { color: var(--success-text); }
 .home-card-good:hover { border-color: var(--success-line); }
 @container (max-width: 639px) {
-  .cli-ck-g { grid-template-columns: minmax(0, 1fr); align-content: start; }
-  .home-cards { position: static; align-self: stretch; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cli-empty .home-cards { align-self: stretch; }
+  .cli-ck-g { align-content: start; }
   .cli-ck .cli-frame { padding: var(--s4); }
 }
 @media (max-width: 767px) { .cli:has(.cli-ck) { min-height: 0; } }
 /* 输入框旁「查重」点开的小框 */
 .home-dedupe { display: flex; flex-direction: column; gap: var(--s3); width: 340px; max-width: calc(100vw - 64px); }
+/* 首页「+」开的查重小弹窗：框跟弹窗一样宽；结果直接写在纸上，不再套一层底和框（颜色留给图标） */
+.home-dedupe-modal .home-dedupe { width: 100%; max-width: none; }
+.home-dedupe-modal .home-dedupe .ant-alert { padding: 0; background: none; border: 0; }
 /* 线索验证判无效框：老客户重复咨询那条的提示（重复咨询第一步） */
 .lv-repeat-hint { margin-bottom: var(--s2); color: var(--text-muted); }
 /* 项目列表项目名前「重复咨询」小标签（重复咨询第一步）：标签不缩，名字照旧单行省略（.fulltext） */
@@ -118,7 +115,7 @@
 .bill-plan:hover { border-color: var(--text-faint); }
 .bill-plan-on { border-color: transparent; background: var(--brand-bg); }
 .bill-plan-h { display: flex; align-items: center; gap: 8px; font-size: var(--fs-note); color: var(--text-muted); }
-.bill-plan-badge { font-size: var(--fs-min); color: var(--success); background: var(--success-bg); border-radius: var(--r-ctl); padding: 0 5px; }
+.bill-plan-badge { font-size: var(--fs-min); color: var(--success-text); }
 .bill-plan-price { font-size: var(--fs-num); font-weight: var(--fw-strong); color: var(--ink); margin-top: 4px; }
 .bill-plan-unit { font-size: var(--fs-note); font-weight: var(--fw-regular); color: var(--text-muted); }
 .bill-plan-note { font-size: var(--fs-note); color: var(--text-muted); margin-top: 4px; }
@@ -142,7 +139,7 @@
 .mp-btn:hover { background: var(--hover); color: var(--ink); }
 .mp-row { display: flex; align-items: center; gap: 8px; min-width: 220px; }
 .mp-id { font-family: var(--font-mono); font-size: var(--fs-note); }
-.mp-note { margin-left: auto; font-size: var(--fs-min); color: var(--success); background: var(--success-bg); border-radius: var(--r-ctl); padding: 0 5px; }
+.mp-note { margin-left: auto; font-size: var(--fs-min); color: var(--success-text); }
 /* AI 建议卡：唯一一条让模型输出进库的路，所以要显眼但不喧宾夺主 */
 .prop-list { margin-top: 12px; margin-left: 20px; display: flex; flex-direction: column; gap: 8px; }
 /* 建议卡没确认之前是铅笔：虚线框、「AI 草稿」字样也是虚线。确认之后换成 .prop-done 的墨水 */
@@ -179,8 +176,9 @@
 .prop-pick { width: 100%; min-width: 0; }
 .prop-f-l { flex: none; font-size: var(--fs-note); color: var(--text-muted); }
 /* 认图没把握的格：黄标，点掉 = 核对过 */
-.prop-f-wait { flex: none; font-size: var(--fs-min); color: var(--warning-text); background: var(--warning-bg); border: 1px solid var(--warning-line); border-radius: var(--r-ctl); padding: 0 6px; cursor: pointer; }
-.prop-f-wait:hover { border-color: var(--warning); }
+.prop-f-wait { flex: none; font-size: var(--fs-min); color: var(--warning-text); background: none; border: 0; padding: 0; cursor: pointer; }
+.prop-f-wait::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: var(--warning); vertical-align: 1px; }
+.prop-f-wait:hover { text-decoration: underline; }
 .prop-f-warn { flex-basis: 100%; font-size: var(--fs-note); color: var(--warning-text); }
 /* AI 新线索卡的联系方式几行（11-17）：类型 + 号码，一行一条；窄屏号码那格先让 */
 .prop-nums { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
@@ -238,7 +236,7 @@
 .prop-done-t { flex: 1 1 180px; min-width: 0; }
 /* 落印下面一行：顺带按必填推了一格、推到哪（11-20）。回执句子，同其它回执折行（手机上没有悬停，截了就看不全） */
 .prop-done-push { flex-basis: 100%; min-width: 0; color: var(--text-muted); overflow-wrap: anywhere; }
-.prop-seal { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; line-height: var(--lh-loose); border-radius: var(--r-ctl); background: var(--success-bg); color: var(--success-text); font-size: var(--fs-min); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
+.prop-seal { flex: none; display: inline-flex; align-items: center; gap: 4px; line-height: var(--lh-loose); color: var(--success-text); font-size: var(--fs-min); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
 .prop-seal.is-new { animation: prop-seal var(--t-seal) var(--ease) both; }
 @keyframes prop-seal { from { opacity: 0; } to { opacity: 1; } }
 /* 补画像回执逐项退回（E-535）：每项文字折行（回执明细，同 .prop-done-push 折行，不省略），长状态另起一行，退回按钮 / 短状态靠右不缩 */
@@ -279,12 +277,14 @@
 .pbat-row.is-off .pbat-n { color: var(--text-muted); }
 .pbat-row.is-done .pbat-n { color: var(--text-muted); }
 .pbat-ok { flex: none; width: 16px; text-align: center; color: var(--success); font-size: var(--fs-min); }
-.pbat-tag { flex: 0 1 auto; min-width: 0; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-min); color: var(--text-muted); background: var(--hover); border-radius: var(--r-ctl); padding: 0 6px; line-height: var(--lh); }
+.pbat-tag { flex: 0 1 auto; min-width: 0; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-min); color: var(--text-muted); line-height: var(--lh); }
+.pbat-tag::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: var(--text-faint); vertical-align: 1px; }
 .pbat-swap-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; max-width: 100%; color: var(--text-muted); }
 .pbat-swap-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pbat-swap-note > button { flex: none; white-space: nowrap; }
 @media (max-width: 767px) { .pbat-swap-note { align-items: center; } .pbat-swap-note > button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; } }
-.pbat-tag-warn { flex: none; color: var(--warning-text); background: var(--warning-bg); }
+.pbat-tag-warn { flex: none; color: var(--warning-text); }
+.pbat-tag-warn::before { background: var(--warning); }
 .pbat-edit { flex: none; white-space: nowrap; }
 .pbat-chev { font-size: var(--fs-min); transition: transform var(--t-fast) var(--ease); }
 .pbat-chev.is-open { transform: rotate(90deg); }
@@ -326,7 +326,7 @@
 .cli-a { margin-top: 10px; padding-left: 20px; color: var(--ink); line-height: var(--lh-loose); }
 .cli-caret { display: inline-block; width: 7px; height: 15px; background: var(--ink); vertical-align: -2px; margin-left: 2px; animation: cli-blink 0.9s steps(2) infinite; }
 .cli-err { margin-top: 8px; padding-left: 20px; color: var(--danger-text); font-size: var(--fs-note); display: flex; gap: 10px; align-items: center; }
-.cli-link { border: 0; background: none; padding: 0; color: var(--brand); cursor: pointer; font-size: var(--fs-note); text-decoration: none; }
+.cli-link { border: 0; background: none; padding: 0; color: var(--act); cursor: pointer; font-size: var(--fs-note); text-decoration: none; }
 .cli-link:hover { text-decoration: underline; }
 .cli-link:disabled { color: var(--text-muted); cursor: default; text-decoration: none; }
 .cli-draft { flex-basis: 100%; margin-top: 4px; padding: 10px 12px; background: var(--workbench); border: 1px solid var(--line); border-radius: var(--r-card); white-space: pre-wrap; line-height: var(--lh-loose); color: var(--ink); }
@@ -344,7 +344,7 @@
 .cli-drop-hint {
   position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
   border-radius: inherit; background: color-mix(in srgb, var(--brand-bg) 88%, transparent);
-  color: var(--brand); font-size: var(--fs-note); font-weight: var(--fw-strong); pointer-events: none;
+  color: var(--act); font-size: var(--fs-note); font-weight: var(--fw-strong); pointer-events: none;
   animation: cli-drop-in var(--t-fast) var(--ease) backwards;
 }
 @keyframes cli-drop-in { from { opacity: 0; } }
@@ -370,7 +370,7 @@
 .cli-file button:hover { color: var(--danger); }
 .cli-send { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--ink); color: var(--on-ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-note); transition: opacity var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .cli-send-wait { cursor: progress; }
-.cli-send:disabled { background: var(--line); color: var(--on-ink); cursor: default; }
+.cli-send:disabled { background: var(--brand); color: var(--on-ink); opacity: .45; cursor: not-allowed; }
 /* home.ask：从灰变成能发的那一下弹一下（选择器开始命中时动画才起，所以只在「变可点」那一刻放）；用 transform，不碰按下的 scale */
 .cli-send:not(:disabled) { animation: cli-send-on var(--t) var(--ease-spring) backwards; }
 @keyframes cli-send-on { from { transform: scale(0.6); } }
@@ -378,7 +378,7 @@
 .cli-menu-row { display: flex; align-items: center; gap: 24px; justify-content: space-between; min-width: 180px; }
 .cli-menu-row kbd { font-size: var(--fs-min); color: var(--text-muted); }
 .cli-input textarea { flex: 1; border: 0; outline: 0; resize: none; background: transparent; font: inherit; font-size: var(--fs-body); line-height: var(--lh); color: var(--ink); padding: 0; min-height: 22px; max-height: min(40vh, 320px); }
-.cli-input textarea::placeholder { color: var(--text-faint); }
+.cli-input textarea::placeholder { color: var(--text-muted); }
 .cli-hints { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 0 4px; font-size: var(--fs-min); color: var(--text-muted); flex-wrap: wrap; }
 .cli-hints kbd { font-size: var(--fs-min); color: var(--text-muted); background: var(--hover); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: var(--r-ctl); padding: 0 5px; }
 .cli-sugg { border: 0; background: none; color: var(--text-muted); cursor: pointer; font-size: var(--fs-min); padding: 2px 6px; border-radius: var(--r-ctl); }
@@ -452,9 +452,7 @@
 
 /* 跟进活跃点阵（T-1093）：首页指标卡底下、复盘「沟通」页签顶上。宽处一行 28 天，窄处（自己这一块 < 640px）两行各 14 天；
    4 档蓝阶借品牌色四级（明暗两套都是单调的），不另加色值 */
-.fdots { container-type: inline-size; min-width: 0; padding: var(--s3) var(--s4); }
-.home-cards > .fdots { grid-column: 1 / -1; }
-.fdots:not(.home-cards > .fdots) { margin-bottom: var(--wmod-gap); }
+.fdots { container-type: inline-size; min-width: 0; margin-bottom: var(--wmod-gap); padding: var(--s3) var(--s4); }
 .fdots-in { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 44px; }
 .fdots-t { font-weight: var(--fw-strong); font-size: var(--fs-note); }
 .fdots-s { font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }

@@ -29,6 +29,7 @@ const 放行: Record<string, Record<string, string>> = {
   "lib/enterprise/switch-table.ts": { "无效线索要市场复核": 规则名理由 },
   "lib/agent/project-tools.ts": { "做验证这一步": "给模型看的工具说明：员工用旧说法也要认得", "市场复核、总管理终判 有效/无效": "同上，每步能判什么" },
   "lib/agent/run.ts": { "${每步能判[步]": "给模型看的提示词：每步能判什么，员工用旧说法也要认得" },
+  "lib/enterprise/notice-settle.ts": { "`verify:${项目}:销售认领:`": "通知去重的键" },
   "lib/enterprise/notice-sources.ts": { "`verify:${projectId}:${步}:": "通知去重的键" },
   "lib/project/lead-verify-timeout.ts": { "[验证时限] ${c.id} 等${c.步}": "服务器日志，员工看不到" },
   "lib/agent/project-proposals.ts": { "没有「${步}」这一步": "原样念出不认得的那个词", "送市场复核": "卡里存的预告值（键），显示时在 describeProposal 换成「会送管理员复核」" },

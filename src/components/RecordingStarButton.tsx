@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { App, Button, Input, Tag } from "antd";
-import { StarOutlined } from "@ant-design/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import type { 按钮状态 } from "@/lib/enterprise/recording-star";
 import { 读加精状态, 提名录音, 撤销录音提名 } from "@/app/(app)/script-library/star-actions";
@@ -10,10 +9,10 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
 
 /**
- * 沟通录音旁的「提名加精」按钮（6.3 第三块）：话术库开关关着、看不到这条录音时服务端回 null，这里什么都不画。
+ * 沟通录音的「提名加精」（6.3 第三块；UI-1229 起「提名加精」在播放条「⋯」里，状态和撤销在行上，都经 children 交给外面摆）：话术库开关关着、看不到这条录音时服务端回 null，这里什么都不画。
  * 已提名显示状态（待确认 / 已加精 / 被驳回）；撤销过的可以再提名。切换视图（只读）时只显示状态，不给提名。
  */
-export default function RecordingStarButton({ attachmentId }: { attachmentId: string }) {
+export default function RecordingStarButton({ attachmentId, children }: { attachmentId: string; children: (x: { 提名: (() => void) | null; 旁: ReactNode }) => ReactNode }) {
   const { message } = App.useApp();
   const 视图中 = useViewAs();
   const [问后果, 后果框] = useConsequence();
@@ -23,7 +22,7 @@ export default function RecordingStarButton({ attachmentId }: { attachmentId: st
     void 读加精状态(attachmentId).then((x) => { if (在) set状态(x); }, () => {});
     return () => { 在 = false; };
   }, [attachmentId]);
-  if (!状态) return null;
+  if (!状态) return children({ 提名: null, 旁: null });
   // 框是传送门，点击和按键仍按组件树往上冒：拦住，免得带动外层那一行
   const 框们 = <span className="u-contents" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>{后果框}</span>;
   const 提 = () => {
@@ -47,17 +46,12 @@ export default function RecordingStarButton({ attachmentId }: { attachmentId: st
     set状态(await 读加精状态(attachmentId));
     return r;
   };
-  if (状态.状态 === "待确认") {
-    return (
-      <>
-        {框们}
-        <Tag data-testid="star-state">已提名，待确认</Tag>
-        {状态.能撤销 && !视图中 && 状态.星id && <InlineConfirm 问="撤销这条提名？" 是="撤销" 中性 做={撤}><Button size="small" type="link" data-testid="star-withdraw-inline">撤销提名</Button></InlineConfirm>}
-      </>
-    );
-  }
-  if (状态.状态 === "已确认") return <Tag color="gold" data-testid="star-state">已加精</Tag>;
-  if (状态.状态 === "驳回") return <Tag data-testid="star-state">提名未通过</Tag>;
-  if (!状态.能提名 || 视图中) return null;
-  return <>{框们}<Button size="small" type="link" icon={<StarOutlined />} onClick={提} data-testid="star-nominate">提名加精</Button></>;
+  const 旁 = 状态.状态 === "待确认" ? (
+    <>
+      <Tag data-testid="star-state">已提名，待确认</Tag>
+      {状态.能撤销 && !视图中 && 状态.星id && <InlineConfirm 问="撤销这条提名？" 是="撤销" 中性 做={撤}><Button size="small" type="link" data-testid="star-withdraw-inline">撤销提名</Button></InlineConfirm>}
+    </>
+  ) : 状态.状态 === "已确认" ? <Tag color="blue" data-testid="star-state">已加精</Tag> : 状态.状态 === "驳回" ? <Tag data-testid="star-state">提名未通过</Tag> : null;
+  // 有状态标的不再给「提名加精」
+  return <>{框们}{children({ 提名: !旁 && 状态.能提名 && !视图中 ? 提 : null, 旁 })}</>;
 }

@@ -6,11 +6,12 @@
  */
 import { useRef, useState } from "react";
 import { Button, Modal } from "antd";
-import { HistoryOutlined } from "@ant-design/icons";
+import { HistoryOutlined } from "@/components/icons";
 import Markdown from "@/components/Markdown";
 import { 全部更新记录 } from "@/app/(app)/whats-new-actions";
 import type { 一版 } from "@/lib/changelog";
 import { 记一次使用 } from "@/lib/use-count-client";
+import { useCloseFocus } from "@/lib/close-focus";
 
 /** 「2026-10-04」→「10 月 4 日」：和别处的日期说法一致，年份不重要 */
 function 说日期(d: string | null): string {
@@ -37,6 +38,7 @@ function 各版({ 段 }: { 段: 一版[] }) {
 export default function WhatsNew() {
   const [全部开着, set全部开着] = useState(false);
   const 关全部 = () => set全部开着(false);
+  const 焦 = useCloseFocus(全部开着);
   const [全部, set全部] = useState<{ 现在: string; 段: 一版[] } | null>(null);
   const [全部出错, set全部出错] = useState(false);
 
@@ -55,7 +57,7 @@ export default function WhatsNew() {
   /** 关掉后焦点回到这一行 */
   const 这一行 = useRef<HTMLButtonElement>(null);
   function 焦点回账号() {
-    这一行.current?.focus({ preventScroll: true });
+    if (焦.可还) 这一行.current?.focus({ preventScroll: true });
   }
 
   return (
@@ -78,6 +80,8 @@ export default function WhatsNew() {
         open={全部开着}
         onCancel={关全部}
         afterClose={焦点回账号}
+        rootClassName={焦.类}
+        focusable={{ focusTriggerAfterClose: 焦.可还 }}
         // 第一次打开才去读；读过就留着，关了再开不再转一圈
         afterOpenChange={(开了) => {
           if (开了 && !全部) 读全部();

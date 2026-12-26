@@ -32,8 +32,9 @@ describe("服务端新建入口都过 新建限角色 这一关", () => {
 describe("界面入口：新建按钮按 能新建，领取按钮仍按 能新建和领取", () => {
   const v = 去注释(读("src/app/(app)/customers/CustomersView.tsx"));
   it("客户页「新建客户」「新建项目」「新建第一位」按 能新建", () => {
-    expect(v).toMatch(/\.\.\.\(能新建 \? \[\{ key: "customer"/);
-    expect(v).toMatch(/项目看板 && 能新建 \? \[\{ key: "project"/);
+    // T-1214：「新建客户 / 新建项目」并成一个「新建」钮
+    expect(v).toMatch(/const 新建项 = 能新建 \? \[\{ key: "new", label: "新建"/);
+    expect(v).toMatch(/<NewMenuButton key="new"[^\n]*项=\{新建项\}/);
     expect(v).toMatch(/primary: 能新建 \? \{ label: `新建第一位/);
   });
   it("领取钮、批量领取、领不回提示仍按 能新建和领取 && 能领", () => {

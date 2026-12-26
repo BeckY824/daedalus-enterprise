@@ -1,4 +1,5 @@
 import { 公海附件名, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
+import { 删验收报告行 } from "@/lib/project/finance-board/accept-day";
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
@@ -18,6 +19,7 @@ import { 删到账凭证, 已确认凭证不能删话 } from "@/lib/project/fina
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
+import { 待办原件 } from "@/lib/project/finance-board/todo-detail";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -44,7 +46,13 @@ async function 取(id: string, 要改: boolean | "删") {
 async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Response> {
   const 我 = await getCurrentUser();
   if (!我) return new Response("Unauthorized", { status: 401 });
-  const r = await 取((await ctx.params).id, false);
+  const id = (await ctx.params).id;
+  let r = await 取(id, false);
+  // 财务看不到这个客户时，待办上这一条的原件照样能看（T-1240）；删改不走这里
+  if ("错" in r && r.状态 === 404 && 是附件编号(id)) {
+    const a = await 待办原件(我, id);
+    if (a) r = { a, 叫法: "财务待办原件", 删依据: undefined, 只本人传的: false };
+  }
   if ("错" in r) return new Response(r.错, { status: r.状态 });
   const { a } = r;
   const 图 = 是图片(a.mime);
@@ -116,6 +124,8 @@ export async function DELETE(_req: Request, ctx: 参数) {
     const 删了 = await prisma.entInvalidProof.deleteMany({ where: { attachmentId: r.a.id, usedAt: null } });
     if (删了.count !== 1) return NextResponse.json({ error: "凭证已经挂到无效记录上，不能删" }, { status: 409 });
   }
+  // 验收报告（T-1157）：删行和应收日对齐同一笔事务；下面那次删附件只剩删文件
+  if (r.a.tag === "验收报告" && r.a.projectId && !r.a.priceLogId) await 删验收报告行({ id: r.a.id, projectId: r.a.projectId, createdAt: r.a.createdAt });
   // 平台批次的附件（T-1056）：财务可能是只读管理员，身份在 取 里判过了
   const 账id = r.a.settleReceiptId;
   if (账id) {

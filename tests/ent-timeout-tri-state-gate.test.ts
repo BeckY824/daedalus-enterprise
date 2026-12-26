@@ -23,6 +23,7 @@ import { 项目沟通须知 } from "@/app/(app)/projects/actions";
 import { 建档向导数据 } from "@/app/(app)/projects/new/wizard-data";
 import { 即将逾期粗筛, 即将逾期紧筛 } from "@/lib/project/home-cards";
 import { 回收提醒 } from "@/lib/review/metrics";
+import { 复盘概况of } from "@/lib/project/review-extras-db";
 import { 回收条们 } from "@/lib/project/review-extras";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
@@ -108,6 +109,13 @@ describe.each(组合)("超时回收=%s 三态=%s", (超时, 三态) => {
     if (!知.ok || !知.能记) throw new Error("应当能记");
     expect(!!知.回收预演).toBe(在跑);
     expect(!!(await 建档向导数据(mocks.user as never)).企业?.回收预估).toBe(在跑);
+  });
+  // 依据：用户 12-25 一轮审看，任务页要分清「超时回收没开」和「三态接管」两种不摆
+  it("复盘概况：超时回收和三态都开时才算三态接管", async () => {
+    await 存(规则(超时, 三态));
+    const { 概况 } = await 复盘概况of(undefined, mocks.user as never, "CNY");
+    expect(概况.回收接管 === true).toBe(超时 && 三态);
+    expect(概况.将回公海 === null).toBe(!在跑);
   });
 });
 

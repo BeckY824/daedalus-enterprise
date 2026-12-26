@@ -14,7 +14,7 @@ const 假件: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/stage-actions$/, "export const 存付款阶段Action=async(...a)=>{(window.__调||=[]).push(['存',...a]);return {ok:false,error:'各段合计 800 CNY，应收 1,000 CNY，还差 200 CNY'}};export const 改冲抵Action=async()=>({ok:true});");
-  stub(/surplus-actions$/, "export const 转抵多收=async()=>({ok:true});export const 退多收=async(...a)=>{(window.__调||=[]).push(['退',...a]);return {ok:true}};");
+  stub(/surplus-actions$/, "export const 转抵多收=async()=>({ok:true});");
   stub(/refund-actions$/, "export const 发起退款Action=async(...a)=>{(window.__调||=[]).push(['退',...a]);return {ok:true}};export const 确认退款=async()=>({ok:true});export const 作废退款单=确认退款,撤销退款确认=确认退款,退回退款Action=确认退款,撤回退款Action=确认退款,确认取消Action=确认退款,改留下金额Action=确认退款;");
   b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));
@@ -29,7 +29,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 const 段 = (id: string, name: string, amount: number, percent: number) => ({ id, name, amount, percent, currency: "CNY", part: null, triggerEvent: "发货", days: 30, dayKind: "工作日", dueDate: "2000-01-01", 手填日: false, retention: true, beforeShip: true, 已冲: 100, 到账: "部分", 开票: "部分开" });
-const 可退 = [{ paymentId: "r", 到账日: "2000-01-01", currency: "CNY", max: 200, 转抵: false }];
+const 可退 = [{ paymentId: "r", 到账日: "2000-01-01", 到账额: 1000, 付款方: null, currency: "CNY", max: 200, 转抵: false }];
 const 退卡 = { 退款们: [{ id: "t", kind: "退多付", amount: 123456789.12, currency: "CNY", reason: "编造很长很长很长很长很长很长很长很长的退款原因", status: "待确认", returnReason: null, 到账日: "2000-01-01", 能确认: true, 能作废: true, 能退回: true, 能撤回: false, 能撤销: false }], 能登记: true, 可退, 缺: null, 变更们: [], 取消: null };
 const 数 = { 旧开票: null, 退款: { 可退, 变更们: [] }, 版: "v", 能改: true, 能冲: true, 能选多收: true, 要原因: true, 老单: false, 段们: [段("a", "编造很长很长很长很长的预付款段名称", 123456789.12, 30), 段("b", "尾款", 700, 70)], 币们: [{ 币种: "CNY", 多收: { 金额: 200, 话: "多收，待财务处理" } }], 追加款欠: [], 提示: null, 不自动判: null, 回款: [{ id: "r", 日: "2000-01-01", amount: 300, currency: "CNY", part: null, 冲: [{ stageId: "a", amount: 300 }] }] };
 const 图 = path.join(process.env.HOME!, "CRM/wt/scratch/财务界面-04");
