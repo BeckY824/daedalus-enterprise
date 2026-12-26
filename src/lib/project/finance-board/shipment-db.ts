@@ -33,6 +33,7 @@ import { 在岗位待办里 } from "./shipment-read";
 import { 记阶段事件, 老单吗 } from "./stage-db";
 import { 放行摆数, 放行摆数们, type 放行数 } from "./shipment-amounts";
 import { 发货表, 原状态, 提货方式们, 放行结论们, type 发货收, type 发货动作 } from "./states";
+import { 发项目通知 } from "./owner-notify";
 
 export { 发货话, 写项目货, 放行摆数, 放行摆数们 };
 export type { 放行数 };
@@ -74,11 +75,11 @@ const 管理员们 = (org: 组织 | null) => [...(org?.成员.keys() ?? [])].fil
 /** 名单空着直接给系统管理员 */
 const 岗位人 = (岗位: 指定人岗位, org: 组织 | null) => { const x = 指定人们(岗位, org); return x.length ? x : 管理员们(org); };
 
-async function 发(收: readonly string[], n: Parameters<typeof notify>[1]) {
-  try { await notify([...new Set(收)], n); } catch (e) { console.warn("[发货] 通知没发出：", e); }
+async function 发(p: 项目, 收: readonly string[], n: Parameters<typeof notify>[1]) {
+  try { await 发项目通知(p, [...new Set(收)], n); } catch (e) { console.warn("[发货] 通知没发出：", e); }
 }
 const 给岗位 = (收: readonly string[], p: 项目, 事: string, key: string) =>
-  发(收, { kind: 发货待办通知种类, title: `客户「${p.customer.name}」${事}`, body: "请到「发货待办」处理。", link: "/shipping", key });
+  发(p, 收, { kind: 发货待办通知种类, title: `客户「${p.customer.name}」${事}`, body: "请到「发货待办」处理。", link: "/shipping", key });
 /** 通知谁照发货表那一格。财务那一份带客户名、项目名，先过「能看项目」 */
 const 收件 = async (通知: readonly 发货收[], org: 组织 | null, p: 项目, 追款人?: string | null): Promise<string[]> => {
   const 财 = 通知.includes("财务") ? await 财务收件(org, 指定人们("财务", org), p.id) : [];
@@ -86,7 +87,7 @@ const 收件 = async (通知: readonly 发货收[], org: 组织 | null, p: 项�
     谁 === "负责人" ? [p.ownerId] : 谁 === "追款人" ? (追款人 ? [追款人] : []) : 谁 === "管理员" ? 管理员们(org) : 谁 === "财务" ? 财 : 岗位人(谁, org));
 };
 const 给负责人 = (收: readonly string[], p: 项目, 事: string, key: string, body = "请到项目页查看。") =>
-  发(收, { kind: "财务待办", title: `项目「${p.name}」${事}`, body, link: `/projects/${p.id}`, key });
+  发(p, 收, { kind: "财务待办", title: `项目「${p.name}」${事}`, body, link: `/projects/${p.id}`, key });
 
 // ---------------------------------------------------------------- 负责人：建、改、再提
 
@@ -125,7 +126,7 @@ const 通知待放行 = async (收: readonly string[], p: 项目, id: string, at
   const n = { kind: "财务待办", title: `项目「${p.name}」等财务放行发货`, key: `ship-ask:${id}:${at.getTime()}` };
   try {
     // 进得了财务页的直达待办页签
-    for (const 组 of 按财务页分(await 读组织(), 收, `/projects/${p.id}`, "待办")) await 发(组.人们, { ...n, link: 组.link, body: 组.直达 ? "请到财务页处理。" : "请到项目页处理。" });
+    for (const 组 of 按财务页分(await 读组织(), 收, `/projects/${p.id}`, "待办")) await 发(p, 组.人们, { ...n, link: 组.link, body: 组.直达 ? "请到财务页处理。" : "请到项目页处理。" });
   } catch (e) { console.warn("[发货] 通知没发出：", e); }
 };
 

@@ -89,8 +89,10 @@ describe("「我分出去的」不记住视图（用户 12-08：每次进列表�
 describe("胶囊只用 token", () => {
   const css = 读全局样式();
   const 段 = css.split("\n").filter((l) => l.includes(".mkt-seg-c"));
-  it("有这两条且不写裸色、不写 !important", () => {
-    expect(段.length).toBeGreaterThanOrEqual(2);
+  // 12-26 切换条统一为字下蓝线：选中项的浅雾灰底那条撤了，只剩外槽这一条
+  it("只剩外槽一条，白底柔影，且不写裸色、不写 !important", () => {
+    expect(段.length).toBe(1);
+    expect(段[0]).toContain("background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow);");
     for (const l of 段) {
       expect(l).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
       expect(l).not.toMatch(/\brgba?\(/);

@@ -16,6 +16,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 能改后台设置, 是总管理, 只读角色 } from "@/lib/enterprise/permissions";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 停用分拣, 停用方式们, type 停用方式 } from "@/lib/offboard-db";
+import { 停用会作废的转让, 停用作废转让, 旧转让作废通知, 停用待交接通知 } from "@/lib/enterprise/offboard-void";
 import { 离职转给接手人, 离职放进公海 } from "@/lib/offboard-move";
 import { 离职交接中, 了结 } from "@/lib/enterprise/handover-db";
 import { 恢复启用撤回交接通知 } from "@/lib/enterprise/notice-sources";
@@ -464,13 +465,16 @@ async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, i
     return { ok: false as const, error: "这位成员的离职交接还在等接手人确认：先在客户页「交接中」里撤回，再重新办" };
   }
   let 分: Awaited<ReturnType<typeof 停用分拣>>;
+  let 真停了 = false, 作废了: Awaited<ReturnType<typeof 停用作废转让>> = [];
   try {
     分 = await prisma.$transaction(async (tx) => {
       // 「留一位能管设置的系统管理员」在事务里再守一遍：和别人同时改组织架构、停用另一位时，写完重查一位不剩就回滚（P-判定-06）
       const 原有 = 有人能管设置(await 读组织于(tx));
       const 分 = await 停用分拣(tx, id, "转交", true);
       await 交接卡点(tx, id, null, me.id, []);
-      await tx.user.update({ where: { id }, data: { active: false } });
+      // 带「还在职」条件改：连点两次、两人同时停用，只有真停掉的那次发通知、记日志
+      真停了 = (await tx.user.updateMany({ where: { id, active: true }, data: { active: false } })).count === 1;
+      作废了 = await 停用作废转让(tx, id, me.id);
       if (原有 && !有人能管设置(await 读组织于(tx))) throw new 留一位系统管理员错(留一位系统管理员话);
       return 分;
     }, { timeout: 30_000, maxWait: 15_000 });
@@ -478,15 +482,18 @@ async function 离职原地不动(me: Awaited<ReturnType<typeof requireUser>>, i
     if (e instanceof 留一位系统管理员错) return { ok: false as const, error: "这是最后一位能管设置的总管理，停用后就没人能管成员、改角色了。请先在组织架构里给另一位设上总管理。" };
     throw e;
   }
+  if (!真停了) return { ok: true as const };
   await 撤托管成员(id);
   // 录音点评（PR6）：TA 没发出的录音（草稿、转写中、整理中）放弃、文件当场删；出错不挡停用，清理一轮兜底
   await 停用成员录音(id).catch((e) => console.warn(`[录音清理] 停用成员录音出错：${e instanceof Error ? e.message.slice(0, 200) : e}`));
   const 项目 = (await getBusiness()).projectMode === true ? 分.项目.length : 0;
   await recordAudit({
     user: me, action: "deactivate", entity: "User", entityId: id,
-    summary: `停用成员「${被停.name}」：名下 ${分.客户.length} 位客户` + (项目 ? `、${项目} 个项目` : "") + "原地不动（负责人仍是 TA），到「离职交接」里交给接手人",
-    detail: { userId: id, 原地不动: { 客户: 分.客户.length, 项目, 商机: 分.商机.length, 线索: 分.线索.length, 渠道: 分.渠道.length } },
+    summary: `停用成员「${被停.name}」：名下 ${分.客户.length} 位客户` + (项目 ? `、${项目} 个项目` : "") + "原地不动（负责人仍是 TA），到「离职交接」里交给接手人" + (作废了.length ? `；${作废了.length} 笔没确认的转让作废` : ""),
+    detail: { userId: id, ...(作废了.length ? { 作废转让: 作废了.map((h) => h.id) } : {}), 原地不动: { 客户: 分.客户.length, 项目, 商机: 分.商机.length, 线索: 分.线索.length, 渠道: 分.渠道.length } },
   });
+  await 旧转让作废通知(作废了, id, me.id);
+  await 停用待交接通知(id, 被停.name, { 客户: 分.客户.length, 项目 }, me.id);
   for (const p of ["/settings", "/customers", "/leads", "/channels", "/projects", "/projects/handover"]) revalidatePath(p);
   return { ok: true as const };
 }
@@ -543,7 +550,7 @@ export async function 停用清点(id: string) {
   const 项目模式 = (await getBusiness()).projectMode === true;
   // 没发出的录音点评（录音点评跟进 11-22）：停用时自动删掉，确认框里有才提一句
   const 录音 = await 没发出的录音数(id).catch(记没数出);
-  return { ok: true as const, 原地: { 客户: 分.客户.length, 项目: 项目模式 ? 分.项目.length : 0 }, 录音 };
+  return { ok: true as const, 原地: { 客户: 分.客户.length, 项目: 项目模式 ? 分.项目.length : 0 }, 录音, 作废转让: await 停用会作废的转让(id) };
 }
 
 export async function reactivateUser(id: string) {

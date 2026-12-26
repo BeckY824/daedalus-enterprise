@@ -620,7 +620,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   */
   const 留痕数 = 概况 ? 概况.条数 : p.logs.length < 留痕取几条 ? p.logs.length : await prisma.projectNodeLog.count({ where: { projectId: p.id } }); const 删入口 = 企业 && !占位 && !me.视图由 && 能删除(me, org, 公海 ? null : p.ownerId); const 删除头 = 企业 ? await 读删除头(me, org, "project", p.id) : { 删除设定: null, 在途删除: undefined, 不出删除: false };
   const 详情: 项目详情 = {
-    收藏了: await 项目收藏了吗(me.id, id),
+    收藏了: 企业 ? undefined : await 项目收藏了吗(me.id, id), // 企业版只剩客户那一颗星（E-1613）
     id: p.id, name: 公海名打码(p.name, !!p.customer.pool), remark: 码(p.remark), amount: 钱遮 ? 0 : p.amount, currency: p.currency,
     // 名字整串是号码、客户在公海：页头和提示用打码名，name 仍是原值（编辑、转给会写回）
     客户在公海: !!p.customer.pool,

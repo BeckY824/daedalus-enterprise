@@ -216,7 +216,7 @@ function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
       {教练们.map((c) => {
         const ids = 改了[c.id] ?? 存的[c.id] ?? [];
         return (
-          <div key={c.id} data-testid={`coach-scope-row-${c.id}`}>
+          <div key={c.id} className="coach-scope-row" data-testid={`coach-scope-row-${c.id}`}>
             <b>{c.name}</b> 带：
             <Select
               data-set-id="org.coach_scope.list" aria-label={`${c.name}带的人`}

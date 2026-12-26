@@ -11,7 +11,7 @@ describe("外观选项选中态", () => {
   it("选中项画 --ring-select、带对勾、不铺底", () => {
     expect(rule(".appr-opt.on {")).toContain("box-shadow: var(--ring-select)");
     expect(rule(".appr-opt.on {")).not.toMatch(/background/);
-    expect(rule(".appr-opt.on::after")).toContain('content: "✓"');
+    expect(rule(".appr-opt.on::after")).toMatch(/content: "";.*background: var\(--brand-deep\);.*-webkit-mask: url\(/);
   });
   it("描边所用 token 在深色里有自己的值", () => {
     expect(dark).toMatch(/--brand-line:\s*#[0-9a-f]{3,8}/i);

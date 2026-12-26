@@ -32,7 +32,7 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import BackToList,{开票叫财务Provider} from '@/components/BackToList';import {ListMemory} from '@/components/ListReturn';
     window.__去=(h)=>{history.pushState(null,'',h);window.dispatchEvent(new Event('nav'))};
-    function App(){const p=usePathname();return <BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><ListMemory/><span id="here">{p}</span><开票叫财务Provider value={!!window.__财务}>{p.startsWith('/customers/')&&<BackToList/>}</开票叫财务Provider></BusinessProvider>}
+    function App(){const p=usePathname();return <BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><ListMemory/><span id="here">{p}</span><开票叫财务Provider value={!!window.__财务}>{p.startsWith('/customers/')&&<BackToList/>}{(p==='/projects'||p==='/leads')&&<BackToList 不看最近/>}</开票叫财务Provider></BusinessProvider>}
     createRoot(document.getElementById('root')).render(<App/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -74,6 +74,15 @@ it("公海、渠道列表进来照旧（带页码）；客户之间按箭头换�
   expect(await 走(["/channels", "/invoicing", "/customers/c1", "/customers/c2"])).toEqual({ 字: "返回开票", 去: "/invoicing" });
   // 回到开票再从渠道进同一位：按这一次的来处
   expect(await 走(["/invoicing", "/customers/c1", "/channels", "/customers/c1"])).toEqual({ 字: "返回渠道列表", 去: "/channels" });
+});
+
+it("复盘点去项目页：返回回到复盘（带原来的页签）", async () => {
+  expect(await 走(["/overview?tab=talk", "/projects?ownerId=u1"])).toEqual({ 字: "返回复盘", 去: "/overview?tab=talk" });
+});
+
+it("项目和新线索不互指：线索页回项目，再回项目页还是回原来的复盘", async () => {
+  expect(await 走(["/overview", "/projects", "/leads"])).toEqual({ 字: "返回项目列表", 去: "/projects" });
+  expect(await 走(["/overview", "/projects", "/leads", "/projects"])).toEqual({ 字: "返回复盘", 去: "/overview" });
 });
 
 async function 字(记?: string) {

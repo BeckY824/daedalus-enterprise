@@ -6,16 +6,17 @@
  * 录完 / 删完刷新页面，列表上的「当前投入」「投入产出比」跟着变。
  * 右上「编辑」只给能管渠道的人（10-30 B1，channel-stats.ts 的 能管渠道）：不给 onEdit 就不摆。
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Descriptions, Drawer, Form, Input, Skeleton, Space, Tag, Tooltip } from "antd";
+import { Button, Descriptions, Form, Input, Skeleton, Space, Tag, Tooltip } from "antd";
 import AmountInput, { 金额框挡住话, 金额认不出 } from "@/components/AmountInput";
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, PlusOutlined } from "@/components/icons";
 import type { Dayjs } from "dayjs";
 import DatePicker from "@/components/BusinessDatePicker";
 import CurrencySelect from "@/components/CurrencySelect";
 import { UserCell } from "@/components/ui";
 import InlineConfirm from "@/components/InlineConfirm";
+import { MetricStrip, Section, SideDrawer, type Metric } from "@/components/kit";
 import SaveButton from "@/components/SaveButton";
 import { useBusiness } from "@/lib/business-client";
 import { 合计文字 } from "@/lib/currency";
@@ -199,68 +200,49 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
   };
   const 钱 = (x: { 币种: string; 合计: number }[] | undefined) => (x && x.length ? 合计文字(x, b.currency) : "—");
 
+  /* 基本信息里能补的空项合成一句「还没填：…」（用户 12-25 一轮审看：抽屉不要框中框、空值不铺一片「—」），不再一项一个「—」 */
+  const 两层 = row.mainId !== undefined;
+  const 子 = 两层 ? (row.platform ? 子渠道名(row.name, row.platform) : "") : row.platform ? 拆来源(row.name, row.platform) : "";
+  const 没填 = [
+    ...(row.attr ? [] : ["渠道属性"]),
+    ...(两层 && !row.strategies?.length ? ["运营策略"] : []),
+    ...(row.endDate ? [] : ["结束日期"]),
+    ...(row.remark ? [] : ["备注"]),
+  ];
+  const 数条: Metric[] = [
+    { key: "线索", 标签: "关联线索", 数: <>{数(s, "关联线索")}{已流失话(s?.已流失) && <span className="muted chan-num-note" title={已流失公式}>{已流失话(s?.已流失)}</span>}</> },
+    { key: "商机", 标签: "关联商机", 数: 数(s, "关联商机") },
+    { key: "订单", 标签: "关联订单", 数: 数(s, "关联订单") },
+    { key: "成交", 标签: "累计成交", 数: !s?.累计成交?.length ? 无 : <>{s.累计成交.map((x, i) => <Fragment key={x.币种}>{i > 0 && " · "}<span className="nowrap">{钱([x])}</span></Fragment>)}{!!s.累计成交待核 && <span className="muted chan-num-note" title={待核旁注(s.累计成交待核)}>{待核旁注(s.累计成交待核)}</span>}</> },
+  ];
+
   return (
-    <Drawer
+    <SideDrawer
       open
+      宽={640}
+      rootClassName="chan-drawer"
       onClose={onClose}
       keyboard={!录}
       title={<span className="chan-full" title={row.name}><span>{row.name}</span>{!渠道启用(row) && <Tag style={{ margin: 0, flex: "none" }}>已停用</Tag>}</span>}
-      styles={{ wrapper: { width: "min(560px, 100vw)" } }}
       destroyOnHidden
     >
-      {/* U-渠道-01（10-31 会议）：基本信息、统计、投入记录各成一块，块里单列排，不分两栏 */}
-      <section className="chan-block wmod-in" aria-label="基本信息">
-      <div className="section-title chan-block-h">
-        <span>基本信息</span>
-        {onEdit && <Button size="small" type="text" icon={<EditOutlined />} onClick={onEdit}>编辑</Button>}
-      </div>
+      {/* 顶上一条数字，下面纸面分组：小标题 + 细线，不套框（用户 12-25 一轮审看） */}
+      <section aria-label="统计">
+      <Section 标题={`统计 · ${时段名 ?? "全部时间"}`}>
+      <div className="chan-drawer-nums"><MetricStrip label="渠道数字" 项={数条} /></div>
       <Descriptions
         className="chan-desc"
         size="small"
         colon={false}
-        column={1}
+        layout="vertical"
+        column={{ xs: 2, sm: 2, md: 3 }}
         items={[
-          { key: "attr", label: "渠道属性", children: row.attr ?? 无 },
-          ...(row.mainId !== undefined
-            ? [
-                // 企业版渠道两层（11-08）：主渠道 / 子渠道，子渠道留空 = 单一入口
-                { key: "platform", label: "主渠道", children: row.platform ?? 无 },
-                { key: "source", label: "子渠道", children: (row.platform ? 子渠道名(row.name, row.platform) : "") || 无 },
-                ...(row.strategies?.length ? [{ key: "strategies", label: "运营策略", children: <span className="chan-desc-wrap">{row.strategies.join("、")}</span> }] : []),
-              ]
-            : [
-                { key: "platform", label: "渠道名称", children: row.platform ?? 无 },
-                { key: "source", label: "来源", children: row.platform ? 拆来源(row.name, row.platform) : 无 },
-              ]),
-          // 主渠道停了：下面的子渠道一起算停用（P-渠道-13），写明是主渠道停的
-          { key: "active", label: "渠道状态", children: 渠道状态文字(row) },
-          { key: "createdAt", label: "创建日期", children: fmtDate(row.createdAt) },
-          { key: "endDate", label: "结束日期", children: row.endDate ? fmtDate(row.endDate) : 无 },
-          { key: "days", label: "累计运营天数", children: `${s?.累计运营天数 ?? 0} 天` },
-          ...(不问归属 ? [] : [{ key: "owner", label: "负责人", children: <UserCell name={row.channelOwnerName} size={20} /> }]),
-          { key: "createdBy", label: "创建人", children: row.createdByName ?? 无 },
-          ...(row.remark ? [{ key: "remark", label: "备注", span: "filled" as const, children: <span className="chan-desc-wrap">{row.remark}</span> }] : []),
-        ]}
-      />
-
-      </section>
-
-      <section className="chan-block wmod-in" aria-label="统计">
-      <div className="section-title chan-block-h"><span>统计 · {时段名 ?? "全部时间"}</span></div>
-      <Descriptions
-        className="chan-desc"
-        size="small"
-        colon={false}
-        column={1}
-        items={[
-          // 关联线索 = 在线索阶段、没流失的；有效线索同看板，一条都没判过写「—」（客户 11-18 第 10 题 A）
-          { key: "线索", label: "关联线索", children: <>{数(s, "关联线索")}{已流失话(s?.已流失) && <span className="muted chan-num-note" title={已流失公式}>{已流失话(s?.已流失)}</span>}</> },
+          // 有效线索同看板，一条都没判过写「—」（客户 11-18 第 10 题 A）
           { key: "有效", label: "有效线索", children: 有效线索显示(s) ?? <span className="muted" title="这批线索销售还没在线索验证里判过">—</span> },
-          { key: "商机", label: "关联商机", children: 数(s, "关联商机") },
-          { key: "订单", label: "关联订单", children: 数(s, "关联订单") },
           { key: "项目", label: "关联项目", children: 数(s, "关联项目") },
           { key: "线索转商机", label: "线索→商机", children: 转(s?.线索转商机) },
           { key: "商机转订单", label: "商机→订单", children: 转(s?.商机转订单) },
+          { key: "投入", label: "当前投入", children: !s?.当前投入?.length ? 无 : 钱(s?.当前投入) },
           { key: "比", label: "投入产出比", children: s?.产出比 ?? 空因(s?.产出比说明) },
           ...(同名分布 !== undefined
             ? [{
@@ -268,7 +250,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
                 label: "同名渠道产出比",
                 span: "filled" as const,
                 children: 同名分布 ? (
-                  <span>
+                  <span className="chan-desc-wrap">
                     平均值 {同名分布.平均} · 最高值 {同名分布.最高} · 最低值 {同名分布.最低}
                     <span className="muted">（「{row.platform ?? row.name}」下 {同名分布.个数} 个来源能算）</span>
                   </span>
@@ -277,23 +259,49 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
                 ),
               }]
             : []),
-          // 没数的「—」和别的空值一个色（--empty-fg，D02），不用墨色
-          { key: "成交", label: "累计成交", span: "filled", children: !s?.累计成交?.length ? 无 : <>{钱(s?.累计成交)}{!!s?.累计成交待核 && <span className="muted chan-num-note" title={待核旁注(s.累计成交待核)}> · {待核旁注(s.累计成交待核)}</span>}</> },
-          { key: "投入", label: "当前投入", span: "filled", children: !s?.当前投入?.length ? 无 : 钱(s?.当前投入) },
         ]}
       />
+      </Section>
       </section>
 
-      <section className="chan-block wmod-in" aria-label="投入记录">
+      <section aria-label="基本信息">
+      <Section 标题="基本信息" 动作={onEdit && <Button size="small" type="text" icon={<EditOutlined />} onClick={onEdit}>编辑</Button>}>
+      <Descriptions
+        className="chan-desc"
+        size="small"
+        colon={false}
+        layout="vertical"
+        column={{ xs: 2, sm: 2, md: 2 }}
+        items={[
+          ...(row.attr ? [{ key: "attr", label: "渠道属性", children: row.attr }] : []),
+          // 企业版渠道两层（11-08）：主渠道 / 子渠道，子渠道留空 = 单一入口
+          { key: "platform", label: 两层 ? "主渠道" : "渠道名称", children: row.platform ?? 无 },
+          ...(子 ? [{ key: "source", label: 两层 ? "子渠道" : "来源", children: 子 }] : []),
+          ...(两层 && row.strategies?.length ? [{ key: "strategies", label: "运营策略", children: <span className="chan-desc-wrap">{row.strategies.join("、")}</span> }] : []),
+          // 主渠道停了：下面的子渠道一起算停用（P-渠道-13），写明是主渠道停的
+          { key: "active", label: "渠道状态", children: 渠道状态文字(row) },
+          { key: "createdAt", label: "创建日期", children: fmtDate(row.createdAt) },
+          ...(row.endDate ? [{ key: "endDate", label: "结束日期", children: fmtDate(row.endDate) }] : []),
+          { key: "days", label: "累计运营天数", children: `${s?.累计运营天数 ?? 0} 天` },
+          ...(不问归属 ? [] : [{ key: "owner", label: "负责人", children: <UserCell name={row.channelOwnerName} size={20} /> }]),
+          { key: "createdBy", label: "创建人", children: row.createdByName ?? 无 },
+          ...(row.remark ? [{ key: "remark", label: "备注", span: "filled" as const, children: <span className="chan-desc-wrap">{row.remark}</span> }] : []),
+        ]}
+      />
+      {没填.length > 0 && (
+        onEdit
+          ? <button type="button" className="link-plain chan-drawer-blank" onClick={onEdit}>还没填：{没填.join("、")}</button>
+          : <p className="muted chan-drawer-blank">还没填：{没填.join("、")}</p>
+      )}
+      </Section>
+      </section>
 
-      <div className="section-title chan-block-h">
-        <span>投入记录{投入 && 投入.length > 0 && <span className="chan-count">（{投入.length}）</span>}</span>
-        {能录 && !录 && (
-          <Button size="small" type="text" icon={<PlusOutlined />} onClick={() => set录(true)}>
-            录一笔投入
-          </Button>
-        )}
-      </div>
+      <section aria-label="投入记录">
+      <Section
+        标题="投入记录"
+        数={投入 && 投入.length > 0 ? 投入.length : undefined}
+        动作={能录 && !录 && <Button size="small" type="text" icon={<PlusOutlined />} onClick={() => set录(true)}>录一笔投入</Button>}
+      >
       {/* 只能看的人说一句为什么没有「录一笔投入」，免得以为按钮丢了 */}
       {!能录 && 不能录因 && 投入 !== null && <div className="muted" style={{ margin: "4px 0 8px", fontSize: 12 }}>{不能录因}</div>}
 
@@ -374,7 +382,8 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
           ))}
         </ul>
       )}
+      </Section>
       </section>
-    </Drawer>
+    </SideDrawer>
   );
 }

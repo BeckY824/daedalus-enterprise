@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button, Card, Modal, Tag, Tooltip } from "antd";
-import { GlobalOutlined } from "@ant-design/icons";
+import { GlobalOutlined } from "@/components/icons";
 import { useBusiness } from "@/lib/business-client";
 import { useJob, clearJob } from "@/lib/ai-jobs";
 import ResearchRun from "@/components/research/ResearchRun";

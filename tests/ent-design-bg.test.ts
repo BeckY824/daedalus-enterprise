@@ -24,17 +24,18 @@ const 有规则 = (选择器: string, 体片: string) => {
 describe("D-1 底子：去卡影、圆角 20、看板列、390 顶栏", () => {
   const 根 = 根变量();
 
-  it(":root 卡片外框 --field-line + 很淡的影（D-55）；--r-mod 就是 --r-card（20）；页面底白、左栏浅灰、浮层底白", () => {
+  it(":root 卡片外框 --line（12-25 改版）+ 很淡的影（D-55）；--r-mod 就是 --r-card（16）；页面底白、左栏浅灰、浮层底白", () => {
     expect(根.get("--shadow-card")).toBe("0 1px 2px rgb(0 0 0 / var(--card-raise-a))");
     expect(根.get("--card-raise-a")).toBe("0.04");
-    expect(根.get("--card-line")).toBe("var(--field-line)");
-    expect(根.get("--line"), "行线、分隔线不跟着卡边变深").toBe("#e3e3e8");
+    expect(根.get("--card-line")).toBe("var(--line)");
+    expect(根.get("--line"), "行线、分隔线和卡边同一条细线").toBe("#e3e3e8");
     expect(根.get("--r-mod")).toBe("var(--r-card)");
-    expect(根.get("--r-card")).toBe("20px");
+    expect(根.get("--r-card")).toBe("16px");
     expect(根.get("--page-bg")).toBe("var(--panel)");
     expect(根.get("--rail-bg")).toBe("var(--workbench)");
     expect(根.get("--mod-line")).toBe("var(--line)");
-    expect(根.get("--pop-bg")).toBe("var(--panel)");
+    expect(根.get("--pop-bg"), "玻璃版浮层半透明（12-25 改版）；系统减少透明度时退回实底").toBe("rgb(255 255 255 / 97%)");
+    有规则("html:root:not([data-mode=\"dark\"])", "--pop-bg: var(--panel)");
   });
 
   it("16a 卡片和列表表格卡读 --r-mod，不再借浮层的 --r-pop", () => {
@@ -52,9 +53,8 @@ describe("D-1 底子：去卡影、圆角 20、看板列、390 顶栏", () => {
     expect(themeConfig.components!.Table!.headerBorderRadius).toBe(px);
   });
 
-  it("分段钮（.cd-seg）选中：一圈 1px --line、字重 600；暗黑下比轨道亮（不读 --panel）", () => {
-    有规则(`${现状} .cd-seg > button.on`, "box-shadow: 0 0 0 1px var(--line); font-weight: var(--fw-strong)");
-    有规则(`${现状}[data-mode="dark"] .cd-seg > button.on`, "background: color-mix(in srgb, var(--ink) 10%, var(--hover))");
+  it("分段钮（.cd-seg）选中：下划短线（--tab-mark）、正文色、字重 600，不填底不描框（12-25 改版：切换＝下划短线）", () => {
+    有规则(".cd-seg > button.on", "background: var(--tab-mark); border-radius: 0; color: var(--ink); font-weight: var(--fw-strong)");
   });
 
   it("复盘任务看板列不铺灰底", () => {
@@ -83,8 +83,8 @@ describe("D-1 底子：去卡影、圆角 20、看板列、390 顶栏", () => {
     expect(暗).not.toMatch(/--page-bg\s*:/);
     expect(暗).not.toMatch(/--rail-bg\s*:/);
     expect(暗).toContain("--workbench: #0f1115; --panel: #171a1f;");
-    // 卡片外框暗黑同一写法：--field-line #3a3f48 + 影的透明度 .30
-    expect(暗).toContain("--card-line: var(--field-line);");
+    // 卡片外框暗黑同一写法：--line + 影的透明度 .30
+    expect(暗).toContain("--card-line: var(--line);");
     expect(暗).toContain("--card-raise-a: 0.3;");
     expect(暗).toContain("--shadow-card: 0 1px 2px rgb(0 0 0 / var(--card-raise-a));");
   });
@@ -93,7 +93,7 @@ describe("D-1 底子：去卡影、圆角 20、看板列、390 顶栏", () => {
     有规则(".rail", "background: var(--rail-bg)");
     expect(净).not.toMatch(/html \.rail\s*\{/);
     // 12-07 方案 C：磨砂只许在小浮层（见 appearance.test 的名单），左栏相关规则里不许有
-    const 带磨砂 = [...净.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /backdrop-filter/.test(m[2]));
+    const 带磨砂 = [...净.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /backdrop-filter/.test(m[2]) && !m[2].includes("var(--shell-blur, none)")); // 12-25 玻璃版外壳的模糊另算（只走 --shell-blur）
     for (const m of 带磨砂) expect(m[1], "磨砂不许落在左栏上").not.toMatch(/\.rail\b/);
     // 选择器落在左栏本身（最后一段是 .rail）的规则，底色只许是 --rail-bg
     const 左栏本身 = [...净.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => m[1].split(",").some((x) => /\.rail\s*$/.test(x.trim())) && /background(-color)?\s*:/.test(m[2]));
@@ -132,7 +132,7 @@ describe("暗黑下的 antd 浮层和分段、页签", () => {
     expect(i, "暗黑主块").toBeGreaterThan(-1);
     const 块 = 暗.slice(i, 暗.indexOf("}", i));
     expect(块).toContain("--mod-line: var(--line-soft)");
-    expect(块).toContain("--pop-bg: #1d2026");
+    expect(块).toContain("--pop-bg: rgb(29 32 38 / 97%)");
     expect(块).toContain("--shadow-pop: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.5)");
     expect(块, "浮层底不能和页面底同色").not.toContain("--pop-bg: #171a1f");
     // 不能再挂在 data-skin / data-paper 条件上（那两个开关已删，挂上就永远不生效）

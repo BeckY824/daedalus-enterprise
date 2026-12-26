@@ -1,12 +1,13 @@
 "use client";
 
+import BackToList from "@/components/BackToList";
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useListKeep } from "@/lib/list-keep";
 import { 空显 } from "@/lib/empty-value";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { App, Button, Space, Avatar, Tag, Tooltip } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
+import { PlusOutlined } from "@/components/icons";
 import CopyValue from "@/components/CopyValue";
 import ResetFilters from "@/components/ResetFilters";
 import { 列表不问归属ID } from "@/lib/solo";
@@ -14,6 +15,7 @@ import { 关系候选 } from "@/lib/business-config";
 import ListSearch from "@/components/ListSearch";
 import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
+import { 全列手机卡 } from "@/components/DataListCards";
 import ContactForm from "../customers/[id]/ContactForm";
 import { deleteUnassignedContact, restoreContact } from "../customers/[id]/actions";
 import { 删完提示 } from "../customers/[id]/useContactRemoval";
@@ -212,6 +214,7 @@ function ContactsView({
         选完之后用的是记录页那张同一个表单（components 只有一份）。
       */}
       <PageHead
+        返回={<BackToList 不看最近 />}
         title="联系人"
         subtitle="档案里的联系人"
         extra={
@@ -237,6 +240,16 @@ function ContactsView({
         空库={全部行.length === 0 && !keyword}
         列={列表}
         行={rows}
+        // 手机一人一张卡：姓名和「关键」同一行，名字长了省略名字、标签不掉下去
+        手机卡={全列手机卡(列表, {
+          空不画: true,
+          名: (r) => (
+            <span className="ct-card-name">
+              <span>{空显(r.name)}</span>
+              {r.isPrimary && <Tag className="tag-key">关键</Tag>}
+            </span>
+          ),
+        }, ["name"])}
         // 未归属的人没有「他的客户」可去：点开就地编辑，在框里挂回某位或彻底删除；只读角色不给点（框里全是写，点了必被拒）
         行链接={(r) => (r.未归属 ? "" : `/customers/${r.customerId}`)}
         行点击={只能看 ? undefined : (r) => set在改(r)}
