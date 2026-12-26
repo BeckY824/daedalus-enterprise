@@ -72,11 +72,13 @@ for (const width of [1366, 390]) {
   it(`${width}：置顶在问候语前面，多条汇总一行、展开后每条名字 + 时限 + 两颗浅雾灰按钮同一行；首屏看得到、不横滚`, async () => {
     const { page, errors } = await 打开(两条, width);
     try {
-      // 方案 C：同类多条汇总成一行，点「查看并处理 (N) ▾」才逐条列；汇总条单行（≤42 高）
+      // 方案 C：同类多条汇总成一行，点「查看并处理 (N) ▾」才逐条列；电脑单行（≤42 高）。
+      // 12-26 起手机首页顶部条字放不下就折行、不省略，钮挤不下换到下一行（≤72 高 = 最多两行）
       const 行们 = page.getByTestId("home-giveup-row");
       expect(await 行们.count()).toBe(0);
       const 汇 = (await page.getByTestId("home-giveup-sum").boundingBox())!;
-      expect(汇.height).toBeLessThanOrEqual(42);
+      expect(汇.height).toBeLessThanOrEqual(width < 768 ? 72 : 42);
+      expect(await page.locator("[data-testid=home-giveup-sum] .sc-bar-text").evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
       expect(await page.getByTestId("home-giveup-sum").innerText()).toContain("2 条新分到你");
       await page.getByTestId("home-giveup-toggle").click();
       expect(await 行们.count()).toBe(2);
@@ -92,10 +94,13 @@ for (const width of [1366, 390]) {
         expect(键.x + 键.width).toBeLessThanOrEqual(width);
         expect(键.y + 键.height).toBeLessThanOrEqual(width < 768 ? 812 : 800);
       }
-      // 每条单行：名字和按钮同一行
+      // 电脑每条单行（名字和按钮同一行）；手机每条两颗钮同排、名字写全
       const 名 = (await page.locator(".home-giveup-t").first().boundingBox())!;
       const 放 = (await page.getByTestId("home-giveup-open").first().boundingBox())!;
-      expect(放.y).toBeLessThan(名.y + 名.height);
+      const 去 = (await page.getByTestId("home-giveup-go").first().boundingBox())!;
+      expect(Math.abs(去.y - 放.y)).toBeLessThanOrEqual(0.5);
+      if (width >= 768) expect(放.y).toBeLessThan(名.y + 名.height);
+      expect(await page.locator(".home-giveup-t").first().evaluate((e) => getComputedStyle(e).overflow === "visible" || e.scrollWidth <= e.clientWidth)).toBe(true);
       expect(await 不溢出(page)).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -178,15 +183,22 @@ it("[3703 实操 11-21] 首页（dashboard/page.tsx）企业版一直挂置顶�
   expect(首页).not.toMatch(/(能放弃们|共享待确认们|划转们)\.length \?/);
 });
 
-it("390：只有 1 条时单行（高 ≤42）、名字省略号、两颗按钮都在视口内且点击区 ≥32", async () => {
+it("390：只有 1 条时名字折行写全、不省略，两颗按钮换到下一行同排靠右、在视口内且点击区 ≥32", async () => {
   const { page, errors } = await 打开([两条[0]], 390);
   try {
     expect(await page.getByTestId("home-giveup-sum").count()).toBe(0);
     const 行 = page.getByTestId("home-giveup-row");
     expect(await 行.count()).toBe(1);
-    expect((await 行.boundingBox())!.height).toBeLessThanOrEqual(42);
-    const 名 = await page.locator(".home-giveup-t").evaluate((e) => ({ 溢出: e.scrollWidth > e.clientWidth, 省略号: getComputedStyle(e).textOverflow === "ellipsis" }));
-    expect(名, JSON.stringify(名)).toEqual({ 溢出: true, 省略号: true });
+    const 盒 = (await 行.boundingBox())!;
+    expect(盒.height).toBeLessThanOrEqual(132);
+    const 名 = await page.locator(".home-giveup-t").evaluate((e) => ({ 藏: e.scrollWidth - e.clientWidth, 折: getComputedStyle(e).whiteSpace }));
+    expect(名, JSON.stringify(名)).toEqual({ 藏: 0, 折: "normal" });
+    expect(await 行.innerText()).toContain(长名);
+    const 字 = (await page.locator(".home-giveup-t").boundingBox())!;
+    const 去 = (await page.getByTestId("home-giveup-go").boundingBox())!, 放 = (await page.getByTestId("home-giveup-open").boundingBox())!;
+    expect(去.y).toBeGreaterThanOrEqual(字.y + 字.height);
+    expect(Math.abs(去.y - 放.y)).toBeLessThanOrEqual(0.5);
+    expect(盒.x + 盒.width - (放.x + 放.width)).toBeLessThanOrEqual(16);
     for (const id of ["home-giveup-go", "home-giveup-open"]) {
       const 键 = (await page.getByTestId(id).boundingBox())!;
       expect(键.height).toBeGreaterThanOrEqual(32);

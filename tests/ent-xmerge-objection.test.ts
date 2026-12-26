@@ -386,6 +386,7 @@ describe("阶段 4 ⑦：E-484 第 3 条，撤回时终止异议", () => {
     const 异议人收 = await raw.entNotice.findMany({ where: { userId: 丙.id, kind: { in: [项目合并通知种类, "异议"] }, dedupeKey: { not: { startsWith: "merge-project:" } } } });
     expect(异议人收.filter((n) => n.dedupeKey !== `objection:${行!.id}`)).toHaveLength(1);
     expect(异议人收.find((n) => n.dedupeKey === `merge-project-undo:${mergeId}`)?.body).toContain("因撤回终止");
+    expect((await raw.entNotice.findFirst({ where: { userId: 线总.id, dedupeKey: `objection-void:${行!.id}:judge` } }))?.link).toBe(`/objections?o=${行!.id}`);
     expect(await raw.entNotice.count({ where: { userId: 线总.id, dedupeKey: `objection-void:${行!.id}:judge` } })).toBe(1);
     expect(await raw.auditLog.count({ where: { action: "merge-objection-end" } })).toBe(2);
   });

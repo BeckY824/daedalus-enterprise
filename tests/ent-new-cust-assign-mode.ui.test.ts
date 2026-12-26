@@ -112,9 +112,13 @@ it("市场成员：摆「项目分配方式」，只给指定 / 自动 / 暂不�
         const body = document.querySelector(".ant-modal-body") as HTMLElement;
         const 们 = ["cust-assign-mode", "cust-bizline-prefill-why"].map((id) => document.querySelector(`[data-testid='${id}']`) as HTMLElement);
         const 出格 = 们.some((x) => x.getBoundingClientRect().right > s.getBoundingClientRect().right + 0.5 || x.scrollWidth > x.clientWidth);
-        return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
+        // 底栏是贴着弹窗两边的通栏（26-kit），比表宽出弹窗内边距是定过的：表里其余的照旧一个像素不许出右边，底栏两边要正好贴弹窗
+        const 右 = s.getBoundingClientRect().right;
+        const 表出 = [...s.querySelectorAll<HTMLElement>("*")].filter((x) => !x.closest(".cr-foot") && x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().right > 右 + 0.5).length;
+        const 脚 = s.querySelector(".cr-foot")!.getBoundingClientRect(); const 窗 = document.querySelector(".ant-modal-container")!.getBoundingClientRect();
+        return { 表: 表出, 脚左: Math.round(脚.left - 窗.left), 脚右: Math.round(窗.right - 脚.right), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
       });
-      expect(量, `${w}`).toEqual({ 表: 0, 体: 0, 页: 0, 出格: false });
+      expect(量, `${w}`).toEqual({ 表: 0, 脚左: 0, 脚右: 0, 体: 0, 页: 0, 出格: false });
     } finally { await page.close(); }
   }
 });

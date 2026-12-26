@@ -6,7 +6,7 @@
  * 企业版只用项目（10-26「线索也要去项目里面作为三阶段」）：分的是线索阶段的项目，传 projectId；老的 Lead 传 leadId，两条路配额、留痕一样。
  * 规则判断（谁能分、能分给谁、算不算数）都在 lib/enterprise/lead-assign.ts 的纯函数里，这里读库、写库、留痕。
  */
-import { 原因填写开着, 收可不填原因 } from "@/lib/enterprise/reason-text-db";
+import { 原因填写开着, 收可不填原因 } from "@/lib/enterprise/reason-text-db"; import { 按客户打过码, 名字打码器, 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 同线可选人, 各对象的线 } from "@/lib/enterprise/owner-same-line-pick";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
@@ -17,6 +17,7 @@ import { 市场判定开着, 写市场判定开关 } from "@/lib/enterprise/mark
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
 import { 待认领提醒开关key } from "@/lib/enterprise/pending-claim-remind-core";
 import { revalidatePath } from "next/cache";
+import { 部门路径 } from "@/lib/enterprise/settings-page";
 import { 分段查 } from "@/lib/sql-chunk";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { requireUser, type SessionUser } from "@/lib/auth";
@@ -590,7 +591,7 @@ export async function 分配带走的项目(projectIds: string[], 接手人?: st
       const 看 = await 分前看({ projectId: id }, org);
       if (看.ok && (接手人 !== undefined || 按区域 || 是业务线(看.线))) 能分的.push(id);
     }
-    return await 看全部(async () => {
+    const 打 = await 名字打码器(); return await 看全部(async () => { // T-1099：在 看全部 外认人，一次几位客户也按每位认
       // 老客户重复咨询的线索分出去客户不动（重复咨询不转客户），不算进会一起转走的
       const 行 = (await prisma.project.findMany({ where: { id: { in: 能分的 } }, select: { id: true, source: true, customerId: true, ownerId: true, awaitAssignAt: true, pooledAt: true, customer: { select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } } } }));
       const 会转: typeof 行 = [];
@@ -601,7 +602,7 @@ export async function 分配带走的项目(projectIds: string[], 接手人?: st
         if (市场转 || (c.salesOwnerId !== 接手人 && (接手人 === undefined || 是销售角色(org, 接手人)) && (await 客户是豁免带来的(prisma, p, c)))) 会转.push(p);
       }
       const 客户们 = [...new Map(会转.map((p) => [p.customer.id, p.customer])).values()];
-      return 分配带走的同事项目(客户们, 接手人 ?? "", ids);
+      return 分配带走的同事项目(客户们, 接手人 ?? "", ids, 打);
     });
   } catch {
     return 不弹;
@@ -1127,6 +1128,7 @@ export async function 批量客户自动分配预看(customerIds: string[]): Pro
     if (!勾.ok) return 勾;
     const 们 = await prisma.customer.findMany({ where: { id: { in: 勾.ids } }, select: 看客户字段 });
     const 按id = new Map(们.map((c) => [c.id, c]));
+    const 打 = await 名字打码器(); // T-1099
     const 可: string[] = [];
     const 不可: { customerId: string; name: string; error: string }[] = [];
     const 默认线们 = new Set<线 | null>();
@@ -1135,7 +1137,7 @@ export async function 批量客户自动分配预看(customerIds: string[]): Pro
       if (!c) { 不可.push({ customerId: id, name: "（看不到这位）", error: 客户看不到话 }); continue; }
       const 能 = await 能自动分配客户(me, org, c);
       if (能.ok) 可.push(id);
-      else 不可.push({ customerId: id, name: 公海名打码(客户显名(c), !!c.pool), error: 能.error });
+      else 不可.push({ customerId: id, name: 打.名(公海名打码(客户显名(c), !!c.pool), id), error: 能.error });
       const 定向项目 = await 要按方向指定(me, org, c);
       if (定向项目) 默认线们.add((await 客户默认分配方向(org, c.id, me.id, 定向项目)).线);
     }
@@ -1172,7 +1174,8 @@ async function 批量客户自动分配内(customerIds: string[], 原因?: strin
     const 选 = (await 收可不填原因(原因, "转让")) ?? (await 选的原因("transfer", 原因));
     if (!选.ok) return 选;
     // 结果表里叫这位（11-19 客户名称选填：没全称按简称 → 客户编号叫）
-    const 名 = new Map((await prisma.customer.findMany({ where: { id: { in: 勾.ids } }, select: { ...显名列, pool: { select: { customerId: true } } } })).map((c) => [c.id, 公海名打码(客户显名(c), !!c.pool)]));
+    const 打 = await 名字打码器(); // T-1099
+    const 名 = new Map((await prisma.customer.findMany({ where: { id: { in: 勾.ids } }, select: { ...显名列, pool: { select: { customerId: true } } } })).map((c) => [c.id, 打.名(公海名打码(客户显名(c), !!c.pool), c.id)]));
     const 结果: 批量客户自动分配行[] = [];
     const 通知条: 分配条[] = [];
     for (const id of 勾.ids) {
@@ -1581,13 +1584,13 @@ export async function 设配额(userId: string, quota: number | null): Promise<�
 export async function 我分出去的线索(): Promise<分出去的线索[] | null> {
   const me = await 进门();
   if (!me) return null;
-  return 我分出去的(me.id);
+  return 名字打过码(await 我分出去的(me.id));
 }
 
 export type 分配情况 = {
   userId: string;
   name: string;
-  line: string | null;
+  line: string | null; /** 部门带上级路径（定稿 3c 名单列）；没部门不带 */ 部门路径?: string;
   已分: number; /** 其中夜间、休息日接的 */ 夜间: number;
   /** 生效配额 = 设的每月配额 + 本月加额；没设 = null。规则里选了「不设配额」也是 null（不限） */
   配额: number | null;
@@ -1676,7 +1679,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
     .filter((m) => 人.has(m.userId))
     .sort((a, b) => 人.get(a.userId)!.createdAt.getTime() - 人.get(b.userId)!.createdAt.getTime())
     .map((m) => ({
-      userId: m.userId, name: 人.get(m.userId)!.name, line: m.line,
+      userId: m.userId, name: 人.get(m.userId)!.name, line: m.line, ...(m.deptId ? { 部门路径: 部门路径([...org.部门.values()], m.deptId) } : {}),
       已分: 数.get(m.userId) ?? 0, 夜间: 夜们.get(m.userId) ?? 0,
       配额: 不限额 ? null : 生效配额(额.get(m.userId) ?? null, 加额.get(m.userId) ?? 0),
       设的配额: 限额开 ? 额.get(m.userId) ?? null : null, ...不显配额标(),

@@ -146,8 +146,12 @@ it.each([1024, 1280, 1366])("Windows %ipx：客户地址三格 + 长城市名不
     const 量 = await page.evaluate(() => {
       const s = document.querySelector(".cr-sheet") as HTMLElement;
       const body = document.querySelector(".ant-modal-body") as HTMLElement;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth };
+      // 12-26 起底下的按钮条贴着弹窗两边（.cr-foot 两侧负外边距）：它单独量、要和弹窗框左右对齐；表里别的东西一样不许出框
+      const 右 = s.getBoundingClientRect().right;
+      const 出框 = [...s.querySelectorAll<HTMLElement>("*")].filter((e) => !e.closest(".cr-foot") && e.getClientRects().length && e.getBoundingClientRect().right > 右 + 0.5).map((e) => e.className);
+      const 框 = document.querySelector(".ant-modal-container")!.getBoundingClientRect(), 脚 = s.querySelector(".cr-foot")!.getBoundingClientRect();
+      return { 出框, 脚左: Math.round(脚.left - 框.left), 脚右: Math.round(框.right - 脚.right), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth };
     });
-    expect(量).toEqual({ 表: 0, 体: 0, 页: 0 });
+    expect(量).toEqual({ 出框: [], 脚左: 0, 脚右: 0, 体: 0, 页: 0 });
   } finally { await page.close(); }
 });

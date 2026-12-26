@@ -318,9 +318,9 @@ test("推荐链上的客户，详情页要能看出上下游与归属", async ({
   test.skip(企业版, "企业版客户页只留基础信息、联系人、关联项目，不摆推荐关系（RecordView.tsx 推荐节）");
   await 登录(page);
   await page.goto("/customers");
-  await page.getByPlaceholder("姓名 / 电话 / 公司 / 行业").fill("链条3号");
+  await page.getByPlaceholder("姓名 / 电话 / 公司").fill("链条3号");
   // 工具栏 2026-09-17 起没有「搜索」按钮：关键词回车生效
-  await page.getByPlaceholder("姓名 / 电话 / 公司 / 行业").press("Enter");
+  await page.getByPlaceholder("姓名 / 电话 / 公司").press("Enter");
   await page.waitForURL(/keyword=/);
   await page.reload();
 
@@ -375,7 +375,7 @@ test("刷新后筛选条件要还在，不能白筛一次", async ({ page }) => 
   await 登录(page);
   await page.goto("/customers");
   // 限在 main 里：页面刚流式到达时 body 末尾还有一份 <div hidden> 的同样内容，几百毫秒后才收走
-  const 搜索框 = page.getByRole("main").getByPlaceholder("姓名 / 电话 / 公司 / 行业");
+  const 搜索框 = page.getByRole("main").getByPlaceholder("姓名 / 电话 / 公司");
   await 搜索框.fill("超长");
   // 工具栏 2026-09-17 起没有「搜索」按钮：关键词回车生效
   await 搜索框.press("Enter");
@@ -412,9 +412,9 @@ test("连点两次保存不会建出两条", async ({ page }) => {
   await page.reload();
   // 限定在正文：刷新后流式渲染那一瞬间 body 下还有一份隐藏的同样页面
   const 正文 = page.getByRole("main");
-  await 正文.getByPlaceholder("姓名 / 电话 / 公司 / 行业").fill(`连点${戳}`);
+  await 正文.getByPlaceholder("姓名 / 电话 / 公司").fill(`连点${戳}`);
   // 工具栏 2026-09-17 起没有「搜索」按钮：关键词回车生效
-  await 正文.getByPlaceholder("姓名 / 电话 / 公司 / 行业").press("Enter");
+  await 正文.getByPlaceholder("姓名 / 电话 / 公司").press("Enter");
   await page.waitForURL(/keyword=/);
   await page.reload();
   await expect(正文.locator(".ant-table-row"), "连点两次建出了多条").toHaveCount(1);

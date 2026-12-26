@@ -161,8 +161,15 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
     set暂存了(false);
   }, [全名]);
 
+  /** 只删这台电脑上存的那份、收掉提示，之后打的字照样留草稿（放弃改动、框马上就卸：值变了的 effect 来不及跑） */
+  const 删稿 = useCallback(() => {
+    if (全名) 清草稿(全名);
+    set带回了(null);
+    set暂存了(false);
+  }, [全名]);
+
   const 提示: ReactNode = 带回了 ? <DraftHint 附件={带回了.附件} on清空={清空} 紧凑={紧凑} /> : null;
   /** 输入框右上的轻标：摆在输入框那一格的标签行右端（.draft-tag-item） */
   const 标: ReactNode = 暂存了 ? <DraftTag /> : null;
-  return { 提示, 标, 暂存了, 带回了: !!带回了, 附件: 带回了?.附件 ?? 0, 存好了, 丢掉, 清空 };
+  return { 提示, 标, 暂存了, 带回了: !!带回了, 附件: 带回了?.附件 ?? 0, 存好了, 丢掉, 清空, 删稿 };
 }

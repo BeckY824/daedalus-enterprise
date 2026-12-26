@@ -30,7 +30,7 @@ export default function BriefBody({ brief, records = [] }: { brief: CustomerBrie
       )}
       {brief.talkingPoints.length > 0 && (
         <Section title="这次建议谈">
-          <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 2 }}>
+          <ol style={{ margin: 0, paddingLeft: 20, lineHeight: "var(--lh-loose)" }}>
             {brief.talkingPoints.map((p, i) => (
               <li key={i}>
                 <Rich text={p} byN={byN} />
@@ -85,7 +85,7 @@ function Cite({ r, n }: { r?: BriefRecord; n: number }) {
     <Popover
       placement="top"
       content={
-        <div style={{ maxWidth: 320, fontSize: 13, lineHeight: 1.6 }}>
+        <div style={{ maxWidth: 320, fontSize: 13, lineHeight: "var(--lh)" }}>
           <div style={{ color: "var(--text-muted)", marginBottom: 4 }}>
             {r.date} · {r.label}
           </div>

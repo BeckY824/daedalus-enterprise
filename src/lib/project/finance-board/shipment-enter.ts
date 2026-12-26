@@ -2,12 +2,18 @@
  * 节点走进订单「生产备货」这一刻建一张待备货的发货单并请生产备货（T-1056，定稿二-9 第 1 步：不等负责人先提）。
  * 只管「走进来」：启用前就停在这里的老单没有这一刻，不进任何人的待办；退回来的也不算。总开关关着一次不查不写
  */
+import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
+import { prisma } from "@/lib/prisma";
 import { 看全部, 系统写 } from "@/lib/team-scope";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 指定人们 } from "@/lib/enterprise/finance-people";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
+import { 挂后台推 } from "@/lib/enterprise/notify";
+import { 推通知们 } from "@/lib/enterprise/feishu-push";
 import { 节点序号 } from "../nodes";
 import { 企业版字典 } from "../stage-dict";
 import { 已备货的备货状态 } from "../proj-fields";
@@ -15,8 +21,16 @@ import { 财务板块开着 } from "./switch";
 import { 备货位, 还要备货 } from "./shipment-gate";
 import { 有财务记录的自动建单人 as 自动建单人 } from "./has-records";
 
+/**
+ * 调用方的事务提交了才推飞书：库只有一条连接，这笔空事务要排到调用方那笔结束后才开得起来。
+ * 回滚了的那几行不在库里，推通知们 查不到、什么都不发
+ */
+const 提交后推 = (ids: readonly string[]) => prisma.$transaction(async () => {}, { maxWait: 30_000 })
+  .then(() => 推通知们(ids))
+  .catch((e: unknown) => console.warn("[发货] 通知没推出：", e instanceof Error ? e.name : "未知错误"));
+
 export async function 进生产备货建发货单(tx: Prisma.TransactionClient, projectId: string, 从: { phase: string; node: string }, 到: { phase: string; node: string; result: string | null }): Promise<void> {
-  if (!财务板块开着() || 到.result || 到.phase !== 备货位.phase || 到.node !== 备货位.node || 节点序号(从, 企业版字典) >= 节点序号(备货位, 企业版字典)) return;
+  if (!财务板块开着() || 到.result || 到.phase !== 备货位.phase || 到.node !== 备货位.node || 节点序号(从, 企业版字典) >= 节点序号(备货位, 企业版字典) || (await 视图中跳过())) return;
   await 系统写(() => 看全部(async () => {
     // 有在走的、或已经发过签收过的（退回来重走不再建空单，真要再发由负责人点「需要发货」）
     if (await tx.entShipment.count({ where: { projectId, status: { not: "已取消" } } })) return;
@@ -30,13 +44,17 @@ export async function 进生产备货建发货单(tx: Prisma.TransactionClient, 
     const org = await 读组织于(tx);
     const 名单 = 指定人们("生产", org);
     const 收 = 名单.length ? 名单 : [...(org?.成员.keys() ?? [])].filter((id) => 是系统管理员({ id, role: "" }, org!));
-    // 事务里不能走 notify()（它用全局库连接，会和本事务抢写锁），直接用 tx 写同一张表、同一个唯一键；不推飞书
+    // 事务里不能走 notify()（它用全局库连接，会和本事务抢写锁），直接用 tx 写同一张表、同一个唯一键；飞书等提交后推
+    const 新的: string[] = [];
     for (const userId of 收) {
       const dedupeKey = `ship-ready-ask:${单.id}`;
-      await tx.entNotice.upsert({
-        where: { userId_dedupeKey: { userId, dedupeKey } }, update: {},
-        create: { userId, dedupeKey, kind: "财务待办", title: 通知文字打码(`客户「${p.customer?.name ?? ""}」有一单进了生产备货，请备货`), body: "请到「发货待办」处理。", link: "/shipping" },
+      const id = randomUUID();
+      const r = await tx.entNotice.upsert({
+        where: { userId_dedupeKey: { userId, dedupeKey } }, update: {}, select: { id: true },
+        create: { id, userId, dedupeKey, kind: 发货待办通知种类, title: 通知文字打码(`客户「${p.customer?.name ?? ""}」有一单进了生产备货，请备货`), body: "请到「发货待办」处理。", link: "/shipping" },
       });
+      if (r.id === id) 新的.push(id);
     }
+    if (新的.length) 挂后台推(提交后推(新的));
   }));
 }

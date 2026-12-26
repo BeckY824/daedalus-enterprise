@@ -33,6 +33,9 @@ import { changeMyPassword } from "@/app/(app)/settings/actions";
 import { 哈希密码, 核对密码串 } from "@/lib/password";
 import { 飞书推送开关键, 清飞书推送令牌, 推通知们, 推汇总, 换推送队列, 等推送队列空 } from "@/lib/enterprise/feishu-push";
 import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
+import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 进生产备货建发货单 } from "@/lib/project/finance-board/shipment-enter";
+import { 需要发货 } from "@/lib/project/finance-board/shipment-db";
 import { 看得到的客户数, 看得到的非公海数, 看得到的公海数, 看得到的跟进数, 最近跟进的客户, 不限定时最近跟进的客户, 看得到的下拉值 } from "@/lib/scope-sql";
 import { 客户页签数 } from "@/lib/pool-db";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
@@ -276,6 +279,39 @@ describe("飞书推送不推给岗位账号", () => {
     const 乙 = await 记一条(旧, 发货待办通知种类, "b");
     await 推汇总(旧.id, [乙], { 标题: "发货", 正文: "", 链接: null }, 发货待办通知种类); await 等推送队列空();
     expect(发出).toEqual(["ou_old"]);
+  });
+  /** 兼 名下一个停在生产备货的项目 */
+  const 造项目 = async () => {
+    const c = await prisma.customer.create({ data: { name: "编的发货客户", phone: "13800000005", salesOwnerId: 兼.id } });
+    return (await prisma.project.create({ data: { name: "编的发货项目", customerId: c.id, ownerId: 兼.id, creatorId: 兼.id, phase: "订单", node: "生产备货" } })).id;
+  };
+  const 岗位收到 = async () => (await prisma.entNotice.findMany({ where: { userId: 岗.id } })).map((n) => [n.kind, n.feishuStatus]);
+
+  it("发货通知给岗位账号推得出去", async () => {
+    const id = await 造项目();
+    const r = await 需要发货({ ...兼, name: 兼.name }, id, { method: "自提", content: "设备一套", receiverName: "收货甲", receiverPhone: "13800000009" });
+    expect(r).toMatchObject({ ok: true });
+    await 等通知推完(); await 等推送队列空();
+    expect([发出, await 岗位收到()]).toEqual([["ou_mfg"], [[发货待办通知种类, "已推"]]]);
+  });
+  const 走进备货 = (id: string, 然后?: () => never) => prisma.$transaction(async (tx) => {
+    await 进生产备货建发货单(tx, id, { phase: "商机", node: "首款到账" }, { phase: "订单", node: "生产备货", result: null });
+    然后?.();
+  });
+  it("走进生产备货：提交后推给岗位账号；整笔回滚的不推", async () => {
+    const id = await 造项目();
+    await expect(走进备货(id, () => { throw new Error("编的回滚"); })).rejects.toThrow("编的回滚");
+    await 等通知推完(); await 等推送队列空();
+    expect([发出, await 岗位收到()]).toEqual([[], []]);
+    await 走进备货(id);
+    await 等通知推完(); await 等推送队列空();
+    expect([发出, await 岗位收到()]).toEqual([["ou_mfg"], [[发货待办通知种类, "已推"]]]);
+  });
+  it("走进生产备货：推送开关关着一条不发，记没推", async () => {
+    await setSetting(飞书推送开关键, false);
+    await 走进备货(await 造项目());
+    await 等通知推完(); await 等推送队列空();
+    expect([发出, await 岗位收到()]).toEqual([[], [[发货待办通知种类, "没推"]]]);
   });
   it("总开关关着：名单不认，登录落点照旧，通知照推", async () => {
     const 旧 = await 撤角色进名单();

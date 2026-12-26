@@ -125,7 +125,7 @@ import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaning
 import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
-import { 项目链接们 } from "@/lib/project/customer-detail-direct";
+import { 项目链接们 } from "@/lib/project/customer-detail-direct"; import { 名字打码还原 } from "@/lib/name-phone"; import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
 
@@ -711,11 +711,11 @@ export async function 看板补必填料(projectId: string): Promise<
     const r = await 读项目详情(me, String(projectId ?? ""));
     if (r.种 !== "有") return { ok: false, error: "这个项目现在看不到，进项目里补" };
     const { p, 能改, 联系人们 } = r.props;
-    return {
-      ok: true, p, 联系人们,
+    return 名字打过码({
+      ok: true as const, p, 联系人们,
       能就地改: 能改 && !p.pooled && !!p.企业版,
       改不了话: p.改不了话 ? p.改不了话 : p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改",
-    };
+    });
   } catch {
     return { ok: false, error: "没读到这个项目，进项目里补" };
   }
@@ -1087,7 +1087,7 @@ export async function 编辑项目(projectId: string, patch: 编辑项目改动)
     // 历史成交・无合同（E-699 第四节 3）：这一单改之前还是「无合同」，这次补填了合同金额 → 额外留一条「谁填的、什么时候填的」，周报单列（lib/project/history-deal-fill.ts）
     const 补填前 = patch && typeof patch === "object" && "contractAmount" in patch && patch.contractAmount != null
       ? await 看全部(() => prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { source: true, phase: true, contractAmount: true } }))
-      : null;
+      : null;    if (typeof patch?.name === "string" && patch.name.includes("*")) patch = { ...patch, name: 名字打码还原(patch.name, (await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { name: true } }))?.name) }; // 名字格回填的是打过码的（T-1099）：没动的号换回原号
     const r = await 改项目(me, projectId, patch);
     if (r.ok && r.变了?.length) {
       const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true } });

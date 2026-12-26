@@ -39,8 +39,8 @@ async function 打开业务配置(page: Page) {
   return 面板;
 }
 
-async function 保存并等提示(page: Page, 面板: ReturnType<Page["getByRole"]>) {
-  await 面板.locator("form").getByRole("button", { name: /^保\s*存$/ }).click();
+async function 保存并等提示(page: Page) {
+  await page.getByTestId("set-savebar-save").click();
   await expect(page.getByRole("button", { name: "已保存" })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -62,7 +62,7 @@ async function 确保有一位客户(page: Page) {
 async function 改客户名词(page: Page, 名词: string) {
   const 面板 = await 打开业务配置(page);
   await 面板.getByLabel("客户叫什么").fill(名词);
-  await 保存并等提示(page, 面板);
+  await 保存并等提示(page);
 }
 
 /**
@@ -112,7 +112,7 @@ test.describe.serial("业务配置", () => {
     await 登录(page);
     let 面板 = await 打开业务配置(page);
     await 面板.getByLabel("档案字段 1").fill("所属机构");
-    await 保存并等提示(page, 面板);
+    await 保存并等提示(page);
 
     if (企业版) {
       // 企业版列表不摆档案字段那一列（10-28 去遗留），新建又走建档向导框，改名看编辑框里的字段名
@@ -131,7 +131,7 @@ test.describe.serial("业务配置", () => {
 
     面板 = await 打开业务配置(page);
     await 面板.getByLabel("档案字段 1").fill("公司");
-    await 保存并等提示(page, 面板);
+    await 保存并等提示(page);
   });
 
   /**
@@ -153,7 +153,7 @@ test.describe.serial("业务配置", () => {
     await 面板.locator("#fields_school").fill("公司");
     await 面板.locator("#fields_grade").fill("国家");
     await 面板.locator("#fields_major").fill("产品");
-    await 保存并等提示(page, 面板);
+    await 保存并等提示(page);
 
     // 列表页：标题、主按钮、三个表头
     await page.goto("/customers");
@@ -178,7 +178,7 @@ test.describe.serial("业务配置", () => {
     await 面板.locator("#fields_school").fill("公司");
     await 面板.locator("#fields_grade").fill("职位");
     await 面板.locator("#fields_major").fill("行业");
-    await 保存并等提示(page, 面板);
+    await 保存并等提示(page);
     await page.goto("/customers");
     await expect(page.getByRole("heading", { name: "客户", exact: true })).toBeVisible();
   });
@@ -240,7 +240,7 @@ test.describe.serial("状态显示名", () => {
     await 登录(page);
     let 面板 = await 打开业务配置(page);
     await 面板.getByLabel("已试听", { exact: true }).fill("已体验");
-    await 保存并等提示(page, 面板);
+    await 保存并等提示(page);
 
     // 客户页空库时筛选栏是收起来的（对着空表摆 5 个下拉没意义），所以先确保有一条。
     // 这条用例要验的是「改了显示名，筛选下拉跟着变」，和空态无关。
@@ -259,7 +259,7 @@ test.describe.serial("状态显示名", () => {
 
     面板 = await 打开业务配置(page);
     await 面板.getByLabel("已试听", { exact: true }).clear();
-    await 保存并等提示(page, 面板);
+    await 保存并等提示(page);
     await page.goto("/customers");
     await page.getByRole("main").locator(".ant-select").filter({ hasText: "全部跟进状态" }).click();
     await expect(page.locator(".ant-select-dropdown .ant-select-item-option-content").filter({ hasText: /^已试听$/ })).toBeVisible();

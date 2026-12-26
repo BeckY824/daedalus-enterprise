@@ -2,10 +2,11 @@
 
 import { themeConfig } from "@/lib/theme";
 import { useMemo } from "react";
-import { Card } from "antd";
 import type { EChartsCoreOption } from "echarts/core";
 import Chart from "@/components/Chart";
 import EmptyState from "@/components/EmptyState";
+import Section from "@/components/kit/Section";
+import { InfoTip } from "@/components/SchemeC";
 import { palette, categorical } from "@/lib/palette";
 import type { 线索节点格 } from "./project-stats";
 import { 后售培育名 } from "@/lib/project/stage-dict";
@@ -79,7 +80,7 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
           return `${名[i]} · 共 ${千分(末[i])} 个<br/>${注}${行.join("<br/>")}`;
         },
       },
-      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, itemGap: 10, textStyle: { ...轴字, lineHeight: 瀑布图例行高 }, data: [...段们.map((d) => d.名), "已转商机阶段"] },
+      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, itemGap: 10, textStyle: { ...轴字, lineHeight: 瀑布图例行高 }, data: [...段们.filter((d) => 节点.some((n) => 段数(n, d.键) > 0)).map((d) => d.名), ...(转商机 > 0 ? ["已转商机阶段"] : [])] },
       // 图例窄了会折行：top 按最多折行算 + 24px 间距，图例不压 Y 轴字 / 第一条柱
       grid: { left: 8, right: 52, top: 瀑布网格顶, bottom: 4, containLabel: true },
       xAxis: { type: "value", minInterval: 1, splitLine: { lineStyle: { color: palette.lineSoft } }, axisLabel: 轴字 },
@@ -113,13 +114,14 @@ export default function LeadWaterfall({ 节点, 转商机, 说明 }: { 节点: �
   }, [节点, 条数, 转商机, 合计]);
 
   return (
-    <Card className="pfun-card rb-mod-card" title={<span className="section-title">线索瀑布</span>}>
-      <p className="pfun-note">{说明}</p>
+    <div className="rv-blk pfun-card">
+    <Section 标题={<>线索瀑布 <InfoTip text={说明} label="线索瀑布说明" /></>}>
       {合计 > 0 ? (
         <Chart option={option} height={(节点.length + 2) * 30 + 瀑布网格顶 + 12} />
       ) : (
         <EmptyState title="没有线索阶段的项目" hint="新建一条线索，这里按潜客培育、后售培育、线索验证、线索推进垒出来，流失、判无效、项目合并、重复线索、退回公海也拆开看。" demo={false} />
       )}
-    </Card>
+    </Section>
+    </div>
   );
 }

@@ -47,7 +47,7 @@ import { 是占位号 } from "../placeholder-phone";
 import { 无负责人占位名 } from "../pool";
 import { 导入落暂停话 } from "../enterprise/receive-pause";
 import { 旧分配方式转五值 } from "../enterprise/dict-kinds";
-import { 拆多人, 进备注, 输单, 对客户类型, 客户类型留空, 客户类型未定, 客户类型等级, 值说法 } from "./mapping";
+import { 拆多人, 进备注, 输单, 对客户类型, 客户类型留空, 客户类型未定, 客户类型等级, 值说法, 说明键, 规则对负责人, type 成员 } from "./mapping";
 import { 第一个节点, 是结局 } from "../project/nodes";
 import { 结局默认节点, 节点所在阶段 } from "./project-values";
 import { 规整地址, 简称上限, 性别们, 爱好上限, 联系人地址上限, 认生日, 是国内, 国内叫法, type 客户地址 } from "../enterprise/customer-v2";
@@ -81,7 +81,7 @@ export type 本地索引 = {
   /** 企业版字典里启用着的客户类型（custType）。没给 = 不认，一律进备注 */
   客户类型?: readonly string[];
   /** `${kind}|${查重键}` → 我们这边有这个号的联系人（kind = phone / email / wechat，键见 联系人号查重键）。没给 = 不查 */
-  联系人号?: Map<string, 已有联系人[]>;
+  联系人号?: Map<string, 已有联系人[]>; /** 能自动对「创建人」的在职账号（名字 / 邮箱） */ 创建人候选?: readonly 成员[];
   /**
    * 导入查重（M-导入-24 / 29，归档和普通导入共用）：归档号键 → 有这个号的客户 id 们。号取客户电话、客户 WhatsApp、联系人手机、
    * 子表里客户 / 联系人身上的手机 / 座机 / WhatsApp。没给 = 只按客户电话和客户名查
@@ -365,8 +365,8 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     return m.默认负责人Id;
   };
 
-  /** 原表创建人 → 在职账号：同负责人的名字 / 邮箱对法（m.负责人），重名 / 对不上 / 没写都返回 undefined（记导入账号） */
-  const 创建人 = (写法: string | undefined): string | undefined => (写法 && m.负责人[写法]) || undefined;
+  /** 原表创建人 → 在职账号：名字 / 邮箱对法；负责人的手工对照不算数（T-1155）。重名 / 对不上 / 没写都返回 undefined（记导入账号） */
+  const 创建人 = (写法: string | undefined): string | undefined => (写法 && (m.说明?.[说明键.人(写法)] === "手动" ? 规则对负责人(写法, 本地.创建人候选 ?? []) : m.负责人[写法])) || undefined;
 
   /**
    * 电话格：是号码就规整；写的是邮箱 / 「微信：xx」/「WhatsApp：xx」的放进对应的格子；

@@ -2,93 +2,111 @@
 /** 抽屉里的本人待办（T-1092）：每次点开现取；本会话提到的客户单独一组（认不出就不分组，不猜）；能勾的直接标完成、可撤销 */
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { LinkPending } from "@/components/NavProgress";
-import { useRouter } from "next/navigation";
-import { Button, Skeleton } from "antd";
-import { showUndo } from "@/components/UndoBar";
+import { Button, Skeleton, Tooltip } from "antd";
+import SegTabs from "@/components/SegTabs";
+import { dayjs } from "@/lib/utils";
+import { 定了时刻 } from "@/lib/reminders";
+import TaskRow, { GroupTitle, TaskList } from "@/components/kit/TaskRow";
+import { useComplete } from "@/components/kit/use-complete";
 import { useViewAs } from "@/components/ViewAsContext";
 import { toggleTask, completePlan } from "../customers/[id]/actions";
 import { 取首页待办, type 首页待办项 } from "./todo-actions";
 import { 到期字 } from "./todo-time";
 
-const 勾 = (x: 首页待办项, 完成: boolean) =>
-  (x.kind === "plan" ? completePlan(x.id, 完成) : toggleTask(x.id, 完成)).catch(() => ({ ok: false as const, error: "没改成，再试一次" }));
+const 勾 = (x: 首页待办项, 完成: boolean) => (x.kind === "plan" ? completePlan(x.id, 完成) : toggleTask(x.id, 完成));
 
-export default function TodoList({ 开, 相关客户, 去了 }: { 开: boolean; 相关客户?: () => string[]; 去了: () => void }) {
-  const router = useRouter();
+type 片名 = "全部" | "逾期" | "今天";
+
+/** 右边那一小段时间：逾期只写「4 天前」，其余照 到期字；完整时间悬停看 */
+const 时间字 = (x: 首页待办项) => {
+  if (!x.时间) return null;
+  const t = new Date(x.时间);
+  return {
+    短: 到期字(t.toISOString(), x.状态 === "逾期" ? false : x.明确钟点),
+    全: dayjs(t).format(定了时刻(t, x.明确钟点) ? "YYYY 年 M 月 D 日 HH:mm" : "YYYY 年 M 月 D 日"),
+  };
+};
+
+export default function TodoList({ 开, 相关客户, 去了, 数到 }: { 开: boolean; 相关客户?: () => string[]; 去了: () => void; /** 取到准数后告诉抽屉标题 */ 数到?: (逾期: number) => void }) {
   const 视图中 = useViewAs();
   const [数据, set数据] = useState<Awaited<ReturnType<typeof 取首页待办>> | null>(null);
   const [错, set错] = useState(false);
-  const [行错, set行错] = useState<Record<string, string>>({});
-  // 慢的时候同一行点两下只发一次：ref 挡当下这一下，state 管置灰
-  const 在存 = useRef(new Set<string>());
-  const [存着, set存着] = useState<ReadonlySet<string>>(() => new Set());
-  const 记在存 = (id: string, 在: boolean) => {
-    if (在) 在存.current.add(id);
-    else 在存.current.delete(id);
-    set存着(new Set(在存.current));
-  };
+  const [选, set选] = useState<片名>("全部");
   const 相关取 = useRef(相关客户);
   useEffect(() => { 相关取.current = 相关客户; });
   const 取 = useCallback(() => {
     取首页待办(相关取.current?.()).then((r) => { set数据(r); set错(false); }).catch(() => set错(true));
   }, []);
   useEffect(() => { if (开) 取(); }, [开, 取]);
+  const 逾期数 = 数据?.到期.逾期;
+  const 报 = useRef(数到);
+  useEffect(() => { 报.current = 数到; });
+  useEffect(() => { if (逾期数 !== undefined) 报.current?.(逾期数); }, [逾期数]);
 
-  async function 完成(x: 首页待办项) {
-    if (在存.current.has(x.id)) return;
-    记在存(x.id, true);
-    set行错((m) => ({ ...m, [x.id]: "" }));
-    const r = await 勾(x, true);
-    记在存(x.id, false);
-    if (!r.ok) return set行错((m) => ({ ...m, [x.id]: r.error || "没完成成，刷新看看" }));
-    set数据((d) => d && { ...d, 项: d.项.filter((y) => y.id !== x.id), 总数: d.总数 - 1 });
-    // 还有没列出来的：重取一次，后面的补进来
-    if (数据 && 数据.总数 > 数据.项.length) 取();
-    showUndo({
-      话: `已完成「${x.标题}」`,
-      撤销: async () => {
-        const u = await 勾(x, false);
-        if (u.ok) { 取(); router.refresh(); }
-        return u;
-      },
-    });
-    void window.desktopReminders?.刷新();
-    router.refresh();
-  }
+  const { 存着, 错: 行错, 完成 } = useComplete<首页待办项>({
+    勾,
+    成了: (x) => {
+      set数据((d) => d && {
+        ...d,
+        项: d.项.filter((y) => y.id !== x.id),
+        总数: d.总数 - 1,
+        到期: { 逾期: d.到期.逾期 - (x.状态 === "逾期" ? 1 : 0), 今天: d.到期.今天 - (x.状态 === "今天" ? 1 : 0) },
+      });
+      // 还有没列出来的：重取一次，后面的补进来
+      if (数据 && 数据.总数 > 数据.项.length) 取();
+    },
+    撤了: 取,
+  });
 
-  if (错) return <div className="home-todo-empty" role="alert">待办没读出来 <Button type="link" size="small" onClick={取}>重试</Button></div>;
+  if (错) return <p className="notice-empty muted" role="alert">待办没读出来 <Button type="link" size="small" onClick={取}>重试</Button></p>;
   if (!开 && !数据) return null;
-  if (!数据) return <Skeleton active title={false} paragraph={{ rows: 3 }} />;
+  if (!数据) return <Skeleton className="home-todo-loading" active title={false} paragraph={{ rows: 3 }} />;
+  const 各数: Record<片名, number> = { 全部: 数据.总数, 逾期: 数据.到期.逾期, 今天: 数据.到期.今天 };
+  // 这一段清空了（标完成掉的）就回到全部
+  const 当前: 片名 = 各数[选] ? 选 : "全部";
+  const 在列 = 当前 === "全部" ? 数据.项 : 数据.项.filter((x) => x.状态 === 当前);
   const ids = new Set(相关客户?.());
-  const 相关 = 数据.项.filter((x) => ids.has(x.customerId));
-  const 其余 = 数据.项.filter((x) => !ids.has(x.customerId));
-  const 行 = (x: 首页待办项) => (
-    <li key={x.id} className="home-todo-item" data-testid="home-todo-item" data-state={x.状态 || undefined}>
-      <div className="home-todo-main">
-        <span className="home-todo-title">{x.标题}</span>
-        <span className="home-todo-meta">
-          <Link href={`/customers/${x.customerId}`} onClick={去了}>{x.客户}<LinkPending /></Link>
-          <span className="home-todo-when">{x.时间 ? 到期字(new Date(x.时间).toISOString(), x.明确钟点) : "—"}{x.状态 === "逾期" ? " · 逾期" : ""}</span>
-        </span>
-        {行错[x.id] && <span role="alert" className="cd-task-err">{行错[x.id]}</span>}
-      </div>
-      {x.能勾 && !视图中 && <Button type="link" size="small" className="home-todo-done" aria-label={`标完成：${x.标题}`} disabled={存着.has(x.id)} onClick={() => void 完成(x)}>标完成</Button>}
-    </li>
-  );
+  const 相关 = 在列.filter((x) => ids.has(x.customerId));
+  const 其余 = 在列.filter((x) => !ids.has(x.customerId));
+  const 行 = (x: 首页待办项) => {
+    const 时 = 时间字(x);
+    return (
+      <TaskRow
+        key={x.id}
+        testid="home-todo-item"
+        state={x.状态}
+        逾期={x.状态 === "逾期"}
+        标题={x.标题}
+        客户={{ href: `/customers/${x.customerId}`, 名: x.客户, 点: 去了 }}
+        时间={时}
+        完成={!视图中 && x.能勾 ? () => void 完成(x) : undefined}
+        存着={存着.has(x.id)}
+        图标={!视图中 && !x.能勾 ? <Tooltip title="到客户页里完成"><span className="notice-ic" role="img" aria-label="到客户页里完成">跟</span></Tooltip> : undefined}
+        错={行错[x.id]}
+      />
+    );
+  };
   const 组 = (名: string, 们: 首页待办项[], testid: string) => !!们.length && (
-    <section className="home-todo-group" data-testid={testid}>
-      <h3 className="home-todo-h">{名} {们.length}</h3>
-      <ul className="home-todo-ul">{们.map(行)}</ul>
+    <section data-testid={testid}>
+      <GroupTitle>{名}</GroupTitle>
+      <TaskList>{们.map(行)}</TaskList>
     </section>
   );
+  const 片们 = (["全部", "逾期", "今天"] as const).filter((k) => k === "全部" || 各数[k] > 0);
   return (
-    <>
+    <div className="home-todo-list">
+      {数据.总数 > 0 && (
+        <div className="notice-tabs">
+          <SegTabs ariaLabel="待办筛选" value={当前} onChange={set选} options={片们.map((k) => ({ value: k, label: `${k} ${各数[k]}` }))} />
+        </div>
+      )}
       {组("和这次对话相关的", 相关, "home-todo-related")}
-      {组(相关.length ? "其余待办" : "我的待办", 其余, "home-todo-rest")}
-      {数据.总数 > 数据.项.length && <Link className="link-strong home-todo-proj" data-testid="home-todo-more" href="/follow-ups/plans?scope=mine" onClick={去了}>这里只列最早到期的，共 {数据.总数} 条，去跟进页看全部 ›</Link>}
-      {!数据.项.length && !数据.总数 && <div className="home-todo-empty">没有没做完的待办和计划</div>}
+      {组("逾期", 其余.filter((x) => x.状态 === "逾期"), "home-todo-overdue")}
+      {组("今天", 其余.filter((x) => x.状态 === "今天"), "home-todo-today")}
+      {组("以后", 其余.filter((x) => !x.状态), "home-todo-later")}
+      {各数[当前] > 在列.length && <Link className="link-strong home-todo-proj" data-testid="home-todo-more" href="/follow-ups/plans?scope=mine" onClick={去了}>这里只列最早到期的，{当前 === "全部" ? "" : 当前}共 {各数[当前]} 条，去跟进页看全部 ›</Link>}
+      {!数据.项.length && !数据.总数 && <p className="notice-empty muted">没有没做完的待办和计划</p>}
       {数据.项目 > 0 && <Link className="link-strong home-todo-proj" href="/follow-ups/plans?scope=mine" onClick={去了}>项目下一步今天到期或逾期 {数据.项目} 个 ›</Link>}
-    </>
+    </div>
   );
 }

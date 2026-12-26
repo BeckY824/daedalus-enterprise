@@ -175,7 +175,7 @@ describe("每人每月限额", () => {
   });
   it("设置那张卡：打开着有配额列；关着一个「配额」字都没有，已分和参与照常", async () => {
     const 画 = async () => renderToStaticMarkup(createElement(App, null, createElement(LeadAssignCard, { rows: (await 本月分配情况())! }))).replace(/<[^>]*>/g, "|");
-    expect(await 画()).toContain("本月已分 / 配额");
+    expect(await 画()).toMatch(/本月已分\|+配额\|/); // T-1091 起两列分开：表头「本月已分」后紧跟「配额」
     await 拨("lead-quota", false);
     const 关 = await 画();
     expect(关).not.toMatch(/配额|满额|限额/);

@@ -2,7 +2,7 @@
  * 没人处理（T-1056，方案二-15）：五类待办满 1 个整工作日提醒处理人，满 2 个提醒系统管理员；只提醒，不自动通过。
  * 只出提醒条，发送、防重、合并都在 due-remind.ts。这里只读各表的状态列，不碰任何写口。
  *   - 整工作日按 cn-workday（法定节假日、调休、公司自定），同异议提醒：起算日之后第 N+1 个工作日 = 满 N 个
- *   - 开关打开前就挂着的，从打开那一刻起算（启用时间），不在打开当天一次轰过去
+ *   - 开关打开前就挂着的，从打开那一刻起算（启用时间），不在打开当天一次轰过去；打开前登记的回款一直不催（老单不补资料）
  *   - 五类现在都是财务办；财务名单空着直接给系统管理员
  *   - 提醒里只有单子名和等了几天，不带金额
  */
@@ -24,7 +24,7 @@ const 活着 = { project: { deletedAt: null } } as const;
 const 项目页 = (id: string) => `/projects/${encodeURIComponent(id)}`;
 
 /** 一类一个取数函数 */
-export const 待办取数: Readonly<Record<"开票申请" | "到账" | "退款" | "改合同" | "放行发货", { 话: string; 取: () => Promise<待办[]> }>> = {
+export const 待办取数: Readonly<Record<"开票申请" | "到账" | "退款" | "改合同" | "放行发货", { 话: string; 取: (打开: Date) => Promise<待办[]> }>> = {
   开票申请: {
     话: "开票申请等处理",
     取: async () => (await prisma.entInvoiceRequest.findMany({ where: { status: 开票申请状态们[0], ...活着 }, select: { id: true, projectId: true, createdAt: true, updatedAt: true, handledAt: true, ...项目名 } }))
@@ -33,9 +33,9 @@ export const 待办取数: Readonly<Record<"开票申请" | "到账" | "退款" 
   },
   到账: {
     话: "到账等确认",
-    取: async () => {
+    取: async (打开) => {
       // 「财务确认」没开就没人能点确认
-      const 回款 = 凭证开着() ? await prisma.entProjectPayment.findMany({ where: { confirmedAt: null, ...活着 }, select: { id: true, projectId: true, createdAt: true, ...项目名 } }) : [];
+      const 回款 = 凭证开着() ? await prisma.entProjectPayment.findMany({ where: { confirmedAt: null, createdAt: { gte: 打开 }, ...活着 }, select: { id: true, projectId: true, createdAt: true, ...项目名 } }) : [];
       const 批款 = await prisma.entPlatformReceipt.findMany({
         where: { confirmedAt: null, voidedAt: null, settle: { voidedAt: null } }, select: { id: true, createdAt: true, settle: { select: { platform: true, batchNo: true } } },
       });
@@ -82,7 +82,7 @@ export async function 等处理条们(人: { 财务: readonly string[]; 管: rea
   const 出: 提醒条[] = [];
   for (const [类, { 话, 取 }] of Object.entries(待办取数)) {
     try {
-      for (const t of await 取()) {
+      for (const t of await 取(打开)) {
         const n = 整工作日(北京日(t.起 > 打开 ? t.起 : 打开), 今);
         if (n < 1) continue;
         const 办 = (t.项目 ? await 能看的财务(org, 人.财务, t.项目) : 人.财务).filter((u) => u !== t.发起人);

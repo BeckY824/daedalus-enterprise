@@ -1,8 +1,10 @@
 "use client";
 
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { useState } from "react";
 import { Button, Checkbox, Input, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import { WhyOff } from "@/components/SchemeC";
 import { 改企业选项, 存分配谁能用 } from "../ent-dict-actions";
 import { 字典定义 } from "@/lib/enterprise/dict-kinds";
@@ -23,11 +25,16 @@ export default function AssignTable({ 项们, 配置, 挡, 卡 }: {
 }) {
   const { 忙, 存 } = 卡("分配谁能用");
   const 改项 = 卡("企业选项-assign");
-  const 起 = () => Object.fromEntries(项们.map((x) => { const v = 谁能用(x.id, 配置); return [x.id, v === "所有人" ? [...分配可选角色] : [...v]]; }));
+  const 起 = (): Record<string, string[]> => Object.fromEntries(项们.map((x) => { const v = 谁能用(x.id, 配置); return [x.id, v === "所有人" ? [...分配可选角色] : [...v]]; }));
   const [勾, set勾] = useState<Record<string, string[]>>(起);
   const [改名中, set改名中] = useState<{ id: string; name: string } | null>(null);
-  const 改了 = 项们.some((x) => (勾[x.id] ?? []).join() !== (起()[x.id] ?? []).join());
-  useDirtyMark(`seg-ent-dict-assign-use`, 改了 ? 1 : 0);
+  const [底, 记存] = useSaved(起());
+  const 改了 = 项们.some((x) => (勾[x.id] ?? []).join() !== (底[x.id] ?? []).join());
+  const 保存 = () => 存记(() => 存(() => 存分配谁能用(勾)), () => 记存(勾));
+  useDirtyMark(`seg-ent-dict-assign-use`, 改了 ? 1 : 0, {
+    名: "分配方式 · 谁能用", 存: 保存,
+    弃: () => set勾(底),
+  });
   const 改名 = async () => {
     if (!改名中?.name.trim() || 改项.忙) return;
     if (await 改项.跑(() => 改企业选项(改名中.id, { name: 改名中.name }), "已改名")) set改名中(null);
@@ -51,8 +58,8 @@ export default function AssignTable({ 项们, 配置, 挡, 卡 }: {
               <Space.Compact className="assign-name">
                 <Input data-set-id="project.dict_rename" autoFocus maxLength={20} aria-label={`「${x.name}」的新名字`} value={改名中.name}
                   onChange={(e) => set改名中({ id: x.id, name: e.target.value })} onPressEnter={(e) => 真回车(e) && void 改名()} />
-                <Button data-set-id="project.act.projectsettingstab2" type="primary" disabled={改项.忙 || !改名中.name.trim()} onClick={() => void 改名()}>保存</Button>
                 <Button data-set-id="project.act.projectsettingstab3" onClick={() => set改名中(null)}>取消</Button>
+                <Button data-set-id="project.act.projectsettingstab2" type="primary" disabled={改项.忙 || !改名中.name.trim()} onClick={() => void 改名()}>保存</Button>
               </Space.Compact>
             ) : (
               <span className="assign-name">
@@ -73,8 +80,8 @@ export default function AssignTable({ 项们, 配置, 挡, 卡 }: {
       </div>
       {!挡 && (
         <Space wrap>
-          <WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={() => 存(() => 存分配谁能用(勾))}>保存</SaveButton></WhyOff>
-          {改了 && <Button data-set-id="project.act.projectsettingstab1" disabled={忙} onClick={() => set勾(起())}>还原</Button>}
+          {改了 && <Button data-set-id="project.act.projectsettingstab1" disabled={忙} onClick={() => set勾(底)}>还原</Button>}
+          <CardSave><WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={保存}>保存</SaveButton></WhyOff></CardSave>
         </Space>
       )}
     </div>

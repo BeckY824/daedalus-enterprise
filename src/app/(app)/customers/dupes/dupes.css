@@ -12,7 +12,7 @@
 .dp-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: var(--s2) var(--s4); align-items: start; min-width: 0;
   padding: var(--s3) 0; }
 .dp-head { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
-.dp-name { font-weight: 600; }
+.dp-name { font-weight: var(--fw-strong); }
 .dp-cnt { flex: none; color: var(--text-muted); font-size: var(--fs-note); }
 .dp-mems { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .dp-mem { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
@@ -40,6 +40,5 @@
 }
 .dp-link:hover { color: var(--brand-deep); }
 /* 返回链接：占自己一行、靠左，和页头间距由 .dp-page 的 gap 管 */
-.dp-back { align-self: flex-start; margin-bottom: 0; }
 /* 合并框里「并掉哪家」的选择框加宽，长客户名不挤成一截（UI-12 2-二-4b） */
 .dp-page .ant-radio-group { max-width: 100%; }

@@ -5,7 +5,8 @@
  *   点一下 → 收成一颗小圆、里面转圈 → 成了：变绿、对勾 +「已保存」，停一下回到原样
  *                                    → 没成：变红「没保存上」，原因浮在按钮正上方（不是顶部提示），停一会儿回原样，可以再点
  *
- * 保存中按钮不收第二下；传了 成了 的，对勾停留时也不收（防连点：网慢时点三下建出三条，见 tests/modal-double-submit.test.ts 的来由）。
+ * 保存中按钮不收第二下；传了 成了 的，对勾停留时也不收（防连点：网慢时点三下建出三条，见 tests/modal-double-submit.test.ts 的来由），
+ * 表单内容区同时锁住不可输入（锁表单，T-1055）。
  * 宽度在几个具体 px 之间过渡（auto 过渡不了）：原宽 → 圆 → 内容宽 → 原宽，再放开成 auto。
  * 过渡的时长曲线在 globals.css（.save-btn，--t / --ease-spring），这里不写数；开了减弱动态直接到位。
  * 读屏：三态各说一句（aria-live），失败原因也读出来。
@@ -27,6 +28,31 @@ const 没成留 = 4000;
 const 放开兜底 = 600;
 /** 没成的原因浮签和保存键 / 旁边的取消键之间留多少 px（T-0273：新建沟通报错贴着取消，统一 12） */
 export const 提示离键 = 12;
+
+/**
+ * 对勾停留完框就关 / 表单就清：这 1.4 秒改的字会没提示地丢掉，把表单内容区置 inert，返回撤销（T-1055）。
+ * 内容区：弹窗 / 抽屉里是正文（键在正文的某个 form 里就只锁那个 form），页面里是 form 或往上第一个带输入框的那层；
+ * 头部、底栏不锁，框照样关得掉。键自己那条链不锁（只锁链两边的），焦点原在锁住处就挪到键上，Esc 还认得这个框。
+ */
+function 锁表单(键: HTMLElement) {
+  const 框 = 键.closest('[role="dialog"]');
+  const 正文 = 框?.querySelector<HTMLElement>(".ant-modal-body, .ant-drawer-body");
+  const 表 = 键.closest("form");
+  let 区: HTMLElement | null = 表 && (!框 || 正文?.contains(表)) ? 表 : (正文 ?? null);
+  for (let 层 = 键.parentElement; !区 && !框 && 层 && 层 !== document.body; 层 = 层.parentElement) {
+    if (层.querySelector("input, textarea")) 区 = 层;
+  }
+  if (!区) return;
+  const 要锁: Element[] = [];
+  if (区.contains(键)) {
+    for (let 点: Element = 键; 点 !== 区; 点 = 点.parentElement!) 要锁.push(...[...点.parentElement!.children].filter((x) => x !== 点));
+  } else 要锁.push(区);
+  const 锁了 = 要锁.filter((x) => !x.hasAttribute("inert"));
+  const 焦点在里面 = 锁了.some((x) => x.contains(document.activeElement));
+  锁了.forEach((x) => x.setAttribute("inert", ""));
+  if (焦点在里面) 键.focus({ preventScroll: true });
+  return () => 锁了.forEach((x) => x.removeAttribute("inert"));
+}
 
 export default function SaveButton({
   做,
@@ -109,6 +135,11 @@ export default function SaveButton({
     el.style.removeProperty("--save-w");
     el.removeAttribute("data-fixed");
   };
+
+  const 要关框 = !!成了;
+  useLayoutEffect(() => {
+    if (态 === "成了" && 要关框 && 键.current) return 锁表单(键.current);
+  }, [态, 要关框]);
 
   // 成了 / 没成：量里面那一截字要多宽（它不换行，按钮窄着它也是自然宽），从圆长过去
   useLayoutEffect(() => {

@@ -60,7 +60,7 @@ export function LastLine({ k, 值 }: { k: 开关键; 值: boolean }) {
   useEffect(() => 要?.(k, 值), [要, k, 值]);
   const x = ctx?.表[k];
   if (!x || "比不出" in x) return null;
-  return <p className="muted org-rule-say set-last" data-testid="set-last">上次：{x.谁} · {fmtDateTime(x.at).slice(5)}</p>;
+  return <p className="muted org-rule-say set-last" data-testid="set-last">{x.谁} · {Number(fmtDateTime(x.at).slice(5, 7))} 月 {Number(fmtDateTime(x.at).slice(8, 10))} 日</p>;
 }
 
 const 不订 = () => () => {};
