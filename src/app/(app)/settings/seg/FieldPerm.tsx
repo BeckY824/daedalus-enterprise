@@ -1,8 +1,10 @@
 "use client";
 
+import { useSaved } from "@/lib/settings-draft";
 import { useState } from "react";
 import { Button, Card, Select, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import { 角色名, 业务角色 } from "@/lib/sync/dept-policy";
 import { 规则 } from "@/lib/enterprise/rules-table";
 import { 字段, 字段名们, 字段级别of, 推荐字段配置, 教练字段级别, type 字段配置, type 字段名 } from "@/lib/enterprise/field-perm-table";
@@ -16,9 +18,10 @@ const 级别名 = { 改: "能改", 看: "只能看", 藏: "看不到" } as const
 export default function FieldPermCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 字段权限挡, 忙, 存 } = ctx;
   // 字段权限的草稿同理：记下起草时页面上的表，页面上的表变了（保存成功、别人改了）草稿作废，显示新的
-  const 页面表 = JSON.stringify(value.字段权限);
+  const [底, 记存] = useSaved(value.字段权限);
+  const 页面表 = JSON.stringify(底);
   const [草稿, set草稿] = useState<{ 基于: string; 表: 字段配置 } | null>(null);
-  const 表 = 草稿 && 草稿.基于 === 页面表 ? 草稿.表 : value.字段权限;
+  const 表 = 草稿 && 草稿.基于 === 页面表 ? 草稿.表 : 底;
   const 表改了 = JSON.stringify(表) !== 页面表;
   const 设格 = (f: 字段名, r: 业务角色, v: keyof typeof 级别名) => {
     const 行 = { ...表[f] };
@@ -27,7 +30,19 @@ export default function FieldPermCard({ ctx }: { ctx: OrgCtx }) {
     const { [f]: _旧, ...别的 } = 表;
     set草稿({ 基于: 页面表, 表: Object.keys(行).length ? { ...别的, [f]: 行 } : 别的 });
   };
-  useDirtyMark("org-field-perm", 表改了 ? 1 : 0);
+  // 存成了：交出去的就是新底；途中又改了的草稿改挂到新底上，仍算没保存
+  const 存草 = async () => {
+    const r = await 存("字段权限", () => 设字段权限(表));
+    if (r.ok) {
+      记存(表);
+      set草稿((x) => (x && x.表 !== 表 ? { ...x, 基于: JSON.stringify(表) } : null));
+    }
+    return r;
+  };
+  useDirtyMark("org-field-perm", 表改了 ? 1 : 0, {
+    名: "字段权限", 存: () => 存草(),
+    弃: () => set草稿(null),
+  });
   return (
       <Card title="字段权限" data-set-find="教练 销售教练 教练字段" extra={字段权限挡 && <span style={{ color: "var(--text-muted)" }}>{字段权限挡}</span>}>
         <p className="muted">
@@ -63,9 +78,9 @@ export default function FieldPermCard({ ctx }: { ctx: OrgCtx }) {
         </div>
         {!字段权限挡 && (
           <Space wrap style={{ marginTop: 12 }}>
-            <WhyOff why={!表改了 && 没改话}><SaveButton disabled={!表改了 || 忙("字段权限")} data-testid="org-field-perm-save" 做={() => 存("字段权限", () => 设字段权限(表))}>保存字段权限</SaveButton></WhyOff>
-            <WhyOff why={!表改了 && 没改放弃话}><Button data-set-id="org.act.orgtab1" disabled={!表改了 || 忙("字段权限")} onClick={() => set草稿(null)}>放弃修改</Button></WhyOff>
             <Button data-set-id="org.act.orgtab2" disabled={忙("字段权限")} data-testid="org-field-perm-suggest" onClick={() => set草稿({ 基于: 页面表, 表: 推荐字段配置 })}>用推荐表</Button>
+            <WhyOff why={!表改了 && 没改放弃话}><Button data-set-id="org.act.orgtab1" disabled={!表改了 || 忙("字段权限")} onClick={() => set草稿(null)}>放弃修改</Button></WhyOff>
+            <CardSave><WhyOff why={!表改了 && 没改话}><SaveButton disabled={!表改了 || 忙("字段权限")} data-testid="org-field-perm-save" 做={存草}>保存字段权限</SaveButton></WhyOff></CardSave>
           </Space>
         )}
       </Card>

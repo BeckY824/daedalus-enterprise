@@ -46,8 +46,8 @@ export function CoachRecLeftover({ projectId, 账号, 在传, 已暂停 }: { pro
             <div className="crec-draft-row">
               <span className="crec-draft-t">有 {g.段数} 段录音没传上去，只在这台设备上{能存.length ? "：先另存成文件，不要了再丢掉" : "；缺了开头，单独放不出来"}</span>
               <span className="crec-acts">
-                {能存.map((x) => <Button key={x.段} size="small" type="primary" onClick={() => void 另存一段(x)} data-testid="crec-leftover-save">{能存.length > 1 ? `另存第 ${x.段} 段` : "另存这段录音"}</Button>)}
                 <Button size="small" danger type="text" onClick={() => set问丢(g.录音)} data-testid="crec-leftover-drop">丢掉</Button>
+                {能存.map((x) => <Button key={x.段} size="small" type="primary" onClick={() => void 另存一段(x)} data-testid="crec-leftover-save">{能存.length > 1 ? `另存第 ${x.段} 段` : "另存这段录音"}</Button>)}
               </span>
             </div>
             {问丢 === g.录音 && (

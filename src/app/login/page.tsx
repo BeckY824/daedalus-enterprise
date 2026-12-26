@@ -5,7 +5,7 @@ import LoginForm from "./LoginForm";
 import { 能找回密码 } from "@/lib/tenant/password-reset";
 import { multiTenant } from "@/lib/tenant/context";
 import { 自助注册已关闭 } from "@/lib/tenant/signup-policy";
-import { 自定产品名 } from "@/lib/enterprise/brand";
+import { 企业版门口 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import DemoLogin from "./DemoLogin";
 import { 飞书登录凭据, type 飞书登录失败 } from "@/lib/enterprise/feishu-login";
@@ -32,6 +32,11 @@ const 飞书原因: Record<飞书登录失败, string> = {
  */
 export const dynamic = "force-dynamic";
 
+export function generateMetadata() {
+  const 门口名 = 企业版门口();
+  return 门口名 ? { title: 门口名.名 ?? "登录" } : {};
+}
+
 /** 飞书内置浏览器的 UA 带 Lark/x.y 或 Feishu/x.y */
 const 在飞书里 = (ua: string) => /\b(lark|feishu)\b/i.test(ua);
 
@@ -40,7 +45,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const 演示名单 = await 读演示名单();
   const { reason, admin, next } = await searchParams;
   const 去处 = 站内路径(next) ?? undefined;
-  if (演示名单) return <DemoLogin 名单={演示名单} 产品名={自定产品名() ?? undefined} 去处={去处} />;
+  if (演示名单) return <DemoLogin 名单={演示名单} 产品名={企业版门口()?.名 ?? undefined} 居中={!!企业版门口() && !multiTenant()} 去处={去处} />;
 
   /*
     登录框那一格叫什么，取决于这个部署里账号长什么样：
@@ -72,7 +77,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
          关掉自助注册（SIGNUP_REDIRECT）时这个入口跟着消失，和桌面端问 policy 得到的答案同源。 */
       可注册={multiTenant() && !自助注册已关闭()}
       注册地址="/signup"
-      产品名={自定产品名() ?? undefined}
+      产品名={企业版门口()?.名 ?? undefined}
       /* 企业版（自部署）：去掉左栏、正中一张卡；配了飞书时只有飞书登录（U-登录-01，11-03） */
       居中={居中卡}
       /* 隐藏的系统管理员入口 /login?admin=1：配了飞书时才有意义，只露表单；能不能登服务端另判（lib/enterprise/password-login.ts） */

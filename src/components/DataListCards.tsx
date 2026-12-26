@@ -49,7 +49,9 @@ export function 行名(r: object): string | null {
  * 卡片上方那一行：全选本页 / 排序 / 选择。卡片没有表头也没有「列」键，排序从全部列里取可排的（默认收起的列也能排；
  * 权限上不给看的列页面本来就不放进 列 里）；和表头同一份 sort 参数、同一个三态循环（lib/sort-cycle）
  */
-export function DataListCardBar<T>({ 列, 排序, 勾选 }: {
+export function DataListCardBar<T>({ 列, 排序, 勾选, 图标 = false }: {
+  /** 排序钮只留图标（和搜索同一行时） */
+  图标?: boolean;
   列: 列定义<T>[];
   排序?: (key: string, order: SortOrder) => void;
   勾选?: { 开: boolean; 全勾: boolean; 跨页: boolean; 能全选: boolean; 切本页: () => void; 进: () => void; 退: () => void };
@@ -77,7 +79,7 @@ export function DataListCardBar<T>({ 列, 排序, 勾选 }: {
             },
           }}
         >
-          <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{名}</Button>
+          <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{图标 ? null : 名}</Button>
         </Dropdown>
       )}
       {勾选 && <Button size="small" autoInsertSpace={false} onClick={勾选.开 ? 勾选.退 : 勾选.进}>{勾选.开 ? "取消" : "选择"}</Button>}

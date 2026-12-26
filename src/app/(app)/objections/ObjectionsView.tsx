@@ -1,5 +1,6 @@
 "use client";
 
+import BackToList from "@/components/BackToList";
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { startTransition, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -29,6 +30,8 @@ type 裁定框 = { 行: 待裁定行; 动作: "维持" | "撤回" | "手工" };
 const 合并 = (类别: string) => 事of(类别) === "合并";
 const 标签 = (类别: string) => (合并(类别) ? "合并异议" : 类别);
 type 类别筛 = "全部" | "转让" | "合并异议";
+/** 通知点来的那一条（?j= / ?o=）：人已经停在本页时，Next 换参数会在画完那一下回顶，晚一帧再滚才不被盖掉 */
+const 翻到 = (el: HTMLElement | null) => { if (el) requestAnimationFrame(() => 滚到并闪(el)); };
 const 过 = <T extends { 类别: string }>(行们: T[], 筛: 类别筛) => (筛 === "全部" ? 行们 : 行们.filter((r) => (筛 === "合并异议") === 合并(r.类别)));
 
 function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部, 待手工, 台账, 月, 月是默认, 管理员, 台账已查, 取数页签, 裁定上限, 打开裁定 }: {
@@ -86,6 +89,25 @@ function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部
   const [筛, set筛] = useState<类别筛>("全部");
   const 有合并 = [...能提, ...已提, ...待裁, ...全部, ...待手工, ...台账].some((r) => 合并(r.类别));
   const 关 = () => { set选(null); set理由(""); set错(null); };
+  // 人停在本页时点通知：组件不重挂，这里认「地址指的那一条换了、数据也到了」——弹框照开、被类别筛挡着的放开
+  const 指o = 打开 && 查.get("o") === 打开 ? 打开 : null;
+  const 指j = 打开裁定 && 查.get("j") === 打开裁定 ? 打开裁定 : null;
+  const [见过, set见过] = useState(`${指o}|${指j}`);
+  if (见过 !== `${指o}|${指j}`) {
+    set见过(`${指o}|${指j}`);
+    const 能开 = 能提.find((r) => r.id === 指o && !r.过期);
+    if (能开) set选(能开);
+    const 目标 = [...能提, ...已提, ...待裁, ...全部, ...待手工].filter((r) => r.id === 指o || r.id === 指j);
+    if (目标.length && !过(目标, 筛).length) set筛("全部");
+  }
+  // 取消时把 ?o= 去掉：再点同一条通知才认得出又指过来了
+  const 取消 = () => {
+    关();
+    const q = new URLSearchParams(window.location.search);
+    if (!q.has("o")) return;
+    q.delete("o");
+    window.history.replaceState(null, "", q.size ? `/objections?${q}` : "/objections");
+  };
   const 关裁 = () => { set裁(null); set说明(""); set裁错(null); };
   async function 交() {
     if (!选 || 忙) return;
@@ -121,7 +143,7 @@ function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部
     const 名 = `${r.对象}${(r.类别 === "项目" || 合并(r.类别)) && r.客户名 ? `（${r.客户名}）` : ""}`;
     const 事 = 事of(r.类别);
     return (
-      <div key={r.id} className="obj-row" data-testid={手工 ? "obj-hand-row" : 全 ? "obj-all-row" : "obj-judge-row"} data-hit={r.id === 打开裁定 ? "1" : undefined} ref={r.id === 打开裁定 ? 滚到并闪 : undefined}>
+      <div key={r.id} className="obj-row" data-testid={手工 ? "obj-hand-row" : 全 ? "obj-all-row" : "obj-judge-row"} data-hit={r.id === 打开裁定 ? "1" : undefined} ref={r.id === 打开裁定 ? 翻到 : undefined}>
         <div className="obj-main">
           <span className="obj-ell" title={`${标签(r.类别)}：${名}`}><Tag>{标签(r.类别)}</Tag>{名}</span>
           <span className="obj-ell obj-mut" title={`${r.异议人} 的理由：${r.理由}`}>{r.异议人} 的理由：{r.理由}</span>
@@ -167,7 +189,7 @@ function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部
       {过(已提, 筛).length > 0 && (
         <Card title="我提的异议" className="obj-card wmod" data-testid="obj-sent">
           {过(已提, 筛).map((r) => (
-            <div key={r.id} className="obj-row" data-testid="obj-sent-row">
+            <div key={r.id} className="obj-row" data-testid="obj-sent-row" data-hit={r.id === 打开 ? "1" : undefined} ref={r.id === 打开 ? 翻到 : undefined}>
               <div className="obj-main">
                 <span className="obj-ell" title={`${标签(r.类别)}：${r.对象}`}><Tag>{标签(r.类别)}</Tag>{r.对象}</span>
                 <span className="obj-ell obj-mut" title={r.理由}>理由：{r.理由}</span>
@@ -183,7 +205,7 @@ function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部
   const 有裁定页 = 有.待裁 || 管理员 || 页签 === "judge";
   return (
     <div className="wmod-page wmod-ctl">
-      <PageHead title="转让与合并异议" subtitle={`客户转让后，被换掉的客户负责人、被随客户转走项目的同事${有合并 ? "，以及项目被并走的原负责人" : ""}，${天数} 天内可以提异议；由让这次${有合并 ? "转让 / 合并" : "转让"}生效的那位的上一级裁定`} />
+      <PageHead 返回={<BackToList 不看最近 />} title="转让与合并异议" subtitle={`客户转让后，被换掉的客户负责人、被随客户转走项目的同事${有合并 ? "，以及项目被并走的原负责人" : ""}，${天数} 天内可以提异议；由让这次${有合并 ? "转让 / 合并" : "转让"}生效的那位的上一级裁定`} />
       {有合并 && <div className="wmod-gapbar"><Segmented<类别筛> className="obj-kind" aria-label="按类别筛" value={筛} onChange={set筛} options={["全部", "转让", "合并异议"]} /></div>}
       <Tabs
         activeKey={页签} onTabClick={(k) => 换页签(k as 页签键)}
@@ -229,7 +251,7 @@ function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部
           }] : []),
         ]}
       />
-      <Modal open={!!选} title={选 && 合并(选.类别) ? "对合并提异议" : "提异议"} onCancel={关} onOk={交} okText="提交" cancelText="取消" confirmLoading={忙} destroyOnHidden>
+      <Modal open={!!选} title={选 && 合并(选.类别) ? "对合并提异议" : "提异议"} onCancel={取消} onOk={交} okText="提交" cancelText="取消" confirmLoading={忙} destroyOnHidden>
         {选 && (
           <div className="obj-form">
             <div className="obj-ell" title={选.对象}><Tag>{标签(选.类别)}</Tag>{选.对象}</div>

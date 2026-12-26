@@ -13,10 +13,11 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 被新建限角色拦, 只看的人, 只读角色 } from "@/lib/enterprise/permissions"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 页面可选项 } from "@/lib/enterprise/dict";
+import { 名字打码页, 名字打码器 } from "@/lib/enterprise/name-mask";
 
 export const dynamic = "force-dynamic";
 
-export default async function ContactsPage({
+async function ContactsPage({
   searchParams,
 }: {
   searchParams: Promise<{ keyword?: string }>;
@@ -76,7 +77,7 @@ export default async function ContactsPage({
   // 公海客户名下的联系人：号码、微信、邮箱在服务端打公海码（E-628 三）
   const 公海们 = 企业版() ? await 在公海的客户们(rows.map((c) => c.customer.id)) : new Set<string>();
   // 企业版联系人挂多位客户（P13）：所属客户后面摆 +N，鼠标停上去看另外挂在哪几位（开关关着给空）
-  const 另挂 = await 联系人另挂(rows.map((c) => c.id));
+  const 另挂 = await 联系人另挂(rows.map((c) => c.id)), 打 = await 名字打码器(); // 另挂的是别家客户（T-1099）
   /*
     企业版「添加联系人」用和客户页一样的表单（号码几行、职务下拉、新几格）：原来这页走老表单只交电话，
     号码查重没跑、同一个号挂到两位客户下，新增和编辑的格子也对不上（11-03 完成度 B7-1）
@@ -120,7 +121,7 @@ export default async function ContactsPage({
         ownerName: 负责人显示名(c.customer.salesOwner.name),
         ownerId: c.customer.salesOwner.id,
         ownerEmail: c.customer.salesOwner.email,
-        也挂在: (另挂[c.id] ?? []).map((x) => x.name),
+        也挂在: (另挂[c.id] ?? []).map((x) => 打.名(x.name, x.id)),
       })).concat(
         散的.map((u) => ({
           id: u.id,
@@ -148,3 +149,6 @@ export default async function ContactsPage({
     />
   );
 }
+
+/** 名字里的手机号按看的人打码（T-1099） */
+export default 名字打码页(ContactsPage);

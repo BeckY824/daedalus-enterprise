@@ -1,8 +1,10 @@
 "use client";
 
+import { useSaved } from "@/lib/settings-draft";
 import { useState } from "react";
 import { Button, Card, Checkbox, Select } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import { 角色名 } from "@/lib/sync/dept-policy";
 import { 列表ids, 列表目录, 设置范围们, type 列表默认列配置, type 范围 } from "@/lib/enterprise/list-cols-table";
 import { useDirtyMark } from "@/lib/settings-dirty";
@@ -20,14 +22,26 @@ const 范围名 = (r: 范围) => (r === "all" ? "全员" : 角色名[r]);
  */
 export default function ListColsCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 存 } = ctx;
-  const 页面表: 列表默认列配置 = value.列表默认列 ?? {};
+  const [页面表, 记存] = useSaved<列表默认列配置>(value.列表默认列 ?? {});
   const 页面串 = JSON.stringify(页面表);
   const [草稿, set草稿] = useState<{ 基于: string; 表: 列表默认列配置 } | null>(null);
   const 表 = 草稿 && 草稿.基于 === 页面串 ? 草稿.表 : 页面表;
   const 改了 = JSON.stringify(表) !== 页面串;
   const [列表, set列表] = useState(列表ids[0]);
   const [范围, set范围] = useState<范围>("all");
-  useDirtyMark("org-list-cols", 改了 ? 1 : 0);
+  // 存成了：交出去的就是新底；途中又改了的草稿改挂到新底上，仍算没保存
+  const 存草 = async () => {
+    const r = await 存("列表默认列", () => 设列表默认列(表));
+    if (r.ok) {
+      记存(表);
+      set草稿((x) => (x && x.表 !== 表 ? { ...x, 基于: JSON.stringify(表) } : null));
+    }
+    return r;
+  };
+  useDirtyMark("org-list-cols", 改了 ? 1 : 0, {
+    名: "列表默认显示列", 存: () => 存草(),
+    弃: () => set草稿(null),
+  });
   const 目录 = 列表目录[列表];
   const 现 = 表[列表]?.[范围] ?? [];
   const 设 = (键们: string[]) => {
@@ -59,8 +73,8 @@ export default function ListColsCard({ ctx }: { ctx: OrgCtx }) {
       </div>
       {能改 && (
         <div className="set-lcols-actions">
-          <WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了 || 忙("列表默认列")} data-testid="org-list-cols-save" 做={() => 存("列表默认列", () => 设列表默认列(表))}>保存</SaveButton></WhyOff>
           <WhyOff why={!现.length && "这一套还没设过，不用清"}><Button data-set-id="org.list_cols.clear" disabled={禁 || !现.length} onClick={() => 设([])}>清掉这一套</Button></WhyOff>
+          <CardSave><WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了 || 忙("列表默认列")} data-testid="org-list-cols-save" 做={存草}>保存</SaveButton></WhyOff></CardSave>
         </div>
       )}
     </Card>

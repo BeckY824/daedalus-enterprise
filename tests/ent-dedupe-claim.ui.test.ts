@@ -590,7 +590,7 @@ it("已标无效（X-137）：向导、首页查重框都提示「已标无效�
     expect(await 向导.innerText()).toContain("已标无效");
     for (const 键 of ["去领取", "按规则分配"]) expect(await 向导.getByRole("button", { name: 键 }).count(), 键).toBe(0);
     await 向导.getByTestId("restore-invalid").click();
-    await 有.locator(".ant-popover-buttons .ant-btn-primary, .ant-popconfirm .ant-btn-primary").first().click();
+    await 有.locator(".inlc-yes").click();
     // 按新结论摆：回到普通公海待捞，有「去领取」，不再是已标无效（键跟着卸掉，同「从回收站捞回」）
     await 向导.getByRole("button", { name: "去领取" }).waitFor();
     expect(await 有.evaluate(() => (window as unknown as { __恢复参数: string[] }).__恢复参数)).toEqual(["手机号", "13905712266"]);
@@ -647,7 +647,7 @@ it("已标无效、点恢复时别人已先恢复（Z6 r6）：向导和首页�
   const 回 = `(v)=>({ok:true,已不在:true,提示:'⚠️ 已被别人恢复，现在是公海待捞',查:{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null}})`;
   const 点恢复 = async (page: Page, 面: import("playwright").Locator) => {
     await 面.getByTestId("restore-invalid").click();
-    await page.locator(".ant-popover-buttons .ant-btn-primary, .ant-popconfirm .ant-btn-primary").first().click();
+    await page.locator(".inlc-yes").click();
   };
   const 向导页 = await 开(1280, { __无效: true, __可恢复: true });
   try {

@@ -24,7 +24,7 @@ export function 带释义(释义?: Record<string, string>, 一行 = false) {
     return (
       <div data-testid="dict-note-option">
         <div>{o.label}</div>
-        <div className="muted" style={{ fontSize: 12, lineHeight: 1.4, whiteSpace: "normal" }}>{释}</div>
+        <div className="muted" style={{ fontSize: 12, lineHeight: "var(--lh-snug)", whiteSpace: "normal" }}>{释}</div>
       </div>
     );
   };

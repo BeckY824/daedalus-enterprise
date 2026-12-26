@@ -149,28 +149,24 @@ it("G1：回收站开关 = 入池方式「无效客户」（地址栏 quick 改�
   } finally { await page.close(); }
 });
 
-it("G1 / D34 / D06：390 池子改下拉（不横滑），同一排回收站开关；出卡片没有「列」键，排序键在卡片上方；筛选三排，表头在首屏上半；页面不横滚", async () => {
+// UI-1226 丑四（依据：用户 12-25 一轮审看＋总控看图）：手机上池别、入池方式、回收站进底部面板，页头只剩「搜索＋筛选＋排序」一行；原「筛选三排」断言随之改写
+it("G1 / D34 / D06：390 搜索＋筛选＋排序一行；池别下拉和回收站在底部面板里、能选到；页面不横滚", async () => {
   const { page, errors } = await 开(390);
   try {
-    expect(await page.locator(".pool-pools .ant-segmented").count()).toBe(0);
-    const 下拉 = page.getByRole("combobox", { name: "公海属性" });
-    await 下拉.waitFor();
     await page.locator(".dl-sort-btn").waitFor();
+    expect(await page.locator(".pool-pools").count()).toBe(0);
     expect(await page.locator("button[aria-label='选择要显示的列']").count()).toBe(0);
-    expect(await page.locator(".dl-sort-btn").count()).toBe(1);
-    const [池, 回收站] = await 中线(page, [".pool-pick-attr", ".pool-bin"]);
-    expect(Math.abs(池 - 回收站)).toBeLessThanOrEqual(2);
-    expect((await 点得中(page, ".pool-pick-attr, .pool-bin, .dl-sort-btn")).every((x) => x.中 && x.在屏)).toBe(true);
-    // 池子下拉没被挤窄：池名和数都写全
-    const 池量 = await page.locator(".pool-pick-attr").evaluate((el: HTMLElement) => { const 宽 = el.getBoundingClientRect().width; el.style.setProperty("flex-shrink", "0", "important"); const 不收时 = el.getBoundingClientRect().width; el.style.removeProperty("flex-shrink"); return { 宽, 不收时, 全: [...el.querySelectorAll(".ant-select-content .pool-seg-k, .ant-select-content .pool-n")].every((x) => x.scrollWidth <= x.clientWidth + 1) }; });
-    expect(池量.宽, JSON.stringify(池量)).toBeGreaterThanOrEqual(池量.不收时 - 0.5);
-    expect(池量.全, JSON.stringify(池量)).toBe(true);
-    // 筛选三排：池子 · 回收站 / 搜索 / 入池方式 · 更多筛选（· 重置）
-    const 排 = await page.evaluate(() => new Set([".pool-pick-attr", ".pool-fl .ant-input-affix-wrapper", ".pool-fl .ant-select", ".pool-fl .ant-btn:has(.anticon-filter)"].map((q) => Math.round(document.querySelector(q)!.getBoundingClientRect().top))).size);
-    expect(排).toBe(3);
-    expect(await page.locator(".ant-table-thead").evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(300);
-    // 下拉里五个池都在、带数
-    await 下拉.click();
+    const 中 = await 中线(page, [".pool-fl .ant-input-affix-wrapper", ".filter-sheet-btn", ".dl-sort-btn"]);
+    expect(Math.max(...中) - Math.min(...中)).toBeLessThanOrEqual(2);
+    const 卡顶 = await page.locator(".dl-cards > li").first().evaluate((e) => e.getBoundingClientRect().top);
+    console.log("公海首张卡 y =", Math.round(卡顶));
+    await page.locator(".filter-sheet-btn").click();
+    const 面 = page.locator(".filter-sheet");
+    expect(await 面.locator(".pool-bin").count()).toBe(1);
+    expect(await 面.getByRole("combobox", { name: "入池方式" }).count()).toBe(1);
+    // 池名和数写全、不被截
+    expect(await 面.locator(".pool-pick-attr .ant-select-content :is(.pool-seg-k, .pool-n)").evaluateAll((els) => els.map((x) => [x.textContent!.trim(), x.clientWidth > 0 && x.scrollWidth <= x.clientWidth + 1]))).toEqual([["全部", true], ["67,093", true]]);
+    await 面.getByRole("combobox", { name: "公海属性" }).click();
     const 项 = await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").allInnerTexts();
     expect(项.map((x) => x.replace(/\s+/g, " ").trim())).toEqual(["全部 67,093", "线索池 54,341", "商机池 12,719", "订单池 33", "客户池 0"]);
     await page.locator(".ant-select-dropdown .ant-select-item-option").filter({ hasText: "订单池" }).click();
@@ -184,6 +180,7 @@ it("G1 / D34 / D06：390 池子改下拉（不横滑），同一排回收站开�
 for (const [w, 池] of [[390, ""], [390, "订单池"], [390, "线索池"], [375, ""], [375, "线索池"]] as const) it(`G1 / D34：${w} 池子下拉选了「${池 || "全部"}」，后面的数显示全（挤的时候只截池名）`, async () => {
   const { page, errors } = await 开(w, { attr: 池 });
   try {
+    await page.locator(".filter-sheet-btn").click();
     const 数 = page.locator(".pool-pick-attr .ant-select-content .pool-n");
     const 量 = await 数.evaluate((el) => {
       const 框 = el.closest(".ant-select-content")!.getBoundingClientRect(), r = el.getBoundingClientRect();
@@ -508,7 +505,7 @@ it("G8 / D17：分配选人框的输入框白底 + --field-line 框；底下那�
     const 线色 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--input-line)"; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; });
     await expect.poll(() => 搜.evaluate((el) => getComputedStyle(el.closest(".ant-input-affix-wrapper")!).borderTopColor)).toBe(线色);
     expect(await 搜.evaluate((el) => getComputedStyle(el.closest(".ant-input-affix-wrapper")!).backgroundColor)).toBe("rgb(255, 255, 255)");
-    expect(await page.locator(".pool-pick-eff").evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual(["13px", "22px"]);
+    expect(await page.locator(".pool-pick-eff").evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual(["13px", "22.1px"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -1,7 +1,8 @@
 "use client";
 
-import type { CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { Button, Checkbox, Popover } from "antd";
+import { useFocusLoop } from "@/components/FocusLoop";
 import { fmtDateTime } from "@/lib/utils";
 import { 不能标已开票话, type 已开票格, type 已开票记录 } from "@/lib/project/invoiced-words";
 
@@ -19,6 +20,10 @@ export default function ProjectInvoicedRow({ 格, 忙, 问, 行属性, 键, 全�
   格: 已开票格; 忙: boolean; 问: (格: 已开票格, 勾: boolean) => void; 发票跳?: () => void;
   行属性: { className: string; style?: CSSProperties }; 键: { className: string }; 全见入口: boolean;
 }) {
+  const [记录开, set记录开] = useState(false); const 记录钮 = useRef<HTMLButtonElement>(null); const 圈住记录 = useFocusLoop(记录开);
+  const 收记录 = (接着?: () => void) => { set记录开(false); window.requestAnimationFrame(() => { 记录钮.current?.focus({ preventScroll: true }); 接着?.(); }); };
+  // 浮层打开时焦点进框（框本身可聚焦：最近几条全是文字时框里没有别的落点）
+  const 进框 = (el: HTMLDivElement | null) => { if (el && !el.contains(document.activeElement)) window.requestAnimationFrame(() => el.focus({ preventScroll: true })); };
   return (
     <div {...行属性} data-testid="proj-invoiced">
       <span {...键}>已开票</span>
@@ -34,18 +39,20 @@ export default function ProjectInvoicedRow({ 格, 忙, 问, 行属性, 键, 全�
       {/* 变更记录（E-373 ③）：最近几条谁勾 / 撤回、负责人是谁；负责人打开自己的项目就看得到别人勾的。点开（手机没有悬停），框样式同「完成节点」补填框 */}
       {!!格.记录?.length && (
         <Popover trigger="click" placement="bottomRight" arrow={false} destroyOnHidden classNames={{ root: "pd-fill-pop" }}
-          content={(
-            <div className="pd-fill-pop-body" data-testid="proj-invoiced-log-list">
-              <div className="pd-fill-pop-t">已开票变更记录（最近 {格.记录.length} 条）</div>
-              {格.记录.map((r) => <div key={r.id} className="muted">{记录字(r)}</div>)}
+          open={记录开} onOpenChange={set记录开}
+          content={() => 圈住记录(
+            <div className="pd-fill-pop-body" data-testid="proj-invoiced-log-list" role="dialog" aria-label="已开票变更记录" tabIndex={0} ref={进框}
+              onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); 收记录(); } }}>
+              <div className="pd-fill-pop-t">已开票变更记录（最近 {格.记录?.length} 条）</div>
+              {格.记录?.map((r) => <div key={r.id} className="muted">{记录字(r)}</div>)}
               {/* 只摆最近几条：全部的在客户名下那一行的「历史变更」（同一页的入口，点它就是；受限客户详情没有入口、不摆） */}
               {全见入口 && (
                 <Button type="link" size="small" className="proj-inv-all" data-testid="proj-invoiced-log-all"
-                  onClick={() => document.querySelector<HTMLButtonElement>('[data-testid="history-entry"]')?.click()}>全部见历史变更</Button>
+                  onClick={() => 收记录(() => document.querySelector<HTMLButtonElement>('[data-testid="history-entry"]')?.click())}>全部见历史变更</Button>
               )}
             </div>
           )}>
-          <Button type="link" size="small" data-testid="proj-invoiced-log" aria-haspopup="dialog">变更记录</Button>
+          <Button ref={记录钮} type="link" size="small" data-testid="proj-invoiced-log" aria-haspopup="dialog" aria-expanded={记录开}>变更记录</Button>
         </Popover>
       )}
     </div>

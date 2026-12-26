@@ -10,6 +10,8 @@ import { LinkPending } from "@/components/NavProgress";
 import ReasonWrite, { 填写缺话 } from "@/components/ReasonWrite";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import { 冷项目三选一 } from "./cold-choice-actions";
+import { 项目放回额度预告 } from "./actions";
+import { 退回项目录音话 } from "@/lib/enterprise/rec-pending-words";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import type { 三选一卡 } from "@/lib/enterprise/cold-choice";
 
@@ -24,13 +26,14 @@ function ColdChoiceCard({ projectId, 阶段, 卡, 原因选项 }: { projectId: s
   const [原因, 设原因] = useState<string | null>(null);
   const [要原因, 设要原因] = useState<"结束项目" | "放回公海" | null>(null);
   const 门槛 = useReasonGate();
+  const [录音数, 设录音数] = useState(0);
   const 收草稿 = useRef<(() => void) | null>(null);
   const 设定 = !门槛 || !要原因 ? null
     : 要原因 === "放回公海" ? 手写设定(门槛, "项目退公海", "退回原因", `项目退公海:${projectId}`)
     : 阶段 === "商机" ? 手写设定(门槛, "终止或丢单", "丢单原因", `丢单:${projectId}`)
     : 手写设定(门槛, "判无效", "无效原因", `判无效:${projectId}`);
   // 换一种选法清掉上一种填的；同一个钮再点一次，手写时不动（不丢字），点选时照旧清空
-  const 开框 = (到: "结束项目" | "放回公海") => { if (!门槛 || 到 !== 要原因) 设原因(null); 设要原因(到); };
+  const 开框 = (到: "结束项目" | "放回公海") => { if (!门槛 || 到 !== 要原因) 设原因(null); 设要原因(到); if (到 === "放回公海") void 项目放回额度预告(projectId).then((预) => 设录音数(预.录音 ?? 0)).catch(() => {}); };
   const 选 = (选: "结束项目" | "放回公海" | "继续跟") => 开始(async () => {
     // 结束 = 无效原因（必选）；放回 = 回收原因（可不选）；两个字典各走各的，不混用一个框
     if (选 === "结束项目" && !门槛 && !原因) { message.error("请选无效原因"); return; }
@@ -59,6 +62,7 @@ function ColdChoiceCard({ projectId, 阶段, 卡, 原因选项 }: { projectId: s
                 <DictSelect placeholder={要原因 === "结束项目" ? "无效原因（必选）" : "退回原因（可不选）"} aria-label={要原因 === "结束项目" ? "无效原因" : "退回原因"} value={原因} onChange={设原因} options={要原因 === "结束项目" ? 原因选项.无效.filter((x) => x !== 需附件的无效原因) : 原因选项.回收} />
               )}
               {要原因 === "放回公海" && <div className="cd-cold-choice-muted">直接进公海，不用审批。</div>}
+              {要原因 === "放回公海" && 录音数 !== 0 && <div role="note" className="cd-cold-choice-muted">{退回项目录音话(录音数)}</div>}
               {要原因 === "结束项目" && !门槛 && <div className="cd-cold-choice-muted">要传凭证的原因，请到项目里「判无效」。</div>}
               <Button size="small" danger loading={忙} disabled={!!设定 && !!填写缺话(原因 ?? "", 设定)} onClick={() => 选(要原因)}>确认{要原因 === "放回公海" ? "退回公海" : 要原因}</Button>
             </div>

@@ -1,5 +1,6 @@
 "use server";
 
+import { 入口名字把关 } from "@/lib/enterprise/name-restore-gate";
 import { hasVisibleText } from "@/lib/form-validation";
 
 import { 版本冲突, 版本条件 } from "@/lib/edit-version";
@@ -65,6 +66,12 @@ export async function saveChannel(input: {
   const me = await requireUser();
   const 挡 = await 挡管(me);
   if (挡) return { ok: false, error: 挡 };
+  for (const k of ["name", "platform", "source"] as const) { // 打过码的名字换回原号，认不出拒（T-1099）：建主渠道之前
+    if (typeof input[k] !== "string") continue;
+    const 关 = await 入口名字把关("Channel", input.id, { name: input[k] });
+    if (!关.ok) return 关;
+    input = { ...input, [k]: 关.data.name };
+  }
   const 企业表单 = input.attr !== undefined;
   let 企业列: { attr: string | null; platform: string; endDate: Date | null; mainId: string; strategies?: string | null } | null = null;
   /** 挂的主渠道自己的负责人（迁移 118）：新建子渠道没单独填负责人时沿用 */

@@ -1,4 +1,5 @@
 /** 放行时摆给财务看的数（单个、批量一个判法）。从 shipment-db 拆出 */
+import { 币种名 } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -47,7 +48,7 @@ function 摆(r: NonNullable<Awaited<ReturnType<typeof 付款情况>>>, 平台单
   // 整单款齐只认结算那边的结论；这里只负责说判不了的原因。平台单钱走平台结算批次：收齐了也人工看，没收齐照样拒
   const 齐 = 平台单 && r.款齐 ? null : r.款齐;
   const 没段 = r.按币.filter((x) => !x.发货前).map((x) => x.币种);
-  const 原因 = 平台单 ? "平台单要人工看" : r.不自动判?.话 ?? (没段.length ? `${没段.join("、")} 没有付款阶段` : !r.按币.length ? "没有合同金额、也没有付款阶段"
+  const 原因 = 平台单 ? "平台单要人工看" : r.不自动判?.话 ?? (没段.length ? `${没段.map(币种名).join("、")}还没有付款阶段` : !r.按币.length ? "没有合同金额、也没有付款阶段"
     : r.按币.every((x) => !x.发货前?.应收) ? "发货前没有要收的款，整单还没收够" : "有应收没录进付款阶段");
   return {
     平台单, 款齐: 齐,

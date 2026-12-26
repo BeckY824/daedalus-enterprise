@@ -124,12 +124,12 @@ it("三家及以上点「不是同一个人」先弹确认（写明两两都不�
   try {
     await page.getByTestId("dupe-group").first().waitFor();
     await page.getByTestId("dupe-not-same").nth(1).click();
-    const 框 = page.locator(".ant-modal-confirm");
+    const 框 = page.locator(".csq");
     await 框.waitFor();
     expect(await 框.innerText()).toContain("这 3 家两两都不是同一位；其中有同一位的请先合并");
     expect((await 调(page)).some((x) => x[0] === "标")).toBe(false);
     await 框.getByRole("button", { name: /取\s*消/ }).click();
-    await page.waitForFunction(() => !document.querySelector(".ant-modal-confirm"));
+    await page.waitForFunction(() => !document.querySelector(".csq"));
     expect((await 调(page)).some((x) => x[0] === "标")).toBe(false);
     await page.getByTestId("dupe-not-same").nth(1).click();
     await 框.waitFor();
@@ -159,7 +159,7 @@ it("三家里只标部分对时，确认文案写「会标 M 对」而不是两�
   try {
     await page.getByTestId("dupe-group").first().waitFor();
     await page.getByTestId("dupe-not-same").first().click();
-    const 框 = page.locator(".ant-modal-confirm");
+    const 框 = page.locator(".csq");
     await 框.waitFor();
     expect(await 框.innerText()).toContain("这 3 家里会标 2 对互不是同一位；其中有同一位的请先合并");
     expect(错).toEqual([]);
@@ -224,7 +224,7 @@ it("390 宽：一组一张卡（上下排开）、按钮各占一行里的半边
         expect(Math.abs(卡[1][0] - 卡[0][0])).toBeLessThanOrEqual(1);
         const [合, 标] = await Promise.all([page.getByTestId("dupe-merge").first().boundingBox(), page.getByTestId("dupe-not-same").first().boundingBox()]);
         expect(Math.abs(合!.y - 标!.y)).toBeLessThanOrEqual(1);
-        expect(标!.x).toBeGreaterThan(合!.x + 合!.width - 1);
+        expect(合!.x).toBeGreaterThan(标!.x + 标!.width - 1); // 主钮在右（T-1101b1 起全站统一）
       }
       expect(错).toEqual([]);
     } finally { await page.close(); }

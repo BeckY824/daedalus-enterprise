@@ -152,7 +152,7 @@ export default function ReportsView({
       width: 160,
       defaultSortOrder: "descend" as const,
       sorter: (a: Agg, b: Agg) => a.amount - b.amount,
-      render: (v: number) => <span style={{ fontWeight: 500 }}>{money(v)}</span>,
+      render: (v: number) => <span style={{ fontWeight: 600 }}>{money(v)}</span>,
     },
   ];
 
@@ -326,7 +326,7 @@ export default function ReportsView({
               dataIndex: "金额",
               width: 120,
               align: "right" as const,
-              render: (v: number) => <span style={{ fontWeight: 500 }}>{money(v)}</span>,
+              render: (v: number) => <span style={{ fontWeight: 600 }}>{money(v)}</span>,
             },
           ]}
         />

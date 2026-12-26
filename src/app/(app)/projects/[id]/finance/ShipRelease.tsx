@@ -85,10 +85,10 @@ function ShipRelease({ projectId, 单, 数: 给的数, 追款人们, 默认追�
         <Segmented aria-label="放行结论" options={三选} value={草.verdict} onChange={(v) => 改({ verdict: String(v) })} />
         {草.verdict === "先发" && (
           <>
-            <AmountInput 原因在格下 aria-label="欠多少" placeholder="欠多少" min={0.01} precision={2} className="fin-wide" currency={草.owedCurrency} value={草.owedAmount} onChange={(v) => 改({ owedAmount: v })} />
+            <label className="fin-date">欠多少<AmountInput 原因在格下 aria-label="欠多少" placeholder="欠多少" min={0.01} precision={2} className="fin-wide" currency={草.owedCurrency} value={草.owedAmount} onChange={(v) => 改({ owedAmount: v })} /></label>
             <Select aria-label="欠款币种" showSearch value={草.owedCurrency} options={币种选项()} onChange={(v: string) => 改({ owedCurrency: v })} />
-            <Input type="date" aria-label="哪天付" value={草.promisedDay} onChange={(e) => 改({ promisedDay: e.target.value })} />
-            <Select aria-label="谁追" showSearch optionFilterProp="label" value={草.chasedById} options={追款人们.map((u) => ({ value: u.id, label: u.name }))} onChange={(v: string) => 改({ chasedById: v })} />
+            <label className="fin-date">哪天付<Input type="date" aria-label="哪天付" value={草.promisedDay} onChange={(e) => 改({ promisedDay: e.target.value })} /></label>
+            <label className="fin-date">谁追<Select aria-label="谁追" showSearch optionFilterProp="label" value={草.chasedById} options={追款人们.map((u) => ({ value: u.id, label: u.name }))} onChange={(v: string) => 改({ chasedById: v })} /></label>
           </>
         )}
         {草.verdict === "不同意" && <Input.TextArea aria-label="不同意的原因" placeholder="原因" maxLength={200} autoSize={{ minRows: 2, maxRows: 5 }} value={草.reason} onChange={(e) => 改({ reason: e.target.value })} />}

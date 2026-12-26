@@ -13,6 +13,7 @@ import type { 场景行, 话术行 } from "@/lib/enterprise/script-lib";
 import { 存新话术, 存话术修改, 删一条话术, 加场景, 改场景, 停场景 } from "./actions";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
+import { useConsequence } from "@/components/ConsequenceDialog";
 
 type 行 = 话术行 & { 能改: boolean; 来源可听?: boolean };
 const 时间文 = (iso: string) =>
@@ -24,7 +25,7 @@ const 全部业务线 = ["内贸", "外贸", "通用"];
 export default function ScriptLibraryView({
   行们, 场景们, 条件, 能写, 默认业务线, 能管场景, 库空 = false, 可选业务线 = 全部业务线,
 }: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean; 库空?: boolean; 可选业务线?: string[] }) {
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const router = useRouter();
   const [忙, 开始] = useTransition();
   const [搜, 设搜] = useState(条件.q);
@@ -62,14 +63,20 @@ export default function ScriptLibraryView({
     if (!编.bizLine) return void message.error("请选业务线（内贸 / 外贸 / 通用）");
     做(() => (编.id ? 存话术修改(编.id, 编.title, 编.body, 编.sceneId, 编.bizLine) : 存新话术(编.title, 编.body, 编.sceneId, 编.bizLine)), 编.id ? "已保存" : "已新建", () => { 稿.存好了(); 设编(null); });
   };
+  const [问后果, 后果框] = useConsequence();
   const 删 = (r: 行) =>
-    modal.confirm({
-      title: `删除话术「${r.title}」？`, content: "删除后列表里不再显示。", okText: "删除", cancelText: "取消", okButtonProps: { danger: true },
-      onOk: () => 做(() => 删一条话术(r.id), "已删除", () => 设看(null)),
+    void 问后果({
+      题: `删除话术「${r.title}」？`, 后果: [{ 标: "删掉", 级: "危", 话: "删除后列表里不再显示" }], 是: "删除",
+      做: async () => {
+        const x = await 删一条话术(r.id);
+        if (x.ok) { message.success("已删除"); 设看(null); router.refresh(); }
+        return x;
+      },
     });
 
   return (
     <div data-testid="script-library">
+      {后果框}
       <PageHead
         title="话术库"
         subtitle="按场景查好用的话术，新人也能直接照着说"

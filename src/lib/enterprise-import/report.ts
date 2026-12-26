@@ -17,7 +17,7 @@ import { 号键 } from "@/lib/phone";
 import { 会掉公海 } from "./pool-drop-count";
 import { 在用量里 } from "@/lib/ai-call-log";
 import { AI补清洗, 去掉AI清洗, 格式说明键, 同一家说明键, type 清洗器 } from "./ai-clean";
-import { 预演, type 失败明细, type 预演计数 } from "./apply"; import { 判死没写提醒, 没查判死话 } from "./verdict-skip";
+import { 预演, type 失败明细, type 预演计数 } from "./apply"; import { 判死没写提醒, 没查判死话 } from "./verdict-skip"; import { 写不进提醒 } from "./unwritten-words";
 import { 清洗, 数一数, 名键, 联系人查重格, 归档号索引, type 本地索引, type 清洗结果, type 已有联系人 } from "./clean";
 import { 读回收站号键 } from "./dedup";
 import { 联系人号查重键 } from "@/lib/enterprise/customer-v2";
@@ -81,7 +81,7 @@ export type 试跑报告 = {
    * 按正式导入的写法真写一遍再回滚数出来的：正式导入写完的数就是这个（合计.跳过 已含清洗时跳过的）。
    * 计划太大、增量同步、或没跑成时为 null
    */
-  预演: { 按类: Partial<Record<实体, 预演计数>>; 合计: 预演计数 } | null;
+  预演: { 按类: Partial<Record<实体, 预演计数>>; 合计: 预演计数; 补建?: { 项目: number; 沟通: number } } | null;
 };
 
 /* ───────────────────────── 我们这边已有的 ───────────────────────── */
@@ -290,6 +290,7 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
   const 补 = await 在用量里({ 功能: "ai-import", 谁: p.用户Id }, () => AI补清洗(记录, m, p.清洗器 !== undefined ? p.清洗器 : p.建议器 === null ? null : undefined, 导入的人 ?? undefined));
   提醒.push(...补.提醒);
   const 索引 = await 读本地索引(p.来源);
+  索引.创建人候选 = 候选;
   索引.不接收负责人 = await 不接收的负责人们([...Object.values(m.负责人), m.默认负责人Id]); // 1215A-06：归档导入接「接收关」/ 暂停
   const 结果 = 清洗(记录, m, 索引); await 记名称待核(结果, p.来源, !!m.项目, 索引);
   // 留空的四个原词按条数汇总一句，不逐行记进问题（问题分类数字不能被「意向客户」撑大）
@@ -315,11 +316,11 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
   if ((p.类型 ?? "full") === "full") {
     try {
       // 用存进批次的那份（过一遍 JSON），和正式导入读到的一模一样
-      const 没写: 失败明细[] = [], 按类 = await 预演(p.来源, m, JSON.parse(计划), { id: p.用户Id, name: "" }, undefined, 没写);
+      const 没写: 失败明细[] = [], 整行: 失败明细[] = [], 补建: { 项目?: number; 沟通?: number } = {}, 按类 = await 预演(p.来源, m, JSON.parse(计划), { id: p.用户Id, name: "" }, undefined, 没写, 补建, 整行);
       if (按类) {
         const 合计: 预演计数 = { 新建: 0, 更新: 0, 跳过: 报告.合计.跳过, 冲突: 0, 失败: 0 };
         for (const c of Object.values(按类)) for (const k of Object.keys(合计) as (keyof 预演计数)[]) 合计[k] += c[k];
-        报告.预演 = { 按类, 合计 }; 报告.提醒.push(...判死没写提醒(没写));
+        报告.预演 = { 按类, 合计, ...(补建.沟通 ? { 补建: { 项目: 补建.项目 ?? 0, 沟通: 补建.沟通 } } : {}) }; 报告.提醒.push(...判死没写提醒(没写), ...写不进提醒(整行));
       } else 报告.提醒.push(`这次要写 ${结果.待写.length} 条，太多了没先演一遍：下面的新建 / 更新是按清洗分的，写的时候有的会变成冲突或跳过${没查判死话(结果.待写)}`);
     } catch (e) {
       报告.提醒.push(`没能先演一遍（${e instanceof Error ? e.message.split("\n").pop() : String(e)}）：下面的新建 / 更新是按清洗分的，写的时候有的会变成冲突或跳过${没查判死话(结果.待写)}`);

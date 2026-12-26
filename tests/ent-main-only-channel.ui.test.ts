@@ -127,11 +127,14 @@ for (const width of [1024, 1280, 1366]) {
       expect(await 行名们(page)).toEqual(["抖音", "百度", 长主, "没人管的主渠道", "停了的空主渠道"]);
       const 表头 = (await page.locator(".ant-table-thead th").allInnerTexts()).map((t) => t.trim());
       const [属性列, 数列, 人列] = [表头.indexOf("渠道属性"), 表头.indexOf("子渠道数"), 表头.indexOf("负责人")];
-      expect(Math.min(属性列, 数列, 人列)).toBeGreaterThan(0);
+      expect(Math.min(属性列, 数列)).toBeGreaterThan(0);
+      // 用户 12-25 一轮审看（UI-1226 丁三）：负责人写在名下淡字里，独立列默认收起
+      expect(人列).toBe(-1);
+      const 名下 = (名: string) => 主行(page, 名).locator("td").first().locator(".chan-sub").allInnerTexts().then((t) => t.join("").trim());
       const 格 = (名: string, i: number) => 主行(page, 名).locator("td").nth(i).innerText().then((t) => t.trim());
-      expect([await 格("百度", 属性列), await 格("百度", 数列), await 格("百度", 人列)]).toEqual(["主动自拓", "0", expect.stringContaining("运营甲")]);
-      expect([await 格("抖音", 属性列), await 格("抖音", 数列), await 格("抖音", 人列)]).toEqual(["公域引流", "2", expect.stringContaining("小王")]);
-      expect([await 格("没人管的主渠道", 属性列), await 格("没人管的主渠道", 人列)]).toEqual(["—", "—"]);
+      expect([await 格("百度", 属性列), await 格("百度", 数列), await 名下("百度")]).toEqual(["主动自拓", "0", expect.stringContaining("运营甲")]);
+      expect([await 格("抖音", 属性列), await 格("抖音", 数列), await 名下("抖音")]).toEqual(["公域引流", "2", expect.stringContaining("小王")]);
+      expect([await 格("没人管的主渠道", 属性列), await 名下("没人管的主渠道")]).toEqual(["—", ""]);
       expect(await 主行(page, "停了的空主渠道").locator(".ant-tag", { hasText: "已停用" }).count()).toBe(1);
 
       // 超长主渠道名一行省略；行尾「编辑」钉在右边、点得中；页面不横滚

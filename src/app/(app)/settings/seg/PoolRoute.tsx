@@ -6,7 +6,7 @@ import { Card } from "antd";
 export default function PoolRouteCard() {
   return (
     <Card data-set-id="project.multi_pool" title="多项目客户的公海走法">
-      <div style={{ color: "var(--text-muted)", lineHeight: 1.7 }}>
+      <div style={{ color: "var(--text-muted)", lineHeight: "var(--lh-loose)" }}>
         项目退回、超时只进线索公海，客户不动；线索公海的项目可以单独领，客户负责人不变。
         客户放进客户公海时，负责人自己的线索 / 商机项目一起进线索公海；领客户连这些项目一起领。
       </div>

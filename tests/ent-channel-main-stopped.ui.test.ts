@@ -95,7 +95,12 @@ it("主渠道停了、子渠道自己开着：列表写已停用、压淡；⋯ 
     const 抽屉 = page.locator(".ant-drawer");
     await 抽屉.waitFor();
     expect(await 抽屉.locator(".ant-drawer-title").innerText()).toContain("已停用");
-    expect(await 抽屉.locator(".ant-descriptions-item", { hasText: "渠道状态" }).innerText()).toContain("停用（主渠道已停用）");
+    // 抽屉字段改成上下摆（UI-1226 丁）：标签一行、值在下一行同一列
+    const 状态值 = await 抽屉.locator(".ant-descriptions-item", { hasText: "渠道状态" }).first().evaluate((e) => {
+      const 行 = e.closest("tr")!, i = [...行.children].indexOf(e);
+      return (行.nextElementSibling?.children[i] as HTMLElement | undefined)?.innerText ?? "";
+    });
+    expect(状态值).toContain("停用（主渠道已停用）");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

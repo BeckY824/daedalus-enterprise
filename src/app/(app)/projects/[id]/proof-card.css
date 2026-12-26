@@ -39,7 +39,7 @@
 .pf-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-empty { color: var(--text-muted); padding: 2px 0; }
 .pp { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; flex: 1 1 100%; min-width: 0; }
-.pp-ok { color: var(--text-muted); font-size: var(--dt-aux, 12px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pp-ok { color: var(--text-muted); font-size: var(--dt-aux, 12px); min-width: 0; overflow-wrap: anywhere; max-width: 100%; }
 @media (max-width: 767px), (pointer: coarse) {
   .pi-ops .ant-btn, .pi-add, .pi-form .ant-btn, .pf-btn, .pp-btn, .pi-jump { min-height: var(--hit-touch); }
   .pi-form .ant-select, .pi-form .ant-input-number, .pi-form .ant-picker { min-height: var(--hit-touch); }

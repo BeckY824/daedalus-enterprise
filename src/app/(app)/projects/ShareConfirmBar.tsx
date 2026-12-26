@@ -59,7 +59,7 @@ function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: 待确认行; 能
         kind="warn" label="待你确认" testid="share-confirm-bar" sub={行.剩余}
         actions={<>
           <SchemeAct onClick={同意} disabled={忙} testid="share-confirm-ok">同意</SchemeAct>
-          <SchemeAct onClick={() => { set错(null); set拒开(true); }} disabled={忙} testid="share-confirm-no">拒绝</SchemeAct>
+          <SchemeAct 次 onClick={() => { set错(null); set拒开(true); }} disabled={忙} testid="share-confirm-no">拒绝</SchemeAct>
         </>}
       >
         {行.建的人名} 想在你的客户「{行.客户名}」下建项目「{行.项目名}」{行.联系人名 ? `（用的联系人：${行.联系人名}）` : ""}

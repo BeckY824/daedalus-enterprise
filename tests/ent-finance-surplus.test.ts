@@ -549,7 +549,7 @@ describe("整单款齐：判 true 前统一两道", () => {
     expect((await 情()).款齐).toBe(true);
     await 加美元合同();
     expect((await 情()).款齐).toBeNull();
-    expect((await 摆()).不自动判).toContain("USD 没有付款阶段");
+    expect((await 摆()).不自动判).toContain("美元还没有付款阶段");
   });
   it("老单有个币种没录付款阶段：收了发货前那段也判不了", async () => {
     await 汇();

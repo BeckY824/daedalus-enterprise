@@ -7,7 +7,7 @@
  * 找人找项目都走带团队范围的 prisma（看不到的找不到）；公海里同事客户的项目不露客户名（和 list_projects 一个规矩）。
  * 找到不止一个不猜：全放进 候选，人在卡上挑。
  */
-import { 金额遮的项目ids } from "@/lib/project/amount-mask"; import { 删客户录音数 } from "@/lib/enterprise/coach-rec-count";
+import { 金额遮的项目ids } from "@/lib/project/amount-mask"; import { 删客户录音数, 将收起的录音数 } from "@/lib/enterprise/coach-rec-count";
 import type { Tool, ToolContext, ToolResult } from "./tools";
 import { 认英文键 } from "./arg-keys"; import { 删除原因原话 } from "./delete-reason"; import { 删除申请开着 } from "../enterprise/delete-request-core"; import { 是系统管理员 } from "../enterprise/permissions";
 import { prisma } from "../prisma";
@@ -32,6 +32,7 @@ import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 名字打码器 as 取打码器, type 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 项目关键词条件, 客户名或整号 } from "@/lib/search-keyword";
 import type { Prisma } from "@/generated/prisma";
 import { 在推项目条件 } from "../project/active";
@@ -47,6 +48,7 @@ const 候选上限 = 10; // 一次最多给人挑几个
 const 项目列 = { id: true, name: true, customerId: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, source: true, signDate: true, updatedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
 type 项目行 = { id: string; name: string; customerId: string; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; phase: string; node: string; result: string | null; source: string | null; signDate?: Date | null; updatedAt: Date; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null } };
 const 显项目名 = (p: 项目行) => 公海名打码(p.name, !!p.customer.pool);
+const 打项目名 = (打: 名字打码器, p: 项目行) => 打.名(显项目名(p), p.customerId);
 const 显客户 = (c: 项目行["customer"]) => 公海名打码(客户显名(c), !!c.pool);
 
 type 找到 = { ok: true; 行: 项目行[]; 露: (p: 项目行) => boolean } | { ok: false; 话: string };
@@ -62,6 +64,7 @@ async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Pri
   const me = { id: ctx.userId };
   let 可见 = new Set<string>();
   const 露 = (p: 项目行) => 露客户(me, p, 可见);
+  const 打 = await 取打码器(ctx.userId); // 报错话里列的项目名按看的人打码（T-1099）
   // 按客户名找到、但这位客户此刻看不到的剔掉（看不到的客户名不能拿来试）
   const 口 = await 开AI口(ctx.userId); // 别线公海项目只给名（T-0803）：阶段、节点、回款要进候选，整个不找；放进查询里，不占候选名额
   const 查 = async (w: Prisma.ProjectWhereInput, 带限: boolean): Promise<项目行[]> => {
@@ -81,7 +84,7 @@ async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Pri
   };
   const 都不在推 = (全: 项目行[]): 找到 => ({
     ok: false,
-    话: `${全.length > 1 ? `找到的这几个项目（${全.map((p) => 显项目名(p)).join("、")}）都已结束或在公海` : `项目「${显项目名(全[0])}」已结束或在公海`}，沟通只能记在还在推进的项目上（没结局、不在公海）${交付话(全)}`,
+    话: `${全.length > 1 ? `找到的这几个项目（${全.map((p) => 打项目名(打, p)).join("、")}）都已结束或在公海` : `项目「${打项目名(打, 全[0])}」已结束或在公海`}，沟通只能记在还在推进的项目上（没结局、不在公海）${交付话(全)}`,
   });
   /*
     限（记沟通 / 加卡点只找在推的，P-沟通-03）放进查询里：已结束、在公海的不占 候选上限 的名额，也不排在在推的前面。
@@ -122,7 +125,21 @@ const 项目说明 = (p: 项目行, 露: (p: 项目行) => boolean) => `${露(p)
 /** 这一轮出过哪些卡（按 ctx.proposals 这个数组记，一轮一份）：同一个对象同一类只留一张 */
 const 出过 = new WeakMap<object, Set<string>>();
 
-async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: string; name: string }, args: Record<string, unknown>, 补话 = "", 现值?: Record<string, string>): Promise<ToolResult> {
+async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客: { id: string; name: string }, 原参: Record<string, unknown>, 补话 = "", 现值?: Record<string, string>): Promise<ToolResult> {
+  // 卡和模型看到的是同一份名字，这里一次打好（T-1099）；写库按编号，不用这些字
+  const 打 = await 取打码器(ctx.userId);
+  const 客户 = { id: 客.id, name: 打.名(客.name, 客.id) };
+  const 认 = 客.id || String(原参.projectId || 原参.targetId || ""); // 待我复核并进来的线索没带客户编号，按项目认人
+  // 「现在是什么」也下发到浏览器：联系人卡除生日外每格都过，别的卡只过名称和备注（金额这类数字不认作号码）
+  const 打现值 = (值: Record<string, string>, cid: string) => Object.fromEntries(Object.entries(值).map(([k, v]) => [k, (kind === "contact_update" && k !== "birthday") || /name|remark|名|备注/i.test(k) ? 打.名(v, cid) : v]));
+  const args: Record<string, unknown> = !打.要打 ? 原参 : {
+    ...原参,
+    ...(typeof 原参.targetName === "string" ? { targetName: 打.名(原参.targetName, 认) } : {}),
+    ...(原参.候选 ? { 候选: (原参.候选 as 候选[]).map((c): 候选 => {
+      const cid = String(c.补?.customerId || c.补?.projectId || c.id);
+      return { ...c, 名: 打.名(c.名, cid), 说明: 打.名(c.说明, cid), ...(c.补 ? { 补: { ...c.补, ...("customerName" in c.补 ? { customerName: 打.名(c.补.customerName as string, cid) } : {}), ...(c.补.现值 ? { 现值: 打现值(c.补.现值 as Record<string, string>, cid) } : {}) } } : {}) };
+    }) } : {}),
+  };
   const 候 = (args.候选 as 候选[] | undefined) ?? [];
   const 键 = `${kind}:${args.要卡点 === true ? "卡点" : ""}:${str(args.targetId) || 候.map((c) => c.id).join(",")}`;
   const 记 = 出过.get(ctx.proposals) ?? new Set<string>();
@@ -132,7 +149,7 @@ async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: strin
   if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
   const 签 = await 签出卡负责(ctx.userId, [args.projectId, args.targetId, ...候.flatMap((c) => [c.id, c.补?.projectId])], kind === "contact_update" || kind === "customer_delete" ? [客户.id, ...候.map((c) => c.补?.customerId)] : []); // 先签好再摆卡：签名查库出错时不留半张
   记.add(键); 出过.set(ctx.proposals, 记);
-  ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值 } : {}), ...(kind === "customer_delete" && args.targetId ? { 录音: await 删客户录音数([客户.id]) } : {}), ...(kind === "customer_delete" && 删除申请开着() && !是系统管理员({ id: ctx.userId }, await 权限组织()) ? { 走申请: true } : {}), ...签 });
+  ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值: 打现值(现值, 认) } : {}), ...(kind === "lead_verify" && args.步 === "销售认领" && args.targetId ? { 录音: await 将收起的录音数([str(args.targetId)]) } : {}), ...(kind === "customer_delete" && args.targetId ? { 录音: await 删客户录音数([客户.id]) } : {}), ...(kind === "customer_delete" && 删除申请开着() && !是系统管理员({ id: ctx.userId }, await 权限组织()) ? { 走申请: true } : {}), ...签 });
   const { 还缺: miss, 话: 实情话 } = 卡上实情(r.proposal as 项目卡); // 模型只看得到 data：填了什么、还缺什么得写在 note 里，不然它自己编
   const 挑 = 候.length ? `找到 ${候.length} 个，卡上让人挑` : "";
   /*
@@ -324,7 +341,7 @@ export const 项目写工具: Tool[] = ([
         orderBy: { paidAt: "desc" },
         take: 候选上限 + 1,
       });
-      if (!笔们.length) return { summary: "没找到这笔回款", data: { error: `项目「${找.行.map((p) => 显项目名(p)).join("、")}」上没找到对得上的回款` } };
+      if (!笔们.length) return { summary: "没找到这笔回款", data: { error: `项目「${await 取打码器(ctx.userId).then((打) => 找.行.map((p) => 打项目名(打, p)).join("、"))}」上没找到对得上的回款` } };
       // 删了不能恢复：日期、金额放前面，项目名放后面（窄屏截也只截项目名；卡上「删除」那格折行，11-20 审查）
       const 名of = (x: (typeof 笔们)[number]) => `${dayjs(x.paidAt).format("YYYY-MM-DD")} ${x.currency} ${x.amount} · ${(() => { const p = 项目们.get(x.projectId); return p ? 显项目名(p) : ""; })()}`;
       const 前 = 笔们.slice(0, 候选上限);
@@ -351,13 +368,13 @@ export const 项目写工具: Tool[] = ([
       const 找 = await 找项目(ctx, a, undefined, false, 候选上限 * 20); // 多取些：先判完能不能出卡，再截 候选上限（T-0870）
       const 行: 项目行[] = 找.ok ? [...找.行] : [];
       const 露 = 找.ok ? 找.露 : () => false;
-      const 待我 = await 待我复核的(me);
-      const 并 = 待我.filter((x) => !行.some((p) => p.id === x.projectId) && (x.projectId === str(a.projectId, 40) || (!!名 && x.项目.includes(名))));
+      const 原名们 = new Map<string, string>(), 待我 = await 待我复核的(me, 原名们); // 按原名对，卡和话里是打码名
+      const 并 = 待我.filter((x) => !行.some((p) => p.id === x.projectId) && (x.projectId === str(a.projectId, 40) || (!!名 && (原名们.get(x.projectId)?.includes(名) || x.项目.includes(名)))));
       const 在验证 = (p: 项目行) => { const 位 = 本套位置(p, 典); return 位.phase === "线索" && 位.node === 有效线索节点 && !p.result && !p.pooledAt; };
       const 等着的 = await 有等着判的(行.filter(在潜客培育).map((p) => p.id));
       let 潜客话 = "", 候们: { id: string; 名: string; 说明: string; 步: 验证步; 我能: boolean; 客户: { customerId: string; customerName: string } }[] = [];
       for (const p of 行.filter((x) => 在验证(x) || 在潜客培育(x))) {
-        if (候们.filter((c) => c.我能).length >= 候选上限) break; const 验 = 在验证(p) || 等着的.has(p.id) ? await 读线索验证(me, { ...p, node: 本套位置(p, 典).node }) : null, 不出 = 在验证(p) ? null : 潜客不出卡话(显项目名(p), 验); if (不出) { 潜客话 ||= 不出; continue; }
+        if (候们.filter((c) => c.我能).length >= 候选上限) break; const 验 = 在验证(p) || 等着的.has(p.id) ? await 读线索验证(me, { ...p, node: 本套位置(p, 典).node }) : null, 不出 = 在验证(p) ? null : 潜客不出卡话((await 取打码器(ctx.userId)).名(显项目名(p), p.customerId), 验); if (不出) { 潜客话 ||= 不出; continue; }
         const 步 = (验?.待 ?? "初判") as 验证步;
         候们.push({ id: p.id, 名: 显项目名(p), 说明: `${项目说明(p, 露)} · 该${步叫法[步] ?? 步}`, 步, 我能: !!验?.我能, 客户: 客户of(p, 露) });
       }
@@ -383,7 +400,7 @@ export const 项目写工具: Tool[] = ([
       }
       return 出卡(ctx, "lead_verify", { id: "", name: "" }, {
         ...共, targetId: "", targetName: "", 步: "",
-        候选: 候们.map((c): 候选 => ({ id: c.id, 名: c.名, 说明: c.我能 ? c.说明 : `${c.说明}（你现在不能做这一步）`, 补: { ...c.客户, projectId: c.id, 步: c.步 } })),
+        候选: await Promise.all(候们.map(async (c): Promise<候选> => ({ id: c.id, 名: c.名, 说明: c.我能 ? c.说明 : `${c.说明}（你现在不能做这一步）`, 补: { ...c.客户, projectId: c.id, 步: c.步, ...(c.步 === "销售认领" ? { 录音: await 将收起的录音数([c.id]) } : {}) } }))),
       });
     },
   },
@@ -465,7 +482,7 @@ async function 排候选<T extends { id: string; updatedAt: Date; result: string
 }
 
 /** 回话里点项目名最多列 候选上限 个，超出写「等 N 个」 */
-const 列几个名 = (们: 项目行[]) => 们.slice(0, 候选上限).map((p) => 显项目名(p)).join("、") + (们.length > 候选上限 ? ` 等 ${们.length} 个` : "");
+const 列几个名 = (打: 名字打码器, 们: 项目行[]) => 们.slice(0, 候选上限).map((p) => 打项目名(打, p)).join("、") + (们.length > 候选上限 ? ` 等 ${们.length} 个` : "");
 
 /**
  * 记沟通 / 加卡点 两个工具共用：下一步时间要不要必填照 项目沟通须知 同一个判断。
@@ -512,7 +529,7 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
   // 加卡点还要再筛 能发：先筛完再截，不然最近在跟、但我只是组员的几个会把我负责的挤掉（T-0711）
   let 行们 = await 排候选(找.行.filter(能记));
   if (!行们.length) {
-    const 话 = 找.行.length > 1 ? `找到的这几个项目（${列几个名(找.行)}）都记不了：${沟通不是组员话.replace("这个项目", "这些项目")}` : 沟通不是组员话;
+    const 话 = 找.行.length > 1 ? `找到的这几个项目（${列几个名(await 取打码器(ctx.userId), 找.行)}）都记不了：${沟通不是组员话.replace("这个项目", "这些项目")}` : 沟通不是组员话;
     return { summary: 话, data: { error: 话 } };
   }
   let 剔话 = "";
@@ -526,7 +543,7 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
       const 话 = 找.行.length > 1 ? "找到的这几个项目你都不能新建卡点，只能记沟通（propose_project_followup）" : "你不能在这个项目上新建卡点，只能记沟通（propose_project_followup）";
       return { summary: 话, data: { error: 话 } };
     }
-    if (剔掉.length) 剔话 = `另有 ${剔掉.length} 个项目你不能新建卡点，已去掉：${列几个名(剔掉)}。回答里照实说一句；用户说的要是这几个，只能记沟通（propose_project_followup）。`;
+    if (剔掉.length) 剔话 = `另有 ${剔掉.length} 个项目你不能新建卡点，已去掉：${列几个名(await 取打码器(ctx.userId), 剔掉)}。回答里照实说一句；用户说的要是这几个，只能记沟通（propose_project_followup）。`;
   }
   行们 = 行们.slice(0, 候选上限);
   /*
