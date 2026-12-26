@@ -1,4 +1,6 @@
 "use client";
+
+import { 项目视图地址 } from "@/lib/enterprise/project-view";
 import { useModifierKey } from "./Shortcut";
 import { 交给首页问 } from "@/lib/home-ask";
 
@@ -7,7 +9,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import { Modal } from "antd";
 import { LayoutGroup, motion } from "motion/react";
 import { 默认过渡, 跟随过渡, 重排上限 } from "@/lib/motion";
-import { SearchOutlined } from "@ant-design/icons";
+import { SearchOutlined } from "@/components/icons";
 import { useBusiness } from "@/lib/business-client";
 import { 换一位 } from "@/lib/roster";
 import { 公海入口 } from "@/lib/enterprise/nav";
@@ -77,7 +79,8 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
           { 名: "渠道", 去: "/channels", 说明: "外部推荐来源" },
           { 名: "公海", 去: 公海入口, 说明: `没人跟的${b.customer}，谁都能领` },
           { 名: b.customer, 去: "/customers", 说明: "全部档案与跟进" },
-          { 名: "新线索", 去: "/leads", 说明: "还没建档的人" },
+          { 名: "项目", 去: 项目视图地址, 说明: "线索、商机、订单三个阶段" },
+          { 名: "新建", 去: "/customers?new=1", 说明: `${b.customer}、项目、线索一张表` },
           { 名: "联系人", 去: "/contacts", 说明: "客户那边对接的人" },
           { 名: "跟进计划", 去: "/follow-ups/plans", 说明: "排好还没做的" },
           { 名: "设置", 去: "/settings", 说明: "账号、密码、AI 接入、业务配置" },
@@ -247,7 +250,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
           <input
             autoFocus
             value={q}
-            placeholder={企业版项目 ? `跳到哪一页，搜${b.customer} / 项目 / 联系人 / 设置，或者问一句` : "跳到哪一页，或者直接问一句"}
+            placeholder={企业版项目 ? `搜页面、${b.customer}、项目，或问一句` : "搜页面，或问一句"}
             onCompositionStart={() => set组字(true)}
             onCompositionEnd={(e) => { set组字(false); setQ((e.target as HTMLInputElement).value); }}
             onBlur={() => set组字(false)}

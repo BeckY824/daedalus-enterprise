@@ -11,6 +11,9 @@ import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
 import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 原到账编号 } from "@/lib/project/finance-board/money";
+import { 启用时间 } from "@/lib/project/finance-board/settings";
+import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 回款已确认 } from "@/lib/project/proof-rules";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 记客户 } from "@/lib/enterprise/name-mask";
@@ -47,7 +50,7 @@ export async function 回款合计(where: unknown, 本位币: string, 口: AI口
     prisma.entProjectPayment.findMany({ where: 条件, select: { id: true, projectId: true } }),
     prisma.entProjectPayment.findMany({
       where: { AND: [条件, { project: { is: { AND: [项目不在公海, ...(起算 ? [起算] : [])] } } }] },
-      select: { id: true, projectId: true, paidAt: true, amount: true, currency: true, fxRate: true, project: { select: { name: true, customerId: true, result: true } } },
+      select: { id: true, projectId: true, paidAt: true, amount: true, currency: true, fxRate: true, confirmedAt: true, createdAt: true, project: { select: { name: true, customerId: true, result: true } } },
     }),
   ]);
   const 号 = new Set(到账.map((x) => x.id));
@@ -65,6 +68,13 @@ export async function 回款合计(where: unknown, 本位币: string, 口: AI口
   const 净 = 算回款(们, 本位币, 折算);
   const 已减 = Math.round((算回款(们.map((p) => ({ ...p, entRefunds: [] })), 本位币, 折算).已回款 - 净.已回款) * 100) / 100;
   const 钱 = (数: number) => 合计文字([{ 币种: 本位币, 合计: 数 }], 本位币);
+  const 分币 = (款: typeof 到账) => 合计文字([...new Set(款.map((x) => x.currency))].map((币种) => ({ 币种, 合计: 款.filter((x) => x.currency === 币种).reduce((n, x) => n + x.amount, 0) })), 本位币);
+  // 哪些算「待确认」照财务待办（board-todo.ts 读财务待办）：财务确认开着、启用之后录的、还没确认；启用前的老回款不算。只数计入合计的
+  const 打开 = 财务板块开着() && 凭证开着() ? await 启用时间() : null;
+  const 待确认话 = (款: typeof 到账) => {
+    const 待 = 打开 ? 款.filter((x) => x.createdAt >= 打开 && !回款已确认(x) && (x.currency === 本位币 || (折算 && (x.fxRate ?? 0) > 0))) : [];
+    return 待.length ? [`其中 ${待.length} 笔共 ${分币(待)} 还没经财务确认`] : [];
+  };
   const 外币笔数 = 折算 ? 0 : 到账.filter((x) => x.currency !== 本位币).length;
   for (const x of 全部) if (!号.has(x.id)) 不计.set(x.id, "不计入合计");
   const 不算 = 不计.size;
@@ -91,7 +101,8 @@ export async function 回款合计(where: unknown, 本位币: string, 口: AI口
     const 退 = 没减的.filter((r) => 款.some((x) => x.id === 原到账编号(r.paymentId))).length;
     const 不计的 = 全部.filter((x) => x.projectId === p.id && !号.has(x.id)).length;
     const 口径 = [
-      ...(未折.length ? [`另有 ${未折.length} 笔${折算 ? "没有汇率的外币" : "别的币种"}回款（${合计文字([...new Set(未折.map((x) => x.currency))].map((币种) => ({ 币种, 合计: 未折.filter((x) => x.currency === 币种).reduce((n, x) => n + x.amount, 0) })), 本位币)}），没折算、没计入`] : []),
+      ...待确认话(款),
+      ...(未折.length ? [`另有 ${未折.length} 笔${折算 ? "没有汇率的外币" : "别的币种"}回款（${分币(未折)}），没折算、没计入`] : []),
       ...(退 ? [`另有 ${退} 笔外币退款没折算、没减`] : []),
       ...(不计的 ? [`另有 ${不计的} 笔在公海项目或统计起算日前的项目上，不计入`] : []),
     ].join("；");
@@ -126,6 +137,7 @@ export async function 回款合计(where: unknown, 本位币: string, 口: AI口
       ...(净.减了退款 ? { 到账合计: 钱(净.已回款 + 已减), 退款合计: 钱(已减), 净回款: 钱(净.已回款) } : { 已回款: 钱(净.已回款) }),
       口径: [
         折算 ? `外币按各笔款到日汇率折成 ${本位币}${净.无率笔数 ? `；另有 ${净.无率笔数} 笔没有汇率，未计入折算` : ""}` : `只合 ${本位币}${外币笔数 ? `；另有 ${外币笔数} 笔别的币种回款，没折算、没计入` : ""}`,
+        ...待确认话(到账),
         ...(财务板块开着() && 按日期 ? ["退款算在原来到账的那天，不算在退款那天；以前到账、这段时间才退的，这里没减"] : []),
         ...(没减退款 ? [`另有 ${没减退款} 笔外币退款没折算、没减`] : []),
         ...(不算 ? [`另有 ${不算} 笔在公海项目或统计起算日前的项目上，同数据页不计入（明细里标了「不计入合计」）`] : []),

@@ -12,6 +12,7 @@
  * 这台机器背调不了（没登录云端账号）就在确认卡上说清楚，不让人点了才知道。
  * 背调次数和问答的 AI 次数分开记（10-16 用户），这里说的「次」都是背调次数。
  */
+import { CheckOutlined } from "@/components/icons";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -246,7 +247,7 @@ function Done({ s, customer, on记跟进, 已存 = false }: { s: 背调状态; c
   const [存到, set存到] = useState<{ id: string; name: string } | null>(已存 && customer ? customer : null);
   const [开存, set开存] = useState(false);
   const [忙, set忙] = useState(false);
-  /** 没存上的原因：就地写在按钮下面（原型 g.save：不弹顶部提示，存成了按钮自己变「✓ 已存进」） */
+  /** 没存上的原因：就地写在按钮下面（原型 g.save：不弹顶部提示，存成了按钮自己变「对勾图标 + 已存进」） */
   const [错, set错] = useState("");
 
   const 拷 = useCopy();
@@ -265,7 +266,7 @@ function Done({ s, customer, on记跟进, 已存 = false }: { s: 背调状态; c
       <div className="rs-actions">
         {存到 ? (
           <button type="button" className="rs-btn rs-btn-saved" disabled>
-            ✓ 已存进「{存到.name}」
+            <CheckOutlined aria-hidden /> 已存进「{存到.name}」
           </button>
         ) : (
           <button type="button" className="rs-btn rs-btn-primary" disabled={忙} onClick={() => (customer ? 存给(customer) : set开存((v) => !v))}>
@@ -335,7 +336,7 @@ function SavePicker({ s, onPick, onCreated }: { s: 背调状态; onPick: (c: { i
     set错("");
     const r = await 问单位名再存((确认单位名) => 新建客户并存背调({ name: 名, country: 国家, email: 邮箱, phone: 电话, 确认单位名 }, s)).finally(() => set忙(false));
     if (!r.ok) return void set错(r.error);
-    // 成了：外面的「存进客户」键变成「✓ 已存进「名」」，不再弹顶部提示
+    // 成了：外面的「存进客户」键变成「对勾图标 + 已存进「名」」，不再弹顶部提示
     onCreated({ id: r.id, name: 名 });
   };
 

@@ -1,11 +1,6 @@
 /* 项目页发货卡、放行框（T-1056） */
-.ship-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 窄栏里应收、收货、缺汇率提示要看全：放不下就换行 */
+.ship-line { overflow-wrap: anywhere; }
 .ship-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .ship-release { margin-top: 8px; }
-/* 第一行带状态和「已请代办」、到车那行带备注，放不下就换行 */
-.ship-line.ship-head, .ship-line.ship-wrap { white-space: normal; overflow-wrap: anywhere; }
-/* 首行不出省略号：窄到放不下时，省略号会从日期中间截开 */
-.ship-line.ship-head { overflow: visible; }
-.ship-day { white-space: nowrap; }
-/* 手机没有悬停：收货地址、货物换行全显示 */
-@media (max-width: 767px) { .ship-line { white-space: normal; overflow-wrap: anywhere; } }
+.ship-day, .ship-num { white-space: nowrap; }

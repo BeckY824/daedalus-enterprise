@@ -1,7 +1,6 @@
 /* 场景包页（ScenePackTab.tsx，P2-3.3 阶段一）：方案 C 提示条规范——纯白柔影条、语义圆点胶囊、无饱和彩底、无彩色硬边 */
 .scp { display: grid; gap: var(--s3); min-width: 0; }
 .scp-h { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s3); flex-wrap: wrap; }
-.scp-h h2 { margin: 0; font-size: var(--fs-title); font-weight: var(--fw-strong); }
 .scp-now { color: var(--text-muted); font-size: var(--fs-note); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 767px) { .scp-now { overflow: visible; text-overflow: clip; white-space: normal; } }
 .scp-lead { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
@@ -18,7 +17,7 @@
 .scp-row + .scp-row { box-shadow: 0 -.5px 0 var(--line); }
 .scp-val { color: var(--ink-soft); font-size: var(--fs-note); }
 .scp-val.is-empty { color: var(--text-muted); }
-.scp-pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 0 8px; border-radius: 999px; background: var(--hover); color: var(--ink-soft); font-size: var(--fs-min); line-height: var(--lh-loose); white-space: nowrap; }
+.scp-pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; color: var(--ink-soft); font-size: var(--fs-min); line-height: var(--lh-loose); white-space: nowrap; }
 .scp-pill::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); }
 .scp-pill[data-tone="pack"]::before { background: var(--brand); }
 .scp-pill[data-tone="hand"]::before { background: var(--warning); }
@@ -27,9 +26,12 @@
 .scp-dlg-sec { display: grid; gap: 2px; margin: 0 0 10px; }
 .scp-dlg-sec h4 { margin: 0 0 2px; font-size: var(--fs-note); font-weight: var(--fw-strong); }
 .scp-dlg-sec p { margin: 0; color: var(--ink-soft); font-size: var(--fs-note); overflow-wrap: anywhere; }
-.scp-dlg-note { padding: 8px 12px; border-radius: var(--r-ctl); background: var(--panel); box-shadow: 0 0 0 .5px rgba(0,0,0,.08), 0 2px 8px rgba(0,0,0,.06); color: var(--ink-soft); font-size: var(--fs-note); overflow-wrap: anywhere; }
-.scp-link { border: 0; padding: 0; background: none; color: var(--brand); font: inherit; cursor: pointer; text-decoration: underline; }
+/* 要注意：无框清单行，条与条一条细线（UI-1226 己丁） */
+.scp-dlg-note { padding: var(--s1) 0; color: var(--ink-soft); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.scp-dlg-sec .scp-dlg-note + .scp-dlg-note { border-top: 1px solid var(--line-soft); }
+.scp-dlg-note[role="alert"] { color: var(--danger-text); }
+.scp-link { border: 0; padding: 0; background: none; color: var(--act); font: inherit; cursor: pointer; text-decoration: underline; }
 .scp-link:disabled { color: var(--text-muted); cursor: not-allowed; }
 .scp-why { color: var(--text-muted); font-size: var(--fs-min); white-space: normal; }
 .scp-card p.scp-why { overflow-wrap: anywhere; }
-@media (max-width: 767px) { .scp-cards { grid-template-columns: minmax(0, 1fr); } .scp-now { white-space: normal; } .scp-search { max-width: none; } .scp-row { grid-template-columns: minmax(0, 1fr) auto; } .scp-row .scp-val { grid-column: 1 / -1; } }
+@media (max-width: 767px) { .scp-card p.scp-ell { white-space: normal; overflow-wrap: anywhere; } .scp-cards { grid-template-columns: minmax(0, 1fr); } .scp-now { white-space: normal; } .scp-search { max-width: none; } .scp-row { grid-template-columns: minmax(0, 1fr) auto; } .scp-row .scp-val { grid-column: 1 / -1; } }

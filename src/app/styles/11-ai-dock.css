@@ -14,7 +14,8 @@
   width: 24px; height: 24px; border-radius: var(--r-ctl); display: grid; place-items: center;
   font-size: var(--fs-min); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.dock-x:hover, .dock-ctx-x:hover, .dock-b:hover { background: var(--hover); color: var(--ink); }
+.dock-ctx-x:hover, .dock-b:hover { background: var(--brand-bg); color: var(--ink); }
+.dock-x:hover { background: var(--brand-bg); color: var(--brand); }
 /* 手机铺满屏面板头一行的「总结这位客户」（AiDock 手机那支，问过之后空屏快捷没了留这一颗）：小号描边，不抢标题 */
 .dock-sum-btn {
   flex: none; height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r-ctl);
@@ -31,7 +32,7 @@
 .dock-hist-r { display: flex; align-items: baseline; gap: var(--s2); max-width: 260px; }
 .dock-hist-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock-hist-d { flex: none; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.dock-hist-r.on .dock-hist-t { color: var(--brand-deep); font-weight: var(--fw-strong); }
+.dock-hist-r.on .dock-hist-t { color: var(--act); font-weight: var(--fw-strong); }
 /* 转圈和「还没问过什么」：同一个位置，别让下拉的高度跳一下 */
 .dock-hist-x { min-width: 180px; padding: 2px 0; color: var(--text-muted); font-size: var(--fs-note); }
 
@@ -43,7 +44,7 @@
 }
 .dock-ctx-n {
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--fs-note); color: var(--brand-deep);
+  font-size: var(--fs-note); color: var(--act);
 }
 .dock-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
@@ -138,7 +139,9 @@
    选择器多叠一层 html body / .app-content，是为了盖过上面两条带 !important 的 */
 .has-ai-fab { --detail-tail: calc(var(--ai-room) - 16px); }
 @media (min-width: 768px) {
-  html body .main.app-content.app-content:has(:is(.rec-page, .proj-wrap)) { padding-bottom: 22px !important; }
+  html body .main.app-content.app-content:has(:is(.rec-page, .proj-wrap)) { padding-bottom: var(--dock-pb, 22px) !important; }
+  /* 客户详情坐在白纸上，纸外还有一道缝：缝加纸内留白一共 24，栏照旧铺到底 */
+  .shell .main.app-content:has(.rec-page) { --dock-pb: calc(24px - var(--shell-card-gap, 0px)); }
   .main .rec-page > .rec > .rec-col { padding-bottom: var(--detail-tail, 0px); }
   @container rec (min-width: 630px) {
     .main .rec-page > .rec > .rec-rail:first-child { padding-bottom: var(--detail-tail, 0px); }
@@ -160,11 +163,16 @@
 @media (max-width: 767px) {
   .ai-fab { width: 40px; height: 40px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom) + var(--kb-lift, 0px)); }
   /* 手机上反馈提示是一整条横在底下：浮标抬到它上面 */
-  /* 手机上的 AI 面板：同一块 AiDock 铺满屏（390 宽摆不下正文 + 380 的一栏），× 收起。拖宽度那条缝没意义，藏掉 */
+  /* 手机上的 AI 面板：同一块 AiDock，从底下浮起一张卡（和电脑浮窗一个样子：四边留缝、最高六成屏、往下拉头一行收起）。
+     底下让开底栏或软键盘；× 照旧收起。拖宽度那条缝没意义，藏掉 */
   .dock {
-    position: fixed; inset: 0; z-index: 40; width: auto; height: 100dvh; border-left: 0;
-    padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+    --dock-b: calc(12px + max(var(--bnav-h, env(safe-area-inset-bottom)), var(--kb-lift, 0px)));
+    position: fixed; top: auto; left: 12px; right: 12px; bottom: var(--dock-b); z-index: 40; width: auto;
+    height: min(60dvh, calc(100dvh - var(--dock-b) - 12px)); border: 0; border-radius: var(--r-pop);
+    background: var(--pop-bg); box-shadow: var(--shadow-pop); overflow: hidden;
   }
+  .dock-h { position: relative; touch-action: none; }
+  .dock-h::before { content: ""; position: absolute; top: 6px; left: calc(50% - 18px); width: 36px; height: 4px; border-radius: var(--r-pop); background: var(--border); }
   .dock .rail-resizer { display: none; }
 }
 
@@ -228,7 +236,6 @@
 .follow-att-type { width: 96px; }
 .follow-att-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .follow-att-name { flex: 1 1 120px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
-.follow-att-file audio { height: 32px; max-width: 100%; flex: 1 1 200px; min-width: 0; }
 .follow-rec { display: grid; gap: 6px; min-width: 0; }
 .follow-att-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .follow-att-tip { font-size: var(--fs-note, 12px); }
@@ -246,10 +253,10 @@
 .opt-popup-full .ant-select-item-option-content { white-space: normal; word-break: break-word; }
 /* 客户列表「客户来源」筛选下拉（F-049，11-25）：按内容撑开，最宽 360、手机上到屏幕宽减边距；再长一行省略（全站选项一行，悬停看全文走 TruncTip） */
 .src-filter-pop { max-width: min(360px, calc(100vw - 32px)); }
-.follow-more { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); min-width: 0; }
+.follow-more { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); min-width: 0; }
 /* 记一条沟通弹窗顶上「手动录入 | AI 录入」（11-12）：AI 灰着时原因写在旁边一行淡字，窄了折到下一行 */
 .follow-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
-.follow-ai { padding: 10px 12px; border: 1px solid var(--brand-line); border-radius: var(--r-card); min-width: 0; }
+.follow-ai { min-width: 0; }
 .att-files li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); min-width: 0; }
 .att-files li > a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .att-files li > .muted { flex: none; font-size: var(--fs-note); }
@@ -289,7 +296,12 @@
 .post-handover-meta { font-size: var(--fs-min); white-space: nowrap; }
 
 .org-field-perm { border-collapse: collapse; }
-.org-field-perm th, .org-field-perm td { padding: 4px 6px; text-align: left; white-space: nowrap; }
+.org-field-perm-wrap { overflow-x: auto; }
+/* 72：「看不到」放得下的下限，8 个角色在设置正文 710 宽里不用拖 */
+.org-field-perm-sel.ant-select { min-width: 72px; }
+.org-field-perm-wrap.is-over tr > :first-child { position: sticky; left: 0; z-index: 2; background: var(--panel); }
+.org-field-perm-wrap.fade-r { -webkit-mask-image: linear-gradient(90deg, black calc(100% - var(--edge-fade)), transparent); mask-image: linear-gradient(90deg, black calc(100% - var(--edge-fade)), transparent); }
+.org-field-perm th, .org-field-perm td { padding: 4px 2px; text-align: left; white-space: nowrap; }
 .org-field-perm thead th { font-weight: var(--fw-strong); }
 .org-field-perm tbody th { font-weight: var(--fw-strong); }
 .org-field-perm tbody th .muted { font-size: var(--fs-min); font-weight: var(--fw-regular); }
@@ -298,6 +310,8 @@
 .seg-wrap { max-width: 100%; }
 .seg-wrap .ant-segmented-group { flex-wrap: wrap; }
 .org-field-perm tbody th { min-width: 6em; max-width: 9em; }
+/* 「谁能改设置」表头是角色名，不拆字折行；手机放不下外层横滚 */
+.org-field-perm[data-testid="org-edit-perm"] thead th { white-space: nowrap; padding-inline: 6px; }
 /* 线索分配那一屏：长名字截断，悬停看全名；窄窗口靠外层横向滚动 */
 .org-lead-assign-name { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 /* 「本月已分 N（另补 M） / 配额 +N 满额 待补 K」那一格：窄屏放不下折行（判无效待补，11-20） */

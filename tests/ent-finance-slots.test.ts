@@ -380,18 +380,14 @@ describe("财务页四个页签和项目页占位（财务界面-01）", () => {
       expect(h).not.toContain('role="tab"'); expect(h).not.toContain("还没有");
     }
   });
-  it("项目页：还没做的占位卡什么都不画、读法回空不下发；平台单卡、合同补充卡、发货卡、付款阶段卡、退款卡已做，不在占位里", async () => {
+  it("项目页：没有发货单时发货进度和发货卡读法回空不下发", async () => {
     await 开(true);
     const p = await 首款项目();
     const 键 = ["发货进度", "发货"] as const;
     const 数据 = (await 挂(p.id)).财务板块!;
     for (const k of 键) expect(k in 数据.卡).toBe(false);
     expect(数据.卡.平台单).toMatchObject({ 平台单: false, 能标: true });
-    for (const 名 of ["ShipSteps"]) {
-      const C = (await import(`../src/app/(app)/projects/[id]/finance/${名}.tsx`)).default;
-      expect(renderToStaticMarkup(createElement(C, { projectId: p.id, 数据: {} }))).toBe("");
-    }
-    const 假 = { 卡: Object.fromEntries(键.filter((k) => k !== "发货").map((k) => [k, {}])) } as never;
+    const 假 = { 卡: {} } as never;
     for (const 位 of ["顶上", "合同后", "发票后"] as const) expect(renderToStaticMarkup(createElement(FinanceSlots, { 位, projectId: p.id, 数据: 假 }))).toBe("");
   });
 });
@@ -437,6 +433,8 @@ describe("老单两道拦一律不拦（界面-18 第 3 条）", () => {
     await 开板块();
     const p = await 首款单(启 - 2 * 天, null);
     expect(await 以(销售, () => 看板推进预检(p.id, { phase: "订单", node: "生产备货" }))).toEqual({ ok: true, 还差: [] });
+    // 只有项目页「完成节点」要知道这一步弹签约日期框（T-1215）
+    expect(await 以(销售, () => 看板推进预检(p.id, { phase: "订单", node: "生产备货" }, "完成节点"))).toEqual({ ok: true, 还差: [], 要签约日期: true });
     expect(await 推(p.id)).toMatchObject({ ok: true });
   });
   it("打开前建的单、打开后才进首款到账：照拦；倒退再推进来也不变", async () => {
@@ -459,7 +457,7 @@ describe("老单两道拦一律不拦（界面-18 第 3 条）", () => {
     expect(await 挂(p.id)).toEqual({ 财务等待: { 步: "首款到账", 缺: ["首款回款财务确认"], 等谁: ["测试财务甲"] } });
     expect(await 点结清((await 结清单(true)).id)).toMatchObject({ ok: false });
   });
-  it("老单页面不写在等谁；推成后财务收一条，缺项变了也不再发", async () => {
+  it("老单页面不写在等谁；推成、结清都不催财务补（打开前登记的不进待办也不催）；新单照发", async () => {
     await 开板块();
     const p = await 老首款();
     const 数据 = await 挂(p.id);
@@ -468,13 +466,14 @@ describe("老单两道拦一律不拦（界面-18 第 3 条）", () => {
     expect(画).toContain("可以往下走，财务还差：首款回款财务确认");
     expect(画).not.toMatch(/在等|等财务|处理/);
     expect(await 推(p.id)).toMatchObject({ ok: true });
-    expect(await 财务通知()).toEqual([{ title: "项目「编造项目甲」已过首款到账，财务还差：首款回款财务确认", userId: 财务.id }]);
+    expect(await 财务通知()).toEqual([]);
     const q = await 结清单(true);
     const 发 = async () => (await 以(销售, async () => 财务拦下(prisma, 推进规则, await 权限组织(), (await prisma.project.findUnique({ where: { id: q.id } }))!, { 往前: false, 点交付结清: true })))!.发提醒();
-    await 发();
-    await prisma.project.update({ where: { id: q.id }, data: { settleStatus: "已确认" } });
-    await 发();
-    expect((await 财务通知()).filter((n) => n.title.includes("交付结清"))).toHaveLength(1);
+    expect(await 发()).toBeNull();
+    expect(await 财务通知()).toEqual([]);
+    await 设("提醒", "提醒");
+    expect(await 推((await 新首款()).id, 启 + 2 * 天)).toMatchObject({ ok: true });
+    expect((await 财务通知()).filter((n) => n.title.includes("已过首款到账，财务还差"))).toHaveLength(1);
   });
   it("老单过了首款那道，到结清那道仍是老单", async () => {
     await 开板块();

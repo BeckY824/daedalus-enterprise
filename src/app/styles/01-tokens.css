@@ -13,6 +13,7 @@
      谁也说不出它们的分工——只是不同时候各拍了一个。 */
   --brand: #0a66d8;          /* 主动作、焦点、链接。一页只给一个主动作 */
   --brand-deep: #0850a8;     /* 压在浅蓝上的字 */
+  --act: var(--ink);         /* 能点的小字（展开、添加、上传、转让、选中的筛选）：墨色加粗，悬停才变蓝；蓝只留给主按钮、当前页短线、未读点、图标、图表（12-26 用户：字别偏蓝） */
   --brand-bg: #e8f0fb;       /* 选中行、AI 的浅蓝材质 */
   --brand-line: #b9d2f2;
   --violet: #6d4bd1;          /* 「重复咨询」标签：紫，只这一处（标签别的色仍按 D10 归档） */
@@ -38,7 +39,7 @@
   --hover: #ececee;          /* 悬停灰 */
   --row-hover: #f5f5f7;      /* 表格整行悬停，比 --hover 再淡一档 */
 
-  --success: #16a34a; --success-text: #15803d; --success-bg: #f0fdf4; --success-line: #bbf7d0;
+  --success: #16a34a; --success-text: #13753a; --success-bg: #f0fdf4; --success-line: #bbf7d0;
   --warning: #d97706; --warning-text: #92400e; --warning-bg: #fffbeb; --warning-line: #fde68a;
   --danger:  #dc2626; --danger-text:  #b91c1c; --danger-bg:  #fef2f2; --danger-line:  #fecaca;
   --on-ink: #ffffff;         /* 压在深色底上的字。以前是散在各处的 #fff */
@@ -56,9 +57,11 @@
   --cat-pink: #ec4899; --cat-violet: #8b5cf6; --cat-cyan: #06b6d4; --cat-amber: #f59e0b;
   --cat-teal: #128c7e; /* WhatsApp 跟进（2026-10-16） */
   --cat-lime: #65a30d; /* 微信沟通跟进（2026-10-19） */
+  /* 图表色（复盘、渠道）：只用一种蓝的深浅（线索 1–2、商机 2–3、订单 3–4、交付最深），流失 / 出错一点红，其余灰。
+     JS 镜像在 lib/palette.ts 的 chartColors（tests/chart-tokens.test.ts 逐个对）；暗黑另一套在 app/dark.css */
+  --chart-blue-1: #c3dcf8; --chart-blue-2: #7fb2f0; --chart-blue-3: #2f74dc; --chart-blue-4: #17458f;
+  --chart-grey: #b9bfca; --chart-loss: #d9675f; --chart-track: rgb(47 116 220 / 7%);
   /* 头像底色：八个淡色，按名字哈希选 */
-  --avatar-1: #dbeafe; --avatar-2: #dcfce7; --avatar-3: #fef3c7; --avatar-4: #fde2e2;
-  --avatar-5: #ede9fe; --avatar-6: #e0f2fe; --avatar-7: #fce7f3; --avatar-8: #e2e8f0;
   /* 标的两色（components/Logo.tsx）：浅底深框蓝线，暗底由 dark.css / tech.css 换成浅框亮蓝 */
   --logo-frame: #0b1b33; --logo-line: #1554e8;
 
@@ -77,8 +80,11 @@
   /* ---------- 间距与圆角 ---------- */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
   --r-ctl: 10px;             /* 控件（列表行、导航项、小提示也用这档）：按键、输入框、下拉、小提示条（T-0454 起 8 → 10，和公海、客户页筛选条一样；档位 4 / 10 / 20 / 999） */
-  --r-card: 20px;            /* 卡片 */
-  --r-pop: 20px;             /* 浮层、抽屉、气泡 */
+  --r-inner: 12px;           /* 壳里的小卡（12-25 用户选：外 16 里 12） */
+  --card-sub: rgb(255 255 255 / 52%); /* 壳里小卡的浅底（玻璃：半透明白） */
+  --card-line: rgb(15 23 42 / 8%); /* 白壳里小卡和页头底的细线 */
+  --r-card: 16px;            /* 卡片 */
+  --r-pop: 16px;             /* 浮层、抽屉、气泡 */
   --r-seg: 12px;             /* 分段切换槽（外槽 = 内项 9 + 内边距 3） */
   --r-seg-in: 9px;           /* 分段切换里选中的那一项 */
   --r-hero: 16px;            /* 纯白大卡（空态卡） */
@@ -154,7 +160,7 @@
      --pop-bg    浮层底（弹窗、抽屉、下拉、气泡、⌘K） */
   --rail-bg: var(--workbench);
   --mod-line: var(--line);
-  --pop-bg: var(--panel);
+  --pop-bg: rgb(255 255 255 / 97%); /* 再透，底下表格的字会和浮层里的字叠在一起 */
 
   /* ---------- 几个外观钩子（2026-09-28） ----------
      每一个都等于原来写死的那个值，所以加上它们界面一个像素都不变；暗黑要换的在 dark.css 里换值。 */
@@ -165,17 +171,24 @@
   --nav-on-fg: var(--ink);             /* 左栏当前项的字 */
   /* ---------- 外壳配色（12-07 用户：导航栏和首页参考飞书桌面端消息页的颜色搭配，内容不变）----------
      只管左栏、中栏（@pane 列表）、首页正文三处；暗黑在 dark.css 给同名变量 */
-  --shell-rail-bg: var(--shell-gap-bg);   /* 左栏底：和整页外层同一浅蓝灰，直接铺在底上（不另起白底、不加右边框） */
-  --shell-gap-bg: #eef1f6;             /* 栏与白卡之间的浅底（首页白卡浮在它上面） */
+  --shell-rail-bg: transparent;        /* 左栏不另铺底，和整页渐变连成一片（12-25 用户：有色差就像一个方框） */
+  --shell-gap-bg:                      /* 整页的底：雾蓝加三团彩光，纸浮在上面 */
+    radial-gradient(ellipse 65% 55% at 4% 4%, rgb(37 99 235 / 13%), transparent 65%),
+    radial-gradient(ellipse 60% 55% at 96% 96%, rgb(245 158 11 / 14%), transparent 65%),
+    radial-gradient(ellipse 45% 45% at 82% 8%, rgb(139 92 246 / 10%), transparent 60%),
+    rgb(238 242 249);
   --shell-nav-hover: rgb(0 0 0 / 6%);   /* 左栏导航项悬停：浅灰 */
   --shell-nav-on-bg: var(--panel);     /* 左栏选中项：比底色更亮的圆角块（飞书） */
   --shell-nav-on-fg: var(--ink);     /* 左栏选中项的字和图标：主文字黑（飞书），未选中是次文字灰 */
-  --shell-pane-bg: var(--panel);       /* 中栏底：白 */
-  --shell-pane-on-bg: var(--brand-bg); /* 中栏选中行：浅蓝 */
-  --shell-card-bg: var(--panel);       /* 首页正文白卡底 */
-  --wmod-gap: var(--s4);               /* 白块之间的空（.wmod-stack，T-0919） */
+  --shell-pane-bg: rgb(255 255 255 / 66%); /* 中栏底 */
+  --shell-pane-on-bg: rgb(37 99 235 / 12%); /* 中栏选中行：半透的蓝（12-25 用户） */
+  --shell-card-bg: rgb(255 255 255 / 40%); /* 正文那张大纸的底：半透，底下的彩光透一点上来，白卡才浮得出来（12-26 用户：模块颜色再斟酌） */
+  --wmod-gap: var(--shell-card-gap);   /* 白块之间的空（.wmod-stack，T-0919；12-26 用户定 10） */
   --wmod-in-bg: var(--row-hover);      /* 白块里再分组的浅底（.wmod-in） */
-  --shell-card-gap: 8px;               /* 白卡离浅底边缘的间隙，两卡之间的缝同一个数 */
+  --shell-card-gap: 10px;              /* 白卡离浅底边缘的间隙，两卡之间的缝同一个数 */
+  --shell-shadow: 0 1px 2px rgb(15 23 42 / 4%), 0 12px 32px -14px rgb(37 99 235 / 12%); /* 外框影子 */
+  --shell-blur: blur(22px) saturate(140%);
+  --batch-bg: rgb(255 255 255 / 88%);  /* 批量条是浮层：模糊加在它自己身上，不透明度高一些保字清楚 */
   --nav-h: 40px;                       /* 左栏一行的高 */
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif;
   /* 等宽：中文要有落脚处——Mac 落苹方，Windows 落雅黑（2026-10-14 之前没写雅黑，Windows 上中文掉到宋体） */
@@ -197,7 +210,7 @@
   --card-raise-a: 0.04;
   --scrim-light: rgb(0 0 0 / 0.12);   /* 右侧抽屉的遮罩：极轻，看得出后面还是刚才那页（T-1095）；暗黑在 dark.css 换 */
   --shadow-card: 0 1px 2px rgb(0 0 0 / var(--card-raise-a));
-  --card-line: var(--field-line);      /* 卡片外框：明暗都是 --field-line */
+  --card-line: var(--line);            /* 卡片外框：明暗都是 --line（12-25 改版：全站同一条细线） */
   --shadow-pop: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(0, 0, 0, 0.10);
   /* ---------- UI-01 视觉底盘 token（只建 token；各页改用在 UI-02 起） ----------
      --canvas       页面底（浅灰微雾；深色在 dark.css 跟 --workbench）
@@ -211,6 +224,7 @@
   --soft-a: 0.05;
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.03), 0 4px 16px rgb(0 0 0 / var(--soft-a));
   --ring-select: 0 0 0 2px var(--brand-line);
+  --ring-chip: inset 0 0 0 1.5px var(--brand-line); /* 选中的筛选小块：框在里面，不挤旁边的 */
   --pill-h: 32px;
   --r-pill: var(--r-tag);
   --funnel-l0-p: 34%;
@@ -226,7 +240,7 @@
   --funnel-bar-line: var(--brand-line);
   --funnel-track: var(--line-soft);
   --warn-mark: var(--warning);
-  --scrollbar-thumb: var(--field-line);
+  --scrollbar-thumb: color-mix(in srgb, var(--field-line) 55%, transparent); /* 平时很淡，悬停用 --field-line（04-common） */
   --scrollbar-track: transparent;
   /* 聚焦 / 报错的光晕（D1 · 设计语言 11-21）：输入框聚焦 --focus-ring（只给正在打字的框），报错格子 --error-ring。
      原来的「输入框铺 4% 墨色灰底、不画框」（--field-bg）和底色只有约 1.08:1，用户 11-21 定为缺陷（D17），整段换掉 */
@@ -248,6 +262,8 @@
   --count-fg: var(--text-muted);       /* 名单总数、分组计数（原来 faint，白底 2.21:1，D01） */
   --tag-bg: var(--hover);              /* 中性标签：客户状态、号码保护、阶段……只有完成绿 / 出问题红 / 要人处理橙带色（D10） */
   --tag-fg: var(--ink-soft);
+  --brand-soft: color-mix(in srgb, var(--brand) 45%, var(--panel)); /* 浅蓝点（阶段、cyan 标签）；深色在 dark.css 另给，免得发暗看不清 */
+  --tab-mark: linear-gradient(var(--brand), var(--brand)) center bottom / 18px 2px no-repeat; /* 切换条选中格字下那条短蓝线（28-plain.css） */
   --hit: 28px;                         /* 指针设备上图标钮、复制、星标、⋯、收起的点击区下限（D05） */
   --hit-touch: 44px;                   /* 触屏（≤767 或 pointer: coarse）点击区下限 */
   --ctl-h-sm: 28px; --ctl-h: 32px; --ctl-h-lg: 40px;   /* 控件三档高；lib/theme.ts 的 controlHeight* 抄这三个（tests/design-tokens.test.ts 对） */
@@ -264,6 +280,12 @@
      --z-pop 自绘小浮层（看板闸门「没推过去」）同 antd 气泡层，不和下拉抢同一层 */
   --z-sheet: 990;
   --z-pop: 1030;
+  /* 玻璃卡：复盘、渠道、客户详情公用（用法见 29-glass-card.css）；深色值在 dark.css */
+  --glass: linear-gradient(180deg, rgb(255 255 255 / 92%), rgb(255 255 255 / 78%));
+  --fin-card: var(--panel);  /* 财务页的行和块；深色下换成玻璃底，和别的页一样看得出一块 */
+  --glass-solid: #fdfdfe;    /* 玻璃卡上要盖住下面内容的一小块（阶段条尾格）：和玻璃看上去同色的实底 */
+  --glass-line: rgb(255 255 255 / 95%);
+  --glass-shadow: 0 0 0 0.5px rgb(30 41 70 / 7%), 0 1px 2px rgb(30 41 70 / 4%), 0 8px 24px -14px rgb(30 41 70 / 16%);
 }
 /* 不认 linear() 的浏览器（Safari 17.2 以前）：var(--ease) 落到 transition 里会让整条 transition 作废、一点动效都没有。
    退回原来那条不过冲的 ease-out；--ease-spring 也退到它，不再回到 1.34 的过冲 */
@@ -274,3 +296,25 @@
 /* 看不见、读屏念得到（列表操作列的表头「操作」，components/DataList） */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
+/* ---------- 玻璃（默认外观）----------
+   :root 里外层面的底就是玻璃值（深色在 dark.css 给同名变量）；--panel 不动（输入框、表格照旧实底）。
+   系统开了「减少透明度」退回实底。模糊只加在中栏（左栏透明，加了模糊会和旁边差一截颜色），卡片、表格行不加 */
+/* 电脑宽中栏（对话列表、客户名单）透出渐变；手机抽屉不动。排在「减少透明度」前面，让实底盖过它 */
+@media (min-width: 768px) {
+  :root { --shell-pane-bg: var(--shell-card-bg); } /* 分栏页各栏的底同一种材质（12-26 用户：三栏也是一个道理） */
+}
+/* 中栏里的悬停跟着透；减少透明度、深色用原来的 --row-hover */
+@media (prefers-reduced-transparency: no-preference) {
+  html:root:not([data-mode="dark"]) .pane { --row-hover: rgb(15 23 42 / 5%); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  html:root:not([data-mode="dark"]) {
+    --shell-pane-on-bg: var(--brand-bg);
+    --shell-gap-bg: rgb(243 244 248); --shell-pane-bg: var(--panel); --shell-card-bg: var(--panel); --card-sub: rgb(247 248 251); --shell-blur: none; --batch-bg: var(--panel); --pop-bg: var(--panel);
+  }
+  html:root[data-mode="dark"] {
+    --shell-gap-bg: var(--workbench); --shell-pane-bg: var(--panel); --shell-card-bg: var(--panel); --card-sub: var(--row-hover); --shell-blur: none; --batch-bg: var(--panel); --pop-bg: var(--row-hover);
+  }
+}
+/* 整页铺渐变：各页的壳原来是白底或透明，统一让它露出渐变 */
+html:root:root .shell { background: var(--shell-gap-bg); }
