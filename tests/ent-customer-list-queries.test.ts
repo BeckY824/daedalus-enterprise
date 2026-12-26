@@ -43,6 +43,7 @@ const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null },
   /** 客户页记的「列表 / 看板」（lib/customers-view-pref.ts 的 cookie）；空 = 没记 */
   看法: "" as string,
+  不开项目模式: false,
   在请求: false,
 }));
 // 只在打开页面那一下像在请求里（别的时候照真的一样抛：限定层等靠「不在请求里」认出是测试自己在造数据、清库）
@@ -63,7 +64,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 vi.mock("@/lib/business", async (原) => {
   const m = await 原<typeof import("@/lib/business")>();
-  return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: true }) };
+  return { ...m, getBusiness: async () => ({ ...(await m.getBusiness()), projectMode: !mocks.不开项目模式 }) };
 });
 vi.mock("@/app/(app)/customers/CustomersView", () => ({ default: () => null }));
 vi.mock("@/app/(app)/customers/HandoverPending", () => ({ default: () => null }));
@@ -80,6 +81,8 @@ import CustomersPage from "@/app/(app)/customers/page";
 import ProjectsPage from "@/app/(app)/projects/page";
 import { 最近有动静的, 设阶段命中上限 } from "@/lib/project/customer-list-projects";
 import { 市场成员key } from "@/lib/enterprise/market";
+import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 我的组邀请 } from "@/lib/project/my-invites";
 import { 企业版根目录 } from "@/lib/enterprise/nav";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 加天 } from "@/lib/enterprise/tri-state";
@@ -91,9 +94,10 @@ import { 客户筛选条件, 关键词分页 } from "@/app/(app)/customers/query
 /**
  * 上限：11-12 改前实测 35 条；加两列后 37 条，页头摆离职交接（C15）后 38 条（多 1 条；离职交接入口里的下属、停用下属改从组织里取，不再另查；这一页的项目一句 + 项目上我加入没有一句，和每页几位客户无关；公海项目不算，不用再读回避名单）+ 小余量。
  * 11-14 第二轮提速：这一屏五类字典先预读（合成两句，原来各读一遍）、公海页签数一次渲染只数一遍（原来页签数和角标各数一遍），41 → 32 条，上限跟着收到 34。
+ * T-1214：项目组邀请、教练入组申请挪到客户列表页首，没有邀请的人多一句计数（lib/project/my-invites.ts），34 → 35。
  * 往上调之前先 CUST_LIST_QUERY_DUMP=<文件> 跑一遍看明细，是不是又每行查了一遍
  */
-const 客户列表查询上限 = 34;
+const 客户列表查询上限 = 35;
 /**
  * 看板视图（cookie 记着「看板」）：客户页的页头、页签数、筛选选项照取，这一页客户行和两列不取，多取项目看板那一份（projects/board-page.tsx）。
  * 11-12 实测 48 条（客户页页头那份 ~22 + 项目看板那份 ~26），客户、项目多少不变（见用例）；上限 = 实测 + 小余量。
@@ -604,5 +608,58 @@ describe("客户三态开着：状态列、回收状态筛选、看板色点（1
     if (process.env.TRI_QUERY_DUMP) (await import("node:fs")).appendFileSync(process.env.TRI_QUERY_DUMP, `客户页看板 关 ${关.句.length} 开 ${开.句.length}\n`);
     expect(开.句.length - 关.句.length).toBeLessThanOrEqual(2);
     expect(开.句.length).toBeLessThanOrEqual(客户页看板查询上限 + 2);
+  });
+});
+
+describe("T-1214 项目视图和老 /projects 页同一批项目", () => {
+  const ids = async (谁: 人, sp: Record<string, string>, 页?: (a: never) => Promise<unknown>) =>
+    ((await 量(sp, 谁, 页)).el as { props: { 行: { id: string }[] } }).props.行.map((r) => r.id).sort();
+  const 比 = async (谁: 人) => {
+    const 新 = await ids(谁, { view: "projects" });
+    expect(新, 谁.name).toEqual(await ids(谁, {}, ProjectsPage as never));
+    return 新.length;
+  };
+
+  it.each([
+    ["销售", "sales"], ["销售管理", "sales_mgr"], ["总管理", "director"], ["市场成员", "channel_ops"],
+    ["市场管理", "marketing_mgr"], ["只读管理员", "admin"], ["销售教练", "coach"],
+  ] as const)("%s：/customers?view=projects 一条不多一条不少", async (_名, 角色) => {
+    const 谁 = 角色 === "sales" ? 甲 : await 造人("t1214r", 角色);
+    if (角色 === "sales_mgr") await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 谁.id } });
+    if (角色 === "channel_ops") await setSetting(市场成员key, [谁.id]);
+    忘掉企业版范围();
+    const 条 = await 比(谁);
+    // 看得到东西的角色不许两边都是空的蒙混过去
+    if (["sales", "sales_mgr", "director", "admin", "coach"].includes(角色)) expect(条).toBeGreaterThan(0);
+  });
+
+  it("只看某人：总管理设了只看一位销售，两边同一批，且只有那个人看得到的", async () => {
+    const 总 = await 造人("t1214d", "director");
+    忘掉企业版范围();
+    const 全 = await 比(总);
+    await setSetting(只看某人键, { [总.id]: 乙.id });
+    忘掉企业版范围();
+    const 窄 = await 比(总);
+    expect(窄).toBeGreaterThan(0);
+    expect(窄).toBeLessThan(全);
+  });
+
+  it("没有邀请的人：项目组邀请只多一句计数；有邀请的人读得出来", async () => {
+    记.缓存.clear();
+    expect(await 以谁的身份(甲.id, () => 我的组邀请(甲 as never))).toBeNull();
+    记.句 = []; 记.开 = true;
+    try { await 以谁的身份(甲.id, () => 我的组邀请(甲 as never)); await 都等齐(记.们, 记.句); } finally { 记.开 = false; }
+    expect(记.句.filter((q) => /ProjectMember/.test(q))).toHaveLength(1);
+    const p = await prisma.project.findFirstOrThrow({ where: { ownerId: 甲.id } });
+    await prisma.projectMember.create({ data: { projectId: p.id, userId: 乙.id, inviteStatus: "INVITED", invitedById: 甲.id } });
+    expect((await 以谁的身份(乙.id, () => 我的组邀请(乙 as never)))?.邀请们.map((x) => x.projectId)).toEqual([p.id]);
+  });
+});
+
+describe("T-1214 没开项目模式：老线索链接到了客户页会送回老线索页", () => {
+  afterAll(() => { mocks.不开项目模式 = false; });
+  it("客户页带线索阶段的项目视图地址 → /leads?old=1", async () => {
+    mocks.不开项目模式 = true;
+    await expect(CustomersPage({ searchParams: Promise.resolve({ view: "projects", phase: "线索", keyword: "张" }) } as never)).rejects.toThrow(`REDIRECT:/leads?keyword=${encodeURIComponent("张")}&old=1`);
   });
 });

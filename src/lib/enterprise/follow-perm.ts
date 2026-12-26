@@ -397,3 +397,12 @@ export async function 名下事项够不着(me: 谁): Promise<{ 进不了: strin
   const 改不了 = [...new Set([...[...进不了, ...只能看].filter((c) => !能改.has(c)), ...公海的])];
   return { 进不了, 改不了, 我负责项目的客户 };
 }
+
+/**
+ * 客户详情页问服务端 客户事项挡 那一句（保存 / 删除都过它）：挡着的人别人名下的待办不给勾、不给删，自己名下的只给勾（本人勾完成挡）。
+ * 事项锁改删 = 挡着、且客户不在公海（公海另有页面上的锁和那句话）
+ */
+export async function 页面客户事项挡(me: 谁, c: { id: string; salesOwnerId: string | null; pool: object | null }, org: 组织 | null) {
+  const 事项挡话 = await 客户事项挡of(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, org, () => prisma.project.findMany({ where: { customerId: c.id, pooledAt: null }, select: { ownerId: true } }).then((ps) => ps.map((x) => x.ownerId)));
+  return { 事项挡话, 事项锁改删: !!事项挡话 && !c.pool };
+}

@@ -15,9 +15,10 @@
  */
 import { useEffect, useRef, type ComponentProps, useState, useSyncExternalStore } from "react";
 import { useFloatDrag, 浮窗位置键 } from "./useFloatDrag";
+import { useSheetPull } from "./useSheetPull";
 import { useSearchParams } from "next/navigation";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
-import { CloseOutlined, HolderOutlined, MinusOutlined } from "@ant-design/icons";
+import { CloseOutlined, HolderOutlined, MinusOutlined } from "@/components/icons";
 import WidthHandle, { 面板把手 } from "./WidthHandle";
 import DockThreads from "./DockThreads";
 import LazyChat from "./LazyChat";
@@ -129,6 +130,8 @@ export default function AiDock({
     浮窗想挡什么由人拖开（useFloatDrag）
   */
   const 浮窗框 = useRef<HTMLElement>(null);
+  const 手机框 = useRef<HTMLElement>(null);
+  const 下拉 = useSheetPull(手机框, () => set开着(false));
   const 拖 = useFloatDrag(浮窗框, 浮窗位置键(userId ?? "_"), 浮窗 && 开着);
 
   // 浮窗一开光标就在输入框里：开它就是要问；空屏快捷项、剩几次也跟着焦点摆出来（globals.css .dock-float:not(:focus-within, :hover)）
@@ -297,10 +300,10 @@ export default function AiDock({
   if (!开着) return null;
 
   return (
-    <aside className="dock" aria-label="AI 面板">
+    <aside ref={手机框} className="dock" aria-label="AI 面板">
       {/* 左边那条能拖的缝。和左栏同一个组件，只是往左拖才变宽——它贴着窗口右缘 */}
       <WidthHandle 规格={面板把手} />
-      <div className="dock-h">
+      <div className="dock-h" onPointerDown={手机 ? 下拉 : undefined}>
         <b>问一句</b>
         {/*
           新对话 / 历史。面板那一屏是纯内存的，重开应用就没了——而首页有中栏

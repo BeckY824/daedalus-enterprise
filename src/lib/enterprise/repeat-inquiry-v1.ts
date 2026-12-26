@@ -32,6 +32,7 @@ import { 读一位三态 } from "./tri-state-hold";
 import { 总管理of } from "./attach-approval";
 import { 系统管理员们 } from "./tri-state-people";
 import { 系统写沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
+import { 重复办结 } from "@/lib/enterprise/notice-settle";
 
 export type 客户状态 = "活跃" | "沉睡" | "即将回收" | "公海";
 export type 撞号确认结果 = "确认重复咨询" | "填理由新建";
@@ -331,6 +332,7 @@ export async function 扫重复咨询待办(现在: Date = new Date()): Promise<
       if (上) {
         await prisma.projectMember.upsert({ where: { projectId_userId: { projectId: t.projectId, userId: 上 } }, create: { projectId: t.projectId, userId: 上, roleId: null, inviteStatus: "JOINED", invitedById: null }, update: { inviteStatus: "JOINED" } });
         // 两条各说各的：被加的上级读到「已把你加为组员、不用再选」，负责人读到「你没选、已默认加了谁」
+        await 重复办结(t.id);
         await notify([上], { kind: "重复咨询", title: "系统已把你加为一个重复咨询项目的项目组员，不用再选", body: "负责人 90 分钟内没选，系统已默认把你加为这个项目的项目组员；你不用再选。要换人跟，可以用项目转让。", link: `/projects/${t.projectId}`, key: `repeat-todo-timeout:${t.id}` });
         await notify([t.ownerId], { kind: "重复咨询", title: `重复咨询超时：已默认把${上称}加为项目组员`, body: `你 90 分钟内没选「自己继续跟 / 邀请协同」，系统已默认把你的${上称}加为这个项目的项目组员。下次收到这条通知，直接在客户页右上角点「重复客户处理」，在待办卡上选。`, link: `/projects/${t.projectId}`, key: `repeat-todo-timeout-owner:${t.id}` });
       }

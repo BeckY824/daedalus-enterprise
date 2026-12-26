@@ -83,7 +83,7 @@ describe("项目备注", () => {
   it("编辑弹窗、转给把打码样子原样带回：别的格照改，备注仍是原文", async () => {
     const { p } = await 造(true);
     const d = await 详情(负责, p.id);
-    expect(await 用(负责, () => 编辑项目(p.id, { name: "换个名", ownerId: d.ownerId, amount: 5, currency: d.currency, remark: d.remark ?? "", contactId: null }))).toMatchObject({ ok: true });
+    expect(await 用(负责, () => 编辑项目(p.id, { name: "换个名", ownerId: d.ownerId, amount: 5, currency: d.currency, remark: d.remark ?? "", contactId: null, 看到的: { name: d.name, amount: d.amount, currency: d.currency, remark: d.remark } }))).toMatchObject({ ok: true });
     expect(await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ name: "换个名", amount: 5, remark: 文 });
   });
   it("就地改：带打码段的拒存（客户刚被领走的旧页面也拒），整段重写的照存", async () => {

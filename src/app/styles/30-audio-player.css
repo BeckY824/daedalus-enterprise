@@ -1,0 +1,24 @@
+/* UI-1229 全站录音播放条 components/AudioPlayer.tsx。一行：播放钮、文件名、进度条、时间、倍速、⋯；条子自己窄于 480 时文件名单独一行 */
+.aplay { container-type: inline-size; width: 100%; max-width: 640px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.aplay-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.aplay-go { flex: none; position: relative; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--brand); color: var(--on-ink); cursor: pointer; }
+.aplay-go::before { content: ""; position: absolute; top: 10px; left: 12px; width: 10px; height: 12px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.aplay-go[data-on]::before { left: 11px; clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
+.aplay-name { flex: 0 1 auto; max-width: 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); }
+.aplay-bar { flex: 1 1 80px; min-width: 60px; height: 24px; margin: 0; appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
+.aplay-bar:disabled { cursor: default; }
+.aplay-bar::-webkit-slider-runnable-track { height: 4px; border-radius: var(--r-pill); background: linear-gradient(to right, var(--brand) var(--p, 0%), var(--line) var(--p, 0%)); }
+.aplay-bar::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border: 0; border-radius: 50%; background: var(--brand); }
+.aplay-bar:disabled::-webkit-slider-thumb { visibility: hidden; }
+.aplay-time { flex: none; color: var(--text-muted); font-size: var(--fs-min); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.aplay-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 4px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--ink-soft); font-size: var(--fs-note); cursor: pointer; }
+.aplay-btn:hover { background: var(--hover); }
+.aplay-row > .inlc { margin-inline-start: auto; max-width: 100%; }
+.aplay-retry { padding: 0; border: 0; background: none; color: var(--brand); font: inherit; cursor: pointer; }
+.aplay-extra { display: contents; }
+@container (max-width: 480px) {
+  /* 文件名单独一行；中间是播放钮到「⋯」；类型、状态、看文字排到最后一行 */
+  .aplay-name { order: -1; flex: 1 1 100%; max-width: 100%; }
+  .aplay-extra { display: flex; order: 1; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .aplay-extra:empty { display: none; }
+}

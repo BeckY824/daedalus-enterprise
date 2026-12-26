@@ -3,12 +3,12 @@
 import { ViewOnlyArea } from "@/components/ViewAsContext";
 import { 记一次使用 } from "@/lib/use-count-client";
 import { useBusinessTimeZone } from "@/lib/business-client";
-import { 同名带邮箱 } from "@/lib/utils"; import { 右边还有 } from "@/lib/edge-more";
+import { 同名带邮箱 } from "@/lib/utils"; import { 右边还有, 当前项滑进来 } from "@/lib/edge-more";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { ConfigProvider } from "antd";
-import { LockOutlined } from "@ant-design/icons";
+import { LockOutlined } from "@/components/icons";
 import { useSearchParams, usePathname } from "next/navigation";
 import { PageHead } from "@/components/ui";
 import { useNavGo } from "@/lib/nav-pending"; import { 记一项, 拦左栏, 补左栏去 } from "@/lib/list-return";
@@ -337,6 +337,7 @@ export default function SettingsView({
   const 摆段 = 只开关 ? 搜到的 : 本组段;
   /** 左目录亮哪项：滚动时跟着变；没动过就是 ?tab= 指的那段，再没有就是本组第一段 */
   const 当前 = 高亮 && 摆段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们)?.段 && 摆段.some((x) => x.key === 落点(写明的栏, 段们)?.段) ? 落点(写明的栏, 段们)!.段! : 摆段[0]?.key);
+  useEffect(() => 当前项滑进来(document.querySelector<HTMLElement>(".set-nav")), [当前, 当前组]);
   const 定时们 = useRef<number[]>([]), 人动次 = useRef(0); // 人动次：跳到 之后人点过、滚过、按过键，就不再自动对齐
   const 正文 = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -586,7 +587,7 @@ export default function SettingsView({
       <div className="set set-frame">
         <header className="set-top">
           <SettingsBack />
-          <PageHead title="设置" subtitle={`${企业版 ? `${身份名}${只个人 || 只读 ? " · 灰掉的只能看" : ""}` : "成员、AI 与业务配置"} · ${timeZone ? "业务日期按北京时间（UTC+8）" : "业务日期按本机时区"}`} />
+          <PageHead 副题明写 title="设置" subtitle={`${企业版 ? `${身份名}${只个人 || 只读 ? " · 灰掉的只能看" : ""}` : "成员、AI 与业务配置"} · ${timeZone ? "业务日期按北京时间（UTC+8）" : "业务日期按本机时区"}`} />
           <input
             className="set-search"
             type="search"

@@ -25,6 +25,7 @@ import { 归谁of, type 归谁 } from "./release-cap-words";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
+import { 放回办结 } from "@/lib/enterprise/notice-settle";
 
 /** 每人每日放回上限：0 = 不限（E-984 取代 E-612 的 20 条；放回不再挂审批，仍照常记 EntReleaseCap 台账供查「谁哪天退回几条」，E-990）。改成正数 = 恢复限额 */
 export const 每日上限设置键 = "ent.releaseCapPerDay";
@@ -209,6 +210,7 @@ export async function 抢定(ids: string[], status: "已批准" | "已驳回" | 
     const r = await prisma.entReleaseCap.updateMany({ where: { id, status: "待审批" }, data: { status, decidedById: 谁id, decidedAt: new Date(), note } });
     if (r.count) 抢到.push(id);
   }
+  await 放回办结(抢到);
   return 抢到;
 }
 
@@ -471,6 +473,7 @@ export async function 清理离开名下的待审批(现在: Date = new Date()):
   let n = 0;
   for (const [ids, note] of [[走了.filter((id) => !代退.has(id)), 离开名下说明], [走了.filter((id) => 代退.has(id)), 离开原主说明]] as const) {
     if (ids.length) n += (await prisma.entReleaseCap.updateMany({ where: { id: { in: ids }, status: "待审批" }, data: { status: "已作废", note, decidedAt: 现在 } })).count;
+    await 放回办结(ids);
   }
   return n;
 }
