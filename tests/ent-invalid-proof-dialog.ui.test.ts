@@ -26,6 +26,14 @@ beforeAll(async () => {
         凭证={{ 当原因是: '销售自述客户终止、无沟通佐证', 查询: 'customerId=c1' }}
         做={async (...a) => { W.__做.push(a); }} /></MotionTheme></ConfigProvider>));
     };
+    function 可重开() {
+      const [开, set开] = React.useState(true);
+      return <ConfigProvider locale={zhCN}><MotionTheme><button onClick={() => set开(true)}>再开</button><ConsequenceDialog open={开} onClose={() => set开(false)} 题="把「华东展具」标成无效客户" 后果={[{ 标: '会发生', 话: '进公海回收站' }]} 是="标成无效"
+        原因={{ 选项: ['销售自述客户终止、无沟通佐证'], 叫: '无效原因', 默认选: '销售自述客户终止、无沟通佐证' }}
+        凭证={{ 当原因是: '销售自述客户终止、无沟通佐证', 查询: 'customerId=c1' }}
+        做={async () => {}} /></MotionTheme></ConfigProvider>;
+    }
+    W.__可重开框 = () => createRoot(document.getElementById('root')).render(<可重开 />);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -110,6 +118,46 @@ describe("后果框 · 客户终止凭证", () => {
     expect(await 框.getByTestId("invalid-proof").count()).toBe(0);
     await 写.fill("销售自述 客户终止，没有沟通佐证");
     await 框.getByTestId("invalid-proof").waitFor();
+    await page.close();
+  });
+
+  it("传着的时候关框又打开：上一次的结果丢掉（删掉那份附件），不落进这一次（T-1155）", async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.setDefaultTimeout(5000);
+    const 删了: string[] = [];
+    let 放行 = () => {};
+    const 闸 = new Promise<void>((r) => { 放行 = r; });
+    await page.route("http://kit.test/**", async (r) => {
+      const u = new URL(r.request().url());
+      if (u.pathname === "/api/invalid-proof") {
+        await 闸;
+        return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 凭证: { id: "pf9", name: "旧的截图.png", attachmentId: "att9" } }) });
+      }
+      if (r.request().method() === "DELETE") {
+        删了.push(u.pathname);
+        return r.fulfill({ contentType: "application/json", body: "{}" });
+      }
+      return r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><div id='root'></div>" });
+    });
+    await page.goto("http://kit.test");
+    await page.addStyleTag({ content: 读全局样式() });
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate(() => (window as unknown as { __可重开框: () => void }).__可重开框());
+    const 框 = page.getByRole("dialog", { name: "把「华东展具」标成无效客户" });
+    const 控件 = 框.getByTestId("invalid-proof");
+    const 发出 = page.waitForRequest((q) => q.url().includes("/api/invalid-proof"));
+    await 控件.locator("input[type=file]").setInputFiles({ name: "旧的截图.png", mimeType: "image/png", buffer: Buffer.from("abcd") });
+    await 发出;
+    await 框.getByRole("button", { name: /取\s*消/ }).click();
+    await 框.waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "再开" }).click();
+    await 控件.getByRole("button", { name: "上传客户终止凭证" }).waitFor();
+    const 回来 = page.waitForResponse((q) => q.url().includes("/api/invalid-proof"));
+    放行();
+    await 回来;
+    await page.waitForTimeout(200);
+    expect(await 框.getByText("旧的截图.png").count()).toBe(0);
+    expect(删了).toEqual(["/api/attachments/att9"]);
     await page.close();
   });
 });

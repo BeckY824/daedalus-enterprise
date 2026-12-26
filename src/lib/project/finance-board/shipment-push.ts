@@ -6,6 +6,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部, 系统写 } from "@/lib/team-scope";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 项目变了重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 生效组织规则 } from "../org-rules-store";
 import { 节点推进生效, 节点必填, 还差, 必填叫法 } from "../required";
@@ -26,7 +27,7 @@ export const 记推过 = (tx: { auditLog: typeof prisma.auditLog }, me: 人, pro
 export async function 当场推进(me: 人, projectId: string, 来由: string): Promise<推进结果> {
   try {
     const 规则 = await 生效组织规则();
-    if (!节点推进生效(规则)) return {};
+    if (!节点推进生效(规则) || (await 视图中跳过())) return {};
     const r = await 系统写(() => 看全部(() => prisma.$transaction(async (tx): Promise<推进结果 & { customerId?: string }> => {
       const { 到, 推前 } = await 按必填推进详(tx, 规则, me, projectId);
       const p = await tx.project.findUnique({ where: { id: projectId } });
@@ -54,7 +55,8 @@ const 退节点 = async (tx: 事务, me: 人, projectId: string, 从: { phase: s
   改项目节点(tx, { projectId, 从: { ...从, result: 结局 }, 到: { ...到, result: 结局 }, 操作人: me, 另写: {}, 留痕: { userId: me.id, reason: 发货撤回理由 }, 不提醒点评人: true });
 
 /** 项目还停在当初推到的那一格才退；后来又往下走过的不动 */
-export function 退回推进(tx: 事务, me: 人, projectId: string, 来由: string): Promise<string | null> {
+export async function 退回推进(tx: 事务, me: 人, projectId: string, 来由: string): Promise<string | null> {
+  if (await 视图中跳过()) return null;
   return 系统写(() => 看全部(async () => {
     const 行 = (await tx.auditLog.findMany({ where: { action: 推记号, entity: "Project", entityId: projectId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { detail: true } }))
       .map((x) => JSON.parse(x.detail ?? "{}") as { 来由?: string; 从?: { phase: string; node: string }; 到?: { phase: string; node: string } })
@@ -70,7 +72,8 @@ export function 退回推进(tx: 事务, me: 人, projectId: string, 来由: str
 }
 
 /** 没有放行依据了：不论节点、物流是谁推的，退回「生产备货」；没真发过货的，物流状态、单号一起清。异常结局的节点照退、结局原样带着 */
-export function 强退备货(tx: 事务, me: 人, projectId: string): Promise<string | null> {
+export async function 强退备货(tx: 事务, me: 人, projectId: string): Promise<string | null> {
+  if (await 视图中跳过()) return null;
   return 系统写(() => 看全部(async () => {
     // 真发过货的：物流状态和单号说的是发出去的那批，不清
     const p = (await 查真发过(tx, projectId))
@@ -107,6 +110,6 @@ export async function 放行前的货(tx: 事务, projectId: string, 单号: str
 }
 
 export async function 退完重算(客户: string | null): Promise<void> {
-  if (!客户) return;
+  if (!客户 || (await 视图中跳过())) return;
   try { await 系统写(() => 项目变了重算([客户])); } catch (e) { console.warn("[发货] 客户状态没重算：", e); }
 }

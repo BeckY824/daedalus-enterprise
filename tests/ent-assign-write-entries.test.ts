@@ -293,9 +293,10 @@ describe("导入", () => {
     });
     expect(结).toEqual([false, true, true, false, true, false]);
     expect(数.findMany).toBe(1); // 同一个事务里整趟只读一次字典
-    const 源 = fs.readFileSync(path.join(__dirname, "../src/lib/enterprise-import/revert.ts"), "utf8");
-    expect(源).toContain("锁定名们(tx)");
-    expect(源).not.toContain("读锁定名表");
+    // 撤回比对拆到了 revert-followup-back.ts：复用缓存那份的调用在那里，两个撤回文件都不许自己读字典
+    const 读源 = (f: string) => fs.readFileSync(path.join(__dirname, "../src/lib/enterprise-import", f), "utf8");
+    expect(读源("revert-followup-back.ts")).toContain("锁定名们(tx)");
+    for (const f of ["revert.ts", "revert-followup-back.ts"]) expect(读源(f), f).not.toContain("读锁定名表");
   });
 
   it("审后修 1：遇锁没写的不记进导入记录，同一行别的格照样撤得回；撤回再恢复不盖锁定的值", async () => {

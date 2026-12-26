@@ -17,7 +17,7 @@ import { 负责人被异议拦, 换负责人碰上移交 } from "./owner-blocks"
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 企业版 } from "../enterprise/switch";
 import { 不接收的负责人们, 导入落暂停话 } from "../enterprise/receive-pause";
-import { 写不进, 规, type 值表 } from "./values";
+import { 写不进, 没处挂, 规, type 值表 } from "./values";
 import { 别的在写, 重算最近跟进, type 定的一笔 } from "./revert";
 import { 来源名, 实体名, type 来源, type 实体, type 映射, type 待写 } from "./types";
 import { 企业版只用项目 } from "../enterprise/project-only";
@@ -214,7 +214,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
           const 去掉格 = (格: string) => { v![格] = null; };
           const 说 = (话: string) => 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 话);
           const 号没写 = e === "contact" ? await 拦联系人号({ 号占用: 号表 }, v!, String(v!.customerId), 去掉格, 说) : e === "customer" && (await 拦客户号({ 号占用: 号表, 刚占: [] }, v!, "", 去掉格, 说));
-          const 新id = await 建(tx, e, v!, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人);
+          const 新id = await 建(tx, e, v!, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人, 现.批次Id);
           if (e === "customer") {
             await 无主客户进公海(tx, 现, 新id, v!);
             // 企业版客户没有电话（E-260）：原系统的号记成待补，这一笔全部定完再落到主联系人
@@ -309,9 +309,21 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
         if (选 === "采用原系统" && (await 去掉锁定的分配方式(tx, e, c.targetId, 改动, before, {}, 现值!, 上次, 新上次))) await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入分配方式已锁话);
         if (Object.keys(改动).length) {
           const 这批: 改的批 = { 批次Id: 批.id, 补培育: !!现.补培育, 操作人: 现.操作人 };
-          await 改(tx, e, c.targetId, 改动, 现值!, 现.现在, 这批);
+          try {
+            await 改(tx, e, c.targetId, 改动, 现值!, 现.现在, 这批);
+          } catch (err) {
+            // 沟通要换过去的客户在公海、没项目可挂：这一笔退回待定，别的照定（沟通这一笔在 改 里拦下时还什么都没写）
+            if (!(err instanceof 没处挂)) throw err;
+            await tx.entConflict.update({ where: { id }, data: { status: "待定", resolvedById: null, resolvedAt: null, resolveBatchId: null } });
+            计划.pop();
+            结果.定了--;
+            结果.没定.push(明细(err.message));
+            continue;
+          }
           // 换了客户负责人带走了哪些：记进这一行的 before，撤回按它原样带回
           if (这批.换人带走) before[换人带走键] = J(这批.换人带走);
+          // 采用原系统换了客户、项目跟着改挂的也记账（T-0668），撤回改得回来
+          if (e === "followup" && "projectId" in 改动) { before.projectId ??= 现值!.projectId ?? null; 新上次.projectId = 改动.projectId; }
           改了++;
           if (e === "followup") {
             碰过.add(String(现值!.customerId));

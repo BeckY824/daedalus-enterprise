@@ -9,10 +9,11 @@ import type { ModelOption } from "@/lib/llm";
 import { useBusiness } from "@/lib/business-client";
 import { 首页屏, useConversationId } from "@/lib/home-thread";
 import { useViewAs } from "@/components/ViewAsContext";
+import { useHomeAsks } from "./use-home-asks";
 import AiQuickAsks, { type 快捷项 } from "@/components/AiQuickAsks";
 import type { 历史消息 } from "@/lib/thread-history";
 import PaneToggle from "@/components/PaneToggle";
-import StartCard, { 默认产品名 } from "./StartCard";
+import StartCard from "./StartCard";
 import Welcome from "./Welcome";
 import TurnLog, { type 一轮的动作 } from "./TurnLog";
 import Composer, { type ComposerHandle } from "./Composer";
@@ -36,6 +37,8 @@ import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 新线索来源, 新线索要下一步, 新线索企业, type 新线索企业格 } from "@/components/ProposalCard";
 import HomeCards from "./HomeCards";
+import HomeDots from "./HomeDots";
+import TodaySentence from "./TodaySentence";
 import RecentCustomers from "./RecentCustomers";
 import type { 搜到的一条 } from "../global-search";
 import ChatHead from "./ChatHead";
@@ -45,7 +48,7 @@ import { 显示指标列, type 首页卡数 } from "@/lib/project/home-cards";
 import type { 点阵 } from "@/lib/project/follow-dots";
 
 /** kind "fill"：点了只把 question 填进输入框、光标放到末尾，等人自己改完按回车（企业版首页的示例问题） */
-export type Suggestion = { label: string; question: string; kind?: "ask" | "prep" | "recap" | "fill" };
+export type Suggestion = { label: string; question: string; kind?: "ask" | "prep" | "recap" | "fill"; 记?: () => void; /** 按钮名带客户名：不计常问、不存进本机 */ 不记?: true };
 
 /**
  * 首页 = 一个对话面，交互照 Claude Code / Codex：
@@ -140,7 +143,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   产品名?: string;
   /**
    * 首页才给：企业版项目模式的四张指标卡（10-29 首页改版 #9–#12）。给了首页就是「驾驶舱」：
-   * 左 2/3 对话、右 1/3 竖排卡（手机上对话在上、卡在下），欢迎屏只留问候和「欢迎使用 {产品名}」；
+   * 对话一列居中，四个数横排在输入框上方（12-25），欢迎屏只留问候和今天要处理的那一句；
    * 10-31 起左边对话套一个外框（.cli-frame），示例从输入框底下搬到欢迎语下面，输入框在框底
    */
   指标卡?: 首页卡数;
@@ -152,6 +155,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
 }) {
   const b = useBusiness();
   const model = useModel(models);
+  const 快问 = useHomeAsks(用户id, suggestions);
   /**
    * 刚发出去的那一问。只有它会在挂载时把自己滚到视口顶部，翻历史不该乱跳。
    * 排队的那一问不算（#441 审查 1）：它先不画，「刚发的」要是换成它，正在答的那一轮就丢了 cli-turn-new、
@@ -186,8 +190,6 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
     空库的「开始」卡自己就是一张卡，那一屏不再套框
   */
   const 外框 = 驾驶舱 && !(empty && 空库);
-  /** 外框里欢迎语下面那一格：示例的状态（↑↓ 选中哪条、点了填进输入框）还在 Composer 里，只是画到这儿来 */
-  const [示例槽, set示例槽] = useState<HTMLDivElement | null>(null);
   const 网格 = useRef<HTMLDivElement>(null);
   usePinCenter(网格, 驾驶舱 && empty);
   /*
@@ -217,9 +219,10 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
         {一张纸 && <AssignEtaLine 轮到={轮到} />}
         {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
       </HomeSummary>
-      {!一张纸 && <><RecyclePauseLine 提示={回收暂停} /><AssignEtaLine 轮到={轮到} /><ReceiveStatusLine 状态={接收状态} /></>}
+      {!一张纸 && <><RecyclePauseLine 提示={回收暂停} /><AssignEtaLine 轮到={轮到} />{!驾驶舱 && <ReceiveStatusLine 状态={接收状态} />}</>}
     </>
   );
+  const 指标条 = 指标卡 && 显示指标列({ 驾驶舱, 消息数: turns.length }) ? <HomeCards 数={指标卡} /> : null;
   const 相关客户 = () => turns.flatMap((t) => getJob<StreamJob<AgentAnswer>>(`home:${t.id}`)?.value?.answer?.customers?.filter((c) => !c.无权限).map((c) => c.id) ?? []);
 
   const 对话列 = (
@@ -251,7 +254,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
           <StartCard 自己服务器={自己服务器} 去导入={去导入} 只看挡话={只看挡话} 企业版={企业版} 产品名={产品名} 能新建={能新建} />
         </motion.div>
       ) : empty ? (
-        <Welcome userName={userName} 信号={信号} context={context} 欢迎={驾驶舱 ? `欢迎使用 ${产品名 ?? 默认产品名}` : undefined} 示例槽={外框 ? set示例槽 : undefined} />
+        <Welcome userName={userName} 信号={信号} context={context} 欢迎={驾驶舱 ? <TodaySentence 待办数={待办数} 到期={待办到期} 卡={指标卡} /> : undefined} />
       ) : (
         <TurnLog turns={turns} 刚发的={刚发的} scope={scope} 动作={动作} userName={userName} />
       )}
@@ -269,15 +272,17 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
         models={models}
         model={model}
         模式={模式}
-        suggestions={suggestions}
+        suggestions={快问}
         空库={空库}
         渠道名们={渠道名们}
-        示例槽={外框 ? 示例槽 : undefined}
+        框内={外框}
         on发出={set刚发的}
         企业版={企业版}
       />
       {/* 切换视图时不读：记的是本人看过的，不是对方的（同 ⌘K） */}
       {empty && 外框 && 最近客户 && 用户id && !视图中 && <RecentCustomers 取={最近客户} 用户id={用户id} />}
+      {/* 四个数放最下面（12-25 用户选甲）：问过之后不摆 */}
+      {empty && 指标条}
     </div>
   );
 
@@ -291,9 +296,15 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
         {驾驶舱 ? (
           /* 容器查询量的是这一格（去掉左栏、对话列表之后剩的宽），不是整个窗口；PaneToggle 是 fixed，得留在它外面 */
           <div className="cli-ck">
+            {/* 欢迎态顶栏：左边接收状态、右边 28 天小点（问过之后照旧收起） */}
+            {empty && (
+              <div className="home-top">
+                <ReceiveStatusLine 状态={接收状态} />
+                {点阵取 && <HomeDots 取={点阵取} />}
+              </div>
+            )}
             <div className="cli-ck-g" ref={网格}>
               {对话列}
-              {指标卡 && 显示指标列({ 驾驶舱, 消息数: turns.length }) && <HomeCards 数={指标卡} 点阵取={点阵取} />}
             </div>
           </div>
         ) : (

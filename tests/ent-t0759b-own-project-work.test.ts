@@ -220,3 +220,18 @@ describe("二、推节点", () => {
     expect(await raw.project.findUnique({ where: { id: 项 }, select: { addrProvince: true, location: true } })).toEqual({ addrProvince: "某省", location: "某街88号" });
   });
 });
+
+describe("组员记沟通框：加不加得了这位客户的联系人", () => {
+  it("只因进组看得到客户的组员：加不了；客户负责人本人是组员：照旧能加", async () => {
+    const c = (await raw.customer.create({ data: { name: "探-组员客", bizLine: "内贸", phone: "", salesOwnerId: 老板 } })).id;
+    const p = (await raw.project.create({ data: { name: "探-组员项目", customerId: c, ownerId: 内销, creatorId: 内销, phase: "商机", node: 起, bizLine: "内贸" } })).id;
+    await raw.projectMember.create({ data: { projectId: p, userId: 旁人 } });
+    const 读它 = async () => { const r = await 以(旁人, () => 读项目详情(我(), p)); if (r.种 !== "有") throw new Error("该看得到"); return r.props.p; };
+    expect(await 读它()).toMatchObject({ 能记沟通: true, 组员记沟通: true, 联系人加不了: true });
+    await raw.customer.update({ where: { id: c }, data: { salesOwnerId: 旁人 } });
+    忘掉企业版范围();
+    const 后 = await 读它();
+    expect(后).toMatchObject({ 能记沟通: true, 组员记沟通: true });
+    expect(后.联系人加不了).toBeUndefined();
+  });
+});

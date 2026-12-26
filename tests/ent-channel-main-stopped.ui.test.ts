@@ -46,13 +46,13 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function open() {
-  const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
+async function open(宽 = 1366) {
+  const page = await browser.newPage({ viewport: { width: 宽, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://stopped.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://stopped.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __channels: () => void }).__channels());
-  await page.locator(".chan-list .ant-table-tbody tr.ant-table-row").first().waitFor();
+  await page.locator(宽 < 768 ? ".chan-list .dl-card" : ".chan-list .ant-table-tbody tr.ant-table-row").first().waitFor();
   return { page, errors };
 }
 const 列表行 = (page: Page, 名: string) => page.locator(".chan-list .ant-table-tbody tr.ant-table-row", { hasText: 名 }).first();
@@ -95,7 +95,12 @@ it("主渠道停了、子渠道自己开着：列表写已停用、压淡；⋯ 
     const 抽屉 = page.locator(".ant-drawer");
     await 抽屉.waitFor();
     expect(await 抽屉.locator(".ant-drawer-title").innerText()).toContain("已停用");
-    expect(await 抽屉.locator(".ant-descriptions-item", { hasText: "渠道状态" }).innerText()).toContain("停用（主渠道已停用）");
+    // 抽屉字段改成上下摆（UI-1226 丁）：标签一行、值在下一行同一列
+    const 状态值 = await 抽屉.locator(".ant-descriptions-item", { hasText: "渠道状态" }).first().evaluate((e) => {
+      const 行 = e.closest("tr")!, i = [...行.children].indexOf(e);
+      return (行.nextElementSibling?.children[i] as HTMLElement | undefined)?.innerText ?? "";
+    });
+    expect(状态值).toContain("停用（主渠道已停用）");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -145,5 +150,122 @@ it("「主渠道」弹窗里点删除：问句和两个键都在操作格里，�
     const 出 = await 行.evaluate((tr) => { const 格 = tr.querySelector("td:last-child")!.getBoundingClientRect(); return [...tr.querySelectorAll(".inlc-q, .inlc-yes, .inlc-no")].map((e) => { const r = e.getBoundingClientRect(); return Math.round(Math.max(r.right - 格.right, 格.left - r.left)); }); });
     expect(出).toHaveLength(3);
     expect(Math.max(...出)).toBeLessThanOrEqual(0);
+  } finally { await page.close(); }
+});
+
+it("停用 / 删除的就地确认往下弹、最后一行往上弹：本行累计成交不被盖，确认钮点得到", async () => {
+  const { page, errors } = await open();
+  try {
+    const 列序 = await page.locator(".chan-list .ant-table-thead th").evaluateAll((ths) => ths.findIndex((t) => t.textContent?.includes("累计成交")));
+    const 总 = await page.locator(".chan-list .ant-table-tbody tr.ant-table-row").count();
+    for (const i of [0, 总 - 1]) {
+      const 行 = page.locator(".chan-list .ant-table-tbody tr.ant-table-row").nth(i);
+      await 行.getByRole("button", { name: /^更多操作/ }).click();
+      await page.getByRole("menuitem", { name: /删除/ }).last().click();
+      const 泡 = 行.locator(".ch-act-ask");
+      await 泡.waitFor();
+      const 泡框 = (await 泡.boundingBox())!, 行框 = (await 行.boundingBox())!, 钱 = (await 行.locator("td").nth(列序).boundingBox())!;
+      const 中 = 泡框.y + 泡框.height / 2;
+      if (i === 总 - 1) expect(中).toBeLessThan(行框.y); else expect(中).toBeGreaterThan(行框.y + 行框.height);
+      // 钱那一格的字（竖直居中一行）不被盖
+      expect(i === 总 - 1 ? 泡框.y + 泡框.height <= 钱.y + 钱.height / 2 - 8 : 泡框.y >= 钱.y + 钱.height / 2 + 8).toBe(true);
+      await 泡.getByRole("button", { name: "取消" }).click();
+      await 泡.waitFor({ state: "detached" });
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("手机卡：停用 / 删除的就地确认贴着那两颗钮，整条在屏内、点得到", async () => {
+  const { page, errors } = await open(390);
+  try {
+    for (const i of [0, 1]) {
+      const 卡 = page.locator(".chan-list .dl-card").nth(i);
+      await 卡.getByRole("button", { name: /^更多操作/ }).click();
+      await page.getByRole("menuitem", { name: /删除/ }).last().click();
+      const 泡 = 卡.locator(".ch-act-ask");
+      await 泡.waitFor();
+      const 泡框 = (await 泡.boundingBox())!, 钮框 = (await 卡.locator(".ch-act").boundingBox())!;
+      expect(Math.abs(泡框.y - (钮框.y + 钮框.height))).toBeLessThanOrEqual(2);
+      expect(泡框.x).toBeGreaterThanOrEqual(0);
+      expect(泡框.x + 泡框.width).toBeLessThanOrEqual(390);
+      await 泡.getByRole("button", { name: "取消" }).click();
+      await 泡.waitFor({ state: "detached" });
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("手机卡贴着屏底：确认条滚到底部导航和 AI 浮标上面，点得到", async () => {
+  const { page, errors } = await open(390);
+  try {
+    // 照手机壳垫上底部导航（真样式），前面垫高，让最后一张卡的「⋯」正好贴在导航上沿
+    await page.evaluate(() => {
+      document.getElementById("root")!.classList.add("has-bottom-nav");
+      document.body.insertAdjacentHTML("beforeend", '<nav class="m-bottom-nav" style="--bnav-h:56px"><a class="m-bottom-tab">首页</a></nav><div style="height:600px"></div>');
+    });
+    const 卡 = page.locator(".chan-list .dl-card").last();
+    // 「⋯」底边停在导航上沿之上 4px
+    const 底 = await 卡.locator(".ch-act").evaluate((el) => {
+      document.body.style.paddingTop = `${innerHeight}px`;
+      (document.scrollingElement as HTMLElement).scrollTop += el.getBoundingClientRect().bottom - (innerHeight - 60);
+      return innerHeight - el.getBoundingClientRect().bottom;
+    });
+    expect(Math.round(底)).toBe(60);
+    // 直接触发点击：locator.click() 会自己滚页面，把毛病遮住
+    await 卡.getByRole("button", { name: /^更多操作/ }).evaluate((el: HTMLElement) => el.click());
+    const 删 = page.getByRole("menuitem", { name: /删除/ }).last();
+    await 删.waitFor();
+    await 删.evaluate((el: HTMLElement) => el.click());
+    const 泡 = 卡.locator(".ch-act-ask");
+    await 泡.waitFor();
+    const 量 = await 泡.evaluate((el) => {
+      const 钮 = [...el.querySelectorAll("button")];
+      return { 底: innerHeight - el.getBoundingClientRect().bottom, 点得到: 钮.map((b) => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }) };
+    });
+    expect(量.点得到).toEqual([true, true]);
+    expect(量.底).toBeGreaterThanOrEqual(56 + 52);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("电脑：确认条贴着屏底时让开右下 AI 浮标（留 64）", async () => {
+  const { page, errors } = await open(1366);
+  try {
+    // 照电脑壳加上「有浮标」的类；第一行（往下弹的那种）的「⋯」停在离屏底 60 的地方，确认条不滚就压在浮标那一带
+    const 行 = 列表行(page, "门店甲");
+    const 底 = await 行.locator(".ch-act").evaluate((el) => {
+      document.getElementById("root")!.classList.add("has-ai-fab");
+      document.body.style.padding = `${innerHeight}px 0`;
+      (document.scrollingElement as HTMLElement).scrollTop += el.getBoundingClientRect().bottom - (innerHeight - 60);
+      return innerHeight - el.getBoundingClientRect().bottom;
+    });
+    expect(Math.round(底)).toBe(60);
+    await 行.getByRole("button", { name: /^更多操作/ }).evaluate((el: HTMLElement) => el.click());
+    const 删 = page.getByRole("menuitem", { name: /删除/ }).last();
+    await 删.waitFor();
+    await 删.evaluate((el: HTMLElement) => el.click());
+    const 条 = 行.locator(".ch-act-ask");
+    await 条.waitFor();
+    await expect.poll(() => 条.evaluate((el) => Math.round(innerHeight - el.getBoundingClientRect().bottom))).toBeGreaterThanOrEqual(64);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("字段权限表横拖：钉住的字段名压在下拉的字上面", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true });
+  try {
+    const 格 = '<td><div class="ant-select ant-select-outlined org-field-perm-sel" style="display:inline-flex;position:relative"><div class="ant-select-content" style="flex:auto;position:relative">看得到</div></div></td>';
+    await page.setContent(`<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div class="org-field-perm-wrap is-over" style="width:300px"><table class="org-field-perm"><tbody><tr><th>客户电话号码</th>${格.repeat(8)}</tr></tbody></table></div>`);
+    await page.addStyleTag({ content: 读全局样式() });
+    const 压着 = await page.evaluate(() => {
+      const 框 = document.querySelector<HTMLElement>(".org-field-perm-wrap")!, 头 = 框.querySelector("th")!;
+      return [30, 60, 90, 120].map((x) => {
+        框.scrollLeft = x;
+        const r = 头.getBoundingClientRect();
+        return [0.3, 0.6, 0.9].every((f) => document.elementFromPoint(r.left + r.width * f, r.top + r.height / 2) === 头);
+      });
+    });
+    expect(压着).toEqual([true, true, true, true]);
   } finally { await page.close(); }
 });

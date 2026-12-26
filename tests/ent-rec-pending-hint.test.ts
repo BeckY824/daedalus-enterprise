@@ -20,7 +20,7 @@ import { 删客户录音数 } from "@/lib/enterprise/coach-rec-count";
 import { 放回额度预告 } from "@/app/(app)/customers/pool-actions";
 import { 删除前清点 } from "@/app/(app)/customers/actions";
 import { 项目放回额度预告 } from "@/app/(app)/projects/actions";
-import { 删除录音话, 退回客户录音话, 退回项目录音话, 停用录音后果 } from "@/lib/enterprise/rec-pending-words";
+import { 删除录音话, 退回客户录音话, 退回项目录音话, 停用录音后果, 申请删除录音话, 记下停用清理 } from "@/lib/enterprise/rec-pending-words";
 import { 补内贸线 } from "./helpers/seed-line";
 
 type 人 = { id: string; name: string; role: string };
@@ -150,6 +150,14 @@ describe("T-0889 放走、删除前的录音条数", () => {
     expect(删除录音话(2)).toBe("有 2 条录音还没发出，1 天内从回收站恢复，录音能放回来，过后删除");
     expect(退回客户录音话(2)).toBe("有 2 条录音还没发出，撤销能放回来；不撤销的话 1 天后删除");
     expect(退回项目录音话(2)).toBe("有 2 条录音还没发出，1 天后删除");
+  });
+  it("停用清理开着：确认框和停用后果都不写删除", () => {
+    记下停用清理(true);
+    try {
+      const 话们 = [删除录音话(2), 退回客户录音话(2), 退回项目录音话(2), 停用录音后果(2)[0].话];
+      for (const 话 of 话们) expect(话).not.toMatch(/1 天|删掉|后删除/);
+      expect(申请删除录音话(2)).toBe("管理员同意后，2 条没存成沟通的录音一起收起来");
+    } finally { 记下停用清理(false); }
   });
   it("申请删除框：有没发出的录音写「管理员同意后一起删」，没有不写", async () => {
     const { 问申请删除 } = await import("@/components/DeleteAsk");

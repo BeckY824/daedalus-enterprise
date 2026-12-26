@@ -318,6 +318,27 @@ const 派生: Record<string, Record<string, string>> = {
     at: "领走的那一刻，自动掉公海从它算起",
     prevCustStatus: "出客户公海前客户存的状态，企业版领取 / 分配时系统记，撤销时原样还回（迁移 169，cust-status-undo.ts）",
   },
+  // 公海认领评级（T-1176）：两张整行都是系统按评级和领取规则写的（lib/enterprise/pool-rating-db.ts），没有人手改的入口
+  CustomerPoolRating: {
+    customerId: "哪位公海客户，重算评级时系统建",
+    grade: "认领评级 A / B / C，系统按评级规则算",
+    score: "评级分数，系统按评级规则算",
+    basis: "打分依据，系统算分时一起写",
+    reason: "给人看的固定理由说法，系统按依据生成",
+    needCheck: "要不要先核对资料，系统按名字、号码、跟进记录判",
+    version: "评级口径版本，系统打上，口径换了重算",
+    at: "算这次评级的时刻，系统打上",
+  },
+  CustomerPoolRatingClaim: {
+    customerId: "哪位客户，领取 / 分配换负责人时系统记一行",
+    toUserId: "领到或分给谁，换负责人那一刻系统记",
+    byUserId: "谁操作的领取 / 分配，当前登录账号",
+    kind: "领取还是分配，系统按调用的动作记",
+    grade: "领取时已存的评级，系统照抄，没算过留空",
+    score: "领取时已存的分数，系统照抄，没算过留空",
+    version: "当时的评级口径版本，系统照抄",
+    at: "领取 / 分配的那一刻，系统打上",
+  },
   // 合并重复（2026-10-20）：两张都是一个动作的结果，没有单改某一格的入口
   CustomerMerge: {
     fromId: "被合并掉的那位，合并时打上（= id）",

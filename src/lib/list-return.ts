@@ -174,6 +174,7 @@ export function 记进入(pathname: string, 自然: 归 = 没归) {
   路 = { 前: 路.现, 现: pathname, 现后退: 待后退 || 回, 归, 左栏根: 回 ? 待左栏!.根 : null, 左栏栏: 回 ? 待左栏!.栏 : undefined };
   待后退 = false;
   待左栏 = null;
+  来时直达 = 直达 || 回;
   直达 = false;
   打不开 = "";
   if (是记录页(pathname)) 存归属(pathname, 归);
@@ -493,8 +494,9 @@ export function 忘导航(pathname: string) {
   for (const cb of 听的) cb();
 }
 
-/** 最后一下点在不属于这一页的地方（搜索、通知、收藏、名单）：打开的记录不算这一页点进去的 */
-let 直达 = false;
+/** 直达：最后一下点在不属于这一页的地方（搜索、通知、收藏、名单），打开的记录不算这一页点进去的。来时直达：换到现在这一页的那一下是不是这种（记进入 里存下，直达 随即清掉） */
+let 直达 = false, 来时直达 = false;
+export const 来时是直达 = (): boolean => 来时直达;
 export const 记直达 = (v: boolean) => void (直达 = v);
 
 const 归属表 = () => 解析<Record<string, Partial<归>>>(读(归属键));

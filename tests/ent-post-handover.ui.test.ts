@@ -97,8 +97,8 @@ it("撤销失败：报错条写「没撤销上」，不出现「没登记上」"
   try {
     await page.getByRole("button", { name: "岗位接任" }).click();
     await page.getByRole("dialog").waitFor();
-    await page.getByRole("button", { name: "撤销", exact: true }).click();
-    await page.getByRole("button", { name: "撤 销" }).click(); // 气泡确认的确定按钮（antd 两字按钮中间带空格）
+    await page.getByTestId("post-handover-list").getByRole("button", { name: /^撤\s*销$/ }).click();
+    await page.getByRole("dialog", { name: "撤销这次接任？" }).getByRole("button", { name: /^撤\s*销$/ }).click(); // 后果框的确认键
     const 条 = page.getByTestId("post-handover-revoke-err");
     await 条.waitFor();
     expect(await 条.innerText()).toContain("没撤销上");

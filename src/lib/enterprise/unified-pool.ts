@@ -59,9 +59,10 @@ export const 排序们 = [
 ] as const;
 export type 排序基 = (typeof 排序们)[number]["value"];
 /** 表头箭头（12-09）：值 = 键（新的在前，默认）或 键-asc（旧的在前）；pooled 是默认，不带箭头方向时亮降序 */
-export type 排序 = 排序基 | `${排序基}-asc`;
+/** rating = 认领评级（T-1176，开关开着才认）：高的在前；rating-asc 低的在前；两个方向没评级的都排最后 */
+export type 排序 = 排序基 | `${排序基}-asc` | "rating" | "rating-asc";
 export const 默认排序: 排序 = "pooled";
-const 排序白名单 = new Set<string>(排序们.flatMap((o) => [o.value, `${o.value}-asc`]));
+const 排序白名单 = new Set<string>([...排序们.flatMap((o) => [o.value, `${o.value}-asc`]), "rating", "rating-asc"]);
 
 /** 离职交接放进来的那两句（lib/offboard-db.ts）。这里抄一份不引过来：那边引了 prisma，浏览器用不了 */
 export const 离职理由们: readonly string[] = ["成员停用，放进公海", "成员停用，放回项目公海", "成员停用，从回收站恢复时放进公海"];
@@ -256,6 +257,8 @@ export type 公海行 = {
   别线?: true;
   /** 有无电话（E-628 三）：客户行才有；联系人电话 / 手机、联系方式子表里手机 / 座机 / WhatsApp / 传真、外贸档案 WhatsApp 任一有值 = true。号码本身公海里不给 */
   有电话?: boolean;
+  /** 认领评级（T-1176）：开关开着、这个人看得到全名的客户公海行才有 */
+  认领评级?: { 级: "A" | "B" | "C"; 分: number; 依据: { 项: string; 分: number; 话: string }[]; 先核对: boolean };
   /** 号码不全（T10）：三态到期自动收回时查过号码、空的 / 不对的。只有客户行有，只用来筛 */
   号码不全?: boolean;
   /**
@@ -276,7 +279,9 @@ export type 公海筛选 = { 属性?: string; 快捷?: string; 排序?: string; 
   /** "1" 显示历史导入（E-679，地址栏 hist=1）：默认隐藏历史导入的客户；只在公海页的客户行（库里分页）起作用，渠道名单、项目行不隐藏；带不带关键词一样（E-829），要看隐藏的得带 1 */
   显示历史导入?: string;
   /** 最后一条跟进时间（E-679 阶段 3，pool-follow-filter.ts）：快选档 / 自定义起止日（北京日）；客户行在库里筛，项目行在 筛排 里筛 */
-  跟进档?: string; 跟进起?: string; 跟进止?: string };
+  跟进档?: string; 跟进起?: string; 跟进止?: string;
+  /** 认领评级 A / B / C（T-1176）：只在公海页的客户行（库里分页）起作用；开关关着不认 */
+  评级?: string };
 
 /** 小标上写的字（E-604 三） */
 export const 导入未沟通小标 = "导入后未沟通即退回";
@@ -381,8 +386,9 @@ export function 筛排(全部: readonly 公海行[], sp: 公海筛选, 选: { �
   const 快捷数 = 数快捷(选.按项目 ? 按属性 : 并项目行(按属性).flatMap((r) => (r.子 ? [...new Set(r.子.map((x) => x.快捷))].map((快捷) => ({ 快捷 })) : [r])));
   const 按快捷 = 并(是快捷(sp.快捷) ? 按属性.filter((r) => r.快捷 === sp.快捷) : 按属性);
   const 序 = 规整排序(sp.排序);
-  const 升 = 序.endsWith("-asc");
   const 键 = 序.replace(/-asc$/, "");
+  // 按评级排时内存里的行（项目行、渠道名单）没有级：一律入池时间新的在前
+  const 升 = 键 !== "rating" && 序.endsWith("-asc");
   const 取 = (r: 公海行) => (键 === "follow" ? r.最后跟进 : 键 === "created" ? r.创建时间 : r.入池时间);
   // 没有的（没跟进过）不论升降都排最后；同一刻的按 id 定序
   按快捷.sort((a, b) => {

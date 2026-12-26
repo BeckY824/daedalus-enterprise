@@ -58,11 +58,11 @@ beforeAll(async () => {
     import HandoverView from '@/app/(app)/projects/handover/HandoverView';
     const 人们=[
       {id:'a',name:${JSON.stringify(长人)},上级:null,交接中:false,单条等确认:1,
-        客户:[{id:'c1',name:${JSON.stringify(长客户)},项目数:1,交接中:${JSON.stringify(等)}},{id:'c2',name:${JSON.stringify(长客户)},项目数:0}],
+        客户:[{id:'c1',name:${JSON.stringify(长客户)},项目数:1,交接中:${JSON.stringify(等)}},{id:'c2',name:${JSON.stringify(长客户)},项目数:0,沉默天数:12}],
         项目:[],其余:{线索:0,渠道:0,主渠道:0,待办:0}},
       {id:'b',name:'另一位',上级:null,交接中:false,单条等确认:0,客户:[{id:'c3',name:'客户三',项目数:2}],项目:[],其余:{线索:1,渠道:0,主渠道:0,待办:0}},
     ];
-    function Test(){return <HandoverView 人们={人们} 候选={[{id:'t',name:${JSON.stringify(长人)}},{id:'u',name:'接手人'}]} 项目模式 系统管理员 下属={[]}/>}
+    function Test(){return <HandoverView 人们={人们} 候选={[{id:'t',name:${JSON.stringify(长人)}},{id:'u',name:'接手人'}]} 项目模式 系统管理员 下属={[]} 三态开={!!window.__三态}/>}
   `);
   包.挂靠 = await 打包(`
     import AttachView from '@/app/(app)/projects/attach/AttachView';
@@ -173,7 +173,8 @@ for (const 宽 of [1024, 390]) it(`重复客户处理 @${宽}：已批准的能�
   const { page, errors } = await 开(包.挂靠, 宽);
   try {
     await page.getByText("我的查看记录").waitFor();
-    expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(2);
+    // 手机是一行一张卡，没有表行
+    expect(await page.locator(宽 < 768 ? ".dl-card" : ".ant-table-tbody tr.ant-table-row").count()).toBe(2);
     await page.getByText("待审批", { exact: true }).waitFor();
     expect(await page.getByRole("button", { name: /批\s*准|拒\s*绝/ }).count()).toBe(0);
     expect(await page.locator("#root").innerText()).not.toContain("等我审批");
@@ -288,4 +289,23 @@ it("ls.ct.orphan：编辑是右侧浮起的面板——离窗口边 8px、占满
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+}, 60_000);
+
+it("离职交接 @390：「已标待交接」是卡片，客户名、状态、挂起天数、原负责人、原直属上级都看得全；客户卡片写「没沟通 N 天」", async () => {
+  const { page, errors } = await 开(包.交接, 390);
+  try {
+    await page.evaluate(() => { (window as unknown as { __三态: boolean }).__三态 = true; (window as unknown as { __go: () => void }).__go(); });
+    const 卡 = page.locator(".tri-pending .dl-card");
+    await 卡.waitFor();
+    await page.addStyleTag({ path: "src/app/(app)/projects/handover/handover.css" });
+    const 字 = await 卡.innerText();
+    for (const x of [长客户, "交接中", "2 天 · 2 个工作日", `${长人}（已停用）`, "原直属上级"]) expect(字).toContain(x);
+    // 名称有宽度、卡里没有被省略号截掉的格
+    expect(await 卡.locator("a").evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(100);
+    expect(await 卡.locator("a, .dl-card-extra > span").evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.outerHTML.slice(0, 200)} ${e.scrollWidth}/${e.clientWidth}`))).toEqual([]);
+    await expect.poll(() => page.locator(".ho-table td[data-label='没沟通']").first().isVisible()).toBe(true);
+    expect(await page.locator(".ho-table td[data-label='没沟通']").allInnerTexts()).toContain("12 天");
+    expect(await 不横滚(page)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 }, 60_000);

@@ -259,10 +259,10 @@ export default function EntResearchCard({
           {dayjs(上次.at).format("YYYY-MM-DD HH:mm")} · {上次.谁}发起
         </div>
         <div className="ent-rs-acts">
-          <Button size="small" type="primary" ghost onClick={() => set抽屉("报告")}>看完整报告</Button>
           {!视图中 && 能发起 && (
             <Button size="small" disabled={!能点} onClick={(e) => void 开框(true, 客户公司 || 上次.公司 || "", e.currentTarget)}>重新背调</Button>
           )}
+          <Button size="small" type="primary" ghost onClick={() => set抽屉("报告")}>看完整报告</Button>
         </div>
       </div>
     );

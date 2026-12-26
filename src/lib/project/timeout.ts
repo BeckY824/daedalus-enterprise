@@ -14,6 +14,7 @@
  *   - 回收前一天（10-27）：夜扫给负责人一条待办提醒；项目看板、列表标「即将回收」
  */
 import type { Prisma } from "@/generated/prisma";
+import { 企业版 } from "@/lib/enterprise/switch";
 import { dayjs } from "@/lib/utils";
 import type { 组织规则 } from "./org-rules";
 import { 团队版字典, 同名们, type 阶段字典 } from "./stage-dict";
@@ -106,9 +107,17 @@ export function 节点超时天数(规则: 组织规则, node: string, 字典: �
   return 找(规则.超时回收.节点天数) || 字典.默认超时天数 || null;
 }
 
+/**
+ * 项目超时回收在不在跑（T-1174）：开着，且不是企业版客户三态开着（三态开着时唯一的自动动作是待回收期满进客户公海）。
+ * 夜扫和写回收日、发提醒、预演、筛选都认这一个；只在服务端用（企业版() 在浏览器里恒为假）
+ */
+export function 超时回收在跑(规则: 组织规则): boolean {
+  return 规则.超时回收.开 && !(企业版() && 规则.三态?.开);
+}
+
 /** 哪天会被收回（YYYY-MM-DD）；不会被收回 = null。字典不传 = 团队版（没设天数不收）。线 = 项目业务线，外贸按外贸那套天数（C7） */
 export function 超时回收日(规则: 组织规则, p: 超时项目, 起点: Date | string, 字典: 阶段字典 = 团队版字典, 线?: string | null): string | null {
-  if (!规则.超时回收.开) return null;
+  if (!超时回收在跑(规则)) return null;
   if (p.phase !== "线索" && p.phase !== "商机") return null;
   if (p.result || p.pooledAt) return null;
   // 仅记录用的（X-147，还停在潜客培育）：客户「不算在推」，默认不收（也就不发「明天收回」、不进 3 天内回公海、记沟通不预演）；

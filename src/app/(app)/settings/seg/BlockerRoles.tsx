@@ -1,9 +1,11 @@
 "use client";
 
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Segmented, Space, Switch } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import { 角色名, 业务角色 as 业务角色们 } from "@/lib/sync/dept-policy";
 import { 存卡点角色开关Action } from "@/app/(app)/projects/blocker-actions";
 import { type 卡点角色开关, type 卡点范围 } from "@/lib/project/blocker-rules";
@@ -22,9 +24,13 @@ export default function BlockerRolesCard({
   开关: 卡点角色开关; 挡: string | null; 忙: boolean; 存: 存法;
 }) {
   const [草稿, set草稿] = useState<卡点角色开关>(开关);
-  const 改了 = 业务角色们.some((r) => 草稿.启用[r] !== 开关.启用[r] || 草稿.范围[r] !== 开关.范围[r]);
-  useDirtyMark("seg-blocker-roles", 改了 ? 1 : 0);
-  const 保存 = () => 存(() => 存卡点角色开关Action(草稿));
+  const [底, 记存] = useSaved(开关);
+  const 改了 = 业务角色们.some((r) => 草稿.启用[r] !== 底.启用[r] || 草稿.范围[r] !== 底.范围[r]);
+  const 保存 = () => 存记(() => 存(() => 存卡点角色开关Action(草稿)), () => 记存(草稿));
+  useDirtyMark("seg-blocker-roles", 改了 ? 1 : 0, {
+    名: "卡点：谁能用", 存: () => 保存(),
+    弃: () => set草稿(底),
+  });
   return (
     <Card title="卡点：谁能用" extra={挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}>
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
@@ -54,8 +60,8 @@ export default function BlockerRolesCard({
       </div>
       {!挡 && (
         <Space style={{ marginTop: 12 }}>
-          <WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={保存}>保存</SaveButton></WhyOff>
-          {改了 && <Button data-set-id="project.act.projectsettingstab9" disabled={忙} onClick={() => set草稿(开关)}>撤销修改</Button>}
+          {改了 && <Button data-set-id="project.act.projectsettingstab9" disabled={忙} onClick={() => set草稿(底)}>撤销修改</Button>}
+          <CardSave><WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={保存}>保存</SaveButton></WhyOff></CardSave>
         </Space>
       )}
     </Card>

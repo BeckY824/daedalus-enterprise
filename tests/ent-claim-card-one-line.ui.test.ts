@@ -68,3 +68,11 @@ for (const w of [390, 1280]) {
     await page.close();
   });
 }
+
+it("宽 1280：撞号卡的状态点和标题同一行（不掉到下面输入框旁边）", async () => {
+  const page = await 开(1280);
+  const 点 = (await page.locator(".prop-claim-card .ant-alert-icon").boundingBox())!;
+  const 题 = (await page.locator(".prop-claim-card .ant-alert-title").boundingBox())!;
+  expect(Math.abs(点.y + 点.height / 2 - (题.y + 题.height / 2))).toBeLessThanOrEqual(3);
+  await page.close();
+});

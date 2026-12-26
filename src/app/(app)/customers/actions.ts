@@ -1,7 +1,7 @@
 "use server";
 
+import { 原因填写开着, 收可不填原因 } from "@/lib/enterprise/reason-text-db"; import { 按客户打过码 } from "@/lib/enterprise/name-mask";
 import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
-import { 原因填写开着, 收可不填原因 } from "@/lib/enterprise/reason-text-db";
 import { 随日志登原因 } from "@/lib/enterprise/reason-class-run";
 import { 企业清微信 } from "@/lib/enterprise/contact-format";
 import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
@@ -132,6 +132,8 @@ import { 市场分配指定挡 } from "@/lib/enterprise/cust-auto-assign";
 import { 批量转让写时能用, 没开通批量转让话 } from "@/lib/enterprise/paid-assign";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
+import { 入口名字把关 } from "@/lib/enterprise/name-restore-gate";
+import { 计划办结 } from "@/lib/enterprise/notice-settle";
 
 
 /** 状态不在取值表里就给那句报错，合法给 null。建客户、批量改、撤销、行内改四处共用，报错文案一字不改 */
@@ -402,6 +404,10 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (交了项目分配 && (input.id || !要补潜客培育(企业版(), b.projectMode))) return { ok: false, error: "项目分配方式只在新建客户时选" };
 
   const 改前 = input.id ? await prisma.customer.findUnique({ where: { id: input.id } }) : null;
+  const 交简称 = input.企业资料?.shortName;
+  const 名关 = await 入口名字把关("Customer", input.id, { name: input.name, ...(typeof 交简称 === "string" ? { shortName: 交简称 } : {}) }); // 打过码的名字换回原号，认不出拒（T-1099）
+  if (!名关.ok) return 名关;
+  input = { ...input, name: 名关.data.name, ...(名关.data.shortName !== undefined ? { 企业资料: { ...input.企业资料, shortName: 名关.data.shortName } } : {}) };
   if (input.id && !改前) return { ok: false, error: `这条${b.customer}已经不在了（可能已删除），无法保存` };
   // T-0929：设了「只看某人」的不能新建，也不能指定给别人；写之前就拒，排在查重前，免得先看到撞号提示、还记一笔撞号台账（原来市场管理兼销售指定给别人写到一半才抛错回滚）
   if (!改前 && 只看的人(await 权限组织(), me.id)) return { ok: false, error: 只看某人话 };
@@ -1198,7 +1204,7 @@ export async function 客户删除预检(ids: string[]): Promise<{ ok: true } | 
   const 虚线 = await 虚线只读挡(defaultClient, ids);
   if (虚线) return { ok: false, error: 虚线 };
   const error = (await 删除依赖错误(prisma, ids, b.customer, await 删同事项目也行(me))) ?? (await 申请预检(me, await 权限组织(), ids));
-  return error ? { ok: false, error } : { ok: true };
+  return error ? 按客户打过码({ ok: false as const, error }, ids.length === 1 ? ids[0] : "", true) : { ok: true };
 }
 
 export async function deleteCustomers(
@@ -1433,14 +1439,16 @@ export async function 转走项目预览of(ids: string[], 新负责人?: string,
   // 混批边角（不改逻辑）：上级一次转多位、里面一部分是市场成员的客户时，这里按「不全带」数（只要有一位不是市场转销售就不算同事在推的），
   // 批量提示写「同事在推的项目都保留原负责人」；可那几位市场的客户转过去会全带（市场转一位，market-transfer），所以提示和实际有出入，只在这种混批出现
   const [预览, 走法] = await Promise.all([数转走的项目(们, 新, [], !转让框 || (!!新 && (await 都是市场转销售(们, 新)))), 新 ? 转让走交接(me, 新, 们) : null]);
-  const 基 = { ...预览, 要确认: 走法 === "申请" };
-  if (!转让框 || !新 || 走法 || !(await 直转要说明(me, 新, 们)) || (await 转让挡(me, 们, 新))) return 基;
+  // T-1102：重复咨询次数给转让框作参考，不用直接转也带；只给这次转得了的人（同一个 转让挡）
+  const 参考 = 转让框 && 们.length === 1 && !(await 转让挡(me, 们, 新 || undefined)) ? (await 取转让留痕(们, "")).get(们[0]) : undefined;
+  const 基 = { ...预览, 要确认: 走法 === "申请", ...(参考 ? { 重复咨询: 参考.重复咨询 ?? undefined } : {}) }, 打 = <T,>(x: T) => 按客户打过码(x, 们.length === 1 ? 们[0] : ""); // 打：多位一起转时行里认不出是哪位，从严（T-1099）
+  if (!转让框 || !新 || 走法 || !(await 直转要说明(me, 新, 们)) || (await 转让挡(me, 们, 新))) return 打(基);
   // 直接转（上级 / 条线总管理 / 系统管理员）：原因必填；只选了一位客户时列同事在推的项目、自动带最近跟进和重复咨询
   const 说明 = { 要说明: true as const };
-  if (们.length !== 1) return { ...基, ...说明 };
+  if (们.length !== 1) return 打({ ...基, ...说明 });
   const [留痕, 清单] = await Promise.all([取转让留痕(们, ""), 同事在推清单(们[0], 新)]);
   const 痕 = 留痕.get(们[0]);
-  return { ...基, ...说明, 同事在推: 清单, 最近跟进: 痕?.最近跟进?.toISOString() ?? null, ...(痕 ? { 重复咨询: 痕.重复咨询 ?? undefined } : {}) };
+  return 打({ ...基, ...说明, 同事在推: 清单, 最近跟进: 痕?.最近跟进?.toISOString() ?? null, ...(痕 ? { 重复咨询: 痕.重复咨询 ?? undefined } : {}) });
 }
 
 /**
@@ -2226,6 +2234,7 @@ export async function saveContract(input: {
   
     // 留痕仍为旁路：只在事务提交后写，失败的签约不会留下成功日志。
     for (const 日志 of 收尾?.日志 ?? []) await recordAudit(日志);
+    if (收尾) await 计划办结(要收尾的?.完成计划 ?? []);
     const 联动 = 收尾?.结果;
     if (联动) for (const path of ["/follow-ups/plans", "/dashboard"]) revalidatePath(path);
 
@@ -2410,7 +2419,9 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   // 动到归属的几格（负责人、渠道负责人、来源、推荐人）之前先钉住老签约（排查 X1 / 复查 R）
   if (["salesOwnerId", "channelOwnerId", "channelId", "referrerCustomerId"].includes(key)) await 钉住老签约();
 
-  const v = typeof value === "string" ? value.trim() : value;
+  let v = typeof value === "string" ? value.trim() : value;
+  // 格子里回填的是打过码的名字（T-1099）：没动的那几段换回原号，认不出拒
+  if (typeof v === "string" && (key === "name" || key === "shortName")) { const 关 = await 入口名字把关("Customer", id, { [key]: v }); if (!关.ok) return 关; v = 关.data[key]; }
   if (key === "remark") {
     const 太长 = 企业版客户太长(b.customer, { remark: v }, await prisma.customer.findUnique({ where: { id }, select: { name: true, remark: true } }));
     if (太长) return { ok: false, error: 太长 };

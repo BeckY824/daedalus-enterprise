@@ -15,6 +15,7 @@
  * 谁能撤：合并的人（A 仍归他、不在公海）或系统管理员；30 天内；两个项目都不在回收站；A 没再并进别的项目（先撤那次）。
  * 整单撤回客户合并时，之后单独并过的项目先撤（撤回合并 调 在事务里撤回项目合并，「先拆后撤」）。
  */
+import { 点名打过码 } from "./name-mask";
 import { 红冲清零号们 } from "@/lib/project/red-zero";
 import { 钱 } from "@/lib/project/finance-board/merge-money";
 export { 钱 };
@@ -710,6 +711,7 @@ export async function 撤回项目合并(db: 库, mergeId: string, me: 合并人
   const org = await 权限组织();
   const 开 = await 客户状态自动();
   let 客户: string | null = null;
+  const 点: { 字?: string; 编号?: string } = {};
   let 通知: 撤回通知要 | null = null;
   try {
     const 留 = await 看已删(() =>
@@ -721,7 +723,7 @@ export async function 撤回项目合并(db: 库, mergeId: string, me: 合并人
           if (!org || 只读角色(me, org) || 只看的人(org, me.id) || (!撤回身份(m, me).是合并的人 && !是系统管理员(me, org))) throw new 拦下("只有合并的人或系统管理员能撤回合并");
           if (现在.getTime() - m.at.getTime() > 项目合并撤回天数 * 86_400_000) throw new 拦下(项目合并撤回过期话);
           const A = await 读项目(tx, m.intoId, true);
-          if (A && !是系统管理员(me, org) && (A.pooledAt || A.ownerId !== 撤回身份(m, me).留下归)) throw new 拦下(`「${名(A)}」现在不归你负责，请找系统管理员撤回`);
+          if (A && !是系统管理员(me, org) && (A.pooledAt || A.ownerId !== 撤回身份(m, me).留下归)) { Object.assign(点, { 字: 名(A), 编号: A.customerId }); throw new 拦下(`「${名(A)}」现在不归你负责，请找系统管理员撤回`); }
           const r = await 在事务里撤回项目合并(tx, m, me, 现在, 开, true);
           客户 = r.客户;
           通知 = r.通知;
@@ -734,7 +736,7 @@ export async function 撤回项目合并(db: 库, mergeId: string, me: 合并人
     await 发撤回通知(通知);
     return { ok: true, 没还原: 留 };
   } catch (e) {
-    if (e instanceof 拦下) return { ok: false, error: e.message };
+    if (e instanceof 拦下) return { ok: false, error: await 点名打过码(e.message, 点, me.id) }; // 名字按看的人打，在 看全部 和事务外认人
     const 话 = 并发失败话(e);
     if (话) return { ok: false, error: 话 };
     throw e;

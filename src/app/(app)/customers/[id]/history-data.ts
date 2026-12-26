@@ -24,6 +24,7 @@ import { 能看项目, 权限项目选, 带已加入, 能填结算 } from "@/lib
 import { 能看提成, 底价对我隐藏 } from "@/lib/project/commission-db";
 import { 结算啥也不见, type 结算可见 } from "@/lib/project/settle-words";
 import { 留痕说法, 能看理由 } from "@/lib/enterprise/tri-state-detail";
+import { 读领取评级 } from "@/lib/enterprise/pool-rating-read";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
@@ -344,6 +345,7 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
   ]);
   // 三态理由原文（继续持有写的、裁决写的、代选）只给负责人本人、上级链、本线条线总管理、系统管理员（B1，同 tri-state-detail.ts）
   const 带理由 = 状态.length ? 能看理由(me, await 读组织(), c) : false;
+  const 领取评 = await 读领取评级(me, c, 换人);
   const 们: 原[] = [
     ...换人.map((r): 原 => ({
       at: r.at, id: r.id, 人: [r.userId, r.fromOwnerId, r.toOwnerId],
@@ -353,6 +355,7 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
         const 文 = r.kind === "pool-release" ? `进客户公海（原负责人 ${从}）` : r.kind === "claim" || r.kind === "pool-assign" ? `出公海归 ${到}（${出公海怎么来的({ kind: r.kind, 操作人: 叫(r.userId), 自己领: r.userId === r.toOwnerId })}）` : `${从} → ${到}`;
         const 因 = 公海 ? (r.clockReset ? ["三态钟归零"] : []) : [`${换负责人怎么来的(r.kind)}${r.clockReset ? "，三态钟归零" : ""}`];
         // 12-22 逐项选：直接转时必填的原因、转的那一刻的最近一次跟进、重复咨询次数（库里有就摆一行，一行省略 + 悬停看全文）
+        if (领取评.has(r.id)) 因.push(`领取时评级：${领取评.get(r.id)}`);
         if (r.reason != null) 因.push(转让留痕一句({ 原因: r.reason, 最近跟进: r.lastFollowAt?.toISOString() ?? null, 重复咨询: r.repeatCount }));
         return { id: r.id, at: r.at.toISOString(), 标: 公海 ? "公海" : "负责人", 文, 谁: 叫(r.userId) ?? "已不在的成员", 因 };
       },

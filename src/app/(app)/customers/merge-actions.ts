@@ -12,7 +12,7 @@
  *   - 搜要并的那家：系统管理员不限；别人搜看得到、不在公海的（同事负责的标要申请），看不到的同事客户只按完整号码精确命中（第二批 2b-3；E-277 f2：免得变成全公司查号）
  * 首页 AI 不给这些动作（合并是结构性改动，要人在预览里核对、勾选）：lib/ai 不引这个文件。
  */
-import { 分段查 } from "@/lib/sql-chunk";
+import { 名字打过码 } from "@/lib/enterprise/name-mask"; import { 合并单打过码, 合并预览打过码, 申请预览打过码 } from "@/lib/enterprise/merge-mask"; import { 分段查 } from "@/lib/sql-chunk";
 import { revalidatePath } from "next/cache";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -147,7 +147,7 @@ export async function 搜合并候选(留下id: string, 关键词: string): Prom
       for (const c of 撞的) 出.push({ id: c.id, name: "", 编号: 客户编号文字(c.customerNo) ?? null, 负责人: c.salesOwner?.name ?? null, 要申请: true, 按号: 词 });
     }
   }
-  return 出;
+  return 名字打过码(出);
 }
 
 /**
@@ -158,7 +158,7 @@ export async function 预览合并申请(留下id: string, 并掉id: string, 按
   const me = await 我();
   if (!是id(留下id) || !是id(并掉id) || (按号 !== undefined && typeof 按号 !== "string")) return 坏参数;
   if (!(await 都看得到([留下id])) || !(await 并掉那家放行(留下id, 并掉id, 按号))) return 看不到;
-  return { ok: true, 预览: await 合并申请预览(prisma, 留下id, 并掉id, me) };
+  return { ok: true, 预览: await 申请预览打过码(await 合并申请预览(prisma, 留下id, 并掉id, me), 留下id, 并掉id) };
 }
 
 /**
@@ -185,7 +185,7 @@ export async function 预览合并(留下id: string, 并掉id: string): Promise<
   if (!(await 都看得到([留下id, 并掉id]))) return 看不到;
   // 别线公海客户只给名（P-公海-21）：预览带两家资料，任一家是就不给
   if ((await 别线公海客户们(me, [留下id, 并掉id])).size) return 看不到;
-  return { ok: true, 预览: await 合并预览(prisma, 留下id, 并掉id, me) };
+  return { ok: true, 预览: await 合并预览打过码(await 合并预览(prisma, 留下id, 并掉id, me), 留下id, 并掉id) };
 }
 
 export async function 合并客户(留下id: string, 并掉id: string, opt: { 已核对?: boolean; 同一个人?: unknown } = {}): Promise<结果<合并完>> {
@@ -231,7 +231,7 @@ export async function 预览项目换客户(projectId: string, 目标id: string)
   if (!是id(projectId) || !是id(目标id)) return 坏参数;
   const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
   if (!p || !(await 都看得到([p.customerId, 目标id]))) return 看不到;
-  return { ok: true, 预览: await 项目换客户预览(prisma, projectId, 目标id, me) };
+  return { ok: true, 预览: await 名字打过码(await 项目换客户预览(prisma, projectId, 目标id, me), p.customerId) };
 }
 
 export async function 给项目换客户(projectId: string, 目标id: string): Promise<结果<换完>> {
@@ -267,14 +267,14 @@ const 项目看不到 = { ok: false as const, error: "项目不存在或你看�
 export async function 项目合并候选(并掉id: string): Promise<并进候选们> {
   const me = await 我();
   if (!是id(并掉id) || !(await 项目都看得到([并掉id]))) return { 列: [], 灰共: 0 };
-  return 能并进的项目(prisma, 并掉id, me);
+  return 名字打过码(await 能并进的项目(prisma, 并掉id, me));
 }
 
 export async function 预览项目合并(留下id: string, 并掉id: string): Promise<结果<{ 预览: 项目合并预览结果 }>> {
   const me = await 我();
   if (!是id(留下id) || !是id(并掉id)) return 坏参数;
   if (!(await 项目都看得到([留下id, 并掉id]))) return 项目看不到;
-  return { ok: true, 预览: await 项目合并预览(prisma, 留下id, 并掉id, me) };
+  return { ok: true, 预览: await 名字打过码(await 项目合并预览(prisma, 留下id, 并掉id, me)) };
 }
 
 /** 被并项目的组员不并进留下的项目（E-331），没有勾选；谁能并数据层判 */
@@ -302,7 +302,7 @@ export async function 项目合并单们(projectId: string): Promise<项目合�
   const me = await 我();
   if (!企业版() || !是id(projectId) || !(await 项目都看得到([projectId]))) return [];
   if (!(await 给明细的项目(me, [projectId])).length) return [];
-  return 项目的合并单(prisma, projectId, me);
+  return 合并单打过码(await 项目的合并单(prisma, projectId, me), projectId);
 }
 
 /** 撤销刚做的项目换客户（撤销条上的「撤销」）：logId = 给项目换客户 返回的那条日志；谁能撤、还能不能撤数据层判 */
@@ -366,7 +366,7 @@ export async function 并进来的合并单(customerId: string): Promise<合并�
   const 被并们 = [...new Set(还能撤.filter((m) => m.kind === 客户单).map((m) => m.fromId))];
   const 拦 = 还能撤.length ? await 交接拦着(customerId, 被并们) : { 转让: new Set<string>(), 离职: new Set<string>(), 还在: new Set<string>() };
   const 客户单能撤 = (fromId: string) => 留下归我 && 拦.还在.has(fromId) && ![customerId, fromId].some((id) => 拦.转让.has(id) || 拦.离职.has(id));
-  return 们.map((m) => {
+  return 合并单打过码(们.map((m) => {
     const 撤 = m.status === "已撤回" ? 读没还原(m.undoLeft) : null;
     return {
       id: m.id, kind: m.kind, 从: m.fromName, 编号: m.kind === 客户单 ? 客户编号文字(m.fromNo) ?? null : null,
@@ -376,7 +376,7 @@ export async function 并进来的合并单(customerId: string): Promise<合并�
       ...(m.status === "已撤回" ? { 没还原: (撤?.没还原 ?? []).map((x) => ({ 类: x.类, 原因: x.原因 })), ...(撤?.提示 ? { 提示: 撤.提示 } : {}) } : {}),
       ...(m.kind === 客户单 ? 被并备注of(m.detail) : {}),
     };
-  });
+  }), customerId);
 }
 
 /**
@@ -560,7 +560,7 @@ export async function 跨并候选们(留下id: string): Promise<跨并候选[]>
   const 能 = 行们.filter((b) => b.ownerId && (A.ownerId === me.id || 管 || 算确认人(org, { ownerId: b.ownerId, bizLine: b.bizLine }).some((x) => x.userId === me.id)));
   const 人们 = 能.length ? await 看全部(() => 分段查([...new Set(能.map((b) => b.ownerId!))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))) : [];
   const 叫 = new Map(人们.map((u) => [u.id, u.name]));
-  return 能.map((b) => ({ id: b.id, name: b.name || "未命名项目", node: b.node, 负责人: 叫.get(b.ownerId!) ?? "同事" }));
+  return 名字打过码(能.map((b) => ({ id: b.id, name: b.name || "未命名项目", node: b.node, 负责人: 叫.get(b.ownerId!) ?? "同事" })));
 }
 
 export type 跨并预览话 =
@@ -576,12 +576,12 @@ export async function 预览跨并(留下id: string, 并掉id: string): Promise<
   if (!r.ok) return { ok: false, 原因: r.原因 };
   const 人们 = await 看全部(() => 分段查([...r.确认人.map((x) => x.userId), r.A.ownerId!, r.B.ownerId!], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })));
   const 叫 = new Map(人们.map((u) => [u.id, u.name]));
-  return {
-    ok: true, 直接: r.直接,
+  return 名字打过码({
+    ok: true as const, 直接: r.直接,
     确认人: r.确认人.map((x) => ({ 名: 叫.get(x.userId) ?? "同事", 层级: x.层级 })),
     留下: { id: r.A.id, name: r.A.name || "未命名项目", 负责人: 叫.get(r.A.ownerId!) ?? "同事" },
     并掉: { id: r.B.id, name: r.B.name || "未命名项目", 负责人: 叫.get(r.B.ownerId!) ?? "同事" },
-  };
+  });
 }
 
 export type 跨并发起结果 = { 方式: "直接并"; mergeId: string } | { 方式: "申请"; requestId: string; 到期: Date };

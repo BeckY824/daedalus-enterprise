@@ -6,6 +6,7 @@
  * 看不到的项目不回名字也不回变更，只回个数。号码按看的人过一次 号码脱敏器（电话设成「藏」的角色、销售教练打码，同客户详情 page.tsx）
  */
 import { requireUser } from "@/lib/auth";
+import { 按客户打过码 } from "@/lib/enterprise/name-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
@@ -45,7 +46,7 @@ export async function 读客户历史(customerId: string, 筛: string, before?: 
     企业版只用项目().then(async (开) => (开 ? (await 客户页可看项目(me, customerId)).flatMap((p) => (p.只给名 ? [] : [p.id])) : [])),
     历史号出口(me.id, customerId),
   ]);
-  return { ok: true as const, ...(await 客户历史页(me, c, 筛, 可看, 号, before)) };
+  return 按客户打过码({ ok: true as const, ...(await 客户历史页(me, c, 筛, 可看, 号, before)) }, customerId, true);
 }
 
 /** 项目块：看得到的项目一节一节（名字、阶段、条数）+ 看不到的个数；展开 = 顺带取这一个的第一页（当前打开的项目默认展开） */
@@ -60,7 +61,7 @@ export async function 读项目历史们(customerId: string, 展开?: string | n
   // E-1016：只有客户负责人本人（客户不在公海）多得同事项目一行行；号 的 在公海 同客户页判法
   const { 不给钱ids, ...r } = await 历史项目们(me, customerId, 号, { 客户负责人: 客.salesOwnerId === me.id && !号.在公海 });
   const 开 = 是id(展开) && r.项目们.some((p) => p.id === 展开 && !p.只给名) ? 展开 : null;
-  return { ok: true as const, ...r, 展开: 开 ? { id: 开, ...(await 项目历史页(开, 号, null, await 项目结算可见(me, 开), 不给钱ids.includes(开), await 我看得到的费用字段ids(me, 开))) } : null };
+  return 按客户打过码({ ok: true as const, ...r, 展开: 开 ? { id: 开, ...(await 项目历史页(开, 号, null, await 项目结算可见(me, 开), 不给钱ids.includes(开), await 我看得到的费用字段ids(me, 开))) } : null }, customerId, true);
 }
 
 /** 一个项目的一页（展开别的项目、往下翻「更早的」）：项目必须在客户页可看项目里 */
@@ -75,5 +76,5 @@ export async function 读项目历史(customerId: string, projectId: string, bef
   const 本项目 = (await 客户页可看项目(me, customerId)).find((p) => p.id === projectId);
   if (!本项目) return 项目不在;
   if (本项目.只给名) return { ok: true as const, 建档: null, 行们: [], 更早: null };
-  return { ok: true as const, ...(await 项目历史页(projectId, await 历史号出口(me.id, customerId), before, await 项目结算可见(me, projectId), !本项目.钱可见, await 我看得到的费用字段ids(me, projectId))) };
+  return 按客户打过码({ ok: true as const, ...(await 项目历史页(projectId, await 历史号出口(me.id, customerId), before, await 项目结算可见(me, projectId), !本项目.钱可见, await 我看得到的费用字段ids(me, projectId))) }, customerId, true);
 }

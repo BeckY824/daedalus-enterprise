@@ -20,4 +20,4 @@ export function 读比价汇率(s: string | null | undefined): Record<string, nu
   try { return JSON.parse(s || "{}") as Record<string, number>; } catch { return {}; }
 }
 /** 价卡链接，带上缺的币种（价卡照着先摆出那几行） */
-export const 汇率链 = (projectId: string, 缺: readonly string[]) => `/projects/${encodeURIComponent(projectId)}?bj=${缺.join(",")}#${建议价落点}`;
+export const 汇率链 = (projectId: string, 缺: readonly string[]) => `/projects/${encodeURIComponent(projectId)}?bj=${缺.join(",")}&card=${建议价落点}#${建议价落点}`;

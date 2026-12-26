@@ -66,7 +66,6 @@
  "src/app/(app)/projects/[id]/ProjectSignDateRow.tsx",
  "src/app/(app)/projects/[id]/ProjectStarButton.tsx",
  "src/app/(app)/projects/[id]/ProofFiles.tsx",
- "src/app/(app)/projects/board-drag.tsx",
  "src/app/(app)/projects/board-page.tsx",
  "src/app/(app)/projects/handover/HandoverManual.tsx",
  "src/app/(app)/projects/new/AttachEntry.tsx",

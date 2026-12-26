@@ -1,4 +1,5 @@
 import { 进订单要签约日期话 } from "@/lib/project/sign-date";
+import { 展开缺项 } from "./helpers/miss-open";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -34,6 +35,8 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   stub(/^\.\.\/relate-actions$/, `const f=${空跑};export const 加关联客户Action=f,改客户身份Action=async(...a)=>{(window.__身份存||=[]).push(a);return{ok:true}},解除关联客户Action=f,加关联联系人Action=f,改联系人角色立场Action=async(...a)=>{(window.__角色存||=[]).push(a);return{ok:true}},解除关联联系人Action=f,搜项目联系人=async()=>[];`);
   stub(/^\.\.\/\.\.\/favorites$/, `export const 切换项目收藏=async()=>({ok:true,收藏了:true});`);
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
+  // T-1116：渠道级联框真页面是分包载入的。window.__级联慢 时停在和 ChannelPicker 一样的置灰占位框，测试调 __放级联() 才换成真框
+  stub(/^\.\/ChannelCascader$/, "import {useEffect,useState} from 'react';import 真 from '@/components/ChannelCascader';export default function C(p){const [好,set]=useState(!window.__级联慢);useEffect(()=>{window.__放级联=()=>set(true)},[]);return 好?<真 {...p}/>:<input disabled aria-label='渠道选择正在载入'/>}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -449,6 +452,7 @@ it("所属联系人缺联系方式：黄框说明行名字一行省略号；联�
     const 设 = (name: string | null) => page.evaluate((n) => (window as unknown as { __over: (x: object) => void }).__over({
       必填: { 配了: ["主联系人"], 还差: ["主联系人"], 缺联系方式: { id: "k1", name: n } } }), name);
     await 设("很长的联系人名字".repeat(10));
+    await 展开缺项(page);
     const 帮 = page.getByTestId("node-required-miss").locator(".proj-miss-help");
     await 帮.waitFor();
     expect(await 帮.innerText()).toContain("所属联系人要至少有一条联系方式（比如手机、座机、微信），请给");
@@ -1657,6 +1661,17 @@ it("[合并客户第二批 2a] 项目详情页「⋯」：服务端给了 并进
   }
 }, 60_000);
 
+it("只摆「把同事的项目并进来」、不摆「并进另一个项目」时，点了也要开框（12-25：弹框原来只跟着另一项挂，点了没反应）", async () => {
+  const { page, errors } = await open(true, 1280);
+  try {
+    await page.evaluate(() => (window as unknown as { __并: (x: unknown, k: boolean) => void }).__并({ 并进: null, 跨并: {} }, true));
+    await page.getByRole("button", { name: "项目的更多操作" }).click();
+    await page.locator(".ant-dropdown:not(.ant-dropdown-hidden) li.ant-dropdown-menu-item").filter({ hasText: "把同事的项目并进来" }).click();
+    expect(await page.getByTestId("pm-probe").innerText()).toMatch(/^跨并项目\|p1/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
 it("项目退回公海（11-12 改名）：确认框叫「把项目退回公海？」，写明只退这个项目、客户不动", async () => {
   const { page, errors } = await 覆盖(1280, { 能放公海: true });
   try {
@@ -1779,13 +1794,14 @@ it("11-01 会议 §13：节点图标前留一点间隔；D4（用户 11-21 定�
     expect(字).toBe(await 色("var(--success-text)"));
     // 一屏只留「新增沟通」一颗蓝实心：完成节点不是实心
     expect(await page.locator(".proj-stage-acts .ant-btn-primary").allInnerTexts()).toEqual(["新增沟通"]);
-    expect(await page.getByRole("button", { name: "终止进程" }).evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 色("var(--panel)"));
-    // 看别的阶段时灰掉：工作台灰底、次要字，悬停照旧写原因
+    // 12-25 一轮审看（灰底钮全站换掉）：右半不铺底
+    expect(await page.getByRole("button", { name: "终止进程" }).evaluate(e => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+    // 看别的阶段时停用：不铺底、次要字，悬停照旧写原因
     await page.locator(".proj-stage-tab").filter({ hasText: "线索" }).first().click();
     await page.waitForFunction(() => (document.querySelector(".proj-stage-acts .proj-done-btn") as HTMLButtonElement | null)?.disabled === true);
     const 灰钮 = page.locator(".proj-stage-acts .proj-done-btn").first();
     const [灰底, 灰字] = await 灰钮.evaluate(e => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color]);
-    expect(灰底).toBe(await 色("var(--workbench)"));
+    expect(灰底).toBe(await 色("transparent"));
     expect(灰字).toBe(await 色("var(--text-muted)"));
     await page.locator(".proj-stage-acts .proj-stage-tip").first().hover();
     await page.locator(".ant-tooltip").filter({ hasText: /\S/ }).first().waitFor();
@@ -1865,6 +1881,30 @@ it("R5 完成节点 / 终止进程（M-节点-04/05）：必填齐了一步推�
   } finally { await page.close(); }
 });
 
+it.each([
+  ["改成了（变了）：服务端回话已带整页，不再自己刷", true, 0],
+  ["没变：照旧刷新", false, 1],
+])("T-0854 完成节点与撤销 %s", async (_名, 变了, 每次刷) => {
+  const { page, errors } = await open(true, 1280);
+  try {
+    const 刷 = () => page.evaluate(() => (window as unknown as { __刷数: number }).__刷数);
+    await page.evaluate(v => {
+      const w = window as unknown as { __刷数: number; __刷新: () => void; __改节点回: unknown };
+      w.__刷数 = 0; w.__刷新 = () => { w.__刷数++; };
+      w.__改节点回 = { ok: true, 变了: v };
+    }, 变了);
+    await page.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" }).click();
+    const 条 = page.locator("#undo-host");
+    await 条.getByRole("button", { name: /撤销/ }).waitFor();
+    expect(await 刷()).toBe(每次刷);
+    await 条.getByRole("button", { name: /撤销/ }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __改节点?: unknown[] }).__改节点?.length)).toBe(2);
+    await expect.poll(() => 条.getByRole("button", { name: /撤销/ }).count()).toBe(0);
+    expect(await 刷()).toBe(每次刷 * 2);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("R5 线索（M-节点-05/09）：完成节点一次一个节点；最后一个节点完成写「已转商机，进到 商机·痛点挖掘」；终止落到线索流失；缺必填列出来", async () => {
   const { page, errors } = await open(true, 1280);
   try {
@@ -1921,13 +1961,19 @@ it.each([1280, 1024])("dt.stage %ipx：缺必填点完成节点，补填框长�
     expect(窗盒.x + 窗盒.width).toBeLessThanOrEqual(w);
     expect(窗盒.x + 窗盒.width).toBeGreaterThan(钮盒.x);
     await page.waitForFunction(() => !!document.activeElement?.closest("[role=dialog]")?.textContent?.includes("完成节点 · "));
+    // 框开着：正着、倒着 Tab 都在框里打转，不跑到背后的页面
+    const 在框里 = () => page.evaluate(() => !!document.activeElement?.closest(".pd-fill-pop"));
+    for (const 键 of ["Tab", "Shift+Tab"]) for (let i = 0; i < 14; i++) { await page.keyboard.press(键); expect(await 在框里(), `${键} 第 ${i + 1} 下`).toBe(true); }
     await page.keyboard.press("Escape");
     await 窗.waitFor({ state: "hidden" });
     expect(await 钮.getAttribute("aria-expanded")).toBe("false");
+    const 回到钮 = () => page.waitForFunction(() => document.activeElement?.textContent?.trim() === "完成节点" && !!document.activeElement.closest(".proj-stage-acts"));
+    await 回到钮();
     await 钮.click();
     await 窗.waitFor();
     await 窗.getByRole("button", { name: /取\s*消|去补齐/ }).click();
     await 窗.waitFor({ state: "hidden" });
+    await 回到钮();
     expect(await 改节点记录(page)).toBe("[]");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(errors).toEqual([]);
@@ -2238,7 +2284,7 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
   const 方案提示 = "节点要求的方案放这里", 合同提示 = "放合同、补充协议；方案放上一格";
   const 进视口 = (page: import("playwright").Page, sel: string) => page.evaluate((sel) => { const r = document.querySelector(sel)!.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; }, sel);
 
-  it.each([["now", 1366], ["now", 390], ["ledger", 1280]] as const)("%s %ipx：两格和别的格同一种写法（不单独框）、小标题下一句提示（一行），方案在上；点「项目方案」「合同附件」各落到自己那一格亮一圈，不开完成节点框", async (皮, w) => {
+  it.each([["now", 1366], ["now", 390], ["ledger", 1280]] as const)("%s %ipx：两格和别的格同一种写法（不单独框）、提示收进 ⓘ，方案在上；点「项目方案」「合同附件」各落到自己那一格亮一圈，不开完成节点框", async (皮, w) => {
     const { page, errors } = await open(true, w);
     try {
       await page.route("http://proj.test/api/attachments**", r => r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: [] }) }));
@@ -2254,15 +2300,10 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
       expect(格样[0].顶线).toBe("");
       expect(new Set(格样.slice(1).map(x => x.顶线)).size, JSON.stringify(格样)).toBe(1);
       expect(格样[1].顶线).not.toBe("");
-      expect(await 方案格.locator(".proj-att-tip").innerText()).toBe(方案提示);
-      expect(await 合同格.locator(".proj-att-tip").innerText()).toBe(合同提示);
-      expect(await 块.locator(".proj-att-tip").count()).toBe(2);
-      // 提示在小标题下面；一行，放不下省略（悬停看全文靠全站 TruncTip）
-      for (const 格 of [方案格, 合同格]) {
-        const 题 = (await 格.locator(".proj-att-h").boundingBox())!, 示 = (await 格.locator(".proj-att-tip").boundingBox())!;
-        expect(示.y).toBeGreaterThanOrEqual(题.y + 题.height - 1);
-        expect(await 格.locator(".proj-att-tip").evaluate(e => [getComputedStyle(e).whiteSpace, getComputedStyle(e).textOverflow])).toEqual(["nowrap", "ellipsis"]);
-      }
+      // 12-29：提示收进「上传」旁的 ⓘ（悬停 / 手机点开看），格里不再占一行
+      expect(await 方案格.getByRole("button", { name: 方案提示 }).count()).toBe(1);
+      expect(await 合同格.getByRole("button", { name: 合同提示 }).count()).toBe(1);
+      expect(await 块.locator(".proj-att-tip").count()).toBe(0);
       expect((await 方案格.boundingBox())!.y).toBeLessThan((await 合同格.boundingBox())!.y);
       expect(await 块.evaluate(c => c.scrollWidth <= c.clientWidth + 1)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -2271,6 +2312,7 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
         await 头(page, "project-attachments-fold").click();
         expect(await 头(page, "project-attachments-fold").getAttribute("aria-expanded")).toBe("false");
         const 黄框 = page.getByTestId("node-required-miss");
+        await 展开缺项(page);
         await 黄框.getByRole("button", { name: "项目方案" }).click();
         await page.waitForSelector("[data-att-cell='方案'][data-flash]");
         expect(await 头(page, "project-attachments-fold").getAttribute("aria-expanded")).toBe("true");
@@ -2302,6 +2344,7 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
         const 原 = Element.prototype.scrollIntoView;
         Element.prototype.scrollIntoView = function (this: Element, o?: boolean | ScrollIntoViewOptions) { (window as unknown as { __滚: unknown[] }).__滚 = [...((window as unknown as { __滚?: unknown[] }).__滚 ?? []), typeof o === "object" ? o.behavior : o]; return 原.call(this, o); };
       });
+      await 展开缺项(page);
       await page.getByTestId("node-required-miss").getByRole("button", { name: "项目方案" }).click();
       await page.waitForSelector("[data-att-cell='方案'][data-flash]");
       expect(await page.evaluate(() => (window as unknown as { __滚?: unknown[] }).__滚)).toEqual(["auto"]);
@@ -2370,7 +2413,7 @@ it("分段滑块：当前格正文色加粗橙点、白浮片垫在下面，走�
     const 字 = (sel: string) => page.locator(sel).first().evaluate(e => getComputedStyle(e).color);
     expect(await 字(".proj-stage-node.is-cur")).toBe(await 色("var(--ink)"));
     expect(await page.locator(".proj-stage-node.is-cur").evaluate(e => getComputedStyle(e).fontWeight)).toBe("600");
-    expect(await page.locator(".proj-stage-node.is-cur .proj-stage-mark").evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 色("var(--warning)"));
+    expect(await page.locator(".proj-stage-node.is-cur .proj-stage-mark").evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 色("var(--brand)")); // 去灰（234b0b24bd）起当前格圆点是品牌蓝
     expect(await 字(".proj-stage-node.is-todo")).toBe(await 色("var(--text-faint)"));
     expect(await 字(".proj-stage-node.is-done")).toBe(await 色("var(--text-muted)"));
     expect(await 字(".proj-stage-node.is-done .proj-stage-mark")).toBe(await 色("var(--success)"));
@@ -2610,7 +2653,8 @@ it.each([
   try {
     await page.evaluate(() => (window as unknown as { __头: () => void }).__头());
     await page.locator(".page-head-a").getByRole("button", { name: "项目退回公海" }).waitFor();
-    expect(await 页头钮(page)).toEqual(["项目转让", "项目退回公海"]);
+    // T-1101 b1（12-25 一轮审看）：同一排按钮次左主右，退回在左、转让在右
+    expect(await 页头钮(page)).toEqual(["项目退回公海", "项目转让"]);
     const r = await 量页头(page);
     expect(r.文字溢出, "文字溢出").toEqual([]);
     expect(r.伸出, "伸出").toEqual([]);
@@ -2945,10 +2989,11 @@ describe("F-017 推过线索验证的补填提示", () => {
     const { page, errors } = await 开(只差需求);
     try {
       // 设计语言 D4 · M6-a：合成一块「还差 N 项」+ 缺项小块（保留括号别名），点小块直接去填（原来一句话 +「去填」）
+      await 展开缺项(page);
       expect(await 提示(page).locator(".proj-miss-t").innerText()).toBe("要推过线索验证还差 1 项");
       expect(await 提示(page).locator(".proj-miss-chip").allInnerTexts()).toEqual(["需求（需求状态）"]);
-      expect(await 提示(page).locator(".proj-miss-help").innerText()).toBe("点一项直接去填；「暂无」「-」这类占位不算填了");
-      expect(await 灰因(page).innerText()).toBe("线索验证合格要先填好「线索验证」的必填项：还差需求状态（在「项目画像」里选）");
+      expect(await 提示(page).locator(".proj-miss-help").innerText()).toBe("需求状态在「项目画像」里选；点一项直接去填；「暂无」「-」这类占位不算填了");
+      expect(await 灰因(page).count()).toBe(0); // T-1127：这件事只在缺项块说一处
       expect(await page.locator(".proj-stage-acts button").first().isDisabled()).toBe(true);
       // 必填拦截记录（11-23）：灰按钮样子不变，点它 = 被拦一次（点击落到外层 span，交项目 id）
       await page.locator(".proj-stage-acts .proj-stage-tip").first().click();
@@ -2970,6 +3015,30 @@ describe("F-017 推过线索验证的补填提示", () => {
     } finally { await page.close(); }
   });
 
+  it("缺线索验证项：页上这件事只说一处（缺项块），灰按钮下不再重复，在哪填和要记沟通都在说明行里", async () => {
+    const { page, errors } = await 开({ ...只差需求, 线索验证缺沟通: true });
+    try {
+      expect(await 灰因(page).count()).toBe(0);
+      expect(await page.getByText("线索验证合格要先填好").count()).toBe(0);
+      expect(await 提示(page).count()).toBe(1);
+      await 展开缺项(page);
+      expect(await 提示(page).locator(".proj-miss-help").innerText()).toBe("需求状态在「项目画像」里选；点一项直接去填；「暂无」「-」这类占位不算填了，并在「线索验证」记一条沟通");
+      expect(await page.locator(".proj-stage-acts button").first().isDisabled()).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it.each([1366, 390])("%ipx：下一步没填时间的「—」和其他空值同一个灰", async (w) => {
+    const { page, errors } = await 开({ ...只差需求, nextStepText: null, nextStepAt: null, nextStepShow: null, 能改下一步时间: true }, w);
+    try {
+      const 钮 = page.getByRole("button", { name: "改下一步时间" });
+      expect((await 钮.innerText()).trim()).toBe("—");
+      const 空色 = await page.evaluate(() => { const s = document.createElement("span"); s.style.color = "var(--empty-fg)"; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; });
+      expect(await 钮.evaluate(e => getComputedStyle(e.querySelector("span") ?? e).color)).toBe(空色);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
   it("潜客培育（往下推到线索验证不拦）：不出补填提示，灰按钮也不提需求", async () => {
     const { page, errors } = await 开({ ...只差需求, node: "潜客培育" });
     try {
@@ -2983,25 +3052,28 @@ describe("F-017 推过线索验证的补填提示", () => {
   it("「前两节点要沟通」开着、线索验证上还没沟通：提示和灰按钮都写「并在线索验证记一条沟通」；开关关着（不给这一项）不写", async () => {
     const 开着 = await 开({ ...只差需求, 线索验证缺沟通: true });
     try {
-      expect(await 提示(开着.page).locator(".proj-miss-help").innerText()).toBe("点一项直接去填；「暂无」「-」这类占位不算填了，并在「线索验证」记一条沟通");
-      expect(await 灰因(开着.page).innerText()).toContain("（在「项目画像」里选），并在「线索验证」记一条沟通");
+      await 展开缺项(开着.page);
+      expect(await 提示(开着.page).locator(".proj-miss-help").innerText()).toBe("需求状态在「项目画像」里选；点一项直接去填；「暂无」「-」这类占位不算填了，并在「线索验证」记一条沟通");
+      expect(await 灰因(开着.page).count()).toBe(0);
       expect(开着.errors).toEqual([]);
     } finally { await 开着.page.close(); }
     const 关着 = await 开(只差需求);
     try {
       expect(await 提示(关着.page).innerText()).not.toContain("沟通");
-      expect(await 灰因(关着.page).innerText()).not.toContain("记一条沟通");
+      expect(await 灰因(关着.page).count()).toBe(0);
     } finally { await 关着.page.close(); }
   });
 
   it("线索验证配了几项必填（含需求）：照列各项、补一句需求状态在哪选；看得到改不了的人不摆「去填」", async () => {
     const { page, errors } = await 开({ ...只差需求, 有效沟通差: ["所属联系人", "国家", "需求（需求状态）"] }, 1366, false);
     try {
+      await 展开缺项(page);
       expect(await 提示(page).locator(".proj-miss-t").innerText()).toBe("要推过线索验证还差 3 项");
       expect(await 提示(page).locator(".proj-miss-chip").allInnerTexts()).toEqual(["所属联系人", "国家", "需求（需求状态）"]);
       expect(await 提示(page).locator(".proj-miss-help").innerText()).toBe("需求状态在「项目画像」里选；「暂无」「-」这类占位不算填了");
-      // 改不了的人：小块只是字，不是按钮
-      expect(await 提示(page).getByRole("button").count()).toBe(0);
+      // 改不了的人：小块只是字，不是按钮（框里只剩 12-25 新加的「收起」）
+      expect(await 提示(page).locator("button.proj-miss-chip").count()).toBe(0);
+      expect(await 提示(page).getByRole("button").allInnerTexts()).toEqual(["收起"]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
@@ -3009,6 +3081,7 @@ describe("F-017 推过线索验证的补填提示", () => {
   it.each([1024, 1280, 1366, 390])("%ipx（Windows 三档 + 手机）超长项目名：提示折行不撑宽，缺项小块点得中", async (w) => {
     const { page, errors } = await 开({ ...只差需求, 线索验证缺沟通: true }, w);
     try {
+      await 展开缺项(page);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(await 提示(page).evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
       const 卡 = 提示(page).locator("xpath=ancestor::div[contains(@class,'ant-card')][1]");
@@ -3124,6 +3197,7 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
     try {
       const 块 = page.getByTestId("node-required-miss");
       await 块.waitFor();
+      await 展开缺项(page);
       expect(await 块.locator(".proj-miss-t").innerText()).toBe("完成这个节点还差 2 项");
       expect(await 块.locator(".proj-miss-chip").allInnerTexts()).toEqual(["项目级别", "需求描述（成交需求）"]);
       // 判有效也要的那一项打 •，说明里写几项
@@ -3146,6 +3220,7 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
     try {
       const 块 = page.getByTestId("node-required-miss");
       await 块.waitFor();
+      await 展开缺项(page);
       await 块.getByRole("button", { name: /^国家/ }).click();
       await page.locator(".pd-fill-pop [data-required='国家']").waitFor();
       await expect.poll(() => page.evaluate(() => document.activeElement?.closest("[data-required]")?.getAttribute("data-required") ?? null)).toBe("国家");
@@ -3183,7 +3258,7 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
     try {
       const 头 = page.locator(".proj-fu-m");
       expect((await 头.nth(0).innerText()).replace(/\s+/g, " ")).toBe("组长甲 · 手机通话 · 我方发起 生产备货 今天 09:05");
-      expect((await 头.nth(1).innerText()).replace(/\s+/g, " ")).toBe("组长甲 · 其他方式 生产备货 2025 年 3 月 4 日");
+      expect((await 头.nth(1).innerText()).replace(/\s+/g, " ")).toBe("组长甲 · — 生产备货 2025 年 3 月 4 日");
       expect(await 头.nth(1).locator(".proj-fu-i .anticon-ellipsis").count()).toBe(0);
       expect(await 头.nth(1).locator(".proj-fu-i .anticon").count()).toBe(1);
       expect(await 头.nth(0).locator(".proj-fu-t").getAttribute("title")).toMatch(/\d{4}-\d{2}-\d{2} 09:05/);
@@ -3208,20 +3283,21 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
         const 量 = await 头.evaluate((h) => {
           const l = h.querySelector(".proj-fu-l")!;
           const 顶 = (e: Element) => e.getBoundingClientRect().top;
-          const 子顶 = [...l.children].map(顶);
+          // 量中线：胶囊标比一行字矮，顶边天然差几像素（12-25 标改胶囊），同一行看中线
+          const 子中 = [...l.children].map((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; });
           const lr = l.getBoundingClientRect(), hr = h.getBoundingClientRect();
           // 谁 / 发起还没缩到最小宽度（还有余量可让）
           const 有余量 = [".proj-fu-who", ".proj-fu-ini"].some((s) => { const e = l.querySelector(s) as HTMLElement | null; return !!e && e.getBoundingClientRect().width > parseFloat(getComputedStyle(e).minWidth) + 1; });
           return {
             左段高: lr.height,
-            子顶差: Math.max(...子顶) - Math.min(...子顶),
+            子中差: Math.max(...子中) - Math.min(...子中),
             // 售后回访、阶段两块标不缩；提醒标最后才缩：谁、发起还有余量时它必须完整，到底了才「…」（缩了有自己的悬停 title），都不出这一段
             标: [...l.querySelectorAll(".ant-tag")].map((t) => ({ 字: t.textContent, 全: t.classList.contains("proj-fu-rem") ? t.getAttribute("title") === t.textContent && (!有余量 || t.scrollWidth <= t.clientWidth) : t.scrollWidth <= t.clientWidth + 1, 在段内: t.getBoundingClientRect().right <= lr.right + 1 })),
             右: [".proj-fu-t", ".proj-fu-kb"].map((s) => { const r = h.querySelector(s)!.getBoundingClientRect(); return { 同行: Math.abs(r.top - lr.top) <= 4, 不出头: r.right <= hr.right + 1 }; }),
           };
         });
         expect(量.左段高, `${id} 左段一行`).toBeLessThanOrEqual(26);
-        expect(量.子顶差, `${id} 左段的字和标同一行`).toBeLessThanOrEqual(4);
+        expect(量.子中差, `${id} 左段的字和标同一行`).toBeLessThanOrEqual(2);
         for (const t of 量.标) expect(t, `${id} 标「${t.字}」完整`).toEqual({ 字: t.字, 全: true, 在段内: true });
         for (const r of 量.右) expect(r).toEqual({ 同行: true, 不出头: true });
         expect(await 左.getAttribute("title"), `${id} 悬停看全文`).toContain(长方式);
@@ -3297,6 +3373,7 @@ describe("设计语言 D4：进程卡、沟通、卡点", () => {
       await page.evaluate(x => (window as unknown as { __线索: (x: object) => void }).__线索(x), 各路 as object);
       const 块 = page.getByTestId("node-required-miss");
       await 块.waitFor();
+      await 展开缺项(page);
       const 点 = (名: string) => 块.getByRole("button", { name: 名, exact: true }).click();
       // 右栏那一格进编辑
       await 点("项目级别");
@@ -3499,7 +3576,12 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     expect(await 记.innerText()).toContain("取消已开票标记（负责人 编造负责人；原来 开票人 2026-11-29 10:00 勾的）");
     // 「全部见历史变更」只在客户详情嵌入版摆（点的是客户名下那一行的「历史变更」入口）；这里是独立挂载，不摆
     expect(await 记.getByTestId("proj-invoiced-log-all").count()).toBe(0);
+    // 同补填框：焦点进框、Tab 不跑到背后、Esc 收起后焦点回「变更记录」
+    await page.waitForFunction(() => !!document.activeElement?.closest(".pd-fill-pop"));
+    for (const 键 of ["Tab", "Shift+Tab"]) for (let i = 0; i < 3; i++) { await page.keyboard.press(键); expect(await page.evaluate(() => !!document.activeElement?.closest(".pd-fill-pop")), 键).toBe(true); }
     await page.keyboard.press("Escape");
+    await 记.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "proj-invoiced-log");
     await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: null } }));
     await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).waitFor();
     await page.waitForFunction(() => !(document.querySelector("[data-testid=proj-invoiced] input[type=checkbox]") as HTMLInputElement | null)?.disabled);
@@ -3529,7 +3611,7 @@ it.each([390, 768])("已开票 %ipx：超长勾的人名一行「…」、悬停
     expect((await 字.getAttribute("data-tip"))?.startsWith(`${长名} · `)).toBe(true);
     expect(await 字.evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis" && getComputedStyle(el).whiteSpace === "nowrap")).toBe(true);
     const 行 = await page.getByTestId("proj-invoiced").boundingBox();
-    expect(Math.round(行!.height)).toBeLessThanOrEqual(34);
+    expect(Math.round(行!.height)).toBeLessThanOrEqual(44); // 12-29 定稿：字段名在上（18）+ 值一行（22）
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await page.getByTestId("proj-invoiced").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     // 点开的记录框在屏里、长名折行不横出
@@ -3588,7 +3670,18 @@ describe("完成节点：补齐必填后点一次就推进", () => {
       await 窗.locator(`[data-required="${名}"]`).getByRole("combobox").click();
       await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").getByTitle(项, { exact: true }).click();
     }
-    await 窗.locator(".pd-fill-pop-t").click();
+    // 多选下拉选完还开着：像人一样点框里下拉没盖住的地方收起（手机上它朝上弹、盖住标题，就点下面那排钮的空处）。
+    // 不能按 Tab：antd 多选开着时 Tab = 勾 / 去掉高亮那一项，刚选的会被去掉、「保存并推进」灰着
+    const 空处 = await 窗.evaluate((框) => {
+      const r = 框.getBoundingClientRect();
+      for (let y = r.top + 6; y < Math.min(r.bottom, innerHeight); y += 6) for (let x = r.left + 6; x < r.right; x += 24) {
+        const e = document.elementFromPoint(x, y);
+        if (e && 框.contains(e) && !e.closest("a, button, input, label, li[tabindex] .ant-select, .ant-select, [role=button]")) return { x, y };
+      }
+      return null;
+    });
+    await page.mouse.click(空处!.x, 空处!.y);
+    await expect.poll(() => page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").count()).toBe(0);
     await 窗.getByRole("button", { name: "保存并推进" }).click();
     return 窗;
   };
@@ -3906,7 +3999,7 @@ describe("结算块（财务管理）", () => {
       await 摆(page, { 结算: 结算基 });
       await page.evaluate(() => { (window as unknown as { __确认结算回: object }).__确认结算回 = { ok: true, 变了: false, 状态: "已确认" }; });
       await page.getByTestId("proj-settle-confirm").click();
-      const 确 = page.locator(".ant-popconfirm .ant-btn-primary");
+      const 确 = page.locator(".csq .ant-btn-primary");
       await 确.waitFor();
       await 确.dblclick();
       await expect.poll(() => 记(page, "__确认结算")).toBe(1);
@@ -3922,13 +4015,13 @@ describe("结算块（财务管理）", () => {
     try {
       await 摆(page, { 结算: 结算基 });
       await page.getByTestId("proj-settle-confirm").click();
-      await page.locator(".ant-popconfirm .ant-btn-primary").click();
+      await page.locator(".csq .ant-btn-primary").click();
       await page.locator(".ant-message-success").getByText("已确认，提成已按它固定").waitFor();
       // 确认带上页面此刻看到的结算金额和币种（服务端对不上会拒）
       expect(await page.evaluate(() => (window as unknown as { __确认结算: unknown[][] }).__确认结算[0])).toEqual(["p1", { 结算金额: 1341200, 币种: "CNY", 底价: 1000000, 底价币种: "CNY" }]);
       await page.evaluate(() => { (window as unknown as { __确认结算回: object }).__确认结算回 = { ok: false, error: "只有系统管理员或财务能填结算、确认结算" }; });
       await page.getByTestId("proj-settle-confirm").click();
-      await page.locator(".ant-popconfirm .ant-btn-primary").click();
+      await page.locator(".csq .ant-btn-primary").click();
       await page.locator(".ant-message-error").getByText("只有系统管理员或财务能填结算、确认结算").waitFor();
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -4028,7 +4121,7 @@ describe("结算块（财务管理）", () => {
         w.__确认结算回 = { ok: false, error: "页面上的结算金额或币种和库里不一致（刚被别人改过，或页面是旧的），请刷新页面核对后再确认" };
       });
       await page.getByTestId("proj-settle-confirm").click();
-      await page.locator(".ant-popconfirm .ant-btn-primary").click();
+      await page.locator(".csq .ant-btn-primary").click();
       await page.locator(".ant-message-error").getByText("页面上的结算金额或币种和库里不一致").waitFor();
       await expect.poll(() => page.evaluate(() => (window as unknown as { __刷新数: number }).__刷新数)).toBe(1);
       expect(await 记(page, "__确认结算")).toBe(1);
@@ -4036,7 +4129,7 @@ describe("结算块（财务管理）", () => {
       // 别的错也刷新一次（被别人确认 / 撤销、离开订单阶段、断网都一样），不自动重试
       await page.evaluate(() => { (window as unknown as Record<string, unknown>).__确认结算回 = { ok: false, error: "别的错" }; });
       await page.getByTestId("proj-settle-confirm").click();
-      await page.locator(".ant-popconfirm .ant-btn-primary").click();
+      await page.locator(".csq .ant-btn-primary").click();
       await page.locator(".ant-message-error").getByText("别的错").waitFor();
       await expect.poll(() => page.evaluate(() => (window as unknown as { __刷新数: number }).__刷新数)).toBe(2);
       expect(errors).toEqual([]);
@@ -4429,7 +4522,7 @@ describe("结算块（财务管理）", () => {
       // 确认断网
       await page.evaluate(() => { (window as unknown as Record<string, unknown>).__确认结算抛 = true; });
       await page.getByTestId("proj-settle-confirm").click();
-      await page.locator(".ant-popconfirm .ant-btn-primary").click();
+      await page.locator(".csq .ant-btn-primary").click();
       await expect.poll(刷).toBe(5);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -4510,6 +4603,7 @@ describe("结算块（财务管理）", () => {
       const 缺 = (底价: object) => ({ ...商机, 能改节点: false, 底价提示: null, 必填: { 配了: ["底价"], 还差: ["底价"], 底价 } });
       await page.evaluate(() => (document.activeElement as HTMLElement).blur());
       await 摆(page, 缺({ 能填: true, 话: "在提成卡填" }));
+      await 展开缺项(page);
       const 块 = page.locator(".proj-miss-chip", { hasText: "底价" });
       await 块.click();
       await expect.poll(焦点).toMatch(/底价/);
@@ -4795,6 +4889,9 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
     try {
       for (const 键 of 键们) {
         await page.evaluate(([v, e]) => (window as unknown as { __缺: (x: unknown, e: unknown) => void }).__缺(v, e), [{ ...空格们, ...x, 必填: { 配了: [键], 还差: [键] } }, 嵌] as const);
+        // __缺 是异步重画：等缺项条换成这一项再点「就地补齐」，不然会按上一项的展开状态判、这一项还收着
+        await page.locator(".proj-miss").first().filter({ hasText: 必填叫法(键) }).waitFor();
+        await 展开缺项(page);
         const 块 = page.locator(`button.proj-miss-chip[data-miss="${键}"]`);
         await 块.waitFor();
         await page.evaluate(() => window.scrollTo(0, 0));
@@ -4830,6 +4927,8 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
     try {
       for (const [键, 名] of [["项目来源", "项目来源"], ["项目所在地", "区域"]] as const) {
         await page.evaluate(([v, e]) => (window as unknown as { __缺: (x: unknown, e: unknown) => void }).__缺(v, e), [{ ...空格们, 能改节点: false, 必填: { 配了: [键], 还差: [键] } }, 嵌] as const);
+        await page.locator(".proj-miss").first().filter({ hasText: 必填叫法(键) }).waitFor();
+        await 展开缺项(page);
         await page.locator(`button.proj-miss-chip[data-miss="${键}"]`).click();
         const 格 = page.locator(`.proj-inline-edit[data-inline-field="${名}"]`);
         await 格.waitFor();
@@ -4848,6 +4947,7 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
       await page.evaluate(([v, e]) => (window as unknown as { __缺: (x: unknown, e: unknown) => void }).__缺(v, e), [{ ...空格们, 渠道们: 停用, 能改节点: false, 必填: { 配了: ["项目来源"], 还差: ["项目来源"] } }, 嵌] as const);
       const 格 = page.locator('.proj-inline-edit[data-inline-field="项目来源"]');
       for (const 收 of [() => 点空处(page), () => page.keyboard.press("Escape")]) {
+        await 展开缺项(page);
         await page.locator('button.proj-miss-chip[data-miss="项目来源"]').click();
         await 格.getByText("请系统管理员先添加渠道").waitFor();
         await expect.poll(() => 格.evaluate((e) => e.contains(document.activeElement)), { timeout: 1500 }).toBe(true);
@@ -4955,6 +5055,7 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
     const { page, errors } = await open(true, 1440);
     try {
       await page.evaluate(([v, e]) => (window as unknown as { __缺: (x: unknown, e: unknown) => void }).__缺(v, e), [{ ...空格们, 能改节点: false, 只能看字段: ["商机金额"], 必填: { 配了: ["需求描述"], 还差: ["需求描述"] } }, 嵌] as const);
+      await 展开缺项(page);
       await page.locator('button.proj-miss-chip[data-miss="需求描述"]').click();
       await expect.poll(() => 量反应(page, 必填叫法("需求描述"))).toBe("说明");
       expect(await page.locator(".pd-note").innerText()).toContain("你的字段权限不能改这一项，请找管理员");
@@ -5094,4 +5195,53 @@ describe("T-1086 手写原因：项目详情三处", () => {
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
+});
+
+it.each([false, true])("T-1116 补填小框第一格是渠道下拉：框载入后焦点落在它上（中途点到别处 = %s，就不抢）", async (点走) => {
+  const { page, errors } = await open(true); // 框里按必填目录排：另一项要排在项目来源后面，渠道格才是第一格
+  try {
+    await page.evaluate(() => {
+      Object.assign(window, { __级联慢: true });
+      (window as unknown as { __over: (x: unknown) => void }).__over({ phase: "线索", node: "潜客培育", 项目来源: null, channelId: null, 渠道们: [{ id: "ch1", name: "渠道一", attr: null, platform: null, active: true }], 必填: { 配了: ["项目来源", "合同金额"], 还差: ["项目来源", "合同金额"] } });
+    });
+    await page.waitForFunction(() => document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("线索"));
+    await page.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" }).click();
+    expect(await page.locator(".pd-fill-pop [data-required]").first().getAttribute("data-required")).toBe("项目来源");
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-required") === "项目来源");
+    const 别格 = page.locator('.pd-fill-pop [data-required="合同金额"] input').first();
+    if (点走) await 别格.focus();
+    await page.evaluate(() => (window as unknown as { __放级联: () => void }).__放级联());
+    const 渠道框 = page.locator('.pd-fill-pop [data-required="项目来源"] input[role="combobox"]');
+    await 渠道框.waitFor();
+    await expect.poll(() => (点走 ? 别格 : 渠道框).evaluate((e) => e === document.activeElement)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("项目资料字段不截断：长值整段换行摆出，不打省略号、不横出卡（1024 / 390）", async () => {
+  for (const w of [1024, 390]) {
+    const { page, errors } = await open(true, w);
+    try {
+      const 截 = await page.locator(".proj-info .proj-info-row .proj-one, .proj-info .proj-info-row .proj-inline-val").evaluateAll((els: HTMLElement[]) =>
+        els.filter(e => e.offsetParent && (e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === "ellipsis")).map(e => e.innerText.slice(0, 30)));
+      expect(截, `${w}`).toEqual([]);
+      expect(await page.locator(".proj-info").first().evaluate(e => e.scrollWidth <= e.clientWidth + 1), `${w}`).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("日期、号码、金额在 1024 / 390 不从中间折行", async () => {
+  for (const w of [1024, 390]) {
+    const { page, errors } = await open(true, w);
+    try {
+      await page.evaluate(() => (window as unknown as { __over: (x: unknown) => void }).__over({ amount: 46000000 }));
+      await page.locator('.proj-info [data-amt] .proj-money').first().waitFor();
+      const 行 = await page.locator('.proj-info [data-amt] .proj-money, .proj-info [data-testid="project-created-row"] .proj-one').evaluateAll((els: HTMLElement[]) =>
+        els.filter(e => e.offsetParent).map(e => { const r = document.createRange(); r.selectNodeContents(e); return { 字: e.innerText, 行数: new Set([...r.getClientRects()].filter(x => x.width > 0).map(x => Math.round((x.top + x.bottom) / 16))).size }; }));
+      expect(行.length, `${w}`).toBeGreaterThan(0);
+      expect(行.filter(x => x.行数 > 1), `${w}`).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 });

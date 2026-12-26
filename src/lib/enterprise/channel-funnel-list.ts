@@ -8,6 +8,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户, 露客户 } from "@/lib/project/db";
 import { 客户显名 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
+import { 名字打码器 } from "./name-mask";
 import { 读日期段, 日期段界 } from "@/lib/custom-date-range";
 import { 取渠道底 } from "./channel-stats-db";
 import { 看板项目们 } from "./channel-dash-db";
@@ -38,13 +39,14 @@ export async function 读漏斗名单(me: { id: string }, 参: 漏斗名单参�
     select: { id: true, name: true, phase: true, ownerId: true, pooledAt: true, customerId: true, customer: { select: { name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } } } },
   })));
   const 可见 = await 看得到的客户(行.map((p) => p.customerId));
+  const 打 = await 名字打码器(me.id); // T-1099：服务端动作出口，页面整页打码套不到
   return 行
     .map((p) => ({ p, ...中.get(p.id)! }))
     .sort((a, b) => b.到达 - a.到达 || a.p.id.localeCompare(b.p.id))
     .map(({ p, 到达, 公海 }) => ({
       id: p.id,
-      项目名: 公海名打码(p.name, !!p.customer.pool),
-      客户名: 露客户(me, p, 可见) ? 公海名打码(客户显名({ id: p.customerId, ...p.customer }), !!p.customer.pool) : null,
+      项目名: 打.名(公海名打码(p.name, !!p.customer.pool), p.customerId),
+      客户名: 露客户(me, p, 可见) ? 打.名(公海名打码(客户显名({ id: p.customerId, ...p.customer }), !!p.customer.pool), p.customerId) : null,
       阶段: p.phase,
       到达: new Date(到达).toISOString(),
       公海,

@@ -143,13 +143,15 @@ export async function 离职带走一批客户(
  * 客户进客户公海，他自己负责的线索 / 商机项目一起进线索公海，客户负责人清空、他记历史（M-公海-03）；
  * 他负责、挂在别人客户上的线索 / 商机阶段项目放回线索公海。调用方要在事务外先 钉住老签约
  */
-export async function 离职放进公海(tx: Prisma.TransactionClient, 分: 停用分拣结果, 操作人: string): Promise<void> {
+/** 返回进了公海的项目 id：事务提交后给录音的人发通知用（T-1173） */
+export async function 离职放进公海(tx: Prisma.TransactionClient, 分: 停用分拣结果, 操作人: string): Promise<string[]> {
+  const 进了: string[] = [];
   if (分.进公海客户.length) {
     const 客户们 = await 分段查(分.进公海客户, (段) => tx.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }));
     for (const 段 of 分片(分.进公海客户)) await tx.customerPool.createMany({ data: 段.map((customerId) => ({ customerId, userId: 操作人, reason: 停用进公海理由 })) });
     const 进公海时刻 = new Date();
     for (const 段 of 分片(客户们)) {
-      await 客户名下在推项目进公海(tx, 段, 操作人, 停用进公海理由, 进公海时刻);
+      进了.push(...(await 客户名下在推项目进公海(tx, 段, 操作人, 停用进公海理由, 进公海时刻)));
       await 客户进公海清负责人(tx, 段, 操作人);
     }
   }
@@ -164,12 +166,14 @@ export async function 离职放进公海(tx: Prisma.TransactionClient, 分: 停�
       await tx.project.updateMany({ where: { id: { in: 段 } }, data: { pooledAt: 项目进公海时刻, nextStepAt: null, nextStepText: null, awaitAssignAt: null, ...(进公海清负责人() ? 换负责人(公海无负责人) : {}) } });
       await 进公海清组员(tx, 段, 操作人);
       await 进公海清验证(tx, 段, 操作人);
-      await 进公海关主题(tx, 段, 操作人);
+      await 进公海关主题(tx, 段, 操作人, 项目进公海时刻);
+      进了.push(...段);
       await 项目们撤培育计划(tx, { id: 操作人 }, 段);
     }
     // 挂在别人客户上的项目进了公海：那几位客户的状态重算（cust-status-auto-db.ts 进出公海重算）
     await 进出公海重算(tx, 们.map((p) => p.customerId));
   }
+  return 进了;
 }
 
 /**

@@ -15,7 +15,7 @@ import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 在公海的客户们, 公海名打码, 公海文字打码 } from "./phone-mask";
-import { 沟通现客户们 } from "./pool-mask-restore";
+import { 沟通现客户们 } from "./pool-mask-restore"; import { 记客户 } from "./name-mask";
 import { 按线找客户, 别线保底 } from "./pool-line-search";
 import { 别线公海客户们 } from "./pool-line-view";
 import { 客户关键词条件 } from "@/lib/search-keyword";
@@ -153,7 +153,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   // 公海客户号码型名字整串打码；别线公海客户只给客户名，不给编号（同 global-search）
   const 候选公海 = await 在公海的客户们(候选客户.map((c) => c.id));
   const 候选别线 = await 别线公海客户们({ id: me.id }, 候选客户.map((c) => c.id), 候选公海);
-  const 候选表 = new Map(候选客户.map((c) => [c.id, { id: c.id, name: 公海名打码(c.name, 候选公海.has(c.id)), ...(候选别线.has(c.id) ? {} : { 编号: 客户编号显示(c) }) }]));
+  const 候选表 = new Map(候选客户.map((c) => [c.id, 记客户({ id: c.id, name: 公海名打码(c.name, 候选公海.has(c.id)), ...(候选别线.has(c.id) ? {} : { 编号: 客户编号显示(c) }) }, c.id)]));
   const 过 = 候选.filter((r) => 管理员 || 是本人的(r, 判, me.id)).slice(0, 上限);
   // 发送人姓名：没配乙按飞书号反查；配了乙按行上记的成员id查库（含已停用的，管理员列表仍显示姓名），都不外呼飞书
   const 姓名表 = new Map<string | null, string>();
@@ -186,8 +186,9 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   const 公海们 = await 在公海的客户们([...过.map(判客), ...客户们.map((c) => c.id), ...项目们.map((p) => p.customerId)]);
   const 码of = (r: 入站原行): 打码 => (公海们.has(判客(r)) ? (s) => 公海文字打码(s, true) : 原样);
   const 名码of = (r: 入站原行) => (n: string) => 公海附件名(n, 公海们.has(判客(r)));
-  const 客户表 = new Map(客户们.map((c) => [c.id, { id: c.id, name: 公海名打码(c.name, 公海们.has(c.id)) }]));
-  const 项目表 = new Map(项目们.map((p) => [p.id, { id: p.id, name: 公海名打码(p.name, 公海们.has(p.customerId)) }]));
+  // 记客户：行的 id 是消息编号，名字打码要按各自那位客户认（T-1099）
+  const 客户表 = new Map(客户们.map((c) => [c.id, 记客户({ id: c.id, name: 公海名打码(c.name, 公海们.has(c.id)) }, c.id)]));
+  const 项目表 = new Map(项目们.map((p) => [p.id, 记客户({ id: p.id, name: 公海名打码(p.name, 公海们.has(p.customerId)) }, p.customerId)]));
   return 过.map((r) => ({
     id: r.id,
     发送人: 发送人of(r),

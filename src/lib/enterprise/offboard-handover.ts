@@ -709,7 +709,7 @@ export type 离职确认 = {
 };
 
 /** 确认那一刻在写入同一事务里判到跨线：整笔不写，交接还是待确认（1212A-70f） */
-export type 离职确认跨线 = { 跨线: string };
+export type 离职确认跨线 = { 跨线: string; 点: { 字?: string; 编号?: string } };
 
 /**
  * 接手人确认一笔 11-13 起发起的离职交接（way = 客户 / 项目 / 全部），一个事务：先把「待确认 → 已确认」带条件改了（和撤回、拒收同时点只成一个），
@@ -728,8 +728,8 @@ export async function 确认离职交接(me: { id: string; role: string }, h: { 
   return 看全部(() => 查完再写(async (tx) => {
     // 1212A-70f：判线和写入在同一个事务里（发起到确认之间客户 / 项目 / 接手人的线被改了，这一下还是挡得住）；先判、挡了一行不写
     // 只判此刻还归交出人的（已换人 / 进公海的下面照旧跳过，1212A-70i）；「全部」只判客户，别线在推的项目留下不整批拒
-    const 跨线 = await 交接跨线问题(to, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(范围 === "全部" ? { 名下客户: from } : {}), 还归: from }, tx, org);
-    if (跨线) return { 跨线 };
+    const 点: 离职确认跨线["点"] = {}; const 跨线 = await 交接跨线问题(to, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(范围 === "全部" ? { 名下客户: from } : {}), 还归: from }, tx, org, 点);
+    if (跨线) return { 跨线, 点 };
     if (!(await 了结(tx, h.id, "已确认", me))) return null;
     const 起 = await 持有上限起点(tx, 规则, to);
     if (范围 === "客户") {

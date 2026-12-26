@@ -3,7 +3,7 @@
 import { 批开始, 批结束 } from "@/lib/not-counted-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "antd";
-import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, RightOutlined } from "@/components/icons";
 import { motion } from "motion/react";
 import { useSwapStore } from "@/components/swap-store";
 import { 批能确认, 行标 } from "@/lib/swap-state";
