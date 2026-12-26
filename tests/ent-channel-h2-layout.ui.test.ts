@@ -1,6 +1,7 @@
 /**
  * UI 1208-h2 渠道页补修：漏斗三行标签不截断（不含「...」且带数值）；1440 宽（左栏展开）下表格各列表头都在表格可视宽内。
  */
+import { readFileSync } from "node:fs";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -26,7 +27,7 @@ beforeAll(async () => {
     import ChannelsView from '@/app/(app)/channels/ChannelsView';
     const 长='某某超长跨境电商直播间合作渠道华东区旗舰店'.repeat(2);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'李小花',email:'s2',role:'SALES',active:true}];
-    const 统=(n)=>({关联线索:n,有效线索:n,已判定:n,关联商机:1,关联订单:0,关联项目:n,累计成交:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:1,分母:n,比例:1/n},商机转订单:{分子:0,分母:0,比例:null}});
+    const 统=(n)=>({关联线索:n,有效线索:n,已判定:n,关联商机:1,关联订单:1,关联项目:n,累计成交:[{币种:'CNY',合计:1200}],当前投入:[{币种:'CNY',合计:600}],产出比:2,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:1,分母:n,比例:1/n},商机转订单:{分子:0,分母:0,比例:null}});
     const 行=(i)=>({id:'c'+i,name:'渠道'+i+长,phone:null,remark:null,active:true,attr:i%3?'公域引流':'私域转化'+长,platform:'渠道'+i+长,mainId:'m1',strategies:[],endDate:null,createdAt:'2001-01-01T00:00:00.000Z',updatedAt:'2001-01-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:i%2?'u2':'me',channelOwnerName:i%2?'李小花':'小王',统计:统(40+i),客户数:0,投入数:i<3?1:0,项目数:0});
     const rows=Array.from({length:50},(_,i)=>行(i));
     const 格=(i)=>({线索:i<4?900-i*10:40+i,已判定:i<4?800:30,有效:i<4?20:20,商机:i<4?0:3,订单:i<4?0:1,成交:[{币种:'CNY',合计:i===5?12800000000:3000000+i}],投入:i<3?[{币种:'CNY',合计:5326000}]:[],起线索:i<4?900:40+i,起有效:20,起转商机:i<4?0:3});
@@ -50,7 +51,7 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
   const 壳 = 窄 ? "padding:0 16px" : "margin-left:232px;padding:0 24px";
   await page.route("http://h2.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='${壳}'></div>` }));
   await page.goto("http://h2.test/channels");
-  await page.addStyleTag({ content: 读全局样式() });
+  await page.addStyleTag({ content: 读全局样式() + ["chan-kpi-cards", "chan-cell-cards", "chan-default-cols"].map((n) => readFileSync(`src/app/(app)/channels/${n}.css`, "utf8")).join("\n") });
   await page.evaluate((x) => { (window as unknown as { __能录: boolean }).__能录 = x; }, o.能录 !== false);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
@@ -61,23 +62,30 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
 it("1440：漏斗三行文字完整、不含省略号，带数值；子渠道表 9 个表头都在表格可视宽内、不出横滚", async () => {
   const { page, errors } = await 打开(1440);
   try {
-    const 行 = await page.locator(".chan-dash-fun li").evaluateAll((ls) => ls.map((l) => (l as HTMLElement).innerText));
+    const 行 = await page.locator(".chan-dash-fun > li:not(.chan-dash-tier)").evaluateAll((ls) => ls.map((l) => (l as HTMLElement).innerText));
     expect(行).toHaveLength(3);
     for (const [i, 名] of ["总线索", "商机", "订单"].entries()) {
       expect(行[i]).toContain(名);
       expect(行[i]).not.toMatch(/\.\.\.|…/);
       expect(行[i]).toMatch(/\d/);
     }
-    // 名字、数值都没被截（scrollWidth 不超 clientWidth）
-    expect(await page.locator(".chan-dash-fun-name, .chan-dash-fun-val").evaluateAll((es) => es.every((e) => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
+    // 名字、数值都没被截：量实际内容的宽（「?」的点按热区是伪元素，会撑大 scrollWidth，不算截字）
+    expect(await page.locator(".chan-dash-fun-name, .chan-dash-fun-val").evaluateAll((es) => es.every((e) => {
+      const r = document.createRange();
+      r.selectNodeContents(e);
+      return r.getBoundingClientRect().width <= e.getBoundingClientRect().width + 1;
+    }))).toBe(true);
     const 表 = page.locator(".ant-table-container").first();
     const 容器 = (await 表.boundingBox())!;
     const 头们 = await page.locator(".ant-table-thead > tr > th").evaluateAll((ths) => ths.map((t) => ({ 字: (t as HTMLElement).innerText.trim(), 右: t.getBoundingClientRect().right })));
-    for (const 名 of ["渠道", "渠道属性", "关联线索", "关联商机", "关联订单", "累计成交", "当前投入", "投入产出比", "负责人"]) {
+    for (const 名 of ["渠道", "渠道属性", "关联线索", "关联商机", "关联订单", "累计成交", "当前投入", "投入产出比"]) {
       const h = 头们.find((x) => x.字.startsWith(名));
       expect(h, 名).toBeTruthy();
       expect(h!.右, 名).toBeLessThanOrEqual(容器.x + 容器.width + 1);
     }
+    // 依据（用户 12-25 一轮审看）：负责人写在名下淡字里，独立列默认收起
+    expect(头们.some((x) => x.字.startsWith("负责人"))).toBe(false);
+    expect(await page.locator(".chan-list .ant-table-tbody .chan-sub").first().innerText()).toMatch(/小王|李小花/);
     expect(await page.locator(".ant-table-content").first().evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }

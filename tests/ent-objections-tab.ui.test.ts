@@ -46,7 +46,7 @@ const 插件: Plugin = { name: "obj-tab", setup(b) {
 } };
 beforeAll(async () => {
   包 = (await build({ bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, banner: { js: "var process=globalThis.process??{env:{}};" }, logLevel: "silent", plugins: [插件], stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
-    import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
+    import React,{useLayoutEffect} from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {usePathname,use数据} from 'next/navigation';
     import V from '@/app/(app)/objections/ObjectionsView';import {月份合法} from '@/app/(app)/objections/tab';import {ListMemory,useRailHref} from '@/components/ListReturn';
     const 条=(id)=>({id,类别:'客户',对象:'编造客户'+id,客户名:'',异议人:'测试甲',理由:'x',转让原因:'x',发起人:'测试乙',接手人:'测试丙',转让于:'2000-01-03T06:00:00.000Z',提于:'2000-01-03T06:00:00.000Z',状态:'待裁定',能自动退:true,退回说明:'',能裁:true,现裁定人:'测试主管'});
@@ -54,9 +54,12 @@ beforeAll(async () => {
     window.__服务=(查)=>{const q=new URLSearchParams(查);const tab=q.get('tab'),j=q.get('j'),month=q.get('month');const 管=!window.__非管理员;
       const 已查=管&&tab==='special';const 月合法=月份合法(month);const 月=月合法?month:'2000-01';const 待裁=window.__有待裁&&!window.__裁完?[条('w')]:[];const 手=管&&!window.__没手工?[条('h')]:[];
       const 台账=已查?[{id:'t',裁定于:'2000-01-03 10:00',客户名:'台账'+月,客户编号:'C-1',项目:'p',类别:'客户',类型:'本人发起',裁定人:'甲',异议人:'丙',异议理由:'x',结果:'维持',裁定说明:'y'}]:[];
-      return {能提:[],已提:[],打开:q.get('o'),天数:30,上限:200,待裁,全部:管?[条('a')]:[],待手工:手,台账,台账已查:已查,月,月是默认:!月合法,取数页签:window.__页签总不对?'总不对':tab,管理员:管,裁定上限:200,打开裁定:j}};
+      const 垫=(n)=>window.__多?Array.from({length:40},(_,i)=>条(n+i)):[];
+      return {能提:window.__能提?['k','m'].map(i=>({...条(i),过期:false,剩天数:9,类别:i==='m'?'项目合并':'客户'})):[],已提:垫('s').map(r=>({...r,状态:'维持'})),打开:q.get('o'),天数:30,上限:200,待裁:待裁.length?[...垫('n'),...待裁]:[],全部:管?[条('a')]:[],待手工:手,台账,台账已查:已查,月,月是默认:!月合法,取数页签:window.__页签总不对?'总不对':tab,管理员:管,裁定上限:200,打开裁定:j}};
     window.__进();
     function 根(){const p=usePathname();const 数=use数据();const 址=useRailHref(p);
+      // 照 Next 16 layout-router：同页换参数时，外层在布局阶段把页面顶回顶上
+      useLayoutEffect(()=>{if(window.__回顶)document.documentElement.scrollTop=0},[数]);
       return <App><ListMemory 自然={p}/><nav>{['/objections','/other'].map(k=><a key={k} href={址(k)} onClick={e=>{e.preventDefault();window.__去(e.currentTarget.getAttribute('href'))}}>{k==='/other'?'别的页':'异议页'}</a>)}</nav>
         {p==='/objections'?<V {...数}/>:<h1>别的页面</h1>}</App>}
     createRoot(document.getElementById('root')).render(<根/>);` } })).outputFiles[0].text;
@@ -64,7 +67,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 旗 = { __非管理员?: boolean; __有待裁?: boolean; __没手工?: boolean; __页签总不对?: boolean };
+type 旗 = { __多?: boolean; __回顶?: boolean; __非管理员?: boolean; __有待裁?: boolean; __没手工?: boolean; __页签总不对?: boolean; __能提?: boolean };
 async function 开(址: string, 旗: 旗 = {}) {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" })).newPage();
   page.setDefaultTimeout(5000);
@@ -254,4 +257,44 @@ it("month 不合法：按默认月出台账，不转圈、不补取；换走再�
     expect(await 在(page)).toBe("/objections?tab=special&month=2000-01");
     await page.context().close();
   }
+}, 60_000);
+
+/** 那一行整个在视口里 */
+const 看得见 = (page: Page, 名: string) => page.waitForFunction((n) => {
+  const 行 = [...document.querySelectorAll<HTMLElement>(".obj-row[data-hit]")].find((e) => e.textContent?.includes(n));
+  const r = 行?.getBoundingClientRect();
+  return !!r && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight;
+}, 名);
+
+it("人停在异议页时点另一条通知（?j= / ?o=）：翻到那一条，不被换参数的回顶盖掉；看不到那条的只开页面", async () => {
+  for (const 宽 of [1440, 390]) {
+    const page = await 开("/objections?j=n0", { __多: true, __有待裁: true, __回顶: true });
+    await page.setViewportSize({ width: 宽, height: 800 });
+    await 看得见(page, "编造客户n0");
+    const 去 = (h: string) => page.evaluate((x) => (window as unknown as { __去: (h: string) => void }).__去(x), h);
+    await 去("/objections?j=n35"); await 看得见(page, "编造客户n35");
+    await 去("/objections?o=s30"); await 停在(page, "我的异议"); await 看得见(page, "编造客户s30");
+    await 去("/objections?o=s38"); await 看得见(page, "编造客户s38");
+    await 去("/objections?o=none"); await page.waitForTimeout(200);
+    expect(await page.locator(".obj-row[data-hit]:visible").count()).toBe(0);
+    expect(await page.locator(".ant-alert-error").count()).toBe(0);
+    await page.context().close();
+  }
+}, 60_000);
+
+it("人停在异议页时点「提异议」通知：弹框照开、取消后再点还开；类别筛挡着的放开到全部", async () => {
+  const page = await 开("/objections", { __能提: true });
+  await 停在(page, "我的异议");
+  const 去 = (h: string) => page.evaluate((x) => (window as unknown as { __去: (h: string) => void }).__去(x), h);
+  const 框 = page.getByRole("dialog");
+  const 取消 = async () => { await 框.getByRole("button", { name: /^取\s*消$/ }).click(); await 框.waitFor({ state: "hidden" }); };
+  for (let i = 0; i < 2; i++) {
+    await 去("/objections?o=k"); await 框.getByText("提异议", { exact: true }).waitFor();
+    await 取消();
+    expect(await 在(page)).toBe("/objections");
+  }
+  await page.locator(".obj-kind").getByText("转让", { exact: true }).click();
+  await 去("/objections?o=m"); await 框.getByText("对合并提异议").waitFor();
+  expect(await page.locator(".obj-kind .ant-segmented-item-selected").innerText()).toBe("全部");
+  await page.context().close();
 }, 60_000);

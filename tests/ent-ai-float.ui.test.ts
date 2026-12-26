@@ -7,7 +7,7 @@
  *   别处   点正文：对话缩成一行（上一问 +「展开」），点「展开」恢复
  *   在做   收起时还在跑：球外圈转；跑完绿光一闪
  *   动效   减弱动态下只淡入：不缩放，透明度照样过渡
- *   实底   D-55（11-23）毛玻璃删了：浮窗实底 --panel、不模糊
+ *   浮层底 认 --pop-bg（12-25 玻璃：半透明）、不模糊；系统减少透明度时退回实底
  *   宽度   1024 / 1280 / 1366：浮窗不遮页头按钮、左栏、滚到底的分页按钮，页面不横滚
  *   排版   11-15：开浮窗、问过、收起，正文框 / 正文可滚高 / 客户页三栏的框和可滚高一个像素都不动（图3 截断那次的回归）
  *   一条   图4：没问过时就是一条输入框（≤120 高），说明和快捷项手在浮窗上才摆；问过向上长，最多 60% 屏高
@@ -242,12 +242,15 @@ describe("AI 浮窗（P-界面-39）", () => {
     } finally { await page.context().close(); }
   });
 
-  it("实底（D-55 · 11-23 删了毛玻璃）：浮窗就是 --panel 白、不模糊；系统减少透明度下也一样", async () => {
+  it("浮层底认 --pop-bg、半透明加模糊（全站浮层同款）；系统减少透明度下退回实底不模糊", async () => {
     const { page, errors } = await 开(1280);
     try {
       await 打开(page);
       const 面 = () => 浮窗(page).evaluate((d) => { const cs = getComputedStyle(d); return { 底: cs.backgroundColor, 糊: cs.backdropFilter }; });
-      expect(await 面()).toEqual({ 底: "rgb(255, 255, 255)", 糊: "none" });
+      const 浮层底 = () => page.evaluate(() => { const d = document.body.appendChild(document.createElement("i")); d.style.background = "var(--pop-bg)"; const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
+      const 玻璃 = await 浮层底();
+      expect(玻璃).not.toBe("rgba(0, 0, 0, 0)");
+      expect(await 面()).toEqual({ 底: 玻璃, 糊: "blur(22px) saturate(1.4)" });
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
       expect(await 面()).toEqual({ 底: "rgb(255, 255, 255)", 糊: "none" });

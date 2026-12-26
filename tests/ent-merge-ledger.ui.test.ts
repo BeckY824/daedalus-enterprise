@@ -46,7 +46,7 @@ for (const w of [390, 1024, 1440]) {
     const { page, errors } = await 开页(browser, bundle, props(true), w, "?tab=merges");
     try {
       // 去掉浏览器默认的 body 外边距（同 ent-settings-scroll）；外面套 app 壳的 .shell / .main，同线上整页 /settings
-      await page.addStyleTag({ content: "body{margin:0}" });
+      await page.addStyleTag({ content: "body{margin:0}.app-content{padding:14px 18px 14px 26px}" }); // 外框内边距按 AppShell 给（原来没给，量出假的 18px）
       await page.evaluate(装假);
       // 第一次拉在 __act 装好之前已经发出（回的是空）：搜一下再清空，换成装好假的再拉
       await page.getByRole("tab", { name: /合并台账/ }).click();
@@ -59,17 +59,20 @@ for (const w of [390, 1024, 1440]) {
       // T-0912：说明条和筛选行留 14。线上 <head> 里 antd 的样式排在应用样式后面（同权重它赢），照这个次序排了再量
       expect(await page.evaluate(() => {
         document.head.append(...document.querySelectorAll("style[data-css-hash]"));
-        return document.querySelector(".ml-bar")!.getBoundingClientRect().top - document.querySelector(".ml-tip")!.getBoundingClientRect().bottom;
+        return document.querySelector("[data-testid=合并台账] .ml-bar")!.getBoundingClientRect().top - document.querySelector(".ml-tip")!.getBoundingClientRect().bottom;
       })).toBeCloseTo(14, 0);
 
+      // T-1091：手机上两个项目列收进展开行，长名在那里折行看全（不再是一行省略号）
+      const 窄 = w < 768;
+      if (窄) for (let n = await page.locator("[data-testid=合并台账]").getByRole("button", { name: "展开详情" }).count(); n > 0; n--) await page.locator("[data-testid=合并台账]").getByRole("button", { name: "展开详情" }).first().click();
       const 格 = page.locator(`[data-testid=合并台账] a[title="${长}"]`);
-      expect(await 格.evaluate((el) => ({ 截: el.scrollWidth > el.clientWidth, 行高: el.getBoundingClientRect().height, 新页: (el as HTMLAnchorElement).target }))).toMatchObject({ 截: true, 新页: "_blank" });
-      expect((await 格.boundingBox())!.height).toBeLessThan(30);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      expect(await 格.evaluate((el) => ({ 截: el.scrollWidth > el.clientWidth, 行高: el.getBoundingClientRect().height, 新页: (el as HTMLAnchorElement).target }))).toMatchObject({ 截: !窄, 新页: "_blank" });
+      if (!窄) expect((await 格.boundingBox())!.height).toBeLessThan(30);
+      expect(await page.evaluate(() => [...document.querySelectorAll("[data-testid=合并台账] *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 6).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)} ${(e.textContent ?? "").slice(0, 12)}`))).toEqual([]);
       // 公海客户合并行：「被并项目」那格写被并客户（带编号），看得出并掉的是哪家；一行省略号；顶部提示写了撤回入口
       const 公海格 = page.locator('[data-testid=合并台账] .ml-cell[title="NO.00012 编造公海乙"]');
       expect(await 公海格.count()).toBe(1);
-      expect((await 公海格.boundingBox())!.height).toBeLessThan(30);
+      if (!窄) expect((await 公海格.boundingBox())!.height).toBeLessThan(30);
       await page.getByText(/公海客户合并，到留下那家客户详情的历史变更里撤回/).first().waitFor();
 
       await page.getByRole("searchbox", { name: "按客户名、项目名、确认人或原负责人搜" }).fill("编造客户0");
@@ -108,7 +111,7 @@ for (const w of [390, 768, 1024, 1199, 1280]) {
   it(`${w} 宽：日期范围弹层整块在视口内，${w <= 1199 ? "上下叠" : "双月并排"}，起止两天点得到`, async () => {
     const { page, errors } = await 开页(browser, bundle, props(true), w, "?tab=merges");
     try {
-      await page.addStyleTag({ content: "body{margin:0}" });
+      await page.addStyleTag({ content: "body{margin:0}.app-content{padding:14px 18px 14px 26px}" }); // 外框内边距按 AppShell 给（原来没给，量出假的 18px）
       await page.evaluate(装假);
       await page.getByRole("tab", { name: /合并台账/ }).click();
       const 框 = page.getByRole("textbox", { name: "合并时间范围" });
@@ -134,7 +137,7 @@ for (const w of [390, 768, 1024, 1199, 1280]) {
 it("条件连改两次、早发的后回来：界面只认最后发出的那次", async () => {
   const { page, errors } = await 开页(browser, bundle, props(true), 1024, "?tab=merges");
   try {
-    await page.addStyleTag({ content: "body{margin:0}" });
+    await page.addStyleTag({ content: "body{margin:0}.app-content{padding:14px 18px 14px 26px}" }); // 外框内边距按 AppShell 给（原来没给，量出假的 18px）
     // 词「慢」的请求 600ms 后才回（回一行「慢的」），词「快」的马上回（回一行「快的」）：先发慢、后发快，慢的后到
     await page.evaluate(`var 长=${JSON.stringify(长)};window.__act=(n,c)=>{if(n!=='查合并台账')return {ok:true};
       const r=(名)=>({ok:true,截断:false,行们:[(${行.toString()})(0)].map(x=>({...x,客户:名,客户id:null}))});
@@ -160,7 +163,7 @@ it("条件连改两次、早发的后回来：界面只认最后发出的那次"
 it("客户在回收站标（已删除）仍有链接；彻底删除只显示（已删除的客户）、不出链接", async () => {
   const { page, errors } = await 开页(browser, bundle, props(true), 1024, "?tab=merges");
   try {
-    await page.addStyleTag({ content: "body{margin:0}" });
+    await page.addStyleTag({ content: "body{margin:0}.app-content{padding:14px 18px 14px 26px}" }); // 外框内边距按 AppShell 给（原来没给，量出假的 18px）
     await page.evaluate(`var 长=${JSON.stringify(长)};window.__act=(n,c)=>{if(n!=='查合并台账')return {ok:true};
       const m=(${行.toString()});
       const a=m(0),b=m(1),d=m(2);
@@ -182,7 +185,7 @@ it("客户在回收站标（已删除）仍有链接；彻底删除只显示（�
 it("连续两次改日期范围、第一次的请求后回来：列表显示第二次条件的结果", async () => {
   const { page, errors } = await 开页(browser, bundle, props(true), 1440, "?tab=merges");
   try {
-    await page.addStyleTag({ content: "body{margin:0}" });
+    await page.addStyleTag({ content: "body{margin:0}.app-content{padding:14px 18px 14px 26px}" }); // 外框内边距按 AppShell 给（原来没给，量出假的 18px）
     // 止=2026-11-26 的请求 700ms 后才回（「止26」），止=2026-10-03 的马上回（「止03」）；先发 26、后发 03
     await page.evaluate(`var 长=${JSON.stringify(长)};window.__act=(n,c)=>{if(n!=='查合并台账')return {ok:true};
       const r=(名)=>({ok:true,截断:false,行们:[(${行.toString()})(0)].map(x=>({...x,客户:名,客户id:null}))});
@@ -214,7 +217,7 @@ it("连续两次改日期范围、第一次的请求后回来：列表显示第�
 it("日期范围有「上周 / 本周 / 近 30 天」预设，真点「近 30 天」发出的起止是北京日期串且相隔 29 天", async () => {
   const { page, errors } = await 开页(browser, bundle, props(true), 1440, "?tab=merges");
   try {
-    await page.addStyleTag({ content: "body{margin:0}" });
+    await page.addStyleTag({ content: "body{margin:0}.app-content{padding:14px 18px 14px 26px}" }); // 外框内边距按 AppShell 给（原来没给，量出假的 18px）
     await page.getByRole("tab", { name: /合并台账/ }).click();
     await page.getByRole("textbox", { name: "合并时间范围" }).first().click();
     for (const t of ["上周", "本周", "近 30 天"]) await page.locator(".ant-picker-presets").getByText(t, { exact: true }).waitFor({ state: "visible" });
@@ -232,7 +235,7 @@ for (const w of [390, 1440]) {
   it(`${w} 宽：跨负责人行带发起方式 / 申请时间 / 确认人 · 层级 / 30 天截止 / 撤回路径；类型筛选把 类型 传给服务端；同负责人行这几格是「—」；页面不横滚`, async () => {
     const { page, errors } = await 开页(browser, bundle, props(true), w, "?tab=merges");
     try {
-      await page.addStyleTag({ content: "body{margin:0}" });
+      await page.addStyleTag({ content: "body{margin:0}.app-content{padding:14px 18px 14px 26px}" }); // 外框内边距按 AppShell 给（原来没给，量出假的 18px）
       await page.evaluate(`var 长=${JSON.stringify(长)};var 跨={子类:'跨负责人',发起方式:'申请确认',申请时间:'2026-11-27T03:00:00.000Z',确认人:'编造确认人',确认人层级:'销售管理',三十天截止:'2026-12-28T03:00:00.000Z',撤回路径:'异议裁定撤回'};
         window.__act=(n,c)=>n==='查合并台账'||n==='导出合并台账Action'?{ok:true,截断:false,行们:[Object.assign((${行.toString()})(0,'已撤回'),跨,{留下id:'a0',被并id:'b0',类型:'项目合并'}),Object.assign((${行.toString()})(2),{子类:'同负责人',类型:'项目合并'})]}:{ok:true};`);
       await page.getByRole("tab", { name: /合并台账/ }).click();
@@ -241,6 +244,7 @@ for (const w of [390, 1440]) {
       await page.getByRole("searchbox", { name: "按客户名、项目名、确认人或原负责人搜" }).fill("");
             await page.locator("[data-testid=合并台账] .ant-table-row").first().waitFor();
       const 表 = page.locator("[data-testid=合并台账]");
+      for (let n = await 表.getByRole("button", { name: "展开详情" }).count(); n > 0; n--) await 表.getByRole("button", { name: "展开详情" }).first().click(); // T-1091：默认 7 列，其余字段在展开行里
       await 表.getByText("跨负责人项目合并", { exact: true }).first().waitFor();
       expect(await 表.locator('.ml-cell[title="编造确认人 · 销售管理"]').count()).toBe(1);
       expect(await 表.locator('.ml-cell[title="申请确认"]').count()).toBe(1);
@@ -268,9 +272,9 @@ it("T-1097 1366：「被并项目」整列在合并台账首屏里", async () =>
     const 右 = await page.evaluate(() => {
       const 框 = document.querySelector("[data-testid=合并台账] .ant-table-content") as HTMLElement;
       const 头 = [...框.querySelectorAll<HTMLElement>("thead th")].find((t) => t.innerText.trim() === "被并项目")!;
-      return Math.round(头.getBoundingClientRect().right - 框.getBoundingClientRect().left);
+      return Math.round(头.getBoundingClientRect().right - 框.getBoundingClientRect().right); // T-1091 起不横滚：整列在表格框里
     });
     console.log("T-1097 合并台账 被并项目右沿", 右);
-    expect(右).toBeLessThanOrEqual(768);
+    expect(右).toBeLessThanOrEqual(0);
   } finally { await page.close(); }
 });

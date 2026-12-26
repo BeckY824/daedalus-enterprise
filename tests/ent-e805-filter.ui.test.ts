@@ -114,6 +114,8 @@ it("筛了点「全部交给（筛出 N 位）」：后果框写明不动的、�
 
 it("390 宽：级别不占列，客户名后面是级别小标签（没填不显示）；不横滚", async () => {
   const { page, errors } = await 开(390, 有候选);
+  // 实操抓到的：接手人列写死 280，手机上客户名那一列只剩 0 宽
+  expect(await page.locator(".ls-ho-name > a").first().evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(60);
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
     expect(await page.locator(".ant-table-thead th").allInnerTexts()).not.toContain("级别");

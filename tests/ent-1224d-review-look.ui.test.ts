@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：组头是 Section 的 h2；没逾期时和别的组头同色（不红）。
 /**
  * T-1108 复盘和渠道看着不统一的几处：
  *  1. 渠道看板转化漏斗三条都从左边起；2. 线索瀑布 / 各进程的项目 / 公海里还有 带千分位，瀑布条尾的数不压条；
@@ -170,14 +171,14 @@ it("跟进计划：0 条逾期时「逾期」是次要灰，有逾期才红", as
   const 色 = async (k: string) => {
     const page = await 开(k);
     try {
-      await page.locator(".plan-row").first().waitFor();
+      await page.locator(".kit-row").first().waitFor();
       return await page.evaluate(() => {
         const 量 = (v: string) => { const s = document.createElement("span"); s.style.color = `var(${v})`; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
-        const 组 = [...document.querySelectorAll(".plan-g")].find((g) => g.querySelector(".plan-g-h b")?.textContent === "逾期")!;
-        return { 题: getComputedStyle(组.querySelector(".plan-g-h b")!).color, 红: 量("--danger"), 灰: 量("--text-muted") };
+        const 题 = (名: string) => getComputedStyle(document.querySelector(`[data-testid="plans-g-${名}"] h2`)!).color;
+        return { 题: 题("逾期"), 今天题: 题("今天"), 红: 量("--danger-text") };
       });
     } finally { await page.close(); }
   };
   const 有 = await 色("late"); expect(有.题).toBe(有.红);
-  const 无 = await 色("calm"); expect(无.题).toBe(无.灰);
+  const 无 = await 色("calm"); expect(无.题).toBe(无.今天题); expect(无.题).not.toBe(无.红);
 });

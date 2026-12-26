@@ -5,7 +5,7 @@ import { Popover } from "antd";
 import type { BriefRecord } from "@/lib/ai-draft";
 import { splitCitations } from "@/lib/ai-draft";
 import { 表格行, 无序行, 有序行, 切淡片, 块属性相等, type 块属性 } from "@/lib/stream-reveal";
-import type { 链段 } from "@/lib/ai-entity-link";
+import { 护星, type 链段 } from "@/lib/ai-entity-link";
 
 /**
  * 够用就好的 Markdown：标题、无序/有序列表、表格、**加粗**、`行内代码`、段落，外加 [n] 引用圆标。
@@ -230,7 +230,8 @@ function 链上(原: string, at: number, 淡: readonly number[], 链: { 段们: 
 function Inline({ text, byN, 起, 淡 }: { text: string; byN: 引用表; 起: number; 淡: readonly number[] }) {
   const 链 = useContext(实体链Context);
   // 先切加粗和行内代码，再在每段里切引用。代码段里的东西原样给，不再找引用
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const 占 = 护星(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = 占.map((p, i) => { const o = 占.slice(0, i).join("").length; return text.slice(o, o + p.length); });
   const 各起: number[] = [];
   for (let i = 0, o = 起; i < parts.length; i++) {
     各起.push(o);
@@ -241,8 +242,8 @@ function Inline({ text, byN, 起, 淡 }: { text: string; byN: 引用表; 起: nu
       {parts.map((p, i) => {
         const code = p.match(/^`([^`]+)`$/);
         if (code) return <code key={i} className="md-code">{淡入(code[1], 各起[i] + 1, 淡)}</code>;
-        const bold = p.match(/^\*\*([^*]+)\*\*$/);
-        const inner = bold ? bold[1] : p;
+        const bold = /^\*\*[^*]+\*\*$/.test(占[i]);
+        const inner = bold ? p.slice(2, -2) : p;
         const 内起 = 各起[i] + (bold ? 2 : 0);
         // 引用 [n] 在原文里占几个字不固定（[1] / [12]），顺着找它的右括号
         let c = 0;
@@ -275,7 +276,7 @@ function Cite({ n, r }: { n: number; r?: BriefRecord }) {
     <Popover
       placement="top"
       content={
-        <div style={{ maxWidth: 320, fontSize: 13, lineHeight: 1.6 }}>
+        <div style={{ maxWidth: 320, fontSize: 13, lineHeight: "var(--lh)" }}>
           <div style={{ color: "var(--text-muted)", marginBottom: 4 }}>
             {r.date} · {r.label}
           </div>
@@ -299,7 +300,7 @@ export function 数字列(行们: string[][]): Set<number> {
   const 列: Set<number> = new Set();
   const 宽 = Math.max(0, ...行们.map((r) => r.length));
   for (let j = 0; j < 宽; j++) {
-    const 格 = 行们.map((r) => (r[j] ?? "").replace(/\*\*/g, "").trim()).filter((v) => v && v !== "—" && v !== "-");
+    const 格 = 行们.map((r) => 护星(r[j] ?? "").replace(/\*\*/g, "").replace(/\u0001/g, "*").trim()).filter((v) => v && v !== "—" && v !== "-");
     if (格.length > 0 && 格.every((v) => 数字格.test(v))) 列.add(j);
   }
   return 列;

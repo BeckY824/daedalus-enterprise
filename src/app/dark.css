@@ -29,17 +29,22 @@
   --heat-on: var(--brand); --heat-off: var(--line);
   --nav-on-bg: var(--brand-bg); --nav-on-fg: var(--brand-deep);
   /* 外壳配色（见 globals.css --shell-*）：暗黑下左栏稍亮于页面、白卡换成 --panel */
-  --shell-rail-bg: var(--shell-gap-bg); --shell-gap-bg: var(--workbench);
+  /* 层次同浅色玻璃：整页暗底上三团很淡的彩光，左栏不另铺底，纸和中栏半透明 */
+  --shell-rail-bg: transparent;
+  --shell-gap-bg: radial-gradient(ellipse 65% 55% at 4% 4%, rgb(37 99 235 / 14%), transparent 65%), radial-gradient(ellipse 60% 55% at 96% 96%, rgb(245 158 11 / 7%), transparent 65%), radial-gradient(ellipse 45% 45% at 82% 8%, rgb(139 92 246 / 9%), transparent 60%), var(--workbench);
   --shell-nav-hover: var(--hover); --shell-nav-on-bg: var(--brand-bg); --shell-nav-on-fg: var(--brand-deep);
-  --shell-pane-bg: var(--panel); --shell-pane-on-bg: var(--brand-bg); --shell-card-bg: var(--panel);
+  --shell-pane-bg: rgb(23 26 31 / 66%); --shell-pane-on-bg: rgb(107 149 255 / 18%); --shell-card-bg: rgb(23 26 31 / 82%);
+  --batch-bg: rgb(29 32 38 / 92%);
   --logo-frame: #e6ebf2; --logo-line: #6f97ff;
   --card-raise-a: 0.3;
+  --card-sub: rgb(255 255 255 / 4%);
+  --shell-shadow: 0 0 0 1px rgb(255 255 255 / 0.06), 0 10px 28px rgb(0 0 0 / 0.4);
   --shadow-card: 0 1px 2px rgb(0 0 0 / var(--card-raise-a));
-  --card-line: var(--field-line);
+  --card-line: var(--line);
   --input-line: var(--text-faint);
   --scrim-light: rgb(0 0 0 / 0.4);
   /* 浮层（弹窗、下拉、气泡、Select 面板、⌘K）：页面底就是 --panel，浮层同色没边认不出来——抬亮一档并加一圈 1px --line；手机顶栏底线用浅的那档 */
-  --pop-bg: #1d2026;
+  --pop-bg: rgb(29 32 38 / 92%);
   --mod-line: var(--line-soft);
   --shadow-pop: 0 0 0 1px var(--line), 0 8px 24px rgba(0, 0, 0, 0.5);
   --page-pattern: none;

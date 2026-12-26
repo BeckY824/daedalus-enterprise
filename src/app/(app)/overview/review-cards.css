@@ -4,7 +4,7 @@
   :root:root:root 那几段（统计条、KPI 条），不用 !important。
 
   T-0235 → T-0919 复盘卡：同全站白块（.wmod）——灰底上的白块、圆角 --r-pop、无描边无阴影，块与块之间都是 --wmod-gap
-  T-0237 KPI：任务 4 格、数据 6 + 4 格拆成各自独立的白卡（格距 = 块间距）；选中 = 品牌浅底（不画环，不加底边条）；超时预警卡里「规则未开启」那条去掉第二层框
+  T-0237 KPI：任务 4 格、数据 6 + 4 格拆成各自独立的白卡（格距 = 块间距）；选中不画框不铺底，只卡名加粗（在 06 / 17）；超时预警卡里「规则未开启」那条去掉第二层框
   T-0238 复盘里的下拉（看谁 / 导入批次 / 卡点四个 / 沟通方式 / 主题状态）：32px 高胶囊，和列表筛选条同款（--fp-h / --fp-shadow）
 */
 
@@ -12,10 +12,11 @@
 
 /* ---------- T-0235 卡：任务 / 卡点 / 沟通 / 数据四个页签 ---------- */
 :root:root:root:root .data-shell-body :is(.btodo-list, .rbk-card, .ant-card.rb-mod-card) {
-  border: 0; border-radius: var(--r-pop); background: var(--shell-card-bg); box-shadow: none;
+  border: 0; border-radius: var(--r-inner); background: var(--shell-card-bg); box-shadow: none;
 }
 /* 卡与卡之间 16 */
 :root:root:root:root .data-shell-body .btodo-wrap > .btodo-list + :is(.btodo-list, .rtalk-side) { margin-top: var(--rv-gap); }
+:root:root:root:root .data-shell-body > .btodo-wrap + .btodo-list { margin-top: var(--rv-gap); } /* 任务页签下方的「项目下一步逾期」 */
 :root:root:root:root .data-shell-body .rtalk-has-side > .btodo-list + .rtalk-side { margin-top: 0; }
 :root:root:root:root .data-shell-body .rkpi-pair { gap: var(--rv-gap); margin-top: var(--rv-gap); }
 :root:root:root:root .data-shell-body .rbk { gap: var(--rv-gap); }
@@ -36,7 +37,7 @@
 :root:root:root:root .data-shell-body :is(.btodo-k, .rtalk-k, .rblk-k, .bk-card) { border: 0; background: var(--wmod-in-bg); }
 :root:root:root:root .data-shell-body :is(.btodo-k, .rtalk-k, .rblk-k, .bk-card):hover { background: var(--hover); }
 /* 回收提醒没开时单独那一条：自己就是一块 */
-:root:root:root:root .data-shell-body .btodo-wrap > .btodo-notice { margin-top: var(--rv-gap); padding: var(--s3) var(--card-pad); border: 0; border-radius: var(--r-pop); background: var(--shell-card-bg); }
+:root:root:root:root .data-shell-body .btodo-wrap > .btodo-notice { margin-top: var(--rv-gap); padding: var(--s3) var(--card-pad); border: 0; border-radius: var(--r-inner); background: var(--shell-card-bg); }
 
 /* ---------- T-0237 KPI：每格独立白卡 ---------- */
 /* 任务页签 4 格（统计条） */
@@ -48,7 +49,14 @@
 }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card:not(.is-on):is(:hover, :active) { background: var(--row-hover); }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) {
-  background: var(--shell-card-bg); box-shadow: var(--ring-select);
+  background: var(--shell-card-bg); box-shadow: none;
+}
+
+/* 手机没有 .shell > .main 那层壳，--shell-card-bg 还是页底色，卡看不出来（UI-1225-卯）：任务 4 格补上电脑那套浅灰底；
+   浅色的 --card-sub 是半透明白、手机页底没有渐变，改用实底的 --row-hover */
+@media (max-width: 767px) {
+  :root:root .data-shell-body .btodo-cards { --shell-card-bg: var(--card-sub); }
+  html:root:root:not([data-mode="dark"]) .data-shell-body .btodo-cards { --shell-card-bg: var(--row-hover); }
 }
 
 /* 数据页签 6 格 / 4 格 */
@@ -65,7 +73,7 @@
 
 /* ---------- T-0238 复盘里的下拉：32px 胶囊 ---------- */
 :root:root:root:root :is(.data-shell-who, .data-shell-batch, .rbk-sel, .rtalk-m).ant-select.ant-select-outlined {
-  height: var(--fp-h); border: 0; border-radius: var(--r-card); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft);
+  height: var(--fp-h); border: 0; border-radius: var(--r-ctl); background: var(--panel); box-shadow: var(--fp-shadow); color: var(--ink-soft);
   transition: box-shadow var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 :root:root:root:root :is(.data-shell-who, .data-shell-batch, .rbk-sel, .rtalk-m).ant-select.ant-select-outlined:hover { background: var(--panel); border: 0; box-shadow: var(--fp-shadow-hover); color: var(--ink); }
@@ -79,3 +87,42 @@
   :root:root:root:root :is(.data-shell-who, .data-shell-batch, .rbk-sel, .rtalk-m).ant-select.ant-select-outlined .ant-select-content { padding-inline-start: 10px; }
   :root:root:root:root :is(.data-shell-who, .data-shell-batch, .rbk-sel, .rtalk-m).ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 4px 10px; }
 }
+
+/* ---------- UI-1226-戊二：任务页数字条、看板三列、项目下一步两列 ---------- */
+:root:root:root:root .data-shell-body .btodo-wrap > .btodo-strip { padding: var(--s4) var(--card-pad); border-radius: 0; background: transparent; }
+:root:root:root:root .data-shell-body .btodo-wrap > .btodo-strip + .btodo-list { margin-top: var(--rv-gap); }
+:root:root:root:root .data-shell-body .btodo-board { gap: var(--s5); align-items: start; }
+:root:root:root:root .data-shell-body .btodo-board > :is(.btodo-col, .btodo-col + .btodo-col) { border: 0; padding: 0; background: transparent; box-shadow: none; }
+:root:root .data-shell-body .btodo-col-list { max-height: max(320px, calc(100dvh - 340px)); overflow-y: auto; scrollbar-width: thin; padding-inline-end: var(--s2); --kit-row-pad: var(--s2); }
+@container (max-width: 560px) { :root:root .data-shell-body .btodo-col-list { max-height: none; overflow: visible; padding-inline-end: 0; } }
+:root:root .btodo-col-list .kit-row { border-radius: var(--r-ctl); gap: var(--s2); }
+:root:root .btodo-col-list .kit-row-meta .cust-level { display: inline-flex; vertical-align: text-bottom; height: 18px; min-width: 18px; font-size: var(--fs-min); }
+:root:root .btodo-col-list .kit-row[data-state="done"] { opacity: .45; }
+:root:root .btodo-col-list .kit-row[data-state="done"] .kit-row-title { text-decoration: line-through; }
+.btodo-recycle .section-title::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: var(--s2); border-radius: 50%; background: var(--warning); vertical-align: middle; }
+.bnext { columns: 2; column-gap: var(--s5); }
+.bnext-g { break-inside: avoid; padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); }
+.bnext-h { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
+.bnext-h .bnext-name { min-width: 0; font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.bnext-owner { flex: none; font-size: var(--fs-note); color: var(--text-muted); }
+.bnext-l { margin: 0; padding: 0; list-style: none; }
+.bnext-i { padding-top: var(--s1); overflow-wrap: anywhere; color: var(--ink-soft); }
+.bnext-d { margin-inline-start: var(--s2); font-size: var(--fs-note); color: var(--danger-text); white-space: nowrap; }
+@media (max-width: 767px) { .bnext { columns: 1; } .bnext-h .bnext-name { display: inline-flex; align-items: center; min-height: var(--hit-touch); } }
+/* 页头一行（UI-1226 戊四）：标题、ⓘ、胶囊页签，右边人员下拉和时间胶囊；放不下整块换行、靠右 */
+:root:root .page-head:has(.data-shell-tabs) { flex-wrap: wrap; align-items: center; row-gap: var(--s2); }
+:root:root .page-head .data-shell-tabs { flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 0; }
+:root:root .page-head:has(.data-shell-tabs) .page-head-a { flex: 0 1 auto; min-width: 0; max-width: 100%; margin-left: auto; }
+:root:root .data-shell-head-r { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s2) var(--s3); min-width: 0; }
+:root:root .data-shell-head-r .data-shell-bar { justify-content: flex-end; margin: 0; }
+/* 沟通页：点阵和筛选一行，点阵靠右、不套卡底 */
+:root:root:root:root .data-shell-body .rtalk-bar > .fdots { flex: 0 1 660px; margin: 0 0 0 auto; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+:root:root .rtalk-bar > .fdots .fdots-in { justify-content: flex-end; }
+/* ---------- UI-1226 丑一 ---------- */
+/* 页头：标题块按内容宽算，右边放不下就整块换行，页签不被时间胶囊挤短；页签条去掉 antd 的下边距，和标题对中线 */
+:root:root .page-head:has(.data-shell-head-r) > :first-child { flex-basis: auto; }
+:root:root .page-head:has(.data-shell-head-r) .data-shell-tabs > .ant-tabs-nav { margin: 0; }
+/* 外币没换汇的说明：淡字一行，不铺底 */
+:root:root:root:root .data-shell-body .rb-note-pill { padding-inline: 0; background: transparent; }
+/* 看板三列和块标题左边缘对齐 */
+:root:root:root:root .data-shell-body .btodo-board { margin-inline: 0; }

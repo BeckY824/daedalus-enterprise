@@ -110,7 +110,7 @@ export async function saveUser(input: {
    */
   业务角色?: string[] | null;
 }): Promise<
-  | { ok: true }
+  | { ok: true; id?: string }
   | { ok: false; error: string }
   | { ok: false; duplicateName: NameDuplicate }
 > {
@@ -325,7 +325,7 @@ export async function saveUser(input: {
   });
 
   revalidatePath("/settings");
-  return { ok: true as const };
+  return input.id ? { ok: true as const } : { ok: true as const, id: 新id ?? undefined };
 }
 
 /**

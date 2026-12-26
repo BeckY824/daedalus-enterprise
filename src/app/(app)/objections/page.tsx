@@ -1,3 +1,4 @@
+import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { notFound } from "next/navigation";
 import { beijingWallIso } from "@/lib/business-clock";
 import { requireUser } from "@/lib/auth";
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
  * 「转让异议」（12-22 第 2 阶段 A 段，判定页 #18）：能提异议的通知列表（30 天内）+ 我提的异议。
  * 铃铛里转让通知的「提异议」链到这里（?o= 直接打开那一条）；每个人只看到自己的，没有的人进来是空列表
  */
-export default async function ObjectionsPage({ searchParams }: { searchParams: Promise<{ o?: string; j?: string; tab?: string; month?: string }> }) {
+async function ObjectionsPage({ searchParams }: { searchParams: Promise<{ o?: string; j?: string; tab?: string; month?: string }> }) {
   const me = await requireUser();
   if (!企业版()) notFound();
   const { o, j, tab, month } = await searchParams;
@@ -40,3 +41,5 @@ export default async function ObjectionsPage({ searchParams }: { searchParams: P
     />
   );
 }
+
+export default 名字打码页(ObjectionsPage);

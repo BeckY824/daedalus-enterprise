@@ -170,11 +170,13 @@ describe("D1 · 设计语言 token 和基础控件", () => {
     const 段 = 全.slice(起, 止 > 起 ? 止 : undefined);
     const 选择器们 = [...段.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => m[1].trim().replace(/\s+/g, " "));
     expect(选择器们.length).toBeGreaterThan(30);
-    // 规范里的几样都在这段：当前行浅蓝（左边不画竖条，用户 12-25）、计数 --count-fg、手机名字两行、底部抽屉圆角、中右各自滚、底部留 --ai-safe
-    for (const 片 of [".rec-head > :is(.rec-head-sp, .rcd-grow) { display: none; }", "background: var(--brand-bg)", "color: var(--count-fg)", "-webkit-line-clamp: 2", "var(--r-pop) var(--r-pop) 0 0", "grid-row: 3", "var(--ai-safe)", "font-size: var(--fs-min); color: var(--text-muted)"]) {
+    // 规范里的几样都在这段：当前行只描一圈（12-25 改版；左边不画竖条，用户 12-25）、计数 --count-fg、手机名字两行、底部抽屉圆角、中右各自滚、底部留 --ai-safe
+    for (const 片 of [".rec-head > :is(.rec-head-sp, .rcd-grow) { display: none; }", "background: transparent; box-shadow: var(--ring-select)", "color: var(--count-fg)", "-webkit-line-clamp: 2", "background: var(--pop-bg); box-shadow: var(--shadow-pop)", "grid-row: 3", "var(--ai-safe)", "font-size: var(--fs-min); color: var(--text-muted)"]) {
       expect(段, 片).toContain(片);
     }
-    // 用户 12-25 定：当前行只留浅底，名单行不再有贴左的 2px 条
+    // 底部抽屉的上两角圆在全站浮层那一条里（12-25 改版，名单抽屉跟着它）
+    expect(全).toMatch(/\.ant-drawer-bottom \.ant-drawer-content-wrapper \{ border-radius: var\(--r-pop\) var\(--r-pop\) 0 0;/);
+    // 用户 12-25 定：名单行不再有贴左的 2px 条
     expect(段, "名单行没有竖条").not.toMatch(/\.roster-row[^{}]*::?(before|after)[^{}]*\{|width: 2px/);
   });
 
@@ -211,8 +213,8 @@ describe("D1 · 设计语言 token 和基础控件", () => {
     const 段 = 全.slice(起);
     const 选择器们 = [...段.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap((m) => m[1].trim().replace(/\s+/g, " ").split(/,(?![^()]*\))\s*/));
     expect(选择器们.length).toBeGreaterThan(30);
-    // 规范里的几样：行距 34（行高 24）、整行悬停 --row-hover、菜单里的「—」--empty-fg、末行 --ai-safe、计数 --count-fg、骨架 --skel-delay、按句断行不拆词
-    for (const 片 of ["min-height: 34px", "line-height: 24px", "background: var(--row-hover)", '.ant-select-item-option[title="—"]', "var(--ai-safe)", "color: var(--count-fg)", "var(--skel-delay)", "word-break: keep-all", "var(--hit-touch)"]) {
+    // 规范里的几样：行距 34（行高 1.7）、整行悬停 --row-hover、菜单里的「—」--empty-fg、末行 --ai-safe、计数 --count-fg、骨架 --skel-delay、按句断行不拆词
+    for (const 片 of ["min-height: 34px", "line-height: var(--lh-loose)", "background: var(--row-hover)", '.ant-select-item-option[title="—"]', "var(--ai-safe)", "color: var(--count-fg)", "var(--skel-delay)", "word-break: keep-all", "var(--hit-touch)"]) {
       expect(段, 片).toContain(片);
     }
     // #403 审查：项目资料的行距只管 .proj-info-row，不再拿 .proj-info 下所有 div、也不靠 !important 压行内样式
@@ -232,7 +234,7 @@ describe("D1 · 设计语言 token 和基础控件", () => {
     expect(themeConfig.components!.Input).toEqual({ activeShadow: `0 0 0 3px ${alpha(palette.brand, 0.14)}` });
     expect(themeConfig.components!.InputNumber).toBeUndefined();
     expect(themeConfig.components!.DatePicker).toBeUndefined();
-    expect(themeConfig.components!.Select).toEqual({ optionSelectedBg: palette.brandBg, borderRadiusLG: 14 });
+    expect(themeConfig.components!.Select).toEqual({ optionSelectedBg: palette.brandBg, borderRadiusLG: 16 });
     expect(palette.fieldLine).toBe(取("--field-line"));
     expect(palette.ctlLine).toBe(取("--ctl-line"));
   });

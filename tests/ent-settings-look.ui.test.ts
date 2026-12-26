@@ -37,12 +37,12 @@ const props = (身份: "系统管理员" | "成员", extra: Record<string, unkno
 });
 const 段们 = (page: import("playwright").Page) => page.locator(".set-body > section.set-sec:visible").evaluateAll((es) => es.map((e) => e.id));
 
-it("U373：第二栏是白色圆角面板（宽屏）；390 宽不横滚", async () => {
+it("U373：第二栏、顶栏不另铺底、直接在纸上（宽屏，12-25「有色差就像一个方框」）；390 宽不横滚", async () => {
   const { page } = await 开页(browser, 页包, props("系统管理员"), 1366);
   try {
-    const s = await page.locator(".set-nav").evaluate((el) => { const c = getComputedStyle(el); return { 底: c.backgroundColor, 圆: parseFloat(c.borderTopLeftRadius), 内: parseFloat(c.paddingLeft) }; });
-    expect(s.底).toBe("rgb(255, 255, 255)");
-    expect(s.圆).toBeGreaterThanOrEqual(10);
+    const s = await page.locator(".set-nav").evaluate((el) => { const c = getComputedStyle(el); return { 顶: getComputedStyle(document.querySelector(".set-top")!).backgroundColor, 底: c.backgroundColor, 内: parseFloat(c.paddingLeft) }; });
+    expect(s.底).toBe("rgba(0, 0, 0, 0)");
+    expect(s.顶).toBe("rgba(0, 0, 0, 0)");
     expect(s.内).toBeGreaterThanOrEqual(8);
   } finally { await page.close(); }
   const 窄 = await 开页(browser, 页包, props("系统管理员"), 390);
@@ -56,7 +56,7 @@ it("U374：「只看开关」右侧只出有开关的段；搜不到时写一句
   const { page } = await 开页(browser, 页包, props("系统管理员"), 1366);
   try {
     const 前 = await 段们(page);
-    expect(前).toContain("profile");
+    expect(前).toContain("members"); // T-1106：有后台权限的默认落「成员与部门」
     await page.getByTestId("set-only-switch").click();
     const 后 = await 段们(page);
     expect(后).toContain("appearance");
@@ -129,7 +129,7 @@ it("U344：开关下写「上次：谁 · 几点」，没记录不写；看不�
   };
   const 能 = await 开页(browser, 件包, { 件: "开关", 看得到: true }, 1366, "", 假);
   try {
-    await 能.page.getByText(/^上次：编造甲 · \d{2}-\d{2} \d{2}:\d{2}$/).waitFor();
+    await 能.page.getByText(/^编造甲 · \d{1,2} 月 \d{1,2} 日$/).waitFor();
     expect(await 能.page.getByTestId("set-last").count()).toBe(1);
   } finally { await 能.page.close(); }
   const 不能 = await 开页(browser, 件包, { 件: "开关", 看得到: false }, 1366, "", 假);

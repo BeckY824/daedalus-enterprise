@@ -1,5 +1,6 @@
 "use client";
 
+import BackToList from "@/components/BackToList";
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useListKeep } from "@/lib/list-keep";
 import { 空显 } from "@/lib/empty-value";
@@ -150,7 +151,7 @@ function ContactsView({
         <Space size={8}>
           <Avatar size={24} style={{ background: avatarColor(v), color: AVATAR_TEXT, fontSize: 12 }}>{initial(空显(v))}</Avatar>
           {/* 姓名可以空（11-17）：没填显示「—」 */}
-          <span style={{ fontWeight: 500 }}>{空显(v)}</span>
+          <span style={{ fontWeight: 600 }}>{空显(v)}</span>
           {r.isPrimary && (
             <Tag className="tag-key" style={{ margin: 0 }}>
               关键
@@ -212,6 +213,7 @@ function ContactsView({
         选完之后用的是记录页那张同一个表单（components 只有一份）。
       */}
       <PageHead
+        返回={<BackToList 不看最近 />}
         title="联系人"
         subtitle="档案里的联系人"
         extra={

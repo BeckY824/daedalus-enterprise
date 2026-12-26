@@ -3,10 +3,11 @@
  *   - 空内容不出；写「开店」出一行，说还差几个字；写够就消失；改成跟进任务 / 提醒不出
  *   - 开关「无意义沟通不能保存」关着（沟通判定须知 回 拦:false）：说「不算有效沟通」，不说不能保存
  *   - 服务端拦下（saveFollowUp 回 无意义）：原因浮在保存键上、框不关、内容留着
- *   - 一行：放不下用「…」，手机 390 宽不出横向滚动
+ *   - 放不下就换行、看全；手机 390 宽不出横向滚动，长句不撑宽网格外层
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
@@ -43,8 +44,8 @@ async function open(opt: { 判定?: unknown; 回?: unknown; 宽?: number } = {})
   await page.route("http://f052.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://f052.test"); await page.addScriptTag({ content: bundle });
   await page.evaluate(({ 判定, 回 }) => { Reflect.set(window, "__判定", 判定); Reflect.set(window, "__回", 回); }, { 判定: opt.判定 ?? null, 回: opt.回 ?? null });
-  // 全站样式里那一行的规矩（globals.css .follow-meaning）抄一份进来：量省略号、横向滚动
-  await page.addStyleTag({ content: ".follow-meaning{display:block;max-width:100%;min-width:0;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sc-bar{display:flex;align-items:center;gap:8px;min-width:0;margin-top:4px}.sc-bar-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc-chip{flex:none;white-space:nowrap}" });
+  // 全站样式里那两条的规矩（真样式文件整份装进来）：量换行、横向滚动
+  for (const f of ["19-shell-1207.css", "13-ai-float-cd.css"]) await page.addStyleTag({ content: readFileSync(path.resolve("src/app/styles", f), "utf8") });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
   await page.getByRole("button", { name: /保\s*存/ }).waitFor();
   return { page, errors };
@@ -115,16 +116,20 @@ it("服务端拦下后改内容：内容格下面的旧原因立刻收掉、键�
   } finally { await page.close(); }
 });
 
-it("手机 390 宽：那一行一条，放不下省略号，不出横向滚动", async () => {
+it("手机 390 宽：提示条换行看全，放进网格里也不撑宽、不出横向滚动", async () => {
   const { page } = await open({ 判定: { 拦: true, 占位词: [] }, 宽: 390 });
   try {
     await page.locator("#content").fill("Call");
     await expect.poll(() => 行(page).count()).toBe(1);
-    // 方案 C（12-07）：这一行是单行 SchemeBar，文字在 .sc-bar-text 里；量文字那一格（外壳含胶囊和内边距）
-    const 量 = await 行(page).locator(".sc-bar-text").evaluate((el) => ({ 高: el.getBoundingClientRect().height, 截: el.scrollWidth > el.clientWidth, 省: getComputedStyle(el).textOverflow }));
-    expect(量.高).toBeLessThan(30);
-    expect(量.截).toBe(true);
-    expect(量.省).toBe("ellipsis");
+    const 量 = await 行(page).evaluate((el) => {
+      // 和项目页「新增沟通」框一样：提示放在网格列里
+      const 格 = document.createElement("div"); 格.style.cssText = "display:grid;width:300px";
+      const 列 = document.createElement("div"); 列.append(el.closest(".sc-bar-multi")?.cloneNode(true) ?? el.cloneNode(true)); 格.append(列); document.body.append(格);
+      const 字 = 格.querySelector(".sc-bar-text, .follow-meaning") as HTMLElement;
+      const r = { 撑宽: 格.scrollWidth > 格.clientWidth, 截: 字.scrollWidth > 字.clientWidth, 换行: getComputedStyle(字).whiteSpace };
+      格.remove(); return r;
+    });
+    expect(量).toEqual({ 撑宽: false, 截: false, 换行: "normal" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally { await page.close(); }
 });

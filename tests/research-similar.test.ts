@@ -5,7 +5,8 @@
 import { describe, it, expect, vi } from "vitest";
 
 const findMany = vi.fn();
-vi.mock("@/lib/prisma", () => ({ prisma: { customer: { findMany: (a: unknown) => findMany(a) } } }));
+// 名字打码（T-1099）先读设置再看成员：都给空，等于没开企业规则
+vi.mock("@/lib/prisma", () => ({ prisma: { customer: { findMany: (a: unknown) => findMany(a) }, setting: { findMany: async () => [] } }, defaultClient: {} }));
 
 describe("老客户清单", () => {
   it("查询只选名字、档案字段、国家，不选联系方式和跟进", async () => {

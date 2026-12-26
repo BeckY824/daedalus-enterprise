@@ -11,6 +11,9 @@
  *   - 名字不到 2 个字的不链（「王」「李」到处都是）
  * 偏移按传进来的原文算（Markdown 渲染时每段字都知道自己在全文里的起点，见 components/Markdown.tsx）。
  */
+
+/** 打码号码中间那几个星号不是加粗记号（138****5678）：等长换成占位，切加粗前用，偏移不变 */
+export const 护星 = (s: string) => s.replace(/(?<=\d)\*{4}(?=\d)/g, "\u0001\u0001\u0001\u0001");
 export type 可链实体 = { id: string; name: string };
 export type 链段 = { 起: number; 止: number; id: string; name: string };
 
@@ -56,7 +59,7 @@ export function 能链(文本: string, 起: number, 止: number): boolean {
   const a = 起 - 行起;
   const b = 止 - 行起;
   let o = 0;
-  for (const p of 行.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)) {
+  for (const p of 护星(行).split(/(\*\*[^*]+\*\*|`[^`]+`)/g)) {
     const s = o;
     const e = o + p.length;
     o = e;

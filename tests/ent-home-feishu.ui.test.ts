@@ -93,7 +93,7 @@ it("两块白卡：同圆角、无描边、卡与卡之间的缝 = 卡与外缘�
   try {
     const 量 = (sel: string) => page.locator(sel).first().evaluate((e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return { 圆角: c.borderTopLeftRadius, 边: c.borderTopWidth, l: r.left, r: r.right, t: r.top }; });
     const 列表 = await 量("#pc"), 对话 = await 量(".main");
-    expect(列表.圆角).toBe("14px");
+    expect(列表.圆角).toBe("20px");
     expect(对话.圆角).toBe(列表.圆角);
     expect(列表.边).toBe("0px");
     expect(对话.边).toBe("0px");
@@ -152,8 +152,8 @@ it("头像：助手 X³、你的头像和左栏账号行同源；已读小勾：
     expect(await page.locator(".cli-turn").nth(3).locator(".cli-ai-bub .ais-error").count()).toBe(1);
     // 气泡：你的话浅蓝、助手浅灰，圆角同白卡
     const 泡 = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).borderTopLeftRadius);
-    expect(await 泡(".cli-bubble")).toBe("14px");
-    expect(await 泡(".cli-ai-bub")).toBe("14px");
+    expect(await 泡(".cli-bubble")).toBe("20px");
+    expect(await 泡(".cli-ai-bub")).toBe("20px");
   } finally { await close(); }
 });
 

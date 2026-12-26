@@ -6,12 +6,12 @@ import { useRouter } from "next/navigation";
 import { Button, Card, Grid, Select, Space, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import InlineConfirm from "@/components/InlineConfirm";
-import { dayjs } from "@/lib/utils";
+import { fmtDateTime } from "@/lib/utils";
 import type { 重复咨询栏, 重复咨询待办行, 二次新建审批行 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 选待办, 审二次新建申请 } from "./repeat-actions";
 import { WhyOff } from "@/components/SchemeC";
 
-const 时刻 = (d: Date | string | null) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
+const 时刻 = (d: Date | string | null) => (d ? fmtDateTime(d) : "");
 const 省略 = { ellipsis: true } as const;
 const 断网 = { ok: false as const, error: "没办成，网络可能断了，再点一次" };
 
@@ -59,12 +59,12 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
       title: "", key: "op", hidden: 视图中, width: 340, fixed: 固定右, render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4} wrap={false}>
-            <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id} loading={忙 === r.id && 忙哪颗 === "自己"} onClick={() => void 跑(r.id, "自己", `已选：自己继续跟（${r.客户名}）`, () => 选待办(r.id))}>我自己继续跟</Button>
             <Select
               size="small" showSearch optionFilterProp="label" placeholder="邀请组员协同" className="rc-invite-sel" value={邀请选[r.id]}
               options={栏.候选.map((u) => ({ value: u.id, label: u.name }))} onChange={(v: string) => set邀请选((x) => ({ ...x, [r.id]: v }))}
             />
             <WhyOff why={!邀请选[r.id] && "先选要邀请的同事"} placement="topRight"><Button size="small" disabled={!邀请选[r.id] || (!!忙 && 忙 !== r.id)} loading={忙 === r.id && 忙哪颗 === "邀请"} onClick={() => void 跑(r.id, "邀请", `已邀请${栏.候选.find((u) => u.id === 邀请选[r.id])?.name ?? "同事"}协同（${r.客户名}）`, () => 选待办(r.id, 邀请选[r.id]))}>邀请协同</Button></WhyOff>
+            <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id} loading={忙 === r.id && 忙哪颗 === "自己"} onClick={() => void 跑(r.id, "自己", `已选：自己继续跟（${r.客户名}）`, () => 选待办(r.id))}>我自己继续跟</Button>
           </Space>
           {行错?.id === r.id && <div className="ls-row-err" role="alert">{行错.话}</div>}
         </div>
@@ -80,11 +80,11 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
       title: "", key: "op", hidden: 视图中, width: 300, fixed: 固定右, render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4}>
-            <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, null, null, () => 审二次新建申请(r.id, true))}>
-              <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id}>批准</Button>
-            </InlineConfirm>
             <InlineConfirm 问="对方这次不能新建" 是="拒绝" 中性 做={() => 跑(r.id, null, null, () => 审二次新建申请(r.id, false))}>
               <Button size="small" disabled={!!忙 && 忙 !== r.id}>拒绝</Button>
+            </InlineConfirm>
+            <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, null, null, () => 审二次新建申请(r.id, true))}>
+              <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id}>批准</Button>
             </InlineConfirm>
           </Space>
           {行错?.id === r.id && <div className="ls-row-err" role="alert">{行错.话}</div>}

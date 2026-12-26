@@ -61,7 +61,7 @@ export function ProjectEditModal({
   p: {
     /** 多合同开着且有合同行时合同金额一格只读（金额第二刀 H） */
     合同卡?: { 合同们: readonly unknown[] };
-    id: string; name: string; ownerId: string; amount: number; currency: string; remark: string | null; contactId: string | null; expectedDealAt?: string | null; channelId?: string | null;
+    id: string; name: string; ownerId: string; amount: number; currency: string; remark: string | null; contactId: string | null; 主联系人看不到?: true; expectedDealAt?: string | null; channelId?: string | null;
     /** 企业版才传；不传 = 不摆、不交 */
     level?: string | null;
     /** 企业版才传：现值 + 字典选项；不传 = 不摆、不交；没改不交 */
@@ -236,7 +236,7 @@ export function ProjectEditModal({
           style={{ width: "100%" }}
           allowClear
           aria-label="主联系人"
-          placeholder={未选占位}
+          placeholder={p.主联系人看不到 ? "已设主联系人（你看不到）" : 未选占位}
           value={d.contactId ?? undefined}
           options={[不填项, ...联系人们.map((c) => ({ value: c.id, label: c.position ? `${c.name} · ${c.position}` : c.name }))]}
           onChange={(v?: string) => 改({ contactId: 去不填(v) })}
@@ -392,10 +392,10 @@ export function ProjectTeamCard({
           <div className="proj-info-row pd-team-row">
             <span className="pd-team-who"><Tooltip title={x.name}><span className="pd-team-name">{x.name}</span></Tooltip><Tag>申请入组</Tag></span>
             <span className="pd-team-ops">
-              {!视图中 && <><Button size="small" type="primary" disabled={在忙} onClick={() => void 做(`apply-${x.id}`, () => 批项目入组申请(x.id, true))}>同意</Button>
-              <InlineConfirm 问={`拒绝${x.name}的入组申请`} 是="拒绝" 做={() => 做(`apply-${x.id}`, () => 批项目入组申请(x.id, false))}>
+              {!视图中 && <><InlineConfirm 问={`拒绝${x.name}的入组申请`} 是="拒绝" 做={() => 做(`apply-${x.id}`, () => 批项目入组申请(x.id, false))}>
                 <Button size="small" disabled={在忙}>拒绝</Button>
-              </InlineConfirm></>}
+              </InlineConfirm>
+              <Button size="small" type="primary" disabled={在忙} onClick={() => void 做(`apply-${x.id}`, () => 批项目入组申请(x.id, true))}>同意</Button></>}
             </span>
           </div>
           {话?.行 === `apply-${x.id}` && <div role="alert" className="cd-task-err">{话.话}</div>}

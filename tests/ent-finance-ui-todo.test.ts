@@ -120,7 +120,23 @@ describe("财务待办", () => {
     expect(d.放行[0].期望日).toBeTruthy();
     // 自己发起的变更不给审按钮
     expect(d.合同.map((x) => x.能办)).toEqual([true, false]);
+    expect(renderToStaticMarkup(createElement(Todo, { 数据: { ...d, 开票: [] } })).split("您发起的，要另一位审")).toHaveLength(2);
     expect(await 读(管)).not.toBeNull();
+  });
+
+  it("打开前登记的回款不进待办，打开后登记的进，条数和列表一致；没记打开时刻不列", async () => {
+    await 开(true);
+    const 甲 = await 项目("编造项目甲");
+    const 款 = (createdAt: Date) => prisma.entProjectPayment.create({ data: { projectId: 甲, amount: 500, currency: "CNY", paidAt: createdAt, createdAt, userId: 销售.id } });
+    const 旧 = await 款(new Date(打开时.getTime() - 天));
+    expect((await 读(财务))!.到账).toEqual([]);
+    await 记启用时间(打开时); invalidateSettingsCache();
+    expect((await 读(财务))!.到账).toEqual([]);
+    const 新 = await 款(T0);
+    const d = (await 读(财务))!;
+    expect([d.到账.length, d.到账.map((x) => x.id)]).toEqual([1, [新.id]]);
+    // 旧的那笔还在、没被改成已确认，项目页仍能点
+    expect(await prisma.entProjectPayment.findUnique({ where: { id: 旧.id }, select: { confirmedAt: true } })).toEqual({ confirmedAt: null });
   });
 
   it("销售读到 null；总开关关着财务也读到 null", async () => {
@@ -213,7 +229,7 @@ describe("财务待办", () => {
   });
 
   it("到账行摆出付款方、到账日、凭证链接", async () => {
-    await 开(true);
+    await 开(true); await 记启用时间(打开时);
     const 甲 = await 项目("编造项目甲");
     const 款 = await prisma.entProjectPayment.create({ data: { projectId: 甲, amount: 500, currency: "CNY", paidAt: T0, createdAt: T0, userId: 销售.id, payerName: "编造付款公司" } });
     const 证 = await prisma.attachment.create({ data: { projectId: 甲, paymentId: 款.id, name: "编造回单.png", mime: "image/png", size: 1, sha256: "x", userId: 销售.id } as never });
