@@ -95,9 +95,9 @@ async function 不是这位客户的(们: NonNullable<查询规格["关联"]>[],
   const 名们 = 们.flatMap((关) => 关.条件.filter((c) => 是项目名(关.路径, c)).map((c) => String(c.值).trim())).filter(Boolean);
   for (const 名 of 名们) {
     // 全称、简称任一含这个名都算这位客户（说明里叫客户用的就是简称优先）
-    const 认法 = await Promise.all(["姓名", "简称"].map((字段) => 按名("项目回款.客户", 名, 露客户, b, 字段)));
+    const [全称, 简称] = await Promise.all(["姓名", "简称"].map((字段) => 按名("项目回款.客户", 名, 露客户, b, 字段)));
     const 非别线 = await 非别线公海客户条件(userId);
-    const 客 = { AND: [{ OR: 认法.map(({ 关, 映射 }) => 客户段(关, b, 映射)) }, ...(非别线 ? [非别线] : [])] };
+    const 客 = { AND: [{ OR: [客户段(全称.关, b, 全称.映射), 客户段(简称.关, b, 简称.映射)] }, ...(非别线 ? [非别线] : [])] };
     if (!(await prisma.customer.count({ where: 客 }))) continue;
     if (await prisma.project.count({ where: 口.项目({ AND: [...段, { customer: { is: 客 } }] }) })) continue;
     const 有项目 = await prisma.project.count({ where: 口.项目({ AND: [{ customer: { is: 客 } }, ...(露客户 ? [露客户 as Prisma.ProjectWhereInput] : [])] }) });
