@@ -152,7 +152,9 @@ export default function PageFreshness() {
   }, [路径, 查询]);
 
   useEffect(() => {
-    const 失效 = () => {
+    const 失效 = (e: Event) => {
+      // 本页动作办成发的那种：当前页已经随回包换新，不再刷
+      if ((e as CustomEvent<{ 页已新?: boolean } | undefined>).detail?.页已新) return;
       // 缓存里的页都不可信了：到过的记录清掉，换新后重新记
       到过们.current.clear();
       空了刷.current(Date.now());

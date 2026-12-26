@@ -8,6 +8,8 @@ import { 能填结算, type 谁 } from "@/lib/enterprise/permissions";
 import { getCurrentUser } from "@/lib/auth";
 import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
 import { 处理发票识别 } from "@/lib/invoice-ocr/handle";
+import { 外贸项目 } from "@/lib/project/foreign-line";
+import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,6 +31,7 @@ export async function POST(req: Request) {
       return 我;
     },
     能录: async (人) => 能填结算(人 as 谁, await 权限组织()),
+    外贸: (projectId) => 外贸项目(prisma, projectId),
     记一次,
     识别依赖: { 认图: (图, signal) => 取识别池().认(图, "PP-OCRv6_tiny", { signal }) },
     是太忙: (e) => e instanceof 太忙,

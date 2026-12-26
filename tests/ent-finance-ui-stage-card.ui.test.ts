@@ -14,7 +14,7 @@ const 假件: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/stage-actions$/, "export const 存付款阶段Action=async(...a)=>{(window.__调||=[]).push(['存',...a]);return {ok:false,error:'各段合计 800 CNY，应收 1,000 CNY，还差 200 CNY'}};export const 改冲抵Action=async()=>({ok:true});");
-  stub(/surplus-actions$/, "export const 转抵多收=async()=>({ok:true});export const 退多收=async(...a)=>{(window.__调||=[]).push(['退',...a]);return {ok:true}};");
+  stub(/surplus-actions$/, "export const 转抵多收=async()=>({ok:true});");
   stub(/refund-actions$/, "export const 发起退款Action=async(...a)=>{(window.__调||=[]).push(['退',...a]);return {ok:true}};export const 确认退款=async()=>({ok:true});export const 作废退款单=确认退款,撤销退款确认=确认退款,退回退款Action=确认退款,撤回退款Action=确认退款,确认取消Action=确认退款,改留下金额Action=确认退款;");
   b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData as string, loader: "jsx", resolveDir: process.cwd() }));

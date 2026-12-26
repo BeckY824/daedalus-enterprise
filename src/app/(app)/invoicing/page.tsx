@@ -19,6 +19,9 @@ import InvoiceAskList from "./InvoiceAskList";
 import ReconImport from "./ReconImport";
 import "./invoicing-page.css";
 import "./board/todo.css";
+import "./board/drawer.css";
+import TodoFocus from "./board/TodoFocus";
+import { 认待办目标, 说办不了 } from "@/lib/project/finance-board/todo-target";
 import "./board/overview.css";
 import "./board/batches.css";
 import "../projects/[id]/finance/finance.css";
@@ -30,7 +33,7 @@ export const dynamic = "force-dynamic";
  * 财务板块开着时页名叫「财务」，分页签 ?tab=待办（默认）/ 总览 / 批次 / 开票；「开票」就是原来整页。
  * 不是财务 / 系统管理员的人打开这个地址给一页「没有权限」的说明（左栏也没有这一项）。读法和范围在 lib/project/invoice-list.ts
  */
-async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?: string; keyword?: string; createdFrom?: string; createdTo?: string; page?: string; pageSize?: string; tab?: string }> }) {
+async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?: string; keyword?: string; createdFrom?: string; createdTo?: string; page?: string; pageSize?: string; tab?: string; todo?: string }> }) {
   const me = await requireUser();
   const sp = await searchParams;
   const r = await 读开票页(me, { 状态: sp.status, 关键词: sp.keyword, from: sp.createdFrom, to: sp.createdTo, page: 读页码(sp.page, 1), pageSize: sp.pageSize });
@@ -38,10 +41,13 @@ async function InvoicingPage({ searchParams }: { searchParams: Promise<{ status?
   const 板块 = 财务板块开着();
   const 页 = !板块 ? null : sp.tab === "总览" || sp.tab === "批次" || sp.tab === "开票" ? sp.tab : "待办";
   if (页 && 页 !== "开票") {
+    const 待办 = 页 === "待办" ? await 读财务待办(me) : null;
+    const 目标 = 认待办目标(待办, sp.todo);
     return (
       <div className="wmod-page wmod-ctl">
         <PageHead title="财务" titleAside={<FinanceTabs 当前={页} />} />
-        {页 === "待办" ? <Todo 数据={await 读财务待办(me)} /> : 页 === "总览" ? <Overview 数据={await 读财务总览(me)} /> : <Batches />}
+        {页 === "待办" && sp.todo && <TodoFocus key={sp.todo} {...(目标?.在 ? 目标 : { 在: false, ...(await 说办不了(me, 待办, sp.todo)) })} />}
+        {页 === "待办" ? <Todo 数据={待办} /> : 页 === "总览" ? <Overview 数据={await 读财务总览(me)} /> : <Batches />}
       </div>
     );
   }

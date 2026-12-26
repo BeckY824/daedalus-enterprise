@@ -27,6 +27,7 @@ import ProjectSettle from "./ProjectSettle";
 import 只显已填 from "./OnlyFilled";
 import { 币种不同提示, FeeRows } from "./ProjectFeeRows";
 import { 合同格 } from "./ProjectContractsCard";
+import OtherCurrency from "@/components/OtherCurrency";
 import { 发票卡落点 } from "./ProjectInvoiceCard";
 import { 定位到模块 } from "./ProjectFillRequired";
 import { 折人民币后缀, OrderFxDetail } from "./OrderFx";
@@ -62,7 +63,7 @@ export const 摆金额总览卡 = (p: 项目详情): boolean => !!p.结算 && !p
 export function 预计成交行({ p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认 }: 金额格上下文) {
   if (p.钱不给) return null;
   return (
-    <div {...资料行()}>
+    <div data-amt="" {...资料行()}>
       {/* 「财务管理」开着：全站这一格叫「预计成交金额」；订单阶段置灰（以结算金额为准，服务端 改项目 也拦）。关着一个字不动 */}
       <span {...键} data-tip={p.结算 ? 预计金额名(true) : undefined}>{预计金额名(!!p.结算)}</span>
       <ProjectInlineField<钱格值> 项目号={p.id}
@@ -88,7 +89,7 @@ export function 钱组行(c: 金额格上下文) {
     <>
       {/* 折不折：钱都空 + 本节点必填里没有这几项（配了的不折，只折空的非必填项） */}
       {折钱 && (
-        <div {...资料行()}>
+        <div data-half="" {...资料行()}>
           <span {...键}>合同与财务</span>
           <Button type="link" size="small" data-testid="proj-money-fold" aria-expanded={钱展开} onClick={() => set钱展开(!钱展开)}>{钱展开 ? "收起" : "展开"}</Button>
         </div>
@@ -106,7 +107,7 @@ export function 钱组行(c: 金额格上下文) {
             编辑器={钱编辑器("定金金额")}
           />
         </div>
-        <div {...资料行()}>
+        <div {...资料行()} data-other={钱.别币 ? "" : undefined}>
           <span {...键}>合同金额</span>
           <ProjectInlineField<钱格值> 项目号={p.id}
             名="合同金额"
@@ -118,6 +119,7 @@ export function 钱组行(c: 金额格上下文) {
             编辑器={钱编辑器("合同金额")}
           />
           <折人民币后缀 们={p.合同卡?.合计.length ? p.合同卡.合计.map((x) => ({ 币: x.币种, 数: x.数 })) : 钱.contractAmount != null ? [{ 币: 钱.contractCurrency ?? p.currency ?? 默认币种, 数: 钱.contractAmount }] : []} 汇率={p.结算?.赢单汇率} testid="proj-contract-rmb" />
+          <OtherCurrency 别币={钱.别币} />
         </div>
         {p.企业版 && <ProjectSignDateRow 项目id={p.id} 订单阶段={p.phase === "订单"} 能改={字段能改("商机金额")} 行属性={资料行()} 键={键} />}
         {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).filter(([名]) => (名 === "居间费" ? p.费用显?.居间费 : p.费用显?.其他费用) ?? true).map(([名, 列]) => (

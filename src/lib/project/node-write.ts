@@ -22,6 +22,7 @@ import { 改回还原验证 } from "./lead-verify-reopen";
 import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库 } from "./nurture-plan";
 import { 进生产备货建发货单 } from "./finance-board/shipment-enter";
 import { 进方案敲定问财务 } from "./finance-board/price-ask";
+import { 节点财务待办 } from "./finance-board/todo-notice";
 
 type 落点 = { phase: string; node: string; result: string | null };
 
@@ -50,6 +51,8 @@ export type 改项目节点入参 = {
   补底价不发本人?: boolean;
   /** T-1056：导入更新、撤回导入把项目放到「生产备货」不自动建发货单、不请备货，等负责人点「需要发货」 */
   不建发货单?: boolean;
+  /** T-1237：人在页面上点出来的改节点才给财务发结清 / 取消消息 */
+  点出来的?: boolean;
 };
 
 /** 返回撤了几条自动培育计划 */
@@ -83,8 +86,9 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
       ...(留痕.reason !== undefined ? { reason: 留痕.reason } : {}),
     },
   }));
+  await 步("财务待办", () => 节点财务待办(tx, projectId, 从, 到, 留痕.userId ?? "", 留痕.at, !!入.点出来的));
   if (!入.不建发货单) await 步("发货建单", () => 进生产备货建发货单(tx, projectId, 从, 到));
-  await 步("问参考底价", () => 进方案敲定问财务(tx, projectId, 从, 到));
+  await 步("问参考底价", () => 进方案敲定问财务(tx, projectId, 从, 到, 留痕.userId));
   if (入.状态重算) { const 重算 = 入.状态重算; await 步("重算客户状态", () => 跟着项目重算(tx, 重算.开, 重算.客户ids)); }
   // F-072：节点往前推进才提醒这个项目 30 天内的点评人（总控定，E-1029「推进到下一个节点」）：往回退、只换结局不算；项目合并、导入改项目是系统批量改数据，也不算
   if (!入.不提醒点评人 && (从.phase !== 到.phase || 从.node !== 到.node) && 节点序号(到, 企业版字典) > 节点序号(从, 企业版字典)) await 步("点评后有进展", () => 点评后有进展(tx, { projectId, 谁: 留痕.userId, 事件: { 种: "节点", 到: 到.node }, ...(留痕.at ? { 现在: 留痕.at } : {}) }));

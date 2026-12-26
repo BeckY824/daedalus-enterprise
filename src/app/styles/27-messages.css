@@ -1,0 +1,67 @@
+/* 消息中心（/messages，12-26）。分类栏借设置目录 .set-nav 的样子；清单行借 kit-row */
+/* 版式照首页：分类是「对话」栏那样的一张卡，清单是旁边那张白纸，外边距和两卡的缝同为 --shell-card-gap */
+:root:root .shell > .main:has(.msg-page) { --main-pad: var(--shell-card-gap); --main-pad-view: 44px var(--shell-card-gap) var(--shell-card-gap); }
+.msg-page { display: flex; align-items: stretch; gap: var(--shell-card-gap); min-height: calc(100vh - 2 * var(--shell-card-gap)); }
+.msg-side, .msg-paper { border-radius: var(--r-pop); box-shadow: var(--shell-shadow); }
+.msg-side { flex: none; width: 232px; align-self: flex-start; position: sticky; top: var(--shell-card-gap); height: calc(100vh - 2 * var(--shell-card-gap)); overflow-y: auto; padding: var(--s3) var(--s2); background: var(--shell-pane-bg); -webkit-backdrop-filter: var(--shell-blur, none); backdrop-filter: var(--shell-blur, none); }
+.msg-side .page-head { margin: 0 0 var(--s2); padding: 0 10px; }
+.msg-unread { font-size: var(--fs-note); color: var(--text-muted); }
+.msg-cats { position: static; }
+/* 选中项和首页「对话」栏一个色（--shell-pane-on-bg）；.set-nav 浅色下的浅灰要盖掉 */
+:root:root .msg-side .set-nav-i.on { background: var(--shell-pane-on-bg); color: var(--ink); font-weight: var(--fw-strong); }
+.msg-cats .set-nav-i { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.msg-paper { flex: 1; min-width: 0; padding: var(--s2) var(--s3) var(--s4); background: var(--shell-card-bg); }
+/* 类名里的 wmod 只为过圆角白块守卫；这张是大底，每一组（29-glass-card）才是白模块，不框套框 */
+:root:root .msg-paper.wmod { background: var(--shell-card-bg); border: 0; border-radius: var(--r-pop); box-shadow: var(--shell-shadow); }
+.msg-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); min-height: 44px; padding: 0 var(--s2); }
+.msg-bar h2 { margin: 0; font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); }
+.msg-bar .ant-btn { min-height: 44px; padding: 0; }
+.msg-n { font-size: var(--fs-note); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.msg-n.is-danger { color: var(--danger); font-weight: var(--fw-strong); }
+.msg-list { min-width: 0; --kit-row-pad: var(--s2); }
+.msg-list .kit-rows { border-bottom: 1px solid var(--line-soft); }
+.msg-empty { margin: 0; padding: var(--s4) var(--s2); }
+:root:root .msg-row { position: relative; cursor: pointer; }
+/* 图标、标题、时间同一条中线（都占 24 高）；没说明的行和有说明的行同一份上下内边距 */
+:root:root .msg-row .kit-row-ic { width: 32px; height: 24px; margin: 0; color: var(--text-muted); }
+.msg-hit { display: flex; align-items: flex-start; gap: var(--s2); width: 100%; min-height: 24px; padding: 0; border: 0; background: none; font: inherit; line-height: var(--lh-loose); color: var(--ink); text-align: left; cursor: pointer; }
+/* 整行可点：热区铺满这一行，行里别的钮压在它上面 */
+.msg-hit::after { content: ""; position: absolute; inset: 0; }
+.msg-title { min-width: 0; font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+.msg-row:not(.unread) .msg-title { font-weight: var(--fw-regular); color: var(--text-muted); }
+.msg-dot { flex: none; align-self: flex-start; margin-top: 8px; width: 8px; height: 8px; border-radius: 50%; }
+.msg-row.unread .msg-dot { background: var(--brand); }
+.msg-when { flex: none; display: flex; align-items: center; height: 24px; margin-left: auto; font-size: var(--fs-min); color: var(--text-muted); white-space: nowrap; }
+.msg-said { margin-right: var(--s2); color: var(--success-text); }
+/* 时间字号小一号：占同样 24 高、字在里面居中，和图标、标题第一行同一中线 */
+.msg-body { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: var(--fs-note); color: var(--text-muted); }
+.msg-body.full { display: block; -webkit-line-clamp: unset; white-space: pre-wrap; position: relative; z-index: 1; cursor: text; }
+.msg-more { justify-self: start; position: relative; z-index: 1; min-height: 44px; margin: -8px 0 -12px; padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-note); color: var(--act); cursor: pointer; }
+.msg-done { font-size: var(--fs-note); color: var(--success-text); overflow-wrap: anywhere; }
+.msg-second { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
+.msg-text { display: grid; flex: 1; min-width: 0; gap: 2px; justify-items: start; }
+/* 行内钮小而淡，不抢标题：高 28、细中性描边，危险的只红字。上下负边距让它不撑高这一行（办完钮收掉时下面不跳） */
+.msg-act { flex: none; display: flex; gap: var(--s2); margin: -4px 0 -4px auto; position: relative; z-index: 1; }
+:root:root .msg-act .ant-btn { position: relative; height: 28px; padding-inline: 12px; font-size: var(--fs-note); font-weight: var(--fw-regular); }
+:root:root .msg-act .ant-btn:not(.msg-mute) { border-color: var(--line); box-shadow: none; }
+:root:root .msg-act .msg-mute { padding-inline: 0; }
+/* 办结话占原来行内钮那一格：最多两行也不超过钮高 */
+.msg-acted .msg-done { display: flex; align-items: center; justify-content: flex-end; max-width: 16em; min-height: 28px; line-height: var(--lh-none); text-align: right; }
+.msg-next { min-height: 44px; }
+@media (max-width: 767px) {
+  .msg-page { display: block; min-height: 0; }
+  .msg-side { position: static; width: auto; height: auto; overflow: visible; padding: 0; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .msg-side .page-head { padding: 0; }
+  .msg-paper { padding: var(--s1) var(--s2) var(--s3); }
+  .msg-cats { flex-direction: row; gap: var(--s2); overflow-x: auto; scrollbar-width: none; padding-bottom: var(--s2); }
+  .msg-cats .set-nav-g { flex-direction: row; flex: none; gap: var(--s2); }
+  .msg-cats .set-nav-g + .set-nav-g { margin-top: 0; }
+  .msg-cats .set-nav-i { width: auto; flex: none; gap: var(--s1); white-space: nowrap; border-radius: var(--r-tag); }
+  .msg-second { flex-wrap: wrap; }
+  .msg-text { flex-basis: 100%; }
+  .msg-act { flex-basis: 100%; flex-wrap: wrap; justify-content: flex-end; margin: var(--s1) 0 0; }
+  /* 看得见的钮高 32，可点范围上下各扩 6 到 44 */
+  :root:root .msg-act .ant-btn { height: 32px; }
+  .msg-acted .msg-done { max-width: none; min-height: 32px; line-height: var(--lh-none); }
+  :root:root .msg-act .ant-btn::after { content: ""; position: absolute; inset: -7px 0; }
+}

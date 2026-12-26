@@ -1,5 +1,5 @@
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 读财务挂载 } from "./finance/load";
+import { 读财务挂载 } from "./finance/load"; import { 读验收日格 } from "@/lib/project/finance-board/accept-day";
 import { 时限标签, 读进程段, 可选联系人of, 记沟通联系人of, 主联系人看不到of } from "./load-process";
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { 下一步墙钟 } from "@/lib/project/next-step-time";
@@ -11,7 +11,7 @@ import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } fro
 import { 只读客户 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 项目收藏了吗 } from "@/lib/favorites";
-import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能申请入组, 入组申请状态, 申请已过期, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
+import { 项目业务线 } from "@/lib/enterprise/assign-line"; import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能申请入组, 入组申请状态, 申请已过期, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
 import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
 import { 是导入项目 } from "@/lib/project/imported-db";
 import { 负责人候选 } from "@/lib/owners";
@@ -46,7 +46,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 负责人可推 } from "@/lib/project/org-rules";
 import { 事务里负责人的口径, 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
 import { 底价谁填, 商机漏底价 } from "@/lib/project/base-price-required";
-import { 结算格of, 费用卡取 } from "@/lib/project/settle-card";
+import { 结算格of, 费用卡取, 确认后提成取 } from "@/lib/project/settle-card";
 import { 读算法包, 其他费用已迁出 } from "@/lib/project/fee-algo"; import { 结算开着 } from "@/lib/project/settle-switch"; import { 关着可开票格of } from "@/lib/project/invoice-closed";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 不算接手的字们, 记沟通要下一步时间 } from "@/lib/project/timeout";
@@ -444,7 +444,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 缺联系方式 = 露资料 && 必填差?.includes("主联系人") ? 所属联系人缺联系方式(await 必填数据()) : null;
   // 推进必填里的财务项（T-0573）：停在首款到账 / 尾款结算、财务确认开着时，页面说清还差哪项、在等谁；关着 = null、不查库
   const 财务挂 = 企业 && !公海 && !创建只读 ? await 读财务挂载({ me, 规则, org, p }) : {}; // 财务板块各卡也从这里来（finance/load.ts）
-  const 必填 = 必填差 ? { 配了: 节点必填(规则, p.node), 还差: 必填差, ...(存一下就推 ? { 存一下就推 } : {}), ...(缺联系方式 ? { 缺联系方式 } : {}), ...(必填差.includes("底价") ? { 底价: 底价谁填(me, p, org, 叫(p.ownerId), (await 事务里负责人的口径(prisma, p.ownerId)).口径) } : {}) } : null;
+  const 必填 = 必填差 ? { 配了: 节点必填(规则, p.node), 还差: 必填差, ...(存一下就推 ? { 存一下就推 } : {}), ...(缺联系方式 ? { 缺联系方式 } : {}), ...(必填差.includes("底价") ? { 底价: 底价谁填(me, p, org, 叫(p.ownerId), (await 事务里负责人的口径(prisma, p.ownerId)).底价视同) } : {}) } : null;
   // 记沟通时预演回收日（10-30 P0-2，lib/enterprise/recycle-text.ts 预演回收日）：给起点日和这个进程的天数，浏览器按同一个算法算。
   // 配了必填的进程记完可能自动推到下一个进程（天数跟着换），算不准就不给，界面不显示那一句
   const 回收天数 = 企业 && 要下一步 && 回收日 && !必填 && !验证不收 ? 节点超时天数(规则, p.node, 字典, 回收线) : null;
@@ -525,7 +525,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     成交钱: { dealDemand: 公海文字打码(p.dealDemand, !!p.customer.pool), contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee, ...(结算开着() ? {} : { 关着可开票: 关着可开票格of({ ...p, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency }, undefined) }) },
     可开票手改: p.invoiceAmountOverride,
     // 结算卡（金额第一刀·界面 1212A-67D）：「财务管理」关着 / 创建人只读视图 = 不传，页面和现在一样；底价只给看得到提成卡或能填结算的人
-    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma, await 读算法包([p.id]), 费用卡取(me), !!提成?.隐底价) } : {}),
+    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma, await 读算法包([p.id]), 费用卡取(me), !!提成?.隐底价, 确认后提成取(me)) } : {}),
     // 合同状态库里空的给 null（界面写「—」）
     项目新字段: {
       ...(权限?.("痛点标注") !== "藏" ? { painPoints: 公海文字打码(p.painPoints, !!p.customer.pool) } : {}),
@@ -566,7 +566,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 老库存的「暂未确认」这类占位按没选显示「—」（11-11）
     值: Object.fromEntries(项目画像项.map((项) => [项.键, 项.多选 ? 存的需求 : 去空(p[项.键])])) as 项目画像["值"],
   };
-  const 项目附件 = 企业 && (露资料 || 自己干活) && !隔级遮 ? await 项目附件入口(p.id) : null;
+  const 项目附件 = 企业 && (露资料 || 自己干活) && !隔级遮 ? await 项目附件入口(p.id).then((入) => 入 && { ...入, ...(项目业务线(p, org?.成员) === "外贸" ? { 外贸: true } : {}) }) : null;
   // 企业版沟通记录的截图、录音（F-跟进-07）：和沟通记录同一个口径（露客户才给）；传 = 记这条的本人或能改沟通的，删 = 能改沟通的（api/attachments/access.ts 认沟通）
   // 记在本项目客户名下的，或记在别的客户名下、那位客户我也看得到的才给（11-24 审查后改）：关联客户带进来的那几条，
   // 附件接口 认沟通 用带限定的 followUp 查（FollowUp 跟客户走，lib/team-scope.ts），看不到那位客户就拒——
@@ -620,7 +620,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   */
   const 留痕数 = 概况 ? 概况.条数 : p.logs.length < 留痕取几条 ? p.logs.length : await prisma.projectNodeLog.count({ where: { projectId: p.id } }); const 删入口 = 企业 && !占位 && !me.视图由 && 能删除(me, org, 公海 ? null : p.ownerId); const 删除头 = 企业 ? await 读删除头(me, org, "project", p.id) : { 删除设定: null, 在途删除: undefined, 不出删除: false };
   const 详情: 项目详情 = {
-    收藏了: await 项目收藏了吗(me.id, id),
+    收藏了: 企业 ? undefined : await 项目收藏了吗(me.id, id), // 企业版只剩客户那一颗星（E-1613）
     id: p.id, name: 公海名打码(p.name, !!p.customer.pool), remark: 码(p.remark), amount: 钱遮 ? 0 : p.amount, currency: p.currency,
     // 名字整串是号码、客户在公海：页头和提示用打码名，name 仍是原值（编辑、转给会写回）
     客户在公海: !!p.customer.pool,
@@ -679,7 +679,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 最近放回认的是不限条数的放回留痕；系统超时收回的操作人是「系统」，不算我；没留痕的老数据按原负责人认
     放回的是我: 公海 && (最近放回 ? 最近放回.userId === me.id : 上一任 === me.id),
     balanceSettled: p.balanceSettled, balanceSettledBy: 叫(p.balanceSettledById), balanceSettledAt: p.balanceSettledAt?.toISOString() ?? null,
-    acceptancePassed: p.acceptancePassed, acceptancePassedBy: 叫(p.acceptancePassedById), acceptancePassedAt: p.acceptancePassedAt?.toISOString() ?? null,
+    acceptancePassed: p.acceptancePassed, acceptancePassedBy: 叫(p.acceptancePassedById), acceptancePassedAt: p.acceptancePassedAt?.toISOString() ?? null, ...(企业 ? await 读验收日格(p) : {}),
     // 已开票（12-15 第三批）：企业版才有；创建人只读不下发（E-1122，和金额同类，记录里还带负责人名）；能不能勾 / 取消按 lib/project/invoiced.ts（服务端 勾已开票 再判一遍）
     ...(企业 && !钱遮 ? { 已开票: await 已开票格of(me, org, (await 改写已开票列([p]))[0], 叫(p.invoicedById)) } : {}), ...(企业 && (开票按金额开着() || 迁出其他费用) ? { 费用显: { ...费用口径of(), 其他费用: 费用口径of().其他费用 && !迁出其他费用 } } : {}), // 费用显：居间费 / 其他费用摆不摆（金额第二刀 F；其他费用已迁成自定义字段 T-0499 也不摆）
     // 金额待核（E-658 二）：企业版才有；角标谁都看得到，切换只给系统管理员（服务端 切金额待核 再判一遍）

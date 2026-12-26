@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Button, Form, Grid, Row as 栅, Select } from "antd";
 import { useViewAs, ViewOnlyArea } from "@/components/ViewAsContext";
 import { SchemeBar, WhyOff } from "@/components/SchemeC";
@@ -166,14 +167,15 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
 
   return (
     <div className="member-drawer-body" data-testid="member-drawer">
+      <div className="member-drawer-scroll">
       {行 && (
-        <div className="member-drawer-head">
+        <div className="member-drawer-head wmod kit-mod">
           <UserCell name={行.name} size={44} />
           <span className="member-drawer-login">登录名 {行.email}</span>
           <nav className="member-drawer-stats" aria-label="名下">
-            <a href={`/customers?${人参}`}>{b.customer} {行.customerCount}</a>
-            {项目数 !== null && <a href={`/projects?${人参}`}>项目 {项目数}</a>}
-            {行.待认领 !== undefined && <a href={`/projects?pc=1&${人参}`}>待认领 {行.待认领}</a>}
+            <Link href={`/customers?${人参}`}>{b.customer} {行.customerCount}</Link>
+            {项目数 !== null && <Link href={`/projects?${人参}`}>项目 {项目数}</Link>}
+            {行.待认领 !== undefined && <Link href={`/projects?pc=1&${人参}`}>待认领 {行.待认领}</Link>}
             <span>跟进 {行.followCount}</span>
           </nav>
         </div>
@@ -181,7 +183,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
       {行 && !能动 && <p className="muted">{组织人 ? "你不能改他的部门、角色和上级（总管理、管理员只有账号管理员能动）。" : 只能取消只看 ? "已停用的成员不在组织架构里，先恢复再改；「只看某人」可以直接取消。" : "已停用的成员不在组织架构里，先恢复再改。"}</p>}
       {错 && <SchemeBar kind="err" label="没存上" role="alert" testid="member-drawer-err">{错}</SchemeBar>}
       {环境.isAdmin && (
-        <section className="member-drawer-sec" aria-label="账号">
+        <section className="member-drawer-sec wmod kit-mod" aria-label="账号">
           <h4>账号</h4>
           <Form form={账号.form} layout={手机 ? "vertical" : "horizontal"} labelCol={手机 ? undefined : { flex: "96px" }} wrapperCol={手机 ? undefined : { flex: "1 1 0" }} labelAlign="left" labelWrap colon={false} component="div">
             <栅><MemberFields editing={行} 账号={账号} 用邮箱登录={环境.用邮箱登录} 按业务角色={环境.按业务角色} span={24} /></栅>
@@ -190,7 +192,8 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
         </section>
       )}
       {(组织人 || (新 && 能动)) && (
-        <div className="member-drawer-form">
+        <div className="member-drawer-form wmod kit-mod">
+          <h4>归属</h4>
           <label><span>部门</span>
             <Select data-set-id="org.member.dept" aria-label={`${称} 的部门`} disabled={禁} value={草.deptId ?? "__无"} onChange={(v) => set草({ ...草, deptId: v === "__无" ? null : v })}
               labelRender={({ value: v }) => 名.get(String(v)) ?? "未分部门"} options={[{ value: "__无", label: "未分部门" }, ...部门选项]} />
@@ -213,9 +216,10 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
           {只看格}
         </div>
       )}
-      {只能取消只看 && <div className="member-drawer-form">{只看格}</div>}
-      {行 && <ViewOnlyArea><div className="member-drawer-flags">{旗们(行, true)}</div></ViewOnlyArea>}
-      <div className="member-drawer-foot">
+      {只能取消只看 && <div className="member-drawer-form wmod kit-mod">{只看格}</div>}
+      {行 && <ViewOnlyArea><div className="member-drawer-flags wmod kit-mod">{旗们(行, true)}</div></ViewOnlyArea>}
+      </div>
+      <div className="member-drawer-foot kit-foot">
         {行 && 能停 && 行.active && <Button data-set-id="members.act.memberstab3" danger loading={清点中 === 行.id} onClick={() => 停用(行)}>{环境.isAdmin ? "停用" : "办离职"}</Button>}
         {行 && !行.active && 环境.isAdmin && <Button data-set-id="members.act.memberstab4" loading={恢复中 === 行.id} disabled={恢复中 !== null} onClick={() => 恢复(行)}>恢复</Button>}
         <span className="member-drawer-gap" />

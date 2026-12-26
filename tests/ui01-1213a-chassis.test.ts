@@ -10,8 +10,8 @@ const 样 = (n: string) => 读(`src/app/styles/${n}`);
 
 describe("UI-01 · 1-五 深色（现在的页面仍走 token）", () => {
   it("全周期漏斗 / 渠道漏斗 / 预警点 / 滚动条都吃底盘 token，没有写死回浅色值", () => {
-    expect(样("06-visual-system.css")).toMatch(/\.pfun-bar \{[^}]*background: var\(--funnel-bar\)/);
-    expect(样("08-lists.css")).toContain(".chan-fun-l0 { background: var(--funnel-l0); }");
+    expect(样("06-visual-system.css")).toMatch(/\.pfun-c3 \{ fill: var\(--chart-blue-3\); \}/);
+    expect(样("08-lists.css")).toContain(".chan-fun-l0 { background: var(--chart-blue-2); }");
     expect(样("14-cust-detail-d.css")).toMatch(/\.chan-dot\.is-warn \{ background: var\(--warn-mark\); \}/);
     expect(样("04-common.css")).toContain("background: var(--scrollbar-thumb);");
     expect(读("src/app/dark.css")).toMatch(/--funnel-bar-p: 55%;/);
@@ -32,11 +32,10 @@ describe("1-一-3 卡点「级别与影响」一行省略", () => {
 });
 
 describe("1-一-4 漏斗极小值", () => {
-  it("全周期漏斗最小宽 4px、圆角 4px，不被 8px 圆角压成圆点", () => {
-    const 池 = 样("16-pool.css");
-    const m = /\.pfun-now \.pfun-bar \{([^}]*)\}/.exec(池);
-    expect(m?.[1]).toMatch(/min-width: 4px/);
-    expect(m?.[1]).toMatch(/border-radius: 4px/);
+  it("全周期漏斗有数就至少占一点、圆角 4px，0 不画", () => {
+    const 漏 = 读("src/app/(app)/overview/ProjectFunnel.tsx");
+    expect(漏).toMatch(/Math\.max\(\(n \/ 头\) \* 100, 5\)/);
+    expect(漏).toMatch(/g\.count > 0 && <rect [^\n]*rx="4"/);
   });
 });
 

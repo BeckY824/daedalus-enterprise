@@ -26,7 +26,7 @@ import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 公海脱敏, 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 公海打码文字 } from "@/lib/pool-phone-mask";
+import { 公海打码文字, 名字数字串 } from "@/lib/pool-phone-mask";
 import { 别线公海只给名, 别线公海客户条件, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -96,6 +96,8 @@ export type 怎么找 = {
   号码?: string;
   /** 名字只按开头比（模糊找时只剩一个字的姓：「王总」→「王」） */
   开头?: boolean;
+  /** 只要名字整串就是这个号码的客户（按号码没找到时再比名字，T-1232）。整串相等才算，片段不认，免得逐位试出打码的号 */
+  整号名?: string;
   /** 问的人（号码藏不藏按他算；不走 cookie 的入口必须传） */
   我?: string;
   /** 按客户版号码出口（T-0527）：联系人号码按所属客户走，隔级才看得到的客户一律藏；不给 = 按 号 */
@@ -306,7 +308,8 @@ async function 找客户(词: string, 法: 怎么找) {
 }
 
 async function 一轮(词: string, 号: (p: string | null) => string | null, 叫: (v: string) => string, 法: 怎么找): Promise<别处命中[]> {
-  const [客户全, 其余] = await Promise.all([找客户(词, 法), 名字在别处(词, 号, 法)]);
+  const [客户查, 其余] = await Promise.all([找客户(词, 法), 法.整号名 ? [] : 名字在别处(词, 号, 法)]);
+  const 客户全 = 法.整号名 ? 客户查.filter((c) => 名字数字串(客户显名(c)) === 法.整号名) : 客户查;
   const 我 = 法.我;
   const out: 别处命中[] = [];
   const 别线 = 我 ? await 别线公海只给名(我, 客户全.filter((c) => c.pool).map((c) => c.id)) : new Set<string>();
@@ -344,7 +347,11 @@ export async function 找人详(名: string, 号: (p: string | null) => string |
   const 号码 = 像号码(q);
   if (号码) {
     if (await 号码藏着(我)) return { 命中: [], 号码, 号码藏着: true };
-    return { 命中: await 一轮(q, 号, 叫, { 号码, 我, 按客户 }), 号码 };
+    let 命中 = await 一轮(q, 号, 叫, { 号码, 我, 按客户 });
+    // 名字本身是一串号码的客户：号码栏对不上时比一次名字。看不到的照样查不到，名字照旧打码
+    const 整号名 = 名字数字串(q);
+    for (const 词 of !命中.length && 整号名 ? new Set([q, 整号名]) : []) if ((命中 = await 一轮(词, 号, 叫, { 我, 按客户, 整号名 })).length) break;
+    return { 命中, 号码 };
   }
   const 原样 = await 一轮(q, 号, 叫, { 我, 按客户 });
   if (原样.length) return { 命中: 原样 };
@@ -360,10 +367,10 @@ export async function 找人详(名: string, 号: (p: string | null) => string |
  * 口径不变：只说「当前可访问范围内」，不说库里没有；但写明比过哪些、要确认全公司有没有人在跟该怎么做。
  * run.ts 搜空时换掉模型那段话用的也是它（模型的话可能带无依据的断言，不流出去）
  */
-export function 没找到话(找的: string, 按号码: boolean): string {
+export function 没找到话(找的: string, 按号码: boolean, 含项目 = false): string {
   const 查过 = 按号码
     ? "按号码比了客户名下的手机、座机和 WhatsApp、联系人电话、线索、渠道（已去掉空格、横杠、+86，只给一段也比）"
-    : "按名字比了客户（名称、公司、简称）、联系人、渠道、线索、同事，也试了去掉称呼和公司后缀的写法";
+    : `按名字比了客户（名称、公司、简称）、${含项目 ? "项目、" : ""}联系人、渠道、线索、同事，也试了去掉称呼和公司后缀的写法`;
   return (
     `当前可访问范围内未找到${找的}（${查过}）。记录可能不存在，也可能不在你的可见范围内，无法据此区分。` +
     `要确认全公司有没有人在跟：用这个${按号码 ? "号码" : "名字"}新建线索时系统会做全公司查重，撞了会提示原负责人。` +

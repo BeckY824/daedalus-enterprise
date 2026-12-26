@@ -311,6 +311,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise/merge-request.ts": "误中：项目回款（entProjectPayment）的 amount，不是项目金额",
     "src/lib/agent/project-tools.ts": "误中：项目回款的 amount",
     "src/lib/enterprise-import/apply.ts": "C：导入写入侧；这里命中的 amount: true 是商机预览读数，不是展示金额",
+    "src/lib/project/edit-seen.ts": "编辑项目防互相盖掉（T-1222）：合同金额只列进连格组、按原值比对有没有被别人改过（撞车提示里回的也是这一格原值），不取项目金额做展示或合计",
     "src/lib/project/recon-import.ts": "核对表导入（T-0576）：读合同金额只作写前校验和核对有没有人改过，不展示、不合计",
     "src/lib/project/recon-steps.ts": "核对表写入、撤回（T-0576）：改合同金额的写入口、快照和日志，不合计",
     "src/lib/project/amount-mask.ts": "遮金额（E-1266）：只把金额 / 合同金额 / 结算各列在读出来的行上清零，不取数、不做展示（并车 1213-t2）",
@@ -331,14 +332,16 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
   // 补扫 scripts/（12-12 审查 A 单：脚本里自己取项目金额也要登记）
   const 全 = [...扫(path.join(ROOT, "src")), ...扫(path.join(ROOT, "scripts"))].map((f) => ({ 相对: path.relative(ROOT, f), 文: fs.readFileSync(f, "utf8") }));
   const 已接仍直读: Record<string, { 处: number; 因: string }> = {
-    "src/app/(app)/customers/[id]/project-zone.ts": { 处: 2, 因: "客户页项目列表 select（结算三列随开关一起带上，展示走唯一函数）；清看不到项目的金额里置空合同金额（遮钱，不取数）" },
+    "src/app/(app)/customers/[id]/project-zone.ts": { 处: 3, 因: "客户页项目列表 select（结算三列随开关一起带上，展示走唯一函数）；清看不到项目的金额里置空合同金额（遮钱，不取数）；给 换合同合计 传空值占位，不读" },
     "src/app/(app)/overview/project-stats.ts": { 处: 10, 因: "类型 / 内存分组的 _sum.amount 结构（已是展示金额）、后售行 select（随开关带结算三列）、遮金额分组的组类型（E-1266，遮的那批记 0），取数都经唯一函数与 SQL 孪生" },
     "src/lib/enterprise/channel-stats-db.ts": { 处: 2, 因: "取渠道底 select（随开关带结算三列，合计走 合计金额）；渠道投入表 amount 不是项目金额" },
     "src/lib/agent/tools.ts": { 处: 11, 因: "签约记录 / 回款表 amount 不是项目金额（6 处）；创建人遮钱列名单；list_projects select 随开关带结算三列；创建人只读遮钱（含结算三列）" },
     "src/lib/project/commission-db.ts": { 处: 3, 因: "固定实际提成的 select 与参数类型、固定实际提成函数的项目参数类型（67C 第三轮带币种）：固定时的成交金额口径归 C 单（加「已确认」门），读卡已走 订单展示金额含来源" },
+    "src/lib/project/commission-formula-calc.ts": { 处: 4, 因: "提成公式的「合同金额」「可开票金额」两项要的就是合同金额本身（T-0699），走 合同金额们of / 可开票金额()；成交金额由调用方走 订单展示金额 传进来" },
     "src/lib/project/contract-seed.ts": { 处: 10, 因: "T-0399 带入现有订单合同的脚本逻辑：读项目上的合同金额 / 币种做范围判断和写合同行，前后对比里再走唯一函数算展示金额；一次性数据脚本，不是各处金额的取数入口" },
     "src/lib/project/settle-history.ts": { 处: 8, 因: "67E 历史迁移脚本：按 amount / 合同金额分档写结算列（只读旧列、不做展示），只在迁移时跑一次，不是各处金额的取数入口" },
     "src/lib/project/finance-board/cancel-db.ts": { 处: 1, 因: "确认取消（T-1056）：读合同明细表生效行按币种合计，只作留下金额的上限校验（写入侧），不展示合同金额" },
+    "src/lib/project/finance-board/todo-detail.ts": { 处: 1, 因: "财务对照面板（T-1241）：读退款表的 amount 算退完还剩多少，不是项目金额" },
     "src/lib/project/finance-board/stage-card.ts": { 处: 2, 因: "付款阶段卡（T-1056）：读回款表、发票表的 amount（到账和开票明细），不是项目金额" },
     "src/lib/project/finance-board/change-guard.ts": { 处: 5, 因: "改合同的闸（T-1056）：只判改之前是不是 0、是不是没填，改之后是不是正数，决定放不放、调不调付款阶段；比合计走 取项目合同金额，不展示" },
     "src/lib/project/finance-board/invoice-ask-db.ts": { 处: 3, 因: "开票卡（T-1056）：三处读的是合同明细表（应收上限的分币种行）、发票表（已开）、回款表（已到账）的 amount，只作超额提醒，不是项目合同金额；项目上那一格经 合同格列 / 取项目合同金额 交给 应收of" },
