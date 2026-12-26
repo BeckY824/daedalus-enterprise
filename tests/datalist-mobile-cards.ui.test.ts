@@ -61,7 +61,7 @@ it("390 宽：不画横滚表格，一行一张卡；页面不横滚、卡片不
       const 卡 = [...document.querySelectorAll<HTMLElement>(".dl-card")];
       const 名 = document.querySelector<HTMLElement>(".dl-card-name")!;
       const 表 = document.querySelector<HTMLElement>(".ant-table");
-      const 行高 = parseFloat(getComputedStyle(名).lineHeight) || 名.offsetHeight;
+      const 行高 = parseFloat(getComputedStyle(名.querySelector("a") ?? 名).lineHeight) || 名.offsetHeight; // 名字是链接时那一行有意高 44（点得着，UI-1226），按链接自己的行高算是不是一行
       return {
         卡数: 卡.length,
         页横滚: document.documentElement.scrollWidth > window.innerWidth,

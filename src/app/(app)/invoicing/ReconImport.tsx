@@ -113,7 +113,7 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
     try {
       for (;;) {
         const r = await 写核对表一段(id);
-        if (!r.ok) throw new Error(r.error);
+        if (!r.ok) { if (r.不能写) set步({ 在: "选表" }); throw new Error(r.error); } // 不许接着写的回列表，那里能撤
         set步({ 在: "写", id, 果: r });
         if (r.完了) return;
       }
@@ -173,10 +173,11 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
                       <div className="recon-acts">
                         <Button size="small" danger disabled={忙 || b.在动 || !!b.不能撤} onClick={() => { set撤谁(b.id); set原因(""); }}>{撤中 ? "接着撤" : "撤回"}</Button>
                         {b.状态 === "写完了" && <Button size="small" disabled={忙} onClick={() => void 做(() => 写(b.id))}>{b.没写步 > 0 ? "看没写成的" : "看结果"}</Button>}
-                        {未写 && <Button size="small" type="primary" disabled={忙 || b.在动} onClick={() => void 做(() => 写(b.id))}>接着写</Button>}
+                        {未写 && <Button size="small" type="primary" disabled={忙 || b.在动 || !!b.不能写} onClick={() => void 做(() => 写(b.id))}>接着写</Button>}
                         {b.不能撤 && <span className="recon-note">{b.不能撤}</span>}
                       </div>
                     )}
+                    {b.不能写 && <p className="recon-note">{b.不能写}</p>}
                     {撤谁 === b.id && (
                       <div className="recon-undo">
                         <Input aria-label="撤回原因" maxLength={100} placeholder="撤回原因（必填）" value={原因} onChange={(e) => set原因(e.target.value)} />

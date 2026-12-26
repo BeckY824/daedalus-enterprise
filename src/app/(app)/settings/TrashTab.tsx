@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Dropdown, Input, Select, Table, Tag, Typography } from "antd";
-import { EllipsisOutlined } from "@ant-design/icons";
+import { Button, Dropdown, Input, Pagination, Select, Table, Tag, Typography } from "antd";
+import { EllipsisOutlined } from "@/components/icons";
 import { LongTable, 每页 } from "./LongTable";
+import DataListCards, { 全列手机卡 } from "@/components/DataListCards";
+import type { 列 } from "@/components/DataList";
+import { useNarrow } from "@/lib/roster";
 import { smartTime } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
 import { useViewAs } from "@/components/ViewAsContext";
@@ -36,6 +39,7 @@ export default function TrashTab() {
   const [词, set词] = useState("");
   const [类, set类] = useState<回收站条目["表"] | "">("");
   const [页, set页] = useState(1);
+  const 窄 = useNarrow("(max-width: 767px)");
   const 叫 = (t: 回收站条目["表"]) => ({ Customer: b.customer, Project: "项目", Contact: "联系人", FollowUp: "沟通记录" })[t];
   const 连带话 = (c: NonNullable<回收站条目["连带"]>) =>
     [c.联系人 && `${c.联系人} 位联系人`, c.项目 && `${c.项目} 个项目`, c.沟通记录 && `${c.沟通记录} 条沟通记录`].filter(Boolean).join("、");
@@ -124,6 +128,47 @@ export default function TrashTab() {
     </Dropdown>
   );
 
+  const 时间格 = (v: string, r: 回收站条目) => (
+    <>
+      {smartTime(new Date(v))}
+      <Typography.Text type={!r.有已确认回款 && !r.进了批次 && !r.有低价记录 && r.剩几天 <= 3 ? "danger" : "secondary"} style={{ display: "block", fontSize: 12 }}>
+        {r.有已确认回款 ? <><span className="set-trash-nobr">有已确认的回款，</span><span className="set-trash-nobr">不会自动清</span></> : r.进了批次 ? <><span className="set-trash-nobr">进了平台结算批次，</span><span className="set-trash-nobr">不会自动清</span></> : r.有低价记录 ? <><span className="set-trash-nobr">有低价成交记录，</span><span className="set-trash-nobr">不会自动清</span></> : `还剩 ${r.剩几天} 天`}
+      </Typography.Text>
+    </>
+  );
+  const 操作格 = (r: 回收站条目) => r.已并入 ? (
+    // 已并入的：两颗都灰着，悬停 / 点一下说只能在 A 上撤回
+    <WhyOff why={r.表 === "Contact" ? `已合成进「${r.已并入.名}」，只能在「${r.已并入.名}」所在的客户上撤回合成` : `只能在「${r.已并入.名}」上撤回合并`} placement="topRight" className="mrg-trash-acts mrg-trash-off" testid="trash-merged-acts">
+      <Button className="lt-hit" disabled>恢复</Button>
+      {能真删 && <span className="mrg-trash-x">{更多钮(r, true)}</span>}
+    </WhyOff>
+  ) : (
+    <span className="set-trash-acts">
+      <WhyOff why={r.客户?.也删了 && `先恢复${b.customer}「${r.客户.name}」`}><Button data-set-id="trash.act.trashtab2"
+        className="lt-hit"
+        loading={忙 === r.id}
+        disabled={视图中 || !!r.客户?.也删了}
+        onClick={() => 恢(r)}
+      >
+        恢复
+      </Button></WhyOff>
+      {能真删 && 更多钮(r, !!视图中 || 忙 === r.id)}
+    </span>
+  );
+  // 手机：一条一张卡（列表页同一套手机卡），名字占一整行、写全
+  const 卡列: 列<回收站条目>[] = [
+    { key: "name", title: "名称", render: (_, r) => <span>{r.名称 || "（没写内容）"}</span> },
+    { key: "type", title: "类型", render: (_, r) => <Tag style={{ marginInlineEnd: 0 }}>{叫(r.表)}</Tag> },
+    { key: "cust", title: b.customer, render: (_, r) => r.客户 ? `${r.客户.name}${r.客户.也删了 ? "（也在回收站里）" : ""}` : null },
+    { key: "merged", title: "已并入", render: (_, r) => r.已并入 ? <span data-testid="trash-merged">→ {r.已并入.名}</span> : null },
+    { key: "with", title: "连带", render: (_, r) => (r.连带 && 连带话(r.连带)) || null },
+    { key: "deletedAt", title: "删除时间", render: (_, r) => <span>{时间格(r.deletedAt, r)}</span> },
+    { key: "act", title: "", render: (_, r) => 操作格(r) },
+  ];
+  const 排好 = 已并入沉底(列出);
+  const 出卡 = 窄 && 行 !== null && 排好.length > 0;
+  const 页内 = Math.min(页, Math.max(1, Math.ceil(排好.length / 每页)));
+
   return (
     <>
       <Typography.Paragraph type="secondary" style={{ marginBottom: 14 }}>
@@ -135,6 +180,12 @@ export default function TrashTab() {
         <Input.Search data-set-id="trash.search" aria-label="按名称搜回收站" className="ml-search" placeholder={`名称 / ${b.customer}`} allowClear value={词} onChange={(e) => { set词(e.target.value); set页(1); }} />
         {行 && !读不到 && <span className="ml-count" role="status">共 {列出.length} 条</span>}
       </>}>
+      {出卡 ? (
+        <div className="set-trash-cards">
+          <DataListCards<回收站条目> 行={排好.slice((页内 - 1) * 每页, 页内 * 每页)} 卡={全列手机卡(卡列, { 名: "name", 空不画: true })} 列={卡列} 亮={[]} 去={() => {}} />
+          <Pagination className="set-trash-page" current={页内} pageSize={每页} total={排好.length} onChange={set页} showSizeChanger={false} hideOnSinglePage />
+        </div>
+      ) : (
       <Table<回收站条目> data-set-id="trash.table"
         className="set-trash-table"
         rowClassName={(r) => (r.已并入 ? "set-trash-merged" : "")}
@@ -144,7 +195,7 @@ export default function TrashTab() {
         // 1024 宽（正文 494）表格伸出正文 42px、长名字 64px。现在名称列分剩下的宽、放不下省略号。是 bug 修复，所有主题都生效
         tableLayout="fixed"
         loading={行 === null}
-        dataSource={已并入沉底(列出)}
+        dataSource={排好}
         pagination={{ pageSize: 每页, current: 页, onChange: set页, showSizeChanger: false, hideOnSinglePage: true }}
         locale={{
           emptyText: 读不到 ? (
@@ -181,41 +232,17 @@ export default function TrashTab() {
             dataIndex: "deletedAt",
             // 132：「有已确认的回款，」一整句放得下（两行、第二行「不会自动清」），不会折成三行 / 孤字
             width: 132,
-            render: (v: string, r) => (
-              <>
-                {smartTime(new Date(v))}
-                <Typography.Text type={!r.有已确认回款 && !r.进了批次 && !r.有低价记录 && r.剩几天 <= 3 ? "danger" : "secondary"} style={{ display: "block", fontSize: 12 }}>
-                  {r.有已确认回款 ? <><span className="set-trash-nobr">有已确认的回款，</span><span className="set-trash-nobr">不会自动清</span></> : r.进了批次 ? <><span className="set-trash-nobr">进了平台结算批次，</span><span className="set-trash-nobr">不会自动清</span></> : r.有低价记录 ? <><span className="set-trash-nobr">有低价成交记录，</span><span className="set-trash-nobr">不会自动清</span></> : `还剩 ${r.剩几天} 天`}
-                </Typography.Text>
-              </>
-            ),
+            render: (v: string, r) => 时间格(v, r),
           },
           {
             title: "",
             width: 96,
             align: "right",
-            render: (_, r) => r.已并入 ? (
-              // 已并入的：两颗都灰着，悬停 / 点一下说只能在 A 上撤回
-              <WhyOff why={r.表 === "Contact" ? `已合成进「${r.已并入.名}」，只能在「${r.已并入.名}」所在的客户上撤回合成` : `只能在「${r.已并入.名}」上撤回合并`} placement="topRight" className="mrg-trash-acts mrg-trash-off" testid="trash-merged-acts">
-                  <Button className="lt-hit" disabled>恢复</Button>
-                  {能真删 && <span className="mrg-trash-x">{更多钮(r, true)}</span>}
-              </WhyOff>
-            ) : (
-              <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
-                <WhyOff why={r.客户?.也删了 && `先恢复${b.customer}「${r.客户.name}」`}><Button data-set-id="trash.act.trashtab2"
-                  className="lt-hit"
-                  loading={忙 === r.id}
-                  disabled={视图中 || !!r.客户?.也删了}
-                  onClick={() => 恢(r)}
-                >
-                  恢复
-                </Button></WhyOff>
-                {能真删 && 更多钮(r, !!视图中 || 忙 === r.id)}
-              </span>
-            ),
+            render: (_, r) => 操作格(r),
           },
         ]}
       />
+      )}
       </LongTable>
       {提示条}
       {后果框}

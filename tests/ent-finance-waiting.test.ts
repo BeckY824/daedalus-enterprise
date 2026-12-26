@@ -65,10 +65,12 @@ async function 造五类(n: number, 发起人 = 销售) {
 const 五题 = ["开票申请等处理", "到账等确认", "退款等确认", "改合同等审", "发货等放行"].map((x) => `${x}：编造订单一`).sort();
 
 describe("没人处理", () => {
-  it("财务身份的提醒直达财务页：开票到开票页签，其余四类到待办页签", async () => {
+  it("财务身份的提醒直达财务页：都到待办页签、带上是哪一条", async () => {
     await 造五类(0);
     await 财务提醒扫一遍(第(2)); await 财务提醒扫一遍(第(3));
-    const 去 = (题: string) => `/invoicing?tab=${encodeURIComponent(题.startsWith("开票申请") ? "开票" : "待办")}`;
+    // T-1237 起链接带 todo=<类>:<编号>，点开定位到那一条（开票的也走待办页签）
+    const 条 = { 开票申请: ["开票", await prisma.entInvoiceRequest.findFirstOrThrow()], 到账: ["到账", await prisma.entProjectPayment.findFirstOrThrow()], 退款: ["退款", await prisma.entRefund.findFirstOrThrow()], 改合同: ["合同", await prisma.entContractChange.findFirstOrThrow()], 发货: ["放行", await prisma.entShipment.findFirstOrThrow()] } as const;
+    const 去 = (题: string) => { const [, [类, 行]] = Object.entries(条).find(([头]) => 题.startsWith(头))!; return `/invoicing?tab=${encodeURIComponent("待办")}&todo=${encodeURIComponent(`${类}:${行.id}`)}`; };
     for (const u of [财务, 管]) {
       const 行 = await 记号(u);
       expect(行.map((r) => r.title).sort()).toEqual(五题);

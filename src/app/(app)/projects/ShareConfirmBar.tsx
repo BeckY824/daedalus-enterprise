@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { App, Input, Modal } from "antd";
 import { useNavGo } from "@/lib/nav-pending";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
+import { 点开即读 } from "@/lib/enterprise/notice-seen";
 import { 理由最长, 拒绝要写理由话, type 待确认行 } from "@/lib/enterprise/share-confirm-core";
 import { 共享确认同意Action, 共享确认拒绝Action } from "./share-confirm-actions";
 
@@ -59,7 +60,7 @@ function ShareConfirmBar({ 行, 能处理, 处理后 }: { 行: 待确认行; 能
         kind="warn" label="待你确认" testid="share-confirm-bar" sub={行.剩余}
         actions={<>
           <SchemeAct onClick={同意} disabled={忙} testid="share-confirm-ok">同意</SchemeAct>
-          <SchemeAct onClick={() => { set错(null); set拒开(true); }} disabled={忙} testid="share-confirm-no">拒绝</SchemeAct>
+          <SchemeAct 次 onClick={() => { 点开即读("共享确认", 行.projectId); set错(null); set拒开(true); }} disabled={忙} testid="share-confirm-no">拒绝</SchemeAct>
         </>}
       >
         {行.建的人名} 想在你的客户「{行.客户名}」下建项目「{行.项目名}」{行.联系人名 ? `（用的联系人：${行.联系人名}）` : ""}

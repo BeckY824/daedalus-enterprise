@@ -74,7 +74,7 @@ describe("色值只在 :root 和 palette.ts 里写死", () => {
     const 根里的值 = new Set((根.match(HEX) ?? []).map((h) => h.toLowerCase()));
     const 漏了: string[] = [];
     for (const [k, v] of Object.entries({ ...palette, ...categorical })) if (!根里的值.has(v.toLowerCase())) 漏了.push(`${k}=${v}`);
-    avatarBg.forEach((v, i) => { if (!根里的值.has(v.toLowerCase())) 漏了.push(`avatar[${i}]=${v}`); });
+    if (!根里的值.has(avatarBg.toLowerCase())) 漏了.push(`avatar=${avatarBg}`);
     expect(漏了, `palette.ts 里这些值 :root 没有：${漏了.join("、")}`).toEqual([]);
   });
 
@@ -149,15 +149,15 @@ describe("D1 · 设计语言 token 和基础控件", () => {
     expect(浅空, "这些「—」还写死 faint / muted，改 var(--empty-fg)").toEqual([]);
   });
 
-  it("标签权重（D10）：灰底那条 ≥ 0,6,0，压过 antd 预设色 .ant-tag.ant-tag-blue:not(.ant-tag-disabled).ant-tag-filled（0,4,0）；带色、关键、公海再高一档", () => {
+  it("标签权重（D10）：不带底那条 ≥ 0,6,0，压过 antd 预设色 .ant-tag.ant-tag-blue:not(.ant-tag-disabled).ant-tag-filled（0,4,0）；带色、关键、公海再高一档", () => {
     // :root、类、属性各算一档；:not() / :is() 按括号里最重的一项算（这里都是一档）
     const 分 = (sel: string) => {
       const 去括号 = sel.replace(/:(not|is)\(([^()]*(\([^()]*\))?[^()]*)\)/g, " .x ");
       return (去括号.match(/\.[\w-]+|\[[^\]]+\]|:root/g) ?? []).length;
     };
-    const 规则 = [...全.matchAll(/^([^{}\n]*\.ant-tag\.ant-tag[^{]*)\{/gm)].map((m) => m[1].trim()).filter((s) => /:not\(\.ant-tag-solid/.test(s));
+    const 规则 = [...全.matchAll(/^([^{}\n]*\.ant-tag\.ant-tag[^{]*)\{/gm)].map((m) => m[1].trim()).filter((s) => /:not\(\.ant-tag-solid/.test(s) && !s.includes("::before"));
     const 现状规则 = 规则.filter((s) => s.startsWith(前));
-    const 灰 = 现状规则.find((s) => !/\):is\(|tag-key|pool-tag/.test(s));
+    const 灰 = 现状规则.find((s) => !/ant-tag[-\w]*:is\(|\):is\(|tag-key|pool-tag|proj-repeat|tri-word|ant-tag\.ant-tag-|cust-node/.test(s));
     expect(灰).toBeTruthy();
     expect(分(灰!)).toBeGreaterThanOrEqual(6);
     for (const s of 现状规则.filter((x) => x !== 灰)) expect(分(s), s).toBeGreaterThan(分(灰!));
@@ -170,11 +170,13 @@ describe("D1 · 设计语言 token 和基础控件", () => {
     const 段 = 全.slice(起, 止 > 起 ? 止 : undefined);
     const 选择器们 = [...段.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => m[1].trim().replace(/\s+/g, " "));
     expect(选择器们.length).toBeGreaterThan(30);
-    // 规范里的几样都在这段：当前行浅蓝（左边不画竖条，用户 12-25）、计数 --count-fg、手机名字两行、底部抽屉圆角、中右各自滚、底部留 --ai-safe
-    for (const 片 of [".rec-head > :is(.rec-head-sp, .rcd-grow) { display: none; }", "background: var(--brand-bg)", "color: var(--count-fg)", "-webkit-line-clamp: 2", "var(--r-pop) var(--r-pop) 0 0", "grid-row: 3", "var(--ai-safe)", "font-size: var(--fs-min); color: var(--text-muted)"]) {
+    // 规范里的几样都在这段：当前行只描一圈（12-25 改版；左边不画竖条，用户 12-25）、计数 --count-fg、手机名字两行、底部抽屉圆角、中右各自滚、底部留 --ai-safe
+    for (const 片 of [".rec-head > :is(.rec-head-sp, .rcd-grow) { display: none; }", "background: transparent; box-shadow: var(--ring-select)", "color: var(--count-fg)", "-webkit-line-clamp: 2", "background: var(--pop-bg); box-shadow: var(--shadow-pop)", "grid-row: 3", "var(--ai-safe)", "font-size: var(--fs-min); color: var(--text-muted)"]) {
       expect(段, 片).toContain(片);
     }
-    // 用户 12-25 定：当前行只留浅底，名单行不再有贴左的 2px 条
+    // 底部抽屉的上两角圆在全站浮层那一条里（12-25 改版，名单抽屉跟着它）
+    expect(全).toMatch(/\.ant-drawer-bottom \.ant-drawer-content-wrapper \{ border-radius: var\(--r-pop\) var\(--r-pop\) 0 0;/);
+    // 用户 12-25 定：名单行不再有贴左的 2px 条
     expect(段, "名单行没有竖条").not.toMatch(/\.roster-row[^{}]*::?(before|after)[^{}]*\{|width: 2px/);
   });
 
@@ -232,7 +234,7 @@ describe("D1 · 设计语言 token 和基础控件", () => {
     expect(themeConfig.components!.Input).toEqual({ activeShadow: `0 0 0 3px ${alpha(palette.brand, 0.14)}` });
     expect(themeConfig.components!.InputNumber).toBeUndefined();
     expect(themeConfig.components!.DatePicker).toBeUndefined();
-    expect(themeConfig.components!.Select).toEqual({ optionSelectedBg: palette.brandBg, borderRadiusLG: 20 });
+    expect(themeConfig.components!.Select).toEqual({ optionSelectedBg: palette.brandBg, borderRadiusLG: 16 });
     expect(palette.fieldLine).toBe(取("--field-line"));
     expect(palette.ctlLine).toBe(取("--ctl-line"));
   });

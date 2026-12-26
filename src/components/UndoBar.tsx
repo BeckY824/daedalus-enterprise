@@ -369,7 +369,7 @@ function UndoBarView() {
           aria-label="关闭"
           onClick={() => (条.态 === "数" ? 到点了(条.id) : 收起(条.id))}
         >
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" strokeWidth="0.75" strokeLinecap="round" /></svg>
         </button>
       )}
     </div>

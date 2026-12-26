@@ -255,3 +255,35 @@ for (const [kind, 名, 开钮, 表单, 金额名, 币名, 存钮, 动作, props]
     } finally { await page.close(); }
   });
 }
+
+it("合同变更撤回成了：整页还没重取，卡头就写已撤回、按钮收掉", async () => {
+  const 条 = { id: "g1", kind: "改金额", status: "待审", 合同名: "主合同", 差: "减少 1", 原因: "编造原因", 发起人: "测试销售甲", 发起时间: T0, 签件们: [], 提示: [], 能审: false, 能撤: true, 能传: false };
+  const { page, errors } = await open(1280, "chg", { projectId: "p1", 数据: { 可发起: false, 币: "CNY", 合同们: [], 变更们: [条], 提示: [] } });
+  try {
+    const 行 = page.getByTestId("change-row");
+    await 行.getByRole("button", { name: /撤\s*回/ }).click();
+    await 行.getByText("已撤回").first().waitFor();
+    await 行.getByRole("button").waitFor({ state: "detached" });
+    expect(await 行.textContent()).not.toContain("等财务审");
+    expect(await page.evaluate(() => (window as unknown as { __刷新?: number }).__刷新)).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("传签好件：金额框下面常显要填哪个数，补充协议填这次增减、减少的填正数，改金额填改后总额；填了字也看得见", async () => {
+  const 条 = (id: string, kind: string, 新数: number) => ({ id, kind, status: "已同意", 合同名: "主合同", 差: "编造差额", 新数, 新币: "CNY", 原因: "编造原因", 发起人: "测试销售甲", 发起时间: T0, 签件们: [], 提示: [], 能审: false, 能撤: false, 能传: true });
+  const { page, errors } = await open(390, "chg", { projectId: "p1", 数据: { 可发起: false, 币: "CNY", 合同们: [], 变更们: [条("g1", "补充协议", 200), 条("g2", "补充协议", -100), 条("g3", "改金额", 900)], 提示: [] } });
+  try {
+    const 提 = page.getByTestId("sign-amount-hint");
+    await page.getByLabel("签好件上的金额").first().fill("200");
+    const [增, 减, 改] = await 提.allInnerTexts();
+    expect(增).toContain("只填这次增减的数");
+    expect(增).not.toContain("填正数");
+    expect(减).toContain("只填这次增减的数");
+    expect(减).toContain("填正数，系统按减少记");
+    expect(改).toContain("改后的总额");
+    expect(改).not.toContain("只填这次增减的数");
+    expect(await 提.first().isVisible()).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

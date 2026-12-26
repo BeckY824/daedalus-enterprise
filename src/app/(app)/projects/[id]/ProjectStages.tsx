@@ -2,15 +2,14 @@
 
 import { 记一次使用 } from "@/lib/use-count-client";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { LeftOutlined, RightOutlined } from "@ant-design/icons";
+import { LeftOutlined, RightOutlined } from "@/components/icons";
 import { Tag } from "antd";
-import { categorical, palette } from "@/lib/palette";
 import { 阶段们 } from "@/lib/project/nodes";
 import { useNarrow } from "@/lib/roster";
 import { 显示节点名, type 阶段字典 } from "@/lib/project/stage-dict";
 
 /** 三大阶段的颜色，和数据页项目统计（overview/ProjectStatsView.tsx）同一套 */
-export const 阶段色: Record<string, string> = { 线索: categorical.cyan, 商机: palette.brand, 订单: categorical.green };
+export const 阶段色: Record<string, string> = { 线索: "var(--brand-soft)", 商机: "var(--brand)", 订单: "var(--brand-deep)" };
 
 /** 服务端渲染时没有 layout 阶段，退回 useEffect（只是为了不报警告，浮片在浏览器里才量） */
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -93,6 +92,13 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     // 被左缘或右端出口切到一半、压在出口底下的那一步先藏字（X6：不露半个字），滑进来再显；当前一步不藏，刚从被切的那步换成当前时把记号去掉
     const 出 = ol.querySelector<HTMLElement>(".proj-stage-exit");
     const 框 = ol.getBoundingClientRect(), 右缘 = 出 ? 出.getBoundingClientRect().left : 框.right;
+    // 渐隐不盖当前一步：它的字（记号到停留天数）进了哪头的渐隐带，那头就不渐隐
+    const 当前 = ol.querySelector<HTMLElement>("[aria-current=step]");
+    const 字框 = [...(当前?.querySelectorAll(":scope > :not(.sr-only)") ?? [])].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+    const 淡 = parseFloat(getComputedStyle(ol).getPropertyValue("--edge-fade")) || 0;
+    const 盖左 = 字框.some((r) => r.left < 框.left + 淡 && r.right > 框.left), 盖右 = 字框.some((r) => r.right > 右缘 - 淡 && r.left < 右缘);
+    ol.style.setProperty("--stage-fade-l", 盖左 ? "0px" : "");
+    ol.style.setProperty("--stage-fade-r", 盖右 ? "0px" : "");
     for (const 格 of ol.querySelectorAll<HTMLElement>(".proj-stage-node")) {
       const 字 = 格.querySelector(".proj-stage-name")!.getBoundingClientRect();
       格.toggleAttribute("data-cut", !格.hasAttribute("aria-current") && ((字.right > 右缘 + 1 && 字.left < 框.right) || (字.left < 框.left - 1 && 字.right > 框.left)));
