@@ -48,7 +48,9 @@ export async function 问到的项目(规格: 查询规格, userId: string, b: B
   if (!按项目名 && !们.some((关) => 关.条件.some((c) => 是客户名(关.路径, c)))) return undefined;
   const 段 = 们.map((关) => {
     const 到 = 关联们[关.路径].到;
-    const w = 编译({ 表: 到, 条件: 关.条件, 取: 1 }, b, 映射).where;
+    const 编 = 编译({ 表: 到, 条件: 关.条件, 取: 1 }, b, 映射).where;
+    // 项目表编译时会另加「不进统计」；回款不排那些项目，认名字也不能排，只取人写的这几条（用户给的条件排在最前）
+    const w = 到 === "项目" ? { AND: (编.AND as Record<string, unknown>[]).slice(0, 关.条件.length) } : 编;
     return 到 === "项目" ? w : { customer: { is: w }, ...映射.露客户 };
   }) as Prisma.ProjectWhereInput[];
   const where = 口.项目({ AND: 段 });

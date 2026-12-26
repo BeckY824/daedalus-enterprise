@@ -67,6 +67,10 @@ describe("按项目名 / 客户名问回款", () => {
       expect((await 查(who, { 表: "项目回款", 关联: { 路径: "项目回款.项目", 条件: [{ 字段: "客户名称", 运算: "包含", 值: "编造甲" }] } })).文).toContain("1,050");
       const 全 = await 查(who, { 表: "项目回款", 取: 5 });
       expect(全.d.没按项目筛).toContain("这是全部项目的，没有按项目筛");
+      // 没截断也要写明是全部的；按名字筛过的不写
+      expect((全.d.回款合计 as { 范围?: string }).范围).toContain("不是某一位客户");
+      expect(((await 查(who, { 表: "项目回款", 取: 100 })).d.回款合计 as { 范围?: string }).范围).toContain("不是某一位客户");
+      expect(((await 查(who, 按名("客户名称", "编造甲"))).d.回款合计 as { 范围?: string }).范围).toBeUndefined();
       expect((await 查(who, { ...按名("项目名称", "大宗"), 取: 5 })).d.没按项目筛).toBeUndefined();
     }
   });
@@ -90,6 +94,22 @@ describe("按项目名 / 客户名问回款", () => {
     for (const who of ["sales", "gm", "fin"]) expect((await 查(who, 按名("项目名称", "白桦"))).d.没有到账).toBe("项目「白桦」（客户「编造丙公司」）目前没有回款记录。");
   });
 
+  it("历史分析来源、领走后在推的项目：有回款就照给，不说没对上；和普通项目同名时分开给", async () => {
+    const p = await 造项目("雪松", "编造甲公司", [600]);
+    await prisma.project.update({ where: { id: p.id }, data: { source: "history-analysis" } });
+    const 一 = await 查("gm", 按名("项目名称", "雪松"));
+    expect([一.d.总数, 一.d.没对上项目, (一.d.回款合计 as { 已回款: string })?.已回款]).toEqual([1, undefined, expect.stringContaining("600")]);
+    await 造项目("雪松二期", "编造乙公司", [70]);
+    const 二 = await 查("gm", 按名("项目名称", "雪松"));
+    expect([二.d.回款合计, (二.d.各项目回款 as unknown[])?.length]).toEqual([undefined, 2]);
+  });
+
+  it("没截断的明细也写明没按项目筛；按负责人、登记人这类筛过的写「符合这次条件的」", async () => {
+    await 造项目("青禾线", "编造甲公司", [1000]);
+    const { d } = await 查("gm", { 表: "项目回款", 取: 100 });
+    expect([String(d.没按项目筛).includes("没有按项目筛"), (d.回款合计 as { 范围?: string }).范围]).toEqual([true, expect.stringContaining("符合这次条件的全部项目")]);
+  });
+
   it("看不到的人照旧当没查到；别线公海项目不带出金额", async () => {
     await 造项目("青禾线", "编造甲公司", [1050], { owner: "other" });
     await 造项目("别线柏叶", "编造戊公司", [4321], { owner: "other", pooled: true });
@@ -97,6 +117,12 @@ describe("按项目名 / 客户名问回款", () => {
     const 别线 = await 查("gm", 按名("项目名称", "柏叶"));
     expect([别线.d.总数, 别线.d.没有到账]).toEqual([0, undefined]);
     expect(别线.文).not.toContain("4,321");
+    // 没对上看得到的项目：不出合计，不能让人当成回款 0
+    for (const 名 of ["柏叶", "压根没有这个"]) {
+      const { d, 文 } = await 查("gm", 按名("项目名称", 名));
+      expect([名, d.回款合计, 文.includes("¥"), String(d.没对上项目)]).toEqual([名, undefined, false, expect.stringContaining("不要报回款金额")]);
+      expect(String(d.没对上项目)).toContain("先换个条件再查一次");
+    }
   });
 
   it("市场管理、渠道运营看公海项目：金额说看不到，不说没有、不给数", async () => {
