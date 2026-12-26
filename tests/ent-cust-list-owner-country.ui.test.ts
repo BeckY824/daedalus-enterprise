@@ -102,7 +102,7 @@ for (const 三态 of [false, true]) {
         问题.push(`宽${w}: 负责人宽${量.宽["负责人"]}被截${量.出["负责人"].length}行 国家宽${量.宽["国家"]}被截${量.出["国家"].length}行 内横滚${量.内横滚} 页横滚${量.页横滚} 诊${JSON.stringify((量.出 as Record<string, unknown>)["诊"])}`);
         expect.soft(量.页横滚, `宽 ${w} 页面不横滚`).toBeLessThanOrEqual(1);
         // 表内横滚不变多：三态关着三档都不横滚（差 ≤1，和改前一样）；三态开着 1280 改前 84
-        expect.soft(量.内横滚, `宽 ${w} 表内横滚`).toBeLessThanOrEqual(三态 && w === 1280 ? 84 : 1); // 三态开着 1280 改前就是内横滚 84（本表实量），不让它更多
+        expect.soft(量.内横滚, `宽 ${w} 表内横滚`).toBeLessThanOrEqual(三态 && w === 1280 ? 86 : 1); // 三态开着 1280 原本就内横滚 84（本表实量）；12-26 列表白模块加 1px 细边，两侧少 2，记 86，不让它更多
         expect(errors).toEqual([]);
       } finally { await page.close(); }
     }

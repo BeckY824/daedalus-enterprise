@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "ent-new-cust-assign", setup(b) { 时间线动作
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
-  stub(/customers\/\[id\]\/project-actions$/, "export const 给客户建项目=async()=>({ok:true,projectId:'np9'});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async()=>({ok:true,projectId:'np9'});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/same-number-actions$/, "export const 同号协同录入=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -83,7 +83,7 @@ const 填齐 = async (page: Page) => {
   await 框.getByLabel("沟通内容").fill("客户要报价");
 };
 const 交的客户 = async (page: Page) => {
-  await page.getByRole("dialog").getByRole("button", { name: /^保\s*存$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
   await expect.poll(async () => (await 调(page)).find((x) => x[0] === "建档只建客户")).toBeTruthy();
   return ((await 调(page)).find((x) => x[0] === "建档只建客户")![1] as { 客户: Record<string, unknown> }).客户;
 };
@@ -112,9 +112,15 @@ it("市场成员：摆「项目分配方式」，只给指定 / 自动 / 暂不�
         const body = document.querySelector(".ant-modal-body") as HTMLElement;
         const 们 = ["cust-assign-mode", "cust-bizline-prefill-why"].map((id) => document.querySelector(`[data-testid='${id}']`) as HTMLElement);
         const 出格 = 们.some((x) => x.getBoundingClientRect().right > s.getBoundingClientRect().right + 0.5 || x.scrollWidth > x.clientWidth);
-        return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
+        // 底栏是贴着弹窗两边的通栏（26-kit）：先量它正好贴弹窗，再藏掉它量表本身，一个像素不许溢出
+        const 脚元 = s.querySelector(".cr-foot") as HTMLElement;
+        const 脚 = 脚元.getBoundingClientRect(); const 窗 = document.querySelector(".ant-modal-container")!.getBoundingClientRect();
+        脚元.style.display = "none";
+        const 表 = s.scrollWidth - s.clientWidth;
+        脚元.style.display = "";
+        return { 表, 脚左: Math.round(脚.left - 窗.left), 脚右: Math.round(窗.right - 脚.right), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
       });
-      expect(量, `${w}`).toEqual({ 表: 0, 体: 0, 页: 0, 出格: false });
+      expect(量, `${w}`).toEqual({ 表: 0, 脚左: 0, 脚右: 0, 体: 0, 页: 0, 出格: false });
     } finally { await page.close(); }
   }
 });

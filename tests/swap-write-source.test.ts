@@ -18,8 +18,15 @@ describe("写入的客户编号只认换人状态", () => {
     expect(l).not.toMatch(/\bdraft\b/);
     // 交的卡先算好再交（中间要问单位名，T-0724）：applyProposal 只收 交的，交的 只从 写给 / 要提交的 来
     expect(l).toMatch(/\bapplyProposal\(交的,/);
-    const 取 = 行们.slice(Math.max(0, i - 4), i).join("\n");
-    const 交 = 取.split("\n").find((x) => /const 交的 = /.test(x)) ?? "";
+    // 从取「写给」那一行起到交卡这一行（中间可能再套一层问话，如「同款回款再问一次」T-1215）
+    const 起 = 行们.findIndex((x) => /const 写给 = /.test(x));
+    expect(起).toBeGreaterThan(-1);
+    expect(起).toBeLessThan(i);
+    const 取 = 行们.slice(起, i).join("\n");
+    expect(取).not.toMatch(/\bfunction\b/); // 同一个函数里
+    const 交们 = 取.split("\n").filter((x) => /(?<!\p{L})交的\s*=(?!=)/u.test(x));
+    expect(交们.length).toBe(1);
+    const 交 = 交们[0];
     expect(交).not.toMatch(/\bdraft\b/);
     expect(交).toMatch(/= 写给\s*&&/);
     expect(交).toMatch(/customerId:\s*写给(?![\w])/);

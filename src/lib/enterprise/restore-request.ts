@@ -36,7 +36,7 @@ export const 驳回动作 = "restore-reject";
 export const 驳回通知种类 = "驳回恢复";
 export const 驳回理由上限 = 200;
 const 去重毫秒 = 24 * 3600_000;
-const 回执窗毫秒 = 30 * 24 * 3600_000;
+export const 回执窗毫秒 = 30 * 24 * 3600_000;
 
 export const 申请话 = {
   已发: "已通知系统管理员，恢复后会告诉你",
@@ -86,9 +86,14 @@ async function 分申请们(客户id: string): Promise<{ 待: 申请行[]; 结: 
   const 键们 = 申请们.flatMap((a) => [`restore-request-done:${a.id}`, `restore-reject:${a.id}`]);
   const 回过 = new Set((await prisma.entNotice.findMany({ where: { dedupeKey: { in: 键们 } }, select: { dedupeKey: true } })).map((n) => n.dedupeKey));
   // 同一人两次申请只回一条（回执、驳回通知都记在他最后一次申请上）：他更晚的申请上有回执 / 驳回通知，这次也算处理过
+  const 标于 = (await 看全部(() => prisma.customer.findUnique({ where: { id: 客户id }, select: { poolInvalidAt: true } })))?.poolInvalidAt;
+  return 分堆(申请们, 驳, 回过, 标于);
+}
+
+/** 办没办结只认这一份（消息现况自己一句查齐了料也走这里）：申请们按申请先后；回过 = 已发出的回执 / 驳回通知键 */
+export function 分堆(申请们: readonly 申请行[], 驳: ReadonlySet<string>, 回过: ReadonlySet<string>, 标于?: Date | null): { 待: 申请行[]; 结: 申请行[] } {
   const 序 = new Map<string, number>();
   申请们.forEach((a, i) => { if (回过.has(`restore-request-done:${a.id}`) || 回过.has(`restore-reject:${a.id}`)) 序.set(a.userId, Math.max(序.get(a.userId) ?? -1, i)); });
-  const 标于 = (await 看全部(() => prisma.customer.findUnique({ where: { id: 客户id }, select: { poolInvalidAt: true } })))?.poolInvalidAt;
   const 在等 = (a: 申请行, i: number) => !驳.has(a.id) && !(标于 && 标于 > a.at) && (序.get(a.userId) ?? -1) < i;
   return { 待: 申请们.filter(在等), 结: 申请们.filter((a, i) => !在等(a, i)) };
 }
@@ -104,9 +109,13 @@ export async function 还在等的申请通知(客户id: string, 通知ids: read
   const { 待, 结 } = await 分申请们(客户id);
   if (!待.length || !通知ids.length) return new Set();
   const 通知们 = await 分段查([...通知ids], (段) => prisma.entNotice.findMany({ where: { id: { in: 段 }, kind: 申请通知种类 }, select: { id: true, dedupeKey: true, createdAt: true } }));
+  return 认在等的(通知们, 客户id, 待, 结, Date.now());
+}
+
+export function 认在等的(通知们: readonly { id: string; dedupeKey: string | null; createdAt: Date }[], 客户id: string, 待: readonly 申请行[], 结: readonly 申请行[], 现在: number): Set<string> {
   return new Set(通知们.filter((n) => {
     const [头, 客, 谁] = (n.dedupeKey ?? "").split(":");
-    if (头 !== 申请动作 || 客 !== 客户id || n.createdAt.getTime() < Date.now() - 回执窗毫秒) return false;
+    if (头 !== 申请动作 || 客 !== 客户id || n.createdAt.getTime() < 现在 - 回执窗毫秒) return false;
     return 待.some((a) => a.userId === 谁 && a.at >= n.createdAt) && !结.some((a) => a.userId === 谁 && a.at >= n.createdAt);
   }).map((n) => n.id));
 }

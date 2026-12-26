@@ -262,7 +262,8 @@ export type 页面范围 = { 表: string; 工具: string; 参数: string; 名字
 function 认要联系方式(q: string): 命中结果 | null {
   const m = q.match(/^(.{1,20}?)(?:的|得)?(?:联系电话|联系方式|手机号码|手机号|电话号码|电话|手机|号码|微信号|微信)(?:是多少|是什么|是啥|多少|是|呢)?[？?。！!\s]*$/);
   if (!m) return null;
-  const x = m[1].trim();
+  // 名字外面的引号、后面的「的联系人」不是名字的一部分：按客户查（T-1232）
+  const x = m[1].replace(/[「」『』“”《》【】"＂]/g, "").trim().replace(/^['‘’]+|['‘’]+$/g, "").replace(/的?联系人$/, "").trim();
   // 一个字的「李」谁都能沾上；空的更不行
   if (x.length < 2 || x.length > 10) return null;
   /*
@@ -273,6 +274,16 @@ function 认要联系方式(q: string): 命中结果 | null {
   */
   if (/[帮记改把删加换设让请查看问和跟与，,、：:]/.test(x)) return null;
   return { 名: "某某的联系方式", 调用: [{ name: "find_person", args: { name: x } }] };
+}
+
+/**
+ * 名字是从整句里摘的，直接查没查到不等于没有（T-1232）：返回 true = 别收尾，交回模型再认一次名字、换个查法。
+ * 顺手把工具结果里那句「照结论告诉用户」换掉，不然模型照着就停了
+ */
+export function 直达落空(直连: 命中结果, data: unknown): boolean {
+  if (直连.名 !== "某某的联系方式" || (data as { 找到?: unknown } | null)?.找到 !== 0) return false;
+  (data as { 该怎么办?: string }).该怎么办 = "这是按整句里摘出来的名字直接查的，没查到，摘得可能不对。对照用户原话认出要找的名字，换个写法或换工具再查一次；仍查不到，再照「结论」告诉用户。";
+  return true;
 }
 
 /**

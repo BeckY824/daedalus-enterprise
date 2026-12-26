@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Tooltip } from "antd";
-import { StarFilled, StarOutlined } from "@ant-design/icons";
+import { StarFilled, StarOutlined, ArrowDownOutlined } from "@/components/icons";
 import FavoriteStar, { 星标话 } from "@/components/FavoriteStar";
 import { NextStepTimeButton, type 存下一步时间 } from "@/components/NextStepTimeButton";
 import type { 列 } from "@/components/DataList";
@@ -18,7 +18,7 @@ export function 星列<T extends 行>({ 切, 排前, 换排 }: { 切?: 切星; �
     title: (
       <Tooltip title={排前 ? "恢复原来的排序" : "星标排最前"}>
         <Button type="text" size="small" className={`cust-star-head${排前 ? " on" : ""}`} aria-label="星标排前" aria-pressed={排前} onClick={() => 换排(!排前)}>
-          {排前 ? <><StarFilled /><span className="cust-star-down">↓</span></> : <StarOutlined />}
+          {排前 ? <><StarFilled /><span className="cust-star-down"><ArrowDownOutlined aria-hidden /></span></> : <StarOutlined />}
         </Button>
       </Tooltip>
     ),

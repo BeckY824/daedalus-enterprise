@@ -45,7 +45,6 @@ const 老规则 = [
   ".cli-bar-t",
   ".cli-file button",
   ".cli-deadend-n",
-  ".plan-row-was-p",
   ".pick-ctx-0",
   ".cmdk-sec",
   ".set-nav-h",

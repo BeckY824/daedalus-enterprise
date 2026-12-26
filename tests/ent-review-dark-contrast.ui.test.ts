@@ -221,6 +221,35 @@ for (const w of [1024, 1280, 1366]) for (const [页, 叫] of 页们) {
   }, 60_000);
 }
 
+it.each([["talk", 1440], ["talk", 390], ["data", 1440], ["data", 390]] as const)("纸上不套灰框（UI-1226 看图修）：%s %i 暗色，整块底透明；图表里没有白网格线", async (页名, 宽) => {
+  const { page, errors, close } = await 开暗(宽, 页名);
+  try {
+    await page.evaluate(() => document.querySelector(".has-ai-fab")!.classList.add("shell"));
+    await page.addStyleTag({ content: fs.readFileSync(path.resolve("src/app/(app)/overview/review-cards.css"), "utf8") });
+    const r = await page.evaluate(() => {
+      const 有底 = [...document.querySelectorAll(".data-shell-body :is(.rtalk-bar, .fdots, .btodo-list, .rv-sheet, .rkpi-i)")]
+        .filter((e) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(e).backgroundColor)).map((e) => e.className);
+      // 画布上连着 60 像素以上的近白竖线 = 网格线带了浅色原色
+      let 白线 = 0;
+      for (const c of document.querySelectorAll("canvas")) {
+        const { width: w, height: h } = c; if (!w || !h) continue;
+        const d = c.getContext("2d")!.getImageData(0, 0, w, h).data;
+        for (let x = 0; x < w; x++) for (let y = 0, 连 = 0; y < h; y++) {
+          const i = (y * w + x) * 4;
+          连 = d[i + 3]! > 200 && d[i]! > 200 && d[i + 1]! > 200 && d[i + 2]! > 200 ? 连 + 1 : 0;
+          if (连 === 60) 白线++;
+        }
+      }
+      return { 块: document.querySelectorAll(".data-shell-body :is(.rtalk-bar, .rv-sheet)").length, 画布: document.querySelectorAll("canvas").length, 有底, 白线 };
+    });
+    expect(r.块, JSON.stringify(r)).toBeGreaterThan(0);
+    expect(r.有底).toEqual([]);
+    expect(r.白线).toBe(0);
+    if (页名 === "data") expect(r.画布).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
 it("图表文字（canvas 里量不到像素）：它读的主题 token 对面板底 >= 4.5（暗色）", async () => {
   const { page, close } = await 开暗(1280, "todo");
   try {

@@ -6,6 +6,7 @@
  * 名字是编的，时刻是注入的。
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import dayjs from "dayjs";
 
 const model = vi.hoisted(() => ({ calls: [] as { name: string; args: unknown }[], answer: "", 收到: [] as string[] }));
 vi.mock("@/lib/llm", () => ({
@@ -129,15 +130,19 @@ it("要写邮件时顺手查了个空：给正文，不被「未找到」顶掉"
   expect(r.屏上).toBe(r.text);
 });
 
-it("写给具体某位、查不到：正文照给，断言「系统里没有这位客户」的那句不上屏", async () => {
+// T-1233：程序不再删模型写的句子（按句子猜会删掉信里的正文），这条原来断言那句不上屏、换成开头一行中性说明
+it("写给具体某位、查不到：模型写的一句不删；它自己没提时程序在最后补一行", async () => {
   model.answer = "系统里没有编造丁这位客户。\n\n您好：节日快乐，祝一切顺利。";
   const r = await 问(空, "帮我给编造丁写一封节日问候邮件", [{ name: "search_customers", args: { query: "编造丁" } }]);
   expect(r.text).toContain("您好：节日快乐，祝一切顺利。");
-  expect(r.text).not.toContain("系统里没有");
-  expect(r.text).toContain("当前可访问范围内没查到");
+  expect(r.text).toBe(model.answer);
   expect(r.屏上).toBe(r.text);
   model.answer = "系统里不存在编造丁这个客户。";
-  expect((await 问(空, "帮我给编造丁写一封节日问候邮件", [{ name: "search_customers", args: { query: "编造丁" } }])).text).toBe(未找到);
+  expect((await 问(空, "帮我给编造丁写一封节日问候邮件", [{ name: "search_customers", args: { query: "编造丁" } }])).text).toBe(model.answer);
+  model.answer = "您好：节日快乐，祝一切顺利。";
+  const 补 = await 问(空, "帮我给编造丁写一封节日问候邮件", [{ name: "search_customers", args: { query: "编造丁" } }]);
+  expect(补.text).toBe(`${model.answer}\n\n（当前可访问范围内没查到对应记录，上面按通用内容写。）`);
+  expect(补.屏上).toBe(补.text);
 });
 
 it("哪些话算写东西、哪些算数客户", () => {
@@ -292,4 +297,26 @@ it("看得到的项目里一条线索验证都没有的人：一条都查不到�
     expect(JSON.stringify(r)).not.toContain("编造同事验证");
     expect((r.data as { 总数?: number }).总数 ?? 0).toBe(0);
   }
+});
+
+it("只读账号要记：程序直接给只读说明，不问模型（T-1233）", async () => {
+  await prisma.entMember.update({ where: { userId: 空 }, data: { bizRole: "admin" } });
+  invalidateSettingsCache(); 忘掉企业版范围();
+  const r = await 问(空, "帮我给编造一记一笔：刚通了电话", []);
+  expect(r.text).toContain("没有记录");
+  expect(r.屏上).toBe(r.text);
+  expect(model.收到).toEqual([]);
+});
+
+it("模型给的计划日期早于今天：卡上清空让人补，不顺延成将来的（T-1233）", async () => {
+  const 客 = await prisma.customer.findFirstOrThrow({ where: { name: "编造一" } });
+  const 出 = (plannedAt: string) => 以谁的身份(我, async () => {
+    const ctx = { userId: 我, userName: `名${我}`, b, recordOffset: 0, proposals: [], 问题: "周几给样品" } as ToolContext;
+    await TOOLS.find((t) => t.name === "propose_plan")!.run({ id: 客.id, subject: "给样品", plannedAt, method: "微信沟通", reason: "聊天" }, ctx);
+    return ctx.proposals.map((p) => (p as { plannedAt?: string }).plannedAt);
+  });
+  const 天 = (n: number) => dayjs(现在).add(n, "day").format("YYYY-MM-DD");
+  expect(await 出(天(-1))).toEqual([""]);
+  expect(await 出(天(-6))).toEqual([""]);
+  expect(await 出(天(3))).toEqual([天(3)]);
 });

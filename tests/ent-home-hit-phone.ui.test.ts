@@ -29,7 +29,7 @@ const plugin: Plugin = { name: "k1-home", setup(b) {
   stub(/(^|\/)threads$/, "export async function 落一轮(){return {conversationId:'c1'}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(){return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
   stub(/^@\/lib\/research\/actions$/, "export async function 背调价目(){return {可用:false,原因:'x'}};export async function 认号码动作(){return null}");
   stub(/(^|\/)(AwaitAssignTodo|CoachTopicTodo|ReplyDueTodo|AssignEtaLine)$/, "export default function E(){return null}");
-  stub(/(^|\/)todo-actions$/, `export async function 取首页待办(相关){window.__取=(window.__取||0)+1;window.__相关=相关;return {项:window.__项,项目:2,总数:window.__总数??window.__项.length}}`);
+  stub(/(^|\/)todo-actions$/, `export async function 取首页待办(相关){window.__取=(window.__取||0)+1;window.__相关=相关;return {到期:{逾期:1,今天:1},项:window.__项,项目:2,总数:window.__总数??window.__项.length}}`);
   stub(/customers\/\[id\]\/actions$/, `export async function toggleTask(id,done){window.__勾=[...(window.__勾||[]),['task',id,done]];if(window.__慢)await new Promise((r)=>{window.__放=r});return {ok:true}};export async function completePlan(id,done=true){window.__勾=[...(window.__勾||[]),['plan',id,done]];return {ok:true}}`);
   // 服务端动作（"use server" 打头的文件）：浏览器里画不了，一律换成什么都不做的异步函数
   b.onLoad({ filter: /[\\/]src[\\/].*\.tsx?$/ }, (a) => {
@@ -84,7 +84,7 @@ const 量 = (page: Page, 范围: string) => page.evaluate((范围) => {
     let 上 = 0, 下 = 0;
     while (上 < 60 && 中(cy - 上 - 1)) 上++;
     while (下 < 60 && 中(cy + 下 + 1)) 下++;
-    const 被盖 = [r.top + 1.5, r.bottom - 1.5].filter((y) => !中(y)).length ? "盒边" : "";
+    const 被盖 = [r.top + 1.5, r.bottom - 1.5].filter((y) => !中(y)).map((y) => "盒边" + Math.round(y - r.top) + ":" + document.elementFromPoint(x, y)?.outerHTML.slice(0, 150)).join();
     return [{ 名: e.getAttribute("aria-label") ?? e.textContent!.trim().slice(0, 20), 盒高: Math.round(r.height), 可点高: 上 + 下 + 1, 被盖 }];
   });
 }, 范围) as Promise<一颗[]>;
@@ -99,7 +99,7 @@ it("390 触屏首页：卡片头、待办行、快捷提问、问答框旁的钮
   await page.addScriptTag({ content: bundle });
   await page.evaluate((项) => { Object.assign(window, { __项: 项 }); (window as unknown as { __画: (el: Element) => void }).__画(document.getElementById("root")!); }, 项);
   await page.locator(".cli-composer textarea").waitFor().catch((e) => { throw new Error(errors.join("\n") || String(e)); });
-  await page.locator(".home-cards .home-card").first().waitFor();
+  await page.locator(".home-cards .home-kpi-card").first().waitFor();
   const 表: (一颗 & { 处: string })[] = [];
   const 记 = async (处: string, 范围: string) => { for (const x of await 量(page, 范围)) 表.push({ 处, ...x }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${处} 不横滚`).toBe(true); };
   await 记("欢迎态", "#root");

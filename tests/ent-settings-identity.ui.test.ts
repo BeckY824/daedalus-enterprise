@@ -70,7 +70,8 @@ it("各身份看到的页签：系统管理员全有、按「我要做什么」�
   try {
     await b.page.getByRole("tab", { name: /个人资料/ }).waitFor();
     expect(await 页签们(b.page)).toEqual(["个人资料", "登录与密码", "外观与快捷键", "我能做什么"]);
-    await b.page.getByText("销售管理 · 灰掉的只能看", { exact: false }).waitFor();
+    // 身份这句要直接看得见，不能只在问号里（12-25 对线上修）
+    await b.page.locator(".page-head p", { hasText: "销售管理 · 灰掉的只能看" }).waitFor();
     // 我能做什么：按身份列，进后台设置是「不能」
     await b.page.getByRole("tab", { name: /我能做什么/ }).click();
     const 表 = b.page.getByRole("region", { name: "我能做什么" });

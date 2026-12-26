@@ -36,7 +36,9 @@ describe("切换后 URL 可直达（路由仍是 /customers）", () => {
 describe("默认是列表，只有 view=out 或被挡转来（hl）才画我分出去的", () => {
   const 页 = 读("src/app/(app)/customers/page.tsx");
   it("page.tsx 判定", () => {
-    expect(页).toContain('if (sp.hl || (市场角色 && sp.view === "out"))');
+    expect(页).toContain('if (sp.hl || (市场角色 && (sp.view === "out" || 要项目视图)))');
+    // T-1214：「项目」视图只认地址 view=projects，不带 view 仍是客户列表
+    expect(页).toContain("const 要项目视图 = sp.view === 项目视图参数.值 &&");
     expect(页).not.toMatch(/记 === undefined\)\)\) \{\s*\n\s*\/\/ 页头/);
   });
   it("上一页 / 下一页的取页函数同一判定", () => {
@@ -81,7 +83,10 @@ describe("「我分出去的」不记住视图（用户 12-08：每次进列表�
   });
   it("没有任何地方把 view=out 存进服务端偏好", () => {
     const 偏好 = 读("src/lib/customers-view-pref.ts");
-    const 换市场 = 偏好.slice(偏好.indexOf("export function 换市场视图"));
+    const 起 = 偏好.indexOf("export function 换市场视图");
+    expect(起).toBeGreaterThan(-1);
+    // 只看这一个函数：后面的 离开项目视图 记的是「列表 / 看板」cookie，不是 view=out
+    const 换市场 = 偏好.slice(起, 偏好.indexOf("\n}\n", 起));
     expect(换市场).not.toMatch(/cookie|localStorage|sessionStorage/);
   });
 });
@@ -89,8 +94,10 @@ describe("「我分出去的」不记住视图（用户 12-08：每次进列表�
 describe("胶囊只用 token", () => {
   const css = 读全局样式();
   const 段 = css.split("\n").filter((l) => l.includes(".mkt-seg-c"));
-  it("有这两条且不写裸色、不写 !important", () => {
-    expect(段.length).toBeGreaterThanOrEqual(2);
+  // 12-26 切换条统一为字下蓝线：选中项的浅雾灰底那条撤了，只剩外槽这一条
+  it("只剩外槽一条，白底柔影，且不写裸色、不写 !important", () => {
+    expect(段.length).toBe(1);
+    expect(段[0]).toContain("background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow);");
     for (const l of 段) {
       expect(l).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
       expect(l).not.toMatch(/\brgba?\(/);

@@ -55,6 +55,8 @@ const 项们: readonly 项[] = [
   { 键: "invoice_ocr", 锚: "org.switch.invoice_ocr", 渲: (p) => <Switch data-set-id="org.switch.invoice_ocr" {...p} />, testid: "feat-switch-invoice-ocr", 动作: (v) => 设粘贴开关("invoice_ocr", v) },
   { 键: "payment_fx", 锚: "org.switch.payment_fx", 渲: (p) => <Switch data-set-id="org.switch.payment_fx" {...p} />, testid: "feat-switch-payment-fx", 动作: (v) => 设粘贴开关("payment_fx", v) },
   { 键: "finance_board", 锚: "org.switch.finance_board", 渲: (p) => <Switch data-set-id="org.switch.finance_board" {...p} />, testid: "feat-switch-finance-board", 动作: (v) => 设粘贴开关("finance_board", v) },
+  { 键: "receipt_ocr", 锚: "org.switch.receipt_ocr", 渲: (p) => <Switch data-set-id="org.switch.receipt_ocr" {...p} />, testid: "feat-switch-receipt-ocr", 动作: (v) => 设粘贴开关("receipt_ocr", v) },
+  { 键: "contract_ocr", 锚: "org.switch.contract_ocr", 渲: (p) => <Switch data-set-id="org.switch.contract_ocr" {...p} />, testid: "feat-switch-contract-ocr", 动作: (v) => 设粘贴开关("contract_ocr", v) },
   { 键: "settle_pick", 锚: "org.switch.settle_pick", 渲: (p) => <Switch data-set-id="org.switch.settle_pick" {...p} />, testid: "feat-switch-settle-pick", 动作: (v) => 设粘贴开关("settle_pick", v) },
   { 键: "settle_base_off", 锚: "org.switch.settle_base_off", 渲: (p) => <Switch data-set-id="org.switch.settle_base_off" {...p} />, testid: "feat-switch-settle-base-off", 动作: (v) => 设粘贴开关("settle_base_off", v) },
   { 键: "attach_usage", 锚: "org.switch.attach_usage", 渲: (p) => <Switch data-set-id="org.switch.attach_usage" {...p} />, testid: "feat-switch-attach-usage", 动作: (v) => 设粘贴开关("attach_usage", v) },
@@ -216,7 +218,7 @@ function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
       {教练们.map((c) => {
         const ids = 改了[c.id] ?? 存的[c.id] ?? [];
         return (
-          <div key={c.id} data-testid={`coach-scope-row-${c.id}`}>
+          <div key={c.id} className="coach-scope-row" data-testid={`coach-scope-row-${c.id}`}>
             <b>{c.name}</b> 带：
             <Select
               data-set-id="org.coach_scope.list" aria-label={`${c.name}带的人`}
