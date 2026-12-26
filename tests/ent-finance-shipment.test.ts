@@ -8,7 +8,12 @@ const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: strin
 const 写前 = vi.hoisted(() => ({ fn: null as null | (() => Promise<unknown>) }));
 vi.mock("@/lib/project/finance-board/write", async (orig) => {
   const m = await orig<typeof import("@/lib/project/finance-board/write")>();
-  return { ...m, 按身份写: async (...a: Parameters<typeof m.按身份写>) => { const f = 写前.fn; 写前.fn = null; await f?.(); return m.按身份写(...a); } };
+  const 插队 = async () => { const f = 写前.fn; 写前.fn = null; await f?.(); };
+  return {
+    ...m,
+    按身份写: async (...a: Parameters<typeof m.按身份写>) => { await 插队(); return m.按身份写(...a); },
+    按单办: async (...a: Parameters<typeof m.按单办>) => { await 插队(); return m.按单办(...a); },
+  };
 });
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (u: string) => { throw new Error(`redirect:${u}`); } }));
@@ -146,11 +151,40 @@ describe("走一遍", () => {
 
   it("等放行：进得了财务页的直达待办页签", async () => {
     await 开(true);
-    await 到待放行();
+    const 放 = await 到待放行();
     for (const u of [财务, 管]) {
       const 行 = (await 通知(u)).filter((n) => n.title.includes("等财务放行发货"));
-      expect(行.map((n) => [n.link, n.body]), u.name).toEqual([[`/invoicing?tab=${encodeURIComponent("待办")}`, "请到财务页处理。"]]);
+      expect(行.map((n) => [n.link, n.body]), u.name).toEqual([[`/invoicing?tab=${encodeURIComponent("待办")}&todo=${encodeURIComponent(`放行:${放}`)}`, "请到财务页处理。"]]);
     }
+  });
+
+  it("提申请的人自己也是财务：「等放行」不发给他", async () => {
+    await 开(true);
+    开票列表财务.add(销售.id);
+    try {
+      await setSetting(可标已开票键, [财务.id, 销售.id]); 刷(); 忘掉企业版范围(); await 开(true);
+      const id = await 到待放行();
+      const 等放行 = async (u: 人) => (await 通知(u)).filter((n) => n.dedupeKey.startsWith(`ship-ask:${id}:`)).length;
+      expect([await 等放行(销售), await 等放行(财务)]).toEqual([0, 1]);
+    } finally { 开票列表财务.delete(销售.id); }
+  });
+
+  it("放行、不放行、撤回后，「等放行」那条当场标已读", async () => {
+    await 开(true);
+    const id = await 到待放行();
+    const 未读 = async () => (await 通知(财务)).filter((n) => n.dedupeKey.startsWith(`ship-ask:${id}:`) && !n.readAt).length;
+    const 重置 = () => prisma.entNotice.updateMany({ where: { dedupeKey: { startsWith: "ship-ask:" } }, data: { readAt: null } });
+    expect(await 未读()).toBe(1);
+    expect(await 以(销售, () => 货.撤回发货(销售, id, "晚点发", T0))).toEqual({ ok: true });
+    expect(await 未读()).toBe(0);
+    await 以(销售, () => 货.再提发货(销售, id, new Date(T0.getTime() + 1000)));
+    await 重置();
+    expect(await 放行(id, { verdict: "不同意", reason: "款没到" })).toMatchObject({ ok: true });
+    expect(await 未读()).toBe(0);
+    await 以(销售, () => 货.再提发货(销售, id, new Date(T0.getTime() + 2000)));
+    await 重置();
+    expect(await 放行(id)).toMatchObject({ ok: true });
+    expect(await 未读()).toBe(0);
   });
 
   it("系统管理员代点留记录；名单空着通知直接给系统管理员，给岗位的通知不带项目名和金额", async () => {

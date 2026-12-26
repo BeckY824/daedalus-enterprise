@@ -5,7 +5,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Popover } from "antd";
-import { DownOutlined, RightOutlined } from "@ant-design/icons";
+import { DownOutlined, RightOutlined } from "@/components/icons";
 import EmptyBlock, { FilterEmpty } from "@/components/EmptyBlock";
 import ListSearch from "@/components/ListSearch";
 import { useFormDraft } from "@/components/FormDraft";
@@ -20,13 +20,14 @@ const 订单号上限 = 50;
 const 额字 = (x: 额[] | null) => (x === null ? "没填金额" : x.length ? x.map((r) => 金额(r.金额, r.币种)).join(" + ") : 金额(0));
 const 数们 = ["应收", "已收", "余额"] as const;
 
-function 一栏({ 名, 数 }: { 名: string; 数: 三数 }) {
+function 一栏({ 名, 数, 注 }: { 名: string; 数: 三数; 注?: string }) {
   return (
     <section className="fo-col" aria-label={名}>
       <h3>{名}</h3>
       <dl className="fo-nums">
         {数们.map((k) => <div key={k}><dt>{k}</dt><dd>{金额(数[k])}</dd></div>)}
       </dl>
+      {注 && <div className="fo-sub">{注}</div>}
     </section>
   );
 }
@@ -65,7 +66,7 @@ function OrderNoCell({ 单 }: { 单: 总览单 }) {
   return (
     <span className="fo-name">
       <Popover
-        open={开} onOpenChange={打开} trigger="click" destroyOnHidden
+        open={开} onOpenChange={打开} trigger="click" placement="bottomLeft" destroyOnHidden
         content={
           <div className="fo-edit">
             <Input autoFocus value={号} maxLength={订单号上限} aria-label="销售订单号" placeholder="销售订单号" onChange={(e) => set号(e.target.value)} onPressEnter={确定} />
@@ -167,7 +168,7 @@ export default function Overview({ 数据 }: { 数据: 财务总览数据 | null
   return (
     <div className="fo">
       <div className="fo-top">
-        <一栏 名="启用后" 数={数据.启用后} />
+        <一栏 名="启用后" 数={数据.启用后} 注={数据.平台待结算.length ? "余额不含平台待结算" : undefined} />
         <一栏 名="历史未核" 数={数据.历史未核} />
       </div>
       <dl className="fo-nums fo-extra">

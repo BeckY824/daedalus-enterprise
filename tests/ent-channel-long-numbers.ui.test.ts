@@ -8,6 +8,7 @@
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 
@@ -41,7 +42,7 @@ beforeAll(async () => {
     const 公海={视角:'市场管理',创建人们:[{id:'me',name:'小王'}],底:{本月:公底,本季:公底,全部:公底}};
     const 壳=(x)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>{x}</我Provider></BusinessProvider></App></ConfigProvider>);
     window.__画=(o)=>壳(<ChannelsView rows={rows} users={users} 属性选项={['公域引流']} 能管={o.能管!==false} 能录={o.能录!==false} 看板底数={底数} 公海={o.公海===false?null:公海} 两层 主渠道们={[{id:'m1',name:'主渠道'+长,active:true,allowSub:true,attr:null,ownerId:null,owner:null}]}/>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, loader: { ".css": "empty" }, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -52,12 +53,12 @@ async function 打开(width: number, 触屏 = false): Promise<{ page: Page; erro
   const 壳 = 窄 ? "padding:0 16px" : "margin-left:232px;padding:0 24px";
   await page.route("http://ln.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><div id='root' style='${壳}'></div>` }));
   await page.goto("http://ln.test/channels");
-  await page.addStyleTag({ content: 读全局样式() });
+  await page.addStyleTag({ content: 读全局样式() + readFileSync("src/app/(app)/channels/chan-kpi-cards.css", "utf8") });
   await page.evaluate(() => { (window as unknown as { __能录: boolean }).__能录 = true; });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __画: (o: unknown) => void }).__画({}));
   await page.locator(".chan-dash").waitFor();
-  await page.locator(".chan-list .ant-table-tbody tr.ant-table-row").first().waitFor();
+  await page.locator(窄 ? ".chan-list .dl-card" : ".chan-list .ant-table-tbody tr.ant-table-row").first().waitFor();
   await page.waitForTimeout(400); // 补宽在 effect 里量完再画一次
   return { page, errors };
 }
@@ -148,10 +149,10 @@ it("1440：不横滚、每个带排序的表头排序箭头在字右边不重叠
 for (const w of [390, 1024, 1366]) it(`${w}：长数字下 KPI 每格的数字都在自己格子里，不压到右边的格`, async () => {
   const { page } = await 打开(w);
   try {
-    const 压 = await page.locator(".chan-dash-kpi .chan-dash-k").evaluateAll((cells) => {
+    const 压 = await page.locator(".kit-metric").evaluateAll((cells) => {
       const 框 = cells.map((c) => c.getBoundingClientRect());
       return cells.flatMap((c, i) => {
-        const v = c.querySelector(".chan-dash-kv") as HTMLElement | null;
+        const v = c.querySelector(".kit-metric-v") as HTMLElement | null;
         if (!v) return [];
         const r = document.createRange(); r.selectNodeContents(v);
         const b = [...r.getClientRects()].reduce((m, x) => ({ l: Math.min(m.l, x.left), r: Math.max(m.r, x.right) }), { l: 1e9, r: -1e9 });
@@ -159,10 +160,48 @@ for (const w of [390, 1024, 1366]) it(`${w}：长数字下 KPI 每格的数字�
         if (b.r > 框[i].right + 0.5) 问.push(`右出格 ${Math.round(b.r - 框[i].right)}px`);
         if (b.l < 框[i].left - 0.5) 问.push("左出格");
         if (parseFloat(getComputedStyle(v).fontSize) < 12) 问.push("字号<12");
-        return 问.length ? [`${(c.querySelector(".chan-dash-kk") as HTMLElement)?.innerText}：${问.join("、")}`] : [];
+        return 问.length ? [`${(c.querySelector(".kit-metric-k") as HTMLElement)?.innerText}：${问.join("、")}`] : [];
       });
     });
     expect(压).toEqual([]);
-    expect(await page.locator(".chan-dash-kpi .chan-dash-k").count()).toBe(6);
+    expect(await page.locator(".kit-metric").count()).toBe(6);
+  } finally { await page.close(); }
+});
+
+it("UI-1226 丑二：1440 数字列表头和数字右沿对齐、箭头跟在字后，「⋯」后面不留大空白", async () => {
+  const { page } = await 打开(1440);
+  try {
+    const 量 = await page.locator(".chan-list .ant-table-content").evaluate((框) => {
+      const 头 = [...框.querySelectorAll("thead th")], 行 = [...框.querySelector("tbody tr.ant-table-row")!.children];
+      const 字右 = (e: Element) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+      const 列 = 头.flatMap((th, i) => {
+        if ((th as HTMLElement).style.textAlign !== "right" || !th.classList.contains("ant-table-column-has-sorters")) return [];
+        const 字 = 字右(th.querySelector(".ant-table-column-title")!), 数 = 字右(行[i].querySelector(".chan-num") ?? 行[i]), 箭 = th.querySelector(".ant-table-column-sorter")!.getBoundingClientRect();
+        return [{ 列: th.textContent!.trim(), 差: Math.abs(字.right - 数.right), 箭距: 箭.left - 字.right }];
+      });
+      const 末 = 行.at(-1)!, 钮 = [...末.querySelectorAll("button")].at(-1)!;
+      return { 列, 尾空: 末.getBoundingClientRect().right - 钮.getBoundingClientRect().right };
+    });
+    console.log("[丑二] 渠道表", JSON.stringify(量));
+    expect(量.列.length).toBeGreaterThan(2);
+    for (const x of 量.列) { expect(x.差, x.列).toBeLessThanOrEqual(3); expect(x.箭距, x.列).toBeGreaterThanOrEqual(-0.5); expect(x.箭距, x.列).toBeLessThanOrEqual(6); }
+    expect(量.尾空).toBeLessThanOrEqual(16);
+  } finally { await page.close(); }
+});
+
+it("UI-1226 丑二：按某列排序，那一列的表头和单元格不铺灰底", async () => {
+  const { page } = await 打开(1440);
+  try {
+    await page.locator(".chan-list .ant-table-thead th", { hasText: "关联商机" }).click();
+    await page.locator(".chan-list td.ant-table-column-sort").first().waitFor();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(400);
+    const 量 = await page.locator(".chan-list .ant-table-content").evaluate((框) => {
+      const 底 = (s: string) => getComputedStyle(框.querySelector(s)!).backgroundColor;
+      return { 头: 底("th.ant-table-column-sort"), 别头: 底("th:not(.ant-table-column-sort)"), 格: 底("tbody tr.ant-table-row td.ant-table-column-sort"), 钉格: 底("tbody tr.ant-table-row td.ant-table-cell-fix-end") };
+    });
+    console.log("[丑二] 排序列底色", JSON.stringify(量));
+    expect(量.头).toBe(量.别头);
+    expect([量.钉格, "rgba(0, 0, 0, 0)"]).toContain(量.格);
   } finally { await page.close(); }
 });

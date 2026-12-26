@@ -23,7 +23,7 @@ export function 钱编辑器(名: string) {
     return (
       <div className="proj-inline-money">
         <AmountInput aria-label={名} autoFocus min={0} max={1e12} precision={2} disabled={忙} currency={草稿.币} on原文={(s) => 钱格原文.set(名, s)} value={草稿.数} onChange={(v) => set草稿({ ...草稿, 数: v })} />
-        <Select aria-label={`${名}币种`} showSearch disabled={忙} value={草稿.币} options={币种选项()} onChange={(v: string) => set草稿({ ...草稿, 币: v })} />
+        <Select aria-label={`${名}币种`} showSearch optionFilterProp="label" disabled={忙} value={草稿.币} options={币种选项()} onChange={(v: string) => set草稿({ ...草稿, 币: v })} />
       </div>
     );
   };

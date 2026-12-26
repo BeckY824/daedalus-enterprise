@@ -4,9 +4,10 @@ import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { App, Button, Input, Modal, Popover, Tag } from "antd";
-import { InfoCircleOutlined } from "@ant-design/icons";
+import { InfoCircleOutlined } from "@/components/icons";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DataList, { type 列 } from "@/components/DataList";
+import { 全列手机卡 } from "@/components/DataListCards";
 import { FilterEmpty } from "@/components/EmptyBlock";
 import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
@@ -76,9 +77,15 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
     } finally { set存着(false); }
   };
 
-  /** 标为已开票：直接做，给撤销（30 天内本来就能取消）。别处刚标过（没变）不给撤销，免得撤掉别人的 */
+  /** 标为已开票、取消已开票标记：都直接做，给撤销。别处刚做过（没变）不给撤销，免得撤掉别人的 */
   const 撤标 = async (r: 开票行) => {
     const res = await 勾开票列表(r.id, false);
+    if (res.ok) router.refresh();
+    return res;
+  };
+  /** 撤销取消：标记和原来谁、何时标的一起还原 */
+  const 撤取消 = async (r: 开票行) => {
+    const res = await 勾开票列表(r.id, true, true);
     if (res.ok) router.refresh();
     return res;
   };
@@ -89,7 +96,9 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
       const res = await 勾开票列表(r.id, !r.已开票);
       if (!res.ok) { message.error({ content: res.error, duration: 10 }); return; }
       router.refresh();
-      if (!r.已开票 && res.变了) showUndo({ 话: `已把「${r.订单号}」标为已开票，${已开票撤回天数} 天内可取消`, 撤销: () => 撤标(r) });
+      if (!res.变了) return;
+      if (r.已开票) showUndo({ 话: `已取消「${r.订单号}」的已开票标记`, 撤销: () => 撤取消(r) });
+      else showUndo({ 话: `已把「${r.订单号}」标为已开票，${已开票撤回天数} 天内可取消`, 撤销: () => 撤标(r) });
     } finally { set忙(null); }
   };
 
@@ -133,7 +142,7 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
         const 明细 = `合同金额 ${空(r.合同金额)}${居显 ? `；居间费 ${空(r.居间费)}` : ""}${他显 ? `；其他费用 ${空(r.其他费用)}` : ""}${自.map((x) => `；${x.名称} ${金额(x.金额, x.币种)}${x.减了 ? "" : "（币种不同，没减）"}`).join("")}${r.已手改 ? `；按公式算 ${空(公式)}；财务手改过，以手改值为准` : ""}`;
         const 负 = r.可开票金额 < 0;
         return (
-          <Popover trigger={["hover", "click"]} content={<div role="note">{明细.split("；").map((x) => <div key={x}>{x}</div>)}{!!r.费用币种不同 && <div>{币种不同话(r.费用币种不同)}</div>}{r.已手改 && <div>已手动改为 {金额(r.可开票金额, r.币种)}（原因见操作记录）</div>}{负 && <div className="inv-neg-hint">费用超过合同金额，请核对</div>}</div>}>
+          <Popover trigger={["hover", "click"]} placement="bottomLeft" content={<div role="note">{明细.split("；").map((x) => <div key={x}>{x}</div>)}{!!r.费用币种不同 && <div>{币种不同话(r.费用币种不同)}</div>}{r.已手改 && <div>已手动改为 {金额(r.可开票金额, r.币种)}（原因见操作记录）</div>}{负 && <div className="inv-neg-hint">费用超过合同金额，请核对</div>}</div>}>
             <span role="button" tabIndex={0} className={负 ? "inv-tip inv-neg" : "inv-tip"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}>
               {金额(r.可开票金额, r.币种)}{r.已手改 && <Tag color="orange">已手改</Tag>}{负 && <span className="inv-neg-hint">核对</span>}
             </span>
@@ -206,6 +215,7 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
         回来还原
         空库={总数 === 0 && !有筛}
         列={视图中 ? 列们.filter((c) => c.key !== "act") : 列们}
+        手机卡={全列手机卡(视图中 ? 列们.filter((c) => c.key !== "act") : 列们, { 名: "customer" })}
         行={行}
         加载中={pending}
         空态={{ title: "还没有已成交的订单", hint: "有成交的订单后这里按开票状态列出，财务在这里勾已开票。" }}

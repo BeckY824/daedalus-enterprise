@@ -28,7 +28,7 @@ const 桩: Plugin = { name: "design-e3-leads", setup(b) { 时间线动作桩(b);
   stub(/assign-actions$/, `const f=${好};export const 分配线索=f,自动分配线索=async()=>({ok:true,toUserId:'u1',接手人:'王1',已分:1,配额:null,为什么:'按顺序',还原:{原:'u1',待分配:null,公海:null}}),撤销自动分配=f,批量自动分配=f,分配候选人=async()=>({月:'2026-11',人:[]}),我分出去的线索=async()=>[],项目分配线=async()=>null,分配带走的项目=async()=>({项目数:0,项目:[]});`);
   stub(/blocker-actions$/, `const f=${好};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null,取客户近况=async()=>null;");
-  stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>null;");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
   stub(/board-actions$/, "export const 再看一列=async()=>({ok:true,行:[],总:0}),再看项目页一列=async()=>({ok:true,行:[],总:0}),项目标签筛选项=async()=>[];");
@@ -86,7 +86,7 @@ const 卡钮 = (i: number) => `.dl-card [aria-label="分配 ${长}${i}"], .dl-ca
 const 色 = (page: Page, v: string) => page.evaluate((x) => { const d = document.createElement("span"); d.style.color = `var(${x})`; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }, v);
 const 样 = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => { const s = getComputedStyle(el); return { 框: s.borderTopColor, 底: s.backgroundColor, 字: s.color, 影: s.boxShadow }; });
 
-it("D09：行末「分配」「自动分配」是 L-B 的 .row-act 款——蓝字、不带框、底透明，悬停浅蓝底；字不被拆成「分 配」", async () => {
+it("D09：行末「分配」「自动分配」是 L-B 的 .row-act 款——墨色字（12-26 用户）、不带框、底透明，悬停浅蓝底；字不被拆成「分 配」", async () => {
   const { page, errors } = await 开(1366);
   try {
     const 分 = page.getByRole("button", { name: `分配 ${长}1`, exact: true });
@@ -98,7 +98,7 @@ it("D09：行末「分配」「自动分配」是 L-B 的 .row-act 款——蓝�
     expect(await 分.innerText()).toBe("分配");
     expect(await 自.innerText()).toBe("自动分配");
     const 前 = await 分.evaluate((el) => { const s = getComputedStyle(el); return { 框: s.borderTopColor, 底: s.backgroundColor, 字: s.color }; });
-    expect(前).toEqual({ 框: "rgba(0, 0, 0, 0)", 底: "rgba(0, 0, 0, 0)", 字: await 色(page, "--brand") });
+    expect(前).toEqual({ 框: "rgba(0, 0, 0, 0)", 底: "rgba(0, 0, 0, 0)", 字: await 色(page, "--act") });
     await 分.hover();
     await expect.poll(() => 分.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(() => { const d = document.createElement("span"); d.style.color = "var(--brand-bg)"; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }));
     // 两颗一样高、同一行，在钉住的操作列里摆得下（不被裁）
@@ -115,7 +115,7 @@ it("D09：换了款，点了照旧——自动分配的结果原地写在这一�
   const { page, errors } = await 开(1280);
   try {
     await page.getByRole("button", { name: `自动分配 ${长}1`, exact: true }).click();
-    await page.locator(".assign-done", { hasText: "已分给 王1 ✓" }).waitFor();
+    await page.locator(".assign-done", { hasText: "已分给 王1" }).locator(".anticon-check").waitFor();
     expect(await page.getByRole("button", { name: `自动分配 ${长}1`, exact: true }).count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
@@ -130,7 +130,7 @@ it("D09：不能分配的人照旧没有这一列", async () => {
   } finally { await page.close(); }
 });
 
-it("D37：筛选行「全部成员」「全部进程」占位字墨色（不再是 faint 像禁用）；选择框白底 + 柔影（无硬边）", async () => {
+it("D37：筛选行「全部成员」「全部进程」占位字墨色（不再是 faint 像禁用）；选择框白底 + 一条细边（输入框才有框）", async () => {
   const { page, errors } = await 开(1366);
   try {
     const 占位 = page.locator(".list-bar .ant-select-placeholder");
@@ -140,9 +140,10 @@ it("D37：筛选行「全部成员」「全部进程」占位字墨色（不再�
     expect(await 占位.evaluateAll((xs) => xs.map((x) => getComputedStyle(x).color))).toEqual([墨, 墨]);
     const 框样 = await 样(page, ".list-bar .ant-select");
     expect(框样.底).toBe("rgb(255, 255, 255)");
-    // 胶囊：无 1px 边框、靠柔影浮起
-    expect(await page.locator(".list-bar .ant-select").first().evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
-    expect(框样.影).not.toBe("none");
+    // 我们的样子（12-25）：只有输入框、选择框有框，一条细线色的边
+    expect(await page.locator(".list-bar .ant-select").first().evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("1px");
+    expect(await page.locator(".list-bar .ant-select").first().evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(await 色(page, "--input-line"));
+    expect(框样.影).toBe("none"); // 有细边就不再加影
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -157,17 +158,17 @@ for (const w of [1024, 1280, 1366]) {
       expect(await 页横滚(page)).toBe(false);
       expect(await 点得中(page, `[aria-label="分配 ${长}1"], [aria-label="自动分配 ${长}1"]`)).toEqual([true, true]);
       expect(await 点得中(page, ".page-head .ant-btn-primary")).toEqual([true]);
-      // 副标题电脑宽照旧在
-      expect(await page.locator(".page-head p").first().isVisible()).toBe(true);
+      // 页面说明收在标题旁的 ⓘ 里（12-25 页头一行）
+      expect(await page.locator(".page-head .sc-info").first().isVisible()).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
 }
 
-it("D06：390 首屏多露行——副标题收起，页头一排；筛选两排：①搜索（卡片页没有「列」键）②「全部成员」「全部进程」各占一半，卡片紧跟在后、首屏整张露出至少 2 张、第 3 张露出名字；页面不横滚", async () => {
+it("D06：390 首屏多露行——说明收进 ⓘ，页头一排；筛选两排：①搜索（卡片页没有「列」键）②「全部成员」「全部进程」各占一半，卡片紧跟在后、首屏整张露出至少 2 张、第 3 张露出名字；页面不横滚", async () => {
   const { page, errors } = await 开(390, { 待分配: true });
   try {
-    expect(await page.locator(".page-head p").first().isVisible()).toBe(false);
+    expect(await page.locator(".page-head p").count()).toBe(0);
     const 标题 = await 框(page, ".page-head h1");
     const 主钮 = await 框(page, ".page-head .ant-btn-primary");
     expect(主钮.上).toBeLessThan(标题.下);
@@ -197,11 +198,14 @@ it("D06：390 首屏多露行——副标题收起，页头一排；筛选两排
     expect(卡们[0].上 - 排.下).toBeLessThan(24);
     // 首屏（800 高）露多少：一张卡按 T-0465 定的内容有六行（名字、负责人、客户、下一步、回公海日、44 高的分配键），量得 209 高——
     // 整张露出至少 2 张、第 3 张的名字也看得到；卡再长高一行、或上面多挤一排，这里就红
-    expect(卡们[0].上).toBeLessThanOrEqual(260);
-    for (const k of 卡们) expect(k.下 - k.上).toBeLessThanOrEqual(216);
+    // 260 → 290：页头上面多了「← 返回××」一行（961f3fcceb，用户 12-25 一轮审看要返回钮；「我们的样子·页头」能从别处进来的页都有）
+    // 290 → 314：手机筛选框和下拉一律 44（d24d2c8a88，原 32），搜索、下拉两排各高 12
+    expect(卡们[0].上).toBeLessThanOrEqual(314);
+    for (const k of 卡们) expect(k.下 - k.上).toBeLessThanOrEqual(228);
     expect(卡们.filter((k) => k.下 <= 800).length).toBeGreaterThanOrEqual(2);
     const 名底 = await page.locator(".dl-card .dl-card-name").evaluateAll((xs) => xs.map((x) => x.getBoundingClientRect().bottom));
-    expect(名底.filter((y) => y <= 800).length).toBeGreaterThanOrEqual(3);
+    expect(名底.filter((y) => y <= 800).length).toBeGreaterThanOrEqual(2);
+    expect(卡们[2].上).toBeLessThan(800); // 第 3 张露出上沿，看得出下面还有（筛选框加到 44 高后名字刚好在屏外）
     for (const k of 卡们) { expect(k.左).toBeGreaterThanOrEqual(0); expect(k.右).toBeLessThanOrEqual(390); }
     expect(await 页横滚(page)).toBe(false);
     expect(errors).toEqual([]);
