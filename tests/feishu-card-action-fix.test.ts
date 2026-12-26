@@ -234,7 +234,7 @@ describe("必改 6、建议 a：不是这位 / 选人写入失败后卡上有搜
 
 describe("建议 c：待办逐条记已写，部分失败后只补没写的", () => {
   it("第二条失败：按钮还在，再点只补第二条", async () => {
-    const 卡们 = [{ id: "t", kind: "add_plan", customerId: "", customerName: "x" }, { id: "t", kind: "add_plan", customerId: "", customerName: "x" }] as unknown as Proposal[];
+    const 卡们 = [{ id: "t", kind: "add_plan", customerId: "", customerName: "x", subject: "回访", plannedAt: "2008-03-14" }, { id: "t", kind: "add_plan", customerId: "", customerName: "x", subject: "回访", plannedAt: "2008-03-14" }] as unknown as Proposal[];
     const { 行, 消息号 } = await 已写入行({ 待办卡: 卡们 });
     const 写们: number[] = [];
     let 次 = 0;
@@ -255,7 +255,7 @@ describe("建议 c：待办逐条记已写，部分失败后只补没写的", ()
 
 describe("T-0563 必改1：补写时同批已占客户从已写的卡里恢复", () => {
   it("两张 add_plan，第二张第一次失败；补写时第二张拿到已占客户（退回写客户计划，不覆盖项目）", async () => {
-    const 卡们 = [{ id: "t", kind: "add_plan", customerId: "", customerName: "x" }, { id: "t", kind: "add_plan", customerId: "", customerName: "x" }] as unknown as Proposal[];
+    const 卡们 = [{ id: "t", kind: "add_plan", customerId: "", customerName: "x", subject: "回访" }, { id: "t", kind: "add_plan", customerId: "", customerName: "x", subject: "回访" }] as unknown as Proposal[];
     const { 消息号 } = await 已写入行({ 待办卡: 卡们 });
     const 占们: (string[] | undefined)[] = [];
     let 次 = 0;

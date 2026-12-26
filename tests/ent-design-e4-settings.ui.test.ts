@@ -8,7 +8,7 @@
  * 宽度：设置正文 1024 宽时 494、1366 宽时约 784（.set 1040 − 左栏 200 − 间距 − 卡片内边距），手机 390 约 358
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser, type Locator, type Page } from "playwright";
 import { 打包, 开页 } from "./settings-ui-kit";
 
 let browser: Browser, bundle: string;
@@ -34,14 +34,21 @@ afterAll(async () => { await browser?.close(); });
 const 正文宽 = (w: number) => (w >= 1366 ? 784 : w >= 1024 ? 494 : w - 32);
 async function 开(页: "回收站" | "成员" | "零件" | "日志", w: number, isAdmin = true, 并入 = false, 回款 = false) {
   const r = await 开页(browser, bundle, { 页, 宽: 正文宽(w), isAdmin, 并入, 回款 }, w);
-  await r.page.locator(页 === "零件" ? ".set-lock-sent" : 页 === "回收站" || 页 === "日志" ? "tr.ant-table-row" : ".member-table tr.ant-table-row").first().waitFor();
+  await r.page.locator(页 === "零件" ? ".set-lock-sent" : 页 === "回收站" || 页 === "日志" ? (w < 768 ? (页 === "回收站" ? ".set-trash-cards li.dl-card" : ".audit-cards li.dl-card") : "tr.ant-table-row") : ".member-table tr.ant-table-row").first().waitFor();
   return r;
 }
 /** 正文（.set-body）里横向伸出去多少：表格比正文宽、或表格自己出了横滚 */
 const 伸出 = (page: Page) => page.evaluate(() => {
   const 体 = document.querySelector(".set-body")!;
-  const 表 = 体.querySelector(".ant-table")!;
+  const 表 = 体.querySelector(".ant-table, .dl-cards")!;
   return { 正文: Math.max(0, 体.scrollWidth - 体.clientWidth), 表: Math.max(0, 表.getBoundingClientRect().right - 体.getBoundingClientRect().right) };
+});
+/** 回收站一行：电脑是表格行，手机是一张卡 */
+const 行选 = (w: number) => (w < 768 ? ".set-trash-cards li.dl-card" : "tr.ant-table-row");
+/** 名字真写全：连里面的元素都不裁宽、不裁高，且折了行（超长名一行放不下） */
+const 写全 = (l: Locator) => l.evaluate((el) => {
+  const 们 = [el, ...el.querySelectorAll("*")].filter((x) => getComputedStyle(x).display !== "inline");
+  return [们.every((x) => x.scrollWidth <= x.clientWidth + 1), 们.every((x) => x.scrollHeight <= x.clientHeight + 2), el.getBoundingClientRect().height > 30];
 });
 const 点得中 = (page: Page, sel: string) => page.locator(sel).evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }));
 
@@ -50,10 +57,23 @@ for (const w of [1024, 1280, 1366, 390]) {
     const { page, errors } = await 开("回收站", w);
     try {
       expect(await 伸出(page)).toEqual({ 正文: 0, 表: 0 });
-      expect(await 点得中(page, "tr.ant-table-row .ant-btn")).toEqual(Array(8).fill(true)); // 每行「恢复」+「⋯」（彻底删除在菜单里）
-      // 名称格是省略号，不是整串撑开
-      const 名 = page.locator("tr.ant-table-row").first().locator(".ant-typography-ellipsis").first();
-      expect(await 名.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+      // 每行「恢复」+「⋯」（彻底删除在菜单里）。手机卡片比表格行高，后两张在首屏下面：逐个滚到眼前再量点不点得中
+      const 钮选 = `${行选(w)} .ant-btn`;
+      // 每行「恢复」+「⋯」（彻底删除在菜单里）。只有手机卡片高、后几张在屏外，先滚到眼前；电脑宽不滚，免得把横滚区里的钮也滚出来
+      if (w < 768) for (const b of await page.locator(钮选).all()) {
+        await b.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        expect(await b.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })).toBe(true);
+      } else expect(await 点得中(page, 钮选)).toEqual(Array(8).fill(true));
+      expect(await page.locator(钮选).count()).toBe(8);
+      // 电脑宽名称格是省略号；手机卡片里名字写全（折行、不截），都不整串撑开
+      if (w < 768) {
+        const 名 = page.locator(行选(w)).first().locator(".dl-card-name");
+        expect(await 名.innerText()).toContain("某某超长名字");
+        expect(await 写全(名)).toEqual([true, true, true]);
+      } else {
+        const 名 = page.locator("tr.ant-table-row").first().locator(".ant-typography-ellipsis").first();
+        expect(await 名.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+      }
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
@@ -63,10 +83,17 @@ for (const w of [1024, 390]) {
   it(`[合并客户第一批 11-25] 回收站 ${w}：已并入别家的客户写「已并入 → A」（一行省略），恢复、彻底删除灰着，悬停说只能在 A 上撤回合并；别的行照旧`, async () => {
     const { page, errors } = await 开("回收站", w, true, true);
     try {
-      const 行 = page.locator("tr.ant-table-row").nth(4);
+      const 行 = page.locator(行选(w)).nth(4);
       const 标 = 行.getByTestId("trash-merged");
-      expect(await 标.innerText()).toMatch(/^已并入 → 某某超长名字/);
-      expect(await 标.evaluate((el) => [getComputedStyle(el).textOverflow, el.scrollWidth > el.clientWidth])).toEqual(["ellipsis", true]);
+      // 电脑宽「已并入 → A」一行省略；手机卡片里小字标「已并入」、后面 A 写全
+      if (w < 768) {
+        expect(await 行.innerText()).toMatch(/已并入\s*→ 某某超长名字/);
+        expect(await 写全(标)).toEqual([true, true, true]);
+        expect(await 标.evaluate((el) => el.getBoundingClientRect().right <= el.closest("li")!.getBoundingClientRect().right)).toBe(true);
+      } else {
+        expect(await 标.innerText()).toMatch(/^已并入 → 某某超长名字/);
+        expect(await 标.evaluate((el) => [getComputedStyle(el).textOverflow, el.scrollWidth > el.clientWidth])).toEqual(["ellipsis", true]);
+      }
       const 钮们 = 行.locator(".ant-btn");
       expect(await 钮们.count()).toBe(2);
       for (const b of await 钮们.all()) expect(await b.isDisabled()).toBe(true);
@@ -75,7 +102,7 @@ for (const w of [1024, 390]) {
       await 提示.waitFor();
       expect((await 提示.innerText()).trim()).toBe(`只能在「${"某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期".repeat(2)}」上撤回合并`);
       // 别的行的「恢复」照常能点
-      expect(await page.locator("tr.ant-table-row").first().getByRole("button", { name: "恢复" }).isDisabled()).toBe(false);
+      expect(await page.locator(行选(w)).first().getByRole("button", { name: "恢复" }).isDisabled()).toBe(false);
       expect(await 伸出(page)).toEqual({ 正文: 0, 表: 0 });
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -86,15 +113,17 @@ for (const w of [1280, 390]) {
   it(`[小修2] 回收站 ${w}：有已确认回款的行「有已确认的回款，不会自动清」最多两行、第二行不孤字、不撑出表格；没回款的行仍写「还剩 N 天」`, async () => {
     const { page, errors } = await 开("回收站", w, true, false, true);
     try {
-      const 行们 = page.locator("tr.ant-table-row");
-      const 句 = 行们.nth(1).locator("td").nth(1).locator(".ant-typography").first();
+      const 行们 = page.locator(行选(w));
+      // 「还剩 / 不会自动清」在删除时间那一格：电脑是第 2 列，手机是卡片里「删除时间」那一行
+      const 时间 = (i: number) => (w < 768 ? 行们.nth(i).locator(".dl-card-extra", { hasText: "删除时间" }) : 行们.nth(i).locator("td").nth(1));
+      const 句 = 时间(1).locator(".ant-typography").first();
       expect((await 句.innerText()).replace(/\s+/g, "")).toBe("有已确认的回款，不会自动清");
-      const 量 = await 句.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); const 行 = new Set([...r.getClientRects()].map((x) => Math.round(x.top))); const 格 = el.closest("td")!.getBoundingClientRect(); return { 行数: 行.size, 出格: Math.max(0, [...r.getClientRects()].reduce((m, x) => Math.max(m, x.right), 0) - 格.right) }; });
+      const 量 = await 句.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); const 行 = new Set([...r.getClientRects()].map((x) => Math.round(x.top))); const 格 = el.closest("td, .dl-card-extra")!.getBoundingClientRect(); return { 行数: 行.size, 出格: Math.max(0, [...r.getClientRects()].reduce((m, x) => Math.max(m, x.right), 0) - 格.right) }; });
       expect(await 句.locator("span").allInnerTexts()).toEqual(["有已确认的回款，", "不会自动清"]); // 只在两小句之间折，不从句中间断开、不孤字
       expect(await 句.locator("span").evaluateAll((els) => els.map((e) => e.getClientRects().length))).toEqual([1, 1]);
       expect(量.行数).toBeLessThanOrEqual(2);
       expect(量.出格).toBe(0);
-      expect(await 行们.nth(0).locator("td").nth(1).innerText()).toContain("还剩 20 天");
+      expect(await 时间(0).innerText()).toContain("还剩 20 天");
       expect(await 伸出(page)).toEqual({ 正文: 0, 表: 0 });
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -208,7 +237,8 @@ for (const w of [1280, 390]) {
   it(`操作日志展开区 ${w} 宽：.audit-detail 字号跟正文（桌面 14、手机 15）且不撑出横滚`, async () => {
     const { page, errors } = await 开("日志", w);
     try {
-      await page.locator(".ant-table-row-expand-icon").first().click();
+      if (w < 768) await page.locator(".audit-cards").getByRole("button", { name: "详情" }).first().click();
+      else await page.locator(".ant-table-row-expand-icon").first().click();
       const 详 = page.locator(".audit-detail").first();
       await 详.waitFor();
       const 正文字号 = parseFloat(await 算(page, "body", "font-size"));

@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 读冷却设置, 项目收回事件们 } from "@/lib/enterprise/return-cooldown-db";
 import { 领客户项目应留公海, type 冷却设置 } from "@/lib/enterprise/return-cooldown";
 import { prisma } from "@/lib/prisma";
-import { 记转让, 转让痕, 收回提醒尾, 旧收回提醒尾, 算持有的项目 } from "@/lib/project/db";
+import { 记转让, 转让痕, 算持有的项目 } from "@/lib/project/db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 能力 } from "@/lib/capability";
 import { 看全部 } from "@/lib/team-scope";
@@ -11,8 +11,8 @@ import { 转这些项目, 带走一批, 转项目要的列 } from "@/lib/carry-o
 import { 记换负责人, 公海前负责人, 公海前负责人们, type 换负责人种类, type 转让留痕 } from "@/lib/owner-log-db";
 import { 历史负责人们 } from "@/lib/project/pool-owner";
 import { 是将回收提醒 } from "@/lib/project/timeout";
-import { 标接手带来, 换负责人待办, 待办痕, 接上待办痕, 跟着客户痕, 离职交接痕 } from "@/lib/project/carry-tasks";
-import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
+import { 标接手带来, 换负责人待办, 待办痕, 接上待办痕, 跟着客户痕, 离职交接痕, 公海带回客户层, type 重开的 } from "@/lib/project/carry-tasks";
+import { 不跟着转的提醒 } from "@/lib/project/self-reminders";
 import { 预览列几个, type 带走数, type 转走项目预览 } from "@/lib/carry-over";
 import { 权限组织, type 组织 } from "@/lib/enterprise/org";
 import { 算市场转客户, 市场转一位, 客户层分配方式 } from "@/lib/enterprise/market-transfer";
@@ -321,6 +321,8 @@ export async function 带过来对不上(tx: Prisma.TransactionClient, 带过来
 /** 转走的是哪几条（撤销时只还这几条，不碰「转之前就归新负责人」的那些——0.46.15 公海复查）。项目可能没有：老版本撤销条上带回来的没这一项 */
 export type 带走的 = {
   计划: string[]; 待办: string[]; 商机: string[]; 项目?: string[]; 公海项目?: string[];
+  /** 领公海客户时重新打开的客户层待办、计划（carry-tasks.ts 出公海带回客户待办）：撤销时关回去 */
+  重开?: 重开的;
   /** 市场转给销售时清掉的待分配（项目 id、原来的时刻）、补上分配方式的项目：撤销按原样还 */
   清待分配?: { id: string; at: string }[]; 补方式?: string[];
   /** 市场转给销售时随客户带过去、分配方式从「暂不分配」改成这次方式的项目（审核 11-18 第 11 项）：撤销还成暂不分配 */
@@ -407,11 +409,11 @@ async function 带走一位分市场(tx: Prisma.TransactionClient, customerId: s
       return { ...(await 市场转一位(tx, customerId, 旧, 新, 操作人, 客户层分配方式, true, !!转的客户)), 留在原负责人: true };
     }
   }
-  return 带走一位(tx, customerId, 旧, 新, 操作人, kind, true, { 同事在推: 逐项?.随转 ?? [], 留痕: 逐项?.留痕 });
+  return 带走一位(tx, customerId, 旧, 新, 操作人, kind, true, { 同事在推: 逐项?.随转 ?? [], 留痕: 逐项?.留痕, 留下待办计划: 逐项?.留下待办计划 });
 }
 
 /** 转客户时上级在转让框里逐项选的（12-22）：随转 = 同事在推的项目里勾了「随客户转」的 id，没勾的保留原负责人；留痕 = 原因 + 最近跟进 + 重复咨询 */
-export type 逐项选项 = { 随转?: readonly string[]; 留痕?: ReadonlyMap<string, 转让留痕> };
+export type 逐项选项 = { 随转?: readonly string[]; 留痕?: ReadonlyMap<string, 转让留痕>; /** 只给公海领取 / 分配没勾带回时传（T-1217），整批版不认 */ 留下待办计划?: boolean };
 
 type 攒着 = { 数: 带走数; 记下: 带走的; 没转成: string[]; 留下: 留下的活[]; 同事待分配: 同事待分配条[] };
 
@@ -504,9 +506,7 @@ export async function 重建带走的(tx: Prisma.TransactionClient, customerId: 
   return { 计划, 待办, 商机: [], 项目 };
 }
 
-export function 不跟着转的提醒(kind: 换负责人种类): Prisma.TaskWhereInput[] {
-  return [收回提醒尾, 旧收回提醒尾, ...(kind === "deactivate" ? [] : [撞号提醒尾])].map((尾) => ({ NOT: { title: { endsWith: 尾 } } }));
-}
+export { 不跟着转的提醒 };
 
 /**
  * 带走并记下 里一位客户的那一段，放在调用方自己的事务里做（市场分给销售时客户和项目在同一笔事务里换人；事务里不能再开事务）。
@@ -521,7 +521,7 @@ export function 不跟着转的提醒(kind: 换负责人种类): Prisma.TaskWher
  *     原负责人自己占着待分配的，跟着转后同样清待分配（P-转-20），撤销同样按 清待分配 还；
  *   deactivate：再加已停用同事负责、没结局的（P-转-18，11-09 定），接手人再定继续还是放回公海；
  *   claim / pool-assign（从客户公海领 / 分）：线索公海里的由调用方 领客户带走公海项目 带（M-公海-05）；
- * 留下待办计划（只有市场转给销售传，X-18 / X-45 / P-转-10）：原负责人的待办、计划不搬、不关，还归他；
+ * 留下待办计划（市场转给销售 X-18 / X-45 / P-转-10；公海领取 / 分配没勾带回 T-1217）：原负责人的待办、计划不搬、不关，还归他；
  * 客户负责人、项目、公海项目、联系人（跟客户走）照走。别的入口不传，照旧带活
  * 项目痕（同样只有市场转给销售传）：被带走的项目那行转让痕记这一句，「我分出去的」按它认
  * 记录种类（同样只有市场转给销售传 market-assign）：换负责人记录记成「分配」、不算转客户（P-转-03、P-公海-11）；带什么照 kind。改一处要改三处：整批版 带走一批（carry-over-batch.ts）、离职带走一批客户（offboard-move.ts）各有一份同样的写法，改完跑 tests/ent-bulk-transfer-batch-vs-single.test.ts
@@ -594,7 +594,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
  * 每个记一行 pool-claim（同单独领项目）。不在公海里的不碰（那些归谁由 带走一位 管）。
  * 带待办：每个项目进公海时关掉的那批待办照勾重新打开（carry-tasks.ts），几条写进各自那行 pool-claim
  */
-export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null, 冷却设置传入?: 冷却设置, 现在: Date = new Date(), 留数?: { 留公海: number; 必按线?: boolean }, 归属?: Map<string, string>): Promise<string[]> {
+export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null, 冷却设置传入?: 冷却设置, 现在: Date = new Date(), 留数?: { 留公海: number; 必按线?: boolean; 重开?: 重开的 }, 归属?: Map<string, string>): Promise<string[]> {
   // 只认现在真归 新 的客户：领的事务和这里之间又被人改给了别人的不带
   // 带否定条件 Prisma 不会自己拆批，一次分过 999 位客户报 P2029（11-03 B2-3）：500 位一批查
   let 全部们 = await 分段查(customerIds, (段) => tx.project.findMany({ where: { customerId: { in: 段 }, ...项目在公海, customer: { salesOwnerId: 新 } },
@@ -617,6 +617,7 @@ export async function 带走公海项目(tx: Prisma.TransactionClient, customerI
       们 = 全部们.filter((p) => !领客户项目应留公海(事件们.get(p.id) ?? [], 新, 现在, 设置));
     }
   }
+  if (带待办 !== undefined && 留数) 留数.重开 = await 公海带回客户层(tx, customerIds, 新, 带待办, 操作人, 别线判);
   if (!们.length) return [];
   const ids = 们.map((p) => p.id);
   if (归属) for (const p of 们) 归属.set(p.id, p.customerId); // 整批版（带走一批）要知道每个项目是哪位客户的
@@ -625,7 +626,7 @@ export async function 带走公海项目(tx: Prisma.TransactionClient, customerI
   // 公海里的项目 ownerId 是空的（企业版进公海清负责人）：从谁 记留痕里的历史负责人
   const 原 = await 历史负责人们(tx, ids);
   const 痕: Map<string, string | null> = new Map();
-  for (const p of 们) 痕.set(p.id, 待办痕(带待办, await 换负责人待办(tx, p, 原.get(p.id) ?? null, 新, 带待办)));
+  for (const p of 们) 痕.set(p.id, 待办痕(带待办, await 换负责人待办(tx, p, 原.get(p.id) ?? null, 新, 带待办, undefined, undefined, 操作人)));
   await tx.projectNodeLog.createMany({ data: 们.map((p) => 转让痕(p, 操作人, 原.get(p.id) ?? (p.ownerId || null), 新, "pool-claim", 接上待办痕(痕说明, 痕.get(p.id) ?? null))) });
   // B5：历史负责人没完成的卡点认领行给领走的人（同单独领项目走 记转让）
   for (const p of 们) {
@@ -636,7 +637,6 @@ export async function 带走公海项目(tx: Prisma.TransactionClient, customerI
   await 进出公海重算(tx, 们.map((p) => p.customerId));
   return ids;
 }
-
 
 /**
  * 1212A-70b：这位客户名下、不在公海里的项目里，哪些和接手人不同线（项目自己的标签，没标按负责人取法，同 项目属线条件）：转客户时它们留在原负责人名下、不随客户带走。

@@ -1,0 +1,54 @@
+/* 财务待办右侧面板（T-1077） */
+/* 面板底和页面底同色，三块各收一块白色圆角模块（.wmod）。滚动在 .ftd-dr-body 里，抽屉身不滚、不留滚动条位 */
+:root:root .ftd-drawer .ant-drawer-content-wrapper { background: var(--canvas); }
+:root:root .ftd-drawer .ant-drawer-header { border-bottom: 0; }
+:root:root:root .ftd-drawer.ant-drawer .ant-drawer-body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ftd-dr-left { color: var(--text-muted); font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
+.ftd-dr { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.ftd-dr-body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--wmod-gap); padding: var(--s3) var(--s4); }
+.ftd-dr-body > section { flex: none; min-width: 0; padding: var(--card-pad); }
+.ftd-dr p { margin: 0; }
+.ftd-dr-who { color: var(--text-muted); overflow-wrap: anywhere; }
+.ftd-dr-amt { font-size: var(--fs-num); font-weight: var(--fw-strong); line-height: var(--lh-tight); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ftd-dr-amt small { font-size: var(--fs-body); font-weight: var(--fw-regular); color: var(--text-muted); }
+.ftd-dr dl { margin: 12px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; }
+.ftd-dr-head + dl { margin-top: 0; }
+.ftd-dr-kv { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 10px; align-content: start; }
+.ftd-dr-kv dt { color: var(--text-muted); }
+.ftd-dr-kv dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ftd-dr-kv dd span { display: block; }
+.ftd-dr-wide { grid-column: 1 / -1; }
+.ftd-dr-sum .ftd-dr-kv { grid-template-columns: 6em minmax(0, 1fr); }
+.ftd-dr-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.ftd-dr-head h3 { margin: 0; font-size: var(--fs-section); }
+.ftd-dr-head a { margin-left: auto; color: inherit; font-size: var(--fs-note); }
+.ftd-dr-files .ant-segmented { margin-bottom: 10px; }
+/* 文件名长：每格收窄打省略号，不从两头切 */
+:root:root .ftd-dr-files .ant-segmented-item { min-width: 0; }
+:root:root .ftd-dr-files .ant-segmented-item-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ftd-dr-file { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; }
+.ftd-dr-file[hidden] { display: none; }
+.ftd-dr-file .ant-image { max-width: 100%; cursor: zoom-in; }
+.ftd-dr-file .ant-image .ant-image-img { display: block; width: auto; height: auto; max-width: 100%; max-height: 260px; border-radius: var(--r-inner); box-shadow: var(--shadow-card); }
+.ftd-dr-file iframe { width: 100%; height: 360px; border: 0; border-radius: var(--r-inner); }
+.ftd-dr-file figcaption { justify-self: start; color: var(--text-muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.ftd-dr-note { margin-left: 8px; }
+.ftd-dr-none { color: var(--text-muted); }
+.ftd-dr-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ftd-dr-to dl + .ftd-dr-table { margin-top: 14px; }
+.ftd-dr-table th { padding: 0 0 6px; font-weight: var(--fw-regular); font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
+.ftd-dr-table td { padding: 7px 0; font-size: var(--fs-body); vertical-align: top; }
+.ftd-dr-table :is(th, td) { text-align: right; }
+.ftd-dr-table :is(th, td) + :is(th, td) { padding-left: 12px; }
+.ftd-dr-table :is(th, td):first-child { text-align: left; overflow-wrap: anywhere; }
+.ftd-dr-key { font-weight: var(--fw-strong); }
+.ftd-dr p.ftd-dr-over { margin-top: 8px; font-size: var(--fs-note); color: var(--warning-text); }
+.ftd-dr-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom)); }
+.ftd-dr-say { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; overflow-wrap: anywhere; }
+:root:root .ftd-drawer .ftd-dr-foot .ant-btn { height: 36px; padding-inline: 18px; border-radius: var(--r-tag); }
+@media (max-width: 767px) {
+  .ftd-dr dl { grid-template-columns: minmax(0, 1fr); }
+  .ftd-dr-file iframe { height: 300px; }
+  :root:root .ftd-drawer .ftd-dr-foot .ant-btn { height: 44px; }
+  :root:root .ftd-drawer .ftd-dr-foot .ant-btn-primary { flex: 1; }
+}

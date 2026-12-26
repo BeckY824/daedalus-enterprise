@@ -20,6 +20,7 @@ import { 没发出去话 } from "./finance-board/price-words";
 import type { 组织规则 } from "./org-rules";
 import { 同名们 } from "./stage-dict";
 import { 读财务必填, type 免查读库 } from "./finance-board/gate-db";
+import { 外贸项目 } from "./foreign-line";
 import { 两道拦怎么拦 } from "./finance-board/settings";
 import { 两道拦老单 } from "./finance-board/order-age-db";
 import { 告管理员没财务, 发到了, 能看的财务 } from "./finance-board/finance-send";
@@ -71,7 +72,10 @@ async function 读退款(tx: 读库, p: 项目行): Promise<Pick<财务数据, "
 export async function 财务步还差(tx: 读库, 规则: 组织规则, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[]; 只提醒: boolean; 老单?: true } | null> {
   const 步 = 哪一步(规则, p, 去向);
   if (!步) return null;
-  const 缺 = 财务还差(步, await 读财务数据(tx, p), (await 读财务必填(tx, p.id)).财务);
+  const 数 = await 读财务数据(tx, p), 免 = (await 读财务必填(tx, p.id)).财务;
+  // 财务板块关着没有开票意向可选：外贸单结清直接不查已开票（T-1239）；开着的由 gate-rules 的 不查开票 认
+  if (步 === "交付结清" && !免 && await 外贸项目(tx, p.id)) 数.已开票 = true;
+  const 缺 = 财务还差(步, 数, 免);
   if (!缺.length) return null;
   // 老单（打开前就到了这一步的）设置选哪个都不拦
   if (await 两道拦老单(p.id, tx)) return { 步, 缺, 只提醒: true, 老单: true };

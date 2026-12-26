@@ -6,11 +6,14 @@ import type { 找人结果 } from "./find-name";
 import type { ToolContext } from "./tool-context";
 import type { Tool } from "./tools";
 
+/** 项目模式（企业版）：按名字找时项目名也比（find-project.ts、下面查线索共用） */
+export const 比项目名 = (ctx: ToolContext) => ctx.b.projectMode === true && 企业版();
+
 /** 线索在项目模式下是「线索」阶段的项目：按线索名问归属，顺带查自己看得到的（查项目 = list_projects，同它的可见范围） */
 export async function 补线索阶段项目(r: 找人结果, name: string, ctx: ToolContext, 查项目: Tool) {
-  if (!r.号码 && !r.号码藏着 && (!r.命中.length || r.模糊) && ctx.b.projectMode === true && 企业版()) {
+  if (!r.号码 && !r.号码藏着 && (!r.命中.length || r.模糊) && 比项目名(ctx)) {
     const 项 = (await 查项目.run({ keyword: name, phase: "线索", result: "全部" }, ctx)).data as { 项目?: Record<string, unknown>[] };
-    const 记录 = (项.项目 ?? []).filter((p) => p.customerId).map((p) => 记客户({ 项目: p.名称, 客户: p.客户, 阶段: p.阶段, 节点: p.节点, 结局: p.结局, 负责人: p.负责人 }, p.customerId));
+    const 记录 = (项.项目 ?? []).filter((p) => p.customerId).map((p) => 记客户({ 项目: p.名称, 项目id: p.id, 客户: p.客户, 阶段: p.阶段, 节点: p.节点, 结局: p.结局, 负责人: p.负责人 }, p.customerId));
     if (记录.length) r.命中.push({ 表: "线索阶段项目" as (typeof r.命中)[number]["表"], 条数: 记录.length, 记录, 怎么查: `list_projects（keyword="${name}"，phase=线索）` });
   }
   return r;

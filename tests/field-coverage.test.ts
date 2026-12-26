@@ -227,6 +227,7 @@ const 派生: Record<string, Record<string, string>> = {
     fixedCurrency: "结算金额口径固定时的成交币种，固定那一刻系统写，之后不变",
     fixedPremiumTiers: "固定时负责人的溢价档位（设置里按人配的那张表），固定那一刻系统写，之后不变（T-0698）",
     fixedTierFxRate: "外币项目固定时拿来比档的赢单日汇率，固定那一刻系统写，之后不变（T-0698）",
+    fixedFormula: "按自定义公式固定时的快照（公式、每项的值、汇率），固定那一刻系统写，之后不变（T-0699）",
   },
   EntProjectFeeValue: {
     fieldId: "哪个费用字段，第一次填这一格时定，不改", projectId: "哪个项目，第一次填这一格时定，不改", updatedById: "最后改的人，当前登录账号",
@@ -650,6 +651,7 @@ const 派生: Record<string, Record<string, string>> = {
     balanceSettledAt: "勾尾款结清的那一刻，系统打上",
     acceptancePassedById: "勾验收通过的那个人，系统打上",
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
+    acceptanceDate: "验收日期（T-1157）：项目详情「验收通过」那一行改，只走 lib/project/finance-board/accept-day.ts 改验收日期（权限同勾验收，留操作日志），不进编辑项目、导入、批量",
     invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 lib/project/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
     amountPending: "金额待核（12-02，迁移 202，E-658 二）：项目详情金额旁「标为待核 / 取消待核」，只走 lib/project/amount-pending.ts 切换（系统管理员，写操作日志改前改后）；仍计入各合计、列头注「含待核 N 单」，不进编辑项目、导入、批量",
     brokerContactId: "居间费承接联系人（T-0499）：只走 lib/project/broker-contact.ts 的 存承接联系人（项目详情总览卡「居间费承接联系人」，财务管理开着才有；留操作日志），不进编辑项目、导入、批量、首页 AI",

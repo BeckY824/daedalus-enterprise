@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Checkbox, Input, Select, Space, Tag } from "antd";
+import { Button, Checkbox, Input, Select, Space, Tag } from "antd";
 import DatePicker from "@/components/BusinessDatePicker";
 import ChannelPicker from "@/components/ChannelPicker";
 import AddressInput from "@/components/AddressInput";
@@ -32,6 +32,7 @@ import { 没推话, 到别处话 } from "./fill-advance";
 import type { 项目详情 } from "./ProjectDetail";
 import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
+import { 页面现值, type 看到值 } from "@/lib/project/edit-seen";
 import { 少动, 滚法 } from "@/lib/reduced-motion";
 import { 滚到并闪 } from "@/lib/flash";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
@@ -155,6 +156,9 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
   const [已存, set已存] = useState<string[]>([]);
   const [失败, set失败] = useState<Partial<Record<string, string>>>({});
   const [话, set话] = useState<string | null>(null);
+  // 打开框时各格的值：交给 编辑项目 比对，别人中间填过的不盖；自己存上的跟着换
+  const 看到底 = useRef<看到值 | null>(null);
+  看到底.current ??= 页面现值({ ...p, contactId: p.contact?.id ?? null });
   const [存着, set存着] = useState(false);
   const [刷新中, 开始刷新] = useTransition();
   /** 防连点；存完等页面刷新好（拿到新的还差）才推 */
@@ -217,7 +221,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     }),
   });
   // 存上的那几行留着打「已存上」，不然部分失败时人看不出哪些成了
-  const 配的行 = 按目录排([...缺, ...已存]);
+  // 没存上的行也留着（别人刚填了，刷新后不算缺了）：原因和打的字还看得到
+  const 配的行 = 按目录排([...缺, ...已存, ...(Object.keys(失败) as 必填项[])]);
   // 节点只配了物流状态、没配物流单号：选了「运输中」而项目上单号空着，服务端会拒存——把单号格带出来一起填（审查 11-25）
   const 带出单号 = 要带出单号(配的行, 环, 值, p, 已存);
   const 行们 = 带出单号 ? 按目录排([...配的行, "物流单号"]) : 配的行;
@@ -273,8 +278,9 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       const 改动 = 这项的改动(k, 值(k));
       if (!改动) return { ok: false, error: "这一项这里填不了" };
       if (改动.存 === "项目") {
-        const r = await 编辑项目(p.id, 改动.改动);
-        if (r.ok) 存上.add(k);
+        const 看到 = Object.fromEntries(Object.keys(改动.改动).filter((x) => !(x === "contactId" && p.主联系人看不到)).map((x) => [x, 看到底.current![x] ?? null]));
+        const r = await 编辑项目(p.id, { ...改动.改动, 看到的: 看到 });
+        if (r.ok) { 存上.add(k); Object.assign(看到底.current!, 改动.改动); }
         return r;
       }
       // 换了币种的那格金额这次没真的存上（存失败、认不出、留空都算）：底价先不存，免得记成旧币种（依次保存 把底价排在最后）
@@ -400,16 +406,16 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       {稿.提示}
       <div><span className="proj-where-label">现在在</span> {现在在}</div>
       {缺.length || p.财务等待 ? (
-        <Alert type="warning" showIcon message={!p.财务等待 ? "还差这些必填，补齐了才能完成这个节点" : 缺.length ? `还差这些必填，补齐了才能完成这个节点；另外${财务等待话(p.财务等待)}` : 财务等待话(p.财务等待)} />
+        <div className="proj-miss"><div className="proj-miss-t">{!p.财务等待 ? "还差这些必填，补齐了才能完成这个节点" : 缺.length ? `还差这些必填，补齐了才能完成这个节点；另外${财务等待话(p.财务等待)}` : 财务等待话(p.财务等待)}</div></div>
       ) : (
-        <Alert type="success" showIcon message={p.必填 ? "这个节点的必填都齐了，可以推进" : "这个节点没有配必填，可以推进"} />
+        <div className="proj-miss is-ok"><div className="proj-miss-t">{p.必填 ? "这个节点的必填都齐了，可以推进" : "这个节点没有配必填，可以推进"}</div></div>
       )}
       {行们.length > 0 && (
         <ul
           className="proj-miss-list"
           tabIndex={0}
           aria-label="还差的必填"
-          style={{ listStyle: "none", margin: 0, padding: "0 4px 0 0", maxHeight: "min(40vh, 420px)", overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}
+          style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "min(40vh, 420px)", overflowY: "auto", display: "flex", flexDirection: "column", gap: 12 }}
         >
           {行们.map((k) => {
             const 类 = 归类(k, 环);

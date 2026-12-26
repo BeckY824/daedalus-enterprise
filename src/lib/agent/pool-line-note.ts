@@ -41,11 +41,11 @@ export function 记别线(记: 别线记, 工具: string, r: { summary: string; 
   收名字(r.data, 名们);
   for (const w of 记.查无) if (w.includes(词) && [...名们].some((n) => n.includes(w))) 记.查无.delete(w);
 }
-/** 这一轮末尾该补哪一句。拒 = 模型自己写的拒答（是拒答）：「没算进来」不接在拒答后面；没查到那句照接 */
-export function 别线句(记: 别线记, 拒: boolean): string | null {
+/** 这一轮末尾该补哪一句。拒 = 模型自己写的拒答（是拒答）：「没算进来」不接在拒答后面；没查到那句照接。写信 = 这次写的是要发出去的话：没查到那句不接，整段复制只有信（T-1233） */
+export function 别线句(记: 别线记, 拒: boolean, 写信 = false): string | null {
   // 同一个词后来（或之前）找到过的不算没查到；换写法找到的在 记别线 里已经划掉
   const 缺 = [...记.查无].filter((w) => !记.查到.has(w));
-  if (缺.length) return 记.查到.size ? `「${缺.join("」「")}」${别线没找到句}` : 别线没找到句;
+  if (缺.length) return 写信 ? null : 记.查到.size ? `「${缺.join("」「")}」${别线没找到句}` : 别线没找到句;
   if (拒) return null;
   return 记.客户 ? (记.项目 ? 别线客户项目没算句 : 别线客户没算句) : 记.项目 ? 别线公海没算句 : null;
 }
