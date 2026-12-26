@@ -17,6 +17,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { TOOLS } from "@/lib/agent/tools";
+import { 回款直答 } from "@/lib/agent/payment-direct";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { beijingDay } from "@/lib/business-clock";
@@ -326,5 +327,87 @@ describe("项目名、客户名写反了换着认", () => {
     await 造项目("白桦线", "别线柏叶商行", [9]);
     挡.开 = true;
     不换((await 查("sales", 按名("项目名称", "别线柏叶"))).d);
+  });
+});
+
+describe("项目名正好是另一位客户的名字", () => {
+  const 话 = (d: Record<string, unknown>) => d.不是这位客户的 as string | undefined;
+  const 建客户 = (name: string, owner = "sales") => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 人[owner].id } });
+
+  it("对上的项目都是别家的：说清是谁的；名下没项目的直说没有回款，有项目的让另查", async () => {
+    await 建客户("编造苇泽公司");
+    await 造项目("编造苇泽配套线", "编造禾屿公司", [27300]);
+    for (const who of ["sales", "gm", "fin"]) {
+      expect(话((await 查(who, 按名("项目名称", "编造苇泽"))).d)).toBe("这几笔是按项目名「编造苇泽」对上的，项目属于客户「编造禾屿公司」，不是客户「编造苇泽」的，不能算成客户「编造苇泽」的回款。客户「编造苇泽」名下没有您看得到的项目，查不到他的回款。");
+    }
+    await 造项目("别的线", "编造苇泽公司", [5]);
+    expect(话((await 查("sales", 按名("项目名称", "编造苇泽"))).d)).toContain("客户「编造苇泽」自己的回款要按客户名称另查一次。");
+  });
+
+  it("对上的里面有那位客户自己的项目、没有同名客户、别的表：都不写", async () => {
+    await 造项目("编造苇泽配套线", "编造禾屿公司", [27300]);
+    expect(话((await 查("gm", 按名("项目名称", "编造苇泽"))).d)).toBeUndefined();
+    await 建客户("编造苇泽公司");
+    expect(话((await 查("gm", { ...按名("项目名称", "编造苇泽"), 表: "节点记录" })).d)).toBeUndefined();
+    await 造项目("编造苇泽主线", "编造苇泽公司", [1]);
+    expect(话((await 查("gm", 按名("项目名称", "编造苇泽"))).d)).toBeUndefined();
+  });
+
+  it("同名客户看不到：结果和没有这位客户一字不差", async () => {
+    await 造项目("编造苇泽配套线", "编造禾屿公司", [27300]);
+    const 没有 = await 查("sales", 按名("项目名称", "编造苇泽"));
+    await 建客户("编造苇泽公司", "other");
+    expect((await 查("sales", 按名("项目名称", "编造苇泽"))).文).toBe(没有.文);
+    expect(话((await 查("gm", 按名("项目名称", "编造苇泽"))).d)).toBeDefined();
+  });
+
+  it("项目的客户名看不到：只说属于别的客户", async () => {
+    await 建客户("编造苇泽公司");
+    await 造项目("编造苇泽配套线", "编造禾屿公司", [], { owner: "other", pooled: true });
+    const { d, 文 } = await 查("sales", 按名("项目名称", "编造苇泽"));
+    expect(话(d)).toContain("项目属于别的客户，不是客户「编造苇泽」的");
+    expect(文).not.toContain("编造禾屿");
+  });
+
+  it("同名客户按简称认：对上的就是他的不写；只有简称对得上、项目是别家的要写", async () => {
+    await 造项目("编造苇泽配套线", "编造禾屿公司", [27300]);
+    await prisma.customer.updateMany({ where: { name: "编造禾屿公司" }, data: { shortName: "编造苇泽" } });
+    await 建客户("编造苇泽新材");
+    for (const who of ["sales", "gm"]) expect(话((await 查(who, 按名("项目名称", "编造苇泽"))).d)).toBeUndefined();
+
+    await 造项目("编造大泽配套线", "编造禾屿公司", [100]);
+    const c = await 建客户("编造集团有限公司");
+    await prisma.customer.update({ where: { id: c.id }, data: { shortName: "编造大泽" } });
+    for (const who of ["sales", "gm"]) expect(话((await 查(who, 按名("项目名称", "编造大泽"))).d)).toContain("不是客户「编造大泽」的，不能算成客户「编造大泽」的回款。客户「编造大泽」名下没有您看得到的项目，查不到他的回款。");
+  });
+
+  const 直答 = async (问: string) => {
+    invalidateSettingsCache(); 忘掉企业版范围();
+    const u = 人.sales;
+    return (await 以谁的身份(u.id, () => 回款直答({ 问, user: u, b: { ...DEFAULT_BUSINESS, projectMode: true } })))?.text;
+  };
+
+  it("程序直答单问走到同一情形：开头说清不是那位客户的；没有同名客户时照旧", async () => {
+    await 造项目("编造苇泽配套线", "编造禾屿公司", [27300]);
+    const 问们 = ["编造苇泽回了多少款", "客户「编造苇泽」回了多少款", "编造苇泽这个客户回了多少款", "编造苇泽有回款吗"];
+    const 原样: (string | undefined)[] = [];
+    for (const 问 of 问们) 原样.push(await 直答(问));
+    for (const t of 原样) expect(t).toMatch(/^项目「编造苇泽配套线」（客户「编造禾屿公司」）/);
+    await 建客户("编造苇泽");
+    for (const [i, 问] of 问们.entries()) expect(await 直答(问)).toBe(`按项目名「编造苇泽」对上的，不是客户「编造苇泽」的：${原样[i]}`);
+  });
+
+  it("问的时候已写明客户：项目里那个词碰巧在别家客户名里，不冒出「不是客户」那句", async () => {
+    await 造项目("设备某线", "编造禾屿公司", [500]);
+    await 建客户("编造苇泽设备有限公司");
+    for (const 问 of ["编造禾屿的设备项目回了多少款", "编造禾屿设备回了多少款", "编造禾屿的设备回了多少款"]) expect(await 直答(问), 问).toMatch(/^项目「设备某线」/);
+  });
+
+  it("程序直答：项目的客户名看不到时照旧不露名", async () => {
+    await 建客户("编造苇泽");
+    await 造项目("编造苇泽配套线", "编造禾屿公司", [], { owner: "other", pooled: true });
+    const t = await 直答("编造苇泽回了多少款");
+    expect(t).toMatch(/^按项目名「编造苇泽」对上的，不是客户「编造苇泽」的：/);
+    expect(t).not.toContain("编造禾屿");
   });
 });

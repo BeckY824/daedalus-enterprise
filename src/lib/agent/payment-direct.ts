@@ -141,7 +141,8 @@ async function 成文(x: 查到, 明细: boolean, userId: string, 本位币: str
   const 打 = await 名字打码器(userId);
   const 客名 = (p: (typeof 问到.项目们)[number]) => (p.客户 ? 打.名(p.客户, p.customerId) : "");
   const customers = [...new Map(问到.项目们.filter((p) => p.客户).map((p) => [p.customerId, { id: p.customerId, name: 客名(p), followStatus: "" }])).values()];
-  const 回 = (text: string) => ({ text, customers });
+  const 认错 = 问到.不是这位客户的 ? 打.名(问到.不是这位客户的.名) : "";
+  const 回 = (text: string) => ({ text: `${认错 ? `按项目名「${认错}」对上的，不是客户「${认错}」的：` : ""}${text}`, customers });
   const 称 = (p: (typeof 问到.项目们)[number]) => `项目「${打.名(p.项目, p.customerId)}」${p.客户 ? `（客户「${客名(p)}」）` : ""}`;
   if (typeof data.没有到账 === "string") return 回(data.没有到账);
   if (data.各项目回款) {

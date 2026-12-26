@@ -7,6 +7,7 @@ import type { AI口 } from "@/lib/enterprise/pool-line-gate";
 import { 仅创建人条件, 露客户条件 } from "@/lib/project/list";
 import { 公海名字例外 } from "@/lib/search-keyword";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 看得到的客户, 露客户 } from "@/lib/project/db";
 import type { BusinessConfig } from "../business-config";
@@ -40,21 +41,15 @@ export async function 换着认(规格: 查询规格, userId: string, b: Busines
   if (!们.length) return undefined;
   const { 开AI口 } = await import("@/lib/enterprise/pool-line-gate");
   const 口 = await 开AI口(userId), 露客户 = await 露客户条件({ id: userId });
-  const 按名 = async (路径: string, 值: string) => {
-    const 关 = { 路径, 条件: [{ 字段: 路径 === 项 ? "名称" : "姓名", 运算: "包含" as const, 值 }] };
-    const 映射: 名映射 = { 露客户, 人: new Map(), 部门: new Map(), 公海名字: new Map() };
-    for (const x of 用到的公海名字({ 表: 关联们[路径].到, 条件: 关.条件 } as 查询规格, b)) 映射.公海名字!.set(公海名字键(x.表, x.列, x.值), await 公海名字例外(x.表, x.列, x.值));
-    return { 关, 映射 };
-  };
   const 对得上 = async (路径: string, 值: string) => {
-    const { 关, 映射 } = await 按名(路径, 值);
+    const { 关, 映射 } = await 按名(路径, 值, 露客户, b);
     return (await prisma.project.count({ where: 口.项目({ AND: 名下段([关], b, 映射) }) })) > 0;
   };
   // 写的那样本身查得到人 / 项目（客户看得到但没有看得到的项目、别线公海项目只给名）：不是写反了，不换
   const 有这个名 = async (路径: string, 值: string) => {
-    const { 关, 映射 } = await 按名(路径, 值);
+    const { 关, 映射 } = await 按名(路径, 值, 露客户, b);
     if (路径 === 项) return (await 口.别线项目名({ AND: 名下段([关], b, 映射) }, 1)).length > 0;
-    return (await prisma.customer.count({ where: 编译({ 表: "客户", 条件: 关.条件, 取: 1 }, b, 映射).where as Prisma.CustomerWhereInput })) > 0;
+    return (await prisma.customer.count({ where: 客户段(关, b, 映射) })) > 0;
   };
   const 认: { 路径: string; 值: string }[] = [];
   for (const x of 们) if (!(await 对得上(x.路径, x.值)) && !(await 有这个名(x.路径, x.值)) && (await 对得上(x.路径 === 项 ? 客 : 项, x.值))) 认.push(x);
@@ -79,6 +74,39 @@ export async function 换着认(规格: 查询规格, userId: string, b: Busines
   return { 换, 说明: { 按什么认的: 认.map((x) => `按${x.路径 === 项 ? "客户" : "项目"}名「${x.值}」认的（您看得到的里面没有叫这个的${x.路径 === 项 ? "项目" : "客户"}，它是${x.路径 === 项 ? "客户" : "项目"}名）`).join("；") } };
 }
 
+/** 只凭一个项目名 / 客户名去查时用的那条关联和名字映射 */
+async function 按名(路径: string, 值: string, 露客户: 名映射["露客户"], b: BusinessConfig, 字段 = 关联们[路径].到 === "项目" ? "名称" : "姓名") {
+  const 关 = { 路径, 条件: [{ 字段, 运算: "包含" as const, 值 }] };
+  const 映射: 名映射 = { 露客户, 人: new Map(), 部门: new Map(), 公海名字: new Map() };
+  for (const x of 用到的公海名字({ 表: 关联们[路径].到, 条件: 关.条件 } as 查询规格, b)) 映射.公海名字!.set(公海名字键(x.表, x.列, x.值), await 公海名字例外(x.表, x.列, x.值));
+  return { 关, 映射 };
+}
+
+const 客户段 = (关: NonNullable<查询规格["关联"]>, b: BusinessConfig, 映射: 名映射) =>
+  编译({ 表: "客户", 条件: 关.条件, 取: 1 }, b, 映射).where as Prisma.CustomerWhereInput;
+
+/**
+ * 按项目名查回款，这个名字同时是一位看得到的客户、对上的项目却没有一个是他的：说清楚，别把别家的钱算给他。
+ * 看不到的客户（含别线公海）当没有；项目是谁的，只写本来就看得到的客户名
+ */
+async function 不是这位客户的(们: NonNullable<查询规格["关联"]>[], 段: Prisma.ProjectWhereInput[], 项目们: 问到的["项目们"], 没列: number, userId: string, b: BusinessConfig, 口: AI口, 露客户: 名映射["露客户"]): Promise<问到的["不是这位客户的"]> {
+  // 问的时候已经写明是哪位客户（「某客户的设备项目」）：项目里那个词碰巧也在别家客户名里，不用说
+  if (们.some((关) => 关.条件.some((c) => 是客户名(关.路径, c)))) return;
+  const 名们 = 们.flatMap((关) => 关.条件.filter((c) => 是项目名(关.路径, c)).map((c) => String(c.值).trim())).filter(Boolean);
+  for (const 名 of 名们) {
+    // 全称、简称任一含这个名都算这位客户（说明里叫客户用的就是简称优先）
+    const 认法 = await Promise.all(["姓名", "简称"].map((字段) => 按名("项目回款.客户", 名, 露客户, b, 字段)));
+    const 非别线 = await 非别线公海客户条件(userId);
+    const 客 = { AND: [{ OR: 认法.map(({ 关, 映射 }) => 客户段(关, b, 映射)) }, ...(非别线 ? [非别线] : [])] };
+    if (!(await prisma.customer.count({ where: 客 }))) continue;
+    if (await prisma.project.count({ where: 口.项目({ AND: [...段, { customer: { is: 客 } }] }) })) continue;
+    const 有项目 = await prisma.project.count({ where: 口.项目({ AND: [{ customer: { is: 客 } }, ...(露客户 ? [露客户 as Prisma.ProjectWhereInput] : [])] }) });
+    const 主 = [...new Set(项目们.map((p) => (p.客户 ? `客户「${p.客户}」` : "别的客户")))].join("、") + (没列 ? "等" : "");
+    return { 名, 话: `这几笔是按项目名「${名}」对上的，项目属于${主}，不是客户「${名}」的，不能算成客户「${名}」的回款。` +
+      (有项目 ? `客户「${名}」自己的回款要按客户名称另查一次。` : `客户「${名}」名下没有您看得到的项目，查不到他的回款。`) };
+  }
+}
+
 /** 按项目名 / 客户名的几条关联，各自换成项目表上的一段 */
 function 名下段(们: NonNullable<查询规格["关联"]>[], b: BusinessConfig, 映射: 名映射): Prisma.ProjectWhereInput[] {
   return 们.map((关) => {
@@ -99,6 +127,8 @@ export type 问到的 = {
   没列: number;
   /** 客户 = 本来就看得到客户名的才有 */
   项目们: { id: string; 项目: string; 客户?: string; customerId: string; 阶段: string; 钱看不到: boolean }[];
+  /** 项目名同时是别的一位客户的名字，只有项目回款有。话 = 给模型的说明；名 = 问的那个名字（程序直答用） */
+  不是这位客户的?: { 名: string; 话: string };
 };
 
 /** 按项目名 / 客户名查时，对上了哪几个看得到的项目；两样都没写 = undefined */
@@ -115,10 +145,13 @@ export async function 问到的项目(规格: 查询规格, userId: string, b: B
   const 满 = 行.length === 最多项目;
   const 总 = 满 ? await prisma.project.count({ where }) : 行.length;
   const 客户们 = 满 ? await prisma.project.findMany({ where, select: { customerId: true }, distinct: ["customerId"], take: 2 }) : 行;
+  const 项目们 = 行.map((p) => ({ id: p.id, 项目: 公海名打码(p.name, 在公海.has(p.customerId)), ...(露客户({ id: userId }, p, 可见) ? { 客户: 公海名打码(客户显名(p.customer), 在公海.has(p.customerId)) } : {}), customerId: p.customerId, 阶段: p.phase, 钱看不到: 藏.has(p.id) }));
+  const 别认错 = 规格.表 === "项目回款" && 行.length ? await 不是这位客户的(们, 段, 项目们, 总 - 行.length, userId, b, 口, 映射.露客户) : undefined;
   return {
     只按名: !规格.条件.length,
     分开: 总 > 1 && (按项目名 || new Set(客户们.map((p) => p.customerId)).size > 1),
     没列: 总 - 行.length,
-    项目们: 行.map((p) => ({ id: p.id, 项目: 公海名打码(p.name, 在公海.has(p.customerId)), ...(露客户({ id: userId }, p, 可见) ? { 客户: 公海名打码(客户显名(p.customer), 在公海.has(p.customerId)) } : {}), customerId: p.customerId, 阶段: p.phase, 钱看不到: 藏.has(p.id) })),
+    项目们,
+    ...(别认错 ? { 不是这位客户的: 别认错 } : {}),
   };
 }
