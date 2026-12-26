@@ -68,7 +68,6 @@ beforeAll(async () => {
       const [到了, set到了] = useState(!晚到);
       useEffect(() => { if (!晚到) return; const t = setTimeout(() => set到了(true), 200); return () => clearTimeout(t); }, [晚到]);
       const 待办 = 到了 ? 给的待办 : false;
-      const [槽, set槽] = useState(null);
       const [q, setQ] = useState("");
       const [idx, setIdx] = useState(0);
       const 网格 = useRef(null);
@@ -92,7 +91,7 @@ beforeAll(async () => {
               ]} />}
               {(待办 === true || 待办 === 3) && <AssignEtaLine 轮到={{ 数: 128, 待补: 2, 放弃待补: 1 }} />}
             </>}
-            <Welcome userName={短名 ? "测试员" : "测试员" + 长} context="" 欢迎={"欢迎使用 测试产品"} 示例槽={set槽} />
+            <Welcome userName={短名 ? "测试员" : "测试员" + 长} context="" 欢迎={"欢迎使用 测试产品"} />
             <div className="cli-composer">
               <ComposerTop 客户="客户" 背调模式={false} 邮件={null} on去掉邮件={() => {}} 提示粘贴={null} on切={() => {}} on不切={() => {}}
                 没这个命令={false} q={q} cmdMatches={开命令 ? 命令们 : []} cmdIdx={idx} on选命令={() => {}}
@@ -101,10 +100,11 @@ beforeAll(async () => {
                 <textarea rows={1} value={q} onChange={(e) => { setQ(e.target.value); setIdx(0); }} onKeyDown={(e) => { if (开命令 && e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => (i + 1) % 命令们.length); } }} />
                 <div className="cli-bar2"><div className="cli-bar2-l" /><div className="cli-bar2-r"><SendKey 在跑={false} onStop={() => {}} canSend={!!q.trim()} on发={() => {}} /></div></div>
               </div>
-              <ComposerFoot 摆建议 示例槽={槽} suggestions={示例们} suggIdx={-1} 空 在跑={false} 背调模式={false} 背调价={null} AI已用完={false} on问={(x) => setQ(x.question)} />
+              <ComposerFoot 摆建议 suggestions={示例们} suggIdx={-1} 空 背调模式={false} 背调价={null} AI已用完={false} on问={(x) => setQ(x.question)} />
             </div>
+            {/* 12-25 用户定首页甲：四个数是最下面一行小字 */}
+            <HomeCards 数={卡数} />
           </div>
-          <HomeCards 数={卡数} />
         </div></div></div>
         {/* 别的页右侧 AI 面板那颗发送钮（不在 .cli-frame 里）：H-新5 只改首页，这颗照旧墨色 */}
         <div data-testid="dock-like"><button type="button" className="cli-send" aria-label="发送">↑</button></div>
@@ -131,7 +131,7 @@ async function 开(o: { 宽: number; 高?: number; 待办?: boolean | 1 | 2 | 3 
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([待办, 数, 短名, 晚到]) => (window as unknown as { __画: (a: unknown, b: unknown, c: unknown, d: unknown) => void }).__画(待办, 数, 短名, 晚到), [o.待办 ?? true, 卡数, !!o.短名, !!o.晚到] as const);
   await page.locator(".cli-frame .cli-input").waitFor();
-  await page.locator(".cli-frame-q .cli-q").first().waitFor();
+  await page.locator(".cli-frame .cli-welcome-q .cli-q").first().waitFor();
   if (errors.length) throw new Error(errors.join("\n"));
   return { page, errors };
 }
@@ -195,15 +195,15 @@ for (const 宽 of [1024, 1280, 1366, 390]) {
         // 触屏点击区 44（--hit-touch）
         for (const h of await page.locator(".home-verify-a .ant-btn").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(44);
       }
-      // D38：手机不写键盘提示；电脑照写
-      expect(await page.locator(".cli-hints-keys").isVisible()).toBe(宽 !== 390);
+      // 按键提示不再常摆（12-25 用户）：电脑和手机都没有那一排
+      expect(await page.locator(".cli-hints-keys").count()).toBe(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
 }
 
-/* 手机（照 AppShell 外壳）：问答框左右各留 12，框里内容左右对称，不横滚（D-2「一张纸」铺满全宽 11-23 随白底一起删了，回到原样） */
-it.each([390, 375])("%ipx（照 AppShell 外壳）：问答框左右各留 12、框里内容左右对称、不横滚", async (宽) => {
+/* 手机（照 AppShell 外壳）：问答框左右各留 14（12-25 改版：壳间距 10 + 4），框里内容左右对称，不横滚（D-2「一张纸」铺满全宽 11-23 随白底一起删了，回到原样） */
+it.each([390, 375])("%ipx（照 AppShell 外壳）：问答框左右各留 14、框里内容左右对称、不横滚", async (宽) => {
   const { page, errors } = await 开({ 宽, 壳: true });
   try {
     await page.evaluate(() => { (document.querySelector(".shell > nav") as HTMLElement).style.display = "none"; });
@@ -217,8 +217,9 @@ it.each([390, 375])("%ipx（照 AppShell 外壳）：问答框左右各留 12、
       const 行 = document.querySelector(".cli-frame .home-cth-todo")!.getBoundingClientRect();
       return { 框左: 框.left, 框右: 框.right, 行左距: 行.left - 框.left, 行右距: 框.right - 行.right, 页宽: document.documentElement.clientWidth, 横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     });
-    expect(原.框左, JSON.stringify(原)).toBeCloseTo(12, 0);
-    expect(原.框右, JSON.stringify(原)).toBeCloseTo(原.页宽 - 12, 0);
+    // 12-25 改版：外壳白卡离屏边 10（--shell-card-gap），加卡内 4 = 14
+    expect(原.框左, JSON.stringify(原)).toBeCloseTo(14, 0);
+    expect(原.框右, JSON.stringify(原)).toBeCloseTo(原.页宽 - 14, 0);
     expect(Math.abs(原.行左距 - 原.行右距), JSON.stringify(原)).toBeLessThanOrEqual(1);
     expect(原.横滚).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
@@ -240,7 +241,7 @@ it("390：待回复客户 + 自动分配是单行白条 + 状态胶囊，合计�
       // 语义圆点：待回复客户的在琥珀胶囊 .sc-chip 上，自动分配状态胶囊的在自己身上，都是 ::before 画的
       const 点 = (e: HTMLElement) => getComputedStyle(e.querySelector(".sc-chip") ?? e, "::before").content;
       return {
-        甲高: 甲r.height, 乙高: 乙r.height, 总高: 乙r.bottom - 甲r.top, 甲有框: getComputedStyle(甲).borderTopWidth, 甲宽: 甲r.width, 乙宽: 乙r.width, 框宽: 框.width,
+        甲高: 甲r.height, 乙高: 乙r.height, 总高: 乙r.bottom - 甲r.top, 甲有框: getComputedStyle(甲).borderTopWidth, 甲左: 甲r.left, 乙左: 乙r.left, 甲宽: 甲r.width, 乙宽: 乙r.width, 框宽: 框.width,
         甲在框内: 甲r.left >= 框.left - 1 && 甲r.right <= 框.right + 1, 乙在框内: 乙r.left >= 框.left - 1 && 乙r.right <= 框.right + 1,
         离欢迎语: 欢.top - 乙r.bottom, 点们: [点(甲), 点(乙)], 说明显示: !!甲.querySelector<HTMLElement>(".home-cth-todo-s")!.getClientRects().length,
         横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -253,7 +254,10 @@ it("390：待回复客户 + 自动分配是单行白条 + 状态胶囊，合计�
     expect(量.总高, 说).toBeLessThanOrEqual(量.甲高 + 量.乙高 + 8);
     expect(量.甲有框, 说).toBe("0px");
     expect(量.点们.every((c: string) => c && c !== "none"), 说).toBe(true);
-    expect(量.乙宽, 说).toBeLessThan(量.框宽 - 8);
+    // 手机顶部几条同一左边、同一宽（402b760ff5「首页顶部条同宽折行」）：原来胶囊按字宽，现在和待回复客户那条齐
+    expect(Math.abs(量.乙宽 - 量.框宽), 说).toBeLessThanOrEqual(1);
+    expect(Math.abs(量.甲宽 - 量.乙宽), 说).toBeLessThanOrEqual(1);
+    expect(Math.abs(量.甲左 - 量.乙左), 说).toBeLessThanOrEqual(1);
     expect(量.甲在框内 && 量.乙在框内, 说).toBe(true);
     expect(量.说明显示, 说).toBe(false);
     expect(量.离欢迎语, 说).toBeGreaterThanOrEqual(12);
@@ -261,7 +265,7 @@ it("390：待回复客户 + 自动分配是单行白条 + 状态胶囊，合计�
     expect(await page.getByTestId("home-reply-due").textContent()).toContain("去联系 ›");
     expect(await 点得中(page, "[data-testid=home-reply-due] .home-cth-todo-a")).toEqual([true]);
     // 指标卡描边、发送钮蓝、快捷问横排：390 宽不溢出
-    expect(await page.locator(".cli-frame-q .cli-q, .cli-frame .cli-q").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().right <= innerWidth))).toBe(true);
+    expect(await page.locator(".cli-frame .cli-q").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().right <= innerWidth))).toBe(true);
     expect(await 不横滚(page)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
@@ -322,33 +326,26 @@ it("H-新4 / 新3 / 新5（1366 高 900）：整块上下居中；开命令表�
   } finally { await page.close(); }
 });
 
-it("H-新1 / 新2 / 新4（1366）：指标卡悬停冰雾底换白底出柔影、不上浮、橙数不变蓝；右上 ›；展开一张整块顶边不动", async () => {
+// 12-25 用户定首页甲：指标是一行小字——不铺底、无影、没有 ›，悬停只变字色
+it("H-新1 / 新2 / 新4（1366）：指标小字悬停不铺底不出影、不上浮、橙数不变蓝；展开一个整块顶边不动", async () => {
   const { page } = await 开({ 宽: 1366, 待办: false });
   try {
+    await page.waitForTimeout(700);
     const 卡 = page.locator(".home-kpi-card").nth(2);
-    expect(await 卡.locator(".home-kpi-chev").textContent()).toBe("›");
-    const 前 = await 卡.evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor, top: e.getBoundingClientRect().top, 影: getComputedStyle(e).boxShadow }));
+    expect(await page.locator(".home-kpi-chev").count()).toBe(0);
+    const 量 = () => 卡.evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor, top: e.getBoundingClientRect().top, 影: getComputedStyle(e).boxShadow, 数: getComputedStyle(e.querySelector(".home-card-v")!).color }));
+    const 前 = await 量();
     const 组顶 = await 顶(page, ".cli-ck-g");
     await 卡.locator(".home-kpi-head").hover();
     await page.waitForTimeout(300);
-    const 后 = await 卡.evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor, top: e.getBoundingClientRect().top, 影: getComputedStyle(e).boxShadow, 数: getComputedStyle(e.querySelector(".home-card-v")!).color }));
-    expect(后.bg).not.toBe(前.bg);
-    // T-1092 ③：平时冰雾底、不描边无影；悬停白底 + 一层柔影（顶边仍不动）
-    expect(前.影).toBe("none");
-    expect(后.bg).toBe("rgb(255, 255, 255)");
+    const 后 = await 量();
+    expect([前.bg, 后.bg, 前.影, 后.影]).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)", "none", "none"]);
     expect(后.top).toBeCloseTo(前.top, 0);
-    expect(后.影).not.toBe("none");
-    expect(后.数).toBe("rgb(217, 119, 6)");
-    // 没着色的卡悬停数字也不变蓝
-    await page.locator(".home-kpi-card").first().locator(".home-kpi-head").hover();
-    await page.waitForTimeout(300);
-    expect(await page.locator(".home-kpi-card").first().locator(".home-card-v").evaluate((e) => getComputedStyle(e).color)).toBe("rgb(29, 29, 31)");
-    // 点开：› 转朝下；整块顶边不动（往下长）
+    expect(后.数).toBe(前.数);
+    // 点开：整块顶边不动（往下长）
     await 卡.locator(".home-kpi-head").click();
     await 卡.locator(".home-kpi-body").waitFor();
-    await page.waitForTimeout(300);
-    expect(await 卡.locator(".home-kpi-chev").evaluate((e) => getComputedStyle(e).rotate)).toBe("90deg");
-    await page.waitForTimeout(100);
+    await page.waitForTimeout(400);
     expect(Math.abs(await 顶(page, ".cli-ck-g") - 组顶)).toBeLessThan(1.5);
   } finally { await page.close(); }
 });

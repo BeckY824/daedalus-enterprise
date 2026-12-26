@@ -47,6 +47,7 @@ import { 隔几天 } from "./pending-claim-remind-core";
 import { 冷项目分档, 按人写客户名, 冷项目行文字, 冷项目行排序, 新口径冷行们, 三选一行文字, 选择结果文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
 import { 早间提醒时刻, 过了早间提醒时刻 } from "./morning-notice-time";
+import { 收进上限 } from "./digest-fit";
 
 /** 每日汇总（含冷项目行、交接挂起兜底）发出的北京时刻：= 早间提醒时刻（morning-notice-time.ts，E-1475 起 08:30，原 08:00；扫库、异议、待认领同一个值） */
 export const 三态提醒时刻 = 早间提醒时刻;
@@ -87,7 +88,7 @@ const 类顺序: 今天提醒["事由"][] = ["进入沉睡", "沉睡周提醒", 
 
 type 条 = { 客户: string; 名: string; 负责人: string; 事由: 今天提醒["事由"]; 第几次?: number; 历史不算?: 历史不算; /** 今天能代选「我还在跟」的收件人（直属上级、在代选窗口内，同 能代选了 + 能代选三态；总管理、系统管理员、兜底收到的不在内） */ 可代选人?: ReadonlySet<string>; /** 负责人已停用才有：收件人里能办他离职交接的（T-0898） */ 可交接人?: ReadonlySet<string> };
 
-/** 一个人这一天那条汇总：标题按类数家数，正文逐家列（最多列 30 家） */
+/** 一个人这一天那条汇总：标题按类数家数，正文逐家列（最多列 30 家；超 2000 字整行收掉，digest-fit.ts） */
 export function 汇总文字(条们: readonly 条[], org名: (id: string) => string, 收件人?: string, 冷?: { 收: 冷项目收件; 天数: { 标冷: number; 抄上级: number; 推总管理: number }; 新口径?: boolean }): { title: string; body: string } {
   const 数 = new Map<今天提醒["事由"], number>();
   for (const x of 条们) 数.set(x.事由, (数.get(x.事由) ?? 0) + 1);
@@ -107,6 +108,8 @@ export function 汇总文字(条们: readonly 条[], org名: (id: string) => str
   const title = `客户三态提醒：${[...类顺序.filter((k) => 数.get(k)).map((k) => `${数.get(k)} 家${类叫法[k]}`), ...冷标题, ...(待选.length ? [`${冷数(待选)} 个冷项目等你选`] : []), ...(用满.length ? [`${冷数(用满)} 个冷项目继续跟已用完（抄送你）`] : []), ...(结果.length ? [`${结果.reduce((a, x) => a + x.数, 0)} 条冷项目选择结果`] : [])].join("、")}`;
   const 排 = [...条们].sort((a, b) => 类顺序.indexOf(a.事由) - 类顺序.indexOf(b.事由));
   const 行 = 排.slice(0, 30).map((x) => `「${x.名}」${类叫法[x.事由]}${x.第几次 ? `（第 ${x.第几次} 次提醒）` : ""}，负责人 ${org名(x.负责人)}${x.历史不算 ? `。${历史不算话(x.历史不算, 收件人 === undefined || x.负责人 === 收件人)}` : ""}`);
+  const 客户行 = new Set(行);
+  const 冷列 = new Set<string>();
   if (排.length > 30) 行.push(`……另有 ${排.length - 30} 家，到客户列表按状态筛`);
   // 直属上级真能代选的那几家（E-726）：今天是代选窗口，写明要填一条有效沟通
   const 可代选 = 收件人 === undefined ? [] : 条们.filter((x) => x.可代选人?.has(收件人));
@@ -121,17 +124,17 @@ export function 汇总文字(条们: readonly 条[], org名: (id: string) => str
     // 「到冷项目页看」只数列表里有的行（待选 / 用满），选择结果行（结束 / 放回的项目列表里已经没有）不算进去，另写一句（总控 12-13 十）
     const 单选 = [...用满.map((x) => 三选一行文字(x, "用满", org名)), ...待选.map((x) => 三选一行文字(x, "待选", org名))];
     const 果 = 结果.map((x) => 选择结果文字(x, org名));
-    行.push(...[...单选, ...果].slice(0, 30));
+    for (const l of [...单选, ...果].slice(0, 30)) 行.push(l), 冷列.add(l);
     if (单选.length > 30) 行.push(`……另有 ${单选.length - 30} 行冷项目三选一，到「冷项目」页看`);
     const 果漏 = 单选.length >= 30 ? 果.length : Math.max(0, 果.length - (30 - 单选.length));
     if (果漏 > 0) 行.push(`……另有 ${果漏} 条选择结果没列出`);
     const 冷行 = 冷.新口径
       ? 新口径冷行们({ 负责: 冷负, 代收: 冷代, 上级: 冷上, 总管: 冷总 }, org名, 冷.天数.推总管理, (行, 档) => 冷项目行文字(行, 档, org名, { 停滞起: 冷.天数.推总管理 }))
       : 冷项目行排序([...冷总.map((x) => ({ 行: x, 档: "总管" as const })), ...冷上.map((x) => ({ 行: x, 档: "上级" as const })), ...冷代.map((x) => ({ 行: x, 档: "代收" as const })), ...冷负.map((x) => ({ 行: x, 档: "负责" as const }))]).map((x) => 冷项目行文字(x.行, x.档, org名, undefined));
-    行.push(...冷行.slice(0, 30));
+    for (const l of 冷行.slice(0, 30)) 行.push(l), 冷列.add(l);
     if (冷行.length > 30) 行.push(冷.新口径 ? `……另有 ${冷行.length - 30} 行冷项目，到「冷项目」页看` : `……另有 ${冷行.length - 30} 行冷项目，到客户详情的项目页签看`);
   }
-  return { title, body: 行.join("\n") };
+  return { title, body: 收进上限(行, 客户行, 冷列, Math.max(0, 排.length - 30)) };
 }
 
 export type 三态提醒明细 = { 客户: number; 人: number };

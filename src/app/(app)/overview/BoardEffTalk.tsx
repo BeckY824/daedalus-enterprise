@@ -15,6 +15,7 @@ import { 周数们, 数的写法, type 有效沟通数 } from "@/lib/project/eff
 import type { 钻取数 } from "@/lib/project/eff-talk-db";
 import { fmtDateTime, smartTime } from "@/lib/utils";
 import { TalkKindSwitch } from "./BoardTopics";
+import { 千分 } from "./data-fmt";
 
 /**
  * 复盘页「沟通」页签 · 「有效沟通」一档（T-0206，E-1137 第五节）：每位销售每周「有效 X 条、无效 Y 条」，不算百分比；
@@ -80,7 +81,7 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
         <Segmented aria-label="看最近几周" value={周数} onChange={(v) => 改({ ew: Number(v) === 8 ? undefined : String(v), ek: undefined, eo: undefined, es: undefined })}
           options={周数们.map((n) => ({ value: n, label: `近 ${n} 周` }))} />
         {数.组选项.length > 1 && (
-          <FilterSelect<string> className="rtalk-m" aria-label="看哪一组" value={数.当前组} onChange={(v) => 改({ eg: v || undefined, ek: undefined, eo: undefined, es: undefined })}
+          <FilterSelect<string> className="rtalk-m fp-sel" aria-label="看哪一组" value={数.当前组} onChange={(v) => 改({ eg: v || undefined, ek: undefined, eo: undefined, es: undefined })}
             options={[{ value: "", label: "全部组" }, ...数.组选项]} popupMatchSelectWidth={false} />
         )}
       </div>
@@ -156,7 +157,7 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
               </ul>
             )}
             {钻.数.总数 > 复盘列表每页 && (
-              <Pagination className="rblk-pager" size="small" current={钻.数.页} pageSize={复盘列表每页} total={钻.数.总数} showSizeChanger={false} showTotal={(n) => `共 ${n} 条`}
+              <Pagination className="rblk-pager" size="small" current={钻.数.页} pageSize={复盘列表每页} total={钻.数.总数} showSizeChanger={false} showTotal={(n) => `共 ${千分(n)} 条`}
                 onChange={(p) => { const q = new URLSearchParams(sp.toString()); if (p > 1) q.set("p", String(p)); else q.delete("p"); start(() => router.replace(`/overview?${q.toString()}`, { scroll: false })); }} />
             )}
           </section>

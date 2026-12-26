@@ -20,10 +20,11 @@ import { 改项目下一步时间 } from "../projects/actions";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
+import { 名字打码页 } from "@/lib/enterprise/name-mask";
 
 export const dynamic = "force-dynamic";
 
-export default async function LeadsPage({
+async function LeadsPage({
   searchParams,
 }: {
   searchParams: Promise<{ f?: string; keyword?: string; status?: string; ownerId?: string; source?: string; pool?: string; recycled?: string; node?: string; page?: string; pageSize?: string; sort?: string; ss?: string; open?: string; dz?: string }>;
@@ -122,3 +123,6 @@ export default async function LeadsPage({
     />
   );
 }
+
+/** 名字里的手机号按看的人打码（T-1099） */
+export default 名字打码页(LeadsPage);

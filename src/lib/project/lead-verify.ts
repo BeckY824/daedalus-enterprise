@@ -43,6 +43,7 @@ import { 补项目去 } from "./customer-detail-direct";
 import { 步叫法, 痕备注 } from "./lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "./lead-verify-reopen"; import { 在等判的 } from "./lead-verify-guard";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 import { 验证结果叫法, type 验证痕, type 线索验证, type 待复核项 } from "./lead-verify-shapes";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 export { 验证结果叫法, type 验证痕, type 线索验证, type 待复核项 };
 
 export type 谁 = { id: string; role: string };
@@ -539,20 +540,20 @@ export const 有等着判的 = async (ids: string[]): Promise<Set<string>> =>
   new Set((await 分段查(ids, (段) => prisma.entLeadVerify.findMany({ where: { projectId: { in: 段 }, pending: { not: null } }, select: { projectId: true } }))).map((v) => v.projectId));
 
 /** 列表顶上的「待复核的线索」：我能拍板的那几条（市场复核、总管理终判，以及我负责的销售终验、销售认领）。不是企业版空 */
-export async function 待我复核的(me: 谁): Promise<待复核项[]> {
+/** 原名们：项目编号 → 打码前的项目名，只给服务端按名字找线索用，不进返回值 */
+export async function 待我复核的(me: 谁, 原名们?: Map<string, string>): Promise<待复核项[]> {
   if (!企业版()) return [];
+  const 行 = await 看全部(() => prisma.entLeadVerify.findMany({
+    where: 在等判的(),
+    include: { project: { select: 项目列 } },
+    orderBy: { updatedAt: "asc" },
+    take: 200,
+  }));
+  if (!行.length) return []; // 没有在等的：打码器不建，负责人名字也不查（空 in 也会真发一句）
+  const 打 = await 名字打码器(me.id); // 在 看全部 外面建：里面认不出市场限定
   // 凭证、项目去在 看全部 外面算：看不看得到客户要按本人的范围判（同附件地址、同项目页那条跳转）
   return 补项目去(me, await 待复核带凭证(me, await 看全部(async () => {
-    const [行, org] = await Promise.all([
-      prisma.entLeadVerify.findMany({
-        where: 在等判的(),
-        include: { project: { select: 项目列 } },
-        orderBy: { updatedAt: "asc" },
-        take: 200,
-      }),
-      读组织(),
-    ]);
-    if (!行.length) return []; // 没有在等的：不去查负责人名字（空 in 也会真发一句）
+    const org = await 读组织();
     const 交给 = await 无效交给(org);
     const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行.map((v) => v.project.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     const 出: 待复核项[] = [];
@@ -561,8 +562,9 @@ export async function 待我复核的(me: 谁): Promise<待复核项[]> {
       if (!步) continue;
       // 销售两步只给负责人本人看（老板、主管在详情页也能代办，列表不堆给他们）
       if (步 === "销售终验" || 步 === "销售认领" ? v.project.ownerId !== me.id : !能拍板(me, 步, { ...v.project, 代判人: 初判代判者(v) }, org)) continue;
+      原名们?.set(v.projectId, v.project.name);
       出.push({
-        projectId: v.projectId, 项目: v.project.name, 负责人: 人.get(v.project.ownerId) ?? "", 步,
+        projectId: v.projectId, 项目: 打.名(v.project.name, v.project.customerId), 负责人: 人.get(v.project.ownerId) ?? "", 步,
         无效原因: v.invalidReason, 初判说明: v.verifyNote, 复核说明: v.reviewNote, 异议说明: v.disputeNote, 更新于: v.updatedAt,
       });
     }

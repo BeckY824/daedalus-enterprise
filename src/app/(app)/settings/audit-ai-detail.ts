@@ -1,5 +1,5 @@
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
-import { dayjs } from "@/lib/utils";
+import { dayjs, fmtDateTime } from "@/lib/utils";
 
 /**
  * 操作日志里 AI 确认 / 撤销（ai_apply / ai_undo）的中文明细：写入人、时间、每项「字段：旧 → 新」、状态，不露代码键名。
@@ -7,7 +7,7 @@ import { dayjs } from "@/lib/utils";
  */
 const 项名 = (键: string): string => { const 项 = 项目画像项.find((x) => x.键 === 键); return 项 ? 字典定义[项.种类].名 : 键; };
 const 文 = (v: unknown): string => { const a = Array.isArray(v) ? v.map(String).filter(Boolean) : v == null || v === "" ? [] : [String(v)]; return a.join("、") || "—"; };
-const 时刻 = (iso: unknown, 缺: string): string => { const d = typeof iso === "string" ? dayjs(iso) : null; return d?.isValid() ? d.format("YYYY-MM-DD HH:mm") : 缺; };
+const 时刻 = (iso: unknown, 缺: string): string => { const d = typeof iso === "string" ? dayjs(iso) : null; return d?.isValid() ? fmtDateTime(d.toDate()) : 缺; };
 
 /**
  * 补画像那条记录底部「状态」行按此刻实际可撤态写（11-29，3706 实操：转走 / 带推进 / 失权时仍写「可撤销 / 逐项退回」自相矛盾）。

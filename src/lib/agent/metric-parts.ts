@@ -9,7 +9,7 @@ import { 待核角标说明 } from "../project/amount-pending-words";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "../project/db";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
-import { 公海名打码 } from "../enterprise/phone-mask";
+import { 公海名打码 } from "../enterprise/phone-mask"; import { 记客户 } from "../enterprise/name-mask";
 import { 项目不在公海 } from "../project/pool-cond";
 import { 未删条件 } from "../enterprise/soft-delete-core";
 import { 别线公海只给名 } from "../enterprise/pool-line-view";
@@ -116,7 +116,7 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
               预计成交日期: x.预计成交,
               订单备注签订日期: x.签订日期 ?? "没登记",
             };
-          }),
+          }).map((行, i) => 记客户(行, 列[i].customerId)), // 打码按哪位客户认（T-1099）
           已列出: 列.length,
           ...(多币 ? { 币种说明: "有两种以上币种：按币种分开排（先列笔数最多的币种，同币种内金额从大到小），不同币种的金额不能比大小、不能相加" + (有别币 ? `；${别币话}` : "") } : 有别币 ? { 币种说明: `${别币话}，不同币种的金额不能比大小、不能相加` } : {}),
           ...(没列 ? { 没列出说明: `总笔数里有 ${没列} 笔是别业务线公海客户的，只报笔数，没列出名字和金额，所以这里的金额加起来不等于总数` } : 别线笔数 ? { 别线说明: `其中 ${别线笔数} 笔是别业务线的公海客户，只给了名字、没给金额，所以这里的金额加起来不等于总数` } : {}),

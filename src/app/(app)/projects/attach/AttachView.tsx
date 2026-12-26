@@ -2,12 +2,12 @@
 
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useState } from "react";
-import { Alert, Button, Card, Modal, Skeleton, Table, Tag } from "antd";
+import { Alert, Button, Card, Modal, Skeleton, Tag } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
 import PageBack from "@/components/PageBack";
-import { dayjs } from "@/lib/utils";
+import { fmtDateTime } from "@/lib/utils";
 import type { 我的挂靠 } from "@/lib/enterprise/attach-approval";
 import type { 客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
 import { 卡内容 } from "../[id]/CustomerReadonlyCard";
@@ -15,9 +15,10 @@ import type { 待补建栏 } from "@/lib/enterprise/repeat-unbuilt";
 import { 打开挂靠只读卡 } from "./actions";
 import type { 重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import UnbuiltCard from "./UnbuiltCard";
+import CardTable from "./CardTable";
 import RepeatCards from "./RepeatCards";
 
-const 时刻 = (d: Date | string | null) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
+const 时刻 = (d: Date | string | null) => (d ? fmtDateTime(d) : "");
 const 省略 = { ellipsis: true } as const;
 
 /**
@@ -42,18 +43,17 @@ function AttachView({ 我的, 待补建 = { 管: null, 我交的: [] }, 重复�
     { title: "撞的", dataIndex: "撞的", width: 180, ...省略 },
     { title: "状态", dataIndex: "状态", width: 120, render: (v: 我的挂靠["状态"]) => <Tag color={v === "已批准" ? "green" : v === "没批准" || v === "已失效" || v === "已关闭" ? "default" : v === "客户已进公海" ? "orange" : "blue"}>{v}</Tag> },
     { title: "申请时间", dataIndex: "申请时间", width: 150, render: 时刻 },
-    { title: "", key: "op", width: 110, render: (_, r) => r.状态 === "已批准" && <Button size="small" onClick={() => void 开卡(r.id)}>打开只读卡</Button> },
+    { title: "", key: "op", width: 110, render: (_, r) => (r.状态 === "已批准" ? <Button size="small" onClick={() => void 开卡(r.id)}>打开只读卡</Button> : null) },
   ];
 
   return (
     <div className="wmod-page wmod-ctl">
-      <PageBack href="/projects" 文字="返回项目" testid="attach-back" />
-      <PageHead title="重复客户处理" subtitle="重复咨询的待办和审批在这里处理" />
+      <PageHead 返回={<PageBack href="/projects" 文字="返回项目" testid="attach-back" />} title="重复客户处理" subtitle="重复咨询的待办和审批在这里处理" />
       <div className="wmod-stack">
         <RepeatCards 栏={重复咨询} />
         {!!我的.length && (
           <Card title="我的查看记录" className="wmod" size="small" extra={`批准起 ${只读天数} 天内可打开`}>
-            <Table rowKey="id" size="small" columns={我的列} dataSource={我的} pagination={false} tableLayout="fixed" scroll={{ x: 710 }} />
+            <CardTable rowKey="id" 列={我的列} 行={我的} 名="客户名" x={710} />
           </Card>
         )}
         {全空 && <Card size="small" className="wmod"><EmptyBlock title="没有要处理的重复客户" /></Card>}

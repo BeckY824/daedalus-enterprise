@@ -251,6 +251,15 @@ describe("读联系人闸", () => {
     if (载.种 !== "有") return;
     expect(载.客户入口).not.toBe("详情");
     expect(载.props.p.记沟通联系人).toEqual({ id: 主, name: "李二", position: null });
+    // 编辑框：有设但看不到，只给一个是非标记
+    expect(载.props.p.contact).toBeFalsy();
+    expect(载.props.p.主联系人看不到).toBe(true);
+    await raw.project.update({ where: { id: p.id }, data: { contactId: null } });
+    忘掉企业版范围();
+    const 没设 = await 作为(() => 读项目详情(登录.user as never, p.id), 别人);
+    expect(没设.种 === "有" && 没设.props.p.主联系人看不到).toBeFalsy();
+    await raw.project.update({ where: { id: p.id }, data: { contactId: 主 } });
+    忘掉企业版范围();
     expect(await 作为(() => 改项目(登录.user as never, p.id, { remark: "补一句", contactId: null }), 别人)).toMatchObject({ ok: true });
     expect(await raw.project.findUnique({ where: { id: p.id } })).toMatchObject({ remark: "补一句", contactId: 主 });
   });

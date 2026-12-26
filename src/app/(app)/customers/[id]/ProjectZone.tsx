@@ -1,5 +1,6 @@
 "use client";
 
+import CommQuick from "./CommQuick";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { 少动 } from "@/lib/reduced-motion";
 import Link from "next/link";
@@ -202,7 +203,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
   const 参数字 = 参数.toString();
   const 显示的 = 数据.当前?.p.id ?? null;
   // 地址上带的项目读不出来（看不了、不是这位客户的、删了）时服务端换成了默认那个：把地址改成实际显示的，
-  // 不留「地址写 A、页签和内容是 B」（审查 #5）。只改 project 这一项，别的查询参数（?focus= 等）和锚点照留
+  // 不留「地址写 A、页签和内容是 B」（审查 #5）。别的查询参数（?focus= 等）照留；card、bj、askId、锚点指的是原项目的卡，一起去掉
   useEffect(() => {
     const 现在 = new URLSearchParams(参数字);
     const 要 = 现在.get("project");
@@ -210,9 +211,11 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
     if (显示的) 现在.set("project", 显示的);
     else 现在.delete("project");
     // 放弃参数只给打开那一下用（GiveUpBanner 落地时已读、已从地址去掉）；这里拿的是旧参数串，不去掉会写回地址栏
-    现在.delete(放弃参数);
-    const 查 = 现在.toString();
-    router.replace(`${客户页}${查 ? `?${查}` : ""}${window.location.hash}`, { scroll: false });
+    for (const k of [放弃参数, "card", "bj", "askId"]) 现在.delete(k);
+    const 查 = 现在.toString(), 去 = `${客户页}${查 ? `?${查}` : ""}`;
+    // 卡挂上时读地址栏定位（link-focus，晚一拍）：等路由换完就迟了，先当场换掉
+    window.history.replaceState(window.history.state, "", 去);
+    router.replace(去, { scroll: false });
   }, [参数字, 显示的, 客户页, router]);
   const 新建沟通 = 数据.新建沟通?.能 ? 槽.新建沟通 ?? null : null;
   // 不能的写原因；多是叫人用「新建项目」，没有那颗的（整页只读等）不写。客户在公海的换成先领取那句（T-0846）
@@ -273,7 +276,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         {/* 没有项目也有这位客户的事：老的沟通记录（不挂项目的）、待办照样摆，只看 */}
         <div className="cd-mid cd-empty-more">
           <ProjectFold id="project-follow" 名="沟通记录" 连体>
-            <Card className="cd-comm" title={`沟通记录（${槽.全部沟通数}）`} extra={<FoldSplit 色={模块钮色.沟通} 主={新建沟通 ? { 字: "新建沟通", onClick: 新建沟通, testid: "cust-comm-new", 主快捷: true, 键: "C" } : 售后钮} 更多={新建沟通 && 售后钮 ? [售后钮] : undefined} />}>{沟通原因}{槽.全部沟通}</Card>
+            <Card className="cd-comm" title={`沟通记录（${槽.全部沟通数}）`} extra={<FoldSplit 色={模块钮色.沟通} 主={新建沟通 ? { 字: "新建沟通", onClick: 新建沟通, testid: "cust-comm-new", 主快捷: true, 键: "C" } : 售后钮} 更多={新建沟通 && 售后钮 ? [售后钮] : undefined} />}>{沟通原因}{新建沟通 && <CommQuick onClick={新建沟通} />}{槽.全部沟通}</Card>
           </ProjectFold>
           {槽.待办}
         </div>
