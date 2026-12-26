@@ -151,6 +151,7 @@ describe("列表与增删改", () => {
   it("删对话把消息一起带走，不留孤儿", async () => {
     const { conversationId } = await 落一轮({ question: "要删的", answer: "答" });
     expect((await 删除对话(conversationId)).ok).toBe(true);
+    expect((await 删除对话(conversationId)).ok).toBe(true); // 别的标签页先删了：再删一次也算删好
     expect(await prisma.aiMessage.count({ where: { conversationId } })).toBe(0);
     expect(await 读对话(conversationId)).toBeNull();
   });

@@ -1,7 +1,7 @@
 /**
  * 设计语言 L-B · 行内动作 .row-act 一种款（D09；落地计划「.row-act 只在 L-B 改一次」）+「更多筛选（N）」写法（P-界面-12）。
  *
- *   带字的 .row-act（领取、录投入、详情、恢复、展开……）是文字按钮——蓝字、不带框、透明底，悬停浅蓝底；禁用灰字不带框；
+ *   带字的 .row-act（领取、录投入、详情、恢复、展开……）是文字按钮——墨字、不带框、透明底，悬停浅蓝底；禁用灰字不带框；
  *   只剩图标的 .row-act（⋯、编辑、停用，type="text"）不变；手机宽（390）点击区照旧 ≥44
  *   五页在用的 .row-act（渠道、客户列表、公海、成员表；跟进计划是 .plan-row-act 图标钮不在内）：行上不标红、不另设 type="primary"
  *   「更多筛选」：写「更多筛选（N）」，窄窗口只剩数字
@@ -56,16 +56,17 @@ async function 打开(width = 1366): Promise<Page> {
 const 色 = (page: Page, v: string) => page.evaluate((v) => { const d = document.createElement("i"); d.style.color = `var(${v})`; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }, v);
 const 样 = (page: Page, k: string) => page.locator(`[data-k=${k}]`).evaluate((e) => { const s = getComputedStyle(e); return { 框: s.borderTopColor, 底: s.backgroundColor, 字: s.color, 宽: e.getBoundingClientRect().width, 高: e.getBoundingClientRect().height }; });
 
-it("带字的 .row-act 蓝字、不带框、透明底；悬停浅蓝底；禁用灰字；图标钮不变", async () => {
+it("带字的 .row-act 墨字（悬停深蓝）、不带框、透明底；悬停浅蓝底；禁用灰字；图标钮不变", async () => {
   const page = await 打开();
   try {
     const 领 = await 样(page, "领取");
     expect(领.框).toBe("rgba(0, 0, 0, 0)");
     expect(领.底).toBe("rgba(0, 0, 0, 0)");
-    expect(领.字).toBe(await 色(page, "--brand"));
+    expect(领.字).toBe(await 色(page, "--act")); // 12-26：字别偏蓝，小操作墨色，悬停才蓝
     await page.locator("[data-k=领取]").hover(); await page.waitForTimeout(250);
     const 悬 = await 样(page, "领取");
     expect(悬.底).toBe(await 色(page, "--brand-bg"));
+    expect(悬.字).toBe(await 色(page, "--brand-deep"));
     expect(悬.框).toBe("rgba(0, 0, 0, 0)");
     const 禁 = await 样(page, "禁用");
     expect(禁.框).toBe("rgba(0, 0, 0, 0)");

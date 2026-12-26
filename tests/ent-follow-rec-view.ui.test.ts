@@ -28,11 +28,12 @@ describe("沟通上的录音", () => {
     try {
       const 块 = page.getByTestId("follow-recording");
       expect(await 块.count()).toBe(1);
-      expect(await 块.innerText()).toContain("2 分 5 秒");
+      expect(await 块.innerText()).toContain("0:00 / 2:05");
       expect(await 块.locator("audio").getAttribute("src")).toBe("/api/coach-rec/r1/audio");
       await 块.getByRole("button", { name: "看文字" }).click();
       expect(await page.getByTestId("follow-rec-text").innerText()).toContain("编造的转写");
-      await 块.getByRole("button", { name: "删掉 沟通录音" }).click();
+      await 块.getByRole("button", { name: "沟通录音 的更多操作" }).click();
+      await page.getByRole("menuitem", { name: "删除" }).click();
       await expect.poll(() => 块.locator(".inlc-q").innerText()).toContain("删了找不回来");
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
       await 块.locator(".inlc-yes").click();
@@ -44,7 +45,8 @@ describe("沟通上的录音", () => {
   it("删录音的确认话和实际一致：只删声音，不说删转写文字", async () => {
     const { page } = await 起({ 件们: [录] }, 390);
     try {
-      await page.getByRole("button", { name: "删掉 沟通录音" }).click();
+      await page.getByRole("button", { name: "沟通录音 的更多操作" }).click();
+      await page.getByRole("menuitem", { name: "删除" }).click();
       await expect.poll(() => page.locator(".inlc-q").innerText()).toBe("删掉这条录音？删了找不回来，沟通记录留着");
       expect(await page.locator(".inlc-q").innerText()).not.toContain("转写文字");
     } finally { await page.close(); }
@@ -55,7 +57,7 @@ describe("沟通上的录音", () => {
       const 块 = page.getByTestId("follow-recording");
       expect(await 块.innerText()).toContain("录音已到期删除，文字保留");
       expect(await 块.locator("audio").count()).toBe(0);
-      expect(await 块.getByRole("button", { name: /删掉/ }).count()).toBe(0);
+      expect(await 块.getByRole("button", { name: /删掉|更多操作/ }).count()).toBe(0);
       expect(await 块.getByRole("button", { name: "看文字" }).count()).toBe(1);
     } finally { await page.close(); }
   });
@@ -73,6 +75,52 @@ describe("沟通上的录音", () => {
     try {
       expect(await page.getByTestId("follow-recording").count()).toBe(0);
       expect(await page.locator("audio").getAttribute("src")).toBe("/api/attachments/a1");
+    } finally { await page.close(); }
+  });
+});
+
+describe("录音播放条（UI-1229）", () => {
+  const 长名 = { ...普通, name: "编造的很长很长的通话录音文件名称用来看省略号效果.m4a", 可删: "总" };
+  it("一行摆齐：没有浏览器自带播放条；下载、删除收进「⋯」，删除排最后；倍速轮着换；不预拉文件", async () => {
+    const { page, errors } = await 起({ 件们: [长名] });
+    try {
+      const 条 = page.getByTestId("audio-player");
+      expect(await 条.locator("audio").evaluate((a: HTMLAudioElement) => [a.controls, a.preload])).toEqual([false, "none"]);
+      expect(await 条.innerText()).toContain("0:00 / —");
+      const 中线 = await 条.locator(".aplay-row > :is(.aplay-go, .aplay-name, .aplay-bar, .aplay-time, .aplay-rate, .inlc)").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
+      expect(中线).toHaveLength(6);
+      expect(Math.max(...中线) - Math.min(...中线)).toBeLessThanOrEqual(2);
+      for (const 倍 of ["1.5×", "2×", "1×"]) { await 条.locator(".aplay-rate").click(); expect(await 条.locator(".aplay-rate").innerText()).toBe(倍); }
+      await 条.getByRole("button", { name: /的更多操作$/ }).click();
+      expect(await page.getByRole("menuitem").allInnerTexts()).toEqual(["下载", "删除"]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+  it("390 宽：文件名单独一行、长了省略，其余在下一行，不横滚", async () => {
+    const { page } = await 起({ 件们: [{ ...长名, name: `${"编造的很长的通话录音文件名称".repeat(4)}.m4a` }] }, 390);
+    try {
+      const 名 = (await page.locator(".aplay-name").boundingBox())!, 钮 = (await page.locator(".aplay-go").boundingBox())!, 更 = (await page.locator(".aplay-row > .inlc").boundingBox())!;
+      expect(名.y + 名.height).toBeLessThanOrEqual(钮.y);
+      expect(Math.abs(钮.y + 钮.height / 2 - (更.y + 更.height / 2))).toBeLessThanOrEqual(2);
+      expect(await page.locator(".aplay-name").evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    } finally { await page.close(); }
+  });
+  it("有时长的：进度条左右键各走 5 秒；一条开始放，别条收到暂停", async () => {
+    const { page } = await 起({ 件们: [录, 普通] });
+    try {
+      const 条 = page.getByTestId("follow-recording").getByTestId("audio-player");
+      await 条.locator(".aplay-bar").focus();
+      await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowLeft");
+      await expect.poll(() => 条.locator(".aplay-time").innerText()).toBe("0:05 / 2:05");
+      const 停了 = await page.evaluate(() => {
+        const 们 = [...document.querySelectorAll("audio")];
+        const 停: number[] = [];
+        们.forEach((a, i) => { a.pause = () => { 停.push(i); }; });
+        们[0]!.dispatchEvent(new Event("play"));
+        return 停;
+      });
+      expect(停了).toEqual([1]);
     } finally { await page.close(); }
   });
 });

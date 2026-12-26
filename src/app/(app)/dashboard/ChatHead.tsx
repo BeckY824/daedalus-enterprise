@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Dropdown, Tooltip } from "antd";
-import { ArrowLeftOutlined, CloseOutlined, EllipsisOutlined, FormOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, CloseOutlined, EllipsisOutlined, FormOutlined } from "@/components/icons";
 import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane } from "@/lib/middle-pane";
 import { 新起一屏, 首页屏 } from "@/lib/home-thread";
@@ -39,7 +39,7 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
 }) {
   const router = useRouter();
   const 中栏 = useMiddlePane("chat");
-  const [删, 后果框] = useDeleteChat();
+  const 删 = useDeleteChat();
   const [, startTransition] = useTransition();
   /** 改过的名字先在这儿记着：router.refresh 回来之前（或这段对话地址上还没 ?c=）标题不跳回去 */
   const [改后, set改后] = useState<{ id: string; 名: string } | null>(null);
@@ -92,7 +92,7 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
       if (t?.closest(".cli-head-in")) return;
       // 输入框里有字（哪怕焦点不在它上面）、正在回答（Esc 是打断）、改名框 / 待办抽屉 / 弹窗 / 下拉菜单开着：都不关
       if ([...document.querySelectorAll<HTMLTextAreaElement>(".cli-composer textarea")].some((x) => x.value !== "")) return;
-      if (document.querySelector(".cli-stop, .cli-head-in, .ant-modal-wrap:not([style*='display: none']), .ant-drawer-open, .ant-dropdown:not(.ant-dropdown-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)")) return;
+      if (document.querySelector(".cli-stop, .cli-head-in, .inlc-ask, .ant-modal-wrap:not([style*='display: none']), .ant-drawer-open, .ant-dropdown:not(.ant-dropdown-hidden), .ant-select-dropdown:not(.ant-select-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)")) return;
       e.preventDefault();
       新建();
     };
@@ -138,9 +138,13 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
           menu={{
             items: [
               { key: "rename", label: "重命名" },
+              { type: "divider" },
               { key: "delete", label: "删除这段对话", danger: true },
             ],
-            onClick: ({ key }) => (key === "rename" ? set改着(true) : 删({ id: 对话id!, title: 名 })),
+            onClick: ({ key }) => {
+              if (key === "rename") set改着(true);
+              else if (对话id) 删(对话id, true);
+            },
           }}
         >
           <button type="button" className="cli-head-ib" aria-label="这段对话的操作">
@@ -153,7 +157,6 @@ export default function ChatHead({ 标题, 对话id, 能改, 待办, 待办数, 
           <CloseOutlined />
         </button>
       </Tooltip>
-      {后果框}
     </div>
   );
 }

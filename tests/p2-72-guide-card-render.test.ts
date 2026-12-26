@@ -31,6 +31,7 @@ describe("7.2 GuideCard 有片 / 无片", () => {
     expect(h).toContain("跳过");
   });
   it("抽屉宽度封顶视口（375 不撑破）", () => {
-    expect(readFileSync("src/components/guide/GuideCard.tsx", "utf8")).toMatch(/size="min\(420px, 100vw\)"/);
+    expect(readFileSync("src/components/guide/GuideCard.tsx", "utf8")).toMatch(/<SideDrawer /);
+    expect(readFileSync("src/components/kit/SideDrawer.tsx", "utf8")).toContain("min(${宽}px, calc(100vw - 16px))");
   });
 });

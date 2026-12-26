@@ -6,7 +6,7 @@
  *   1. 没背调过：一句说明 +「开始背调」；开始 / 重新背调每次都弹窗确认公司名（有就预填、可改；没有就填，先写进客户资料再发起），写还剩几次
  *   2. 进行中：第 n / 6 步 + 这一步叫什么、等待计时；别人在跑写谁在跑、不给发起
  *   3. 有结果：真实性灯、相关性分、五项（长的一行省略号、悬停 title 看全文）、更新时间 + 谁发起；
- *      「看完整报告」开右侧抽屉（宽 680、窄屏占满），里面是整份报告
+ *      「看完整报告」开右侧抽屉（宽 560、窄屏占满），里面是整份报告
  *   4. 弹窗：取消 / Esc 不写不发、焦点回位；写客户资料失败不发起；改了名只用这一次；用完次数确定键灰掉；只读的只看历史
  *   5. 左栏 260 宽、1024 窗口：不横向撑出
  */
@@ -337,7 +337,7 @@ it("别人在跑：写谁在跑，不给发起", async () => {
   }
 }, 30_000);
 
-it("有结果：灯、分、五项（长的一行省略号 + 悬停全文）、时间和发起人；看完整报告开 680 宽抽屉", async () => {
+it("有结果：灯、分、五项（长的一行省略号 + 悬停全文）、时间和发起人；看完整报告开 560 宽抽屉", async () => {
   const { page, errors } = await open({ 数据: { 上次, 在跑: null, 能发起: true } });
   try {
     const 卡 = page.locator(".ent-rs-card");
@@ -359,7 +359,7 @@ it("有结果：灯、分、五项（长的一行省略号 + 悬停全文）、�
     await 卡.getByRole("button", { name: "看完整报告" }).click();
     const 抽屉 = page.locator(".ant-drawer-content-wrapper");
     await page.locator(".ant-drawer .rs-card").waitFor();
-    expect(Math.round((await 抽屉.boundingBox())!.width)).toBe(680);
+    expect(Math.round((await 抽屉.boundingBox())!.width)).toBe(560);
     expect(await page.locator(".ant-drawer-title").textContent()).toBe("客户背调 · Lumora Trading GmbH");
     // 标题一行省略 + title（长公司名不折两行）
     expect(await page.locator(".ant-drawer-title .ent-rs-dtitle").getAttribute("title")).toBe("客户背调 · Lumora Trading GmbH");

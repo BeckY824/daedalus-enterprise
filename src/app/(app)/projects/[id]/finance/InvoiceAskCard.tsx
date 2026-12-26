@@ -59,7 +59,7 @@ function InvoiceAskCard({ projectId, 数据 }: { projectId: string; 数据: 开�
           <Input aria-label="开票资料" placeholder="地址电话、开户行和账号" value={草.billingInfo} onChange={(e) => 改({ billingInfo: e.target.value })} />
           <Segmented aria-label="票种" options={["普票", "专票"]} value={草.invoiceKind} onChange={(v) => 改({ invoiceKind: String(v) })} />
           <InputNumber aria-label="税点" placeholder="税点" addonAfter="%" min={0} max={99} value={草.taxRate} onChange={(v) => 改({ taxRate: typeof v === "number" ? v : null })} />
-          <Select aria-label="币种" showSearch value={草.currency} options={币种选项()} onChange={(v: string) => 改({ currency: v })} />
+          <Select aria-label="币种" showSearch optionFilterProp="label" value={草.currency} options={币种选项()} onChange={(v: string) => 改({ currency: v })} />
           <AmountInput 原因在格下 aria-label="开票金额" placeholder="开票金额（必填）" min={0.01} precision={2} className="fin-wide" currency={草.currency} value={草.amount} onChange={(v) => 改({ amount: v })} />
           <AutoComplete aria-label="第三方付款方" placeholder="第三方付款方（别人代付才填）" value={草.payerName} options={数据.付款方们.map((x) => ({ value: x }))} onChange={(v: string) => 改({ payerName: v })} />
           <Input.TextArea aria-label="备注" placeholder="备注" autoSize value={草.note} onChange={(e) => 改({ note: e.target.value })} />
