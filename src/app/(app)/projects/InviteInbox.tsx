@@ -10,6 +10,7 @@ import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 点开即读 } from "@/lib/enterprise/notice-seen";
 import { WhyOff } from "@/components/SchemeC";
 
 const 名样式: React.CSSProperties = { flex: "1 1 240px", minWidth: 0 };
@@ -55,6 +56,8 @@ export default function InviteInbox({ 邀请们, 申请们 = [] }: { 邀请们: 
     }
   };
   const 拒绝 = (r: 邀请行) => {
+    // 点了就算看过：拒绝要过 8 秒撤销期才真交，这期间消息不该还是未读
+    点开即读("邀请", r.projectId);
     set收起的((s) => new Set(s).add(r.id));
     记错(r.id, null);
     // 顶部撤销条（PR5a）：到点才交；没交成撤销条上写原因，这一条摆回来

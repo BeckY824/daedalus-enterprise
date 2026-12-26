@@ -48,6 +48,8 @@ const 装 = () => {
   const 蓝 = (c: string) => { const [r, g, b, a] = 点(c); return a > 12 && b > r + 30 && b >= g; };
   const w = window as unknown as Record<string, unknown>;
   w.__蓝 = 蓝;
+  // 12-26「小筛选黑字加框」：回收站按下那颗、起草这颗带里面那圈 --ring-chip，是定好的样子；只放过这两颗、且影恰好是它
+  const 量 = document.createElement("span"); 量.style.boxShadow = "var(--ring-chip)"; document.body.append(量); const 圈 = getComputedStyle(量).boxShadow; 量.remove();
   w.__扫 = () => {
     const 出: string[] = [];
     for (const e of document.querySelectorAll("body *")) {
@@ -55,7 +57,7 @@ const 装 = () => {
       if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) < 0.02 || !b.width || !b.height) continue;
       const 名 = `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ""}.${(e.getAttribute("class") ?? "").replace(/css-\S+/g, "").trim().split(/\s+/).slice(0, 3).join(".")}`;
       if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) 出.push(`${名} outline`);
-      for (const m of s.boxShadow.matchAll(/((?:rgba?|color|oklab)\([^)]*\)) 0px 0px ([\d.]+)px ([\d.]+)px/g)) if (Number(m[2]) + Number(m[3]) > 0 && 蓝(m[1])) 出.push(`${名} 影`);
+      if (!(e.matches("#bin, #chip, .receive-cal-day[data-on='1']") && s.boxShadow === 圈)) for (const m of s.boxShadow.matchAll(/((?:rgba?|color|oklab)\([^)]*\)) 0px 0px ([\d.]+)px ([\d.]+)px/g)) if (Number(m[2]) + Number(m[3]) > 0 && 蓝(m[1])) 出.push(`${名} 影`);
       if ((["Top", "Right", "Bottom", "Left"] as const).every((k) => parseFloat(s[`border${k}Width`]) > 0 && s[`border${k}Style`] !== "none" && 蓝(s[`border${k}Color`])) && s.borderTopColor !== s.backgroundColor) 出.push(`${名} 边`);
     }
     return 出;
@@ -84,21 +86,27 @@ for (const [器, 开] of [["Chromium", () => chromium.launch()], ["WebKit", () =
     }, 60_000);
     const 图 = async (p: Page, 名: string) => { if (process.env.T0901_SHOT) await p.screenshot({ path: `${process.env.T0901_SHOT}-${器}-${深 ? "深" : "浅"}-${名}.png` }); };
 
-    用("什么都没碰时一处蓝框都没有；选中 = 浅底、透明边、深蓝字，和公海回收站那颗一样", async (p) => {
+    用("什么都没碰时一处蓝框都没有；选中 = 浅底、透明边、深蓝字；公海回收站那颗是黑字加框", async (p) => {
       await 图(p, "静态");
       expect(await 扫(p)).toEqual([]);
-      const 准 = await 看(p, "#bin");
-      for (const s of ["#sel", "[data-testid=fu-next-plan] [aria-pressed=true]"]) expect(await 看(p, s), s).toMatchObject({ 底: 准.底, 边: 透明, 字: 准.字 });
+      const 准 = await 看(p, "#sel");
+      const 圈 = await p.evaluate(() => { const s = document.createElement("span"); s.style.boxShadow = "var(--ring-chip)"; s.style.color = "var(--ink)"; document.body.append(s); const c = getComputedStyle(s); const r = { 影: c.boxShadow, 字: c.color }; s.remove(); return r; });
+      expect(圈.影).toContain("inset");
+      expect(await 看(p, "#bin")).toMatchObject({ 边: 透明, 影: 圈.影, 字: 圈.字 });
+      for (const s of ["[data-testid=fu-next-plan] [aria-pressed=true]"]) expect(await 看(p, s), s).toMatchObject({ 底: 准.底, 边: 透明, 字: 准.字 });
       expect((await 看(p, "#plain")).底).not.toBe(准.底);
-      expect(await 看(p, ".receive-cal-day[data-on='1']")).toMatchObject({ 底: 准.底, 边: 透明 });
+      expect(await 看(p, ".receive-cal-day[data-on='1']")).toMatchObject({ 底: 透明, 边: 透明, 影: 圈.影 });
       expect((await 看(p, "#row1")).底).not.toBe((await 看(p, "#row0")).底);
     });
-    用("幽灵按钮平时 / 悬停 / 按下 / 禁用分得清，都没有边；红色危险类照旧", async (p) => {
+    用("幽灵按钮平时 / 悬停 / 按下 / 禁用分得清；能点的没有边，禁用只留细线边、不铺灰底；红色危险类照旧", async (p) => {
       const 平 = await 看(p, "#sel"), 禁 = await 看(p, "#dis");
       await p.hover("#sel"); const 悬 = await 看(p, "#sel");
       await p.mouse.down(); const 按 = await 看(p, "#sel"); await 图(p, "按下"); await p.mouse.up();
       expect(new Set([平, 悬, 按, 禁].map((x) => x.底)).size).toBe(4);
-      expect([平, 悬, 按, 禁].map((x) => x.边)).toEqual([透明, 透明, 透明, 透明]);
+      const 细线 = await p.evaluate(() => { const s = document.createElement("span"); s.style.color = "var(--line)"; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; });
+      expect([平, 悬, 按].map((x) => x.边)).toEqual([透明, 透明, 透明]);
+      // 12-25「灰底钮全站换掉」（styles/12-antd-skin.css）：禁用 = 透明底 + --line 细边 + 淡字
+      expect({ 底: 禁.底, 边: 禁.边 }).toEqual({ 底: 透明, 边: 细线 });
       expect(禁.字).not.toBe(平.字);
       const 红 = await 看(p, "#red");
       expect(红.底).toBe(透明); expect(红.边).toBe(红.字);

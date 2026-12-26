@@ -1,5 +1,6 @@
 "use client";
 
+import BackToList from "@/components/BackToList";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
@@ -163,7 +164,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
     });
   return (
     <div className="wmod-page wmod-ctl">
-      <PageHead title="飞书消息" subtitle="机器人收到的消息。认出唯一客户的已直接记成跟进；认不出或有多位候选的留在这里，只有发送人本人能挑客户写入。" />
+      <PageHead 返回={<BackToList 不看最近 />} title="飞书消息" subtitle="机器人收到的消息。认出唯一客户的已直接记成跟进；认不出或有多位候选的留在这里，只有发送人本人能挑客户写入。" />
       {本地.length === 0 ? (
         <div className="wmod wmod-pad"><EmptyBlock title="没有待确认的飞书消息" hint="机器人认不出客户的消息会留在这里" /></div>
       ) : (

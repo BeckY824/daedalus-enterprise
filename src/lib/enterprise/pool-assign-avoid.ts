@@ -11,6 +11,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 回避分配话们 } from "./pool-say";
 import { 客户冷却问题 } from "./return-cooldown-db";
 import type { 冷却设置 } from "./return-cooldown";
+import { 批量冷却拦, type 冷却拦下 } from "./cooldown-blocked";
 import type { Prisma } from "@/generated/prisma";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
@@ -46,9 +47,9 @@ export async function 记接手冷却(挡: Map<string, string>, id: string, 给:
 /**
  * 批量分配客户前查接手人冷却（T-1104）：只跳过那几位（挡），别的照分。系统管理员分配照原来的规矩：有一位就整批拒（error），写库时也不另查（挡 不给）
  */
-export async function 分配冷却(me: SessionUser, ids: string[], 给: string): Promise<{ error: string } | { error?: undefined; 挡?: Map<string, string> }> {
+export async function 分配冷却(me: SessionUser, ids: string[], 给: string): Promise<冷却拦下 | { error?: undefined; 挡住?: undefined; 挡?: Map<string, string> }> {
+  if (await 回避豁免(me)) return (await 批量冷却拦(ids, 给, me.id, "没分", true)) ?? {};
   const 有 = await 客户冷却问题(ids, 给, me.id, undefined, true);
-  if (await 回避豁免(me)) return 有 ? { error: 有 } : {};
   const 挡 = new Map<string, string>();
   if (有) for (const id of new Set(ids)) await 记接手冷却(挡, id, 给, me.id);
   return { 挡 };

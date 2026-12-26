@@ -69,27 +69,39 @@ describe("飞书消息页：手机排版", () => {
       for (const h of r.按钮高) expect(h).toBe(32);
     } finally { await page.close(); }
   });
-  it.each([1280, 1440])("%i 宽：选联系人的钮名字很长时折行、撑高，不压到下一个钮；短名仍是 32 高", async (w) => {
-    const { page } = await 开页(browser, bundle, {}, w);
+  it.each([390, 1280, 1440])("%i 宽：点「写入」弹出的联系人钮，长名折行撑高、不压到下一个钮；手机高 ≥44，电脑短名仍是 32 高", async (w) => {
+    const { page, errors } = await 开页(browser, bundle, {}, w);
     try {
       await page.addStyleTag({ path: path.resolve("src/app/(app)/feishu-inbox/feishu-inbox.css") });
-      await page.locator("table tbody tr").first().waitFor();
-      const r = await page.evaluate(() => {
-        // 借页面上真的小按钮（样式齐全），按 RowAsk 展开后的层级摆两个长名、一个短名
-        const 样 = document.querySelector<HTMLElement>(".wmod-ctl table .ant-btn-sm")!;
-        const 框 = document.createElement("div"); 框.className = "fi-ask"; 框.style.width = "180px";
-        框.innerHTML = '<div class="fca"><div class="ant-space ant-space-vertical" style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"></div></div>';
-        样.closest("td")!.appendChild(框);
-        const 钮们 = ["长名联系人".repeat(6), "另一位长名".repeat(6), "短名"].map((字) => {
-          const b = 样.cloneNode(false) as HTMLElement; b.innerHTML = "<span></span>"; b.querySelector("span")!.textContent = 字;
-          框.querySelector(".ant-space")!.appendChild(b); return b;
-        });
-        return 钮们.map((b) => { const 钮 = b.getBoundingClientRect(), 字 = b.querySelector("span")!.getBoundingClientRect(); return { 高: Math.round(钮.height), 出框: Math.max(钮.top - 字.top, 字.bottom - 钮.bottom), 顶: 钮.top, 底: 钮.bottom }; });
+      const 头行 = page.locator("table tbody tr").first();
+      await 头行.waitFor();
+      await page.evaluate(() => {
+        const 项们 = ["长名联系人".repeat(12), "另一位长名".repeat(6), "短名"].map((name, i) => ({ id: "k" + i, name }));
+        (window as unknown as { __act: (名: string) => unknown }).__act = (名) => (名 === "挑客户写入飞书入站"
+          ? { ok: false, error: "请选联系人", 联系人: { 客户id: "c2", 项们, 进程项目们: [{ id: "p1", name: "示例项目一" }, { id: "p2", name: "示例项目二" }] } }
+          : { ok: true });
       });
-      expect(r[0].高).toBeGreaterThan(40);
-      for (const x of r) expect(x.出框, JSON.stringify(r)).toBeLessThanOrEqual(0.5);
-      expect(r[1].顶).toBeGreaterThanOrEqual(r[0].底);
-      expect(r[2].高).toBe(32);
+      await 头行.locator(".ant-select").first().click();
+      await page.locator(".ant-select-item-option", { hasText: "示例展会客户乙" }).click();
+      await 头行.getByRole("button", { name: /写\s*入/ }).click();
+      await page.locator(".fi-ask .fca .ant-space button.ant-btn").first().waitFor();
+      const r = await page.evaluate(() => {
+        const 量钮 = (b: Element) => {
+          const 钮 = b.getBoundingClientRect(), 字 = (b.querySelector("span") ?? b).getBoundingClientRect();
+          return { 字: b.textContent, 高: Math.round(钮.height), 出框: Math.max(钮.top - 字.top, 字.bottom - 钮.bottom), 顶: 钮.top, 底: 钮.bottom };
+        };
+        const 全 = [...document.querySelectorAll(".fi-ask .fca button, .fi-ask .fca .ant-select-selector")];
+        return { 人: 全.filter((b) => /长名|短\s*名/.test(b.textContent ?? "")).map(量钮), 全: 全.map(量钮), 溢出: document.documentElement.scrollWidth - window.innerWidth };
+      });
+      expect(r.人).toHaveLength(3);
+      expect(r.人[0].高).toBeGreaterThan(44);
+      for (const x of r.人) expect(x.出框, JSON.stringify(r.人)).toBeLessThanOrEqual(0.5);
+      expect(r.人[1].顶).toBeGreaterThanOrEqual(r.人[0].底);
+      if (w === 390) {
+        for (const x of r.全) expect(x.高, `${x.字}`).toBeGreaterThanOrEqual(44);
+        expect(r.溢出).toBeLessThanOrEqual(0);
+      } else expect(r.人[2].高).toBe(32);
+      expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
 });

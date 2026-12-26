@@ -40,7 +40,7 @@ function RefundForm({ projectId, 可退, 变更们, 草稿键, 关 }: { projectI
     <div className="fin-ask-form" data-testid="refund-form">
       {稿.提示}
       <Select aria-label="退哪笔到账" placeholder="退哪笔到账" className="fin-wide" value={稿值.paymentId ?? undefined} onChange={(v: string) => 改({ paymentId: v })}
-        options={可退.map((r) => ({ value: r.paymentId, label: `${r.到账日} 到账${r.转抵 ? "（转抵部分）" : ""} · 可退 ${金额(r.max, r.currency)}` }))} />
+        options={可退.map((r) => ({ value: r.paymentId, label: `可退 ${金额(r.max, r.currency)} · ${r.到账日} 到账 ${金额(r.到账额, r.currency)}${r.转抵 ? " 里转抵过来的" : ""}${r.付款方 ? ` · ${r.付款方}` : ""}` }))} />
       <AmountInput 原因在格下 aria-label="退款金额" placeholder="退款金额" min={0} precision={2} className="fin-wide" currency={选中?.currency} value={稿值.amount} onChange={(v) => 改({ amount: v })} />
       <Input aria-label="退款原因" placeholder="退款原因" maxLength={200} value={稿值.reason} onChange={(e) => 改({ reason: e.target.value })} />
       {变更们.length > 0 && (

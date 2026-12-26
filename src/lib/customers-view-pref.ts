@@ -36,3 +36,12 @@ export function 换市场视图(去: "list" | "out", 路由: { push: (u: string)
   if (location.pathname + location.search === 址) 路由.refresh();
   else 路由.push(址);
 }
+
+/** 从客户页「项目」视图回「列表 / 看板」（T-1214）：项目自己的筛选不带过去，只留两边同一个意思的搜索词、阶段、进程 */
+export function 离开项目视图(v: 客户页看法, 去: { push: (u: string) => void }) {
+  document.cookie = `${客户页看法键}=${v}; path=/; max-age=31536000; samesite=lax`;
+  const 原 = new URLSearchParams(location.search);
+  const q = new URLSearchParams();
+  for (const k of ["keyword", "phase", "node"]) { const x = 原.get(k); if (x) q.set(k, x); }
+  去.push(q.size ? `/customers?${q}` : "/customers");
+}

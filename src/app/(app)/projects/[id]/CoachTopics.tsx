@@ -8,10 +8,11 @@
  * 回复、发起一步完成（不弹确认）；关闭、删除在这一条下面长出确认条（同删沟通）。不是沟通记录：不碰下一步计划、三态。
  */
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
+import AudioPlayer from "@/components/AudioPlayer";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Drawer, Dropdown, Grid, Input, Modal, Tag, type MenuProps } from "antd";
-import { AudioOutlined, DownOutlined } from "@ant-design/icons";
+import { AudioOutlined, DownOutlined } from "@/components/icons";
 import { fmtDateTime } from "@/lib/utils";
 import { 教练发起标签, 主题标题上限, 主题内容上限, 回复上限 } from "@/lib/enterprise/coach-topic";
 import type { 项目主题们, 主题给界面 } from "@/lib/enterprise/coach-topic-db";
@@ -222,7 +223,7 @@ function TopicItem({ t }: { t: 主题给界面 }) {
           {t.录音.音频没了
             ? <div className="cth-meta">录音已过保留期</div>
             : t.录音.能听
-              ? <audio className="crec-audio" controls preload="none" src={`/api/coach-rec/${t.录音.id}/audio`} aria-label="播放录音" />
+              ? <AudioPlayer src={`/api/coach-rec/${t.录音.id}/audio`} label="播放录音" durationMs={t.录音.时长毫秒} />
               : <div className="cth-meta">原声只有发起人和项目负责人能听</div>}
           {t.录音.转写 && (
             <>

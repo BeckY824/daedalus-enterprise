@@ -409,7 +409,7 @@ describe("待分配文案", () => {
     expect(n.body).not.toContain("留在原处");
     expect(n.body).not.toContain("可以手动指派");
     // 点进去就是首页那一行同一份（收件人也按那一行的口径算，数得到才发）
-    expect(n.link).toBe("/leads?f=await-assign");
+    expect(n.link).toBe("/customers?view=projects&phase=线索&f=await-assign");
     // 不再往 Setting 里存快照（首页那一行改成现数）
     expect(await prisma.setting.count({ where: { key: { startsWith: "entLeadFullNotice:" } } })).toBe(0);
   });

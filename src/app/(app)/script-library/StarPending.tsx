@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import AudioPlayer from "@/components/AudioPlayer";
 import { App, Button, Input, Modal, Select, Tooltip } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
 import { SchemeAct, SchemeBar } from "@/components/SchemeC";
@@ -68,7 +69,7 @@ export default function StarPending({ 场景们, 视图中 }: { 场景们: 场�
         <div className="slib-star-card" key={r.id} data-testid="star-row">
           <Tooltip title={r.录音名}><div className="slib-star-title">{r.录音名}</div></Tooltip>
           <p className="muted">{r.客户} · 提名人 {r.提名人} · {时间文(r.提名于)}{r.理由 ? ` · ${r.理由}` : ""}</p>
-          <audio className="slib-star-audio" controls preload="none" src={`/api/attachments/${r.attachmentId}`} aria-label={`播放 ${r.录音名}`} />
+          <AudioPlayer src={`/api/attachments/${r.attachmentId}`} label={`播放 ${r.录音名}`} />
           <div className="slib-star-actions">
             {!视图中 && r.能撤销 && <InlineConfirm 问="撤销这条提名？" 是="撤销" 中性 做={() => 撤销(r)}><Button disabled={忙} data-testid="star-withdraw">撤销提名</Button></InlineConfirm>}
             {!视图中 && r.进度.我能确认 && <Button danger disabled={忙} onClick={() => 驳回(r)} data-testid="star-reject">驳回</Button>}

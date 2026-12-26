@@ -1,4 +1,7 @@
+"use client";
+import { RightOutlined } from "@/components/icons";
 import Link from "next/link";
+import { 点开即读 } from "@/lib/enterprise/notice-seen";
 import { LinkPending } from "@/components/NavProgress";
 import { SchemeChip } from "@/components/SchemeC";
 
@@ -10,7 +13,7 @@ export default function DeleteRequestHomeTodo({ 们 }: { 们: readonly { 申请�
       <SchemeChip kind="warn">审核</SchemeChip>
       <span className="home-cth-todo-t">删除申请 {们.length} 条</span>
       <span className="home-cth-todo-s">{们[0].申请人} · {们[0].名}</span>
-      <Link className="link-strong home-cth-todo-a" href="/delete-requests">去处理 ›<LinkPending /></Link>
+      <Link className="link-strong home-cth-todo-a" href="/delete-requests" onClick={() => 点开即读("删除申请")}>去处理 <RightOutlined aria-hidden /><LinkPending /></Link>
     </div>
   );
 }

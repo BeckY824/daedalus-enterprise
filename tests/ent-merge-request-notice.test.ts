@@ -37,6 +37,7 @@ import { 合并通知种类, 撤回期限天数, 并掉看不到话 } from "@/li
 import {
   发起合并申请, 处理合并申请, 撤回合并申请, 作废合并申请, 扫过期合并申请, 申请状态, 合并申请通知种类, 看不到那家叫法, 申请两家话, 给发起人藏名, 到期话,
 } from "@/lib/enterprise/merge-request";
+import { 撤回合并 } from "@/lib/enterprise/customer-merge";
 import { 发起客户合并申请, 处理客户合并申请, 我发起的合并申请, 等我同意的合并申请 } from "@/app/(app)/customers/merge-actions";
 import { 合并申请页, 撤回天数, 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
 
@@ -64,6 +65,7 @@ async function 收到(u: 人) {
 }
 const 标题们 = async (u: 人) => (await 收到(u)).map((n) => n.title);
 const 周五下午 = 北京时刻("2026-11-27 15:00");
+const 周五前 = (小时: number) => new Date(周五下午.getTime() - 小时 * 3_600_000);
 
 beforeEach(async () => {
   await resetDb();
@@ -97,6 +99,21 @@ async function 一张(现在?: Date) {
 }
 
 describe("七种通知：谁收、怎么说", () => {
+  it("跨负责人合并撤回后：点过同意的人各收一条，写明撤回了、项目回到哪位客户（T-1220）", async () => {
+    const { id } = await 一张(周五前(29));
+    const 同意时 = 周五前(28);
+    await 处理合并申请(prisma, id, 丙, "同意", { 现在: 同意时 });
+    await 处理合并申请(prisma, id, 丁, "同意", { 现在: 同意时 });
+    const 单 = await raw.entMergeRequest.findUniqueOrThrow({ where: { id } });
+    await raw.entNotice.deleteMany({});
+    expect(await 撤回合并(prisma, 单.mergeId!, 乙, 周五前(27))).toMatchObject({ ok: true });
+    const 丁收 = await 收到(丁);
+    expect(丁收).toHaveLength(1);
+    expect(丁收[0].title).toContain("撤回了合并");
+    expect(丁收[0].body).toMatch(/^你的项目「.+」回到客户「.+」$/);
+    expect((await 收到(丙)).map((n) => n.title)).toEqual([丁收[0].title]);
+  });
+
   it("收到申请 → 有人同意 → 已合并：每位同意人收到申请（写明身份、到期），发起人收同意进度，合并后人人一条；都链合并申请页、不带号码", async () => {
     // 发起和处理都用同一个固定时刻，不碰真实当天（7 天到期，真实时间过了 12-03 10:00 就会判失效）
     const 发起时 = 北京时刻("2026-11-26 10:00"), 同意时 = 北京时刻("2026-11-26 11:00");
@@ -106,7 +123,12 @@ describe("七种通知：谁收、怎么说", () => {
     expect((await 收到(丁))[0]).toMatchObject({ title: `乙发来合并申请：${两家}，要你同意`, body: expect.stringMatching(/^你是项目负责人，涉及你的 1 个项目。/) });
     expect(await 收到(乙)).toEqual([]);
 
+    // 消息联动：丙同意只标他自己「要你同意」那条，丁的不动
+    const 要同意 = `merge-req:${id}:收到`;
+    const 丁读 = async () => (await raw.entNotice.findFirstOrThrow({ where: { userId: 丁.id, dedupeKey: 要同意 } })).readAt;
     expect(await 处理合并申请(prisma, id, 丙, "同意", { 现在: 同意时 })).toMatchObject({ ok: true, 状态: 申请状态.待同意 });
+    expect((await raw.entNotice.findFirstOrThrow({ where: { userId: 丙.id, dedupeKey: 要同意 } })).readAt).not.toBeNull();
+    expect(await 丁读()).toBeNull();
     expect(await 收到(乙)).toEqual([{ title: `丙同意了你的合并申请：${两家}`, body: "还差 1 位同意", link: 合并申请页 }]);
     expect(await 标题们(丙)).toHaveLength(1);
 
