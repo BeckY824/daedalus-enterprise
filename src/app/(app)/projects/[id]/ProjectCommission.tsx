@@ -170,10 +170,10 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       </div>
       {t.每人.length > 1 && <SplitBar 段们={t.每人.filter((x) => !x.组长).map((x) => ({ userId: x.userId, name: x.name, 比例: x.比例 }))} 组长名={t.每人.find((x) => x.组长)?.name} />}
       {t.每人.map((x) => (
-        <div key={x.userId} style={{ ...行样, marginBottom: 4 }}>
-          <span style={{ flex: "1 1 120px", minWidth: 0, overflowWrap: "anywhere" }}>{x.name}{x.组长 && <Tag style={{ marginLeft: 6 }}>项目负责人</Tag>}</span>
-          <span style={{ flex: "0 0 64px", textAlign: "right" }}>{x.比例}%</span>
-          <span style={{ flex: "0 0 auto", minWidth: 96, textAlign: "right" }}>{钱(x.金额)}</span>
+        <div key={x.userId} className="pd-cm-share">
+          <span>{x.name}{x.组长 && <Tag style={{ marginLeft: 6 }}>项目负责人</Tag>}</span>
+          <span>{x.比例}%</span>
+          <span>{钱(x.金额)}</span>
         </div>
       ))}
       <div style={{ ...淡, marginTop: 4 }}>项目负责人把提成按比例分给已进组的组员，剩下的归项目负责人{固定了 ? "" : "；金额按预估算，赢单后按实际提成算"}</div>

@@ -19,16 +19,18 @@ const 名单: Record<string, string[]> = {
   "正在打字的框": [
     ":root:root .pane-search:focus-within", // 框里只有一格 input，没有按钮
     ".cli-input:has(textarea:focus)",
+    `html:root:root[data-mode="dark"] .cli-frame .cli-input:has(textarea:focus)`, // 同上，深色压过补的那圈细边
     ".rec-composer:has(.ant-input-borderless input:focus)",
     `${描边款}:not([class*="-status-"], [class*="-disabled"], :disabled):is(:focus, :focus-within, [class*="-focused"])`,
     ":root:root :is(.rs-pick, .rs-save, .receive-leave) input:focus", ":root:root .cp-input:focus",
-    ":root:root .list-bar .ant-input-affix-wrapper:focus-within", ":root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-input-affix-wrapper).ant-select-focused",
+    ":root:root .list-bar .ant-input-affix-wrapper:focus-within", ":root:root .ant-select.fp-sel:where(:not(.rbk-sheet *, .data-shell-who-sheet *)).ant-select-outlined.ant-select-focused", ":root:root .list-bar :is(.ant-select.ant-select-outlined, .ant-input-affix-wrapper).ant-select-focused",
     ":root:root .chat-row-edit", ":root:root .cli-head-in", // 改名时才出现的输入框
-    ":root:root:root:root :is(.data-shell-who, .data-shell-batch, .rbk-sel, .rtalk-m).ant-select.ant-select-outlined.ant-select-focused",
   ],
+  // 选中样（不是悬停、焦点）：当前页码白底蓝框，「选中只用边框」
+  "选中样": [":root:not(#_) .ant-pagination .ant-pagination-item-active"],
   "真在拖文件": [".cli-input.is-drop", ":root:root .att-panel.is-drop", ".att-panel .ant-upload-drag.ant-upload-drag-hover"],
   "点不了的信息条、标签、转圈": [
-    ".update-bar", ".rec-plan", ".cli-paste", ".list-sel", ".list-xsel", ".dock-ctx", ".follow-ai", ":root:root .pool-note", ".rs-confirm", ".rs-lead",
+    ".rec-plan", ".cli-paste", ".list-sel", ".list-xsel", ".dock-ctx", ".follow-ai", ":root:root .pool-note", ".rs-confirm", ".rs-lead",
     ".cust-level-A", ".rs-match-中", ".rs-match-dev-优先", ".rs-node-ring",
   ],
 };
@@ -119,7 +121,7 @@ describe("T-0901 可点的东西不画蓝框", () => {
     expect(序.at(-1)).toBe("./styles/24-focus.css");
     const 公共 = 去注释(读("src/app/styles/24-focus.css"));
     expect(公共).toMatch(/background-image: linear-gradient\(var\(--focus-tint\), var\(--focus-tint\)\)/);
-    expect(公共).toMatch(/\.ant-btn-color-primary:is\(\.ant-btn-variant-outlined, \.ant-btn-variant-dashed\) \{ border-color: transparent; background-color: var\(--brand-bg\); color: var\(--brand-deep\);/);
+    expect(公共).toMatch(/\.ant-btn-color-primary:is\(\.ant-btn-variant-outlined, \.ant-btn-variant-dashed\) \{ border-color: transparent; background-color: var\(--brand-bg\); color: var\(--act\);/);
     expect(公共).toMatch(/\.ant-upload-drag:hover:not\(\.ant-upload-drag-hover, \.ant-upload-disabled\) \{ border-color: var\(--field-line-hover\); \}/);
     expect(globals.slice(0, globals.indexOf("\n}"))).toMatch(/-webkit-tap-highlight-color: transparent;/);
   });

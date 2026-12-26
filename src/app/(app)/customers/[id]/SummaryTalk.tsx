@@ -22,8 +22,8 @@ export function SourceText({ 文 }: { 文: string | null }) {
   const [开, set开] = useState(false);
   if (!文) return null;
   return (
-    <div className="rec-src">
-      <Typography.Link className="rec-src-btn" onClick={() => set开((v) => !v)}>
+    <div className="sum-src">
+      <Typography.Link className="sum-src-link" onClick={() => set开((v) => !v)}>
         {开 ? "收起原文" : "查看原文"}
       </Typography.Link>
       <AnimatePresence>
@@ -32,7 +32,7 @@ export function SourceText({ 文 }: { 文: string | null }) {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            className="rec-src-pre"
+            className="sum-src-text"
           >
             {文}
           </motion.pre>
@@ -61,7 +61,7 @@ export function SummaryTalk({ f, index, onEdit, 项目地址 }: { f: FollowUpRow
             附件: f.附件?.length || f.本人售后 ? f.附件 ?? [] : undefined,
           }}
           标题={f.title}
-          状态={f.status !== "已完成" && <Tag color={FOLLOW_RECORD_STATUS_COLOR[f.status] ?? "default"} className="u-tag-flush">{f.status}</Tag>}
+          状态={f.status !== "已完成" && <Tag color={FOLLOW_RECORD_STATUS_COLOR[f.status] ?? "default"} className="rec-sum-status">{f.status}</Tag>}
           原文={<SourceText 文={f.sourceText} />}
           // 本人记的售后回访、挂在我进不去的交付结清项目上（11-25）：项目名不做链接
           项目={f.项目 && (f.本人售后

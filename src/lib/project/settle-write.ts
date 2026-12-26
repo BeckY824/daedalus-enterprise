@@ -20,6 +20,7 @@
 import { 调平付款阶段, 老单吗, 结算前照一份, 存结算快照, 还原结算前, 阶段话 } from "./finance-board/stage-db";
 import { 结算后理退款, 撤结后恢复退款, 通知作废 } from "./finance-board/refund-db";
 import { 财务板块开着 } from "./finance-board/switch";
+import { 退款恢复 } from "@/lib/enterprise/notice-settle";
 import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 是币种, 金额 } from "@/lib/currency";
@@ -449,6 +450,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
   if (!说) return 拒(撤销要原因话);
   if ([...说].length > 原因上限) return 拒(原因太长话);
   const 板块 = 财务板块开着(), 老 = 板块 ? await 老单吗(String(projectId ?? "")) : false;
+  const 回来了: string[] = [];
   let 写回 = false, 盖不住: string[] = [];
   const 果 = await 调完<撤销结算成功>(me, projectId, 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
@@ -500,10 +502,11 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       const 还 = await 还原结算前(tx, me, p.id, 老, 库里确认时刻, 现在);
       写回 = 还.写回;
       if (还.改过) 说明 = 阶段话.撤结重算;
-      盖不住 = await 撤结后恢复退款(tx, me, p, 还.作废单, 老, 现在);
+      盖不住 = await 撤结后恢复退款(tx, me, p, 还.作废单, 老, 现在, 回来了);
     }
     return { ok: true as const, name: p.name, customerId: p.customerId, 变了: true, 状态: "待确认" as const, 退回提成: 本次固定 ? 1 : 0, ...(说明 ? { 付款阶段说明: 说明 } : {}) };
   }))), () => 写回);
+  if (果.ok) await 退款恢复(回来了);
   if (果.ok && 盖不住.length) await 通知作废(String(projectId), 盖不住, "撤销结算");
   return 果;
 }

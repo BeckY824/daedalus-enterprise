@@ -180,8 +180,8 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
     if (!r.ok) { 出错(r.error, set撤错); return; }
     set撤开(false);
     if (r.变了) message.success(r.退回提成 ? "已撤销确认，这次固定的提成已退回" : "已撤销确认");
-    if (r.付款阶段说明) message.warning(r.付款阶段说明, 8);
     else message.info("已经不是已确认了");
+    if (r.付款阶段说明) message.warning(r.付款阶段说明, 8);
     router.refresh();
   });
 

@@ -196,7 +196,7 @@ it("入池方式下拉：不出搜索框，6 项一次放下不滚动", async ()
 it("渠道运营（没有领取权限）：副标题「公海客户与项目总览（只读）」、隐藏项目名「暂不可见（只读）」；能领取的角色照旧", async () => {
   const 读 = await open({ 只读: true, 能恢复: false, 能分配: false });
   try {
-    expect(await 读.page.locator(".page-head p, header p").first().innerText()).toBe("公海客户与项目总览（只读）");
+    expect(await 读.page.locator(".page-head .sc-info").getAttribute("aria-label")).toBe("说明：公海客户与项目总览（只读）");
     const 项 = await 读.page.locator("tr[data-row-key='p1']").innerText();
     expect(项).toContain("暂不可见（只读）");
     expect(项).not.toContain("领取后可见");
@@ -204,7 +204,7 @@ it("渠道运营（没有领取权限）：副标题「公海客户与项目总�
   const 销 = await open({ 只读: false, 能恢复: false, 能分配: false });
   try {
     expect(await 销.page.locator("tr[data-row-key='p1']").innerText()).toContain("领取后可见");
-    expect(await 销.page.locator(".page-head p, header p").first().innerText()).toBe("没人负责的客户和项目都在这里：领了就归你");
+    expect(await 销.page.locator(".page-head .sc-info").getAttribute("aria-label")).toBe("说明：没人负责的客户和项目都在这里：领了就归你");
   } finally { await 销.page.close(); }
 });
 

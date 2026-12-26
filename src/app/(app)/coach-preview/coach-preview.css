@@ -1,7 +1,7 @@
 /* 组织内教练预览（6.3）：只放本页样式；颜色、字号、圆角都走 :root 的档 */
 .cp-tabs { display: flex; gap: var(--s2); flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 .cp-tab { border: 0; background: transparent; padding: var(--s2) var(--s3); font-size: var(--fs-body); color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; }
-.cp-tab.on { color: var(--brand); border-bottom-color: var(--brand); font-weight: var(--fw-strong); }
+.cp-tab.on { color: var(--act); border-bottom-color: var(--brand); font-weight: var(--fw-strong); }
 .cp-panel { display: flex; flex-direction: column; gap: var(--s3); }
 .cp-meta { font-size: var(--fs-note); color: var(--text-muted); margin: 0; }
 .cp-ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -37,7 +37,7 @@
 .cp-score.hi { background: var(--success-bg); color: var(--success-text); }
 .cp-score.mid { background: var(--warning-bg); color: var(--warning-text); }
 .cp-score.lo { background: var(--danger-bg); color: var(--danger-text); }
-.cp-score.total { background: var(--brand-bg); color: var(--brand-deep); font-weight: var(--fw-strong); }
+.cp-score.total { background: var(--brand-bg); color: var(--act); font-weight: var(--fw-strong); }
 .cp-pick .cp-line { padding: var(--s1) 0; }
 @media (max-width: 767px) {
   .cp-bench { grid-template-columns: minmax(0, 1fr); }

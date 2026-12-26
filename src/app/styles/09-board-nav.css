@@ -99,7 +99,6 @@
 .list-view-seg { flex: none; display: flex; align-items: center; min-height: 32px; }
 /* UI-1208e B2 方案 C：市场角色「客户列表 / 我分出去的」= 纯白柔影胶囊，选中项换浅雾灰（外槽已是白，选中再白就看不出了）；两边同一个位置、同一个样子 */
 :root:root .mkt-seg-c { background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); }
-:root:root .mkt-seg-c .ant-segmented-item-selected, :root:root .mkt-seg-c .ant-segmented-thumb { background: var(--hover); box-shadow: none; }
 /* 客户页看板视图筛选行右端那一格（customers/board-slot.ts）：只放分配、我分出去的、回到看板（「→ 还有 N 列」在看板上方，不进这一格）；排在「列」那一格之后，空着不占位 */
 .list-bar-end { order: 1; flex: none; display: flex; align-items: center; gap: var(--s2); min-height: 32px; }
 .list-bar-end:empty { display: none; }
@@ -114,7 +113,8 @@
 /* 项目首页「新增项目」先选新客户 / 老客户（11-01）：两张整行可点的选项，说明长了折行 */
 .new-proj-pick { display: flex; flex-direction: column; gap: var(--s2); }
 .new-proj-opt { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-width: 0; padding: 12px 14px; text-align: start; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; }
-.new-proj-opt:hover:not(:disabled), .new-proj-opt:focus-visible { border-color: transparent; background: var(--brand-bg); }
+.new-proj-opt:hover:not(:disabled) { background: var(--row-hover); }
+.new-proj-opt:focus-visible { background: var(--row-hover); }
 /* 分配的后果写在框里（原型 pr.assign / pr.autobatch）：一行一件事，前面一枚小标签；一起转走的项目一行一个、放不下省略、悬停看全 */
 .assign-sure { display: flex; flex-direction: column; gap: var(--s2); overflow-wrap: anywhere; }
 .assign-carry { display: flex; flex-direction: column; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; overflow-wrap: anywhere; }
@@ -122,7 +122,8 @@
 .assign-carry-list { margin: 0; padding-inline-start: 18px; max-height: 160px; overflow-y: auto; }
 .assign-carry-list > li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 默认那一项（新客户，原型 pr.new）：一打开就亮着，回车即走 */
-.new-proj-opt.is-default { background: var(--brand-bg); }
+.new-proj-opt.is-default { border-color: transparent; box-shadow: var(--ring-select); }
+.new-proj-pick:has(.new-proj-opt:not(.is-default):focus-visible) .is-default { border-color: var(--line); box-shadow: none; } /* 键盘移到另一项：圈收掉，不让人看错停在哪 */
 /* 选项里的名字 + 一行小字（projects/NewProjectFlow.tsx，原行内样式搬来） */
 .new-proj-opt-t { line-height: var(--lh-snug); padding: 2px 0; }
 .new-proj-opt-s { font-size: var(--fs-min); color: var(--text-muted); }
@@ -131,7 +132,7 @@
 .old-cust-pick-note { margin-top: var(--s2); font-size: var(--fs-min); color: var(--text-muted); }
 .new-proj-opt:disabled { cursor: progress; opacity: .6; }
 .new-proj-opt > .anticon { color: var(--text-muted); flex-shrink: 0; }
-.pipe-more.ant-btn { height: auto; min-height: 28px; white-space: normal; color: var(--brand); gap: 6px; }
+.pipe-more.ant-btn { height: auto; min-height: 28px; white-space: normal; color: var(--act); gap: 6px; }
 
 /* ---------- 「数据」页上的问数据 ----------
    框是和首页同一个（components/AskBox），这里只管它周围那点间距和答案区。 */
@@ -150,10 +151,11 @@
   box-shadow: 0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent), var(--shadow-pop);
 }
 :root .cmdk-root .ant-modal-mask { background: color-mix(in srgb, var(--ink) 18%, transparent); }
+:root[data-mode="dark"] .cmdk-root .ant-modal-mask { background: var(--scrim-light); } /* 深色下 --ink 是浅色，只压暗 */
 .cmdk-in { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); color: var(--text-muted); }
 .cmdk-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: var(--fs-section); color: var(--ink); }
-.cmdk-in input::placeholder { color: var(--text-faint); }
-.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+.cmdk-in input::placeholder { color: var(--text-muted); }
+.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); }
 .cmdk-row { display: flex; align-items: baseline; gap: var(--s3); width: 100%; text-align: left; border: 0; background: none;
   padding: var(--s2) var(--s3); border-radius: var(--r-ctl); cursor: pointer; font: inherit; }
 .cmdk-row b { flex: none; font-weight: var(--fw-strong); color: var(--ink); }
@@ -197,7 +199,7 @@
   color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-ctl); outline: 0;
   transition: border-color var(--t-fast) var(--ease); }
 .set-search:focus { border-color: var(--text-faint); }
-.set-search::placeholder { color: var(--text-faint); }
+.set-search::placeholder { color: var(--text-muted); }
 .set-nav-g { display: flex; flex-direction: column; gap: 2px; }
 .set-nav-g + .set-nav-g { margin-top: 14px; }
 .set-nav-h { padding: 0 10px 6px; font-size: var(--fs-min); font-weight: var(--fw-strong); color: var(--text-faint); letter-spacing: 0.3px; }
@@ -218,7 +220,7 @@
 /* 鼠标点过的项不留 :focus 底色，只有当前项（.on）高亮；键盘 Tab 到的铺浅灰底（24-focus.css） */
 .set-nav-i:focus:not(:focus-visible):not(:hover):not(.on) { background: none; outline: none; }
 /* U-15：当前组的组名只加粗变品牌色，不铺底色；底色只给当前这一栏（.on），目录里同时只亮一处 */
-.set-nav-grp[aria-current="true"] b { color: var(--brand-deep); font-weight: var(--fw-strong); }
+.set-nav-grp[aria-current="true"] b { color: var(--act); font-weight: var(--fw-strong); }
 .set-nav-i b { display: block; font-weight: var(--fw-strong); color: var(--ink); }
 .set-nav-i.on b { color: var(--brand-deep); font-weight: var(--fw-strong); }
 .set-nav-i span { display: block; margin-top: 1px; font-size: var(--fs-note); color: var(--text-muted); }
@@ -240,6 +242,10 @@
 .org-rule { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center; min-width: 0; }
 .org-rule-name { min-width: 0; overflow-wrap: anywhere; }
 .org-rule-say { grid-column: 2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+/* 销售教练「带」谁的选人框：多选框没选时只有箭头宽，给足最小宽；手机占满一行，选中的人名看得全 */
+.coach-scope-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s2); }
+.coach-scope-row > .ant-select { flex: 1 1 200px; min-width: 200px; max-width: 480px; }
+@media (max-width: 767px) { .coach-scope-row > .ant-select { flex-basis: 100%; max-width: none; } }
 .org-rule > .org-rule-desc { grid-column: 2; min-width: 0; }
 .org-rule-sub { grid-column: 2; margin-top: 8px; }
 .quiet-hours-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -301,7 +307,7 @@
 .cli-q { font: inherit; font-size: var(--fs-note); color: var(--ink); background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 6px 13px; cursor: pointer; transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .cli-q:hover { border-color: var(--field-line); color: var(--brand); }
 /* ↑↓ 选中的那条。只靠 hover 的话键盘走到哪儿是看不见的 */
-.cli-q-on { border-color: transparent; color: var(--brand); background: var(--brand-bg); }
+.cli-q-on { border-color: transparent; color: var(--act); background: var(--brand-bg); }
 /* 回答后面那排追问。缩进和回答对齐，看得出是「接着这一段」而不是新的一轮 */
 .cli-next { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); padding-left: 20px; }
 
@@ -315,7 +321,7 @@
 .legal-mark b { font-size: var(--fs-section); font-weight: var(--fw-strong); }
 .legal-top-n { margin-left: auto; display: flex; align-items: center; gap: var(--s4); font-size: var(--fs-note); color: var(--text-muted); }
 .legal-top-n a:hover { color: var(--brand); }
-.legal-back { color: var(--brand); }
+.legal-back { color: var(--act); }
 .legal-wrap { max-width: 1080px; margin: 0 auto; padding: var(--s6) var(--s5) 80px; }
 .legal-h { font-size: var(--fs-title); font-weight: var(--fw-strong); margin: 0 0 var(--s1); letter-spacing: -0.2px; }
 .legal-date { color: var(--text-muted); font-size: var(--fs-note); margin-bottom: var(--s6); }
@@ -323,14 +329,14 @@
 .legal-toc { position: sticky; top: var(--s5); display: flex; flex-direction: column; gap: var(--s1); }
 .legal-toc a { padding: 6px 10px; border-radius: var(--r-ctl); color: var(--text-muted); font-size: var(--fs-note); line-height: var(--lh); }
 .legal-toc a:hover { background: var(--hover); color: var(--ink); }
-.legal-toc a.on { background: var(--brand-bg); color: var(--brand-deep); font-weight: var(--fw-strong); }
+.legal-toc a.on { background: var(--brand-bg); color: var(--act); font-weight: var(--fw-strong); }
 .legal-body { font-size: var(--fs-body); line-height: var(--lh-loose); color: var(--ink-soft); max-width: 720px; }
 .legal-body h2 { font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); margin: var(--s6) 0 var(--s2); scroll-margin-top: var(--s5); }
 .legal-body h2:first-child { margin-top: 0; }
 .legal-body p { margin: 0 0 var(--s3); }
 .legal-body ul { margin: 0 0 var(--s3); padding-left: 22px; }
 .legal-body li { margin: 2px 0; }
-.legal-body a { color: var(--brand); }
+.legal-body a { color: var(--act); }
 /* 窄屏：目录压到正文上面，横着排成一行 */
 @media (max-width: 767px) {
   .legal-cols { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }

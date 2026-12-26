@@ -16,7 +16,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { Button, Drawer, Grid, Modal } from "antd";
 import { useRouter } from "next/navigation";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import { ClockCircleOutlined, DownOutlined, RightOutlined } from "@ant-design/icons";
+import { ClockCircleOutlined, DownOutlined, RightOutlined } from "@/components/icons";
 import { dayjs, fmtDateTime, smartTime } from "@/lib/utils";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 历史筛选们, type 历史筛选, type 历史行, type 历史事件, type 历史游标, type 建档格, type 项目概要, type 历史摘要 } from "./history-types";

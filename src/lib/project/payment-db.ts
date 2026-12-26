@@ -30,6 +30,7 @@ import { 回款附加, 重号话们, 通知到账 } from "./finance-board/proof-
 import { 财务板块开着 } from "./finance-board/switch";
 import type { 已退款 } from "./payment-pct";
 import type { 归哪份 } from "./finance-board/money";
+import { 查同款回款, 同款话, type 同款回款 } from "./payment-dup";
 
 type 谁 = { id: string; role: string };
 
@@ -41,7 +42,7 @@ export type 回款 = {
   /** 只在财务板块开着、且填了才有 */
   receiptNo?: string; payerName?: string;
 };
-export type 回款提交 = { paidAt: string; currency: string; amount: number; /** 只有老单启用后又加了新的才用 */ part?: 归哪份; /** 财务板块开着才认（回单流水号、付款方，可空） */ receiptNo?: string; payerName?: string };
+export type 回款提交 = { paidAt: string; currency: string; amount: number; /** 只有老单启用后又加了新的才用 */ part?: 归哪份; /** 财务板块开着才认（回单流水号、付款方，可空） */ receiptNo?: string; payerName?: string; /** 点过「照记」：已经看过的那几笔同款回款的 id（payment-dup.ts） */ 照记?: string[] };
 
 /** 一笔最多记到这么大（防手滑多打几个 0 以外，也防 Float 失真） */
 export const 单笔上限 = 1e12;
@@ -108,7 +109,7 @@ function 输入日(x: unknown, paidAt: Date): string {
 }
 
 /** 记一笔回款 */
-export async function 记回款(me: 谁, projectId: string, x: unknown): Promise<写结果 & { id?: string; 提醒?: string }> {
+export async function 记回款(me: 谁, projectId: string, x: unknown): Promise<写结果 & { id?: string; 提醒?: string; 同款?: 同款回款 }> {
   const org = await 权限组织();
   const 好 = 规整回款(x);
   if ("error" in 好) return { ok: false, error: 好.error };
@@ -131,6 +132,8 @@ export async function 记回款(me: 谁, projectId: string, x: unknown): Promise
     const 选法 = await 归份选法of(tx, p.id, 老);
     const 归 = 选法 ? 认归份((x as { part?: unknown }).part) ?? 选法.默认 : undefined;
     if (归 === null) return { ok: false as const, error: 要选话 };
+    const 同款 = await 查同款回款(tx, p.id, 好, (x as { 照记?: unknown }).照记);
+    if (同款) return { ok: false as const, error: 同款话(同款), 同款 };
     const r = await tx.entProjectPayment.create({ data: { projectId: p.id, ...好, userId: me.id, ...汇率.列, ...(归 ? { part: 归 } : {}), ...回款附加(x) } });
     // 财务名单的人只记回款这一行，不替负责人推进节点
     const 推进 = 负责 ? await 按必填推进(tx, 规则, me, p.id) : [];

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Button, Form, Grid, Row as 栅, Select } from "antd";
 import { useViewAs, ViewOnlyArea } from "@/components/ViewAsContext";
 import { SchemeBar, WhyOff } from "@/components/SchemeC";
@@ -166,14 +167,15 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
 
   return (
     <div className="member-drawer-body" data-testid="member-drawer">
+      <div className="member-drawer-scroll">
       {行 && (
         <div className="member-drawer-head">
           <UserCell name={行.name} size={44} />
           <span className="member-drawer-login">登录名 {行.email}</span>
           <nav className="member-drawer-stats" aria-label="名下">
-            <a href={`/customers?${人参}`}>{b.customer} {行.customerCount}</a>
-            {项目数 !== null && <a href={`/projects?${人参}`}>项目 {项目数}</a>}
-            {行.待认领 !== undefined && <a href={`/projects?pc=1&${人参}`}>待认领 {行.待认领}</a>}
+            <Link href={`/customers?${人参}`}>{b.customer} {行.customerCount}</Link>
+            {项目数 !== null && <Link href={`/projects?${人参}`}>项目 {项目数}</Link>}
+            {行.待认领 !== undefined && <Link href={`/projects?pc=1&${人参}`}>待认领 {行.待认领}</Link>}
             <span>跟进 {行.followCount}</span>
           </nav>
         </div>
@@ -215,6 +217,7 @@ export default function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关,
       )}
       {只能取消只看 && <div className="member-drawer-form">{只看格}</div>}
       {行 && <ViewOnlyArea><div className="member-drawer-flags">{旗们(行, true)}</div></ViewOnlyArea>}
+      </div>
       <div className="member-drawer-foot">
         {行 && 能停 && 行.active && <Button data-set-id="members.act.memberstab3" danger loading={清点中 === 行.id} onClick={() => 停用(行)}>{环境.isAdmin ? "停用" : "办离职"}</Button>}
         {行 && !行.active && 环境.isAdmin && <Button data-set-id="members.act.memberstab4" loading={恢复中 === 行.id} disabled={恢复中 !== null} onClick={() => 恢复(行)}>恢复</Button>}

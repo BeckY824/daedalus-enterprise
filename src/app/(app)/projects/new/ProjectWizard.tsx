@@ -10,14 +10,15 @@ import { useShellNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Alert, AutoComplete, Button, ConfigProvider, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
-import { CheckOutlined, MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
+import { CheckOutlined, MinusCircleOutlined, PlusOutlined } from "@/components/icons";
 import CopyValue from "@/components/CopyValue";
 import DatePicker from "@/components/BusinessDatePicker";
 import { PageHead } from "@/components/ui";
 import { useBusiness } from "@/lib/business-client";
 import { useMe, 默认负责人 } from "@/lib/me-client";
 import { 撤未提交, 登记未提交 } from "@/lib/swap-guard";
-import { 草稿全名, 读草稿, 存草稿, 清草稿, 有内容, 带回话 } from "@/lib/form-draft";
+import { 草稿全名, 读草稿, 存草稿, 清草稿, 有内容 } from "@/lib/form-draft";
+import { DraftHint } from "@/components/FormDraft";
 import { 跟进类型们 } from "@/lib/constants";
 import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
 import { 对得上的方式 } from "@/lib/follow-method";
@@ -1072,7 +1073,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       )}
       {接着填 && (
         // 全站同一句（lib/form-draft.ts 带回话）：已带回 + 清空
-        <Alert type="info" showIcon className="cr-alert" title={带回话(带回附件)} action={<Button size="small" onClick={重来}>清空</Button>} />
+        <div className="cr-alert"><DraftHint 附件={带回附件} on清空={重来} 紧凑 /></div>
       )}
       {企业?.没角色 && <Alert type="warning" showIcon className="cr-alert" title={没业务角色不能新建话} data-testid="wizard-no-role" />}
 
@@ -1138,11 +1139,11 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           ), true, true)}
           {企业版 && 企查 && 号查过 && (
             <div className="cr-wide">
-              {企查.ok && 企查.状态 === "首次录入" ? <Alert type="success" showIcon title={去符号(企查.提示)} description={企查.归属地 ? `归属地：${企查.归属地}` : undefined} />
+              {企查.ok && 企查.状态 === "首次录入" ? <div className="cr-note" role="status">{去符号(企查.提示)}{企查.归属地 ? ` · 归属地：${企查.归属地}` : ""}</div>
                 : !企查.ok ? <Alert type="warning" showIcon title={去符号(企查.提示)} />
                 // 查重领取成了（F-016）：面板收成只剩「已领取」那句。不重查——客户已在销售名下，重查是「重复」，会记撞号台账、摆挂靠 / 同号协同，
                 // 把市场成员引去挂靠自己刚交出去的客户。下次查号清掉。出口 C 建成了（重复咨询第一步）同样只剩那一句
-                : 领成话 ? <Alert type="success" showIcon title={<span role="status" data-testid="dedupe-claim-done">{领成话}</span>} />
+                : 领成话 ? <div className="cr-note"><span role="status" data-testid="dedupe-claim-done">{领成话}</span></div>
                 : <撞号面板 取录入材料={取录入材料} 不是了={记放行} 查={企查} users={users} 类型={d.号码类型 ?? ""} 捞回了={set企查} 恢复话={恢复话?.查 === 企查 ? 恢复话.话 : undefined} 恢复了={(查, 提示, 已不在) => { set企查(查 as typeof 企查); set恢复话(已不在 && 提示 ? { 查, 话: 提示 } : null); }} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 领成了={set领成话} 附件们={附件们} 协同={企查.可协同 ? <SameNumberEntry 类型={d.号码类型} 值={企查.值} 渠道们={企业?.渠道们 ?? []} 默认渠道={d.客户.渠道 || null} 情况={企查.协同} /> : null} />}
             </div>
           )}
@@ -1168,7 +1169,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
                     )
                   }
                 />
-              ) : <Alert type="success" showIcon title="没人录过这个号码" />}
+              ) : <div className="cr-note" role="status">没人录过这个号码</div>}
             </div>
           )}
           {企业版 && 更多号码格}
@@ -1418,7 +1419,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       {交错 && 交错挂靠 && <AttachEntry key={交错挂靠.撞号id ?? "attach"} 露出={交错挂靠} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
       {建后话 && <div role="status" className="pj-wiz-after" data-warn={建后话.警 || undefined}>{建后话.话}</div>}
       <div className="cr-foot">
-        <span className="cr-saved" aria-live="polite">{已存 && !建好了 ? "✓ 已存草稿" : ""}</span>
+        <span className="cr-saved" aria-live="polite">{已存 && !建好了 ? <><CheckOutlined aria-hidden /> 已存草稿</> : ""}</span>
         <span className="cr-sp" />
         {未完 && <span className="cr-miss" role="status">还差 {差们.length} 项</span>}
         <Button onClick={离开} disabled={交中 || 建好了 || !!知道了}>{弹窗 ? "取消" : "存草稿离开"}</Button>

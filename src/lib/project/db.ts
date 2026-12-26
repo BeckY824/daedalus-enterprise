@@ -3,7 +3,7 @@
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
 import { 取消改回拦 } from "./finance-board/cancel-revert";
-import { 项目沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import type { 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; import { 公海名打码 } from "@/lib/pool-phone-mask";
+import { 项目沟通闸 } from "@/lib/enterprise/follow-contact-gate"; import type { 缺联系人 } from "@/lib/enterprise/follow-contact-gate-words"; import { 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; 
 import { 改节点计时 } from "./step-timing";
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { 不能彻底删话 } from "@/lib/enterprise/confirmed-payment-guard";
@@ -22,6 +22,7 @@ import { 项目跨线问题, 改成别线问题 } from "./../enterprise/owner-sa
 import { 换成本人话 } from "./../enterprise/owner-same-line-core";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 项目冷却问题, 项目冷却问题们 } from "@/lib/enterprise/return-cooldown-db";
+import { type 看到值 } from "./edit-seen"; import { 分出看到的, 换回公海打码, 撞车不写 } from "./edit-seen-write";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
 import { 被并项目拦, 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
@@ -92,6 +93,7 @@ import { 财务步还差, 财务拦下 } from "./finance-required-db"; import { 
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line"; import { 超时回收录音通知, 人退回录音通知 } from "@/lib/enterprise/coach-rec-notice";
 import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题 } from "./pool-owner";
+import { 收回提醒尾, 旧收回提醒尾 } from "./self-reminders";
 import { 卡点随项目换人, 公海领走接手理由, 转让接手理由, 移出组员接手理由 } from "./blocker";
 import { 项目有未裁定异议, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
@@ -759,9 +761,11 @@ async function 在职(tx: Prisma.TransactionClient, userId: string) {
  * 别拿打开页面时的旧值把别人刚改的盖回去，也不会因为顺手带了只能看的金额被字段权限拦
  */
 export type 编辑项目改动 = Partial<向导项目> & { contactId?: string | null; expectedDealAt?: string | null; projTag?: string | null; logisticsStatus?: string | null } & Partial<Record<keyof 项目级别和地址, string | null>>
-  & Partial<{ [K in keyof 项目成交钱]: 项目成交钱[K] }> & Partial<项目新字段> & Partial<备货单号>;
-export async function 改项目(me: 谁, projectId: string, patch: 编辑项目改动): Promise<结果 & { 变了?: string[]; 自动推到?: string[] }> {
+  & Partial<{ [K in keyof 项目成交钱]: 项目成交钱[K] }> & Partial<项目新字段> & Partial<备货单号> & { 看到的?: 看到值 };
+export async function 改项目(me: 谁, projectId: string, patch: 编辑项目改动): Promise<结果 & { 变了?: string[]; 自动推到?: string[]; 撞?: { 键: string[]; 现: 看到值; 在公海: boolean } }> {
   if (!patch || typeof patch !== "object") return { ok: false, error: "要改什么？" };
+  const { 要改, 看到, 旧整份 } = 分出看到的(patch);
+  patch = 要改;
   patch = await 收掉没清的联系人(me, projectId, patch);
   // 项目来源补的是「只有主渠道」的占位：先看这人改不改得了这个项目，再落成子渠道名留空的那条渠道（channel-main.ts 落到渠道，在事务外）
   if (企业版() && 是主渠道入口(patch.channelId)) {
@@ -816,17 +820,10 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (!能改 && !能转 && !录入人改回复) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, me.id, "只有项目负责人能改") };
     // 只校验、只写这次传了的格子（11-02 就地改）：老项目名称、备注超长或带首尾空白，改别的格子不报错，也不被顺手规整掉
     const 传 = 传了的(patch);
-    // 客户在公海时页面上的备注是打码样子（转给、编辑弹窗会原样带回来）：没动的换回原文，动过还带码的拒，绝不落库
     const 在公海 = async () => !!(await 看全部(() => tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } })));
-    for (const 格 of ["name", "remark", "painPoints", "dealDemand"] as const) {
-      const v = patch[格];
-      if (typeof v !== "string") continue;
-      const 换 = 格 === "name" && v.trim() === 公海名打码(p.name, true) ? p.name : await 公海码换回(v, p[格], 在公海);
-      if (换 === null) return { ok: false as const, error: 打码不能存话 };
-      if (换 === v) continue;
-      patch = { ...patch, [格]: 换 };
-      if (格 === "name" || 格 === "remark") 传[格] = 换;
-    }
+    const 换好 = await 换回公海打码(p, patch, 传, 看到, 在公海);
+    if (!换好) return { ok: false as const, error: 打码不能存话 };
+    patch = 换好;
     const 好 = 规整项目({ ...项目现值(p), name: "未传", remark: null, ...传 }, p.ownerId);
     if ("error" in 好) return { ok: false as const, error: 好.error };
     if (好.ownerId !== p.ownerId && !(await 在职(tx, 好.ownerId))) return { ok: false as const, error: "项目负责人不存在或已停用，请选一位在职成员" };
@@ -897,7 +894,10 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     }
     // 企业版字段权限：动了「只能看」的金额（含合同金额、定金金额、成交需求）/ 负责人 / 预计成交日期 / 痛点标注 / 合同状态就拒（名称、备注、联系人不在表里，照旧能改）
     const 挡 = 改不了的话(级别, 变了.flatMap((k) => (项目列字段[k] ? [项目列字段[k]] : [])));
-    if (挡) return { ok: false as const, error: 挡 }; const 低 = await 改项目低价话(tx, p.id, 变了, 新, p); if (低) return { ok: false as const, error: 低 }; const 货 = await 发货堵改(tx, p, 变了, 新); if (货) return { ok: false as const, error: 货 }; // 建议成交价、发货堵旁路（T-1056）
+    if (挡) return { ok: false as const, error: 挡 };
+    // 别人刚改过的格整次不写（比对和写在同一个事务里）；排在权限、字段权限之后，改不了的人拿不到现值
+    const 撞车 = await 撞车不写(p, 看到, 旧整份, 变了, 在公海); if (撞车) return 撞车;
+    const 低 = await 改项目低价话(tx, p.id, 变了, 新, p); if (低) return { ok: false as const, error: 低 }; const 货 = await 发货堵改(tx, p, 变了, 新); if (货) return { ok: false as const, error: 货 }; // 建议成交价、发货堵旁路（T-1056）
     // 物流状态「运输中」时物流单号必填（客户原话「当物流状态变为运输中时必填」）：这次动了物流状态或单号才判，
     // 改完是运输中（按默认项 dict-projLogistics-1 认，改了名也认）且单号空就拒；就地改、编辑框、完成节点框、ProjectTeam 都走这里
     if (企业版() && (变了.includes("logisticsStatus") || 变了.includes("trackingNo"))) {
@@ -944,7 +944,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
       // 动态引：market-transfer → carry-over-db → 本文件
       const 市场手里 = 企业版() && !!org && (await import("@/lib/enterprise/market-transfer")).原负责人在市场手里(org, 原);
       const 带 = 市场手里 ? undefined : true;
-      const 几条 = await 换负责人待办(tx, p, 原, 新.ownerId, 带);
+      const 几条 = await 换负责人待办(tx, p, 原, 新.ownerId, 带, undefined, undefined, me.id);
       // 没碰待办（开关关着、原负责人是市场成员）记「手动转让」：超时未跟进自动转靠原因认手动转让（carry-tasks.ts 待办痕头）
       await 记转让(tx, p, me.id, 原, 新.ownerId, "transfer", 待办痕(带, 几条) ?? 手动转让痕);
       // 12-22 审查 M1：系统管理员把项目改回给异议人（待手工退回里的），顺带记成「已退回」
@@ -1672,9 +1672,7 @@ async function 进公海挂靠通知了(customerIds: string[]): Promise<void> {
   await (await import("@/lib/enterprise/attach-approval")).进公海挂靠通知(customerIds);
 }
 
-export const 收回提醒尾 = "已回到线索公海";
-/** 改名前写进库的待办标题还是这个尾巴（只读着认，不再写） */
-export const 旧收回提醒尾 = "已回到项目公海";
+export { 收回提醒尾, 旧收回提醒尾 };
 
 export async function 公海超时收回(me: { id: string; name: string }, 今: Date = new Date()): Promise<number> {
   return (await 公海超时收回明细(me, 今)).收回;

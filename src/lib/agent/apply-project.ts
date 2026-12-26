@@ -32,6 +32,7 @@ import { 推进状态话, 推进下一步, 项目管不了话, 合一句 } from 
 import { 改项目画像Action, 改项目节点, 终止项目进程, 记项目沟通Action, 线索初判Action, 市场复核Action, 销售终验Action, 总管理终判Action, 销售认领Action } from "@/app/(app)/projects/actions";
 import { 完成卡点Action } from "@/app/(app)/projects/blocker-actions";
 import { 记回款, 删回款 } from "@/app/(app)/projects/payment-actions";
+import type { 同款回款 } from "@/lib/project/payment-dup";
 import { saveContact } from "@/app/(app)/customers/[id]/actions";
 import { deleteCustomers } from "@/app/(app)/customers/actions";
 import { 申请删除 } from "@/app/(app)/delete-requests/actions";
@@ -51,13 +52,13 @@ export type 项目卡落库 =
   /** 推进：这张卡写进去时顺带按必填把项目推了一格，推到哪（卡上落印下面那一行，不悄悄推，11-20） */
   /** 提示：这条沟通不算有效沟通的那句（E-259，已去掉「已保存。」）、项目沟通卡的卡点没发出去那句，卡上落印下面一行 */
   | { ok: true; message: string; 撤销?: 项目卡撤销; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string; AI复核中?: true; /** 服务端回话里的真实结果（已送市场复核 / 已判无效，这条线索结束）：卡上「已写入」那行取它，不取预告 */ 结果话?: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; /** 回款重复记（payment-dup.ts）：卡上弹确认，带着这几笔再确认一次 */ 同款?: 同款回款 };
 
 const 话 = (r: unknown, 兜底 = "没写成"): string =>
   r && typeof r === "object" && "error" in r && typeof (r as { error: unknown }).error === "string" ? (r as { error: string }).error : 兜底;
 
 /** 来源：只进留痕（区分粘贴直写第二步自动填的）；不推进：这次补画像不顺带按必填推进（home-paste-autoadvance 显式关） */
-export type 做卡选项 = { 来源?: "粘贴直写"; 不推进?: boolean };
+export type 做卡选项 = { 来源?: "粘贴直写"; 不推进?: boolean; 照记回款?: string[] };
 
 export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig, 选项?: 做卡选项): Promise<项目卡落库> {
   // 卡上的值人能改、前端交回来的不可信：同一套校验从头收一遍
@@ -70,7 +71,7 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   if (miss.length) return { ok: false, error: `还差${miss.join("、")}，填好再确认` };
 
   const done = await 分派(p, me, 选项);
-  if (!done.ok) return { ok: false, error: (await 项目卡转走话(me, input as object)) ?? (await 客户卡转走话(me, input as object)) ?? done.error };
+  if (!done.ok) return { ok: false, error: (await 项目卡转走话(me, input as object)) ?? (await 客户卡转走话(me, input as object)) ?? done.error, ...(done.同款 ? { 同款: done.同款 } : {}) };
   // 线索判无效走的是送复核 / 当场结束（成了话），回执和操作记录都写它，不写「定结局」
   const summary = `确认 AI 建议：${描述项目卡(p, done.成了话, true)}`;
   // 留痕单独兜：写已经成了，留痕失败不把回执变成「没写成」；没有留痕 = 撤回找不到凭据，照实标为不可撤（撤销凭据不给）
@@ -87,7 +88,7 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   return { ok: true, message: (done.成了话 ? summary.replace("确认 AI 建议：", "") : summary.replace("确认 AI 建议：", "已")) + (done.补话 ?? ""), ...(撤销 ? { 撤销 } : {}), ...(给画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.AI复核中 ? { AI复核中: true as const } : {}), ...(done.成了话 || p.kind === "project_node" ? { 结果话: summary.replace("确认 AI 建议：", "") } : {}) };
 }
 
-type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; 成了话?: string; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string; AI复核中?: true } | { ok: false; error: string };
+type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; 成了话?: string; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string; AI复核中?: true } | { ok: false; error: string; 同款?: 同款回款 };
 
 async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分派结果> {
   switch (p.kind) {
@@ -158,8 +159,8 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       return { ok: true, ...(卡点?.projectId ? { 项目: 卡点.projectId } : {}), 补话: 补 };
     }
     case "payment_add": {
-      const 结 = await 记回款(p.targetId, { paidAt: p.paidAt, currency: p.currency, amount: p.amount });
-      if (!结.ok) return { ok: false, error: 话(结) };
+      const 结 = await 记回款(p.targetId, { paidAt: p.paidAt, currency: p.currency, amount: p.amount, ...(选项?.照记回款 ? { 照记: 选项.照记回款 } : {}) });
+      if (!结.ok) return { ok: false, error: 话(结), ...("同款" in 结 && 结.同款 ? { 同款: 结.同款 as 同款回款 } : {}) };
       const id = "id" in 结 ? 结.id : undefined;
       const 推 = "自动推到" in 结 ? 结.自动推到 : undefined;
       // 记这笔顺手把项目自动推走了：撤销只删回款、推回不去，就不给撤销
