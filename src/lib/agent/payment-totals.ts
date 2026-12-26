@@ -31,11 +31,15 @@ const 没对上话 = "没有对上您看得到的项目：可能名字不对或�
 /** 没按项目或客户筛的合计：排在数前面，写明是全部的（模型漏带条件时会把它当成某一位客户的） */
 const 全部的话 = "这是您能看到的、符合这次条件的全部项目合在一起的，没有按项目名或客户名筛，不是某一位客户、某一个项目的。问的是某一位客户或某个项目时，这个数不能用：带条件「客户名称」或「项目名称」再查一次";
 
+/** 程序直答（payment-direct.ts）要的：对上了哪些项目（其中哪些计入合计）、逐笔到账（外币没折算的单列）。合计仍只用返回值里算好的 */
+type 到账笔 = { projectId: string; paidAt: Date; amount: number; currency: string; 项目: string };
+export type 回款料 = { 问到?: 问到的; 计项目: Set<string>; 笔: 到账笔[]; 未折: 到账笔[] };
+
 /** 模型把回款查询写错时，跟着报错给它的正确写法 */
 export const 按项目名查回款写法 = '。按项目名查回款这样写（「条件」里没有项目字段，走关联）：{"表":"项目回款","关联":{"路径":"项目回款.项目","条件":[{"字段":"项目名称","运算":"包含","值":"项目名"}]}}';
 
 /** @param 口 别线公海出口（where 进来前已套过，这里再套一次不改结果）@param 不计 回填：查到了、但不进合计的到账编号 → 列明细时逐笔标的话 @param 按日期 查询带「回款日期」条件 @param 另有条件 回款日期之外还有别的条件、关联或页面筛选 */
-export async function 回款合计(where: unknown, 本位币: string, 口: AI口, 不计: Map<string, string>, 按日期 = false, 另有条件 = false, 问到?: 问到的, 没筛名 = false): Promise<Record<string, unknown>> {
+export async function 回款合计(where: unknown, 本位币: string, 口: AI口, 不计: Map<string, string>, 按日期 = false, 另有条件 = false, 问到?: 问到的, 没筛名 = false, 收?: (料: 回款料) => void): Promise<Record<string, unknown>> {
   const 起算 = await 统计起算条件();
   const 折算 = 回款汇率开着() && 本位币 === "CNY";
   const 条件 = 口.项目下的(where as Prisma.EntProjectPaymentWhereInput);
@@ -43,7 +47,7 @@ export async function 回款合计(where: unknown, 本位币: string, 口: AI口
     prisma.entProjectPayment.findMany({ where: 条件, select: { id: true, projectId: true } }),
     prisma.entProjectPayment.findMany({
       where: { AND: [条件, { project: { is: { AND: [项目不在公海, ...(起算 ? [起算] : [])] } } }] },
-      select: { id: true, projectId: true, amount: true, currency: true, fxRate: true, project: { select: { name: true, customerId: true, result: true } } },
+      select: { id: true, projectId: true, paidAt: true, amount: true, currency: true, fxRate: true, project: { select: { name: true, customerId: true, result: true } } },
     }),
   ]);
   const 号 = new Set(到账.map((x) => x.id));
@@ -69,6 +73,12 @@ export async function 回款合计(where: unknown, 本位币: string, 口: AI口
   // 外币退款折不了（没开回款汇率 / 原到账缺汇率）的，算回款 不减，这里数出来说清
   const 没减的 = 退款.filter((r) => r.currency !== 本位币 && !(折算 && (到账.find((x) => x.id === 原到账编号(r.paymentId))?.fxRate ?? 0) > 0));
   const 没减退款 = 没减的.length;
+  if (收) {
+    const 计 = 问到 ? await 分段查(问到.项目们.map((x) => x.id), (段) => prisma.project.findMany({ where: { AND: [{ id: { in: 段 } }, 项目不在公海, ...(起算 ? [起算] : [])] }, select: { id: true } })) : [];
+    const 笔们 = 到账.map((x) => ({ projectId: x.projectId, paidAt: x.paidAt, amount: x.amount, currency: x.currency, fxRate: x.fxRate, 项目: x.project.name })).sort((a, b) => a.paidAt.getTime() - b.paidAt.getTime());
+    const 折得了 = (x: { currency: string; fxRate: number | null }) => x.currency === 本位币 || (折算 && (x.fxRate ?? 0) > 0);
+    收({ 问到, 计项目: new Set(计.map((x) => x.id)), 笔: 笔们.filter(折得了), 未折: 笔们.filter((x) => !折得了(x)) });
+  }
   const 在公海 = 退款.length ? await 在公海的客户们(到账.map((x) => x.project.customerId)) : new Set<string>();
   const 项目们 = 问到?.项目们 ?? [];
   const 没列话 = 问到?.没列 ? `另有 ${问到.没列} 个项目没列出，回答里要写明` : "";

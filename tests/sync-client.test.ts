@@ -30,6 +30,8 @@ import { 建团队, 同步一轮, 推一下, 退出团队, 读团队, 设传输,
 import { 改身份, 建同步表, 装触发器, 记全量, 待推, 记已推, 回放, 装了吗, type 改动 } from "@/lib/sync/local";
 import { 封, 拆 } from "@/lib/sync/crypto";
 import { getBusiness } from "@/lib/business";
+// 一条里要走好几轮真同步，CI 慢机默认 20 秒不够；超时的那条不会停，会接着动同一份库，把后面几条一起带红
+vi.setConfig({ testTimeout: 120_000 });
 
 /* ---------------- 假中转 ---------------- */
 const 云 = { 团队: new Map<string, { name: string; secret: string; active: boolean; 人: Set<string> }>(), 批: [] as { seq: number; team: string; device: string; data: string }[] };

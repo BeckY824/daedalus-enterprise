@@ -65,6 +65,25 @@ describe("过去的日子", () => {
   });
 });
 
+describe("跨年：年底说「下周三」", () => {
+  const 年底 = dayjs("2008-12-27T10:00:00"); // 周六
+  it("日期对照里明年的日子写上年份", () => {
+    const t = 日期对照(年底);
+    expect(t).toContain("周三 12-31、周四 2009-01-01、周五 2009-01-02");
+    expect(t).toContain("本周 周一 12-22（已过）");
+  });
+  it("计划日期只是年份写错：改正年份，不清空", () => {
+    for (const [原, 对] of [["2008-01-07", "2009-01-07"], ["2008-03-15", "2009-03-15"], ["2008-01-07T01:00:00.000Z", "2009-01-07T01:00:00.000Z"], ["2007-12-31T16:30:00.000Z", "2008-12-31T16:30:00.000Z"]]) {
+      const r = 去过期日子({ kind: "add_plan", subject: "再聊", plannedAt: 原 }, 年底);
+      expect(r.卡).toEqual({ kind: "add_plan", subject: "再聊", plannedAt: 对 });
+      expect(r.注).not.toContain("清空");
+    }
+  });
+  it("差得不是一年的照旧清空：昨天、八个月后那天", () => {
+    for (const plannedAt of ["2008-12-26", "2008-08-20"]) expect(去过期日子({ kind: "add_plan", plannedAt }, 年底).卡.plannedAt).toBe("");
+  });
+});
+
 describe("返修：待办的日期和内容写在卡上、按钮上方", () => {
   const 计划 = { id: "p", kind: "add_plan", customerId: "c1", customerName: "编造甲", subject: "下周五给样品", plannedAt: "2008-03-14", method: "微信沟通", reason: "聊天" } as never;
   it("写前确认、已写入、选人三种卡", () => {

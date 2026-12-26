@@ -30,7 +30,7 @@ import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers, 收提到的 } from "./list-customers"; import { 去内部编号, 摘编号出口 } from "./strip-ids"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
-import { 换分组头句, 补本人句 } from "./follow-mine"; import { 只读直答 } from "./readonly-reply";
+import { 换分组头句, 补本人句 } from "./follow-mine"; import { 只读直答 } from "./readonly-reply"; import { 回款直答 } from "./payment-direct";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -226,7 +226,7 @@ export function 不是答案(text: string, 工具名: string[]): boolean {
  */
 export function 日期对照(今天 = dayjs()): string {
   const 周一 = 今天.subtract((今天.day() + 6) % 7, "day");
-  const 一周 = (起: typeof 周一) => Array.from({ length: 7 }, (_, i) => `周${"一二三四五六日"[i]} ${起.add(i, "day").format("MM-DD")}${起.add(i, "day").isBefore(今天, "day") ? "（已过）" : ""}`).join("、");
+  const 一周 = (起: typeof 周一) => Array.from({ length: 7 }, (_, i) => `周${"一二三四五六日"[i]} ${起.add(i, "day").format(起.add(i, "day").year() === 今天.year() ? "MM-DD" : "YYYY-MM-DD")}${起.add(i, "day").isBefore(今天, "day") ? "（已过）" : ""}`).join("、");
   return `日期对照（「这周几」「下周几」一律照这张表，不要自己推算）：本周 ${一周(周一)}；下周 ${一周(周一.add(7, "day"))}。`;
 }
 
@@ -432,6 +432,7 @@ async function runAgent内(
   const 问题id = randomUUID();
   const 只用项目 = 企业版() && b.projectMode === true;
   const 写不了 = await AI写不了(user.id); const 拒话 = 写不了 && !input.指定调用 ? 只读直答(input.原话 ?? input.question, 写不了) : null; if (拒话) { ev.onToken?.(拒话); return { text: 拒话, records: [], customers: [], proposals: [], steps: 0, 写不了: 写不了!, 拒了写: true }; }
+  const 回款 = 只用项目 && !input.指定调用 && (input.原话 === undefined || input.原话.trim() === question.trim()) ? await 回款直答({ 问: question, user, b }) : null; if (回款) { ev.onToken?.(回款.text); return { text: 回款.text, records: [], customers: 回款.customers, proposals: [], steps: 0, ...(写不了 ? { 写不了 } : {}) }; }
   // 设了「带哪些人」的销售教练（6.3）：所有查询已被限定层收窄到名单里的人；汇总类回答也只算这个范围，回答里要注明
   const 范围注 = 企业版() ? AI范围注(await 权限组织(), user.id) : null;
   const { TOOLS, TOOL_MAP } = 这一家的工具(b, 只用项目, !!写不了);
