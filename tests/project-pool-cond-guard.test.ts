@@ -12,7 +12,7 @@ const 正则 = /pooledAt:\s*(null\b|\{\s*not:\s*null)/g;
 const 常量文件 = "lib/project/pool-cond.ts";
 /** 相对 src 的路径 -> 允许的手写条数（T-0641 第 2 包） */
 const 允许: Record<string, number> = {
-  "app/(app)/customers/[id]/page.tsx": 2,
+  "app/(app)/customers/[id]/page.tsx": 1,
   "app/(app)/customers/[id]/project-zone.ts": 3,
   "app/(app)/customers/[id]/restricted.ts": 1,
   "app/(app)/customers/merge-actions.ts": 1,
@@ -42,7 +42,7 @@ const 允许: Record<string, number> = {
   "lib/enterprise/customer-follow-feed.ts": 3,
   "lib/enterprise/customer-readonly-card.ts": 1,
   "lib/enterprise/dedupe-claim.ts": 2,
-  "lib/enterprise/follow-perm.ts": 1,
+  "lib/enterprise/follow-perm.ts": 2,
   "lib/enterprise/history-hide.ts": 1,
   "lib/enterprise/lead-giveup.ts": 1,
   "lib/enterprise/line-viewer.ts": 1,

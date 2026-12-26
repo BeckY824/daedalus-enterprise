@@ -24,18 +24,15 @@ import { 看全部 } from "@/lib/team-scope";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
-import { 无负责人占位邮箱 } from "@/lib/pool";
-import { 企业版 } from "./switch";
+import { 无负责人占位邮箱 } from "@/lib/pool"; import { 企业版 } from "./switch";
 import { 权限组织, 直属上级of, 是系统管理员of, type 组织 } from "./org";
-import { 只读角色, 只看的人 } from "./permissions";
-import { 岗位问题, type 线 } from "./lead-assign";
-import { 是项目线 } from "./assign-line";
-import { 加天 } from "./tri-state";
+import { 只读角色, 只看的人 } from "./permissions"; import { 岗位问题, type 线 } from "./lead-assign";
+import { 是项目线 } from "./assign-line"; import { 加天 } from "./tri-state";
 import { 是工作日, 刷新公司自定日 } from "./cn-workday";
-import { 通知里的客户名 } from "./notice-mask";
-import { notify } from "./notify";
+import { 通知里的客户名 } from "./notice-mask"; import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
 import { 合并申请页, 凭叫法, 拒绝原因上限 } from "@/app/(app)/customers/merge-request-words";
+import { 合并办结 } from "@/lib/enterprise/notice-settle";
 import {
   读客户, 申请拦的原因, 来源或创建人不同, 执行合并, 合并事务选项, 并发失败话, 已核对话, 刚被改过话, 合并预览, 并掉看不到话,
   撤回期限天数, type 客户行, type 合并人, type 同一个人, type 合并预览结果,
@@ -862,6 +859,9 @@ export function 给发起人藏名(r: 申请头, 话: string): string {
 const 合并通知种 = 简种("合并申请通知", "合并申请通知", 合并申请通知种类, 合并申请页);
 
 async function 申请通知(db: 库, requestId: string, 事: 申请事件, 谁: 合并人 | null, 原因 = ""): Promise<void> {
+  // 联动：有人同意 = 他那条催办已读；整张结束 = 催办全部已读
+  if (事 === "同意") await 合并办结(requestId, 谁?.id);
+  else if (事 !== "收到") await 合并办结(requestId);
   if (!企业版()) return;
   try {
     const r = await 看全部(() => db.entMergeRequest.findUnique({ where: { id: requestId }, include: { approvers: { orderBy: { createdAt: "asc" } } } }));

@@ -28,7 +28,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 放回公海, 领取公海项目, 改项目 } from "@/lib/project/db";
-import { 领客户带走公海项目, 客户名下在推项目进公海 } from "@/lib/enterprise/pool-link";
+import { 领客户带走公海项目, 客户名下在推项目进公海, 客户进公海清负责人 } from "@/lib/enterprise/pool-link";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
 import { 公海规则, 进公海关待办尾, 转让关待办尾 } from "@/lib/enterprise/pool-rules";
 import { 撞号提醒尾 } from "@/lib/enterprise/contact-format";
@@ -59,6 +59,16 @@ const 待办 = (customerId: string, ownerId: string, title: string, 做完 = fal
 const 看 = (id: string) => prisma.task.findUniqueOrThrow({ where: { id } });
 const 痕 = async (projectId: string, kind: string) =>
   (await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId, kind }, orderBy: [{ at: "desc" }, { id: "desc" }] })).reason;
+
+/** 客户整体进公海的真实路径（pool-actions 放进公海连项目）：记公海行 → 名下在推项目进公海 → 清负责人，同一笔事务 */
+async function 整包进公海(c: string, ownerId: string) {
+  await prisma.$transaction(async (tx) => {
+    const 们 = [{ id: c, salesOwnerId: ownerId }];
+    await tx.customerPool.create({ data: { customerId: c } });
+    await 客户名下在推项目进公海(tx, 们, 老板.id, null, new Date());
+    await 客户进公海清负责人(tx, 们, 老板.id);
+  });
+}
 
 /** 乙负责、客户归老板的项目，乙在客户上有一条没做完、一条早就做完的待办 */
 async function 底子() {
@@ -305,8 +315,7 @@ describe("退回公海关跟进计划、领回勾选带回（11-29 客户：待�
     const c = await 客户(乙.id);
     await 项目(乙.id, c);
     const 计 = await 计划(c, 乙.id, "回访演示");
-    await prisma.customerPool.create({ data: { customerId: c } });
-    await prisma.$transaction((tx) => 客户名下在推项目进公海(tx, [{ id: c, salesOwnerId: 乙.id }], 老板.id, null, new Date()));
+    await 整包进公海(c, 乙.id);
     expect(await 看计划(计.id)).toMatchObject({ done: true, subject: `回访演示${进公海关待办尾}` });
   });
 
@@ -327,16 +336,15 @@ describe("退回公海关跟进计划、领回勾选带回（11-29 客户：待�
     expect(await 看计划(没挂.id)).toMatchObject({ done: true });
   });
 
-  it("客户整包进公海（全关一路）：已结束项目的售后回访也不关", async () => {
+  it("客户整包进公海：已结束项目的售后回访和没挂项目的一起关（客户层，T-1217 定②）", async () => {
     const c = await 客户(乙.id);
     await 项目(乙.id, c, "一号项目");
     const w = await 项目(乙.id, c, "赢单项目");
     await prisma.project.update({ where: { id: w }, data: { result: "交付结清", closedAt: new Date() } });
     const 回访 = await prisma.followPlan.create({ data: { subject: "售后回访", customerId: c, ownerId: 乙.id, plannedAt: new Date(), afterSaleProjectId: w } });
     const 没挂 = await 计划(c, 乙.id, "没挂项目");
-    await prisma.customerPool.create({ data: { customerId: c } });
-    await prisma.$transaction((tx) => 客户名下在推项目进公海(tx, [{ id: c, salesOwnerId: 乙.id }], 老板.id, null, new Date()));
-    expect(await 看计划(回访.id)).toMatchObject({ done: false, subject: "售后回访" });
+    await 整包进公海(c, 乙.id);
+    expect(await 看计划(回访.id)).toMatchObject({ done: true, subject: `售后回访${进公海关待办尾}` });
     expect(await 看计划(没挂.id)).toMatchObject({ done: true });
   });
 

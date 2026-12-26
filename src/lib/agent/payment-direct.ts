@@ -114,7 +114,7 @@ const 数话 = (组: 一组, 笔数: number) => {
   const 头 = `到账 ${组.到账合计}（${笔数} 笔），已确认退款 ${组.退款合计}`;
   return /[1-9]/.test(String(组.净回款)) ? `${头}，净回款 ${组.净回款}` : `${头}，到账已全部退掉`;
 };
-const 另说 = (口径: unknown) => String(口径 ?? "").split("；").filter((s) => /^(另有|退款算)/.test(s))
+const 另说 = (口径: unknown) => String(口径 ?? "").split("；").filter((s) => /^(另有|退款算|其中)/.test(s))
   .map((s) => s.replace("（明细里标了「不计入合计」）", "").replace("同数据页不计入", "不计入"));
 const 另句 = (话: string[]) => (话.length ? `\n\n${话.join("；")}。` : "");
 const 外币话 = (笔们: 笔[], 本位币: string) => (笔们.some((x) => x.currency !== 本位币) ? [`外币按各笔款到日汇率折成 ${本位币}`] : []);

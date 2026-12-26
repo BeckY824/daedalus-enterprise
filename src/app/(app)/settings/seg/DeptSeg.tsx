@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Dropdown, Input, Select, Space, Tag } from "antd";
-import { EllipsisOutlined, PlusOutlined } from "@ant-design/icons";
+import { EllipsisOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 部门最多层数 } from "@/lib/sync/dept-policy";
 import { type 组织部门 } from "@/lib/enterprise/org-tree";

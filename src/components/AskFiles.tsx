@@ -1,7 +1,7 @@
 "use client";
 
 import { useImperativeHandle, useRef, useState } from "react";
-import { PaperClipOutlined, CloseOutlined, LoadingOutlined } from "@ant-design/icons";
+import { PaperClipOutlined, CloseOutlined, LoadingOutlined } from "@/components/icons";
 import { 图片后缀, 图片类型, 是图片文件, 认图成文本 } from "@/lib/ask-image";
 
 /**

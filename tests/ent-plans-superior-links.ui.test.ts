@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：行是 .kit-row，完成钮读屏名「标完成：X」。
 /**
  * 计划页上打不开的事项（11-09）：进不了的客户、市场进不了详情的项目只写名字，不给链接；
  * 无空格长名字在 Windows 常见宽度下断行，不把整页撑出横向滚动（计划页 10-19 排版闸门同一个问题）。
@@ -12,8 +13,7 @@ import { 补全动作桩 } from "./helpers/action-stubs";
 
 const 长名 = "AlRashidTradingAndGeneralContractingFreeZoneAuthority".repeat(4);
 const 项目长名 = "LongProjectNameWithoutAnySpaceAtAll".repeat(6);
-// 只取计划页这一片的排版（整份 globals.css 要过 tailwind）；变量给够，别让 calc 失效
-const 排版 = 读全局样式().replaceAll("\r\n", "\n").split("\n").filter((l) => /^\.plan/.test(l)).join("\n");
+const 排版 = 读全局样式();
 
 let browser: Browser; let bundle: string;
 const plugin: Plugin = { name: "ent-plans-superior", setup(b) {
@@ -62,19 +62,19 @@ async function 打开(宽 = 1280): Promise<{ page: Page; errors: string[] }> {
   await page.goto("http://ent.test/follow-ups/plans");
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => { (window as unknown as { __画: () => void }).__画(); });
-  await page.locator(".plan-row").first().waitFor();
+  await page.locator(".kit-row").first().waitFor();
   return { page, errors };
 }
 const 切已完成 = (page: Page) => page.getByText(/^已完成/).first().click();
 /** 整页有没有被撑宽、每行的内容有没有伸出这一行 */
 const 量 = (page: Page) => page.evaluate(() => {
-  const 行们 = [...document.querySelectorAll(".plan-row")];
+  const 行们 = [...document.querySelectorAll(".kit-row")];
   return {
     行数: 行们.length,
     页: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     伸出: 行们.flatMap((r) => {
       const 边 = r.getBoundingClientRect().right;
-      return [...r.querySelectorAll(".plan-row-s > *")].map((x) => x.getBoundingClientRect().right - 边).filter((d) => d > 1);
+      return [...r.querySelectorAll(".kit-row-meta > *")].map((x) => x.getBoundingClientRect().right - 边).filter((d) => d > 1);
     }),
   };
 });
@@ -94,29 +94,27 @@ it("进不了的客户：待办、已完成都只写名字，进得去的照旧�
 
 it("进不了的客户那行：不给改、删，进得去的照旧给", async () => {
   const { page, errors } = await 打开();
-  expect(await page.getByRole("button", { name: "改 回访p1" }).count()).toBe(0);
-  expect(await page.getByRole("button", { name: "删除 回访p1" }).count()).toBe(0);
-  expect(await page.getByRole("button", { name: "改 回访p2" }).count()).toBe(1);
+  expect(await page.getByRole("button", { name: "更多操作：回访p1" }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: "更多操作：回访p2" }).count()).toBe(1);
   expect(errors).toEqual([]); await page.close();
 });
 
 it("改不了的客户那行：不给 ✓（计划、待办都是），进得去的照旧给；标题还对齐", async () => {
   const { page, errors } = await 打开();
-  await page.getByRole("button", { name: "完成 回访p2" }).waitFor();
-  expect(await page.getByRole("button", { name: "完成 回访p1" }).count()).toBe(0);
-  expect(await page.getByRole("button", { name: "完成 打电话" }).count()).toBe(0);
-  const 左 = (标题: string) => page.locator(".plan-row-t", { hasText: 标题 }).evaluate((e) => e.getBoundingClientRect().left);
+  await page.getByRole("button", { name: "标完成：回访p2" }).waitFor();
+  expect(await page.getByRole("button", { name: "标完成：回访p1" }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: "标完成：打电话" }).count()).toBe(0);
+  const 左 = (标题: string) => page.locator(".kit-row-title", { hasText: 标题 }).evaluate((e) => e.getBoundingClientRect().left);
   expect(await 左("回访p1")).toBe(await 左("回访p2"));
   expect(errors).toEqual([]); await page.close();
 });
 
 it("改不了的客户上本人名下的事项：照旧给 ✓（计划、待办都是，服务端 本人勾完成挡 放行，P-转-10），改、删、客户链接还是不给", async () => {
   const { page, errors } = await 打开();
-  await page.getByRole("button", { name: "完成 回访p3" }).waitFor();
-  expect(await page.getByRole("button", { name: "完成 我留下的待办" }).count()).toBe(1);
+  await page.getByRole("button", { name: "标完成：回访p3" }).waitFor();
+  expect(await page.getByRole("button", { name: "标完成：我留下的待办" }).count()).toBe(1);
   for (const 标题 of ["回访p3", "我留下的待办"]) {
-    expect(await page.getByRole("button", { name: `改 ${标题}` }).count()).toBe(0);
-    expect(await page.getByRole("button", { name: `删除 ${标题}` }).count()).toBe(0);
+    expect(await page.getByRole("button", { name: `更多操作：${标题}` }).count()).toBe(0);
   }
   expect(await page.locator('a[href="/customers/c-mine"]').count()).toBe(0);
   expect(errors).toEqual([]); await page.close();

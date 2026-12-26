@@ -94,10 +94,13 @@ afterEach(async () => { await 等通知推完(); vi.restoreAllMocks(); vi.unstub
 
 /** 每一种会写底价数字的日志各一条（写法照各写入处）；人都是销管的下属 */
 const 造各种 = async () => {
+  const 另单 = (await prisma.project.create({ data: { name: "另一单", customerId: 客户id, ownerId: 负责人.id, creatorId: 负责人.id, phase: "订单", node: "生产备货" } })).id;
   await 记({ entity: "EntCommission", entityId: 项目id, summary: `项目「编造订单 88」的结算底价：70001.5 → ${底价}（已在订单阶段，实际提成按现在的比例固定）`, detail: { 项目底价: { 前: 70001.5, 后: 底价 }, 固定了: true, 算式: "70000+3123" } });
   await 记({ action: "settle-base", entity: "Project", entityId: 项目id, summary: "项目「编造订单 88」补结算底价", detail: { 改前: { 底价: null, 币种: null }, 改后: { 底价, 币种: "CNY" }, 负责人: 负责人.id } });
   await 记({ action: "settle-fill", entity: "Project", entityId: 项目id, summary: "项目「编造订单 88」填结算：结算金额 — → 9,000 USD（待确认）", detail: { 改前: { 结算金额: null, 底价: null }, 改后: { 结算金额: 9000, 币种: "USD", 底价 }, 算式: { 结算金额: "4500*2", 底价: "70000+3123" } } });
-  await 记({ action: "merge-request-done", entity: "Customer", entityId: 客户id, summary: `合并申请通过：测试负责人 发起。合并前：「编造客户」：「编造订单 88」订单·进行中，回款 1 笔 CNY 640，提成 底价 ${底价}，未固定；「另一单」订单·进行中，回款 无，提成 已固定 5500` });
+  await 记({ action: "merge-request-done", entity: "Customer", entityId: 客户id, summary: `合并申请通过：测试负责人 发起。合并前：「编造客户」：「编造订单 88」订单·进行中，回款 1 笔 CNY 640，提成 底价 ${底价}，未固定；「另一单」订单·进行中，回款 无，提成 已固定 5500`,
+    // 真的日志都带合并前快照，按里面的项目判看不看得到提成（T-0830）
+    detail: { 合并前: { 客户: { [客户id]: { 名: "编造客户", 负责人: 负责人.id, 无效: false, 状态: null } }, 项目: Object.fromEntries([[项目id, "编造订单 88", `底价 ${底价}，未固定`, `${底价}::`], [另单, "另一单", "已固定 5500", "::5500"]].map(([id, 名, 提成, 提成键]) => [id, { 客户: 客户id, 名, 负责人: 负责人.id, 阶段: "订单", 节点: "生产备货", 结局: null, 回款: "无", 回款键: "", 提成, 提成键, 无效: false }])) } } });
   await 记({ entity: "Setting", entityId: "entCommissionRates", summary: "提成比例：内贸 底价 2.37% → 3.41%，溢价 31.9% → 32.8%", detail: { 前: { 内贸: { 底价比例: 2.37, 溢价比例: 31.9 } }, 后: { 内贸: { 底价比例: 3.41, 溢价比例: 32.8 } } } });
   await 记({ action: "commission-autofix", entity: "Project", entityId: 项目id, summary: "配好结算金额比例，项目「编造订单 88」待配比例的提成已按它固定：5500 CNY", detail: { 结算金额比例: 6.37, 合计: 5500 } });
   await 记({ entity: "EntCommission", entityId: 项目id, summary: "旧日志，明细坏了", detail: `{"项目底价":{"后":${底价}` });

@@ -32,6 +32,7 @@ import { 等处理条们 } from "./waiting";
 import { 能看的财务 } from "./finance-send";
 import { 放行摆数们 } from "./shipment-amounts";
 import { 打得开项目 } from "./visible";
+import { 停用话 } from "./owner-notify";
 
 export const 到期提前天数键 = "enterprise.finance_due_ahead_days";
 export const 催验收天数键 = "enterprise.finance_accept_days";
@@ -44,7 +45,7 @@ const 天数 = async (键: string, 默认: number): Promise<number> => {
 export const 设提醒天数 = (键: typeof 到期提前天数键 | typeof 催验收天数键, n: number): Promise<void> => setSetting(键, n);
 
 /** 一条提醒：同一人同一 key 只发一次 */
-export type 提醒条 = { 人们: readonly string[]; key: string; 标题: string; 正文: string; link: string };
+export type 提醒条 = { 人们: readonly string[]; key: string; 标题: string; 正文: string; link: string; /** 负责人停用时据此注明 */ projectId?: string };
 
 export const 在职管理员们 = (org: 组织): string[] => [...org.成员.keys()].filter((id) => 是系统管理员of(org, id));
 /** 财务名单里办得了事的人；一个都没有 = 空，调用方改发系统管理员 */
@@ -123,7 +124,7 @@ async function 阶段条们(org: 组织, 今: string): Promise<提醒条[]> {
       if (d < -提前) continue;
       const 点 = d < 0 ? "前" : d < 7 ? "当" : `周${Math.floor(d / 7)}`;
       const 差话 = d < 0 ? `还有 ${-d} 天到期` : d === 0 ? "今天到期" : `已逾期 ${d} 天`;
-      const 基 = { key: `due:${s.id}:${到期日}:${点}`, 标题: `款项${差话}：${p.name}`, link: `/projects/${encodeURIComponent(p.id)}` };
+      const 基 = { key: `due:${s.id}:${到期日}:${点}`, 标题: `款项${差话}：${p.name}`, link: `/projects/${encodeURIComponent(p.id)}`, projectId: p.id };
       const 正文 = `${s.name} · 应收日 ${到期日}`;
       const 钱话 = 异币 ? "（有别的币种到账，欠多少请财务核）" : ` · 还欠 ${元(欠).toLocaleString("zh-CN", { maximumFractionDigits: 2 })} ${s.currency}`;
       出.push({ ...基, 人们: 收.filter(带钱), 正文: 正文 + 钱话 }, { ...基, 人们: 收.filter((u) => !带钱(u)), 正文 });
@@ -155,7 +156,7 @@ async function 验收条们(org: 组织, 今: string): Promise<提醒条[]> {
     const 发货日 = 北京日(末.get(p.id)!), d = 隔几天(发货日, 今);
     return {
       人们: 跟单人们(org, p.ownerId), key: `accept:${p.id}:${发货日}:${Math.floor((d - 过) / 7)}`,
-      标题: `验收日期还没填：${p.name}`, 正文: `发货已 ${d} 天（发货日 ${发货日}），勾上验收通过，或传验收报告`, link: `/projects/${encodeURIComponent(p.id)}`,
+      标题: `验收日期还没填：${p.name}`, 正文: `发货已 ${d} 天（发货日 ${发货日}），勾上验收通过，或传验收报告`, link: `/projects/${encodeURIComponent(p.id)}`, projectId: p.id,
     };
   });
 }
@@ -197,8 +198,8 @@ async function 先发条们(org: 组织, 今: string): Promise<提醒条[]> {
   // 打不开这个项目的人不通知
   const 人号 = [...new Set(条们.flatMap((t) => t.人们))];
   const 角色 = new Map((await 分段查(人号, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, role: true } }))).map((u) => [u.id, u.role]));
-  return Promise.all(条们.map(async ({ projectId, ...t }) => {
-    const 能 = await Promise.all(t.人们.map((id) => 打得开项目({ id, role: 角色.get(id) ?? "" }, org, projectId)));
+  return Promise.all(条们.map(async (t) => {
+    const 能 = await Promise.all(t.人们.map((id) => 打得开项目({ id, role: 角色.get(id) ?? "" }, org, t.projectId)));
     return { ...t, 人们: t.人们.filter((_, i) => 能[i]) };
   }));
 }
@@ -287,6 +288,14 @@ async function 发(条们: readonly 提醒条[], 现在: Date): Promise<number> 
   return 数;
 }
 
+/** 项目负责人账号停用了的那些条，正文前面写明（T-1215）；收的人照 跟单人们，不动 */
+async function 注停用(条们: readonly 提醒条[]): Promise<提醒条[]> {
+  const 项目们 = await 分段查([...new Set(条们.flatMap((t) => t.projectId ?? []))], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true } }));
+  const 话 = new Map<string, string>();
+  for (const id of new Set(项目们.map((p) => p.ownerId))) if (id) 话.set(id, await 停用话(id));
+  return 条们.map((t) => ({ ...t, 正文: `${话.get(项目们.find((p) => p.id === t.projectId)?.ownerId ?? "") ?? ""}${t.正文}` }));
+}
+
 /** 扫一遍，回新记了几条。总开关关着、不是企业版、没到北京 09:00 直接回 0。一处出错不拦别处，从不抛 */
 export async function 财务提醒扫一遍(现在: Date = new Date()): Promise<number> {
   if (!财务板块开着() || new Date(现在.getTime() + 8 * 3_600_000).getUTCHours() < 9) { 记夜扫没跑("财务提醒"); return 0; }
@@ -310,7 +319,7 @@ export async function 财务提醒扫一遍(现在: Date = new Date()): Promise<
       console.error("[财务提醒] 没人处理没扫成，下一遍再试", e);
       记夜扫结果("财务提醒", { e }, 0);
     }
-    return await 发(条们, 现在);
+    return await 发(await 看全部(() => 注停用(条们)), 现在);
   } catch (e) {
     console.error("[财务提醒] 这一遍没扫成，下一遍再试", e);
     记夜扫结果("财务提醒", { e }, 0);

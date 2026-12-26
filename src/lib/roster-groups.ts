@@ -43,3 +43,15 @@ function 按预设分组<T>(rows: T[], 取: (r: T) => string | null | undefined,
   const 顺序 = [...预设们, ...其余.filter((s) => s !== 未填写组), ...(其余.includes(未填写组) ? [未填写组] : [])];
   return 顺序.map((s) => ({ s, rows: rows.filter((r) => 组名(r) === s) })).filter((g) => g.rows.length > 0);
 }
+
+/**
+ * 企业版客户中栏按「该做什么」分组（12-25 界面改版第 13 条，替掉上面按客户状态那一版）。
+ * 摆的先后就是这个数组（最急的在最上），和归组的先后一致：一位客户只进一组。
+ * 组和组里的数都在服务端按全量算（app/(app)/@pane/roster-group.ts），不拿名单上这几十位凑
+ */
+export const 跟进组们 = ["3 天内回公海", "重点推进", "还没聊上", "其他"] as const;
+export type 跟进组 = (typeof 跟进组们)[number];
+
+export function 归组(id: string, 回收: ReadonlySet<string>, 重点: ReadonlySet<string>, 没聊: ReadonlySet<string>): 跟进组 {
+  return 回收.has(id) ? "3 天内回公海" : 重点.has(id) ? "重点推进" : 没聊.has(id) ? "还没聊上" : "其他";
+}

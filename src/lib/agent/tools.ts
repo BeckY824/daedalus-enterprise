@@ -9,7 +9,7 @@
 import { 记沟通卡称呼, 签出卡负责, 签出卡项目 } from "@/lib/enterprise/own-project-follow"; import { 去过期日子 } from "./past-day";
 import { 有效类别们, 待归纳类 } from "@/lib/enterprise/reason-class-read";
 import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
-import { 合同金额说明, 已开票金额说明 } from "./query-contract-note";
+import { 合同金额说明, 已开票金额说明 } from "./query-contract-note"; import { 按合计查, 进库规格, 按合计的表 } from "./query-contract-sum";
 import { 状态条件换值, 状态现名 } from "./status-dict-names";
 import { 新客户卡尾 } from "@/lib/ai-feedback";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
@@ -48,7 +48,7 @@ import { 即将逾期天数 } from "@/lib/project/home-cards";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "../project/nodes";
 import { 后售培育名, 显示节点名 } from "../project/stage-dict"; import { 步叫法 } from "../project/lead-verify-words"; import { 圈里有验证的 } from "../project/lead-verify-guard";
 import { 看得到的客户, 露客户 } from "../project/db";
-import { 仅创建人ids, 仅创建人条件, 露客户条件 } from "../project/list";
+import { 仅创建人ids, 仅创建人条件, 认人条件 } from "../project/list";
 import { 展开金额遮 } from "../project/amount-mask"; import { 客户材料金额遮 } from "./customer-money-mask"; import { 抹金额 } from "../ai-card-money";
 
 import { 已排除历史导入字, 不进统计, 历史分析的, 仅记录用的, 是历史分析, 是仅记录用, 来源字, 并条件, 人名显示 } from "../project/system-created";
@@ -1311,7 +1311,7 @@ export const TOOLS: Tool[] = [
 
       // 条件里写的是人名 / 部门名，库里存的是 id：先查一次库对上。重名的都算；先精确后模糊（「小王」对不上全名时按包含找），都对不上就照实说，不瞎猜
       const 名字 = 用到的名字(规格, ctx.b);
-      const 映射: 名映射 = { 露客户: 各关联(规格).length ? await 露客户条件({ id: ctx.userId }) : null, 人: new Map(), 部门: new Map(), 创建人: new Map(), 开票清零: JSON.stringify(规格).includes("已开票金额") ? await 红冲清零号们(defaultClient) : [] };
+      const 映射: 名映射 = { ...(各关联(规格).length ? await 认人条件({ id: ctx.userId }) : {}), 人: new Map(), 部门: new Map(), 创建人: new Map(), 开票清零: JSON.stringify(规格).includes("已开票金额") ? await 红冲清零号们(defaultClient) : [] };
       const 人名 = 用到的人名分用(规格, ctx.b); // 是企业版 上面读过：版本本次查询只读一次，下面回款合计也用它
       // 「节点」比后售培育 / 潜客培育时先取好后售条件（query.ts 名映射.后售）
       if (是企业版 && 用到后售培育(规格, ctx.b)) 映射.后售 = await 后售条件();
@@ -1352,7 +1352,7 @@ export const TOOLS: Tool[] = [
 
       const 口 = await 开AI口(ctx.userId), 页 = await 按本页范围(ctx, args, { 规格, b: ctx.b }), 页面条件 = 页?.客户, 跟口 = 查表口径(ctx, 规格, (f) => 认字段("跟进记录", f, ctx.b)), 客收 = 页 ? undefined : 查客户表口径(ctx, 规格.表, 规格.表 === "客户" && 规格.条件.some((c) => 认字段("客户", c.字段, ctx.b).列 === "salesOwnerId" && !(["等于", "属于"].includes(c.运算) && [c.值].flat().every((v) => v === ctx.userName)))); // 别线公海项目的统一出口（T-0803）；页面上的筛选
       const 话 = `${页?.话 ?? ""}${说人话(原规格, ctx.b)}${跟口.话}${客收 ? "（只算我负责的，不含公海）" : 规格.表 === "客户" && 企业版() && !页 && (规格.只计数 || 规格.分组) ? "（不含公海）" : ""}${合同金额说明(规格, ctx.b)}${已开票金额说明(规格, ctx.b)}`;
-      const compiled = 编译(await 状态条件换值(规格), ctx.b, 映射), 账 = 平台单账(规格, ctx.b), 底where = 账 ? 编译(await 状态条件换值(账.底), ctx.b, 映射).where : compiled.where; // 平台单开票、到账记在批次上（T-1056）
+      const 入库 = 进库规格(规格, ctx.b); const compiled = 编译(await 状态条件换值(入库), ctx.b, 映射), 账 = 平台单账(入库, ctx.b), 底where = 账 ? 编译(await 状态条件换值(账.底), ctx.b, 映射).where : compiled.where; // 平台单开票、到账记在批次上（T-1056）；按合同合计查时金额条件不进库
       const { orderBy, take } = compiled;
       let where = 教练.叠.length || 客收 ? { AND: [底where, ...教练.叠, ...(客收 ? [客收] : [])] } : 底where;
       if (页) {
@@ -1405,7 +1405,7 @@ export const TOOLS: Tool[] = [
       // 回款、线索验证、提成这几张表手动收到「看得到的项目」上，提成再按 能看提成 过；还没固定的另附一段说清卡在哪（T-0756，commission-unfixed.ts）
       let 没算出来: 没算出来说明 | null = null;
       if (["项目回款", "线索验证", "提成", "提成分配"].includes(规格.表)) {
-        const 圈 = await 钱表收到项目(ctx.userId, 规格.表 === "提成" || 规格.表 === "提成分配");
+        const 圈 = await 钱表收到项目(ctx.userId, 规格.表 === "提成" || 规格.表 === "提成分配"); if (圈.拒) return { summary: 圈.拒, data: { error: 圈.拒 } };
         没算出来 = await 没算出来的提成(ctx.userId, 圈.看得到提成, compiled.where, !!规格.关联, { AND: [...(仅创.size ? [{ NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] : []), 口.项目()] });
         const 圈到 = 规格.表 === "线索验证" ? await 圈里有验证的(圈.ids, 规格.条件.some((c) => c.运算 !== "为空" && 认字段("线索验证", c.字段, ctx.b).列 === "pending")) : 圈.ids && { projectId: { in: 圈.ids } }; if (圈到) where = { AND: [where, 圈到] }; // 问待谁处理的和页面同一把判断（T-0897）
       }
@@ -1416,7 +1416,7 @@ export const TOOLS: Tool[] = [
         count: (a: unknown) => Promise<number>;
         findMany: (a: unknown) => Promise<Record<string, unknown>[]>;
         groupBy: (a: unknown) => Promise<Record<string, unknown>[]>;
-      }>)[表定义.模型], 表 = 遮太多.length ? 排掉这些行(原表, 遮太多) : 原表;
+      }>)[表定义.模型], 合 = 按合计查(规格, ctx.b) ? 按合计的表(原表, 规格, ctx.b) : null, 表 = 合 ? 合.表 : 遮太多.length ? 排掉这些行(原表, 遮太多) : 原表;
 
       // 公海表默认不含历史导入默认隐藏的客户（E-679 阶段 4，同公海页）；传 hist=true 才全列。已隐藏几位另说
       let 隐话 = 页?.隐话 ?? "", 公页: Awaited<ReturnType<typeof 公海页位数>> | null = null; const 公海企 = 规格.表 === "公海" && 企业版();
@@ -1442,7 +1442,7 @@ export const TOOLS: Tool[] = [
       const 平前where = where; // 「按名」找没找到按并平台单条件之前算：只对上平台单的不算没查到
       const 平 = 账 ? await 账.收(数的where1, compiled.where, (w) => 表.count({ where: w }), await 读我(ctx.userId)) : null; if (平) where = { AND: [where, 平.条件] }; const 数的where = 平 ? { AND: [数的where1, 平.条件] } : 数的where1; const 总数 = 公页 ? 公页.客户 : await 表.count({ where: 数的where });
       const 只数 = 规格.只计数 || !!规格.分组;
-      const 只名的 = !只数 && 只按名字 && !教练.叠.length ? await 口.别线项目名({ AND: (compiled.where.AND as Prisma.ProjectWhereInput[]).slice(0, 规格.条件.length) }, 规格.取, 交接挡) : []; // 编译时用户给的条件排在最前（T-0803）
+      const 只名的 = !只数 && 只按名字 && !教练.叠.length ? await 口.别线项目名({ AND: (compiled.where.AND as Prisma.ProjectWhereInput[]).slice(0, 入库.条件.length) }, 规格.取, 交接挡) : []; // 编译时用户给的条件排在最前（T-0803）
       /*
         只按名字查客户 / 项目没查到（T-1153）：「找到」只按这次回答真正给得出来的算，不然拿别线的名字去计数、排序就试得出有没有。
         项目：就用取行 / 计数那份 where（交接挡、客户挡、以后新加的挡都在里面）；只计数、分组同总数那样去掉别线客户的，也不给名字；
@@ -1455,7 +1455,7 @@ export const TOOLS: Tool[] = [
         按名 = { 词: 规格.条件.map((c) => [c.值].flat().join(" ")).join(" "), 找到: 有数 + 只名的.length > 0 };
       }
       // 按备注签订日期筛项目：另数按其余条件没登记签订日期的订单（同主查询的页面范围、别线公海）
-      const 没登记 = await 数没登记签订日期(规格, async (r) => ({ AND: [编译(await 状态条件换值(r), ctx.b, 映射).where, ...(页 ? [页.项目] : []), ...(仅数别线 ? [{ customer: { is: 仅数别线 } }] : []), 口.项目(), ...(钱排除 ? [钱排除] : []), ...(交接挡 ? [交接挡] : []), ...(平 ? [平.条件] : [])] }));
+      const 编其余 = async (r: typeof 规格) => ({ AND: [编译(await 状态条件换值(r), ctx.b, 映射).where, ...(页 ? [页.项目] : []), ...(仅数别线 ? [{ customer: { is: 仅数别线 } }] : []), 口.项目(), ...(钱排除 ? [钱排除] : []), ...(交接挡 ? [交接挡] : []), ...(平 ? [平.条件] : [])] }); const 没登记 = 合 ? await 合.没登记(入库, 编其余, 口.项目() as Record<string, unknown>) : await 数没登记签订日期(规格, 编其余);
       const 无效沟通数 = 数有效 ? await 表.count({ where: { AND: [where, 只算无效, ...(数起算 ? [数起算] : [])] } }) : 0;
       /*
         联系人页还列着「未归属」的人（从客户上移出的，UnassignedContact，0.46.14），这张表里没有他们。
@@ -1474,7 +1474,7 @@ export const TOOLS: Tool[] = [
         + (平?.话 ?? "") + (数起算 ? `${起算说明话(await 读统计起算日())}${规格.分组 || 规格.只计数 ? "" : "（总数按起算日截；下面列出的行含起算日以前建档的）"}` : "");
       const 不计 = new Map<string, string>(); const 额外可见 = {
         ...(是企业版 && 规格.表 === "项目回款" ? await 回款合计(where, ctx.b.currency, 口, 不计, 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 === "paidAt"), !!规格.关联 || !!页 || 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 !== "paidAt"), await 问到的项目(规格, ctx.userId, ctx.b, 口, 仅创, 映射), !页, ctx.收回款) : {}), ...认?.说明, ...(规格.表 === "项目回款" && !页 && !各关联(规格).length ? 没按项目筛 : {}), ...没按本页(ctx, 页), ...(公页?.话 ? { 总数说明: `客户 ${总数} 位${公页.话}` } : {}), ...跟口.说明, ...(客收 && !总数 ? { 本人零位: 本人零位话(规格.条件.length > 0 || !!规格.关联, 数起算 ? 起算说明话(await 读统计起算日()) : "") } : !总数 && !页 && 企业版() ? 查表零位话(ctx.问题, 规格, 数起算 ? 起算说明话(await 读统计起算日()) : "") : {}), ...(教练.范围 ? { 范围: 教练.范围 } : {}),
-        ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
+        ...(排除话 ? { 已排除历史导入: 排除话 } : {}), ...(合 ? await 合.币种话(数的where) : {}),
         ...(没登记 ?? {}), ...平?.data,
         ...(没算出来 ? { 提成没算出来的项目: 没算出来 } : {}),
         ...(未归属 ? { 未归属联系人: 未归属 } : {}),
@@ -1655,7 +1655,7 @@ export const TOOLS: Tool[] = [
       // 项目表（E-789）：订单金额合计由服务端按全量条件算好交给模型（不含异常状态、无合同老单，按币种分开）。
       // 再并一次不进统计，只用于合计（list_projects 的计数 where 同一句）；编译里项目表已经排过，这里再并一次，免得以后有人从编译拿掉、合计又把历史回填算进去。
       const 项目合计 = 规格.表 === "项目"
-        ? await 订单金额合计(并条件(仅创.size ? { AND: [数的where as Prisma.ProjectWhereInput, { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] } : (数的where as Prisma.ProjectWhereInput), 不进统计), 条件只限异常(规格, ctx.b), 结算开着())
+        ? await (合 ? 合.订单合计 : 订单金额合计)(并条件(仅创.size ? { AND: [数的where as Prisma.ProjectWhereInput, { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] } : (数的where as Prisma.ProjectWhereInput), 不进统计), 条件只限异常(规格, ctx.b), 结算开着())
         : null;
       const 回 = 放得下的回答({ 截断另注: 页 || 各关联(规格).length || !关联们[`${规格.表}.项目`] ? {} : 没按项目筛, 话, 总数, 取到: rows.length + 只名的.length, 结果: [...结果, ...只名的.map((p) => ({ id: p.id, [中文.name]: 公海名打码(p.name, true), 说明: 别线项目说明 }))], 补一句, 前置: { ...额外可见, ...(别线们.size ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}), ...(项目合计 ?? {}), ...(规格.表 === "项目" && 仅创.size ? await 被遮前置(并条件(数的where as Prisma.ProjectWhereInput, 不进统计), 仅创建人条件({ id: ctx.userId }, 仅创), 结算开着()) : {}) } }); // 被遮订单数按全量数、和订单金额合计同口径
       return 按名 ? { ...回, 按名 } : 回;

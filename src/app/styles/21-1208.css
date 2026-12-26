@@ -12,9 +12,9 @@
    首页 = 浅底上两块白色大圆角面板（--r-pop、无描边、缝 --shell-card-gap）。详情页同一套：
    左边客户列表栏成独立面板；中右两列的卡去掉 1px 描边和影、圆角 --r-pop；卡与卡、栏与栏的缝同为 --shell-card-gap；顶部三态条也是同款白卡。
    前缀 :root:root:root：要盖过「卡片改进」那段同权重的 --field-line 描边和 --card-gap 卡距，写在它后面 */
-:root:root .shell:has(.rec-page) > .pane-roster { margin: var(--shell-card-gap) 0 var(--shell-card-gap) var(--shell-card-gap); top: var(--shell-card-gap); height: calc(100vh - 2 * var(--shell-card-gap)); border: 0; border-radius: var(--r-pop); overflow: hidden; background: var(--shell-card-bg); }
+:root:root .shell:has(.rec-page) > .pane-roster { margin: var(--shell-card-gap) 0 var(--shell-card-gap) var(--shell-card-gap); top: var(--shell-card-gap); height: calc(100vh - 2 * var(--shell-card-gap)); border: 0; border-radius: var(--r-pop); overflow: hidden; background: var(--shell-pane-bg); }
 :root:root .shell:has(.rec-page) > .pane-roster > .rail-resizer { right: 0; }
-:root:root .shell:has(.rec-page) .tri-bar { background: var(--shell-card-bg); border-radius: var(--r-pop); box-shadow: none; }
+:root:root .shell:has(.rec-page) .tri-bar { background: var(--panel); border-radius: var(--r-inner); box-shadow: 0 0 0 1px var(--line-soft); }
 
 /* 对话列表「更早」组：组标题是一颗可点的按钮（带数量 + 箭头），外观和别的组标题同一行同字号 */
 :root:root .chat-g-h-b { display: flex; align-items: center; gap: var(--s1); width: 100%; border: 0; background: none; cursor: pointer; text-align: left; font-family: inherit; }
@@ -26,7 +26,7 @@
    各分组卡（含个人资料、快捷键里那层 .set-body）没有描边 / 底 / 内边距，分组之间只用间距 + 小标题（settings.css 里 .set-sec / 卡的细线也去了） */
 :root:root .shell:has(.set-box) { background: var(--shell-gap-bg); }
 :root:root .shell:has(.set-box) > .main { background: transparent; }
-:root:root .set > .set-body { background: var(--shell-card-bg); border: 0; border-radius: var(--r-pop); box-shadow: none; padding: var(--s5); }
+:root:root .set > .set-body { background: transparent; border: 0; border-radius: var(--r-pop); box-shadow: none; padding: var(--s5); }
 :root:root .set-body .set-body { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
 @media (max-width: 767px) {
   :root:root .set > .set-body { padding: var(--s4); }
@@ -35,8 +35,8 @@
 /* 捞回（UI 1208-d，旧包 D）：钉住列让出渐隐宽、勾选底色铺到钉住列；渠道页空库不画表头；详情页头操作区顶对齐、卡头钮同高 */
 :root:root .list .ant-table-cell:has(+ .ant-table-cell-fix-end) { padding-inline-end: calc(var(--edge-fade) + var(--s2)); }
 :root:root .list .ant-table-cell-fix-start + .ant-table-cell:not(.ant-table-cell-fix-start) { padding-inline-start: calc(var(--edge-fade) + var(--s2)); }
-:root:root .list .ant-table-row-selected > :is(.ant-table-cell-fix-start, .ant-table-cell-fix-end),
-:root:root .list .ant-table-row-selected:hover > :is(.ant-table-cell-fix-start, .ant-table-cell-fix-end) { background: var(--brand-bg); }
+:root:root .list .ant-table-row-selected > :is(.ant-table-cell-fix-start, .ant-table-cell-fix-end) { background: var(--panel); }
+:root:root .list .ant-table-row-selected:hover > :is(.ant-table-cell-fix-start, .ant-table-cell-fix-end) { background: var(--row-hover); }
 .chan-list .dl-lib-empty .ant-table-thead { display: none; }
 :root:root .rec-page .rec-head > .rec-head-acts { align-self: flex-start; }
 :root:root .rec-page .rec-tags > .hist-entry { margin-left: auto; }
@@ -44,6 +44,11 @@
 :root:root .rec-page .rec-sec-t .ant-btn { height: 28px; padding-inline: 10px; }
 /* 捞回 P3-3：沟通类型胶囊单行可横滑，右端柔渐隐提示后面还有 */
 :root:root:root .rec-page.ui-v2 .rec-filters { min-width: 0; max-width: 100%; -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); mask-image: linear-gradient(to right, black calc(100% - 28px), transparent); }
-:root:root .chan-dash-fun-name.chan-dash-fun-link { color: var(--brand); text-decoration: none; cursor: pointer; }
+:root:root .chan-dash-fun-name.chan-dash-fun-link { color: var(--act); text-decoration: none; cursor: pointer; }
 :root:root .chan-dash-fun-name.chan-dash-fun-link:hover { text-decoration: underline; }
 :root:root .chan-dash-fun li .chan-dash-fun-pool { grid-column: 2 / -1; justify-self: end; }
+/* 渠道抽屉数字条：格宽跟着内容走，金额一行放下（四等分时每格放不下「¥ 580,000」） */
+@media (min-width: 768px) {
+  .chan-drawer-nums .kit-metrics-l { display: flex; flex-wrap: wrap; }
+  .chan-drawer-nums .kit-metric { flex: 1 0 auto; max-width: 100%; }
+}
