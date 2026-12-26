@@ -1,11 +1,12 @@
 "use client";
 
+import { useNarrow } from "@/lib/roster";
 import { Read钮 } from "@/components/ViewAsContext";
 import { useSettingsNote } from "./InlineNote";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Table, Button, Space, Tag, Modal, Form, Select, Row as 行, Alert, Typography, Grid, Popover, Tooltip, type TableColumnsType as ColumnsType } from "antd";
-import { PlusOutlined, EditOutlined, StopOutlined, UndoOutlined, SafetyCertificateFilled, SafetyCertificateOutlined, SettingOutlined } from "@ant-design/icons";
+import { PlusOutlined, EditOutlined, StopOutlined, UndoOutlined, SafetyCertificateFilled, SafetyCertificateOutlined, SettingOutlined } from "@/components/icons";
 import { UserCell } from "@/components/ui";
 import { ROLES } from "@/lib/constants";
 import { useBusiness } from "@/lib/business-client";
@@ -13,6 +14,7 @@ import { 外贸订单 } from "@/lib/business-config";
 import type { SessionUser } from "@/lib/auth";
 import { deactivateUser, reactivateUser, 停用清点, 批量停用 } from "./actions";
 import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words";
+import { 停用转让后果 } from "@/lib/enterprise/offboard-void-words";
 import { 设不管设置, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
 import { 按部门分组 } from "@/lib/enterprise/settings-page";
@@ -191,6 +193,7 @@ export default function MembersTab({
     }
     const 合 = 各.reduce((和, x) => (x && x.ok ? { 客户: 和.客户 + x.原地.客户, 项目: 和.项目 + x.原地.项目 } : 和), { 客户: 0, 项目: 0 });
     const 录音 = 各.some((x) => x && x.ok && x.录音 < 0) ? -1 : 各.reduce((和, x) => 和 + (x && x.ok ? x.录音 : 0), 0); // -1 = 有一位没数出来
+    const 作废 = new Set(各.flatMap((x) => (x && x.ok ? x.作废转让 ?? [] : []))).size;
     // PR9：停用成员 = 后果框（P-界面-40），清点结果放补充里；没成的原因写在框里
     void 问后果({
       题: `停用 ${们.length} 位成员`,
@@ -198,6 +201,7 @@ export default function MembersTab({
       后果: [
         { 标: "登不上", 级: "危", 话: "停用后这几位登不上，也不再出现在负责人、分配下拉里" },
         { 标: "名下不动", 级: "警", 话: "名下的客户、项目原地不动，到「项目 → 离职交接」里交给接手人" },
+        ...停用转让后果(作废),
         ...停用录音后果(录音),
         { 标: "能恢复", 话: "在成员列表里点恢复可以再启用" },
       ],
@@ -235,6 +239,7 @@ export default function MembersTab({
         后果: [
           { 标: "登不上", 级: "危", 话: `停用后「${r.name}」登不上，也不再出现在负责人、分配下拉里` },
           { 标: "名下不动", 级: "警", 话: "名下的客户、项目原地不动，到「项目 → 离职交接」里交给接手人" },
+          ...停用转让后果(清.作废转让?.length ?? 0),
           ...停用录音后果(清.录音),
           { 标: "能恢复", 话: "在成员列表里点恢复可以再启用" },
         ],
@@ -299,6 +304,8 @@ export default function MembersTab({
   // 桌面两档格子左右内边距 4、标签内边距 4（globals.css .member-table 同一断点）
   const 手机 = 屏.md === false;
   const 窄 = 屏.md === true && !屏.xl;
+  /** 窄屏又是手指点（平板）：两颗动作键各撑到 44，加末列离边 16，操作列要 110，从角色列匀 */
+  const 触屏 = useNarrow("(pointer: coarse)"), 触窄 = 窄 && 触屏;
   /** 桌面宽多一列「飞书」（40）：1200 整页正文只有 660 − 8，姓名 / 角色各让出 4 个像素（操作列保持 132、状态 64，不压到格内下限以下），合计仍 ≤ 652 */
   const 有待认领列 = users.some((u) => u.项目阶段);
   const 紧 = (飞书开 || 有待认领列) && !手机 && !窄 && 屏.xl === true;
@@ -381,7 +388,7 @@ export default function MembersTab({
       ? {
           title: <span data-set-id="member.col.role">角色</span>,
           key: "业务角色",
-          width: 手机 ? 120 : 窄 ? 108 : 紧 ? (飞书开 ? 112 : 108) : 124,
+          width: 手机 ? 120 : 窄 ? (触窄 ? 100 : 104) : 紧 ? (飞书开 ? 112 : 106) : 124,
           render: (_: unknown, r: Row) => (
             <div className="member-roles">
               {/* 角色标签一行，放不下「…」，悬停看全部（11-04 用户：待定第 5 点按优化来）；系统管理员、不管设置两个小图标不截 */}
@@ -407,7 +414,7 @@ export default function MembersTab({
           dataIndex: "role",
           width: 90,
           render: (v: string) => (
-            <Tag color={v === "ADMIN" ? "red" : v === "MANAGER" ? "blue" : "default"} style={{ margin: 0 }}>
+            <Tag color={v === "ADMIN" ? "geekblue" : v === "MANAGER" ? "blue" : "default"} style={{ margin: 0 }}>
               {ROLES.find((r) => r.value === v)?.label ?? v}
             </Tag>
           ),
@@ -425,7 +432,7 @@ export default function MembersTab({
             const 待 = r.待认领 ?? 0;
             // 弹层里多一行「待认领 N」（不在这个总数里）：768–1199 宽看不到「待认领」那一列时也能看到
             return 总 || 待 ? (
-              <Popover trigger="click" content={<span data-testid={`member-stages-${r.id}`}>{按阶段说(r.项目阶段 ?? {}) || "线索 0 · 商机 0 · 订单 0"}{待 ? <><br />待认领 {待}（不在总数里）</> : null}</span>}>
+              <Popover trigger="click" placement="bottomLeft" content={<span data-testid={`member-stages-${r.id}`}>{按阶段说(r.项目阶段 ?? {}) || "线索 0 · 商机 0 · 订单 0"}{待 ? <><br />待认领 {待}（不在总数里）</> : null}</span>}>
                 <Read钮 aria-label={`${r.name} 的项目分阶段`} 本人={<Button type="link" size="small" style={{ padding: 0 }} aria-label={`${r.name} 的项目分阶段`}>{总}</Button>}>{总}</Read钮>
               </Popover>
             ) : 0;
@@ -470,7 +477,7 @@ export default function MembersTab({
       // 设计语言 E4（D09）：「图标 + 字」（L-B 的 .row-act 款：蓝字、不带框），两颗 + 间距 + 格子内边距要 132，CI（Linux 字体）实测伸出 4px，给到 140；手机宽各撑到 44 高要 136
       // 窄屏只留字：两颗「编辑」「停用」各 38、触屏各撑到 44（.row-act），加间距和 4+4 内边距要 98；
       // 按下停用 / 恢复时转圈盖在字上、不加宽（globals.css），不会顶出格子。桌面「图标 + 字」各 60（转圈顶替图标，宽不变）+ 间距 + 内边距 130，给 132
-      width: 手机 ? 136 : 窄 ? 98 : 132,
+      width: 手机 ? 136 : 窄 ? (触窄 ? 110 : 98) : 132,
       // 行上不标红（10-30 交互规则 D）：停用要先清点、再在弹窗里确认，红色留给弹窗
       render: (_, r) =>
         !isAdmin && 能停(r) ? (
@@ -529,7 +536,7 @@ export default function MembersTab({
           // 按列宽排、窄了横滚：不给的话长名字按全长把姓名列撑到 400 多，整张表伸出设置页（排版闸门 10-28）。
           // 名字在 UserCell 里自带省略号和 title；xl 以下那两列不显示，不算进宽度
           tableLayout="fixed"
-          scroll={{ x: columns.reduce((和, c) => (c.responsive && !屏[c.responsive[0] as "xl" | "xxl"] ? 和 : 和 + (Number(c.width) || 0)), 能批量 ? 32 : 0) }}
+          scroll={{ x: columns.reduce((和, c) => (c.responsive && !屏[c.responsive[0] as "xl" | "xxl"] ? 和 : 和 + (Number(c.width) || 0)), 能批量 ? 36 : 0) }}
         />
   );
 

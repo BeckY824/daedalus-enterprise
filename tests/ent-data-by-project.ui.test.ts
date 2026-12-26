@@ -12,6 +12,7 @@
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
+import { 读全局样式 } from "./css-read";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser; let bundle: string;
@@ -63,11 +64,17 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
+/** 页头说明收进标题旁的 ⓘ（12-25 页头一行）：悬停读浮层里那句 */
+async function 页头说明(page: Page) {
+  await page.locator(".page-head .sc-info").hover();
+  return page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText();
+}
+
 async function 打开(view: string, 项目 = true, width = 1280, 单人 = false, 页签 = "", 已排除?: number): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://ent.test/overview"); await page.evaluate((n) => { (window as unknown as { __排除?: number }).__排除 = n; }, 已排除); await page.addScriptTag({ content: bundle });
+  await page.goto("http://ent.test/overview"); await page.addStyleTag({ content: 读全局样式() }); await page.evaluate((n) => { (window as unknown as { __排除?: number }).__排除 = n; }, 已排除); await page.addScriptTag({ content: bundle });
   await page.evaluate(([v, p, s, t]) => (window as unknown as { __画: (v: string, p: boolean, s: boolean, t: string) => void }).__画(v, p, s, t), [view, 项目, 单人, 页签] as const);
   await page.getByRole("heading").first().waitFor();
   return { page, errors };
@@ -76,7 +83,7 @@ async function 打开(view: string, 项目 = true, width = 1280, 单人 = false,
 it("现在：项目的卡片、节点图、按负责人表，外币另说一句", async () => {
   const { page, errors } = await 打开("现在");
   const t = await page.locator("body").innerText();
-  expect(t).toContain("项目现状与复盘");
+  expect(await 页头说明(page)).toBe("项目现状与复盘");
   for (const s of ["新线索", "商机", "订单", "异常状态", "各进程的项目", "按负责人", "公海里还有 2 个", "全周期漏斗", "含 1 单外币未换汇"]) expect(t).toContain(s);
   expect(t).toContain("交付结清 5");
   // T-1034：混币种的单本位币那份已算进来，整句只说外币部分没算
@@ -84,7 +91,11 @@ it("现在：项目的卡片、节点图、按负责人表，外币另说一句"
   await page.getByText("有 1 个进行中的项目带 CNY 以外的外币，外币部分没算进来（不换汇）").waitFor();
   // 结局分布线索流失拆出项目合并、重复线索（P-界面-66）：线索流失写减掉两样剩下的
   expect(t).toContain("线索流失 1 · 项目合并 1 · 重复线索 0 · ");
-  expect(await page.locator("canvas").count()).toBeGreaterThan(0);
+  // 图是 HTML / SVG：漏斗四段、各进程三块 15 行、瀑布 6 行
+  expect(await page.locator("canvas").count()).toBe(0);
+  expect(await page.locator(".pfun-row").count()).toBe(4);
+  expect(await page.locator(".proc-g .wf-row").count()).toBe(15);
+  expect(await page.locator(".wf .wf-row").count()).toBe(6);
   // 12-11 数据页数字与名单同一口径：在跟类链接带 open=1（46d08d101）；数据页链接统一带 dz=1（教练收窄后从汇总点开的名单照汇总范围列）
   expect(await page.locator('a[href="/leads?ownerId=u1&open=1&dz=1"]').count()).toBe(1);
   expect(await page.locator('a[href="/projects?ownerId=u1&open=1&dz=1"]').count()).toBe(1);
@@ -98,8 +109,13 @@ it("本月：新建 / 转商机 / 成功交付 / 没成，走势图，按负责�
   expect(t).not.toContain("成功交付");
   for (const s of ["新建项目", "转商机", "交付结清", "没成", "项目走势", "全周期漏斗", "按负责人", "线索流失 1 · 商机丢单 1"]) expect(t).toContain(s);
   expect(t).not.toContain("外币");
-  // 走势图 + 线索瀑布（P15）
-  expect(await page.locator("canvas").count()).toBe(2);
+  // 走势四小块（各 26 根，键盘走得到）+ 线索瀑布（P15）
+  expect(await page.locator("canvas").count()).toBe(0);
+  expect(await page.locator(".trend-g").count()).toBe(4);
+  expect(await page.locator(".trend-col[tabindex='0']").count()).toBe(104);
+  expect(await page.locator(".trend-n").allInnerTexts()).toEqual(["6", "4", "2", "3"]);
+  await page.locator(".trend-col").nth(1).focus();
+  await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText()).toMatch(/10-02\s*新建 1\s*转商机阶段 1\s*转订单 0\s*交付结清 0/);
   expect(errors).toEqual([]); await page.close();
 });
 
@@ -125,9 +141,7 @@ it("只有一个人：不摆按负责人表", async () => {
 
 it("开关关：副标题照旧", async () => {
   const { page, errors } = await 打开("现在", false);
-  const t = await page.locator("body").innerText();
-  expect(t).toContain("业务现状与签约复盘");
-  expect(t).not.toContain("项目现状与复盘");
+  expect(await 页头说明(page)).toBe("业务现状与签约复盘");
   expect(errors).toEqual([]); await page.close();
 });
 
@@ -146,21 +160,14 @@ it.each([1024, 1280, 1366])("Windows %ipx + 超长名字：两个视图都不横
 
 it("后售培育那行（P-界面-65）：各进程的项目、线索瀑布悬停都写「客户已有订单阶段或交付结清的项目」；潜客培育那行不写；390 宽不横滚", async () => {
   const { page, errors } = await 打开("现在");
-  /** 悬停到某张图第几条（从上往下数，0 起）上，读提示框的字 */
-  const 悬停 = async (卡名: string, 第几条: number, 条数: number, 上: number, 下: number) => {
-    const c = page.locator(".rb-mod-card", { hasText: 卡名 }).locator("canvas").first();
-    await c.scrollIntoViewIfNeeded();
-    const b = (await c.boundingBox())!;
-    await page.mouse.move(b.x + b.width / 2, b.y + 上 + ((b.height - 上 - 下) / 条数) * (第几条 + 0.5));
-    await page.waitForTimeout(150);
-    return page.locator(".rb-mod-card", { hasText: 卡名 }).innerText();
-  };
-  // 各进程的项目：15 条（14 个节点 + 后售培育），潜客培育在最上，后售培育第二条（图上 grid 上 8 下 4）
-  expect(await 悬停("各进程的项目", 1, 15, 8, 4)).toMatch(/线索 · 后售培育\s*客户已有订单阶段或交付结清的项目/);
-  expect(await 悬停("各进程的项目", 0, 15, 8, 4)).not.toContain("客户已有订单阶段或交付结清的项目");
-  // 线索瀑布：潜客培育、后售培育、线索验证、线索推进、已转商机阶段、线索合计 6 条（grid 上 30 下 4）
-  expect(await 悬停("线索瀑布", 1, 6, 84, 4)).toMatch(/后售培育 · 共 \d+ 个\s*客户已有订单阶段或交付结清的项目/);
-  expect(await 悬停("线索瀑布", 0, 6, 84, 4)).not.toContain("客户已有订单阶段或交付结清的项目");
+  /** 某块里第几行（从上往下数，0 起）读屏的字 = 提示框的字 */
+  const 行字 = (块: string, 第几条: number) => page.locator(`${块} .wf-row`).nth(第几条).getAttribute("aria-label");
+  expect(await 行字(".proc", 1)).toMatch(/^线索 · 后售培育，客户已有订单阶段或交付结清的项目，/);
+  expect(await 行字(".proc", 0)).not.toContain("客户已有订单阶段或交付结清的项目");
+  expect(await 行字(".wf", 1)).toMatch(/^后售培育 · 共 \d+ 个，客户已有订单阶段或交付结清的项目，/);
+  expect(await 行字(".wf", 0)).not.toContain("客户已有订单阶段或交付结清的项目");
+  await page.locator(".wf .wf-row").nth(1).hover();
+  await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText()).toContain("客户已有订单阶段或交付结清的项目");
   expect(errors).toEqual([]); await page.close();
   for (const v of ["现在", "本月"]) {
     const { page: 窄 } = await 打开(v, true, 390);
@@ -177,13 +184,14 @@ it("复盘页带页签：「任务 | 卡点 | 沟通 | 数据」（10-31 会议�
   expect(await page.getByRole("tab", { name: "数据" }).getAttribute("aria-selected")).toBe("true");
   const t = await page.locator("body").innerText();
   for (const s of ["线索瀑布", "全周期漏斗", "现在"]) expect(t).toContain(s);
-  expect(await page.locator(".data-shell-body .data-shell-bar .ant-segmented").count()).toBe(1);
+  // 时间胶囊在页头右边（用户 12-25 一轮审看：页头一行）
+  expect(await page.locator(".page-head .data-shell-bar .ant-segmented").count()).toBe(1);
   expect(errors).toEqual([]); await page.close();
 });
 
 it.each([1024, 1280, 1366])("自定义 %ipx：分段后面摆日期段、回显两头、不给清空；和分段同一行、不溢出；别的视图不摆", async (w) => {
   const { page, errors } = await 打开("自定义", true, w, false, "data");
-  const 条 = page.locator(".data-shell-body .data-shell-bar");
+  const 条 = page.locator(".page-head .data-shell-bar");
   expect(await 条.locator(".ant-segmented-item").allInnerTexts()).toEqual(["现在", "本月", "本年", "自定义"]);
   expect(await 条.locator(".ant-segmented-item-selected").innerText()).toBe("自定义");
   expect(await 条.locator(".custom-range input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(["2026-10-01", "2026-11-04"]);

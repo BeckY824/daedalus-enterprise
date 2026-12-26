@@ -9,7 +9,8 @@ import { 认附件父记录 } from "@/app/api/attachments/access";
 import { 算必填的项目附件分类 } from "@/lib/enterprise/customer-v2";
 import { 合同附件后推进 } from "@/lib/project/payment-db";
 import { 记这个项目的自动推进 } from "@/lib/project/auto-advance";
-import { 带验收事件 } from "./finance-board/stage-db";
+import { 对齐验收在 } from "./finance-board/accept-day";
+import { 查完再写 } from "@/lib/check-then-write";
 import { 分类转类型, 是基础类型, 类型转分类, 改类型不行话, 改价截图不能改类型话 } from "./attach-kind-rules";
 
 type 操作人 = Parameters<typeof recordAudit>[0]["user"] & Parameters<typeof 合同附件后推进>[0];
@@ -29,8 +30,13 @@ export async function 改项目附件类型(me: 操作人, attachmentId: string,
   const 新分类 = 类型转分类(新类型);
   // 条件更新：这一刻它被别处挂上凭证 / 发票了（0 行）就不改
   const 改 = (db = prisma) => db.attachment.updateMany({ where: { id: a.id, paymentId: null, invoiceId: null, followUpId: null, priceLogId: null }, data: { tag: 新分类 } });
-  // 改成验收的，和记「验收」事件同一事务；时刻按这份附件传上来那一刻（T-1056）
-  const 写 = await (新分类 === "验收报告" ? 带验收事件(a.projectId, a.createdAt, 改, (r) => r.count === 1) : 改());
+  // 改成验收、从验收改走：改类型和应收日对齐同一事务；时刻按这份附件传上来那一刻（T-1056、T-1157）
+  const 增 = 新分类 === "验收报告", projectId = a.projectId;
+  const 写 = await (增 || a.tag === "验收报告" ? 查完再写(async (tx) => {
+    const r = await 改(tx as unknown as typeof prisma);
+    if (r.count === 1) await 对齐验收在(tx, projectId, a, 增);
+    return r;
+  }) : 改());
   if (写.count !== 1) return { ok: false, error: 改类型不行话 };
   await recordAudit({ user: me, action: "update", entity: "Attachment", entityId: a.id, summary: `把${父.叫法}的附件「${a.name}」从「${类型转分类(旧)}」改成「${新分类}」`, detail: { 名字: a.name, 从: 类型转分类(旧), 到: 新分类, projectId: a.projectId } });
   // 合同、方案、验收报告是节点必填之一：改进来的也按必填推一次（和上传同一个口径；推不动 / 没配都不影响改类型）

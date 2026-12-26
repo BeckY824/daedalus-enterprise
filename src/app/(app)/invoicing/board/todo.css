@@ -1,12 +1,12 @@
 /* 财务页「待办」页签（T-1056）。样式只在 invoicing/page.tsx 引 */
 .ftd { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .ftd-counts { display: flex; flex-wrap: wrap; gap: 8px; }
-.ftd-counts button { border: 0; background: var(--panel); box-shadow: var(--fp-shadow); border-radius: var(--r-card); height: var(--ctl-h); padding: 0 12px; cursor: pointer; color: inherit; font: inherit; }
+.ftd-counts button { border: 0; background: var(--fin-card); box-shadow: var(--fp-shadow); border-radius: var(--r-card); height: var(--ctl-h); padding: 0 12px; cursor: pointer; color: inherit; font: inherit; }
 .ftd-counts button:focus-visible { box-shadow: var(--ring-select); }
-.ftd-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.ftd-head h2 { margin: 0; font-size: var(--fs-section); }
+.ftd-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; }
+.ftd-head h2 { margin: 0; font-size: var(--fs-section); white-space: nowrap; }
 .ftd-list, .ftd-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.ftd-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 200px) 96px 72px 176px; align-items: center; gap: 12px; padding: 10px 14px; background: var(--panel); border-radius: var(--r-card); box-shadow: var(--fp-shadow); }
+.ftd-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 200px) 96px 72px 176px; align-items: center; gap: 12px; padding: 10px 14px; background: var(--fin-card); border-radius: var(--r-card); box-shadow: var(--fp-shadow); }
 .ftd-row.on { box-shadow: var(--ring-select); }
 .ftd-main, .ftd-name, .ftd-sub, .ftd-money, .ftd-who, .ftd-days { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ftd-name, .ftd-sub { display: block; }
@@ -26,3 +26,12 @@
   .ftd-who { grid-column: 2; }
   .ftd-acts { grid-column: 2 / -1; justify-content: flex-start; }
 }
+/* 整行点开：名字按钮铺满这一行；别的按钮、链接、勾选、附注（悬停看全）浮在上面 */
+.ftd-can { position: relative; cursor: pointer; }
+.ftd-open::after { content: ""; position: absolute; inset: 0; }
+.ftd-can :is(a, button:not(.ftd-open), input, label, .ftd-sub[data-tip]) { position: relative; z-index: 1; }
+.ftd-open { border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.ftd-open:focus-visible { box-shadow: var(--ring-select); }
+.ftd-done { padding: 10px 14px; background: var(--fin-card); border-radius: var(--r-card); box-shadow: var(--fp-shadow); margin-bottom: 12px; }
+.ftd-flash { animation: ftd-flash 0.6s ease-in-out 3; }
+@keyframes ftd-flash { 50% { box-shadow: var(--ring-select); } }

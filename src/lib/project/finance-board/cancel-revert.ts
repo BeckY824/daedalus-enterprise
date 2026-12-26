@@ -1,5 +1,5 @@
 /**
- * 财务确认取消之后，项目又改回进行中（离开「异常状态」；只换异常类别不算）：
+ * 财务确认取消之后，项目离开「异常状态」（改回进行中，或直接改成别的结局如交付结清；只换异常类别不算），通知按实际去向写：
  * 没进过确认过到账的批次 → 当场清掉取消标记和约定留下的金额、通知财务；进了 → 不许改回。
  * 拦在各改节点入口回人话（改节点、历史划转、导入）；清在节点写入收口 改项目节点 里，入口漏拦时那里抛错整笔撤回。板块关着一个库也不读。
  */
@@ -34,6 +34,13 @@ export async function 取消改回拦(db: 读库, projectId: string, 到结局: 
     const p = await db.project.findUnique({ where: { id: projectId }, select: { result: true } });
     return p?.result === 异常 ? 算进了(db, projectId) : null;
   });
+}
+
+/** 结束确认框用（T-1215）：财务确认过取消、还留着约定金额——改成别的结局时 改回清取消 会把它清掉 */
+export async function 结清会清取消金额(db: 读库, projectId: string): Promise<boolean> {
+  if (!财务板块开着()) return false;
+  const f = await 看全部(() => db.entProjectFinance.findUnique({ where: { projectId }, select: { cancelStatus: true, cancelKeepAmount: true } }));
+  return f?.cancelStatus === "已核" && (f.cancelKeepAmount ?? 0) > 0;
 }
 
 /** 改项目节点 用（项目已经从异常状态写成别的了）：清取消、通知财务 */

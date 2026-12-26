@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "antd";
-import { CloseOutlined } from "@ant-design/icons";
+import { CloseOutlined } from "@/components/icons";
 
 export type 没到 = { 名: string; 原因: string };
 

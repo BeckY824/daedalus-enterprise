@@ -12,13 +12,13 @@
  * 人点开它是想接上刚才在这一页的那件事，不是想翻另外十个页面的账。
  * 列 10 条，再往下走「在首页看全部」。
  *
- * 不做的：这里不改名、不删。那两件事在首页那条列表上有完整的界面（含确认弹窗），
+ * 不做的：这里不改名、不删。那两件事在首页那条列表上有完整的界面（含删掉前的就地确认），
  * 一个 380 宽的下拉里再摆一套只会是半套。
  */
 import { useState } from "react";
 import Link from "next/link";
 import { Dropdown, Spin } from "antd";
-import { PlusOutlined, HistoryOutlined } from "@ant-design/icons";
+import { PlusOutlined, HistoryOutlined } from "@/components/icons";
 import type { MenuProps } from "antd";
 import { 新起一屏, useConversationId, useNewChat } from "@/lib/home-thread";
 import { 载入历史 } from "@/lib/thread-history";

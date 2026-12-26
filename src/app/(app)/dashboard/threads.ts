@@ -316,5 +316,6 @@ export async function 删除对话(id: string): Promise<{ ok: boolean }> {
   const me = await requireUser();
   if (!是编号(id)) return { ok: false };
   const r = await prisma.aiConversation.deleteMany({ where: { id, ownerId: me.id } });
-  return { ok: r.count > 0 };
+  // 本来就没有的（别的标签页先删了）也算删好；还在的是别人的，删不掉
+  return { ok: r.count > 0 || (await prisma.aiConversation.count({ where: { id } })) === 0 };
 }

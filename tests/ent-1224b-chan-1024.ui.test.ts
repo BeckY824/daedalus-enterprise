@@ -27,7 +27,7 @@ beforeAll(async () => {
     import ChannelsView from '@/app/(app)/channels/ChannelsView';
     const 长='某某超长跨境电商直播间合作渠道华东区旗舰店'.repeat(2);
     const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'李小花',email:'s2',role:'SALES',active:true}];
-    const 统=(n)=>({关联线索:n,有效线索:n,已判定:n,关联商机:1,关联订单:0,关联项目:n,累计成交:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:1,分母:n,比例:1/n},商机转订单:{分子:0,分母:0,比例:null}});
+    const 统=(n)=>({关联线索:n,有效线索:n,已判定:n,关联商机:1,关联订单:1,关联项目:n,累计成交:[{币种:'CNY',合计:1200}],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:1,分母:n,比例:1/n},商机转订单:{分子:0,分母:0,比例:null}});
     const 行=(i)=>({id:'c'+i,name:'渠道'+i+长,phone:null,remark:null,active:true,attr:i%3?'公域引流':'私域转化'+长,platform:'渠道'+i+长,mainId:'m1',strategies:[],endDate:null,createdAt:'2001-01-01T00:00:00.000Z',updatedAt:'2001-01-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:i%2?'u2':'me',channelOwnerName:i%2?'李小花':'小王',统计:统(40+i),客户数:0,投入数:i<3?1:0,项目数:0});
     const rows=Array.from({length:50},(_,i)=>行(i));
     const 格=(i)=>({线索:i<4?900-i*10:40+i,已判定:i<4?800:30,有效:i<4?20:20,商机:i<4?0:3,订单:i<4?0:1,成交:[{币种:'CNY',合计:i===5?12800000000:3000000+i}],投入:i<3?[{币种:'CNY',合计:5326000}]:[],起线索:i<4?900:40+i,起有效:20,起转商机:i<4?0:3});
@@ -71,7 +71,10 @@ for (const 判开 of [false, true]) {
       console.log(`T-1096 判开=${判开} 1366 ${大.length} 列、横滚 ${await 横滚(宽.page)}；1024 ${小.length} 列、横滚 ${await 横滚(窄.page)}`, 大.join(" "), "|", 小.join(" "));
       expect(大.filter((x) => 小.includes(x))).toEqual(小);
       for (const 名 of ["当前投入", "投入产出比", "渠道属性", "MQL合格率"]) expect(小).not.toContain(名);
-      for (const 名 of ["渠道", "关联线索", "关联商机", "关联订单", "累计成交", "负责人"]) expect(小.some((x) => x.startsWith(名)), 名).toBe(true);
+      for (const 名 of ["渠道", "关联线索", "关联商机", "关联订单", "累计成交"]) expect(小.some((x) => x.startsWith(名)), 名).toBe(true);
+      // 依据（用户 12-25 一轮审看）：负责人写在名下淡字里，独立列默认收起
+      expect(小).not.toContain("负责人");
+      expect(await 窄.page.locator(".chan-list .ant-table-tbody .chan-sub").first().innerText()).toMatch(/小王|李小花/);
       expect(await 横滚(窄.page)).toBeLessThanOrEqual(1);
       await 窄.page.getByRole("button", { name: "选择要显示的列" }).click();
       const 项 = 窄.page.locator(".ant-dropdown, .ant-popover").getByText("当前投入", { exact: true });

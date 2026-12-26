@@ -4,7 +4,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Modal, Select, Space, Tag, Tooltip } from "antd";
-import { WhyOff } from "@/components/SchemeC";
+import { WhyOff, SchemeBar } from "@/components/SchemeC";
 import { 金额重填话 } from "@/lib/disabled-why";
 import InlineConfirm from "@/components/InlineConfirm";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -25,6 +25,9 @@ import { 再邀默认角色 } from "@/lib/project/team-ui";
 import { 不填项, 去不填, 未选占位 } from "@/lib/enterprise/dict-kinds";
 import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 申请入项目组, 批项目入组申请, 撤回项目入组申请 } from "../actions";
 import SaveButton from "@/components/SaveButton";
+import { 改过的键, 没带底, 页面现值, type 看到值 } from "@/lib/project/edit-seen";
+import type { 撞了 } from "@/lib/project/edit-seen-db";
+import { 有字 } from "@/lib/form-draft";
 import { 跑给按钮, type 跑法 } from "./detail-note";
 import { useFormDraft } from "@/components/FormDraft";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -89,6 +92,10 @@ export function ProjectEditModal({
   结算?: { 订单: boolean };
 }) {
   // 父组件每次打开时才挂上，初值就是最新的
+  // 打开时看到的（lib/project/edit-seen.ts）：打开后页面数据刷新了也不跟；底改 = 撞过车选了、或草稿带回的那几格
+  const [开时] = useState(p);
+  const [底改, set底改] = useState<看到值>({});
+  const [撞, set撞] = useState<撞了 | null>(null);
   const [d, setD] = useState({ name: p.name, ownerId: p.ownerId, amount: p.amount, currency: p.currency, remark: p.remark ?? "", contactId: p.contactId, expectedDealAt: p.expectedDealAt, channelId: 渠道们 ? (p.channelId ?? null) : undefined });
   const 来源锁着 = Boolean(p.channelId);
   const [级别, set级别] = useState(p.level ?? null);
@@ -102,7 +109,8 @@ export function ProjectEditModal({
   const 建议 = p.bizLine !== undefined && 地址动了 ? 建议业务线(地址) : null;
   const 线提示 = 所在地提示(建议, 线);
   // 金额空着时币种下拉先摆人民币；金额没填交上去币种服务端会存空（项目成交钱改成）
-  const [钱, set钱] = useState(p.成交钱 ? { ...p.成交钱, dealDemand: p.成交钱.dealDemand ?? "", contractCurrency: p.成交钱.contractCurrency ?? 默认币种, depositCurrency: p.成交钱.depositCurrency ?? 默认币种 } : null);
+  const [开时钱] = useState(() => (p.成交钱 ? { ...p.成交钱, dealDemand: p.成交钱.dealDemand ?? "", contractCurrency: p.成交钱.contractCurrency ?? 默认币种, depositCurrency: p.成交钱.depositCurrency ?? 默认币种 } : null));
+  const [钱, set钱] = useState(开时钱);
   const 新 = p.项目新字段;
   const [痛点, set痛点] = useState(新?.painPoints ?? "");
   const [合同, set合同] = useState<string | null>(新?.contractStatus ?? null);
@@ -112,12 +120,68 @@ export function ProjectEditModal({
   const [单号, set单号] = useState(货?.物流单号 ?? "");
   const 改 = (x: Partial<typeof d>) => setD((o) => ({ ...o, ...x }));
   const 改钱 = (x: Partial<NonNullable<typeof 钱>>) => set钱((o) => (o ? { ...o, ...x } : o));
+  const 有合同行 = !!p.合同卡?.合同们.length;
+  // 框里现在的样子（摆出来的才有键）；只交和打开时不一样的格
+  const 现交: 看到值 = {
+    ...d,
+    amount: d.amount ?? 0,
+    ...(p.level !== undefined ? { level: 级别 } : {}),
+    ...(p.项目标签 ? { projTag: 标签 } : {}),
+    ...(p.bizLine !== undefined ? { 业务线: 线 } : {}),
+    ...(p.所在地 ? { ...地址, location: 详细.trim() || null } : {}),
+    // 多合同开着、项目有合同行：合同金额 / 币种只读（页面上那一格是合计，不是项目上那一格），不交，服务端也拦（金额第二刀 H）
+    ...(钱 ? { ...(有合同行 ? (({ contractAmount: _金额, contractCurrency: _币, ...其余钱 }) => 其余钱)(钱) : 钱), dealDemand: 钱.dealDemand.trim() || null } : {}),
+    ...(新 && "painPoints" in 新 ? { painPoints: 痛点.trim() || null } : {}),
+    ...(新?.contractStatus !== undefined ? { contractStatus: 合同 } : {}),
+    ...(货 ? { stockStatus: 备货, logisticsStatus: 物流, trackingNo: 单号.trim() || null } : {}),
+  };
+  const 开时值 = 页面现值({ ...开时, contactId: 开时.contactId });
+  const 原值: 看到值 = { ...开时值, ...底改 };
+  // 币种下拉空着时摆默认币种：比「改没改」按框里的样子比，交上去的「看到的」仍是库里的原值
+  const 改了 = 改过的键({ ...原值, contractCurrency: 原值.contractCurrency ?? 默认币种, depositCurrency: 原值.depositCurrency ?? 默认币种 }, 现交);
+  const 挑 = (从: 看到值, 键们: string[]) => Object.fromEntries(键们.map((k) => [k, 从[k] ?? null]));
+  const 底 = 挑(原值, 改了);
+  const 交 = () => ({
+    ...Object.fromEntries(改了.map((k) => [k, 现交[k]])),
+    // 主联系人看不到的：页面上没有原值可比，这格不带「看到的」
+    看到的: 挑(原值, 改了.filter((k) => !(k === "contactId" && p.主联系人看不到))),
+  });
+  const 保存 = async () => {
+    const r = await 编辑项目(p.id, 交());
+    set撞((!r.ok && (r as { 撞?: 撞了 }).撞) || null);
+    return r;
+  };
+  /** 「用现在的」：那几格换成库里现在的值 */
+  const 填回 = (值: 看到值) => {
+    const 进 = <T,>(k: string, set: (v: T) => void) => { if (k in 值) set(值[k] as T); };
+    改(Object.fromEntries(["name", "ownerId", "amount", "currency", "remark", "contactId", "expectedDealAt", "channelId"].filter((k) => k in 值).map((k) => [k, k === "name" || k === "remark" ? (值[k] ?? "") : 值[k]])) as Partial<typeof d>);
+    进("level", set级别); 进("projTag", set标签); 进("业务线", set线); 进("contractStatus", set合同); 进("stockStatus", set备货); 进("logisticsStatus", set物流);
+    if ("location" in 值) set详细((值.location as string | null) ?? "");
+    if ("painPoints" in 值) set痛点((值.painPoints as string | null) ?? "");
+    if ("trackingNo" in 值) set单号((值.trackingNo as string | null) ?? "");
+    set地址((o) => ({ ...o, ...Object.fromEntries(Object.keys(o).filter((k) => k in 值).map((k) => [k, 值[k]])) }));
+    set钱((o) => o && ({ ...o, ...Object.fromEntries(Object.keys(o).filter((k) => k in 值).map((k) => [k, k === "dealDemand" ? (值[k] ?? "") : k === "contractCurrency" || k === "depositCurrency" ? (值[k] ?? 默认币种) : 值[k]])) }));
+  };
+  const 选定 = (键们: string[], 用现在的: boolean) => {
+    if (!撞) return;
+    const 现在 = 挑(撞.现, 键们);
+    if (用现在的) 填回(现在);
+    set底改((o) => ({ ...o, ...现在 }));
+    const 余 = 撞.格.filter((g) => g.键们[0] !== 键们[0]);
+    set撞(余.length ? { ...撞, 格: 余 } : null);
+  };
   /*
     改了没交的留草稿（11-17，components/FormDraft.tsx）：只存改过的那几格，刷新、发版后重开「编辑项目」带回来；
     存上了、点了取消就删。d 摊平了比：改了名称不会把整份 d 的旧值都存进去
   */
   const 稿 = useFormDraft({
     键: open ? `编辑项目:${p.id}` : null,
+    // 清空 = 回到打开时：钱那几格整组放回（带回 只放本人改过的），底和撞车提示一起清
+    on清空: () => {
+      set钱(p.成交钱 ? { ...开时钱! } : null);
+      set底改({});
+      set撞(null);
+    },
     // 认不出的金额（NaN）不进草稿：JSON 会写成 null，带回再保存就把金额清成 0 / 空（审查 11-20）。换回打开时的值 = 这一格没改
     值: {
       ...d,
@@ -131,11 +195,26 @@ export function ProjectEditModal({
         otherFee: 金额认不出(钱.otherFee) ? p.成交钱.otherFee : 钱.otherFee,
       } : 钱,
       痛点, 合同, 备货, 物流, 单号,
+      // 金额和币种本人改过其中一样，就总是一对存：哪一半碰巧和库里现值一样，按格比会漏掉，下次带回就拼错
+      预计钱: 改了.includes("amount") ? { amount: 金额认不出(d.amount) ? p.amount : d.amount, currency: d.currency } : null,
+      底,
     },
+    // 只改了底（跟着改过的格走的）不算打过字
+    // 金额那一对里总带着币种这串字：币种和本人看到的不一样才算打过字（只改金额照旧不留）
+    算填过: ({ 底: _底, 预计钱: 对, ...改过 }) => 有字(改过) || (!!对 && 对.currency !== 原值.currency),
     带回: (v) => {
-      const { 级别: 级, 标签: 签, 地址: 址, 详细: 细, 线: 线2, 钱: 钱2, 痛点: 痛, 合同: 合, 备货: 货2, 物流: 流, 单号: 号, ...其余 } = v;
+      const { 级别: 级, 标签: 签, 地址: 址, 详细: 细, 线: 线2, 钱: 钱2, 痛点: 痛, 合同: 合, 备货: 货2, 物流: 流, 单号: 号, 底: 旧底, 预计钱: 对, ...其余 } = v;
+      if (对) Object.assign(其余, 对);
+      // 草稿写的时候看到的是什么，带回后还按它比：中间别人改过的，保存时照样拦得住。
+      // 没带底的格（旧版本草稿、选过「用现在的」的）拿不准打开时是什么：记 没带底，和库里不一样就当撞车问
+      const 名换 = { 级别: ["level"], 标签: ["projTag"], 线: ["业务线"], 地址: ["addrCountry", "addrProvince", "addrCity", "addrDistrict"], 详细: ["location"], 痛点: ["painPoints"], 合同: ["contractStatus"], 备货: ["stockStatus"], 物流: ["logisticsStatus"], 单号: ["trackingNo"], 预计钱: ["amount", "currency"] } as Record<string, string[]>;
+      const 带回键 = Object.keys(v).flatMap((k) => (k === "底" || (k === "预计钱" && !对) ? [] : k === "钱" ? Object.keys((钱2 as object | null) ?? {}).filter((x) => !旧底 || x in 旧底) : (名换[k] ?? [k])));
+      set底改({ ...Object.fromEntries(带回键.map((k) => [k, 没带底])), ...旧底 });
       // 金额只带回有限数（这一格不会是空：清掉交 0）；别的不带回，留打开时的值
       if ("amount" in 其余 && !(typeof 其余.amount === "number" && Number.isFinite(其余.amount))) delete 其余.amount;
+      // 旧草稿没存成对，只记了一半：另一半带回本人当时看到的，不和别人刚换的拼在一起（带回后按一对补存）
+      if ("amount" in 其余 && !("currency" in 其余) && typeof 旧底?.currency === "string" && 旧底.currency !== 没带底) 其余.currency = 旧底.currency;
+      if ("currency" in 其余 && !("amount" in 其余) && typeof 旧底?.amount === "number") 其余.amount = 旧底.amount;
       if ("备货" in v) set备货(货2 ?? null);
       if ("物流" in v) set物流(流 ?? null);
       if (typeof 号 === "string") set单号(号);
@@ -146,7 +225,11 @@ export function ProjectEditModal({
       if ("线" in v) set线(线2 ?? null);
       // 定金、合同金额：有限数或 null（清掉）才带回，别的留现值
       const 可带 = (x: unknown) => x === null || (typeof x === "number" && Number.isFinite(x));
-      if (钱2 && typeof 钱2 === "object") set钱((o) => ({ ...钱2, depositAmount: 可带(钱2.depositAmount) ? 钱2.depositAmount : (o?.depositAmount ?? null), contractAmount: 可带(钱2.contractAmount) ? 钱2.contractAmount : (o?.contractAmount ?? null), brokerFee: 可带(钱2.brokerFee) ? 钱2.brokerFee : (o?.brokerFee ?? null), otherFee: 可带(钱2.otherFee) ? 钱2.otherFee : (o?.otherFee ?? null) }));
+      // 钱这一组草稿里是整份存的：只带回本人改过的那几格（记在 底 里），别的跟现在的
+      if (钱2 && typeof 钱2 === "object") set钱((o) => {
+        const 带 = Object.fromEntries(Object.entries(钱2).filter(([k, x]) => (!旧底 || k in 旧底) && (!/Amount$|Fee$/.test(k) || 可带(x))));
+        return { ...(o ?? 钱2), ...带 };
+      });
       if (typeof 痛 === "string") set痛点(痛);
       if ("合同" in v) set合同(合 ?? null);
       if (Object.keys(其余).length) 改(其余 as Partial<typeof d>);
@@ -155,23 +238,6 @@ export function ProjectEditModal({
   const 不要了 = () => {
     稿.丢掉();
     onClose();
-  };
-  const 有合同行 = !!p.合同卡?.合同们.length;
-  // 没传的不交：服务端按「没传 = 不动」处理（项目级别和地址改成）
-  const 附带 = {
-    ...(p.level !== undefined ? { level: 级别 } : {}),
-    // 项目标签没改不交：停用了还留着的那项不会被服务端拿去对字典
-    ...(p.项目标签 && 标签 !== (p.项目标签.值 ?? null) ? { projTag: 标签 } : {}),
-    ...(p.bizLine !== undefined && 线 !== (p.bizLine ?? null) ? { 业务线: 线 } : {}),
-    ...(p.所在地 ? { ...地址, location: 详细.trim() || null } : {}),
-    // 多合同开着、项目有合同行：合同金额 / 币种只读（页面上那一格是合计，不是项目上那一格），不交，服务端也拦（金额第二刀 H）
-    ...(钱 ? { ...(有合同行 ? (({ contractAmount: _金额, contractCurrency: _币, ...其余钱 }) => 其余钱)(钱) : 钱), dealDemand: 钱.dealDemand.trim() || null } : {}),
-    ...(新 && "painPoints" in 新 ? { painPoints: 痛点.trim() || null } : {}),
-    ...(新?.contractStatus !== undefined ? { contractStatus: 合同 } : {}),
-    // 备货、物流（迁移 154）：没改的不交（物流状态停用了还留着的那项不会被服务端拿去对字典）
-    ...(货 && 备货 !== (货.备货状态 ?? null) ? { stockStatus: 备货 } : {}),
-    ...(货 && 物流 !== (货.物流状态.值 ?? null) ? { logisticsStatus: 物流 } : {}),
-    ...(货 && (单号.trim() || null) !== (货.物流单号 ?? null) ? { trackingNo: 单号.trim() || null } : {}),
   };
   // 金额框敲了认不出的字（AmountInput 交 NaN）：框上标红说为什么，保存挡住
   const 钱认不出 = 金额认不出(d.amount) || 金额认不出(钱?.depositAmount) || 金额认不出(钱?.contractAmount) || 金额认不出(钱?.brokerFee) || 金额认不出(钱?.otherFee);
@@ -190,11 +256,23 @@ export function ProjectEditModal({
       footer={(
         <Space>
           <Button onClick={不要了}>取消</Button>
-          <WhyOff why={!d.name.trim() ? "先填项目名称，才能保存" : 钱认不出 && 金额重填话} placement="topRight"><SaveButton disabled={!d.name.trim() || 钱认不出} 做={() => 跑给按钮(跑, () => 编辑项目(p.id, { ...d, amount: d.amount ?? 0, ...附带 }))} 成了={() => { 稿.存好了(); onClose(); }}>保存</SaveButton></WhyOff>
+          <WhyOff why={!d.name.trim() ? "先填项目名称，才能保存" : 钱认不出 && 金额重填话} placement="topRight"><SaveButton disabled={!d.name.trim() || 钱认不出} 做={() => 跑给按钮(跑, 保存)} 成了={() => { 稿.存好了(); onClose(); }}>保存</SaveButton></WhyOff>
         </Space>
       )}
     >
       {稿.提示}
+      {撞 && (
+        <div ref={(el) => el?.scrollIntoView?.({ block: "nearest" })} className="sc-bar-multi"><SchemeBar kind="warn" label="" role="alert" testid="proj-edit-clash">
+          下面这几格别人改过，还没保存。逐格选好，再点保存
+          {撞.格.map((g) => (
+            <div key={g.键们[0]}>
+              {g.名}：{g.谁 ? `${g.谁}改过` : "别人改过"}，现在是「{g.话}」
+              <Button type="link" size="small" onClick={() => 选定(g.键们, false)}>用我的</Button>
+              <Button type="link" size="small" onClick={() => 选定(g.键们, true)}>用现在的</Button>
+            </div>
+          ))}
+        </SchemeBar></div>
+      )}
       {行("项目名称", <Input value={d.name} maxLength={项目名上限} showCount onChange={(e) => 改({ name: e.target.value })} />)}
       {p.level !== undefined && 行("项目级别", (
         <Select
@@ -246,7 +324,7 @@ export function ProjectEditModal({
         <>
           <Space.Compact style={{ width: "100%" }}>
             <Select style={{ width: 140 }} value={d.currency} options={币种选项()} onChange={(v) => 改({ currency: v })} showSearch optionFilterProp="label" disabled={!!结算?.订单} />
-            <AmountInput style={{ width: "100%" }} aria-label="金额" min={0} currency={d.currency} value={d.amount} onChange={(v) => 改({ amount: v ?? 0 })} disabled={!!结算?.订单} />
+            <AmountInput className="cr-full" aria-label="金额" min={0} currency={d.currency} value={d.amount} onChange={(v) => 改({ amount: v ?? 0 })} disabled={!!结算?.订单} />
           </Space.Compact>
           {结算?.订单 && <div className="muted" data-testid="edit-amount-locked-note">{预计金额置灰原因}</div>}
         </>
@@ -254,14 +332,14 @@ export function ProjectEditModal({
       {钱 && 行("定金金额", (
         <Space.Compact style={{ width: "100%" }}>
           <Select style={{ width: 140 }} aria-label="定金金额币种" value={钱.depositCurrency} options={币种选项()} onChange={(v) => 改钱({ depositCurrency: v })} showSearch optionFilterProp="label" />
-          <AmountInput style={{ width: "100%" }} aria-label="定金金额" min={0} placeholder="待填写定金金额" currency={钱.depositCurrency} value={钱.depositAmount} onChange={(v) => 改钱({ depositAmount: v })} />
+          <AmountInput className="cr-full" aria-label="定金金额" min={0} placeholder="待填写定金金额" currency={钱.depositCurrency} value={钱.depositAmount} onChange={(v) => 改钱({ depositAmount: v })} />
         </Space.Compact>
       ))}
       {钱 && 有合同行 && 行("合同金额", <span className="pc-cell"><span className="num">{金额(钱.contractAmount ?? 0, 钱.contractCurrency)}</span> <span className="pc-k">{合同格有合同话(生效份数(p.合同卡!.合同们))}</span></span>)}
       {钱 && !有合同行 && 行("合同金额", (
         <Space.Compact style={{ width: "100%" }}>
           <Select style={{ width: 140 }} aria-label="合同金额币种" value={钱.contractCurrency} options={币种选项()} onChange={(v) => 改钱({ contractCurrency: v })} showSearch optionFilterProp="label" />
-          <AmountInput style={{ width: "100%" }} aria-label="合同金额" min={0} placeholder="待填写合同金额" currency={钱.contractCurrency} value={钱.contractAmount} onChange={(v) => 改钱({ contractAmount: v })} />
+          <AmountInput className="cr-full" aria-label="合同金额" min={0} placeholder="待填写合同金额" currency={钱.contractCurrency} value={钱.contractAmount} onChange={(v) => 改钱({ contractAmount: v })} />
         </Space.Compact>
       ))}
       {钱 && (p.费用显?.居间费 ?? true) && 行("居间费（与合同金额同币种）", <AmountInput className="cr-full" aria-label="居间费" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.brokerFee} onChange={(v) => 改钱({ brokerFee: v })} />)}
