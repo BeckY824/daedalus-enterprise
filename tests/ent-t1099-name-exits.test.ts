@@ -357,6 +357,46 @@ describe("只带项目编号的读数：项目名单、收藏的项目", () => {
       if (表 !== "客户") expect(出, 表).not.toContain(客); // 客户表的行本来就带自己的编号（读客户详情要用）
     }
   });
+  it("X³ query_metric 签约明细：隔级下级建的打码、直属下级建的给全名，编号不下发；没带编号的行从严打", async () => {
+    const 造 = async (名: string, 建: string) => {
+      const c = (await raw.customer.create({ data: { name: `签约客${名}`, phone: "", salesOwnerId: "nm_x" } })).id;
+      const p = (await raw.project.create({ data: { name: `签约项${名}`, customerId: c, ownerId: "nm_x", creatorId: 建, phase: "订单", node: "交付验收", signDate: new Date(), contractAmount: 12, contractCurrency: "CNY" } })).id;
+      await raw.projectNodeLog.create({ data: { projectId: p, userId: 建, toPhase: "订单", toNode: "交付验收" } });
+      return { c, p };
+    };
+    const 隔 = await 造("13612340001", "nm_t2"), 直 = await 造("13612340002", "nm_t1");
+    忘掉企业版范围();
+    try {
+      const 出 = await 跑工具("nm_mm2", "query_metric", { metric: "contract_count", listParts: true });
+      for (const k of ["签约客", "签约项"]) { expect(出).toContain(`${k}136****0001`); expect(出).toContain(`${k}13612340002`); }
+      expect(出).not.toContain("13612340001");
+      expect(出).not.toContain(隔.c); expect(出).not.toContain(直.c);
+      const { 说不清 } = await import("@/lib/enterprise/name-mask");
+      const 打 = await 以谁的身份("nm_mm2", () => 名字打码器("nm_mm2"));
+      expect(打.深([{ 客户: "没编号13612340003" }, { customerId: 直.c, 客户: "有编号13612340002" }], 说不清)).toEqual([{ 客户: "没编号136****0003" }, { customerId: 直.c, 客户: "有编号13612340002" }]);
+    } finally {
+      for (const x of [隔, 直]) { await raw.projectNodeLog.deleteMany({ where: { projectId: x.p } }); await raw.project.delete({ where: { id: x.p } }); await raw.customer.delete({ where: { id: x.c } }); }
+      忘掉企业版范围();
+    }
+  });
+  it("飞书收件页：客户、项目、候选按各自那位客户认：市场隔级的打码，兼教练自己名下的给全、别人的打，编号不多下发", async () => {
+    const FeishuInboxPage = (await import("@/app/(app)/feishu-inbox/page")).default;
+    const 客 = (await raw.project.findUniqueOrThrow({ where: { id: 项 } })).customerId;
+    开能力.add("feishu-inbound");
+    const 看 = async (id: string, customerId: string, projectId: string, 候选: string[]) => {
+      await raw.user.update({ where: { id }, data: { feishuOpenId: `ou_${id}` } });
+      await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `收件-${id}`, senderExternalId: `ou_${id}`, status: "draft", customerId, projectId, rawContent: "{}", draftJson: JSON.stringify({ 文: "聊", 卡: null, 候选, 原因: "" }) } });
+      登录.user = { ...登录.user, id, name: id, role: "SALES" };
+      const { 行们 } = ((await 以谁的身份(id, () => FeishuInboxPage())) as { props: { 行们: { 客户: { name: string }; 项目: { name: string }; 候选: { name: string }[] }[] } }).props;
+      expect(行们).toHaveLength(1);
+      expect(全文(行们)).not.toContain("customerId");
+      return [行们[0].客户.name, 行们[0].项目.name, ...行们[0].候选.map((c) => c.name)];
+    };
+    try {
+      expect(await 看("nm_mm2", 客, 项, [客])).toEqual(["名单客138****9999", "名单项139****9999", "名单客138****9999"]);
+      expect(await 看(人.兼管, 甲客, 甲项, [甲客, 乙客])).toEqual(["探客甲13812345678", "探项甲 139 1234 5678", "探客甲13812345678", "探客乙137****1111"]);
+    } finally { 开能力.delete("feishu-inbound"); await raw.inboundCommunicationIngest.deleteMany({ where: { externalMessageId: { startsWith: "收件-" } } }); }
+  });
   it("X³ query_records：按名字分组的键、挂在项目下的表的备注，市场隔级也打码", async () => {
     const 组 = await 跑工具("nm_mm2", "query_records", { 表: "项目", 分组: "名称" });
     expect(组).toContain("名单项139****9999");

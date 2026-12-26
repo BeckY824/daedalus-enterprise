@@ -43,6 +43,9 @@ export type 名字打码器 = {
   深: <T>(data: T, 客户id?: string | null, 全部?: boolean) => T;
 };
 
+/** AI 读数里整行都没带编号的名字：说不清是哪位，从严打（只藏得住隔级客户的市场账号原来会放过） */
+export const 说不清 = "?";
+
 const 原样: 名字打码器 = { 要打: false, 打: () => false, 全藏: false, 名: (n) => n, 深: (d) => d };
 
 export async function 名字打码器(userId?: string): Promise<名字打码器> {
@@ -64,7 +67,7 @@ export async function 名字打码器(userId?: string): Promise<名字打码器>
   // 自己负责的渠道给全名（总控口径）：渠道行认自己的编号
   const 我 = userId ?? (await (await import("@/lib/auth")).getCurrentUser())?.id;
   const 自渠 = new Set(我 ? (await defaultClient.channel.findMany({ where: { channelOwnerId: 我 }, select: { id: true } })).map((c) => c.id) : []);
-  return 造打码器((cid) => !(cid && 自渠.has(cid)) && (藏 || (!!放行 && !(cid && 放行.客户(cid))) || !!(cid && 仅下.has(cid))), 藏 && !放行, (id) => 自渠.has(id));
+  return 造打码器((cid) => cid === 说不清 || !(cid && 自渠.has(cid)) && (藏 || (!!放行 && !(cid && 放行.客户(cid))) || !!(cid && 仅下.has(cid))), 藏 && !放行, (id) => 自渠.has(id));
 }
 
 /** 打(客户id) = 这位客户的号对看的人要不要藏 */
@@ -187,7 +190,7 @@ export function 读数工具套打码(tools: { name: string; run: (args: Record<
       // 读单位客户：summary、沟通摘录这些自己不带编号，按这位认
       const 客 = t.name === "get_customer" ? (出 as { data?: { id?: unknown } } | null)?.data?.id : null;
       if (typeof 客 === "string") return 打.深({ customerId: 客, d: 出 }, null, true).d;
-      return 打.深(出, null, 打.全藏 || 文字工具.has(t.name));
+      return 打.深(出, 说不清, 打.全藏 || 文字工具.has(t.name));
     };
   }
 }
