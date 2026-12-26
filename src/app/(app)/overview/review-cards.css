@@ -4,7 +4,7 @@
   :root:root:root 那几段（统计条、KPI 条），不用 !important。
 
   T-0235 → T-0919 复盘卡：同全站白块（.wmod）——灰底上的白块、圆角 --r-pop、无描边无阴影，块与块之间都是 --wmod-gap
-  T-0237 KPI：任务 4 格、数据 6 + 4 格拆成各自独立的白卡（格距 = 块间距）；选中 = 品牌浅底（不画环，不加底边条）；超时预警卡里「规则未开启」那条去掉第二层框
+  T-0237 KPI：任务 4 格、数据 6 + 4 格拆成各自独立的白卡（格距 = 块间距）；选中不画框不铺底，只卡名加粗（在 06 / 17）；超时预警卡里「规则未开启」那条去掉第二层框
   T-0238 复盘里的下拉（看谁 / 导入批次 / 卡点四个 / 沟通方式 / 主题状态）：32px 高胶囊，和列表筛选条同款（--fp-h / --fp-shadow）
 */
 
@@ -16,6 +16,7 @@
 }
 /* 卡与卡之间 16 */
 :root:root:root:root .data-shell-body .btodo-wrap > .btodo-list + :is(.btodo-list, .rtalk-side) { margin-top: var(--rv-gap); }
+:root:root:root:root .data-shell-body > .btodo-wrap + .btodo-list { margin-top: var(--rv-gap); } /* 任务页签下方的「项目下一步逾期」 */
 :root:root:root:root .data-shell-body .rtalk-has-side > .btodo-list + .rtalk-side { margin-top: 0; }
 :root:root:root:root .data-shell-body .rkpi-pair { gap: var(--rv-gap); margin-top: var(--rv-gap); }
 :root:root:root:root .data-shell-body .rbk { gap: var(--rv-gap); }
@@ -48,7 +49,7 @@
 }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card:not(.is-on):is(:hover, :active) { background: var(--row-hover); }
 :root:root:root:root .data-shell-body .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) {
-  background: var(--shell-card-bg); box-shadow: var(--ring-select);
+  background: var(--shell-card-bg); box-shadow: none;
 }
 
 /* 数据页签 6 格 / 4 格 */

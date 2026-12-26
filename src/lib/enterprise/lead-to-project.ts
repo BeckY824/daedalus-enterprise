@@ -12,7 +12,7 @@
  *
  * 只做一次：跟着服务启动（instrumentation.ts）跑，做完记一个记号。不是企业版只用项目：什么都不做
  */
-import { prisma, defaultClient } from "../prisma";
+import { prisma, defaultClient } from "../prisma"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
 import { 读的我 } from "../team-scope";
 import { getSetting, setSetting } from "../settings";
 import { 分机留存起, 同号条件 } from "../phone-dedupe";
@@ -40,7 +40,7 @@ export async function 老线索转项目(): Promise<转项目计数 | null> {
 
   const 起 = await 分机留存起();
   const 读我 = await 读的我(defaultClient); // 事务外取好：它要读库
-  const 计 = await prisma.$transaction(
+  const 计 = await 照原样搬(() => prisma.$transaction(
     async (tx) => {
       const 计: 转项目计数 = { 项目: 0, 新客户: 0, 新联系人: 0, 跳过: [] };
       const 已有 = new Set(
@@ -102,7 +102,7 @@ export async function 老线索转项目(): Promise<转项目计数 | null> {
       return 计;
     },
     { timeout: 120_000 },
-  );
+  ));
 
   await setSetting(转项目记号键, true);
   console.log(`[老线索转项目] 项目 ${计.项目}、新客户 ${计.新客户}、新联系人 ${计.新联系人}、跳过 ${计.跳过.length}`);

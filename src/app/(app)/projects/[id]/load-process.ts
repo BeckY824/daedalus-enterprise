@@ -1,8 +1,8 @@
 /** 项目详情载入里拆出来的两块：项目进程那一段（T-0727）、沟通行的时限标签 */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { dayjs } from "@/lib/utils";
-import { 读项目进程, 读项目进程批, type 进程范围 } from "@/lib/project/process-note";
+import { dayjs, fmtMonthDay } from "@/lib/utils";
+import { 读项目进程, 读项目进程批, 数项目进程批, type 进程范围 } from "@/lib/project/process-note";
 import type { 进程行 } from "@/lib/project/process-note-words";
 import type { SessionUser } from "@/lib/auth";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -24,7 +24,7 @@ import { 露沟通判, 原负责人回避, 回避豁免, 回避下靠创建人�
  */
 export function 时限标签(nextAt: Date) {
   const 过 = dayjs().startOf("day").diff(dayjs(nextAt).startOf("day"), "day");
-  const 日 = dayjs(nextAt).format("MM-DD");
+  const 日 = fmtMonthDay(nextAt);
   if (过 > 0) return { 级别: "超时" as const, 文字: `下一步已逾期 ${过} 天（${日}）` };
   return 过 === 0 ? { 级别: "拿捏" as const, 文字: `下一步是今天（${日}）` } : { 级别: "稳" as const, 文字: `下一步 ${日}` };
 }
@@ -41,8 +41,17 @@ const 进程打码 = (p: { customer: { pool: unknown } }, 别线客户: boolean)
  * 打不开、没有可看进程的项目不在结果里；不给「可改到」
  */
 export async function 批读进程(me: SessionUser, projectIds: readonly string[]): Promise<Map<string, 进程行[]>> {
+  return 读项目进程批(me, await 批判进程(me, projectIds));
+}
+
+/** 同一套判断，只数条数、不读正文（X³ 没列出来的那些项目） */
+export async function 批数进程(me: SessionUser, projectIds: readonly string[]): Promise<number> {
+  return 数项目进程批(me, await 批判进程(me, projectIds));
+}
+
+async function 批判进程(me: SessionUser, projectIds: readonly string[]) {
   const 们 = await 分段查(projectIds, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, include: { members: true, customer: { select: { pool: { select: { customerId: true } } } } } }));
-  if (!们.length) return new Map();
+  if (!们.length) return [];
   const org = await 权限组织();
   const 企业 = 企业版();
   // 市场视角进不了详情的（市场去向 给 转向 / 无 的那些；它另一支只挡 能看项目 本来就不过的）
@@ -50,7 +59,7 @@ export async function 批读进程(me: SessionUser, projectIds: readonly string[
   const 交接 = await 读离职交接批(org, me.id, 们);
   const 开得了 = 们.map((p) => ({ ...p, 已加入: p.members.filter((m) => m.inviteStatus === "JOINED").map((m) => m.userId) }))
     .filter((p) => !市场挡.has(p.id) && (!企业 || 能看项目(me, { ...p, 离职交接自: 交接.get(p.id) ?? [] }, org)));
-  if (!开得了.length) return new Map();
+  if (!开得了.length) return [];
   const 上一任们 = await 项目回避人们含老数据(prisma, 开得了.filter((p) => !!p.pooledAt));
   const 看得到客户 = await 页面看得到的客户(开得了.map((p) => p.customerId));
   const 判 = [];
@@ -64,7 +73,7 @@ export async function 批读进程(me: SessionUser, projectIds: readonly string[
   // 原负责人回避、项目自己在别线公海只给名：两样都整个打不开
   const 回避中 = 原负责人回避() && 判.some((x) => !!x.p.pooledAt && x.上一任 === me.id) && !(await 回避豁免(me));
   const 只给名 = await 别线公海项目只给名(me.id, 判.filter((x) => !!x.p.pooledAt && !x.创建只读).map((x) => x.p.id));
-  return 读项目进程批(me, 判.flatMap(({ p, 上一任, 创建只读, 露 }) => {
+  return 判.flatMap(({ p, 上一任, 创建只读, 露 }) => {
     const 公海 = !!p.pooledAt;
     if (公海 && 回避中 && me.id === 上一任 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id))) return [];
     if (公海 && !创建只读 && 只给名.has(p.id)) return [];
@@ -72,7 +81,7 @@ export async function 批读进程(me: SessionUser, projectIds: readonly string[
     const 隔级遮 = 企业 && 隔级才看得到(me, p, org);
     const 露沟通 = 露沟通判({ 露, 创建只读, 企业, 在公海: 公海, 隔级遮 }) && !别线客户;
     return [{ p, 范围: 进程范围of({ 露沟通, 隔级遮, 别线客户, 露, 创建只读, 企业, 公海 }), 打码: 进程打码(p, 别线客户), 能改: false }];
-  }));
+  });
 }
 
 /** 项目进程（T-0727）：可见范围和沟通同一口径——沟通全给的全给；隔级遮、别线客户只给本人记的；其余不给 */

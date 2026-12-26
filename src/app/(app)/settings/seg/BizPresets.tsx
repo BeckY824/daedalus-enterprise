@@ -1,5 +1,6 @@
 "use client";
 
+import { CardSave } from "../SaveBar";
 import { Button } from "antd";
 import type { BusinessConfig } from "@/lib/business-config";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
@@ -20,8 +21,8 @@ export default function BizPresets({ 企业版, value, 套了, 套用, onSave, �
         {套了 ? (
           <span className="biz-preset-todo" role="status">
             已填入「{套了}」，还没保存
-            <SaveButton size="small" disabled={false} 做={onSave}>保存</SaveButton>
             <Button data-set-id="business.act.businesssettingstab1" size="small" type="text" onClick={放弃}>放弃</Button>
+            <CardSave><SaveButton size="small" disabled={false} 做={onSave}>保存</SaveButton></CardSave>
           </span>
         ) : (
           <i>把下面整组填好，还能再改</i>

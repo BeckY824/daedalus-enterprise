@@ -21,10 +21,10 @@
    直接画在点的那一项上、那块层先藏起来；新页一提交 .nav-pend 撤了，层已经在新的一项里（AppShell 的 去向）。
    收藏的客户 / 项目各管各的：点收藏不动主导航那一项（去的还是「客户」底下）。明亮下的发丝描边 + 软影并在上面 .rail-on-bg 那条里 */
 :root:root .rail-item:has(> .nav-pend), :root:root .rail-item:has(> .nav-pend):hover { background: var(--nav-on-bg); color: var(--nav-on-fg); }
-:root:root .rail-item:has(> .nav-pend) b { font-weight: 600; }
+:root:root .rail-item:has(> .nav-pend) b { font-weight: var(--fw-strong); }
 :root:root .rail:has(.rail-item > .nav-pend) .rail-on-bg { visibility: hidden; }
 :root:root .rail:has(.rail-item > .nav-pend) .rail-item.on:not(:has(> .nav-pend)) { color: var(--text-muted); }
-:root:root .rail:has(.rail-item > .nav-pend) .rail-item.on:not(:has(> .nav-pend)) b { font-weight: 500; }
+:root:root .rail:has(.rail-item > .nav-pend) .rail-item.on:not(:has(> .nav-pend)) b { font-weight: var(--fw-strong); }
 :root:root .rail-fav-i:has(> .nav-pend), :root:root .rail-fav-i:has(> .nav-pend):hover { background: var(--nav-on-bg); color: var(--nav-on-fg); }
 :root:root .rail-favs:has(.nav-pend) .rail-fav-i.on:not(:has(> .nav-pend)) { background: transparent; color: var(--ink-soft); box-shadow: none; }
 .ant-table-wrapper .ant-table-tbody > tr.row-going > td, .ant-table-wrapper .ant-table-tbody > tr:has(.nav-pend) > td { background: var(--brand-bg); }
@@ -69,7 +69,7 @@
 /* 补画像建议卡（D2）：浮在右下，层级在设置浮层和弹框之下，底边抬到 AI 浮标之上，手机跟着避开反馈提示条，12 项全出时卡内滚动 */
 .profile-suggest-float { position: fixed; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 160px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow-y: auto; box-shadow: var(--shadow-pop); background: var(--panel); outline: none; }
 .profile-suggest-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 12px; background: var(--panel); color: var(--text-muted); font-size: var(--fs-min); }
-.profile-suggest-close, .profile-suggest-one-close { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-title); line-height: 28px; cursor: pointer; }
+.profile-suggest-close, .profile-suggest-one-close { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-title); line-height: var(--lh-tight); cursor: pointer; }
 .profile-suggest-one-bar { display: flex; justify-content: flex-end; padding: 0 4px; background: var(--panel); }
 @media (max-width: 767px) { .profile-suggest-close, .profile-suggest-one-close { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; } .profile-suggest-head { padding-block: 0; } }
 /* 桌面卡宽 300（= 客户页右栏宽），不盖中栏「新建沟通」（1280 下钮 x862–950，卡左缘 964）；窄屏卡让出 AI 浮标（40 高 + 16 边 + 间距） */
@@ -87,7 +87,7 @@
 .cap-over-list { margin: 0; padding: 0; list-style: none; }
 .cap-over-row { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); min-width: 0; }
 .cap-over-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
-.cap-over-x { color: var(--warning-text); font-weight: 600; }
+.cap-over-x { color: var(--warning-text); font-weight: var(--fw-strong); }
 .cap-over-note { margin: var(--s3) 0 0; color: var(--text-muted); font-size: var(--fs-note); }
 
 /* 转让异议（12-22 第 2 阶段 A 段，/objections）：一行一条，名字长了一行省略号、悬停看全 */
@@ -108,7 +108,7 @@
 
 /* 离职交接页筛选行（E-805 第二阶段，projects/handover/HandoverView.tsx）：五个多选 + 清空；窄屏折行不横滚。级别小标签只在 ≤767 出（≥768 有级别列） */
 .ls-ho-silence { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; min-width: 0; }
-.ls-ho-silence-over { color: var(--warning-text); font-weight: 600; }
+.ls-ho-silence-over { color: var(--warning-text); font-weight: var(--fw-strong); }
 .ls-ho-card-focus { background: var(--brand-bg); scroll-margin-top: 16px; }
 .ls-ho-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; min-width: 0; }
 .ls-ho-filter-s.ant-select { flex: 1 1 140px; min-width: 0; max-width: 220px; }
@@ -122,6 +122,8 @@
 .nst-btn { max-width: 100%; min-width: 0; height: auto; padding: 0; color: inherit; line-height: inherit; }
 .nst-text { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nst-late { color: var(--danger); }
+/* 没填时间的「—」跟全站空值同色（T-1127 / D36）；三个类压过 antd 文字钮的色 */
+.nst-empty, :root:root .ant-btn.nst-btn.nst-empty.nst-empty { color: var(--empty-fg); }
 .nst-picker { position: absolute; inset: 0; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; border: 0; opacity: 0; pointer-events: none; }
 .nst-err { max-width: 12em; margin-left: 6px; overflow: hidden; color: var(--danger); font-size: var(--fs-note); text-overflow: ellipsis; white-space: nowrap; }
 
@@ -153,13 +155,13 @@
   }
   .m-bottom-tab {
     position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-    color: var(--text-muted); font-size: var(--fs-min); line-height: 1.2; text-decoration: none; -webkit-tap-highlight-color: transparent;
+    color: var(--text-muted); font-size: var(--fs-min); line-height: var(--lh-tight); text-decoration: none; -webkit-tap-highlight-color: transparent;
     background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer;
   }
   .m-bottom-tab .anticon { font-size: var(--ic); }
   .m-bottom-tab span:not(.anticon) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .m-bottom-tab.on { color: var(--brand); font-weight: 600; }
-  .m-bottom-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--text-muted); color: var(--on-ink); font-size: var(--fs-min); font-weight: 600; line-height: 16px; text-align: center; }
+  .m-bottom-tab.on { color: var(--brand); font-weight: var(--fw-strong); }
+  .m-bottom-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--text-muted); color: var(--on-ink); font-size: var(--fs-min); font-weight: var(--fw-strong); line-height: var(--lh-snug); text-align: center; }
   .m-bottom-badge-late { background: var(--danger); }
   /* 不加 !important（抬 padding 盖不过行内 padding）：正文末尾放一块底栏高的空位，滚到底最后一行不被挡；AI 浮标那几条 padding 照旧叠在它上面 */
   .has-bottom-nav .app-content:not(:has(.cli-composer-sticky))::after { content: ""; display: block; flex: none; height: var(--bnav-h); }
@@ -189,7 +191,7 @@
 .member-cap-num { width: 100%; }
 /* 场景引导浮层（7.1）：非阻断，固定右下，不盖遮罩；标题和说明各一行省略 */
 .guide-card { position: fixed; right: 16px; bottom: calc(120px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); padding: 10px 12px; box-sizing: border-box; background: var(--panel); border-radius: 10px; box-shadow: var(--shadow-pop); }
-.guide-card-t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guide-card-t { font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .guide-card-s { color: var(--text-muted); font-size: var(--fs-min); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .guide-card-video { width: 100%; max-width: 100%; }
 /* 补画像建议卡（.profile-suggest-float，有卡才渲染）和引导卡同在右下：补画像在页上时藏起引导卡 */
@@ -288,5 +290,19 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
 :root:root .m-nav .ant-drawer-body { padding: var(--s2) var(--s2) calc(var(--s4) + env(safe-area-inset-bottom)); }
 :root:root .m-nav .ant-menu { border-inline-end: 0; background: transparent; }
 :root:root .m-nav .ant-menu-item { height: var(--hit-touch); line-height: var(--hit-touch); margin: 0 0 var(--s1); width: 100%; border-radius: var(--r-ctl); }
-:root:root .m-nav .ant-menu-item-selected { background: var(--brand-bg); color: var(--brand-deep); font-weight: 600; }
+:root:root .m-nav .ant-menu-item-selected { background: var(--brand-bg); color: var(--brand-deep); font-weight: var(--fw-strong); }
 :root:root .m-nav .ant-drawer-close { min-width: var(--hit-touch); min-height: var(--hit-touch); }
+
+/* ---------- 手机字号（T-1101 c2）：正文 15、输入框 16 ----------
+   antd 不读 --fs-body：它的字号走自己的变量，按钮、卡片、弹层跟 --ant-font-size，表格另有一个组件变量。
+   输入框那条要压过 antd 的尺寸类（小号、大号）和页面里给输入框写的字号，所以垫两个 :root */
+@media (max-width: 767px) {
+  :root { --fs-body: 15px; }
+  :root:root .css-var-dd { --ant-font-size: var(--fs-body); }
+  /* 按钮、页签、下拉选项也有自己的组件变量（antd 算成了写死的 14） */
+  :root:root .css-var-dd.ant-btn { --ant-button-content-font-size: var(--fs-body); --ant-button-content-font-size-sm: var(--fs-body); }
+  :root:root .css-var-dd:is(.ant-tabs, .ant-tabs-css-var) { --ant-tabs-title-font-size: var(--fs-body); --ant-tabs-title-font-size-sm: var(--fs-body); }
+  :root:root .css-var-dd:is(.ant-select, .ant-select-css-var) { --ant-select-option-font-size: var(--fs-body); }
+  :root:root .css-var-dd.ant-table-css-var { --ant-table-cell-font-size: var(--fs-body); --ant-table-cell-font-size-md: var(--fs-body); --ant-table-cell-font-size-sm: var(--fs-body); }
+  :root:root :is(input, textarea, select, .ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-input-number-input, .ant-select, .ant-select-input, .ant-picker, .ant-picker-input > input) { font-size: var(--fs-input-m); }
+}

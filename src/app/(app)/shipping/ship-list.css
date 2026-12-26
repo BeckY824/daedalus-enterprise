@@ -6,6 +6,7 @@
 .slist-acts .ant-input { width: 200px; }
 .slist-acts .slist-note { flex: 1; min-width: 160px; }
 .slist-bar .slist-day { width: 160px; }
+.slist-date { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .slist-pick { display: flex; gap: 12px; align-items: flex-start; }
 .slist-main { min-width: 0; flex: 1; }
 .slist-err { color: var(--danger-text); }

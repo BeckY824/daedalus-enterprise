@@ -1271,7 +1271,7 @@ export default 看别人时收(function CustomersView({
       title: <span title={`按 ${f.sortCurrency || b.currency} 金额在全部筛选结果中排序，其他币种不相加`}>{签约叫(b)}金额</span>, 列名: `${签约叫(b)}金额`, key: "signedAmount", dataIndex: "signedAmount", width: 120, 默认: false,
       sorter: 金额可排 ? true : undefined,
       sortOrder: 金额排序 === "amount-asc" ? "ascend" : 金额排序 === "amount-desc" ? "descend" : null,
-      render: (v: number, r: CustomerRow) => (v > 0 ? <span style={{ fontWeight: 500 }}>{合计文字(签约各币(r))}</span> : <span className="muted">—</span>),
+      render: (v: number, r: CustomerRow) => (v > 0 ? <span style={{ fontWeight: 600 }}>{合计文字(签约各币(r))}</span> : <span className="muted">—</span>),
     } satisfies 列<CustomerRow>]),
     // 推荐人、渠道归属、渠道负责人：外贸不摆（推荐分佣链是教培那一套，外贸看来源）；企业版也不摆（10-28 去遗留 B2）
     ...(外贸 || 企业 ? [] : [
@@ -1337,7 +1337,7 @@ export default 看别人时收(function CustomersView({
                 <Button className="row-act" aria-label={`更多操作 ${叫(r)}`} type="text" size="small" icon={<MoreOutlined />} loading={编辑取中 === r.id} />
               </Dropdown>}
             </Space>
-            {公海里 && 能新建和领取 && 能领 && 领不回.has(r.id) && <div className="muted" style={{ fontSize: 12, lineHeight: "16px" }}>{原负责人不能领回提示}</div>}
+            {公海里 && 能新建和领取 && 能领 && 领不回.has(r.id) && <div className="muted" style={{ fontSize: 12, lineHeight: "var(--lh-snug)" }}>{原负责人不能领回提示}</div>}
           </div>
         );
       },
@@ -1656,8 +1656,8 @@ export default 看别人时收(function CustomersView({
               </Tag>
             )}
             <ListSearch
-              // 项目模式也搜我能看的项目名（2F，query.ts 项目名另比）；多个词用空格隔开、都要对上
-              placeholder={(外贸 ? `姓名 / 电话 / ${b.fields.school} / 联系人 / 邮箱 / 官网` : `姓名 / 电话 / ${b.fields.school} / ${b.fields.major} / 备注`) + (统一公海 ? " / 项目名" : "")}
+              // 项目模式也搜我能看的项目名（2F，query.ts 项目名另比）；多个词用空格隔开、都要对上。占位字只写头几项，写全 1280 宽放不下（T-1129）
+              placeholder={`姓名 / 电话 / ${b.fields.school}`}
               value={f.keyword}
               onChange={(v) => setF({ ...f, keyword: v })}
               onSearch={(v) => apply({ keyword: v })}

@@ -150,7 +150,7 @@ function ContactsView({
         <Space size={8}>
           <Avatar size={24} style={{ background: avatarColor(v), color: AVATAR_TEXT, fontSize: 12 }}>{initial(空显(v))}</Avatar>
           {/* 姓名可以空（11-17）：没填显示「—」 */}
-          <span style={{ fontWeight: 500 }}>{空显(v)}</span>
+          <span style={{ fontWeight: 600 }}>{空显(v)}</span>
           {r.isPrimary && (
             <Tag className="tag-key" style={{ margin: 0 }}>
               关键

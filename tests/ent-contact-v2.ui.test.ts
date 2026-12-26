@@ -367,7 +367,7 @@ it("号码在回收站里的客户上（审核 11-18 新建入口 P2-6）：没�
       expect(await 条.innerText()).toContain("这个号码在回收站里的客户上，本次没保存");
       expect(await page.evaluate(() => Reflect.get(window, "__存好") ?? null)).toBeNull();
       await 条.getByTestId("rescue-from-trash").click();
-      await page.locator(".ant-popconfirm").getByRole("button", { name: /捞\s*回/ }).click();
+      await page.locator(".csq").getByRole("button", { name: /捞\s*回/ }).click();
       await expect.poll(() => page.evaluate(() => Reflect.get(window, "__捞") ?? null)).toEqual({ 类型: "phone", 值: "13900000009" });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.getByLabel("姓名").fill("李四五");
@@ -523,3 +523,17 @@ for (const 宽 of [1280, 390]) {
     } finally { await page.close(); }
   });
 }
+
+it("T-1101 钮序：联系人挂靠的就地框一律取消在左、主钮在右（改说明、改到这位名下）", async () => {
+  const page = await open("__挂靠头");
+  try {
+    const 挂来 = page.locator("[data-t='挂来的']");
+    for (const [项, 主] of [["改说明", "存"], ["改到这位名下", "改"]]) {
+      await 挂来.getByRole("button", { name: "联系人 王五 的更多操作" }).click();
+      await page.locator(".ant-dropdown:not(.ant-dropdown-hidden)").getByRole("menuitem", { name: 项 }).click();
+      const 钮 = 挂来.locator(".rec-contact-form button");
+      expect((await 钮.allInnerTexts()).map((t) => t.replace(/\s/g, ""))).toEqual(["取消", 主]);
+      await 钮.first().click();
+    }
+  } finally { await page.close(); }
+});

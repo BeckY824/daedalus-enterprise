@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Alert, App, AutoComplete, Button, ConfigProvider, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
+import { Alert, AutoComplete, Button, ConfigProvider, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
 import { CheckOutlined, MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import CopyValue from "@/components/CopyValue";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -88,6 +88,7 @@ import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text"; import { InfoTip, WhyOff } from "@/components/SchemeC";
 import QuickDays from "@/components/QuickDays";
+import { useConsequence } from "@/components/ConsequenceDialog";
 const 草稿键 = "项目建档向导";
 const 时间格式 = "YYYY-MM-DD HH:mm";
 /** 向导第一行下面多加的一行号码：kind = ContactMethod.kind（customer-v2.ts 内置号码种类） */
@@ -471,7 +472,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 问 = useContactAsk({ customerId: 老客户?.id });
   // P-转-07：这次走 X-18、客户名下有同事的项目，会一起转走的先列出来（同分配弹窗、原客户页「新增项目」）
   const 问一起转 = useCarryConfirm();
-  const { modal: 弹框 } = App.useApp();
+  const [问后果, 后果框] = useConsequence();
   const [交中, set交中] = useState(false);
   const [建好了, set建好了] = useState(false);
   // 设计语言 E1（D14）：提交键统一叫「保存」（建好 → 保存、建好并分出去 → 保存并分出去、已建好 → 已保存）
@@ -701,7 +702,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     if (企业版 && d.客户.name.trim()) void 查名();
   };
 
-  const 确认终止 = () => new Promise<boolean>((done) => 弹框.confirm({ title: "确认终止这条线索？", content: 终止确认话, okText: "确认终止", cancelText: "再想想", onOk: () => done(true), onCancel: () => done(false) }));
+  const 确认终止 = () => 问后果({ 题: "确认终止这条线索？", 后果: [{ 标: "之后", 级: "危", 话: 终止确认话 }], 是: "确认终止", 否: "再想想", 做: () => undefined });
 
   // 点「建好」：按钮不变灰；缺的格就地标红、滚到第一格。号码、客户名没查过的先查（离开输入框就查了，这里兜底）
   const 点建好 = async () => {
@@ -1061,6 +1062,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   );
 
   return (
+    <>{后果框}
     <ConfigProvider componentDisabled={!!问.忙 || undefined}><div className="cr-sheet">
       {!弹窗 && (
         <PageHead
@@ -1428,7 +1430,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           </Button>
         )}
       </div>
-    </div></ConfigProvider>
+    </div></ConfigProvider></>
   );
 }
 

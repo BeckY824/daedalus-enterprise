@@ -161,6 +161,16 @@ describe("客户页记沟通", () => {
     expect(await prisma.customerPool.count({ where: { customerId: 客户 } })).toBe(1);
   });
 
+  it("[T-1155c] 能领但当不了负责人（总管理、客户名下有分出去的项目）：只说先分配给销售", async () => {
+    await 项目({ ownerId: 同事, creatorId: 同事, pooledAt: new Date(1_700_000_000_000) }); // 项目也在公海：没有能记的在推项目，领出来就算已分出
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事 } });
+    await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同事 } });
+    await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole: "director" } }); 忘掉企业版范围();
+    expect(((await 记()) as { error?: string }).error).toBe("这位客户在公海：先分配给销售，才能记沟通");
+    expect(((await 记({ 售后回访: true })) as { error?: string }).error).toBe("这位客户在公海，先分配给销售，再记售后回访");
+    expect(await prisma.followUp.count()).toBe(0);
+  });
+
   it("[T-0893] 公海按业务线开着：别线客户说由本线销售领取，不叫他去领；判不出线、没设线、本线、开关关着照旧", async () => {
     await 项目({ ownerId: 同事, creatorId: 同事 });
     await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事, bizLine: "内贸" } });

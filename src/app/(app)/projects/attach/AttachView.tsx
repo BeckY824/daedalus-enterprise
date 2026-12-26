@@ -7,7 +7,7 @@ import EmptyBlock from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
 import PageBack from "@/components/PageBack";
-import { dayjs } from "@/lib/utils";
+import { fmtDateTime } from "@/lib/utils";
 import type { 我的挂靠 } from "@/lib/enterprise/attach-approval";
 import type { 客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
 import { 卡内容 } from "../[id]/CustomerReadonlyCard";
@@ -17,7 +17,7 @@ import type { 重复咨询栏 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import UnbuiltCard from "./UnbuiltCard";
 import RepeatCards from "./RepeatCards";
 
-const 时刻 = (d: Date | string | null) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
+const 时刻 = (d: Date | string | null) => (d ? fmtDateTime(d) : "");
 const 省略 = { ellipsis: true } as const;
 
 /**

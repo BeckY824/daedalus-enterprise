@@ -24,9 +24,9 @@
 .set-sec { padding: var(--s4) 0; scroll-margin-top: var(--s4); }
 .set-sec:first-of-type { padding-top: 0; }
 .set-sec + .set-sec { border-top: 0; }
-.set-sec-h { margin: 0; font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+.set-sec-h { margin: 0; font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); }
 /* 段里的小标题（导入段的两块）；组织架构拆到各段后，一段里的几张卡之间留缝 */
-.set-sub-h { margin: var(--s4, 16px) 0 var(--s2, 8px); font-size: var(--fs-body); font-weight: 600; color: var(--ink); }
+.set-sub-h { margin: var(--s4, 16px) 0 var(--s2, 8px); font-size: var(--fs-body); font-weight: var(--fw-strong); color: var(--ink); }
 .org-tab { display: grid; gap: var(--s4, 16px); grid-template-columns: minmax(0, 1fr); }
 .org-tab:not(:has(> *)) { display: none; }
 .set-sec .org-tab + *, .set-sec * + .org-tab { margin-top: var(--s4, 16px); }
@@ -35,8 +35,8 @@
 .set-sec-sub { margin: 2px 0 var(--s3, 12px); font-size: var(--fs-note); color: var(--text-muted); }
 .set-sec-ph { display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: var(--fs-note); }
 .org-dept-group + .org-dept-group { margin-top: var(--s3, 12px); }
-.org-dept-h { margin: 0 0 6px; font-size: var(--fs-note); font-weight: 600; color: var(--text-muted); }
-.org-dept-h span { margin-left: 8px; font-weight: 400; color: var(--text-muted); }
+.org-dept-h { margin: 0 0 6px; font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--text-muted); }
+.org-dept-h span { margin-left: 8px; font-weight: var(--fw-regular); color: var(--text-muted); }
 
 @container (max-width: 720px) {
   .set { grid-template-columns: minmax(0, 1fr); --set-nav-h: 50px; }
@@ -76,12 +76,24 @@
 .set-perm-n { flex: none; color: var(--text-muted); font-size: var(--fs-min); }
 .set-lock-i { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding: 10px 2px; border-bottom: 1px solid var(--border, rgba(0,0,0,.06)); color: var(--text-muted); min-width: 0; }
 .set-lock-main { flex: 1 1 220px; min-width: 0; }
-.set-lock-name { color: var(--text); font-weight: 500; }
+.set-lock-name { color: var(--text); font-weight: var(--fw-strong); }
 .set-lock-d { font-size: var(--fs-min); overflow-wrap: anywhere; }
 .set-lock-sent { flex: none; color: var(--success); font-size: var(--fs-note); animation: set-pop var(--t) var(--ease-spring); }
 /* D16（设计语言 E4）：13 号小字用 --success（3.30:1）不过线，换 --success-text */
 :root:root .set-lock-sent { color: var(--success-text); }
 .set-lock-err { flex-basis: 100%; color: var(--danger); font-size: var(--fs-min); }
+/* 键盘跳焦点、滚到某一项时别停在浮条底下（页尾的空位由 SaveBar 量着垫） */
+html:has(.set-savebar), .set-body:has(> .set-savebar) { scroll-padding-bottom: 96px; }
+@media (max-width: 767px) { html:has(.set-savebar) { scroll-padding-bottom: 144px; } }
+.set-savebar { position: fixed; right: 32px; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); z-index: 20; display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px 16px; border-radius: var(--r-ctl); background: var(--surface); box-shadow: var(--shadow-pop); }
+.set-savebar .ant-btn { min-height: 40px; }
+.set-savebar { flex-wrap: wrap; justify-content: flex-end; }
+.set-savebar-own { padding-inline: 4px; }
+.set-savebar-fail { flex-basis: 100%; max-width: 520px; max-height: 40vh; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.set-savebar .set-savebar-fail .ant-btn { height: auto; max-width: 100%; padding-inline: 0; white-space: normal; text-align: start; }
+/* 右下角有 AI 浮标时让开：浮标 40 见方、离边 --s4，浮条右边再隔一个 --s4；手机上浮条本就在浮标上面，键盘抬浮标时跟着抬 */
+@media (min-width: 768px) { .has-ai-fab .set-savebar { right: calc(var(--s4) * 2 + 40px); } }
+@media (max-width: 767px) { .set-savebar { left: 8px; right: 8px; bottom: calc(72px + env(safe-area-inset-bottom, 0px) + var(--kb-lift, 0px)); } .set-savebar > span[role="status"]:first-child { flex: 1; min-width: 0; } }
 .set-leave { position: sticky; top: calc(var(--m-top-h, 0px) + var(--set-nav-h, 0px)); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: var(--s3, 12px); padding: 8px 12px; border-radius: var(--r-ctl); background: var(--warning-bg); color: var(--warning-text); font-size: var(--fs-note); }
 /*
   单栏（正文 <720 / ≤767）时 .set-nav 也吸顶（手机在顶栏 --m-top-h 底下，没有顶栏是 0），.set-leave 同样吸顶会整条盖住导航。取舍：只降 z-index 的话提示条会反过来被导航压住、看不见；
@@ -145,7 +157,7 @@
 .ant-alert.ml-tip { margin-bottom: 14px; } /* 带上 .ant-alert：antd 后注入的 margin: 0 同权重会盖掉单独一个类 */
 /* 长说明收起：只露一句，点开看全 */
 .set-more { margin-bottom: 12px; color: var(--text-muted); }
-.set-more > summary { width: fit-content; min-height: var(--hit); line-height: 28px; cursor: pointer; color: var(--brand); }
+.set-more > summary { width: fit-content; min-height: var(--hit); line-height: var(--ctl-h-sm); cursor: pointer; color: var(--brand); }
 .set-more > p { margin: 4px 0 8px; overflow-wrap: anywhere; }
 @media (max-width: 767px), (pointer: coarse) { .set-more > summary { min-height: var(--hit-touch); line-height: var(--hit-touch); } }
 .ml-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2, 8px); margin-bottom: 12px; min-width: 0; }
@@ -155,7 +167,6 @@
 .ml-count { color: var(--ink-soft); font-size: var(--fs-note); min-width: 0; overflow-wrap: anywhere; }
 .ml-cell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-tag { margin: 0; }
-.ml-right .ml-cell { text-align: right; }
 @media (max-width: 767px) {
   .ml-range, .ml-search, .ml-type { flex-basis: 100%; max-width: none; }
 }
@@ -221,7 +232,7 @@
 .set .set-body .ant-card.ant-card-bordered { border: 0; box-shadow: none; background: transparent; border-radius: 0; }
 .set .set-body .ant-card > .ant-card-head { min-height: 0; padding: 0; border-bottom-width: 0; margin-bottom: var(--s2, 8px); }
 .set .set-body .ant-card .ant-card-head-wrapper { gap: var(--s2, 8px); }
-.set .set-body .ant-card .ant-card-head-title { padding: 0; font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+.set .set-body .ant-card .ant-card-head-title { padding: 0; font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); }
 .set .set-body .ant-card > .ant-card-body { padding: 0; }
 .set .set-body .ant-card .ant-card-extra { padding: 0; font-size: var(--fs-note); }
 .set .set-body .ant-card + .ant-card,
@@ -239,7 +250,7 @@
 
 /* E-1026 业务配置栏里的「字段选项」一块（企业选项字典，EntDictSection） */
 .ent-dict-sec { display: grid; gap: 8px; min-width: 0; margin-top: 16px; }
-.ent-dict-sec-head { font-weight: 600; }
+.ent-dict-sec-head { font-weight: var(--fw-strong); }
 .ent-dict-sec-note { color: var(--text-muted); }
 .ent-dict-anchor { min-width: 0; }
 /* 授权信息（2.2）：只读卡，窄屏不撑出 */
@@ -254,7 +265,7 @@
 
 /* 接收设置·本人开关（ReceiveBlock，E-1141） */
 .receive-block { margin-top: 28px; max-width: 380px; }
-.receive-title { font-size: var(--fs-section); font-weight: 600; margin-bottom: 4px; }
+.receive-title { font-size: var(--fs-section); font-weight: var(--fw-strong); margin-bottom: 4px; }
 .receive-note { font-size: var(--fs-note); margin-bottom: 12px; }
 .receive-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .receive-row:last-of-type { margin-bottom: 0; }
@@ -286,13 +297,13 @@
 /* 接收日历（付费档，T-0423） */
 .receive-cal { margin-top: 12px; }
 .receive-cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.receive-cal-month { font-weight: 600; flex: 1; text-align: center; }
+.receive-cal-month { font-weight: var(--fw-strong); flex: 1; text-align: center; }
 .receive-cal-nav, .receive-cal-gear { border: 1px solid var(--line); background: transparent; color: inherit; border-radius: var(--r-ctl); padding: 2px 10px; cursor: pointer; }
 .receive-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .receive-cal-wd { text-align: center; font-size: var(--fs-note); color: var(--text-muted); }
 .receive-cal-day { aspect-ratio: 1; border: 1px solid transparent; background: var(--brand-bg); color: var(--brand-deep); border-radius: var(--r-ctl); cursor: pointer; }
 .receive-cal-day[data-on="0"] { background: transparent; border-color: var(--line); color: var(--text-muted); }
-.receive-cal-day[data-today="1"] { font-weight: 700; }
+.receive-cal-day[data-today="1"] { font-weight: var(--fw-strong); }
 .receive-cal-day:disabled { cursor: default; }
 .receive-cal-set { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 12px; margin-bottom: 12px; }
 .receive-leave { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
@@ -347,4 +358,27 @@
   .ent-dict-cols { grid-template-columns: minmax(0, 1fr); }
   .ent-dict[data-in="0"] .ent-dict-main, .ent-dict[data-in="1"] .ent-dict-nav { display: none; }
   .ent-dict-back.ant-btn { display: inline-flex; }
+}
+
+/* 参与名单（定稿 3c）：搜姓名 + 两个筛选 + 部门路径列；窄处一人一块、不横滚 */
+.org-lead-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2, 8px); margin-bottom: var(--s2, 8px); }
+.org-lead-bar-title { font-weight: var(--fw-strong); margin-inline-end: auto; }
+.org-lead-bar .org-lead-search { width: 160px; }
+.org-lead-bar .org-lead-pick { min-width: 112px; }
+.org-lead-list { container: org-lead / inline-size; }
+.org-lead-list .org-lead-assign { width: 100%; }
+.org-lead-list th, .org-lead-list td { white-space: normal; }
+.org-lead-list td.org-lead-dept { min-width: 6em; max-width: 12em; overflow-wrap: anywhere; }
+@container org-lead (max-width: 760px) {
+  .org-lead-list .org-lead-assign, .org-lead-list tbody, .org-lead-list tr, .org-lead-list tbody th, .org-lead-list td { display: block; min-width: 0; max-width: none; }
+  .org-lead-list thead { display: none; }
+  .org-lead-list tr { padding: var(--s2, 8px) 0; border-bottom: 1px solid var(--border); }
+  .org-lead-list td.org-lead-dept { max-width: none; }
+  .org-lead-list td::before { content: attr(data-label); display: inline-block; min-width: 6.5em; color: var(--text-muted); }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .org-lead-bar .org-lead-search, .org-lead-bar .org-lead-pick { flex: 1 1 100%; min-height: var(--hit-touch); }
+  .org-lead-list .org-lead-assign .ant-segmented .ant-segmented-item-label { min-height: var(--hit-touch); line-height: var(--hit-touch); min-width: var(--hit-touch); }
+  .org-lead-list .ant-input-number { min-height: var(--hit-touch); }
+  .org-lead-list .ant-input-number-input { height: calc(var(--hit-touch) - 2px); }
 }

@@ -22,7 +22,7 @@
 
 /* T-0266：说明条（蓝点）不再贴着卡左边：补回左右内边距，点不再被卡边裁掉；左栏当前组只在底下那项上亮，组名不再另外变蓝 */
 .set .set-body .ant-alert.ant-alert-info { padding-inline: 12px; }
-.set .set-nav .set-nav-grp[aria-current="true"] b { color: var(--ink); font-weight: 600; }
+.set .set-nav .set-nav-grp[aria-current="true"] b { color: var(--ink); font-weight: var(--fw-strong); }
 
 /* T-0267：回收站行距放松；已并入的（按钮都灰着）沉到最后并淡一点 */
 .set-trash-table .ant-table-tbody > tr > td { padding-block: 16px; }

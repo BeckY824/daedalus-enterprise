@@ -6,6 +6,10 @@ import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import * as 库 from "@/lib/project/finance-board/platform-db";
 import { 读平台单 } from "@/lib/project/finance-board/platform-read";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
 
 type 我 = Parameters<typeof 库.标平台单>[0];
 async function 做<T extends 库.结果>(fn: (me: 我) => Promise<T>) {
@@ -22,7 +26,17 @@ export async function 读平台单Action(projectId: string) {
   return 读平台单(await requireUser(), String(projectId ?? ""));
 }
 export async function 读平台总账Action() {
-  return 库.读平台总账(await requireUser());
+  const me = await requireUser();
+  return 总账打码(me.id, await 库.读平台总账(me));
+}
+/** 订单行只带项目编号（自己的 id 会被当成批次号兜底），按项目查到客户再判要不要打（T-1099） */
+async function 总账打码(userId: string, 账: Awaited<ReturnType<typeof 库.读平台总账>>) {
+  const 打 = await 名字打码器(userId);
+  if (!账 || !打.要打) return 账;
+  const ids = [...账.批次.flatMap((b) => b.订单), ...账.没进批次].map((x) => x.projectId);
+  const 客 = new Map((await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } })))).map((p) => [p.id, p.customerId]));
+  const 单 = <T extends { projectId: string; name: string }>(x: T): T => ({ ...x, name: 打.名(x.name, 客.get(x.projectId)) });
+  return { ...账, 批次: 账.批次.map((b) => ({ ...b, 订单: b.订单.map(单) })), 没进批次: 账.没进批次.map(单) };
 }
 export async function 标平台单Action(projectId: string, 是: boolean) { return 做((me) => 库.标平台单(me, projectId, 是 === true)); }
 export async function 填订单金额Action(projectId: string, x: { amount: number; currency: string; 看到金额?: number | null; 看到币种?: string }) { return 做((me) => 库.填订单金额(me, projectId, x)); }

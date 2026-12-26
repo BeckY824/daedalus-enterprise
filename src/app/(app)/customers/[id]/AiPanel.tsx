@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button, Input, Alert, Typography, Tooltip, Dropdown } from "antd";
-import { ThunderboltOutlined, ReloadOutlined, CopyOutlined, ArrowUpOutlined, DownOutlined, EditOutlined } from "@ant-design/icons";
+import { ThunderboltOutlined, ReloadOutlined, CopyOutlined, ArrowUpOutlined, DownOutlined, EditOutlined, LockOutlined } from "@ant-design/icons";
 import { motion, AnimatePresence } from "motion/react";
 import type { CustomerBrief, BriefRecord } from "@/lib/ai-draft";
 import { useBusiness } from "@/lib/business-client";
+import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { useJob, setJobValue, clearJob, getJob } from "@/lib/ai-jobs";
 import { runStream, type StreamJob } from "@/lib/ai-stream";
 import AiStatus from "@/components/AiStatus";
@@ -46,6 +47,7 @@ export default function AiPanel({
   不背调 = false,
   背调另放 = false,
   上次背调,
+  AI写不了话,
 }: {
   customerId: string;
   /** 客户全称（企业版可能空着）：只给背调认对象用 */
@@ -73,6 +75,8 @@ export default function AiPanel({
   背调另放?: boolean;
   /** 详情页渲染时带下来的上一次背调（11-22 C3，useCustomerResearch 的 上次初值）；不给 = 进页自己取 */
   上次背调?: 最近背调结果;
+  /** U218：服务端 AI写不了 的话（只读账号 / 切换视图），输入框下常显一行 */
+  AI写不了话?: string | null;
 }) {
   const b = useBusiness();
   const 企业 = 企业版 ?? 简报叫 === "智能总结";
@@ -297,6 +301,13 @@ export default function AiPanel({
           </Dropdown>
         </div>
       </div>
+
+      {AI写不了话 && (
+        <div className="cli-ro" role="note">
+          <LockOutlined />
+          {AI写不了话 === 视图只读话 ? 视图只读话 : "只读账号能问，不能让 AI 记录或修改"}
+        </div>
+      )}
 
       {[
         { kind: "wakeup" as const, job: wakeupJob, title: "跟进话术草稿", 在做: `读 ${叫} 的跟进，起草一段能直接发的微信` },

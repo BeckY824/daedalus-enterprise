@@ -192,7 +192,7 @@ export default function DataShell({
             // 「任务」也明写 tab=todo：地址栏里留着 view= 时，不写会被当成要看数（读页签）。
             // 换页签从第一页看起（p 几个页签共用）；各页签自己的筛选（f / kind / bs / t）留着，切回来还在
             onChange={(k) => 换页签(k)}
-            // 内容在下面由服务端给，Tabs 只当导航；面板不滑（crm-motion-rules：减弱动态不许位移），下划线的移动在 globals.css 里按减弱动态关掉
+            // 内容在下面由服务端给，Tabs 只当导航；面板不滑（crm-motion-rules：减弱动态不许位移），样子是胶囊、下划线不显示（06-visual-system.css）
             animated={{ inkBar: true, tabPane: false }}
             items={复盘页签们.map((k) => ({ key: k, label: <span onMouseEnter={() => 预取(读页签(k))}>{复盘页签叫法[k]}</span> }))}
           />

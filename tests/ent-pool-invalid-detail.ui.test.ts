@@ -50,13 +50,13 @@ beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司'.repeat(6);
     const users=[{id:'qa',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张',email:'s2',role:'SALES',active:true}];
-    const 项目们=[{id:'p1',name:'项目一',phase:'线索',node:'初次接触',result:null,pooledAt:'2026-11-01T00:00:00.000Z',amount:0,currency:'CNY'}];
+    const 项目们=[{id:'p1',name:'项目一',phase:'线索',node:'初次接触',result:null,pooledAt:'2000-11-01T00:00:00.000Z',amount:0,currency:'CNY'}];
     const 项目={跟进去处:[],待办计划:[],followUps:[]};
     // 恢复无效 = 页面递进来的服务端动作（pool/actions 恢复有效客户）；window.__恢复回 换回什么
     const 恢复=async(ids)=>{(window.__恢复??=[]).push(ids);await new Promise(r=>setTimeout(r,30));return window.__恢复回??{ok:true,updated:1,unchanged:0}};
     const 驳回=async(id,理由)=>{(window.__驳回??=[]).push([id,理由]);await new Promise(r=>setTimeout(r,30));return window.__驳回回??{ok:true,提示:'已驳回，并通知了 1 位申请人'}};
-    window.__render=({无效,能恢复,能领=true,管理员只读=false,能驳回=false})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'><nav className='rail' aria-label='主导航'/><main className='main app-content' style={{padding:'22px 26px'}}><div>
-      <Record customer={{id:'a',extra:null,name:长,phone:'13800138000',school:长,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'',salesOwnerName:'原负责人'+长,signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z',pool:{reason:'手动',...(无效?{无效:true}:{})}}} contacts={[]} contracts={[]} opportunities={[]} tasks={[]} plan={null} users={users} channels={[]} aiEnabled={false} followUpsHasMore={false} 项目们={项目们} 参与项目们={[]} 关联们={[]} 旺旺们={[]} 企业版 能领={能领} 管理员只读={管理员只读} 恢复无效={能恢复?恢复:undefined} 驳回申请={能驳回?驳回:undefined} {...项目}/>
+    window.__render=({无效,能恢复,能领=true,管理员只读=false,能驳回=false,认领评级,手机=false})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className={手机?undefined:'shell'}>{!手机&&<nav className='rail' aria-label='主导航'/>}<main className='main app-content' style={{padding:手机?16:'22px 26px'}}><div>
+      <Record 认领评级={认领评级} customer={{id:'a',extra:null,name:长,phone:'13800138000',school:长,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'',salesOwnerName:'原负责人'+长,signedAmount:0,updatedAt:'2000-01-01T02:00:00.000Z',pool:{reason:'手动',...(无效?{无效:true}:{})}}} contacts={[]} contracts={[]} opportunities={[]} tasks={[]} plan={null} users={users} channels={[]} aiEnabled={false} followUpsHasMore={false} 项目们={项目们} 参与项目们={[]} 关联们={[]} 旺旺们={[]} 企业版 能领={能领} 管理员只读={管理员只读} 恢复无效={能恢复?恢复:undefined} 驳回申请={能驳回?驳回:undefined} {...项目}/>
     </div></main></div></BusinessProvider></App></ConfigProvider>);
   `, 详情桩);
   browser = await chromium.launch();
@@ -177,4 +177,25 @@ it("[E-599 二] 能恢复且有待处理申请：多一颗「驳回申请」，�
   }
   const { page } = await 开({ 无效: true, 能恢复: true }, 1280);
   try { expect(await page.getByTestId("reject-restore").count()).toBe(0); } finally { await page.close(); }
+});
+
+it("[T-1176] 认领评级：页头只放小标、不带理由；390 宽「领取」「恢复」点得到；没给评级（开关关着等）没有小标", async () => {
+  const 评级 = { 级: "A", 分: 82, 理由: "近期有明确回复，联系方式齐全，可以优先认领跟进".repeat(3), 依据: [], 先核对: false };
+  const 小标 = (page: Page) => page.locator(".rec-pool").getByRole("button", { name: "认领评级 A" });
+  for (const [参, 钮] of [[{ 无效: false }, 领取钮], [{ 无效: true, 能恢复: true }, 恢复钮]] as const) {
+    const { page, errors } = await 开({ ...参, 认领评级: 评级, 手机: true }, 390);
+    try {
+      expect(await 小标(page).count()).toBe(1);
+      expect(await page.locator(".rec-pool .pool-why").count()).toBe(0);
+      expect(await page.locator(".rec-pool").innerText()).not.toContain("优先认领跟进");
+      await 钮(page).scrollIntoViewIfNeeded();
+      expect(await 钮(page).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      })).toBe(true);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+  const { page } = await 开({ 无效: false }, 390);
+  try { expect(await page.locator(".rec-pool").getByRole("button", { name: /认领评级/ }).count()).toBe(0); } finally { await page.close(); }
 });

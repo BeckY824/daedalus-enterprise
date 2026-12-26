@@ -94,7 +94,7 @@ function Body({
     <div data-testid="lead-convert-follow">
       {稿.提示}
       <p className="muted" style={{ marginTop: 0 }}>{说明}</p>
-      <p style={{ fontWeight: 500 }}>首条跟进：这次和对方聊了什么</p>
+      <p style={{ fontWeight: 600 }}>首条跟进：这次和对方聊了什么</p>
       {行("沟通方式", (
         <FollowMethodSelect 没存上={{ 话: 没存上, 补法: "先在这条线索上填好手机号" }} style={{ width: "100%" }} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
       ), true)}

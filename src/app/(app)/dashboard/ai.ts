@@ -14,6 +14,7 @@ import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
@@ -81,13 +82,13 @@ async function 起草唤醒话术(input: {
 
   const prompt = `你替销售「${user.name}」起草一条发给${b.customer}的消息（会从微信、WhatsApp 或邮件发出），用来重新接上中断的沟通。落款或自称一律用「${user.name}」，不要编别的名字或机构名。
 
-${b.customer}：${公海名打码(全称或显名(customer), 公)}${customer.grade ? `（${customer.grade}）` : ""}，跟进状态「${statusLabel(b, customer.followStatus)}」，决策状态「${statusLabel(b, customer.decisionStatus)}」
+${b.customer}：${(await 名字打码器(user.id)).名(公海名打码(全称或显名(customer), 公), input.customerId)}${customer.grade ? `（${customer.grade}）` : ""}，跟进状态「${statusLabel(b, customer.followStatus)}」，决策状态「${statusLabel(b, customer.decisionStatus)}」
 唤醒原因：${input.reason.slice(0, 100)}
 备注：${(打(customer.remark) || "无").slice(0, 100)}
 最近的跟进记录（新→旧；带「原文」的是当时的聊天记录原话）：
 ${timeline}
 
-要求：${风格要求(input.风格)}；自然、像人写的，不像群发；从上次聊到的具体话题切入（有记录就必须用）；给一个轻量的由头（发资料、问近况、约个时间），不硬推销、不催单；禁止编造没聊过的内容。
+要求：${风格要求(input.风格)}；自然、像人写的，不像群发；从上次聊到的具体话题切入（有记录就必须用）；给一个轻量的由头（发资料、问近况、约个时间），不硬推销、不催单；称呼里不要带号码，名字中间带星号（如 138****）的那段是遮住的号码，一个字都不要写进消息；禁止编造没聊过的内容。
 输出严格 JSON：{"message": "..."}`;
 
   try {

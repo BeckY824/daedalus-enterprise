@@ -167,7 +167,7 @@ it("企业版项目模式（P14 → U-客户-03）：没有记录输入、沟通
     expect(await page.locator("textarea").count()).toBe(0);
     expect(await 沟通卡头.locator(".ant-card-head-title").textContent()).toMatch(/^沟通记录（\d+\+?）$/);
     // 照图 04（10-31）：灰底方式 + 时间一行，下面内容、蓝色「项目：名」
-    expect(await page.locator(".rec-sum-item .rec-sum-type").count()).toBeGreaterThan(0);
+    expect(await page.locator(".rec-sum-item .proj-fu-way").count()).toBeGreaterThan(0);
     const 项目链 = page.locator(".rec-sum-proj");
     expect(await 项目链.count()).toBe(1);
     expect(await 项目链.getAttribute("href")).toBe("/projects/p1#project-follow");
@@ -287,12 +287,14 @@ it("本人售后那条：项目名不是链接、能传附件、限时内摆「�
       await 条.waitFor();
       expect(await 条.locator(".rec-sum-proj").innerText()).toBe("项目：交付项目甲");
       expect(await 条.locator("a.rec-sum-proj, a .rec-sum-proj").count()).toBe(0);
-      const 修改 = 条.locator("[data-testid='follow-own-edit']");
+      // 本人限时改收在这一条的 ⋮ 里（和项目页同一个组件，T-1127）
+      const 修改 = 条.getByRole("button", { name: "这条沟通的更多操作" });
       const 加 = 条.getByRole("button", { name: /加截图/ });
       if (!视图中) {
         // 首帧不摆（水合对得上），量完钟才摆
         await expect.poll(() => 修改.count()).toBe(1);
-        expect(await 修改.innerText()).toMatch(/^修改（\d{2}:\d{2} 前可改）$/);
+        await 修改.click();
+        expect(await page.getByRole("menuitem").allInnerTexts()).toEqual([expect.stringMatching(/^修改（\d{2}:\d{2} 前可改）$/)]);
         expect(await 加.count()).toBe(1);
       } else {
         // 等一会儿（让 useOwnEditUntil 的钟走一轮）再看：照旧不摆
@@ -313,7 +315,7 @@ it.each([390, 768, 1024, 1199, 1200, 1240, 1280, 1440, 1536])("沟通汇总行�
   const page = await open(true, w, true, { followUps: [条("f7", { afterSale: true }), 条("f8", {})], 只读: true });
   try {
     for (const id of ["f7", "f8"]) {
-      const 头 = page.locator(`#fu-${id} .rec-tl-head`);
+      const 头 = page.locator(`#fu-${id} .proj-fu-m`);
       await 头.waitFor();
       const 量 = await 头.evaluate((h) => {
         const hr = h.getBoundingClientRect();
@@ -322,20 +324,20 @@ it.each([390, 768, 1024, 1199, 1200, 1240, 1280, 1440, 1536])("沟通汇总行�
         return {
           高: hr.height,
           顶差: Math.max(...顶) - Math.min(...顶),
-          完整: 子.filter((e) => !e.classList.contains("rec-sum-type")).map((e) => ({ 字: e.textContent, 全: e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= hr.right + 1 })),
+          完整: [...子.filter((e) => !e.classList.contains("proj-fu-l")), ...h.querySelectorAll(".proj-fu-as, .ant-tag")].map((e) => ({ 字: e.textContent, 全: e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().right <= hr.right + 1 })),
         };
       });
       expect(量.顶差, `${id} 一行`).toBeLessThanOrEqual(4);
       expect(量.高, `${id} 一行高`).toBeLessThanOrEqual(30);
       for (const x of 量.完整) expect(x, `${id}「${x.字}」完整`).toEqual({ 字: x.字, 全: true });
-      expect(await 头.locator(".rec-sum-type").getAttribute("title")).toBe(长方式);
+      expect(await 头.locator(".proj-fu-l").getAttribute("title")).toContain(长方式);
     }
-    const 头 = page.locator("#fu-f7 .rec-tl-head");
+    const 头 = page.locator("#fu-f7 .proj-fu-m");
     const x = (sel: string) => 头.locator(sel).first().evaluate((e) => e.getBoundingClientRect().left);
     if (w === 390) {
-      expect(await 头.locator(".rec-sum-type").evaluate((e) => [getComputedStyle(e).textOverflow, e.scrollWidth > e.clientWidth])).toEqual(["ellipsis", true]);
-      expect(await x("[data-testid='follow-after-sale']")).toBeLessThan(await x(".rec-sum-type"));
-    } else expect(await x("[data-testid='follow-after-sale']")).toBeGreaterThan(await x(".rec-sum-type"));
+      expect(await 头.locator(".proj-fu-way").evaluate((e) => [getComputedStyle(e).textOverflow, e.scrollWidth > e.clientWidth])).toEqual(["ellipsis", true]);
+      expect(await x("[data-testid='follow-after-sale']")).toBeLessThan(await x(".proj-fu-way"));
+    } else expect(await x("[data-testid='follow-after-sale']")).toBeGreaterThan(await x(".proj-fu-way"));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
   } finally { await page.close(); }
 });

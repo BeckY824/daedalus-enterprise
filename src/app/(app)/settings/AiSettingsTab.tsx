@@ -1,5 +1,6 @@
 "use client";
 
+import { DirtyMark } from "./SaveBar";
 import { useSettingsNote } from "./InlineNote";
 import AsrCard from "./AsrCard";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -61,6 +62,8 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
   const [form] = Form.useForm<{ providerId: string; baseUrl: string; model: string; apiKey?: string }>();
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
+  /* 表单动过还没存（浮条计数 + 离开提示） */
+  const [动过, set动过] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   /**
@@ -85,6 +88,7 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
   /** 换一家：地址和模型跟着换成那家的默认值，不用人去查 */
   function 选服务商(id: string) {
     setProviderId(id);
+    set动过(true); // 这一格在表单外，不进 onValuesChange
     setTestResult(null);
     const p = PROVIDERS.find((x) => x.id === id);
     if (p) form.setFieldsValue({ baseUrl: p.baseUrl, model: p.models[0].id });
@@ -150,6 +154,7 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
       if (res.ok) {
         就地.success("已保存，AI 功能已按新配置生效");
         form.setFieldValue("apiKey", "");
+        set动过(false);
         router.refresh();
       } else 就地.error(res.error);
     } catch (error) {
@@ -242,12 +247,14 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
         </Radio>
       </Radio.Group>
 
+      <DirtyMark k="ai-llm" n={用自己的 && 动过 ? 1 : 0} 动作="单独" />
       {用自己的 && (
         <Form
           form={form}
           layout="vertical"
           initialValues={{ baseUrl: llm.source === "ui" ? llm.baseUrl : "", model: 初始模型 }}
-          onValuesChange={() => setTestResult(null)}
+          data-own-save="ai-llm"
+          onValuesChange={() => { set动过(true); setTestResult(null); }}
         >
           {/* 这一项不受 Form 管（值在外面的 state 里），所以 antd 不会替它把 label 绑上去，
               自己补一个无障碍名字：读屏和 e2e 都按它找 */}
@@ -307,17 +314,17 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
           </Form.Item>
 
           <Space wrap>
+            {llm.source === "ui" && (
+              <Button data-set-id="ai.act.aisettingstab2" danger type="text" onClick={删Key}>
+                删掉这把 Key
+              </Button>
+            )}
             <Button data-set-id="ai.test" onClick={onTest} loading={testing} disabled={视图中} title={视图中 ? 视图外部话 : undefined}>
               测试连接
             </Button>
             <Button data-set-id="ai.act.aisettingstab1" type="primary" onClick={onSave} loading={saving}>
               保存
             </Button>
-            {llm.source === "ui" && (
-              <Button data-set-id="ai.act.aisettingstab2" danger type="text" onClick={删Key}>
-                删掉这把 Key
-              </Button>
-            )}
           </Space>
         </Form>
       )}

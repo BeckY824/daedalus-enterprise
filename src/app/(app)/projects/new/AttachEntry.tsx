@@ -23,8 +23,8 @@ export const 负责人说法 = (r: 负责人露出) => [r.姓名, r.级别, r.�
 export function 我名下入口({ 客户id, 记到 }: { 客户id: string; 记到?: () => void }) {
   return (
     <Space size={8} wrap>
-      {记到 && <Button size="small" type="primary" data-testid="attach-to-mine" onClick={记到}>记到这位客户上</Button>}
       <Link href={`/customers/${客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>
+      {记到 && <Button size="small" type="primary" data-testid="attach-to-mine" onClick={记到}>记到这位客户上</Button>}
       {记到 && <span className="cr-hint">项目和这次沟通记到这位客户上，不新建客户；联系人和号码不带过去</span>}
     </Space>
   );
@@ -80,8 +80,8 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
       </div>
       <Space size={8} wrap>
         {露出.客户id && !不给打开 && <Link href={`/customers/${露出.客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
-        <WhyOff why={已选 && "已经选过了"}><Button size="small" type="primary" data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button></WhyOff>
         {!名撞 && <WhyOff why={已选 && "已经选过了"}><Button size="small" data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button></WhyOff>}
+        <WhyOff why={已选 && "已经选过了"}><Button size="small" type="primary" data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button></WhyOff>
       </Space>
       {选否 && !已选 && (
         <Space size={8} wrap>

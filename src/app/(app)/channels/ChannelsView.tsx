@@ -206,7 +206,7 @@ function ChannelsView({
   const 两层 = 开两层;
   /** 统计按两层看（P-渠道-01 附.5）：按子渠道一行（原样）/ 按主渠道并成一行；只有两层时才有这个切换 */
   const [按主看, set按主看] = useListKeep("list-keep:channels:by-main", false);
-  // 看板也吃这一份：列表剩几个渠道，看板就按这几个算
+  // 只管列表：总览按全部渠道算（T-1179）
   const rows = useMemo(() => {
     const 筛过 = 筛渠道(全部行, { kw, attr, ownerId, active, creator });
     return 主 ? 筛过.filter((r) => r.mainId === 主) : 筛过;
@@ -745,7 +745,9 @@ function ChannelsView({
       options={[{ value: "子", label: "按子渠道" }, { value: "主", label: "按主渠道" }]}
     />
   ) : null;
-  const 有看板 = Boolean(看板底数 && rows.length > 0);
+  const 有看板 = Boolean(看板底数 && 全部行.length > 0);
+  /* 总览按全部渠道算（去掉历史专用），不跟筛选；记住同一份数组，筛选时总览不重算、不重画动画 */
+  const 总览行 = useMemo(() => 全部行.filter((r) => !r.历史专用), [全部行]);
   const 列表时段说明 = 有期 ? "项目、线索按这段时间新建的算；商机、订单、成交按到达该阶段的时间算（同看板），点开商机、订单看全部时间的；投入按投入日期；累计运营天数不分时段。在上方看板切换" : "全部时间；在上方看板切换时段";
   /* 设计语言 C-A1 C-新1：口径切换和时段一样改的是下面所有数，挪进看板头；没看板（筛空了）时留在标题旁，免得切不回来 */
   const 口径进看板 = 有看板;
@@ -758,8 +760,8 @@ function ChannelsView({
   // 待认领（E-564）不进任何一格统计，在这一行说一句有多少没算；按筛过的行加
   const 待认领合计 = rows.reduce((n, r) => n + (统计(r).待认领 ?? 0), 0);
   /* 看板 + 下面一行写明列表按哪一段算（2D）：看板可能很高，滚到列表时看不到看板上的档，这一行贴着表格说 */
-  const 看板块 = 看板底数 && rows.length > 0 ? (
-      <ChannelDash 渠道们={rows.filter((r) => !r.历史专用)} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={Boolean(ownerId)} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} 取名单={取名单} />
+  const 看板块 = 看板底数 && 全部行.length > 0 ? (
+      <ChannelDash 渠道们={总览行} 底数={看板底数} 主渠道们={主渠道们.filter((m) => !是历史渠道(m.category))} 按主看={两层 && 按主看} 段={看板段} 期={期} 改期={set期} 改忙={set看板忙} 公海={公海} 筛了负责人={false} 能录={能录} 看详情={看详情} 口径={口径进看板 ? 看板口径 : undefined} 取名单={取名单} />
   ) : undefined;
   /* 设计语言 C-A2 · C3：统计说明在表格那一块最上面「渠道（N）· 统计：本月 · …」，时段换了跟着写；按哪种时间算那句长话进「?」悬停（触屏点开） */
   const 列表头 = 看板块 ? (
@@ -777,7 +779,7 @@ function ChannelsView({
   const 筛选条 = (
     <Space wrap size={[10, 10]}>
       <Input
-        style={{ width: 240, maxWidth: "100%" }}
+        className="chan-kw"
         placeholder="搜索渠道全称、名称、属性"
         prefix={<SearchOutlined style={{ color: "var(--text-muted)" }} />}
         value={kw}
@@ -835,7 +837,7 @@ function ChannelsView({
           行={主行们}
           行类={(r) => (r.active ? undefined : "row-off")}
           汇总={看板块}
-          表头={列表头} 白底="分块"
+          表头={列表头} 白底="分块" 筛选在表头下
           加载中={等自定义}
           空态={{ title: "还没有渠道", hint: "先建主渠道和子渠道，这里按主渠道把各子渠道的数加起来。" }}
           筛选={筛选条}
@@ -857,7 +859,7 @@ function ChannelsView({
         亮={亮行}
         行类={(r) => (启用着(r) ? undefined : "row-off")}
         汇总={看板块}
-          表头={列表头} 白底="分块"
+          表头={列表头} 白底="分块" 筛选在表头下
         加载中={等自定义}
         空态={{
           title: "还没有渠道",

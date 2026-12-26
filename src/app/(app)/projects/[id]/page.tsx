@@ -30,17 +30,18 @@ import { 代判去列表 } from "@/lib/project/lead-verify-proxy-list";
 import { 代判列表链接 } from "@/lib/project/lead-verify-creator";
 import OutOfCoachScope from "./OutOfCoachScope";
 import { 项目在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
+import { 名字打码页 } from "@/lib/enterprise/name-mask";
 
 export const dynamic = "force-dynamic";
 
 /** 项目详情（团队版项目模式 1a）：改节点、勾尾款 / 验收、节点变更和挂在项目上的沟通。开关关着时不存在 */
-export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
+async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<Record<string, string | string[] | undefined>> }) {
   const me = await requireUser();
   if ((await getBusiness()).projectMode !== true) notFound();
   const [{ id }, sp = {}] = await Promise.all([params, searchParams]);
   // 从通知点「放弃（豁免）」来的（?giveup=1，11-21）：跳客户页时带过去；这条已经进不去了，说一句为什么，不落 404
   const 放弃来 = 企业版() && sp[放弃参数] === "1";
-  // 跳客户页时只跟着带过去认得的几样（带通知参数）：giveup=1、录音通知编号、财务的 bj / askId；别的参数照丢
+  // 跳客户页时只跟着带过去认得的几样（带通知参数）：giveup=1、录音通知编号、财务的 bj / askId / card；别的参数照丢
   const 带上 = (到: string) => 带通知参数(到, sp);
   // 先轻判断跳不跳（审查 #3）：跳去客户页的不读整份详情
   const 去 = await 项目页去向(me, id);
@@ -75,3 +76,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const 划转卡 = await 划转口(me, p.id);
   return <>{企业版() && r.露 && !r.别线客户 ? <SameNumberBanner projectId={p.id} /> : null}<ProjectDetail key={p.id} {...r.props} 合并口={合并口} 已并入口={冷卡 || 划转卡 ? <>{已并入口}{划转卡}{冷卡}</> : 已并入口} AI卡钮={await AI卡钮of(r.props.AI卡入口, p)} /></>;
 }
+
+/** 名字里的手机号按看的人打码（T-1099） */
+export default 名字打码页(ProjectPage);

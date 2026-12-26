@@ -45,6 +45,7 @@ import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只读角色, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 读日期段, 日期段界, 日期段粒度, 日期段叫法, type 日期段 } from "@/lib/custom-date-range";
+import { 名字打码页 } from "@/lib/enterprise/name-mask";
 
 export const dynamic = "force-dynamic";
 
@@ -61,13 +62,13 @@ type SP = Promise<{ view?: string; from?: string; to?: string; currency?: string
  *   自定义 —— from= to= 两个日历日（两头都算），62 天以内按天铺、再长按月（V3.5.1 P-界面-10）
  * 原来复盘页的老书签由 proxy.ts 转到「本年」（页面 11-15 删了）。
  */
-export default async function DataPage({ searchParams }: { searchParams: SP }) {
+async function DataPage({ searchParams }: { searchParams: SP }) {
   const user = await requireUser();
   const sp = await searchParams;
   const view: 视图 = (视图们 as readonly string[]).includes(sp.view ?? "") ? (sp.view as 视图) : "现在";
 
   // 企业版只用项目：三个视图都按项目数（10-26 用户：「「数据」页改成按项目统计」）
-  if (await 企业版只用项目()) return <项目数据 view={view} user={user} sp={sp} />;
+  if (await 企业版只用项目()) return <项目复盘 view={view} user={user} sp={sp} />;
 
   // 不按项目时的「现在」原来是老数据看板（Board），10-28 删了（企业版只用项目，到不了），落到「本月」
   const 业务 = await getBusiness();
@@ -261,3 +262,7 @@ function 这一段(view: 视图, sp: { from?: string; to?: string }): { from: Da
     口径: 本年 ? `${now.year()} 年` : now.format("YYYY 年 M 月"),
   };
 }
+
+/** 名字里的手机号按看的人打码（T-1099）。里层的异步组件渲染在外层套壳之后，单独套一次 */
+const 项目复盘 = 名字打码页(项目数据);
+export default 名字打码页(DataPage);

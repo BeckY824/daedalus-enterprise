@@ -6,6 +6,7 @@ import { 开关of, 开关后果of, 父关着打不开, type 开关键 } from "@/
 import { 规则名话 } from "@/lib/enterprise/rules-table";
 import { 按时段写 } from "@/lib/enterprise/quiet-hours";
 import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定, 设公海按业务线 } from "../../leads/assign-actions";
+import { 设认领评级 } from "../pool-rating-switch-actions";
 import { 设新建限角色 } from "../create-roles-actions";
 import { 设教练范围开关, 设教练范围名单 } from "../coach-scope-actions";
 import { 设粘贴开关 } from "../paste-switch-actions";
@@ -32,6 +33,7 @@ const 项们: readonly 项[] = [
   { 键: "repeat_sleep_assign", 锚: "org.switch.repeat_sleep", 渲: (p) => <Switch data-set-id="org.switch.repeat_sleep" {...p} />, testid: "feat-switch-repeat-sleep", 动作: 设重复咨询沉睡自动分配 },
   { 键: "pending_claim_remind", 锚: "org.switch.pending_claim", 渲: (p) => <Switch data-set-id="org.switch.pending_claim" {...p} />, testid: "feat-switch-pending-claim", 动作: 设待认领提醒 },
   { 键: "pool_by_line", 锚: "org.switch.pool_by_line", 渲: (p) => <Switch data-set-id="org.switch.pool_by_line" {...p} />, testid: "feat-switch-pool-by-line", 动作: 设公海按业务线 },
+  { 键: "pool_rating", 锚: "org.switch.pool_rating", 渲: (p) => <Switch data-set-id="org.switch.pool_rating" {...p} />, testid: "feat-switch-pool-rating", 动作: 设认领评级 },
   { 键: "create_roles", 锚: "org.switch.create_roles", 渲: (p) => <Switch data-set-id="org.switch.create_roles" {...p} />, testid: "feat-switch-create-roles", 动作: 设新建限角色 },
   { 键: "coach_scope", 锚: "org.switch.coach_scope", 渲: (p) => <Switch data-set-id="org.switch.coach_scope" {...p} />, testid: "feat-switch-coach-scope", 动作: 设教练范围开关 },
   // 自动分配（付费，T-0577）：能力开关，没设 = 开

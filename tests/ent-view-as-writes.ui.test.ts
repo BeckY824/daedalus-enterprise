@@ -217,7 +217,7 @@ it("设置回收站：看别人时照常翻页，「恢复」「彻底删除」�
   for (const 看别人 of 两视角) {
     const { page, errors } = await 开("trash", 看别人, { 回收站列表动作: { ok: true, 条目, 能彻底删除: true } });
     await page.getByText("删掉的第0位").waitFor();
-    for (const 字 of [/^恢\s*复$/, /^彻底删除$/]) expect(await 钮(page, 字).first().isDisabled(), `看别人 ${看别人}`).toBe(看别人);
+    for (const 字 of [/^恢\s*复$/, /更多操作$/]) expect /* 彻底删除在「⋯」里（T-1091） */(await 钮(page, 字).first().isDisabled(), `看别人 ${看别人}`).toBe(看别人);
     await page.locator(".ant-pagination-next button").click();
     await page.getByText("删掉的第50位").waitFor();
     expect(errors).toEqual([]); await page.close();

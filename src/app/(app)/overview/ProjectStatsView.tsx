@@ -282,7 +282,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
         )}
       </Row>
 
-      {概况 && <复盘提醒排 分布={概况.分布} 预警={概况.预警} 将回公海={概况.概况.将回公海} 不跟批次={!!批次} />}
+      {概况 && <复盘提醒排 分布={概况.分布} 预警={概况.预警} 将回公海={概况.概况.将回公海} 回收接管={概况.概况.回收接管} 不跟批次={!!批次} />}
 
       {客户 && <客户分布排 分布={客户} 不跟批次={!!批次} />}
     </>
@@ -323,7 +323,7 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
     名字列((id) => 带批次(带汇总标(带统计起算(`/projects?ownerId=${encodeURIComponent(id)}`, 起算)), 批次)),
     数列("新建"), 数列("转商机", "转商机阶段"), 数列("转订单"), 数列("成功交付", "交付"),
     { title: "交付金额", dataIndex: "交付金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const,
-      sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number, r: 人行一段) => <><span className="nowrap" style={{ fontWeight: 500 }}>{money(v)}</span>{待核行(r.交付金额待核)}</> },
+      sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number, r: 人行一段) => <><span className="nowrap" style={{ fontWeight: 600 }}>{money(v)}</span>{待核行(r.交付金额待核)}</> },
     数列("没成", `${流失名} / ${丢单名}`),
     ...异常列们<人行一段>(异常数),
   ];

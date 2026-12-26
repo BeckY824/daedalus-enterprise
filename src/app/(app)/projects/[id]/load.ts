@@ -59,7 +59,7 @@ import { 本套位置 } from "@/lib/project/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 我能代判, 可能是代判人 } from "@/lib/project/lead-verify-creator";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask"; import { 验证公海打码 } from "@/lib/enterprise/pool-mask-restore"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
+import { 单名打过码 } from "@/lib/enterprise/name-mask"; import { 市场转向地址 } from "./market-redirect"; import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask"; import { 验证公海打码 } from "@/lib/enterprise/pool-mask-restore"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
@@ -136,7 +136,6 @@ export type 项目详情载入 =
   | { 种: "有"; customerId: string; 露: boolean; /** 客户是别线公海客户：客户资料只给名字，项目页不再跳客户页（T-0759） */ 别线客户: boolean; 客户入口: "详情" | "只读卡" | "文字"; props: 项目详情Props };
 
 /** 被挡在详情外、转去客户页那一行（P-界面-11）：搜项目名、高亮 */
-const 市场转向地址 = (p: { id: string; name: string }) => `/customers?q=${encodeURIComponent(p.name)}&hl=${encodeURIComponent(p.id)}`;
 
 /**
  * 市场角色已分出去的那条（11-04 P-看-06）：列表里真有这一行的转回客户页（11-12 X-107，原来是项目页）高亮，别的 404；不是这种情况给 null。读项目详情 和 项目页去向 共用。
@@ -153,7 +152,7 @@ async function 市场去向(me: SessionUser, p: 权限项目 & { id: string; nam
       const 成员集 = org ? await 读市场成员们(org) : null;
       if (org && 成员集 && 部门市场无市场角色(org, me.id, 成员集)) {
         const 并入 = p.creatorId === me.id ? [] : await 读本人并入项目(me.id);
-        if (部门市场无市场角色该转向(org, me.id, 成员集, { ...p, 已加入 }, 并入) && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "转向", 到: 市场转向地址(p) };
+        if (部门市场无市场角色该转向(org, me.id, 成员集, { ...p, 已加入 }, 并入) && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "转向", 到: await 市场转向地址(me, p) };
       }
     }
     return null;
@@ -163,7 +162,7 @@ async function 市场去向(me: SessionUser, p: 权限项目 & { id: string; nam
   // 停用直属下级建的、没离职交接走的（T-0565 审后①）：和在职直属建的同口径（只看进度、点开转向客户页），不能落到「无」= 点开 404
   const 停用建的 = (await 读市场停用建(me.id)).includes(p.creatorId) && !离职交接走了(p.creatorId, await 读离职交接自(身份?.org ?? null, me.id, p));
   // P-界面-11：落点从项目页换到客户页（X-107：市场角色左栏只有「客户」，客户页就是他们原来的项目页），同样搜项目名、高亮那一行
-  if (p.ownerId && (圈.includes(p.creatorId) || 停用建的 || (await 读市场并入项目(me.id)).includes(p.id))) return { 种: "转向", 到: 市场转向地址(p) };
+  if (p.ownerId && (圈.includes(p.creatorId) || 停用建的 || (await 读市场并入项目(me.id)).includes(p.id))) return { 种: "转向", 到: await 市场转向地址(me, p) };
   return { 种: "无" };
 }
 
@@ -496,7 +495,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(企业 && (await 后售项目们([p])).has(p.id) ? { 后售: true as const } : {}),
     // 历史沟通待补（E-577）：导入标了「历史待补」的才查库，现算（客户名下有了有效沟通就自动没了）
     ...(企业 && !占位 && p.importTodo === "历史待补" && (await 历史待补的ids([p])).has(p.id) ? { 历史待补: true as const } : {}),
-    并入自: await 项目来历(prisma, p.id, p.customerId, async (id) => (await 页面看得到的客户([id])).has(id)),
+    并入自: await 项目来历(prisma, p.id, p.customerId, async (id) => (await 页面看得到的客户([id])).has(id)).then(async (x) => x && { ...x, 话: await 单名打过码(x.话, p.customerId, me.id) }),
     // 「换客户」：看得到客户、客户负责人本人（能删客户的角色）或系统管理员才摆；同事负责没结束的、交接中、业务线不同……在预览里说（同 project-move-customer.ts 拦的原因）
     能换客户: 看得到客户.has(p.customerId) && !!org && !只读角色(me, org) && !只看的人(org, me.id)
       && (是系统管理员(me, org) || (!p.customer.pool && 能删除(me, org, p.customer.salesOwnerId) && (!!p.result || 公海 || !p.ownerId || p.ownerId === me.id))),
@@ -760,7 +759,7 @@ async function 已并入of(me: SessionUser, projectId: string): Promise<项目�
   if (!m) return null;
   // 跨负责人合并：被并走项目的原负责人（本人）有异议入口 / 异议时，那一行再带一句（只读自己的，别人拿到 null）
   const 异议 = await 合并异议of(me.id, m.id).catch(() => null);
-  return { mergeId: m.id, 到id: m.到id, 到: m.到, at: m.at, 谁: m.谁, 能撤: m.能撤, ...(m.过期 ? { 过期话: 项目合并撤回过期话 } : {}), ...(异议 ? { 异议 } : {}) };
+  return { mergeId: m.id, 到id: m.到id, 到: await 单名打过码(m.到, m.到id, me.id), at: m.at, 谁: m.谁, 能撤: m.能撤, ...(m.过期 ? { 过期话: 项目合并撤回过期话 } : {}), ...(异议 ? { 异议 } : {}) };
 }
 
 /** 「并进另一个项目」那一项：null = 不摆；灰 = 摆着灰、悬停写原因（候选同 能并进的项目：同客户、同负责人、在推的；灰着列的候选也算有，框里写原因） */
@@ -814,7 +813,7 @@ async function 跨并待确认of(me: SessionUser, org: Awaited<ReturnType<typeof
   ]));
   const 叫 = new Map(人们.map((u) => [u.id, u.name]));
   return {
-    requestId: r.id, 角色: r.fromProjectId === projectId ? "并走" : "留下", 另一个: 另项?.name || "另一个项目",
+    requestId: r.id, 角色: r.fromProjectId === projectId ? "并走" : "留下", 另一个: 另项?.name ? await 单名打过码(另项.name, 另一, me.id) : "另一个项目",
     等: 们.map((x) => `${叫.get(x.userId) ?? "同事"}（${x.层级}）`).join("、"), 到期: r.expiresAt.toISOString(),
     我发起: r.byUserId === me.id, 我确认: 是确认人of(org, r, 被并项?.bizLine, me.id),
   };

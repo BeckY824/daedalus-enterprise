@@ -3,7 +3,7 @@
 import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { App, Button, Input, Modal, Popconfirm, Popover, Tag } from "antd";
+import { App, Button, Input, Modal, Popover, Tag } from "antd";
 import { InfoCircleOutlined } from "@ant-design/icons";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DataList, { type 列 } from "@/components/DataList";
@@ -25,6 +25,7 @@ import { 开票比字 } from "@/lib/project/settle-view";
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 勾开票列表, 改开票金额, 导出核对表Action } from "./actions";
 import { 导出图标 } from "@/components/IoIcons";
+import { showUndo } from "@/components/UndoBar";
 
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
 
@@ -75,6 +76,12 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
     } finally { set存着(false); }
   };
 
+  /** 标为已开票：直接做，给撤销（30 天内本来就能取消）。别处刚标过（没变）不给撤销，免得撤掉别人的 */
+  const 撤标 = async (r: 开票行) => {
+    const res = await 勾开票列表(r.id, false);
+    if (res.ok) router.refresh();
+    return res;
+  };
   const 点 = async (r: 开票行) => {
     if (忙) return;
     set忙(r.id);
@@ -82,6 +89,7 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
       const res = await 勾开票列表(r.id, !r.已开票);
       if (!res.ok) { message.error({ content: res.error, duration: 10 }); return; }
       router.refresh();
+      if (!r.已开票 && res.变了) showUndo({ 话: `已把「${r.订单号}」标为已开票，${已开票撤回天数} 天内可取消`, 撤销: () => 撤标(r) });
     } finally { set忙(null); }
   };
 
@@ -161,9 +169,7 @@ function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金�
         }
         return (
           <>
-            <Popconfirm title="标为已开票？" description={`标完后可在 ${已开票撤回天数} 天内取消`} okText="标为已开票" cancelText="再想想" disabled={!!忙} onConfirm={() => 点(r)}>
-              <Button size="small" className="inv-mark" loading={忙 === r.id} disabled={!!忙}>标为已开票</Button>
-            </Popconfirm>
+            <Button size="small" className="inv-mark" loading={忙 === r.id} disabled={!!忙} onClick={() => void 点(r)}>标为已开票</Button>
             {" "}
             <Button size="small" type="text" className="inv-edit" disabled={!!忙} onClick={() => 开改(r)}>改可开票金额</Button>
           </>

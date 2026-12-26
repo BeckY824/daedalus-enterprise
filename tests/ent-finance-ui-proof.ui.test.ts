@@ -146,7 +146,8 @@ const 重开回款 = async (page: Page, 摆: object) => {
   await page.getByText("已带回", { exact: false }).waitFor();
 };
 const 填回款 = async (page: Page) => {
-  await page.getByLabel("回款币种").click(); await page.getByLabel("回款币种").fill("USD"); await page.keyboard.press("Enter");
+  await page.getByLabel("回款币种").click(); await page.getByLabel("回款币种").fill("USD");
+  await page.locator(".ant-select-item-option-active").filter({ hasText: "USD" }).waitFor(); await page.keyboard.press("Enter"); // 等筛完再选，慢机器上会按到默认的人民币
   await page.getByLabel("回款时间").fill(日(3)); await page.getByLabel("回款时间").press("Enter");
   await page.getByText("收原来的", { exact: true }).click();
   await page.getByLabel("回款金额").fill("100"); await page.getByLabel("付款方", { exact: true }).fill("编造付款方");

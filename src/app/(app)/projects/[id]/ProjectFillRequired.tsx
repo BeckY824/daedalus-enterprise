@@ -419,7 +419,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
             const 现值话 = 类.类 === "填" && !存上了 ? 现值不算的话(项, p) : null;
             return (
               <li key={k} data-required={k} tabIndex={-1} style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-                <div style={{ fontWeight: 500, overflowWrap: "anywhere" }}>
+                <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}>
                   {必填叫法(k)}
                   {存上了 && <Tag color="success" style={{ marginInlineStart: 8 }}>已存上</Tag>}
                 </div>
@@ -455,15 +455,15 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       <div className="proj-fill-foot">
       {拦过 && <div role="status" data-unsaved="" className="pd-fill-unsaved">还没存，点{!能推进 ? "先保存已填的" : 态.能一键完成 ? 主钮字 : 态.待存.length ? "先保存已填的" : `${主钮字}（先把这一项填对）`}</div>}
       <Space wrap>
-        {!!缺.length && 有格子 && 能推进 && (
-          <Button type="primary" disabled={占着 || !态.能一键完成} loading={存着} onClick={() => 走("推")}>{主钮字}</Button>
-        )}
+        <Button onClick={on关}>取消</Button>
         {!!缺.length && !态.能一键完成 && 态.待存.length > 0 && (
           <Button disabled={占着} onClick={() => 走("只存")}>先保存已填的</Button>
         )}
         {/* 财务项没齐：上面黄条已说还差什么、在等谁，不给点了必被拒的钮（T-0770）；和黄条、交付卡、绿条同认 p.财务等待 */}
+        {!!缺.length && 有格子 && 能推进 && (
+          <Button type="primary" disabled={占着 || !态.能一键完成} loading={存着} onClick={() => 走("推")}>{主钮字}</Button>
+        )}
         {!缺.length && !p.财务等待 && 能推进 && <Button type="primary" disabled={占着} onClick={() => on完成(已存.length > 0)}>确认推进</Button>}
-        <Button onClick={on关}>取消</Button>
       </Space>
       {灰着话 && <div style={{ ...灰字, marginTop: 4 }}>{灰着话}</div>}
       </div>

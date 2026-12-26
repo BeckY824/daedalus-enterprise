@@ -52,7 +52,8 @@ import { 无负责人占位Id } from "../no-owner-db";
 import { 同号标题, 同号只记备注 } from "../enterprise/same-number-collab";
 import { 公海无负责人 } from "../project/pool-owner";
 import { 线索建项目 } from "../project/from-lead";
-import { 记出公海待补, 回公海收回培育, 补待补的, 导入沟通挂潜客培育, 沟通补建数, 沟通项目跟着客户 } from "./nurture-rows";
+import { 沟通没对上项目话, 沟通客户在公海话 } from "./left-text";
+import { 记出公海待补, 回公海收回培育, 补待补的, 导入沟通挂潜客培育, 沟通补建数, 沟通项目跟着客户, 客户在公海 } from "./nurture-rows";
 import { 带走并记下在事务里, 还带过来的活, 还项目, type 带走的 } from "../carry-over-db";
 import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, 公海前负责人 } from "../owner-log-db";
 import { 还待分配状态 } from "../enterprise/market-transfer";
@@ -86,9 +87,6 @@ import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 
 type Tx = Prisma.TransactionClient;
 type 结果 = "新建" | "更新" | "跳过" | "冲突";
-
-/** 导入的沟通没对上项目（原系统没挂商机，或挂的商机没建成这位客户的项目）：这一行不导 */
-export const 沟通没对上项目话 = "沟通记录没对上项目，没导入（沟通必须挂项目：先在原系统把它挂到商机 / 项目上，或导入后到项目里补记）";
 
 /** 每类拿来比对、记进对照表的格子（落库的列名；客户的外贸几格、商机的结单日期在附表里） */
 export const 比对字段: Record<实体, readonly string[]> = {
@@ -465,6 +463,7 @@ export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?:
   let 挂到 = v.projectId ? await 项目节点(tx, String(v.projectId)) : null;
   if (!挂到 && 项目 && 要挂项目的类型(String(v.type))) {
     挂到 = 批次Id ? await 导入沟通挂潜客培育(tx, 批次Id, String(v.customerId), 操作人) : null;
+    if (!挂到 && (await 客户在公海(tx, String(v.customerId)))) throw new 写不进(沟通客户在公海话);
     if (!挂到) throw new 写不进(沟通没对上项目话);
     v.projectId = 挂到.projectId;
   }
@@ -511,7 +510,7 @@ async function 挂项目(tx: Tx, followUpId: string, projectId: string): Promise
  *   - 回公海（改回占位账号）：这一批补过的潜客培育没动过就删，动过的留下、名字放进 批.留下培育（调用方列进撤回结果，P-撤销-01）
  */
 export type 改的批 = {
-  批次Id: string; 补培育: boolean; 留下培育?: { 名: string; 有低价: boolean }[]; /** 要写回的项目已删、改挂了培育项目的沟通条数 */ 改挂沟通?: number;
+  批次Id: string; 补培育: boolean; 留下培育?: { 名: string; 有低价: boolean }[]; /** 回公海时删掉的补建潜客培育项目个数（撤回结果里说） */ 撤掉培育?: number; /** 要写回的项目已删、改挂了培育项目的沟通条数 */ 改挂沟通?: number;
   /** 谁导的 / 谁撤的：客户换负责人记录、补的潜客培育记他；没给记系统 */
   操作人?: string;
   /** 回填：这一笔改了客户负责人时带走了哪些（改 写进来），调用方记进导入记录的 before（换人带走键），撤回按它原样带回 */
@@ -672,7 +671,8 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
         // 回公海：这一批补过的潜客培育按原样收回（负责人还没改，认改之前那位）
         if (批 && 现值.salesOwnerId && !(await 是占位账号(tx, String(现值.salesOwnerId)))) {
           const 留 = await 回公海收回培育(tx, 批.批次Id, id, String(现值.salesOwnerId));
-          if (留.length) (批.留下培育 ??= []).push(...留);
+          if (留.留下.length) (批.留下培育 ??= []).push(...留.留下);
+          批.撤掉培育 = (批.撤掉培育 ?? 0) + 留.删了;
         }
       } else 出了公海 = (await tx.customerPool.deleteMany({ where: { customerId: id, reason: 无主入池理由 } })).count > 0;
     }

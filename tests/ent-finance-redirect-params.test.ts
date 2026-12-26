@@ -21,6 +21,11 @@ describe("项目页转客户页：财务参数", () => {
     for (const 坏 of ["a b", "a&x=1", "a#b", "", "x".repeat(65)]) expect(带通知参数(到, { askId: 坏 })).toBe(到);
     expect(带通知参数(到, { askId: ["a1"] })).toBe(到);
   });
+  it("card：只认参考底价、发货卡两个值", () => {
+    for (const 卡 of ["project-price", "project-shipment"]) expect(带通知参数(到, { card: 卡 })).toBe(`${到}&card=${卡}`);
+    for (const 坏 of ["x", "project-payments-fold", "", "project-price&a=1"]) expect(带通知参数(到, { card: 坏 })).toBe(到);
+    expect(带通知参数(到, { card: ["project-price"] })).toBe(到);
+  });
   it("锚点留在最后，别的参数照丢", () => {
     expect(带通知参数(`${到}#project-price`, { bj: "USD", other: "1" } as never)).toBe(`${到}&bj=USD#project-price`);
   });

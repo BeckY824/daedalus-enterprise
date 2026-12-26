@@ -1,5 +1,5 @@
 "use server";
-import { parseSignDate } from "@/lib/schedule-date";
+import { parseSignDate } from "@/lib/schedule-date"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 外贸导入字段 } from "@/lib/import/fields";
 import { 写外贸档案 } from "@/lib/customer-extra-db";
 import { 按阿里找, 按微信找, 按邮箱找, 同阿里条件, 同微信条件, 同邮箱条件, 邮箱认人表 } from "@/lib/email-dedupe";
@@ -32,7 +32,7 @@ import { 看全部, 限定的我, 看得到 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
 import { 导入挡话 } from "@/lib/enterprise/import-perm";
 import { 只看某人话 } from "@/lib/enterprise/permissions";
-import type { 批次 } from "./import-batch";
+import { 可撤批数, 太早撤销话, type 批次 } from "./import-batch";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 在售渠道条件, 能落的主渠道入口, 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是历史渠道 } from "@/lib/enterprise/channel-main-core";
@@ -48,7 +48,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 收块, 取暂存, type 一块 } from "@/lib/import/staging";
 import { 名键, 公司名键, 归档号键, 撞已有客户 } from "@/lib/enterprise-import/clean";
 import { 读导入查重索引, 读回收站号键, type 导入查重索引 } from "@/lib/enterprise-import/dedup";
-import { 带客户编号 } from "@/lib/customer-no";
+import { 带客户编号 } from "@/lib/customer-no"; import { 导入打码名话 } from "@/lib/enterprise/name-restore";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { hasVisibleText } from "@/lib/form-validation";
@@ -197,6 +197,7 @@ async function 排好(方案: 导入方案, 查重: 导入查重索引 | null = 
   const 历史渠道 = 用到渠道 && 企业版() ? new Set(库里渠道.filter((c) => 是历史渠道(c.main?.category)).map((c) => c.name)) : undefined;
   // 企业版客户名称选填（11-19）：没有名称的行照导、落空串（同新建客户、企业导入）
   const rows = 摊开({ ...方案, 字段表: 表, 认得的渠道, 历史渠道, 名称选填: 企业版() });
+  for (const r of rows) r.打码名 = 导入打码名话(r.值, 方案); // T-1099
   if (查重) {
     for (const r of rows) {
       const 撞 = r.进不了 ? null : 撞号名(查重, r);
@@ -373,6 +374,9 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
       // 企业版：认人认不到，但合并之前就撞上已有客户的号或名（#207 的次序，排好 里标的），整条跳过
       撞号名几行++;
       记撞(r.行号, r.撞已有);
+    } else if (r.打码名) {
+      进不了++;
+      if (挡下.length < 撞已有上限) 挡下.push({ 行号: r.行号, 原因: r.打码名 });
     } else {
       新建++;
       // 同号的行 排好 里已经并成一条，走到这里的同表像名行号都不同
@@ -563,6 +567,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
       continue;
     }
 
+    if (r.打码名) { 进不了++; 没进.push({ 行号: r.行号, 原因: r.打码名 }); continue; }
     if (现场.新建被拦) { 进不了++; 没进.push({ 行号: r.行号, 原因: 现场.新建被拦 }); continue; } /* T-0222 余项：关了接收的导入人，新建行（都在自己名下）挡进「进不了」；补空 / 跳过不受影响 */ const channelId = r.值.channelName ? (现场.渠道.get(r.值.channelName) ?? null) : null;
     const attribution = await resolveAttribution({ channelId, referrerCustomerId: null });
     try {
@@ -800,14 +805,15 @@ async function 批次范围(me: { id: string; role: string }): Promise<{ 看: st
   return 范围 && { 看: 范围.读 ?? 范围.写, 撤: 范围.写 };
 }
 
+/** 设置页清单和「只能撤最近几批」数的是同一份、同一个顺序 */
+const 批次清单 = (范围: { 看: string[] } | null) => ({ where: 范围 ? { userId: { in: 范围.看 } } : undefined, orderBy: [{ at: "desc" as const }, { id: "desc" as const }] });
+
 /** 最近几批。设置页「数据」栏列它们，每批一颗撤销 */
 export async function 最近批次(take = 10): Promise<批次[]> {
   const me = await requireUser();
   const 范围 = await 批次范围(me), 挡 = (await 导入挡话(me)) === 只看某人话 ? 只看某人话 : undefined;
   const rows = await prisma.importBatch.findMany({
-    where: 范围 ? { userId: { in: 范围.看 } } : undefined,
-    orderBy: [{ at: "desc" }, { id: "desc" }],
-    take,
+    ...批次清单(范围), take,
     include: { _count: { select: { rows: true } } },
   });
   return rows.map((r) => ({
@@ -857,6 +863,8 @@ export async function 撤销批次(batchId: string): Promise<撤销结果> {
   if (范围 && !范围.看.includes(batch.userId)) return { ok: false, error: "这一批导入记录已经不在了" };
   if (范围 && !范围.撤.includes(batch.userId)) return { ok: false, error: "这一批是虚线下属导入的：只能看，不能撤销" };
   if (batch.revertedAt) return { ok: false, error: "这一批已经撤销过了" };
+  const 可撤 = await prisma.importBatch.findMany({ ...批次清单(范围), take: 可撤批数, select: { id: true } });
+  if (!可撤.some((x) => x.id === batch.id)) return { ok: false, error: 太早撤销话 };
   // 中途失败可能还没更新created/updated；实际写入记录才是能否撤销的依据。
   if (batch.rows.length === 0) return { ok: false, error: "这一批没有写入记录，无需撤销" };
   /*
@@ -931,7 +939,7 @@ async function 撤这一批(
       const 带的联系人 = row.kind === "create" ? 导入建的联系人(row.before) : null;
       const 只有导入那位 = !!带的联系人 && c.contacts.length === 1 && c.contacts[0].id === 带的联系人.id && c.contacts[0].updatedAt.toISOString() === 带的联系人.写后;
       const 有挂件 = [c.followUps, c.contracts, c.tasks, c.plans, c.projects].some((x) => x.length) || c.contacts.length > (只有导入那位 ? 1 : 0);
-      const 叫这位 = (x: { id: string; name: string | null; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null }) => 公海名打码(客户显名(x), !!x.pool);
+      const 打 = await 名字打码器(); const 叫这位 = (x: { id: string; name: string | null; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null }) => 打.名(公海名打码(客户显名(x), !!x.pool), x.id);
       const 下游 = [...new Set([...c.referrals, ...c.attributedCustomers].map((x) => 叫这位(x)))];
       /*
         有 writtenAt 就精确比：写完那一刻的 updatedAt 和现在的不一样，就是之后有人改过。

@@ -132,7 +132,7 @@ beforeAll(async () => {
         <切换视图Provider value={!!o.视图}><QuickNurtureProvider value={o.新建沟通?一键:null}>
         <CustomerDetail customer={{id:'a',extra:null,name:o.公司名||'客户A',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z',pool:null}}
           contacts={o.空人?[{...人('c1','王总',true),position:null,phone:null}]:o.八人?八人:o.挂一位?[人('c1','王总',true),{...人('c2','李工',false),挂靠:{linkId:'L1',note:null,主客户Id:'k9',主客户名:'主客户甲',主客户看得到:true,能改:false}}]:contacts} {...(o.名片?{联系人分类附件数:{c1:{名片:1,相册:0},c2:{名片:0,相册:0},c3:{名片:0,相册:2}}}:{})} {...(o.历史?{换负责人记录:o.线撤!==undefined?换负责人.map(r=>({...r,kind:'assign'})):换负责人}:{})} {...(o.线撤!==undefined?{线撤:o.线撤}:{})} contracts={[]} tasks={[{id:'t1',title:'周五带合同上门',dueAt:new Date(${基准时钟}+3*86400000).toISOString(),done:false}]} plan={null}
-          users={[{id:'qa',name:'QA',email:'qa@x'},{id:'u2',name:'同事乙',email:'b@x'}]} channels={[]} aiEnabled={false} followUps={o.没沟通?[]:客户沟通} followUpsHasMore={!!o.还有}
+          users={[{id:'qa',name:'QA',email:'qa@x'},{id:'u2',name:'同事乙',email:'b@x'}]} channels={[]} aiEnabled={false} followUps={o.没沟通?[]:o.对照??客户沟通} followUpsHasMore={!!o.还有}
           项目们={签.map(t=>({id:t.id,name:t.name,phase:'商机',node:t.节点,result:null,pooledAt:null,amount:0,currency:'CNY'}))} 参与项目们={[]} 关联们={[]} 旺旺们={[]}
           跟进去处={[...(o.没在推?[]:[{id:'p1',名:'项目一',主:true,结束:false,说明:null,下一步:null,下一步文字:null,...(o.都不能记?{能记:false}:{})}]),...(o.售后签?[{id:'p8',名:'交付项目乙',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.售后?[{id:'p9',名:'交付项目甲',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.关联在推?[{id:'px',名:'别家在推项目',主:false,结束:false,说明:null,下一步:null,下一步文字:null,能记:true}]:[])]} 待办计划={[]} 能放公海 新建项目={{节点们:['线索验证'],要下一步:false}}
           只读={o.只读?'全':false} 管理员只读={!!o.管理员只读} 仅看可建项目={!!o.仅看可建} {...(o.合并?{合并口:<合并探针/>,能合并:o.合并,并入话:o.并入话??null}:{})} {...(o.不能转?{能转让客户:false}:{})} {...(o.不能放?{能放公海:false}:{})}
@@ -161,7 +161,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 还有?: boolean; 删除设定?: object; 在途?: boolean; 在途项目?: boolean; 视图?: boolean; 能删客户?: boolean; 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 带标?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
+type 参 = { 对照?: object[]; 还有?: boolean; 删除设定?: object; 在途?: boolean; 在途项目?: boolean; 视图?: boolean; 能删客户?: boolean; 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 带标?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -292,8 +292,8 @@ it("没有项目可选：项目区空状态 +「＋ 新建项目」；关键联�
     const 沟通 = page.locator(".rec-zone .cd-comm");
     expect(await 沟通.getByText(/客户全部里的沟通/).count()).toBe(5);
     expect(await 沟通.getByRole("button", { name: /新建沟通/ }).count()).toBe(0);
-    // 没填沟通方式的（11-17：c2 上「未注明」清成空）显示「—」，不显示「其他记录」
-    expect(await 沟通.locator(".rec-tl-type, .rec-sum-type").allInnerTexts()).toEqual(["电话沟通", "电话沟通", "电话沟通", "电话沟通", "—"]);
+    // 条目和项目页同一个组件（T-1127）：没填沟通方式的显示「—」（11-17），不显示「其他记录」
+    expect(await 沟通.locator(".proj-fu-way").allInnerTexts()).toEqual(["电话沟通", "电话沟通", "电话沟通", "电话沟通", "—"]);
     expect(await 沟通.getByText("其他记录").count()).toBe(0);
     expect(await page.locator(".rec-zone").getByText("周五带合同上门").count()).toBe(1);
     // 页头不再有「新开项目」
@@ -496,6 +496,33 @@ it("项目区里：中栏 阶段 → 沟通 → 待办 → 卡点，右栏项目
     expect(await 卡.locator(".ant-card-head-title").textContent()).toMatch(/沟通记录（5）/);
     await 卡.getByRole("button", { name: "本项目" }).click();
     expect(await 卡.getByText(/客户全部里的沟通/).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1366, 390])("同一条沟通在「本项目」和「这位客户全部」长一个样，全部只多「项目：名」%ipx（T-1127）", async (w) => {
+  const 条 = { id: "same1", type: "OTHER", method: null, initiator: null, content: "两边都有的这一条", occurredAt: "2000-10-03T02:00:00.000Z", node: "方案报价" };
+  const { page, errors } = await 开(w, {
+    项目改: { followUps: [{ ...条, who: "QA", 版本: "v1", 我记的: false }] },
+    对照: [{ ...条, ownerName: "QA", title: "", status: "已完成", duration: null, dueAt: null, participants: null, sourceText: null, contactName: null, contactPosition: null, contactId: null, opportunityId: null, updatedAt: "2000-10-03T02:00:00.000Z", 项目: { id: "p1", 名: "项目一" } }],
+  });
+  try {
+    const 卡 = page.locator(".cd-comm");
+    const 量 = () => 卡.locator(".proj-follow-row").filter({ hasText: "两边都有的这一条" }).evaluate((el) => {
+      const c = el.cloneNode(true) as HTMLElement;
+      c.querySelector(".rec-sum-proj")?.parentElement?.remove();
+      c.removeAttribute("id");
+      return { 结构: c.outerHTML, 钮: [...el.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.textContent), 字号: getComputedStyle(el.querySelector(".proj-fu-m")!).fontSize, 撑出: el.scrollWidth > el.clientWidth + 1, 方式: [el.querySelector(".proj-fu-way")!.textContent, getComputedStyle(el.querySelector(".proj-fu-way")!).color] };
+    });
+    const 本项目 = await 量();
+    // 没填方式：两边都是灰色「—」，不写「其他方式」（11-17）
+    const 灰 = await page.evaluate(() => { const s = document.createElement("span"); s.style.color = "var(--text-muted)"; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; });
+    expect(本项目.方式).toEqual(["—", 灰]);
+    await 卡.getByRole("button", { name: "这位客户全部" }).click();
+    await 卡.locator(".rec-sum-proj").waitFor();
+    expect(await 卡.locator(".rec-sum-proj").innerText()).toBe("项目：项目一");
+    expect(await 量()).toEqual(本项目);
+    expect(本项目.撑出).toBe(false);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -956,6 +983,16 @@ it("地址上的 ?project= 读不出来、服务端换成了别的：地址改�
     // 审查 2：从通知带 giveup=1 来、那条看不了：改地址时一并去掉 giveup（拿的是旧参数串，不去掉会把它写回地址栏）
     await 画(page, { 地址: "project=看不了的&giveup=1&focus=plan:x" });
     await expect.poll(() => page.evaluate(() => (window as unknown as { __换?: string }).__换)).toBe("/customers/a?project=p1&focus=plan%3Ax");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("地址上的项目看不了、换成默认项目：指着原项目卡片的 card、bj、askId、锚点一起去掉", async () => {
+  const { page, errors } = await 开(1366, { 地址: "project=看不了的&card=project-shipment&bj=USD&askId=x&tab=2", hash: "#project-price" });
+  try {
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __换?: string }).__换)).toBe("/customers/a?project=p1&tab=2");
+    // 卡挂上时读的是地址栏：当场就得换掉，不能等路由换完
+    expect(await page.evaluate(() => location.search + location.hash)).toBe("?project=p1&tab=2");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -82,7 +82,7 @@
    所以单靠它蓝紫青金仍带色，由下面那段 :root:root 压过去 */
 .ant-tag.ant-tag.ant-tag:not(.ant-tag-solid, .ant-tag-disabled) {
   border-color: transparent; background: var(--hover); color: var(--ink);
-  font-size: var(--fs-min); font-weight: 500; line-height: 20px; border-radius: var(--r-tag);
+  font-size: var(--fs-min); font-weight: var(--fw-strong); line-height: var(--lh); border-radius: var(--r-tag);
 }
 .ant-tag :is(.anticon, .ant-tag-close-icon) { color: var(--text-muted); }
 .ant-tag.ant-tag.ant-tag:not(.ant-tag-solid, .ant-tag-disabled):is(.ant-tag-green, .ant-tag-success) { background: var(--success-bg); color: var(--success-text); }
@@ -133,8 +133,8 @@
 /* ---------- 16a 客户详情的排版（只认 .rec-page.ui-v2，RecordView 挂着）：信息显示完整 ---------- */
 /* 详情左栏：容器（.rec-page）宽的 36%，夹在 320–360。1024 宽（无名单）正文 752 → 320 + 时间线 416 */
 .rec-page.ui-v2 { --v2-left: clamp(320px, 36cqw, 360px); }
-.rec-page.ui-v2 .rec-head-name { line-height: 28px; letter-spacing: -0.2px; }
-.rec-page.ui-v2 :is(.rec-field-v, .rec-field-k, .rec-contact-line, .rec-tl-content, .rec-tl-title) { line-height: 22px; }
+.rec-page.ui-v2 .rec-head-name { line-height: var(--lh-tight); letter-spacing: -0.2px; }
+.rec-page.ui-v2 :is(.rec-field-v, .rec-field-k, .rec-contact-line, .rec-tl-content, .rec-tl-title) { line-height: var(--lh); }
 .rec-page.ui-v2 :is(.rec-field-v, .rec-contact-v, .rec-tl-time, .rec-task-due, .rec-mini-m, .rec-tags-n, .rec-plan-m) { font-variant-numeric: tabular-nums; }
 /* 三栏宽：左栏从死的 240 改成 --v2-left。几条容器查询照原样各覆盖一遍，只换左栏那个数 */
 .rec-page.ui-v2 > .rec { grid-template-columns: var(--v2-left) minmax(0, 1fr) var(--ai-w); }
@@ -172,7 +172,7 @@
    改成头像挂在左上，姓名独占第一行（整行宽，十八九个字放得下；再长照 11-04 的规矩一行省略、悬停看全），标签和职位换到第二行 */
 .rec-page.ui-v2 .rec-contact-h { position: relative; flex-wrap: wrap; min-height: 26px; padding-left: 34px; row-gap: 4px; }
 .rec-page.ui-v2 .rec-contact-h > .ant-avatar { position: absolute; left: 0; top: -2px; }
-.rec-page.ui-v2 .rec-contact-n { flex: 1 0 100%; max-width: 100%; font-weight: 600; line-height: 22px; }
+.rec-page.ui-v2 .rec-contact-n { flex: 1 0 100%; max-width: 100%; font-weight: var(--fw-strong); line-height: var(--lh); }
 .rec-page.ui-v2 .rec-contact-line { margin-top: 2px; }
 .rec-page.ui-v2 .rec-contact + .rec-contact { margin-top: 4px; }
 /* 沟通记录的类型筛选：原来十来个蓝字链接折两行、选中只变色。改成一行胶囊、放不下横着滑，选中项浅灰底深字 */
@@ -182,11 +182,11 @@
 .rec-page.ui-v2 .rec-filters::-webkit-scrollbar { display: none; }
 .rec-page.ui-v2 .rec-filters .rec-chip {
   flex: none; height: 28px; padding: 0 12px; border: 0; border-radius: var(--r-tag); background: transparent;
-  font-size: var(--fs-note); font-weight: 500; line-height: 28px; color: var(--text-muted); white-space: nowrap;
+  font-size: var(--fs-note); font-weight: var(--fw-strong); line-height: var(--ctl-h-sm); color: var(--text-muted); white-space: nowrap;
 }
 .rec-page.ui-v2 .rec-filters .rec-chip:hover { background: var(--row-hover); color: var(--ink); }
-.rec-page.ui-v2 .rec-filters .rec-chip.rec-chip-on, .rec-page.ui-v2 .rec-filters .rec-chip.rec-chip-on:hover { background: var(--hover); color: var(--ink); font-weight: 600; }
-.rec-page.ui-v2 .rec-sum-type { border-radius: var(--r-tag); background: var(--hover); color: var(--ink); font-size: var(--fs-min); font-weight: 500; line-height: 20px; padding: 0 10px; }
+.rec-page.ui-v2 .rec-filters .rec-chip.rec-chip-on, .rec-page.ui-v2 .rec-filters .rec-chip.rec-chip-on:hover { background: var(--hover); color: var(--ink); font-weight: var(--fw-strong); }
+.rec-page.ui-v2 .rec-sum-type { border-radius: var(--r-tag); background: var(--hover); color: var(--ink); font-size: var(--fs-min); font-weight: var(--fw-strong); line-height: var(--lh-loose); padding: 0 10px; }
 .rec-page.ui-v2 :is(.rec-field, .rec-contact, .rec-mini, .rec-chip, .proj-fold-btn) {
   transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
@@ -248,7 +248,7 @@
 /* 1214A-ui25（T-0257）：弹层 14px 圆角里的选项原来只 4px（antd 小圆角），悬停底成了尖角块；选项统一 8px（--r-ctl） */
 :root:root:root :is(.rec-head-menu .ant-dropdown-menu-item, .rec-link-pop .ant-select-item) { border-radius: var(--r-ctl); }
 /* 菜单项两行（project-menu.tsx 两行）：上面名字，下面一行淡色小字说明 */
-.menu-2l { line-height: 1.4; padding: 2px 0; max-width: 280px; white-space: normal; }
+.menu-2l { line-height: var(--lh-snug); padding: 2px 0; max-width: 280px; white-space: normal; }
 .menu-2l-note { font-size: var(--dt-aux, 12px); color: var(--text-muted); }
 .rec-menu-cur-t { display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-min); }
 
@@ -256,7 +256,7 @@
    小标题、锁、新建、右端按钮在滚动段外面、不缩，整行不换行 */
 .cd-zh { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; margin: 0 2px 12px; }
 /* 卡头行首「项目」两个字（11-12 用户看 3702）：颜色和后面的项目名一样（--ink），字号字重不动；单项目、多项目胶囊两种摆法共用 */
-.cd-cap { flex: none; color: var(--ink); font-size: var(--fs-min); font-weight: 500; }
+.cd-cap { flex: none; color: var(--ink); font-size: var(--fs-min); font-weight: var(--fw-strong); }
 /* 11-12 方案一：项目切换在进程卡卡头左边（ProjectSwitch），「完成节点」在同一行右边。
    2 个以上项目是一排胶囊（名字 + 所在阶段），放不下的收进「更多 N 个」——宽度由 JS 量（ProjectZone.tsx 算可见），这里只管样子；
    量尺 .cd-pj-ruler 是 0×0、裁掉的一层，胶囊 flex:none 不被挤，量到的是真宽度，也不撑出滚动 */
@@ -272,7 +272,7 @@
 .cd-pj-pill:hover { color: var(--ink); background: var(--hover); }
 /* 摆出来的那几颗能缩（最窄由 JS 按量尺写在 style 上），量尺里的不缩 */
 .cd-pj-pills > .cd-pj-pill[role=tab] { flex: 0 1 auto; }
-.cd-pj-pill.on { background: var(--brand-bg); border-color: transparent; color: var(--brand-deep); font-weight: 600; }
+.cd-pj-pill.on { background: var(--brand-bg); border-color: transparent; color: var(--brand-deep); font-weight: var(--fw-strong); }
 /* 1214A：项目切换条的键盘焦点框不画（用户 12-13「正常显示白色框即可」，选中只留白滑块）；全站焦点见 24-focus.css */
 .cd-pj-pill:focus, .cd-pj-pill:focus-visible { outline: none; -webkit-tap-highlight-color: transparent; }
 /* 「更多 N 个」放不下时的短样子「+N」（ProjectZone.tsx 量()） */
@@ -286,10 +286,10 @@
 .cd-pj-dot[data-stage="订单"] { background: var(--cat-green); }
 /* 合同号样本（量尺里量一个完整合同号多宽，ProjectZone.tsx 合同号样本）：胶囊里的同胶囊名字，单项目的同卡头项目名 */
 .cd-pj-sample { flex: none; white-space: nowrap; font-weight: inherit; }
-.cd-pj-sample.is-one { font-size: var(--fs-section); font-weight: 600; }
+.cd-pj-sample.is-one { font-size: var(--fs-section); font-weight: var(--fw-strong); }
 .cd-pj-ruler { position: absolute; left: 0; top: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; display: flex; gap: 6px; }
 .cd-pj-one { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.cd-pj-one > .cd-pj-nm { color: var(--ink); font-size: var(--fs-section); font-weight: 600; }
+.cd-pj-one > .cd-pj-nm { color: var(--ink); font-size: var(--fs-section); font-weight: var(--fw-strong); }
 .cd-pj-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--text-muted); font-size: var(--fs-min); }
 .cd-pj-mi { display: inline-flex; align-items: center; gap: 6px; max-width: 280px; }
 .cd-lock { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; color: var(--text-faint); font-size: var(--fs-min); white-space: nowrap; cursor: default; }
@@ -307,7 +307,7 @@
   .cd-zh { flex-wrap: wrap; row-gap: 8px; }
 }
 .cd-empty { padding: 48px 16px; text-align: center; background: var(--panel); border-radius: var(--r-card); }
-.cd-empty-t { color: var(--ink); font-size: var(--fs-section); font-weight: 600; }
+.cd-empty-t { color: var(--ink); font-size: var(--fs-section); font-weight: var(--fw-strong); }
 .cd-empty-d { margin-top: 6px; color: var(--text-muted); font-size: var(--fs-note); }
 /* E-1016 客户负责人看的同事项目一行行：项目名、到哪一步、负责人、最近推进、在推 / 已结束；每格一行省略（悬停看全），名字格吃剩下的宽，纯文字无链接 */
 .cd-cpj { min-width: 0; margin: 0 2px 12px; padding: 8px 12px; background: var(--panel); border-radius: var(--r-card); font-size: var(--fs-note); }
@@ -331,17 +331,17 @@
 
 /* 沟通卡头：标题 + 计数 +「本项目 / 这位客户全部」；放不下时右边按钮落到下一行，标题不截 */
 .cd-comm-t { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
-.cd-seg { display: inline-flex; flex: none; padding: 2px; border-radius: var(--r-tag); background: var(--hover); font-weight: 400; }
+.cd-seg { display: inline-flex; flex: none; padding: 2px; border-radius: var(--r-tag); background: var(--hover); font-weight: var(--fw-regular); }
 .cd-seg > button { height: 24px; padding: 0 10px; border: 0; border-radius: var(--r-tag); background: transparent; color: var(--text-muted); font-size: var(--fs-min); white-space: nowrap; cursor: pointer;
   transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .cd-seg > button.on { background: var(--panel); color: var(--ink); box-shadow: var(--shadow-card); }
 /* 设计语言 D-1 收尾（3703 实操）：--shadow-card 改 none 后，选中钮原来那圈阴影没了，浅色下和轨道只剩约 1.18:1。
    这里单独给选中钮留一圈 1px --line、字重 500；暗黑下轨道是 --hover，选中钮的 --panel 比它还暗，改成比轨道亮一档 */
-:root:root .cd-seg > button.on { box-shadow: 0 0 0 1px var(--line); font-weight: 500; }
+:root:root .cd-seg > button.on { box-shadow: 0 0 0 1px var(--line); font-weight: var(--fw-strong); }
 :root:root[data-mode="dark"] .cd-seg > button.on { background: color-mix(in srgb, var(--ink) 10%, var(--hover)); }
 /* antd 分段控件同理：antd-dark.css 暗黑那条给的选中底是 --panel，比轨道 --hover 还暗；这里暗黑抬亮一档（11-22）。
    12-07 圆角滑块的选中胶囊（滑块 thumb 和选中项）暗黑也抬亮一档；权重 (0,5,0) 压过后面 --panel 的亮色那两条 (0,4,0) */
-:root:root[data-mode="dark"] :is(.ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item-selected), .seg-pill .seg-pill-thumb) { background: color-mix(in srgb, var(--ink) 10%, var(--hover)); }
+:root:root[data-mode="dark"] :is(.ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item-selected), .seg-pill .seg-pill-thumb, .data-shell-tabs .ant-tabs-tab-active) { background: color-mix(in srgb, var(--ink) 10%, var(--hover)); }
 .rec-zone .cd-comm > .ant-card-head > .ant-card-head-wrapper { flex-wrap: wrap; row-gap: 8px; }
 .rec-zone .cd-comm > .ant-card-head > .ant-card-head-wrapper > .ant-card-head-title { flex: 1 0 auto; max-width: 100%; }
 .rec-zone .cd-comm > .ant-card-head > .ant-card-head-wrapper > .ant-card-extra { margin-inline-start: auto; }
@@ -369,7 +369,7 @@
 /* E-864：历史沟通新尺子不算的原因句，主句下面单独一行；放不下省略号（全文在悬停 title），不挤主句和按钮 */
 .tri-why, .tri-aside { min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 方案 C（12-07）：无硬边的白色柔影细条，状态标签 = 圆点胶囊 */
-.tri-st { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: var(--fs-min); line-height: 16px; font-weight: 600; white-space: nowrap; }
+.tri-st { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: var(--fs-min); line-height: var(--lh-snug); font-weight: var(--fw-strong); white-space: nowrap; }
 .tri-st::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .tri-st.sleep { background: var(--sc-mist); color: var(--ink-soft); }
 .tri-st.pend { background: var(--sc-warn-bg); color: var(--sc-warn-text); }
@@ -388,17 +388,17 @@
 .tri-dlg-note { margin: 0 0 12px; color: var(--ink-soft); }
 
 /* 冷项目（C11）：页签名后一个小灰标「冷」；名字照旧省略号，小标不缩 */
-.cd-cold { flex: none; height: 18px; line-height: 18px; padding: 0 5px; border-radius: var(--r-tag); background: var(--hover); color: var(--text-muted); font-size: var(--fs-min); font-weight: 500; }
+.cd-cold { flex: none; height: 18px; line-height: var(--lh); padding: 0 5px; border-radius: var(--r-tag); background: var(--hover); color: var(--text-muted); font-size: var(--fs-min); font-weight: var(--fw-strong); }
 
 /* 客户列表第 1 页顶上的「仅项目」一小块（customers/ProjectOnlyBlock.tsx）：和下面的客户表格分开，一行省略，不横滚 */
 .cust-ponly { margin-bottom: 12px; min-width: 0; }
-.cust-ponly-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-bottom: 6px; font-weight: 600; }
-.cust-ponly-h .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; font-size: var(--fs-note); }
+.cust-ponly-h { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-bottom: 6px; font-weight: var(--fw-strong); }
+.cust-ponly-h .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-regular); font-size: var(--fs-note); }
 .cust-ponly-list { border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); overflow: hidden; min-width: 0; }
 /* 列宽按百分比，客户名吃剩下的：哪种宽度都不横滚 */
 /* 第二列「编号」（11-17 客户抬头 PR-1b）定宽 96px：「NO.123456」加左右留白一行放全；后面几列各让出一两个百分点，客户名那列照旧拿剩下的 */
 .cust-ponly-r { display: grid; grid-template-columns: minmax(0, 1fr) 96px 10% 11% 11% 8% 8% 6% 9% 9%; align-items: center; min-width: 0; }
-.cust-ponly-head { color: var(--text-muted); font-size: var(--fs-note); font-weight: 600; }
+.cust-ponly-head { color: var(--text-muted); font-size: var(--fs-note); font-weight: var(--fw-strong); }
 .cust-ponly-row { position: relative; border-top: 1px solid var(--line); cursor: pointer; }
 .cust-ponly-row .cust-ponly-name > a::after { content: ""; position: absolute; inset: 0; }
 .cust-ponly-row:hover { background: var(--hover); }

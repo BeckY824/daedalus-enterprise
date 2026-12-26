@@ -3,6 +3,7 @@
 import { requireUser } from "@/lib/auth";
 import { 取首页提醒项, 数本人没做完, 数提醒 } from "@/lib/reminders-db";
 import { 算提醒 } from "@/lib/reminders";
+import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 本人能勾的客户 } from "@/lib/enterprise/follow-perm";
 
 export type 首页待办项 = { id: string; kind: "plan" | "task"; 标题: string; 时间: Date | null; 明确钟点: boolean | null; 状态: "逾期" | "今天" | ""; customerId: string; 客户: string; 能勾: boolean };
@@ -25,5 +26,5 @@ export async function 取首页待办(相关客户?: string[]): Promise<{ 项: �
     return { id: x.id, kind: x.kind, 标题: x.标题, 时间: x.时间, 明确钟点: x.明确钟点 ?? null, 状态: s.逾期 ? "逾期" : s.今天 ? "今天" : "", customerId: x.customerId, 客户: x.客户, 能勾: 能.has(x.customerId) };
   });
   项.sort((a, b) => 序[a.状态] - 序[b.状态] || (a.时间?.getTime() ?? Infinity) - (b.时间?.getTime() ?? Infinity));
-  return { 项, 项目: 数.项目, 总数 };
+  return { 项: await 名字打过码(项), 项目: 数.项目, 总数 };
 }

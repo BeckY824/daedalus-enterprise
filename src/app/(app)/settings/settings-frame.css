@@ -15,9 +15,9 @@
 .set-frame .set-nav-g + .set-nav-g { margin-top: 0; }
 /* 选中只用边框、不铺底：全站同一圈 --ring-select，画在框外，不挤动版面 */
 :root:root .set-frame .set-nav .set-nav-grp[aria-current="true"] { background: none; box-shadow: var(--ring-select); }
-.set-frame .set-nav [role="tab"] b { font-weight: 400; font-size: var(--fs-note); color: var(--text-muted); }
+.set-frame .set-nav [role="tab"] b { font-weight: var(--fw-regular); font-size: var(--fs-note); color: var(--text-muted); }
 :root:root .set-frame .set-nav [role="tab"].on { background: none; }
-:root:root .set-frame .set-nav [role="tab"].on b { color: var(--brand-deep); font-weight: 600; }
+:root:root .set-frame .set-nav [role="tab"].on b { color: var(--brand-deep); font-weight: var(--fw-strong); }
 .set-frame .set-nav-g[data-set-group="switches"] > [role="tab"] { display: none; }
 
 /* 段：细线分隔；里面不再卡片套卡片 */
@@ -32,7 +32,7 @@
 /* 一项一行：名字一行、说明一行；右边先「谁 · 几号」，再开关 */
 .set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) { grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: var(--s4); align-content: center; min-height: 60px; padding: var(--s2) 0; border-bottom: 1px solid var(--line); }
 .set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > * { grid-column: 1 / -1; }
-.set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > .org-rule-name { grid-column: 1; grid-row: 1; font-weight: 500; }
+.set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > .org-rule-name { grid-column: 1; grid-row: 1; font-weight: var(--fw-strong); }
 .set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > .org-rule-desc { grid-column: 1; grid-row: 2; }
 .set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > .set-last { grid-column: 2; grid-row: 1 / span 2; align-self: center; white-space: nowrap; font-size: var(--fs-min); }
 .set-frame .org-rule:has(> :is(.ant-switch, .ant-radio-group)) > :is(.ant-switch, .ant-radio-group) { grid-column: 4; grid-row: 1 / span 2; justify-self: end; align-self: center; }
@@ -48,10 +48,10 @@
 .sw-page { min-width: 0; }
 .sw-chips { display: flex; flex-wrap: wrap; gap: var(--s2); margin-bottom: var(--s3); }
 .sw-chip { min-height: var(--hit); padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); font: inherit; font-size: var(--fs-note); cursor: pointer; }
-.sw-chip[aria-pressed="true"] { border-color: transparent; box-shadow: var(--ring-select); color: var(--brand-deep); font-weight: 600; }
+.sw-chip[aria-pressed="true"] { border-color: transparent; box-shadow: var(--ring-select); color: var(--brand-deep); font-weight: var(--fw-strong); }
 .sw-group { padding: var(--s3) 0; min-width: 0; }
 .sw-group + .sw-group { border-top: 1px solid var(--line); }
-.sw-group > h3 { margin: var(--s3) 0 var(--s1); font-size: var(--fs-body); font-weight: 600; }
+.sw-group > h3 { margin: var(--s3) 0 var(--s1); font-size: var(--fs-body); font-weight: var(--fw-strong); }
 .sw-rows { min-width: 0; }
 /* 行内开关的提示收在页底一处：整组贴底、上下排，几条同时出不叠在一起 */
 .sw-notes { position: sticky; bottom: var(--s3); z-index: 5; display: flex; flex-direction: column; align-items: flex-end; }
@@ -93,3 +93,18 @@
   .set-frame button.ant-switch::before { content: ""; position: absolute; inset: calc((22px - var(--hit-touch)) / 2) -4px; }
   .set-frame button.ant-switch.ant-switch-small::before { inset: calc((16px - var(--hit-touch)) / 2) -8px; }
 }
+/* ---- 长表格（LongTable.tsx，T-1091）：筛选条吸顶、表头贴在它下面；手机整页滚，顶上还有顶栏和分类条 ---- */
+.lt { --lt-top: calc(var(--m-top-h, 0px) + var(--set-nav-h, 0px)); }
+.ml-bar.lt-bar { position: sticky; top: var(--lt-top); z-index: 4; margin-bottom: 0; padding-bottom: var(--s3); background: var(--panel); }
+/* 要压过 antd 的 .ant-table-wrapper …th { position: relative }，否则只剩 top 生效、表头下移盖住数据行 */
+:root .lt .ant-table-wrapper .ant-table-thead > tr > th { position: sticky; top: calc(var(--lt-top) + var(--lt-bar, 0px)); z-index: 3; }
+/* 右边设置正文自己滚时，吸顶位置要抵掉它的内边距 */
+@container not (max-width: 720px) {
+  .set-frame .lt { --lt-top: calc(-1 * var(--s5)); }
+}
+.lt-hit.ant-btn { min-width: var(--hit-touch); min-height: var(--hit-touch); }
+.ml-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s2) var(--s4); margin: 0; min-width: 0; }
+.ml-detail > div { min-width: 0; }
+.ml-detail dt { color: var(--text-muted); font-size: var(--fs-note); }
+.ml-detail dd { margin: 0; min-width: 0; }
+.ml-detail dd .ml-cell { white-space: normal; overflow-wrap: anywhere; }

@@ -1,10 +1,12 @@
 "use client";
 
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { isFormValidationError } from "@/lib/form-validation";
 
 import { createContext, useContext, useState } from "react";
 import { Form, Input, Avatar } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "./SaveBar";
 import { avatarColor, initial, AVATAR_TEXT } from "@/lib/utils";
 import { 改我的资料 } from "./actions";
 import ReceiveBlock, { type 接收档 } from "./ReceiveBlock";
@@ -44,19 +46,21 @@ export default function ProfileTab({ me, 接收设置 = null, 接收档 = null, 
   const [预览, set预览] = useState(me.name);
   // 没改时不传 disabled（保存键仍可点，空名由校验拦住）；改过传 false，静默换版才登记未提交
   const 名 = Form.useWatch("name", form);
-  const 改了 = 名 !== undefined && 名.trim() !== me.name;
+  const [底, 记存] = useSaved(me.name);
+  const 改了 = 名 !== undefined && 名.trim() !== 底;
   // 改了名字还没存：离开这一组（点左目录别的组、搜索跳走）先弹离开提示
-  useDirtyMark("profile-name", 改了 ? 1 : 0);
 
   /** 保存（原型 st.profile）：按钮原地转圈 → ✓「已保存」，不弹顶部提示；没成的原因浮在按钮上 */
   async function 保存() {
     try {
       const v = await form.validateFields();
-      return await 改我的资料({ name: v.name });
+      return await 存记(() => 改我的资料({ name: v.name }), () => 记存(v.name.trim()));
     } catch (error) {
       return { ok: false, error: isFormValidationError(error) ? "先把标红的格填好" : "保存失败，请刷新确认结果后重试" };
     }
   }
+
+  useDirtyMark("profile-name", 改了 ? 1 : 0, { 名: "个人资料", 存: () => 保存(), 弃: () => { form.setFieldsValue({ name: 底 }); set预览(底); } });
 
   return (
     <div className="set-body">
@@ -88,7 +92,7 @@ export default function ProfileTab({ me, 接收设置 = null, 接收档 = null, 
         <Form.Item label="登录名" extra={占位 ? "账号的标识，建好之后不能改" : "登录用的就是它，建好之后不能改——它同时是账号的标识"}>
           <Input data-set-id="profile.login" value={登录名} disabled />
         </Form.Item>
-        <SaveButton disabled={改了 ? false : undefined} 做={保存}>保存</SaveButton>
+        <CardSave><SaveButton disabled={改了 ? false : undefined} 做={保存}>保存</SaveButton></CardSave>
       </Form>
       {接收设置 && <ReceiveBlock 初值={接收设置} 档={接收档} />}
       {AI用量 && <MyAiUsage 用量={AI用量} />}

@@ -134,7 +134,7 @@ const 量 = (page: Page, 电脑: boolean) => page.evaluate((电脑) => {
   const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== getComputedStyle(document.documentElement).getPropertyValue("--r-card").trim() || (c.boxShadow !== "none" && !e.matches(".btodo-card.is-on")) || (c.backgroundColor !== 白 && !e.matches(".is-on")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
   const 带框 = 全.filter((e) => { if (e.matches(控件) || e.closest(".ant-select, .ant-btn, .ant-segmented")) return false; const c = getComputedStyle(e), r = e.getBoundingClientRect(); return ["Top", "Right", "Bottom", "Left"].every((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`)) >= 1 && !/rgba\(.*, 0\)|transparent/.test(c.getPropertyValue(`border-${s.toLowerCase()}-color`))) && r.width > 100 && r.height > 30; }).map(名);
   const 蓝 = ["--brand-line", "--brand"].map((v) => { const d = document.createElement("i"); d.style.color = `var(${v})`; 主.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
-  const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".btodo-card.is-on, .ant-btn-primary, .cp-btn.primary, .ant-checkbox-inner, .ant-checkbox, .cp-btn.on, .cp-chip.btn.on, .pfun-bar, .ant-pagination-item-active") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
+  const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".ant-btn-primary, .cp-btn.primary, .ant-checkbox-inner, .ant-checkbox, .cp-btn.on, .cp-chip.btn.on, .pfun-bar, .ant-pagination-item-active") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
   // 上下相邻、左右有重叠的两个最外层块：中间没有别的字（页头、页签、说明胶囊）时，空必须是 16
   const 外块 = 块们.filter((e) => !块们.some((o) => o !== e && o.contains(e)));
   const 间距 = 外块.flatMap((a) => {
@@ -177,8 +177,8 @@ for (const 名 of 屏们) it(`${名}：灰底白块、无描边、间距 16、�
       if (名 === "渠道") {
         // 手机上也是表格、没有卡片，「列」键照旧要有，不然没法选列
         expect.soft(await page.getByRole("button", { name: "选择要显示的列" }).count(), 题).toBe(1);
-        // 筛选条、表格各一块，看板在两块中间
-        expect.soft(await page.locator(".dl-parts > .list-wmod").count(), 题).toBe(2);
+        // 筛选条在表格那一块里（T-1179，用户 12-25「应该是放到下面渠道列表里面」），看板在上面
+        expect.soft(await page.locator(".dl-parts > .list-wmod").count(), 题).toBe(1);
       }
       expect.soft(errors, 题).toEqual([]);
     } finally { await page.close(); }

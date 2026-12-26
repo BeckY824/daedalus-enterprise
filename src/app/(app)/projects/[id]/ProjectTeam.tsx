@@ -392,10 +392,10 @@ export function ProjectTeamCard({
           <div className="proj-info-row pd-team-row">
             <span className="pd-team-who"><Tooltip title={x.name}><span className="pd-team-name">{x.name}</span></Tooltip><Tag>申请入组</Tag></span>
             <span className="pd-team-ops">
-              {!视图中 && <><Button size="small" type="primary" disabled={在忙} onClick={() => void 做(`apply-${x.id}`, () => 批项目入组申请(x.id, true))}>同意</Button>
-              <InlineConfirm 问={`拒绝${x.name}的入组申请`} 是="拒绝" 做={() => 做(`apply-${x.id}`, () => 批项目入组申请(x.id, false))}>
+              {!视图中 && <><InlineConfirm 问={`拒绝${x.name}的入组申请`} 是="拒绝" 做={() => 做(`apply-${x.id}`, () => 批项目入组申请(x.id, false))}>
                 <Button size="small" disabled={在忙}>拒绝</Button>
-              </InlineConfirm></>}
+              </InlineConfirm>
+              <Button size="small" type="primary" disabled={在忙} onClick={() => void 做(`apply-${x.id}`, () => 批项目入组申请(x.id, true))}>同意</Button></>}
             </span>
           </div>
           {话?.行 === `apply-${x.id}` && <div role="alert" className="cd-task-err">{话.话}</div>}

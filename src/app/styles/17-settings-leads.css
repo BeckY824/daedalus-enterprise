@@ -27,12 +27,12 @@
 :root:root:root :is(.rec-page, .proj-wrap) .proj-fold.has-split > .ant-card > .ant-card-head { padding-inline-end: var(--card-pad); }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-fold.is-closed > .ant-card > .ant-card-head { box-shadow: none; }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-fold > .ant-card > .ant-card-head .ant-card-head-wrapper { gap: 4px; }
-:root:root:root :is(.rec-page, .proj-wrap) .proj-fold > .ant-card > .ant-card-head .ant-card-head-title { min-width: 0; color: var(--ink); font-size: var(--fs-section); font-weight: 600; }
+:root:root:root :is(.rec-page, .proj-wrap) .proj-fold > .ant-card > .ant-card-head .ant-card-head-title { min-width: 0; color: var(--ink); font-size: var(--fs-section); font-weight: var(--fw-strong); }
 
 /* 3 计数 */
 :root:root:root :is(.rec-page, .proj-wrap) .mod-t { display: flex; align-items: baseline; min-width: 0; }
 :root:root:root :is(.rec-page, .proj-wrap) .mod-t-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root:root:root :is(.rec-page, .proj-wrap) .mod-cnt { flex: none; color: var(--count-fg); font-size: var(--fs-note); font-weight: 400; font-variant-numeric: tabular-nums; }
+:root:root:root :is(.rec-page, .proj-wrap) .mod-cnt { flex: none; color: var(--count-fg); font-size: var(--fs-note); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; }
 
 /* 4 收起钮 */
 :root:root:root :is(.rec-page, .proj-wrap) :is(.rec-rail-blocks, .cd-mid, .cd-side, .proj-main, .proj-side) > .proj-fold > .proj-fold-btn { top: calc((var(--card-head-h) - var(--ctl-h)) / 2); right: 8px; width: var(--ctl-h); height: var(--ctl-h); border: 0; border-radius: var(--r-ctl); background: transparent; }
@@ -52,7 +52,7 @@
 /* 5 字段行：左栏客户资料（.rec-field）、右栏项目资料（.proj-info-row）、项目画像（.proj-profile-row） */
 :root:root:root .rec-page .rec-field { padding-block: 4px; }
 :root:root:root .rec-page .rec-field:not(.is-multi):not(.cn-editing):not(:has(.copy-val)) { grid-template-columns: 68px minmax(0, 1fr); }
-:root:root:root .rec-page :is(.rec-field-k, .rec-field-v) { line-height: 24px; }
+:root:root:root .rec-page :is(.rec-field-k, .rec-field-v) { line-height: var(--lh-loose); }
 :root:root:root .rec-page .rec-field-k { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-info-row { min-height: 32px; padding-block: 4px; column-gap: 8px; }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-info-k { flex-basis: 68px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -64,7 +64,7 @@
 :root:root:root :is(.rec-page, .proj-wrap) .proj-profile-key { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* 8 右栏多行字段改的时候（需求描述、痛点、备注）：标签一行、框占满卡宽 */
 :root:root:root :is(.rec-page, .proj-wrap) .proj-info-row.is-top:has(> .proj-inline-edit) { flex-wrap: wrap; row-gap: 4px; }
-:root:root:root :is(.rec-page, .proj-wrap) .proj-info-row.is-top:has(> .proj-inline-edit) > .proj-info-k { flex: 1 1 100%; line-height: 24px; color: var(--ink); font-weight: 500; }
+:root:root:root :is(.rec-page, .proj-wrap) .proj-info-row.is-top:has(> .proj-inline-edit) > .proj-info-k { flex: 1 1 100%; line-height: var(--lh-loose); color: var(--ink); font-weight: var(--fw-strong); }
 :root:root:root :is(.rec-page, .proj-wrap) .proj-info-row.is-top:has(> .proj-inline-edit) > .proj-inline-edit { flex: 1 1 100%; min-width: 0; }
 
 /* 6 进程卡：项目切换那一行就是卡头 */
@@ -77,8 +77,8 @@
 :root:root:root .rec-zone .cd-proc .proj-stage-bar.has-head > .proj-stage-acts { flex: none; flex-wrap: nowrap; margin-left: auto; padding: 0 0 0 4px; }
 :root:root:root .rec-zone .cd-proc .cd-pj { gap: 8px; }
 :root:root:root .rec-zone .cd-proc .cd-pj-one { align-items: center; }
-:root:root:root .rec-zone .cd-proc .cd-pj-one > .cd-pj-nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 24px; }
-:root:root:root .rec-zone .cd-proc .cd-pj-tag { align-self: center; height: 22px; gap: 6px; padding: 0 8px; border-radius: var(--r-tag); background: var(--tag-bg); color: var(--tag-fg); font-weight: 500; line-height: 22px; }
+:root:root:root .rec-zone .cd-proc .cd-pj-one > .cd-pj-nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--lh-loose); }
+:root:root:root .rec-zone .cd-proc .cd-pj-tag { align-self: center; height: 22px; gap: 6px; padding: 0 8px; border-radius: var(--r-tag); background: var(--tag-bg); color: var(--tag-fg); font-weight: var(--fw-strong); line-height: var(--lh); }
 
 /* 进程卡卡头折两行（11-23）：项目切换按「放得下一个完整合同号」量过还放不下（ProjectZone.tsx 量() 在 .cd-pj 上挂 data-wrap），
    同手机那样项目切换占满一行、「完成节点」落下一行靠右；不折的宽照旧一行 48 高 */
@@ -106,7 +106,7 @@
   :root:root:root .rec-zone .cd-proc .proj-stage-head .cd-pj-one { align-items: flex-start; }
   :root:root:root .rec-zone .cd-proc .proj-stage-head .cd-pj-one > .cd-pj-nm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
   :root:root:root .rec-zone .cd-proc .proj-stage-head :is(.cd-pj > .cd-cap, .cd-pj-tag) { align-self: flex-start; }
-  :root:root:root .rec-zone .cd-proc .proj-stage-head .cd-pj > .cd-cap { line-height: 24px; }
+  :root:root:root .rec-zone .cd-proc .proj-stage-head .cd-pj > .cd-cap { line-height: var(--lh-loose); }
   :root:root:root .rec-zone .cd-proc .proj-stage-head .cd-pj-tag { margin-top: 1px; }
   :root:root:root .rec-zone .cd-comm > .ant-card-head .ant-card-head-wrapper { flex-wrap: nowrap; padding-block: 0; }
   :root:root:root .rec-zone .cd-comm > .ant-card-head .ant-card-head-title { display: block; }
@@ -128,19 +128,19 @@
     15. 多行字段改的时候，「0 / 500」字数单独占一行靠右，不再压在「⌘↵ 或点别处保存」那行提示上（改前就有） */
 
 /* 9 统计条 */
-:root:root:root .btodo-wrap > .btodo-cards { gap: 0; margin-bottom: var(--card-gap); border: 1px solid var(--field-line); border-radius: var(--r-card); background: var(--panel); box-shadow: 0 1px 2px rgb(0 0 0 / var(--card-raise-a)); } /* 不裁切：裁了选中卡的描边环只剩左边一条，像竖条 */
+:root:root:root .btodo-wrap > .btodo-cards { gap: 0; margin-bottom: var(--card-gap); border: 1px solid var(--field-line); border-radius: var(--r-card); background: var(--panel); box-shadow: 0 1px 2px rgb(0 0 0 / var(--card-raise-a)); }
 :root:root:root .btodo-cards > .btodo-card { position: relative; gap: 2px; padding: 14px var(--card-pad) var(--card-pad); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 :root:root:root .btodo-cards > .btodo-card + .btodo-card { border-left: 1px solid var(--field-line); }
-:root:root:root .btodo-cards > .btodo-card:is(:hover, :active) { border-color: var(--field-line); border-radius: var(--r-card); background: var(--row-hover); box-shadow: none; transform: none; }
-:root:root:root .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) { z-index: 1; border-color: var(--field-line); border-radius: var(--r-card); background: transparent; box-shadow: var(--ring-select); }
-:root:root:root .btodo-cards > .btodo-card.is-on .home-card-k { font-weight: 600; }
+:root:root:root .btodo-cards > .btodo-card:not(.is-on):is(:hover, :active) { border-color: var(--field-line); border-radius: var(--r-card); background: var(--row-hover); box-shadow: none; transform: none; }
+:root:root:root .btodo-cards > .btodo-card.is-on:is(*, :hover, :active) { border-color: var(--field-line); background: transparent; box-shadow: none; }
+:root:root:root .btodo-cards > .btodo-card.is-on .home-card-k { color: var(--ink); font-weight: var(--fw-strong); }
 @container (max-width: 480px) {
   :root:root:root .btodo-cards > .btodo-card:nth-child(odd) { border-left: 0; }
   :root:root:root .btodo-cards > .btodo-card:nth-child(n + 3) { border-top: 1px solid var(--field-line); }
 }
 
-/* 10 页签底线 */
-:root:root:root .data-shell-tabs > .ant-tabs-nav::before { border-bottom-color: var(--field-line); }
+/* 10 页签行不画底线（用户 12-25） */
+:root:root:root .data-shell-tabs > .ant-tabs-nav::before { border-bottom: 0; }
 
 /* 11 复盘的卡 + 看板列线 */
 :root:root:root .btodo-wrap > .btodo-list { border-color: var(--field-line); box-shadow: 0 1px 2px rgb(0 0 0 / var(--card-raise-a)); }
@@ -149,16 +149,16 @@
 :root:root:root .data-shell-body .btodo-list > .btodo-board { gap: 0; margin: calc(-1 * var(--s3)) calc(-1 * var(--card-pad)) calc(-1 * var(--card-pad)); }
 :root:root:root .btodo-list > .btodo-board > .btodo-col { padding: 12px var(--card-pad) var(--card-pad); border-radius: 0; }
 :root:root:root .btodo-list > .btodo-board > .btodo-col + .btodo-col { border-left: 1px solid var(--field-line); }
-:root:root:root .btodo-col > .btodo-col-h { padding: 0; font-size: var(--fs-note); line-height: 24px; }
-:root:root:root .btodo-col-h > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-:root:root:root .btodo-col-h > .btodo-col-n { padding: 0; border-radius: 0; background: transparent; color: var(--count-fg); font-size: var(--fs-note); line-height: 24px; text-align: right; }
+:root:root:root .btodo-col > .btodo-col-h { padding: 0; font-size: var(--fs-note); line-height: var(--lh-loose); }
+:root:root:root .btodo-col-h > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-strong); }
+:root:root:root .btodo-col-h > .btodo-col-n { padding: 0; border-radius: 0; background: transparent; color: var(--count-fg); font-size: var(--fs-note); line-height: var(--lh-loose); text-align: right; }
 @container (max-width: 560px) {
   :root:root:root .btodo-list > .btodo-board > .btodo-col + .btodo-col { border-left: 0; border-top: 1px solid var(--field-line); }
 }
 
 /* 12 首页指标卡（统计条的字也走这两条） */
-:root:root:root :is(.home-cards, .btodo-cards) .home-card-k { color: var(--text-muted); font-size: var(--fs-note); line-height: 20px; }
-:root:root:root :is(.home-cards, .btodo-cards) .home-card-v { font-size: var(--fs-num); font-weight: 600; line-height: 32px; }
+:root:root:root :is(.home-cards, .btodo-cards) .home-card-k { color: var(--text-muted); font-size: var(--fs-note); line-height: var(--lh); }
+:root:root:root :is(.home-cards, .btodo-cards) .home-card-v { font-size: var(--fs-num); font-weight: var(--fw-strong); line-height: var(--lh-tight); }
 :root:root:root .home-cards > .home-card { border-color: var(--field-line); box-shadow: 0 1px 2px rgb(0 0 0 / var(--card-raise-a)); }
 :root:root:root .home-cards > .home-kpi-card:is(:hover, :active) { border-color: var(--field-line); box-shadow: 0 1px 2px rgb(0 0 0 / var(--card-raise-a)); }
 
@@ -177,7 +177,7 @@
 
 /* 15 字数单独一行 */
 :root:root:root .proj-inline-edit > .ant-input-textarea-show-count { margin-bottom: 18px; }
-:root:root:root .proj-inline-edit > .ant-input-textarea-show-count .ant-input-data-count { bottom: -18px; font-size: var(--fs-min); line-height: 18px; }
+:root:root:root .proj-inline-edit > .ant-input-textarea-show-count .ant-input-data-count { bottom: -18px; font-size: var(--fs-min); line-height: var(--lh); }
 
 /* ────────────────────────────────────────────────────────────────────────────
    设计语言 HC-3（11-22，输入框、框下一行；用户选 C9-A / C10-A）。
@@ -200,7 +200,7 @@
 :root:root .cli-queue-c {
   display: flex; align-items: center; gap: var(--s2); max-width: 100%; min-width: 0;
   padding: 2px var(--s2) 2px var(--s3); border-radius: var(--r-tag);
-  background: var(--tag-bg); color: var(--ink-soft); font-size: var(--fs-note); line-height: 22px;
+  background: var(--tag-bg); color: var(--ink-soft); font-size: var(--fs-note); line-height: var(--lh-loose);
 }
 :root:root .cli-queue-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root:root .cli-queue-x { flex: none; white-space: nowrap; }
@@ -214,11 +214,11 @@
    ──────────────────────────────────────────────────────────────────────────── */
 :root:root .chat-row.on,
 :root:root .chat-row.on:hover { background: var(--brand-bg); color: var(--ink); }
-/* 390 左抽屉（ConversationList 手机时给 .pane-drawer-phone，宽 82%）：顶上「新建对话」一整颗描边钮，行 44 高，⋯ 常显、点击区 44 */
+/* 390 左抽屉（ConversationList 手机时给 .pane-drawer-phone，宽 82%）：顶上「新建对话」和对话行一样不描边（T-1175），行 44 高，⋯ 常显、点击区 44 */
 :root:root .pane-drawer-phone .pane-rows { padding: 0 var(--s3) var(--s4); }
 :root:root .pane-drawer-phone .chat-new {
-  justify-content: center; min-height: var(--hit-touch); margin-bottom: var(--s2);
-  border: 1px solid var(--line); border-radius: var(--r-ctl); font-size: var(--fs-body);
+  min-height: var(--hit-touch); margin-bottom: var(--s2);
+  padding-left: var(--s3); border-radius: var(--r-ctl); font-size: var(--fs-body);
 }
 :root:root .pane-drawer-phone .chat-row { min-height: var(--hit-touch); padding: 0 0 0 var(--s3); border-radius: var(--r-ctl); font-size: var(--fs-body); }
 :root:root .pane-drawer-phone .chat-row-b { align-self: stretch; padding-right: var(--hit-touch); }
@@ -241,8 +241,8 @@
 /* 名字外面那一层（#441 审查 2）：键盘焦点进出名字和小卡在这一块里认；「涉及」那一行的小卡挂在这里，Tab 顺序紧跟名字 */
 :root:root .peek-w { min-width: 0; max-width: 100%; }
 /* 悬停小卡（RecordPeek）：名字、负责人 / 跟进状态 / 上次跟进三行、底下动作 */
-:root:root .peek { width: 248px; max-width: calc(100vw - 32px); font-size: var(--fs-note); line-height: 1.5; color: var(--ink-soft); }
-:root:root .peek-n { margin-bottom: var(--s1); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+:root:root .peek { width: 248px; max-width: calc(100vw - 32px); font-size: var(--fs-note); line-height: var(--lh); color: var(--ink-soft); }
+:root:root .peek-n { margin-bottom: var(--s1); font-weight: var(--fw-strong); color: var(--ink); overflow-wrap: anywhere; }
 :root:root .peek-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--s3); margin: 0; }
 :root:root .peek-kv dt { color: var(--text-muted); }
 :root:root .peek-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -310,6 +310,6 @@
 .pu-muted { color: var(--text-muted); font-size: var(--fs-note); }
 .pu-calc { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .pu-calc-ln { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 4px; }
-.pu-calc-tot { font-weight: 600; }
+.pu-calc-tot { font-weight: var(--fw-strong); }
 .pu-prob { color: var(--text-muted); margin-bottom: 8px; }
 .pu-prob.is-err { color: var(--danger-text); }

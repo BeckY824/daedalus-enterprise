@@ -1,6 +1,7 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
+import { 培育行 } from "@/lib/enterprise-import/nurture-rows";
+import { prisma } from "@/lib/prisma"; import { 分段查 } from "@/lib/sql-chunk"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
@@ -72,6 +73,8 @@ export type 批次行 = {
   跳过: number;
   冲突: number;
   失败: number;
+  /** 为这批新建、还没撤掉的潜客培育项目个数（整批撤回确认框里说） */
+  培育项目: number;
   人名: string;
   时间: string;
   完成时间: string | null;
@@ -127,6 +130,7 @@ export async function 企业版导入概况(): Promise<企业版概况> {
     负责人候选(),
   ]);
   const 名 = new Map(成员们.map((u) => [u.id, u.name]));
+  const 培育数 = new Map((await 分段查(批们.map((b) => b.id), (段) => prisma.entImportRow.groupBy({ by: ["batchId"], where: { batchId: { in: 段 }, entity: 培育行, kind: "create", undo: null }, _count: { _all: true } }))).map((g) => [g.batchId, g._count._all]));
   return {
     写挡话,
     批次们: 批们.map((b) => {
@@ -143,6 +147,7 @@ export async function 企业版导入概况(): Promise<企业版概况> {
         跳过: b.skipped,
         冲突: b.conflicts,
         失败: b.failed,
+        培育项目: 培育数.get(b.id) ?? 0,
         人名: (b.userId && 名.get(b.userId)) || "",
         时间: b.createdAt.toISOString(),
         完成时间: b.finishedAt?.toISOString() ?? null,
@@ -239,12 +244,12 @@ export async function 撤回一段(批次Id: string): Promise<撤回一段结果
   if (b?.status === "done" && 能同步的来源.includes(b.source as 来源) && (await 读同步设置(b.source as 来源)).开) {
     return 拒了(`${来源名[b.source as 来源]}的自动同步开着：先暂停同步再撤回，不然下次同步会把撤掉的又拉回来`);
   }
-  return 业务拒绝转原因(async () => 说清留下(await 撤回一批(批次Id, { id: me.id, name: me.name })));
+  return 业务拒绝转原因(async () => 说清留下(await 照原样搬(() => 撤回一批(批次Id, { id: me.id, name: me.name }))));
 }
 
 export async function 恢复一段(批次Id: string): Promise<撤回一段结果 | 导入拒绝> {
   const me = await 要能导入();
-  return 业务拒绝转原因(async () => 说清留下(await 恢复一批(批次Id, { id: me.id, name: me.name })));
+  return 业务拒绝转原因(async () => 说清留下(await 照原样搬(() => 恢复一批(批次Id, { id: me.id, name: me.name }))));
 }
 
 const 说清留下 = (r: 撤回结果): 撤回一段结果 => ({ ...r, 留下: r.留下.map(留下说法) });

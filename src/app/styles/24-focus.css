@@ -7,7 +7,7 @@
 :root:not(#_) :is(:focus, :focus-visible):not(input:not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), textarea, select, [contenteditable="true"]),
 :root:not(#_) :is([class^="ant-"], [class*=" ant-"]):not(input, textarea, .is-drop) { outline: none; }
 
-:root:not(#_) :is(a, button, summary, input[type="button"], input[type="submit"], [role="button"], [role="link"], [role="tab"], [role="option"], [role="switch"], [role="menuitem"], [role="checkbox"], [role="radio"], [tabindex="0"]:not([role="region"], [role="dialog"], [role="separator"], [role="combobox"], input, textarea)):focus-visible,
+:root:not(#_) :is(a, button, summary, input[type="button"], input[type="submit"], [role="button"], [role="link"], [role="tab"], [role="option"], [role="switch"], [role="menuitem"], [role="checkbox"], [role="radio"], [tabindex="0"]:not([role="region"], [role="dialog"], [role="separator"], [role="scrollbar"], [role="combobox"], input, textarea)):focus-visible,
 :root:not(#_) :is(.ant-segmented-item-focused, .ant-checkbox-wrapper:has(:focus-visible), .ant-radio-wrapper:has(:focus-visible)) {
   background-image: linear-gradient(var(--focus-tint), var(--focus-tint));
 }

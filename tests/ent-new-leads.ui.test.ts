@@ -359,7 +359,7 @@ it("企业版项目列表（11-01 会议 §11）：1024 宽每格一行不折，
   await 老.page.close();
 });
 
-it("企业版项目看板（11-01 会议 C12）：1024 宽五列，右沿渐隐 +「→ 还有 N 列」，点了往右滑到头；滚动条常显、页面不横滚", async () => {
+it("企业版项目看板（11-01 会议 C12）：1024 宽五列，右沿渐隐 +「→ 还有 N 列」，点了往右滑到头；滑动条在列头上面、页面不横滚", async () => {
   const { page, errors } = await 打开(false, 1024, false, true, { 样式: true, 看板: true });
   const 提示 = page.locator(".pipe-more-right");
   await 提示.waitFor();
@@ -368,12 +368,10 @@ it("企业版项目看板（11-01 会议 C12）：1024 宽五列，右沿渐隐 
   expect(起).toBeGreaterThan(0);
   expect(await page.locator(".pipe-wrap.pipe-fade-right").count()).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  // 滚动条常显（不是悬浮隐藏的那种）：无头 Chromium 默认 --hide-scrollbars 量不出占高，改查样式表里给 .pipe 画了有高度的滚动条和轨道
-  expect(await page.evaluate(() => {
-    const 规则 = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }) as CSSStyleRule[];
-    const 找 = (sel: string) => 规则.find((r) => r.selectorText === sel)?.style;
-    return { 高: 找(".pipe::-webkit-scrollbar")?.height, 轨: !!找(".pipe::-webkit-scrollbar-track")?.background, 块: !!找(".pipe::-webkit-scrollbar-thumb")?.background };
-  })).toEqual({ 高: "10px", 轨: true, 块: true });
+  // 滑动条在列头上面（T-1177），看板最底下那根收起
+  await page.locator(".pipe-slider").waitFor();
+  expect(await page.locator(".pipe").evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe("none");
+  expect((await page.locator(".pipe-slider").boundingBox())!.y).toBeLessThan((await page.locator(".pipe-h").first().boundingBox())!.y);
   // 提示在可视区、点得中
   const box = (await 提示.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(1024);

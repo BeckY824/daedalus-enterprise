@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { 落点保住脚本 } from "@/lib/link-focus-head";
 import AntdRegistry from "@/components/AntdRegistry";
 import { App as AntdApp } from "antd";
 import AntdConfig from "@/components/AntdConfig";
@@ -34,6 +35,7 @@ export default function RootLayout({
         {/* 浏览器低于 Next 16 下限（Safari 16.4 等）时整页盖一块提示；新浏览器上什么也不做（lib/old-browser.ts） */}
         <script dangerouslySetInnerHTML={{ __html: 旧浏览器提示脚本 }} />
         <script dangerouslySetInnerHTML={{ __html: 外观预设脚本 }} />
+        <script dangerouslySetInnerHTML={{ __html: 落点保住脚本 }} />
       </head>
       <body>
         <ModeFollow />

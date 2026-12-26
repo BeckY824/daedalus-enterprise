@@ -9,7 +9,8 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import Markdown from "@/components/Markdown";
+import Markdown, { 实体链Context } from "@/components/Markdown";
+import { 找实体 } from "@/lib/ai-entity-link";
 
 const 渲 = (text: string) => renderToStaticMarkup(createElement(Markdown, { text }));
 
@@ -172,4 +173,32 @@ describe("数字列（设计语言 HC-2a，C6-A：现状主题右对齐、等宽
     expect(h.match(/<td class="md-num">/g)?.length).toBe(2);
     expect(h).toMatch(/<td>.*华东.*?<\/td>/);
   });
+});
+
+it("打码号码的星号带反斜杠（模型自己转义的）：显示成干净的 ****，加粗照样是加粗（T-1099）", () => {
+  const 码 = "138\\*\\*\\*\\*2222";
+  for (const [文, 粗们] of [
+    [`**示例甲 ${码}**`, ["示例甲 138****2222"]],
+    [`**示例甲 ${码}**、**示例乙 ${码}**`, ["示例甲 138****2222", "示例乙 138****2222"]],
+    [`两家：**示例甲 138****2222**、**示例乙 ${码}**`, ["示例甲 138****2222", "示例乙 138****2222"]],
+    [`**座机 010-\\*\\*\\*\\***`, ["座机 010-****"]],
+  ] as const) {
+    const h = 渲(文);
+    expect(h, 文).not.toContain("\\");
+    expect([...h.matchAll(/<strong>(.*?)<\/strong>/g)].map((m) => m[1].replace(/<[^>]+>/g, "")), 文).toEqual(粗们);
+  }
+  expect(渲(`电话 ${码}`)).toContain("138****2222");
+  expect(渲(`| 名 |\n|---|\n| ${码} |`)).toContain("138****2222");
+});
+
+it("名字和带反斜杠的打码号同一段：名字仍是链接，前后的星号照样还原（T-1099）", () => {
+  const 码 = "138\\*\\*\\*\\*2222";
+  for (const 文 of [`- 示例甲：${码}`, `**${码} 示例甲 ${码}**`, `先打 ${码}，再问示例甲`]) {
+    const 段们 = 找实体(文, [{ id: "a", name: "示例甲" }]);
+    const 画 = (段: { id: string }, 字: unknown) => createElement("a", { href: 段.id }, 字 as string);
+    const h = renderToStaticMarkup(createElement(实体链Context.Provider, { value: { 段们, 画 } }, createElement(Markdown, { text: 文 })));
+    expect(h, 文).toMatch(/<a href="a">(<span>)?示例甲/);
+    expect(h, 文).toContain("138****2222");
+    expect(h, 文).not.toContain("\\");
+  }
 });

@@ -398,8 +398,8 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
           <Typography.Text style={{ fontSize: 13 }}>全部交给</Typography.Text>
           <PickTaker 候选={整包候选.人们} 无人话={整包候选.话} 不要={p.id} value={全部给} onChange={set全部给} style={{ width: 220 }} />
-          <WhyOff why={p.单条等确认 > 0 ? `还有 ${p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给` : !全部给 ? 选接手人话 : 筛着 && 筛出可交 === 0 && "筛出的里没有能交的"}><Button type="primary" disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button></WhyOff>
           <WhyOff why={无法平均}><Button className="ls-ho-avg" disabled={!!无法平均} onClick={() => set平均开(true)}>{`平均移交${筛出话}`}</Button></WhyOff>
+          <WhyOff why={p.单条等确认 > 0 ? `还有 ${p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给` : !全部给 ? 选接手人话 : 筛着 && 筛出可交 === 0 && "筛出的里没有能交的"}><Button type="primary" disabled={p.单条等确认 > 0 || !全部给 || (筛着 && 筛出可交 === 0)} loading={忙 === "all"} onClick={一键}>{`全部交给${筛出话}`}</Button></WhyOff>
           {p.单条等确认 > 0
             ? <Typography.Text type="secondary" className="ofb-hint" title={`还有 ${p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给`}>还有 {p.单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给</Typography.Text>
             : 筛着

@@ -68,7 +68,7 @@ export type 组织架构 = {
   /** 豁免（T-0737）：授权含不含、每人每月几次 */
   豁免?: { 可用: boolean; 次数: number };
   /** 四个单键开关现在开着没（市场判定、扫库检测、重复咨询沉睡分配、待认领提醒；原「开关总览」里的入口）；不是企业版 / 读不到 = 不摆 */
-  功能开关?: Record<"market_judge" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "pool_by_line" | "create_roles" | "coach_scope" | "stop_clock" | 粘贴开关键, boolean> | null;
+  功能开关?: Record<"market_judge" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "pool_by_line" | "pool_rating" | "create_roles" | "coach_scope" | "stop_clock" | 粘贴开关键, boolean> | null;
   /** 「新建客户限角色」打开后会不能新建的在用成员 id（现在能新建、角色里没有销售 / 渠道运营 / 项目运营；1212A-71，开关旁显示人数和名单）。不能改的人 / 不是企业版没有 */
   新建限角色待拦ids?: string[];
   /** 销售教练「带哪些人」名单（6.3，coach-scope.ts）：{教练 id: 被设的人 id[]}；不能改的人 / 不是企业版没有 */

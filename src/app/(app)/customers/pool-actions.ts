@@ -5,8 +5,7 @@
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
 import { 客户冷却问题, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
-import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
-import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
+import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup"; import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
@@ -97,7 +96,7 @@ import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterp
 import type { 可选渠道 } from "@/components/ChannelPicker";
 
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 号码型名打码 } from "@/lib/pool-phone-mask";
+import { 号码型名打码, 公海名打码 } from "@/lib/pool-phone-mask"; import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 自动分配写时能用, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 查重领取回避, 查重领取方式问题, 指定领候选, 指定领问题, 指定领超了话, 指定的人还能接, 没指定成话, 请选接手人话, 规则没开话, 自动分配刚打开话, type 指定领框 } from "@/lib/enterprise/dedupe-claim-designate";
@@ -1079,9 +1078,9 @@ export async function 查重领取框数据(类型: string, 值: string, 客户i
   const { 挑, 号 } = 验;
   const org = 自动分配能用() ? null : await 权限组织();
   const 指定 = org ? { 指定: await 指定领候选(org, me, 挑.id, 查重领取口径.新建线索项目) } : {};
-  if (!查重领取口径.新建线索项目) return { ok: true, ...指定, 新建线索项目: false, 客户名: 号码型名打码(客户显名(挑)), 渠道们: [], 联系人们: [], 默认对接人: null };
-  const 联系人们 = await 看全部(() => prisma.contact.findMany({ where: { customerId: 挑.id, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } }));
-  return { ok: true, ...指定, 新建线索项目: true, 客户名: 号码型名打码(客户显名(挑)), 渠道们: await 可选渠道们(), 联系人们, 默认对接人: 号 ? await 撞上的联系人(prisma, 挑.id, 号) : null };
+  if (!查重领取口径.新建线索项目) return { ok: true, ...指定, 新建线索项目: false, 客户名: 公海名打码(客户显名(挑), true), 渠道们: [], 联系人们: [], 默认对接人: null };
+  const 联系人们 = (await 看全部(() => prisma.contact.findMany({ where: { customerId: 挑.id, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } }))).map((x) => ({ ...x, name: 公海文字打码(x.name, true) }));
+  return { ok: true, ...指定, 新建线索项目: true, 客户名: 公海名打码(客户显名(挑), true), 渠道们: await 可选渠道们(), 联系人们, 默认对接人: 号 ? await 撞上的联系人(prisma, 挑.id, 号) : null };
 }
 
 /**

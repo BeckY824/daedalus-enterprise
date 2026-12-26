@@ -24,8 +24,8 @@ export default function PhoneFilter({ value, 改, style }: { value: string; 改:
   return (
     <Input
       style={style}
-      aria-label="手机号"
-      placeholder="手机号（至少 3 位）"
+      aria-label="手机号（至少 3 位）"
+      placeholder="手机号"
       prefix={<PhoneOutlined className="muted" />}
       allowClear
       inputMode="tel"

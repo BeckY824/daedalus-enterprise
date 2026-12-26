@@ -100,7 +100,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 /** 打开一页：桌面宽左边留出左栏 220（壳里正文就这么宽）；手机宽左栏收起、按触屏开 */
-async function 开(w: number, 参: Record<string, unknown> = {}): Promise<{ page: Page; errors: string[] }> {
+async function 开(w: number, 参: Record<string, unknown> = {}, 本机: Record<string, unknown> = {}): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: w, height: w < 768 ? 800 : 900 }, ...(w < 768 ? { isMobile: true, hasTouch: true } : {}) });
   page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
@@ -108,6 +108,7 @@ async function 开(w: number, 参: Record<string, unknown> = {}): Promise<{ page
   await page.goto("http://design-la.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ content: w >= 768 ? "#root{margin-left:220px;padding:22px 26px}" : "#root{padding:12px 16px}" });
+  await page.evaluate((x) => { for (const [k, v] of Object.entries(x)) localStorage.setItem(k, JSON.stringify(v)); }, 本机);
   await page.addScriptTag({ content: 列表包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), 参);
   await page.locator("tr.ant-table-row").first().waitFor({ state: "attached" }); // ≤767 是轻卡片、表格只藏不卸
@@ -443,6 +444,30 @@ for (const w of [390, 768, 1024, 1199, 1200, 1280, 1440]) {
       expect(m.页宽, `${w} 宽页面横滚`).toBeLessThanOrEqual(m.页可视);
       expect(m.内宽, `${w} 宽弹层内容被截`).toBeLessThanOrEqual(m.内可视);
       expect(m.越界, `${w} 宽弹层内伸出弹层右缘的元素`).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
+
+// T-1129：销售管理 1280 宽，搜索框、手机号框的灰色占位字不被切。占位字不算进 input.scrollWidth，按输入框字体量
+for (const w of [390, 1280, 1366, 1440]) {
+  it(`T-1129：搜索框、手机号框占位字整句放得下（${w} 宽）`, async () => {
+    // 手机号默认收着：桌面宽按自己挑过「摆在外面」开；390 按默认开
+    const { page, errors } = await 开(w, {}, w < 768 ? {} : { "list-filters:customers": ["phone"] });
+    try {
+      // 正式页面的筛选条在白底外壳里（1200–1439 搜索框收到 184px，最窄的一档），这里照外壳补上两个类
+      await page.addStyleTag({ content: ".fp-search{transition:none!important}" }); // 换类后宽度有过渡，量终值
+      await page.locator(".list-bar").first().evaluate((el) => { el.classList.add("pipe-top"); el.parentElement!.classList.add("list-wmod"); });
+      const 量 = await page.locator(".list-bar .fp-search input, .list-bar input[inputmode='tel']").evaluateAll((els) => els.map((el) => {
+        const i = el as HTMLInputElement; const s = getComputedStyle(i);
+        const c = document.createElement("canvas").getContext("2d")!; c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        return { 框宽: i.parentElement!.getBoundingClientRect().width, 白底: !!i.closest(".list-wmod > .pipe-top.list-bar"), 占位字: i.placeholder, 要: Math.ceil(c.measureText(i.placeholder).width), 有: i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) };
+      }));
+      if (process.env.LA_SHOT) console.log(w, JSON.stringify(量));
+      expect(量.length).toBe(w < 768 ? 1 : 2);
+      if (w === 1280 || w === 1366) expect(量[0].框宽).toBe(184);
+      for (const x of 量) expect(x.要, `${w} 宽「${x.占位字}」要 ${x.要}px、框内 ${x.有}px`).toBeLessThanOrEqual(x.有);
+      expect(await 页横滚(page)).toBe(false);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });

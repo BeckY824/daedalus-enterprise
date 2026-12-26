@@ -36,8 +36,8 @@ function BenchTab() {
           <p className="cp-line"><span className="cp-meta">当前卡点</span><span className="cp-ell">{u.卡点}</span></p>
           <p className="cp-line"><span className="cp-meta">在推项目</span><span>{u.在推项目}</span></p>
           <div className="cp-actions">
-            <button type="button" className="cp-btn primary">发起教练主题</button>
             <button type="button" className="cp-btn">看最近三通录音</button>
+            <button type="button" className="cp-btn primary">发起教练主题</button>
           </div>
         </section>
       ))}

@@ -211,8 +211,8 @@ describe("D1 · 设计语言 token 和基础控件", () => {
     const 段 = 全.slice(起);
     const 选择器们 = [...段.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap((m) => m[1].trim().replace(/\s+/g, " ").split(/,(?![^()]*\))\s*/));
     expect(选择器们.length).toBeGreaterThan(30);
-    // 规范里的几样：行距 34（行高 24）、整行悬停 --row-hover、菜单里的「—」--empty-fg、末行 --ai-safe、计数 --count-fg、骨架 --skel-delay、按句断行不拆词
-    for (const 片 of ["min-height: 34px", "line-height: 24px", "background: var(--row-hover)", '.ant-select-item-option[title="—"]', "var(--ai-safe)", "color: var(--count-fg)", "var(--skel-delay)", "word-break: keep-all", "var(--hit-touch)"]) {
+    // 规范里的几样：行距 34（行高 1.7）、整行悬停 --row-hover、菜单里的「—」--empty-fg、末行 --ai-safe、计数 --count-fg、骨架 --skel-delay、按句断行不拆词
+    for (const 片 of ["min-height: 34px", "line-height: var(--lh-loose)", "background: var(--row-hover)", '.ant-select-item-option[title="—"]', "var(--ai-safe)", "color: var(--count-fg)", "var(--skel-delay)", "word-break: keep-all", "var(--hit-touch)"]) {
       expect(段, 片).toContain(片);
     }
     // #403 审查：项目资料的行距只管 .proj-info-row，不再拿 .proj-info 下所有 div、也不靠 !important 压行内样式

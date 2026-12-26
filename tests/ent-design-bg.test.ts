@@ -52,8 +52,8 @@ describe("D-1 底子：去卡影、圆角 20、看板列、390 顶栏", () => {
     expect(themeConfig.components!.Table!.headerBorderRadius).toBe(px);
   });
 
-  it("分段钮（.cd-seg）选中：一圈 1px --line、字重 500；暗黑下比轨道亮（不读 --panel）", () => {
-    有规则(`${现状} .cd-seg > button.on`, "box-shadow: 0 0 0 1px var(--line); font-weight: 500");
+  it("分段钮（.cd-seg）选中：一圈 1px --line、字重 600；暗黑下比轨道亮（不读 --panel）", () => {
+    有规则(`${现状} .cd-seg > button.on`, "box-shadow: 0 0 0 1px var(--line); font-weight: var(--fw-strong)");
     有规则(`${现状}[data-mode="dark"] .cd-seg > button.on`, "background: color-mix(in srgb, var(--ink) 10%, var(--hover))");
   });
 

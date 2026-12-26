@@ -19,12 +19,12 @@ import { 读主渠道们 } from "@/lib/enterprise/channel-main";
 import { 读策略, 沿用主渠道属性, 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
 import "./chan-kpi-cards.css";
 import "./chan-cell-cards.css";
-import "./chan-default-cols.css";
+import "./chan-default-cols.css"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
 
 export const dynamic = "force-dynamic";
 
 // 老用例直接 Page() 调，不带 searchParams：当没选自定义
-export default async function ChannelsPage({ searchParams }: { searchParams?: Promise<{ view?: string; from?: string; to?: string }> } = {}) {
+export default 名字打码页(async function ChannelsPage({ searchParams }: { searchParams?: Promise<{ view?: string; from?: string; to?: string }> } = {}) {
   const me = await requireUser();
   // 看板的「自定义」（11-04 P-界面-10）：地址栏 view=自定义&from=&to=，读法同数据页（缺 / 错落到本月 1 号到今天，倒过来对调）
   const sp = (await searchParams) ?? {};
@@ -149,4 +149,4 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
       }))}
     />
   );
-}
+});

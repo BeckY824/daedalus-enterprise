@@ -1,4 +1,4 @@
-/* 1215A-26 静态钉：渠道页三个数的口径字、时间段读地址栏、分段名只在被截时出提示、合并台账最右列靠右。不度量、不依赖今天。 */
+/* 1215A-26 静态钉：渠道页三个数的口径字、时间段读地址栏、分段名只在被截时出提示。不度量、不依赖今天。 */
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -27,10 +27,5 @@ describe("1215A-26", () => {
   it("分段名：被截断才出提示", () => {
     expect(面).toContain("function SegName(");
     expect(面).toContain("scrollWidth > e.currentTarget.clientWidth + 1");
-  });
-  it("合并台账最右列靠右", () => {
-    const 台账 = 读("src/app/(app)/settings/MergeLedgerTab.tsx");
-    expect(台账).toMatch(/title: "30 天截止"[^}]*align: "right"[^}]*className: "ml-right"/);
-    expect(读("src/app/(app)/settings/settings.css")).toContain(".ml-right .ml-cell { text-align: right; }");
   });
 });

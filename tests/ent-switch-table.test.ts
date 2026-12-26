@@ -1,6 +1,6 @@
 /**
  * 设置开关 N7（11-23）守卫：开关文案表、总览、原卡三处对得上。漏一处不报错，只会是总览少一项、两边说法不一样。
- *   - switch-table 29 项、键不重复；组织规则 8 条每条都有对应的总览开关（rule-switch-map 规则开关）
+ *   - switch-table 和 开关键 名单一一对得上、键不重复；组织规则 8 条每条都有对应的总览开关（rule-switch-map 规则开关）
  *   - 子开关的父开关在表里；二选一有默认那一项
  *   - 原卡（ProjectSettingsTab）和总览（SwitchesTab）用同一个确认钩子、同一份后果文案
  *   - 后果框：父开关关掉时写「连带」；仅上级推在「按组织架构看客户」关着时写不起作用
@@ -16,9 +16,11 @@ import { 设置项们 } from "@/lib/enterprise/settings-registry";
 const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
 
 describe("开关文案表", () => {
-  it("54 项、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
-    expect(开关表).toHaveLength(54);
-    expect(new Set(开关表.map((s) => s.k)).size).toBe(54);
+  it("和 开关键 名单一一对得上、键不重复；子开关的父开关在表里；二选一的默认是其中一项", () => {
+    const 名单 = [...读("lib/enterprise/switch-table.ts").match(/export type 开关键 =([^;]+);/)![1].matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+    expect(名单.length).toBeGreaterThan(50);
+    expect(开关表.map((s) => s.k).sort()).toEqual([...名单].sort());
+    expect(new Set(名单).size).toBe(名单.length);
     for (const s of 开关表) {
       if (s.parent) expect(开关of[s.parent]).toBeTruthy();
       if (s.opts) expect(s.opts.map(([v]) => v)).toContain(s.默认);
@@ -89,7 +91,7 @@ const 开关入口: Record<开关键, string> = {
   org_scope: "org.rule.switch", field_perm: "org.rule.switch", lead_assign: "org.rule.switch", lead_giveup: "org.rule.switch",
   market_review: "org.rule.switch", reply_overdue: "org.rule.switch", block_meaningless: "org.rule.switch", wa_need_phone: "org.rule.switch", quiet_hours: "org.rule.switch", weekend_clock: "org.rule.switch", share_confirm: "org.rule.switch", return_judge: "org.rule.switch",
   no_quota: "org.rule.no_quota",
-  scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim", market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", create_roles: "org.switch.create_roles",
+  scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim", market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", pool_rating: "org.switch.pool_rating", create_roles: "org.switch.create_roles",
   node_advance: "project.advance.switch", first_two: "project.stage.talk", hide_nurture: "project.stage.hide_nurture",
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch", follow_rec: "asr.follow",

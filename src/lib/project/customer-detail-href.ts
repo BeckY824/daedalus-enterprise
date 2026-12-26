@@ -1,5 +1,7 @@
 import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 是币种 } from "@/lib/currency";
+import { 建议价落点 } from "@/lib/project/finance-board/price-words";
+import { 发货卡落点 } from "@/lib/project/finance-board/states";
 
 /**
  * 客户详情合并（11-12 第 2 批）：项目住在客户详情的项目区里，一个项目的地址 = 客户详情 + ?project=<项目 id>。
@@ -40,7 +42,8 @@ export function 带录音确认参数(到: string, 号: string | null | undefine
   return `${主}${主.includes("?") ? "&" : "?"}${名}=${号}${井}`;
 }
 
-/** 财务链接带的两样：bj=缺比价汇率的币种（逗号隔开，价卡照它摆空行）、askId=开票申请编号（发票卡照它打开表单） */
+/** 财务链接带的两样：bj=缺比价汇率的币种（逗号隔开，价卡照它摆空行）、askId=开票申请编号（发票卡照它打开表单）；card=要落到哪张卡（跳转会丢锚点） */
+const 认得的卡: readonly string[] = [建议价落点, 发货卡落点];
 const 币种上限 = 10;
 function 只留币种(v: string): string {
   return [...new Set(v.split(",").filter(是币种))].slice(0, 币种上限).join(",");
@@ -54,12 +57,13 @@ function 带币种参数(到: string, 币: string): string {
 }
 
 /** 页面拿到的地址参数里，转页要跟着带的几样 */
-export type 通知参数 = { [k in typeof 放弃参数 | typeof 录音确认参数 | "frec" | "bj" | "askId"]?: string | string[] };
-/** 项目页、客户页互相转的时候：只带 giveup=1、录音通知的 crec= / frec=<编号>、财务的 bj= / askId=，别的照丢 */
+export type 通知参数 = { [k in typeof 放弃参数 | typeof 录音确认参数 | "frec" | "bj" | "askId" | "card"]?: string | string[] };
+/** 项目页、客户页互相转的时候：只带 giveup=1、录音通知的 crec= / frec=<编号>、财务的 bj= / askId= / card=，别的照丢 */
 export function 带通知参数(到: string, 参: 通知参数): string {
   const 号 = 参[录音确认参数], 沟通号 = 参.frec; // frec = 沟通录音整理好了（T-0519）
   const 出 = 带录音确认参数(参[放弃参数] === "1" ? 带放弃参数(到) : 到, typeof 号 === "string" ? 号 : null);
   const 带沟通 = 带录音确认参数(出, typeof 沟通号 === "string" ? 沟通号 : null, "frec");
   const 带申请 = 带录音确认参数(带沟通, typeof 参.askId === "string" ? 参.askId : null, "askId");
-  return 带币种参数(带申请, typeof 参.bj === "string" ? 只留币种(参.bj) : "");
+  const 带币 = 带币种参数(带申请, typeof 参.bj === "string" ? 只留币种(参.bj) : "");
+  return 带录音确认参数(带币, typeof 参.card === "string" && 认得的卡.includes(参.card) ? 参.card : null, "card");
 }

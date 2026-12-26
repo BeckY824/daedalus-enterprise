@@ -1,5 +1,6 @@
 "use client";
 
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Segmented, Select, Space, Switch } from "antd";
@@ -8,6 +9,7 @@ import { type 组织规则, type 节点推进范围 } from "@/lib/project/org-ru
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 开关后果of, 改回全部项目后果 } from "@/lib/enterprise/switch-table";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import { 写xlsx } from "@/lib/xlsx-write";
 import type { 导出必填拦截Action } from "../required-block-actions";
 import type { 试算必填Action } from "../revert-trial-actions";
@@ -66,8 +68,13 @@ export default function AdvanceCard({
   财务?: boolean;
 }) {
   const [必填, set必填] = useState<Record<string, string[]>>(规则.必填);
-  const 改了 = 能配必填的节点.some((n) => !同一份(必填[n], 规则.必填[n]));
-  useDirtyMark("seg-advance", 改了 ? 1 : 0);
+  const [底, 记存] = useSaved(规则.必填);
+  const 改了 = 能配必填的节点.some((n) => !同一份(必填[n], 底[n]));
+  const 存必填 = () => 存记(() => 存(() => 改组织规则({ 节点推进: { 必填 } })), () => 记存(必填));
+  useDirtyMark("seg-advance", 改了 ? 1 : 0, {
+    名: "节点推进", 存: 存必填,
+    弃: () => set必填(底),
+  });
   const 阶段们 = (["线索", "商机", "订单"] as const).map((阶段) => ({ 阶段, 节点: 节点们[阶段].filter((n) => 能配必填的节点.includes(n)) }));
   const 时区 = useBusinessTimeZone();
   const 只管新建 = 规则.范围 === "新建";
@@ -116,7 +123,7 @@ export default function AdvanceCard({
           </div>
           {阶段们.map(({ 阶段, 节点 }) => (
             <div key={阶段} style={{ marginBottom: 8 }}>
-              <div style={{ fontWeight: 500, marginBottom: 8 }}>{阶段}阶段{节点.includes("潜客培育") && 含后售注}</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>{阶段}阶段{节点.includes("潜客培育") && 含后售注}</div>
               {节点.map((n) => (
                 <div key={n} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0, flexWrap: "wrap" }}>
                   <span style={{ flex: "0 0 96px", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={n}>{n}</span>
@@ -138,8 +145,8 @@ export default function AdvanceCard({
           {!挡 && 试算 && <RequiredTrialBar 必填={必填} 改了={改了} 试算={试算} />}
           {!挡 && (
             <Space wrap style={{ marginTop: 4 }}>
-              <WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={() => 存(() => 改组织规则({ 节点推进: { 必填 } }))}>保存</SaveButton></WhyOff>
               <Button data-set-id="project.act.projectsettingstab7" disabled={忙} onClick={() => set必填(Object.fromEntries(Object.entries(建议必填).map(([n, v]) => [本套节点名(n, 企业版字典), 财务 ? v.map((k) => (k === "底价" ? "建议成交价" as const : k)) : v])))}>用建议清单</Button>
+              <CardSave><WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={存必填}>保存</SaveButton></WhyOff></CardSave>
             </Space>
           )}
         </>

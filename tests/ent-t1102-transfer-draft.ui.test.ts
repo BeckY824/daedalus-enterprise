@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
+import { 失效带字话 } from "@/lib/login-expired";
 import { 最近一条已发生的, 转让草稿键 } from "@/lib/enterprise/transfer-ref";
 
 let browser: Browser, 包: string;
@@ -18,7 +19,7 @@ beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     const 人们=[{value:'u2',label:'小张'}];
     const 外=(p,子)=>root.render(<ConfigProvider locale={zhCN}><App><我Provider value={{id:p.我??'u1',name:'本人'}}>{子}</我Provider></App></ConfigProvider>);
-    const 做=(p)=>async()=>{if(p.挡)return {ok:false,error:'服务端不让转'};window.__做了=1;return {ok:true}};
+    const 做=(p)=>async()=>{if(p.抛)throw new Error('x');if(p.挡)return {ok:false,error:'服务端不让转'};window.__做了=1;return {ok:true}};
     window.__单=(p)=>外(p,<TransferBox key={(p.键??'转让:c1')+(p.我??'u1')} open={!p.关} 客户名='某客户' 候选={人们} 要申请={false} 作废天数={7} 原因选项={p.原因选项??[]}
         门槛={p.门槛} 草稿键={p.键??'转让:c1'} 取预览={async()=>p.预览} 做={做(p)} onClose={()=>window.__单({...p,关:true})}/>);
     window.__批=(p)=>外(p,<TransferDialog open={!p.关} onClose={()=>window.__批({...p,关:true})} 题='转给' 固定人={人们[0]} 原因选项={[]} 门槛={p.门槛} 草稿键='转让:c1' 取转走={async()=>p.预览} 做={做(p)}/>);
@@ -130,5 +131,16 @@ describe("参考行和批量草稿键", () => {
     const 批 = Array.from({ length: 30 }, (_, i) => `cust-${100 + i}`);
     expect(转让草稿键(批)).not.toBe(转让草稿键([...批.slice(0, 29), "cust-999"]));
     expect(转让草稿键([...批].reverse())).toBe(转让草稿键(批));
+  });
+
+  it("登录过期时点转让：框里摆「先复制」的话和复制钮，写的字留着", async () => {
+    const p = await 开();
+    try {
+      await p.route("**/api/page-version", (r) => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+      await 调(p, "__单", { 预览: 直接, 门槛, 抛: true }); await 选人(p); await 必填(p).fill(字); await 转(p);
+      await p.getByRole("alert").getByText(失效带字话).waitFor();
+      await p.getByTestId("login-expired-copy").waitFor();
+      expect(await 必填(p).inputValue()).toBe(字);
+    } finally { await p.close(); }
   });
 });

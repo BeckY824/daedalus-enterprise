@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { 不算提交 } from "@/lib/stale-submit";
 import { useHeldFiles } from "@/components/FormDraft";
-import { App, Alert, Button, Card, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload, type UploadFile } from "antd";
+import { App, Alert, Button, Card, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload, type UploadFile } from "antd";
+import { useConsequence } from "@/components/ConsequenceDialog";
+import InlineConfirm from "@/components/InlineConfirm";
+import { 撤回钮, 恢复钮 } from "./EnterpriseImportConfirms";
 import EmptyBlock from "@/components/EmptyBlock";
 import { InboxOutlined } from "@ant-design/icons";
 import { fmtDate, smartTime } from "@/lib/utils";
@@ -59,6 +62,7 @@ type 冲突页 = Awaited<ReturnType<typeof 冲突列表>>;
 
 export default function EnterpriseImportTab() {
   const { modal } = App.useApp();
+  const [问后果, 后果框] = useConsequence();
   // 不弹顶部提示（原型 g.notice）：成没成写在这一块底部的就地小条，出错 role=alert
   const [就地, 提示条] = useSettingsNote();
   const [概况, set概况] = useState<企业版概况 | null>(null);
@@ -103,13 +107,13 @@ export default function EnterpriseImportTab() {
   };
 
   /** 一段一段调到完了：写入 / 撤回 / 恢复共用 */
-  async function 一直跑<T extends { 完了: boolean; 状态: string }>(b: 批次行, 话: string, 进行中: string, 一段: (id: string) => Promise<T | 导入拒绝>): Promise<T | null> {
+  async function 一直跑<T extends { 完了: boolean; 状态: string }>(b: 批次行, 话: string, 进行中: string, 一段: (id: string) => Promise<T | 导入拒绝>, 报错: (话: string) => void = (x) => void 就地.error(x)): Promise<T | null> {
     set跑({ id: b.id, 话 });
     try {
       for (;;) {
         const r = await 一段(b.id);
         if (是导入拒绝(r)) {
-          就地.error(r.原因);
+          报错(r.原因);
           return null;
         }
         if (r.完了) return r;
@@ -119,7 +123,7 @@ export default function EnterpriseImportTab() {
         }
       }
     } catch (e) {
-      就地.error(`${错话(e)}。已经做了的留着，可以再点「接着」`);
+      报错(`${错话(e)}。已经做了的留着，可以再点「接着」`);
       return null;
     } finally {
       set跑(null);
@@ -130,7 +134,7 @@ export default function EnterpriseImportTab() {
   // 删掉的除了批次「新建」那几条，还有同号客户上记的提醒、线索顺手建的客户和项目，所以不叫「新建的」，多出来的说一声（11-03 完成度 D7-8）
   const 撤回的话 = (r: 撤回一段结果, 动作: "撤回" | "恢复", 新建 = 0) =>
     动作 === "撤回"
-      ? `删掉这批建出来的 ${r.删掉} 条${r.删掉 > 新建 ? `（含同号客户上记的提醒、线索顺手建的客户和项目）` : ""}，更新过的还原 ${r.还原} 条${r.改挂 ? `；${r.改挂} 条沟通原来的项目已删，改挂到客户的潜客培育项目` : ""}${r.留下数 ? `；${r.留下数} 条后来又被改过，没动：${r.留下.slice(0, 5).join("；")}${r.留下数 > 5 ? "……" : ""}` : ""}`
+      ? `删掉这批建出来的 ${r.删掉} 条${r.删掉 > 新建 ? `（含同号客户上记的提醒、线索顺手建的客户和项目）` : ""}，更新过的还原 ${r.还原} 条${r.培育撤 ? `；为这批新建的 ${r.培育撤} 个「潜客培育」项目一起撤掉了` : ""}${r.改挂 ? `；${r.改挂} 条沟通原来的项目已删，改挂到客户的潜客培育项目` : ""}${r.留下数 ? `；${r.留下数} 条后来又被改过，没动：${r.留下.slice(0, 5).join("；")}${r.留下数 > 5 ? "……" : ""}` : ""}`
       : `恢复 ${r.恢复} 条${r.改挂 ? `；${r.改挂} 条沟通原来的项目已删，改挂到客户的潜客培育项目` : ""}${r.留下数 ? `；${r.留下数} 条没恢复：${r.留下.slice(0, 5).join("；")}${r.留下数 > 5 ? "……" : ""}` : ""}`;
 
   async function 写(b: 批次行) {
@@ -138,14 +142,17 @@ export default function EnterpriseImportTab() {
     if (r) 就地.success(`导入完成：新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，冲突 ${r.冲突}` : ""}${r.失败 ? `，失败 ${r.失败}` : ""}${没写格话(r.没写格) && `。${没写格话(r.没写格)}`}`);
   }
   async function 撤(b: 批次行) { // 旧窗口再点（头一段就早撤过）：不把上次的明细重弹一遍；中途别人先收尾的照旧弹结果（T-0954）
-    let 段 = 0; const r = await 一直跑(b, "撤回中", "reverting", (id) => { 段++; return 撤回一段(id); });
+    let 段 = 0, 因 = ""; const r = await 一直跑(b, "撤回中", "reverting", (id) => { 段++; return 撤回一段(id); }, (x) => { 因 = x; });
+    if (因) return { ok: false, error: 因 }; // 原因写在后果框里，框不关
     if (r?.早撤过 && 段 === 1) 就地.info("这批已经撤回过"); else if (r) (r.留下数 ? modal.warning : modal.success)({ title: r.留下数 ? `撤回完成，${r.留下数} 条没撤` : "整批撤回完成", content: 撤回的话(r, "撤回", b.新建) });
   }
   async function 恢复(b: 批次行) {
-    const r = await 一直跑(b, "恢复中", "restoring", 恢复一段);
+    let 因 = ""; const r = await 一直跑(b, "恢复中", "restoring", 恢复一段, (x) => { 因 = x; });
+    if (因) return { ok: false, error: 因 };
     if (r) modal.success({ title: "恢复完成", content: 撤回的话(r, "恢复") });
   }
 
+  const 接着 = async (p: ReturnType<typeof 撤>) => { const r = await p; if (r) 就地.error(r.error); }; // 「接着撤回 / 恢复」不过后果框，没成在这儿说
   async function 看报告(b: 批次行) {
     try {
       const r = await 取试跑报告(b.id);
@@ -163,6 +170,7 @@ export default function EnterpriseImportTab() {
       void 载入();
     } catch (e) {
       就地.error(错话(e));
+      return { ok: false }; // 没成：确认条留着，可以再点
     }
   }
 
@@ -244,9 +252,9 @@ export default function EnterpriseImportTab() {
                 return (
                   <Space size={8}>
                     <Button data-set-id="enterprise.act.enterpriseimporttab2" size="small" onClick={() => void 看报告(b)}>看报告</Button>
-                    <WhyOff why={写挡}><Popconfirm title="不要这次试跑了？" disabled={!!写挡} okText="不要了" onConfirm={() => void 丢(b)}>
+                    <WhyOff why={写挡}><InlineConfirm 问="只删这份报告，什么都没写进去" 是="不要了" 开={写挡 ? false : undefined} 做={() => 丢(b)}>
                       <Button size="small" type="text" danger disabled={!!写挡}>丢掉</Button>
-                    </Popconfirm></WhyOff>
+                    </InlineConfirm></WhyOff>
                   </Space>
                 );
               case "applying":
@@ -255,27 +263,17 @@ export default function EnterpriseImportTab() {
                 return (
                   <Space size={8}>
                     {b.类型 !== "resolve" && <Button data-set-id="enterprise.act.enterpriseimporttab4" size="small" type="text" onClick={() => void 看报告(b)}>报告</Button>}
-                    <WhyOff why={写挡}><Popconfirm disabled={!!写挡}
-                      title="整批撤回？"
-                      description="这批新建的删掉（进回收站），更新过的还原成导入前。导入之后又被人改过的不动，撤完会列出来。之后还能恢复。"
-                      okText="撤回"
-                      okButtonProps={{ danger: true }}
-                      onConfirm={() => void 撤(b)}
-                    >
-                      <Button size="small" danger disabled={忙}>撤回</Button>
-                    </Popconfirm></WhyOff>
+                    <撤回钮 写挡={写挡} 忙={忙} 问后果={问后果} 培育={b.培育项目} 做={() => 撤(b)} />
                   </Space>
                 );
               case "reverting":
-                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab5" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 撤(b)}>接着撤回</Button></WhyOff>;
+                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab5" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 接着(撤(b))}>接着撤回</Button></WhyOff>;
               case "reverted":
                 return (
-                  <WhyOff why={写挡}><Popconfirm title="把撤回的恢复回来？" disabled={!!写挡} okText="恢复" onConfirm={() => void 恢复(b)}>
-                    <Button size="small" disabled={忙}>恢复</Button>
-                  </Popconfirm></WhyOff>
+                  <恢复钮 写挡={写挡} 忙={忙} 问后果={问后果} 做={() => 恢复(b)} />
                 );
               case "restoring":
-                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab6" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 恢复(b)}>接着恢复</Button></WhyOff>;
+                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab6" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 接着(恢复(b))}>接着恢复</Button></WhyOff>;
               default:
                 return null;
             }
@@ -331,6 +329,7 @@ export default function EnterpriseImportTab() {
       ]}
     />
     {提示条}
+    {后果框}
     </>
   );
 }
@@ -529,6 +528,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
   // 不弹顶部提示（原型 g.notice）：成没成写在这一块底部的就地小条，出错 role=alert
   const [就地, 提示条] = useSettingsNote();
   const 视图中 = useViewAs(), 写挡 = 概况.写挡话;
+  const [问后果, 后果框] = useConsequence();
   const [忙, set忙] = useState<string | null>(null);
 
   /** 开关 / 频率改不成的原因（服务端返回，原样显示在开关旁） */
@@ -659,28 +659,27 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
               {!能同步 && <Typography.Text type="secondary">Excel 没有自动同步：把新导出的文件再传一次，按原系统 ID 只更新变了的。</Typography.Text>}
               {!设置.切换 && (
                 <div>
-                  <WhyOff why={写挡}><Popconfirm disabled={!!写挡}
-                    title={`确认切换${名}？`}
-                    description={
-                      <div style={{ maxWidth: 320 }}>
-                        切换后{名}的同步永久关掉、不能再开；那一刻所有对照（原系统 ID ↔ 我们的记录）留一份快照可下载。已导的批次还能撤回，待定的冲突还能定。
-                      </div>
-                    }
-                    okText="切换"
-                    okButtonProps={{ danger: true }}
-                    onConfirm={async () => {
-                      const r = await 做(`切换-${源}`, () => 切换这个来源(源));
-                      if (r)
-                        modal.success({
-                          title: `${名}已切换`,
-                          content: `快照留了 ${r.条数} 条对照${r.待定冲突 ? `；还有 ${r.待定冲突} 笔冲突待定，到「冲突」里处理` : ""}。`,
-                        });
-                    }}
-                  >
-                    <Button size="small" danger={切换样式.danger} disabled={切换样式.disabled || !!写挡} loading={忙 === `切换-${源}`}>
+                  <WhyOff why={写挡}>
+                    <Button data-set-id="enterprise.source" size="small" danger={切换样式.danger} disabled={切换样式.disabled || !!写挡} loading={忙 === `切换-${源}`} onClick={() => void 问后果({
+                      题: `确认切换${名}？`,
+                      后果: [
+                        { 标: "关掉", 级: "危", 话: `切换后${名}的同步永久关掉、不能再开` },
+                        { 标: "留底", 话: "那一刻所有对照（原系统 ID ↔ 我们的记录）留一份快照可下载" },
+                        { 标: "之后", 话: "已导的批次还能撤回，待定的冲突还能定" },
+                      ],
+                      是: "切换",
+                      做: async () => {
+                        const r = await 做(`切换-${源}`, () => 切换这个来源(源));
+                        if (r)
+                          modal.success({
+                            title: `${名}已切换`,
+                            content: `快照留了 ${r.条数} 条对照${r.待定冲突 ? `；还有 ${r.待定冲突} 笔冲突待定，到「冲突」里处理` : ""}。`,
+                          });
+                      },
+                    })}>
                       切换（不再从{名}同步）
                     </Button>
-                  </Popconfirm></WhyOff>
+                  </WhyOff>
                 </div>
               )}
             </Space>
@@ -716,6 +715,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
         )}
       </Card>
       {提示条}
+      {后果框}
     </Space>
   );
 }

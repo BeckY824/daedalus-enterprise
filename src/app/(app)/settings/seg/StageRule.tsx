@@ -1,5 +1,6 @@
 "use client";
 
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, Input, InputNumber, Radio, Switch } from "antd";
@@ -8,6 +9,7 @@ import { 字数上限最大, 推进权限们, type 推进权限, type 组织规�
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 开关后果of } from "@/lib/enterprise/switch-table";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import NurtureHidePanel from "../NurtureHidePanel";
 import { 企业版字典, 字典of, 出口叫法上限 } from "@/lib/project/stage-dict";
 import { 要沟通的节点 } from "@/lib/project/stage-gates";
@@ -94,15 +96,23 @@ export default function StageRuleCard({
   const { 确认改, 后果框 } = useStageConfirm(跑);
   const 原来 = (s: (typeof 阶段们)[number]): [string, string] => [规则.出口叫法[s]?.[0] ?? "", 规则.出口叫法[s]?.[1] ?? ""];
   const [叫法, set叫法] = useState<Record<string, [string, string]>>(() => Object.fromEntries(阶段们.map((s) => [s, 原来(s)])));
-  const 改了 = 阶段们.some((s) => 叫法[s][0] !== 原来(s)[0] || 叫法[s][1] !== 原来(s)[1]);
+  const [叫法底, 记叫法] = useSaved<Record<string, [string, string]>>(Object.fromEntries(阶段们.map((s) => [s, 原来(s)])));
+  const 改了 = 阶段们.some((s) => 叫法[s][0] !== 叫法底[s][0] || 叫法[s][1] !== 叫法底[s][1]);
   // 字数上限（M-节点-03）：空着 = 不设（数据交接期默认不设，正式使用后管理员来设）
   const [上限, set上限] = useState<{ 培育计划: number | null; 无效原因: number | null }>({ 培育计划: 规则.培育计划上限, 无效原因: 规则.无效原因上限 });
-  const 上限改了 = 上限.培育计划 !== 规则.培育计划上限 || 上限.无效原因 !== 规则.无效原因上限;
-  useDirtyMark("seg-stage-rule", 改了 || 上限改了 ? 1 : 0);
-  const 存上限 = () => 存(() => 改组织规则({ 阶段: { 培育计划上限: 上限.培育计划, 无效原因上限: 上限.无效原因 } }));
-  const 存叫法 = () => 存(() => 改组织规则({
+  const [上限底, 记上限] = useSaved<typeof 上限>({ 培育计划: 规则.培育计划上限, 无效原因: 规则.无效原因上限 });
+  const 上限改了 = 上限.培育计划 !== 上限底.培育计划 || 上限.无效原因 !== 上限底.无效原因;
+  const 存上限 = () => 存记(() => 存(() => 改组织规则({ 阶段: { 培育计划上限: 上限.培育计划, 无效原因上限: 上限.无效原因 } })), () => 记上限(上限));
+  const 存叫法 = () => 存记(() => 存(() => 改组织规则({
     阶段: { 出口叫法: Object.fromEntries(阶段们.map((s) => [s, [叫法[s][0].trim() || null, 叫法[s][1].trim() || null] as const])) },
-  }));
+  })), () => 记叫法(叫法));
+  useDirtyMark("seg-stage-rule", 改了 || 上限改了 ? 1 : 0, {
+    名: "阶段规则", 存: async () => {
+      if (上限改了) { const r = await 存上限(); if (!r.ok) return r; }
+      if (改了) return 存叫法();
+    },
+    弃: () => { set叫法(叫法底); set上限(上限底); },
+  });
 
   return (
     <Card title="阶段规则" extra={挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}>
@@ -110,7 +120,7 @@ export default function StageRuleCard({
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
         线索阶段只能走到「{出口名.线索[0].叫法}」或「{出口名.线索[1].叫法}」，商机阶段只能「{出口名.商机[0].叫法}」或「{出口名.商机[1].叫法}」，订单只能从商机进；进了下一个阶段就退不回上一个，阶段里面往后退随便退。每次推进都记在进程变更里。
       </div>
-      <div style={{ fontWeight: 500, marginBottom: 8 }}>谁能往前推进程</div>
+      <div style={{ fontWeight: 600, marginBottom: 8 }}>谁能往前推进程</div>
       <PushRadio 规则={规则} 挡={挡} 忙={忙} 确认改={确认改} />
       <LastLine k="push_perm" 值={规则.推进权限 === "仅上级推"} />
       <div style={{ display: "flex", gap: 8, alignItems: "flex-start", marginBottom: 16, minWidth: 0 }}>
@@ -151,8 +161,8 @@ export default function StageRuleCard({
           </div>
         ))}
       </div>
-      {!挡 && <WhyOff why={!上限改了 && 没改话}><SaveButton type="default" className="org-len-save" disabled={忙 || !上限改了} 做={存上限}>保存字数上限</SaveButton></WhyOff>}
-      <div style={{ fontWeight: 500, marginBottom: 8 }}>结束状态叫法<span style={{ color: "var(--text-muted)", fontWeight: 400 }}>（空着 = 用默认；只换说法，已经定了结果的项目不变）</span></div>
+      {!挡 && <CardSave><WhyOff why={!上限改了 && 没改话}><SaveButton type="default" className="org-len-save" disabled={忙 || !上限改了} 做={存上限}>保存字数上限</SaveButton></WhyOff></CardSave>}
+      <div style={{ fontWeight: 600, marginBottom: 8 }}>结束状态叫法<span style={{ color: "var(--text-muted)", fontWeight: 400 }}>（空着 = 用默认；只换说法，已经定了结果的项目不变）</span></div>
       {阶段们.map((s) => {
         const [成, 没成] = 企业版字典.出口们[s];
         return (
@@ -177,7 +187,7 @@ export default function StageRuleCard({
           </div>
         );
       })}
-      {!挡 && <WhyOff why={!改了 && 没改话}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={存叫法}>保存叫法</SaveButton></WhyOff>}
+      {!挡 && <CardSave><WhyOff why={!改了 && 没改话}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={存叫法}>保存叫法</SaveButton></WhyOff></CardSave>}
     </Card>
   );
 }

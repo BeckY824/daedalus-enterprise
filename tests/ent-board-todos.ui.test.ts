@@ -243,6 +243,11 @@ it("回收提醒：开了按节点一条横条 + 总数 + 去看；没开 / 没�
   expect(await 关.page.locator(".btodo-recycle").innerText()).toContain("组织规则里没开超时回收");
   expect(await 关.page.locator(".btodo-recycle-sum").count()).toBe(0);
   await 关.page.close();
+  const 管 = await 打开({ 看板: {}, 回收: { 开: false, 条: [], 总数: 0, 接管: true } });
+  const 话 = await 管.page.locator(".btodo-recycle").innerText();
+  expect(话).toContain("超时回收开着，但被「客户回收」接管");
+  expect(话).not.toContain("没开超时回收");
+  await 管.page.close();
   const 空 = await 打开({ 看板: {}, 回收: { 开: true, 条: [], 总数: 0 } });
   expect(await 空.page.locator(".btodo-recycle").innerText()).toContain("线索、商机的节点都没设回收天数。");
   await 空.page.close();
@@ -373,13 +378,12 @@ it("回收提醒没开 / 没设天数：一条轻条（标签 + 一句话 + 去�
   }
 });
 
-it("J 统计条选中格：2px 描边环 + 600 标签，不铺底、没有底边色条、没有 inset；四格竖线贯通；480 宽 2×2", async () => {
+it("J 统计条选中格：不画框、600 标签，不铺底、没有底边色条、没有 inset；四格竖线贯通；480 宽 2×2", async () => {
   const { page, errors } = await 打开();
   const 选 = page.locator(".btodo-card.is-on");
   expect(await 选.count()).toBe(1);
   const 样 = await 选.evaluate(e => { const c = getComputedStyle(e); return { 影: c.boxShadow, 键重: getComputedStyle(e.querySelector(".home-card-k")!).fontWeight, 条: getComputedStyle(e, "::after").content }; });
-  expect(样.影, "描边环").toMatch(/0px 0px 0px 2px/);
-  expect(样.影, "不画 inset 双框").not.toContain("inset");
+  expect(样.影, "不画框（用户 12-25）").toBe("none");
   expect(样.键重).toBe("600");
   expect(样.条).toBe("none");
   // 四格之间竖线：选中格和未选中格的左线同宽同色（贯通不变）

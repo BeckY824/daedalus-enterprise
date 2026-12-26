@@ -130,7 +130,7 @@ export const themeConfig: ThemeConfig = {
       primaryShadow: "none",
       defaultShadow: "none",
       dangerShadow: "none",
-      fontWeight: 500,
+      fontWeight: 600,
       defaultBorderColor: palette.line,
       defaultHoverBorderColor: palette.fieldLine,
       defaultHoverColor: palette.ink,

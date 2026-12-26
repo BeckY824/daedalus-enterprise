@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { App, Alert, Button, Checkbox, Collapse, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Table, Tag, Typography } from "antd";
+import { App, Alert, Button, Checkbox, Collapse, Input, Modal, Progress, Radio, Select, Space, Table, Tag, Typography } from "antd"; import InlineConfirm from "@/components/InlineConfirm";
 import { 实体名, 实体顺序, 标准字段, 字段中文, type 实体, type 格式类, type 问题, type 值对照名 } from "@/lib/enterprise-import/types";
 import type { 试跑报告, 映射改动, 报告列 } from "@/lib/enterprise-import/report";
 import { 是导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip";
@@ -160,8 +160,7 @@ export default function EnterpriseImportReport({
     } catch (e) {
       就地.error(`${错话(e)}。已写进去的留着，到批次列表里点「接着导入」`);
     } finally {
-      set忙(null);
-      set进度(null);
+      set忙(null); set进度(null);
     }
   }
 
@@ -172,6 +171,7 @@ export default function EnterpriseImportReport({
       on完了();
     } catch (e) {
       就地.error(错话(e));
+      return { ok: false }; // 没成：确认条留着
     } finally {
       set忙(null);
     }
@@ -651,11 +651,11 @@ export default function EnterpriseImportReport({
               <li>导完可以整批撤回。</li>
             </ol>
           </Modal>
-          <WhyOff why={写挡}><Popconfirm title="不要这次试跑了？" disabled={!!写挡} description="只删这份报告，什么都还没写进去。" okText="不要了" onConfirm={() => void 丢掉()}>
+          <WhyOff why={写挡}><InlineConfirm 问="只删这份报告，什么都没写进去" 是="不要了" 开={写挡 || 忙 ? false : undefined} 做={() => 丢掉()}>
             <Button type="text" danger disabled={!!忙 || !!写挡} loading={忙 === "丢掉"}>
               不要这次试跑
             </Button>
-          </Popconfirm></WhyOff>
+          </InlineConfirm></WhyOff>
         </Space>
       )}
       {提示条}

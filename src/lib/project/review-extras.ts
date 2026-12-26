@@ -22,10 +22,12 @@ export function 负责人条件(范围: string | readonly string[] | undefined):
 
 /** 回收提醒：线索、商机每个节点一条（节点天数从组织规则读，企业版没设的按字典默认）；数 = 这一圈里 3 天内要回公海的项目 */
 export type 回收条 = { 阶段: "线索" | "商机"; 节点: string; 天数: number; 数: number };
-export type 回收提醒 = { 开: boolean; 条: 回收条[]; 总数: number };
+export type 回收提醒 = { 开: boolean; 条: 回收条[]; 总数: number; 接管?: true };
+/** 超时回收开着、但被客户回收（三态）接管时界面说的话（timeout.ts 超时回收在跑） */
+export const 超时回收被接管话 = "组织规则里超时回收开着，但被「客户回收」接管：项目不按节点天数收回，客户到期整位进公海。";
 
 export function 回收条们(规则: 组织规则, 字典: 阶段字典, 各节点数: ReadonlyMap<string, number>): 回收提醒 {
-  if (!超时回收在跑(规则)) return { 开: false, 条: [], 总数: 0 };
+  if (!超时回收在跑(规则)) return { 开: false, 条: [], 总数: 0, ...(规则.超时回收.开 ? { 接管: true as const } : {}) };
   const 条: 回收条[] = [];
   for (const 阶段 of ["线索", "商机"] as const)
     for (const 节点 of 字典.节点们[阶段]) {
@@ -105,6 +107,8 @@ export type 复盘概况 = {
   无率笔数?: number;
   /** 3 天内回公海（同首页卡口径，按这一圈负责人数）；超时回收没开 = null */
   将回公海: number | null;
+  /** 超时回收开着但被客户回收接管（此时 将回公海 = null） */
+  回收接管?: true;
 };
 
 /** 不算待回款的结局：没成的项目合同不会再回款 */

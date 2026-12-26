@@ -152,7 +152,7 @@ function 链接们(): (入口 & { 有等: boolean })[] {
  * router.push / replace 参数不是字面量、确定不去别的详情的（文件 + 参数开头）。指向详情的不许进这里，改 useNavGo
  */
 const 路由白名单: { 文件: string; 参数: string; 理由: string }[] = [
-  { 文件: "src/app/(app)/customers/[id]/ProjectZone.tsx", 参数: "`${客户页}", 理由: "同一位客户页里把地址栏的 ?project= 对齐到显示的那个页签（replace，不加历史、不换段，旧内容本来就留着）" },
+  { 文件: "src/app/(app)/customers/[id]/ProjectZone.tsx", 参数: "去", 理由: "同一位客户页里把地址栏的 ?project= 对齐到显示的那个页签（replace，不加历史、不换段，旧内容本来就留着）" },
   { 文件: "src/app/(app)/projects/ProjectsView.tsx", 参数: "q.size ? `${window.location.pathname}", 理由: "列表本页改筛选参数（replace 同一页）" },
   { 文件: "src/app/(app)/follow-ups/plans/PlansView.tsx", 参数: "`${window.location.pathname}", 理由: "计划页本页改筛选参数，外面已经包着 开始翻 的 transition" },
   { 文件: "src/app/(app)/channels/ChannelDash.tsx", 参数: "qs ? `${路径}", 理由: "渠道页本页改筛选参数，外面包着 start 的 transition" },

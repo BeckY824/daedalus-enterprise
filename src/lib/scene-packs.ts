@@ -30,6 +30,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   coach_scope: 值(undefined, undefined, undefined), // 教练范围收窄：要 Even 给名单才开，不进场景包
   create_roles: 值(undefined, undefined, undefined), // 谁能新建要先让 Even 补勾角色再开（E-1251），不进场景包
   pool_by_line: 值(undefined, undefined, undefined), // 上线闸在 P-公海-33（抽样结果出来前不上），不进场景包
+  pool_rating: 值(undefined, undefined, undefined), // 口径要 Even 定了由人打开（T-1176），不进场景包
   lead_giveup: 值(false, true, true), // E-827：强管控也开，同协同档（Even 12-04 认）
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),

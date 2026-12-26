@@ -5,15 +5,15 @@
 .appr { display: flex; flex-direction: column; gap: var(--s5); max-width: 640px; }
 .appr-note { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
 .appr-row { display: flex; flex-direction: column; gap: var(--s2); }
-.appr-h { font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
+.appr-h { font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); }
 .appr-opts { display: flex; flex-wrap: wrap; gap: var(--s3); }
 .appr-opt { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 200px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); text-align: left; cursor: pointer; color: var(--ink);
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
 .appr-opt:hover { border-color: var(--field-line); }
 .appr-opt.on { border-color: transparent; box-shadow: var(--ring-select); }
-.appr-opt.on::after { content: "✓"; position: absolute; bottom: 31px; right: 12px; line-height: 1.5; font-size: var(--fs-note); font-weight: 600; color: var(--brand-deep); } /* 选中靠 2px 描边环 + 这个对勾，不铺底（用户 12-25） */
-.appr-opt b { font-size: var(--fs-body); font-weight: 600; }
-.appr-opt > span:last-child { font-size: var(--fs-min); color: var(--text-muted); line-height: 1.5; }
+.appr-opt.on::after { content: "✓"; position: absolute; bottom: 31px; right: 12px; line-height: var(--lh); font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--brand-deep); } /* 选中靠 2px 描边环 + 这个对勾，不铺底（用户 12-25） */
+.appr-opt b { font-size: var(--fs-body); font-weight: var(--fw-strong); }
+.appr-opt > span:last-child { font-size: var(--fs-min); color: var(--text-muted); line-height: var(--lh); }
 .appr-opt:focus, .appr-opt:focus-visible { outline: none; }
 /* 小样：左边一条左栏、右边一张卡 */
 .appr-mini { display: flex; gap: 6px; width: 100%; height: 64px; padding: 6px; margin-bottom: 4px; border-radius: var(--r-ctl); border: 1px solid var(--line-soft); }
@@ -32,7 +32,7 @@
 .auth-side { display: flex; flex-direction: column; gap: var(--s4); padding: calc(var(--drag-h) + var(--s5)) var(--s6) var(--s6); background: var(--page-bg); border-right: 1px solid var(--line-soft); }
 .auth-mark { margin-top: auto; display: flex; align-items: center; gap: var(--s4); }
 /* 名字打字机（login/TypeBrand.tsx）：没打到的字占位不显示，方块光标贴在刚打出的字后面 */
-.auth-brand { display: inline-flex; align-items: baseline; font-family: var(--font-num); font-size: var(--fs-num); font-weight: 700; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
+.auth-brand { display: inline-flex; align-items: baseline; font-family: var(--font-num); font-size: var(--fs-num); font-weight: var(--fw-strong); letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
 .auth-brand > span { position: relative; }
 .auth-brand > span[data-ai] { color: var(--brand); }
 .auth-brand-todo { visibility: hidden; }
@@ -42,15 +42,15 @@
 /* 开了「减弱动态」直接是打好的样子：服务端按「没开」出页（字全藏、光标在最前），不靠 CSS 的话要等水合完才变，中间空一下 */
 @media (prefers-reduced-motion: reduce) { .auth-brand-todo { visibility: visible; } .auth-brand-caret { display: none; } }
 @keyframes auth-blink { 50% { opacity: 0; } }
-.auth-claim { margin: 0; max-width: 16em; font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-title); line-height: 1.4; color: var(--ink); text-wrap: balance; }
-.auth-fine { margin: 0; max-width: 30em; font-size: var(--fs-min); line-height: 1.7; color: var(--text-muted); }
+.auth-claim { margin: 0; max-width: 16em; font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-title); line-height: var(--lh-snug); color: var(--ink); text-wrap: balance; }
+.auth-fine { margin: 0; max-width: 30em; font-size: var(--fs-min); line-height: var(--lh-loose); color: var(--text-muted); }
 .auth-main { display: grid; place-items: center; padding: var(--s6) var(--s5); background: var(--panel); }
 .auth-form { width: min(340px, 100%); display: flex; flex-direction: column; gap: var(--s3); }
 .auth-step { display: flex; flex-direction: column; gap: var(--s3); }
 .auth-step h1 { margin: 0; font-family: var(--font-display); font-weight: var(--fw-display); font-size: var(--fs-title); color: var(--ink); }
-.auth-hint { margin: 0 0 var(--s1); font-size: var(--fs-note); line-height: 1.7; color: var(--text-muted); }
+.auth-hint { margin: 0 0 var(--s1); font-size: var(--fs-note); line-height: var(--lh-loose); color: var(--text-muted); }
 .auth-hint .auth-link { margin-left: var(--s2); }
-.auth-hint b { color: var(--ink); font-weight: 500; overflow-wrap: anywhere; }
+.auth-hint b { color: var(--ink); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
 .auth-label { margin-top: var(--s1); margin-bottom: calc(-1 * var(--s2)); font-size: var(--fs-note); color: var(--ink-soft); }
 /* 「用飞书登录」和账号密码之间的分隔：两边一道细线，中间一句话 */
 /* 成员编辑弹窗：飞书绑定那一行，字在左、按钮在右，窄了按钮折到下一行 */
@@ -78,7 +78,7 @@
 .auth-alert { margin-top: var(--s1); }
 /* 报错位置固定留好（T-1095）：登录两格下面各留一行；找回密码的表单项按「大号框 40 + 报错一行 22」占高。空提交时按钮不下移 */
 .auth-slot { min-height: 20px; margin-block: calc(-1 * var(--s2)); }
-.auth-slot > .auth-field-err { margin-top: 0; line-height: 20px; }
+.auth-slot > .auth-field-err { margin-top: 0; line-height: var(--lh); }
 /* 网页版注册 / 找回还是 antd Form：表单项自带 24px 下边距，叠上 .auth-form 的间距就空成两截 */
 .auth-form .ant-form-item { margin-bottom: 0; }
 .auth-form .ant-form-item .ant-form-item-control { min-height: 62px; }
@@ -101,11 +101,11 @@
 /* 演示部署的选人门（login/DemoLogin.tsx）：按角色分组，一人一行，点了就进 */
 .demo-login { width: min(400px, 100%); }
 .demo-login-group { display: flex; flex-direction: column; gap: 2px; }
-.demo-login-group h2 { margin: var(--s2) 0 var(--s1); font-size: var(--fs-min); font-weight: 500; color: var(--text-muted); letter-spacing: 0.04em; }
+.demo-login-group h2 { margin: var(--s2) 0 var(--s1); font-size: var(--fs-min); font-weight: var(--fw-strong); color: var(--text-muted); letter-spacing: 0.04em; }
 .demo-login-person { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-width: 0; padding: 8px 36px 8px 12px; border: 1px solid transparent; border-radius: var(--r-ctl); background: none; font: inherit; text-align: left; cursor: pointer; transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
 .demo-login-person:hover:not(:disabled) { background: var(--hover); border-color: var(--line-soft); }
 .demo-login-person:disabled { cursor: default; opacity: 0.5; }
-.demo-login-person b { max-width: 100%; font-size: var(--fs-body); font-weight: 500; color: var(--ink); overflow-wrap: anywhere; }
+.demo-login-person b { max-width: 100%; font-size: var(--fs-body); font-weight: var(--fw-strong); color: var(--ink); overflow-wrap: anywhere; }
 .demo-login-person span { max-width: 100%; font-size: var(--fs-min); color: var(--text-muted); overflow-wrap: anywhere; }
 .demo-login-spin { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
 
@@ -114,13 +114,13 @@
 /* 手机上二级菜单会往左弹到屏幕外（375 宽实测 left −187）：钉在左边距上，盖住一级菜单 */
 @media (max-width: 767px) { .demo-switch-pop.ant-dropdown-menu-submenu-popup { left: 16px !important; } }
 .demo-switch-gap { display: inline-block; width: 14px; }
-.demo-switch-person { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
-.demo-switch-person b { font-weight: 500; color: var(--ink); }
+.demo-switch-person { display: flex; flex-direction: column; min-width: 0; line-height: var(--lh-snug); }
+.demo-switch-person b { font-weight: var(--fw-strong); color: var(--ink); }
 .demo-switch-person span { font-size: var(--fs-min); color: var(--text-muted); white-space: normal; overflow-wrap: anywhere; }
 
 /* 企业版切换视图（M-权限-08）：钉在顶上正中一条「正在以 X 的视图查看（只读）· 退出」。固定定位不占栅格，
    名字长了省略号收尾，「退出」永远在条里看得见；窄屏两边各留 16px */
-.view-as-bar { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 1100; display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 32px); padding: 4px 6px 4px 12px; border: 1px solid var(--warning-line); border-radius: 999px; background: var(--warning-bg); color: var(--warning-text); font-size: var(--fs-min); line-height: 20px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); white-space: nowrap; }
+.view-as-bar { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 1100; display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 32px); padding: 4px 6px 4px 12px; border: 1px solid var(--warning-line); border-radius: 999px; background: var(--warning-bg); color: var(--warning-text); font-size: var(--fs-min); line-height: var(--lh-loose); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); white-space: nowrap; }
 /* 手机顶栏（AppShell 小屏那支的 Header）：底下一根线和页面分开。
    设计语言 D-1（11-22）：底线加深到 --mod-line（= --line）；原来 antd 的 headerBg 是 JS 写死的白，这里接 token，暗黑下跟着变暗。
    卡片改进（11-23 原型「改后 · 页面底白」）：顶栏是手机上的导航栏，和左栏同铺 --rail-bg 浅灰，下面的页面是白（反馈红点的描边本来就读 --rail-bg） */
@@ -129,35 +129,35 @@
 :root:root .m-top { background: var(--rail-bg); border-bottom-color: var(--mod-line); }
 /* 手机：顶栏只有一行，浮在上面会盖住菜单键，改成排在顶栏上方；电脑上内容区顶部另留了空（AppShell） */
 @media (max-width: 767px) { .view-as-bar { position: static; transform: none; align-self: center; margin: 6px 16px; } }
-.profile-title-ro { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 32px; }
+.profile-title-ro { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: var(--ctl-h); }
 .view-as-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.view-as-text b { font-weight: 600; }
-.view-as-exit { flex: none; padding: 0 10px; border: 0; border-radius: 999px; background: var(--warning-text); color: var(--on-ink); font: inherit; line-height: 20px; cursor: pointer; }
+.view-as-text b { font-weight: var(--fw-strong); }
+.view-as-exit { flex: none; padding: 0 10px; border: 0; border-radius: 999px; background: var(--warning-text); color: var(--on-ink); font: inherit; line-height: var(--lh); cursor: pointer; }
 /*
   发过版了、这一页是老的（components/UpdateBanner.tsx）：同切换视图那条的样子，浮在顶上正中、不挡操作；
   盖在弹窗（1000）上面——记沟通的框开着时撞上也看得见。切换视图那条也在时往下让一行
 */
-.update-bar { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 1150; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 4px 4px 4px 12px; border: 1px solid var(--brand-line); border-radius: 999px; background: var(--brand-bg); color: var(--brand-deep); font-size: var(--fs-min); line-height: 20px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); white-space: nowrap; }
+.update-bar { position: fixed; top: 6px; left: 50%; transform: translateX(-50%); z-index: 1150; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 4px 4px 4px 12px; border: 1px solid var(--brand-line); border-radius: 999px; background: var(--brand-bg); color: var(--brand-deep); font-size: var(--fs-min); line-height: var(--lh-loose); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); white-space: nowrap; }
 body:has(.view-as-bar) .update-bar { top: 40px; }
 .update-bar[role="alert"]:not(.is-error) { width: max-content; white-space: normal; border-radius: var(--r-pop); }
 .update-bar[role="alert"]:not(.is-error) .update-bar-text { overflow: visible; }
 .update-bar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.update-bar-go { flex: none; padding: 0 12px; border: 0; border-radius: 999px; background: var(--brand); color: var(--on-ink); font: inherit; line-height: 22px; cursor: pointer; }
-.update-bar-x { flex: none; width: 22px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-body); line-height: 22px; cursor: pointer; }
+.update-bar-go { flex: none; padding: 0 12px; border: 0; border-radius: 999px; background: var(--brand); color: var(--on-ink); font: inherit; line-height: var(--lh-loose); cursor: pointer; }
+.update-bar-x { flex: none; width: 22px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--text-muted); font: inherit; font-size: var(--fs-body); line-height: var(--lh); cursor: pointer; }
 .update-bar-x:hover { background: var(--line-soft); }
 /* 服务器动作报错没人接住时的兜底那条（同一个位置，25C，lib/action-error.ts）：红一档，8 秒后自己收 */
 .update-bar.is-error { border-color: var(--danger-line); background: var(--danger-bg); color: var(--danger-text); padding-left: 14px; }
 /* 手机：一行放不下就折行，不省略（这句话得读全） */
 @media (max-width: 767px) { .update-bar { white-space: normal; border-radius: var(--r-pop); } .update-bar-text { overflow: visible; } }
 /* 录入草稿带回来了（components/FormDraft.tsx、lib/form-guard.tsx）：框里一行小字 + 「清空」 */
-.draft-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 4px 10px; border-radius: var(--r-ctl); background: var(--brand-bg); color: var(--brand-deep); font-size: var(--fs-min); line-height: 20px; }
+.draft-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; padding: 4px 10px; border-radius: var(--r-ctl); background: var(--brand-bg); color: var(--brand-deep); font-size: var(--fs-min); line-height: var(--lh-loose); }
 .draft-hint.is-compact { margin: 4px 0 0; padding: 0; background: none; }
 .draft-hint-t { min-width: 0; overflow-wrap: anywhere; }
 .draft-hint-clear { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; text-decoration: underline; cursor: pointer; }
 /* 输入框右上的轻标「已暂存草稿」（T-0277）：摆在输入框那一格的标签行右端，不占行、不挡输入；一行省略号，窄屏不撑出视口 */
 .discard-ask-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
 .draft-tag-item { position: relative; }
-.draft-tag { position: absolute; top: 0; right: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-min); line-height: 22px; pointer-events: none; }
+.draft-tag { position: absolute; top: 0; right: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-min); line-height: var(--lh-loose); pointer-events: none; }
 .draft-tag::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--brand); vertical-align: 1px; }
 /* 「以某人的视角查看」挑人框（components/ViewAsPicker.tsx）：下拉占满框宽 */
 .view-as-pick { width: 100%; }
@@ -178,7 +178,7 @@ body {
   /* antd 只给自己的容器挂字体；body 不写就落到浏览器默认（Windows 上英文可能是 Times） */
   font-family: var(--font-ui);
   font-size: var(--fs-body);
-  line-height: 1.6;
+  line-height: var(--lh);
   color: var(--ink);
 }
 
@@ -192,7 +192,7 @@ a {
 
 /* 记沟通弹窗底部「顺便排下次跟进」（T-0283）：一行快捷钮 + 选了才出的日期、主题；窄屏钮折行、框不撑出视口 */
 .fu-next { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
-.fu-next-t { margin-bottom: 8px; color: var(--text-muted); font-size: var(--fs-min); line-height: 20px; }
+.fu-next-t { margin-bottom: 8px; color: var(--text-muted); font-size: var(--fs-min); line-height: var(--lh-loose); }
 .fu-next-day { color: var(--text-muted); font-size: var(--fs-min); }
 .fu-next-item { margin: 8px 0 0; }
 .fu-next-date { width: 200px; max-width: 100%; }

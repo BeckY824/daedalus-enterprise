@@ -6,9 +6,9 @@
 .ss-table th, .ss-table td { padding: var(--s2) var(--s3); text-align: left; border-bottom: 1px solid var(--line-soft); }
 .ss-table :is(th, td):first-child { padding-left: var(--card-pad); }
 .ss-table :is(th, td):last-child { padding-right: var(--card-pad); }
-.ss-table thead th { font-size: var(--fs-note); color: var(--text-muted); font-weight: 400; }
+.ss-table thead th { font-size: var(--fs-note); color: var(--text-muted); font-weight: var(--fw-regular); }
 .ss-table tbody tr:last-child th, .ss-table tbody tr:last-child td { border-bottom: 0; }
-.ss-table tbody th { font-weight: 400; color: var(--ink); }
+.ss-table tbody th { font-weight: var(--fw-regular); color: var(--ink); }
 .ss-table th:first-child { width: 160px; }
 .ss-table th:nth-child(2) { width: 220px; }
 .ss-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -296,6 +296,7 @@ aif("feature") AS (VALUES
   ('audit-ai_use-prebrief'),
   ('audit-ai_use-reviewCard'),
   ('audit-ai_use-why'),
+  ('audit-ai_use-profile'),
   ('audit-ai_use-other')
 ),
 -- 只取窗口里的日志：at 有整数毫秒和文字两种存法，分两段写才走得了 at 索引（SQLite 里数字一律排在文字前面）

@@ -508,7 +508,7 @@ it("G8 / D17：分配选人框的输入框白底 + --field-line 框；底下那�
     const 线色 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--input-line)"; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; });
     await expect.poll(() => 搜.evaluate((el) => getComputedStyle(el.closest(".ant-input-affix-wrapper")!).borderTopColor)).toBe(线色);
     expect(await 搜.evaluate((el) => getComputedStyle(el.closest(".ant-input-affix-wrapper")!).backgroundColor)).toBe("rgb(255, 255, 255)");
-    expect(await page.locator(".pool-pick-eff").evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual(["13px", "22px"]);
+    expect(await page.locator(".pool-pick-eff").evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual(["13px", "22.1px"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

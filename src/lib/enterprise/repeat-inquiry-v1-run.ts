@@ -22,7 +22,7 @@ import { 该交上级的原因 } from "./repeat-inquiry";
 import { 没人接收尾 } from "./repeat-no-taker";
 import { 验号码 } from "./contact-format";
 import { 撞上的联系人 } from "./dedupe-claim";
-import { 新数据渠道不行 } from "./channel-main";
+import { 新数据渠道不行, 认渠道值 } from "./channel-main";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 系统写沟通挂哪个项目, 按最近在跟排, 最近在跟们 } from "@/lib/project/follow-needs-project";
@@ -103,14 +103,14 @@ export async function 接不了转手动指定(我: { id: string; name: string }
   if (!因) return null;
   const 负责人名 = c.salesOwner?.name ?? "负责人";
   const 内容 = [材料.原文?.trim() || "老客户再次咨询（录入时没有填沟通内容）", 材料.联系人 ? `联系人：${材料.联系人}` : null, `入口：${入口}`].filter(Boolean).join("\n");
-  // 渠道在这几个入口是名字、选填：认得出又能用才记 id，认不出只留名字（补建时来源留空）
-  const 渠 = 材料.渠道 ? await prisma.channel.findUnique({ where: { name: 材料.渠道 }, select: { id: true } }) : null;
-  const 渠道id = 渠 && !(await 新数据渠道不行(渠.id)) ? 渠.id : null;
+  // 渠道在这几个入口是名字或 ID、选填：认得出又能用才记 id，认不出只留名字（补建时来源留空）
+  const 渠 = 材料.渠道 ? await 认渠道值(材料.渠道, 我) : null;
+  const 渠道id = 渠?.id && !(await 新数据渠道不行(渠.id)) ? 渠.id : null;
   const 验 = 材料.撞键 ? 验号码(材料.撞键.类型, 材料.撞键.值) : null;
   const 联系人 = 验?.ok ? await 看全部(() => 撞上的联系人(prisma, c.id, 验)) : null;
   const r = await 没人接收尾(
     org, 我, 验?.ok ? 验 : { 类型: 材料.撞键?.类型 ?? "重复咨询", 值: 材料.撞键?.值 ?? "", 键: "" }, c,
-    { ...因, 负责人: c.salesOwnerId, 负责人名 }, { id: 渠道id, 名: 材料.渠道 || "没填" },
+    { ...因, 负责人: c.salesOwnerId, 负责人名 }, { id: 渠道id, 名: 渠?.名 || "没填" },
     { type: "OTHER", method: null, initiator: null, content: 内容, occurredAt: 现在, nextStepAt: null, nextStepText: null },
     联系人 ? { 撞上的联系人: 联系人 } : { 没填: true }, 现在, { 原话: 材料.原文?.trim() ?? "" },
   );
@@ -122,6 +122,8 @@ export async function 走重复咨询分支(我: { id: string; name: string }, c
   if (状态 === "公海") return { 状态, 走了: "公海支", 提示: "客户已在公海：按公海领取 / 分配走，你这次录入就是新项目的创建人", 已推: false };
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true } }));
   if (!c) return { 状态, 走了: "活跃支", 提示: "客户已经不在了，刷新看看", 已推: false };
+  // 沟通正文、待补建记的都是渠道名，不是 ID
+  if (材料.渠道) 材料 = { ...材料, 渠道: (await 认渠道值(材料.渠道, 我)).名 };
   const 活跃 = async (): Promise<走分支结果> => {
     // 挂客户名下任一在推项目、推给那个项目的负责人；找不到项目就把沟通记在客户上（推给客户负责人）。录入人自己就是要推的那位 = 没人可推（不丢：回 已推 false，入口走原路径）
     const p = await 挂的项目(c.id, 我.id, 现在);

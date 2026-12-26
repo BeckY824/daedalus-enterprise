@@ -30,9 +30,9 @@ beforeAll(async () => {
   走包 = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {usePathname} from 'next/navigation';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import BackToList from '@/components/BackToList';import {ListMemory} from '@/components/ListReturn';
+    import BackToList,{开票叫财务Provider} from '@/components/BackToList';import {ListMemory} from '@/components/ListReturn';
     window.__去=(h)=>{history.pushState(null,'',h);window.dispatchEvent(new Event('nav'))};
-    function App(){const p=usePathname();return <BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><ListMemory/><span id="here">{p}</span>{p.startsWith('/customers/')&&<BackToList/>}</BusinessProvider>}
+    function App(){const p=usePathname();return <BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><ListMemory/><span id="here">{p}</span><开票叫财务Provider value={!!window.__财务}>{p.startsWith('/customers/')&&<BackToList/>}</开票叫财务Provider></BusinessProvider>}
     createRoot(document.getElementById('root')).render(<App/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -43,11 +43,12 @@ afterAll(async () => { await browser?.close(); });
   从哪进来写回哪（T-1107）：真的 ListMemory + BackToList，换页用桩的 usePathname。
   开票、复盘、渠道、公海、首页点进客户，左上写的、回的都是刚才那一页；按箭头在两位客户间换还是回原来那页
 */
-async function 走(步: string[]) {
+async function 走(步: string[], 财务 = false) {
   const page = await browser.newPage(); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://back.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://back.test${步[0]}`);
+  await page.evaluate((v) => { (window as unknown as { __财务: boolean }).__财务 = v; }, 财务);
   await page.addScriptTag({ content: 走包 });
   for (const 去 of 步.slice(1)) {
     await page.evaluate((h) => (window as unknown as { __去: (h: string) => void }).__去(h), 去);
@@ -61,6 +62,8 @@ async function 走(步: string[]) {
 
 it("开票、复盘、首页点进客户：写的和回的都是刚才那一页（先看过渠道列表也不串）", async () => {
   expect(await 走(["/channels", "/invoicing?page=2", "/customers/c1"])).toEqual({ 字: "返回开票", 去: "/invoicing?page=2" });
+  // 财务板块开着：左栏叫「财务」，返回也叫财务
+  expect(await 走(["/channels", "/invoicing", "/customers/c1"], true)).toEqual({ 字: "返回财务", 去: "/invoicing" });
   expect(await 走(["/channels", "/overview?tab=talk", "/customers/c1"])).toEqual({ 字: "返回复盘", 去: "/overview?tab=talk" });
   expect(await 走(["/channels", "/dashboard", "/customers/c1"])).toEqual({ 字: "返回首页", 去: "/dashboard" });
   expect(await 走(["/channels", "/pool/approvals", "/customers/c1"])).toEqual({ 字: "返回放回审批", 去: "/pool/approvals" });

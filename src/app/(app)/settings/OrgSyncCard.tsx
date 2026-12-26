@@ -1,5 +1,6 @@
 "use client";
 
+import { DirtyMark } from "./SaveBar";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select, Space, Switch, Tag } from "antd";
@@ -128,7 +129,8 @@ export default function OrgSyncCard() {
           const 草稿 = 凭据草稿[s.源] ?? {};
           const 改过凭据 = Object.keys(草稿).length > 0;
           return (
-            <section key={s.源} data-testid={`org-sync-${s.源}`} style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+            <section key={s.源} data-testid={`org-sync-${s.源}`} style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }} data-own-save={`org-cred-${s.源}`}>
+              <DirtyMark k={`org-cred-${s.源}`} n={改过凭据 ? 1 : 0} 动作="单独" />
               <Space align="center" wrap>
                 <b>{s.名}</b>
                 {/* 凭据没填时打不开（服务端也拦），灰着并说缺什么；已经开着的照样能关（D9-1） */}

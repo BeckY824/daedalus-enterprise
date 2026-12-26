@@ -55,6 +55,7 @@ import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 名字打码页, 名字打过码 } from "@/lib/enterprise/name-mask";
 export const dynamic = "force-dynamic";
 
 /** 客户自己部署的服务器（企业版、自部署网页版）：空库那张「开始」卡不说「数据只在你的电脑上」 */
@@ -87,7 +88,7 @@ const 数线索 = (只用项目: boolean) => (只用项目 ? 数新线索() : pr
 /**
  * 首页。配了 AI 就是一个对话面（指标图表去了 /overview）；没配 AI 是「AI 还没配」那一屏（NoAiHome）。
  */
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: string; c?: string }> }) {
+async function DashboardPage({ searchParams }: { searchParams: Promise<{ q?: string; c?: string }> }) {
   const user = await requireUser();
   // 公海：开了「N 天没跟进自动放进公海」就一天扫一次（lib/pool-db.ts）。首页是每天第一眼，在这儿扫
   await 自动掉公海(user);
@@ -248,7 +249,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     prisma.followPlan.count({ where: { ownerId: user.id, done: false } }),
     prisma.followUp.findFirst({ where: { ownerId: user.id }, orderBy: { occurredAt: "desc" }, select: { customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } }),
     // 只看我名下的、先筛再排前 8（排查 C7）。原来先取全团队前 8 再按姓名筛，会数漏、重名会混
-    loadWatchlistPage(now, { ownerId: user.id }),
+    loadWatchlistPage(now, { ownerId: user.id }).then((页) => 名字打过码(页)), // 建议句的 question 页面套壳认不出，这里按客户编号先打
     listModelOptions(),
     /*
       首页那一行信号。三个数都必须是**这一刻真查出来的**，而且每个都能点到
@@ -349,3 +350,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     />
   );
 }
+
+/** 名字里的手机号按看的人打码（T-1099） */
+export default 名字打码页(DashboardPage);

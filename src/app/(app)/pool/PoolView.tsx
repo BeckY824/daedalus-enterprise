@@ -52,6 +52,7 @@ import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
 import FilterSelect from "@/components/FilterSelect"; const 没展开: string[] = [];
+import PoolRatingChip, { 认领评级筛选项 } from "@/components/PoolRatingChip";
 
 type Props = {
   /** 1212A-70c：服务端动作，分配框打开时取这批对象同线能接的人（page 传下来；没给 = 不筛） */
@@ -99,7 +100,9 @@ type Props = {
      */
     open?: string; onlyNew?: string;
     /** ss=1：数据页点进来、启用了数据核算起始时间时带（filters.ts），随翻页回传 */
-    ss?: string };
+    ss?: string;
+    /** 认领评级 A / B / C（T-1176） */
+    grade?: string };
   /** 自定义筛选「客户来源」的候选 */
   渠道筛选项: { value: string; label: string }[];
   /** 老板、主管 */
@@ -125,6 +128,8 @@ type Props = {
   只读?: boolean;
   /** 客户三态开着（P-界面-19 ⑦，构想页 C14）：客户名后「号码不全」小红标签、「号码不全」筛选、领取 / 分配前一句提示（不拦）。关着都不出 */
   三态开?: boolean;
+  /** 认领评级开着、且不是按项目一条一行的名单（T-1176）：摆评级筛选，客户列头可按评级排 */
+  评级可筛?: boolean;
   /** 「号码不全」上的数 = 在现在这些筛选上再点它会列出几行（三态开着才给，lib/enterprise/unified-pool-db.ts 读公海页） */
   号码不全数?: number | null;
   /** 能看「导入后未沟通即放回」小标和筛选（销售管理、总管理、系统管理员，E-604 三）；销售没有，行上不带这一格、筛选不摆 */
@@ -218,7 +223,7 @@ type 动手结果 =
   | { ok: false; error: string; 没领到: 没到[] }
   | { ok: true; 文案: string; 没领到: 没到[]; 撤销: () => Promise<做的结果>; 到行: string[]; 字: string; 限时?: boolean; 撤不了?: string };
 
-export default 看别人时收(function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
+export default 看别人时收(function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 评级可筛, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
   const 晚 = useLateCounts(计数, 计数键);
   // 池组：四个池的数、被隐藏数；总组：总数、入池方式的数、号码不全、本线 / 别线（两组各自等 / 到 / 败，键没变的留旧数）
   const 总等 = 晚.总.态 === "等", 总败 = 晚.总.态 === "败";
@@ -261,7 +266,7 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
   };
   const 数串 = (组: "池" | "总", n: number | undefined) => (晚[组].态 !== "到" || n === undefined ? "" : ` ${n}`);
   const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize, undefined, "pool");
-  const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag) || f.follow || f.followFrom || f.followTo || f.open);
+  const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag) || f.follow || f.followFrom || f.followTo || f.open || f.grade);
   /** 关掉名单类的标签 / 清掉创建时间：名单的条件都没了，open / onlyNew 一起去掉（它们只对名单起作用，留着会跟到下次筛的名单上） */
   const 改名单 = (改: Partial<typeof f>) => {
     const 后 = { ...f, ...改 };
@@ -889,13 +894,13 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
    */
   /** 表头箭头（12-09，取代原「按入池 / 跟进 / 创建时间」下拉）：地址栏 sort = 键 / 键-asc；没选 = 默认入池时间新的在前，箭头亮在入池时间降序 */
   const 当前序 = f.sort || 默认排序;
-  const 序列 = (键: "pooled" | "follow" | "created") => ({
+  const 序列 = (键: "pooled" | "follow" | "created" | "rating") => ({
     sorter: true,
     sortDirections: ["descend", "ascend"] as ("descend" | "ascend")[],
     sortOrder: (当前序 === 键 ? "descend" : 当前序 === `${键}-asc` ? "ascend" : null) as "descend" | "ascend" | null,
   });
   const 点排序 = (key: string, order: "ascend" | "descend" | null) => {
-    const 键 = ({ 入池: "pooled", 跟进: "follow", 创建: "created", 时间: "pooled" } as Record<string, string>)[key];
+    const 键 = ({ 入池: "pooled", 跟进: "follow", 创建: "created", 时间: "pooled", 客户: "rating" } as Record<string, string>)[key];
     if (!键) return;
     // 再点一次回默认（入池时间新的在前，不写进地址）
     const v = order === "ascend" ? `${键}-asc` : order === "descend" ? 键 : "";
@@ -909,13 +914,13 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
     {
       // 列宽留余量（G-A 审查）：1366 各列 + 勾选列 1062 对内容区 1094、1024 是 732 对 752（入池原因 +20、项目名与入池 / 跟进各 -4 后），留 20——Windows 纵向滚动条占 17 也不横滚、
       // 钉住的操作列不冒阴影线；客户名、项目名各让出 8（原来 168 / 160、窄档 132 / 116，只留 16）
-      title: "客户名称", key: "客户", width: 窄 ? 94 : 宽档 ? 136 : 112, 常驻: true,
+      title: 评级可筛 ? "客户·评级" : "客户名称", key: "客户", width: 窄 ? 94 : 宽档 ? 136 : 112, 常驻: true, ...(评级可筛 ? 序列("rating") : {}),
       render: (_, r) => r.子 ? (
         <span className="pool-name">
           <RightOutlined className="pool-fold" rotate={展开的.includes(r.id) ? 90 : 0} aria-hidden />
           {客户格(r)}
         </span>
-      ) : 客户格(r),
+      ) : r.认领评级 ? <span className="pool-name pool-rated">{客户格(r)}<PoolRatingChip 评级={r.认领评级} 带理由 /></span> : 客户格(r),
     },
     ...(filters.attr ? [] : [{
       title: "公海属性", key: "属性", width: 窄 ? 104 : 108, /* 列头字 ≈53（苹方 / 雅黑实测）+ 左 32（紧挨勾选列的渐隐留白 24+8）+ 右 8 + 真页多出的 6 + 余量；97 在 3703 仍被截，这两列不排序故无排序图标区 */ 常驻: true,
@@ -1023,6 +1028,7 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
         <FilterSelect style={style} aria-label="客户来源" placeholder="全部客户来源" allowClear showSearch popupMatchSelectWidth={false} value={f.channelId || undefined} onChange={(v?: string) => apply({ channelId: v ?? "" })} options={渠道筛选项} />
       ),
     },
+    ...(评级可筛 ? [认领评级筛选项(f.grade, (grade) => apply({ grade }))] : []), // 认领评级（T-1176，开关开着才有）
     // 导入后未沟通即放回（E-604 三）：只看带这个小标的公海行，再点一次取消；只有销售管理、总管理、系统管理员有，收在「更多筛选」里（同号码不全，不折第三行）
     ...(能看小标 ? [{
       键: "poolTag", 名: 导入未沟通小标, 宽: 160, 默认外露: false, 有值: f.poolTag === "1",
@@ -1137,7 +1143,7 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
   );
 
   /** G7 / D21：筛了没对上时那一句；只选了某一池、别的都没筛时说「X 池里还没有」 */
-  const 只筛了池 = !!filters.attr && !filters.keyword && !filters.quick && !filters.channelId && !filters.projChannel && !filters.createdFrom && !filters.createdTo && !filters.batch && !(三态开 && filters.phoneIncomplete) && !(能看小标 && filters.poolTag) && !filters.follow && !filters.followFrom && !filters.followTo;
+  const 只筛了池 = !!filters.attr && !filters.keyword && !filters.quick && !filters.channelId && !filters.projChannel && !filters.createdFrom && !filters.createdTo && !filters.batch && !(三态开 && filters.phoneIncomplete) && !(能看小标 && filters.poolTag) && !filters.follow && !filters.followFrom && !filters.followTo && !filters.grade;
   const 没对上话 = 只筛了池 ? `${filters.attr}里还没有`
     : filters.keyword ? `没有对得上「${filters.keyword}」的客户或项目` : "没有对得上这些筛选的客户或项目";
   /** 行下确认条 / 没领到的原因（K4）：表格展开行；客户池并成一行的照旧展开子列表 */
@@ -1198,6 +1204,7 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
               <b>领取 {选中行.length} 个？</b>
               <span className="pool-batch-why">{领取后果(选中行).join(" · ")}</span>
               {批错 && <span className="pool-err" role="alert">{批错}</span>}
+              <Button size="small" type="text" disabled={批忙} onClick={() => { set批问(null); set批错(""); }}>取消</Button>
               <Button size="small" type="primary" loading={批忙} onClick={async () => {
                 if (批忙) return;
                 set批忙(true);
@@ -1212,7 +1219,6 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
                 清空();
                 报(res);
               }}>确认领取</Button>
-              <Button size="small" type="text" disabled={批忙} onClick={() => { set批问(null); set批错(""); }}>取消</Button>
             </span>
           );
           return (
@@ -1225,10 +1231,10 @@ export default 看别人时收(function PoolView({ 取同线可选人, 行, 总�
                 </Checkbox>
               )}
               {/* 「领取」是这一条唯一的主色钮 */}
-              <Button size="small" type="primary" onClick={() => { set批错(""); set批问(键); }}>领取</Button>
               {能分配 && 分给谁.length > 0 && (
                 <Button size="small" onClick={() => set选人({ 们: 选中行, 批: true, 完: 清空 })}>分配给同事</Button>
               )}
+              <Button size="small" type="primary" onClick={() => { set批错(""); set批问(键); }}>领取</Button>
             </Space>
           );
         }}
