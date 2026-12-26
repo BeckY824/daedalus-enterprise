@@ -1,5 +1,6 @@
 "use client";
 
+import { DirtyMark } from "./SaveBar";
 import { useState } from "react";
 import { Button, Input, Select, Space, Tag } from "antd";
 import { useSettingsNote } from "./InlineNote";
@@ -41,6 +42,8 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
   const [起] = useState(() => 起始(初始));
   const [主表们] = useState<主表[]>(起.主表们);
   const [链接, set链接] = useState(起.链接);
+  /* 最近一次存成的链接：和它不一样才算没存 */
+  const [已链, set已链] = useState(起.链接);
   const [表们, set表们] = useState<数据表[]>(起.表们);
   const [选, set选] = useState<Partial<Record<主表槽, string | null>>>(起.选);
   const [结果, set结果] = useState<测试结果 | null>(null);
@@ -77,6 +80,7 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
           else {
             就地.success("测试通过，多维表格对照已保存，导入和同步按这个拉");
             set改过表(false);
+            set已链(链接);
           }
         }
       }
@@ -95,6 +99,7 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
       else {
         就地.success("多维表格对照已保存，导入和同步按这个拉");
         set改过表(false);
+        set已链(链接);
       }
     } catch (出错) {
       就地.error(动作出错话(出错, "没存成，请稍后再试"));
@@ -109,7 +114,8 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
   return (
     <div data-testid="feishu-connect" style={{ marginTop: 12 }}>
       {提示条}
-      <b>飞书连接</b>
+      <b data-own-save="feishu-connect">飞书连接</b>
+      <DirtyMark k="feishu-connect" n={改过表 || 链接 !== 已链 ? 1 : 0} 动作="单独" />
       <p className="muted" style={{ margin: "4px 0 8px" }}>
         在飞书开放平台建一个企业自建应用，开通「通讯录」和「多维表格」的读取权限并发布版本，再把应用加进多维表格（多维表格右上角「…」→「添加文档应用」）。
         App Secret 存进库里是加密的，这里只显示后 4 位。

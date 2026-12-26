@@ -500,7 +500,7 @@ async function 汇总一页内(customerId: string, 项目们: Map<string, string
   const 一位 = (c: string, 条件: Prisma.FollowUpWhereInput, 遮: Prisma.FollowUpWhereInput | null = 被遮) => 看全部(() => prisma.followUp.findMany({
     where: { AND: [{ customerId: c }, 条件, ...游标, ...(遮 ? [{ NOT: 遮 }] : [])] },
     orderBy: followHistoryOrder, take: 汇总每页 + 1,
-    include: { ...followHistoryInclude, projectNode: { select: { projectId: true } } },
+    include: { ...followHistoryInclude, projectNode: { select: { projectId: true, node: true } } },
   }));
   const 本人们 = 本人售后?.项目 ?? new Map<string, string>();
   const 这位段们: Prisma.FollowUpWhereInput[] = 仅创建 ? [{ ownerId: 我!.id }] : [{ projectNode: null }, ...(这位的项目.length ? [{ projectNode: { projectId: { in: 这位的项目 } } }] : []), ...(本人售后 ? 本人售后条件(本人售后.me.id, 本人们) : [])];
@@ -584,7 +584,7 @@ async function 汇总一页内(customerId: string, 项目们: Map<string, string
       // 别的客户名下的记录（关联项目的）：商机是那家客户的，不在这里露
       const 本人 = 是本人售后(f);
       return {
-        ...行, opportunity: f.customerId === customerId ? 行.opportunity : null, 项目: pid ? { id: pid, 名: 项目们.get(pid) ?? 本人们.get(pid) ?? "" } : null,
+        ...行, opportunity: f.customerId === customerId ? 行.opportunity : null, 项目: pid ? { id: pid, 名: 项目们.get(pid) ?? 本人们.get(pid) ?? "" } : null, ...(pid ? { node: f.projectNode!.node } : {}),
         ...(改过的.has(f.id) ? { 已修改: true } : {}), ...标记字段(标, f.id), ...(附?.length ? { 附件: 附 } : {}),
         ...(本人 ? { 本人售后: true as const } : {}), ...(可改到.has(f.id) ? { 本人可改到: 可改到.get(f.id)! } : {}),
       };

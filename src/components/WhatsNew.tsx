@@ -6,7 +6,7 @@
  */
 import { useRef, useState } from "react";
 import { Button, Modal } from "antd";
-import { HistoryOutlined } from "@ant-design/icons";
+import { HistoryOutlined } from "@/components/icons";
 import Markdown from "@/components/Markdown";
 import { 全部更新记录 } from "@/app/(app)/whats-new-actions";
 import type { 一版 } from "@/lib/changelog";

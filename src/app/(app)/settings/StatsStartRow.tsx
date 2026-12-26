@@ -1,5 +1,6 @@
 "use client";
 
+import { DirtyMark } from "./SaveBar";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Space, Tooltip } from "antd";
@@ -76,7 +77,8 @@ export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: stri
   };
 
   return (
-    <div className="org-rule-sub" data-testid="org-stats-start">
+    <div className="org-rule-sub" data-testid="org-stats-start" data-own-save="stats-start">
+      <DirtyMark k="stats-start" n={能改 && 改了 ? 1 : 0} 动作="单独" />
       {后果框}
       <b className="org-hist-line">数据核算起始时间</b>
       <Tooltip title={日期 ?? "不启用"}>
@@ -88,9 +90,9 @@ export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: stri
         <Space wrap className="org-hist-ctl">
           <Input data-set-id="org.stats_start" type="date" value={日} disabled={忙} aria-label="数据核算起始时间" data-testid="org-stats-start-input"
             className="org-hist-date" onChange={(e) => set草稿({ 基于: 日期, 日: e.target.value })} />
-          <WhyOff why={!改了 ? 没改话 : !日 && "先选日期"}><Button data-set-id="org.act.statsstartrow1" type="primary" disabled={忙 || !改了 || !日} data-testid="org-stats-start-save" onClick={() => void 存(日)}>保存</Button></WhyOff>
-          <WhyOff why={!日 && "先选日期"}><Button data-set-id="org.act.statsstartrow3" disabled={忙 || 试忙 || !日} loading={试忙} data-testid="org-stats-start-trial" onClick={() => void 试()}>试算</Button></WhyOff>
           <WhyOff why={!日期 && "现在就是不启用"}><Button data-set-id="org.act.statsstartrow2" disabled={忙 || !日期} data-testid="org-stats-start-clear" onClick={() => void 存(null)}>改成不启用</Button></WhyOff>
+          <WhyOff why={!日 && "先选日期"}><Button data-set-id="org.act.statsstartrow3" disabled={忙 || 试忙 || !日} loading={试忙} data-testid="org-stats-start-trial" onClick={() => void 试()}>试算</Button></WhyOff>
+          <WhyOff why={!改了 ? 没改话 : !日 && "先选日期"}><Button data-set-id="org.act.statsstartrow1" type="primary" disabled={忙 || !改了 || !日} data-testid="org-stats-start-save" onClick={() => void 存(日)}>保存</Button></WhyOff>
         </Space>
       )}
       {试算 && 试算.日 === 日 && (

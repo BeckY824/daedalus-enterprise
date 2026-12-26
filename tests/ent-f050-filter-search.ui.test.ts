@@ -69,7 +69,8 @@ beforeAll(async () => {
     }
     createRoot(document.getElementById('root')).render(<MotionTheme><App><页/></App></MotionTheme>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
-  bundle = r.outputFiles[0].text; browser = await chromium.launch();
+  bundle = r.outputFiles[0].text; // 无头默认藏滚动条，「点滚动条」要点到真滚动条上
+  browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
@@ -329,7 +330,7 @@ it("再点选择框自己收起；点外面收起", async () => {
   await expect.poll(() => 弹层(page).count()).toBe(0);
   await 框.click();
   await 弹搜(page).waitFor();
-  await page.getByText("气泡锚点").click();
+  await page.mouse.click(5, page.viewportSize()!.height - 5); // 点空白角：弹层会盖住锚点字，机器忙时点不到
   await expect.poll(() => 弹层(page).count()).toBe(0);
   expect(errors).toEqual([]);
   await page.context().close();
@@ -466,6 +467,7 @@ it("点滚动条 / 分组头不收起，之后打字仍进搜索框", async () =
   await 弹层(page).locator(".fp-list").evaluate((l) => new Promise<void>((ok) => { let 前 = ""; let 稳 = 0; const 帧 = () => { const r = l.getBoundingClientRect(); const now = `${r.left},${r.top},${r.right},${r.bottom}`; 稳 = now === 前 ? 稳 + 1 : 0; 前 = now; if (稳 >= 5) ok(); else requestAnimationFrame(帧); }; requestAnimationFrame(帧); }));
   const 条 = await 弹层(page).locator(".fp-list").evaluate((l) => { const r = l.getBoundingClientRect(); return { x: r.right - 3, y: r.top + r.height / 2, 滚: l.scrollHeight > l.clientHeight }; });
   expect(条.滚, "13 项带搜索框：有滚动条").toBe(true);
+  expect(await 弹层(page).locator(".fp-list").evaluate((l) => (l as HTMLElement).offsetWidth - l.clientWidth), "真滚动条占 6px").toBe(6);
   await page.mouse.click(条.x, 条.y);
   expect(await 弹层(page).count(), "点滚动条不收起").toBe(1);
   await expect.poll(() => 弹搜(page).evaluate((e) => e === document.activeElement), { message: "焦点还给搜索框" }).toBe(true);

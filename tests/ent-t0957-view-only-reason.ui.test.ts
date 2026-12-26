@@ -121,14 +121,14 @@ describe("同一批再撤一次", () => {
   const 点撤 = async (page: Page) => {
     await 去批次(page);
     await page.getByRole("button", { name: /^撤\s*回$/ }).click();
-    await page.locator(".ant-popconfirm, .ant-popover").getByRole("button", { name: /^撤\s*回$/ }).click();
+    await page.locator(".csq").getByRole("button", { name: /^撤\s*回$/ }).click();
   };
   const 账 = { 状态: "reverted", 完了: true, 删掉: 7, 还原: 0, 恢复: 0, 留下数: 1, 留下: ["客户「甲」：又被改过"] };
   it("旧窗口再撤：只说已经撤回过，不列上次明细；头一次撤照旧弹结果", async () => {
     const 旧 = await 开("导入", null, [批("b", "done")], { ...账, 早撤过: true });
     await 点撤(旧);
     await 旧.getByText("这批已经撤回过").waitFor();
-    expect(await 旧.locator(".ant-modal").count()).toBe(0);
+    expect(await 旧.locator(".ant-modal-confirm").count()).toBe(0); // 只看结果弹框；撤回的后果框此刻还在收起
     expect(await 旧.getByText("又被改过").count()).toBe(0);
     await 旧.close();
     const 新 = await 开("导入", null, [批("b", "done")], 账);

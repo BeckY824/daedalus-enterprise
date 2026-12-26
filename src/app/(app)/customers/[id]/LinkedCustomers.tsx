@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Card, Input, Select, Space } from "antd";
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import { WhyOff } from "@/components/SchemeC";
 import { 关联说明上限 } from "@/lib/enterprise/customer-v2";
@@ -107,8 +107,8 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
               onPressEnter={(e) => 真回车(e) && void 跑(() => 改关联说明(x.id, customerId, 改的.note), "说明改好了").then((ok) => ok && set改的(null))}
               aria-label="关系说明"
             />
-            <Button size="small" type="primary" loading={存着} onClick={() => void 跑(() => 改关联说明(x.id, customerId, 改的.note), "说明改好了").then((ok) => ok && set改的(null))}>存</Button>
             <Button size="small" onClick={() => set改的(null)}>取消</Button>
+            <Button size="small" type="primary" loading={存着} onClick={() => void 跑(() => 改关联说明(x.id, customerId, 改的.note), "说明改好了").then((ok) => ok && set改的(null))}>存</Button>
           </Space.Compact>
         ) : (
           <div key={x.id} className="rec-mini rec-mini-2">
@@ -151,6 +151,7 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
           />
           <Input size="small" value={说明} maxLength={关联说明上限} placeholder="一句话说明关系（选填），如 同一集团" onChange={(e) => set说明(e.target.value)} aria-label="关系说明" />
           <Space size={6}>
+            <Button size="small" onClick={() => set加着(false)}>取消</Button>
             <WhyOff why={!挑中 && "先挑一位要关联的客户"}><Button
               size="small"
               type="primary"
@@ -160,7 +161,6 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
             >
               关联
             </Button></WhyOff>
-            <Button size="small" onClick={() => set加着(false)}>取消</Button>
           </Space>
         </div>
       )}

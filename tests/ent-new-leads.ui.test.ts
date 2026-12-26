@@ -76,7 +76,8 @@ async function 打开(新线索: boolean, width = 1280, 能分 = false, 企 = fa
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto(`http://ent.test/${新线索 ? "leads" : o.客户页 ? "customers" : "projects"}${o.查询 ?? ""}`);
   // 排版类用例（单行、看板滑动）要真样式
-  if (o.样式) await page.addStyleTag({ content: 读全局样式() });
+  // 手机档外壳正文左右各留 --content-pad-x，列表白块才能向外扩 8；夹具里照样留，否则量出假横滚
+  if (o.样式) await page.addStyleTag({ content: `${读全局样式()}@media (max-width:767px){#root{padding:0 var(--content-pad-x)}}` });
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([v, f, e, x]) => (window as unknown as { __画: (v: boolean, f: boolean, e: boolean, x: 选项) => void }).__画(v, f, e, x), [新线索, 能分, 企, o] as const);
   // 客户页模式只画看板那一块，没有页头标题：等看板
@@ -96,7 +97,8 @@ it("新线索页：标题「新线索」，只有列表，三个线索节点都�
   expect(t).not.toContain("线索 · ");
   expect(await page.getByRole("columnheader", { name: "阶段", exact: true }).count()).toBe(0);
   expect(t).toContain("线索流失");
-  expect(t).toContain("转了商机到「项目」里接着走");
+  // UI-1226：页头说明收进标题旁的 ⓘ（新准则「说明用淡字或 ⓘ」），字照旧
+  expect(await page.locator('.page-head-t .sc-info[aria-label*="转了商机到「项目」里接着走"]').count()).toBe(1);
   await page.getByRole("button", { name: /新线索$/ }).click();
   const 框 = page.locator(".wizard-stub");
   await expect.poll(() => 框.count()).toBe(1);
@@ -157,7 +159,8 @@ it("能分配的人：每条没结局的新线索有「分配」「自动分配�
   expect(await page.getByRole("button", { name: `分配 ${长}3`, exact: true }).count()).toBe(0);
   await page.getByRole("button", { name: `自动分配 ${长}1` }).click();
   // 原型 pr.autoone（11-15）：分给谁原地写在这一行（悬停看为什么），底部撤销条 6 秒可撤
-  const 标 = page.locator(".assign-done", { hasText: "已分给 王1 ✓" });
+  const 标 = page.locator(".assign-done", { hasText: "已分给 王1" });
+  await 标.first().locator(".anticon-check").waitFor();
   await 标.waitFor();
   // 悬停说明走统一浅色提示，不用原生 title
   expect(await 标.getAttribute("title")).toBeNull();
@@ -182,10 +185,10 @@ it("能分配的人：每条没结局的新线索有「分配」「自动分配�
   const 挡 = await 打开(true, 1280, true);
   await 挡.page.evaluate(() => { (window as unknown as { __撤销: unknown }).__撤销 = { ok: false, error: "分完之后负责人又改过，要改回请手工改" }; });
   await 挡.page.getByRole("button", { name: `自动分配 ${长}1` }).click();
-  await 挡.page.locator(".assign-done", { hasText: "已分给 王1 ✓" }).waitFor();
+  await 挡.page.locator(".assign-done", { hasText: "已分给 王1" }).waitFor();
   await 挡.page.locator(".undo-bar").getByRole("button", { name: /撤销/ }).click();
   await 挡.page.locator(".undo-bar", { hasText: "分完之后负责人又改过" }).waitFor();
-  expect(await 挡.page.locator(".assign-done", { hasText: "已分给 王1 ✓" }).count()).toBe(1);
+  expect(await 挡.page.locator(".assign-done", { hasText: "已分给 王1" }).count()).toBe(1);
   await 挡.page.close();
   const 不能 = await 打开(true);
   expect(await 不能.page.getByRole("button", { name: `分配 ${长}1`, exact: true }).count()).toBe(0);
@@ -309,6 +312,15 @@ it("企业版项目首页：「新增项目」一个按钮（没有旁边的下�
     await 钮.click();
     await page.waitForFunction(() => document.activeElement?.classList.contains("is-default") === true);
     expect(await 框.locator(".new-proj-opt.is-default").innerText()).toMatch(/^新客户\n/);
+    // 键盘移到另一项：默认项的蓝圈收掉，移回来再亮，不让人看错停在哪
+    await page.addStyleTag({ content: 读全局样式() });
+    const 圈 = () => 框.locator(".new-proj-opt.is-default").evaluate((e) => getComputedStyle(e).boxShadow);
+    await expect.poll(圈).not.toBe("none");
+    await page.keyboard.press("Tab");
+    await page.waitForFunction(() => document.activeElement?.matches(".new-proj-opt:not(.is-default)") === true);
+    await expect.poll(圈).toBe("none");
+    await page.keyboard.press("Shift+Tab");
+    await expect.poll(圈).not.toBe("none");
     await page.keyboard.press("Enter");
     await page.locator(".wizard-stub").waitFor();
     expect(await page.locator(".wizard-stub").innerText()).toBe("新增项目");
@@ -359,7 +371,7 @@ it("企业版项目列表（11-01 会议 §11）：1024 宽每格一行不折，
   await 老.page.close();
 });
 
-it("企业版项目看板（11-01 会议 C12）：1024 宽五列，右沿渐隐 +「→ 还有 N 列」，点了往右滑到头；滚动条常显、页面不横滚", async () => {
+it("企业版项目看板（11-01 会议 C12）：1024 宽五列，右沿渐隐 +「→ 还有 N 列」，点了往右滑到头；滑动条在列头上面、页面不横滚", async () => {
   const { page, errors } = await 打开(false, 1024, false, true, { 样式: true, 看板: true });
   const 提示 = page.locator(".pipe-more-right");
   await 提示.waitFor();
@@ -368,12 +380,10 @@ it("企业版项目看板（11-01 会议 C12）：1024 宽五列，右沿渐隐 
   expect(起).toBeGreaterThan(0);
   expect(await page.locator(".pipe-wrap.pipe-fade-right").count()).toBe(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  // 滚动条常显（不是悬浮隐藏的那种）：无头 Chromium 默认 --hide-scrollbars 量不出占高，改查样式表里给 .pipe 画了有高度的滚动条和轨道
-  expect(await page.evaluate(() => {
-    const 规则 = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }) as CSSStyleRule[];
-    const 找 = (sel: string) => 规则.find((r) => r.selectorText === sel)?.style;
-    return { 高: 找(".pipe::-webkit-scrollbar")?.height, 轨: !!找(".pipe::-webkit-scrollbar-track")?.background, 块: !!找(".pipe::-webkit-scrollbar-thumb")?.background };
-  })).toEqual({ 高: "10px", 轨: true, 块: true });
+  // 滑动条在列头上面（T-1177），看板最底下那根收起
+  await page.locator(".pipe-slider").waitFor();
+  expect(await page.locator(".pipe").evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe("none");
+  expect((await page.locator(".pipe-slider").boundingBox())!.y).toBeLessThan((await page.locator(".pipe-h").first().boundingBox())!.y);
   // 提示在可视区、点得中
   const box = (await 提示.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(1024);
@@ -625,7 +635,7 @@ it("批量自动分配（原型 pr.autobatch）：结果原地写进每一行—
   await page.locator("tr[data-row-key=p2] .ant-checkbox-input").check();
   await page.getByRole("button", { name: /自动分配$/ }).filter({ hasNot: page.locator("xx") }).first().click();
   await page.getByRole("dialog").filter({ hasText: "自动分配 2 条线索" }).getByRole("button", { name: "分出去 2 条" }).click();
-  await page.locator("tr[data-row-key=p1] .assign-done", { hasText: "已分给 王1 ✓" }).waitFor();
+  await page.locator("tr[data-row-key=p1] .assign-done", { hasText: "已分给 王1" }).waitFor();
   const 败 = page.locator("tr[data-row-key=p2] .assign-fail");
   expect(await 败.innerText()).toBe("没分：这条线的销售本月都满额了");
   // 悬停说明走统一浅色提示，不用原生 title
@@ -902,7 +912,7 @@ it("项目列表里只看进度的行（已分给销售、点不进详情）：�
       const 只看行 = page.locator("tr.row-readonly");
       expect(await 只看行.count()).toBe(1);
       const 注 = 只看行.locator(".proj-ro-note");
-      expect(await 注.innerText()).toBe("已分给销售，只能看进度");
+      expect(await 注.innerText()).toBe("只看进度");
       expect(await 注.getAttribute("title")).toBe("已分给销售，只能看进度");
       expect(await 只看行.locator(".fulltext").first().getAttribute("title")).toMatch(/已分给销售，只能看进度$/);
       expect(await 注.isVisible()).toBe(true);
@@ -923,8 +933,23 @@ it("项目列表里同时「只看进度 + 重复咨询」的行：重复咨询�
     const 行 = page.locator("tr.row-readonly");
     expect(await 行.locator(".proj-repeat-tag").count()).toBe(1);
     expect(await 行.locator(".proj-repeat-tag").innerText()).toMatch(/重复咨询/);
-    expect(await 行.locator(".proj-ro-note").innerText()).toBe("已分给销售，只能看进度");
+    expect(await 行.locator(".proj-ro-note").innerText()).toBe("只看进度");
     expect(await 行.locator(".fulltext").first().getAttribute("title")).toMatch(/已分给销售，只能看进度$/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("T-1109 新线索列表 1280：只看进度的短标不挤项目名（名字至少 8 个汉字宽），操作键靠右贴着格子右边，一行只有一颗键时操作列收窄", async () => {
+  const { page, errors } = await 打开(true, 1280, true, true, { 只看: true, 已分: false, 样式: true });
+  try {
+    await page.locator("tr.row-readonly .proj-ro-note").waitFor();
+    const 名宽 = await page.locator("tr.row-readonly .fulltext").first().evaluate((e) => e.getBoundingClientRect().width);
+    expect(名宽).toBeGreaterThanOrEqual(104);
+    const 差 = await page.locator("tr[data-row-key='p2'] td.ant-table-cell-fix-end").evaluate((td) => {
+      const 键 = [...td.querySelectorAll("button")];
+      return td.getBoundingClientRect().right - Math.max(...键.map((b) => b.getBoundingClientRect().right));
+    });
+    expect(差).toBeLessThanOrEqual(20);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

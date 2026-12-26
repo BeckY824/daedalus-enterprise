@@ -19,7 +19,7 @@ import CountUp from "@/components/CountUp";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 未选占位, 不填项, 去不填, 去多选不填, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
 import { 币种选项, 金额, 合计文字, 按币种合计, 默认币种, 是币种 } from "@/lib/currency";
-import { dayjs } from "@/lib/utils";
+import { dayjs, fmtMonthDayTime } from "@/lib/utils";
 import type { 回款 } from "@/lib/project/payment-db";
 import { 还应收, 回款少于应收, type 应收依据 } from "@/lib/project/payment-hint";
 import { 改项目画像Action, 撤回补画像Action } from "../actions";
@@ -168,7 +168,7 @@ export function ProjectProfileCard({ projectId, 画像, 能改 }: { projectId: s
           {(展开记录 ? 画像.补记录们 : 画像.补记录们.slice(0, 1)).map((r) => (
             <div key={r.号} className="proj-profile-ai-rec" data-testid="profile-ai-rec">
               <span className="muted">
-                AI 补画像 · {dayjs(r.at).format("MM-DD HH:mm")}{r.本人 ? "" : ` · ${r.谁名}确认`} · {r.画像项.map((x) => x.名).join("、")}
+                AI 补画像 · {fmtMonthDayTime(r.at)}{r.本人 ? "" : ` · ${r.谁名}确认`} · {r.画像项.map((x) => x.名).join("、")}
               </span>
               <ProfileUndoList key={`${r.号}:${JSON.stringify(r.项态)}`} 号={r.号} projectId={projectId} 画像项={r.画像项} 项态={r.项态} 能撤={r.本人 && r.可撤 && 能改} 撤回={撤回补画像Action} 指引={r.指引} 客户={r.客户} />
             </div>
@@ -232,9 +232,8 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
   // 设计语言 D5 · M11-b：「上传」挪到各格小标题右边、「单个最多 20 MB」整卡写一次、每格能拖进来
   return (
     <Card title={计数题("项目附件", 合计)} className="proj-att-card" data-testid="project-attachments">
-      {类型们.length > 0 && <ProjectAttachUpload projectId={projectId} 类型们={类型们} 回款们={可传回款们} 完成={换格} />}
+      {类型们.length > 0 && <ProjectAttachUpload 说明={`选一个或多个文件，再给每个文件选类型；单个最多 ${读大小(附件上限字节)}；能拖进各格，也可以直接粘贴截图`} projectId={projectId} 类型们={类型们} 回款们={可传回款们} 完成={换格} />}
       {推话 && <div role="status" className="akind-said" data-testid="attach-kind-change-said">{推话}</div>}
-      {!只读 && <div className="att-card-hint" data-testid="att-card-hint">单个最多 {读大小(附件上限字节)}；能拖进各格，也可以直接粘贴截图</div>}
       {附件格们.map(([k, 名, 提示]) => (
         <section key={k} className="proj-att-sec" aria-label={名} data-paste-scope="" data-att-cell={k}>
           <AttachmentsPanel 归属={{ projectId }} 分类={k} 只读={只读} on个数={记个数[k]} 紧凑 on变了={() => router.refresh()} 小标题={`${名}（${个数[k]}）`} 提示={提示} 刷新信号={版本} 行尾={只读 ? undefined : (a) => <AttachKindChange id={a.id} 当前={k} projectId={projectId} 完成={改完} />} />
@@ -345,7 +344,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默�
       <div className="proj-info-row pd-pay-sum"><span className="proj-info-k">当前回款</span>{合计字}</div>
       <PayFxSum 们={回款们} />
       {回款们.map((x) => (
-        <div key={x.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "4px 0", borderTop: "1px solid var(--line-soft)" }}>
+        <div key={x.id} className="pd-pay-row">
           <span style={{ color: "var(--text-muted)" }}>{dayjs(x.paidAt).format("YYYY-MM-DD")}</span>
           <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{金额(x.amount, x.currency)}</span>
           {管回款 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).删回款) && <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button>}

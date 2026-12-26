@@ -70,7 +70,7 @@ for (const 宽 of [1280, 390]) {
       await page.locator(".ant-segmented").getByText("转让", { exact: true }).click();
       expect(await 开.innerText()).not.toContain("被并的线索");
       await page.locator(".ant-segmented").getByText("全部", { exact: true }).click();
-      await page.getByRole("button", { name: /提异议/ }).first().click();
+      await page.getByRole("button", { name: "提异议", exact: true }).first().click();
       const 框 = page.locator(".ant-modal");
       expect(await 框.innerText()).toContain("对合并提异议");
       expect(await 框.innerText()).toContain("把它并入 测试销售乙 的项目；裁定前合并照常有效");
@@ -183,7 +183,9 @@ it("系统管理员：只有特殊裁定台账里有合并行时也摆类别筛�
   try {
     await page.locator(".ant-segmented").waitFor();
     expect(await page.locator(".ant-segmented").innerText()).toContain("合并异议");
-    expect(await page.locator("body").innerText()).toContain("以及项目被并走的原负责人");
+    // 页头说明收进标题旁的 ⓘ（12-25 页头一行）：悬停看那句还在
+    await page.locator(".page-head .sc-info").hover();
+    await page.locator(".ant-tooltip").getByText("以及项目被并走的原负责人").waitFor();
     expect(错).toEqual([]);
   } finally { await page.close(); }
 }, 30_000);

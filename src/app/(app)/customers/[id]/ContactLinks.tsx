@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Dropdown, Input, Select, Space, type MenuProps } from "antd";
-import { MoreOutlined } from "@ant-design/icons";
+import { MoreOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 挂靠说明上限 } from "@/lib/enterprise/customer-v2";
 import { 搜客户, type 可挑客户 } from "./pick";
@@ -141,30 +141,34 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
       {挂 && (
         <div className="rec-contact-line">
           <span className="rec-contact-k">主客户</span>
-          {客户链接({ id: 挂.主客户Id, name: 挂.主客户名, 看得到: 挂.主客户看得到 })}
-          {挂.note && <span className="rec-contact-note">· {挂.note}</span>}
+          <span className="rec-contact-v">
+            {客户链接({ id: 挂.主客户Id, name: 挂.主客户名, 看得到: 挂.主客户看得到 })}
+            {挂.note && <span className="rec-contact-note"> · {挂.note}</span>}
+          </span>
         </div>
       )}
       {另挂.length > 0 && (
         <div className="rec-contact-line">
           <span className="rec-contact-k">也关联在</span>
-          {另挂.map((x, i) => (
-            <span key={x.id}>
-              {i > 0 && "、"}
-              {客户链接(x)}
-            </span>
-          ))}
+          <span className="rec-contact-v">
+            {另挂.map((x, i) => (
+              <span key={x.id}>
+                {i > 0 && "、"}
+                {客户链接(x)}
+              </span>
+            ))}
+          </span>
         </div>
       )}
       {问 && 挂 && (
         <div className="rec-contact-form rec-contact-ask" role="group" aria-label={问}>
           <span className="rec-contact-ask-t">{问}</span>
           <Space size={6}>
+            <Button size="small" onClick={() => set做着(null)}>取消</Button>
             <Button size="small" type="primary" danger={做着 === "解除"} loading={存着}
               onClick={() => void (做着 === "解除" ? 跑(() => 解除挂靠(挂.linkId), "已解除关联") : 跑(() => 换主客户(c.id, customerId), "主客户改好了"))}>
               {做着 === "解除" ? "解除" : "改"}
             </Button>
-            <Button size="small" onClick={() => set做着(null)}>取消</Button>
           </Space>
         </div>
       )}
@@ -202,8 +206,8 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
             onPressEnter={(e) => 真回车(e) && void 跑(() => 改挂靠说明(挂.linkId, 说明), "说明改好了")}
             aria-label="职位 / 关系说明"
           />
-          <Button size="small" type="primary" loading={存着} onClick={() => void 跑(() => 改挂靠说明(挂.linkId, 说明), "说明改好了")}>存</Button>
           <Button size="small" onClick={() => set做着(null)}>取消</Button>
+          <Button size="small" type="primary" loading={存着} onClick={() => void 跑(() => 改挂靠说明(挂.linkId, 说明), "说明改好了")}>存</Button>
         </Space.Compact>
       )}
       {(做着 === "挂" || 做着 === "换") && (
@@ -238,6 +242,7 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
             <div className="rec-field-empty" style={{ fontSize: "var(--fs-note)" }}>号码跟着去新主客户，这位客户这边改成关联</div>
           )}
           <Space size={8}>
+            <Button size="small" onClick={() => { set做着(null); set没挑(false); }}>取消</Button>
             <Button
               size="small"
               type="primary"
@@ -249,7 +254,6 @@ export default function ContactLinks({ customerId, c, 只读, 头, children, 合
             >
               {做着 === "挂" ? "关联" : "换"}
             </Button>
-            <Button size="small" onClick={() => { set做着(null); set没挑(false); }}>取消</Button>
           </Space>
         </div>
       )}

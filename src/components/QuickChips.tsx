@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { App, Button, Dropdown, Input, Modal, Tooltip } from "antd";
-import { MoreOutlined, TagOutlined } from "@ant-design/icons";
+import { MoreOutlined, TagOutlined } from "@/components/icons";
 import { useQuickChips } from "@/lib/user-pref-client";
 import { 能用的, 看胶囊, 跳过话, 胶囊最多, 胶囊名最长, 胶囊键名, type 筛组, type 胶囊, type 胶囊页, type 认表 } from "@/lib/quick-chips";
 import { 真回车 } from "@/lib/enter-key";
+import InlineConfirm from "@/components/InlineConfirm";
 
 /**
  * 常用筛选（T-0860）两块，读的是同一份账号偏好，存完那一行自己出来：
@@ -81,7 +82,7 @@ export function SaveChip({ 页, 筛, 认, 默认 = {} }: 胶囊料) {
 export default function QuickChips(料: 胶囊料) {
   const { 页, 筛, 认, 默认 = {}, 先取 } = 料;
   const 常用 = useQuickChips(页);
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const [起名, 框] = useNameModal();
   /** 等候选回来时人可能又改了筛选：回来后用最新这份套，不用点的那一刻的 */
   const 新 = useRef(料);
@@ -89,6 +90,7 @@ export default function QuickChips(料: 胶囊料) {
   /** 点到第几次：等的时候又点了别的、离开了这一页，旧的那次作废 */
   const 序 = useRef(0);
   useEffect(() => () => { 序.current += 1; }, []);
+  const [待删, set待删] = useState<string | null>(null);
   if (!常用?.胶囊们.length) return null;
   const { 胶囊们, 能改, 改 } = 常用;
   const { 亮着 } = 看胶囊(页, 筛, 认, 默认, 胶囊们);
@@ -111,10 +113,12 @@ export default function QuickChips(料: 胶囊料) {
     换成(r.筛);
     if (话) message.info(`${话}，已跳过`);
   };
-  const 删 = (c: 胶囊) => modal.confirm({
-    title: `删掉常用筛选「${c.名}」？`, content: "只删这个快捷按钮，数据不受影响。", okText: "删除", okButtonProps: { danger: true }, cancelText: "取消",
-    onOk: async () => { const 没成 = await 改({ 做: "删", id: c.id }); if (没成) message.error(没成); },
-  });
+  const 删 = async (c: 胶囊) => {
+    const 没成 = await 改({ 做: "删", id: c.id });
+    if (!没成) return;
+    message.error(没成);
+    return { ok: false, error: 没成 };
+  };
 
   return (
     <div className="qc-row" role="group" aria-label="常用筛选">
@@ -122,10 +126,12 @@ export default function QuickChips(料: 胶囊料) {
         <span key={c.id} className={`qc-chip${c.id === 亮着?.id ? " is-on" : ""}`}>
           <button type="button" className="qc-go" aria-pressed={c.id === 亮着?.id} onClick={() => void 点(c)}>{c.名}</button>
           {能改 && (
-            <Dropdown trigger={["click"]} menu={{ items: [{ key: "改名", label: "改名" }, { key: "删", label: "删除", danger: true }],
-              onClick: ({ key }) => (key === "删" ? 删(c) : 起名({ 题: "改名", 做: (名) => 改({ 做: "改名", id: c.id, 名 }) }, c.名)) }}>
-              <button type="button" className="qc-more" aria-label={`「${c.名}」改名或删除`}><MoreOutlined /></button>
-            </Dropdown>
+            <InlineConfirm 问={`删掉常用筛选「${c.名}」？`} 开={待删 === c.id} set开={(v) => set待删(v ? c.id : null)} 做={() => 删(c)}>
+              <Dropdown trigger={["click"]} menu={{ items: [{ key: "改名", label: "改名" }, { key: "删", label: "删除", danger: true }],
+                onClick: ({ key }) => (key === "删" ? set待删(c.id) : 起名({ 题: "改名", 做: (名) => 改({ 做: "改名", id: c.id, 名 }) }, c.名)) }}>
+                <button type="button" className="qc-more" aria-label={`「${c.名}」改名或删除`}><MoreOutlined /></button>
+              </Dropdown>
+            </InlineConfirm>
           )}
         </span>
       ))}

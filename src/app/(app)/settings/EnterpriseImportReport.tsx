@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { App, Alert, Button, Checkbox, Collapse, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Table, Tag, Typography } from "antd";
+import { App, Alert, Button, Checkbox, Collapse, Input, Modal, Progress, Radio, Select, Space, Table, Tag, Typography } from "antd";
+import { 丢报告钮 } from "./ImportBatchButtons";
 import { 实体名, 实体顺序, 标准字段, 字段中文, type 实体, type 格式类, type 问题, type 值对照名 } from "@/lib/enterprise-import/types";
 import type { 试跑报告, 映射改动, 报告列 } from "@/lib/enterprise-import/report";
 import { 是导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip";
@@ -145,7 +146,7 @@ export default function EnterpriseImportReport({
         if (r.完了) {
           modal.success({
             title: "导入完成",
-            content: `新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，${r.冲突} 条和我们这边改过的冲突，等人定` : ""}${r.失败 ? `，${r.失败} 条没写进去（批次列表里展开能看原因）` : ""}。${没写格话(r.没写格) && `${没写格话(r.没写格)}。`}整批可以撤回。`,
+            content: `新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，${r.冲突} 条和我们这边改过的冲突，等人定` : ""}${r.失败 ? `，${r.失败} 条没写进去（批次列表里展开能看原因）` : ""}。${没写格话(r.没写格) && `${没写格话(r.没写格)}。`}${r.补建 ? `对不上项目的沟通 ${r.补建.沟通} 条挂到潜客培育项目（其中新建 ${r.补建.项目} 个）。` : ""}整批可以撤回。`,
           });
           on完了();
           return;
@@ -160,8 +161,7 @@ export default function EnterpriseImportReport({
     } catch (e) {
       就地.error(`${错话(e)}。已写进去的留着，到批次列表里点「接着导入」`);
     } finally {
-      set忙(null);
-      set进度(null);
+      set忙(null); set进度(null);
     }
   }
 
@@ -172,6 +172,7 @@ export default function EnterpriseImportReport({
       on完了();
     } catch (e) {
       就地.error(错话(e));
+      return { ok: false }; // 没成：确认条留着
     } finally {
       set忙(null);
     }
@@ -311,7 +312,7 @@ export default function EnterpriseImportReport({
           pagination={false}
           title={() => (
             <b>
-              先照正式导入演了一遍（没写进库）：写完会新建 {报告.预演!.合计.新建} 条、更新 {报告.预演!.合计.更新} 条、跳过 {报告.预演!.合计.跳过} 条、冲突 {报告.预演!.合计.冲突} 条、写不进 {报告.预演!.合计.失败} 条
+              先照正式导入演了一遍（没写进库）：写完会新建 {报告.预演!.合计.新建} 条、更新 {报告.预演!.合计.更新} 条、跳过 {报告.预演!.合计.跳过} 条、冲突 {报告.预演!.合计.冲突} 条、写不进 {报告.预演!.合计.失败} 条{报告.预演!.补建 && `；对不上项目的沟通 ${报告.预演!.补建.沟通} 条挂到潜客培育项目（其中新建 ${报告.预演!.补建.项目} 个）`}
             </b>
           )}
           footer={() => (
@@ -651,11 +652,7 @@ export default function EnterpriseImportReport({
               <li>导完可以整批撤回。</li>
             </ol>
           </Modal>
-          <WhyOff why={写挡}><Popconfirm title="不要这次试跑了？" disabled={!!写挡} description="只删这份报告，什么都还没写进去。" okText="不要了" onConfirm={() => void 丢掉()}>
-            <Button type="text" danger disabled={!!忙 || !!写挡} loading={忙 === "丢掉"}>
-              不要这次试跑
-            </Button>
-          </Popconfirm></WhyOff>
+          <丢报告钮 写挡={写挡} 忙={忙} 丢掉={丢掉} />
         </Space>
       )}
       {提示条}

@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { useFreshRoster } from "@/lib/roster-refresh";
 import { Tag, Drawer } from "antd";
-import { CloseOutlined, SearchOutlined, TableOutlined } from "@ant-design/icons";
+import { CloseOutlined, SearchOutlined, TableOutlined, DownOutlined, RightOutlined } from "@/components/icons";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { 项目名单分组, 未填写组 } from "@/lib/roster-groups";
 import { avatarColor, initial, smartTime, AVATAR_TEXT } from "@/lib/utils";
@@ -112,7 +112,7 @@ export default function ProjectRoster({ data: 服务端给的 }: { data: Project
           <span className="roster-l0">
             <span className="roster-src" title={[r.阶段?.trim(), r.pooled ? "公海" : null, 方式].filter(Boolean).join(" · ") || undefined}>
               {带阶段 && (
-                <Tag style={{ margin: "0 6px 0 0", fontSize: 12, lineHeight: "18px", padding: "0 5px" }}>{r.阶段?.trim() || 未填写组}</Tag>
+                <Tag style={{ margin: "0 6px 0 0", fontSize: 12, lineHeight: "var(--lh)", padding: "0 5px" }}>{r.阶段?.trim() || 未填写组}</Tag>
               )}
               {[r.pooled ? "公海" : null, 方式].filter(Boolean).join(" · ")}
             </span>
@@ -208,7 +208,7 @@ export default function ProjectRoster({ data: 服务端给的 }: { data: Project
               return (
                 <div key={g.s} className="roster-group">
                   <button type="button" className="roster-sec" aria-expanded={开} onClick={() => 切组(g.s)}>
-                    <span className="roster-car" aria-hidden="true">▾</span>
+                    <span className="roster-car" aria-hidden="true"><DownOutlined aria-hidden /></span>
                     {g.s}
                     <span className="roster-cnt">{g.rows.length}</span>
                   </button>
@@ -219,7 +219,7 @@ export default function ProjectRoster({ data: 服务端给的 }: { data: Project
           : 页签里.map((r) => 一行(r, true))}
         {data.取到上限 && (
           <Link href="/projects" className="pane-more">
-            这里只有最近改过的 {data.rows.length} 个，更早的在项目页里搜 ›
+            这里只有最近改过的 {data.rows.length} 个，更早的在项目页里搜 <RightOutlined aria-hidden />
           </Link>
         )}
       </div>

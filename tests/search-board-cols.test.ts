@@ -34,7 +34,8 @@ describe("搜索时看板只画有结果的列", () => {
     expect(parts).toContain("搜到 {n} 个项目");
     expect(s).toContain("<看板搜索无结果");
     expect(s).toMatch(/useKanbanMoreCols\(看板框, 看法 === "看板" \? 显示列 : null/);
-    expect(s).toMatch(/看板: 显示列, 框: 看板框/);
+    // 拖动换阶段去掉了（T-1007），原来核的拖动那份列清单随之没了；改核画列用的就是 显示列
+    expect(s).toContain("{显示列.map(");
     expect(s).toMatch(/\{筛选外露\}\s*\{卡标\}/);
     expect(s).not.toMatch(/titleAside=\{卡标/);
     expect(s).toContain('<span className="proj-card-filter-t">只看：{项目页卡口径(卡).名}</span>');

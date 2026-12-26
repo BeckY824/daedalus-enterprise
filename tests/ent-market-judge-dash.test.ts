@@ -4,10 +4,13 @@
  * 时钟一律固定毫秒常量，期望值跟着输入算，不写日历日期。
  */
 import { describe, expect, it, vi } from "vitest";
-import { createElement } from "react";
+import { createElement, Fragment, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace() {}, push() {}, refresh() {} }), usePathname: () => "/channels", useSearchParams: () => new URLSearchParams() }));
+
+// 说明和市场判定收进 ⓘ（antd Tooltip，静态渲染不出浮层）：这里把浮层内容摆在原地一起断言
+vi.mock("antd", async (原) => ({ ...(await 原<typeof import("antd")>()), Tooltip: ({ title, children }: { title?: ReactNode; children?: ReactNode }) => createElement(Fragment, null, children, title) }));
 
 import ChannelDash from "@/app/(app)/channels/ChannelDash";
 import { 算看板底数, 算看板, type 看板项目, type 看板渠道 } from "@/lib/enterprise/channel-dash";
@@ -69,7 +72,8 @@ describe("渠道页文案（开关开 / 关）", () => {
   });
   it("开关开着：有效率改叫 SQL 有效率（销售验证），多一列 MQL 合格率（市场判定）；没判过显示「—」", () => {
     const 空 = 渲(true, [项({ 判定: "有效线索" })]);
-    expect(空).toContain("SQL 有效线索（销售验证）");
+    expect(空).toContain("SQL 有效线索"); // UI-1226 丑二：数字条用短名，「销售验证口径」在 ⓘ（用户 12-25 一轮审看＋总控看图）
+    expect(空).not.toContain("SQL 有效线索（销售验证）");
     expect(空).toContain("SQL 有效率（销售验证）");
     expect(空).not.toContain("MQL 有效率");
     // 漏斗底部那一行同 KPI 卡：开着叫 SQL，不再把销售验证的数叫 MQL（E-951 / T-0241）

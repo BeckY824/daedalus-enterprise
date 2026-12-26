@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import StatePage from "@/components/StatePage";
 import { getSessionUser } from "@/lib/auth";
-import { 自定产品名 } from "@/lib/enterprise/brand";
+import { 标题产品名 } from "@/lib/enterprise/brand";
 
 /**
  * 顶层 404：地址根本不对应任何一条路由的时候（`/students`、手打错的路径、旧书签）。
@@ -16,11 +16,11 @@ import { 自定产品名 } from "@/lib/enterprise/brand";
  *
  * 所以这里自己画一张，规矩和其余三态一样：发生了什么、为什么、接下来做什么。
  */
-// 标题里的产品名跟部署设的走（CRM_PRODUCT_NAME，企业版），没设照旧
+// 标题里的产品名和根布局同一个取法（企业版不露我们的品牌），别的版本照旧
 // connection()：强制请求时再算，顶层 404 不在 next build 时预渲染，标题不被定死成构建时的环境变量
 export async function generateMetadata(): Promise<Metadata> {
   await connection();
-  return { title: `没有找到这个页面 · ${自定产品名() ?? "Daedalus CRM"}` };
+  return { title: `没有找到这个页面 · ${标题产品名() ?? "Daedalus CRM"}` };
 }
 
 /** 已登录的人（会话票认得出）没有「去登录」：点了只会被登录页弹回首页；认人出错当没登录，按钮照给 */

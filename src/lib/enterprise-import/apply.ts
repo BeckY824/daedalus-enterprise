@@ -52,8 +52,8 @@ import { 无负责人占位Id } from "../no-owner-db";
 import { 同号标题, 同号只记备注 } from "../enterprise/same-number-collab";
 import { 公海无负责人 } from "../project/pool-owner";
 import { 线索建项目 } from "../project/from-lead";
-import { 记出公海待补, 回公海收回培育, 补待补的 } from "./nurture-rows";
-import { 沟通挂潜客培育 } from "../project/nurture";
+import { 沟通没对上项目话, 沟通客户在公海话 } from "./left-text";
+import { 记出公海待补, 回公海收回培育, 补待补的, 导入沟通挂潜客培育, 沟通补建数, 沟通项目跟着客户, 客户在公海 } from "./nurture-rows";
 import { 带走并记下在事务里, 还带过来的活, 还项目, type 带走的 } from "../carry-over-db";
 import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, 公海前负责人 } from "../owner-log-db";
 import { 还待分配状态 } from "../enterprise/market-transfer";
@@ -78,20 +78,15 @@ import { 负责人口径 } from "../owners";
 import { 客户状态自动, 项目变了重算 } from "../enterprise/cust-status-auto-db";
 import { 企业版字典, 本套名 } from "../project/stage-dict";
 import { 记首次有效 } from "../enterprise/tri-state-db";
-import { 带客户编号 } from "@/lib/customer-no";
-import { hasVisibleText } from "../form-validation";
+import { 带客户编号 } from "@/lib/customer-no"; import { hasVisibleText } from "../form-validation";
 import { 换人带走键, 读换人带走, type 换人带走 } from "./carry-mark";
 import { 金额没写标记, 是金额没写标记, 金额没写指纹 } from "./amount-mark";
-import { 落主渠道来源 } from "./main-channel-source";
-import { 导入业务拒绝, 核对表批次话 } from "./refuse";
+import { 落主渠道来源 } from "./main-channel-source"; import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 
 type Tx = Prisma.TransactionClient;
 type 结果 = "新建" | "更新" | "跳过" | "冲突";
-
-/** 导入的沟通没对上项目（原系统没挂商机，或挂的商机没建成这位客户的项目）：这一行不导 */
-export const 沟通没对上项目话 = "沟通记录没对上项目，没导入（沟通必须挂项目：先在原系统把它挂到商机 / 项目上，或导入后到项目里补记）";
 
 /** 每类拿来比对、记进对照表的格子（落库的列名；客户的外贸几格、商机的结单日期在附表里） */
 export const 比对字段: Record<实体, readonly string[]> = {
@@ -119,7 +114,9 @@ const 锁条编号数 = 10;
 const 是锁合并条 = (x: 失败明细) => x.锁位数 !== undefined;
 /** 明细满了没有（合并条不算）：别的原因记到 失败上限 条为止 */
 const 明细满了 = (们: 失败明细[]) => 们.filter((x) => !是锁合并条(x)).length >= 失败上限;
+export type 补建数 = { 项目: number; 沟通: number };
 export type 写入结果 = {
+  补建?: 补建数; // 对不上项目的沟通：建了几个培育项目、挂了几条（T-0668）；没有不带
   状态: string;
   完了: boolean;
   总数: number;
@@ -376,7 +373,7 @@ export async function 无主客户进公海(tx: Tx, 现: 现场, customerId: str
  * 新建一条，返回 id。值已经过 落值（负责人认过、父记录换成我们的 id、日期是 ISO）。项目 = 商机行建成项目；操作人 = 无主项目记的那个人；
  * 原始行 = 原系统那一行（商机行建成项目时按它定分配方式，M-导入-01，proj-fields.ts 导入分配方式）
  */
-export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?: boolean, 业务线?: string, 操作人?: string, 原始行?: unknown, 贡献人?: string): Promise<string> {
+export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?: boolean, 业务线?: string, 操作人?: string, 原始行?: unknown, 贡献人?: string, 批次Id?: string): Promise<string> {
   if (e === "customer") {
     const c = await tx.customer.create({
       data: await 带客户编号(tx, {
@@ -462,13 +459,11 @@ export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?:
     if (status !== "OPEN") await tx.opportunityClose.create({ data: { opportunityId: o.id, closedAt: 日(v.closedAt) ?? new Date(现在) } });
     return o.id;
   }
-  // 企业版沟通必须挂项目（11-17 客户定）：只用项目时，没对上项目的沟通行不导入，记进「没写进去」名单、写明原因（待办 / 提醒照导）
-  if (项目 && !v.projectId && 要挂项目的类型(String(v.type))) throw new 写不进(沟通没对上项目话);
-  // 给了项目、写的这一刻项目却找不到（11-18 复盘第 5 类漏网：原来照存成不挂项目的沟通）：挂这位客户的潜客培育项目
-  // （nurture.ts 沟通挂潜客培育，同 21D 新客户自带的那个）；挂不上照「没对上项目」不导。挂到的项目写回 v，导入记录、撤回比对认它
+  // 企业版沟通必须挂项目（11-17 客户定）：没对上项目（没给，或给了项目、写的这一刻却找不到）的，挂这位客户的潜客培育项目，没有就建（T-0668，nurture-rows.ts 导入沟通挂潜客培育）；客户不在 / 在公海的不导、写明原因（待办 / 提醒照导）。挂到的项目写回 v，导入记录、撤回比对认它
   let 挂到 = v.projectId ? await 项目节点(tx, String(v.projectId)) : null;
-  if (v.projectId && !挂到 && 项目 && 要挂项目的类型(String(v.type))) {
-    挂到 = await 沟通挂潜客培育(tx, String(v.customerId), 操作人);
+  if (!挂到 && 项目 && 要挂项目的类型(String(v.type))) {
+    挂到 = 批次Id ? await 导入沟通挂潜客培育(tx, 批次Id, String(v.customerId), 操作人) : null;
+    if (!挂到 && (await 客户在公海(tx, String(v.customerId)))) throw new 写不进(沟通客户在公海话);
     if (!挂到) throw new 写不进(沟通没对上项目话);
     v.projectId = 挂到.projectId;
   }
@@ -515,7 +510,7 @@ async function 挂项目(tx: Tx, followUpId: string, projectId: string): Promise
  *   - 回公海（改回占位账号）：这一批补过的潜客培育没动过就删，动过的留下、名字放进 批.留下培育（调用方列进撤回结果，P-撤销-01）
  */
 export type 改的批 = {
-  批次Id: string; 补培育: boolean; 留下培育?: { 名: string; 有低价: boolean }[];
+  批次Id: string; 补培育: boolean; 留下培育?: { 名: string; 有低价: boolean }[]; /** 回公海时删掉的补建潜客培育项目个数（撤回结果里说） */ 撤掉培育?: number; /** 要写回的项目已删、改挂了培育项目的沟通条数 */ 改挂沟通?: number;
   /** 谁导的 / 谁撤的：客户换负责人记录、补的潜客培育记他；没给记系统 */
   操作人?: string;
   /** 回填：这一笔改了客户负责人时带走了哪些（改 写进来），调用方记进导入记录的 before（换人带走键），撤回按它原样带回 */
@@ -527,6 +522,8 @@ export type 改的批 = {
   撤回?: { 带走: 换人带走 | null };
   /** 1212A-70i：这一笔是整批撤回导入在把改过的格子改回去：把负责人还给原来那位是还原，不判跨业务线（撤销不拦，同撤销自动分配）；导入 / 同步 / 冲突处理照判 */
   撤回导入?: true;
+  /** 撤回改回沟通客户时：这个项目本批后面是不是会退回这位客户（老批次改过项目的所属客户，T-0668） */
+  项目一起退?: (projectId: string, 客户: string) => Promise<boolean>;
   /** T-0935：撤回到一半客户因移交留下，把同一趟撤回里刚退掉的项目改回撤之前的样子：负责人本来就是 TA，不当成新换人，「只能销售当负责人」也不判 */
   改回撤前?: true;
   /** 1213A-B4：这一笔是撤回 / 恢复在把导入写过的格子照原样写回：客户分配方式不再看锁（锁只拦「再导入」去盖锁定的值） */
@@ -674,7 +671,8 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
         // 回公海：这一批补过的潜客培育按原样收回（负责人还没改，认改之前那位）
         if (批 && 现值.salesOwnerId && !(await 是占位账号(tx, String(现值.salesOwnerId)))) {
           const 留 = await 回公海收回培育(tx, 批.批次Id, id, String(现值.salesOwnerId));
-          if (留.length) (批.留下培育 ??= []).push(...留);
+          if (留.留下.length) (批.留下培育 ??= []).push(...留.留下);
+          批.撤掉培育 = (批.撤掉培育 ?? 0) + 留.删了;
         }
       } else 出了公海 = (await tx.customerPool.deleteMany({ where: { customerId: id, reason: 无主入池理由 } })).count > 0;
     }
@@ -767,6 +765,7 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     }
     return;
   }
+  if (批) await 沟通项目跟着客户(tx, 改动, 现值, 批); // 项目跟着沟通的客户走（T-0668）
   const data: Prisma.FollowUpUncheckedUpdateInput = {};
   // 标题照导、不拦「同号再次录入」开头的，也不挡改同号留痕的标题（same-number-mark.ts）：理由同上面 建 那里——搬旧系统原样数据、整批可撤回，
   // 逐行拦会让整批说不清；这种写法只有本系统写，旧数据里撞上的概率可忽略
@@ -933,7 +932,7 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   const 说 = (话: string) => 记没写的格(tx, 现.批次Id, w, 话);
   // 客户还没建出来：占上的号等建完和电话一起记
   const 号没写 = w.实体 === "contact" ? await 拦联系人号(现, v, String(v.customerId), 去掉格, 说) : w.实体 === "customer" && (await 拦客户号({ 号占用: 现.号占用, 刚占: [] }, v, "", 去掉格, 说));
-  const id = await 建(tx, w.实体, v, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人);
+  const id = await 建(tx, w.实体, v, 现.现在, 现.项目, 现.业务线, 现.操作人, w.原始, 创建人, 现.批次Id);
   await tx.entExternalRef.create({
     data: { source: 现.源, entity: w.实体, externalId: w.外部ID, targetId: id, fingerprint: 号没写 ? 金额没写标记(w.指纹) : w.指纹, written: J(记另号(v, w.另号)), raw: J(w.原始), batchId: 现.批次Id },
   });
@@ -1199,6 +1198,8 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   for (const k of 比对字段[w.实体]) {
     // 新几格 / 渠道：原系统这次没带就不碰（逐格留空，空值不算冲突）
     if (只补的格.has(k) && !(k in v)) continue;
+    // 沟通要挂项目、这次没认出项目（T-0668）：原系统没给过不算清空，现在挂着的（补建的、人改挂的）不比不改
+    if (w.实体 === "followup" && k === "projectId" && 现.项目 && !v.projectId && 要挂项目的类型(String(v.type))) continue;
     // 客户全称（P-抬头-16）：原系统这次空着不带这一格，不拿空值清掉我们这边的全称，也不算冲突
     // WhatsApp 那格有东西的企业版不带（号码进手机号、用户名不写）：同样不碰
     if (w.实体 === "customer" && (k === "name" || k === "whatsapp") && !(k in v)) continue;
@@ -1208,7 +1209,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     const n = 规格(v[k]);
     const l = 规格(上次[k]);
     const c = 规格(现值[k]);
-    if (同(n, l)) continue; // 原系统没改
+    if (同(n, l) && !(k === "projectId" && n !== null && "customerId" in 改动)) continue; // 原系统没改（换了客户的，这次给的项目照挂）
     if (w.实体 === "customer" && k === "phone" && 企业版()) {
       // 企业版客户没有电话（E-260）：原系统改了号 / 新给了号，记成待补、整批写完落到主联系人（只补空、同号不重复），客户主表不写、不记冲突；
       // 原系统清空了号，联系人身上的号不动（号码归联系人了，由人管）
@@ -1230,7 +1231,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
       新上次[k] = n;
       continue;
     }
-    if (同(c, l)) {
+    if ((同(c, l) && !(k === "projectId" && "customerId" in 冲)) || (k === "projectId" && "customerId" in 改动)) {
       // 我们这边没动过：照原系统改
       改动[k] = n;
       before[k] = c;
@@ -1300,7 +1301,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   }
   if (Object.keys(改动).length) await 改(tx, w.实体, ref.targetId, 改动, 现值, 现.现在, 批);
   // 换了客户负责人带走了哪些：记进这一行的 before，撤回按它原样带回（不碰接手人原本就有的）
-  if (批.换人带走) before[换人带走键] = J(批.换人带走);
+  if (批.换人带走) before[换人带走键] = J(批.换人带走); if (w.实体 === "followup" && "projectId" in 改动) { before.projectId ??= 现值.projectId ?? null; 新上次.projectId = 改动.projectId; } // 改挂的也记账
   const 有冲突 = Object.keys(冲).length > 0;
   if (有冲突) await 记冲突(tx, 现, w, ref.targetId, 冲, false);
   await 记对照(w.实体 === "customer" ? 记另号(新上次, 写了的另号) : 新上次);
@@ -1460,6 +1461,8 @@ export async function 预演(
   m: 映射,
   计划: 待写[],
   用户: Actor, 限时 = 预演限时毫秒, 没写?: 失败明细[], // 没写：给了就把演出来的「没写进去的」明细放进去
+  补建出?: Partial<补建数>, // 同上，对不上项目的沟通建几个、挂几条
+  整行没写?: 失败明细[], // 写不进的行和原因
 ): Promise<Record<实体, 预演计数> | null> {
   if (计划.length > 预演上限) return null;
   const 底 = await 开现场("", 源, m, 用户);
@@ -1477,13 +1480,14 @@ export async function 预演(
             await tx.$executeRawUnsafe("SAVEPOINT ent_pre");
             try {
               格[await 写一条(tx, 现, w)]++;
-            } catch {
+            } catch (e) {
               await tx.$executeRawUnsafe("ROLLBACK TO ent_pre");
-              格.失败++;
+              格.失败++; 整行没写?.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因: 原因(e) });
             }
             await tx.$executeRawUnsafe("RELEASE ent_pre");
           }
           没写?.push(...解<失败明细[]>((await tx.entImportBatch.findUnique({ where: { id: 批.id }, select: { note: true } }))?.note ?? null, []));
+          if (补建出) Object.assign(补建出, await 沟通补建数(tx, 批.id));
           throw new 预演完了(数);
         }),
       { maxWait: 10_000, timeout: 限时 + 10_000 },
@@ -1571,5 +1575,6 @@ async function 结果(批次Id: string): Promise<写入结果> {
     跳过: b.skipped,
     冲突: b.conflicts,
     失败: b.failed,
+    补建: await 沟通补建数(prisma, 批次Id),
   };
 }

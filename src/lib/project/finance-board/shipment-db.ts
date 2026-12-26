@@ -7,7 +7,9 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部, 系统写 } from "@/lib/team-scope";
+import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 是币种 } from "@/lib/currency";
+import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 读组织 } from "@/lib/enterprise/org";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
@@ -17,6 +19,7 @@ import type { 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { 运输中物流状态, 已签收物流状态 } from "@/lib/enterprise/dict";
 import { 按财务页分 } from "./invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
+import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 改项目节点 } from "../node-write";
 import { 已备货的备货状态 } from "../proj-fields";
 import { 必填叫法 } from "../required";
@@ -75,7 +78,7 @@ async function 发(收: readonly string[], n: Parameters<typeof notify>[1]) {
   try { await notify([...new Set(收)], n); } catch (e) { console.warn("[发货] 通知没发出：", e); }
 }
 const 给岗位 = (收: readonly string[], p: 项目, 事: string, key: string) =>
-  发(收, { kind: "财务待办", title: `客户「${p.customer.name}」${事}`, body: "请到「发货待办」处理。", link: "/shipping", key });
+  发(收, { kind: 发货待办通知种类, title: `客户「${p.customer.name}」${事}`, body: "请到「发货待办」处理。", link: "/shipping", key });
 /** 通知谁照发货表那一格。财务那一份带客户名、项目名，先过「能看项目」 */
 const 收件 = async (通知: readonly 发货收[], org: 组织 | null, p: 项目, 追款人?: string | null): Promise<string[]> => {
   const 财 = 通知.includes("财务") ? await 财务收件(org, 指定人们("财务", org), p.id) : [];
@@ -107,6 +110,16 @@ async function 负责人开头(me: 发货操作人, projectId: unknown) {
   return { ok: true as const, p, org: await 读组织() };
 }
 
+/** 收货人是页面默认填的打码名时认回原名（T-1099） */
+async function 认收货人<T extends { receiverName: string }>(projectId: string, 值: T): Promise<{ ok: true; 值: T } | 错> {
+  const 认 = await 看全部(async () => {
+    const 旧 = await prisma.entShipment.findMany({ where: { projectId }, select: { receiverName: true } });
+    const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true } });
+    return 认回打码名(prisma as unknown as 名字读, p!.customerId, 旧.map((x) => x.receiverName), [值.receiverName]);
+  });
+  return 认.ok ? { ok: true, 值: { ...值, receiverName: 认.值[0] } } : 拒(认.error);
+}
+
 /** 进了待放行：告诉财务和系统管理员 */
 const 通知待放行 = async (收: readonly string[], p: 项目, id: string, at: Date) => {
   const n = { kind: "财务待办", title: `项目「${p.name}」等财务放行发货`, key: `ship-ask:${id}:${at.getTime()}` };
@@ -124,7 +137,9 @@ export async function 需要发货(me: 发货操作人, projectId: string, x: �
   if (p.phase !== "订单" || p.result) return 拒(发货话.只订单);
   const 判 = 规整(x);
   if (!判.ok) return 判;
-  const 值 = { ...判.值, requestedById: me.id, requestedAt: 现在 };
+  const 认 = await 认收货人(p.id, 判.值);
+  if (!认.ok) return 认;
+  const 值 = { ...认.值, requestedById: me.id, requestedAt: 现在 };
   const r = await prisma.$transaction(async (tx) => {
     const 有 = await tx.entShipment.findFirst({ where: { projectId: p.id, status: 走着 } });
     const 末 = await tx.entShipment.findFirst({ where: { projectId: p.id }, orderBy: { seq: "desc" }, select: { seq: true, status: true, requestedAt: true } });
@@ -215,12 +230,14 @@ export async function 改发货申请(me: 发货操作人, shipmentId: string, x
   const 判 = 规整(x);
   if (!判.ok) return 判;
   const { 单, p, org } = 头;
+  const 认 = await 认收货人(p.id, 判.值);
+  if (!认.ok) return 认;
   const 改了货 = 判.值.content !== 单.content;
   const r = await prisma.$transaction(async (tx) => {
     // 备好的货按旧内容备的：退回待备货、重新备（申请保留）；只改时间、地址、车辆不退
     const 改好 = await 改单(tx, {
       动作: 改了货 ? "改货" : "改地址", id: 单.id, me, 见: 单, 内容: 判.值.content,
-      data: (重备) => ({ ...判.值, ...(重备 ? 没结论 : {}) }),
+      data: (重备) => ({ ...认.值, ...(重备 ? 没结论 : {}) }),
     });
     if (!改好.ok) return 改好;
     await 记日志(tx, me, p, 改好.重备 ? "改了发货的货，退回重新备货" : "改了发货申请");
@@ -362,7 +379,7 @@ export async function 货已备好(me: 发货操作人, shipmentId: string, vers
   });
   if (!r.ok) return r;
   // 负责人早就提过申请的，备好就直接送财务（生产只能改到「已备好」，这一步是系统带的）
-  const 送 = await 系统写(() => 看全部(() => prisma.$transaction((tx) => 改单(tx, { 动作: "送财务", id: 单.id, me }))));
+  const 送 = (await 视图中跳过()) ? { ok: false as const } : await 系统写(() => 看全部(() => prisma.$transaction((tx) => 改单(tx, { 动作: "送财务", id: 单.id, me }))));
   await 给负责人(await 收件(r.分支.通知, org, p), p, "的货备好了", `ship-ready:${单.id}:${现在.getTime()}`);
   if (送.ok) await 通知待放行(await 收件(送.分支.通知, org, p), p, 单.id, 现在);
   return { ok: true, ...给岗位看(await 当场推进(me, p.id, 单.id)) };
@@ -420,7 +437,7 @@ export async function 点已发货(me: 发货操作人, shipmentId: string, x: {
     await 记日志(tx, me, p, `点了已发货${头.代话}`);
     return { ok: true as const };
   });
-  if (r.ok) {
+  if (r.ok && !(await 视图中跳过())) {
     // 发运看不到项目：阶段的应收日由系统记
     await 系统写(() => 看全部(() => 记阶段事件(me, p.id, "发货", 现在)));
     await 给负责人([p.ownerId], p, "发货了，收到后请点已签收", `ship-shipped:${单.id}`);

@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { ProjectFold } from "../ProjectFold";
 import { 建议价落点 } from "./PriceJump";
+import CardMissing from "./CardMissing";
 import type { 财务板块数据 } from "./load";
 
 const ContractChangeCard = dynamic(() => import("./ContractChangeCard"));
@@ -58,9 +59,11 @@ const 摆法: Record<摆位, (x: 卡参) => ReactNode> = {
   ),
 };
 
-/** 总开关关着（没有 财务板块）什么都不画 */
+/** 总开关关着（没有 财务板块）什么卡都不画 */
 export function FinanceSlots({ 位, projectId, 数据 }: { 位: 摆位; projectId: string; 数据?: 财务板块数据 }) {
-  return 数据 ? 摆法[位]({ projectId, 卡: 数据.卡 }) : null;
+  const 卡们 = 数据 ? 摆法[位]({ projectId, 卡: 数据.卡 }) : null;
+  // 顶上那一处两种排法都只摆一次：卡不在的提示挂在这里
+  return 位 === "顶上" ? <><CardMissing projectId={projectId} 在={{ 发货: !!数据?.卡.发货, 建议成交价: !!数据?.卡.建议成交价 }} />{卡们}</> : 卡们;
 }
 
 /** 进程卡最下面几条（从 ProjectDetail 搬来）：必填齐了、等财务、只提醒、导入订单豁免 */
