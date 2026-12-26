@@ -5,6 +5,7 @@
  *   - 只认这一轮 `answer.customers` 里**带 id** 的名字（服务端已按可见范围过滤过）；不为它另查库、不改可见范围
  *   - **从长到短**匹配：「某公司上海分公司」先于「某公司」，长名字里那截短名字不再单独链
  *   - **同名不同 id 不链**：两位客户都叫「张三」时链哪个都可能错，干脆都不链
+ *   - 名字后面紧跟「（同名第 N 位）」的那一处不按没带序号的名字链（撞名了，不猜是哪位）
  *   - 每个名字**只链第一次能链上的那一处**：一段里同一个名字出现五次，五条下划线只会花。
  *     第一次落在行内代码里、或那一小段里有 \|（表格格子里转义的竖线）时，Markdown 那边链不上（components/Markdown.tsx 链上），
  *     就往后找下一处（#441 审查可选项；原来只认第一次，那一处链不上整个名字就没链）
@@ -34,7 +35,7 @@ export function 找实体(文本: string, 实体们: readonly 可链实体[]): �
   const 叠 = (起: number, 止: number) => 占了.some((s) => 起 < s.止 && s.起 < 止);
   for (const { 名, id } of 候选) {
     for (let i = 文本.indexOf(名); i !== -1; i = 文本.indexOf(名, i + 1)) {
-      if (叠(i, i + 名.length) || !能链(文本, i, i + 名.length)) continue;
+      if (叠(i, i + 名.length) || /^[*\s]*[（(]\s*同名第/.test(文本.slice(i + 名.length)) || !能链(文本, i, i + 名.length)) continue;
       占了.push({ 起: i, 止: i + 名.length, id, name: 名 });
       break;
     }

@@ -31,6 +31,8 @@ export type ToolContext = {
   recordOffset: number;
   /** 这一轮攒下的写入提议。工具只往里放，落库要人在卡片上点确认 */
   proposals: Proposal[];
+  /** 这段对话的同名客户序号表（enterprise/same-name.ts）：上一问带回来的接着用 */
+  同名?: Map<string, string[]>;
   /** 只读的人这一轮要 AI 记 / 改 / 删，模型调了 say_read_only（设计语言 HC-2b）：回答里带一个固定标记，界面出一行带锁的说明 */
   拒了写?: boolean;
   /**

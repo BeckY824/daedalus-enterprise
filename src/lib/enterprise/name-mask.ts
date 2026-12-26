@@ -11,6 +11,7 @@ import { 名字号打码 } from "@/lib/name-phone";
 import { 分片 } from "@/lib/sql-chunk";
 import { 字段权限of } from "./field-perm";
 import { 兼教练放行号码 } from "./phone-mask";
+import { 去序号, 同名编号 } from "./same-name";
 
 /** 这些键装的是名字（客户、项目、联系人、介绍人、渠道），或由名字拼的一行（待办、跟进计划的标题） */
 const 名字键 = /(?:names?|title)$|^(?:label|subject|标题|customer|project|客户|项目|所属客户|所属项目|联系人|附注|全称|简称|付款方们)$|名称$|名$|名字|显名|抬头$|^学员$/i;
@@ -201,19 +202,22 @@ const 读数工具 = new Set(["search_customers", "find_person", "get_customer",
 /** 这几个工具的行都带客户 / 项目编号：自由文字（备注、沟通、计划主题、下一步）也过，按行认人，本人名下的照旧给全 */
 const 文字工具 = new Set(["get_customer", "get_my_plans", "get_watchlist", "search_followups", "list_projects", "list_contracts"]);
 
-/** X³ 读数（首页对话、飞书、MCP 走同一张工具表）：结果里的名字打码 */
+/** X³ 读数（首页对话、飞书、MCP 走同一张工具表）：结果里的名字打码；几位不同客户显示名一样的带序号（same-name.ts） */
 export function 读数工具套打码(tools: { name: string; run: (args: Record<string, unknown>, ctx: never) => Promise<unknown> }[]): void {
   for (const t of tools) {
-    if (!读数工具.has(t.name)) continue;
     const 原 = t.run;
-    t.run = async (a, c: never) => {
+    const 读 = 读数工具.has(t.name);
+    t.run = async (入, c: never) => {
+      const { args: a, 拒 } = await 去序号(t.name, 入, c);
+      if (拒) return 拒;
       const 出 = await 原(a, c);
+      if (!读) return 出;
       const 打 = await 名字打码器((c as { userId?: string }).userId);
-      if (!打.要打) return 出;
       // 读单位客户：summary、沟通摘录这些自己不带编号，按这位认
       const 客 = t.name === "get_customer" ? (出 as { data?: { id?: unknown } } | null)?.data?.id : null;
-      if (typeof 客 === "string") return 回显原样(打.深({ customerId: 客, d: 出 }, null, true).d, a);
-      return 回显原样(打.深(出, 说不清, 打.全藏 || 文字工具.has(t.name)), a);
+      const 打过 = !打.要打 ? 出 : typeof 客 === "string" ? 打.深({ customerId: 客, d: 出 }, null, true).d : 打.深(出, 说不清, 打.全藏 || 文字工具.has(t.name));
+      await 同名编号(出, 打过, c);
+      return 打.要打 ? 回显原样(打过, a) : 打过;
     };
   }
 }

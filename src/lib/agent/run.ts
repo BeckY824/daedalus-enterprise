@@ -28,7 +28,7 @@ import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals
 import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
-import { listCustomers } from "./list-customers";
+import { listCustomers } from "./list-customers"; import { 收同名表, 出同名, 补序号, type 同名表 } from "@/lib/enterprise/same-name";
 import { 新别线记, 记别线, 别线句, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
 import { 换分组头句, 补本人句 } from "./follow-mine";
 
@@ -133,6 +133,8 @@ export type AgentResult = {
   /** 写入提议：渲染成卡片，人点确认才落库 */
   proposals: Proposal[];
   steps: number;
+  /** 同名客户序号表（enterprise/same-name.ts）：随这段对话存着，下一问带回来 */
+  同名?: 同名表;
   /** 这个人写不了时那句话（批次 20c）：调用方据此不摆别的来路的卡（名片识别的卡）；界面据此不给写的追问（HC-2b） */
   写不了?: string;
   /** 只读的人这一轮要 AI 记 / 改 / 删、被拒了（模型调了 say_read_only，HC-2b）：界面出一行带锁的说明。固定标记，不靠模型的原话 */
@@ -412,6 +414,8 @@ async function runAgent内(
      * 项目类写工具判断「人点没点名是哪个项目」只能看原话（ToolContext.问题）。不给 = 当没点名
      */
     原话?: string;
+    /** 这段对话上一问带回来的同名序号表（浏览器来的，收同名表 过形状） */
+    同名?: unknown;
   },
   ev: AgentEvents = {},
 ): Promise<AgentResult> {
@@ -553,7 +557,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     而 AI 工具原来是**没人接上的第四个出口**——问一句就能拿到完整号码，
     还会原样写进回答和对话存档。见 lib/shared-ws/current.ts。
   */
-  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
+  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 同名: 收同名表(input.同名), 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
   const records: BriefRecord[] = [];
   const customers = new Map<string, 提到的客户>();
   const mentioned = new Map<string, 提到的客户>();
@@ -900,7 +904,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     ev.onToken?.(空查询话());
     const 空尾 = 补尾(空查询话(), 范围注);
     ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
-    return { text: 空尾, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
+    return { text: 空尾, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...出同名(ctx), ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
   }
   /*
     **回答里吐的是一个认得出来的工具调用**：它还想查（或者想提一张卡），只是这一步手上没有工具，
@@ -1035,8 +1039,9 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   text = (头句 ?? "") + 补尾(text, 本轮范围注(范围注, 查过的工具));
   if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
+  await 补序号([...customers.values(), ...mentioned.values()], ctx);
   for (const r of mentioned.values()) if (!customers.has(r.id) && customers.size < 5 && text.includes(r.name)) customers.set(r.id, r);
-  return { text, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
+  return { text, records, customers: [...customers.values()], proposals: await 提议卡打过码(ctx.proposals), steps, ...出同名(ctx), ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
 }
 
 export const runAgent = 整轮失败也记(runAgent内); // 整轮抛错补记一条「本地出错」，原样重抛（T-0651）

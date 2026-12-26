@@ -237,6 +237,26 @@ describe("项目金额总览卡", () => {
     } finally { await page.close(); }
   }, 120_000);
 
+  it.each([1024, 1440])("三种币的当前回款又带「已退」：%i 宽窄栏里金额换行，不伸出卡片", async (宽) => {
+    const { page, errors } = await open(宽);
+    try {
+      const 回款们三 = ([["USD", 12345678.9], ["CNY", 23456789], ["EUR", 9999999.5]] as const).map(([c, n], i) => ({ id: `r${i}`, paidAt: "2000-01-02", currency: c, amount: n, createdAt: "2000-01-02T00:00:00.000Z", userName: "财务甲" }));
+      await 摆(page, { ...角色们.总管理.数据, 回款们: 回款们三, 回款已退: [{ paymentId: "r1", currency: "CNY", amount: 20000 }] });
+      const 行 = page.locator(".proj-info-row", { has: page.getByTestId("proj-pay-refunded") });
+      await 行.waitFor();
+      for (const w of [300, 260, 230]) {
+        const 出 = await 行.evaluate((r, w) => {
+          (r as HTMLElement).style.width = `${w}px`;
+          const 右 = r.getBoundingClientRect().right;
+          return [...r.querySelectorAll("*")].filter((c) => c.getBoundingClientRect().right > 右 + 1).map((c) => `${w}:${c.textContent}`);
+        }, w);
+        expect(出).toEqual([]);
+        if (process.env.SHOT_DIR) await 行.screenshot({ path: `${process.env.SHOT_DIR}/1229-财务小件-${宽}-${w}.png` });
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+
   it("回款%：同币种照算（超过 100% 照实写）、不同币种写「—」、没分母写「—」、分母先用已确认的结算金额再用合同金额", async () => {
     const { page, errors } = await open();
     try {

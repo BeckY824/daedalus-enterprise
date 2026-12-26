@@ -54,6 +54,7 @@ function 扫() {
         records: job.value?.answer?.records ?? [],
         customers: job.value?.answer?.customers ?? [],
         ...(job.value?.answer?.research ? { research: job.value.answer.research } : {}),
+        ...(job.value?.answer?.同名 ? { 同名: job.value.answer.同名 } : {}),
         // 只读标记（HC-2b）也存下：翻回这段对话，带锁那行和「不给写的追问」照旧
         ...(job.value?.answer?.写不了 ? { 写不了: job.value.answer.写不了 } : {}),
         ...(job.value?.answer?.拒了写 ? { 拒了写: true } : {}),

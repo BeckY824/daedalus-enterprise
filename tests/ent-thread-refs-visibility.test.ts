@@ -75,6 +75,8 @@ beforeEach(async () => {
       { id: 转走, name: "已转给乙的客户", followStatus: "INTERESTED", owner: "jia", lastFollowAt: "01-03" },
       { id: 公海, name: "甲放回公海的客户", followStatus: "INTERESTED", owner: "jia", lastFollowAt: "01-04" },
     ],
+    // 旧样子的序号表：键是名字，里面还有回答没提到的客户
+    同名: [["还归甲的客户", ["abcdefghijklmnop"]], ["已转给乙的客户", ["bbcdefghijklmnop"]], ["回答没提到的客户", ["cbcdefghijklmnop"]]],
   };
   await prisma.aiMessage.create({ data: { conversationId: 会话, role: "user", text: "三家怎么样" } });
   await prisma.aiMessage.create({ data: { conversationId: 会话, role: "assistant", text: "三家都谈过价[1][2][3]", refs: JSON.stringify(refs) } });
@@ -103,6 +105,23 @@ describe("X³ 历史对话：引用卡按现在的可见范围重算", () => {
     const { refs } = await 读();
     expect(refs.customers[1]).toEqual({ id: 转走, name: "", followStatus: "", 无权限: true });
     expect(refs.records[1]).toEqual({ n: 2, id: 转走跟进, date: "", label: "", excerpt: "", 无权限: true });
+  });
+
+  it("旧样子的序号表（键是名字）读出来整份丢掉，现在看不到的、回答没提到的名字都不回", async () => {
+    const { a } = await 读();
+    expect(a.refs).not.toHaveProperty("同名");
+    for (const 词 of ["已转给乙的客户", "回答没提到的客户"]) expect(JSON.stringify(a.refs)).not.toContain(词);
+  });
+
+  it("旧表单独一条（没有客户卡和引用）也丢掉；新样子的表原样带回", async () => {
+    const 键 = "a".repeat(16), 值 = "b".repeat(16);
+    const c = await prisma.aiConversation.create({ data: { title: "只有表", ownerId: 甲 } });
+    await prisma.aiMessage.create({ data: { conversationId: c.id, role: "assistant", text: "旧", refs: JSON.stringify({ 同名: [["回答没提到的客户", [值]]] }) } });
+    await prisma.aiMessage.create({ data: { conversationId: c.id, role: "assistant", text: "新", refs: JSON.stringify({ 同名: [[键, [值]]] }) } });
+    const 出 = await 以谁的身份(甲, () => 读对话(c.id));
+    const 表of = (字: string) => (出!.messages.find((m) => m.text === 字)!.refs as { 同名?: unknown }).同名;
+    expect(表of("旧")).toBeUndefined();
+    expect(表of("新")).toEqual([[键, [值]]]);
   });
 
   it("在公海里、我是回避的原负责人：同样只剩「无权限」", async () => {

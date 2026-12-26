@@ -106,7 +106,7 @@ const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "b
 /** 带项目钱的表：回款、提成、提成分配（只因创建人看得到的项目不出行） */
 const 创建人钱表 = new Set(["项目回款", "提成", "提成分配"]);
 
-import { 回款合计, 按项目名查回款写法 } from "./payment-totals"; import type { ToolContext } from "./tool-context"; import { 读数工具套打码, 名字打码器, 记客户, 记不打 } from "@/lib/enterprise/name-mask";
+import { 回款合计, 按项目名查回款写法 } from "./payment-totals"; import type { ToolContext } from "./tool-context"; import { 读数工具套打码, 名字打码器, 记客户, 记不打 } from "@/lib/enterprise/name-mask"; import { 补线索阶段项目, 分组计数 } from "./same-name-read";
 export type { ToolContext } from "./tool-context";
 import { 外贸说法 } from "./prompt-words";
 export { proposalVocab } from "./prompt-words";
@@ -412,7 +412,7 @@ export const TOOLS: Tool[] = [
     async run(args, ctx) {
       const name = str(args.name, 40);
       if (!name) return { summary: "没给名字", data: { error: "name 必填" } };
-      const r = await 找人详(name, 脱敏(ctx), (v) => statusLabel(ctx.b, v), ctx.userId, ctx.按客户);
+      const r = await 补线索阶段项目(await 找人详(name, 脱敏(ctx), (v) => statusLabel(ctx.b, v), ctx.userId, ctx.按客户), name, ctx, TOOLS.find((t) => t.name === "list_projects")!);
       const 找的 = r.号码 ? `号码「${r.号码}」` : `「${name}」`;
       const 记名 = !r.号码 && (await 非别线公海客户条件(ctx.userId)) ? { 按名: { 词: name, 找到: r.命中.length > 0 } } : {}; // T-1153
       if (r.号码藏着)
@@ -1312,9 +1312,9 @@ export const TOOLS: Tool[] = [
       // 条件里写的是人名 / 部门名，库里存的是 id：先查一次库对上。重名的都算；先精确后模糊（「小王」对不上全名时按包含找），都对不上就照实说，不瞎猜
       const 名字 = 用到的名字(规格, ctx.b);
       const 映射: 名映射 = { 人: new Map(), 部门: new Map(), 创建人: new Map(), 开票清零: JSON.stringify(规格).includes("已开票金额") ? await 红冲清零号们(defaultClient) : [] };
-      const 人名 = 用到的人名分用(规格, ctx.b);
+      const 人名 = 用到的人名分用(规格, ctx.b), 是企业版 = 企业版(); // 版本本次查询只读一次，下面回款合计也用它
       // 「节点」比后售培育 / 潜客培育时先取好后售条件（query.ts 名映射.后售）
-      if (企业版() && 用到后售培育(规格, ctx.b)) 映射.后售 = await 后售条件();
+      if (是企业版 && 用到后售培育(规格, ctx.b)) 映射.后售 = await 后售条件();
       if (企业版()) {
         // 联系人电话 / 微信 / 邮箱「包含」：公海客户名下的只认整号 / 整串，先 raw SQL 取好 id（query.ts 名映射.联系人整号）
         const 整号 = 用到的联系人整号(规格, ctx.b);
@@ -1472,8 +1472,8 @@ export const TOOLS: Tool[] = [
         + (没算出来 ? `；另有 ${Object.values(没算出来.按原因).reduce((a, n) => a + n, 0)} 个项目的提成还没算出来（不是没有记录）` : "")
         + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "")
         + (平?.话 ?? "") + (数起算 ? `${起算说明话(await 读统计起算日())}${规格.分组 || 规格.只计数 ? "" : "（总数按起算日截；下面列出的行含起算日以前建档的）"}` : "");
-      const 不计 = new Set<string>(); const 额外可见 = {
-        ...(企业版() && 规格.表 === "项目回款" ? await 回款合计(where, ctx.b.currency, 口, 不计) : {}), ...没按本页(ctx, 页), ...(公页?.话 ? { 总数说明: `客户 ${总数} 位${公页.话}` } : {}), ...跟口.说明, ...(客收 && !总数 ? { 本人零位: 本人零位话(规格.条件.length > 0 || !!规格.关联, 数起算 ? 起算说明话(await 读统计起算日()) : "") } : !总数 && !页 && 企业版() ? 查表零位话(ctx.问题, 规格, 数起算 ? 起算说明话(await 读统计起算日()) : "") : {}), ...(教练.范围 ? { 范围: 教练.范围 } : {}),
+      const 不计 = new Map<string, string>(); const 额外可见 = {
+        ...(是企业版 && 规格.表 === "项目回款" ? await 回款合计(where, ctx.b.currency, 口, 不计, 规格.条件.some((c) => 认字段("项目回款", c.字段, ctx.b).列 === "paidAt")) : {}), ...没按本页(ctx, 页), ...(公页?.话 ? { 总数说明: `客户 ${总数} 位${公页.话}` } : {}), ...跟口.说明, ...(客收 && !总数 ? { 本人零位: 本人零位话(规格.条件.length > 0 || !!规格.关联, 数起算 ? 起算说明话(await 读统计起算日()) : "") } : !总数 && !页 && 企业版() ? 查表零位话(ctx.问题, 规格, 数起算 ? 起算说明话(await 读统计起算日()) : "") : {}), ...(教练.范围 ? { 范围: 教练.范围 } : {}),
         ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
         ...(没登记 ?? {}), ...平?.data,
         ...(没算出来 ? { 提成没算出来的项目: 没算出来 } : {}),
@@ -1499,7 +1499,7 @@ export const TOOLS: Tool[] = [
 
       if (规格.分组) {
         const 列 = (表定义.字段 as Record<string, { 列: string; 名: string; 型: string }>)[规格.分组];
-        const g = await 表.groupBy({ by: [列.列], where: 数的where, _count: { _all: true } });
+        const { g, 记 } = await 分组计数(表, 规格.表 === "客户" && 列.列 === "name", 列.列, 表定义.主键 ?? "id", 数的where);
         const 叫 = await 名字表(g, [列], 教练.可见);
         // 范围含公海时，按名字分组的键一律过号码型打码（正常名字原样）。客户表没带页面筛选时已经排除公海，名下的不打；项目表默认含公海项目，号码型键都打。
         const 分组打码 = 企业版() && (列.列 === "name" || 列.列 === "shortName") && (规格.表 === "项目" || (规格.表 === "客户" && !!页面条件));
@@ -1510,7 +1510,7 @@ export const TOOLS: Tool[] = [
           .map((r) => {
             const 原 = 叫(列.列, r[列.列]) ?? 显示(列.列, r[列.列]) ?? "(空)";
             const 名值 = 分组打码 && typeof 原 === "string" ? 号码型名打码(原) : 原, 值 = 组打 && typeof 名值 === "string" ? 名字号打码(名值) : 名值;
-            return { [列.名]: 值, 条数: (r._count as { _all: number })._all };
+            return 记({ [列.名]: 值, 条数: (r._count as { _all: number })._all }, r);
           })
           .sort((a, b) => (b.条数 as number) - (a.条数 as number));
         const 行 = 按人分 ? 全行.slice(0, 分组人数上限) : 全行.slice(0, 分组上限);
@@ -1641,7 +1641,7 @@ export const TOOLS: Tool[] = [
       const 可给行 = 规格.表 === "客户" || 规格.表 === "项目" ? rows : rows.filter((r) => !行别线(r));
       // 项目表里别线公海客户名下的项目：只留项目名和所属客户名（同全局搜索项目组）
       const 项目只给名列 = new Set([主键, "name", "customer"]);
-      const 结果 = 可给行.map((r) => 记客户({ ...(不计.has(String(r.id)) ? { 计入合计: "不计入合计" } : {}), ...(别线们.size && 规格.表 === "客户" && 行别线(r) ? Object.fromEntries(Object.entries(r).filter(([k]) => 只给名列.has(k)).map(([k, v]) => [中文[k] ?? k, (k === "name" || k === "shortName") && typeof v === "string" ? 公海名打码(v, true) : v])) : 
+      const 结果 = 可给行.map((r) => 记客户({ ...(不计.has(String(r.id)) ? { 计入合计: 不计.get(String(r.id)) } : {}), ...(别线们.size && 规格.表 === "客户" && 行别线(r) ? Object.fromEntries(Object.entries(r).filter(([k]) => 只给名列.has(k)).map(([k, v]) => [中文[k] ?? k, (k === "name" || k === "shortName") && typeof v === "string" ? 公海名打码(v, true) : v])) : 
         Object.fromEntries(
           Object.entries(r).filter(([k]) => !内部日历列.includes(k) && k !== "customerId" && !(规格.表 === "项目" && 行别线(r) && !项目只给名列.has(k))).map(([k, v]) => [
             k === "project" ? "所属项目" : k === "customer" ? "所属客户" : 中文[k] ?? k,

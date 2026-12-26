@@ -342,6 +342,8 @@ button.proj-miss-chip { cursor: pointer; }
 /* 有「已退」的当前回款行：放不下就整段换行，段内不断字、不挤成竖条 */
 :root:root .proj-info-row:has(> [data-testid="proj-pay-refunded"]) { flex-wrap: wrap; row-gap: 0; }
 :root:root .proj-info-row:has(> [data-testid="proj-pay-refunded"]) > :not(.proj-info-k) { flex: none; white-space: nowrap; }
+/* 金额本身例外：几种币一行放不下就在里面换行，不伸出卡片（每段金额仍是整块） */
+:root:root .proj-info-row:has(> [data-testid="proj-pay-refunded"]) > .proj-money { flex: 0 1 auto; max-width: 100%; white-space: normal; }
 /* 金额折成两三行时标签和第一行顶对齐（3704 实操），行内改的金额格也一样 */
 :root:root .proj-info-row:has(.proj-money) { align-items: flex-start; }
 /* 每段是一个整块（inline-block）：先在「 · 」处换行；一段自己都放不下一行时（右栏 300 宽 + 字段名 68 列，Linux 字体下

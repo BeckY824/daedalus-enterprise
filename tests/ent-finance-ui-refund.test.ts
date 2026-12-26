@@ -367,17 +367,20 @@ describe("数据页已回款减退款", () => {
     await 退(p, 200, { refundedAt: 退日, confirmedAt: 退日 });
     const 段 = (a: number, b: number) => ({ 条件: [{ 字段: "回款日期", 运算: "不早于", 值: dayjs(T0 + a * 天).format("YYYY-MM-DD") }, { 字段: "回款日期", 运算: "不晚于", 值: dayjs(T0 + b * 天).format("YYYY-MM-DD") }] });
     const 到账月 = (await 问(管, 段(-1, 1))).data as 答;
-    expect(到账月.回款合计).toMatchObject({ 净回款: "¥ 400", 口径: expect.stringContaining("退款算在原到账那笔的月份，不按退款日") });
+    expect(到账月.回款合计).toMatchObject({ 净回款: "¥ 400", 口径: expect.stringContaining("退款算在原来到账的那天，不算在退款那天") });
+    expect(((await 问(管)).data as 答).回款合计!.口径).not.toContain("退款算在原来到账"); // 没按回款日期问：不带这句
     const 退款月 = (await 问(管, 段(40, 50))).data as 答;
-    expect(退款月.回款合计).toMatchObject({ 已回款: "¥ 0", 口径: expect.stringContaining("以前到账、这段时间才退的不在内") });
+    expect(退款月.回款合计).toMatchObject({ 已回款: "¥ 0", 口径: expect.stringContaining("以前到账、这段时间才退的，这里没减") });
     expect(退款月).not.toHaveProperty("退款明细");
   });
   it("X³：外币退款没折算的，说明有几笔没减", async () => {
     const u = (await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: new Date(T0), currency: "USD", amount: 100, userId: 销售.id } })).id;
     await 确认(600);
     await 退(u, 10, { currency: "USD" });
-    const d = (await 问(管)).data as 答;
+    const d = (await 问(管)).data as 答 & { 结果: Record<string, unknown>[] };
     expect(d.回款合计).toMatchObject({ 已回款: "¥ 600", 口径: expect.stringContaining("另有 1 笔外币退款没折算、没减") });
+    expect(d.结果.map((r) => r.计入合计).sort()).toEqual(["外币没折算，不计入合计", undefined]);
+    expect(d.回款合计!.口径).not.toContain("公海项目");
   });
   it("财务板块关着照旧；纠纷取消全退不变回待回款", async () => {
     const p = await 确认(1000);

@@ -176,7 +176,7 @@ function 当前单({ x }: { x: 发货行 }) {
       {行(`发货：${x.content || "—"}`)}
       {行(`收货：${[x.receiverName, x.receiverPhone, x.address].filter(Boolean).join(" · ") || "—"}`)}
       {(x.pickupAt || x.trackingNo) && 行(`到车：${x.pickupAt ?? "—"} · 单号：${x.trackingNo ?? "—"}${x.arrangeNote ? ` · ${x.arrangeNote}` : ""}`, false, true)}
-      {x.shippedDay && 行(`发出：${x.shippedDay}${x.signedDay ? ` · 签收：${x.signedDay}` : ""}`, true)}
+      {x.shippedDay && <div className="ship-line ship-wrap muted"><span className="ship-day">发出：{x.shippedDay}</span>{x.signedDay && <> · <span className="ship-day">签收：{x.signedDay}</span></>}</div>}
       {x.verdict === "不同意" && 行(`财务没同意：${x.verdictReason ?? "—"}`)}
       {x.verdict === "先发" && x.owedAmount !== null && 行(`款没到先发：欠 ${金额(x.owedAmount, x.owedCurrency ?? "CNY")} · ${x.promisedDay ?? "—"} 付 · ${x.追款人 ?? "—"} 追`)}
       {x.status === "已取消" && x.cancelReason && 行(`取消原因：${x.cancelReason}`, true)}
