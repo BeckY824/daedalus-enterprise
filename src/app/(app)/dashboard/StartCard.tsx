@@ -4,7 +4,7 @@ import { 看别人时收 } from "@/components/ViewAsContext";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "antd";
-import { ExperimentOutlined, ImportOutlined, PlusOutlined, SettingOutlined, SnippetsOutlined, TeamOutlined } from "@ant-design/icons";
+import { ExperimentOutlined, ImportOutlined, PlusOutlined, SettingOutlined, SnippetsOutlined, TeamOutlined } from "@/components/icons";
 import { 查演示数据状态, 灌一套演示数据, type 演示数据状态 } from "@/app/(app)/demo-data";
 import { useBusiness } from "@/lib/business-client";
 import { WhyOff } from "@/components/SchemeC";

@@ -380,18 +380,14 @@ describe("财务页四个页签和项目页占位（财务界面-01）", () => {
       expect(h).not.toContain('role="tab"'); expect(h).not.toContain("还没有");
     }
   });
-  it("项目页：还没做的占位卡什么都不画、读法回空不下发；平台单卡、合同补充卡、发货卡、付款阶段卡、退款卡已做，不在占位里", async () => {
+  it("项目页：没有发货单时发货进度和发货卡读法回空不下发", async () => {
     await 开(true);
     const p = await 首款项目();
     const 键 = ["发货进度", "发货"] as const;
     const 数据 = (await 挂(p.id)).财务板块!;
     for (const k of 键) expect(k in 数据.卡).toBe(false);
     expect(数据.卡.平台单).toMatchObject({ 平台单: false, 能标: true });
-    for (const 名 of ["ShipSteps"]) {
-      const C = (await import(`../src/app/(app)/projects/[id]/finance/${名}.tsx`)).default;
-      expect(renderToStaticMarkup(createElement(C, { projectId: p.id, 数据: {} }))).toBe("");
-    }
-    const 假 = { 卡: Object.fromEntries(键.filter((k) => k !== "发货").map((k) => [k, {}])) } as never;
+    const 假 = { 卡: {} } as never;
     for (const 位 of ["顶上", "合同后", "发票后"] as const) expect(renderToStaticMarkup(createElement(FinanceSlots, { 位, projectId: p.id, 数据: 假 }))).toBe("");
   });
 });
@@ -437,6 +433,8 @@ describe("老单两道拦一律不拦（界面-18 第 3 条）", () => {
     await 开板块();
     const p = await 首款单(启 - 2 * 天, null);
     expect(await 以(销售, () => 看板推进预检(p.id, { phase: "订单", node: "生产备货" }))).toEqual({ ok: true, 还差: [] });
+    // 只有项目页「完成节点」要知道这一步弹签约日期框（T-1215）
+    expect(await 以(销售, () => 看板推进预检(p.id, { phase: "订单", node: "生产备货" }, "完成节点"))).toEqual({ ok: true, 还差: [], 要签约日期: true });
     expect(await 推(p.id)).toMatchObject({ ok: true });
   });
   it("打开前建的单、打开后才进首款到账：照拦；倒退再推进来也不变", async () => {

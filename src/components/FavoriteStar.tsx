@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Tooltip } from "antd";
-import { StarFilled, StarOutlined } from "@ant-design/icons";
+import { StarFilled, StarOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图收藏话 } from "@/lib/enterprise/view-as-words";
 

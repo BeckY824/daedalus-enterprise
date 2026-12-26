@@ -12,6 +12,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 没设业务角色, 只读角色, 只读话of } from "@/lib/enterprise/permissions";
 import { 选重复咨询待办, 审二次新建 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 挂靠页 } from "@/lib/enterprise/attach-approval";
+import { 重复办结 } from "@/lib/enterprise/notice-settle";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 
@@ -33,6 +34,7 @@ export async function 选待办(待办id: string, 邀请?: string | null): Promi
     const 选 = 邀请人 ? { 邀请: 邀请人 } : { 自己跟: true as const };
     if (邀请人 && !g.org.成员.get(邀请人)?.bizRole) return { ok: false, error: "请选一位在职同事" };
     const r = await 选重复咨询待办(g.me, String(待办id ?? ""), 选);
+    if (r.ok) await 重复办结(String(待办id));
     if (r.ok) revalidatePath(挂靠页);
     return r;
   } catch (e) { return 不在了(e); }

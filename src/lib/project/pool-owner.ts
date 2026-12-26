@@ -18,6 +18,8 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 创建人只读看, 是兼管理员, 能看全部, 只读按线, type 权限项目, type 谁 } from "@/lib/enterprise/permissions";
 import { 在推项目条件 } from "./active";
 import { 进公海自动关 } from "@/lib/enterprise/coach-topic";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 不跟着转的提醒 } from "./self-reminders";
 
 /** 项目在公海里时 ownerId 写这个 */
 export const 公海无负责人 = "";
@@ -247,14 +249,16 @@ export async function 进公海关待办(
   p: { id: string; customerId: string; name: string },
   原: string,
   at: Date = new Date(),
+  /** 客户整体进公海那一路传：客户随后自己关客户上的普通待办（进公海关客户待办），这里只关这个项目的 */
+  只关点名 = false,
 ): Promise<number> {
   if (!企业版() || !公海规则.进公海关原负责人待办 || !原) return 0;
   return 看全部(async () => {
     const c = await tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     const 别的在推 = await tx.project.count({ where: { customerId: p.customerId, ownerId: 原, id: { not: p.id }, deletedAt: null, ...在推项目条件 } });
-    const 全关 = (!c || !!c.pool || c.salesOwnerId !== 原) && !别的在推;
+    const 全关 = !只关点名 && (!c || !!c.pool || c.salesOwnerId !== 原) && !别的在推;
     const 们 = await tx.task.findMany({
-      where: { customerId: p.customerId, ownerId: 原, done: false, ...(全关 ? {} : { title: { contains: `「${p.name}」` } }) },
+      where: { customerId: p.customerId, ownerId: 原, done: false, AND: 不跟着转的提醒("pool-release"), ...(全关 ? {} : { title: { contains: `「${p.name}」` } }) },
       select: { id: true, title: true },
     });
     for (const t of 们) {
@@ -283,6 +287,37 @@ export async function 进公海关待办(
       });
     }
     return 们.length;
+  });
+}
+
+/**
+ * 客户整体进了公海（pool-link.ts 客户进公海清负责人，记完 pool-release 之后、同一笔事务）：原负责人在这几位客户上没做完的待办、跟进计划关掉，
+ * 有没有在推项目都一样（P-公海-06，E-544）。项目那一层（进公海关待办）先关过的不再碰；他手上还在推的项目点名的、挂在没结束项目上的计划、系统自动建的计划
+ * （autoBy，接尾关掉后撤销口子撤不到；领取没勾时也不转）、发给他本人的系统提醒留着。挂在已结束项目上的计划一起关。
+ * doneAt 记成这次 pool-release 留痕的时刻：领回、撤销按它认这一批（carry-tasks.ts 出公海带回客户待办）
+ */
+export async function 进公海关客户待办(tx: Prisma.TransactionClient, 客户们: string[], 原: string): Promise<void> {
+  if (!公海规则.进公海关原负责人待办 || !原 || !客户们.length) return; // 企业版门在唯一调用方 客户进公海清负责人
+  await 看全部(async () => {
+    const 时刻 = new Map<string, Date>();
+    for (const r of await 分段查(客户们, (段) => tx.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, fromOwnerId: 原, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { customerId: true, at: true } }))) {
+      if (!时刻.has(r.customerId)) 时刻.set(r.customerId, r.at);
+    }
+    const 在推 = await 分段查(客户们, (段) => tx.project.findMany({ where: { customerId: { in: 段 }, ownerId: 原, deletedAt: null, ...在推项目条件 }, select: { customerId: true, name: true } }));
+    const 没点名 = (customerId: string | null, 话: string) => !在推.some((p) => p.customerId === customerId && 话.includes(`「${p.name}」`));
+    const 接尾 = (话: string) => (话.endsWith(进公海关待办尾) ? 话 : `${话}${进公海关待办尾}`);
+    const 待办 = await 分段查(客户们, (段) => tx.task.findMany({ where: { customerId: { in: 段 }, ownerId: 原, done: false, AND: 不跟着转的提醒("pool-release") }, select: { id: true, customerId: true, title: true } }));
+    for (const t of 待办) {
+      if (!没点名(t.customerId, t.title)) continue;
+      await tx.task.update({ where: { id: t.id }, data: { done: true, doneAt: 时刻.get(t.customerId!), title: 接尾(t.title) } });
+    }
+    const 计划 = await 分段查(客户们, (段) => tx.followPlan.findMany({ where: { customerId: { in: 段 }, ownerId: 原, done: false, autoBy: null }, select: { id: true, customerId: true, subject: true, projectId: true, afterSaleProjectId: true } }));
+    const 挂着的 = [...new Set(计划.flatMap((x) => [x.projectId, x.afterSaleProjectId]).filter((id): id is string => !!id))];
+    const 已结束 = new Set((await 分段查(挂着的, (段) => tx.project.findMany({ where: { id: { in: 段 }, result: { not: null } }, select: { id: true } }))).map((p) => p.id));
+    for (const x of 计划) {
+      if (!没点名(x.customerId, x.subject) || [x.projectId, x.afterSaleProjectId].some((id) => id && !已结束.has(id))) continue;
+      await tx.followPlan.update({ where: { id: x.id }, data: { done: true, doneAt: 时刻.get(x.customerId!), subject: 接尾(x.subject) } });
+    }
   });
 }
 

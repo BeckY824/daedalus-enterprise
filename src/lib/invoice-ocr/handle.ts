@@ -4,12 +4,13 @@
  * body = 发票文件原始字节（图片 / PDF），最多 5 MB。回 JSON：
  *   200 { ok: true, 来源: "文字层" | "图片识别" | "没认出", 字段: { 发票号码, 发票代码, 金额, 币种, 开票日期, 购方名 }（认不出的是 null）, 提示?, 金额提示?, 忙? }
  *       认不出 / 识别忙 / 文件坏都是 200 + 来源「没认出」：只是不预填，不挡录入
- *   401 没登录　403 不是财务 / 系统管理员、或在切换视图　404 不是企业版 / 开关关着　413 太大 / 空　415 不是图片或 PDF　429 太快 / 同时识别的太多
+ *   401 没登录　403 不是财务 / 系统管理员、或在切换视图　404 不是企业版 / 开关关着　422 外贸项目　413 太大 / 空　415 不是图片或 PDF　429 太快 / 同时识别的太多
  * 只预填，不写库；发票内容不发任何外部模型、不落盘、不打日志。
  */
 import { NextResponse } from "next/server";
 import { 识别发票, 认文件类型, 没认出话, type 识别依赖 } from "./recognize";
 import { 空字段 } from "./fields";
+import { 外贸不识别话 } from "@/lib/project/foreign-line";
 
 export const 最大字节 = 5 * 1024 * 1024;
 /** 同时在识别的发票上限：线程池和名片共用（先到先得），发票最多占 2 个位，名片排队不被发票塞满 */
@@ -22,6 +23,8 @@ export type 处理依赖 = {
   认人: () => Promise<{ id: string } | NextResponse>;
   /** 这个人能不能录发票（同填结算：财务名单 + 系统管理员） */
   能录: (人: { id: string }) => Promise<boolean>;
+  /** 这一单是不是外贸（请求带了 projectId 才问）：外贸以 PI 为准，不识别 */
+  外贸?: (projectId: string) => Promise<boolean>;
   /** 按人限次：能用 true */
   记一次: (id: string) => boolean;
   识别依赖: 识别依赖;
@@ -60,6 +63,8 @@ export async function 处理发票识别(req: Request, 依: 处理依赖): Promi
   const 人 = await 依.认人();
   if (人 instanceof NextResponse) return 人;
   if (!(await 依.能录(人))) return 话("发票识别只给财务和系统管理员", 403);
+  const 项目 = new URL(req.url).searchParams.get("projectId");
+  if (项目 && (await 依.外贸?.(项目))) return 话(外贸不识别话, 422);
   if (!依.记一次(人.id)) return 话("识别得太快了，请稍后再试", 429);
   const 字节 = await 读体(req);
   if (!字节) return 话("文件太大（最多 5 MB）或是空的", 413);

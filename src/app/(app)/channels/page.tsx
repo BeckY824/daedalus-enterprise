@@ -18,6 +18,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 读主渠道们 } from "@/lib/enterprise/channel-main";
 import { 读策略, 沿用主渠道属性, 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
 import "./chan-kpi-cards.css";
+import "./chan-drawer.css";
 import "./chan-cell-cards.css";
 import "./chan-default-cols.css"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
 

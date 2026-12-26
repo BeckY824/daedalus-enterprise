@@ -28,6 +28,7 @@ import { 查低价, 单笔 } from "./price-db";
 import { 调平付款阶段 } from "./stage-db";
 import { 分, 元, 填了合同金额 } from "./money";
 import { 写订单金额, 没确认, 已核取消话 } from "./order-write";
+import { 发项目通知 } from "./owner-notify";
 
 export type 合同补充卡数据 = {
   /** 页面看到的订单数，动订单确认时原样带回 */
@@ -201,7 +202,7 @@ async function 告诉负责人(p: 项目, 话: string, 原因: string, key: stri
   // 公海里的单不找原负责人；领走的人在卡上看原因
   if (p.pooledAt) return;
   try {
-    await notify([p.ownerId], { kind: "财务待办", title: `项目「${p.name}」${话}`, body: 原因, link: `/projects/${p.id}`, key });
+    await 发项目通知(p, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」${话}`, body: 原因, link: `/projects/${p.id}`, key });
   } catch (e) {
     console.warn("[合同补充] 通知负责人没发出：", e);
   }

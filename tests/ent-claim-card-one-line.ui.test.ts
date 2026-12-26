@@ -1,5 +1,5 @@
 /**
- * 新增项目撞号卡（公海）：全站一行规矩——标题、客户行各一行，放不下「…」，title 给全文；390 宽与电脑宽都成立。
+ * 号码下面那一行判定（T-1214，原撞号卡）：按样子，话长了折行不截断；390 宽与电脑宽都不横滚。
  */
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -23,7 +23,7 @@ const plugin: Plugin = { name: "new-project-preset", setup(b) { 时间线动作�
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async(w)=>{(window.__调||=[]).push(['搜客户',w]);return []};");
-  stub(/customers\/\[id\]\/project-actions$/, "export const 给客户建项目=async(x)=>{window.__建={...x};return window.__回??{ok:true,projectId:'np1'}};export const 新项目分配数据=async()=>({分配方式们:[{i:0,名:'指定分配'},{i:1,名:'自动分配'}],默认分配方式:0,是销售:false,客户业务线:'内贸',...(window.__后售?{客户有交付结清:true}:{})});export const 建项目带走的项目=async(...a)=>{(window.__预览=window.__预览??[]).push(a);if(window.__预览失败)throw new Error('断网');return window.__带走??{项目数:0,项目:[]}};export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async(x)=>{window.__建={...x};return window.__回??{ok:true,projectId:'np1'}};export const 新项目分配数据=async()=>({分配方式们:[{i:0,名:'指定分配'},{i:1,名:'自动分配'}],默认分配方式:0,是销售:false,客户业务线:'内贸',...(window.__后售?{客户有交付结清:true}:{})});export const 建项目带走的项目=async(...a)=>{(window.__预览=window.__预览??[]).push(a);if(window.__预览失败)throw new Error('断网');return window.__带走??{项目数:0,项目:[]}};export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/same-number-actions$/, "export const 同号协同录入=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -31,9 +31,9 @@ const plugin: Plugin = { name: "new-project-preset", setup(b) { 时间线动作�
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {撞号面板} from '@/app/(app)/projects/new/ProjectWizard';
-    const 查={ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，可以去公海页领取，领取后才能建项目并继续跟进',值:'13800000000',归属地:'浙江省杭州市移动',在推个数:3,撞:{id:'c1',name:'测试客户甲有限公司超长名称用来撑满一行并且继续往后延伸',school:'某某集团华东区域事业部',salesOwnerName:''}};
-    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><div style={{padding:16}}><撞号面板 查={查} users={[]} 类型="phone" 捞回了={()=>{}}/></div></App></ConfigProvider>);
+    import NumberVerdict,{撞号键们} from '@/app/(app)/projects/new/NumberVerdict';
+    const 查={ok:true,状态:'公海待捞',提示:'在公海',值:'13800000000',归属地:'浙江省杭州市移动',撞:{id:'c1',name:'测试客户甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未'}};
+    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><div style={{padding:16}}><NumberVerdict 色='warn' 话={查.撞.name+' · 在公海 · 归属地：'+查.归属地}><撞号键们 查={查} users={[]} 类型="phone" 捞回了={()=>{}} 恢复了={()=>{}}/></NumberVerdict></div></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env.CRM_ENTERPRISE": '"1"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -45,26 +45,20 @@ async function 开(w: number): Promise<Page> {
   await page.goto("http://claim.test");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
-  await page.locator(".prop-claim-line").waitFor();
+  await page.locator(".nv").waitFor();
   return page;
 }
 
 for (const w of [390, 1280]) {
-  it(`宽 ${w}：标题、客户行各一行省略，title 给全文`, async () => {
+  it(`宽 ${w}：判定话折行不截断、不横滚，状态点和话对齐`, async () => {
     const page = await 开(w);
-    for (const sel of [".prop-claim-card .ant-alert-title", ".prop-claim-card .prop-claim-line"]) {
-      const r = await page.evaluate((s) => {
-        const e = document.querySelector(s) as HTMLElement;
-        const c = getComputedStyle(e);
-        const lh = parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.5;
-        return { ws: c.whiteSpace, to: c.textOverflow, h: e.getBoundingClientRect().height, lh, t: e.querySelector("[title]")?.getAttribute("title") ?? e.getAttribute("title") };
-      }, sel);
-      expect(r.ws).toBe("nowrap");
-      expect(r.to).toBe("ellipsis");
-      expect(r.h).toBeLessThan(r.lh * 1.6);
-      expect(r.t).toBeTruthy();
-    }
+    const 话 = page.locator(".nv-text");
+    expect(await 话.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    const 点 = (await page.locator(".nv-dot").boundingBox())!;
+    const 盒 = (await 话.boundingBox())!;
+    expect(点.y).toBeGreaterThanOrEqual(盒.y - 3);
+    expect(点.y + 点.height).toBeLessThanOrEqual(盒.y + 盒.height + 3);
     await page.close();
   });
 }

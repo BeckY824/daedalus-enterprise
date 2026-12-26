@@ -85,7 +85,7 @@ export function useContactAsk(a: {
   return { 缺, 忙, 错, 起, 收, 清, 续 };
 }
 
-export default function FollowContactAsk({ 问, customerId, content, occurredAt, disabled, onPick, onNoted, 记进程: 另记, 建时记进程, 拦进程, 附, 记法 }: {
+export default function FollowContactAsk({ 问, customerId, 提交号, content, occurredAt, disabled, onPick, onNoted, 记进程: 另记, 建时记进程, 拦进程, 附, 记法 }: {
   问: ReturnType<typeof useContactAsk>;
   customerId: string;
   /** 给函数 = 点的那一下才取（大表单边改边存） */
@@ -95,6 +95,8 @@ export default function FollowContactAsk({ 问, customerId, content, occurredAt,
   /** 回 { ok:false, error } = 没存上，原因摆在下面；回的 Promise 没完之前钮都不能点、问.忙 一直有值 */
   onPick: (contactId: string) => unknown;
   onNoted: () => unknown;
+  /** 记为项目进程带的提交号（T-1218）：同一内容再点认回上次那条 */
+  提交号?: (内容: unknown) => string;
   /** 正文在服务端的入口（飞书消息页）：记进程走它自己的动作，类型固定（同转发卡），不摆类型 */
   记进程?: (项目id: string) => Promise<{ ok: boolean; error?: string }>;
   /** 项目还没建（建项目、转项目带的首条）：点了交给调用方带着再交一次，这里不选项目和类型 */
@@ -123,7 +125,7 @@ export default function FollowContactAsk({ 问, customerId, content, occurredAt,
     void 续("进程", async () => {
       const 正文 = 进程正文((typeof content === "function" ? content() : content).trim(), 附);
       const 时 = typeof occurredAt === "function" ? occurredAt() : occurredAt;
-      const r: { ok: boolean; error?: string } = await (另记 ? 另记(项目id) : 记项目进程Action(项目id, { kind: 类型, content: 正文, ...(时 ? { occurredAt: 时 } : {}) }));
+      const r: { ok: boolean; error?: string } = await (另记 ? 另记(项目id) : 记项目进程Action(项目id, { kind: 类型, content: 正文, ...(时 ? { occurredAt: 时 } : {}), ...(提交号 ? { 提交号: 提交号([项目id, 类型, 正文, 时?.slice(0, 16)]) } : {}) }));
       if (!r.ok) return { ok: false, error: r.error ?? "没记上，请稍后重试" };
       await onNoted();
     });

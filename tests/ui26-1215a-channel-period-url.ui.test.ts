@@ -53,10 +53,10 @@ async function open(width: number, 地址 = "/") {
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://period26.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='padding:0 24px'></div>" }));
   await page.goto("http://period26.test" + 地址); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
-  await page.locator(".ant-table-tbody tr").first().waitFor();
+  await page.locator(width < 768 ? "[data-testid=dl-cards] .dl-card-name" : ".ant-table-tbody tr.ant-table-row").first().waitFor();
   return { page, errors };
 }
-const 档 = (page: Page, 名: string) => page.locator("[aria-label='统计周期']").getByText(名, { exact: true });
+const 档 = (page: Page, 名: string) => page.locator(".page-head [aria-label='统计周期']").getByText(名, { exact: true });
 const 说明字 = (page: Page) => page.getByTestId("chan-period-note").locator(".chan-period-label").innerText();
 
 for (const width of [1280, 1440, 390]) {
@@ -74,7 +74,7 @@ for (const width of [1280, 1440, 390]) {
       const 新 = await open(width, "/?view=%E6%9C%AC%E5%AD%A3");
       try {
         expect(await 说明字(新.page)).toMatch(/^· 统计：本季/);
-        expect(new Set(await 新.page.locator("[aria-label='统计周期'] [aria-checked='true'], [aria-label='统计周期'] .ant-segmented-item-selected").allInnerTexts())).toContain("本季");
+        expect(new Set(await 新.page.locator(".page-head [aria-label='统计周期'] [aria-checked='true'], .page-head [aria-label='统计周期'] .ant-segmented-item-selected").allInnerTexts())).toContain("本季");
         expect(新.errors).toEqual([]);
       } finally { await 新.page.close(); }
       // 地址栏里写了认不出的 view：当全部
