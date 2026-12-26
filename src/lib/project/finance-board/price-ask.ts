@@ -22,8 +22,10 @@ import { 没设财务 } from "./price-rules";
 import { 发到了, 财务收件于 } from "./finance-send";
 import { 打得开项目, 打得开的 } from "./visible";
 import { 建议价落点, 汇率链 } from "./price-words";
+import { 按财务页分 } from "./invoicing-link";
 import { 是币种, 默认币种 } from "@/lib/currency";
 import { 项目不在公海 } from "../pool-cond";
+import { 发项目通知 } from "./owner-notify";
 
 const 价格子链 = (id: string) => `/projects/${encodeURIComponent(id)}?card=${建议价落点}#${建议价落点}`;
 
@@ -51,7 +53,7 @@ export async function 待填底价们(me: 谁, org: 组织) {
 }
 
 /** 节点走进方案敲定这一刻（事务里）：没填价就记一条给财务名单里的人，同一单只记一次。事务里不能走 notify()，直接写站内，不推飞书 */
-export async function 进方案敲定问财务(tx: Prisma.TransactionClient, projectId: string, 从: { node: string }, 到: { node: string; result: string | null }): Promise<void> {
+export async function 进方案敲定问财务(tx: Prisma.TransactionClient, projectId: string, 从: { node: string }, 到: { node: string; result: string | null }, byId?: string): Promise<void> {
   const 名们 = 同名们("方案敲定");
   if (!财务板块开着() || 到.result || !名们.includes(到.node) || 名们.includes(从.node) || (await 视图中跳过())) return;
   await 系统写(() => 看全部(async () => {
@@ -61,10 +63,11 @@ export async function 进方案敲定问财务(tx: Prisma.TransactionClient, pro
     if (f?.suggestedPrice != null || await 方案敲定老单(projectId, tx)) return;
     const dedupeKey = `price-need:${projectId}`;
     const org = await 读组织于(tx);
-    for (const userId of await 财务收件于(tx, org, (await 财务名单们(tx, org)).map((u) => u.id), projectId)) {
+    const 链 = 价格子链(projectId);
+    for (const userId of (await 财务收件于(tx, org, (await 财务名单们(tx, org)).map((u) => u.id), projectId)).filter((u) => u !== byId)) {
       await tx.entNotice.upsert({
         where: { userId_dedupeKey: { userId, dedupeKey } }, update: {},
-        create: { userId, dedupeKey, kind: "财务待办", title: 通知文字打码(`项目「${p.name}」到了方案敲定，待填参考底价`), body: "请填好参考底价，项目才能往下走。", link: 价格子链(projectId) },
+        create: { userId, dedupeKey, kind: "财务待办", title: 通知文字打码(`项目「${p.name}」到了方案敲定，待填参考底价`), body: "请填好参考底价，项目才能往下走。", link: 按财务页分(org, [userId], 链, "待办", `底价:${projectId}`)[0].link },
       });
     }
   }));
@@ -85,7 +88,7 @@ async function 请填底(me: 谁, projectId: string, 现在: Date, 币种?: unkn
   if (缺 ? f?.suggestedPrice == null : f?.suggestedPrice != null) return null;
   const key = 缺 ? `price-rate:${p.id}:${缺.join(",")}:${北京日(现在)}` : `price-ask:${p.id}:${北京日(现在)}`;
   const 提过 = !!(await 看全部(() => prisma.entNotice.findFirst({ where: { dedupeKey: key }, select: { id: true } })));
-  const 收 = await 打得开的(org, await 财务名单们(prisma, org), p.id);
+  const 收 = (await 打得开的(org, await 财务名单们(prisma, org), p.id)).filter((u) => u.id !== me.id);
   const 态: 请财务填态 = 没设财务(org) ? "没设财务" : !收.length ? "没人能打开" : 提过 ? "已提醒" : "可请";
   return { p, key, 态, 收, 缺 };
 }
@@ -106,11 +109,11 @@ export async function 请财务填(me: 谁, projectId: string, 现在: Date = ne
 
 export async function 汇率改好通知(me: 谁, p: { id: string; name: string; ownerId: string; pooledAt: Date | null }, 现在: Date): Promise<void> {
   if (p.pooledAt || p.ownerId === me.id) return;
-  await notify([p.ownerId], { kind: "财务待办", title: `项目「${p.name}」比价用汇率改好了，可以再试一次`, link: `/projects/${p.id}`, key: `price-rate-done:${p.id}:${现在.getTime()}` });
+  await 发项目通知(p, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」比价用汇率改好了，可以再试一次`, link: `/projects/${p.id}`, key: `price-rate-done:${p.id}:${现在.getTime()}` });
 }
 
 /** 财务填好 / 改了以后告诉负责人（本人填的、项目在公海或已结束的不发） */
 export async function 底价填好通知(me: 谁, p: { id: string; name: string; ownerId: string; pooledAt: Date | null; result: string | null }, 现在: Date): Promise<void> {
   if (p.pooledAt || p.result || p.ownerId === me.id) return;
-  await notify([p.ownerId], { kind: "财务待办", title: `项目「${p.name}」参考底价填好了，可以往下走`, link: `/projects/${p.id}`, key: `price-done:${p.id}:${现在.getTime()}` });
+  await 发项目通知(p, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」参考底价填好了，可以往下走`, link: `/projects/${p.id}`, key: `price-done:${p.id}:${现在.getTime()}` });
 }

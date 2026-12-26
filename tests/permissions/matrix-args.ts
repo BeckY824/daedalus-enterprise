@@ -110,6 +110,9 @@ export type 入参用例 = { name: string; args: unknown[]; settings?: Record<st
 export type 入参条目 = unknown[] | { args?: unknown[]; settings?: Record<string, unknown>; cases?: 入参用例[] };
 
 export const 入参表: Record<string, 入参条目> = {
+  // 待办右侧面板（只读）和改验收日期：财务开关开着才走得到权限判断；日期用固定的过去日
+  "动作 app/(app)/invoicing/board/todo-detail-actions.ts#读待办详情Action": 财("到账", "perm_none"),
+  "动作 app/(app)/projects/[id]/finance/accept-day-actions.ts#改验收日期Action": 财(项, "2000-01-03"),
   [`${FS}需要发货动作`]: 财(项, 发货单),
   [`${FS}只存货动作`]: 财(项, { content: "测试", address: "测试" }),
   ["动作 app/(app)/projects/[id]/finance/contract-extra-actions.ts#设无定金Action"]: 财(项, true),
@@ -197,6 +200,8 @@ export const 入参表: Record<string, 入参条目> = {
   [`${P}销售认领Action`]: ["pj_perm_vclaim", true],
   [`${P}撤回验证Action`]: ["pj_perm_vrev"],
   [`${CM}存项目底价`]: [项, 100],
+  ["动作 app/(app)/projects/commission-formula-actions.ts#存提成公式"]: [{}],
+  ["动作 app/(app)/projects/commission-formula-actions.ts#读公式试算"]: ["p_sales"],
   [`${P}补填项目底价`]: [项, 100, "CNY"],
   [`${R}加关联客户Action`]: [项, 关联客户夹具.加, []],
   [`${R}解除关联客户Action`]: [项, 关联客户夹具.解],

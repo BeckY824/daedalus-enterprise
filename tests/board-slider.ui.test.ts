@@ -22,7 +22,7 @@ const 桩: Plugin = { name: "board-slider", setup(b) { 时间线动作桩(b);
   stub(/assign-actions$/, `const f=${好};export const 分配线索=f,自动分配线索=f,撤销自动分配=f,批量自动分配=f,分配候选人=async()=>({月:'2026-11',人:[]}),我分出去的线索=async()=>[],项目分配线=async()=>null,分配带走的项目=async()=>({项目数:0,项目:[]});`);
   stub(/blocker-actions$/, `const f=${好};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null,取客户近况=async()=>null;");
-  stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>null;");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
   stub(/board-actions$/, "export const 再看一列=async()=>({ok:true,行:[],总:0}),再看项目页一列=async()=>({ok:true,行:[],总:0}),项目标签筛选项=async()=>[];");
@@ -188,3 +188,18 @@ it.runIf(图)("出图", async () => {
     } finally { await page.close(); }
   }
 }, 60_000);
+
+// 审查丙拿不准 2：贴顶的滑动条底色不能透出下面卡片的字；手机不摆这一条
+for (const 深 of [false, true]) {
+  it(`${深 ? "深色" : "玻璃"}：滑动条底是实色，往下滚盖得住卡片；手机不摆`, async () => {
+    const { page } = await 开(1366, "项目", [30, 30, 30, 30, 30]);
+    try {
+      if (深) await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark"));
+      await page.evaluate(() => window.scrollTo(0, 600));
+      const 底 = await page.locator(".pipe-slider").evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(底).toMatch(/^rgb\(/);
+      await page.setViewportSize({ width: 390, height: 800 });
+      expect(await page.locator(".pipe-slider").isVisible()).toBe(false);
+    } finally { await page.close(); }
+  });
+}

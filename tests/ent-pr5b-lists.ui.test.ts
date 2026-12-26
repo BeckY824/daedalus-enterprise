@@ -58,11 +58,11 @@ beforeAll(async () => {
     import HandoverView from '@/app/(app)/projects/handover/HandoverView';
     const 人们=[
       {id:'a',name:${JSON.stringify(长人)},上级:null,交接中:false,单条等确认:1,
-        客户:[{id:'c1',name:${JSON.stringify(长客户)},项目数:1,交接中:${JSON.stringify(等)}},{id:'c2',name:${JSON.stringify(长客户)},项目数:0}],
+        客户:[{id:'c1',name:${JSON.stringify(长客户)},项目数:1,交接中:${JSON.stringify(等)}},{id:'c2',name:${JSON.stringify(长客户)},项目数:0,沉默天数:12}],
         项目:[],其余:{线索:0,渠道:0,主渠道:0,待办:0}},
       {id:'b',name:'另一位',上级:null,交接中:false,单条等确认:0,客户:[{id:'c3',name:'客户三',项目数:2}],项目:[],其余:{线索:1,渠道:0,主渠道:0,待办:0}},
     ];
-    function Test(){return <HandoverView 人们={人们} 候选={[{id:'t',name:${JSON.stringify(长人)}},{id:'u',name:'接手人'}]} 项目模式 系统管理员 下属={[]}/>}
+    function Test(){return <HandoverView 人们={人们} 候选={[{id:'t',name:${JSON.stringify(长人)}},{id:'u',name:'接手人'}]} 项目模式 系统管理员 下属={[]} 三态开={!!window.__三态}/>}
   `);
   包.挂靠 = await 打包(`
     import AttachView from '@/app/(app)/projects/attach/AttachView';
@@ -82,10 +82,9 @@ beforeAll(async () => {
   `);
   包.联系人 = await 打包(`
     import ContactForm from '@/app/(app)/customers/[id]/ContactForm';
-    import OrphanSidePanel from '@/app/(app)/contacts/OrphanSidePanel';
-    function Test(){return <OrphanSidePanel><ContactForm open onClose={()=>{}} onSaved={()=>{}} 学员们={[]} 未归属
+    function Test(){return <ContactForm open onClose={()=>{}} onSaved={()=>{}} 学员们={[]} 未归属
       record={{id:'k1',name:'老张',position:null,phone:null,email:null,wechat:null,isPrimary:false,remark:null,updatedAt:'2026-11-01T00:00:00Z'}}
-      onDelete={async()=>{(window.__调=window.__调||[]).push(['删']);return {ok:true}}}/></OrphanSidePanel>}
+      onDelete={async()=>{(window.__调=window.__调||[]).push(['删']);return {ok:true}}}/>}
   `);
   browser = await chromium.launch();
 }, 180_000);
@@ -173,7 +172,8 @@ for (const 宽 of [1024, 390]) it(`重复客户处理 @${宽}：已批准的能�
   const { page, errors } = await 开(包.挂靠, 宽);
   try {
     await page.getByText("我的查看记录").waitFor();
-    expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(2);
+    // 手机是一行一张卡，没有表行
+    expect(await page.locator(宽 < 768 ? ".dl-card" : ".ant-table-tbody tr.ant-table-row").count()).toBe(2);
     await page.getByText("待审批", { exact: true }).waitFor();
     expect(await page.getByRole("button", { name: /批\s*准|拒\s*绝/ }).count()).toBe(0);
     expect(await page.locator("#root").innerText()).not.toContain("等我审批");
@@ -257,35 +257,53 @@ it("ls.ct.orphan：彻底删除就地确认，不确认不删", async () => {
   } finally { await page.close(); }
 }, 60_000);
 
-it("ls.ct.orphan：编辑是右侧浮起的面板——离窗口边 8px、占满高度、1024 / 375 不横滚；滑进来，减弱动态不位移", async () => {
+it("ls.ct.orphan：编辑走右侧抽屉——电脑离窗口边 8px、占满高度，375 全屏，不横滚；滑进来，减弱动态不位移", async () => {
   for (const [width, 减弱] of [[1024, false], [375, false], [1280, true]] as const) {
     const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: 减弱 ? "reduce" : "no-preference" }); page.setDefaultTimeout(5000);
     const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
     try {
       await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
       await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包.联系人 });
-      // 进场那一段每帧看一眼：有没有位移、放的是哪一段关键帧（认我们自己的 ct-side-in，不是 antd 的放大）
-      const 位移过 = page.evaluate(() => new Promise<{ 移: boolean; 名: string[] }>((ok) => {
-        let 移 = false; const 名 = new Set<string>();
+      // 进场那一段每帧看一眼：抽屉有没有位移
+      const 位移过 = page.evaluate(() => new Promise<boolean>((ok) => {
+        let 移 = false;
         const 看 = () => {
-          const d = document.querySelector<HTMLElement>("[role=dialog]"); if (!d) return;
-          const cs = getComputedStyle(d.closest(".ant-modal") ?? d); if (cs.animationName !== "none") 名.add(cs.animationName);
-          if (cs.transform !== "none" && !/matrix\(1, 0, 0, 1, 0, 0\)/.test(cs.transform)) 移 = true;
+          const d = document.querySelector<HTMLElement>(".ant-drawer-content-wrapper"); if (!d) return;
+          const t = getComputedStyle(d).transform;
+          if (t !== "none" && !/matrix\(1, 0, 0, 1, 0, 0\)/.test(t)) 移 = true;
         };
-        const 停 = performance.now() + 900; const 走 = () => { 看(); if (performance.now() < 停) requestAnimationFrame(走); else ok({ 移, 名: [...名] }); }; requestAnimationFrame(走);
+        const 停 = performance.now() + 900; const 走 = () => { 看(); if (performance.now() < 停) requestAnimationFrame(走); else ok(移); }; requestAnimationFrame(走);
       }));
       await page.evaluate(() => (window as unknown as Record<string, () => void>).__go());
       const 框 = page.getByRole("dialog");
       await 框.waitFor();
-      const 进场 = await 位移过;
-      if (减弱) { expect(进场.移, "减弱动态不位移").toBe(false); expect(进场.名).not.toContain("ct-side-in"); }
-      else { expect(进场.移, "从右边滑进来").toBe(true); expect(进场.名).toContain("ct-side-in"); }
-      await expect.poll(() => 框.evaluate((e) => { const r = (e.closest(".ant-modal") ?? e).getBoundingClientRect(); return [Math.round(r.top), Math.round(innerWidth - r.right), Math.round(innerHeight - r.bottom)]; })).toEqual([8, 8, 8]);
-      expect(await 框.evaluate((e) => Math.round((e.closest(".ant-modal") ?? e).getBoundingClientRect().left))).toBeGreaterThanOrEqual(8);
+      expect(await 位移过, 减弱 ? "减弱动态不位移" : "从右边滑进来").toBe(!减弱);
+      const 边 = width < 768 ? 0 : 8;
+      await expect.poll(() => 框.evaluate((e) => { const r = (e.closest(".ant-drawer-content-wrapper") ?? e).getBoundingClientRect(); return [Math.round(r.top), Math.round(innerWidth - r.right), Math.round(innerHeight - r.bottom)]; })).toEqual([边, 边, 边]);
+      expect(await 框.evaluate((e) => Math.round((e.closest(".ant-drawer-content-wrapper") ?? e).getBoundingClientRect().left))).toBeGreaterThanOrEqual(边);
       expect(await 不横滚(page)).toBe(true);
       // 彻底删除照旧在面板里就地确认
       await page.getByRole("button", { name: "彻底删除" }).waitFor();
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+}, 60_000);
+
+it("离职交接 @390：「已标待交接」是卡片，客户名、状态、挂起天数、原负责人、原直属上级都看得全；客户卡片写「没沟通 N 天」", async () => {
+  const { page, errors } = await 开(包.交接, 390);
+  try {
+    await page.evaluate(() => { (window as unknown as { __三态: boolean }).__三态 = true; (window as unknown as { __go: () => void }).__go(); });
+    const 卡 = page.locator(".tri-pending .dl-card");
+    await 卡.waitFor();
+    await page.addStyleTag({ path: "src/app/(app)/projects/handover/handover.css" });
+    const 字 = await 卡.innerText();
+    for (const x of [长客户, "交接中", "2 天 · 2 个工作日", `${长人}（已停用）`, "原直属上级"]) expect(字).toContain(x);
+    // 名称有宽度、卡里没有被省略号截掉的格
+    expect(await 卡.locator("a").evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(100);
+    expect(await 卡.locator("a, .dl-card-extra > span").evaluateAll((es) => es.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `${e.outerHTML.slice(0, 200)} ${e.scrollWidth}/${e.clientWidth}`))).toEqual([]);
+    await expect.poll(() => page.locator(".ho-table td[data-label='没沟通']").first().isVisible()).toBe(true);
+    expect(await page.locator(".ho-table td[data-label='没沟通']").allInnerTexts()).toContain("12 天");
+    expect(await 不横滚(page)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 }, 60_000);

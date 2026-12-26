@@ -180,7 +180,7 @@ it("回款草稿里的币种已经选不了：留空让人重选，不换成人�
 
 const 识别路由 = (金额们: number[]) => async (p: Page) => {
   let n = 0;
-  await p.route("**/api/invoice/ocr", (r) => { const 数 = 金额们[n++]; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, 字段: { 发票号码: `N${n}`, 发票代码: null, 金额: 数, 币种: "CNY", 开票日期: 日(0), 购方名: null } }) }); });
+  await p.route("**/api/invoice/ocr*", (r) => { const 数 = 金额们[n++]; return r.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, 字段: { 发票号码: `N${n}`, 发票代码: null, 金额: 数, 币种: "CNY", 开票日期: 日(0), 购方名: null } }) }); });
 };
 const 选票 = (page: Page, name: string) => page.getByTestId("invoice-ocr-input").setInputFiles({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1") });
 const 识别卡 = () => ({ 数据: 发票卡({ 红字: true, 识别开: true, 发票们: [], 合计: [], 核对话: null }), 开票 });

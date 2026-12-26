@@ -20,6 +20,8 @@ import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
+import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
+import { 抹金额 } from "@/lib/ai-card-money";
 
 /**
  * 盯盘清单的「起草跟进」：给一条唤醒话术草稿。
@@ -72,7 +74,8 @@ async function 起草唤醒话术(input: {
   const 别线话 = await 口.沟通空话(input.customerId, 可见跟进, customer.followUps.length);
   // 公海里的客户（看得到的）：沟通正文、原文、备注里写的号码 / 微信号也打公海码再喂模型（同客户页简报）
   const 公 = (await 在公海的客户们([input.customerId])).has(input.customerId);
-  const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(x, 公);
+  const 金额遮 = await 客户材料金额遮(user, input.customerId, customer.followUps.map((f) => f.id)); // 看不到金额的人抹钱数（同智能总结）
+  const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(金额遮 ? 抹金额(x) : x, 公);
   const 跟进们 = customer.followUps.map((f) => ({ ...f, content: 打(f.content), source: f.source ? { ...f.source, text: 打(f.source.text) } : f.source }));
 
   // 有原文就带上：唤醒话术要"从上次聊到的具体话题切入"，原话比整理后的要点准得多

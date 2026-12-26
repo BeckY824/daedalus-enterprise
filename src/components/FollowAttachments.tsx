@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Image, Select, Spin, Upload } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import AttachImage from "@/components/AttachImage";
-import { AudioOutlined, DeleteOutlined, DownloadOutlined, PaperClipOutlined } from "@ant-design/icons";
+import { AudioOutlined, DeleteOutlined, DownloadOutlined, PaperClipOutlined, CloseOutlined } from "@/components/icons";
 import { 合并附件, 沟通附件本人删分钟, 是图片, 是音频, 收的沟通类型含文件, 纪要原文分类, 读大小, type 附件 } from "@/lib/attachment-rules";
 import { 附件类型们 } from "@/lib/enterprise/tri-state-quota";
 import { 文件类型, 文件类型们 } from "@/lib/follow-attach-kind";
@@ -121,7 +121,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
     <div className="follow-att" data-testid="follow-attachments" ref={根} {...(能传 ? { [粘贴标记]: "" } : {})}>
       {错.length > 0 && (
         <div className="att-note att-note-err" role="alert">
-          {错.join("；")} <Button size="small" type="text" aria-label="收起提示" onClick={() => set错([])}>×</Button>
+          {错.join("；")} <Button size="small" type="text" aria-label="收起提示" onClick={() => set错([])}><CloseOutlined aria-hidden /></Button>
         </div>
       )}
       {图们.length > 0 && (
@@ -153,9 +153,9 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
           {/* 传着时灰掉（重复点不会多传一遍）；同一次选的多个文件照样都传 */}
           <Select size="small" value={类型} onChange={set类型} disabled={传着 > 0} aria-label="附件类型" className="follow-att-type" options={附件类型们.map((v) => ({ value: v, label: v }))} />
           <Upload multiple disabled={传着 > 0} showUploadList={false} accept={收的沟通类型含文件} beforeUpload={(f) => { void 传一个(f); return false; }}>
-            <Button size="small" type="link" disabled={传着 > 0} icon={<PaperClipOutlined />} style={{ paddingInline: 0 }}>加截图 / 录音</Button>
+            <Button size="small" type="link" disabled={传着 > 0} icon={<PaperClipOutlined />} title="也可以直接粘贴截图" style={{ paddingInline: 0 }}>加截图 / 录音</Button>
           </Upload>
-          {传着 > 0 ? <span className="muted"><Spin size="small" /> 正在传 {传着} 个…</span> : <span className="muted follow-att-tip">也可以直接粘贴截图</span>}
+          {传着 > 0 ? <span className="muted"><Spin size="small" /> 正在传 {传着} 个…</span> : null}
         </div>
       )}
     </div>

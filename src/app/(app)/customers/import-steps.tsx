@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Button, Checkbox, Input, Radio, Select, Space, Switch, Table, Tag, Typography } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import EmptyBlock from "@/components/EmptyBlock";
-import { DownOutlined, ThunderboltOutlined, UpOutlined } from "@ant-design/icons";
+import { DownOutlined, ThunderboltOutlined, UpOutlined } from "@/components/icons";
 import { SchemeAct, SchemeBar, type SchemeKind, WhyOff } from "@/components/SchemeC";
 import { 列数上限 } from "@/lib/import/parse";
 import { 字段表, 像表头, type 字段名 } from "@/lib/import/fields";
@@ -183,7 +183,7 @@ function PastePanel({
   ].join("\n");
   return (
     <>
-      <div style={{ background: "var(--brand-bg)", border: "1px solid var(--brand-line)", borderRadius: 10, padding: "12px 14px" }}>
+      <div>
         <Input.TextArea
           value={原文}
           onChange={(e) => set原文(e.target.value)}
@@ -364,7 +364,7 @@ export function 对列({
         <section aria-label="粘贴原文复核" style={{ marginBottom: 16 }}>
           <details style={{ margin: "12px 0" }}>
             <summary>查看完整原文</summary>
-            <pre style={{ whiteSpace: "pre-wrap", maxHeight: 260, overflow: "auto" }}>{原文复核.原文}</pre>
+            <pre className="sg-scroll" style={{ whiteSpace: "pre-wrap", maxHeight: 260, overflow: "auto" }}>{原文复核.原文}</pre>
           </details>
           <Table size="small" className="tbl-wrap" rowKey="行号" pagination={{ pageSize: 10, showSizeChanger: false }}
             dataSource={原文复核.关联} style={{ margin: "12px 0" }} columns={[

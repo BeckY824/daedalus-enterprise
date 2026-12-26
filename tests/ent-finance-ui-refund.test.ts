@@ -329,11 +329,11 @@ describe("数据页已回款减退款", () => {
     }
     expect((await 概()).已回款).toBe(400);
     expect(((await 问(管, { 只计数: true })).data as 答).回款合计).toMatchObject({ 净回款: "¥ 400" });
-    // 按项目名筛：照提示的写法查得到；写错时提示里给出这个写法
+    // 按项目名筛：走关联查得到；条件里直接写项目名称也认（T-1227）
     const 按名 = (await 问(管, { 关联: { 路径: "项目回款.项目", 条件: [{ 字段: "项目名称", 运算: "包含", 值: "编造订单一" }] } })).data as 答 & { 总数: number };
     expect(按名.总数).toBe(1); expect(按名.回款合计).toMatchObject({ 净回款: "¥ 400" });
-    const 错 = (await 问(管, { 条件: [{ 字段: "项目名称", 运算: "包含", 值: "编造订单一" }] })).data as { 怎么改: string };
-    expect(错.怎么改).toContain('"路径":"项目回款.项目"');
+    const 直写 = (await 问(管, { 条件: [{ 字段: "项目名称", 运算: "包含", 值: "编造订单一" }] })).data as 答 & { 总数: number };
+    expect(直写.总数).toBe(1); expect(直写.回款合计).toMatchObject({ 净回款: "¥ 400" });
     // 看不到金额的人：合计、退款都不给
     // 市场只靠「自己建的」看到项目：看得到页面、看不到钱
     await prisma.project.update({ where: { id: 项目id }, data: { creatorId: 别人.id } });

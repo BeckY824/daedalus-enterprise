@@ -1,0 +1,178 @@
+/**
+ * 财务页「待办」右侧对照面板的读法（T-1077）：到账 / 退款 / 合同三类，一次读一条。只读，钱一律走现成读法和 money.ts。
+ * 关着回 null；非财务 / 系统管理员拒；办过的回「已经处理」。附件只给编号和名字，取文件仍走 /api/attachments/[id] 的权限。
+ */
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 能办 } from "@/lib/enterprise/finance-people";
+import { 北京日 } from "@/lib/enterprise/cn-workday";
+import type { SessionUser } from "@/lib/auth";
+import { 凭证开着 } from "../proof-switch";
+import { 财务板块开着 } from "./switch";
+import { 付款情况 } from "./stage-view-db";
+import { 读付款阶段卡 } from "./stage-card";
+import { 换段, 段归, 老单吗 } from "./stage-db";
+import { 重号话们 } from "./proof-extra";
+import { 分, 元, 款齐of, 原到账编号, type 阶段 } from "./money";
+import { 启用时间 } from "./settings";
+import { 合计合同, type 合同金额 } from "../contracts";
+import { 改后合同们 } from "./contract-change-db";
+import { 变更状态们, 退款状态们, type 变更状态 } from "./states";
+import { 合同格列 } from "@/lib/project/order-amount";
+
+export type 面板类 = "到账" | "退款" | "合同";
+/** 注 = 文件名后面那一小句：传的日期 / 第几版 */
+export type 原件 = { id: string; name: string; mime: string; 注?: string };
+/** 应收 / 已收 / 还差 是 null = 请核（异币种、换了币种结算、没分段等，不折算） */
+/** 本笔 = 待确认的这笔冲到这一段多少（只在跨段或有多出时带） */
+export type 段数 = { 段: string; 币种: string; 应收: number | null; 已收: number | null; 还差: number | null; 本笔?: number };
+/** 退完还剩 = 原到账 - 已确认退过的 - 这一笔；同一笔到账、同币种 */
+export type 退款账 = { 原到账: number; 已退: number; 还剩: number };
+/** 补充协议是另加一份：原合同合计、加上后合计，分币种列，不相加 */
+export type 合计们 = { 原: 合同金额["分币种"]; 后: 合同金额["分币种"] };
+export type 待办详情 =
+  /** 现 = 点开这一刻的金额和币种（合同连状态）；多出 = 到账超出各付款阶段的钱 */
+  | { ok: true; 现: { 金额: number | null; 币种: string | null; 看到的?: 变更状态 }; 多出: number | null; 原件叫: string; 原件: 原件[]; 段: 段数[]; 付款方: string | null; 到账日: string | null; 流水号: string | null; 重号: string | null; 原因: string | null; 种类?: string; 合计?: 合计们; 退款账?: 退款账 | null }
+  | { ok: false; error: string };
+
+const 办过: 待办详情 = { ok: false, error: "这一条已经处理过了，刷新看看" };
+const 空 = { 多出: null, 付款方: null, 到账日: null, 流水号: null, 重号: null, 原因: null };
+const 附件列 = { id: true, name: true, mime: true } as const;
+const 请核 = (段: string, 币种: string): 段数 => ({ 段, 币种, 应收: null, 已收: null, 还差: null });
+
+/** 一组段的应收、已收、还差，算法就是款齐那一套（把这几段都当发货前要收） */
+function 段们的数(段: string, 币种: string, 们: readonly 阶段[], 已冲: ReadonlyMap<string, number>): 段数 {
+  const r = 款齐of(们.map((s) => ({ ...s, 发货前要收: true, 质保金: false })), { 每段: 已冲 })!;
+  return { 段, 币种, 应收: 元(r.发货前应收), 已收: 元(r.已收), 还差: 元(r.还差) };
+}
+
+const 读回款 = (id: string) => prisma.entProjectPayment.findUnique({ where: { id }, include: { project: { select: { deletedAt: true } } } });
+type 回款行 = NonNullable<Awaited<ReturnType<typeof 读回款>>>;
+
+const 凭证件 = async (paymentId: string) => (凭证开着() ? prisma.attachment.findMany({ where: { paymentId, returnedAt: null }, select: 附件列, orderBy: { createdAt: "asc" } }) : []);
+
+async function 款信息(r: 回款行) {
+  return { 付款方: r.payerName, 到账日: 北京日(r.paidAt), 流水号: r.receiptNo, 重号: (await 重号话们([r.id])).get(r.id) ?? null, 原件: await 凭证件(r.id) };
+}
+
+/** 合同待审看的件：这份变更签回的；没有就给项目里现在的合同件 */
+async function 合同件们(c: { id: string; projectId: string; contractId: string | null }) {
+  const 件 = (where: object) => prisma.attachment.findMany({
+    where: { projectId: c.projectId, ...where }, select: { ...附件列, createdAt: true, contractVersion: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+  const 签回 = await 件({ contractChangeId: c.id });
+  // 项目页「合同附件」传的件只有分类、没挂到哪份合同；这份合同以前签回的件挂了合同号
+  return { 签回: 签回.length > 0, 件们: 签回.length ? 签回 : await 件({ priceLogId: null, OR: [{ tag: "合同" }, ...(c.contractId ? [{ contractId: c.contractId }] : [])] }) };
+}
+
+/** 退完还剩；到账没确认、同一笔里混了别的币种 = 算不出，回 null */
+async function 退完(f: { projectId: string; amount: number; currency: string }, r: 回款行): Promise<退款账 | null> {
+  if (!r.confirmedAt || r.currency !== f.currency) return null;
+  const 退过 = (await prisma.entRefund.findMany({ where: { projectId: f.projectId, status: 退款状态们[1] }, select: { paymentId: true, amount: true, currency: true } }))
+    .filter((x) => 原到账编号(x.paymentId) === r.id);
+  if (退过.some((x) => x.currency !== f.currency)) return null;
+  const 已退 = 退过.reduce((n, x) => n + 分(x.amount), 0), 还剩 = 分(r.amount) - 已退 - 分(f.amount);
+  return 还剩 < 0 ? null : { 原到账: r.amount, 已退: 元(已退), 还剩: 元(还剩) };
+}
+
+/**
+ * 这个附件是不是待办上某一条摆出来的原件（T-1240）：看不到该客户的财务名单成员靠它打开。
+ * 只给看，删改照旧按附件接口原来的规矩；办过就收回。
+ */
+export async function 待办原件(me: SessionUser, id: string) {
+  if (!财务板块开着() || !能办("财务", me, await 读组织())) return null;
+  return 看全部(async () => {
+    const a = await prisma.attachment.findUnique({ where: { id } });
+    if (!a || a.returnedAt) return null;
+    if (a.paymentId) {
+      const r = await 读回款(a.paymentId);
+      if (!r || r.project.deletedAt || !凭证开着()) return null;
+      const 打开 = await 启用时间();
+      if (!r.confirmedAt) return 打开 && r.createdAt >= 打开 ? a : null;
+      const 退着 = await prisma.entRefund.findMany({ where: { projectId: r.projectId, status: 退款状态们[0] }, select: { paymentId: true } });
+      return 退着.some((f) => 原到账编号(f.paymentId) === r.id) ? a : null;
+    }
+    if (!a.projectId) return null;
+    const 变更们 = await prisma.entContractChange.findMany({ where: { projectId: a.projectId, status: { in: [变更状态们[0], 变更状态们[2]] }, project: { deletedAt: null } } });
+    for (const c of 变更们) if ((await 合同件们(c)).件们.some((x) => x.id === a.id)) return a;
+    return null;
+  });
+}
+
+/** 这笔还没确认的钱会冲到哪几段：同币种里按顺序填没收齐的（老单只看它归的那一份） */
+async function 到账段(me: SessionUser, r: 回款行): Promise<{ 段: 段数[]; 多出: number | null }> {
+  const 只段 = (段: 段数[]) => ({ 段, 多出: null });
+  const 情 = await 付款情况(me, r.projectId);
+  if (!情) return 只段([]);
+  const 币 = r.currency;
+  if (情.不自动判) return 只段([请核("换了币种结算", 币)]);
+  const 按 = 情.按币.find((b) => b.币种 === 币);
+  if (!情.段们.length) {
+    return 只段(按?.合同总额 != null ? [{ 段: "没分付款阶段", 币种: 币, 应收: 按.合同总额, 已收: 按.已收, 还差: null }] : [请核("没分付款阶段", 币)]);
+  }
+  const 归 = (await 老单吗(r.projectId)) ? 段归(r) : null;
+  const 同币 = 情.段们.filter((s) => s.currency === 币 && (!归 || 段归(s) === 归));
+  if (!同币.length) return 只段([请核("和付款阶段的币种不同", 币)]);
+  const 已冲 = new Map(Object.entries(按?.各段已冲 ?? {}).map(([id, n]) => [id, 分(n)]));
+  const 落: 段数[] = [];
+  let 剩 = 分(r.amount);
+  for (const s of 同币) {
+    const 取 = Math.min(剩, 分(s.amount ?? 0) - (已冲.get(s.id) ?? 0));
+    if (取 <= 0) continue;
+    落.push({ ...段们的数(s.name, 币, [换段(s)], 已冲), 本笔: 元(取) });
+    剩 -= 取;
+  }
+  if (!落.length) return { 段: [段们的数("各段都收齐了", 币, 同币.map(换段), 已冲)], 多出: 元(剩) };
+  if (落.length === 1 && !剩) delete 落[0].本笔;
+  return { 段: 落, 多出: 剩 ? 元(剩) : null };
+}
+
+/** 退的那笔到账现在冲在哪几段 */
+async function 退款段(me: SessionUser, projectId: string, paymentId: string): Promise<段数[]> {
+  const 卡 = await 读付款阶段卡(me, projectId);
+  if (!卡) return [];
+  const 冲 = 卡.回款.find((x) => x.id === paymentId)?.冲 ?? [];
+  return 冲.flatMap(({ stageId }) => {
+    const s = 卡.段们.find((x) => x.id === stageId);
+    if (!s) return [];
+    if (卡.不自动判) return [请核(s.name, s.currency)];
+    return [段们的数(s.name, s.currency, [{ id: s.id, 序: 0, 金额分: 分(s.amount), 币种: s.currency, 发货前要收: true, 质保金: false }], new Map([[s.id, 分(s.已冲)]]))];
+  });
+}
+
+export async function 读待办详情(me: SessionUser, 类: 面板类, id: string): Promise<待办详情 | null> {
+  if (!财务板块开着()) return null;
+  if (!能办("财务", me, await 读组织())) return { ok: false, error: "只有财务和系统管理员能看" };
+  const 号 = String(id ?? "");
+  return 看全部(async (): Promise<待办详情> => {
+    if (类 === "到账") {
+      const r = await 读回款(号);
+      if (!r || r.project.deletedAt || r.confirmedAt) return 办过;
+      return { ok: true, ...空, ...(await 款信息(r)), 现: { 金额: r.amount, 币种: r.currency }, 原件叫: "到账凭证", ...(await 到账段(me, r)) };
+    }
+    if (类 === "退款") {
+      const f = await prisma.entRefund.findUnique({ where: { id: 号 }, include: { project: { select: { deletedAt: true } } } });
+      if (!f || f.project.deletedAt || f.status !== 退款状态们[0]) return 办过;
+      const 原 = 原到账编号(f.paymentId), r = await 读回款(原);
+      return { ok: true, ...空, 原件: [], ...(r ? await 款信息(r) : {}), 现: { 金额: f.amount, 币种: f.currency }, 原件叫: "退的那笔到账的凭证", 段: await 退款段(me, f.projectId, 原), 原因: f.reason, 退款账: r ? await 退完(f, r) : null };
+    }
+    if (类 !== "合同") return 办过;
+    const c = await prisma.entContractChange.findUnique({ where: { id: 号 }, include: { project: { select: { deletedAt: true, currency: true, ...合同格列 } } } });
+    if (!c || c.project.deletedAt || (c.status !== 变更状态们[0] && c.status !== 变更状态们[2])) return 办过;
+    const { 签回, 件们 } = await 合同件们(c);
+    const 重审 = c.status === 变更状态们[2];
+    const 现额 = 重审 ? c.signedAmount : c.newAmount, 现币 = (重审 ? c.signedCurrency : c.newCurrency) ?? c.oldCurrency;
+    let 合计: 合计们 | undefined;
+    if (c.kind === "补充协议" && 现额 != null && 现币) {
+      const 们 = await prisma.entProjectContract.findMany({ where: { projectId: c.projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+      合计 = { 原: 合计合同(们, c.project).分币种, 后: 合计合同(改后合同们(们, { ...c, newAmount: 现额, newCurrency: 现币 }), c.project).分币种 };
+    }
+    return {
+      ok: true, ...空, 原因: c.reason, 段: [], 种类: c.kind, 合计,
+      现: { 金额: 现额, 币种: 现币, 看到的: c.status as 变更状态 },
+      原件叫: 签回 ? "签回的件" : "项目里的合同附件",
+      原件: 件们.map(({ createdAt, contractVersion, ...a }) => ({ ...a, 注: !签回 ? `${北京日(createdAt)} 传` : contractVersion != null ? `第 ${contractVersion} 版` : undefined })),
+    };
+  });
+}

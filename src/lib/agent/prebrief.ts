@@ -54,7 +54,7 @@ import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
 import { 字段权限of } from "@/lib/enterprise/field-perm";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
-import { 项目金额遮 } from "@/lib/project/amount-mask";
+import { 项目金额遮 } from "@/lib/project/amount-mask"; import { 客户材料金额遮 } from "@/lib/agent/customer-money-mask";
 import { 抹金额 } from "@/lib/ai-card-money";
 
 export type 战前速览 = {
@@ -334,8 +334,8 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
       const 权限行们 = await 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ...权限项目选 } }));
       const 组织 = await 权限组织();
       for (const r of 权限行们) if (await 创建人只读看带豁免(prisma, 会话人, 带已加入(r), 组织)) 挡掉项目.add(r.id);
-      for (const r of 权限行们) if (项目金额遮(会话人, 组织, { ownerId: r.ownerId, creatorId: r.creatorId, pooledAt: r.pooledAt, 已加入: 带已加入(r).已加入 })) 金额遮 = true;
     }
+    金额遮 = await 客户材料金额遮(会话人, customer.id, customer.followUps.map((f) => f.id)); // 按客户进入：同智能总结的判断（E-1266）
     const 可列 = 初筛.filter((p) => !挡掉项目.has(p.id));
     展示项目 = 可列.slice(0, 项目最多);
     没列项目 = 可列.slice(项目最多).map((p) => p.id);

@@ -164,7 +164,7 @@ it("开跑前先问扣几次；点「开始」才发请求，流式展开到完�
 
   await page.getByRole("button", { name: "存进客户" }).click();
   await page.getByRole("button", { name: "存到「Lumora GmbH」" }).click();
-  await page.getByRole("button", { name: "✓ 已存进「Lumora GmbH」" }).waitFor();
+  await page.getByRole("button", { name: "已存进「Lumora GmbH」" }).waitFor();
   expect(await page.evaluate(() => (window as unknown as { __存: unknown[] }).__存)).toEqual([["c-9", "Lumora Trading GmbH"]]);
   // 新建那一栏把查到的邮箱填好了
   await page.close();
@@ -310,7 +310,9 @@ it("粘贴询盘邮件（第二期）：粘原文当场认出发件人 / IP / �
     "SPF 通过、DKIM 通过",
     "+971 4 123 4567",
   ]);
-  expect(await page.textContent(".mp-note")).toContain("原文不上传");
+  // UI-1226-己：说明并成一行淡字、只留主钮（关用右上角），识别结果直接列在下面不套框
+  expect(await page.textContent(".mp-help")).toContain("原文不上传");
+  expect(await page.getByRole("button", { name: /^取\s*消$/ }).count()).toBe(0);
   await page.setViewportSize({ width: 380, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= 380)).toBe(true);
   await 带上.click();
@@ -495,7 +497,7 @@ it("存进客户没存上：原因就地写在按钮下面（alert），不弹�
   expect(await page.locator(".ant-message-notice").count()).toBe(0);
   await page.evaluate(() => ((window as unknown as { __存不行: string | null }).__存不行 = null));
   await page.getByRole("button", { name: "存到「Lumora GmbH」" }).click();
-  await page.getByRole("button", { name: "✓ 已存进「Lumora GmbH」" }).waitFor();
+  await page.getByRole("button", { name: "已存进「Lumora GmbH」" }).waitFor();
   expect(await page.getByRole("alert").filter({ hasText: "没存上" }).count()).toBe(0);
   await page.close();
 }, 30_000);
