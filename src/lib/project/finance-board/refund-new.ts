@@ -19,6 +19,7 @@ import { 原到账编号 } from "./money";
 import { 老单吗 } from "./stage-db";
 import { 读能退, 缺话 } from "./stage-view-db";
 import { 退款话, type 退款操作人 } from "./refund-db";
+import { 退款办结 } from "@/lib/enterprise/notice-settle";
 
 type Tx = Prisma.TransactionClient;
 type 结果 = { ok: true; projectId: string } | { ok: false; error: string };
@@ -115,6 +116,7 @@ async function 结掉(me: 退款操作人, refundId: string, x: { 状态: "已�
     return { ok: true, projectId: p.id };
   });
   const r = await (财 ? 按身份写("财务", me, org, 做, [单0.projectId]) : 做());
+  if (r.ok) await 退款办结(id);
   return r.ok ? { ...r, 发起人: 单0.byUserId, 单号: id } : r;
 }
 

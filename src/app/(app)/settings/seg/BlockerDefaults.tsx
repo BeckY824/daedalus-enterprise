@@ -1,9 +1,11 @@
 "use client";
 
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, Select } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import { 存卡点默认Action } from "@/app/(app)/projects/blocker-actions";
 import { 卡点类型们, 影响等级们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 存法 } from "./project-shared";
@@ -22,9 +24,13 @@ export default function BlockerDefaultsCard({
 }) {
   const [类型, set类型] = useState(默认.默认类型);
   const [影响, set影响] = useState(默认.默认影响);
-  const 改了 = 类型 !== 默认.默认类型 || 影响 !== 默认.默认影响;
-  useDirtyMark("seg-blocker-defaults", 改了 ? 1 : 0);
-  const 保存 = () => 存(() => 存卡点默认Action({ 默认类型: 类型, 默认影响: 影响 }));
+  const [底, 记存] = useSaved(默认);
+  const 改了 = 类型 !== 底.默认类型 || 影响 !== 底.默认影响;
+  const 保存 = () => 存记(() => 存(() => 存卡点默认Action({ 默认类型: 类型, 默认影响: 影响 })), () => 记存({ ...默认, 默认类型: 类型, 默认影响: 影响 }));
+  useDirtyMark("seg-blocker-defaults", 改了 ? 1 : 0, {
+    名: "卡点默认值", 存: () => 保存(),
+    弃: () => { set类型(底.默认类型); set影响(底.默认影响); },
+  });
   const 行 = { display: "flex", gap: 8, alignItems: "center", marginBottom: 8, flexWrap: "wrap" as const };
 
   return (
@@ -41,7 +47,7 @@ export default function BlockerDefaultsCard({
         <Select data-set-id="project.block_impact" aria-label="默认影响" style={{ width: 160 }} disabled={!!挡} value={影响} onChange={set影响} options={影响等级们.map((t) => ({ value: t, label: t }))} />
       </div>
       {!挡 && (
-        <WhyOff why={!改了 && 没改话}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={保存}>保存</SaveButton></WhyOff>
+        <CardSave><WhyOff why={!改了 && 没改话}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={保存}>保存</SaveButton></WhyOff></CardSave>
       )}
     </Card>
   );

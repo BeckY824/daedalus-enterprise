@@ -1,12 +1,15 @@
 "use client";
 
+import { useSaved } from "@/lib/settings-draft";
+import { CardSave } from "./SaveBar";
 import { 规则名话 } from "@/lib/enterprise/rules-table";
 import { useSettingsNote } from "./InlineNote";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDirtyMark } from "@/lib/settings-dirty";
-import { Button, Card, InputNumber, Popconfirm, Segmented, Switch, Tag } from "antd";
+import { Button, Card, InputNumber, Segmented, Switch, Tag } from "antd";
+import { useConsequence } from "@/components/ConsequenceDialog";
 import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收暂停动作, type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
 // lead-assign 那边连着库，这里只拿类型
 import type { 参与状态 } from "@/lib/enterprise/lead-assign";
@@ -15,6 +18,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { 真回车 } from "@/lib/enter-key";
+import LeadAssignFilter, { 不筛, 筛名单, type 名单条件 } from "./LeadAssignFilter";
 
 const 参与选项: 参与状态[] = ["允许", "暂停", "禁止"];
 /** 和 assign-eta.ts 估算说明 同一句（那边连着库，这里不 import 值） */
@@ -64,14 +68,18 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
   // 通知里的「确认恢复」链到这里并高亮那一行（?highlight=<userId>），不另做弹框页
   const 高亮 = useSearchParams().get("highlight");
   const 高亮行 = useRef<HTMLTableRowElement | null>(null);
+  const [条件, set条件] = useState<名单条件>(不筛);
   useEffect(() => { 高亮行.current?.scrollIntoView?.({ block: "center" }); }, [高亮]);
   // 回收次数上限设置块的草稿
   const [上限草稿, set上限草稿] = useState<{ 超时: number | null; 沉睡: number | null; 能自领公海: boolean } | null>(null);
   // 回收次数上限、配额框改了还没存：离开这一组先弹离开提示
   // 上限草稿与现值逐项相同（改了又改回去）不算脏
-  const 上限脏 = !!上限草稿 && !!回收上限 && (上限草稿.超时 !== 回收上限.超时 || 上限草稿.沉睡 !== 回收上限.沉睡 || 上限草稿.能自领公海 !== 回收上限.能自领公海);
-  useDirtyMark("quota-recycle-cap", (上限脏 ? 1 : 0) + Object.keys(草稿).length);
-  const 上限值 = 上限草稿 ?? (回收上限 ? { 超时: 回收上限.超时, 沉睡: 回收上限.沉睡, 能自领公海: 回收上限.能自领公海 } : null);
+  const [上限底, 记上限] = useSaved(回收上限 ? { 超时: 回收上限.超时, 沉睡: 回收上限.沉睡, 能自领公海: 回收上限.能自领公海 } : null);
+  const 上限脏 = !!上限草稿 && !!上限底 && (上限草稿.超时 !== 上限底.超时 || 上限草稿.沉睡 !== 上限底.沉睡 || 上限草稿.能自领公海 !== 上限底.能自领公海);
+  useDirtyMark("quota-recycle-cap", 上限脏 ? 1 : 0, { 名: "回收次数上限", 存: () => 存上限(), 弃: () => set上限草稿(null) });
+  // 配额格是行内改（离开格子就存）：只管离开提示，浮条不接
+  useDirtyMark("quota-inline", Object.keys(草稿).length);
+  const 上限值 = 上限草稿 ?? 上限底;
 
   const 清 = (id: string) => {
     set草稿(({ [id]: _, ...别的 }) => 别的);
@@ -80,21 +88,23 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
   const 跑 = async (id: string, f: () => Promise<{ ok: boolean; error?: string }>, 成了: string) => {
     set忙(id);
     let ok = false;
+    let 因 = "没改成，请稍后再试";
     try {
       const r = await f();
       ok = r.ok;
-      if (!r.ok) 就地.error(r.error ?? "没改成，请稍后再试");
+      if (!r.ok) 就地.error((因 = r.error ?? 因));
       else 就地.success(成了);
     } catch (出错) {
-      就地.error(动作出错话(出错, "没改成，请稍后再试"));
+      就地.error((因 = 动作出错话(出错, 因)));
     } finally {
       set忙(null);
       // 成了：草稿和新数据同一个过渡里换，新数据到了才一起显示。
       // 没成：配额格马上退回页面上的值（单格、错误提示就在旁边，退回后与页面一致、不留脏标记）；
       // 回收上限块是三项一起填的，保存失败要保留草稿和脏标记，别冲掉用户刚填的
-      if (ok) 开始刷新(() => { router.refresh(); 清(id); if (id === "__cap") set上限草稿(null); });
+      if (ok) 开始刷新(() => { router.refresh(); 清(id); });
       else if (id !== "__cap") 清(id);
     }
+    return ok ? { ok: true } : { ok: false, error: 因 };
   };
 
   const 存配额 = (r: 分配情况[number]) => {
@@ -105,19 +115,28 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
   };
 
   const 存上限 = () => {
-    if (!上限草稿 || 忙 || 刷新中) return;
-    void 跑("__cap", () => 存回收上限设置(上限草稿), "回收次数上限存好了");
+    if (!上限草稿 || 忙 || 刷新中) return { ok: false, error: "上一下还在存" };
+    const 交 = 上限草稿;
+    return 跑("__cap", () => 存回收上限设置(交), "回收次数上限存好了").then((r) => {
+      if (r.ok) {
+        记上限(交);
+        set上限草稿((x) => (x === 交 ? null : x));
+      }
+      return r;
+    });
   };
 
+  const [问后果, 后果框] = useConsequence();
   const 回收暂停格 = (userId: string, name: string, 停: { 本月次数: 回收次数; 能确认恢复: boolean; 由: "直属上级" | "系统管理员" }) => (
     <span className="org-recycle-paused-row">
       <Tag color="error" className="org-recycle-tag" data-testid={`org-lead-recycle-paused-${userId}`}
         title={`本月被系统收回：超时 ${停.本月次数.超时} 次、沉睡 ${停.本月次数.沉睡} 次`}>暂停（回收次数已满）</Tag>
       {停.能确认恢复 ? (
-        <Popconfirm title={`确认恢复「${name}」？`} description="恢复后本月从现在起重新计数" okText="确认恢复" cancelText="取消"
-          disabled={忙 !== null || 刷新中} onConfirm={() => 跑(userId, () => 解除回收暂停动作(userId), `${name} 已恢复，本月从现在起重新计数`)}>
-          <Button size="small" type="link" disabled={忙 !== null || 刷新中} data-testid={`org-lead-recycle-resume-${userId}`}>确认恢复</Button>
-        </Popconfirm>
+        <Button data-set-id="quota.act.leadassigncard1" size="small" type="link" disabled={忙 !== null || 刷新中} data-testid={`org-lead-recycle-resume-${userId}`} onClick={() => void 问后果({
+          题: `确认恢复「${name}」？`,
+          后果: [{ 标: "之后", 话: "恢复后本月从现在起重新计数" }],
+          是: "确认恢复", 危: false, 做: () => 跑(userId, () => 解除回收暂停动作(userId), `${name} 已恢复，本月从现在起重新计数`),
+        })}>确认恢复</Button>
       ) : (
         <span className="muted" data-testid={`org-lead-recycle-wait-${userId}`}>等{停.由}确认</span>
       )}
@@ -136,9 +155,10 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
   );
   // 成员表里一个人都没有、只为表外暂停的人摆出来：不摆空表和配额说明
   const 不摆表 = !!仅回收暂停 || (rows.length === 0 && 表外暂停们.length > 0);
+  const 筛出 = 筛名单(rows, 条件);
 
   return (
-    <Card id="lead-assign" title={仅回收暂停 ? "回收次数上限" : "线索分配"} data-testid="org-lead-assign" data-set-find="配额">
+    <Card id="lead-assign" title={仅回收暂停 ? "回收次数上限" : "分配上限"} data-testid="org-lead-assign" data-set-find="配额">
       {/* 11-21 r30：这句原放在卡片头右侧 extra，390 宽把标题挤成「线.」→ 挪进正文第一行 */}
       {仅回收暂停 ? null : 只拨暂停 ? <p className="muted" data-testid="org-lead-pause-only">你能暂停 / 恢复；「禁止」只有系统管理员能改</p>
         : !能改参与 && <p className="muted">参与状态只有系统管理员能改（市场管理能暂停 / 恢复）</p>}
@@ -161,7 +181,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
             <Switch data-set-id="quota.recycle_cap.self_claim" size="small" aria-label="暂停期间可自己去公海领" disabled={!回收上限.能改} checked={上限值.能自领公海}
               onChange={(v) => set上限草稿({ ...上限值, 能自领公海: v })} data-testid="org-recycle-cap-self-claim" />
             {回收上限.能改
-              ? <WhyOff why={!上限草稿 && 没改话}><Button data-set-id="quota.act.leadassigncard2" size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={存上限} data-testid="org-recycle-cap-save">保存</Button></WhyOff>
+              ? <CardSave><WhyOff why={!上限草稿 && 没改话}><Button data-set-id="quota.act.leadassigncard2" size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={() => void 存上限()} data-testid="org-recycle-cap-save">保存</Button></WhyOff></CardSave>
               : <span className="muted" data-testid="org-recycle-cap-readonly">只有系统管理员能改</span>}
           </span>
         </div>
@@ -197,55 +217,32 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
       )}
       {!不摆表 && <>
       <p className="muted org-lead-eta-note" data-testid="org-lead-eta-note">「前面约几条」= 按自动分配挑人的规则、按现在的数估的再分几条轮到他。{估算说明}。</p>
-      <div style={{ overflowX: "auto" }}>
+      <LeadAssignFilter 条件={条件} 改={set条件} 筛出={筛出.length} 共={rows.length} />
+      <div className="org-lead-list">
         <table className="org-field-perm org-lead-assign">
           <thead>
             <tr>
               <th>姓名</th>
+              <th>部门路径</th>
               <th>业务线</th>
-              <th>{没限额 ? "本月已分" : "本月已分 / 配额"}</th>
-              <th>当前持有</th>
               <th>参与自动分配</th>
+              <th>本月已分</th>
+              {没限额 ? null : <th>配额</th>}
+              <th>当前持有</th>
               <th title={估算说明}>前面约几条</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => {
+            {筛出.map((r) => {
               const 满 = !不限额 && r.配额 !== null && r.已分 >= r.配额;
               return (
                 <tr key={r.userId} data-testid={`org-lead-assign-${r.userId}`} ref={r.userId === 高亮 ? 高亮行 : undefined}
                   className={r.userId === 高亮 ? "org-lead-assign-highlight" : undefined}
                   data-highlight={r.userId === 高亮 ? "1" : undefined}>
                   <th scope="row"><span className="org-lead-assign-name" title={r.name}>{r.name}</span></th>
-                  <td>{r.line ?? "两边都做"}</td>
-                  <td>
-                    <span className="org-lead-assign-quota">
-                      <span>{r.已分}{r.另补 > 0 && <span className="muted" title="判无效补发的，不算进本月已分、不影响轮转" data-testid={`org-lead-extra-${r.userId}`}>（另补 {r.另补}）</span>}{r.夜间 > 0 && <span className="muted" data-testid={`org-lead-night-${r.userId}`}>（其中夜间、休息日 {r.夜间}）</span>}{没限额 ? "" : " /"}</span>
-                      {没限额 ? null : r.能设配额 ? (
-                        <InputNumber data-set-id="quota.person" size="small" min={0} max={10000} precision={0} placeholder="没填" style={{ width: 84 }}
-                          aria-label={`${r.name} 的每月配额`} disabled={不限额 || 忙 === r.userId || 刷新中}
-                          title={不限额 ? "现在不设配额，配额不起作用" : undefined}
-                          value={r.userId in 草稿 ? 草稿[r.userId] : r.设的配额}
-                          onChange={(v) => set草稿((d) => ({ ...d, [r.userId]: typeof v === "number" ? v : null }))}
-                          onBlur={() => 存配额(r)} onPressEnter={(e) => 真回车(e) && 存配额(r)} />
-                      ) : (
-                        <span className={不限额 ? "muted" : undefined}>{r.设的配额 ?? 空值符}</span>
-                      )}
-                      {!不限额 && r.加额 > 0 && (
-                        <span className="muted" title={`本月有 ${r.加额} 条线索最终判成无效，配额多给 ${r.加额} 条，下月清零`} data-testid={`org-lead-bonus-${r.userId}`}>
-                          +{r.加额}
-                        </span>
-                      )}
-                      {满 && <Tag color="warning" style={{ marginInlineEnd: 0 }}>满额</Tag>}
-                      {r.待补 > 0 && (
-                        <span className="muted" title={`有 ${r.待补} 条待补（分给他的线索最终判了无效、或他豁免记的），下一条自动分配优先补发给他（补发不算本月已分），用掉为止`} data-testid={`org-lead-makeup-${r.userId}`}>
-                          待补 {r.待补}
-                        </span>
-                      )}
-                    </span>
-                  </td>
-                  <td>{r.持有}{(r.待认领 ?? 0) > 0 ? <sup className="muted" title={`另有 ${r.待认领} 个待认领，不算持有`} data-testid={`org-lead-pending-${r.userId}`}> 待认领 {r.待认领}</sup> : null}</td>
-                  <td>
+                  <td data-label="部门" className="org-lead-dept" data-testid={`org-lead-dept-${r.userId}`}>{r.部门路径 || 空值符}</td>
+                  <td data-label="业务线">{r.line ?? "两边都做"}</td>
+                  <td data-label="参与自动分配" className="org-lead-part">
                     {r.只看某人 ? <span className="muted" data-testid={`org-lead-watch-${r.userId}`}>不参与：设了「只看某人」，不分给他</span> : (() => {
                       const 现在 = r.userId in 拨了 ? 拨了[r.userId] : r.参与状态;
                       const 不能动 = !r.能改参与 || 忙 !== null || 刷新中;
@@ -280,14 +277,49 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
                       <span className="muted" style={{ marginInlineStart: 8 }} data-testid={`org-lead-noquota-${r.userId}`}>没填配额，不参与自动分配</span>
                     )}
                   </td>
-                  <td className="org-lead-eta" data-testid={`org-lead-eta-${r.userId}`} title={r.轮到 ? 估算说明 : undefined}>{轮到格(r.轮到)}</td>
+                  <td data-label="本月已分">
+                    <span className="org-lead-assign-quota">
+                      <span>{r.已分}{r.另补 > 0 && <span className="muted" title="判无效补发的，不算进本月已分、不影响轮转" data-testid={`org-lead-extra-${r.userId}`}>（另补 {r.另补}）</span>}{r.夜间 > 0 && <span className="muted" data-testid={`org-lead-night-${r.userId}`}>（其中夜间、休息日 {r.夜间}）</span>}</span>
+                      {满 && <Tag color="warning" style={{ marginInlineEnd: 0 }}>满额</Tag>}
+                      {r.待补 > 0 && (
+                        <span className="muted" title={`有 ${r.待补} 条待补（分给他的线索最终判了无效、或他豁免记的），下一条自动分配优先补发给他（补发不算本月已分），用掉为止`} data-testid={`org-lead-makeup-${r.userId}`}>
+                          待补 {r.待补}
+                        </span>
+                      )}
+                    </span>
+                  </td>
+                  {没限额 ? null : (
+                  <td data-label="配额">
+                    <span className="org-lead-assign-quota">
+                      {r.能设配额 ? (
+                        <InputNumber data-set-id="quota.person" size="small" min={0} max={10000} precision={0} placeholder="没填" style={{ width: 84 }}
+                          aria-label={`${r.name} 的每月配额`} disabled={不限额 || 忙 === r.userId || 刷新中}
+                          title={不限额 ? "现在不设配额，配额不起作用" : undefined}
+                          value={r.userId in 草稿 ? 草稿[r.userId] : r.设的配额}
+                          onChange={(v) => set草稿((d) => ({ ...d, [r.userId]: typeof v === "number" ? v : null }))}
+                          onBlur={() => 存配额(r)} onPressEnter={(e) => 真回车(e) && 存配额(r)} />
+                      ) : (
+                        <span className={不限额 ? "muted" : undefined}>{r.设的配额 ?? 空值符}</span>
+                      )}
+                      {!不限额 && r.加额 > 0 && (
+                        <span className="muted" title={`本月有 ${r.加额} 条线索最终判成无效，配额多给 ${r.加额} 条，下月清零`} data-testid={`org-lead-bonus-${r.userId}`}>
+                          +{r.加额}
+                        </span>
+                      )}
+                    </span>
+                  </td>
+                  )}
+                  <td data-label="当前持有">{r.持有}{(r.待认领 ?? 0) > 0 ? <sup className="muted" title={`另有 ${r.待认领} 个待认领，不算持有`} data-testid={`org-lead-pending-${r.userId}`}> 待认领 {r.待认领}</sup> : null}</td>
+                  <td className="org-lead-eta" data-label="前面约几条" data-testid={`org-lead-eta-${r.userId}`} title={r.轮到 ? 估算说明 : undefined}>{轮到格(r.轮到)}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
+        {筛出.length === 0 && rows.length > 0 && <p className="muted" data-testid="org-lead-none">没有符合的人，改一下搜索或筛选</p>}
       </div>
       </>}
+      {后果框}
     </Card>
   );
 }

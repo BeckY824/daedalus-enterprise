@@ -166,9 +166,11 @@ export async function 联系人分类附件数(db: PrismaClient, contactIds: str
 }
 
 /** 企业版项目附件分格（合同 / 方案 / 验收报告 / 其它，10-31；验收报告 11-08 M-必填-11）：这个项目每格几个。没分类的老附件算其它（同 分类条件） */
-export async function 项目分类附件数(db: PrismaClient, projectId: string, /** 只数这个人传的 */ 传的人?: string, 不数签好件 = false): Promise<{ 合同: number; 方案: number; 验收报告: number; 其它: number }> {
+export async function 项目分类附件数(db: PrismaClient, projectId: string, /** 只数这个人传的 */ 传的人?: string, /** 看不了合同就不数改合同的签好件；项目上真有签好件才问，没有不多发查询 */ 看不了签好件?: () => Promise<boolean>): Promise<{ 合同: number; 方案: number; 验收报告: number; 其它: number }> {
   const x = { 合同: 0, 方案: 0, 验收报告: 0, 其它: 0 };
-  for (const g of await db.attachment.groupBy({ by: ["tag"], where: { projectId, paymentId: null, invoiceId: null, ...不带同意截图, ...(传的人 ? { userId: 传的人 } : {}), ...(不数签好件 ? { contractChangeId: null } : {}) }, _count: { _all: true } })) {
+  const 组 = await db.attachment.groupBy({ by: ["tag", "contractChangeId"], where: { projectId, paymentId: null, invoiceId: null, ...不带同意截图, ...(传的人 ? { userId: 传的人 } : {}) }, _count: { _all: true } });
+  const 不数 = !!看不了签好件 && 组.some((g) => g.contractChangeId) && (await 看不了签好件());
+  for (const g of 不数 ? 组.filter((g) => !g.contractChangeId) : 组) {
     x[g.tag === "合同" || g.tag === "方案" || g.tag === "验收报告" ? g.tag : "其它"] += g._count._all;
   }
   return x;

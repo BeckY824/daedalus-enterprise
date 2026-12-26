@@ -16,12 +16,12 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { ConfigProvider, Select, Input, Checkbox, Button, Space, App } from "antd";
+import { ConfigProvider, Select, Input, Checkbox, Button, Space } from "antd";
 import PlanProjectPick from "@/components/PlanProjectPick";
 import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
 import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
-import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
+import { CheckOutlined, CloseOutlined, RightOutlined } from "@/components/icons";
 import { motion } from "motion/react";
 import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/components/ProposalCandidates";
 import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-store";
@@ -31,7 +31,7 @@ import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附�
 import { 取走名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 传附件 } from "@/lib/attachment-upload";
 import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, 线索卡地址, type Proposal, type 线索待确认格, type 区域去处, 线索号码种类, 线索号码行 } from "@/lib/agent/proposals";
-import { 联系方式格, ShotThumb, Field, useViewAs, 找对话框 } from "@/components/ProposalCardParts";
+import { 联系方式格, ShotThumb, Field, useViewAs, 找对话框, 删除走申请话 } from "@/components/ProposalCardParts";
 import { 认出备注里的号码 } from "@/lib/enterprise/remark-numbers";
 import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib/enterprise/assign-line";
 import { useCreateLineLock } from "@/app/(app)/customers/use-line-lock";
@@ -72,7 +72,7 @@ import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } f
 import ReplyWindowInput from "@/components/ReplyWindowInput";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 给人看的错 } from "@/lib/action-error";
-import { useFormDraft } from "@/components/FormDraft"; import { 真回车 } from "@/lib/enter-key";
+import { useFormDraft } from "@/components/FormDraft"; import { 真回车 } from "@/lib/enter-key"; import { useConsequence } from "@/components/ConsequenceDialog";
 
 // 项目类卡的格子（11-01 速度闸门）：AI 面板每一页都在，这块只有项目卡用到，出卡时才去拿，不进每页首屏
 const ProjectProposalFields = dynamic(() => import("@/components/ProjectProposalFields").catch(() => ({ default: () => null })), { ssr: false });
@@ -169,8 +169,6 @@ export const 自动分整句 = (n: number, 清单 = false) => (清单 ? `其中 
 /** 老商机卡上那句（和 dashboard/apply.ts 拦下时回的话同一个意思） */
 const 商机卡停用话 = "这里商机已并入项目，这张老建议卡不能再确认：请到项目页把项目推到商机阶段";
 
-/** 删客户卡开着删除申请、本人不是系统管理员（T-1087）：确认后只是提申请，撤回在客户页头和删除申请页 */
-const 删除走申请话 = "提交申请，系统管理员同意后才删；处理前可撤回";
 export default function ProposalCard({
   proposal,
   记号,
@@ -200,8 +198,7 @@ export default function ProposalCard({
   const b = useBusiness();
   const 渠道名们 = useContext(新线索来源);
   const 要下一步 = useContext(新线索要下一步);
-  const { modal: 弹框 } = App.useApp();
-  const 企 = useContext(新线索企业);
+  const [问后果, 后果框] = useConsequence(); const 企 = useContext(新线索企业);
   const 取线锁 = useCreateLineLock(!!企); // 1212A-70：别线置灰；市场成员按分配方式（E-1535）
   /* 三个档案字段叫什么、「职位」那一格有哪些选项，跟着业务配置走（通用版 vs 教培预设） */
   const 字段表 = 可改字段表(b);
@@ -385,8 +382,7 @@ export default function ProposalCard({
     void 提交();
   }
 
-  /** 卡上记项目进程还没回来：整张卡按「写入中」锁住（输入框、换客户、确认、忽略） */
-  const 记进程中 = (忙: boolean) => set状态((s) => (忙 ? "saving" : s === "saving" ? "idle" : s));
+  const 记进程中 = (忙: boolean) => set状态((s) => (忙 ? "saving" : s === "saving" ? "idle" : s)); // 卡上记项目进程没回来时，整张卡按「写入中」锁住
 
   async function 提交(记到客户?: string, 首联?: { 联系人Id?: string; 记进程?: boolean }): Promise<boolean | "跳过"> {
     const 自动 = 自动提交中.current;
@@ -394,7 +390,7 @@ export default function ProposalCard({
     // T-0548：选终止保存前确认一次（终止 = 线索流失，之后不能记沟通）
     if (!自动 && 终止免下一步) {
       const 客户名 = draft.kind === "add_lead" && draft.name ? `「${draft.name}」` : "";
-      const 确认了 = await new Promise<boolean>((done) => 弹框.confirm({ title: `确认终止这条线索${客户名}？`, content: 终止确认话, okText: "确认终止", cancelText: "再想想", onOk: () => done(true), onCancel: () => done(false) }));
+      const 确认了 = await 问后果({ 题: `确认终止这条线索${客户名}？`, 后果: [{ 标: "之后", 级: "危", 话: 终止确认话 }], 是: "确认终止", 否: "再想想", 做: () => undefined });
       if (!确认了) { setErr("已取消终止，没写"); return "跳过"; } // 人自己点了「再想想」：不算没写进去，批量清单里记成跳过
     }
     const 交时号码签 = 号码签;
@@ -1269,6 +1265,7 @@ export default function ProposalCard({
         <span className="prop-note">{提示 || <Shortcut>确认前不会写入任何数据 · ⌘↵</Shortcut>}</span>
       </div>
       )}
+      <span className="u-contents" onKeyDown={(e) => e.stopPropagation()}>{后果框}</span>{/* ⌘↵ 在框里别冒到卡上再确认一次 */}
     </motion.div>
   );
 }

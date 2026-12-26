@@ -32,7 +32,7 @@ describe("待分配新线索那一行", () => {
     // 旧数据没有 最早At：照摆服务端写好的短串
     expect(渲({ 条数: 1, 最早: "11-20 16:00" })).toContain('<span class="home-cth-todo-time">11-20 16:00</span>');
     expect(html).toContain('href="/leads?f=await-assign"');
-    expect(html).toContain("去分配 ›");
+    expect(html).toMatch(/去分配 <span[^>]*anticon-right/);
     expect(html).toContain('class="home-cth-todo" role="status" data-testid="home-await-assign" data-pill="await"');
     // 方案 C：说明收进 ⓘ（sc-info 按钮），除它以外不许有按钮、不许有关闭
     expect(html.replace(/<button[^>]*class="sc-info"[\s\S]*?<\/button>/, "")).not.toMatch(/<button|关闭/);

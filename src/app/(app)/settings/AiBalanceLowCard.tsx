@@ -1,6 +1,7 @@
 "use client";
 
 /** 设置 → AI 接入「余额低于多少时提醒」（企业版，T-0925，空 = 关）。打开时自己取一遍；看不了的人取到 null，整块不出现；没读到写一句 */
+import { CardSave, DirtyMark } from "./SaveBar";
 import { useEffect, useState } from "react";
 import { Flex, Input } from "antd";
 import SaveButton from "@/components/SaveButton";
@@ -56,7 +57,8 @@ export default function AiBalanceLowCard() {
       <Flex gap={8} align="center" wrap>
         <Input data-set-id="ai.balance_low" aria-label="余额低于多少积分时提醒" inputMode="numeric" value={字} onChange={(e) => set字(e.target.value)} status={错 ? "error" : undefined} aria-invalid={!!错} aria-describedby={错 ? "ai-balance-low-err" : undefined} placeholder="不提醒" className="ai-balance-low-num" />
         <span className="muted">积分</span>
-        <WhyOff why={错 ?? (没改 && 没改话)}><SaveButton disabled={没改 || !!错} 未存={!没改} 做={存}>保存</SaveButton></WhyOff>
+        <DirtyMark k="ai-balance-low" n={没改 ? 0 : 1} 动作={{ 名: "余额提醒", 存: () => (错 ? { ok: false, error: 错 } : 存()), 弃: () => set字(现.线 === null ? "" : String(现.线)) }} />
+        <CardSave><WhyOff why={错 ?? (没改 && 没改话)}><SaveButton disabled={没改 || !!错} 未存={!没改} 做={存}>保存</SaveButton></WhyOff></CardSave>
       </Flex>
       {错 && <p id="ai-balance-low-err" className="mcp-hint" role="alert">{错}</p>}
       {!现.能查 ? <p className="mcp-hint">当前服务商查不到余额</p> : 现.查不到 && <p className="mcp-hint" role="status">没查到余额，现在提醒不了。要用团队管理员的 Key 才查得到</p>}

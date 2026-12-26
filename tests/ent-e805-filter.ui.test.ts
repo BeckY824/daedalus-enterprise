@@ -4,7 +4,7 @@
  *   - 筛了：按钮写「全部交给（筛出 N 位）」「平均移交（筛出 N 位）」，预览写明线索 / 渠道 / 别人客户上的不动；确认带筛选条件（不带客户名单）
  *   - 清空后按钮回到原样；≤767 级别不占列、客户名后面一个小标签（没填不显示）
  */
-import { 读全局样式 } from "./css-read";
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -47,7 +47,9 @@ async function 开(width: number, bundle: string): Promise<{ page: Page; errors:
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://src.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+  await page.goto("http://src.test"); await page.addStyleTag({ content: 读全局样式() });
+  // 手机一行一张卡写在页面自己的样式里，不带上量到的是没有真页面会出现的挤表格
+  await page.addStyleTag({ content: 读样式文件("(app)/projects/handover/handover.css") }); await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as Record<string, () => void>).__go());
   return { page, errors };
 }
@@ -114,6 +116,8 @@ it("筛了点「全部交给（筛出 N 位）」：后果框写明不动的、�
 
 it("390 宽：级别不占列，客户名后面是级别小标签（没填不显示）；不横滚", async () => {
   const { page, errors } = await 开(390, 有候选);
+  // 实操抓到的：接手人列写死 280，手机上客户名那一列只剩 0 宽
+  expect(await page.locator(".ls-ho-name > a").first().evaluate((el) => el.getBoundingClientRect().width)).toBeGreaterThan(60);
   try {
     await page.locator(".ant-table-tbody tr.ant-table-row").first().waitFor();
     expect(await page.locator(".ant-table-thead th").allInnerTexts()).not.toContain("级别");

@@ -30,6 +30,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   coach_scope: 值(undefined, undefined, undefined), // 教练范围收窄：要 Even 给名单才开，不进场景包
   create_roles: 值(undefined, undefined, undefined), // 谁能新建要先让 Even 补勾角色再开（E-1251），不进场景包
   pool_by_line: 值(undefined, undefined, undefined), // 上线闸在 P-公海-33（抽样结果出来前不上），不进场景包
+  pool_rating: 值(undefined, undefined, undefined), // 口径要 Even 定了由人打开（T-1176），不进场景包
   lead_giveup: 值(false, true, true), // E-827：强管控也开，同协同档（Even 12-04 认）
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),
@@ -129,7 +130,7 @@ export type 现状值 = {
 
 export type 预览条 = { 键: string; 名: string; 从: 开关值; 到: 开关值; 级: 高危; 话: string };
 /** 提示旁的跳转：到设置的哪一页签、滚到哪张卡（同开关总览的「在 X 里看」） */
-export type 去处 = { tab: string; 找: string; 名: string };
+export type 去处 = { tab: string; 找: string; /** 哪个开关：界面按它的注册项落到那一行 */ 键?: 开关键; 名: string };
 export type 场景包预览 = {
   关掉: 预览条[];
   打开: 预览条[];
@@ -170,7 +171,7 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
   const 注 = (话: string, 键?: 开关键) => {
     const d = 键 ? 开关of[键] : undefined;
     要注意.push(话);
-    提示们.push({ 话, ...(d?.tab && d.找 ? { 去: { tab: d.tab, 找: d.找, 名: 键 === "tri_state" || 键 === "node_timeout" ? "去看天数" : `去看「${d.位 ?? d.名}」` } } : {}) });
+    提示们.push({ 话, ...(d?.tab && d.找 ? { 去: { tab: d.tab, 找: d.找, 键: d.k, 名: 键 === "tri_state" || 键 === "node_timeout" ? "去看天数" : `去看「${d.位 ?? d.名}」` } } : {}) });
   };
   const 不入包: 开关键[] = [];
   const 授权未含: 能力key[] = [];

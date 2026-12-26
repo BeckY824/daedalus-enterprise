@@ -25,7 +25,9 @@ export type 公海页地址 = { keyword?: string; attr?: string; quick?: string;
   /** 最后一条跟进时间（E-679 阶段 3）：follow 快选档（7 / 30 / 90 / over90 / over180 / none），followFrom / followTo 自定义起止日（北京日）；快选优先 */
   follow?: string; followFrom?: string; followTo?: string;
   /** 导入批次（11-19，lib/project/import-batch.ts）：数据页「公海里还有 N 个」点进来带的；带了按项目一条一行，同项目列表 batch */
-  batch?: string };
+  batch?: string;
+  /** 认领评级 A / B / C（T-1176），开关开着页面才摆 */
+  grade?: string };
 
 /**
  * 公海页认地址栏，读成筛选（服务端取数用，也原样回给界面当 filters）。
@@ -58,6 +60,7 @@ export function 读公海页筛(sp: 公海页地址) {
     open: sp.open === "1" ? "1" : "",
     // 数据页点进来、启用了数据核算起始时间时带：名单套同一个起算条件，随翻页回传
     ss: sp.ss === "1" ? "1" : "",
+    grade: sp.grade === "A" || sp.grade === "B" || sp.grade === "C" ? sp.grade : "",
   };
 }
 export type 公海页筛 = ReturnType<typeof 读公海页筛>;
@@ -67,7 +70,7 @@ export const 按名单 = (f: Pick<公海页筛, "projChannel" | "createdFrom" | 
 
 /** 筛选 → 读公海页 的参数：页面（pool-body.tsx）和 X³（lib/agent/pool-page-scope.ts）共用。客户三态关着时「号码不全」当没筛（P-界面-19 ⑦） */
 export const 公海页读参 = (筛: 公海页筛, 三态开: boolean) => ({
-  筛选: { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId, 号码不全: 三态开 ? 筛.phoneIncomplete : "", 导入未沟通: 筛.poolTag, 显示历史导入: 筛.hist, 跟进档: 筛.follow, 跟进起: 筛.followFrom, 跟进止: 筛.followTo },
+  筛选: { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId, 号码不全: 三态开 ? 筛.phoneIncomplete : "", 导入未沟通: 筛.poolTag, 显示历史导入: 筛.hist, 跟进档: 筛.follow, 跟进起: 筛.followFrom, 跟进止: 筛.followTo, 评级: 筛.grade },
   名单: 按名单(筛) ? { channelId: 筛.projChannel, phase: 筛.phase, createdFrom: 筛.createdFrom, createdTo: 筛.createdTo, onlyNew: 筛.onlyNew, open: 筛.open, batch: 筛.batch, ss: 筛.ss } : undefined,
 });
 

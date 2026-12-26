@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button, Input, Alert, Typography, Tooltip, Dropdown } from "antd";
-import { ThunderboltOutlined, ReloadOutlined, CopyOutlined, ArrowUpOutlined, DownOutlined, EditOutlined } from "@ant-design/icons";
+import { ThunderboltOutlined, ReloadOutlined, CopyOutlined, ArrowUpOutlined, DownOutlined, EditOutlined, FormOutlined, LockOutlined } from "@/components/icons";
 import { motion, AnimatePresence } from "motion/react";
 import type { CustomerBrief, BriefRecord } from "@/lib/ai-draft";
 import { useBusiness } from "@/lib/business-client";
+import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { useJob, setJobValue, clearJob, getJob } from "@/lib/ai-jobs";
 import { runStream, type StreamJob } from "@/lib/ai-stream";
 import AiStatus from "@/components/AiStatus";
@@ -41,11 +42,13 @@ export default function AiPanel({
   signed,
   hasRecords,
   on记跟进,
+  on填进沟通,
   简报叫 = "简报",
   企业版,
   不背调 = false,
   背调另放 = false,
   上次背调,
+  AI写不了话,
 }: {
   customerId: string;
   /** 客户全称（企业版可能空着）：只给背调认对象用 */
@@ -60,6 +63,8 @@ export default function AiPanel({
   hasRecords: boolean;
   /** 背调卡上「记一条跟进」：就地打开记录页的跟进表单（RecordView 给） */
   on记跟进?: () => void;
+  /** 起草好的话术带进新建跟进；不给 = 只读，不摆「填进沟通」 */
+  on填进沟通?: (文: string) => void;
   /** 企业版叫「智能总结」（10-27 会议：「将简报功能名称改为智能总结」），别的版本照旧叫简报 */
   简报叫?: string;
   /**
@@ -73,6 +78,8 @@ export default function AiPanel({
   背调另放?: boolean;
   /** 详情页渲染时带下来的上一次背调（11-22 C3，useCustomerResearch 的 上次初值）；不给 = 进页自己取 */
   上次背调?: 最近背调结果;
+  /** U218：服务端 AI写不了 的话（只读账号 / 切换视图），输入框下常显一行 */
+  AI写不了话?: string | null;
 }) {
   const b = useBusiness();
   const 企业 = 企业版 ?? 简报叫 === "智能总结";
@@ -298,13 +305,20 @@ export default function AiPanel({
         </div>
       </div>
 
+      {AI写不了话 && (
+        <div className="cli-ro" role="note">
+          <LockOutlined />
+          {AI写不了话 === 视图只读话 ? 视图只读话 : "只读账号能问，不能让 AI 记录或修改"}
+        </div>
+      )}
+
       {[
         { kind: "wakeup" as const, job: wakeupJob, title: "跟进话术草稿", 在做: `读 ${叫} 的跟进，起草一段能直接发的微信` },
         ...(企业 ? [] : [{ kind: "invite" as const, job: inviteJob, title: "转介绍邀请草稿", 在做: `照 ${叫} 的情况，起草一段请他介绍朋友的微信` }]),
       ].map(({ kind, job, title, 在做 }) => (
         <AnimatePresence key={kind}>
           {job?.status === "loading" && (
-            <div key="run" style={{ marginTop: 8 }}>
+            <div key="run" className="u-mt2">
               <AiWait 在做={在做} 起={job.startedAt} />
             </div>
           )}
@@ -327,6 +341,11 @@ export default function AiPanel({
                 >
                   复制
                 </Button>
+                {on填进沟通 && (
+                  <Button size="small" type="link" icon={<FormOutlined />} style={{ padding: 0 }} onClick={() => on填进沟通(job.value!)}>
+                    填进沟通
+                  </Button>
+                )}
                 <Button size="small" type="link" style={{ padding: 0 }} onClick={() => clearJob(草稿键(kind, customerId))}>
                   收起
                 </Button>

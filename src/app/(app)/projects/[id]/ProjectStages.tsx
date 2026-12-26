@@ -2,15 +2,14 @@
 
 import { 记一次使用 } from "@/lib/use-count-client";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { LeftOutlined, RightOutlined } from "@ant-design/icons";
+import { LeftOutlined, RightOutlined } from "@/components/icons";
 import { Tag } from "antd";
-import { categorical, palette } from "@/lib/palette";
 import { 阶段们 } from "@/lib/project/nodes";
 import { useNarrow } from "@/lib/roster";
 import { 显示节点名, type 阶段字典 } from "@/lib/project/stage-dict";
 
 /** 三大阶段的颜色，和数据页项目统计（overview/ProjectStatsView.tsx）同一套 */
-export const 阶段色: Record<string, string> = { 线索: categorical.cyan, 商机: palette.brand, 订单: categorical.green };
+export const 阶段色: Record<string, string> = { 线索: "var(--brand-soft)", 商机: "var(--brand)", 订单: "var(--brand-deep)" };
 
 /** 服务端渲染时没有 layout 阶段，退回 useEffect（只是为了不报警告，浮片在浏览器里才量） */
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;

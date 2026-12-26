@@ -1,7 +1,7 @@
 "use client";
 
 import { Dropdown, Tooltip } from "antd";
-import { CopyOutlined, DeleteOutlined, EllipsisOutlined, MessageOutlined } from "@ant-design/icons";
+import { CopyOutlined, DeleteOutlined, EllipsisOutlined, MessageOutlined } from "@/components/icons";
 import { useRef, type RefObject } from "react";
 import { useCopy } from "@/lib/clipboard";
 

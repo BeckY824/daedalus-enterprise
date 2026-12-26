@@ -36,6 +36,7 @@ beforeAll(async () => {
     import CompletePlanModal from '@/app/(app)/customers/[id]/CompletePlanModal';
     import BoardTodos from '@/app/(app)/overview/BoardTodos';
     import FollowCardContact from '@/components/FollowCardContact';
+    import {装提交监听,记请求} from '@/lib/stale-submit';window.__认=(a)=>记请求(JSON.stringify(a,(_,v)=>v===undefined?'$undefined':v))();window.__装=装提交监听;
     import FeishuInboxView from '@/app/(app)/feishu-inbox/FeishuInboxView';import ProposalCandidates from '@/components/ProposalCandidates';
     const 画=(x)=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>{x}</BusinessProvider></App>);
     function 大表单(){
@@ -345,6 +346,17 @@ describe("换了客户 / 项目，记的是眼前这个", () => {
     } finally { await page.close(); }
   }, 30_000);
 
+  it("飞书点过「再记一次」后选联系人：不问第二遍", async () => {
+    const page = await 开("__飞书", `{挑客户写入飞书入站:async(...a)=>!a[4]?{ok:false,重复:true,error:'刚记过一样的'}:a[3]?{ok:true,message:'好',行:null}:{ok:false,error:'请选',联系人:{客户id:'c1',项们:[{id:'k1',name:'联系人甲'}],进程项目们:[]}}}`);
+    try {
+      await 挑客户(page, "编造甲");
+      await page.getByRole("button", { name: /^写\s*入$/ }).click();
+      await page.getByRole("button", { name: "再记一次" }).click();
+      await 清单(page).getByText("联系人甲").click();
+      await expect.poll(async () => (await 调(page, "挑客户写入飞书入站")).map((a) => [a[3] ?? null, a[4] ?? null])).toEqual([[null, null], [null, true], ["k1", true]]);
+    } finally { await page.close(); }
+  }, 30_000);
+
   it("飞书换客户：旧清单撤掉、按新客户重取，记到新客户名下", async () => {
     const page = await 开("__飞书", `{挑客户写入飞书入站:async()=>({ok:false,error:'请选',联系人:{客户id:'c1',项们:[{id:'k1',name:'联系人甲'}],进程项目们:[{id:'p1',name:'一号项目'}]}}),读联系人闸:async(客)=>({ok:false,error:'请选',customerId:客,缺联系人:{联系人们:[{id:'n1',name:'乙家的人'}],项目们:[{id:'p9',name:'九号项目'}]}}),飞书入站记进程:async()=>({ok:true,message:'好',行:null})}`);
     try {
@@ -386,6 +398,20 @@ describe("速记框直接记断网", () => {
       await expect.poll(() => page.locator("#hua").textContent()).not.toBe("");
       expect(await page.getByRole("button", { name: "记一笔" }).getAttribute("data-zhuan")).toBe("false");
       expect(await page.getByLabel("速记").inputValue()).toBe("客户要新报价");
+    } finally { await page.close(); }
+  }, 30_000);
+});
+
+describe("确认卡那一行：自动问的不算人点的提交", () => {
+  it("刚点完钮又切回窗口：自动再问的那次撞上旧版本按后台算", async () => {
+    const page = await 开("__卡", `{读联系人闸:async(...a)=>{(window.__认成||=[]).push(window.__认(a));return window.__缺}}`);
+    try {
+      await expect.poll(() => 调(page, "读联系人闸").then((x) => x.length)).toBe(1);
+      await page.evaluate(() => { const w = window as unknown as { __装(): void }; w.__装(); document.body.insertAdjacentHTML("beforeend", "<button id='dian'>点一下</button>"); });
+      await page.click("#dian");
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await expect.poll(() => 调(page, "读联系人闸").then((x) => x.length)).toBe(2);
+      expect(await page.evaluate(() => (window as unknown as { __认成: string[] }).__认成[1])).toBe("后台");
     } finally { await page.close(); }
   }, 30_000);
 });

@@ -49,6 +49,7 @@ import { notify } from "./notify"; import { 补建后提醒补号 } from "./repe
 import { 交接中的客户 } from "./handover-db";
 import { 查重领取建线索项目, 查重领取记沟通, 落对接人, 查重领取作废 } from "./dedupe-claim";
 import { 负责人接不了原因, 待指定上级, 待指定线, 负责人到上限为什么, 出口C的线, 出口C项目名, 序号撞了 } from "./repeat-inquiry";
+import { 认渠道值, 新数据渠道不行 } from "./channel-main";
 import { 未建条们, 改未建条, 未建键, 拆未建键, 进公海关原因, 条件写未建, 待补建标, type 未建线索记录, type 未建状态 } from "./unbuilt-record";
 
 /** 这一栏在页面上的锚点：出口 C 没建的那条通知点进来就落在这一栏 */
@@ -145,6 +146,13 @@ const 排 = <T extends { 状态: 未建状态; 交的时间: string; 结果: 处
   a.状态 === "待补建" && b.状态 === "待补建" ? a.交的时间.localeCompare(b.交的时间)
     : a.状态 === "待补建" ? -1 : b.状态 === "待补建" ? 1 : (b.结果?.时间 ?? "").localeCompare(a.结果?.时间 ?? "");
 
+/** 以前记下的有把渠道 ID 当名字存的（id 空）：读的时候认回来，不改库里那份；存的本来就是名字 = 原样 */
+async function 认存下的渠道(渠道: 未建线索记录["渠道"], 操作人?: { id: string; name?: string | null }): Promise<未建线索记录["渠道"]> {
+  if (渠道.id) return 渠道;
+  const 认 = await 认渠道值(渠道.名, 操作人);
+  return 认.名 === 渠道.名 ? 渠道 : 认;
+}
+
 /** 页面那一栏的数据（挂靠申请页 page.tsx 调）：看不到 = 管 null；市场同事自己交的另给一份 */
 export async function 读待补建栏(me: Pick<SessionUser, "id"> & { role?: string | null }): Promise<待补建栏> {
   const 空: 待补建栏 = { 管: null, 我交的: [] };
@@ -170,13 +178,14 @@ export async function 读待补建栏(me: Pick<SessionUser, "id"> & { role?: str
   // 号码撞上的那位联系人：名字现读（不是客户名；联系人删了就说删了）
   const 联系人ids = [...new Set(我管的.flatMap((x) => ("撞上的联系人" in x.r.对接人 ? [x.r.对接人.撞上的联系人] : [])))];
   const 联系人 = new Map((联系人ids.length ? await 看全部(() => prisma.contact.findMany({ where: { id: { in: 联系人ids }, deletedAt: null }, select: { id: true, name: true } })) : []).map((c) => [c.id, c.name]));
+  const 渠道名 = new Map(await Promise.all(我管的.map(async ({ 键, r }) => [键, (await 认存下的渠道(r.渠道)).名] as const)));
   const 管 = 我管的.map(({ 键, r }): 待补建行 => {
     const 对接人 = "撞上的联系人" in r.对接人
       ? (联系人.has(r.对接人.撞上的联系人) ? `${联系人.get(r.对接人.撞上的联系人) || "未写名字"}（号码撞上的联系人）` : "号码撞上的联系人（已删，补建时不挂对接人）")
       : "没填" in r.对接人 ? "录入时没带（补建时不挂对接人）"
       : `${r.对接人.新建.名字}${r.对接人.新建.职务 ? ` · ${r.对接人.新建.职务}` : ""}（新的人，补建时建）`;
     return {
-      键, 状态: r.状态, 类: r.类, 客户编号: r.客户编号, 渠道: r.渠道.名, 对接人, 沟通方式: 方式of(r), 沟通时间: r.沟通.时间, 沟通内容: r.沟通.内容,
+      键, 状态: r.状态, 类: r.类, 客户编号: r.客户编号, 渠道: 渠道名.get(键)!, 对接人, 沟通方式: 方式of(r), 沟通时间: r.沟通.时间, 沟通内容: r.沟通.内容,
       没建原因: r.没建原因, 通知了: r.通知了.人.length ? `${r.通知了.类别 ?? ""}：${r.通知了.人.map((x) => x.名).join("、")}` : "没有能通知的人",
       交的人: r.交的人.名, 交的时间: r.交的时间, 结果: 结果of(r, 链接们),
     };
@@ -327,7 +336,11 @@ export async function 补建待补建记录(me: SessionUser, 键: unknown, 指�
   const { org } = g;
   const a = await 找这条(org, me, 键);
   if ("ok" in a) return a;
-  const { r } = a;
+  let { r } = a;
+  if (!r.渠道.id) {
+    const 认 = await 认存下的渠道(r.渠道, me);
+    if (认.id && !(await 新数据渠道不行(认.id))) r = { ...r, 渠道: 认 };
+  }
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: a.客户id }, select: { id: true, customerNo: true, salesOwnerId: true, pool: { select: { customerId: true } } } }));
   if (!c) return { ok: false, error: 客户不在了话 };
   if (c.pool) {

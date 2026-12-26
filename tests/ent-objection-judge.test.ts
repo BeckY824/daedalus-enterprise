@@ -414,6 +414,10 @@ describe("待手工退回不死锁（审查 M1）", () => {
     expect((await 通知们(销售.id)).some((n) => n.dedupeKey === `objection-done:${客户行.id}:objector:hand`), "异议人").toBe(true);
     expect((await 通知们(组长.id)).some((n) => n.dedupeKey === `objection-done:${客户行.id}:operator:hand`), "发起人").toBe(true);
     expect((await 通知们(接手.id)).some((n) => n.dedupeKey === `objection-done:${客户行.id}:taker:hand`), "接手人").toBe(true);
+    // 裁定类通知都带异议编号，点开落到那一条（待手工退回那一轮和退回完成那一轮）
+    for (const 人 of [销售, 组长, 接手]) {
+      for (const n of (await 通知们(人.id)).filter((x) => x.dedupeKey?.startsWith(`objection-done:${客户行.id}:`))) expect(n.link, n.dedupeKey!).toBe(`/objections?o=${客户行.id}`);
+    }
     expect((await prisma.auditLog.findMany({ where: { entityId: a.id, summary: { contains: "手工退回" } } })).length).toBeGreaterThan(0);
     // 审查 必改 3：手工退回走转让，被换掉的同事二不生成新的异议入口
     expect((await 行们()).filter((x) => x.objectorUserId === 同事二.id)).toHaveLength(0);
@@ -512,6 +516,7 @@ describe("撤销改负责人带走异议行（审查 M2）", () => {
         expect(异议人收).toHaveLength(1);
         expect(异议人收[0].title).toContain("转让已撤销");
         expect(异议人收[0].body).toContain("客户已回到你名下，无需裁定");
+        expect(异议人收[0].link).toBe(`/objections?o=${行.id}`);
         const 裁定人们 = JSON.parse((await prisma.entTransferObjection.findUniqueOrThrow({ where: { id: 行.id } })).judgeIds!) as string[];
         expect(裁定人们.length).toBeGreaterThan(0);
         for (const id of 裁定人们) expect((await 作废通知(id)).length, "裁定人").toBe(1);

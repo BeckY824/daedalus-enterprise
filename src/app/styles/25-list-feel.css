@@ -1,6 +1,6 @@
 /* T-1094 列表手感。一、「跳到某一条」的落点统一闪一下（lib/flash.ts 挂 data-flash）：淡底 1.2 秒退回它自己的底色。
    浅蓝底的计划块、待办行、附件格换深一档的淡底，不然看不出来（T-0901，不画圈） */
-:where([data-flash]) { border-radius: var(--r-card); }
+:where([data-flash]) { border-radius: var(--r-ctl); }
 [data-flash]:not(tr), tr[data-flash] > td { animation: hit-flash 1.2s var(--ease); }
 @keyframes hit-flash { 0%, 40% { background-color: var(--hit-bg, var(--brand-bg)); } }
 .rec-plan[data-flash], .rec-task[data-flash], .proj-att-sec[data-flash] { --hit-bg: var(--brand-line); }
@@ -13,7 +13,8 @@
    只收上下内边距和行的最小高，行里的按钮、勾选框尺寸一个不动；折行的备注照样撑高 */
 @media (min-width: 768px) {
   :root:root .dl-rows .ant-table-tbody > tr.ant-table-row > td.ant-table-cell { height: var(--row-h); padding-block: 4px; }
-  :root:root .dl-rows.dl-compact .ant-table-tbody > tr.ant-table-row > td.ant-table-cell { height: var(--row-h-compact); padding-block: 2px; }
+  /* 紧凑只换两个量：上面那条和取数中那条跟着走（原来没有行的占位行也是 34，T-1116）；内边距由 06 那条读，不靠压它的 !important（T-1119） */
+  :root:root .dl-rows.dl-compact { --row-h: var(--row-h-compact); --cell-pad-y: 2px; }
   /* 取数中按取数前那一屏的行高撑住（DataList 量的 --list-row-h）：上面两档把它盖掉了，内容高过一档的行一换骨架就缩回去 */
   :root:root .dl-rows.list-skel-on .ant-table-tbody > tr.ant-table-row > td.ant-table-cell { height: var(--list-row-h, var(--row-h)); }
 }

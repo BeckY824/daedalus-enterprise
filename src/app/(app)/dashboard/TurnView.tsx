@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Tooltip } from "antd";
 import { useCopy } from "@/lib/clipboard";
-import { CopyOutlined, ReloadOutlined, LockOutlined, CheckCircleOutlined, ExclamationCircleOutlined, LoadingOutlined } from "@ant-design/icons";
+import { CopyOutlined, ReloadOutlined, LockOutlined, CheckCircleOutlined, ExclamationCircleOutlined, LoadingOutlined } from "@/components/icons";
 import ProposalCard, { type 卡况 } from "@/components/ProposalCard";
 import ProposalBatch from "@/components/ProposalBatch";
 import { 对话截图 } from "@/lib/card-scan/originals";
@@ -26,7 +26,7 @@ import type { AgentAnswer } from "@/lib/thread-history";
 import type { 提到的客户 } from "@/lib/agent/run";
 import { 认死胡同 } from "@/lib/ask-dead-end";
 import type { StepEvent } from "@/lib/ai-steps";
-import { dayjs } from "@/lib/utils";
+import { dayjs, fmtMonthDayTime } from "@/lib/utils";
 import { 起草, 草稿键, useCopyDraft } from "@/lib/draft-jobs";
 import UserAvatar from "@/components/UserAvatar";
 import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
@@ -46,7 +46,7 @@ function whenLabel(at: number): string {
   const m = dayjs().diff(d, "minute");
   if (m < 1) return "刚刚";
   if (m < 60) return `${m} 分钟前`;
-  return d.isSame(dayjs(), "day") ? d.format("HH:mm") : d.format("MM-DD HH:mm");
+  return d.isSame(dayjs(), "day") ? d.format("HH:mm") : fmtMonthDayTime(at);
 }
 
 /**

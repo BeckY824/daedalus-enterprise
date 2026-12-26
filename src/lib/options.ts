@@ -3,6 +3,7 @@ import { 可选渠道条件, 主渠道入口们, 来源选项列, 带主属性 }
 import { 企业版 } from "./enterprise/switch";
 import { 客户显名, 显名列 } from "./enterprise/customer-title";
 import { 公海名打码 } from "./enterprise/phone-mask";
+import { 名字打过码 } from "@/lib/enterprise/name-mask";
 
 /**
  * 表单下拉里「选一个渠道 / 选一个客户」的候选。几张页面都要，口径放在一处：
@@ -18,7 +19,7 @@ export async function 可选渠道() {
   return [...们, ...(await 主渠道入口们())].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
-export async function 可选客户(除了?: string): Promise<{ id: string; name: string }[]> {
+async function 可选客户未打码(除了?: string): Promise<{ id: string; name: string }[]> {
   const 们 = await prisma.customer.findMany({
     where: 除了 ? { id: { not: 除了 } } : undefined,
     select: { ...显名列, pool: { select: { customerId: true } } },
@@ -32,8 +33,16 @@ export async function 可选客户(除了?: string): Promise<{ id: string; name:
  * 地址栏 `?customer=<id>` 带过来的那一位（跟进 / 计划页「新建」时预填）。
  * 查不到就当没带：id 是地址栏里的，可能过期、可能被人改过，不能原样信
  */
-export async function 带过来的客户(id: string | undefined): Promise<{ id: string; name: string } | null> {
+async function 带过来的客户未打码(id: string | undefined): Promise<{ id: string; name: string } | null> {
   if (!id) return null;
   const c = await prisma.customer.findUnique({ where: { id }, select: { ...显名列, pool: { select: { customerId: true } } } });
   return c ? { id: c.id, name: 公海名打码(客户显名(c), !!c.pool) } : null;
+}
+
+export async function 可选客户(...a: Parameters<typeof 可选客户未打码>): ReturnType<typeof 可选客户未打码> {
+  return 名字打过码(await 可选客户未打码(...a));
+}
+
+export async function 带过来的客户(...a: Parameters<typeof 带过来的客户未打码>): ReturnType<typeof 带过来的客户未打码> {
+  return 名字打过码(await 带过来的客户未打码(...a));
 }

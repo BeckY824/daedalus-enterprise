@@ -15,6 +15,7 @@ import AppShell from "@/components/AppShell";
 import { 数角标 } from "@/lib/reminders-db";
 import { getBusiness } from "@/lib/business";
 import { BusinessProvider } from "@/lib/business-client";
+import { 开票叫财务Provider } from "@/components/BackToList";
 import { businessTimeZone } from "@/lib/business-clock";
 import { 本地模式, 归属对不上, 读 as 读云端凭据 } from "@/lib/desktop/cloud";
 import { multiTenant } from "@/lib/tenant/context";
@@ -22,7 +23,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 手机底栏开关 } from "@/lib/enterprise/mobile-tabs";
 import ProfileSuggestLazy from "@/components/ProfileSuggestLazy";
-import { 自定产品名 } from "@/lib/enterprise/brand";
+import { 标题产品名 } from "@/lib/enterprise/brand";
 import { 读演示名单 } from "@/lib/enterprise/demo-switch";
 import { 页面停用清理 } from "@/lib/enterprise/coach-rec-keep-old";
 import { 演示登录 } from "@/app/login/demo-actions";
@@ -66,6 +67,7 @@ import { 槽位 } from "@/components/SlotSkeleton";
 import { 读预热设置 } from "@/lib/nav-prewarm";
 import UpdateBanner from "@/components/UpdateBanner";
 import PageFreshness from "@/components/PageFreshness";
+import NoticeSeenListener from "@/components/NoticeSeenListener";
 import { RecPanelHost } from "@/components/CoachRecorder/panel-host";
 import ErrorReporter from "@/components/ErrorReporter";
 import GuideCard from "@/components/guide/GuideCard";
@@ -264,7 +266,7 @@ export default async function AppLayout({
         手机底栏={新功能开着(手机底栏开关)}
         // 企业版站内通知（11-01）：铃铛上的未读数，之后铃铛自己每分钟问一次（lib/enterprise/notify.ts）；以别人视图看时不摆（undefined）。和要跟的数同一句 SQL、同样不等
         通知未读={带通知 ? 角标.then((r) => r.通知未读 ?? 0) : undefined}
-        产品名={自定产品名() ?? undefined}
+        产品名={标题产品名() ?? undefined}
         pane={pane}
         ai={有AI ? { models } : null}
         成员名={成员名}
@@ -282,7 +284,7 @@ export default async function AppLayout({
         // 左栏空闲预热哪几页：部署时 CRM_NAV_PREWARM 定，运行时读，改了重启即生效（lib/nav-prewarm.ts）
         预热={读预热设置()}
       >
-        {children}
+        <开票叫财务Provider value={有开票入口 === "财务"}>{children}</开票叫财务Provider>
       </AppShell>
       </UserPrefProvider>
       </列表默认列Provider>
@@ -300,6 +302,7 @@ export default async function AppLayout({
       <UpdateBanner 载入时={本次构建号()} />
       {/* 先出缓存、后台更新（PR-D）：切到客户 / 项目详情时问「变了没」，变了才后台刷新；客户列表走 60 秒兜底 */}
       <PageFreshness />
+      {带通知 && <NoticeSeenListener />}
       {/* 录音面板挂在壳上（T-0905）：项目进公海、换项目，页面上那颗钮没了，没另存的录音还在 */}
       {企业版() && <RecPanelHost 人={user.id} />}
       {/* 整页「打开」功能计数（15b-2）：企业版、非切换视图才记 */}

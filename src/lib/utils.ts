@@ -1,5 +1,4 @@
 import { businessDayjs as dayjs } from "./business-clock";
-import { avatarBg } from "./palette";
 import relativeTime from "dayjs/plugin/relativeTime";
 import "dayjs/locale/zh-cn";
 import { isCalendarDate } from "./schedule-date";
@@ -49,6 +48,16 @@ export function fmtDate(d: Date | string | null | undefined): string {
 
 export function fmtDateTime(d: Date | string | null | undefined): string {
   return d ? dayjs(d).format(typeof d === "string" && isCalendarDate(d) ? "YYYY-MM-DD" : "YYYY-MM-DD HH:mm") : "—";
+}
+
+/** 月-日。只用在本年内看得懂的地方（时间列、时限标签） */
+export function fmtMonthDay(d: Date | string | number | null | undefined): string {
+  return d ? dayjs(d).format("MM-DD") : "—";
+}
+
+/** 月-日 时:分 */
+export function fmtMonthDayTime(d: Date | string | number | null | undefined): string {
+  return d ? dayjs(d).format("MM-DD HH:mm") : "—";
 }
 
 /** 写给 AI 的「现在」：2026-09-28 14:05（周一）。带上周几，它推「周三」「下周五」才有依据 */
@@ -165,11 +174,9 @@ export function companyInitial(name: string): string {
   return /[一-龥]/.test(s) ? 首 : 首.toUpperCase();
 }
 
-/** 由姓名稳定生成一个头像底色：返回 var(--avatar-1…8)，明暗两套都在 token 里（下标和 palette.avatarBg 一一对应，同一个名字换主题不换色相） */
-export function avatarColor(name: string): string {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return `var(--avatar-${(h % avatarBg.length) + 1})`;
+/** 头像底色：人和客户都是同一种浅蓝（palette.avatarBg 的 var 写法，明暗两套在 token 里）。参数留着，调用处不用改 */
+export function avatarColor(_name: string): string {
+  return "var(--brand-bg)";
 }
 
 /** 暂停话：下拉里这位被管理员暂停接收时的原因（只有转让 / 换负责人 / 分配 / 离职交接的候选才会带；有 = 置灰不可选，服务端另有同一道拦） */
@@ -232,4 +239,4 @@ export function 独自一人(users: 可选成员[], 现负责人?: string | null
 }
 
 /** 头像字：次级正文色。明亮下头像底是浅色、字深灰，暗黑下底深字浅；配 avatarColor 用 */
-export const AVATAR_TEXT = "var(--ink-soft)";
+export const AVATAR_TEXT = "var(--ink)";

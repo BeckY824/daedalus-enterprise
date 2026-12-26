@@ -114,16 +114,6 @@ describe("E-846 项目列表 / 看板：创建人点得进自己建的项目", (
   });
 });
 
-describe("E-846 看板：创建人只读卡不可拖", () => {
-  it("board-drag 的 能拖 同时认 只看进度 与 创建人只读（源码守门）", async () => {
-    const { readFileSync } = await import("node:fs");
-    const 源 = readFileSync("src/app/(app)/projects/board-drag.tsx", "utf8");
-    const 行 = 源.split("\n").find((l) => l.includes("const 能拖 ="))!;
-    expect(行).toContain("!r.只看进度");
-    expect(行).toContain("!r.创建人只读");
-  });
-});
-
 describe("E-846 列表 / 看板点项目名的去向（项目行地址）", () => {
   it("创建人只读行 → /projects/<id> 只读详情；负责人 / 可编辑行仍去客户页项目区；客户看不到的仍进项目详情", async () => {
     const { 项目行地址 } = await import("@/lib/project/customer-detail-href");

@@ -33,7 +33,7 @@ export default function ShipList({ 行们, 备, 运 }: { 行们: 待办行[]; �
       const r = await fn();
       if (r.ok) {
         存好?.();
-        const 字 = r.提示 ?? (r.还差?.length ? `办好了，项目进程还差：${r.还差.join("、")}` : null);
+        const 字 = r.提示 ?? (r.还差?.length ? "办好了" : null); // 项目进程还差哪几样是负责人的事，岗位看了没用，不写
         if (字) set话({ id, 字, 错: false });
       } else set话({ id, 字: r.error ?? 没说原因, 错: true });
       return r;

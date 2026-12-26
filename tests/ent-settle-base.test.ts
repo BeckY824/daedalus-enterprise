@@ -314,6 +314,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/amount-mask.ts": "遮金额（E-1266）：只把金额 / 合同金额 / 结算各列在读出来的行上清零，不取数、不做展示（并车 1213-t2）",
     "src/lib/project/finance-board/cancel-rule.mjs": "取消待核的判定 SQL（T-1056）：只判合同金额是否大于 0（签没签过），不取数展示；纯 JS 给脚本直接跑，引不了唯一函数",
     "src/lib/project/finance-board/refund-new.ts": "退款登记（T-1056）：读退款表里待确认单的金额（占额度），不是项目金额",
+    "src/lib/project/finance-board/platform-amount.ts": "平台单填订单金额的写入口（T-1056）：只判合同金额填没填，决定要不要把预计成交金额一起改成订单金额，不展示、不合计",
     "src/lib/project/finance-board/stage-db.ts": "付款阶段（T-1056）：读回款表这一笔的金额（改冲抵），不是项目金额，不展示合同金额",
   };
   const 命中 = /contractAmount|_sum: ?\{ ?(amount|contractAmount)|\bamount: true/;

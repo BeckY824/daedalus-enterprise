@@ -16,6 +16,7 @@ import { 推通知们 } from "@/lib/enterprise/feishu-push";
 import { 通知文字打码 } from "./notice-mask";
 import { 市场进不了详情的 } from "./market-view-db";
 import { 分段查 } from "@/lib/sql-chunk";
+import type { 类别条件 } from "./notice-category";
 import { 点评进展静音种类, 静音键, 静音项目of } from "./review-progress-notice";
 import { 通知兜底链接 } from "./offboard-notice-link";
 
@@ -113,14 +114,27 @@ export type 通知行 = {
   已静音?: true;
   /** 这条是「申请恢复」、我是接收人、客户此刻还是无效且申请还在等（notice-actions.ts 现判，E-599 二）：那位客户 id；铃铛里多一颗「驳回」 */
   驳回客户?: string;
+  /** 那件事现在办没办（notice-live.ts 读我的通知 现判）：要办 / 已办（带一句话）/ 只看 */
+  现况?: import("./notice-live").消息现况;
 };
 
-export async function 我的通知(userId: string, 条数 = 30): Promise<通知行[]> {
+/** 消息页翻页 / 筛选：之后 = 上一页最后一条的 id（游标，新来的通知不会让下一页重复）；上限 = 一次最多几条 */
+export type 通知筛 = { 类别?: ReturnType<typeof 类别条件>; 只未读?: boolean; 之后?: string; 上限?: number };
+
+/** 铃铛、消息页的列表和各类未读数同一份条件。静音记号（点评进展静音，F-072）、到期记号行不算通知 */
+const 通知条件 = (userId: string) => ({ userId, kind: { not: 点评进展静音种类 }, NOT: { dedupeKey: { startsWith: 到期记号键前缀 } } });
+
+export async function 我的通知(userId: string, 条数 = 30, 筛: 通知筛 = {}): Promise<通知行[]> {
+  // 游标只认自己的通知
+  const 游标 = 筛.之后 ? await prisma.entNotice.findFirst({ where: { id: 筛.之后, userId }, select: { id: true, createdAt: true } }) : null;
   const 行们 = await prisma.entNotice.findMany({
-    // 静音记号（点评进展静音，F-072）只是个记号，不进铃铛
-    where: { userId, kind: { not: 点评进展静音种类 }, NOT: { dedupeKey: { startsWith: 到期记号键前缀 } } },
-    orderBy: { createdAt: "desc" },
-    take: Math.min(Math.max(1, 条数), 100),
+    where: {
+      ...通知条件(userId),
+      AND: [...(筛.类别 ? [筛.类别] : []), ...(游标 ? [{ OR: [{ createdAt: { lt: 游标.createdAt } }, { createdAt: 游标.createdAt, id: { lt: 游标.id } }] }] : [])],
+      ...(筛.只未读 ? { readAt: null } : {}),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: Math.min(Math.max(1, 条数), 筛.上限 ?? 100),
     select: { id: true, kind: true, title: true, body: true, link: true, dedupeKey: true, readAt: true, createdAt: true },
   });
   // 市场角色：链到「已分给圈外的人」的项目详情的，改链项目列表（那一行在列表里看进度，详情页本来也挡，11-04 P-看-06）
@@ -145,6 +159,12 @@ export async function 我的通知(userId: string, 条数 = 30): Promise<通知�
   });
 }
 
+/** 消息页分类栏的数：按 kind 一次分组查出来 */
+export async function 通知种类数(userId: string): Promise<{ kind: string; 总: number; 未读: number }[]> {
+  const 组 = await prisma.entNotice.groupBy({ by: ["kind"], where: 通知条件(userId), _count: { _all: true, readAt: true } });
+  return 组.map((g) => ({ kind: g.kind, 总: g._count._all, 未读: g._count._all - g._count.readAt }));
+}
+
 /** 铃铛最新一条通知的时间（毫秒；没有 = 0）。记号行、静音记号都不算 */
 export async function 铃铛最新时间(userId: string): Promise<number> {
   const r = await prisma.entNotice.aggregate({ where: { userId, kind: { not: 点评进展静音种类 }, NOT: { dedupeKey: { startsWith: 到期记号键前缀 } } }, _max: { createdAt: true } });
@@ -153,6 +173,13 @@ export async function 铃铛最新时间(userId: string): Promise<number> {
 
 export async function 未读通知数(userId: string): Promise<number> {
   return prisma.entNotice.count({ where: { userId, readAt: null } });
+}
+
+/** 现况补标用：带上读列表时的 createdAt，判完到写之间合并行又并进新的一条（顶新、重标未读）就不盖 */
+export async function 补标已读(userId: string, 行们: readonly { id: string; createdAt: string }[]): Promise<number> {
+  if (!行们.length) return 0;
+  const OR = 行们.map((r) => ({ id: r.id, createdAt: new Date(r.createdAt) }));
+  return (await prisma.entNotice.updateMany({ where: { OR, userId, readAt: null }, data: { readAt: new Date() } })).count;
 }
 
 /** 只能标自己的 */

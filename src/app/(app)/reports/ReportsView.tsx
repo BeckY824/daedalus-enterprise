@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { palette, categorical } from "@/lib/palette";
 import { Card, Row, Col, Table, Typography, Drawer, Segmented } from "antd";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BarChartOutlined, PayCircleOutlined, FileDoneOutlined, RiseOutlined } from "@ant-design/icons";
+import { BarChartOutlined, PayCircleOutlined, FileDoneOutlined, RiseOutlined, RightOutlined } from "@/components/icons";
 import Link from "next/link";
 import type { EChartsCoreOption } from "echarts/core";
 import Chart from "@/components/Chart";
@@ -152,7 +152,7 @@ export default function ReportsView({
       width: 160,
       defaultSortOrder: "descend" as const,
       sorter: (a: Agg, b: Agg) => a.amount - b.amount,
-      render: (v: number) => <span style={{ fontWeight: 500 }}>{money(v)}</span>,
+      render: (v: number) => <span style={{ fontWeight: 600 }}>{money(v)}</span>,
     },
   ];
 
@@ -220,7 +220,7 @@ export default function ReportsView({
         <Col xs={24} sm={12} xl={6}>
           <StatCard
             icon={<BarChartOutlined />}
-            color={categorical.violet}
+            color={palette.textMuted}
             label="最佳周期"
             value={best ? best.label : "—"}
             note={best ? money(best.amount) : undefined}
@@ -294,7 +294,7 @@ export default function ReportsView({
             按{外贸 ? "下单" : "签约"}那一刻的{开着的人.维度 === "销售" ? "销售负责人" : "渠道负责人"}算，{口径}{币种们.length > 1 ? `，只算 ${币种}` : ""}——和上面那一行同一个口径。
             {" "}
             <Link href={`/customers?${开着的人.维度 === "销售" ? "salesOwnerId" : "channelOwnerId"}=${开着的人.id}`}>
-              看他现在负责的全部{b.customer} ›
+              看他现在负责的全部{b.customer} <RightOutlined aria-hidden />
             </Link>
           </div>
         )}
@@ -326,7 +326,7 @@ export default function ReportsView({
               dataIndex: "金额",
               width: 120,
               align: "right" as const,
-              render: (v: number) => <span style={{ fontWeight: 500 }}>{money(v)}</span>,
+              render: (v: number) => <span style={{ fontWeight: 600 }}>{money(v)}</span>,
             },
           ]}
         />
