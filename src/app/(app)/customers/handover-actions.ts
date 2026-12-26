@@ -14,7 +14,7 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 看全部 } from "@/lib/team-scope";
-import { 名字打码器 } from "@/lib/enterprise/name-mask";
+import { 名字打码器, 点名打过码 } from "@/lib/enterprise/name-mask";
 import { 待分配转让不能生效, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
@@ -315,11 +315,12 @@ export async function 确认交接(id: string): Promise<结果> {
   // 1212A-70：不跨业务线当负责人——发起后客户 / 项目的线被改了、或接手人的线被改了，在确认这一刻再判；拒了通知发起人，交接留在待确认、线索不丢
   {
     // 只判此刻还归交出人的（交接期间已换人 / 进公海的照旧跳过，不拦确认，1212A-70i）；离职「全部」的项目不判，别线在推的留在原负责人名下
-    const 原跨线 = await 交接跨线问题(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId });
+    const 点: { 字?: string; 编号?: string } = {};
+    const 原跨线 = await 交接跨线问题(me.id, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(h.kind === "离职" && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
     const 跨线 = 原跨线 === null ? null : 换成本人话(原跨线, true);
     if (跨线) {
       await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}（跨业务线）：${跨线}。请改接手人或撤回`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
-      return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${跨线}）；交接还在等确认，已通知发起人改接手人或撤回` };
+      return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${await 点名打过码(跨线, 点, me.id)}）；交接还在等确认，已通知发起人改接手人或撤回` };
     }
   }
   // E-926 二：公海转回冷却（先回收暂停、再冷却）：这笔里有被收回过的、冷却期内的，接手人不能是原负责人
@@ -341,7 +342,7 @@ export async function 确认交接(id: string): Promise<结果> {
     if ("跨线" in 整批.值) {
       // 1212A-70f：写入同一事务里判到跨线（事务外那道闸之后线又被改了）：整笔没写，交接还在等确认；通知发起人，和事务外那道一样
       await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的离职交接（跨业务线）：${整批.值.跨线}。请改接手人或撤回`, link: "/customers", key: `handover:${h.id}:跨线:${me.id}` }).catch((e) => console.warn("[通知] 跨线拒收没发出：", e));
-      return { ok: false, error: `你现在接不了这笔离职交接（${整批.值.跨线}）；交接还在等确认，已通知发起人改接手人或撤回` };
+      return { ok: false, error: `你现在接不了这笔离职交接（${await 点名打过码(整批.值.跨线, 整批.值.点, me.id)}）；交接还在等确认，已通知发起人改接手人或撤回` };
     }
     const r = 整批.值;
     const 从 = await 读原负责人名(h.fromUserId);
@@ -416,14 +417,15 @@ export async function 确认交接(id: string): Promise<结果> {
     if (名下.length && (await 客户有未裁定异议(tx, 名下.map((c) => c.id)))) {
       for (const c of 名下) {
         const 拦 = await 客户有未裁定异议(tx, [c.id]);
-        if (拦) return { 话: `「${公海名打码(客户显名(c), !!c.pool)}」有${拦.includes("合并异议") ? "合并" : "转让"}异议待裁定；交接留在待确认，裁定后再确认` };
+        if (拦) return { 名: { 字: 公海名打码(客户显名(c), !!c.pool), 编号: c.id }, 话: `「${公海名打码(客户显名(c), !!c.pool)}」有${拦.includes("合并异议") ? "合并" : "转让"}异议待裁定；交接留在待确认，裁定后再确认` };
       }
     }
     // 1212A-70f：判线和写入在同一个事务里（了结之前判，挡了一行不写；组织事务外读好）；事务外那道（上面，会通知发起人）是提前拦
     // 只判此刻还归交出人的（已换人 / 进公海的下面照旧跳过，不拦确认，1212A-70i）
-    const 原跨线 = org ? await 交接跨线问题(me.id, { 客户: ids, 项目: 读ids(h.projectIds), 还归: h.fromUserId }, tx, org) : null;
+    const 点: { 字?: string; 编号?: string } = {};
+    const 原跨线 = org ? await 交接跨线问题(me.id, { 客户: ids, 项目: 读ids(h.projectIds), 还归: h.fromUserId }, tx, org, 点) : null;
     const 跨线 = 原跨线 === null ? null : 换成本人话(原跨线, true);
-    if (跨线) return { 话: `你现在接不了这笔交接（${跨线}）；交接还在等确认，请发起人改接手人或撤回` };
+    if (跨线) return { 名: 点.编号 ? (点 as { 字: string; 编号: string }) : undefined, 话: `你现在接不了这笔交接（${跨线}）；交接还在等确认，请发起人改接手人或撤回` };
     if (!(await 了结(tx, h.id, "已确认", me))) return null;
     const 起 = await 持有上限起点(tx, 规则, me.id);
     // 交接期间进了公海的不转（11-03 完成度 C3-2）：转了负责人是接手人、人却在公海里，他看不到也领不到
@@ -436,7 +438,7 @@ export async function 确认交接(id: string): Promise<结果> {
   }, { timeout: 30_000 })));
   if (!整批.ok) return { ok: false, error: 整批.超 };
   if (!整批.值) return { ok: false, error: 已处理 };
-  if ("话" in 整批.值 && 整批.值.话 !== undefined) return { ok: false, error: 整批.值.话 };
+  if ("话" in 整批.值 && 整批.值.话 !== undefined) { const { 话, 名 } = 整批.值 as { 话: string; 名?: { 字: string; 编号: string } }; return { ok: false, error: await 点名打过码(话, 名 ?? {}, me.id) }; } // 拦话里的客户名按看的人打：在 看全部 和事务外认人
   const { 换, 带: { 数, 记下, 没转成, 留下, 同事待分配 } } = 整批.值;
   // 转客户带走了同事的项目（待分配的、在推的）：事务提交了才告诉这位同事（P-转-19）
   if (同事待分配.length) await 尽力("同事待分配通知", () => 同事待分配随客户通知(h.byUserId, me.id, 同事待分配));
@@ -514,8 +516,9 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
     if (非销售) return { ok: false, error: 非销售 };
   }
   { // 1212A-70：改接手人同样不跨业务线
-    const 跨线 = await 交接跨线问题(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId });
-    if (跨线) return { ok: false, error: 跨线 };
+    const 点: { 字?: string; 编号?: string } = {};
+    const 跨线 = await 交接跨线问题(toUserId, { 客户: 读ids(h.customerIds), 项目: 读ids(h.projectIds), ...(离职 && h.way === "全部" ? { 名下客户: h.fromUserId } : {}), 还归: h.fromUserId }, undefined, undefined, 点);
+    if (跨线) return { ok: false, error: await 点名打过码(跨线, 点, me.id) };
   }
   {
     const 经上级 = 离职 || h.byUserId !== h.fromUserId;

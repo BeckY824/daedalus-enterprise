@@ -12,6 +12,7 @@ import { 按币种合计, 合计文字, 规整币种 } from "@/lib/currency";
 import { 分段查 } from "@/lib/sql-chunk";
 import { prisma } from "@/lib/prisma";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 记客户 } from "@/lib/enterprise/name-mask";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 别线公海只给名 } from "@/lib/enterprise/pool-line-view";
 import { dayjs } from "@/lib/utils";
@@ -79,7 +80,7 @@ export async function 回顾按项目签约(
     const 客 = 客户表.get(x.customerId);
     const 在公海 = !!客?.pool;
     const 钱 = 别线.has(x.customerId) ? undefined : 金额表.get(x.projectId);
-    return {
+    return 记客户({
       项目: 公海名打码(x.项目名, 在公海),
       客户: 客 ? 公海名打码(客户显名(客), 在公海) : "",
       金额: 钱 ? 钱.金额 : null,
@@ -88,7 +89,7 @@ export async function 回顾按项目签约(
       ...(钱?.别币?.length ? { 其他币种金额: 钱.别币 } : {}),
       签约日: x.进订单日,
       签约日期: x.签约日期 ?? "还没填（暂按进订单那天算）",
-    };
+    }, x.customerId);
   });
   return { 签约数, 金额文字, 暂按数, 不计金额数: 金额组成.不计金额笔数, 金额被遮数: 金额组成.金额被遮笔数 ?? 0, 签约行 };
 }

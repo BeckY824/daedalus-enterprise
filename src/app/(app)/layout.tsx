@@ -15,6 +15,7 @@ import AppShell from "@/components/AppShell";
 import { 数角标 } from "@/lib/reminders-db";
 import { getBusiness } from "@/lib/business";
 import { BusinessProvider } from "@/lib/business-client";
+import { 开票叫财务Provider } from "@/components/BackToList";
 import { businessTimeZone } from "@/lib/business-clock";
 import { 本地模式, 归属对不上, 读 as 读云端凭据 } from "@/lib/desktop/cloud";
 import { multiTenant } from "@/lib/tenant/context";
@@ -282,7 +283,7 @@ export default async function AppLayout({
         // 左栏空闲预热哪几页：部署时 CRM_NAV_PREWARM 定，运行时读，改了重启即生效（lib/nav-prewarm.ts）
         预热={读预热设置()}
       >
-        {children}
+        <开票叫财务Provider value={有开票入口 === "财务"}>{children}</开票叫财务Provider>
       </AppShell>
       </UserPrefProvider>
       </列表默认列Provider>

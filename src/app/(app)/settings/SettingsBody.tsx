@@ -1,4 +1,4 @@
-import { 名字打码页 } from "@/lib/enterprise/name-mask";
+import { 名字打码器, 名字打码页, 认不出也打 } from "@/lib/enterprise/name-mask";
 import { 设置页两道拦 } from "@/lib/project/finance-board/settings";
 import { 到期提前天数键, 催验收天数键 } from "@/lib/project/finance-board/due-remind";
 import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
@@ -467,14 +467,16 @@ async function SettingsBody() {
     ? { 预览: 预览回退Action, 执行: 回退上一版Action, 不能回: await 读上一版().then((r) => (r.ok ? undefined : r.原因), () => undefined) }
     : undefined;
 
+  const 打 = await 名字打码器(me.id); // 摘要、明细是整句话，整页打码认不出（T-1099）
+  const 认人 = (l: (typeof logs)[number]) => (["Customer", "Project", "Contact"].includes(l.entity) ? l.entityId : null); // 别的编号认不出是哪位客户
   const 成日志行 = (l: (typeof logs)[number]) => ({
     id: l.id,
     at: l.at.toISOString(),
     userName: l.userName,
     action: l.action,
     entity: l.entity,
-    summary: 操作日志显示(l.summary),
-    detail: l.detail,
+    summary: 认不出也打(打, 操作日志显示(l.summary), 认人(l)),
+    detail: 认不出也打(打, l.detail, 认人(l)),
   });
 
   // 成员月上限（二阶段 8.2）：只有点数计量开着（授权写了点数，只有企业版会有授权）才下发，c2 现状（没授权）不出这一列

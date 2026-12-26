@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { 只有谁能改话 } from "@/lib/project/commission-rate-words";
 import { useDirtyMark } from "@/lib/settings-dirty";
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { Button, Card, Input, Modal, Select, Space, Tag } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
@@ -42,7 +43,7 @@ const 摆着 = (k: string, 按金额: boolean) => k === "口径" || (k === "结�
 const 搜索门槛 = 8;
 
 export default function PerUserRatesCard({
-  三套, 人们, 比例, 开关, 项目数, 能改, 忙, 存,
+  三套, 人们, 比例: 页比例, 开关, 项目数, 能改, 忙, 存,
 }: {
   三套?: 三套提成比例; 人们: { id: string; name: string; 范围: 提成范围 }[]; 比例: 按人提成比例; 开关?: { 每人选: boolean; 隐底价: boolean };
   /** 每人名下没固定 / 已固定的项目数：改分档、保存前给人看一眼影响 */ 项目数?: Record<string, { 没固定: number; 已固定: number }>;
@@ -50,6 +51,8 @@ export default function PerUserRatesCard({
 }) {
   const 选口径 = !!开关?.每人选; // 每人选结算口径没开：卡片和从前一样，不摆口径
   const [草稿, set草稿] = useState<草稿单设>({});
+  // 存成了当场按交出去的算，不等整页重取
+  const [比例, 记存] = useSaved(页比例);
   // 存完或别人存过，页面拿到新的比例：已经存进去的项从草稿里去掉，之后跟着库里走，不把旧值当成改动再交一遍
   const [上回, set上回] = useState(比例);
   if (上回 !== 比例) {
@@ -88,7 +91,9 @@ export default function PerUserRatesCard({
     return [id, { ...别的, ...(溢价分档 ? { 溢价分档 } : { 溢价比例: 溢价比例 ?? null }), 看到的: 草稿[id].看 }];
   })) as 按人提成提交;
   const 影响 = 分档人.reduce((a, id) => ({ 没固定: a.没固定 + (项目数?.[id]?.没固定 ?? 0), 已固定: a.已固定 + (项目数?.[id]?.已固定 ?? 0) }), { 没固定: 0, 已固定: 0 });
-  const 存一次 = () => 存(() => 改按人提成比例(要交的()));
+  const 存一次 = () => 存记(() => 存(() => 改按人提成比例(要交的())), () => 记存({ ...比例, ...Object.fromEntries(Object.entries(改了的).map(([id, x]) => [id, {
+    ...比例[id], ...x, ...((x.溢价比例 !== undefined || x.溢价分档 !== undefined) && { 溢价分档坏: false }),
+  }])) } as 按人提成比例));
   const 词 = 找.trim().toLowerCase();
   const 显示 = 词 ? 人们.filter((u) => u.name.toLowerCase().includes(词)) : 人们;
   const 单设数 = 人们.filter((u) => 比例[u.id]).length;

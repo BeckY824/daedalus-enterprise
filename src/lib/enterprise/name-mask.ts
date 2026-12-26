@@ -13,9 +13,17 @@ import { 字段权限of } from "./field-perm";
 import { 兼教练放行号码 } from "./phone-mask";
 
 /** 这些键装的是名字（客户、项目、联系人、介绍人、渠道），或由名字拼的一行 */
-const 名字键 = /(?:names?|title)$|^(?:label|customer|project|客户|项目|联系人|附注|全称|简称|名称|付款方们)$|名$|名字|显名|抬头$|^学员$/i;
+const 名字键 = /(?:names?|title)$|^(?:label|customer|project|客户|项目|所属客户|所属项目|联系人|附注|全称|简称|付款方们)$|名称$|名$|名字|显名|抬头$|^学员$/i;
 /** 行里平铺着别家客户名的键 → 那位客户编号所在的键（编号是空的 = 渠道名，仍按本行） */
 const 对方编号键: Record<string, string> = { referrerName: "referrerCustomerId", colReferrerName: "referrerCustomerId", attributionName: "attributionCustomerId" };
+/**
+ * 系统拼的合并句（「…并入「X」」「「X」已并入…」）：名字在整句里、键名认不出。只在下面这些装系统句的键上、且整句是系统的开头时认：
+ * 人写的正文（沟通、备注、说明这类能再编辑保存的字）按句子打了，打开再保存就把星号写回库。新的系统句出口用这些键，或自己显式打
+ */
+const 系统句键 = /^(?:note|reason|finalNote|verifyNote|summary|并入话|已失效|说明|原因)$/;
+const 系统句 = /^(?:(?:说明|原因|备注)：)*(?:系统：并入|无效原因：[^；]*；(?:系统：)?并入[ →]*「|撤回并入「|合并(?:客户|项目)：已并入「|合成联系人：把?「.*」合成进|(?:NO\.\d+)?「.*」已并入|已并入「)/;
+/** 项目列表悬停的验证全文：一步一行拼起来的只读字，系统句在行中间 */
+const 拼名句 = (键: string, v: string) => (键 === "验证全文" ? /系统：并入[ →]*「/.test(v) : 系统句键.test(键) && 系统句.test(v));
 /** 账号类的键虽带 name 也不动 */
 const 不动键 = /^(?:username|loginName|fileName|className)$/i;
 /** 全部 模式（AI 读数）里也不动的键：编号、地址 */
@@ -53,15 +61,19 @@ export async function 名字打码器(userId?: string): Promise<名字打码器>
       for (const x of [...(await defaultClient.project.findMany(段查)), ...(await defaultClient.contact.findMany(段查))]) 仅下.add(x.id);
     }
   }
-  return 造打码器((cid) => 藏 || (!!放行 && !(cid && 放行.客户(cid))) || !!(cid && 仅下.has(cid)), 藏 && !放行);
+  // 自己负责的渠道给全名（总控口径）：渠道行认自己的编号
+  const 我 = userId ?? (await (await import("@/lib/auth")).getCurrentUser())?.id;
+  const 自渠 = new Set(我 ? (await defaultClient.channel.findMany({ where: { channelOwnerId: 我 }, select: { id: true } })).map((c) => c.id) : []);
+  return 造打码器((cid) => !(cid && 自渠.has(cid)) && (藏 || (!!放行 && !(cid && 放行.客户(cid))) || !!(cid && 仅下.has(cid))), 藏 && !放行, (id) => 自渠.has(id));
 }
 
 /** 打(客户id) = 这位客户的号对看的人要不要藏 */
-export function 造打码器(打: (客户id: string | null | undefined) => boolean, 全藏 = false): 名字打码器 {
+/** 不下传 = 这个编号只认本行自己的字，不带给嵌着的对象（自己的渠道里嵌着别人的客户） */
+export function 造打码器(打: (客户id: string | null | undefined) => boolean, 全藏 = false, 不下传: (id: string) => boolean = () => false): 名字打码器 {
   const 名 = <T extends string | null | undefined>(n: T, cid?: string | null): T => (n && 打(cid) ? 名字号打码(n) : n) as T;
   let 兜底: string | null | undefined;
   const 走 = (v: unknown, cid: string | null | undefined, 键: string, 全部: boolean): unknown => {
-    if (typeof v === "string") return (全部 && !编号键.test(键)) || (名字键.test(键) && !不动键.test(键)) ? 名(v, cid ?? 兜底) : v;
+    if (typeof v === "string") return (全部 && !编号键.test(键)) || (名字键.test(键) && !不动键.test(键)) || 拼名句(键, v) ? 名(v, cid ?? 兜底) : v;
     if (!v || typeof v !== "object") return v;
     if (Array.isArray(v)) {
       let 改了 = false;
@@ -91,7 +103,8 @@ export function 造打码器(打: (客户id: string | null | undefined) => boole
     let 出: Record<string, unknown> | null = null;
     for (const k of Object.keys(o)) {
       const 他 = o[对方编号键[k]];
-      const y = 走(o[k], typeof 他 === "string" && 他 ? 他 : 自, k, 全部);
+      const 认 = typeof o[k] !== "string" && 自 && 不下传(自) ? null : 自;
+      const y = 走(o[k], typeof 他 === "string" && 他 ? 他 : 认, k, 全部);
       if (y !== o[k]) (出 ??= { ...o })[k] = y;
     }
     return 出 ?? o;
@@ -137,6 +150,13 @@ export async function 单名打过码(字: string, 编号: string, userId?: stri
   return 名字号打码(字) === 字 ? 字 : (await 名字打码器(userId)).名(字, 编号);
 }
 
+/** 拦话里点了名的那位按看的人打；话里没点名（项目跨线那种）原样。要在事务外调 */
+export async function 点名打过码(话: string, 点: { 字?: string; 编号?: string }, userId: string): Promise<string> {
+  if (!点.字 || !点.编号) return 话;
+  const 打过 = await 单名打过码(点.字, 点.编号, userId);
+  return 话.replace(点.字, () => 打过); // 用函数：名字里有 $ 也原样
+}
+
 /** 服务端页面整页套上：页面照常跑，交给浏览器的那份 props 里名字打码；详情页按地址里的客户 / 项目兜底认人 */
 export function 名字打码页<A extends unknown[], R>(页: (...a: A) => Promise<R>): (...a: A) => Promise<R> {
   return async (...a) => {
@@ -145,6 +165,9 @@ export function 名字打码页<A extends unknown[], R>(页: (...a: A) => Promis
     return 名字打过码(出, 参 ? (await 参)?.id : null);
   };
 }
+
+/** 让工具结果里的一行在服务端认得出是哪位客户：这个编号不可枚举，打码时读得到，JSON.stringify 不带（不进模型读数、不下发） */
+export const 记客户 = <T extends object>(行: T, 客户id: unknown): T => Object.defineProperty(行, "customerId", { value: 客户id });
 
 /** 只读数的 AI 工具（写入提议不动：提议里的字确认后要落库） */
 const 读数工具 = new Set(["search_customers", "find_person", "get_customer", "query_metric", "my_recap", "get_watchlist", "get_my_plans", "list_channels", "list_leads", "list_projects", "list_contracts", "list_users", "search_followups", "query_records"]);

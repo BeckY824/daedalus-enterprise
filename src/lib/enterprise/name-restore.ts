@@ -5,8 +5,8 @@
  * 一处判断：限定层（team-scope.ts 加上限定）每一笔写都过这里，页面动作想先回一句人话的调 name-restore-gate.ts 的 入口名字把关。
  */
 import { maskPhone } from "@/lib/utils";
-import { 公海打码号 } from "@/lib/pool-phone-mask";
-import { 名字里逐个号码, 名字号规整, 原号段 } from "@/lib/name-phone";
+import { 公海名打码, 公海打码号 } from "@/lib/pool-phone-mask";
+import { 名字号打码, 名字里逐个号码, 名字号规整, 原号段 } from "@/lib/name-phone";
 import { 全进程上下文 } from "@/lib/process-als";
 import { 企业版 } from "./switch";
 import { 分段查 } from "../sql-chunk";
@@ -16,6 +16,12 @@ const 名字列: Record<string, readonly string[]> = {
   Customer: ["name", "shortName"], Contact: ["name"], UnassignedContact: ["name"], Project: ["name"],
   Lead: ["name", "contact"], Channel: ["name"], EntChannelMain: ["name"], Opportunity: ["name"],
 };
+/**
+ * 客户无关或人写的标题类：页面、AI 读数里可能打过码，编辑后交回来。只换认得出的，认不出照写、不拒整笔
+ * （系统自建待办的标题本来就可能带星号）。话术标题仍按看的人打（谁都能往里写客户号码），所以在这里认回
+ */
+const 宽列: Record<string, readonly string[]> = { Task: ["title"], FollowPlan: ["subject"], EntScript: ["title"], EntScriptScene: ["name"] };
+const 列表 = { ...名字列, ...宽列 };
 const 关系表: Record<string, string> = {
   customer: "Customer", referrerCustomer: "Customer", contacts: "Contact", contact: "Contact", projects: "Project", project: "Project",
   channel: "Channel", lead: "Lead", leads: "Lead", opportunities: "Opportunity",
@@ -43,8 +49,8 @@ export type 名字读 = Record<string, { findMany: (a: unknown) => Promise<行[]
 const 字 = (行们: 行[], 列: readonly string[]) => 行们.flatMap((r) => 列.map((k) => r[k]).filter((v): v is string => typeof v === "string" && !!v));
 const 串 = (v: unknown) => (typeof v === "string" && v ? v : null);
 
-/** 这笔写能拿来认原号的库里现有名字：第一层是这条记录自己，第二层是它的客户和客户名下的 */
-async function 来源(读: 名字读, model: string, where: unknown, data: 行): Promise<string[][]> {
+/** 这笔写能拿来认原号的库里现有名字：第一层是这条记录自己，第二层是它的客户和客户名下的；末一项是这条记录原样 */
+async function 来源(读: 名字读, model: string, where: unknown, data: 行): Promise<[string[], string[], 行[]]> {
   const 查 = async (m: string, a: unknown) => (await 读[m]?.findMany(a).catch(() => [])) ?? [];
   const 现 = where ? await 查(model[0].toLowerCase() + model.slice(1), { where, take: 50 }) : [];
   const 连 = (k: string) => 串((data[k] as { connect?: { id?: unknown } } | null | undefined)?.connect?.id);
@@ -57,33 +63,63 @@ async function 来源(读: 名字读, model: string, where: unknown, data: 行):
     二.push(...字(await 分段查(客户们, (段) => 查("project", { where: { customerId: { in: 段 } }, take: 200 })), ["name"]));
   }
   if (联系人) 二.push(...字(await 查("contact", { where: { id: 联系人 } }), ["name"]));
-  return [字(现, 名字列[model] ?? []), 二];
+  return [字(现, 列表[model] ?? []), 二, 现];
 }
 
-/** 一个名字换回原号；换不回抛 打码名错误 */
-function 换回(值: string, 层: string[][]): string {
-  const 存着的 = (t: string) => 层.some((l) => l.some((s) => s.includes(t)));
+/** 出 里独立的那几处打码样子：两边挨着数字的是别的号的一截，不算；样子自己以加号开头的前面挨着什么都行（2+97****5678） */
+const 找 = (t: string, 码: string) => [...t.matchAll(new RegExp(`${码.startsWith("+") ? "" : "(?<!\\d)"}${码.replace(/[*+]/g, "\\$&")}(?!\\d)`, "g"))].map((m) => m.index);
+/** 切开后每一段字：头一段只看最后一个字，末一段只看头一个字（前后加字不算挪），中间的看整段 */
+const 段字 = (t: string, 码: string) => {
+  const 处 = 找(t, 码);
+  return [t.slice(0, 处[0]).trimEnd().slice(-1), ...处.slice(1).map((i, k) => t.slice(处[k] + 码.length, i).trim()), t.slice((处.at(-1) ?? 0) + 码.length).trimStart().slice(0, 1)];
+};
+const 没挪 = (甲: string[], 乙: string[]) => 甲.length === 乙.length && 甲.every((x, i) => x === 乙[i] || ((i === 0 || i === 甲.length - 1) && (!x || !乙[i])));
+const 打过的 = (s: string) => [名字号打码(s), 公海名打码(s, true)];
+
+/**
+ * 一个名字换回原号；换不回：必须认出 = 抛 打码名错误，否则那一段照原样。层 从最该认的排起，第一层是这一列自己的原字。
+ * 整串就是某个原字打过码的样子：直接写那个原字。改过字的逐个号认：这一层只有一个号打成这样才换；
+ * 几个号打成同一个样子时，要这一层凡含它的原字都是同一串号、处数一样、号和号之间的字也没动，才按先后换回；否则 = 认不准，
+ * 不再往下一层找（会换成别人的号）。认不准的是自己的号时一律抛：照写等于丢了原号
+ */
+function 换回(值: string, 层: string[][], 必须认出 = true): string {
+  const 存着 = (l: string[], t: string) => l.some((s) => s.includes(t));
   let 出 = 值;
-  for (const 源 of 层) {
-    const 对 = new Map<string, Map<string, string>>(); // 打码样子 → 规整号 → 原文
-    for (const s of 源) {
+  const 认不准 = new Set<string>();
+  层.forEach((源, 第几层) => {
+    if (出 === 值 && !认不准.size && !层.slice(0, 第几层).some((l) => 打码样子们(值).some((t) => 存着(l, t)))) {
+      const 整 = new Set(源.filter((s) => s === 值 || 打过的(s).includes(值)));
+      if (整.size === 1) { 出 = [...整][0]; return; }
+    }
+    const 对 = new Map<string, { 号: Set<string>; 串: { 原: string; 段: string[] }[] }>(); // 打码样子 → 有哪几个号；含它的每段原字里依次是哪几个（原文）
+    for (const s of new Set(源)) {
+      const 本段 = new Map<string, string[]>();
       名字里逐个号码(s, (号) => {
         const 规 = 名字号规整(号);
-        for (const 码 of [maskPhone(规), 公海打码号(规)]) {
+        for (const 码 of new Set([maskPhone(规), 公海打码号(规)])) {
           if (!码.includes("****")) continue;
-          const m = 对.get(码) ?? new Map<string, string>();
-          if (!m.has(规)) m.set(规, 原号段(s, 号));
-          对.set(码, m);
+          本段.set(码, [...(本段.get(码) ?? []), 原号段(s, 号)]);
+          const x = 对.get(码) ?? { 号: new Set<string>(), 串: [] };
+          x.号.add(规);
+          对.set(码, x);
         }
         return 号;
       });
+      for (const [码, 段] of 本段) 对.get(码)!.串.push({ 原: s, 段 });
     }
-    // 长的样子先换（+86 138****5678 含着 138****5678）；两个不同的号打成同一个样子认不准，不换
-    for (const [码, m] of [...对].sort((a, b) => b[0].length - a[0].length)) {
-      if (m.size === 1 && !存着的(码)) 出 = 出.split(码).join([...m.values()][0]);
+    // 长的样子先换（+86 138****5678 含着 138****5678）
+    for (const [码, { 号, 串 }] of [...对].sort((x, y) => y[0].length - x[0].length)) {
+      const 处 = 找(出, 码);
+      if (认不准.has(码) || !处.length || 层.slice(0, 第几层).some((l) => 存着(l, 码))) continue;
+      const 首 = 串[0].段;
+      const 一串 = 串.every((x) => x.段.join("\n") === 首.join("\n")) && 首.length === 处.length;
+      const 认得 = !存着(源, 码) && (号.size === 1 || (一串 && 串.some((x) => 打过的(x.原).some((t) => 没挪(段字(t, 码), 段字(出, 码))))));
+      if (认得) 出 = 处.reduceRight((t, i, k) => t.slice(0, i) + (号.size === 1 ? 首[0] : 首[k]) + t.slice(i + 码.length), 出);
+      else if (第几层 === 0) throw new 打码名错误(值);
+      else 认不准.add(码);
     }
-  }
-  if (打码样子们(出).some((t) => !存着的(t))) throw new 打码名错误(值);
+  });
+  if (必须认出 && 打码样子们(出).some((t) => !层.some((l) => 存着(l, t)))) throw new 打码名错误(值);
   return 出;
 }
 
@@ -121,8 +157,8 @@ function 要看(model: string, d: unknown): boolean {
   if (Array.isArray(d)) return d.some((x) => 要看(model, x));
   if (!d || typeof d !== "object") return false;
   return Object.entries(d as 行).some(([k, v]) => {
-    if (名字列[model]?.includes(k) && typeof v !== "object") return 有打码样子(v);
-    if (名字列[model]?.includes(k)) return 有打码样子((v as { set?: unknown } | null)?.set);
+    if (列表[model]?.includes(k) && typeof v !== "object") return 有打码样子(v);
+    if (列表[model]?.includes(k)) return 有打码样子((v as { set?: unknown } | null)?.set);
     const 表 = 关系表[k];
     if (!表 || !v || typeof v !== "object") return false;
     const n = v as 行;
@@ -139,11 +175,14 @@ async function 过一条(读: 名字读, model: string, d: unknown, where: unkno
   const 原 = d as 行;
   const 查到 = await 来源(读, model, where, 原);
   const 层 = [查到[0], [...查到[1], ...(上层[0] ?? []), ...(上层[1] ?? [])]];
+  // 先只认要写的这一列，再认这条记录别的列（全称和简称里的号可能不一样）
+  const 列层 = (k: string) => [字(查到[2], [k]), 字(查到[2], (列表[model] ?? []).filter((x) => x !== k)), 层[1]];
   const 出: 行 = { ...原 };
-  for (const k of 名字列[model] ?? []) {
+  const 必须认出 = !宽列[model];
+  for (const k of 列表[model] ?? []) {
     const v = 原[k];
-    if (有打码样子(v)) 出[k] = 换回(v, 层);
-    else if (v && typeof v === "object" && 有打码样子((v as { set?: unknown }).set)) 出[k] = { set: 换回((v as { set: string }).set, 层) };
+    if (有打码样子(v)) 出[k] = 换回(v, 列层(k), 必须认出);
+    else if (v && typeof v === "object" && 有打码样子((v as { set?: unknown }).set)) 出[k] = { set: 换回((v as { set: string }).set, 列层(k), 必须认出) };
   }
   for (const [k, v] of Object.entries(原)) {
     const 表 = 关系表[k];

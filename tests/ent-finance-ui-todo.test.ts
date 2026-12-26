@@ -120,6 +120,7 @@ describe("财务待办", () => {
     expect(d.放行[0].期望日).toBeTruthy();
     // 自己发起的变更不给审按钮
     expect(d.合同.map((x) => x.能办)).toEqual([true, false]);
+    expect(renderToStaticMarkup(createElement(Todo, { 数据: { ...d, 开票: [] } })).split("您发起的，要另一位审")).toHaveLength(2);
     expect(await 读(管)).not.toBeNull();
   });
 

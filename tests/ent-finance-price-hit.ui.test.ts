@@ -82,6 +82,17 @@ it("带 #project-price 进来：价卡是后下载的，画出来再滚过去", 
   await page.close();
 });
 
+it("只带 ?card=project-price 进来也滚到价卡", async () => {
+  const page = await browser.newPage(); page.setDefaultTimeout(5000);
+  await page.route("http://price.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='project-price'></div><div id='root'></div>" }));
+  await page.goto("http://price.test/?card=project-price");
+  await page.evaluate(() => { Element.prototype.scrollIntoView = function () { (window as unknown as { __滚: string }).__滚 = this.id; }; });
+  await page.addScriptTag({ content: bundle });
+  await page.evaluate(() => (window as unknown as { __开: (x: string) => void }).__开("财务"));
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __滚?: string }).__滚)).toBe("project-price");
+  await page.close();
+});
+
 it.each([1440, 390])("%i 宽：链接落到价卡并亮一下；上面内容晚到也对得齐；同一页再点还滚", async (width) => {
   const page = await browser.newPage({ viewport: { width, height: 844 } }); page.setDefaultTimeout(5000);
   await page.route("http://price.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><body style='margin:0;overflow-anchor:none'><div id='top' style='height:1500px'></div><div id='project-price'><div id='root'></div></div><div style='height:2000px'></div>" }));

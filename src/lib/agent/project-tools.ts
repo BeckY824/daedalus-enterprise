@@ -368,8 +368,8 @@ export const 项目写工具: Tool[] = ([
       const 找 = await 找项目(ctx, a, undefined, false, 候选上限 * 20); // 多取些：先判完能不能出卡，再截 候选上限（T-0870）
       const 行: 项目行[] = 找.ok ? [...找.行] : [];
       const 露 = 找.ok ? 找.露 : () => false;
-      const 待我 = await 待我复核的(me);
-      const 并 = 待我.filter((x) => !行.some((p) => p.id === x.projectId) && (x.projectId === str(a.projectId, 40) || (!!名 && x.项目.includes(名))));
+      const 原名们 = new Map<string, string>(), 待我 = await 待我复核的(me, 原名们); // 按原名对，卡和话里是打码名
+      const 并 = 待我.filter((x) => !行.some((p) => p.id === x.projectId) && (x.projectId === str(a.projectId, 40) || (!!名 && (原名们.get(x.projectId)?.includes(名) || x.项目.includes(名)))));
       const 在验证 = (p: 项目行) => { const 位 = 本套位置(p, 典); return 位.phase === "线索" && 位.node === 有效线索节点 && !p.result && !p.pooledAt; };
       const 等着的 = await 有等着判的(行.filter(在潜客培育).map((p) => p.id));
       let 潜客话 = "", 候们: { id: string; 名: string; 说明: string; 步: 验证步; 我能: boolean; 客户: { customerId: string; customerName: string } }[] = [];

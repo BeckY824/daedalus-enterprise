@@ -19,3 +19,6 @@
 }
 /* 挑好客户后在格里展开的联系人 / 进程选项：格子本身是一行省略，这里要能换行，不然后面几项看不到 */
 .fi-ask { white-space: normal; }
+/* 联系人名很长时钮里也换行，不被格子裁掉 */
+.fi-ask .ant-space { max-width: 100%; }
+.fi-ask .fca .ant-btn { height: auto; min-height: 24px; max-width: 100%; white-space: normal; text-align: start; overflow-wrap: anywhere; }

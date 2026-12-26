@@ -26,7 +26,7 @@ import { 直属上级of, type 组织 } from "./org-core";
 import { notify } from "./notify";
 import { 记或发, 简种 } from "./digest-round";
 import { 通知里的客户名, 撞的写法 } from "./notice-mask";
-import { 按客户打过码 } from "./name-mask";
+import { 名字打码器, 按客户打过码 } from "./name-mask";
 import { getSetting } from "@/lib/settings";
 import { 视图中跳过 } from "./view-as";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "./customer-readonly-card";
@@ -113,12 +113,13 @@ export async function 我的挂靠申请(me: 谁): Promise<我的挂靠[]> {
   const 客户 = await 客户们(行们.map((r) => r.customerId));
   const 上线日 = await 挂靠取消上线日();
   const 天数 = await 读只读卡天数();
+  const 打 = await 名字打码器(me.id);
   return 行们.map((r) => {
     const 状态 = r.status === "已批准" ? (只读卡过期of(r.decidedAt, 上线日, new Date(), 天数) ? "已失效" : "已批准") : r.status === "已拒绝" ? "没批准" : r.status === 挂靠进公海状态 ? 挂靠进公海状态 : r.status === 挂靠已取消状态 ? "已关闭" : "待审批";
     return {
       id: r.id,
       客户名: 状态 === "已批准" || r.keyType === "客户名" ? 客户.get(r.customerId)?.名 ?? null : null,
-      撞的: `${r.keyType}：${r.keyValue}`,
+      撞的: `${r.keyType}：${r.keyType === "客户名" ? 打.名(r.keyValue, r.customerId) : r.keyValue}`, // 按客户名撞上的和「客户名」那列一致打码
       状态,
       申请时间: r.actionAt ?? r.createdAt,
       处理时间: r.decidedAt,

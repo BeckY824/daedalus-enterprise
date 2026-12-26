@@ -25,7 +25,7 @@ import { 建议价落点, 汇率链 } from "./price-words";
 import { 是币种, 默认币种 } from "@/lib/currency";
 import { 项目不在公海 } from "../pool-cond";
 
-const 价格子链 = (id: string) => `/projects/${encodeURIComponent(id)}#${建议价落点}`;
+const 价格子链 = (id: string) => `/projects/${encodeURIComponent(id)}?card=${建议价落点}#${建议价落点}`;
 
 /**
  * 还没填参考底价、停在方案敲定、我打得开的单。公海、取消 / 结束（有结局）、打开前就停在这步的老单不列。

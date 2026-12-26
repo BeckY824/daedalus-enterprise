@@ -50,7 +50,7 @@ export type 待办行 = {
 };
 export type 放行行 = 待办行 & { projectId: string; 版本: string; 期望日: string | null; 数: 放行数 | null; 默认追款人: string; 默认币: string };
 export type 到账行 = 待办行 & { 付款方: string | null; 到账日: string; 凭证: { id: string; name: string }[]; 凭证退回过: boolean; 平台单: boolean };
-export type 合同行 = 待办行 & { projectId: string; 看到的: 变更状态 };
+export type 合同行 = 待办行 & { projectId: string; 看到的: 变更状态; 自己提: boolean };
 
 export type 财务待办数据 = {
   放行: 放行行[];
@@ -162,7 +162,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
         起: 起.getTime(), id: r.id, ...头(r.projectId, r.project), projectId: r.projectId,
         金额: 重审 ? r.signedAmount : r.newAmount, 币种: (重审 ? r.signedCurrency : r.newCurrency) ?? r.oldCurrency, 原金额: r.oldAmount, 原币种: r.oldCurrency,
         提人: 谁提(r.byUserId), 天: 天数(起, 现在), 附注: [重审 ? "签回金额不同" : r.kind, r.reason].filter(Boolean).join(" · "),
-        看到的: r.status as 变更状态, 能办: r.byUserId !== me.id,
+        看到的: r.status as 变更状态, 能办: r.byUserId !== me.id, 自己提: r.byUserId === me.id,
       };
     })).map(({ 起: _, ...r }): 合同行 => r);
 

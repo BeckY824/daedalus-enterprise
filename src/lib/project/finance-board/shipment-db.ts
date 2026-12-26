@@ -19,6 +19,7 @@ import type { 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { 运输中物流状态, 已签收物流状态 } from "@/lib/enterprise/dict";
 import { 按财务页分 } from "./invoicing-link";
 import { notify } from "@/lib/enterprise/notify";
+import { 发货待办通知种类 } from "@/lib/enterprise/notice-kinds";
 import { 改项目节点 } from "../node-write";
 import { 已备货的备货状态 } from "../proj-fields";
 import { 必填叫法 } from "../required";
@@ -77,7 +78,7 @@ async function 发(收: readonly string[], n: Parameters<typeof notify>[1]) {
   try { await notify([...new Set(收)], n); } catch (e) { console.warn("[发货] 通知没发出：", e); }
 }
 const 给岗位 = (收: readonly string[], p: 项目, 事: string, key: string) =>
-  发(收, { kind: "财务待办", title: `客户「${p.customer.name}」${事}`, body: "请到「发货待办」处理。", link: "/shipping", key });
+  发(收, { kind: 发货待办通知种类, title: `客户「${p.customer.name}」${事}`, body: "请到「发货待办」处理。", link: "/shipping", key });
 /** 通知谁照发货表那一格。财务那一份带客户名、项目名，先过「能看项目」 */
 const 收件 = async (通知: readonly 发货收[], org: 组织 | null, p: 项目, 追款人?: string | null): Promise<string[]> => {
   const 财 = 通知.includes("财务") ? await 财务收件(org, 指定人们("财务", org), p.id) : [];

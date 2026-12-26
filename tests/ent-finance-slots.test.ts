@@ -32,6 +32,7 @@ import { 设首款结清拦法 } from "@/app/(app)/settings/finance-gate-actions
 import { 没放行推进话 } from "@/lib/project/finance-board/shipment-gate";
 import { 读财务挂载 } from "@/app/(app)/projects/[id]/finance/load";
 import { FinanceSlots, 进程尾条 } from "@/app/(app)/projects/[id]/finance/FinanceSlots";
+import CardMissing from "@/app/(app)/projects/[id]/finance/CardMissing";
 import { 发货后才付 } from "@/lib/project/finance-board/gate-rules";
 import { 两道拦怎么拦, 两道拦键, 设两道拦, 设低价办法, 设置页两道拦, 记启用时间 } from "@/lib/project/finance-board/settings";
 import { 老单吗 } from "@/lib/project/finance-board/stage-db";
@@ -86,6 +87,14 @@ beforeEach(async () => {
 });
 afterEach(() => { 开票列表财务.delete(财务.id); vi.restoreAllMocks(); vi.unstubAllEnvs(); 刷(); });
 afterAll(async () => { await resetDb(); await prisma.$disconnect(); });
+
+describe("卡不在的提示", () => {
+  it("只挂在顶上那一处，发货、参考底价在不在照数据给", () => {
+    const 出 = (位: "顶上" | "合同后") => (FinanceSlots({ 位, projectId: "p1" }) as { props?: { children?: { type?: unknown; props?: unknown }[] } } | null)?.props?.children;
+    expect(出("顶上")?.[0]).toMatchObject({ type: CardMissing, props: { projectId: "p1", 在: { 发货: false, 建议成交价: false } } });
+    expect(出("合同后")).toBeUndefined();
+  });
+});
 
 describe("总开关关着 = 和以前一样", () => {
   it("新表里标了平台单、设置里选了只提醒，照旧拦；新表一次不查；下发的数据逐字一样；一点不多画", async () => {

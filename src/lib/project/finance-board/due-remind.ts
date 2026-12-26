@@ -190,7 +190,7 @@ async function 先发条们(org: 组织, 今: string): Promise<提醒条[]> {
       key: `promise:${s.id}:${日}:${Math.floor(d / 7)}`,
       标题: `${d === 0 ? "说好付款的日子到了" : `说好付款日已过 ${d} 天`}：${p.name}`,
       正文: `约定付款日 ${日}，${判不了 ? "款收没收齐系统判不了，请看一下" : "款还没收齐"}`,
-      link: `/projects/${encodeURIComponent(p.id)}#${发货卡落点}`,
+      link: `/projects/${encodeURIComponent(p.id)}?card=${发货卡落点}#${发货卡落点}`,
       projectId: p.id,
     };
   });

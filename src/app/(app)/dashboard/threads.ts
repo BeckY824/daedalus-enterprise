@@ -200,12 +200,12 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
   const 引用们 = await 引用按现在可见(c.messages.map((m) => 解析(m.refs)), { id: me.id, role: me.role });
   const 标带卡 = 企业版();
   const 打 = await 名字打码器(me.id);
-  return 打.深({
+  const 出 = 打.深({
     id: c.id,
     title: 认不出也打(打, 标题行.title),
     messages: c.messages.map((m, i) => ({
       id: m.id,
-      role: m.role === "user" ? "user" : "assistant",
+      role: (m.role === "user" ? "user" : "assistant") as 历史消息["role"],
       text: m.text,
       model: m.model,
       ms: m.ms,
@@ -215,6 +215,9 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
       ...(标带卡 && m.role !== "user" && 带过确认卡(解析(m.steps), 引用们[i]) ? { 带过卡: true } : {}),
     })),
   }, null, 打.全藏);
+  // 步骤明细和当场那份一致（库里存的就是当场给这个人看的）：步骤不带客户编号，再打一遍会把本人名下的也打了；电话整个是「藏」的人照打
+  if (!打.全藏) 出.messages = 出.messages.map((m, i) => ({ ...m, steps: 解析(c.messages[i].steps) }));
+  return 出;
 }
 
 /** @param scope 在哪一页问的（lib/home-thread 的 scope）。不给 = 不知道，见 migrations/006 */

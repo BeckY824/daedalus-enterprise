@@ -987,6 +987,16 @@ it("地址上的 ?project= 读不出来、服务端换成了别的：地址改�
   } finally { await page.close(); }
 });
 
+it("地址上的项目看不了、换成默认项目：指着原项目卡片的 card、bj、askId、锚点一起去掉", async () => {
+  const { page, errors } = await 开(1366, { 地址: "project=看不了的&card=project-shipment&bj=USD&askId=x&tab=2", hash: "#project-price" });
+  try {
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __换?: string }).__换)).toBe("/customers/a?project=p1&tab=2");
+    // 卡挂上时读的是地址栏：当场就得换掉，不能等路由换完
+    expect(await page.evaluate(() => location.search + location.hash)).toBe("?project=p1&tab=2");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("受限客户详情（只负责项目的人）：页头「仅项目」+ 只有「更多操作 ▾」（11-21 PR1 前叫「项目操作 ▾」；只有项目一组，没有新建项目、没有客户组、没有发起点评）；沟通只看本项目，没有「这位客户全部」；1024 / 1280 / 1366 不横滚", async () => {
   const page = await browser.newPage({ viewport: { width: 1366, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = [];

@@ -4,7 +4,7 @@
  * 详情页页头上面那一行「← 返回客户列表（第 N 页）」（员工反馈 1A，规矩见 lib/list-return.ts）：
  * 回最近看的那张列表的原地址（筛选、排序、页码、页签），滚动由外壳上的 ListMemory 滚回去（components/ListReturn.tsx）
  */
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore, createContext, useContext, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { useBusiness } from "@/lib/business-client";
@@ -24,6 +24,12 @@ export function useRememberedLists() {
   return useMemo(() => 解析地址们(raw), [raw]);
 }
 
+const 开票叫财务 = createContext(false);
+/** 财务板块开着时左栏「开票」叫「财务」，返回那一行跟着叫（layout 给） */
+export function 开票叫财务Provider({ value, children }: { value: boolean; children: ReactNode }) {
+  return <开票叫财务.Provider value={value}>{children}</开票叫财务.Provider>;
+}
+
 /**
  * 详情页页头「← 返回…」：从哪一页点进来，写的、回的就是哪一页（lib/record-from.ts）。
  * 来处是列表的回原来的筛选和页码（滚动由 ListMemory 滚回去）；开票、复盘、首页这些写页名。
@@ -32,10 +38,11 @@ export function useRememberedLists() {
 export default function BackToList({ 默认 = "客户" }: { 默认?: 列表种 }) {
   const 地址们 = useRememberedLists();
   const b = useBusiness();
+  const 财务 = useContext(开票叫财务);
   const 来处 = useSyncExternalStore(订阅来处, 现在的来处, 服务端快照);
   const [来路, 来查 = ""] = 来处.split("?");
   const 来种 = 列表种of(来路);
-  const 页名 = 来处 && !来种 ? (子页名[来路] ?? 企业版页名(来路, new URLSearchParams(来查).get("pool"), b.customer)) : "";
+  const 页名 = 来处 && !来种 ? (子页名[来路] ?? 企业版页名(来路, new URLSearchParams(来查).get("pool"), b.customer, 财务)) : "";
   const 种 = 来种 ?? 地址们.最近 ?? 默认;
   const href = 页名 ? 来处 : (地址们[种] ?? (来种 ? 来处 : 列表路径[种]));
   // 线索页在项目模式下叫「新线索」（leads/page.tsx 企业版项目 = 企业版 + projectMode；本仓只有企业版），和页名对齐

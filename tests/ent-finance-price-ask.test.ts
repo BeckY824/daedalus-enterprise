@@ -105,7 +105,7 @@ describe("财务待办：待填参考底价", () => {
     const x = (await 读待办())!.底价;
     // 看得到客户的给直达地址，带着定位（经项目页跳转会丢 #）
     const { customerId } = await 项目();
-    expect(x.map((r) => [r.id, r.能办, r.链])).toEqual([[项目id, true, `/customers/${customerId}?project=${项目id}#project-price`]]);
+    expect(x.map((r) => [r.id, r.能办, r.链])).toEqual([[项目id, true, `/customers/${customerId}?project=${项目id}&card=project-price#project-price`]]);
     await 定价();
     expect((await 读待办())!.底价).toEqual([]);
   });
@@ -127,7 +127,7 @@ describe("财务待办：待填参考底价", () => {
     try {
       await setSetting(可标已开票键, [财务.id, 上级.id]); 刷(); 忘掉企业版范围(); await 开(true);
       expect(await 以(上级, () => prisma.customer.count({ where: { name: "编造客户一" } }))).toBe(0);
-      expect((await 读待办(上级))!.底价.map((r) => r.链)).toEqual([`/projects/${项目id}#project-price`]);
+      expect((await 读待办(上级))!.底价.map((r) => r.链)).toEqual([`/projects/${项目id}?card=project-price#project-price`]);
     } finally { 开票列表财务.delete(上级.id); }
   });
   it("打不开这个项目的财务不列", async () => {

@@ -47,7 +47,10 @@ import { 读的我 } from "@/lib/team-scope";
 import { 查占写档案 } from "@/lib/customer-extra-save";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 待确认 } from "@/lib/enterprise/handover-db";
-import { 待确认的交接 } from "@/app/(app)/customers/handover-actions";
+import { 待确认的交接, 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 撤回合并单 } from "@/app/(app)/customers/merge-actions";
+import { 名字在别处 } from "@/lib/agent/find-name";
+import { 落点保住脚本 } from "@/lib/link-focus-head";
 import { convertLead } from "@/app/(app)/leads/actions";
 import { 一键建培育项目, 建项目带走的项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { businessDayjs } from "@/lib/business-clock";
@@ -60,9 +63,15 @@ import { detachContact, undoDetachContact, deleteUnassignedContact, restoreConta
 import { 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
 import { mergeLeadInto } from "@/app/(app)/leads/actions";
 import { 读我的通知 } from "@/app/(app)/notice-actions";
-import { 列对话 } from "@/app/(app)/dashboard/threads";
+import { 列对话, 读对话 } from "@/app/(app)/dashboard/threads";
+import { 名字打过码 } from "@/lib/enterprise/name-mask";
+import { 并进来的合并单, 项目合并单们 } from "@/app/(app)/customers/merge-actions";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createElement } from "react";
+import Markdown from "@/components/Markdown";
 import { 按客户编号读操作日志 } from "@/app/(app)/settings/audit-customer-actions";
 import { 读联系人闸 } from "@/lib/enterprise/follow-contact-actions";
+import { saveTask, savePlan, saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 分配带走的项目, 批量客户自动分配预看, 批量客户自动分配, 我分出去的线索 } from "@/app/(app)/leads/assign-actions";
 
 const 人 = { 老板: "nm_boss", 教练: "nm_coach", 兼管: "nm_cm", 甲: "nm_a", 乙: "nm_b" } as const;
@@ -317,6 +326,88 @@ describe("只带项目编号的读数：项目名单、收藏的项目", () => {
     const 出 = await 以谁的身份("nm_mm2", async () => (await 名字打码器("nm_mm2")).深([{ id: x.id, name: x.name }]));
     expect(出[0].name).toBe("名单联137****9999");
   });
+  const 跑工具 = async (id: string, name: string, args: Record<string, unknown>, 项目式 = true) => {
+    登录.user = { ...登录.user, id, name: id, role: "SALES" };
+    const t = (await import("@/lib/agent/tools")).TOOL_MAP.get(name)!;
+    const b = await (await import("@/lib/business")).getBusiness();
+    const proposals: unknown[] = []; // 出卡的工具把卡放这里；卡一起给用例看
+    return 以谁的身份(id, async () => { const 回 = await t.run(args, { userId: id, userName: id, b: { ...b, projectMode: 项目式 }, recordOffset: 0, proposals } as never); return 全文(proposals.length ? [回, proposals] : 回); });
+  };
+  it("待复核的线索：项目名按看的人打码", async () => {
+    const 设 = async (key: string, value: string) => { await raw.setting.upsert({ where: { key }, update: { value }, create: { key, value } }); invalidateSettingsCache(); 忘掉企业版范围(); };
+    await raw.entLeadVerify.create({ data: { projectId: 项, pending: "总管理终判" } });
+    try {
+      const 读复核 = async () => {
+        登录.user = { ...登录.user, id: 人.老板, name: "老板", role: "SALES" };
+        const { 待我复核的 } = await import("@/lib/project/lead-verify");
+        return (await 以谁的身份(人.老板, () => 待我复核的({ id: 人.老板, role: "SALES" }))).find((r) => r.projectId === 项)?.项目;
+      };
+      expect(await 读复核()).toBe("名单项13912349999");
+      await 设(规则.字段权限.key, "true"); await 设(字段权限key, JSON.stringify({ 电话: { director: "藏" } }));
+      expect(await 读复核()).toBe("名单项139****9999");
+    } finally { await 设(规则.字段权限.key, "false"); await raw.entLeadVerify.delete({ where: { projectId: 项 } }); }
+  });
+  it("X³ query_records：只因隔级下级建过项目才看得到的，项目、联系人、客户、合同几张表的名字都打码，客户编号不下发", async () => {
+    const 客 = (await raw.project.findUniqueOrThrow({ where: { id: 项 } })).customerId;
+    await raw.contract.create({ data: { customerId: 客, amount: 1, signedAt: new Date() } });
+    for (const [表, 项目式] of [["项目", true], ["联系人", true], ["客户", true], ["签约", false]] as const) {
+      const 出 = await 跑工具("nm_mm2", "query_records", { 表 }, 项目式);
+      if (表 !== "签约") expect(出, 表).toContain("****"); // 合同行本身不带名字
+      expect(出, 表).not.toMatch(/13[789]12349999/);
+      if (表 !== "客户") expect(出, 表).not.toContain(客); // 客户表的行本来就带自己的编号（读客户详情要用）
+    }
+  });
+  it("X³ query_records：按名字分组的键、挂在项目下的表的备注，市场隔级也打码", async () => {
+    const 组 = await 跑工具("nm_mm2", "query_records", { 表: "项目", 分组: "名称" });
+    expect(组).toContain("名单项139****9999");
+    expect(组).not.toContain("13912349999");
+    await raw.projectNodeLog.create({ data: { projectId: 项, userId: "nm_t2", toPhase: "线索", toNode: "潜客培育", reason: "回访打给13612346666" } });
+    const 子 = await 跑工具("nm_mm2", "query_records", { 表: "节点记录" });
+    expect(子).toContain("136****6666");
+    expect(子).not.toContain("13612346666");
+  });
+  it("待复核的线索：没有在等的不建打码器", async () => {
+    await raw.entLeadVerify.deleteMany({});
+    const 查 = vi.spyOn(raw.contact, "findMany");
+    try {
+      登录.user = { ...登录.user, id: "nm_mm2" };
+      const { 待我复核的 } = await import("@/lib/project/lead-verify");
+      expect(await 以谁的身份("nm_mm2", () => 待我复核的({ id: "nm_mm2", role: "SALES" }))).toEqual([]);
+      expect(查).not.toHaveBeenCalled();
+    } finally { 查.mockRestore(); }
+  });
+  it("待复核的线索：看不到号的复核人按原名能找到，卡和话里是打码名", async () => {
+    const 设 = async (key: string, value: string) => { await raw.setting.upsert({ where: { key }, update: { value }, create: { key, value } }); invalidateSettingsCache(); 忘掉企业版范围(); };
+    await raw.user.create({ data: { id: "nm_rv", email: "nm_rv@x.com", name: "nm_rv", password: "x", role: "SALES" } });
+    await raw.entMember.create({ data: { userId: "nm_rv", bizRole: "marketing_mgr" } });
+    const c = (await raw.customer.create({ data: { name: "复核客", phone: "", salesOwnerId: "nm_x", creator: { create: { userId: "nm_rv" } } } })).id;
+    const p = (await raw.project.create({ data: { name: "复核项13512347777", customerId: c, ownerId: "nm_x", creatorId: "nm_x", phase: "线索", node: "线索验证" } })).id;
+    await raw.entLeadVerify.create({ data: { projectId: p, pending: "市场复核" } });
+    try {
+      await 设(规则.字段权限.key, "true"); await 设(字段权限key, JSON.stringify({ 电话: { marketing_mgr: "藏" } }));
+      const 出 = await 跑工具("nm_rv", "propose_lead_verify", { project: "13512347777", 判: "有效", reason: "有明确需求" });
+      expect(出).toContain("复核项135****7777");
+      expect(出).not.toContain("复核项13512347777");
+    } finally { await 设(规则.字段权限.key, "false"); await raw.entLeadVerify.delete({ where: { projectId: p } }); }
+  });
+  it("X³ query_records：兼教练自己下属名下给全名，别人的打码", async () => {
+    const 出 = await 跑工具(人.兼管, "query_records", { 表: "项目" });
+    expect(出).toContain("探项甲 139 1234 5678");
+    expect(出).toContain("探客甲13812345678");
+    expect(出).not.toMatch(/13600002222|13700001111/);
+  });
+  it("X³ my_recap：兼教练本人名下给全名，别人的打码，客户编号不下发", async () => {
+    const 己 = (await raw.customer.create({ data: { name: "回顾己13655556666", phone: "", salesOwnerId: 人.兼管 } })).id;
+    await raw.customerCreator.create({ data: { customerId: 己, userId: 人.兼管 } });
+    for (const customerId of [己, 乙客]) await raw.followUp.create({ data: { customerId, ownerId: 人.兼管, type: "PHONE", title: "", content: "回顾聊过", occurredAt: new Date() } });
+    忘掉企业版范围();
+    const 出 = await 跑工具(人.兼管, "my_recap", {});
+    expect(出).toContain("回顾己13655556666");
+    expect(出).toContain("探客乙137****1111");
+    expect(出).not.toContain("13700001111");
+    expect(出).not.toContain(己);
+    expect(出).not.toContain(乙客);
+  });
 });
 
 /** 审查第 1 轮必改 2 条：库里本来带星的名字搬得动；别家客户的名字按它自己认人 */
@@ -357,7 +448,7 @@ describe("带星原名照搬、别家名字按对方打码", () => {
 
 import { saveUnassignedContact } from "@/app/(app)/customers/[id]/actions";
 import { 读现值 } from "@/lib/agent/current-values";
-import { TOOLS } from "@/lib/agent/tools";
+import { TOOLS, TOOL_MAP } from "@/lib/agent/tools";
 import { getBusiness } from "@/lib/business";
 import { 造打码器 } from "@/lib/enterprise/name-mask";
 import { 合并客户 as 合并客户2 } from "@/app/(app)/customers/merge-actions";
@@ -451,6 +542,14 @@ describe("自由文字和认不出客户的出口：通知铃、对话标题、�
     expect(出).toContain("138****9999");
     expect(出).not.toContain("13812349999");
   });
+  it("设置页操作日志：编号不是客户 / 项目 / 联系人的行，市场兼销售管理看到的打码", async () => {
+    await raw.auditLog.create({ data: { userId: "nm_t2", userName: "nm_t2", action: "create", entity: "FollowUp", entityId: "nm_fu_1", summary: "记了沟通「日志客13512348888」", detail: "打给13512348888" } });
+    换("nm_mm2");
+    const { default: 设置页 } = await import("@/app/(app)/settings/SettingsBody");
+    const 出 = 全文(await 以谁的身份("nm_mm2", () => (设置页 as unknown as (p: object) => Promise<unknown>)({})));
+    expect(出).toContain("记了沟通「日志客135****8888」");
+    expect(出).not.toContain("13512348888");
+  });
   it("记沟通带上的联系人名：兼教练看同事客户打码", async () => {
     const x = await raw.contact.create({ data: { name: "闸联13612348888", customerId: 乙客 } });
     const 出 = await 以("兼管", () => 读联系人闸(乙客, "PHONE", x.id));
@@ -468,12 +567,34 @@ describe("飞书选人卡、挂靠只读卡、X³ 项目建议卡", () => {
     expect(出).not.toMatch(原号);
     expect(await 读("乙")).toContain("探客乙13700001111");
   });
+  it("合并客户框：兼教练拿自己的客户并同事的，并排里对方客户名打码、自己的给全名；负责人对方看自己的照给", async () => {
+    const 自客 = (await raw.customer.create({ data: { name: "探客兼13611112222", phone: "", salesOwnerId: 人.兼管 } })).id;
+    const { 预览合并, 预览合并申请 } = await import("@/app/(app)/customers/merge-actions");
+    const 名格 = (p: { 并排: { 格: string; 留下: string; 并掉: string }[] } | null | undefined) => p?.并排.find((r) => r.格 === "客户名称");
+    try {
+      忘掉企业版范围();
+      const a = await 以("兼管", () => 预览合并(自客, 乙客));
+      const b = await 以("兼管", () => 预览合并申请(自客, 乙客));
+      for (const 格 of [a.ok ? 名格(a.预览) : null, b.ok ? 名格(b.预览.预览) : null]) {
+        if (格) { expect(格.留下).toBe("探客兼13611112222"); expect(格.并掉).toBe("探客乙137****1111"); }
+      }
+      expect([a.ok && 名格(a.预览), b.ok && 名格(b.预览.预览)].some(Boolean)).toBe(true);
+    } finally { await raw.customer.delete({ where: { id: 自客 } }); 忘掉企业版范围(); }
+  });
   it("挂靠只读卡：申请人是兼教练时客户名打码", async () => {
     const 行 = await raw.entDupeHit.create({ data: { userId: 人.兼管, customerId: 乙客, keyType: "客户名", keyValue: "探客乙", action: "申请挂靠", status: "已批准", decidedAt: new Date() } });
     const { 读挂靠只读卡 } = await import("@/lib/enterprise/attach-approval");
     const 出 = 全文(await 以("兼管", () => 读挂靠只读卡({ id: 人.兼管 }, 行.id)));
     expect(出).toContain("探客乙");
     expect(出).not.toMatch(原号);
+  });
+  it("我的挂靠申请：「撞的」和「客户名」两列一致打码，按号码撞上的照写", async () => {
+    const 行 = { userId: 人.兼管, customerId: 乙客, action: "申请挂靠", status: "已批准", decidedAt: new Date(), actionAt: new Date() };
+    const a = await raw.entDupeHit.create({ data: { ...行, keyType: "客户名", keyValue: "撞名客13612348888" } });
+    const { 我的挂靠申请 } = await import("@/lib/enterprise/attach-approval");
+    const 出 = (await 以("兼管", () => 我的挂靠申请({ id: 人.兼管 } as never))).find((x) => x.id === a.id)!;
+    expect(出.撞的).toBe("客户名：撞名客136****8888");
+    await raw.entDupeHit.delete({ where: { id: a.id } });
   });
   it("X³ 项目建议卡和模型看到的话：兼教练看同事项目打码，负责人原样", async () => {
     const { 项目写工具 } = await import("@/lib/agent/project-tools");
@@ -677,5 +798,192 @@ describe("读数库与边角：发货待办、首页待办、像的老客户、�
     if (r.种 !== "有") throw new Error(r.种);
     const 出 = r.props.p.跨并待确认?.另一个;
     expect(出).toContain("139****9999");
+  });
+});
+
+describe("打码余下：整句里的名字、合并单、自己的渠道、星号、重开对话", () => {
+  const 句们 = () => ({ customerId: 乙客, note: "系统：并入 → 「探客乙13700001111」", reason: "无效原因：重复；并入「探项乙13600002222」", finalNote: "系统：并入「探项乙13600002222」", 并入话: "NO.00001「探客乙13700001111」已并入这位客户，原来的链接都会跳到这里" });
+  it("系统并入句（键名认不出）按看的人打码，负责人原样", async () => {
+    const 出 = 全文(await 以("兼管", () => 名字打过码(句们())));
+    expect(出).toContain("****");
+    expect(出).not.toMatch(/13700001111|13600002222/);
+    const 原 = 句们();
+    expect(await 以("乙", () => 名字打过码(原))).toBe(原);
+  });
+  it("历史变更的合并单标题（从、到）：客户单和项目单", async () => {
+    const 项 = async (name: string) => (await raw.project.create({ data: { name, customerId: 乙客, ownerId: 人.乙, creatorId: 人.乙, phase: "线索", node: "线索验证" } })).id;
+    const 留 = await 项("合留项13600003333"), 并 = await 项("合并项13600004444");
+    const 客 = await raw.customer.create({ data: { name: "被并客13600005555", phone: "", salesOwnerId: 人.乙, deletedAt: new Date() } });
+    await raw.entCustomerMerge.create({ data: { kind: "客户", fromId: 客.id, intoId: 乙客, byUserId: 人.乙, fromName: "被并客13600005555", detail: "{}" } });
+    await raw.entCustomerMerge.create({ data: { kind: "项目", fromId: 并, intoId: 留, byUserId: 人.乙, fromName: "合并项13600004444", detail: "{}" } });
+    for (const [f, 号] of [[() => 并进来的合并单(乙客), /13600005555/], [() => 项目合并单们(留), /13600004444/]] as [() => Promise<unknown>, RegExp][]) {
+      const 出 = 全文(await 以("兼管", f));
+      expect(出).toContain("****");
+      expect(出).not.toMatch(号);
+      expect(全文(await 以("乙", f))).toMatch(号);
+    }
+  });
+  it("渠道名：自己负责的给全名，别人的打码（渠道页、X³ 同一套）", async () => {
+    const 建渠 = (name: string, channelOwnerId: string) => raw.channel.create({ data: { name, channelOwnerId, remark: "备注 13600006666" } });
+    const 我 = await 建渠("我的渠13600007777", 人.兼管), 他 = await 建渠("他的渠13600008888", 人.乙);
+    const 页 = 全文(await 以("兼管", () => 名字打过码({ channels: [{ id: 我.id, name: 我.name }, { id: 他.id, name: 他.name }] })));
+    expect(页).toContain("我的渠13600007777");
+    expect(页).not.toMatch(/13600008888/);
+    const b = await (await import("@/lib/business")).getBusiness();
+    const 出 = 全文(await 以("兼管", () => TOOL_MAP.get("list_channels")!.run({}, { userId: 人.兼管, b, recordOffset: 0 } as never)));
+    expect(出).toContain("我的渠13600007777");
+    expect(出).not.toMatch(/13600008888|13600006666/);
+    const 找 = 全文(await 以("兼管", () => TOOL_MAP.get("find_person")!.run({ name: "的渠" }, { userId: 人.兼管, b, recordOffset: 0 } as never)));
+    expect(找).toContain("我的渠13600007777"); // 按名字找人也认得出自己的渠道
+    expect(找).not.toMatch(/13600008888|13600006666/);
+  });
+  it("回答里打了码的号码四个星号原样显示，名字外面套加粗、表格里也是", () => {
+    for (const text of ["见 **探客138****5678** 和 139****1111。", "138****5678 和 139****1111", "**138****5678**", "| 名称 | 数 |\n| --- | --- |\n| **探客138****5678** | 1 |"]) {
+      const html = renderToStaticMarkup(createElement(Markdown, { text }));
+      for (const 号 of text.match(/\d{3}\*{4}\d{4}/g)!) expect(html.replace(/<[^>]+>/g, "")).toContain(号);
+    }
+    expect(renderToStaticMarkup(createElement(Markdown, { text: "**探客138****5678**" }))).toContain("<strong>");
+  });
+  it("?c= 重开旧对话：步骤明细和当场那份一致，本人名下的给全名", async () => {
+    const label = 'find_person({"name":"联13600009990"})';
+    const c = await raw.aiConversation.create({ data: { title: "问", ownerId: 人.兼管, messages: { create: [{ role: "assistant", text: "好", steps: JSON.stringify([{ id: "tool-1", label, status: "done", detail: "查到 联13600009990" }]) }] } } });
+    const 出 = await 以("兼管", () => 读对话(c.id));
+    expect(全文(出!.messages[0].steps)).toContain("联13600009990");
+    expect(全文(出!.messages[0].steps)).not.toContain("****");
+  });
+});
+
+describe("打码余下审后：人写正文、渠道备注、拦话、嵌套、登录落点", () => {
+  it("人写的正文、备注不按「并入」句子打；系统句的键照打", async () => {
+    const 句 = "客户说已并入「某客户13800001111」";
+    const 写 = () => ({ customerId: 乙客, content: 句, remark: 句, note: 句, reason: 句, 随便新字段: "系统：并入「某客户13800001111」" });
+    const 原 = 写();
+    expect(await 以("兼管", () => 名字打过码(原))).toBe(原);
+    const 出 = 全文(await 以("兼管", () => 名字打过码({ customerId: 乙客, summary: "合并客户：已并入「探客13800001111」", 已失效: "已并入「探客13800001111」", 验证全文: "12-01 张 · 合并项目 · 无效（无效原因：重复；系统：并入 → 「探项13800001111」）" })));
+    expect(出).not.toContain("13800001111");
+  });
+  it("X³ 渠道备注里的号：自己的渠道 query_records、find_person 也不放开", async () => {
+    await raw.channel.create({ data: { name: "备注渠", channelOwnerId: 人.兼管, remark: "备注 13600001234" } });
+    const b = await (await import("@/lib/business")).getBusiness();
+    const ctx = { userId: 人.兼管, b, recordOffset: 0 } as never;
+    const 查 = 全文(await 以("兼管", () => TOOL_MAP.get("query_records")!.run({ 表: "渠道" }, ctx)));
+    const 找 = 全文(await 以("兼管", () => 名字在别处("备注渠", (p) => p, { 我: 人.兼管 })));
+    for (const 出 of [查, 找]) { expect(出).toContain("备注 136****1234"); expect(出).not.toContain("13600001234"); }
+  });
+  it("接手时的拦话：客户名按看的人打", async () => {
+    await raw.entMember.update({ where: { userId: 人.兼管 }, data: { line: "内贸" } }); 忘掉企业版范围(); // 过掉前面的跨业务线那道
+    const h = await raw.entHandover.create({ data: { kind: "移交", way: "客户", reason: "测", fromUserId: 人.乙, toUserId: 人.兼管, byUserId: 人.乙, customerIds: JSON.stringify([乙客]), projectIds: "[]", counts: "{}", status: 待确认 } });
+    const o = await raw.entTransferObjection.create({ data: { customerId: 乙客, kind: "客户", targetKey: "customer", targetName: "x", objectorUserId: 人.甲, operatorUserId: 人.老板, toOwnerId: 人.乙, status: "待裁定", expiresAt: new Date(Date.now() + 86_400_000) } });
+    const r = 全文(await 以("兼管", () => 确认交接(h.id)));
+    await raw.entTransferObjection.delete({ where: { id: o.id } });
+    await raw.entHandover.delete({ where: { id: h.id } });
+    await raw.entMember.update({ where: { userId: 人.兼管 }, data: { line: null } }); 忘掉企业版范围();
+    expect(r).toContain("异议待裁定");
+    expect(r).toContain("137****1111");
+    expect(r).not.toContain("13700001111");
+  });
+  it("撤回合并的拦话：客户单（留下那家又并走、已换人）和项目单", async () => {
+    const 建 = (name: string, salesOwnerId: string, deletedAt: Date | null = null) => raw.customer.create({ data: { name, phone: "", salesOwnerId, deletedAt } });
+    const 单 = async (kind: string, fromId: string, intoId: string) => (await raw.entCustomerMerge.create({ data: { kind, fromId, intoId, byUserId: 人.兼管, fromName: "x", detail: "{}" } })).id;
+    const Z = await 建("拦Z13600002001", 人.乙), A = await 建("拦A13600002002", 人.乙, new Date()), B = await 建("拦B", 人.兼管, new Date());
+    await 单("客户", A.id, Z.id);
+    const 一 = await 单("客户", B.id, A.id);
+    const C = await 建("拦C13600002003", 人.乙), D = await 建("拦D", 人.兼管, new Date());
+    const 二 = await 单("客户", D.id, C.id);
+    const 项 = async (name: string) => (await raw.project.create({ data: { name, customerId: C.id, ownerId: 人.乙, creatorId: 人.乙, phase: "线索", node: "线索验证" } })).id;
+    const 三 = await 单("项目", await 项("拦并项"), await 项("拦留项13600002004"));
+    for (const [id, 码] of [[一, ["136****2001", "136****2002"]], [二, ["136****2003"]], [三, ["136****2004"]]] as const) {
+      const r = 全文(await 以("兼管", () => 撤回合并单(id)));
+      for (const x of 码) expect(r).toContain(x);
+      expect(r).not.toMatch(/1360000200\d/);
+    }
+  });
+  it("自己的渠道里嵌别人的客户：客户名照打", async () => {
+    const 渠 = await raw.channel.create({ data: { name: "嵌渠", channelOwnerId: 人.兼管 } });
+    const 出 = 全文(await 以("兼管", () => 名字打过码({ channels: [{ id: 渠.id, name: "嵌渠13600003001", 名单: [{ id: 乙客, name: "探客乙13700001111" }] }] })));
+    expect(出).toContain("嵌渠13600003001");
+    expect(出).not.toContain("13700001111");
+  });
+  it("没登录直开 /customers/…?project= 的旧锚点：登录那一跳记得住项目", () => {
+    let 记 = "";
+    new Function("location", "sessionStorage", 落点保住脚本)({ hash: "#project-price", pathname: "/login", search: `?next=${encodeURIComponent("/customers/c1?project=p1")}` }, { setItem: (_: string, v: string) => { 记 = v; } });
+    expect(JSON.parse(记 || "{}").p).toBe("p1");
+  });
+});
+
+describe("打过码的标题编辑后交回：认回原号，认不出照写；跨线拦话按看的人打", () => {
+  const 原号 = "13812345678", 码 = "138****5678";
+  const 期 = () => businessDayjs().add(3, "day").format("YYYY-MM-DD");
+  it("待办：只改截止时间库里标题原样；改别的字号还是原号；认不出的星号照存不拒", async () => {
+    const t = await raw.task.create({ data: { title: `回访 ${原号}`, customerId: 甲客, ownerId: 人.甲 } });
+    const 存 = async (title: string) => {
+      expect(await 以("甲", () => saveTask({ id: t.id, customerId: 甲客, title, dueAt: 期() }))).toMatchObject({ ok: true });
+      return (await raw.task.findUniqueOrThrow({ where: { id: t.id } })).title;
+    };
+    expect(await 存(`回访 ${码}`)).toBe(`回访 ${原号}`);
+    expect(await 存(`再次回访 ${码}`)).toBe(`再次回访 ${原号}`);
+    expect(await 存("系统建的 150****0001")).toBe("系统建的 150****0001");
+    expect(await 存("系统建的 150****0001 改")).toBe("系统建的 150****0001 改");
+  });
+  it("待办标题里两个号打码后一样：前后字没挪就各回各的，不换成名下别人的号；删掉一个、挪了位置认不准就不存、说清", async () => {
+    const [一, 二, 三] = ["13811115678", "13822225678", "13833335678"], 同 = "138****5678";
+    const 联 = await raw.contact.create({ data: { name: `同样子 ${三}`, customerId: 甲客 } });
+    const t = await raw.task.create({ data: { title: `回访 ${一} 和 ${二}`, customerId: 甲客, ownerId: 人.甲 } });
+    const 存 = (title: string) => 以("甲", () => saveTask({ id: t.id, customerId: 甲客, title, dueAt: 期() }));
+    const 库 = async () => (await raw.task.findUniqueOrThrow({ where: { id: t.id } })).title;
+    expect(await 存(`回访 ${同} 和 ${同}`)).toMatchObject({ ok: true });
+    expect(await 库()).toBe(`回访 ${一} 和 ${二}`);
+    expect(await 存(`再次回访 ${同} 和 ${同} 问交期`)).toMatchObject({ ok: true });
+    expect(await 库()).toBe(`再次回访 ${一} 和 ${二} 问交期`);
+    for (const 改 of [`只打 ${同}`, `和 ${同} 再次回访 ${同}`]) {
+      const 拒 = await 存(改);
+      expect(拒, 改).toMatchObject({ ok: false });
+      expect(全文(拒)).toContain("认不出原号，没有保存");
+    }
+    expect(await 库()).toBe(`再次回访 ${一} 和 ${二} 问交期`);
+    await raw.contact.delete({ where: { id: 联.id } });
+  });
+  it("别人的名字里存着一样的星号：待办标题的原号照样换回，不写成星号", async () => {
+    const 联 = await raw.contact.create({ data: { name: `存星 ${码}`, customerId: 甲客 } });
+    const t = await raw.task.create({ data: { title: `回访 ${原号}`, customerId: 甲客, ownerId: 人.甲 } });
+    try { for (const [改, 应] of [[`回访 ${码}`, `回访 ${原号}`], [`再次回访 ${码}`, `再次回访 ${原号}`]]) {
+      expect(await 以("甲", () => saveTask({ id: t.id, customerId: 甲客, title: 改, dueAt: 期() }))).toMatchObject({ ok: true });
+      expect((await raw.task.findUniqueOrThrow({ where: { id: t.id } })).title).toBe(应);
+    } } finally { await raw.contact.delete({ where: { id: 联.id } }); }
+  });
+  it("跟进计划主题", async () => {
+    const p = await raw.followPlan.create({ data: { subject: `约访 ${原号}`, plannedAt: new Date(期()), method: "电话", customerId: 甲客, ownerId: 人.甲 } });
+    expect(await 以("甲", () => savePlan({ id: p.id, customerId: 甲客, subject: `上门约访 ${码}`, plannedAt: 期(), method: "电话" }))).toMatchObject({ ok: true });
+    expect((await raw.followPlan.findUniqueOrThrow({ where: { id: p.id } })).subject).toBe(`上门约访 ${原号}`);
+  });
+  it("沟通标题", async () => {
+    const f = await raw.followUp.create({ data: { type: "PHONE", title: `通话 ${原号}`, content: "聊了报价和交期安排", customerId: 甲客, ownerId: 人.甲 } });
+    expect(await 以("甲", () => saveFollowUp({ id: f.id, customerId: 甲客, type: "PHONE", title: `通话 ${码}`, content: "聊了报价和交期安排，改了一处", status: "已完成", occurredAt: businessDayjs().subtract(1, "hour").toISOString() }))).toMatchObject({ ok: true });
+    expect((await raw.followUp.findUniqueOrThrow({ where: { id: f.id } })).title).toBe(`通话 ${原号}`);
+  });
+  it("话术标题、场景名", async () => {
+    const 场 = await raw.entScriptScene.create({ data: { name: `场景 ${原号}`, sortOrder: 99 } });
+    const s = await raw.entScript.create({ data: { title: `话术 ${原号}`, body: "要点", createdById: 人.甲 } });
+    await 以("甲", async () => {
+      await prisma.entScript.update({ where: { id: s.id }, data: { title: `话术新 ${码}` } });
+      await prisma.entScriptScene.update({ where: { id: 场.id }, data: { name: `场景新 ${码}` } });
+    });
+    expect((await raw.entScript.findUniqueOrThrow({ where: { id: s.id } })).title).toBe(`话术新 ${原号}`);
+    expect((await raw.entScriptScene.findUniqueOrThrow({ where: { id: 场.id } })).name).toBe(`场景新 ${原号}`);
+    await raw.entScript.delete({ where: { id: s.id } }); await raw.entScriptScene.delete({ where: { id: 场.id } });
+  });
+  it("接手被跨业务线拦下的那句：兼教练看同事客户打码", async () => {
+    await raw.customer.update({ where: { id: 乙客 }, data: { bizLine: "内贸" } });
+    await raw.entMember.update({ where: { userId: 人.兼管 }, data: { line: "外贸" } });
+    忘掉企业版范围();
+    const h = await raw.entHandover.create({ data: { kind: "移交", way: "客户", reason: "测", fromUserId: 人.乙, toUserId: 人.兼管, byUserId: 人.老板, customerIds: JSON.stringify([乙客]), projectIds: "[]", counts: "{}", status: 待确认 } });
+    const 出 = 全文(await 以("兼管", () => 确认交接(h.id)));
+    await raw.entHandover.delete({ where: { id: h.id } });
+    await raw.customer.update({ where: { id: 乙客 }, data: { bizLine: null } });
+    await raw.entMember.update({ where: { userId: 人.兼管 }, data: { line: null } });
+    忘掉企业版范围();
+    expect(出).toContain("业务线");
+    expect(出).toContain("探客乙");
+    expect(出).not.toMatch(/13700001111/);
   });
 });

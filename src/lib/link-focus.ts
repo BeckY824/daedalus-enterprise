@@ -1,14 +1,31 @@
 /**
- * 带定位的链接（#project-price、?bj=、?askId=）落到那张卡：滚过去、亮一下（lib/flash.ts）。
+ * 带定位的链接（#project-price、?card=、?bj=、?askId=）落到那张卡：滚过去、亮一下（lib/flash.ts）。
  * 两个时机：卡画出来的时候看地址；卡已经在页上、又点了同一条通知（地址没变、组件不重挂）时靠 报链接 叫一声。
  */
 import { useEffect, useRef } from "react";
 import { 滚到并闪 } from "@/lib/flash";
 import { 滚法 } from "@/lib/reduced-motion";
+import { 落点记号, 落点有效毫秒 } from "@/lib/link-focus-head";
 
 const 事件 = "dl:link-focus";
 /** 点了一条站内链接（通知铃） */
 export const 报链接 = (href: string) => window.dispatchEvent(new CustomEvent(事件, { detail: href }));
+
+/** 这条地址指着这张卡：锚点，或 ?card=（服务端跳转丢了锚点时只剩它） */
+export const 指着 = (u: URL, 落点: string) => u.hash === `#${落点}` || u.searchParams.get("card") === 落点;
+
+/** 进来那一路丢掉的锚点（link-focus-head 记下的）：是这个项目的就换成 ?card= 写回地址，只认一次 */
+function 认领落点(projectId: string): void {
+  try {
+    const x = JSON.parse(window.sessionStorage.getItem(落点记号) ?? "null") as { c: string; p: string; t: number } | null;
+    if (!x || x.p !== projectId) return;
+    window.sessionStorage.removeItem(落点记号);
+    if (Date.now() - x.t > 落点有效毫秒) return;
+    const u = new URL(window.location.href);
+    u.searchParams.set("card", x.c);
+    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+  } catch { /* 存储用不了：照地址栏原样 */ }
+}
 
 /** 卡上面的内容晚到会把它顶走：隔几拍再对齐一次（同 SettingsView）；人一动手就不抢了。返回停手 */
 function 落到(id: string): () => void {
@@ -49,7 +66,7 @@ export function useLinkFocus(落点: string, projectId: string, 认: (u: URL) =>
       // 等通知抽屉开始收、地址换过去
       等 = window.setTimeout(() => 去(u), 60);
     };
-    等 = window.setTimeout(() => 去(new URL(window.location.href)), 0);
+    等 = window.setTimeout(() => { 认领落点(projectId); 去(new URL(window.location.href)); }, 0);
     window.addEventListener(事件, 听);
     return () => {
       window.removeEventListener(事件, 听);

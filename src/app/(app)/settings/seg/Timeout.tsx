@@ -3,6 +3,7 @@
 import { useSettingsNote } from "../InlineNote";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
+import { useSaved } from "@/lib/settings-draft";
 import { useRouter } from "next/navigation";
 import { Button, Card, InputNumber, Space, Switch } from "antd";
 import { 改组织规则 } from "@/app/(app)/projects/actions";
@@ -29,11 +30,14 @@ export function useTimeoutSwitch({ 规则, 挡, 范围, 忙, 跑, 就地 }: {
   const [先数, 数框] = useCountConfirm();
   const [显, 先变] = useFlip();
   /** 先数会回收几个，有就确认；改完提示真收了几个（和开关总览共用 use-count-confirm.tsx，N8） */
-  const 确认后存 = async (改: 规则改动, 成了: string) => {
+  const 确认后存 = async (改: 规则改动, 成了: string, 存成?: () => void) => {
     const r = await 先数.超时回收(改, async () => {
       const 存 = () => 跑(async () => {
         const r = await 改组织规则(改);
-        if (r.ok) 就地.success(r.收回 ? `${成了}，${r.收回} 个项目回到了线索公海` : 成了);
+        if (r.ok) {
+          存成?.();
+          就地.success(r.收回 ? `${成了}，${r.收回} 个项目回到了线索公海` : 成了);
+        }
         return r;
       });
       // 只有拨开关这一路带着「开」；改天数、起算日不动开关
@@ -94,7 +98,9 @@ export default function TimeoutCard({
   const 节点 = [...节点们.线索, ...节点们.商机];
   const 全能 = 范围 === "全部";
   const 能改 = (n: string) => !挡 && (全能 || 范围.includes(n));
-  const 改了 = 节点.some((n) => (天数[n] ?? null) !== (规则.节点天数[n] ?? null) || (外贸天数[n] ?? null) !== (规则.外贸节点天数?.[n] ?? null));
+  // 存成了当场按交出去的比，不等整页重取
+  const [底, 记存] = useSaved<Record<"内贸" | "外贸", Record<string, number | null>>>({ 内贸: 规则.节点天数, 外贸: 规则.外贸节点天数 ?? {} });
+  const 改了 = 节点.some((n) => (天数[n] ?? null) !== (底.内贸[n] ?? null) || (外贸天数[n] ?? null) !== (底.外贸[n] ?? null));
   useDirtyMark("seg-timeout", 改了 ? 1 : 0, "单独");
 
   const { 确认后存, 开关, 框 } = useTimeoutSwitch({ 规则, 挡, 范围, 忙, 跑, 就地 });
@@ -170,7 +176,7 @@ export default function TimeoutCard({
         </div>
       ))}
       {节点.some(能改) && (
-        <WhyOff why={!改了 && 没改话}><Button data-set-id="project.act.projectsettingstab2" type="primary" style={{ marginTop: 4 }} disabled={忙 || !改了} onClick={() => void 确认后存({ 超时回收: { 节点天数: 天数, 外贸节点天数: 外贸天数 } }, "已保存")}>保存</Button></WhyOff>
+        <WhyOff why={!改了 && 没改话}><Button data-set-id="project.act.projectsettingstab2" type="primary" style={{ marginTop: 4 }} disabled={忙 || !改了} onClick={() => void 确认后存({ 超时回收: { 节点天数: 天数, 外贸节点天数: 外贸天数 } }, "已保存", () => 记存({ 内贸: 天数, 外贸: 外贸天数 }))}>保存</Button></WhyOff>
       )}
     </Card>
   );

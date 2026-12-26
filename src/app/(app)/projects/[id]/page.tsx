@@ -41,7 +41,7 @@ async function ProjectPage({ params, searchParams }: { params: Promise<{ id: str
   const [{ id }, sp = {}] = await Promise.all([params, searchParams]);
   // 从通知点「放弃（豁免）」来的（?giveup=1，11-21）：跳客户页时带过去；这条已经进不去了，说一句为什么，不落 404
   const 放弃来 = 企业版() && sp[放弃参数] === "1";
-  // 跳客户页时只跟着带过去认得的几样（带通知参数）：giveup=1、录音通知编号、财务的 bj / askId；别的参数照丢
+  // 跳客户页时只跟着带过去认得的几样（带通知参数）：giveup=1、录音通知编号、财务的 bj / askId / card；别的参数照丢
   const 带上 = (到: string) => 带通知参数(到, sp);
   // 先轻判断跳不跳（审查 #3）：跳去客户页的不读整份详情
   const 去 = await 项目页去向(me, id);

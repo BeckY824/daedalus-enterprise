@@ -167,6 +167,8 @@ describe("改直达链接们（通知存着的链接）", () => {
       null,
       `/projects/${项.我的}?bj=USD#project-price`,
       `/projects/${项.我的}?askId=a1`,
+      `/projects/${项.我的}?card=project-shipment#project-shipment`,
+      `/projects/${项.我的}?card=nope`,
     ];
     const 到 = await 以(甲, () => 改直达链接们(甲 as never, 链接们));
     expect(到).toEqual([
@@ -183,6 +185,8 @@ describe("改直达链接们（通知存着的链接）", () => {
       null,
       `/customers/${客户}?project=${项.我的}&bj=USD#project-price`,
       `/customers/${客户}?project=${项.我的}&askId=a1`,
+      `/customers/${客户}?project=${项.我的}&card=project-shipment#project-shipment`,
+      `/customers/${客户}?project=${项.我的}`,
     ]);
     // 和真打开项目页一致（带 giveup 的那条也是）
     expect(到[0]).toBe(await 打开落点(甲, 项.我的));
