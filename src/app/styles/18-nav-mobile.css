@@ -14,8 +14,8 @@
 /* 减弱动态：不扫，整条同色，只淡入（全局那条 transform: none 也会把它钉住，这里直接撤掉动画、铺满） */
 @media (prefers-reduced-motion: reduce) { .nav-prog::before { animation: none; width: 100%; } }
 /* 名单行：点的那一行立刻是选中的样子，原来选中的那一行先让出来（新页一提交 .on 就换过去，两边对得上） */
-:root:root .roster-row:has(> .nav-pend), :root:root .roster-row:has(> .nav-pend):hover { background: var(--brand-bg); }
-:root:root .pane-rows:has(.nav-pend) .roster-row.on:not(:has(> .nav-pend)) { background: transparent; }
+:root:root .roster-row:has(> .nav-pend), :root:root .roster-row:has(> .nav-pend):hover { background: transparent; box-shadow: var(--ring-select); }
+:root:root .pane-rows:has(.nav-pend) .roster-row.on:not(:has(> .nav-pend)) { box-shadow: none; }
 /* 左栏（审查补）：点的那一项立刻是选中的样子，原来选中的那项同时退掉，照名单行的写法。
    选中底色平时是一块在各项之间滑的层（.rail-on-bg，layoutId）：等新页的这段时间不滑，
    直接画在点的那一项上、那块层先藏起来；新页一提交 .nav-pend 撤了，层已经在新的一项里（AppShell 的 去向）。
@@ -31,7 +31,7 @@
 /* 审查补（PR-A）：看板点的那张卡（客户看板、项目看板，.is-going = useNavGo 在等）、客户页「关联客户」那一小行先高亮；
    .nav-pend 本身永远不占地方（链接里的子元素选择器不该把它撑出来） */
 :root:root .nav-pend { display: none; }
-:root:root .pipe-card.is-going, :root:root .pipe-card.is-going:hover { background: var(--brand-bg); }
+:root:root .pipe-card.is-going, :root:root .pipe-card.is-going:hover { box-shadow: var(--ring-select); }
 :root:root .rec-mini:has(.nav-pend) { background: var(--brand-bg); }
 
 /* 售后回访（11-25，E-283）：锁着的「售后回访」标、沟通方式后面的小标、记沟通框里标下那句说明、下次回访那格、交付卡「记售后回访」 */
@@ -67,7 +67,7 @@
   .ls-release-main .ls-release-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--dt-aux, 12px); }
 }
 /* 补画像建议卡（D2）：浮在右下，层级在设置浮层和弹框之下，底边抬到 AI 浮标之上，手机跟着避开反馈提示条，12 项全出时卡内滚动 */
-.profile-suggest-float { position: fixed; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 160px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow-y: auto; box-shadow: var(--shadow-pop); background: var(--panel); outline: none; }
+.profile-suggest-float { position: fixed; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 160px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow-y: auto; box-shadow: var(--shadow-pop); background: var(--pop-bg); border-radius: var(--r-pop); outline: none; }
 .profile-suggest-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 12px; background: var(--panel); color: var(--text-muted); font-size: var(--fs-min); }
 .profile-suggest-close, .profile-suggest-one-close { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--text-muted); font-size: var(--fs-title); line-height: var(--lh-tight); cursor: pointer; }
 .profile-suggest-one-bar { display: flex; justify-content: flex-end; padding: 0 4px; background: var(--panel); }
@@ -160,16 +160,18 @@
   }
   .m-bottom-tab .anticon { font-size: var(--ic); }
   .m-bottom-tab span:not(.anticon) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .m-bottom-tab.on { color: var(--brand); font-weight: var(--fw-strong); }
+  .m-bottom-tab.on { color: var(--act); font-weight: var(--fw-strong); }
   .m-bottom-badge { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--text-muted); color: var(--on-ink); font-size: var(--fs-min); font-weight: var(--fw-strong); line-height: var(--lh-snug); text-align: center; }
   .m-bottom-badge-late { background: var(--danger); }
   /* 不加 !important（抬 padding 盖不过行内 padding）：正文末尾放一块底栏高的空位，滚到底最后一行不被挡；AI 浮标那几条 padding 照旧叠在它上面 */
-  .has-bottom-nav .app-content:not(:has(.cli-composer-sticky))::after { content: ""; display: block; flex: none; height: var(--bnav-h); }
+  .has-bottom-nav .app-content:not(:has(.cli-composer-sticky))::after { content: ""; display: block; flex: none; height: calc(var(--bnav-h) + var(--fab-pb, 0px)); }
   .has-bottom-nav .cli-composer-sticky { bottom: var(--bnav-h); }
 }
 /* AI 浮标在底栏上面（浮标挂在 Layout 里，兄弟选择器够得着 .has-bottom-nav 的子孙不行，所以用 :has） */
 @media (max-width: 767px) {
   body:has(.m-bottom-nav) .ai-fab { bottom: calc(var(--bnav-h) + 12px); }
+  /* 渠道停用 / 删除的确认条滚进视野时让开底栏，再多留 60；电脑上让开 AI 浮标，见 13-ai-float-cd.css */
+  .has-bottom-nav .ch-act-ask { scroll-margin-bottom: calc(var(--bnav-h) + 60px); }
   /* 手机卡片的批量条贴在底栏上面（T-0736） */
   :root:root .has-bottom-nav .list-sel.list-sel-float.list-sel-cards { bottom: calc(var(--bnav-h) + var(--s3)); }
   /* 设置 → 成员的批量条同样抬到底栏上面；下拉收窄、平分一排，六颗控件最多三排 */
@@ -190,7 +192,7 @@
 /* 8.2 成员编辑弹窗「月上限点数」占满一行 */
 .member-cap-num { width: 100%; }
 /* 场景引导浮层（7.1）：非阻断，固定右下，不盖遮罩；标题和说明各一行省略 */
-.guide-card { position: fixed; right: 16px; bottom: calc(120px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); padding: 10px 12px; box-sizing: border-box; background: var(--panel); border-radius: 10px; box-shadow: var(--shadow-pop); }
+.guide-card { position: fixed; right: 16px; bottom: calc(120px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); padding: 10px 12px; box-sizing: border-box; background: var(--pop-bg); border-radius: var(--r-pop); box-shadow: var(--shadow-pop); }
 .guide-card-t { font-weight: var(--fw-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .guide-card-s { color: var(--text-muted); font-size: var(--fs-min); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .guide-card-video { width: 100%; max-width: 100%; }
@@ -205,7 +207,7 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
 :root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- 手机外壳点击区 ≥ 44（UI-18，1216A） ----------
-   范围（1216A-75 第 4 条）：只限外壳 / 首页 / 铃铛——首页输入框下那排钮（.cli-bar2 .cli-tool）、首页 KPI 卡口径钮（.home-kpi-info .sc-info）、铃铛和「待办」抽屉的关闭钮；手机卡片列表的「选择 / 全选本页 / 排序」和批量条的 ×（T-0736）；
+   范围（1216A-75 第 4 条）：只限外壳 / 首页 / 铃铛——首页输入框下那排钮（.cli-bar2 .cli-tool）、铃铛和「待办」抽屉的关闭钮；手机卡片列表的「选择 / 全选本页 / 排序」和批量条的 ×（T-0736）；
    别页的 .cli-tool / .sc-info（共 12 处 InfoTip、20 多处工具钮）/ 别的抽屉关闭钮没逐页量过会不会抢邻居，不撑，保持原盒子。
    只对粗指针（手指）生效，不放大图标、不撑高行：盒子保持原样，用伪元素把热区向四周撑到 44（盒子已够大的方向不动，同 16-pool.css 那几条）。
    顶栏几颗钮之间 gap 原来 10，各向两边撑 6 会压到邻居，这里把顶栏 gap 调成 12（差 2px，肉眼看不出），撑出去的热区刚好相接不重叠。顶栏 logo 链接不撑（20 宽，两边都是别的钮，撑了必压）。 */
@@ -213,8 +215,8 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
   :root:root .m-top { gap: 12px; }
   /* 手机卡片上方「选择 / 全选本页 / 排序」（24 高，上下各撑 10）：离下面第一张卡留 10，不抢卡片的点 */
   :root:root .dl-sort-bar { margin-bottom: 10px; }
-  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-bar2 .cli-tool, .home-kpi-info .sc-info, :is(.notice-drawer, .home-todo-drawer) .ant-drawer-close, .notice-tabs .seg-pill-i, .dl-sort-bar > .ant-btn, .list-sel-cards .list-sel-float-x) { position: relative; }
-  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-bar2 .cli-tool, .home-kpi-info .sc-info, :is(.notice-drawer, .home-todo-drawer) .ant-drawer-close, .notice-tabs .seg-pill-i, .dl-sort-bar > .ant-btn, .list-sel-cards .list-sel-float-x)::after {
+  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .cli-q, .cli-bar2 .cli-tool, .kit-drawer .ant-drawer-close, .notice-tabs .seg-pill-i, .dl-sort-bar > .ant-btn, .list-sel-cards .list-sel-float-x) { position: relative; }
+  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .cli-q, .cli-bar2 .cli-tool, .kit-drawer .ant-drawer-close, .notice-tabs .seg-pill-i, .dl-sort-bar > .ant-btn, .list-sel-cards .list-sel-float-x)::after {
     content: ""; position: absolute;
     inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
     inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));
@@ -228,17 +230,20 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
     inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
     inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));
   }
+  /* 连体钮的收起半颗：左边紧挨着「新建」，可点区只往右撑 */
+  .rec-page .split-btn > .split-caret::after { inset-inline: 0 min(0px, calc(100% - var(--hit-touch))); }
 }
 
 /* ---------- 首页手机点击区（T-1110 第 6 条）：摘要条、待办行、卡片展开里的矮钮和字链接，可点高撑到 44 ----------
    只撑上下、不改盒子和字；左右照旧（同意 / 驳回并排，左右撑会互抢）。上下两行都能点、行距装不下两个热区的，在行上留够 44。 */
 @media (pointer: coarse) and (max-width: 767px) {
-  :root:root :is(.home-todo-sum .sc-act, .home-cth-todo .sc-act, .home-cth-todo-a, .home-kpi-go, .home-kpi-close, .home-todo-meta a, .home-todo-proj, .home-giveup .sc-act, .home-giveup .sc-info, .home-share-confirm .sc-act) { position: relative; }
-  :root:root :is(.home-todo-sum .sc-act, .home-cth-todo .sc-act, .home-cth-todo-a, .home-kpi-go, .home-kpi-close, .home-todo-meta a, .home-todo-proj, .home-giveup .sc-act, .home-giveup .sc-info, .home-share-confirm .sc-act)::after {
+  :root:root :is(.home-todo-sum .sc-act, .home-cth-todo .sc-act, .home-cth-todo-a, .home-kpi-go, .home-kpi-close, .kit-row-meta a, .home-todo-proj, .home-giveup .sc-act, .home-giveup .sc-info, .home-share-confirm .sc-act) { position: relative; }
+  :root:root :is(.home-todo-sum .sc-act, .home-cth-todo .sc-act, .home-cth-todo-a, .home-kpi-go, .home-kpi-close, .kit-row-meta a, .home-todo-proj, .home-giveup .sc-act, .home-giveup .sc-info, .home-share-confirm .sc-act)::after {
     content: ""; position: absolute; inset-inline: 0; inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
   }
-  /* 卡片展开那一行上面紧挨着整张可点的卡头和口径钮：内容区留够 44，热区不往上伸进去 */
-  :root:root:root .home-kpi-body { box-sizing: content-box; min-height: var(--hit-touch); align-content: center; align-items: center; }
+  /* 卡片展开那一行上面紧挨着整张可点的卡头：链接和「收起」盒子本身就高 44（下面还有一行口径，只给内容区留高挡不住热区往上伸进卡头） */
+  :root:root:root .home-kpi-body { align-items: center; }
+  :root:root:root .home-kpi-body :is(.home-kpi-go, .home-kpi-close) { display: inline-flex; align-items: center; min-height: var(--hit-touch); }
   /* 首页状态行（指标卡上面）：说明小钮撑到 44×44，接收状态链接上下撑到 44；只撑热区、不改盒子。链接用 ::before，里面的说明钮才压在它上面、点得到 */
   :root:root :is(.cli-frame > .sc-status, .home-receive-status > .sc-status) > .sc-info, :root:root .home-receive-status { position: relative; }
   :root:root :is(.cli-frame > .sc-status, .home-receive-status > .sc-status) > .sc-info::after { content: ""; position: absolute; inset: min(0px, calc((100% - var(--hit-touch)) / 2)); }
@@ -273,24 +278,13 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
   :root:root .cli-input textarea { min-height: 44px; box-sizing: border-box; padding-block: 11px; }
   /* 首页快捷问题：热区向上下各撑 6，行距从 8 调成 12，撑出去的刚好相接、不重叠 */
   :root:root:root:root :is(.cli-welcome-q, .cli-next) { gap: 12px; }
-  /* KPI 卡右下的口径小钮：往卡里挪一点，44 的热区整块落在卡里（卡本身整张可点，口径钮叠在上面，不算与卡片抢热区） */
-  :root:root:root .home-kpi-info { right: 15px; bottom: 15px; }
-}
-/* 手机铃铛：提醒正文一行省略（原来两行），点「展开全文」看全文；不折行、不出屏（一行装不下的那截被省略号收掉，不换行） */
-@media (max-width: 767px) {
-  :root:root .notice-body:not(.full) { -webkit-line-clamp: 1; }
-}
-@media (pointer: coarse) and (max-width: 767px) {
-  /* 「展开全文」：高度与改前一样（条目下边距挪给它，整条不比改前高）；盒子本身 36 高、不用伪元素向上叠，和上下相邻条的热区相接不重叠。够不到 44 的这颗就是它（写进交回） */
-  :root:root .notice-list > li:has(.notice-more) .notice-item { padding-bottom: 0; }
-  :root:root .notice-more { margin: 0; min-height: 36px; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; text-align: left; }
 }
 
 /* 手机主菜单抽屉（components/MobileNavDrawer.tsx，T-1095）：全高、从左滑出，每项 44，当前页浅蓝底深蓝字 */
 :root:root .m-nav .ant-drawer-body { padding: var(--s2) var(--s2) calc(var(--s4) + env(safe-area-inset-bottom)); }
 :root:root .m-nav .ant-menu { border-inline-end: 0; background: transparent; }
 :root:root .m-nav .ant-menu-item { height: var(--hit-touch); line-height: var(--hit-touch); margin: 0 0 var(--s1); width: 100%; border-radius: var(--r-ctl); }
-:root:root .m-nav .ant-menu-item-selected { background: var(--brand-bg); color: var(--brand-deep); font-weight: var(--fw-strong); }
+:root:root .m-nav .ant-menu-item-selected { background: var(--brand-bg); color: var(--act); font-weight: var(--fw-strong); }
 :root:root .m-nav .ant-drawer-close { min-width: var(--hit-touch); min-height: var(--hit-touch); }
 
 /* ---------- 手机字号（T-1101 c2）：正文 15、输入框 16 ----------
@@ -306,3 +300,16 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
   :root:root .css-var-dd.ant-table-css-var { --ant-table-cell-font-size: var(--fs-body); --ant-table-cell-font-size-md: var(--fs-body); --ant-table-cell-font-size-sm: var(--fs-body); }
   :root:root :is(input, textarea, select, .ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-input-number-input, .ant-select, .ant-select-input, .ant-picker, .ant-picker-input > input) { font-size: var(--fs-input-m); }
 }
+
+/* ---------- 手机 390（UI-1225-卯）：顶栏角标、首页状态两条 ---------- */
+/* 顶栏钮 44、图标 16：antd 默认把角标挂在钮的右上角、飘在图标外；改挂图标右上角，同底部四格 */
+:root:root .m-top .ant-badge > sup { top: calc(50% - var(--s2)); right: auto; left: calc(50% + var(--s1)); transform: translateY(-50%); transform-origin: 0 50%; }
+@media (max-width: 767px) {
+  /* 接收状态和 28 天跟进：同高、左对齐，一行放不下就各占一行 */
+  :root:root .home-top { justify-content: flex-start; }
+  :root:root .home-top > .home-dots { margin-left: 0; }
+  :root:root .home-top > .home-receive-status { margin-bottom: 0; }
+  :root:root .home-top > .home-receive-status > .sc-status { box-sizing: border-box; min-height: var(--hit-touch); }
+}
+/* 「退回记录（…每人每天退回公海的条数…）」标题写全 */
+.ls-release-approval #return-log .ant-card-head-title { white-space: normal; }

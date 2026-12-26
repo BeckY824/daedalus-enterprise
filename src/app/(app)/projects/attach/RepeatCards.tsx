@@ -1,9 +1,11 @@
 "use client";
 
+import { CheckOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Grid, Select, Space, Table, Tag } from "antd";
+import { Button, Card, Grid, Select, Space, Tag } from "antd";
+import CardTable from "./CardTable";
 import type { ColumnsType } from "antd/es/table";
 import InlineConfirm from "@/components/InlineConfirm";
 import { fmtDateTime } from "@/lib/utils";
@@ -95,15 +97,15 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
 
   return (
     <>
-      {成了 && <div role="status" className="cu-said wmod wmod-bar">✓ {成了}</div>}
+      {成了 && <div role="status" className="cu-said wmod wmod-bar"><CheckOutlined aria-hidden /> {成了}</div>}
       {!!栏.待办.length && (
         <Card title="重复咨询：待我选" size="small" className="wmod">
-          <Table rowKey="id" size="small" columns={待办列} dataSource={栏.待办} pagination={false} tableLayout="fixed" scroll={{ x: 932 }} />
+          <CardTable rowKey="id" 列={待办列} 行={栏.待办} 名="客户名" x={932} />
         </Card>
       )}
       {!!栏.待审.length && (
         <Card title="同一号码 30 天内再次新建：等我审批" size="small" className="wmod">
-          <Table rowKey="id" size="small" columns={待审列} dataSource={栏.待审} pagination={false} tableLayout="fixed" scroll={{ x: 860 }} />
+          <CardTable rowKey="id" 列={待审列} 行={栏.待审} 名="申请人" x={860} />
         </Card>
       )}
     </>

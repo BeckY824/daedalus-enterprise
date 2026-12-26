@@ -2,6 +2,7 @@ import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
+import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 import { maskPhone } from "@/lib/utils";
 /* 电话、邮箱：普通文字 + 紧贴右边的小复制键（11-09 用户：超链接取消，右边加个可复制的按钮）。
@@ -57,6 +58,13 @@ const 记老办法 = "window.__老=[];document.addEventListener('copy',()=>{cons
 const 老办法也不行 = "document.execCommand=()=>false;";
 const 值 = <T,>(page: Page, 名: string) => page.evaluate(n => (window as unknown as Record<string, T>)[n], 名);
 const 键 = (page: Page, field: string) => page.locator(`.rec-field[data-field=${field}] .copy-val-b`);
+
+it("级别章只给企业版的级别格（12-25 对线上修）：团队版等级 D 是「唤醒」，套章会显示成第二个「C 培育」", () => {
+  const 读 = (p: string) => readFileSync(p, "utf8");
+  expect(读("src/app/(app)/customers/[id]/InlineField.tsx")).toContain("{...(级别章 ? 级别下拉 : {})}");
+  const 行们 = 读("src/app/(app)/customers/[id]/RecordView.tsx").split("\n").filter((l) => l.includes('field="level"'));
+  expect(行们.map((l) => [/label="(.+?)"/.exec(l)![1], l.includes(" 级别章 ")])).toEqual([["客户级别", true], ["客户等级", false]]);
+});
 
 it("服务端脱敏器打出来的号，不管多长都带 *（CopyValue 靠这个不给键；不带 * 就等于能复制）", () => {
   for (const 位数 of [1, 3, 6, 7, 10, 11, 12, 20, 47]) {

@@ -120,15 +120,16 @@ const 两币回款 = { 成交钱: { contractAmount: null, contractCurrency: null
 ] };
 
 describe("D5 新样子", () => {
-  it("项目资料：行距 32（卡片改进 11-23 原型，原 34）、悬停整行浅底 + 行尾铅笔；无名联系人的「—」和别的空值同色；卡头图标点击区 28", async () => {
+  it("项目资料：一行一个字段、行间 10（12-26 用户：字段名一列、内容一列）、悬停整行浅底 + 行尾铅笔；无名联系人的「—」和别的空值同色；卡头图标点击区 28", async () => {
     const { page, errors } = await 开(无名联系人);
     try {
       const 卡 = page.locator(".proj-info");
       await 卡.waitFor();
       const 行 = 卡.locator(".proj-info-row").filter({ has: page.locator('[data-inline-field="级别"]') });
-      expect((await 行.boundingBox())!.height).toBeGreaterThanOrEqual(32);
+      expect((await 行.boundingBox())!.height).toBeCloseTo(22.66, 0);
+      expect(await 行.evaluate(e => [getComputedStyle(e).display, getComputedStyle(e).columnGap, getComputedStyle(e).paddingTop, getComputedStyle(e).paddingLeft, getComputedStyle(e.parentElement!).rowGap])).toEqual(["grid", "8px", "0px", "0px", "10px"]);
       // #403 审查：样式只管资料行（.proj-info-row），行与行之间不再靠 !important 压行内 marginBottom
-      expect(await 行.evaluate(e => [getComputedStyle(e).marginBottom, getComputedStyle(e).marginLeft, e.getAttribute("style")?.includes("margin") ?? false])).toEqual(["0px", "-8px", false]);
+      expect(await 行.evaluate(e => [getComputedStyle(e).marginBottom, getComputedStyle(e).marginLeft, e.getAttribute("style")?.includes("margin") ?? false])).toEqual(["0px", "0px", false]); // 行不左右外扩，和卡标题左对齐
       await 行.hover();
       expect(await 行.evaluate(e => getComputedStyle(e).backgroundColor)).toBe(await 色(page, "var(--row-hover)"));
       const 笔 = 行.locator(".proj-inline-pen");
@@ -155,7 +156,8 @@ describe("D5 新样子", () => {
       const 框 = 行.locator(".proj-inline-edit .ant-select");
       await 框.waitFor();
       const 签 = (await 行.locator("> span").first().boundingBox())!, 控 = (await 框.boundingBox())!;
-      expect(Math.abs(签.y - 控.y)).toBeLessThanOrEqual(2);
+      expect(控.y).toBeGreaterThanOrEqual(签.y + 签.height - 2); // 12-29 定稿：字段名在上、下拉在下，左对齐
+      expect(Math.abs(签.x - 控.x)).toBeLessThanOrEqual(2);
       const 空项 = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option[title='—'] .ant-select-item-option-content").first();
       await 空项.waitFor();
       expect(await 空项.evaluate(e => getComputedStyle(e).color)).toBe(await 色(page, "var(--empty-fg)"));
@@ -176,10 +178,13 @@ describe("D5 新样子", () => {
         }
         // 整格不被截：内容没有比格子宽
         expect(await 钱.evaluate(e => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === "inline")).toBe(true);
-        // 3704 实操：金额折成两三行时「当前回款」标签和第一行顶对齐（不垂直居中）——比的是两个盒子的顶，不看字体高
-        const 键盒 = (await 钱.evaluate(e => e.parentElement!.firstElementChild!.getBoundingClientRect().height));
-        expect((await 钱.boundingBox())!.height, "四种币要折成多行").toBeGreaterThan(键盒 * 1.5);
-        expect(await 钱.evaluate(e => Math.abs(e.parentElement!.firstElementChild!.getBoundingClientRect().top - e.getBoundingClientRect().top))).toBeLessThanOrEqual(1);
+        // 12-26 用户：字段名占左边 74 一列，金额在右边那列、和字段名同一行起
+        const 键盒 = await 钱.evaluate(e => e.parentElement!.firstElementChild!.getBoundingClientRect().toJSON() as { top: number; right: number; width: number; height: number });
+        const 钱盒 = (await 钱.boundingBox())!;
+        expect(钱盒.height, "四种币要折成多行").toBeGreaterThan(键盒.height * 1.5);
+        expect(键盒.width).toBeCloseTo(74, 0);
+        expect(Math.abs(钱盒.x - 键盒.right - 8)).toBeLessThanOrEqual(1);
+        expect(Math.abs(钱盒.y - 键盒.top)).toBeLessThanOrEqual(5); // 按基线对齐：金额字大一号，顶比字段名高几像素（390 实量 5）
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         // 一段自己都放不下一行（排版闸门：右栏 300 宽、Linux 字体下「US$ 12,345,678.90」伸出 8px）：只在符号和数字之间折，
         // 数字不拆（每段最多两行）、不伸出资料行。把这行压到只比最长那段的数字宽一点来量
@@ -270,19 +275,20 @@ describe("D5 新样子", () => {
     } finally { await page.close(); }
   });
 
-  it("项目附件：「单个最多 20 MB」整卡一次，「上传」在各格小标题右边，空态「还没有附件」；拖文件进一格就开始传", async () => {
+  it("项目附件：「单个最多 20 MB」整卡一次，「上传」在各格小标题右边，说明收进 ⓘ、空格不写字；拖文件进一格就开始传", async () => {
     const { page, errors } = await 开();
     try {
       const 卡 = page.getByTestId("project-attachments");
       await 卡.waitFor();
-      expect(await 卡.getByText(/单个最多/).count()).toBe(1);
+      expect(await 卡.getByText(/单个最多/).count()).toBe(0);
+      expect(await 卡.getByRole("button", { name: /单个最多/ }).count()).toBe(1);
       const 格 = 卡.locator("section[aria-label='合同附件']");
       const 头 = 格.locator(".att-h-row");
       expect((await 头.innerText()).replace(/\s+/g, "")).toBe("合同附件（0）上传");
       const 题盒 = (await 头.locator(".att-h-t").boundingBox())!, 钮盒 = (await 头.getByRole("button", { name: /上传/ }).boundingBox())!;
       expect(钮盒.x).toBeGreaterThan(题盒.x);
       expect(Math.abs(钮盒.y + 钮盒.height / 2 - (题盒.y + 题盒.height / 2))).toBeLessThanOrEqual(4);
-      await 格.getByText("还没有附件", { exact: true }).waitFor();
+      expect(await 格.getByText("还没有附件").count()).toBe(0);
       // 拖进来：和点选同一个「传一个」，上传进度行出现
       await 格.locator(".att-panel").evaluate((el) => {
         const dt = new DataTransfer();

@@ -4,6 +4,7 @@ import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版跳转 } from "@/lib/enterprise/web-paths";
 import { 站内路径 } from "@/lib/safe-next";
+import { 老项目页去处 } from "@/lib/enterprise/project-view";
 import { 视图只读话, 视图外部话, 视图失效话 } from "@/lib/enterprise/view-as-words";
 import { 用户头 } from "@/lib/request-log-header";
 import { 视图挡写, 视图票判, 视图票名, 去掉视图票, proxy缓冲上限 } from "@/lib/enterprise/view-as-gate";
@@ -110,6 +111,9 @@ export async function proxy(request: NextRequest) {
       url.search = "";
       return NextResponse.redirect(url);
     }
+    // T-1214：「项目」「新线索」并进客户页。只转打开页面的请求：页面还停在老地址时发的 server action 不能转
+    const 并 = request.method === "GET" || request.method === "HEAD" ? 老项目页去处(pathname, request.nextUrl.searchParams) : null;
+    if (并) return NextResponse.redirect(new URL(并, request.url));
   }
   const session = await readSession(request);
   const valid = session !== null;

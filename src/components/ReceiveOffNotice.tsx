@@ -4,6 +4,7 @@
  * 而本人接收关着时，一打开或一选自己就说清并给去设置的链接。提示不挡按钮：点了仍由服务端说原因；选别人当负责人就不显示。
  * 取数只在 layout 一处（自建会被拦），文案只在这里一处。
  */
+import { RightOutlined } from "@/components/icons";
 import { createContext, useContext } from "react";
 import Link from "next/link";
 import { SchemeBar } from "@/components/SchemeC";
@@ -30,7 +31,7 @@ export default function ReceiveOffNotice({ 负责人, 空即自己 = false }: { 
     <div className="sc-bar-multi">
       {话
         ? <SchemeBar kind="warn" label="接收已暂停" role="alert" testid="receive-off-notice">{话}</SchemeBar>
-        : <SchemeBar kind="warn" label="接收已关" role="alert" testid="receive-off-notice" actions={<Link className="sc-act" href="/settings?tab=profile">去打开接收 ›</Link>}>{提前拦话}</SchemeBar>}
+        : <SchemeBar kind="warn" label="接收已关" role="alert" testid="receive-off-notice" actions={<Link className="sc-act" href="/settings?tab=profile">去打开接收 <RightOutlined aria-hidden /></Link>}>{提前拦话}</SchemeBar>}
     </div>
   );
 }

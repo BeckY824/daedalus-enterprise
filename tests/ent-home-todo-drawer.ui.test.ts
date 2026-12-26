@@ -30,7 +30,7 @@ const plugin: Plugin = { name: "k1-home", setup(b) {
   stub(/(^|\/)threads$/, "export async function 落一轮(){return {conversationId:'c1'}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(){return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
   stub(/^@\/lib\/research\/actions$/, "export async function 背调价目(){return {可用:false,原因:'x'}};export async function 认号码动作(){return null}");
   stub(/(^|\/)(AwaitAssignTodo|CoachTopicTodo|ReplyDueTodo|AssignEtaLine|HomeCards)$/, "export default function E(){return null}");
-  stub(/(^|\/)todo-actions$/, `export async function 取首页待办(相关){window.__取=(window.__取||0)+1;window.__相关=相关;return {项:window.__项,项目:2,总数:window.__总数??window.__项.length}}`);
+  stub(/(^|\/)todo-actions$/, `export async function 取首页待办(相关){window.__取=(window.__取||0)+1;window.__相关=相关;return {项:window.__项,项目:2,总数:window.__总数??window.__项.length,到期:window.__库到期??{逾期:window.__项.filter((x)=>x.状态==='逾期').length,今天:window.__项.filter((x)=>x.状态==='今天').length}}}`);
   stub(/customers\/\[id\]\/actions$/, `export async function toggleTask(id,done){window.__勾=[...(window.__勾||[]),['task',id,done]];if(window.__慢)await new Promise((r)=>{window.__放=r});return {ok:true}};export async function completePlan(id,done=true){window.__勾=[...(window.__勾||[]),['plan',id,done]];return {ok:true}}`);
   // 服务端动作（"use server" 打头的文件）：浏览器里画不了，一律换成什么都不做的异步函数
   b.onLoad({ filter: /[\\/]src[\\/].*\.tsx?$/ }, (a) => {
@@ -59,19 +59,21 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
+const 基 = (9 * 24 + 4) * 3_600_000; // 固定基准：纪元后第 10 天 12:00（北京）
 const 项 = [
-  { id: "t1", kind: "task", 标题: "寄样品", 时间: null, 明确钟点: false, 状态: "逾期", customerId: "cu-9", 客户: "测试客户乙", 能勾: true },
-  { id: "p1", kind: "plan", 标题: "回电确认", 时间: null, 明确钟点: false, 状态: "今天", customerId: "cu-1", 客户: "测试客户甲", 能勾: true },
+  { id: "t1", kind: "task", 标题: "寄样品", 时间: new Date(基 - 4 * 86_400_000).toISOString(), 明确钟点: false, 状态: "逾期", customerId: "cu-9", 客户: "测试客户乙", 能勾: true },
+  { id: "p1", kind: "plan", 标题: "回电确认", 时间: new Date(基 - 4 * 86_400_000).toISOString(), 明确钟点: false, 状态: "今天", customerId: "cu-1", 客户: "测试客户甲", 能勾: true },
   { id: "t2", kind: "task", 标题: "只能看的一条", 时间: null, 明确钟点: false, 状态: "", customerId: "cu-8", 客户: "测试客户丙", 能勾: false },
 ];
 
-async function 开(宽: number, 高: number, 话: string[] = ["删除申请 1 条", "历史留存划转 2 条"], 加: Record<string, unknown> = {}): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
-  const ctx = await browser.newContext({ viewport: { width: 宽, height: 高 }, reducedMotion: "reduce" });
+async function 开(宽: number, 高: number, 话: string[] = ["删除申请 1 条", "历史留存划转 2 条"], 加: Record<string, unknown> = {}, 触屏 = false): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
+  const ctx = await browser.newContext({ viewport: { width: 宽, height: 高 }, reducedMotion: "reduce", isMobile: 触屏, hasTouch: 触屏 });
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   const 壳 = `<div class='shell'><main class='main app-content' style='padding:${宽 < 768 ? 0 : "22px 26px"}'><div class='page-fade' id='root' style='max-width:1720px;margin:0 auto'></div></main></div>`;
   await page.route("http://t1092.test/**", (r) => r.fulfill({ contentType: "text/html", body: `<!doctype html><html><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><body style='margin:0'>${壳}</body></html>` }));
+  await page.clock.setFixedTime(基);
   await page.goto("http://t1092.test/dashboard");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
@@ -131,13 +133,40 @@ it("② 抽屉：N、逾期红、分组、标完成、只读没按钮、Esc 关�
     const 关组 = page.locator("[data-testid=home-todo-related]");
     expect(await 关组.innerText()).toContain("回电确认");
     expect(await 关组.innerText()).not.toContain("寄样品");
-    expect(await 色("[data-state=逾期] .home-todo-when")).toBe("rgb(185, 28, 28)");
-    expect(await 色("[data-state=今天] .home-todo-when")).toBe("rgb(146, 64, 14)");
+    expect(await 色("[data-state=逾期] .kit-row-when")).toBe("rgb(185, 28, 28)");
+    // 只有逾期的时间用红字
+    expect(await 色("[data-state=今天] .kit-row-when")).not.toBe("rgb(185, 28, 28)");
+    // 和「消息」面板同一种浮起抽屉：宽 400、离边 8，标题带逾期数，分段带数
+    await expect.poll(async () => { const b = (await 抽.boundingBox())!; return [b.width, b.x + b.width, b.y].map(Math.round); }).toEqual([400, 1358, 8]);
+    expect(await page.locator(".home-todo-drawer .ant-drawer-title").innerText()).toBe("待办 · 逾期 1");
+    expect(await page.getByRole("tab").allInnerTexts()).toEqual(["全部 3", "逾期 1", "今天 1"]);
+    // 圈里的勾：平时透明，悬停和键盘聚焦时画出来
+    const 圈 = page.locator("button.kit-row-done").first();
+    const 勾色 = () => 圈.locator(".kit-row-ck").evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor, Math.round(e.querySelector("path")!.getBoundingClientRect().width)] as const);
+    const 透 = "rgba(0, 0, 0, 0)";
+    expect((await 勾色())[0]).toBe(透);
+    for (const 上 of [() => 圈.hover(), async () => { await page.mouse.move(0, 0); await page.keyboard.press("Tab"); await 圈.focus(); }]) {
+      await 上();
+      await expect.poll(async () => (await 勾色())[0]).not.toBe(透);
+      const [字, 底, 宽] = await 勾色();
+      expect(字).not.toBe(底);
+      expect(宽).toBeGreaterThan(5);
+    }
+    await page.getByRole("tab", { name: "全部 3" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(() => page.locator("[data-testid=home-todo-item]").count()).toBe(1);
+    expect(await page.getByRole("tab", { name: "逾期 1" }).getAttribute("aria-selected")).toBe("true");
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(() => page.locator("[data-testid=home-todo-item]").count()).toBe(3);
     expect(await 抽.innerText()).toContain("项目下一步");
     expect(await page.locator("[data-testid=home-todo-item]", { hasText: "只能看的一条" }).getByRole("button").count()).toBe(0);
+    // 公海那条的「跟」字和客户名一样进客户页
+    expect(await page.locator("[data-testid=home-todo-item]", { hasText: "只能看的一条" }).getByRole("link", { name: "到客户页里完成" }).getAttribute("href")).toBe("/customers/cu-8");
     await page.getByRole("button", { name: "标完成：寄样品" }).click();
     await expect.poll(() => page.locator("[data-testid=home-todo-item]").count()).toBe(2);
     expect(await page.evaluate(() => (window as unknown as { __勾: unknown[] }).__勾)).toEqual([["task", "t1", true]]);
+    expect(await page.locator(".home-todo-drawer .ant-drawer-title").innerText(), "逾期那条完成了").toBe("待办");
+    expect(await page.getByRole("tab").allInnerTexts()).toEqual(["全部 2", "今天 1"]);
     // 标完成后焦点落在 body 上，Esc 照样关
     await page.keyboard.press("Escape");
     await expect.poll(() => 抽.isVisible()).toBe(false);
@@ -188,19 +217,49 @@ it("只有项目下一步逾期：N 不标红（按抽屉里的待办算，今�
 });
 
 it("条数多只列前面的：底下写明总数并能点去跟进页；标完成后补一条进来", async () => {
-  const { page, errors, close } = await 开(390, 760, undefined, { __总数: 1234, __待办数: 1234 });
+  const { page, errors, close } = await 开(390, 760, undefined, { __总数: 1234, __待办数: 1234, __库到期: { 逾期: 90, 今天: 7 } });
   try {
     await 问(page);
     await page.locator(".cli-head-chip").click();
     await page.locator("[data-testid=home-todo-item]").first().waitFor();
     const 更多 = page.locator("[data-testid=home-todo-more]");
     expect(await 更多.innerText()).toContain("共 1234 条");
+    // 只取回几条时分段和标题照库里数的写
+    expect(await page.getByRole("tab").allInnerTexts()).toEqual(["全部 1234", "逾期 90", "今天 7"]);
+    await page.getByRole("tab", { name: "逾期 90" }).click();
+    await expect.poll(() => 更多.innerText()).toContain("逾期共 90 条");
+    await page.getByRole("tab", { name: "全部 1234" }).click();
     expect(await 更多.getAttribute("href")).toBe("/follow-ups/plans?scope=mine");
     expect(await page.evaluate(() => (window as unknown as { __相关: string[] }).__相关), "带上本次对话的客户").toEqual(["cu-1"]);
     const 取前 = await page.evaluate(() => (window as unknown as { __取: number }).__取);
     await page.getByRole("button", { name: "标完成：寄样品" }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { __取: number }).__取)).toBe(取前 + 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("首页那句：本人没有待办和计划（只有项目下一步到期）也点得开抽屉，看得到项目下一步那一条", async () => {
+  const { page, errors, close } = await 开(1366, 900, [], { __项: [], __待办数: 0, __到期: { 逾期: 0, 今天: 0 } });
+  try {
+    await page.getByRole("button", { name: "没有没做完的待办和计划" }).click();
+    await page.getByRole("link", { name: /项目下一步今天到期或逾期 2 个/ }).waitFor();
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("390 触屏：待办行里的客户名链接可点高 44", async () => {
+  const { page, errors, close } = await 开(390, 760, undefined, {}, true);
+  try {
+    await 问(page);
+    await page.locator(".cli-head-chip").click();
+    const 链 = page.locator(".home-todo-drawer .kit-row-meta a").first();
+    await 链.waitFor();
+    await expect.poll(async () => Math.round((await page.locator(".home-todo-drawer .ant-drawer-content-wrapper").boundingBox())!.x)).toBe(0);
+    expect(await 链.evaluate((a) => {
+      const r = a.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return [-21, 0, 21].map((d) => a.contains(document.elementFromPoint(x, y + d)));
+    })).toEqual([true, true, true]);
     expect(errors).toEqual([]);
   } finally { await close(); }
 });

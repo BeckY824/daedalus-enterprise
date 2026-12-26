@@ -1,5 +1,6 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：跟进计划抽屉换公用 SideDrawer，宽 400。
 /**
- * T-1095：右侧三个抽屉（通知、AI、跟进计划）一个样——圆角 20（--r-pop）、离窗口边 8px、遮罩极轻；手机上占满宽的跟进计划抽屉不套。
+ * T-1095：右侧抽屉（通知、跟进计划）一个样——圆角 16（--r-pop）、离窗口边 8px、遮罩极轻；手机上占满宽的跟进计划抽屉不套。客户 AI 12-25 改版起是居中弹窗，不在这里。
  * 用真 antd Drawer + 真样式表量；三个组件挂没挂上类名另用源码断言。
  */
 import fs from "node:fs";
@@ -39,20 +40,46 @@ async function 量(cls: string, width: number, w: number | string) {
   } finally { await page.close(); }
 }
 
-it("1366：三个抽屉圆角 20、离边 8、遮罩 12% 黑", async () => {
-  for (const [cls, w] of [["side-drawer notice-drawer", 380], ["side-drawer ai-drawer", 380], ["side-drawer plans-drawer", 560]] as const) {
-    expect(await 量(cls, 1366, w), cls).toEqual({ 遮罩: "rgba(0, 0, 0, 0.12)", 圆角: "20px", 上: 8, 右: 8, 下: 8, 宽: w });
+it("1366：右侧抽屉圆角 16、离边 8、遮罩 12% 黑", async () => {
+  for (const [cls, w] of [["side-drawer kit-drawer plans-drawer", 400]] as const) {
+    expect(await 量(cls, 1366, w), cls).toEqual({ 遮罩: "rgba(0, 0, 0, 0.12)", 圆角: "16px", 上: 8, 右: 8, 下: 8, 宽: w });
   }
 }, 90_000);
 
-it("390：占满宽的跟进计划抽屉贴边无圆角；通知、AI 仍浮起 20", async () => {
-  expect(await 量("side-drawer plans-drawer", 390, "100%")).toMatchObject({ 圆角: "0px", 上: 0, 右: 0, 下: 0, 宽: 390 });
-  expect(await 量("side-drawer ai-drawer", 390, "min(380px, calc(100vw - 16px))")).toMatchObject({ 圆角: "20px", 上: 8, 右: 8, 下: 8, 宽: 374 });
+it("390：右侧抽屉走公用抽屉壳，手机全屏贴边无圆角", async () => {
+  for (const cls of ["side-drawer kit-drawer plans-drawer"]) {
+    expect(await 量(cls, 390, "100%"), cls).toMatchObject({ 圆角: "0px", 上: 0, 右: 0, 下: 0, 宽: 390 });
+  }
 }, 60_000);
 
-it("三个组件都挂了 side-drawer", () => {
+it("跟进计划抽屉挂了 side-drawer；消息不再是抽屉；客户 AI 改居中弹窗", () => {
   const 读 = (p: string) => fs.readFileSync(path.resolve("src", p), "utf8");
-  expect(读("components/NoticeBell.tsx")).toContain('rootClassName="side-drawer notice-drawer"');
-  expect(读("app/(app)/follow-ups/plans/PlansDrawer.tsx")).toContain('rootClassName="side-drawer plans-drawer"');
-  expect(读("app/(app)/customers/[id]/RecordView.tsx")).toContain('rootClassName="side-drawer ai-drawer"');
+  // 12-26 消息改成整页 /messages
+  expect(读("components/NoticeBell.tsx")).not.toContain("Drawer");
+  expect(读("app/(app)/follow-ups/plans/PlansDrawer.tsx")).toContain('rootClassName="plans-drawer"');
+  expect(读("components/kit/SideDrawer.tsx")).toContain('["side-drawer kit-drawer", 贴边 && "kit-flush", rootClassName]');
+  expect(读("app/(app)/customers/[id]/RecordView.tsx")).toContain('className="crec-modal ai-modal" width={640}');
+  // 12-25 改版（乙第 3 条）：客户 AI 不再是右侧抽屉，改居中弹窗（640，手机整屏）
+  expect(读("app/(app)/customers/[id]/RecordView.tsx")).not.toContain("side-drawer ai-drawer");
 });
+
+it("390：里子（T-1238）——浅底、白模块离两边 16、模块间 10、底部按钮胶囊 44 高、主按钮拉宽靠右", async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 }, reducedMotion: "reduce" });
+  try {
+    await page.setContent(`<!doctype html><meta charset='utf-8'><div class="side-drawer kit-drawer ant-drawer ant-drawer-right">
+      <div class="ant-drawer-content-wrapper" style="width:390px"><div class="ant-drawer-section"><div class="ant-drawer-body"><div class="wmod kit-mod">甲</div><div class="wmod kit-mod">乙</div></div>
+      <div class="ant-drawer-footer"><button class="ant-btn">取消</button><button class="ant-btn ant-btn-primary">保存</button></div></div></div></div><i id="c" style="background:var(--canvas)"></i>`);
+    await page.addStyleTag({ content: 读全局样式() });
+    const 量值 = await page.evaluate(() => {
+      const 全 = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
+      const [甲, 乙] = 全(".kit-mod").map((e) => e.getBoundingClientRect());
+      const [取消, 保存] = 全(".ant-drawer-footer .ant-btn").map((e) => e.getBoundingClientRect());
+      return {
+        浅底: getComputedStyle(全(".ant-drawer-section")[0]!).backgroundColor === getComputedStyle(全("#c")[0]!).backgroundColor,
+        左: 甲!.left, 缝: 乙!.top - 甲!.bottom, 高: 保存!.height, 圆角: getComputedStyle(全(".ant-btn-primary")[0]!).borderTopLeftRadius,
+        拉宽: 保存!.width > 取消!.width * 3, 右: Math.round(390 - 保存!.right),
+      };
+    });
+    expect(量值).toEqual({ 浅底: true, 左: 16, 缝: 10, 高: 44, 圆角: "999px", 拉宽: true, 右: 16 });
+  } finally { await page.close(); }
+}, 60_000);

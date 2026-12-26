@@ -25,6 +25,7 @@ export const 页面表: readonly (readonly [键: string, 页: string, 名: strin
   ["page-delete-requests", "/delete-requests", "打开删除申请页"],
   ["page-shipping", "/shipping", "打开发货待办"],
   ["page-contacts", "/contacts", "打开联系人"],
+  ["page-messages", "/messages", "打开消息"],
   ["page-coach-desk", "/coach-desk", "打开教练台"],
   ["page-coach-preview", "/coach-preview", "打开教练预览"],
   ["page-skill-score", "/skill-score", "打开能力矩阵"],

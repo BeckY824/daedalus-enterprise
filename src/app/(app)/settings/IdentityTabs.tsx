@@ -5,6 +5,7 @@
  *   「全公司规则」（原型 st.lock）：不是系统管理员的人也看得见这几项，灰着写「只有总管理能改」，点「找总管理开通」给系统管理员发一条站内通知，
  *    按钮原地变「已发给 xx」（不弹顶部提示）
  */
+import { CheckOutlined } from "@/components/icons";
 import { useState } from "react";
 import { Button } from "antd";
 import { 锁着的规则, type 能做项 } from "@/lib/enterprise/settings-scope-data";
@@ -21,7 +22,7 @@ export function PermTab({ 身份名, 项们 }: { 身份名: string; 项们: 能�
       <ul className="set-perm">
         {项们.map((x) => (
           <li key={x.事} className={x.能 ? "ok" : "no"}>
-            <span className="set-perm-mark" aria-label={x.能 ? "能" : "不能"}>{x.能 ? "✓" : "—"}</span>
+            <span className="set-perm-mark" aria-label={x.能 ? "能" : "不能"}>{x.能 ? <CheckOutlined aria-hidden /> : "—"}</span>
             <span className="set-perm-t">{x.事}</span>
             {x.注 && <span className="set-perm-n">{x.注}</span>}
           </li>

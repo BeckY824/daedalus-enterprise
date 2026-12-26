@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Alert, Button, Grid, Input, Select, Table, Tag } from "antd";
-import { DownOutlined, RightOutlined } from "@ant-design/icons";
+import { Button, Grid, Input, Select, Table, Tag, Typography } from "antd";
+import { DownOutlined, RightOutlined } from "@/components/icons";
 import { LongTable, 每页 } from "./LongTable";
 import DatePicker from "@/components/BusinessDatePicker";
 import type { Dayjs } from "dayjs";
@@ -160,18 +160,13 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
 
   return (
     <div data-testid="合并台账">
-      <Alert
-        type="info"
-        showIcon
-        className="ml-tip"
-        title="项目合并、公海客户合并一单一行，只读，只有系统管理员看得到"
-        description="每周一和财务开票清单对一遍。开票自查勾错的，30 天内到被并项目详情里撤回；公海客户合并，到留下那家客户详情的历史变更里撤回。"
-      />
+      <Typography.Paragraph type="secondary" className="ml-tip">
+        项目合并、公海客户合并一单一行，只读，只有系统管理员看得到。每周一和财务开票清单对一遍。开票自查勾错的，30 天内到被并项目详情里撤回；公海客户合并，到留下那家客户详情的历史变更里撤回。
+      </Typography.Paragraph>
       <LongTable 表前={提示条} 条={<>
         <DatePicker.RangePicker data-set-id="merges.range"
           aria-label="合并时间范围"
           className="ml-range"
-          classNames={{ popup: { root: "ml-range-pop" } }}
           value={范围}
           presets={预设()}
           allowClear

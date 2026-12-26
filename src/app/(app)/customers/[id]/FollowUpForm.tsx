@@ -16,7 +16,7 @@ import { useShellNavGo } from "@/lib/nav-pending";
 import { Modal, Form, Input, Select, InputNumber, Row, Col, Button, Checkbox, Space, Typography } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { showUndo } from "@/components/UndoBar";
-import { DownOutlined, ThunderboltOutlined } from "@ant-design/icons";
+import { DownOutlined, ThunderboltOutlined } from "@/components/icons";
 import { FOLLOW_TYPES, FOLLOW_RECORD_STATUSES, FOLLOW_TYPE_MAP, 跟进类型们 } from "@/lib/constants";
 import { dayjs, fmtDateTime } from "@/lib/utils";
 import { saveFollowUp, completePlan, saveTask, savePlan, 读同客户上一条 } from "./actions";
@@ -174,6 +174,7 @@ export default function FollowUpForm({
   没项目说法 = 沟通没项目话,
   aiEnabled,
   initialAiText,
+  初内容,
   待收口计划 = null,
   完成了计划,
   有WhatsApp = false,
@@ -213,6 +214,8 @@ export default function FollowUpForm({
   aiEnabled: boolean;
   /** 记录页顶部的速记框直接带过来的原文：打开即解析，少点一次 */
   initialAiText?: string;
+  /** 打开新建跟进时内容里先带上的话（客户 AI 起草的话术「填进沟通」）；带回草稿时接在草稿后面 */
+  初内容?: string;
   /**
    * 这位客户已经到期（今天或更早）的那条跟进计划（审查 M9）。
    * 记的这一笔多半就是在做那件事，所以新建时默认勾上「同时完成」——原来记完了，
@@ -435,6 +438,8 @@ export default function FollowUpForm({
     // 带回的草稿里有方式：以草稿为准，个人习惯晚到也不盖它
     on带回: (v) => {
       if ("type" in v || "method" in v) 人改过类型.current = true;
+      // 「填进沟通」带来的话不能被草稿盖掉：接在草稿的内容后面（同一段不重复接）
+      if (初内容 && typeof v.content === "string") form.setFieldsValue({ content: 并内容(v.content, 初内容) });
     },
   });
 
@@ -559,6 +564,7 @@ export default function FollowUpForm({
         status: "已完成", dueHasTime: true,
         occurredAt: dayjs(),
         projectId: 默认项目,
+        ...(初内容 ? { content: 初内容 } : {}),
         // P-界面-34（原型 dt.follow）：下一步时间默认 3 天后，可改可清
         下一步时间: 默认钟点的(dayjs().add(3, "day")),
       });
@@ -938,15 +944,7 @@ export default function FollowUpForm({
   ) : null;
   /** AI 速记那一块：项目模式收进「更多」，别的时候照旧在最上面 */
   const AI块 = showAi && (
-  <div
-    style={{
-      background: "var(--brand-bg)",
-      border: "1px solid var(--brand-line)",
-      borderRadius: 10,
-      padding: "12px 14px",
-      marginBottom: 8,
-    }}
-  >
+  <div className="follow-ai" style={{ marginBottom: 8 }}>
     <Input.TextArea
       value={aiText}
       onChange={(e) => { setAiText(e.target.value); 记改(); }}
