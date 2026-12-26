@@ -24,7 +24,7 @@ const plugin: Plugin = { name: "customer-modules", setup(b) { 时间线动作桩
   stub(/research\/actions$/, "export const 最近背调=async()=>null,背调价目=async()=>({可用:false,原因:'桩'});");
   stub(/^\.\/pick$/, "export const 搜客户=async()=>[];");
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
-  stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
+  stub(/^\.\/useContactRemoval$/, "import {Button} from 'antd';export const useContactRemoval=()=>({});export const ContactRemoveInline=({c})=>window.__老?<><Button type='text' size='small' aria-label={'移出联系人 '+c.name}>移出</Button><Button type='text' size='small' danger aria-label={'删除联系人 '+c.name}>删</Button></>:null;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
   stub(/(^|\/)pool-actions$/, "export const 放进公海=async()=>({ok:false}),领取=放进公海,撤销公海=放进公海,退回原因选项=async()=>[];");
   stub(/(^|\/)tri-state-actions$/, "export const 三态继续持有=async()=>({ok:false,error:\"\"}),三态暂缓回收=三态继续持有,三态让同事结束项目=三态继续持有;");
@@ -52,20 +52,21 @@ beforeAll(async () => {
     const 关联们=[{id:'l1',otherId:'b',otherName:'关联的另一位客户',看得到:true,note:'同一集团',createdAt:'2026-10-01T00:00:00.000Z'}];
     const 项目={跟进去处:[{id:'p1',名:'项目一',主:true,结束:false,说明:null,下一步:'2026-11-03T02:00:00.000Z',下一步文字:'寄样品'}],待办计划:[],followUps};
     const 名单=<aside className='pane pane-roster'><div className='pane-h'><span className='pane-t'>客户</span></div><div className='pane-rows'>{Array.from({length:40},(_,i)=><div key={i} style={{height:40}}>客户{i}</div>)}</div></aside>;
-    window.__render=(ai)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'><nav className='rail' aria-label='主导航'/>{名单}<main className='main app-content' style={{padding:'22px 26px'}}><div><Record customer={{id:'a',extra:null,name:'客户A'+'某某超长贸易进出口有限公司'.repeat(5),shortName:'超长的简称'.repeat(8),customerNo:123456,phone:'13800138000',school:'某某学校',grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z'}} contacts={contacts} contracts={[]} opportunities={[]} tasks={tasks} plan={null} users={[]} channels={[]} aiEnabled={ai} followUpsHasMore={false} 项目们={项目们} 参与项目们={参与项目们} 关联们={关联们} 旺旺们={[]} {...项目}/></div></main></div></BusinessProvider></App></ConfigProvider>);
+    window.__render=(ai)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className='shell'><nav className='rail' aria-label='主导航'/>{名单}<main className='main app-content' style={{padding:'22px 26px'}}><div><Record customer={{id:'a',extra:null,name:'客户A'+'某某超长贸易进出口有限公司'.repeat(5),shortName:'超长的简称'.repeat(8),customerNo:123456,phone:'13800138000',school:'某某学校',grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2000-01-01T02:00:00.000Z'}} contacts={contacts} contracts={window.__签约??[]} opportunities={[]} tasks={tasks} plan={null} users={[]} channels={[]} aiEnabled={ai} followUpsHasMore={false} 项目们={window.__老?null:项目们} 参与项目们={参与项目们} 关联们={关联们} 旺旺们={[]} {...项目}/></div></main></div></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function open(width: number, height = 800, ai = false, 触 = false) {
+async function open(width: number, height = 800, ai = false, 触 = false, 老版: unknown[] | null = null) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: 触, isMobile: 触 }); page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-modules.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://cust-modules.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+  await page.evaluate(v => { Object.assign(window, v ? { __老: true, __签约: v } : {}); }, 老版);
   await page.evaluate(a => (window as unknown as { __render: (ai: boolean) => void }).__render(a), ai);
-  await page.locator(".rec-contact").first().waitFor();
+  await page.locator(老版 ? ".rec-mini-acts" : ".rec-contact").first().waitFor();
   return { page, errors };
 }
 
@@ -294,6 +295,43 @@ it("T-1097 390：客户页点击区都 ≥40，行高和字号不变", async () 
     });
     console.log("T-1097 详情", JSON.stringify(量));
     expect(量.不足).toBe(0);
+    expect(量.页横滚).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+/* T-1097 续：编辑和删除挨着的两颗钮，撑出来的可点范围不许盖住邻居——每颗在自己框内左、中、右点下去都得是自己（elementFromPoint） */
+// 编辑＋删除挨着的行两种客户页都有：项目模式只剩「关联组织」；沟通记录、签约 / 订单那两处在不带项目区的客户页上
+it.each([[360, false], [390, false], [360, true], [390, true]])("T-1097 %i（老版客户页 %s）：客户页每颗钮在自己框内点到的是自己，编辑和删除不互抢", async (w, 老) => {
+  const 签约 = [{ id: "k1", amount: 128000, currency: "CNY", signedAt: "2000-10-01T02:00:00.000Z", updatedAt: "2000-10-01T02:00:00.000Z", remark: null }];
+  const { page, errors } = await open(w, 844, false, true, 老 ? 签约 : null);
+  try {
+    const 量 = await page.evaluate(() => {
+      const L = [...document.querySelectorAll<HTMLElement>(".rec-page button, .rec-page a.ant-btn")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right <= innerWidth + 1 && r.left >= 0 && !e.closest(".ant-table") && getComputedStyle(e).visibility !== "hidden"; });
+      const 抢: string[] = [];
+      const 名 = (e: Element | null) => e ? `${e.getAttribute("aria-label") ?? e.textContent?.slice(0, 12) ?? ""}<${String(e.className).split(" ")[0]}>` : "无";
+      for (const e of L) {
+        e.scrollIntoView({ block: "center", inline: "nearest" });
+        const r = e.getBoundingClientRect();
+        for (const x of [r.left + 2, r.left + r.width / 2, r.right - 2]) {
+          const h = document.elementFromPoint(x, r.top + r.height / 2);
+          if (h !== e && !e.contains(h)) { 抢.push(`${名(e)} @${Math.round(x - r.left)}/${Math.round(r.width)} → ${名(h?.closest("button, a") ?? h)}`); break; }
+        }
+      }
+      const 组 = [...document.querySelectorAll<HTMLElement>(".rec-page :is(.rec-tl-acts, .rec-mini-acts)")].map((g) => {
+        const 钮 = [...g.querySelectorAll("button")].map((b) => b.getBoundingClientRect());
+        const 行 = g.closest(".rec-tl-item, .rec-mini, .rec-contact")!;
+        return { 处: g.closest(".rec-tl-item") ? "沟通记录" : 行.querySelector(".rec-mini-amt") ? "签约" : 行.matches(".rec-contact") ? "联系人" : "关联组织", 颗: 钮.length, 间: 钮.length > 1 ? 钮[1].left - 钮[0].right : null, 同行: 钮.length > 1 && Math.abs(钮[1].top - 钮[0].top) < 2, 出行: Math.round(Math.max(0, ...钮.map((b) => b.right - 行.getBoundingClientRect().right))), 名宽: Math.round(行.querySelector(".rec-mini-n")?.getBoundingClientRect().width ?? -1) };
+      });
+      return { 抢, 组, 页横滚: document.documentElement.scrollWidth - innerWidth };
+    });
+    console.log("T-1097 互抢", w, JSON.stringify({ ...量, 组: [...new Map(量.组.map((g) => [g.处, g])).values()] }));
+    for (const 处 of 老 ? ["沟通记录", "签约"] : ["关联组织"]) expect(量.组.some((g) => g.处 === 处 && g.颗 === 2 && g.同行), `${处}要有挨着的两颗`).toBe(true);
+    // 不带项目区的客户页企业版线上不出现（项目模式常开），只守编辑和删除不互抢；其余按项目模式的页面验
+    if (老) { expect(量.抢.filter((x) => /编辑|删除|移出/.test(x))).toEqual([]); expect(errors).toEqual([]); return; }
+    expect(量.抢).toEqual([]);
+    expect(量.组.filter((g) => g.出行 > 0)).toEqual([]);
+    for (const g of 量.组) if (g.名宽 >= 0) expect(g.名宽, `${g.处} 名字没被挤成几个字`).toBeGreaterThanOrEqual(80);
     expect(量.页横滚).toBeLessThanOrEqual(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }

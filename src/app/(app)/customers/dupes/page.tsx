@@ -1,3 +1,4 @@
+import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import "../merge-soft.css";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -16,7 +17,7 @@ export const dynamic = "force-dynamic";
  * 入口：客户列表页头「疑似重复」、客户详情顶上「还有 N 家客户和这位同名」。
  * 只读身份（只读管理员、销售教练、设了「只看某人」；切换视图在看别人由界面按 useViewAs 判）：清单照看，按钮置灰写原因；服务端 dupe-groups 本来就拦
  */
-export default async function DupesPage({ searchParams }: { searchParams: Promise<{ page?: string; tab?: string }> }) {
+async function DupesPage({ searchParams }: { searchParams: Promise<{ page?: string; tab?: string }> }) {
   const [me, sp] = await Promise.all([requireUser(), searchParams]);
   if (!企业版()) notFound();
   const org = await 权限组织();
@@ -32,3 +33,5 @@ export default async function DupesPage({ searchParams }: { searchParams: Promis
   ]);
   return <DupesView 清单={清单} 已标={已标} 只读原因={只读原因} 栏={栏} 能领={能领公海(me, org)} />;
 }
+
+export default 名字打码页(DupesPage);

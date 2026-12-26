@@ -4,6 +4,7 @@
  */
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { recordAudit } from "@/lib/audit";
 import { 记项目进程 } from "@/lib/project/process-note";
 import { 默认进程类型 } from "@/lib/project/process-note-words";
@@ -60,6 +61,26 @@ export async function 卡上记进程(我: SessionUser, 入站id: string, 态: �
 
 const 页上无权话 = "这条消息不存在或你无权处理";
 
+export const 刚记过一样的话 = "刚记过一样的一条";
+const 一样的窗毫秒 = 10 * 60_000;
+
+/** 飞书消息页写沟通前问一句：10 分钟内，我的另一条内容一样的消息已经记到同一客户同一联系人上（只提醒，确认了照记） */
+export async function 刚记过一样的沟通(我: SessionUser, 入站id: string, 客户id: string, 项目id?: string, 联系人id?: string, 现在: Date = new Date()): Promise<boolean> {
+  const 行 = await 页上核(我, 入站id, 客户id);
+  const 文 = 行 ? 读草稿(行.draftJson)?.文.trim() : "";
+  if (!行 || !文) return false;
+  const 起 = new Date(现在.getTime() - 一样的窗毫秒);
+  const 别 = await prisma.inboundCommunicationIngest.findMany({
+    where: { id: { not: 入站id }, channel: "feishu", status: "confirmed", customerId: 客户id, senderExternalId: 行.senderExternalId, updatedAt: { gte: 起 }, followUpId: { not: null } },
+    select: { followUpId: true, draftJson: true }, orderBy: { updatedAt: "desc" }, take: 50,
+  });
+  const ids = 别.filter((x) => 读草稿(x.draftJson)?.文.trim() === 文).map((x) => x.followUpId!);
+  if (!ids.length) return false;
+  const 判 = 联系人id ? null : await 联系人总闸(我, { customerId: 客户id, projectId: 项目id }, "OTHER");
+  const 联系人 = 联系人id ?? (判?.ok ? 判.contactId : null);
+  return (await 分段查(ids, (段) => prisma.followUp.findMany({ where: { id: { in: 段 }, contactId: 联系人, deletedAt: null, createdAt: { gte: 起 } }, select: { id: true }, take: 1 }))).length > 0;
+}
+
 /** 飞书消息页：这条是不是我的、客户我看不看得到（要问联系人 本身不核，卡上那条路回调里核过了） */
 async function 页上核(我: SessionUser, 入站id: string, 客户id: string) {
   if ((我 as { 视图由?: unknown }).视图由 || typeof 入站id !== "string" || !入站id || typeof 客户id !== "string" || !客户id) return null;
@@ -74,7 +95,7 @@ export async function 页上问联系人(我: SessionUser, 入站id: string, 客
 }
 
 /** 飞书消息页点「记为项目进程」：项目只认总闸此刻给得出的；记完卡片一并改成已记进程 */
-export async function 页上记进程(我: SessionUser, 入站id: string, 客户id: string, 项目id: string, 依赖: 发卡依赖 = {}): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
+export async function 页上记进程(我: SessionUser, 入站id: string, 客户id: string, 项目id: string, 依赖: 发卡依赖 = {}, 再记 = false, 现在: Date = new Date()): Promise<{ ok: true; message: string } | { ok: false; error: string; 重复?: true }> {
   // 和这一页别的动作同一道门：功能没开、切换视角时都不写
   if (!飞书直写开着()) return { ok: false, error: "此功能未开放" };
   if ((我 as { 视图由?: unknown }).视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
@@ -87,6 +108,8 @@ export async function 页上记进程(我: SessionUser, 入站id: string, 客户
   const 草 = 读草稿(行.draftJson);
   const 内容 = (态 && 进程正文(态)) || (草?.文 ? 按总结文组(草.总结, 草.文) : "");
   if (!内容) return { ok: false, error: "这条消息没有读出内容，请到项目里记进程" };
+  const 一样 = 再记 ? null : await prisma.entProjectNote.findFirst({ where: { projectId: 项.id, ownerId: 我.id, content: 内容.slice(0, 5000).trim(), createdAt: { gte: new Date(现在.getTime() - 一样的窗毫秒) } }, select: { id: true } });
+  if (一样) return { ok: false, error: 刚记过一样的话, 重复: true };
   const r = await 记成进程(我, 入站id, 项, 内容, "飞书消息页");
   if (!r.ok) return r;
   if (态 && !态.终) {

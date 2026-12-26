@@ -86,6 +86,14 @@ export async function 读项目进程(
 type 进程项目 = { id: string; ownerId: string; customerId: string; pooledAt?: Date | null };
 export type 进程范围 = "全部" | "本人" | "无";
 
+/** 只数看得到几条，不读正文：可见条件和 读项目进程批 同一套（冷却收起的那种照样算一条） */
+export async function 数项目进程批(me: 谁, 项们: readonly { p: { id: string }; 范围: 进程范围 }[]): Promise<number> {
+  if (!能力(能力表.项目)) return 0;
+  const 数 = await Promise.all((["全部", "本人"] as const).map(async (范围) =>
+    (await 分段查(项们.filter((x) => x.范围 === 范围).map((x) => x.p.id), (段) => prisma.entProjectNote.findMany({ where: { projectId: { in: 段 }, ...(范围 === "本人" ? { ownerId: me.id } : {}) }, select: { id: true } }))).length));
+  return 数[0] + 数[1];
+}
+
 /** 一批项目一起取（X³ 用）：单个项目的页面也走这里。查询句数不随项目数涨；没有进程的项目不在结果里 */
 export async function 读项目进程批(
   me: 谁, 项们: readonly { p: 进程项目; 范围: 进程范围; 打码: (content: string) => string; 能改: boolean }[],

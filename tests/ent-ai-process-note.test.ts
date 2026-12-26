@@ -159,18 +159,25 @@ describe("X³ 读项目进程", () => {
     await prisma.entProjectNote.create({ data: { projectId: p.id, ownerId: 记的人, kind: "准备", content: `另记${i}`, node: "明确需求", occurredAt: new Date(基 - 分前 * 60_000) } });
   };
 
-  it("9 个以上项目记过进程：只看了 8 个就说「至少」，并说下面只列了几个项目的", async () => {
+  it("9 个以上项目记过进程：照样数准总条数，并说下面只列了几个项目的内容", async () => {
     await 记进程("第一条");
     for (let i = 1; i <= 5; i++) await 另开项目(i);
     for (const r of await 三个工具()) {
       expect(r.summary).toContain("共 6 条，下面只列了 5 个项目的");
       expect(r.summary).not.toContain("至少");
     }
+    // 按客户进的速览只数进行中的项目，话里写明
+    await 生成战前速览({ customerId: 客户 }, 本人, { 授权状态: { 状态: "缺失", 原因: "x" } });
+    expect(JSON.stringify(提示词们)).toContain("进行中项目共");
     for (let i = 6; i <= 8; i++) await 另开项目(i);
     for (const r of await 三个工具()) {
-      expect(r.summary).toContain("至少 8 条，下面只列了 5 个项目的");
-      expect(进程of(r)!.说明).toContain("至少 8 条");
+      expect(r.summary).toContain("共 9 条，下面只列了 5 个项目的内容");
+      expect(r.summary).not.toContain("至少");
+      expect(进程of(r)!.说明).toContain("共 9 条");
     }
+    // 客户详情只列最近 10 个项目，没列出的也照样数进总条数
+    for (let i = 9; i <= 11; i++) await 另开项目(i);
+    expect((await 三个工具())[0].summary).toContain("共 12 条");
   });
 
   it("回顾按这段时间本人记的挑项目：同事刚记过的 8 个项目挤不掉我的", async () => {

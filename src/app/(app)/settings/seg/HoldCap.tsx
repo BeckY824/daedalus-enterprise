@@ -1,5 +1,6 @@
 "use client";
 
+import { useSaved, 存记 } from "@/lib/settings-draft";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, InputNumber, Space, Switch, Tag } from "antd";
@@ -7,10 +8,37 @@ import { 改组织规则 } from "@/app/(app)/projects/actions";
 import { 上限最大, 是不限, 到上限的人数, type 组织规则 } from "@/lib/project/org-rules";
 import { useCountConfirm } from "../use-count-confirm";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import { 存法, 结果 } from "./project-shared";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话 } from "@/lib/disabled-why";
 import { LastLine } from "../SegExtras";
+import { useFlip } from "../use-flip";
+
+/** 总开关：原卡右上角和「功能开关」页是同一颗（开之前先数会挡住几人） */
+export function HoldCapSwitch({ 规则, 持有, 成员, 挡, 忙, 跑 }: {
+  规则: 组织规则["公海"]; 持有: Record<string, number>; 成员: { id: string }[];
+  挡: string | null; 忙: boolean; 跑: (f: () => 结果, 成了?: string) => Promise<boolean>;
+}) {
+  const [先数, 后果框] = useCountConfirm();
+  const [显, 先变] = useFlip();
+  const 拨 = (开: boolean) => 先变(规则.持有上限开, 开, () => 跑(() => 改组织规则({ 公海: { 持有上限开: 开 } }), 开 ? "已开持有上限" : "已关持有上限"));
+  // 开之前先说会挡住谁（10-30）：一开就生效，按存着的上限数一遍现在已经到了的人；关不用问。
+  // 「先数再确认」和开关总览共用一份（use-count-confirm.tsx，N8）
+  const 开前预览 = () => void 先数.持有上限(规则, 到上限的人数(规则, 持有, 成员.map((u) => u.id)), async () => ({ ok: await 拨(true) }));
+
+  return (
+    <>
+      {后果框}
+      <Switch data-set-id="project.limit.switch"
+        aria-label="项目持有上限"
+        checked={显(规则.持有上限开)}
+        disabled={!!挡 || 忙}
+        onChange={(开) => (开 ? 开前预览() : void 拨(false))}
+      />
+    </>
+  );
+}
 
 /**
  * 项目持有上限（企业版组织规则，默认关）：开了以后每人手上线索 / 商机阶段的项目到了上限，就领不了公海、也不能再被指派。
@@ -24,32 +52,24 @@ export default function HoldCapCard({
 }) {
   const [默认, set默认] = useState<number | null>(规则.默认上限);
   const [每人, set每人] = useState<Record<string, number | null>>(规则.每人上限);
-  const 改了 = 默认 !== 规则.默认上限 || 成员.some((u) => (每人[u.id] ?? null) !== (规则.每人上限[u.id] ?? null));
-  useDirtyMark("seg-hold-cap", 改了 ? 1 : 0);
-  const 保存 = () => 存(() => 改组织规则({ 公海: { 默认上限: 默认 ?? undefined, 每人上限: 每人 } }));
-  const [先数, 后果框] = useCountConfirm();
-  const 拨 = (开: boolean) => 跑(() => 改组织规则({ 公海: { 持有上限开: 开 } }), 开 ? "已开持有上限" : "已关持有上限");
-  // 开之前先说会挡住谁（10-30）：一开就生效，按存着的上限数一遍现在已经到了的人；关不用问。
-  // 「先数再确认」和开关总览共用一份（use-count-confirm.tsx，N8）
-  const 开前预览 = () => void 先数.持有上限(规则, 到上限的人数(规则, 持有, 成员.map((u) => u.id)), async () => ({ ok: await 拨(true) }));
-
+  const [底, 记存] = useSaved<{ 默认上限: number | null; 每人上限: Record<string, number | null> }>({ 默认上限: 规则.默认上限, 每人上限: 规则.每人上限 });
+  const 改了 = 默认 !== 底.默认上限 || 成员.some((u) => (每人[u.id] ?? null) !== (底.每人上限[u.id] ?? null));
+  const 保存 = () => 存记(() => 存(() => 改组织规则({ 公海: { 默认上限: 默认 ?? undefined, 每人上限: 每人 } })), () => 记存({ 默认上限: 默认, 每人上限: 每人 }));
+  useDirtyMark("seg-hold-cap", 改了 ? 1 : 0, {
+    名: "项目持有上限", 存: () => 默认 === null ? { ok: false, error: "先填默认每人最多几个" } : 保存(),
+    弃: () => { set默认(底.默认上限); set每人(底.每人上限); },
+  });
   return (
     <Card
       title="项目持有上限"
       extra={
         <Space>
           {挡 && <span style={{ color: "var(--text-muted)" }}>{挡}</span>}
-          <Switch data-set-id="project.limit.switch"
-            aria-label="项目持有上限"
-            checked={规则.持有上限开}
-            disabled={!!挡 || 忙}
-            onChange={(开) => (开 ? 开前预览() : void 拨(false))}
-          />
+          <HoldCapSwitch 规则={规则} 持有={持有} 成员={成员} 挡={挡} 忙={忙} 跑={跑} />
         </Space>
       }
     >
       <LastLine k="hold_cap" 值={规则.持有上限开} />
-      {后果框}
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
         开了以后，每人手上线索 / 商机阶段、还在跟的项目到了上限，就不能再从线索公海领、也不能再被指派新项目；自己建档的不拦。关着时不限个数。填 {上限最大} = 不限。
       </div>
@@ -76,7 +96,7 @@ export default function HoldCapCard({
             </div>
           ))}
           {!挡 && (
-            <WhyOff why={!改了 ? 没改话 : 默认 === null && "先填默认每人最多几个"}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了 || 默认 === null} 做={保存}>保存</SaveButton></WhyOff>
+            <CardSave><WhyOff why={!改了 ? 没改话 : 默认 === null && "先填默认每人最多几个"}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了 || 默认 === null} 做={保存}>保存</SaveButton></WhyOff></CardSave>
           )}
         </>
       )}

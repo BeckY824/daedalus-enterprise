@@ -1,7 +1,8 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：跟进计划清单不套框，不再有白卡（仍查带框 / 蓝框 / 横滚）。
 /**
  * T-0919 乙包：开票、冷项目、放回审批、合并申请、疑似重复、跟进计划、联系人、转让与合并异议、飞书消息、重复客户处理、离职交接、无权限页、找不到页
- *   换成和公海、客户页一样的灰底 + 圆角白块（甲包同一套量法见 round-blocks.ui.test.ts）。
- *   每屏量：底是灰的；白块无描边、14 圆角、无阴影；块与块之间都是 16；块里没有第二层带边的框、没有蓝框；电脑宽按钮和筛选控件 32 高；
+ *   按「一张纸」画（12-25 一轮审看、UI-1226；甲包同一套量法见 round-blocks.ui.test.ts）。
+ *   每屏量：每块无描边无影，要么透明直接写在纸上、要么 --card-sub 浅底 + --r-inner 内层圆角；块与块之间 16 或 24；块里没有第二层带边的框、没有蓝框；电脑宽按钮和筛选控件 32 高；
  *   390 / 1024 / 1280 / 1440、深色、左栏收窄、AI 面板开着都不横滚。开票页的计算公式说明、「标为已开票」两处蓝边由 T-0901 全站去，这里不算。
  * 看样子：ROUND_SHOT=<目录> 时每屏存一张。数据全是编造的，时钟固定
  */
@@ -24,6 +25,8 @@ const 桩: Plugin = { name: "round-blocks-b", setup(b) {
   stub(/^next\/server$/, "export const connection=async()=>{};");
   stub(/^@\/lib\/auth$/, "export const getSessionUser=async()=>null;");
   stub(/^@\/lib\/business$/, "export const getBusiness=async()=>({customer:'客户'});");
+  // 顶层 404 是服务端组件，只为取标题产品名引了 brand → license（node 模块）。夹具直接调它画页面，这里换掉；产品里它只在服务端打包，没有客户端文件引它
+  stub(/^@\/lib\/enterprise\/brand$/, "export const 标题产品名=()=>null;");
   b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
   // "use server" 的文件一律空跑
   b.onLoad({ filter: /[\\/]src[\\/].*\.tsx?$/ }, (a) => {
@@ -122,20 +125,27 @@ async function 开(名: string, w: number, o: 样 = {}): Promise<{ page: Page; e
 }
 const 存图 = async (page: Page, 名: string, 整页 = true) => { if (process.env.ROUND_SHOT) await page.screenshot({ path: `${process.env.ROUND_SHOT}/${名}.png`, fullPage: 整页 }); };
 
-/** 一屏里不该有的东西：带边的大框（输入、按钮、下拉除外）、蓝边、不是 16 的块间距、不是 32 高的按钮和筛选控件 */
+/** 一屏里不该有的东西：带边的大框（输入、按钮、下拉除外）、蓝边、不是 16 / 24 的块间距、不是 32 高的按钮和筛选控件 */
 const 量 = (page: Page, 电脑: boolean) => page.evaluate((电脑) => {
   const 看得见 = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
   const 名 = (e: Element) => `${e.tagName.toLowerCase()}.${String((e as HTMLElement).className).trim().split(/\s+/).join(".")}`;
   const 主 = document.querySelector(".main")!;
   const 全 = [...主.querySelectorAll<HTMLElement>("*")].filter(看得见);
   const 白 = (() => { const d = document.createElement("i"); d.style.background = "var(--shell-card-bg)"; 主.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })();
-  const 块们 = 全.filter((e) => e.matches(".wmod, .plans-page .plan-g"));
+  const 块们 = 全.filter((e) => e.matches(".wmod"));
+  const 变 = (k: string, v: string) => { const d = document.createElement("i"); d.style.setProperty(k, v); 主.append(d); const r = getComputedStyle(d).getPropertyValue(k); d.remove(); return r; };
+  const 浅 = 变("background-color", "var(--card-sub)"), 圆 = 变("border-top-left-radius", "var(--r-inner)"), 纸圆 = 变("border-top-left-radius", "var(--r-card)");
   const 控件 = "input, textarea, button, .ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-tag, .ant-pagination *, .ant-checkbox *, .ant-input-number";
-  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.borderTopLeftRadius !== "14px" || c.boxShadow !== "none" || (c.backgroundColor !== 白 && !e.matches(".ls-ho-card-focus")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
-  const 带框 = 全.filter((e) => { if (e.matches(控件) || e.closest(".ant-select, .ant-btn, .ant-segmented")) return false; const c = getComputedStyle(e), r = e.getBoundingClientRect(); return ["Top", "Right", "Bottom", "Left"].every((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`)) >= 1 && !/rgba\(.*, 0\)|transparent/.test(c.getPropertyValue(`border-${s.toLowerCase()}-color`))) && r.width > 100 && r.height > 30; }).map(名);
+  // 无权限、找不到这类说明块自己是一张纸：纸色、--r-card、可有淡影
+  const 自成纸 = (e: Element, c: CSSStyleDeclaration) => e.matches(".empty-state") && !parseFloat(c.borderTopWidth) && c.backgroundColor === 白 && c.borderTopLeftRadius === 纸圆;
+  const 坏块 = 块们.flatMap((e) => { const c = getComputedStyle(e); if (自成纸(e, c)) return []; return parseFloat(c.borderTopWidth) || parseFloat(c.borderLeftWidth) || c.boxShadow !== "none" || !(c.backgroundColor === "rgba(0, 0, 0, 0)" || (c.backgroundColor === 浅 && c.borderTopLeftRadius === 圆) || e.matches(".ls-ho-card-focus")) ? [`${名(e)} ${c.borderTopWidth} ${c.borderTopLeftRadius} ${c.boxShadow} ${c.backgroundColor}`] : []; });
+  const 带框 = 全.filter((e) => { if (e.matches(控件) || e.matches(".dl-card") || e.closest(".ant-select, .ant-btn, .ant-segmented")) return false; const c = getComputedStyle(e), r = e.getBoundingClientRect(); return ["Top", "Right", "Bottom", "Left"].every((s) => parseFloat(c.getPropertyValue(`border-${s.toLowerCase()}-width`)) >= 1 && !/rgba\(.*, 0\)|transparent/.test(c.getPropertyValue(`border-${s.toLowerCase()}-color`))) && r.width > 100 && r.height > 30; }).map(名);
+  // 12-26 起手机列表卡统一白底细边框（和公海卡一个样）：不算多余的框，但边、底、圆角要一个不差
+  const 卡样 = [变("border-top-color", "var(--line-soft)"), 变("background-color", "var(--panel)"), 变("border-top-left-radius", "var(--r-mod)")];
+  const 坏卡 = 全.filter((e) => e.matches(".dl-card")).flatMap((e) => { const c = getComputedStyle(e); return ["Top", "Right", "Bottom", "Left"].every((s) => c.getPropertyValue(`border-${s.toLowerCase()}-width`) === "1px") && c.borderTopColor === 卡样[0] && c.backgroundColor === 卡样[1] && c.borderTopLeftRadius === 卡样[2] ? [] : [`${名(e)} ${c.borderTopWidth} ${c.borderTopColor} ${c.backgroundColor} ${c.borderTopLeftRadius}`]; });
   const 蓝 = ["--brand-line", "--brand"].map((v) => { const d = document.createElement("i"); d.style.color = `var(${v})`; 主.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
-  const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".ant-btn-primary, .ant-checkbox-inner, .ant-checkbox, .ant-pagination-item-active, .ant-tabs-ink-bar, .inv-formula-pill, .inv-mark") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
-  // 上下相邻、左右有重叠的两个最外层块：中间没有别的字（页头、页签、说明胶囊）时，空必须是 16
+  const 蓝框 = 全.filter((e) => { const c = getComputedStyle(e); return !e.matches(".ant-btn-primary, .ant-checkbox-inner, .ant-checkbox, .ant-pagination-item-active, .ant-tabs-ink-bar, .inv-formula-pill, .inv-mark, .cust-level") && ((parseFloat(c.borderTopWidth) > 0 && parseFloat(c.borderLeftWidth) > 0 && 蓝.includes(c.borderTopColor)) || 蓝.some((x) => c.boxShadow.includes(x))); }).map(名);
+  // 上下相邻、左右有重叠的两个最外层块：中间没有别的字（页头、页签、说明胶囊）时，空是 16 或 24
   const 外块 = 块们.filter((e) => !块们.some((o) => o !== e && o.contains(e)));
   const 间距 = 外块.flatMap((a) => {
     const r = a.getBoundingClientRect();
@@ -143,23 +153,25 @@ const 量 = (page: Page, 电脑: boolean) => page.evaluate((电脑) => {
     if (!下) return [];
     const 空 = Math.round(下[1].top - r.bottom);
     const 夹 = 全.some((e) => !块们.some((o) => o.contains(e) || e.contains(o)) && e.getBoundingClientRect().top >= r.bottom - 1 && e.getBoundingClientRect().bottom <= 下[1].top + 1 && (e.textContent ?? "").trim());
-    return 空 === 16 || 夹 || 空 > 60 ? [] : [`${名(a)} → ${名(下[0])} = ${空}`];
+    return 空 === 16 || 空 === 24 || 夹 || 空 > 60 ? [] : [`${名(a)} → ${名(下[0])} = ${空}`];
   });
   const 高 = 电脑 ? 全.filter((e) => e.matches(".ant-segmented, .wmod-bar .ant-select, .list-bar .ant-select, .list-bar .ant-btn, .ant-btn:not(.ant-btn-text, .ant-btn-link, .ant-btn-icon-only)") && !e.closest(".ant-select .ant-select")).filter((e) => Math.round(e.getBoundingClientRect().height) !== 32).map((e) => `${名(e)} ${e.getBoundingClientRect().height}`) : [];
-  return { 横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth, 底: getComputedStyle(document.querySelector(".shell")!).backgroundColor, 主底: getComputedStyle(主).backgroundColor, 白, 块数: 外块.length, 坏块, 带框: [...new Set(带框)], 蓝框: [...new Set(蓝框)], 间距: [...new Set(间距)], 高: [...new Set(高)] };
+  return { 横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth, 底: getComputedStyle(document.querySelector(".shell")!).backgroundColor, 主底: getComputedStyle(主).backgroundColor, 白, 块数: 外块.length, 坏块, 带框: [...new Set(带框)], 坏卡: [...new Set(坏卡)], 蓝框: [...new Set(蓝框)], 间距: [...new Set(间距)], 高: [...new Set(高)] };
 }, 电脑);
 
 async function 查一屏(page: Page, w: number, 名: string) {
   const r = await 量(page, w >= 768);
-  expect.soft(r, 名).toMatchObject({ 坏块: [], 带框: [], 蓝框: [], 间距: [], 高: [], 主底: "rgba(0, 0, 0, 0)" });
+  expect.soft(r, 名).toMatchObject({ 坏块: [], 带框: [], 坏卡: [], 蓝框: [], 间距: [], 高: [] });
+  expect.soft(r.主底, `${名} 正文底：整页是一张纸（说明页也铺成一张纸）`).toBe(r.白);
+  if (说明页.has(名.split("-")[0]!)) expect.soft(await page.locator(".main .empty-state").evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).boxShadow]), `${名} 纸上不再另起一块卡`).toEqual(["rgba(0, 0, 0, 0)", "none"]);
   expect.soft(r.横滚, `${名} 页面不横滚`).toBeLessThanOrEqual(0);
-  expect.soft(r.底, `${名} 灰底`).not.toBe(r.白);
-  expect.soft(r.块数, `${名} 有白块`).toBeGreaterThan(0);
+  expect.soft(r.底, `${名} 页底和纸色不同`).not.toBe(r.白);
+  if (!名.startsWith("跟进计划")) expect.soft(r.块数, `${名} 有白块`).toBeGreaterThan(0); // 跟进计划清单铺开、不套框
 }
 
 const 主屏 = ["开票财务", "冷项目", "放回审批", "合并申请", "疑似重复", "跟进计划", "联系人", "异议我的", "飞书消息", "重复客户处理", "离职交接", "无权限"];
 const 屏们 = [...主屏, "开票", "开票空", "冷项目空", "放回审批空", "合并申请空", "疑似重复空", "疑似重复已标", "跟进计划空", "联系人空", "异议待裁", "异议手工", "异议台账", "异议空", "飞书消息空", "重复客户处理空", "离职交接空", "离职交接人多", "未打开", "找不到记录"];
-for (const 名 of 屏们) it(`${名}：灰底白块、无描边、间距 16、不横滚`, async () => {
+for (const 名 of 屏们) it(`${名}：无框无影、写在纸上或浅底、间距 16 / 24、不横滚`, async () => {
   const 场: [number, 样][] = [390, 1024, 1280, 1440].map((w) => [w, {}]);
   if (主屏.includes(名)) 场.push([1440, { 深: true }], [390, { 深: true }], [1280, { 窄栏: true }], [1440, { 面板: true }]);
   for (const [w, o] of 场) {
@@ -174,15 +186,17 @@ for (const 名 of 屏们) it(`${名}：灰底白块、无描边、间距 16、�
   }
 }, 120_000);
 
-for (const w of [390, 1440]) it(`壳外的找不到页 ${w}：整页灰底、说明在圆角白块里`, async () => {
+for (const w of [390, 1440]) it(`壳外的找不到页 ${w}：整页灰底、说明自己是一张圆角纸`, async () => {
   const { page, errors } = await 开("找不到页", w);
   try {
     await 存图(page, `找不到页-${w}`);
     const r = await page.evaluate(() => {
       const 块 = document.querySelector<HTMLElement>(".wmod"), c = 块 && getComputedStyle(块);
-      return { 圆角: c?.borderTopLeftRadius, 边: c?.borderTopWidth, 同底: c?.backgroundColor === (块 && getComputedStyle(document.querySelector("#root .state-full") ?? document.body).backgroundColor), 横滚: document.documentElement.scrollWidth - innerWidth };
+      const d = document.body.appendChild(document.createElement("i")); d.style.borderTopLeftRadius = "var(--r-card)"; const 纸圆 = getComputedStyle(d).borderTopLeftRadius; d.remove();
+      return { 纸圆, 圆角: c?.borderTopLeftRadius, 边: c?.borderTopWidth, 同底: c?.backgroundColor === (块 && getComputedStyle(document.querySelector("#root .state-full") ?? document.body).backgroundColor), 横滚: document.documentElement.scrollWidth - innerWidth };
     });
-    expect(r).toEqual({ 圆角: "14px", 边: "0px", 同底: false, 横滚: 0 });
+    const { 纸圆, ...量得 } = r;
+    expect(量得).toEqual({ 圆角: 纸圆, 边: "0px", 同底: false, 横滚: 0 });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

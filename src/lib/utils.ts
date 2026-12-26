@@ -51,6 +51,16 @@ export function fmtDateTime(d: Date | string | null | undefined): string {
   return d ? dayjs(d).format(typeof d === "string" && isCalendarDate(d) ? "YYYY-MM-DD" : "YYYY-MM-DD HH:mm") : "—";
 }
 
+/** 月-日。只用在本年内看得懂的地方（时间列、时限标签） */
+export function fmtMonthDay(d: Date | string | number | null | undefined): string {
+  return d ? dayjs(d).format("MM-DD") : "—";
+}
+
+/** 月-日 时:分 */
+export function fmtMonthDayTime(d: Date | string | number | null | undefined): string {
+  return d ? dayjs(d).format("MM-DD HH:mm") : "—";
+}
+
 /** 写给 AI 的「现在」：2026-09-28 14:05（周一）。带上周几，它推「周三」「下周五」才有依据 */
 export function 现在带周几(t = dayjs()): string {
   return `${t.format("YYYY-MM-DD HH:mm")}（周${"日一二三四五六"[t.day()]}）`;

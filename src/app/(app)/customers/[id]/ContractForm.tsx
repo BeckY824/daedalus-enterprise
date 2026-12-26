@@ -277,7 +277,7 @@ function Inner({
         }
       >
         {赢这一单 && (
-          <div className="muted" style={{ marginBottom: 12, lineHeight: 1.7 }}>
+          <div className="muted" style={{ marginBottom: 12, lineHeight: "var(--lh-loose)" }}>
             {订单
               ? <>「{赢这一单.name}」转为订单。金额和币种从商机带过来了。</>
               : <>「{赢这一单.name}」标为赢单。登记一笔签约，业绩才算得进去；不登记就点取消，商机照样是赢单。</>}

@@ -43,8 +43,8 @@
   font-family: var(--font-num);
   font-size: var(--fs-num);
   white-space: nowrap;
-  font-weight: 600;
-  line-height: 1.15;
+  font-weight: var(--fw-strong);
+  line-height: var(--lh-tight);
   color: var(--ink);
   letter-spacing: -0.5px;
   font-variant-numeric: tabular-nums;
@@ -65,7 +65,7 @@
 
 .section-title {
   font-size: var(--fs-body);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   color: var(--ink);
 }
 
@@ -93,13 +93,37 @@
   font-size: var(--fs-note);
 }
 
+/* 一页一块白壳（12-25 对照页第 18 条）：列表页和功能页的正文本身是外框，页头底一条细线，下面直接是筛选条和表格。
+   只认「有页头、又是 .list-wmod / .wmod-page」的正文：首页、客户详情、项目详情、设置各有自己的外框。
+   玻璃版的底色走 --shell-card-bg；不给正文加模糊（backdrop-filter 会把里面的浮动批量条关进正文里定位） */
+:root:root .shell > .main:has(.page-head):has(:is(.list-wmod, .wmod-page)),
+/* 加载骨架（还没有页头）也先摆白壳，正文到了不换底 */
+:root:root .shell > .main:has(.slot-skel.wmod-page),
+/* 无权限、没打开、找不到、出错（StatePage，没有页头）：同一张纸铺满，里面不再另起一块卡 */
+:root:root .shell > .main:has(.wmod-page.state-page) { margin: var(--shell-card-gap); background: var(--shell-card-bg); border-radius: var(--r-card); box-shadow: var(--shell-shadow, none); min-height: calc(100vh - 2 * var(--shell-card-gap)); }
+:root:root .shell > .main:has(.page-head):has(:is(.list-wmod, .wmod-page)) .page-head { align-items: center; margin: 0 -26px var(--s3); padding: 0 26px var(--s3); border-bottom: 1px solid var(--card-line); }
+/* 表格那块不再另起白块：通到壳边，筛选条和页头标题对齐 */
+:root:root .shell > .main:has(.page-head) .wmod.list-wmod { --shell-card-bg: var(--panel); margin-inline: calc(-1 * var(--wmod-pad, 0px)); padding-block: 0; background: transparent; border-radius: 0; box-shadow: none; }
+/* 壳里的小卡换浅灰底、里层圆角；按页画卡的样式认 --shell-card-bg，改变量一起跟上。卡里再分组的浅底反过来用白 */
+:root:root .shell > .main:has(.page-head) .wmod-page { --shell-card-bg: var(--card-sub); --wmod-in-bg: var(--panel); --r-card: var(--r-inner); }
+:root:root .shell > .main:has(.page-head):has(:is(.list-wmod, .wmod-page)) .wmod:not(.list-wmod) { background: transparent; border-radius: var(--r-inner); box-shadow: none; }
+:root:root .shell > .main:has(.wmod-page.state-page) .wmod.empty-state { background: transparent; box-shadow: none; }
+@media (max-width: 767px) {
+  /* 手机不留壳外的缝（390 宽筛选行正好摆满），整页就是那块壳 */
+  :root:root .shell > .main:has(.page-head):has(:is(.list-wmod, .wmod-page)), :root:root .shell > .main:has(.slot-skel.wmod-page), :root:root .shell > .main:has(.wmod-page.state-page) { margin: 0; border-radius: 0; box-shadow: none; min-height: 0; }
+  :root:root .shell > .main:has(.page-head):has(:is(.list-wmod, .wmod-page)) .page-head { margin-inline: calc(-1 * var(--content-pad-x)); padding-inline: var(--content-pad-x); }
+  :root:root .shell > .main:has(.page-head) .wmod.list-wmod { --wmod-pad: 0px; margin-inline: 0; padding-inline: 0; }
+  /* 标题旁的 ⓘ：手指点得着（看起来不变大） */
+  .page-head .sc-info { position: relative; }
+  .page-head .sc-info::after { content: ""; position: absolute; inset: calc((100% - var(--hit-touch)) / 2); }
+}
+
 /* 标题和紧跟着它的那一小块（客户页的「客户 / 公海」页签）摆一行 */
+.page-head-main { flex: 1; min-width: 0; }
 .page-head-t { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
 /* 条线总管理页头的只读徽章（T-0275）：浅灰底小胶囊、无边；手机宽放不下整块换行，不裁不省略 */
-.line-scope-badge { display: inline-block; max-width: 100%; margin-top: 4px; padding: 2px 10px; border-radius: var(--r-tag); background: var(--hover); color: var(--text-muted); font-size: var(--fs-note); line-height: 20px; white-space: normal; overflow-wrap: anywhere; }
+.line-scope-badge { display: inline-block; max-width: 100%; margin-top: 4px; padding: 2px 10px; border-radius: var(--r-tag); background: var(--hover); color: var(--text-muted); font-size: var(--fs-note); line-height: var(--lh); white-space: normal; overflow-wrap: anywhere; }
 /* 列表页头「导入批次：… ×」（11-19，数据页按批次点进来）：批次名长，一行省略、悬停看全，窄屏不撑出页宽 */
-.batch-filter-tag { display: inline-flex; align-items: center; height: 32px; max-width: 100%; min-width: 0; margin-inline-end: 0; font-size: var(--fs-body); }
-.batch-filter-tag .anticon-close { flex: none; }
 .batch-filter-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 页头右上角那组动作。⌘N 也认这个选择器找主按钮，别改名 */
@@ -132,7 +156,8 @@
 /* 手机宽：页头右边那组按钮占了宽，标题块挤窄会把范围那排截掉——有范围时页头折行，标题块独占一行、按钮换到下一行 */
 @media (max-width: 767px) {
   .page-head:has(.cust-scope) { flex-wrap: wrap; align-items: center; row-gap: var(--s2); }
-  .page-head:has(.cust-scope) > :first-child { flex-basis: 100% !important; }
+  .page-head:has(.cust-scope) > :first-child { flex-basis: 100%; }
+  :root:root .cust-scope .ant-segmented-item-label { padding-inline: var(--s2); } /* 四档在 375 宽要放得下（原来出格 10px） */
   /* 右上那组按钮自己也要能折行（11-20 c2 实操：系统管理员客户页「导入 · 导出 · 新建 · 离职交接 N」375 宽一排放不下，「离职交接」出屏、整页横滚）：
      原来 flex: none 按一排的宽度摆，里面的 Space wrap 折不了；手机上不许比页头宽，放不下的按钮换到下一行。
      按钮组折到标题下面那一行时照旧靠右（margin-left: auto），和一行放得下时同一边 */
@@ -166,10 +191,8 @@
   background: var(--pop-bg);
   border: .5px solid var(--line);
   box-shadow: 0 10px 28px rgba(72, 98, 134, 0.16), 0 1px 3px rgba(72, 98, 134, 0.08);
-  color: var(--ink); font-size: var(--fs-min); line-height: 1.5; min-width: 0; overflow-wrap: anywhere;
+  color: var(--ink); font-size: var(--fs-min); line-height: var(--lh); min-width: 0; overflow-wrap: anywhere;
 }
-/* 收起的左栏（56 宽）里铃铛的未读数往右上外移一点，不压铃铛图标本身（P1-1） */
-:root:root .rail-mini .notice-bell-badge > .ant-badge-count { top: -4px; right: -4px; inset-inline-end: -4px; }
 /* 截了就悬停看全文的浮层（TruncTip 挂在 body 上，盖过弹窗、抽屉） */
 .trunc-tip {
   position: fixed;
@@ -179,7 +202,7 @@
   max-width: min(480px, calc(100vw - 16px));
   padding: 6px 10px;
   font-size: var(--fs-note);
-  line-height: 1.5;
+  line-height: var(--lh);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   pointer-events: none;
@@ -206,9 +229,10 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
+b, strong { font-weight: var(--fw-strong); }
 .link-strong {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--fw-strong);
 }
 
 .link-strong:hover {
@@ -228,36 +252,46 @@
 .company-logo {
   width: 32px;
   height: 32px;
-  border-radius: var(--r-card);
+  border-radius: var(--r-ctl);
   display: grid;
   place-items: center;
   color: var(--on-ink);
   font-size: var(--fs-body);
-  font-weight: 600;
+  font-weight: var(--fw-strong);
   flex: none;
 }
 
 /* 列表里「所属客户」那一格：头像 + 人名，有公司时人名下面一行灰字（CustomerLink） */
 .cust-link { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; vertical-align: middle; }
-.cust-link-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.cust-link-t { display: flex; flex-direction: column; min-width: 0; line-height: var(--lh-snug); }
 .cust-link-co { color: var(--text-muted); font-size: var(--fs-note); }
 /* 11-04 起客户名、公司名各一行：放不下打省略号，悬停看全文（TruncTip）；链接自己截，不出界（推翻 10-30「折行显示完整」） */
 .cust-link-t > * { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 滚动条 */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: var(--r-ctl);
+  border-radius: var(--r-tag);
+}
+::-webkit-scrollbar-thumb:is(:hover, :active) {
+  background: var(--field-line);
 }
 ::-webkit-scrollbar-track {
   background: var(--scrollbar-track);
 }
-/* 深色：原生 / thin 滚动条（scrollbar-width: thin 的容器）也走暗色拇指，不露浅灰（1-五-3）；浅色不设，免得顶掉上面的 webkit 样式 */
-:root[data-mode="dark"] * { scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+/* 标准属性只给不认 ::-webkit-scrollbar 的浏览器：Chrome 上一写 scrollbar-width / scrollbar-color，上面的 6px 就整套失效（所以各处也不写 thin） */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; }
+  :root[data-mode="dark"] * { scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+}
+/* 下拉面板里 antd 自己画的滚动条同样 6px */
+.rc-virtual-list-scrollbar-vertical { width: 6px !important; }
+.rc-virtual-list-scrollbar-thumb { background: var(--scrollbar-thumb) !important; border-radius: var(--r-tag) !important; }
+.rc-virtual-list-scrollbar-thumb:hover { background: var(--field-line) !important; }
 
 /* ---------- 窄屏降级 ---------- */
 .header-user-meta {
@@ -308,11 +342,8 @@
 }
 
 
-/* 首页卡 / 待分配的「只看：…」标签：在筛选行里，和「负责人 ×」同一排、同高（32px，theme controlHeight）；手机宽同样看得见，过长省略 */
-.proj-card-filter { display: inline-flex; align-items: center; height: 32px; max-width: 100%; margin-inline-end: 0; font-size: var(--fs-body); white-space: nowrap; }
-/* 文字一层可省略的 span，小叉在它外面、不被裁 */
+/* 首页卡 / 待分配的「只看：…」条件条（样子在 26-kit.css 的 .kit-chip） */
 .proj-card-filter-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.proj-card-filter .anticon-close { flex: none; }
 /* 搜索时看板上方「搜到 N 个项目」 */
 .pipe-found { margin: 0 0 8px; font-size: var(--fs-note); color: var(--text-muted); }
 
@@ -323,3 +354,28 @@
 .ant-modal-footer > .ant-btn + .why-off { margin-inline-start: var(--s2); }
 .why-off[data-off] { cursor: not-allowed; }
 .why-off[data-off] > :is(button, .ant-btn):disabled { pointer-events: none; }
+
+/* 只为拦事件包的一层，不占盒子；下面几样原来写在行内（行内样式守卫） */
+.u-contents { display: contents; }
+.u-block { display: block; }
+.u-mt2 { margin-top: var(--s2); }
+.ant-tag.u-tag-flush { margin: 0; }
+.pool-rate-card { max-width: 260px; }
+.pool-rate-btn { border: 0; padding: 0; background: none; cursor: pointer; flex: none; }
+
+/* 日期范围弹层（BusinessDatePicker 的范围框都带 biz-range-pop）：双月并排约 580 宽、带预设约 700 宽，
+   手机上一律改成上下两个月、限高自己滚；带预设的在窄屏档（≤ 1199，有左栏、框靠右时会冒出视口左边）就叠。电脑不动 */
+@media (max-width: 767px) {
+  .biz-range-pop .ant-picker-panel-container { max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; }
+  .biz-range-pop .ant-picker-panel-layout { flex-direction: column; }
+  .biz-range-pop .ant-picker-presets { max-width: none; }
+  .biz-range-pop .ant-picker-presets ul { display: flex; flex-wrap: wrap; height: auto; }
+  .biz-range-pop .ant-picker-panels { flex-direction: column; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  .biz-range-wide .ant-picker-panel-container { max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); overflow: auto; }
+  .biz-range-wide .ant-picker-panel-layout { flex-direction: column; }
+  .biz-range-wide .ant-picker-presets { max-width: none; }
+  .biz-range-wide .ant-picker-presets ul { display: flex; flex-wrap: wrap; height: auto; }
+  .biz-range-wide .ant-picker-panels { flex-direction: column; }
+}

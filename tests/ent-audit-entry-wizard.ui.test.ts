@@ -146,8 +146,14 @@ it.each([1024, 1280, 1366])("Windows %ipx：客户地址三格 + 长城市名不
     const 量 = await page.evaluate(() => {
       const s = document.querySelector(".cr-sheet") as HTMLElement;
       const body = document.querySelector(".ant-modal-body") as HTMLElement;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth };
+      // 底下的按钮条贴着弹窗两边（.cr-foot 两侧负外边距）：先量它和弹窗框对齐，再藏掉它量表本身，一个像素不许溢出
+      const 脚元 = s.querySelector(".cr-foot") as HTMLElement;
+      const 框 = document.querySelector(".ant-modal-container")!.getBoundingClientRect(), 脚 = 脚元.getBoundingClientRect();
+      脚元.style.display = "none";
+      const 表 = s.scrollWidth - s.clientWidth;
+      脚元.style.display = "";
+      return { 表, 脚左: Math.round(脚.left - 框.left), 脚右: Math.round(框.right - 脚.right), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth };
     });
-    expect(量).toEqual({ 表: 0, 体: 0, 页: 0 });
+    expect(量).toEqual({ 表: 0, 脚左: 0, 脚右: 0, 体: 0, 页: 0 });
   } finally { await page.close(); }
 });

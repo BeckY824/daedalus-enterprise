@@ -119,6 +119,10 @@ export type 客户行筛 = {
   跟进?: 跟进范围 | null;
   /** 只看名下有项目带「导入后未沟通即放回」小标的（E-604 三）：EXISTS(Project poolTagAt = pooledAt)，走 Project_customerId / poolTagAt 索引 */
   导入未沟通?: boolean;
+  /** 认领评级只看这一级（T-1176）。名字要打码的由调用方并进 排掉，不然筛得出来就猜得到级 */
+  评级?: "A" | "B" | "C";
+  /** 看的人全打码：没有一位给他看级，按级筛一行不出 */
+  评级不给?: boolean;
 };
 
 /** 客户行筛 里的一个词 */
@@ -139,7 +143,7 @@ export const 要隐藏历史 = (筛: Pick<客户行筛, "显示历史导入">) =
  * FROM + WHERE（别名 p = CustomerPool、c = Customer），属性 / 快捷两个表达式另给。
  * 从名单出发（第四轮 11-14，拆开数用）：只看名单上的几位，FROM 改成 名单 j → 公海表 → 客户表，逐位走主键，不扫公海表；名单的 ? 排在最前
  */
-function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单", 逐位?: boolean): { sql: string; 值: unknown[] } {
+export function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单", 逐位?: boolean): { sql: string; 值: unknown[] } {
   const 段: string[] = [`c.id = p."customerId"`, `c."deletedAt" IS NULL`];
   const 值: unknown[] = [];
   if (从名单) 段.unshift(`p."customerId" = j.id`);
@@ -181,6 +185,11 @@ function 底(筛: 客户行筛, 从名单?: "名单" | "两个名单", 逐位?: 
     if (筛.跟进.从没) 段.push(`c."lastFollowAt" IS NULL`);
     if (筛.跟进.起 !== undefined) { 段.push(`c."lastFollowAt" >= ?`); 值.push(筛.跟进.起); }
     if (筛.跟进.止 !== undefined) { 段.push(`c."lastFollowAt" <= ?`); 值.push(筛.跟进.止); }
+  }
+  if (筛.评级 && 筛.评级不给) 段.push("0");
+  else if (筛.评级) {
+    段.push(`EXISTS (SELECT 1 FROM "CustomerPoolRating" r WHERE r."customerId" = c.id AND r."grade" = ?)`);
+    值.push(筛.评级);
   }
   if (要隐藏历史(筛)) 段.push(`NOT ${从名单 || 逐位 ? 被隐藏逐位SQL : 被隐藏SQL}`);
   // CROSS JOIN 定死从公海表出发：没有统计信息时 SQLite 以为 deletedAt IS NULL 很能筛，会从客户表的 deletedAt 索引出发、8.5 万位逐个回公海表找，
@@ -299,7 +308,7 @@ export function 减分组(全部: readonly 一组[], 排掉: readonly 一组[]):
   return 全部.map((g) => ({ ...g, n: Number(g.n) - (减.get(组键(g.属性, g.快捷, g.不全)) ?? 0) })).filter((g) => g.n > 0);
 }
 
-export type 排序键 = "pooled" | "follow" | "created";
+export type 排序键 = "pooled" | "follow" | "created" | "rating";
 /** 排序值（地址栏 sort，已过 规整排序 白名单）→ 键 + 升降：键-asc = 旧的在前（12-09 表头箭头） */
 export const 拆排序 = (v: string): { 键: 排序键; 升: boolean } => ({ 键: v.replace(/-asc$/, "") as 排序键, 升: v.endsWith("-asc") });
 /**
@@ -307,18 +316,80 @@ export const 拆排序 = (v: string): { 键: 排序键; 升: boolean } => ({ 键
  * 降序大的在前；升序小的在前，但没有时间的仍排最后；同刻比行 id
  */
 export function 合并前于(排序: string): (k1: number, id1: string, k2: number, id2: string) => boolean {
-  const { 升 } = 拆排序(排序);
+  const 拆 = 拆排序(排序);
+  // 评级的键在 SQL 里已经把升降算进数里了，两个方向都是大的在前
+  const 升 = 拆.键 !== "rating" && 拆.升;
   const 先 = (a: number, b: number) => (升 ? (a === Number.NEGATIVE_INFINITY ? false : b === Number.NEGATIVE_INFINITY ? true : a < b) : a > b);
   return (k1, id1, k2, id2) => 先(k1, k2) || (!先(k2, k1) && id1 < id2);
 }
-const 键列: Record<排序键, string> = { pooled: `p."at"`, follow: `c."lastFollowAt"`, created: `c."createdAt"` };
+const 键列: Record<Exclude<排序键, "rating">, string> = { pooled: `p."at"`, follow: `c."lastFollowAt"`, created: `c."createdAt"` };
+
+/**
+ * 按评级排的键：名次 × 1e10 + 入池秒数，固定大的在前。名次 = 级的底数 + 分（升序时级和分都反过来），
+ * 没评级的、打码名单上的是 0，两个方向都在最后
+ */
+function 评级键SQL(升: boolean, 打码: readonly string[]): { sql: string; 值: unknown[] } {
+  const 名次 = 升 ? `CASE r."grade" WHEN 'C' THEN 3000 WHEN 'B' THEN 2000 ELSE 1000 END + 200 - r."score"` : `CASE r."grade" WHEN 'A' THEN 3000 WHEN 'B' THEN 2000 ELSE 1000 END + r."score"`;
+  const 查 = `COALESCE((SELECT ${名次} FROM "CustomerPoolRating" r WHERE r."customerId" = c.id), 0)`;
+  return {
+    sql: `(${打码.length ? `CASE WHEN c.id IN (SELECT value FROM json_each(?)) THEN 0 ELSE ${查} END` : 查} * 10000000000 + p."at" / 1000)`,
+    值: 打码.length ? [JSON.stringify(打码)] : [],
+  };
+}
+
+/** 评级对这个人藏起来的客户：名单，或「全部」 */
+export type 评级打码 = readonly string[] | "全部";
+
+const 公海头 = `FROM "CustomerPool" p CROSS JOIN "Customer" c WHERE `;
+
+/**
+ * 按评级排走哪种写法（T-1176，拷贝库上只量取行那一句定的）。
+ * 索引写法顺 (grade, score) 取够就停：对得上的越多越快（几毫秒），对得上的很少时要把评级表、公海表走到底，比逐位算键（40–80 ms）慢好几倍。
+ * 取行前还不知道有几位对得上，所以只认事先就知道不慢的三种，其余逐位算键：
+ *   ① 只看 A 级：A 是顶上一小撮（全库约 1%），最多走完这一段，叠什么条件都行（B 有一成，叠窄条件会变慢，不算）
+ *   ② 什么条件都没带（评级可带），翻到哪页都行
+ *   ③ 属性 = 线索池、快捷 = 首次退回（公海里的大头），且翻得不深（跳过 1000 位以内；翻到末页会慢两三倍）
+ * 来源 / 关键词 / 号码不全 / 导入未沟通 / 跟进、别的属性和快捷，宽窄说不准，都逐位算键
+ * 长关键词从名单出发（sql 不以公海表开头），一律逐位算键
+ */
+function 走评级索引(筛: 客户行筛, sql: string, { 属性, 快捷, 跳过 }: { 属性?: 公海属性 | ""; 快捷?: 快捷 | null; 跳过: number }): boolean {
+  if (!sql.startsWith(公海头)) return false;
+  if (筛.评级 === "A") return true;
+  if (筛.词?.length || 筛.来源 || 筛.号码不全 || 筛.导入未沟通 || 筛.跟进) return false;
+  if (!属性 && !快捷) return true;
+  return (!属性 || 属性 === "线索池") && (!快捷 || 快捷 === "首次退回") && 跳过 <= 1000;
+}
+
+/**
+ * 按评级排时：一级一段接起来（UNION ALL 按段序吐行、取够就停），段内顺 (grade, score) 索引走，同分按入池时间新的在前。
+ * 最后一段是没评级的和打码名单上的，翻到那里才扫。k 恒 0：有级没级都排在项目行前面
+ */
+function 按评级索引取(筛: 客户行筛, d: { sql: string; 值: unknown[] }, 升: boolean, 打码: readonly string[], 跳过: number, 取几: number): { sql: string; 值: unknown[] } {
+  const 条件 = d.sql.slice(公海头.length);
+  const 名单 = 打码.length ? [JSON.stringify(打码)] : [];
+  const 段: string[] = [];
+  const 值: unknown[] = [];
+  for (const 级 of 升 ? ["C", "B", "A"] : ["A", "B", "C"]) {
+    if (筛.评级 && 筛.评级 !== 级) continue;
+    段.push(`SELECT c.id AS id FROM "CustomerPoolRating" r INDEXED BY "CustomerPoolRating_grade_score_idx" CROSS JOIN "CustomerPool" p CROSS JOIN "Customer" c
+      WHERE r."grade" = ? AND p."customerId" = r."customerId"${名单.length ? ` AND r."customerId" NOT IN (SELECT value FROM json_each(?))` : ""} AND ${条件}
+      ORDER BY r."score" ${升 ? "ASC" : "DESC"}, p."at" DESC, c.id ASC`);
+    值.push(级, ...名单, ...d.值);
+  }
+  if (!筛.评级) {
+    段.push(`SELECT c.id AS id ${d.sql} AND (NOT EXISTS (SELECT 1 FROM "CustomerPoolRating" r WHERE r."customerId" = c.id)${名单.length ? ` OR c.id IN (SELECT value FROM json_each(?))` : ""})
+      ORDER BY p."at" DESC, p."customerId" ASC`);
+    值.push(...d.值, ...名单);
+  }
+  return { sql: `${段.map((s) => `SELECT id, 0 AS k FROM (${s})`).join(" UNION ALL ")} LIMIT ? OFFSET ?`, 值: [...值, 取几, 跳过] };
+}
 
 /**
  * 按排序取第 跳过 位起的 取几 位客户行（只要 id 和排序键）。属性 / 快捷筛了才带那一句。
  * 排序同 筛排：键倒序（SQLite 里 NULL 最小，倒序排在最后，同 时(null) = 负无穷）、同键按客户 id 正序
  * （行 id 都是「c:」开头，比行 id 就是比客户 id）。按入池时间排时走 CustomerPool_at_customerId_idx（迁移 137）
  */
-export function 取一段SQL(筛: 客户行筛, 选: { 属性?: 公海属性 | ""; 快捷?: 快捷 | null; 排序: string; 跳过: number; 取几: number }): { sql: string; 值: unknown[] } {
+export function 取一段SQL(筛: 客户行筛, 选: { 属性?: 公海属性 | ""; 快捷?: 快捷 | null; 排序: string; 跳过: number; 取几: number; 打码?: 评级打码 }): { sql: string; 值: unknown[] } {
   const d = 底(筛, undefined, true);
   const 加: string[] = [];
   const 值 = [...d.值];
@@ -331,11 +402,24 @@ export function 取一段SQL(筛: 客户行筛, 选: { 属性?: 公海属性 | "
     值.push(选.快捷);
   }
   const { 键: 排序基, 升 } = 拆排序(选.排序);
+  if (排序基 === "rating") {
+    const 打码 = 选.打码 ?? [];
+    // 全打码：全部当未评，只剩入池先后，不传名单、不查评级表
+    if (打码 === "全部") return { sql: `SELECT c.id AS id, 0 AS k ${d.sql}${加.join("")} ORDER BY p."at" DESC, p."customerId" ASC LIMIT ? OFFSET ?`, 值: [...值, 选.取几, 选.跳过] };
+    if (走评级索引(筛, d.sql, 选)) return 按评级索引取(筛, { sql: d.sql + 加.join(""), 值 }, 升, 打码, 选.跳过, 选.取几);
+    const k = 评级键SQL(升, 打码);
+    return { sql: `SELECT c.id AS id, ${k.sql} AS k ${d.sql}${加.join("")} ORDER BY k DESC, p."at" DESC, c.id ASC LIMIT ? OFFSET ?`, 值: [...k.值, ...值, 选.取几, 选.跳过] };
+  }
   const 键 = 键列[排序基];
   const 向 = 升 ? "ASC" : "DESC";
   // 没有的（NULL，没跟进过）不论升降都排最后：升序时 NULL 在 SQLite 里最小会排最前，先按「是不是空」垫一层
   const 序 = 排序基 === "pooled" ? `p."at" ${向}, p."customerId" ASC` : `${升 ? `(${键} IS NULL), ` : ""}${键} ${向}, c.id ASC`;
   值.push(选.取几, 选.跳过);
+  // 按级筛 A / B（全公海里占少数）：从评级表出发，不然人少的那一级要把公海表扫到底；C 是大头，照旧顺公海表取够就停
+  if (筛.评级 && 筛.评级 !== "C" && !筛.评级不给 && !筛.词?.length) {
+    const 从评级 = d.sql.replace(`FROM "CustomerPool" p CROSS JOIN "Customer" c WHERE `, `FROM "CustomerPoolRating" r INDEXED BY "CustomerPoolRating_grade_score_idx" CROSS JOIN "CustomerPool" p CROSS JOIN "Customer" c WHERE r."grade" = ? AND p."customerId" = r."customerId" AND `);
+    return { sql: `SELECT c.id AS id, ${键} AS k ${从评级}${加.join("")} ORDER BY ${序} LIMIT ? OFFSET ?`, 值: [筛.评级, ...值] };
+  }
   return { sql: `SELECT c.id AS id, ${键} AS k ${d.sql}${加.join("")} ORDER BY ${序} LIMIT ? OFFSET ?`, 值 };
 }
 
