@@ -8,13 +8,14 @@
 }
 .shell-desktop .dock { padding-top: var(--drag-h); }
 .dock-h { display: flex; align-items: center; gap: var(--s2); padding: 14px 16px 10px; flex: none; }
-.dock-h b { font-size: var(--fs-section); font-weight: 600; color: var(--ink); flex: 1; }
+.dock-h b { font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); flex: 1; }
 .dock-x, .dock-ctx-x, .dock-b {
   border: 0; background: transparent; color: var(--text-muted); cursor: pointer;
   width: 24px; height: 24px; border-radius: var(--r-ctl); display: grid; place-items: center;
   font-size: var(--fs-min); transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
-.dock-x:hover, .dock-ctx-x:hover, .dock-b:hover { background: var(--hover); color: var(--ink); }
+.dock-ctx-x:hover, .dock-b:hover { background: var(--brand-bg); color: var(--ink); }
+.dock-x:hover { background: var(--brand-bg); color: var(--brand); }
 /* 手机铺满屏面板头一行的「总结这位客户」（AiDock 手机那支，问过之后空屏快捷没了留这一颗）：小号描边，不抢标题 */
 .dock-sum-btn {
   flex: none; height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r-ctl);
@@ -31,7 +32,7 @@
 .dock-hist-r { display: flex; align-items: baseline; gap: var(--s2); max-width: 260px; }
 .dock-hist-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dock-hist-d { flex: none; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.dock-hist-r.on .dock-hist-t { color: var(--brand-deep); font-weight: 600; }
+.dock-hist-r.on .dock-hist-t { color: var(--brand-deep); font-weight: var(--fw-strong); }
 /* 转圈和「还没问过什么」：同一个位置，别让下拉的高度跳一下 */
 .dock-hist-x { min-width: 180px; padding: 2px 0; color: var(--text-muted); font-size: var(--fs-note); }
 
@@ -61,7 +62,7 @@
    各自变成一个 flex item 竖着排成三行（第一版就是这样）。要的是一段会自己折行的话。 */
 .cli-narrow-hint {
   padding-bottom: var(--s3);
-  font-size: var(--fs-note); color: var(--text-muted); line-height: 1.8;
+  font-size: var(--fs-note); color: var(--text-muted); line-height: var(--lh-loose);
 }
 /* 问过之后：记录往上长，输入框留在底下，整条自己滚——不跟着整页滚 */
 .cli-narrow:not(.cli-empty) .cli-col { justify-content: flex-end; }
@@ -132,13 +133,15 @@
    浮窗是叠在页面上的一层，开它不动正文排版（原来开着时另按浮窗量出的高加一截，记录页的三栏被顶短、在浮窗上沿截断）。
    has-ai-fab 由壳按「这一页摆不摆浮标」给，桌面上浮窗开着时也不摘（AppShell 留AI位） */
 .has-ai-fab { --ai-room: 160px; }
-.has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--ai-room) !important; }
+.has-ai-fab .app-content:not(:has(.cli-composer-sticky)) { padding-bottom: var(--main-pb, var(--ai-room)) !important; }
 /* 客户、项目详情（各栏自己滚）例外：正文底下不让那 88，栏一直铺到窗口底（10-31 用户「我要整个页面本来就有显示」，
    原来栏底下空一截灰、一进来像要往下滑）。让位挪进各栏自己的滚动里：滚到底，最后一张卡停在浮标、反馈提示上面。
    选择器多叠一层 html body / .app-content，是为了盖过上面两条带 !important 的 */
 .has-ai-fab { --detail-tail: calc(var(--ai-room) - 16px); }
 @media (min-width: 768px) {
-  html body .main.app-content.app-content:has(:is(.rec-page, .proj-wrap)) { padding-bottom: 22px !important; }
+  html body .main.app-content.app-content:has(:is(.rec-page, .proj-wrap)) { padding-bottom: var(--dock-pb, 22px) !important; }
+  /* 客户详情坐在白纸上，纸外还有一道缝：缝加纸内留白一共 24，栏照旧铺到底 */
+  .shell .main.app-content:has(.rec-page) { --dock-pb: calc(24px - var(--shell-card-gap, 0px)); }
   .main .rec-page > .rec > .rec-col { padding-bottom: var(--detail-tail, 0px); }
   @container rec (min-width: 630px) {
     .main .rec-page > .rec > .rec-rail:first-child { padding-bottom: var(--detail-tail, 0px); }
@@ -203,7 +206,7 @@
 .ord-notes { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .ord-notes li { border-top: 1px solid var(--line); padding-top: 12px; }
 .ord-note-h { display: flex; justify-content: space-between; gap: 12px; font-size: var(--fs-note); }
-.ord-note-c { margin-top: 4px; white-space: pre-wrap; line-height: 1.7; }
+.ord-note-c { margin-top: 4px; white-space: pre-wrap; line-height: var(--lh-loose); }
 
 /* 商机 / 订单的附件区（components/AttachmentsPanel.tsx，D-24）：缩略图一排排，长文件名省略不撑宽 */
 .att-panel .ant-upload-drag { padding: 4px 0; }
@@ -216,6 +219,11 @@
 .att-files { list-style: none; margin: 12px 0 0; padding: 0; container: att-files / inline-size; }
 /* 企业版沟通记录上的截图、录音（F-跟进-07，projects/[id]/FollowAttachments.tsx）：长文件名折行不撑宽，录音条跟着栏宽缩 */
 .follow-att { margin-top: 6px; display: grid; gap: 6px; min-width: 0; }
+.att-broken-box { display: flex; align-items: center; justify-content: center; border-radius: var(--r-ctl); background: var(--hover); color: var(--text-muted); font-size: var(--fs-title); }
+.att-pic .att-broken-box { width: 96px; height: 96px; }
+.follow-att-pic .att-broken-box { width: 64px; height: 64px; }
+.att-pic .ant-image-img, .follow-att-pic .ant-image-img { object-fit: cover; }
+.att-broken-name { display: block; margin-top: 4px; font-size: var(--fs-note); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .follow-att-pics { display: flex; flex-wrap: wrap; gap: 8px; }
 .follow-att-pic { position: relative; width: 64px; }
 .follow-att-pic .ant-image, .follow-att-pic .ant-image-img { border-radius: 4px; display: block; }
@@ -241,10 +249,10 @@
 .opt-popup-full .ant-select-item-option-content { white-space: normal; word-break: break-word; }
 /* 客户列表「客户来源」筛选下拉（F-049，11-25）：按内容撑开，最宽 360、手机上到屏幕宽减边距；再长一行省略（全站选项一行，悬停看全文走 TruncTip） */
 .src-filter-pop { max-width: min(360px, calc(100vw - 32px)); }
-.follow-more { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); min-width: 0; }
+.follow-more { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); min-width: 0; }
 /* 记一条沟通弹窗顶上「手动录入 | AI 录入」（11-12）：AI 灰着时原因写在旁边一行淡字，窄了折到下一行 */
 .follow-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
-.follow-ai { padding: 10px 12px; border: 1px solid var(--brand-line); border-radius: var(--r-card); min-width: 0; }
+.follow-ai { min-width: 0; }
 .att-files li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); min-width: 0; }
 .att-files li > a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .att-files li > .muted { flex: none; font-size: var(--fs-note); }
@@ -255,8 +263,6 @@
 
 /* 设置 → 组织架构 → 部门（团队版 1b 起）：窄窗口下每行折行，不横向撑开 */
 /* 部门行、成员角色一行显示，放不下「…」，悬停（TruncTip）看全文（11-04 用户：待定第 2、5 点按优化来） */
-.team-dept-row { display: flex; align-items: center; gap: var(--s2); flex-wrap: nowrap; min-height: 28px; min-width: 0; }
-.team-dept-acts { display: inline-flex; flex-wrap: nowrap; flex: none; }
 .member-roles { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; min-width: 0; }
 .member-roles > * { flex: none; }
 .member-roles > .member-roles-tags { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; }
@@ -273,54 +279,28 @@
 .member-sysadmin.is-on { color: var(--brand); }
 .member-no-settings.is-on { color: var(--warning); }
 .member-no-settings.is-on::after { content: ""; position: absolute; left: 4px; right: 4px; top: 50%; border-top: 1.5px solid currentColor; transform: rotate(-45deg); }
-.team-dept-name { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 240px; min-width: 0; }
 .team-dept-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.team-dept-branch { color: var(--text-faint); line-height: 1; }
 .team-dept-members { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); }
 .team-dept-members li { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .team-dept-members li > b { min-width: 72px; }
-/* 成员与部门：左部门树 + 右一张成员表 + 勾选批量条（设置页单 3） */
-.member-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s4); align-items: start; }
-.member-main { min-width: 0; }
-.member-tree .team-dept-row { flex-wrap: wrap; }
-.member-tree .team-dept-edit { flex: 1 0 100%; }
-.member-tree-item { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 2px var(--s2); border: 0; border-radius: var(--r-ctl); background: transparent; color: inherit; cursor: pointer; text-align: left; }
-.member-tree-item.is-on { background: var(--row-hover); font-weight: 600; }
-.member-tree-note { margin: 0 0 var(--s2); }
-.member-tree-n { margin-left: auto; color: var(--text-muted); flex: none; }
-.team-dept-lv-2 { padding-left: 20px; }
-.team-dept-lv-3 { padding-left: 40px; }
-.member-tree .team-dept-row > .member-tree-item { flex: 1 1 100px; }
-.member-tree-new { width: 100%; margin-top: var(--s2); }
-.member-tree-sel { display: flex; gap: var(--s2); align-items: center; }
-.member-tree-sel .ant-select { flex: 1; min-width: 0; }
-.member-name-btn { border: 0; background: transparent; padding: 0; cursor: pointer; max-width: 100%; text-align: left; }
-.member-cell-ell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.member-tag-flush { margin: 0; }
-.member-table-one .ant-table-row { cursor: pointer; }
-.member-batch { position: sticky; bottom: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--panel); }
-.member-batch-sel { min-width: 120px; }
 .post-handover-btn { margin: 0 0 14px 8px; }
 .post-handover-warn { margin: 0; color: var(--warning-text); }
 .post-handover-list { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
-.post-handover-list-title { font-weight: 600; margin-bottom: 6px; }
+.post-handover-list-title { font-weight: var(--fw-strong); margin-bottom: 6px; }
 .post-handover-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
 .post-handover-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .post-handover-meta { font-size: var(--fs-min); white-space: nowrap; }
-.member-drawer-body { display: flex; flex-direction: column; gap: var(--s3); }
-.member-drawer-form { display: flex; flex-direction: column; gap: var(--s3); }
-.member-drawer-form label { display: flex; flex-direction: column; gap: 4px; }
-.member-drawer-flags { display: flex; gap: var(--s2); }
-.member-drawer-foot { display: flex; flex-wrap: wrap; gap: var(--s2); }
-@media (max-width: 767px) {
-  .member-split { grid-template-columns: minmax(0, 1fr); }
-}
 
 .org-field-perm { border-collapse: collapse; }
-.org-field-perm th, .org-field-perm td { padding: 4px 6px; text-align: left; white-space: nowrap; }
-.org-field-perm thead th { font-weight: 600; }
-.org-field-perm tbody th { font-weight: 500; }
-.org-field-perm tbody th .muted { font-size: var(--fs-min); font-weight: 400; }
+.org-field-perm-wrap { overflow-x: auto; }
+/* 72：「看不到」放得下的下限，8 个角色在设置正文 710 宽里不用拖 */
+.org-field-perm-sel.ant-select { min-width: 72px; }
+.org-field-perm-wrap.is-over tr > :first-child { position: sticky; left: 0; z-index: 2; background: var(--panel); }
+.org-field-perm-wrap.fade-r { -webkit-mask-image: linear-gradient(90deg, black calc(100% - var(--edge-fade)), transparent); mask-image: linear-gradient(90deg, black calc(100% - var(--edge-fade)), transparent); }
+.org-field-perm th, .org-field-perm td { padding: 4px 2px; text-align: left; white-space: nowrap; }
+.org-field-perm thead th { font-weight: var(--fw-strong); }
+.org-field-perm tbody th { font-weight: var(--fw-strong); }
+.org-field-perm tbody th .muted { font-size: var(--fs-min); font-weight: var(--fw-regular); }
 /* 表头和行头可以折行（10-27）：设置弹窗 1280 宽时字段权限表 820 比 712 宽，要左右拖；格子里的下拉框不折 */
 .org-field-perm thead th, .org-field-perm tbody th { white-space: normal; }
 .seg-wrap { max-width: 100%; }
@@ -333,7 +313,7 @@
 /* 批量自动分配的结果：一条一行，线索名太长省略，别把弹窗撑开 */
 .lead-auto-assign-list { margin: 8px 0 0; padding: 0; list-style: none; max-height: 360px; overflow-y: auto; }
 .lead-auto-assign-list li { display: flex; gap: 8px; padding: 4px 0; min-width: 0; }
-.lead-auto-assign-name { flex: 0 0 auto; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.lead-auto-assign-name { flex: 0 0 auto; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-strong); }
 .lead-auto-assign-list li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 
 /* 企业版项目模式客户详情（U-客户-03，10-31 会议 → 11-01）
@@ -366,7 +346,7 @@
 .copy-val { display: inline-flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; vertical-align: top; }
 .copy-val-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .copy-val-row { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
-.copy-val-b { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--text-muted); font-size: var(--fs-note); line-height: 1; cursor: pointer; }
+.copy-val-b { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--text-muted); font-size: var(--fs-note); line-height: var(--lh-none); cursor: pointer; }
 .copy-val-b:hover { background: var(--hover); color: var(--ink); }
 .copy-val-b.is-done { color: var(--success-text); }
 /* 客户背调只摆一个状态标签，点开弹详情 */

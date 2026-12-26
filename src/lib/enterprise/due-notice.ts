@@ -122,7 +122,8 @@ async function 跟进计划行({ 首日, 末日, 零点, 次日 }: 日范围) {
     const 回访 = 回访去.get(p.id);
     const 项目 = 回访?.id ?? (p.afterSaleProjectId ? undefined : 他的项目.get(`${p.customerId}\n${p.ownerId}`));
     const link = 项目 ? `/projects/${encodeURIComponent(项目)}` : p.customer.salesOwnerId === p.ownerId ? `/customers/${encodeURIComponent(p.customerId)}` : "/follow-ups/plans";
-    return { ...p, link };
+    // 客户页认 ?focus=plan:（到点提醒同一个落点）：滚到那条计划闪一下（T-1117）
+    return { ...p, link: link.startsWith("/customers/") ? `${link}?focus=plan:${p.id}` : link };
   });
 }
 

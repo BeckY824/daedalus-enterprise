@@ -179,3 +179,20 @@ export async function 落到渠道(
     throw e;
   }
 }
+
+/**
+ * 录入入口给的渠道可能是名字，也可能是渠道 ID（建档向导传 ID）或主渠道入口占位：认出来回全称和渠道 id；认不出原样当名字、id 空。
+ * 给了操作人 = 主渠道入口占位顺手落成渠道（同 落到渠道）
+ */
+export async function 认渠道值(值: string, 操作人?: { id: string; name?: string | null }): Promise<{ id: string | null; 名: string }> {
+  const 查 = (where: { id: string } | { name: string }) => prisma.channel.findUnique({ where, select: { id: true, name: true } });
+  if (是主渠道入口(值)) {
+    const 落 = 操作人 ? await 落到渠道(值, 操作人) : null;
+    const 成 = 落?.ok && 落.id ? await 查({ id: 落.id }) : null;
+    if (成) return { id: 成.id, 名: 成.name };
+    const m = await prisma.entChannelMain.findUnique({ where: { id: 值.slice(主渠道入口前缀.length) }, select: { name: true } });
+    return m ? { id: (await 查({ name: m.name }))?.id ?? null, 名: m.name } : { id: null, 名: 值 };
+  }
+  const c = (await 查({ name: 值 })) ?? (await 查({ id: 值 }));
+  return c ? { id: c.id, 名: c.name } : { id: null, 名: 值 };
+}

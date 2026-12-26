@@ -11,6 +11,7 @@ import { 财务板块开着 } from "./switch";
 import { 取新老单时刻 } from "./order-age-db";
 import { 是老单 } from "./order-age";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 
 export type 可点的单 = { id: string; 项目: string; 客户: string | null; 节点: string; /** 代停用的负责人点时是他的名字，自己的单是 null */ 代: string | null };
 
@@ -20,7 +21,7 @@ export async function 开通前可点的单(me: 谁, org: 组织 | null): Promis
   const 停用 = new Map(管 ? (await prisma.user.findMany({ where: { active: false }, select: { id: true, name: true } })).map((u) => [u.id, u.name]) : []);
   const 人们 = [me.id, ...停用.keys()];
   const 行们 = await 看全部(() => 分段查(人们, (段) => prisma.project.findMany({ where: { ownerId: { in: 段 }, deletedAt: null, phase: "订单", result: null, node: { in: ["生产备货", "物流运输"] }, ...项目不在公海 },
-    select: { id: true, name: true, node: true, ownerId: true, customer: { select: { name: true } } },
+    select: { id: true, name: true, node: true, ownerId: true, customerId: true, customer: { select: { name: true } } },
   })));
   // 停用的人多时分段读，读完再排
   const 比 = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -33,7 +34,8 @@ export async function 开通前可点的单(me: 谁, org: 组织 | null): Promis
     取新老单时刻(ids),
   ]);
   const 不列 = new Set([...标过, ...在走].map((x) => x.projectId));
+  const 打 = await 名字打码器(me.id); // 页面读数出口：项目名、客户名里的号按行上的客户认（T-1099）
   return 行们
     .filter((p) => !不列.has(p.id) && 是老单(时刻.get(p.id)!))
-    .map((p) => ({ id: p.id, 项目: p.name, 客户: p.customer?.name ?? null, 节点: p.node, 代: p.ownerId === me.id ? null : (停用.get(p.ownerId) ?? "—") }));
+    .map((p) => ({ id: p.id, 项目: 打.名(p.name, p.customerId), 客户: 打.名(p.customer?.name ?? null, p.customerId), 节点: p.node, 代: p.ownerId === me.id ? null : (停用.get(p.ownerId) ?? "—") }));
 }

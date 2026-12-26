@@ -78,7 +78,7 @@ async function 有合同(db: 库, p: 项目): Promise<boolean> {
 const 有首份合同 = async (db: 库, p: 项目) => (await 有合同(db, p)) || (await 看全部(() => db.attachment.count({ where: { projectId: p.id, tag: "合同" } }))) > 0;
 
 const 最近一条 = (db: Pick<Prisma.TransactionClient, "auditLog">, projectId: string, 动作: string[]) =>
-  看全部(() => db.auditLog.findFirst({ where: { entity: "Project", entityId: projectId, OR: 动作.map((action) => ({ action })) }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, detail: true, at: true } }));
+  看全部(() => db.auditLog.findFirst({ where: { entity: "Project", entityId: projectId, ...(动作.length ? { OR: 动作.map((action) => ({ action })) } : { id: { in: [] } }) }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, detail: true, at: true } }));
 /** 最近一次退回 / 请重传写的原因。盖过它的动作（重新确认）一起传进来：最近一条是那个就没有原因 */
 async function 原因于(projectId: string, ...动作: string[]): Promise<{ id: string; 原因: string; at: Date } | null> {
   const r = await 最近一条(prisma, projectId, 动作);

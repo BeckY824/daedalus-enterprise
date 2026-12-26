@@ -33,7 +33,7 @@ export function 卡内容({ 卡, 没给的说法 = "不在这位负责人的项�
   return (
     <div data-testid="customer-readonly-card" style={{ minWidth: 0 }}>
       {资料.filter(([, v]) => 有值(v)).map(([名, v]) => <行 key={名} 名={名} 值={v} />)}
-      <div style={{ fontWeight: 500, margin: "12px 0 4px" }}>联系人</div>
+      <div style={{ fontWeight: 600, margin: "12px 0 4px" }}>联系人</div>
       {!卡.联系人.length && <div style={灰字}>还没有联系人</div>}
       {卡.联系人.map((x, i) => (
         <div key={i} style={{ padding: "6px 0", borderTop: "1px solid var(--line)", minWidth: 0 }}>

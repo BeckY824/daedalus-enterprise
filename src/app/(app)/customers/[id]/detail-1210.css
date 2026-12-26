@@ -11,11 +11,11 @@
 .proj-stage-node[data-cut]:not([aria-current]) > :is(.proj-stage-name, .proj-stage-mark) { opacity: 0; }
 
 /* 2b 待办两组：我的待办 / 同事计划，一行表头，点了折叠 */
-.cd-tgrp-h { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink-soft); font-size: var(--fs-note); font-weight: 600; text-align: left; }
+.cd-tgrp-h { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink-soft); font-size: var(--fs-note); font-weight: var(--fw-strong); text-align: left; }
 .cd-tgrp-h:hover { color: var(--ink); }
 .cd-tgrp-c { flex: none; width: 12px; color: var(--text-muted); }
 .cd-tgrp-n { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cd-tgrp-k { flex: none; color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.cd-tgrp-k { flex: none; color: var(--text-muted); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; }
 .cd-tgrp-b[hidden] { display: none; }
 .cd-tgrp-h ~ .cd-tgrp-h { margin-top: 4px; }
 
@@ -35,26 +35,27 @@
 .aicard-name-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aicard-body { overflow-wrap: anywhere; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-width: 0; max-height: min(60vh, 520px); overflow-y: auto; }
 .aicard-live:focus { outline: none; }
-.aicard-msg { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--hover); color: var(--ink); line-height: 1.6; }
+.aicard-msg { width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--hover); color: var(--ink); line-height: var(--lh); }
 .aicard-sec { width: 100%; min-width: 0; }
-.aicard-h { margin: 0 0 4px; color: var(--ink-soft); font-size: var(--fs-note); font-weight: 600; }
-.aicard-p { margin: 0; color: var(--ink); line-height: 1.6; }
-.aicard-list { margin: 0; padding-inline-start: 18px; color: var(--ink); line-height: 1.6; }
+.aicard-h { margin: 0 0 4px; color: var(--ink-soft); font-size: var(--fs-note); font-weight: var(--fw-strong); }
+.aicard-p { margin: 0; color: var(--ink); line-height: var(--lh); }
+.aicard-list { margin: 0; padding-inline-start: 18px; color: var(--ink); line-height: var(--lh); }
 .aicard-foot-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; }
 .aicard-muted { min-width: 0; color: var(--text-muted); font-size: var(--fs-note); }
 .aicard-note { overflow-wrap: anywhere; margin: 12px 0 0; color: var(--text-muted); font-size: var(--fs-note); }
 /* 冷项目三选一卡（1213A-cold180，projects/ColdChoiceCard.tsx）：电脑和手机同一个组件；手机宽按钮铺满一行、原因框竖排 */
 .cd-cold-choice { border: 1px solid var(--warning-line); background: var(--warning-bg); padding: 10px 12px; border-radius: var(--r-ctl); margin: 8px 0; min-width: 0; }
-.cd-cold-choice-title { font-weight: 600; color: var(--warning-text); }
+.cd-cold-choice-title { font-weight: var(--fw-strong); color: var(--warning-text); }
 .cd-cold-choice-text { margin: 4px 0; overflow-wrap: anywhere; }
 .cd-cold-choice-muted { color: var(--text-muted); overflow-wrap: anywhere; }
 .cd-cold-choice-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.cd-cold-choice-reason { margin-top: 8px; display: flex; gap: 8px; align-items: flex-start; }
-.cd-cold-choice-reason > :first-child { flex: 1; min-width: 0; }
+.cd-cold-choice-reason { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.cd-cold-choice-reason > :first-child { flex: 1 1 180px; min-width: min(180px, 100%); }
 .cd-cold-choice-link { margin-top: 6px; }
 @media (max-width: 767px) {
   .cd-cold-choice-btns > .ant-btn { flex: 1 1 0; min-width: 0; }
-  .cd-cold-choice-reason { flex-direction: column; align-items: stretch; }
+  .cd-cold-choice-reason { flex-flow: column nowrap; align-items: stretch; }
+  .cd-cold-choice-reason > :first-child { flex: none; min-width: 0; }
 }
 
 /* T-0287（12-14）：客户详情里点项目页签（切项目）时，新项目的内容还没回来，旧内容留在原地淡到 0.6，不出整页灰骨架。

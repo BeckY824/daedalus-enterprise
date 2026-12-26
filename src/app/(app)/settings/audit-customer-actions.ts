@@ -5,6 +5,7 @@
  * 含一次几百位的批量操作（对象清单里记着这位的）。权限同操作日志页：系统管理员看全部；销售管理只看自己 + 下属做的；别人不行。只读，不记日志。
  */
 import { requireUser } from "@/lib/auth";
+import { 按客户打过码 } from "@/lib/enterprise/name-mask";
 import { prisma } from "@/lib/prisma";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
@@ -29,9 +30,9 @@ export async function 按客户编号读操作日志(输入: string): Promise<�
   if (!c) return { ok: false, error: 范围.全部 ? 没这位客户话 : 没有你能看到的记录话 };
   const 行们 = await 遮日志底价(me, org, await 看全部(() => 按客户读操作记录(prisma, c.id, 200, 范围.全部 ? undefined : 范围.人们)));
   if (!范围.全部 && !行们.length) return { ok: false, error: 没有你能看到的记录话 };
-  return {
+  return 按客户打过码({
     ok: true,
     编号: 客户编号文字(n) ?? String(n),
     行们: 行们.map((l) => ({ id: l.id, at: l.at.toISOString(), userName: l.userName, action: l.action, entity: l.entity, summary: 操作日志显示(l.summary), detail: l.detail, 批次号: 批次号of(l) })),
-  };
+  }, c.id, true); // 日志这几行都是这位客户的（T-1099）
 }

@@ -31,11 +31,11 @@ export function ProxyJudgeButtons({ 代判, 忙, on判, on无效 }: {
     <div className="lead-verify-proxy" data-testid="lead-verify-proxy">
       <div className="lead-verify-proxy-h" data-testid="lead-verify-proxy-title">这一步已等 90 分钟，由你（{代判.称}）代判：{步叫法[代判.步] ?? 代判.步}</div>
       <div className="lead-verify-proxy-btns">
-        {代判.选项.includes("有效") && (
-          <Button size="small" type="primary" disabled={忙 || 缺.length > 0} onClick={() => on判({ 有效: true })} data-testid="lead-verify-proxy-valid">代判有效</Button>
-        )}
         {代判.选项.includes("无效") && (
           <Button size="small" danger disabled={忙} onClick={on无效} data-testid="lead-verify-proxy-invalid">代判无效</Button>
+        )}
+        {代判.选项.includes("有效") && (
+          <Button size="small" type="primary" disabled={忙 || 缺.length > 0} onClick={() => on判({ 有效: true })} data-testid="lead-verify-proxy-valid">代判有效</Button>
         )}
         {代判.选项.includes("接受复核") && (
           <Button size="small" type="primary" disabled={忙 || 缺.length > 0} onClick={() => on判({ 接受: true })} data-testid="lead-verify-proxy-accept">代判接受复核</Button>

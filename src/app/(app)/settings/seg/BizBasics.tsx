@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useImperativeHandle, type RefObject } from "react";
 import { Col, Form, Input, InputNumber, Segmented, Row, Select, Switch } from "antd";
 import type { BusinessConfig, BusinessTemplate } from "@/lib/business-config";
 import { DEFAULT_BUSINESS, 模版预设, statusLabel } from "@/lib/business-config";
 import { 币种选项 } from "@/lib/currency";
 import { useFormDraft } from "@/components/FormDraft";
 
-export default function BizBasics({ 企业版, 多人, value, 已存次数, 套用 }: { 企业版: boolean; 多人: boolean; value: BusinessConfig; 已存次数: number; 套用: (名: string) => void }) {
+export default function BizBasics({ 企业版, 多人, value, 已存次数, 套用, 带回改了, 弃稿Ref }: { 企业版: boolean; 多人: boolean; value: BusinessConfig; 已存次数: number; 套用: (名: string) => void; 带回改了: () => void; 弃稿Ref: RefObject<() => void> }) {
   // 业务简介（一段话、500 字）打了没存的留草稿（复盘第 1 类：刷新、发版后带回）；别的格子是短名字，不留。外层每保存成功一次把 已存次数 加一，这里清草稿
   const form = Form.useFormInstance<BusinessConfig>();
   const brief = Form.useWatch("brief", form) ?? value.brief ?? "";
-  const 稿 = useFormDraft({ 键: "业务设置:简介", 值: { brief }, 带回: (v) => { if (v.brief !== undefined) form.setFieldsValue({ brief: v.brief }); } });
+  const 稿 = useFormDraft({ 键: "业务设置:简介", 值: { brief }, 带回: (v) => { if (v.brief === undefined) return; form.setFieldsValue({ brief: v.brief }); if (v.brief !== (value.brief ?? "")) 带回改了(); } }); // setFieldsValue 不进 onValuesChange，带回的未存字要自己算改过
   useEffect(() => { if (已存次数 > 0) 稿.存好了(); }, [已存次数, 稿.存好了]);
+  const { 删稿 } = 稿;
+  useImperativeHandle(弃稿Ref, () => 删稿, [删稿]);
   return (
     <>
         <Row gutter={16}>

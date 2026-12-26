@@ -216,6 +216,20 @@ describe("整批撤销", () => {
     expect(再来.ok).toBe(false);
   });
 
+  it("只能撤最近 10 批：更早的那批服务端也不认，数据原样；排进前 10 就能撤", async () => {
+    const w = await 执行导入(方案("姓名,手机号\n张三,13800000001"), "old.csv");
+    if (!w.ok) throw new Error(w.error);
+    const 旧 = await prisma.importBatch.findUniqueOrThrow({ where: { id: w.batchId } });
+    for (let i = 1; i <= 10; i++) await prisma.importBatch.create({ data: { userId: 旧.userId, userName: 旧.userName, fileName: `新${i}.csv`, at: new Date(旧.at.getTime() + i * 1000) } });
+
+    expect(await 撤销批次(w.batchId)).toEqual({ ok: false, error: "只能撤销最近 10 批，更早的不在这里撤" });
+    expect(await prisma.customer.count()).toBe(1);
+    expect((await prisma.importBatch.findUniqueOrThrow({ where: { id: w.batchId } })).revertedAt).toBeNull();
+
+    await prisma.importBatch.deleteMany({ where: { fileName: "新1.csv" } });
+    expect(await 撤销批次(w.batchId)).toMatchObject({ ok: true, 删掉: 1 });
+  });
+
   it("补进去的那几格还原成空，人手写的那格不受影响", async () => {
     await 建客户("张三", "13800000001", { remark: "人手写的" });
     const w = await 执行导入(方案("姓名,手机号,备注,公司\n张三,13800000001,表里的,星辰科技", "补空"), "a.csv");

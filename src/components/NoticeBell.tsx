@@ -1,11 +1,13 @@
 "use client";
 
+import { 报链接 } from "@/lib/link-focus";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { 数据失效事件, 来了新通知, 该我问, type 铃铛位 } from "@/lib/page-fresh";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
-import { Badge, Button, ConfigProvider, Drawer, Tooltip } from "antd";
+import { Badge, Button, ConfigProvider } from "antd";
+import SideDrawer from "@/components/kit/SideDrawer";
 import { BellOutlined } from "@ant-design/icons";
 import { AnimatePresence, motion } from "motion/react";
 import { businessDayjs } from "@/lib/business-clock";
@@ -13,6 +15,7 @@ import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { 时长, 曲线, 间隔 } from "@/lib/motion";
 import { 读我的通知, 读通知动静, 标已读, 全部标已读, 驳回恢复申请, 不再提醒点评进展 } from "@/app/(app)/notice-actions";
 import { 不算提交 } from "@/lib/stale-submit";
+import { 开通知事件, 记未读 } from "@/lib/notice-store";
 import type { 通知行 } from "@/lib/enterprise/notify";
 import { 去放弃参数, 放弃后要离开, 豁免成了话, type 豁免次 } from "@/lib/enterprise/lead-giveup-core";
 import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
@@ -21,9 +24,10 @@ import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import { 晚到, type 或晚到 } from "@/components/LateCount";
 import SegTabs from "@/components/SegTabs";
 import { 记一次使用 } from "@/lib/use-count-client";
+import { ANTD_CSS_VAR_KEY } from "@/lib/theme";
 
 /**
- * 企业版站内通知的铃铛（11-01）：左栏顶上搜索框右边 / 手机顶栏。红数 = 我没读的通知；
+ * 企业版站内通知的铃铛（11-01）：左栏里「消息」那一行（12-25 改版）/ 手机顶栏。数 = 我没读的通知；
  * 点开右侧抽屉列最近 30 条，点一条 = 标已读 + 跳到对应页面；顶上「全部已读」。
  * 分到我的线索、超时提醒（链接带 ?giveup=1，发那一刻能放弃）、且此刻还能放弃的（服务端现判，通知行.放弃项目，11-21）：
  * 条目下多一颗「放弃（豁免）」，点了在抽屉上原地弹放弃框（projects/[id]/GiveUpDialog，同项目页、首页那个框）；成了那颗换成「已放弃，转给 X」。
@@ -94,8 +98,6 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   /** 铃铛那颗钮（判这一份是不是屏上看得见的那份：两份壳里只让看得见的轮询） */
   const 钮Ref = useRef<HTMLElement>(null);
   const [开着, set开着] = useState(false);
-  /** 左栏收成图标时（22-rail-narrow.css 那一档），铃铛下面紧跟着别的图标，提示改出在右边，同其余图标；出在下面会盖住下一项 */
-  const [提示靠右, set提示靠右] = useState(false);
   const [挂过, set挂过] = useState(false);
   /** 第几次打开：列表按它换 key，每次打开条目都依次落位一遍（原型 g.notice「改后」） */
   const 视图中 = useViewAs();
@@ -183,6 +185,22 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     void 拉();
   };
 
+  // 手机菜单抽屉里的「消息」：只有顶栏那一份应声
+  const 打开此刻 = useRef(打开);
+  useEffect(() => {
+    打开此刻.current = 打开;
+  });
+  useEffect(() => {
+    if (!手机) return;
+    const 开 = () => 打开此刻.current();
+    window.addEventListener(开通知事件, 开);
+    return () => window.removeEventListener(开通知事件, 开);
+  }, [手机]);
+  const 初始到了 = typeof 初始未读 === "number" || 未读值 !== null;
+  useEffect(() => {
+    if (初始到了) 记未读(未读);
+  }, [初始到了, 未读]);
+
   const 点 = (r: 通知行) => {
     if (!r.read && !视图中) {
       set点过((原) => new Set(原).add(r.id));
@@ -193,7 +211,9 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     if (r.link) {
       set开着(false);
       // 带 ?giveup=1 的（11-21）：点这一条只去看，不弹放弃框；要放弃点下面那颗「放弃（豁免）」
-      去页.push(去放弃参数(r.link));
+      const 到 = 去放弃参数(r.link);
+      去页.push(到);
+      报链接(到); // 正停在那一页：卡不重挂，叫它再滚一次
     }
   };
   /** 正在放弃的那条（原地弹框）；放弃成了的：项目 id → 接手人 */
@@ -286,41 +306,41 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     };
   }, [列表根, 显示行, 展开的]);
 
-  /** 铃铛这颗钮（带角上红数）。初始数没到时同一颗钮、不带数，到了只多出角上那个红数，不挪位置 */
+  /** 铃铛这颗钮。电脑是左栏里「消息」一行，手机是顶栏图标钮。初始数没到时同一颗钮、不带数，到了只多出那个数，不挪位置 */
   const 钮 = (未读: number) => {
-    const 说法 = 未读 > 0 ? `通知，${未读} 条未读` : "通知";
-    return !手机 ? (
-        /* 设计语言 H-B · H-新11：悬停出一句提示（「通知，N 条未读」），不再只有一块灰底；
-           红点（6px，不写数）收进铃铛这颗钮的右上角（globals.css .notice-bell-badge），未读条数放进抽屉标题「通知 · 未读 N」（12-07 首页定稿，原来角上的「99+」会被裁掉） */
-        <Tooltip title={说法} placement={提示靠右 ? "right" : "bottom"} mouseEnterDelay={0.3}
-          onOpenChange={(开) => { if (开) set提示靠右(window.matchMedia("(min-width: 768px) and (max-width: 1120px)").matches); }}>
-          <Badge dot={未读 > 0} className="notice-bell-badge">
-            <Button ref={钮Ref as never} type="text" className="notice-bell" icon={<BellOutlined />} aria-label={说法} onClick={打开} />
-          </Badge>
-        </Tooltip>
-      ) : (
-        <Badge dot={未读 > 0}>
-          <Button ref={钮Ref as never} type="text" icon={<BellOutlined />} aria-label={说法} title={说法} onClick={打开} />
-        </Badge>
+    if (!手机) {
+      return (
+        <button ref={钮Ref as never} type="button" className="rail-item notice-bell" data-rail-tip="消息" aria-label={未读 > 0 ? `消息，${未读} 条未读` : "消息"} onClick={打开}>
+          <BellOutlined />
+          <b>消息</b>
+          {未读 > 0 && <span className={未读 > 99 ? "notice-count is-wide" : "notice-count"} aria-hidden="true">{未读 > 99 ? "99+" : 未读}</span>}
+        </button>
       );
+    }
+    const 说法 = 未读 > 0 ? `消息，${未读} 条未读` : "消息";
+    return (
+      <Badge dot={未读 > 0}>
+        <Button ref={钮Ref as never} type="text" icon={<BellOutlined />} aria-label={说法} title={说法} onClick={打开} />
+      </Badge>
+    );
   };
   return (
     <>
       <晚到 值={初始未读} 占={0}>{(初) => 钮(未读值 ?? 初)}</晚到>
+      {/* cssVar 的钥匙要跟全站一样：嵌套的 ConfigProvider 不给就另起一把，antd-dark.css 认不到，深色下抽屉标题和「全部已读」是深字压深底 */}
       {挂过 && (
-        <ConfigProvider theme={{ token: { motion: !少 } }}>
-          <Drawer
-            placement="right"
+        <ConfigProvider theme={{ token: { motion: !少 }, cssVar: { key: ANTD_CSS_VAR_KEY } }}>
+          <SideDrawer
+            贴边
             open={开着}
             onClose={() => set开着(false)}
-            rootClassName="side-drawer notice-drawer"
-            title={未读 > 0 ? `通知 · 未读 ${未读}` : "通知"}
+            rootClassName="notice-drawer"
+            title={未读 > 0 ? `消息 · 未读 ${未读}` : "消息"}
             extra={视图中 ? null :
               <Button size="small" type="text" disabled={未读 === 0 || 忙} loading={忙} onClick={() => void 全读()}>
                 全部已读
               </Button>
             }
-            styles={{ wrapper: { width: "min(380px, calc(100vw - 16px))" }, body: { padding: 0 } }}
           >
             <div className="notice-tabs">
               <SegTabs ariaLabel="通知筛选" value={只看未读 ? "未读" : "全部"} onChange={(v) => set只看未读(v === "未读")} options={[{ value: "全部", label: "全部" }, { value: "未读", label: `未读${未读 > 0 ? ` ${未读}` : ""}` }]} />
@@ -388,7 +408,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                 </AnimatePresence>
               </ul>
             )}
-          </Drawer>
+          </SideDrawer>
         </ConfigProvider>
       )}
       {后果框}

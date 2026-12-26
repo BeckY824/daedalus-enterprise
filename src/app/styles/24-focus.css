@@ -7,7 +7,7 @@
 :root:not(#_) :is(:focus, :focus-visible):not(input:not([type="button"], [type="submit"], [type="reset"], [type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]), textarea, select, [contenteditable="true"]),
 :root:not(#_) :is([class^="ant-"], [class*=" ant-"]):not(input, textarea, .is-drop) { outline: none; }
 
-:root:not(#_) :is(a, button, summary, input[type="button"], input[type="submit"], [role="button"], [role="link"], [role="tab"], [role="option"], [role="switch"], [role="menuitem"], [role="checkbox"], [role="radio"], [tabindex="0"]:not([role="region"], [role="dialog"], [role="separator"], [role="combobox"], input, textarea)):focus-visible,
+:root:not(#_) :is(a, button, summary, input[type="button"], input[type="submit"], [role="button"], [role="link"], [role="tab"], [role="option"], [role="switch"], [role="menuitem"], [role="checkbox"], [role="radio"], [tabindex="0"]:not([role="region"], [role="dialog"], [role="separator"], [role="scrollbar"], [role="combobox"], input, textarea)):focus-visible,
 :root:not(#_) :is(.ant-segmented-item-focused, .ant-checkbox-wrapper:has(:focus-visible), .ant-radio-wrapper:has(:focus-visible)) {
   background-image: linear-gradient(var(--focus-tint), var(--focus-tint));
 }
@@ -19,7 +19,7 @@
 :root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed) { border-color: transparent; background-color: var(--brand-bg); color: var(--brand-deep); box-shadow: none; }
 :root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):not(:disabled, .ant-btn-disabled):hover { background-color: color-mix(in srgb, var(--brand) 12%, var(--brand-bg)); }
 :root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):not(:disabled, .ant-btn-disabled):active { background-color: color-mix(in srgb, var(--brand) 26%, var(--brand-bg)); }
-:root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):is(:disabled, .ant-btn-disabled) { background-color: var(--hover); color: var(--text-faint); }
+:root:not(#_) .ant-btn.ant-btn-color-primary:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):is(:disabled, .ant-btn-disabled) { background-color: transparent; border-color: var(--line); color: var(--text-faint); }
 /* 直接弹的 Modal.confirm 不在主题里，它的取消钮悬停、按下还是 antd 默认蓝边 */
 :root:not(#_) .ant-modal-confirm-btns .ant-btn-color-default:is(:hover, :active) { border-color: var(--field-line); }
 /* 上传框：鼠标悬停只加深灰边，真拖着文件（antd 加 -drag-hover）才变蓝虚线 */

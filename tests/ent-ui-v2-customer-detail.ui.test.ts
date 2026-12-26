@@ -114,7 +114,7 @@ it("1024 / 1280 / 1366：左栏 ≥ 320；联系人姓名、电话可见、不�
       }
       // 那位 28 个字的长名字：一行、带省略号（悬停看全文走全站 TruncTip），前十几个字照样看得到
       const 长名 = page.locator(".rec-contact-n", { hasText: "超长联系人名字超长联系人名字" });
-      expect(await 长名.evaluate(e => { const s = getComputedStyle(e); return [s.whiteSpace, s.textOverflow, Math.round(e.getBoundingClientRect().height)]; }), `${w}`).toEqual(["nowrap", "ellipsis", 22]);
+      expect(await 长名.evaluate(e => { const s = getComputedStyle(e); return [s.whiteSpace, s.textOverflow, Math.round(e.getBoundingClientRect().height)]; }), `${w}`).toEqual(["nowrap", "ellipsis", 21]);
       // 各栏里没东西横着溢出
       expect(await page.evaluate(() => [...document.querySelectorAll(".rec > *, .rec-page .proj-fold .ant-card-head, .rec-page .proj-fold .ant-card-body")].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className)), `${w}`).toEqual([]);
       expect(errors).toEqual([]);

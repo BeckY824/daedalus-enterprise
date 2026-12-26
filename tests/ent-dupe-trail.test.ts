@@ -179,7 +179,7 @@ describe("页面接线（静态）", () => {
   it("详情页只在开关开着且有权时才取台账；卡片组件不写库", () => {
     const 根 = path.resolve(__dirname, "..");
     const 页 = fs.readFileSync(path.join(根, "src/app/(app)/customers/[id]/page.tsx"), "utf8");
-    expect(页).toMatch(/查重留痕卡开着\(\) && 能看留痕卡\(me, 组织, customer\) \? await 读留痕卡/);
+    expect(页).toMatch(/查重留痕卡开着\(\) && 能看留痕卡\(me, 组织, customer\) \? await 计\("查重留痕", 读留痕卡/);
     const 卡 = fs.readFileSync(path.join(根, "src/app/(app)/customers/[id]/DupeTrailCard.tsx"), "utf8");
     expect(卡).not.toMatch(/prisma|"use server"|onClick/);
     const 取数 = fs.readFileSync(path.join(根, "src/lib/enterprise/dupe-trail.ts"), "utf8");

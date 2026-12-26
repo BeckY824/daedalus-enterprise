@@ -1,8 +1,10 @@
 "use client";
 
+import { useSaved } from "@/lib/settings-draft";
 import { useState } from "react";
 import { Button, Card, Checkbox, Space } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { CardSave } from "../SaveBar";
 import { 设置项, 设置项们, 谁能改, type 改权限配置, type 能改的人, type 设置项名 } from "@/lib/enterprise/edit-perm-table";
 import { 设改权限 } from "../org-actions";
 import { useDirtyMark } from "@/lib/settings-dirty";
@@ -17,9 +19,10 @@ const 人列名 = (p: 能改的人) => (p === "总管理员" ? "总管理" : p);
 export default function EditPermCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 存, 只看 } = ctx;
   // 「后台设置谁能改」的草稿：同上，页面上的表变了就作废
-  const 页面改权限 = JSON.stringify(value.改权限);
+  const [底, 记存] = useSaved(value.改权限);
+  const 页面改权限 = JSON.stringify(底);
   const [权限草稿, set权限草稿] = useState<{ 基于: string; 表: 改权限配置 } | null>(null);
-  const 改权限 = 权限草稿 && 权限草稿.基于 === 页面改权限 ? 权限草稿.表 : value.改权限;
+  const 改权限 = 权限草稿 && 权限草稿.基于 === 页面改权限 ? 权限草稿.表 : 底;
   const 改权限改了 = JSON.stringify(改权限) !== 页面改权限;
   const 勾 = (项: 设置项名, 人: 能改的人, v: boolean) => {
     const 现在 = 谁能改(改权限, 项);
@@ -27,7 +30,19 @@ export default function EditPermCard({ ctx }: { ctx: OrgCtx }) {
     const 新 = 可选.filter((p) => (p === 人 ? v : 现在.includes(p)));
     set权限草稿({ 基于: 页面改权限, 表: { ...改权限, [项]: 新 } });
   };
-  useDirtyMark("org-edit-perm", 改权限改了 ? 1 : 0);
+  // 存成了：交出去的就是新底；途中又改了的草稿改挂到新底上，仍算没保存
+  const 存草 = async () => {
+    const r = await 存("改权限", () => 设改权限(改权限));
+    if (r.ok) {
+      记存(改权限);
+      set权限草稿((x) => (x && x.表 !== 改权限 ? { ...x, 基于: JSON.stringify(改权限) } : null));
+    }
+    return r;
+  };
+  useDirtyMark("org-edit-perm", 改权限改了 ? 1 : 0, {
+    名: "后台设置谁能改", 存: () => 存草(),
+    弃: () => set权限草稿(null),
+  });
   // 没开通每人每月限额（T-0834）：「线索分配配额」那行收起；一行都不剩时整张卡不摆
   const 行们 = 设置项们.filter((项) => 设置项[项].可选.length > 0 && !(value.没限额 && 项 === "线索配额"));
   if (!行们.length) return null;
@@ -68,8 +83,8 @@ export default function EditPermCard({ ctx }: { ctx: OrgCtx }) {
         </div>
         {能改 && (
           <Space wrap style={{ marginTop: 12 }}>
-            <WhyOff why={!改权限改了 && 没改话}><SaveButton disabled={!改权限改了 || 忙("改权限")} data-testid="org-edit-perm-save" 做={() => 存("改权限", () => 设改权限(改权限))}>保存</SaveButton></WhyOff>
             <WhyOff why={!改权限改了 && 没改放弃话}><Button data-set-id="org.act.orgtab1" disabled={!改权限改了 || 忙("改权限")} onClick={() => set权限草稿(null)}>放弃修改</Button></WhyOff>
+            <CardSave><WhyOff why={!改权限改了 && 没改话}><SaveButton disabled={!改权限改了 || 忙("改权限")} data-testid="org-edit-perm-save" 做={存草}>保存</SaveButton></WhyOff></CardSave>
           </Space>
         )}
       </Card>

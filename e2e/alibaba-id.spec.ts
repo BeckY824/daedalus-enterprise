@@ -45,7 +45,7 @@ async function 套预设(page: Page, 名: string) {
   await page.getByRole("tab", { name: "业务配置" }).click();
   const 面板 = page.getByRole("tabpanel", { name: "业务配置" });
   await 面板.getByRole("button", { name: 名, exact: true }).click();
-  await 面板.locator(".biz-preset-todo").getByRole("button", { name: /保\s*存/ }).click();
+  await page.getByTestId("set-savebar-save").click();
   await expect(page.getByRole("button", { name: "已保存" })).toBeVisible({ timeout: 15_000 });
 }
 

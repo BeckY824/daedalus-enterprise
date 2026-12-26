@@ -124,12 +124,12 @@ it("三家及以上点「不是同一个人」先弹确认（写明两两都不�
   try {
     await page.getByTestId("dupe-group").first().waitFor();
     await page.getByTestId("dupe-not-same").nth(1).click();
-    const 框 = page.locator(".ant-modal-confirm");
+    const 框 = page.locator(".csq");
     await 框.waitFor();
     expect(await 框.innerText()).toContain("这 3 家两两都不是同一位；其中有同一位的请先合并");
     expect((await 调(page)).some((x) => x[0] === "标")).toBe(false);
     await 框.getByRole("button", { name: /取\s*消/ }).click();
-    await page.waitForFunction(() => !document.querySelector(".ant-modal-confirm"));
+    await page.waitForFunction(() => !document.querySelector(".csq"));
     expect((await 调(page)).some((x) => x[0] === "标")).toBe(false);
     await page.getByTestId("dupe-not-same").nth(1).click();
     await 框.waitFor();
@@ -159,7 +159,7 @@ it("三家里只标部分对时，确认文案写「会标 M 对」而不是两�
   try {
     await page.getByTestId("dupe-group").first().waitFor();
     await page.getByTestId("dupe-not-same").first().click();
-    const 框 = page.locator(".ant-modal-confirm");
+    const 框 = page.locator(".csq");
     await 框.waitFor();
     expect(await 框.innerText()).toContain("这 3 家里会标 2 对互不是同一位；其中有同一位的请先合并");
     expect(错).toEqual([]);
@@ -224,7 +224,7 @@ it("390 宽：一组一张卡（上下排开）、按钮各占一行里的半边
         expect(Math.abs(卡[1][0] - 卡[0][0])).toBeLessThanOrEqual(1);
         const [合, 标] = await Promise.all([page.getByTestId("dupe-merge").first().boundingBox(), page.getByTestId("dupe-not-same").first().boundingBox()]);
         expect(Math.abs(合!.y - 标!.y)).toBeLessThanOrEqual(1);
-        expect(标!.x).toBeGreaterThan(合!.x + 合!.width - 1);
+        expect(合!.x).toBeGreaterThan(标!.x + 标!.width - 1); // 主钮在右（T-1101b1 起全站统一）
       }
       expect(错).toEqual([]);
     } finally { await page.close(); }
@@ -254,6 +254,23 @@ it("公海组（12-15 D）：只有系统管理员摆「公海组」页签；公
     expect((await 调(page)).filter((x) => x[0] === "核对")).toEqual([["核对", "p", "q"], ["核对", "p", "q"]]);
     expect(错).toEqual([]);
   } finally { await page.close(); }
+}, 60_000);
+
+it("390 宽总管理：三个页签都带组数时整页不横滚，三个字都露全；组数很大时只在页签条里横滑", async () => {
+  for (const [共, 公海共, 要露全] of [[12, 34, true], [12345, 67890, false]] as const) {
+    const { page, 错 } = await open(390, "清单", { 清单: 管清单([], 共, 公海共) });
+    try {
+      await page.locator(".dp-tabs").waitFor();
+      const 量 = await page.evaluate(() => {
+        const 条 = document.querySelector(".dp-tabs")!.getBoundingClientRect();
+        return { 页: document.documentElement.scrollWidth - innerWidth, 条右: 条.right, 出: [...document.querySelectorAll(".dp-tabs .ant-segmented-item")].filter((e) => e.getBoundingClientRect().right > 条.right + 0.5).length };
+      });
+      expect(量.页).toBe(0);
+      expect(量.条右).toBeLessThanOrEqual(390);
+      if (要露全) expect(量.出).toBe(0);
+      expect(错).toEqual([]);
+    } finally { await page.close(); }
+  }
 }, 60_000);
 
 it("非管理员的清单没有「公海组」页签", async () => {

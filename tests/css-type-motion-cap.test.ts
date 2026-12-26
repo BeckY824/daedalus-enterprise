@@ -22,9 +22,9 @@ function 所有css(dir: string): string[] {
 }
 const 全部 = 所有css(源).map((f) => ({ rel: path.relative(源, f), s: 去注释(fs.readFileSync(f, "utf8")) }));
 
-/** 11-22 盘点的现有值（含研究页样式）；11-23 跟 main：换皮删了以后 1.1 没人用、划掉，main 新用的 var(--ctl-h-sm)、var(--hit-touch) 补上 */
-const 行高 = ["0", "1", "1.15", "1.2", "1.25", "1.3", "1.35", "1.4", "1.5", "1.6", "1.7", "1.75", "1.8", "1.85", "1.9", "14px", "16px", "18px", "2", "20px", "22px", "24px", "28px", "32px", "inherit", "max(28px, 1.25em)", "normal", "var(--ctl-h)", "var(--ctl-h-sm)", "var(--hit-touch)"];
-const 字重 = ["100 450", "400", "451 900", "500", "600", "700", "inherit", "var(--fw-display)"];
+/** T-1101a2（U057 U060）：字重只留 400 / 600，不带单位的行高只留 --lh-* 五档（值在 01-tokens.css），px 只走控件高变量 */
+const 行高 = ["inherit", "normal", "max(var(--ctl-h-sm), 1.25em)", "var(--ctl-h)", "var(--ctl-h-sm)", "var(--hit-touch)", "var(--lh-none)", "var(--lh-tight)", "var(--lh-snug)", "var(--lh)", "var(--lh-loose)"];
+const 字重 = ["100 450", "451 900", "inherit", "var(--fw-display)", "var(--fw-regular)", "var(--fw-strong)"];
 const 转圈时长 = ["0.8s", "0.9s", "1s", "1.1s", "1.2s", "1.4s", "1.6s", "2.2s", "2.6s", "3.2s", "8s"];
 
 function 收(re: RegExp): Map<string, string[]> {
@@ -52,7 +52,30 @@ describe("行高 / 字重 / 循环动画时长不再长新值（只减不增）"
     });
   }
   it("读得到（防解析坏了全放行）", () => {
-    expect(用到.行高.size).toBeGreaterThan(20);
+    /* T-1101a2：行高收档后种数不到 20，改成「> 0」（只防解析坏了） */
+    expect(用到.行高.size).toBeGreaterThan(0);
     expect(用到.转圈时长.size).toBeGreaterThan(5);
+  });
+});
+
+describe("字重 / 行高变量与行内写法（T-1101a2）", () => {
+  const 令牌 = 全部.find((x) => x.rel.endsWith("01-tokens.css"))!.s;
+  const 值 = (前缀: string) => [...令牌.matchAll(new RegExp(`--${前缀}[a-z-]*\\s*:\\s*([^;}]+)`, "g"))].map((m) => m[1].trim());
+  it("行高变量五档、字重变量只有 400 / 600", () => {
+    expect(值("lh")).toEqual(["1", "1.25", "1.4", "1.5", "1.7"]);
+    expect([...new Set(值("fw"))].sort()).toEqual(["400", "600"]);
+  });
+  it("ts / tsx 里不写 400 / 600 之外的字重", () => {
+    const 坏: string[] = [];
+    const 走 = (dir: string) => {
+      for (const n of fs.readdirSync(dir)) {
+        const p = path.join(dir, n);
+        if (fs.statSync(p).isDirectory()) { if (n !== "generated") 走(p); continue; }
+        if (!/\.tsx?$/.test(n)) continue;
+        for (const m of fs.readFileSync(p, "utf8").matchAll(/(fontWeight\s*[:=]|font-weight\s*:)[^,;}\n]*\b(100|200|300|500|700|800|900|bold|bolder|lighter)\b/g)) 坏.push(`${path.relative(源, p)}: ${m[0]}`);
+      }
+    };
+    走(源);
+    expect(坏).toEqual([]);
   });
 });

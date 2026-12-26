@@ -142,6 +142,10 @@ describe("认页面", () => {
 
   it("客户详情页把姓名塞进 get_customer 的参数里", () => {
     expect(认页面("/customers/abc123", null, "张三")?.提示).toContain('get_customer** 查（参数 name="张三"）');
+    // 名字里的号打了码：按名字查不到，给编号
+    const 打 = 认页面("/customers/abc123", null, "探客138****5678")?.提示;
+    expect(打).toContain('get_customer** 查（参数 id="abc123"）');
+    expect(打).not.toContain("name=");
   });
 
   /** 落库时拿它当对话标题的前缀，所以不能带筛选条件——那是给人看的标签才有的 */
@@ -157,7 +161,7 @@ describe("认页面", () => {
    */
   it("左栏每一项都有说法", async () => {
     const shell = (await import("node:fs")).readFileSync(new URL("../src/components/AppShell.tsx", import.meta.url), "utf8");
-    const 路径 = [...new Set([...shell.matchAll(/key: "(\/[a-z-]+)", icon:/g)].map((m) => m[1]))];
+    const 路径 = [...new Set([...shell.matchAll(/key: "(\/[a-z\/-]+)", icon:/g)].map((m) => m[1]))];
     expect(路径.length).toBeGreaterThanOrEqual(8);
     // 订单页、供应商页 2026-10-28 已删，左栏不再有关着的页
     const 漏了 = 路径.filter((p) => !认页面(p, 参数("followStatus=x")) && !认页面(p, null));

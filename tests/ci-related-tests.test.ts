@@ -19,7 +19,7 @@ describe("选单测", () => {
     for (const t of 守门) expect(r.用例).toContain(t);
     const 牵连 = r.用例.filter((t) => !守门.includes(t));
     expect(牵连.length).toBeGreaterThan(0);
-    expect(牵连.length).toBeLessThan(20);
+    expect(牵连.length).toBeLessThan(30); // 只防「一动全跑」（全仓约 1800 份）；新用例引用外观会自然多几份
     expect(牵连).toEqual(expect.arrayContaining(依赖图用例(root, ["src/lib/appearance.ts"])));
     expect(r.分片).toHaveLength(8);
     expect(r.分片.flat().sort()).toEqual(r.用例);

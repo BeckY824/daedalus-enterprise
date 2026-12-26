@@ -134,7 +134,11 @@ const 当时上限 = (设: 回收上限设置, 种: 回收种, t: number): numbe
  * 每月各数各的、每月归零；解除后从解除那刻起当月重数
  */
 export function 已暂停(设: 回收上限设置, 事件们: readonly 回收事件[], 解除表: Record<string, string>, userId: string, 现在: Date): boolean {
-  if (!设.启用于) return false;
+  return 暂停起于(设, 事件们, 解除表, userId, 现在) !== null;
+}
+/** 触发暂停的那一次收回的时刻（毫秒）；没暂停 = null */
+function 暂停起于(设: 回收上限设置, 事件们: readonly 回收事件[], 解除表: Record<string, string>, userId: string, 现在: Date): number | null {
+  if (!设.启用于) return null;
   const 起 = 起点of(设, 解除表, userId);
   const 数着 = new Map<string, number>();
   const 有效 = 事件们.filter((e) => e.userId === userId).map((e) => ({ 种: e.种, t: Date.parse(e.at) }))
@@ -144,9 +148,9 @@ export function 已暂停(设: 回收上限设置, 事件们: readonly 回收事
     const n = (数着.get(k) ?? 0) + 1;
     数着.set(k, n);
     const 限 = 当时上限(设, 种, t);
-    if (限 !== null && n >= 限) return true;
+    if (限 !== null && n >= 限) return t;
   }
-  return false;
+  return null;
 }
 
 /** 现在谁因为回收次数已满在暂停接收（值 = 本月已被收回次数，可能是 0：上月满了一直停着） */
@@ -310,11 +314,17 @@ async function 通知本次(userId: string, 种: 回收种, 对象: string, 现�
   if (上) await notify(系统管理员们(org).filter((id) => id !== 上 && id !== userId), { kind: "回收次数", title: `${名}被系统收回的次数已满，已暂停接收（由其直属上级确认恢复）`, link: "/", key: `${key}:fyi` });
 }
 
-export type 回收暂停提示 = { 次数: number; 由: "直属上级" | "系统管理员" };
+/** 月：暂停是之前某个月触发的才给（北京月份 1-12），次数数的是那个月的 */
+export type 回收暂停提示 = { 次数: number; 由: "直属上级" | "系统管理员"; 月?: number };
 /** 首页顶部提示（只给被暂停本人）；没暂停 = null */
 export async function 我的回收暂停(userId: string, 现在: Date = new Date()): Promise<回收暂停提示 | null> {
-  const 停 = (await 回收暂停们(现在)).get(userId);
-  if (!停) return null;
+  const [设, 事件们, 解除表] = await Promise.all([读回收上限(), 读事件(), 读解除()]);
+  const 起于 = 暂停起于(设, 事件们, 解除表, userId, 现在);
+  if (起于 === null) return null;
+  const 上月的 = 月键(起于) !== 月键(现在.getTime());
+  // 之前月份触发的：数到那个月月末为止（下月月初前 1 毫秒）
+  const 数到 = 上月的 ? new Date(月起点(new Date(月起点(new Date(起于)).getTime() + 32 * 日)).getTime() - 1) : 现在;
+  const 停 = 算次数(设, 事件们, 解除表, userId, 数到);
   const org = await (await import("./org")).读组织();
-  return { 次数: 停.超时 + 停.沉睡, 由: 确认恢复人of(org, userId) ? "直属上级" : "系统管理员" };
+  return { 次数: 停.超时 + 停.沉睡, 由: 确认恢复人of(org, userId) ? "直属上级" : "系统管理员", ...(上月的 ? { 月: beijingWallClock(new Date(起于)).getUTCMonth() + 1 } : {}) };
 }
