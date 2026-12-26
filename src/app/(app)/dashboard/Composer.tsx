@@ -9,11 +9,10 @@ import { 点快捷提问 } from "@/lib/home-suggest";
 import { useFormDraft, useHeldFiles } from "@/components/FormDraft";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import dynamic from "next/dynamic";
 import ModelPicker from "@/components/ModelPicker";
 import { 读一个, 并进, type 附件 } from "@/components/AskFiles";
 import { 截图名, 是图片文件 } from "@/lib/ask-image";
-import { LoadingOutlined } from "@ant-design/icons";
+import { LoadingOutlined } from "@/components/icons";
 import { useReducedMotion } from "motion/react";
 import { useMotionTheme } from "@/components/MotionTheme";
 import { 飞进去 } from "./home-look";
@@ -38,21 +37,11 @@ import { 像邮件原文, type 邮件信号 } from "@/lib/research/verify/mail";
 import { 是免费邮箱 } from "@/lib/research/verify/domain";
 import { ComposerFoot, ComposerTools, ComposerTop, QueueChip, SendKey, useViewAs, 视图外部话 } from "./ComposerParts";
 import ComposerPlus from "./ComposerPlus";
+import { ImportDrawer, 预载导入抽屉 } from "./import-drawer-lazy";
 import { useNarrow } from "@/lib/roster";
 import { 加引用, 引用事件 } from "./TurnMenu";
 import type { Suggestion } from "./HomeChat";
 import type { 这一屏 } from "./useHomeTurns"; import { AI用完话 } from "@/lib/disabled-why"; import { useCanImport } from "@/lib/can-import-client"; import { 真回车 } from "@/lib/enter-key";
-/*
-  导入抽屉不进首页的包：它连着切分、核对、撤销一整套，大多数人打开首页并不粘东西。
-  第一次要打开时才去拿，拿到以后一直挂着（关上再开和原来一样，不重新加载）。
-  指到「粘一段聊天」上、或框里冒出「要切成客户吗」那条提示时先去拿，点下去基本不用等
-*/
-const 拿导入抽屉 = () => import("../customers/ImportDrawer");
-const ImportDrawer = dynamic(拿导入抽屉, { ssr: false });
-function 预载导入抽屉() {
-  void 拿导入抽屉();
-}
-
 /** 斜杠命令：像 Claude Code 那样，输入 / 弹一张单子 */
 const COMMANDS: { cmd: string; hint: string; question: string }[] = [
   { cmd: "/prep", hint: "准备下次跟进：找我最该联系的那位，读完记录给建议", question: "看一下我未完成的跟进计划，挑最该准备的那位，读完记录告诉我这次该谈什么" },
@@ -183,7 +172,7 @@ function useComposerHeight(composerRef: React.RefObject<HTMLDivElement | null>) 
   }, [composerRef]);
 }
 
-export default function Composer({ ref, 屏, scope, models, model, 模式, suggestions, 空库, 渠道名们, 示例槽, on发出, 企业版 = false }: {
+export default function Composer({ ref, 屏, scope, models, model, 模式, suggestions, 空库, 渠道名们, 框内 = false, on发出, 企业版 = false }: {
   ref?: React.Ref<ComposerHandle>;
   屏: 这一屏;
   scope: string;
@@ -194,8 +183,8 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   空库: boolean;
   /** 企业版只用项目的首页才给（启用中的渠道名）：摆「名片」键，认完摆一张新建线索卡 */
   渠道名们?: readonly string[];
-  /** 企业版驾驶舱有外框时（10-31）：示例画到欢迎语下面这一格里（见 ComposerFoot）。null = 那一格还没挂上，先不画 */
-  示例槽?: HTMLElement | null;
+  /** 企业版首页的外框里：命令单浮着、欢迎态往下开 */
+  框内?: boolean;
   /** 刚发出去的那一问。只有它会在挂载时把自己滚到视口顶部，翻历史不该乱跳 */
   on发出: (id: string) => void;
   /** 企业版（服务端给的）：粘一段切人导入走企业版字段表（客户全称选填、联系人列进联系人），见 ImportDrawer */
@@ -427,6 +416,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   /** 输入框底下摆不摆那排建议问题：只在还没问过、且库里有东西的时候 */
   const 摆建议 = !视图中 && empty && !空库 && suggestions.length > 0 && 模式 === "宽";
   const 问这条 = async (x: Suggestion, 从?: HTMLElement) => {
+    x.记?.();
     if (x.kind === "fill" && 点快捷提问(x.question, running != null) !== "填") {
       // T-0282：句子完整、没有待填的空，点了直接发；正在回答时点了不重复发（要排队请在输入框里回车）
       if (点快捷提问(x.question, running != null) === "发") submit(x.question);
@@ -478,7 +468,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   };
 
   // 框上那一块（命令表、询盘邮件、粘贴提示）。欢迎态向下弹的命令表锚在提示行下面，不压「Enter 发送」那一行（T-1092）
-  const 命令表垫后 = 示例槽 !== undefined && empty && showCmds;
+  const 命令表垫后 = 框内 && empty && showCmds;
   const 框上块 = (
     <ComposerTop
       客户={b.customer} 背调模式={背调模式} 邮件={邮件}
@@ -488,8 +478,8 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
       没这个命令={没这个命令} q={q} cmdMatches={cmdMatches} cmdIdx={cmdIdx}
       on选命令={(c) => submit(c)}
       // 设计语言 H-A（11-21）：命令表浮出、悬停跟着挪选中（H-新3 / H-新4）
-      浮={示例槽 !== undefined}
-      向下={示例槽 !== undefined && empty}
+      浮={框内}
+      向下={框内 && empty}
       on指命令={setCmdIdx}
     />
   );
@@ -538,6 +528,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
                   渠道名们={渠道名们}
                   on出卡={出名片卡}
                   on存照片={问存照片}
+                  on命令={!q.trim() ? () => { setQ("/"); taRef.current?.focus(); } : undefined}
                 />
               ) : (
                 <ComposerTools
@@ -563,7 +554,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
             </>
           }
           栏右={<ModelPicker options={models} value={model} />}
-          上方放下面={示例槽 !== undefined && empty}
+          上方放下面={框内 && empty}
           上方={命令表垫后 ? undefined : 框上块}
           发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} 灰因={视图中 ? 视图外部话 : !q.trim() ? "先写要问的，才能发" : 背调模式 ? "背调这会儿发不了，看输入框下面那行说明" : AI用完话} 等价目={等价目} 已排队={待背调 && q.trim().length > 0} on发={(排队) => submit(q, { queue: 排队 })} />}
           onKeyDown={(e) =>
@@ -587,7 +578,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
             {拖错}
           </div>
         )}
-        <ComposerFoot 摆建议={摆建议} 示例槽={示例槽} suggestions={suggestions} suggIdx={suggIdx} 空={empty} 在跑={running != null} 背调模式={背调模式} 背调价={调.背调价} AI已用完={AI已用完} on问={问这条} 只留额度={宽 && !empty} />
+        <ComposerFoot 摆建议={摆建议} suggestions={suggestions} suggIdx={suggIdx} 空={empty} 背调模式={背调模式} 背调价={调.背调价} AI已用完={AI已用完} on问={问这条} 只留额度={宽 && !empty} />
         {命令表垫后 && 框上块}
       </div>
 

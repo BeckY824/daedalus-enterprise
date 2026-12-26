@@ -175,7 +175,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "Customer_code_uq" ON "Customer"("code") WHERE
     expect(判(批.map((f) => fs.readFileSync(path.join("migrations", f), "utf8")).join("\n"))).toEqual([]);
   });
 
-  it("仓库现有迁移里只有五个已知例外（066 删表、107 重建、141 回填删索引行、20261203200000 重建手机号键索引和搜索触发器、20261215021400 单看一份时看不到同批新表）不算只加", () => {
+  it("仓库现有迁移里只有十一个已知例外（066 删表、107 重建、141 回填删索引行、20261203200000 重建手机号键索引和搜索触发器、20261215021400 与财务 6 份单看一份时看不到同批新表或带拦写入触发器）不算只加", () => {
     const 不只加: string[] = [];
     for (const d of ["migrations", "control-migrations"]) {
       for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".sql"))) {
@@ -190,7 +190,26 @@ CREATE UNIQUE INDEX IF NOT EXISTS "Customer_code_uq" ON "Customer"("code") WHERE
       "20261203200000-phone-key-dot.sql",
       // 发票号唯一索引：表由同批 20261215020100 新建，这里逐份看所以认不出；整批一起看是只加（上一条用例）
       "20261215021400-ent-invoice-no-unique.sql",
-    ]);
+      // 合同变更唯一索引：只建在同批新表 EntContractChange 上，上一版不写这张表
+      "20261224103000-ent-contract-change-open-uq.sql",
+      // 发货申请唯一索引：只建在同批新表 EntShipment 上，上一版不写这张表
+      "20261224103100-ent-shipment-open-uq.sql",
+      // 开票申请唯一索引：只建在同批新表 EntInvoiceRequest 上，上一版不写这张表
+      "20261224104000-ent-invoice-ask-open-uq.sql",
+      // 批次明细触发器：只挂在、只查同批新表 EntPlatformSettleItem / EntPlatformSettle，上一版写不到，拦不着它
+      "20261224103300-ent-platform-item-open-uq.sql",
+      // 批次作废触发器：只挂在、只查同批新表 EntPlatformSettle / SettleItem / Receipt，老表和老表默认值没动
+      "20261224103400-ent-platform-void-guard.sql",
+      // 到账确认触发器：只挂在同批新表 EntPlatformReceipt 上、只查 EntPlatformSettle，上一版写不到
+      "20261224103500-ent-platform-void-confirm-guard.sql",
+    ].sort());
+  });
+
+  it("财务那一批放在一起看仍不是只加：唯一索引放行，10 个拦写入的触发器照拦（部署时不留上一版）", () => {
+    const 批 = fs.readdirSync("migrations").filter((x) => /^20261224\d{6}-.*\.sql$/.test(x)).sort();
+    const 原因 = 判(批.map((f) => fs.readFileSync(path.join("migrations", f), "utf8")).join("\n"));
+    expect(原因).toHaveLength(10);
+    for (const why of 原因) expect(why).toMatch(/^会拦写入的触发器：CREATE TRIGGER IF NOT EXISTS "EntPlatform(Settle|SettleItem|Receipt)_/);
   });
 
   it("整体判断：两版部署号不同、新迁移只加 → keep；号一样 / 缺号 / 迁移不只加 → skip 并写原因", () => {

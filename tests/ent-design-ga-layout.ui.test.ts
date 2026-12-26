@@ -1,13 +1,13 @@
 /**
  * 设计语言 G-A（11-22，公海；落地计划「G-A」，依据《现在-公海》G0–G8；原 E3 公海那几条并在这里）：
- *   G0 标题后总数（--count-fg）、「我手上 N / 上限 M」中性胶囊，到上限换橙底
+ *   G0 标题后总数（--count-fg）、「我手上 N / 上限 M」中性字，到上限换橙字
  *   G1 两行固定结构：池子行（分段 + 最右「公海回收站」独立开关）/ 筛选行（搜索占位写全、「全部入池方式」墨色、排序、更多筛选 … 列）；
  *      1024 不折第三行；390 池子改下拉（D34）、筛选三排（D06）；1024 日期面板不出界（K2）
  *   G2 提示条浅蓝底 13 号；截断说明写数
  *   G3 属性列「全部」里灰标签、选了某一池整列不摆（D10）；项目名 = 客户名写灰字「同客户名」照旧点得进（G-新5）；
  *      跨年「2025 年 10 月 26 日」不截（D15）；1024 不摆「当前进程」、两列时间并一列、「入池原因」留着看得见（G-新4）
  *   G4「领取」是 .row-act 文字钮（D09）；确认条在行下整行宽、不被钉住的操作列盖（K4）；390「领取」44 高不成方块（D34）；
- *      「标成无效客户」前一道分隔线、不标红
+ *      「标成无效客户」前一道分隔线、按危险项红字（UI-1226 己丁）
  *   G5 客户池并成一行：名字前展开箭头、「N 个项目」灰字不用胶囊
  *   G6 批量条同客户列表（浮在底部、「已选 N 个」、「领取」唯一主色钮、390 让出 AI 球）
  *   G7 空态句 / 筛了没对上 / 只选了某一池；换池骨架 --skel-delay 后才出
@@ -88,17 +88,19 @@ const 中线 = (page: Page, sels: string[]) => page.evaluate((qs) => qs.map((q) 
 const 色 = (page: Page, sel: string, prop = "color") => page.locator(sel).first().evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 const 变量色 = (page: Page, v: string) => page.evaluate((x) => { const d = document.createElement("i"); d.style.color = `var(${x})`; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }, v);
 
-it("G0：标题后总数（千分位、--count-fg）；「我手上 N / 上限 M」中性胶囊，到上限换橙底", async () => {
+it("G0：标题后总数（千分位、--count-fg）；「我手上 N / 上限 M」中性字，到上限换橙字", async () => {
   const { page, errors } = await 开(1366);
   try {
     expect(await page.locator(".pool-head-n").innerText()).toBe("67,093");
     expect(await 色(page, ".pool-head-n")).toBe(await 变量色(page, "--count-fg"));
     const 胶囊 = page.locator(".pool-hold");
     expect(await 胶囊.innerText()).toBe("我手上 9 / 上限 10");
-    const 中底 = await 色(page, ".pool-hold", "background-color");
+    // 12-26 去灰：不带底，到上限只换字色
+    expect(await 色(page, ".pool-hold", "background-color")).toBe("rgba(0, 0, 0, 0)");
+    expect(await 色(page, ".pool-hold")).toBe(await 变量色(page, "--tag-fg"));
     await page.evaluate(() => (window as unknown as { __render: (x: object) => void }).__render({ 持有: { 有: 10, 上限: 10 } }));
-    await expect.poll(() => 色(page, ".pool-hold", "background-color")).not.toBe(中底);
-    expect(await 色(page, ".pool-hold", "background-color")).toBe(await page.evaluate(() => { const d = document.createElement("i"); d.style.backgroundColor = "var(--warning-bg)"; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }));
+    await expect.poll(() => 色(page, ".pool-hold")).toBe(await 变量色(page, "--warning-text"));
+    expect(await 色(page, ".pool-hold", "background-color")).toBe("rgba(0, 0, 0, 0)");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -142,35 +144,36 @@ it("G1：回收站开关 = 入池方式「无效客户」（地址栏 quick 改�
     await 钮.click();
     expect(await page.evaluate(() => (window as unknown as { __去: string[] }).__去.map((u) => new URL(u, location.href).searchParams.get("quick")))).toEqual(["无效客户"]);
     expect(await 钮.getAttribute("aria-pressed")).toBe("true");
-    expect(await 色(page, ".pool-bin", "background-color")).toBe(await page.evaluate(() => { const d = document.createElement("i"); d.style.backgroundColor = "var(--brand-bg)"; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }));
+    expect(await 色(page, ".pool-bin", "background-color")).toBe(await page.evaluate(() => { const d = document.createElement("i"); d.style.backgroundColor = "var(--panel)"; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }));
     // 和入池方式下拉联动（同一个值）
     expect(await page.locator(".pool-fl .ant-select").first().innerText()).toContain("公海回收站");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
 
-it("G1 / D34 / D06：390 池子改下拉（不横滑），同一排回收站开关；出卡片没有「列」键，排序键在卡片上方；筛选三排，表头在首屏上半；页面不横滚", async () => {
+// UI-1226 丑四（依据：用户 12-25 一轮审看＋总控看图）：手机上池别、入池方式、回收站进底部面板，页头只剩「搜索＋筛选＋排序」一行；原「筛选三排」断言随之改写
+it("G1 / D34 / D06：390 搜索＋筛选＋排序一行；池别下拉和回收站在底部面板里、能选到；页面不横滚", async () => {
   const { page, errors } = await 开(390);
   try {
-    expect(await page.locator(".pool-pools .ant-segmented").count()).toBe(0);
-    const 下拉 = page.getByRole("combobox", { name: "公海属性" });
-    await 下拉.waitFor();
     await page.locator(".dl-sort-btn").waitFor();
+    expect(await page.locator(".pool-pools").count()).toBe(0);
     expect(await page.locator("button[aria-label='选择要显示的列']").count()).toBe(0);
-    expect(await page.locator(".dl-sort-btn").count()).toBe(1);
-    const [池, 回收站] = await 中线(page, [".pool-pick-attr", ".pool-bin"]);
-    expect(Math.abs(池 - 回收站)).toBeLessThanOrEqual(2);
-    expect((await 点得中(page, ".pool-pick-attr, .pool-bin, .dl-sort-btn")).every((x) => x.中 && x.在屏)).toBe(true);
-    // 池子下拉没被挤窄：池名和数都写全
-    const 池量 = await page.locator(".pool-pick-attr").evaluate((el: HTMLElement) => { const 宽 = el.getBoundingClientRect().width; el.style.setProperty("flex-shrink", "0", "important"); const 不收时 = el.getBoundingClientRect().width; el.style.removeProperty("flex-shrink"); return { 宽, 不收时, 全: [...el.querySelectorAll(".ant-select-content .pool-seg-k, .ant-select-content .pool-n")].every((x) => x.scrollWidth <= x.clientWidth + 1) }; });
-    expect(池量.宽, JSON.stringify(池量)).toBeGreaterThanOrEqual(池量.不收时 - 0.5);
-    expect(池量.全, JSON.stringify(池量)).toBe(true);
-    // 筛选三排：池子 · 回收站 / 搜索 / 入池方式 · 更多筛选（· 重置）
-    const 排 = await page.evaluate(() => new Set([".pool-pick-attr", ".pool-fl .ant-input-affix-wrapper", ".pool-fl .ant-select", ".pool-fl .ant-btn:has(.anticon-filter)"].map((q) => Math.round(document.querySelector(q)!.getBoundingClientRect().top))).size);
-    expect(排).toBe(3);
-    expect(await page.locator(".ant-table-thead").evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(300);
-    // 下拉里五个池都在、带数
-    await 下拉.click();
+    const 中 = await 中线(page, [".pool-fl .ant-input-affix-wrapper", ".filter-sheet-btn", ".dl-sort-btn"]);
+    expect(Math.max(...中) - Math.min(...中)).toBeLessThanOrEqual(2);
+    const 卡顶 = await page.locator(".dl-cards > li").first().evaluate((e) => e.getBoundingClientRect().top);
+    console.log("公海首张卡 y =", Math.round(卡顶));
+    await page.locator(".filter-sheet-btn").click();
+    const 面 = page.locator(".filter-sheet");
+    expect(await 面.locator(".pool-bin").count()).toBe(1);
+    expect(await 面.getByRole("combobox", { name: "入池方式" }).count()).toBe(1);
+    // 池名和数写全、不被截
+    expect(await 面.locator(".pool-pick-attr .ant-select-content :is(.pool-seg-k, .pool-n)").evaluateAll((els) => els.map((x) => [x.textContent!.trim(), x.clientWidth > 0 && x.scrollWidth <= x.clientWidth + 1]))).toEqual([["全部", true], ["67,093", true]]);
+    // 点下拉框里字的正中（人实际点的地方）能展开
+    await 面.locator(".pool-pick-attr .ant-select-content").click();
+    await expect.poll(() => 面.getByRole("combobox", { name: "公海属性" }).getAttribute("aria-expanded")).toBe("true");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => 面.getByRole("combobox", { name: "公海属性" }).getAttribute("aria-expanded")).toBe("false");
+    await 面.getByRole("combobox", { name: "公海属性" }).click();
     const 项 = await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").allInnerTexts();
     expect(项.map((x) => x.replace(/\s+/g, " ").trim())).toEqual(["全部 67,093", "线索池 54,341", "商机池 12,719", "订单池 33", "客户池 0"]);
     await page.locator(".ant-select-dropdown .ant-select-item-option").filter({ hasText: "订单池" }).click();
@@ -184,6 +187,7 @@ it("G1 / D34 / D06：390 池子改下拉（不横滑），同一排回收站开�
 for (const [w, 池] of [[390, ""], [390, "订单池"], [390, "线索池"], [375, ""], [375, "线索池"]] as const) it(`G1 / D34：${w} 池子下拉选了「${池 || "全部"}」，后面的数显示全（挤的时候只截池名）`, async () => {
   const { page, errors } = await 开(w, { attr: 池 });
   try {
+    await page.locator(".filter-sheet-btn").click();
     const 数 = page.locator(".pool-pick-attr .ant-select-content .pool-n");
     const 量 = await 数.evaluate((el) => {
       const 框 = el.closest(".ant-select-content")!.getBoundingClientRect(), r = el.getBoundingClientRect();
@@ -224,12 +228,14 @@ it("G2：提示条浅蓝底 13 号；截断说明 13 号灰字、写明列了几
   } finally { await page.close(); }
 });
 
-it("G3：「全部」里属性是中性灰标签；选了某一池整列不摆；项目名 = 客户名写灰字「同客户名」、照旧点得进、悬停看全名", async () => {
+it("G3：「全部」里属性是中性圆点标签；选了某一池整列不摆；项目名 = 客户名写灰字「同客户名」、照旧点得进、悬停看全名", async () => {
   const { page, errors } = await 开(1366);
   try {
     const 标 = page.locator("tr[data-row-key='c1'] .pool-attr");
     expect(await 标.innerText()).toBe("商机池");
-    expect(await 标.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await page.evaluate(() => { const d = document.createElement("i"); d.style.backgroundColor = "var(--tag-bg)"; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }));
+    // 12-26 去灰：标签 = 6px 圆点 + 字，不带底、不带框
+    expect(await 标.evaluate((el) => { const c = getComputedStyle(el), 点 = getComputedStyle(el, "::before"); return [c.backgroundColor, c.borderTopWidth, 点.width, 点.height]; })).toEqual(["rgba(0, 0, 0, 0)", "0px", "6px", "6px"]);
+    expect(await 标.evaluate((el) => getComputedStyle(el).color)).toBe(await 变量色(page, "--ink-soft"));
     // 项目行（c3）项目名同客户名：灰字、链接还在、悬停是全名
     const 同 = page.locator("tr[data-row-key='c3'] td.dl-col-项目 .pool-same");
     expect(await 同.innerText()).toBe("同客户名");
@@ -299,7 +305,8 @@ for (const w of [1024, 1366, 390, 375, 768, 1280]) {
     try {
       const 钮 = page.locator("tr[data-row-key='c0']").getByRole("button", { name: /^领取/ });
       expect(await 钮.evaluate((el) => { const s = getComputedStyle(el); return { 框: s.borderTopColor, 底: s.backgroundColor }; })).toEqual({ 框: "rgba(0, 0, 0, 0)", 底: "rgba(0, 0, 0, 0)" });
-      expect(await 钮.evaluate((el) => getComputedStyle(el).color)).toBe(await 变量色(page, "--brand"));
+      // 12-26：行内操作一律墨字
+      expect(await 钮.evaluate((el) => getComputedStyle(el).color)).toBe(await 变量色(page, "--ink"));
       await 钮.click();
       const 条 = page.getByRole("group", { name: /^确认领取 某某超长/ });
       await 条.waitFor();
@@ -330,7 +337,8 @@ for (const w of [1024, 1366, 390, 375, 768, 1280]) {
       expect(await page.evaluate(() => (window as unknown as { __领?: number }).__领 ?? 0)).toBe(0);
       await 钮.click();
       await page.getByRole("group", { name: /^确认领取 某某超长/ }).getByRole("button", { name: "确认领取" }).click();
-      await page.locator("tr[data-row-key='c0']").getByText("已领取 ✓").waitFor();
+      await page.locator("tr[data-row-key='c0']").locator(".anticon-check").first().waitFor();
+      expect(await page.locator("tr[data-row-key='c0']").innerText()).toContain("已领取");
       expect(await page.evaluate(() => (window as unknown as { __领?: number }).__领 ?? 0)).toBe(1);
       expect(await 页横滚(page)).toBe(false);
       expect(errors).toEqual([]);
@@ -403,16 +411,16 @@ for (const w of [375, 390]) it(`G4 / D34：${w} 触屏「领取」44 高、宽�
   } finally { await page.close(); }
 });
 
-it("G4：⋯ 菜单「标成无效客户」前一道分隔线、不标红（能恢复，不是删除）；点了照旧走后果框", async () => {
+it("G4：⋯ 菜单「标成无效客户」在组末、前一道分隔线、红字；点了照旧走后果框", async () => {
   const { page, errors } = await 开(1366);
   try {
     await page.locator("tr[data-row-key='c0']").getByRole("button", { name: /^更多操作/ }).click();
     const 菜单 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu");
     await 菜单.waitFor();
     const 项 = await 菜单.locator(":scope > li").evaluateAll((xs) => xs.map((x) => x.classList.contains("ant-dropdown-menu-item-divider") ? "—" : `${(x.textContent ?? "").trim()}${x.classList.contains("ant-dropdown-menu-item-danger") ? "!" : ""}`));
-    expect(项).toEqual(["分配给同事", "—", "标成无效客户"]);
+    expect(项).toEqual(["分配给同事", "—", "标成无效客户!"]);
     const [甲, 乙] = await Promise.all(["分配给同事", "标成无效客户"].map((t) => 菜单.getByText(t, { exact: true }).evaluate((el) => getComputedStyle(el.closest("li")!).color)));
-    expect(乙).toBe(甲);
+    expect(乙).not.toBe(甲);
     await 菜单.getByText("标成无效客户", { exact: true }).click();
     await page.getByRole("dialog").filter({ hasText: "标成无效客户" }).waitFor();
     expect(errors).toEqual([]);
@@ -508,7 +516,7 @@ it("G8 / D17：分配选人框的输入框白底 + --field-line 框；底下那�
     const 线色 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--input-line)"; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; });
     await expect.poll(() => 搜.evaluate((el) => getComputedStyle(el.closest(".ant-input-affix-wrapper")!).borderTopColor)).toBe(线色);
     expect(await 搜.evaluate((el) => getComputedStyle(el.closest(".ant-input-affix-wrapper")!).backgroundColor)).toBe("rgb(255, 255, 255)");
-    expect(await page.locator(".pool-pick-eff").evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual(["13px", "22px"]);
+    expect(await page.locator(".pool-pick-eff").evaluate((el) => [getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual(["13px", "22.1px"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

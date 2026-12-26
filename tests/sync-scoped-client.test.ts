@@ -95,7 +95,7 @@ async function 库里有(d: PrismaClient, 串: string) {
   }
   return 命中;
 }
-const 轮 = async (w: "boss" | "member") => { 当(w); const r = await client.同步一轮(); return r; };
+const 轮 = async (w: "boss" | "member") => { 当(w); const r = await client.同步一轮(); if (!r.ok) process.stdout.write(`[同步一轮 ${w} 没成] ${r.error}\n`); return r; };
 const 读配置 = (w: "boss" | "member") => { 当(w); return client.读团队()!; };
 
 beforeAll(async () => {

@@ -13,6 +13,7 @@ import { 公海按线开着 } from "./pool-by-line-switch";
 import { 没在推的话, type 可记沟通项目们 } from "@/lib/project/follow-needs-project";
 import { 项目在公海 } from "@/lib/project/pool-cond";
 import { 拦原负责人 } from "./pool-rules";
+import { 客户分出后只能销售 } from "./owner-sales-only";
 
 /** 这个人领这位公海客户会不会按业务线被拦：和领取时同一处判（公海领取按线拦；开关关着、没设线、判不出线 = 不拦），只要是否，不带出客户名 */
 export async function 领取会按线拦(me: 谁, customerId: string): Promise<boolean> {
@@ -32,6 +33,7 @@ export async function 这人公海记沟通话(me: 谁, customerId: string, 不�
     别线: !无效 && await 领取会按线拦(me, customerId),
     原负责人领不回: !无效 && 拦原负责人() && (await 我放出去的公海客户([{ id: customerId, 在公海: true, salesOwnerId: c.salesOwnerId ?? "" }], me.id)).length > 0,
     不在客户页,
+    不能当负责人: !无效 && !!(await 客户分出后只能销售(me.id, [customerId], prisma, org, true)),
   });
 }
 

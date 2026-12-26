@@ -433,7 +433,11 @@ it("已分档的人：打开就是表；改着的时候别人先存了，交的�
     await page.waitForFunction(() => Reflect.get(window, "__按人"));
     expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u3: { 溢价分档: 档(35), 看到的: { 溢价比例: null, 溢价分档: 档(40) } } });
     await page.getByRole("dialog").waitFor({ state: "hidden" });
-    await 按人卡.getByRole("button", { name: /撤销改动/ }).click();
+    // 存成当场收掉草稿；刷新回来刚存的值，之后别人又改成 45
+    expect(await 按人卡.getByRole("button", { name: /撤销改动/ }).count()).toBe(0);
+    await 画({ u3: { 溢价分档: 档(35) } });
+    await 画({ u3: { 溢价分档: 档(45) } });
+    await expect.poll(() => 二.inputValue()).toBe("45.00");
     await 按人卡.getByRole("button", { name: "改回一个比例" }).click();
     await expect.poll(() => 按人卡.getByLabel("李四 溢价提成比例").inputValue()).toBe("30.00");
     await page.evaluate(() => Reflect.deleteProperty(window, "__按人"));
@@ -442,7 +446,6 @@ it("已分档的人：打开就是表；改着的时候别人先存了，交的�
     await page.waitForFunction(() => Reflect.get(window, "__按人"));
     expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u3: { 溢价比例: 30, 看到的: { 溢价比例: null, 溢价分档: 档(45) } } });
     await page.getByRole("dialog").waitFor({ state: "hidden" });
-    await 按人卡.getByRole("button", { name: /撤销改动/ }).click();
     await 画({ u3: { 溢价分档坏: true } });
     await expect.poll(() => 按人卡.innerText()).toContain("溢价分档认不出来，提成先不算，请重新配");
   } finally { await page.close(); }

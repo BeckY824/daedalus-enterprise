@@ -1,3 +1,4 @@
+import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
@@ -19,7 +20,7 @@ const 取数 = (v: string | string[] | undefined, 缺: number, 上: number) => {
  * 候选先全部取完、算完天数再分页显示（?page=&size=），不先截断。
  * 开关（冷项目三选一开关）没开、项目模式没开、不是企业版（开关判断里已含企业版）：这一页不存在（404）。
  */
-export default async function ColdProjectsPage({ searchParams }: { searchParams?: Promise<{ page?: string | string[]; size?: string | string[] }> }) {
+async function ColdProjectsPage({ searchParams }: { searchParams?: Promise<{ page?: string | string[]; size?: string | string[] }> }) {
   const me = await requireUser();
   if (!新功能开着(冷项目三选一开关) || (await getBusiness()).projectMode !== true) notFound();
   const sp = (await searchParams) ?? {};
@@ -28,3 +29,5 @@ export default async function ColdProjectsPage({ searchParams }: { searchParams?
   const 页 = Math.min(取数(sp.page, 1, 1_000_000), Math.max(1, Math.ceil(全部.length / 每页)));
   return <ColdListView 行们={全部.slice((页 - 1) * 每页, 页 * 每页)} 总数={全部.length} 当前页={页} 每页={每页} />;
 }
+
+export default 名字打码页(ColdProjectsPage);

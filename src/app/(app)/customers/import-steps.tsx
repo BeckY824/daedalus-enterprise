@@ -1,8 +1,9 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { Button, Checkbox, Input, Popconfirm, Radio, Select, Space, Switch, Table, Tag, Typography } from "antd";
+import { Button, Checkbox, Input, Radio, Select, Space, Switch, Table, Tag, Typography } from "antd";
+import { useConsequence } from "@/components/ConsequenceDialog";
 import EmptyBlock from "@/components/EmptyBlock";
-import { DownOutlined, ThunderboltOutlined, UpOutlined } from "@ant-design/icons";
+import { DownOutlined, ThunderboltOutlined, UpOutlined } from "@/components/icons";
 import { SchemeAct, SchemeBar, type SchemeKind, WhyOff } from "@/components/SchemeC";
 import { 列数上限 } from "@/lib/import/parse";
 import { 字段表, 像表头, type 字段名 } from "@/lib/import/fields";
@@ -72,6 +73,24 @@ export function CheckBar({ kind = "warn", label, 项, testid, 外距 = 14, 默�
   );
 }
 
+/** 整批撤销一次动很多条：后果框分条写清（T-1101 b2甲） */
+function RevertKey({ 题, 字, 忙, 这一批, 客户叫法, 撤 }: { 题: string; 字: string; 忙: boolean; 这一批: { 新建: number; 补空: number } | null; 客户叫法: string; 撤: () => void }) {
+  const [问后果, 后果框] = useConsequence();
+  return (
+    <>
+      <Button danger loading={忙} onClick={() => void 问后果({
+        题,
+        后果: [
+          { 标: "会删掉", 话: `这一批新建的 ${这一批?.新建 ?? 0} 位${客户叫法}${这一批?.补空 ? `、还原 ${这一批.补空} 位补过空的` : ""}`, 级: "危" },
+          { 标: "不动", 话: "导入之后改过档案、记过跟进的那几位会留着" },
+        ],
+        是: "撤销", 否: "不了", 做: () => { 撤(); },
+      })}>{字}</Button>
+      {后果框}
+    </>
+  );
+}
+
 /** 导入抽屉（ImportDrawer.tsx）的各一步：粘贴、对列、复核、确认，外加页脚那排按钮。流程和状态在抽屉里 */
 
 export function 页脚({
@@ -98,16 +117,7 @@ export function 页脚({
     return (
       <Space style={{ display: "flex", justifyContent: "space-between" }}>
         {/* 整批撤销一次动很多条，和「设置 → 导入记录」里同一个确认（审查 M15）。原来一点就删 */}
-        {这一批 && 这一批.新建 + 这一批.补空 > 0 ? <Popconfirm
-          title="撤销这一批导入？"
-          description={`会删掉这一批新建的 ${这一批?.新建 ?? 0} 位${客户叫法}${这一批?.补空 ? `、还原 ${这一批.补空} 位补过空的` : ""}。导入之后改过档案、记过跟进的那几位会留着。`}
-          okText="撤销"
-          okButtonProps={{ danger: true }}
-          cancelText="不了"
-          onConfirm={撤}
-        >
-          <Button danger loading={忙}>撤销这一批</Button>
-        </Popconfirm> : <Typography.Text type="secondary">本批无写入，无需撤销</Typography.Text>}
+        {这一批 && 这一批.新建 + 这一批.补空 > 0 ? <RevertKey 题="撤销这一批导入？" 字="撤销这一批" 忙={忙} 这一批={这一批} 客户叫法={客户叫法} 撤={撤} /> : <Typography.Text type="secondary">本批无写入，无需撤销</Typography.Text>}
         <Space>
           <Button onClick={重来}>再导一份</Button>
           <Button type="primary" onClick={完成}>完成</Button>
@@ -123,16 +133,7 @@ export function 页脚({
   if (步 === 3 && 断了?.有批)
     return (
       <Space style={{ display: "flex", justifyContent: "space-between" }}>
-        {断了.写进去 > 0 ? <Popconfirm
-          title="撤销已经导进去的这些？"
-          description={`会删掉这一批新建的 ${这一批?.新建 ?? 0} 位${客户叫法}${这一批?.补空 ? `、还原 ${这一批.补空} 位补过空的` : ""}。导入之后改过档案、记过跟进的那几位会留着。`}
-          okText="撤销"
-          okButtonProps={{ danger: true }}
-          cancelText="不了"
-          onConfirm={撤}
-        >
-          <Button danger loading={忙}>撤销已导入的</Button>
-        </Popconfirm> : <span />}
+        {断了.写进去 > 0 ? <RevertKey 题="撤销已经导进去的这些？" 字="撤销已导入的" 忙={忙} 这一批={这一批} 客户叫法={客户叫法} 撤={撤} /> : <span />}
         <Button type="primary" onClick={落库} loading={忙}>接着导</Button>
       </Space>
     );
@@ -182,7 +183,7 @@ function PastePanel({
   ].join("\n");
   return (
     <>
-      <div style={{ background: "var(--brand-bg)", border: "1px solid var(--brand-line)", borderRadius: 10, padding: "12px 14px" }}>
+      <div>
         <Input.TextArea
           value={原文}
           onChange={(e) => set原文(e.target.value)}
@@ -363,7 +364,7 @@ export function 对列({
         <section aria-label="粘贴原文复核" style={{ marginBottom: 16 }}>
           <details style={{ margin: "12px 0" }}>
             <summary>查看完整原文</summary>
-            <pre style={{ whiteSpace: "pre-wrap", maxHeight: 260, overflow: "auto" }}>{原文复核.原文}</pre>
+            <pre className="sg-scroll" style={{ whiteSpace: "pre-wrap", maxHeight: 260, overflow: "auto" }}>{原文复核.原文}</pre>
           </details>
           <Table size="small" className="tbl-wrap" rowKey="行号" pagination={{ pageSize: 10, showSizeChanger: false }}
             dataSource={原文复核.关联} style={{ margin: "12px 0" }} columns={[
@@ -669,7 +670,7 @@ export function 确认({
           ["进不来", 看.进不了],
         ] as [string, number][]).map(([k, v]) => (
           <div key={String(k)}>
-            <div style={{ fontSize: 26, fontWeight: 600, lineHeight: 1.2 }}>{v as number}</div>
+            <div style={{ fontSize: 26, fontWeight: 600, lineHeight: "var(--lh-tight)" }}>{v as number}</div>
             <div style={{ fontSize: 12, color: "var(--text-muted)" }}>{k as string}</div>
           </div>
         ))}

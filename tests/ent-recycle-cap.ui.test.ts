@@ -99,6 +99,10 @@ it("首页提示：有上级写直属上级，没上级写系统管理员，没�
   const b = await 开页(browser, 包, { 首页: { 次数: 2, 由: "系统管理员" } });
   expect(await b.page.getByTestId("home-recycle-pause").locator(".sc-info").getAttribute("aria-label")).toContain("需系统管理员确认后恢复");
   await b.page.close();
+  const d = await 开页(browser, 包, { 首页: { 次数: 2, 由: "直属上级", 月: 2 } });
+  expect((await d.page.getByTestId("home-recycle-pause").textContent())?.trim()).toBe("2 月被系统收回 2 次 · 已暂停接收");
+  expect(await d.page.getByTestId("home-recycle-pause").locator(".sc-info").getAttribute("aria-label")).toContain("2 月被系统收回 2 次，已暂停接收新客户和分配");
+  await d.page.close();
   const c = await 开页(browser, 包, { 首页: null });
   expect(await c.page.getByTestId("home-recycle-pause").count()).toBe(0);
   await c.page.close();

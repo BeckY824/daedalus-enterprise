@@ -132,15 +132,15 @@ describe("今天到期才提醒", () => {
     expect(rows.map((n) => n.userId)).toEqual([甲, 甲]);
     const 那条 = (id: string) => rows.find((n) => n.dedupeKey === `dueitem:due:plan:${id}:${距基准(0)}`)!;
     expect(那条(a.id)).toMatchObject({ kind: "跟进到期", link: `/projects/${他的.id}`, title: "跟进计划今天到期：带项目" });
-    expect(那条(b.id)).toMatchObject({ kind: "跟进到期", link: `/customers/${客户}` });
+    expect(那条(b.id)).toMatchObject({ kind: "跟进到期", link: `/customers/${客户}?focus=plan:${b.id}` });
     expect(那条(b.id).body).toContain(`到期日 ${距基准(0)}`);
   });
 
   it("客户下的项目是别人的：不指过去（他不一定打得开），去客户页", async () => {
     await 项目({ ownerId: 乙 });
-    await 计划();
+    const p = await 计划();
     await 到期提醒扫一遍(今早);
-    expect((await 通知们())[0].link).toBe(`/customers/${客户}`);
+    expect((await 通知们())[0].link).toBe(`/customers/${客户}?focus=plan:${p.id}`);
   });
 
   it("负责人不是客户负责人、手上也没有进行中项目（客户详情他进不去）：去计划页，不指 404", async () => {
@@ -311,7 +311,7 @@ describe("昨天逾期：负责人 + 直属上级", () => {
     expect(await 到期提醒扫一遍(今早)).toBe(2);
     expect(await 收件人()).toEqual([甲, 乙].sort());
     for (const n of await 通知们()) {
-      expect(n).toMatchObject({ kind: "跟进逾期", title: "跟进计划已逾期：回访", dedupeKey: `dueitem:overdue:plan:${a.id}:${距基准(-1)}`, link: `/customers/${客户}` });
+      expect(n).toMatchObject({ kind: "跟进逾期", title: "跟进计划已逾期：回访", dedupeKey: `dueitem:overdue:plan:${a.id}:${距基准(-1)}`, link: `/customers/${客户}?focus=plan:${a.id}` });
       expect(n.body).toContain(`到期日 ${距基准(-1)}`);
       expect(n.body).toContain("负责人：jia");
     }

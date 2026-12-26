@@ -56,6 +56,13 @@ const 量 = (page: Page) => page.evaluate(() => {
     横滚: document.documentElement.scrollWidth - document.documentElement.clientWidth, 存见: !!存 && getComputedStyle(存).visibility === "visible", 存宽: 存 ? Math.round(存.getBoundingClientRect().width) : 0 };
 });
 
+/** 手机客户页：只看星标 / 重置 / 常用筛选在「筛选」面板里（UI-1226 丑四），电脑上就在筛选行里 */
+const 开面板 = async (page: Page) => {
+  await page.locator(".list-bar .filter-sheet-btn").click();
+  await page.locator(".filter-sheet-body .list-reset:not(.qc-save)").waitFor({ state: "attached" });
+  await page.waitForTimeout(400);
+};
+
 for (const 页 of ["customers", "projects"]) for (const 宽 of [390, 1024, 1280, 1440])
   it(`${页} ${宽}：没存过的人一筛，表格顶边不动、「列」不掉行，「存为常用」才看得见`, async () => {
     const 甲 = await 开({ 页 }, 宽), 前 = await 量(甲.page);
@@ -63,9 +70,20 @@ for (const 页 of ["customers", "projects"]) for (const 宽 of [390, 1024, 1280,
     if (process.env.QC_SHOT) { await 甲.page.screenshot({ path: `${process.env.QC_SHOT}/${页}-${宽}-0.png` }); await 乙.page.screenshot({ path: `${process.env.QC_SHOT}/${页}-${宽}-1.png` }); }
     expect(前.表).not.toBeNull(); expect(后.表).toBe(前.表); expect(后.条高).toBe(前.条高); expect(后.列距).toBe(前.列距);
     if (宽 >= 768) expect(后.条高).toBeLessThanOrEqual(40);
-    expect([前.存见, 后.存见, 后.横滚]).toEqual([false, true, 0]);
-    expect(后.存宽 < 60).toBe(宽 < 1440);
-    expect(await 乙.page.getByRole("button", { name: "存为常用" }).count()).toBe(1);
+    const 面板 = 页 === "customers" && 宽 < 768;
+    if (面板) {
+      expect(后.横滚).toBe(0);
+      await 开面板(甲.page); await 开面板(乙.page);
+      expect(await 甲.page.getByRole("button", { name: "存为常用" }).count()).toBe(0);
+      const 存 = 乙.page.locator(".filter-sheet-body").getByRole("button", { name: "存为常用" });
+      await expect.poll(() => 存.isVisible()).toBe(true);
+      expect(await 存.innerText()).toContain("存为常用");
+      await 乙.page.keyboard.press("Escape"); await 乙.page.locator(".filter-sheet-body").waitFor({ state: "hidden" });
+    } else {
+      expect([前.存见, 后.存见, 后.横滚]).toEqual([false, true, 0]);
+      expect(后.存宽 < 60).toBe(宽 < 1440);
+      expect(await 乙.page.getByRole("button", { name: "存为常用" }).count()).toBe(1);
+    }
     // 点进搜索框会变宽一点，也不许把后面的挤下去
     await 乙.page.locator(".list-bar .ant-input-affix-wrapper input").first().focus(); await 乙.page.waitForTimeout(400);
     expect((await 量(乙.page)).条高).toBe(前.条高);
@@ -77,6 +95,31 @@ for (const 页 of ["customers", "projects"]) for (const 宽 of [390, 1024, 1280,
     if (process.env.QC_SHOT) await 丙.page.screenshot({ path: `${process.env.QC_SHOT}/${页}-${宽}-2.png` });
     expect([满.条高, 满.列距, 满.横滚]).toEqual([前.条高, 前.列距, 0]);
     await 丙.page.close();
+  });
+
+// T-1116：窄到 320，搜索 / 筛选 / 排序仍是一排（筛了也一样）；只看星标、重置、存为常用在面板里点得开
+for (const 宽 of [320, 340, 390])
+  it(`customers ${宽}：搜索框、筛选、排序同一排，面板里有只看星标、重置、存为常用`, async () => {
+    for (const 筛 of [{}, { createdFrom: "2020-01-01" }]) {
+      const { page, errors } = await 开({ 页: "customers", 筛, 胶囊: [颗("a", "甲组", { level: "A" })] }, 宽);
+      try {
+        const 中线 = await page.locator(".list-bar").first().evaluate((b) => [".ant-input-affix-wrapper", ".filter-sheet-btn", ".dl-sort-btn"]
+          .map((s) => { const r = b.querySelector(s)!.getBoundingClientRect(); return Math.round(r.top + r.height / 2); }));
+        expect(Math.max(...中线) - Math.min(...中线), `各格中线 ${中线}`).toBeLessThanOrEqual(2);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+        await 开面板(page);
+        const 板 = page.locator(".filter-sheet-body");
+        expect(await 板.locator(".cust-star-only").isVisible()).toBe(true);
+        expect(await 板.locator(".qc-chip", { hasText: "甲组" }).isVisible()).toBe(true);
+        if ("createdFrom" in 筛) {
+          expect(await 板.locator(".list-reset:not(.qc-save)").isVisible()).toBe(true);
+          expect(await 板.getByRole("button", { name: "存为常用" }).isVisible()).toBe(true);
+        }
+        await 点(page, "甲组");
+        expect(await 地址(page)).toMatchObject({ level: "A" });
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }
   });
 
 /** 看板顶边、看板上面那一行的高、「存为常用」 */
@@ -206,14 +249,17 @@ for (const 页 of ["customers", "projects"]) for (const 宽 of [390, 1024, 1280,
   it(`T-0938 ${页} ${宽}：点快捷胶囊前、中、后「重置」左边位置差 ≤1px`, async () => {
     const p = { 页, 胶囊: [颗("a", "今年新建", { createdFrom: "2020-01-01" })] }, { page, errors } = await 开(p, 宽);
     await page.waitForTimeout(300);
-    await page.evaluate(() => {
-      const w = window as unknown as { __左: number[] }, 记 = () => { w.__左.push(document.querySelector(".list-bar .list-reset")!.getBoundingClientRect().left); requestAnimationFrame(记); };
+    const 面板 = 页 === "customers" && 宽 < 768;
+    if (面板) await 开面板(page);
+    await page.evaluate((行) => {
+      const w = window as unknown as { __左: number[] }, 记 = () => { w.__左.push(document.querySelector(`${行} .list-reset`)!.getBoundingClientRect().left); requestAnimationFrame(记); };
       w.__左 = []; 记();
-    });
+    }, 面板 ? ".filter-sheet-body" : ".list-bar");
     await 点(page, "今年新建"); await page.waitForTimeout(150);
     const 画 = (x: unknown) => page.evaluate((q) => (window as unknown as { __render: (x: unknown) => void }).__render(q), x);
     await 画({ ...p, 筛: { createdFrom: "2020-01-01" } }); await page.waitForTimeout(450);
-    expect(await page.locator(".list-bar [data-cf-more]").getAttribute("aria-label")).toContain("已筛 1 项");
+    if (面板) expect(await page.locator(".list-bar .filter-sheet-btn").getAttribute("aria-label")).toBe("筛选，已选 1 项");
+    else expect(await page.locator(".list-bar [data-cf-more]").getAttribute("aria-label")).toContain("已筛 1 项");
     if (process.env.QC_SHOT) await page.screenshot({ path: `${process.env.QC_SHOT}/T0938-${页}-${宽}.png` });
     await 画(p); await page.waitForTimeout(450);
     const 左 = await page.evaluate(() => (window as unknown as { __左: number[] }).__左), 差 = Math.max(...左) - Math.min(...左);

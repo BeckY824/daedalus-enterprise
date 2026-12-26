@@ -1,8 +1,8 @@
 /* 项目时间线（T-0727） */
 .tl-filter { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
-.tl-filter button { border: 0; border-radius: var(--r-tag); background: transparent; color: var(--text-muted); padding: 2px 10px; cursor: pointer; font: inherit; font-size: var(--dt-aux, 12px); }
+.tl-filter button { border: 0; border-radius: var(--r-tag); background: transparent; color: var(--ink); padding: 2px 10px; cursor: pointer; font: inherit; font-size: var(--dt-aux, 12px); }
 .tl-filter button span { margin-inline-start: 4px; }
-.tl-filter button.on { background: var(--brand-soft, rgba(22, 119, 255, 0.1)); color: var(--brand); font-weight: 600; }
+.tl-filter button.on { background: var(--panel); box-shadow: var(--ring-chip); color: var(--ink); font-weight: var(--fw-strong); }
 .tl-hint { margin: 0 0 12px; color: var(--text-muted); font-size: var(--dt-aux, 12px); }
 .tl-full { width: 100%; }
 .tl-label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
@@ -17,23 +17,31 @@
 .tl-proc-c { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tl-proc-edit { display: grid; gap: 6px; margin-top: 4px; }
 .tl-proc-edit > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tl-done { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 12px; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--brand-soft, rgba(22, 119, 255, 0.08)); }
+.tl-done { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 12px; padding: 8px 12px; border-radius: var(--r-ctl); background: var(--brand-bg, rgba(22, 119, 255, 0.08)); }
 .tl-done-time { display: inline-flex; align-items: center; gap: 6px; }
 .tl-glance, .tl-fab { display: none; }
 
 @media (max-width: 767px) {
   .tl-glance { display: grid; gap: 2px; margin-bottom: 8px; padding: 4px 0; border-radius: var(--r-card); background: var(--panel); }
   .tl-glance button { display: flex; gap: 8px; min-width: 0; width: 100%; padding: 8px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
-  .tl-glance b { flex: none; color: var(--text-muted); font-weight: 400; }
+  .tl-glance b { flex: none; color: var(--text-muted); font-weight: var(--fw-regular); }
   .tl-glance span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .tl-fab {
     display: block; position: fixed; z-index: 25; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
-    height: 40px; padding: 0 20px; border: 0; border-radius: var(--r-tag); background: var(--brand); color: var(--on-ink); font: inherit; font-weight: 600;
+    height: 40px; padding: 0 20px; border: 0; border-radius: var(--r-tag); background: var(--brand); color: var(--on-ink); font: inherit; font-weight: var(--fw-strong);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16); cursor: pointer;
   }
   body:has(.m-bottom-nav) .tl-fab { bottom: calc(var(--bnav-h) + 12px); }
+  /* 往下滚时收起（Timeline.tsx 挂 data-off）；键盘走到它身上照样现身 */
+  .tl-fab { transition: translate var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease); }
+  .tl-fab[data-off]:not(:focus-visible) { translate: 0 12px; opacity: 0; pointer-events: none; }
   /* 打字时键盘起着：让路 */
   body:has(:is(input:not([type="checkbox"], [type="radio"]), textarea):focus) .tl-fab { display: none; }
   /* 页面最底下那一行别被这颗钮压住 */
-  body:has(.tl-fab) main { padding-bottom: 72px; }
+  /* 正文末尾给底部导航垫的那块（18-nav-mobile.css）再加高一截，正文自带 22 的下留白照旧 */
+  body:has(.tl-fab) { --fab-pb: calc(var(--hit-touch) + 2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-fab { transition: none; }
 }

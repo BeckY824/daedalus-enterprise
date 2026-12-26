@@ -12,16 +12,17 @@
  * 人点开它是想接上刚才在这一页的那件事，不是想翻另外十个页面的账。
  * 列 10 条，再往下走「在首页看全部」。
  *
- * 不做的：这里不改名、不删。那两件事在首页那条列表上有完整的界面（含确认弹窗），
+ * 不做的：这里不改名、不删。那两件事在首页那条列表上有完整的界面（含删掉前的就地确认），
  * 一个 380 宽的下拉里再摆一套只会是半套。
  */
 import { useState } from "react";
 import Link from "next/link";
 import { Dropdown, Spin } from "antd";
-import { PlusOutlined, HistoryOutlined } from "@ant-design/icons";
+import { PlusOutlined, HistoryOutlined } from "@/components/icons";
 import type { MenuProps } from "antd";
-import { 新起一屏, useConversationId } from "@/lib/home-thread";
+import { 新起一屏, useConversationId, useNewChat } from "@/lib/home-thread";
 import { 载入历史 } from "@/lib/thread-history";
+import { 聚焦问话框 } from "@/app/(app)/dashboard/home-look";
 import { 列对话, 读对话, type 对话概要 } from "@/app/(app)/dashboard/threads";
 import { dayjs } from "@/lib/utils";
 import { useViewAs } from "@/components/ViewAsContext";
@@ -39,6 +40,8 @@ export default function DockThreads({ scope }: { scope: string }) {
   const [错, set错] = useState("");
   /** 这一屏现在挂在哪条对话上：下拉里给它一个选中态，人才知道自己在哪 */
   const 当前 = useConversationId(scope);
+  /** 点了「新对话」还没问：下拉最上面占一行（不写库） */
+  const 新建中 = useNewChat(scope);
   /** 切换视图：对方的历史服务端不回（threads.ts），下拉里说一句为什么是空的 */
   const 视图中 = useViewAs();
 
@@ -77,9 +80,12 @@ export default function DockThreads({ scope }: { scope: string }) {
   const 错行: NonNullable<MenuProps["items"]> = 错
     ? [{ key: "_err", disabled: true, label: <div className="dock-hist-x" role="alert">{错}</div> }]
     : [];
+  const 占位行: NonNullable<MenuProps["items"]> = 新建中
+    ? [{ key: "_new", label: <div className="dock-hist-r on"><span className="dock-hist-t">新对话</span></div> }]
+    : [];
   const items: MenuProps["items"] = 转
     ? [{ key: "_loading", disabled: true, label: <div className="dock-hist-x"><Spin size="small" /></div> }]
-    : (rows?.length ?? 0) === 0
+    : (rows?.length ?? 0) === 0 && !新建中
       ? [
           ...错行,
           { key: "_empty", disabled: true, label: <div className="dock-hist-x">{视图中 ? 视图AI对话话 : "这一页还没问过什么"}</div> },
@@ -88,6 +94,7 @@ export default function DockThreads({ scope }: { scope: string }) {
         ]
       : [
           ...错行,
+          ...占位行,
           ...(rows ?? []).map((r) => ({
             key: r.id,
             label: (
@@ -106,7 +113,10 @@ export default function DockThreads({ scope }: { scope: string }) {
       <button
         type="button"
         className="dock-b"
-        onClick={() => 新起一屏(scope)}
+        onClick={() => {
+          新起一屏(scope, true);
+          聚焦问话框(".cli-narrow");
+        }}
         aria-label="新对话"
         title="新对话：这一屏清空，下一问另起一条"
       >

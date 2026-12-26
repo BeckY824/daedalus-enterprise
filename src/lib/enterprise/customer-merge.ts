@@ -14,7 +14,7 @@
  * （项目公海里的不算同事的，同 P-删-05 的口径）；系统管理员可代并。合并不成组：项目负责人、组员都不动（E-280 一.2）。
  * 第二批（合并申请、并进另一个项目）用同一张合并单：kind / parentId / approvals / status 留了口子，这里不写。
  */
-import { 客户有未裁定异议 } from "./objection-guard";
+import { 客户有未裁定异议 } from "./objection-guard"; import { 照原样搬 } from "@/lib/enterprise/name-restore";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部, 照限定 } from "@/lib/team-scope";
@@ -621,7 +621,7 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
   if (要改.创建人 !== undefined) await tx.customerCreator.upsert({ where: { customerId: A.id }, create: { customerId: A.id, userId: 要改.创建人! }, update: { userId: 要改.创建人! } });
 
   // 只补空、退回次数
-  await tx.customer.update({ where: { id: A.id }, data: { ...取早数据, ...明.补空.客户, poolReturns: { increment: B.poolReturns } } });
+  await 照原样搬(() => tx.customer.update({ where: { id: A.id }, data: { ...取早数据, ...明.补空.客户, poolReturns: { increment: B.poolReturns } } })); // 补空的简称是库里读的原值（T-1099）
   const 档案补 = { ...明.补空.档案, ...明.补空.档案号 };
   if (Object.keys(档案补).length) await tx.customerExtra.upsert({ where: { customerId: A.id }, create: { customerId: A.id, ...档案补 }, update: 档案补 });
   // 查重号码 B 的清空（A 已补上）：撤回时换回去

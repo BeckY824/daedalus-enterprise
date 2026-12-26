@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Button, Spin } from "antd";
-import { DeleteOutlined, PaperClipOutlined } from "@ant-design/icons";
+import { DeleteOutlined, PaperClipOutlined } from "@/components/icons";
 import { 规整文件名, 超限说明 } from "@/lib/attachment-rules";
 import { 凭证提示话 } from "@/lib/enterprise/invalid-attach-texts";
 
@@ -14,12 +14,19 @@ export function 丢弃凭证(v: 已传凭证 | null | undefined): void {
   void fetch(`/api/attachments/${v.attachmentId}`, { method: "DELETE" }).catch(() => {});
 }
 
+/** 开它的那个框是第几次：开合一变、或整个卸掉就加一。传给下面的控件，传完时对不上 = 那次框已经关了 */
+export function useBoxGen(开: boolean): RefObject<number> {
+  const 代 = useRef(0);
+  useLayoutEffect(() => () => { 代.current++; }, [开]);
+  return 代;
+}
+
 /**
  * 「上传客户终止凭证」控件（E-637 阶段 2）：后果框里选了「销售自述客户终止、无沟通佐证」时出现在原因框下。
  * 查询 = 「customerId=…」或「projectId=…」，POST /api/invalid-proof?{查询}&name=；传完显示文件名、可删（DELETE /api/attachments/{attachmentId}，
  * 只有没提交的才删得掉）；凭证 id 交给外面，提交标无效时带上。一次只留一份，换一份要先删
  */
-export default function InvalidProofUpload({ 查询, 值, on改, disabled = false }: { 查询: string; 值: 已传凭证 | null; on改: (v: 已传凭证 | null) => void; disabled?: boolean }) {
+export default function InvalidProofUpload({ 查询, 框代, 值, on改, disabled = false }: { 查询: string; 框代: RefObject<number>; 值: 已传凭证 | null; on改: (v: 已传凭证 | null) => void; disabled?: boolean }) {
   const [传着, set传着] = useState(false);
   const [错, set错] = useState("");
   // 原生选文件：antd Upload 会把 rc-upload 一整串带进所有页面共用的首屏包（后果框全站共用，速度闸门首页首屏 JS +17KB）
@@ -31,13 +38,16 @@ export default function InvalidProofUpload({ 查询, 值, on改, disabled = fals
     if (超) return void set错(超);
     set传着(true);
     set错("");
+    const 代 = 框代.current;
     try {
       const r = await fetch(`/api/invalid-proof?${查询}&name=${encodeURIComponent(名)}`, { method: "POST", body: f, headers: { "Content-Type": f.type || "application/octet-stream" } });
       const j = (await r.json().catch(() => ({}))) as { error?: string; 凭证?: { id: string; name: string; attachmentId: string } };
+      // 中途关了框：结果丢掉（传上去的那份删掉），不落进下一次，也不报错
+      if (代 !== 框代.current) return void (j.凭证 && 丢弃凭证(j.凭证));
       if (!r.ok || !j.凭证) return void set错(j.error ?? `「${名}」没传上去（${r.status}）`);
       on改({ id: j.凭证.id, attachmentId: j.凭证.attachmentId, name: j.凭证.name });
     } catch {
-      set错(`「${名}」没传上去，请检查网络后再试`);
+      if (代 === 框代.current) set错(`「${名}」没传上去，请检查网络后再试`);
     } finally {
       set传着(false);
     }
@@ -47,13 +57,15 @@ export default function InvalidProofUpload({ 查询, 值, on改, disabled = fals
     if (!值) return;
     set传着(true);
     set错("");
+    const 代 = 框代.current;
     try {
       const r = await fetch(`/api/attachments/${值.attachmentId}`, { method: "DELETE" });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
+      if (代 !== 框代.current) return;
       if (r.ok) on改(null);
       else set错(j.error ?? "没删掉");
     } catch {
-      set错("没删掉，请检查网络后再试");
+      if (代 === 框代.current) set错("没删掉，请检查网络后再试");
     } finally {
       set传着(false);
     }

@@ -175,6 +175,8 @@ it("客户名称必填（E-1033，12-08 取代 11-19 选填）：名称空着点
       await 框.getByLabel("号码", { exact: true }).fill("13905712266");
       await 框.getByLabel("联系人姓名").click();
       await 框.getByText("首次录入").waitFor();
+      // 查号结果改成淡字后，读屏仍要念出来
+      await 框.locator('[role="status"]', { hasText: "首次录入" }).waitFor();
       await 框.getByLabel("联系人姓名").fill("王总");
       await 选(page, "渠道触点", "公司资源");
       await 选(page, "业务线", "内贸");
@@ -344,7 +346,7 @@ it.each([1024, 1280, 1366])("Windows %ipx + 超长客户名：弹窗里不横向
       btn.scrollIntoView({ block: "nearest" });
       const r = btn.getBoundingClientRect();
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 点得中: !!hit && btn.contains(hit), 右: r.right <= window.innerWidth };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 点得中: !!hit && btn.contains(hit), 右: r.right <= window.innerWidth };
     });
     expect(量).toEqual({ 表: 0, 体: 0, 页: 0, 点得中: true, 右: true });
   } finally { await page.close(); }
@@ -428,7 +430,7 @@ it.each([1024, 1280, 1366])("Windows %ipx + 多个超长号码：弹窗里不横
       const 块 = document.querySelector("[data-testid='wizard-more-numbers']") as HTMLElement;
       const 块框 = 块.getBoundingClientRect();
       const 出格 = [...块.querySelectorAll(".ant-space-compact > *")].filter((e) => { const r = e.getBoundingClientRect(); return r.right > 块框.right + 0.5 || r.left < 块框.left - 0.5; }).length;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
     });
     expect(量, `${w}`).toEqual({ 表: 0, 体: 0, 页: 0, 出格: 0 });
   } finally { await page.close(); }
@@ -455,7 +457,7 @@ it.each([1024, 1280, 1366])("Windows %ipx 市场成员选自动分配：业务�
       const s = document.querySelector(".cr-sheet") as HTMLElement;
       const body = document.querySelector(".ant-modal-body") as HTMLElement;
       const 格 = document.querySelector("[data-testid='wizard-direction']") as HTMLElement;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 格: 格.scrollWidth - 格.clientWidth };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 格: 格.scrollWidth - 格.clientWidth };
     });
     expect(量).toEqual({ 表: 0, 体: 0, 页: 0, 格: 0 });
     // 换回指定分配：业务线下拉回来
@@ -638,7 +640,7 @@ it.each([1024, 1280, 1366])("Windows %ipx 项目开关关着：也摆「指定�
     const 量 = () => page.evaluate(() => {
       const s = document.querySelector(".cr-sheet") as HTMLElement;
       const body = document.querySelector(".ant-modal-body") as HTMLElement;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth };
     });
     expect(await 量(), `${w} 关着`).toEqual({ 表: 0, 体: 0, 页: 0 });
     const 开始 = 框.getByLabel("指定回复时间开始");
@@ -719,7 +721,7 @@ it.each([1024, 1280, 1366])("Windows %ipx 首条沟通下「截图 / 附件」�
       const 区 = document.querySelector("[data-testid='wizard-attachments']") as HTMLElement;
       const 框 = 区.getBoundingClientRect();
       const 出格 = [...区.querySelectorAll(".follow-att-file > *")].filter((e) => { const r = e.getBoundingClientRect(); return r.right > 框.right + 0.5; }).length;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
     });
     expect(量, `${w}`).toEqual({ 表: 0, 体: 0, 页: 0, 出格: 0 });
     if (w !== 1280) return;
@@ -777,7 +779,7 @@ it.each([1024, 1280, 1366])("Windows %ipx 没开项目（只建客户）：照�
       const 区 = document.querySelector("[data-testid='wizard-attachments']") as HTMLElement;
       const 框 = 区.getBoundingClientRect();
       const 出格 = [...区.querySelectorAll(".follow-att-file > *")].filter((e) => { const r = e.getBoundingClientRect(); return r.right > 框.right + 0.5; }).length;
-      return { 表: s.scrollWidth - s.clientWidth, 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
+      return { 表: (() => { const f = s.querySelector<HTMLElement>(".cr-foot"); if (f) { f.style.marginInline = "0"; f.style.paddingInline = "0"; } /* 底栏有意铺到弹窗两边（UI-1226），量里面的字格时先收回来；弹窗、整页不横滚另有断言 */ const 多 = s.scrollWidth - s.clientWidth; f?.removeAttribute("style"); return 多; })(), 体: body.scrollWidth - body.clientWidth, 页: document.documentElement.scrollWidth - window.innerWidth, 出格 };
     });
     expect(量, `${w}`).toEqual({ 表: 0, 体: 0, 页: 0, 出格: 0 });
     if (w !== 1280) return;

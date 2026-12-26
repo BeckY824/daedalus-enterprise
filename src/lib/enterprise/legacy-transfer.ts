@@ -41,6 +41,7 @@ import { 等复核拦, 复核判死拦 } from "@/lib/project/lead-verify-guard";
 import { 项目合并单们, 已并入拦话 } from "./project-merge-guard";
 import { 交接挡住的 } from "./tri-state-db";
 import { 客户在公海不能改回话 } from "./pool-rules";
+import { 划转办结 } from "@/lib/enterprise/notice-settle";
 
 export const 划转审核页 = "/pool/approvals";
 export const 理由上限 = 200;
@@ -218,6 +219,7 @@ export async function 通知审核人(申请人名: string, 项目名: string, �
 export async function 撤回划转(me: 谁, id: string, 现在: Date, db: 库 = prisma): Promise<{ ok: true; projectId: string } | { ok: false; error: string }> {
   const r = await db.entLegacyTransfer.updateMany({ where: { id, byUserId: me.id, status: 状态.待 }, data: { status: 状态.撤回, decidedById: me.id, decidedAt: 现在 } });
   if (!r.count) return { ok: false, error: 话.刚处理过 };
+  await 划转办结([id]);
   return { ok: true, projectId: (await db.entLegacyTransfer.findUniqueOrThrow({ where: { id }, select: { projectId: true } })).projectId };
 }
 
@@ -338,6 +340,7 @@ async function 驳回划转内(me: 谁, org: 组织 | null, id: string, 理由�
   if (理由.length > 理由上限) return { ok: false, error: `理由最多 ${理由上限} 个字` };
   const r = await prisma.entLegacyTransfer.updateMany({ where: { id: 门.行.id, status: 状态.待 }, data: { status: 状态.驳回, note: 理由, decidedById: me.id, decidedAt: 现在 } });
   if (!r.count) return { ok: false, error: 话.刚处理过 };
+  await 划转办结([门.行.id]);
   const p = await prisma.project.findUnique({ where: { id: 门.行.projectId }, select: { name: true } });
   return { ok: true, 通知: 门.行.byUserId, 项目名: p?.name ?? "", projectId: 门.行.projectId };
 }

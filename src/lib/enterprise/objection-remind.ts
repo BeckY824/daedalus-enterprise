@@ -119,7 +119,7 @@ export async function 钟上手工退回提醒(现在: Date = new Date()): Promi
       发了 = await notify(管理员们, {
         kind: "异议", title: `${到点.length} 条待手工退回超过 ${手工退回提醒工作日} 个工作日没处理`,
         body: `${列}。裁定撤回后需要系统管理员手工退回并点「已手工退回」${到点.some((r) => r.kind === 合并异议类) ? "；合并类点「撤回合并并结案」，系统会先核能不能撤，撤不了会写明原因" : ""}`,
-        link: "/objections?tab=hand", key: `objection-manual-return:${今天}`,
+        link: 到点.length === 1 ? `/objections?tab=hand&j=${到点[0].id}` : "/objections?tab=hand", key: `objection-manual-return:${今天}`,
       });
     } else {
       // 当天没有在职系统管理员：不写水位，等有人以后这几条还能提醒

@@ -4,7 +4,7 @@ import { 看别人时收 } from "@/components/ViewAsContext";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Button } from "antd";
-import { ApiOutlined } from "@ant-design/icons";
+import { ApiOutlined } from "@/components/icons";
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
 import HomeTodoGroup from "./HomeTodoGroup";
 import HomeSummary from "./HomeSummary";
@@ -56,16 +56,16 @@ export default 看别人时收(function NoAiHome({ 管理员, 能新建 = true, 
             : `请找${找谁}在 设置 → AI 接入 填好模型。配好之前，新客户从项目页右上角的「新增项目」建，项目、客户照常在左栏里用。`}
         </p>
         <div className="start-a">
+          <Button onClick={() => router.push("/customers")}>客户</Button>
+          {能新建 && <Button onClick={() => router.push("/leads?new=1")}>新线索</Button>}
+          <Button type={管理员 ? "default" : "primary"} onClick={() => router.push("/projects")}>
+            看项目
+          </Button>
           {管理员 && (
             <Button type="primary" icon={<ApiOutlined />} onClick={() => router.push("/settings?tab=ai")}>
               去配置 AI
             </Button>
           )}
-          <Button type={管理员 ? "default" : "primary"} onClick={() => router.push("/projects")}>
-            看项目
-          </Button>
-          {能新建 && <Button onClick={() => router.push("/leads?new=1")}>新线索</Button>}
-          <Button onClick={() => router.push("/customers")}>客户</Button>
         </div>
       </div>
     </>
