@@ -11,7 +11,7 @@ import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } fro
 import { 只读客户 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 项目收藏了吗 } from "@/lib/favorites";
-import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能申请入组, 入组申请状态, 申请已过期, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
+import { 项目业务线 } from "@/lib/enterprise/assign-line"; import { 回收认的最近跟进, 能管项目, 能改项目下一步时间, 能加组员, 能改组员, 能申请入组, 入组申请状态, 申请已过期, 能放回公海, 能改节点, 上级只推, 往前推不给, 直属才推, 角色字典, 异常类别字典, 能进公海的阶段, 看得到的客户, 露客户, 读必填数据, 自动推得到, 超时成员线, 超时线 } from "@/lib/project/db";
 import { 项目按必填走, 按必填走, 豁免节点必填, 节点推进管, 节点必填, 还差, 有效沟通还差, 必填叫法, 项目来源有值, 所属联系人缺联系方式, type 必填数据 } from "@/lib/project/required";
 import { 是导入项目 } from "@/lib/project/imported-db";
 import { 负责人候选 } from "@/lib/owners";
@@ -566,7 +566,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 老库存的「暂未确认」这类占位按没选显示「—」（11-11）
     值: Object.fromEntries(项目画像项.map((项) => [项.键, 项.多选 ? 存的需求 : 去空(p[项.键])])) as 项目画像["值"],
   };
-  const 项目附件 = 企业 && (露资料 || 自己干活) && !隔级遮 ? await 项目附件入口(p.id) : null;
+  const 项目附件 = 企业 && (露资料 || 自己干活) && !隔级遮 ? await 项目附件入口(p.id).then((入) => 入 && { ...入, ...(项目业务线(p, org?.成员) === "外贸" ? { 外贸: true } : {}) }) : null;
   // 企业版沟通记录的截图、录音（F-跟进-07）：和沟通记录同一个口径（露客户才给）；传 = 记这条的本人或能改沟通的，删 = 能改沟通的（api/attachments/access.ts 认沟通）
   // 记在本项目客户名下的，或记在别的客户名下、那位客户我也看得到的才给（11-24 审查后改）：关联客户带进来的那几条，
   // 附件接口 认沟通 用带限定的 followUp 查（FollowUp 跟客户走，lib/team-scope.ts），看不到那位客户就拒——

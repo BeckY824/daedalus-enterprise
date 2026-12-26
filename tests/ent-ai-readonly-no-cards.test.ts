@@ -41,10 +41,11 @@ async function 造人(name: string, bizRole: string | null) {
   return { id: u.id, name: u.name };
 }
 
-async function 问(user: { id: string; name: string }) {
+// 「记一笔」开头的只读账号由程序直接回、不叫模型（T-1233）；这里查的是叫模型那条路，用改记录的问法
+async function 问(user: { id: string; name: string }, question = "把王总那条跟进改成今天聊了报价") {
   process.env.AGENT_INTENTS = "0";
   const { runAgent } = await import("@/lib/agent/run");
-  return runAgent({ question: "帮我给王总记一笔跟进，今天聊了报价", user, b });
+  return runAgent({ question, user, b });
 }
 
 beforeEach(async () => {
@@ -63,6 +64,14 @@ afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("只读的人不给出卡工具（20c）", () => {
+  it("只读账号说「记一笔」：程序直接回没有记录、带 拒了写，不叫模型；能写的照旧交给模型（T-1233）", async () => {
+    const r = await 问(await 造人("只读甲", "admin"), "帮我给王总记一笔跟进，今天聊了报价");
+    expect(r).toMatchObject({ 拒了写: true, proposals: [] });
+    expect(r.text).toContain("没有记录");
+    expect(记.工具).toEqual([]);
+    await 问(await 造人("销售甲", "sales"), "帮我给王总记一笔跟进，今天聊了报价");
+    expect(记.工具[0].some((n) => n.startsWith("propose_"))).toBe(true);
+  });
   it("切换视图里：能写的销售也不给出卡工具，提示词说清是视图、不能改（T-0821）", async () => {
     const me = await 造人("视图里的销售", "sales");
     视图.中 = true;

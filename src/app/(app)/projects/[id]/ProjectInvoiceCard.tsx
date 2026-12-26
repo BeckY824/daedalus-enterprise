@@ -82,9 +82,9 @@ const 改额原因of = (叫: string) => ({ 选项: 发票改金额原因选项, 
 type 原值 = { 数: number | null; 币: string; 号: string | null; 整: number | null };
 const 已录行字 = (x: 已录项) => `「${x.订单名}」${x.在回收站 ? "（在回收站）" : ""}${x.在公海 ? "（在公海）" : ""} · 登记人 ${x.登记人}`;
 
-function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别用, 默认币, 换文件, 带入, 原额, 能红, 申请们, 门槛, 草稿键 }: { /** 原因填写开着（T-1041）：改金额的原因直接写 */ 门槛?: 原因门槛; 草稿键?: string; /** 新增时给财务：在途的开票申请 */ 申请们?: 可对申请[]; /** 财务板块开着：摆「红字发票」勾选 */ 能红?: boolean; 值: 草稿; 改: (d: 草稿) => void; /** 改已有发票才给 */ 原额?: 原值; 做: (标记?: string, 改额因?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string; /** 新增时才有「上传发票自动填」；改已有发票不摆 */ 识别用?: boolean; 默认币?: string; 换文件?: (f: File | null) => void; /** 从「上传附件」带来的发票文件：打开表单就送去识别（只送一次） */ 带入?: File | null }) {
+function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别用, 默认币, 换文件, 带入, 原额, 能红, 申请们, 门槛, 草稿键, 项目 }: { 项目?: string; /** 原因填写开着（T-1041）：改金额的原因直接写 */ 门槛?: 原因门槛; 草稿键?: string; /** 新增时给财务：在途的开票申请 */ 申请们?: 可对申请[]; /** 财务板块开着：摆「红字发票」勾选 */ 能红?: boolean; 值: 草稿; 改: (d: 草稿) => void; /** 改已有发票才给 */ 原额?: 原值; 做: (标记?: string, 改额因?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string; /** 新增时才有「上传发票自动填」；改已有发票不摆 */ 识别用?: boolean; 默认币?: string; 换文件?: (f: File | null) => void; /** 从「上传附件」带来的发票文件：打开表单就送去识别（只送一次） */ 带入?: File | null }) {
   const 拒 = useFormReject(无格表, 无格对照);
-  const 识 = useInvoiceOcr({ 值, 改值, 默认币: 默认币 ?? 值.币, 录金额, 换文件, 整理: (前, 后) => 自动对(前, 后, 申请们) });
+  const 识 = useInvoiceOcr({ 项目, 值, 改值, 默认币: 默认币 ?? 值.币, 录金额, 换文件, 整理: (前, 后) => 自动对(前, 后, 申请们) });
   const 已带入 = useRef(false);
   const 选带入 = 识.选;
   useEffect(() => { if (带入 && !已带入.current) { 已带入.current = true; void 选带入(带入, true); } }, [带入, 选带入]);
@@ -335,7 +335,7 @@ export function ProjectInvoiceCard({ 数据, 开票 }: { 数据: 发票卡数据
       {数据.锁话 && <div role="status" className="pi-lock" data-testid="invoice-lock">{数据.锁话}</div>}
       {数据.能写 && !新 && !改中 && <Button className="pi-add" data-testid="invoice-add" onClick={() => { 选的文件.current = null; set新(新草稿(数据.默认币)); }}>新增发票</Button>}
       {数据.能写 && 新 && (
-        <InvoiceForm 申请们={可对} 值={新} 改={set新} 录金额={录} 能红={数据.红字} 存字="保存" 识别用={数据.识别开} 默认币={数据.默认币} 带入={数据.识别开 ? 带入 : null} 换文件={(f) => { 选的文件.current = f; }}
+        <InvoiceForm 项目={数据.projectId} 申请们={可对} 值={新} 改={set新} 录金额={录} 能红={数据.红字} 存字="保存" 识别用={数据.识别开} 默认币={数据.默认币} 带入={数据.识别开 ? 带入 : null} 换文件={(f) => { 选的文件.current = f; }}
           做={async (标记) => {
             const 文件 = 选的文件.current;
             const r = await 收(await 建发票Action(数据.projectId, 提交of(新, 录, 标记)));

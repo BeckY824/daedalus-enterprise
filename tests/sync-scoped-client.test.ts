@@ -31,6 +31,8 @@ vi.mock("@/lib/prisma", async () => {
 import type { PrismaClient } from "@/generated/prisma";
 import { 设备钥匙对, 拆范围 } from "@/lib/sync/crypto";
 import type { 传输 } from "@/lib/sync/client";
+// 一条里要走好几轮真同步，CI 慢机默认 20 秒不够；超时的那条不会停，会接着动同一份库，把后面几条一起带红
+vi.setConfig({ testTimeout: 120_000 });
 
 let client: typeof import("@/lib/sync/client");
 let relay: typeof import("@/lib/tenant/sync-relay");
@@ -95,7 +97,7 @@ async function 库里有(d: PrismaClient, 串: string) {
   }
   return 命中;
 }
-const 轮 = async (w: "boss" | "member") => { 当(w); const r = await client.同步一轮(); return r; };
+const 轮 = async (w: "boss" | "member") => { 当(w); const r = await client.同步一轮(); if (!r.ok) console.log("同步没过", w, r.error); return r; };
 const 读配置 = (w: "boss" | "member") => { 当(w); return client.读团队()!; };
 
 beforeAll(async () => {

@@ -8,6 +8,7 @@
  * 写入钮例外多带两样：清单版本 v（出卡时刻）和项目标识 p，只用来和库里卡片态比对「点的是不是现在这张卡」，对不上就不写；写哪个项目永远取库里卡片态，不取回调。
  * 未验证（没连真飞书）：checker / form 的字段名和表单回调结构按公开资料写，见交回。
  */
+import { 直写没开话 } from "./feishu-receipt-text";
 import type { 项目判 } from "./feishu-project-pick";
 import type { 选联系人 } from "./feishu-contact-pick";
 import { 记为进程钮 } from "@/lib/project/process-note-words";
@@ -92,6 +93,16 @@ export function 勾选项们(x: {
   return 出;
 }
 
+/** 拟好的待办：日期和内容写在卡上、按钮上方，点之前看得到（T-1233） */
+export type 待办项 = { subject: string; plannedAt: string };
+function 待办行(项们: 待办项[] | undefined): object[] {
+  return (项们 ?? []).slice(0, 5).map(({ subject, plannedAt }) => {
+    // 只写了日期的照字面；带时刻的换成北京日
+    const 毫 = Date.parse(plannedAt);
+    const 日 = !Number.isFinite(毫) ? "" : new Date(/^\d{4}-\d{2}-\d{2}$/.test(plannedAt) ? 毫 : 毫 + 8 * 3600_000).toISOString();
+    return 文本(日 ? `待办：${日.slice(5, 10)}（周${"日一二三四五六"[new Date(日.slice(0, 10)).getUTCDay()]}）${截(subject, 60)}` : `待办：（没写日期，请到系统里补）${截(subject, 60)}`);
+  });
+}
 const 语音行 = (v?: { 段数: number; 总秒: number }) => (v && v.段数 > 0 ? [说明(`有 ${v.段数} 段语音（共 ${v.总秒} 秒）微信没有导出声音，要记的请打字补一句。`)] : []);
 
 function 勾选表单(项们: 勾选项[], 按钮: object[]): object {
@@ -125,7 +136,7 @@ function 控长(造: (要点上限: number) => 卡片): 卡片 {
 export const 头 = (template: string, title: string) => ({ template, title: 纯(title) });
 export const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", config: { update_multi: true }, header, body: { elements } });
 
-export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 未计入话?: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[]; /** 挂附件那一步整个抛错：有几个附件没挂上 */ 没挂数?: number; /** 聊天原文.txt 已存附件 */ 原文已存?: boolean; /** 正文是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean }): 卡片 {
+export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 未计入话?: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 待办?: 待办项[]; 没存?: { 名: string; 原因: string }[]; /** 挂附件那一步整个抛错：有几个附件没挂上 */ 没挂数?: number; /** 聊天原文.txt 已存附件 */ 原文已存?: boolean; /** 正文是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean }): 卡片 {
   return 控长((上限) => 造已写入(x, 上限));
 }
 function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number): 卡片 {
@@ -144,6 +155,7 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
     ...(x.原文已存 ? [说明("聊天原文已存附件。")] : []),
     ...(x.可再总结 ? [再总结钮] : []),
     ...语音行(x.语音),
+    ...待办行(x.待办),
     ...(x.有待办卡 ? [{ tag: "button", type: "default", text: 纯("记下这条待办"), behaviors: 回调({ act: "todo" }) }] : []),
     { tag: "button", type: "danger", text: 纯("撤销这条跟进"), behaviors: 回调({ act: "undo" }) },
     说明("不想留的取消勾选后点「按勾选更新」；全不勾 = 撤销这条跟进。"),
@@ -152,14 +164,15 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
 
 const 再总结钮 = { tag: "button", type: "default", text: 纯("再总结一次"), behaviors: 回调({ act: "resum" }) };
 
-export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; 版?: number; AI要点?: string; 没存?: { 名: string; 原因: string }[]; /** AI 要点是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean}): 卡片 {
+export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; 版?: number; AI要点?: string; 没存?: { 名: string; 原因: string }[]; /** AI 要点是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean; 待办?: 待办项[] }): 卡片 {
   return 控长((上限) => 造选客户(x, 上限));
 }
 function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number): 卡片 {
   const 名们 = x.候选名们.slice(0, 候选上限);
-  return 壳(头("orange", x.重名 ? "有几位重名客户，请选一位" : "没认出是哪位客户，请选"), [
+  return 壳(头("orange", x.原因.includes(直写没开话) ? "认出了客户，请确认" : x.重名 ? "有几位重名客户，请选一位" : "没认出是哪位客户，请选"), [
     文本(截(x.原因, 点上限 > 0 ? 要点上限 : 40)),
     ...(x.AI要点 && 点上限 > 0 ? [文本(`AI 要点：${截(x.AI要点, 点上限)}`)] : []),
+    ...待办行(x.待办),
     ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(n), width: "fill", behaviors: 回调({ act: "pick", i, ...(x.版 !== undefined ? { v: x.版 } : {}) }) })),
     ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
     ...(x.可再总结 ? [再总结钮] : []),
@@ -170,7 +183,7 @@ function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number)
   ]);
 }
 
-export function 卡_写前确认(x: { /** 写前确认卡的选版：写入 / 不是这位钮带上（字段 sv），回名改人后旧卡的钮对不上就作废 */ 版?: number; 客户名: string; 记忆话?: string; 项目?: 项目判; 联系人?: 选联系人; 项目链接?: string | null; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[]; 可再总结?: boolean }): 卡片 {
+export function 卡_写前确认(x: { /** 写前确认卡的选版：写入 / 不是这位钮带上（字段 sv），回名改人后旧卡的钮对不上就作废 */ 版?: number; 客户名: string; 记忆话?: string; 项目?: 项目判; 联系人?: 选联系人; 项目链接?: string | null; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[]; 可再总结?: boolean; 待办?: 待办项[] }): 卡片 {
   return 控长((上限) => 造写前确认(x, 上限));
 }
 function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: number): 卡片 {
@@ -196,6 +209,7 @@ function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: n
     ...(项?.种 === "不能" && 项.话 ? [文本(项.话)] : []),
     ...(x.要点 && 点上限 > 0 ? [文本(`AI 要点：${截(x.要点, 点上限)}`)] : []),
     ...(x.可再总结 ? [再总结钮] : []),
+    ...待办行(x.待办),
     勾选表单(x.项们, 写入钮),
     ...(项?.种 === "多个" && 项.选.更多 > 0
       ? [说明(`还有 ${项.选.更多} 个项目放不下，请在系统里选。${x.项目链接 ? "" : "（到「飞书消息」页选项目）"}`), ...(x.项目链接 ? [{ tag: "button", type: "primary", text: 纯("在系统里选"), width: "fill", behaviors: [{ type: "open_url", default_url: x.项目链接 }] }] : [])]

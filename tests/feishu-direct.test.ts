@@ -3,6 +3,7 @@
  * 模型与真实写入（applyProposal，权限在 apply-proposal.test.ts 钉）用注入替身，这里钉流程分支。不写死日期。
  */
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
+import dayjs from "dayjs";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -48,6 +49,7 @@ import {
   type 飞书接口,
   type 飞书子消息,
 } from "@/lib/enterprise/feishu-extract";
+import { strToU8, zipSync } from "fflate";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
@@ -733,5 +735,28 @@ describe("端到端（只桩模型与回执发送）", () => {
     开关.set("feishu-inbound", true);
     const 再 = await 处理入站消息(行.id, { 出卡: 出, 写卡: 写成功([]), 回执发: 发 });
     expect(再.结果).toBe("已写入");
+  });
+});
+
+describe("自动写入没开时（T-1233）", () => {
+  const 聊 = "·编造蓝鲸\n2008年3月8日 09:00\n样品什么时候能到\n\n·becky\n2008年3月8日 09:01\n下周五给样品\n";
+  it("认出了唯一客户：回执说认出了谁和真实原因，不说「没能确定」，也不写", async () => {
+    开关.set(直写功能键, false);
+    const c = await 建客户("编造蓝鲸");
+    const 行 = await 落(事件("file", { file_key: "k", file_name: "聊天.zip" }));
+    const 回执们: string[] = [], 写们: Proposal[] = [], 卡们: string[] = [];
+    await 处理入站消息(行.id, {
+      接口: { 取消息: async () => [], 取资源: async () => zipSync({ "聊天记录.txt": strToU8(聊) }) } as never,
+      定客户: async () => ({ 种: "唯一", 客户id: c.id, 客户名: c.name }) as never,
+      出卡: async () => ({ 卡们: [卡(c.id)] }),
+      写卡: 写成功(写们) as never,
+      卡: { 现在: () => dayjs("2008-03-08T10:00:00").valueOf(), 发卡: (async (_t: unknown, 卡片: unknown) => { 卡们.push(JSON.stringify(卡片)); return "om_card"; }) } as never,
+      回执发: (async (_t: unknown, m: { 正文: string }) => { 回执们.push(m.正文); }) as never,
+    });
+    const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } });
+    expect(写们).toEqual([]);
+    expect(读草稿(后.draftJson)!.原因).toContain("认出是「编造蓝鲸」");
+    expect([...回执们, ...卡们].join("\n")).not.toContain("没能确定");
+    expect([...回执们, ...卡们, 后.draftJson].join("\n")).toContain("自动写入没有开启");
   });
 });

@@ -1,0 +1,19 @@
+/**
+ * 计划卡上的日期早于今天（T-1233）：清空，让人在卡上补。只管计划卡的日期栏；沟通记录、寄样、交期这些字一个字不动。
+ * 跨年时模型会把年份写成今年（年底说「下周三」写成今年 1 月）：加一年就落在今天起 180 天内的，是年份写错，改正，不清空。
+ */
+import dayjs from "dayjs";
+import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
+
+export function 去过期日子<T extends object>(卡: T, 今天 = dayjs()): { 卡: T; 注?: string } {
+  const { kind, plannedAt } = 卡 as { kind?: unknown; plannedAt?: unknown };
+  if (kind !== "add_plan" || typeof plannedAt !== "string" || !plannedAt) return { 卡 };
+  // 只写了日期的照字面比；带时刻的换成北京日
+  const 那天 = /^\d{4}-\d{2}-\d{2}$/.test(plannedAt) ? plannedAt : 时刻转北京墙钟(new Date(plannedAt))?.slice(0, 10);
+  const 今日 = 时刻转北京墙钟(今天.toDate())!.slice(0, 10);
+  if (!那天 || 那天 >= 今日) return { 卡 };
+  const 明年 = `${Number(那天.slice(0, 4)) + 1}${那天.slice(4)}`;
+  const 隔几天 = dayjs(明年).diff(dayjs(今日), "day");
+  if (明年 >= 今日 && 隔几天 <= 180) return { 卡: { ...卡, plannedAt: plannedAt.replace(/^\d{4}/, (y) => String(Number(y) + 1)) }, 注: `计划日期的年份已改正为 ${明年}；回答里照这个日期说` };
+  return { 卡: { ...卡, plannedAt: "" }, 注: `计划日期 ${那天.slice(5)} 早于今天，卡上的时间已清空、让人在卡上补；回答里照实这么说，问一句指的是哪一天` };
+}

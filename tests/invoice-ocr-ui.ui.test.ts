@@ -74,7 +74,7 @@ const 认 = (f: object, 提示?: string) => ({ ok: true, 来源: "图片识别",
 const 没认 = { ok: true, 来源: "没认出", 字段: 字段(), 提示: "没能自动识别，请手动填写" };
 type R = import("playwright").Route;
 /** 把识别接口换成一队可控的回应：每个回应是 (route)=>Promise */
-async function 接口(page: Page, 队: ((r: R) => Promise<void>)[]) { await page.route("**/api/invoice/ocr", (r) => { const f = 队.shift(); return f ? f(r) : r.fulfill({ status: 500, body: "{}" }); }); }
+async function 接口(page: Page, 队: ((r: R) => Promise<void>)[]) { await page.route("**/api/invoice/ocr*", (r) => { const f = 队.shift(); return f ? f(r) : r.fulfill({ status: 500, body: "{}" }); }); }
 const 回 = (body: object, status = 200) => (r: R) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 const 挂起 = () => { let 放: (f: (r: R) => Promise<void>) => void = () => {}; const p = new Promise<(r: R) => Promise<void>>((res) => { 放 = res; }); return { 回应: (r: R) => p.then((f) => f(r)), 放行: (b: object, s = 200) => 放(回(b, s)) }; };
 const 开表 = async (page: Page) => { await page.getByTestId("invoice-add").click(); await page.getByTestId("invoice-ocr-input").waitFor({ state: "attached" }); };
@@ -459,7 +459,7 @@ it("31-1 新增选了文件不保存、去改别的票再取消、再新增手�
 it("31-2 5–20 MB 的 PDF：不识别（不发请求）、说太大没法自动识别、文件留着，保存后照传；超 20 MB 才去掉文件", async () => {
   const { page } = await open(1280, "inv", 数据());
   const 传们: string[] = []; await 收传(page, 传们);
-  let 识别请求 = 0; await page.route("**/api/invoice/ocr", (r) => { 识别请求++; return r.fulfill({ status: 500, body: "{}" }); });
+  let 识别请求 = 0; await page.route("**/api/invoice/ocr*", (r) => { 识别请求++; return r.fulfill({ status: 500, body: "{}" }); });
   await 开表(page);
   await page.getByTestId("invoice-ocr-input").setInputFiles(大文件("大票.pdf", 6, "application/pdf"));
   await pw(page.getByTestId("invoice-ocr-fail")).toHaveText("太大，没法自动识别，请手填；保存后仍会作为附件上传");
@@ -480,7 +480,7 @@ it("31-2 5–20 MB 的图片：先缩到长边 1600 再送识别，附件传原�
   const { page } = await open(1280, "inv", 数据());
   const 传们: number[] = []; const 识别们: { 型: string; 长: number }[] = [];
   await page.route("**/api/proof-attachments**", (r) => { 传们.push(r.request().postDataBuffer()?.length ?? 0); return r.fulfill({ contentType: "application/json", body: 传成 }); });
-  await page.route("**/api/invoice/ocr", (r) => { 识别们.push({ 型: r.request().headers()["content-type"] ?? "", 长: r.request().postDataBuffer()?.length ?? 0 }); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(认({ 发票号码: 号甲 })) }); });
+  await page.route("**/api/invoice/ocr*", (r) => { 识别们.push({ 型: r.request().headers()["content-type"] ?? "", 长: r.request().postDataBuffer()?.length ?? 0 }); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(认({ 发票号码: 号甲 })) }); });
   await 开表(page);
   // 页面里画一张 2400×2400 的噪点 PNG（> 5 MB），当用户选的文件
   const 原长 = await page.evaluate(async () => {
@@ -562,7 +562,7 @@ it("31-5 原话让财务看到：429 的话、PDF 页数太多；失败后「再
   // 失败 → 再识别一次，同一个文件、不重选
   const 二 = await open(1280, "inv", 数据());
   const 体们: number[] = [];
-  await 二.page.route("**/api/invoice/ocr", (r) => { 体们.push(r.request().postDataBuffer()?.length ?? 0); return 体们.length === 1 ? r.abort("failed") : r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(认({ 发票号码: 号乙 })) }); });
+  await 二.page.route("**/api/invoice/ocr*", (r) => { 体们.push(r.request().postDataBuffer()?.length ?? 0); return 体们.length === 1 ? r.abort("failed") : r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(认({ 发票号码: 号乙 })) }); });
   await 开表(二.page); await 选(二.page, "票丙.png");
   await pw(二.page.getByTestId("invoice-ocr-fail")).toContainText("网络断了");
   await 二.page.getByTestId("invoice-ocr-retry").click();
