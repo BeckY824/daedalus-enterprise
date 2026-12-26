@@ -12,7 +12,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import V from '@/app/(app)/settings/SettingsView';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {查合并台账, 导出合并台账Action} from '@/app/(app)/settings/merge-ledger-actions';
-    window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><div className='shell'><main className='main app-content'><V business={DEFAULT_BUSINESS} {...p} 合并台账={{查:查合并台账,导出:导出合并台账Action}}/></main></div></App>);`);
+    window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><div className='shell'><main className='main app-content' style={{padding:'var(--main-pad, 22px 26px)'}}><V business={DEFAULT_BUSINESS} {...p} 合并台账={{查:查合并台账,导出:导出合并台账Action}}/></main></div></App>);`);
   卡包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import C from '@/app/(app)/settings/ProjectSettingsTab';
@@ -87,11 +87,39 @@ it("T-0267：合并台账横滚到最右，最后一列完整露出（不裁）"
         return { 末右: 末.right, 容右: cr.right, 末宽: 末.width };
       });
       expect(r.末右).toBeLessThanOrEqual(r.容右 + 0.5);
-      expect(r.末宽).toBeGreaterThanOrEqual(130);
+      // T-1091 丙3-1 起「撤回路径」收进展开行，末列是「状态」（列宽 84）
+      expect(r.末宽).toBeGreaterThanOrEqual(84);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
 });
+
+it("长表（T-1091）：滚动前首行不被表头盖住，滚下去后表头贴在筛选条下缘", async () => {
+  for (const w of [1440, 390]) {
+    const { page, errors } = await 开页(browser, 页包, props, w, "?tab=merges");
+    try {
+      await page.addStyleTag({ content: "body{margin:0}" });
+      await page.evaluate(假.replace("[0,1,2]", "Array.from({length:40},(_,i)=>i)"));
+      const 搜 = page.getByRole("searchbox", { name: "按客户名、项目名、确认人或原负责人搜" });
+      await 搜.fill("x"); await 搜.fill("");
+      await page.locator("[data-testid=合并台账] .ant-table-row").nth(39).waitFor();
+      // 线上 antd 的样式可能排在本站样式后面（同权重时它赢）；这里挪到最后，吸顶规则要靠权重而不是靠先后
+      expect(await page.evaluate(() => { const 们 = [...document.querySelectorAll("style[data-css-hash]")]; 们.forEach((e) => document.body.appendChild(e)); return 们.length; }), `${w} antd 样式`).toBeGreaterThan(0);
+      const 量 = () => page.evaluate(() => {
+        const 根 = document.querySelector("[data-testid=合并台账]")!;
+        const th = 根.querySelector("th")!.getBoundingClientRect();
+        return { 头顶: th.top, 头底: th.bottom, 首行顶: 根.querySelector(".ant-table-row")!.getBoundingClientRect().top, 条底: 根.querySelector(".lt-bar")!.getBoundingClientRect().bottom };
+      });
+      const 前 = await 量();
+      expect(前.首行顶, `${w} 滚动前`).toBeGreaterThanOrEqual(前.头底 - 1);
+      await page.locator("[data-testid=合并台账] .ant-table-row").nth(20).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await page.waitForTimeout(300);
+      const 后 = await 量();
+      expect(Math.abs(后.头顶 - 后.条底), `${w} 滚动后 ${JSON.stringify(后)}`).toBeLessThanOrEqual(2);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 60_000);
 
 it("T-0268：外观缩略图选中 = 柔和蓝环（无实线蓝框、有浅蓝晕）", async () => {
   const { page } = await 开页(browser, 页包, props, 1280, "?tab=appearance");

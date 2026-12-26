@@ -49,6 +49,15 @@ describe("放行框带不带原因", () => {
     await 选(page, "同意");
     expect(await 发出的(page, "同意发货")).toMatchObject({ verdict: "同意", reason: "" });
   });
+  it("先发三格带字样，填上后还在", async () => {
+    const page = await 写了原因();
+    await 选(page, "款没到同意先发");
+    const 字样 = () => page.locator(".ship-release label.fin-date").allInnerTexts();
+    expect((await 字样()).map((x) => x.split("\n")[0].trim())).toEqual(["欠多少", "哪天付", "谁追"]);
+    await page.getByLabel("欠多少").fill("12");
+    expect((await 字样()).map((x) => x.split("\n")[0].trim())).toEqual(["欠多少", "哪天付", "谁追"]);
+    await page.close();
+  });
   it("改选先发：不带", async () => {
     const page = await 写了原因();
     await 选(page, "款没到同意先发");

@@ -68,6 +68,7 @@ describe("导入 → 撤回 → 恢复", () => {
 
     const 撤 = await 撤回一批(二, 我);
     expect(撤.留下数).toBe(0);
+    expect(撤.培育撤).toBe(2);
     for (const n of ["示例空着", "示例对不上"]) {
       const c = await 读(n);
       expect(c.pool).toMatchObject({ reason: 无主入池理由 });

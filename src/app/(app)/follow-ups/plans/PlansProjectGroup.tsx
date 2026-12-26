@@ -3,20 +3,16 @@
 import { useContext, useEffect, useState } from "react";
 import { 抽屉里 } from "@/lib/drawer-return";
 import { 项目每批 } from "@/lib/plans-project-light";
-import { Button, Tag, Tooltip } from "antd";
+import { Button } from "antd";
 import { ProjectOutlined } from "@ant-design/icons";
-import { RowLink, UserCell } from "@/components/ui";
+import { TaskList, TaskRow } from "@/components/kit";
 import { fmtDateTime } from "@/lib/utils";
 import { 截止说法 } from "@/lib/deadline";
 import { 下一步时刻, type 存下一步时间 } from "@/components/NextStepTimeButton";
 import type { 项目下一步 } from "./PlansView";
 
-const 标签样式 = { margin: 0 } as const;
-const 图标样式 = { width: 24, display: "inline-flex", justifyContent: "center", color: "var(--text-muted)" } as const;
-const 客户名样式 = { minWidth: 0, overflowWrap: "anywhere" } as const;
-
 /** T-0615：一组「项目下一步」可到上千行：先摆前 100 行，点「再看」加一批。计数各组自己的；父级用 key 绑范围（scope），切「我的 / 全部成员」重挂复位 */
-export default function PlansProjectGroup({ 名 = "", 项目, 看全部, 只有我, 存下一步, 补详情 }: { 补详情?: (keys: string[]) => Promise<{ 项目下一步?: 项目下一步[] }>; 名?: string; 项目: 项目下一步[]; 看全部: boolean; 只有我: boolean; 存下一步?: 存下一步时间 }) {
+export default function PlansProjectGroup({ 名 = "", 项目, 看全部, 只有我, 逾期, 存下一步, 补详情 }: { 补详情?: (keys: string[]) => Promise<{ 项目下一步?: 项目下一步[] }>; 名?: string; 项目: 项目下一步[]; 看全部: boolean; 只有我: boolean; 逾期?: boolean; 存下一步?: 存下一步时间 }) {
   const 记 = useContext(抽屉里);
   const [显示, set显示] = useState(() => 记?.[名] ?? 项目每批);
   const 再看 = () => set显示((n) => { if (记) 记[名] = n + 项目每批; return n + 项目每批; });
@@ -45,28 +41,27 @@ export default function PlansProjectGroup({ 名 = "", 项目, 看全部, 只有�
   }, [缺, 补详情, 项目, 第几次]);
   return (
     <>
-      {摆.map((x) => x.待取 ? (
-        <div key={x.key} className="plan-row plan-row-wait" aria-busy={!没取到}>
-          <span aria-hidden style={图标样式}><ProjectOutlined /></span>
-          <span className="plan-row-m"><span className="plan-row-t">{没取到 ? "没取到" : "正在取…"}</span></span>
-          {没取到 && <Button type="link" size="small" onClick={() => { set补失败(null); set第几次((n) => n + 1); }}>重试</Button>}
-        </div>
-      ) : (
-        <div key={x.key} className="plan-row">
-          <ProjectOutlined aria-hidden style={图标样式} />
-          <span className="plan-row-m">
-            <span className="plan-row-t">{x.下一步 || "下一步"}</span>
-            <span className="plan-row-s">
-              {x.进不了 ? <span style={客户名样式}>{x.项目名}</span> : <RowLink href={x.地址 ?? `/projects/${x.id}`} style={客户名样式}>{x.项目名}</RowLink>}
-              <Tag style={标签样式}>来自项目</Tag>
-            </span>
-          </span>
-          {!只有我 && 看全部 && <UserCell name={x.ownerName} size={22} />}
-          {x.能改下一步 && 存下一步
-            ? <下一步时刻 projectId={x.id} 墙钟={x.墙钟 ?? null} 能改 存={存下一步} className="plan-row-d" />
-            : <Tooltip title={x.有效时刻 ? fmtDateTime(x.有效时刻) : undefined}><span className="plan-row-d">{截止说法(x.有效时刻 ?? x.时间)}</span></Tooltip>}
-        </div>
-      ))}
+      <TaskList label="项目下一步">
+        {摆.map((x) => x.待取 ? (
+          <TaskRow
+            key={x.key} testid={x.key} state="wait" 图标={<ProjectOutlined />} 标题={<span aria-busy={!没取到}>{没取到 ? "没取到" : "正在取…"}</span>}
+            方式={没取到 ? <Button type="link" size="small" onClick={() => { set补失败(null); set第几次((n) => n + 1); }}>重试</Button> : undefined}
+          />
+        ) : (
+          <TaskRow
+            key={x.key}
+            testid={x.key}
+            图标={<ProjectOutlined />}
+            标题={x.下一步 || "下一步"}
+            客户={x.进不了 ? undefined : { href: x.地址 ?? `/projects/${x.id}`, 名: x.项目名 }}
+            方式={[...(x.进不了 ? [x.项目名] : []), "来自项目", ...(!只有我 && 看全部 ? [x.ownerName] : [])].join(" · ")}
+            逾期={逾期}
+            时间={x.能改下一步 && 存下一步
+              ? { 短: <下一步时刻 projectId={x.id} 墙钟={x.墙钟 ?? null} 能改 存={存下一步} className="plan-when" /> }
+              : { 短: 截止说法(x.有效时刻 ?? x.时间), 全: x.有效时刻 ? fmtDateTime(x.有效时刻) : undefined }}
+          />
+        ))}
+      </TaskList>
       {项目.length > 显示 && <Button block type="text" size="small" className="pipe-more" onClick={再看}>再看 {Math.min(项目每批, 项目.length - 显示)} 个项目下一步<span className="pipe-n">还有 {项目.length - 显示}</span></Button>}
     </>
   );

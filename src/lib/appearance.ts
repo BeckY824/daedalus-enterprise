@@ -1,7 +1,7 @@
 /**
  * 外观：这台电脑上的样子（设置 → 外观）。**只换值，不换结构、不动数据，也不影响同事**。
  *
- * 外观只有一套，能换的只有明暗：挂在 <html data-mode> 上，只挂解出来的 light / dark——存的是 system（跟随系统）时
+ * 外观只有一套（浅色是玻璃质感），能换的只有明暗：挂在 <html data-mode> 上，只挂解出来的 light / dark——存的是 system（跟随系统）时
  * 按 prefers-color-scheme 解，系统一换当场跟着换（跟随系统的监听，components/ModeFollow.tsx）。
  * 暗色是一层中性 token 叠在 :root 上，见 src/app/dark.css；tests/dark-mode.test.ts 核对暗色块盖住了根里每个颜色类 token、
  * 正文和浅灰字对比度够。
@@ -9,7 +9,7 @@
  * 存在浏览器本地（localStorage），不进库：外观是「我这台电脑怎么看」，不是团队配置。
  * 首次绘制前由 外观预设脚本 读出来挂上（layout.tsx 的 <head>），否则刷新时会先闪一下默认样子。
  * 以前这份里还存过主题（skin）、底色（paper / paperV），网页毛玻璃另存在 daedalus.webGlass（11-23 起都删了）：
- * 存量的这几项一律不读、不报错，界面照默认那套。
+ * 以及界面质感（surface，12-25 起只剩玻璃）：存量的这几项一律不读、不报错，界面照默认那套。
  */
 
 import { 名单宽预设段 } from "./roster-width";
@@ -57,7 +57,7 @@ export function 听系统明暗(回调: () => void) {
 export function 读外观(raw: string | null | undefined): 外观 {
   let v: { mode?: unknown } = {};
   try {
-    v = (raw ? (JSON.parse(raw) as { mode?: unknown }) : {}) ?? {};
+    v = (raw ? (JSON.parse(raw) as typeof v) : {}) ?? {};
   } catch {
     v = {};
   }

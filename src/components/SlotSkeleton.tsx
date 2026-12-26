@@ -2,8 +2,8 @@
 
 import { createContext, Suspense, useContext } from "react";
 import { usePathname } from "next/navigation";
-import { Skeleton, Card, Row, Col } from "antd";
 import { 详情地址 } from "@/lib/page-fresh";
+import Skeleton from "@/components/Skeleton";
 import CustomerDetailSkeleton from "@/components/CustomerDetailSkeleton";
 import { CustomerRosterSkeleton, ChatPaneSkeleton } from "@/components/RosterSkeleton";
 
@@ -24,7 +24,7 @@ import { CustomerRosterSkeleton, ChatPaneSkeleton } from "@/components/RosterSke
  * - 浏览器后退前进（ACTION_RESTORE 不走 transition）走路由缓存，缓存没了才可能在这里出骨架，和原来一样。
  *
  * 壳给正文、中栏、浮层各包一层 <槽位>，骨架看自己在哪个槽位、要去哪一页：
- *   - 正文：去客户详情摆同形的页头 + 三栏卡，别的页摆通用的那副
+ *   - 正文：去客户详情摆同形的页头 + 三栏卡，别的页摆几条细线
  *   - 中栏：去客户 / 项目详情摆名单骨架栏；去首页且开着 AI 摆对话列表那一栏（同宽、空的，正文不横跳）；别的页没有中栏，什么都不摆
  *   - 浮层：什么都不摆（设置浮层有自己的 loading）
  */
@@ -59,29 +59,13 @@ export default function SlotSkeleton() {
 }
 
 /**
- * 通用的正文骨架。**它自己晚 180ms 才出现**（.app-loading）——
- * 页面在这之前就好了的话，人一眼都看不见它；快的页面闪一下灰块，
- * 比多等那 180ms 更像是出了问题。
+ * 通用的正文占位：外框（壳）不动，正文处只放三条细线，不摆灰卡片（T-1110）。
+ * **它自己晚 180ms 才出现**（.app-loading）——页面在这之前就好了的话，人一眼都看不见它。
  */
 function PageSkeleton({ 灰底 }: { 灰底: boolean }) {
-  const 块 = 灰底 ? "wmod" : undefined;
   return (
     <div className={`app-loading slot-skel${灰底 ? " wmod-page" : ""}`} data-testid="page-skeleton">
-      <Skeleton active paragraph={{ rows: 1 }} className="slot-skel-title" />
-      <Row gutter={[16, 16]}>
-        {[0, 1, 2, 3].map((i) => (
-          <Col xs={24} sm={12} xl={6} key={i}>
-            <Card className={块}>
-              <Skeleton active paragraph={{ rows: 1 }} />
-            </Card>
-          </Col>
-        ))}
-        <Col span={24}>
-          <Card className={块}>
-            <Skeleton active paragraph={{ rows: 8 }} />
-          </Card>
-        </Col>
-      </Row>
+      <Skeleton 行={3} className="slot-skel-title" />
     </div>
   );
 }

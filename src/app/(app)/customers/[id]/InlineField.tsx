@@ -1,5 +1,6 @@
 "use client";
 
+import { 级别下拉 } from "@/components/LevelLetter";
 import DatePicker from "@/components/BusinessDatePicker";
 
 import { useContext, useEffect, useRef, useState } from "react";
@@ -43,6 +44,7 @@ export default function InlineField({
   可清空 = false,
   释义,
   空时横线 = false,
+  级别章 = false,
   显示,
 }: {
   customerId: string;
@@ -65,6 +67,8 @@ export default function InlineField({
    * 「点击填写」那句挪到悬停提示里，点「—」照旧进编辑
    */
   空时横线?: boolean;
+  /** 企业版客户级别：下拉套级别章（D 并进 C）。团队版等级 D 是「唤醒」，不能套 */
+  级别章?: boolean;
   /**
    * 有值时换个样子显示（11-09：企业版电话、邮箱是文字 + 复制键）。
    * 复制键点了只复制、不进编辑（CopyValue 自己拦）；点这一行别处才进编辑
@@ -227,6 +231,7 @@ export default function InlineField({
           // 能清空的下拉第一项是「—」（11-04 用户）：误点了选一个值，能选回没填，不用找那个悬停才出的叉
           options={可清空 && options ? [不填项, ...options] : options}
           {...释义下拉(释义)}
+          {...(级别章 ? 级别下拉 : {})}
           allowClear={可清空}
           onChange={(v?: string) => {
             const 值 = 去不填(v);

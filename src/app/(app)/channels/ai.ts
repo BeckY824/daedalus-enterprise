@@ -1,6 +1,6 @@
 "use server";
 
-import { 风格要求, 话术上限, type 起草风格 } from "@/lib/draft-style";
+import { 风格要求, 话术上限, type 起草风格 } from "@/lib/draft-style"; import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
@@ -75,7 +75,7 @@ async function 起草邀请(input: {
 
   // 推荐人在公海：名字整串是号码的按公海码打（E-628）
   const 推荐人在公海 = customer.referrerCustomer ? (await 在公海的客户们([customer.referrerCustomer.id])).has(customer.referrerCustomer.id) : false;
-  const origin = customer.referrerCustomer ? 公海名打码(customer.referrerCustomer.name, 推荐人在公海) : customer.channel?.name ?? null;
+  const origin = customer.referrerCustomer ? (await 名字打码器()).名(公海名打码(customer.referrerCustomer.name, 推荐人在公海), customer.referrerCustomer.id) : customer.channel?.name ?? null;
   const timeline = customer.followUps.length
     ? customer.followUps
         .map((f) => `- ${dayjs(f.occurredAt).format("MM-DD")} ${FOLLOW_TYPE_MAP[f.type]?.label ?? f.type}：${打(f.content).slice(0, 200)}`)
@@ -84,7 +84,7 @@ async function 起草邀请(input: {
 
   const prompt = `你替销售「${user.name}」起草一条发给已签约${b.customer}的消息（会从微信、WhatsApp 或邮件发出），礼貌地请对方帮忙介绍身边有同样需要的人。落款或自称一律用「${user.name}」，不要编别的名字或机构名。
 
-${b.customer}：${公海名打码(全称或显名(customer), 公)}${customer.grade ? `（${customer.grade}）` : ""}，已签约
+${b.customer}：${(await 名字打码器()).名(公海名打码(全称或显名(customer), 公), input.customerId)}${customer.grade ? `（${customer.grade}）` : ""}，已签约
 ${origin ? `TA 自己当初也是「${origin}」介绍来的，可以自然地借这一点开口` : "TA 是自己找来的，没有推荐人"}
 备注：${(打(customer.remark) || "无").slice(0, 100)}
 最近的跟进记录（新→旧）：

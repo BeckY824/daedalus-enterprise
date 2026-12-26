@@ -8,6 +8,7 @@
  * 提交时按「让这次变动生效的那位的上一级」算好裁定人（objection-core.ts 算裁定人）、通知他们。裁定、撤回属 B 段。
  * 转让发起的通知、记行出任何错只记日志，不往外抛（转让已经成了）。
  */
+import { 名字打码器 } from "./name-mask";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
@@ -190,8 +191,9 @@ export async function 我的异议(userId: string, 现在: Date = new Date()): P
     在公海的客户们(行们.map((r) => r.customerId)),
   ]);
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
+  const 打 = await 名字打码器(userId); // 键叫「对象」，整页打码认不出（T-1099）
   const 转 = (r: (typeof 行们)[number]): 异议行 => ({
-    id: r.id, 类别: r.kind === "项目" ? "项目" : r.kind === 合并异议类 ? "项目合并" : "客户", 对象: 公海名打码(r.targetName, 公海.has(r.customerId)), 状态: r.status, 操作人: 名.get(r.operatorUserId) ?? "", 新负责人: 名.get(r.toOwnerId) ?? "",
+    id: r.id, 类别: r.kind === "项目" ? "项目" : r.kind === 合并异议类 ? "项目合并" : "客户", 对象: 打.名(公海名打码(r.targetName, 公海.has(r.customerId)), r.customerId), 状态: r.status, 操作人: 名.get(r.operatorUserId) ?? "", 新负责人: 名.get(r.toOwnerId) ?? "",
     转让于: r.createdAt.toISOString(), 截止: r.expiresAt.toISOString(), 剩几天: 剩几天(r.expiresAt, 现在), 过期: r.expiresAt < 现在,
     ...(r.reason ? { 理由: r.reason } : {}),
     ...(r.judgeIds ? { 裁定人: 裁们of(r).map((x) => 名.get(x) ?? "").filter(Boolean).join("、") } : {}),
@@ -248,7 +250,7 @@ export async function 提异议(me: { id: string; name: string }, id: unknown, �
       ? `${me.name} 对${对象叫(行.kind)}「${行.targetName}」的合并提了异议，请你裁定（${名.get(行.operatorUserId) ?? ""} 并入了 ${名.get(行.toOwnerId) ?? ""} 的项目）`
       : `${me.name} 对${对象叫(行.kind)}「${行.targetName}」的转让提了异议，请你裁定（${名.get(行.operatorUserId) ?? ""} 转给 ${名.get(行.toOwnerId) ?? ""}）`,
     body: `理由：${话}`,
-    link: "/objections",
+    link: `/objections?j=${行.id}`,
     key: `objection:${行.id}`,
   });
   return { ok: true, 裁定人: 裁.ids.map((x) => 名.get(x) ?? "").filter(Boolean), 角色: 裁.角色 };

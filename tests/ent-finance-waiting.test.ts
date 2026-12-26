@@ -104,7 +104,13 @@ describe("没人处理", () => {
     invalidateSettingsCache();
     expect(await 财务提醒扫一遍(第(14))).toBe(0);
     expect(await 财务提醒扫一遍(第(15))).toBe(0);
-    expect(await 财务提醒扫一遍(第(16))).toBe(5);
+    expect(await 财务提醒扫一遍(第(16))).toBe(4);
+    // 打开前登记的回款不催
+    expect(await 题(财务)).toEqual(五题.filter((t) => !t.startsWith("到账")));
+    // 打开后登记的照催
+    await prisma.entProjectPayment.create({ data: { projectId: 项目id, paidAt: 第(14), currency: "CNY", amount: 200, userId: 销售, createdAt: 第(15) } });
+    await 财务提醒扫一遍(第(17));
+    expect(await 题(财务)).toEqual(五题);
   });
   it("财务名单空着：直接给系统管理员", async () => {
     await setSetting(指定人键, { 财务: [] });

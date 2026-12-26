@@ -131,7 +131,8 @@ describe("设置页给谁看什么", () => {
   const 开 = async (user: unknown) => {
     mocks.user = user;
     忘掉企业版范围();
-    return ((await SettingsBody()) as { props: Record<string, unknown> }).props;
+    // SettingsBody 外面包了「系统管理员提供」，真正发给页面的数据在里面的 SettingsView 上
+    return ((await SettingsBody()) as { props: { children: { props: Record<string, unknown> } } }).props.children.props;
   };
 
   it("带会话身份、「按组织看客户」开着：普通销售、切换视图的管理员、没业务角色的人都数得到自己的，数不到别人的", async () => {

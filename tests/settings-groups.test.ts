@@ -19,7 +19,7 @@ function 走(dir: string, out: string[]) {
 
 describe("设置页 6 组一组一页", () => {
   it("6 组，每个旧 key 都落在某一组：还在的落自己那段，并掉的落并进去的段", () => {
-    expect(组们.map((g) => g.key)).toEqual(["me", "people", "lead", "project", "biz", "data"]);
+    expect(组们.map((g) => g.key)).toEqual(["people", "switches", "lead", "project", "biz", "data", "me"]);
     // 段数不写死：合 main 带进新段（如桌面端）会变；只认不重名、不少于单 2 拆完的 21
     expect(new Set(旧深链们).size).toBe(旧深链们.length);
     expect(旧深链们.length).toBeGreaterThanOrEqual(21);
@@ -40,10 +40,8 @@ describe("设置页 6 组一组一页", () => {
     expect(找到.length).toBeGreaterThanOrEqual(7);
     const 期望: Record<string, string> = { enterprise: "data", org: "people", project: "project", ai: "biz" };
     for (const { 文件, key } of 找到) {
-      const 点 = 落点(key, 全部段, true);
+      const 点 = 落点(key, 全部段);
       expect(点, `${文件} ?tab=${key}`).not.toBeNull();
-      // 旧 key switches（开关总览已删）落「成员与部门」组并打开只看开关，没有自己那一段
-      if (key === "switches") { expect(点!.组, 文件).toBe("lead"); continue; }
       expect(点!.段, 文件).toBe(段新位置[key] ? key : 段别名[key]);
       if (期望[key]) expect(点!.组, `${文件} ?tab=${key}`).toBe(期望[key]);
     }
@@ -52,10 +50,9 @@ describe("设置页 6 组一组一页", () => {
   it("新组 key 也能当 ?tab=；不在场的段 / 不认的 key 落 null（调用方落到第一个可见组第一段）", () => {
     expect(落点("data", 全部段)).toEqual({ 组: "data", 段: null });
     expect(落点("org", 只个人可见段)).toBeNull();
-    // 旧 ?tab=switches：系统管理员落到线索分配组并打开「只看开关」；其他身份落回默认
-    expect(落点("switches", 全部段, true)).toEqual({ 组: "lead", 段: null, 只开关: true });
-    expect(落点("switches", 全部段)).toBeNull();
-    expect(落点("switches", 只个人可见段, true)).toBeNull();
+    // 旧 ?tab=switches：现在就是「功能开关」页；看不到它的身份落回默认
+    expect(落点("switches", 全部段)).toEqual({ 组: "switches", 段: "switches" });
+    expect(落点("switches", 只个人可见段)).toBeNull();
     expect(落点("people", 只个人可见段)).toBeNull();
     expect(落点("乱写", 全部段)).toBeNull();
     expect(落点(null, 全部段)).toBeNull();
@@ -111,7 +108,7 @@ describe("设置页 6 组一组一页", () => {
       // 三个标签框和业务基础是同一张表单、同一个保存，没拆去下拉选项
       "business.sources": "业务与 AI › 业务基础",
       "org.rule.field_perm": "成员与部门 › 谁能看什么",
-      "org.rule.block_meaningless": "项目与公海 › 沟通质量",
+      "org.rule.block_meaningless": "功能开关 › 功能开关",
       "recycle.label": "项目与公海 › 沟通质量",
       "org.stats_start": "成员与部门 › 成员与部门",
       "business.intro": "业务与 AI › 业务基础",
@@ -156,7 +153,7 @@ describe("设置页 6 组一组一页", () => {
     expect(v).not.toContain("跳到Ref.current");
     expect(v).toContain("去Ref.current?.(栏, { 锚: 项.锚, 项id: id, 闪: true })");
     expect(v).toContain("去Ref.current = 去");
-    expect(v).toContain("if (首 && 去(首.key)) window.scrollTo");
+    expect(v).toMatch(/if \(首 && 去\(首\.key\)\) (\{ )?window\.scrollTo/); // 只有 去 放行了才滚回顶
     expect(v).toContain("beforeunload");
     expect(v).toContain('data-testid="set-leave-back"');
     expect(v).toContain('data-testid="set-leave-drop"');

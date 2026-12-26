@@ -1,5 +1,4 @@
 /* 离职交接页顶部：返回、搜索 / 成员筛选（UI-12 2-二-4a）。一行放不下就折行，控件各自一行省略 */
-.ho-back { align-self: flex-start; }
 .ho-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
 .ho-bar .ho-q { flex: 1 1 220px; max-width: 360px; min-width: 0; }
 .ho-bar .ho-who { flex: 0 1 220px; min-width: 0; }
@@ -14,3 +13,12 @@
 .ofb-manual-t { font-size: var(--fs-note); }
 .ofb-manual-pick { width: 240px; }
 .ofb-manual-why { width: 280px; }
+/* 手机：表头收掉，一行一张卡——名字、项目数、接手人各占一行，没有表头挤成竖排 */
+@media (max-width: 767px) {
+  :root:root .ho-table :is(.ant-table-content, table) { display: block; width: 100%; }
+  :root:root .ho-table :is(colgroup, .ant-table-thead) { display: none; }
+  :root:root .ho-table .ant-table-tbody { display: block; }
+  :root:root .ho-table .ant-table-tbody > tr:not(.ant-table-measure-row) { display: block; padding-block: var(--s3); border-bottom: 1px solid var(--line-soft); }
+  :root:root .ho-table .ant-table-tbody > tr > td.ant-table-cell { display: block; width: auto; padding: var(--s1) 0; border: 0; }
+  :root:root .ho-table .ant-table-tbody > tr > td[data-label]::before { content: attr(data-label) " "; color: var(--text-muted); }
+}

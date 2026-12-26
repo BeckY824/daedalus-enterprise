@@ -22,7 +22,7 @@ import { 系统建项目分配方式, type 建给自己记 } from "./self-assign
 import { 看全部 } from "../team-scope";
 import { 看已删 } from "../enterprise/soft-delete-core";
 import { 有低价记录话, 有低价记录的项目 } from "../enterprise/confirmed-payment-guard";
-import { 历史分析来源 } from "./system-created";
+import { 历史分析来源, 补建创建人, 仅记录用的 } from "./system-created";
 import { 项目业务线 } from "../enterprise/assign-line";
 // 项目名用客户显名（11-19 全称选填：全称空着兜简称 / 客户编号，项目名不落成空白）
 import { 全称或显名, 显名列 } from "../enterprise/customer-title";
@@ -49,10 +49,10 @@ export const 算有项目 = {
  */
 export async function 补潜客培育(
   tx: Prisma.TransactionClient,
-  a: { customerId: string; 客户名: string; ownerId: string; creatorId: string; 分配方式?: string },
+  a: { customerId: string; 客户名: string; ownerId: string; creatorId: string; 分配方式?: string; /** 名下有别的项目也建，创建人记 补建创建人（T-0668 导入补建） */ 照建?: boolean },
   记?: 建给自己记,
 ): Promise<string | null> {
-  if (await tx.project.count({ where: { customerId: a.customerId, ...算有项目 } })) return null;
+  if (!a.照建 && (await tx.project.count({ where: { customerId: a.customerId, ...算有项目 } }))) return null;
   const 联系人 = await tx.contact.findFirst({ where: { customerId: a.customerId, isPrimary: true }, select: { id: true } });
   /*
     业务线（X-86 A1，用户 11-01「项目业务线永不为空」；审核 11-18 节点 P2-1）：新项目自己没有线 → 负责人的线 → 内贸，和运行时 项目业务线 读到的一样。
@@ -68,7 +68,7 @@ export async function 补潜客培育(
   const 项目 = await tx.project.create({
     data: {
       name: a.客户名.trim().slice(0, 项目名上限) || "潜客培育", customerId: a.customerId, contactId: 联系人?.id ?? null,
-      ownerId: a.ownerId, creatorId: a.creatorId, amount: 0, currency: 默认币种, bizLine: 项目线,
+      ownerId: a.ownerId, creatorId: a.照建 ? 补建创建人 : a.creatorId, amount: 0, currency: 默认币种, bizLine: 项目线,
       phase: 落.phase, node: 落.node,
       ...新项目默认值(true, { 分配方式, 项目来源: null }),
     },
@@ -126,6 +126,7 @@ export async function 零项目客户补潜客培育(
  * 挂这位客户的潜客培育项目，不再存成不挂项目的沟通。
  *   - 名下有在推（没结局、不在公海）、停在潜客培育的项目：挂最近动过的那个；
  *   - 名下一个项目都没有（算有项目）：照 补潜客培育 建一个再挂（负责人 = 客户负责人，创建人 = 操作人，没给记负责人）；
+ *   - 照建（导入）时前两条里的「在推」只认客户负责人名下的、不认仅记录用的，挑不到就另建；
  *   - 别的（客户不在了、在客户公海里，或名下有项目但没有在推的潜客培育）：回 null，调用方按「没对上项目」办，不替人猜挂哪个。
  * 调用方判断开关和沟通类型：企业版只用项目、要挂项目的类型（待办 / 提醒不用挂）才调
  */
@@ -133,12 +134,16 @@ export async function 沟通挂潜客培育(
   tx: Prisma.TransactionClient,
   customerId: string,
   操作人?: string | null,
-): Promise<{ projectId: string; node: string } | null> {
+  /** 照建（导入对不上项目的沟通，T-0668）：名下有别的项目也建；建出来的打补建记号（不算新建数） */
+  选?: { 照建?: boolean },
+): Promise<{ projectId: string; node: string; 新建?: boolean } | null> {
   return 看全部(async () => {
     const c = await tx.customer.findUnique({ where: { id: customerId }, select: { ...显名列, salesOwnerId: true, pool: { select: { customerId: true } } } });
     if (!c || c.pool) return null;
+    // 照建（T-0668 导入）只认客户负责人自己名下在推的；归别人的、仅记录用的不挂，另建
+    const 只认 = 选?.照建 ? { ownerId: c.salesOwnerId, NOT: 仅记录用的 } : {};
     const 培育 = await tx.project.findFirst({
-      where: { customerId, result: null, pooledAt: null, phase: 第一个节点.phase, node: 第一个节点.node },
+      where: { ...只认, customerId, result: null, pooledAt: null, phase: 第一个节点.phase, node: 第一个节点.node },
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
       select: { id: true, node: true },
     });
@@ -146,14 +151,14 @@ export async function 沟通挂潜客培育(
     // 隐藏潜客培育开着时，暂不分配的补建项目落线索验证（first-node-db.ts 新项目起点）：认验证起点，只认分配方式 = 暂不分配的（已在验证里走过的别的项目不替人猜挂）
     if (await 隐藏潜客培育开着()) {
       const 验证 = await tx.project.findFirst({
-        where: { customerId, result: null, pooledAt: null, phase: 第一个节点.phase, node: 验证起点节点, assignMode: await 分配方式叫法(3, tx) },
+        where: { ...只认, customerId, result: null, pooledAt: null, phase: 第一个节点.phase, node: 验证起点节点, assignMode: await 分配方式叫法(3, tx) },
         orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
         select: { id: true, node: true },
       });
       if (验证) return { projectId: 验证.id, node: 验证.node };
     }
-    const id = await 补潜客培育(tx, { customerId, 客户名: 全称或显名(c), ownerId: c.salesOwnerId, creatorId: 操作人 || c.salesOwnerId });
-    return id ? { projectId: id, node: (await tx.project.findUnique({ where: { id }, select: { node: true } }))?.node ?? 第一个节点.node } : null;
+    const id = await 补潜客培育(tx, { customerId, 客户名: 全称或显名(c), ownerId: c.salesOwnerId, creatorId: 操作人 || c.salesOwnerId, 照建: 选?.照建 });
+    return id ? { projectId: id, node: (await tx.project.findUnique({ where: { id }, select: { node: true } }))?.node ?? 第一个节点.node, 新建: true } : null;
   });
 }
 

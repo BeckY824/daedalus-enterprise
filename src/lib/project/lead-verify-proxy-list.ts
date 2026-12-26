@@ -8,6 +8,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view";
 import { 重复咨询来源 } from "./system-created"; import { 项目不在公海 } from "./pool-cond";
 import { 分段查 } from "../sql-chunk";
@@ -50,6 +51,7 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
   const 空 = { 们: [], 还有: false };
   if (!企业版() || !(await 有在等的代判())) return 空;
   // 看不看得到项目、凭证要按本人的范围算，所以放在 看全部 外面（同 待我复核的）
+  const 客户of = new Map<string, string>();
   const { 行, 还有 } = await 看全部(async () => {
     const 满90 = new Date(现在.getTime() - 90 * 60_000);
     const 在等 = { source: 重复咨询来源, phase: "线索", node: 有效线索节点, result: null, ...项目不在公海, awaitAssignAt: null, deletedAt: null, createdAt: { lte: 满90 } };
@@ -98,6 +100,7 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
       if (!代 || 代.步 === "总管理终判") continue;
       if (出.length === 代判最多列) return { 行: 出, 还有: true };
       const v = p.entLeadVerify;
+      客户of.set(p.id, p.customerId);
       出.push({
         projectId: p.id, 项目: p.name, 负责人: 名.get(p.ownerId) ?? "", 步: 代.步, 更新于: v?.updatedAt ?? p.updatedAt,
         // 只给判这一步要看的：等负责人判定没有前情；复核看初判写的；确认看复核写的
@@ -112,7 +115,8 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
   const 码 = (s: string | null) => s && 通知文字打码(s);
   const 开 = new Set<string>();
   for (const r of 行) if ((await 打得开项目的([me.id], r.projectId)).has(me.id)) 开.add(r.projectId);
-  const 遮好 = 行.map((r): 代判项 => (开.has(r.projectId) ? r : { ...r, 打不开: true, 项目: 通知文字打码(r.项目), 无效原因: 码(r.无效原因), 初判说明: 码(r.初判说明), 复核说明: 码(r.复核说明), 代判: { ...r.代判, 能传凭证: false } }));
+  const 打 = await 名字打码器(me.id); // 打得开的名字按看的人打（T-1099）；在 看全部 外面建
+  const 遮好 = 行.map((r): 代判项 => (开.has(r.projectId) ? { ...r, 项目: 打.名(r.项目, 客户of.get(r.projectId)) } : { ...r, 打不开: true, 项目: 通知文字打码(r.项目), 无效原因: 码(r.无效原因), 初判说明: 码(r.初判说明), 复核说明: 码(r.复核说明), 代判: { ...r.代判, 能传凭证: false } }));
   const 带证 = await 待复核带凭证(me, 遮好);
   return { 们: await 补项目去(me, 带证, (r) => (r.打不开 ? null : r.projectId)), 还有 };
 }

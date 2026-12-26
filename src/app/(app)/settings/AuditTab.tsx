@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Table, Tag, Alert } from "antd";
+import { Table, Tag, Typography, Button, Pagination, type TableProps } from "antd";
+import DataListCards, { 全列手机卡 } from "@/components/DataListCards";
+import type { 列 } from "@/components/DataList";
+import { useNarrow } from "@/lib/roster";
 import { dayjs } from "@/lib/utils";
 import { 明细文字 } from "@/lib/audit-detail";
 import { useBusiness } from "@/lib/business-client";
@@ -117,25 +120,8 @@ export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 
   /** 补画像那条展开后取到的实际可撤态 → 底部「状态」行（audit-ai-detail.ts 状态句） */
   const [撤态, set撤态] = useState<Record<string, string>>({});
   const 报状态 = useCallback((id: string, 句: string) => set撤态((c) => (c[id] === 句 ? c : { ...c, [id]: 句 })), []);
-  return (
-    <>
-              <Alert
-                type="info"
-                showIcon
-                style={{ marginBottom: 14 }}
-                title={导出 ? "谁、什么时候导出了哪张表、多少行" : `${b.customer}等业务数据的修改会记录在这里`}
-                description={导出 ? "每导出一次记一条，展开看当时的筛选条件。只有系统管理员看得到，此处显示最近 200 条。" : 范围 ? "只显示你和你的下属的操作，只能看、不能导出；记录只增不改不删。此处显示最近 200 条。" : "记录只增不改不删，成员被停用或删除后其历史操作仍然保留。此处显示最近 200 条。"}
-              />
-              {查客户 && !导出 && <AuditCustomerFilter 动作叫法={企业动作叫法} />}
-              <Table<AuditRow> data-set-id={导出 ? "exports.table" : "audit.table"}
-                rowKey="id"
-                size="middle"
-                dataSource={全部行}
-                // 留个底：手机上（scroll x=560）内容那列还有 168 宽（560-152-96-144），再扣展开列约 48 后约 120，放不下就在框里横滚；1024 的设置页正文约 670，不滚
-                scroll={{ x: 560 }}
-                pagination={{ pageSize: 20, showSizeChanger: false }}
-                locale={{ emptyText: 导出 ? "还没有人导出过" : "还没有任何操作记录" }}
-                expandable={{
+  // 明细和列：电脑表格、手机卡共用一份
+  const 展开 = {
                   // 明细平时折起来，要追细节时再展开
                   // 内容列一行省略号只露前半句，所以每条都能展开：首行是完整摘要（可折行），其下才是「键：值」明细（11-29 E-541）
                   rowExpandable: (r) => !!(r.summary || r.detail),
@@ -146,9 +132,8 @@ export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 
                       {AI明细行们(r, 撤态[r.id]) ? <div>{AI明细行们(r, 撤态[r.id])!.join("\n")}</div> : 明细文字(r.detail)}
                     </div>
                   ),
-                }}
-                // 时间一行、动作和对象并一格（10-27）：设置弹窗里不用左右拖，内容那列多留宽度
-                columns={[
+  } satisfies TableProps<AuditRow>["expandable"];
+  const 列们: NonNullable<TableProps<AuditRow>["columns"]> = [
                   {
                     title: "时间",
                     dataIndex: "at",
@@ -183,8 +168,41 @@ export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 
                   },
                   // 一行、放不下省略号，悬停看全（11-04 用户：「一行显示不下的用... 但是悬浮要做好」）
                   { title: "内容", dataIndex: "summary", ellipsis: true, render: (v: string) => <span title={v}>{v}</span> },
-                ]}
-              />
+  ];
+  const 窄 = useNarrow("(max-width: 767px)");
+  const [开着, set开着] = useState<string[]>([]);
+  const [页, set页] = useState(1);
+  const 本页 = 全部行.slice((页 - 1) * 20, 页 * 20);
+  // 手机：一条一张卡（列表页同一套手机卡），每列都在、不横着切；明细点「详情」展开
+  const 卡列 = [
+    ...列们,
+    { title: "", key: "act", render: (_: unknown, r: AuditRow) => 展开.rowExpandable(r) ? <Button data-set-id="audit.row.detail" type="link" size="small" className="lt-hit" aria-expanded={开着.includes(r.id)} onClick={() => set开着((c) => (c.includes(r.id) ? c.filter((x) => x !== r.id) : [...c, r.id]))}>{开着.includes(r.id) ? "收起" : "详情"}</Button> : null },
+  ] as unknown as 列<AuditRow>[];
+  const 出卡 = 窄 && 全部行.length > 0;
+  return (
+    <>
+              <Typography.Paragraph type="secondary" style={{ marginBottom: 14 }}>
+                {导出 ? "谁、什么时候导出了哪张表、多少行。" : `${b.customer}等业务数据的修改会记录在这里。`}
+                {导出 ? "每导出一次记一条，展开看当时的筛选条件。只有系统管理员看得到，此处显示最近 200 条。" : 范围 ? "只显示你和你的下属的操作，只能看、不能导出；记录只增不改不删。此处显示最近 200 条。" : "记录只增不改不删，成员被停用或删除后其历史操作仍然保留。此处显示最近 200 条。"}
+              </Typography.Paragraph>
+              {查客户 && !导出 && <AuditCustomerFilter 动作叫法={企业动作叫法} />}
+              {出卡 ? (
+                <div className="audit-cards" data-set-id={导出 ? "exports.table" : "audit.table"}>
+                  <DataListCards<AuditRow> 行={本页} 卡={全列手机卡(卡列, { 名: "at", 节点: "action", 操作: "act" })} 列={卡列} 亮={[]} 去={() => {}} 展开={{ expandedRowKeys: 开着, expandedRowRender: 展开.expandedRowRender }} />
+                  <Pagination current={页} total={全部行.length} pageSize={20} showSizeChanger={false} hideOnSinglePage onChange={set页} />
+                </div>
+              ) : <Table<AuditRow> data-set-id={导出 ? "exports.table" : "audit.table"}
+                rowKey="id"
+                size="middle"
+                dataSource={全部行}
+                // 留个底：手机上（scroll x=560）内容那列还有 168 宽（560-152-96-144），再扣展开列约 48 后约 120，放不下就在框里横滚；1024 的设置页正文约 670，不滚
+                scroll={{ x: 560 }}
+                pagination={{ pageSize: 20, showSizeChanger: false }}
+                locale={{ emptyText: 导出 ? "还没有人导出过" : "还没有任何操作记录" }}
+                expandable={展开}
+                // 时间一行、动作和对象并一格（10-27）：设置弹窗里不用左右拖，内容那列多留宽度
+                columns={列们}
+              />}
       {更早 && !导出 && <AuditFeeMore key={更早?.id} 起点={更早} 追加={追加} />}
     </>
   );

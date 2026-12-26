@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "invoicing-ui", setup(b) {
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(u){window.__去=[...(window.__去||[]),u]},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, "export const 导出核对表Action=async()=>{window.__导=(window.__导||0)+1;return window.__导错?{ok:false,error:window.__导错}:{ok:true,订单数:1450,文件名:'财务核对表-编造.xlsx',表们:[{名:'主表',表头:['客户'],行:[['编造客户']]}]}};export const 勾开票列表=async(id,勾)=>{window.__点=[...(window.__点||[]),[id,勾]];return {ok:true,变了:true}};export const 改开票金额=async(id,值,因)=>{window.__改=[...(window.__改||[]),[id,值,因]];return {ok:true,变了:true}};");
+  stub(/^\.\/actions$/, "export const 导出核对表Action=async()=>{window.__导=(window.__导||0)+1;return window.__导错?{ok:false,error:window.__导错}:{ok:true,订单数:1450,文件名:'财务核对表-编造.xlsx',表们:[{名:'主表',表头:['客户'],行:[['编造客户']]}]}};export const 勾开票列表=async(id,勾,恢复)=>{window.__点=[...(window.__点||[]),恢复?[id,勾,恢复]:[id,勾]];return {ok:true,变了:true}};export const 改开票金额=async(id,值,因)=>{window.__改=[...(window.__改||[]),[id,值,因]];return {ok:true,变了:true}};");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -29,13 +29,13 @@ beforeAll(async () => {
       {id:'c',客户:'编造客户丙',订单号:'编造项目丙',可开票金额:null,已手改:false,合同金额:null,居间费:50,其他费用:null,币种:'CNY',已开票:true,取消不给:'超过 30 天，请找系统管理员'},
     ];
     const 覆盖=window.__覆盖||{};
-    createRoot(document.getElementById('root')).render(<App><InvoicingView 行={覆盖.行||行} 总数={覆盖.总数??3} 页={1} 每页={20} 能勾={true} 有开票金额列={!!覆盖.有列} 能导核对表={!!覆盖.能导} 页签={覆盖.页签} 条件={覆盖.条件||{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
+    createRoot(document.getElementById('root')).render(<App><InvoicingView 行={覆盖.行||行} 总数={覆盖.总数??3} 页={1} 每页={20} 能勾={覆盖.能勾??true} 有开票金额列={!!覆盖.有列} 能导核对表={!!覆盖.能导} 页签={覆盖.页签} 条件={覆盖.条件||{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 条件?: Record<string, string>; 有列?: boolean; 能导?: boolean; 页签?: string }): Promise<{ page: Page; errors: string[] }> {
+async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 条件?: Record<string, string>; 有列?: boolean; 能导?: boolean; 页签?: string; 能勾?: boolean; 卡片?: boolean }): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 宽, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://inv.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='padding:0 16px'></div>" }));
@@ -45,7 +45,11 @@ async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 
   if (!规则?.length) throw new Error("globals.css 里没有 .dl-one-line");
   const 开票规则 = 读全局样式().match(/^\.inv-[^{]*\{[^}]*\}/gm) ?? [];
   const 令牌 = 读全局样式().match(/^\s*--r-(?:card|ctl): [^;]+;/gm) ?? [];
+  // 卡片用例：整份全局样式、什么都不藏，量手机上真看到的那一版
+  if (覆盖?.卡片) { await page.addStyleTag({ content: 读全局样式() }); await page.locator(".dl-cards > li").first().waitFor(); return { page, errors }; }
   await page.addStyleTag({ content: `:root{${令牌.join("")}}\n${[...规则, ...开票规则].join("\n")}` });
+  // ≤767 默认画手机卡片行（表格只藏不卸）；本文件量的是表格里的字和行，关掉卡片露出表格
+  await page.addStyleTag({ content: ".dl-cards{display:none}.dl-cards-on .ant-table{display:block}" });
   if (!覆盖?.行) await page.locator(".ant-table-row").first().waitFor(); else await page.locator(".ant-table-wrapper").first().waitFor();
   return { page, errors };
 }
@@ -68,7 +72,7 @@ for (const 宽 of [1280, 390]) {
   });
 }
 
-it("30 天内的取消键可点、超 30 天的灰着并写原因；点标为已开票调一次动作", async () => {
+it("30 天内的取消键可点、超 30 天的灰着并写原因；点标为已开票直接做、可撤销", async () => {
   const { page, errors } = await 打开(1280);
   const 取消 = page.getByRole("button", { name: "取消已开票标记" });
   expect(await 取消.count()).toBe(2);
@@ -76,10 +80,24 @@ it("30 天内的取消键可点、超 30 天的灰着并写原因；点标为已
   expect(await 取消.nth(1).isDisabled()).toBe(true);
   expect(await 取消.nth(1).getAttribute("title")).toBe("超过 30 天，请找系统管理员");
   await page.getByRole("button", { name: "标为已开票" }).click();
-  // 先出轻确认，没点确认前不调动作（防误触）
-  expect(await page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toBeUndefined();
-  await page.locator(".ant-popover").getByRole("button", { name: "标为已开票" }).click();
+  // T-1101 b2乙：能撤回的事直接做，顶部撤销条里撤（不再先弹气泡）
   await expect.poll(() => page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toEqual([["a", true]]);
+  expect(await page.locator(".ant-popover").count()).toBe(0);
+  const 条 = page.locator("#undo-host");
+  await expect.poll(() => 条.innerText()).toContain("标为已开票，30 天内可取消");
+  await 条.getByRole("button", { name: "撤销" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toEqual([["a", true], ["a", false]]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("取消已开票标记：直接做，撤销条里撤（带「恢复」，原来的开票信息由服务端还原）", async () => {
+  const { page, errors } = await 打开(1280);
+  await page.getByRole("button", { name: "取消已开票标记" }).first().click();
+  const 条 = page.locator("#undo-host");
+  await expect.poll(() => 条.innerText()).toContain("已取消「编造项目乙」的已开票标记");
+  await 条.getByRole("button", { name: "撤销" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __点?: unknown }).__点)).toEqual([["b", false], ["b", true, true]]);
   expect(errors).toEqual([]);
   await page.close();
 });
@@ -264,4 +282,32 @@ it("导出核对表（T-0575）：没给能导就没有这个按钮；给了点�
     expect(errors).toEqual([]);
     await page.close();
   }
+});
+
+for (const 能勾 of [true, false]) it(`390 手机卡片（${能勾 ? "能勾" : "不能勾"}）：开票三个动作按权限看得到、点得到，页面不横滚`, async () => {
+  const { page, errors } = await 打开(390, { 能勾, 卡片: true });
+  const 卡 = page.locator(".dl-cards");
+  const 个数 = async (名: string) => 卡.getByRole("button", { name: 名 }).count();
+  expect([await 个数("标为已开票"), await 个数("改可开票金额"), await 个数("取消已开票标记")]).toEqual(能勾 ? [1, 1, 2] : [0, 0, 2]);
+  expect(await page.locator(".ant-table-row").first().isVisible()).toBe(false);
+  const 不横滚 = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  expect(await 不横滚()).toBe(true);
+  for (const 钮 of await 卡.getByRole("button", { name: /标为已开票|改可开票金额|取消已开票标记/ }).all()) {
+    const 框 = (await 钮.boundingBox())!;
+    expect(框.x >= 0 && 框.x + 框.width <= 390, JSON.stringify(框)).toBe(true);
+  }
+  const 点过 = () => page.evaluate(() => (window as unknown as { __点?: unknown }).__点);
+  await 卡.getByRole("button", { name: "取消已开票标记" }).first().click();
+  await expect.poll(点过).toEqual([["b", false]]);
+  if (能勾) {
+    await 卡.getByRole("button", { name: "改可开票金额" }).click();
+    await page.getByRole("dialog").getByLabel("新的可开票金额").waitFor();
+    await page.getByRole("dialog").getByRole("button", { name: /取\s*消/ }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await 卡.getByRole("button", { name: "标为已开票" }).click();
+    await expect.poll(点过).toEqual([["b", false], ["a", true]]);
+  }
+  expect(await 不横滚()).toBe(true);
+  expect(errors).toEqual([]);
+  await page.close();
 });

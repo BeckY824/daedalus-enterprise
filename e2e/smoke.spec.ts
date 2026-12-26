@@ -301,7 +301,7 @@ test("9. 筛选后导出：行数对得上、中文原样、公式不会被带�
   // 用姓名筛出唯一一条，导出的行数应当跟着筛选走。
   // 工具栏 2026-09-17 起没有「搜索」按钮了（下拉改了就生效，关键词回车生效）
   // 服务端流式出页时，React 揭晓 Suspense 之前会有一份藏着（hidden）的同样内容在 DOM 里，只认看得见的那份
-  const 搜索框 = page.getByPlaceholder("姓名 / 电话 / 公司 / 行业").filter({ visible: true });
+  const 搜索框 = page.getByPlaceholder("姓名 / 电话 / 公司").filter({ visible: true });
   await 搜索框.fill(客户名);
   await 搜索框.press("Enter");
   /**
@@ -367,7 +367,8 @@ test("10. 打错的地址是中文那张 404；旧书签 /reports 是服务端�
 /* J-182：找回密码页原来叫人去「设置管理 → 用户管理」，那地方早就叫「设置 → 成员与部门」了——忘了密码的人照着找不到 */
 test("11. 找回密码页（自部署）指的路是「设置 → 成员与部门」", async ({ page }) => {
   await page.goto("/forgot");
-  await expect(page.locator(".auth-alt").first()).toContainText("设置 → 成员与部门");
+  // 企业版忘记密码页改为请系统管理员重置（T-1110），不再指菜单路径
+  await expect(page.locator("body")).toContainText(企业版 ? "请系统管理员重置" : "设置 → 成员与部门");
   await expect(page.locator("body")).not.toContainText("用户管理");
   await expect(page.locator("body")).not.toContainText("设置管理");
 });

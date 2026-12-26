@@ -19,6 +19,7 @@ import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
 import { 能力 } from "@/lib/capability";
 import { 读否记忆 } from "./dedup-off-pass";
+import { 读未建线索 } from "./unbuilt-record";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 读组织 } from "./org";
 import { notify } from "./notify";
@@ -158,6 +159,23 @@ export async function 客户当前状态(customerId: string, 现在: Date = new 
   return r.状态 === "沉睡" ? "沉睡" : r.状态 === "待回收" || r.状态 === "该进公海" ? "即将回收" : "活跃";
 }
 
+/** 同一号码短时间内再点「是」（换了渠道也一样）会落到同一条撞号记录上：查得到记下的才说记过（渠道建档后谁都不能改，P-删-03），查不到说没记完 */
+export const 重复咨询已记过话 = "这次咨询刚才已经记过一次，这次没有再记；渠道仍是第一次填的那个";
+export const 重复咨询没记完话 = "上一次还在处理或没记完，请过一会儿重新查重核对";
+
+/** 这条撞号点的「是」落下东西没有：重复咨询记录（活跃支）、记在客户 / 项目上的沟通（沉睡支）、待补建记录（手动指定） */
+async function 咨询记下了(我id: string, customerId: string, 撞号时间: Date): Promise<boolean> {
+  // 往前放一个防重窗口：窗口内的上一条会让这次按重复处理、不另写
+  const 起 = new Date(撞号时间.getTime() - 重复提交窗口分钟 * 分钟);
+  return 看全部(async () => {
+    if (await prisma.entRepeatEntry.findFirst({ where: { userId: 我id, customerId, createdAt: { gte: 起 } }, select: { followUpId: true } })) return true;
+    const 我 = await prisma.user.findUnique({ where: { id: 我id }, select: { name: true } });
+    if (我 && await prisma.followUp.findFirst({ where: { customerId, title: `${同号标题}（重复咨询）`, deletedAt: null, createdAt: { gte: 起 }, content: { contains: `录入人：${我.name}\n` } }, select: { id: true } })) return true;
+    const 行们 = await prisma.entDupeHit.findMany({ where: { userId: 我id, customerId, unbuilt: { not: null } }, select: { unbuilt: true } });
+    return 行们.some((h) => 读未建线索(h.unbuilt).some((r) => new Date(r.交的时间).getTime() >= 起.getTime()));
+  });
+}
+
 /**
  * 确认卡的结果记进撞号台账：是 → 确认重复咨询；否 → 理由必填（空白拒收），填理由新建。
  * 只认还没选过（repeatChoice 空）、24 小时内的撞号记录；选过的再调回「已确认过」，不改（先是后否会绕开）；客户已在公海的不用确认
@@ -167,14 +185,19 @@ export async function 记撞号确认(hitId: string, userId: string, 是重复�
   if (!是重复咨询 && !写理由) return { ok: false, error: "选「不是重复咨询」要写清「不是同一客户」的理由" };
   const 行 = await prisma.entDupeHit.findFirst({ where: { id: hitId, userId }, select: { repeatChoice: true, createdAt: true, customerId: true } });
   if (!行) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
-  if (行.repeatChoice) return { ok: false, error: "这条撞号已确认过了，不能再改" };
+  const 过了 = async (前: string | null) => {
+    if (!是重复咨询 || 前 !== "确认重复咨询") return "这条撞号已确认过了，不能再改";
+    return (await 咨询记下了(userId, 行.customerId, 行.createdAt)) ? 重复咨询已记过话 : 重复咨询没记完话;
+  };
+  if (行.repeatChoice) return { ok: false, error: await 过了(行.repeatChoice) };
   if (现在.getTime() - 行.createdAt.getTime() > 撞号确认有效小时 * 3600_000) return { ok: false, error: "这条撞号记录已过期，请重新查重" };
   if ((await 客户当前状态(行.customerId, 现在)) === "公海") return { ok: false, error: "这位客户已在公海，不用确认，按公海领取 / 分配走" };
   const n = await prisma.entDupeHit.updateMany({
     where: { id: hitId, userId, repeatChoice: null },
     data: { repeatChoice: 是重复咨询 ? "确认重复咨询" : "填理由新建", repeatReason: 是重复咨询 ? null : 写理由.slice(0, 500) },
   });
-  return n.count ? { ok: true } : { ok: false, error: "这条撞号已确认过了，不能再改" };
+  if (n.count) return { ok: true };
+  return { ok: false, error: await 过了((await prisma.entDupeHit.findFirst({ where: { id: hitId }, select: { repeatChoice: true } }))?.repeatChoice ?? null) };
 }
 
 /** 同一触发人对同一客户的重复咨询幂等窗口（分钟） */
