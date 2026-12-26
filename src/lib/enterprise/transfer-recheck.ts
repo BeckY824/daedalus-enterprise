@@ -36,12 +36,15 @@ async function 挂移交前复核(tx: Prisma.TransactionClient, 们: readonly { 
   if (们.some((c) => 现.get(c.id)?.salesOwnerId !== c.salesOwnerId)) throw new 整批超上限(刚换人没转话);
 }
 
+export const 接手人刚停用话 = "接手人刚被停用了，这次没发起，请另选接手人";
+
 export type 挂上的 = { id: string; from: string; customerIds: string[] };
 
 /** 按原负责人一人一行记待确认的移交；已经在另一笔交接里的跳过（已在 = 几位）。复核、查、写在同一笔事务里 */
 export function 挂移交(发起人: string, 候选: readonly { id: string; salesOwnerId: string }[], to: string, reason: string | null): Promise<{ ok: true; 值: { 发起: 挂上的[]; 已在: number } } | { ok: false; 超: string }> {
   return 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
     await 挂移交前复核(tx, 候选);
+    if (!(await tx.user.findUnique({ where: { id: to }, select: { active: true } }))?.active) throw new 整批超上限(接手人刚停用话);
     const 已在 = await 交接中的客户(候选.map((c) => c.id), tx);
     const 按人 = new Map<string, string[]>();
     for (const c of 候选) if (!已在.has(c.id)) 按人.set(c.salesOwnerId, [...(按人.get(c.salesOwnerId) ?? []), c.id]);

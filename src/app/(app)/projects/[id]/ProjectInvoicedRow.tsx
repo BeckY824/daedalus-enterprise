@@ -25,7 +25,7 @@ export default function ProjectInvoicedRow({ 格, 忙, 问, 行属性, 键, 全�
   // 浮层打开时焦点进框（框本身可聚焦：最近几条全是文字时框里没有别的落点）
   const 进框 = (el: HTMLDivElement | null) => { if (el && !el.contains(document.activeElement)) window.requestAnimationFrame(() => el.focus({ preventScroll: true })); };
   return (
-    <div {...行属性} data-testid="proj-invoiced">
+    <div data-half="" {...行属性} data-testid="proj-invoiced">
       <span {...键}>已开票</span>
       {格.按金额 ? (
         <span className="proj-one" data-testid="proj-invoiced-state">{格.勾了 ? "已开票" : "未开票"}{发票跳 && <Button type="link" size="small" className="pi-jump" data-testid="invoiced-cell-jump" aria-label="已开票金额取自发票合计，去发票卡" onClick={发票跳}>取自发票</Button>}</span>

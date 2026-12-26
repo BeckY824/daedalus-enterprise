@@ -5,7 +5,7 @@ import { useSettingsNote } from "./InlineNote";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Table, Button, Space, Tag, Modal, Form, Select, Row as 行, Alert, Typography, Grid, Popover, Tooltip, type TableColumnsType as ColumnsType } from "antd";
-import { PlusOutlined, EditOutlined, StopOutlined, UndoOutlined, SafetyCertificateFilled, SafetyCertificateOutlined, SettingOutlined } from "@ant-design/icons";
+import { PlusOutlined, EditOutlined, StopOutlined, UndoOutlined, SafetyCertificateFilled, SafetyCertificateOutlined, SettingOutlined } from "@/components/icons";
 import { UserCell } from "@/components/ui";
 import { ROLES } from "@/lib/constants";
 import { useBusiness } from "@/lib/business-client";
@@ -13,6 +13,7 @@ import { 外贸订单 } from "@/lib/business-config";
 import type { SessionUser } from "@/lib/auth";
 import { deactivateUser, reactivateUser, 停用清点, 批量停用 } from "./actions";
 import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words";
+import { 停用转让后果 } from "@/lib/enterprise/offboard-void-words";
 import { 设不管设置, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
 import { 按部门分组 } from "@/lib/enterprise/settings-page";
@@ -191,6 +192,7 @@ export default function MembersTab({
     }
     const 合 = 各.reduce((和, x) => (x && x.ok ? { 客户: 和.客户 + x.原地.客户, 项目: 和.项目 + x.原地.项目 } : 和), { 客户: 0, 项目: 0 });
     const 录音 = 各.some((x) => x && x.ok && x.录音 < 0) ? -1 : 各.reduce((和, x) => 和 + (x && x.ok ? x.录音 : 0), 0); // -1 = 有一位没数出来
+    const 作废 = new Set(各.flatMap((x) => (x && x.ok ? x.作废转让 ?? [] : []))).size;
     // PR9：停用成员 = 后果框（P-界面-40），清点结果放补充里；没成的原因写在框里
     void 问后果({
       题: `停用 ${们.length} 位成员`,
@@ -198,6 +200,7 @@ export default function MembersTab({
       后果: [
         { 标: "登不上", 级: "危", 话: "停用后这几位登不上，也不再出现在负责人、分配下拉里" },
         { 标: "名下不动", 级: "警", 话: "名下的客户、项目原地不动，到「项目 → 离职交接」里交给接手人" },
+        ...停用转让后果(作废),
         ...停用录音后果(录音),
         { 标: "能恢复", 话: "在成员列表里点恢复可以再启用" },
       ],
@@ -235,6 +238,7 @@ export default function MembersTab({
         后果: [
           { 标: "登不上", 级: "危", 话: `停用后「${r.name}」登不上，也不再出现在负责人、分配下拉里` },
           { 标: "名下不动", 级: "警", 话: "名下的客户、项目原地不动，到「项目 → 离职交接」里交给接手人" },
+          ...停用转让后果(清.作废转让?.length ?? 0),
           ...停用录音后果(清.录音),
           { 标: "能恢复", 话: "在成员列表里点恢复可以再启用" },
         ],
@@ -407,7 +411,7 @@ export default function MembersTab({
           dataIndex: "role",
           width: 90,
           render: (v: string) => (
-            <Tag color={v === "ADMIN" ? "red" : v === "MANAGER" ? "blue" : "default"} style={{ margin: 0 }}>
+            <Tag color={v === "ADMIN" ? "geekblue" : v === "MANAGER" ? "blue" : "default"} style={{ margin: 0 }}>
               {ROLES.find((r) => r.value === v)?.label ?? v}
             </Tag>
           ),

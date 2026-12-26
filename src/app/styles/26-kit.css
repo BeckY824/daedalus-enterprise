@@ -1,0 +1,220 @@
+/* 公用件（UI-1226，components/kit/）。不加新颜色变量 */
+
+/* 数字条：一条、细竖线分开。每项左沿外画线，整排往左挪出一格、外层裁掉：折行后每行第一项也不带线 */
+.kit-metrics { overflow: hidden; }
+.kit-metrics-l { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); row-gap: var(--s4); margin: 0 0 0 calc(-1 * var(--s4)); padding: 0; list-style: none; }
+.kit-metric { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 2px var(--s4); }
+/* 分隔细线画在本格左沿外侧，不占左边框；每行第一格的线落在外面被裁掉 */
+.kit-metric::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: 1px; background: var(--line-soft); }
+.kit-metric-k { display: inline-flex; align-items: center; gap: var(--s1); font-size: var(--fs-note); color: var(--text-muted); }
+.kit-metric-k .sc-info { position: relative; z-index: 1; }
+.kit-metric[data-on] .kit-metric-k { font-weight: var(--fw-strong); color: var(--ink); }
+.kit-metric-v { max-width: 100%; padding: 0; border: 0; background: none; font-family: inherit; font-size: var(--fs-num); font-weight: var(--fw-strong); color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kit-metric-go { cursor: pointer; }
+/* 整格可点 */
+.kit-metric-go::after { content: ""; position: absolute; inset: 0; }
+.kit-metric:has(.kit-metric-go:hover) .kit-metric-v { color: var(--brand); }
+.kit-metric[data-tone="逾期"] .kit-metric-v { color: var(--danger-text); }
+.kit-metric[data-tone="留意"] .kit-metric-v { color: var(--warning-text); }
+.kit-metric[data-tone="淡"] .kit-metric-v { color: var(--text-muted); font-weight: var(--fw-regular); }
+.kit-metric-n { font-size: var(--fs-note); color: var(--text-muted); }
+@media (max-width: 767px) { .kit-metrics-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 清单行。行的左右内边距 --kit-row-pad（抽屉里 16，直接写在纸上的可改 0） */
+:root:root .kit-group { margin: 0; padding: var(--s3) var(--kit-row-pad, var(--s4)) var(--s1); font-size: var(--fs-note); font-weight: inherit; color: var(--text-muted); }
+:root:root .kit-rows { margin: 0; padding: 0 0 var(--s1); list-style: none; }
+:root:root .kit-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px var(--kit-row-pad, var(--s4)); }
+:root:root .kit-row:hover { background: var(--row-hover); }
+:root:root .kit-row-done, :root:root .kit-row-ic { flex: none; width: 32px; height: 32px; margin-top: -3px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+:root:root .kit-row-done { border: 0; background: none; cursor: pointer; }
+:root:root .kit-row-done:disabled { opacity: .5; cursor: default; }
+:root:root .kit-row-ck { box-sizing: border-box; width: 22px; height: 22px; border: 1.5px solid var(--text-faint); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: transparent; }
+:root:root .kit-row-done:is(:hover, :focus-visible):not(:disabled) .kit-row-ck { background: var(--brand); border-color: var(--brand); color: var(--on-ink); }
+:root:root .kit-row-main { display: grid; flex: 1; min-width: 0; gap: 2px; }
+:root:root .kit-row-top { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
+:root:root .kit-row-title { flex: 1; min-width: 0; font-weight: var(--fw-strong); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 767px) { :root:root .kit-row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; } }
+:root:root .kit-row-meta a.kit-row-same { color: var(--text-muted); }
+/* 同一项目连着几条：打头那条名字用正文色，后几条的「写淡」才分得出来；单条的下一行照旧是淡字 */
+:root:root .kit-row:has(+ .kit-row .kit-row-same) .kit-row-meta a:not(.kit-row-same) { color: var(--ink); }
+:root:root .kit-row-meta { font-size: var(--fs-note); color: var(--text-muted); min-width: 0; }
+:root:root .kit-row-when { flex: none; font-size: var(--fs-min); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+:root:root .kit-row[data-over] .kit-row-when { color: var(--danger-text); }
+@media (max-width: 767px) { :root:root .kit-row-done, :root:root .kit-row-ic { width: var(--hit-touch); height: var(--hit-touch); margin: -9px -6px; } :root:root .kit-row { padding-block: 12px; } }
+
+/* 行内动作（时间左边）：电脑悬停 / 键盘聚焦才出；手机和触屏常显「…」，点了才摊开。就地确认问句展开时整块掉到下一行 */
+:root:root .kit-row-act { flex: none; display: inline-flex; align-items: center; gap: var(--s1); }
+:root:root .kit-row-more { display: none; }
+:root:root .kit-row-acts { display: inline-flex; align-items: center; gap: var(--s3); opacity: 0; }
+:root:root .kit-row:is(:hover, :focus-within) .kit-row-acts, :root:root .kit-row-acts:has(.inlc-ask) { opacity: 1; }
+:root:root .kit-row-acts button:not(.ant-btn) { padding: 0; border: 0; background: none; font: inherit; font-size: var(--fs-note); color: var(--act); cursor: pointer; }
+:root:root .kit-row-acts button:not(.ant-btn)[data-danger] { color: var(--danger-text); }
+:root:root .kit-row-top:has(.inlc-ask) { flex-wrap: wrap; }
+:root:root .kit-row-act:has(.inlc-ask) { order: 2; flex: 0 0 100%; justify-content: flex-end; }
+@media (hover: none), (max-width: 767px) {
+  :root:root .kit-row-more { display: inline-flex; align-items: center; justify-content: center; width: var(--hit-touch); height: var(--hit-touch); margin: -12px 0; padding: 0; border: 0; background: none; color: var(--text-muted); font: inherit; cursor: pointer; }
+  :root:root .kit-row-acts { display: none; }
+  :root:root .kit-row-act[data-open] .kit-row-acts, :root:root .kit-row-acts:has(.inlc-ask) { display: inline-flex; opacity: 1; }
+  :root:root .kit-row-acts button:not(.ant-btn) { min-height: var(--hit-touch); min-width: var(--hit-touch); margin: -12px 0; }
+  :root:root .kit-row-top:has(.kit-row-act[data-open]) { flex-wrap: wrap; }
+  :root:root .kit-row-act[data-open] { order: 2; flex: 0 0 100%; justify-content: flex-end; padding-top: var(--s2); }
+}
+
+/* 纸面分组：组与组 24、标题到内容 12 */
+.kit-sec + .kit-sec { margin-top: var(--s5); }
+.kit-sec-h { display: flex; align-items: center; gap: var(--s2); min-width: 0; margin-bottom: var(--s3); padding-bottom: var(--s2); border-bottom: 1px solid var(--line-soft); }
+.kit-sec-h h2 { margin: 0; min-width: 0; font-size: var(--fs-section); font-weight: var(--fw-strong); color: var(--ink); }
+.kit-sec-n { font-size: var(--fs-note); color: var(--count-fg); font-variant-numeric: tabular-nums; }
+.kit-sec-a { margin-left: auto; flex: none; }
+
+/* 页头里的返回：单独一行、在标题上面 */
+.page-head-back { display: flex; margin-bottom: var(--s1); }
+
+/* 抽屉壳：电脑浮起（离窗口边 8、四角 --r-pop），手机全屏。遮罩见 13-ai-float-cd.css 的 .side-drawer */
+@media (min-width: 768px) { :root:root .side-drawer.kit-drawer.ant-drawer-right .ant-drawer-content-wrapper { top: 8px; bottom: 8px; right: 8px; border-radius: var(--r-pop); overflow: hidden; } }
+:root:root .kit-drawer .ant-drawer-header { padding: 12px 16px; }
+:root:root .kit-drawer .ant-drawer-title { white-space: nowrap; }
+
+/* 抽屉和弹窗贴底的按钮条（UI-1226 己丁）：通到容器两边和底边，容器那一侧的下内边距收掉（不然内容从下面露出来）；
+   底色是浮层底叠在纸色上：和面板一个色，又不透（底下滚过的字看不见） */
+:root:root :is(.ant-modal-container:has(.cr-foot), .ant-drawer-body:has(.member-drawer-foot)) { padding-bottom: 0; }
+:root:root :is(.ant-modal-container .cr-foot, .ant-drawer-body .member-drawer-foot) { margin-inline: calc(-1 * var(--s5)); padding: var(--s3) var(--s5) calc(var(--s3) + env(safe-area-inset-bottom, 0px)); border-radius: 0 0 var(--r-card) var(--r-card); background: linear-gradient(var(--pop-bg), var(--pop-bg)), var(--panel); }
+:root:root .ant-drawer-body .member-drawer-foot { z-index: 1; }
+
+/* 条件条 FilterChip：和旁边的筛选框一个样（同高、同字号、同圆角），细边、不铺底 */
+:root:root .ant-tag.kit-chip { display: inline-flex; align-items: center; gap: var(--s2); box-sizing: border-box; height: var(--ctl-h); max-width: 100%; min-width: 0; margin: 0; padding-inline: var(--s3); border: 1px solid var(--field-line); border-radius: var(--r-ctl); background: transparent; color: var(--ink); font-size: var(--fs-body); white-space: nowrap; }
+:root:root .kit-chip > span:not(.ant-tag-close-icon) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root:root .kit-chip .ant-tag-close-icon { position: relative; flex: none; margin: 0; color: var(--text-muted); cursor: pointer; }
+:root:root .kit-chip .ant-tag-close-icon:hover { color: var(--brand); }
+/* 手机筛选行里的框是 44 高，条件条同高 */
+@media (max-width: 767px) { :root:root .list-bar .ant-tag.kit-chip { height: var(--hit-touch); } }
+@media (max-width: 767px) { :root:root .kit-chip .ant-tag-close-icon::after { content: ""; position: absolute; top: 50%; left: 50%; width: var(--hit-touch); height: var(--hit-touch); transform: translate(-50%, -50%); } }
+/* 分组名和 ⓘ 隔开（跟进计划「逾期 ⓘ」） */
+.kit-sec-h h2 > .sc-info { margin-left: var(--s1); }
+
+/* 手机列表页头三行（UI-1226 丑四，客户、公海）：标题＋新建 / 页签 / 搜索＋筛选＋排序＋选择；其余筛选项在底部面板（components/kit/FilterSheet） */
+@media (max-width: 767px) {
+  :root:root .page-head:has(.cust-scope) > :first-child,
+  :root:root .page-head:has(.cust-scope) > :first-child > .page-head-t { display: contents; }
+  :root:root .page-head:has(.cust-scope) { column-gap: var(--s2); }
+  :root:root .page-head:has(.cust-scope) .page-head-a { order: 1; margin-left: auto; }
+  :root:root .page-head:has(.cust-scope) .cust-scope { order: 2; flex: 0 1 auto; margin-right: 100%; }
+  :root:root .page-head:has(.cust-scope) .page-head-a .ant-btn { min-height: var(--hit-touch); }
+  :root:root .list-bar.list-bar-m { flex-wrap: wrap; align-items: center; gap: var(--s2); }
+  .list-bar-m > .list-bar-gap { display: none; }
+  :root:root .list-bar-m > :is(.ant-space, .pool-bar) { flex: 1 1 0; min-width: 0; }
+  /* 客户页原有规则让这一组独占一行（15-cust-list），合行时收回 */
+  :root:root .cu-morph-wrap .list-bar.list-bar-m > .ant-space { order: 0; flex: 1 1 0; }
+  :root:root .list-bar-m > .ant-space { column-gap: var(--s2); row-gap: var(--s2); }
+  /* .list-bar 写两遍：要盖过 15-cust-list-la-lb 的 flex: 1 1 200px，不然「筛选（1）」一变宽就把自己挤到第二行、表格往下跳 */
+  :root:root .list-bar.list-bar-m > .ant-space > .ant-space-item:has(> .ant-input-affix-wrapper) { flex: 1 1 0; min-width: 0; }
+  :root:root .list-bar-m .pool-fl { order: 0; flex: 1 1 0; } /* .pool-bar 不占盒子，这里写满行会把排序钮挤到第二行 */
+  :root:root .list-bar-m .pool-fl > .ant-input-affix-wrapper { flex: 1 1 0; min-width: 0; }
+  :root:root .list-bar-m > .ant-space > .ant-space-item > .ant-input-affix-wrapper.fp-search { min-width: 100%; }
+  :root:root .list-bar-m .ant-input-affix-wrapper,
+  :root:root .list-bar-m .filter-sheet-btn,
+  :root:root .list-bar-m > .dl-sort-bar > .ant-btn { min-height: var(--hit-touch); }
+  :root:root .list-bar-m > .dl-sort-bar { flex: none; margin: 0; align-items: center; }
+  :root:root .list-bar-m > .dl-sort-bar > .dl-sort-btn { min-width: var(--hit-touch); }
+  /* 勾选中多一颗「全选本页」，这一组自己占一行 */
+  :root:root .list-bar-m > .dl-sort-bar:has(.dl-pick-all) { flex: 1 0 100%; }
+}
+.filter-sheet .ant-drawer-content-wrapper { max-height: 80vh; }
+.filter-sheet .ant-drawer-section { max-height: 80vh; border-radius: var(--r-pop) var(--r-pop) 0 0; }
+.filter-sheet-body { display: flex; flex-direction: column; gap: var(--s3); }
+:root:root .filter-sheet-body > :is(.filter-sheet-item) > *,
+:root:root .filter-sheet-body > :is(.ant-btn, .ant-select) { min-width: 100%; }
+:root:root .filter-sheet-body :is(.ant-btn, .ant-select, .ant-picker, .ant-input-affix-wrapper, .ant-segmented-item-label) { min-height: var(--hit-touch); }
+.filter-sheet-body .ant-segmented-item-label { line-height: var(--lh); align-content: center; }
+.filter-sheet-body .list-view-seg:empty { display: none; }
+.filter-sheet-body .qc-save-t { display: inline; } /* 面板里整行宽，只剩一个图标认不出是「存为常用」 */
+
+/* ── 手机卡片行（联系人、渠道、重复客户处理） ── */
+.dl-card-name > .ct-card-name { display: flex; align-items: center; gap: var(--s2); }
+.ct-card-name > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ct-card-name > .ant-tag { flex: none; margin: 0; }
+/* 卡片里的长标签（渠道属性）换行，不把页面撑宽 */
+.dl-card-extra .ant-tag { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* 两个标签并排放不下时后一个换到下一行，不把每个都压成两行字 */
+.dl-card-extra .chan-tags { flex-wrap: wrap; min-width: 0; }
+/* 渠道一张卡字段多：两项一排 */
+@media (max-width: 767px) {
+  .chan-list .dl-card { display: flex; flex-wrap: wrap; column-gap: var(--s3); }
+  .chan-list .dl-card > :is(.dl-card-top, .dl-card-meta) { flex: 1 0 100%; }
+  .chan-list .dl-card > .dl-card-more { flex: 1 0 100%; height: var(--hit-touch); }
+  .chan-list .dl-card > .dl-card-extra { flex: 1 1 calc(50% - var(--s3)); align-content: flex-start; }
+  /* 名字是链接时（开票）：名字那格会裁掉伸出去的热区，让链接这一行本身高 44，负外边距收回，看着不变 */
+  .dl-card-name:has(> a) { margin-block: -12px; }
+  .dl-card-name > a { line-height: var(--hit-touch); }
+}
+/* 手机筛选条：框和下拉一律 44；没在用的「重置」不占一行；联系人三个框一行一个（占位字露全）；渠道分组榜收起的页不撑高、组间距 24 */
+@media (max-width: 767px) {
+  :root:root .list-bar :is(.ant-input-affix-wrapper, .ant-select, .ant-picker, [data-cf-more]) { min-height: var(--hit-touch); }
+  /* 有常用筛选的条例外：收掉的话套上条件时「重置」冒出来会把别的框挤换行（T-0938） */
+  :root:root .list-bar:not(:has(.qc-save)) .ant-space-item:has(> .list-reset.is-off) { display: none; }
+  :root:root .list-bar .list-reset { min-height: var(--hit-touch); }
+  .ct-list .list-bar .ant-space, .ct-list .list-bar .ant-space-item { width: 100%; }
+  .ct-list .list-bar .ant-space-item > * { min-width: 100%; }
+  :root:root .chan-dash .chan-dash-pane.is-off { display: none; }
+  :root:root .chan-list .list.list-wmod { padding-top: var(--s2); }
+  :root:root .chan-list .chan-list-head { min-height: 0; }
+}
+/* 手机上没有悬停看全文：说明句写全 */
+@media (max-width: 767px) { .ls-ld-note { white-space: normal; } }
+/* 手机上没有悬停看全文：卡片里写完整，操作钮放不下就换行 */
+.at-cards .ls-ub-one { white-space: normal; overflow-wrap: anywhere; }
+.at-cards .ant-space { flex-wrap: wrap; }
+
+/* ── 手机点击区补到 --hit-touch（顶栏、客户页、首页的见 18-nav-mobile.css）。只用伪元素撑热区，看上去的大小不变；
+   以上下撑为主：左右常挨着别的钮。行距装不下两个热区的地方把行距留够，相邻热区不重叠 ── */
+@media (pointer: coarse) and (max-width: 767px) {
+  :root:root :is(.plans-back, .back-to-list, .ant-modal-footer > .ant-btn, .ant-modal-body .ant-btn-link, .ant-drawer-close, .page-head .ant-btn, .list-bar .ant-btn, .bar-space .ant-btn, .sc-bar-act .sc-act, .auth-form .ant-btn[type="submit"], .csq-chip, .dl-card .ant-btn, .dl-card a, .dl-card [role="button"], .set-only-row) { position: relative; }
+  :root:root :is(.plans-back, .back-to-list, .ant-modal-footer > .ant-btn, .ant-modal-body .ant-btn-link, .ant-drawer:not(.kit-drawer) .ant-drawer-close, .page-head .ant-btn, .list-bar .ant-btn, .bar-space .ant-btn, .sc-bar-act .sc-act, .auth-form .ant-btn[type="submit"], .csq-chip, .dl-card .ant-btn, .dl-card a, .dl-card [role="button"], .set-only-row, .ant-modal-close)::after {
+    content: ""; position: absolute; inset-inline: 0; inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
+  }
+  /* 关闭钮是方的，左右一起撑；它自己本来就是 absolute */
+  :root:root .ant-modal-close::after { inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2)); }
+  /* 上下两排钮：热区各往外多 6，行距留 12 */
+  :root:root :is(.page-head, .list-bar, .bar-space) .ant-space, :root:root .bar-space.ant-space { row-gap: var(--s3); }
+  /* 胶囊 28 高、上下各撑 8：行距留 16 */
+  :root:root .csq-chips { row-gap: var(--s4); }
+  /* 卡片里能点的那一行自己留够高，上下两行的热区不互抢 */
+  :root:root .dl-card-extra:has(a, button, [role="button"]) { min-height: var(--hit-touch); }
+  /* 小字旁的口径 ⓘ：自己就是 44 见方，不借旁边数字链接的地方 */
+  :root:root .dl-card-extra > i:has(> .sc-info) { display: inline-flex; align-items: center; }
+  :root:root .dl-card-extra > i > .sc-info { min-width: var(--hit-touch); min-height: var(--hit-touch); justify-content: center; }
+  /* 漏斗的数字：下面 26px 就是另一条链接，热区往上多撑、往下少撑 */
+  :root:root .chan-dash-fun-link { position: relative; }
+  :root:root .chan-dash-fun-link::after { content: ""; position: absolute; inset: -17px -8px -8px; }
+  :root:root .set-nav-i { min-height: var(--hit-touch); }
+
+  /* 通用件一处撑到 44：钮、下拉、翻页、清除叉、面板头部钮等。钮和下拉自带定位，不在这里改 position。
+     客户页的钮除外：18-nav-mobile 那条左右也撑到 44，这里的 inset-inline: 0 盖上去 24 宽的图标钮就点不准 */
+  :root:root :is(.seg-pill-i, .dock-b, .dock-ctx-x, .dock-x, .member-name-btn, .copy-val-b, .proj-inline-pen, .dt-sum, .chan-num, .sc-info, .btodo-col-more, .chan-todo-go, .chan-dash-fun-pool, .member-drawer-stats a, .ant-pagination-item, .ant-pagination-prev, .ant-pagination-next, .ant-segmented-item, .ant-tabs-tab, .ant-input-clear-icon, .m-top-logo) { position: relative; }
+  :root:root :is(.ant-btn:not(.ant-float-btn, .rec-page *), .ant-select, .seg-pill-i, .dock-b, .dock-ctx-x, .dock-x, .member-name-btn, .copy-val-b, .proj-inline-pen, .dt-sum, .chan-num, .btodo-col-more, .chan-todo-go, .chan-dash-fun-pool, .member-drawer-stats a, .ant-pagination-item, .ant-pagination-prev, .ant-pagination-next, .ant-tabs-tab)::after,
+  :root:root .ant-segmented-item::before {
+    content: ""; position: absolute; inset-inline: 0; inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
+  }
+  /* 方的小图标：左右一起撑（清除叉、顶部图标、ⓘ） */
+  :root:root :is(.ant-select-clear, .ant-input-clear-icon, .m-top-logo, .kit-metric-k > .sc-info)::after {
+    content: ""; position: absolute; inset: min(0px, calc((100% - var(--hit-touch)) / 2));
+  }
+  /* 自己带 overflow: hidden 的文字链接，伪元素会被裁：用内边距撑、负外边距吃回去，版面不动 */
+  :root:root :is(.rec-task-t, .chan-name, .ls-ho-name > a, .cust-link-t > a) { display: block; padding-block: 11px; margin-block: -11px; }
+  /* 上下两排下拉 / 钮：行距留 12，热区不互抢 */
+  :root:root :is(.ls-ho-filter, .ls-ho-silence) { row-gap: var(--s3); }
+  /* 「去补录」在 14-cust-detail-d 有一条指针用的旧热区（定高 + 上移半个身子）：这里收掉，不然全伸到上面那行 */
+  :root:root button.chan-todo-go::after { height: auto; transform: none; }
+  /* 撑出去的上下各 12 留在自己这一行里，不盖上面的字和下面那格 */
+  :root:root .chan-dash-todo:has(.chan-todo-go) { padding-block: var(--s3); }
+  /* 看得见的框优先于邻居撑出去的热区：下拉的内容层（也让多选标签的 × 露在整框热区上面）和各种输入框垫高一层 */
+  :root:root .ant-select-content { z-index: 1; }
+  :where(input.ant-input, textarea.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker):where(:not(.ant-input-affix-wrapper > *)) { position: relative; z-index: 1; }
+  /* 垫高以后，吸顶 / 吸底的条要仍压在滚过来的框上面 */
+  :root:root :is(.member-drawer-foot, .cli-composer-sticky) { z-index: 1; }
+  :root:root .profile-suggest-head { z-index: 2; }
+}
+/* 只有一项的分段不画胶囊（异议页只剩「我的异议」那种）：页签、antd 分段、自画的分段同一条 */
+.tabs-pill > .ant-tabs-nav:not(:has(.ant-tabs-tab ~ .ant-tabs-tab, .ant-tabs-extra-content)),
+.ant-segmented:not(:has(.ant-segmented-item ~ .ant-segmented-item)),
+.seg-pill:not(:has(> .seg-pill-i ~ .seg-pill-i)) { display: none; }

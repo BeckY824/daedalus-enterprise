@@ -22,7 +22,7 @@
 .hist-modal .ant-modal-title, .hist-sheet .ant-drawer-header-title, .hist-sheet .ant-drawer-title { min-width: 0; overflow: hidden; }
 .hist-modal .ant-modal-body { max-height: 72vh; overflow: auto; overscroll-behavior: contain; }
 /* rootClassName 挂在 .ant-drawer 上（antd 6 的 className 落在里层 section） */
-.hist-sheet .ant-drawer-content-wrapper { max-height: 92vh; border-radius: var(--r-pop) var(--r-pop) 0 0; overflow: hidden; }
+.hist-sheet .ant-drawer-content-wrapper { max-height: 92vh; }
 .hist-sheet .ant-drawer-body { padding: var(--s3) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom)); overflow-x: hidden; }
 .hist-sheet .ant-drawer-close { min-width: var(--hit-touch); min-height: var(--hit-touch); }
 
@@ -43,7 +43,7 @@
 .hist-flt { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--s3) 0 var(--s1); }
 .hist-flt button { height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-tag); background: var(--panel); color: var(--ink-soft); font-size: var(--fs-min); cursor: pointer;
   transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
-.hist-flt button[aria-pressed="true"] { border-color: transparent; background: var(--brand-bg); color: var(--brand); }
+.hist-flt button[aria-pressed="true"] { border-color: transparent; background: var(--panel); box-shadow: var(--ring-chip); color: var(--ink); }
 
 /* 时间线：按天分段，每条 时刻 | 小标 | 一句 · 谁（灰字理由另起一行） */
 .hist-tl { min-width: 0; }
@@ -51,10 +51,10 @@
 .hist-ev { display: grid; grid-template-columns: 44px max-content minmax(0, 1fr); gap: 0 10px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line-soft); font-size: var(--fs-note); }
 .hist-day + .hist-ev, .hist-day + .hist-fold-w .hist-ev:first-child { border-top: 0; }
 .hist-ev-tm { color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.hist-ev-k { align-self: start; height: 22px; padding: 0 var(--s2); border-radius: var(--r-tag); background: var(--tag-bg); color: var(--tag-fg); font-size: var(--fs-min); line-height: var(--lh-loose); white-space: nowrap; }
-.hist-ev-k.is-own { background: var(--brand-bg); color: var(--brand); }
-.hist-ev-k.is-st { background: var(--warning-bg); color: var(--warning-text); }
-.hist-ev-k.is-node { background: var(--success-bg); color: var(--success-text); }
+.hist-ev-k { align-self: start; height: 22px; color: var(--tag-fg); font-size: var(--fs-min); line-height: var(--lh-loose); white-space: nowrap; }
+.hist-ev-k:is(.is-own, .is-st, .is-node)::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: var(--brand); vertical-align: 1px; }
+.hist-ev-k.is-own { color: var(--act); }
+.hist-ev-k:is(.is-st, .is-node)::before { background: var(--text-muted); }
 .hist-ev-w { display: flex; flex-direction: column; min-width: 0; }
 .hist-ev-l, .hist-ev-why { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hist-ev-l { color: var(--ink); }
@@ -69,7 +69,7 @@
 .hist-fold-b { padding: var(--s1) 0 0 var(--s3); }
 .hist-car { flex: none; color: var(--text-muted); font-size: var(--fs-min); }
 
-.hist-more { display: inline-flex; align-items: center; gap: var(--s1); margin-top: 10px; padding: var(--s1) 0; min-height: var(--hit); border: 0; background: none; color: var(--brand); font-size: var(--fs-note); cursor: pointer; }
+.hist-more { display: inline-flex; align-items: center; gap: var(--s1); margin-top: 10px; padding: var(--s1) 0; min-height: var(--hit); border: 0; background: none; color: var(--act); font-size: var(--fs-note); cursor: pointer; }
 .hist-more:disabled { color: var(--text-muted); cursor: default; }
 .hist-empty { margin: 0; padding: var(--s2) 0; color: var(--empty-fg); font-size: var(--fs-note); }
 .hist-err { margin: var(--s2) 0 0; color: var(--danger-text); font-size: var(--fs-note); }

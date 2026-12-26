@@ -14,7 +14,7 @@ import { useRememberedLists } from "@/components/BackToList";
 import { 记来处 } from "@/lib/record-from";
 import LandingNote from "@/components/LandingNote";
 import { 底栏亮根 } from "@/lib/enterprise/mobile-tabs";
-import { 列表行已出现, 列表种of, 左栏列表种, 是详情页, 是记录页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入, 归属, 去一次性, 记导航, 导航快照, 解析导航, 订阅地址, 左栏回来的根, 改最近, 记直达, 记进设置前, 进来的前一页, 记页位, 读页位, 内滚位, 改去, 没在加载 } from "@/lib/list-return";
+import { 列表行已出现, 列表种of, 左栏列表种, 是详情页, 是记录页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入, 归属, 去一次性, 记导航, 导航快照, 解析导航, 订阅地址, 左栏回来的根, 改最近, 记直达, 记进设置前, 进来的前一页, 记页位, 读页位, 内滚位, 改去, 没在加载, 来时是直达 } from "@/lib/list-return";
 import { 抽屉走到 } from "@/lib/drawer-return";
 import { 等到就闪 } from "@/lib/flash";
 
@@ -35,8 +35,8 @@ function 地址栏() {
 /** 列表的行（表格行、手机卡片、看板卡片）已经画出来了：滚回等数据的时钟从这时起算（T-0645；看板视图没有表格行，认 .pipe-card） */
 const 列表行出来了 = () => 列表行已出现(document);
 
-/** 点在这些地方打开的记录，不算从眼前这一页点进去的：左栏收藏、顶栏、中栏名单、⌘K、通知、AI 面板、手机底栏 */
-const 直达处 = ".rail, .m-top, .pane, .cmdk, .notice-list, .dock, .m-bottom-nav";
+/** 点在这些地方打开的记录，不算从眼前这一页点进去的：左栏收藏、顶栏、中栏名单、⌘K、AI 面板、手机底栏 */
+const 直达处 = ".rail, .m-top, .pane, .cmdk, .dock, .m-bottom-nav";
 /** 自己管滚动的两页：设置按 ?tab= 滚到那一段，首页对话落到最新一句 */
 const 自管滚动 = new Set(["/settings", "/dashboard"]);
 
@@ -74,7 +74,8 @@ export function ListMemory({ 自然 = "" }: { 自然?: string }) {
     if (回根 && 是记录页(pathname)) 改最近(回根);
     const 后退 = 后退来的.current;
     后退来的.current = false;
-    if (从哪来 !== pathname) 记来处(pathname, 从哪来 === null ? null : { path: 从哪来, href: 去一次性(从哪址) }, 后退 || !!回根 || (从哪来 === null && 进来的前一页(pathname).刷新或后退));
+    const 退或刷 = 后退 || (从哪来 === null && 进来的前一页(pathname).刷新或后退);
+    if (从哪来 !== pathname) 记来处(pathname, 从哪来 === null ? null : { path: 从哪来, href: 去一次性(从哪址) }, 退或刷 || !!回根, { 直达: 来时是直达(), 后退: 退或刷 });
     const 种 = 列表种of(pathname);
     if (种) 记地址(种, href);
     // 从客户 / 项目详情回到列表：刚看过的那一行闪一下（T-1094）。详情里换过人的认最后看的那位

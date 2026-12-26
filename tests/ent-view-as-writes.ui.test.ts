@@ -178,7 +178,8 @@ it("转让异议：看别人时名单照列，只收「提异议」钮", async (
   for (const 看别人 of 两视角) {
     const { page, errors } = await 开("objections", 看别人);
     expect(await page.getByText("可提的客户甲").count(), `看别人 ${看别人}`).toBeGreaterThan(0);
-    expect(await 钮(page, /提异议/).count()).toBe(看别人 ? 0 : 1);
+    // 锚定全名：页头说明改成 ⓘ 钮后，它的名字里也带「提异议」三个字
+    expect(await 钮(page, /^提异议$/).count()).toBe(看别人 ? 0 : 1);
     expect(errors).toEqual([]); await page.close();
   }
 });

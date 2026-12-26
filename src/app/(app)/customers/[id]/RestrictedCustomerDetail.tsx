@@ -8,7 +8,7 @@ import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
 import { Button, Card, Dropdown, Tag } from "antd";
 import EmptyBlock from "@/components/EmptyBlock";
-import { DownOutlined } from "@ant-design/icons";
+import { DownOutlined } from "@/components/icons";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
 import { 空显 } from "@/lib/empty-value";
 import { 跟进方式名 } from "@/lib/follow-method";

@@ -8,7 +8,7 @@
 import { useRef, useState } from "react";
 import { useBackClose } from "@/lib/use-back-close";
 import { Button, Drawer, Menu, type MenuProps } from "antd";
-import { MenuOutlined } from "@ant-design/icons";
+import { MenuOutlined } from "@/components/icons";
 
 export default function MobileNavDrawer({ 产品名, items, 亮项, 开合, 点 }: {
   产品名: string;

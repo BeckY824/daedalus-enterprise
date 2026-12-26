@@ -26,6 +26,7 @@ import { 调平付款阶段, 后来签过加款, type 加回标记 } from "./sta
 import { 查低价 } from "./price-db";
 import { 按身份写 } from "./write";
 import { 能走, 变更走向, 变更种类们, type 变更状态 } from "./states";
+import { 发项目通知 } from "./owner-notify";
 
 export const 没开话 = "改合同还没打开";
 export const 不能发起话 = "只有项目负责人或财务能发起合同变更";
@@ -82,8 +83,8 @@ async function 通知变更(org: 组织, id: string, 状态: 变更状态, 知: 
   const 收 = 发起 ? 财 : 状态 === "待重审" ? [...new Set([...财, ...办的])] : 办的;
   const n = { kind: "合同变更", title: `${话}：${知.name}`, link: `/projects/${知.projectId}`, key: `contract-change:${id}:${状态}:${现在.getTime()}` };
   // 等财务审的两态：进得了财务页的直达待办页签；结果类通知照旧去项目页
-  if (!发起 && 状态 !== "待重审") return void (await notify(收, n));
-  for (const 组 of 按财务页分(org, 收.filter((x): x is string => !!x), n.link, "待办")) await notify(组.人们, { ...n, link: 组.link });
+  if (!发起 && 状态 !== "待重审") return void (await 发项目通知({ id: 知.projectId, ownerId: 知.ownerId }, 收, n));
+  for (const 组 of 按财务页分(org, 收.filter((x): x is string => !!x), n.link, "待办")) await 发项目通知({ id: 知.projectId, ownerId: 知.ownerId }, 组.人们, { ...n, link: 组.link });
 }
 const 知of = (p: 项目, byUserId: string): 知会 => ({ projectId: p.id, name: p.name, ownerId: p.ownerId, byUserId });
 

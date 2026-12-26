@@ -165,7 +165,6 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
   return (
     <div ref={盯} className="scp" data-set-find="场景包">
       <div className="scp-h">
-        <h2>场景包</h2>
         <Tooltip title={当前 ? `当前是「${当前}」` : "还没套用过场景包"}><span className="scp-now">
           现在：{当前 ? `「${当前}」${偏离 ? `，已偏离 ${偏离} 项` : ""}` : "—"}
           {上一档 && (() => {
@@ -174,7 +173,7 @@ export default function ScenePackTab({ 去卡 }: { 去卡?: (tab: string, 找: s
           })()}
           </span></Tooltip>
       </div>
-      <p className="scp-lead">一次拨一组开关。拨完仍可在「功能开关」逐项改。</p>
+      <p className="scp-lead">拨完仍可在「功能开关」逐项改。</p>
       {错 && <p className="scp-lead" role="alert">{错}</p>}
       <div className="scp-cards">
         {包名们.map((n) => (

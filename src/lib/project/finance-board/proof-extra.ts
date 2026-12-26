@@ -10,6 +10,7 @@ import { notify } from "@/lib/enterprise/notify";
 import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 财务板块开着 } from "./switch";
+import { 发项目通知 } from "./owner-notify";
 
 const 字 = (v: unknown, 长: number): string | null => (typeof v === "string" && v.trim() ? v.trim().slice(0, 长) : null);
 const 跨单 = <T,>(fn: () => Promise<T>) => 看已删(() => 看全部(fn));
@@ -56,7 +57,7 @@ export async function 通知到账(byId: string, projectId: string, paymentId: s
   if (!财务板块开着()) return;
   const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true } }));
   if (!p?.ownerId || p.ownerId === byId) return;
-  await notify([p.ownerId], { kind: "财务待办", title: `项目「${p.name}」有一笔回款记上了`, body: "请到项目页查看。", link: `/projects/${projectId}`, key: `payment-recorded:${paymentId}` });
+  await 发项目通知({ id: projectId, ownerId: p.ownerId }, [p.ownerId], { kind: "财务待办", title: `项目「${p.name}」有一笔回款记上了`, body: "请到项目页查看。", link: `/projects/${projectId}`, key: `payment-recorded:${paymentId}` });
 }
 
 // ---------------------------------------------------------------- 发票

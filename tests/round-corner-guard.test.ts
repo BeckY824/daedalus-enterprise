@@ -44,6 +44,9 @@ function 方的(规则们: 规则[]) {
 
 /** 该方的。键是「文件 选择器」去掉开头的 :root；改了选择器、补了圆角就从这里删掉 */
 const 方框: Record<string, string> = {
+  "(app)/overview/review-cards.css .data-shell-body .btodo-wrap > .btodo-strip": "纸面：数字条是一条，不套框",
+  "(app)/overview/review-cards.css .data-shell-body .rtalk-bar > .fdots": "纸面：点阵和筛选一行，不套卡底",
+  "styles/16-pool.css .data-shell-body .rv-sheet :is(.btodo-list, .rbk-card, .ant-card.rb-mod-card)": "纸面：复盘那几块不画白卡",
   "(app)/tri-state-ui.css .tri-不计时": "同一元素还有 .tri-tag（胶囊）",
   "styles/02-base-auth.css .auth-main": "登录页半屏，贴屏幕边",
   "styles/02-base-auth.css .auth-side": "登录页半屏，贴屏幕边",
@@ -52,7 +55,7 @@ const 方框: Record<string, string> = {
   "styles/03-shell.css :root:root:not([data-mode=\"dark\"]) :is(.rail-on-bg, .rail-fav-i.on, .rail-item:has(> .nav-pend), .rail-fav-i:has(> .nav-pend))": "描边环画在左栏行上，圆角由 .rail-item 给",
   "styles/05-record.css .proj-fill-foot": "弹框底部通栏按钮条",
   "styles/07-dashboard.css .pbat-done": "同一元素还有 .pbat（卡片圆角）",
-  "styles/12-antd-skin.css .cr-foot": "弹框底部通栏按钮条",
+  "styles/13-ai-float-cd.css .prop-claim-card.ant-alert": "纸面：建档查重提示不套框，上下各一条细线",
   "styles/12-antd-skin.css .cd-seg > button.on": "圆角在 .cd-seg > button 上",
   "styles/13-ai-float-cd.css .ai-fab-done": "浮标里的 span 一律正圆（.ai-fab > span）",
   "styles/13-ai-float-cd.css .ai-fab-dot": "浮标里的 span 一律正圆（.ai-fab > span）",
@@ -60,7 +63,6 @@ const 方框: Record<string, string> = {
   "styles/18-nav-mobile.css .profile-suggest-head": "浮层里的通栏吸顶条",
   "styles/18-nav-mobile.css .profile-suggest-one-bar": "浮层里的通栏条",
   "styles/19-shell-1207.css .state-full": "整页底色",
-  "(app)/channels/chan-kpi-cards.css .chan-dash > .chan-dash-kpi": "透明外层、无框无底，里面每格才是圆角卡",
   "(app)/overview/review-cards.css .data-shell-body .btodo-list > .btodo-notice": "卡里的说明，去掉了框和底",
   "(app)/overview/review-cards.css .data-shell-body .btodo-wrap > .btodo-cards": "透明外层，里面每格才是圆角卡",
   "(app)/overview/review-cards.css .data-shell-body .rkpi": "透明外层，里面每格才是圆角卡",
@@ -68,13 +70,14 @@ const 方框: Record<string, string> = {
   "(app)/settings/settings.css .set .set-body .ant-collapse": "设置页拍平的折叠面板：无框无底",
   "(app)/settings/settings.css .set .set-body .ant-collapse > .ant-collapse-item": "折叠面板里的行",
   "styles/13-ai-float-cd.css .crec-modal :is(.ant-modal-container, .ant-modal-content)": "手机整屏弹框，贴屏幕边",
-  "styles/14-cust-detail-d.css .chan-dash-tier": "并排的格子，只有左分隔线",
   "styles/14-cust-detail-d.css .chan-dash-warn li": "列表行，只有下分隔线",
+  "styles/04-common.css .shell > .main:has(.page-head):has(:is(.list-wmod, .wmod-page))": "手机整页就是那块壳，贴屏幕边（桌面是圆角）",
+  "styles/04-common.css .shell > .main:has(.slot-skel.wmod-page)": "手机整页加载骨架，贴屏幕边（桌面是圆角）",
+  "styles/04-common.css .shell > .main:has(.wmod-page.state-page)": "手机整页空态 / 出错页，贴屏幕边（桌面是圆角）",
+  "styles/19-shell-1207.css .shell:has(.rec-page) > .main": "手机整页就是那块壳，贴屏幕边（桌面是圆角）",
   "styles/16-pool.css .ais": "步骤条：无框无底",
   "styles/16-pool.css .cli-paper .cli-ck .cli-frame": "手机对话纸面整屏，无框",
-  "styles/17-settings-leads.css .btodo-cards > .btodo-card": "拼在一起的格子：中间直角，外框在 .btodo-cards；悬停、选中时单格给圆角",
   "styles/17-settings-leads.css .btodo-col-h > .btodo-col-n": "一个数字：无框无底",
-  "styles/17-settings-leads.css .btodo-list > .btodo-board > .btodo-col": "看板里拼在一起的列",
   "styles/19-shell-1207.css .cli-ck .cli-frame": "对话区内层框整个去掉，外面是圆角白卡",
   "(app)/invoicing/board/batches.css .bt-scroll": "手机上表格拆成一张张圆角卡，外层没有底色",
   "styles/19-shell-1207.css .list-wmod .ant-table-wrapper .ant-table": "表格通栏铺到白块两边",
@@ -82,6 +85,18 @@ const 方框: Record<string, string> = {
   "styles/19-shell-1207.css .wmod.ant-card .ant-table-wrapper .ant-table": "卡片里的表格不另画圆角",
   "styles/21-1208.css .cd-empty-card > .cd-empty": "无底；外层空态卡是圆角并裁切",
   "styles/21-1208.css .set-body .set-body": "套在圆角白块里的内层：无框无底",
+  // 12-26：切换条没有槽、没有滑块，选中只加粗加字下一条短蓝线（--tab-mark）；标签是圆点加字
+  "(app)/script-library/script-library-page.css .slib-tabs a[aria-current=\"page\"]": "切换条选中格：无框无底，字下短蓝线",
+  "styles/06-visual-system.css .data-shell-tabs .ant-tabs-tab-active": "切换条选中格：字下短蓝线",
+  "styles/06-visual-system.css .tabs-pill > .ant-tabs-nav .ant-tabs-tab-active": "切换条选中格：字下短蓝线",
+  "styles/19-shell-1207.css .quick-days .seg-pill-i[aria-pressed=\"true\"]": "切换条选中格：字下短蓝线",
+  "styles/19-shell-1207.css .ant-segmented :is(.ant-segmented-thumb, .ant-segmented-item-selected)": "切换条选中格：字下短蓝线",
+  "styles/19-shell-1207.css :is(.ant-segmented, .seg-pill)": "切换条没有外槽",
+  "styles/19-shell-1207.css .cd-pj-pills > .cd-pj-pill.on": "切换条选中格：字下短蓝线",
+  "styles/19-shell-1207.css :is(.wmod, .set-sec) .dl-card": "白模块里的列表行，只有行间细线",
+  "styles/14-cust-detail-d.css .proj-wrap .bk-list:not(.is-col) > .bk-card": "列表行，只有行间分隔线",
+  "styles/14-cust-detail-d.css .proj-amount-card .proj-info-row": "列表行，只有行间分隔线",
+  "styles/19-shell-1207.css .proj-stage-nodes > .proj-stage-exit": "贴在阶段条右端的遮底，无框",
 };
 const 短 = (s: string) => s.replace(/(^| )(:root)+(:not\(#_\))? /, "$1");
 

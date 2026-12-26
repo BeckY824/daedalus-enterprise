@@ -1,0 +1,55 @@
+/* 12-26 用户：灰底圆框里带字不好看，全站去掉。规矩（别处不要再给标签、切换条画灰底）：
+   标签 = 小圆点 + 字（色表示含义），没有底、没有框。含义色只有四种：红＝出问题 / 逾期 / 流失，橙＝等人处理，绿＝办完 / 已结清，
+   其余走蓝和灰（不用紫、粉、青、金）。antd 的色名在这里重新认：blue 主蓝、cyan 浅蓝、geekblue 深蓝、gold 同橙、purple / magenta 灰；
+   切换条 = 没有槽，选中加粗、字下一条短蓝线（--tab-mark）；
+   阶段条 = 当前那一步蓝点加粗；级别章 = 细线圈（S 墨色实心照旧）。
+   筛选数字（全部 3 / 逾期 1）照旧淡蓝，和切换条分得开。
+   不在此列：开关、头像、按键帽、选中行淡蓝、实心（solid）和停用标签、可点掉的条件章 .kit-chip。
+   自画的小块（csq-tag、rbk-flag、scp-pill……）和各处切换条在各自样式里照这套写 */
+
+/* ---------- 标签 ----------
+   分量 0,6,0：垫 :root:root，压过 antd 运行时预设色那条 0,4,0 */
+:root:root .ant-tag.ant-tag.ant-tag:not(.ant-tag-solid, .ant-tag-disabled, .kit-chip) {
+  --tag-dot: var(--text-faint);
+  padding: 0; border: 0; border-radius: var(--r-tag); background: none; color: var(--tag-fg);
+  font-size: var(--fs-min); font-weight: var(--fw-regular); line-height: var(--lh);
+}
+/* 带图标的标签用图标认，不再点圆点 */
+:root:root .ant-tag.ant-tag.ant-tag:not(.ant-tag-solid, .ant-tag-disabled, .kit-chip, .tri-word, :has(> .anticon:first-child))::before {
+  content: ""; display: inline-block; flex: none; width: 6px; height: 6px; margin-inline-end: 5px; border-radius: 50%; background: var(--tag-dot); vertical-align: 1px;
+}
+:root:root .ant-tag.ant-tag.ant-tag:is(.ant-tag-blue, .ant-tag-processing) { --tag-dot: var(--brand); }
+:root:root .ant-tag.ant-tag.ant-tag.ant-tag-cyan { --tag-dot: var(--brand-soft); }
+:root:root .ant-tag.ant-tag.ant-tag.ant-tag-geekblue { --tag-dot: var(--brand-deep); }
+:root:root .ant-tag.ant-tag.ant-tag:not(.ant-tag-solid, .ant-tag-disabled):is(.ant-tag-green, .ant-tag-success) { --tag-dot: var(--success); color: var(--success-text); }
+:root:root .ant-tag.ant-tag.ant-tag.ant-tag-gold { --tag-dot: var(--warning); }
+:root:root .ant-tag.ant-tag.ant-tag:not(.ant-tag-solid, .ant-tag-disabled):is(.ant-tag-orange, .ant-tag-warning) { --tag-dot: var(--warning); color: var(--warning-text); }
+:root:root .ant-tag.ant-tag.ant-tag:not(.ant-tag-solid, .ant-tag-disabled):is(.ant-tag-red, .ant-tag-volcano, .ant-tag-error) { --tag-dot: var(--danger); color: var(--danger-text); }
+/* 「关键」联系人、「重复咨询」（等人处理，橙）、公海：色写在点和字上 */
+:root:root .ant-tag.ant-tag.ant-tag.tag-key:not(.ant-tag-solid, .ant-tag-disabled) { --tag-dot: var(--brand); color: var(--act); }
+:root:root .ant-tag.ant-tag.ant-tag.proj-repeat-tag:not(.ant-tag-solid, .ant-tag-disabled) { --tag-dot: var(--warning); color: var(--warning-text); }
+:root:root .ant-tag.ant-tag.ant-tag.pool-tag:not(.ant-tag-solid, .ant-tag-disabled) { color: var(--ink-soft); }
+/* 进程节点一律灰点（当前那一步的主蓝点在阶段条上） */
+:root:root .ant-tag.ant-tag.ant-tag:is(.cust-node-tag, .proj-fu-stage),
+:root:root :is(.dl-col-projectNode, .dl-card-node) .ant-tag.ant-tag.ant-tag { --tag-dot: var(--text-faint); }
+:root:root .roster-src > .ant-tag:first-child { margin-inline-start: 0; }
+/* 回收词表的词可以点掉：留一圈细线圈出可点的范围 */
+:root:root .ant-tag.ant-tag.ant-tag.tri-word { padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-tag); }
+
+/* ---------- 多选框里选中的小块：淡蓝，不用灰（收成一句的 .ms-one 不画底） ---------- */
+:root:root .ant-select-multiple:not(.ms-one) .ant-select-selection-item { background: var(--brand-bg); }
+
+/* ---------- 手机：切换条第一格的字和下方内容左对齐（选中格没有底了，格内留白会看着像缩进） ---------- */
+@media (max-width: 767px) {
+  :root:root :is(.page-head-t, .list-view-seg) > .ant-segmented, :root:root .ant-segmented.chan-dash-tabs { margin-inline-start: -11px; }
+  :root:root .page-head-t > .ant-segmented.cust-scope { margin-inline-start: -8px; } /* 这条的格内留白是 8 */
+}
+
+/* ---------- 字符换图标后的对齐：行尾 › / 行首 ‹ 的图标左右留白收一点，别和字拉开；对勾挨着字的弹性容器补间距 ---------- */
+:is(a, button) > .anticon:is(.anticon-right, .anticon-left) { margin-inline: -.15em; }
+/* 数字条的小字按内容定宽：行尾图标的负右距会让字比框宽、被判截掉 */
+.kit-metric-n :is(a, button) > .anticon-right { margin-inline-end: 0; }
+
+/* 能点的小字：墨色加粗，悬停才变蓝（--act 那一族里原来两样都没有的） */
+:root:root:root :is(.hist-more, .set-more > summary, .scp-link, .fo-no, .auth-link, .draft-hint-clear, .chan-dash-fun-pool, .chan-dash-fun-link, .chan-dash-top-more, .chan-fold, .list-xsel-btn, .plan-switch, .dock-float-peek-go, .ov-rc-log, .ov-rc-cancel, .inv-proof-btn, .qt-use, .msg-more, .cli-link, .btodo-col-more, .mrq-tg, .pipe-more, .legal-back, .legal-body a, .mrg-trash-into, .md-ent, .peek-go, .rbk-more-rows, .att-empty > .att-add, button.proj-miss-chip, .link-plain, .kit-row-acts button:not([data-danger]), .inv-mark) { font-weight: var(--fw-strong); }
+:root:root:root:root:root :is(.hist-more, .set-more > summary, .scp-link, .fo-no, .auth-link, .draft-hint-clear, .chan-dash-fun-pool, .chan-dash-fun-link, .chan-dash-top-more, .chan-fold, .list-xsel-btn, .plan-switch, .dock-float-peek-go, .ov-rc-log, .ov-rc-cancel, .inv-proof-btn, .qt-use, .msg-more, .cli-link, .btodo-col-more, .mrq-tg, .pipe-more, .legal-back, .legal-body a, .mrg-trash-into, .md-ent, .peek-go, .rbk-more-rows, .att-empty > .att-add, button.proj-miss-chip, .link-plain, .kit-row-acts button:not([data-danger]), .inv-mark):hover:not(:disabled) { color: var(--brand); }
