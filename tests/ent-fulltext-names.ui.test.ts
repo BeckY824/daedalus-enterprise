@@ -26,7 +26,7 @@ beforeAll(async () => {
     import ChannelsView from '@/app/(app)/channels/ChannelsView';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import {我Provider} from '@/lib/me-client';import {themeConfig} from '@/lib/theme';import ChannelPicker from '@/components/ChannelPicker';
     const root=createRoot(document.getElementById('root'));
-    const 行=(id,name,attr,active)=>({id,name,phone:null,remark:'备注',active,attr,platform:null,endDate:null,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'qa',channelOwnerName:'QA'});
+    const 行=(id,name,attr,active)=>({id,name,phone:null,remark:'备注',active,attr,platform:null,endDate:null,createdAt:'2000-01-01T00:00:00.000Z',updatedAt:'2000-01-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'qa',channelOwnerName:'QA',统计:{关联线索:12,有效线索:8,已判定:10,关联商机:3,关联订单:2,关联项目:17,累计成交:[{币种:'CNY',合计:1200}],当前投入:[{币种:'CNY',合计:600}],产出比:2,产出比说明:'',累计运营天数:30,线索转商机:{分子:3,分母:12,比例:0.25},商机转订单:{分子:2,分母:3,比例:2/3},名单:{关联线索:{列表:12,公海:0},有效线索:{列表:8,公海:0},关联商机:{列表:3,公海:0},关联订单:{列表:2,公海:0},关联项目:{列表:17,公海:0}}}});
     const rows=[行('c1',${JSON.stringify(长名)},'公域引流',true),行('c2',${JSON.stringify(无空格名)},'个人自拓',false),行('c3','短名','公域引流',true)];
     window.__render=()=>root.render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'qa',name:'QA'}}><ChannelsView rows={rows} users={[{id:'qa',name:'QA'}]} 属性选项={['公域引流','个人自拓']}/></我Provider></BusinessProvider></App></ConfigProvider>);
     // 选渠道的级联：属性 / 名称 / 来源三列，放在 1024 宽的弹窗那么宽的格子里（11-10 起默认两级，这里明说三级量最宽的情形）

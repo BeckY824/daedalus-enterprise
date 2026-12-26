@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Card, Select, Space, Tag } from "antd";
-import { DeleteOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import type { 项目关联, 关联客户行, 关联联系人行 } from "@/lib/project/relate";
 import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/enterprise/dict-kinds";
@@ -134,7 +134,7 @@ function RelateCustomers({ projectId, 关联, 能改, 起手, 不摆加 }: { pro
   return (
     <Card
       title={计数题(卡名("关联客户"), 关联.客户们.length)}
-      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} aria-label="关联一家客户">关联</Button> : null}
+      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} className="rel-add" aria-label="关联一家客户">关联</Button> : null}
     >
       <div className="proj-rel">
         {关联.客户们.length === 0 && !加着 && <div className="rec-empty">还没有关联客户</div>}
@@ -157,8 +157,8 @@ function RelateCustomers({ projectId, 关联, 能改, 起手, 不摆加 }: { pro
             />
             <Select mode="multiple" allowClear placeholder="项目身份（可多选）" value={身份} onChange={set身份} options={并上(关联.选项.身份, [])} aria-label="项目身份" style={{ width: "100%" }} />
             <Space size={6}>
-              <Button size="small" type="primary" disabled={!挑中} loading={忙} onClick={() => void 跑(() => 加关联客户Action(projectId, 挑中!, 身份)).then((ok) => ok && set加着(false))}>关联</Button>
               <Button size="small" onClick={() => set加着(false)}>取消</Button>
+              <Button size="small" type="primary" disabled={!挑中} loading={忙} onClick={() => void 跑(() => 加关联客户Action(projectId, 挑中!, 身份)).then((ok) => ok && set加着(false))}>关联</Button>
             </Space>
           </div>
         )}
@@ -238,7 +238,7 @@ function RelateContacts({ projectId, 关联, 能改, 起手, 不摆加 }: { proj
   return (
     <Card
       title={计数题(卡名("关联联系人"), 关联.联系人们.length)}
-      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} aria-label="关联一位联系人">关联</Button> : null}
+      extra={能改 && !加着 && !不摆加 && 非主 < 关联.上限 ? <Button type="text" size="small" icon={<PlusOutlined />} onClick={开加} className="rel-add" aria-label="关联一位联系人">关联</Button> : null}
     >
       <div className="proj-rel">
         {关联.联系人们.length === 0 && !加着 && <div className="rec-empty">还没有关联联系人</div>}
@@ -262,8 +262,8 @@ function RelateContacts({ projectId, 关联, 能改, 起手, 不摆加 }: { proj
             <Select mode="multiple" allowClear placeholder="项目角色（可多选）" value={角色} onChange={set角色} options={并上(关联.选项.角色, [])} aria-label="项目角色" style={{ width: "100%" }} />
             <Select allowClear placeholder="项目立场" value={立场} onChange={set立场} options={并上(关联.选项.立场, [])} aria-label="项目立场" style={{ width: "100%" }} />
             <Space size={6}>
-              <Button size="small" type="primary" disabled={!挑中} loading={忙} onClick={() => void 跑(() => 加关联联系人Action(projectId, 挑中!, { roles: 角色, stance: 立场 ?? null })).then((ok) => ok && set加着(false))}>关联</Button>
               <Button size="small" onClick={() => set加着(false)}>取消</Button>
+              <Button size="small" type="primary" disabled={!挑中} loading={忙} onClick={() => void 跑(() => 加关联联系人Action(projectId, 挑中!, { roles: 角色, stance: 立场 ?? null })).then((ok) => ok && set加着(false))}>关联</Button>
             </Space>
           </div>
         )}

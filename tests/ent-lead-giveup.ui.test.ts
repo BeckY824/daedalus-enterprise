@@ -48,10 +48,11 @@ const plugin = (导航 = 简导航): Plugin => ({ name: "giveup", setup(b) {
     "export const 放弃说明Action=async(id)=>{(window.__问||(window.__问=[])).push(id);return window.__说明||{可:false,话:'你已经在这条线索（这位客户）上记过有效沟通，不能放弃了'}};"));
   stub(/^\.\.?\/LeadAssignCard$/, "export default function C(){return null}");
   stub(/^\.\.?\/FeishuConnectCard$/, "export default function F(){return null}");
-  stub(/^\.\.?\/FeishuPushSwitch$/, "export default function P(){return null}");
-  stub(/^\.\.?\/OrgSyncCard$/, "export default function S(){return null}");
+  stub(/^\.\.?\/FeishuPushSwitch$/, "export default function P(){return null}export const useFeishuPush=()=>({});")
+  stub(/^\.\.?\/OrgSyncCard$/, "export default function S(){return null}export const useSyncSwitches=()=>({});")
   stub(/^\.\.?\/org-actions$/, 补全动作桩("src/app/(app)/settings/org-actions.ts", `const f=${空跑};export const 建部门=f,改部门=f,删部门=f,设字段权限=f,设改权限=f,设市场部门=f,设只看某人=f,设回收站副手=f,设成员=f,设规则=f;`));
   stub(/^\.\.\/paste-switch-actions$/, `export const 设粘贴开关=${空跑};`);
+  stub(/^\.\.\/pool-rating-switch-actions$/, `export const 设认领评级=${空跑};`);
   stub(/^(\.\.\/)+leads\/assign-actions$/, `export const 设不设配额=${空跑};export const 设扫库检测=${空跑};export const 设重复咨询自动落定=${空跑};export const 读线部门设置=async()=>({设的:{内贸:[],外贸:[]},还没勾:[],能改:true});export const 设线部门=${空跑};export const 设重复咨询沉睡自动分配=${空跑};export const 设待认领提醒=${空跑};export const 设市场判定=${空跑};export const 设公海按业务线=${空跑};`);
   // 组织架构拆段后（T-1089、T-1090）引进的其余 "use server" 文件一律换空跑桩，上面手写的照旧优先
   b.onLoad({ filter: /\/src\/.*\.tsx?$/ }, a => /^\s*(\/\*[\s\S]*?\*\/\s*|\/\/.*\n\s*)*["']use server["']/.test(readFileSync(a.path, "utf8"))
@@ -127,9 +128,12 @@ it("原因三选一、没有线索无效 / 质量不达标；没选、选其他�
     expect(await 确认.isDisabled()).toBe(true);
     await 框.getByTestId("proj-giveup-note").fill("下午去医院");
     expect(await 确认.isDisabled()).toBe(false);
+    await page.evaluate(() => { const w = window as unknown as { __事: unknown[] }; w.__事 = []; window.addEventListener("crm:data-stale", (e) => w.__事.push((e as CustomEvent).detail)); });
     await 确认.click();
     await page.getByTestId("proj-giveup-done").waitFor();
     expect(await 调用们(page)).toEqual([["p1", "其他", "下午去医院"]]);
+    // 铃铛据此先不整页刷新
+    expect(await page.evaluate(() => (window as unknown as { __事: unknown[] }).__事)).toEqual([{ 页已新: true, 留住本页: true }]);
     // [审查 3] 不刷新本页：线索已经转走，刷新会落到看不到的页
     expect(await page.evaluate(() => (window as unknown as { __refresh?: number }).__refresh ?? 0)).toBe(0);
     expect(await page.getByTestId("proj-giveup-done").innerText()).toContain("转给了 乙");

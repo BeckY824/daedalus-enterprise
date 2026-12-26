@@ -46,6 +46,8 @@ export const 同步表 = [
 
 /** 明确不同步的表（和上面合起来要覆盖 schema 里的全部模型，守卫用例据此判「新加的表没人管」） */
 export const 不同步表 = [
+  // 公海认领评级（T-1176）：企业版一台服务器，算出来的和领取时的留底都不同步
+  "CustomerPoolRating", "CustomerPoolRatingClaim",
   "AiConversation", "AiMessage", "AiProject", "ImportBatch", "ImportRow", "WorkspaceAccount",
   // 客户编号计数（11-17 客户抬头 PR-1，迁移 147）：企业版一台服务器上发号，不走团队同步
   "CustomerNoSeq",
@@ -368,6 +370,9 @@ export const 指向人的列: [string, string][] = [
   ["CustomerOwnerLog", "userId"],
   ["CustomerOwnerLog", "fromOwnerId"],
   ["CustomerOwnerLog", "toOwnerId"],
+  // 公海认领评级领取时的留底（T-1176）：表不同步，改身份要改到
+  ["CustomerPoolRatingClaim", "toUserId"],
+  ["CustomerPoolRatingClaim", "byUserId"],
   // 企业版数据接入（2026-10-24）
   ["EntImportBatch", "userId"],
   ["EntConflict", "resolvedById"],

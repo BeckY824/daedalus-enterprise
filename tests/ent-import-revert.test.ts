@@ -3,15 +3,16 @@
  * 五类全撤再恢复（同 id、对照、结单、最近跟进）、导入后改过 / 挂了外面的记录留下、同号补空改回去、本批同号并入、
  * 之后的同步挡住前一批、同步批撤回改回旧值和旧对照、冲突已撤回、本地已删、分段续撤、两边同时撤、恢复时跳过又导进来的、撤完重导。
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 试跑 } from "@/lib/enterprise-import/report";
-import { 写一批 } from "@/lib/enterprise-import/apply";
+import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体 } from "@/lib/enterprise-import/types";
@@ -272,6 +273,56 @@ describe("和之后的同步", () => {
     expect(r).toMatchObject({ 状态: "done", 恢复: 0, 留下数: 1 });
     expect(r.留下[0].原因).toBe("撤回之后又改过");
     expect((await 客户("杭州云帆科技有限公司"))!.phone).toBe("13912000000");
+  });
+});
+
+describe("撤回时合同两格没改回的那一行，之后能恢复（T-0668）", () => {
+  const 带合同 = (名: string, 金额: string) =>
+    表("商机.xlsx", "opportunity", ["商机ID", "客户ID", "商机名称", "商机阶段", "合同金额"], [["O1", "C1", 名, "需求确认", 金额]]);
+  const 导合同 = async (名: string, 金额: string) => {
+    const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: [客户表(), 带合同(名, 金额)], 建议器: null });
+    await 定这批业务线(批次Id, "外贸");
+    expect(await 写一批(批次Id, 我)).toMatchObject({ 完了: true, 失败: 0 });
+    return 批次Id;
+  };
+  const 项目 = () => prisma.project.findFirstOrThrow({ select: { id: true, name: true, contractAmount: true } });
+  const 走到撤回 = async () => {
+    await 导合同("服务器采购", "10万");
+    const 二 = await 导合同("服务器扩容", "20万");
+    const p = await 项目();
+    expect(p).toMatchObject({ name: "服务器扩容", contractAmount: 200000 });
+    await prisma.entProjectContract.create({ data: { projectId: p.id, kind: "主合同", amount: 100, currency: "CNY" } });
+    const 撤 = await 撤回一批(二, 我);
+    expect(撤.留下).toEqual([expect.objectContaining({ 实体: "opportunity", 原因: expect.stringContaining("合同金额没改回") })]);
+    expect(await 项目()).toMatchObject({ name: "服务器采购", contractAmount: 200000 });
+    return { 二, id: p.id };
+  };
+
+  beforeEach(async () => {
+    清能力缓存();
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    await 写能力开关("finance-mgmt", true);
+    await 写能力开关("multi-contract", true);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    清能力缓存();
+  });
+
+  it("恢复：别的格照常改回导入后的样子，合同两格不比也不覆盖", async () => {
+    const { 二, id } = await 走到撤回();
+    await prisma.project.update({ where: { id }, data: { contractAmount: 100 } });
+    const 恢 = await 恢复一批(二, 我);
+    expect(恢.留下).toEqual([]);
+    expect(await 项目()).toMatchObject({ name: "服务器扩容", contractAmount: 100 });
+  });
+
+  it("撤回之后别的格真被人改过：照样拦", async () => {
+    const { 二, id } = await 走到撤回();
+    await prisma.project.update({ where: { id }, data: { name: "人手改的名" } });
+    const 恢 = await 恢复一批(二, 我);
+    expect(恢.留下).toEqual([expect.objectContaining({ 实体: "opportunity", 原因: "撤回之后又改过" })]);
+    expect(await 项目()).toMatchObject({ name: "人手改的名", contractAmount: 200000 });
   });
 });
 

@@ -58,7 +58,7 @@ describe("件3 报错条滚进视野（共用一处）", () => {
   it("转让框、客户编辑弹窗的报错条都挂这个 hook", () => {
     const tb = 读("src/app/(app)/customers/[id]/TransferBox.tsx");
     expect(tb).toContain("useScrollErr<HTMLDivElement>(错)");
-    expect(tb).toContain('<div ref={错条} className="csq-err" role="alert">{错}</div>');
+    expect(tb).toContain('<div ref={错条} className="csq-err" role="alert">{错}');
     const cf = 读("src/app/(app)/customers/CustomerForm.tsx");
     expect(cf).toContain("useScrollErr<HTMLDivElement>(成话?.错 ? 成话.话 : null)");
     expect(cf).toContain("ref={成话条}");

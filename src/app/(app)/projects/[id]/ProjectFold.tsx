@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Button, Dropdown, Space, Tooltip } from "antd";
-import { MoreOutlined } from "@ant-design/icons";
+import { MoreOutlined } from "@/components/icons";
 import { WhyOff } from "@/components/SchemeC";
 import { useLocalPref } from "@/lib/local-pref";
 
@@ -85,7 +85,7 @@ export function 计数题(名: string, 数: ReactNode) {
 /** 连体按钮右半的箭头：收起钮和「完成节点 ▾」同一个图标、同一个大小 */
 export const 连体箭头 = (
   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden focusable="false">
-    <path d="M4 6.5 8 10.5 12 6.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M4 6.5 8 10.5 12 6.5" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 

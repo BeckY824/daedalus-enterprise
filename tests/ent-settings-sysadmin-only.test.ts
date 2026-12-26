@@ -87,7 +87,9 @@ describe("页面", () => {
     expect(view).toContain('{ key: "appearance", label: "外观与快捷键", children: <><AppearanceTab /><KeymapTab /></> }');
     expect(view).toContain("{只个人 && <><RulesTab />");
     // 一页连续下拉：没带 ?tab= 或指到目录里没有的栏（如 members），落回第一个可见组（个人资料所在组）
-    expect(view).toContain("落点(写明的栏, 段们, 身份 === \"系统管理员\")?.组 ?? 有的组[0]?.key");
+    // T-1106 起默认组：有「成员与部门」落它，没有（只个人那一类）落第一个可见组
+    expect(view).toContain("落点(写明的栏, 段们)?.组 ?? 默认组");
+    expect(view).toContain('const 默认组 = 有的组.some((g) => g.key === "people") ? "people" : 有的组[0]?.key ?? "me"');
     // 回收次数「确认恢复」通知链到 ?tab=quota：市场管理那一边只有 assign 栏时落到它；有 quota 栏的落自己那栏（T-1089 这段判断挪进了 实段()，直接问行为）
     expect(实段("quota", ["profile", "assign"])).toBe("assign");
     expect(实段("quota", ["profile", "quota"])).toBe("quota");

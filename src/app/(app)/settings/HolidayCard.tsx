@@ -4,6 +4,7 @@
  * 「公司自定放假日 / 补班日」（P-转-49）：国务院节假日表之外，公司自己定的放假、补班。系统管理员录，别人只读；
  * 超时转、合并申请、离职交接、线索验证超时这些按工作日算的时限都认它。打开时自己取一遍，页签不用多传。
  */
+import { CardSave, DirtyMark } from "./SaveBar";
 import { useEffect, useState } from "react";
 import { Alert, Button, Card, Input, Segmented, Space } from "antd";
 import dayjs from "dayjs";
@@ -14,6 +15,7 @@ import type { 公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 读公司自定日, 存公司自定日, type 公司自定日现状 } from "./holiday-actions";
 import { WhyOff } from "@/components/SchemeC";
 import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
+import { fmtMonthDayTime } from "@/lib/utils";
 
 const 周几 = ["日", "一", "二", "三", "四", "五", "六"];
 const 星期 = (d: string) => `周${周几[new Date(`${d}T00:00:00Z`).getUTCDay()]}`;
@@ -50,7 +52,9 @@ export default function HolidayCard({ 去业务配置改 = false }: { 去业务�
     try {
       const r = await 存公司自定日(列);
       if (!r.ok) return r;
-      set草稿(null);
+      // 现状先换成交出去的这份（不等重读），途中又改了的草稿留着
+      set现状((x) => x && { ...x, 列表: 列 });
+      set草稿((x) => (x === 草稿 ? null : x));
       await 取();
       return { ok: true };
     } catch (出错) {
@@ -111,8 +115,9 @@ export default function HolidayCard({ 去业务配置改 = false }: { 去业务�
       )}
       {现状.能改 && (
         <Space wrap className="set-days-save">
-          <WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了} data-testid="company-days-save" 做={存}>保存</SaveButton></WhyOff>
           <WhyOff why={!改了 && 没改放弃话}><Button data-set-id="business.act.holidaycard3" disabled={!改了} onClick={() => set草稿(null)}>放弃修改</Button></WhyOff>
+          <DirtyMark k="company-days" n={改了 ? 1 : 0} 动作={{ 名: "公司自定放假日 / 补班日", 存, 弃: () => set草稿(null) }} />
+          <CardSave><WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了} data-testid="company-days-save" 做={存}>保存</SaveButton></WhyOff></CardSave>
         </Space>
       )}
       {现状.最近.length > 0 && (
@@ -120,7 +125,7 @@ export default function HolidayCard({ 去业务配置改 = false }: { 去业务�
           <b>最近改动</b>
           <ul>
             {现状.最近.map((l, i) => (
-              <li key={i} className="muted">{dayjs(l.时间).format("MM-DD HH:mm")} {l.谁}：{l.话}</li>
+              <li key={i} className="muted">{fmtMonthDayTime(l.时间)} {l.谁}：{l.话}</li>
             ))}
           </ul>
         </div>

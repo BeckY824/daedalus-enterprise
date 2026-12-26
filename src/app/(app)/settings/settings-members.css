@@ -1,0 +1,65 @@
+/* 设置 · 成员与部门（T-1091）。由 settings/page.tsx 引 */
+
+/* ── 部门树、成员表（样张 #people） ── */
+.member-summary { margin: 0 0 var(--s3); color: var(--text-muted); font-size: var(--fs-note); }
+.member-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
+.member-bar .member-find { width: 200px; }
+.member-bar .member-filter-sel { width: 130px; }
+.member-bar .post-handover-btn { margin: 0; }
+.member-bar-gap { flex: 1; }
+
+.member-split { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.member-main { min-width: 0; }
+.member-tree { border-right: 1px solid var(--line); padding-right: var(--s3); }
+.member-tree-note { margin: 0 0 var(--s2); }
+/* 部门一行：名字、人数、「⋯」；选中整行浅蓝 */
+.team-dept-row { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--s1); min-height: 36px; min-width: 0; padding-right: var(--s1); border-radius: var(--r-ctl); }
+.team-dept-row:hover { background: var(--row-hover); }
+.team-dept-row.is-on { background: var(--brand-bg); color: var(--act); font-weight: var(--fw-strong); }
+.member-tree-item { display: flex; flex: 1 1 100px; align-self: stretch; align-items: center; gap: 6px; min-width: 0; padding: var(--s1) var(--s2); border: 0; border-radius: var(--r-ctl); background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.team-dept-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-tree-n { margin-left: auto; color: var(--text-muted); font-weight: var(--fw-regular); flex: none; }
+.team-dept-lv-2 { padding-left: 22px; }
+.team-dept-lv-3 { padding-left: 36px; }
+.team-dept-more, .team-dept-more-gap { flex: none; width: 28px; height: 28px; }
+.team-dept-more { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--text-muted); cursor: pointer; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.team-dept-more:hover, .team-dept-more.ant-dropdown-open { background: var(--brand-bg); color: var(--brand); }
+.team-dept-row:hover .team-dept-more, .team-dept-more:focus-visible, .team-dept-more.ant-dropdown-open { opacity: 1; }
+@media (hover: none) { .team-dept-more { opacity: 1; } }
+.member-tree .team-dept-edit { flex: 1 0 100%; font-weight: var(--fw-regular); color: var(--text); }
+.member-tree-new, .member-tree-add { width: 100%; margin-top: var(--s2); }
+
+/* 成员表：行高 50，整行可点，停用的整行灰 */
+.member-table-one .ant-table-row { cursor: pointer; }
+.member-table-one.ant-table-wrapper .ant-table-tbody > tr > td { height: 50px; padding-block: var(--s1); }
+.member-table-one.ant-table-wrapper .member-off > td { color: var(--text-muted); }
+.member-name-btn { border: 0; background: transparent; padding: 0; color: inherit; font: inherit; cursor: pointer; max-width: 100%; text-align: left; }
+.member-cell-ell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-name-dept { padding-left: 38px; color: var(--text-muted); font-size: var(--fs-min); }
+.member-arr { color: var(--text-muted); }
+.member-role-cell { display: flex; gap: var(--s1); min-width: 0; overflow: hidden; white-space: nowrap; }
+.member-role-chip { flex: none; margin-inline-end: var(--s1); font-size: var(--fs-min); }
+.member-role-chip[hidden] { display: none; }
+.member-role-cell.is-tight > .member-role-chip:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.member-batch { position: sticky; bottom: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r-card); background: var(--panel); box-shadow: var(--shadow-card); }
+.member-batch-sel { min-width: 120px; }
+
+.member-tree-sel { display: flex; gap: var(--s2); align-items: center; }
+.member-tree-sel .ant-select { flex: 1; min-width: 0; }
+/* 窄于 1200：树收窄，给表让地方 */
+@media (max-width: 1199px) { .member-split { grid-template-columns: 168px minmax(0, 1fr); } }
+@media (max-width: 767px) {
+  /* 树和表直接排在外层里：批量条贴底时能在整块内容里走，工具条换行后短屏也点得到 */
+  .member-split, .member-main { display: contents; }
+  .member-tree-side { margin-bottom: var(--s4); }
+  .member-tree { border-right: 0; padding-right: 0; margin-top: var(--s2); }
+  .member-bar-gap { display: none; }
+  .member-bar .member-find { width: 100%; }
+  /* 点击区不小于 40 */
+  .member-bar :is(.ant-btn, .ant-input-affix-wrapper), .member-tree-sel .ant-btn, .member-tree-add, .member-tree-new :is(.ant-input, .ant-btn) { min-height: 40px; }
+  .member-bar .ant-select, .member-tree-sel .ant-select { height: 40px; }
+  .team-dept-row { min-height: 40px; }
+  .team-dept-more, .team-dept-more-gap { width: 40px; height: 40px; }
+  .team-dept-more { opacity: 1; }
+}

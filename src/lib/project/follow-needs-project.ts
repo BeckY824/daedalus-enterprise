@@ -29,7 +29,8 @@ import { 拦原负责人 } from "../enterprise/pool-rules";
 import { 沟通原负责项目在公海话, 项目在公海请负责人话, 没在推项目请负责人话 } from "./follow-needs-project-text";
 
 export { 售后回访名, 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 别线不能领话, 下次回访日期不对话, 下次回访早于今天话, 售后回访主题 } from "./follow-needs-project-text";
-import { 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话 } from "./follow-needs-project-text";
+import { 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 售后客户在公海分配话 } from "./follow-needs-project-text";
+import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 export { 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海话, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话, 沟通要选项目话, 沟通不是组员话, 沟通都不能记话, 请负责人建项目话, 待办改沟通话, 要挂项目的类型 } from "./follow-needs-project-text";
 import { 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海话, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话, 沟通要选项目话, 沟通不是组员话, 沟通都不能记话 } from "./follow-needs-project-text";
 
@@ -221,6 +222,11 @@ export async function 核沟通项目(me: 谁, customerId: string, projectId: st
   return null;
 }
 
+/** 客户在公海时记售后回访说哪句：这个人领了也当不了负责人的，只说先分配给销售（和领取时服务端判的是同一处） */
+export async function 售后公海话(userId: string, customerId: string, db?: Prisma.TransactionClient, org?: 组织 | null): Promise<string> {
+  return (await 客户分出后只能销售(userId, [customerId], db, org, true)) ? 售后客户在公海分配话 : 售后客户在公海话;
+}
+
 /**
  * 交付结清的项目上记沟通（核沟通项目、记项目沟通共用）：客户在公海 → 先领取那句；只看某人 → 只读那句；记不了 → 售后不能记话；没标 → 只能记售后回访。
  * 记不了、又看不到这位客户的（按本人范围查）只说 看不到客户话，不说客户在不在公海（T-0893）。
@@ -235,7 +241,7 @@ export async function 核售后回访(
   const org = 于 ? 于.org : await 权限组织();
   const 能记 = 能记售后回访(me, { ...p, ...客 }, org, 组员状态), 库: Pick<Prisma.TransactionClient, "customer"> = 于?.tx ?? prisma;
   if (!能记 && !(await 库.customer.findUnique({ where: { id: p.customerId }, select: { id: true } }))) return 只看的人(org, me.id) ? 只看某人话 : 看不到客户话;
-  if (客.客户在公海) return 售后客户在公海话;
+  if (客.客户在公海) return 售后公海话(me.id, p.customerId, 于?.tx, org);
   if (只看的人(org, me.id)) return 只看某人话;
   if (!能记) return 售后不能记话;
   if (!售后回访) return 交付结清要售后回访话;

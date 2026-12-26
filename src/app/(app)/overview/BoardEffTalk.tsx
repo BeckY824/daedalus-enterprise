@@ -1,28 +1,24 @@
 "use client";
 
-import { useMemo, useTransition } from "react";
+import { useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Pagination, Segmented } from "antd";
-import type { EChartsCoreOption } from "echarts/core";
-import Chart from "@/components/Chart";
+import { Pagination, Segmented, Tooltip } from "antd";
 import EmptyState from "@/components/EmptyState";
 import { LinkPending } from "@/components/NavProgress";
 import FilterSelect from "@/components/FilterSelect";
-import { palette } from "@/lib/palette";
 import { 复盘列表每页 } from "@/lib/project/review-tabs";
 import { 周数们, 数的写法, type 有效沟通数 } from "@/lib/project/eff-talk";
 import type { 钻取数 } from "@/lib/project/eff-talk-db";
 import { fmtDateTime, smartTime } from "@/lib/utils";
 import { TalkKindSwitch } from "./BoardTopics";
+import { 千分 } from "./data-fmt";
 
 /**
  * 复盘页「沟通」页签 · 「有效沟通」一档（T-0206，E-1137 第五节）：每位销售每周「有效 X 条、无效 Y 条」，不算百分比；
  * 另一块是超时被自动转走的条数按周走势。范围、判定、周怎么划见 lib/project/eff-talk.ts / eff-talk-db.ts。
  * 点格子里的数进去看那些沟通（地址栏 eo= ek= es=），范围同「沟通」页签本来能看的。
  */
-const 轴字 = { color: palette.textMuted, fontSize: 12 };
-
 export default function BoardEffTalk({ 数, 周数, 钻 }: {
   数: 有效沟通数; 周数: number;
   钻: { 数: 钻取数; 人: string; 哪周: string; 状态: "ok" | "bad" | "" } | null;
@@ -46,19 +42,6 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
   const { 周们, 人们, 周合计, 合计 } = 数;
   const 没数 = 合计.有效 + 合计.无效 + 合计.转走 === 0;
 
-  const option: EChartsCoreOption = useMemo(() => ({
-    tooltip: { trigger: "axis", backgroundColor: palette.panel, borderColor: palette.lineSoft, textStyle: { color: palette.inkSoft, fontSize: 12 }, extraCssText: "box-shadow:var(--shadow-pop);border-radius:10px;" },
-    legend: { top: 0, right: 0, textStyle: 轴字, itemWidth: 10, itemHeight: 10 },
-    grid: { left: 36, right: 12, top: 32, bottom: 24 },
-    xAxis: { type: "category", data: 周们.map((w) => w.标), axisLabel: 轴字, axisLine: { lineStyle: { color: palette.line } }, axisTick: { show: false } },
-    yAxis: { type: "value", minInterval: 1, axisLabel: 轴字, splitLine: { lineStyle: { color: palette.lineSoft } } },
-    series: [
-      { name: "有效", type: "bar", stack: "沟通", barMaxWidth: 22, itemStyle: { color: palette.success }, data: 周合计.map((g) => g.有效) },
-      { name: "无效", type: "bar", stack: "沟通", barMaxWidth: 22, itemStyle: { color: palette.textFaint }, data: 周合计.map((g) => g.无效) },
-      { name: "超时被转走", type: "line", symbolSize: 6, itemStyle: { color: palette.warning }, lineStyle: { color: palette.warning, width: 2 }, data: 周合计.map((g) => g.转走) },
-    ],
-  }), [周们, 周合计]);
-
   const 格 = (人: string, 周: string, g: { 有效: number; 无效: number }) =>
     !g.有效 && !g.无效 ? "—" : (
       <>
@@ -80,7 +63,7 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
         <Segmented aria-label="看最近几周" value={周数} onChange={(v) => 改({ ew: Number(v) === 8 ? undefined : String(v), ek: undefined, eo: undefined, es: undefined })}
           options={周数们.map((n) => ({ value: n, label: `近 ${n} 周` }))} />
         {数.组选项.length > 1 && (
-          <FilterSelect<string> className="rtalk-m" aria-label="看哪一组" value={数.当前组} onChange={(v) => 改({ eg: v || undefined, ek: undefined, eo: undefined, es: undefined })}
+          <FilterSelect<string> className="rtalk-m fp-sel" aria-label="看哪一组" value={数.当前组} onChange={(v) => 改({ eg: v || undefined, ek: undefined, eo: undefined, es: undefined })}
             options={[{ value: "", label: "全部组" }, ...数.组选项]} popupMatchSelectWidth={false} />
         )}
       </div>
@@ -93,7 +76,7 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
             <EmptyState title={`最近 ${周数} 周没有沟通记录`} hint="这一圈的人在这几周没记过沟通，也没有项目因超时被转走。" demo={false} />
           ) : (
             <>
-              <div className="eff-chart"><Chart option={option} height={220} /></div>
+              <周走势 周们={周们} 周合计={周合计} />
               <div className="eff-tbl-wrap">
                 <table className="eff-tbl" data-testid="eff-table">
                   <thead>
@@ -156,13 +139,52 @@ export default function BoardEffTalk({ 数, 周数, 钻 }: {
               </ul>
             )}
             {钻.数.总数 > 复盘列表每页 && (
-              <Pagination className="rblk-pager" size="small" current={钻.数.页} pageSize={复盘列表每页} total={钻.数.总数} showSizeChanger={false} showTotal={(n) => `共 ${n} 条`}
+              <Pagination className="rblk-pager" size="small" current={钻.数.页} pageSize={复盘列表每页} total={钻.数.总数} showSizeChanger={false} showTotal={(n) => `共 ${千分(n)} 条`}
                 onChange={(p) => { const q = new URLSearchParams(sp.toString()); if (p > 1) q.set("p", String(p)); else q.delete("p"); start(() => router.replace(`/overview?${q.toString()}`, { scroll: false })); }} />
             )}
           </section>
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * 每周一根柱子：下面有效（蓝）、上面无效（灰）。「超时被转走」数的是项目、不是沟通条数，不是同一把尺，单独一小条摆在下面。
+ * 高度用 SVG 百分比属性画（不写行内样式），颜色在 eff-talk.css 走图表令牌，深色自动换
+ */
+function 周走势({ 周们, 周合计 }: { 周们: 有效沟通数["周们"]; 周合计: 有效沟通数["周合计"] }) {
+  const 顶 = Math.max(1, ...周合计.map((g) => g.有效 + g.无效));
+  const 转顶 = Math.max(1, ...周合计.map((g) => g.转走));
+  const 高 = (n: number, 满: number) => (n ? Math.max((n / 满) * 100, 3) : 0);
+  return (
+    <div className="eff-chart">
+      <div className="eff-legend" aria-hidden><span><i className="is-ok" />有效</span><span><i className="is-bad" />无效</span></div>
+      <ol className="eff-cols">
+        {周们.map((w, i) => {
+          const g = 周合计[i];
+          const 说 = `${w.标}：有效 ${千分(g.有效)}，无效 ${千分(g.无效)}，超时被转走 ${千分(g.转走)}`;
+          const 无 = 高(g.无效, 顶);
+          const 效 = Math.min(高(g.有效, 顶), 100 - 无); // 无效再少也留得出一截
+          return (
+            <Tooltip key={w.起} trigger={["hover", "focus"]} title={<>{w.标}<br />有效 {千分(g.有效)}<br />无效 {千分(g.无效)}<br />超时被转走 {千分(g.转走)}</>}>
+              <li className="eff-col" tabIndex={0} aria-label={说}>
+                <svg className="eff-col-bar" aria-hidden>
+                  {效 > 0 && <rect className="is-ok" x="0" width="100%" y={`${100 - 效}%`} height={`${效}%`} rx="3" />}
+                  {无 > 0 && <rect className="is-bad" x="0" width="100%" y={`${100 - 效 - 无}%`} height={`${无}%`} rx="3" />}
+                </svg>
+                <span className="eff-col-x" aria-hidden>{w.标}</span>
+                <span className="eff-col-moved" aria-hidden>
+                  <svg className="eff-col-mini">{g.转走 > 0 && <rect x="0" width="100%" y={`${100 - 高(g.转走, 转顶)}%`} height={`${高(g.转走, 转顶)}%`} rx="3" />}</svg>
+                  <b>{g.转走 ? 千分(g.转走) : ""}</b>
+                </span>
+              </li>
+            </Tooltip>
+          );
+        })}
+      </ol>
+      <div className="eff-moved-cap" aria-hidden><i />超时被转走</div>
+    </div>
   );
 }
 

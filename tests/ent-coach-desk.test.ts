@@ -115,7 +115,7 @@ describe("功能开关两态", () => {
     expect(await 读教练台(当("老板"), 现在)).toBeNull();
     expect(await 教练台入口of(当("老板"))).toBe(false);
     const 关着发 = await 工作台发主题(甲项目, { title: "t", body: "b" });
-    expect(关着发).toEqual({ ok: false, error: "主管工作台没有开" });
+    expect(关着发).toEqual({ ok: false, error: "销售管理工作台没有开" });
     expect(await raw.entCoachTopic.count()).toBe(0);
     await 开();
     expect(await 教练台开着()).toBe(true);

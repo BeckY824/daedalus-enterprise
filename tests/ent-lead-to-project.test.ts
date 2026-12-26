@@ -44,6 +44,11 @@ const 线索 = (d: { name: string; status?: string; phone?: string; contact?: st
   prisma.lead.create({ data: { status: "待跟进", ...d } });
 
 describe("老线索转项目", () => {
+  it("老线索名字本来带星：照搬，转得成（T-1099）", async () => {
+    const { 照原样搬: 造 } = await import("@/lib/enterprise/name-restore"); await 造(async () => await 线索({ name: "星公司138****0001", phone: "13800000009", contact: "王经理139****0002", ownerId: 张伟 }));
+    expect(await 老线索转项目()).toEqual({ 项目: 1, 新客户: 1, 新联系人: 1, 跳过: [] });
+    expect((await prisma.customer.findFirstOrThrow()).name).toBe("星公司138****0001");
+  });
   it("还在推的各建一个线索阶段项目；已转化 / 已放弃不转；Lead 行不动", async () => {
     const a = await 线索({ name: "甲公司", phone: "13800000001", contact: "王经理", ownerId: 张伟 });
     const b = await 线索({ name: "乙公司", status: "跟进中", ownerId: 张伟 });

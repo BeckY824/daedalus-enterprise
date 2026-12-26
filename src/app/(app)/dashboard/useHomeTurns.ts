@@ -4,12 +4,12 @@ import { useRouter } from "next/navigation";
 import type { 页面范围 } from "@/lib/ai-context-page";
 import { getJob, useRunningKey } from "@/lib/ai-jobs";
 import { runStream, cancelStream, type StreamJob } from "@/lib/ai-stream";
-import { dequeueTurn, 首页屏, useThread, 认领对话, 认落, 当前对话, type Turn } from "@/lib/home-thread";
+import { dequeueTurn, 首页屏, useThread, 设落库参数, type Turn } from "@/lib/home-thread";
 import { 载入历史, type AgentAnswer, type 历史消息 } from "@/lib/thread-history";
 import { useAiOutOfCredits } from "@/components/AiCost";
 import { Esc归别人 } from "@/lib/esc";
 import { 挑上文轮 } from "@/lib/agent/answer-cap";
-import { 落一轮 } from "./threads";
+import { 落盘, 订阅落库 } from "./save-turns";
 
 /**
  * 这一屏的对话本身：哪几轮、谁在跑、谁在排队、答完落库、Esc 打断。
@@ -47,57 +47,27 @@ export function useHomeTurns({ 会话, scope, model, 模式, 上下文提示, �
   }, [会话, scope]);
 
   /**
-   * 答完一轮就落库。
-   *
-   * 在这儿做而不是在 runStream 里：那边是模块级的，不认识「当前是哪条对话」，
-   * 也没有 router。先认领再发请求——这个 effect 会因为任务表变动跑好几次，
-   * 不占位的话同一轮会落两遍。
-   *
-   * 占位用 认落()（模块级，一屏一份），**不是组件里的 ref**：把面板关掉再打开
-   * 就是一次重挂载，而 turns 和答案都活在模块级，ref 里那道闸会跟着新实例清零，
-   * 于是同一轮又落一遍——库里两条一模一样、连用时都一样的回答就是这么来的。
+   * 答完一轮就落库。落库本身在 save-turns（模块级）：屏换走、组件卸载了也照样存。
+   * 这里只交两样：这一屏落库用的参数；落完以后地址和列表跟上。
    */
   useEffect(() => {
-    void (async () => {
-      for (const t of turns) {
-        const job = getJob<StreamJob<AgentAnswer>>(`home:${t.id}`);
-        if (job?.status !== "done") continue;
-        const 答 = (job.value?.answer?.text ?? job.value?.text ?? "").trim();
-        if (!认落(scope, t.id)) continue;
-        if (!答) continue;
-        const r = await 落一轮({
-          conversationId: 当前对话(scope),
-          question: t.question,
-          answer: 答,
-          model,
-          ms: job.value?.ms ?? null,
-          steps: job.value?.steps,
-          // 建议卡不存：它是一件当时就处理完的事，翻历史不该再摆回来。背调的整份报告存着：翻历史还是那张卡
-          refs: {
-            records: job.value?.answer?.records ?? [],
-            customers: job.value?.answer?.customers ?? [],
-            ...(job.value?.answer?.research ? { research: job.value.answer.research } : {}),
-            // 只读标记（HC-2b）也存下：翻回这段对话，带锁那行和「不给写的追问」照旧
-            ...(job.value?.answer?.写不了 ? { 写不了: job.value.answer.写不了 } : {}),
-            ...(job.value?.answer?.拒了写 ? { 拒了写: true } : {}),
-            // 只记「带过卡」，不存卡：翻回来在下面写一行已失效（T-0774）
-            ...(job.value?.answer?.proposals?.length ? { 带卡: true } : {}),
-          },
-          标题前缀: 标题前缀,
-          // 新建那条对话时记下「在哪一页问的」。标题前缀是给人看的，这个才是键
-          scope,
-        });
-        认领对话(scope, r.conversationId);
+    设落库参数(scope, { model, 标题前缀 });
+    落盘();
+  }, [turns, runningKey, model, scope, 标题前缀]);
+  useEffect(
+    () =>
+      订阅落库((x) => {
         /*
           地址对上那条对话（replace：翻历史时后退键不该退回「同一屏但没有 ?c=」）。
           **只在首页做**：窄模式下人在客户页顺手问一句，把地址改成 /dashboard 就是把他跳走了。
+          这一屏已经换走了的不改地址：不抢当前选中。
         */
-        if (模式 === "宽") router.replace(`/dashboard?c=${r.conversationId}`, { scroll: false });
+        if (模式 === "宽" && x.scope === scope && x.在屏) router.replace(`/dashboard?c=${x.conversationId}`, { scroll: false });
         // 中栏那条列表要跟着出现 / 换顺序
         router.refresh();
-      }
-    })();
-  }, [turns, runningKey, model, router, 模式, scope, 标题前缀]);
+      }),
+    [router, 模式, scope],
+  );
   const running = runningKey ? turns.find((t) => `home:${t.id}` === runningKey) : undefined;
   const queued = turns.find((t) => t.queued);
 

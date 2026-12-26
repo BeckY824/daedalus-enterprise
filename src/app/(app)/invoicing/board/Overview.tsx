@@ -5,7 +5,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Popover } from "antd";
-import { DownOutlined, RightOutlined } from "@ant-design/icons";
+import { DownOutlined, RightOutlined } from "@/components/icons";
 import EmptyBlock, { FilterEmpty } from "@/components/EmptyBlock";
 import ListSearch from "@/components/ListSearch";
 import { useFormDraft } from "@/components/FormDraft";

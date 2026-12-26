@@ -6,10 +6,16 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 能往项目记沟通 } from "@/lib/project/follow-needs-project";
 import { 公海名打码 } from "./phone-mask";
+import { 按客户打过码 } from "./name-mask";
 import { 权限组织 } from "./org";
 import { 联系人总闸, 项目沟通闸 } from "./follow-contact-gate";
 
-export async function 读联系人闸(客户: string, type: string, contactId?: string, projectId?: string, /** X³ 项目卡：客户按项目查，项目主联系人认 */ 按项目?: boolean) {
+export async function 读联系人闸(...a: Parameters<typeof 读联系人闸未打码>) {
+  const 出 = await 读联系人闸未打码(...a);
+  return 出 && 按客户打过码(出, 出.customerId, true); // 联系人名下发出口打码（T-1099）
+}
+
+async function 读联系人闸未打码(客户: string, type: string, contactId?: string, projectId?: string, /** X³ 项目卡：客户按项目查，项目主联系人认 */ 按项目?: boolean) {
   const me = await requireUser();
   const p = 按项目 && typeof projectId === "string" && projectId ? await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, customerId: true, contactId: true, result: true, ownerId: true, pooledAt: true, awaitAssignAt: true } }) : null;
   const customerId = p?.customerId ?? 客户;

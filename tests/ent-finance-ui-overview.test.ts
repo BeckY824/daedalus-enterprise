@@ -143,6 +143,39 @@ describe("验算表对上页面合计", () => {
 });
 
 describe("没算进来的、谁能看", () => {
+  it("打开前登记还没确认的回款，单子在历史未核里：签过的老单、没签约的单都在", async () => {
+    const 旧 = new Date(T0 - 5 * 天);
+    const 签过 = await 单({ name: "编造订单丙", signDate: 旧 }); await 合同(签过, 1000, "CNY", 旧);
+    const 没签 = await 单({ name: "编造订单丁", phase: "商机", node: "首款到账", signDate: null, contractAmount: 800, contractCurrency: "CNY" });
+    await prisma.projectNodeLog.deleteMany({ where: { projectId: 没签 } });
+    // 没签约又已经丢掉的：没有应收，不带进来
+    const 丢了 = await 单({ name: "编造订单戊", phase: "商机", node: "首款到账", signDate: null, contractAmount: 500, contractCurrency: "CNY", result: "丢单" });
+    await prisma.projectNodeLog.deleteMany({ where: { projectId: 丢了 } });
+    for (const id of [签过, 没签, 丢了]) await 到账(id, 100, { confirmedAt: null, createdAt: 旧 });
+    const d = await 读();
+    expect(三(d.历史未核)).toEqual([1800, 0, 1800]);
+    expect(三(d.启用后)).toEqual([0, 0, 0]);
+    expect((await 行(没签)).老).not.toBeNull();
+  });
+
+  it("旧款单：项目停滞的照样列，作废的不列；打开后又确认过新款的，整单算启用后", async () => {
+    await prisma.projectExceptionCategory.createMany({ data: [{ id: "stalled", name: "项目停滞" }, { id: "void", name: "作废" }] });
+    const 旧 = new Date(T0 - 5 * 天);
+    const 商机单 = async (name: string, 补: Record<string, unknown> = {}) => {
+      const id = await 单({ name, phase: "商机", node: "方案敲定", signDate: null, contractAmount: 800, contractCurrency: "CNY", createdAt: 旧, ...补 });
+      await prisma.projectNodeLog.deleteMany({ where: { projectId: id } });
+      await 到账(id, 100, { confirmedAt: null, createdAt: 旧 });
+      return id;
+    };
+    const 停滞 = await 商机单("编造订单己", { result: "异常状态", exceptionCategoryId: "stalled" });
+    const 作废 = await 商机单("编造订单庚", { result: "异常状态", exceptionCategoryId: "void" });
+    expect([!!(await 行(停滞)), !!(await 行(作废))]).toEqual([true, false]);
+    const 前 = await 读();
+    expect([三(前.启用后), 三(前.历史未核)]).toEqual([[0, 0, 0], [800, 0, 800]]);
+    const 新款 = await 商机单("编造订单辛"); await 到账(新款, 200, { createdAt: 今 }); // 库的默认登记时间走真钟，这里要写明是打开后
+    const 后 = await 读();
+    expect([三(后.启用后), 三(后.历史未核)]).toEqual([[800, 200, 600], [800, 0, 800]]);
+  });
   it("缺汇率、没填金额分别计数，不当 0", async () => {
     const a = await 单({ currency: "USD" }); await 合同(a, 100, "USD");
     const b = await 单({ name: "编造订单乙" });

@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：行换公用 TaskRow；计划写方式、待办写「待办」。
 /**
  * 1214A-ui25 源码守卫：界面用例（ui25-measure.ui.test.ts）里有两处用「真类名最小片段」代替整页渲染，这里守住源码里这些类名还在；
  * 再守 T-0275 页头徽章的取数口径（只认业务角色、不加查询）。
@@ -8,8 +9,9 @@ import { describe, it, expect } from "vitest";
 const 读 = (p: string) => fs.readFileSync(p, "utf8");
 
 describe("T-0254 沟通页片段用的真类名还在 RecordView 里", () => {
-  const 源 = 读("src/app/(app)/customers/[id]/RecordView.tsx");
-  it.each(["rec-filters", "rec-chip", "rec-chip-on", "rec-tl-item", "rec-tl-meta", "rec-tl-head", "rec-tl-order", "rec-tl-title", "rec-tl-when", "rec-sum-item", "rec-sum-type", "rec-sum-title", "rec-sum-proj", "rec-tl-time", "rec-tl-content", "rec-tl-body"])("类名 %s", (c) => {
+  // 「这位客户全部」的条目挪进了 SummaryTalk / TalkRow（T-1127）
+  const 源 = ["customers/[id]/RecordView.tsx", "customers/[id]/SummaryTalk.tsx", "projects/[id]/TalkRow.tsx"].map((f) => 读(`src/app/(app)/${f}`)).join("\n");
+  it.each(["rec-filters", "rec-chip", "rec-chip-on", "rec-tl-item", "rec-tl-meta", "rec-tl-head", "rec-tl-order", "rec-tl-title", "rec-tl-when", "rec-sum-item", "rec-sum-title", "rec-sum-proj", "rec-tl-time", "rec-tl-content", "rec-tl-body"])("类名 %s", (c) => {
     expect(源).toContain(c);
   });
   it("只读汇总挂 rec-sum，页壳是 rec-page ui-v2", () => {
@@ -27,10 +29,11 @@ describe("T-0257 圆角：菜单和关联选择器挂的类", () => {
 });
 
 describe("T-0261 计划和待办同一个行组件", () => {
-  it("计划、待办同一段 .plan-row + .plan-row-act，没有按类型分叉的操作钮", () => {
-    const 源 = 读("src/app/(app)/follow-ups/plans/PlansView.tsx");
-    expect(源.match(/className="plan-row-act"/g)).toHaveLength(1);
-    expect(源).toContain("{x.kind === \"plan\" ? \"跟进计划\" : \"待办\"}");
+  it("计划、待办同一段 TaskRow + 动作，没有按类型分叉的操作钮", () => {
+    const 源 = 读("src/app/(app)/follow-ups/plans/PlanGroup.tsx");
+    expect(源.match(/动作=\{/g)).toHaveLength(2); // Section 的组头动作一处、行内动作一处
+    expect(源).toContain('x.方式 ? 方式话(x.方式) : "待办"');
+    expect(源).not.toContain('x.kind === "plan" ? (');
   });
 });
 

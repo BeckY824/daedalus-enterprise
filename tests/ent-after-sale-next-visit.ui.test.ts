@@ -17,7 +17,7 @@ const plugin: Plugin = { name: "after-sale-next-visit", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `export const 记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}};`));
+  stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `export const 记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);if(window.__抛)throw new Error('x');return window.__记沟通回??{ok:true,followUpId:'fx'}};`));
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", ""));
   stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
@@ -135,4 +135,137 @@ it("服务端说排不了（期间权限变了）：回访照记，回执说下�
     await 框.waitFor({ state: "detached" });
     await page.getByText(/下次回访没排上：只有负责人能改/).waitFor();
   } finally { await page.close(); }
+});
+
+const 两位 = { 能记沟通: true, 能记售后回访: false, phase: "线索", node: "需求沟通", result: null, 可选联系人: [{ id: "k1", name: "联系人甲", position: null }, { id: "k2", name: "联系人乙", position: null }] };
+async function 开沟通(width: number) {
+  const page = await browser.newPage({ viewport: { width, height: 860 } }); page.setDefaultTimeout(5000);
+  await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.route("**/api/page-version", r => r.fulfill({ status: 401, contentType: "application/json", body: "{}" }));
+  await page.goto("http://proj.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+  await page.evaluate(v => (window as unknown as { __render: (x: object) => void }).__render(v), 两位);
+  await page.getByRole("button", { name: /新建沟通|新增沟通|记一条/ }).first().click();
+  const 框 = page.locator(".follow-modal .ant-modal");
+  await 框.waitFor();
+  return { page, 框 };
+}
+
+it.each([390, 1280])("%ipx：两位联系人没选——说清点一位就记成沟通；点「去加联系人」关窗，客户页接了就不跳", async (w) => {
+  const { page, 框 } = await 开沟通(w);
+  try {
+    expect(await 框.locator('[data-fk="对接联系人"]').innerText()).toContain("点上面的框选一位联系人，就记成沟通");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.evaluate(() => window.addEventListener("crm:add-contact", e => { (window as unknown as { __加: unknown }).__加 = (e as CustomEvent).detail; e.preventDefault(); }));
+    await 框.getByRole("link", { name: "去加联系人" }).click();
+    await 框.waitFor({ state: "detached" });
+    expect(await page.evaluate(() => [(window as unknown as { __加: unknown }).__加, location.pathname])).toEqual(["/customers/c1", "/"]);
+  } finally { await page.close(); }
+});
+
+const 听加 = () => { window.addEventListener("crm:add-contact", e => { (window as unknown as { __加: unknown }).__加 = (e as CustomEvent).detail; e.preventDefault(); }); };
+/** 项目进程样式下没有上传框：真实走法是先点一位联系人、挂上文件，再清掉联系人（文件还在） */
+async function 挂上再清(page: import("playwright").Page, 框: import("playwright").Locator, 件: { name: string; mimeType: string; buffer: Buffer }) {
+  const 格 = 框.locator('[data-fk="对接联系人"]');
+  await 格.locator(".ant-select").click();
+  await page.locator(".ant-select-dropdown .ant-select-item-option", { hasText: "联系人甲" }).click();
+  await 框.locator('input[type="file"]').setInputFiles(件);
+  await 框.getByText(件.name).waitFor();
+  await 格.locator(".ant-select").hover();
+  await 格.locator(".ant-select-clear").click();
+  await 框.getByText("记项目进程不会带上").waitFor();
+}
+const 加了 = (page: import("playwright").Page) => page.evaluate(() => (window as unknown as { __加?: unknown }).__加 ?? null);
+
+it("选了截图：按钮旁说清要回来重选；没选照旧一句，点了直接关", async () => {
+  const { page, 框 } = await 开沟通(390);
+  try {
+    const 格 = 框.locator('[data-fk="对接联系人"]');
+    expect(await 格.innerText()).toContain("写的字会留着草稿");
+    await 挂上再清(page, 框, { name: "shot.png", mimeType: "image/png", buffer: Buffer.from("x") });
+    await expect.poll(() => 格.innerText()).toContain("写的字会留着；选好的截图、文件要回来重选");
+    await page.evaluate(听加);
+    await 框.getByRole("link", { name: "去加联系人" }).click();
+    await 框.waitFor({ state: "detached" });
+    expect(await 加了(page)).toBe("/customers/c1");
+  } finally { await page.close(); }
+});
+
+it("带着没存的录音文件：先问放弃那一问；继续填不关不跳，留着草稿才关窗去加", async () => {
+  const { page, 框 } = await 开沟通(1280);
+  try {
+    await 挂上再清(page, 框, { name: "call.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("x") });
+    await page.evaluate(听加);
+    await 框.getByRole("link", { name: "去加联系人" }).click();
+    await page.getByRole("button", { name: "继续填" }).click();
+    expect([await 框.count(), await 加了(page)]).toEqual([1, null]);
+    await page.locator(".ant-modal-confirm").waitFor({ state: "detached" });
+    await 框.getByRole("link", { name: "去加联系人" }).click();
+    await page.getByRole("button", { name: "留着草稿，先关掉" }).click();
+    await 框.waitFor({ state: "detached" });
+    expect(await 加了(page)).toBe("/customers/c1");
+  } finally { await page.close(); }
+});
+
+it("客户页开着但这个人加不了联系人：窗不关，原地说找谁加", async () => {
+  const { page, 框 } = await 开沟通(390);
+  try {
+    await page.evaluate(() => window.addEventListener("crm:add-contact-probe", e => e.preventDefault()));
+    await 框.getByRole("link", { name: "去加联系人" }).click();
+    const 格 = 框.locator('[data-fk="对接联系人"]');
+    await expect.poll(() => 格.innerText()).toContain("请负责人或系统管理员");
+    expect(await 框.getByRole("link", { name: "去加联系人" }).count()).toBe(0);
+    expect(await 框.count()).toBe(1);
+  } finally { await page.close(); }
+});
+
+it("登录失效时「新建沟通」框叫先复制：旁边有复制钮，字不丢", async () => {
+  const { page, 框 } = await 开沟通(390);
+  try {
+    await page.evaluate(() => { (window as unknown as { __抛: boolean }).__抛 = true; });
+    await 框.getByLabel("做了什么、结论是什么").or(框.getByLabel("沟通内容")).first().fill("聊了报价的事，客户要再看看");
+    await 框.locator('[data-fk="对接联系人"] .ant-select').click();
+    await page.getByTitle("联系人甲").click();
+    await 框.getByLabel("下一步计划").fill("发报价单");
+    await 框.locator(".ant-modal-footer .ant-btn-primary").click();
+    await 框.getByText("登录已失效，先复制写好的字").waitFor();
+    expect(await 框.getByTestId("login-expired-copy").count()).toBe(1);
+    expect(await 框.getByLabel("沟通内容").inputValue()).toBe("聊了报价的事，客户要再看看");
+  } finally { await page.close(); }
+});
+
+// 记沟通框「对接联系人」那格：客户在别线公海、组员加不了联系人，都不指他去客户页加
+async function 开记沟通(x: object) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 } }); page.setDefaultTimeout(5000);
+  await page.route("http://proj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://proj.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+  await page.evaluate(v => (window as unknown as { __render: (x: object) => void }).__render(v), { result: null, phase: "商机", node: "需求确认", 能记沟通: true, 能记售后回访: false, ...x });
+  await page.getByRole("button", { name: /新建沟通|新增沟通|记一条/ }).first().click();
+  const 格 = page.locator('.follow-modal .ant-modal [data-fk="对接联系人"]');
+  await 格.waitFor();
+  return { page, 格 };
+}
+
+it("客户在别线公海：写联系人不显示，不说项目没有联系人、不给「去加联系人」", async () => {
+  const { page, 格 } = await 开记沟通({ 客户资料不给: true });
+  try {
+    const 字 = await 格.innerText();
+    expect(字).toContain("没有可选的联系人");
+    expect(字).toContain("别业务线的公海客户，联系人不显示");
+    expect(字).not.toContain("还没有联系人");
+    expect(await 格.getByRole("link", { name: "去加联系人" }).count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("组员加不了这位客户的联系人：写请系统管理员设主联系人，不给「去加联系人」；加得了的照旧给", async () => {
+  const 不能 = await 开记沟通({ 组员记沟通: true, 联系人加不了: true });
+  try {
+    const 字 = await 不能.格.innerText();
+    expect(字).toContain("没有可选的联系人");
+    expect(字).toContain("要记成沟通，请系统管理员在项目上设一位主联系人");
+    expect(await 不能.格.getByRole("link", { name: "去加联系人" }).count()).toBe(0);
+  } finally { await 不能.page.close(); }
+  const 能 = await 开记沟通({ 组员记沟通: true });
+  try {
+    expect(await 能.格.getByRole("link", { name: "去加联系人" }).count()).toBe(1);
+  } finally { await 能.page.close(); }
 });

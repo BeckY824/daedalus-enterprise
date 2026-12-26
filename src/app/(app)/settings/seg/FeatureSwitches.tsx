@@ -6,6 +6,7 @@ import { 开关of, 开关后果of, 父关着打不开, type 开关键 } from "@/
 import { 规则名话 } from "@/lib/enterprise/rules-table";
 import { 按时段写 } from "@/lib/enterprise/quiet-hours";
 import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定, 设公海按业务线 } from "../../leads/assign-actions";
+import { 设认领评级 } from "../pool-rating-switch-actions";
 import { 设新建限角色 } from "../create-roles-actions";
 import { 设教练范围开关, 设教练范围名单 } from "../coach-scope-actions";
 import { 设粘贴开关 } from "../paste-switch-actions";
@@ -16,6 +17,8 @@ import { 能加进教练名单, 有销售角色们, 名单展开后人数 } from
 import type { 业务角色 } from "@/lib/sync/dept-policy";
 import type { OrgCtx } from "./org-shared";
 import { LastLine } from "../SegExtras";
+import { DescLine, GoDetail } from "./SwitchDesc";
+import { useFlip } from "../use-flip";
 
 /**
  * 功能开关：市场判定、扫库检测、重复咨询沉睡分配、待认领提醒这几个单键开关（含首页粘贴聊天 4 项、飞书消息直写）（原只在「开关总览」里有入口，
@@ -30,6 +33,7 @@ const 项们: readonly 项[] = [
   { 键: "repeat_sleep_assign", 锚: "org.switch.repeat_sleep", 渲: (p) => <Switch data-set-id="org.switch.repeat_sleep" {...p} />, testid: "feat-switch-repeat-sleep", 动作: 设重复咨询沉睡自动分配 },
   { 键: "pending_claim_remind", 锚: "org.switch.pending_claim", 渲: (p) => <Switch data-set-id="org.switch.pending_claim" {...p} />, testid: "feat-switch-pending-claim", 动作: 设待认领提醒 },
   { 键: "pool_by_line", 锚: "org.switch.pool_by_line", 渲: (p) => <Switch data-set-id="org.switch.pool_by_line" {...p} />, testid: "feat-switch-pool-by-line", 动作: 设公海按业务线 },
+  { 键: "pool_rating", 锚: "org.switch.pool_rating", 渲: (p) => <Switch data-set-id="org.switch.pool_rating" {...p} />, testid: "feat-switch-pool-rating", 动作: 设认领评级 },
   { 键: "create_roles", 锚: "org.switch.create_roles", 渲: (p) => <Switch data-set-id="org.switch.create_roles" {...p} />, testid: "feat-switch-create-roles", 动作: 设新建限角色 },
   { 键: "coach_scope", 锚: "org.switch.coach_scope", 渲: (p) => <Switch data-set-id="org.switch.coach_scope" {...p} />, testid: "feat-switch-coach-scope", 动作: 设教练范围开关 },
   // 自动分配（付费，T-0577）：能力开关，没设 = 开
@@ -62,26 +66,20 @@ const 项们: readonly 项[] = [
 ];
 
 export type 功能开关键 = 开关键;
+export const 功能开关键们: readonly 开关键[] = 项们.map((p) => p.键);
 /** 裸 = 只出开关行、不带卡片标题（线索分配 5 步里用） */
-export default function FeatureSwitchesCard({ ctx, 只: 只摆, 裸 }: { ctx: OrgCtx; 只?: readonly 开关键[]; 裸?: boolean }) {
+export default function FeatureSwitchesCard({ ctx, 只: 只摆, 裸, 只拨 }: { ctx: OrgCtx; 只?: readonly 开关键[]; 裸?: boolean; 只拨?: boolean }) {
   const { value, 能改, 忙, 占, 刷新, 问后果, 就地, 只看 } = ctx;
   const 值 = value.功能开关 as Partial<Record<开关键, boolean>> | null | undefined;
-  // 刚拨的先按拨的显示；「基于」是拨时页面上的值，页面数据一变就听页面的（同 OrgRules）
-  const [拨了, set拨了] = useState<Partial<Record<开关键, { 基于: boolean; 开: boolean }>>>({});
+  // 点下去先按拨的显示（有后果框的：确认了才变）
+  const [显, 先变] = useFlip();
   if (!值) return null;
-  const 开着 = (k: 开关键) => {
-    const x = 拨了[k];
-    return x && x.基于 === !!值[k] ? x.开 : !!值[k];
-  };
+  const 开着 = (k: 开关键) => 显(!!值[k], k);
   const 拨 = async (p: 项, v: boolean) => {
     const s = 开关of[p.键];
     const 键 = `功能-${p.键}`;
     if (忙(键)) return;
-    const 做 = async () => {
-      const r = await p.动作(v);
-      if (r.ok) set拨了((x) => ({ ...x, [p.键]: { 基于: !!值[p.键], 开: v } }));
-      return r;
-    };
+    const 做 = () => 先变(!!值[p.键], v, () => p.动作(v), p.键);
     占(键, true);
     try {
       // 打开「教练只看被设的人」前：列出勾了教练、还没设人的人（没有就不多一条）
@@ -117,16 +115,16 @@ export default function FeatureSwitchesCard({ ctx, 只: 只摆, 裸 }: { ctx: Or
           const 打不开 = 父关了 && !开着(p.键);
           const 不起作用 = 父关了 && 开着(p.键);
           return (
-            <div className="org-rule" key={p.键} id={p.锚}>
+            <div className={`org-rule${s.parent ? " org-rule-kid" : ""}${打不开 || 不起作用 ? " org-rule-off" : ""}`} key={p.键} id={p.锚}>
               {p.渲({ checked: 开着(p.键), disabled: !能改 || 忙(`功能-${p.键}`) || 打不开, "aria-label": s.名, title: 打不开 ? 父关着打不开(父名) : undefined,
                 onChange: (v) => void 拨(p, v), "data-testid": p.testid })}
               <b className="org-rule-name">{s.名}</b>
-              <p className="muted org-rule-say">{s.what}</p>
-              <LastLine k={p.键} 值={开着(p.键)} />
+              <DescLine 文={s.what} />
+              <LastLine k={p.键} 值={!!值[p.键]} />
               {打不开 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}，现在打不开</p>}
-              {p.键 === "create_roles" && <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />}
-              {p.键 === "finance_board" && <FinanceGateMode ctx={ctx} 开着={开着(p.键)} />}
-              {p.键 === "coach_scope" && <CoachScopeList ctx={ctx} 开着={开着(p.键)} />}
+              {p.键 === "create_roles" && (只拨 ? <GoDetail 锚={p.锚} tab="lead" /> : <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />)}
+              {p.键 === "finance_board" && (只拨 ? <GoDetail 锚={p.锚} tab="commission" /> : <FinanceGateMode ctx={ctx} 开着={开着(p.键)} />)}
+              {p.键 === "coach_scope" && (只拨 ? <GoDetail 锚={p.锚} tab="visibility" /> : <CoachScopeList ctx={ctx} 开着={开着(p.键)} />)}
               {不起作用 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}；现在开着不起作用，可以关掉</p>}
               {授权未含 && <p className="org-rule-say org-rule-lock" role="note" data-testid={p.键 === "receive_calendar" ? "feat-switch-receive-license-note" : p.键 === "auto_assign" ? "feat-switch-auto-assign-license-note" : p.键 === "paste_direct_write" ? "feat-switch-paste-license-note" : `${p.testid}-license-note`}>授权未含，不起作用（库里已开，授权文件没包含这个功能）</p>}
             </div>
@@ -218,7 +216,7 @@ function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
       {教练们.map((c) => {
         const ids = 改了[c.id] ?? 存的[c.id] ?? [];
         return (
-          <div key={c.id} data-testid={`coach-scope-row-${c.id}`}>
+          <div key={c.id} className="coach-scope-row" data-testid={`coach-scope-row-${c.id}`}>
             <b>{c.name}</b> 带：
             <Select
               data-set-id="org.coach_scope.list" aria-label={`${c.name}带的人`}

@@ -5,6 +5,7 @@
  * 弹框里做的事不走这里：原因写在框里（跑 的 报错），框不关。能按钮内反馈（SaveButton）、能撤销（showUndo）的优先用那两个。
  * 同设置页的 useSettingsNote（settings/InlineNote.tsx），样式类名换成 pd-note（settings.css 只在设置页加载）
  */
+import { CheckOutlined, CloseOutlined } from "@/components/icons";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 去价卡 } from "./finance/PriceJump";
 import { 读缺汇率话 } from "@/lib/project/finance-board/price-words";
@@ -40,9 +41,9 @@ export function useDetailNote(projectId?: string): [就地回执, ReactNode] {
   }), [说]);
   const 节点 = 条 ? (
     <div key={条.序} className="pd-note" data-tone={条.调} role={条.调 === "错" ? "alert" : "status"}>
-      <span className="pd-note-i" aria-hidden>{条.调 === "成" ? "✓" : "!"}</span>
+      <span className="pd-note-i" aria-hidden>{条.调 === "成" ? <CheckOutlined aria-hidden /> : "!"}</span>
       <span className="pd-note-t">{条.话}{typeof 条.话 === "string" && <去价卡 话={条.话} projectId={projectId} />}</span>
-      <button type="button" className="pd-note-x" aria-label="收起" onClick={() => set条(null)}>×</button>
+      <button type="button" className="pd-note-x" aria-label="收起" onClick={() => set条(null)}><CloseOutlined aria-hidden /></button>
     </div>
   ) : null;
   return [api, 节点];
@@ -59,9 +60,10 @@ export function 框里原因({ 话 }: { 话: string | null }) {
  */
 export type 跑法 = (
   /** 提示：成了但有一句要说的（改项目沟通 下一步没同步，低-6），接在「成了」那句后面 */
-  f: () => Promise<{ ok: boolean; error?: string | null; 自动推到?: string[]; 提示?: string; 成了话?: string }>,
+  f: () => Promise<{ ok: boolean; error?: string | null; 自动推到?: string[]; 提示?: string; 成了话?: string; 变了?: boolean }>,
   成了?: string,
-  选?: { 报错?: (话: string | null) => void },
+  /** 节点动作 = 改项目节点 / 终止项目进程：回 变了 时服务端已让页面失效、回话带整页，不再 router.refresh */
+  选?: { 报错?: (话: string | null) => void; 节点动作?: boolean },
 ) => Promise<boolean>;
 
 /**

@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "stale-submit", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/customers\/pool-actions$/, 动作);
   stub(/(^|\/)proof-actions$/, `${引发}export const 列凭证Action=(...a)=>发('/list',...a),删凭证Action=async()=>({ok:true}),退回凭证Action=删凭证Action;`);
-  stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts", `${引发}export const 读通知动静=()=>发('/bell'),读我的通知=()=>发('/bell');`));
+  stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts", `${引发}export const 读通知动静=()=>发('/bell'),读我的通知=()=>发('/bell'),读消息页=()=>发('/bell').then(()=>window.__消息数据),标已读=async()=>0,全部标已读=async()=>0,不再提醒点评进展=async()=>({ok:true}),驳回恢复申请=async()=>({ok:true});`));
   stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -37,13 +37,14 @@ beforeAll(async () => {
     stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
       import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
       import View from '@/app/(app)/pool/approvals/ReleaseApprovalView';import UpdateBanner from '@/components/UpdateBanner';import {发} from '@/app/(app)/customers/pool-actions';
-      import {useFormDraft} from '@/components/FormDraft';import NoticeBell from '@/components/NoticeBell';import {ProofFiles} from '@/app/(app)/projects/[id]/ProofFiles';
+      import {useFormDraft} from '@/components/FormDraft';import NoticeBell from '@/components/NoticeBell';import {ProofFiles} from '@/app/(app)/projects/[id]/ProofFiles';import MessagesView from '@/app/(app)/messages/MessagesView';
+      window.__消息数据={看:'全部',行们:[],要办:[],现况:{},还有:false,数:[]};
       const 行们=[{id:'r1',userId:'u1',申请人:'申请人甲',kind:'customer',targetId:'t1',名称:'编造客户一',代退:false,reason:'客户要求',createdAt:'2000-01-02T03:04:05.000Z',day:'2000-01-02'}];
       function 无稿(){const [v,s]=React.useState('');return <div><textarea aria-label="备注" value={v} onChange={e=>s(e.target.value)}/><input type="password" aria-label="口令"/><button onClick={()=>{发('/act',v).catch(()=>{})}}>存备注</button><button onClick={async()=>{await new Promise(r=>setTimeout(r,2500));发('/act',{备注:v}).catch(()=>{})}}>慢存备注</button><button onClick={()=>{发('/act','r1').catch(()=>{})}}>不带字的动作</button></div>}
       function 有附件(){const [v,s]=React.useState('');const [n,z]=React.useState(0);const 稿=useFormDraft({键:'编造沟通:p1',值:{v},带回:(x)=>{if(x.v!==undefined)s(x.v)},附件数:n});return <div>{稿.提示}<textarea aria-label="沟通内容" value={v} onChange={e=>s(e.target.value)}/><input type="file" aria-label="附件" onChange={e=>z(e.target.files.length)}/><button onClick={()=>{发('/act',{content:v}).catch(()=>{})}}>存沟通</button></div>}
       function 边打边查(){const [v,s]=React.useState('');return <input aria-label="边打边查" value={v} onChange={e=>{s(e.target.value);发('/act',e.target.value).catch(()=>{})}}/>}
       window.__轮询=()=>发('/poll').catch(()=>{});
-      createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><UpdateBanner 载入时="build-A"/><View 行们={行们} 上限={20}/><无稿/><有附件/><边打边查/><NoticeBell/><ProofFiles 挂={{paymentId:'pay1'}} projectId="p1" 数={0} 能传/></App></ConfigProvider>);
+      createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><UpdateBanner 载入时="build-A"/><View 行们={行们} 上限={20}/><无稿/><有附件/><边打边查/><NoticeBell/>{window.__带消息页&&<MessagesView 首={window.__消息数据}/>}<ProofFiles 挂={{paymentId:'pay1'}} projectId="p1" 数={0} 能传/></App></ConfigProvider>);
     ` }, bundle: true, write: false, format: "iife", jsx: "automatic",
     alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent",
   })).outputFiles[0].text;
@@ -52,7 +53,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 type 回应 = "旧版本" | "旧版本400" | "成" | "业务错" | "500" | "409没头" | "断网" | "登录过期" | "权限不足";
-async function 开(怎么回: { 现: 回应; 铃旧?: boolean; 传败?: boolean }, width = 1280) {
+async function 开(怎么回: { 现: 回应; 铃旧?: boolean; 传败?: boolean; 带消息页?: boolean }, width = 1280) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   page.setDefaultTimeout(5000);
   const 数 = { 交: 0, 载入: 0, 传: 0 };
@@ -60,7 +61,7 @@ async function 开(怎么回: { 现: 回应; 铃旧?: boolean; 传败?: boolean 
     const u = new URL(r.request().url());
     if (u.pathname === "/login") return r.fulfill({ contentType: "text/html", body: "登录" });
     if (u.pathname === "/api/version") return r.fulfill({ contentType: "application/json", body: '{"id":"build-A"}' });
-    if (r.request().method() !== "POST") { 数.载入++; return r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }); }
+    if (r.request().method() !== "POST") { 数.载入++; return r.fulfill({ contentType: "text/html", body: `<meta charset='utf-8'><div id='root'></div>${怎么回.带消息页 ? "<script>window.__带消息页=true</script>" : ""}` }); }
     if (u.pathname === "/bell" && !怎么回.铃旧) return r.fulfill({ contentType: "application/json", body: '{"未读":0,"最新":0,"行们":[]}' });
     if (u.pathname === "/api/proof-attachments") { 数.传++; return r.fulfill({ status: 怎么回.传败 ? 500 : 200, contentType: "application/json", body: 怎么回.传败 ? '{"error":"服务器没接住"}' : '{"ok":true}' }); }
     if (u.pathname === "/act") 数.交++;
@@ -164,7 +165,7 @@ it("后台自己发的请求撞上：只亮平时那条横幅，不说「再提�
     await page.evaluate(() => (window as unknown as { __轮询: () => Promise<void> }).__轮询());
     await 条(page).waitFor();
     expect(await 条(page).getAttribute("role")).toBe("status");
-    expect(await 条(page).innerText()).toContain("系统刚更新了，刷新一下再继续");
+    expect(await 条(page).innerText()).toContain(有新版本话);
   } finally { await page.close(); }
 });
 
@@ -242,15 +243,16 @@ it("凭证「重试」：已传上、只是接着读列表撞上，只走原横�
   } finally { await page.close(); }
 });
 
-it("通知铃：刚点过按钮、自动问那一下撞上，只走原横幅；点开铃铛也是", async () => {
+it("通知铃：刚点过按钮、自动问那一下撞上，只走原横幅；进消息页点分类读列表也是", async () => {
   for (const 点开 of [false, true]) {
-    const 回: { 现: 回应; 铃旧?: boolean } = { 现: "成" };
+    // 12-26：点铃铛是去消息页，读列表的动作在那一页上（读消息页）
+    const 回: { 现: 回应; 铃旧?: boolean; 带消息页?: boolean } = { 现: "成", 带消息页: 点开 };
     const { page } = await 开(回);
     try {
       await page.getByRole("button", { name: "不带字的动作" }).click();
       回.铃旧 = true;
       // 切回标签页和每分钟那次走的是同一个「问」
-      if (点开) await page.getByRole("button", { name: /^通知/ }).first().click();
+      if (点开) await page.locator(".msg-cats button", { hasText: /^未读/ }).click();
       else await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await 是原横幅(page);
     } finally { await page.close(); }
