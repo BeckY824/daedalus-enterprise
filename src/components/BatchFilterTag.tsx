@@ -1,7 +1,6 @@
 "use client";
 
-import { Tag } from "antd";
-import { CloseOutlined } from "@ant-design/icons";
+import FilterChip from "@/components/kit/FilterChip";
 import { 读批次, 批次名 } from "@/lib/project/import-batch";
 
 /**
@@ -13,8 +12,8 @@ export default function BatchFilterTag({ batch, 清掉 }: { batch: string | unde
   if (!批) return null;
   const 话 = `${批.排 ? "不含" : "只看"}：导入批次 ${批次名(批.批)}`;
   return (
-    <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); 清掉(); }} closeIcon={<CloseOutlined aria-label="清掉导入批次筛选" />}>
+    <FilterChip className="batch-filter-tag" 清掉={清掉} 清掉话="清掉导入批次筛选">
       <span className="batch-filter-t" title={`${话}（批次号 ${批.批}）`}>{话}</span>
-    </Tag>
+    </FilterChip>
   );
 }

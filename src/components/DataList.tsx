@@ -6,8 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
 import { Table, Button, Dropdown, Checkbox, Grid } from "antd";
-import { SettingOutlined } from "@ant-design/icons";
-import { 下一序, type 排序态 } from "@/lib/sort-cycle";
+import { SettingOutlined, CloseOutlined } from "@/components/icons";
+import { 排表头 } from "./DataListSortHead";
 import type { ColumnType, TableProps } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
@@ -92,6 +92,8 @@ type Props<T> = {
   没对上?: React.ReactNode;
   /** 筛选栏。空库时整条不渲染 */
   筛选?: React.ReactNode;
+  /** 手机卡片时把「排序（只留图标）」「选择」并进筛选那一行（客户、公海，UI-1226 丑四） */
+  手机合行?: boolean;
   /** 工具栏右端、「列」左边的一格（客户页的「排序」按钮，E-332）；放在筛选栏外面，不参与「更多筛选」的挤。不给就没有 */
   排序钮?: React.ReactNode;
   /** 工具栏和表格之间那一条汇总（商机页的「总额 · 加权预测」）。不给就没有 */
@@ -197,21 +199,6 @@ type Props<T> = {
 /** 浏览器里分页时每页默认几条（底部「条/页」能换，见 本地页） */
 const 默认每页 = 20;
 
-/** 可点表头排序的列：点一下（或回车）按 lib/sort-cycle 的三态循环走，回默认时 order 给 null */
-function 排表头<T>(c: 列<T>, 排序: (key: string, order: SortOrder) => void) {
-  const 点 = () => 排序(列键(c), 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
-  return {
-    onHeaderCell: (col: unknown) => {
-      const 原 = c.onHeaderCell?.(col as never) ?? {};
-      return {
-        ...原,
-        onClick: (e: React.MouseEvent<HTMLElement>) => { 原.onClick?.(e); 点(); },
-        onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => { 原.onKeyDown?.(e); if (e.key === "Enter") 点(); },
-      };
-    },
-  };
-}
-
 /** 手机宽时钉在左边的名字列最多这么宽：390 / 375 宽减去勾选列、页边，中间还能完整露出 150 宽的号码列 */
 const 手机名字宽 = 120;
 
@@ -219,7 +206,7 @@ const 手机名字宽 = 120;
 const 收类 = (档: boolean | "窄" | undefined, 收: { 类: string; 窄?: { 类: string } }) => (档 === true ? 收.类 : 档 === "窄" ? 收.窄?.类 ?? "" : "");
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 筛选在表头下, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 手机合行 = false, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 筛选在表头下, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -554,6 +541,9 @@ export default function DataList<T extends { id: string }>({
   const 卡行 = 手机 && 手机卡 && !加载中 && 行.length > 0
     ? (分页 === false || 分页 ? 行 : 行.slice((本地页.当前 - 1) * 本地页.每页, 本地页.当前 * 本地页.每页))
     : null;
+  // 手机出卡片的页一条都没有：不画横滚表格，空状态按屏宽摆。筛出 0 条 ≠ 空库（2026-10-02 排查 H5）：在筛的时候只说没对上、指一条回去的路，不画「还没有… / 新建第一位」
+  const 卡空 = 手机 && !!手机卡 && !加载中 && 行.length === 0;
+  const 空话 = 空库 ? <EmptyState {...空态} /> : (没对上 ?? <FilterEmpty />);
   /* 手机卡片的勾选：平时不摆（点卡进详情），按「选择」才进；带着勾选进来的（回来还原、横屏转竖屏）直接是勾选态 */
   const [卡选, set卡选] = useState(false);
   const 能卡选 = 手机 && !!手机卡?.批量 && !!批量 && 替表格 === undefined;
@@ -685,11 +675,15 @@ export default function DataList<T extends { id: string }>({
   const x: number | string = 横向 ?? (收的宽 || 窄收的宽 ? `calc(${算宽(false)}px - var(--dl-hide-w, 0px))` : 算宽(false));
 
   /* 工具栏只有一条：搜索 + 筛选在左，列设置顶到最右（设计稿 10-17）。主动作（新建 / 记录）在页头右上角，不藏在筛选中间 */
+  const 合行 = 手机合行 && 手机 && !!手机卡;
+  const 卡条 = 手机 && 手机卡 && 行.length > 0 && <DataListCardBar 列={全部列} 排序={排序} 图标={合行}
+    勾选={能卡选 ? { 开: 卡选中, 全勾: 卡全勾, 跨页: 跨, 能全选: 卡可勾.length > 0, 切本页, 进: () => set卡选(true), 退: 退卡选 } : undefined} />;
   const 工具栏 = !空库 && (
-        <div className="list-bar">
+        <div className={合行 ? "list-bar list-bar-m" : "list-bar"}>
           {筛选}
           <span className="list-bar-gap" />
           {排序钮}
+          {合行 && 替表格 === undefined && 卡条}
           {/* 手机卡片没有列，「列」键收掉；排序在卡片上方那一行（DataListCardBar） */}
           {!(手机 && 手机卡) && 可选的.length > 0 && 替表格 === undefined && (
             /*
@@ -769,15 +763,15 @@ export default function DataList<T extends { id: string }>({
         </div>
       )}
 
-      {手机 && 手机卡 && 行.length > 0 && <DataListCardBar 列={全部列} 排序={排序}
-        勾选={能卡选 ? { 开: 卡选中, 全勾: 卡全勾, 跨页: 跨, 能全选: 卡可勾.length > 0, 切本页, 进: () => set卡选(true), 退: 退卡选 } : undefined} />}
+      {!(合行 && !空库) && 卡条}
 
       {卡行 && 手机卡 && (
         <DataListCards 行={卡行} 卡={手机卡} 列={全部列} 行链接={行链接} 行点击={行点击} 展开={展开} 亮={[...新来的, ...(亮 ?? [])]}
           去={(id, 链) => { set去的行(id); 去页.push(链); }} 勾选={卡选中 ? { 选中, 不可勾, 切: 切卡 } : undefined} />
       )}
+      {卡空 && <div className="dl-cards-none">{空话}</div>}
       <Table<T>
-        className={[空库 && !加载中 && 行.length === 0 ? "dl-lib-empty" : "", 卡行 ? "dl-cards-on" : ""].filter(Boolean).join(" ") || undefined}
+        className={[空库 && !加载中 && 行.length === 0 ? "dl-lib-empty" : "", 卡行 || 卡空 ? "dl-cards-on" : ""].filter(Boolean).join(" ") || undefined}
         rowKey="id"
         size="middle"
         dataSource={加载中 && 行.length === 0 ? 占位行 : 行}
@@ -791,11 +785,7 @@ export default function DataList<T extends { id: string }>({
           排序(String(current?.columnKey ?? ""), current?.order ?? null);
         }}
         loading={false}
-        /*
-          筛出 0 条 ≠ 空库（2026-10-02 排查 H5）：原来一律画空库引导「还没有… / 新建第一位 / 从 Excel 导入 / 演示数据」，
-          人筛了一下就以为数据没了。在筛的时候只说没对上，指一条回去的路（筛选栏上的「重置」）
-        */
-        locale={{ emptyText: 空库 ? <EmptyState {...空态} /> : (没对上 ?? <FilterEmpty />) }}
+        locale={{ emptyText: 卡空 ? <></> : 空话 }}
         scroll={{ x }}
         expandable={展开}
         rowSelection={批量 ? { selectedRowKeys: 选中, onChange: (k) => set选中(跨 ? [...选中.filter((id) => !行.some((r) => r.id === id)), ...(k as string[]).filter((id) => 行.some((r) => r.id === id))] : (k as string[])), fixed: true, ...勾选框标签, ...并勾选框<T>(并) } : undefined}
@@ -864,7 +854,7 @@ export default function DataList<T extends { id: string }>({
           <b><span key={选中.length} className="list-sel-n">{选中.length}</span> {(能卡选 && 手机卡?.单位) || "位"}已选</b>
           {能卡选 ? 手机卡!.批量!(选中, 退卡选, 选中行) : 批量(选中, () => set选中([]), 选中行)}
           <button type="button" className="list-sel-x list-sel-float-x" aria-label="取消选择" title="取消选择" onClick={能卡选 ? 退卡选 : () => set选中([])}>
-            ×
+            <CloseOutlined aria-hidden />
           </button>
         </div>
       )}

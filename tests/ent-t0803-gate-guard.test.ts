@@ -16,6 +16,7 @@ const 另加 = ["src/lib/report-run.ts", "src/lib/project/next-step-ai.ts", "src
 const 例外: Record<string, [number, string]> = {
   "src/app/(app)/customers/[id]/history-why-actions.ts": [1, "只查 客户页可看项目 里不是「只给名」的那几个项目的换人留痕"],
   "src/lib/agent/apply-project.ts": [11, "人点了确认以后按卡上的项目 id 写库、核对和留痕，能不能写由各个写入动作自己判，不回给模型"],
+  "src/lib/agent/customer-money-mask.ts": [2, "取沟通挂的项目 id 和查有没有要遮的项目，只回要不要抹金额的是或否，项目内容不带出去；不限公海是为了多遮，过口子会少看到项目、变成少遮"],
   "src/lib/agent/commission-unfixed.ts": [1, "只按上一句过了口子的项目 id 取组员，判提成给不给看"],
   "src/lib/agent/find-name.ts": [1, "裸 SQL 只按号码找联系人、渠道，不碰项目和跟进"],
   "src/lib/agent/process-notes.ts": [1, "只取自己记过进程的项目名；给不给看、出不出名字全由 批读进程（项目页同一套判断）定"],

@@ -36,6 +36,7 @@ WITH reg("feature", "switch") AS (VALUES
   ('page-settings', NULL),
   ('page-delete-requests', NULL),
   ('page-contacts', NULL),
+  ('page-messages', NULL),
   ('page-coach-desk', 'coach-desk'),
   ('page-coach-preview', NULL),
   ('page-skill-score', 'skill-score'),

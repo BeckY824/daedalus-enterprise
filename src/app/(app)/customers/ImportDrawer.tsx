@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Drawer, Progress, Segmented, Steps, Typography, Upload } from "antd";
+import { Progress, Segmented, Steps, Typography, Upload } from "antd";
+import SideDrawer from "@/components/kit/SideDrawer";
 import { 导入图标 } from "@/components/IoIcons";
 import { 解析CSV带行号, 解码CSV, 成表, 文件太大, 读不出来的话, 只导了前面的话, 行数上限, 列数上限 } from "@/lib/import/parse";
 import { 字段表, 猜列, type 字段名 } from "@/lib/import/fields";
@@ -14,36 +15,15 @@ import { 页脚, 粘贴面板, 对列, 复核, 确认, 按处置, 回收站提�
 import { 没进清单, 名称待核清单, type 合计 } from "./import-not-in";
 import { SchemeBar } from "@/components/SchemeC";
 import { clearJob, runJob } from "@/lib/ai-jobs";
-import { 出错原话, 是旧版本动作错, 动作出错话 } from "@/lib/stale-deploy";
+import { 出错原话 } from "@/lib/stale-deploy";
 import { useHeldFiles } from "@/components/FormDraft";
+import { 说人话, 等, 还要多久 } from "./import-run-words";
 
 /**
  * 一块送多少字给服务端暂存（2026-10-21）。server action 一次最多收 1 MB；汉字在 JSON 里一个占 3 字节，
  * 按字数 15 万切，一块最多四五百 KB，留足余量
  */
 const 每块字数 = 150_000;
-
-/** 导入途中出的错说成人话。server action 断网时抛的是浏览器的英文（Failed to fetch），服务端出错是 React 的一串编号 */
-export function 说人话(e: unknown): string {
-  // 发版后老页面交的（lib/stale-deploy.ts）
-  if (是旧版本动作错(e)) return 动作出错话(e, "");
-  const m = e instanceof Error ? e.message : String(e ?? "");
-  if (/failed to fetch|networkerror|load failed|network|fetch failed|econn/i.test(m)) return "连不上软件的后台服务（网断了，或者软件正好在重启）";
-  if (/body exceeded|413|too large/i.test(m)) return "这一段数据太大，没送过去";
-  if (/[\u4e00-\u9fa5]/.test(m)) return m;
-  return "后台服务出了错，没有回话";
-}
-
-const 等 = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-/** 「大约还要多久」：按这一轮已经写过的速度估。头两秒样本太少不说 */
-function 还要多久(进: { 已: number; 共: number; 起点: number; 起时: number }): string | null {
-  const 过了 = Date.now() - 进.起时;
-  const 写了 = 进.已 - 进.起点;
-  if (过了 < 2000 || 写了 <= 0) return null;
-  const 秒 = ((进.共 - 进.已) / 写了) * (过了 / 1000);
-  return 秒 < 60 ? "不到 1 分钟" : `约 ${Math.ceil(秒 / 60)} 分钟`;
-}
 
 /** 粘贴整理那一次在任务表里的 key。同一时刻只会有一个抽屉在导 */
 const 整理任务键 = "import:paste";
@@ -525,14 +505,14 @@ export default function ImportDrawer({
   }
 
   return (
-    <Drawer
+    <SideDrawer
       title={`导入${b.customer}`}
       open={open}
       // 正在写的时候不让关：关了这一段照样写完，后面的就停了，人还以为全导进去了
       closable={!进度}
       mask={{ closable: !进度 }}
       keyboard={!进度}
-      styles={{ wrapper: { width: 880 } }}
+      宽={原文核对 ? 920 : 640} 模块
       onClose={() => {
         onClose();
         // 关掉再打开是重新导一份，不是接着上一份走
@@ -698,6 +678,6 @@ export default function ImportDrawer({
           )}
         </div>
       )}
-    </Drawer>
+    </SideDrawer>
   );
 }

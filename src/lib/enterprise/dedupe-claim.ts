@@ -51,7 +51,9 @@ import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "./org";
 import { 全公司查号, 首条撞的, 我回避的, type 验好的号 } from "./contact-dedupe";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
-import { 能恢复, type 谁 } from "./permissions";
+import { 能恢复, 占着待分配, type 谁 } from "./permissions";
+import { 待分配不能动 } from "./await-assign";
+import { 能往项目记沟通, 沟通不是组员话 } from "@/lib/project/follow-needs-project";
 import { 公海别线的 } from "./pool-line-guard";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 点评后有进展 } from "./review-progress-notice";
@@ -203,6 +205,16 @@ export async function 最近的在推项目(tx: Prisma.TransactionClient, custom
   return (await tx.project.findFirst({ where: { customerId, ownerId, pooledAt: null, result: null, deletedAt: null }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } }))?.id ?? null;
 }
 
+/** 接着存（客户已归我、不走领取事务）挂沟通前的核对，同平常记沟通（customers/[id]/actions.ts 挂项目）。传 null = 这次刚领的，不核 */
+export async function 接着存核记(me: 谁 | null): Promise<(tx: Prisma.TransactionClient, projectId: string) => Promise<string | null>> {
+  if (!me) return async () => null;
+  const org = await 权限组织();
+  return async (tx, projectId) => {
+    const p = await tx.project.findUniqueOrThrow({ where: { id: projectId }, select: { ownerId: true, pooledAt: true, awaitAssignAt: true } });
+    return 能往项目记沟通(me, p, org, null) ? null : 占着待分配(me, p) ? 待分配不能动 : 沟通不是组员话;
+  };
+}
+
 export type 查重领取候选 = {
   人们: string[];
   向: 分配方向;
@@ -259,11 +271,11 @@ export function 挑不到话(为什么: string): string {
  * 建项目带出（必传，不给默认值：新调用方得自己说清）：项目是同一个事务里刚建的（查重领取建线索项目）传 true——M-公海-54 建项目 + 首条沟通合计 1 次，
  * 沟通日期补录早了也照样回满额度（FollowUpProject.withProjectCreate，tri-state-quota.ts 额度沟通日of）；挂的是原有项目传 false
  */
-export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的人: string, projectId: string, 好: 规整好的沟通, now: Date, 建项目带出: boolean): Promise<string> {
+export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的人: string, projectId: string, 好: 规整好的沟通, now: Date, 建项目带出: boolean, /** 认好的联系人；不给按项目上的 */ 联系人?: string | null): Promise<string> {
   return 看全部(async () => {
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, customerId: true, contactId: true, node: true, phase: true, pooledAt: true, result: true } });
     if (!p || p.pooledAt || p.result) throw new 查重领取作废("要挂沟通的项目刚被人动过（结束了或回了公海），这次没领");
-    let contactId = p.contactId;
+    let contactId = 联系人 ?? p.contactId;
     if (!contactId && !建项目带出) {
       const 判 = await 项目沟通闸(tx, p, 好.type, null);
       if (!判.ok) {
@@ -279,7 +291,7 @@ export async function 查重领取记沟通(tx: Prisma.TransactionClient, 记的
     // 二期（P-沟通-16 ③）：E-564 定 5 个入口都标，重复标记和「未计入」标签都走正常判定
     await 记重复标记(tx, 跟进.id);
     await tx.followUpProject.create({ data: { followUpId: 跟进.id, projectId: p.id, node: 本套名(p.node, 字典of(企业版())), withProjectCreate: 建项目带出 } });
-    await 记沟通编号(tx, 跟进.id, p.id, null, now);
+    await 记沟通编号(tx, 跟进.id, p.id, 好.nextStepAt ?? null, now);
     if (!建项目带出) await 点评后有进展(tx, { projectId: p.id, 谁: 记的人, 事件: { 种: "跟进" }, 现在: now }); // F-072：挂到原有项目才算进展
     await 记沟通标记(tx, 跟进.id, p.id, p.phase, false);
     const c = await tx.customer.findUnique({ where: { id: p.customerId }, select: { lastFollowAt: true } });

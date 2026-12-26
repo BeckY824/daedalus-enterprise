@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { AudioOutlined } from "@ant-design/icons";
+import { AudioOutlined } from "@/components/icons";
 import type { 附件 } from "@/lib/attachment-rules";
 
 const 时长字 = (毫秒: number) => { const 秒 = Math.max(1, Math.round(毫秒 / 1000)); return 秒 < 60 ? `${秒} 秒` : `${Math.floor(秒 / 60)} 分${秒 % 60 ? ` ${秒 % 60} 秒` : ""}`; };

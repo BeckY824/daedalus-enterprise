@@ -1,8 +1,8 @@
 /* ---------- 设计语言 G-A · 公海（11-22，结构改动在 PoolView.tsx） ---------- */
 /* G0 标题后的总数（--count-fg，等宽数字）；右上「我手上 N / 上限 M」中性胶囊，到上限换要人处理的橙底 */
 :root:root .pool-head-n { color: var(--count-fg); font-size: var(--fs-section); font-weight: var(--fw-regular); font-variant-numeric: tabular-nums; }
-:root:root .pool-hold { display: inline-flex; align-items: center; height: var(--ctl-h-sm); padding-inline: var(--s3); border-radius: var(--r-tag); background: var(--tag-bg); color: var(--tag-fg); font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
-:root:root .pool-hold[data-full] { background: var(--warning-bg); color: var(--warning-text); }
+:root:root .pool-hold { display: inline-flex; align-items: center; height: var(--ctl-h-sm); color: var(--tag-fg); font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
+:root:root .pool-hold[data-full] { color: var(--warning-text); }
 /* G1 两行固定结构：池子行占满一行（回收站开关顶到最右），筛选行在下、右端「列」。.pool-bar 不占盒子，两行直接排进 .list-bar */
 :root:root .list-bar:has(> .pool-bar) { flex-wrap: wrap; align-items: center; row-gap: var(--s2); }
 :root:root .pool-bar { display: contents; }
@@ -13,12 +13,10 @@
 /* 公海回收站：独立开关钮，和分段同高；按下态浅蓝底、不描框（不叫池、不并进分段） */
 :root:root .ant-btn.pool-bin { margin-left: auto; flex: none; }
 /* 行上「领取」点开了确认条：按下态（浅蓝底），和下面那条连起来认 */
-:root:root .pool-op .ant-btn.row-act[aria-expanded="true"] { background: var(--brand-bg); color: var(--brand-deep); }
-:root:root .ant-btn.pool-bin[aria-pressed="true"] { background: var(--brand-bg); border-color: transparent; color: var(--brand-deep); }
-:root:root .ant-btn.pool-bin[aria-pressed="true"] .pool-n { color: var(--brand-deep); }
+:root:root .pool-op .ant-btn.row-act[aria-expanded="true"] { background: var(--brand-bg); color: var(--act); }
+:root:root .ant-btn.pool-bin[aria-pressed="true"] { border-color: transparent; background: var(--panel); box-shadow: var(--ring-chip); color: var(--ink); }
+:root:root .ant-btn.pool-bin[aria-pressed="true"] .pool-n { color: var(--act); }
 :root:root .pool-fl { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
-/* D37「全部入池方式」占位字墨色 */
-:root:root .pool-fl .ant-select-placeholder { color: var(--ink); }
 /* 「更多筛选（N）」1200 起写字（同 L-A 客户页），1024 只留图标和数字 */
 @media (min-width: 1200px) and (max-width: 1439px) {
   :root:root .pool-fl .cf-more-t { display: inline; }
@@ -32,7 +30,7 @@
 :root:root .pool-note { border-color: var(--brand-line); background: var(--brand-bg); color: var(--ink); font-size: var(--fs-note); }
 :root:root .pool-cut { font-size: var(--fs-note); }
 /* G3 公海属性：中性灰标签（D10：绿只给完成）；项目名 = 客户名写灰字「同客户名」；日期 13 号、等宽、右对齐（列上 align），并成两行的 12 号 */
-:root:root .ant-tag.ant-tag.ant-tag.pool-attr { margin: 0; background: var(--tag-bg); color: var(--tag-fg); border-color: transparent; }
+:root:root .ant-tag.pool-attr { margin: 0; }
 /* E-604 三：导入后未沟通即放回小标（入池原因格里，和「无效」红标同位；一行放不下由外层 .clamp 省略） */
 :root:root .ant-tag.ant-tag.ant-tag.pool-imp-tag { margin-inline-end: 4px; }
 /* UI-1208g 一：入池原因格——胶囊整颗摆（不截半字），原因文字在后面整段省略；日期筛选占位字用深一级的说明色 */
@@ -81,8 +79,6 @@
   :root:root .pool-ask :is(.inlc-yes, .inlc-no) { height: var(--hit-touch); }
 }
 @media (max-width: 767px) {
-  /* D06 首屏多露行：副标题收起 */
-  :root:root .page-head:has(.pool-head-n) > :first-child > p { display: none; }
   /* D34 前半：池子改下拉（不横滑）；同一排右边是回收站开关和「列」。筛选三排：①池子 · 回收站 · 列 ②搜索 · 排序 ③入池方式 · 更多筛选 · 重置 */
   :root:root .list-bar:has(> .pool-bar) > .list-bar-gap { display: none; }
   :root:root .pool-pools { flex: 1 1 0; order: 0; }
@@ -130,7 +126,7 @@
 :root:root .cli-paper .cli-ck .cli-frame { padding: 0; min-height: 0; overflow: hidden; }
 /* 对话在框里滚；只有一轮时从顶上排（原 H-新16：短答不再贴着框底、上面空一大块）。size 容器：刚发那一轮按框高留空（100cqh = 去掉底边留白的可见高） */
 :root:root .cli-paper .cli-log {
-  flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin;
+  flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: auto;
   justify-content: flex-start; padding: 0 var(--chat-pad) var(--s4); container-type: size;
 }
 :root:root .cli-paper .cli-log > * { flex: none; width: 100%; max-width: var(--chat-col); margin-inline: auto; }
@@ -179,25 +175,17 @@
 :root:root .cli-head-chip b.is-over { color: var(--danger-text); }
 :root:root .cli-head-chip b.is-today { color: var(--warning-text); }
 /* T-1092：「待办 N」点开是右侧抽屉（手机全屏），上面提醒行、下面本人待办，一行一条分隔线、不框套框 */
-:root:root .home-todo-drawer .ant-drawer-body { padding: var(--s3) var(--s4); }
-:root:root .cli-head-pop { display: flex; flex-direction: column; gap: var(--s4); }
+:root:root .cli-head-pop { display: flex; flex-direction: column; }
 :root:root .cli-head-pop-l:empty { display: none; }
-:root:root .cli-head-pop-l { display: flex; flex-direction: column; gap: var(--s2); }
+:root:root .cli-head-pop-l { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s3) var(--s4); }
 :root:root .cli-head-pop-l > * { margin: 0; }
 /* 浮层里每条的说明独占一行（3703 补点：390 浮层行宽 342，说明按 flex-basis 200 只剩约 200，「指定回复 3 天前 21:00 – 11 月 25 日 22:00」不折行的时间串 249 宽，顶出浮层横滚） */
 :root:root .cli-head-pop .home-cth-todo-s { flex-basis: 100%; }
-:root:root .home-todo-h { margin: 0 0 var(--s1); font-size: var(--fs-note); font-weight: var(--fw-strong); color: var(--text-muted); }
-:root:root .home-todo-ul { margin: 0; padding: 0; list-style: none; }
-:root:root .home-todo-item { display: flex; align-items: center; gap: var(--s2); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); }
-:root:root .home-todo-main { display: grid; flex: 1; min-width: 0; }
-:root:root .home-todo-title { color: var(--ink); overflow-wrap: anywhere; }
-:root:root .home-todo-meta { display: flex; flex-wrap: wrap; column-gap: var(--s2); font-size: var(--fs-note); color: var(--text-muted); }
-:root:root .home-todo-when { font-variant-numeric: tabular-nums; }
-:root:root [data-state="逾期"] .home-todo-when { color: var(--danger-text); }
-:root:root [data-state="今天"] .home-todo-when { color: var(--warning-text); }
-:root:root .home-todo-done { flex: none; }
-:root:root .home-todo-empty { color: var(--text-muted); font-size: var(--fs-note); }
-@media (max-width: 767px) { :root:root .home-todo-done.ant-btn { min-height: var(--hit-touch); } }
+/* 待办列表照「消息」面板：分段、组标题、圆类型图标都用它的 notice- 类，这里只写待办行自己的 */
+:root:root .home-todo-proj, :root:root .home-todo-loading { margin: var(--s2) 16px; }
+:root:root .home-todo-loading { width: auto; }
+/* 抽屉底下的字链接热区上下各伸出半个触控高：和上一行的客户链接留够距离，不互相盖 */
+@media (max-width: 767px) { :root:root .home-todo-proj { display: block; width: fit-content; margin-top: var(--s3); } }
 /* 首页提醒摘要条里的原各行（T-1092）：不多套一层盒子 */
 .home-remind-panel { display: contents; }
 .home-remind-panel[hidden] { display: none; }
@@ -259,7 +247,6 @@
 :root:root .data-shell-body .home-card:not(.is-on):hover { border-color: var(--card-line); background: var(--row-hover); }
 :root:root .data-shell-body .home-card:not(.home-card-warn, .home-card-good):hover .home-card-v { color: inherit; }
 /* R1 逾期 0 条：数字灰（不是 0 也标红） */
-:root:root .btodo-card.is-zero .home-card-v { color: var(--text-muted); font-weight: var(--fw-regular); }
 /* 换筛选：旧内容淡一档不低于 0.7（R-新1，卡点页签 R-A 已改） */
 :root:root .data-shell-pending,
 :root:root .data-shell-body .is-pending { opacity: 0.7; }
@@ -268,7 +255,7 @@
 
 /* R3 沟通 / 主题：筛选条在卡外一行，「沟通｜主题」最左、时间段 / 谁跟着 */
 :root:root .rtalk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-width: 0; margin-bottom: var(--s3); }
-:root:root .rtalk-bar .ant-segmented { max-width: 100%; overflow-x: auto; }
+:root:root .rtalk-bar .ant-segmented { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
 :root:root .rtalk-foot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-note); color: var(--text-muted); }
 :root:root .rtalk-side-line { display: none; }
 @media (max-width: 767px) {
@@ -309,11 +296,7 @@
 /* 卡点摘要（R-新5）：一句话 + 去卡点页签 */
 :root:root .rkpi-blk-sum { margin: 0; color: var(--ink-soft); overflow-wrap: anywhere; }
 :root:root .rkpi-blk-sum b { font-variant-numeric: tabular-nums; color: var(--ink); }
-/* 漏斗：个数在条外右侧一列，不压条（D39 后半）；「已经结束的」在卡底（R-新13） */
-:root:root .pfun-now .pfun-row { grid-template-columns: 3em minmax(0, 1fr) 6ch 5.5em; }
-:root:root .pfun-now .pfun-bar { min-width: 4px; padding: 0; border-radius: 4px; }  /* 1-一-4：极小值是 4px 宽的小圆角矩形，不被 8px 圆角压成圆点 */
-:root:root .pfun-n-out { text-align: end; }
-:root:root .pfun-foot { margin: var(--s3) 0 0; padding-top: var(--s3); border-top: 1px solid var(--line-soft); font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
+/* 漏斗：「已经结束的」在卡底（R-新13） */
 /* 按负责人：默认 10 行，多的藏起来（R-新12） */
 :root:root .stat-row-more { display: none; }
 :root:root .stat-more.ant-btn { margin-top: var(--s2); min-height: var(--hit); padding-inline: 0; }
@@ -384,3 +367,21 @@
 }
 
 
+
+/* ---------- 数据页（UI-1226 戊三）：一张纸，内容直接写在纸上，不套框 ---------- */
+.rv-sheet { display: flex; flex-direction: column; gap: var(--wmod-gap); min-width: 0; padding: var(--s5); border-radius: var(--r-pop); }
+/* 手机没有那层壳，--shell-card-bg 就是页底色：直接写在页上，不再缩两层 */
+/* 这时栅格两侧的负边距没有纸的内边距可占，裁掉，不然整页横滚 4px */
+@media (max-width: 767px) { .rv-sheet { padding: 0; overflow-x: clip; } }
+:root:root:root:root .data-shell-body .rv-sheet > * { margin-block: 0; }
+/* 纸上的间距只走 gap：review-cards.css 给 .rkpi-pair 的 margin-top 同权重又排在后面，会和 gap 叠成 40 */
+:root:root:root:root .data-shell-body .rv-sheet > .rkpi-pair { margin-top: 0; }
+/* ReviewSummary 那几块（卡点 / 超时预警 / 客户分布）在纸上同样不画白卡、不缩进 */
+:root:root:root:root .data-shell-body .rv-sheet :is(.btodo-list, .rbk-card, .ant-card.rb-mod-card) { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 0; }
+:root:root:root:root .data-shell-body .rv-sheet .btodo-list > .btodo-head { margin-inline: 0; }
+:root:root:root:root .data-shell-body .rv-sheet .ant-card.rb-mod-card > :is(.ant-card-head, .ant-card-body) { padding-inline: 0; }
+.rv-blk { min-width: 0; }
+.rv-blk .kit-sec-h h2 .sc-info { vertical-align: middle; }
+/* 漏斗和瀑布并排等高 */
+.rv-pair > .ant-col { display: flex; flex-direction: column; }
+.rv-pair .rv-blk, .rv-pair .kit-sec { display: flex; flex: 1; flex-direction: column; min-width: 0; }

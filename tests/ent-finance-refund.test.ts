@@ -12,6 +12,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 北京日, 北京时刻 } from "./helpers/beijing-date";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
@@ -21,6 +22,7 @@ import { 确认回款, 撤销回款确认 } from "@/lib/project/proof-db";
 import { 记启用时间 } from "@/lib/project/finance-board/settings";
 import { 能力表 } from "@/lib/capability";
 import { 存付款阶段, 调平付款阶段, type 阶段输入 } from "@/lib/project/finance-board/stage-db";
+import { 发起退款 } from "@/lib/project/finance-board/refund-new";
 import { 付款情况, 退多收 } from "@/lib/project/finance-board/stage-view-db";
 import { 退款话 } from "@/lib/project/finance-board/refund-db";
 import { 确认退款, 作废退款单, 撤销退款确认 } from "@/app/(app)/projects/[id]/finance/refund-actions";
@@ -141,6 +143,23 @@ describe("撤销回款确认时的退款单", () => {
   });
 });
 
+describe("退款待办消息", () => {
+  it("登记的人自己不收，别的财务收到带编号的链接；确认后标已读", async () => {
+    const 财二 = await 造人("fin2", "SALES", "admin");
+    开票列表财务.add(财二.id);
+    try {
+      await setSetting(可标已开票键, [财务.id, 财二.id]); invalidateSettingsCache(); 忘掉企业版范围(); await 开(true);
+      const [款] = await 备(300);
+      expect(await 以(财务, () => 发起退款(财务, 项目id, { paymentId: 款, amount: 50, currency: "CNY", reason: "编造原因" }, new Date(T0)))).toMatchObject({ ok: true });
+      const id = (await 单()).id;
+      const 行 = () => prisma.entNotice.findMany({ where: { dedupeKey: `refund-new:${id}` } });
+      expect((await 行()).map((n) => [n.userId, n.link, n.readAt])).toEqual([[财二.id, `/invoicing?tab=${encodeURIComponent("待办")}&todo=${encodeURIComponent(`退款:${id}`)}`, null]]);
+      expect(await 确退(id)).toEqual({ ok: true });
+      expect((await 行())[0].readAt).not.toBeNull();
+    } finally { 开票列表财务.delete(财二.id); }
+  });
+});
+
 describe("确认退款", () => {
   let 款id = "", 单id = "";
   beforeEach(async () => { [款id] = await 备(300); await 退(); 单id = (await 单()).id; });
@@ -185,13 +204,18 @@ describe("确认退款", () => {
     expect(await 作废(单id)).toEqual({ ok: false, error: 退款话.处理过 });
   });
   it("撤销确认退款只给系统管理员，原因必填；撤完回到待确认、实收加回", async () => {
+    const 键 = `refund-new:${单id}`;
+    await 种消息(财务.id, 键);
     await 确退(单id);
+    expect(await 读了(键)).toEqual([true]);
     for (const u of [财务, 销售]) expect(await 撤退(单id, u)).toEqual({ ok: false, error: 退款话.只管理员撤 });
+    expect(await 读了(键)).toEqual([true]); // 没撤成：不动
     expect(await 以(管, () => 撤销退款确认(单id, " "))).toEqual({ ok: false, error: 退款话.要原因 });
     expect(await 撤退(单id)).toEqual({ ok: true });
     expect(await 单()).toMatchObject({ status: "待确认", confirmedById: null, confirmedAt: null });
     expect((await 看()).已收).toBe(300);
     expect(await 日志数("refund-revoke")).toBe(1);
+    expect(await 读了(键)).toEqual([false]);
   });
   it("总开关关着：三个动作都拒；撤销回款确认照旧，不碰退款单", async () => {
     await 开(undefined);

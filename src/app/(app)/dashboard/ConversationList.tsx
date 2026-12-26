@@ -5,12 +5,13 @@ import { dayjs, fmtMonthDay } from "@/lib/utils";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Drawer, Dropdown } from "antd";
-import { PlusOutlined, MoreOutlined, RightOutlined, DownOutlined } from "@ant-design/icons";
+import { PlusOutlined, MoreOutlined, RightOutlined, DownOutlined } from "@/components/icons";
 import { 新起一屏, 收起新对话, useNewChat, 当前对话, 首页屏, useThread, useConversationId, useJustClaimed, 清刚认领 } from "@/lib/home-thread";
 import { 占位标题, 聚焦问话框 } from "./home-look";
 import { 对话分组 } from "./chat-groups";
 import { 重命名对话, type 对话概要 } from "./threads";
 import { useDeleteChat } from "./use-delete-chat";
+import InlineConfirm from "@/components/InlineConfirm";
 import WidthHandle, { 对话列表把手 } from "@/components/WidthHandle";
 import PaneToggle from "@/components/PaneToggle";
 import { useMiddlePane, usePaneShortcut } from "@/lib/middle-pane";
@@ -35,7 +36,10 @@ import { 真回车 } from "@/lib/enter-key";
 export default function ConversationList({ rows }: { rows: 对话概要[] }) {
   const router = useRouter();
   const sp = useSearchParams();
-  const [删, 后果框] = useDeleteChat();
+  const 删 = useDeleteChat();
+  /** 正在问「删掉这条对话？」的那一行；没删掉时原因写在行下面 */
+  const [待删, set待删] = useState<string | null>(null);
+  const [删错, set删错] = useState<string | null>(null);
   /** 改名没改成：原因写在改名框里，框不关（g.save，不弹顶部提示） */
   const [改名错, set改名错] = useState<string | null>(null);
   const [, startTransition] = useTransition();
@@ -155,7 +159,29 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                 )}
                 {(名 !== "更早" || 更早开) && 条目.map((c) => (
                   <div key={c.id} className={`chat-row${c.id === 选中 ? " on" : ""}`}>
-                    {改名?.id === c.id ? (
+                    {待删 === c.id ? (
+                      <InlineConfirm
+                        问="连同问答一起删，找不回"
+                        是="删掉"
+                        接焦点
+                        开
+                        set开={(开) => {
+                          if (开) return;
+                          // 焦点在问句里（点取消、按 Esc）：收起后还给这一行的「⋯」
+                          const 行 = document.activeElement?.closest(".inlc-ask") ? document.activeElement.closest(".chat-row") : null;
+                          set待删(null);
+                          set删错(null);
+                          if (行) requestAnimationFrame(() => 行.querySelector<HTMLElement>(".chat-row-m")?.focus());
+                        }}
+                        做={async () => {
+                          const r = await 删(c.id);
+                          set删错(r.ok ? null : r.error!);
+                          return r;
+                        }}
+                      >
+                        {null}
+                      </InlineConfirm>
+                    ) : 改名?.id === c.id ? (
                       <input
                         className="chat-row-edit"
                         autoFocus
@@ -166,7 +192,8 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                         onChange={(e) => set改名((v) => (v ? { ...v, title: e.target.value } : v))}
                         onKeyDown={(e) => {
                           if (真回车(e)) void 存名字();
-                          else if (e.key === "Escape") { set改名(null); set改名错(null); }
+                          // preventDefault：框头的 Esc 监听认它。名字删空了再按，不能把右边对话一起关掉
+                          else if (e.key === "Escape") { e.preventDefault(); set改名(null); set改名错(null); }
                         }}
                         onBlur={() => { set改名(null); set改名错(null); }}
                       />
@@ -183,9 +210,13 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                           menu={{
                             items: [
                               { key: "rename", label: "重命名" },
+                              { type: "divider" },
                               { key: "delete", label: "删掉", danger: true },
                             ],
-                            onClick: ({ key }) => (key === "rename" ? set改名({ id: c.id, title: c.title }) : 删({ id: c.id, title: c.title, 条数: c.条数 })),
+                            onClick: ({ key }) => {
+                              if (key === "rename") set改名({ id: c.id, title: c.title });
+                              else { set删错(null); set待删(c.id); }
+                            },
                           }}
                         >
                           <button type="button" className="chat-row-m" aria-label={`${c.title} 的操作`}>
@@ -195,6 +226,7 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
                       </>
                     )}
                     {改名?.id === c.id && 改名错 && <span className="home-rename-err" role="alert">{改名错}</span>}
+                    {待删 === c.id && 删错 && <span className="home-rename-err" role="alert">{删错}</span>}
                   </div>
                 ))}
               </section>
@@ -204,7 +236,6 @@ export default function ConversationList({ rows }: { rows: 对话概要[] }) {
         )}
       </div>
 
-      {后果框}
     </>
   );
 

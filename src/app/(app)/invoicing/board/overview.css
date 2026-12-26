@@ -20,7 +20,7 @@
 .fo-deal { min-width: 0; border-top: 1px solid var(--line); padding-top: 8px; }
 .fo-deal-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .fo-name { flex: 1 1 200px; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
-.fo-no { min-width: 0; max-width: 100%; padding: 0; border: 0; border-radius: var(--r-tag); background: none; font: inherit; color: var(--brand); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fo-no { min-width: 0; max-width: 100%; padding: 0; border: 0; border-radius: var(--r-tag); background: none; font: inherit; color: var(--act); cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fo-name .fo-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fo-stages { list-style: none; margin: 4px 0 0; padding: 0; }
 .fo-stage { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.4fr) 48px; gap: 8px; padding: 4px 0; font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
