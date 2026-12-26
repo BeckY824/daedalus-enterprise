@@ -15,7 +15,7 @@
 /* 部门一行：名字、人数、「⋯」；选中整行浅蓝 */
 .team-dept-row { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--s1); min-height: 36px; min-width: 0; padding-right: var(--s1); border-radius: var(--r-ctl); }
 .team-dept-row:hover { background: var(--row-hover); }
-.team-dept-row.is-on { background: var(--brand-bg); color: var(--brand); font-weight: var(--fw-strong); }
+.team-dept-row.is-on { background: var(--brand-bg); color: var(--act); font-weight: var(--fw-strong); }
 .member-tree-item { display: flex; flex: 1 1 100px; align-self: stretch; align-items: center; gap: 6px; min-width: 0; padding: var(--s1) var(--s2); border: 0; border-radius: var(--r-ctl); background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .team-dept-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-tree-n { margin-left: auto; color: var(--text-muted); font-weight: var(--fw-regular); flex: none; }
@@ -23,7 +23,7 @@
 .team-dept-lv-3 { padding-left: 36px; }
 .team-dept-more, .team-dept-more-gap { flex: none; width: 28px; height: 28px; }
 .team-dept-more { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--text-muted); cursor: pointer; opacity: 0; transition: opacity var(--t-fast) var(--ease); }
-.team-dept-more:hover { background: var(--hover); }
+.team-dept-more:hover, .team-dept-more.ant-dropdown-open { background: var(--brand-bg); color: var(--brand); }
 .team-dept-row:hover .team-dept-more, .team-dept-more:focus-visible, .team-dept-more.ant-dropdown-open { opacity: 1; }
 @media (hover: none) { .team-dept-more { opacity: 1; } }
 .member-tree .team-dept-edit { flex: 1 0 100%; font-weight: var(--fw-regular); color: var(--text); }
@@ -38,7 +38,7 @@
 .member-name-dept { padding-left: 38px; color: var(--text-muted); font-size: var(--fs-min); }
 .member-arr { color: var(--text-muted); }
 .member-role-cell { display: flex; gap: var(--s1); min-width: 0; overflow: hidden; white-space: nowrap; }
-.member-role-chip { flex: none; padding: 1px var(--s2); border-radius: var(--r-tag); background: var(--tag-bg); font-size: var(--fs-min); }
+.member-role-chip { flex: none; margin-inline-end: var(--s1); font-size: var(--fs-min); }
 .member-role-chip[hidden] { display: none; }
 .member-role-cell.is-tight > .member-role-chip:first-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 

@@ -217,9 +217,14 @@ it("汇总时间线带沟通附件（F-047）：缩略图 + 点开大图 + 录�
       expect(await page.locator("#fu-f8 [data-testid='follow-attachments']").count()).toBe(0);
       expect(await 块.locator(".follow-att-pic img").count()).toBe(6);
       expect(await 块.locator(".follow-att-pic img").first().getAttribute("src")).toBe("/api/attachments/a0");
-      // 录音就地播放、旁边给下载
+      // 录音就地播放、下载收在播放条的「⋯」里：点得到、文件名对
       expect(await 块.locator("audio").count()).toBe(1);
-      expect(await 块.locator("a[download]").getAttribute("href")).toBe("/api/attachments/au?download");
+      await page.route("**/api/attachments/au?download", (r) => r.fulfill({ contentType: "audio/mp4", body: "x" }));
+      await 块.getByRole("button", { name: /的更多操作$/ }).click();
+      const 下载 = page.locator(".ant-dropdown a[download]");
+      expect(await 下载.getAttribute("href")).toBe("/api/attachments/au?download");
+      const [得到] = await Promise.all([page.waitForEvent("download"), 下载.click()]);
+      expect(得到.suggestedFilename()).toBe(`通话录音-${"很长的文件名".repeat(8)}.m4a`);
       // 只读：没有加截图 / 录音、没有删除，也不接粘贴
       expect(await 块.getByRole("button", { name: /加截图|删掉/ }).count()).toBe(0);
       expect(await 块.getByText("也可以直接粘贴截图").count()).toBe(0);
@@ -262,7 +267,7 @@ it("汇总时间线的沟通附件：暗黑下颜色都走 token（文件名是�
     const r = await page.locator("#fu-f9 [data-testid='follow-attachments']").evaluate((el) => {
       const 量 = (v: string) => { const s = document.createElement("span"); s.style.color = v; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
       const 白底 = [el, ...el.querySelectorAll("*")].filter((x) => ["rgb(255, 255, 255)", "rgba(255, 255, 255, 1)"].includes(getComputedStyle(x).backgroundColor)).length;
-      return { 字: getComputedStyle(el.querySelector(".follow-att-name")!).color, ink: 量("var(--ink)"), 浅色ink: "rgb(29, 29, 31)", 白底 };
+      return { 字: getComputedStyle(el.querySelector(".aplay-name")!).color, ink: 量("var(--ink)"), 浅色ink: "rgb(29, 29, 31)", 白底 };
     });
     expect(r.字).toBe(r.ink);
     expect(r.字).not.toBe(r.浅色ink);

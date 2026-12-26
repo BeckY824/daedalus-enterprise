@@ -5,6 +5,7 @@
  * 谁能做、关着拦、留痕、已确认锁住都在 lib/project/proof-db.ts（服务端判，不靠界面）；这里只管登录、原因必填、刷新页面。
  * 传凭证走 /api/proof-attachments（要传文件字节，不走 server action）。
  */
+import { type 看到的钱 } from "@/lib/project/finance-board/states";
 import { 原因填写开着, 读原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
@@ -55,10 +56,10 @@ export async function 作废发票Action(invoiceId: string, 原因: string) {
 }
 
 /** 无凭证选：回款上一个有效凭证都没有时必填，cash（现金，没有凭证）或 later（凭证后补） */
-export async function 确认回款Action(paymentId: string, 无凭证选?: string) {
+export async function 确认回款Action(paymentId: string, 无凭证选?: string, 看到的?: 看到的钱) {
   try {
     const me = await requireUser();
-    const r = await 确认回款(me, paymentId, new Date(), 无凭证选);
+    const r = await 确认回款(me, paymentId, new Date(), 无凭证选, 看到的);
     if (r.ok) 刷新(r.projectId);
     return r.ok ? { ok: true as const, 变了: r.变了 } : r;
   } catch (e) { return 不在了(e); }

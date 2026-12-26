@@ -24,6 +24,7 @@ function 查(文件: string, 源码: string) {
   const 列: { key: string; 有画: boolean; 有取值: boolean }[] = [];
   const 用: string[] = []; const 判不准: string[] = [];
   let 卡数 = 0;
+  let 全列 = false; // 全列手机卡(…)：表格每一列都上卡片，那就每一列都要查
 
   const 收格 = (e: ts.Expression): void => {
     if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e)) return 收格(e.expression);
@@ -33,18 +34,20 @@ function 查(文件: string, 源码: string) {
     if (ts.isArrowFunction(e) || ts.isFunctionExpression(e) || (ts.isIdentifier(e) && e.text === "undefined")) return;
     判不准.push(e.getText(sf));
   };
+  let 本卡全列 = false;
   const 收卡 = (n: ts.Node): void => {
     if (ts.isArrowFunction(n) || ts.isFunctionExpression(n)) return;
     if (ts.isSpreadAssignment(n) || ts.isShorthandPropertyAssignment(n)) { 判不准.push(n.getText(sf)); return; }
     if (ts.isPropertyAssignment(n) && 卡格位.has(名(n))) return 收格(n.initializer);
+    if (ts.isCallExpression(n) && n.expression.getText(sf) === "全列手机卡") { 全列 = true; 本卡全列 = true; }
     ts.forEachChild(n, 收卡);
   };
   const 走 = (n: ts.Node): void => {
     if (ts.isJsxAttribute(n) && n.name.getText(sf) === "手机卡") {
-      卡数++;
+      卡数++; 本卡全列 = false;
       const 前 = 用.length + 判不准.length;
       if (n.initializer) 收卡(n.initializer);
-      if (用.length + 判不准.length === 前) 判不准.push(n.getText(sf).slice(0, 80));
+      if (!本卡全列 && 用.length + 判不准.length === 前) 判不准.push(n.getText(sf).slice(0, 80));
     }
     if (ts.isObjectLiteralExpression(n)) {
       const 项 = new Map(n.properties.map((p) => [名(p), p]));
@@ -55,6 +58,7 @@ function 查(文件: string, 源码: string) {
     ts.forEachChild(n, 走);
   };
   走(sf);
+  if (全列) 用.push(...列.map((c) => c.key));
 
   const 错 = 判不准.map((t) => `${文件}：卡格判不准「${t}」`);
   const 原值列 = new Set<string>();
@@ -94,5 +98,7 @@ describe("手机卡 的卡格写列 key，那一列得画得出东西（T-0794�
     expect(查("a.tsx", 页(`{title:"甲",dataIndex:"甲",render:()=>1}`, `{名:"甲",附:[{标:"乙",格:开?"乙":"甲"}]}`)).错).toEqual(["a.tsx:乙 找不到这一列"]);
     expect(查("a.tsx", 页("", "{名:某键}")).错).toHaveLength(1);
     expect(查("a.tsx", 页("", "外面的卡")).错).toHaveLength(1);
+    expect(查("a.tsx", 页(`{title:"甲",key:"甲",render:()=>1},{title:"乙",key:"乙",dataIndex:"乙"}`, `全列手机卡(列,{名:(r)=>r.x})`))).toEqual({ 卡数: 1, 错: [], 原值列: ["a.tsx:乙"] });
+    expect(查("a.tsx", 页(`{title:"甲",key:"甲"}`, `全列手机卡(列,{名:(r)=>r.x})`)).错).toHaveLength(1);
   });
 });

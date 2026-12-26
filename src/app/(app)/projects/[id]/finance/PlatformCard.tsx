@@ -99,7 +99,7 @@ export default function PlatformCard({ projectId, 数据 }: { projectId: string;
       {框 && (
         <div className="fin-ask-form" data-testid="platform-form">
           {稿.提示}
-          {框 === "金额" && <Select aria-label="币种" showSearch value={稿值.currency} options={币种选项()} onChange={(v: string) => { set错(null); set稿值((d) => ({ ...d, currency: v })); }} />}
+          {框 === "金额" && <Select aria-label="币种" showSearch optionFilterProp="label" value={稿值.currency} options={币种选项()} onChange={(v: string) => { set错(null); set稿值((d) => ({ ...d, currency: v })); }} />}
           <AmountInput 原因在格下 aria-label={框名[框]} placeholder={框名[框]} min={0} precision={2} className="fin-wide" currency={框 === "金额" ? 稿值.currency : 币}
             value={稿值.amount} onChange={(v) => { set错(null); set问(null); set稿值((d) => ({ ...d, amount: v })); }} />
           {问 === "零" && <div role="status">这单一分不留，再点一次</div>}

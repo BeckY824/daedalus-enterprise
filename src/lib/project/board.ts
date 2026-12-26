@@ -85,6 +85,8 @@ export type 项目行 = {
   验证全文?: string | null;
   amount: number;
   currency: string;
+  /** 合同合计里主币种以外的几份（多合同开着、金额取自合同时才带）；金额遮 / 创建人只读不带 */
+  别币?: { 币种: string; 数: number }[];
   /** 合同金额 / 合同币种（订单阶段列头合计以它为准，order-amount.ts；老调用方不给 = 当空） */
   contractAmount?: number | null;
   contractCurrency?: string | null;
