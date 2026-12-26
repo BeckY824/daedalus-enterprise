@@ -215,6 +215,28 @@ describe("项目金额总览卡", () => {
     } finally { await page.close(); }
   }, 120_000);
 
+  it.each([1024, 1280, 1440, 390])("当前回款带「已退」：%i 宽窄栏里整段换行，段内不断字、不重叠", async (宽) => {
+    const { page, errors } = await open(宽);
+    try {
+      await 摆(page, { ...角色们.总管理.数据, 回款已退: [{ paymentId: "r1", currency: "CNY", amount: 20000 }] });
+      const 行 = page.locator(".proj-info-row", { has: page.getByTestId("proj-pay-refunded") });
+      await 行.waitFor();
+      const 坏 = await 行.evaluate((r) => {
+        const 出: string[] = [];
+        for (const w of [300, 260, 230, 200]) {
+          (r as HTMLElement).style.width = `${w}px`;
+          const 段 = [...r.children].filter((c) => !c.classList.contains("proj-info-k"));
+          const 框 = 段.map((c) => c.getBoundingClientRect());
+          段.forEach((c, i) => { if (c.tagName !== "BUTTON" && 框[i].height > 40) 出.push(`${w}:断字:${c.textContent}`); });
+          框.forEach((a, i) => 框.slice(i + 1).forEach((b) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) 出.push(`${w}:重叠:${段[i].textContent}`); }));
+        }
+        return 出;
+      });
+      expect(坏).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+
   it("回款%：同币种照算（超过 100% 照实写）、不同币种写「—」、没分母写「—」、分母先用已确认的结算金额再用合同金额", async () => {
     const { page, errors } = await open();
     try {

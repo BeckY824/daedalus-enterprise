@@ -324,11 +324,16 @@ describe("数据页已回款减退款", () => {
     await 退(p, 200);
     for (const 人 of [管, 财务, 销售]) {
       const d = (await 问(人)).data as 答;
-      expect(d.回款合计).toMatchObject({ 已回款: "¥ 400", 已减退款: "已减退款 ¥ 200" });
+      expect(d.回款合计).toMatchObject({ 到账合计: "¥ 600", 退款合计: "¥ 200", 净回款: "¥ 400" }); expect(d.回款合计!.说明).toContain("不要再减");
       expect(d.退款明细).toEqual([expect.objectContaining({ 记录: "退款", 所属项目: "编造订单一", 退款金额: 200 })]);
     }
     expect((await 概()).已回款).toBe(400);
-    expect(((await 问(管, { 只计数: true })).data as 答).回款合计).toMatchObject({ 已回款: "¥ 400" });
+    expect(((await 问(管, { 只计数: true })).data as 答).回款合计).toMatchObject({ 净回款: "¥ 400" });
+    // 按项目名筛：照提示的写法查得到；写错时提示里给出这个写法
+    const 按名 = (await 问(管, { 关联: { 路径: "项目回款.项目", 条件: [{ 字段: "项目名称", 运算: "包含", 值: "编造订单一" }] } })).data as 答 & { 总数: number };
+    expect(按名.总数).toBe(1); expect(按名.回款合计).toMatchObject({ 净回款: "¥ 400" });
+    const 错 = (await 问(管, { 条件: [{ 字段: "项目名称", 运算: "包含", 值: "编造订单一" }] })).data as { 怎么改: string };
+    expect(错.怎么改).toContain('"路径":"项目回款.项目"');
     // 看不到金额的人：合计、退款都不给
     // 市场只靠「自己建的」看到项目：看得到页面、看不到钱
     await prisma.project.update({ where: { id: 项目id }, data: { creatorId: 别人.id } });
@@ -347,13 +352,22 @@ describe("数据页已回款减退款", () => {
     expect(d.回款合计).toMatchObject({ 已回款: "¥ 600" });
     expect(d.总数).toBe(1); expect(d.结果).toHaveLength(1);
   });
+  it("X³：公海项目上的回款明细逐笔标「不计入合计」，合计里不含它", async () => {
+    await 确认(600);
+    const 原 = await prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
+    const 海 = await prisma.project.create({ data: { name: "编造公海单", customerId: 原.customerId, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", node: "生产备货", pooledAt: new Date(T0) } });
+    await prisma.entProjectPayment.create({ data: { projectId: 海.id, paidAt: new Date(T0), currency: "CNY", amount: 300, userId: 销售.id } });
+    const d = (await 问(管)).data as 答 & { 结果: Record<string, unknown>[] };
+    expect(d.回款合计).toMatchObject({ 已回款: "¥ 600" });
+    expect(d.结果.map((r) => r.计入合计).sort()).toEqual(["不计入合计", undefined]);
+  });
   it("X³ 按回款日筛：跨月退款跟着原到账走，口径写明", async () => {
     const p = await 确认(600);
     const 退日 = new Date(T0 + 45 * 天);
     await 退(p, 200, { refundedAt: 退日, confirmedAt: 退日 });
     const 段 = (a: number, b: number) => ({ 条件: [{ 字段: "回款日期", 运算: "不早于", 值: dayjs(T0 + a * 天).format("YYYY-MM-DD") }, { 字段: "回款日期", 运算: "不晚于", 值: dayjs(T0 + b * 天).format("YYYY-MM-DD") }] });
     const 到账月 = (await 问(管, 段(-1, 1))).data as 答;
-    expect(到账月.回款合计).toMatchObject({ 已回款: "¥ 400", 口径: expect.stringContaining("退款算在原到账那笔的月份，不按退款日") });
+    expect(到账月.回款合计).toMatchObject({ 净回款: "¥ 400", 口径: expect.stringContaining("退款算在原到账那笔的月份，不按退款日") });
     const 退款月 = (await 问(管, 段(40, 50))).data as 答;
     expect(退款月.回款合计).toMatchObject({ 已回款: "¥ 0", 口径: expect.stringContaining("以前到账、这段时间才退的不在内") });
     expect(退款月).not.toHaveProperty("退款明细");

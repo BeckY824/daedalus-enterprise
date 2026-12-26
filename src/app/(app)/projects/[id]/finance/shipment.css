@@ -4,6 +4,8 @@
 .ship-release { margin-top: 8px; }
 /* 第一行带状态和「已请代办」、到车那行带备注，放不下就换行 */
 .ship-line.ship-head, .ship-line.ship-wrap { white-space: normal; overflow-wrap: anywhere; }
+/* 首行不出省略号：窄到放不下时，省略号会从日期中间截开 */
+.ship-line.ship-head { overflow: visible; }
 .ship-day { white-space: nowrap; }
 /* 手机没有悬停：收货地址、货物换行全显示 */
 @media (max-width: 767px) { .ship-line { white-space: normal; overflow-wrap: anywhere; } }

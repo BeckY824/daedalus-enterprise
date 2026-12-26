@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 排原因行 } from "@/lib/project/blocker-rules";
-import { 原到账编号 } from "./finance-board/money";
+import { 原到账编号 } from "./finance-board/origin-no";
 import type { 已退款 } from "./payment-pct";
 import type { 组织规则 } from "./org-rules";
 import { 节点超时天数, 超时回收在跑 } from "./timeout";
