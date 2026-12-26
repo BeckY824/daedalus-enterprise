@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button, Dropdown, Input, Modal } from "antd";
 import { InfoTip } from "@/components/SchemeC";
 import SaveButton from "@/components/SaveButton";
-import { MoreOutlined } from "@ant-design/icons";
+import { MoreOutlined } from "@/components/icons";
 import type { 三态条, 三态条按钮 } from "@/lib/enterprise/tri-state-detail";
 import { 三态继续持有, 三态暂缓回收, 三态让同事结束项目 } from "../tri-state-actions";
 import { 三态显示名 } from "@/lib/enterprise/tri-state-label";

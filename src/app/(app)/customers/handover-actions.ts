@@ -15,6 +15,7 @@ import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 看全部 } from "@/lib/team-scope";
 import { 名字打码器, 点名打过码 } from "@/lib/enterprise/name-mask";
+import { 去掉过的, 少转了 } from "@/lib/enterprise/handover-missed";
 import { 待分配转让不能生效, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
@@ -105,15 +106,17 @@ function 读个数(s: string): Record<string, number> {
  * 原来每笔查一轮、每位客户再查一条进公海记录，客户页每次加载都调（代码体检 5.2 N+1 第 2 条）：
  * 改成所有笔的客户、进公海记录、项目各一次 in 查，内存里按笔分，查库次数不随笔数、客户数涨。在 看全部 里调
  */
-async function 转让项目句(行: { id: string; fromUserId: string; toUserId: string; customerIds: string }[]): Promise<Map<string, string>> {
+async function 转让项目句(行: { id: string; fromUserId: string; toUserId: string; customerIds: string }[]): Promise<{ 句: Map<string, string>; 还归: Map<string, string[]> }> {
   const 句 = new Map<string, string>(行.map((h) => [h.id, "全部项目"]));
+  const 还归 = new Map<string, string[]>(); // 确认那一刻真会转的那几位（T-1226）；一位都没有的不进表，行上照原名单
   const 全部 = [...new Set(行.flatMap((h) => 读ids(h.customerIds)))];
-  if (!全部.length) return 句;
+  if (!全部.length) return { 句, 还归 };
   const 负责人 = new Map((await 分段查(全部, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, pool: null }, select: { id: true, salesOwnerId: true } }))).map((c) => [c.id, c.salesOwnerId]));
   // 接手人就是原负责人的不用数（没有换人的）
   const 每笔 = 行.map((h) => ({ h, 还归他: h.fromUserId === h.toUserId ? [] : [...new Set(读ids(h.customerIds))].filter((id) => 负责人.get(id) === h.fromUserId) }));
   const 要数 = [...new Set(每笔.flatMap((x) => x.还归他))];
-  if (!要数.length) return 句;
+  if (!要数.length) return { 句, 还归 };
+  for (const x of 每笔) if (x.还归他.length) 还归.set(x.h.id, x.还归他);
   // 进公海前负责人（同 公海前负责人）：最近一条「换到现负责人」的进公海记录的 from，没有就是现负责人
   const 进公海前 = new Map<string, string | null>();
   const 记录 = await 分段查(要数, (段) => prisma.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: "pool-release" },
@@ -141,7 +144,7 @@ async function 转让项目句(行: { id: string; fromUserId: string; toUserId: 
     const 项目数 = 列名的;
     if (项目数) 句.set(h.id, `全部 ${项目数} 个项目（同事在推的项目不随客户转）`);
   }
-  return 句;
+  return { 句, 还归 };
 }
 
 /**
@@ -162,13 +165,15 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     // 管理员看全部还没确认的；别人只看自己发起的（OR 里放空对象 Prisma 不当「全部」，分开写）；其余最多 50 条
     const 给我条件 = { status: 待确认, toUserId: me.id };
     const 其余条件 = { OR: [管 ? { status: 待确认, toUserId: { not: me.id } } : { status: 待确认, toUserId: { not: me.id }, byUserId: me.id }, 作废的] };
+    // 停用作废的另发过通知（T-1220），不列进来冒充「超时作废」
+    const 停用作废的 = (h: { status: string; counts: string }) => h.status === 已作废 && h.counts.includes("停用作废");
     const 查 = (where: Prisma.EntHandoverWhereInput, take?: number) => prisma.entHandover.findMany({ where, orderBy: { createdAt: "desc" }, ...(take ? { take } : {}) });
     // 别人这两样都只沾自己，合成一句取回来再分；管理员那支是全库的，要在库里截 50 条，还分两句
     const [给我的, 其余] = 管
-      ? [await 查(给我条件), await 查(其余条件, 50)]
+      ? [await 查(给我条件), (await 查(其余条件, 50)).filter((h) => !停用作废的(h))]
       : await 查({ OR: [给我条件, 其余条件] }).then((们) => {
           const 是给我的 = (h: (typeof 们)[number]) => h.status === 待确认 && h.toUserId === me.id;
-          return [们.filter(是给我的), 们.filter((h) => !是给我的(h)).slice(0, 50)];
+          return [们.filter(是给我的), 们.filter((h) => !是给我的(h) && !停用作废的(h)).slice(0, 50)];
         });
     // 条线总管理（P-转-59）：本线同事发起的待生效转让交接也列出来，可撤回（理由必填）
     const 线 = !管 && org ? 条线的线(org, me.id) : null;
@@ -183,15 +188,16 @@ export async function 待确认的交接(): Promise<{ 等我确认: 交接行[];
     if (!管) for (const from of new Set(行.filter((h) => h.kind === "离职" && h.byUserId === me.id && h.status === 待确认).map((h) => h.fromUserId))) if (await 能交接(me, from)) 还管.add(from);
     const 离职能管 = (h: (typeof 行)[number]) => 管 || (h.byUserId === me.id && 还管.has(h.fromUserId));
     const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行.flatMap((h) => [h.fromUserId, h.toUserId, h.byUserId]))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-    const 前几位 = 行.flatMap((h) => 读ids(h.customerIds).slice(0, 列几位));
-    const 名 = new Map((await 分段查(前几位, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } }))).map((c) => [c.id, 打.名(公海名打码(客户显名(c), !!c.pool), c.id)]));
     // 转让：确认那一刻会一起转来的项目，按此刻的数据数（同 确认交接：还归原负责人、不在公海的才转）；同事在推的 12-22 起不随客户转、不再数（原 P-转-07、X-49）
-    const 项目句 = await 转让项目句(行.filter((h) => h.kind === "转让"));
+    const { 句: 项目句, 还归 } = await 转让项目句(行.filter((h) => h.kind === "转让"));
+    const 现名单 = (h: (typeof 行)[number]) => 还归.get(h.id) ?? 读ids(h.customerIds);
+    const 前几位 = 行.flatMap((h) => 现名单(h).slice(0, 列几位));
+    const 名 = new Map((await 分段查(前几位, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } }))).map((c) => [c.id, 打.名(公海名打码(客户显名(c), !!c.pool), c.id)]));
     // 离职单条交项目：项目名（看板上交的是挂在别人客户上的项目，接手人要知道是哪个）
     const 项目ids = 行.filter((h) => h.kind === "离职").flatMap((h) => 读ids(h.projectIds).slice(0, 列几位));
     const 项目名 = new Map((await 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerId: true } }))).map((p) => [p.id, 打.名(p.name, p.customerId)]));
     const 成行 = (h: (typeof 行)[number]): 交接行 => {
-      const ids = 读ids(h.customerIds);
+      const ids = 现名单(h);
       const 等 = h.status === 待确认;
       return {
         id: h.id, kind: h.kind as 交接种类, way: h.way, reason: h.reason,
@@ -238,7 +244,7 @@ function 离职说(h: { way: string | null; counts: string; customerIds: string;
 
 /** 接手后落点（F-078）：最多前 3 位的 id 与名字 + 总数，横幅「已转到你名下：…」用 */
 export type 接手名单 = { 总数: number; 客户: { id: string; name: string }[]; /** 只交项目 / 全部交给带了项目时：项目总数和前几个（横幅给项目链接） */ 项目总数?: number; 项目?: { id: string; name: string }[] };
-type 结果 = { ok: true; 客户: number; 说?: string; 接手?: 接手名单 } | { ok: false; error: string };
+type 结果 = { ok: true; 客户: number; 说?: string; 接手?: 接手名单; /** 少转了时：真转成的名单，行上的「N 位客户」跟着换 */ 现名单?: string[] } | { ok: false; error: string };
 const 落点几位 = 3;
 /** 确认成功后读接手的前几位名字（公海名照样打码）；读不到的跳过，总数照给 */
 async function 读接手名单(ids: readonly string[], 项目ids: readonly string[] = []): Promise<接手名单> {
@@ -410,9 +416,12 @@ export async function 确认交接(id: string): Promise<结果> {
   const org = await 权限组织();
   // 改客户负责人、名下的活和项目跟着走、核持有上限，一个事务做完（M-公海-18，11-11）：超了整笔回滚，交接还是待确认、什么都没转
   const 整批 = await 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
+    // 名单以事务里这一刻为准：上面读完之后，离职交接可能从这笔旧转让里去掉了几位（离职前了结旧转让），去掉的不归接手人
+    const 现行 = await tx.entHandover.findUnique({ where: { id: h.id }, select: { customerIds: true, counts: true } });
+    const 名单 = 读ids(现行?.customerIds ?? "[]");
     // 12-22 审查 M5：交出人名下这几位客户（或名下随客户走的项目）上有转让异议还在「待裁定」的，不能再转；裁定后再确认，交接留在待确认。
     // 查在事务里、了结之前（拦下就什么都不写）；只查此刻还归交出人的（已换了人的本来就不转）。离职交接（上面两条分支）照常放行：人走了总要有人接，撤回时转手工退回（口径 B3 默认）
-    const 名下 = await 分段查(ids, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId }, select: { ...显名列, pool: { select: { customerId: true } } } }));
+    const 名下 = await 分段查(名单, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId }, select: { ...显名列, pool: { select: { customerId: true } } } }));
     // 整批查一次（交接几十上百位时不逐位各查一次）；命中了才逐位找第一个，名字用在拦话里
     if (名下.length && (await 客户有未裁定异议(tx, 名下.map((c) => c.id)))) {
       for (const c of 名下) {
@@ -423,23 +432,23 @@ export async function 确认交接(id: string): Promise<结果> {
     // 1212A-70f：判线和写入在同一个事务里（了结之前判，挡了一行不写；组织事务外读好）；事务外那道（上面，会通知发起人）是提前拦
     // 只判此刻还归交出人的（已换人 / 进公海的下面照旧跳过，不拦确认，1212A-70i）
     const 点: { 字?: string; 编号?: string } = {};
-    const 原跨线 = org ? await 交接跨线问题(me.id, { 客户: ids, 项目: 读ids(h.projectIds), 还归: h.fromUserId }, tx, org, 点) : null;
+    const 原跨线 = org ? await 交接跨线问题(me.id, { 客户: 名单, 项目: 读ids(h.projectIds), 还归: h.fromUserId }, tx, org, 点) : null;
     const 跨线 = 原跨线 === null ? null : 换成本人话(原跨线, true);
     if (跨线) return { 名: 点.编号 ? (点 as { 字: string; 编号: string }) : undefined, 话: `你现在接不了这笔交接（${跨线}）；交接还在等确认，请发起人改接手人或撤回` };
     if (!(await 了结(tx, h.id, "已确认", me))) return null;
     const 起 = await 持有上限起点(tx, 规则, me.id);
     // 交接期间进了公海的不转（11-03 完成度 C3-2）：转了负责人是接手人、人却在公海里，他看不到也领不到
-    const 还归他 = (await 分段查(ids, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId, pool: null }, select: { id: true } }))).map((c) => c.id);
+    const 还归他 = (await 分段查(名单, (段) => tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: h.fromUserId, pool: null }, select: { id: true } }))).map((c) => c.id);
     for (const 段 of 分片(还归他)) await tx.customer.updateMany({ where: { id: { in: 段 } }, data: { salesOwnerId: me.id } });
     // 名下的活、项目跟着走，每位记一行换负责人（操作人记发起的那位：是他定的转给谁）
     const 带 = await 带走并记下在事务里(tx, 还归他.map((customerId) => ({ customerId, 旧: h.fromUserId })), me.id, h.byUserId, "assign", org);
     await 整批核上限(tx, 起, "交接", 确认超上限尾);
-    return { 换: 还归他, 带 };
+    return { 换: 还归他, 带, 名单, 去掉: 去掉过的(现行?.counts ?? "") };
   }, { timeout: 30_000 })));
   if (!整批.ok) return { ok: false, error: 整批.超 };
   if (!整批.值) return { ok: false, error: 已处理 };
   if ("话" in 整批.值 && 整批.值.话 !== undefined) { const { 话, 名 } = 整批.值 as { 话: string; 名?: { 字: string; 编号: string } }; return { ok: false, error: await 点名打过码(话, 名 ?? {}, me.id) }; } // 拦话里的客户名按看的人打：在 看全部 和事务外认人
-  const { 换, 带: { 数, 记下, 没转成, 留下, 同事待分配 } } = 整批.值;
+  const { 换, 名单, 去掉, 带: { 数, 记下, 没转成, 留下, 同事待分配 } } = 整批.值;
   // 转客户带走了同事的项目（待分配的、在推的）：事务提交了才告诉这位同事（P-转-19）
   if (同事待分配.length) await 尽力("同事待分配通知", () => 同事待分配随客户通知(h.byUserId, me.id, 同事待分配));
   // 确认后又被别人改走的不算接手（带走并记下 什么都没动）
@@ -447,12 +456,12 @@ export async function 确认交接(id: string): Promise<结果> {
   const 从 = await 读原负责人名(h.fromUserId);
   await 尽力("写审计", () => recordAudit({
     user: me, action: "assign", entity: "Customer", targets: { ids: 转成了 },
-    summary: `确认接手「${从}」转来的 ${转成了.length} 名${b.customer}，销售负责人改为「${me.name}」` + (ids.length > 转成了.length ? `（${ids.length - 转成了.length} 名在交接期间已换了人或进了公海，没动）` : ""),
+    summary: `确认接手「${从}」转来的 ${转成了.length} 名${b.customer}，销售负责人改为「${me.name}」` + (名单.length > 转成了.length ? `（${名单.length - 转成了.length} 名在交接期间已换了人或进了公海，没动）` : ""),
     detail: { 交接: h.id, ids: 转成了, salesOwnerId: me.id, 原负责人: 转成了.map((id) => ({ id, salesOwnerId: h.fromUserId })), 带走: 数, 带过来: 记下 },
   }));
   await 尽力("交接通知", () => 交接通知(me, h.id, "已确认", 留下, 转成了));
   刷新();
-  return { ok: true, 客户: 转成了.length, ...(await 尽力读名单(转成了)) };
+  return { ok: true, 客户: 转成了.length, ...(await 尽力读名单(转成了)), ...(await 少转了(me.id, [...去掉, ...名单], 转成了)) };
 }
 
 /** 发起人或总管理撤回：什么都不转，数据留在原负责人名下。离职的成员仍是停用的（要换接手人就再办一次离职，或恢复成员） */

@@ -1,4 +1,4 @@
-import { 分片 } from "@/lib/sql-chunk";
+import { 分片 } from "@/lib/sql-chunk"; import { 认名称条件, 各关联, 项目下的客户关联 } from "./name-conditions";
 import { 开票条件, 项目字段按开票开关 } from "@/lib/project/invoiced-state";
 import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
 import { 非历史创建人账号 } from "@/lib/pool";
@@ -396,7 +396,7 @@ export const 表们 = {
       溢价提成比例: { 列: "fixedRatePremium", 名: "溢价提成比例", 型: "数字" },
       溢价分档: { 列: "fixedPremiumTiers", 名: "溢价分档（固定时按金额分档才有：每档「比底价多 起 元起，这部分按 比例 %」，累进）", 型: "文本" },
       提成总额: { 列: "fixedTotal", 名: "提成总额", 型: "数字" },
-      定格口径: { 列: "fixedMode", 名: "定格口径（空 = 按底价；结算金额 = 按成交金额 × 结算金额比例）", 型: "文本" },
+      定格口径: { 列: "fixedMode", 名: "定格口径（空 = 按底价；结算金额 = 按成交金额 × 结算金额比例；公式 = 按负责人的自定义公式，怎么算的只在项目页提成卡上）", 型: "文本" },
       结算金额提成比例: { 列: "fixedRateAmount", 名: "结算金额提成比例（只有按结算金额口径固定的才有）", 型: "数字" },
       更新时间: { 列: "updatedAt", 名: "更新时间", 型: "日期" },
     }),
@@ -458,7 +458,7 @@ export function 查询表(表: 表名, b?: BusinessConfig): { 模型: string; �
  * 一句「小红老师带来的学员的商机的跟进记录」，人核对不动。
  * 一跳覆盖了绝大多数真实问法，而且每一跳都能写进过程条。
  */
-export const 关联们: Record<string, { 从: 表名; 列: string; 到: 表名; 名: string; 经?: string }> = {
+export const 关联们: Record<string, { 从: 表名; 列: string; 到: 表名; 名: string; 经?: string; 藏名?: boolean }> = {
   "客户.来源渠道": { 从: "客户", 列: "channel", 到: "渠道", 名: "来源渠道" },
   "商机.客户": { 从: "商机", 列: "customer", 到: "客户", 名: "所属客户" },
   "签约.客户": { 从: "签约", 列: "customer", 到: "客户", 名: "所属客户" },
@@ -476,7 +476,7 @@ export const 关联们: Record<string, { 从: 表名; 列: string; 到: 表名; 
   "线索验证.项目": { 从: "线索验证", 列: "project", 到: "项目", 名: "所属项目" },
   "提成.项目": { 从: "提成", 列: "project", 到: "项目", 名: "所属项目" },
   "提成分配.项目": { 从: "提成分配", 列: "project", 到: "项目", 名: "所属项目" },
-  "公海.客户": { 从: "公海", 列: "customer", 到: "客户", 名: "客户" },
+  "公海.客户": { 从: "公海", 列: "customer", 到: "客户", 名: "客户" }, ...项目下的客户关联,
 };
 
 /* ---------- 规格 ---------- */
@@ -502,7 +502,7 @@ export type 查询规格 = {
   表: 表名;
   条件: 条件[];
   /** 一跳关联上的筛选。key 是 关联们 里的路径名 */
-  关联?: { 路径: string; 条件: 条件[] };
+  关联?: { 路径: string; 条件: 条件[] }; 另关联?: { 路径: string; 条件: 条件[] }[];
   排序?: { 字段: string; 降序: boolean };
   取: number;
   /** 只要个数，不要名单。问「有多少」时用它，省掉把一屏名字喂回模型 */
@@ -570,7 +570,7 @@ export function 认字段(表: 表名, v: unknown, b?: BusinessConfig): 字段 {
   const 精确 = Object.hasOwn(表定义.字段, s) ? 表定义.字段[s] : Object.values(表定义.字段).find(f => f.名 === s);
   if (精确) return 精确;
   // T-0696：隐藏结算底价开着，问底价就直说；不许落到下面「包含就算」，把「底价」认成名字里带「底价」的「定格口径」
-  if ((表 === "提成" || 表 === "项目") && /底价|溢价|提成比例|结算金额比例|basePrice/i.test(s) && 隐底价开着()) throw 错(底价已隐藏话);
+  if ((表 === "提成" || 表 === "项目") && /底价|溢价|提成比例|结算金额比例|basePrice/i.test(s) && 隐底价开着()) throw 错(底价已隐藏话); if (表 === "提成" && /公式|算式|快照|formula/i.test(s)) throw 错("提成公式和每一项怎么算的不在这里给，到项目页的提成卡看；要合计查「提成总额」，要看是不是按公式固定的查「定格口径」");
   const 对得上 = (词们: readonly string[]) => {
     const 中 = new Set(全部.filter(([k, f]) => 词们.includes(k) || 词们.includes(f.名)).map(([, f]) => f));
     return 中.size === 1 ? [...中][0] : null;
@@ -785,7 +785,7 @@ export function 规整入参(raw: unknown): Record<string, unknown> {
 
 export function 校验规格(raw: unknown, b?: BusinessConfig, 选项: { 只用项目?: boolean } = {}): 查询规格 {
   const r = 规整入参(raw);
-  const 表 = 认表(r.表, 选项.只用项目);
+  const 表 = 认表(r.表, 选项.只用项目), 另 = 认名称条件(表, r, (路径) => Object.hasOwn(关联们, 路径));
 
   const 条件 = (Array.isArray(r.条件) ? r.条件 : []).slice(0, 8).map((c) => 认条件(表, c, b));
 
@@ -825,7 +825,7 @@ export function 校验规格(raw: unknown, b?: BusinessConfig, 选项: { 只用�
   const n = Number(r.取);
   const 取 = Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 取数上限) : 20;
 
-  return { 表, 条件, 关联, 排序, 取, 只计数: r.只计数 === true, 分组 };
+  return { 表, 条件, 关联, ...(另.length ? { 另关联: 另.map((x) => ({ 路径: x.路径, 条件: x.条件.map((c) => 认条件(关联们[x.路径].到, c, b)) })) } : {}), 排序, 取, 只计数: r.只计数 === true, 分组 };
 }
 
 /* ---------- 翻回人话（过程条要用） ---------- */
@@ -859,9 +859,8 @@ export function 说人话(s: 查询规格, b?: BusinessConfig): string {
   else 段.push("找全部");
   if (按新建数项目(s, b)) 段.push("不含补建和历史回填的项目（同数据页「新建」口径）");
   else if (排历史回填(s.表)) 段.push(s.表 === "项目" ? "不含历史回填的项目（同数据页口径）" : "不含历史回填项目上的记录（同数据页口径）");
-  if (s.关联) {
-    const 定义 = 关联们[s.关联.路径];
-    段.push(`并且${定义.名} ${s.关联.条件.map((c) => 条件成话(定义.到, c, b)).join("、且 ")}`);
+  for (const 关 of 各关联(s)) {
+    const 定义 = 关联们[关.路径]; 段.push(`并且${定义.名} ${关.条件.map((c) => 条件成话(定义.到, c, b)).join("、且 ")}`);
   }
   if (s.分组) 段.push(`按${认字段(s.表, s.分组, b).名}分组数个数`);
   else if (s.只计数) 段.push("只数个数");
@@ -891,7 +890,7 @@ export type 名映射 = {
   /** 联系人电话 / 微信 / 邮箱「包含」公海那一半：键 = `列\u0000值`，值 = 整号 / 整串命中的联系人 id（老号、大小写要 raw SQL，调用方按 用到的联系人整号 先取好）；不给 = 不命中 */
   联系人整号?: Map<string, string[]>;
   /** 当前请求的 市管建仅 客户 id：联系人「包含」非公海那一半排除它们（只认整号，在 联系人整号 里） */
-  市管仅?: string[]; /* 红字冲到 0 的项目（问「已开票金额等于 0」用） */ 开票清零?: string[];
+  市管仅?: string[]; /* 红字冲到 0 的项目（问「已开票金额等于 0」用） */ 开票清零?: string[]; /* 提问人看得到客户名的项目（露客户条件）：「项目下到客户」、「项目.客户」只在这里面找 */ 露客户?: object | null; /* 提问人看得到名字的客户：别的表走「….客户」只在这里面找（T-1234） */ 露名?: object | null;
   /**
    * 客户姓名 / 简称、项目名称的「包含」里公海那一半：键 = `表\u0000列\u0000值`，
    * 值 = 公海里号码型名字的例外 id（排除：片段命中的；并入：整号相等的），正常名字仍是 contains。不给 = 没有例外。
@@ -913,7 +912,7 @@ export function 用到的公海名字(s: 查询规格, b?: BusinessConfig): { �
     }
   };
   收(s.表, s.条件);
-  if (s.关联) 收(关联们[s.关联.路径].到, s.关联.条件);
+  for (const 关 of 各关联(s)) 收(关联们[关.路径].到, 关.条件);
   return 出;
 }
 
@@ -1081,10 +1080,11 @@ export function 编译(s: 查询规格, b?: BusinessConfig, 映射?: 名映射):
     and.push({ project: { is: 不进统计 } });
     if (s.表 === "节点记录") and.push({ userId: { not: 历史分析留痕人 } });
   }
-  if (s.关联) {
-    const 定义 = 关联们[s.关联.路径];
-    const 子 = { AND: s.关联.条件.map((c) => 条件成where(定义.到, c, b, 映射)) };
-    and.push({ [定义.列]: { is: 定义.经 ? { [定义.经]: { is: 子 } } : 子 } });
+  for (const 关 of 各关联(s)) {
+    const 定义 = 关联们[关.路径]; const 子 = { AND: 关.条件.map((c) => 条件成where(定义.到, c, b, 映射)) };
+    const 到客户 = 定义.到 === "客户" && !定义.经; const 范围内 = 到客户 && s.表 !== "项目" && 映射?.露名; /* 经关联按客户的任何字段筛：只在提问人看得到名字的客户里找，看不到的和不存在的一样没有（T-1234，同项目页「客户不露的不列」） */
+    and.push({ [定义.列]: { is: 定义.经 ? { [定义.经]: { is: 子 }, ...(定义.藏名 && 映射?.露客户) } : 范围内 ? { AND: [子, 范围内] } : 子 } });
+    if (到客户 && s.表 === "项目" && 映射?.露客户) and.push(映射.露客户 as Record<string, unknown>);
   }
   return {
     where: and.length ? { AND: and } : {},

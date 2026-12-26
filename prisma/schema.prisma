@@ -1114,6 +1114,8 @@ model Project {
   acceptancePassed     Boolean                   @default(false)
   acceptancePassedById String?
   acceptancePassedAt   DateTime?
+  /// 验收日期（T-1157）：人改过才有，存那天北京 00:00。取值顺序见 lib/project/finance-board/accept-day.ts 验收时刻
+  acceptanceDate       DateTime?
   /// 已开票（企业版 12-15 第三批，迁移 176，客户 E-335 / E-337 / E-363）：谁勾的、何时。勾了这个项目不能做项目合并（两边任一勾了都拦）。
   /// 能勾 = 系统管理员 + 设置「组织架构 → 可标已开票」名单里的人；取消 = 勾后 30 天内只有系统管理员，过了 30 天谁都不能改（lib/project/invoiced.ts）。
   /// 勾、取消各记一条操作日志（AuditLog entity Project，action invoice / invoice-undo），客户详情「历史变更」项目块按它列
@@ -2019,16 +2021,18 @@ model EntCommission {
   fixedRateBase    Float?
   fixedRatePremium Float?
   fixedTotal       Float?
-  /// 固定时按哪个口径（T-0497，每人选结算口径）：null = 结算底价（现状，老数据都是 null）；"结算金额" = 成交金额 × fixedRateAmount，不用底价
+  /// 固定时按哪个口径（T-0497，每人选结算口径）：null = 结算底价（现状，老数据都是 null）；"结算金额" = 成交金额 × fixedRateAmount，不用底价；"公式" = 看 fixedFormula
   fixedMode        String?
   /// 结算金额口径固定时的结算金额比例（百分数，5 = 5%）；底价口径 null
   fixedRateAmount  Float?
-  /// 结算金额口径固定时的成交币种（底价口径看 basePriceCurrency）；底价口径 null
+  /// 结算金额、公式口径固定时的成交币种（底价口径看 basePriceCurrency）；底价口径 null
   fixedCurrency    String?
   /// 固定时的溢价档位（T-0698，JSON：[{起, 比例}]）；null = 当时是单一溢价比例（看 fixedRatePremium，老数据都是 null）。有值时 fixedRatePremium 为 null
   fixedPremiumTiers String?
   /// 固定时拿来比档的赢单日汇率（1 单位外币折多少人民币）；人民币、溢价为 0、单一比例 = null
   fixedTierFxRate  Float?
+  /// 自定义公式口径固定时的快照（T-0699，JSON：版本、每行各项当时的名称 / 值 / 币种、比例、上下限、汇率、合计；commission-formula.ts 公式快照）；别的口径 = null
+  fixedFormula     String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }

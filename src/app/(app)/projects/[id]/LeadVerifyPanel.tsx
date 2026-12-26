@@ -286,18 +286,20 @@ function LeadVerifyPanel({
   return (
     <div id="lead-verify" data-testid="lead-verify">
       {后果框}
-      <div className="lead-verify-basis" data-testid="lead-verify-basis">
-        <div className="lead-verify-basis-h">判定依据</div>
+      <details className="lead-verify-basis" data-testid="lead-verify-basis">
+        <summary className="lead-verify-basis-h">判定依据</summary>
         <ul>
           {依据.有效 && <li data-testid="lead-verify-basis-valid">{依据.有效}</li>}
           <li data-testid="lead-verify-basis-invalid">{依据.无效}</li>
           {依据.培育 && <li>{依据.培育}</li>}
           {依据.复购 && <li data-testid="lead-verify-basis-repeat">{依据.复购}</li>}
         </ul>
-      </div>
+      </details>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
         <span style={{ color: "var(--text-muted)" }}>验证结果：</span>
-        <Tag color={叫法色[v.叫法] ?? "default"} style={{ marginInlineEnd: 0 }} data-testid="lead-verify-verdict">{v.叫法}</Tag>
+        {v.叫法 === "暂未验证"
+          ? <span data-testid="lead-verify-verdict">{v.叫法}</span>
+          : <Tag color={叫法色[v.叫法] ?? "default"} style={{ marginInlineEnd: 0 }} data-testid="lead-verify-verdict">{v.叫法}</Tag>}
         {v.待 && <span style={{ color: "var(--text-muted)" }} data-testid="lead-verify-pending">{等谁[v.待]}</span>}
         {v.无效原因 && <span style={{ color: "var(--text-muted)", overflowWrap: "anywhere", minWidth: 0 }}>无效原因：{v.无效原因}</span>}
         <InvalidProofList 凭证们={无效凭证 ?? []} />
@@ -307,9 +309,9 @@ function LeadVerifyPanel({
         <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           {v.我能 === "初判" && (
             <>
-              {!v.潜客 && !v.隐藏培育 && <Button size="small" disabled={忙} onClick={() => 开("培育")} data-testid="lead-verify-nurture">还需培育</Button>}
-              <Button size="small" danger disabled={忙} onClick={() => 开("无效")} data-testid="lead-verify-invalid">无效</Button>
               {!v.潜客 && 推按钮("有效", () => void 跑这(() => 线索初判Action(projectId, "有效"), "判为有效线索，已推到线索推进"), "lead-verify-valid")}
+              {!v.潜客 && !v.隐藏培育 && <Button size="small" disabled={忙} onClick={() => 开("培育")} data-testid="lead-verify-nurture">还需培育</Button>}
+              <Button size="small" type="text" danger disabled={忙} onClick={() => 开("无效")} data-testid="lead-verify-invalid">无效</Button>
             </>
           )}
           {v.我能 === "销售终验" && (

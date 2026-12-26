@@ -157,8 +157,7 @@
 
 /* 中栏那份窄名单、跟进计划里的行：整行可点的地方，按下去只让底色深一档。
    行不缩放——一行缩一下会把整列带着晃 */
-.roster-row, .plan-row { transition: background var(--t-fast) var(--ease); }
-.roster-row:active, .plan-row:active { background: var(--hover); }
+.roster-row:active { background: var(--hover); }
 
 /* Segmented（数据页那三段、商机的管道/列表）：滑块用我们这条曲线。
    它自带的那条更软，同屏两种曲线会显得不是一套东西 */
@@ -199,9 +198,11 @@
 .inlc-yes:hover { filter: brightness(0.94); }
 .inlc-ask[data-tone="neutral"] .inlc-yes { background: var(--brand); border-color: var(--brand); }
 .inlc-no { color: var(--text-muted); }
-.inlc-no:hover { background: var(--hover); color: var(--ink); }
+.inlc-no:hover { background: var(--brand-bg); color: var(--brand); }
 .inlc-yes:active, .inlc-no:active { scale: 0.96; }
 .inlc-yes:disabled { opacity: 0.55; cursor: progress; }
+/* 手机：两颗键挨着、一颗是删除，可点高 44。只在问着的时候高，不改平时的行高 */
+@media (max-width: 767px) { .inlc-yes, .inlc-no { min-height: var(--hit-touch); } }
 
 /* 长按确认（components/HoldConfirm.tsx，替掉原来的滑动确认）。
    危险色描边的键，按住时浅红的底从左往右灌满（--hold-p 0~1，JS 按帧写，不走过渡）；
@@ -235,10 +236,12 @@
 /* 人名名单：最多四行，多了自己滚；带名单的框整段也不超出屏幕，确定键总在首屏（T-0427） */
 .csq-names { max-height: 88px; overflow-y: auto; }
 .csq-list:has(.csq-names) { max-height: calc(100dvh - 280px); overflow-y: auto; }
-.csq-tag { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-tag);
-  font-size: var(--fs-min); font-weight: var(--fw-strong); white-space: nowrap; background: var(--hover); color: var(--text-muted); }
-.csq-tag[data-level="危"] { background: var(--danger-bg); color: var(--danger-text); }
-.csq-tag[data-level="警"] { background: var(--warning-bg); color: var(--warning-text); }
+.csq-tag { flex: none; display: inline-flex; align-items: center; gap: 5px;
+  font-size: var(--fs-min); white-space: nowrap; color: var(--text-muted); }
+.csq-tag:is([data-level="危"], [data-level="警"])::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); }
+.csq-tag[data-level="危"] { color: var(--danger-text); }
+.csq-tag[data-level="警"] { color: var(--warning-text); }
+.csq-tag[data-level="警"]::before { background: var(--warning); }
 .csq-more { margin-top: 10px; font-size: var(--fs-note); line-height: var(--lh-loose); color: var(--ink-soft); overflow-wrap: anywhere; }
 .csq-why { margin-top: 14px; }
 .reason-class { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--fs-note); color: var(--text-muted); }
@@ -260,7 +263,7 @@
 .csq-chip[aria-checked="true"] { border-color: transparent; box-shadow: var(--ring-select); font-weight: var(--fw-strong); }
 .csq-chip:disabled { cursor: default; opacity: 0.55; }
 .csq-other { margin-top: 8px; }
-.inv-proof-btn { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font-size: var(--fs-note); line-height: var(--lh-loose); cursor: pointer; white-space: nowrap; }
+.inv-proof-btn { flex: none; padding: 0; border: 0; background: none; color: var(--act); font-size: var(--fs-note); line-height: var(--lh-loose); cursor: pointer; white-space: nowrap; }
 .inv-proof-btn:hover { color: var(--brand-deep); }
 .inv-proof-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: min(320px, 70vw); }
 .inv-proof-list li { min-width: 0; }
@@ -288,11 +291,11 @@ span.verify-proof { margin-inline-start: var(--s2); }
 body:has(.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open) { --fb-top: calc(var(--modal-gap) + 64px); }
 @media (max-width: 767px) { body:has(.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open) { --fb-top: calc(env(safe-area-inset-top, 0px) + 64px); } }
 /* antd message 在「有新版本」条下面同样让 36px（撤销条那条规则同款） */
-body:has(.update-bar) .ant-message { margin-top: 36px; }
+body:has(.update-bar.is-error) .ant-message { margin-top: 36px; }
 .undo-bar { position: fixed; left: 50%; top: var(--fb-top); z-index: 1060; transform: translateX(-50%);
   display: flex; align-items: center; gap: 10px; max-width: min(520px, calc(100vw - 32px)); min-height: 44px; padding: 6px 8px 6px 16px;
-  border-radius: var(--r-ctl); border: 0; box-shadow: var(--sc-edge), 0 2px 4px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.14);
-  background: var(--panel);
+  border-radius: var(--r-pop); border: 0; box-shadow: var(--shadow-pop);
+  background: var(--pop-bg);
   font-size: var(--fs-body); color: var(--ink); animation: undo-in var(--t) var(--ease-spring) both; }
 .undo-bar[data-out] { animation: undo-out var(--t-fast) var(--ease) both; pointer-events: none; }
 .undo-ic { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sc-ok); }
@@ -306,13 +309,13 @@ body:has(.update-bar) .ant-message { margin-top: 36px; }
 .undo-bar[data-wrap], .undo-bar:is([data-state="半"], [data-state="挡了"]) { width: max-content; }
 .undo-bar[data-wrap] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: var(--lh); padding-block: 4px; }
 .undo-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; justify-content: center; padding: 0 12px; border: 0; border-radius: var(--r-tag);
-  background: transparent; font: inherit; font-size: var(--fs-body); font-weight: var(--fw-strong); color: var(--brand); cursor: pointer;
+  background: transparent; font: inherit; font-size: var(--fs-body); font-weight: var(--fw-strong); color: var(--act); cursor: pointer;
   transition: background var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }
 .undo-btn:hover { background: var(--brand-bg); }
 .undo-btn:active { scale: 0.96; }
 .undo-btn:disabled { cursor: progress; opacity: 0.7; }
 .undo-ring { flex: none; margin-right: 4px; }
-.undo-ring circle { fill: none; stroke-width: 2; }
+.undo-ring circle { fill: none; stroke-width: 2; stroke-linecap: round; }
 .undo-ring-bg { stroke: var(--line); }
 .undo-ring-fg { stroke: var(--brand); stroke-dasharray: 37.7; stroke-dashoffset: 0; animation: undo-ring var(--undo-ms, 5s) linear forwards; }
 .undo-bar[data-paused] .undo-ring-fg, .undo-bar[data-state="撤着"] .undo-ring-fg { animation-play-state: paused; }
@@ -333,8 +336,8 @@ body:has(.update-bar) .ant-message { margin-top: 36px; }
 :root:root .ant-message .ant-message-success > .anticon { background: var(--sc-ok); }
 :root:root .ant-message .ant-message-warning > .anticon { background: var(--sc-warn); }
 :root:root .ant-message .ant-message-error > .anticon { background: var(--sc-err); }
-/* 顶上已经有「有新版本」那条（.update-bar，top 6px）时，撤销条让到它下面，不叠在一起 */
-body:has(.update-bar) .undo-bar { margin-top: 36px; }
+/* 顶上已经有动作报错那条（.update-bar.is-error，top 6px）时，撤销条让到它下面，不叠在一起 */
+body:has(.update-bar.is-error) .undo-bar { margin-top: 36px; }
 @keyframes undo-in { from { opacity: 0; transform: translate(-50%, -16px) scale(0.96); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
 @keyframes undo-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes undo-ring { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 37.7; } }
@@ -344,7 +347,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
   transition: width var(--t) var(--ease-spring), background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .save-btn[data-state="存着"] { padding-inline: 0; cursor: progress; }
 .save-in { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; }
-.save-tick path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12;
+.save-tick path { fill: none; stroke: currentColor; stroke-width: 0.9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12;
   animation: save-tick var(--t) var(--ease) forwards; }
 @keyframes save-tick { to { stroke-dashoffset: 0; } }
 .ant-btn.save-btn[data-state="成了"], .ant-btn.save-btn[data-state="成了"]:hover { background: var(--success); border-color: var(--success); color: var(--on-ink); }
@@ -386,7 +389,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
   --sc-mist: var(--shell-nav-hover);
   --sc-bar-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 14px rgb(0 0 0 / 0.05);
   --sc-edge: 0 0 0 0.5px var(--line-soft);
-  --sc-glass: color-mix(in srgb, var(--panel) 86%, transparent);
+  --sc-glass: var(--pop-bg); /* 跟着 --pop-bg 半透明（12-25） */
   --fp-shadow: var(--sc-edge), var(--sc-bar-shadow); --fp-shadow-hover: var(--sc-edge), 0 2px 10px rgb(0 0 0 / 0.09); --fp-h: 32px; /* 列表筛选胶囊 */
 }
 /* 手机：避开安全区和 48px 顶栏 */
@@ -403,6 +406,8 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .ant-modal-wrap .ant-modal .ant-modal-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain;
   /* 横向是裁掉的，所以里面的长串得自己能断开：没空格的长名字、长网址原来超出去的那一截直接看不见，也没有滚动条 */
   overflow-wrap: anywhere; }
+/* 滚动条贴弹窗边：正文左右撑满弹窗、内边距挪进正文里，输入框离滚动条就有 24px。确认框和自己清了内边距的快捷面板不动 */
+.ant-modal-wrap .ant-modal:not(.ant-modal-confirm, .cmdk-root *) .ant-modal-body { margin-inline: -24px; padding-inline: 24px; }
 /* 弹窗里的宽表：在自己那块里横着滚，不被上面那条静默裁掉 */
 .ant-modal-wrap .ant-modal .ant-modal-body .ant-table-content { overflow-x: auto; }
 /* 中间能滚以后，最后一个表单项的下边距不再和底栏的上边距叠在一起，按钮上方会多出 12px 空白；
@@ -425,6 +430,11 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 @media (max-width: 767px) {
   /* 手机上贴着上边更好按（拇指够得着），而且键盘弹起来时不会把框顶出屏幕 */
   .ant-modal-wrap { align-items: flex-start; padding-top: 24px; }
+  /* 只有不带输入框的确认框贴底成底部卡、左右铺满、只圆上两角（12-25 改版）；带输入框的一律照上面靠上 */
+  .ant-modal-wrap:has(.ant-modal-confirm):not(:has(textarea, input:not([type="checkbox"], [type="radio"]), [contenteditable="true"])) { align-items: flex-end; padding-top: 0; }
+  .ant-modal-wrap:has(.ant-modal-confirm):not(:has(textarea, input:not([type="checkbox"], [type="radio"]), [contenteditable="true"])) .ant-modal.ant-modal-confirm { min-width: 100%; max-width: 100%; }
+  .ant-modal-wrap:has(.ant-modal-confirm):not(:has(textarea, input:not([type="checkbox"], [type="radio"]), [contenteditable="true"])) .ant-modal.ant-modal-confirm .ant-modal-container {
+    max-height: calc(100dvh - var(--modal-gap)); border-radius: var(--r-pop) var(--r-pop) 0 0; padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)); }
 }
 
 
@@ -451,7 +461,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .qt-head { font-size: var(--fs-min); color: var(--text-muted); }
 .qt-num { text-align: right; font-variant-numeric: tabular-nums; font-size: var(--fs-note); color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qt-hint { margin: 2px 0 0; font-size: var(--fs-min); color: var(--text-muted); }
-.qt-use { margin-left: var(--s2); padding: 0; border: 0; background: none; font: inherit; color: var(--brand); cursor: pointer; }
+.qt-use { margin-left: var(--s2); padding: 0; border: 0; background: none; font: inherit; color: var(--act); cursor: pointer; }
 .qt-use:hover { text-decoration: underline; }
 .qt-foot { display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1px solid var(--line-soft); font-size: var(--fs-note); color: var(--text-muted); }
 .qt-foot b { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -489,6 +499,8 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .mcp-block h4 .ant-switch { margin-left: 12px; }
 /* 开关关着的底色 --toggle-off（antd 默认是 25% 黑），开着是品牌色 */
 :root:root .ant-switch:not(.ant-switch-checked) { background: var(--toggle-off); }
+/* 关着时底是浅灰（--toggle-off），白的「关」字只有 1.7：浅色下换正文黑；深色的底够深，白字照旧 */
+html:root:not([data-mode="dark"]) .ant-switch:not(.ant-switch-checked) .ant-switch-inner > span { color: var(--ink); }
 :root:root .ant-switch:not(.ant-switch-checked):not(.ant-switch-disabled):hover { background: var(--field-line-hover); }
 .mcp-block p { margin: 0 0 10px; font-size: var(--fs-min); color: var(--text-muted); line-height: var(--lh-loose); max-width: 60ch; }
 /* 命令要能一眼看出是「拿去粘贴的一整条」：等宽、可横滚、不折行 */

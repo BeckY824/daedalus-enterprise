@@ -39,6 +39,7 @@ async function 打开(页签: string, width = 1024, 当前 = ""): Promise<{ page
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/overview");
   await page.addStyleTag({ content: 读全局样式() });
+  await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") }); // 和 overview/page.tsx 一样
   await page.addScriptTag({ content: bundle });
   await page.evaluate(([t, d]) => (window as unknown as { __画: (t: string, d: string) => void }).__画(t, d), [页签, 当前] as const);
   await page.getByRole("tab", { name: "卡点" }).waitFor();
@@ -111,7 +112,10 @@ it("390：选了长名字的人，四个页签都还在（「数据」没折进�
   for (const 名 of ["任务", "卡点", "沟通", "数据"]) {
     const t = (await page.getByRole("tab", { name: 名 }).boundingBox())!;
     expect(t.x).toBeGreaterThanOrEqual(0);
-    expect(t.x + t.width).toBeLessThanOrEqual((await 钮.boundingBox())!.x + 1);
+    // 页头放不下时右边整组换行（UI-1226 页头一行，review-cards.css）：同一行要在钮左边，换了行则上下错开，都不许叠
+    const b = (await 钮.boundingBox())!;
+    expect(t.x + t.width <= b.x + 1 || t.y + t.height <= b.y + 1 || b.y + b.height <= t.y + 1, `${名} 和「看谁」钮重叠`).toBe(true);
+    expect(t.x + t.width).toBeLessThanOrEqual(390);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   // 面板里选人：选了就收起
