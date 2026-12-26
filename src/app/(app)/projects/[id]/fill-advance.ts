@@ -71,3 +71,27 @@ export function useFillAdvance(现: 现况, 做: { 开框: () => void; 关框: (
   /* eslint-enable react-hooks/set-state-in-effect */
   return { on没推: (在: string, 整句?: string) => set没推({ 在, 整句 }), 去补: (项?: string) => set等补(项 ? { 项目: 现.项目, 在: 现.在, 项, 起: 钟(), 配着: 现.配了.includes(项) } : null) };
 }
+
+/**
+ * 补填小框打开时焦点落到第一格。第一格是渠道下拉时框是分包载入的，取到前只有置灰占位：
+ * 先停在那一格上，框出来了再落进去；中途人点到了别处就不抢
+ */
+export function 补填首焦点(el: HTMLElement | null) {
+  if (!el || el.contains(document.activeElement)) return;
+  window.requestAnimationFrame(() => {
+    const 能落 = "input:not([disabled]), textarea:not([disabled])";
+    const 头格 = el.querySelector<HTMLElement>("[data-required]");
+    if (头格 && !头格.querySelector(能落) && 头格.querySelector("input[disabled]")) {
+      头格.focus({ preventScroll: true });
+      const 看 = new MutationObserver(() => {
+        const 框 = 头格.querySelector<HTMLElement>(能落);
+        if (!框) return;
+        看.disconnect();
+        if (document.activeElement === 头格) 框.focus({ preventScroll: true });
+      });
+      看.observe(头格, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+      return;
+    }
+    el.querySelector<HTMLElement>("[data-required] input:not([disabled]), [data-required] textarea:not([disabled]), button:not([disabled])")?.focus({ preventScroll: true });
+  });
+}

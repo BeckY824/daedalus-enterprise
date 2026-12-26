@@ -9,23 +9,23 @@
 
 /* 框头：标题 + 对谁（一行省略） */
 .mrg-title { display: flex; align-items: baseline; gap: var(--s3); min-width: 0; padding-right: var(--s5); }
-.mrg-title-t { flex: none; font-size: var(--fs-section); font-weight: 600; }
-.mrg-title-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); font-weight: 400; }
+.mrg-title-t { flex: none; font-size: var(--fs-section); font-weight: var(--fw-strong); }
+.mrg-title-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); font-weight: var(--fw-regular); }
 .mrg-modal .ant-modal-title { min-width: 0; overflow: hidden; }
 .mrg-modal .ant-modal-body { max-height: 70vh; overflow: auto; overscroll-behavior: contain; overflow-x: hidden; }
 .mrg-foot { display: flex; align-items: center; gap: var(--s2); }
 .mrg-foot-sp { flex: 1; }
 
 .mrg-body { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-.mrg-note { margin: 0; color: var(--text-muted); font-size: var(--fs-note); line-height: 1.5; }
+.mrg-note { margin: 0; color: var(--text-muted); font-size: var(--fs-note); line-height: var(--lh); }
 /* 合并单里被并那家的备注：备注全站唯一折行的格（11-04 一行规矩的例外），长串不撑破 */
 .mrg-order-remark { margin-top: var(--s1); white-space: pre-wrap; overflow-wrap: anywhere; }
 .mrg-empty { margin: var(--s3) 0; color: var(--text-muted); font-size: var(--fs-note); }
 .mrg-err { margin: var(--s2) 0 0; color: var(--danger-text); font-size: var(--fs-note); }
 .mrg-why-l { margin: 0; padding-left: 1.2em; }
-.mrg-sec-t { margin: 0; font-weight: 600; display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
-.mrg-sec-c { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); font-weight: 400; }
-.mrg-key { margin-left: var(--s1); padding: 0 var(--s1); border-radius: var(--r-tag); background: var(--brand-bg); color: var(--brand); font-size: var(--fs-min); }
+.mrg-sec-t { margin: 0; font-weight: var(--fw-strong); display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
+.mrg-sec-c { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-note); font-weight: var(--fw-regular); }
+.mrg-key { margin-left: var(--s1); padding: 0 var(--s1); border-radius: var(--r-tag); background: var(--brand-bg); color: var(--act); font-size: var(--fs-min); }
 
 /* 搜客户 */
 .mrg-search { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
@@ -45,7 +45,7 @@
 .mrg-cmp-k { min-width: 0; color: var(--ink-soft); }
 .mrg-cmp-a, .mrg-cmp-b { display: flex; align-items: baseline; gap: var(--s1); min-width: 0; }
 .mrg-cmp-tag { display: none; flex: none; color: var(--text-muted); font-size: var(--fs-min); }
-.mrg-cmp-r.is-diff .mrg-cmp-b { font-weight: 600; }
+.mrg-cmp-r.is-diff .mrg-cmp-b { font-weight: var(--fw-strong); }
 .mrg-cmp-r.is-red { background: var(--danger-bg); }
 .mrg-cmp-r.is-red .mrg-cmp-k, .mrg-cmp-r.is-red .mrg-cmp-a, .mrg-cmp-r.is-red .mrg-cmp-b { color: var(--danger-text); }
 .mrg-check { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3); border: 1px solid var(--danger-line); border-radius: var(--r-ctl); background: var(--danger-bg); }
@@ -53,11 +53,11 @@
 /* 合并申请（第二批 2b-3）：同事负责的候选后面的标；预览底部「要同意的人」，名字一行、身份一行，放不下省略悬停看全 */
 .mrg-cand-ask { flex: 0 0 auto; padding: 0 var(--s1); border-radius: var(--r-tag); background: var(--warning-bg); color: var(--warning-text); font-size: var(--fs-min); white-space: nowrap; }
 /* 合并申请页（customers/merge-requests）：两张卡上下排 */
-.mrq-stack { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+.mrq-stack { display: flex; flex-direction: column; gap: var(--shell-card-gap); min-width: 0; }
 /* 申请页操作列只有约 150 宽：撤回失败的原因一行放不下就省略，全文在 title（悬停看） */
 .mrq-stack .ls-at-op .ls-row-err { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 /* 第二段：等我同意的同意 / 拒绝两颗、办完的结果（标签 + 一行省略），只读时按钮外那层 span 收悬停 */
-.mrq-cnt { margin-left: var(--s2); color: var(--text-muted); font-size: var(--fs-note); font-weight: 400; }
+.mrq-cnt { margin-left: var(--s2); color: var(--text-muted); font-size: var(--fs-note); font-weight: var(--fw-regular); }
 .mrq-ops { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
 .mrq-ro { display: inline-flex; cursor: not-allowed; }
 .mrq-ro > .ant-btn { pointer-events: none; }
@@ -69,7 +69,7 @@
 /* 同意 / 拒绝框：两家各一行（留下 / 并掉小标签 + 一行省略），后果一句，最后一位那句加重 */
 .mrq-two { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; padding: var(--s2) var(--s3); border-radius: var(--r-card); background: var(--wmod-in-bg); }
 .mrq-two-r { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
-.mrq-tg { flex: none; padding: 0 var(--s1); border-radius: var(--r-tag); background: var(--brand-bg); color: var(--brand); font-size: var(--fs-min); }
+.mrq-tg { flex: none; padding: 0 var(--s1); border-radius: var(--r-tag); background: var(--brand-bg); color: var(--act); font-size: var(--fs-min); }
 .mrq-eff { margin: 0; }
 .mrq-last { margin: 0; padding: var(--s2) var(--s3); border-radius: var(--r-ctl); background: var(--warning-bg); color: var(--warning-text); }
 .mrq-mu { margin: 0; color: var(--text-muted); font-size: var(--fs-note); }
@@ -101,7 +101,7 @@
 .mrg-pick { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .mrg-pick-r { display: flex; min-width: 0; max-width: 100%; margin-inline-end: 0; }
 .mrg-pick-r > span:last-child { min-width: 0; overflow: hidden; }
-.mrg-out { margin: 0; padding-left: 1.2em; color: var(--ink-soft); font-size: var(--fs-note); line-height: 1.6; }
+.mrg-out { margin: 0; padding-left: 1.2em; color: var(--ink-soft); font-size: var(--fs-note); line-height: var(--lh); }
 .mrg-out-k { display: inline-block; min-width: 3.5em; margin-right: var(--s2); color: var(--text-muted); }
 /* 项目合并「核实」：两边各有联系人，可能是同一个人（E-331）；只提示，合成在客户详情 */
 .mrg-nobill { margin-top: 12px; overflow-wrap: anywhere; }
@@ -119,18 +119,19 @@
 .mrg-orders { margin: 0 0 var(--s3); padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--s2); }
 .mrg-order { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); min-width: 0; }
 .mrg-order-h { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
-.mrg-order-k { flex: none; padding: 0 var(--s1); border-radius: var(--r-tag); background: var(--brand-bg); color: var(--brand); font-size: var(--fs-min); line-height: 18px; }
+.mrg-order-k { flex: none; padding: 0 var(--s1); border-radius: var(--r-tag); background: var(--brand-bg); color: var(--act); font-size: var(--fs-min); line-height: var(--lh); }
 .mrg-order-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mrg-order-s { flex: none; color: var(--text-muted); font-size: var(--fs-note); }
 .mrg-order.is-undone .mrg-order-t { color: var(--text-muted); }
-.mrg-left { margin: 0; padding-left: 1.2em; color: var(--ink-soft); font-size: var(--fs-note); line-height: 1.6; }
+.mrg-left { margin: 0; padding-left: 1.2em; color: var(--ink-soft); font-size: var(--fs-note); line-height: var(--lh); }
 .mrg-left li { overflow-wrap: anywhere; }
 
 /* 项目详情顶上「已并入 → 留下的项目」（第二批 2a，projects/[id]/MergedIntoLine.tsx）：一行省略、悬停看全，点一下展开；撤回结果写在原处 */
-.mrg-into { min-width: 0; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--brand-bg); }
+.mrg-into { min-width: 0; color: var(--text-muted); font-size: var(--fs-note); }
+.mrg-into-b[role="alert"] { color: var(--danger-text); }
 .mrg-into.is-solo { margin-bottom: var(--s4); }
 .mrg-into-r { display: flex; align-items: center; gap: var(--s2); min-width: 0; }
-.mrg-into-i { flex: none; color: var(--brand); }
+.mrg-into-i { flex: none; color: var(--text-muted); }
 .mrg-into-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mrg-into-t.is-full { white-space: normal; overflow-wrap: anywhere; }
 .mrg-into-s { color: var(--text-muted); font-size: var(--fs-note); }
@@ -161,7 +162,7 @@
   /* 「已并入」那一行的撤回、知道了，历史变更里的撤回 */
   .mrg-into-r > .ant-btn, .mrg-order-h > .ant-btn, .mrg-into-o { min-height: var(--hit-touch); }
   .mrg-gray-note { display: block; }
-  .menu-2l.mrg-gray-item { padding: 2px 0; line-height: 1.4; }
+  .menu-2l.mrg-gray-item { padding: 2px 0; line-height: var(--lh-snug); }
   /* 合并申请页卡片里的同意 / 拒绝、撤回申请：整行平分、点击区 ≥ --hit-touch */
   .mrq-wide { display: none; }
   .mrq-list.mrq-narrow { display: flex; }

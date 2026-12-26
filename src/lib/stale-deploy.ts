@@ -3,8 +3,8 @@
  * 一提交服务端就报 `Failed to find Server Action "…"`，人这边只看到「没改成，请稍后再试」，以为系统坏了。
  *
  * 两头接住：
- * 1. 提交之前就发现（components/UpdateBanner.tsx 问 /api/version）：顶上一条「系统刚更新了，刷新一下再继续」
- * 2. 已经撞上了：各处 catch 里用 动作出错话(e, 原来那句)，认出是老版本的动作，换成「页面已更新，请点上方刷新」，
+ * 1. 提交之前就发现（components/UpdateBanner.tsx 问 /api/version）：一张「有新版本」小卡
+ * 2. 已经撞上了：各处 catch 里用 动作出错话(e, 原来那句)，认出是老版本的动作，换成「页面已更新，请点「刷新」」，
  *    同时把顶上那条点亮
  *
  * Next 16.4 客户端实际抛的（node_modules/next/dist/client/components/router-reducer/reducers/server-action-reducer.js）：
@@ -17,10 +17,10 @@
  */
 
 /** 撞上老版本动作时给人看的那句 */
-export const 刷新再提交话 = "页面已更新，请点上方刷新";
+export const 刷新再提交话 = "页面已更新，请点「刷新」";
 
 /** 顶上那条横幅的字 */
-export const 有新版本话 = "系统刚更新了，刷新一下再继续（没提交的内容会先存好）";
+export const 有新版本话 = "有新版本，没提交的内容会先存好";
 
 /** 撞上了老版本动作：点亮顶上那条横幅（UpdateBanner 听） */
 export const 旧版本事件 = "crm:stale-build";
@@ -43,7 +43,7 @@ export function 是旧版本动作错(e: unknown): boolean {
 }
 
 /**
- * catch 里换话用：是老版本动作 → 「页面已更新，请点上方刷新」（顺手点亮横幅）；不是 → 原来那句。
+ * catch 里换话用：是老版本动作 → 「页面已更新，请点「刷新」」（顺手点亮横幅）；不是 → 原来那句。
  * 用法：`catch (e) { 报(动作出错话(e, "没改成，请稍后再试")) }`、`.catch((e) => ({ ok: false, error: 动作出错话(e, "没存上，请稍后再试") }))`
  */
 export function 动作出错话(e: unknown, 原来: string): string {

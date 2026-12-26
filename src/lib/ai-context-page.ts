@@ -241,7 +241,8 @@ export function 认页面(pathname: string, params: URLSearchParams | null, 详�
       标签: `客户 · ${详情名}`,
       提示:
         `用户正在看${详情名}的记录页。「他」「这位」指的就是${详情名}。` +
-        `\n  这一页的数据用 **get_customer** 查（参数 name="${详情名}"）。问到这位的情况先用它。`,
+        // 名字里的号打了码：按名字查不到，给编号
+        `\n  这一页的数据用 **get_customer** 查（参数 ${详情名.includes("****") ? `id="${m[1]}"` : `name="${详情名}"`}）。问到这位的情况先用它。`,
     };
   return null;
 }

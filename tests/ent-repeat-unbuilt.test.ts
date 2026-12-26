@@ -57,6 +57,11 @@ vi.mock("@/lib/enterprise/handover-db", async (原) => {
   };
   return { ...m, 交接中的客户: 查 };
 });
+const 分支 = vi.hoisted(() => ({ 抛: false }));
+vi.mock("@/lib/enterprise/repeat-inquiry-v1-run", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/repeat-inquiry-v1-run")>();
+  return { ...m, 走重复咨询分支: async (...a: Parameters<typeof m.走重复咨询分支>) => { if (分支.抛) { 分支.抛 = false; throw new Error("编的查库错"); } return m.走重复咨询分支(...a); } };
+});
 vi.mock("next/cache", () => ({ revalidatePath: (p: string) => { 钩.刷新了.push(p); }, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
@@ -505,5 +510,47 @@ describe("审查补记", () => {
     expect(钩.交接前).toBeNull();
     expect(await prisma.project.count({ where: { customerId: c.id, source: 重复咨询来源 } })).toBe(0);
     expect((await 待补建of(c.id)).记).toMatchObject({ 状态: "已关闭", 处理: { 自动: "进公海" } });
+  });
+});
+
+describe("渠道传 ID / 库里存成了 ID；同一条撞号再点「是」", () => {
+  const 改记录 = async (行id: string, unbuilt: string) => prisma.entDupeHit.update({ where: { id: 行id }, data: { unbuilt } });
+  it("向导传渠道 ID：记下的是渠道名和 id", async () => {
+    const c = await 同事客户(外贸甲.id);
+    await 上限({ [外贸甲.id]: 1 });
+    const { 走重复咨询分支 } = await import("@/lib/enterprise/repeat-inquiry-v1-run");
+    当(市场);
+    const { createdAt: 此刻 } = await prisma.customer.findUniqueOrThrow({ where: { id: c.id }, select: { createdAt: true } });
+    await 走重复咨询分支(市场, c.id, "查重（手机号）", 此刻, { 渠道: 新渠道, 原文: "又来问价", 撞键: { 类型: "手机号", 值: c.号 } });
+    expect((await 待补建of(c.id)).记.渠道).toEqual({ id: 新渠道, 名: "小红书|笔记" });
+  });
+  it("库里已存成 ID 的：栏里显示渠道名，补建时来源补上", async () => {
+    const c = await 到上限留一条();
+    const { 记, 行, 键 } = await 待补建of(c.id);
+    await 改记录(行.id, JSON.stringify({ ...记, 渠道: { id: null, 名: 新渠道 } }));
+    await 上限({});
+    当(外销管);
+    expect((await 读待补建栏(mocks.user as never)).管?.[0]?.渠道).toBe("小红书|笔记");
+    expect(await 补建待补建(键)).toMatchObject({ ok: true });
+    expect((await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } })).channelId).toBe(新渠道);
+  });
+  it("分支抛错：选择退回没选，再点能办成，不说记过", async () => {
+    const { 确认重复咨询 } = await import("@/app/(app)/customers/number-actions");
+    const c = await 同事客户(外贸甲.id);
+    const h = await prisma.entDupeHit.create({ data: { userId: 市场.id, customerId: c.id, keyType: "手机号", keyValue: c.号 } });
+    当(市场);
+    分支.抛 = true;
+    await 确认重复咨询(h.id, true).catch(() => null);
+    expect((await prisma.entDupeHit.findUniqueOrThrow({ where: { id: h.id } })).repeatChoice).toBeNull();
+    expect(await 确认重复咨询(h.id, true)).toMatchObject({ ok: true });
+  });
+  it("同一条撞号记录再点「是」：查得到记下的才说记过，查不到说没记完", async () => {
+    const { 记撞号确认, 重复咨询已记过话, 重复咨询没记完话 } = await import("@/lib/enterprise/repeat-inquiry-v1");
+    const c = await 同事客户(外贸甲.id);
+    const h = await prisma.entDupeHit.create({ data: { userId: 市场.id, customerId: c.id, keyType: "手机号", keyValue: c.号, repeatChoice: "确认重复咨询" } });
+    expect(await 记撞号确认(h.id, 市场.id, true)).toEqual({ ok: false, error: 重复咨询没记完话 });
+    await prisma.entRepeatEntry.create({ data: { followUpId: "f-made-up", userId: 市场.id, customerId: c.id, ownerId: 外贸甲.id } });
+    expect(await 记撞号确认(h.id, 市场.id, true)).toEqual({ ok: false, error: 重复咨询已记过话 });
+    expect(await 记撞号确认(h.id, 市场.id, false, "不是同一家")).toEqual({ ok: false, error: "这条撞号已确认过了，不能再改" });
   });
 });

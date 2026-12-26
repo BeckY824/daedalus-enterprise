@@ -19,6 +19,7 @@ const 档 = { max: new Set([767, 1199, 1439]), min: new Set([768, 1200, 1440]) }
 
 /** 放行：文件 + 查询 → 怎么算出来的 */
 const 版面门槛: Record<string, string> = {
+  "app/(app)/settings/settings-frame.css (min-width: 1000px)": "T-1106 设置页段名在左、内容在右，窄于 1000 上下排（单子定的版面门槛）",
   "app/styles/03-shell.css (max-width: 1213px)": "记录页名单放不下就收：左栏 220 + 名单 312 + 留白 52 + 两栏下限 630 = lib/roster.ts 名单门槛 1214（下面有一条测试对数）",
   "app/styles/18-nav-mobile.css (max-width: 380px)": "手机顶栏放不下 logo 的门槛（360 宽：菜单 + AI 球 + 搜索 + 铃铛 + 日历 + 头像一行排不下）：只在 ≤380 收掉 logo，不是设备档",
   "app/styles/12-antd-skin.css (max-width: 575px)": "客户页页头两颗按钮各占一半只管手机竖屏（同 antd xs 576）：576–767 窄窗口按钮留在客户名一行右端（11-12 规矩），这是按钮放得下的门槛，不是设备档",
@@ -26,7 +27,6 @@ const 版面门槛: Record<string, string> = {
   "app/styles/11-ai-dock.css (max-width: 1799px)": "AI 面板常驻时 xl 栅格重映射：正文 = 窗口 - 左栏 220 - 面板 380，窗口 1800 正文才有 1200",
   "app/styles/16-pool.css (max-width: 1799px)": "AI 面板常驻时 xl 栅格重映射：正文 = 窗口 - 左栏 220 - 面板 380，窗口 1800 正文才有 1200",
   "app/styles/22-rail-narrow.css (max-width: 1120px)": "UI-16 左栏收成 64px 图标栏的门槛（用户定）：窗口 ≤1120 时 192 的左栏让出 128px 给正文；768 起是桌面壳、手机底栏另走 767 档",
-  "components/NoticeBell.tsx (max-width: 1120px)": "同上那一档：左栏收成图标时，铃铛的悬停提示改出在右边，不盖住下一项",
   "components/AppShell.tsx (max-width: 1599px)": "AI 面板能不能常驻（面板放不下），面板 380 + 左栏 220 + 正文下限",
   "app/(app)/channels/ChannelsView.tsx (max-width: 1599px)": "T-0098：市场判定开关开着，渠道表多了 MQL / SQL 两列，1200–1599 宽默认态收「当前投入」「投入产出比」（同客户表那条线）；1600 起各列放得下",
   "app/(app)/channels/chan-default-cols.css (max-width: 1599px)": "T-0098 首帧：与上一条同一条线——1200–1599 且没动过「列」设置时由 CSS 收起这两列（服务端始终出列，首帧与稳定后一致）",
@@ -98,7 +98,7 @@ describe("视口断点只用三条线", () => {
  *   - 容器查询 @container：跟组件自己的宽度走，门槛按那块版面算（几栏放得下），不并到视口三档。
  *     但同一个门槛写成 629 / 630 / 639 这种「差不多」的数，就是各收各的。现在的 16 个进名单（11-23 跟 main 补 2 个，共 18 个），只减不增：
  *     新组件要收，先用名单里已有的门槛；真要新门槛，写进名单并写清怎么算的。
- *   - 高度查询 max-height：只有矮窗口弹框收表单间距那一条。
+ *   - 高度查询 max-height：只放下面 高度门槛 里列出的，每条写清为什么。
  * 合并现有门槛（比如 639 → 629）会让某个宽度区间的版面变样，不在「不改外观」的 E6 里做。
  */
 const 容器门槛: Record<string, string> = {

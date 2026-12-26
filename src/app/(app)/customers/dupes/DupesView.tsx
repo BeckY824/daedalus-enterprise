@@ -9,13 +9,15 @@
  * 只读身份（只读管理员、销售教练、只看某人、切换视图在看别人）：清单照看，按钮置灰、悬停写原因。
  * 手机（≤767）：每组一张卡，按钮占满一行；一行省略、悬停看全（企业版全站规矩），390 不横滚（dupes.css）
  */
+import { RightOutlined } from "@/components/icons";
 import "./dupes.css";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { App, Button, Pagination, Segmented } from "antd";
+import { Button, Pagination, Segmented } from "antd";
+import { useConsequence } from "@/components/ConsequenceDialog";
 import EmptyBlock from "@/components/EmptyBlock";
-import { ArrowLeftOutlined } from "@ant-design/icons";
+import PageBack from "@/components/PageBack";
 import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
 import { WhyOff } from "@/components/SchemeC";
@@ -41,7 +43,7 @@ const 成员话 = (m: 清单成员) => [m.编号, `负责人 ${谁负责(m)}`, `
 
 export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "普通", 能领 = true }: { 清单: 清单页; 已标: 已标一对[] | null; 只读原因?: string | null; 栏?: "普通" | "公海"; /** 和服务端 领取 同一把尺（能领公海）：不能领的角色不摆「去领取」，改说找谁；不传按能领 */ 能领?: boolean }) {
   const router = useRouter();
-  const { modal } = App.useApp();
+  const [问后果, 后果框] = useConsequence();
   const 切换视图 = useViewAs();
   const 不能写 = 只读原因 ?? (切换视图 ? 看别人视角话 : null);
   const [忙, set忙] = useState<string | null>(null);
@@ -61,14 +63,12 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
   function 点不是同一个人(g: 清单组) {
     if (g.们.length < 3) { void 标(g); return; }
     const 全对 = g.们.length * (g.们.length - 1) / 2;
-    modal.confirm({
-      title: "确认都不是同一个人？",
-      content: g.对们.length === 全对
+    void 问后果({
+      题: "确认都不是同一个人？",
+      后果: [{ 标: "会标", 级: "警", 话: g.对们.length === 全对
         ? `这 ${g.们.length} 家两两都不是同一位；其中有同一位的请先合并`
-        : `这 ${g.们.length} 家里会标 ${g.对们.length} 对互不是同一位；其中有同一位的请先合并`,
-      okText: "都不是同一位，标上",
-      cancelText: "取消",
-      onOk: () => 标(g),
+        : `这 ${g.们.length} 家里会标 ${g.对们.length} 对互不是同一位；其中有同一位的请先合并` }],
+      是: "都不是同一位，标上", 危: false, 做: () => 标(g),
     });
   }
 
@@ -129,7 +129,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
           <div className="dp-head">
             {一行(g.组名, "dp-name")}
             <span className="dp-cnt">同名 {g.家数} 家，太多请逐家处理</span>
-            <Link href={栏 === "公海" ? (公海查重链接({ name: g.组名 }) ?? "/pool") : `/customers?keyword=${encodeURIComponent(g.组名)}`} className="dp-cnt dp-link" data-testid="dupe-toomany-link">{栏 === "公海" ? "去公海按名字找" : "去客户列表按名字找"} ›<LinkPending /></Link>
+            <Link href={栏 === "公海" ? (公海查重链接({ name: g.组名 }) ?? "/pool") : `/customers?keyword=${encodeURIComponent(g.组名)}`} className="dp-cnt dp-link" data-testid="dupe-toomany-link">{栏 === "公海" ? "去公海按名字找" : "去客户列表按名字找"} <RightOutlined aria-hidden /><LinkPending /></Link>
           </div>
         </li>
       );
@@ -162,8 +162,8 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
           </div>
         )}
         <div className="dp-ops">
-          {g.能并 && 钮(<Button size="small" type="primary" disabled={!!不能写 || 忙 === g.键} onClick={() => 点合并(g, 留, 并)} data-testid="dupe-merge">合并</Button>)}
           {钮(<Button size="small" disabled={!!不能写} loading={忙 === g.键} onClick={() => 点不是同一个人(g)} data-testid="dupe-not-same">不是同一个人</Button>)}
+          {g.能并 && 钮(<Button size="small" type="primary" disabled={!!不能写 || 忙 === g.键} onClick={() => 点合并(g, 留, 并)} data-testid="dupe-merge">合并</Button>)}
         </div>
         {行错?.键 === g.键 && <div className="dp-err" role="alert" title={行错.话}>{行错.话}</div>}
       </li>
@@ -190,9 +190,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
 
   return (
     <div className="dp-page wmod-page wmod-ctl">
-      {/* UI-12 2-二-4b：返回在左上（同跟进计划页的 .plans-back），不再放页头右边 */}
-      <Link href="/customers" className="plans-back dp-back" data-testid="dupe-back"><ArrowLeftOutlined />返回客户列表<LinkPending /></Link>
-      <PageHead
+      <PageHead 返回={<PageBack href="/customers" 文字="返回客户列表" testid="dupe-back" />}
         title="疑似重复"
         subtitle={清单.管 ? "名字相同的客户，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列" : "你负责的客户里，和别的客户名字相同的，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列"}
       />
@@ -227,6 +225,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
           关={() => set合(null)}
         />
       )}
+      {后果框}
     </div>
   );
 }

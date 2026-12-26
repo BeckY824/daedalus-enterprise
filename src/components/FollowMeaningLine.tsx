@@ -70,13 +70,18 @@ export function 意义话of(p: 行参数 & { 附件?: 沟通附件 }, 判定: �
   return 沟通意义提示(p.内容, p.类型, { 附件: p.附件, 标题: p.标题, 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 整词已启用: 判定.整词已启用, 拦: 判定.拦 });
 }
 
+/** 记沟通框里的提示条要看得全：换行（sc-bar-multi），手机 390 宽不裁、不撑宽 */
+function 换行条({ children }: { children: React.ReactNode }) {
+  return <div className="sc-bar-multi">{children}</div>;
+}
+
 /**
  * 那一行的样子：拦的（不能保存）还是灰字一行；不拦、能存但不算有效沟通的换成 antd Alert warning（P-沟通-16：不能只是角落一行灰字），
  * 带用户原话「这条不算有效沟通，也不会重置超时计时」。testid 不变（follow-meaning），保存后的 message.warning 另有（NotCountedTag 提醒未计入）
  */
 export function MeaningNote({ 话 }: { 话: string }) {
   if (!话.includes("不能保存")) {
-    return <SchemeBar kind="warn" label="无效沟通" testid="follow-meaning">{`${话.replace(/，不算有效沟通$/, "")}。${醒目无效话}`}</SchemeBar>;
+    return <换行条><SchemeBar kind="warn" label="无效沟通" testid="follow-meaning">{`${话.replace(/，不算有效沟通$/, "")}。${醒目无效话}`}</SchemeBar></换行条>;
   }
   return <div className="follow-meaning" role="note" data-testid="follow-meaning">{话}</div>;
 }
@@ -105,9 +110,9 @@ export function 拦与状态同因(内容: string | null | undefined, 类型: st
 export function 首条状态条({ 内容, 类型, 判定, 附件, 并存, 同因拦, 复制 }: { 内容: string | null | undefined; 类型: string | null | undefined; 判定: 判定须知; 附件?: 沟通附件; 并存?: boolean; 同因拦?: boolean; 复制?: boolean }) {
   if (!首条状态条要出(内容, 类型, 附件)) return null;
   const 状 = 首条状态of(内容, 类型, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 整词已启用: 判定.整词已启用, AI已配置: 判定.AI已配置, 附件, 重复上一条: 复制 });
-  if (同因拦 && !状.算) return <SchemeBar kind="err" label="不能保存" role="alert" testid="follow-meaning">{状.话}</SchemeBar>;
+  if (同因拦 && !状.算) return <换行条><SchemeBar kind="err" label="不能保存" role="alert" testid="follow-meaning">{状.话}</SchemeBar></换行条>;
   if (状.算) return <div className="follow-meaning" role="note" data-testid={并存 ? "follow-first-status" : "follow-meaning-valid"}>{状.话}</div>;
-  return <SchemeBar kind="warn" label="无效沟通" testid={并存 ? "follow-first-status" : "follow-meaning"}>{状.话}</SchemeBar>;
+  return <换行条><SchemeBar kind="warn" label="无效沟通" testid={并存 ? "follow-first-status" : "follow-meaning"}>{状.话}</SchemeBar></换行条>;
 }
 
 export default function FollowMeaningLine({ 判定, 只提示, 说结果, 附件, 复制, ...p }: 行参数 & {

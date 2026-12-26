@@ -13,7 +13,6 @@ import EntResearchCard from "./EntResearchCard";
 
 
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useOwnEditUntil } from "./useOwnEditUntil";
 import { 只读上下文, 只能看的格上下文, 资料改挡上下文 } from "./read-only";
 import { useRouter } from "next/navigation";
 import { 存完回抽屉 } from "@/lib/drawer-return";
@@ -27,22 +26,7 @@ import { Button, Card, Drawer, Dropdown, Input, Modal, Space, Tag, Avatar, Check
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { 原负责人不能领回提示, 公海建项目话, 没退成话, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
 import { 号码保护of } from "@/lib/enterprise/contact-guard";
-import {
-  DownOutlined,
-  EditOutlined,
-  DeleteOutlined,
-  PlusOutlined,
-  ThunderboltOutlined,
-  CheckCircleOutlined,
-  DollarOutlined,
-  InboxOutlined,
-  UserAddOutlined,
-  LockOutlined,
-  UnlockOutlined,
-  CloseOutlined,
-  InfoCircleOutlined,
-  ThunderboltOutlined as AiOutlined,
-} from "@ant-design/icons";
+import { DownOutlined, EditOutlined, DeleteOutlined, PlusOutlined, ThunderboltOutlined, CheckCircleOutlined, DollarOutlined, InboxOutlined, UserAddOutlined, LockOutlined, UnlockOutlined, CloseOutlined, InfoCircleOutlined, ThunderboltOutlined as AiOutlined, RightOutlined } from "@/components/icons";
 import { motion, AnimatePresence } from "motion/react";
 import CopyValue from "@/components/CopyValue";
 import InlineConfirm from "@/components/InlineConfirm";
@@ -61,14 +45,14 @@ import { statusLabel, 外贸订单, 外贸精简, 签约叫 } from "@/lib/busine
 import { 国家候选, WhatsApp网址, 官网网址, 客户等级, 客户等级说明, type 客户等级 as 客户等级值 } from "@/lib/customer-extra";
 import LocalTime from "@/components/LocalTime";
 import CompletePlanModal, { type 要完成的计划 } from "./CompletePlanModal";
-import FollowUpForm from "./FollowUpForm"; import { useNeedPhoneOpen } from "@/components/use-need-phone-open";
+import FollowUpForm from "./FollowUpForm"; import { useNeedPhoneOpen } from "@/components/use-need-phone-open"; import { useAddContactHere } from "@/components/add-contact-here";
 import TaskForm from "./TaskForm";
 import PlanForm from "./PlanForm";
 import { 刚加的排前 } from "@/lib/fresh-first";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import ContactForm from "./ContactForm";
 import ContactAttachments from "./ContactAttachments";
-import FollowAttachments from "@/components/FollowAttachments";
+import { SummaryTalk, SourceText } from "./SummaryTalk";
 import ContactLinks from "./ContactLinks";
 import { 合并桥, type 合并请求, type 合成候选人, 挂靠联系人不能合成, 只有一位联系人不能合成 } from "./merge-bridge";
 import ContractForm, { type ContractRow } from "./ContractForm";
@@ -80,17 +64,22 @@ import { 登记智能总结 } from "@/lib/ai-float";
 import LinkedCustomers from "./LinkedCustomers";
 import { FoldSplit, 键属性, ProjectFold, 模块钮色, 计数题, type 连体主钮, type 连体色 } from "../../projects/[id]/ProjectFold";
 import 只显已填 from "../../projects/[id]/OnlyFilled";
+import ProfileRow from "./ProfileRow";
+import { 露出资料格 } from "@/lib/profile-row";
 import { 客户详情左栏, 客户详情待办 } from "../../projects/[id]/card-names";
-import { 公海记沟通话, 别线不能领话, 沟通都不能记话, 售后回访名 } from "@/lib/project/follow-needs-project-text";
+import { 公海记沟通话, 别线不能领话, 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
 import NewProjectEntry from "./NewProjectEntry";
 import { 两行, 更多操作菜单 } from "../../projects/[id]/project-menu";
 import { 客户页摆法, 级别选项, 企业级别, 拼地址, 地址叫法, 简称上限 } from "@/lib/enterprise/customer-v2";
+import CommQuick from "./CommQuick";
 import LevelLetter from "@/components/LevelLetter";
+import PoolRatingChip from "@/components/PoolRatingChip";
 import StarButton from "./StarButton";
 import AiCost, { useAiOutOfCredits } from "@/components/AiCost";
 import { toggleTask, deleteTask, deleteFollowUp, completePlan, deletePlan, 撤销记一笔 } from "./actions"; import { useQuickSave } from "./useQuickSave";
 import { ContactRemoveInline } from "./useContactRemoval";
 import { useTransferConfirm } from "../useTransferConfirm";
+import { 最近一条已发生的 } from "@/lib/enterprise/transfer-ref";
 import { usePoolReturnConfirm, 退回预告 } from "../usePoolReturnConfirm";
 import { useReasonGate, 手写设定 } from "@/components/ReasonWriteGate";
 import { 历史负责人们, 换负责人一句 } from "@/lib/owner-log";
@@ -103,7 +92,6 @@ import Heat, { 冷热说法, 要看冷热 } from "@/components/Heat";
 import { deleteContract, 删签约前清点, assignSalesOwner, 撤销改负责人, 转走项目预览of } from "../actions";
 import type { RecordProps, FollowUpRow, ContactRow } from "./types";
 import TriStateBar from "./TriStateBar";
-import { 沟通判定标 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
@@ -161,7 +149,7 @@ function 号码保护标签({ c, 客户 }: { c: ContactRow; 客户: Parameters<t
   // 已开启照旧 color="green"；设计语言 D3 · M4-b（D10）加锁，
   // 绿压成灰底由 globals.css 里的 .rec-contact-guard.ant-tag-green 管（绿只给「完成」）
   return (
-    <Tag className="rec-contact-guard" color={状态 === "已开启" ? "green" : undefined} icon={状态 === "已开启" ? <LockOutlined /> : <UnlockOutlined />} title={原因} style={{ margin: 0, fontSize: 12, lineHeight: "18px", padding: "0 5px" }}>
+    <Tag className="rec-contact-guard" color={状态 === "已开启" ? "green" : undefined} icon={状态 === "已开启" ? <LockOutlined /> : <UnlockOutlined />} title={原因} style={{ margin: 0, fontSize: 12, lineHeight: "var(--lh)", padding: 0 }}>
       {状态}
     </Tag>
   );
@@ -231,7 +219,7 @@ export default 看别人时收(function RecordView({
   只读话: 全只读话 = "这是虚线下属的客户：只能看，不能改、不能转",
   只读横幅,
   只能看的格 = 无格,
-  管理员只读 = false,
+  管理员只读 = false, AI写不了话,
   企业背调,
   资料改挡 = null,
   能改联系人 = true, 待办挡话,
@@ -239,7 +227,7 @@ export default 看别人时收(function RecordView({
   能改沟通 = true,
   能删沟通 = true, 删除设定, 在途删除,
   能删客户 = false,
-  换负责人记录 = [],
+  换负责人记录 = [], 认领评级,
   线撤 = null,
   客户状态选项 = [],
   客户状态色,
@@ -422,7 +410,7 @@ export default 看别人时收(function RecordView({
   const 速记稿 = useFormDraft({ 键: `客户速记:${customer.id}`, 值: { memo }, 带回: (v) => { if (v.memo !== undefined) setMemo(v.memo); } });
 
   const [followOpen, setFollowOpen] = useState(false);
-  const [followInit, setFollowInit] = useState<{ record: FollowUpRow | null; aiText?: string }>({ record: null });
+  const [followInit, setFollowInit] = useState<{ record: FollowUpRow | null; aiText?: string; 初内容?: string }>({ record: null });
   const [taskOpen, setTaskOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   /*
@@ -431,24 +419,24 @@ export default 看别人时收(function RecordView({
   */
   useEffect(() => {
     const 参 = new URLSearchParams(window.location.search);
+    const 要 = 参.get("focus");
+    const 闪那条 = () => { if (要) 滚到并闪(document.querySelector<HTMLElement>(`[data-focus="${CSS.escape(要)}"]`)); };
     /* 首页背调卡上点「记一条跟进」带过来的（?do=followup）：进来就打开跟进表单，打开后把参数去掉，刷新不会再弹 */
     if (参.get("do") === "followup") {
       // 等这一页画完再弹：表单要量弹窗位置，挂载同一拍里打开会先闪一下
-      // 企业版只用项目：跟进记在项目里，这里同「跟进」按钮一样跳到项目（P14 第 3 条）
-      // 去参数也放进定时器（同下面 ?建项目=1）：开发模式 effect 跑两遍、首屏接管时这层重挂，第一遍的定时器被清掉，参数得还在、第二遍才开得出框
+      // 企业版只用项目：跟进记在项目里，这里同「跟进」按钮一样跳到项目（P14 第 3 条）。去参数也放进定时器（同下面 ?建项目=1）：开发模式 effect 跑两遍、首屏接管时这层重挂，第一遍的定时器被清掉，参数得还在、第二遍才开得出框
       const t = setTimeout(() => {
         window.history.replaceState(null, "", window.location.pathname);
+        闪那条(); // 抽屉里点客户名带着 focus=（lib/drawer-return）：框后面那一条也要认得出（T-1119）
         点跟进首次.current();
       }, 0);
       return () => clearTimeout(t);
     }
-    const 要 = 参.get("focus");
     if (!要) return;
-    const el = document.querySelector<HTMLElement>(`[data-focus="${CSS.escape(要)}"]`);
     // 只改地址、不重新取页面：router.replace 会让服务端按「没有 focus」重画，计划条随即换回最早那条，
     // 人刚看到叫他的那条闪一下就被换走了（整套 e2e 抓到过新旧两份同在页面上）。原生 replaceState 接进 Next 路由，不重画
     window.history.replaceState(null, "", window.location.pathname);
-    滚到并闪(el);
+    闪那条();
     // 只在进来那一下看
   }, []);
   /** 进来那一下用的「点跟进」（?do=followup）：只在第一次画完时调，拿第一次的就够 */
@@ -492,7 +480,7 @@ export default 看别人时收(function RecordView({
   const [AI抽屉开着, setAI抽屉开着] = useState(false);
   /*
     企业版客户页的「AI」改叫浮窗（dt.ai）后，「生成智能总结」（扣 1 次额度）不能丢：登记给浮窗，
-    浮窗里点「总结这位客户」就开这个原抽屉——同一个 AiPanel、同一次扣减和确认（lib/ai-float.ts）
+    浮窗里点「总结这位客户」就开这个弹窗——同一个 AiPanel、同一次扣减和确认（lib/ai-float.ts）
   */
   const 有项目区 = !!项目区;
   useEffect(() => (有项目区 && aiEnabled ? 登记智能总结(() => setAI抽屉开着(true)) : undefined), [有项目区, aiEnabled]);
@@ -624,17 +612,31 @@ export default 看别人时收(function RecordView({
   // 项目「完成节点」框里窗外项点「去客户页」带着 #field-xxx 来（11-03 A6-1）：没填的格收在「展开更多」里，先展开再滚到那一格；
   // 这一页上找不到那一格（这一版客户页不摆、旧链接）就在页头下面说一句，不让人对着整页找（#402 复审）
   useEffect(() => {
-    const m = /^#field-(\w+)$/.exec(window.location.hash);
-    if (!m) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 地址栏的 hash 只有到了浏览器里才读得到，只在进页时跑一次
-    set资料全开(true);
-    const t = window.setTimeout(() => {
-      const 格 = document.querySelector<HTMLElement>(`[data-field="${m[1]}"]`);
-      if (!格) return void set就地话({ 话: "这一页上没有要补的那一格，回项目页看缺项上写的在哪里填" });
-      滚到并闪(格);
-      格.focus();
-    }, 80);
-    return () => window.clearTimeout(t);
+    const 认 = /^#field-(\w+)$/;
+    let t = 0;
+    const 跳 = (名: string) => {
+      set资料全开(true);
+      window.clearTimeout(t);
+      t = window.setTimeout(() => {
+        const 没有 = () => set就地话({ 话: "这一页上没有要补的那一格，回项目页看缺项上写的在哪里填" });
+        const 格 = document.querySelector<HTMLElement>(`[data-field="${名}"]`);
+        if (!格) return void 没有();
+        露出资料格(格, () => { 滚到并闪(格); 格.focus(); }, 没有);
+      }, 80);
+    };
+    const 进 = 认.exec(window.location.hash);
+    if (进) 跳(进[1]);
+    // 人已经在这页上、点页内指向某一格的链接（完成节点小框的「去客户页」）：同页换 # 不会重进，在这里接住
+    const 点 = (e: MouseEvent) => {
+      if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const a = (e.target as Element).closest?.<HTMLAnchorElement>("a[href]");
+      const m = a && a.pathname === window.location.pathname ? 认.exec(a.hash) : null;
+      if (!m) return;
+      e.preventDefault();
+      跳(m[1]);
+    };
+    document.addEventListener("click", 点, true);
+    return () => { window.clearTimeout(t); document.removeEventListener("click", 点, true); };
   }, []);
   /** 速记框下面一行：没记上的原因、记上了顺带的提示（领取了 / 不算有效沟通） */
   const [速记话, set速记话] = useState<{ 话: string; 错?: boolean } | null>(null);
@@ -719,11 +721,11 @@ export default 看别人时收(function RecordView({
   const [只记售后, set只记售后] = useState(false);
   /** 只记售后时只列这几个交付结清项目（项目页签上的「其他项目售后回访」：页签里那几个有自己的「记售后回访」，这里只列没有页签的）；null = 全列 */
   const [售后只列, set售后只列] = useState<string[] | null>(null);
-  function openFollow(record: FollowUpRow | null, aiText?: string, 售后 = false, 只列: string[] | null = null) {
+  function openFollow(record: FollowUpRow | null, aiText?: string, 售后 = false, 只列: string[] | null = null, 初内容?: string) {
     if (全只读 && !(组员可记 && !record?.id)) return void 说就地(管理员只读 ? "管理员只能看，不能改任何数据" : 全只读话);
     set只记售后(售后 && !record?.id);
     set售后只列(售后 && !record?.id ? 只列 : null);
-    setFollowInit({ record, aiText });
+    setFollowInit({ record, aiText, 初内容 });
     setFollowOpen(true);
   }
 
@@ -810,7 +812,7 @@ export default 看别人时收(function RecordView({
   const 记售后回访 = 去项目跟进 && 售后项目.length > 0 && (!全只读 || 组员可记) ? () => openFollow(null, undefined, true) : null;
   /** 只给这几个记售后回访（项目区按页签算出没有页签的那几个，见 项目区槽.记这几个售后回访） */
   const 记这几个售后回访 = 记售后回访 ? (ids: string[]) => openFollow(null, undefined, true, ids) : null;
-  const 跟进按钮字 = "记一条沟通", 新建沟通 = 能建项目 && !全只读 ? 点跟进 : null, 公海沟通话 = customer.pool ? 公海记沟通话({ 无效: customer.pool.无效, 能恢复: !!恢复无效, 能领, 别线: customer.pool.别线, 原负责人领不回 }) : null; // 项目区沟通卡头那颗（T-0838）、公海里为什么记不了（T-0846）
+  const 跟进按钮字 = "记一条沟通", 新建沟通 = 能建项目 && !全只读 ? 点跟进 : null, 公海沟通话 = customer.pool ? 公海记沟通话({ 无效: customer.pool.无效, 能恢复: !!恢复无效, 能领, 别线: customer.pool.别线, 原负责人领不回, 不能当负责人: customer.pool.不能当负责人 }) : null; // 项目区沟通卡头那颗（T-0838）、公海里为什么记不了（T-0846）
   function 点跟进() {
     // 只读的客户（虚线下属、市场成员相关）：先说只能看，别说「还没有在推的项目」——项目可能有，只是他看不到（11-03 D3-3）
     if (全只读 && !组员可记) return void 说就地(全只读话);
@@ -818,6 +820,13 @@ export default 看别人时收(function RecordView({
     请收起画像建议();
     openFollow(null);
   }
+
+  /** 「客户 AI」弹窗里起草好的话术「填进沟通」：先收起 AI 弹窗（不叠两层），带着这段话开新建跟进。全只读（且不能记）不给这颗按钮 */
+  const 填进沟通 = 全只读 && !组员可记 ? undefined : (文: string) => {
+    setAI抽屉开着(false);
+    请收起画像建议();
+    openFollow(null, undefined, false, null, 文);
+  };
 
   /**
    * 企业版「客户退回公海」（dt.pool，P-界面-40 后果框 + P-界面-42 原因）：一个框写清后果、原因点选（其他原地写、必填）；
@@ -916,11 +925,11 @@ export default 看别人时收(function RecordView({
   const 能退回公海 = 去项目跟进 && !只读 && !独自一人(users) && 能放公海 && !customer.pool;
   const 开客户转让 = () => set转让开(true);
   /** 待分配期间占着负责人一格的建的人不能转让（P-转-21）：入口灰着，悬停写和记沟通灰掉同一句 */
-  const 转让灰 = 能转让 ? 转让待分配话 ?? 转让不给话 : null;
+  const 摆转让 = 能转让 || (去项目跟进 && !customer.pool && !视图中 && !!转让不给话 && 转让候选全.length > 0), 转让灰 = 能转让 ? 转让待分配话 ?? 转让不给话 : 摆转让 ? 转让不给话 : null;
   /** 「更多操作 ▾」里客户那一组（原「客户操作 ▾」，11-12 用户）：客户转让、客户退回公海，给不给照原来两颗按钮 */
   const 客户操作项: NonNullable<MenuProps["items"]> = [
-    ...(能转让 ? [{ key: "cust-transfer", disabled: !!转让灰, label: 两行("客户转让", 转让灰 ?? "客户换负责人，名下项目一起走"), onClick: 开客户转让 }] : []),
-    ...(能退回公海 ? [{ key: "cust-pool", label: <span title="客户和你自己的项目一起进公海">客户退回公海</span>, onClick: () => void 公海动作("放进") }] : []),
+    ...(摆转让 ? [{ key: "cust-transfer", disabled: !!转让灰, label: 两行("客户转让", 转让灰 ?? "客户换负责人，名下项目一起走"), onClick: 开客户转让 }] : []),
+    ...(能退回公海 ? [{ key: "cust-pool", danger: true, label: <span title="客户和你自己的项目一起进公海">客户退回公海</span>, onClick: () => void 公海动作("放进") }] : []),
     // 合并客户第一批（11-25）：把另一家并进这位；能不能并（同事的项目、交接中、业务线不同……）在预览里说
     ...(合并口 && 能合并?.客户 ? [{ key: "cust-merge", label: 两行("合并客户", "把另一家重复的客户并进这位"), onClick: () => 开合并({ 种: "客户" }) }] : []),
     // 删除客户（T-1040 / T-1025）：给谁由 page.tsx 判，要审的人叫「申请删除」；和列表同一个预检、确认框、删除动作。删完回列表，后退也不回到已删的这页
@@ -928,7 +937,7 @@ export default 看别人时收(function RecordView({
   ];
   /**
    * 「更多操作 ▾」里项目那一组（原「项目操作 ▾」，11-12 用户）：只在项目区（客户详情合并）里有。小标题「项目 · 名字（节点）」（D2 · M1-b），再是新建项目、当前项目的几项；
-   * 删除项目不在这组，单独放整个菜单最后（见 更多操作项）。灰着的项下面一行小字写原因（和项目页头灰按钮悬停那句一样）。没有当前项目小标题只写「项目」、只剩「新建项目」
+   * 删除项目、项目退回公海放这组最后（project-menu 更多操作菜单）。灰着的项下面一行小字写原因（和项目页头灰按钮悬停那句一样）。没有当前项目小标题只写「项目」、只剩「新建项目」
    */
   /* 客户三态状态条（C10）：只在沉睡 / 待回收 / 暂缓回收中时服务端才给；三态关着、活跃时什么都不摆。
      有项目区时交给项目区摆（中栏宽、进程卡正上方），没有就照旧在客户名下面通栏 */
@@ -1008,7 +1017,7 @@ export default 看别人时收(function RecordView({
   // D-52：新增、挂到本客户跟服务端 客户事项挡 同一口径。编辑笔、删除不收进来（删走删除挡，公海另走 公海删）
   const 能新增联系人 = !联系人只读 && 能改联系人;
   const 公海删 = !只读 && !视图中 && 资料改挡?.公海 ? 资料改挡.公海删 : undefined;
-  const 能编联系人 = (c: ContactRow) => !联系人只读 && !视图中 && (!c.挂靠 || c.挂靠.能改); useNeedPhoneOpen(() => { if (视图中) return; const c = contacts.find(能编联系人) ?? null; if (c || 能新增联系人) { setEditingContact(c); setContactOpen(true); } });
+  useAddContactHere(customer.id, 能新增联系人 && !视图中 ? () => { setEditingContact(null); setContactOpen(true); } : null); const 能编联系人 = (c: ContactRow) => !联系人只读 && !视图中 && (!c.挂靠 || c.挂靠.能改); useNeedPhoneOpen(() => { if (视图中) return; const c = contacts.find(能编联系人) ?? null; if (c || 能新增联系人) { setEditingContact(c); setContactOpen(true); } });
   /** 摆不摆「移出 / 删除」：能编的照旧两颗都给；公海里只按删除挡给「删除」一颗（移出走 客户事项挡，公海里拒） */
   const 能删联系人 = (c: ContactRow) => !c.挂靠 && !去项目跟进 && (能编联系人(c) || !!公海删?.联系人);
   const 编辑联系人钮 = (c: ContactRow) => (
@@ -1034,8 +1043,8 @@ export default 看别人时收(function RecordView({
         <Avatar size={24} className={无名 ? "rec-contact-av is-empty" : "rec-contact-av"} style={{ background: avatarColor(c.name), ...(无名 ? {} : { color: AVATAR_TEXT }), fontSize: 12, flex: "none" }}>{initial(空显(c.name))}</Avatar>
         {/* 姓名可以空（11-17 AI 新线索卡联系人姓名选填）：没填显示「—」 */}
         <span className={`rec-contact-n${无名 ? " is-empty" : ""}`} title={无名 ? "没填姓名" : c.name}>{空显(c.name)}</span>
-        {是关键(c) && <Tag className="tag-key" style={{ margin: 0, fontSize: 12, lineHeight: "18px", padding: "0 5px" }}>关键</Tag>}
-        {c.挂靠 && <Tag style={{ margin: 0, fontSize: 12, lineHeight: "18px", padding: "0 5px" }}>关联</Tag>}
+        {是关键(c) && <Tag className="tag-key" style={{ margin: 0, fontSize: 12, lineHeight: "var(--lh)", padding: "0 5px" }}>关键</Tag>}
+        {c.挂靠 && <Tag style={{ margin: 0, fontSize: 12, lineHeight: "var(--lh)", padding: "0 5px" }}>关联</Tag>}
         {(能编联系人(c) || 更多 || 能删联系人(c)) && (
           <span className="rec-contact-acts">
             {能编联系人(c) && 编辑联系人钮(c)}
@@ -1057,7 +1066,7 @@ export default 看别人时收(function RecordView({
     );
     const 号码行 = (k: string, v: ReactNode, key?: string, 主号 = false) => (
       /* 号码本身一整串不拆，比整格还宽才在里面断 */
-      <div key={key} className="rec-contact-line rec-contact-num">
+      <div key={key} className="rec-contact-line rec-contact-num" title={k} data-plain={(c.号码们 ? c.号码们.length : 老号.length) === 1 && /^(手机|电话)/.test(k) ? "" : undefined}>
         <span className="rec-contact-k" title={k}>{k}</span>
         <span className="rec-contact-nv">
           <span className="rec-contact-v">{v}</span>
@@ -1075,7 +1084,7 @@ export default 看别人时收(function RecordView({
     /* 联系人只显已填项（12-07 用户）：职务 / 性别 / 生日 / 爱好 / 地址 / 联系方式没填的藏起来，卡内底部「展开没填的 N 项」（同客户资料、项目资料，复用 OnlyFilled）；
        常显：号码保护（有说明和入口）、本项目角色 / 立场（填了才有这一行）、名片 / 相册（有上传入口） */
     const 填项行 = (k: string, v?: string | null) => (
-      <div className="rec-contact-line">
+      <div className="rec-contact-line" title={k} data-plain={k === "职务" && v ? "" : undefined}>
         <span className="rec-contact-k">{k}</span>
         <span className="rec-contact-v" title={v || undefined}>{v || <span className="rec-field-empty" title={`没填${k}`} data-empty={k}>{空值符}</span>}</span>
       </div>
@@ -1112,11 +1121,13 @@ export default 看别人时收(function RecordView({
         )}
         </只显已填>
         {/* 名片、相册分两格（待定 19）；没给分格的个数时照旧一格 */}
+        <div className="rec-att2">
         {联系人分类附件数
           ? (["名片", "相册"] as const).map((分类) => (
               <ContactAttachments key={分类} contactId={c.id} 名字={c.name} 起始个数={联系人分类附件数[c.id]?.[分类] ?? 0} 只读={联系人只读} 能删={公海删?.附件} 分类={分类} />
             ))
           : 联系人附件数 && <ContactAttachments contactId={c.id} 名字={c.name} 起始个数={联系人附件数[c.id] ?? 0} 只读={联系人只读} 能删={公海删?.附件} />}
+        </div>
       </>
     );
   };
@@ -1184,7 +1195,7 @@ export default 看别人时收(function RecordView({
   const 标题待办数 = 待办数 + 同事组数;
   const 组头 = (名: string, 数: number, 开: boolean, 切: () => void, id: string) => (
     <button type="button" className="cd-tgrp-h" aria-expanded={开} aria-controls={id} onClick={切}>
-      <span className="cd-tgrp-c" aria-hidden>{开 ? "▾" : "▸"}</span>
+      <span className="cd-tgrp-c" aria-hidden>{开 ? <DownOutlined aria-hidden /> : <RightOutlined aria-hidden />}</span>
       <span className="cd-tgrp-n">{名}</span>
       <span className="cd-tgrp-k">{数}</span>
     </button>
@@ -1196,7 +1207,7 @@ export default 看别人时收(function RecordView({
             data-others={t.他人 || t.可操作 === false ? "1" : undefined}
             exit={{ opacity: 0 }} transition={{ duration: 时长.base, ease: 曲线.ease }}
           >
-            <Checkbox checked={已完成(t)} disabled={只读 || t.可操作 === false} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
+            {!只读 && t.可操作 !== false && <Checkbox checked={已完成(t)} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />}
             <span className="rec-task-t">{t.title}</span>
             {(t.他人 || t.可操作 === false) && t.标签 && <span className="rec-task-who" title={t.标签}>{t.标签}</span>}
             {t.接手自 && <Tag className="rec-task-carry" title={`从 ${t.接手自} 接手带来`}>从 {t.接手自} 接手带来</Tag>}
@@ -1205,7 +1216,7 @@ export default 看别人时收(function RecordView({
               {t.dueAt ? 截止说法(t.dueAt) : ""}
             </span>
             {/* 就地确认：一条待办删了还能再建，一句话说得完，不值得弹框（见 components/InlineConfirm.tsx） */}
-            {!只读 && !视图中 && !待办挡话 && t.可操作 !== false && (
+            {!只读 && !视图中 && !待办挡话 && t.可操作 !== false && t.可改删 !== false && (
               <InlineConfirm
                 问="删除这条？"
                 做={async () => {
@@ -1388,7 +1399,7 @@ export default 看别人时收(function RecordView({
         <div className="dupe-hint" role="status" data-testid="dupe-hint">
           <InfoCircleOutlined className="dupe-hint-i" aria-hidden />
           <span className="dupe-hint-t" title={`还有 ${疑似重复数} 家客户和这位同名，可能是同一位`}>还有 {疑似重复数} 家客户和这位同名，可能是同一位</span>
-          <Link href={疑似重复只公海 ? 疑似重复公海页 : 疑似重复页} className="dupe-hint-a">去疑似重复清单 ›</Link>
+          <Link href={疑似重复只公海 ? 疑似重复公海页 : 疑似重复页} className="dupe-hint-a">去疑似重复清单 <RightOutlined aria-hidden /></Link>
         </div>
       )}
       {/*
@@ -1486,11 +1497,11 @@ export default 看别人时收(function RecordView({
                 ...(只读 || 视图中 ? [] : [
                 { type: "divider" as const },
                 { key: "edit", icon: <EditOutlined />, label: `编辑${b.customer}资料`, onClick: () => setCustOpen(true) },
-                { key: "delete", icon: <DeleteOutlined />, danger: true, label: 删除设定?.申请 ? "申请删除" : `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
                 // 公海（第 6 块）：多人时、我是负责人或管理员、还不在公海里
                 ...(!独自一人(users) && 能放公海 && !customer.pool
-                  ? [{ key: "pool", icon: <InboxOutlined />, label: 企业 ? "退回公海" : "放回公海", onClick: () => void 公海动作("放进") }]
-                  : []),
+                  ? [{ type: "divider" as const }, { key: "pool", icon: <InboxOutlined />, danger: true, label: 企业 ? "退回公海" : "放回公海", onClick: () => void 公海动作("放进") }]
+                  : [{ type: "divider" as const }]),
+                { key: "delete", icon: <DeleteOutlined />, danger: true, label: 删除设定?.申请 ? "申请删除" : `删除这位${b.customer}`, onClick: () => void 问删除([{ id: customer.id, name: 叫这位 }], () => router.push("/customers")) },
                 ]),
               ],
             }}
@@ -1571,6 +1582,7 @@ export default 看别人时收(function RecordView({
         {customer.pool && (
           <span className="rec-tags-n rec-pool">
             <Tag className="pool-tag" title={customer.pool.reason === "手动" ? (企业 ? "手动退回公海" : "手动放回公海") : 进公海理由显示(customer.pool.reason)}>{公海标签(customer.salesOwnerName)}</Tag>
+            <PoolRatingChip 评级={认领评级} />
             {/* 公海回收站（标了无效，P-公海-09）：和公海列表那一格同一个红色「无效」标；领不了（M-权限-03）——能恢复的人摆「恢复」，别人领取灰着、原因写在旁边 */}
             {customer.pool.无效 && <Tag color="red" title="无效客户：全员看得到、查重查得到，领不了；系统管理员、回收站副手能恢复">无效</Tag>}
             {customer.pool.无效 && <InvalidProofList 凭证们={customer.pool.无效凭证 ?? []} />}
@@ -1628,6 +1640,7 @@ export default 看别人时收(function RecordView({
           {/* 名字和头像不在这儿重画一遍：页头上已经有了（设计稿 12/PAGE 的「基本资料」卡第一行就是电话）。
               11-04 用户：所有字段点了直接改，不再摆「编辑全部」。电话也就地改：查重、打码号认回都在服务端；
               点号码右边的小键复制，点别处才进编辑 */}
+          {去项目跟进 && 摆法.新字段 && <ProfileRow 名={客户详情左栏.资料} 全称={看的.name || 空值符} 分配方式={去空(customer.assignWay) || 空值符} />}
           {节(去项目跟进 ? 客户详情左栏.资料 : "基本资料", undefined, undefined, <>
             {/* 公海里的客户资料格都不给点（改客户挡），原因写在卡里头一行，不用点了才知道 */}
             {!只读 && 资料改挡?.公海 && <div className="rec-empty" role="note" data-testid="pool-edit-note">{资料改挡.话}</div>}
@@ -1654,7 +1667,7 @@ export default 看别人时收(function RecordView({
             {摆法.旧字段 && 摆(customer.grade) && <InlineField 空时横线={企业} customerId={customer.id} field="grade" label={b.fields.grade} value={customer.grade} kind="combo" options={b.grades.map((g) => ({ value: g, label: g }))} />}
             {摆法.新字段 && (
               <>
-                {摆(级别值) && <InlineField 空时横线={企业} customerId={customer.id} field="level" label="客户级别" value={级别值} kind="select" options={级别选项()} placeholder={空值符} 可清空 />}
+                {摆(级别值) && <InlineField 空时横线={企业} customerId={customer.id} field="level" label="客户级别" 级别章 value={级别值} kind="select" options={级别选项()} placeholder={空值符} 可清空 />}
                 {摆(customer.customerType) && (
                   <InlineField 空时横线={企业} customerId={customer.id} field="customerType" label="客户类型" value={去空(customer.customerType)} kind="select"
                     options={[...new Set([...客户类型选项, ...(有值(customer.customerType) ? [customer.customerType] : [])])].map((x) => ({ value: x, label: x }))} placeholder={空值符} 可清空
@@ -1704,17 +1717,17 @@ export default 看别人时收(function RecordView({
                 一个人用（桌面端）时这两格不摆：下拉里只有自己，摆着只是让人多想一下（和客户表单同一个 独自一人 规则） */}
             {/* 企业版项目模式：客户页不转让（待定 14 红框），负责人只读；要换人在客户列表里整客户转让（连项目一起） */}
             {!独自一人(users, customer.salesOwnerId) && (
-              <div className="rec-field rec-owner-ro" title={去项目跟进 ? "要换负责人：点「转让」" : "要换负责人：在客户列表里勾上这位，点「转让」"}>
+              <div className="rec-field rec-owner-ro" title={转让灰 ? undefined : 去项目跟进 ? "要换负责人：点「转让」" : "要换负责人：在客户列表里勾上这位，点「转让」"}>
                 <div className="rec-field-k">销售负责人</div>
                 <div className="rec-field-v rec-owner-v">
                   <span className="rec-owner-name">{customer.salesOwnerName ?? (企业 ? <span className="rec-field-empty" title="未分配">{空值符}</span> : <span className="rec-field-empty">未分配</span>)}</span>
-                  {能转让 && <WhyOff why={转让灰}><Button type="link" size="small" className="rec-owner-transfer" disabled={!!转让灰} onClick={开客户转让}>转让</Button></WhyOff>}
+                  {摆转让 && <WhyOff why={转让灰}><Button type="link" size="small" className="rec-owner-transfer" disabled={!!转让灰} onClick={开客户转让}>转让</Button></WhyOff>}
                 </div>
               </div>
             )}
             {/* 历史负责人（企业版 D-36）：换过负责人才摆；悬停看每次谁转的、从谁到谁、什么时候。停用的人名字照旧显示 */}
             {历史负责人们(换负责人记录, customer.salesOwnerName).length > 0 && (
-              <Tooltip title={<div style={{ maxHeight: 260, overflowY: "auto" }}>{换负责人条们}</div>}>
+              <Tooltip title={<div className="sg-scroll" style={{ maxHeight: 260, overflowY: "auto" }}>{换负责人条们}</div>}>
                 <div className="rec-field" style={{ cursor: "default" }}>
                   <div className="rec-field-k">历史负责人</div>
                   {/* 设计语言 D3 · M3-a：人名不拆到两行，只在「、」处折；手机没有悬停，点「变更记录」开底部面板（M3-c，D12） */}
@@ -1770,7 +1783,7 @@ export default 看别人时收(function RecordView({
                 {/* 截断成「母亲…」之后，鼠标停上去得看得到全名 */}
                 <span className="rec-mini-n" title={c.name}>
                   {c.name}
-                  {是关键(c) && <Tag className="tag-key" style={{ marginLeft: 6, fontSize: 12, lineHeight: "18px", padding: "0 5px" }}>关键</Tag>}
+                  {是关键(c) && <Tag className="tag-key" style={{ marginLeft: 6, fontSize: 12, lineHeight: "var(--lh)", padding: "0 5px" }}>关键</Tag>}
                 </span>
                 <span className="rec-mini-m">{c.position ?? c.phone ?? ""}</span>
                 {/* 编辑 / 删除平时不占位（审查 M4）：原来两颗图标常驻，三个字的名字被挤成「周明远…」。
@@ -1789,7 +1802,7 @@ export default 看别人时收(function RecordView({
           {项目们 && !项目区 ? 节("项目", 项目们.length, (
                 <Space size={4}>
                   {摆法.新建项目 && 新建项目 && !只读 && !去项目跟进 && <WhyOff why={建项目挡话}><Button type="text" size="small" icon={<PlusOutlined />} disabled={!!建项目挡话} loading={取建档中} onClick={开建项目}>开项目</Button></WhyOff>}
-                  <Link href="/projects">全部 ›</Link>
+                  <Link href="/projects">全部 <RightOutlined aria-hidden /></Link>
                 </Space>
               ), <>
               {/* 企业版项目不跟客户走（11-01）：只读的客户名下可能有同事负责、他看不到的项目，别说「还没有」（11-03 D3-3） */}
@@ -1886,15 +1899,15 @@ export default 看别人时收(function RecordView({
               <span className="rec-composer-hint">
                 {aiEnabled ? "「AI 解析」会把它整理成沟通记录并留存原文；「直接记」原样存为一条记录" : "Enter 换行，写完点「直接记」"}
               </span>
+              <WhyOff why={!memo.trim() && "先写内容，才能记"}><Button size="small" loading={quickSaving} disabled={!memo.trim()} onClick={() => void quickSave()}>
+                直接记
+              </Button></WhyOff>
               {aiEnabled && (
                 <WhyOff why={AI已用完 ? AI用完话 : memo.trim().length < 5 && "先写至少 5 个字，AI 才能解析"}><Button size="small" type="primary" ghost icon={<ThunderboltOutlined />} disabled={memo.trim().length < 5 || AI已用完} onClick={() => openFollow(null, memo)}>
                   AI 解析
                   <AiCost />
                 </Button></WhyOff>
               )}
-              <WhyOff why={!memo.trim() && "先写内容，才能记"}><Button size="small" loading={quickSaving} disabled={!memo.trim()} onClick={() => void quickSave()}>
-                直接记
-              </Button></WhyOff>
             </div>
             {速记话 && <div role={速记话.错 ? "alert" : "status"} className={速记话.错 ? "cd-task-err" : "rec-plan-said"}>{速记话.话}</div>}{缺联系人框}
           </div>}
@@ -1913,9 +1926,9 @@ export default 看别人时收(function RecordView({
               {plan.标签 && (plan.他人 || plan.可操作 === false) && <span className="rec-task-who" title={plan.标签}>{plan.标签}</span>}
               {!只读 && plan.可操作 !== false && (
                 <>
-                  <Button size="small" type="text" onClick={() => { set排新计划(false); setPlanOpen(true); }}>
+                  {plan.可改删 !== false && <Button size="small" type="text" onClick={() => { set排新计划(false); setPlanOpen(true); }}>
                     改
-                  </Button>
+                  </Button>}
                   <Button size="small" type="text" icon={<CheckCircleOutlined />} onClick={() => set在完成({ id: plan.id, subject: plan.subject, method: plan.method, customerId: customer.id, 有WhatsApp })}>
                     完成
                   </Button>
@@ -1939,7 +1952,7 @@ export default 看别人时收(function RecordView({
                     </Button>
                   )}
                 </Space>
-              ), <div className="proj-mod-body">{筛选条}{时间线}</div>, { 主: { 字: "新建沟通", onClick: 点跟进, 键: "C" }, 色: 模块钮色.沟通 })}
+              ), <div className="proj-mod-body">{新建沟通 && <CommQuick onClick={点跟进} />}{筛选条}{时间线}</div>, { 主: { 字: "新建沟通", onClick: 点跟进, 键: "C" }, 色: 模块钮色.沟通 })}
               {/* 待办单独一块（11-01 用户：「你看待办板块你就和沟通记录放一起了」），摆在沟通记录下面 */}
               {摆法.待办 && 节(去项目跟进 ? 客户详情待办 : "待办", 标题待办数, null, <div className="proj-mod-body" aria-label={去项目跟进 ? 客户详情待办 : "待办"}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话, 键: "T" }, 色: 模块钮色.待办 })}
             </>
@@ -1962,7 +1975,7 @@ export default 看别人时收(function RecordView({
           <Space orientation="vertical" size={14} style={{ width: "100%" }}>
             {aiEnabled && !AI在抽屉里 && (
               <div className={量到 ? "rec-card" : "rec-card rec-ai-guess-col"}>
-                <AiPanel customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} />
+                <AiPanel customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} on填进沟通={填进沟通} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} AI写不了话={AI写不了话} />
               </div>
             )}
 
@@ -1999,12 +2012,12 @@ export default 看别人时收(function RecordView({
       </只能看的格上下文.Provider>
       </只读上下文.Provider>
 
-      {/* 1180 以下 AI 收进抽屉。面板本身一个字都不用改——它的状态挂在
+      {/* 1180 以下 AI 收进居中弹窗（手机整屏）。面板本身一个字都不用改——它的状态挂在
           进程内任务表上（lib/ai-jobs），不在组件 state 里，关掉再开还在那儿 */}
       {aiEnabled && (!!项目区 || !量到 || AI在抽屉里) && (
-        <Drawer placement="right" rootClassName="side-drawer ai-drawer" styles={{ wrapper: { width: "min(380px, calc(100vw - 16px))" } }} open={AI抽屉开着} afterOpenChange={(o) => { if (o) 记一次使用("cust-ai-drawer"); }} onClose={() => setAI抽屉开着(false)} title={`AI · ${叫这位}`}>
-          <AiPanel customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} />
-        </Drawer>
+        <Modal className="crec-modal ai-modal" width={640} footer={null} open={AI抽屉开着} afterOpenChange={(o) => { if (o) 记一次使用("cust-ai-drawer"); }} onCancel={() => setAI抽屉开着(false)} title={`AI · ${叫这位}`}>
+          <AiPanel customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} on填进沟通={填进沟通} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} AI写不了话={AI写不了话} />
+        </Modal>
       )}
 
       {/* 弹窗：新建/编辑跟进仍用完整表单（字段多），其余小表单也保留 */}
@@ -2026,6 +2039,7 @@ export default 看别人时收(function RecordView({
         有WhatsApp={有WhatsApp}
         record={followInit.record}
         initialAiText={followInit.aiText}
+        初内容={followInit.初内容}
         /* 到期了（今天或更早）的那条计划：记完这一笔默认顺手完成它（审查 M9） */
         待收口计划={plan && plan.可操作 !== false && !dayjs(plan.plannedAt).isAfter(dayjs().endOf("day")) ? plan : null}
         完成了计划={(p, 已完成) => void 完成计划(p, `跟进已记录，计划「${p.subject}」一并完成`, 已完成)}
@@ -2124,7 +2138,7 @@ export default 看别人时收(function RecordView({
           if (saved) router.refresh();
         }}
       />
-      <TransferBox open={转让开} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
+      <TransferBox open={转让开} 最近={最近一条已发生的(followUps)} 客户名={叫这位} 候选={转让候选} 无候选话={转让同线?.话 ?? null} 定向={指定定向} 标签线={认标签线(customer.bizLine, 企业)} 要申请={转让要申请} 作废天数={移交作废天数} 原因选项={转让原因?.选项 ?? []} 门槛={转让原因?.门槛} 草稿键={`转让:${customer.id}`} 取预览={取转走预览} 做={发转让} 自动={转让框自动} onClose={() => set转让开(false)} />
       {头部框 && (
         <Modal open title={`${头部框 === "关联客户" && 去项目跟进 ? 客户详情左栏.关联 : 客户头部框叫法[头部框]} · ${叫这位}`} footer={null} width={头部框 === "转让" ? 480 : 640} onCancel={() => set头部框(null)}>
           {头部框 === "管理联系人" && (
@@ -2262,7 +2276,7 @@ function StatusPicker({
       trigger={["click"]}
       menu={{
         selectedKeys: [value],
-        items: options.map((o) => ({ key: o.value, label: 释义?.[o.value] ? <div><div>{o.label}</div><div className="muted" style={{ fontSize: 12, lineHeight: 1.4, whiteSpace: "normal" }}>{释义[o.value]}</div></div> : o.label })),
+        items: options.map((o) => ({ key: o.value, label: 释义?.[o.value] ? <div><div>{o.label}</div><div className="muted" style={{ fontSize: 12, lineHeight: "var(--lh-snug)", whiteSpace: "normal" }}>{释义[o.value]}</div></div> : o.label })),
         // 有释义时菜单限宽，长释义折行（Windows 1024 宽也不出屏）
         ...(释义 ? { style: { maxWidth: 释义下拉宽 } } : {}),
         onClick: async ({ key }) => {
@@ -2290,78 +2304,14 @@ const 项目页地址 = (id: string) => `/projects/${encodeURIComponent(id)}#pro
 function FollowItem({ f, showOwner, index, onEdit, onDelete, 可改 = true, 可删 = 可改, 不挂商机 = false, 汇总 = false, 项目地址 = 项目页地址 }: { f: FollowUpRow; showOwner: boolean; index: number; onEdit: () => void; onDelete: () => void; 可改?: boolean; 可删?: boolean; 不挂商机?: boolean; 汇总?: boolean; 项目地址?: (projectId: string) => string }) {
   const { 曲线, 时长, 间隔 } = useMotionTheme();
   const meta = FOLLOW_TYPE_MAP[f.type] ?? FOLLOW_TYPE_MAP.OTHER;
-  const [srcOpen, setSrcOpen] = useState(false);
-  // 汇总里本人记的售后回访（项目页进不去的那批）：30 分钟内这条摆「修改」
-  // 切换视图（看别人视角）时不摆：服务端 saveFollowUp 也拦（同 FollowAttachments 藏传 / 删）
-  const 视图中 = useViewAs();
-  const 本人能改 = useOwnEditUntil(汇总 && f.本人售后 && !视图中 ? f.本人可改到 : undefined);
-  const 原文 = f.sourceText && (
-    <div style={{ marginTop: 2 }}>
-      <Typography.Link style={{ fontSize: 12, color: "var(--text-muted)" }} onClick={() => setSrcOpen((v) => !v)}>
-        {srcOpen ? "收起原文" : "查看原文"}
-      </Typography.Link>
-      <AnimatePresence>
-        {srcOpen && (
-          <motion.pre
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            style={{
-              marginTop: 6, marginBottom: 0, padding: "10px 12px", background: "var(--workbench)", border: "1px solid var(--line-soft)",
-              borderRadius: 10, fontSize: 13, lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "break-word",
-              fontFamily: "inherit", color: "var(--ink-soft)", maxHeight: 320, overflow: "auto",
-            }}
-          >
-            {f.sourceText}
-          </motion.pre>
-        )}
-      </AnimatePresence>
-    </div>
-  );
   const 时间 = (
     // 今年的不写年份（审查 D5）：标题改成一行省略之后，每省一截时间就多露几个字的标题。全的在悬停里
     <span className="rec-tl-time" title={fmtDateTime(f.occurredAt)}>
       {dayjs(f.occurredAt).isSame(dayjs(), "year") ? dayjs(f.occurredAt).format("M 月 D 日 HH:mm") : fmtDateTime(f.occurredAt)}
     </span>
   );
-  // 企业版客户页的「沟通记录」（只读汇总，10-31 照图 04）：灰底方式 + 时间一行，下面内容、蓝色「项目：名」、灰字记录人，条与条之间一道线。
-  // 不摆图标块，也没有编辑 / 删除（去项目里管）
-  if (汇总) return (
-    <motion.div id={`fu-${f.id}`} className="rec-tl-item rec-sum-item" layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: Math.min(index, 8) * 间隔, duration: 时长.base, ease: 曲线.ease }}>
-      <div className="rec-tl-body">
-        <div className="rec-tl-head">
-          <span className="rec-sum-type" title={跟进方式名(f)}>{跟进方式名(f)}</span>
-          {/* 售后回访（11-25，E-283）：方式后面一个浅色小标；这一行不折，放不下方式「…」、悬停看全，小标和时间不缩；手机（≤767）小标排到方式前面 */}
-          {f.afterSale && <Tag bordered={false} color="cyan" className="as-tag" data-testid="follow-after-sale">{售后回访名}</Tag>}
-          {时间}
-          {f.status !== "已完成" && (
-            <Tag color={FOLLOW_RECORD_STATUS_COLOR[f.status] ?? "default"} style={{ margin: 0 }}>
-              {f.status}
-            </Tag>
-          )}
-        </div>
-        {f.title?.trim() && <div className="rec-sum-title">{f.title}</div>}
-        <div className="rec-tl-content">{空显(f.content)}</div>
-        {原文}
-        {/* 沟通上的截图、录音（F-047）：市场成员看分出去的客户只剩这条汇总时间线，截图也摆在这里；只看、看大图、下载，传和删去项目详情 */}
-        {/* 本人记的售后回访、挂在我进不去的交付结清项目上（11-25）：这里就能传（服务端 认沟通 售后回访那一道），项目名不做链接 */}
-        {f.附件?.length || f.本人售后 ? <FollowAttachments followUpId={f.id} 附件={f.附件 ?? []} 能传={!!f.本人售后} /> : null}
-        {f.项目 && <div>{f.本人售后
-          ? <span className="rec-sum-proj" title={`项目：${f.项目.名}`}>项目：{f.项目.名}</span>
-          : <RowLink href={项目地址(f.项目.id)} className="rec-sum-proj" title={`项目：${f.项目.名}`}>项目：{f.项目.名}</RowLink>}</div>}
-        <div className="rec-tl-meta">
-          {f.ownerName && <span>{f.ownerName}</span>}
-          {f.已修改 && <span title="这条沟通提交后改过，改了什么见操作日志">已修改</span>}
-          <沟通判定标 未计入={f.未计入} AI算有效={f.AI算有效} />
-          {本人能改 && !视图中 && f.本人可改到 && <Typography.Link onClick={onEdit} data-testid="follow-own-edit">修改（{dayjs(f.本人可改到).format("HH:mm")} 前可改）</Typography.Link>}
-          {f.duration ? <span>时长 {duration(f.duration)}</span> : null}
-          {(f.contactName || f.contactId) && <span>{空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}
-          {f.participants && <span>参与人：{f.participants}</span>}
-          {f.dueAt && <span>截止 {fmtDateTime(f.dueAt)}</span>}
-        </div>
-      </div>
-    </motion.div>
-  );
+  // 企业版客户页的「沟通记录」汇总（「这位客户全部」）：和项目页「本项目」同一个条目组件（T-1127）
+  if (汇总) return <SummaryTalk f={f} index={index} onEdit={onEdit} 项目地址={项目地址} />;
   return (
     <motion.div id={`fu-${f.id}`} className="rec-tl-item" layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: Math.min(index, 8) * 间隔, duration: 时长.base, ease: 曲线.ease }}>
       <div className="rec-tl-dot" style={{ background: meta.color }}>
@@ -2395,7 +2345,7 @@ function FollowItem({ f, showOwner, index, onEdit, onDelete, 可改 = true, 可�
           </span>
         </div>
         <div className="rec-tl-content">{空显(f.content)}</div>
-        {原文}
+        <SourceText 文={f.sourceText} />
         <div className="rec-tl-meta">
           {f.duration ? <span>时长 {duration(f.duration)}</span> : null}
           {(f.contactName || f.contactId) && <span>{空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}

@@ -29,7 +29,7 @@ import { 规整手填原因 } from "@/lib/enterprise/reason-text";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import 失效复制钮 from "@/components/LoginExpiredCopy";
 import { 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-texts";
-import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
+import InvalidProofUpload, { 丢弃凭证, useBoxGen, type 已传凭证 } from "@/components/InvalidProofUpload";
 
 export type 后果条 = {
   /** 打头的小标签，两三个字：领不回 / 一起退 / 之后 / 全部删掉 / 不动 */
@@ -103,6 +103,7 @@ export default function ConsequenceDialog({
   const [再选了, set再选了] = useState<string | null>(null);
   const [勾, set勾] = useState(false);
   const [传的, set传的] = useState<已传凭证 | null>(null);
+  const 框代 = useBoxGen(open);
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
 
@@ -206,7 +207,7 @@ export default function ConsequenceDialog({
         />
       )}
       {填写 && <ReasonWrite 收草稿={收草稿} 填写={填写} 写={写} disabled={忙} on写={(s) => { set写(s); set错(""); }} />}
-      {要凭证 && 凭证 && <InvalidProofUpload 查询={凭证.查询} 值={传的} on改={set传的} disabled={忙} />}
+      {要凭证 && 凭证 && <InvalidProofUpload 查询={凭证.查询} 框代={框代} 值={传的} on改={set传的} disabled={忙} />}
       {再选 && <ReasonChips 原因={再选} 选={再选了} 写="" disabled={忙} on选={(o) => { set再选了(o); set错(""); }} on写={() => {}} on回车={() => void 确认()} />}
       {须知 && (
         <Checkbox className="csq-ack" checked={勾} disabled={忙} onChange={(e) => set勾(e.target.checked)}>

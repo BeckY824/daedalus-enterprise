@@ -219,6 +219,7 @@ function Todo({ 数据 }: { 数据: 财务待办数据 | null }) {
       <节 类="合同" 数={数据.合同.length}>
         {数据.合同.map((x) => (
           <行 key={x.id} x={x} 错={错们[x.id]}
+            下={x.自己提 && <span className="ftd-sub ftd-wrap">您发起的，要另一位审</span>}
             子={x.能办 && (
               <>
                 <Popconfirm title="同意这次合同变更？" okText="同意" cancelText="再想想" onConfirm={() => 做(x.id, () => 审变更Action(x.projectId, x.id, { 同意: true, 看到的: x.看到的, 看到的钱: { 金额: x.金额, 币种: x.币种 } }))}>

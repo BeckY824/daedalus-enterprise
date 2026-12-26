@@ -4,7 +4,7 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { useState, type ReactNode } from "react";
 import { WhyOff } from "@/components/SchemeC";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Card, Input, Modal, Space, Table } from "antd";
+import { Alert, Button, Card, Input, Modal, Space, Table, Typography } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import EmptyBlock from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
@@ -70,8 +70,8 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
     {
       title: "", key: "op", render: (_, r) => (
         <Space size={4}>
-          <Button size="small" type="primary" disabled={忙} onClick={() => void 批([r.id])}>批准</Button>
           <Button size="small" disabled={忙} onClick={() => set驳([r.id])}>驳回</Button>
+          <Button size="small" type="primary" disabled={忙} onClick={() => void 批([r.id])}>批准</Button>
         </Space>
       ),
     },
@@ -79,18 +79,17 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
 
   return (
     <div className="ls-release-approval wmod-page wmod-ctl">
-      <PageBack href="/pool" 文字="返回公海" testid="release-approval-back" />
+      <PageHead 返回={<PageBack href="/pool" 文字="返回公海" testid="release-approval-back" />} title="退回公海审批" />
       {划转}
-      <PageHead title="退回公海审批" />
       <div className="wmod-stack">
-      <Alert type="info" showIcon message={上限 > 0 ? `同事单日退回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在${归}名下。批准后按${归 === "他" ? "他" : "申请人"}的名义放进公海，驳回则线索留在${归}名下。` : `退回公海不限条数；这里只留下限额时期挂起的旧申请，批准后按申请人的名义放进公海，驳回则线索留在${归}名下。`} />
+      <Typography.Paragraph type="secondary">{上限 > 0 ? `同事单日退回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在${归}名下。批准后按${归 === "他" ? "他" : "申请人"}的名义放进公海，驳回则线索留在${归}名下。` : `退回公海不限条数；这里只留下限额时期挂起的旧申请，批准后按申请人的名义放进公海，驳回则线索留在${归}名下。`}</Typography.Paragraph>
       {话 && <Alert type={话.型} showIcon closable onClose={() => set话(null)} message={话.字} />}
       <Card size="small" className="wmod">
         {行们.length === 0 ? <EmptyBlock title="没有等你审批的退回" /> : (
           <>
             {!视图中 && <Space className="ls-release-ops">
-              <WhyOff why={!选.length && 没勾话}><Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选)}>批准选中（{选.length}）</Button></WhyOff>
               <WhyOff why={!选.length && 没勾话}><Button disabled={!选.length || 忙} onClick={() => set驳(选)}>驳回选中</Button></WhyOff>
+              <WhyOff why={!选.length && 没勾话}><Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选)}>批准选中（{选.length}）</Button></WhyOff>
             </Space>}
             <Table<行> className="ls-release-main" rowKey="id" size="small" pagination={false} tableLayout="fixed" columns={视图中 ? 列.filter((c) => c.key !== "op") : 列} dataSource={行们} rowSelection={视图中 ? undefined : { selectedRowKeys: 选, onChange: (k) => set选(k as string[]) }} />
           </>

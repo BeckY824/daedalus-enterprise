@@ -66,7 +66,7 @@ import type { SessionUser } from "@/lib/auth";
 import { 三态标们, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 即将逾期天数 } from "@/lib/project/home-cards";
 import { 批量可自动分配, 批量转让能用 } from "@/lib/enterprise/cust-auto-assign";
-import { 批量客户自动分配预看, 批量客户自动分配 } from "../leads/assign-actions";
+import { 批量客户自动分配预看, 批量客户自动分配 } from "../leads/assign-actions"; import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import type { SP } from "./search-params";
 
 export const dynamic = "force-dynamic";
@@ -94,7 +94,7 @@ async function 看板体(me: SessionUser, sp: Awaited<SP>) {
   return 项目页(me, 项目, { 客户, 仅项目客户 });
 }
 
-export default async function CustomersPage({ searchParams }: { searchParams: SP }) {
+export default 名字打码页(async function CustomersPage({ searchParams }: { searchParams: SP }) {
   const me = await requireUser();
   let sp = await searchParams;
   // 开了「N 天没跟进自动放进公海」的话，一天扫一次；扫出来的这一页就能看到。业务配置和它互不相干，一起读
@@ -526,4 +526,4 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   );
   // 交接条走插槽（交接条=），有没有交接页根都是同一个 CustomersView：以前没交接直接回视图、有交接换成 Fragment，提交转让后根节点一变视图被重挂
   return 视图;
-}
+});

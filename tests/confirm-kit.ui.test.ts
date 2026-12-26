@@ -237,6 +237,19 @@ describe("就地确认", () => {
     await page.close();
   });
 
+  it("上一下没做成：鼠标和焦点都移开了问句也不自动收（原因和问句摆在一起）", async () => {
+    const { page } = await open();
+    await 调(page, "__inline", { 毫秒: 300 });
+    await page.evaluate(() => { (window as unknown as { __坏: string }).__坏 = "没有权限"; });
+    await page.getByRole("button", { name: "删除计划" }).click();
+    await page.locator(".inlc-yes").click();
+    await page.mouse.move(900, 700);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.waitForTimeout(900);
+    expect(await page.locator(".inlc-ask").count()).toBe(1);
+    await page.close();
+  });
+
   it("后果那行：删除用危险色，中性的事用灰；确认键是实心的", async () => {
     const { page } = await open();
     await 调(page, "__inline", { 问: "把主客户改成这位？", 是: "改", 中性: true });

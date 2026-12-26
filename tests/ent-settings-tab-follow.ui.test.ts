@@ -80,12 +80,25 @@ const 跳顶 = async (page: Page) => { await page.evaluate(() => { document.scro
 const 位置 = (page: Page) => page.evaluate(() => window.scrollY);
 
 describe("换栏后保存，新树到位跳回顶上", () => {
+  // T-1106 起电脑宽度是正文自己滚、整页不滚；整页会被新树拉回顶上的只剩窄屏，这几条在窄屏量
   const 跑 = (名: string, 做: (page: Page, 原: number) => Promise<void>) => it(名, async () => {
-    const { page } = await 开页(browser, 页包, props, 1280);
+    const { page } = await 开页(browser, 页包, props, 700);
     try {
       const 原 = await 换栏后存(page);
       expect(原).toBeGreaterThan(500);
       await 做(page, 原);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("电脑宽度：正文自己滚，新树到位把整页归零碰不到它", async () => {
+    const { page } = await 开页(browser, 页包, props, 1280);
+    try {
+      await 换栏后存(page);
+      const 正文位置 = () => page.evaluate(() => document.querySelector(".set-body")!.scrollTop);
+      const 原 = await 正文位置();
+      expect(原).toBeGreaterThan(500);
+      await 跳顶(page);
+      expect(await 正文位置()).toBe(原);
     } finally { await page.close(); }
   }, 60_000);
 
@@ -96,7 +109,7 @@ describe("换栏后保存，新树到位跳回顶上", () => {
     expect(await 位置(page)).toBe(0);
   });
   跑("人先滚了：不放回", async (page) => {
-    await page.mouse.move(900, 400);
+    await page.mouse.move(300, 400);
     await page.mouse.wheel(0, -50);
     await page.waitForTimeout(200);
     await 跳顶(page);

@@ -121,9 +121,14 @@ describe("外观", () => {
     // 12-07 方案 C：整页 / 左栏 / 卡片的毛玻璃仍然全删；只有浮出来的小浮层（黑底悬停提示换的浅色磨砂浮层、左栏收成图标时的名字提示、对话菜单、筛选浮层）
     // 用 --sc-glass 底 + backdrop-filter。逐条规则核：带 backdrop-filter 的规则，选择器只许落在这几种浮层上，且底色是 --sc-glass
     const 允许 = /^(:root:root )?(\.ant-tooltip :is\(\.ant-tooltip-inner, \.ant-tooltip-container\)|\.trunc-tip|\.shell \[data-rail-tip\]:is\(:hover, :focus-visible\)::after|\.chat-row-menu \.ant-dropdown-menu|\.fp-pop)$/;
-    const 规则 = [...读全局样式().replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /backdrop-?filter/i.test(m[2]));
+    const 规则 = [...读全局样式().replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /backdrop-?filter\s*:(?!\s*none)/i.test(m[2]))
+      .filter((m) => !m[1].trim().startsWith("html:root:root :is(.ant-modal-container")); // 12-25：默认外观就是玻璃，浮层半透明加模糊
     expect(规则.length).toBeGreaterThan(0);
+    // 12-25 用户要「微雾玻璃」版：外壳的左栏、中栏可带模糊，值只走 --shell-blur（减少透明度时是 none）
+    const 外壳 = /^(:root:root \.(rail|pane)|\.msg-side|\.list-sel\.list-sel-float)$/; // 消息页名单栏（12-26 三栏同一种半透底）、批量浮条同一套：底和模糊都走变量
     for (const m of 规则) {
+      const 选 = m[1].split(/,(?![^()]*\))/).map((x) => x.trim());
+      if (选.every((x) => 外壳.test(x))) { expect(m[2]).toMatch(/backdrop-filter: var\(--shell-blur, none\)/); continue; }
       for (const sel of m[1].split(/,(?![^()]*\))/).map((x) => x.trim())) expect(sel, `带 backdrop-filter 的选择器 ${sel} 不在小浮层名单里`).toMatch(允许);
       expect(m[2], m[1].trim()).toMatch(/background\s*:\s*var\(--sc-glass\)/);
     }
@@ -152,4 +157,13 @@ describe("外观", () => {
     // 服务端先按默认挂上 data-mode，脚本再改；少了这一项，没开 JS 的人看到的是一半亮一半暗
     expect(layout).toMatch(/data-mode=\{默认外观\.mode\}/);
   });
+});
+
+it("界面质感撤了：存过白瓷 / 玻璃的照常读出明暗，不挂 data-surface", () => {
+  for (const raw of [`{"mode":"dark","surface":"ceramic"}`, `{"mode":"dark","surface":"frost"}`, `{"mode":"dark","surface":"x"}`]) {
+    expect(读外观(raw)).toEqual({ mode: "dark" });
+    const el = { dataset: {} as Record<string, string>, classList: { add() {} }, style: { setProperty() {} } };
+    vm.runInNewContext(外观预设脚本, { localStorage: { getItem: (k: string) => (k === 外观键 ? raw : null) }, document: { documentElement: el }, navigator: { userAgent: "" }, matchMedia: () => ({ matches: false }) });
+    expect(el.dataset).toEqual({ mode: "dark" });
+  }
 });

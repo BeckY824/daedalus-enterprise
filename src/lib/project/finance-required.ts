@@ -12,13 +12,13 @@ import { 同名们 } from "./stage-dict";
 import { 回款分母of } from "./payment-pct";
 import { 折人民币 } from "./payment-fx";
 import { 默认币种 } from "@/lib/currency";
+import { 首款节点, 是首款节点 } from "./first-pay-node";
 import { 首款不要回款, 不查开票, 平台结清点了, type 免查数据 } from "./finance-board/gate-rules";
 
-export const 首款节点 = "首款到账";
+// 单拎在 first-pay-node.ts：节点必填的纯规则只要这一句，不把这份连同凭证换算带进首屏
+export { 首款节点, 是首款节点 };
 export type 财务步 = "首款到账" | "交付结清";
 
-/** 这个节点是不是「首款到账」（旧名「首款支付」也认） */
-export const 是首款节点 = (node: string | null | undefined): boolean => !!node && 同名们(node).includes(首款节点);
 
 /** 缺项的叫法（拦截记录、提示、通知共用） */
 export const 缺项叫法 = {

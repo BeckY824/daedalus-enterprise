@@ -36,7 +36,11 @@ it("H-100 手机账号菜单可退出并POST注销、刷新会话，设置入口
   // 12-07：设置入口挪出账号菜单（左栏账号行上方 / 手机导航菜单里各一个），账号菜单里不再有
   expect(await page.getByRole("menuitem", { name: /设置$/ }).count()).toBe(0);
   await page.screenshot({ path: path.resolve("../测试证据-2026-10-08/整改-手机账号菜单.png"), animations: "disabled" });
-  expect(await page.locator(".ant-table-content").evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+  // 12-26 起手机不摆横滚表格，一条一张卡：卡都在视口里、页面不横滚
+  expect(await page.locator(".ant-table-content").count()).toBe(0);
+  const 卡 = await page.locator(".dl-card").evaluateAll(els => els.map(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth; }));
+  expect(卡).toEqual(Array(8).fill(true));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.keyboard.press("Escape"); await page.getByRole("button", { name: "打开导航菜单" }).click();
   await page.getByRole("menuitem", { name: /设置$/ }).click();
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__route"))).toBe("/settings");
@@ -53,7 +57,7 @@ it("手机账号菜单不摆切换工作区；「更多」里的项高亮正确�
   expect(await nav.getByRole("menuitem", { name: "渠道" }).getAttribute("class")).toContain("selected");
   expect(await nav.getByRole("menuitem", { name: /设置$/ }).count()).toBe(1);
   expect(await nav.getByRole("menuitem", { name: "开通订阅" }).count()).toBe(0);
-  await page.getByRole("menuitem", { name: "渠道" }).click(); expect(await page.evaluate(() => Reflect.get(window, "__route"))).toBe("/channels"); await page.close();
+  await page.getByRole("menuitem", { name: "渠道" }).click(); await expect.poll(() => page.evaluate(() => Reflect.get(window, "__route"))).toBe("/channels"); await page.close(); // 退掉记号之后才跳（T-1119）
 });
 it("H-098/J-210 桌面宽度「更多」里的入口被选中，首页不误亮；没有开通订阅入口", async () => {
   const page = await open(); const ch = page.getByRole("link", { name: "渠道", exact: true });
@@ -117,5 +121,28 @@ it("T-1095 手机主菜单是左边的全高抽屉：每项 44 高、当前页�
     await expect.poll(() => page.locator(".m-nav .ant-drawer-content-wrapper").isVisible()).toBe(false);
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]); await page.close();
+});
+
+it("T-1119 手机主菜单开着按返回只关菜单、不退页；用别的办法关掉或点了项，不留多余的一步", async () => {
+  const page = await open("/channels", 390); const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.evaluate(() => { history.pushState(null, "", "/prev"); history.pushState({ 原: 1 }, "", "/channels"); Reflect.set(window, "__pops", 0); window.addEventListener("popstate", () => Reflect.set(window, "__pops", Number(Reflect.get(window, "__pops")) + 1)); });
+  const 钮 = page.getByRole("button", { name: "打开导航菜单" });
+  const 抽屉 = page.locator(".m-nav .ant-drawer-content-wrapper");
+  const 现 = () => page.evaluate(() => [location.pathname, JSON.stringify(history.state)]);
+  const 开菜单 = async () => { await 钮.click(); await page.getByRole("menuitem", { name: "渠道" }).waitFor(); };
+  await 开菜单();
+  await page.evaluate(() => history.back());
+  await expect.poll(() => 抽屉.isVisible()).toBe(false);
+  expect(await 现()).toEqual(["/channels", '{"原":1}']);
+  expect(await page.evaluate(() => Reflect.get(window, "__pops"))).toBe(0); // 路由和列表记忆收不到这一下
+  await 开菜单(); await page.keyboard.press("Escape");
+  await expect.poll(现).toEqual(["/channels", '{"原":1}']);
+  await expect.poll(() => 抽屉.isVisible()).toBe(false);
+  await 开菜单(); await page.getByRole("menuitem", { name: /设置$/ }).click();
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__route"))).toBe("/settings");
+  expect(await 现()).toEqual(["/channels", '{"原":1}']);
+  await page.evaluate(() => history.back());
+  await expect.poll(() => page.evaluate(() => location.pathname)).toBe("/prev"); // 菜单关着时照常退页
   expect(errors).toEqual([]); await page.close();
 });

@@ -1,6 +1,6 @@
 /**
  * 二阶段 10.3 小单 A：手机底部导航（开关 mobile-bottom-nav）。真浏览器 + 真 antd + 真 globals.css + 真 AppShell。
- *   开着   390 宽有四格：待办 / 客户 / 速记 / 首页；页面不横向撑出；375 同
+ *   开着   390 宽有四格：待办 / 客户 / 速记 / 首页（12-25 对线上修：改回线上次序）；页面不横向撑出；375 同
  *   关着   没有底栏（也没有 has-bottom-nav 的留白）
  *   跳转   点每一格跳到对的页；当前页那格亮
  *   留白   滚到底，最后一行不被底栏挡
@@ -97,6 +97,7 @@ describe("手机底部导航", () => {
         expect(await 去("客户")).toBe("/customers");
         expect(await 去("速记")).toBe("");
         await page.getByRole("dialog", { name: "速记" }).waitFor();
+        expect(await page.locator(".m-note-hint").innerText()).toContain("点「新建沟通」记");
         await page.keyboard.press("Escape");
         await page.getByRole("dialog", { name: "速记" }).waitFor({ state: "hidden" });
         expect(await 去("首页")).toBe("/dashboard");
