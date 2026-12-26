@@ -2,29 +2,26 @@
 
 import { Read钮 } from "@/components/ViewAsContext";
 import { useSettingsNote } from "./InlineNote";
-import { 跳到第一处 } from "@/lib/form-validation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Table, Button, Space, Tag, Modal, Form, Input, InputNumber, Select, Switch, Row as 行, Col, Alert, Typography, Grid, Popover, Tooltip, type TableColumnsType as ColumnsType } from "antd";
+import { Table, Button, Space, Tag, Modal, Form, Select, Row as 行, Alert, Typography, Grid, Popover, Tooltip, type TableColumnsType as ColumnsType } from "antd";
 import { PlusOutlined, EditOutlined, StopOutlined, UndoOutlined, SafetyCertificateFilled, SafetyCertificateOutlined, SettingOutlined } from "@ant-design/icons";
 import { UserCell } from "@/components/ui";
 import { ROLES } from "@/lib/constants";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸订单 } from "@/lib/business-config";
 import type { SessionUser } from "@/lib/auth";
-import { saveUser, deactivateUser, reactivateUser, 停用清点, 批量停用, 解绑飞书身份 } from "./actions";
+import { deactivateUser, reactivateUser, 停用清点, 批量停用 } from "./actions";
 import { 停用录音后果 } from "@/lib/enterprise/rec-pending-words";
 import { 设不管设置, 设系统管理员 } from "./org-actions";
 import { 按阶段说, 三阶段 } from "@/lib/project/member-count";
 import { 按部门分组 } from "@/lib/enterprise/settings-page";
 import type { 组织部门 } from "@/lib/enterprise/org-tree";
-import { 角色名, 是只读角色们, 角色组合问题, type 业务角色 } from "@/lib/sync/dept-policy";
-import BizRoleSelect from "./BizRoleSelect";
-import { 设成员月上限Action } from "./credit-cap-actions";
+import { 角色名, 是只读角色们, type 业务角色 } from "@/lib/sync/dept-policy";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import InlineConfirm from "@/components/InlineConfirm";
 import FilterSelect from "@/components/FilterSelect";
 import MemberTree from "./seg/MemberTree";
+import { useMemberAccount, MemberFields, MemberFeishu } from "./seg/MemberAccount";
 import PostHandoverButton from "./seg/PostHandover";
 import type { 组织架构 } from "./OrgTab";
 import { useListKeep } from "@/lib/list-keep"; import { WhyOff } from "@/components/SchemeC";
@@ -106,12 +103,10 @@ export default function MembersTab({
   const [问后果, 后果框] = useConsequence();
   const b = useBusiness();
   const [open, setOpen] = useState(false);
+  /** 组织模式的「新增成员」开右侧抽屉，不开弹窗 */
+  const [新建, set新建] = useState(false);
   const [editing, setEditing] = useState<Row | null>(null);
-  const [解绑中, set解绑中] = useState(false);
-  // 解绑后这一行就收起；不改 editing——改了会触发上面的回填，把弹窗里没保存的改动冲掉
-  const [刚解绑, set刚解绑] = useState<string | null>(null);
   const [恢复中, set恢复中] = useState<string | null>(null);
-  const [form] = Form.useForm();
   const 按业务角色 = users.some((u) => u.业务角色);
   /** 飞书列和筛选：服务端只在接了飞书的部署（配了飞书应用或已有人绑过）才下发 飞书已绑（布尔），没下发 = 没接，不出列也不出筛选 */
   const 飞书开 = 企业版 && users.some((u) => typeof u.飞书已绑 === "boolean");
@@ -121,14 +116,8 @@ export default function MembersTab({
   const 分组们 = 部门
     ? 按部门分组(列表们.map((u) => ({ u, deptId: 成员部门?.[u.id] ?? null })), 部门).map((g) => ({ ...g, 行们: g.成员.map((x) => x.u) }))
     : null;
-  /** 企业版新增成员：当场选业务角色（编辑已有成员的角色在「组织架构」里改） */
-  const 新建带角色 = 企业版 && 按业务角色 && !editing;
-  /**
-   * 新增时选了总管理：提醒一句他建好就能管设置。系统管理员 = 总管理且没设业务线（或带标记），
-   * 能管设置 = 系统管理员且没勾「不管设置」（lib/enterprise/org-core.ts 是系统管理员of / 能管设置of）；新建的人还没设业务线、不管设置默认关
-   */
-  const 选的角色 = Form.useWatch("业务角色", form) as string[] | undefined;
-  const 新建总管理 = 新建带角色 && !!选的角色?.includes("director");
+  const 账号 = useMemberAccount(editing, open, { 企业版, 按业务角色, isAdmin, 用邮箱登录, 就地, 问后果 });
+  const onOk = () => 账号.保存({ 成了: () => setOpen(false) });
   const [改不管设置中, set改不管设置中] = useState<string | null>(null);
   /** 拨「系统管理员」：只有能管设置的系统管理员（服务端 org-actions 设系统管理员 再拦、不能关掉最后一位） */
   const on系统管理员 = async (r: Row, on: boolean) => {
@@ -176,89 +165,6 @@ export default function MembersTab({
     }
   };
 
-  useEffect(() => {
-    if (!open) return;
-    if (editing) form.setFieldsValue({ ...editing, password: "" });
-    else {
-      form.resetFields();
-      form.setFieldsValue({ role: "SALES", title: "销售", active: true });
-    }
-  }, [open, editing, form]);
-
-  // 保存中不再收第二下：网慢、连着团队时连点几下会建出几条一样的（10-07 Sam 实测建出三条重复商机）
-  const [存着, set存着] = useState(false);
-  async function onOk() {
-    if (存着) return;
-    set存着(true);
-    try {
-      await 存();
-    } finally {
-      set存着(false);
-    }
-  }
-  /** 编辑弹窗里「月上限点数」：值变了才调动作（空 = 清回不限）；没摆这一项（没开计量 / 非管理员）不动 */
-  async function 存月上限(新: number | null | undefined): Promise<boolean> {
-    if (!摆月上限 || !editing) return true;
-    const 值 = typeof 新 === "number" ? 新 : null;
-    if (值 === (editing.月上限 ?? null)) return true;
-    const r = await 设成员月上限Action(editing.id, 值);
-    if (!r.ok) {
-      就地.error(`月上限没改成：${r.error}`);
-      return false; // 没存上：只出错误提示，弹窗不关（其余字段已存，再点保存只会重试月上限）
-    }
-    return true;
-  }
-  async function 存() {
-    const v = await form.validateFields().catch(跳到第一处(form));
-    if (!v) return;
-    const { 月上限: 新月上限, ...其余 } = v as { 月上限?: number | null } & Record<string, unknown>;
-    const 提交 = (force?: boolean) => saveUser({ id: editing?.id, ...其余, force } as Parameters<typeof saveUser>[0]);
-
-    const res = await 提交();
-    if (res.ok) {
-      if (!(await 存月上限(新月上限))) {
-        router.refresh();
-        return;
-      }
-      就地.success(editing ? "已保存" : "成员已创建");
-      setOpen(false);
-      router.refresh();
-      return;
-    }
-    if ("error" in res) {
-      就地.error(res.error);
-      return;
-    }
-
-    /**
-     * 同名不硬拦：同名同事是正常情况，拦下来管理员就建不了人。
-     * 但要让他知道系统里已经有一个，避免把「张三」错建成第二条而不自知。
-     */
-    const 同名 = res.duplicateName;
-    // 同名提醒（原型 g.confirm3 / P-界面-40）：后果框写清是谁、怎么区分；确认了带 force 再交一次，没成原因写在框里
-    void 问后果({
-      题: "已有同名成员",
-      危: false,
-      后果: [
-        { 标: "已有", 级: "警", 话: <>系统里已有一位<b>{同名.name}</b>，{用邮箱登录 ? "登录邮箱" : "登录用户名"} <b>{同名.email}</b></> },
-        { 标: "另一个人", 话: "可以继续创建，各处负责人下拉会自动带上登录名区分" },
-        { 标: "同一个人", 话: "点取消，不要再建一条" },
-      ],
-      是: "确实是另一个人，继续创建",
-      做: async () => {
-        const again = await 提交(true);
-        if (!again.ok) return { ok: false, error: "error" in again ? again.error : "没保存上，请稍后再试" };
-        if (!(await 存月上限(新月上限))) {
-          router.refresh();
-          return { ok: true }; // 同名确认框里已建好；月上限的错误提示已出，编辑弹窗不关
-        }
-        就地.success(editing ? "已保存" : "成员已创建");
-        setOpen(false);
-        router.refresh();
-        return { ok: true };
-      },
-    });
-  }
 
   const [清点中, set清点中] = useState<string | null>(null);
   // 接手人同负责人候选（11-03 完成度 C3-1，lib/enterprise/permissions.ts 能当负责人）：企业版要有业务角色、不是只读管理员
@@ -416,7 +322,7 @@ export default function MembersTab({
     }
   };
   /** 系统管理员小盾牌、「不管设置」小图标（角色列和成员抽屉共用） */
-  const 旗们 = (r: Row) => (
+  const 旗们 = (r: Row, 带字?: boolean) => (
     <>
         {/* 「系统管理员」（P-判定-06）：和业务线并存。角色标签旁一个小盾牌，不加宽角色列（全站一行、不多出横向滚动）。
             实心 = 是系统管理员；空心 = 只管本业务线。没设业务线的总管理本来就是，实心、拨不动 */}
@@ -435,6 +341,7 @@ export default function MembersTab({
                 onClick={() => { if (isAdmin && 改不管设置中 === null && r.系统管理员?.有线) void on系统管理员(r, !r.系统管理员.on); }}
               >
                 {r.系统管理员.on ? <SafetyCertificateFilled /> : <SafetyCertificateOutlined />}
+                {带字 && <span>系统管理员</span>}
               </button>
             </Tooltip>
           )}
@@ -454,15 +361,12 @@ export default function MembersTab({
               onClick={() => { if (isAdmin && 改不管设置中 === null) void on不管设置(r, !r.不管设置); }}
             >
               <SettingOutlined />
+              {带字 && <span>不管设置</span>}
             </button>
           </Tooltip>
         )}
     </>
   );
-  /** 「月上限点数」只在成员编辑弹窗里（8.2，总控定：不加列、不动其他列）：点数计量开着时服务端才下发 月上限，系统管理员才能改 */
-  // 弹窗里把账号状态切到停用也要藏（停用成员不设月上限）：看表单里的当前值，没取到按在职
-  const 表单在职 = Form.useWatch("active", form) as boolean | undefined;
-  const 摆月上限 = isAdmin && !!editing && editing.active && 表单在职 !== false && editing.月上限 !== undefined;
   const columns: ColumnsType<Row> = [
     // 姓名这一列只放姓名（11-01 用户：「系统清除掉小字。只留姓名即可」）：权限只看「角色」那一栏，
     // 职位、登录名这些小字容易被误当成权限。登录名在编辑弹窗里看；职位数据不动，只是不显示
@@ -629,6 +533,37 @@ export default function MembersTab({
         />
   );
 
+  const 新增钮 = isAdmin && (
+    <Button data-set-id="member.add"
+      type="primary"
+      icon={<PlusOutlined />}
+      style={组织 ? undefined : { marginBottom: 14 }}
+      onClick={() => {
+        if (组织) return set新建(true);
+        setEditing(null);
+        setOpen(true);
+      }}
+    >
+      新增成员
+    </Button>
+  );
+  const 飞书筛框 = 飞书开 && (
+    <FilterSelect data-set-id="member.fs_filter"
+      aria-label="飞书绑定筛选"
+      className="member-filter-sel"
+      placeholder="飞书：全部"
+      allowClear
+      value={飞书筛 || undefined}
+      onChange={(v) => {
+        const 新 = (v ?? "") as "" | "已绑" | "未绑";
+        set飞书筛(新);
+        // 换筛选：不在新结果里的勾选一并清掉（不留看不见的勾）
+        set勾了((旧) => 旧.filter((id) => users.some((u) => u.id === id && (!新 || (新 === "已绑") === !!u.飞书已绑))));
+      }}
+      options={[{ value: "已绑", label: "飞书：已绑" }, { value: "未绑", label: "飞书：未绑" }]}
+    />
+  );
+
   return (
     <>
       {后果框}
@@ -643,46 +578,16 @@ export default function MembersTab({
             : `只有${企业版 ? "负责设置的总管理" : "系统管理员"}可以新增或停用成员，你可以在此查看团队构成。`}
         />
       )}
-      {isAdmin && (
-        <Button data-set-id="member.add"
-          type="primary"
-          icon={<PlusOutlined />}
-          style={{ marginBottom: 14 }}
-          onClick={() => {
-            setEditing(null);
-            setOpen(true);
-          }}
-        >
-          新增成员
-        </Button>
-      )}
-      {组织 && <PostHandoverButton users={users} 组织={组织} />}
+      {!组织 && 新增钮}
       {能批量 && !组织 && 可见勾.length > 0 && (
         <Button data-set-id="member.deactivate_bulk" danger icon={<StopOutlined />} style={{ marginBottom: 14, marginLeft: isAdmin ? 8 : 0 }} loading={清点中 === "批量"} onClick={() => void onBatchDeactivate()}>
           批量停用（{可见勾.length}）
         </Button>
       )}
-      {飞书开 && (
-        <div className="member-filter">
-          <FilterSelect data-set-id="member.fs_filter"
-            aria-label="飞书绑定筛选"
-            className="member-filter-sel"
-            placeholder="飞书：全部"
-            allowClear
-            value={飞书筛 || undefined}
-            onChange={(v) => {
-              const 新 = (v ?? "") as "" | "已绑" | "未绑";
-              set飞书筛(新);
-              // 换筛选：不在新结果里的勾选一并清掉（不留看不见的勾）
-              set勾了((旧) => 旧.filter((id) => users.some((u) => u.id === id && (!新 || (新 === "已绑") === !!u.飞书已绑))));
-            }}
-            options={[{ value: "已绑", label: "飞书：已绑" }, { value: "未绑", label: "飞书：未绑" }]}
-          />
-        </div>
-      )}
+      {!组织 && 飞书开 && <div className="member-filter">{飞书筛框}</div>}
       {组织
-        ? <MemberTree users={列表们} 组织={组织} 能停={能停} 飞书开={飞书开} 能批量={能批量} 清点中={清点中} 恢复中={恢复中} 旗们={旗们}
-            编辑账号={isAdmin ? (r) => { setEditing(r); setOpen(true); } : undefined} 停用={onDeactivate} 恢复={(r) => void 恢复它(r)} 批量停用={(ids, 清) => void onBatchDeactivate(ids, 清)} />
+        ? <MemberTree users={列表们} 全员={users} 筛键={飞书筛} 工具钮={<><span className="member-bar-gap" />{飞书筛框}<PostHandoverButton users={users} 组织={组织} />{新增钮}</>} 组织={组织} 能停={能停} 飞书开={飞书开} 能批量={能批量} 清点中={清点中} 恢复中={恢复中} 旗们={旗们}
+            账号环境={{ 企业版, 按业务角色, isAdmin, 用邮箱登录, 就地, 问后果 }} 新建={新建} 关新建={() => set新建(false)} 停用={onDeactivate} 恢复={(r) => void 恢复它(r)} 批量停用={(ids, 清) => void onBatchDeactivate(ids, 清)} />
         : 分组们
         ? 分组们.map((g, i) => (
             <section key={g.键} className="org-dept-group member-dept-group" data-testid={`member-dept-group-${g.键}`}>
@@ -696,170 +601,17 @@ export default function MembersTab({
         open={open}
         title={editing ? `编辑成员 · ${editing.name}` : "新增成员"}
         onCancel={() => setOpen(false)}
-        onOk={onOk} confirmLoading={存着}
+        onOk={onOk} confirmLoading={账号.存着}
         okText="保存"
         cancelText="取消"
         width={560}
         destroyOnHidden
       >
-        <Form form={form} layout="vertical" style={{ marginTop: 8 }}>
+        <Form form={账号.form} layout="vertical" style={{ marginTop: 8 }}>
           <行 gutter={16}>
-            <Col span={12}>
-              <Form.Item name="name" label="姓名" rules={[{ required: true, message: "请填写姓名" }]}>
-                <Input data-set-id="member.form.name" />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              {/*
-                两种部署，这一栏的含义不同：
-
-                自部署版存的是**登录用户名**，不是邮箱——登录页填的就是它，
-                既有账号是 admin / zhangsan / lisi。之前挂着 email 格式校验，
-                导致管理员按既有惯例建「lisi」时被前端直接挡死。
-
-                托管版存的是**邮箱**：那边登录校验的是控制面账号，账号按邮箱认，
-                而且他忘了密码要用它收验证码——填用户名的话 /forgot 那条路对他是断的。
-                建好之后不能改：它同时是控制面账号的标识，改一边不改另一边就对不上。
-
-                两种都强制小写并在输入时归一，服务端登录也会 toLowerCase，
-                否则填了 LiSi 会出现「我填的名字登不进去」。
-              */}
-              <Form.Item
-                name="email"
-                label={用邮箱登录 ? "登录邮箱" : "登录用户名"}
-                normalize={(v?: string) => v?.trim().toLowerCase()}
-                rules={
-                  用邮箱登录
-                    ? [
-                        { required: true, message: "请填写邮箱" },
-                        { type: "email" as const, message: "这个邮箱看起来不对" },
-                      ]
-                    : [
-                        { required: true, message: "请填写登录用户名" },
-                        {
-                          // 编辑时登录名和打开弹窗时的原值一样（导入来的 xx@import.invalid）不校验格式；改了才校验。服务端同口径
-                          validator: (_, v) => {
-                            const s = typeof v === "string" ? v : "";
-                            if (/^[a-z0-9._-]{2,32}$/.test(s)) return Promise.resolve();
-                            if (editing?.id && s === (editing.email ?? "").trim().toLowerCase()) return Promise.resolve();
-                            return Promise.reject(new Error("只能用小写字母、数字和 . _ -，长度 2–32 位"));
-                          },
-                        },
-                      ]
-                }
-                extra={
-                  用邮箱登录
-                    ? editing?.id
-                      ? "登录邮箱建好之后不能改"
-                      : "他用它登录，也用它找回密码。建好之后不能改"
-                    : "登录时输入的就是它，如 lisi"
-                }
-              >
-                <Input data-set-id="member.form.login" placeholder={用邮箱登录 ? "如：lisi@qiming.com" : "如：lisi"} disabled={Boolean(用邮箱登录 && editing?.id)} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              {/* 按 E-384 恢复（11-01 曾隐藏）：职位只在这里改，个人资料里只读；可留空，最多 20 字 */}
-              <Form.Item name="title" label="职位" rules={[{
-                  // 编辑时值没动（飞书 / 钉钉同步来的超长职位）不报红；改了才限 20 字。服务端同口径
-                  validator: (_, v) => {
-                    const s = typeof v === "string" ? v : "";
-                    if (s.length <= 20) return Promise.resolve();
-                    if (editing && s.trim() === (editing.title ?? "").trim()) return Promise.resolve();
-                    return Promise.reject(new Error("最多 20 个字"));
-                  },
-                }]}>
-                <Input data-set-id="member.form.title" placeholder="如：销售、财务（可不填）" />
-              </Form.Item>
-            </Col>
-            {/*
-              企业版新增成员当场选业务角色（11-19：原来只有「账号权限」那一栏，没有销售教练可选，要建完再去组织架构里设）。
-              选项、灰掉的规则和组织架构那一格是同一个 BizRoleSelect；服务端 saveUser 按同一个 角色组合问题 再挡一遍。
-              编辑已有成员不在这里改角色：组织架构那一格还连着系统管理员标记、留一位系统管理员这些守卫，只留一处改
-            */}
-            {新建带角色 && (
-              <Col span={24}>
-                <Form.Item
-                  name="业务角色"
-                  label="业务角色"
-                  extra={
-                    <>
-                      能做什么只看业务角色，可多选；销售教练可以兼别的角色（权限取并集）。部门、业务线、上级建好后在「组织架构」里设。不选 = 什么都做不了
-                      {新建总管理 && (
-                        <div className="member-director-note" role="note">
-                          没设业务线的总管理就是系统管理员，能管设置。新建时还没设业务线，所以他建好就能管设置
-                        </div>
-                      )}
-                    </>
-                  }
-                  rules={[{ validator: (_, v?: string[]) => { const 问题 = v?.length ? 角色组合问题(v) : null; return 问题 ? Promise.reject(new Error(问题)) : Promise.resolve(); } }]}
-                >
-                  <BizRoleSelect data-set-id="member.form.bizrole" aria-label="业务角色" placeholder="选业务角色（如销售成员、销售教练）" allowClear />
-                </Form.Item>
-              </Col>
-            )}
-            <Col span={12}>
-              <Form.Item
-                name="role"
-                label={按业务角色 ? "账号权限" : "角色"}
-                extra={
-                  按业务角色
-                    ? 新建带角色
-                      ? "企业版这一栏不多给权限，能做什么只看上面的业务角色。"
-                      : "能做什么只看业务角色（总管理、销售管理、销售教练……在「组织架构」里设）；没设业务角色的人什么都做不了。"
-                    : "销售主管与销售目前使用相同业务权限；职位仅用于展示，管理权限由角色决定。"
-                }
-              >
-                <Select data-set-id="member.form.role" options={ROLES.map((r) => ({ value: r.value, label: r.label }))} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item
-                name="password"
-                label={editing ? "重置密码（留空不改）" : "初始密码"}
-                rules={editing ? [] : [{ required: true, message: "请设置初始密码" }, { min: 8, message: "至少 8 位" }]}
-              >
-                <Input.Password data-set-id="member.form.password" placeholder={editing ? "留空则不修改" : "至少 8 位"} />
-              </Form.Item>
-            </Col>
-            <Col span={12}>
-              <Form.Item name="active" label="账号状态" valuePropName="checked">
-                <Switch data-set-id="member.form.active" checkedChildren="在职" unCheckedChildren="停用" />
-              </Form.Item>
-            </Col>
-            {摆月上限 && (
-              <Col span={12}>
-                <Form.Item name="月上限" label="月上限点数" extra="空 = 不限（显示「—」）；本月用到上限，这位成员的 AI 请求会被挡">
-                  <InputNumber data-set-id="member.form.credit_cap" min={1} max={1000000} precision={0} controls={false} placeholder="—" className="member-cap-num" aria-label="月上限点数" />
-                </Form.Item>
-              </Col>
-            )}
+            <MemberFields editing={editing} 账号={账号} 用邮箱登录={用邮箱登录} 按业务角色={按业务角色} span={12} 带状态 />
           </行>
-          {editing?.飞书已绑 && 刚解绑 !== editing.id && (
-            <div className="member-feishu">
-              <Typography.Text type="secondary">已绑定飞书：他用飞书登录会直接进这个账号。换了飞书号或绑错了人，解绑后下次按姓名重新认。</Typography.Text>
-              {/* 解绑飞书（原型 st.member）：原来直接执行；改成原地确认，一行写明后果 */}
-              <InlineConfirm
-                问="解绑后他下次用飞书登录按姓名重新认"
-                是="解绑"
-                中性
-                做={async () => {
-                  set解绑中(true);
-                  try {
-                    const r = await 解绑飞书身份(editing.id);
-                    if (!r.ok) { 就地.error(r.error); return r; }
-                    set刚解绑(editing.id);
-                    router.refresh();
-                    return r;
-                  } finally {
-                    set解绑中(false);
-                  }
-                }}
-              >
-                <Button data-set-id="member.unbind_feishu" size="small" loading={解绑中}>解绑飞书</Button>
-              </InlineConfirm>
-            </div>
-          )}
+          <MemberFeishu editing={editing} 就地={就地} />
         </Form>
       </Modal>
     </>

@@ -74,7 +74,8 @@ async function 建() {
   for (const [名, id] of Object.entries(人)) await raw.user.create({ data: { id, email: `${id}@x.com`, name: 名, password: "x", role: "SALES", active: true } });
   await raw.entMember.createMany({ data: [{ userId: 人.老板, bizRole: "director" }, { userId: 人.甲, bizRole: "sales" }] });
   客户 = (await raw.customer.create({ data: { name: "编造客户", phone: "13800001111", salesOwnerId: 人.甲 } })).id;
-  await raw.contact.create({ data: { name: "编造联系人", customerId: 客户 } });
+  // 记沟通须有联系人（T-0727）：只一位时服务端自己选上
+  await raw.contact.create({ data: { name: "编造联系人", phone: "13800001111", customerId: 客户, isPrimary: true } });
   项目 = (await raw.project.create({ data: { name: "编造项目", customerId: 客户, ownerId: 人.甲, creatorId: 人.甲, phase: "线索", node: "线索验证" } })).id;
   for (const [key, v] of [[规则.按组织看客户.key, "true"], [录音点评开关键, "true"], [沟通键, "true"]]) await raw.setting.create({ data: { key, value: v } });
   fs.rmSync(录音根(), { recursive: true, force: true });
@@ -161,6 +162,25 @@ describe("没存成的满 7 天整条清掉", () => {
     expect(await 清没存成的内容(起)).toBe(清内容每批);
     expect(await 清没存成的内容(起)).toBe(2);
     expect(await 清没存成的内容(起)).toBe(0);
+  });
+});
+
+describe("停用清理开着时的说法", () => {
+  const 键 = "enterprise.coachRec.keepOld";
+  afterEach(async () => { await raw.setting.deleteMany({ where: { key: { startsWith: 键 } } }); await raw.setting.update({ where: { key: 沟通键 }, data: { value: "true" } }); invalidateSettingsCache(); });
+
+  it("沟通开关关着的入口带上 留旧；本人放弃的老草稿，通知不说「自动删了」", async () => {
+    await 一条();
+    const 弃 = await 一条(放弃了的(), 起 - 8 * 天);
+    await raw.setting.update({ where: { key: 沟通键 }, data: { value: "false" } }); invalidateSettingsCache();
+    当(人.甲);
+    expect((await 读沟通录音入口({ id: 人.甲 } as never, 项目))!.留旧).toBeUndefined();
+    await raw.setting.create({ data: { key: 键, value: "1" } });
+    expect((await 读沟通录音入口({ id: 人.甲 } as never, 项目))!.留旧).toBe(true);
+    await raw.setting.update({ where: { key: 沟通键 }, data: { value: "true" } }); invalidateSettingsCache();
+    const 话 = await 通知录音不能填话({ id: 人.甲 } as never, 项目, 弃.id);
+    expect(话).toContain("已经放弃了");
+    expect(话).not.toContain("自动删");
   });
 });
 

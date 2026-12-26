@@ -26,7 +26,7 @@ import { 异议期天数, 异议链接 } from "./objection-core";
 import { 客户显名, 客户引, 显名列 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
 import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-mask";
-import { 草稿保留天, 录音叫法 } from "./coach-rec";
+import { 草稿保留天, 录音叫法 } from "./coach-rec"; import { 页面停用清理 } from "./coach-rec-keep-old";
 import { businessDayjs } from "@/lib/business-clock";
 import { 离职交接链接 } from "./offboard-notice-link";
 import { 名单, 公海分给你文案, 公海分给你键头 } from "./notice-pool-assign";
@@ -1094,10 +1094,11 @@ export async function 录音没整理成通知(authorId: string, r: { id: string
 export async function 录音整理好了通知(authorId: string, r: { id: string; projectId: string; purpose?: string }, 坏话: string | null = null): Promise<void> {
   await 稳("录音整理好了通知", async () => {
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: r.projectId }, select: { name: true } }));
+    const 停 = await 页面停用清理();
     await notify([authorId], {
       kind: "录音",
       title: `你在项目「${p?.name ?? "（项目不在了）"}」的${录音叫法(r)}整理好了`,
-      body: `${坏话 ? `${坏话}。` : ""}${r.purpose === "沟通" ? "打开看一遍、改好、点保存，才成为一条沟通记录；没保存的" : "到项目详情「沟通记录」卡顶上的录音草稿里确认主题和要点，没问题就发出；没发出的草稿"} ${草稿保留天} 天后自动删除`,
+      body: `${坏话 ? `${坏话}。` : ""}${r.purpose === "沟通" ? "打开看一遍、改好、点保存，才成为一条沟通记录" : "到项目详情「沟通记录」卡顶上的录音草稿里确认主题和要点，没问题就发出"}${停 ? "" : `；${r.purpose === "沟通" ? "没保存的" : "没发出的草稿"} ${草稿保留天} 天后自动删除`}`,
       link: `/projects/${r.projectId}?${r.purpose === "沟通" ? "frec" : "crec"}=${r.id}`,
       key: `coach-rec-ready:${r.id}:${分钟()}`,
     });

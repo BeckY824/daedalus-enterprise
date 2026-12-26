@@ -119,6 +119,24 @@ export default 看别人时收(function StartCard({ 自己服务器 = false, 去
           </p>
         )}
         <div className="start-a">
+          {能新建 && (
+            <Button icon={<PlusOutlined />} onClick={() => router.push("/customers?new=1")}>
+              手动录一位
+            </Button>
+          )}
+          {/* 主按钮是「粘」：它比手敲快一个量级，而这一屏的人手上多半有一段微信记录 */}
+          <Button
+            type={能灌演示 || 去导入 ? "default" : "primary"}
+            icon={<SnippetsOutlined />}
+            onClick={() => router.push("/customers?import=paste")}
+          >
+            粘一段聊天
+          </Button>
+          {去导入 && (
+            <Button type="primary" icon={<ImportOutlined />} onClick={() => router.push("/settings?tab=enterprise")}>
+              导入{b.customer}数据
+            </Button>
+          )}
           {能灌演示 && (
             <Button
               type="primary"
@@ -137,24 +155,6 @@ export default 看别人时收(function StartCard({ 自己服务器 = false, 去
             </Button>
           )}
           {灌错 && <span className="home-start-err" role="alert">{灌错}</span>}
-          {去导入 && (
-            <Button type="primary" icon={<ImportOutlined />} onClick={() => router.push("/settings?tab=enterprise")}>
-              导入{b.customer}数据
-            </Button>
-          )}
-          {/* 主按钮是「粘」：它比手敲快一个量级，而这一屏的人手上多半有一段微信记录 */}
-          <Button
-            type={能灌演示 || 去导入 ? "default" : "primary"}
-            icon={<SnippetsOutlined />}
-            onClick={() => router.push("/customers?import=paste")}
-          >
-            粘一段聊天
-          </Button>
-          {能新建 && (
-            <Button icon={<PlusOutlined />} onClick={() => router.push("/customers?new=1")}>
-              手动录一位
-            </Button>
-          )}
         </div>
         {能灌演示 && <p className="start-note">不会覆盖已有业务数据</p>}
       </div>
@@ -196,15 +196,15 @@ function 企业版开始({ b, 管理员, 只看挡话, 能新建, 产品名, 去
         <div className="start-a">
           {管理员 ? (
             <>
-              <WhyOff why={只看挡话}><Button type="primary" icon={<ImportOutlined />} disabled={!!只看挡话} onClick={() => 去("/settings?tab=enterprise")}>
-                导入{b.customer}数据
-              </Button></WhyOff>
-              <Button icon={<TeamOutlined />} onClick={() => 去("/settings?tab=org")}>
-                组织架构
-              </Button>
               <Button icon={<SettingOutlined />} onClick={() => 去("/settings?tab=project")}>
                 项目规则
               </Button>
+              <Button icon={<TeamOutlined />} onClick={() => 去("/settings?tab=org")}>
+                组织架构
+              </Button>
+              <WhyOff why={只看挡话}><Button type="primary" icon={<ImportOutlined />} disabled={!!只看挡话} onClick={() => 去("/settings?tab=enterprise")}>
+                导入{b.customer}数据
+              </Button></WhyOff>
             </>
           ) : (
             能新建 && (

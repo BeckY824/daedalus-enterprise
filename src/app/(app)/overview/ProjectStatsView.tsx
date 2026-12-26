@@ -4,7 +4,9 @@ import { 瀑布最小柱, 千分 } from "./data-fmt";
 import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { useMemo, type ReactNode } from "react";
-import { Button, Card, Row, Col, Table, Tooltip, Typography } from "antd";
+import { Button, Row, Col, Table, Tooltip } from "antd";
+import Section from "@/components/kit/Section";
+import { InfoTip } from "@/components/SchemeC";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import type { EChartsCoreOption } from "echarts/core";
@@ -120,7 +122,7 @@ function useOwnerFold(总: number) {
           set全开(!全开);
           if (!收起) return;
           // 收起后多的行藏掉，按钮跟着往上跑（390 / 1366 实操跑出视口约 560）：这张卡的顶在视口上方就滚回来
-          const 卡 = e.currentTarget.closest(".ant-card");
+          const 卡 = e.currentTarget.closest(".rv-blk");
           requestAnimationFrame(() => {
             if (卡 && 卡.getBoundingClientRect().top < 0) 卡.scrollIntoView({ block: "start", behavior: 滚法() });
           });
@@ -129,14 +131,22 @@ function useOwnerFold(总: number) {
         {全开 ? "收起" : `展开全部 ${总} 人`}
       </Button>
     ) : null,
-    题: (名: string) => <span className="section-title">{名}<span className="card-count">（{总}）</span></span>,
   };
+}
+
+/** 纸上的一块（不套框）：小标题 + ⓘ 说明，内容直接写 */
+function 块({ 题, 说, 数, children }: { 题: string; 说: string; 数?: number; children: ReactNode }) {
+  return (
+    <div className="rv-blk">
+      <Section 标题={<>{题} <InfoTip text={说} label={`${题}说明`} /></>} 数={数}>{children}</Section>
+    </div>
+  );
 }
 
 /** 漏斗（矮）和线索瀑布并排一行（P15）；1280 以下（xl 以下）上下摆，各占一整行 */
 function 漏斗与瀑布({ 数, 漏斗说明, 瀑布说明, 空, 脚 }: { 数: { 漏斗: 项目现在["漏斗"]; 线索节点: 项目现在["线索节点"]; 线索转商机: number }; 漏斗说明: string; 瀑布说明: string; 空: { title: string; hint: string }; 脚?: ReactNode }) {
   return (
-    <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+    <Row gutter={[32, 24]} className="rv-pair">
       <Col xs={24} xl={12}>
         <ProjectFunnel 矮 漏斗={数.漏斗} 说明={漏斗说明} 空={空} 脚={脚} />
       </Col>
@@ -224,13 +234,12 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
   ];
 
   return (
-    <>
+    <div className="rv-sheet">
       <口径胶囊 外币={数.外币} 本位币={本位币} 说="进行中的项目" 已排除={已排除历史导入} />
       <已含培育提示 有={数.已含原潜客培育} />
       {概况 && <复盘概况排 数={概况.概况} 起算={起算} 本位币={本位币} 不算={`${字典.出口们.商机[1].叫法} / ${字典.出口们.线索[1].叫法}`} />}
       <KPI排
-        名="各阶段"
-        列={4}
+        名="阶段"
         格们={[
           { k: "新线索", 值: 千分(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的；不含公海里的、仅记录用的和历史导入隐藏的，含待认领", 小: "进行中的，不含公海和仅记录用的", 去: 在跟链("/leads") },
           { k: "商机阶段", 值: 千分(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}${待核旁注(数.待核.商机) && `，${待核旁注(数.待核.商机)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span>{数.待核.商机 > 0 && ` · ${待核旁注(数.待核.商机)}`}</>, 去: 在跟链("/projects?phase=商机") },
@@ -249,19 +258,19 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
         脚={已结束字}
       />
 
-      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+      <Row gutter={[32, 24]}>
         <Col xs={24} xxl={单人 ? 24 : 12}>
-          <Card className="rb-mod-card" title={<span className="section-title">各进程的项目</span>} extra={<Typography.Text type="secondary" style={{ fontSize: 13 }}>只数进行中的</Typography.Text>}>
+          <块 题="各进程的项目" 说="只数进行中的">
             {有项目 ? (
               <Chart option={节点option} height={数.节点.length * 24 + 24} />
             ) : (
               <EmptyState title="还没有进行中的项目" hint="新建一条线索，或者从飞书 / Excel 导入，这里会按进程数出来。" demo={false} />
             )}
-          </Card>
+          </块>
         </Col>
         {!单人 && (
           <Col xs={24} xxl={12}>
-            <Card className="rb-mod-card" title={人表.题("按负责人")} extra={<Typography.Text type="secondary" style={{ fontSize: 13 }}>进行中的，公海里的不算</Typography.Text>} styles={{ body: { paddingTop: 8 } }}>
+            <块 题="按负责人" 数={数.按人.length} 说="进行中的，公海里的不算">
               <FlipRows>
               <Table<人行现在>
                 size="small"
@@ -277,15 +286,15 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
               />
               </FlipRows>
               {人表.钮}
-            </Card>
+            </块>
           </Col>
         )}
       </Row>
 
-      {概况 && <复盘提醒排 分布={概况.分布} 预警={概况.预警} 将回公海={概况.概况.将回公海} 不跟批次={!!批次} />}
+      {概况 && <复盘提醒排 分布={概况.分布} 预警={概况.预警} 将回公海={概况.概况.将回公海} 回收接管={概况.概况.回收接管} 不跟批次={!!批次} />}
 
       {客户 && <客户分布排 分布={客户} 不跟批次={!!批次} />}
-    </>
+    </div>
   );
 }
 
@@ -323,18 +332,17 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
     名字列((id) => 带批次(带汇总标(带统计起算(`/projects?ownerId=${encodeURIComponent(id)}`, 起算)), 批次)),
     数列("新建"), 数列("转商机", "转商机阶段"), 数列("转订单"), 数列("成功交付", "交付"),
     { title: "交付金额", dataIndex: "交付金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const,
-      sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number, r: 人行一段) => <><span className="nowrap" style={{ fontWeight: 500 }}>{money(v)}</span>{待核行(r.交付金额待核)}</> },
+      sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number, r: 人行一段) => <><span className="nowrap" style={{ fontWeight: 600 }}>{money(v)}</span>{待核行(r.交付金额待核)}</> },
     数列("没成", `${流失名} / ${丢单名}`),
     ...异常列们<人行一段>(异常数),
   ];
 
   return (
-    <>
+    <div className="rv-sheet">
       <口径胶囊 外币={数.外币} 本位币={本位币} 说="这一段交付的项目" 已排除={已排除历史导入} />
       <已含培育提示 有={数.已含原潜客培育} />
       <KPI排
         名="这一段"
-        列={4}
         格们={[
           { k: "新建项目", 值: 千分(t.新建), 数: t.新建, 注: `${段前}新建的，含已结束`, 小: `${段前}新建的，含已结束` },
           // 注不写进小字：小字已含「来回改只数一次」，注要是它的子串，悬停就会把注拿掉（ReviewSummary KPI排）
@@ -352,16 +360,16 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
         空={{ title: "这一段没有新建项目", hint: "漏斗从这段时间新建的项目往下数。换一个时间段看看。" }}
       />
 
-      <Card className="rb-mod-card" style={{ marginTop: 16 }} title={<span className="section-title">项目走势</span>} extra={<Typography.Text type="secondary" style={{ fontSize: 13 }}>一个项目来回改进程只数一次</Typography.Text>}>
+      <块 题="项目走势" 说="一个项目来回改进程只数一次">
         {有事 ? (
           <Chart option={趋势option} height={320} />
         ) : (
           <EmptyState title="这一段项目没有动静" hint="新建、转商机阶段、转订单、交付了，这里会按时间画出来。换一个时间段看看。" demo={false} />
         )}
-      </Card>
+      </块>
 
       {!单人 && (
-        <Card className="rb-mod-card" style={{ marginTop: 16 }} title={人表.题("按负责人")} extra={<Typography.Text type="secondary" style={{ fontSize: 13 }}>按项目现在的负责人算</Typography.Text>} styles={{ body: { paddingTop: 8 } }}>
+        <块 题="按负责人" 数={数.按人.length} 说="按项目现在的负责人算">
           <FlipRows>
           <Table<人行一段>
             size="small"
@@ -376,9 +384,8 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
           />
           </FlipRows>
           {人表.钮}
-        </Card>
+        </块>
       )}
-
-    </>
+    </div>
   );
 }

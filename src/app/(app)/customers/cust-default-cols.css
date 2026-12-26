@@ -21,3 +21,11 @@
 :root:root .list .ant-table-tbody > tr > td.dl-col-addrCountry,
 :root:root .list .ant-table-thead > tr > th.dl-col-salesOwnerName,
 :root:root .list .ant-table-tbody > tr > td.dl-col-salesOwnerName { padding-inline: 6px; }
+
+/* 只看星标、一条都没有（T-1120）：手机宽那张空表不带列宽、表头，只剩空状态那句，不能左右拖 */
+@media (max-width: 767px) {
+  /* antd 把表宽、min-width: 100% 写在行内样式里；max-width 行内没写，封到 100% 就够（min-width 同是 100%），表不超框也就拖不动 */
+  .cu-star-empty .ant-table-content > table { display: block; max-width: 100%; }
+  .cu-star-empty :is(colgroup, thead) { display: none; }
+  .cu-star-empty :is(tbody, tr.ant-table-placeholder, tr.ant-table-placeholder > td) { display: block; width: 100%; }
+}

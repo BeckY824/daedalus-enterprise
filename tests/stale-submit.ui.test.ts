@@ -164,7 +164,7 @@ it("后台自己发的请求撞上：只亮平时那条横幅，不说「再提�
     await page.evaluate(() => (window as unknown as { __轮询: () => Promise<void> }).__轮询());
     await 条(page).waitFor();
     expect(await 条(page).getAttribute("role")).toBe("status");
-    expect(await 条(page).innerText()).toContain("系统刚更新了，刷新一下再继续");
+    expect(await 条(page).innerText()).toContain(有新版本话);
   } finally { await page.close(); }
 });
 
@@ -250,7 +250,7 @@ it("通知铃：刚点过按钮、自动问那一下撞上，只走原横幅；�
       await page.getByRole("button", { name: "不带字的动作" }).click();
       回.铃旧 = true;
       // 切回标签页和每分钟那次走的是同一个「问」
-      if (点开) await page.getByRole("button", { name: /^通知/ }).first().click();
+      if (点开) await page.getByRole("button", { name: /^消息/ }).first().click();
       else await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
       await 是原横幅(page);
     } finally { await page.close(); }

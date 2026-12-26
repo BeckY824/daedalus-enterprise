@@ -1,3 +1,4 @@
+import { 名字打码器, 名字打码页, 认不出也打 } from "@/lib/enterprise/name-mask";
 import { 设置页两道拦 } from "@/lib/project/finance-board/settings";
 import { 到期提前天数键, 催验收天数键 } from "@/lib/project/finance-board/due-remind";
 import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
@@ -5,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { requireUser } from "@/lib/auth";
 import SettingsView from "./SettingsView";
+import { 系统管理员提供 } from "./ProfileTab";
 import { 我的机器 } from "./actions";
 import { describeLlmConfig } from "@/lib/llm";
 import { getBusiness } from "@/lib/business";
@@ -18,6 +20,7 @@ import { 冷项目新口径开着, 冷项目新口径说明 } from "@/lib/enterp
 import { 读本人接收 } from "@/lib/enterprise/receive-self";
 import { 停表开着 } from "@/lib/enterprise/stop-clock-settings";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
+import { 不渲染设置项 } from "@/lib/enterprise/settings-not-rendered";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 免打扰key, 规整免打扰 } from "@/lib/enterprise/quiet-hours";
@@ -27,6 +30,7 @@ import { 市场判定开着 } from "@/lib/enterprise/market-judge";
 import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
+import { 公海评级开着 } from "@/lib/enterprise/pool-rating-db";
 import { 新建限角色开着 } from "@/lib/enterprise/create-roles-switch";
 import { 教练范围开关key, 教练范围名单key, 解教练范围名单 } from "@/lib/enterprise/coach-scope";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
@@ -128,7 +132,7 @@ async function 设置页财务板块() {
   return { 财务两道拦: { ...两.财务两道拦, 天数: { 到期: await 天(到期提前天数键, 7), 验收: await 天(催验收天数键, 15) }, 识别开: 发票识别开着() } };
 }
 
-export default async function SettingsBody() {
+async function SettingsBody() {
   const me = await requireUser();
 
   /**
@@ -223,6 +227,7 @@ export default async function SettingsBody() {
   const 拦截记录读 = 销管看日志 ? 读必填拦截记录(日志范围) : null;
 
   // 项目模式（团队版 1a）开着才多一栏：组员角色字典、异常类别字典
+  const 企业 = 企业版();
   const 项目设置底读 = business.projectMode && !只个人
     ? Promise.all([
         角色字典(),
@@ -230,16 +235,16 @@ export default async function SettingsBody() {
         异常类别字典(),
         prisma.project.groupBy({ by: ["exceptionCategoryId"], where: { exceptionCategoryId: { not: null } }, _count: { _all: true } }),
         // 组织规则只企业版有：别的版本不读、卡片不出
-        企业版() ? 读组织规则() : null,
-        企业版() ? 读卡点默认() : null,
+        企业 ? 读组织规则() : null,
+        企业 ? 读卡点默认() : null,
         // 卡点（11-01 B6–B9）：阻碍原因字典、按业务角色的两个开关；只有总管理员（业务角色）能改
-        企业版() ? 原因字典() : null,
-        企业版() ? 读卡点角色开关() : null,
-        企业版() ? 卡点权限(me).then((x) => x.能管) : false,
+        企业 ? 原因字典() : null,
+        企业 ? 读卡点角色开关() : null,
+        企业 ? 卡点权限(me).then((x) => x.能管) : false,
         // 每人手上的线索 / 商机项目数，直接用 lib/project/db.ts 持有数 那份条件（算持有：排待分配、仅记录用的）
-        !企业版() ? [] : prisma.project.groupBy({ by: ["ownerId"], where: 算持有(), _count: { _all: true } }),
+        !企业 ? [] : prisma.project.groupBy({ by: ["ownerId"], where: 算持有(), _count: { _all: true } }),
         // 提成比例 A / B 只企业版有：别的版本不读、卡片不出
-        企业版() ? 读提成比例() : null,
+        企业 ? 读提成比例() : null,
       ]).then(([角色, 用量, 类别, 类别用量, 组织规则, 卡点默认, 卡点原因, 卡点开关, 能改卡点, 持有, 提成比例]) => {
         const 用 = new Map(用量.map((x) => [x.roleId, x._count._all]));
         const 类别用 = new Map(类别用量.map((x) => [x.exceptionCategoryId, x._count._all]));
@@ -328,7 +333,7 @@ export default async function SettingsBody() {
     org ? 读统计起算日() : undefined,
   ]);
   const 功能开关 = org && 可改 && 粘贴现
-    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), pool_by_line: await 公海按线开着(), create_roles: await 新建限角色开着(), coach_scope: (await getSetting<boolean>(教练范围开关key)) === true, stop_clock: await 停表开着(), ...粘贴现.值 }
+    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), pool_by_line: await 公海按线开着(), pool_rating: await 公海评级开着(), create_roles: await 新建限角色开着(), coach_scope: (await getSetting<boolean>(教练范围开关key)) === true, stop_clock: await 停表开着(), ...粘贴现.值 }
     : null;
   const 教练范围名单值 = 功能开关 ? Object.fromEntries(解教练范围名单(JSON.stringify(await getSetting<unknown>(教练范围名单key)))) : undefined;
   // 列表默认显示列（1214A）：设置缓存里读，不另查库；只在要出组织架构那一栏时读
@@ -462,14 +467,16 @@ export default async function SettingsBody() {
     ? { 预览: 预览回退Action, 执行: 回退上一版Action, 不能回: await 读上一版().then((r) => (r.ok ? undefined : r.原因), () => undefined) }
     : undefined;
 
+  const 打 = await 名字打码器(me.id); // 摘要、明细是整句话，整页打码认不出（T-1099）
+  const 认人 = (l: (typeof logs)[number]) => (["Customer", "Project", "Contact"].includes(l.entity) ? l.entityId : null); // 别的编号认不出是哪位客户
   const 成日志行 = (l: (typeof logs)[number]) => ({
     id: l.id,
     at: l.at.toISOString(),
     userName: l.userName,
     action: l.action,
     entity: l.entity,
-    summary: 操作日志显示(l.summary),
-    detail: l.detail,
+    summary: 认不出也打(打, 操作日志显示(l.summary), 认人(l)),
+    detail: 认不出也打(打, l.detail, 认人(l)),
   });
 
   // 成员月上限（二阶段 8.2）：只有点数计量开着（授权写了点数，只有企业版会有授权）才下发，c2 现状（没授权）不出这一列
@@ -482,10 +489,13 @@ export default async function SettingsBody() {
     ? { ...(await 读本人接收(me.id)), 管理员暂停: !!(await 我的回收暂停(me.id)) }
     : null;
   const 接收档 = 接收设置 && (await 停表开着()) ? { 付费: 接收日历开着(), 今天: 北京日(接收现在()) } : null;
+  const 不渲染项 = await 不渲染设置项(企业版(), 可看 && !只读);
   return (
+    <系统管理员提供 值={范围.身份 === "系统管理员"}>
     <SettingsView
       接收设置={接收设置}
       接收档={接收档}
+      不渲染项={不渲染项}
       财务提成比例={财务提成比例}
       项目设置={项目设置 && { ...项目设置, ...(财务板块开着() && { 财务板块开: true }), 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 能配每人提成比例: !!项目设置.提成比例 && 能配每人提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       企业选项块={企业选项块}
@@ -558,5 +568,8 @@ export default async function SettingsBody() {
         ...(无效数们 ? { 无效跟进数: 无效数们.get(u.id) ?? 0 } : {}),
       }))}
     />
+    </系统管理员提供>
   );
 }
+
+export default 名字打码页(SettingsBody);

@@ -1,3 +1,4 @@
+import { 名字打码页 } from "@/lib/enterprise/name-mask";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
  * 只读身份（只读管理员、销售教练、设了「只看某人」；切换视图在看别人由界面按 useViewAs 判）：列表照常、按钮置灰写原因（P-界面-67），
  * 服务端 merge-request.ts 只读身份 本来就拦
  */
-export default async function MergeRequestsPage() {
+async function MergeRequestsPage() {
   const me = await requireUser();
   if (!企业版()) notFound();
   const org = await 权限组织();
@@ -26,3 +27,5 @@ export default async function MergeRequestsPage() {
   const [等我, 我发起, 项目等我, 项目我发起, 可作废] = await Promise.all([等我同意的合并申请(), 我发起的合并申请(), 等我确认的跨并申请(), 我发起的跨并申请(), 待确认的跨并申请们()]);
   return <MergeRequestsView 等我={等我} 我发起={我发起} 我={me.id} 只读原因={只读原因} 项目区={<ProjectMergeRequests 等我={项目等我} 我发起={项目我发起} 可作废={可作废.filter((r) => !项目等我.some((x) => x.id === r.id))} 只读原因={只读原因} />} />;
 }
+
+export default 名字打码页(MergeRequestsPage);

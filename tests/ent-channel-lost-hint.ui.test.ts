@@ -20,8 +20,9 @@ const plugin: Plugin = { name: "chan-period-boundaries", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   // 抽屉换成一块牌子：只看它拿到的是哪一档的数、标题写哪一段
-  stub(/^\.\/ChannelDrawer$/, "export default function D(p){return <div data-testid='drawer-stub'>{(p.时段名??'全部')+'|'+String(p.row.统计?.关联线索??'空')}</div>}");
-  stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,listChannelFunnel=f;`);
+  // 只有 #drawer 那条挂真抽屉
+  stub(/^\.\/ChannelDrawer$/, "import Real from '@/app/(app)/channels/ChannelDrawer';export default function D(p){return location.hash==='#drawer'?<Real {...p}/>:<div data-testid='drawer-stub'>{(p.时段名??'全部')+'|'+String(p.row.统计?.关联线索??'空')}</div>}");
+  stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f,listChannelFunnel=f,addChannelInvest=f,deleteChannelInvest=f;export const listChannelInvests=async()=>({ok:true,rows:[],能录:false});`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -66,7 +67,7 @@ const 列字 = async (page: Page, 名: string) => {
   const i = 表头.findIndex((t) => t.replace("?", "").trim() === 名);
   return page.locator(".chan-list .ant-table-tbody tr.ant-table-row").evaluateAll((trs, i) => trs.map((tr) => (tr.children[i] as HTMLElement).innerText.replace(/\s+/g, " ").trim()), i);
 };
-const 档 = (page: Page, 名: string) => page.locator("[aria-label='统计周期']").getByText(名, { exact: true });
+const 档 = (page: Page, 名: string) => page.locator(".page-head [aria-label='统计周期']").getByText(名, { exact: true });
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 it("筛选标签叫渠道负责人：外露下拉、选了值的标签都带「渠道负责人」，不再有光秃秃的「负责人」", async () => {
@@ -106,7 +107,7 @@ it("关联线索格旁写「不含已流失 N 条」，0 条不写；总线索�
   const { page, errors } = await open(1280);
   try {
     expect(await 列字(page, "关联线索")).toEqual(["41 不含已流失 12 条", "— 不含已流失 1 条", "5"]);
-    const 总 = page.locator(".chan-dash-k", { hasText: "总线索" }).locator(".chan-dash-eq");
+    const 总 = page.getByTestId("chan-k-lead").locator(".chan-dash-eq");
     expect(await 总.innerText()).toBe("= 关联线索 46 + 已流失 13 + 已转商机/订单 0");
     await 档(page, "本月").click();
     await expect.poll(() => 列字(page, "关联线索")).toEqual(["7 不含已流失 3 条", "—", "2"]);
@@ -117,11 +118,25 @@ it("关联线索格旁写「不含已流失 N 条」，0 条不写；总线索�
   } finally { await page.close(); }
 });
 
+it("抽屉「还没填」不写子渠道（留空就是单一入口）", async () => {
+  // 整行、名字两条路都要开得出抽屉
+  for (const 点处 of [".chan-name", "tr.ant-table-row > td:last-child"]) {
+    const { page, errors } = await open(1280, "#drawer");
+    try {
+      await page.locator(`.chan-list .ant-table-tbody ${点处}`).first().click();
+      const 空项 = page.locator(".chan-drawer-blank");
+      expect(await 空项.innerText()).toContain("运营策略");
+      expect(await 空项.innerText()).not.toContain("子渠道");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
 it("没有已流失的：格子旁、总线索小字都不写", async () => {
   const { page, errors } = await open(1280, "#nolost");
   try {
     expect(await 列字(page, "关联线索")).toEqual(["41", "—", "5"]);
-    expect(await page.locator(".chan-dash-k", { hasText: "总线索" }).locator(".chan-dash-eq").innerText()).toContain("已流失 0");
+    expect(await page.getByTestId("chan-k-lead").locator(".chan-dash-eq").innerText()).toContain("已流失 0");
     expect(await page.locator(".chan-lost-note").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }

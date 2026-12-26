@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Modal } from "antd";
 import { useFormDraft } from "@/components/FormDraft";
 import type { 已传凭证 } from "@/components/InvalidProofUpload";
@@ -25,6 +25,9 @@ export default function ProxyJudgeRow({ projectId, 代判, on判成 }: { project
   const [件, set件] = useState<无效框件 | null>(null);
   const [原因, set原因] = useState<string | null>(null);
   const [凭证, set凭证] = useState<已传凭证 | null>(null);
+  // 同 InvalidProofUpload 的 useBoxGen；这里不从那边引值，不把上传控件带进首屏包
+  const 框代 = useRef(0);
+  useLayoutEffect(() => () => { 框代.current++; }, [开]);
   const [说明, set说明] = useState("");
   // 键和项目页那个框同一个：在那边打了没交的，这里也带得回
   const 稿 = useFormDraft({
@@ -80,6 +83,7 @@ export default function ProxyJudgeRow({ projectId, 代判, on判成 }: { project
       >
         {稿.提示}
         {件 && <件.ProxyInvalidBody
+          框代={框代}
           projectId={projectId} 称={代判.称} 选项={代判.原因选项} 原因字数上限={代判.原因字数上限} 忙={忙}
           原因={原因} set原因={set原因} 凭证={凭证} set凭证={set凭证} 说明={说明} set说明={set说明}
           传不了={代判.能传凭证 ? undefined : "这个原因要有客户终止的佐证。凭证只有能改这个项目的人能传，你这里传不了：负责人最近一条沟通带了附件就能直接判；没带的，请负责人补一条带附件的沟通再判，或换一个符合实际的原因。"}

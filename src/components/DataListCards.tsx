@@ -1,9 +1,10 @@
 "use client";
 
-import { isValidElement, type ReactNode } from "react";
-import { Button, Checkbox, Dropdown } from "antd";
+import { isValidElement, useState, type ReactNode } from "react";
+import { Button, Checkbox, Dropdown, Tooltip } from "antd";
 import { SwapOutlined } from "@ant-design/icons";
 import { 列显示名 } from "@/lib/col-label";
+import { InfoTip } from "./SchemeC";
 import { 下一序, type 排序态 } from "@/lib/sort-cycle";
 import type { TableProps } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
@@ -17,7 +18,7 @@ export type 卡格<T> = string | ((r: T) => ReactNode);
 export type 手机卡<T> = {
   前?: 卡格<T>; 名: 卡格<T>; 节点?: 卡格<T>; 负责人?: 卡格<T>; 跟进?: 卡格<T>; 操作?: 卡格<T>;
   /** 再往下一行一项；标 空 = 分配这类按钮：不带小字、这格没东西整行不画、勾选态不画 */
-  附?: { 标: string; 格: 卡格<T> }[];
+  附?: { 标: string; 格: 卡格<T>; /** 表头上那份口径说明：「展开全部」后在小字旁摆 ⓘ */ 说明?: ReactNode; /** 收在卡片底部「展开全部」后面 */ 收?: boolean; /** 这一格是「—」就整行不画（联系人：多数人只填了一两项） */ 空不画?: boolean }[];
   /** 批量条「N 位已选」里的量词，不写 = 位 */
   单位?: string;
   /** 「负责人」那一格放的不是负责人（我待跟的：原定那句），不带「负责人」小字 */
@@ -27,6 +28,31 @@ export type 手机卡<T> = {
 };
 
 export const 列键 = <T,>(c: 列定义<T>) => String(c.key ?? c.dataIndex);
+
+/** 表头里挂的那个 Tooltip 的话（口径说明）；没挂 = 没有 */
+function 取说明(n: ReactNode): ReactNode {
+  if (Array.isArray(n)) return n.map(取说明).find(Boolean);
+  if (!isValidElement<{ title?: ReactNode; children?: ReactNode }>(n)) return undefined;
+  return n.type === Tooltip ? n.props.title : 取说明(n.props.children);
+}
+
+/**
+ * 表格的每一列都上卡片（联系人、开票、渠道、重复客户处理）：名 / 节点 / 操作摆第一行，其余按列序一项一行、小字写列名；
+ * 键是 act / op 的操作列不带小字，排最后。hidden 的列照样不画。以后加列，手机上自动跟着有。
+ * 收默认藏（渠道，字段太多）：电脑默认收着的列（默认: false）收在「展开全部」后面，操作列照旧在外面
+ */
+export function 全列手机卡<T>(列: 列定义<T>[], { 收默认藏, 空不画, ...头 }: Pick<手机卡<T>, "名" | "节点" | "操作" | "单位"> & { 收默认藏?: boolean; 空不画?: boolean }, 已摆: string[] = []): 手机卡<T> {
+  const 摆了 = [头.名, 头.节点, 头.操作, ...已摆].filter((x): x is string => typeof x === "string");
+  const 是操作 = (k: string) => k === "act" || k === "op";
+  const 余 = 列.filter((c) => !c.hidden && !摆了.includes(列键(c)));
+  return {
+    ...头,
+    附: [...余.filter((c) => !是操作(列键(c))), ...余.filter((c) => 是操作(列键(c)))].map((c) => ({ 标: 是操作(列键(c)) ? "" : 列显示名(c), 格: 列键(c), 空不画, 收: 收默认藏 && c.默认 === false && !是操作(列键(c)), 说明: 收默认藏 ? 取说明(c.title as ReactNode) : undefined })),
+  };
+}
+
+/** 这一格画出来就是个「—」（字，或只包着它的一层标签） */
+const 是空显 = (v: ReactNode) => (isValidElement<{ children?: ReactNode }>(v) ? v.props.children : v) === "—";
 
 /** 按列的 dataIndex 取这一行的原值，同 antd 表格：数组是一层层往里取的路径，不是拼成一个键 */
 function 取原值(r: object, 键: 列定义<object>["dataIndex"]): unknown {
@@ -49,7 +75,9 @@ export function 行名(r: object): string | null {
  * 卡片上方那一行：全选本页 / 排序 / 选择。卡片没有表头也没有「列」键，排序从全部列里取可排的（默认收起的列也能排；
  * 权限上不给看的列页面本来就不放进 列 里）；和表头同一份 sort 参数、同一个三态循环（lib/sort-cycle）
  */
-export function DataListCardBar<T>({ 列, 排序, 勾选 }: {
+export function DataListCardBar<T>({ 列, 排序, 勾选, 图标 = false }: {
+  /** 排序钮只留图标（和搜索同一行时） */
+  图标?: boolean;
   列: 列定义<T>[];
   排序?: (key: string, order: SortOrder) => void;
   勾选?: { 开: boolean; 全勾: boolean; 跨页: boolean; 能全选: boolean; 切本页: () => void; 进: () => void; 退: () => void };
@@ -77,7 +105,7 @@ export function DataListCardBar<T>({ 列, 排序, 勾选 }: {
             },
           }}
         >
-          <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{名}</Button>
+          <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{图标 ? null : 名}</Button>
         </Dropdown>
       )}
       {勾选 && <Button size="small" autoInsertSpace={false} onClick={勾选.开 ? 勾选.退 : 勾选.进}>{勾选.开 ? "取消" : "选择"}</Button>}
@@ -98,6 +126,7 @@ export default function DataListCards<T extends { id: string }>({ 行, 卡: 手�
   /** 给了 = 勾选态 */
   勾选?: { 选中: string[]; 不可勾?: (r: T) => boolean; 切: (id: string) => void };
 }) {
+  const [展开的卡, set展开的卡] = useState<string[]>([]);
   return (
     <ul className="dl-cards" data-testid="dl-cards">
       {行.map((r) => {
@@ -119,6 +148,15 @@ export default function DataListCards<T extends { id: string }>({ 行, 卡: 手�
         const 展开格 = 展开?.expandedRowKeys?.includes(r.id) ? 展开.expandedRowRender?.(r, 0, 0, true) : null;
         const 勾中 = !!勾选?.选中.includes(r.id);
         const 禁 = !!勾选?.不可勾?.(r);
+        const 附格 = (x: NonNullable<手机卡<T>["附"]>[number], i: number) => {
+          if (!x.标 && 勾选) return null;
+          const v = x.标 ? 值(x.格) : 格(x.格, 0);
+          if (x.空不画 && x.标 && 是空显(v)) return null;
+          return v === null || v === undefined || v === "" ? null : <div key={i} className="dl-card-extra">{x.标 && <i>{x.标}{展了 && x.说明 ? <InfoTip text={x.说明} label={`${x.标}说明`} /> : null}</i>}{v}</div>;
+        };
+        const 全部附 = 手机卡.附 ?? [];
+        const 有收 = 全部附.some((x) => x.收);
+        const 展了 = 展开的卡.includes(r.id);
         const 内容 = (
           <>
             <div className="dl-card-top">
@@ -131,12 +169,15 @@ export default function DataListCards<T extends { id: string }>({ 行, 卡: 手�
               {手机卡.负责人 !== undefined && <span className={手机卡.负责人无标 ? "dl-card-owner dl-card-due" : "dl-card-owner"}>{!手机卡.负责人无标 && <i>负责人</i>}{值(手机卡.负责人)}</span>}
               {手机卡.跟进 !== undefined && <span className="dl-card-follow"><i>最近跟进</i>{值(手机卡.跟进)}</span>}
             </div>
-            {手机卡.附?.map((x, i) => {
-              if (!x.标 && 勾选) return null;
-              const v = x.标 ? 值(x.格) : 格(x.格, 0);
-              return v === null || v === undefined || v === "" ? null : <div key={i} className="dl-card-extra">{x.标 && <i>{x.标}</i>}{v}</div>;
-            })}
+            {全部附.map((x, i) => (x.收 ? null : 附格(x, i)))}
+            {展了 && 全部附.map((x, i) => (x.收 ? 附格(x, i) : null))}
             {展开格 && <div className="dl-card-sub">{展开格}</div>}
+            {有收 && !勾选 && (
+              <Button type="link" className="dl-card-more" aria-expanded={展了}
+                onClick={() => set展开的卡((s) => (展了 ? s.filter((id) => id !== r.id) : [...s, r.id]))}>
+                {展了 ? "收起" : "展开全部"}
+              </Button>
+            )}
           </>
         );
         /* 勾选态：整张卡就是一个勾选框，里面的链接、按钮一律不可点（inert），点哪儿都是勾 / 取消 */

@@ -1,5 +1,5 @@
 /**
- * 主管工作台的开关和触发规则设置（二阶段 6.3，E-1201 第二条）。存 Setting 表，不加迁移：
+ * 销售管理工作台的开关和触发规则设置（二阶段 6.3，E-1201 第二条）。存 Setting 表，不加迁移：
  *   enterprise.cap.coach-desk  整个功能开关 = 能力 key「coach-desk」（lib/capability-data.ts，新增类、现状放行、默认关；与话术库的开关分开）。
  *                              读用 新功能开着()（企业版 + 授权层 + 显式 true），写用 写能力开关()。关 = 页面 404、左栏不出现、动作不收
  *   coach.desk.rules.v1  五条触发规则 { 键: { 开, 天数 } }；没存 / 缺哪条补哪条默认（coach-desk-rules.ts）
@@ -64,7 +64,7 @@ export async function 设教练台开关(me: 人, 开: unknown): Promise<结果>
   const 旧 = await 教练台开着();
   if (旧 !== 开) {
     await 写能力开关(能力表.主管工作台, 开);
-    await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 能力键前缀 + 开关键, summary: `主管工作台${开 ? "打开" : "关闭"}`, detail: { 前: 旧, 后: 开 } });
+    await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 能力键前缀 + 开关键, summary: `销售管理工作台${开 ? "打开" : "关闭"}`, detail: { 前: 旧, 后: 开 } });
   }
   return { ok: true, 概况: await 概况of(me) };
 }
@@ -81,7 +81,7 @@ export async function 设触发配置(me: 人, 交来: unknown): Promise<结果>
     await setSetting(配置键, 新.配置);
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 配置键,
-      summary: `主管工作台触发规则改了：${改的.map((k) => `${触发名[k]} ${旧[k].开 ? "开" : "关"}${旧[k].天数}天 → ${新.配置[k].开 ? "开" : "关"}${新.配置[k].天数}天`).join("；")}`,
+      summary: `销售管理工作台触发规则改了：${改的.map((k) => `${触发名[k]} ${旧[k].开 ? "开" : "关"}${旧[k].天数}天 → ${新.配置[k].开 ? "开" : "关"}${新.配置[k].天数}天`).join("；")}`,
       detail: { 前: 旧, 后: 新.配置 },
     });
   }

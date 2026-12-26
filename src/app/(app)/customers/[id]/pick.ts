@@ -15,6 +15,7 @@ import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名�
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 // 附注里的号：企业版客户没有电话（E-260），取主联系人的第一个号
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
+import { 名字打过码 } from "@/lib/enterprise/name-mask";
 import { 分段查 } from "@/lib/sql-chunk";
 
 /**
@@ -31,7 +32,7 @@ export type 可挑客户 = { id: string; name: string; 附注: string | null };
  * 按名字 / 公司 / 电话搜，走服务端：客户可能上千，不能一打开就把全表拉进下拉。
  * 没输字时给最近跟进过的几位——多半就是要记的那一位。
  */
-export async function 搜客户(关键词: string): Promise<可挑客户[]> {
+async function 搜客户未打码(关键词: string): Promise<可挑客户[]> {
   const me = await requireUser();
   if (typeof 关键词 !== "string") return [];
   const 词 = 关键词.trim().slice(0, 50);
@@ -54,7 +55,7 @@ export async function 搜客户(关键词: string): Promise<可挑客户[]> {
 }
 
 /** 编辑已选客户时补回单个显示标签，仍经过租户/业务员限定及共享号码打码。 */
-export async function 取客户选项(id: string): Promise<可挑客户 | null> {
+async function 取客户选项未打码(id: string): Promise<可挑客户 | null> {
   const me = await requireUser();
   if (typeof id !== "string" || !id || id.length > 256) return null;
   const c = await prisma.customer.findUnique({ where: { id }, select: { ...显名列, school: true, phone: true, contacts: 主联系人号码选, pool: { select: { customerId: true } } } });
@@ -81,7 +82,7 @@ export type 客户近况 = {
 };
 
 /** 挑中一位之后取回来的东西：框里那行淡字，和跟进表单要的联系人、商机 */
-export async function 取客户近况(id: string): Promise<客户近况 | null> {
+async function 取客户近况未打码(id: string): Promise<客户近况 | null> {
   const me = await requireUser();
   // 企业版：上次跟进只取我看得到的项目上的（审核 11-18 权限 P1-5）
   const 可见 = typeof id === "string" && id ? await 客户跟进可见条件(me, id) : null;
@@ -120,4 +121,16 @@ export async function 取客户近况(id: string): Promise<客户近况 | null> 
     opportunities: c.opportunities,
     有WhatsApp: !!c.extra?.whatsapp?.trim(),
   };
+}
+
+export async function 搜客户(...a: Parameters<typeof 搜客户未打码>): ReturnType<typeof 搜客户未打码> {
+  return 名字打过码(await 搜客户未打码(...a));
+}
+
+export async function 取客户选项(...a: Parameters<typeof 取客户选项未打码>): ReturnType<typeof 取客户选项未打码> {
+  return 名字打过码(await 取客户选项未打码(...a));
+}
+
+export async function 取客户近况(...a: Parameters<typeof 取客户近况未打码>): ReturnType<typeof 取客户近况未打码> {
+  return 名字打过码(await 取客户近况未打码(...a));
 }

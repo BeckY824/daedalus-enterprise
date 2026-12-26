@@ -55,7 +55,7 @@ async function 打开(k: string): Promise<{ page: Page; errors: string[] }> {
 it("通知抽屉：点铃铛打开，Esc 收起（焦点不在抽屉里也一样）", async () => {
   const { page, errors } = await 打开("bell");
   try {
-    await page.getByRole("button", { name: /通知/ }).first().click();
+    await page.locator(".notice-bell").first().click();
     await page.locator(".notice-drawer.ant-drawer-open, .notice-drawer .ant-drawer-content").first().waitFor();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Escape");

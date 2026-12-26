@@ -1,6 +1,6 @@
 /**
  * 企业版首页驾驶舱，问过之后（10-31 改版 R1）：
- *   还没问（.cli-empty）：对话 2/3、右边四张卡照摆；
+ *   还没问（.cli-empty）：一列居中 760，四个数在框里横排（12-25 改版，原右侧一列）；
  *   问过之后：卡收起，对话铺满这一格，你的话贴着右边（右侧不再空一大片）；10-31 起对话套外框（.cli-frame），贴的是框里的右边；
  *   窄格（手机）问过之后卡也收起。
  *   HC-5（11-23）原「格宽 ≥1340 卡不收」已于 12-07 作废：任何宽度问过之后卡都收起。
@@ -15,11 +15,11 @@ let browser: Browser;
 beforeAll(async () => { browser = await chromium.launch(); }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
+const 条 = `<div class="home-cards"><a class="home-card">卡</a><a class="home-card">卡</a><a class="home-card">卡</a><a class="home-card">卡</a></div>`;
 const 页 = (空: boolean) => `<meta charset='utf-8'><main style="padding:24px">
   <div class="cli${空 ? " cli-empty" : ""}"><div class="cli-ck"><div class="cli-ck-g">
-    <div class="cli-col cli-frame"><div class="cli-log">${空 ? "" : `<div class="cli-turn"><div class="cli-user"><div class="cli-bubble">本月新增几个项目</div></div><div class="cli-a">回答</div></div>`}</div>
+    <div class="cli-col cli-frame">${空 ? `<div class="cli-welcome">问候${条}</div>` : `<div class="cli-log"><div class="cli-turn"><div class="cli-user"><div class="cli-bubble">本月新增几个项目</div></div><div class="cli-a">回答</div></div></div>${条}`}
       <div class="cli-composer"><div class="cli-input">输入</div></div></div>
-    <div class="home-cards"><a class="home-card">卡</a><a class="home-card">卡</a><a class="home-card">卡</a><a class="home-card">卡</a></div>
   </div></div></div></main>`;
 
 async function 打开(空: boolean, width: number): Promise<Page> {
@@ -39,12 +39,20 @@ async function 打开(空: boolean, width: number): Promise<Page> {
 }
 const 框 = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, w: r.width }; });
 
-it("还没问：对话 2/3，四张卡在右边", async () => {
+// 12-25 改版（用户选设计稿）：右侧一列卡收成框里横排一条，对话一列居中 760
+const 卡在框里一行 = async (page: Page) => {
+  const 格 = await 框(page, ".cli-ck-g"), 列 = await 框(page, ".cli-col"), 卡 = await 框(page, ".home-cards");
+  expect(列.w).toBeLessThanOrEqual(760);
+  expect(Math.abs((列.l - 格.l) - (格.r - 列.r))).toBeLessThan(2);
+  expect(卡.l).toBeGreaterThanOrEqual(列.l);
+  expect(卡.r).toBeLessThanOrEqual(列.r);
+  expect(new Set(await page.locator(".home-card").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))).size).toBe(1);
+};
+
+it("还没问：对话一列居中 760，四个数在框里横排一行", async () => {
   const page = await 打开(true, 1280);
   expect(await page.locator(".home-cards").isVisible()).toBe(true);
-  const 格 = await 框(page, ".cli-ck-g"), 列 = await 框(page, ".cli-col"), 卡 = await 框(page, ".home-cards");
-  expect(列.w).toBeLessThan(格.w * 0.7);
-  expect(卡.l).toBeGreaterThan(列.r);
+  await 卡在框里一行(page);
   await page.close();
 });
 
@@ -76,9 +84,10 @@ for (const 宽 of [1920, 2560, 1388, 1387]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.close();
   });
-  it(`还没问（视口 ${宽}）：卡照摆在右边`, async () => {
+  it(`还没问（视口 ${宽}）：一列居中，四个数横排`, async () => {
     const page = await 打开(true, 宽);
     expect(await page.locator(".home-cards").isVisible()).toBe(true);
+    await 卡在框里一行(page);
     await page.close();
   });
 }

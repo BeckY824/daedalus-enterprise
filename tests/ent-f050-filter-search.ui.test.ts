@@ -329,7 +329,7 @@ it("再点选择框自己收起；点外面收起", async () => {
   await expect.poll(() => 弹层(page).count()).toBe(0);
   await 框.click();
   await 弹搜(page).waitFor();
-  await page.getByText("气泡锚点").click();
+  await page.mouse.click(5, page.viewportSize()!.height - 5); // 点空白角：弹层会盖住锚点字，机器忙时点不到
   await expect.poll(() => 弹层(page).count()).toBe(0);
   expect(errors).toEqual([]);
   await page.context().close();

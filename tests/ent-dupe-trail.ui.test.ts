@@ -139,7 +139,7 @@ for (const w of [390, 768, 1280, 1536]) {
 
 it("开关关 / 没权限时不渲染：页面只在「开关开着且能看」才读台账、才传卡；数据为空就不摆（口径待 Even 定，当前＝系统管理员 / 负责人 / 直属上级）", () => {
   const 页 = readFileSync(path.resolve("src/app/(app)/customers/[id]/page.tsx"), "utf8");
-  expect(页).toContain("企 && 查重留痕卡开着() && 能看留痕卡(me, 组织, customer) ? await 读留痕卡(customer.id) : null");
+  expect(页).toContain("企 && 查重留痕卡开着() && 能看留痕卡(me, 组织, customer) ? await 计(\"查重留痕\", 读留痕卡(customer.id)) : null");
   expect(页).toContain("查重留痕={留痕卡 ? <DupeTrailCard 数据={留痕卡} /> : null}");
 });
 

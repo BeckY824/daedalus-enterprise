@@ -310,7 +310,9 @@ it("粘贴询盘邮件（第二期）：粘原文当场认出发件人 / IP / �
     "SPF 通过、DKIM 通过",
     "+971 4 123 4567",
   ]);
-  expect(await page.textContent(".mp-note")).toContain("原文不上传");
+  // UI-1226-己：说明并成一行淡字、只留主钮（关用右上角），识别结果直接列在下面不套框
+  expect(await page.textContent(".mp-help")).toContain("原文不上传");
+  expect(await page.getByRole("button", { name: /^取\s*消$/ }).count()).toBe(0);
   await page.setViewportSize({ width: 380, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= 380)).toBe(true);
   await 带上.click();

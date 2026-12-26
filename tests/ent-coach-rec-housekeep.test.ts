@@ -59,6 +59,7 @@ import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore";
 import { 录音根, 录音目录 } from "@/lib/enterprise/coach-rec-store";
 import { 放弃没发出的录音, 进公海关主题 } from "@/lib/project/pool-owner";
 import { 录音整理好了通知 } from "@/lib/enterprise/notice-sources";
+import { 超时录音收起通知 } from "@/lib/enterprise/coach-rec-notice";
 import { 读转写设置 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
@@ -586,6 +587,41 @@ describe("容量闸、通知、到期于", () => {
     const 们 = await 我的录音草稿({ id: 人.教练 }, 项目);
     expect(们.find((x) => x.id === a.id)?.到期于).toBe(new Date(起.getTime() + 7 * 天).toISOString());
     expect(们.find((x) => x.status === "转写中")?.到期于).toBeUndefined();
+  });
+});
+
+describe("停用清理开着时给人看的字（E-1633）", () => {
+  const 停 = () => raw.setting.create({ data: { key: "enterprise.coachRec.keepOld", value: "1" } });
+  it("「整理好了」通知不写几天后删", async () => {
+    await 开关(true);
+    await 停();
+    const a = await 一条({ status: "待确认", endedAt: new Date(定钟) });
+    await 录音整理好了通知(人.教练, { id: a.id, projectId: 项目 });
+    const 文 = (await 通知们(人.教练))[0].body;
+    expect(文).toContain("确认主题和要点");
+    expect(文).not.toContain("删除");
+  });
+  it("草稿不带到期于", async () => {
+    await 开关(true);
+    await 停();
+    拨钟(定钟);
+    const a = await 一条({ status: "待确认", endedAt: new Date(定钟 - 天) });
+    const 那条 = (await 我的录音草稿({ id: 人.教练 }, 项目)).find((d) => d.id === a.id);
+    expect(那条).toBeDefined();
+    expect(那条?.到期于).toBeUndefined();
+  });
+  it("收起通知：不写删；点过确认的那位不重复发", async () => {
+    await 开关(true);
+    await 停();
+    const at = new Date(定钟);
+    const a = await 一条({ status: "已放弃", deletedAt: at });
+    await raw.entCoachRecording.update({ where: { id: a.id }, data: { heldStatus: "待确认" } });
+    await 超时录音收起通知(项目, at, "退回了公海", 人.教练);
+    expect(await 通知们(人.教练)).toEqual([]);
+    await 超时录音收起通知(项目, at, "退回了公海", 人.甲);
+    const n = (await 通知们(人.教练))[0];
+    expect(n.title).toContain("录音收起来了");
+    expect(`${n.title}${n.body}`).not.toContain("删");
   });
 });
 

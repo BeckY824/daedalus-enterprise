@@ -112,18 +112,20 @@ it("router.push 等新页：60ms 内看不见等待条，慢了才淡出来，�
 
 it("名单里点的那一行立刻高亮，原来选中的那行先让出来；同时顶上的条在等", async () => {
   const { page, close } = await 打开();
-  const 底 = (n: number) => page.evaluate((n) => getComputedStyle(document.querySelectorAll(".roster-row")[n]).backgroundColor, n);
+  // 名单的选中样子是不铺底、描一圈 --ring-select（14-cust-detail-d.css、18-nav-mobile.css），底色和影一起量
+  const 底 = (n: number) => page.evaluate((n) => { const s = getComputedStyle(document.querySelectorAll(".roster-row")[n]); return `${s.backgroundColor} ${s.boxShadow}`; }, n);
+  const 没选 = "rgba(0, 0, 0, 0) none";
   const 选中底 = await 底(0);
-  expect(选中底).not.toBe("rgba(0, 0, 0, 0)");
+  expect(选中底).toContain("0px 0px 0px 2px");
   await page.evaluate(() => { (window as unknown as { __等: string }).__等 = "/customers/b"; });
   await 画(page);
   // 点的那一行挂上 .nav-pend、顶上的条挂上：画完当场就在（flushSync），不用等
   expect(await page.locator(".roster-row").nth(1).locator(".nav-pend").count()).toBe(1);
   expect(await page.locator(".roster-row").nth(0).locator(".nav-pend").count()).toBe(0);
   expect(await page.locator(".nav-prog").count()).toBe(1);
-  // 底色有 --t 的过渡：等过渡走完，点的那行是选中底色、原来那行透明
+  // 有 --t 的过渡：等过渡走完，点的那行是选中样子、原来那行什么都没有
   await expect.poll(() => 底(1), 等).toBe(选中底);
-  await expect.poll(() => 底(0), 等).toBe("rgba(0, 0, 0, 0)");
+  await expect.poll(() => 底(0), 等).toBe(没选);
   // 不等了：行上的标记和顶上的条都撤（条没有退场动画，计数归零当场卸掉）
   await page.evaluate(() => { (window as unknown as { __等: string }).__等 = ""; });
   await 画(page);

@@ -12,6 +12,7 @@
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
+import { 读全局样式 } from "./css-read";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser; let bundle: string;
@@ -63,11 +64,17 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
+/** 页头说明收进标题旁的 ⓘ（12-25 页头一行）：悬停读浮层里那句 */
+async function 页头说明(page: Page) {
+  await page.locator(".page-head .sc-info").hover();
+  return page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").innerText();
+}
+
 async function 打开(view: string, 项目 = true, width = 1280, 单人 = false, 页签 = "", 已排除?: number): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://ent.test/overview"); await page.evaluate((n) => { (window as unknown as { __排除?: number }).__排除 = n; }, 已排除); await page.addScriptTag({ content: bundle });
+  await page.goto("http://ent.test/overview"); await page.addStyleTag({ content: 读全局样式() }); await page.evaluate((n) => { (window as unknown as { __排除?: number }).__排除 = n; }, 已排除); await page.addScriptTag({ content: bundle });
   await page.evaluate(([v, p, s, t]) => (window as unknown as { __画: (v: string, p: boolean, s: boolean, t: string) => void }).__画(v, p, s, t), [view, 项目, 单人, 页签] as const);
   await page.getByRole("heading").first().waitFor();
   return { page, errors };
@@ -76,7 +83,7 @@ async function 打开(view: string, 项目 = true, width = 1280, 单人 = false,
 it("现在：项目的卡片、节点图、按负责人表，外币另说一句", async () => {
   const { page, errors } = await 打开("现在");
   const t = await page.locator("body").innerText();
-  expect(t).toContain("项目现状与复盘");
+  expect(await 页头说明(page)).toBe("项目现状与复盘");
   for (const s of ["新线索", "商机", "订单", "异常状态", "各进程的项目", "按负责人", "公海里还有 2 个", "全周期漏斗", "含 1 单外币未换汇"]) expect(t).toContain(s);
   expect(t).toContain("交付结清 5");
   // T-1034：混币种的单本位币那份已算进来，整句只说外币部分没算
@@ -125,9 +132,7 @@ it("只有一个人：不摆按负责人表", async () => {
 
 it("开关关：副标题照旧", async () => {
   const { page, errors } = await 打开("现在", false);
-  const t = await page.locator("body").innerText();
-  expect(t).toContain("业务现状与签约复盘");
-  expect(t).not.toContain("项目现状与复盘");
+  expect(await 页头说明(page)).toBe("业务现状与签约复盘");
   expect(errors).toEqual([]); await page.close();
 });
 
@@ -148,12 +153,12 @@ it("后售培育那行（P-界面-65）：各进程的项目、线索瀑布悬�
   const { page, errors } = await 打开("现在");
   /** 悬停到某张图第几条（从上往下数，0 起）上，读提示框的字 */
   const 悬停 = async (卡名: string, 第几条: number, 条数: number, 上: number, 下: number) => {
-    const c = page.locator(".rb-mod-card", { hasText: 卡名 }).locator("canvas").first();
+    const c = page.locator(".rv-blk", { hasText: 卡名 }).locator("canvas").first();
     await c.scrollIntoViewIfNeeded();
     const b = (await c.boundingBox())!;
     await page.mouse.move(b.x + b.width / 2, b.y + 上 + ((b.height - 上 - 下) / 条数) * (第几条 + 0.5));
     await page.waitForTimeout(150);
-    return page.locator(".rb-mod-card", { hasText: 卡名 }).innerText();
+    return page.locator(".rv-blk", { hasText: 卡名 }).innerText();
   };
   // 各进程的项目：15 条（14 个节点 + 后售培育），潜客培育在最上，后售培育第二条（图上 grid 上 8 下 4）
   expect(await 悬停("各进程的项目", 1, 15, 8, 4)).toMatch(/线索 · 后售培育\s*客户已有订单阶段或交付结清的项目/);
@@ -177,13 +182,14 @@ it("复盘页带页签：「任务 | 卡点 | 沟通 | 数据」（10-31 会议�
   expect(await page.getByRole("tab", { name: "数据" }).getAttribute("aria-selected")).toBe("true");
   const t = await page.locator("body").innerText();
   for (const s of ["线索瀑布", "全周期漏斗", "现在"]) expect(t).toContain(s);
-  expect(await page.locator(".data-shell-body .data-shell-bar .ant-segmented").count()).toBe(1);
+  // 时间胶囊在页头右边（用户 12-25 一轮审看：页头一行）
+  expect(await page.locator(".page-head .data-shell-bar .ant-segmented").count()).toBe(1);
   expect(errors).toEqual([]); await page.close();
 });
 
 it.each([1024, 1280, 1366])("自定义 %ipx：分段后面摆日期段、回显两头、不给清空；和分段同一行、不溢出；别的视图不摆", async (w) => {
   const { page, errors } = await 打开("自定义", true, w, false, "data");
-  const 条 = page.locator(".data-shell-body .data-shell-bar");
+  const 条 = page.locator(".page-head .data-shell-bar");
   expect(await 条.locator(".ant-segmented-item").allInnerTexts()).toEqual(["现在", "本月", "本年", "自定义"]);
   expect(await 条.locator(".ant-segmented-item-selected").innerText()).toBe("自定义");
   expect(await 条.locator(".custom-range input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(["2026-10-01", "2026-11-04"]);

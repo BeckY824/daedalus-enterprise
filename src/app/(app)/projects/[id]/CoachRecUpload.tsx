@@ -314,11 +314,11 @@ export function PendingCard({ 录, 删, 可提交 = false, 开确认, 补段 }: 
       {现.坏段话 && <div role="status" className="crec-warn" data-testid="crec-bad-seg">{现.坏段话}</div>}
       {现.到期于 && <div className="crec-hint" data-testid="crec-expire">没发出的草稿 {到期日(现.到期于)} 自动删除</div>}
       <div className="crec-acts">
-        {现.status === "待提交" && <Button size="small" type="primary" disabled={!可提交} loading={忙} title={灰话} onClick={() => void 交(false)} data-testid="crec-submit">提交整理</Button>}
+        {删 && 能删 && <Button size="small" danger type="text" onClick={删}>删掉</Button>}
         {补段 && 可提交 && 现.status === "待提交" && 现.能补 && <Button size="small" disabled={忙} onClick={() => 补段(现)} data-testid="crec-add-seg">再录一段</Button>}
         {开确认 && 现.确认 && (现.status === "待确认" || 现.status === "整理失败") && <Button size="small" type={现.status === "待确认" ? "primary" : "default"} onClick={() => 开确认(现)} data-testid="crec-confirm-open">{现.status === "待确认" ? "继续确认" : "自己写了发出"}</Button>}
+        {现.status === "待提交" && <Button size="small" type="primary" disabled={!可提交} loading={忙} title={灰话} onClick={() => void 交(false)} data-testid="crec-submit">提交整理</Button>}
         {现.status === "整理失败" && <Button size="small" type="primary" disabled={!可提交} loading={忙} title={灰话} onClick={() => void 交(true)} data-testid="crec-retry">重试整理</Button>}
-        {删 && 能删 && <Button size="small" danger type="text" onClick={删}>删掉</Button>}
       </div>
       {错 && <div role="alert" className="cd-task-err">{错}</div>}
     </div>
@@ -527,24 +527,24 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
             <div className="crec-draft-row">
               <span className="crec-draft-t" data-testid="crec-paused-row">{d.status === "上传中" ? `上次录音没传完，已传上去 ${读大小(d.已收字节)}` : "录音已保存，还没提交"}</span>
               <span className="crec-acts">
-                {d.status === "上传中" && d.sourceKind !== "上传" && (d.已收片.some((x) => x.段 > d.段数) || d.段数 > 0) && <Button size="small" type="primary" loading={忙} onClick={() => void 请保存(d)} data-testid="crec-save-left">保存已传的</Button>}
                 <Button size="small" danger type="text" onClick={() => set问删(d.id)}>删掉</Button>
+                {d.status === "上传中" && d.sourceKind !== "上传" && (d.已收片.some((x) => x.段 > d.段数) || d.段数 > 0) && <Button size="small" type="primary" loading={忙} onClick={() => void 请保存(d)} data-testid="crec-save-left">保存已传的</Button>}
               </span>
             </div>
           ) : d.status === "上传中" && d.sourceKind !== "上传" ? (
             <div className="crec-draft-row">
               <span className="crec-draft-t" data-testid="crec-rec-left">上次录音没传完（页面关了或断网），已传上去 {读大小(d.已收字节)}{尾话们[d.id] && !暂存们.some((g) => g.录音 === d.id) ? `；${尾话们[d.id]}` : ""}</span>
               <span className="crec-acts">
-                {(d.已收片.some((x) => x.段 > d.段数) || d.段数 > 0) && <Button size="small" type="primary" loading={忙} onClick={() => void 请保存(d)} data-testid="crec-save-left">保存已传的</Button>}
                 <Button size="small" danger type="text" onClick={() => set问删(d.id)}>删掉</Button>
+                {(d.已收片.some((x) => x.段 > d.段数) || d.段数 > 0) && <Button size="small" type="primary" loading={忙} onClick={() => void 请保存(d)} data-testid="crec-save-left">保存已传的</Button>}
               </span>
             </div>
           ) : d.status === "上传中" ? (
             <div className="crec-draft-row">
               <span className="crec-draft-t">「{d.文件名 ?? "录音"}」上次传到 {百分(d.已收字节, d.总字节)}%，重新选同一个文件接着传</span>
               <span className="crec-acts">
-                <Button size="small" type="primary" onClick={() => set续(d)} data-testid="crec-continue">接着传</Button>
                 <Button size="small" danger type="text" onClick={() => set问删(d.id)}>删掉</Button>
+                <Button size="small" type="primary" onClick={() => set续(d)} data-testid="crec-continue">接着传</Button>
               </span>
             </div>
           ) : (
@@ -554,10 +554,10 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
             <div key={g.录音} className="crec-draft-row" data-testid="crec-local-left">
               <span className="crec-draft-t">有 {g.段数} 段没传完（还在这台设备上）{尾话们[g.录音] ? `；${尾话们[g.录音]}` : ""}</span>
               <span className="crec-acts">
-                <Button size="small" type="primary" loading={忙} onClick={() => void 接着传暂存(g)} data-testid="crec-local-resume">接着传</Button>
-                {忙 && <Button size="small" onClick={() => { 先停.current = true; }} data-testid="crec-local-stop">先停下</Button>}
-                {(g.待另存 || 传不上.includes(g.录音)) && 能另存的段(g.片们).map((x) => <Button key={x.段} size="small" disabled={忙} onClick={() => void 另存一段(x)} data-testid="crec-local-save">另存这段录音</Button>)}
                 <Button size="small" danger type="text" disabled={忙} onClick={() => set问丢(g.录音)} data-testid="crec-local-drop">丢掉</Button>
+                {(g.待另存 || 传不上.includes(g.录音)) && 能另存的段(g.片们).map((x) => <Button key={x.段} size="small" disabled={忙} onClick={() => void 另存一段(x)} data-testid="crec-local-save">另存这段录音</Button>)}
+                {忙 && <Button size="small" onClick={() => { 先停.current = true; }} data-testid="crec-local-stop">先停下</Button>}
+                <Button size="small" type="primary" loading={忙} onClick={() => void 接着传暂存(g)} data-testid="crec-local-resume">接着传</Button>
               </span>
             </div>
           ))}

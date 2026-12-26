@@ -56,7 +56,7 @@ async function open(width: number, 地址 = "/") {
   await page.locator(".ant-table-tbody tr").first().waitFor();
   return { page, errors };
 }
-const 档 = (page: Page, 名: string) => page.locator("[aria-label='统计周期']").getByText(名, { exact: true });
+const 档 = (page: Page, 名: string) => page.locator(".page-head [aria-label='统计周期']").getByText(名, { exact: true });
 const 说明字 = (page: Page) => page.getByTestId("chan-period-note").locator(".chan-period-label").innerText();
 
 for (const width of [1280, 1440, 390]) {
@@ -74,7 +74,7 @@ for (const width of [1280, 1440, 390]) {
       const 新 = await open(width, "/?view=%E6%9C%AC%E5%AD%A3");
       try {
         expect(await 说明字(新.page)).toMatch(/^· 统计：本季/);
-        expect(new Set(await 新.page.locator("[aria-label='统计周期'] [aria-checked='true'], [aria-label='统计周期'] .ant-segmented-item-selected").allInnerTexts())).toContain("本季");
+        expect(new Set(await 新.page.locator(".page-head [aria-label='统计周期'] [aria-checked='true'], .page-head [aria-label='统计周期'] .ant-segmented-item-selected").allInnerTexts())).toContain("本季");
         expect(新.errors).toEqual([]);
       } finally { await 新.page.close(); }
       // 地址栏里写了认不出的 view：当全部
