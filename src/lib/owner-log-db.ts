@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { 记领取评级 } from "@/lib/enterprise/pool-rating-db";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -72,6 +73,8 @@ export async function 记换负责人(
       return { customerId: x.customerId, userId: 操作人, fromOwnerId: x.from, toOwnerId: x.to, kind, clockReset: 归零.get(x.customerId) ?? null, ...(痕 ? { reason: 痕.原因, lastFollowAt: 痕.最近跟进, repeatCount: 痕.重复咨询 } : {}) };
     }),
   });
+  // 从公海出来的记下当时的评级（T-1176，开关关着什么都不做）
+  if (kind === "claim" || kind === "pool-assign") await 记领取评级(tx as Prisma.TransactionClient, 真换了, 操作人, kind);
   // 进公海：公海客户没有负责人、也不是挂靠对象（P-挂靠-01），审批人不跟到占位账号上，待处理的直接关
   // 出口 C「重复咨询待补建」记录同样自动关（客户 E-227 三处默认 ③：客户中途进了公海，改走公海领取）
   if (kind === "pool-release") {
@@ -328,11 +331,12 @@ export async function 还原进公海前负责人(tx: Pick<Prisma.TransactionCli
 /** 一位客户的换负责人日志原行（时间正序）：一次渲染里只读一遍——左栏历史负责人和客户三态（收三态客户 的预读）共用 */
 export const 换负责人原行of = cache((customerId: string) => prisma.customerOwnerLog.findMany({ where: { customerId }, orderBy: [{ at: "asc" }, { id: "asc" }] }));
 
-export async function 历史负责人of(customerId: string): Promise<换负责人记录[]> {
+export async function 历史负责人of(customerId: string, 领取评级?: (原行: Awaited<ReturnType<typeof 换负责人原行of>>) => Promise<Map<string, string>>): Promise<换负责人记录[]> {
   const 记录 = await 换负责人原行of(customerId);
   if (!记录.length) return [];
+  const 评 = await 领取评级?.(记录);
   const ids = [...new Set(记录.flatMap((r) => [r.userId, r.fromOwnerId, r.toOwnerId]).filter((x): x is string => !!x))];
   const 名 = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   const 叫 = (id: string | null) => (id ? (名.get(id) ?? "已删除的成员") : null);
-  return 记录.map((r) => ({ at: r.at.toISOString(), 操作人: r.userId === 系统.id ? 系统.name : (名.get(r.userId) ?? null), 从: 叫(r.fromOwnerId), 到: 叫(r.toOwnerId), kind: r.kind, ...(r.kind === "claim" || r.kind === "pool-assign" ? { 自己领: r.userId === r.toOwnerId } : {}), ...(r.clockReset ? { 三态归零: true as const } : {}), ...(r.reason != null ? { 原因: r.reason, 最近跟进: r.lastFollowAt?.toISOString() ?? null, 重复咨询: r.repeatCount ?? null } : {}) }));
+  return 记录.map((r) => ({ at: r.at.toISOString(), 操作人: r.userId === 系统.id ? 系统.name : (名.get(r.userId) ?? null), 从: 叫(r.fromOwnerId), 到: 叫(r.toOwnerId), kind: r.kind, ...(r.kind === "claim" || r.kind === "pool-assign" ? { 自己领: r.userId === r.toOwnerId } : {}), ...(r.clockReset ? { 三态归零: true as const } : {}), ...(r.reason != null ? { 原因: r.reason, 最近跟进: r.lastFollowAt?.toISOString() ?? null, 重复咨询: r.repeatCount ?? null } : {}), ...(评?.has(r.id) ? { 领取评级: 评.get(r.id) } : {}) }));
 }

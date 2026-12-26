@@ -228,8 +228,8 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
             </span>
             {视图中 ? null : 代判钮(r) ?? (复核 ? (
               <Space>
-                <Button type="primary" disabled={忙} onClick={() => 判有效(r)}>判有效</Button>
                 <Button danger disabled={忙} onClick={() => { 记错(r.projectId, null); set说明(""); set框错(""); set框({ r, 有效: false }); }}>判无效</Button>
+                <Button type="primary" disabled={忙} onClick={() => 判有效(r)}>判有效</Button>
               </Space>
             ) : (
               <Link href={r.项目去 ?? `/projects/${r.projectId}`}><Button>去处理</Button><LinkPending /></Link>

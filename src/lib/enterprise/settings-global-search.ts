@@ -36,9 +36,9 @@ export function 设置可进栏(范围: Pick<设置范围, "可看" | "只个人
 export const 设置组上限 = 6;
 
 /** 生效能力：现在真生效的能力开关（settings-effective-caps 生效能力of）；关着的功能那张卡不渲染，搜索也不给，不传 = 不按开关滤。财务管理开：「可标已开票」那项的说明按开关取（不传 = 关着） */
-export function 全局设置命中(词: string, 范围: Pick<设置范围, "可看" | "只个人" | "只读">, 项目模式: boolean, 生效能力?: ReadonlySet<string>, 财务管理开 = false): 设置命中[] {
+export function 全局设置命中(词: string, 范围: Pick<设置范围, "可看" | "只个人" | "只读">, 项目模式: boolean, 生效能力?: ReadonlySet<string>, 财务管理开 = false, 不渲染?: ReadonlySet<string>): 设置命中[] {
   const 栏 = new Set(设置可进栏(范围, 项目模式));
-  return 搜设置(词, 栏, { 企业版: true, 只读: 范围.只读, 生效能力, 财务管理开 })
+  return 搜设置(词, 栏, { 企业版: true, 只读: 范围.只读, 生效能力, 财务管理开, 不渲染 })
     // 弹窗里的「保存」「还原」这类按钮项（.act.）每个字典卡都有，搜出来分不清是哪张，不进全局搜索
     .filter((h) => !h.项.id.includes(".act."))
     // 按设置页栏顺序排（组顺序、再目录顺序）；同一栏里保持注册表原顺序（sort 稳定）

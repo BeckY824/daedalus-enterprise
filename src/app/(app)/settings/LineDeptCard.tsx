@@ -6,6 +6,7 @@
  * 一个都没勾的线：退回按成员的内贸 / 外贸标记分，这里提示「还没勾部门」。部门名不写死，全在后台勾。
  * 只有总管理员能改（服务端 设线部门 按业务角色挡）；打开时自己取一遍设置，组织架构页不用多传
  */
+import { CardSave, DirtyMark } from "./SaveBar";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Select, Space } from "antd";
@@ -60,7 +61,7 @@ export default function LineDeptCard({
       const r = await 设线部门(v);
       if (!r.ok) return r;
       set设置({ ...设置!, 设的: v, 还没勾: 两条线.filter((l) => !v[l].some((id) => 部门表.has(id))) });
-      set草稿(null);
+      set草稿((x) => (x === v ? null : x));
       router.refresh();
       return { ok: true };
     } catch (出错) {
@@ -119,8 +120,9 @@ export default function LineDeptCard({
       </div>
       {设置.能改 && (
         <Space wrap style={{ marginTop: 12 }}>
-          <WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了 || 忙} data-testid="org-line-depts-save" 做={() => 存(选)}>保存</SaveButton></WhyOff>
           <WhyOff why={!改了 && 没改放弃话}><Button data-set-id="org.act.linedeptcard1" disabled={!改了 || 忙} onClick={() => set草稿(null)}>放弃修改</Button></WhyOff>
+          <DirtyMark k="line-depts" n={改了 ? 1 : 0} 动作={{ 名: "各条线参与自动分配的部门", 存: () => 存(选), 弃: () => set草稿(null) }} />
+          <CardSave><WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了 || 忙} data-testid="org-line-depts-save" 做={() => 存(选)}>保存</SaveButton></WhyOff></CardSave>
         </Space>
       )}
     </Card>

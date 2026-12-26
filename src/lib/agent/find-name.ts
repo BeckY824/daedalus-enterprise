@@ -14,7 +14,7 @@
  *
  * 只查有人名、且人会问「他电话多少」的四张表。商机、合同不查——那不是人。
  */
-import type { Prisma } from "@/generated/prisma";
+import type { Prisma } from "@/generated/prisma"; import { 记客户, 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 按线找客户 } from "../enterprise/pool-line-search";
 import { 教练用户where, 业务角色名们, 名册范围话 } from "./coach-people";
 import { prisma } from "../prisma";
@@ -139,7 +139,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     prisma.channel.findMany({
       where: 号中 ? { id: { in: 号中.渠道 } } : { name: 名条件 },
       take: 每表最多,
-      select: { name: true, phone: true, active: true, remark: true, main: { select: { active: true } }, channelOwner: { select: { name: true } } },
+      select: { id: true, name: true, phone: true, active: true, remark: true, main: { select: { active: true } }, channelOwner: { select: { name: true } } },
     }),
     联系人们,
     // 从客户上移出、人留着的那些（未归属）。不查的话 AI 会说「库里没有这个人」，其实人在联系人页里
@@ -171,11 +171,12 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     .map(([id, c]) => ({ id, 姓名: 公海名打码(客户显名(c), true), 归属: "公海" }))
     .slice(0, 每表最多);
   if (别线客户行.length && !法.不列别线) out.push({ 表: "客户", 条数: 别线客户行.length, 记录: 别线客户行, 怎么查: `get_customer（id=…）；别线公海客户只给客户名` });
+  const 打 = 渠道.length ? await 名字打码器(法.我) : null; // 渠道备注里的号不因渠道是自己的就放开（T-1099）
   if (渠道.length)
     out.push({
       表: "渠道",
       条数: 渠道.length,
-      记录: 渠道.map((c) => ({ 名称: c.name, 电话: 号(c.phone), 渠道负责人: c.channelOwner?.name ?? "未指定", 状态: 渠道启用(c) ? "在用" : "已停用", 备注: c.remark ?? null })),
+      记录: 渠道.map((c) => 记客户({ 名称: c.name, 电话: 号(c.phone), 渠道负责人: c.channelOwner?.name ?? "未指定", 状态: 渠道启用(c) ? "在用" : "已停用", 备注: 打!.名(c.remark ?? null) }, c.id)),
       怎么查: `list_channels（keyword="${q}"）`,
     });
   const 联系人可给 = 联系人.filter((c) => !别线.has(c.customerId)).slice(0, 每表最多);

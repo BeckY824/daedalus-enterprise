@@ -83,7 +83,13 @@ it("cr.old：客户段收成这一位、不能换、不摆号码和联系人姓�
     expect(await 框.locator(".cr-field:has([aria-label='联系人'])").innerText()).toContain("李主要（主要）");
     await expect.poll(() => 框.locator("[data-ge='业务线']").innerText()).toContain("内贸");
     // 1024 宽不横向溢出
-    expect(await page.evaluate(() => { const s = document.querySelector(".cr-sheet") as HTMLElement; return s.scrollWidth - s.clientWidth; })).toBe(0);
+    // 底下的按钮条 12-26 起贴着弹窗两边（.cr-foot），单独量它和弹窗框对齐；别的东西一样不许出表
+    expect(await page.evaluate(() => {
+      const s = document.querySelector(".cr-sheet") as HTMLElement, 右 = s.getBoundingClientRect().right, body = document.querySelector(".ant-modal-body") as HTMLElement;
+      const 出框 = [...s.querySelectorAll<HTMLElement>("*")].filter((e) => !e.closest(".cr-foot") && e.getClientRects().length && e.getBoundingClientRect().right > 右 + 0.5).map((e) => e.className);
+      const 框 = document.querySelector(".ant-modal-container")!.getBoundingClientRect(), 脚 = s.querySelector(".cr-foot")!.getBoundingClientRect();
+      return { 出框, 脚左: Math.round(脚.left - 框.left), 脚右: Math.round(框.right - 脚.right), 体: body.scrollWidth - body.clientWidth };
+    })).toEqual({ 出框: [], 脚左: 0, 脚右: 0, 体: 0 });
   } finally { await page.close(); }
 });
 

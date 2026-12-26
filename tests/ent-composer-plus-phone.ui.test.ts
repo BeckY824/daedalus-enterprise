@@ -28,22 +28,22 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ComposerPlus from '@/app/(app)/dashboard/ComposerPlus';
-    function 壳({拍照}){const [files,setFiles]=useState([]);window.__files=files;
+    function 壳({拍照,命令}){const [files,setFiles]=useState([]);window.__files=files;
       return <div className="cli-input cli-input-rich"><div className="cli-bar2"><div className="cli-bar2-l">
-        <ComposerPlus 宽={false} 拍照={拍照} 在跑={false} files={files} setFiles={setFiles} 摆背调键={false} on切背调={()=>{}} 渠道名们={['展会']} on出卡={()=>{}} on存照片={()=>{}}/>
+        <ComposerPlus 宽={false} 拍照={拍照} 在跑={false} files={files} setFiles={setFiles} 摆背调键={false} on切背调={()=>{}} 渠道名们={['展会']} on出卡={()=>{}} on存照片={()=>{}} on命令={命令?()=>{window.__命令=(window.__命令||0)+1}:undefined}/>
       </div></div></div>;}
-    window.__render=(拍照)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><壳 拍照={拍照}/></App></ConfigProvider>);
+    window.__render=([拍照,命令])=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><壳 拍照={拍照} 命令={命令}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function open(width: number, 拍照: boolean) {
+async function open(width: number, 拍照: boolean, 命令 = false) {
   const page = await browser.newPage({ viewport: { width, height: 760 }, isMobile: 拍照, hasTouch: 拍照 }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://plus.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root'></div>" }));
   await page.goto("http://plus.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
-  await page.evaluate((x) => (window as unknown as { __render: (x: boolean) => void }).__render(x), 拍照);
+  await page.evaluate((x) => (window as unknown as { __render: (x: boolean[]) => void }).__render(x), [拍照, 命令]);
   await page.locator("button[aria-label='更多入口']").waitFor();
   return { page, errors };
 }
@@ -104,6 +104,18 @@ it("电脑上照旧：叫「附件」，文本和图都收、一次一个", asyn
     const 选 = page.locator("input[type=file]");
     expect(await 选.getAttribute("accept")).toMatch(/\.csv/);
     expect(await 选.evaluate((e: HTMLInputElement) => e.multiple)).toBe(false);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 12-25 用户：按键提示不常摆，「/ 命令」收进「+」
+it("给了 on命令：「+」菜单末尾多「/ 命令」，点一下交回给输入框", async () => {
+  const { page, errors } = await open(1100, false, true);
+  try {
+    const 菜单 = await 菜单开好(page);
+    expect((await 菜单.allInnerTexts()).at(-1)).toBe("/ 命令");
+    await 菜单.filter({ hasText: "/ 命令" }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__命令") === 1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

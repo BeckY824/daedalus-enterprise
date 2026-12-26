@@ -15,6 +15,7 @@ import type { BusinessConfig } from "../business-config";
 import type { 像的老客户 } from "./types";
 import { 客户显名 } from "../enterprise/customer-title";
 import { 公海名打码 } from "../enterprise/phone-mask";
+import { 名字打码器 } from "../enterprise/name-mask";
 
 /** 最多比几位。再多提示词就长了，而「像不像」看最近的一批就够 */
 export const 老客户上限 = 30;
@@ -46,6 +47,7 @@ export async function 老客户清单(b: Pick<BusinessConfig, "fields">): Promis
     orderBy: { updatedAt: "desc" },
     take: 老客户上限,
   });
+  const 打 = await 名字打码器(); // 进提示词、下发浏览器的名字（T-1099）
   return rows.map((r) => {
     const 成交 = r.followStatus === "已签约" || r._count.contracts > 0;
     const 档案 = [
@@ -55,7 +57,7 @@ export async function 老客户清单(b: Pick<BusinessConfig, "fields">): Promis
     ]
       .filter(Boolean)
       .join("；");
-    return { id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 国家: r.extra?.country ?? null, 档案, 状态: 成交 ? "已成交" : "在谈" };
+    return { id: r.id, name: 打.名(公海名打码(客户显名(r), !!r.pool), r.id), 国家: r.extra?.country ?? null, 档案, 状态: 成交 ? "已成交" : "在谈" };
   });
 }
 

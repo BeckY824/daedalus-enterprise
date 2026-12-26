@@ -12,8 +12,8 @@ const 概况 = (x: object = {}) => ({ 开: false, 能改: true, 密钥: "已配�
 beforeAll(async () => {
   bundle = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';
-    import FollowAttachments from '@/components/FollowAttachments';import AsrCard from '@/app/(app)/settings/AsrCard';
-    window.__render=(p)=>{ let 概=p.概况;
+    import FollowAttachments from '@/components/FollowAttachments';import AsrCard from '@/app/(app)/settings/AsrCard';import {记下停用清理} from '@/lib/enterprise/rec-pending-words';
+    window.__render=(p)=>{ 记下停用清理(!!p.停); let 概=p.概况;
       window.__act=(名,值,第二)=>{ if(名==='读转写设置')return 概; if(名==='设沟通录音开关')概={...概,沟通:{...概.沟通,开:值}}; if(名==='设沟通录音保留天'&&p.要删&&第二!==p.要删)return {ok:false,error:'要先确认',要删:p.要删}; if(名==='设沟通录音保留天')概={...概,沟通:{...概.沟通,保留天:值}}; return {ok:true,概况:概}; };
       window.__取=[]; window.fetch=async(u,o)=>{ if(!String(u).includes('/api/coach-rec/'))return new Response('{}'); window.__取.push((o?.method??'GET')+' '+u); return new Response(JSON.stringify(String(u).endsWith('/status')?{ok:true,录音:p.录音??{转写:'说话人1：编造的转写'}}:{ok:true})); };
       createRoot(document.getElementById('root')).render(<ConfigProvider><App>{p.概况?<AsrCard/>:<FollowAttachments followUpId="f1" 附件={p.件们} 能传={false}/>}</App></ConfigProvider>); };`);
@@ -112,6 +112,17 @@ describe("设置", () => {
       await expect.poll(() => page.getByRole("button", { name: "保存天数" }).isDisabled()).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
+  });
+  it("空间满了那句：停用清理开着不写草稿到期自动删（发出的点评音频照删，仍写）", async () => {
+    for (const 停 of [false, true]) {
+      const { page } = await 起({ 停, 概况: 概况({ 存储: { 用了: 6 * GB, 剩: 20 * GB, 满了: true, 沟通用了: GB / 2, 沟通上限: GB, 沟通不能录: null } }) });
+      try {
+        const 字 = await page.getByTestId("asr-storage").innerText();
+        expect(字).toContain("等过期的录音自动删");
+        expect(字).toContain("音频 180 天");
+        expect(字.includes("草稿 7 天")).toBe(!停);
+      } finally { await page.close(); }
+    }
   });
   it("开关打不开：原因直接写在开关下面", async () => {
     const { page } = await 起({ 概况: 概况({ 密钥: "未配置", ffmpeg: { ok: false, 话: "编造：没装 ffmpeg" } }) }, 390);

@@ -85,8 +85,8 @@ export default function BlockerReasonsCard({
               <Space size={4} wrap className="blk-reason-ops">
                 {改名中?.id === r.id ? (
                   <>
-                    <WhyOff why={!改名中.name.trim() && "先写原因名"}><Button data-set-id="project.act.projectsettingstab2" size="small" type="primary" disabled={忙 || !改名中.name.trim()} onClick={() => void 存改名()}>保存</Button></WhyOff>
                     <Button data-set-id="project.act.projectsettingstab3" size="small" disabled={忙} onClick={() => set改名中(null)}>取消</Button>
+                    <WhyOff why={!改名中.name.trim() && "先写原因名"}><Button data-set-id="project.act.projectsettingstab2" size="small" type="primary" disabled={忙 || !改名中.name.trim()} onClick={() => void 存改名()}>保存</Button></WhyOff>
                   </>
                 ) : (
                   <>
@@ -117,6 +117,7 @@ export default function BlockerReasonsCard({
                   onChange={(v: string) => set并入({ 从: r.id, 到: v })}
                   options={现有.filter((x) => x.id !== r.id && x.status === "启用").map((x) => ({ value: x.id, label: x.name }))}
                 />
+                <Button data-set-id="project.act.projectsettingstab3" size="small" disabled={忙} onClick={() => set并入(null)}>取消</Button>
                 <WhyOff why={!并入.到 && "先选合并到哪个原因"}><Button data-set-id="project.act.projectsettingstab12"
                   size="small" type="primary" disabled={忙 || !并入.到}
                   onClick={async () => {
@@ -134,7 +135,6 @@ export default function BlockerReasonsCard({
                     })) set并入(null);
                   }}
                 >合并</Button></WhyOff>
-                <Button data-set-id="project.act.projectsettingstab3" size="small" disabled={忙} onClick={() => set并入(null)}>取消</Button>
               </div>
             )}
           </div>

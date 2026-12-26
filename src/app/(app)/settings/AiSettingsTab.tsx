@@ -1,5 +1,6 @@
 "use client";
 
+import { DirtyMark } from "./SaveBar";
 import { useSettingsNote } from "./InlineNote";
 import AsrCard from "./AsrCard";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -21,6 +22,7 @@ import { PROVIDERS, 认服务商 } from "@/lib/providers";
 import { MCP令牌变量, MCP接入命令 } from "@/lib/mcp/commands";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
+import { useFlip } from "./use-flip";
 
 export type LlmView = {
   /** ui：界面里填的；cloud：桌面端登录的云端账号给的；env：运维在 .env 里配的；null：未配置 */
@@ -60,6 +62,8 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
   const [form] = Form.useForm<{ providerId: string; baseUrl: string; model: string; apiKey?: string }>();
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
+  /* 表单动过还没存（浮条计数 + 离开提示） */
+  const [动过, set动过] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   /**
@@ -84,6 +88,7 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
   /** 换一家：地址和模型跟着换成那家的默认值，不用人去查 */
   function 选服务商(id: string) {
     setProviderId(id);
+    set动过(true); // 这一格在表单外，不进 onValuesChange
     setTestResult(null);
     const p = PROVIDERS.find((x) => x.id === id);
     if (p) form.setFieldsValue({ baseUrl: p.baseUrl, model: p.models[0].id });
@@ -149,6 +154,7 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
       if (res.ok) {
         就地.success("已保存，AI 功能已按新配置生效");
         form.setFieldValue("apiKey", "");
+        set动过(false);
         router.refresh();
       } else 就地.error(res.error);
     } catch (error) {
@@ -241,12 +247,14 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
         </Radio>
       </Radio.Group>
 
+      <DirtyMark k="ai-llm" n={用自己的 && 动过 ? 1 : 0} 动作="单独" />
       {用自己的 && (
         <Form
           form={form}
           layout="vertical"
           initialValues={{ baseUrl: llm.source === "ui" ? llm.baseUrl : "", model: 初始模型 }}
-          onValuesChange={() => setTestResult(null)}
+          data-own-save="ai-llm"
+          onValuesChange={() => { set动过(true); setTestResult(null); }}
         >
           {/* 这一项不受 Form 管（值在外面的 state 里），所以 antd 不会替它把 label 绑上去，
               自己补一个无障碍名字：读屏和 e2e 都按它找 */}
@@ -306,17 +314,17 @@ export default function AiSettingsTab({ llm, usage, 用量明细, 企业版 = fa
           </Form.Item>
 
           <Space wrap>
+            {llm.source === "ui" && (
+              <Button data-set-id="ai.act.aisettingstab2" danger type="text" onClick={删Key}>
+                删掉这把 Key
+              </Button>
+            )}
             <Button data-set-id="ai.test" onClick={onTest} loading={testing} disabled={视图中} title={视图中 ? 视图外部话 : undefined}>
               测试连接
             </Button>
             <Button data-set-id="ai.act.aisettingstab1" type="primary" onClick={onSave} loading={saving}>
               保存
             </Button>
-            {llm.source === "ui" && (
-              <Button data-set-id="ai.act.aisettingstab2" danger type="text" onClick={删Key}>
-                删掉这把 Key
-              </Button>
-            )}
           </Space>
         </Form>
       )}
@@ -378,6 +386,8 @@ function AssistBlock({ 企业版 }: { 企业版: boolean }) {
   const [状态, set状态] = useState<{ 可用: boolean; 已开: boolean } | null>(null);
   const [忙, set忙] = useState(false);
 
+  const [显, 先变] = useFlip();
+
   useEffect(() => {
     查自动判断().then(set状态).catch(() => {});
   }, []);
@@ -387,7 +397,7 @@ function AssistBlock({ 企业版 }: { 企业版: boolean }) {
   async function 切(开: boolean) {
     set忙(true);
     try {
-      await 设自动判断开关(开);
+      await 先变(!开, 开, () => 设自动判断开关(开));
       set状态((v) => (v ? { ...v, 已开: 开 } : v));
       就地.success(开 ? "已打开，导入第 1 步会多一颗「让 AI 认一下」" : "已关掉，导入只用内置的表头对照规则");
     } catch {
@@ -403,7 +413,7 @@ function AssistBlock({ 企业版 }: { 企业版: boolean }) {
       <h4>
         导入时让 AI 认列
         <Switch data-set-id="ai.import_clean"
-          checked={状态.已开}
+          checked={显(状态.已开)}
           loading={忙}
           onChange={切}
           style={{ marginLeft: 12 }}
@@ -545,6 +555,8 @@ function ResearchSwitchBlock() {
   const [状态, set状态] = useState<{ 可用: boolean; 已开: boolean } | null>(null);
   const [忙, set忙] = useState(false);
 
+  const [显, 先变] = useFlip();
+
   useEffect(() => {
     查客户背调开关().then(set状态).catch(() => {});
   }, []);
@@ -554,7 +566,7 @@ function ResearchSwitchBlock() {
   async function 切(开: boolean) {
     set忙(true);
     try {
-      await 设客户背调开关(开);
+      await 先变(!开, 开, () => 设客户背调开关(开));
       set状态((v) => (v ? { ...v, 已开: 开 } : v));
       就地.success(开 ? "已打开，刷新页面后客户详情和首页就有背调入口" : "已关掉，背调入口刷新页面后消失；已经在跑的会跑完，以前存下的背调结果不受影响");
     } catch {
@@ -569,7 +581,7 @@ function ResearchSwitchBlock() {
       {提示条}
       <h4>
         客户背调
-        <Switch data-set-id="ai.coach_review" checked={状态.已开} loading={忙} onChange={切} checkedChildren="开" unCheckedChildren="关" />
+        <Switch data-set-id="ai.coach_review" checked={显(状态.已开)} loading={忙} onChange={切} checkedChildren="开" unCheckedChildren="关" />
       </h4>
       <p>
         打开后，能编辑客户的人可以在客户详情发起背调，首页也能「帮我背调 X」。背调会联网搜索、读公开网页，每人每天有次数上限，跑一次约几分钟。

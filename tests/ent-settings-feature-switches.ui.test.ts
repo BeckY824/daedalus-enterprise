@@ -108,8 +108,8 @@ it("不能改的身份四个开关都灰；没给功能开关整张卡不出", a
   try { expect(await b.page.getByTestId("org-feature-switches").count()).toBe(0); } finally { await b.page.close(); }
 });
 
-/** 搜索按页面上在场的段过滤；T-1089 / T-1090 起开关和组织规则分在「线索分配」「回收」两段（settings-groups.ts），不再是 org */
-const 在场 = new Set(["lead", "recycle"]);
+/** 搜索按页面上在场的段过滤；T-1089 / T-1090 起开关和组织规则分在「线索分配」「回收」两段（settings-groups.ts），不再是 org；T-1106 起没有明细的开关搬到「功能开关」页 */
+const 在场 = new Set(["lead", "recycle", "switches"]);
 
 it("搜「市场判定」搜得到功能开关，且跳到的锚在页面上", async () => {
   const 项们 = 搜设置("市场判定", 在场, { 企业版: true });

@@ -204,7 +204,7 @@ test("客户列表：空库时不摆筛选栏，主动作还在原位", async ({
   await 登录(page);
   await page.goto("/customers");
   await page.waitForSelector(".list");
-  await expect(page.getByPlaceholder("姓名 / 电话 / 公司 / 行业")).toHaveCount(0);
+  await expect(page.getByPlaceholder("姓名 / 电话 / 公司")).toHaveCount(0);
   // 「新建」任何时候都在：空状态里那个是引导，不是它的替代品。企业版项目模式页头是「新建 ▾」（新建客户 / 新建项目，11-12）
   await expect(企业版 ? page.locator(".page-head").getByRole("button", { name: /新建/ }) : page.getByRole("button", { name: /新建客户/ })).toBeVisible();
 });
@@ -741,26 +741,28 @@ test("设置：左目录分组（一组一页）、带搜索，一页上只有�
   await 登录(page, 管理员);
   await page.goto("/settings");
   await page.waitForSelector(".set-nav");
-  // 12-07 起设置页「一组一页」：左栏先列「组」按钮（我的 / 成员与部门 / 线索分配 / 项目与公海 / 业务与 AI / 数据与记录），
-  // 当前组（默认「我的」）底下才列它的段。限定在正文里：流式渲染时 Next 会先把新内容放进 body 下一块隐藏的容器再挪过来，
+  // 12-07 起设置页「一组一页」：左栏先列「组」按钮，当前组底下才列它的段。T-1106 起多了「功能开关」组、「我的」排最后，
+  // 有后台权限的人默认落「成员与部门」。限定在正文里：流式渲染时 Next 会先把新内容放进 body 下一块隐藏的容器再挪过来，
   // allInnerTexts 连隐藏的也读，赶上那一瞬间就是两份
-  expect(await page.locator("main .set-nav-grp b").allInnerTexts()).toEqual(["我的", "成员与部门", "线索分配", "项目与公海", "业务与 AI", "数据与记录"]);
+  expect(await page.locator("main .set-nav-grp b").allInnerTexts()).toEqual(["成员与部门", "功能开关", "线索分配", "项目与公海", "业务与 AI", "数据与记录", "我的"]);
+  await expect(page.locator('main .set-nav-grp[aria-current="true"] b')).toHaveText("成员与部门");
+  await page.goto("/settings?tab=profile");
+  await page.waitForSelector(".set-nav");
   expect(await page.locator("main .set-nav-i b").allInnerTexts()).toEqual([
-    "我的", "个人资料", "登录与密码", "外观与快捷键", "我能做什么", "授权信息", "成员与部门", "线索分配", "项目与公海", "业务与 AI", "数据与记录",
+    "成员与部门", "功能开关", "线索分配", "项目与公海", "业务与 AI", "数据与记录", "我的", "个人资料", "登录与密码", "外观与快捷键", "我能做什么", "授权信息",
   ]);
   // 中栏撤了：一页上摆两列目录，人得先弄清它们有什么区别
   await expect(page.locator("aside.pane")).toHaveCount(0);
-  // 每一项都得说清自己管什么
-  for (const 说明 of await page.locator(".set-nav-i span").allInnerTexts()) {
-    expect(说明.trim().length).toBeGreaterThan(3);
-  }
-
   // 搜索：项数多了之后，「知道它叫什么、不知道在哪一栏」才是最常见的来访
   // 限定在正文：流式出页时 body 下有一份藏着的同样内容
   await page.getByRole("main").getByLabel("搜索设置").fill("密码");
   // 12-07 起搜索是项级的：命中的具体设置项（原密码、新密码…）和整栏「登录与密码」一起列出来，目录收成一份短名单
   const 命中 = await page.locator("main .set-nav-i b").allInnerTexts();
   expect(命中).toContain("登录与密码");
+  // 每一项都得说清自己管什么（T-1106 起目录平时不带灰字，说明在搜索结果里）
+  const 说明们 = await page.locator("main .set-nav-i > span").allInnerTexts();
+  expect(说明们.length).toBe(命中.length);
+  for (const 说明 of 说明们) expect(说明.trim().length).toBeGreaterThan(3);
   expect(命中.length).toBeLessThan(10);
   // 搜的时候不摆组按钮：那时要的是一份短名单，不是结构
   await expect(page.locator("main .set-nav-grp")).toHaveCount(0);
@@ -773,15 +775,14 @@ test("个人资料：不是管理员也能改自己的名字，改完整站跟�
   await 登录(page);
   await page.goto("/settings?tab=profile");
   await page.getByRole("main").getByLabel("名字", { exact: true }).fill("张三改过的名字");
-  // 一组一页：「我的」组里同页还有密码等段各自的「保存」，限定在个人资料那一段
-  // antd 会在两个汉字中间插空格，按钮的无障碍名字是「保 存」——别处也是这么绕的
-  await page.getByRole("main").locator("section#profile").getByRole("button", { name: /保\s*存/ }).click();
+  // 个人资料走页底的未保存浮条，不再自带保存键
+  await page.getByTestId("set-savebar-save").click();
   // 11-15 起保存结果显示在按钮里（SaveButton：对勾 +「已保存」，同时读屏播报），不弹顶部提示
   await expect(page.getByRole("status").filter({ hasText: "已保存" })).toBeAttached();
   // 左下角那一行是同一个名字的另一处出口，revalidate 没生效的话它还是旧的
   await expect(page.locator(".rail-user b")).toHaveText("张三改过的名字");
   await page.getByRole("main").getByLabel("名字", { exact: true }).fill("张三");
-  await page.getByRole("main").locator("section#profile").getByRole("button", { name: /保\s*存/ }).click();
+  await page.getByTestId("set-savebar-save").click();
   await expect(page.locator(".rail-user b")).toHaveText("张三");
 });
 

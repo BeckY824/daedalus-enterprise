@@ -170,6 +170,8 @@ model Customer {
   attributionCustomer   Customer?  @relation("Attribution", fields: [attributionCustomerId], references: [id])
   attributedCustomers   Customer[] @relation("Attribution")
 
+  poolRating       CustomerPoolRating?
+  poolRatingClaims CustomerPoolRatingClaim[]
   /// ---------- 负责人 ----------
   /// 销售负责人：负责谈单签约
   salesOwnerId   String
@@ -564,6 +566,37 @@ model CustomerNoSeq {
   n  Int
 }
 
+/// 公海认领评级（T-1176，迁移 20261225000000）：一位客户一行
+model CustomerPoolRating {
+  customerId String   @id
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  grade      String
+  score      Int
+  basis      String
+  reason     String
+  needCheck  Boolean  @default(false)
+  version    String
+  at         DateTime
+
+  @@index([grade, score])
+}
+
+/// 公海领取 / 分配时记下的评级（不给员工看）
+model CustomerPoolRatingClaim {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  toUserId   String
+  byUserId   String
+  kind       String
+  grade      String? /// 领的时候还没算过：级、分留空
+  score      Int?
+  version    String
+  at         DateTime
+
+  @@index([customerId])
+}
+
 model CustomerPool {
   customerId String   @id
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
@@ -797,6 +830,7 @@ model FollowUp {
   @@index([type, deletedAt, occurredAt, ownerId])
   /// 看得到的跟进数公海那一路逐位数（迁移 137，lib/scope-sql.ts）：只读索引不回表，带 type / ownerId 筛也一样
   @@index([customerId, deletedAt, type, ownerId])
+  @@index([updatedAt])
 }
 
 /// 跟进记录的原文。
@@ -1830,6 +1864,7 @@ model ContactMethod {
   @@index([customerId])
   @@index([contactId])
   @@index([kind, numberKey])
+  @@index([createdAt])
 }
 
 /// 企业版每人每月最多接几条分配的线索。没有这一行 = 不限。直属上级、虚线上级、总管理员、老板能设

@@ -10,8 +10,8 @@
   padding: 0 8px;
   border-radius: var(--r-tag);
   font-size: var(--fs-min);
-  line-height: 20px;
-  font-weight: 500;
+  line-height: var(--lh-loose);
+  font-weight: var(--fw-strong);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -20,7 +20,7 @@
 .tri-待回收 { background: var(--warning-bg); color: var(--warning-text); }
 .tri-暂缓回收中 { background: color-mix(in srgb, var(--cat-violet) 12%, var(--panel)); color: color-mix(in srgb, var(--cat-violet) 75%, var(--text)); }
 .tri-驻场暂缓 { background: var(--brand-bg); color: var(--brand); }
-.tri-不计时 { background: transparent; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--line); font-weight: 400; }
+.tri-不计时 { background: transparent; color: var(--text-muted); box-shadow: inset 0 0 0 1px var(--line); font-weight: var(--fw-regular); }
 
 /* 看板卡片客户名后的色点（C5） */
 .tri-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; vertical-align: middle; }
@@ -38,7 +38,7 @@
   padding: 0 6px;
   border-radius: var(--r-tag);
   font-size: var(--fs-min);
-  line-height: 18px;
+  line-height: var(--lh);
   background: var(--danger-bg);
   color: var(--danger-text);
   white-space: nowrap;
@@ -48,7 +48,7 @@
 
 /* 离职交接看板：挂起超过 15 个工作日或 30 个自然日的行标红（M-公海-49 / 50） */
 .tri-overdue > td { background: var(--danger-bg) !important; }
-.tri-overdue-n { color: var(--danger-text); font-weight: 500; }
+.tri-overdue-n { color: var(--danger-text); font-weight: var(--fw-strong); }
 
 /* 待交接卡（离职交接看板） */
 .tri-pending-p.ant-typography { font-size: var(--fs-note); margin-top: 0; }
@@ -58,9 +58,14 @@
 .tri-set-note { color: var(--text-muted); margin-bottom: 12px; white-space: normal; overflow-wrap: anywhere; }
 .tri-set-note-top { color: var(--text-muted); margin-top: 12px; white-space: normal; overflow-wrap: anywhere; }
 .tri-set { margin-bottom: 12px; }
-.tri-set-t { font-weight: 500; margin-bottom: 8px; }
+.tri-set-t { font-weight: var(--fw-strong); margin-bottom: 8px; }
 .tri-set-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 .tri-num.ant-input-number { width: 96px; }
+/* 手机：前半句单占一行，输入框和后半句同一行（不断成两截） */
+@media (max-width: 767px) {
+  .tri-set-row { margin-bottom: var(--s3); }
+  .tri-set-row > .nowrap:first-child { flex-basis: 100%; }
+}
 .tri-words { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .tri-word.ant-tag { margin-inline-end: 0; max-width: 240px; }
 .tri-word-t { display: inline-block; vertical-align: bottom; max-width: 200px; }
