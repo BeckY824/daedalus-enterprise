@@ -294,6 +294,33 @@ it("片都传完、保存那一步才没权限（403，录音还在上传中）�
   }
 }, 60_000);
 
+it("停了等满 3 秒录音器还没停、一片都没有（T-1022）：照「没录下来」收掉，不去保存，录音钮能再按", async () => {
+  const page = await 开页();
+  try {
+    await 画(page, 甲);
+    await 开面板(page);
+    await page.evaluate(() => {
+      const M = window.MediaRecorder as unknown as { prototype: { start: () => void; stop: () => void } };
+      M.prototype.start = function (this: { state: string }) { this.state = "recording"; };
+      M.prototype.stop = function (this: { state: string }) { this.state = "inactive"; }; // 不吐片、也不回 onstop
+      const 原 = window.fetch;
+      window.fetch = (async (u: string, i?: RequestInit) => {
+        const 答 = (s: number, x: unknown) => new Response(JSON.stringify(x), { status: s, headers: { "content-type": "application/json" } });
+        if (u.endsWith("/drop") || u.endsWith("/finish")) (window as unknown as 窗).__请求.push(`POST ${u}`);
+        return u.endsWith("/drop") ? 答(200, { ok: true, 录音: null }) : u.endsWith("/finish") ? 答(409, { error: "还没传任何内容" }) : 原(u, i);
+      }) as typeof fetch;
+    });
+    await 开录(page);
+    await 牌(page, "ptt-btn").click();
+    await 牌(page, "ptt-tip").waitFor({ timeout: 15_000 });
+    expect(await 牌(page, "ptt-tip").innerText()).toContain("没录到声音");
+    await expect.poll(() => 牌(page, "ptt-btn").isEnabled()).toBe(true);
+    const 们 = await 请求们(page);
+    expect(们.filter((x) => x.endsWith("/drop"))).toHaveLength(1);
+    expect(们.filter((x) => x.endsWith("/finish"))).toHaveLength(0);
+  } finally { await page.close(); }
+}, 60_000);
+
 it("没录到声音，又没能收掉 / 开始就被拒：说真原因，不在按钮锁着时叫人「再录一次」", async () => {
   for (const 哪种 of ["收不掉", "开始被拒"] as const) {
     const page = await 开页();

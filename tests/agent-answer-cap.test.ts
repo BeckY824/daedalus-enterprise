@@ -417,3 +417,56 @@ describe("接写隔得远也接得上（T-0927）", () => {
     expect(收上文们([头, { q: "写一封邮件", a: await 满("邮件断") }], "接着写", 200, 600).at(-1)).toEqual({ q: "写一封邮件", a: "邮件断", 断: true });
   });
 });
+
+describe("整段翻译成很多种语言、模型一个字没给：人总能看到一句话（T-1021）", () => {
+  const 问句 = "把下面这段话翻译成 25 种语言：感谢您的来信，我们会尽快回复。";
+  const 行 = (o: object) => `data: ${JSON.stringify(o)}\n\n`;
+  const 想 = 行({ choices: [{ delta: { reasoning_content: "想" } }] });
+  /** 决策步照常回；回答步换成给定的事件流。调工具 = 先查一次（回答边写边推），否则攒着推 */
+  function 回答流(事件: string, { 调工具 = false, 挂着 = false } = {}) {
+    let 调 = 调工具;
+    vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => {
+      if (!(JSON.parse(String(init.body)) as { stream?: boolean }).stream) {
+        const 工具 = 调 ? [{ id: "c1", type: "function", function: { name: "explain_system_usage", arguments: "{}" } }] : undefined;
+        调 = false;
+        return Response.json({ choices: [{ message: { content: "可以回答了", tool_calls: 工具 }, finish_reason: "stop" }] });
+      }
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(new TextEncoder().encode(事件));
+          if (!挂着) return c.close();
+          init.signal!.addEventListener("abort", () => c.error(init.signal!.reason));
+        },
+      });
+      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    });
+  }
+
+  it.each([false, true])("只思考就正常收尾、正文是空的（先查过数 = %s）：重答仍空就换成固定话", async (调工具) => {
+    回答流(想 + 行({ choices: [{ delta: {}, finish_reason: "stop" }] }) + "data: [DONE]\n\n", { 调工具 });
+    const { 没答成 } = await import("@/lib/agent/run");
+    const r = await 问({ question: 问句 });
+    expect(r.文).toBe(没答成);
+    expect(r.屏).toBe(没答成);
+  });
+
+  it("分段的正文全是空白就收尾：屏上和存下来的都有固定话", async () => {
+    回答流(想 + 行({ choices: [{ delta: { content: "\n\n" } }] }) + 行({ choices: [{ delta: { content: "  \n" }, finish_reason: "stop" }] }) + "data: [DONE]\n\n", { 调工具: true });
+    const { 没答成 } = await import("@/lib/agent/run");
+    const r = await 问({ question: 问句 });
+    expect(r.文).toBe(没答成);
+    expect(r.屏.trim()).toBe(没答成);
+  });
+
+  it("思考到一半上游卡住、超时：抛出说得清的一句话", async () => {
+    const { 流式时限 } = await import("@/lib/llm-stream");
+    const 原 = 流式时限.无新字;
+    流式时限.无新字 = 50;
+    try {
+      回答流(想, { 挂着: true });
+      await expect(问({ question: 问句 })).rejects.toThrow("回答还没开始就断了（网络不稳），再问一次试试");
+    } finally {
+      流式时限.无新字 = 原;
+    }
+  });
+});

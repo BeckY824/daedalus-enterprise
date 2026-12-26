@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Button, Modal } from "antd";
 import EmptyBlock from "./EmptyBlock";
 import HoldConfirm from "./HoldConfirm";
-import { PlusOutlined, ExperimentOutlined } from "@ant-design/icons";
+import { PlusOutlined, ExperimentOutlined } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { 查演示数据状态, 灌一套演示数据, 清除演示数据, type 演示数据状态 } from "@/app/(app)/demo-data";
 import { useBusiness } from "@/lib/business-client";
@@ -36,17 +36,17 @@ export default function EmptyState({
   return (
     <EmptyBlock title={title} hint={hint}>
       {(primary || secondary?.length || demo) && <>
-        {primary && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={primary.onClick}>
-            {primary.label}
-          </Button>
-        )}
         {secondary?.map((s) => (
           <Button key={s.label} onClick={s.onClick}>
             {s.label}
           </Button>
         ))}
         {demo && <DemoDataButton />}
+        {primary && (
+          <Button type="primary" icon={<PlusOutlined />} onClick={primary.onClick}>
+            {primary.label}
+          </Button>
+        )}
       </>}
     </EmptyBlock>
   );
@@ -123,7 +123,7 @@ function DemoDataControls({ 状态, set状态 }: { 状态: 演示数据状态; s
         */}
         <Modal open={问} onCancel={() => { set问(false); set错(null); }} title="清除演示数据？" footer={null} width={460}>
           {/* 列全、用这个工作区的叫法（排查 D7）：原来写死「学员」，也没提联系人、签约、计划、导入记录 */}
-          <p style={{ marginTop: 0, color: "var(--ink-soft)", lineHeight: 1.7 }}>
+          <p style={{ marginTop: 0, color: "var(--ink-soft)", lineHeight: "var(--lh-loose)" }}>
             会删掉这个库里<b>全部</b>业务数据：{b.customer}和他们的联系人、线索、渠道、商机、签约、跟进记录、计划和待办、导入记录、操作日志。
             灌完演示数据之后你自己录的也一起没。设置和账号不动。
           </p>

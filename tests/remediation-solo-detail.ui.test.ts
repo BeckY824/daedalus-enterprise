@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：行上不再摆头像，负责人写在第二行。
 import { afterAll, beforeAll, expect, it } from "vitest";
 import {build,type Plugin} from "esbuild";
 import path from "node:path";
@@ -30,14 +31,15 @@ beforeAll(async()=>{
  browser=await chromium.launch();
 },120000);
 afterAll(async()=>{await browser?.close()});
-async function open(){const page=await browser.newPage();page.setDefaultTimeout(5000);await page.route("http://solo.test/**",r=>r.fulfill({contentType:"text/html",body:"<meta charset='utf-8'><div id='root'></div>"}));await page.goto("http://solo.test");await page.addScriptTag({content:bundle});await page.locator(".plan-row").first().waitFor();return page}
+async function open(){const page=await browser.newPage();page.setDefaultTimeout(5000);await page.route("http://solo.test/**",r=>r.fulfill({contentType:"text/html",body:"<meta charset='utf-8'><div id='root'></div>"}));await page.goto("http://solo.test");await page.addScriptTag({content:bundle});await page.locator(".kit-row").first().waitFor();return page}
 // 「单人管道卡不重复姓名」一条 10-28 随商机管道页删了
 it("scope=all在单人待办及已完成不露头像，历史成员保留筛选与姓名",async()=>{
  const p=await open();try{
+ const 带名=()=>p.locator(".kit-row-meta",{hasText:"QA成员"}).count();
  await p.evaluate(()=>Reflect.get(window,"__render")("plans"));await p.getByText("QA待办",{exact:true}).waitFor();
- expect(await p.locator(".plan-row .ant-avatar").count()).toBe(0);
- await p.getByText("已完成 1",{exact:true}).click();await p.getByText("QA已完成",{exact:true}).waitFor();expect(await p.locator(".plan-row .ant-avatar").count()).toBe(0);
- await p.evaluate(()=>Reflect.get(window,"__render")("plans",true));await p.getByText("QA待办",{exact:true}).waitFor();expect(await p.locator(".plan-row .ant-avatar").count()).toBe(1);expect(await p.getByText("全部成员",{exact:true}).count()).toBe(1);
- await p.getByText("已完成 1",{exact:true}).click();await p.getByText("QA已完成",{exact:true}).waitFor();expect(await p.locator(".plan-row .ant-avatar").count()).toBe(1);
+ expect(await 带名()).toBe(0);
+ await p.getByText("已完成 1",{exact:true}).click();await p.getByText("QA已完成",{exact:true}).waitFor();expect(await 带名()).toBe(0);
+ await p.evaluate(()=>Reflect.get(window,"__render")("plans",true));await p.getByText("QA待办",{exact:true}).waitFor();expect(await 带名()).toBe(1);expect(await p.getByText("全部成员",{exact:true}).count()).toBe(1);
+ await p.getByText("已完成 1",{exact:true}).click();await p.getByText("QA已完成",{exact:true}).waitFor();expect(await 带名()).toBe(1);
  }finally{await p.close()}
 });

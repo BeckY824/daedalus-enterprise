@@ -8,6 +8,8 @@ import { WhyOff } from "@/components/SchemeC";
 import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 import { 结算底价名 } from "@/lib/project/settle-names";
 import { useDirtyMark } from "@/lib/settings-dirty";
+import { useSaved } from "@/lib/settings-draft";
+import { CardSave } from "../SaveBar";
 import { 指定人岗位们, 缺业务角色话, type 指定人岗位 } from "@/lib/enterprise/finance-people-core";
 import { 设指定人 } from "../org-actions";
 import type { OrgCtx } from "./org-shared";
@@ -48,13 +50,14 @@ function FinancePeopleCard({ ctx, 数据 }: { ctx: OrgCtx; 数据: 指定人卡�
 function Row名单({ 岗位, ctx, 数据 }: { 岗位: 指定人岗位; ctx: OrgCtx; 数据: 指定人卡数据 }) {
   const { value, 忙, 存 } = ctx;
   const 能改 = ctx.能改 && 数据.能改;
-  const 页面 = JSON.stringify(数据.名单[岗位]);
+  const [底, 记存] = useSaved(数据.名单[岗位]);
+  const 页面 = JSON.stringify(底);
   const [草稿, set草稿] = useState<{ 基于: string; 人: string[] } | null>(null);
-  const 人 = 草稿 && 草稿.基于 === 页面 ? 草稿.人 : 数据.名单[岗位];
+  const 人 = 草稿 && 草稿.基于 === 页面 ? 草稿.人 : 底;
   const 改了 = JSON.stringify(人) !== 页面;
   const 候选 = new Set(岗位 === "财务" ? 数据.财务候选 : 数据.可进);
   const 缺角色 = new Set(岗位 === "财务" ? 数据.财务缺角色 : []);
-  const 已在 = new Set(数据.名单[岗位]);
+  const 已在 = new Set(底);
   const 岗位号 = new Set(数据.岗位账号);
   const 带标 = (id: string, name: string) => (岗位号.has(id) || 缺角色.has(id) ? `${name}（岗位账号）` : name);
   const 选项: { value: string; name: string; label: ReactNode; disabled?: boolean }[] = value.成员.filter((m) => 候选.has(m.id) || 人.includes(m.id)).map((m) => (
@@ -63,7 +66,16 @@ function Row名单({ 岗位, ctx, 数据 }: { 岗位: 指定人岗位; ctx: OrgC
   ));
   const 待补 = value.成员.filter((m) => 缺角色.has(m.id) && 已在.has(m.id)).map((m) => m.name);
   选项.push(...数据.停用.filter((u) => 人.includes(u.id)).map((u) => ({ value: u.id, name: u.name, label: `${u.name}（已停用）` })));
-  useDirtyMark(`org-finance-people-${岗位}`, 改了 ? 1 : 0);
+  // 存成了：交出去的就是新底；途中又改了的草稿改挂到新底上，仍算没保存
+  const 存草 = async () => {
+    const r = await 存(名[岗位], () => 设指定人(岗位, 人));
+    if (r.ok) {
+      记存(人);
+      set草稿((x) => (x && x.人 !== 人 ? { ...x, 基于: JSON.stringify(人) } : null));
+    }
+    return r;
+  };
+  useDirtyMark(`org-finance-people-${岗位}`, 改了 ? 1 : 0, { 名: 名[岗位], 存: 存草, 弃: () => set草稿(null) });
   return (
     <div data-testid={`org-finance-people-${岗位}`}>
       <h4>{名[岗位]}</h4>
@@ -74,7 +86,7 @@ function Row名单({ 岗位, ctx, 数据 }: { 岗位: 指定人岗位; ctx: OrgC
       {待补.length > 0 && <p className="muted" role="alert">{待补.join("、")}还没有业务角色，财务权限不算数，只能进发货待办。先在成员里补上角色。</p>}
       {能改 && (
         <Space wrap className="org-save-row">
-          <WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了 || 忙(名[岗位])} data-testid={`org-finance-people-save-${岗位}`} 做={() => 存(名[岗位], () => 设指定人(岗位, 人))}>保存</SaveButton></WhyOff>
+          <CardSave><WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了 || 忙(名[岗位])} data-testid={`org-finance-people-save-${岗位}`} 做={存草}>保存</SaveButton></WhyOff></CardSave>
           <WhyOff why={!改了 && 没改放弃话}><Button data-set-id="org.act.orgtab1" disabled={!改了 || 忙(名[岗位])} onClick={() => set草稿(null)}>放弃修改</Button></WhyOff>
         </Space>
       )}

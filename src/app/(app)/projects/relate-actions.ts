@@ -15,6 +15,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 引用联系人 } from "@/lib/project/relate-names";
 import { 显名列 } from "@/lib/enterprise/customer-title";
+import { 名字打码器 } from "@/lib/enterprise/name-mask";
 import { 客户名或整号 } from "@/lib/search-keyword";
 import { 加关联客户, 改客户身份, 解除关联客户, 加关联联系人, 改联系人角色立场, 解除关联联系人 } from "@/lib/project/relate";
 
@@ -134,9 +135,10 @@ export async function 搜项目联系人(projectId: string, 关键词: string): 
     take: 40,
     select: { id: true, name: true, gender: true, position: true, customerId: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
   });
+  const 打 = await 名字打码器();
   return rows
     .filter((c) => !已有.has(c.id))
     .sort((a, b) => Number(牵着.has(b.customerId)) - Number(牵着.has(a.customerId)))
     .slice(0, 20)
-    .map((c) => ({ id: c.id, 名: 引用联系人(c, !!c.customer.pool), 附注: [c.name, c.position].filter(Boolean).join(" · ") || null }));
+    .map((c) => ({ id: c.id, 名: 打.名(引用联系人(c, !!c.customer.pool), c.customerId), 附注: 打.名([c.name, c.position].filter(Boolean).join(" · ") || null, c.customerId) }));
 }

@@ -61,8 +61,8 @@ function 表单({ 值, 改, 能存, 做, 取消, 说明, 存字, 合同币 }: { 
         <Select aria-label="合同币种" showSearch value={值.币} options={币项} onChange={(v: string) => 改({ ...值, 币: v })} />
       </div>
       <div className="pc-form-row">
-        <WhyOff why={缺 && (金额认不出(值.数) ? 金额重填话 : "先填合同金额，才能存")}><SaveButton disabled={!能存 || 缺} 做={做} 已保存="已保存">{存字}</SaveButton></WhyOff>
         <Button onClick={取消}>取消</Button>
+        <WhyOff why={缺 && (金额认不出(值.数) ? 金额重填话 : "先填合同金额，才能存")}><SaveButton disabled={!能存 || 缺} 做={做} 已保存="已保存">{存字}</SaveButton></WhyOff>
       </div>
     </div>
   );

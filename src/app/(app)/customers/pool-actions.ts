@@ -5,8 +5,7 @@
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
 import { 客户冷却问题, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
-import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
-import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
+import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup"; import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海分不给 } from "@/lib/owners";
@@ -20,8 +19,7 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibil
 import { 放回公海 } from "@/lib/project/db";
 import { notify } from "@/lib/enterprise/notify";
 import { 能管公海, 能恢复, 能放回客户公海, 只读角色, 只读话of, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话 } from "@/lib/enterprise/permissions";
-import { requireUser } from "@/lib/auth";
-import { getBusiness } from "@/lib/business";
+import { requireUser } from "@/lib/auth"; import { getBusiness } from "@/lib/business";
 import { recordAudit } from "@/lib/audit";
 import { 钉住老签约 } from "@/lib/contract-owner";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 带走公海项目, type 带走的 } from "@/lib/carry-over-db";
@@ -33,8 +31,7 @@ import { 进公海前复核, 变动话, 都变了话, 离开原主了, type 变�
 import { 带待办勾, 跟着客户痕, 公海分配痕 } from "@/lib/project/carry-tasks";
 import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo";
 import { 企业版 } from "@/lib/enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
-import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore";
-import { 起链话 } from "@/lib/enterprise/reply-overdue";
+import { 还原收着的录音 } from "@/lib/enterprise/coach-rec-restore"; import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 记退回计数 } from "@/lib/enterprise/pool-returns";
 import { 进公海挂靠通知 } from "@/lib/enterprise/attach-approval";
 import { 可选项, 分配方式叫法, 我能用的分配方式, 挡分配方式 } from "@/lib/enterprise/dict";
@@ -43,7 +40,7 @@ import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 要选退回原因提示, 有订单不能放提示, 交接中不能放提示, 放进公海一次最多 } from "@/lib/enterprise/unified-pool";
 import { 收原因, 收手写, 请归原因, 登客户退回, 带手写标, 申请原因种, type 已审原因 } from "@/lib/enterprise/reason-write";
-import { 公海分配通知, 客户放回公海通知, 项目放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources"; import { 超时录音收起通知 } from "@/lib/enterprise/coach-rec-notice";
+import { 公海分配通知, 客户放回公海通知, 项目放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources"; import { 超时录音收起通知, 人退回录音通知, 并成一条录音通知 } from "@/lib/enterprise/coach-rec-notice";
 import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall";
 import { 负责人被改过, 培育项目动过, 撤销公海话 } from "@/lib/enterprise/pool-undo-words";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -98,11 +95,12 @@ import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterp
 import type { 可选渠道 } from "@/components/ChannelPicker";
 
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 号码型名打码 } from "@/lib/pool-phone-mask";
+import { 号码型名打码, 公海名打码 } from "@/lib/pool-phone-mask"; import { 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 自动分配写时能用, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 查重领取回避, 查重领取方式问题, 指定领候选, 指定领问题, 指定领超了话, 指定的人还能接, 没指定成话, 请选接手人话, 规则没开话, 自动分配刚打开话, type 指定领框 } from "@/lib/enterprise/dedupe-claim-designate";
 import { 挑人理由话 } from "@/lib/enterprise/paid-assign"; import { 退回预告录音数 } from "@/lib/enterprise/coach-rec-count";
+import { 放回办结 } from "@/lib/enterprise/notice-settle";
 export type 公海结果 = 公海动作结果;
 
 function 刷新(ids: string[]) {
@@ -293,6 +291,7 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
   await 记退回(放了的.map((c) => c.id), 1);
   // P-公海-03：别人放的，告诉原负责人一声（自己放自己的不发）
   await 客户放回公海通知(me, 放了的, 选.值, 公海项目);
+  await 人退回录音通知(me.id, 公海项目); // T-1173
   // E-628 四 / E-615 一：管理员（上级、总管理、系统管理员）代放回留痕、2 分钟内放回打标记；只标不拦。客户和跟着进公海的项目各记一行
   // 查项目日志那句也在 catch 里：出错不影响已提交的放回、界面不报错
   const 留 = await (async () => {
@@ -1079,9 +1078,9 @@ export async function 查重领取框数据(类型: string, 值: string, 客户i
   const { 挑, 号 } = 验;
   const org = 自动分配能用() ? null : await 权限组织();
   const 指定 = org ? { 指定: await 指定领候选(org, me, 挑.id, 查重领取口径.新建线索项目) } : {};
-  if (!查重领取口径.新建线索项目) return { ok: true, ...指定, 新建线索项目: false, 客户名: 号码型名打码(客户显名(挑)), 渠道们: [], 联系人们: [], 默认对接人: null };
-  const 联系人们 = await 看全部(() => prisma.contact.findMany({ where: { customerId: 挑.id, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } }));
-  return { ok: true, ...指定, 新建线索项目: true, 客户名: 号码型名打码(客户显名(挑)), 渠道们: await 可选渠道们(), 联系人们, 默认对接人: 号 ? await 撞上的联系人(prisma, 挑.id, 号) : null };
+  if (!查重领取口径.新建线索项目) return { ok: true, ...指定, 新建线索项目: false, 客户名: 公海名打码(客户显名(挑), true), 渠道们: [], 联系人们: [], 默认对接人: null };
+  const 联系人们 = (await 看全部(() => prisma.contact.findMany({ where: { customerId: 挑.id, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } }))).map((x) => ({ ...x, name: 公海文字打码(x.name, true) }));
+  return { ok: true, ...指定, 新建线索项目: true, 客户名: 公海名打码(客户显名(挑), true), 渠道们: await 可选渠道们(), 联系人们, 默认对接人: 号 ? await 撞上的联系人(prisma, 挑.id, 号) : null };
 }
 
 /**
@@ -1309,6 +1308,7 @@ async function 照申请人放回(行们: { id: string; userId: string; kind: st
   const 作废 = async (id: string, 原因: string) => {
     // 没放成：线索留在他名下，从现在起重新计时（超时 / 三态的重新计时都从这行的 decidedAt 读，见 重计时刻们）
     const 行 = await prisma.entReleaseCap.update({ where: { id }, data: { status: "已作废", note: 原因, decidedAt: new Date() } });
+    await 放回办结([id]);
     await 驳回后重新计时([行]);
     没成.push({ id, 原因 });
   };
@@ -1378,7 +1378,7 @@ export async function 批准放回(ids: string[]): Promise<审批结果> {
   const 抢到 = new Set(await 抢定(门.行们.map((r) => r.id), "已批准", 门.me.id));
   const 要放 = 门.行们.filter((r) => 抢到.has(r.id));
   if (!要放.length) return { ok: false, error: "这些申请刚被处理过了，刷新看看" };
-  const { 成, 没成 } = await 照申请人放回(要放);
+  const { 成, 没成 } = await 并成一条录音通知(() => 照申请人放回(要放)); // T-1173
   const 成集 = new Set(成);
   const 按人 = new Map<string, string[]>();
   for (const r of 要放) if (成集.has(r.id)) 按人.set(r.userId, [...(按人.get(r.userId) ?? []), r.id]);

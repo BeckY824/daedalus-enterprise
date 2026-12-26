@@ -33,6 +33,7 @@ import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedu
 import { notify } from "./notify";
 import { 通知里的客户名 } from "./notice-mask";
 import { 全称或显名, 客户引 } from "./customer-title";
+import { 名字打码器 } from "./name-mask";
 import { 主渠道入口前缀, 是主渠道入口 } from "./channel-main-core";
 import { 读组织 } from "./org";
 import { 没设业务角色, 只看的人 } from "./permissions";
@@ -318,7 +319,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   // 列表口径（限定层，含 11-04 市场成员「自己创建、不在公海」）看得到也算：直接按当前身份查一次
   const 列表看得到 = async () => !!(await prisma.customer.findFirst({ where: { id: 首条.id }, select: { id: true } }));
   const 看得见 = 看得到(首条, await 读的我(defaultClient)) || 记.成员状态 === "JOINED" || 自己负责 || (await 列表看得到());
-  const 反馈 = 拼反馈(负责人名, 自己负责, !!项目, 记.邀请, 看得见 ? 全称或显名(首条) : null, !!待分配, 自动分配);
+  const 反馈 = 拼反馈(负责人名, 自己负责, !!项目, 记.邀请, 看得见 ? (await 名字打码器(我.id)).名(全称或显名(首条), 首条.id) : null, !!待分配, 自动分配);
 
   if (!记.已记过) {
     // 待分配（X-87）：链到那条待分配线索，能分配的人从那里分；建的人只是占位，不发

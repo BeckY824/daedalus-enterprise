@@ -31,7 +31,7 @@ const 打包 = async (contents: string) => (await build({
 })).outputFiles[0].text;
 
 beforeAll(async () => {
-  const 等 = (id: string, 天: number, 我能撤回 = true) => ({ id, 起日: "2026-11-05", 接手人: 长人, 接手人id: "t", 挂起天数: 天, 挂起工作日: 天, 超期: false, 我能撤回 });
+  const 等 = (id: string, 天: number, 我能撤回 = true, 超期 = false) => ({ id, 起日: "2000-01-01", 接手人: 长人, 接手人id: "t", 挂起天数: 天, 挂起工作日: 天, 超期, 我能撤回 });
   看板 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
@@ -39,7 +39,7 @@ beforeAll(async () => {
     const 长人=${JSON.stringify(长人)}, 长客户=${JSON.stringify(长客户)};
     const 人们=[
       {id:'a',name:长人,上级:长人,交接中:false,单条等确认:2,
-        客户:[{id:'c1',name:长客户,项目数:3,交接中:${JSON.stringify(等("h1", 8))}},{id:'c2',name:'还没交的客户',项目数:0}],
+        客户:[{id:'c1',name:长客户,项目数:3,交接中:${JSON.stringify(等("h1", 8, true, true))}},{id:'c2',name:'还没交的客户',项目数:0,级别:'A'}],
         项目:[{id:'p1',name:'项目'+长客户,客户:长客户,交接中:${JSON.stringify(等("h2", 1, false))}}],
         其余:{线索:3,渠道:0,主渠道:0,待办:0}},
       {id:'b',name:'全部交了的人',上级:null,交接中:true,单条等确认:0,整包:${JSON.stringify(等("h3", 9))},
@@ -88,7 +88,7 @@ for (const width of [1024, 1280, 1366]) {
         }));
       expect(格).toHaveLength(3);
       for (const g of 格) expect(g).toMatchObject({ 省略: true, 在格内: true, 一行: true });
-      expect(格[0].title).toContain("2026-11-05 交给");
+      expect(格[0].title).toContain("2000-01-01 交给");
       expect(格[0].title).toContain("已等 8 天");
       // 满 7 天的带「已等 N 天」，没满的不带（文字可能被省略，按 title 和原文判）
       expect(格[0].字).toContain("已等 8 天");
@@ -96,7 +96,7 @@ for (const width of [1024, 1280, 1366]) {
       // 我能撤回的有改人 / 撤回，按钮整个在格子里、点得中；不能撤回的那行没有
       const 钮 = await page.evaluate(() => [...document.querySelectorAll(".ant-card .ant-table-tbody button")]
         .filter((b) => ["改人", "撤回"].includes(b.textContent?.replace(/\s/g, "") ?? ""))
-        .map((b) => { const r = b.getBoundingClientRect(); const td = b.closest("td")!.getBoundingClientRect(); return { 字: b.textContent?.replace(/\s/g, ""), 在内: r.left >= td.left && r.right <= td.right + 0.5, 点中: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }));
+        .map((b) => { b.scrollIntoView({ block: "center" }); const r = b.getBoundingClientRect(); const td = b.closest("td")!.getBoundingClientRect(); return { 字: b.textContent?.replace(/\s/g, ""), 在内: r.left >= td.left && r.right <= td.right + 0.5, 点中: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }; }));
       expect(钮).toEqual([
         { 字: "改人", 在内: true, 点中: true }, { 字: "撤回", 在内: true, 点中: true },
         { 字: "改人", 在内: true, 点中: true }, { 字: "撤回", 在内: true, 点中: true },
@@ -111,7 +111,7 @@ for (const width of [1024, 1280, 1366]) {
         return { title: el.title, 省略: cs.textOverflow === "ellipsis" && cs.whiteSpace === "nowrap" && cs.overflow === "hidden", 一行: r.height < 24, 在内: r.left >= k.left && r.right <= k.right + 0.5 };
       });
       expect(说明).toEqual({ title: "还有 2 笔在等接手人确认，确认或撤回后才能全部交给", 省略: true, 一行: true, 在内: true });
-      expect(await 甲.getByRole("button", { name: /^交$/ }).count()).toBe(1);
+      expect(await 甲.getByRole("button", { name: /^交\s?接$/ }).count()).toBe(1);
       // 全部交了的人：卡顶写已全部交给 · 等确认，没有「全部交给」按钮
       const 乙 = 卡们.nth(1);
       expect(await 乙.innerText()).toContain("已全部交给");
@@ -163,3 +163,18 @@ for (const width of [1024, 1280, 1366]) {
     } finally { await page.close(); }
   }, 60_000);
 }
+
+it("T-1109 离职交接：级别用统一级别章；超期（超过 15 个工作日或 30 个自然日）的等确认行标红；单字钮「交」写成「交接」", async () => {
+  const { page, errors } = await 开(1280, 看板);
+  try {
+    const 卡 = page.locator("#ho-card-a");
+    const 章 = 卡.locator("tr[data-row-key='c2'] td .cust-level-A").filter({ visible: true });
+    expect(await 章.count()).toBe(1);
+    const 超 = 卡.locator("tr[data-row-key='c1']");
+    expect(await 超.getAttribute("class")).toContain("tri-overdue");
+    expect(await 超.locator(".ofb-wait-t").getAttribute("class")).toContain("ant-typography-danger");
+    expect(await 卡.locator("tr[data-row-key='p1']").getAttribute("class")).not.toContain("tri-overdue");
+    expect((await 卡.locator("tr[data-row-key='c2'] .ls-ho-give").innerText()).replace(/\s/g, "")).toBe("交接");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

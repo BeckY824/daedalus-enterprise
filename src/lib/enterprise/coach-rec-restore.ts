@@ -13,7 +13,7 @@ import { recordAudit, type Actor } from "@/lib/audit";
 import { 放弃留存毫秒, 自动删头, 自动删话, 草稿保留天 } from "./coach-rec";
 import { 录音目录, 删录音文件 } from "./coach-rec-store";
 import { 停用状态 } from "./coach-rec-keep-old";
-import { 收掉到期提醒 } from "./coach-rec-notice";
+import { 收掉到期提醒 } from "./coach-rec-notice"; import { 页面停用清理 } from "./coach-rec-keep-old";
 
 /** 要放回的项目，连同收起它名下录音的那一下的时刻：撤销进公海 = 进公海的时刻，回收站恢复 = 删除时刻 */
 export type 收起批 = { id: string; 收于: Date };
@@ -124,7 +124,7 @@ async function 放回(范围: 范围型, 现在: number): Promise<{ 录音话?: 
   const 话 = [
     没回.length ? `有 ${没回.length} 条没发出的录音没放回来（${[...new Set(没回)].join("、")}）` : "",
     出错 > 没记上 ? `有 ${出错 - 没记上} 条录音因系统出错这次没放回来，录音还留着，系统每小时自动再试（最多 ${草稿保留天} 天）；一直没回来请联系系统管理员` : "",
-    没记上 ? `有 ${没记上} 条录音没放回来，也没记上自动再试，1 天后会删，请马上联系系统管理员` : "",
+    没记上 ? `有 ${没记上} 条录音没放回来，也没记上自动再试，${(await 页面停用清理()) ? "" : "1 天后会删，"}请马上联系系统管理员` : "",
   ].filter(Boolean).join("；");
   return 话 ? { 录音话: 话 } : {};
 }

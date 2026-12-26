@@ -68,7 +68,7 @@ for (const w of [1280, 390]) {
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/multi-${w}.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "不横向溢出").toBe(true);
     expect(await 签.locator(".ant-select-selection-item-content").evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "标签字不截").toBe(true);
-    expect(Math.round((await 签.boundingBox())!.height)).toBe(32);
+    expect(Math.round((await 签.boundingBox())!.height)).toBe(w < 768 ? 44 : 32); // 手机筛选框 44（d24d2c8a88；「我们的样子」手机可点 ≥44）
     await 选(page, "跟进中");
     await expect.poll(async () => (await 值(page)).cs).toBe("已成交");
     await page.keyboard.press("Escape");

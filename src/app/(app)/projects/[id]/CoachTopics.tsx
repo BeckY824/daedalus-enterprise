@@ -11,7 +11,7 @@ import { useViewAs, 看别人时收 } from "@/components/ViewAsContext";
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Drawer, Dropdown, Grid, Input, Modal, Tag, type MenuProps } from "antd";
-import { AudioOutlined, DownOutlined } from "@ant-design/icons";
+import { AudioOutlined, DownOutlined } from "@/components/icons";
 import { fmtDateTime } from "@/lib/utils";
 import { 教练发起标签, 主题标题上限, 主题内容上限, 回复上限 } from "@/lib/enterprise/coach-topic";
 import type { 项目主题们, 主题给界面 } from "@/lib/enterprise/coach-topic-db";
@@ -256,9 +256,9 @@ function TopicItem({ t }: { t: 主题给界面 }) {
             <Input.TextArea aria-label="回复这个主题" className="cth-reply-input" maxLength={回复上限} autoSize={{ minRows: 1, maxRows: 6 }} placeholder="回复…" value={回} disabled={忙} onChange={(e) => set回(e.target.value)} />
           )}
           <span className="cth-btns">
-            {t.能回 && <Button size="small" type="primary" disabled={!回.trim()} loading={忙 && !问} onClick={() => void 跑(() => 回复主题动作(t.id, 回))} data-testid="coach-topic-reply">回复</Button>}
-            {t.能关 && <Button size="small" disabled={忙} onClick={() => set问("关")} data-testid="coach-topic-close">关闭</Button>}
             {t.能删 && <Button size="small" danger type="text" disabled={忙} onClick={() => set问("删")}>删除</Button>}
+            {t.能关 && <Button size="small" disabled={忙} onClick={() => set问("关")} data-testid="coach-topic-close">关闭</Button>}
+            {t.能回 && <Button size="small" type="primary" disabled={!回.trim()} loading={忙 && !问} onClick={() => void 跑(() => 回复主题动作(t.id, 回))} data-testid="coach-topic-reply">回复</Button>}
           </span>
         </div>
       )}

@@ -4,3 +4,10 @@
 .fin-ask-form .ant-input-number.fin-wide { width: 100%; }
 .fin-proof { object-fit: cover; }
 .fin-row { grid-column: 1 / -1; }
+/* 提醒落点让开手机固定顶栏（电脑没有顶栏，--m-top-h 不定义） */
+[id^="project-"], [id^="project-"] > .ant-card { scroll-margin-top: var(--m-top-h, 0px); }
+/* 合同变更行里的表单占满一行、能缩：不然按文件框的宽度撑出卡 */
+.pc-row > .pc-form-row { flex: 1 1 100%; min-width: 0; }
+.pc-form-row > input[type="file"] { max-width: 100%; }
+/* 日期框上面写它是什么日期 */
+.fin-date { display: grid; gap: 4px; }
