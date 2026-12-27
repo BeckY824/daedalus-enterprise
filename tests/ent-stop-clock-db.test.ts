@@ -8,7 +8,7 @@ import { resetDb } from "./reset";
 import { 写能力开关 } from "@/lib/capability-store";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
-import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天 } from "@/lib/enterprise/cn-workday";
+import { 北京日, 是工作日, 是放假日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天 } from "@/lib/enterprise/cn-workday";
 import { 存本人接收, 读本人接收, 读本人接收表, 本人不接收名单, 本人不接收问题, 本人接收key } from "@/lib/enterprise/receive-self";
 import { 首条步后 } from "@/lib/enterprise/reply-overdue";
 import { setSetting } from "@/lib/settings";
@@ -133,8 +133,8 @@ describe("总开关：默认关；打开记起点；关着分配侧不多拦", (
       const d = new Date(今天零点() + i * 日);
       const 串 = 北京日(d);
       if (是工作日(串)) continue;
-      const 周 = new Date(`${串}T00:00:00Z`).getUTCDay();
-      if (周 === 0 || 周 === 6) 周末日 ??= d; else 假日 ??= d;
+      // 放假区间里的周六日算节假日、不算周末（E-1144 第 7 条）
+      if (是放假日(串)) 假日 ??= d; else 周末日 ??= d;
     }
     if (周末日) expect(await 停表此刻不接收(a, 周末日)).toBe(false);
     if (假日) expect(await 停表此刻不接收(a, 假日)).toBe(true);
