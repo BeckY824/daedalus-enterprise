@@ -269,6 +269,21 @@ describe.each([1440, 390])("%i 宽", (width) => {
     } finally { await context.close(); }
   }, 60_000);
 
+  it("财务板块关掉后回到消息页：办不了的那条不再按记着的样子留在「要处理」（T-1259）", async () => {
+    const { page, context } = await 开(width, "/messages?c=%E8%A6%81%E5%A4%84%E7%90%86");
+    try {
+      await 行(page, "g2").waitFor();
+      await 等(page);
+      await 点进(page, "g2");
+      await page.getByTestId("back-to-list").waitFor();
+      await page.evaluate(() => { (window as unknown as { __办: Record<string, unknown> }).__办.g1 = { 态: "只看", 话: "财务板块已关" }; });
+      await page.goBack();
+      await 行(page, "g2").waitFor();
+      await 等(page);
+      expect(await 行(page, "g1").count()).toBe(0);
+    } finally { await context.close(); }
+  }, 60_000);
+
   it("返回后才新到的行、看「未读」：连办两条，重拉后都还在；换类再回来才收走", async () => {
     const { page, context } = await 开(width, "/messages?c=%E6%9C%AA%E8%AF%BB");
     try {

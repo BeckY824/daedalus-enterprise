@@ -19,7 +19,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { useLocalPref } from "@/lib/local-pref";
 import { 带人, 进来的前一页 } from "@/lib/list-return";
 import { 记未读 } from "@/lib/notice-store";
-import { useMessagesPlace, type 消息行 } from "@/components/messages-place";
+import { 还留要办, useMessagesPlace, type 消息行 } from "@/components/messages-place";
 import { 不算提交 } from "@/lib/stale-submit";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 多久以前, 通知分组 } from "@/components/NoticeBell";
@@ -193,7 +193,7 @@ export default function MessagesView({ 首 }: { 首: 消息页数据 }) {
     }
     if (c !== 首.看) {
       set看(c);
-      set数据({ ...首, 看: c, 行们: v?.行们 ?? [], 要办: v?.要办 ?? 首.要办, 还有: false });
+      set数据({ ...首, 看: c, 行们: v?.行们 ?? [], 要办: v?.要办.filter((x) => 还留要办(首.现况, x)) ?? 首.要办, 还有: false });
       // 上次换到这一类还没读回来就走了：先摆占位，别闪「还没有消息」；这次还读不出来就给重试
       if (c !== "要处理" && !v?.行们.length) {
         换类中.current = true;

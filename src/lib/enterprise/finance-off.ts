@@ -8,7 +8,8 @@ import { 财务板块开着 } from "@/lib/project/finance-board/switch";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 
-export const 财务关着话 = "财务板块已关";
+import { 财务关着话 } from "./notice-category";
+export { 财务关着话 };
 
 /** 去重键开头：开票、退款、平台到账、取消、发货、底价、没人能办财务的告知 */
 const 板块键头 = ["invoice-ask:", "invoice-ask-return:", "refund-new:", "refund-return:", "plat-pay:", "cancel-todo:", "ship-ask:", "ship-ready-ask:", "ship-admin:", "price-need:", "price-ask:", "price-rate:", "fin-none:"];

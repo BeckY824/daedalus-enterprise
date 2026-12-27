@@ -86,7 +86,7 @@ it("1024：带预设的范围框两个月上下叠、整块在屏幕里", async 
 }, 60_000);
 
 it("1280：日期面板和框之间留 4px，不贴住", async () => {
-  for (const 名 of ["回复时间", "跟进时间"]) {
+  for (const 名 of ["回复时间"]) { // 跟进时间是范围框，看下一条
     const { page } = await 开页(browser, 包, [名, false, 120], 1280);
     try {
       await page.locator(".ant-picker input").first().click();
@@ -99,4 +99,13 @@ it("1280：日期面板和框之间留 4px，不贴住", async () => {
       }), { timeout: 10_000, message: 名 }).toBe(4);
     } finally { await page.close(); }
   }
+}, 60_000);
+
+it("1280：范围框的面板留着小三角的位置，不被那 4px 压窄", async () => {
+  const { page } = await 开页(browser, 包, ["带预设", true, 120], 1280);
+  try {
+    await page.locator(".ant-picker input").first().click();
+    await page.locator(".ant-picker-panel-container").first().waitFor();
+    expect(await page.locator(".ant-picker-dropdown-range").first().evaluate((e) => parseFloat(getComputedStyle(e).paddingTop))).toBeGreaterThan(8);
+  } finally { await page.close(); }
 }, 60_000);
