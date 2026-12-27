@@ -344,9 +344,9 @@ describe("提示只认说得准的日子", () => {
 });
 
 describe("补拟的跨年日期", () => {
-  it("文字转发改正年份，和第一遍一致；压缩包照旧清空", async () => {
+  it("文字转发改正年份，和第一遍一致；压缩包过去的日子不出待办卡", async () => {
     const 问 = { 文: "—— 1999-12-29 ——\n1 月 5 日给样品", 我: { id: 我, name: "becky", role: "SALES" } as never, 客户: { id: 客户, 名: "星河" }, 围: true };
-    const 日 = async (额外: { 转发?: boolean }) => ((await 默认出卡({ ...问, ...额外 })).卡们[0] as unknown as { plannedAt: string }).plannedAt;
-    expect([await 日({ 转发: true }), await 日({})]).toEqual(["2000-01-05", ""]);
+    const 日 = async (额外: { 转发?: boolean }) => ((await 默认出卡({ ...问, ...额外 })).卡们[0] as unknown as { plannedAt: string } | undefined)?.plannedAt;
+    expect([await 日({ 转发: true }), await 日({})]).toEqual(["2000-01-05", undefined]);
   });
 });
