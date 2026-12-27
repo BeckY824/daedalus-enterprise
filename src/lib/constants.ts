@@ -84,13 +84,13 @@ export const STAGE_PROBABILITY: Record<string, number> = {
 /** 商机状态。OPEN 进行中 / WON 已赢单 / LOST 已丢单 */
 export const OPP_STATUSES = ["OPEN", "WON", "LOST"] as const;
 
-/** 阶段之间没有高低，用分类色；走到哪一档不表示好坏 */
+/** 阶段的标签色（antd 色名，28-plain.css 里认成灰和蓝的深浅）：走得越后蓝得越深 */
 export const OPP_STAGE_COLOR: Record<string, string> = {
-  初步沟通: categorical.blue,
-  需求确认: categorical.green,
-  方案报价: categorical.yellow,
-  谈判审核: categorical.orange,
-  赢单成交: categorical.pink,
+  初步沟通: "default",
+  需求确认: "cyan",
+  方案报价: "blue",
+  谈判审核: "geekblue",
+  赢单成交: "geekblue",
 };
 
 
@@ -107,8 +107,8 @@ export const FOLLOW_TYPES = [
   // 这些 color 会被拼上透明度后缀（跟进类型标签用），必须是真 hex——所以取 palette 不取 var()
   { value: "PHONE", label: "电话沟通", color: categorical.green, icon: "phone" },
   { value: "MEETING", label: "线上会议", color: categorical.blue, icon: "team" },
-  { value: "VISIT", label: "上门拜访", color: categorical.violet, icon: "shop" },
-  // 以前是另一个紫（#a855f7），和上门拜访那个几乎分不出来；换成粉，八个类型八个色相
+  { value: "VISIT", label: "上门拜访", color: palette.textMuted, icon: "shop" },
+  // 全站不用紫（12-26 用户：配色不花）：上门拜访用中性灰，靠图标认
   { value: "EMAIL", label: "邮件沟通", color: categorical.pink, icon: "mail" },
   { value: "SMS", label: "短信沟通", color: categorical.cyan, icon: "message" },
   // 2026-10-16 外贸基础：外贸最常用的渠道原来只能记成「其他」。色用 WhatsApp 自己的深青，和电话的绿分得开

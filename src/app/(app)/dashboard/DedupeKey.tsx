@@ -8,8 +8,8 @@
 import { useImperativeHandle, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Alert, Button, Input, Popover, Select, Space, type PopoverProps } from "antd";
-import { FileSearchOutlined } from "@ant-design/icons";
+import { Alert, Button, Input, Modal, Popover, Select, Space, type PopoverProps } from "antd";
+import { FileSearchOutlined } from "@/components/icons";
 import { 查号码, type 查号码结果 } from "../customers/number-actions";
 import RescueKey from "../customers/RescueKey";
 import DedupeClaimKey from "../customers/DedupeClaimKey";
@@ -30,7 +30,7 @@ const 挪进屏 = { adjustX: 1, adjustY: 1, shiftX: true } as Exclude<PopoverPro
 /** 不跟着「正在回答」变灰：查号码不碰这一轮对话，边等回答边查是常事 */
 export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
   宽: boolean;
-  /** 不摆自己的键（收进「+」菜单，P15）：小框挂在一个看不见的锚上（紧挨着「+」），由 开 打开 */
+  /** 不摆自己的键（收进「+」菜单，P15）：没有按钮可贴，开成居中小弹窗（宽 400），由 开 打开。摆键时小框贴着键 */
   藏键?: boolean;
   开?: React.Ref<{ 打开: () => void }>;
 }) {
@@ -141,10 +141,18 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
     </div>
   );
 
+  // 从「+」菜单开的：屏中间的尖角对不着任何东西，开居中小弹窗，结果写在同一个窗里
+  if (藏键) {
+    return (
+      <Modal open={开} title="查重" width={400} footer={null} onCancel={() => set开(false)} rootClassName="home-dedupe-modal">
+        {框}
+      </Modal>
+    );
+  }
   return (
     // 手机宽（11-22 实操 390 宽右边伸出视口约 26px）：放不下就整块往左挪进屏（shiftX），外框右边留一点页边见 globals.css .home-dedupe-pop
     <Popover content={框} trigger="click" placement="topLeft" open={开} onOpenChange={set开} autoAdjustOverflow={挪进屏} classNames={{ root: "home-dedupe-pop" }}>
-      {藏键 ? <span className="cli-anchor" aria-hidden="true" /> : <button
+      <button
         type="button"
         className={`cli-tool${宽 ? " cli-tool-t" : ""}${开 ? " cli-tool-on" : ""}`}
         aria-label="查重"
@@ -153,7 +161,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
       >
         <FileSearchOutlined />
         {宽 && <span>查重</span>}
-      </button>}
+      </button>
     </Popover>
   );
 }

@@ -9,7 +9,7 @@
  *   有筛选、三栏都空：整体收成一句「没有对得上筛选的卡点」+ 一颗「重置」（不三栏各写一遍）；390 范围分段 44 高
  * 内容区按真实页面算：≥768 左边留 232 侧栏（1024 时内容约 760），390 没有侧栏、底部留 AI 安全区。
  */
-import { 读全局样式 } from "./css-read";
+import { 读全局样式, 读样式文件 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
@@ -155,10 +155,23 @@ it("筛选行：1366 一行；1024 范围一行、四个下拉一行；390 范�
       expect(块框.y).toBeGreaterThanOrEqual(范.y + 范.height - 1);
       await 块.click();
       expect(await page.evaluate(() => (window as unknown as { __去: string[] }).__去.at(-1))).not.toContain("br=");
+      await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") }); // 面板里下拉的样子在这份表里
       await page.locator(".rbk-pick").click();
       await page.locator(".rbk-sheet .rbk-sel").first().waitFor();
       expect(await page.locator(".rbk-sheet .rbk-sel:visible").count()).toBe(4);
+      // 看图修（UI-1226 戌）：面板里的下拉和客户、公海筛选面板同一套，带 1px 边、不靠阴影
+      const 框们 = await page.locator(".rbk-sheet .rbk-sel").evaluateAll((es) => es.map((e) => { const c = getComputedStyle(e); return { 边: c.borderTopWidth, 色: c.borderTopColor !== "rgba(0, 0, 0, 0)", 影: c.boxShadow }; }));
+      expect(框们).toEqual(Array(4).fill({ 边: "1px", 色: true, 影: "none" }));
       await page.waitForFunction(() => { const r = document.querySelector(".rbk-sheet .ant-drawer-content-wrapper")!.getBoundingClientRect(); return Math.abs(r.bottom - innerHeight) <= 1; });
+      if (process.env.LA_SHOT) {
+        await page.screenshot({ path: `${process.env.LA_SHOT}/blockers-390-frost.png` });
+        const 暗表 = await page.addStyleTag({ content: 读样式文件("dark.css") + 读样式文件("antd-dark.css") });
+        await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark"));
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: `${process.env.LA_SHOT}/blockers-390-dark.png` });
+        await page.evaluate(() => document.documentElement.removeAttribute("data-mode"));
+        await 暗表.evaluate((e) => (e as Element).remove());
+      }
       await page.locator(".rbk-sheet").getByRole("button", { name: /完\s*成/ }).click();
       expect(await 不溢出(page)).toBe(true);
     } finally { await page.close(); }
@@ -258,11 +271,11 @@ it("「去审核 ›」只在 能管 + 有待审核 时出：能管无待审核�
 it("任务看板：悬停逾期卡，没有左侧红条、和普通卡四边一样（12-25）", async () => {
   const page = await browser.newPage({ viewport: { width: 1366, height: 700 } });
   try {
-    await page.setContent(`<div class="data-shell-body" style="padding:24px"><article class="btodo-k btodo-k-late">逾期卡</article><article class="btodo-k">普通卡</article></div>`);
+    await page.setContent(`<div class="data-shell-body" style="padding:24px"><ul class="btodo-col-list"><li class="kit-row" data-over="true">逾期卡</li><li class="kit-row">普通卡</li></ul></div>`);
     await page.addStyleTag({ content: 读全局样式() });
     await page.addStyleTag({ path: path.resolve("src/app/(app)/overview/review-cards.css") });
     await page.addStyleTag({ content: "*{transition:none!important}" });
-    const 卡 = page.locator(".btodo-k-late"), 左宽 = () => 卡.evaluate((e) => getComputedStyle(e).borderLeftWidth);
+    const 卡 = page.locator(".kit-row[data-over]"), 左宽 = () => 卡.evaluate((e) => getComputedStyle(e).borderLeftWidth);
     expect(await 左宽()).toBe("0px");
     await 卡.hover();
     expect(await 左宽()).toBe("0px");

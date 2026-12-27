@@ -28,7 +28,7 @@ import { 撤回项目公海, 撤不了标记 } from "@/lib/enterprise/pool-undo"
 import { 名下挂着移交 } from "@/lib/enterprise/transfer-recheck";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
-import { 带待办勾 } from "@/lib/project/carry-tasks";
+import { 带待办勾, type 重开的 } from "@/lib/project/carry-tasks";
 import { 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
 import { 改小公海分给你通知 } from "@/lib/enterprise/notice-recall";
 import { 分配方式叫法 } from "@/lib/enterprise/dict";
@@ -256,6 +256,11 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
 }
 
 /** 撤销条带回来的 整包 不可信：只留形状对的，id 都是字符串 */
+function 规整重开(v: unknown): 重开的 {
+  const o = v as { 待办?: unknown; 计划?: unknown; 留原?: { 待办?: unknown; 计划?: unknown } };
+  return { 待办: 规整ids(o.待办), 计划: 规整ids(o.计划), ...(o.留原 ? { 留原: { 待办: 规整ids(o.留原.待办), 计划: 规整ids(o.留原.计划) } } : {}) };
+}
+
 function 规整整包(x: unknown): 整包撤销 | null {
   if (!x || typeof x !== "object") return null;
   const o = x as Record<string, unknown>;
@@ -269,7 +274,7 @@ function 规整整包(x: unknown): 整包撤销 | null {
     : [];
   if (!原.length) return null;
   const 带 = (o.带过来 ?? {}) as Record<string, unknown>;
-  return { 原, 带过来: { 计划: 规整ids(带.计划), 待办: 规整ids(带.待办), 商机: 规整ids(带.商机), 项目: 规整ids(带.项目) }, 公海项目: 规整ids(o.公海项目) };
+  return { 原, 带过来: { 计划: 规整ids(带.计划), 待办: 规整ids(带.待办), 商机: 规整ids(带.商机), 项目: 规整ids(带.项目), ...(带.重开 && typeof 带.重开 === "object" ? { 重开: 规整重开(带.重开) } : {}) }, 公海项目: 规整ids(o.公海项目) };
 }
 
 /**

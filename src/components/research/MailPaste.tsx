@@ -7,7 +7,8 @@
  * 背调时发件人和电话照手填的一样拿去核；发件 IP 在本机的离线库里查国家，也不发出去。
  */
 import { useMemo, useState } from "react";
-import { Modal, Input } from "antd";
+import { Button, Modal, Input } from "antd";
+import { InfoTip, WhyOff } from "@/components/SchemeC";
 import { 像邮件原文, 解析邮件, 换了回复地址, type 邮件信号 } from "@/lib/research/verify/mail";
 import "./research.css";
 
@@ -37,27 +38,34 @@ export default function MailPaste({ open, 初值, onCancel, onOk }: { open: bool
   return (
     <Modal
       open={open}
-      title="粘贴询盘邮件"
+      title={<>粘贴询盘邮件<InfoTip text="认出的发件人、电话会和手填的一样拿去核。Gmail、Outlook 网页版发的信看不到对方 IP，这一项不扣分。" /></>}
       onCancel={关}
-      okText="带上这封邮件"
-      cancelText="取消"
-      okButtonProps={{ disabled: !能带 }}
-      onOk={() => {
-        if (!信 || !能带) return;
-        onOk(信);
-        set文("");
-      }}
       width={560}
       destroyOnHidden
+      footer={
+        <WhyOff why={!能带 && "先粘带邮件头的邮件原文"} placement="topRight">
+          <Button
+            type="primary"
+            disabled={!能带}
+            onClick={() => {
+              if (!信 || !能带) return;
+              onOk(信);
+              set文("");
+            }}
+          >
+            带上这封邮件
+          </Button>
+        </WhyOff>
+      }
     >
       <p className="mp-help">
-        把询盘邮件的<b>原文</b>（带邮件头）粘进来：在邮箱里打开这封信，点「显示原始邮件」「查看邮件源」或「显示邮件原文」，全选复制。
+        在邮箱里点「显示原始邮件」后全选复制，粘进来。只在这台电脑上解析，原文不上传、不保存。
       </p>
       <Input.TextArea
         className="mp-ta"
         value={文}
         onChange={(e) => set文(e.target.value)}
-        autoSize={{ minRows: 6, maxRows: 12 }}
+        autoSize={{ minRows: 8, maxRows: 12 }}
         placeholder={"Received: from …\nFrom: John <john@example.com>\nSubject: Inquiry for LED street lights\n…"}
         autoFocus
         aria-label="询盘邮件原文"
@@ -103,9 +111,6 @@ export default function MailPaste({ open, 初值, onCancel, onOk }: { open: bool
           )}
         </dl>
       )}
-      <p className="mp-note">
-        只在这台电脑上解析，原文不上传、不保存；认出的发件人、电话会和手填的一样拿去核。Gmail、Outlook 网页版发的信看不到对方 IP，这一项不扣分。
-      </p>
     </Modal>
   );
 }

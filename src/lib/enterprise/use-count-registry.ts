@@ -21,7 +21,7 @@ const 基础功能: readonly 使用功能[] = [
   { 键: "proj-stage-tab", 名: "项目详情阶段页签切换", 入口: "项目详情阶段页签（projects/[id]/ProjectStages.tsx）" },
   { 键: "settings-nav", 名: "设置目录跳转", 入口: "设置页左侧目录点击（settings/SettingsView.tsx）" },
   // —— 15b-3：补漏的 10 个弹层 / 抽屉 / 切换 ——
-  { 键: "bell-open", 名: "铃铛打开", 入口: "顶栏铃铛（components/NoticeBell.tsx）" },
+  { 键: "bell-open", 名: "铃铛打开", 入口: "左栏「消息」、顶栏铃铛（components/NoticeBell.tsx）" },
   { 键: "global-search", 名: "全局搜索框打开", 入口: "⌘K / 搜索框（components/CommandBar.tsx）" },
   { 键: "cust-ai-drawer", 名: "客户详情 AI 抽屉打开", 入口: "客户详情 AI 抽屉（customers/[id]/RecordView.tsx）" },
   { 键: "cust-history", 名: "客户历史变更框打开", 入口: "客户详情「历史变更」（customers/[id]/HistoryChanges.tsx）" },

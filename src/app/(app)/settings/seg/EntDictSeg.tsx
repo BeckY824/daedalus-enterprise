@@ -1,5 +1,6 @@
 "use client";
 
+import { LeftOutlined } from "@/components/icons";
 import { useEffect, useState } from "react";
 import { Button, Segmented } from "antd";
 import { 加企业选项, 改企业选项 } from "../ent-dict-actions";
@@ -48,7 +49,7 @@ export default function EntDictCard({ 各类, 谁能用配置, 挡, 卡, 分配�
           />
         </div>
         <div className="ent-dict-main">
-          <Button data-set-id="project.dict_tabs" className="ent-dict-back" type="link" onClick={() => set进了(false)}>‹ 全部分类</Button>
+          <Button data-set-id="project.dict_tabs" className="ent-dict-back" type="link" onClick={() => set进了(false)}><LeftOutlined aria-hidden /> 全部分类</Button>
           <div data-set-id={`dict.${种类}`} className="ent-dict-anchor">
             {种类 === "assign" ? <AssignTable 项们={各类.assign ?? []} 配置={谁能用配置} 挡={挡} 卡={卡} /> : (
               <DictCard

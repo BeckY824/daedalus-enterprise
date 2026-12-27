@@ -30,9 +30,9 @@ import { 默认页签 } from "@/lib/project/customer-detail-href";
 import { 节点字 } from "@/lib/project/customer-list-projects";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 后售培育名 } from "@/lib/project/stage-dict";
-import { 结算金额列 } from "@/lib/project/order-amount";
+import { 结算金额列, 计入别币 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
-import { 改写合同列 } from "@/lib/project/contracts-db";
+import { 换合同合计 } from "@/lib/project/contracts-db";
 import type { 问过收回 } from "@/lib/enterprise/customer-follow-feed";
 
 type 列表项目 = { id: string; name: string; phase: string; node: string; result: string | null; pooledAt: Date | null; createdAt?: Date };
@@ -46,11 +46,13 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
   // F-057：回避名单（退过上千个项目的人）不塞进 notIn（过 SQLite 参数上限 P2029）：先取这位客户的项目（量小），在内存里去掉回避的
   const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
   // 订单金额读合同合计（多合同开着时；关着原样返回、不查库），和看板、开票页同一个数
-  const 行 = await 改写合同列(await prisma.project.findMany({
+  const 原行 = await 换合同合计(await prisma.project.findMany({
     where: { customerId },
     orderBy: { updatedAt: "desc" },
     select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, ...(结算开着() ? 结算金额列 : {}), updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
   }));
+  // 别的币种只在金额取自合同那一支时带（已确认结算的单只显示结算金额）
+  const 行 = 原行.map(({ 别币, ...p }) => { const 别 = 计入别币({ ...p, 别币 }, 结算开着()); return 别.length ? { ...p, 别币: 别 } : p; });
   // 项目自己在别线公海（T-0759）：只留名字，阶段、金额不带给浏览器；点页签转到项目页的只读页
   const 只名 = await 别线公海项目只给名(me.id, 行.filter((p) => p.pooledAt).map((p) => p.id));
   const 出 = 行.map((p) => (只名.has(p.id) ? { ...清看不到项目的金额([p], new Set())![0], phase: "", node: "别业务线公海", result: null } : p));
@@ -73,6 +75,7 @@ export function 清看不到项目的金额<T extends { id: string; amount: numb
     const q: Record<string, unknown> = { ...p, amount: 0, currency: "" };
     if ("contractAmount" in q) q.contractAmount = null;
     if ("contractCurrency" in q) q.contractCurrency = null;
+    delete q.别币;
     // 结算金额、币种、状态（结算开着才带）和已开票金额、结算底价一个不留（后两样现在页面不取，将来谁加进行里也先清）
     for (const k of [...Object.keys(结算金额列), ...结算钱数列们]) if (k in q) q[k] = null;
     return q as T;
@@ -244,6 +247,11 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
     const r = await 读项目详情(me, id, { 不取留痕: 选项?.不取留痕, 没收回问过: 选项?.没收回问过 });
     if (r.种 === "有" && r.customerId === customerId) { 当前 = r.props; break; }
     if (r.种 !== "只给名") 读不了.add(id);
+  }
+  // 合同金额那一格旁写出别的币种（T-1058）：钱遮住的（金额遮 / 创建人只读，同 load.ts 那一格）不取、不下发
+  if (当前?.p.成交钱 && !当前.p.钱不给) {
+    const [{ 别币 }] = await 换合同合计([{ id: 当前.p.id, contractAmount: null, contractCurrency: null, currency: 当前.p.currency }]);
+    if (别币?.length) 当前 = { ...当前, p: { ...当前.p, 成交钱: { ...当前.p.成交钱, 别币 } } };
   }
   const 页签们 = 可看.filter((p) => !读不了.has(p.id));
   let 锁数 = await 锁数P;

@@ -68,7 +68,7 @@ const 列字 = async (page: Page, 名: string) => {
   return page.locator(".chan-list .ant-table-tbody tr.ant-table-row").evaluateAll((trs, i) => trs.map((tr) => (tr.children[i] as HTMLElement).innerText.trim()), i);
 };
 const 说明 = (page: Page) => page.getByTestId("chan-period-note");
-const 档 = (page: Page, 名: string) => page.locator("[aria-label='统计周期']").getByText(名, { exact: true });
+const 档 = (page: Page, 名: string) => page.locator(".page-head [aria-label='统计周期']").getByText(名, { exact: true });
 
 for (const width of [1024, 1280, 1366]) {
   it(`看板切本月：列表、抽屉跟着换，点数字带创建时间；切回全部复原；不横滚、说明不撑宽（${width} 宽）`, async () => {
@@ -94,11 +94,8 @@ for (const width of [1024, 1280, 1366]) {
       await 说明(page).locator(".chan-dash-q").hover();
       await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden) .chan-period-hint").innerText().catch(() => "")).toContain("商机、订单、成交按到达该阶段的时间算");
       await page.mouse.move(0, 0);
-      // 累计成交本月没有 → 「—」
-      const 表头 = await page.locator(".chan-list .ant-table-thead th").allInnerTexts();
-      const 成交列 = 表头.findIndex((t) => t.trim() === "累计成交");
-      const 成交 = await page.locator(".chan-list .ant-table-tbody tr.ant-table-row").evaluateAll((trs, i) => trs.map((tr) => (tr.children[i] as HTMLElement).innerText.trim()), 成交列);
-      expect(成交).toEqual(["—", "—", "—"]);
+      // 整列收不收按「全部」时段有没有数判：本月累计成交全空，列也不跳（UI-1226 审查乙）
+      expect((await page.locator(".chan-list .ant-table-thead th").allInnerTexts()).map((t) => t.trim())).toContain("累计成交");
 
       // 抽屉拿的是这一档的数、标题写明哪一段
       await page.locator(".chan-list .ant-table-tbody .chan-name").first().click();
@@ -113,7 +110,7 @@ for (const width of [1024, 1280, 1366]) {
       const 全部钮 = 档(page, "全部");
       await 全部钮.scrollIntoViewIfNeeded();
       const bb = (await 全部钮.boundingBox())!;
-      expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[aria-label='统计周期']") != null, [bb.x + bb.width / 2, bb.y + bb.height / 2])).toBe(true);
+      expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest(".page-head [aria-label='统计周期']") != null, [bb.x + bb.width / 2, bb.y + bb.height / 2])).toBe(true);
 
       await 全部钮.click();
       await expect.poll(() => 线索列(page)).toEqual(["41", "23", "5"]);

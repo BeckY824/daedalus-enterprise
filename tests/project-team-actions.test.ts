@@ -17,6 +17,7 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { 编辑项目, 加项目组员, 换项目组员角色, 移出项目组员, 改组织规则, 预览超时回收, 记项目沟通Action, 回项目邀请 } from "@/app/(app)/projects/actions";
 import { 角色字典 } from "@/lib/project/db";
 import { 读组织规则 } from "@/lib/project/org-rules-store";
@@ -186,9 +187,14 @@ describe("企业版项目组邀请（10-26）", () => {
     expect(await 加项目组员(项目id, 乙, null)).toEqual({ ok: true });
     const m = await prisma.projectMember.findFirstOrThrow({ where: { userId: 乙 } });
     expect(m.inviteStatus).toBe("INVITED");
+    // 消息联动：没回成不标；回成了只标本项目这条邀请
+    const 键 = [`invite:${项目id}:${乙}:联动`, `invite:别的项目:${乙}:联动`];
+    await 种消息(乙, ...键);
     expect(await 回项目邀请(m.id, true)).toMatchObject({ ok: false });
+    expect(await 读了(...键)).toEqual([false, false]);
     mocks.user = { ...mocks.user, id: 乙, role: "SALES" };
     expect(await 回项目邀请(m.id, false)).toEqual({ ok: true });
+    expect(await 读了(...键)).toEqual([true, false]);
     mocks.user = { ...mocks.user, id: 甲, role: "ADMIN" };
     expect(await 加项目组员(项目id, 乙, null)).toEqual({ ok: true });
     mocks.user = { ...mocks.user, id: 乙, role: "SALES" };

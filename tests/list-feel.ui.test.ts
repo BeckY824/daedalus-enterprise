@@ -161,7 +161,8 @@ describe("落点同一个闪法、导入导出一对图标", () => {
   });
   it("导入、导出按钮用 components/IoIcons 那一对（1.8 线性），不再用 antd 的上传 / 下载", () => {
     const 图 = 读("components/IoIcons.tsx");
-    expect(图).toContain("strokeWidth={1.8}");
+    expect(图).toContain('import { 件 } from "@/components/icons/base"');
+    expect(读("components/icons/base.tsx")).toContain("strokeWidth: 1.8");
     for (const f of ["app/(app)/customers/ImportHeadButton.tsx", "app/(app)/customers/CustomersView.tsx", "app/(app)/invoicing/InvoicingView.tsx", "app/(app)/invoicing/ReconImport.tsx", "app/(app)/customers/ImportDrawer.tsx"]) {
       expect(读(f), f).toContain('from "@/components/IoIcons"');
     }

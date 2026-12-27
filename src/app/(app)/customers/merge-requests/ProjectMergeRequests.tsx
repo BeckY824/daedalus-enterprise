@@ -15,7 +15,7 @@ import { WhyOff } from "@/components/SchemeC";
 const 时刻 = (d: Date | string | null) => (d ? fmtDateTime(d) : "");
 const 天 = 86_400_000;
 const 网断话 = "没办成，网络可能断了，再点一次";
-const 状态色: Record<string, string> = { 待确认: "blue", 执行中: "blue", 已合并: "green", 已拒绝: "red", 已失效: "default", 已撤回: "default" };
+const 状态色: Record<string, string> = { 待确认: "orange", 执行中: "blue", 已合并: "green", 已拒绝: "red", 已失效: "default", 已撤回: "default" };
 
 /** 还剩几天失效（不足一天按 1 天说；到点了说「已到期」） */
 export function 跨并剩几天(到期: Date | string, 现在 = Date.now()): string {

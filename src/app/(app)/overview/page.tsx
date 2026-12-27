@@ -210,8 +210,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">
         <起算小字 日={起算日} />
-        <FollowDots 数={点阵} />
-        <BoardTalks 数={d} 段={段} 区间={区间} 方式={方式} 缺={缺} 只看自己={只看 === user.id} 有主题={企业版()} />
+        <BoardTalks 点阵={<FollowDots 数={点阵} />} 数={d} 段={段} 区间={区间} 方式={方式} 缺={缺} 只看自己={只看 === user.id} 有主题={企业版()} />
       </DataShell>
     );
   }

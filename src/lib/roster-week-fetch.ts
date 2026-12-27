@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 /** 「本周要跟」那份的拉取状态：未拉 / 在拉 / 失败 / 好了 */
 export type 周状态 = "未拉" | "在拉" | "失败" | "好了";
-export type 周数据<R> = { weekRows: R[]; weekTotal: number };
+export type 周数据<R> = { weekRows: R[]; weekTotal: number; 周组数?: Partial<Record<string, number>> };
 
 /**
  * 点开「本周」页签才拉 /api/roster/customers?week=1（F-085 复审必改 A）。

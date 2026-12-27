@@ -1,5 +1,5 @@
 /**
- * UI 1208-k1 交互专项：通知抽屉 Esc 收起、渠道抽屉里「录一笔投入」按 Esc 只收表单（抽屉留着）、浮层 tooltip 底不透明。
+ * UI 1208-k1 交互专项：待办抽屉 Esc 收起、渠道抽屉里「录一笔投入」按 Esc 只收表单（抽屉留着）、浮层 tooltip 底不透明。
  */
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -16,8 +16,8 @@ const plugin: Plugin = { name: "k1", setup(b) {
   stub(/^\.\/actions$/, `const f=async()=>({ok:true,id:'x'});
     export const addChannelInvest=f,deleteChannelInvest=f;
     export const listChannelInvests=async()=>({ok:true,能录:true,rows:[]});`);
-  stub(/notice-actions$/, 补全动作桩("src/app/(app)/notice-actions.ts", `export const 读我的通知=async()=>({行们:[],未读:0}),读未读通知数=async()=>0,读通知动静=async()=>({未读:0,最新:0}),标已读=async()=>0,全部标已读=async()=>0,驳回恢复申请=async()=>({ok:true});`));
-  stub(/^\.\/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", "export const 放弃线索Action=async()=>({ok:true});"));
+  stub(/^\.\/todo-actions$/, "export const 取首页待办=async()=>({项:[],总数:0,到期:{逾期:0,今天:0}});");
+  stub(/customers\/\[id\]\/actions$/, "export const toggleTask=async()=>({ok:true}),completePlan=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
@@ -27,13 +27,13 @@ beforeAll(async () => {
     import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
     import ChannelDrawer from '@/app/(app)/channels/ChannelDrawer';
-    import NoticeBell from '@/components/NoticeBell';
+    import TodoChip from '@/app/(app)/dashboard/TodoChip';
     const 统={关联线索:3,有效线索:3,已判定:3,关联商机:1,关联订单:0,关联项目:3,累计成交:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:3,线索转商机:{分子:1,分母:3,比例:1/3},商机转订单:{分子:0,分母:0,比例:null}};
     const 行={id:'c1',name:'渠道一',phone:null,remark:null,active:true,attr:'公域引流',platform:'渠道一',mainId:null,strategies:[],endDate:null,createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',统计:统,客户数:0,投入数:0,项目数:0};
     const 壳=(x)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'小王'}}>{x}</我Provider></BusinessProvider></App></ConfigProvider>);
     window.__画=(k)=>{
       if(k==='drawer') 壳(<ChannelDrawer row={行} 不问归属={true} 先录 onClose={()=>{window.__关了=true}} />);
-      if(k==='bell') 壳(<NoticeBell 初始未读={0} />);
+      if(k==='todo') 壳(<TodoChip 待办数={1} />);
       if(k==='tip') 壳(<div style={{padding:80}}><Tooltip open title="浅色提示一句话"><Button>进公海 ?</Button></Tooltip></div>);
     };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -52,14 +52,14 @@ async function 打开(k: string): Promise<{ page: Page; errors: string[] }> {
   return { page, errors };
 }
 
-it("通知抽屉：点铃铛打开，Esc 收起（焦点不在抽屉里也一样）", async () => {
-  const { page, errors } = await 打开("bell");
+it("待办抽屉：点开后按 Esc 收起（焦点不在抽屉里也一样）", async () => {
+  const { page, errors } = await 打开("todo");
   try {
-    await page.getByRole("button", { name: /通知/ }).first().click();
-    await page.locator(".notice-drawer.ant-drawer-open, .notice-drawer .ant-drawer-content").first().waitFor();
+    await page.locator(".cli-head-chip").click();
+    await page.locator(".home-todo-drawer .ant-drawer-content, .home-todo-drawer .ant-drawer-section").first().waitFor();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("Escape");
-    await page.locator(".notice-drawer.ant-drawer-open").waitFor({ state: "detached" });
+    await expect.poll(() => page.locator(".home-todo-drawer.ant-drawer-open").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

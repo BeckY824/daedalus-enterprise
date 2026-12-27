@@ -109,6 +109,17 @@ export function 版本地址(p: 页面): string {
 }
 
 /**
+ * 本页自己办成了事（服务端动作回包带 x-action-revalidated = 改过数据、要重取）：发一次数据失效事件，
+ * 左栏红数、消息页跟着重读。当前页已由这次回包换新，detail.页已新 让 PageFreshness 不再多刷一遍。
+ * 一个请求只回一次，所以同一次动作只发一次。
+ */
+export function 动作改过数据(方法: string, 请求头: Headers | null, 回头: Headers): boolean {
+  if (方法 !== "POST" || !请求头?.get("next-action")) return false;
+  const v = 回头.get("x-action-revalidated");
+  return !!v && v !== "0";
+}
+
+/**
  * 铃铛问回来的「最新通知时间」：比上次见到的新 = 来了新通知 → 发数据失效事件。第一次问（没有上次）只记不发。
  * 电脑壳和手机壳各挂一份铃铛，上次见到的记在模块级、两份共用：同一条新通知只有先问回来的那份发。
  */
@@ -220,6 +231,9 @@ export function 装取数记录(): void {
         const 地址 = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
         const 键 = 导航取键(地址);
         if (键) p.then((r) => { if (r.ok) 记导航取(键, Date.now()); }, () => {});
+      }
+      if (方法 === "POST" && 头("next-action")) {
+        p.then((r) => { if (动作改过数据(方法, hs, r.headers)) window.dispatchEvent(new CustomEvent(数据失效事件, { detail: { 页已新: true } })); }, () => {});
       }
     } catch {
       // 记不上就当没记，兜底照旧

@@ -30,7 +30,7 @@ const plugin: Plugin = { name: "ent-home-list-new", setup(b) {
     window.__发了=[];window.__完={};
     export const cancelStream=()=>{};
     export function runStream(key,body,meta,标签){window.__发了.push(body.question);runJob(key,()=>new Promise((r)=>{window.__完[key]=()=>r({ok:true,value:{ms:10,text:'答：'+body.question,steps:[],answer:{text:'答：'+body.question,records:[],customers:[],proposals:window.__卡??[]}}})}),meta,标签);}`);
-  stub(/(^|\/)threads$/, "export async function 落一轮(x){(window.__落||=[]).push(x);return {conversationId:'c1'}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(){return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
+  stub(/(^|\/)threads$/, "export async function 落一轮(x){(window.__落||=[]).push(x);return {conversationId:'c1'}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(id){(window.__删过||=[]).push(id);return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
   stub(/^@\/lib\/research\/actions$/, "export async function 背调价目(){return {可用:false,原因:'x'}};export async function 认号码动作(){return null}");
   stub(/(^|\/)(AwaitAssignTodo|CoachTopicTodo|ReplyDueTodo|AssignEtaLine|HomeCards)$/, "export default function E(){return null}");
   // 服务端动作（"use server" 打头的文件）：浏览器里画不了，一律换成什么都不做的异步函数
@@ -49,6 +49,7 @@ beforeAll(async () => {
     import HomeChat from '@/app/(app)/dashboard/HomeChat';
     import ConversationList from '@/app/(app)/dashboard/ConversationList';
     import DockThreads from '@/components/DockThreads';
+    import ChatHead from '@/app/(app)/dashboard/ChatHead';
     import {设抽屉} from '@/lib/roster';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 现在 = new Date(0).toISOString();
@@ -56,6 +57,8 @@ beforeAll(async () => {
     const 包 = (x) => <ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>{x}</BusinessProvider></App></ConfigProvider>;
     window.__开抽屉 = () => 设抽屉('chat', true);
     window.__画 = (el, 多) => createRoot(el).render(包(<><ConversationList rows={多 ? [{id:'c1',title:多,lastAskedAt:现在,条数:1},...行] : 行} /><HomeChat userName="测试" suggestions={[]} context="" models={[]} 空库={false} 企业版 /></>));
+    // 和线上一样：React 根就是 document，框头的 Esc 监听和 React 的事件代理在同一个节点上
+    window.__整页 = () => createRoot(document).render(<html><head/><body><div className="shell">{包(<><ConversationList rows={行} /><ChatHead 标题="这个月的回款" 对话id="a" 能改 /></>)}</div></body></html>);
     window.__面板 = (el) => createRoot(el).render(包(<><DockThreads scope="/leads" /><div className="cli cli-narrow"><div className="cli-composer"><textarea /></div></div></>));
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
   bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;
@@ -96,7 +99,7 @@ const 第一条 = ".pane-rows > .chat-row-new";
 it("1366：悬停 / 选中颜色、新建对话无白框；点新建 → 蓝的「新对话」在最上面、焦点进框、不写库、草稿不丢；点老对话占位不留；发第一句仍一条", async () => {
   const { page, errors, close } = await 开(1366, 800);
   try {
-    const 灰 = await 变量色(page, "--row-hover"), 蓝 = await 变量色(page, "--brand-bg");
+    const 灰 = await page.locator(".chat-new").evaluate((el) => { const d = el.parentElement!.appendChild(document.createElement("div")); d.style.background = "var(--row-hover)"; const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }), 蓝 = await 变量色(page, "--shell-pane-on-bg");
     await page.mouse.move(900, 400);
     await 无白框(page);
     await 等底色(page, ".chat-row.on", 蓝);
@@ -145,7 +148,7 @@ it("1366：悬停 / 选中颜色、新建对话无白框；点新建 → 蓝的�
 it("390 抽屉：同一套颜色、无白框、行 ≥44；点新建 → 抽屉收起、焦点进框；再开抽屉第一条是蓝的「新对话」", async () => {
   const { page, errors, close } = await 开(390, 780);
   try {
-    const 蓝 = await 变量色(page, "--brand-bg");
+    const 蓝 = await 变量色(page, "--shell-pane-on-bg");
     await page.evaluate(() => (window as unknown as W).__开抽屉());
     await page.locator(".chat-new").waitFor();
     await 无白框(page);
@@ -179,3 +182,58 @@ it("AI 面板：点「新对话」焦点进框；历史下拉最上面一条蓝�
     expect(errors).toEqual([]);
   } finally { await close(); }
 }, 60_000);
+
+it.each([1366, 390])("中栏删对话不问（%i）：行立刻拿掉、出「已删除 · 撤销」，撤销放回来且没真删；收掉撤销条才真删", async (宽) => {
+  const { page, errors, close } = await 开(宽, 800);
+  try {
+    if (宽 < 768) await page.evaluate(() => (window as unknown as W).__开抽屉());
+    const 更多 = page.getByRole("button", { name: "这条线怎么接 的操作" });
+    const 删过 = () => page.evaluate(() => (window as unknown as { __删过?: string[] }).__删过 ?? []);
+    const 删 = async () => {
+      await 更多.locator("xpath=..").hover();
+      await 更多.click();
+      await page.getByRole("menuitem", { name: /删掉/ }).click();
+    };
+    await 删();
+    await expect.poll(() => 更多.count()).toBe(0);
+    expect(await page.locator(".inlc-ask").count()).toBe(0);
+    await page.getByText("已删除").waitFor();
+    // 还能撤销时不留记号：别的标签页打开首页见到记号就会真删
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("pending-chat-delete")))).toEqual([]);
+    await page.getByRole("button", { name: /撤销/ }).click();
+    await 更多.waitFor();
+    expect(await 删过()).toEqual([]);
+    await 删();
+    await page.locator(".undo-bar").getByRole("button", { name: /关闭|✕/ }).click();
+    await expect.poll(async () => (await 删过()).length).toBe(1);
+    expect(await 更多.count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
+
+it("左边列表和右边框头同时在（React 根挂在 document）：改名框删空时按 Esc 只收起这一处，右边对话不关", async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 }, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await page.route("http://list.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><html><head><meta charset='utf-8'></head><body></body></html>" }));
+    await page.clock.setFixedTime(new Date(0));
+    await page.goto("http://list.test/dashboard?c=a");
+    await page.addScriptTag({ content: bundle });
+    await page.evaluate(() => (window as unknown as { __整页: () => void }).__整页());
+    await page.addStyleTag({ content: 读全局样式() });
+    const 行 = page.locator(".chat-row", { hasText: "这个月的回款" });
+    const 菜单 = async (项: string) => {
+      await 行.hover();
+      await 行.locator(".chat-row-m").click();
+      await page.getByRole("menuitem", { name: 项 }).click();
+    };
+    await 菜单("重命名");
+    await page.locator(".chat-row-edit").fill("");
+    await page.keyboard.press("Escape");
+    await expect.poll(() => page.locator(".chat-row-edit").count()).toBe(0);
+    expect(new URL(page.url()).search).toBe("?c=a");
+    expect(errors).toEqual([]);
+  } finally { await ctx.close(); }
+});

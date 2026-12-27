@@ -13,6 +13,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 进公海清负责人, 公海无负责人 } from "@/lib/project/pool-owner";
 import { 还负责人 } from "@/lib/project/owner-write";
+import { 再关项目待办 } from "@/lib/project/carry-tasks";
 import { 进出公海重算 } from "./cust-status-auto-db";
 import { 还项目公海捞取 } from "./pool-way";
 import { prisma } from "@/lib/prisma";
@@ -49,12 +50,13 @@ export async function 撤回项目公海(tx: Prisma.TransactionClient, projectId
   const 放 = await tx.projectNodeLog.findFirst({
     where: { projectId, kind: "pool-release", at: { lte: 痕.at } },
     orderBy: [{ at: "desc" }, { id: "desc" }],
-    select: { at: true },
+    select: { at: true, fromOwnerId: true },
   });
   await tx.project.update({ where: { id: projectId }, data: { ...还负责人(还给 ?? 公海无负责人), pooledAt: 放?.at ?? 痕.at } });
   // 1215A-07：领走时记成「公海捞取」的分配方式照原值还回，记一条历史（要在删领取那一行之前，认的是这次领取的时刻）
   await 还项目公海捞取(tx, projectId, 痕.at, 操作人, 痕.userId === 现 ? "撤销领取" : "撤销分配");
   await tx.projectNodeLog.delete({ where: { id: 痕.id } });
+  if (放) await 再关项目待办(tx, projectId, 现, 放);
   // 回了公海，不再算在推：客户状态按剩下的重算（cust-status-auto-db.ts 进出公海重算）
   await 进出公海重算(tx, [p.customerId]);
   return true;

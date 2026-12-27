@@ -41,6 +41,7 @@ import { 处理页列们 } from "./delete-request-list";
 import { 公海名打码 } from "./phone-mask";
 import { notify } from "./notify";
 import { 本版有删除申请, 删除申请开着, 删除申请状态 as 状态, 删除申请页, 申请名, 申请名单, 随删作废, 通知申请作废, 种类叫法, type 作废行, type 删除种类 } from "./delete-request-core";
+import { 删除办结 } from "@/lib/enterprise/notice-settle";
 
 type 库 = Prisma.TransactionClient;
 type 人 = 谁 & { name?: string };
@@ -228,6 +229,7 @@ export async function 在途删除客户们(me: 谁, org: 组织 | null, ids: re
 export async function 撤回删除申请(me: 人, id: string, 现在: Date): Promise<{ ok: true; kind: 删除种类; targetId: string } | { ok: false; error: string }> {
   const r = await prisma.entDeleteRequest.updateMany({ where: { id: String(id ?? ""), byUserId: me.id, status: 状态.待 }, data: { status: 状态.撤回, decidedById: me.id, decidedAt: 现在 } });
   if (!r.count) return { ok: false, error: 申请话.刚处理过 };
+  await 删除办结();
   const 行 = await prisma.entDeleteRequest.findUniqueOrThrow({ where: { id } });
   await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "delete-request-withdraw", entity: 行.kind === "customer" ? "Customer" : "Project", entityId: 行.targetId, summary: `撤回删除申请：${申请名(行)}`, detail: { 申请: 行.id } });
   return { ok: true, kind: 行.kind as 删除种类, targetId: 行.targetId };
@@ -300,6 +302,7 @@ export async function 作废失效申请(现在: Date): Promise<number> {
     if (n.count) 废.push({ ...r, note });
   }
   await 通知申请作废(废);
+  if (废.length) await 删除办结();
   return 废.length;
 }
 
@@ -332,6 +335,7 @@ export async function 同意删除申请(me: 人, org: 组织 | null, ids: reado
     });
   }
   if (成的.length) 忘掉企业版范围(); // 看得到的客户、项目名单跟着变
+  await 删除办结();
   await 通知结果(成的, "同意", me.name ?? "");
   await 通知申请作废(作废的);
   return { ok: true, 成的: 成的.map((x) => ({ id: x.id, kind: x.kind as 删除种类, targetId: x.targetId, 名: 公海名打码(x.targetName, true) })), 没成的 };
@@ -411,6 +415,7 @@ export async function 拒绝删除申请(me: 人, org: 组织 | null, ids: reado
       没成的.push({ id, 名, 原因: 申请话.出错 });
     }
   }
+  await 删除办结();
   await 通知结果(成的, "拒绝", me.name ?? "", 理由);
   return { ok: true, 成的: 成的.map((x) => ({ id: x.id, kind: x.kind as 删除种类, targetId: x.targetId, 名: 公海名打码(x.targetName, true) })), 没成的 };
 }

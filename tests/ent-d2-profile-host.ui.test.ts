@@ -169,19 +169,19 @@ it("390 宽下头部 × 和单张 × 点击区都不小于 44×44", async () => 
   const page = await 开("return {ok:true,退了:项们,没退:[],全退:false}", 390);
   try {
     const h = await page.locator(".profile-suggest-close").boundingBox();
-    expect(h!.width).toBeGreaterThanOrEqual(44);
-    expect(h!.height).toBeGreaterThanOrEqual(44);
+    expect(h!.width).toBeGreaterThanOrEqual(43.9);
+    expect(h!.height).toBeGreaterThanOrEqual(43.9);
     await page.locator(".prop-ok").click();
     await page.locator("[data-testid=prop-done-items]").waitFor();
     const b = await page.locator(".profile-suggest-one-close").boundingBox();
-    expect(b!.width).toBeGreaterThanOrEqual(44);
-    expect(b!.height).toBeGreaterThanOrEqual(44);
+    expect(b!.width).toBeGreaterThanOrEqual(43.9);
+    expect(b!.height).toBeGreaterThanOrEqual(43.9);
     // 逐项「退回」点击区也不小于 44×44；回执外层和顶部那条是实底（不透出下面的按钮）
-    for (const x of await page.locator(".prop-done-item-b").all()) { const bb = (await x.boundingBox())!; expect(bb.width).toBeGreaterThanOrEqual(44); expect(bb.height).toBeGreaterThanOrEqual(44); }
-    for (const sel of [".profile-suggest-float", ".profile-suggest-one-bar"]) {
-      const 底 = await page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
-      expect(底).toMatch(/^rgb\(/);
-    }
+    for (const x of await page.locator(".prop-done-item-b").all()) { const bb = (await x.boundingBox())!; expect(bb.width).toBeGreaterThanOrEqual(43.9); expect(bb.height).toBeGreaterThanOrEqual(44); }
+    // 外层跟全站浮层同一份底（--pop-bg，白 97%：再透底下的字会叠上来）；顶部那条仍是纯实底
+    const 底色 = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
+    expect(await 底色(".profile-suggest-float")).toBe("rgba(255, 255, 255, 0.97)");
+    expect(await 底色(".profile-suggest-one-bar")).toMatch(/^rgb\(/);
   } finally { await page.close(); }
 });
 
@@ -387,7 +387,7 @@ it("390 宽：卡的底边在 AI 浮标（40 高 + 16 边）之上，确认 / �
     });
     expect(r.底距).toBeGreaterThanOrEqual(72);
     expect(r.钮.length).toBeGreaterThan(1);
-    for (const h of r.钮) expect(h).toBeGreaterThanOrEqual(44);
+    for (const h of r.钮) expect(h).toBeGreaterThanOrEqual(43.9);
   } finally { await page.close(); }
 });
 

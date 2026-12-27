@@ -38,13 +38,13 @@ export async function 取提醒项(ownerId: string): Promise<提醒项[]> {
  * 不整份拉回来。相关客户 = 本次对话提到的客户，他们名下本人的另取一遍，排在后面也带回来。
  * 带上公海标记，能不能勾由调用方批量判
  */
-export async function 取首页提醒项(ownerId: string, limit: number, 相关客户: string[] = []): Promise<(提醒项 & { 在公海: boolean })[]> {
+export async function 取首页提醒项(ownerId: string, limit: number, 相关客户: string[] = [], now = new Date()): Promise<(提醒项 & { 在公海: boolean })[]> {
   const 客 = { select: { ...显名列, pool: { select: { customerId: true } } } } as const;
-  const 取 = async (限: { customerId?: Prisma.StringFilter } = {}) => {
+  const 取 = async (限: { customerId?: Prisma.StringFilter } = {}, 加: { plan?: Prisma.FollowPlanWhereInput; task?: Prisma.TaskWhereInput } = {}) => {
     const where = { done: false, ownerId, ...限 };
     const [plans, tasks] = await Promise.all([
-      prisma.followPlan.findMany({ where, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: limit, select: { id: true, subject: true, plannedAt: true, plannedOn: true, plannedHasTime: true, customer: 客 } }),
-      prisma.task.findMany({ where, orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }], take: limit, select: { id: true, title: true, dueAt: true, dueOn: true, dueHasTime: true, customer: 客 } }),
+      prisma.followPlan.findMany({ where: { ...where, ...加.plan }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: limit, select: { id: true, subject: true, plannedAt: true, plannedOn: true, plannedHasTime: true, customer: 客 } }),
+      prisma.task.findMany({ where: { ...where, ...加.task }, orderBy: [{ dueAt: { sort: "asc", nulls: "last" } }, { id: "asc" }], take: limit, select: { id: true, title: true, dueAt: true, dueOn: true, dueHasTime: true, customer: 客 } }),
     ]);
     const 项 = (c: (typeof plans)[number]["customer"]) => ({ customerId: c.id, 客户: 公海名打码(客户显名(c), !!c.pool), 在公海: !!c.pool });
     return [
@@ -52,9 +52,18 @@ export async function 取首页提醒项(ownerId: string, limit: number, 相关�
       ...tasks.map((t) => ({ id: t.id, kind: "task" as const, 标题: t.title, 时间: t.dueAt, 日历日: t.dueOn, 明确钟点: t.dueHasTime, ...项(t.customer) })),
     ].sort((a, b) => (a.时间?.getTime() ?? Number.MAX_SAFE_INTEGER) - (b.时间?.getTime() ?? Number.MAX_SAFE_INTEGER)).slice(0, limit);
   };
-  const [前, 相关] = await Promise.all([取(), 分段查(相关客户, (段) => 取({ customerId: { in: 段 } }))]);
-  const 有 = new Set(前.map((x) => x.id));
-  return [...前, ...相关.filter((x) => !有.has(x.id))];
+  // 今天到期的另取一批（同样上限）：逾期超过上限时，最早那批里一条今天的都没有
+  const [前, 今, 相关] = await Promise.all([取(), 取({}, 今天到期(now)), 分段查(相关客户, (段) => 取({ customerId: { in: 段 } }))]);
+  return [...new Map([...前, ...今, ...相关].map((x) => [x.id, x])).values()];
+}
+
+/** 今天到期的计划 / 待办：有原日历日的按日历日比，没有的（空串当没有）按时间比 */
+function 今天到期(now: Date): { plan: Prisma.FollowPlanWhereInput; task: Prisma.TaskWhereInput } {
+  const { 今天开始, 明天开始, 今天串 } = 今天界线(now);
+  return {
+    plan: { OR: [{ plannedOn: 今天串 }, { OR: [{ plannedOn: null }, { plannedOn: "" }], plannedAt: { gte: 今天开始, lt: 明天开始 } }] },
+    task: { dueAt: { not: null }, OR: [{ dueOn: 今天串 }, { OR: [{ dueOn: null }, { dueOn: "" }], dueAt: { gte: 今天开始, lt: 明天开始 } }] },
+  };
 }
 
 /** 本人没做完的计划和待办一共几条 */
@@ -66,13 +75,14 @@ export async function 数本人没做完(ownerId: string): Promise<number> {
 
 /** 本人计划和待办里逾期、今天到期的条数，不含项目下一步：首页「待办 N」的数字颜色和抽屉里列的是同一批 */
 export async function 数本人到期(ownerId: string, now = new Date()): Promise<{ 逾期: number; 今天: number }> {
-  const { 今天开始, 明天开始, 今天串 } = 今天界线(now);
+  const { 今天开始, 今天串 } = 今天界线(now);
+  const 今 = 今天到期(now);
   // 算提醒() 里空串的日历日当没有：按时间算
   const [a, b, c, d] = await Promise.all([
     prisma.followPlan.count({ where: { done: false, ownerId, OR: [{ plannedOn: { gt: "", lt: 今天串 } }, { OR: [{ plannedOn: null }, { plannedOn: "" }], plannedAt: { lt: 今天开始 } }] } }),
     prisma.task.count({ where: { done: false, ownerId, dueAt: { not: null }, OR: [{ dueOn: { gt: "", lt: 今天串 } }, { OR: [{ dueOn: null }, { dueOn: "" }], dueAt: { lt: 今天开始 } }] } }),
-    prisma.followPlan.count({ where: { done: false, ownerId, OR: [{ plannedOn: 今天串 }, { OR: [{ plannedOn: null }, { plannedOn: "" }], plannedAt: { gte: 今天开始, lt: 明天开始 } }] } }),
-    prisma.task.count({ where: { done: false, ownerId, dueAt: { not: null }, OR: [{ dueOn: 今天串 }, { OR: [{ dueOn: null }, { dueOn: "" }], dueAt: { gte: 今天开始, lt: 明天开始 } }] } }),
+    prisma.followPlan.count({ where: { done: false, ownerId, ...今.plan } }),
+    prisma.task.count({ where: { done: false, ownerId, ...今.task } }),
   ]);
   return { 逾期: a + b, 今天: c + d };
 }

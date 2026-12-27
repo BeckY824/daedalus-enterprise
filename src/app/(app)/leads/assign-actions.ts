@@ -450,7 +450,7 @@ async function 分项目给(
     const 带待办 = 市场转客户 || 原负责人在市场手里(org, 原) ? undefined : p.pooledAt ? 带待办勾(input.带待办) : true; // 不在公海：手动、自动分配（含超时转）都不看勾一律搬（P-转-53，E-597 四.3 自动分配同一把尺）；出公海没传勾的按「带待办默认勾」走（客户原话：一律搬，和转让同一把尺）
     await 将回收提醒跟着换人(tx, p, 原, input.toUserId);
     const 搬走: 搬走的 = { 待办: [], 计划: [], 原标: {} };
-    const 几条 = await 换负责人待办(tx, p, 原, input.toUserId, 带待办, undefined, 搬走);
+    const 几条 = await 换负责人待办(tx, p, 原, input.toUserId, 带待办, undefined, 搬走, me.id);
     await 记转让(tx, p, me.id, 原, input.toUserId, "transfer", 接上待办痕(`分配方式：${input.way}${input.同批?.has(p.id) ? `；${同客户一起分记号}` : ""}${input.备注 ? `；${input.备注}` : ""}`, 待办痕(带待办, 几条)));
     await 勾掉将回收提醒(tx, 规则, { ...p, ownerId: input.toUserId }, new Date());
     // 只改项目，客户负责人不动（P-转-03、M-公海-06；开关 领项目带走单项目客户 关着）

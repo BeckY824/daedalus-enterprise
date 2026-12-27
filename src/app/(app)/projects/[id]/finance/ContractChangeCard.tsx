@@ -68,7 +68,7 @@ function ChangeForm({ projectId, 数据, 完 }: { projectId: string; 数据: 变
         <div className="pc-form-row">
           {kind === "补充协议" && <Select aria-label="增减" value={减 ? "减" : "增"} options={[{ value: "增", label: "+ 增加" }, { value: "减", label: "− 减少" }]} onChange={(v: string) => { set减(v === "减"); 收币(kind, v === "减"); }} />}
           <AmountInput 原因在格下 aria-label={kind === "补充协议" ? "增减金额" : "改后金额"} min={0.01} max={1e12} precision={2} placeholder={kind === "补充协议" ? "增减金额" : "改后金额"} currency={币} value={数} onChange={set数} />
-          <Select aria-label="币种" showSearch value={币} options={币项} onChange={set币} />
+          <Select aria-label="币种" showSearch optionFilterProp="label" value={币} options={币项} onChange={set币} />
         </div>
       )}
       <Input.TextArea aria-label="为什么改" placeholder="为什么改（必填）" maxLength={500} autoSize={{ minRows: 2 }} value={原因} onChange={(e) => set原因(e.target.value)} />
@@ -89,7 +89,7 @@ function ChangeForm({ projectId, 数据, 完 }: { projectId: string; 数据: 变
 /** 动作结果里的 提示 是一串连带事项（卡上另画），确认键只要成没成和原因 */
 const 回 = (r: { ok: boolean; error?: string }) => ({ ok: r.ok, error: r.error });
 
-function ChangeRow({ projectId, c, 完 }: { projectId: string; c: 变更条; 完: (提示: string[]) => void }) {
+function ChangeRow({ projectId, c, 完, 撤了 }: { projectId: string; c: 变更条; 完: (提示: string[]) => void; 撤了: () => void }) {
   const [拦, set拦] = useState("");
   const 接拦 = (x: string) => { if (!读缺汇率话(x)) return false; set拦(x); return true; };
   const [原因, set原因] = useState("");
@@ -130,14 +130,17 @@ function ChangeRow({ projectId, c, 完 }: { projectId: string; c: 变更条; 完
       {c.能传 && (
         <div className="pc-form-row">
           {要钱 && <AmountInput 原因在格下 aria-label="签好件上的金额" min={0} max={1e12} precision={2} placeholder="签好件上的金额" currency={币} value={数} onChange={set数} />}
-          {要钱 && <Select aria-label="签好件币种" showSearch value={币} options={币种选项()} onChange={set币} />}
+          {要钱 && <Select aria-label="签好件币种" showSearch optionFilterProp="label" value={币} options={币种选项()} onChange={set币} />}
+          {要钱 && <span className="pc-note pc-hint" data-testid="sign-amount-hint">{c.kind === "补充协议"
+            ? `签好件上的金额：这份补充协议的金额（只填这次增减的数，不是合同总额）${(c.新数 ?? 0) < 0 ? "。这份是减少的，填正数，系统按减少记" : ""}`
+            : "签好件上的金额：这份合同改后的总额（不是增减的数，也不含别的合同）"}</span>}
           <input type="file" aria-label="签好件" onChange={(e) => set文件(e.target.files?.[0] ?? null)} />
           <span className="pc-note">{超 ?? `单个文件最多 ${读大小(附件上限字节)}`}</span>
           <SaveButton disabled={!文件 || !!超 || (要钱 && (数 == null || 金额认不出(数)))} 原因在别处={接拦} 做={() => { set拦(""); return 传(); }} 已保存="已上传">传签好件</SaveButton>
         </div>
       )}
       {拦 && <div className="proj-inline-err" role="alert">{拦}<去价卡 话={拦} projectId={projectId} /></div>}
-      {c.能撤 && <SaveButton 做={async () => { const r = await 撤回变更Action(projectId, c.id, c.status); if (r.ok) 完([]); return 回(r); }} 已保存="已撤回">撤回</SaveButton>}
+      {c.能撤 && <SaveButton 做={async () => { const r = await 撤回变更Action(projectId, c.id, c.status); if (r.ok) { 撤了(); 完([]); } return 回(r); }} 已保存="已撤回">撤回</SaveButton>}
     </div>
   );
 }
@@ -147,12 +150,15 @@ function ContractChangeCard({ projectId, 数据 }: { projectId: string; 数据: 
   const [开, set开] = useState(false);
   const [刚提示, set刚提示] = useState<string[]>([]);
   const 完 = (提示: string[]) => { set开(false); set刚提示(提示); router.refresh(); };
+  // 撤回成了就按已撤回画、收掉按钮，不等整页重取（已撤回是终态，记着不会过时）
+  const [撤过, set撤过] = useState<string[]>([]);
+  const 变更们 = 数据.变更们.map((c): 变更条 => (撤过.includes(c.id) ? { ...c, status: "已撤回", 停: undefined, 提示: [], 能审: false, 能传: false, 能撤: false } : c));
   return (
     <Card size="small" title="合同变更" data-testid="contract-change-card">
       {数据.缺多合同 && <div role="status" className="pc-note">要先在设置里打开「多合同」，才能走改合同</div>}
       {数据.不能发起话 && <div role="status" className="pc-note">{数据.不能发起话}</div>}
       <提示们 话={[...new Set([...刚提示, ...数据.提示])]} />
-      {数据.变更们.map((c) => <ChangeRow key={`${c.id}:${c.status}`} projectId={projectId} c={c} 完={完} />)}
+      {变更们.map((c) => <ChangeRow key={`${c.id}:${c.status}`} projectId={projectId} c={c} 完={完} 撤了={() => set撤过((s) => [...s, c.id])} />)}
       {数据.可发起 && (开
         ? <ChangeForm projectId={projectId} 数据={数据} 完={完} />
         : <Button size="small" onClick={() => set开(true)}>发起变更</Button>)}

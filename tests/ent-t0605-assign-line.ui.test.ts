@@ -106,7 +106,7 @@ it("建档向导 · 只建客户的客户负责人：清空后不悄悄记回自
     await 选(page, 标("业务线"), "外贸");
     await expect.poll(() => page.getByTestId("wizard-owner-cleared").innerText()).toContain("已清空");
     await expect.poll(() => 列(page, 标("客户负责人"))).toEqual(["外贸乙"]);
-    await page.getByRole("dialog").getByRole("button", { name: /^保\s*存$/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^(保\s*存|新建客户)$/ }).click();
     await page.getByText("请重新选客户负责人").waitFor();
   } finally { await page.close(); }
 });

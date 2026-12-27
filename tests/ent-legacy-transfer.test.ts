@@ -2,6 +2,7 @@
  * T-0219 历史留存项目划转：负责人申请、直属上级审核后才生效；免必填、任意阶段、留痕；时序边界（驳回 / 撤回 / 重申请 / 并发审 / 换人 / 转让 / 进公海）。
  * 时钟全部由测试注入（时钟注入）。
  */
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -102,8 +103,13 @@ describe("T-0219 审核", () => {
   it("直属上级批准：免必填直落订单（跨阶段 + 必填全空），留存标记不动，节点变更留痕，状态已生效", async () => {
     const p = await 留存项目(乙);
     const id = ((await 申请(乙, p.id)) as { id: string }).id;
+    // 消息联动：批之前不标；批成了只标这一单的
+    const 键 = [`legacy-transfer:${id}`, "legacy-transfer:别的单"];
+    await 种消息(上级.id, ...键);
+    expect(await 读了(...键)).toEqual([false, false]);
     const r = await 批(上级, id);
     expect(r).toMatchObject({ ok: true, 通知: 乙.id });
+    expect(await 读了(...键)).toEqual([true, false]);
     const 后项目 = await raw.project.findUniqueOrThrow({ where: { id: p.id } });
     expect(后项目).toMatchObject({ phase: "订单", node: 订单首.node, result: null });
     expect(后项目.legacyAt?.getTime()).toBe(T0.getTime());

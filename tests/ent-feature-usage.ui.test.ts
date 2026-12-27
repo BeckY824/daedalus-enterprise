@@ -51,7 +51,7 @@ it("没给这个 prop：?tab=feature-usage 打开也没有这一栏", async () =
 });
 
 for (const w of [390, 1440]) {
-  it(`${w} 宽：默认 4 周、没人用在最前；换周数、按状态筛；页面不横滚、长名一行省略号`, async () => {
+  it(`${w} 宽：默认 4 周、没人用在最前；换周数、按状态筛；页面不横滚、长名电脑一行省略号、手机折行写全`, async () => {
     const { page, errors } = await 开页(browser, bundle, props(true), w, "?tab=feature-usage", 装假());
     try {
       await page.addStyleTag({ content: "body{margin:0}" });
@@ -63,8 +63,14 @@ for (const w of [390, 1440]) {
       expect(await 头.innerText()).toContain("本周");
       expect(await 行(page).nth(2).innerText()).toContain("2 人 · 7 次");
       const 长 = await 行(page).first().locator(".ml-cell").evaluate((el) => ({ 截: el.scrollWidth > el.clientWidth, 高: el.getBoundingClientRect().height }));
-      expect(长.截).toBe(true);
-      expect(长.高).toBeLessThan(30);
+      if (w < 768) { // 手机：功能名折行露全（UI-1226 有意改）
+        expect(长.截).toBe(false);
+        expect(长.高).toBeGreaterThan(30);
+        expect((await 行(page).first().locator(".ml-cell").innerText()).replace(/\s/g, "")).toBe("编造的一个特别特别长的功能名字用来看省略号");
+      } else {
+        expect(长.截).toBe(true);
+        expect(长.高).toBeLessThan(30);
+      }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       if (process.env.T0741_SHOT) await page.locator("[data-testid=feature-usage]").screenshot({ path: `${process.env.T0741_SHOT}/fu-${w}.png` });
 
