@@ -44,7 +44,7 @@ for (const 宽 of [1366, 375]) {
       await page.getByText("已加载 2 条", { exact: true }).waitFor();
       expect(await 钮(page).isDisabled()).toBe(false);
       // 合并后按时间新到旧：费用改动10 在 费用改动2 之后（更旧）
-      const 文 = await page.locator("tbody").innerText();
+      const 文 = await page.locator(宽 < 768 ? ".audit-cards" : "tbody").innerText(); // 手机宽是卡片
       expect(文.indexOf("费用改动2")).toBeLessThan(文.indexOf("费用改动10"));
       await 钮(page).click();
       await page.getByText("费用改动12", { exact: true }).waitFor();

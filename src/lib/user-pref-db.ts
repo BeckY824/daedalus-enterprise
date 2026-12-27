@@ -3,13 +3,14 @@
  * 写只有 app/(app)/pref-actions.ts 一处调，userId 取会话。
  */
 import { prisma } from "@/lib/prisma";
+import { 提交号前缀 } from "@/lib/enterprise/submit-once";
 import { randomUUID } from "node:crypto";
 import { 偏好值上限, 偏好键类, 读偏好文, type 存着的值 } from "@/lib/user-pref";
 import { 改胶囊, 读胶囊文, type 胶囊, type 胶囊页 } from "@/lib/quick-chips";
 
 /** 这个人存过的全部偏好 { 键: 值 }：一条查询。布局随页面带下去 */
 export async function 读账号偏好(userId: string): Promise<Record<string, 存着的值>> {
-  const 行们 = await prisma.userPref.findMany({ where: { userId }, select: { key: true, value: true } });
+  const 行们 = await prisma.userPref.findMany({ where: { userId, NOT: { key: { startsWith: 提交号前缀 } } }, select: { key: true, value: true } });
   const 出: Record<string, 存着的值> = {};
   for (const r of 行们) {
     const 类 = 偏好键类(r.key);

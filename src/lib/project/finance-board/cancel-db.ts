@@ -2,6 +2,7 @@
  * 普通单取消（T-1056）：项目转「异常状态」纠纷取消 / 作废后，财务确认留下多少（没约定 = 空），确认后应收按它算。
  * 规矩照 platform-db 的 确认平台单取消；平台单走那一套，这里拒。改回进行中由 cancel-revert.ts 清。
  */
+import { 取消对一下 } from "./todo-notice";
 import { 查完再写 } from "@/lib/check-then-write";
 import { prisma } from "@/lib/prisma";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -88,6 +89,7 @@ async function 改取消(me: 退款操作人, projectId: string, x: 取消入参
     return { ok: true, projectId: id };
   }), [id]);
   if (r.ok) await 调平付款阶段(me, id);
+  if (r.ok) await 取消对一下(id);
   return r;
 }
 

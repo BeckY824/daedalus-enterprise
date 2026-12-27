@@ -173,6 +173,11 @@ describe("返修（T-1056 审查）", () => {
     expect(await 单()).toMatchObject({ status: "已安排", trackingNo: "编造-1" });
     expect(await 以(发运, () => 动.点已发货动作(id, { trackingNo: "编造-2", overwrite: true, 看过单号: "编造-1" }))).toMatchObject({ ok: true });
     expect(await 单()).toMatchObject({ status: "已发货", trackingNo: "编造-2" });
+    // 别人已经发走、旧页面上再点：说已被处理过，不再叫 TA「再点一次」（行上已经没有钮）
+    const 晚点 = await 以(发运, () => 动.点已发货动作(id, { trackingNo: "编造-3" }));
+    expect(晚点).toMatchObject({ ok: false, error: expect.stringContaining("处理过") });
+    expect(晚点).not.toHaveProperty("原单号");
+    expect(await 单()).toMatchObject({ status: "已发货", trackingNo: "编造-2" });
     for (const [谁, 号] of [[发运.id, "编造-2"], [管.id, undefined], [管.id, "编造-1"]] as const) {
       await 看全部(() => prisma.entShipment.deleteMany({ where: { projectId: 项目id } }));
       const x = await 安排好(谁);

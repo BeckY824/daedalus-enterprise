@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：跟进计划整页铺满宽度、行是 .kit-row，行尾动作收进「⋯」。
 /**
  * 1214A-ui25：客户 / 项目页收尾，真组件 + 真全局 css 在 1440 / 1280 / 1024 / 390（流程条加量 360）各量一次。造数全是编的、不用日期。
  *   1 流程条（真 ProjectStages）：当前一步带「已停留 N 天」，长阶段名、三位数天数、窄宽都不压进出口
@@ -240,29 +241,26 @@ it("T-0275 条线总管理页头只读徽章：有值才摆；手机宽放不下
 
 const 固定周三 = (() => { const d = new Date(); d.setHours(10, 0, 0, 0); d.setDate(d.getDate() + ((3 - d.getDay() + 7) % 7)); return d.getTime(); })(); // 按真实现在推到某个星期三 10 点，不写日历日期
 
-it("T-0261 计划页：计划行和待办行悬停出的「编辑 / 删除」位置、大小一致；内容宽不超 880；手机不横溢", async () => {
+it("T-0261 计划页：计划行和待办行行尾「⋯」位置、大小一致；内容铺满容器；手机不横溢", async () => {
   for (const w of [...四档, 360]) {
-    const { page, errors } = await 开(计划包, w, { 固定: 固定周三 });
+    // 真页面里这页坐在带内边距的纸上（UI-1226 我们的样子 §1），清单行左右各外扩 8px 落在内边距里；夹具照给，横溢仍按 0 判
+    const { page, errors } = await 开(计划包, w, { 固定: 固定周三 }, "document.getElementById('root').style.padding='0 16px'");
     try {
-      await page.locator(".plan-row").first().waitFor();
+      await page.locator(".kit-row").first().waitFor();
       const 取 = async (名: string) => {
-        const 行 = page.locator(".plan-row", { hasText: 名 }).first();
-        await 行.hover(); await page.waitForTimeout(350); // 悬停出钮有 0.1 秒渐显
+        const 行 = page.locator(".kit-row", { hasText: 名 }).first();
         return 行.evaluate((el) => {
-          const 动 = el.querySelector<HTMLElement>(".plan-row-act")!;
-          const 钮们 = [...动.querySelectorAll("button")].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
-          const 行盒 = el.getBoundingClientRect(), 动盒 = 动.getBoundingClientRect();
-          return { 透明: parseFloat(getComputedStyle(动).opacity), 钮们, 右距: Math.round(行盒.right - 动盒.right), 动宽: Math.round(动盒.width), 底: getComputedStyle(el).backgroundColor, 动在行内: 动盒.left >= 行盒.left - 0.5 && 动盒.right <= 行盒.right + 0.5 };
+          const 钮 = el.querySelector<HTMLElement>(".kit-row-more")!.getBoundingClientRect(), 行盒 = el.getBoundingClientRect();
+          return { 钮: [Math.round(钮.width), Math.round(钮.height)], 右距: Math.round(行盒.right - 钮.right), 底: getComputedStyle(el).backgroundColor, 动在行内: 钮.left >= 行盒.left - 0.5 && 钮.right <= 行盒.right + 0.5 };
         });
       };
       const 计 = await 取("电话回访报价"), 办 = await 取("发报价单"), 计2 = await 取("下周三前约好当面拜访");
       const 标 = `宽 ${w}`;
-      for (const x of [计, 办, 计2]) { expect(x.透明, 标).toBe(1); expect(x.钮们.length, 标).toBe(2); expect(x.动在行内, 标).toBe(true); }
-      expect(办.钮们, 标).toEqual(计.钮们); expect(办.右距, 标).toBe(计.右距); expect(办.动宽, 标).toBe(计.动宽); expect(办.底, 标).toBe(计.底);
+      for (const x of [计, 办, 计2]) expect(x.动在行内, 标).toBe(true);
+      expect(办.钮, 标).toEqual(计.钮); expect(办.右距, 标).toBe(计.右距); expect(办.底, 标).toBe(计.底);
       expect(计2.右距, 标).toBe(计.右距);
-      const 宽 = await page.evaluate(() => ({ 页: document.querySelector<HTMLElement>(".plans-page")!.getBoundingClientRect().width, 横溢: document.documentElement.scrollWidth - innerWidth }));
-      expect(宽.页, 标).toBeLessThanOrEqual(880.5); expect(宽.横溢, 标).toBeLessThanOrEqual(0);
-      if (w >= 1024) expect(宽.页, 标).toBeGreaterThanOrEqual(879.5);
+      const 宽 = await page.evaluate(() => { const p = document.querySelector<HTMLElement>(".plans-page")!, f = p.parentElement!, c = getComputedStyle(f); return { 页: p.getBoundingClientRect().width, 容器: f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), 横溢: document.documentElement.scrollWidth - innerWidth }; });
+      expect(Math.abs(宽.页 - 宽.容器), 标).toBeLessThanOrEqual(1); expect(宽.横溢, 标).toBeLessThanOrEqual(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }

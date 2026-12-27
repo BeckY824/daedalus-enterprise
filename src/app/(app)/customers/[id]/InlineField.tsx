@@ -1,5 +1,6 @@
 "use client";
 
+import { 级别下拉 } from "@/components/LevelLetter";
 import DatePicker from "@/components/BusinessDatePicker";
 
 import { useContext, useEffect, useRef, useState } from "react";
@@ -7,7 +8,7 @@ import { 只读上下文, 只能看的格上下文, 资料改挡上下文 } from
 import { 是空值, 有值, 空值符 } from "@/lib/empty-value";
 import { useRouter } from "next/navigation";
 import { AutoComplete, Input, Select } from "antd";
-import { EditOutlined } from "@ant-design/icons";
+import { EditOutlined } from "@/components/icons";
 import { dayjs } from "@/lib/utils";
 import { patchCustomer, type PatchableKey } from "../actions";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
@@ -43,6 +44,7 @@ export default function InlineField({
   可清空 = false,
   释义,
   空时横线 = false,
+  级别章 = false,
   显示,
 }: {
   customerId: string;
@@ -65,6 +67,8 @@ export default function InlineField({
    * 「点击填写」那句挪到悬停提示里，点「—」照旧进编辑
    */
   空时横线?: boolean;
+  /** 企业版客户级别：下拉套级别章（D 并进 C）。团队版等级 D 是「唤醒」，不能套 */
+  级别章?: boolean;
   /**
    * 有值时换个样子显示（11-09：企业版电话、邮箱是文字 + 复制键）。
    * 复制键点了只复制、不进编辑（CopyValue 自己拦）；点这一行别处才进编辑
@@ -191,7 +195,7 @@ export default function InlineField({
 
   if (!editing) {
     return (
-      <div className={`rec-field${kind === "textarea" ? " is-multi" : ""}`} data-field={field} {...(只读 ? { style: { cursor: "default" }, ...(权限挡 ? { title: `你的角色只能看「${label}」，改不了（设置 → 组织架构 → 字段权限）` } : 归属挡 ? { title: 归属挡 } : {}) } : { onClick: 开始, role: "button", tabIndex: 0, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter") 开始(); else if (e.key === " " && e.target === e.currentTarget) { e.preventDefault(); 开始(); } }, "aria-label": `编辑${label}` })}>
+      <div className={`rec-field${kind === "textarea" ? " is-multi" : ""}`} data-field={field} data-half={field === "shortName" || field === "level" ? "" : undefined} {...(只读 ? { style: { cursor: "default" }, ...(权限挡 ? { title: `你的角色只能看「${label}」，改不了（设置 → 组织架构 → 字段权限）` } : 归属挡 ? { title: 归属挡 } : {}) } : { onClick: 开始, role: "button", tabIndex: 0, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter") 开始(); else if (e.key === " " && e.target === e.currentTarget) { e.preventDefault(); 开始(); } }, "aria-label": `编辑${label}` })}>
         <div className="rec-field-k">{label}</div>
         {/* 一行、放不下打省略号、悬停看全文（11-04 用户：「尽量所有信息都在一行显示完整。除了备注」）；
             悬停浮层是全站的 TruncTip，量到真截了才出。多行的备注照旧换行。
@@ -227,6 +231,7 @@ export default function InlineField({
           // 能清空的下拉第一项是「—」（11-04 用户）：误点了选一个值，能选回没填，不用找那个悬停才出的叉
           options={可清空 && options ? [不填项, ...options] : options}
           {...释义下拉(释义)}
+          {...(级别章 ? 级别下拉 : {})}
           allowClear={可清空}
           onChange={(v?: string) => {
             const 值 = 去不填(v);

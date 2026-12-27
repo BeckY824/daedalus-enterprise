@@ -12,9 +12,10 @@ let browser: Browser, bundle: string;
 
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
-    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Segmented,Tabs} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App,Card,ConfigProvider,Segmented,Table,Tabs} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {themeConfig} from '@/lib/theme';
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig}><App><main className='main app-content' style={{padding:16}}>
+      <Card id='card'><Table rowKey='k' pagination={false} columns={[{title:'名称',dataIndex:'k'}]} dataSource={[{k:'甲'}]}/></Card>
       <Segmented id='seg' options={['团队','看板']} defaultValue='团队'/>
       <Tabs id='tabs' defaultActiveKey='a' items={[{key:'a',label:'卡点',children:'一'},{key:'b',label:'沟通',children:'二'},{key:'c',label:'数据',children:'三'}]}/>
     </main></App></ConfigProvider>);
@@ -39,6 +40,8 @@ async function 量(属性: { mode?: string }) {
     const 亮 = (c: string) => { const 分 = c.startsWith("color(") ? 1 : 255; const [r, g, b] = (c.replace(/^color\(srgb/, "").match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).map(x => x / 分).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     return {
       ink,
+      表头底: getComputedStyle(document.querySelector("#card th")!).backgroundColor,
+      卡底: getComputedStyle(document.querySelector("#card")!).backgroundColor,
       选中底亮: 亮(getComputedStyle(document.querySelector("#seg .ant-segmented-item-selected")!).backgroundColor),
       轨道亮: 亮(getComputedStyle(document.querySelector("#seg")!).backgroundColor),
       段选中: 字("#seg .ant-segmented-item-selected"),
@@ -57,8 +60,15 @@ it("暗黑：分段选中字、页签未选中 / 选中字都是暗黑的 --ink�
   expect(r.段选中).toBe(r.ink);
   expect(r.签未选).toBe(r.ink);
   expect(r.签选中).toBe(r.ink);
-  // 分段选中底比轨道亮（原来读 --panel，比轨道 --hover 还暗）
-  expect(r.选中底亮).toBeGreaterThan(r.轨道亮);
+  // 12-26 去灰：轨道和选中格都不铺底（选中靠字下蓝线），暗黑下也一样
+  expect(r.选中底亮).toBe(0);
+  expect(r.轨道亮).toBe(0);
+});
+
+it("暗黑：表头和卡面同底（UI-1226-癸，原来接 --workbench 深一块）", async () => {
+  const r = await 量({ mode: "dark" });
+  expect(r.卡底).not.toBe("rgba(0, 0, 0, 0)");
+  expect(r.表头底).toBe(r.卡底);
 });
 
 it("浅色：照旧是 #1d1d1f（这次不动浅色）", async () => {

@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SA
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
 
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting } from "@/lib/settings";
@@ -132,10 +133,15 @@ describe("待裁定满 5 个工作日提醒（每满 5 个再提醒，带第 N �
   it("裁定后不再发（维持 / 撤回都一样）", async () => {
     const 行 = await 一条待裁("2026-12-01T10:00:00");
     当(老板);
+    // 消息联动：裁定即标催裁定那几条，别的单不动
+    const 键 = [`objection:${行.id}`, `objection-remind:${行.id}:联动`, "objection:别的单"];
+    await 种消息(老板.id, ...键);
     const r = await 裁定(老板, 行.id, "维持", "说明");
     expect(r.ok).toBe(true);
+    expect(await 读了(...键)).toEqual([true, true, false]);
     await 钟上待裁提醒(北京("2026-12-09T09:00:00"));
-    expect(await 提醒们(老板.id)).toHaveLength(0);
+    // 上面种的那条「测试消息」键也是 objection-remind: 开头，不算钟发的
+    expect((await 提醒们(老板.id)).filter((n) => n.title !== "测试消息")).toHaveLength(0);
   });
 
   it("发给当前裁定人和全部在职系统管理员；停用的、销售、异议人、接手人不收", async () => {

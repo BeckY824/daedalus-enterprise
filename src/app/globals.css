@@ -26,4 +26,9 @@
 @import "./styles/22-rail-narrow.css"; /* UI-16 768–1120 左栏收成 64px 图标栏 + 名字提示 */
 @import "./styles/23-attach-kind.css"; /* T-0498 项目附件上传选类型 */
 @import "./styles/25-list-feel.css"; /* T-1094 落点闪一下、列表行高两档 */
+@import "./styles/26-kit.css"; /* UI-1226 公用件 components/kit */
+@import "./styles/27-messages.css"; /* 消息中心 /messages */
+@import "./styles/28-plain.css"; /* 12-26 去灰：标签、切换条不带底 */
+@import "./styles/29-glass-card.css"; /* 玻璃卡与图表横条 */
+@import "./styles/30-audio-player.css"; /* UI-1229 全站录音播放条 */
 @import "./styles/24-focus.css"; /* T-0901 全站焦点：可点的不画框、键盘走到铺浅灰底（要排最后） */

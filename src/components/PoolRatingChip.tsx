@@ -29,7 +29,7 @@ export default function PoolRatingChip({ 评级, 带理由 }: { 评级?: 评级�
   // 理由是算分时给的固定说法，不带金额、不引沟通原话；放不下省略号、悬停看全
   return (
     <>
-    <Popover content={<评级卡 评级={评级} />} trigger={["hover", "click"]}>
+    <Popover content={<评级卡 评级={评级} />} trigger={["hover", "click"]} placement="bottomLeft">
       <button type="button" aria-label={`认领评级 ${评级.级}`}
         className="pool-rate-btn"
         onClick={(e) => e.stopPropagation()}>

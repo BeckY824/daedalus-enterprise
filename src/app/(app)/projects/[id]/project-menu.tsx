@@ -60,11 +60,18 @@ export function 两行(名: string, 注?: string) {
 export const 项目小标题 = (名: string, 节点?: string | null) => `项目 · ${名}${节点 ? `（${节点}）` : ""}`;
 
 type 菜单项们 = NonNullable<MenuProps["items"]>;
+/** 一组里：普通项在前，危险项（danger）放最后；两边都有才隔一条细线 */
+function 危险放后(项们: 菜单项们, key: string): 菜单项们 {
+  const 危 = (x: 菜单项们[number]) => !!(x as { danger?: boolean } | null)?.danger;
+  const 常 = 项们.filter((x) => !危(x)), 险 = 项们.filter(危);
+  return [...常, ...(常.length && 险.length ? [{ type: "divider" as const, key }] : []), ...险];
+}
+
 /**
  * 客户页 / 受限客户页右上角「更多操作 ▾」（教练点评改版 PR1，11-21：原「项目操作 ▾」+「客户操作 ▾」合成一颗，方案 §2）：
  *   项目 · <项目名>（<当前节点>）（小标题，一行省略、悬停看全；设计语言 D2 · M1-b，规范 11-21 去掉「当前：」）→ 新建项目 → 领取 / 项目转让 / 项目退回公海
  *   ────  客户（小标题）→ 客户转让 / 客户退回公海
- *   ────  删除项目（红字，单独放最后）
+ *   危险项（删除、退回公海）放在所属那一组的最后、红字、和上一项隔一条细线（12-25 改版，乙第 4 条）：删除项目在项目组末尾，删除客户在客户组末尾
  * 每项给不给、灰不灰、点了走哪个确认都沿用原来两颗菜单的判断，这里只负责排；哪组一项都没有就连小标题一起不出，
  * 返回空数组 = 页头不摆这颗（销售教练、只读管理员就是这样）
  */
@@ -78,26 +85,21 @@ export function 更多操作菜单({ 项目, 客户 }: {
   客户: 菜单项们;
 }): 菜单项们 {
   const 组们: 菜单项们[] = [];
-  const 删们: 菜单项们 = [];
   if (项目) {
     const { 当前名, 当前节点, 忙, 点 } = 项目;
-    const 项们: 菜单项们 = [
+    const 项们: 菜单项们 = 危险放后([
       ...(项目.能建 && 项目.开建 ? [{ key: "new", label: "新建项目", onClick: 项目.开建 }] : 项目.建挡话 ? [{ key: "new", disabled: true, label: 两行("新建项目", 项目.建挡话) }] : []),
-      ...项目.项们.filter((x) => x.key !== "delete").map((x) => {
+      ...项目.项们.map((x) => {
         const 灰 = x.灰 ?? (忙 ? 项目忙说法 : undefined);
-        return { key: x.key, disabled: !!灰, label: 灰 ? 两行(x.字, 灰) : <span title={x.注}>{x.字}</span>, ...(点 ? { onClick: () => 点(x.key) } : {}) };
+        const 危险 = x.key === "pool" || x.key === "delete";
+        return { key: x.key, ...(危险 ? { danger: true } : {}), disabled: !!灰, label: 灰 ? 两行(x.字, 灰) : x.注 ? <span title={x.注}>{x.字}</span> : x.字, ...(点 ? { onClick: () => 点(x.key) } : {}) };
       }),
-    ];
-    for (const x of 项目.项们.filter((y) => y.key === "delete")) {
-      删们.push({ key: x.key, danger: true, disabled: 忙, label: 忙 ? 两行(x.字, 项目忙说法) : x.字, ...(点 ? { onClick: () => 点(x.key) } : {}) });
-    }
-    // 小标题组只在有项目项时出；只剩「删除项目」时不出空的「项目」小标题，删除项目照样单独放最后
+    ], "d-project");
     if (项们.length) {
       const 题 = 当前名 ? 项目小标题(当前名, 当前节点) : "项目";
       组们.push([{ type: "group", key: "g-project", label: <span className="rec-menu-cur-t" title={题}>{题}</span>, children: 项们 }]);
     }
   }
-  if (客户.length) 组们.push([{ type: "group", key: "g-customer", label: <span className="rec-menu-cur-t">客户</span>, children: 客户 }]);
-  if (删们.length) 组们.push(删们);
+  if (客户.length) 组们.push([{ type: "group", key: "g-customer", label: <span className="rec-menu-cur-t">客户</span>, children: 危险放后(客户, "d-customer") }]);
   return 组们.flatMap((g, i) => (i ? [{ type: "divider" as const, key: `d${i}` }, ...g] : g));
 }

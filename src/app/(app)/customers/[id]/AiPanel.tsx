@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Button, Input, Alert, Typography, Tooltip, Dropdown } from "antd";
-import { ThunderboltOutlined, ReloadOutlined, CopyOutlined, ArrowUpOutlined, DownOutlined, EditOutlined, LockOutlined } from "@ant-design/icons";
+import { ThunderboltOutlined, ReloadOutlined, CopyOutlined, ArrowUpOutlined, DownOutlined, EditOutlined, FormOutlined, LockOutlined } from "@/components/icons";
 import { motion, AnimatePresence } from "motion/react";
 import type { CustomerBrief, BriefRecord } from "@/lib/ai-draft";
 import { useBusiness } from "@/lib/business-client";
@@ -42,6 +42,7 @@ export default function AiPanel({
   signed,
   hasRecords,
   on记跟进,
+  on填进沟通,
   简报叫 = "简报",
   企业版,
   不背调 = false,
@@ -62,6 +63,8 @@ export default function AiPanel({
   hasRecords: boolean;
   /** 背调卡上「记一条跟进」：就地打开记录页的跟进表单（RecordView 给） */
   on记跟进?: () => void;
+  /** 起草好的话术带进新建跟进；不给 = 只读，不摆「填进沟通」 */
+  on填进沟通?: (文: string) => void;
   /** 企业版叫「智能总结」（10-27 会议：「将简报功能名称改为智能总结」），别的版本照旧叫简报 */
   简报叫?: string;
   /**
@@ -315,7 +318,7 @@ export default function AiPanel({
       ].map(({ kind, job, title, 在做 }) => (
         <AnimatePresence key={kind}>
           {job?.status === "loading" && (
-            <div key="run" style={{ marginTop: 8 }}>
+            <div key="run" className="u-mt2">
               <AiWait 在做={在做} 起={job.startedAt} />
             </div>
           )}
@@ -338,6 +341,11 @@ export default function AiPanel({
                 >
                   复制
                 </Button>
+                {on填进沟通 && (
+                  <Button size="small" type="link" icon={<FormOutlined />} style={{ padding: 0 }} onClick={() => on填进沟通(job.value!)}>
+                    填进沟通
+                  </Button>
+                )}
                 <Button size="small" type="link" style={{ padding: 0 }} onClick={() => clearJob(草稿键(kind, customerId))}>
                   收起
                 </Button>

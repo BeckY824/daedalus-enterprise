@@ -9,6 +9,7 @@
  * 只读身份（只读管理员、销售教练、只看某人、切换视图在看别人）：清单照看，按钮置灰、悬停写原因。
  * 手机（≤767）：每组一张卡，按钮占满一行；一行省略、悬停看全（企业版全站规矩），390 不横滚（dupes.css）
  */
+import { RightOutlined } from "@/components/icons";
 import "./dupes.css";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -16,7 +17,7 @@ import { useRouter } from "next/navigation";
 import { Button, Pagination, Segmented } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import EmptyBlock from "@/components/EmptyBlock";
-import { ArrowLeftOutlined } from "@ant-design/icons";
+import PageBack from "@/components/PageBack";
 import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
 import { WhyOff } from "@/components/SchemeC";
@@ -128,7 +129,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
           <div className="dp-head">
             {一行(g.组名, "dp-name")}
             <span className="dp-cnt">同名 {g.家数} 家，太多请逐家处理</span>
-            <Link href={栏 === "公海" ? (公海查重链接({ name: g.组名 }) ?? "/pool") : `/customers?keyword=${encodeURIComponent(g.组名)}`} className="dp-cnt dp-link" data-testid="dupe-toomany-link">{栏 === "公海" ? "去公海按名字找" : "去客户列表按名字找"} ›<LinkPending /></Link>
+            <Link href={栏 === "公海" ? (公海查重链接({ name: g.组名 }) ?? "/pool") : `/customers?keyword=${encodeURIComponent(g.组名)}`} className="dp-cnt dp-link" data-testid="dupe-toomany-link">{栏 === "公海" ? "去公海按名字找" : "去客户列表按名字找"} <RightOutlined aria-hidden /><LinkPending /></Link>
           </div>
         </li>
       );
@@ -189,9 +190,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
 
   return (
     <div className="dp-page wmod-page wmod-ctl">
-      {/* UI-12 2-二-4b：返回在左上（同跟进计划页的 .plans-back），不再放页头右边 */}
-      <Link href="/customers" className="plans-back dp-back" data-testid="dupe-back"><ArrowLeftOutlined />返回客户列表<LinkPending /></Link>
-      <PageHead
+      <PageHead 返回={<PageBack href="/customers" 文字="返回客户列表" testid="dupe-back" />}
         title="疑似重复"
         subtitle={清单.管 ? "名字相同的客户，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列" : "你负责的客户里，和别的客户名字相同的，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列"}
       />

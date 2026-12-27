@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Button, Card, Input, Select, Space } from "antd";
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { useUnfold } from "../../projects/[id]/ProjectFold";
+import { DeleteOutlined, EditOutlined, PlusOutlined } from "@/components/icons";
 import InlineConfirm from "@/components/InlineConfirm";
 import { WhyOff } from "@/components/SchemeC";
 import { 关联说明上限 } from "@/lib/enterprise/customer-v2";
@@ -64,7 +65,9 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
       });
   }
 
+  const 展开 = useUnfold();
   function 开加() {
+    展开();
     set加着(true);
     set挑中(undefined);
     set说明("");
@@ -121,7 +124,7 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
             {!只读 && (
               <span className="rec-mini-acts">
                 <Button type="text" size="small" icon={<EditOutlined />} aria-label={`改和 ${x.otherName} 的关系说明`} onClick={() => set改的({ id: x.id, note: x.note ?? "" })} />
-                <InlineConfirm 问="取消这条关联？" 做={async () => void (await 跑(() => 取消关联(x.id, customerId), "关联已取消"))}>
+                <InlineConfirm 问="解除这条关联？" 是="解除" 做={async () => void (await 跑(() => 取消关联(x.id, customerId), "关联已取消"))}>
                   <Button type="text" size="small" danger icon={<DeleteOutlined />} aria-label={`取消和 ${x.otherName} 的关联`} />
                 </InlineConfirm>
               </span>

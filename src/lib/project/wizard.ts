@@ -88,7 +88,7 @@ export type 向导项目 = { name: string; ownerId?: string | null; amount?: num
  * 阶段：企业版记沟通必选（lib/project/stage-gates.ts 的 记沟通阶段问题），团队版不传、不看。
  * 明确回复：11-05 起不再问（有效沟通改看线索验证的必填项），老草稿、老调用方传了也不认
  */
-export type 向导跟进 = { /** 沟通录音（T-0519）：和这条沟通同一事务存，见 follow-rec.ts */ 录音id?: string; type: string;
+export type 向导跟进 = { 提交号?: string; /** 沟通录音（T-0519）：和这条沟通同一事务存，见 follow-rec.ts */ 录音id?: string; type: string;
   /** 企业版沟通方式（10-31）：服务端先过 认跟进方式（dict.ts）定好方式和类型，这里只照带；别的版本不传 */
   method?: string | null;
   /** 企业版发起主体（11-01，迁移 105）：认跟进方式 里定好（没选补「我方发起」），这里只照带；别的版本不传 */

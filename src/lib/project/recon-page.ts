@@ -12,6 +12,7 @@ import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 导入拒, 格键, 比对核对表, 没写的, 要说的缺汇率, 读核对表, type 格结果 } from "./recon-import";
 import { 开核对批次, 断了毫秒, 含确认不能撤话, type 开批选项 } from "./recon-batch";
+import { 接着写拒们 } from "./recon-formula-note";
 import { 数据页们, type 读到的表 } from "./recon-read";
 import { 编号头, 规整文字, 订单编号头, 页名, type 数据页 } from "./recon-sheet";
 import type { 操作人 } from "./recon-steps";
@@ -111,7 +112,7 @@ export async function 确认核对表(me: 操作人, bytes: Uint8Array, 回: 确
 export type 批次行 = {
   id: string; 谁: string; /** 北京时间 */ 时刻: string; 状态: "没写完" | "写完了" | "没撤完" | "撤回了";
   走到: number; 总步: number; 写成步: number; 没写步: number;
-  /** 正在另一处写或撤（最近有进度） */ 在动: boolean; /** 空 = 能撤 */ 不能撤: string | null;
+  /** 正在另一处写或撤（最近有进度） */ 在动: boolean; /** 空 = 能撤 */ 不能撤: string | null; /** 没写完的才有：空 = 能接着写 */ 不能写: string | null;
 };
 const 状态字: Record<string, 批次行["状态"]> = { applying: "没写完", done: "写完了", reverting: "没撤完", reverted: "撤回了" };
 
@@ -135,13 +136,14 @@ export async function 列核对批次(me: 谁): Promise<批次行[]> {
   if (!们.length) return [];
   const 有确认 = new Set((await 分段查(们.map((b) => b.id), (段) => prisma.entImportRow.groupBy({ by: ["batchId"], where: { batchId: { in: 段 }, entity: { in: ["recon:结算确认", "recon:回款确认"] } } }))).map((x) => x.batchId));
   const 名 = new Map((await 分段查(们.flatMap((b) => b.userId ?? []), (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 不能写 = await 接着写拒们(们.map((b) => b.id));
   const 现 = Date.now();
   return 们.map((b) => {
     const 刻 = beijingWallIso(b.createdAt);
     return {
       id: b.id, 谁: 名.get(b.userId ?? "") ?? "已离开的成员", 时刻: `${刻.slice(0, 10)} ${刻.slice(11, 16)}`, 状态: 状态字[b.status], 走到: b.cursor, 总步: b.total, 写成步: b.updated, 没写步: b.failed,
       在动: !!b.mapping && ["applying", "reverting"].includes(b.status) && 现 - (b.finishedAt ?? b.createdAt).getTime() < 断了毫秒,
-      不能撤: !管 && 有确认.has(b.id) ? 含确认不能撤话 : null,
+      不能撤: !管 && 有确认.has(b.id) ? 含确认不能撤话 : null, 不能写: 不能写.get(b.id) ?? null,
     };
   });
 }

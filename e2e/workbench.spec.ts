@@ -501,8 +501,9 @@ test("计划页「改」：框开着时这条在另一个窗口被改了，保�
   await 登录(page);
   await page.goto("/follow-ups/plans");
   // 前面几条用例也造过「发二版报价」：按客户名认准自己这一行
-  const 这一行 = page.getByRole("main").locator(".plan-row").filter({ hasText: 客.名 });
-  await 这一行.getByRole("button", { name: "改 发二版报价", exact: true }).click();
+  const 这一行 = page.getByRole("main").locator(".kit-row").filter({ hasText: 客.名 });
+  await 这一行.getByRole("button", { name: "更多操作：发二版报价", exact: true }).click();
+  await page.getByRole("menuitem", { name: "改期" }).click();
   const 弹窗 = page.getByRole("dialog");
   await expect(弹窗.getByLabel("跟进主题")).toHaveValue("发二版报价");
 
@@ -521,7 +522,8 @@ test("计划页「改」：框开着时这条在另一个窗口被改了，保�
   await 弹窗.getByRole("button", { name: /取\s*消/ }).click();
   await page.getByRole("button", { name: /^放\s*弃$/ }).click();
   await expect(弹窗).toBeHidden();
-  await 这一行.getByRole("button", { name: "改 发二版报价（含运费）", exact: true }).click();
+  await 这一行.getByRole("button", { name: "更多操作：发二版报价（含运费）", exact: true }).click();
+  await page.getByRole("menuitem", { name: "改期" }).click();
   await expect(page.getByRole("dialog").getByLabel("跟进主题")).toHaveValue("发二版报价（含运费）");
   await page.getByRole("dialog").getByLabel("跟进主题").fill("发三版报价");
   await page.getByRole("dialog").getByRole("button", { name: /保\s*存/ }).click();

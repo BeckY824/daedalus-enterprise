@@ -8,8 +8,8 @@
  * 一个文件失败其余照传，失败的行写原因、一点就重试；传的时候整块锁住，重复点不会传两份。纯规则在 lib/project/attach-kind-rules.ts。
  */
 import { useRef, useState } from "react";
-import { Button, Select } from "antd";
-import { UploadOutlined } from "@ant-design/icons";
+import { Button, Select, Tooltip } from "antd";
+import { InfoCircleOutlined, UploadOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 读大小, 超限说明 } from "@/lib/attachment-rules";
 import { 传附件, 预备附件, type 备好的 } from "@/lib/attachment-upload";
@@ -67,7 +67,7 @@ async function 传一行(projectId: string, r: 行, 推到: string[], 备们: Ma
   } catch { return "网络断了或服务器没响应"; }
 }
 
-export function ProjectAttachUpload({ projectId, 类型们, 回款们, 完成 }: { projectId: string; 类型们: 附件类型[]; 回款们: 回款选项[]; 完成: (推到: string[]) => void }) {
+export function ProjectAttachUpload({ projectId, 类型们, 回款们, 完成, 说明 }: { 说明: string; projectId: string; 类型们: 附件类型[]; 回款们: 回款选项[]; 完成: (推到: string[]) => void }) {
   const 视图中 = useViewAs();
   const 选 = useRef<HTMLInputElement>(null);
   const 锁 = useRef(false);
@@ -120,7 +120,7 @@ export function ProjectAttachUpload({ projectId, 类型们, 回款们, 完成 }:
         <Button className="akind-pick" icon={<UploadOutlined />} disabled={忙} data-testid="attach-kind-pick" onClick={() => 选.current?.click()}>上传附件</Button>
         <input ref={选} type="file" multiple hidden data-testid="attach-kind-input"
           onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; set话(null); set行们((l) => [...l, ...fs.map((file) => ({ key: ++号.current, file, 类型: null, 回款: null, 态: "待" as const }))]); }} />
-        <span className="muted akind-hint">选一个或多个文件，再给每个文件选类型</span>
+        <Tooltip title={说明} trigger={["hover", "focus"]}><Button type="text" className="att-h-i" icon={<InfoCircleOutlined />} aria-label={说明} data-testid="att-card-hint" /></Tooltip>
       </div>
       {话 && <div role="status" className="akind-said" data-testid="attach-kind-said">{话}</div>}
       {行们.length > 0 && (

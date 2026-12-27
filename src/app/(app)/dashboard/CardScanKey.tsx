@@ -20,7 +20,7 @@
  * 拍到的照片照样走上面这一套认名片；桌面上还是选文件、叫「名片」
  */
 import { useImperativeHandle, useRef, useState } from "react";
-import { CameraOutlined, IdcardOutlined, LoadingOutlined } from "@ant-design/icons";
+import { CameraOutlined, IdcardOutlined, LoadingOutlined, CloseOutlined } from "@/components/icons";
 import { useBusiness } from "@/lib/business-client";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
@@ -214,7 +214,7 @@ export default function CardScanKey({ 宽, 在跑, 渠道名们, on出卡, on存
       {结果话 && (
         <span className={`home-scan-note${结果话.错 ? " is-err" : ""}`} role={结果话.错 ? "alert" : "status"}>
           {结果话.话}
-          <button type="button" className="home-scan-note-x" aria-label="收起" onClick={() => set结果话(null)}>×</button>
+          <button type="button" className="home-scan-note-x" aria-label="收起" onClick={() => set结果话(null)}><CloseOutlined aria-hidden /></button>
         </span>
       )}
     </span>

@@ -26,8 +26,8 @@ export type 退款条 = {
 export type 退款卡数据 = {
   退款们: 退款条[];
   能登记: boolean;
-  /** 现在能退的到账：max 是这一笔最多能退多少 */
-  可退: { paymentId: string; 到账日: string; currency: string; max: number; 转抵: boolean }[];
+  /** 现在能退的到账：max 是这一笔最多能退多少；到账额、付款方只用来认是哪一笔（同一天几笔、可退又一样时） */
+  可退: { paymentId: string; 到账日: string; 到账额: number; 付款方: string | null; currency: string; max: number; 转抵: boolean }[];
   /** 缺汇率算不出能退多少时的话 */
   缺: string | null;
   变更们: { id: string; 名: string }[];
@@ -43,7 +43,7 @@ export async function 读退款卡(me: SessionUser, projectId: string): Promise<
     prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { ownerId: true, pooledAt: true, currency: true, result: true, exceptionCategoryId: true, ...合同格列 } }),
     prisma.entProjectFinance.findUnique({ where: { projectId }, select: { platformOrder: true, cancelStatus: true, cancelKeepAmount: true, cancelKeepCurrency: true } }),
     prisma.entRefund.findMany({ where: { projectId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-    prisma.entProjectPayment.findMany({ where: { projectId, confirmedAt: { not: null } }, select: { id: true, paidAt: true, currency: true } }),
+    prisma.entProjectPayment.findMany({ where: { projectId, confirmedAt: { not: null } }, select: { id: true, paidAt: true, currency: true, amount: true, payerName: true } }),
   ]);
   if (!p) return null;
   const 普通 = !f?.platformOrder, 已核 = 普通 && f?.cancelStatus === "已核", 取消了 = 普通 && (已核 || (已取消项目(p) && (await 是待核取消(projectId))));
@@ -65,7 +65,7 @@ export async function 读退款卡(me: SessionUser, projectId: string): Promise<
   const 可 = 能登记 ? await 读可退(tx, projectId, await 老单吗(projectId)) : null;
   const 可退 = !可 ? [] : [...可.上限].flatMap(([paymentId, 分数]) => {
     const 原 = 原到账编号(paymentId), 款 = 款们.find((r) => r.id === 原);
-    return 款 && 分数 > 0 ? [{ paymentId, 到账日: 日.get(原)!, currency: 款.currency, max: 元(分数), 转抵: 原 !== paymentId }] : [];
+    return 款 && 分数 > 0 ? [{ paymentId, 到账日: 日.get(原)!, 到账额: 款.amount, 付款方: 款.payerName, currency: 款.currency, max: 元(分数), 转抵: 原 !== paymentId }] : [];
   });
   const 变更们 = 能登记 && 可退.length
     ? (await prisma.entContractChange.findMany({ where: { projectId, status: "已生效" }, orderBy: [{ effectiveAt: "desc" }, { createdAt: "desc" }] }))

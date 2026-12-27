@@ -30,6 +30,8 @@ export async function 启用时间(db?: Pick<Prisma.TransactionClient, "setting"
   const d = typeof v === "string" ? new Date(v) : null;
   return d && !Number.isNaN(d.getTime()) ? d : null;
 }
+/** 打开后登记的回款才归财务待办（board-todo 按同一个启用时间查）；打开前的项目页也不写「待财务确认」 */
+export const 启用后登记 = (createdAt: Date, 打开: Date | null) => !!打开 && createdAt >= 打开;
 /** 只记第一次，关了再开不改；开关动作里调 */
 export async function 记启用时间(现在: Date = new Date()): Promise<void> {
   await prisma.setting.upsert({ where: { key: 启用时间键 }, create: { key: 启用时间键, value: JSON.stringify(现在.toISOString()) }, update: {} });

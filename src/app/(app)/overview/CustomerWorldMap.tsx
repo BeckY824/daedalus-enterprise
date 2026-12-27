@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { palette } from "@/lib/palette";
+import { chartColors, palette } from "@/lib/palette";
 import { 少动 } from "@/lib/reduced-motion";
 import type { 分布条 } from "@/lib/project/review-extras";
 import { 地图数据, 地图提示, 色档们, type 地图区, type 地图要素 } from "@/lib/project/customer-map";
@@ -45,15 +45,18 @@ const hex = (c: number[]) => `#${c.map((v) => v.toString(16).padStart(2, "0")).j
 
 type 配色 = { 档: string[]; 零: string; 边: string; 字: string; 弱字: string; 底: string; 线: string; 重: string };
 
-/** 主题变量 → 地图配色：面板底 → 主色 → 深主色这条线上取 n 档（暗黑下 --brand-deep 是浅的，照样是越多越醒目） */
+/**
+ * 主题变量 → 地图配色：面板底 → 图表蓝这条线上取 n 档，最浅一档也要有六成蓝里的四成，和没客户的淡蓝灰一眼分得开。
+ * 深色下面板是暗的，往蓝里混只会从暗到中蓝，不会出现发白的国家
+ */
 function 现配色(n: number): 配色 {
   const s = getComputedStyle(document.documentElement);
   const v = (k: string) => s.getPropertyValue(k);
   const 画 = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
   const 底 = 读色(画, v("--panel"), palette.panel);
-  const 主 = 读色(画, v("--brand"), palette.brand);
-  // 低饱和浅蓝阶：最深一档也只到主色的七成（不再往深主色走），整张图浅而克制（UI-1208f D4）
-  const 站 = [混(底, 主, 0.14), 混(底, 主, 0.3), 混(底, 主, 0.5), 混(底, 主, 0.72)];
+  const 蓝 = 读色(画, v("--chart-blue-3"), chartColors.blue3);
+  const 灰 = 读色(画, v("--chart-grey"), chartColors.grey);
+  const 站 = [混(底, 蓝, 0.36), 混(底, 蓝, 0.54), 混(底, 蓝, 0.72), 混(底, 蓝, 0.9)];
   const 档 = Array.from({ length: n }, (_, i) => {
     const p = n === 1 ? 2 / 3 : (i / (n - 1)) * (站.length - 1);
     const k = Math.min(站.length - 2, Math.floor(p));
@@ -61,7 +64,7 @@ function 现配色(n: number): 配色 {
   });
   return {
     档,
-    零: hex(读色(画, v("--line"), palette.line)),
+    零: hex(混(底, 灰, 0.3)),
     边: hex(底),
     底: hex(底),
     字: hex(读色(画, v("--ink-soft"), palette.inkSoft)),

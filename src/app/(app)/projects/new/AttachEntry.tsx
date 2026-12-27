@@ -15,6 +15,7 @@ import type { 撞号露出, 负责人露出 } from "@/lib/enterprise/dupe-ledger
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 录入材料缺的, 材料没填话 } from "@/lib/enterprise/repeat-material";
 import { WhyOff } from "@/components/SchemeC";
+import { 重复咨询去向话 } from "./new-form-state";
 
 /** 姓名 · 级别 · 状态（和服务端 负责人一行 同一个写法；那个文件连着数据库，客户端不引） */
 export const 负责人说法 = (r: 负责人露出) => [r.姓名, r.级别, r.状态].filter(Boolean).join(" · ") + (r.离职找 ? `（请联系 ${r.离职找}）` : "");
@@ -26,6 +27,22 @@ export function 我名下入口({ 客户id, 记到 }: { 客户id: string; 记到
       <Link href={`/customers/${客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>
       {记到 && <Button size="small" type="primary" data-testid="attach-to-mine" onClick={记到}>记到这位客户上</Button>}
       {记到 && <span className="cr-hint">项目和这次沟通记到这位客户上，不新建客户；联系人和号码不带过去</span>}
+    </Space>
+  );
+}
+
+/** 名下同名的不止一位：一位一行让人自己选，不替人指到最早那位。们 = 搜得到的几位（带公司、号码），共 = 一共几位 */
+export function 我名下几位({ 们, 共, 记到 }: { 们: { id: string; name: string; 附注: string | null }[]; 共: number; 记到: (c: { 客户id: string; 客户名: string }) => void }) {
+  return (
+    <Space orientation="vertical" size={8} data-testid="attach-mine-many">
+      <span className="cr-hint">选这次记到哪一位，不新建客户；联系人和号码不带过去</span>
+      {们.map((c) => (
+        <Space key={c.id} size={8} wrap>
+          <Button size="small" onClick={() => 记到({ 客户id: c.id, 客户名: c.name })}>记到这位</Button>
+          <Link href={`/customers/${c.id}`}>{c.附注 || "没有公司和号码"}<LinkPending /></Link>
+        </Space>
+      ))}
+      {共 > 们.length && <span className="cr-hint">还有 {共 - 们.length} 位没列出来，请到客户列表里搜</span>}
     </Space>
   );
 }
@@ -76,13 +93,14 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
   return (
     <div data-testid="repeat-confirm-card" style={{ marginTop: 8 }}>
       <div style={{ overflowWrap: "anywhere" }}>
-        该客户已存在，负责人：{负责人说法(露出.负责人)}，当前状态：{露出.客户状态 ?? "活跃"}。这次是不是重复咨询？
+        {不给打开 ? "" : `该客户已存在，负责人：${负责人说法(露出.负责人)}，`}当前状态：{露出.客户状态 ?? "活跃"}。这次是不是重复咨询？
       </div>
       <Space size={8} wrap>
         {露出.客户id && !不给打开 && <Link href={`/customers/${露出.客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
-        {!名撞 && <WhyOff why={已选 && "已经选过了"}><Button size="small" data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button></WhyOff>}
-        <WhyOff why={已选 && "已经选过了"}><Button size="small" type="primary" data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button></WhyOff>
+        {!名撞 && <WhyOff why={已选 && "已经选过了"}><Button size="small" className="cr-choice" aria-pressed={已选 === "填理由新建" || 选否} data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button></WhyOff>}
+        <WhyOff why={已选 && "已经选过了"}><Button size="small" className="cr-choice" aria-pressed={已选 === "确认重复咨询"} data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button></WhyOff>
       </Space>
+      {!已选 && <div className="muted">{重复咨询去向话(露出.客户状态)}</div>}
       {选否 && !已选 && (
         <Space size={8} wrap>
           <Input size="small" data-testid="repeat-reason" maxLength={500} placeholder="不是同一客户的理由（必填）" value={理由} onChange={(e) => set理由(e.target.value)} />

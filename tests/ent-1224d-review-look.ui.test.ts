@@ -1,3 +1,4 @@
+// 依据：用户 12-25 一轮审看（跟进计划换公用清单件）：组头是 Section 的 h2；没逾期时和别的组头同色（不红）。
 /**
  * T-1108 复盘和渠道看着不统一的几处：
  *  1. 渠道看板转化漏斗三条都从左边起；2. 线索瀑布 / 各进程的项目 / 公海里还有 带千分位，瀑布条尾的数不压条；
@@ -109,21 +110,20 @@ const 画布 = (page: Page) => page.evaluate(() => {
   });
 });
 
-it("复盘：瀑布、各进程的项目、公海、按负责人表都带千分位；瀑布条尾的数不压条、不出画布", async () => {
+it("复盘：瀑布、各进程的项目、公海、按负责人表都带千分位；行尾的数不压条、不出卡片", async () => {
   for (const 宽 of [1366, 390]) {
     const page = await 开("review", 宽);
     try {
-      await page.locator("canvas").nth(1).waitFor();
-      await page.waitForTimeout(1500);
-      const 图 = await 画布(page);
-      const 全字 = 图.flatMap((g) => g.字.map((z) => z.t));
+      await page.locator(".wf-row").first().waitFor();
+      await page.waitForTimeout(600);
+      const 行们 = await page.locator(".wf-row").evaluateAll((rs) => rs.map((r) => {
+        const n = r.querySelector(".wf-n")!.getBoundingClientRect();
+        return { 字: r.querySelector(".wf-n")!.textContent!, 压: [...r.querySelectorAll("rect")].some((x) => x.getBoundingClientRect().right > n.left + 0.5), 出: n.right > r.getBoundingClientRect().right + 1 };
+      }));
+      const 全字 = 行们.map((x) => x.字);
       for (const t of ["8,678", "12,000"]) expect(全字, `${宽}`).toContain(t);
       expect(全字.filter((t) => /^\d{4,}$/.test(t)), `${宽}`).toEqual([]);
-      for (const g of 图) {
-        const 压 = g.字.filter((z) => /^[\d,]+$/.test(z.t) && g.柱.some((r) => z.x < r.x + r.w - 0.5 && z.x + z.w > r.x + 0.5 && z.y < r.y + r.h - 0.5 && z.y + z.h > r.y + 0.5));
-        expect(压.map((z) => z.t), `${宽} 压条`).toEqual([]);
-        expect(g.字.filter((z) => z.x + z.w > g.宽 + 0.5).map((z) => z.t), `${宽} 出画布`).toEqual([]);
-      }
+      expect(行们.filter((x) => x.压 || x.出), `${宽}`).toEqual([]);
       const 页面字 = await page.locator("#root").innerText();
       expect(页面字).toContain("公海里还有 9,545 个");
       expect(页面字).toContain("线索流失 4,320");
@@ -170,14 +170,14 @@ it("跟进计划：0 条逾期时「逾期」是次要灰，有逾期才红", as
   const 色 = async (k: string) => {
     const page = await 开(k);
     try {
-      await page.locator(".plan-row").first().waitFor();
+      await page.locator(".kit-row").first().waitFor();
       return await page.evaluate(() => {
         const 量 = (v: string) => { const s = document.createElement("span"); s.style.color = `var(${v})`; document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c; };
-        const 组 = [...document.querySelectorAll(".plan-g")].find((g) => g.querySelector(".plan-g-h b")?.textContent === "逾期")!;
-        return { 题: getComputedStyle(组.querySelector(".plan-g-h b")!).color, 红: 量("--danger"), 灰: 量("--text-muted") };
+        const 题 = (名: string) => getComputedStyle(document.querySelector(`[data-testid="plans-g-${名}"] h2`)!).color;
+        return { 题: 题("逾期"), 今天题: 题("今天"), 红: 量("--danger-text") };
       });
     } finally { await page.close(); }
   };
   const 有 = await 色("late"); expect(有.题).toBe(有.红);
-  const 无 = await 色("calm"); expect(无.题).toBe(无.灰);
+  const 无 = await 色("calm"); expect(无.题).toBe(无.今天题); expect(无.题).not.toBe(无.红);
 });

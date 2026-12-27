@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Input } from "antd";
-import { SearchOutlined } from "@ant-design/icons";
+import { SearchOutlined } from "@/components/icons";
 import { 造组字筛 } from "@/lib/composition-search";
 
 /** 打字停多久就筛。短了每个字都跑一趟服务端，长了人会以为没反应 */

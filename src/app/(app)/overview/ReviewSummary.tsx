@@ -1,5 +1,6 @@
 "use client";
 
+import { RightOutlined } from "@/components/icons";
 import { 带统计起算 } from "@/lib/enterprise/stats-start-pure";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -8,6 +9,9 @@ import { Tooltip } from "antd";
 import { 金额, 金额缩写 } from "@/lib/currency";
 import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
 import EmptyState from "@/components/EmptyState";
+import Section from "@/components/kit/Section";
+import { InfoTip } from "@/components/SchemeC";
+import MetricStrip from "@/components/kit/MetricStrip";
 import CountUp from "@/components/CountUp";
 import CustomerWorldMap from "./CustomerWorldMap";
 import { 占比字 } from "./data-fmt";
@@ -47,39 +51,32 @@ function ReviewSummaryRow({ 数, 本位币, 不算 = "商机丢单 / 线索流�
       ? { k: 项目页回收筛.名, 值: "—", 注: 数.回收接管 ? 超时回收被接管话 : "组织规则里没开超时回收" }
       : { k: 项目页回收筛.名, 值: String(数.将回公海), 数: 数.将回公海, 注: "按项目数 · 按节点天数没跟进就收回", 去: "/projects?f=due-soon", 急: 数.将回公海 > 0 },
   ];
-  return <KPI排 格们={格们} 名="复盘概况" />;
+  return <KPI排 格们={格们} 名="现在手上" />;
 }
 
 /**
- * 一排 KPI（复盘概况 6 格；阶段 4 格、本月 / 本年视图 4 格也用它，设计语言 R-B：两排同款、同号 26、不带彩色图标）。
- * 缩写了的金额全值 + 口径进 Tooltip，悬停、触屏点按都出（D39）；可点的格悬停只换底（D30）
+ * 一条数字（UI-1226 戊三）：公用分组 + 数字条。每格原来悬停出的整句（注、金额全值）收进这一条标题旁的一个 ⓘ；
+ * 小字常显在数字下面。名 = 小标题，也是这一条的读屏名。
  */
-export function KPI排({ 格们, 名, 列 = 6 }: { 格们: 格[]; 名: string; 列?: 4 | 6 }) {
+export function KPI排({ 格们, 名 }: { 格们: 格[]; 名: string }) {
+  const 说 = 格们.map((g) => (
+    <span key={g.k} className="u-block">{g.k}：{[g.全, g.小 === g.注 ? null : g.注].filter(Boolean).join("；") || g.注}</span>
+  ));
   return (
-    <section className={`rkpi${列 === 4 ? " rkpi-4" : ""}`} aria-label={名}>
-      {格们.map((g) => {
-        const 里 = (
-          <>
-            <span className="rkpi-k">{g.k}</span>
-            <b className={`rkpi-v${g.急 ? " rkpi-v-hot" : ""}${g.数 === 0 || g.值 === "—" ? " rkpi-v-0" : ""}`}>
-              {g.数 === undefined ? g.值 : <CountUp 值={g.数} 记号={`rkpi:${g.k}`} 只滚变化 格式={滚动写法(g.数, g.写法 ?? 千分)} />}
-            </b>
-            {g.小 != null && <span className="rkpi-s">{g.小}</span>}
-          </>
-        );
-        // 小字窄格里折行不截，悬停也要看得到整句（数字常在句尾）：小字是一句话就并进提示，注已经包含在小字里的不重复（R-B 审查 11-22）
-        const 小字 = typeof g.小 === "string" && g.小 !== g.注 ? g.小 : null;
-        const 行们 = [g.全, 小字, 小字?.includes(g.注) ? null : g.注].filter((x): x is string => !!x);
-        const 说 = 行们.length > 1 ? 行们.map((x, i) => <span key={i}>{i > 0 && <br />}{x}</span>) : 行们[0];
-        return (
-          // hover + focus 不用 click：触屏长按时 pointerenter 延时打开、抬起后 click 又切回关，闪一下就没（C-A1 3704 实操同一个坑）；
-          // 格子有 tabIndex=0，点按即聚焦、点别处才收
-          <Tooltip key={g.k} title={说} placement="bottom" mouseEnterDelay={0.3} trigger={!g.去 ? ["hover", "focus"] : undefined}>
-            {g.去 ? <Link href={g.去} className="rkpi-i">{里}<LinkPending /></Link> : <div className="rkpi-i" tabIndex={0}>{里}</div>}
-          </Tooltip>
-        );
-      })}
-    </section>
+    <Section 标题={<>{名} <InfoTip text={<>{说}</>} label={`${名}说明`} /></>}>
+      <MetricStrip
+        label={名}
+        项={格们.map((g) => ({
+          key: g.k,
+          标签: g.k,
+          读数: g.值,
+          数: g.数 === undefined ? g.值 : <Tooltip title={g.全}><span><CountUp 值={g.数} 记号={`rkpi:${g.k}`} 只滚变化 格式={滚动写法(g.数, g.写法 ?? 千分)} /></span></Tooltip>,
+          注: g.小,
+          href: g.去,
+          语气: g.数 === 0 || g.值 === "—" ? "淡" : g.急 ? "逾期" : undefined,
+        }))}
+      />
+    </Section>
   );
 }
 
@@ -102,7 +99,7 @@ function ReviewAlertRow({ 分布, 预警, 将回公海, 回收接管, 不跟批�
             <b className="section-title">卡点<span className="card-count">（{千分(分布.总数)}）</span></b>
             {不跟批次 && <span className="muted rkpi-cap">{不跟批次话}</span>}
           </span>
-          <Link href="/overview?tab=block" className="link-strong nowrap rkpi-blk-go">去卡点页签 ›</Link>
+          <Link href="/overview?tab=block" className="link-strong nowrap rkpi-blk-go">去卡点页签 <RightOutlined aria-hidden /></Link>
         </div>
         {分布.总数 === 0 ? (
           <p className="btodo-recycle-off">没有未解决的卡点</p>
@@ -118,7 +115,7 @@ function ReviewAlertRow({ 分布, 预警, 将回公海, 回收接管, 不跟批�
             <b className="section-title">超时预警</b>
             {不跟批次 && <span className="muted rkpi-cap">{不跟批次话}</span>}
           </span>
-          {!!将回公海 && <Link href="/projects?f=due-soon" className="link-strong">看全部 {千分(将回公海)} 个 ›</Link>}
+          {!!将回公海 && <Link href="/projects?f=due-soon" className="link-strong">看全部 {千分(将回公海)} 个 <RightOutlined aria-hidden /></Link>}
         </div>
         {将回公海 === null ? (
           // 规则没开：一条轻条（标签 + 一句话），不占一整块

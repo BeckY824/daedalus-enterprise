@@ -16,51 +16,24 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 是工作日, 下一天, 北京日 } from "@/lib/enterprise/cn-workday";
 import { 是首款节点 } from "../finance-required";
 import { 财务板块开着 } from "./switch";
-import { 按身份写, 看不到项目话, 公海话 } from "./write";
+import { 按身份写, 按单办, 看不到项目话, 公海话 } from "./write";
+import { 验收时刻, 现有验收日 } from "./accept-day";
 import { 财务板块写, 看全部 } from "@/lib/team-scope";
 import { 认回打码名, type 名字读 } from "@/lib/enterprise/name-restore";
 import { 阶段触发们, 天数算法们 } from "./states";
 import { 分段写 } from "@/lib/sql-chunk";
-import { 减款混币 } from "../contracts";
-import { 币种名 } from "@/lib/currency";
 import { 分, 元, 冲抵, 按底调到应收, 按减款前调到应收, 拆转抵, 原到账编号, type 币额, type 阶段 } from "./money";
 import { 项目列, 读应收, 老单吗, 启用后, 换到账, 换退款, 读变更 } from "./stage-receivable";
 
 export { 项目列, 老单吗, 两份欠款, 欠着, 换退款 } from "./stage-receivable";
+import { 阶段话 } from "./stage-words";
+export { 阶段话 };
 
 export type 阶段操作人 = 谁 & { name: string };
 type 错 = { ok: false; error: string };
 export type 加回标记 = { 加回?: boolean; 后有加款?: boolean };
 const 拒 = (error: string): 错 => ({ ok: false, error });
 type Tx = Prisma.TransactionClient;
-
-export const 阶段话 = {
-  关着: "财务板块没打开",
-  有人改过: "有人刚改过付款阶段，刷新后再改",
-  不能改: "付款阶段只有项目负责人和财务能改",
-  平台单: "平台单按批次结款，不分付款阶段",
-  没应收: "这一单还没填应收金额，先把合同金额录上",
-  要原因: "签订合同已经完成，改应收日要写原因",
-  每段: "每一段要写名称，金额或比例填一个",
-  只财务冲: "改冲哪一段只有财务能办",
-  到账没确认: "这笔回款没有确认，不能改冲抵",
-  冲多了: "冲的钱超过了这笔回款，或超过了那一段的金额",
-  段不对: "选的付款阶段不在这一单里，或币种和回款不一样",
-  原来的钱: "这笔回款收的是原来的钱，不能冲到后来加的付款阶段",
-  新加的钱: "这笔回款收的是后来加的钱，不能冲到原来的付款阶段",
-  原来不能补录: "这一单启用后加过钱，现在新开的段都算新加的那部分，原来的那部分不能再补录付款阶段",
-  只财务选: "多收的钱怎么处理，只有财务和系统管理员能选",
-  多收: "多收，待财务处理",
-  没多收: "现在没有要处理的多收",
-  原来收清了: "原来的那部分已经收清，这笔多收只能退",
-  只能退: "这笔多收没有能抵的欠款，只能退",
-  换币结算: (币: string) => `已按 ${币种名(币)} 结算，发货前该收的请财务看着点`,
-  缺汇率: (币们: string) => `这一单结算的币种和改合同的币种不一样，缺赢单日汇率（${币们}），先录上汇率再调付款阶段`,
-  减款混币: "这一单减款用了别的币种，先改成合同币种",
-  追加款欠: (金额: string) => `改合同加的款还欠 ${金额}，不算发货前要收的`,
-  缺到账汇率: (币们: string) => `缺到账日汇率（${币们}），要先撤销这笔回款确认、补上汇率再确认`,
-  撤结重算: "结算以后合同或付款阶段改过，付款阶段按现在的数重新算了，请看一下",
-} as const;
 
 export const 段查 = (tx: Tx, projectId: string) => tx.entPaymentStage.findMany({ where: { projectId, voidedAt: null }, orderBy: [{ sort: "asc" }, { id: "asc" }] });
 type 段行 = Awaited<ReturnType<typeof 段查>>[number];
@@ -155,7 +128,7 @@ export function 算应收日(eventAt: Date, days: number | null, dayKind: string
 /** 有效发票：没作废、不是红字（金额为负） */
 const 有效票 = (projectId: string) => ({ projectId, voidedAt: null, OR: [{ amount: null }, { amount: { gte: 0 } }] });
 
-/** 存阶段时已经发生过的事件：签约看项目签约时间，开票看最早一张没作废的发票，发货看最早一张真发过的发货单，验收看勾验收通过的时间、没有就看最早一份验收报告 */
+/** 存阶段时已经发生过的事件：签约看项目签约时间，开票看最早一张没作废的发票，发货看最早一张真发过的发货单，验收看 accept-day.ts 验收时刻 */
 async function 已发生(tx: Tx, p: { id: string; signDate: Date | null }): Promise<Map<string, Date>> {
   const 出 = new Map<string, Date>();
   if (p.signDate) 出.set("签约", p.signDate);
@@ -163,8 +136,7 @@ async function 已发生(tx: Tx, p: { id: string; signDate: Date | null }): Prom
   if (票) 出.set("开票", 票.invoiceDate ?? 票.createdAt);
   const 货 = await tx.entShipment.findFirst({ where: { projectId: p.id, shippedAt: { not: null } }, orderBy: { shippedAt: "asc" }, select: { shippedAt: true } });
   if (货) 出.set("发货", 货.shippedAt!);
-  const 验 = (await tx.project.findUnique({ where: { id: p.id }, select: { acceptancePassedAt: true } }))?.acceptancePassedAt
-    ?? (await tx.attachment.findFirst({ where: { projectId: p.id, tag: "验收报告", priceLogId: null }, orderBy: { createdAt: "asc" }, select: { createdAt: true } }))?.createdAt;
+  const 验 = await 验收时刻(tx, p.id);
   if (验) 出.set("验收", 验);
   return 出;
 }
@@ -177,8 +149,8 @@ export const 后来签过加款 = async (tx: Tx, c: { id: string; projectId: str
 
 async function 带写<T>(me: 谁, projectId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   const org = await 权限组织();
-  const 跑 = () => 查完再写(fn);
-  return 能办("财务", me, org) ? 按身份写("财务", me, org, 跑, [projectId]) : 跑();
+  // 都跟在认过权限的主动作后面：财务看不到这个项目也要跟着算
+  return 能办("财务", me, org) ? 按单办(me, org, projectId, () => 查完再写((tx) => 看全部(() => fn(tx)))) : 查完再写(fn);
 }
 /** 主动作已经落库了：这里出错只记下，下一次调用会整单重算补上；补不回来的由 出错了 另外交代 */
 async function 不连累<T>(fn: () => Promise<T>, 出错了?: () => Promise<void>): Promise<void> {
@@ -385,6 +357,13 @@ export async function 还原结算前(tx: Tx, me: 谁, projectId: string, 老: b
   return { 写回: true, 改过: false, 作废单 };
 }
 
+/** 按冲在段上的到账分：全 = 收齐了，部分 = 收了一些；没到账的不在里面 */
+async function 到账情况(tx: Tx, projectId: string, 段们: readonly 段行[]): Promise<Map<string, "全" | "部分">> {
+  const 收 = new Map<string, number>();
+  for (const a of await tx.entPaymentAlloc.findMany({ where: { projectId }, select: { stageId: true, amount: true } })) 收.set(a.stageId, (收.get(a.stageId) ?? 0) + 分(a.amount));
+  return new Map(段们.filter((s) => (收.get(s.id) ?? 0) > 0).map((s) => [s.id, 分(s.amount ?? 0) > 0 && 收.get(s.id)! >= 分(s.amount ?? 0) ? "全" : "部分"]));
+}
+
 /** 事件发生（发货、验收、签约、开票）以后调：还没记过这个事件的段写 eventAt，没手填过应收日的跟着算出来 */
 export async function 记阶段事件(me: 谁, projectId: string, 事件: (typeof 阶段触发们)[number], 时刻: Date): Promise<void> {
   if (!财务板块开着()) return;
@@ -394,20 +373,43 @@ export async function 记阶段事件(me: 谁, projectId: string, 事件: (typeo
 /** 同上，写进调用方自己那笔事务（用调用方的写权限） */
 export async function 记阶段事件在(tx: Tx, projectId: string, 事件: (typeof 阶段触发们)[number], 时刻: Date): Promise<void> {
   if (!财务板块开着()) return;
-  for (const s of await 段查(tx, projectId)) {
-    if (s.triggerEvent !== 事件 || s.eventAt) continue;
-    await tx.entPaymentStage.updateMany({ where: { id: s.id, projectId, eventAt: null }, data: { eventAt: 时刻, ...(s.dueManual ? {} : { dueAt: 算应收日(时刻, s.days, s.dayKind) }) } });
+  const 段们 = await 段查(tx, projectId);
+  // 验收还有一件事：部分到账的段清不掉，记的那天已经作废的，挪到现在这天（剩下的还要催）
+  const 情况 = 事件 === "验收" ? await 到账情况(tx, projectId, 段们) : null;
+  const 作数 = 情况 ? await 现有验收日(tx, projectId) : null;
+  for (const s of 段们) {
+    if (s.triggerEvent !== 事件) continue;
+    if (s.eventAt && !(情况?.get(s.id) === "部分" && !s.dueManual && !作数!.has(北京日(s.eventAt)))) continue;
+    await tx.entPaymentStage.updateMany({ where: { id: s.id, projectId }, data: { eventAt: 时刻, ...(s.dueManual ? {} : { dueAt: 算应收日(时刻, s.days, s.dayKind) }) } });
   }
 }
 
-/** 误勾「验收通过」又取消：那次勾选记出来的应收日清掉（事件时刻就是勾的时刻），催款跟着停。人手改过日期的、到账已经冲在上面的不动 */
-export async function 撤验收事件在(tx: Tx, projectId: string, 勾于: Date | null): Promise<void> {
-  if (!财务板块开着() || !勾于) return;
-  const 清 = await tx.entPaymentStage.updateMany({ where: { projectId, triggerEvent: "验收", eventAt: 勾于, dueManual: false, allocs: { none: {} } }, data: { eventAt: null, dueAt: null } });
-  if (!清.count) return;
-  // 还有验收报告的，验收这件事仍然有：按最早一份算
-  const 报告 = await tx.attachment.findFirst({ where: { projectId, tag: "验收报告", priceLogId: null }, orderBy: { createdAt: "asc" }, select: { createdAt: true } });
-  if (报告) await 记阶段事件在(tx, projectId, "验收", 报告.createdAt);
+/** 误勾「验收通过」又取消：那次记出来的应收日清掉（事件时刻是勾的时刻，改过日期的是填的那天），催款跟着停。人手改过应收日的、到账已经冲在上面的不动 */
+export async function 撤验收事件在(tx: Tx, projectId: string, 勾于: Date | null, 填的: Date | null = null): Promise<void> {
+  if (!财务板块开着()) return;
+  const 记过 = new Set([勾于, 填的].filter((x): x is Date => !!x).map((x) => 北京日(x)));
+  const 清 = (await tx.entPaymentStage.findMany({ where: { projectId, triggerEvent: "验收", eventAt: { not: null }, dueManual: false, allocs: { none: {} } }, select: { id: true, eventAt: true } }))
+    .filter((s) => 记过.has(北京日(s.eventAt!))).map((s) => s.id);
+  if (清.length) await 分段写(清, (段) => tx.entPaymentStage.updateMany({ where: { id: { in: 段 }, projectId }, data: { eventAt: null, dueAt: null } }));
+  // 还有验收报告的，验收这件事仍然有
+  const 仍 = await 验收时刻(tx, projectId);
+  if (仍) await 记阶段事件在(tx, projectId, "验收", 仍);
+}
+
+/** 验收这件事整个没有了（唯一的报告删掉、又没勾）：记出来的应收日清掉。手填过应收日的、到账已经冲在上面的不动 */
+export async function 清验收事件在(tx: Tx, projectId: string): Promise<void> {
+  if (!财务板块开着()) return;
+  await tx.entPaymentStage.updateMany({ where: { projectId, triggerEvent: "验收", eventAt: { not: null }, dueManual: false, allocs: { none: {} } }, data: { eventAt: null, dueAt: null } });
+}
+
+/** 改验收日期以后：验收起算的段按新的一天重算（记过事件的也改）。手填过的应收日不动。只 = 按段上原来的时刻挑着挪（附件动了引起的，全额到账的段不挪；人改日期不传 只） */
+export async function 重算验收事件在(tx: Tx, projectId: string, 时刻: Date, 只?: (原: Date | null) => boolean): Promise<void> {
+  const 段们 = await 段查(tx, projectId);
+  const 情况 = 只 ? await 到账情况(tx, projectId, 段们) : null;
+  for (const s of 段们) {
+    if (s.triggerEvent !== "验收" || (只 && (情况!.get(s.id) === "全" || !只(s.eventAt)))) continue;
+    await tx.entPaymentStage.updateMany({ where: { id: s.id, projectId }, data: { eventAt: 时刻, ...(s.dueManual ? {} : { dueAt: 算应收日(时刻, s.days, s.dayKind) }) } });
+  }
 }
 
 /** 发票作废以后调：由开票起算的段，按剩下最早一张有效发票重算；一张都没有就清掉。手填过的应收日不动 */
@@ -423,12 +425,12 @@ export async function 重算开票事件(me: 谁, projectId: string): Promise<vo
   }));
 }
 
-/** 传验收报告、附件改成验收：附件这一笔和记「验收」事件同一事务。成了 回 false（没写上）就不记 */
+/** 传验收报告：附件这一笔和记「验收」事件同一事务。成了 回 false（没写上）就不记 */
 export async function 带验收事件<T>(projectId: string, 时刻: Date, 写: (db: typeof prisma) => Promise<T>, 成了: (r: T) => boolean = () => true): Promise<T> {
   if (!财务板块开着()) return 写(prisma);
   return 查完再写(async (tx) => {
     const r = await 写(tx as unknown as typeof prisma);
-    if (成了(r)) await 记阶段事件在(tx, projectId, "验收", 时刻);
+    if (成了(r)) await 记阶段事件在(tx, projectId, "验收", (await 验收时刻(tx, projectId)) ?? 时刻);
     return r;
   });
 }

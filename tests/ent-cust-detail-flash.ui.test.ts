@@ -74,6 +74,10 @@ const 装量 = () => {
   const 记 = new Map<string, boolean>();
   const 蓝 = (c: string) => { if (!记.has(c)) { 笔.clearRect(0, 0, 1, 1); 笔.fillStyle = c; 笔.fillRect(0, 0, 1, 1); const [r, g, b, a] = 笔.getImageData(0, 0, 1, 1).data; 记.set(c, a > 12 && b > r + 25 && b >= g); } return 记.get(c)!; };
   const 出 = new Set<string>();
+  // 12-26 定：当前页码和小筛选一样「黑字 + 外圈框」，框色只能是 --brand-line；换别的蓝照记
+  const 探 = document.body.appendChild(document.createElement("i"));
+  探.style.color = "var(--brand-line)";
+  const 当前页框 = (e: Element, s: CSSStyleDeclaration) => e.matches(".ant-pagination-item-active") && s.borderTopColor === getComputedStyle(探).color;
   const 帧 = () => {
     for (const e of document.querySelectorAll("body *")) for (const p of [null, "::before", "::after"]) {
       if (e.matches(".ant-input, .ant-checkbox, .ant-checkbox *")) continue;
@@ -83,7 +87,7 @@ const 装量 = () => {
       const 名 = `${e.tagName}.${e.getAttribute("class") ?? ""}${p ?? ""}`;
       if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) 出.add(`${名} outline ${s.outlineWidth}`);
       for (const m of s.boxShadow.matchAll(/((?:rgba?|color|oklab)\([^)]*\)) 0px 0px 0px ([\d.]+)px/g)) if (Number(m[2]) > 0 && 蓝(m[1])) 出.add(`${名} 影`);
-      if (!e.matches(".ant-btn-primary") && (["Top", "Right", "Bottom", "Left"] as const).every((k) => parseFloat(s[`border${k}Width`]) > 0 && 蓝(s[`border${k}Color`]))) 出.add(`${名} 边`);
+      if (!e.matches(".ant-btn-primary") && !当前页框(e, s) && (["Top", "Right", "Bottom", "Left"] as const).every((k) => parseFloat(s[`border${k}Width`]) > 0 && 蓝(s[`border${k}Color`]))) 出.add(`${名} 边`);
     }
     requestAnimationFrame(帧);
   };
@@ -133,12 +137,15 @@ for (const [模, 深, 触] of [["浅色", false, false], ["深色", true, false]
       for (let i = 0; i < 18; i++) { await page.keyboard.press("Tab"); await page.waitForTimeout(40); }
     });
     expect(坏).toEqual({});
-    // 键盘走到的看得出来：浅灰底叠在上面；选中的白滑块不叠
+    // 键盘走到的看得出来：浅灰底叠在上面；选中那颗字下蓝线留着、浅灰照叠（12-26 切换条改字下蓝线）
     const 底 = (s: string) => page.evaluate((x) => { const e = document.querySelector<HTMLElement>(x)!; e.focus(); return getComputedStyle(e).backgroundImage; }, s);
     await page.keyboard.press("Tab");
     expect(await 底("#pri")).toContain("linear-gradient");
-    expect(await 底(".cd-pj-pill:not(.on)")).toContain("linear-gradient");
-    expect(await 底(".cd-pj-pill.on")).toBe("none");
+    const 浅灰 = await 底(".cd-pj-pill:not(.on)");
+    expect(浅灰).toContain("linear-gradient");
+    const 选中 = await 底(".cd-pj-pill.on");
+    expect(选中).toMatch(/^linear-gradient\(rgb\((10, 102, 216|107, 149, 255)\), rgb\(/); // 品牌蓝线（浅 / 深）
+    expect(选中.endsWith(`, ${浅灰}`), 选中).toBe(true);
     // 正在打字的输入框细边照旧
     expect(await page.evaluate(() => { const e = document.getElementById("inp")!; e.focus(); return new Promise((r) => setTimeout(() => r(getComputedStyle(e).boxShadow), 400)); })).not.toBe("none");
   } finally { await ctx.close(); }
