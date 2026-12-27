@@ -3,8 +3,9 @@ import { describe, it, expect, vi } from "vitest";
 import dayjs from "dayjs";
 
 const 见: string[] = [];
+let 模型出: () => unknown[] = () => [];
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
-vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: async (x: { question: string }) => (见.push(x.question), { proposals: [] }) }));
+vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent: async (x: { question: string }) => (见.push(x.question), { proposals: 模型出() }) }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), 代某人跑: async (_u: unknown, f: () => unknown) => f() }));
 vi.mock("@/lib/enterprise/visibility", async (原) => ({ ...(await 原<object>()), 以谁的身份: async (_i: string, f: () => unknown) => f() }));
 
@@ -89,5 +90,23 @@ describe("前些天的聊天：相对日期按说话那天算", () => {
     const q = await 问("示例甲：下周三前要报价");
     expect(指令(q)).not.toMatch(/下周三=/);
     expect(指令(q)).toMatch(/没有日期分隔行[^\n]*不拟/);
+  });
+});
+
+describe("旧聊天里约的日子过去了：不拟没日期的待办", () => {
+  it("只留有将来日期的；文字转发照旧", async () => {
+    const 今 = dayjs(0);
+    const 卡 = (天: number) => ({ kind: "add_plan", plannedAt: 今.add(天, "day").format("YYYY-MM-DD") });
+    const 没说哪天 = { kind: "add_plan", plannedAt: "" };
+    const 跟进 = { kind: "add_followup" };
+    模型出 = () => [...[卡(-3), 卡(3), 没说哪天].map((c) => 去过期日子(c, 今).卡), 跟进];
+    try {
+      expect((await 默认出卡({ 文: "示例甲：好", 我, 围: true })).卡们).toEqual([卡(3), 跟进]);
+      模型出 = () => [没说哪天];
+      expect((await 默认出卡({ 文: "示例甲：好", 我 })).卡们).toEqual([没说哪天]);
+      expect((await 默认出卡({ 文: "示例甲：好", 我, 围: true, 转发: true })).卡们).toEqual([没说哪天]);
+    } finally {
+      模型出 = () => [];
+    }
   });
 });

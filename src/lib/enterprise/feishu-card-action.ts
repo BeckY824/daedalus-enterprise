@@ -338,7 +338,9 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       for (const { 序, 卡 } of 剩待办卡(态)) {
         已写.push(String(序));
         if (!(await 存态持锁(入站id, { ...态, 已写待办: 已写, 忙: 现在 }, 抢.态.忙主))) return { 丢锁: true };
-        const r = await (依赖.写卡 ?? 默认写卡)(我, { ...卡, customerId: 行.customerId! } as Proposal, { 种: "人点" }, { 同批已占客户: [...同批已占客户] }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "出错" }));
+        // 飞书卡上没有补「方式」的地方：聊天没说用什么方式就按「其他方式」记，不然点了存不进去（T-1249）
+        const 补方式 = 卡.kind === "add_plan" && !卡.method ? { method: "其他方式" } : {};
+        const r = await (依赖.写卡 ?? 默认写卡)(我, { ...卡, ...补方式, customerId: 行.customerId! } as Proposal, { 种: "人点" }, { 同批已占客户: [...同批已占客户] }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "出错" }));
         if (r.ok) {
           成++;
           if (卡.kind === "add_plan" && r.项目) { 同批已占客户.push(行.customerId!); if (r.项目话) 项目写话.push(r.项目话); }

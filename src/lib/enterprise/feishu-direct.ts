@@ -141,7 +141,7 @@ export async function 默认出卡(问: {
     ),
   );
   const r = await (问.围 && !问.转发 ? 按旧聊天拟(跑) : 跑());
-  return { 卡们: r.proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}) };
+  return { 卡们: 问.围 && !问.转发 ? r.proposals.filter((c) => c.kind !== "add_plan" || c.plannedAt) : r.proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}) };
 }
 
 /** 存草稿会整个替换 draftJson，行上记的「成员id」（认出发送人时记的）要带着走 */

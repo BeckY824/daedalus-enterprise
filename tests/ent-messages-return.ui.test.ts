@@ -47,7 +47,7 @@ const plugin: Plugin = { name: "messages-return", setup(b) {
     export const 读消息页=async(问={})=>{
       await new Promise(f=>setTimeout(f,60));
       if(window.__卡&&问.页数>1) await window.__卡;
-      if(window.__读坏) throw new Error('读不出');
+      if(window.__读坏===true||window.__读坏===问.看) throw new Error('读不出');
       window.__行=window.__行.map(r=>!r.read&&window.__办[r.id]?.态==='已办'&&!window.__没判成?{...r,read:true}:r);
       const 全=window.__行.map(r=>({...r}));
       const 现况=window.__没判成?{}:Object.fromEntries(全.map(r=>[r.id,现况of(r)]));
@@ -281,6 +281,24 @@ describe.each([1440, 390])("%i 宽", (width) => {
       await 行(page, "g2").waitFor();
       await 等(page);
       expect(await 行(page, "g1").count()).toBe(0);
+    } finally { await context.close(); }
+  }, 60_000);
+
+  it("换过类再回来、还没读回最新的：记着的要办行里办不了的也不摆回「要你处理」（T-1259）", async () => {
+    const { page, context } = await 开(width, "/messages?c=%E8%A6%81%E5%A4%84%E7%90%86");
+    try {
+      await 行(page, "g1").waitFor();
+      await 类钮(page, "全部");
+      await 行(page, "n0").waitFor();
+      await 等(page);
+      await 点进(page, "g2");
+      await page.getByTestId("back-to-list").waitFor();
+      await page.evaluate(() => { const w = window as unknown as { __办: Record<string, unknown>; __读坏: unknown }; w.__办.g1 = { 态: "只看", 话: "财务板块已关" }; w.__读坏 = "全部"; });
+      await page.goBack();
+      const 要办段 = page.getByTestId("msg-todo");
+      await 要办段.locator('[data-nid="g2"]').waitFor();
+      await 等(page);
+      expect(await 要办段.locator('[data-nid="g1"]').count()).toBe(0);
     } finally { await context.close(); }
   }, 60_000);
 

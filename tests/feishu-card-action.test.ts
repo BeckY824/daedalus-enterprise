@@ -128,6 +128,16 @@ describe("六个动作各一条成功", () => {
     expect((写们[0] as { customerId: string }).customerId).toBe(客户);
     expect(t.type).toBe("error");
   });
+  it("todo：聊天没说用什么方式，按「其他方式」记，不因缺方式存不进去；说了的照原样", async () => {
+    const { missingFields } = await import("@/lib/agent/proposals");
+    const 卡 = (id: string, method: string) => ({ id, kind: "add_plan", customerId: "", customerName: "x", subject: "见面", plannedAt: "1999-12-22", method, reason: "r" }) as unknown as Proposal;
+    const { 消息号 } = await 已写入行({ 待办卡: [卡("t1", ""), 卡("t2", "微信沟通")] });
+    const 收到: Proposal[] = [];
+    await 跑(点(消息号, "todo"), 依赖({ 写卡: async (_u: unknown, c: Proposal) => { 收到.push(c); return { ok: true as const, message: "ok" }; } }));
+    expect(收到.map((c) => (c as { method?: string }).method)).toEqual(["其他方式", "微信沟通"]);
+    expect(收到.flatMap((c) => missingFields(c))).toEqual([]);
+  });
+
   it("write：写卡上那份要点，行标已写入，卡片转已写入", async () => {
     const { 行, 消息号 } = await 草稿行("写前确认", [客户]);
     await 跑(点(消息号, "write", { 表单: {} }), 依赖({ 写卡: 真写 }));
