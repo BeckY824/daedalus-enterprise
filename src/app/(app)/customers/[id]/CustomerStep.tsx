@@ -23,7 +23,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { DownOutlined, UpOutlined } from "@ant-design/icons";
+import { DownOutlined, UpOutlined } from "@/components/icons";
 import { useModifierKey } from "@/components/Shortcut";
 import { LinkPending } from "@/components/NavProgress";
 import { useShellNavGo } from "@/lib/nav-pending";

@@ -107,7 +107,8 @@ describe("T-0916 对不上格子：留在按钮上方，不自动消失", () => 
       const { page, errors } = await 开(哪张, 改过了, 宽, 宽 === 390 ? 480 : 800);
       try {
         await 键(page).click();
-        const 行 = page.locator(".ant-modal-footer .fm-foot-err");
+        // 未归属联系人走右侧抽屉（T-1238），其余是居中弹窗
+        const 行 = page.locator(`${哪张 === "可删联系人" ? ".ant-drawer-footer" : ".ant-modal-footer"} .fm-foot-err`);
         await 轮询(() => 行.allInnerTexts()).toEqual([改过了]);
         // 原来的浮签停 4 秒就没：过了这段还在
         await page.waitForTimeout(宽 === 1280 ? 5000 : 0);

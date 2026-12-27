@@ -87,16 +87,18 @@ async function 指点(page: Page, loc: import("playwright").Locator) {
 }
 
 /**
- * 行内文字钮（L-B .row-act 一种款，D09）：不带框、透明底、蓝字。按长相量，不认 antd 的 type 类名（渠道页不再自己设 type="link"）。
+ * 行内文字钮（L-B .row-act 一种款，D09）：不带框、透明底、墨色字（12-26 用户：小操作字用 --act，悬停才蓝）。按长相量，不认 antd 的 type 类名（渠道页不再自己设 type="link"）。
  * 颜色有过渡，等它停下
  */
 async function 文字钮(page: Page, loc: import("playwright").Locator) {
-  const 蓝 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--brand)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+  const 墨 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--act)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
   await expect.poll(() => loc.evaluate((e) => { const c = getComputedStyle(e); return [c.borderTopColor, c.backgroundColor, c.color].join(" | "); }))
-    .toBe(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)", 蓝].join(" | "));
+    .toBe(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)", 墨].join(" | "));
 }
 
 const 字 = (s: string) => s.replace(/\s+/g, "");
+/** 手机卡片里「有效线索」那一格的值（要先点开「展开全部」） */
+const 手机有效 = (page: Page) => page.locator(".chan-list .dl-card-extra", { has: page.locator("i", { hasText: "有效线索" }) }).evaluateAll((xs) => xs.map((x) => (x as HTMLElement).innerText.replace(/有效线索|\s/g, "")));
 const 表头 = (page: Page) => page.locator(".chan-list .ant-table-thead th").allInnerTexts().then((x) => x.map((t) => 字(t).replace("?", "")));
 /** 12-08 渠道页默认 9 列（ff003af94），「有效线索」默认收进「列」：和人一样，先在列设置里勾出来再验它 */
 async function 勾出有效线索(page: Page) {
@@ -126,7 +128,29 @@ it.each([1024, 1280, 1366, 390])("%ipx：筛选「全部 X」墨色、表格卡�
     // C3：卡头
     const 头 = page.getByTestId("chan-period-note");
     expect(字(await 头.innerText())).toBe("渠道（50）·统计：全部?");
-    expect((await 头.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+    const 头高 = (await 头.boundingBox())!.height;
+    if (w < 768) {
+      // 手机卡头压成一行字，不再撑 48 的空档（d24d2c8a88）；渠道一个一张卡（9a96811677），没有表头和「列」键
+      expect(头高).toBeGreaterThanOrEqual(20);
+      expect(头高).toBeLessThanOrEqual(32);
+      expect(await page.getByRole("button", { name: "选择要显示的列" }).count()).toBe(0);
+      const 卡 = page.locator(".chan-list .dl-card");
+      const 钮 = 卡.first().getByRole("button", { name: /录投入/ });
+      expect(await 钮.getAttribute("class")).not.toContain("ant-btn-link");
+      await 文字钮(page, 钮);
+      expect(await 点得中(page, 钮)).toBe(true);
+      expect(await 卡.first().innerText()).not.toContain("有效线索"); // 默认收着
+      for (let i = 0; i < 3; i++) await 卡.nth(i).locator(".dl-card-more").click();
+      expect((await 手机有效(page)).slice(0, 3)).toEqual(["—", "0", "42"]);
+      const 空色 = await page.locator(".chan-list .dl-card .chan-empty").first().evaluate((e) => getComputedStyle(e).color);
+      const 灰 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--empty-fg)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+      expect(空色).toBe(灰);
+      expect(await 不溢出(page)).toBe(true);
+      expect(await page.locator(".chan-list").evaluate((e) => getComputedStyle(e).paddingBottom)).toBe("72px");
+      expect(errors).toEqual([]);
+      return;
+    }
+    expect(头高).toBeGreaterThanOrEqual(47.5);
     // C4：录投入文字钮（不带框）、点得中；「—」和「0」分开写
     const 钮 = page.locator(".chan-list .ant-table-tbody tr.ant-table-row").first().getByRole("button", { name: /录投入/ });
     expect(await 钮.getAttribute("class")).not.toContain("ant-btn-link");
@@ -179,26 +203,31 @@ it("「有效线索」表头「?」：悬停说清「—」和「0」，点了�
     expect(await 列字(page, "有效线索")).toEqual(前);
     // C3「?」悬停写列表按哪种时间算
     await page.getByTestId("chan-period-note").locator(".chan-dash-q").hover();
-    await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "全部时间；在上方看板切换时段" }).isVisible()).toBe(true);
+    await expect.poll(() => page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "全部时间；在页头切换时段" }).isVisible()).toBe(true);
   } finally { await page.close(); }
 });
 
 it("390 触屏：点按表格卡头「?」、「有效线索」表头「?」，说明出来留住不闪；点表头「?」不排序", async () => {
   const { page, errors } = await 打开(390, {}, true);
   try {
-    await 勾出有效线索(page);
+    const 首卡 = page.locator(".chan-list .dl-card").first();
+    for (let i = 0; i < 3; i++) await page.locator(".chan-list .dl-card").nth(i).locator(".dl-card-more").click();
     await 指点(page, page.getByTestId("chan-period-note").locator(".chan-dash-q"));
-    const 时段 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "全部时间；在上方看板切换时段" });
+    const 时段 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "全部时间；在页头切换时段" });
     await expect.poll(() => 时段.isVisible()).toBe(true);
     await page.waitForTimeout(500);
     expect(await 时段.isVisible()).toBe(true);
-    const 前 = await 列字(page, "有效线索");
-    await 指点(page, page.locator(".chan-list .ant-table-thead .chan-th .chan-dash-q"));
+    const 前 = await 手机有效(page);
+    expect(前.slice(0, 3)).toEqual(["—", "0", "42"]);
+    const 次序 = await page.locator(".chan-list .dl-card-name").allInnerTexts();
+    // 手机没有表头「?」：卡片里「有效线索」旁的 ⓘ 是同一段说明（DataListCards 取表头的话）
+    await 指点(page, 首卡.getByRole("button", { name: "有效线索说明" }));
     const 区别 = page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "「—」= 这批线索销售还没在线索验证里判过" });
     await expect.poll(() => 区别.isVisible()).toBe(true);
     await page.waitForTimeout(500);
     expect(await 区别.isVisible()).toBe(true);
-    expect(await 列字(page, "有效线索")).toEqual(前);
+    expect(await 手机有效(page)).toEqual(前);
+    expect(await page.locator(".chan-list .dl-card-name").allInnerTexts()).toEqual(次序); // 点 ⓘ 不排序
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -230,7 +259,7 @@ it.each([1024, 1366, 1440])("%ipx：横滚停在最左，表头字不被钉住�
     expect(await 横滚()).toBe(false);
     if (w === 1024) {
       // 「真横滚时表头字不被压」照守：把收掉的列勾回来，横滚起来再量一遍
-      for (const 名 of ["渠道属性", "当前投入", "投入产出比"]) {
+      for (const 名 of ["渠道属性", "当前投入", "投入产出比", "关联订单", "关联项目", "累计成交"]) {
         await page.getByRole("button", { name: "选择要显示的列" }).click();
         await page.locator(".ant-dropdown:not(.ant-dropdown-hidden)").getByText(名, { exact: true }).click();
         await page.keyboard.press("Escape");

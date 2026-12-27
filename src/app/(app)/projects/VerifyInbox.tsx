@@ -1,5 +1,6 @@
 "use client";
 
+import { RightOutlined } from "@/components/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { useContext, useEffect, useRef, useState } from "react";
 import { 摘要中 } from "../dashboard/HomeSummary";
@@ -195,7 +196,7 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
                     <Button type="link" danger size="small" disabled={忙} onClick={() => { 记错(r.projectId, null); set说明(""); set框错(""); set框({ r, 有效: false }); }}>判无效</Button>
                   </>
                 ) : (
-                  <Link className="link-strong" href={r.项目去 ?? `/projects/${r.projectId}`}>去处理 ›<LinkPending /></Link>
+                  <Link className="link-strong" href={r.项目去 ?? `/projects/${r.projectId}`}>去处理 <RightOutlined aria-hidden /><LinkPending /></Link>
                 )}
               </span>}
               {错[r.projectId] && <div role="alert" className="cd-task-err home-verify-err">{错[r.projectId]}</div>}

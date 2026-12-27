@@ -16,6 +16,8 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
+import { 金额改过话, type 看到的钱 } from "./finance-board/states";
+import { 恢复未读 } from "@/lib/enterprise/notice-settle";
 import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -48,6 +50,7 @@ import { 发票合计们, 超开提醒 } from "./proof-invoice-sum";
 import { 旧金额过期, 判改金额 } from "./invoice-change";
 import { 按身份写 } from "./finance-board/write";
 import { 对申请话, 对上申请, 退回待开, 通知开好了 } from "./finance-board/invoice-ask-db";
+import { 开票恢复 } from "@/lib/enterprise/notice-settle";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 通知到账, 发票附加, 同号别行们, 整张动不了话, 作废要报的项目 } from "./finance-board/proof-extra";
 import {
@@ -267,6 +270,7 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
   // 原因填写开着时界面交来的是整句（T-1041）；对账导入那条路是固定写法，照旧按名单认
   const 手填 = 界面 && 原因填写开着() ? await 读原因门槛() : null;
   const 判 = 手填 ? 核手填原因(说, 手填, "发票作废") : 规整原因(说, 发票作废原因选项); if (!判.ok) return 拒(判.error);
+  const 待开回来了: string[] = [];
   const 待归: string[] = [];
   const 写 = () => 凭证写(() => 查完再写(async (tx) => {
     const i = await tx.entProjectInvoice.findUnique({ where: { id: String(invoiceId ?? "") }, include: { project: { select: 项目选 } } });
@@ -293,7 +297,7 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
         const 余 = await 查号(tx, 张.invoiceNo, 张.id);
         if (余.length) await tx.entProjectInvoice.update({ where: { id: 余[0].id }, data: { noHead: 1 } });
       }
-      const 话 = 财务板块开着() ? await 退回待开(tx, 张.projectId, 张.id) : null;
+      const 话 = 财务板块开着() ? await 退回待开(tx, 张.projectId, 张.id, 待开回来了) : null;
       if (话) 申请话们.push(话);
       涉及.push(张.projectId);
       await 记日志(tx, me, "invoice-void", 张.project, "作废了一张发票", { 发票: 张.id, 号码: 张.invoiceNo, amount: 张.amount, currency: 张.currency, invoiceDate: 张.invoiceDate?.toISOString() ?? null, 原因: 判.值 }, 现在);
@@ -302,7 +306,7 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
   }));
   const 做 = async () => { const r = await 写(); 请归原因(待归); return r; };
   // 由发票起算的应收日跟着清掉或改按剩下的发票
-  const 重算 = async (r: 发票写结果 & { 涉及?: string[] }) => { if (r.ok) for (const id of r.涉及 ?? []) await 重算开票事件(me, id); return r; };
+  const 重算 = async (r: 发票写结果 & { 涉及?: string[] }) => { if (r.ok) await 开票恢复(待开回来了); if (r.ok) for (const id of r.涉及 ?? []) await 重算开票事件(me, id); return r; };
   // 只读管理员身份的财务要在财务写段里才改得动开票申请
   if (!财务板块开着() || !能办("财务", me, h.org)) return 重算(await 做());
   // 财务写段里改删只认报上来的项目（分给几单的每一单都要报；回收站里的不报，里面会整张拒）
@@ -519,7 +523,7 @@ export type 回款确认结果 = { ok: true; paymentId: string; projectId: strin
  * 财务确认一笔回款。签名：(me, paymentId, 现在?: Date) => { ok, paymentId, projectId, 变了, 确认人, 确认时刻 } | { ok: false, error }。
  * 已经确认 = 当作成功、变了 = false、不重复留痕（两人同时点只算一次，先到的留痕）。确认后金额 / 日期 / 汇率锁住（见 proof-rules 的 回款已确认）。
  */
-export async function 确认回款(me: 凭证操作人, paymentId: string, 现在: Date = new Date(), 无凭证选: unknown = undefined): Promise<回款确认结果> {
+export async function 确认回款(me: 凭证操作人, paymentId: string, 现在: Date = new Date(), 无凭证选: unknown = undefined, 看到的钱?: 看到的钱): Promise<回款确认结果> {
   const h = await 头("EntProjectPayment");
   if ("ok" in h) return h;
   const 果 = await 冲完(me, 凭证写(() => 查完再写(async (tx) => {
@@ -534,6 +538,8 @@ export async function 确认回款(me: 凭证操作人, paymentId: string, 现�
     // 没有（有效的）凭证也能确认，但要选「现金，没有凭证」或「凭证后补」（E-1300④）；已经确认的再点一次当作成功，不要求选
     let 无凭证: 无凭证原因 | null = null;
     if (!回款已确认(r)) {
+      // 面板和待办行带着点开时看到的数来确认：变了就拒（同合同待重审那一支）
+      if (看到的钱 && (看到的钱.金额 !== r.amount || 看到的钱.币种 !== r.currency)) return 拒(金额改过话);
       const 有效 = await tx.attachment.count({ where: { paymentId: r.id, returnedAt: null } });
       if (有效 === 0) {
         // 「平台结算，已查账」只有平台单能选
@@ -587,6 +593,7 @@ export async function 撤销回款确认(me: 凭证操作人, paymentId: string,
     return { ok: true as const, paymentId: r.id, projectId: p.id, 变了: true, 确认人: null, 确认时刻: null };
   })));
   请归原因(待归);
+  if (果.ok) await 恢复未读([`pay-confirm:${果.paymentId}`]);
   if (果.ok && 盖不住.length) await 通知作废(果.projectId, 盖不住);
   return 果;
 }

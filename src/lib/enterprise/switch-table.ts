@@ -20,7 +20,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "follow_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "pool_rating" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "finance_board" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "finance_board" | "receipt_ocr" | "contract_ocr" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -313,6 +313,18 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后立即生效（要财务管理也开着）：一、财务的新流程整套出现，改合同金额和发货要等财务点头；二、第一次打开的那一刻记为启用时间，之后第一次录主合同的算新单，之前的老单不要求补；三、财务名单按设置里的名单认，没设过就是现在的两位。关掉后回到以前的样子，已录的内容都留着。",
     影响: "财务、销售、生产管理、发运、系统管理员", when: "立即，只管打开之后新录的合同", 默认: false, 关不问: true,
     off: "关掉以后财务的新流程都不出现，合同和发货回到以前的做法；已录的内容留着，再打开就恢复" },
+  // 到账截图识别（T-1182）：库里是能力开关键 enterprise.cap.receipt-ocr，没设 = 关；「财务板块」也开着才生效
+  { k: "receipt_ocr", g: "flow", parent: "finance_board", 名: "到账截图识别", alias: "到账 收款 截图 识别 认金额 回款 OCR receipt-ocr",
+    what: "开着（且财务板块也开着）：记回款时多一个「传到账截图」，系统在公司自己的服务器上识别，把看到的金额、日期和原文列出来，点「用这个」才填进格子；关着：记回款完全手填，和以前一样。",
+    开后果: "打开后立即生效（要财务板块和回款凭证也开着）：一、记回款处多一个「传到账截图」；二、只列建议，不自动填，币种没写在金额旁边的要自己选；三、记成功后原图存成这一笔的回款凭证；四、图只在本机识别，不发给外部模型。关掉后入口消失，已记的回款和凭证不动。",
+    影响: "能记回款也能传凭证的人", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后记回款处没有「传到账截图」，回到手填；已记的回款和凭证留着" },
+  // 合同自动识别：库里是能力开关键 enterprise.cap.contract-ocr，没设 = 关；「财务板块」也开着才生效
+  { k: "contract_ocr", g: "flow", parent: "finance_board", 名: "合同自动识别", alias: "合同 识别 自动填 总金额 付款阶段 OCR contract-ocr",
+    what: "开着（且财务板块也开着）：能录合同的人传合同图片或 PDF，系统在公司自己的服务器上识别，给出总金额、币种、合同号和付款阶段的建议；关着：合同完全手填。",
+    开后果: "打开后立即生效（要财务板块也开着）：一、合同识别接口可用；二、只给建议，不写进系统；三、文件只在本机识别，不发给外部模型。关掉后回到手填，已录的合同不动。",
+    影响: "能给项目录合同的人", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后合同识别停用，回到手填；已录的合同留着" },
   // 三个原先没有界面入口的开关（1216A-UI）：库里是能力开关键 enterprise.cap.<键>，没设 = 关，显式 true 才开
   { k: "attach_usage", g: "see", 名: "附件占比", alias: "附件 占比 体积 存储 空间 attach-usage",
     what: "开着：设置里多一个「附件占比」页签，只有系统管理员看得到，按部门、文件类型、人汇总附件占了多少；关着：页签不出现、也读不到数据。",

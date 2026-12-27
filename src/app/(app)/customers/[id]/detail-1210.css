@@ -1,10 +1,11 @@
 /* UI-11（12-10，2-二-2a/b/c/e）：客户详情页级样式。热点文件 globals.css / styles/* 不动，这里只放本页补丁，选择器带 :root:root 压过 styles/* 里同名规则 */
 
 /* 2a 步骤条：右端出口是 sticky 叠在节点排上的一格，节点排右缘那段渐隐会把出口的字也淡掉（「出口被裁」）。
-   出口左边接一小段和槽同色的渐隐垫片，替代整排右缘的渐隐；当前步骤（带「已停留 N 天」）居中时右端让出出口的宽，见 ProjectStages.tsx */
+   出口左边接一小段和卡底同色的渐隐垫片，替代整排右缘的渐隐；当前步骤（带「已停留 N 天」）居中时右端让出出口的宽，见 ProjectStages.tsx */
 :root:root .proj-stage-nodes.fade-r:has(> .proj-stage-exit) { -webkit-mask-image: none; mask-image: none; }
-:root:root .proj-stage-nodes.fade-l.fade-r:has(> .proj-stage-exit) { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); }
-:root:root .proj-stage-nodes > .proj-stage-exit::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: var(--edge-fade); background: linear-gradient(90deg, transparent, var(--hover)); pointer-events: none; }
+:root:root .proj-stage-nodes.fade-l.fade-r:has(> .proj-stage-exit) { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--stage-fade-l, var(--edge-fade)), black 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--stage-fade-l, var(--edge-fade)), black 100%); }
+:root:root .proj-stage-nodes.fade-r:not(.fade-l):has(> .proj-stage-exit) { -webkit-mask-image: none; mask-image: none; }
+:root:root .proj-stage-nodes > .proj-stage-exit::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: var(--stage-fade-r, var(--edge-fade)); background: linear-gradient(90deg, transparent, var(--glass-solid)); pointer-events: none; }
 :root:root .proj-stage-nodes > .proj-stage-exit { position: sticky; }
 /* 只露得出半格的那一步不显字（ProjectStages 量滚时打 data-cut），字还在 DOM 里，读屏照念 */
 .proj-stage-node > :is(.proj-stage-name, .proj-stage-mark) { transition: opacity .15s; }

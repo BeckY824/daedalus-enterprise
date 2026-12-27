@@ -23,6 +23,11 @@ describe("签约日期 · 唯一出口（纯规则）", () => {
     const 填 = 按签约日落({ at: l.at, project: { signDate: 北京日(`${年}-06-01`) } });
     expect(填.at.getTime()).toBe(北京日(`${年}-06-01`).getTime());
   });
+  it("线索转商机那条不换：填了签约日期，走势图照它发生那天落", () => {
+    const l = { at: new Date(`${年}-05-31T10:00:00+08:00`), fromPhase: "线索", project: { signDate: 北京日(`${年}-02-01`) } };
+    expect(按签约日落(l).at).toBe(l.at);
+    expect(按签约日落({ ...l, fromPhase: "商机" }).at.getTime()).toBe(北京日(`${年}-02-01`).getTime());
+  });
   it("渠道订单时间：没填照旧，填了取签约日期", () => {
     const 进 = new Date(`${年}-05-31T10:00:00+08:00`);
     const 板 = { phase: "订单", createdAt: new Date(`${年}-05-01T00:00:00+08:00`), 节点们: [{ toPhase: "订单", at: 进 }] };

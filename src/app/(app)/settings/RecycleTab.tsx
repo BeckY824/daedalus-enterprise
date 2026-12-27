@@ -9,6 +9,7 @@
  * - 占位词表走 三态存占位词（能改后台设置的人），整张换掉；服务端会去掉空白、标点、统一小写，存完按服务端回的显示
  * - 成交客户活跃段、继续持有、转让归零、冷项目这几块的数这里不摆（构想页只画了三个天数），照组织规则里存的 / 默认值
  */
+import { CheckOutlined } from "@/components/icons";
 import { useSaved } from "@/lib/settings-draft";
 import { CardSave } from "./SaveBar";
 import { useRef, useState, useTransition } from "react";
@@ -235,7 +236,7 @@ export default function RecycleTab({ value, 部分 }: { value: 客户回收设�
             {改了 && <span className="tri-dirty-t">改了 {改了几项} 项，还没保存</span>}
             {改了 && <Button data-set-id="recycle.act.recycletab1" disabled={忙} onClick={弃}>放弃</Button>}
             {(() => { const 钮 = <WhyOff why={!改了 && !刚存 && 没改话}><Button data-set-id="recycle.act.recycletab2" type="primary" disabled={(忙 || !改了) && !刚存} onClick={() => void 存天数()} className={刚存 ? "tri-saved" : undefined}>
-              {刚存 ? "✓ 已保存" : "保存"}
+              {刚存 ? <><CheckOutlined aria-hidden /> 已保存</> : "保存"}
             </Button></WhyOff>; return 三态.开 ? 钮 : <CardSave>{钮}</CardSave>; })()}
             {错 && <span className="tri-err" role="alert">{错}</span>}
           </div>

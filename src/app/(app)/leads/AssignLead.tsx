@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, App, Button, Checkbox, Form, Modal, Select, Table, Tag } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import { SendOutlined } from "@ant-design/icons";
+import { SendOutlined } from "@/components/icons";
 import { LEAD_STATUS_COLOR } from "@/lib/constants";
 import { smartTime } from "@/lib/utils";
 import { useCarryConfirm } from "@/app/(app)/customers/useCarryConfirm";

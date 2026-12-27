@@ -76,9 +76,9 @@ it("C6-A（1366）：客户名变链接——从长到短、同名不同 id 不�
     expect(await page.locator(".cli-a li").nth(1).locator(".md-ent").textContent()).toBe("某展具");
     // 同名不同 id 的「张三」不链；第二次出现的「华东某展具公司」也不链
     expect(await page.locator(".cli-a .md-p").last().locator(".md-ent").count()).toBe(0);
-    // 链接样子：--brand-deep 字、下划线
+    // 链接样子：--act 墨字（12-26：字别偏蓝，悬停才蓝）、下划线
     const 样 = await 链.first().evaluate((e) => { const s = getComputedStyle(e); return { c: s.color, u: s.textDecorationLine }; });
-    const 深 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--brand-deep)"; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; });
+    const 深 = await page.evaluate(() => { const d = document.createElement("i"); d.style.color = "var(--act)"; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; });
     expect(样).toEqual({ c: 深, u: "underline" });
     // 悬停小卡
     await 链.first().hover();

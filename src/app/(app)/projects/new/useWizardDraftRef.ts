@@ -9,17 +9,18 @@ import { 存草稿, 读草稿, 读一份 } from "@/lib/form-draft";
 import { 刷新前事件 } from "@/lib/stale-deploy";
 
 /** 附件数 = 首条沟通挑着几个附件：文件进不了草稿，只记个数，带回时说要重新选 */
-export function useWizardDraftRef<T>(d: T, 全名: string, 附件数: number): { dRef: RefObject<T>; 带回附件: number } {
+export function useWizardDraftRef<T>(d: T, 全名: string, 附件数: number, 办完?: boolean): { dRef: RefObject<T>; 带回附件: number } {
   const dRef = useRef(d);
   const 数 = useRef(附件数);
   const [带回附件] = useState(() => 读一份(全名)?.附件 ?? 0);
   useEffect(() => { dRef.current = d; });
   // 改格子那边存稿不带个数：这里跟着补上；附件删光了也记回 0
   useEffect(() => {
-    if (!附件数 && !数.current) return;
+    // 市场领取 / 重复咨询办完那一下草稿是另存的（只留没记的），这里不拿整张表单盖回去
+    if (办完 || !附件数 && !数.current) return;
     数.current = 附件数;
     if (读草稿(全名)) 存草稿(全名, { 稿: d }, { 附件: 附件数 });
-  }, [d, 附件数, 全名]);
+  }, [d, 附件数, 全名, 办完]);
   useEffect(() => {
     const 落 = () => { if (读草稿(全名)) 存草稿(全名, { 稿: dRef.current }, { 附件: 数.current }); };
     window.addEventListener(刷新前事件, 落);

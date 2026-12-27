@@ -195,7 +195,19 @@ describe("通知与请财务填", () => {
     await 开(true); await 走进(); await 走进();
     const n = await 通知(财务.id, "price-need:");
     expect(n).toHaveLength(1);
+    expect([n[0].feishuStatus, n[0].feishuError]).toEqual(["没推", "只发站内"]); // 只记站内：不许停在「待推」被记成失败
     expect(n[0].title + n[0].body).not.toMatch(/120000/);
+  });
+  it("走进方案敲定：操作人自己不收，别的财务收到带编号的待办链接", async () => {
+    const 财二 = await 造人("fin3", "测试财务丙", "SALES", "admin");
+    开票列表财务.add(财二.id);
+    try {
+      await setSetting(可标已开票键, [财务.id, 财二.id]); 刷(); 忘掉企业版范围(); await 开(true);
+      const { 进方案敲定问财务 } = await import("@/lib/project/finance-board/price-ask");
+      await 看全部(() => prisma.$transaction((tx) => 进方案敲定问财务(tx, 项目id, { node: "成交推进" }, { node: "方案敲定", result: null }, 财务.id)));
+      expect(await 通知(财务.id, "price-need:")).toEqual([]);
+      expect((await 通知(财二.id, "price-need:")).map((n) => n.link)).toEqual([`/invoicing?tab=${encodeURIComponent("待办")}&todo=${encodeURIComponent(`底价:${项目id}`)}`]);
+    } finally { 开票列表财务.delete(财二.id); }
   });
   it("负责人点一次提醒财务，当天再看是已提醒，隔天可再请；别人和公海单没有钮", async () => {
     await 开(true); await 敲定();
@@ -232,6 +244,14 @@ describe("通知与请财务填", () => {
     await setSetting("enterprise.watch_only", JSON.stringify({ [财务.id]: 别的销售.id })); 刷(); 忘掉企业版范围(); await 开(true);
     expect(await 以(销售, async () => (await 价()).请财务填Action(项目id))).toBe("没设财务");
     expect(await 通知(财务.id, "price-ask:")).toEqual([]);
+  });
+  it("底价填好：催填的两类消息当场标已读", async () => {
+    await 开(true); await 走进();
+    await 以(销售, async () => (await 价()).请财务填Action(项目id));
+    const 未读 = async () => (await prisma.entNotice.findMany({ where: { userId: 财务.id, readAt: null } })).filter((n) => /^price-(need|ask):/.test(n.dedupeKey)).length;
+    expect(await 未读()).toBe(2);
+    expect(await 定价()).toMatchObject({ ok: true });
+    expect(await 未读()).toBe(0);
   });
   it("板块关着：待办、通知、钮都没有", async () => {
     await 开(false); await 走进();

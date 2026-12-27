@@ -12,6 +12,8 @@ import { 能办 } from "@/lib/enterprise/finance-people";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
 import type { SessionUser } from "@/lib/auth";
 import { 凭证开着 } from "../proof-switch";
+import { 汇率待补 } from "../payment-fx";
+import { 回款汇率开着 } from "../payment-fx-switch";
 import { 启用时间 } from "./settings";
 import { 待核取消们 } from "./cancel-pending";
 import { 财务板块开着 } from "./switch";
@@ -19,7 +21,7 @@ import { 发货停了 } from "./shipment-gate";
 import { 放行摆数们, type 放行数 } from "./shipment-db";
 import { 内容版本 } from "./content-version";
 import { 待填底价们 } from "./price-ask";
-import { 改直达链接们 } from "../customer-detail-direct";
+import { 打得开项目的, 改直达链接们 } from "../customer-detail-direct";
 import { 能填参考底价 } from "./price-rules";
 import { 合同格列, 合同格币种, type 项目合同格 } from "@/lib/project/order-amount";
 import { 取项目合同金额 } from "@/lib/project/contracts";
@@ -49,8 +51,9 @@ export type 待办行 = {
   能办: boolean;
 };
 export type 放行行 = 待办行 & { projectId: string; 版本: string; 期望日: string | null; 数: 放行数 | null; 默认追款人: string; 默认币: string };
-export type 到账行 = 待办行 & { 付款方: string | null; 到账日: string; 凭证: { id: string; name: string }[]; 凭证退回过: boolean; 平台单: boolean };
-export type 合同行 = 待办行 & { projectId: string; 看到的: 变更状态; 自己提: boolean };
+export type 到账行 = 待办行 & { 付款方: string | null; 到账日: string; 凭证: { id: string; name: string }[]; 凭证退回过: boolean; 平台单: boolean; 汇率待补?: boolean; 补汇率链?: string };
+/** 申请金额 / 申请币种：只有待重审（金额 是签回的数）且存了原申请数才带 */
+export type 合同行 = 待办行 & { projectId: string; 看到的: 变更状态; 自己提: boolean; 种类?: string; 申请金额?: number | null; 申请币种?: string | null };
 
 export type 财务待办数据 = {
   放行: 放行行[];
@@ -134,6 +137,14 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
       起: p.起.getTime(), id: p.id, projectId: p.id, 客户: p.客户, 项目: p.name, 链: p.链, 金额: null, 币种: null, 提人: 谁提(p.ownerId), 天: 天数(p.起, 现在), 能办: 能填参考底价(me, org),
     }))).map(({ 起: _, ...r }): 待办行 => r);
 
+    // 外币没汇率（确认会被拒）：打得开项目的给去回款卡补的链接，打不开的只写字
+    const 缺率 = 回款汇率开着() ? 回款们.filter((r) => 汇率待补(r)) : [];
+    const 能去补: typeof 缺率 = [];
+    for (const r of 缺率) if (!r.project.pooledAt && (await 照限定(() => 打得开项目的([me.id], r.projectId))).has(me.id)) 能去补.push(r);
+    const 补链 = await 照限定(() => 改直达链接们(me, 能去补.map((r) => `${项目页(r.projectId)}#project-payments-fold`)));
+    const 补链of = new Map(能去补.map((r, i) => [r.id, 补链[i]]));
+    const 缺率号 = new Set(缺率.map((r) => r.id));
+
     const 到账 = 早的在前([
       ...回款们.map((r) => {
         const 证 = 凭证们.filter((a) => a.paymentId === r.id);
@@ -141,6 +152,7 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
         return {
           起: r.createdAt.getTime(), id: r.id, ...头(r.projectId, r.project), 金额: r.amount, 币种: r.currency, 提人: 谁提(r.userId), 天: 天数(r.createdAt, 现在),
           付款方: r.payerName, 到账日: 北京日(r.paidAt), 凭证: 有效, 凭证退回过: !有效.length && 证.length > 0, 平台单: 平台单.has(r.projectId), 能办: !r.project.pooledAt,
+          ...(缺率号.has(r.id) && { 汇率待补: true, 补汇率链: 补链of.get(r.id) }),
         };
       }),
       ...批款们.map((r) => ({
@@ -161,8 +173,9 @@ export async function 读财务待办(me: SessionUser, 现在: Date = new Date()
       return {
         起: 起.getTime(), id: r.id, ...头(r.projectId, r.project), projectId: r.projectId,
         金额: 重审 ? r.signedAmount : r.newAmount, 币种: (重审 ? r.signedCurrency : r.newCurrency) ?? r.oldCurrency, 原金额: r.oldAmount, 原币种: r.oldCurrency,
+        ...(重审 && r.askedAmount !== null && { 申请金额: r.askedAmount, 申请币种: r.askedCurrency ?? r.oldCurrency }),
         提人: 谁提(r.byUserId), 天: 天数(起, 现在), 附注: [重审 ? "签回金额不同" : r.kind, r.reason].filter(Boolean).join(" · "),
-        看到的: r.status as 变更状态, 能办: r.byUserId !== me.id, 自己提: r.byUserId === me.id,
+        看到的: r.status as 变更状态, 能办: r.byUserId !== me.id, 自己提: r.byUserId === me.id, 种类: r.kind,
       };
     })).map(({ 起: _, ...r }): 合同行 => r);
 

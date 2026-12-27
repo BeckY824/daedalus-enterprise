@@ -214,6 +214,7 @@ const 不用筛: readonly (readonly [string, string])[] = [
   ["lib/project/finance-board/price-rules.ts", "export const 没设财务"], // 只判有没有设
   ["lib/project/finance-required-db.ts", "const ids = 可标已开票的人(org)"], // 名单本身的定义
   ["lib/project/finance-board/recipients.ts", "return 可标已开票的人(org)"], // 同上
+  ["lib/project/finance-board/todo-notice.ts", "const 能办的 ="], // 到账、结算、取消都再过 财务收件；平台批款不属于哪一单，能办财务的都看得到
   ["lib/project/finance-board/due-remind.ts", "const 财务 = 在职财务们(org), 管"], // 下面逐单 能看的财务
   ["lib/project/finance-board/due-remind.ts", "const 人 = { 财务: 在职财务们(org)"], // 交给 waiting 逐单筛
 ];

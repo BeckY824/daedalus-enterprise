@@ -20,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 客户名查重, 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
+import { 客户名查重, 名撞说法, 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 向导查客户名 } from "@/app/(app)/customers/number-actions";
@@ -73,6 +73,15 @@ describe("P-挂靠-06 批准后名字查重（E-1513 改口径：同名不再放
     await prisma.customer.update({ where: { id: 客户id }, data: { salesOwnerId: 录入人 } });
     await 批("已批准", new Date());
     expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码])).toMatchObject({ 我名下: expect.anything() });
+  });
+  it("我名下同名不止一位：带出全部编号，话里写几位；只有一位不带", async () => {
+    await prisma.customer.update({ where: { id: 客户id }, data: { salesOwnerId: 录入人 } });
+    expect(await 客户名查重(录入人, null, "编的客户甲")).toEqual({ 我名下: { 客户名: "编的客户甲", 客户id, 按: "客户名" } });
+    const 二 = await prisma.customer.create({ data: { name: "编的客户甲", phone: "", salesOwnerId: 录入人, createdAt: new Date(Date.now() - 200 * 864e5) } });
+    await 同名别人();
+    const r = await 客户名查重(录入人, null, "编的客户甲");
+    expect(r).toMatchObject({ 我名下: { 客户id, 同名们: [客户id, 二.id] } });
+    expect(名撞说法(r!)).toContain("你名下已有 2 位同名客户");
   });
   it("批准后：别人名下另一位同名客户（不是这个号码的）也拦，且先露出建档最早的那位", async () => {
     await 批("已批准", new Date());

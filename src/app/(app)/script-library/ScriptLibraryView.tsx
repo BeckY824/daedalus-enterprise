@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import AudioPlayer from "@/components/AudioPlayer";
 import { useRouter } from "next/navigation";
 import { useListKeep } from "@/lib/list-keep";
 import { App, Button, Input, Modal, Select, Tag } from "antd";
@@ -23,8 +24,8 @@ const 空 = (s: string) => (s ? s : "—");
 const 全部业务线 = ["内贸", "外贸", "通用"];
 
 export default function ScriptLibraryView({
-  行们, 场景们, 条件, 能写, 默认业务线, 能管场景, 库空 = false, 可选业务线 = 全部业务线,
-}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean; 库空?: boolean; 可选业务线?: string[] }) {
+  行们, 场景们, 条件, 能写, 默认业务线, 能管场景, 库空 = false, 可选业务线 = 全部业务线, 页头下,
+}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean; 库空?: boolean; 可选业务线?: string[]; 页头下?: React.ReactNode }) {
   const { message } = App.useApp();
   const router = useRouter();
   const [忙, 开始] = useTransition();
@@ -82,6 +83,7 @@ export default function ScriptLibraryView({
         subtitle="按场景查好用的话术，新人也能直接照着说"
         extra={能写 ? <Button type="primary" onClick={新建} data-testid="slib-new">新建话术</Button> : undefined}
       />
+      {页头下}
       <div className="slib-block wmod">
       <div className="slib-tools list-bar">
         <ListSearch value={搜} onChange={设搜} onSearch={(v) => 去(v, 条件.scene)} placeholder="搜标题或正文" />
@@ -123,7 +125,7 @@ export default function ScriptLibraryView({
           <p className="muted">{看.场景名} · {看.来源} · {空(看.创建人)} · {时间文(看.updatedAt)}</p>
           <div className="slib-body-full" data-testid="slib-body">{看.body}</div>
           {看.来源录音 && (看.来源可听
-            ? <div data-testid="slib-source-rec"><p className="muted">来源录音</p><audio controls preload="none" src={`/api/attachments/${看.来源录音}`} aria-label="播放来源录音" /></div>
+            ? <div data-testid="slib-source-rec"><AudioPlayer src={`/api/attachments/${看.来源录音}`} label="播放来源录音" name="来源录音" /></div>
             : <p className="muted" data-testid="slib-source-hidden">来源录音：你没有这条沟通记录的查看权限，只能看文字。</p>)}
         </>)}
       </Modal>

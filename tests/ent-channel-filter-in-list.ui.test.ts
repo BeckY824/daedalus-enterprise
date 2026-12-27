@@ -55,7 +55,8 @@ async function 打开(width: number, o: Record<string, unknown> = {}, 触屏 = f
   await page.evaluate((x) => { (window as unknown as { __能录: boolean }).__能录 = x; }, o.能录 !== false);
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (o: unknown) => void }).__画(x), o);
-  await page.locator(".chan-list .ant-table").first().waitFor();
+  // 手机宽是一行一张卡（表格藏着），电脑宽是表格
+  await page.locator(窄 ? ".chan-list .dl-card" : ".chan-list .ant-table").first().waitFor();
   return { page, errors };
 }
 
@@ -70,7 +71,7 @@ const 量位 = (page: Page) => page.evaluate(() => {
   return {
     一行, 总览底: 总览 ? 框(总览).bottom : null, 搜顶: 框(搜).top, 搜底: 框(搜).bottom, 搜高: 框(搜).height, 搜宽: 框(搜).width, 搜左: 框(搜).left,
     头顶: 头 ? 框(头).top : null, 头在同块: 头 ? 块.contains(头) : null,
-    表顶: 块.querySelector(".ant-table-wrapper") ? 框(块.querySelector(".ant-table-wrapper")!).top : null, 有表: !!表,
+    表顶: 块.querySelector(".dl-cards, .ant-table-wrapper") ? 框(块.querySelector(".dl-cards, .ant-table-wrapper")!).top : null, 有表: !!表,
     页横滚: document.documentElement.scrollWidth - innerWidth,
   };
 });
@@ -86,12 +87,13 @@ for (const 宽 of [1366, 1024, 390]) {
     const { page, errors } = await 打开(宽, {}, 宽 < 768);
     try {
       for (const 口径 of ["子", "主"]) {
-        if (口径 === "主") await page.locator(".chan-dash-bar [aria-label='统计口径']").getByText("按主渠道").click();
+        if (口径 === "主") await page.locator(".page-head [aria-label='统计口径']").locator(".ant-segmented-item", { hasText: "按主渠道" }).click(); // 手机上 44 热区浮在字上面，点整格
         const 位 = await 量位(page);
         expect(位.搜顶).toBeGreaterThanOrEqual(位.总览底!);
         expect(位.头在同块).toBe(true);
         expect(位.搜顶).toBeGreaterThanOrEqual(位.头顶! - 1);
         expect(位.搜底).toBeLessThanOrEqual(位.表顶! + 1);
+        if (宽 < 768) { expect(await page.locator(".chan-list .dl-card").first().isVisible()).toBe(true); expect(await page.locator(".chan-list .ant-table").isVisible()).toBe(false); }
         expect(位.页横滚).toBeLessThanOrEqual(0);
         if (宽 === 1366) expect(Math.abs(位.一行)).toBeLessThanOrEqual(8); // 1366 列表头和筛选条一行
         if (宽 < 768) { expect(位.搜高).toBeGreaterThanOrEqual(44); expect(位.搜宽).toBeGreaterThan(300);
@@ -103,7 +105,7 @@ for (const 宽 of [1366, 1024, 390]) {
         if (process.env.CHAN_SHOT && 宽 < 768) { await page.locator(".chan-list").scrollIntoViewIfNeeded(); await page.locator(".chan-list").first().screenshot({ path: `${process.env.CHAN_SHOT}/390-列表-${口径}.png` }); }
         expect(await page.locator(".chan-dash-hint").innerText()).toContain(`按全部 ${口径 === "子" ? "50 个渠道" : "1 个主渠道"}算`);
       }
-      await page.locator(".chan-dash-bar [aria-label='统计口径']").getByText("按子渠道").click();
+      await page.locator(".page-head [aria-label='统计口径']").locator(".ant-segmented-item", { hasText: "按子渠道" }).click();
       const 前 = await 总览字(page);
       expect(await 头数(page)).toBe("50");
       await 选属性(page);

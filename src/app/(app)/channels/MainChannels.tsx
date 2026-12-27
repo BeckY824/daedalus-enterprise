@@ -13,7 +13,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Form, Input, Modal, Select, Space, Switch, Table, Tag, Tooltip } from "antd";
-import { PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { PlusOutlined, SearchOutlined } from "@/components/icons";
 import { saveMainChannel, toggleMainChannel, deleteMainChannel } from "./actions";
 import SaveButton from "@/components/SaveButton";
 import InlineConfirm from "@/components/InlineConfirm";

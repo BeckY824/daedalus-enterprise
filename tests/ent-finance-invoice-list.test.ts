@@ -342,6 +342,33 @@ describe("勾 / 取消", () => {
       expect((await 日志(看不到的)).map((a) => a.action)).toEqual(["invoice", "invoice-undo", "invoice", "invoice-undo"]);
     });
 
+    it("撤销取消：标记、原来谁何时标的一起还原（过了 30 天也不重新起算）；只能撤自己刚取消的那一次", async () => {
+      const 项 = () => prisma.project.findUniqueOrThrow({ where: { id: 看不到的 }, select: { invoiced: true, invoicedById: true, invoicedAt: true } });
+      const 走 = (ms = 60_000) => vi.setSystemTime(new Date(Date.now() + ms));
+      // 没有取消过：撤销不给
+      expect((await 以(财务, () => 勾开票列表(看不到的, true, true))).ok).toBe(false);
+      await 以(财务, () => 勾开票列表(看不到的, true));
+      const 原 = await 项();
+      走((已开票撤回天数 + 1) * 天);
+      await 以(管, () => 勾开票列表(看不到的, false));
+      走();
+      // 别人取消的撤不了；进不了开票列表的照旧 403
+      expect((await 以(财务, () => 勾开票列表(看不到的, true, true))).ok).toBe(false);
+      expect(await 以(销售, () => 勾开票列表(看不到的, true, true))).toEqual({ ok: false, error: 没权限话 });
+      expect((await 项()).invoiced).toBe(false);
+      expect(await 以(管, () => 勾开票列表(看不到的, true, true))).toEqual({ ok: true, 变了: true });
+      expect(await 项()).toEqual(原);
+      const 痕 = await 日志(看不到的);
+      expect(痕.map((a) => a.action)).toEqual(["invoice", "invoice-undo", "invoice"]);
+      expect(痕[2].summary).toContain("撤销取消已开票标记");
+      // 过了时限的取消不再认
+      走();
+      await 以(管, () => 勾开票列表(看不到的, false));
+      走(11 * 60_000);
+      expect((await 以(管, () => 勾开票列表(看不到的, true, true))).ok).toBe(false);
+      expect((await 项()).invoiced).toBe(false);
+    });
+
     it("第 30 天整还能取消，超过一毫秒财务不能（话写超过 30 天，请找系统管理员），系统管理员能；服务端判，不靠界面", async () => {
       await 以(财务, () => 勾开票列表(看不到的, true));
       vi.setSystemTime(new Date(Date.now() + 已开票撤回天数 * 天));

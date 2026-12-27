@@ -22,6 +22,12 @@ const 免判: Record<string, string[]> = {
   "src/components/FollowCardContact.tsx": ["读联系人闸"], // 同上
   "src/app/(app)/settings/SegExtras.tsx": ["读开关改动"], // 只读
   "src/app/(app)/customers/[id]/useQuickSave.tsx": ["saveFollowUp"], // 速记框在 全只读（看别人）时不摆，RecordView
+  "src/app/(app)/invoicing/board/TodoDrawer.tsx": ["读待办详情Action"], // 只读；确认、退回的钮在 Todo 里判
+  "src/app/(app)/messages/page.tsx": ["读消息页"], // 服务端页，只读；标已读在 MessagesView 里判
+  "src/components/NoticeBell.tsx": ["读通知动静"], // 只读：未读数和最新时间
+  "src/components/NoticeSeenListener.tsx": ["看过消息"], // 不画钮；看别人时服务端直接返回、不写库（notice-seen-actions）
+  "src/app/(app)/projects/new/slots/PoolClaimMarket.tsx": ["查重领取", "查重领取框数据", "查重领取复制上一条", "出口C建线索", "出口C框数据"], // 只长在新建表单里，看别人时打不开新建
+  "src/app/(app)/projects/new/slots/PoolClaimSales.tsx": ["领取", "向导查号码"], // 同上
   "src/app/(app)/settings/seg/AssignTable.tsx": ["改企业选项", "存分配谁能用"], // 设置写段整块禁用，SettingsView 的 ViewOnlyArea
 };
 const 引的动作名 = (p: string) => [...读(p).matchAll(/^import\s+(?!type\b)([^;]*?)\s+from\s+["']([^"']+)["']/gm)]

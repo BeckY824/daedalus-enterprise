@@ -8,7 +8,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 撤回钮, 恢复钮 } from "./EnterpriseImportConfirms";
 import EmptyBlock from "@/components/EmptyBlock";
-import { InboxOutlined } from "@ant-design/icons";
+import { InboxOutlined, ArrowLeftOutlined } from "@/components/icons";
 import { fmtDate, smartTime } from "@/lib/utils";
 import { 来源名, 字段中文 } from "@/lib/enterprise-import/types";
 import { 单个请求最长毫秒 } from "@/lib/enterprise-import/net-limits";
@@ -286,6 +286,7 @@ export default function EnterpriseImportTab() {
   return (
     <>
     <Tabs
+      className="tabs-pill"
       activeKey={页签}
       onChange={set页签}
       items={[
@@ -295,7 +296,7 @@ export default function EnterpriseImportTab() {
           children: 看 ? (
             <Space orientation="vertical" size={12} style={{ display: "flex" }}>
               <Button data-set-id="enterprise.act.enterpriseimporttab7" type="link" style={{ padding: 0 }} onClick={() => set看(null)}>
-                ← 返回
+                <ArrowLeftOutlined aria-hidden /> 返回
               </Button>
               <EnterpriseImportReport
                 key={看.批次Id}
@@ -363,12 +364,9 @@ function UploadPane({ 写挡, on出报告 }: { 写挡: string | null; on出报�
 
   return (
     <Space orientation="vertical" size={14} style={{ display: "flex" }}>
-      <Alert
-        type="info"
-        showIcon
-        title="从飞书 / 钉钉导出 Excel 传上来，先试跑出报告，看过再正式导入"
-        description="客户、联系人、商机、跟进记录可以分几个文件一起传，也可以放在一个 Excel 的几个工作表里。AI 认列和清洗（重名、负责人对不上、阶段名不同），用的是你们自己在「AI 设置」里填的 Key；没填就只按规则认。每条记下原系统 ID，以后再导同一批只更新变了的。"
-      />
+      <Typography.Text type="secondary">
+        从飞书 / 钉钉导出 Excel 传上来，先试跑出报告，看过再正式导入。客户、联系人、商机、跟进记录可以分几个文件一起传，也可以放在一个 Excel 的几个工作表里。AI 认列和清洗（重名、负责人对不上、阶段名不同），用的是你们自己在「AI 设置」里填的 Key；没填就只按规则认。每条记下原系统 ID，以后再导同一批只更新变了的。
+      </Typography.Text>
       <WhyOff why={视图中 ? 视图外部话 : 写挡} className="why-off-block"><Upload.Dragger data-set-id="enterprise.upload"
         multiple
         accept=".xlsx,.csv"

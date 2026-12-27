@@ -8,7 +8,8 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Modal, Form, Input, Switch, Row, Col, AutoComplete, Button, Select, Space, Alert } from "antd";
 import SaveButton from "@/components/SaveButton";
-import { MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
+import SideDrawer from "@/components/kit/SideDrawer";
+import { MinusCircleOutlined, PlusOutlined } from "@/components/icons";
 import DatePicker from "@/components/BusinessDatePicker";
 import { dayjs } from "@/lib/utils";
 import { 性别们, 爱好上限, 联系人地址上限, 号码上限, 每人最多号码, 联系人姓名问题, 姓名号码至少一项, 撞号怎么办, 回收站话, 联系人显名 } from "@/lib/enterprise/customer-v2";
@@ -521,12 +522,12 @@ export default function ContactForm({
             </>
           ) : (
             <>
-              <Col span={12}>
+              <Col xs={24} sm={12}>
                 <Form.Item name="phone" label="手机号">
                   <Input placeholder="13800002211" />
                 </Form.Item>
               </Col>
-              <Col span={12}>
+              <Col xs={24} sm={12}>
                 <Form.Item name="email" label="邮箱">
                   <Input placeholder="name@company.com" />
                 </Form.Item>
@@ -557,17 +558,9 @@ export default function ContactForm({
   // 设计语言 D3 · M4-b / M4-d（D14）：新建叫「新建联系人」；编辑时名字空着只写「编辑联系人」，不写「· —」
   const 题 = record ? (record.name?.trim() ? `编辑联系人 · ${record.name}` : "编辑联系人") : "新建联系人";
 
-  return (
-    <Modal
-      {...守.弹窗}
-      open={open}
-      title={题}
-      onCancel={关或收尾}
-      width={560}
-      destroyOnHidden
-      footer={脚}
-    >
-      {身}
-    </Modal>
-  );
+  const 框 = { open, title: 题, destroyOnHidden: true, footer: 脚, children: 身 };
+  // 未归属联系人（联系人页）走右侧抽屉，和全站右侧面板一个样；其余居中弹窗
+  return 未归属
+    ? <SideDrawer {...框} 宽={480} 模块 mask={守.弹窗.mask} afterOpenChange={守.弹窗.afterOpenChange} onClose={关或收尾} />
+    : <Modal {...框} {...守.弹窗} onCancel={关或收尾} width={560} />;
 }

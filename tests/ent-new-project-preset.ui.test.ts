@@ -30,7 +30,7 @@ const plugin: Plugin = { name: "new-project-preset", setup(b) { 时间线动作�
   stub(/customers\/DedupeClaimKey$/, "export default function D(){return null}");
   stub(/(^|\/)SalesClaimKey$/, "export default function S(){return null}");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async(w)=>{(window.__调||=[]).push(['搜客户',w]);return []};");
-  stub(/customers\/\[id\]\/project-actions$/, "export const 给客户建项目=async(x)=>{window.__建={...x};return window.__回??{ok:true,projectId:'np1'}};export const 新项目分配数据=async()=>({分配方式们:[{i:0,名:'指定分配'},{i:1,名:'自动分配'}],默认分配方式:0,是销售:false,客户业务线:'内贸',...(window.__后售?{客户有交付结清:true}:{})});export const 建项目带走的项目=async(...a)=>{(window.__预览=window.__预览??[]).push(a);if(window.__预览失败)throw new Error('断网');return window.__带走??{项目数:0,项目:[]}};export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
+  stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 给客户建项目=async(x)=>{window.__建={...x};return window.__回??{ok:true,projectId:'np1'}};export const 新项目分配数据=async()=>({分配方式们:[{i:0,名:'指定分配'},{i:1,名:'自动分配'}],默认分配方式:0,是销售:false,客户业务线:'内贸',...(window.__后售?{客户有交付结清:true}:{})});export const 建项目带走的项目=async(...a)=>{(window.__预览=window.__预览??[]).push(a);if(window.__预览失败)throw new Error('断网');return window.__带走??{项目数:0,项目:[]}};export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});"));
   stub(/same-number-actions$/, "export const 同号协同录入=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -65,7 +65,7 @@ async function 开(设: Record<string, unknown> = {}, w = 1024): Promise<Page> {
 }
 const 窗of = (page: Page) => page.evaluate(() => { const w = window as unknown as 窗; return { 建: w.__建 ?? null, 跳: w.__跳 ?? [], 刷新: w.__刷新 ?? 0, 预览: w.__预览 ?? [], 调: w.__调 ?? [] }; });
 const 填沟通 = async (page: Page) => { await page.getByRole("dialog").getByLabel("沟通内容").fill("第一次电话，聊了需求"); };
-const 建好键 = (page: Page) => page.getByRole("dialog").getByRole("button", { name: /^保\s*存$|^保存并分出去$/ });
+const 建好键 = (page: Page) => page.getByRole("dialog").getByRole("button", { name: /^(保\s*存|新建客户)$|^保存并分出去$/ });
 
 it("cr.old：客户段收成这一位、不能换、不摆号码和联系人姓名；项目名默认客户简称，负责人默认客户负责人，联系人默认主要", async () => {
   const page = await 开();
@@ -83,7 +83,16 @@ it("cr.old：客户段收成这一位、不能换、不摆号码和联系人姓�
     expect(await 框.locator(".cr-field:has([aria-label='联系人'])").innerText()).toContain("李主要（主要）");
     await expect.poll(() => 框.locator("[data-ge='业务线']").innerText()).toContain("内贸");
     // 1024 宽不横向溢出
-    expect(await page.evaluate(() => { const s = document.querySelector(".cr-sheet") as HTMLElement; return s.scrollWidth - s.clientWidth; })).toBe(0);
+    // 底下的按钮条贴着弹窗两边（.cr-foot）：先量它和弹窗框对齐，再藏掉它量表本身，一个像素不许溢出
+    expect(await page.evaluate(() => {
+      const s = document.querySelector(".cr-sheet") as HTMLElement, body = document.querySelector(".ant-modal-body") as HTMLElement;
+      const 脚元 = s.querySelector(".cr-foot") as HTMLElement;
+      const 框 = document.querySelector(".ant-modal-container")!.getBoundingClientRect(), 脚 = 脚元.getBoundingClientRect();
+      脚元.style.display = "none";
+      const 表 = s.scrollWidth - s.clientWidth;
+      脚元.style.display = "";
+      return { 表, 脚左: Math.round(脚.left - 框.left), 脚右: Math.round(框.right - 脚.right), 体: body.scrollWidth - body.clientWidth };
+    })).toEqual({ 表: 0, 脚左: 0, 脚右: 0, 体: 0 });
   } finally { await page.close(); }
 });
 

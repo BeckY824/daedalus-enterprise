@@ -256,6 +256,23 @@ it("公海组（12-15 D）：只有系统管理员摆「公海组」页签；公
   } finally { await page.close(); }
 }, 60_000);
 
+it("390 宽总管理：三个页签都带组数时整页不横滚，三个字都露全；组数很大时只在页签条里横滑", async () => {
+  for (const [共, 公海共, 要露全] of [[12, 34, true], [12345, 67890, false]] as const) {
+    const { page, 错 } = await open(390, "清单", { 清单: 管清单([], 共, 公海共) });
+    try {
+      await page.locator(".dp-tabs").waitFor();
+      const 量 = await page.evaluate(() => {
+        const 条 = document.querySelector(".dp-tabs")!.getBoundingClientRect();
+        return { 页: document.documentElement.scrollWidth - innerWidth, 条右: 条.right, 出: [...document.querySelectorAll(".dp-tabs .ant-segmented-item")].filter((e) => e.getBoundingClientRect().right > 条.right + 0.5).length };
+      });
+      expect(量.页).toBe(0);
+      expect(量.条右).toBeLessThanOrEqual(390);
+      if (要露全) expect(量.出).toBe(0);
+      expect(错).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 60_000);
+
 it("非管理员的清单没有「公海组」页签", async () => {
   const { page, 错 } = await open(1280, "清单");
   try {

@@ -104,6 +104,7 @@ export async function 拦的话与提醒(db: Pick<Prisma.TransactionClient, "use
     话: 说(),
     // 回 null = 上面那句话照说；回字 = 没提醒到（看别人时拒写、没记上），改用这句
     发提醒: async () => {
+      if (老单) return null; // 打开前的旧单不催财务补（告诉过 Even：打开前登记的不进待办也不催）；待确认结算照旧另发
       if (!名单.length) return await 告管理员没财务(org, p.id, undefined, !全.length), null;
       const 拒 = await 视图外部拒();
       if (拒) return 说(拒.error);
@@ -112,8 +113,7 @@ export async function 拦的话与提醒(db: Pick<Prisma.TransactionClient, "use
       title: 只提醒 ? `项目「${p.name}」已过${步}，财务还差：${缺.join("、")}` : `项目「${p.name}」${步 === "首款到账" ? "首款到账" : "交付结清"}在等财务：${缺.join("、")}`,
       body: 只提醒 ? "没有拦，项目已经往下走了，请到项目页补上。" : "这一步要财务处理完才能往下走，请到项目页处理。",
       link: `/projects/${p.id}`,
-      // 老单只提醒一回：key 里不带缺项
-      key: `${只提醒 ? "fin-remind" : "fin-req"}:${p.id}:${步}${老单 ? "" : `:${缺.join("|")}`}`,
+      key: `${只提醒 ? "fin-remind" : "fin-req"}:${p.id}:${步}:${缺.join("|")}`,
       }) ? null : 说(`通知${没发出去话}`);
     },
   };

@@ -4,6 +4,7 @@
  * 数据在 lib/enterprise/coach-topic-db.ts 待回复主题of；一条都没有不画。点了去最早那条所在的项目（主题钉在沟通卡最上面）
  * 设计语言 H-A（11-21，H-新13）：时间走 smartTime；方案 C（12-08）：白色柔影单行条 + 琥珀胶囊 + ⓘ，样式同「待回复客户」（data-pill）
  */
+import { RightOutlined } from "@/components/icons";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { InfoTip, SchemeChip } from "@/components/SchemeC";
@@ -24,7 +25,7 @@ export default function CoachTopicTodo({ 数据 }: { 数据: 待回复主题数 
       <span className="home-cth-todo-t">待回复主题 {数据.条数} 条</span>
       <span className="home-cth-todo-s" title={标题 || undefined}>最早 <span className="home-cth-todo-time">{smartTime(数据.最早.at)}</span>{标题 ? ` · ${标题}` : ""}</span>
       <span className="home-reply-info"><InfoTip text={最早句} /></span>
-      <Link className="link-strong home-cth-todo-a" href={数据.最早.项目去 ?? `/projects/${encodeURIComponent(数据.最早.projectId)}`}>去回复 ›<LinkPending /></Link>
+      <Link className="link-strong home-cth-todo-a" href={数据.最早.项目去 ?? `/projects/${encodeURIComponent(数据.最早.projectId)}`}>去回复 <RightOutlined aria-hidden /><LinkPending /></Link>
     </div>
   );
 }

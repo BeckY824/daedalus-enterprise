@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
+import { readFileSync } from "node:fs";
 import { chromium, type Browser } from "playwright";
 /* 赢单日汇率录入框（1217A-203 第 2 条）：两个币种共用一个值；切换、收起清空；清空输入不退回旧值；差得多先问再收。数据都是编的 */
 let browser: Browser, bundle: string;
@@ -31,6 +32,33 @@ async function open(行?: unknown[]) {
 }
 const 框 = (page: import("playwright").Page) => page.getByLabel("赢单日汇率（1 单位外币折多少人民币）");
 describe("赢单日汇率录入框", () => {
+  it("窄格里「录汇率」「重取」露得全、点得到，不被单行裁掉", async () => {
+    const page = await open([{ currency: "USD", rate: null, day: null, rateDay: null, source: "auto", 确认人: null, 确认于: null }]);
+    for (const f of ["01-tokens", "09-board-nav", "14-cust-detail-d"]) await page.addStyleTag({ content: readFileSync(`src/app/styles/${f}.css`, "utf8") });
+    for (const 宽 of [240, 340]) {
+      await page.evaluate((w) => { document.getElementById("root")!.style.width = `${w}px`; }, 宽);
+      for (const 名 of [/录汇率/, /重\s?取/]) {
+        const 钮 = page.getByRole("button", { name: 名 });
+        const 出界 = await 钮.evaluate((e) => { const r = e.getBoundingClientRect(), 格 = document.getElementById("root")!.getBoundingClientRect(), 顶 = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { 右: r.right > 格.right + 8, 点到: !!顶 && e.contains(顶) }; });
+        expect(出界, `${宽} ${名}`).toEqual({ 右: false, 点到: true });
+      }
+    }
+    await page.getByRole("button", { name: "录汇率" }).click();
+    await page.getByRole("button", { name: "保存并锁定" }).waitFor();
+    for (const 宽 of [240, 340]) expect(await page.evaluate((w) => { const r = document.getElementById("root")!; r.style.width = `${w}px`; const 右 = r.getBoundingClientRect().right; return [...r.querySelectorAll(".order-fx *")].filter((e) => e.getBoundingClientRect().right > 右 + 0.5).map((e) => `${e.tagName}.${e.className} 超 ${Math.round(e.getBoundingClientRect().right - 右)}`); }, 宽), `${宽} 填写框打开也不撑宽`).toEqual([]);
+    await page.locator("#root").screenshot({ path: process.env.SHOT_FX || undefined });
+    await page.close();
+  });
+  it("合同金额和「3 份合同」不连在一起：窄宽都隔开", async () => {
+    const page = await browser.newPage();
+    await page.setContent('<div id="格"><span class="pc-cell"><span class="num pc-amt">¥ 1,200</span><button class="pc-jump">3 份合同</button></span></div>');
+    for (const f of ["src/app/styles/01-tokens.css", "src/app/(app)/projects/[id]/contract-card.css"]) await page.addStyleTag({ content: readFileSync(f, "utf8") });
+    for (const 宽 of [90, 200, 600]) {
+      const 隔 = await page.evaluate((w) => { document.getElementById("格")!.style.width = `${w}px`; const a = document.querySelector(".pc-amt")!.getBoundingClientRect(), b = document.querySelector(".pc-jump")!.getBoundingClientRect(); return b.left - a.right >= 8 || b.top >= a.bottom - 1; }, 宽);
+      expect(隔, `${宽}`).toBe(true);
+    }
+    await page.close();
+  });
   it("没填汇率时保存灰着，说明先填汇率；填了就不说（T-0843）", async () => {
     const page = await open();
     await page.getByTestId("order-fx-JPY").getByRole("button", { name: "录汇率" }).click();

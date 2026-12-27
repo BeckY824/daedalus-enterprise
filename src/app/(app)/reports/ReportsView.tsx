@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import { palette, categorical } from "@/lib/palette";
-import { Card, Row, Col, Table, Typography, Drawer, Segmented } from "antd";
+import { Card, Row, Col, Table, Typography, Segmented } from "antd";
+import SideDrawer from "@/components/kit/SideDrawer";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BarChartOutlined, PayCircleOutlined, FileDoneOutlined, RiseOutlined } from "@ant-design/icons";
+import { BarChartOutlined, PayCircleOutlined, FileDoneOutlined, RiseOutlined, RightOutlined } from "@/components/icons";
 import Link from "next/link";
 import type { EChartsCoreOption } from "echarts/core";
 import Chart from "@/components/Chart";
@@ -220,7 +221,7 @@ export default function ReportsView({
         <Col xs={24} sm={12} xl={6}>
           <StatCard
             icon={<BarChartOutlined />}
-            color={categorical.violet}
+            color={palette.textMuted}
             label="最佳周期"
             value={best ? best.label : "—"}
             note={best ? money(best.amount) : undefined}
@@ -280,12 +281,11 @@ export default function ReportsView({
         </Col></>}
       </Row>
 
-      <Drawer
+      <SideDrawer
         open={开着的 !== null || 开着的人 !== null}
         afterOpenChange={(o) => { if (o) 记一次使用("report-drill"); }}
         onClose={关抽屉}
-        /* antd 6 里 Drawer 的 width 废了，宽度改在 wrapper 上给（和记录页那两个抽屉一致） */
-        styles={{ wrapper: { width: 520 } }}
+        宽={560} 模块
         title={开着的人 ? `${开着的人.name} · ${叫}明细` : 开着的 ? `${开着的} · ${叫}明细` : ""}
       >
         {开着的人 && (
@@ -294,7 +294,7 @@ export default function ReportsView({
             按{外贸 ? "下单" : "签约"}那一刻的{开着的人.维度 === "销售" ? "销售负责人" : "渠道负责人"}算，{口径}{币种们.length > 1 ? `，只算 ${币种}` : ""}——和上面那一行同一个口径。
             {" "}
             <Link href={`/customers?${开着的人.维度 === "销售" ? "salesOwnerId" : "channelOwnerId"}=${开着的人.id}`}>
-              看他现在负责的全部{b.customer} ›
+              看他现在负责的全部{b.customer} <RightOutlined aria-hidden />
             </Link>
           </div>
         )}
@@ -330,7 +330,7 @@ export default function ReportsView({
             },
           ]}
         />
-      </Drawer>
+      </SideDrawer>
     </>
   );
 }
