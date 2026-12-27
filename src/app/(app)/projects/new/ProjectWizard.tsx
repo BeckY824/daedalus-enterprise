@@ -39,7 +39,7 @@ import { 不算提交 } from "@/lib/stale-submit";
 import type { 名撞结论, 撞号露出 } from "@/lib/enterprise/dupe-ledger";
 import AttachEntry, { 我名下入口, 我名下几位 } from "./AttachEntry";
 import PoolSameNameEntry from "./PoolSameNameEntry";
-import { 并入企业查号, 并入联系人电话, 并进当前稿 } from "./wizard-merge-phone";
+import { 并入企业查号, 并入联系人电话, 并进当前稿, 提交用稿 } from "./wizard-merge-phone";
 import { 向导能选类型, 带进联系人, 号码类型叫法 } from "@/lib/enterprise/contact-format";
 import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 线索号码种类 } from "@/lib/agent/proposals";
@@ -763,8 +763,15 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     if (!号查过) 稿面 = await 查号(d);
     else if (号拦) 稿面 = null;
     if (!稿面) return 滚到("号码");
-    if (企业版 && !(名对上 ? !名拦 : await 查名())) return 滚到("客户名");
-    void 提交(稿面);
+    // 查号、查名都要等服务端，这阵打的字也要进提交：名字按当前稿查，查完又改了就再查那个名字
+    let 查过名 = 名对上 ? d.客户.name.trim() : dRef.current.客户.name.trim();
+    if (企业版 && !(名对上 ? !名拦 : await 查名(查过名))) return 滚到("客户名");
+    while (企业版 && dRef.current.客户.name.trim() !== 查过名) {
+      查过名 = dRef.current.客户.name.trim();
+      if (!(await 查名(查过名))) return 滚到("客户名");
+    }
+    const 现 = 提交用稿(dRef.current, 稿面);
+    if (现) void 提交(现); else 滚到("号码");
   };
 
   /** 老客户新增项目：走客户页「新增项目」同一个服务端动作（限定层、同事只读、公海先领取、业务角色都在那里判） */

@@ -31,7 +31,10 @@ const 条件们 = (): Prisma.EntNoticeWhereInput[] => [
   ...合同待.map((s) => ({ AND: [{ dedupeKey: { startsWith: "contract-change:" } }, { dedupeKey: { contains: s } }] })),
 ];
 /** 上面那条判定的查库写法：数未读时排掉 / 单独数出来。板块开着回 null */
-export const 办不了条件 = (): Prisma.EntNoticeWhereInput | null => (财务板块开着() ? null : { OR: 条件们() });
+export const 办不了条件 = (们 = 条件们()): Prisma.EntNoticeWhereInput | null => {
+  if (财务板块开着()) return null;
+  return 们.length ? { OR: 们 } : { id: { in: [] } };
+};
 export const 数得进红数 = (): Prisma.EntNoticeWhereInput => { const c = 办不了条件(); return c ? { NOT: c } : {}; };
 
 /** 同一判定的裸 SQL（左栏角标一句数用）：接在 WHERE 后面 */

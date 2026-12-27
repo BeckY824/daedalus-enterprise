@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { 读消息页, 读未读通知数 } from "@/app/(app)/notice-actions";
 import { 数角标 } from "@/lib/reminders-db";
 import { 通知种类数 } from "@/lib/enterprise/notify";
+import { 办不了条件 } from "@/lib/enterprise/finance-off";
 
 const 旧 = process.env.CRM_ENTERPRISE;
 const 清 = async () => { await prisma.entNotice.deleteMany({ where: { userId: "fo_u1" } }); await prisma.customer.deleteMany({ where: { id: "fo_c" } }); await prisma.user.deleteMany({ where: { id: "fo_u1" } }); };
@@ -46,6 +47,11 @@ describe("财务板块关着", () => {
     expect((await 读消息页({ 看: "未读" })).行们.map((r) => r.id)).toEqual(["fo_other"]);
     expect(await prisma.entNotice.count({ where: { id: { in: ["fo_ask", "fo_remind"] }, readAt: null } })).toBe(2);
   });
+  it("要排的名单空了：条件一条都不匹配，不是不限（空「或」套在 AND 里会被丢掉）", async () => {
+    expect(办不了条件([])).toEqual({ id: { in: [] } });
+    expect(await prisma.entNotice.count({ where: { AND: [{ userId: "fo_u1" }, 办不了条件([])!] } })).toBe(0);
+  });
+
   it("再打开，没办完的又算要处理、计进红数", async () => {
     await 读消息页({ 看: "全部" });
     态.开 = true;

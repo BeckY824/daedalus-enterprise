@@ -13,7 +13,7 @@ let browser: Browser, bundle: string;
 const 假件: Plugin = { name: "stub", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){return window.__刷?.()??new Promise((r)=>setTimeout(r,80))}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
-  stub(/stage-actions$/, "export const 存付款阶段Action=async(...a)=>{(window.__调||=[]).push(['存',...a]);return {ok:false,error:'各段合计 800 CNY，应收 1,000 CNY，还差 200 CNY'}};export const 改冲抵Action=async()=>window.__回??{ok:true};");
+  stub(/stage-actions$/, "export const 存付款阶段Action=async(...a)=>{(window.__调||=[]).push(['存',...a]);if(window.__存成)return {ok:true};return {ok:false,error:'各段合计 800 CNY，应收 1,000 CNY，还差 200 CNY'}};export const 改冲抵Action=async()=>window.__回??{ok:true};");
   stub(/surplus-actions$/, "export const 转抵多收=async()=>window.__回??{ok:true};");
   stub(/refund-actions$/, "export const 发起退款Action=async(...a)=>{(window.__调||=[]).push(['退',...a]);return window.__回??{ok:true}};export const 确认退款=async()=>({ok:true});export const 作废退款单=确认退款,撤销退款确认=确认退款,退回退款Action=确认退款,撤回退款Action=确认退款,确认取消Action=确认退款,改留下金额Action=确认退款;");
   b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }));
@@ -130,6 +130,35 @@ describe("付款阶段卡 390 宽", () => {
     await expect.poll(() => p.getByTestId("refund-form").count()).toBe(0);
     await p.close();
   });
+  // 保存成了、刷新还没回来：框不收（收了马上再开就是旧数）
+  const 存着 = async (p: Page, 开: string | RegExp, 框: string) => {
+    await p.evaluate(() => { const w = window as unknown as { __回: object; __存成: boolean; __刷: () => Promise<void>; __放: () => void }; w.__回 = { ok: true }; w.__存成 = true; w.__刷 = () => new Promise((r) => { w.__放 = r; }); });
+    await p.getByRole("button", { name: 开 }).click();
+    await p.getByTestId(框).getByRole("button", { name: 名("保存") }).click();
+    await p.waitForFunction(() => !!(window as unknown as { __放?: unknown }).__放);
+    await p.waitForTimeout(200);
+    expect(await p.getByTestId(框).count()).toBe(1);
+    expect(await p.getByTestId(框).getByRole("button", { name: 名("取消") }).isDisabled()).toBe(true);
+  };
+  for (const [话, 开, 框] of [["改冲抵", "改冲抵", "alloc-form"], ["付款阶段", 名("编辑"), "stage-form"]] as const) {
+    it(`${话}保存：新数回来才收框`, async () => {
+      const p = await 页();
+      await 存着(p, 开, 框);
+      await p.evaluate(() => (window as unknown as { __放: () => void }).__放());
+      await expect.poll(() => p.getByTestId(框).count()).toBe(0);
+      expect(await p.getByText("请刷新页面").count()).toBe(0);
+      await p.close();
+    });
+    it(`${话}保存：刷新一直不回来，超时收框并提示刷新`, async () => {
+      const p = await 页();
+      await p.clock.install({ time: 0 });
+      await 存着(p, 开, 框);
+      await p.clock.fastForward(30_000);
+      await expect.poll(() => p.getByTestId(框).count()).toBe(0);
+      expect(await p.getByText("请刷新页面").count()).toBe(1);
+      await p.close();
+    });
+  }
   // 被拒后照样刷新；刷回来的新数里多收和那笔回款都没了，框和原话得留着（T-1300）
   const 被拒 = (p: Page, 话: string) => p.evaluate(([话, 新]) => {
     const w = window as unknown as { __回: object; __数: object; __画: () => void; __刷: () => void; __刷过?: true };

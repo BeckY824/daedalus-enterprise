@@ -12,7 +12,7 @@ import { 判定格们 } from "@/components/MarketJudgeFields";
 import { 判定还差短, 判显值, 市场分配选项, 选分配后, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
 import type { 项去向 } from "@/lib/project/profile-receipts";
 import AmountTextInput from "@/components/AmountTextInput";
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -60,6 +60,8 @@ const ProfileUndoHint = dynamic(() => import("@/components/ProfileUndoHint").cat
 import { 画像入口名 } from "@/lib/project/profile-entry-name";
 import { 判沟通无意义 } from "@/lib/enterprise/tri-state-quota";
 import dynamic from "next/dynamic";
+import { 新线索来源, 新线索要下一步, 新线索企业 } from "@/components/new-lead-context";
+export { 新线索来源, 新线索要下一步, 新线索企业 }; export type { 新线索企业格 } from "@/components/new-lead-context";
 import DedupeClaimKey from "@/app/(app)/customers/DedupeClaimKey";
 import SalesClaimKey from "@/app/(app)/customers/SalesClaimKey";
 import RepeatInquiryKey from "@/app/(app)/customers/RepeatInquiryKey";
@@ -100,35 +102,6 @@ const ProjectProposalFields = dynamic(() => import("@/components/ProjectProposal
  * 记号：「任务 key:卡片 id」。给了就把确认 / 忽略记进任务表（lib/ai-jobs 的 处理过的建议）——
  * 卡片重挂时照它恢复，侧栏也靠它知道还有没有要人确认的。不给就只在这张卡自己身上记。
  */
-/**
- * 企业版只用项目的首页：新建线索卡上「来源」要选启用中的渠道（建成项目按渠道认，dashboard/apply.ts），
- * 不是业务配置里的来源。没给就照旧用来源
- */
-export const 新线索来源 = createContext<readonly string[] | null>(null);
-/** 同一处：开了超时回收，新线索卡的「下一步时间」也必填（和 dashboard/apply.ts 的拦截同一份 missingFields） */
-export const 新线索要下一步 = createContext(false);
-/**
- * 同一处（11-04）：新线索卡和「新建项目」向导走同一套分配 —— 分配方式（按业务角色能用的那几种）、
- * 指定分配时的负责人候选、业务线、当前进程（11-05 起只到线索验证，不再问客户明确回复）。服务端算好传进来（dashboard/page.tsx，同 wizard-data.ts）
- */
-export type 新线索企业格 = { 成员: { value: string; label: string }[]; 分配方式们: { i: number; 名: string }[]; 默认分配方式: number | null; 是销售: boolean;
-  /** 市场成员（按岗位，P-转-26）：选自动分配时业务线换成可改的「分配方向」，默认按客户区域 → 电话 → 本人事业部（和建档向导一样，11-18） */
-  按区域?: boolean;
-  /** 本人事业部（分配方向第三步的默认） */
-  本人线?: "内贸" | "外贸" | null;
-  /** 指定分配的负责人下拉只列这些人（审核 11-18 追加，同建档向导；没给 = 不筛） */
-  可指定?: string[];
-  /** 除了被管理员暂停其余都合格的人：下拉里只许灰着露这些（T-0384 审后改） */
-  暂停可指定?: string[];
-  /** 市场成员指定分配按方向筛（P-转-26，同建档向导）：每条线能指定 / 暂停灰着露的人；没给 = 不按方向筛 */
-  指定候选表?: 指定候选表 | null; 暂停候选表?: 指定候选表 | null;
-  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true，卡上分配方式多摆「终止」（不再摆合不合格）；别的人 / 开关关着没有这格，卡和原来一样 */
-  市场判定?: boolean;
-  /** 我的 id：负责人下拉认自己（T-0605）；市场判定开着时，卡上指定分配、负责人是自己 = 按暂不分配记，还差的折算要认得 */
-  我id?: string;
-  /** 新建客户限角色开着、我的角色不够（服务端 不能新建项目话，1212A-71）：新线索卡不让确认，卡上说这句；没有 = 能新建 */
-  不能新建?: string };
-export const 新线索企业 = createContext<新线索企业格 | null>(null);
 /** 新建只能落在线索验证及之前（11-05：过了线索验证要看它的必填项，新建时填不了；lib/project/wizard.ts 同口径） */
 const 线索节点们 = 企业版字典.节点们.线索.slice(0, 企业版字典.节点们.线索.indexOf(有效线索节点) + 1 || undefined);
 

@@ -6,7 +6,7 @@ import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import type { ReactNode } from "react";
 import { Button, Grid, Row, Col, Table, Tooltip } from "antd";
-import { 三率列们, 三率小字 } from "./OwnerRates";
+import { 三率列们, 三率小字, 三率说明 } from "./OwnerRates";
 import Section from "@/components/kit/Section";
 import { InfoTip } from "@/components/SchemeC";
 import Link from "next/link";
@@ -130,7 +130,7 @@ function useOwnerFold(总: number) {
 }
 
 /** 纸上的一块（不套框）：小标题 + ⓘ 说明，内容直接写 */
-function 块({ 题, 说, 数, children }: { 题: string; 说: string; 数?: number; children: ReactNode }) {
+function 块({ 题, 说, 数, children }: { 题: string; 说: ReactNode; 数?: number; children: ReactNode }) {
   return (
     <div className="rv-blk">
       <Section 标题={<>{题} <InfoTip text={说} label={`${题}说明`} /></>} 数={数}>{children}</Section>
@@ -356,7 +356,7 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
       </块>
 
       {!单人 && (
-        <块 题="按负责人" 数={数.按人.length} 说="按项目现在的负责人算">
+        <块 题="按负责人" 数={数.按人.length} 说={<span className="chart-tip">{`按项目现在的负责人算\n${三率说明}`}</span>}>
           <FlipRows>
           <Table<人行一段>
             size="small"

@@ -56,6 +56,7 @@ export const 更多动作叫法: Record<string, string> = {
   "pool-assign": "公海分配",
   "pool-claim": "公海领取",
   "pool-release": "退回公海",
+  "pool-exit-row": "记下出公海前的入池原因",
   "pool-invalid": "标公海客户无效",
   "pool-restore": "恢复公海客户",
   "pool-todo-reopen": "带回待办",

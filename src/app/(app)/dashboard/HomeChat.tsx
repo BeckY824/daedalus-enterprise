@@ -35,7 +35,7 @@ import type { 回收暂停提示 } from "@/lib/enterprise/recycle-cap";
 import type { 轮到 } from "@/lib/enterprise/assign-eta";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
 import type { 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 新线索来源, 新线索要下一步, 新线索企业, type 新线索企业格 } from "@/components/ProposalCard";
+import { 新线索来源, 新线索要下一步, 新线索企业, type 新线索企业格 } from "@/components/new-lead-context";
 import HomeCards from "./HomeCards";
 import HomeDots from "./HomeDots";
 import TodaySentence from "./TodaySentence";

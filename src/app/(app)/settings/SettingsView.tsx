@@ -475,11 +475,11 @@ export default function SettingsView({
     if (卡) { 卡.scrollIntoView({ block: "center", behavior: "smooth" }); 闪(卡, "set-hit", 1500); }
   }
 
-  /* 离开提示出现时：滚进视口、焦点给第一个按钮（键盘和读屏马上够得到） */
+  /* 离开提示出现时：滚进视口、焦点给主按钮「去保存」（键盘和读屏马上够得到） */
   useEffect(() => {
     if (!(待跳 || 待去) || !提示Ref.current) return;
     提示Ref.current.scrollIntoView({ block: "nearest" });
-    提示Ref.current.querySelector<HTMLButtonElement>("button")?.focus();
+    提示Ref.current.querySelector<HTMLButtonElement>('[data-testid="set-leave-back"]')?.focus();
   }, [待跳, 待去]);
 
   /* B4：有没存的改动时挂 beforeunload（关页、刷新出浏览器自带的离开提示），没有就不挂 */

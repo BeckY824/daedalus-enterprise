@@ -168,7 +168,7 @@ function ContractExtraCard({ projectId, 数据 }: { projectId: string; 数据: �
         <出错 话={话} />
         {数据.零合同 && <Zero表单 projectId={projectId} 币={数据.零合同.币} />}
         {数据.订单?.已确认 && <div data-testid="order-confirmed">订单确认 {数据.订单.字}</div>}
-        {数据.退回原因 && <div className="pc-note">财务退回订单确认：{数据.退回原因}</div>}
+        {数据.退回原因 && <div className="pc-note">{数据.财务看 ? "已退回" : "财务退回订单确认"}：{数据.退回原因}</div>}
         {数据.能确认 && 数据.订单 && <Order表单 key={数据.版} projectId={projectId} 数据={数据} />}
         {数据.能退回 && <Reason动作 projectId={projectId} 键="订单确认退回" 名="退回订单确认" 做={(原因) => 退回订单确认Action(projectId, 原因, 数据.版)} />}
         {数据.能请重传 && <Reason动作 projectId={projectId} 键="请重传合同" 名="请重传合同" 做={(原因) => 请重传合同Action(projectId, 原因, 数据.重传版)} />}

@@ -15,7 +15,7 @@ const plugin: Plugin = { name: "turn-status-boundaries", setup(b) {
   stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){}});");
   stub(/^next\/link$/, "export default function Link(p){return <a {...p}/>}");
-  stub(/^next\/dynamic$/, "export default ()=>()=>null;");
+  stub(/^next\/dynamic$/, "import React from 'react';export default (f)=>{const C=React.lazy(()=>f().then(m=>({default:m.default??m})));return (p)=><React.Suspense fallback={null}><C {...p}/></React.Suspense>;};");
   // 卡片本身另有用例（ai-status.ui.test.ts）：这里只看 TurnView 选的是哪一种，并替卡片报一声状态
   stub(/(^|\/)ProposalCard$/, "import {useEffect} from 'react';export default function C({proposal,报}){useEffect(()=>{报?.(proposal.id,{状态:window.__卡态||'idle',能确认:true,缺:'',能撤:false,不可撤销:false})},[]);return <div className='stub-card'/>}");
   stub(/(^|\/)ProposalBatch$/, "import {useEffect} from 'react';export default function B({proposals,报}){useEffect(()=>{proposals.forEach(p=>报?.(p.id,{状态:window.__卡态||'idle',能确认:true,缺:'',能撤:false,不可撤销:false}))},[]);return <div className='stub-batch'>{proposals.length}</div>}");
@@ -78,7 +78,7 @@ it("答完：≥2 张卡走合并清单、状态条「等你确认」；1 张照
   await expect.poll(() => page.locator(".ais-tt").innerText()).toBe("等你确认 3 项");
   await 画(page, 答(1));
   expect(await page.locator(".stub-batch").count()).toBe(0);
-  expect(await page.locator(".stub-card").count()).toBe(1);
+  await expect.poll(() => page.locator(".stub-card").count()).toBe(1); // 卡出卡时才载入
   await expect.poll(() => page.locator(".ais-tt").innerText()).toBe("等你确认 1 项");
   await 画(page, 答(2), "done");
   await expect.poll(() => page.locator(".ais-tt").innerText()).toBe("用了 4 秒 · 1 步");

@@ -1,4 +1,4 @@
-import { 客户移交中, 离职交接等谁 } from "@/lib/enterprise/handover-waiting";
+import { 客户移交两样 } from "@/lib/enterprise/handover-waiting";
 import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/timeline.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; import "../../projects/[id]/finance/finance.css"; import "../../projects/[id]/finance/shipment.css"; import "../../projects/[id]/finance/PlatformCard.css"; import "../../projects/[id]/finance/RefundCard.css"; import "../../projects/[id]/finance/StageCard.css"; import "../../projects/[id]/finance/contract-ocr.css"; import "../../projects/[id]/finance/ShipSteps.css"; // 项目页会跳到这里显示同一套卡（T-0832）
 import { 原因填写开着, 页面原因门槛 } from "@/lib/enterprise/reason-text-db";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -445,7 +445,7 @@ export default 名字打码页(async function CustomerDetailPage({
       转让不给话={企 && !customer.pool && !me.视图由 ? 转让置灰话(me, customer.salesOwnerId, 组织) : null}
       // 负责人本人转自己的 = 申请移交（X4）；市场成员手里的转给销售照旧直接转（P-转-17），按钮不改说法，结果按服务端回的
       // 市场成员手里的客户分给销售是分配（P-转-17），不拦：和服务端 转让挡 同口径（接手人是销售时），这里按客户在不在市场手里判
-      移交中={企 && !me.视图由 ? await 客户移交中(me.id, id) : null} 离职等={企 && !me.视图由 && !customer.pool && customer.salesOwnerId && (只读能转 || 能管公海(me, 组织) || (customer.salesOwnerId === me.id && 能转出自己的(me, 组织))) ? await 离职交接等谁(id, customer.salesOwnerId) : null}
+      {...(企 && !me.视图由 ? await 客户移交两样(id, me.id, !customer.pool && customer.salesOwnerId && (只读能转 || 能管公海(me, 组织) || (customer.salesOwnerId === me.id && 能转出自己的(me, 组织))) ? customer.salesOwnerId : null) : {})}
       转让待分配话={企 && !客户在市场手里(组织!, { salesOwnerId: customer.salesOwnerId, pool: null }) && 占位 ? 待分配不能转让 : null}
       转让要申请={
         企 && !customer.pool && !!customer.salesOwnerId && customer.salesOwnerId === me.id && 转自己客户要申请(me, 组织)

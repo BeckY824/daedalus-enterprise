@@ -8,7 +8,7 @@ import { 看全部 } from "@/lib/team-scope";
 import type { SessionUser } from "@/lib/auth";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能办 } from "@/lib/enterprise/finance-people";
-import { 是系统管理员 } from "@/lib/enterprise/permissions";
+import { 在财务名单, 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 财务板块开着 } from "./switch";
 import { 项目发货单们 } from "./shipment-read";
 import { 放行摆数, type 放行数 } from "./shipment-db";
@@ -35,6 +35,8 @@ export type 发货卡数据 = {
   /** 开通前的老单被自己存的草稿挡着：页面提示先取消这张 */
   先取消才能标: boolean;
   开通前: { day: string | null } | null;
+  /** 财务退回「开通前已发货」的那一行，只给负责人和财务；重填过、或之后提了发货申请就没有 */
+  退回话?: string;
   /** 只给能放行的财务 */
   摆数: 放行数 | null;
   追款人们: { id: string; name: string }[];
@@ -68,7 +70,7 @@ export async function 读发货卡(me: SessionUser, projectId: string): Promise<
   const 没提 = !!在走 && !在走.requestedAt;
   const 已提 = 负责 && !!在走 && !没提;
 
-  const 标记 = await 看全部(() => prisma.entProjectFinance.findUnique({ where: { projectId }, select: { preShipped: true, preShippedDay: true } }));
+  const 标记 = await 看全部(() => prisma.entProjectFinance.findUnique({ where: { projectId }, select: { preShipped: true, preShippedDay: true, preShippedBackAt: true, preShippedBackReason: true } }));
   const 代 = !负责 && !!org && 是系统管理员(me, org) && !(await prisma.user.count({ where: { id: p.ownerId, active: true } }));
   const 可补录 = (负责 || 代) && 订单中 && ["生产备货", "物流运输"].includes(p.node) && !标记?.preShipped && (await 老单吗(p.id));
   const 标开通前 = 可补录 && !在走;
@@ -90,7 +92,10 @@ export async function 读发货卡(me: SessionUser, projectId: string): Promise<
     标开通前,
     退回: 财务 && !!标记?.preShipped,
   };
-  if (!原单.length && !能.提 && !能.标开通前 && !标记?.preShipped) return null;
+  const 退于 = 标记?.preShippedBackAt;
+  // 名单外的系统管理员虽能代办财务的事，这一行不多给
+  const 退因 = !标记?.preShipped && (负责 || (财务 && 在财务名单(me.id, org))) && !原单.some((x) => x.requestedAt && 退于 && x.requestedAt >= 退于) ? 标记?.preShippedBackReason : null;
+  if (!原单.length && !能.提 && !能.标开通前 && !标记?.preShipped && !退因) return null;
 
   const 追款号 = [...new Set(原单.flatMap((x) => (x.chasedById ? [x.chasedById] : [])))];
   const 追款名 = new Map(追款号.length ? (await 分段查(追款号, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]) : []);
@@ -105,6 +110,7 @@ export async function 读发货卡(me: SessionUser, projectId: string): Promise<
     })),
     当前: 当?.id ?? null,
     能,
+    ...(退因 ? { 退回话: `${负责 ? "财务退回开通前已发货" : "已退回"}：${退因}` } : {}),
     先取消才能标: 可补录 && 能.取消 && 没提,
     开通前: 标记?.preShipped ? { day: 日(标记.preShippedDay) } : null,
     摆数: 能.放行 ? await 放行摆数(me, projectId) : null,

@@ -10,7 +10,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 是币种, 金额 } from "@/lib/currency";
 import { 读组织 } from "@/lib/enterprise/org";
 import { notify } from "@/lib/enterprise/notify";
-import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import { 在财务名单, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 能办 } from "@/lib/enterprise/finance-people";
 import { 字段权限of, 改不了的话 } from "@/lib/enterprise/field-perm";
@@ -48,6 +48,8 @@ export type 合同补充卡数据 = {
   能请重传: boolean;
   /** 最近一次请重传的记号，请重传时原样带回 */
   重传版: string;
+  /** 看的人是财务、不是负责人：退回那行写「已退回」 */
+  财务看?: boolean;
   退回原因?: string;
   重传原因?: string;
 };
@@ -114,8 +116,10 @@ export async function 读合同补充卡(me: 谁, projectId: string): Promise<�
   // 请重传以后又传过合同件 = 办过了，不再挂着
   const 传过了 = !!重传 && (await 看全部(() => prisma.attachment.count({ where: { projectId: p.id, tag: "合同", createdAt: { gt: 重传.at } } }))) > 0;
   const 退回 = 画订单 && !已确认 && f?.orderAmount != null ? await 原因于(p.id, "order-confirm-return", "order-confirm") : null;
+  // 名单外的系统管理员虽能代办财务的事，「已退回」那行不多给
+  const 看退回 = 财 && 在财务名单(me.id, org);
   const 零合同 = 能动 && !p.result && f?.cancelStatus !== "已核" && !f?.platformOrder && !f?.orderConfirmAt && p.contractAmount === 0 && !(await 改不了金额(me.id)) && !(await 看全部(() => prisma.entProjectContract.count({ where: { projectId: p.id } }))) ? { 币: 合同格币种(p) } : undefined;
-  if (!零合同 && !能设无定金 && !能确认 && !能退回 && !能请重传 && !(画订单 && 已确认) && !(主 && 重传 && !传过了)) return null;
+  if (!零合同 && !能设无定金 && !能确认 && !能退回 && !能请重传 && !(画订单 && 已确认) && !(主 && 重传 && !传过了) && !(看退回 && 退回)) return null;
   const 订单 = 画订单 && (能确认 || 已确认) ? {
     金额: f?.orderAmount ?? (p.amount > 0 ? p.amount : null), 币,
     已确认, ...(已确认 ? { 字: 金额(f!.orderAmount!, 币) } : {}),
@@ -124,7 +128,7 @@ export async function 读合同补充卡(me: 谁, projectId: string): Promise<�
     版: 版of(f), 零合同, 无定金: !!f?.noDeposit, 能设无定金, 订单, 件们, 能确认,
     展开: f?.orderAmount != null || 件们.length > 0 || (p.phase === "商机" && (p.node === "签约审批" || p.node === "签订合同")),
     能退回, 能请重传, 重传版: 重传?.id ?? "",
-    退回原因: 退回?.原因, 重传原因: 传过了 ? undefined : 重传?.原因,
+    退回原因: 退回?.原因, ...(退回 && 看退回 && !主 ? { 财务看: true } : {}), 重传原因: 传过了 ? undefined : 重传?.原因,
   };
 }
 

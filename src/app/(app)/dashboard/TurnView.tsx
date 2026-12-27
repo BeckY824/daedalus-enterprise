@@ -5,8 +5,8 @@ import Link from "next/link";
 import { Tooltip } from "antd";
 import { useCopy } from "@/lib/clipboard";
 import { CopyOutlined, ReloadOutlined, LockOutlined, CheckCircleOutlined, ExclamationCircleOutlined, LoadingOutlined } from "@/components/icons";
-import ProposalCard, { type 卡况 } from "@/components/ProposalCard";
-import ProposalBatch from "@/components/ProposalBatch";
+import type { 卡况 } from "@/components/ProposalCard";
+import { ProposalCard, ProposalBatch, 预热确认卡, 卡到了跟一下 } from "./ProposalLazy";
 import { 对话截图 } from "@/lib/card-scan/originals";
 import AiStatus, { type AiStatus态 } from "@/components/AiStatus";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
@@ -157,6 +157,7 @@ export default function TurnView({
   const job = useJob<StreamJob<AgentAnswer>>(`home:${turn.id}`);
   const ref = useRef<HTMLDivElement>(null);
   const done = job?.status === "done" || job?.status === "error";
+  const 在答 = Boolean(job) && !done; useEffect(() => { if (在答) 预热确认卡(); }, [在答]);
   /** 已读小勾（飞书式）：服务端收到这一问、开始回话（有过程步、有字、背调有状态）= 已读；还没动静 = 发送中；没收到就出错 = 失败 */
   const 送达: 送达态 = job?.status === "done" || job?.error === "已取消" || (job?.value && ((job.value.steps?.length ?? 0) > 0 || Boolean(job.value.text) || Boolean(job.value.research)))
     ? "已读"
@@ -240,7 +241,7 @@ export default function TurnView({
     原来只认正文字数，答案前那段不跟，离底部最远差 74px。首页框里本来就不跟（首页框里），这里只影响浮窗 / 整页
   */
   const 步况 = (job?.value?.steps ?? []).map((s) => `${s.id}:${s.status}`).join("|");
-  useEffect(跟一下, [跟一下, job?.value?.text?.length, done, 步况]);
+  useEffect(跟一下, [跟一下, job?.value?.text?.length, done, 步况]); 卡到了跟一下(ref, 跟一下, done, Object.keys(卡况们).length);
 
   const interrupted = job?.status === "error" && job.error === "已取消";
   const 停了 = Boolean(job?.value?.停了 || job?.value?.answer?.停了); // 停下的（当场和翻历史一个样）：末尾小字「已停止」（T-1219）

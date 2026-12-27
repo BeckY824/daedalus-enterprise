@@ -6,7 +6,7 @@
  */
 import { 看别人时收 } from "@/components/ViewAsContext";
 import { useEffect, useRef, useState } from "react";
-import { useBusyRefresh } from "@/lib/busy-refresh";
+import { useBusyRefresh, useCloseWhenFresh } from "@/lib/busy-refresh";
 import { Button, Card, Checkbox, Input, InputNumber, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -81,7 +81,7 @@ function 办事(刷新: () => void, set忙: (v: string) => void, set错: (v: 错
 }
 const 错行 = (错: 错, 处: string) => 错?.处 === 处 && <div role="alert" className="fin-err">{错.话}</div>;
 
-function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 付款阶段卡数据; 关: () => void; 初?: 带来的段[] | null }) {
+function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 付款阶段卡数据; 关: (超时?: boolean) => void; 初?: 带来的段[] | null }) {
   // 打开那一刻的样子：刷新回来的新数不冲掉手上填的
   const [起] = useState(() => ({ 版: 数据.版, 段们: 数据.段们 }));
   const [行们, set行们] = useState<行[]>(() => (起.段们.length ? 起.段们.map(成行) : 初?.length ? 初.map((x) => ({ ...空行(), ...x, 待选天: x.days != null && !x.dayKind })) : [空行()]));
@@ -90,6 +90,7 @@ function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 
   const [错, set错] = useState<错>(null);
   const [问原因, set问原因] = useState(false);
   const 办 = 办事(刷新, set忙, set错);
+  const [成了, 办成] = useCloseWhenFresh(忙, 关);
   const 稿 = useFormDraft({ 键: `付款阶段:${projectId}:${起.版}`, 值: { 行们, 原因 }, 带回: (v) => { if (v.行们) set行们(v.行们); if (v.原因 !== undefined) set原因(v.原因); } });
   const 改 = (key: string, 补: Partial<行>) => { set错(null); set行们((l) => l.map((x) => (x.key === key ? { ...x, ...补 } : x))); };
   const 要原因 = 数据.要原因 && (问原因 || 行们.some((x) => 改了日期(x, 起.段们.find((s) => s.id === x.id))));
@@ -99,7 +100,7 @@ function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 
     const r = await 存付款阶段Action(projectId, 行们.map(成输入), 原因, 起.版);
     if (!r.ok && r.error?.includes("要写原因")) set问原因(true);
     return r;
-  }, () => { 稿.存好了(); 关(); });
+  }, () => { 稿.存好了(); 办成(); });
   return (
     <div data-testid="stage-form">
       {稿.提示}
@@ -128,13 +129,13 @@ function Stage表({ projectId, 数据, 关, 初 }: { projectId: string; 数据: 
       {错行(错, "表")}
       <div className="stg-acts">
         <Button type="primary" loading={忙 === "表"} disabled={认不出 || 天待选} onClick={存}>保存</Button>
-        <Button onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
+        <Button disabled={成了} onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
       </div>
     </div>
   );
 }
 
-function Alloc表({ 款, 数据, 关 }: { 款: 付款阶段卡数据["回款"][number]; 数据: 付款阶段卡数据; 关: () => void }) {
+function Alloc表({ 款, 数据, 关 }: { 款: 付款阶段卡数据["回款"][number]; 数据: 付款阶段卡数据; 关: (超时?: boolean) => void }) {
   // 同一种币；分了原来 / 新加两份的，只列同一份的段
   const 分份 = 数据.段们.some((s) => s.part === "新加的");
   const 段们 = 数据.段们.filter((s) => s.currency === 款.currency && (!分份 || (s.part === "新加的") === (款.part === "新加的")));
@@ -143,9 +144,10 @@ function Alloc表({ 款, 数据, 关 }: { 款: 付款阶段卡数据["回款"][n
   const [忙, set忙, 刷新] = useBusyRefresh("");
   const [错, set错] = useState<错>(null);
   const 办 = 办事(刷新, set忙, set错);
+  const [成了, 办成] = useCloseWhenFresh(忙, 关);
   const 稿 = useFormDraft({ 键: `改冲抵:${款.id}:${看到}`, 值: { 值 }, 带回: (v) => v.值 && set值(v.值) });
   const 分法 = 段们.flatMap((s) => (值[s.id] ? [{ stageId: s.id, amount: 值[s.id]! }] : []));
-  const 交 = (处: string, x: typeof 分法) => 办(处, () => 改冲抵Action(款.id, x, 看到), () => { 稿.存好了(); 关(); });
+  const 交 = (处: string, x: typeof 分法) => 办(处, () => 改冲抵Action(款.id, x, 看到), () => { 稿.存好了(); 办成(); });
   return (
     <div data-testid="alloc-form">
       {稿.提示}
@@ -157,9 +159,9 @@ function Alloc表({ 款, 数据, 关 }: { 款: 付款阶段卡数据["回款"][n
       ))}
       {错行(错, "冲")}
       <div className="stg-acts">
-        <Button type="primary" loading={忙 === "冲"} disabled={!分法.length || 分法.some((x) => 金额认不出(x.amount))} onClick={() => 交("冲", 分法)}>保存</Button>
-        <Button loading={忙 === "自动"} onClick={() => 交("自动", [])}>交回自动冲</Button>
-        <Button onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
+        <Button type="primary" loading={忙 === "冲"} disabled={!分法.length || 分法.some((x) => 金额认不出(x.amount)) || (!!忙 && 忙 !== "冲")} onClick={() => 交("冲", 分法)}>保存</Button>
+        <Button loading={忙 === "自动"} disabled={!!忙 && 忙 !== "自动"} onClick={() => 交("自动", [])}>交回自动冲</Button>
+        <Button disabled={成了} onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
       </div>
       {错行(错, "自动")}
     </div>
@@ -176,6 +178,8 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
   const 办 = 办事(刷新, set忙, set错);
   const { 段们, 不自动判 } = 数据;
   const [初, set初] = useState<带来的段[] | null>(null);
+  // 框等超时收掉时页面上还是这份旧数：新数一到，这句话自己没了
+  const [旧数, set旧数] = useState<付款阶段卡数据 | null>(null);
   const [带话, set带话] = useState<string | null>(null);
   const 卡 = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -194,7 +198,7 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
       extra={数据.能改 && !编 && 段们.length > 0 && <Button type="link" size="small" onClick={() => set编(true)}>编辑</Button>}>
       {数据.旧开票 && <div className="stg-line muted" data-testid="stage-old-invoice">旧登记：已开票 {金额(数据.旧开票.金额, 数据.旧开票.币种)}，没有发票明细</div>}
       <div ref={卡}>{带话 && <div role="status">{带话}</div>}</div>
-      {编 ? <Stage表 projectId={projectId} 数据={数据} 初={初} 关={() => { set编(false); set初(null); }} /> : (
+      {编 ? <Stage表 projectId={projectId} 数据={数据} 初={初} 关={(超时) => { set编(false); set初(null); if (超时) set旧数(数据); }} /> : (
         <>
           {段们.map((s) => (
             <div className="stg-item" key={s.id}>
@@ -210,6 +214,7 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
           )}
         </>
       )}
+      {旧数 === 数据 && <div role="status">已保存，页面还没换成新数，请刷新页面</div>}
       {数据.追加款欠.map((话) => <div key={话}>{话}</div>)}
       {数据.提示 && <div role="status">{数据.提示}</div>}
       {不自动判 && (
@@ -248,7 +253,7 @@ function StageCard({ projectId, 数据 }: { projectId: string; 数据: 付款阶
                 r.已退 > 0 && `已退 ${金额(r.已退, r.currency)}`,
                 r.没冲到 > 0 && `没冲到段 ${金额(r.没冲到, r.currency)}${数据.币们.some((b) => b.币种 === r.currency && b.多收) ? "（算在上面的多收里）" : ""}`,
               ].filter(Boolean).join(" · ") || "—"}</div>
-              {冲?.id === r.id ? <Alloc表 款={r} 数据={数据} 关={() => set冲(null)} />
+              {冲?.id === r.id ? <Alloc表 款={r} 数据={数据} 关={(超时) => { set冲(null); if (超时) set旧数(数据); }} />
                 : 数据.能冲 && <div className="stg-acts"><Button size="small" onClick={() => set冲(r)}>改冲抵</Button></div>}
             </div>
           ))}

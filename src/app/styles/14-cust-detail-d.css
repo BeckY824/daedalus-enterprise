@@ -693,8 +693,8 @@ button.proj-miss-chip { color: var(--act); cursor: pointer; }
 :root:root:root .rec-page .rec-cg .att-empty > .att-add.ant-btn { margin-block: 0; }
 :root:root:root .rec-page .rec-cg .rec-contact-num :is(.rec-contact-nv, .copy-val) { gap: 0; }
 :root:root:root .rec-page .rec-cg .rec-contact-num .copy-val-t { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
-/* 11 位手机号 95 ＋钮 28，格子 122 差 1：这一行往右多占 4（卡边留白）。要压过上面栅格行的 margin: 0 */
-:root:root:root:root .rec-page .rec-cg .rec-contact-line.rec-contact-num { margin-inline-end: -4px; }
+/* 11 位手机号 95 ＋钮 28，格子 122 差 1：手机 / 电话行往右多占 4（卡边留白；微信等长串会跟着出卡，不放宽）。要压过上面栅格行的 margin: 0 */
+:root:root:root:root .rec-page .rec-cg .rec-contact-line.rec-contact-num:has(> .rec-contact-k:is([title^="手机"], [title^="电话"])) { margin-inline-end: -4px; }
 :root:root:root .rec-page.ui-v2 .rec-mod .rec-field .rec-field-clamp { -webkit-line-clamp: 4; }
 :root:root:root :is(.rec-page, .proj-wrap) :is(.rec-mod, .proj-info) :is(.rec-sec-more, .proj-info-fill > .ant-btn-link, .proj-info-row .ant-btn-link, .proj-info-row .ant-btn-text) { border-width: 0; padding-inline: 0; margin-inline: 0; }
 :root:root:root:root:root .rec-page .rec-contact-guard.ant-tag { margin: 0; padding-inline: 0; border-width: 0; }

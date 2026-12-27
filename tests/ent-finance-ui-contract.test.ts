@@ -255,6 +255,26 @@ describe("返修：确认只认确认时的金额", () => {
   });
 });
 
+describe("财务自己退回订单确认以后", () => {
+  it("财务卡上只剩「已退回」那一行，再读也在、只出最近一次；负责人重新确认后两边收起；别人不多看", async () => {
+    const p = await 建(); await 传件(p.id);
+    await 确认(p.id, 1000);
+    const 退 = async (原因: string) => { const 版 = (await 卡(财务, p.id)).版; return 以(财务, () => 退回订单确认Action(p.id, 原因, 版)); };
+    expect((await 退("编造原因一")).ok).toBe(true);
+    expect(await 卡(财务, p.id)).toMatchObject({ 退回原因: "编造原因一", 财务看: true, 能退回: false, 能确认: false, 能请重传: false, 能设无定金: false });
+    expect((await 卡(财务, p.id)).订单).toBeUndefined();
+    expect((await 卡(销售, p.id)).财务看).toBeUndefined();
+    for (const u of [别的销售, 销管]) expect(await 读合同补充卡Of(u, p.id)).toBeNull();
+    // 名单外的系统管理员看到的和原来一样，不多「已退回」这一行的卡
+    expect((await 读合同补充卡Of(管, p.id))?.财务看).toBeUndefined();
+    await 确认(p.id, 1000);
+    expect((await 卡(财务, p.id)).退回原因).toBeUndefined();
+    expect((await 卡(销售, p.id)).退回原因).toBeUndefined();
+    expect((await 退("编造原因二")).ok).toBe(true);
+    expect((await 卡(财务, p.id)).退回原因).toBe("编造原因二");
+  });
+});
+
 describe("返修：合同金额 0 算有合同", () => {
   it("确认订单要拒并说清；卡上不画订单确认；开票卡不当没合同", async () => {
     const p = await 建({ contractAmount: 0, contractCurrency: "CNY" }); await 传件(p.id);
