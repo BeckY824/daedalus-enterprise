@@ -27,7 +27,13 @@ let 包: string;
 
 const 插件: Plugin = { name: "ent-ai-float", setup(b) {
   b.onResolve({ filter: /^next\/(navigation|link)$/ }, (a) => ({ path: a.path, namespace: "fixture" }));
-  b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|DockThreads|MobileNoteSheet)$/ }, (a) => ({ path: a.path, namespace: "empty-child" }));
+  b.onResolve({ filter: /(^|\/)(WhatsNew|UpdateRow|FeedbackButton|AiCost|RailResizer|AwaitAssignTodo|RecordView|ProjectDetail|NoticeBell|MobileNoteSheet)$/ }, (a) => ({ path: a.path, namespace: "empty-child" }));
+  // 历史菜单照真的那样弹在 body 上：React 事件仍会冒泡到卡头
+  b.onResolve({ filter: /(^|\/)DockThreads$/ }, (a) => ({ path: a.path, namespace: "threads" }));
+  b.onLoad({ filter: /.*/, namespace: "threads" }, () => ({ resolveDir: process.cwd(), loader: "jsx", contents: `
+    import { useState } from "react"; import { createPortal } from "react-dom";
+    export default function DockThreads(){ const [开,set开]=useState(false); return <><button aria-label="这一页的历史对话" onClick={()=>set开(true)}>历</button>
+      {开 && createPortal(<ul role="menu" style={{position:"fixed",top:20,left:20,zIndex:9999,background:"#fff"}}><li role="menuitem" style={{padding:12}} onClick={()=>{window.__旧对话=(window.__旧对话||0)+1;set开(false)}}>旧对话一</li></ul>, document.body)}</> }` }));
   b.onLoad({ filter: /.*/, namespace: "empty-child" }, () => ({ contents: "export default function Empty(){return null} export function AiMeterBar(){return null}" }));
   b.onResolve({ filter: /dashboard\/HomeChat$/ }, (a) => ({ path: a.path, namespace: "homechat" }));
   b.onLoad({ filter: /.*/, namespace: "homechat" }, () => ({ resolveDir: process.cwd(), loader: "jsx", contents: `
@@ -360,6 +366,22 @@ describe("AI 浮窗（P-界面-39）", () => {
       expect(Math.round((await 面板.boundingBox())!.y)).toBe(Math.round(框.y));
       await 拉(140);
       expect(await 面板.count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.context().close(); }
+  });
+
+  it("手机 390：头上的历史菜单点一条就进得去，不被「往下拉收起」抢走抬手", async () => {
+    const { page, errors } = await 开(390);
+    try {
+      await page.getByRole("button", { name: "打开 AI 对话" }).click();
+      await page.getByRole("button", { name: "这一页的历史对话" }).click();
+      const 条 = (await page.getByRole("menuitem", { name: "旧对话一" }).boundingBox())!;
+      await page.mouse.move(条.x + 20, 条.y + 条.height / 2);
+      await page.mouse.down();
+      await page.mouse.up();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __旧对话?: number }).__旧对话 ?? 0)).toBe(1);
+      expect(await page.getByRole("menuitem").count()).toBe(0);
+      expect(await page.getByRole("complementary", { name: "AI 面板" }).count()).toBe(1);
       expect(errors).toEqual([]);
     } finally { await page.context().close(); }
   });

@@ -91,6 +91,8 @@ it("1280：日期面板和框之间留 4px，不贴住", async () => {
     try {
       await page.locator(".ant-picker input").first().click();
       await page.locator(".ant-picker-panel-container").first().waitFor();
+      // 真页面里组件自己的样式插在我们后面，会把 padding 归零
+      await page.addStyleTag({ content: ":where(.x-late).ant-picker-dropdown, .ant-picker-dropdown { padding: 0 }" });
       await expect.poll(async () => page.evaluate(() => {
         const 框 = document.querySelector(".ant-picker")!.getBoundingClientRect(), 板 = document.querySelector(".ant-picker-panel-container")!.getBoundingClientRect();
         return Math.round(板.top - 框.bottom);
