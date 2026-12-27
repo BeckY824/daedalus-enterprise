@@ -348,6 +348,7 @@ describe("390 宽", () => {
         const 宽 = await 开(1440);
         await 开抽屉(宽.page, "销售乙");
         await 宽.page.waitForFunction(() => document.querySelector(".member-drawer .ant-drawer-content-wrapper")!.getAnimations({ subtree: true }).every((a) => a.playState !== "running"));
+        await 宽.page.waitForFunction(() => { const r = document.querySelector(".member-drawer-foot")!.getBoundingClientRect(); return r.width > 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5; });
         expect(await 宽.page.locator(".member-drawer-foot").evaluate((f) => { const r = f.getBoundingClientRect(); return Array.from({ length: 40 }, (_, i) => document.elementFromPoint(r.left + (r.width * (i + 0.5)) / 40, r.top + r.height / 2)).filter((e) => !f.contains(e)).map((e) => e?.textContent?.slice(0, 20)); })).toEqual([]);
         const 边 = await 宽.page.locator(".member-drawer-foot").evaluate((f) => { const 框 = f.closest(".ant-drawer-body")!.getBoundingClientRect(), r = f.getBoundingClientRect(); return [r.left - 框.left, 框.right - r.right, 框.bottom - r.bottom].map(Math.round); });
         expect(边, "底栏左、右、下都贴满抽屉").toEqual([0, 0, 0]);

@@ -25,7 +25,7 @@ function 被截了(el: HTMLElement): boolean {
 }
 
 /** 区域 / 卡片 / 表单这类容器：本身不是「一段被截的字」 */
-const 整块区域 = '[role="region"], section, article, aside, main, form, .ant-card, .ant-card-body, .ant-collapse-content, .ant-collapse-panel, .rec-zone, .rec-card, .rec-col, .empty-state, :has(.empty-state)';
+const 整块区域 = '[role="region"], section, article, aside, main, form, .ant-card, .ant-card-body, .ant-collapse-content, .ant-collapse-panel, .rec-zone, .rec-card, .rec-col, .empty-state, :has(.empty-state), .ant-table-placeholder, .ant-table-placeholder *';
 
 /** 里面有好几行、好几个块的元素，不是一段字：带 data-tip（一行显示的多行文字）的除外 */
 export function 太像整块(el: HTMLElement): boolean {
