@@ -50,7 +50,7 @@ function 可重试<P extends object>(造: (没取到: () => typeof 没载入) =>
  * 当场答完那一轮：卡晚到、到了以后还会长高（读项目选项），头 2 秒里长一次跟一次；人翻上去了不动（跟一下 里判）。
  * 翻开旧对话的不跟：几轮的卡一起到，会互相抢着滚
  */
-export function 卡到了跟一下(框: RefObject<HTMLElement | null>, 跟一下: () => void, done: boolean, 卡数: number) {
+export function useFollowCard(框: RefObject<HTMLElement | null>, 跟一下: () => void, done: boolean, 卡数: number) {
   const 当场 = useRef(false);
   useEffect(() => { if (!done) 当场.current = true; }, [done]);
   useEffect(() => {
