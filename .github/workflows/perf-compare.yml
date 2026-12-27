@@ -1,0 +1,42 @@
+name: 速度同机对比
+on:
+  push:
+    branches: ["perf-compare/**"]
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2]
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      GATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: 4a347663e3bc06a74e0d536776b70f0ab9abecff, path: new }
+      - uses: actions/checkout@v4
+        with: { ref: 1145264962caf74809ea9330a5474e3b39671b11, path: old }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 装依赖、造库、构建
+        run: |
+          for v in new old; do
+            cd "$GITHUB_WORKSPACE/$v"
+            for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; sleep 15; done
+            npx prisma generate
+            CONTROL_DATABASE_URL=file:/tmp/control-$v.db npx prisma generate --schema=prisma/control.prisma
+            node scripts/perf/enterprise-p95.mjs --out /tmp/$v --scale 1 --extra --prepare-only
+            DATABASE_URL=file:/tmp/$v/crm.db SEED=/tmp/$v/seed.json NODE_ENV=development npx tsx scripts/perf/enterprise-org-seed.ts
+          done
+      - name: 交替压三轮
+        run: |
+          a=new; b=old; [ "${{ matrix.machine }}" = 2 ] && { a=old; b=new; }
+          for r in 1 2 3; do for v in $a $b; do
+            cd "$GITHUB_WORKSPACE/$v"
+            skip=""; [ $r -gt 1 ] && skip="--skip-build"
+            node scripts/perf/enterprise-p95.mjs --out /tmp/$v --scale 1 --duration 60 --rounds 1 --extra --pages4 --limit 400 --reuse-db $skip > /tmp/$v-$r.log 2>&1 || true
+            cp /tmp/$v/result.md /tmp/$v-$r.md || { tail -40 /tmp/$v-$r.log; exit 1; }
+          done; done
+          for v in new old; do for r in 1 2 3; do echo "@@ $v $r"; grep -E "^机器系数|^\| " /tmp/$v-$r.md; done; done
