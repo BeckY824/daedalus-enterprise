@@ -16,8 +16,11 @@ import { LinkPending } from "@/components/NavProgress";
 import CountUp from "@/components/CountUp";
 import { 首页摆的卡, 首页卡口径, 首页卡色, 首页卡链接带起算, type 首页卡数 } from "@/lib/project/home-cards";
 
-/** 卡在页底，手机上点开那一段落在底栏后面：展开时滚到看得见（底栏那一截在样式里用 scroll-margin 让开） */
-const 露出来 = (e: HTMLElement | null) => e?.scrollIntoView?.({ block: "nearest" });
+/** 卡在页底，手机上点开那一段落在底栏后面：展开时滚到看得见。底栏那一截在样式里用 scroll-margin 让开；
+ *  block: "nearest" 只要整段在视口里就不滚、不看 scroll-margin（Chrome），所以自己量，被压住才按底边对齐 */
+const 露出来 = (e: HTMLElement | null) => {
+  if (e && e.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(e).scrollMarginBottom) || 0) > window.innerHeight) e.scrollIntoView?.({ block: "end" });
+};
 
 export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
   const [开着, set开着] = useState<string | null>(null);

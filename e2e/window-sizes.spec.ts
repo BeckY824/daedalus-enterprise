@@ -84,10 +84,10 @@ test("最小窗口 1024：列表筛选行一行摆下，「列」不被挤到第
     await p.$disconnect();
   }
   await 登录(page);
-  // 企业版只用项目：/opportunities 转去项目页，项目页默认看板，切到「列表」才有这条筛选行
+  // 企业版只用项目：/projects 转到客户页的「项目」，那里就是列表
   for (const 路 of 企业版 ? ["/customers", "/projects", "/channels"] : ["/customers", "/opportunities"]) {
     await page.goto(路);
-    if (路 === "/projects") await page.getByText("列表", { exact: true }).first().click();
+    if (路 === "/projects") await page.waitForURL(/view=projects/); // 转到客户页的「项目」，只有列表
     // 只看摆着的那条：生产构建下 DOM 里有时多一份藏着（display:none）的同页，里面也有 .list-bar（本机 E2E_PROD 实测，严格模式会撞上两个）
     const 条 = page.locator(".list-bar:visible");
     await 条.waitFor();

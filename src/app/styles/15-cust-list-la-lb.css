@@ -440,17 +440,18 @@
 
 /* T-0553 客户星标列：手机卡片上的星 44 见方，好点 */
 .cust-star-head.on, .cust-star-only.on .ant-btn-icon { color: var(--warning); }
-/* 星列只有 32px：格子左右不留白，24px 的星钮和「★↓」放得下 */
-:root:root .ant-table-cell.cust-star-col { padding-inline: 2px; text-align: center; }
-.cust-star-head { padding-inline: 0; }
+/* 没有勾选框时星单占一列 40：钮 28，左留 9，星的左沿离卡边正好 16；四个 :root 才盖得过表格首列的 14 */
+:root:root:root:root .ant-table-cell.cust-star-col { padding-inline: 9px 3px; text-align: start; }
+/* 表头钮和行里的星钮同宽 28，两颗星上下对齐；「↓」浮在星的右下角，不占宽 */
+.cust-star-col .ant-btn { width: 28px; min-width: 28px; padding: 0; }
+.cust-star-head { position: relative; }
 /* 有勾选框时星和它挤一格（左留白 16 + 36）：勾选框 16 + 空 2 + 星钮 18×24，各点各的、不重叠；「↓」浮在表头星的右下角，不占宽 */
 /* 四个 :root：要盖过 06-visual-system 勾选列 :first-child 那条「16 8」，右边留 8 星钮就伸出格子 */
 :root:root:root:root .ant-table-cell.ant-table-selection-column:has(.dl-sel-with) { padding-inline: 16px 0; }
 .dl-sel-with { display: flex; align-items: center; justify-content: flex-start; gap: 2px; }
 .dl-sel-with .cust-star { display: inline-flex; }
 .dl-sel-with .rec-star.ant-btn, .dl-sel-with .cust-star-head.ant-btn { width: 18px; min-width: 18px; height: 24px; padding: 0; }
-.dl-sel-with .cust-star-head { position: relative; }
-.dl-sel-with .cust-star-down { position: absolute; right: 0; bottom: -2px; font-size: var(--fs-min); line-height: var(--lh-none); pointer-events: none; }
+.cust-star-down { position: absolute; right: 0; bottom: -2px; font-size: var(--fs-min); line-height: var(--lh-none); pointer-events: none; }
 .dl-card-pre { display: inline-flex; flex: none; }
 .dl-card-pre .rec-star { width: 44px; height: 44px; }
 .cust-next-none { color: var(--warning-text); }

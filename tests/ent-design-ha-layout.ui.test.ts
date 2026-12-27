@@ -351,6 +351,27 @@ it("H-新1 / 新2 / 新4（1366）：指标小字悬停不铺底不出影、不�
   } finally { await page.close(); }
 });
 
+it("390：数卡点开后那行说明被底栏压住时自己往上滚，没压住不动", async () => {
+  const { page } = await 开({ 宽: 390, 待办: false });
+  try {
+    await page.addStyleTag({ content: "body { padding-bottom: 200px !important; } :root:root:root:root .home-kpi-body { scroll-margin-bottom: 68px; }" });
+    const 头 = page.locator(".home-kpi-card").nth(1).locator(".home-kpi-head"), 体 = page.locator(".home-kpi-body");
+    const 底 = () => 体.evaluate((e) => Math.round(e.getBoundingClientRect().bottom + scrollY));
+    await 头.click(); await 体.waitFor(); await page.waitForTimeout(300);
+    const 原底 = await 底();
+    await 头.click(); await 体.waitFor({ state: "detached" });
+    // 整段在屏里、但落进底栏那 68
+    await page.setViewportSize({ width: 390, height: 原底 + 20 }); await page.evaluate(() => scrollTo(0, 0));
+    await 头.click(); await 体.waitFor();
+    await expect.poll(() => 体.evaluate((e) => Math.round(innerHeight - e.getBoundingClientRect().bottom)), { timeout: 5_000 }).toBeGreaterThanOrEqual(68);
+    await 头.click(); await 体.waitFor({ state: "detached" });
+    // 够高：不动
+    await page.setViewportSize({ width: 390, height: 原底 + 100 }); await page.evaluate(() => scrollTo(0, 0));
+    await 头.click(); await 体.waitFor(); await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  } finally { await page.close(); }
+});
+
 it("H-新15（390）：指标卡展开「看这 N 个项目 ›」不截、「收起」一行", async () => {
   const { page } = await 开({ 宽: 390, 待办: false });
   try {

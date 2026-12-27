@@ -398,8 +398,8 @@ test("A3 A4 市场成员的客户分给销售：弹窗没有带待办的勾，�
   await expect(同事组头).toHaveAttribute("aria-expanded", "true");
   await expect(正文.getByText(`市场二${后缀}待办`).first()).toBeVisible();
   await expect(正文.getByText(`市场二${后缀}计划`).first()).toBeVisible();
-  // 客户负责人只能动自己名下的（E-1005）：别人留下的待办勾是禁用的，不搬不关（M），库里原样
-  await expect(page.getByRole("main").getByRole("checkbox", { name: `完成 市场二${后缀}待办` })).toBeDisabled();
+  // 客户负责人只能动自己名下的（E-1005）：别人留下的待办不摆勾，不搬不关（M），库里原样
+  for (const 角色 of ["checkbox", "button"] as const) await expect(正文.getByRole(角色, { name: new RegExp(`完成.*市场二${后缀}待办`) })).toHaveCount(0);
   expect(await db.task.findUniqueOrThrow({ where: { id: 活2.待办 } })).toMatchObject({ done: false, ownerId: 市场乙.id });
   // 计划页切全部成员，别人留下的那条也不给勾（和服务端同一句判定）
   await page.goto("/follow-ups/plans");
