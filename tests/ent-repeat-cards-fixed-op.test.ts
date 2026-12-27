@@ -15,7 +15,7 @@ describe("RepeatCards 操作列", () => {
   it("待办表 scroll.x 与列宽合计一致且 ≤ 972", () => {
     const 块 = 源.slice(源.indexOf("待办列"), 源.indexOf("待审列"));
     const 合计 = [...块.matchAll(/width: (\d+)/g)].reduce((a, m) => a + Number(m[1]), 0);
-    const x = Number(/scroll=\{\{ x: (\d+) \}\}[^]*?待审/.exec(源)?.[1] ?? /scroll=\{\{ x: (\d+) \}\}/.exec(源)![1]);
+    const x = Number(/行=\{栏\.待办\}[^\n]*?x=\{(\d+)\}/.exec(源)![1]);
     expect(x).toBe(合计);
     expect(合计).toBeLessThanOrEqual(972);
   });

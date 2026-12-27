@@ -34,11 +34,19 @@ describe("J 项目切换器 / 空态 / 统计条", () => {
     }
     expect(项.some((r) => /:focus-visible/.test(r.选择器) && /outline:\s*none/.test(r.体))).toBe(true);
   });
-  it("外槽 3px 内边距 + --r-seg 圆角，选中项 --r-seg-in 圆角", () => {
-    const 槽 = 全.find((r) => /\.cd-pj > \.cd-pj-pills$/.test(r.选择器) && /--r-seg/.test(r.体));
+  // 依据：用户 12-25 去灰、12-26「蓝只给主按钮、当前页签短线」：切换条不铺槽底，选中项是字下一条短蓝线
+  it("外槽 3px 内边距、不画框不铺底；选中项直角、字下 18×2 短蓝线", () => {
+    const 槽 = 全.find((r) => /\.cd-pj > \.cd-pj-pills$/.test(r.选择器));
     expect(槽?.体).toMatch(/padding:\s*3px/);
-    expect(全.some((r) => /\.cd-pj-pills > \.cd-pj-pill$/.test(r.选择器) && /--r-seg-in/.test(r.体))).toBe(true);
-    expect(globals).toMatch(/--r-seg:\s*12px/);
+    expect(槽?.体).toMatch(/border:\s*0/);
+    expect(槽?.体).not.toMatch(/background/);
+    const 项 = 全.find((r) => /\.cd-pj-pills > \.cd-pj-pill$/.test(r.选择器));
+    expect(项?.体).toMatch(/border-radius:\s*var\(--r-seg-in\)/);
+    expect(项?.体).toMatch(/background:\s*none/);
+    const 选 = 全.find((r) => /\.cd-pj-pills > \.cd-pj-pill\.on$/.test(r.选择器));
+    expect(选?.体).toMatch(/border-radius:\s*0;/);
+    expect(选?.体).toMatch(/background:\s*var\(--tab-mark\)/);
+    expect(globals).toMatch(/--tab-mark:\s*linear-gradient\(var\(--brand\), var\(--brand\)\) center bottom \/ 18px 2px no-repeat;/);
     expect(globals).toMatch(/--r-seg-in:\s*9px/);
   });
   it("空态主按钮不是虚线框", () => {
@@ -46,8 +54,9 @@ describe("J 项目切换器 / 空态 / 统计条", () => {
     expect(命中.length).toBeGreaterThan(0);
     for (const r of 命中) expect(r.体).not.toMatch(/dashed/);
   });
+  // 依据：用户 12-25 一轮审看，任务页四张卡换成公用数字条，选中项带 data-on
   it("统计条选中格没有 inset 双框", () => {
-    const 命中 = 全.filter((r) => /\.btodo-cards > \.btodo-card\.is-on/.test(r.选择器) && !/::after/.test(r.选择器));
+    const 命中 = 全.filter((r) => /\.kit-metric\[data-on\]/.test(r.选择器) && !/::after/.test(r.选择器));
     expect(命中.length).toBeGreaterThan(0);
     for (const r of 命中) expect(r.体, r.选择器).not.toMatch(/inset/);
   });

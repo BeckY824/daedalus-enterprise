@@ -67,6 +67,7 @@ import { 槽位 } from "@/components/SlotSkeleton";
 import { 读预热设置 } from "@/lib/nav-prewarm";
 import UpdateBanner from "@/components/UpdateBanner";
 import PageFreshness from "@/components/PageFreshness";
+import NoticeSeenListener from "@/components/NoticeSeenListener";
 import { RecPanelHost } from "@/components/CoachRecorder/panel-host";
 import ErrorReporter from "@/components/ErrorReporter";
 import GuideCard from "@/components/guide/GuideCard";
@@ -301,6 +302,7 @@ export default async function AppLayout({
       <UpdateBanner 载入时={本次构建号()} />
       {/* 先出缓存、后台更新（PR-D）：切到客户 / 项目详情时问「变了没」，变了才后台刷新；客户列表走 60 秒兜底 */}
       <PageFreshness />
+      {带通知 && <NoticeSeenListener />}
       {/* 录音面板挂在壳上（T-0905）：项目进公海、换项目，页面上那颗钮没了，没另存的录音还在 */}
       {企业版() && <RecPanelHost 人={user.id} />}
       {/* 整页「打开」功能计数（15b-2）：企业版、非切换视图才记 */}

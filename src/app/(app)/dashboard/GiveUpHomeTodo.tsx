@@ -7,6 +7,7 @@
  * 方案 C（12-07）：纯白单行条 = 琥珀胶囊「新分到你」+ 名字 · 时限 + ⓘ（放弃规则）+ 右侧浅雾灰「去跟进」「放弃（豁免）」；
  *   同时多条汇总成一行「N 条新分到你 · 查看并处理 (N) ▾」，点开才逐条列（同类提示最多占一行）。手机 390 同样单行，名字省略、全文在 ⓘ
  */
+import { DownOutlined, UpOutlined } from "@/components/icons";
 import { useContext, useState } from "react";
 import { 摘要中 } from "./HomeSummary";
 import { useRouter } from "next/navigation";
@@ -14,6 +15,8 @@ import { useNavGo } from "@/lib/nav-pending";
 import { Alert } from "antd";
 import { SchemeAct, SchemeChip, InfoTip } from "@/components/SchemeC";
 import { 次数话, 豁免成了话, type 我能放弃的线索 } from "@/lib/enterprise/lead-giveup-core";
+import { 点开即读 } from "@/lib/enterprise/notice-seen";
+import { 数据失效事件 } from "@/lib/page-fresh";
 import GiveUpDialog from "../projects/[id]/GiveUpDialog";
 
 export default function GiveUpHomeTodo({ 们 }: { 们: readonly 我能放弃的线索[] | null | undefined }) {
@@ -37,8 +40,8 @@ export default function GiveUpHomeTodo({ 们 }: { 们: readonly 我能放弃的�
       <span className="sc-bar-text home-giveup-t"><b className="home-giveup-name">{x.name}</b><span className="sc-bar-sub" data-testid="home-giveup-left">{x.时限话}</span></span>
       <InfoTip text={`${x.name} · ${x.时限话} · 跟不了可以豁免，${次数话(x.次)}`} />
       <span className="sc-bar-act home-giveup-a">
-        <SchemeAct onClick={() => 去页.push(x.项目去 ?? `/projects/${encodeURIComponent(x.projectId)}`)} testid="home-giveup-go">去跟进</SchemeAct>
-        <SchemeAct onClick={() => { set成(null); set开(x.projectId); }} testid="home-giveup-open">豁免</SchemeAct>
+        <SchemeAct onClick={() => { 点开即读("分给我的线索", x.projectId); 去页.push(x.项目去 ?? `/projects/${encodeURIComponent(x.projectId)}`); }} testid="home-giveup-go">去跟进</SchemeAct>
+        <SchemeAct 次 onClick={() => { 点开即读("分给我的线索", x.projectId); set成(null); set开(x.projectId); }} testid="home-giveup-open">豁免</SchemeAct>
       </span>
     </div>
   );
@@ -54,7 +57,7 @@ export default function GiveUpHomeTodo({ 们 }: { 们: readonly 我能放弃的�
           <div className="sc-bar home-giveup-sum" data-testid="home-giveup-sum">
             <SchemeChip kind="warn">新分到你</SchemeChip>
             <span className="sc-bar-text">{剩.length} 条新分到你的线索，可以豁免</span>
-            <span className="sc-bar-act"><SchemeAct onClick={() => set展((v) => !v)} testid="home-giveup-toggle">查看并处理 ({剩.length}) {展 ? "▴" : "▾"}</SchemeAct></span>
+            <span className="sc-bar-act"><SchemeAct onClick={() => set展((v) => !v)} testid="home-giveup-toggle">查看并处理 ({剩.length}) {展 ? <UpOutlined aria-hidden /> : <DownOutlined aria-hidden />}</SchemeAct></span>
           </div>
           {展 && <div className="sc-panel home-giveup-panel">{剩.map((x) => 行(x, true))}</div>}
         </>
@@ -69,6 +72,8 @@ export default function GiveUpHomeTodo({ 们 }: { 们: readonly 我能放弃的�
             set成(`「${正放.name}」${豁免成了话(接手人, r.退待分配)}${r.退待分配 ? "" : "；已给你记 1 条待补"}`);
             // 首页别的待办（待回复客户、超时）里也有这条：重拉一遍
             router.refresh();
+            // 豁免那个动作有意不 revalidate：另发一次，铃铛和消息页跟着换（页已新：不整页重刷）
+            window.dispatchEvent(new CustomEvent(数据失效事件, { detail: { 页已新: true } }));
           }}
         />
       )}

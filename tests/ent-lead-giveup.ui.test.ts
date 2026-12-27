@@ -128,9 +128,12 @@ it("原因三选一、没有线索无效 / 质量不达标；没选、选其他�
     expect(await 确认.isDisabled()).toBe(true);
     await 框.getByTestId("proj-giveup-note").fill("下午去医院");
     expect(await 确认.isDisabled()).toBe(false);
+    await page.evaluate(() => { const w = window as unknown as { __事: unknown[] }; w.__事 = []; window.addEventListener("crm:data-stale", (e) => w.__事.push((e as CustomEvent).detail)); });
     await 确认.click();
     await page.getByTestId("proj-giveup-done").waitFor();
     expect(await 调用们(page)).toEqual([["p1", "其他", "下午去医院"]]);
+    // 铃铛据此先不整页刷新
+    expect(await page.evaluate(() => (window as unknown as { __事: unknown[] }).__事)).toEqual([{ 页已新: true, 留住本页: true }]);
     // [审查 3] 不刷新本页：线索已经转走，刷新会落到看不到的页
     expect(await page.evaluate(() => (window as unknown as { __refresh?: number }).__refresh ?? 0)).toBe(0);
     expect(await page.getByTestId("proj-giveup-done").innerText()).toContain("转给了 乙");

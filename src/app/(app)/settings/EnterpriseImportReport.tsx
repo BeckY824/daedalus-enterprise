@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { App, Alert, Button, Checkbox, Collapse, Input, Modal, Progress, Radio, Select, Space, Table, Tag, Typography } from "antd"; import InlineConfirm from "@/components/InlineConfirm";
+import { App, Alert, Button, Checkbox, Collapse, Input, Modal, Progress, Radio, Select, Space, Table, Tag, Typography } from "antd";
+import { 丢报告钮 } from "./ImportBatchButtons";
 import { 实体名, 实体顺序, 标准字段, 字段中文, type 实体, type 格式类, type 问题, type 值对照名 } from "@/lib/enterprise-import/types";
 import type { 试跑报告, 映射改动, 报告列 } from "@/lib/enterprise-import/report";
 import { 是导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip";
@@ -651,11 +652,7 @@ export default function EnterpriseImportReport({
               <li>导完可以整批撤回。</li>
             </ol>
           </Modal>
-          <WhyOff why={写挡}><InlineConfirm 问="只删这份报告，什么都没写进去" 是="不要了" 开={写挡 || 忙 ? false : undefined} 做={() => 丢掉()}>
-            <Button type="text" danger disabled={!!忙 || !!写挡} loading={忙 === "丢掉"}>
-              不要这次试跑
-            </Button>
-          </InlineConfirm></WhyOff>
+          <丢报告钮 写挡={写挡} 忙={忙} 丢掉={丢掉} />
         </Space>
       )}
       {提示条}

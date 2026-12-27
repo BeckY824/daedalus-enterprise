@@ -8,6 +8,7 @@ const 取 = (路径: string, o: Partial<{ 开着: boolean; 左栏键: string[]; 
 describe("手机底栏格", () => {
   it("开关 key 是字符串常量", () => expect(手机底栏开关).toBe("mobile-bottom-nav"));
   it("关着一格都没有", () => expect(取("/dashboard", { 开着: false })).toEqual([]));
+  // 12-25 对线上修：改版时首尾对调过，按习惯点会点错，改回线上次序
   it("开着四格：待办 / 客户 / 速记 / 首页", () => {
     const g = 取("/overview");
     expect(g.map((x) => x.label)).toEqual(["待办", "客户", "速记", "首页"]);

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Image, Select, Spin, Upload } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import AttachImage from "@/components/AttachImage";
-import { AudioOutlined, DeleteOutlined, DownloadOutlined, PaperClipOutlined } from "@ant-design/icons";
+import { AudioOutlined, DeleteOutlined, DownloadOutlined, PaperClipOutlined, CloseOutlined } from "@/components/icons";
 import { 合并附件, 沟通附件本人删分钟, 是图片, 是音频, 收的沟通类型含文件, 纪要原文分类, 读大小, type 附件 } from "@/lib/attachment-rules";
 import { 附件类型们 } from "@/lib/enterprise/tri-state-quota";
 import { 文件类型, 文件类型们 } from "@/lib/follow-attach-kind";
@@ -13,12 +13,13 @@ import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";
 import FollowRecording from "@/components/FollowRecording";
 import RecordingStarButton from "@/components/RecordingStarButton";
+import AudioPlayer from "@/components/AudioPlayer";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useHeldFiles } from "@/components/FormDraft";
 
 /**
  * 企业版沟通记录上的截图、录音（F-跟进-07）：挂在一条沟通上（Attachment.followUpId），上传、存放、下载、上限和项目附件同一套。
- * 图片出缩略图、点开看大图；录音就地播放，旁边给下载。不做 AI 纪要。
+ * 图片出缩略图、点开看大图；录音就地播放（AudioPlayer，下载、提名、删除收在「⋯」里）。不做 AI 纪要。
  * 能传 = 记这条的人、总管理员、经理（服务端 api/attachments/access.ts 认沟通 同一个判断）；
  * 能删（P-删-11，E-490 第 6 条）按每个附件算：系统管理员任何时候；上传人本人传后 30 分钟内（刚传的这一批也算）；负责人也不行。
  * 服务端给 附件.可删 / 删截止，界面到点不再出删除钮，服务端照旧再判一次（lib/enterprise/follow-attach-del.ts）
@@ -109,9 +110,10 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
   const 图们 = 列表.filter((a) => 是图片(a.mime));
   const 录音们 = 列表.filter((a) => a.录音);
   const 别的 = 列表.filter((a) => !是图片(a.mime) && !a.录音);
+  const 删问 = (a: 附件) => (a.录音 ? "删掉这条录音？删了找不回来，沟通记录留着" : "删掉这个？");
   const 删钮 = (a: 附件) => 能删(a) && (
     <span className="att-del">
-      <InlineConfirm 问={a.录音 ? "删掉这条录音？删了找不回来，沟通记录留着" : "删掉这个？"} 是="删掉" 做={() => 删(a)}>
+      <InlineConfirm 问={删问(a)} 是="删掉" 做={() => 删(a)}>
         <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label={`删掉 ${a.name}`} />
       </InlineConfirm>
     </span>
@@ -121,7 +123,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
     <div className="follow-att" data-testid="follow-attachments" ref={根} {...(能传 ? { [粘贴标记]: "" } : {})}>
       {错.length > 0 && (
         <div className="att-note att-note-err" role="alert">
-          {错.join("；")} <Button size="small" type="text" aria-label="收起提示" onClick={() => set错([])}>×</Button>
+          {错.join("；")} <Button size="small" type="text" aria-label="收起提示" onClick={() => set错([])}><CloseOutlined aria-hidden /></Button>
         </div>
       )}
       {图们.length > 0 && (
@@ -136,26 +138,33 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
           </div>
         </Image.PreviewGroup>
       )}
-      {别的.map((a) => (
+      {别的.map((a) => 是音频(a.mime) ? (
+        <RecordingStarButton key={a.id} attachmentId={a.id}>
+          {({ 提名, 旁 }) => (
+            <AudioPlayer src={`/api/attachments/${a.id}`} label={`播放 ${a.name}`} name={a.name}
+              下载={视图中 ? undefined : { href: `/api/attachments/${a.id}?download`, name: a.name }}
+              提名={提名} 删={能删(a) && { 问: 删问(a), 做: () => 删(a) }}
+              extra={<>{a.类型 && <span className="muted follow-att-kind" data-testid="follow-att-kind">{a.类型}</span>}{旁}</>} />
+          )}
+        </RecordingStarButton>
+      ) : (
         <div key={a.id} className="follow-att-file">
-          {是音频(a.mime) ? <AudioOutlined /> : <PaperClipOutlined />}
+          <PaperClipOutlined />
           <span className="follow-att-name" title={a.name}>{a.name}</span>
           {a.类型 && <span className="muted follow-att-kind" data-testid="follow-att-kind">{a.类型}</span>}
-          {是音频(a.mime) && <audio controls preload="none" src={`/api/attachments/${a.id}`} aria-label={`播放 ${a.name}`} />}
-          {是音频(a.mime) && <RecordingStarButton attachmentId={a.id} />}
           {!视图中 && <a href={`/api/attachments/${a.id}?download`} download={a.name} aria-label={`下载 ${a.name}`}><DownloadOutlined /></a>}
           {删钮(a)}
         </div>
       ))}
-      {录音们.map((a) => <FollowRecording key={a.id} 录={a} 删钮={删钮(a)} />)}
+      {录音们.map((a) => <FollowRecording key={a.id} 录={a} 删={能删(a) && { 问: 删问(a), 做: () => 删(a) }} 删钮={删钮(a)} />)}
       {能传 && (
         <div className="follow-att-add">
           {/* 传着时灰掉（重复点不会多传一遍）；同一次选的多个文件照样都传 */}
           <Select size="small" value={类型} onChange={set类型} disabled={传着 > 0} aria-label="附件类型" className="follow-att-type" options={附件类型们.map((v) => ({ value: v, label: v }))} />
           <Upload multiple disabled={传着 > 0} showUploadList={false} accept={收的沟通类型含文件} beforeUpload={(f) => { void 传一个(f); return false; }}>
-            <Button size="small" type="link" disabled={传着 > 0} icon={<PaperClipOutlined />} style={{ paddingInline: 0 }}>加截图 / 录音</Button>
+            <Button size="small" type="link" disabled={传着 > 0} icon={<PaperClipOutlined />} title="也可以直接粘贴截图" style={{ paddingInline: 0 }}>加截图 / 录音</Button>
           </Upload>
-          {传着 > 0 ? <span className="muted"><Spin size="small" /> 正在传 {传着} 个…</span> : <span className="muted follow-att-tip">也可以直接粘贴截图</span>}
+          {传着 > 0 ? <span className="muted"><Spin size="small" /> 正在传 {传着} 个…</span> : null}
         </div>
       )}
     </div>

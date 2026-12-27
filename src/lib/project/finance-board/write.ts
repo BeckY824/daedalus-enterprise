@@ -24,3 +24,12 @@ export async function 按身份写<T>(岗位: 指定人岗位, me: 谁, org: 组
   if (看得到 !== 要核.length) throw new Error(看不到项目话);
   return 财务板块写(岗位, 要核, fn);
 }
+
+/**
+ * 已经交到财务手里的单（待办里列得出来的）：财务看不看得到项目都要办得完。调用方先用单号从库里认出项目，不许直接拿页面传来的项目号；
+ * 写仍只限这一个项目（核财务板块写段）。段里要读这个项目的地方调用方自己包 看全部
+ */
+export async function 按单办<T>(me: 谁, org: 组织 | null, projectId: string, fn: () => Promise<T>): Promise<T> {
+  if (!能办("财务", me, org)) throw new Error(不能办话);
+  return 财务板块写("财务", [projectId], fn);
+}

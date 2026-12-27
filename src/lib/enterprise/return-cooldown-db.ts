@@ -154,18 +154,25 @@ export async function 取项目冷却(db: Pick<Prisma.TransactionClient, "projec
  * 先回收暂停、再冷却：调用方把 回收暂停问题 放前面，这里只管冷却。客户公海能力没开不挡。
  */
 export async function 客户冷却问题(客户ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow" | "customer" | "user"> = prisma, 传入设置?: 冷却设置): Promise<string | null> {
-  if (!能力("customer-pool") || !新负责人id || !客户ids.length) return null;
+  return (await 客户冷却问题们(客户ids, 新负责人id, 操作人id, 现在, 经上级, db, 传入设置)).values().next().value ?? null;
+}
+
+/** 同上，挡住的全给出来（客户 id → 提示）：批量被挡时要说清是哪几位（T-1217） */
+export async function 客户冷却问题们(客户ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow" | "customer" | "user"> = prisma, 传入设置?: 冷却设置): Promise<Map<string, string>> {
+  const 出 = new Map<string, string>();
+  if (!能力("customer-pool") || !新负责人id || !客户ids.length) return 出;
   const 设置 = 传入设置 ?? (await 读冷却设置());
   const 事件们 = await 客户收回事件们(db, 客户ids);
   const 有 = [...事件们.keys()].filter((id) => 事件们.get(id)!.some((e) => e.人 === 新负责人id));
-  if (!有.length) return null;
+  if (!有.length) return 出;
   const 现 = new Map((await 分段查(有, (段) => db.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true } }), { 每段: 400 })).map((c) => [c.id, c.salesOwnerId]));
+  const 名 = await 名字of(db, 新负责人id);
   for (const id of 有) {
     if (现.get(id) === 新负责人id) continue; // 没换人（还是他自己）不算
-    const r = 冷却挡({ 类: "客户", 事件: 事件们.get(id)!, 经上级: 经上级 ?? 现.get(id) !== 操作人id, 本人: 操作人id === 新负责人id }, 新负责人id, 现在, 设置, await 名字of(db, 新负责人id));
-    if (r) return r.原因;
+    const r = 冷却挡({ 类: "客户", 事件: 事件们.get(id)!, 经上级: 经上级 ?? 现.get(id) !== 操作人id, 本人: 操作人id === 新负责人id }, 新负责人id, 现在, 设置, 名);
+    if (r) 出.set(id, r.原因);
   }
-  return null;
+  return 出;
 }
 
 /**

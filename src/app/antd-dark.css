@@ -37,7 +37,7 @@
   --ant-color-info-text: var(--brand);
   --ant-color-info-text-hover: color-mix(in srgb, var(--brand) 80%, var(--panel));
   --ant-color-info-text-active: var(--brand-deep);
-  --ant-color-link: var(--brand);
+  --ant-color-link: var(--act);
   --ant-color-link-hover: color-mix(in srgb, var(--brand) 80%, var(--panel));
   --ant-color-link-active: var(--brand-deep);
 
@@ -101,7 +101,7 @@
   --ant-color-bg-layout: var(--workbench);
   --ant-color-bg-container-disabled: var(--hover);
   --ant-color-bg-spotlight: color-mix(in srgb, var(--ink) 88%, var(--panel));
-  --ant-color-bg-mask: color-mix(in srgb, var(--ink) 40%, transparent);
+  --ant-color-bg-mask: var(--scrim-light);   /* 遮罩只压暗：深色下 --ink 是浅色，拿它混会发白 */
   --ant-color-bg-solid: var(--ink);
   --ant-color-bg-solid-hover: color-mix(in srgb, var(--ink) 80%, var(--panel));
   --ant-color-bg-solid-active: var(--ink);
@@ -167,7 +167,8 @@
 
 /* ---------- 组件：lib/theme.ts 里单独给过值的那些（它们写成了字面量，不跟全局变量走） ---------- */
 :root[data-mode="dark"] .css-var-dd:is(.ant-table, .ant-table-css-var) {
-  --ant-table-header-bg: var(--workbench);
+  --ant-color-text-disabled: var(--text-muted);   /* lib/theme.ts 给表格单独设过（空表那句话） */
+  --ant-table-header-bg: var(--panel);
   --ant-table-header-color: var(--text-muted);
   --ant-table-header-sort-active-bg: var(--hover);
   --ant-table-header-sort-hover-bg: var(--hover);
@@ -175,8 +176,8 @@
   --ant-table-header-filter-hover-bg: var(--hover);
   --ant-table-body-sort-bg: var(--row-hover);
   --ant-table-row-hover-bg: var(--row-hover);
-  --ant-table-row-selected-bg: var(--brand-bg);
-  --ant-table-row-selected-hover-bg: color-mix(in srgb, var(--brand) 16%, var(--panel));
+  --ant-table-row-selected-bg: var(--panel);
+  --ant-table-row-selected-hover-bg: var(--row-hover);
   --ant-table-row-expanded-bg: var(--row-hover);
   --ant-table-border-color: var(--line-soft);
   --ant-table-footer-bg: var(--workbench);
@@ -287,4 +288,32 @@
   --ant-menu-item-hover-color: var(--ink);
   --ant-menu-item-selected-bg: var(--nav-on-bg);
   --ant-menu-item-selected-color: var(--nav-on-fg);
+}
+
+/* antd 把这些组件色按浅色主题算成字面量挂在组件那一层（全局的 --ant-color-* 管不到）：不接就是暗底黑字、白块 */
+:root[data-mode="dark"] .css-var-dd:is(.ant-descriptions, .ant-descriptions-css-var) {
+  --ant-descriptions-content-color: var(--ink);
+  --ant-descriptions-title-color: var(--ink);
+  --ant-descriptions-extra-color: var(--ink);
+  --ant-descriptions-label-color: var(--text-muted);
+  --ant-descriptions-label-bg: var(--row-hover);
+}
+:root[data-mode="dark"] .css-var-dd:is(.ant-picker, .ant-picker-css-var, .ant-picker-dropdown, .ant-picker-dropdown-css-var) {
+  --ant-date-picker-cell-bg-disabled: var(--hover);
+  --ant-date-picker-cell-hover-bg: var(--hover);
+  --ant-date-picker-cell-active-with-range-bg: var(--brand-bg);
+  --ant-date-picker-cell-hover-with-range-bg: var(--brand-line);
+  --ant-date-picker-cell-range-border-color: var(--brand-line);
+  --ant-date-picker-hover-bg: var(--panel);
+  --ant-date-picker-active-bg: var(--panel);
+  --ant-date-picker-hover-border-color: var(--field-line);
+  --ant-date-picker-active-border-color: var(--brand);
+  --ant-date-picker-addon-bg: var(--workbench);
+  --ant-date-picker-multiple-item-bg: var(--hover);
+  --ant-date-picker-multiple-selector-bg-disabled: var(--hover);
+  --ant-date-picker-multiple-item-color-disabled: var(--text-muted);
+}
+:root[data-mode="dark"] .css-var-dd:is(.ant-cascader, .ant-cascader-css-var, .ant-cascader-dropdown) {
+  --ant-cascader-option-selected-bg: var(--brand-bg);
+  --ant-cascader-option-selected-color: var(--ink);
 }

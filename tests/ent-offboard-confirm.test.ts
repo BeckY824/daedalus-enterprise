@@ -109,7 +109,9 @@ const 归谁 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ 
 const 项目归谁 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).ownerId;
 const 备注 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id } })).remark ?? "";
 const 状态 = async (id: string) => (await prisma.entHandover.findUniqueOrThrow({ where: { id } })).status;
-const 交接通知们 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: "交接" }, orderBy: { createdAt: "asc" } });
+// 停用时给能办交接的人发的「名下等交接」（T-1220）和这里验的发起 / 确认通知分开看
+const 停用提醒键 = "停用待交接:";
+const 交接通知们 = (userId: string) => prisma.entNotice.findMany({ where: { userId, kind: "交接", NOT: { dedupeKey: { startsWith: 停用提醒键 } } }, orderBy: { createdAt: "asc" } });
 const 发起了 = (r: { ok: boolean; 交接?: string }) => { expect(r).toMatchObject({ ok: true }); return r.交接!; };
 
 beforeEach(async () => {
@@ -183,7 +185,9 @@ describe("发起：只记一行待确认，什么都不换", () => {
     expect(收到[0].title).toContain("等你确认");
     expect(收到[0].link).toBe("/customers");
     expect(`${收到[0].title}${收到[0].body}`).not.toContain(d.c.phone!);
-    expect(await prisma.entNotice.count({ where: { userId: { in: [上级, 离职] } } })).toBe(0);
+    expect(await prisma.entNotice.count({ where: { userId: 离职 } })).toBe(0);
+    const 上级的 = await prisma.entNotice.findMany({ where: { userId: 上级 } });
+    expect(上级的.map((n) => [n.title, n.dedupeKey?.startsWith(停用提醒键)])).toEqual([["leaver已停用，名下 1 位客户等交接", true]]); // 只有停用那一条，发起不通知上级
   });
 
   it("交一个项目、全部交给：一样只记待确认；通知说清交的是什么", async () => {

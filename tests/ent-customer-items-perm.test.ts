@@ -37,6 +37,7 @@ vi.mock("@/lib/business", async (原) => {
 
 import { SignJWT } from "jose";
 import { defaultClient as raw } from "@/lib/prisma";
+import { 种消息, 读了 } from "./helpers/notice-wiring";
 import { readSecret } from "@/lib/secret";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -176,6 +177,26 @@ describe.each([false, true])("待办、计划（按组织看客户 %s）", (规�
     expect((await 试("销售甲", () => savePlan({ id: p.id, customerId: 客户.甲的, subject: "回访2", plannedAt: 明天(), method: "电话" }))).成了).toBe(true);
     expect((await 试("销售甲", () => completePlan(p.id))).成了).toBe(true);
     expect((await 试("销售甲", () => deletePlan(p.id))).成了).toBe(true);
+  });
+
+  it("消息联动：完成即已读，撤销完成、改期改回原日子清回未读；办不成不动", async () => {
+    const p = await 建计划(客户.甲的, 人.销售甲);
+    const 原日 = 北京日期(-1), 单条 = `overdue:plan:${p.id}:${原日}`, 别的 = `overdue:plan:x${p.id}:${原日}`, 今 = 北京日期(0), 合并 = `due-merged:${今}`;
+    await raw.followPlan.update({ where: { id: p.id }, data: { plannedOn: 原日 } });
+    await 种消息(人.销售甲, 单条, 别的, 合并);
+    await raw.entNotice.create({ data: { userId: 人.销售甲, kind: "到期提醒", title: "记号", dedupeKey: `dueitem:${单条}`, readAt: new Date(0) } });
+    const 看 = () => 读了(单条, 合并, 别的);
+    await 试("销售乙", () => completePlan(p.id));
+    expect(await 看()).toEqual([false, false, false]);
+    await 试("销售甲", () => completePlan(p.id));
+    expect(await 看()).toEqual([true, true, false]);
+    await 试("销售甲", () => completePlan(p.id, false));
+    expect(await 看()).toEqual([false, false, false]);
+    const 改到 = (日: string) => 试("销售甲", () => savePlan({ id: p.id, customerId: 客户.甲的, subject: "回访", plannedAt: 日, method: "电话" }));
+    expect((await 改到(北京日期(9))).成了).toBe(true);
+    expect(await 看()).toEqual([true, true, false]);
+    expect((await 改到(原日)).成了).toBe(true);
+    expect(await 看()).toEqual([false, false, false]);
   });
 
   it.each(["销售乙", "组长", "没角色"] as const)("%s 动不了销售甲客户的计划（排、改、完成、删）", async (谁) => {

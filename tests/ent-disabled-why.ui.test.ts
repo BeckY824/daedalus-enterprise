@@ -51,6 +51,7 @@ beforeAll(async () => {
         转让:()=><Transfer open 题='把 2 位客户转给' 人们={[{value:'u2',label:'小张'}]} 原因选项={['工作量调整','其他']} 自己='me' 做={()=>{}} onClose={()=>{}}/>,
         审批:()=><Approvals 行们={[申请]} 上限={20} 记录={[]}/>,
         关联:()=><Linked customerId='a' 关联们={[]} 只读={false} 起手/>,
+        关联着:()=><div style={{width:230,margin:40}}><Linked customerId='a' 关联们={[{id:'l1',otherId:'b',otherName:'编的某某大学附属实验中心',note:'同集团',看得到:true}]} 只读={false}/></div>,
         汇率:()=><PayFxLine x={{id:'p1',currency:'USD',amount:1,fxRate:null,paidAt:'2000-01-02'}} 能改/>,
       };
       window.__go=(n)=>{const C=景[n];createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><C/></App></ConfigProvider>)};
@@ -173,6 +174,24 @@ it("关联客户没挑人、改汇率没填齐：各说缺什么（汇率和服�
     await 乙.page.getByRole("spinbutton").fill("7.1");
     await 灰着说(乙.page, 钮, "手填汇率要写原因");
   } finally { await 乙.关(); }
+});
+
+it.each([1440, 390])("关联行问「解除？」：问句落在名字下面，不盖名字、铅笔收起，确认键写「解除」（%ipx）", async (w) => {
+  const { page, errors, 关 } = await 开("关联着", w, w === 390);
+  try {
+    const 行 = page.locator(".rec-mini-2"), 名 = 行.locator(".rec-mini-n"), 问 = 行.locator(".inlc-ask");
+    await 行.waitFor();
+    if (w > 390) await 行.hover();
+    await page.getByRole("button", { name: /^取消和/ }).click();
+    await 问.getByRole("button", { name: "解除" }).waitFor();
+    const 量 = async () => { const a = (await 名.boundingBox())!, b = (await 问.boundingBox())!, c = (await 行.boundingBox())!; return b.y >= a.y + a.height - 1 && b.y + b.height <= c.y + c.height + 1 && b.x >= c.x && b.x + b.width <= c.x + c.width + 1; };
+    await expect.poll(量, { timeout: 10_000 }).toBe(true);
+    expect((await 名.boundingBox())!.width).toBeGreaterThan(150);
+    expect(await 行.getByRole("button", { name: /^改和/ }).isVisible()).toBe(false);
+    await 问.getByRole("button", { name: "取消" }).click();
+    await expect.poll(() => 行.getByRole("button", { name: /^改和/ }).isVisible(), { timeout: 10_000 }).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await 关(); }
 });
 
 it("外壳里的弹层开着时按钮变灰：框里空格、回车照常打得进，点框里不弹说明、不记拦截，键盘按得动「取消」；外壳自己照旧", async () => {

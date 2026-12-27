@@ -120,6 +120,18 @@ it("线索验证框里判「有效」还差的是缺项小块", async () => {
     } finally { await page.close(); }
   });
 
+it("提示条的圆点：圆点和第一行对齐：纯文字那种离顶 7px、带「就地补齐」的按钮高居中（提示条去框后）", async () => {
+  const { page, errors } = await 开(判有效缺);
+  try {
+    const 顶 = await page.evaluate(() => {
+      const 量 = (html: string) => { const d = document.createElement("div"); d.className = "proj-miss"; d.innerHTML = html; document.body.append(d); const t = getComputedStyle(d, "::before").top; d.remove(); return t; };
+      return { 无钮: 量('<div class="proj-miss-t">判「有效」还差 1 项</div>'), 有钮: 量('<div class="proj-miss-row"><button class="proj-miss-toggle">就地补齐</button></div>') };
+    });
+    expect(顶).toEqual({ 无钮: "7px", 有钮: "11px" }); // UI-1226 乙-5 去框：没有内边距了，圆点按第一行行高居中（14-cust-detail-d.css）
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 const 验证行 = (补: Record<string, unknown>) => ({ 判定: null, 待: null, 无效原因: null, 复核结果: null, 最终结果: null, 终验: null, 初判即终判: false, 叫法: null, 我能: "初判", 痕: [], ...补 });
 it("潜客培育没在等复核：不出「等你判定 / 打开线索验证」和项目卡「去处理」；线索验证那一行仍在；等复核、收到复核结果照常出（F-079 审后）", async () => {
   const 没等 = await 开({ phase: "线索", node: "潜客培育", 线索验证: 验证行({ 潜客: true, 终止送复核: "市场复核" }) });

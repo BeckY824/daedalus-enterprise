@@ -3,7 +3,8 @@
  * PDF 是不可信文件，pdf.js 是同步重算，放主线程里 setTimeout 管不住：卡死整个服务。放在线程里，主线程到时 terminate 就断。
  *
  * 由 scripts/build-ocr.mjs 用 esbuild 打成 ocr-server/pdf-worker.mjs（unpdf 打进去、sharp 外置），pdf.ts 按路径起。
- * 协议：workerData = { 字节 }；先回 { 就绪, 页数 } 或 { 错 }；再按 { id, 做: "字" | "图" } 一问一答。
+ * 协议：workerData = { 字节, 认前? }；先回 { 就绪, 页数 } 或 { 错 }；再按 { id, 做: "字" | "图", 页? } 一问一答。
+ * 不传 认前（发票）：超过 最多页 直接拒；传了（合同）：超过的不拒，只认前 认前 页。
  * 文件只在内存里：不落盘、不打日志。
  */
 import { parentPort, workerData } from "node:worker_threads";
@@ -20,7 +21,9 @@ const 最多字 = 200_000;
 const 图总像素 = 24_000_000;
 
 const 回 = (m: unknown) => parentPort!.postMessage(m);
-const { 字节 } = workerData as { 字节: Uint8Array };
+const { 字节, 认前 } = workerData as { 字节: Uint8Array; 认前?: number };
+/** 认到第几页为止（开好文档后定） */
+let 末页 = 0;
 
 type 文档 = Awaited<ReturnType<typeof getDocumentProxy>>;
 let 文: 文档 | null = null;
@@ -28,7 +31,8 @@ let 文: 文档 | null = null;
 async function 开() {
   try {
     文 = await getDocumentProxy(字节, { maxImageSize: 单图最多像素, isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 } as never);
-    if (文.numPages > 最多页) { 回({ 错: "页数太多" }); return; }
+    if (!认前 && 文.numPages > 最多页) { 回({ 错: "页数太多" }); return; }
+    末页 = Math.min(文.numPages, 认前 || 最多页);
     回({ 就绪: true, 页数: 文.numPages });
   } catch {
     回({ 错: "打不开" });
@@ -39,7 +43,7 @@ async function 取字() {
   const 出: { text: string; x: number; y: number; h: number }[] = [];
   let 字数 = 0;
   let 满 = false;
-  for (let p = 1; p <= 文!.numPages && !满; p++) {
+  for (let p = 1; p <= 末页 && !满; p++) {
     const 页 = await 文!.getPage(p);
     const 读 = 页.streamTextContent().getReader();
     for (;;) {
@@ -57,9 +61,10 @@ async function 取字() {
   回({ id: 0, 块: 出, 满 });
 }
 
-async function 取图() {
-  // 只看第一页；单图超限的 pdf.js 不解码（maxImageSize），解出来之后再按总量和每张的像素复核
-  const 图们 = await extractImages(文!, 1, { format: "rgba" });
+async function 取图(页: number) {
+  if (页 > 末页) { 回({ id: 0, 图: null }); return; }
+  // 一次只取一页；单图超限的 pdf.js 不解码（maxImageSize），解出来之后再按总量和每张的像素复核
+  const 图们 = await extractImages(文!, 页, { format: "rgba" });
   let 总 = 0;
   const 好 = 图们.filter((x) => x.width > 0 && x.height > 0 && x.width * x.height <= 单图最多像素 && x.data.length === x.width * x.height * 4);
   for (const x of 好) 总 += x.width * x.height;
@@ -72,7 +77,7 @@ async function 取图() {
 }
 
 await 开();
-parentPort!.on("message", (m: { id: number; 做: "字" | "图" }) => {
-  const 做 = m.做 === "字" ? 取字() : 取图();
+parentPort!.on("message", (m: { id: number; 做: "字" | "图"; 页?: number }) => {
+  const 做 = m.做 === "字" ? 取字() : 取图(m.页 ?? 1);
   void 做.catch(() => 回({ 错: "解析失败" }));
 });

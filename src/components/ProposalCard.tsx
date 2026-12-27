@@ -21,17 +21,18 @@ import PlanProjectPick from "@/components/PlanProjectPick";
 import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
 import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
-import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
+import { 问同款回款再记, 没记话 } from "@/components/pay-dup-confirm";
+import { CheckOutlined, CloseOutlined, RightOutlined } from "@/components/icons";
 import { motion } from "motion/react";
 import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/components/ProposalCandidates";
 import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-store";
 import { 备注还差 } from "@/lib/swap-remark";
 import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "@/lib/swap-state";
 import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
-import { 取走名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
-import { 传附件 } from "@/lib/attachment-upload";
+import { 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
+import { 存名片原图, 存对话截图 } from "./proposal-attach-upload";
 import { describeProposal, missingFields, 只留选中的改动, 可改字段表, 区域去处叫法, 线索卡地址, type Proposal, type 线索待确认格, type 区域去处, 线索号码种类, 线索号码行 } from "@/lib/agent/proposals";
-import { 联系方式格, ShotThumb, Field, useViewAs, 找对话框 } from "@/components/ProposalCardParts";
+import { 联系方式格, ShotThumb, Field, useViewAs, 找对话框, 删除走申请话 } from "@/components/ProposalCardParts";
 import { 认出备注里的号码 } from "@/lib/enterprise/remark-numbers";
 import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib/enterprise/assign-line";
 import { useCreateLineLock } from "@/app/(app)/customers/use-line-lock";
@@ -169,8 +170,6 @@ export const 自动分整句 = (n: number, 清单 = false) => (清单 ? `其中 
 /** 老商机卡上那句（和 dashboard/apply.ts 拦下时回的话同一个意思） */
 const 商机卡停用话 = "这里商机已并入项目，这张老建议卡不能再确认：请到项目页把项目推到商机阶段";
 
-/** 删客户卡开着删除申请、本人不是系统管理员（T-1087）：确认后只是提申请，撤回在客户页头和删除申请页 */
-const 删除走申请话 = "提交申请，系统管理员同意后才删；处理前可撤回";
 export default function ProposalCard({
   proposal,
   记号,
@@ -384,8 +383,7 @@ export default function ProposalCard({
     void 提交();
   }
 
-  /** 卡上记项目进程还没回来：整张卡按「写入中」锁住（输入框、换客户、确认、忽略） */
-  const 记进程中 = (忙: boolean) => set状态((s) => (忙 ? "saving" : s === "saving" ? "idle" : s));
+  const 记进程中 = (忙: boolean) => set状态((s) => (忙 ? "saving" : s === "saving" ? "idle" : s)); // 卡上记项目进程没回来时，整张卡按「写入中」锁住
 
   async function 提交(记到客户?: string, 首联?: { 联系人Id?: string; 记进程?: boolean }): Promise<boolean | "跳过"> {
     const 自动 = 自动提交中.current;
@@ -423,7 +421,13 @@ export default function ProposalCard({
       // 换人刚落定、草稿（编号 / 现值 / 项目）还没跟上：不写，免得编号是新那位、现值和项目是旧那位
       if (能换人 && (!草稿对得上(读换(), proposal.id, draft as { customerId?: string; 现值?: Record<string, string> }) || (draft.kind === "add_followup" && !!draft.projectId && Array.isArray(跟进项目们) && !跟进项目们.some((x) => x.id === draft.projectId)))) { 发换({ 类: "写败", id: proposal.id }); setState("idle"); setErr("客户刚换过，这一下没写，请再点一次确认"); return false; }
       const 交的 = 写给 && 可换人的卡(proposal) && 写给 !== 要提交的.customerId ? ({ ...要提交的, customerId: 写给 } as Proposal) : 要提交的;
-      r = await 问单位名再存((确认单位名) => applyProposal(交的, 确认单位名 || Object.keys(选项).length ? { ...选项, ...(确认单位名 ? { 确认单位名 } : {}) } : undefined));
+      const 答 = await 问同款回款再记(问后果, (照记回款) => {
+        const 带 = 照记回款 ? { ...选项, 照记回款 } : 选项;
+        return 问单位名再存((确认单位名) => applyProposal(交的, 确认单位名 || Object.keys(带).length ? { ...带, ...(确认单位名 ? { 确认单位名 } : {}) } : undefined));
+      });
+      // 回款重复记、人选了不记：卡回到能确认的样子；批量确认里记成跳过
+      if (!答) { 发换({ 类: "写败", id: proposal.id }); setState("idle"); setErr(没记话); return "跳过"; }
+      r = 答;
     } catch (e) {
       setState("idle");
       // 报错不直出英文（25C）：老版本动作说刷新、断网说网络；别的英文原文进日志，卡上一句中文
@@ -444,9 +448,9 @@ export default function ProposalCard({
       // 不再弹「已给某某记了一条…」：卡上落的那个印说的就是这件事，同一句话说两遍是噪音
       if (焦点在卡里) requestAnimationFrame(() => 对话框?.focus());
       // 名片建的线索：选的几张原图存成它（或建出来的主要联系人）的附件。存完再刷一次，附件数跟着出来
-      if (r.附件去处) void 存名片原图(r.附件去处);
+      if (r.附件去处) void 存名片原图(proposal.id, r.附件去处, set图错, () => router.refresh());
       // 对话里带的截图（勾了的）：凭首条附件票传到新线索的首条沟通上
-      if (要存截图 && 截图们) void 存对话截图(截图们, r.首条附件票);
+      if (要存截图 && 截图们) void 存对话截图(截图们, r.首条附件票, set图错, () => router.refresh());
       // 记下刚建的那位：接着单发的客户照片问一句要不要存到他名下（lib/card-scan/originals.ts）
       if (r.附件去处 && 要提交的.kind === "add_lead") {
         建出的去处.current = r.附件去处;
@@ -477,47 +481,6 @@ export default function ProposalCard({
     set撞上客户名(r.我名下客户 ? 交时客户名 : null);
     set撞上后售签(r.后售 ? 交时号码签 : null);
     return false;
-  }
-
-  /**
-   * 逐张传，不并发：几张大图同时压、同时传，慢机器上会卡住界面。
-   * 线索已经建好了，图没传上去不回滚，只说清几张没存、到哪补（企业版联系人附件，2026-10-28）
-   */
-  async function 存名片原图(去处: 附件去处) {
-    const 图们 = 取走名片原图(proposal.id);
-    if (!图们.length) return;
-    const 挂在 = "contactId" in 去处 ? { contactId: 去处.contactId } : { leadId: 去处.leadId };
-    const 错: string[] = [];
-    for (const f of 图们) {
-      const r = await 传附件(挂在, f);
-      if (!r.ok) 错.push(r.error);
-    }
-    const 到哪补 = "contactId" in 去处 ? "到客户的联系人上点「附件」补传" : "到线索页编辑这条线索补传";
-    // 写在回执下面（原型 g.notice：不弹顶部提示），人看得见、也知道到哪补
-    if (错.length === 图们.length) set图错(`名片照片没存上：${错[0]}。${到哪补}`);
-    else if (错.length) set图错(`${图们.length} 张名片照片存了 ${图们.length - 错.length} 张，${错.length} 张没存上（${错[0]}）。${到哪补}`);
-    router.refresh();
-  }
-
-  /**
-   * 对话里带的截图存成新线索首条沟通的附件（11-18）：凭建线索那一下签给我的首条附件票传（建好多半已分给别人，我不是负责人，
-   * 不凭票传不上——一般规矩不放宽）。逐张传，线索已经建好了，没传上的不回滚，写在回执下面、说清找谁补
-   */
-  async function 存对话截图(图们: File[], 票: { followUpId: string; 票: string } | undefined) {
-    const 到哪补 = "可请项目负责人在这条线索的首条沟通上补传";
-    if (!票) {
-      set图错(`截图没存上：没拿到上传凭证。${到哪补}`);
-      return;
-    }
-    const 错: string[] = [];
-    for (const f of 图们) {
-      const r = await 传附件({ followUpId: 票.followUpId }, f, null, 票.票);
-      if (!r.ok) 错.push(r.error);
-    }
-    const 存了 = 图们.length - 错.length;
-    if (!存了) set图错(`截图没存上：${错[0]}。${到哪补}`);
-    else if (错.length) set图错(`${图们.length} 张截图存了 ${存了} 张，${错.length} 张没存上（${错[0]}）。${到哪补}`);
-    router.refresh();
   }
 
   /** 撤销成了不弹提示：卡片原地褪回「等你确认」就是回答；没撤成，原因写在回执行里（原型 g.undo / g.notice） */

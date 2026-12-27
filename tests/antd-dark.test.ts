@@ -47,9 +47,9 @@ describe("暗黑下 antd 接到我们的 token 上（antd-dark.css）", () => {
       const 组件块 = /\.css-var-dd:is\(/.test(b.选择器);
       for (const k of 变量(b.体).keys()) {
         if (全局.has(k)) continue;  // 全局名在组件块里重设也行（只在那一层生效，比如弹窗的圆角）
-        const m = /^--ant-([a-z]+)-(.+)$/.exec(k);
-        // 分页里那几个输入框的变量是借 Input 的 token 算的
-        const 借用: Record<string, string> = { pagination: "input" };
+        const m = /^--ant-(date-picker|[a-z]+)-(.+)$/.exec(k);  // 组件名带连字符的单列
+        // 分页里那几个输入框、日期框的底和边，变量是借 Input 的 token 算的
+        const 借用: Record<string, string> = { pagination: "input", "date-picker": "input" };
         if (!组件块 || !m || !(源码(m[1]) + 源码(借用[m[1]] ?? "")).includes(驼峰(m[2]))) 错.push(k);
       }
     }

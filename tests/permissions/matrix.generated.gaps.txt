@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 29 个，库函数 / 动作辅助文件 159 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 30 个，库函数 / 动作辅助文件 164 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -15,6 +15,7 @@
     src/app/(app)/invoicing/page.tsx
     src/app/(app)/layout.tsx
     src/app/(app)/leads/page.tsx
+    src/app/(app)/messages/page.tsx
     src/app/(app)/objections/page.tsx
     src/app/(app)/overview/page.tsx
     src/app/(app)/pool/approvals/page.tsx
@@ -97,6 +98,7 @@
     src/lib/enterprise/nav.ts
     src/lib/enterprise/notice-sources.ts
     src/lib/enterprise/offboard-handover.ts
+    src/lib/enterprise/offboard-void.ts
     src/lib/enterprise/org-core.ts
     src/lib/enterprise/org-sync.ts
     src/lib/enterprise/org.ts
@@ -126,6 +128,7 @@
     src/lib/enterprise/settings-scope-data.ts
     src/lib/enterprise/settings-scope.ts
     src/lib/enterprise/skill-score-who.ts
+    src/lib/enterprise/submit-follow.ts
     src/lib/enterprise/switch-table.ts
     src/lib/enterprise/transfer-why-off.ts
     src/lib/enterprise/tri-state-hold.ts
@@ -143,9 +146,11 @@
     src/lib/project/blocker.ts
     src/lib/project/board-member.ts
     src/lib/project/commission-db.ts
+    src/lib/project/commission-formula-db.ts
     src/lib/project/commission-offline.ts
     src/lib/project/commission.ts
     src/lib/project/customer-list-projects.ts
+    src/lib/project/customer-new-data.ts
     src/lib/project/db.ts
     src/lib/project/eff-talk.ts
     src/lib/project/fee-algo.ts
@@ -170,6 +175,7 @@
     src/lib/project/pool-owner.ts
     src/lib/project/profile-receipts.ts
     src/lib/project/proof-db.ts
+    src/lib/project/quick-project-check.ts
     src/lib/project/recon-scope.ts
     src/lib/project/self-assign-mode.ts
     src/lib/project/settle-history.ts

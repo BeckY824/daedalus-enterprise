@@ -20,6 +20,7 @@ import { GET as 列 } from "@/app/api/attachments/route";
 import { GET as 取, DELETE as 删 } from "@/app/api/attachments/[id]/route";
 import { 项目附件入口 } from "@/app/api/attachments/access";
 import { 改项目 } from "@/lib/enterprise-import/project-target";
+import { 读财务待办 } from "@/lib/project/finance-board/board-todo";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人, 旁人: 人, 项目id = "";
@@ -174,8 +175,8 @@ describe("改合同：通知、版本号、上传上限", () => {
 
   it("发起通知财务；同意、拒绝通知发起人和负责人；待重审连财务一起；正文不带金额", async () => {
     const 链 = async (u: 人) => (await prisma.entNotice.findMany({ where: { kind: "合同变更", userId: u.id } })).map((n) => n.link);
-    const 财务页 = `/invoicing?tab=${encodeURIComponent("待办")}`;
     const r = 成(await 改(销售, 120));
+    const 财务页 = `/invoicing?tab=${encodeURIComponent("待办")}&todo=${encodeURIComponent(`合同:${r.id}`)}`; // 点通知直接打开这一条（T-1237）
     expect(await 收到()).toEqual([财务.id]);
     expect(await 链(财务)).toEqual([财务页]);
     await 清通知();
@@ -275,5 +276,51 @@ describe("减款只收合同里已有的币种", () => {
     expect(await 以(销售, () => 传签好件(销售, r.id, { amount: -20, currency: "USD", 文件: 件 }))).toEqual({ ok: false, error: 混话 });
     expect(await prisma.entContractChange.findUniqueOrThrow({ where: { id: r.id } })).toMatchObject({ status: "已同意", signedAmount: null, newCurrency: "CNY" });
     expect(await prisma.attachment.count()).toBe(0);
+  });
+});
+
+describe("改合同：待重审的待办行看得到原申请数", () => {
+  const 同意 = (id: string, 看到的: "待审" | "待重审", 金额?: number) => 以(财务, () => 审变更(财务, id, { 同意: true, 看到的, 看到的钱: 金额 === undefined ? undefined : { 金额, 币种: "CNY" } }));
+  const 传 = (id: string, amount: number) => 以(销售, () => 传签好件(销售, id, { amount, currency: "CNY", 文件: 件 }));
+  const 行 = async (id: string) => (await 以(财务, () => 读财务待办(财务 as never)))!.合同.find((c) => c.id === id)!;
+  const 存的 = (id: string) => prisma.entContractChange.findUniqueOrThrow({ where: { id }, select: { askedAmount: true, askedCurrency: true } });
+
+  it("申请 120、签回 110 带出 120；财务再同意后签回 105 仍是 120", async () => {
+    const r = 成(await 改(销售, 120));
+    expect(await 行(r.id)).not.toHaveProperty("申请金额");
+    成(await 同意(r.id, "待审"));
+    expect(await 行(r.id)).toBeUndefined();
+    expect(成(await 传(r.id, 110)).status).toBe("待重审");
+    expect(await 行(r.id)).toMatchObject({ 金额: 110, 币种: "CNY", 申请金额: 120, 申请币种: "CNY" });
+    成(await 同意(r.id, "待重审", 110));
+    expect(成(await 传(r.id, 105)).status).toBe("待重审");
+    expect(await 行(r.id)).toMatchObject({ 金额: 105, 申请金额: 120, 申请币种: "CNY" });
+  });
+
+  it("签回相同：不写原申请数", async () => {
+    const r = 成(await 改(销售, 120));
+    成(await 同意(r.id, "待审"));
+    expect(成(await 传(r.id, 120)).status).toBe("已生效");
+    expect(await 存的(r.id)).toEqual({ askedAmount: null, askedCurrency: null });
+  });
+
+  it("旧单两列为空：待办行不带申请金额", async () => {
+    const r = 成(await 改(销售, 120));
+    成(await 同意(r.id, "待审"));
+    成(await 传(r.id, 110));
+    await prisma.entContractChange.update({ where: { id: r.id }, data: { askedAmount: null, askedCurrency: null } });
+    const x = await 行(r.id);
+    expect(x.金额).toBe(110);
+    expect(x).not.toHaveProperty("申请金额");
+  });
+
+  it("上线前已签回不同的旧单（两列空），再同意后又签回不同：不把上次签回的数当申请数", async () => {
+    const r = 成(await 改(销售, 120));
+    成(await 同意(r.id, "待审"));
+    成(await 传(r.id, 110));
+    await prisma.entContractChange.update({ where: { id: r.id }, data: { askedAmount: null, askedCurrency: null } });
+    成(await 同意(r.id, "待重审", 110));
+    成(await 传(r.id, 105));
+    expect(await 行(r.id)).not.toHaveProperty("申请金额");
   });
 });

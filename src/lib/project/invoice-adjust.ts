@@ -22,6 +22,7 @@ import { 读算法包, 带自定义费用 } from "./fee-algo";
 import { 开票按金额开着, 已开票了, 费用口径of } from "./invoiced-state";
 import { 改写合同列 } from "./contracts-db";
 import { 发票已开票合计 } from "./proof-db";
+import { 公式补齐补固定 } from "./commission-formula-autofix";
 
 type 结果 = { ok: true; 变了: boolean } | { ok: false; error: string };
 
@@ -75,6 +76,7 @@ export async function 改可开票金额(me: 谁 & { name: string }, projectId: 
           }),
         },
       });
+      await 公式补齐补固定(tx, me, p.id, "改可开票金额", 现在);
       return { ok: true as const, 变了: true };
     });
   });

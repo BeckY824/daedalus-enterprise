@@ -25,7 +25,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
-import { 确认结算, 撤销确认结算, 没固定的原因 } from "@/lib/project/settle-write";
+import { 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
+import { 没固定的原因 } from "@/lib/project/settle-unfixed";
 import { 录赢单汇率, 重取赢单汇率, 补取赢单汇率 } from "@/lib/project/order-fx-db";
 import { 读项目提成, 更正实际提成 } from "@/lib/project/commission-db";
 import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";

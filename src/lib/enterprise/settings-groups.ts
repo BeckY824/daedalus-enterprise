@@ -96,7 +96,7 @@ const 项归段: ReadonlyArray<readonly [string, string]> = [
   // 没有明细设置的开关、规则只在「功能开关」页摆（T-1106）
   ...分到("switches", "org.rule.org_scope", "org.rule.share_confirm", "org.rule.block_meaningless", "org.rule.wa_need_phone",
     "org.switch.feishu_inbound", "org.switch.feishu_notice_card", "org.switch.paste", "org.switch.script_library", "org.switch.pending_claim", "org.switch.pool_by_line", "org.switch.pool_rating",
-    "org.switch.finance_mgmt", "org.switch.invoice_ocr", "org.switch.payment_fx", "org.switch.settle_pick", "org.switch.settle_base_off",
+    "org.switch.finance_mgmt", "org.switch.invoice_ocr", "org.switch.receipt_ocr", "org.switch.contract_ocr", "org.switch.payment_fx", "org.switch.settle_pick", "org.switch.settle_base_off",
     "org.switch.bulk_transfer", "org.switch.attach_usage", "org.switch.onboarding_guide", "org.switch.multi_contract"),
   // 分配方式·谁能用挪进线索分配第③步（T-1090 U365）
   ...分到("lead", "dict.assign", "project.assign_use", "project.act.projectsettingstab1"),

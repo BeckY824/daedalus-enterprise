@@ -21,6 +21,7 @@ import BlockerDefaultsCard from "./seg/BlockerDefaults";
 import BlockerRolesCard from "./seg/BlockerRoles";
 import BlockerReasonsCard from "./seg/BlockerReasons";
 import RatesCard from "./seg/Rates";
+import type { 公式设置 } from "@/lib/project/commission-formula-words";
 import { 底价名 } from "@/lib/project/settle-names";
 import PerUserRatesCard from "./seg/PerUserRates";
 
@@ -71,7 +72,7 @@ export type 项目设置 = {
    * 按人单设的提成比例（10-28）：人们 = 组织里的销售管理、销售（和已经单设过的人），范围 = 他的业务线用哪一套；
    * 比例 = 已单设的（离职的不在里面）。不是企业版 = null / 没给，卡片不出
    */
-  按人提成?: { 人们: { id: string; name: string; 范围: 提成范围 }[]; 比例: 按人提成比例; /** 每人选结算口径 / 隐藏结算底价两个开关此刻的值（T-0497）：每人选没开 = 卡片和从前一样 */ 开关?: { 每人选: boolean; 隐底价: boolean }; 项目数?: Record<string, { 没固定: number; 已固定: number }> } | null;
+  按人提成?: { 人们: { id: string; name: string; 范围: 提成范围 }[]; 比例: 按人提成比例; /** 每人选结算口径 / 隐藏结算底价两个开关此刻的值（T-0497）：每人选没开 = 卡片和从前一样 */ 开关?: { 每人选: boolean; 隐底价: boolean }; 项目数?: Record<string, { 没固定: number; 已固定: number }>; 公式?: 公式设置 } | null;
 };
 
 

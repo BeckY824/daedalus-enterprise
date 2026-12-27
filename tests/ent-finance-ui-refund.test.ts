@@ -266,6 +266,8 @@ describe("取消确认后付款阶段跟着调", () => {
     expect(await 各段()).toBe((keep ?? 0) * 100);
     expect(await 预收()).toBe(多);
     expect((await 卡(销售))!.可退.map((r) => r.max)).toEqual(多 ? [多] : []);
+    // 登记退款要认得出是哪一笔：带上那笔原来到了多少
+    expect((await 卡(销售))!.可退.map((r) => r.到账额)).toEqual(多 ? [收] : []);
   });
 });
 

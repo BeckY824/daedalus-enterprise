@@ -57,15 +57,15 @@ async function 打开(lay: "board" | "list", 减弱 = false, width = 1280): Prom
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((x) => (window as unknown as { __画: (l: string) => void }).__画(x), lay);
-  await page.locator(".btodo-cards").waitFor();
+  await page.locator(".btodo-strip").waitFor();
   return { page, errors };
 }
 const 画 = (page: Page, lay: string) => page.evaluate((x) => (window as unknown as { __画: (l: string) => void }).__画(x), lay);
 const 去了 = (page: Page) => page.evaluate(() => (window as unknown as { __去?: string[] }).__去 ?? []);
 /** 每一件（卡 / 行）上正在跑的动画：有没有位移、有没有淡入 */
-const 动画们 = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-morph-key], tr[data-row-key]")].map((el) => {
+const 动画们 = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-testid^='btodo:'], tr[data-row-key]")].map((el) => {
   const ks = el.getAnimations().flatMap((a) => (a.effect as KeyframeEffect).getKeyframes());
-  return { k: el.dataset.morphKey ?? el.dataset.rowKey, 移: ks.some((f) => typeof f.transform === "string" && f.transform.startsWith("translate")), 淡: ks.some((f) => f.opacity === "0") };
+  return { k: el.dataset.testid?.slice(6) ?? el.dataset.rowKey, 移: ks.some((f) => typeof f.transform === "string" && f.transform.startsWith("translate")), 淡: ks.some((f) => f.opacity === "0") };
 }));
 
 it("看板 → 列表：滑块先到、看板不变灰；新样子到了同一批从卡的位置滑到行，看板上没有的淡入", async () => {
@@ -92,7 +92,7 @@ it("列表 → 看板：一样从行的位置滑到卡；1024 宽不横向溢出
   await page.getByText("看板", { exact: true }).click();
   expect(await 去了(page)).toEqual(["/overview"]);
   await 画(page, "board");
-  await page.locator("[data-morph-key='task:5']").waitFor();
+  await page.locator("[data-testid='btodo:task:5']").waitFor();
   const 动 = await 动画们(page);
   expect(动).toHaveLength(6);
   expect(动.every((x) => x.移)).toBe(true);
@@ -118,7 +118,7 @@ it("服务端自己换了样子（没点切换）不变形；再点切换照样�
   expect((await 动画们(page)).some((x) => x.移)).toBe(false);
   await page.getByText("看板", { exact: true }).click();
   await 画(page, "board");
-  await page.locator("[data-morph-key='task:0']").waitFor();
+  await page.locator("[data-testid='btodo:task:0']").waitFor();
   expect((await 动画们(page)).every((x) => x.移)).toBe(true);
   expect(errors).toEqual([]);
   await page.close();

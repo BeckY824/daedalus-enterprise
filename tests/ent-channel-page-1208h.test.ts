@@ -12,7 +12,7 @@ describe("渠道页 1208-h", () => {
   it("Modal 内容区和 Drawer 面板用实底，不用半透明 glass", () => {
     const 块 = css.match(/:root:root :is\(\.ant-modal \.ant-modal-container[^{]*\{[^}]*\}/);
     expect(块?.[0]).toBeTruthy();
-    expect(块![0]).toContain("background: var(--panel)");
+    expect(块![0]).toContain("background: var(--pop-bg)");
     expect(块![0]).not.toMatch(/glass|color-mix|rgba|transparent/);
     expect(块![0]).toContain(".ant-drawer-content-wrapper");
     // 全站没有哪条 Modal / Drawer 规则把背景写成 glass
@@ -20,9 +20,11 @@ describe("渠道页 1208-h", () => {
       if (/background:[^;]*(sc-glass|backdrop)/.test(m[2])) throw new Error(`弹窗 / 抽屉用了半透明背景：${m[1].trim()}`);
     }
   });
-  it("KPI 格有 min-width:0 + overflow:hidden，6 格都挂这个类", () => {
-    expect(css).toMatch(/\.ch-kpi-cell \{ min-width: 0; overflow: hidden; \}/);
-    expect(dash.match(/chan-dash-k ch-kpi-cell/g)?.length).toBe(6);
+  it("六个数走公用数字条，格子能收窄、数字不撑破（UI-1226 丁二）", () => {
+    expect(css).toMatch(/\.kit-metric \{[^}]*min-width: 0;/);
+    expect(css).toMatch(/\.kit-metric-v \{[^}]*max-width: 100%;[^}]*overflow-wrap: anywhere/);
+    expect(dash).toContain("<MetricStrip 项={指标}");
+    expect(dash.match(/testid: "chan-k-/g)?.length).toBe(6);
   });
   it("TOP5 卡片永远只渲染 榜最多 条，完整排行进弹层", () => {
     expect(dash).toMatch(/榜摆 = k\.榜\.slice\(0, 榜最多\)/);

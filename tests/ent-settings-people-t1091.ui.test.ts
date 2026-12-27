@@ -4,6 +4,7 @@
  * 点一行开抽屉，账号字段和部门 / 角色 / 上级一处改，新建也用这个抽屉。写入仍走现有动作（这里是桩）。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "playwright";
 import { 打包, 开页, 调用们 } from "./settings-ui-kit";
 
@@ -153,6 +154,43 @@ describe("成员表", () => {
 });
 
 describe("成员抽屉", () => {
+  it("抬头的客户、项目、待认领都是站内跳转，不整页重载", () => {
+    const 源 = readFileSync("src/app/(app)/settings/seg/MemberDrawer.tsx", "utf8");
+    expect(源).not.toMatch(/<a href=\{`\//);
+    expect(源).toContain("<Link href={`/customers?");
+  });
+
+  it("抽屉里两组字段同一列左边线、同一种框、同一种行距；系统管理员行左边也对齐（1440 和 390）", async () => {
+    for (const 宽 of [1440, 390]) {
+      const { page } = await 开(宽);
+      try {
+        await 开抽屉(page, "销售乙");
+        await page.waitForFunction(() => document.querySelector(".member-drawer .ant-drawer-content-wrapper")!.getAnimations({ subtree: true }).every((a) => a.playState !== "running"));
+        const 量 = await page.locator(".member-drawer-scroll").evaluate((屉) => {
+          const 可见 = (e: Element) => e.getBoundingClientRect().width > 0;
+          const 框 = [...屉.querySelectorAll(".ant-input-outlined:not(input input), .ant-input-affix-wrapper, .ant-select")].filter(可见);
+          // 两组各收在一块白色模块里（T-1238），行距在组内量，两块之间是模块的空
+          const 组 = [...屉.querySelectorAll(".member-drawer-sec, .member-drawer-form")].map((s) => [...s.querySelectorAll(".ant-form-item, :scope > label")].filter(可见).map((e) => e.getBoundingClientRect())).filter((行) => 行.length);
+          const 头 = 屉.querySelector(".member-drawer-sec h4")!.getBoundingClientRect().left;
+          const 旗 = 屉.querySelector(".member-drawer-flags .member-flag-btn > *");
+          return {
+            左: [...new Set(框.map((e) => Math.round(e.getBoundingClientRect().left - 头)))],
+            边: [...new Set(框.map((e) => getComputedStyle(e).borderTopColor))],
+            组数: 组.filter((行) => 行.length > 1).length,
+            距: [...new Set(组.flatMap((行) => 行.slice(1).map((r, i) => Math.round(r.top - 行[i].bottom))))],
+            旗: 旗 ? Math.round(旗.getBoundingClientRect().left - 头) : null,
+          };
+        });
+        console.log("对齐", 宽, JSON.stringify(量));
+        expect(量.左, `${宽} 输入框左边`).toHaveLength(1);
+        expect(量.边, `${宽} 边框色`).toHaveLength(1);
+        expect(量.组数, `${宽} 两组字段`).toBe(2);
+        expect(量.距, `${宽} 行距`).toEqual([12]);
+        expect(量.旗, `${宽} 系统管理员行左边`).toBe(0);
+      } finally { await page.close(); }
+    }
+  });
+
   it("账号和组织字段都在；抬头带客户、项目数可点过去；没有账号状态开关；停用只在底部", async () => {
     const { page, errors } = await 开();
     try {
@@ -305,6 +343,16 @@ describe("390 宽", () => {
       expect(await 横()).toBeLessThanOrEqual(0);
       const 屉 = await page.locator(".member-drawer-body").evaluate((e) => e.scrollWidth - e.clientWidth);
       expect(屉).toBeLessThanOrEqual(0);
+      expect(await page.locator(".member-drawer .ant-drawer-body").evaluate((e) => e.scrollWidth - e.clientWidth), "抽屉本身也不横滚").toBeLessThanOrEqual(0);
+      { // 电脑宽：按钮条压在滚过它底下的内容上面
+        const 宽 = await 开(1440);
+        await 开抽屉(宽.page, "销售乙");
+        await 宽.page.waitForFunction(() => document.querySelector(".member-drawer .ant-drawer-content-wrapper")!.getAnimations({ subtree: true }).every((a) => a.playState !== "running"));
+        expect(await 宽.page.locator(".member-drawer-foot").evaluate((f) => { const r = f.getBoundingClientRect(); return Array.from({ length: 40 }, (_, i) => document.elementFromPoint(r.left + (r.width * (i + 0.5)) / 40, r.top + r.height / 2)).filter((e) => !f.contains(e)).map((e) => e?.textContent?.slice(0, 20)); })).toEqual([]);
+        const 边 = await 宽.page.locator(".member-drawer-foot").evaluate((f) => { const 框 = f.closest(".ant-drawer-body")!.getBoundingClientRect(), r = f.getBoundingClientRect(); return [r.left - 框.left, 框.right - r.right, 框.bottom - r.bottom].map(Math.round); });
+        expect(边, "底栏左、右、下都贴满抽屉").toEqual([0, 0, 0]);
+        await 宽.page.close();
+      }
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });

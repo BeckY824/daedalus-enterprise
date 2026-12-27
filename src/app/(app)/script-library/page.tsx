@@ -17,6 +17,7 @@ import { 录音加精开着, 能进待确认 } from "@/lib/enterprise/recording-
 import ScriptLibraryView from "./ScriptLibraryView";
 import StarPending from "./StarPending";
 import StarTabs from "./StarTabs";
+import { PageHead } from "@/components/ui";
 import "./script-library-page.css";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ async function ScriptLibraryPage({ searchParams }: { searchParams: Promise<{ q?:
   const 加精开 = 录音加精开着();
   if (只待确认 || (加精开 && sp.tab === "pending")) {
     const 场景们 = await 读场景(false);
-    return (<div className="wmod-page">{进库 && <StarTabs 当前="pending" />}<StarPending 场景们={场景们} 视图中={!!me.视图由} /></div>);
+    return (<div className="wmod-page"><PageHead title="话术库" subtitle="大家提名的录音，听过确认了才进话术库" />{进库 && <StarTabs 当前="pending" />}<StarPending 场景们={场景们} 视图中={!!me.视图由} /></div>);
   }
   const q = (sp.q ?? "").slice(0, 100);
   const scene = sp.scene ?? "";
@@ -55,9 +56,11 @@ async function ScriptLibraryPage({ searchParams }: { searchParams: Promise<{ q?:
   const 名单 = 看名单 ? await 读话术库角色() : [];
   return (
     <div className="wmod-page">
-    {看名单 ? <ScriptRolesCard 可选={话术库可选角色.map((k) => ({ 键: k, 名: 角色名[k] }))} 当前={[...名单]} /> : null}
-    {加精开 && <StarTabs 当前="library" />}
     <ScriptLibraryView
+      页头下={<>
+        {看名单 ? <ScriptRolesCard 可选={话术库可选角色.map((k) => ({ 键: k, 名: 角色名[k] }))} 当前={[...名单]} /> : null}
+        {加精开 && <StarTabs 当前="library" />}
+      </>}
       行们={行们}
       库空={!q && !scene && 话术们.length === 0}
       场景们={场景们}

@@ -9,6 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { notify } from "./notify";
+import { 通知文字打码 } from "./notice-mask";
+import { 去掉过的, 点名客户 } from "./handover-missed";
 import { 待确认, 已作废, 读ids } from "./handover-db";
 
 export type 等确认的申请 = { id: string; fromUserId: string; toUserId: string; byUserId: string; customerIds: string; counts: string };
@@ -21,6 +23,12 @@ export async function 等确认的申请移交(ids: readonly string[], db: Pick<
   const 行 = (await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 待确认 }, select: { id: true, fromUserId: true, toUserId: true, byUserId: true, customerIds: true, counts: true } })))
     .filter((r) => 读ids(r.customerIds).some((c) => 要.has(c)));
   return { 行, 其他: 行.some((r) => r.byUserId !== r.fromUserId) };
+}
+
+/** 通知里点名已转走的几位（按收的人打码，T-1226） */
+async function 转走的(ids: readonly string[], 收: string): Promise<string> {
+  const 话 = await 点名客户(ids, 收);
+  return 话 ? `已转走的：${话}。` : "";
 }
 
 export async function 作废申请移交(
@@ -50,7 +58,7 @@ export async function 作废申请移交(
         累计 = 此前 + 去掉.length;
         const r = await 看全部(() =>
           余.length
-            ? prisma.entHandover.updateMany({ where: { id: h.id, status: 待确认, customerIds: h.customerIds }, data: { customerIds: JSON.stringify(余), counts: JSON.stringify({ 客户: 余.length, 已被直接转走: 累计 }) } })
+            ? prisma.entHandover.updateMany({ where: { id: h.id, status: 待确认, customerIds: h.customerIds }, data: { customerIds: JSON.stringify(余), counts: JSON.stringify({ 客户: 余.length, 已被直接转走: 累计, 去掉: [...去掉过的(h.counts), ...去掉] }) } })
             : prisma.entHandover.updateMany({ where: { id: h.id, status: 待确认, customerIds: h.customerIds }, data: { status: 已作废, doneAt: 现在, doneById: me.id } }),
         );
         成 = r.count === 1;
@@ -71,7 +79,7 @@ export async function 作废申请移交(
         // 不带「未读」条件：他已读过也要把标题改对，并置回未读（再提醒一次）；位数按累计已被直接转走的算（counts.已被直接转走）
         await prisma.entNotice.updateMany({
           where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起` },
-          data: { title: `${本人?.name ?? ""} 发给你的转让申请：其中 ${累计} 位已由 ${me.name} 直接转走，其余仍待你确认`, body: `还剩 ${余.length} 位客户待你确认。`, readAt: null },
+          data: { title: `${本人?.name ?? ""} 发给你的转让申请：其中 ${累计} 位已由 ${me.name} 直接转走，其余仍待你确认`, body: 通知文字打码(`还剩 ${余.length} 位客户待你确认。${await 转走的([...去掉过的(h.counts), ...去掉], h.toUserId)}`), readAt: null },
         });
       } else {
         await prisma.entNotice.updateMany({ where: { userId: h.toUserId, dedupeKey: `handover:${h.id}:发起`, readAt: null }, data: { readAt: 现在 } });
@@ -82,7 +90,7 @@ export async function 作废申请移交(
         await notify([h.byUserId], {
           kind: "交接",
           title: 余.length ? `你发给 ${原接手?.name ?? ""} 的转让申请：其中 ${去掉.length} 位已由 ${me.name} 直接转给 ${接}，其余仍待对方确认` : `你发给 ${原接手?.name ?? ""} 的转让申请已作废：${话}`,
-          body: 余.length ? `还剩 ${余.length} 位客户待对方确认。` : "客户已按新的转让生效，不用再等确认。",
+          body: 余.length ? `还剩 ${余.length} 位客户待对方确认。${await 转走的(去掉, h.byUserId)}` : "客户已按新的转让生效，不用再等确认。",
           link: "/customers", key: 余.length ? `handover:${h.id}:部分作废:${[...去掉].sort().join(",")}` : `handover:${h.id}:作废:本人`,
         });
       }
